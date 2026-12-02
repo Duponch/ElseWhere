@@ -6,6 +6,8 @@ Les six premiers groupes ont terminé 168 fichiers et exécuté 1 262 tests, don
 
 Les 19 cas ont repassé leurs contrôles ciblés. Ils relèvent des fixtures et des oracles. Les gardes du produit continuent à valider le schéma historique avant chaque migration et à refuser des objets ou des champs hors de leur domaine.
 
+Le septième groupe relève 14 échecs de cas et un délai de préparation dépassé qui empêche cinq cas de s’exécuter. Le huitième relève 12 échecs et le neuvième en relève huit. Les neuf groupes représentent 252 fichiers et 1 976 cas. Des 53 cas initialement en échec, 47 sont vérifiés en reprise ciblée. Le trait Douillet, relevé pendant le rejeu hors groupes, passe aussi. Les reprises longues concernent le deuil, Les Aulnes et une double migration des Forges.
+
 ## Fixtures et catalogues historiques de vêtements
 
 Les 37 articles de la référence retrouvent leurs cinq familles et sept matières, plus les deux tuques. La couverture du catalogue actuel dérive de la définition des vêtements et garde le calcul de valeur historique à 5 673,78. Les témoins anciens projettent les seuls défauts de préparation modernes, en conservant les vraies possessions, les réglages de réserve et l’ancien reçu. La comparaison par numéro couvre toujours les cartes, le mobilier minifié et la caravane.
@@ -38,4 +40,88 @@ La dépouille courante garde l’identité, le dossier et le reçu de réanimati
 - `animal-thermal-owners-v466` · a real thermal death keeps the same medical record and same-ID body through full serialization
 - `animal-refuge-owners-v467` · terminal real blood loss removes refuge before the same dossier becomes the actual same-ID body
 - `animal-training-save-v459` · strict281 migration changes only the number, without offering a tracker, intent, food or training
+
+## Horloges des arrivées et des portes
+
+La fixture qui observe un sous-système à un tick entier déclare aussi son budget de chemin et l’horodatage inactif de la détérioration. Le moteur de jeu garde son horloge, ses coûts de mouvement et ses validateurs.
+
+- `arrivals` · arrival letter persists, accepts once at a reachable edge, retains policy and external clothing identity
+- `arrivals` · sealed border refuses atomically; reopening revalidates, including a deleted default food policy
+- `arrivals` · refusal has decreasing six-day memories, expiration is not refusal, no repeated decision
+- `autodoor-v143` · a connected autodoor consumes 50 W and a network outage restores manual speed, including stone
+- `autodoor-v143` · a partly opened powered segment saves exactly and a cutoff rebases its fraction
+- `autodoor-v143` · unpowered passage still waits physically; forbid and solid corners apply to autodoors
+
+## État initial dans les capsules
+
+Les six créations de biome ont révélé un défaut du produit. Le format historique des capsules validait toujours la valeur fixe de loisir 55, alors que le nouveau générateur fournit un tirage Core sur la même échelle de pourcentage. Le schéma 447 admet précisément les valeurs produites en simple précision. Les schémas antérieurs gardent la valeur fixe. La forme du loisir, le propriétaire, le contenu de la capsule et les deux relectures sont contrôlés, ainsi que le refus d’une valeur impossible à produire.
+
+- `biomes-flora` · V375 short biome 271828/temperate-forest: deterministic geography, ecology and exact arrival resume
+- `biomes-flora` · V375 short biome 271828/boreal-forest: deterministic geography, ecology and exact arrival resume
+- `biomes-flora` · V375 short biome 271828/arid-shrubland: deterministic geography, ecology and exact arrival resume
+- `biomes-flora` · V375 short biome 314159/temperate-forest: deterministic geography, ecology and exact arrival resume
+- `biomes-flora` · V375 short biome 314159/boreal-forest: deterministic geography, ecology and exact arrival resume
+- `biomes-flora` · V375 short biome 314159/arid-shrubland: deterministic geography, ecology and exact arrival resume
+
+Le rejeu a aussi signalé une graine de test qui ne produit plus le trait Douillet avec le nouvel ordre de tirage. Le test cherche ce trait parmi les candidats réellement retenus. Il garde le contrôle du marqueur clinique, de sa conservation et du refus après suppression ou remplacement.
+
+- `starting-arrival-save` · a born wimp keeps the matching clinical marker while contained in the original capsule
+
+## Sauvegardes historiques
+
+Les témoins minimaux du dépôt sont émis par les versions qui écrivaient les schémas 65 (`2bf25eaa`), 141 (`bb1a87fb`), 209 (`b9650da0`), 288 (`fa673e74`) et 369 (`5a2924f0`). Chacun provient d’une partie Elsewhere de 32 × 32, graine 42, au tick 0. Le schéma 288 garde une facture de repas au feu de camp et le schéma 369 conserve les biographies originales d’un Atterrissage. Le contrôle négatif ajoute le champ réellement futur au témoin valide. La migration neutre compare les résultats du schéma ancien et de son successeur. L’autocanon reprend la projection historique commune du filtre textile afin d’atteindre la validation de la tourelle.
+
+- `arrivals` · V65 migration is neutral, invalid old/current letters and memories fail before adoption
+- `autodoor-v143` · strict 141 to current migration grants no research or door, and rejects future fields
+- `artificial-parts-save-v275` · schema209 migration is neutral and adds no prosthesis, wound marker or surgical ingredient
+- `artificial-parts-save-v275` · shared transport rejects anatomy corruption atomically and retains earlier deep medical snapshots
+- `autocannon-406` · fires Core uranium slugs only beyond the dead zone and reloads two uranium per shot
+- `backstories-370` · saves > strict below 370; 369 migrates by its number only; old stories stay valid
+
+## Réserves de production
+
+Les tests de règle et d’interface classent chaque recette actuelle. Le jeu admet neuf recettes de destruction sans pause de réserve et garde la pause sur les neuf bioniques et sur la refonte des scories. La migration 288 utilise une horloge et des champs admissibles avant 289. Le contrôle négatif ajoute ensuite une véritable mémoire de pause au schéma 288.
+
+- `bill-pause-rules-v468` · reserve pause covers the existing reserve recipes and all nine bionics, with four disposal exclusions
+- `bill-pause-ui-v468` · pause controls are prospective, pure, and visible only for current until bills with supported recipes
+- `bill-pause-save-v468` · strict288 migration changes only the number and never adds reserve settings or pause memory
+
+Le test des armes à culasse compare les catalogues 339 et 340 explicitement, pour garder le contrôle exact du RNG et des quantités lors de ce changement.
+
+- `blowback-340` · visitors and caravan traders may sell both guns from schema 340, with the same random draws
+
+## Naissances, propriétaires hors carte et matières de couchage
+
+Les producteurs de visiteurs, de naufragés et de pillards utilisent la génération de compétences Core depuis 372. Leurs tests vérifient les compétences et passions avec l’âge, les histoires, les traits et le flux propre à chaque producteur. Les offres vérifient l’aperçu effectivement calculé et l’identité conservée après des allocations intermédiaires. Le transport compare le propriétaire intégral et la projection confirmée avant et après le refus d’un profil invalide. Les 22 matières historiques du sac de couchage restent admissibles à partir de 256. Le cuir humain est contrôlé à sa date d’introduction au schéma 422.
+
+- `backgrounds-generation-v210` · real visitor, pod and raid producers apply gains after their own zero or fighter baselines, with private selection
+- `backgrounds-generation-v210` · arrival and quest admissions retain the advertised age, past and preview despite intervening real allocations
+- `backgrounds-transport-v210` · scout validates its original off-map owner profile without replacing prior snapshots
+- `backgrounds-transport-v210` · commerce validates its original off-map owner profile without replacing prior snapshots
+- `bedroll-v256` · all soft materials have paid 40-unit recipes and their distinct HP/fire factors; old furniture admission stays literal
+
+## Son de l’impact et chargements des Aulnes
+
+Le tir réel sur le mur en bois est vérifié sur l’événement acoustique de sa matière. Les vérifications du sol et de la chair sont toujours explicites.
+
+- `audio-coverage-v175` · real projectile arrivals sound once by physical effect
+
+Le `beforeAll` de `aulnes-current` a atteint 360 s en chargeant deux lignées complètes avec validation de chaque étape. Chaque lignée a désormais son propre chargement. La référence V381 est chargée une seule fois dans `aulnes-next`, puis clonée pour le cas destructif. Les tests V386 et V394 ont atteint respectivement 191,8 s et 188,1 s. Ils utilisent l’enveloppe de 240 s prévue pour les autres contrôles de ces lignées. Les points de reprise produits par la compression et la sérialisation sont réutilisés pour les comparaisons exactes.
+
+- `aulnes-current` · délai de préparation dépassé avant les cinq cas
+- `aulnes-next` · V386 published Aulnes preserves its literal played state and both historical archives
+- `aulnes-policy-v394` · V394 played public artifact retains its literal owner graph and resumes the current schema
+
+Le contrôle de deuil des témoins V180 et V89 a pris 214,2 s avec validation de chaque étape. Son délai local de 300 s couvre le chargement, l’injection d’un souvenir futur et la reprise de simulation du second témoin.
+
+- `bereavement-v181` · public V180 migrates neutrally, rejects a future memory in schema 169, and V89 dead stay historical
+
+La scène V181 est épinglée à son empreinte publiée. Le test compare la sauvegarde intégrale issue du schéma 170 à celle issue du schéma suivant. Les deux cas partagent le chargement de l’archive. Le cas joué part d’une copie et conserve la mort au premier tick, les deux souvenirs et la reprise exacte.
+
+- `bereavement-demo-v181` · V181 public scene preserves its prepared provenance, ownership and a living patient until the real medical tick
+- `bereavement-demo-v181` · V181 one real world step causes blood-loss death, directed thoughts, body identity and exact resumed continuation
+
+La double migration 264 des Forges a pris 672 s. Le délai de cette comparaison couvre désormais 780 s. Les deux autres colonies ont terminé en 322 s et 429 s. Chaque étape, les propriétaires et le résultat sérialisé restent vérifiés.
+
+- `brewing-migration-v441` · Les Forges: strict264 → current changes only the campaign number, all owners included
 - `animal-training-save-v459` · future283 cannot enter a RAW world or either fresh public reader

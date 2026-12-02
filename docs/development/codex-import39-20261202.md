@@ -71,9 +71,11 @@ Les exports de Yes de la première série ont le même contenu hors numéro de s
 
 Yes est plus rapide dans deux des quatre paires finales et Les Forges dans trois. Les fourchettes se recouvrent. La série finale ne montre aucun ralentissement médian, et les deux séries ne suffisent pas à établir un gain stable. La conversion finale de Yes demeure identique hors numéro. Le coût CPU de Yes sur le banc correspond à 33,5 macro-ticks par seconde. Le rythme ×6 demanderait 36 macro-ticks par seconde avant même la présentation.
 
+La mesure précède la correction de la validation des capsules historiques. Ce contrôle intervient sur un nouvel Atterrissage encore contenu dans ses capsules au moment de la sauvegarde. Les bancs du tableau chargent des colonies déjà en jeu.
+
 ## Sélection de régression
 
-Le [registre des échecs et de leurs corrections](codex-import39-regression-20261202.md) suit séparément la couverture des fichiers et les reprises ciblées. Les 19 échecs des six premiers groupes relèvent des fixtures et des oracles. Ils repassent, avec les contrôles historiques et de propriété maintenus. Le typage complet passe.
+Le [registre des échecs et de leurs corrections](codex-import39-regression-20261202.md) suit la couverture des fichiers et les reprises ciblées. Le groupe des biomes a relevé un défaut du produit à la sauvegarde du nouvel Atterrissage. Le contrôle des capsules historiques admet désormais les valeurs de loisir émises par le schéma 447. Les six créations concernées passent leurs deux relectures et la reprise jusqu’à l’ouverture. Le typage complet passe.
 
 ## Présentation
 
