@@ -47,15 +47,15 @@ Les trois corrections portent sur les tests.
 
 ## Témoins Steam
 
-Six qualifications complètes avec `qualify-rws-witnesses`, 600 ticks locaux, contrôle régulier du monde, quatre publications par témoin et sonde réelle d’anniversaire. Le tableau donne les temps de lecture et conversion de la dernière passe, après la reprise du régime de l’alphacastor et des ingrédients déjà portés.
+Sept qualifications complètes avec `qualify-rws-witnesses`, 600 ticks locaux, contrôle régulier du monde, quatre publications par témoin et sonde réelle d’anniversaire. Les temps ci-dessous viennent de la passe au schéma 448.
 
 | Témoin | Lecture et conversion | Relectures | Anniversaire | Publications adoptées | Pertes déclarées |
 | --- | ---: | --- | --- | ---: | ---: |
-| Yes | 13,688 s | Identiques avant et après | Hors carte, 44 → 45 ans | 4 | 0 |
-| Test | 14,101 s | Identiques avant et après | Hors carte, 70 → 71 ans | 4 | 0 |
-| GeneratedSave, mode développeur | 9,601 s | Identiques avant et après | Sur carte, 29 → 30 ans | 4 | 0 |
+| Yes | 14,861 s | Identiques avant et après | Hors carte, 44 → 45 ans | 4 | 0 |
+| Test | 14,457 s | Identiques avant et après | Hors carte, 70 → 71 ans | 4 | 0 |
+| GeneratedSave, mode développeur | 10,485 s | Identiques avant et après | Sur carte, 29 → 30 ans | 4 | 0 |
 
-Les trois empreintes source sont identiques avant et après. Les trois empreintes de conversion sont identiques à la passe précédente. Les causes terminales absentes des données Core de Yes restent indéterminables.
+Les trois empreintes source sont identiques avant et après et à celles de la qualification 447. Les empreintes de conversion intègrent le numéro du schéma. Les causes terminales absentes des données Core de Yes restent indéterminables.
 
 ## Mesures A/B
 
@@ -123,6 +123,18 @@ Les mêmes états sont obtenus hors numéro de schéma. Yes partage également s
 | Les Forges, CPU du fil | 40,600 ms [27,300–87,500] | 39,450 ms [26,600–76,550] | +0,375 ms | 8/18 |
 
 Ce contrôle rapproche chaque comparaison sous une charge changeante. Il utilise deux moteurs empaquetés avec la même boucle physique et deux états indépendants. Après 600 macros sur Yes et 480 sur Les Forges, l’état reste identique entre base et lot hors numéro de schéma. L’estimateur apparié favorise le lot sur Yes. Les durées absolues des séries longues et les paires des Forges laissent le budget de performance à confirmer. Le client à ×6 reste à qualifier.
+
+### Série du schéma 448
+
+Les mêmes bancs esbuild sans `--keep-names` ont rejoué la base `d1af9ebb` et le lot juste avant le correctif d’arrivée au comptoir historique. Yes compte quatre paires de 240 macros après 60 de chauffe. Les Forges compte quatre paires de 360 macros après 90 de chauffe. L’ordre de passage est inversé d’une paire à l’autre.
+
+| Mesure | Base, médiane [étendue] | Lot, médiane [étendue] | Écart des médianes | Médiane des écarts appariés |
+| --- | ---: | ---: | ---: | ---: |
+| Yes, simulation | 30,361 ms [29,958–31,982] | 30,210 ms [29,804–30,730] | −0,50 % | −0,463 ms |
+| Les Forges, simulation | 33,697 ms [30,671–33,960] | 33,355 ms [32,885–34,722] | −1,01 % | −0,342 ms |
+| Yes, lecture et conversion | 14,455 s [14,429–14,481] | 14,313 s [14,306–14,320] | −0,98 % | −0,142 s |
+
+Trois des quatre paires sont favorables au lot sur chaque monde. Toutes les répétitions d’un même moteur donnent la même empreinte finale. Yes atteint 33,1 macros par seconde à la médiane mesurée. Le ×6 demande 36 macros par seconde avant publication et affichage.
 
 ## Sélection de régression
 
