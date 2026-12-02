@@ -1,6 +1,8 @@
 /** Step 1: reads a RimWorld save and says, family by family, what Elsewhere
  * can represent (exact), what it adapts (and how), and what it leaves out.
  * No Elsewhere world is built; this runs in a browser worker or in Node. */
+import {importedBackground426} from './import-background-426.ts';
+import {SCHEMA_VERSION} from '../../sim/types.ts';
 import {readRwsSave,saveCompatibility,decodeDefGrid,readThing,type RwsSave,type RwsThing} from './rws-save.ts';
 import {items as listItems,text,num,at,child,isNull} from './xml.ts';
 import {ImportNotes,type Family} from './notes.ts';
@@ -14,7 +16,7 @@ import {minifiable} from '../../sim/furniture-rules.ts';
 import {extractTreeDefinition} from '../../sim/tree-transfer-rules.ts';
 import {coreRecipe} from './convert-production.ts';
 import type {GapOrigin} from './gap-origin.ts';
-import {ANIMAL_MAP,TRAIT_MAP,traitKey,closestBackgrounds,keptBackstory,INJURY_MAP,ADDED_PART_MAP,NON_COLONIST_NOTE,OTHER_HEDIFF_NOTE,CORE_WORK_TYPES} from './map-pawns.ts';
+import {ANIMAL_MAP,TRAIT_MAP,traitKey,keptBackstory,INJURY_MAP,ADDED_PART_MAP,NON_COLONIST_NOTE,OTHER_HEDIFF_NOTE,CORE_WORK_TYPES} from './map-pawns.ts';
 import {RESEARCH_MAP,ZONE_MAP,AREA_MAP} from './map-colony.ts';
 import {BIOME_MAP,RIVER_MAP,ROAD_MAP,MUTATOR_MAP,FACTION_MAP} from './map-world.ts';
 import {shortHashTable} from './short-hash.ts';
@@ -162,7 +164,7 @@ function analyzePawn(notes:ImportNotes,node:import('./xml.ts').XmlNode,race:stri
  tally(notes,'colonists','Colon',{to:'colon'});
  for(const tr of listItems(node,'story/traits/allTraits')){const def=text(tr,'def')??'',degree=num(tr,'degree');tally(notes,'traits',degree?`${def} (${degree})`:def,lookup(TRAIT_MAP,traitKey(def,degree)));}
  const child_=text(node,'story/childhood'),adult=text(node,'story/adulthood'),age=(num(node,'ageTracker/ageBiologicalTicks')??0)/10;
- const choice=closestBackgrounds(child_,adult,age>=20*360000);
+ const {choice}=importedBackground426(child_,adult,Math.round(age),SCHEMA_VERSION);
  if(child_)notes.def('backstories',child_,keptBackstory(child_,choice.childhood)?'exact':'adapted',choice.childhood,keptBackstory(child_,choice.childhood)?`« ${childhoodDefinition(choice.childhood).label} ».`:`« ${childhoodDefinition(choice.childhood).label} » (écart ${choice.childhoodDistance}).`);
  if(adult)notes.def('backstories',adult,!choice.adulthood?'dropped':keptBackstory(adult,choice.adulthood)?'exact':'adapted',choice.adulthood,!choice.adulthood?'Âge adulte non admis.':keptBackstory(adult,choice.adulthood)?`« ${adulthoodDefinition(choice.adulthood).label} ».`:`« ${adulthoodDefinition(choice.adulthood).label} » (écart ${choice.adulthoodDistance}).`);
  notes.def('skills','Niveaux, expérience et passions (12 compétences)','exact','compétences');

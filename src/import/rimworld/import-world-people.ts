@@ -12,11 +12,12 @@ import {at,items,text,num,type XmlNode} from './xml.ts';
 import {ImportNotes} from './notes.ts';
 import {isDropped,lookup} from './mapping.ts';
 import {APPAREL_MAP,WEAPON_MAP} from './map-items.ts';
-import {TRAIT_MAP,traitKey,closestBackgrounds,CORE_WORK_TYPES,WORK_MAP,SKILL_MAP,PASSION_MAP} from './map-pawns.ts';
+import {TRAIT_MAP,traitKey,CORE_WORK_TYPES,WORK_MAP,SKILL_MAP,PASSION_MAP} from './map-pawns.ts';
 import {validTraits,type TraitId} from '../../sim/traits.ts';
 import {HUMAN_YEAR_TICKS} from '../../sim/human-age.ts';
-import {BACKGROUND_ADULT_MIN_TICKS,backgroundWorkRefusal} from '../../sim/colonist-backgrounds.ts';
+import {backgroundWorkRefusal} from '../../sim/colonist-backgrounds.ts';
 import {xpRequired} from '../../sim/skills.ts';
+import {importedBackground426} from './import-background-426.ts';
 import {startingPawn} from '../../sim/starting-pawns.ts';
 import {validPawnNameInput378} from '../../sim/pawn-identity-state-378.ts';
 import type {Cell,Pawn,World,MaterialPile} from '../../sim/types.ts';
@@ -80,8 +81,7 @@ function projectHuman(ctx:ImportContext,t:RwsThing,template:Pawn,leader:boolean,
  if(traits.length)p.traits=traits;else delete p.traits;
  const fullIdentity=!leader||w.schemaVersion>=391;
  if(fullIdentity){
-  const choice=closestBackgrounds(text(node,'story/childhood'),text(node,'story/adulthood'),age>=BACKGROUND_ADULT_MIN_TICKS);
-  p.background={childhood:choice.childhood,...choice.adulthood?{adulthood:choice.adulthood}:{}};
+  p.background=importedBackground426(text(node,'story/childhood'),text(node,'story/adulthood'),age,w.schemaVersion).background;
  }
  for(const row of items(node,'skills/skills')){
   const id=SKILL_MAP[text(row,'def')??''];if(!id)continue;

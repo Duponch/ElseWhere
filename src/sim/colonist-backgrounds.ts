@@ -1,3 +1,4 @@
+import {validImportedAdulthood426} from './imported-adulthood-426.ts';
 import { TICKS_PER_DAY, type Pawn, type WorkType } from './types.ts';
 import type { HumanAge } from './human-age.ts';
 import { TRAITS,traitDisablingWorkTag } from './traits.ts';
@@ -46,7 +47,7 @@ export type ChildhoodId = ElsewhereChildhoodId | CoreBackstoryId370;
 export type AdulthoodId = ElsewhereAdulthoodId | CoreBackstoryId370;
 export const childhoodDefinition=(id:ChildhoodId):BackgroundDefinition=>isCoreBackstoryId370(id)?CORE_BACKSTORIES_370[id]:CHILDHOODS[id];
 export const adulthoodDefinition=(id:AdulthoodId):BackgroundDefinition=>isCoreBackstoryId370(id)?CORE_BACKSTORIES_370[id]:ADULTHOODS[id];
-export interface ColonistBackground { childhood:ChildhoodId; adulthood?:AdulthoodId }
+export interface ColonistBackground { childhood:ChildhoodId; adulthood?:AdulthoodId; importedAdulthood426?:import('./imported-adulthood-426.ts').ImportedAdulthood426 }
 /** Schema 368: the traits are read with the background (Core
  * CombinedDisabledWorkTags reads backstories and traits alike). */
 export type BackgroundBearer=Pick<Pawn,'background'>&Partial<Pick<Pawn,'traits'>>;
@@ -113,19 +114,23 @@ export function validBackground(value:unknown,version:number,age?:HumanAge):bool
   if(value===undefined)return true;
   if(version<191||!value||typeof value!=='object'||Array.isArray(value)||!age)return false;
   const b=value as Record<string,unknown>;
-  if(!Object.hasOwn(b,'childhood')||Object.keys(b).some(k=>k!=='childhood'&&k!=='adulthood')||typeof b.childhood!=='string')return false;
+  if(!Object.hasOwn(b,'childhood')||Object.keys(b).some(k=>k!=='childhood'&&k!=='adulthood'&&!(version>=426&&k==='importedAdulthood426'))||typeof b.childhood!=='string')return false;
   if(isCoreBackstoryId370(b.childhood))return validCoreBackground370(b,version,age);
-  if(!Object.hasOwn(CHILDHOODS,b.childhood))return false;
+  if(Object.hasOwn(b,'importedAdulthood426')||!Object.hasOwn(CHILDHOODS,b.childhood))return false;
   if(Object.hasOwn(b,'adulthood')&&(typeof b.adulthood!=='string'||!Object.hasOwn(ADULTHOODS,b.adulthood)||age!==undefined&&(!age||!Number.isSafeInteger(age.biologicalTicks)||age.biologicalTicks<BACKGROUND_ADULT_MIN_TICKS)))return false;
   if(typeof b.adulthood==='string'&&ADULTHOODS[b.adulthood as ElsewhereAdulthoodId].requires.some(tag=>CHILDHOODS[b.childhood as ElsewhereChildhoodId].disables.includes(tag)))return false;
   return true;
 }
 /** Schema 370: a Core childhood (Childhood slot) and, from twenty years, a
- * Core adulthood (Adulthood slot); the two catalogues never mix. Core's own
+ * Core adulthood (Adulthood slot); schema426 also admits an explicit imported
+ * receipt for a saved Core adulthood below twenty. The catalogues never mix. Core's own
  * pairing rule is a draw rule, not a pawn invariant (its fallback and fixed
  * kind stories may break it), so it is not required of a record. */
 function validCoreBackground370(b:Record<string,unknown>,version:number,age:HumanAge):boolean {
   if(version<370||!isCoreBackstoryId370(b.childhood)||CORE_BACKSTORIES_370[b.childhood].slot!=='childhood')return false;
-  if(!Object.hasOwn(b,'adulthood'))return true;
-  return isCoreBackstoryId370(b.adulthood)&&CORE_BACKSTORIES_370[b.adulthood].slot==='adulthood'&&Number.isSafeInteger(age.biologicalTicks)&&age.biologicalTicks>=BACKGROUND_ADULT_MIN_TICKS;
+  const receipt=Object.hasOwn(b,'importedAdulthood426');
+  if(receipt&&!validImportedAdulthood426(b.importedAdulthood426,b.adulthood,version,age.biologicalTicks))return false;
+  if(!Object.hasOwn(b,'adulthood'))return !receipt;
+  return isCoreBackstoryId370(b.adulthood)&&CORE_BACKSTORIES_370[b.adulthood].slot==='adulthood'&&Number.isSafeInteger(age.biologicalTicks)
+    &&(age.biologicalTicks>=BACKGROUND_ADULT_MIN_TICKS||receipt);
 }
