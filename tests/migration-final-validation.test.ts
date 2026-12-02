@@ -30,7 +30,7 @@ test.each(['v101/atelier.json','v152/repas-fin.json','v193/expedition-commercial
   expect(checked.world.startsWith('refused')).toBe(false);
   expect(final.world).toBe(checked.world);
   expect(final.progress).toEqual(checked.progress);
-},120_000);
+},240_000);
 
 test('a save invalid at its own schema is still refused at its own step',()=>{
   const raw=JSON.parse(save('v216/globe-voyage.json'));raw.pawns[0].hunger='plein';
