@@ -33,12 +33,19 @@ export const carryQuantityBound379=(w:{schemaVersion:number},item:ItemId|undefin
 /** Isolated Pawn shapes have no map piles. The cross-owner pass below binds
  * this upper ceiling to the exact item's own stack limit. */
 export const carryShapeBound379=(version:number):number=>version>=379?500:CARRY_CAPACITY;
-export function validateCarryQuantities379(w:World,version:number):string[] {
+export function validateCarryQuantities379(w:World,version:number,pileOrdinals?:ReadonlyMap<number,number>):string[] {
  if(version<379)return [];
  const errors:string[]=[],bound=(item:ItemId|undefined,n:number)=>Number.isSafeInteger(n)&&n>0&&n<=carryQuantityBound379(w,item);
  for(const p of w.pawns){
   const tasks=[...(p.haul?[p.haul]:[]),...(Array.isArray(p.orders?.queue)?p.orders.queue.filter(o=>typeof o==='object'&&o!==null&&'sourcePileId' in o):[])];
-  for(const h of tasks){const pile=w.piles.find(i=>i.id===(h.phase==='pickup'?h.sourcePileId:h.carryPileId));if(pile&&!bound(pile.item,h.quantity))errors.push('Carried or reserved quantity exceeds its actual item stack.');}
+  for(const h of tasks){
+   const id=h.phase==='pickup'?h.sourcePileId:h.carryPileId;
+   // The resident assembler has already checked and indexed this exact pile
+   // array. Saves and unindexed callers use the ordinary search.
+   const indexed=typeof id==='number'&&pileOrdinals?w.piles[pileOrdinals.get(id)??-1]:undefined;
+   const pile=indexed&&indexed.id===id?indexed:w.piles.find(i=>i.id===id);
+   if(pile&&!bound(pile.item,h.quantity))errors.push('Carried or reserved quantity exceeds its actual item stack.');
+  }
   for(const i of Array.isArray(p.cooking?.ingredients)?p.cooking!.ingredients:[])if(i.stage!=='placed'&&!bound(i.item,i.quantity))errors.push('Production cargo exceeds its actual item stack.');
  }
  return errors;

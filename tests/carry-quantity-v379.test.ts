@@ -52,7 +52,12 @@ test('pickup clamps a changed carrying capacity while an already held stack surv
  const second=camp();ok(second.w,{type:'order-haul',pawnId:second.p.id,target:{type:'pile',pileId:second.source.id},queue:false});until(second.w,()=>second.p.haul?.phase==='deliver');
  controlledInjury(second.w,second.p,'left-hand',10000,'bruise');expect(second.p.haul?.quantity).toBe(75);
  expect(validateWorld(second.w)).toEqual([]);expect(deserializeWorld(serializeWorld(second.w))).toEqual(second.w);
- const bad=structuredClone(second.w);bad.pawns[0]!.haul!.quantity=76;expect(validateCarryQuantities379(bad,379)).not.toEqual([]);
+ const bad=structuredClone(second.w);bad.pawns[0]!.haul!.quantity=76;
+ const expected=validateCarryQuantities379(bad,379);expect(expected).not.toEqual([]);
+ const ordinals=new Map(bad.piles.map((pile,index)=>[pile.id,index]));
+ expect(validateCarryQuantities379(bad,379,ordinals)).toEqual(expected);
+ ordinals.set(bad.pawns[0]!.haul!.carryPileId!,-1);
+ expect(validateCarryQuantities379(bad,379,ordinals)).toEqual(expected);
 });
 
 test.each([['campfire',20],['wood-generator',75],['chemfuel-generator',30]] as const)('%s refill uses actor capacity while retaining its real %i fuel quota', (kind,quantity)=>{

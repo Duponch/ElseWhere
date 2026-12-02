@@ -457,7 +457,7 @@ export class ResidentPresentationAssembler {
    for(const key of Object.keys(previous!)as (keyof World)[])if(key!=='tiles'&&key!=='resources'&&key!=='piles'&&key!=='structures'&&!own(dynamic,key))delete (next as Partial<World>)[key];
   }
   if(!personalOrdersValidators378.projection(next))return fail('Invalid personal identity, ordered queue, animal work or banishment owner');
-  if(constructionValidators379.world(next,Number(next.schemaVersion)).length||validateCarryQuantities379(next,Number(next.schemaVersion)).length)return fail('Invalid construction permission/material provenance or carried quantity');
+  if(constructionValidators379.world(next,Number(next.schemaVersion)).length||validateCarryQuantities379(next,Number(next.schemaVersion),pileSlots).length)return fail('Invalid construction permission/material provenance or carried quantity');
   if(deep){
   if(!validPeaceTalksBindings293(next)||!validPartyWorld292(next)||!validForestryPolicies291(next))return fail('Invalid or locked forest growing policy');
   // Both transport fences already accepted this exact packet and schema above.
