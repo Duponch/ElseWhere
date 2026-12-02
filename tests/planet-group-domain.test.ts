@@ -34,7 +34,7 @@ function loading(w:World,foodId:number):PreparingGroup {
   const members=w.pawns.slice(0,2),first=members[0]!;
   first.x=4;first.z=8;members[1]!.x=3;members[1]!.z=9;
   const preview=previewGroupLoading(w,members.map(p=>p.id),[{pileId:foodId,quantity:2}],groupFormationAuthority(w));
-  if(preview.kind!=='ready')throw Error(preview.reason);
+  if(preview.kind!=='ready')throw Error(preview.kind==='refused'?preview.reason:'Initial preview deferred');
   const group:PreparingGroup={id:1,startedAt:w.tick,destination:legacyPlanet(w).civilianTile,ledger:emptyGroupLedger(),phase:'loading',
     memberIds:members.map(p=>p.id),rendezvous:{x:4,z:8},meeting:members.map(p=>({pawnId:p.id,cell:{x:p.x,z:p.z}})),manifest:preview.manifest,cursor:0,
     exits:members.map((p,i)=>({pawnId:p.id,cell:{x:0,z:8+i}}))};

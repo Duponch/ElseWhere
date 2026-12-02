@@ -101,7 +101,7 @@ it('skips path work for a charged edge outside the human motor and runs the requ
 
 it('restarts from the actual source when a slow door must still open on reload',()=>{
  const ctx=context(),w=ctx.w,p=w.pawns[0]!,from={x:p.x,z:p.z},next={x:p.x+1,z:p.z},target={x:p.x+2,z:p.z};
- const door=fixtureBuilding(w,'door',next.x,next.z);door.door=newDoorState(w.tick);
+ const door:Structure=fixtureBuilding(w,'door',next.x,next.z);door.door=newDoorState(w.tick);
  const node=parseXml(`<thing>${pather(ctx,next,raw(ctx,target),'OnCell')}</thing>`),origins:Cell[]=[];
  const route=(origin:Cell)=>{origins.push(origin);return origin.x===from.x?[next,target]:[target];};
  expect(readImportedMovement(ctx,p,node,route,()=>true)).toMatchObject({...from,path:[next,target],moveCooldown:0});
