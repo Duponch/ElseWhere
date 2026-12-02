@@ -254,7 +254,7 @@ test('visitors and caravan traders may sell both guns from schema 340, with the 
   expect(VISITOR_RANGED_ITEMS340).toEqual({1:'autopistol',2:'machine-pistol'});
   const sold={autopistol:0,'machine-pistol':0};
   for(let n=1;n<=4000;n++){
-    const seed=Math.imul(n,1013904223)>>>0,now=generateVisitorStock(seed,100,101,700),old=generateVisitorStock(seed,100,101,700,339);
+    const seed=Math.imul(n,1013904223)>>>0,now=generateVisitorStock(seed,100,101,700,340),old=generateVisitorStock(seed,100,101,700,339);
     expect(now.rng).toBe(old.rng);
     for(const p of old.piles)expect(now.piles).toContainEqual(expect.objectContaining({item:p.item,quantity:p.quantity}));
     for(const gun of guns)if(now.piles.some(p=>p.item===gun))sold[gun]++;
@@ -263,7 +263,7 @@ test('visitors and caravan traders may sell both guns from schema 340, with the 
   expect(sold.autopistol).toBeGreaterThan(0);expect(sold['machine-pistol']).toBeGreaterThan(0);
   let caravan=0;
   for(let seed=1;seed<=60;seed++){
-    const now=generateCaravanStock332(seed,100,101,0,'outlander-combat'),old=generateCaravanStock332(seed,100,101,0,'outlander-combat',339);
+    const now=generateCaravanStock332(seed,100,101,0,'outlander-combat',340),old=generateCaravanStock332(seed,100,101,0,'outlander-combat',339);
     expect(now.rng).toBe(old.rng);expect(old.piles.some(p=>p.item==='autopistol'||p.item==='machine-pistol')).toBe(false);
     if(now.piles.some(p=>p.item==='autopistol'||p.item==='machine-pistol'))caravan++;
   }
