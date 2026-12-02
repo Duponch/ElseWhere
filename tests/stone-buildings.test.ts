@@ -1,5 +1,4 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { withoutPawnSkills, withMigratedSkills } from './scenarios/legacy-skills';
+import { numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema';
 import { expect, test } from 'vitest';
 import { applyCommand, stepWorld, serializeWorld, deserializeWorld, validateWorld, addGroundMaterial, refreshStock } from '../src/sim/index';
 import { BLOCK_MATERIALS, type BlockMaterial } from '../src/sim/building-materials';
@@ -55,12 +54,17 @@ test('a stone bed keeps its identity and reduced rest through use, packing and r
 
 test('V32 migration preserves in-flight wood work and blocks; stone buildings and loss ledgers cannot hide in old saves',()=>{
   for(const material of ['legacy','__proto__','marble','marble-chunk',null,7])expect(validConstructionMaterial('wall',material)).toBe(false);
-  const w=deconstructionCamp();w.tick=3000;addGroundMaterial(w,'wood',45,{x:12,z:16},'wood');addGroundMaterial(w,'blocks',20,{x:12,z:17},'slate-blocks');
-  applyCommand(w,{type:'designate',kind:'bed',material:'wood',x:17,z:16});until(w,()=>w.jobs[0]!.progress>0);
-  const raw=JSON.parse(serializeWorld(w));((raw.schemaVersion=32,withoutResearch(raw)),withoutPawnSkills(raw));const loaded=deserializeWorld(JSON.stringify(raw));expect(loaded).toEqual(withMigratedSkills(w));
+  const archived=readHistoricalSave(new URL('./fixtures/legacy-save-schema32-wood-bed.json.gz',import.meta.url));
+  const raw=JSON.parse(archived),loaded=deserializeWorld(archived);
+  expect(raw.schemaVersion).toBe(32);expect(loaded).toEqual(numberOnlyWorld(raw));
+  expect(loaded.jobs[0]).toMatchObject({kind:'bed',progress:raw.jobs[0].progress});expect(loaded.jobs[0]!.progress).toBeGreaterThan(0);
+  expect(account(loaded,'slate-blocks')).toBe(20);
   for(const mutation of ['job','ledger'] as const){const bad=structuredClone(raw);if(mutation==='job')bad.jobs[0].material='slate-blocks';else bad.deconstructed.lostBlocks={};expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow(/version 32/);}
-  const before=serializeWorld(w);for(const kind of ['stonecutter','campfire'] as const)expect(applyCommand(w,{type:'designate',kind,material:'slate-blocks',x:22,z:22}).ok).toBe(false);expect(serializeWorld(w)).toBe(before);
-  const placed=deconstructionCamp();placed.structures.push({id:placed.nextId++,kind:'stool',material:'slate-blocks',x:20,z:20,orientation:0,footprint:'standard',quality:'normal'});
-  for(const packed of [false,true]){const old=JSON.parse(serializeWorld(placed));((old.schemaVersion=32,withoutResearch(old)),withoutPawnSkills(old));if(packed){old.packed=[{building:old.structures[0],owner:{type:'ground',x:20,z:20}}];old.structures=[];}expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/version 32/);}
+  const before=serializeWorld(loaded);for(const kind of ['stonecutter','campfire'] as const)expect(applyCommand(loaded,{type:'designate',kind,material:'slate-blocks',x:22,z:22}).ok).toBe(false);expect(serializeWorld(loaded)).toBe(before);
+  for(const packed of [false,true]){
+    const old=structuredClone(raw),building={id:old.nextId++,kind:'stool',material:'slate-blocks',x:20,z:20,orientation:0,footprint:'standard',quality:'normal'};
+    if(packed)old.packed.push({building,owner:{type:'ground',x:20,z:20}});else old.structures.push(building);
+    expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/version 32/);
+  }
   for(const losses of [{wood:3},{'slate-blocks':-1},{'slate-blocks':1.5},[]]){const bad=JSON.parse(before);bad.deconstructed.lostBlocks=losses;expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();}
 });
