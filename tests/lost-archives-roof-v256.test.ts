@@ -11,9 +11,16 @@ import {commitAnimalImpact} from '../src/sim/wildlife-health.ts';
 import {damageRetainedAnimalBody256} from '../src/sim/corpses.ts';
 import {enableWildlife} from '../src/sim/wildlife.ts';
 import type {WildAnimal} from '../src/sim/wildlife-state.ts';
+import type {World} from '../src/sim/types.ts';
+import {readHistoricalSave} from './scenarios/old-schema.ts';
 
 test('a real retained human body freezes its original HP/clinical record in a compact256 owner',()=>{
- const w=registryCamp();Object.assign(w,{schemaVersion:256});const pawn=w.pawns[0]!;
+ const encoded=readHistoricalSave(new URL('./fixtures/legacy-two-formations-256.json.gz',import.meta.url));
+ const w:World=JSON.parse(encoded);expect(Number(w.schemaVersion)).toBe(256);
+ // The historical actor shapes remain untouched. This fixture declares no
+ // formation, so the body and its goods have only the local map's custody.
+ w.worldGroups!.groups=[];w.worldGroups!.selectedGroupId=null;
+ const pawn=w.pawns[0]!;
  injurePawn(w,pawn,'brain','crush',99000);expect(damageRetainedHumanBody256(w,pawn,20)).toBe(true);
  const clinical=JSON.stringify(pawn.health),age=JSON.stringify(pawn.age),a=detachMapOwners(w,0,w.planet!.homeTile),original=a.humans.find(h=>h.id===pawn.id)!;
  expect(original.pawn).toBe(pawn);expect(original.pawn?.body?.damage).toBe(20);
