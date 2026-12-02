@@ -1,5 +1,100 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Schéma 446 · `codex-perf12`
+
+Départ `ed24ec89`. Sauvegarde Yes importée à zéro tick, sans planète. Les Forges utilisent le témoin public de 80 colons sur 250 × 250. Mesures dans une instance Chrome WebGPU en mode normal à 1 440 × 1 000, son et musique coupés. La première trace dure 36 s par carte et inclut le coût du profileur. Les fichiers bruts sont sous `tmp/perf-20261202/perf12/`.
+
+### Publications calmes aux Forges à ×6
+
+La trace compte 32 Fulls calmes et quatre Fulls déclenchés par un événement, soit 0,89 Full calme/s et 1,00 Full/s sur la fenêtre. Le fil principal adopte 35 Fulls à 59,35 ms en moyenne et applique graphiquement 36 publications à 64,08 ms. Le débit du front physique est de 24,85 macro-ticks/s et la médiane des durées Worker rapportées est de 33,33 ms. Les compteurs de sous-étapes attribuent chacun environ 362 ms au calque des ressources et au lecteur d’acteurs, sur 37 appels. Leur périmètre est celui des lectures des compteurs aux bornes de la fenêtre.
+
+Le front physique référence la disposition des acteurs et le `World` du dernier Full. Les champs de pose, les portes, les piles, les cibles de repas, les contacts de travail et les sons sont appliqués à cette projection. Les besoins non physiques, les autres tâches, l’aspect des plantes et les données de campagne restent lus sur le `World` validé. Des sections résidentes envoient déjà des colonnes de changements pour les acteurs, les tâches, les températures et les ressources au sein des Fulls. Leurs révisions sont chaînées à celles du décodeur de `World`. Le calque de végétation dispose aussi d’une échéance prouvée avant laquelle une plante inchangée conserve le même aspect.
+
+Pour étirer la cadence, il faut faire parvenir les révisions de ces sections au décodeur de `World` et à ses lecteurs au même front confirmé. Une nouvelle enveloppe qui conserve le même décodage et la même application ferait payer les mêmes coûts. Une projection limitée aux champs visuels laisserait notamment les besoins et les travaux en retard dans les interfaces de jeu.
+
+Le premier essai indexe les échéances de végétation par position dans la liste des ressources. Les trois paires Chrome de 12 s ont les mêmes pixels à trois angles. Sur Yes le nombre médian de lignes visitées passe de 1 074 à 1 070 et le coût médian par Full monte de 0,9 / 1,1 / 1,0 à 1,3 / 1,2 / 1,3 ms. Aux Forges les changements de membres rendent l’index inutilisable à chaque Full. Le coût monte de 17,6 / 15,8 / 15,7 à 20,5 / 18,9 / 19,2 ms. Le nombre de Fulls/s varie de 1,08 à 1,00–1,08. Les baisses observées en adoption et en application aux Forges ne correspondent à aucun travail retiré dans ces deux étapes. L’essai par positions est écarté. Données dans `summary-natural.json`.
+
+Le deuxième essai s’appuie sur le répertoire des identités du journal et retrouve les positions pour les lignes émises. La première paire des Forges passe de 21 094 à 8 475 lignes visitées en médiane par Full, avec des pixels identiques. La préparation coûte 18,1 → 23,9 ms. Le pilote D3D12 a perdu le périphérique WebGPU pendant la deuxième paire des Forges (`DXGI_ERROR_DEVICE_HUNG`, puis `DXGI_ERROR_DEVICE_REMOVED`). Cette paire est exclue et le prototype est écarté. Données dans `directory-*.json`.
+
+Le troisième essai exploite la preuve du codec des ressources que les triplets de vie modifient seulement l’âge, le compteur d’obscurité et la prochaine vérification. La croissance, le début de la période sans feuilles et la borne de changement d’aspect sont évalués selon leurs lecteurs habituels. Le test ciblé fait coïncider cette dernière borne avec une écriture du compteur, puis vérifie un vrai changement de feuillage au tick suivant.
+
+Les quatre paires CPU à charge fixe isolent la préparation de l’aspect. Aux Forges elles lisent cinq Fulls à ×6 par bras et donnent 19,78 / 19,57 / 17,51 / 18,80 → 18,87 / 16,84 / 16,45 / 17,02 ms en moyenne par Full, soit −2,73 à −0,91 ms. Sur Yes elles lisent 17 Fulls à ×1 par bras et donnent 2,00 / 1,99 / 1,68 / 1,69 → 1,75 / 1,79 / 1,75 / 1,64 ms, soit −0,25 à +0,07 ms. Chrome a reproduit la perte du périphérique sur le bras témoin de la tentative sans limite de rafraîchissement. Données dans `summary-life-replay.json` et `life-vsync.log`.
+
+La reprise au rythme de rafraîchissement par défaut a également perdu le périphérique sur le témoin. Le patch des compteurs est archivé dans `natural-life-candidate.patch` et retiré de la branche. La migration des besoins, tâches, végétation et données de campagne vers des phases révisées reste ouverte. Les mesures de ce lot ne qualifient aucun allongement de la cadence des Fulls.
+
+### Profil de la faune aux Forges
+
+Le banc empaqueté mesure 800 macro-ticks après 70 ticks de chauffe. La passe de faune totalise 4 306 ms, dont 1 153 ms sous les fonctions de recherche de chemin identifiées. Les temps ci-dessous sont inclusifs. Le choix de promenade est compris dans la ligne promenade. Le reste comprend notamment le corps de la boucle, la navigation et ses jointures, ainsi que les fonctions sans attribution spécialisée.
+
+| Sous-étape | Temps échantillonné sur 800 macro-ticks | ms par macro-tick |
+|---|---:|---:|
+| Planification et réconciliation des décisions | 76 ms | 0,10 |
+| Besoins et repas | 431 ms | 0,54 |
+| Promenade, avec recherches | 1 537 ms | 1,92 |
+| Choix de la destination de promenade | 417 ms | 0,52 |
+| Danger et fuite | 68 ms | 0,08 |
+| Repos | 34 ms | 0,04 |
+| Reproduction, ponte et cycle de vie | 106 ms | 0,13 |
+| Santé, corps et exposition | 394 ms | 0,49 |
+| Échantillons hors des sous-étapes nommées | 1 363 ms | 1,70 |
+
+Le profil du banc complet donne 35,32 ms par macro-tick en moyenne, une médiane de 28,14 ms au suffixe macro et un p95 de 60,13 ms. Données dans `sim-forges.json`, `sim-forges.cpuprofile` et `wildlife-profile.json`.
+
+Le choix de promenade atteint souvent une région par plusieurs cases de sa frontière. Pour une région déjà construite, le parcours utilise directement son identifiant et vérifie une seule fois les bornes de la région. Les entrées encore inconnues gardent le filtre du bloc et l’ordre de construction d’origine. Les portes restent lues dans leur état courant. Les régions candidates, leur poids, l’ordre des tirages et les recherches de chemin restent identiques.
+
+Six séries de 100 macro-ticks après 40 ticks de chauffe permutent trois variantes. A est le départ, B essaie de sortir la lecture du régime avant le parcours des plantes et C ajoute la simplification des frontières. La comparaison B → C isole les frontières. Les trois variantes ont la même sauvegarde sur chaque témoin.
+
+| Temps cumulé dans le parcours des régions | B → C, ms par série | Écart apparié |
+|---|---:|---:|
+| Yes, 301 parcours | 21,41 / 22,34 / 23,28 / 23,22 / 27,50 / 23,19 → 18,14 / 17,30 / 17,93 / 19,71 / 15,06 / 18,53 | médiane −4,85 ms, de −12,45 à −3,27 |
+| Les Forges, 543 parcours | 25,39 / 25,85 / 23,51 / 25,69 / 23,31 / 27,83 → 20,00 / 20,64 / 24,83 / 23,56 / 22,24 / 21,67 | médiane −3,67 ms, de −6,17 à +1,32 |
+
+Le gain mesuré porte sur le parcours des régions. Le coût total du macro-tick varie de −11,07 à +1,68 ms sur Yes et de −1,62 à +11,55 ms aux Forges. L’essai des repas est retiré. Il n’observe qu’une recherche aux Forges par fenêtre et trois sur Yes. Les écarts sur Yes vont de −2,55 à +2,91 ms, avec une médiane de +1,07 ms pour les trois appels cumulés. Données dans `wildlife-{yes,forges}-{a,b,c}*.json`.
+
+### Rendu de Yes à ×1
+
+Sous profileur, `renderScene` prend 4,19 ms sur 5,58 ms par callback RAF. Les échantillons de préparation et de soumission directe des objets totalisent 14 809 ms, dont environ 5 071 ms dans l’entrée de mise à jour des bindings. Les écritures `writeBuffer` prennent 1 180 ms en propre, pour l’ensemble des écritures GPU. Les intervalles RAF sous profileur ont un p95 de 13,7 ms. Les fenêtres sans profileur servent à la comparaison avec le budget de 5 ms.
+
+L’essai regroupe les écritures disjointes d’un tampon d’uniformes lorsque leur étendue tient dans 256 octets. L’intervalle entre deux écritures provient du même miroir CPU et contient les octets déjà soumis. Chaque dessin conserve ses valeurs, ses liaisons et son ordre. Le relevé des appels WebGPU porte sur 120 images par bras après la fenêtre de débit.
+
+| Yes ×1, quatre paires de 30 s A/B, B/A, A/B, B/A | A → B | Écart apparié |
+|---|---:|---:|
+| Écritures d’uniformes par image | 153,8 / 156,8 / 161,1 / 159,5 → 72,6 / 90,8 / 73,3 / 73,3 | −87,8 à −66,0 appels |
+| Octets d’uniformes par image | 1 986 / 1 893 / 1 978 / 1 993 → 3 925 / 3 517 / 4 023 / 4 008 | +1 624 à +2 045 octets |
+| Images/s | 181,1 / 190,6 / 188,4 / 184,8 → 191,2 / 183,0 / 188,7 / 189,5 | −7,6 à +10,1 |
+| p95 RAF | 10,4 / 9,3 / 9,6 / 9,7 → 9,1 / 9,9 / 9,5 / 9,4 ms | −1,3 à +0,6 ms |
+| Rendu CPU par callback | 3,48 / 3,34 / 3,38 / 3,45 → 3,34 / 3,47 / 3,38 / 3,38 ms | −0,15 à +0,13 ms |
+
+Les douze prises à trois angles sur Yes sont identiques pixel à pixel. La dispersion du p95 et du débit empêche d’attribuer un gain global à la réduction des appels. Le p95 de cette session se situe entre 9,1 et 10,4 ms sur les deux bras. Données dans `summary-uniforms.json` et les huit fenêtres `uniforms-yes-*.json`.
+
+Aux Forges à ×6, trois paires de 12 s donnent 154,5 / 150,9 / 137,4 → 77,6 / 73,8 / 75,3 écritures par image. Le débit donne 98,8 / 97,6 / 93,2 → 89,2 / 100,3 / 97,8 i/s, le p95 15,1 / 15,0 / 15,9 → 17,2 / 14,6 / 14,7 ms, et le débit du front 25,38 / 25,47 / 24,55 → 24,64 / 25,82 / 24,01 macro-ticks/s. Les écarts appariés sont de −9,7 à +4,5 i/s, −1,2 à +2,1 ms au p95, et −0,73 à +0,35 macro-tick/s. Les neuf prises des Forges ont les mêmes pixels. Données dans `summary-uniforms-forges.json`.
+
+### Vérifications d’identité
+
+Le rejeu strict de la branche finale retrouve les mêmes 554 messages et 105 événements audio sur Yes après 134 macro-ticks. Aux Forges, il retrouve les mêmes 743 messages et 577 événements audio après 135 macro-ticks. Il adopte 45 Fulls et 497 phases sur Yes, 39 Fulls et 508 phases aux Forges. Les deux sauvegardes sont identiques octet pour octet. Les vérifications exhaustives de la végétation, des journaux de terrain et de ressources, de l’index des piles et des porteurs humains sont actives dans ces rejeux. Données dans `replay-final-{yes,forges}-strict.json`.
+
+Quatre petits groupes Vitest avec un worker donnent 80 tests verts, dont le cas supplémentaire du prototype de végétation. Ils couvrent les cultures, le transport des ressources, les marqueurs de chasse, la faune, les acteurs et leurs phases. Le passage complet du fichier historique des promenades a été interrompu pendant ses migrations répétées. Le cas ciblé sur le calcul de l’attente passe. Le typage est vert.
+
+### Dernières fenêtres Chrome exploitables
+
+Ces plages portent sur le bras avec regroupement des écritures, seul changement produit dans ces builds. La perte du périphérique empêche la mesure Chrome de la branche combinée. Les 21 vues de ce bras correspondent à celles du témoin. Le regroupement est retenu pour la réduction directe des appels WebGPU et la dispersion des résultats globaux.
+
+| Mesure | Yes ×1 | Les Forges ×6 |
+|---|---:|---:|
+| Débit graphique | 183,0–191,2 i/s | 89,2–100,3 i/s |
+| RAF p95 | 9,1–9,9 ms | 14,6–17,2 ms |
+| RAF p99 | 22,2–22,8 ms | 91,3–104,7 ms |
+| Intervalles RAF de plus de 50 ms | 8–9 en 30 s | 26–29 en 12 s |
+| Front livré | 6,00–6,03 macro-ticks/s | 24,01–25,82 macro-ticks/s |
+| Calcul Worker par macro-tick, médianes de fenêtre | 5,0–6,0 ms | 30,59–39,13 ms |
+| Fulls émis par seconde | 2,80–2,87 | 1,08–1,15 |
+| Adoption par Full | 13,51–14,67 ms | 53,58–58,22 ms |
+| Application par Full | 10,27–10,99 ms | 54,47–61,52 ms |
+
+Les plus gros coûts ouverts restent l’admission et l’application des Fulls aux Forges, la planification et les décisions de faune dans le Worker, puis la préparation des objets dans Three sur Yes. La soumission directe reste le premier poste visible du profil sur Yes.
+
+L’empreinte du RWS privé est identique avant et après le lot. Les builds temporaires, l’import local et le rapport privé ont été retirés. Les mesures brutes et les scripts de qualification restent sous `tmp/perf-20261202/perf12/`. La marge finale sur C: est de 17,50 Gio.
+
 ## Schéma 446 · `codex-perf11`
 
 Départ `9e0314db`. Yes est importée à zéro tick, sans planète. Les Forges utilisent le témoin public. Les mesures jouent dans une seule instance Chrome WebGPU en mode normal à 1 440 × 1 000, son et musique coupés. La trace CPU initiale dure 36 s après chauffe par témoin. Les comparaisons de cadence utilisent ensuite des fenêtres sans profileur.
