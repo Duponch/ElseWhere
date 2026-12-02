@@ -16,8 +16,9 @@ type Rows={readonly mode:'rows';readonly reset:boolean;readonly count:number;
  readonly order?:readonly number[]};
 type ListDelta={readonly mode:'literal'}|Rows;
 export interface ResidentActorsDelta {readonly pawns:ListDelta;readonly animals:ListDelta}
-interface HeldList {readonly rows:readonly Data[];readonly slots:ReadonlyMap<number,number>}
-interface Lists {readonly pawns?:HeldList;readonly animals?:HeldList}
+interface HeldList {readonly rows:readonly Data[]}
+interface CapturedList extends HeldList {readonly slots:ReadonlyMap<number,number>}
+interface Lists<T extends HeldList=HeldList> {readonly pawns?:T;readonly animals?:T}
 const LITERAL=Object.freeze({mode:'literal' as const});
 const MAX_ROWS=65536,MAX_NODES=1048576,MAX_DEPTH=24;
 const own=Object.hasOwn;
@@ -79,7 +80,7 @@ class ActorValueCapture {
   for(let i=0;i<v.length;i++)if(!own(v,i)||!Object.is(this.read(v[i],before[drop+i],2),before[drop+i]))return 0;
   return drop;
  }
- encode(live:unknown,previous:HeldList|undefined,nextId:number):{section:ListDelta;held?:HeldList} {
+ encode(live:unknown,previous:CapturedList|undefined,nextId:number):{section:ListDelta;held?:CapturedList} {
   if(!Array.isArray(live)||live.length>MAX_ROWS||Object.getPrototypeOf(live)!==Array.prototype||Object.keys(live).length!==live.length)return {section:LITERAL};
   try {
    const rows:Data[]=[],full:Data[]=[],numbers:number[]=[],values:Edit[]=[],tails:number[]=[],seen=new Set<number>();
@@ -113,7 +114,7 @@ class ActorValueCapture {
 }
 
 export class ResidentActorsEncoder {
- private readonly capture=new ActorValueCapture();private held:Lists={};
+ private readonly capture=new ActorValueCapture();private held:Lists<CapturedList>={};
  clear():void {this.held={};}
  prepare(packet:SnapshotMessage<true>){
   const previous=this.held,checkpoint=packet.kind==='checkpoint',world={...packet.world} as unknown as Data;
@@ -122,7 +123,7 @@ export class ResidentActorsEncoder {
   const animals=this.capture.encode(wildlife?.animals,checkpoint?undefined:previous.animals,packet.world.nextId);
   if(pawns.section.mode==='rows')world.pawns=0;
   if(animals.section.mode==='rows')world.wildlife={...wildlife,animals:0};
-  return {packet:{...packet,world} as unknown as SnapshotMessage<true>,actors:{pawns:pawns.section,animals:animals.section} satisfies ResidentActorsDelta,previous,held:{pawns:pawns.held,animals:animals.held} satisfies Lists};
+  return {packet:{...packet,world} as unknown as SnapshotMessage<true>,actors:{pawns:pawns.section,animals:animals.section} satisfies ResidentActorsDelta,previous,held:{pawns:pawns.held,animals:animals.held} satisfies Lists<CapturedList>};
  }
  commit(draft:ReturnType<ResidentActorsEncoder['prepare']>):void {
   if(draft.previous!==this.held)throw Error('Lost actor producer predecessor');this.held=draft.held;
@@ -287,7 +288,7 @@ function decodeList(raw:unknown,old:HeldList|undefined,nextId:number,checkpoint:
   for(const change of changes.values())sealChangedActor(change.row,change.before,change.keys,change.fields);
   sealActorList(rows,nextId,before?.rows);
  }catch(e){if(e===UNSUPPORTED)return;throw e;}
- return {literal:false,held:{rows,slots:slots(rows)}};
+ return {literal:false,held:{rows}};
 }
 
 export class ResidentActorsFrameOwner {
