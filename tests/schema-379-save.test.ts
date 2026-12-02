@@ -3,15 +3,16 @@ import {createWorld} from '../src/sim/engine.ts';
 import {deserializeWorld,serializeWorld,validateCampaignSchema378} from '../src/sim/serialization.ts';
 import {validConstructionTransport379} from '../src/sim/construction-forbid-save-379.ts';
 import {validatePawnRecordShape,validateDetachedPawnRecordShape,validateAwayPawnRecordShape,validateShipCasketPawnShape277,validateRetainedShipCasketPawnShape277,validateRetainedPlayerCasketPawnShape271} from '../src/sim/pawn-record-save.ts';
-import {SCHEMA_VERSION,type Pawn} from '../src/sim/types.ts';
+import type {Pawn} from '../src/sim/types.ts';
+import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema.ts';
 
 const batch=()=>({sourcePileId:10,quantity:5,phase:'pickup',destination:{type:'job',jobId:20},carryPileId:null,constructionBatch379:{item:'wood',sources:[{pileId:10,quantity:5}],destinations:[{jobId:20,quantity:5}]}});
 const opportunity=()=>({sourcePileId:10,quantity:5,phase:'pickup',destination:{type:'stockpile',stockpileId:20},carryPileId:11,haulOpportunity379:{quantity:2}});
 
 test('378 migration changes only the version after its complete original validation',()=>{
- const original=JSON.parse(serializeWorld(createWorld(379,20,20)));original.schemaVersion=378;
+ const original=JSON.parse(asOldSchema(serializeWorld(createWorld(379,20,20)),378));
  expect(validateCampaignSchema378(original)).toEqual([]);const before=JSON.stringify(original);
- expect(JSON.parse(serializeWorld(deserializeWorld(before)))).toEqual({...original,schemaVersion:SCHEMA_VERSION});expect(JSON.stringify(original)).toBe(before);
+ expect(deserializeWorld(before)).toEqual(numberOnlyWorld(original));expect(JSON.stringify(original)).toBe(before);
 });
 
 test('379 descriptor preflight reaches every retained owner lane before reconstruction',()=>{
