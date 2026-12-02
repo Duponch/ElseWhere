@@ -505,12 +505,13 @@ function captureLazyNavigation379(world:World,terrainOverride:DuckTerrainOverrid
   if(human&&isFenceGateSpeedSchema303(version))for(const s of filteredStructures(world,'fence-gates',s=>s.kind==='fence-gate'))addDoor(s);
   const plants=plantPathCosts441(world),hasPlants=plants.size>0;
   const anyChunk=!!(pileFacts.mask&PILE_CHUNK),anyFloor=!!(pileFacts.mask&PILE_MATERIAL_FLOOR);
-  const initial=(i:number):number|undefined=>{const value=columns.pages[Math.floor(i/256)]?.costs[i%256],v=value===undefined&&(!Number.isInteger(i)||i<0||i>=size)?base.costs.get(i):value||undefined;return v!==undefined||!frames?v:frames.get(i);};
+  const objectCost=(i:number):number|undefined=>{const value=columns.pages[Math.floor(i/256)]?.costs[i%256],v=value===undefined&&(!Number.isInteger(i)||i<0||i>=size)?base.costs.get(i):value||undefined;return v!==undefined||!frames?v:frames.get(i);};
+  const initial=hasPlants?(i:number)=>plants.has(i)?Math.max(objectCost(i)??0,467):objectCost(i):objectCost;
   /** The capture's object cost at i (its `costs` map entry). */
   const sparse=(i:number):number|undefined=>{
     let v=initial(i);const f=facts[i]!;
     if(f&PILE_CHUNK)v=Math.max(v??0,1400);
-    if((f&PILE_MATERIAL_FLOOR)||hasPlants&&plants.has(i))v=Math.max(v??0,467);
+    if(f&PILE_MATERIAL_FLOOR)v=Math.max(v??0,467);
     const waits=doors.get(i);if(waits)for(const wait of waits)v=Math.max(v??0,terrain[i]??0)+wait;
     return v;
   };
