@@ -20,9 +20,10 @@ test('milk is an edible raw ingredient without a raw-meat thought', () => {
   const bill=newCookingBill(1);
   expect(bill.filters.milk).toBe(true);
   expect(validBillSettings(bill)).toBe(true);
-  delete bill.filters.milk;
-  expect(validBillSettings(bill,'simple-meal',119)).toBe(true);
-  expect(validBillSettings(bill,'simple-meal',120)).toBe(false);
+  const historical=newCookingBill(1,'simple-meal',119);
+  delete historical.filters.milk;
+  expect(validBillSettings(historical,'simple-meal',119)).toBe(true);
+  expect(validBillSettings(historical,'simple-meal',120)).toBe(false);
 });
 
 test('raw milk is physically ingested and its remainder survives save/load', () => {
