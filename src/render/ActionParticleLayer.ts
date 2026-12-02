@@ -77,7 +77,9 @@ function particleGeometry(): THREE.InstancedBufferGeometry {
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setAttribute('pSlot', new THREE.Float32BufferAttribute(slots, 1));
   geometry.setIndex(indices);
-  const records = new THREE.InstancedInterleavedBuffer(new Float32Array(MAX_PARTICLE_EMITTERS * RECORD), RECORD).setUsage(THREE.DynamicDrawUsage);
+  // Three r186 uploads DynamicDrawUsage attributes even when their version
+  // stays stable. The emitter writer already versions every changed prefix.
+  const records = new THREE.InstancedInterleavedBuffer(new Float32Array(MAX_PARTICLE_EMITTERS * RECORD), RECORD);
   geometry.setAttribute('eA', new THREE.InterleavedBufferAttribute(records, 4, 0));
   geometry.setAttribute('eB', new THREE.InterleavedBufferAttribute(records, 4, 4));
   geometry.setAttribute('eC', new THREE.InterleavedBufferAttribute(records, 4, 8));

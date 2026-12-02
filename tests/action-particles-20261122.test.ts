@@ -247,6 +247,7 @@ test('one resident draw with a fixed pool: never grows, never uploads while noth
   const layer = new ActionParticleLayer({ travelTime: uniform(0) });
   try {
     const geometry = layer.mesh.geometry, records = (geometry.getAttribute('eA') as THREE.InterleavedBufferAttribute).data, array = records.array;
+    expect(records.usage).toBe(THREE.StaticDrawUsage);
     const sleeping = many(40, 'sleeping'), source = poseSource(sleeping);
     layer.setPresentation(false, 1, 30);
     layer.update(sleeping, source); layer.present(100);

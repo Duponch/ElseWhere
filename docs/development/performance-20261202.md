@@ -8,6 +8,34 @@ Deux cas isolés exercent les vrais modèles et marqueurs du lièvre et de l’a
 
 Le build instrumenté 430 compile et Chrome atteint le menu. Le chargement de Yes échoue avec la même exception dans le constructeur de `MainColonyRenderer` à l’initialisation des modèles de faune. Le profil de production, la qualification des FPS et l’évaluation de l’application graphique des publications restent bloqués sur ce catalogue.
 
+Le test intégré des vingt lièvres passe dans une configuration diagnostique isolée. Cette configuration retire la seule tentative de construction du lot vide de l’alphacastor et refuse toute carte où l’espèce est présente, vivante ou sous forme de cadavre. Les sources produit et les assertions du test restent intactes dans cette exécution de diagnostic.
+
+## Rendu et publications · profil diagnostique au schéma 430
+
+La même isolation permet de repérer des postes de coût en Chrome WebGPU AMD RDNA-1 sur Yes et Les Forges. Le build normal échoue à la frontière signalée plus haut. Les chiffres ci-dessous viennent d’une fenêtre de 12 s par carte, avec profil V8 et timestamps GPU, et ne qualifient pas un débit de production.
+
+| Colonie | Débit soumis | RAF p95 / p99 | CPU callback / soumission | GPU p50 / p95 | Full adoption / application |
+|---|---:|---:|---:|---:|---:|
+| Yes ×1 | 202,0 images/s | 9,1 / 22,0 ms | 4,25 / 3,14 ms | 2,71 / 3,19 ms | 12,4 / 10,6 ms |
+| Les Forges ×6 | 111,6 images/s | 15,6 / 91,5 ms | 6,90 / 3,66 ms | 3,29 / 3,88 ms | 49,1 / 47,3 ms |
+
+À ×1 sur Yes, `renderScene` représente 73,5 % du temps des callbacks. Three passe 41,1 % des échantillons V8 dans `_renderObjectDirect` en inclusif et 14,3 % dans la mise à jour des bindings. L’attribution séparée par lot sur 120 images mesure 14,5 ms pour les roches (`MeshStandardNodeMaterial`, 624 appels), 14,1 ms pour le lot de piles arrondies `1:1` (`MeshLambertNodeMaterial`, 156 appels) et 9,6 ms pour les cultures (`MeshLambertNodeMaterial`, 360 appels). Ces trois lots ne transfèrent aucun attribut géométrique dans cette fenêtre. Le lot des particules (`SpriteNodeMaterial`) transfère 3 932 160 octets en 120 appels, soit exactement sa capacité entière à chaque dessin échantillonné.
+
+Sur Les Forges à ×6, le drain avant image représente 10,5 % des échantillons, dont 7,2 % d’adoption résidente. L’application de World représente 7,4 %, et la mise à jour des piles 4,7 % du profil total, phases comprises. Le front reçu atteint 29,8 ticks/s dans cette fenêtre. Les roches restent en tête de l’attribution par lot. Les parcours d’admission et d’application de publication n’ont pas été modifiés dans cette reprise.
+
+## Particules · transferts à la version du tampon
+
+Le producteur des particules marque déjà chaque préfixe d’émetteurs modifié. Three r186 renvoyait malgré cela le tampon à chaque dessin parce que le lot utilisait `DynamicDrawUsage`. Le tampon instancié garde le même format, les mêmes tailles et les mêmes plages écrites. Le transfert s’appuie désormais sur la version validée par l’écrivain du lot.
+
+Deux paires A/B alternées de 10 s à la vitesse testée sur chaque carte, en diagnostic Chrome dans les conditions d’isolation ci-dessus. Les listes entre crochets donnent les deux passages.
+
+| Colonie | Kio de particules par soumission A → B | Soumissions/s A → B | RAF p95, ms A → B | Front physique, ticks/s A → B |
+|---|---:|---|---|---|
+| Yes ×1 | 25,758 [26,106 / 25,409] → 0,093 [0,095 / 0,090] | 220,1 [232,5 / 207,8] → 233,0 [263,9 / 202,1] | 7,0 / 7,8 → 5,9 / 8,2 | 6,03 / 5,99 → 6,00 / 6,00 |
+| Les Forges ×6 | 21,491 [22,162 / 20,820] → 0,652 [0,640 / 0,663] | 105,0 [120,0 / 90,0] → 111,4 [119,2 / 103,6] | 13,6 / 22,1 → 14,0 / 16,2 | 31,23 / 26,25 → 30,63 / 26,26 |
+
+Le gain reproductible concerne les transferts (−99,6 % sur Yes, −97,0 % sur Les Forges). La sonde relève zéro octet renvoyé sous une version déjà transférée dans les quatre passages B. Les FPS et le p95 évoluent en sens opposés selon la paire. Le budget de 5 ms ne passe dans aucun relevé Yes. Les dix cas Vitest des particules passent. Les douze comparaisons de rendu à tick et angle identiques donnent 17,28 millions de pixels égaux. Les six scripts Worker des deux builds sont identiques bit à bit. Le correctif conserve les données publiées et la cadence du code de rendu.
+
 ## Surcoût du schéma 430 sur Les Forges
 
 Même sauvegarde publiée des Forges pour `453fb056` (421) et `bb8ad93a` (430), chargée et migrée par chaque version. Le banc esbuild `perf-save-bench.ts` tourne dans le scope fermé d’origine, 160 macro-ticks mesurés après 45 d’échauffement. Quatre paires A/B alternées, une mesure à la fois.
@@ -20,6 +48,20 @@ Même sauvegarde publiée des Forges pour `453fb056` (421) et `bb8ad93a` (430), 
 Le surcoût observé va de +0,189 à +4,215 ms dans les quatre premières paires, avec +0,988 ms de médiane et +1,595 ms en moyenne (+7,0 %). Deux paires dans l’ordre inverse, toujours présentées 421 → 430, donnent 24,088 → 25,327 et 30,351 → 36,108 ms. Les six paires donnent le même signe. L’ensemble atteint 24,359 → 26,588 ms (+9,2 %), avec +1,156 ms de médiane et une étendue de +0,189 à +5,757 ms. Le +17 % initial est plausible sur un passage isolé, mais ne constitue pas la valeur typique de cette comparaison. La comparaison interschémas mesure l’effet global des versions sur ce témoin.
 
 Profil CPU du schéma 430, 240 macro-ticks après 60 d’échauffement sous échantillonnage V8. La frontière représente 89,6 % de la fenêtre sur Yes et 89,8 % sur Les Forges. La passe de faune représente 24,9 % et 16,4 % en temps inclusif, navigation comprise. Sur Yes le lien bureau–analyseur reconstruisait à chaque essai un ensemble opaque à partir de toutes les structures. `researchFacilityLinked` compte 1,42 % en propre, plus environ 1,2 point sous ses lectures de l’empreinte des structures. Ces postes n’expliquent pas à eux seuls l’écart interschémas des Forges.
+
+Une série complémentaire compare cinq révisions avec le même banc et les mêmes durées. Le premier tour suit l’ordre croissant des révisions, le deuxième l’ordre inverse et le troisième permute les positions.
+
+| Révision | Macro-tick Les Forges, ms par passage |
+|---|---|
+| 421 `453fb056` | 24,858 / 25,973 / 25,371 |
+| 422 `3e658a50` | 24,161 / 24,327 / 24,227 |
+| 425 `7ca48390` | 23,421 / 24,953 / 25,263 |
+| 429 `20c4290b` | 26,747 / 27,436 / 25,301 |
+| 430 `bb8ad93a` | 23,569 / 24,211 / 25,519 |
+
+La série complémentaire donne 25,401 → 24,433 ms de moyenne entre 421 et 430 et change le signe de l’écart. Le ralentissement 421 → 430 est observé dans la session dédiée, mais son amplitude et sa persistance dépendent de la série. Le +17 % initial ne se confirme pas comme un coût stable. Le maximum de la série apparaît au palier 429 dans deux tours sur trois. Ces écarts portent sur les versions complètes du moteur.
+
+Trois paires supplémentaires encadrent le changement des files de récolte entre `c8dd01cf` et `2fb9389e`. Les passages donnent 24,019 → 23,571, 24,754 → 25,947 et 26,151 → 24,173 ms. L’écart va de −1,978 à +1,193 ms. Cette alternance ne permet pas d’attribuer le maximum du palier 429 à ce changement.
 
 ## Frontière macro · liens de recherche indexés
 
@@ -34,7 +76,7 @@ Quatre paires A/B alternées, mêmes sauvegardes 430, 240 macro-ticks après 60 
 
 Trois paires sur quatre sont favorables sur chaque carte. La suppression du parcours complet dans le Worker est vérifiée indépendamment de la dispersion des chronos. Cette comparaison porte sur la simulation seule à schéma constant. Elle ne permet pas de soustraire l’écart mesuré entre 421 et 430 et d’en attribuer la cause au lien de recherche.
 
-Le rejeu virtuel strict du Worker confirme l’identité des 549 messages de Yes et des 739 des Forges dans leur ordre d’émission. Le lecteur résident adopte respectivement 49 Fulls et 488 phases après 135 macro-ticks, puis 41 Fulls et 518 phases après 140 macro-ticks. Les deux textes de sauvegarde sont identiques octet pour octet entre A et B. Le typage passe. Les données de cette reprise sont sous `tmp/perf-20261202-perf2/`.
+Le rejeu virtuel strict du Worker confirme l’identité des 549 messages de Yes et des 739 des Forges dans leur ordre d’émission. Le lecteur résident adopte respectivement 49 Fulls et 488 phases après 135 macro-ticks, puis 41 Fulls et 518 phases après 140 macro-ticks. Les deux textes de sauvegarde sont identiques octet pour octet entre A et B. Le typage et le build Pages passent. Les données de cette reprise sont sous `tmp/perf-20261202/schema430/`.
 
 ## Premier lot · schéma 421
 
