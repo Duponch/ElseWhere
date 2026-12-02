@@ -26,6 +26,8 @@ describe('native Bio decisions are confirmed commands',()=>{
  });
  it('shows pending movement/heterogeneous queues with player-facing names',()=>{
   const f=ui();f.p.orderedQueue378=[{type:'draft-move',pawnIds:[f.p.id],target:{x:2,z:2},queue:false},{type:'order-animal-378',pawnId:f.p.id,animalId:99,action:'tame',queue:false}];f.p.draft={lastActiveTick:0,target:null,queue:[{x:3,z:3}]};
-  const page=buildNativeInspector(f.state,f.actions)!,row=page.rows.find(r=>r.id==='pawn-orders')!;expect(row.value).toContain('3 en file');expect(row.hint).toBe('Se déplacer → Apprivoiser → Se déplacer');expect(row.hint).not.toContain('draft-move');
+  const page=buildNativeInspector(f.state,f.actions)!,row=page.rows.find(r=>r.id==='pawn-orders')!;
+  // The reserved draft prefix runs before the heterogeneous FIFO.
+  expect(row.value).toContain('3 en file');expect(row.hint).toBe('Se déplacer → Se déplacer → Apprivoiser');expect(row.hint).not.toContain('draft-move');
  });
 });

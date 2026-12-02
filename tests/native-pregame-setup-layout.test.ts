@@ -1,6 +1,7 @@
 import {expect,test} from 'vitest';
 import {layoutNativePage,type NativePageBox} from '../src/ui3d/native-layout';
 import type {NativeControl,NativePage,NativeRow} from '../src/ui3d/native-contract';
+import {createPawnsUiHarness} from './helpers/native-pregame-pawns-harness';
 
 const measure=(text:string,size:number)=>Array.from(text).length*size*.51;
 const button=(id:string,label=id):NativeControl=>({id,label,onActivate:()=>{}});
@@ -29,14 +30,19 @@ function roster(count=8):NativePage{
   return{id:'declared-roster',title:'Préparer les personnages',layout:'setup',width:1260,height:764,setupCatalogueWidth:240,rows,portrait:{url:'layout-only-not-decoded',label:'Portrait déclaré'},actions:[button('previous','Précédent'),button('start','Démarrer')]};
 }
 
-test('wide setup keeps all12 skills and8 names reachable at720px; portrait uses the right header space, not Bio padding',()=>{
-  const page=roster(),before=JSON.stringify(page),box=layoutNativePage(page,{width:1280,height:720},true,measure),details=box.regions.details!,catalogue=box.regions.catalogue!,portrait=box.portraitRect!;
-  for(let i=0;i<12;i++)expect(bottom(box,'skill-'+i)).toBeLessThanOrEqual(details.y+details.height);
-  expect(bottom(box,'candidate-7')).toBeLessThanOrEqual(catalogue.y+catalogue.height);
-  const bio=box.rows.find(row=>row.row.id==='actions')!,name=box.rows.find(row=>row.row.id==='name')!,skills=box.rows.find(row=>row.row.id==='skills')!,health=box.rows.find(row=>row.row.id==='health')!;
-  expect(box.header+bio.top).toBeLessThan(portrait.y+portrait.height);
-  expect(name.x+name.width).toBeLessThanOrEqual(portrait.x);expect(skills.x).toBeGreaterThan(bio.x);expect(health.x).toBeGreaterThan(skills.x);
-  expect(box.rows.find(row=>row.row.id==='candidate-0')!.controls[0]!.width).toBeGreaterThan(catalogue.width*.8);
+test('wide setup shows all twelve Bio skills and eight names at 720px with the portrait to the right',async()=>{
+  const f=createPawnsUiHarness();await f.enterPawns();
+  const page=f.page!,before=JSON.stringify(page),box=layoutNativePage(page,{width:1280,height:720},true,measure);
+  const details=box.regions.details!,catalogue=box.regions.catalogue!,portrait=box.portraitRect!;
+  const bio=box.rows.find(row=>row.row.id==='candidate-name')!;
+  expect(bio.bio!.skills).toHaveLength(12);
+  for(const skill of bio.bio!.skills)expect(box.header+bio.top+skill.row.y+skill.row.height).toBeLessThanOrEqual(details.y+details.height);
+  const candidates=box.rows.filter(row=>/^candidate-\d+$/.test(row.row.id));
+  expect(candidates).toHaveLength(8);
+  for(const candidate of candidates)expect(bottom(box,candidate.row.id)).toBeLessThanOrEqual(catalogue.y+catalogue.height);
+  expect(box.header+bio.top).toBe(portrait.y);
+  expect(bio.x+bio.width).toBeLessThanOrEqual(portrait.x);
+  expect(candidates[0]!.controls[0]!.width).toBeGreaterThan(catalogue.width*.8);
   expect(JSON.stringify(page)).toBe(before);
 });
 
