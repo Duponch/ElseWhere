@@ -1,5 +1,6 @@
 import {expect,test} from 'vitest';
-import {registryCamp,legacy254} from './helpers/world-maps-v255.ts';
+import {registryCamp} from './helpers/world-maps-v255.ts';
+import {asOldSchema,readHistoricalSave} from './scenarios/old-schema.ts';
 import {FLOOR_KINDS,FLOOR_DEFINITIONS,floorAvailable,isBuildableFloor,flooringRecipe,removeFloor} from '../src/sim/flooring.ts';
 import {terrainSupportsAffordance256,terrainSupportsFloor256,terrainGroundFertility256} from '../src/sim/natural-terrain-runtime-256.ts';
 import {floorRoomMarketValue} from '../src/sim/room-market-value.ts';
@@ -40,11 +41,11 @@ test('RAW/checkpoint/same-tick delta and reload preserve both exact floor IDs; r
  const before=structuredClone(a.world),tick=w.tick;w.tiles[cell]!.floor='ancient-concrete';const delta=structuredClone(enc.encode(w,0,0));expect(delta.kind).toBe('delta');if(delta.kind!=='delta')throw Error('Expected actual same-tick delta');expect(delta.tiles?.find(row=>row[0]===cell)?.[5]).toBe('ancient-concrete');
  const b=dec.adopt(delta);expect(b.status,b.status==='resync'?b.reason:undefined).toBe('applied');if(b.status!=='applied')throw Error('Actual floor delta refused');expect(b.world.tick).toBe(tick);expect(b.world.tiles[cell]!.floor).toBe('ancient-concrete');expect(a.world).toEqual(before);
  const valid=structuredClone(enc.encode(w,0,0,true)),bad=structuredClone(valid);if(bad.kind!=='checkpoint')throw Error('Expected checkpoint');bad.world.tiles[cell]!.floor='unmapped-ancient-floor' as Tile['floor'];const accepted=structuredClone(b.world);expect(dec.adopt(bad).status).toBe('resync');expect(b.world).toEqual(accepted);expect(dec.adopt(valid).status).toBe('applied');
- const old=legacy254(registryCamp());
- // Build only this historical fixture before its baseline: the current real
- // constructor now owns a256-only mind tracker; an original254 never did.
- for(const pawn of old.pawns as World['pawns'])if(pawn.mental)delete pawn.mental.wander;
- expect(()=>deserializeWorld(JSON.stringify(old))).not.toThrow();for(const floor of kinds){const forged=structuredClone(old);(forged.tiles as Tile[])[cell]!.floor=floor;expect(()=>deserializeWorld(JSON.stringify(forged))).toThrow();}
+ const archive=readHistoricalSave(new URL('./fixtures/group-freight-v401-prepared253.json',import.meta.url));
+ const historical=asOldSchema(archive,254),old=JSON.parse(historical) as World;
+ const oldCell=old.tiles.findIndex(t=>t.terrain==='grass'&&!t.floor);expect(oldCell).toBeGreaterThanOrEqual(0);
+ expect(()=>deserializeWorld(historical)).not.toThrow();
+ for(const floor of kinds){const forged=structuredClone(old);forged.tiles[oldCell]!.floor=floor;expect(()=>deserializeWorld(JSON.stringify(forged))).toThrow();}
  expect(terrainSurfaceLabel(w.tiles[cell]!)).toBe('Béton ancien');expect(terrainTravelDelay(w,cell)).toBe(0);
 });
 test('real removal helper restores the same substrate and creates no salvage, ID or RNG draw',()=>{
