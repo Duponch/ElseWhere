@@ -43,7 +43,7 @@ const factoryText=`(function(d:any){
  let selectedPawn,selectedCell,selectedObject,selectedObjects:any[]=[],nativeCampProgress,nativeCaravanProgress;
  let currentSpeed=0,lastSpeed=1,stepMs=0,replacingWorld=false,presentationPreparation,simulationStopped=false,graphicsFault=false,graphicsRecovering=false;
  let nativeShipTerminal298,nativeBaseTab,nativeBaseInspector,nativeToolPalette,nativeEncounterKey,nativeHudHiddenInspectorKey;
- let launchProgress,nativePlanColor369,nativeGameOptions=false,nativeDevPanelOpen=false,devArmed;
+ let launchProgress,nativePaintColor438='Structure_Red',nativePlanColor369,nativeGameOptions=false,nativeDevPanelOpen=false,devArmed;
  let nativeGuidance,nativeMapSearch,nativePublicationRevision=0;
  const nativeEnvironmentModes={room:false,beauty:false},nativeBedOwnersVisible=false;
  const nativeWindows=new NativeWindowStack(),shootingControls={active:false};
