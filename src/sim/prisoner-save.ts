@@ -133,7 +133,7 @@ export function validatePrisoners(w:World,version:number,ids:Set<number>):string
       const colony=version>=213&&isColonist(p);
       if(colony&&!validPrisonerPawnShape(p as unknown as Record<string,unknown>,version,w))errors.push('Invalid local colony detention.');
       if(isColonist(p)&&!colony||p.state==='working'&&!(version>=87&&p.burning)||p.recruitment&&!colony||p.draft||p.flee||p.hostilityResponse||p.jobId!==null||p.orders.active!==null||p.orders.queue.length||p.priorityWork||p.haul||p.cooking||p.rescue||p.tend||p.feed||p.ward||p.equipmentTask||p.recreation.task||p.deepWork||p.research||p.hunting
-        ||p.shooting?.order||p.melee?.order&&!(active&&p.melee.order.auto==='prison-break')||p.tactics)errors.push('Prisoner retains a colony or combat mandate.');
+        ||p.shooting?.order||p.melee?.order&&!(active&&p.melee.order.auto==='prison-break')&&!(version>=443&&p.melee.order.auto==='social'&&activeSocialFight(w,p,p.melee.order.targetId))||p.tactics)errors.push('Prisoner retains a colony or combat mandate.');
       const escape=bombRefugeRouteTarget(p,p.prisoner.escape,version);
       // A later collapse does not revoke an actual release. Ordinary rescue
       // and medical-rest validators still own the bed and the physical route.
@@ -160,3 +160,4 @@ export function validatePrisoners(w:World,version:number,ids:Set<number>):string
   }
   return errors;
 }
+import {activeSocialFight} from './social-fight.ts';

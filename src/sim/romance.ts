@@ -1,7 +1,7 @@
 import {appearanceOf} from './pawn-appearance.ts';
 import {isTraitsSchema361} from './traits.ts';
 import {romanceTraitFactor361} from './trait-opinions-361.ts';
-import { isColonist } from './affiliation.ts';
+import {freeColonistPair443,prisonerSocialPeers443} from './prisoner-social-443.ts';
 import {tutorialMode347} from './game-profile.ts';
 import { HUMAN_YEAR_TICKS } from './human-age.ts';
 import { captureRelationshipPeople } from './relationship-namespace.ts';
@@ -15,7 +15,7 @@ export type RomanticInteraction='romance-attempt'|'breakup'|'marriage-proposal';
 const inverseLerp=(a:number,b:number,n:number)=>Math.max(0,Math.min(1,(n-a)/(b-a)));
 const years=(p:Pawn)=>p.age?p.age.biologicalTicks/HUMAN_YEAR_TICKS:30;
 const adults=(w:World,a:Pawn,b:Pawn)=>w.schemaVersion>=195&&a!==b&&w.pawns.includes(a)&&w.pawns.includes(b)
-  &&isColonist(a)&&isColonist(b)&&!a.prisoner&&!b.prisoner&&!a.visitor&&!b.visitor&&a.state!=='dead'&&b.state!=='dead'&&years(a)>=18&&years(b)>=18;
+  &&(freeColonistPair443(a,b)||prisonerSocialPeers443(a,b,w.schemaVersion))&&!a.visitor&&!b.visitor&&a.state!=='dead'&&b.state!=='dead'&&years(a)>=18&&years(b)>=18;
 // Schema 361: sexuality and the other's beauty (Core SecondaryLovinChanceFactor).
 const secondary=(w:World,a:Pawn,b:Pawn)=>{const base=romanceAgeFactor(years(a),years(b))*knownRomanceChanceFactor(relationshipIndex(w),a.id,b.id);return isTraitsSchema361(w.schemaVersion)?base*romanceTraitFactor361(w,a,b):base;};
 

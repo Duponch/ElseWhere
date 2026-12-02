@@ -1,9 +1,11 @@
 import {expect,test} from 'vitest';
-import {createWorld} from '../src/sim/engine.ts';
+import {createWorld,stepWorld} from '../src/sim/engine.ts';
 import {initialRecreation} from '../src/sim/recreation-rules.ts';
 import {aboutToRecover325,visitChanceScore325,visitPatient} from '../src/sim/recreation-space.ts';
 import {advanceSocial,exchangeSocial,prisonerCanSocialize325} from '../src/sim/social.ts';
-import {socialFightRecoveryDue} from '../src/sim/social-fight.ts';
+import {socialFightRecoveryDue,startSocialFight} from '../src/sim/social-fight.ts';
+import {replaceRelationshipLinks} from '../src/sim/relationship-runtime.ts';
+import {refreshStock} from '../src/sim/materials.ts';
 import {socialRandom} from '../src/sim/social-state.ts';
 import {createPrisonerState} from '../src/sim/prisoner-state.ts';
 import {createMedicalRecord} from '../src/sim/injury-state.ts';
@@ -45,6 +47,30 @@ test('a waiting prisoner finds a fellow prisoner to talk to',()=>{
   a.social={rng:7,memories:[],wants:true};
   for(let n=0;n<200&&!a.social.last;n++){advanceSocial(world);world.tick++;}
   expect(a.social.last?.otherId).toBe(b.id);
+});
+
+test('des détenus amants peuvent se séparer par une vraie interaction',()=>{
+ const {world,a,b}=prison();
+ expect(replaceRelationshipLinks(world,[{aId:a.id,bId:b.id,kind:'lover',recordedAt:world.tick-100}])).toBe(true);
+ expect(exchangeSocial(world,a,b,'breakup')).toBe(true);
+ expect(world.relationships?.links).toEqual([{aId:a.id,bId:b.id,kind:'ex-lover',recordedAt:world.tick}]);
+});
+
+test('une querelle de détenus conserve son contact et porte un vrai coup après relecture',()=>{
+ const {world,a,b}=prison();
+ world.tick=0;
+ refreshStock(world);
+ a.prisoner=createPrisonerState(world,a);b.prisoner=createPrisonerState(world,b);
+ expect(startSocialFight(world,a,b)).toBe(true);
+ const saved=serializeWorld(world),reloaded=deserializeWorld(saved);
+ expect(serializeWorld(reloaded)).toBe(saved);
+ expect(()=>deserializeWorld(asOldSchema(saved,442))).toThrow();
+ let swung=false;
+ for(let i=0;i<32&&!swung;i++){
+  stepWorld(reloaded,1);
+  swung=reloaded.pawns.some(p=>p.melee?.strike?.tool!==undefined);
+ }
+ expect(swung).toBe(true);
 });
 
 function ward(medicalBed:boolean):{world:World;patient:Pawn} {

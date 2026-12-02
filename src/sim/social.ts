@@ -2,6 +2,7 @@ import {psychiteWithdrawal395} from './drug-clinical-395.ts';
 import {HUMAN_YEAR_TICKS} from './human-age.ts';
 import {isSchema285OrLater} from './schema-compatibility-257.ts';
 import { isColonist,distanceSquared,factionOf } from './affiliation.ts';
+import {freeColonistPair443,prisonerSocialPeers443} from './prisoner-social-443.ts';
 import {alcoholModifiers265} from './alcohol-rules-265.ts';
 import {malnutritionStage} from './malnutrition.ts';
 import {violentWorkRefusal} from './colonist-backgrounds.ts';
@@ -36,11 +37,13 @@ function socialBodyReady(world:World,pawn:Pawn,initiate:boolean,carried?:Readonl
  * breaking out, escaping or released. */
 export function prisonerCanSocialize325(world:World,pawn:Pawn,initiate:boolean,carried?:ReadonlySet<number>):boolean {
   const prisoner=pawn.prisoner;
-  return world.schemaVersion>=325&&!!prisoner&&!isColonist(pawn)&&!prisoner.breakout?.active&&!prisoner.escape&&prisoner.releasedAt===undefined&&socialBodyReady(world,pawn,initiate,carried);
+  return world.schemaVersion>=325&&!!prisoner&&(world.schemaVersion>=443||!isColonist(pawn))&&!prisoner.breakout?.active&&!prisoner.escape&&prisoner.releasedAt===undefined&&socialBodyReady(world,pawn,initiate,carried);
 }
 const socialMember=(world:World,pawn:Pawn,initiate:boolean,carried?:ReadonlySet<number>):boolean=>canSocialize(world,pawn,initiate,carried)||prisonerCanSocialize325(world,pawn,initiate,carried);
 /** Colonists talk with colonists, prisoners with prisoners of their faction. */
-export const sameSocialCircle325=(a:Pawn,b:Pawn):boolean=>isColonist(a)?isColonist(b):!!a.prisoner&&!!b.prisoner&&!isColonist(b)&&factionOf(a)===factionOf(b);
+export const sameSocialCircle325=(a:Pawn,b:Pawn,version=325):boolean=>version>=443
+ ?freeColonistPair443(a,b)||prisonerSocialPeers443(a,b,version)
+ :isColonist(a)?isColonist(b):!!a.prisoner&&!!b.prisoner&&!isColonist(b)&&factionOf(a)===factionOf(b);
 /** Full obstacles only: no combat lean, no navigation and no scan of map vegetation.
  * Built lazily for this synchronous interaction pass, never retained after mutation. */
 const isFullShotFill=(s:Structure):boolean=>STRUCTURE_SHOT_FILL[s.kind]>.99;
@@ -91,11 +94,9 @@ export function negativeInteractionFactor(world:World,initiator:Pawn,recipient:P
 export function passiveSocialWeights(world:World,initiator:Pawn,recipient:Pawn,people?:RelationshipPeople):{chitchat:number;'deep-talk':number;'kind-words':number;slight:number;insult:number;'romance-attempt':number;breakup:number;'marriage-proposal'?:number} {
   const compatibility=pairCompatibility323(world,initiator,recipient);
   const negative=negativeInteractionFactor(world,initiator,recipient,compatibility);
-  // Prisoners do not court one another here (an adaptation: Core allows it).
-  const prisoners=!!initiator.prisoner||!!recipient.prisoner;
   return {chitchat:1,'deep-talk':deepTalkWeight(compatibility),'kind-words':initiator.traits?.includes('kind') ? .01 : 0,slight:.02*negative,insult:.007*negative,
-    'romance-attempt':prisoners?0:romanceSelectionWeight(world,initiator,recipient,people),breakup:prisoners?0:breakupSelectionWeight(world,initiator,recipient),
-    ...world.schemaVersion>=412?{'marriage-proposal':prisoners?0:marriageProposalWeight412(world,initiator,recipient)}:{}};
+    'romance-attempt':romanceSelectionWeight(world,initiator,recipient,people),breakup:breakupSelectionWeight(world,initiator,recipient),
+    ...world.schemaVersion>=412?{'marriage-proposal':marriageProposalWeight412(world,initiator,recipient)}:{}};
 }
 /** The opinion factor reads the recipient after its new directed memory. */
 export function socialFightChance(world:World,recipient:Pawn,initiator:Pawn,kind:'slight'|'insult'):number {
@@ -118,7 +119,7 @@ export function exchangeSocial(world:World,a:Pawn,b:Pawn,kind:SocialInteractionK
   if(kind==='fight-cathartic'||kind==='fight-angering')return false;
   if((kind==='kind-words'&&!a.traits?.includes('kind'))
     ||(a.traits?.includes('kind')&&(kind==='slight'||kind==='insult')))return false;
-  if(!world.pawns.includes(a)||!world.pawns.includes(b)||!sameSocialCircle325(a,b)||!socialMember(world,a,true)||!socialMember(world,b,false)||world.tick-(a.social?.last?.tick??-1000)<12||!goodSocialPosition(world,a,b,grid))return false;
+  if(!world.pawns.includes(a)||!world.pawns.includes(b)||!sameSocialCircle325(a,b,world.schemaVersion)||!socialMember(world,a,true)||!socialMember(world,b,false)||world.tick-(a.social?.last?.tick??-1000)<12||!goodSocialPosition(world,a,b,grid))return false;
   if(kind==='romance-attempt'||kind==='breakup'||kind==='marriage-proposal'){
     const outcome=performRomanceExchange(world,a,b,kind);if(!outcome)return false;
     if(world.schemaVersion>=407){const def=SOCIAL_LOG_DEFS_407[kind];if(def)appendInteraction407(world,def,a,b);}
@@ -215,7 +216,7 @@ export function advanceSocial(world:World):void {
     // cheaper. Only build a page directory for repeated queries, and invalidate
     // it at the actual exchange boundary where a fight can drop passengers.
     if(owned&&++requests>=3&&world.pawns.length>=64&&(!spatial||spatial.source!==world.pawns))spatial=new SocialSpatial379(world,world.pawns);
-    const eligibleCandidate=(q:Pawn)=>q!==p&&distanceSquared(p,q)<=36&&sameSocialCircle325(p,q)&&socialMember(world,q,false,carried);
+    const eligibleCandidate=(q:Pawn)=>q!==p&&distanceSquared(p,q)<=36&&sameSocialCircle325(p,q,world.schemaVersion)&&socialMember(world,q,false,carried);
     const candidates=(spatial?.near(p)??world.pawns).filter(eligibleCandidate);
     if(verifyTerrainWriteCaches&&spatial){const expected=world.pawns.filter(eligibleCandidate);if(expected.length!==candidates.length||expected.some((q,i)=>q!==candidates[i]))throw Error('Social spatial candidates changed outside their interval');}
     if(candidates.length){grid??=socialSight(world);const eligible=candidates.filter(q=>goodSocialPosition(world,p,q,grid));

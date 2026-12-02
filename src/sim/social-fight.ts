@@ -1,4 +1,4 @@
-import { isColonist } from './affiliation.ts';
+import {freeColonistPair443,prisonerPair443} from './prisoner-social-443.ts';
 import {tutorialMode347} from './game-profile.ts';
 import { interruptDraftWork } from './drafting.ts';
 import { medicallyStopped,pawnBody } from './health-rules.ts';
@@ -11,7 +11,7 @@ import { addFightAftermath,socialRandom,socialSeed } from './social-state.ts';
 import type { Pawn,World } from './types.ts';
 
 function available(world:World,pawn:Pawn):boolean {
-  return isColonist(pawn)&&!pawn.prisoner&&!medicallyStopped(pawn)&&pawn.state!=='sleeping'&&!pawn.medicalSleep
+  return !medicallyStopped(pawn)&&pawn.state!=='sleeping'&&!pawn.medicalSleep
     &&!pawn.collapsePending&&!pawn.burning&&!pawn.mental?.crisis&&!pawn.stun&&!pawn.raid&&!pawn.tactics
     &&!pawn.flee&&!pawn.shooting&&!pawn.melee&&!pawn.social?.fight&&!carrierOf(world,pawn.id)
     &&pawnBody(pawn).canBeAwake&&meleeTools(world,pawn).length>0;
@@ -19,7 +19,7 @@ function available(world:World,pawn:Pawn):boolean {
 
 type FightPlan={pawn:Pawn;target:Pawn;path:Pawn['path']};
 function planSocialFight(world:World,a:Pawn,b:Pawn):FightPlan[]|null {
-  if(a===b||!world.pawns.includes(a)||!world.pawns.includes(b)||!available(world,a)||!available(world,b))return null;
+  if(a===b||!(freeColonistPair443(a,b)||prisonerPair443(a,b,world.schemaVersion))||!world.pawns.includes(a)||!world.pawns.includes(b)||!available(world,a)||!available(world,b))return null;
   const blocked=blockedCells(world),contact=blockedCells(world,true),claimed=new Set<number>();
   const plans:FightPlan[]=[];
   for(const [pawn,target] of [[a,b],[b,a]] as const){

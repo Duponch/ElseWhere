@@ -11,6 +11,7 @@ import {isMaceToolId269} from './mace-combat-269.ts';
 import { isBarrier } from './barriers.ts';
 import { automaticOwnership,automaticPost } from './automatic-combat-save.ts';
 import { hostileTo,isColonist } from './affiliation.ts';
+import {freeColonistPair443,prisonerPair443} from './prisoner-social-443.ts';
 import { meleeRecoveryCore,type MeleeToolId } from './melee-statistics.ts';
 import { mentalMeleeOwnership } from './aggressive-crisis-order.ts';
 import { prisonBreakMeleeOwned } from './prison-break-state.ts';
@@ -48,7 +49,7 @@ export function validateMelee(world:World):string[] {
       const mental=world.schemaVersion>=192&&order.auto==='mental'&&mentalMeleeOwnership(world,p,order);
       const breakout=world.schemaVersion>=204&&order.auto==='prison-break'&&prisonBreakMeleeOwned(world,p,order)&&!!target&&!target.prisoner&&target.state!=='dead'&&target.state!=='downed'&&hostileTo(p,target,world);
       const retaliation=world.schemaVersion>=192&&order.auto==='retaliation'&&retaliationPermission(p)&&!p.draft&&p.meleeThreat?.attackerId===order.targetId;
-      const owned=social?world.schemaVersion>=125&&isColonist(p)&&!p.prisoner&&!p.draft&&!!target&&isColonist(target)&&!target.prisoner
+      const owned=social?world.schemaVersion>=125&&!p.draft&&!!target&&(freeColonistPair443(p,target)||prisonerPair443(p,target,world.schemaVersion))
         &&p.social?.fight?.opponentId===target.id&&target.social?.fight?.opponentId===p.id
         :order.auto==='prison-break'?breakout:order.auto==='mental'?mental:order.auto==='retaliation'?retaliation:order.auto==='draft'||order.auto==='response'?automaticOwnership(world,p,order.targetId,order.auto):!isColonist(p)||!!p.draft;
       if((!target||target.id===p.id||!social&&!isColonist(p)&&!hostileTo(p,target,world))

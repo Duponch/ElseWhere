@@ -1697,6 +1697,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       if(processScoutLoading(world,pawn,needsContext))continue;
       const captiveWithdrawal=world.schemaVersion>=402&&!!pawn.prisoner&&withdrawalDisruption402(pawn,world.schemaVersion);
       if(!captiveWithdrawal&&processPrisonBreak(world,pawn,getBlocked,budget,getLight,needsContext))continue;
+      if(pawn.prisoner&&pawn.melee?.order?.auto==='social'&&world.schemaVersion>=443){processMelee(world,pawn,getBlocked,budget,getLight);continue;}
       if(!captiveWithdrawal&&pawn.prisoner&&!(world.schemaVersion>=213&&isColonist(pawn)&&pawn.mental?.crisis)&&pawn.mental?.crisis?.kind!=='confused-wander'){processPrisoner(world,pawn,needsContext);continue;}
       if(processBanishedPawn378(world,pawn,needsContext))continue;
       if(pawn.mental?.crisis){

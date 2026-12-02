@@ -158,7 +158,7 @@ export function processMelee(world:World,pawn:Pawn,getBlocked:NavigationGrid,bud
   if(!target||!canFight(world,pawn)){cancelMelee(pawn);pawn.path=[];return;}
   if(m.strike||pawn.shooting?.stance?.phase==='cooldown'||isStunned(pawn,isCorePhysicalSchema297(Number(world.schemaVersion))?effectiveCore297(world):world.tick*10)){pawn.path=[];pawn.state='idle';return;}
   if(meleeTargetContact(world,pawn,target,getBlocked())){pawn.path=[];pawn.state='idle';return;}
-  if(!isColonist(pawn)&&!pawn.tactics&&!pawn.raid&&!(m.order&&prisonBreakMeleeOwned(world,pawn,m.order))||m.order?.auto==='draft'){cancelMelee(pawn);return;}
+  if(!isColonist(pawn)&&!pawn.tactics&&!pawn.raid&&m.order?.auto!=='social'&&!(m.order&&prisonBreakMeleeOwned(world,pawn,m.order))||m.order?.auto==='draft'){cancelMelee(pawn);return;}
   const blocked=getBlocked(),end=pawn.path.at(-1),next=pawn.path[0];
   const traversable=!!next&&canStep(world,pawn,next,blocked,EMPTY);
   if(!traversable||!end||!meleeTargetContact(world,end,target,blocked)) {
