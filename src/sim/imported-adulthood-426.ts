@@ -3,7 +3,9 @@ import {BACKGROUND_ADULT_MIN_TICKS} from './colonist-backgrounds.ts';
 
 /** A source adulthood loaded by Pawn_StoryTracker.ExposeData before the
  * generator's twenty-year threshold. This receipt never grants a story to a
- * newly generated pawn, and remains bound to that exact existing definition. */
+ * newly generated pawn, and remains bound to that exact existing definition.
+ * biologicalTicks is floor of the serialized Core age, independent of any
+ * provisional age clamp used while the native identity is being admitted. */
 export interface ImportedAdulthood426 {def:CoreBackstoryId370;biologicalTicks:number}
 export function validImportedAdulthood426(value:unknown,adulthood:unknown,version:number,currentAge:number):value is ImportedAdulthood426 {
   if(version<426||!value||typeof value!=='object'||Array.isArray(value)||Object.getPrototypeOf(value)!==Object.prototype)return false;

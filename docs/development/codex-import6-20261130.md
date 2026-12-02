@@ -1327,4 +1327,74 @@ La qualification reprise au schéma 421 confirme les deux générateurs de torna
 
 ### Dépeçage et matières humaines · schéma 422
 
-Le dépeçage reprend l’identité de la dépouille, le rendement selon les parties naturelles présentes et l’état clinique, le sang et les conséquences de la boucherie. Les pensées du travailleur et de la colonie durent six jours. Cannibale, Soif de sang et Psychopathe les neutralisent. Les recettes restent filtrées par défaut. La viande humaine suit les règles de pourriture de la viande crue. Sa présence dans les repas est conservée à la fabrication, à l’import, au fractionnement des piles et lors de la consommation. Les pensées de consommation distinguent viande crue, plat et cannibalisme. La provenance du cuir passe par la matière réelle du vêtement. La pensée dépend du nombre de pièces portées et des traits.
+Le dépeçage reprend l’identité de la dépouille, le rendement selon les parties naturelles présentes et l’état clinique, le sang et les conséquences de la boucherie. Les pensées du travailleur et de la colonie durent six jours. Cannibale, Soif de sang et Psychopathe les neutralisent. Les recettes restent filtrées par défaut. La viande humaine suit les règles de pourriture de la viande crue. Sa présence dans les repas est conservée à la fabrication, à l’import, au fractionnement des piles et lors de la consommation. Les pensées du mangeur distinguent viande crue, plat et cannibalisme. Les réactions d’opinion des tiers à l’ingestion crue restent ouvertes. La provenance du cuir passe par la matière réelle du vêtement. La pensée dépend du nombre de pièces portées et des traits.
+
+### Reprises de simulation
+
+- **Alphacastor · 423.** L’animal suit son régime d’arbres, consomme leur croissance au contact et possède sa propre viande. L’incident Core arrive dans les biomes concernés et garde son délai. Le corps, le commerce et le dépeçage passent par les propriétaires habituels. La représentation reprend la famille des rongeurs.
+- **Capsules mécanoïdes · 424.** La lecture d’`ActiveTransporter` retrouve deux capsules de 500 PV avec `contents` nul. Leur âge et leur état restent figés après chargement. Une destruction létale dépose un morceau de scorie. Un déplacement impossible lors d’une construction entraîne leur disparition sans scorie. L’import adapte la représentation à un objet destructible de la carte. Les capsules actives dont le manifeste est renseigné restent un autre parcours.
+- **Scaria · 425.** Les infections séparées gardent leur partie anatomique, leur horloge et leurs soins. L’immunité reste commune au type d’affection. La chirurgie humaine et vétérinaire exige Médecine 8, 4 500 unités de travail Core et trois doses non végétales. Anesthésie, déplacement, échec et guérison passent par des opérations réelles. La guérison met fin à la rage permanente de l’animal.
+- **Réservations.** Les livraisons à la trémie reprennent avec leur pile et leur destination dans le vrai parcours de transport. Les ateliers d’une case gardent l’orientation du point d’interaction Core après réflexion de la carte. Deux factures en cours de GeneratedSave restent verrouillées, ainsi que leurs six réservations. Dans Yes, les deux dépôts de foin du témoin contiennent déjà 195 et 197 unités sur 200. Les transporteurs portent respectivement 35 et 64 unités. Le modèle garde leur cargaison et choisit un dépôt capable de la recevoir.
+- **Histoires · 426.** `Pawn_StoryTracker.ExposeData` charge directement l’histoire adulte sérialisée. La valeur réellement observée est ancrée à l’âge biologique Core arrondi au tick local inférieur. La génération native garde son seuil de vingt ans. Une provenance explicite conserve la règle d’admission dans les schémas antérieurs.
+- **Sculpture grandiose · 427.** La pièce occupe 2 × 2 cases, consomme 400 unités de matière et exige 105 000 unités de travail Core avant les facteurs de matériau. Le chantier garde sa matière, son auteur et son travail acquis. La collecte réelle et la pose sont vérifiées avec relecture intermédiaire. Les ingrédients utilisent les huit cases voisines, une adaptation de la recherche radiale plus étendue de Core.
+- **Centipède incendiaire · 428.** Le corps mécanique du témoin retrouve ses six anneaux avec leurs capacités et ses deux outils de mêlée. Le canon intégré tire une charge de feu avec les horloges Core et un rayon de 2,4 cases. Le démontage fournit de l’acier et du plastacier. Le châssis d’affichage est réutilisé. Le dépôt de combustible avant certains impacts et les compositions natives des raids restent ouverts.
+- **Files de récolte · 429.** Une seule tâche garde ses plantes réservées dans l’ordre Core, avec leurs identités et la progression du premier travail. Les autres récolteurs, les animaux et le dégagement de chantier respectent les réservations. Les annulations libèrent ces réservations. La sélection native examine les 40 premières cases radiales, garde la même pièce et s’arrête à 2 400 unités de travail. Les cibles disparues sont ignorées à la reprise.
+- **Éclairage avancé · 430.** La recherche de 300 points demande l’électricité et réduit la puissance des lampes debout et murales de 30 à 15 W dans le réseau et l’inspection. Les lampes solaires conservent leur puissance. L’import classe le projet comme adapté. La personnalisation des couleurs et le projecteur extérieur restent ouverts.
+
+La facture Core `SmeltOrDestroyThing` combine armes et vêtements au sein d’un seul compteur. Elle emploie deux durées de travail et peut rendre deux métaux dans une même opération, par exemple pour les armures marine et de reconnaissance. Le moteur actuel gère la fonte à produit unique et la destruction sur des factures distinctes. Cette facture reste déclarée perdue. Core sérialise aussi plusieurs partenaires vivants pour une personne de Yes. Le registre d’Elsewhere peut en représenter un. Les huit causes terminales sur carte et la cause hors carte de Yes restent indéterminables dans la source.
+
+### Relevé final au schéma 430
+
+Les nombres indiquent les occurrences reprises, adaptées et perdues. Le schéma 421 requalifié comptait huit pertes d’objets dans GeneratedSave après la reprise des générateurs de tornade. Parmi les factures, la présence de nouveaux ingrédients admis explique une partie du passage de « adapté » à « repris ».
+
+| Famille | Yes | Test | GeneratedSave |
+|---|---:|---:|---:|
+| Monde | 364/29/1 | 178/19/0 | 240/39/0 |
+| Factions | 0/0/0 | 0/0/0 | 0/0/0 |
+| Date et saison | 3/0/0 | 2/0/0 | 2/0/0 |
+| Météo | 56/0/0 | 2/0/0 | 3/0/0 |
+| Terrain | 62500/0/0 | 62500/0/0 | 59428/3072/0 |
+| Neige | 35/0/0 | 0/0/0 | 0/0/0 |
+| État des gisements | 39/0/0 | 0/0/0 | 0/0/0 |
+| Ressources profondes | 68/0/0 | 0/0/0 | 0/0/0 |
+| Toits | 3377/0/0 | 1754/0/0 | 1356/0/0 |
+| Plantes | 21828/0/0 | 27834/0/0 | 25/0/0 |
+| État des plantes | 43631/0/0 | 57344/0/0 | 49/0/0 |
+| Bâtiments | 2183/15/0 | 436/6/0 | 3314/27/0 |
+| État des bâtiments | 35/0/0 | 6/0/0 | 15/1/0 |
+| Objets et piles | 3458/14/0 | 3914/1/0 | 5398/44/0 |
+| Vêtements | 321/4/0 | 11/0/0 | 146/3/0 |
+| Armes | 33/1/0 | 3/0/0 | 65/7/0 |
+| Personnes | 14/0/0 | 3/0/0 | 30/0/0 |
+| État des personnes | 145/29/0 | 24/4/0 | 218/30/0 |
+| Traits | 25/0/0 | 7/0/0 | 63/0/0 |
+| Histoires | 15/9/0 | 6/0/0 | 49/9/0 |
+| Compétences et travaux | 55/0/0 | 10/0/0 | 122/0/0 |
+| Santé | 273/13/8 | 7/1/0 | 29/11/0 |
+| Animaux | 689/26/0 | 159/3/0 | 3/0/0 |
+| Zones et aires | 27/0/0 | 4/0/0 | 12/1/0 |
+| Recherche | 54/1/0 | 8/0/0 | 7/0/0 |
+| Production | 38/2/0 | 0/0/0 | 205/13/1 |
+| Désignations | 0/0/0 | 0/0/0 | 0/0/0 |
+| Tâches en cours | 0/12/0 | 0/3/0 | 0/27/2 |
+| Réservations | 0/30/2 | 0/2/0 | 0/45/6 |
+| Social | 432/4/1 | 17/0/0 | 122/9/0 |
+| Politiques | 37/10/0 | 15/10/0 | 67/10/0 |
+| Historique | 221/752/0 | 87/5/0 | 55/65/0 |
+
+### Qualification
+
+Yes, Test et GeneratedSave ont chacun franchi 600 ticks locaux, les relectures exactes à l’entrée et à la sortie, la sonde d’anniversaire native et quatre publications adoptées. Les empreintes des trois sources sont identiques à leur entrée et à leur sortie. GeneratedSave utilise le mode test explicite et conserve ses 110 factures qui attendent une recherche. Sur Yes, le contrat vérifie désormais 54 recherches terminées, dont l’éclairage avancé, et la relance conserve l’empreinte de conversion. Le typage et 81 tests ciblés distincts passent. Les suites ciblées ont été exécutées en petits groupes avec un seul worker.
+
+Le parcours normal du Worker d’import convertit également GeneratedSave et recharge le résultat à l’identique. Ce comportement est vérifié sur le commit de départ au schéma 421 et sur le schéma 430.
+
+### Coût mesuré sur Yes
+
+Quatre processus Node séparés ont exécuté le même import suivi de 200 ticks, dans l’ordre 421, 430, 430, 421. Le temps d’import comprend le décodage XML et la conversion après lecture du fichier. Le temps de simulation chronomètre `stepWorld`, hors validation et sérialisation.
+
+| Mesure | Schéma 421 | Schéma 430 | Écart des moyennes |
+|---|---:|---:|---:|
+| Import | 13,01 s et 13,44 s | 14,74 s et 14,54 s | +1,41 s (+10,7 %) |
+| Simulation par tick | 40,84 ms et 46,24 ms | 49,52 ms et 47,97 ms | +5,21 ms (+12,0 %) |
+
+Les quatre passages mesurent la colonie importée avec les mécanismes actifs de leur version. L’écart par paire varie de +1,73 à +8,68 ms par tick. La marge de C: a été vérifiée au-dessus de 22 Gio pendant les contrôles.

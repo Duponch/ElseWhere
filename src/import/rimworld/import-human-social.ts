@@ -64,7 +64,12 @@ function importRelationships(ctx:ImportContext,humans:readonly Human[],humanIds:
   const next=[...links,link].sort(relationshipLinkCompare),errs:string[]=[];
   if(validateRelationships({links:next},{tick:w.tick,nextId:w.nextId,people},w.schemaVersion,errs)){
    links.push(link);notes.def('social',`Relation : ${def}`,at===link.recordedAt*10?'exact':'adapted',link.kind,at===link.recordedAt*10?undefined:'Horodatage arrondi au tick local.');
-  }else notes.def('social',`Relation : ${def}`,'dropped',link.kind,`Graphe actuel incompatible : ${errs[0]??'invariant'}`);
+  }else {
+   const partners=errs.includes('Human has contradictory living partners.');
+   notes.def('social',`Relation : ${def}`,'dropped',link.kind,partners
+    ?'Core conserve les relations directes sérialisées. Elsewhere représente un seul partenaire vivant par personne.'
+    :`Graphe actuel incompatible : ${errs[0]??'invariant'}`,1,partners?'model':undefined);
+  }
  }
  if(links.length)w.relationships={links:links.sort(relationshipLinkCompare)};
  else delete w.relationships;
