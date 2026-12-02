@@ -8,7 +8,7 @@ import {violentWorkRefusal} from '../src/sim/colonist-backgrounds';
  * candidate, first drawn or renewed, can fight. Elsewhere drew them like any
  * other game, then refused the start. */
 
-const able=(seed:number,d:{serial:number;generation:number})=>violentWorkRefusal(previewStartingCandidate(seed,d))===undefined;
+const able=(seed:number,d:{serial:number;generation:number},version?:number)=>violentWorkRefusal(previewStartingCandidate(seed,d,version))===undefined;
 const SEEDS=Array.from({length:40},(_,i)=>1000+i*7919);
 
 test('a tutorial draws eight candidates who can all fight; other games draw as before',()=>{
@@ -17,9 +17,13 @@ test('a tutorial draws eight candidates who can all fight; other games draw as b
   const tutorial=createStartingCandidateRoster(seed,{capableOfViolence:true}),normal=createStartingCandidateRoster(seed);
   expect(tutorial.map(d=>d.serial)).toEqual([1,2,3,4,5,6,7,8]);
   expect(tutorial.every(d=>able(seed,d))).toBe(true);
-  // The rule only skips refused births: an able reserve (never renewed for the
-  // team's missing work) is the same person in both games.
-  for(const d of normal.slice(3))if(able(seed,d))expect(tutorial.find(t=>t.serial===d.serial)).toEqual(d);
+  // The old provider addressed each reserve independently. Its exact result
+  // still holds at 446. The current provider records the shared birth cursor.
+  const legacy=createStartingCandidateRoster(seed,{},446),legacyTutorial=createStartingCandidateRoster(seed,{capableOfViolence:true},446);
+  for(const d of legacy.slice(3))if(able(seed,d,446))expect(legacyTutorial.find(t=>t.serial===d.serial)).toEqual(d);
+  for(const roster of [tutorial,normal])for(const [index,d] of roster.slice(3).entries()){
+    expect(d.birthCounter447).toBeGreaterThan(roster[index+2]!.birthCounter447!);
+  }
   otherwise+=normal.filter(d=>!able(seed,d)).length;
   expect(createStartingCandidateRoster(seed,{})).toEqual(normal);
  }
