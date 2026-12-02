@@ -74,7 +74,7 @@ items.Meat_Goat=i('goat-meat');items.Meat_Thrumbo=i('thrumbo-meat');
 for(const [race,id,label] of [['Sheep','alpaca-meat','alpaga'],['Cow','yak-meat','yak']] as const)
  items[`Meat_${race}`]=ia(id,`Viande de cet animal : devient de la viande de ${label}, comme l’animal lui-même.`);
 items.Meat_Human=i('human-meat');
-items.Meat_Alphabeaver=ix('Viande d’alphacastor : absente d’Elsewhere.');
+items.Meat_Alphabeaver=exact('alphabeaver-meat');
 for(const bird of ['Cassowary','Chicken','Cobra','Duck','Emu','Goose','Iguana','Ostrich','Tortoise','Turkey']){
  const id=bird.toLowerCase();
  items[`Egg${bird}Unfertilized`]=i(`${id}-egg-unfertilized` as ItemId);

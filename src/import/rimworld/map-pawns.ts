@@ -21,7 +21,7 @@ Object.assign(species,{
  Goat:exact('goat'),
  Sheep:adapt('alpaca','Mouton : devient un alpaga (animal à laine le plus proche).'),
  Cow:adapt('yak','Vache : devient un yak (animal laitier le plus proche).'),
- Thrumbo:exact('thrumbo'),Alphabeaver:drop('Castor alpha : espèce absente.'),Mammoth:drop('Mammouth : espèce absente.'),
+ Thrumbo:exact('thrumbo'),Alphabeaver:exact('alphabeaver'),Mammoth:drop('Mammouth : espèce absente.'),
 });
 export const ANIMAL_MAP:Readonly<Record<string,DefMapping<AnimalSpeciesId>>>=species;
 

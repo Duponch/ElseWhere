@@ -391,6 +391,7 @@ function strip(value:unknown,version:number):void {
   // older newly created zone/shelf keeps its own flags and no future key.
   if(version<382&&o.filters&&typeof o.filters==='object'&&!Array.isArray(o.filters))delete (o.filters as Record<string,unknown>).dye;
   if(Array.isArray(o.allowed)&&typeof o.name==='string'&&Number.isSafeInteger(o.id))o.allowed=o.allowed.filter(id=>!unavailableEcologyItem(id,version));
+  if(version<423&&typeof o.recipe==='string'&&o.filters&&typeof o.filters==='object'&&!Array.isArray(o.filters)){delete (o.filters as Record<string,unknown>)['alphabeaver-meat'];delete (o.filters as Record<string,unknown>)['alphabeaver-corpse'];}
   if(version<422){
     if(Array.isArray(o.allowedItems)&&Array.isArray(o.allowedMaterials)){o.allowedItems=o.allowedItems.filter(i=>!isHumanLeather422(i));o.allowedMaterials=o.allowedMaterials.filter(m=>!isHumanLeather422(m));}
     if(typeof o.recipe==='string'&&o.filters&&typeof o.filters==='object'&&!Array.isArray(o.filters))for(const k of Object.keys(o.filters))if(isHumanButcheryItem422(k)||o.recipe==='butcher-creature'&&k==='human-corpse')delete (o.filters as Record<string,unknown>)[k];

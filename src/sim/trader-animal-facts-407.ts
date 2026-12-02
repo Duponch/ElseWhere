@@ -8,6 +8,7 @@ export const CARAVAN_ANIMAL_STOCK_407={
   "outlander-exotic":{"kindCount":[3,3],"count":[1,3],"maxWildness":1.0,"sold":["AnimalUncommon","AnimalFighter","AnimalFarm","AnimalPet"],"pairs":["AnimalFarm"]},
 } as const;
 export const TRADER_ANIMAL_RACES_407={
+  alphabeaver:{tags:['AnimalUncommon'],wildness:.75},
   "chicken":{"tags":["AnimalFarm"],"wildness":0.0},
   "goose":{"tags":["AnimalFarm"],"wildness":0.6},
   "muffalo":{"tags":["AnimalFarm"],"wildness":0.6},

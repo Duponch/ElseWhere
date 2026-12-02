@@ -19,6 +19,7 @@ import {advancePsychic350,eligiblePsychic350,resolveSelectedPsychic350} from './
 import {isMoodPool350} from './mood-pool-memories-350.ts';
 import {homeRecentFactor341,recordHomeIncident341,type HomeRecentIncident341} from './recent-incidents-341.ts';
 import { TICKS_PER_DAY,type World } from './types.ts';
+import {eligibleAlphabeavers423,resolveSelectedAlphabeavers423} from './alphabeaver-incident-423.ts';
 import {eligibleThrumboPasses382,resolveSelectedThrumboPasses382} from './thrumbo-passes-382.ts';
 import {prepareAmbrosiaSprout383,resolveSelectedAmbrosiaSprout383} from './ambrosia-sprout-383.ts';
 
@@ -74,6 +75,7 @@ export interface CassandraMiscCalendar {
   /** Schema 341: the home map's last incidents, newest first (recent-incidents-341). */
   recent341?:string[];
   lastThrumboPassAt382?:number;
+  lastAlphabeaversAt423?:number;
   /** Schema 350: psychic drone and soothe counts, last starts (local ticks) and the active condition. */
   psychicDrones350?:number;psychicSoothes350?:number;lastPsychicDrone350?:number;lastPsychicSoothe350?:number;
   psychic350?:import('./psychic-state-350.ts').PsychicEmanation350;
@@ -177,7 +179,7 @@ export function miscLotteryRows329(world:World,state:CassandraMiscCalendar):Misc
     {id:'volcanic-winter',weight:.08,population:null,eligible:()=>eligibleVolcanicWinter310(world),resolve:()=>resolveSelectedVolcanicWinter310(world,draw)},
     {id:'short-circuit',weight:MISC_SHORT_CIRCUIT_WEIGHT,population:null,eligible:()=>eligibleShortCircuit(world),resolve:()=>resolveSelectedShortCircuit(world,seed())},
     {id:'crop-blight',weight:MISC_CROP_BLIGHT_WEIGHT,population:null,eligible:()=>eligibleCropBlight(world),resolve:()=>resolveSelectedCropBlight(world,seed())},
-    {id:'alphabeavers',weight:.5,population:null},
+    world.schemaVersion>=423?{id:'alphabeavers',weight:.5,population:null,eligible:()=>eligibleAlphabeavers423(world),resolve:()=>resolveSelectedAlphabeavers423(world,seed())}:{id:'alphabeavers',weight:.5,population:null},
   ];
 }
 /** One Misc opportunity from schema 329. From schema 341 the draw carries the

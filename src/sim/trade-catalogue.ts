@@ -48,7 +48,7 @@ export const TRADE_CATALOGUE:Readonly<Partial<Record<ItemId,TradeCatalogueEntry>
   'chicken-egg-unfertilized':value(7,false,{healthAffectsPrice:true,maxHitPoints:20}),
   'goose-egg-fertilized':value(11,false,{healthAffectsPrice:true,maxHitPoints:20}),
   'goose-egg-unfertilized':value(9,false,{healthAffectsPrice:true,maxHitPoints:20}),
-  'chicken-meat':value(2),
+  'alphabeaver-meat':value(2),'chicken-meat':value(2),
   'ai-core':value(4000,false,{healthAffectsPrice:true,maxHitPoints:100,playerCanBuy:false,playerCanSell:true}),
   novel:gear(160,60,false),
   textbook:gear(160,60,false),

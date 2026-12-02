@@ -29,6 +29,7 @@ export function drawLiveStock407(world:World,kind:CaravanTraderKind332,seed:numb
   const rng={rng:((seed>>>0)^0x407b1f65)>>>0||1};
   const season=seasonalOutdoorTemperature(world),outdoors=outdoorTemperature(world);
   const candidates=Object.keys(TRADER_ANIMAL_RACES_407).filter((id):id is SaleSpecies407=>{
+    if(world.schemaVersion<423&&id==='alphabeaver')return false;
     if(!isTradeAnimal407(id)||!isAnimalSpecies256(id))return false;
     const facts=TRADER_ANIMAL_RACES_407[id],tags:readonly string[]=facts.tags;
     const {minimum,maximum}=animalComfyRange256(id);

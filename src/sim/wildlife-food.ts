@@ -104,7 +104,7 @@ export function animalFoods(world:World,a:WildAnimal,readArea:(a:WildAnimal)=>An
   for(const other of world.wildlife?.animals??[])if(other.id!==a.id&&other.meal?.kind==='plant')claimedPlants.add(other.meal.id);
   const reservedPlantCells=new Set<number>();
   for(const job of world.jobs)if(job.reservedBy!==null&&(job.kind==='harvest'||job.kind==='cut'||job.kind==='sow'))reservedPlantCells.add(job.z*world.width+job.x);
-  if(animalPlantDiet256(a)??!animalSpecies(a.species).predator)for(const entry of grazingCandidates(world)){
+  if((animalPlantDiet256(a)||animalPlantDiet256(a,true))??!animalSpecies(a.species).predator)for(const entry of grazingCandidates(world)){
     const r=entry.r;
     // A partial graze earlier in this tick rewrites growth in place: re-read it.
     let growth=entry.growth;
@@ -128,7 +128,7 @@ export function animalMealTarget(world:World,a:WildAnimal,resourcesById?:Readonl
   const meal=a.meal;if(!meal)return;
   const pen=grazingPen(world,a),policy=readArea(a),inside=(c:Cell)=>!policy||policy.has(c.z*world.width+c.x);
   if(meal.kind==='plant') {
-    if(!(animalPlantDiet256(a)??!animalSpecies(a.species).predator))return;
+    if(!((animalPlantDiet256(a)||animalPlantDiet256(a,true))??!animalSpecies(a.species).predator))return;
     const r=resourcesById?resourcesById.get(meal.id):mealResource(world,meal.id);
     if(!r||animalPlantDiet256(a,r.kind==='tree')===false||r.kind==='haygrass'&&world.schemaVersion<227||!isPlant(r)||plantLeafless(world,r))return;
     const growth=plantGrowth(world,r);

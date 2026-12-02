@@ -9,6 +9,7 @@ type Family='hoof'|'bear'|'cat'|'dog'|'rodent'|'bird'|'snake'|'turtle'|'monkey'|
 /** Original shape decisions, not measured Core meshes or copied silhouettes.
  * Adult scale follows the species size; ratios/colours express our3D language. */
 const forms:Readonly<Record<AnimalSpeciesId256,readonly [Family,number,number,number,number]>>={
+ alphabeaver:['rodent',.50,.32,.94,0x806443],
  goat:['hoof',.48,.66,1.06,0xc5bcaa],pig:['boar',.71,.48,1.26,0xd8aaa0],thrumbo:['hoof',.78,.95,1.58,0xe1dfd7],
  megascarab:['insect',.77,.19,.96,0x9da78e],spelopede:['insect',.52,.24,1.64,0xa39782],megaspider:['insect',.94,.34,1.31,0x858f9b],
  cat:['cat',.42,.34,.88,0xb3a18b],'yorkshire-terrier':['dog',.38,.31,.80,0x9f927b],'labrador-retriever':['dog',.51,.51,1.10,0xb6a384],husky:['dog',.48,.56,1.13,0x9aa09b],

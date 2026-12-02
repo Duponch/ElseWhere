@@ -24,7 +24,7 @@ export const BESTIARY_NEW_SPECIES:Readonly<Record<string,string>>=Object.freeze(
  ostrich:'ostrich',emu:'emu',cassowary:'cassowary',turkey:'turkey',duck:'duck',tortoise:'tortoise',iguana:'iguana',cobra:'cobra',
  capybara:'capybara',chinchilla:'chinchilla',raccoon:'raccoon',squirrel:'squirrel','guinea-pig':'guinea_pig',
 });
-const ADAPTED_SPECIES=new Set(['cat','megascarab','elk','arctic-fox','monkey','rat','arctic-wolf','goat','pig']);
+const ADAPTED_SPECIES=new Set(['alphabeaver','cat','megascarab','elk','arctic-fox','monkey','rat','arctic-wolf','goat','pig']);
 const LEG_DEFS=new Set(['Leg','InsectLeg','BirdLeg','TurtleLeg']);
 const FOOT_DEFS=new Set(['Paw','Hoof','Foot','Hand','BirdFoot','TurtleFoot','InsectClaw']);
 export interface NativeSourcePart {
