@@ -21,24 +21,30 @@ function rawFloatWord(a:Attribute,vertex:number,component:number):number{
   return words[vertex*stride+offset+component]!;
 }
 
-test('complete actual elephant fits2048 at256 density with all clinical/UV bits and all372 triangles retained',()=>{
+test('complete actual elephant fits2048 at256 density with all clinical/UV bits and all source triangles retained',()=>{
   vi.mocked(packMaxRectsNoRotation).mockClear();
   const source=origamiAnimalPresentationGeometry(1,'elephant',false);if(!source)throw Error('Actual elephant presentation unavailable');
   const originalFields=new Map(Object.entries(source.attributes).map(([name,a])=>[name,{attribute:a,bytes:bytes(a.array)}]));
   let view:THREE.BufferGeometry|undefined,result:BakedChartSet|undefined;
   try{
     expect(source.userData.origamiReference).toBe('elephant');expect(source.userData.origamiWear).toBeUndefined();
-    indexExactStaticVertices(source);const index=source.index!;expect(index.count).toBe(372*3);const indexBytes=bytes(index.array);
+    const sourceCorners=source.index?.count??source.getAttribute('position').count;
+    indexExactStaticVertices(source);const index=source.index!;expect(index.count).toBe(sourceCorners);const indexBytes=bytes(index.array);
     // Exactly the product adapter's static view: owner slots remain on their
     // source; crossed eyes and absent-part families are NOT filtered out.
     view=new THREE.BufferGeometry();for(const[name,a]of Object.entries(source.attributes))if(!instanced(a))view.setAttribute(name,a);
     view.setIndex(index);view.setDrawRange(source.drawRange.start,source.drawRange.count);for(const group of source.groups)view.addGroup(group.start,group.count,group.materialIndex);
     result=compileBakedCharts(view,options);
-    expect(result.atlas).toEqual({width:2048,height:2048,texelsPerUnit:256,paddingTexels:8,mipLevels:4});expect(result.triangles).toHaveLength(372);expect(result.charts).toHaveLength(206);
+    expect(result.atlas).toEqual({width:2048,height:2048,texelsPerUnit:256,paddingTexels:8,mipLevels:4});
+    expect(result.triangles).toHaveLength(sourceCorners/3);
+    const chartTriangles=result.charts.flatMap(chart=>chart.triangles).sort((a,b)=>a-b);
+    expect(chartTriangles).toEqual(result.triangles.map((_,triangle)=>triangle));
     expect(vi.mocked(packMaxRectsNoRotation)).toHaveBeenCalledTimes(1);expect(vi.mocked(packMaxRectsNoRotation).mock.calls[0]![1]).toMatchObject({width:2048,height:2048,quantum:8,maxPixels:2048*2048});
     expect([...result.sourceVertex]).toEqual([...index.array]);expect(result.geometry.index).toBeNull();
     for(const name of ['animalPart','corpsePartMask','bloodRegion','eyeMark','boneId','bindPivot','animalPaint','animalPaintUv','uv'])expect(result.geometry.hasAttribute(name)).toBe(true);
-    const eye=result.geometry.getAttribute('eyeMark');expect(new Set(Array.from({length:eye.count},(_,v)=>eye.getX(v)))).toEqual(new Set([-1,0,1]));
+    const sourceEye=view.getAttribute('eyeMark'),eye=result.geometry.getAttribute('eyeMark');
+    const marks=(a:Attribute)=>new Set(Array.from({length:a.count},(_,v)=>a.getX(v)));
+    expect(marks(eye)).toEqual(marks(sourceEye));expect(marks(eye)).toEqual(new Set([-2,-1,0,1]));
     for(const[name,a]of Object.entries(view.attributes)){
       const copied=result.geometry.getAttribute(name);expect(copied.itemSize).toBe(a.itemSize);expect(copied.normalized).toBe(a.normalized);
       for(let vertex=0;vertex<copied.count;vertex++)for(let component=0;component<a.itemSize;component++)expect(rawFloatWord(copied,vertex,component)).toBe(rawFloatWord(a,result.sourceVertex[vertex]!,component));

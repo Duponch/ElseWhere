@@ -13,6 +13,9 @@ import {RoofLayer} from '../src/render/RoofLayer';
 import {TimberCladdingLayer} from '../src/render/TimberCladdingLayer';
 import {GraphicsStyleContext,withGraphicsStyle} from '../src/render/graphics-style';
 import {DEFAULT_GRAPHICS_STYLE_PREFERENCES} from '../src/ui3d/native-preferences';
+import {SURFACE_STROKE_FACE,SURFACE_STROKE_UV} from '../src/render/surfaces/NaturalSurfaceModels';
+import type {OwnedStrokeModel} from '../src/render/surfaces/OwnedStrokeModel';
+import {settlePreparedStrokes} from './fixtures/settle-prepared-strokes';
 
 /** Real retained renderers only: no World, simulation admission or GPU device. */
 function layers(){return [new StartingArrivalLayer(),new PodRescueLayer(),new OrbitalDeliveryLayer(),new DoorLayer(),new WindLayer(),new RoofLayer(),new TimberCladdingLayer()] as const;}
@@ -28,69 +31,74 @@ test('independent retained solid renderers allocate no contours in the default s
  try{for(const layer of created)expect(brushes(root(layer))).toHaveLength(0);}finally{for(const layer of created)layer.dispose();context.dispose();}
 });
 
-test('extra Origami solids use real face-ribbon meshes with the body pose, masks and resident instance streams',()=>{
+test('extra Origami solids carry their face ink on the resident body',()=>{
  const context=new GraphicsStyleContext({...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style:'origami',edges:0,blackEdges:.6}),created=withGraphicsStyle(context,layers);
  try{
   for(const layer of created){
-   const group=root(layer),bodies=group.children.filter((object):object is THREE.Mesh=>object instanceof THREE.Mesh&&!isBrush(object)),contours=brushes(group);
-   expect(contours.length).toBe(bodies.length);
-   for(let i=0;i<bodies.length;i++){
-    const body=bodies[i]!,line=contours[i]!,bodyMaterial=body.material as THREE.NodeMaterial,lineMaterial=line.material as THREE.NodeMaterial;
-    expect(line).not.toBeInstanceOf(THREE.LineSegments);
-    expect(lineMaterial.positionNode).toBe(bodyMaterial.positionNode);
-    expect(lineMaterial.maskNode).toBe(bodyMaterial.maskNode??null);expect(lineMaterial.maskShadowNode).toBe(bodyMaterial.maskShadowNode??null);
-    expect(lineMaterial.outputNode).toBeNull();
-    expect(lineMaterial.userData.origamiContour).toBe(true);
-    expect(line.castShadow).toBe(false);
-    expect(line.geometry.userData.origamiBrushPrebuilt).toBe(true);
-    expect(line.geometry.getAttribute('position').count%3).toBe(0);
-    for(const key of ['referenceBrushBasePositions','referenceBrushWidthOffsets','referenceBrushRoughOffsets'])expect(line.geometry.userData[key]).toHaveLength(line.geometry.getAttribute('position').count*3);
-    for(const [name,attribute]of Object.entries(body.geometry.attributes)){
-     const instanced=attribute instanceof THREE.InstancedBufferAttribute||attribute instanceof THREE.InterleavedBufferAttribute&&attribute.data instanceof THREE.InstancedInterleavedBuffer;
-     if(instanced)expect(line.geometry.getAttribute(name)).toBe(attribute);
-    }
+   const group=root(layer),bodies=group.children.filter((object):object is THREE.Mesh=>object instanceof THREE.Mesh);
+   expect(brushes(group)).toHaveLength(0);
+   for(const body of bodies){
+    const vertices=body.geometry.getAttribute('position').count;
+    // The empty roof region does not own any source coordinates until its
+    // first physical roof update, unlike the eagerly allocated box models.
+    if(layer instanceof RoofLayer){expect(vertices).toBe(0);continue;}
+    expect(vertices).toBeGreaterThan(0);
+    expect(body.geometry.getAttribute(SURFACE_STROKE_FACE)?.count).toBe(vertices);
+    expect(body.geometry.getAttribute(SURFACE_STROKE_UV)?.count).toBe(vertices);
+    for(const material of Array.isArray(body.material)?body.material:[body.material])expect((material as THREE.NodeMaterial).colorNode).not.toBeNull();
    }
   }
   // Force the real capsule instances visible through their explicit preview
   // seam; this does not create a durable arrival or an incident.
   for(const layer of created)if(layer instanceof StartingArrivalLayer||layer instanceof PodRescueLayer||layer instanceof OrbitalDeliveryLayer){
-   layer.mesh.activeCount=1;layer.syncContours();const line=brushes(layer.group)[0]!;
-   expect((line.geometry as THREE.InstancedBufferGeometry).instanceCount).toBe(1);expect(line.visible).toBe(true);
-   context.update({...context.preferences,blackEdges:0});expect(line.visible).toBe(false);
-   context.update({...context.preferences,blackEdges:.6});expect(line.visible).toBe(true);
-   layer.mesh.activeCount=0;layer.syncContours();expect(line.visible).toBe(false);
+   layer.mesh.activeCount=1;
+   const geometry=layer.mesh.geometry,material=layer.mesh.material as THREE.NodeMaterial,pose=material.positionNode,mask=material.maskNode;
+   expect(geometry.instanceCount).toBe(1);expect(pose).not.toBeNull();
+   context.update({...context.preferences,blackEdges:0});expect(context.lineOpacity.value).toBe(0);
+   context.update({...context.preferences,blackEdges:.6});expect(context.lineOpacity.value).toBe(.6);
+   expect(layer.mesh.geometry).toBe(geometry);expect(material.positionNode).toBe(pose);expect(material.maskNode).toBe(mask);
+   layer.mesh.activeCount=0;expect(geometry.instanceCount).toBe(0);
   }
  }finally{for(const layer of created)layer.dispose();context.dispose();}
 });
 
-test('capsule ribbon width and irregularity change only model-space positions while retaining the source mesh and fade graph',()=>{
- const context=new GraphicsStyleContext({...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style:'origami',strokeImperfection:0}),layer=withGraphicsStyle(context,()=>new StartingArrivalLayer());
+test('capsule ink width and irregularity update the same prepared strokes while preserving the body and fade',()=>{
+ const context=new GraphicsStyleContext({...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style:'origami',edgeWidth:1,strokeImperfection:0}),layer=withGraphicsStyle(context,()=>new StartingArrivalLayer());
  try{
-  layer.mesh.activeCount=1;layer.syncContours();const brush=brushes(layer.group)[0]!,geometry=brush.geometry,position=geometry.getAttribute('position');
-  const base=geometry.userData.referenceBrushBasePositions as Float32Array,width=geometry.userData.referenceBrushWidthOffsets as Float32Array,rough=geometry.userData.referenceBrushRoughOffsets as Float32Array;
+  layer.mesh.activeCount=1;
+  const geometry=layer.mesh.geometry,model=Reflect.get(layer,'surfaceModel') as OwnedStrokeModel;
+  const strokes=context.preparedStrokes.acquire(model.stroke)!;
+  expect(strokes.snapshot().ready).toBe(true);
+  const canonical=model.stroke.values.slice(),initial=strokes.snapshot().settingsKey;
   const bodyPosition=layer.mesh.geometry.getAttribute('position'),bodyBefore=Array.from({length:bodyPosition.count*3},(_,i)=>bodyPosition.getComponent(Math.floor(i/3),i%3));
-  const material=brush.material as THREE.NodeMaterial,pose=material.positionNode,opacity=material.opacityNode;
-  expect(position.count).toBeGreaterThan(0);expect(width.some(value=>value!==0)).toBe(true);expect(rough.some(value=>value!==0)).toBe(true);
+  const material=layer.mesh.material as THREE.NodeMaterial,pose=material.positionNode,opacity=material.opacityNode;
+  expect(bodyPosition.count).toBeGreaterThan(0);expect(strokes.buffer.count).toBeGreaterThan(0);
   for(const [scale,amount]of [[.5,0],[5,.8],[1,0]] as const){
-   context.update({...context.preferences,edgeWidth:scale,strokeImperfection:amount});
-   for(let i=0;i<position.count*3;i++)expect(position.getComponent(Math.floor(i/3),i%3)).toBe(Math.fround(base[i]!+scale*(width[i]!+amount*rough[i]!)));
-   expect(brush.geometry).toBe(geometry);expect(material.positionNode).toBe(pose);expect(material.opacityNode).toBe(opacity);
+   context.update({...context.preferences,edgeWidth:scale,strokeImperfection:amount});settlePreparedStrokes(context);
+   expect(strokes.width.value).toBe(Math.fround(scale));expect(strokes.irregularity.value).toBe(Math.fround(amount));
+   expect(context.preparedStrokes.ownedStorage435()).toContain(strokes.buffer);
+   expect(layer.mesh.geometry).toBe(geometry);expect(material.positionNode).toBe(pose);expect(material.opacityNode).toBe(opacity);
   }
+  expect(strokes.snapshot().settingsKey).toBe(initial);
+  expect(model.stroke.values).toEqual(canonical);
   expect(Array.from({length:bodyPosition.count*3},(_,i)=>bodyPosition.getComponent(Math.floor(i/3),i%3))).toEqual(bodyBefore);
  }finally{layer.dispose();context.dispose();}
 });
 
-test('door capacity replacement rebinds brush instance streams and retires the obsolete ribbon geometry',()=>{
+test('door capacity replacement rebinds the resident body and retires its obsolete geometry',()=>{
  const context=new GraphicsStyleContext({...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style:'origami'}),layer=withGraphicsStyle(context,()=>new DoorLayer());
  try{
-  const brush=brushes(layer.group)[0]!,previous=brush.geometry,retired=vi.spyOn(previous,'dispose');
+  const previous=layer.mesh.geometry,retired=vi.spyOn(previous,'dispose'),material=layer.mesh.material;
   // Exercise the producer's real capacity seam without admitting a World.
   layer.mesh.allocate(Reflect.get(layer,'base') as THREE.BufferGeometry,512);
   Reflect.apply(Reflect.get(layer,'allocateAttributes'),layer,[512]);layer.mesh.activeCount=300;
   layer.setTexturesEnabled(false);
-  expect(brush.geometry).not.toBe(previous);expect(retired).toHaveBeenCalledOnce();
-  expect((brush.geometry as THREE.InstancedBufferGeometry).instanceCount).toBe(300);
-  for(const name of ['boxMatrix0','boxMatrix1','boxMatrix2','boxMatrix3','doorCurrent','doorPrevious','doorShift'])expect(brush.geometry.getAttribute(name)).toBe(layer.mesh.geometry.getAttribute(name));
-  expect(brush.geometry.userData.origamiBrushPrebuilt).toBe(true);expect(brush.geometry.getAttribute('position').count).toBeGreaterThan(0);
+  layer.setTexturesEnabled(true);
+  const geometry=layer.mesh.geometry;
+  expect(geometry).not.toBe(previous);expect(retired).toHaveBeenCalledOnce();
+  expect(geometry.instanceCount).toBe(300);expect(layer.mesh.material).toBe(material);
+  for(const name of ['boxMatrix0','boxMatrix1','boxMatrix2','boxMatrix3','doorCurrent','doorPrevious','doorShift'])expect(geometry.getAttribute(name).count).toBe(512);
+  expect(geometry.getAttribute(SURFACE_STROKE_FACE).count).toBe(geometry.getAttribute('position').count);
+  expect(brushes(layer.group)).toHaveLength(0);
  }finally{layer.dispose();context.dispose();}
 });
