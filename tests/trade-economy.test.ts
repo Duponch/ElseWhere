@@ -2,7 +2,7 @@ import { describe,expect,it } from 'vitest';
 import { ITEM_DEFINITIONS,type ItemId } from '../src/sim/items.ts';
 import { pileMarketValue,roundTradeSilver,tradeHealthFactor,tradeRefusal,tradeUnitPrice } from '../src/sim/trade-prices.ts';
 import { generateVisitorStock,VISITOR_CLOTHING_POOL,VISITOR_RANGED_POOL,VISITOR_SHIRT_CLOTH_CHANCE,visitorSelectionWeight } from '../src/sim/trade-stock.ts';
-import type { MaterialPile } from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type MaterialPile} from '../src/sim/types.ts';
 
 const pile=(item:ItemId,extra:Partial<MaterialPile>={}):MaterialPile=>({id:101,item,kind:ITEM_DEFINITIONS[item].kind,quantity:1,owner:{type:'ground',x:1,z:1},...extra});
 describe('small visitor economy: physical stock, condition and actual buying categories',()=>{
@@ -61,7 +61,7 @@ describe('small visitor economy: physical stock, condition and actual buying cat
       expect(counts(plan.piles,'survival-meal')).toBeGreaterThanOrEqual(3);expect(counts(plan.piles,'survival-meal')).toBeLessThanOrEqual(6);
       expect(counts(plan.piles,'medicine')).toBeGreaterThanOrEqual(1);expect(counts(plan.piles,'medicine')).toBeLessThanOrEqual(6);
       expect(counts(plan.piles,'cloth')).toBe(0);expect(counts(plan.piles,'plasteel-knife')).toBe(0);expect(counts(plan.piles,'cloth-tribalwear')).toBe(0);
-      for(const p of plan.piles){expect(p.owner).toEqual({type:'inventory',pawnId:100});expect(p.quantity).toBeLessThanOrEqual(ITEM_DEFINITIONS[p.item].stackLimit);expect(tradeRefusal(p,'buy',700)).toBeUndefined();if(p.weapon||p.apparel)expect(['normal','good','excellent','masterwork']).toContain((p.weapon??p.apparel)!.quality);}
+      for(const p of plan.piles){expect(p.owner).toEqual({type:'inventory',pawnId:100});expect(p.quantity).toBeLessThanOrEqual(ITEM_DEFINITIONS[p.item].stackLimit);expect(tradeRefusal(p,'buy',700,undefined,'visitor',SCHEMA_VERSION),p.item).toBeUndefined();if(p.weapon||p.apparel)expect(['normal','good','excellent','masterwork']).toContain((p.weapon??p.apparel)!.quality);}
     }
     expect(VISITOR_RANGED_POOL).toHaveLength(25);expect(VISITOR_CLOTHING_POOL).toHaveLength(22);
     for(const pool of [VISITOR_RANGED_POOL,VISITOR_CLOTHING_POOL]){
