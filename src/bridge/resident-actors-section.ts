@@ -135,8 +135,8 @@ export class ResidentActorsEncoder {
  * Only our recursively checked, frozen objects have metadata; a frozen
  * wrapper from a caller cannot skip a check. Cached subtrees still contribute
  * their full sizes/depths to the enclosing list's original budget. */
-interface Facts {readonly nodes:number;readonly depth:number}
-const facts=new WeakMap<object,Facts>(),ownedGraphs=new WeakSet<object>(),admittedLists=new WeakMap<object,number>(),LEAF:Facts={nodes:1,depth:0};
+interface Facts {readonly nodes:number;readonly depth:number;readonly owned:boolean}
+const facts=new WeakMap<object,Facts>(),admittedLists=new WeakMap<object,number>(),LEAF:Facts={nodes:1,depth:0,owned:true};
 interface TransportEntry {readonly results:Map<number,number>}
 interface TransportProjection {readonly keys:ReadonlySet<PropertyKey>;readonly entries:WeakMap<object,TransportEntry>}
 const transportProjections:TransportProjection[]=[];
@@ -166,7 +166,7 @@ export function createResidentActorTransportMemoInternal(keys:ReadonlySet<Proper
  // entries share this prototype check. Both exits clear it after rejection.
  let protectedRoot:object|undefined;
  const entry=(value:object):TransportEntry|undefined=>{
-  if(!ownedGraphs.has(value))return;
+  if(!facts.get(value)?.owned)return;
   let held=projection.entries.get(value);if(!held){held={results:new Map()};projection.entries.set(value,held);}return held;
  };
  return {
@@ -207,7 +207,7 @@ function seal(v:unknown,active:Set<object>,depth=0):Facts {
  active.add(v);
  try{
   let nodes=1,maxDepth=0,owned=Array.isArray(v)?isOrdinaryResidentOwnerArray379(v):isOrdinaryResidentOwnerRecord379(v);
-  const add=(value:unknown)=>{const child=seal(value,active,depth+1);nodes+=child.nodes;maxDepth=Math.max(maxDepth,child.depth+1);if(nodes>MAX_NODES)throw UNSUPPORTED;if(value&&typeof value==='object'&&!ownedGraphs.has(value))owned=false;};
+  const add=(value:unknown)=>{const child=seal(value,active,depth+1);nodes+=child.nodes;maxDepth=Math.max(maxDepth,child.depth+1);if(nodes>MAX_NODES)throw UNSUPPORTED;if(!child.owned)owned=false;};
   if(Array.isArray(v)){
    if(Object.getPrototypeOf(v)!==Array.prototype||v.length>=MAX_NODES||Reflect.ownKeys(v).length!==v.length+1)throw UNSUPPORTED;
    for(let i=0;i<v.length;i++){const d=Object.getOwnPropertyDescriptor(v,i);if(!d?.enumerable||!own(d,'value'))throw UNSUPPORTED;add(d.value);}
@@ -215,7 +215,7 @@ function seal(v:unknown,active:Set<object>,depth=0):Facts {
    if(Object.getPrototypeOf(v)!==Object.prototype)throw UNSUPPORTED;
    for(const key of Reflect.ownKeys(v)){const d=typeof key==='string'?Object.getOwnPropertyDescriptor(v,key):undefined;if(!d?.enumerable||!own(d,'value'))throw UNSUPPORTED;add(d.value);}
   }
-  Object.freeze(v);const result={nodes,depth:maxDepth};facts.set(v,result);if(owned)ownedGraphs.add(v);return result;
+  Object.freeze(v);const result={nodes,depth:maxDepth,owned};facts.set(v,result);return result;
  }finally{active.delete(v);}
 }
 /** New rows from a spread of an already validated actor are our own plain
@@ -227,26 +227,24 @@ function sealedFacts(value:unknown):Facts {
  const known=facts.get(value);if(!known)throw Error('Lost validated resident actor subtree');return known;
 }
 function sealChangedActor(row:Data,before:Data,keys:readonly string[],fields:ReadonlySet<number>):void {
- const prior=sealedFacts(before),active=new Set<object>([row]),changed:string[]=[];let nodes=prior.nodes,depth=prior.depth,mayShrink=false,owned=ownedGraphs.has(before);
+ const prior=sealedFacts(before),active=new Set<object>([row]),changed:string[]=[];let nodes=prior.nodes,depth=prior.depth,mayShrink=false,owned=prior.owned;
  for(const field of fields){
   const key=keys[field]!,old=sealedFacts(before[key]),next=seal(row[key],active,2);
-  changed.push(key);const value=row[key];if(value&&typeof value==='object'&&!ownedGraphs.has(value))owned=false;
+  changed.push(key);if(!next.owned)owned=false;
   nodes+=next.nodes-old.nodes;depth=Math.max(depth,next.depth+1);
   if(old.depth+1===prior.depth&&next.depth<old.depth)mayShrink=true;
  }
  // Numeric edits need no scan of the hundreds of already checked fields.
  // If a deepest subtree shrank, recover the exact maximum from checked facts.
  if(mayShrink&&depth===prior.depth){depth=0;for(const key of keys)depth=Math.max(depth,sealedFacts(row[key]).depth+1);}
- if(nodes>MAX_NODES)throw UNSUPPORTED;Object.freeze(row);facts.set(row,{nodes,depth});
- if(owned)ownedGraphs.add(row);
+ if(nodes>MAX_NODES)throw UNSUPPORTED;Object.freeze(row);facts.set(row,{nodes,depth,owned});
  inheritActorTransport(row,before,changed);
 }
 function sealActorList(rows:Data[],nextId:number,before:readonly Data[]|undefined):void {
  let nodes=1,depth=0,maxId=0,owned=true;const active=new Set<object>([rows]);
- for(const row of rows){const child=seal(row,active,1);nodes+=child.nodes;depth=Math.max(depth,child.depth+1);if(nodes>MAX_NODES||!integer(row.id,1,nextId-1))throw UNSUPPORTED;maxId=Math.max(maxId,row.id);if(!ownedGraphs.has(row))owned=false;}
+ for(const row of rows){const child=seal(row,active,1);nodes+=child.nodes;depth=Math.max(depth,child.depth+1);if(nodes>MAX_NODES||!integer(row.id,1,nextId-1))throw UNSUPPORTED;maxId=Math.max(maxId,row.id);if(!child.owned)owned=false;}
  // decodeList has proved the distinct identities through the ordered ID map.
- Object.freeze(rows);facts.set(rows,{nodes,depth});admittedLists.set(rows,maxId);
- if(owned)ownedGraphs.add(rows);
+ Object.freeze(rows);facts.set(rows,{nodes,depth,owned});admittedLists.set(rows,maxId);
  inheritActorListTransport(rows,before);
 }
 /** Representation proof only; not a Native event/admission capability. */
