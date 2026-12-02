@@ -1432,10 +1432,15 @@ export function stepWorld(world:CampaignState,ticks=1,diagnostics?:import('./wor
 function stepWorldInScope(world:CampaignState,ticks=1,diagnostics?:import('./work-planner.ts').SearchStats,caravans?:import('./group-campaign-runtime-256.ts').GroupCampaignRuntime256):void {
   if(!Number.isInteger(ticks)||ticks<0||ticks>100000)throw new Error('Tick count must be an integer between 0 and 100000.');
   const root=campaignAuthority(world as World);
-  if(isCorePhysicalSchema297(Number(root.schemaVersion))&&!macro297.has(root)){for(let i=0;i<ticks*10;i++)advanceWorldCore297(root,diagnostics,caravans);return;}
+  if(isCorePhysicalSchema297(Number(root.schemaVersion))&&!macro297.has(root)){
+    // A public batch must be admissible before playing its first physical tick.
+    if(ticks>0&&!caravans&&root.worldGroups?.groups.length&&!pendingCaravan261(root)&&!pendingWorldEntry263(root))requireCaravanRuntimeBeforeTime(root);
+    for(let i=0;i<ticks*10;i++)advanceWorldCore297(root,diagnostics,caravans);
+    return;
+  }
   if(root.worldMaps){
     if(pendingCaravan261(root)||pendingWorldEntry263(root))return;
-    if(ticks>0&&root.schemaVersion>=256&&!caravans&&root.worldGroups?.groups.some(r=>'members'in r.state?!!r.state.travel:'manifest'in r.state&&r.state.travelPreparation===true))throw Error('Prospective caravan requires its confirmed Core runtime before advancing time');
+    if(ticks>0&&!caravans)requireCaravanRuntimeBeforeTime(root);
     if(ticks)for(const map of registeredMaps(root)){adoptTempMapIncidents261(map);flushRegisteredMap(map);}
     adoptWorldIncidents(campaignClockContext(root));
     for(let i=0;i<ticks;i++){
@@ -1471,6 +1476,11 @@ function stepWorldInScope(world:CampaignState,ticks=1,diagnostics?:import('./wor
     advanceWorldIncidents(root);
     flushSecondaryContext(root);
   }
+}
+
+function requireCaravanRuntimeBeforeTime(root:CampaignState):void {
+  if(root.worldMaps&&root.schemaVersion>=256&&root.worldGroups?.groups.some(({state})=>'members'in state?!!state.travel:'manifest'in state&&state.travelPreparation===true))
+    throw Error('Prospective caravan requires its confirmed Core runtime before advancing time');
 }
 function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-planner.ts').SearchStats,advanceClock=true): void {
   if (!Number.isInteger(ticks) || ticks < 0 || ticks > 100000) throw new Error('Tick count must be an integer between 0 and 100000.');
