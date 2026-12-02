@@ -1,5 +1,6 @@
 import { describe,expect,test } from 'vitest';
 import { medicalCamp } from './scenarios/health.ts';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492.ts';
 import { advanceSocial,exchangeSocial,negativeInteractionFactor,passiveSocialWeights,socialFightChance } from '../src/sim/social.ts';
 import { startSocialFight } from '../src/sim/social-fight.ts';
 import { cancelMelee } from '../src/sim/melee-state.ts';
@@ -129,12 +130,12 @@ describe('V125 negative social interactions',()=>{
     expect(resumed).toEqual(world);
     cancelMelee(resumed.pawns[0]!);
     expect(validateWorld(resumed)).toEqual([]);
-    resumed.tick++;
+    setDeclaredSubsystemTick297(resumed,resumed.tick+1);
     advanceSocial(resumed);
     expect(resumed.pawns.every(p=>p.social?.fight===undefined)).toBe(true);
     expect(resumed.pawns.every(p=>p.melee?.order?.auto!=='social')).toBe(true);
     expect(resumed.pawns.map(p=>p.social?.memories.filter(m=>m.kind.startsWith('fight-')).length)).toEqual([1,1]);
-    resumed.tick++;advanceSocial(resumed);
+    setDeclaredSubsystemTick297(resumed,resumed.tick+1);advanceSocial(resumed);
     expect(resumed.pawns.map(p=>p.social?.memories.filter(m=>m.kind.startsWith('fight-')).length)).toEqual([1,1]);
     expect(validateWorld(resumed)).toEqual([]);
   });

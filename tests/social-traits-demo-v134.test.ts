@@ -26,7 +26,9 @@ test('V134 catalog scene retains the authored personalities and a real directed 
   const archivedOpinion=(otherId:number)=>[{kind:'kind-words' as const,otherId,offset:12.299999999999999,at:world.tick}];
   prepared.pawns[0]!.social!.memories=archivedOpinion(basile!.id);
   prepared.pawns[1]!.social!.memories=archivedOpinion(ada!.id);
-  expect(world).toEqual(prepared);
+  const {history407,...preparedLegacy}=prepared;
+  expect(history407?.playLog).toEqual([expect.objectContaining({def:'KindWords',initiatorName:'Ada',recipientName:'Basile'})]);
+  expect(world).toEqual(preparedLegacy);
   expect(ada!.traits).toEqual(['kind']);expect(basile!.traits).toEqual(['abrasive','bloodlust']);
   expect(opinionOf(basile!,ada!.id,world.tick)).toBeGreaterThan(0);
   expect(kindWordsMoodMemories(basile!,world.tick)).toEqual([{otherId:ada!.id,count:1,offset:5,expiresAt:world.tick+2*TICKS_PER_DAY}]);

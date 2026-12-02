@@ -10,12 +10,14 @@ import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serial
 import { createMedicalRecord } from '../src/sim/injury-state.ts';
 import { urgentTreatment } from '../src/sim/care-rules.ts';
 import { controlledInjury } from './scenarios/health.ts';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492.ts';
 import { refreshStock } from '../src/sim/materials.ts';
 import { SCHEMA_VERSION,type Pawn,type World } from '../src/sim/types.ts';
 
 function scene():{world:World; visitor:Pawn; patient:Pawn} {
   const world=createWorld(124,32,32);
-  world.tiles=world.tiles.map(()=>({terrain:'grass'}));world.resources=[];world.jobs=[];world.piles=[];world.structures=[];world.tick=1000;
+  world.tiles=world.tiles.map(()=>({terrain:'grass'}));world.resources=[];world.jobs=[];world.piles=[];world.structures=[];
+  setDeclaredSubsystemTick297(world,1000);
   world.pawns=world.pawns.slice(0,2);
   const [visitor,patient]=world.pawns as [Pawn,Pawn];
   Object.assign(visitor,{x:7,z:8,hunger:100,rest:100,state:'idle',need:null,jobId:null});
