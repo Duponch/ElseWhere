@@ -880,15 +880,31 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
       ...(options.onHelp ? [{ id: 'home-help', label: 'Aide', controls: [control('help', 'Aide', () => {externalPage=true;options.onHelp!();})] }] : []),
       { id: 'later', label: 'En développement', controls: ['Mods', 'Crédits'].map(label => control(`later-${label}`, label, () => {}, true)) },
     ] };
-    if (page === 'scenario') return { id: '', title: 'Scénario', rows: [
-      ...(['crashlanded',...Object.keys(CLASSIC_STARTS_436) as ClassicScenario436[]] as const).map(id=>({
-        id:`scenario-${id}`,label:SCENARIOS[id].label,detail:SCENARIOS[id].description,
-        controls:[control(id,classicScenario===id?'Choisi':'Choisir',()=>{if(classicScenario!==id){classicScenario=id;roster=createStartingCandidateRoster(teamSeed,{capableOfViolence:tutorial,scenario:id});inspected=roster[0]!.serial;}invalidateDraft();},false,classicScenario===id)],
-      })),
-      { id: 'supplies', label: 'Vos provisions', value: 'Bois 300 · Acier 450 · Composants 30 · Rations 50 · Médicaments 30 · Argent 800' },
-      { id: 'equipment', label: 'Équipement', value: 'Fusil à verrou · Revolver · Couteau en plastacier · Gilet, pantalon et casque pare-balles · Chemises en tissu' },
-      { id: 'knowledge', label: 'Trois personnes parmi huit candidats', detail: 'Taille de pierre, Mobilier complexe, Vêtements complexes, Climatisation et Pâte nutritive déjà connus. Un animal de compagnie vous accompagne, lié à un colon s’il peut apprendre l’obéissance. Le contenu des capsules et les provisions dispersées arrivent interdits : autorisez-les.' },
-    ], actions: navigation(control('scenario-next', 'Suivant', () => navigate('story'))) };
+    if (page === 'scenario') {
+      const selected=SCENARIOS[classicScenario];
+      const count=classicStartCount436(classicScenario);
+      const choices:NativeRow[]=(['crashlanded',...Object.keys(CLASSIC_STARTS_436) as ClassicScenario436[]] as const).map(id=>{
+        const people=classicStartCount436(id);
+        return {id:`scenario-${id}`,label:'',region:'catalogue',controlStyle:'button',
+          controls:[{...control(id,SCENARIOS[id].label,()=>{
+            if(classicScenario===id)return;
+            classicScenario=id;roster=createStartingCandidateRoster(teamSeed,{capableOfViolence:tutorial,scenario:id});
+            inspected=roster[0]!.serial;invalidateDraft();
+          },false,classicScenario===id),caption:people===1?'1 personne':`${people} personnes`}]};
+      });
+      const details:NativeRow[]=[{id:'scenario-description',label:selected.label,detail:selected.description}];
+      if(classicScenario==='crashlanded'){
+        details.push({id:'supplies',label:'Vos provisions',value:'Bois 300 · Acier 450 · Composants 30 · Rations 50 · Médicaments 30 · Argent 800'},
+          {id:'equipment',label:'Équipement',value:'Fusil à verrou · Revolver · Couteau en plastacier · Gilet, pantalon et casque pare-balles · Chemises en tissu'});
+      }else{
+        const start=CLASSIC_STARTS_436[classicScenario];
+        const supplies=[...start.supplies,...start.scatter].map(([item,quantity])=>`${itemTitle(item,ITEM_DEFINITIONS[item].label)} × ${quantity}`);
+        details.push({id:'supplies',label:'Vos provisions',value:supplies.join(' · ')||'Aucune'});
+      }
+      const knowledge=classicScenario==='crashlanded'?'Taille de pierre, Mobilier complexe, Vêtements complexes, Climatisation et Pâte nutritive déjà connus.':undefined;
+      details.push({id:'knowledge',label:count===1?'Une personne parmi huit candidats':`${count} personnes parmi huit candidats`,detail:knowledge});
+      return {id:'',title:'Scénario',rows:[...choices,...details],actions:navigation(control('scenario-next','Suivant',()=>navigate('story')))};
+    }
     if (page === 'story') return { id: '', title: 'Narrateur et aventure', rows: [
       { id: 'narrator', label: 'Cassandra Classique', detail: 'Introduction partielle : installation, rencontres et menaces. La variété des événements reste incomplète.' },
       { id: 'difficulty', label: 'Niveau d’aventure', controls: ['Pacifique', 'Bâtisseur de communauté', 'Récit d’aventure', 'Lutte pour la survie', 'De sang et de poussière', 'Perdre est amusant', 'Personnalisation en détail'].map(label => control(`difficulty-${label}`, label, () => { difficultyChosen = true; }, label !== 'Récit d’aventure', difficultyChosen && label === 'Récit d’aventure')) },

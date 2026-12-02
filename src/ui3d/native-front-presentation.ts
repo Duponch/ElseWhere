@@ -26,11 +26,7 @@ export function presentNativeFront(page:NativePage,screen:NativeFrontScreen,cont
     page.rows=[...notices,...content.map(row=>({...row,label:row.controls?.length?'':row.label,region:row.id==='home-help'?'details' as const:'catalogue' as const,controlStyle:'button' as const}))];
   }else if(screen==='scenario'){
     page.setupCatalogueWidth=Math.round((NATIVE_CREATION.width-NATIVE_WINDOW.margin*2)*NATIVE_CREATION.scenarioFraction);
-    const current=content.find(row=>row.id==='scenario'),others=content.find(row=>row.id==='other-scenarios');
-    const choices:NativeRow[]=[];
-    if(current?.controls?.[0])choices.push({id:'scenario-choice-current',label:'',region:'catalogue',controlStyle:'button',controls:[{...current.controls[0],label:current.label,caption:'Trois survivants',hint:current.detail}]});
-    for(const [index,control]of (others?.controls??[]).entries())choices.push({id:'scenario-choice-'+index,label:'',region:'catalogue',controlStyle:'button',controls:[{...control,hint:control.hint??'Ce scénario est indisponible.'}]});
-    page.rows=[...notices,...choices,...content.filter(row=>row.id!=='other-scenarios').map(row=>({...row,region:'details' as const,...(row.id==='scenario'?{controls:undefined}: {})}))];
+    page.rows=[...notices,...content.map(row=>({...row,region:row.region??'details'}))];
   }else if(screen==='story'){
     page.setupCatalogueWidth=NATIVE_CREATION.storytellerWidth;
     const narrator=content.find(row=>row.id==='narrator'),difficulty=content.find(row=>row.id==='difficulty'),saving=content.find(row=>row.id==='saving');

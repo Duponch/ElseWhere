@@ -36,7 +36,7 @@ function fixture(){
   return{menu,options,tests,link,createElement,control,click,untouchedBackend,get page(){return page!;}};
 }
 
-test('Home and Scenario keep distinct navigation controls, unavailable scenarios and the Options return path',async()=>{
+test('Home and Scenario keep distinct navigation, four available starts and the Options return path',async()=>{
   const f=fixture();f.menu.showHome(false);
   expect(f.page).toMatchObject({id:'front-home',layout:'home',setupAnchor:'right',width:450,height:550,closable:false});expect(f.page.rows.some(row=>row.id==='resume')).toBe(false);
   const home=layoutNativePage(f.page,{width:1440,height:900},true,(text,size)=>text.length*size*.53);
@@ -45,12 +45,19 @@ test('Home and Scenario keep distinct navigation controls, unavailable scenarios
   await f.click('options');expect(f.page.id).toBe('front-options');await f.click('front-back');expect(f.page.id).toBe('front-home');expect(f.options.onResume).not.toHaveBeenCalled();
   f.menu.showHome(true);await f.click('options');await f.click('front-back');expect(f.page.id).toBe('front-home');expect(f.control('resume').disabled).not.toBe(true);expect(f.options.onResume).not.toHaveBeenCalled();
   await f.click('new-game');expect(f.page).toMatchObject({id:'front-scenario',layout:'setup',setupProfile:'scenario',width:1020,height:764,setupCatalogueWidth:344});
-  const choices=f.page.rows.filter(row=>row.region==='catalogue');expect(choices).toHaveLength(6);expect(choices[0]?.controls?.[0]).toMatchObject({id:'crashlanded',label:'Atterrissage forcé',active:true});
+  const choices=f.page.rows.filter(row=>row.region==='catalogue');
+  expect(choices.map(row=>row.controls?.[0]?.id)).toEqual(['crashlanded','lost-tribe','rich-explorer','naked-brutality']);
+  expect(choices[0]?.controls?.[0]).toMatchObject({id:'crashlanded',label:'Atterrissage forcé',active:true,caption:'3 personnes'});
   const scenario=layoutNativePage(f.page,{width:1440,height:900},true,(text,size)=>text.length*size*.53),rail=scenario.regions.catalogue!,details=scenario.regions.details!;
   expect([scenario.width,scenario.height,scenario.header]).toEqual([1020,764,18+45]);expect(rail.width).toBe(344);expect(details.x).toBe(rail.x+rail.width+NATIVE_FRONT_SPACING.scrollGap);
-  expect(scenario.rows.filter(row=>row.row.region==='catalogue').map(row=>row.height)).toEqual(Array(6).fill(NATIVE_CREATION.scenarioHeight));
+  expect(scenario.rows.filter(row=>row.row.region==='catalogue').map(row=>row.height)).toEqual(Array(choices.length).fill(NATIVE_CREATION.scenarioHeight));
   expect(scenario.actions.map(action=>[action.width,action.height])).toEqual([[150,38],[150,38]]);expect(scenario.actions[0]!.x).toBe(18);expect(scenario.actions[1]!.x+150).toBe(1020-18);
-  for(const row of choices.slice(1)){const unavailable=row.controls![0]!;expect(unavailable.disabled).toBe(true);await unavailable.onActivate();expect(f.page.id).toBe('front-scenario');}
+  for(const [id,count,supplies] of [['lost-tribe','5 personnes',/pemmican × 400/i],['rich-explorer','1 personne',/× 2000/],['naked-brutality','1 personne',/^Aucune$/]] as const){
+    await f.click(id);expect(f.page.id).toBe('front-scenario');
+    expect(f.control(id)).toMatchObject({active:true,caption:count});
+    expect(f.page.rows.filter(row=>row.region==='catalogue').flatMap(row=>row.controls??[]).filter(control=>control.active)).toHaveLength(1);
+    expect(f.page.rows.find(row=>row.id==='supplies')?.value).toMatch(supplies);
+  }
   expect(f.page.rows.find(row=>row.id==='supplies')?.region).toBe('details');expect(f.page.rows.find(row=>row.id==='knowledge')?.region).toBe('details');
   const retainedNext=f.control('scenario-next');f.menu.setBusy(true);await retainedNext.onActivate();expect(f.page.id).toBe('front-scenario');f.menu.setBusy(false);
   await f.click('scenario-next');expect(f.page.id).toBe('front-story');f.untouchedBackend();expect(f.options.onLoad).not.toHaveBeenCalled();
