@@ -2,6 +2,7 @@ import {expect,test} from 'vitest';
 import {ScenePilePresentation,type ScenePileChunks} from '../src/render/ScenePilePresentation';
 import {pileParts,type PileBundle} from '../src/render/pile-parts';
 import {forbiddenPileIconInstances} from '../src/render/DesignationIconLayer';
+import {SHELF_LEVELS} from '../src/render/shelf-presentation';
 import {materialAllowedForPlayer256,setMaterialForbidden256} from '../src/sim/material-permission-256';
 import {newApparelState} from '../src/sim/apparel-rules';
 import {createMechaMedicalRecord} from '../src/sim/mechanoid-health';
@@ -60,7 +61,7 @@ test('shelf identity levels keep their own pictogram anchors and retain the item
  const w=world(piles,[shelf]);stamped(w);const owner=new ScenePilePresentation();read(owner,w);const bundles=all(owner);expect(bundles).toHaveLength(3);
  expect(bundles.map(b=>b.surface?.level).sort()).toEqual([0,1,2]);
  const icons=forbiddenPileIconInstances(bundles);expect(icons).toHaveLength(3);expect(new Set(icons.map(i=>i.y)).size).toBe(3);
- for(const b of bundles){const s=b.surface!;expect(s.shelfId).toBe(shelf.id);expect(s.scaleHeight).toBe(true);expect(s.scale).toBeLessThan(1);
+ for(const b of bundles){const s=b.surface!;expect(s.shelfId).toBe(shelf.id);expect(s.scaleHeight).toBe(true);expect(s.scale).toBe(1);expect(s.y).toBe(SHELF_LEVELS[s.level!]);
   const local=pileParts([{...b,surface:undefined}]),supported=pileParts([b]);expect(supported).toHaveLength(local.length);const icon=attachedIcon(b);
   expect(icon.x).toBeCloseTo(b.x+s.x,12);expect(icon.z).toBeCloseTo(b.z+s.z,12);
   for(let i=0;i<local.length;i++){const a=local[i]!,t=supported[i]!;expect(t.x).toBeCloseTo(b.x+(a.x-b.x)*s.scale+s.x,12);expect(t.z).toBeCloseTo(b.z+(a.z-b.z)*s.scale+s.z,12);expect(t.y).toBeCloseTo(a.y*s.scale+s.y,12);
