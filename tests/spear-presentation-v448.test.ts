@@ -21,6 +21,7 @@ import {newApparelState} from '../src/sim/apparel-rules';
 import {deconstructionCamp} from './scenarios/deconstruction';
 import type {MaterialPile,World} from '../src/sim/types';
 import {OrthographicCamera,type Mesh,type MeshStandardNodeMaterial,type BufferGeometry} from 'three/webgpu';
+import {HUMAN_RIG_VERTICES,WEAPON_FAMILY_VERTICES,HUMAN_LAYER_VERTICES} from './scenarios/human-rig-counts';
 
 const weapon=(w:World,item:WeaponItem):MaterialPile=>({id:w.nextId++,item,kind:'weapon',quantity:1,owner:{type:'equipment',pawnId:w.pawns[0]!.id},weapon:newWeaponState(item)});
 function fixture(){const w=deconstructionCamp();w.piles=[];w.packed=[];return {w,p:w.pawns[0]!};}
@@ -29,7 +30,7 @@ test('six spear pigments reuse one authored pole on ground/cargo and preserve th
  const plain=pawnGeometry(),old=pawnGeometry(true,true,true),spear=pawnGeometry(false,false,false,true),all=pawnGeometry(true,true,true,true),cargo=cargoGeometry();
  try{
   expect(WEAPON_VISUALS).toHaveLength(15);expect(RESIDENT_WEAPON_VISUALS269.filter(v=>v.dye===SPEAR_DYE272)).toHaveLength(1);expect(SPEAR_PARTS272).toHaveLength(7);
-  expect(plain.getAttribute('position').count).toBe(6048);expect(old.getAttribute('position').count).toBe(6972);expect(spear.getAttribute('position').count).toBe(6300);expect(all.getAttribute('position').count).toBe(7224);
+  expect(plain.getAttribute('position').count).toBe(HUMAN_RIG_VERTICES.ordinary);expect(old.getAttribute('position').count).toBe(HUMAN_RIG_VERTICES.smithing+WEAPON_FAMILY_VERTICES.mace+WEAPON_FAMILY_VERTICES.longsword);expect(spear.getAttribute('position').count).toBe(HUMAN_RIG_VERTICES.ordinary+WEAPON_FAMILY_VERTICES.spear);expect(all.getAttribute('position').count).toBe(HUMAN_RIG_VERTICES.smithing+WEAPON_FAMILY_VERTICES.mace+WEAPON_FAMILY_VERTICES.longsword+WEAPON_FAMILY_VERTICES.spear);
   const dye=all.getAttribute('dye'),normals=all.getAttribute('normal');let count=0;for(let i=0;i<dye.count;i++)if(dye.getX(i)===SPEAR_DYE272){count++;expect(Math.hypot(normals.getX(i),normals.getY(i),normals.getZ(i))).toBeCloseTo(1,5);}expect(count).toBe(252);expect(Math.max(...all.index!.array)).toBeLessThan(dye.count);
   const ranges=cargo.userData.cargoRangesByKind as Record<number,CargoGeometryRange>,shapes=[];
   for(const item of SPEAR_ITEMS_272){
@@ -55,7 +56,7 @@ test.each([['spear','sword','armor','mace'],['mace','armor','sword','spear']] as
    layer.update(w,1,false);const current=layer.feedbackSource!;expect(current).not.toBe(geometries.at(-1));remember(current);for(const [name,attribute]of shared)expect(current.getAttribute(name),name).toBe(attribute);
    expect(mesh.material).toBe(material);expect(layer.group.children).toHaveLength(children);expect(current.instanceCount).toBe(1);
   }
-  const complete=layer.feedbackSource!;expect(complete.getAttribute('position').count).toBe(4922);
+  const complete=layer.feedbackSource!;expect(complete.getAttribute('position').count).toBe(HUMAN_LAYER_VERTICES.smithingMaceLongswordSpear);
   for(const item of SPEAR_ITEMS_272){w.piles=w.piles.filter(p=>p.owner.type!=='equipment');w.piles.push(weapon(w,item));layer.update(w,1,false);expect(layer.feedbackSource).toBe(complete);}
   expect([...disposals.values()]).toEqual(geometries.map(()=>0));
  }finally{layer.dispose();}

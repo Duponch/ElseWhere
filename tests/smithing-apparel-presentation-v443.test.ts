@@ -12,6 +12,7 @@ import {readHumanPartUnion} from '../src/render/origami/actor-part-union';
 import {portraitDataUrl} from '../src/ui/pawn-portrait';
 import type {MaterialPile} from '../src/sim/types';
 import type {ApparelItem} from '../src/sim/apparel-rules';
+import {HUMAN_RIG_VERTICES,PLATE_ARMOR_VERTICES,HUMAN_LAYER_VERTICES} from './scenarios/human-rig-counts';
 
 const piece=(id:number,pawnId:number,item:ApparelItem):MaterialPile=>({id,item,kind:'apparel',quantity:1,owner:{type:'apparel',pawnId},apparel:newApparelState(item)});
 
@@ -68,14 +69,14 @@ test('the war mask uses the common face rig without admitting plate and helmet g
 
 test('plate limbs and open simple helmet share the existing rigid bones, finite normals and index buffer',()=>{
  const g=pawnGeometry(true);try{const pos=g.getAttribute('position'),normal=g.getAttribute('normal'),dye=g.getAttribute('dye'),bone=g.getAttribute('boneId'),pivot=g.getAttribute('bindPivot');
-  expect(pos.count).toBe(6540);expect(normal.count).toBe(pos.count);expect(pivot.count).toBe(pos.count);
+  expect(pos.count).toBe(HUMAN_RIG_VERTICES.smithing);expect(normal.count).toBe(pos.count);expect(pivot.count).toBe(pos.count);
   const plates=new Set<number>();let plateCount=0,helmetCount=0,flak=0,recon=0,tuque=0;
   for(let i=0;i<pos.count;i++){for(const v of [pos.getX(i),pos.getY(i),pos.getZ(i),normal.getX(i),normal.getY(i),normal.getZ(i)])expect(Number.isFinite(v)).toBe(true);
    if(dye.getX(i)===PLATE_ARMOR_DYE){plateCount++;plates.add(bone.getX(i));}
    if(dye.getX(i)===SIMPLE_HELMET_DYE){helmetCount++;expect(bone.getX(i)).toBe(1);expect(pivot.getY(i)).toBeCloseTo(1.04,6);expect(pos.getY(i)).toBeGreaterThan(1.28);}
    if(dye.getX(i)===FLAK_HELMET_DYE)flak++;if(dye.getX(i)===RECON_ARMOR_DYE)recon++;if(dye.getX(i)===TUQUE_DYE)tuque++;
   }
-  expect(plateCount).toBe(420);expect(helmetCount).toBe(72);expect([...plates].sort()).toEqual([0,2,3,4,5,6,7]);expect(flak).toBeGreaterThan(60);expect(recon).toBeGreaterThan(100);expect(tuque).toBe(72);
+  expect(plateCount).toBe(PLATE_ARMOR_VERTICES);expect(helmetCount).toBe(72);expect([...plates].sort()).toEqual([0,2,3,4,5,6,7]);expect(flak).toBeGreaterThan(60);expect(recon).toBeGreaterThan(100);expect(tuque).toBe(72);
   expect(g.index).not.toBeNull();for(const i of g.index!.array)expect(i).toBeLessThan(pos.count);
  }finally{g.dispose();}
 });
@@ -96,7 +97,7 @@ test('confirmed actor projection keeps silhouette and headgear codes with the re
 test('an unarmored colony retains its common mesh and first worn armor extends it once without replacing shared trajectories or materials',()=>{
  const w=createWorld(443,32,32),pawn=w.pawns[0]!;w.pawns=[pawn];w.piles=[];const layer=new PawnLayer();let retiredDisposals=0;
  try{
-  layer.update(w,1,true);const previous=layer.feedbackSource!;expect(previous.getAttribute('position').count).toBe(4096);previous.addEventListener('dispose',()=>retiredDisposals++);
+  layer.update(w,1,true);const previous=layer.feedbackSource!;expect(previous.getAttribute('position').count).toBe(HUMAN_LAYER_VERTICES.ordinary);previous.addEventListener('dispose',()=>retiredDisposals++);
   const actor=layer.group.children.find(node=>node.name==='Colonists — procedural eight-bone GPU rig')!;
   const material=(actor as import('three/webgpu').Mesh).material,count=layer.group.children.length;
   const shared=['aFrom','aTo','aMotion','aCargo','aTravel','aEquipment','aSkin','aShape','aFire'];
@@ -104,7 +105,7 @@ test('an unarmored colony retains its common mesh and first worn armor extends i
   // Ground/inventory armor does not expand a worn-person model.
   const plate=piece(w.nextId++,pawn.id,'wood-plate-armor');plate.owner={type:'ground',x:pawn.x,z:pawn.z};w.piles=[plate];layer.update(w,1,false);expect(layer.feedbackSource).toBe(previous);
   plate.owner={type:'apparel',pawnId:pawn.id};layer.update(w,1,false);const extended=layer.feedbackSource!;
-  expect(extended).not.toBe(previous);expect(extended.getAttribute('position').count).toBe(4466);expect(extended.instanceCount).toBe(1);expect(retiredDisposals).toBe(0);
+  expect(extended).not.toBe(previous);expect(extended.getAttribute('position').count).toBe(HUMAN_LAYER_VERTICES.smithing);expect(extended.instanceCount).toBe(1);expect(retiredDisposals).toBe(0);
   for(const name of shared)expect(extended.getAttribute(name),name).toBe(attributes.get(name));
   expect(layer.group.children).toHaveLength(count);expect((actor as import('three/webgpu').Mesh).material).toBe(material);
   w.piles=[];layer.update(w,1,false);layer.update(w,1,true);expect(layer.feedbackSource).toBe(extended);expect(retiredDisposals).toBe(0);

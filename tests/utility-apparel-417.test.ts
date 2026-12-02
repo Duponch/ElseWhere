@@ -15,6 +15,7 @@ import {UTILITY_APPAREL_SCHEMA_416,type UtilityApparel416} from '../src/sim/util
 import {fixtureBuilding} from './scenarios/deconstruction.ts';
 import {animalHaulingCamp459} from './scenarios/animal-hauling-v459.ts';
 import {medicalCamp} from './scenarios/health.ts';
+import {HUMAN_RIG_VERTICES} from './scenarios/human-rig-counts';
 
 function wear(w:World,item:UtilityApparel416,index=0) {
   const pawnId=w.pawns[index]!.id;
@@ -58,7 +59,7 @@ describe('Core utility continuation',()=>{
   it('extends the resident rig once a utility is worn, retaining its instanced streams',()=>{
     const w=medicalCamp(),layer=new PawnLayer(),plain=pawnGeometry();
     try{
-      expect(plain.getAttribute('position').count).toBe(6048);
+      expect(plain.getAttribute('position').count).toBe(HUMAN_RIG_VERTICES.ordinary);
       layer.update(w,1,true);
       const base=layer.feedbackSource!,streams=['aFrom','aTravel','aEquipment'];
       const pack=wear(w,'firefoam-pack');

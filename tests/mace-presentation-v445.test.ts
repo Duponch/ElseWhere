@@ -23,6 +23,7 @@ import {itemInformation} from '../src/ui/item-information';
 import {deconstructionCamp} from './scenarios/deconstruction';
 import type {MaterialPile,World} from '../src/sim/types';
 import {OrthographicCamera,type Mesh,type MeshStandardNodeMaterial,type BufferGeometry} from 'three/webgpu';
+import {HUMAN_RIG_VERTICES,WEAPON_FAMILY_VERTICES,HUMAN_LAYER_VERTICES} from './scenarios/human-rig-counts';
 
 // Prepared publication fixtures, never presented as acquired/equipped in play.
 function fixture(){const w=deconstructionCamp();w.pawns=[w.pawns[0]!];w.piles=[];w.packed=[];return {w,p:w.pawns[0]!};}
@@ -33,8 +34,8 @@ test('six material piles and cargo ranges reuse one original mace family while o
  expect(WEAPON_VISUALS).toHaveLength(15);expect(RESIDENT_WEAPON_VISUALS269.filter(v=>v.dye===MACE_DYE269)).toHaveLength(1);
  const plain=pawnGeometry(),oldArmor=pawnGeometry(true),mace=pawnGeometry(false,true),both=pawnGeometry(true,true),cargo=cargoGeometry();
  try{
-  expect(plain.getAttribute('position').count).toBe(6048);expect(oldArmor.getAttribute('position').count).toBe(6540);
-  expect(mace.getAttribute('position').count).toBe(6048+216);expect(both.getAttribute('position').count).toBe(6540+216);
+  expect(plain.getAttribute('position').count).toBe(HUMAN_RIG_VERTICES.ordinary);expect(oldArmor.getAttribute('position').count).toBe(HUMAN_RIG_VERTICES.smithing);
+  expect(mace.getAttribute('position').count).toBe(HUMAN_RIG_VERTICES.ordinary+WEAPON_FAMILY_VERTICES.mace);expect(both.getAttribute('position').count).toBe(HUMAN_RIG_VERTICES.smithing+WEAPON_FAMILY_VERTICES.mace);
   const dye=both.getAttribute('dye'),normal=both.getAttribute('normal');let family=0;
   for(let i=0;i<dye.count;i++)if(dye.getX(i)===MACE_DYE269){family++;expect(Math.hypot(normal.getX(i),normal.getY(i),normal.getZ(i))).toBeCloseTo(1,5);}
   expect(family).toBe(216);expect(Math.max(...both.index!.array)).toBeLessThan(dye.count);
@@ -69,7 +70,7 @@ test.each([['mace','armor'],['armor','mace']] as const)('first %s then %s extend
    for(const [name,attribute]of shared)expect(extended.getAttribute(name),name).toBe(attribute);
    expect(actor.material).toBe(material);expect(layer.group.children).toHaveLength(children);expect([...disposals.values()]).toEqual(geometries.map(()=>0));
   }
-  const complete=layer.feedbackSource!;expect(complete.getAttribute('position').count).toBe(4610);
+  const complete=layer.feedbackSource!;expect(complete.getAttribute('position').count).toBe(HUMAN_LAYER_VERTICES.smithingMace);
   for(const item of MACE_ITEMS_269){w.piles=w.piles.filter(p=>p.owner.type!=='equipment');w.piles.push(weapon(w,item));layer.update(w,1,false);expect(layer.feedbackSource).toBe(complete);}
   w.piles=[];layer.update(w,1,false);expect(layer.feedbackSource).toBe(complete);
  }finally{layer.dispose();}

@@ -4,6 +4,7 @@ import { pawnGeometry } from '../src/render/pawn-geometry';
 import { PawnLayer } from '../src/render/PawnLayer';
 import { createWorld } from '../src/sim/index';
 import {HUMAN_REFERENCE_SCALE} from '../src/render/origami/human-geometry';
+import {REFERENCE_TORSO_VERTICES} from './scenarios/human-rig-counts';
 
 /** Weld duplicate draw vertices so the test measures the surface, not its storage layout. */
 test('the shared reference torso is one closed connected surface without an internal cap', () => {
@@ -14,7 +15,7 @@ test('the shared reference torso is one closed connected surface without an inte
     const parts=geometry.userData.origamiHumanParts as readonly {id:string;start:number;count:number;bone:number;dye:number}[];
     const torso=parts.find(part=>part.id==='reference-torso');expect(torso).toBeDefined();
     if(!torso)throw Error('Actual reference torso absent');
-    expect(torso).toMatchObject({count:42,bone:0,dye:1});
+    expect(torso).toMatchObject({count:REFERENCE_TORSO_VERTICES,bone:0,dye:1});
     const bone = geometry.getAttribute('boneId');
     const dye = geometry.getAttribute('dye');
     const index = geometry.index;
