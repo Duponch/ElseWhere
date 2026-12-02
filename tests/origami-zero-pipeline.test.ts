@@ -6,9 +6,10 @@ vi.mock('../src/render/origami/reference-paint-library',async importOriginal=>({
 vi.mock('../src/render/origami/reference-resident-paint-library',async importOriginal=>({...await importOriginal<typeof import('../src/render/origami/reference-resident-paint-library')>(),bakeResidentPaintToSink:stubResidentPaintToSink}));
 vi.mock('../src/render/origami/checkpoint-paint-baker',async importOriginal=>({...await importOriginal<typeof import('../src/render/origami/checkpoint-paint-baker')>(),bakeCheckpointPaintToSink:stubCheckpointPaintToSink,replayCheckpointMaskR8:stubReplayCheckpointMaskR8}));
 import {GraphicsStyleContext,applyOrigamiSurface} from '../src/render/graphics-style';
+import {SceneRenderCore} from '../src/render/SceneRenderCore';
 import {DEFAULT_GRAPHICS_STYLE_PREFERENCES as defaults,graphicsStylePipelineKey,requiresGraphicsStyleRebuild} from '../src/ui3d/native-preferences';
 
-test('only style or an enabled-effect boundary requires a new display preparation',()=>{
+test('only an enabled-effect boundary changes the shared display pipeline key',()=>{
  const original={...defaults,style:'origami' as const};
  expect(defaults.impasto).toBe(1);expect(defaults.wear).toBe(.75);
  for(const [previous,next,rebuild]of [
@@ -19,22 +20,30 @@ test('only style or an enabled-effect boundary requires a new display preparatio
   [original,{...original,wear:0},true],
   [{...original,wear:0},{...original,wear:.01},true],
   [{...original,impasto:0,wear:0},{...original,impasto:0,wear:0,blackEdges:0,edges:0,contourImperfection:0},false],
-  [defaults,{...defaults,impasto:0,wear:0},false],
-  [defaults,original,true],
+  [defaults,{...defaults,impasto:0,wear:0},true],
+  [defaults,original,false],
  ] as const)expect(requiresGraphicsStyleRebuild(previous,next)).toBe(rebuild);
- expect(graphicsStylePipelineKey({...original,impasto:-0,wear:0})).toBe('origami:flat:no-wear');
- expect(graphicsStylePipelineKey({...original,impasto:NaN,wear:Infinity})).toBe('origami:relief:wear');
- expect(graphicsStylePipelineKey({...original,impasto:-1,wear:-1})).toBe('origami:flat:no-wear');
+ expect(graphicsStylePipelineKey({...original,impasto:-0,wear:0})).toBe('surface:flat:no-wear');
+ expect(graphicsStylePipelineKey({...original,impasto:NaN,wear:Infinity})).toBe('surface:relief:wear');
+ expect(graphicsStylePipelineKey({...original,impasto:-1,wear:-1})).toBe('surface:flat:no-wear');
 });
 
-test('a rejected effect boundary cannot partially change preferences, uniforms or pending paint demand',()=>{
+test('a failed display preparation restores preferences, uniforms and pending paint demand',async()=>{
  const context=new GraphicsStyleContext({...defaults,style:'origami'});
  try{
   context.update({...context.preferences,impasto:.01,wear:.01});
-  const preferences=context.preferences,paint=context.paintResidency(),values=[context.impasto.value,context.wear.value,context.contour.value];
+  const preferences={...context.preferences},paint=context.paintResidency(),values=[context.impasto.value,context.wear.value,context.contour.value];
   for(const patch of [{impasto:0},{wear:0},{style:'default' as const}]){
-   expect(()=>context.update({...preferences,...patch})).toThrow('nouvelle préparation');
-   expect(context.preferences).toBe(preferences);expect(context.paintResidency()).toEqual(paint);
+   const failure=new Error('Échec de compilation du candidat');
+   const compile=vi.fn().mockRejectedValueOnce(failure).mockResolvedValueOnce(undefined);
+   const reportFailure=vi.fn(),scene=Object.assign(Object.create(SceneRenderCore.prototype) as SceneRenderCore,{
+    graphicsStyle:context,sharedSurfaceEpoch:0,backend:'WebGL2',cancelGraphicsMeasurement:vi.fn(),
+    uploadSharedSurfaceAssets:vi.fn(),stageCoordinatedSurfaces:vi.fn(async()=>undefined),
+    preparePresentationResources:compile,finishSurfacePreparation:vi.fn(async()=>undefined),queuePausedTreeTextures:vi.fn(),reportFailure,
+   });
+   await expect(scene.setGraphicsStyleParameters({...preferences,...patch})).rejects.toBe(failure);
+   expect(compile).toHaveBeenCalledTimes(2);expect(reportFailure).not.toHaveBeenCalled();
+   expect(context.preferences).toEqual(preferences);expect(context.paintResidency()).toEqual(paint);
    expect([context.impasto.value,context.wear.value,context.contour.value]).toEqual(values);
   }
  }finally{context.dispose();}
@@ -74,7 +83,8 @@ interface TraversalNode {
 }
 function colorSamples(root:unknown):TraversalNode[]{
  const geometry=new THREE.BufferGeometry(),material=new THREE.MeshStandardNodeMaterial(),mesh=new THREE.Mesh(geometry,material);
- const Constructor=THREE.NodeBuilder as unknown as new(object:THREE.Mesh)=>TraversalBuilder,builder=new Constructor(mesh);builder.context={};
+ const Constructor=THREE.NodeBuilder as unknown as new(object:THREE.Mesh)=>TraversalBuilder,builder=new Constructor(mesh);
+ builder.context={setupPositionView:()=>attribute('position','vec3')};
  const pending=[root as TraversalNode],seen=new Set<TraversalNode>();
  try{
   while(pending.length){const node=pending.pop()!;if(!node||seen.has(node))continue;seen.add(node);
@@ -89,7 +99,7 @@ function colorSamples(root:unknown):TraversalNode[]{
 }
 function expectFaceColorAddresses(context:GraphicsStyleContext,root:unknown):void{
  const storage=context.debugPaintStorage(),samples=colorSamples(root),pigments=samples.filter(node=>storage.banks.some(bank=>bank.texture===node.value)),paper=samples.filter(node=>node.value===storage.paper.texture),coverage=samples.filter(node=>node.value===storage.coverage.texture);
- expect(pigments.length).toBeGreaterThan(0);expect(paper.length).toBeGreaterThan(0);expect(coverage.length).toBeGreaterThan(0);
+ expect(pigments.length).toBeGreaterThan(0);expect(paper.length).toBeGreaterThan(0);expect(coverage).toHaveLength(0);
  const face=paper[0]!.uvNode as TraversalNode;expect(face.name).toBe('v_origamiPaintUv');
  for(const node of [...paper,...coverage])expect(node.uvNode).toBe(face);
  for(const node of pigments)expect(node.uvNode).not.toBe(face);
@@ -131,7 +141,8 @@ test('zero relief removes height sampling while retaining RGB sampling, face mas
    // Full WGSL cannot be compared literally: its unused intermediate alpha
    // height is intentionally replaced by zero. This is NOT a pixel or shader
    // byte-identity claim; real RGB/alpha output is qualified separately Native.
-   expect(sampleCalls(colorOnly(disabled)),`${name}: color/alpha sampling`).toBe(sampleCalls(colorOnly(full)));
+   const encodedHeightRead=name==='body'?1:0;
+   expect(sampleCalls(colorOnly(disabled)),`${name}: color/alpha sampling`).toBe(sampleCalls(colorOnly(full))-encodedHeightRead);
    if(name==='body'){expectFaceColorAddresses(positive,full.colorNode);expectFaceColorAddresses(zero,disabled.colorNode);}
    if(name==='physical wear'){
     const maps=Reflect.get(zero,'edgeMaps') as {color?:THREE.Texture;alpha:THREE.Texture;bump?:THREE.Texture};

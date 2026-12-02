@@ -38,14 +38,20 @@ test('material admission preserves all non-normal graph identities and shares on
  try{installGlobalReliefLod(a,gate);installGlobalReliefLod(b,gate);expect(a.colorNode).toBe(color);expect(a.opacityNode).toBe(opacity);expect(a.normalNode).not.toBe(original);expect(a.normalNode).toBe(b.normalNode);expect(gate.wrapNormal(a.normalNode as THREE.Node<'vec3'>)).toBe(a.normalNode);expect(gate.wrapNormal(null)).toBeNull();const graph=a.normalNode;gate.update('orthographic',1);gate.update('orthographic',100);expect(a.normalNode).toBe(graph);}finally{a.dispose();b.dispose();}
 });
 
-test('real Origami surface, ink and wear factories share one gate while Default and explicit zero admit none',()=>{
+test('real Origami surface, ink and wear share one gate while Default and explicit zero admit no normal graph',()=>{
  const active=new GraphicsStyleContext({...defaults,style:'origami'}),disabled=new GraphicsStyleContext({...defaults,style:'origami',impasto:0,wear:0}),ordinary=new GraphicsStyleContext({...defaults,style:'default'});
  // This is a graph-admission contract, not a raster/performance proof. Keep
  // real factories/nodes but prevent bulk Canvas/palette work at this boundary.
  const flushes=[active,disabled,ordinary].map(context=>vi.spyOn(context,'flushPaint').mockImplementation(()=>{})),gate=active.reliefLod!,wrap=vi.spyOn(gate,'wrapNormal'),materials:THREE.NodeMaterial[]=[];
  try{
   expect(ORIGAMI_RELIEF_LOD_THRESHOLDS).toEqual({disableAt:48,enableAt:64});
-  expect(gate).toBeInstanceOf(GlobalReliefLod);expect(disabled.reliefLod).toBeUndefined();expect(ordinary.reliefLod).toBeUndefined();
+  expect(gate).toBeInstanceOf(GlobalReliefLod);expect(disabled.reliefLod).toBeUndefined();
+  const defaultMaterial=new THREE.MeshStandardNodeMaterial();materials.push(defaultMaterial);
+  applyOrigamiSurface(defaultMaterial,vec3(.6,.4,.2),undefined,ordinary,float(1));
+  expect(ordinary.surfaceEncoding.value).toBe(0);expect(defaultMaterial.normalNode).toBeNull();
+  expect(defaultMaterial.colorNode).toBeNull();expect(Reflect.get(ordinary,'paperHeightArray')).toBeUndefined();
+  const preparedGate=ordinary.reliefLod;expect(preparedGate).toBeInstanceOf(GlobalReliefLod);
+  ordinary.update({...ordinary.preferences,style:'origami'});expect(ordinary.reliefLod).toBe(preparedGate);
   const body=new THREE.MeshStandardNodeMaterial();materials.push(body);applyOrigamiSurface(body,vec3(.6,.4,.2),undefined,active,float(1));
   const ink=active.createBrushMaterial(null),wear=active.createWearMaterial(null);materials.push(ink,wear);
   expect(wrap).toHaveBeenCalledTimes(3);for(const [index,material]of [body,ink,wear].entries())expect(material.normalNode).toBe(wrap.mock.results[index]!.value);
