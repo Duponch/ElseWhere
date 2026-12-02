@@ -5,18 +5,21 @@ import {validTorchHistoricalTransport,validTorchTransport} from '../src/sim/torc
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {addMaterial} from '../src/sim/materials.ts';
 import {equipmentCamp} from './scenarios/equipment.ts';
-import {preparedCassandraExpedition} from './scenarios/secondary-incidents-v379.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation';
+import {secondaryContext,selectedMap} from '../src/sim/secondary-site-context';
 import type {HaulTask,Structure,World} from '../src/sim/types.ts';
 
 function torch(w:World):Structure {
   const s:Structure={id:w.nextId++,kind:'torch-lamp',x:8,z:8,orientation:0,footprint:'standard',material:'wood',fuel:{ticks:12000,burned:0,autoRefuel:true,burnRemainder:0}};
   w.structures.push(s);return s;
 }
-const as248=(w:World):World=>{(w as {schemaVersion:number}).schemaVersion=248;return w;};
+const historical248=():World=>JSON.parse(readHistoricalSave(new URL('./fixtures/legacy-torch-campaign-248.json.gz',import.meta.url)));
 
 test('248 validates both original maps before a neutral249 migration, preserving literal people, policies and paused continuation',()=>{
-  const {w}=preparedCassandraExpedition();as248(w);const before=structuredClone(w),raw=JSON.stringify(w);
-  const next=deserializeWorld(raw);expect(next).toEqual({...before,schemaVersion:249});expect(JSON.stringify(w)).toBe(raw);
+  const w=historical248(),raw=JSON.stringify(w);
+  expect(w.schemaVersion).toBe(248);expect(w.secondarySite?.map).toBeDefined();
+  const next=deserializeWorld(raw);expect(next).toEqual(numberOnlyWorld(JSON.parse(raw)));expect(JSON.stringify(w)).toBe(raw);
   expect(validateWorld(next)).toEqual([]);expect(deserializeWorld(serializeWorld(next))).toEqual(next);
 });
 
@@ -27,8 +30,8 @@ test('future torch kinds in jobs, structures, queued targets, archives, secondar
     w=>w.pawns[0].orders.queue.push({kind:'torch-lamp'}),w=>w.packed.push({building:{kind:'torch-lamp'}}),
     w=>w.visitors={departed:[{packed:[{building:{kind:'torch-lamp'}}]}]},
   ];
-  for(const probe of probes){const w=as248(equipmentCamp(1));probe(w);const raw=JSON.stringify(w);expect(()=>deserializeWorld(raw)).toThrow(/torch/i);expect(JSON.stringify(w)).toBe(raw);}
-  const {w}=preparedCassandraExpedition();as248(w);(w.secondarySite!.map.structures as unknown as Array<{kind:string}>).push({kind:'torch-lamp'});
+  for(const probe of probes){const w=historical248();probe(w);const raw=JSON.stringify(w);expect(()=>deserializeWorld(raw)).toThrow(/torch/i);expect(JSON.stringify(w)).toBe(raw);}
+  const w=historical248();torch(secondaryContext(w)!);
   expect(()=>deserializeWorld(JSON.stringify(w))).toThrow(/torch/i);
   expect(validTorchHistoricalTransport({world:{schemaVersion:248},structures:{upserted:[{kind:'torch-lamp'}]}},248)).toBe(false);
 });
@@ -70,9 +73,13 @@ test('torch rejects power/packed variants and keeps original fuel-carrier, conta
 });
 
 test('Decoder rejects old future checkpoints and current invalid fuel deltas without changing the confirmed witness',()=>{
-  const old=as248(equipmentCamp(1)),historicalEncoder=new SnapshotEncoder(),oldPacket=structuredClone(historicalEncoder.encode(old,0,0));
-  torch(old);const future=structuredClone(historicalEncoder.encode(old,0,0));expect(new SnapshotDecoder().adopt(future).status).toBe('resync');
-  expect(new SnapshotDecoder().adopt(oldPacket).status).toBe('applied');
+  const old=historical248(),historicalEncoder=new SnapshotEncoder(),historicalDecoder=new SnapshotDecoder();
+  const oldPacket=structuredClone(historicalEncoder.encode(campaignPresentation(old),0,0));
+  const admitted=historicalDecoder.adopt(oldPacket);expect(admitted.status).toBe('applied');if(admitted.status!=='applied')throw Error('Historical checkpoint refused');
+  const original=structuredClone(admitted.world);
+  torch(selectedMap(old));const future=structuredClone(historicalEncoder.encode(campaignPresentation(old),0,0,true));
+  const refusal=historicalDecoder.adopt(future);expect(refusal.status).toBe('resync');if(refusal.status==='resync')expect(refusal.reason).toMatch(/torche/i);
+  expect(admitted.world).toEqual(original);
   const w=equipmentCamp(1),s=torch(w),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
   const first=decoder.adopt(structuredClone(encoder.encode(w,0,0)));expect(first.status).toBe('applied');if(first.status!=='applied')throw Error('Expected current checkpoint');
   const before=structuredClone(first.world);s.fuel!.burnRemainder=1;const delta=structuredClone(encoder.encode(w,0,0));expect(delta.kind).toBe('delta');
