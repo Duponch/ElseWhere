@@ -42,9 +42,7 @@ test('schema 398 replays with a number-only migration and rejects future items',
   const legacy=asOldSchema(saved,398);
   expect(deserializeWorld(legacy)).toEqual(numberOnlyWorld(JSON.parse(legacy)));
   addGroundMaterial(world,'weapon',1,{x:6,z:6},'pila');
-  const future=JSON.parse(serializeWorld(world));
-  future.schemaVersion=398;
-  expect(()=>deserializeWorld(JSON.stringify(future))).toThrow(/version398/);
+  expect(()=>deserializeWorld(asOldSchema(serializeWorld(world),398))).toThrow(/version398/);
 });
 
 test('soft sand is tracked as sand and its traces withstand rain',()=>{
