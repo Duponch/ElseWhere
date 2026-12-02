@@ -7,8 +7,9 @@ import { serializeWorld,deserializeWorld,validateWorld } from '../src/sim/serial
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots.ts';
 import { deconstructionCamp } from './scenarios/deconstruction.ts';
 import type { GrowingZone,Job,Orientation,Structure,World } from '../src/sim/types.ts';
-import { SCHEMA_VERSION } from '../src/sim/types.ts';
-import { initialFoodPolicies } from '../src/sim/food-policy.ts';
+import { numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492.ts';
+import { registeredMapPresentation } from '../src/sim/world-map-presentation';
 
 function fixture(orientation:Orientation=0){
   const w=deconstructionCamp(0,24);w.stockpiles=[];w.growingZones=[];
@@ -27,7 +28,7 @@ test('a basin and its own four-cell zone validate on infertile floored terrain i
     const {w}=fixture(orientation);expect(validateHydroponics(w,203)).toEqual([]);valid(w);
     expect(deserializeWorld(serializeWorld(w))).toEqual(w);
     const result=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,6)));
-    expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(w);
+    expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(registeredMapPresentation(w));
   }
 });
 
@@ -40,15 +41,12 @@ test('all four supported crops may live under their linked basin, including an u
 });
 
 test('schema 202 refuses future basin, linked-zone and research records before neutral migration',()=>{
-  const {w}=fixture();const old=structuredClone(w);old.schemaVersion=202 as World['schemaVersion'];
+  const original=readHistoricalSave(new URL('./fixtures/legacy-save-schema202.json.gz',import.meta.url));
+  const plain=JSON.parse(original),upgraded=deserializeWorld(original);
+  expect(plain.schemaVersion).toBe(202);expect(upgraded).toEqual(numberOnlyWorld(plain));
+  const {w}=fixture();const old={...plain,structures:w.structures,growingZones:w.growingZones,research:w.research,nextId:w.nextId};
   expect(()=>deserializeWorld(JSON.stringify(old))).toThrow();
   expect(validateHydroponics(old,202)).toContain('Future hydroponics content.');
-  const plain=deconstructionCamp(0,24),before=structuredClone(plain);plain.schemaVersion=202 as World['schemaVersion'];
-  plain.foodPolicies=initialFoodPolicies(true,true,true,true,true,false);
-  before.foodPolicies=structuredClone(plain.foodPolicies);
-  for(const policy of before.foodPolicies.slice(0,3))policy.allowed.push('nutrient-paste-meal');
-  const upgraded=deserializeWorld(JSON.stringify(plain));
-  expect(upgraded).toEqual({...before,schemaVersion:SCHEMA_VERSION});
   expect(upgraded.research?.hydroponics).toBeUndefined();
 });
 
@@ -91,10 +89,10 @@ test('save and snapshot share strict hydroponics references, policy, material, r
 test('a rejected hydroponics delta preserves the accepted world and revision',()=>{
   const {w}=fixture(),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
   const first=decoder.adopt(structuredClone(encoder.encode(w,0,6)));expect(first.status).toBe('applied');if(first.status!=='applied')throw Error('checkpoint rejected');
-  const retained=structuredClone(first.world);w.tick++;w.growingZones[0]!.allowSow=false;
+  const retained=structuredClone(first.world);setDeclaredSubsystemTick297(w,w.tick+1);w.growingZones[0]!.allowSow=false;
   const good=structuredClone(encoder.encode(w,0,6)),bad=structuredClone(good);bad.world.growingZones[0]!.plant='corn';
   expect(decoder.adopt(bad).status).toBe('resync');expect(first.world).toEqual(retained);
-  const accepted=decoder.adopt(good);expect(accepted.status).toBe('applied');if(accepted.status==='applied')expect(accepted.world).toEqual(w);
+  const accepted=decoder.adopt(good);expect(accepted.status).toBe('applied');if(accepted.status==='applied')expect(accepted.world).toEqual(registeredMapPresentation(w));
 });
 
 test('ordinary soil zones gain no exception from an unlinked basin identifier',()=>{
