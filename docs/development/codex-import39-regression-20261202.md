@@ -131,4 +131,37 @@ La scène V181 est épinglée à son empreinte publiée. Le test compare la sauv
 La double migration 264 des Forges a pris 672 s au premier passage. Le délai de cette comparaison couvre désormais 780 s. Le rejeu passe en 611 s. Les deux autres colonies ont terminé en 322 s et 429 s dès le premier passage. Chaque étape, les propriétaires et le résultat sérialisé restent vérifiés.
 
 - `brewing-migration-v441` · Les Forges: strict264 → current changes only the campaign number, all owners included
+
+## Groupes 11 à 13
+
+Les treize groupes couvrent 364 fichiers et 2 571 cas. Les groupes 11, 12 et 13 ont relevé respectivement quatre, sept et huit échecs. Le groupe 11 contient aussi 24 cas à activation explicite de la sélection habituelle. Les 74 cas en échec des treize groupes et les cinq cas bloqués à la préparation des Aulnes passent tous leurs reprises ciblées. Les nouveaux cas sont détaillés ci-dessous.
+
+### Comptoir civil et continuité hors carte
+
+Le comptoir est consulté par la carte active, qui lit le registre canonique de la campagne. Les devis utilisent cet état et les commandes passent par le routeur réel. Les publications sont comparées à la projection officielle. Les forgeries modifient le vrai stock ou le voyageur, puis passent au validateur et à la relecture. Le témoin commercial émis par `c9abf506` conserve une arrivée effectivement jouée au schéma 184. Celui de `53fd6d83` précède la création du comptoir au schéma 179.
+
+- `commercial-sales-save-v203` · 184 validates before neutral migration and rejects sales fields including undefined properties
+- `commercial-sales-save-v203` · loading, exit, visit, sale, buy, return and unloading resume exactly with real owners and goods
+- `commercial-sales-save-v203` · sale and buy at the same tick publish immutable snapshots and refuse a corrupted sales ledger atomically
+- `commercial-sales-save-v203` · cargo, counter and unexpected ownership corruption refuse strict saves
+- `commercial-cargo-v203` · V203 zero-money expedition reserves textiles, takes them at real contact and returns unsold freight to physical deposits
+- `commercial-save-v193` · strict schema179 migrates neutrally and refuses either future commercial field even when the future container is empty
+- `commercial-save-v193` · clock, ownership, money and post stock identity corruption refuse off-map save without changing the valid source
+- `caravan-rest-v442` · strict265 migrates the complete unmarked campaign by number only and rejects a future receipt on local or away owners
+
+### Capsules, soins, incidents et catalogues
+
+L’équipe de chaque scénario est tirée dans le flux de ce scénario, comme dans le sélecteur. L’ancienne facture de déplacement vient du schéma 296 émis par `b7ead1de`. La référence de soins vient du schéma 46 de `2f7e6d3c`, et celle de Cassandra du schéma 168 de `6db4babe` après 100 ticks. Les vérifications gardent les seuils historiques, la file de soins actuelle et la publication confirmée. Pour la vague de froid, la préparation choisit une occasion qui aboutit avec le tirage d’incidents actuel. La clinique distingue l’anatomie historique du lièvre et l’animal natif avec un dossier complet. La liste de fabrication conserve son ordre et ses entrées actuelles. L’épreuve d’énergie a pris 106,8 s et dispose de 150 s pour son archive.
+
+- `classic-start-436` · lost-tribe conserve les huit dossiers et le vrai mode d’arrivée
+- `captured-travel-delay-v225` · fence delay is admitted at schema 119 and refused in its predecessor
+- `captured-travel-delay-v225` · burned-wood delay is admitted at schema 89 and refused in its predecessor
+- `care` · patient travels, reserves a medical bed, lies awake then sleeps; treatment has no remote gain
+- `care` · rescue leads to physical treatment of fresh amputations; disabled/forced work and policy stay explicit
+- `care` · strict V46 migration and relational rejects preserve continuing treatment by value
+- `cassandra-misc-v180` · saved Cassandra state resumes exactly; a neutral 168 continuation gains no past incident
+- `cold-snap-v265` · a naturally selected cold interval saves and resumes its ramp and end exactly once
+- `cobra-runtime-v256` · human and literal historical animal chronic cases use their carried model and same unique core; only human Dementia has milli-XP remainder
+- `component-fabrication-v123` · Core component bill needs 12 steel, Crafting 8, Fabrication research and a powered bench
+- `campaign-home-maintenance` · Campaign energy policy prioritizes actual device Home footprints in the committed V85 continuation
 - `animal-training-save-v459` · future283 cannot enter a RAW world or either fresh public reader

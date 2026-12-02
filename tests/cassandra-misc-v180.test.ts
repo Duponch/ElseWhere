@@ -1,5 +1,5 @@
 import { expect,test } from 'vitest';
-import { withoutMiningSkill, withoutTelevisionRecreation } from './scenarios/legacy-skills.ts';
+import { numberOnlyWorld, readHistoricalSave } from './scenarios/old-schema.ts';
 import { createWorld,deserializeWorld,serializeWorld,stepWorld,validateWorld } from '../src/sim/index.ts';
 import { createScenarioWorld } from '../src/sim/new-game.ts';
 import { crashlandedProfile } from '../src/sim/game-profile.ts';
@@ -10,9 +10,6 @@ import { validMiscIncidents } from '../src/sim/cassandra-misc-save.ts';
 import { heatwaveOffset } from '../src/sim/heatwave.ts';
 import { outdoorTemperature } from '../src/sim/temperature.ts';
 import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots.ts';
-import { V190_ITEM_IDS } from '../src/sim/biome-items.ts';
-import { faunaBiome } from '../src/sim/animal-species.ts';
-import { withoutPredatorApparelPolicies,withoutPredatorFoodPolicies } from './scenarios/legacy-save.ts';
 import type { World } from '../src/sim/types.ts';
 
 function cassandra(tick=0,seed=42):World {
@@ -148,31 +145,14 @@ test('saved Cassandra state resumes exactly; a neutral 168 continuation gains no
   const restored=deserializeWorld(serializeWorld(world));
   expect(restored.miscIncidents).toEqual(world.miscIncidents);
   stepWorld(world,100);stepWorld(restored,100);expect(restored).toEqual(world);
-  const legacy=withoutTelevisionRecreation(withoutMiningSkill(withoutPredatorApparelPolicies(withoutPredatorFoodPolicies(JSON.parse(serializeWorld(world))))));
-  // V210 biographies did not exist in the declared schema 168 fixture.
-  for(const pawn of legacy.pawns)delete pawn.background;
-  if(legacy.raids)delete legacy.raids.mechanoid;
-  // Schema 168 already had these recipes and Plants, but no V190 ingredient
-  // permissions or V201 calendar. Construct its fixture before lowering schema.
-  for(const structure of [...legacy.structures,...(legacy.packed??[]).map((p:{building:World['structures'][number]})=>p.building)])
-    for(const bill of structure.bills??[])
-      for(const item of V190_ITEM_IDS)delete bill.filters[item];
-  delete legacy.rainElectrical;
-  if(legacy.wildlife?.profile==='biome-fauna-v2'){
-    legacy.wildlife.profile='biome-herbivores-v1';
-    legacy.wildlife.animals=legacy.wildlife.animals.filter((a:{species:string})=>a.species!=='red-fox');
-    const population=legacy.wildlife.population,biome=faunaBiome(population.biome,false);
-    population.targetWeight=population.fullTargetWeight*biome.entries.reduce((sum,entry)=>sum+entry.commonality,0)/biome.totalCommonality;
-  }
-  delete legacy.smallIncidents;
-  delete legacy.worldIncidents;
-  legacy.schemaVersion=(withoutTelevisionRecreation(legacy),168);delete legacy.miscIncidents;
-  const migrated=deserializeWorld(JSON.stringify(legacy));
+  const legacy=readHistoricalSave(new URL('./fixtures/legacy-save-schema168.json.gz',import.meta.url));
+  const migrated=deserializeWorld(legacy);
+  expect(migrated.tick).toBe(100);expect(serializeWorld(migrated)).toBe(serializeWorld(numberOnlyWorld(JSON.parse(legacy))));
   expect(migrated.miscIncidents).toBeUndefined();
   adoptMiscIncidents(migrated);
   expect(migrated.miscIncidents!.adoptedAt).toBe(migrated.tick);
   expect(migrated.miscIncidents!.opportunities).toBe(0);
-  const future=structuredClone(legacy);future.miscIncidents=world.miscIncidents;
+  const future=JSON.parse(legacy) as World;future.miscIncidents=world.miscIncidents;
   expect(()=>deserializeWorld(JSON.stringify(future))).toThrow();
 });
 
