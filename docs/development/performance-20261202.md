@@ -39,6 +39,41 @@ L’annuaire de saleté prépare maintenant les douze mots de chaque tache en Fl
 | Appels alternés en jeu, ms | 4,70 → 2,75 | 5,30 → 4,10 |
 | Écart en jeu, ms | −1,80 (−13,80 à +1,30), 21 baisses sur 22 | −1,50 (−6,50 à +1,60), 14 baisses sur 15 |
 
+### Soumission et ombres à ×1 sur Yes
+
+Fenêtre diagnostique de 24 s, avec comptage des appels r186 et lectures de timestamps GPU. Le rendu occupe 3,50 ms par callback sur 4,58 ms CPU. La préparation des liaisons hors ombres cumule 0,734 ms par RAF, les contrôles de pipeline 0,101 ms et le rafraîchissement du HUD 0,102 ms. Sur les dessins hors ombres réellement soumis par le backend, on mesure en moyenne 61,2 dessins, 41,6 changements de pipeline et 100,9 changements de bind group par RAF. Une passe d’ombre prend 1,19 ms CPU et revient environ 0,30 fois par RAF dans cette fenêtre. Ces coûts sont imbriqués dans le rendu.
+
+| Passe GPU échantillonnée | Yes, médiane / p95 | Les Forges, médiane / p95 |
+|---|---:|---:|
+| Monde principal | 2,35 / 2,39 ms | 2,79 / 3,25 ms |
+| Ombre | 0,38 / 0,39 ms | 0,58 / 0,64 ms |
+| Transformation de couleur | 0,10 / 0,11 ms | 0,10 / 0,11 ms |
+
+La projection et la matrice de vue d’ombre transmises au GPU coïncident bit à bit entre 6 paires de passes consécutives sur 1 359 sur Yes et entre 83 sur 1 101 aux Forges. Cela donne une borne haute aux cas réutilisables, avant les changements des casters eux-mêmes. Changer la cadence lorsque les matrices diffèrent peut déplacer une ombre, y compris celle d’un mur immobile. Le lot conserve la cadence et le filtre d’origine.
+
+L’essai de réemploi du dernier état de version de groupe garde le même lecteur natif lorsqu’un groupe change. Seize paires dans chaque partie alternent des fenêtres de 700 ms. Sur Yes le rendu CPU varie de −0,40 à +0,88 ms par RAF, avec un écart médian de +0,09 ms et quatre baisses. Aux Forges il varie de −0,39 à +0,94 ms, avec +0,11 ms en médiane et sept baisses. Le p95 RAF médian de Yes passe de 7,5 à 8,4 ms dans cet essai. Le changement de liaisons est écarté.
+
+### Simulation des Forges à ×6
+
+Sur le banc empaqueté à propriétaire fermé, après 60 macro-ticks de chauffe puis 240 mesurés avec profilage, Les Forges prennent 30,96 ms par macro-tick et Yes 21,41 ms. La frontière macro représente 90,1 % et 89,4 % du temps. Aux Forges, la faune représente 1 159 ms inclusives et la planification 866 ms. La promenade cumule 404 ms et les requêtes de champ dans la planification 229 ms. Hors recherche de chemin, le bloc température et surface cumule 306 ms, dont 140 ms pour la flore spontanée, 47 ms pour la vie des plantes et 45 ms pour les geysers. Une lecture entière des ressources au retrait de semis après une naissance apparaît aussi dans le profil du suffixe macro.
+
+Un essai utilise le journal de ressources pour isoler les naissances encore présentes lors du retrait des semis. Cinq paires à ordre alterné, 45 macro-ticks de chauffe et 150 mesurés, donnent la même sauvegarde intégrale dans les dix passages de chaque témoin. Aux Forges, l’écart médian apparié est de +0,35 ms par macro-tick (−3,31 à +1,34, deux baisses sur cinq). Sur Yes il est de −0,51 ms (−0,94 à +0,55, trois baisses sur cinq). L’essai a été retiré.
+
+### Relevé final et qualification
+
+Une fenêtre finale de 10 s par témoin mesure les deux changements retenus en mode natif, avant les bascules de la sonde de liaisons. Ces deux fenêtres donnent un point de mesure du client livré, sans estimation supplémentaire de gain global.
+
+| Témoin | Images/s | P95 / P99 RAF | Intervalles > 50 ms | Front physique reçu | Adoption / application par Full |
+|---|---:|---:|---:|---:|---:|
+| Yes ×1 | 238,7 | 7,4 / 23,3 ms | 3 | 6,01 macro-ticks/s | 13,6 / 11,2 ms |
+| Les Forges ×6 | 105,7 | 15,4 / 95,1 ms | 22 | 26,15 macro-ticks/s | 64,6 / 60,6 ms |
+
+Le p95 de 5 ms sur Yes et le front de 36 macro-ticks/s aux Forges restent ouverts. La soumission visible et les liaisons restent en tête sur Yes. Aux Forges, la validation et l’application des ressources sur les Fulls restants, puis le bloc thermique et la flore hors recherches de chemin, restent à réduire. Les six scripts Worker des distributions avant et après le compactage de saleté sont identiques octet pour octet.
+
+Les données brutes sont dans `tmp/perf-20261202/perf9/`. Les tableaux proviennent de `summary-meal.json`, `summary-meal-fulls.json`, `summary-filth.json`, `summary-diagnostic.json`, `summary-bindings.json` et `sim-ab.json`. Les fichiers `fixed-*.json` et `replay-*-strict.json` conservent les preuves d’identité.
+
+Les 113 tests ciblés passent en trois groupes avec un seul worker, dont les tests voisins de faune et de pose des acteurs. Le typage et le build Pages local réussissent. L’empreinte du RWS original de Yes coïncide après qualification. Les builds et les imports de travail sont retirés et C: dispose de 18,16 Gio libres après nettoyage.
+
 ## Schéma 446 · `codex-perf8`
 
 Départ `886897fc`. Yes réimportée à zéro tick, sans planète. Les Forges chargent le même témoin public. Les mesures Chrome emploient une seule instance WebGPU, en mode normal à 1 440 × 1 000, avec son et musique coupés. Chaque comparaison conserve les objets GPU, leurs matériaux, leurs attributs et leur ordre relatif.
