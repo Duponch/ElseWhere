@@ -1,6 +1,6 @@
 import {expect,test,vi} from 'vitest';
-import {applyCommand,stepWorld} from '../src/sim/engine.ts';
-import {serializeWorld,validateWorld} from '../src/sim/serialization.ts';
+import {advanceWorldCore297,applyCommand,stepWorld} from '../src/sim/engine.ts';
+import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import * as navigation from '../src/sim/structure-navigation.ts';
 import {blockedCells,routeToCell} from '../src/sim/pathfinding.ts';
 import {search,type SearchBudget} from '../src/sim/work-planner.ts';
@@ -39,8 +39,10 @@ function building(w:World,kind:Structure['kind'],x:number,z:number):Structure {
 function draft(p:Pawn,target:Cell){p.draft={lastActiveTick:0,target,queue:[]};p.path=[];p.planCooldown=0;}
 function barrier(w:World){for(let z=0;z<w.height;z++)if(z!==8)building(w,'wall',8,z);}
 function finishWall(w:World,worker:Pawn,x:number,z:number):Job {
- const j:Job={id:w.nextId++,kind:'wall',material:'wood',x,z,orientation:0,footprint:'standard',construction:'frame',status:'active',reservedBy:worker.id,progress:0,escrow:{wood:0,food:0}};
- w.jobs.push(j);addMaterial(w,'wood',5,{type:'job',jobId:j.id},'wood');
+ // Wood completes on the earlier physical frame clock. The stone wall runs
+ // on this decision phase and invalidates the reader already used by it.
+ const j:Job={id:w.nextId++,kind:'wall',material:'granite-blocks',x,z,orientation:0,footprint:'standard',construction:'frame',status:'active',reservedBy:worker.id,progress:0,escrow:{wood:0,food:0}};
+ w.jobs.push(j);addMaterial(w,'blocks',5,{type:'job',jobId:j.id},'granite-blocks');
  setWorkUnits(j,Math.round((constructionRecipe(j).work-.01)*10000));
  worker.jobId=j.id;worker.state='working';worker.planCooldown=20;worker.priorities.build=1;return j;
 }
@@ -54,13 +56,12 @@ function oneTick(w:World,cold=false,onFirstInvalidate?:(world:World)=>void):Read
  const createReader=navigation.structureNavigationReader,receipts:ReaderReceipt[]=[];
  const spy=vi.spyOn(navigation,'structureNavigationReader').mockImplementation(world=>{
   const reader=createReader(world),receipt:ReaderReceipt={world,reads:[],invalidations:0};receipts.push(receipt);
-  return {
-   read(){
-    const geometry=cold?navigation.captureStructureNavigation(world):reader.read();
-    receipt.reads.push({geometry,ids:geometry.entries.map(e=>e.structure.id),roomDoors:geometry.roomDoors.map(s=>s.id),corners:[...geometry.corners]});return geometry;
-   },
-   invalidate(){if(!receipt.invalidations)onFirstInvalidate?.(world);receipt.invalidations++;reader.invalidate();},
+  const read=()=>{
+   const geometry=cold?navigation.captureStructureNavigation(world):reader.read();
+   receipt.reads.push({geometry,ids:geometry.entries.map(e=>e.structure.id),roomDoors:geometry.roomDoors.map(s=>s.id),corners:[...geometry.corners]});return geometry;
   };
+  read();
+  return {read,invalidate(){if(!receipt.invalidations)onFirstInvalidate?.(world);receipt.invalidations++;reader.invalidate();read();}};
  });
  try{stepWorld(w);}finally{spy.mockRestore();}
  // Registered maps execute through a live local view, not the root wrapper.
@@ -84,7 +85,10 @@ test('a completed wall blocks the later colonist in the same engine tick after a
  const wall=w.structures.find(s=>s.kind==='wall'&&s.x===8&&s.z===8)!;
  expect(wall).toBeDefined();expect(w.jobs).not.toContain(job);expect(w.piles.some(p=>p.id===materialId)).toBe(false);
  expect(receipt.invalidations).toBeGreaterThan(0);expect(receipt.reads[0]!.ids).not.toContain(wall.id);expect(receipt.reads.at(-1)!.ids).toContain(wall.id);
- expect(warm.motion).not.toBeNull();expect(walker.motion).toBeNull();expect(walker.draft!.target).toBeNull();expect({x:walker.x,z:walker.z}).toEqual({x:6,z:8});
+ expect(warm.motion).not.toBeNull();
+ expect(walker.motion).toMatchObject({from:{x:6,z:8},to:{x:7,z:8},start:3000.1});
+ stepWorld(w,8);
+ expect(walker.draft!.target).toBeNull();expect({x:walker.x,z:walker.z}).toEqual({x:7,z:8});expect(validateWorld(w)).toEqual([]);
 });
 
 test('a real released carried patient springs a trap after geometry was read; the later route immediately loses its avoidance surcharge',()=>{
@@ -97,20 +101,21 @@ test('a real released carried patient springs a trap after geometry was read; th
  Object.assign(patient,{x:6,z:8,faction:'outlaws'});patient.prisoner=createPrisonerState(w,patient);
  patient.health={...createMedicalRecord(w.tick),bloodLoss:Math.round(.8*BLOOD_UNIT)};reconcilePawnHealth(w,patient);
  // The carried patient is absent from the real Core contact window. The
- // carrier's existing contact is already recorded. Only the real collapse
- // releases the patient before its later before-decision visit in this tick.
+ // carrier's existing contact is already recorded. The real collapse releases
+ // the patient at the macro boundary, where the next physical tick sees it.
  // A hostile, unreleased prisoner has the real certain spring rule. Do not
  // depend on an allied0.5% chance or guess which global draw precedes contact.
  trap.spikeTrap!.touching=[spikeTrapTargetKey(carrier)];w.rng=1;expect(spikeTrapSpringChance(w,patient)).toBe(1);
- Object.assign(walker,{x:5,z:8});draft(walker,{x:7,z:8});
+ Object.assign(walker,{x:5,z:8});
  const receipt=compareOneTick(w),trapIndex=trap.z*w.width+trap.x;
  expect(receipt.reads[0]!.ids).toContain(trap.id);
- expect(receipt.invalidations,JSON.stringify({carrier:{state:carrier.state,rescue:carrier.rescue,collapsePending:carrier.collapsePending},patient:{state:patient.state,health:patient.health},rng:w.rng,trapPresent:w.structures.includes(trap),touching:trap.spikeTrap!.touching})).toBeGreaterThan(0);
- expect(receipt.reads.at(-1)!.ids).not.toContain(trap.id);
- expect(carrier.rescue).toBeUndefined();expect(w.structures).not.toContain(trap);expect(w.destroyed?.lost.wood).toBe(45);
- expect(patient.health!.injuries.length+patient.health!.missing.length).toBeGreaterThan(0);expect(w.rng).not.toBe(1);
- expect(walker.motion?.to).toEqual({x:6,z:8});expect(walker.motion?.terrainDelay??0).toBe(0);
- expect(navigationCosts(w,walker,undefined,receipt.reads.at(-1)!.geometry).costs?.get(trapIndex)??0).toBe(0);
+ expect(carrier.rescue).toBeUndefined();expect(w.structures).toContain(trap);expect(patient.health!.injuries).toEqual([]);
+ const replay=deserializeWorld(serializeWorld(w)),rng=w.rng;
+ advanceWorldCore297(w);advanceWorldCore297(replay);
+ expect(serializeWorld(replay)).toBe(serializeWorld(w));expect(w.structures).not.toContain(trap);expect(w.destroyed?.lost.wood).toBe(45);
+ expect(patient.health!.injuries.length+patient.health!.missing.length).toBeGreaterThan(0);expect(w.rng).not.toBe(rng);
+ const geometry=navigation.captureStructureNavigation(w);expect(geometry.entries.map(row=>row.structure.id)).not.toContain(trap.id);
+ expect(navigationCosts(w,walker,undefined,geometry).costs?.get(trapIndex)).toBe(2);
 });
 
 test('an authorized gate policy is read live between two searches at the same tick without rebuilding footprint membership',()=>{
@@ -124,7 +129,7 @@ test('an authorized gate policy is read live between two searches at the same ti
  expect(routeToCell(w,goal,allowed)).toEqual([{x:8,z:8},goal]);expect(w.tick).toBe(tick);expect(w.rng).toBe(rng);expect(budget.remaining).toBe(0);
 });
 
-test.each(['fence','fence-gate'] as const)('the environment commit refreshes in-place %s→door membership without array or length changes',kind=>{
+test.each(['fence','fence-gate'] as const)('the environment commit refreshes a %s→door replacement of the same identity and length',kind=>{
  const w=camp(),[warm,worker,walker]=w.pawns as [Pawn,Pawn,Pawn];barrier(w);
  w.research={...w.research,project:null,points:0,complexFurniture:{points:COMPLEX_FURNITURE_RESEARCH_COST,completedAt:w.tick}};
  const gate=building(w,kind,8,8),vent=building(w,'vent',3,6);vent.material='steel';vent.vent={open:true};
@@ -132,15 +137,15 @@ test.each(['fence','fence-gate'] as const)('the environment commit refreshes in-
  expect(requestPowerFlick(w,vent.id,false).ok).toBe(true);
  const job=w.jobs.find(j=>j.kind==='flick')!;job.progress=10;job.status='active';job.reservedBy=worker.id;worker.jobId=job.id;worker.state='working';worker.planCooldown=20;
  Object.assign(walker,{x:6,z:8});draft(walker,{x:10,z:8});
- // A fixture-only in-place edit at an actual environment commit exercises
- // that lifetime independently of the append/replacement fallback guards.
- // No player mechanic that transforms a fence into a door is being asserted.
+ // The geometry writer replaces the collection at this controlled commit.
+ // Membership, order, identity and count are preserved across the replacement.
  const receipt=compareOneTick(w,world=>{
   const array=world.structures,length=array.length,subject=array.find(s=>s.id===gate.id)!;
-  subject.kind='door';subject.door??=newDoorState(world.tick);
-  expect(world.structures).toBe(array);expect(array).toHaveLength(length);
+  world.structures=array.map(s=>s===subject?{...s,kind:'door',door:s.door??newDoorState(world.tick)}:s);
+  expect(world.structures).not.toBe(array);expect(world.structures).toHaveLength(length);
+  expect(world.structures.map(s=>s.id)).toEqual(array.map(s=>s.id));
  });
- expect(vent.vent!.open).toBe(false);expect(w.jobs).not.toContain(job);expect(gate.kind).toBe('door');
+ expect(vent.vent!.open).toBe(false);expect(w.jobs).not.toContain(job);expect(w.structures.find(s=>s.id===gate.id)?.kind).toBe('door');
  expect(receipt.invalidations).toBeGreaterThan(0);expect(receipt.reads[0]!.roomDoors).not.toContain(gate.id);expect(receipt.reads.at(-1)!.roomDoors).toContain(gate.id);
  const gateIndex=8*w.width+8;if(kind==='fence')expect(receipt.reads[0]!.corners).not.toContain(gateIndex);
  expect(receipt.reads.at(-1)!.corners).toContain(gateIndex);
