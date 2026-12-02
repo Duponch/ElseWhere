@@ -2,10 +2,10 @@ import {isColonist} from './affiliation.ts';
 import {allowedAreaRecreationAllowed} from './allowed-area-services.ts';
 import {televisionBedPlace446} from './bed-television-446.ts';
 import {effectiveCore297} from './core-phase-297.ts';
-import {footprintCells} from './definitions.ts';
+import {deconstructionReserved} from './deconstruction-rules.ts';
 import {pawnBody} from './health-rules.ts';
 import {canWatchTelevisionFromBed414} from './medical-television-414.ts';
-import {interactionGoals,routeToJob} from './pathfinding.ts';
+import {hasReachableCell} from './pathfinding.ts';
 import {recreationRandom,type OrdinaryRecreationTask} from './recreation-rules.ts';
 import {finishRoomRest} from './room-experience.ts';
 import {assignmentAt} from './schedule.ts';
@@ -37,24 +37,26 @@ export function offerBedTelevision447(world:World,pawn:Pawn,bed:Structure,contex
   const body=pawnBody(pawn);
   if(!body.canBeAwake||body.capacities.sight<=0||!televisionBedPlace446(world,pawn,bed,pawn))return false;
   const target={x:pawn.x,z:pawn.z};
-  const candidates: {tv:Structure;distance:number;task:OrdinaryRecreationTask}[]=[];
+  const candidates: {cell:number;distance:number;task:OrdinaryRecreationTask}[]=[];
   const viewers=new Map<number,number>();
   for(const other of world.pawns){
     const watch=other.recreation.task;
     if(watch?.activity==='watch-television'&&watch.buildingId!==null)viewers.set(watch.buildingId,(viewers.get(watch.buildingId)??0)+1);
   }
   for(const family of families)for(const tv of family){
-    if((viewers.get(tv.id)??0)>=televisionCapacity(tv.kind)||!canWatchTelevisionFromBed414(world,pawn,bed,tv,context.recreationTopology))continue;
+    if((viewers.get(tv.id)??0)>=televisionCapacity(tv.kind)||deconstructionReserved(world,tv.id,pawn.id)
+      ||!canWatchTelevisionFromBed414(world,pawn,bed,tv,context.recreationTopology))continue;
     const task:OrdinaryRecreationTask={activity:'watch-television',buildingId:tv.id,target,phase:'active',elapsed:0,televisionBedId446:bed.id};
-    if(allowedAreaRecreationAllowed(world,pawn,task))candidates.push({tv,distance:(tv.x-pawn.x)**2+(tv.z-pawn.z)**2,task});
+    if(allowedAreaRecreationAllowed(world,pawn,task))candidates.push({cell:tv.z*world.width+tv.x,distance:(tv.x-pawn.x)**2+(tv.z-pawn.z)**2,task});
   }
   if(!candidates.length)return false;
-  const goals=new Set<number>();
-  for(const {tv} of candidates)for(const key of interactionGoals(world,footprintCells(tv),tv.kind,undefined,tv))goals.add(key);
-  const reach=context.search(goals);
+  // GenClosest uses OnCell, even though the actor will stay in bed. A
+  // reachable neighbouring interaction cell cannot substitute for the anchor.
+  // With several choices, prove access before comparing geometric distances.
+  const reach=context.search(candidates.length===1?new Set([candidates[0]!.cell]):undefined);
   if(!reach)return false;
   candidates.sort((a,b)=>a.distance-b.distance);
-  const chosen=candidates.find(({tv})=>routeToJob(world,tv,reach,true)!==null);
+  const chosen=candidates.find(({cell})=>hasReachableCell(reach,cell));
   if(!chosen)return false;
 
   // JoyGiverDef order is Meditate, Pray, ViewArt, WatchTelevision. ViewArt

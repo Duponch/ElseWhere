@@ -53,9 +53,14 @@ function driver(world:World,pawn:Pawn,events:string[]=[]):NeedContext {
 
 it('gives an awake patient the real WatchTelevision job at the Core review with exact reload',()=>{
   const {world,pawn,television,bed}=fixture(),events:string[]=[];
-  const context=driver(world,pawn,events),level=pawn.recreation.level;
+  const context=driver(world,pawn,events),level=pawn.recreation.level,search=context.search;
+  context.search=goals=>{
+    expect([...(goals??[])]).toEqual([television.z*world.width+television.x]);
+    return search(goals);
+  };
   controlledInjury(world,pawn,'left-arm',4000);
   expect(processPatientRest(world,pawn,context)).toBe(true);
+  context.search=search;
   expect(pawn.recreation.task).toMatchObject({activity:'watch-television',buildingId:television.id,televisionBedId446:bed.id,phase:'active',elapsed:0});
   expect(pawn.need).toBeNull();expect(pawn.recreation.level).toBe(level);
   expect(bedSlotClaimed(world,bed,0,world.pawns[1]!.id)).toBe(true);
