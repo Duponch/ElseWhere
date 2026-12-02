@@ -19,8 +19,10 @@ test('a declared8x8 real empty-landscape fixture separates physical movement, ro
  const pawn=startingPawn(w.nextId++,'Test',0,0,0,50,w.seed);w.pawns.push(pawn);
  const blocked=blockedCells(w);expect(blocked[1]).toBe(0);expect(blocked[2]).toBe(1);expect(blocked[3]).toBe(0);
  expect(terrainTravelDelay(w,1)).toBe(4.2);expect(terrainTravelDelay(w,3)).toBe(3);expect(terrainTravelDelay(w,4)).toBe(1.4);expect(terrainTravelDelay(w,5)).toBe(1.4);expect(terrainTravelDelay(w,6)).toBe(.2);
- const civilian=navigationCosts(w,pawn).costs!;expect(civilian.get(1)).toBe(7400);expect(civilian.get(3)).toBe(7000);expect(civilian.get(4)).toBe(467);
- pawn.draft={lastActiveTick:w.tick,target:null,queue:[]};const drafted=navigationCosts(w,pawn).costs!;expect(drafted.get(1)).toBe(2000);expect(drafted.get(3)).toBe(1600);expect(drafted.get(4)).toBe(467);expect(terrainTravelDelay(w,1)).toBe(4.2);
+ // The current human pathfinder returns Core ticks (physical delay plus aversion).
+ // The old fixed-point weights before conversion were 7400, 7000 and 467.
+ const civilian=navigationCosts(w,pawn).costs!;expect(civilian.get(1)).toBe(42+180);expect(civilian.get(3)).toBe(30+180);expect(civilian.get(4)).toBe(14);
+ pawn.draft={lastActiveTick:w.tick,target:null,queue:[]};const drafted=navigationCosts(w,pawn).costs!;expect(drafted.get(1)).toBe(42+18);expect(drafted.get(3)).toBe(30+18);expect(drafted.get(4)).toBe(14);expect(terrainTravelDelay(w,1)).toBe(4.2);
  const captured=JSON.stringify(pawn.motion);w.tiles[1]!.bridge=true;expect(terrainTravelDelay(w,1)).toBe(0);expect(navigationCosts(w,pawn).costs?.get(1)).toBeUndefined();expect(JSON.stringify(pawn.motion)).toBe(captured);
  w.tiles[6]!.floor='wood-planks';expect(terrainTravelDelay(w,6)).toBe(0);
 });

@@ -54,7 +54,9 @@ function oracleCosts(width:number,height:number,start:number,blocked:Uint8Array,
       const next=(z+dz)*width+x+dx;
       if(blocked[next]||traffic.has(next))continue;
       if(dx&&dz&&(blocked[cell+dx]||traffic.has(cell+dx)||blocked[cell+dz*width]||traffic.has(cell+dz*width)||doors.has(cell+dx)||doors.has(cell+dz*width)))continue;
-      costs[next]=Math.min(costs[next]!,costs[cell]!+(dx&&dz?1414:1000)+(doors.get(next)??0));
+      // These maps are grass on every walkable cell. The anonymous field
+      // uses fixed-point weights, so the two Core ticks of grass cost 67.
+      costs[next]=Math.min(costs[next]!,costs[cell]!+(dx&&dz?1414:1000)+67+(doors.get(next)??0));
     }
   }
 }
