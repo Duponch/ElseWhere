@@ -1078,3 +1078,14 @@ Le premier passage atteint 2072 fichiers et 13561 cas, dont 12958 verts, 527 éc
 - Les opérations en bois atteignent leur vraie fin avant le tirage médical de contrôle. Les réussites réservent les bons membres. L’échec consomme les matériaux et conserve les conséquences physiques et l’expérience. Le test de soins des visiteurs a aussi identifié l’attente de rassemblement avant le début de la durée du séjour.
 - Les petites sauvegardes synthétiques historiques 26, 87, 89, 199, 244 et 254 proviennent respectivement des moteurs Git `870ddecd`, `d38906a6`, `4e144008`, `4c63e6a5`, `e147f81a` et `0f1a8cc1`. Elles servent de témoins de préparation et de migration sans reprendre de données privées.
 - Les huit cas de migration géothermique et les deux cas de construction géothermique passent. Le contrôle de mobilier des Aulnes a pris 164,270 secondes dans le premier passage avec un budget de 20 secondes. Son nouveau budget conserve tous les contrôles de placement, d’ordre et d’identité. Le contrôle de réinstallation attend le refus du service géographique avant hydratation.
+
+## Groupe 75
+
+Le premier passage atteint 2100 fichiers et 13766 cas, dont 13157 verts, 529 échecs et 80 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `migration-final-validation` | without the intermediate checks, v394/les-aulnes-integrees.json loads the same world with the same progress steps |
+| `origami-prepared-tree-layer` | the shared final resource family retains the same packed models and435 pages across texture changes |
+
+La reprise des soins des visiteurs termine ses 24 cas. Le test attend la présence effective au lit et la fin du rassemblement avant de vérifier les soins, l’horloge du séjour et le retrait des réservations.
