@@ -1320,3 +1320,7 @@ Relevé intermédiaire 420 → 421, repris / adaptés / perdus. Les sources sont
 | Historique | 220/752/0 | 87/5/0 | 55/65/0 |
 
 GeneratedSave contient encore deux exemplaires de chacun de ces cinq types au dernier relevé. Les deux capsules mécanoïdes actives n’ont aucun manifeste sérialisé. Le cuir et la viande humains exigent le dépeçage et ses conséquences, avec traçabilité dans les plats et les vêtements. La viande d’alphacastor requiert l’espèce et son alimentation. Le générateur de tornade est raccordé depuis ce relevé. Les causes terminales de Yes restent absentes des dossiers et journaux source vérifiés.
+
+## Lot codex-import35
+
+La qualification reprise au schéma 421 confirme les deux générateurs de tornade de GeneratedSave. Ils figurent parmi les vêtements utilitaires repris et le nombre d’objets et piles perdus passe de 10 à 8. Yes, Test et GeneratedSave ont chacun franchi 600 ticks, deux relectures exactes, la sonde d’anniversaire et quatre publications adoptées. Les trois sources sont intactes. GeneratedSave a suivi le mode test explicite.

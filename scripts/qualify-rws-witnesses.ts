@@ -173,6 +173,7 @@ for(const {file,developerTest} of inputs){
    bills:sum(map.things,t=>items(t.node,'billStack/bills').length),archive:items(save.game,'history/archive/archivables').length};
   const c=convertRwsSave(save,{onStage:(stage,part)=>{if(part===undefined)console.error(`${name}: ${stage}`);}}),w=c.world;
   if(developerTest)captureDeveloperImport381(c);
+  result.importMs=performance.now()-started;
   const errors=validateWorld(w),facts=census(w,c,save);result.errors=errors;result.census=facts;
   const worldOwners=new Set((w.worldPawns?.owners??[]).filter(o=>o.kind==='human').map(o=>o.actor.id));
   const leaders=new Set((w.worldFactions?.leaders??[]).map(l=>l.pawn.id));
@@ -212,8 +213,9 @@ for(const {file,developerTest} of inputs){
    const received:{tick:number;status:string;reason?:string}[]=[];
    const publish=(full:boolean)=>{if(!encoder||!decoder)return;const r=decoder.adopt(structuredClone(encoder.encode(loaded,0,full?0:1,full)));received.push({tick:loaded.tick,status:r.status,...r.status==='resync'?{reason:r.reason}:{}});};
    publish(true);
-   let played=0,after:string[]=[];
-   for(;played<ticks;){stepWorld(loaded);played++;if(transport&&played<=15&&played%5===0)publish(false);if(played%60===0||played===ticks){after=validateWorld(loaded);if(after.length)break;}}
+   let played=0,after:string[]=[],simulationMs=0;
+   for(;played<ticks;){const beforeStep=performance.now();stepWorld(loaded);simulationMs+=performance.now()-beforeStep;played++;if(transport&&played<=15&&played%5===0)publish(false);if(played%60===0||played===ticks){after=validateWorld(loaded);if(after.length)break;}}
+   if(played)result.msPerTick=simulationMs/played;
    if(transport){result.transport=received;if(received.some(r=>r.status!=='applied'))failed=true;}
    result.ticksRun=played;result.afterTicks=after;
    result.coreAfter=effectiveCore297(loaded);if(played===ticks&&result.coreAfter!==save.ticksGame+played*10)failed=true;
