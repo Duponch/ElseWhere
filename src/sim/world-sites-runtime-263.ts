@@ -2,7 +2,7 @@ import {prepareRescueSite447,rescueSiteCandidates447} from './rescue-site-447.ts
 import {testTradeRequest447} from './trade-request-test-run-447.ts';
 import {questGenerationRandom447} from './quest-generation-random-447.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
-import {sendLetter352} from './letters-352.ts';
+import {sendLetter352,type LetterOffer352} from './letters-352.ts';
 import {isSchema284OrLater} from './schema-compatibility-257.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {registeredMap,flushRegisteredMap} from './world-map-context.ts';
@@ -72,6 +72,7 @@ export function advanceWorldSites263(root:CampaignState):void {
   }
   if(root.schemaVersion>=447&&selected&&selected!=='pursued-joiner'){
    const shared=questGenerationRandom447(random);
+   let letterOffer:LetterOffer352|undefined;
    let born=false,title='',text='';
    if(selected==='downed-refugee'||selected==='prisoner-joiner'){
     const offer=prepareRescueSite447(root,selected,points,random);
@@ -81,11 +82,11 @@ export function advanceWorldSites263(root:CampaignState):void {
    }else if(selected==='bandit-camp'){
     const offer=prepareBanditCamp411(root,points,(tile,draw)=>siteTile263(root,tile,draw),shared);if(offer){offer.commit();born=true;title='Camp de bandits';text='Une faction demande de neutraliser un camp hostile. La récompense sera livrée à la colonie après sa défaite.';}
    }else if(selected==='trade-request'){
-    const offer=prepareTradeRequestBirth284(root,shared);if(offer.ok){offer.commit();born=true;title=`Demande commerciale : ${offer.request.settlementName}`;text='Une demande commerciale est disponible dans Quêtes, avec ses quantités et son délai.';logTradeRequest284(root,text);}
+    const offer=prepareTradeRequestBirth284(root,shared);if(offer.ok){offer.commit();born=true;title=`Demande commerciale : ${offer.request.settlementName}`;text='Une demande commerciale est disponible dans Quêtes, avec ses quantités et son délai.';letterOffer={kind:'trade-request',id:offer.request.id};logTradeRequest284(root,text);}
    }else if(selected==='peace-talks'){
-    const offer=preparePeaceTalksBirth293(root,shared);if(offer.ok){offer.commit();born=true;title='Pourparlers diplomatiques';text='Une faction vous invite à des pourparlers. Envoyez un négociateur au lieu indiqué avant l’échéance.';}
+    const offer=preparePeaceTalksBirth293(root,shared);if(offer.ok){offer.commit();born=true;title='Pourparlers diplomatiques';text='Une faction vous invite à des pourparlers. Envoyez un négociateur au lieu indiqué avant l’échéance.';letterOffer={kind:'peace-talks',id:offer.site.id};}
    }
-   if(born){calendar.siteOffers++;calendar.recent.unshift(selected);if(calendar.recent.length>5)calendar.recent.length=5;sendLetter352(root as World,{cls:'new-quest',title,text});}
+   if(born){calendar.siteOffers++;calendar.recent.unshift(selected);if(calendar.recent.length>5)calendar.recent.length=5;sendLetter352(root as World,{cls:'new-quest',title,text,offer:letterOffer});}
    calendar.natural446={...calendar.natural446!,...random.state};return;
   }
   calendar.natural446={...calendar.natural446!,...random.state};

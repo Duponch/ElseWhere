@@ -7,11 +7,16 @@ import {testTradeRequest447} from '../src/sim/trade-request-test-run-447.ts';
 import {VerseRand} from '../src/sim/verse-rand.ts';
 import {ITEM_DEFINITIONS} from '../src/sim/items.ts';
 import {preparePlanetNavigation256} from '../src/sim/planet-route-256.ts';
+import {adoptColonyEconomy} from '../src/sim/colony-economy.ts';
+import {crashlandedProfile} from '../src/sim/game-profile.ts';
+import {stackLetters352,validLetters352} from '../src/sim/letters-352.ts';
+import {naturalQuestHit446} from '../src/sim/natural-quests-446.ts';
+import {advanceWorldSites263} from '../src/sim/world-sites-runtime-263.ts';
+import {newQuestCalendar263} from '../src/sim/world-quest-calendar-263.ts';
 
-/** Real readers on the existing bounded 92-tile component and a declared
- * 32-cell local economy. This is neither a saveable geographic campaign nor
- * evidence of a natural quest, harvest, production or caravan journey. */
-test('real local selectors and TestRun keep finite owners, request IDs and campaign RNG untouched',()=>{
+/** Local economy and actual geography on the existing bounded 92-tile
+ * component. These tests do not admit a full geographic campaign. */
+function tradeCamp(){
  const {baseWorld:root,homeTile}=createWorldUiModels();
  if(root.planet?.revision!==3)throw Error('Bounded geography missing');preparePlanetNavigation256(root.planet);
  initialWorldRegistry(root);advanceTradeRequests284(root);
@@ -24,7 +29,11 @@ test('real local selectors and TestRun keep finite owners, request IDs and campa
   const quantity=Math.min(left,ITEM_DEFINITIONS.cloth.stackLimit);
   root.piles.push({id:root.nextId++,item:'cloth',kind:'textile',quantity,owner:{type:'ground',x:cell%root.width,z:Math.floor(cell/root.width)}});left-=quantity;
  }
- const before=JSON.stringify(root),homes=tradeRequestHomeCandidates447(root);
+ return {root,homeTile};
+}
+
+test('real local selectors and TestRun keep finite owners, request IDs and campaign RNG untouched',()=>{
+ const {root,homeTile}=tradeCamp(),before=JSON.stringify(root),homes=tradeRequestHomeCandidates447(root);
  expect(homes).toHaveLength(1);expect(homes[0]!.tile).toBe(homeTile);
  expect(tradeRequestSettlementCandidates284(root,homeTile).length).toBeGreaterThan(0);
  const products=tradeRequestProductCandidates284(root,homes[0]!.home);
@@ -35,4 +44,30 @@ test('real local selectors and TestRun keep finite owners, request IDs and campa
  expect(JSON.stringify(root)).toBe(before);
  expect(root.tradeRequests284!.entries).toEqual([]);
  const replay=VerseRand.fromState(start);expect(testTradeRequest447(root,replay)).toBe(true);expect(replay.state).toEqual(random.state);
+});
+
+test('the natural quest letter opens the actual request produced in the shared stream',()=>{
+ const {root}=tradeCamp();
+ root.gameProfile=crashlandedProfile();
+ for(let left=65000,cell=256;left>0;cell++){
+  const quantity=Math.min(left,ITEM_DEFINITIONS.silver.stackLimit);
+  root.piles.push({id:root.nextId++,item:'silver',kind:'silver',quantity,owner:{type:'ground',x:cell%root.width,z:Math.floor(cell/root.width)}});left-=quantity;
+ }
+ delete root.economy;adoptColonyEconomy(root);
+ const seed=318778,hit=naturalQuestHit446(seed,3,1)!;
+ root.tick=hit/10;
+ expect(root.pawns.length+root.economy!.wealth.knownStorytellerWealth*.0001).toBeGreaterThan(8);
+ expect(testTradeRequest447(root,new VerseRand(seed))).toBe(true);
+ const calendar=newQuestCalendar263(1200000,root.rng,root.pawns.map(pawn=>pawn.id));
+ calendar.natural446={adoptedAtCore:1800000,seed,iterations:0,firstCycle:3};
+ calendar.nextCheckCore=hit;
+ root.worldSites263={revision:1,nextId:1,entries:[],quest:calendar};
+
+ advanceWorldSites263(root);
+ expect(calendar.opportunities).toBe(1);
+ expect(calendar.recent[0]).toBe('trade-request');
+ expect(root.tradeRequests284!.entries).toHaveLength(1);
+ const created=root.tradeRequests284!.entries[0]!;
+ expect(stackLetters352(root.letters352).at(-1)?.offer).toEqual({kind:'trade-request',id:created.id});
+ expect(validLetters352(root as unknown as Record<string,unknown>,root.schemaVersion)).toBe(true);
 });
