@@ -1,0 +1,56 @@
+import {CLASSIC_STARTS_436} from './classic-start-436.ts';
+import {consumeOriginalStartingRoster256,type StartingOriginalRoster256} from './starting-original-roster-256.ts';
+import {captureStartingGeneratedPlacement256} from './starting-generated-placement-256.ts';
+import {captureStartingDropPhysics256} from './starting-drop-physics-256.ts';
+import {captureStartingPlacePhysics256} from './starting-place-physics-256.ts';
+import {findStartingPodDropSpot256} from './starting-cell-finder-256.ts';
+import {findStartingPlaceNear256} from './starting-place-near-256.ts';
+import {prepareStartingPetBirth256} from './starting-pet-birth-256.ts';
+import {setMaterialForbidden256} from './material-permission-256.ts';
+import {ITEM_DEFINITIONS} from './items.ts';
+import {isWeaponItem,newWeaponState} from './equipment-rules.ts';
+import {GEOGRAPHIC_FAUNA_PROFILE_256} from './initial-animals-256.ts';
+import {refreshStock} from './materials.ts';
+import {freshRot} from './food-preservation.ts';
+import type {WorldGenerationRandom} from './world-generation-random.ts';
+import type {MaterialPile,World} from './types.ts';
+import type {ActualStartingPet256} from './starting-pet-state-256.ts';
+
+/** Pawn arrival with no transporter. Each original is placed on the actual map. */
+export function arriveStanding436(world:World,roster:StartingOriginalRoster256,start:number,random:WorldGenerationRandom):void {
+ if(roster.classic!=='lost-tribe'||world.startingArrival)throw Error('Missing standing tribal arrival');
+ const plan=CLASSIC_STARTS_436[roster.classic],center={x:start%world.width,z:Math.floor(start/world.width)};
+ const supply:MaterialPile[]=plan.supplies.map(([item,quantity])=>({
+  id:world.nextId++,item,kind:ITEM_DEFINITIONS[item].kind,quantity,owner:{type:'ground',...center},...freshRot(item,0),
+  ...isWeaponItem(item)?{weapon:newWeaponState(item)}:{},
+ }));
+ const names=new Set(roster.all.map(e=>e.pawn.name)),pets:ActualStartingPet256[]=[];
+ for(let i=0;i<plan.pets;i++){
+  const birth=prepareStartingPetBirth256(world,roster,center,random,names);
+  if('blocked'in birth)throw Error('Tribal animal birth refused: '+birth.blocked);
+  world.nextId=birth.nextId;
+  const animal=birth.commit();names.add(animal.startingPet.name);pets.push(animal);
+ }
+ world.wildlife??={profile:GEOGRAPHIC_FAUNA_PROFILE_256,rng:world.seed,animals:[],eatenPlants:0,eatenNutrition:0,eatenItems:0};
+ const capture=captureStartingDropPhysics256(world,center),groups=roster.selected.map(({pawn})=>[pawn] as (typeof pawn|typeof pets[number]|MaterialPile)[]);
+ [...supply,...pets].forEach((thing,index)=>groups[index%groups.length]!.push(thing));
+ for(const group of groups){
+  let destination=findStartingPodDropSpot256(world.width,world.height,center,capture.readers,random);
+  if(!destination)for(let attempt=0;attempt<1000;attempt++){
+   const candidate={x:random.integer(0,world.width),z:random.integer(0,world.height)};
+   if(capture.fallbackAllowed(candidate)){destination=candidate;break;}
+  }
+  if(!destination)throw Error('Standing arrival exhausted the drop search');
+  for(const thing of group){
+   if('owner'in thing){
+    setMaterialForbidden256(thing,true);captureStartingGeneratedPlacement256(world,undefined,destination)(thing);
+   }else{
+    const loc=findStartingPlaceNear256(destination,{id:thing.id,category:'pawn',quantity:1,stackLimit:1,downed:false,saveCompressible:false},captureStartingPlacePhysics256(world,undefined,destination,new Map(),[]));
+    if(!loc)throw Error('Standing arrival could not place the original pawn');
+    Object.assign(thing,loc);
+    if('startingPet'in thing)world.wildlife.animals.push(thing);else world.pawns.push(thing);
+   }
+  }
+ }
+ consumeOriginalStartingRoster256(world,roster);refreshStock(world);
+}

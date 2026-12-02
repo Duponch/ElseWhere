@@ -51,7 +51,7 @@ const cell=(v:unknown,w:Pick<World,'width'|'height'>):boolean=>object(v)&&keys(v
 
 /** Format only; original record guards and exclusive ownership run separately
  * against the REAL World before human capture or decoder adoption. */
-export function validStartingArrivalShape(value:unknown,version:number,w:Pick<World,'tick'|'width'|'height'>):value is StartingArrivalState|undefined {
+export function validStartingArrivalShape(value:unknown,version:number,w:Pick<World,'tick'|'width'|'height'|'scenario'>):value is StartingArrivalState|undefined {
   if(value===undefined)return true;
   if(isSchema256Or257(version)&&plainData(value)&&object(value)&&value.profile===CORE_STARTING_ARRIVAL_PROFILE_256)return validCoreStartingArrivalShape256(value,version,w);
   if(version<231||!integer(w.tick)||!integer(w.width,1)||!integer(w.height,1)||!plainData(value)||!object(value)
@@ -124,11 +124,12 @@ export function validateStartingArrivalOwners(w:World,version:number=w.schemaVer
   try {
     const d=Object.getOwnPropertyDescriptor(w,'startingArrival');
     if(d&&(!Object.hasOwn(d,'value')||d.value===undefined||!d.enumerable))return ['Invalid starting arrival field.'];
-    const arriving=w.scenario?.id==='crashlanded'&&w.scenario.revision===ARRIVING_CRASHLANDED_REVISION;
+    const solo=version>=436&&(w.scenario?.id==='rich-explorer'||w.scenario?.id==='naked-brutality');
+    const arriving=solo||w.scenario?.id==='crashlanded'&&w.scenario.revision===ARRIVING_CRASHLANDED_REVISION;
     if(!d)return arriving||'startingArrival' in w?['Physical starting scenario has no arrival owner or receipt.']:[];
     const geographic=version>=256&&w.site?.revision===3&&w.climate?.revision===4&&w.planet?.revision===3;
     if(isSchema256Or257(version)&&plainData(d.value)&&object(d.value)&&d.value.profile===CORE_STARTING_ARRIVAL_PROFILE_256){if(!arriving||!geographic||!validCoreStartingArrivalShape256(d.value,version,w))return ['Invalid Core starting-arrival header.'];return validateCoreStartingArrivalOwners256(w,d.value);}
-    if(!arriving||version<231||!validStartingArrivalShape(d.value,version,w)||!geographic&&(w.site?.revision!==2||w.climate?.revision!==2))
+    if(solo||!arriving||version<231||!validStartingArrivalShape(d.value,version,w)||!geographic&&(w.site?.revision!==2||w.climate?.revision!==2))
       return ['Invalid or future starting arrival provenance or phase.'];
     const a=d.value as Exclude<StartingArrivalState,import('./starting-pod-state-256.ts').CoreStartingArrival256>;if(a.phase==='opened')return [];
     if(!integer(w.nextId,1)||!Array.isArray(w.foodPolicies)||!Array.isArray(w.apparelPolicies))return ['Invalid initial policies or namespace.'];

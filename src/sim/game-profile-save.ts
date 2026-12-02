@@ -1,4 +1,5 @@
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
+import {isClassicScenario436} from './classic-start-436.ts';
 import {validTutorialLessonsShape349,validateTutorialLessons349} from './tutorial-lessons-state-349.ts';
 import type { World } from './types.ts';
 
@@ -19,15 +20,17 @@ export function validTutorialState347(value:unknown,ended:boolean,tick?:number,v
 }
 /** Do not infer current choices from an old scenario's name or possessions. */
 export function validGameProfile(value:unknown,version:number,scenario:unknown,expedition=false,nonStartingSettlement=false,tick?:number):boolean {
-  if(value===undefined)return !record(scenario)||scenario.id!=='crashlanded';
+  const classic=record(scenario)&&version>=436&&isClassicScenario436(scenario.id);
+  if(value===undefined)return !classic&&(!record(scenario)||scenario.id!=='crashlanded');
   // The campaign difficulty is shared. A true later geographic settlement has
   // no replayed arrival scenario; its actual birth/registry supplies this fact.
   const later=version>=259&&nonStartingSettlement&&scenario===undefined;
-  if(version<82||!record(value)||!(expedition&&version>=240)&&!later&&(!record(scenario)||scenario.id!=='crashlanded'))return false;
+  if(version<82||!record(value)||!(expedition&&version>=240)&&!later&&!classic&&(!record(scenario)||scenario.id!=='crashlanded'))return false;
   if(value.revision!==1||value.saveMode!=='reloadable'||version<347&&Object.hasOwn(value,'tutorial347'))return false;
   // Schema 347: the Core tutorial profile, then the same game after its
   // handover to Cassandra. Older saves only ever had the normal profile.
   if(version>=347&&Object.hasOwn(value,'tutorial347')){
+    if(classic)return false;
     if(!dataKeys(value,['revision','storyteller','difficulty','saveMode','tutorial347']))return false;
     const tutor=value.storyteller==='tutor'&&value.difficulty==='community-builder',handed=value.storyteller==='cassandra-partial'&&value.difficulty==='adventure-story';
     return (tutor||handed)&&validTutorialState347(value.tutorial347,handed,tick,version);

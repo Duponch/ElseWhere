@@ -18,6 +18,10 @@ export function applyCoreStartingPostMap256(world:World,roster:StartingOriginalR
 }):void {
  requireConsumedStartingOriginalRoster256(world,roster);
  const arrival=world.startingArrival,state=input.random.state,frontier=input.outerAfterWeather;
+ if(roster.classic){
+  if(completed.has(world)||world.tick!==0||state.seed!==frontier.seed||state.counter!==frontier.counter)throw Error('Actual outer PostMapGenerate frontier is missing or consumed');
+  completed.add(world);return;
+ }
  if(completed.has(world)||world.tick!==0||!isSchema256Or257(world.schemaVersion)||!arrival||arrival.profile!==CORE_STARTING_ARRIVAL_PROFILE_256||arrival.phase==='opened'
   ||state.seed!==frontier.seed||state.counter!==frontier.counter)throw Error('Actual outer PostMapGenerate frontier is missing or consumed');
  const current=arrival as CoreStartingArrivalPending256;

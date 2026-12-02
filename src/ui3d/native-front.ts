@@ -15,6 +15,8 @@ import {BIOME_LABELS,HILLINESS_LABELS} from '../sim/site';
 import {STONE_LABELS} from '../sim/geology';
 import { createStartingCandidateRoster, previewStartingCandidate, previewStartingParty, rerollStartingCandidateForRoster, validStartingCandidateName, startingPartyMissingWork, type StartingCandidateDescriptor } from '../sim/starting-candidates';
 import { startingOriginalRequestFromRoster256 } from '../sim/starting-original-request-256';
+import {CLASSIC_STARTS_436,classicStartCount436,type ClassicScenario436,type ClassicScenarioSelection436} from '../sim/classic-start-436';
+import {SCENARIOS} from '../sim/scenario-definitions';
 import { BACKGROUND_SKILL_IDS, BACKGROUND_WORK_LABELS, backgroundSkillRefusal, backgroundWorkRefusal, violentWorkRefusal } from '../sim/colonist-backgrounds';
 import { storyTitle, storyDescription, traitLabel, traitTooltip, itemTitle, biomeTitle, factionTypeLabel } from '../lore/lore-text';
 import { startingPossessions370 } from '../sim/starting-possessions-370';
@@ -73,6 +75,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
   /** Core "Learn to play" (MainMenuDrawer.InitLearnToPlay): scenario Tutorial,
    * storyteller Tutor at Easy; the scenario and storyteller pages are skipped. */
   let tutorial = false;
+  let classicScenario:ClassicScenarioSelection436='crashlanded';
   /** Planet generation progress, 0..1, shown with the status. */
   let statusMeter:number|undefined;
   let parameters = { seed: '', settings: defaultWorldGenerationSettings(), size: 250 as GeographicCreationOptions262['size'], season: 'auto' as GeographicCreationOptions262['season'] };
@@ -225,7 +228,8 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
   async function generateWorld(): Promise<void> {
     if (!flow || !options.getWorldCreationPlayer) throw Error('La préparation du monde n’est pas disponible.');
     if (!validWorldGenerationSettings(parameters.settings)) throw Error('Les paramètres du monde sont invalides. Vérifiez les factions.');
-    const player = tutorial ? { ...options.getWorldCreationPlayer(), scenario: 'tutorial' } : options.getWorldCreationPlayer();
+    const player = {...options.getWorldCreationPlayer(),scenario:tutorial?'tutorial':classicScenario,
+      playerDef:classicScenario==='lost-tribe'?'PlayerTribe' as const:'PlayerColony' as const};
     invalidateDraft(); const mine = generation;
     busy = true; status = 'Préparation de la planète…';statusMeter=0; paint();
     try {
@@ -246,13 +250,13 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
   }
   async function start(): Promise<void> {
     if (!flow?.preview || !flow.ticket) throw Error('Confirmez le lieu de départ avant de démarrer.');
-    const request = startingOriginalRequestFromRoster256(teamSeed, roster);
+    const request = startingOriginalRequestFromRoster256(teamSeed, roster, classicScenario);
     const accepted = await run(() => flow.start(request, progress), 'Génération de la carte et préparation de la colonie…');
     if (accepted) hide();
     else if (open) { const reason = error; invalidateDraft(); navigate('world'); error = reason; paint(); }
   }
   function askStart(): void {
-    const request = startingOriginalRequestFromRoster256(teamSeed, roster), missing = startingPartyMissingWork(teamSeed, request.selected);
+    const request = startingOriginalRequestFromRoster256(teamSeed, roster, classicScenario), missing = startingPartyMissingWork(teamSeed, request.selected,classicScenario);
     // Core Page_ConfigureStartingPawns: in the tutorial every starting colonist can fight.
     if (tutorial) {
       const unable = request.selected.map(d => previewStartingCandidate(teamSeed, d)).filter(p => violentWorkRefusal(p) !== undefined);
@@ -558,9 +562,10 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
   }
 
   function renderPawns(): NativePage {
-    const draftGeneration=generation,draftSeed=teamSeed,party=previewStartingParty(teamSeed,roster.slice(0,3));
+    const count=classicStartCount436(classicScenario);
+    const draftGeneration=generation,draftSeed=teamSeed,party=previewStartingParty(teamSeed,roster.slice(0,count),undefined,classicScenario);
     const selectedProfiles=new Map(party.pawns.map(pawn=>[pawn.id,pawn] as const));
-    const profiles=roster.map(descriptor=>selectedProfiles.get(descriptor.serial)??previewStartingCandidate(teamSeed,descriptor));
+    const profiles=roster.map(descriptor=>selectedProfiles.get(descriptor.serial)??previewStartingCandidate(teamSeed,descriptor,undefined,classicScenario));
     const look=apparelAppearance([]);
     // The view preference is shared by the selected portrait and the list;
     // it never modifies the actual candidate or his starting possessions.
@@ -587,12 +592,12 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
     };
     const rows: NativeRow[]=[];
     for(const [index,descriptor] of roster.entries()){
-      if(index===0||index===3)rows.push({id:index===0?'party-selected-heading':'party-reserve-heading',region:'catalogue',presentation:'plain',compact:true,emphasis:'heading',label:index===0?'Au départ':'Laissés sur place'});
+      if(index===0||index===count)rows.push({id:index===0?'party-selected-heading':'party-reserve-heading',region:'catalogue',presentation:'plain',compact:true,emphasis:'heading',label:index===0?'Au départ':'Laissés sur place'});
       const pawn=profiles[index]!,story=pawn.background?storyTitle(pawn.background.adulthood?'adulthood':'childhood',pawn.background.adulthood??pawn.background.childhood,appearanceOf(pawn,teamSeed).sex):'Passé non renseigné';
       rows.push({id:`candidate-${descriptor.serial}`,region:'catalogue',label:'',compact:true,controlStyle:'button',controls:[{
         ...control(`inspect-${descriptor.serial}`,pawn.name,()=>{if(live(descriptor.serial,descriptor.generation))inspected=descriptor.serial;},false,inspected===descriptor.serial),
         caption:story,portraitUrl:portraitOf(pawn),
-        hint:[pawn.name,index<3?'Au départ':'Laissé sur place',story,pawn.age?`${biologicalYears(pawn.age)} ans biologiques · ${chronologicalYears(pawn.age)} ans chronologiques`:'Âge non renseigné','Glisser pour changer sa place'].join('\n'),
+        hint:[pawn.name,index<count?'Au départ':'Laissé sur place',story,pawn.age?`${biologicalYears(pawn.age)} ans biologiques · ${chronologicalYears(pawn.age)} ans chronologiques`:'Âge non renseigné','Glisser pour changer sa place'].join('\n'),
         reorder:{group:'starting-pawns',index,split:3,onReorder:(from,to)=>dragReorder(descriptor.serial,from,to)},
       }]});
     }
@@ -600,7 +605,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
     let portrait:NativePage['portrait'];
     const descriptor=roster.find(candidate=>candidate.serial===inspected)??roster[0];
     if(descriptor){
-      const position=roster.findIndex(candidate=>candidate.serial===descriptor.serial),pawn=profiles[position]!,selected=position<3;
+      const position=roster.findIndex(candidate=>candidate.serial===descriptor.serial),pawn=profiles[position]!,selected=position<count;
       const details=(row:NativeRow,setupColumn:0|1|2=0):NativeRow=>({...row,region:'details',setupColumn,dense:true,compact:true});
       const heading=(id:string,label:string,setupColumn:0|1|2=0):NativeRow=>details({id,label,emphasis:'heading',presentation:'plain'},setupColumn);
       portrait={url:portraitOf(pawn),label:`Portrait de ${pawn.name}`};
@@ -612,7 +617,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
       identity.controls=[{...control(`reroll-${descriptor.serial}`,'↻',()=>{if(live(descriptor.serial,descriptor.generation)){roster=rerollStartingCandidateForRoster(teamSeed,roster,descriptor.serial,{capableOfViolence:tutorial});if(tutorial)options.tutorialLessons?.notify('RandomizePawn');}}),hint:'Renouveler ce candidat : les sept autres profils et leur ordre sont conservés.'}];
       // The name field and Core's Randomize button sit in the card's name zone (below).
       rows.push({id:'candidate-actions',region:'details',label:'',compact:true,controls:[
-        {...control(`promote-${descriptor.serial}`,selected?'Laisser sur place':'Choisir pour le départ',()=>{if(live(descriptor.serial,descriptor.generation))reorder(descriptor.serial,roster.findIndex(candidate=>candidate.serial===descriptor.serial)<3?3:2);}),hint:selected?'Place ce profil après les trois personnes choisies ; le candidat suivant rejoint le départ.':'Place ce profil en troisième position ; la dernière personne choisie passe dans les réserves.'},
+        {...control(`promote-${descriptor.serial}`,selected?'Laisser sur place':'Choisir pour le départ',()=>{if(live(descriptor.serial,descriptor.generation))reorder(descriptor.serial,roster.findIndex(candidate=>candidate.serial===descriptor.serial)<count?count:count-1);}),hint:selected?'Le candidat suivant rejoint le départ.':'La dernière personne choisie passe dans les réserves.'},
         {...control(`up-${descriptor.serial}`,'↑',()=>{if(live(descriptor.serial,descriptor.generation))reorder(descriptor.serial,roster.findIndex(candidate=>candidate.serial===descriptor.serial)-1);},position===0),hint:'Monter ce candidat d’une place.'},
         {...control(`down-${descriptor.serial}`,'↓',()=>{if(live(descriptor.serial,descriptor.generation))reorder(descriptor.serial,roster.findIndex(candidate=>candidate.serial===descriptor.serial)+1);},position===roster.length-1),hint:'Descendre ce candidat d’une place.'},
         control('candidate-clothing',showCandidateClothes?'Masquer les vêtements':'Montrer les vêtements',()=>{if(current())showCandidateClothes=!showCandidateClothes;},false,showCandidateClothes),
@@ -876,11 +881,13 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
       { id: 'later', label: 'En développement', controls: ['Mods', 'Crédits'].map(label => control(`later-${label}`, label, () => {}, true)) },
     ] };
     if (page === 'scenario') return { id: '', title: 'Scénario', rows: [
-      { id: 'scenario', label: 'Atterrissage forcé', detail: 'Trois survivants arrivent dans un territoire inconnu. Adaptation partielle.', controls: [control('crashlanded', 'Choisi', () => {}, false, true)] },
+      ...(['crashlanded',...Object.keys(CLASSIC_STARTS_436) as ClassicScenario436[]] as const).map(id=>({
+        id:`scenario-${id}`,label:SCENARIOS[id].label,detail:SCENARIOS[id].description,
+        controls:[control(id,classicScenario===id?'Choisi':'Choisir',()=>{classicScenario=id;invalidateDraft();},false,classicScenario===id)],
+      })),
       { id: 'supplies', label: 'Vos provisions', value: 'Bois 300 · Acier 450 · Composants 30 · Rations 50 · Médicaments 30 · Argent 800' },
       { id: 'equipment', label: 'Équipement', value: 'Fusil à verrou · Revolver · Couteau en plastacier · Gilet, pantalon et casque pare-balles · Chemises en tissu' },
       { id: 'knowledge', label: 'Trois personnes parmi huit candidats', detail: 'Taille de pierre, Mobilier complexe, Vêtements complexes, Climatisation et Pâte nutritive déjà connus. Un animal de compagnie vous accompagne, lié à un colon s’il peut apprendre l’obéissance. Le contenu des capsules et les provisions dispersées arrivent interdits : autorisez-les.' },
-      { id: 'other-scenarios', label: 'Autres scénarios', controls: ['Tribu perdue', 'Le riche explorateur', 'Brutalité nue', 'Personnalisé', 'Steam Workshop'].map(label => control(label, label, () => {}, true)) },
     ], actions: navigation(control('scenario-next', 'Suivant', () => navigate('story'))) };
     if (page === 'story') return { id: '', title: 'Narrateur et aventure', rows: [
       { id: 'narrator', label: 'Cassandra Classique', detail: 'Introduction partielle : installation, rencontres et menaces. La variété des événements reste incomplète.' },
@@ -911,7 +918,7 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
     if (busy || pending) return;
     origin='home';
     if(learn)options.tutorialLessons?.begin();else if(tutorial)options.tutorialLessons?.end();
-    tutorial = learn; difficultyChosen = reloadChosen = learn; invalidateDraft();
+    tutorial = learn; classicScenario='crashlanded';difficultyChosen = reloadChosen = learn; invalidateDraft();
     let seed = ''; try { seed = randomSiteSeed(); teamSeed = Number(randomSiteSeed()); } catch { teamSeed = 0; }
     parameters = { seed, settings: defaultWorldGenerationSettings(), size: 250, season: 'auto' };
     roster = createStartingCandidateRoster(teamSeed, { capableOfViolence: learn }); inspected = roster[0]!.serial; navigate(learn ? 'world' : 'scenario');

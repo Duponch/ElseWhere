@@ -10,10 +10,10 @@ import type {Pawn,World} from './types.ts';
  * migration). Core order: ScenPart_PlayerPawnsArriveMethod.PostMapGenerate
  * gives CrashedTogether (drop pods) to every pair of starting colonists, then
  * Game.InitNewGame gives NewColonyOptimism to each of them. */
-export function giveCrashlandedStartThoughts343(world:World,colonists:readonly Pawn[]):void {
+export function giveCrashlandedStartThoughts343(world:World,colonists:readonly Pawn[],arrivedByPod=true):void {
  if(!isFirstDays343(world.schemaVersion))return;
  if(world.tick!==0||!world.worldGroups||!world.worldMaps||new Set(colonists.map(p=>p.id)).size!==colonists.length)throw Error('Starting thoughts need the actual new colony at tick 0');
- for(const p of colonists){
+ if(arrivedByPod&&colonists.length>1)for(const p of colonists){
   const social=p.social??={rng:socialSeed(world.seed,p.id),memories:[]};
   for(const other of colonists)if(other!==p&&!social.memories.some(m=>m.kind==='crashed-together'&&m.otherId===other.id))
    social.memories.push({otherId:other.id,kind:'crashed-together',at:0,offset:CRASHED_TOGETHER_OPINION});

@@ -1,4 +1,8 @@
 import {isSchema256Or257} from './schema-compatibility-257.ts';
+import {WorldGenerationRandom,combineWorldSeed} from './world-generation-random.ts';
+import {createMedicalRecord} from './injury-state.ts';
+import {MALNUTRITION_UNIT} from './malnutrition.ts';
+import {classicStartCount436,type ClassicScenarioSelection436} from './classic-start-436.ts';
 import {constructHumanConditionMind256} from './human-condition-mind-256.ts';
 import { assignBackground,assignBornBackground,generateBackground } from './background-generation.ts';
 import { giveCoreSkills372,isSkills372,skillStream372 } from './skill-generation-372.ts';
@@ -137,7 +141,7 @@ const TRAIT_IDS=LEGACY_TRAIT_IDS;
  * pawn generator. Every skill has a real record; background gains apply once.
  * The trait subset has no imposed biography traits or skill modifiers.
  * Schema 372: the skills and passions are Core's (skill-generation-372.ts). */
-export function previewStartingCandidate(seed:number,descriptor:StartingCandidateDescriptor,version:number=SCHEMA_VERSION):Pawn {
+function generateStartingCandidate(seed:number,descriptor:StartingCandidateDescriptor,version:number,scenario:ClassicScenarioSelection436):Pawn {
   requireSeed(seed);requireDescriptor(descriptor);
   const identity=descriptor.serial,birthSeed=hash(seed,identity,descriptor.generation,0x333b17),draw=(salt:number)=>hash(seed,identity,descriptor.generation,salt)/0x100000000;
   const originalName=NAMES[Math.floor(draw(0x333a11)*NAMES.length)]!;
@@ -157,7 +161,7 @@ export function previewStartingCandidate(seed:number,descriptor:StartingCandidat
   // Schema 370: Core's draw for a Colonist of the player colony (Offworld);
   // the tutorial's violence rule is the whole-candidate retry of admitted().
   // From 372 the background adds no gain (Core's skills read it).
-  const background=isBackstories370(version)?drawCoreBackground370(backstoryStream370(birthSeed,identity),pawn.age.biologicalTicks,FACTION_BACKSTORY_FILTERS_370.PlayerColony!)
+  const background=isBackstories370(version)?drawCoreBackground370(backstoryStream370(birthSeed,identity),pawn.age.biologicalTicks,FACTION_BACKSTORY_FILTERS_370[scenario==='lost-tribe'?'PlayerTribe':'PlayerColony']!)
     :generateBackground(birthSeed,identity,pawn.age);
   if(core372)assignBornBackground(version,pawn,background);else assignBackground(pawn,background);
   // Schema 361: Core order, traits before skills and passions (their skill
@@ -202,28 +206,40 @@ export function previewStartingCandidate(seed:number,descriptor:StartingCandidat
   return pawn;
 }
 
+export function previewStartingCandidate(seed:number,descriptor:StartingCandidateDescriptor,version:number=SCHEMA_VERSION,scenario:ClassicScenarioSelection436='crashlanded'):Pawn {
+ const pawn=generateStartingCandidate(seed,descriptor,version,scenario);
+ if(scenario==='lost-tribe'){
+  const random=new WorldGenerationRandom(combineWorldSeed(seed,combineWorldSeed(descriptor.serial,descriptor.generation)));
+  if(random.value()<.5){pawn.health??=createMedicalRecord(0);pawn.health.malnutrition=Math.round(random.float(.2,.4)*MALNUTRITION_UNIT);}
+  pawn.hunger=random.float(0,.1)*100;
+ }
+ return pawn;
+}
 /** Only these allocation-dependent fields change. All birth data, nested
  * records and needs are freshly owned and identical to the advertised person. */
-export function materializeStartingCandidate(seed:number,descriptor:StartingCandidateDescriptor,id:number,x:number,z:number,version?:number):Pawn {
+export function materializeStartingCandidate(seed:number,descriptor:StartingCandidateDescriptor,id:number,x:number,z:number,version?:number,scenario?:ClassicScenarioSelection436):Pawn {
   if(!Number.isSafeInteger(id)||id<=0||!Number.isInteger(x)||!Number.isInteger(z)||x<0||z<0)throw new Error('Placement du candidat invalide.');
   // Without a version: the current traits of the preview, and no 256 mind (the historical default 255).
-  const pawn=previewStartingCandidate(seed,descriptor,version??SCHEMA_VERSION);
+  const pawn=previewStartingCandidate(seed,descriptor,version??SCHEMA_VERSION,scenario);
   pawn.id=id;pawn.x=x;pawn.z=z;if(version!==undefined&&isSchema256Or257(version))constructHumanConditionMind256(pawn,version);
   return pawn;
 }
-export function previewStartingParty(seed:number,selected:readonly StartingCandidateDescriptor[],version:number=SCHEMA_VERSION):StartingPartyPreview {
+function requirePreviewSelection(seed:number,selected:readonly StartingCandidateDescriptor[],scenario:ClassicScenarioSelection436):void {
   requireSeed(seed);
-  if(!validSelection(selected))throw new Error('Trois candidats distincts doivent être choisis.');
-  const pawns=selected.map(d=>previewStartingCandidate(seed,d,version));
+  if(scenario==='crashlanded'? !validSelection(selected):selected.length!==classicStartCount436(scenario)||!selected.every(validStartingCandidateDescriptor)||new Set(selected.map(d=>d.serial)).size!==selected.length)
+   throw new Error('Le nombre de candidats distincts doit correspondre au scénario.');
+}
+export function previewStartingParty(seed:number,selected:readonly StartingCandidateDescriptor[],version:number=SCHEMA_VERSION,scenario:ClassicScenarioSelection436='crashlanded'):StartingPartyPreview {
+  requirePreviewSelection(seed,selected,scenario);
+  const pawns=selected.map(d=>previewStartingCandidate(seed,d,version,scenario));
   return {pawns,relationships:generateStartingCandidateRelationships(seed,pawns,version)};
 }
 /** True delivered incapacities only. The nine current traits have no work
  * disable tags; their mood, learning and social effects are not incapacities.
  * Zero skill, work priority or an initial age ailment cannot make this warning.
  * Deliberate team reordering may leave gaps; the caller may continue anyway. */
-export function startingPartyMissingWork(seed:number,selected:readonly StartingCandidateDescriptor[]):readonly WorkType[] {
-  requireSeed(seed);
-  if(!validSelection(selected))throw new Error('Trois candidats distincts doivent être choisis.');
-  const pawns=selected.map(d=>previewStartingCandidate(seed,d));
+export function startingPartyMissingWork(seed:number,selected:readonly StartingCandidateDescriptor[],scenario:ClassicScenarioSelection436='crashlanded'):readonly WorkType[] {
+  requirePreviewSelection(seed,selected,scenario);
+  const pawns=selected.map(d=>previewStartingCandidate(seed,d,undefined,scenario));
   return STARTING_REQUIRED_WORK.filter(work=>pawns.every(p=>backgroundWorkRefusal(p,work)!==undefined));
 }

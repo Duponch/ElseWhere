@@ -3,6 +3,8 @@ import {applyCoreStartingScatter256,type StartingScatterRectangle256} from './st
 import {requireOriginalStartingRoster256,type StartingOriginalRoster256} from './starting-original-roster-256.ts';
 import {adoptDeliveredStartingSystems256} from './starting-scenparts-256.ts';
 import {validGameProfile} from './game-profile-save.ts';
+import {arriveStanding436} from './classic-start-arrival-436.ts';
+import {CORE_STARTING_ARRIVAL_PROFILE_256} from './starting-pod-state-256.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
 import type {World} from './types.ts';
 /** Factory's real875 consumer. Constructor8 belongs BEFORE the map;1200
@@ -15,8 +17,10 @@ export function applyCoreStartingScenParts256(world:World,input:{roster:Starting
  // already exist; other starting systems still belong exclusively to875.
  if(Object.hasOwn(world,'gameProfile')&&!validGameProfile(world.gameProfile,Math.max(256,Number(world.schemaVersion)),{id:'crashlanded'}))throw Error('Unconfirmed creation profile before875');
  if(['scenario','research','raids','visitors','fluIncidents','miscIncidents','economy'].some(k=>Object.hasOwn(world,k)))throw Error('Starting systems already owned before875');
- const arrival=applyCoreStartingPodBirth256(world,input.roster,input.start850,random);
- const scattered=applyCoreStartingScatter256(world,arrival,input.start850,input.layoutRects,random);
- adoptDeliveredStartingSystems256(world,{x:input.start850%world.width,z:Math.floor(input.start850/world.width)});
- return Object.freeze({profile:arrival.profile,start850:input.start850,pawnIds:Object.freeze(input.roster.selected.map(e=>e.pawn.id)),podIds:Object.freeze(arrival.pods.map(p=>p.id)),petIds:Object.freeze(arrival.pods.flatMap(p=>p.animals.map(a=>a.id))),scattered:Object.freeze(scattered),random:random.state});
+ const classic=input.roster.classic;
+ if(classic==='lost-tribe')arriveStanding436(world,input.roster,input.start850,random);
+ const arrival=classic==='lost-tribe'?undefined:applyCoreStartingPodBirth256(world,input.roster,input.start850,random);
+ const scattered=applyCoreStartingScatter256(world,arrival,input.start850,input.layoutRects,random,classic);
+ adoptDeliveredStartingSystems256(world,{x:input.start850%world.width,z:Math.floor(input.start850/world.width)},classic);
+ return Object.freeze({profile:CORE_STARTING_ARRIVAL_PROFILE_256,start850:input.start850,pawnIds:Object.freeze(input.roster.selected.map(e=>e.pawn.id)),podIds:Object.freeze(arrival?.pods.map(p=>p.id)??[]),petIds:Object.freeze(arrival?.pods.flatMap(p=>p.animals.map(a=>a.id))??[]),scattered:Object.freeze(scattered),random:random.state});
 }

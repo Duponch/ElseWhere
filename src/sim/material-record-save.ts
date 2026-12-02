@@ -83,6 +83,7 @@ export function validatePileRecordShape(item:Record<string,unknown>,world:Pick<W
  if(!isIedSchema357(version)&&(isShellItem357(item.item)||item.kind==='shell'))return ['Future mortar shell.'];
  if(version<316&&(item.item==='short-bow'||item.item==='unfinished-bow'))return ['Future short bow catalogue.'];
  if(version<326&&(item.item==='recurve-bow'||item.item==='greatbow'))return ['Future recurve or great bow catalogue.'];
+  if(version<436&&item.item==='jade-knife')return ['Future Core equipment.'];
   if(version<403&&(item.item==='wood-war-mask'||item.item==='unfinished-war-mask'||item.item==='unfinished-neolithic-weapon'||isNeolithicWeapon403(item.item)))return ['Future Core equipment.'];
   if(version<402&&(isOrdnance402(item.item)||isBreachAxe402(item.item)||item.item==='unfinished-breach-axe'))return ['Future ordnance catalogue.'];
   if(version<401&&isFirearm401(item.item))return ['Future firearm catalogue.'];

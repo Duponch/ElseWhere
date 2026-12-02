@@ -28,7 +28,7 @@ export interface StartingPetBirth256 {readonly kind:StartingPetKind256;readonly 
 export function prepareStartingPetBirth256(world:World,roster:StartingOriginalRoster256,cell:Readonly<Cell>,random:WorldGenerationRandom,usedNames:ReadonlySet<string>):StartingPetBirth256|{blocked:string} {
  requireOriginalStartingRoster256(world,roster);
  if(world.tick!==0||world.planet?.revision!==3||world.site?.revision!==3||!world.worldPawns||world.worldPawns!==roster.worldPawns||world.worldPawns.owners.some(r=>r.kind!=='human'||!r.startingPawnLeftBehind||r.factionId!==roster.factions.playerFactionId))return {blocked:'Starting pet requires the actual initial five retained humans'};
- const selected=roster.selected.map(e=>e.pawn),kind=chooseStartingPetKind256(selected,random),fact=INITIAL_ANIMAL_FACTS_256[kind.defId as keyof typeof INITIAL_ANIMAL_FACTS_256];
+ const selected=roster.selected.map(e=>e.pawn),kind=chooseStartingPetKind256(selected,random,roster.classic),fact=INITIAL_ANIMAL_FACTS_256[kind.defId as keyof typeof INITIAL_ANIMAL_FACTS_256];
  if(!fact)return {blocked:'Selected actual pet has no constructor: '+kind.defId};
  const generation=prepareWorldAnimalGeneration256(world.worldPawns,{tick:0,nextId:world.nextId,random,situation:worldPawnSituation256,weight:()=>{throw Error('Initial retained humans are not animal redress candidates');}});
  const made=generation.generate(fact,{x:cell.x,z:cell.z});if(made.status==='blocked')return {blocked:made.reason};

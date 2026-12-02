@@ -15,7 +15,7 @@ import type {World,MaterialPile,Cell} from './types.ts';
 /** Creation-only GenPlace consumer, over the ACTUAL unpublished map and its
  * real arrival owner. This is not an atomic transaction on a running campaign:
  * the factory discards the entire unpublished candidate on an exception. */
-export function captureStartingGeneratedPlacement256(world:World,arrival:CoreStartingArrivalPending256,center:Readonly<Cell>){
+export function captureStartingGeneratedPlacement256(world:World,arrival:CoreStartingArrivalPending256|undefined,center:Readonly<Cell>){
  if(!isSchema256Or257(world.schemaVersion)||world.tick!==0||world.site?.revision!==3||world.startingArrival!==arrival)throw Error('Starting placement requires its actual unpublished map');
  const ground=new Map<number,MaterialPile[]>();
  for(const p of world.piles)if(p.owner.type==='ground'){const i=p.owner.z*world.width+p.owner.x,list=ground.get(i)??[];list.push(p);ground.set(i,list);}

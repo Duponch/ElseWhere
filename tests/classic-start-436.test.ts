@@ -1,0 +1,58 @@
+import {expect,test} from 'vitest';
+import {CLASSIC_STARTS_436,type ClassicScenario436} from '../src/sim/classic-start-436.ts';
+import {createStartingCandidateRoster,previewStartingParty} from '../src/sim/starting-candidates.ts';
+import {startingOriginalRequestFromRoster256,validStartingOriginalRequest256} from '../src/sim/starting-original-request-256.ts';
+import {createGeographicNewGame256} from '../src/sim/geographic-new-game-256.ts';
+import {defaultWorldGenerationSettings} from '../src/sim/world-generation-settings.ts';
+import {generateGeographicWorldDraft256} from '../src/sim/world-geographic-draft.ts';
+import {captureGeneratedGeography256} from '../src/sim/world-geography-owner-256.ts';
+import {ACTUAL_SHRINES_750_256} from '../src/sim/ancient-temple-orchestration-256.ts';
+import {deserializeWorld,serializeWorld} from '../src/sim/serialization.ts';
+import {stepWorld} from '../src/sim/engine.ts';
+import {asOldSchema} from './scenarios/old-schema.ts';
+
+function drain<T>(iterator:Generator<unknown,T,void>):T {
+ let next=iterator.next();
+ while(!next.done)next=iterator.next();
+ return next.value;
+}
+
+for(const id of Object.keys(CLASSIC_STARTS_436) as ClassicScenario436[]){
+ const profile=CLASSIC_STARTS_436[id],roster=createStartingCandidateRoster(343017);
+ test(`${id} conserve les huit dossiers et le vrai mode d’arrivée`,()=>{
+  const selection=startingOriginalRequestFromRoster256(343017,roster,id);
+  expect(selection.selected).toHaveLength(profile.count);
+  const advertised=previewStartingParty(selection.seed,selection.selected,undefined,id);
+  expect(advertised.pawns).toHaveLength(profile.count);
+  expect(validStartingOriginalRequest256({...selection,selected:roster.slice(0,3)})).toBe(false);
+  const settings={...defaultWorldGenerationSettings(),rainfall:4,temperature:2} as const;
+  const draft=drain(generateGeographicWorldDraft256({seed:'Camp2274 preview 256 🌲',settings,tick:0,nextThingId:1,playerDef:profile.faction,playerName:'QA436'}));
+  const geography=captureGeneratedGeography256(draft);
+  const w=drain(createGeographicNewGame256({draft,geography,tile:27029,size:200,scenario:id,startingParty:selection},{shrines750:ACTUAL_SHRINES_750_256}));
+  expect(w.scenario?.id).toBe(id);
+  expect(w.worldPawns?.owners.filter(o=>o.startingPawnLeftBehind)).toHaveLength(8-profile.count);
+  const json=serializeWorld(w);
+  expect(serializeWorld(deserializeWorld(json))).toBe(json);
+  expect(()=>deserializeWorld(asOldSchema(json,435))).toThrow();
+  if(id==='lost-tribe'){
+   expect(w.startingArrival).toBeUndefined();
+   expect(w.pawns.map(p=>p.hunger)).toEqual(advertised.pawns.map(p=>p.hunger));
+   expect(w.wildlife?.animals.filter(a=>a.startingPet)).toHaveLength(3);
+   expect(w.research?.pemmican?.completedAt).toBe(0);
+   expect(w.research?.electricity?.completedAt).toBeUndefined();
+   for(const [item,count] of profile.supplies)expect(w.piles.filter(p=>p.item===item).reduce((n,p)=>n+p.quantity,0),item).toBe(count);
+  }else{
+   const arrival=w.startingArrival;
+   if(!arrival||arrival.phase==='opened'||!('animals'in arrival.pods[0]!))throw Error('Missing physical starting pod');
+   expect(w.pawns).toHaveLength(0);
+   expect(arrival.pods).toHaveLength(1);
+   const pod=arrival.pods[0]!;
+   expect(pod.items.map(p=>[p.item,p.quantity])).toEqual(profile.supplies);
+   expect(pod.animals).toHaveLength(profile.pets);
+   expect(w.research?.gunTurrets?.completedAt).toBe(id==='rich-explorer'?0:undefined);
+   stepWorld(w,35);
+   expect(w.startingArrival?.phase).toBe('opened');
+   expect(w.pawns).toHaveLength(1);
+  }
+ },180000);
+}

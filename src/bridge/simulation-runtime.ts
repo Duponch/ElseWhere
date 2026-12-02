@@ -386,7 +386,10 @@ let heldWorldDraft:HeldWorldDraft256|undefined,creatingDraftColony:HeldWorldDraf
 const nextDraftTurn=()=>new Promise<void>(resolve=>setTimeout(resolve,0));
 function discardWorldDraft256():void {heldWorldDraft=undefined;snapshots.discardDraftPreview();}
 function validDraftRequest256(v:WorldCreationRequest256):boolean {
- return !!v&&typeof v.seed==='string'&&validWorldGenerationSettings(v.settings)&&!!v.player&&(v.player.scenario==='crashlanded'||v.player.scenario==='tutorial')&&v.player.playerDef==='PlayerColony'&&typeof v.player.playerName==='string'&&v.player.playerName.trim().length>0&&v.player.playerName.length<=80&&!/[\u0000-\u001f\u007f-\u009f]/.test(v.player.playerName);
+ if(!v||typeof v.seed!=='string'||!validWorldGenerationSettings(v.settings)||!v.player)return false;
+ const {scenario,playerDef,playerName}=v.player;
+ const faction=isClassicScenario436(scenario)?CLASSIC_STARTS_436[scenario].faction:scenario==='crashlanded'||scenario==='tutorial'?'PlayerColony':undefined;
+ return faction!==undefined&&playerDef===faction&&typeof playerName==='string'&&playerName.trim().length>0&&playerName.length<=80&&!/[\u0000-\u001f\u007f-\u009f]/.test(playerName);
 }
 function sameTicket256(a:WorldCreationTicket256|undefined,b:WorldCreationTicket256):boolean {
  return !!a&&!!b&&a.generation===b.generation&&a.key===b.key&&a.tile===b.tile&&a.size===b.size&&a.season===b.season&&a.ticket===b.ticket&&!!b.player&&a.player.scenario===b.player.scenario&&a.player.playerDef===b.player.playerDef&&a.player.playerName===b.player.playerName;
@@ -437,7 +440,8 @@ async function handleWorldDraft256(request:DraftRequest256):Promise<void> {
   if(creatingDraftColony||!sameTicket256(d.ticket,request.ticket)||!validStartingOriginalRequest256(request.startingParty)||!validSettlementLimit(request.maxSettlements)||!validThreatPauseMode(request.threatPauseMode))throw Error('Le départ confirmé n’est plus disponible. Générez le monde à nouveau.');
   if(speed!==0&&world)throw Error('Mettez la partie en pause avant de créer une colonie.');
   requireDraftSite256(d,request.ticket.tile);d.ticket=undefined;d.creationId=request.id;creatingDraftColony=d;ownedCreation=d;
-  const owner=d.owner,draft=d.draft,nextThingId=draft.nextThingId,playerFactionId=draft.factions.playerFactionId,iterator=createGeographicNewGame256({draft,geography:owner,tile:request.ticket.tile,size:request.ticket.size,season:request.ticket.season,scenario:'crashlanded',startingParty:request.startingParty,...d.request.player.scenario==='tutorial'?{tutorial:true as const}:{}},{shrines750:ACTUAL_SHRINES_750_256});
+  const scenario=isClassicScenario436(d.request.player.scenario)?d.request.player.scenario:'crashlanded';
+  const owner=d.owner,draft=d.draft,nextThingId=draft.nextThingId,playerFactionId=draft.factions.playerFactionId,iterator=createGeographicNewGame256({draft,geography:owner,tile:request.ticket.tile,size:request.ticket.size,season:request.ticket.season,scenario,startingParty:request.startingParty,...d.request.player.scenario==='tutorial'?{tutorial:true as const}:{}},{shrines750:ACTUAL_SHRINES_750_256});
   let created:World|undefined,completed=false;
   try{
    for(;;){{const actualFault=readSimulationFault256();if(actualFault)throw Error(actualFault.reason);}if(heldWorldDraft!==d)throw Error('La création de la colonie a été annulée.');const result=iterator.next();if(result.done){created=result.value;completed=true;break;}send({type:'world-draft-progress',id:request.id,generation:d.generation,progress:result.value});await nextDraftTurn();}
@@ -822,3 +826,4 @@ function regularWake():void {
 setInterval(regularWake,20);
 
 }
+import {CLASSIC_STARTS_436,isClassicScenario436} from '../sim/classic-start-436.ts';

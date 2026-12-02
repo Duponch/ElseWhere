@@ -42,7 +42,7 @@ export function createWorldCreationFlow256(callbacks:WorldCreationCallbacks256){
    // no seed fallback or second hidden geography generation in this layer.
    if(!validStartingOriginalRequest256(startingParty))throw Error('Les huit personnages confirmés sont requis.');
    const abort=controller;if(!abort||abort.signal.aborted)throw aborted();
-   const party:StartingOriginalRequest256={...startingParty,selected:[{...startingParty.selected[0]},{...startingParty.selected[1]},{...startingParty.selected[2]}],roster:startingParty.roster.map(d=>({...d}))};
+   const party=structuredClone(startingParty);
    await callbacks.start({...confirmed,player:{...confirmed.player}},party,{signal:abort.signal,onProgress:p=>{if(mine===serial&&!abort.signal.aborted)onProgress({...p});}});
    if(mine===serial&&preview===before){ticket=undefined;preview=undefined;controller=undefined;}
   },

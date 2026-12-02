@@ -31,6 +31,7 @@ import { blockedCells } from './pathfinding.ts';
 import { enableRaids } from './raids.ts';
 import { AIR_CONDITIONING_COST,CLOTHING_RESEARCH_COST,COMPLEX_FURNITURE_RESEARCH_COST,STONECUTTING_RESEARCH_COST } from './research.ts';
 import { DEFAULT_SCENARIO,isScenarioId,SCENARIOS,SCENARIO_REVISION,type ScenarioId } from './scenario-definitions.ts';
+import {isClassicScenario436} from './classic-start-436.ts';
 import { startingPawn } from './starting-pawns.ts';
 import { materializeStartingCandidate,previewStartingCandidate,previewStartingParty,validStartingParty,type StartingParty } from './starting-candidates.ts';
 import { isBackstories370 } from './core-backstory-draw-370.ts';
@@ -123,6 +124,7 @@ function survivalStart(world:World,commerce=false,party?:StartingParty):{landing
 export function createScenarioWorld(seed:number,size:number,id:ScenarioId=DEFAULT_SCENARIO,siteOptions?:SiteOptions,startingParty?:StartingParty,startingWorld?:StartingWorld,surface?:'snow-phased-v1'):World {
   if(surface!==undefined&&surface!=='snow-phased-v1')throw new Error('Surface inconnue.');
   if(!isScenarioId(id))throw new Error('Scénario inconnu.');
+  if(isClassicScenario436(id))throw new Error('Ce scénario exige un monde et un lieu de départ confirmés.');
   if(!Number.isInteger(seed)||seed<0||seed>0xffffffff)throw new Error('La graine doit être un entier de 0 à 4 294 967 295.');
   if(!validMapDimension(size)||size<SCENARIOS[id].minSize)throw new Error('Taille de carte incompatible avec ce scénario.');
   if(siteOptions!==undefined&&id!=='crashlanded')throw new Error('Ce scénario ne permet pas de choisir un site.');

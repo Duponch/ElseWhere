@@ -116,7 +116,7 @@ export function pictoArtwork(input:string):PictoArtwork|undefined {
   else if(/-blocks$/.test(id))id='blocks';else if(/-chunk$/.test(id))id='chunk';
   else if(/^shell-/.test(id)&&!/^shell-(emp|smoke|firefoam|antigrain)$/.test(id))id='shell';
   else if(/meal/.test(id))id='meal';else if(/longsword$/.test(id))id='longsword';else if(/spear$/.test(id))id='spear';else if(/mace$/.test(id))id='mace';
-  else id=id.match(/-(breach-axe|club|gladius|ikwa)$/)?.[1]??id;
+  else id=id.match(/-(breach-axe|club|gladius|ikwa|knife)$/)?.[1]??id;
  }
  if(/^(resource|crop)-/.test(id))id=id.replace(/^(resource|crop)-/,'plant:');
  const remove=id.endsWith('-remove');if(remove)id=id.slice(0,-7);

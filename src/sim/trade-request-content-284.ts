@@ -35,7 +35,7 @@ export interface TradeRequestRecipe284 {
  readonly outputUnits:number;
  /** One present non-fogged map Thing per native quota; not its full quantity. */
  readonly ingredientGroups:readonly (readonly ItemId[])[];
- readonly research:readonly Exclude<keyof ResearchState,'points'|'project'>[];
+ readonly research:readonly Exclude<keyof ResearchState,'points'|'project'|'richExplorerGrant436'>[];
 }
 export interface TradeRequestContent284 {
  readonly family:TradeRequestFamily284;

@@ -14,6 +14,7 @@ import {removeFilth} from './filth.ts';
 import {setMaterialForbidden256} from './material-permission-256.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
 import {refreshStock} from './materials.ts';
+import {CLASSIC_STARTS_436,type ClassicScenario436} from './classic-start-436.ts';
 import type {CoreStartingArrivalPending256} from './starting-pod-state-256.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
 import type {World,Cell,MaterialPile} from './types.ts';
@@ -31,11 +32,12 @@ const inside=(r:StartingScatterRectangle256,c:Readonly<Cell>)=>c.x>=r.minX&&c.x<
 /** Actual five ScenParts in XML order, on the same875 stream AFTER pods.
  * No state reset per embedded scatterer: their SeedPart is not pushed by the
  * ScenPart caller. Failure discards this unpublished creation candidate. */
-export function applyCoreStartingScatter256(world:World,arrival:CoreStartingArrivalPending256,start850:number,layoutRects:readonly StartingScatterRectangle256[],random:WorldGenerationRandom){
- if(world.startingArrival!==arrival||!isSchema256Or257(world.schemaVersion)||world.tick!==0||world.site?.revision!==3||world.pawns.length||world.jobs.length||!Number.isInteger(start850)||start850<0||start850>=world.tiles.length||!Array.isArray(layoutRects)||layoutRects.some(r=>![r.minX,r.maxX,r.minZ,r.maxZ].every(Number.isInteger)||r.minX>r.maxX||r.minZ>r.maxZ))throw Error('Missing actual875 scatter frontier');
- claimCoreStartingScatterFrontier256(arrival,random);
+export function applyCoreStartingScatter256(world:World,arrival:CoreStartingArrivalPending256|undefined,start850:number,layoutRects:readonly StartingScatterRectangle256[],random:WorldGenerationRandom,classic?:ClassicScenario436){
+ if(world.startingArrival!==arrival||(!arrival)!==(classic==='lost-tribe')||!isSchema256Or257(world.schemaVersion)||world.tick!==0||world.site?.revision!==3||!classic&&world.pawns.length||world.jobs.length||!Number.isInteger(start850)||start850<0||start850>=world.tiles.length||!Array.isArray(layoutRects)||layoutRects.some(r=>![r.minX,r.maxX,r.minZ,r.maxZ].every(Number.isInteger)||r.minX>r.maxX||r.minZ>r.maxZ))throw Error('Missing actual875 scatter frontier');
+ if(arrival)claimCoreStartingScatterFrontier256(arrival,random);
  const width=world.width,height=world.height,start={x:start850%width,z:Math.floor(start850/width)},roofs=roofCells(world),report:{item:string;requested:number;placed:number}[]=[];
- for(const spec of world.gameProfile?.tutorial347?[...SCATTER,TUTORIAL_SCATTER_347]:SCATTER){
+ const specs=classic?CLASSIC_STARTS_436[classic].scatter.map(([item,count])=>({item,count,near:true,roof:true} as const)):world.gameProfile?.tutorial347?[...SCATTER,TUTORIAL_SCATTER_347]:SCATTER;
+ for(const spec of specs){
   const building=spec.item==='ship-chunk',definition=building?undefined:ITEM_DEFINITIONS[spec.item],counts=divideStartingScatterCount256(spec.count,building?1:definition!.stackLimit,spec.item==='survival-meal',random),used:Cell[]=[];
   let cluster=-1,left=0,placed=0;
   // Steel/Wood/Meal stacks do not alter regions. A ShipChunk does, so its
