@@ -38,7 +38,8 @@ test('Core component bill needs 12 steel, Crafting 8, Fabrication research and a
   const {world,station}=prepared(),pawn=world.pawns[0]!;
   expect(PRODUCTION_RECIPES['make-component']).toMatchObject({station:'fabrication-bench',units:12,workTicks:500,outputUnits:1});
   expect(stationRecipes(station)).toEqual([
-    'make-component','make-advanced-component','make-recon-helmet','make-recon-armor',
+    'make-component','make-advanced-component','make-charge-rifle','make-charge-lance',
+    'make-recon-helmet','make-recon-armor','make-marine-helmet','make-marine-armor',
     'make-bionic-leg','make-bionic-eye','make-bionic-heart','make-bionic-arm','make-bionic-spine',
     'make-bionic-stomach','make-bionic-ear','make-bionic-tongue','make-bionic-jaw',
   ]);
