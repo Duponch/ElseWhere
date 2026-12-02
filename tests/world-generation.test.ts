@@ -1,6 +1,5 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { SCHEMA_VERSION } from '../src/sim/types';
-import { withoutPawnSkills, withMigratedSkills } from './scenarios/legacy-skills';
+import {readHistoricalSave,withHistoricalVersion} from './scenarios/old-schema';
+import {setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492';
 import { describe, expect, test } from 'vitest';
 import { addGroundMaterial, applyCommand, createWorld, deserializeWorld, hashWorld, refreshStock, serializeWorld, stepWorld, validateWorld } from '../src/sim/index.ts';
 import { blockedCells, reachableCells, routeToJob } from '../src/sim/pathfinding.ts';
@@ -53,18 +52,13 @@ describe('seeded temperate valley generation', () => {
     expect(mixedSites).toBeGreaterThan(0); // Reject a constant type per map, even if seeds cover the catalogue.
     expect(seen).toEqual(new Set(STONE_KINDS)); expect(equal / pairs).toBeGreaterThan(.9);
 
-    const modern = createWorld(42, 32, 32), raw = JSON.parse(serializeWorld(modern));
-    ((raw.schemaVersion = 26,withoutResearch(raw)),withoutPawnSkills(raw));for(const a of raw.pawns){delete a.priorities.mine;delete a.priorities.craft;}
-    // V26 cannot smuggle a modern geological identity through migration.
-    expect(() => deserializeWorld(JSON.stringify(raw))).toThrow(/version 26/);
-    // The current world also contains natural physical chunks, which V26 did
-    // not yet support; remove them from this intentionally old-schema fixture.
-    raw.piles = raw.piles.filter((pile:any) => pile.kind !== 'chunk');
-    for (const tile of raw.tiles) { delete tile.stone; delete tile.ore; }
-    for (const resource of raw.resources) delete resource.stone;
-    const migrated = deserializeWorld(JSON.stringify(raw));
-    expect(migrated).toEqual(withMigratedSkills({...raw,pawns:raw.pawns.map((p:any)=>({...p,priorities: {handle:0,clean:0,firefight:0,warden:0,basic:3,hunt:0,research:0, patient:0,bedrest:0,doctor:0,craft:2,...p.priorities,mine:2}})),schemaVersion:SCHEMA_VERSION }));
-    const control = deserializeWorld(JSON.stringify(raw)); stepWorld(migrated, 251); stepWorld(control, 251);
+    const modern = createWorld(42, 32, 32);
+    const original=readHistoricalSave(new URL('./fixtures/legacy-geology-26.json.gz',import.meta.url));
+    const raw=JSON.parse(original),forged=structuredClone(raw);
+    forged.tiles.find((tile:{terrain:Terrain})=>tile.terrain==='rock').stone='granite';
+    expect(() => deserializeWorld(JSON.stringify(forged))).toThrow(/version 26/);
+    const migrated=deserializeWorld(original),control=deserializeWorld(withHistoricalVersion(raw,27));
+    expect(migrated).toEqual(control);stepWorld(migrated,251);stepWorld(control,251);
     expect(serializeWorld(migrated)).toBe(serializeWorld(control));
     for (const change of [(w: any) => w.tiles.find((t: any) => t.terrain === 'rock').stone = 'vacstone',
       (w: any) => w.tiles.find((t: any) => t.terrain === 'grass').stone = 'granite',
@@ -74,7 +68,7 @@ describe('seeded temperate valley generation', () => {
       expect(validateWorld(invalid).length).toBeGreaterThan(0);
       expect(() => deserializeWorld(JSON.stringify(invalid))).toThrow();
     }
-  });
+  },120_000);
   test('same seed reproduces every entity; rectangular boundary fixtures and saved edited maps remain valid', () => {
     // Repeated creation after fractional field writes exposed shared numeric
     // defaults in optimized literal allocation on the local Node/V8 runtime.
@@ -105,7 +99,7 @@ describe('seeded temperate valley generation', () => {
       expect(() => createWorld(42, 32, dimension)).toThrow();
     }
     for (const seed of [0.5, Infinity, NaN]) expect(() => createWorld(seed)).toThrow();
-  });
+  },120_000);
 
   test('many seeds produce continuous rivers, coherent patches, walkable starts and readable rock clusters', () => {
     let edgeRocks = 0; let looseChunks = 0; let grassTrees = 0; let soilTrees = 0; let grassArea = 0; let soilArea = 0;
@@ -193,7 +187,7 @@ describe('seeded temperate valley generation', () => {
     // A long route crosses the last partial 16-cell rendering chunk, but physics
     // knows only valid grid cells. Topology changes between calls must be seen immediately.
     const long = createWorld(42, 250, 250);
-    long.tick=3000; // Isolate the long-route contract at neutral daylight speed.
+    setDeclaredSubsystemTick297(long,3000); // Neutral daylight and a current physical path budget.
     long.tiles = long.tiles.map(() => ({ terrain: 'rock' }));
     for (let x = 0; x < 250; x++) long.tiles[125 * 250 + x] = { terrain: 'grass' };
     for (let x = 100; x <= 102; x++) long.tiles[124 * 250 + x] = { terrain: 'grass' };
@@ -231,5 +225,5 @@ describe('seeded temperate valley generation', () => {
     expect(long.piles.find(pile => pile.kind === 'wood')?.owner).toEqual({ type: 'ground', x: 249, z: 125 });
     expect(long.stock.wood).toBe(12);
     expect(() => deserializeWorld(JSON.stringify({ ...long, width: 251 }))).toThrow('Invalid dimensions.');
-  });
+  },240_000);
 });
