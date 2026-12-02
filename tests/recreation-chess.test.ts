@@ -11,13 +11,16 @@ import { pawnBody } from '../src/sim/health-rules';
 import { queryPawnStatus } from '../src/sim/diagnostics';
 import { addGroundMaterial, refreshStock } from '../src/sim/materials';
 import { COMPLEX_FURNITURE_RESEARCH_COST } from '../src/sim/research';
-import { withoutFutureHelmetPolicy } from './scenarios/legacy-skills';
+import { asOldSchema,readHistoricalSave } from './scenarios/old-schema';
+import { initializeDeclaredFixtureTick297 } from './scenarios/initial-core-clock-v492';
+import { createDeteriorationState } from '../src/sim/deterioration-content';
 
 const game = () => {
   const w=createWorld(122,32,32);
   w.research={project:null,points:0,complexFurniture:{points:COMPLEX_FURNITURE_RESEARCH_COST,completedAt:0}};
   w.tiles=w.tiles.map(()=>({terrain:'grass'}));w.resources=[];w.piles=[];w.jobs=[];w.structures=[];
-  w.tick=2000;
+  initializeDeclaredFixtureTick297(w,2000);
+  w.deterioration=createDeteriorationState(w.seed,w.tick);
   w.pawns=w.pawns.slice(0,2);
   for(const [index,p] of w.pawns.entries()) {
     p.x=12+index;p.z=15;p.path=[];p.state='idle';p.hunger=100;p.rest=100;
@@ -89,19 +92,13 @@ test('seat destruction releases chess before a save and V121 migration adds no r
   expect(player.recreation.task).toBeNull();expect(validateWorld(w)).toEqual([]);
   expect(deserializeWorld(serializeWorld(w))).toEqual(w);
 
-  const old=JSON.parse(serializeWorld(w));old.schemaVersion=121;
-  delete old.breakdown;
-  delete old.fluIncidents;
-  withoutFutureHelmetPolicy(old);
-  for(const policy of old.apparelPolicies??[])policy.allowedItems=policy.allowedItems.filter((item:string)=>item!=='recon-helmet');
-  for(const p of old.pawns){delete p.recreation.tolerance.television;delete p.recreation.bored.television;delete p.recreation.tolerance.cerebral;delete p.recreation.bored.cerebral;delete p.recreation.tolerance.social;delete p.recreation.bored.social;p.recreation.task=null;p.state='idle';p.path=[];p.moveCooldown=0;delete p.motion;delete p.transitExit;}
-  for(const p of old.pawns)delete p.age;
-  for(const departure of old.visitors?.departed??[])delete departure.pawn.age;
-  old.structures=old.structures.filter((s:{kind:string})=>s.kind!=='chess-table');
-  expect(()=>deserializeWorld(JSON.stringify({...old,structures:w.structures}))).toThrow(/version 121/i);
+  const archived=readHistoricalSave(new URL('./fixtures/legacy-save-schema121.json.gz',import.meta.url));
+  const old=JSON.parse(asOldSchema(archived,121));
   const migrated=deserializeWorld(JSON.stringify(old));
   expect(migrated.schemaVersion).toBe(w.schemaVersion);
   expect(migrated.pawns.every(p=>p.recreation.tolerance.cerebral===0&&p.recreation.bored.cerebral===false&&p.recreation.tolerance.social===0&&p.recreation.bored.social===false&&p.recreation.task===null)).toBe(true);
+  old.structures.push({id:old.nextId++,kind:'chess-table',x:0,z:0,orientation:0,footprint:'standard',material:'wood',quality:'normal'});
+  expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/version 121/i);
 });
 
 test('chess needs manipulation, stops on loss of both hands, and reports the real activity',()=>{
