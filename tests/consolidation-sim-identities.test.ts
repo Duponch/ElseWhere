@@ -5,9 +5,10 @@ import { removeIdentity } from '../src/sim/collection-remove.ts';
 import { jobDuration } from '../src/sim/farming.ts';
 import { deserializeWorld, serializeWorld, validateWorld } from '../src/sim/serialization.ts';
 import { deconstructionCamp } from './scenarios/deconstruction.ts';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492.ts';
 
 function finishing(nextId:number) {
-  const w = deconstructionCamp();w.tick=2000;const p=w.pawns[0]!;p.x=15;p.z=16;
+  const w = deconstructionCamp();setDeclaredSubsystemTick297(w,2000);const p=w.pawns[0]!;p.x=15;p.z=16;
   expect(applyCommand(w,{type:'designate',kind:'stool',x:16,z:16}).ok).toBe(true);
   const job=w.jobs[0]!;job.construction='frame';addMaterial(w,'wood',25,{type:'job',jobId:job.id},'wood');
   job.progress=jobDuration(w,job)-1;
