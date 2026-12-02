@@ -33,4 +33,4 @@ test('V394 played public artifact retains its literal owner graph and resumes th
  expect(world.piles.find(p=>p.id===28063)).toMatchObject({owner:{type:'ground',x:139,z:149}});
  expect(world.apparelPolicies!.find(p=>p.id===4)!.allowedItems).toContain('muffalo-wool-tuque');
  expect(deserializeWorld(serializeWorld(world))).toEqual(world);
-},120_000);
+},240_000);

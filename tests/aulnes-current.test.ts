@@ -24,6 +24,9 @@ let stored:string,raw:string,source:World,current:World;
 beforeAll(async()=>{
   stored=readFileSync(historicalPath,'utf8');raw=await decodeStoredSave(stored);
   source=deserializeWorld(raw);
+},360_000);
+
+beforeAll(async()=>{
   // The original preparer is deliberately pinned to schema 218. Its public
   // continuation has 1500 ordinary ticks and is itself an immutable fixture.
   const integrated=await decodeStoredSave(readFileSync(integratedPath,'utf8'));
@@ -64,14 +67,16 @@ test('the integrated reference exposes the declared compatible coverage and stri
   const encoded=new SnapshotEncoder().encode(current,0,0),adopted=new SnapshotDecoder().adopt(structuredClone(encoded));
   expect(adopted.status).toBe('applied');
   if(adopted.status==='applied')expect(adopted.world).toEqual(registeredMapPresentation(current));
-  expect(serializeWorld(deserializeWorld(serializeWorld(current)))).toBe(serializeWorld(current));
+  const checkpoint=serializeWorld(current);
+  expect(serializeWorld(deserializeWorld(checkpoint))).toBe(checkpoint);
 });
 
 test('the compressed checkpoint resumes an ordinary tick exactly and leaves its source untouched',async()=>{
   const sourceBefore=serializeWorld(source),checkpoint=serializeWorld(current);
   const storedCurrent=await encodeStoredSave(checkpoint);
-  expect(await decodeStoredSave(storedCurrent)).toBe(checkpoint);
-  const resumed=deserializeWorld(await decodeStoredSave(storedCurrent)),uninterrupted=structuredClone(current);
+  const decoded=await decodeStoredSave(storedCurrent);
+  expect(decoded).toBe(checkpoint);
+  const resumed=deserializeWorld(decoded),uninterrupted=structuredClone(current);
   expect(serializeWorld(resumed)).toBe(checkpoint);
   stepWorld(resumed);stepWorld(uninterrupted);
   expect(resumed.tick).toBe(current.tick+1);expect(validateWorld(resumed)).toEqual([]);
@@ -94,5 +99,6 @@ test('the public current pointer resolves to a separate current payload while V2
   const published=deserializeWorld(publicRaw);expect(published.schemaVersion).toBe(SCHEMA_VERSION);
   expect(published.tick).toBe(entry!.tick);
   expect(Object.entries(auditCoverage(published)).filter(([,available])=>!available)).toEqual([]);
-  expect(serializeWorld(deserializeWorld(serializeWorld(published)))).toBe(serializeWorld(published));
+  const checkpoint=serializeWorld(published);
+  expect(serializeWorld(deserializeWorld(checkpoint))).toBe(checkpoint);
 },180_000);

@@ -1,15 +1,18 @@
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {decodeStoredSave} from '../src/ui/save-storage-codec.ts';
-import {expect,test} from 'vitest';
+import {beforeAll,expect,test} from 'vitest';
 import {loadAulnesV381,prepareAulnesTuquesNext,aulnesNextWool,AULNES_NEXT_START} from '../scripts/aulnes-tuques-next.ts';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {refreshStock} from '../src/sim/materials.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
 
-test('Aulnes V381 derivative adds only a finite wool bill, preserving Ada, inherited goods and permissions',async()=>{
-  const {world:source}=await loadAulnesV381(),before=serializeWorld(source),{world,preparation:p}=prepareAulnesTuquesNext(source);
+let baseline:Awaited<ReturnType<typeof loadAulnesV381>>['world'];
+beforeAll(async()=>{baseline=(await loadAulnesV381()).world;},240_000);
+
+test('Aulnes V381 derivative adds only a finite wool bill, preserving Ada, inherited goods and permissions',()=>{
+  const source=baseline,before=serializeWorld(source),{world,preparation:p}=prepareAulnesTuquesNext(source);
   expect(world.tick).toBe(AULNES_NEXT_START);expect(p.freeWool).toBeGreaterThanOrEqual(40);
   expect(world.nextId).toBe(source.nextId+1);expect(serializeWorld(source)).toBe(before);
   expect(world.pawns.map(p=>p.id)).toEqual(source.pawns.map(p=>p.id));
@@ -25,8 +28,8 @@ test('Aulnes V381 derivative adds only a finite wool bill, preserving Ada, inher
   expect(()=>prepareAulnesTuquesNext(world)).toThrow(/single-use/);
 },240000);
 
-test('Aulnes derivative refuses insufficient unreserved wool atomically rather than taking Ada cargo or foreign stock',async()=>{
-  const {world:source}=await loadAulnesV381();
+test('Aulnes derivative refuses insufficient unreserved wool atomically rather than taking Ada cargo or foreign stock',()=>{
+  const source=structuredClone(baseline);
   // Explicit adversarial preparation: remove only FREE ground units; preserve
   // Ada's placed/held/source reservations and every foreign inventory.
   for(const free of aulnesNextWool(source)){
@@ -51,5 +54,6 @@ test('V386 published Aulnes preserves its literal played state and both historic
   expect(manifest.saves.find((e:{release:string})=>e.release==='v386')).toMatchObject({tick:10373,sha256:sha});
   expect(manifest.saves.find((e:{id:string})=>e.id==='aulnes-integrated-v381')).toMatchObject({release:'v381',sha256:'c95c7b6e99a21f521f8fe533a8b4664e758e6dd20fcdeeebf2da3f88531cced8'});
   expect(manifest.saves.find((e:{id:string})=>e.id==='aulnes-integrated-v284')).toMatchObject({release:'v284'});
-  expect(serializeWorld(deserializeWorld(serializeWorld(world)))).toBe(serializeWorld(world));
-},180000);
+  const checkpoint=serializeWorld(world);
+  expect(serializeWorld(deserializeWorld(checkpoint))).toBe(checkpoint);
+},240_000);

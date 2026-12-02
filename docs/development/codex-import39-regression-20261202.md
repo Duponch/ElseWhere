@@ -6,7 +6,7 @@ Les six premiers groupes ont terminé 168 fichiers et exécuté 1 262 tests, don
 
 Les 19 cas ont repassé leurs contrôles ciblés. Ils relèvent des fixtures et des oracles. Les gardes du produit continuent à valider le schéma historique avant chaque migration et à refuser des objets ou des champs hors de leur domaine.
 
-Le septième groupe relève 14 échecs de cas et un délai de préparation dépassé qui empêche cinq cas de s’exécuter. Le huitième relève 12 échecs et le neuvième en relève huit. Les neuf groupes représentent 252 fichiers et 1 976 cas. Des 53 cas initialement en échec, 47 sont vérifiés en reprise ciblée. Le trait Douillet, relevé pendant le rejeu hors groupes, passe aussi. Les reprises longues concernent le deuil, Les Aulnes et une double migration des Forges.
+Le septième groupe relève 14 échecs de cas et un délai de préparation dépassé qui empêche cinq cas de s’exécuter. Le huitième relève 12 échecs et le neuvième en relève huit. Les neuf groupes représentent 252 fichiers et 1 976 cas. Des 53 cas initialement en échec, 52 sont vérifiés en reprise ciblée. Le trait Douillet, relevé pendant le rejeu hors groupes, passe aussi. Le deuil et Les Aulnes passent leurs 19 contrôles, dont les cinq bloqués à la préparation. Il reste à rejouer la double migration des Forges.
 
 ## Fixtures et catalogues historiques de vêtements
 
@@ -107,6 +107,8 @@ Le tir réel sur le mur en bois est vérifié sur l’événement acoustique de 
 - `audio-coverage-v175` · real projectile arrivals sound once by physical effect
 
 Le `beforeAll` de `aulnes-current` a atteint 360 s en chargeant deux lignées complètes avec validation de chaque étape. Chaque lignée a désormais son propre chargement. La référence V381 est chargée une seule fois dans `aulnes-next`, puis clonée pour le cas destructif. Les tests V386 et V394 ont atteint respectivement 191,8 s et 188,1 s. Ils utilisent l’enveloppe de 240 s prévue pour les autres contrôles de ces lignées. Les points de reprise produits par la compression et la sérialisation sont réutilisés pour les comparaisons exactes.
+
+Les trois suites des Aulnes passent leurs dix cas. La suite V381/V386 passe de 610,1 à 421,0 s après la suppression du second chargement de V381.
 
 - `aulnes-current` · délai de préparation dépassé avant les cinq cas
 - `aulnes-next` · V386 published Aulnes preserves its literal played state and both historical archives
