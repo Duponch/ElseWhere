@@ -7,15 +7,18 @@ import {scytherCamp} from './scenarios/scyther-v213.ts';
 import {createMechaMedicalRecord,commitMechanoidImpact} from '../src/sim/mechanoid-health.ts';
 import {addResolvedInjury} from '../src/sim/injury-state.ts';
 import {advanceMechanoidCorpses} from '../src/sim/mechanoid-corpse.ts';
-import {prepareGroupScenario} from '../src/sim/group-scenario.ts';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
+import {commercialCamp} from './helpers/commercial-v193.ts';
+import {actualPlanetGroupRuntime,actualPlanetOrigin,onlyPlanetGroup} from './helpers/planet-cache-registry-v217.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 import {mechanoidRangedProfile} from '../src/sim/mechanoid-ranged-profile.ts';
 import {createRaidUI} from '../src/ui/raids.ts';
 import {updateMechanoidInspector} from '../src/ui/mechanoid-inspection.ts';
 import {itemInformation} from '../src/ui/item-information.ts';
 import {tacticalAttackPolicy} from '../src/ui/order-menu.ts';
 import type {Mechanoid} from '../src/sim/mechanoid-state.ts';
+import type {LivingTargetKey} from '../src/sim/combat-target.ts';
 import type {World} from '../src/sim/types.ts';
-import {SCHEMA_VERSION} from '../src/sim/types.ts';
 
 function adopt(decoder:SnapshotDecoder,packet:SnapshotMessage):World {
   const result=decoder.adopt(packet);if(result.status!=='applied')throw Error(JSON.stringify(result));return result.world;
@@ -32,18 +35,18 @@ test('both new corpses use their original identity/body and reject mismatched an
     const good=structuredClone(encoder.encode(world,0,0,checkpoint)),bad=structuredClone(good);
     const pile=bad.kind==='checkpoint'?bad.world.piles.find(p=>p.id===actor.id)!:bad.piles!.upserted.find(p=>p.id===actor.id)!;
     pile.mechCorpse!.health.body='scyther';expect(decoder.adopt(bad).status).toBe('resync');expect(confirmed).toEqual(frozen);
-    expect(adopt(decoder,good)).toEqual(world);expect(deserializeWorld(serializeWorld(world))).toEqual(world);
+    expect(adopt(decoder,good)).toEqual(campaignPresentation(world));expect(deserializeWorld(serializeWorld(world))).toEqual(world);
     const info=itemInformation(corpse);expect(info.rows.some(r=>r.label==='Nutrition')).toBe(false);expect(info.rows.find(r=>r.label==='Points de vie')!.value).toBe('100 / 100');
     expect(tacticalAttackPolicy(world,new Set([actor.id]),world.pawns[0]!.id,false).options).toEqual([]);
   }
 });
 
 test('196 keeps Scyther legal but refuses ranged bodies, actors and own future corpse filters without adopting a revision',()=>{
-  const {world}=scytherCamp();if(world.raids?.mechanoid)delete world.raids.mechanoid.ranged;
-  (world as {schemaVersion:number}).schemaVersion=196;
+  const raw=readHistoricalSave(new URL('./fixtures/legacy-save-schema196-scyther.json.gz',import.meta.url)),world:World=JSON.parse(raw);
   // The codec validates historical196 before its number-only migration. The
   // transport below must still receive the original historical checkpoint.
-  expect(deserializeWorld(JSON.stringify(world))).toEqual({...world,schemaVersion:SCHEMA_VERSION});
+  expect(deserializeWorld(raw)).toEqual(numberOnlyWorld(JSON.parse(raw)));
+  expect(world.mechanoids?.[0]?.mechKind).toBe('scyther');
   const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder(),confirmed=adopt(decoder,structuredClone(encoder.encode(world,0,0))),frozen=structuredClone(confirmed),good=structuredClone(encoder.encode(world,0,0,true));
   for(const kind of ['lancer','pikeman'] as const){
     for(const corrupt of [
@@ -52,28 +55,33 @@ test('196 keeps Scyther legal but refuses ranged bodies, actors and own future c
       (packet:SnapshotMessage)=>{packet.world.stockpiles.push({id:packet.world.nextId++,x:3,z:3,priority:1,capacity:75,filters:{wood:false,food:false,'mech-corpse':true},items:{[`${kind}-corpse`]:false}});},
     ]){const bad=structuredClone(good);corrupt(bad);expect(decoder.adopt(bad).status).toBe('resync');expect(confirmed).toEqual(frozen);}
   }
-  expect(adopt(decoder,good)).toEqual(world);
+  expect(adopt(decoder,good)).toEqual(campaignPresentation(world));
 });
 
 test('historical cooldown cannot alias any collective member or item after its real physical departure',()=>{
-  const world=prepareGroupScenario();expect(applyCommand(world,{type:'planet-adopt'}).ok).toBe(true);
-  const foods=world.piles.filter(p=>p.item==='survival-meal');
-  expect(applyCommand(world,{type:'group-start',memberIds:world.pawns.slice(0,2).map(p=>p.id),destination:legacyPlanet(world).civilianTile,sources:[{pileId:foods[0]!.id,quantity:4}]}).ok).toBe(true);
-  for(let i=0;i<800&&!(world.group&&'members' in world.group);i++)stepWorld(world);
-  const group=world.group;if(!group||!('members' in group))throw Error('Real collective departure did not finish.');
+  const {world,foodId}=commercialCamp(),food=world.piles.find(p=>p.id===foodId)!;
+  if(food.owner.type!=='ground')throw Error('Missing ground provision');
+  const cell={x:food.owner.x,z:food.owner.z};
+  expect(applyCommand(world,{type:'area',action:'home',from:cell,to:cell})).toEqual({ok:true,affected:1});
+  expect(applyCommand(world,{type:'planet-adopt'}).ok).toBe(true);
+  const runtime=actualPlanetGroupRuntime(world);
+  expect(applyCommand(world,{type:'group-start',originMapId:actualPlanetOrigin(world),memberIds:world.pawns.slice(0,2).map(p=>p.id),destination:legacyPlanet(world).civilianTile,sources:[{pileId:foodId,quantity:4}]}).ok).toBe(true);
+  for(let i=0;i<800&&!('members' in onlyPlanetGroup(world).state);i++)stepWorld(world,1,undefined,runtime);
+  const group=onlyPlanetGroup(world).state;if(!('members' in group))throw Error('Real collective departure did not finish.');
   const core=world.tick*10,actor:Mechanoid={id:world.nextId++,mechKind:'lancer',x:1,z:1,state:'idle',heading:0,path:[],moveCooldown:0,planCooldown:0,
     ranged:{order:null,stance:{phase:'cooldown',targetKey:`pawn:${group.members[0]!.id}`,startedAtCore:core,lastAdvancedAtCore:core,remainingCore:162}}};
   world.mechanoids=[actor];expect(validateWorld(world)).toEqual([]);expect(deserializeWorld(serializeWorld(world))).toEqual(world);
   for(const checkpoint of [false,true]){
     const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder(),confirmed=adopt(decoder,structuredClone(encoder.encode(world,0,0))),frozen=structuredClone(confirmed),good=structuredClone(encoder.encode(world,0,0,checkpoint));
-    for(const owner of [...group.members,...group.items]){
-      const bad=structuredClone(good);bad.world.mechanoids![0]!.ranged!.stance!.targetKey=`mech:${owner.id}`;
-      const forged=structuredClone(world);forged.mechanoids![0]!.ranged!.stance!.targetKey=`mech:${owner.id}`;
+    const aliases=[...group.members.map<LivingTargetKey>(owner=>`mech:${owner.id}`),...group.items.flatMap<LivingTargetKey>(owner=>[`mech:${owner.id}`,`pawn:${owner.id}`])];
+    for(const targetKey of aliases){
+      const bad=structuredClone(good);bad.world.mechanoids![0]!.ranged!.stance!.targetKey=targetKey;
+      const forged=structuredClone(world);forged.mechanoids![0]!.ranged!.stance!.targetKey=targetKey;
       expect(validateWorld(forged)).toContain('Mechanical ranged history aliases another owner.');
       expect(()=>serializeWorld(forged)).toThrow('Mechanical ranged history aliases another owner.');
       expect(decoder.adopt(bad)).toMatchObject({status:'resync',reason:'Référence ou phase de tir mécanique invalide.'});expect(confirmed).toEqual(frozen);
     }
-    expect(adopt(decoder,good)).toEqual(world);
+    expect(adopt(decoder,good)).toEqual(campaignPresentation(world));
   }
 });
 
@@ -103,7 +111,7 @@ afterEach(()=>vi.unstubAllGlobals());
 test('inspector switches 32/30/20 actual rows, keeps literal target names and focusable reasons, and separates suspended Busy history',()=>{
   documentFixture();const root=new NodeFixture(),{world,actor}=scytherCamp();world.pawns[0]!.name='<img src=x> & Noé';
   // Only the presentation slots are supplied; update uses its real DOM logic.
-  const slots=['title','information','action','target','ranged','cannon','phase','focus','group','mass','parts'];
+  const slots=['title','information','action','target','ranged','cannon','phase','focus','group','mass','emp','firefoam','parts'];
   for(const slot of slots){const node=new NodeFixture(slot==='parts'?'tbody':'p');node.dataset[`mech${slot[0]!.toUpperCase()}${slot.slice(1)}`]='';root.append(node);}
   for(const id of ['consciousness','moving','manipulation','sight','hearing','bloodPumping','bloodFiltration']){const row=new NodeFixture('p');row.dataset.mechCapacity=id;row.append(new NodeFixture('strong'));root.append(row);}
   for(const [kind,count] of [['scyther',32],['lancer',30],['pikeman',20]] as const){

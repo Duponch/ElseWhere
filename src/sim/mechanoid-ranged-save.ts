@@ -8,6 +8,8 @@ import type { Mechanoid } from './mechanoid-state.ts';
 import type { MechanoidRangedState } from './mechanoid-ranged-state.ts';
 import type { World } from './types.ts';
 import { empMechanoidActive } from './emp-state.ts';
+import { registeredCampaign } from './world-map-context.ts';
+import type { PackedFurniture } from './furniture-rules.ts';
 
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const integer=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max;
@@ -45,6 +47,25 @@ function historicalTarget(w:World,key:string,id:number):boolean {
   return shipCasketMechanicalReferences277(w).some(m=>m.id===id)||!!w.mechanoids?.some(m=>m.id===id)||w.piles.some(p=>p.id===id&&p.mechCorpse!==undefined);
 }
 
+/** Local validation owns the active map clock. A retired target can still be
+ * a real member, animal or possession of an off-map group at that clock. */
+function historicalGroupThing(w:World,id:number):'pawn'|'animal'|'other'|undefined {
+  const projection=w.campaignMap?.revision===2?w.campaignMap:undefined;
+  const groups=projection??registeredCampaign(w).worldGroups;
+  if(!groups)return;
+  const packedHas=(packed:PackedFurniture)=>packed.building.id===id||packed.building.bills?.some(b=>b.id===id)||packed.building.shelf?.cells.includes(id);
+  for(const {state} of groups.groups){
+    if(!('members' in state))continue;
+    if(state.members.some(p=>p.id===id))return 'pawn';
+    if(state.animalOwners?.members.some(animal=>animal.id===id))return 'animal';
+    if(state.items.some(pile=>pile.id===id||pile.innerResource?.id===id)||state.packed?.some(packedHas))return 'other';
+  }
+  for(const loss of projection?.groupLosses??('losses' in groups?groups.losses:[])){
+    if(loss.pawn.id===id)return 'pawn';
+    if(loss.items.some(pile=>pile.id===id)||loss.packed?.some(packedHas))return 'other';
+  }
+}
+
 /** ids, when supplied, is the COMPLETE Thing namespace after collective owners. */
 export function validateMechanoidRanged(w:World,m:Mechanoid,version:number=w.schemaVersion,ids?:NumericMembershipLookup):string[] {
   const r=m.ranged;if(r===undefined)return [];
@@ -63,7 +84,10 @@ export function validateMechanoidRanged(w:World,m:Mechanoid,version:number=w.sch
     // and downing. A machine can target another machine during psychic rage.
     if(active&&(version<417&&key.startsWith('mech:')||!suspended&&(!current||!mechanoidEnemy(w,m,current)
       ||s?.phase==='warmup'&&!s.targetStartedDowned&&current.state==='downed')))errors.push('Mechanical ranged target is no longer an admissible enemy.');
-    if((!active||suspended)&&ids?.has(id)&&!historicalTarget(w,key,id))errors.push('Mechanical ranged history aliases another owner.');
+    if((!active||suspended)&&ids){
+      const owner=historicalGroupThing(w,id);
+      if(owner?owner!==key.slice(0,key.indexOf(':')):ids.has(id)&&!historicalTarget(w,key,id))errors.push('Mechanical ranged history aliases another owner.');
+    }
   }
   return errors;
 }
