@@ -71,7 +71,15 @@ Les exports de Yes de la première série ont le même contenu hors numéro de s
 
 Yes est plus rapide dans deux des quatre paires finales et Les Forges dans trois. Les fourchettes se recouvrent. La série finale ne montre aucun ralentissement médian, et les deux séries ne suffisent pas à établir un gain stable. La conversion finale de Yes demeure identique hors numéro. Le coût CPU de Yes sur le banc correspond à 33,5 macro-ticks par seconde. Le rythme ×6 demanderait 36 macro-ticks par seconde avant même la présentation.
 
-La mesure précède la correction de la validation des capsules historiques. Ce contrôle intervient sur un nouvel Atterrissage encore contenu dans ses capsules au moment de la sauvegarde. Les bancs du tableau chargent des colonies déjà en jeu.
+La série finale du tableau précède les corrections de régression. Le contrôle des capsules intervient sur un nouvel Atterrissage encore contenu dans ses capsules au moment de la sauvegarde. Les bancs chargent des colonies déjà en jeu.
+
+| Confirmation après les échéances de quête | Base | Lot | Différence des médianes | Médiane des différences appariées |
+| --- | ---: | ---: | ---: | ---: |
+| Yes | 30,500 ms [30,041–30,742] | 30,293 ms [29,651–30,598] | −0,68 % | −0,391 ms |
+| Les Forges | 34,349 ms [34,171–35,846] | 33,828 ms [33,015–34,742] | −1,52 % | −1,262 ms |
+| Import Yes | 14,439 s [14,438–14,439] | 14,464 s [14,426–14,501] | +0,17 % | +0,025 s |
+
+Trois des quatre paires sont plus rapides sur chaque monde dans cette série. L’écart d’import reste dans la dispersion des passages. L’export de Yes ne diffère de la base que par le numéro. Cette mesure précède le correctif de mise à feu des caissons. Cette transition n’est exécutée qu’à la destruction d’un caisson ou au terme de sa mèche. Le banc de confirmation atteint 33,0 macro-ticks par seconde sur Yes, sous le rythme de 36 du ×6.
 
 ## Sélection de régression
 

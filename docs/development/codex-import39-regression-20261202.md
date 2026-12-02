@@ -213,4 +213,32 @@ La sélection atteint 476 fichiers et 3 321 cas. Ces deux groupes ont 14 éche
 La rose du jeu de base ne produit aucune récolte et échappe au fléau. Le riz historique provient de `3d91fac3`. Le contrôle du tirage de coupe démarre au vrai travail sur la plante. L’oracle V224 compare les quatre lots qu’il connaît et contrôle le lot de houblon dans le catalogue courant. Pour chaque lot, le volume englobant est recalculé avec la géométrie effectivement affichée. Le schéma 278 hérite bien des horloges de suspension. Le rejet d’un numéro en dehors de la plage s’exerce désormais au premier schéma futur.
 
 Les six cas de dépouilles et les sept cas du groupe 17 passent leurs rejeux ciblés. Ces corrections portent sur les tests. La qualification de la fermeture du nouveau site de secours a aussi révélé deux défauts du produit. Le portrait associait parfois une tête et un genre différents. Le registre du monde refusait les possessions et l’absence de carte d’origine du personnage. Le producteur crée le portrait à partir du genre tiré. La fermeture utilise les réceptions existantes pour transférer la personne et ses biens. Le test d’échéance et son export exact passent.
+
+La continuation des Éclaircies passe après le relèvement du délai. Les huit contrôles préparés du Camp 736 attendent encore leur rejeu. Le contrôle géographique utilisant le même témoin passe. La préparation des huit contrôles a pris 390,6 s et dispose de 540 s. Les autres suites qui lisaient directement le chemin local du témoin de caravane 2905 passent aussi par le lecteur commun. Les deux originaux gardent leurs empreintes.
+
+## Groupe 18
+
+Le premier passage atteint 504 fichiers et 3 530 cas. Le groupe de 28 fichiers relève 17 échecs. Les préparations des tests corrigent les horloges déclarées, les frontières d’ingestion hors carte et les champs attendus dans les schémas déjà supportés. Les archives 23, 208 et 271 sont émises respectivement par `a0a85c2a`, `b8c1ddf6` et `7f020b0c`. Le mouvement après relecture reste comparé intégralement. La publication adopte la projection normale de la carte. Les Forges exige 625,8 s pour le double parcours de migration du schéma 270. Les Aulnes et les Éclaircies passent au premier passage.
+
+- `cryptosleep-migration-v447` · Les Forges: strict270 advances by number only, without casket, clinical anchor, memory offset or research
+- `cryptosleep-mapremoved-v447` · strict271 continues the same original casket and contained tree into272 by number only, through save and public transport
+- `cryptosleep-mapremoved-v447` · retained player-holder provenance, marker, namespace and closed schema reject forged records without manufacturing lost owners
+- `cryptosleep-service-v447` · a carried patient naturally recovering during500Core closing remains the same claimed local original until admission
+- `cryptosleep-service-v447` · contact helpers and task envelopes reject paused credit, skipped intervals, future schema and unsupported mixed phases
+- `cryptosleep-removal-v447` · low HP retains one persistent140–150Core wick while occupied and its expiry uses the same destructive lane
+- `cryptosleep-removal-v447` · real registered campaign Vanish preserves the same destroyed WorldPawn identity, destroys possessions exactly and reloads without inventing a corpse
+- `cryptosleep-owner-v447` · held owner keeps the original bed, personal gear and packed inventory; registration preserves every identity
+- `cryptosleep-owner-v447` · building header admits only the paid fixed definition and rejects future fields before reading accessors
+- `cryptosleep-owner-v447` · registrar reuses the actual captured namespace without reading geographic resources and still refuses their identity collisions
+- `cryptosleep-ingestion-v447` · off-map ration ingestion after resume consumes its real item/mass once without a future clinical birth
+- `cryptosleep-ingestion-v447` · prospective foraged fruit ingestion after resume debits actual inventory and keeps its meal memory on civil time
+- `deconstruction` · construction precedes demolition; forced and queued removals preserve footprints, interruption semantics, refunds and exact replay
+- `deconstruction` · object reservations coordinate beds, seats, recreation and fuel; removal cleans ownership and table references while preserving held food
+- `deconstruction` · rectangle deduplicates multi-cell furniture, cancellation preserves it, and V23 migration rejects corrupted or disguised removal state
+- `death-thoughts-save-v274` · schema208 migration is neutral and invents no perceived death or corpse exposure
+- `death-thoughts-save-v274` · raw shapes reject missing, extra, nonfinite, sparse and future-schema death memory fields
+
+Les rejeux ciblés ont vérifié 14 des 17 cas. Pour le patient qui reprend conscience pendant le transport, le caisson est posé à son emplacement final avant la première validation. Le colon voisin garde ainsi exactement le même trajet après relecture. Le délai des Forges, le test long de disparition du caisson et le contrôle de provenance du caisson hors carte doivent encore être rejoués.
+
+Le rejeu joué des mèches a révélé un défaut du produit partagé par les caissons ordinaires et spatiaux. Leur validation de sauvegarde refuse à juste titre une mèche arrivée à échéance. Le tour physique qui retire le caisson peut vérifier le propriétaire à son dernier tick admissible, puis déclencher la détonation au tick exact. Les deux tests jouent tous les ticks jusqu’à cet instant. Le caisson ordinaire est aussi sauvegardé et rechargé à la dernière étape avant l’explosion. Les tests de la mise à feu et le typage passent.
 - `animal-training-save-v459` · future283 cannot enter a RAW world or either fresh public reader
