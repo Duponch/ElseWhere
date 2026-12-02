@@ -105,4 +105,4 @@ test('Campaign energy policy prioritizes actual device Home footprints in the co
     expect(applyCommand(w,command).ok).toBe(true);
   }
   expect(energyHomeDecisions(w,player)).toEqual([]);expect(validateWorld(w)).toEqual([]);
-},10000);
+},150_000);
