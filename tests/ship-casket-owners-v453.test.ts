@@ -12,8 +12,10 @@ import {mechanoidDefinition} from '../src/sim/mechanoid-definition.ts';
 import {createMechaMedicalRecord} from '../src/sim/mechanoid-health.ts';
 import {actualMechanicalBirthFaction259} from '../src/sim/mechanoid-world-faction-259.ts';
 import {startTravel} from '../src/sim/movement.ts';
+import {travelEnd} from '../src/sim/travel-timing.ts';
 import {syncShipCasketPassenger277,shipCasketCarrierOf277} from '../src/sim/ship-casket-carry-277.ts';
 import {controlledInjury} from './scenarios/health.ts';
+import {asOldSchema} from './scenarios/old-schema.ts';
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
 import {validShootingShape} from '../src/sim/shooting-save.ts';
 import {validAnimalClinicalOwner256} from '../src/sim/animal-clinical-age-v256.ts';
@@ -65,7 +67,9 @@ test('one original holder rejects duplicate actors/local markers and old/future 
  expect(registerShipCasketThingIds277(w,ids)).toEqual([]);expect(reads).toBe(0);Object.defineProperty(w,'resources',{configurable:true,enumerable:true,writable:true,value:resources});
  expect(ids.has(p.id)).toBe(true);w.pawns.push(p);expect(validateShipCasketOwners277(w).length).toBeGreaterThan(0);w.pawns=[];
  const text=serializeWorld(w);expect(serializeWorld(deserializeWorld(text))).toBe(text);const packet=new SnapshotEncoder().encode(w,0,0,true),decoder=new SnapshotDecoder();expect(decoder.adopt(structuredClone(packet)).status).toBe('applied');
- for(const version of [276,278])expect(validShipCasketHistoricalTransport277(w,version)).toBe(false);
+ expect(validShipCasketHistoricalTransport277(w,276)).toBe(false);
+ expect(validShipCasketHistoricalTransport277(w,278)).toBe(true);
+ expect(validShipCasketHistoricalTransport277(w,w.schemaVersion+1)).toBe(false);
  const bad=structuredClone(packet);if(bad.kind!=='checkpoint')throw Error('Checkpoint required');bad.world.pawns.push(structuredClone(p));expect(new SnapshotDecoder().adopt(bad).status).toBe('resync');
 });
 
@@ -82,14 +86,20 @@ test.each(['lancer','pikeman']as const)('%s keeps a real human carrier edge thro
  controlledInjury(w,actor,'left-leg',1000);expect(startTravel(w,actor,{x:actor.x+1,z:actor.z})).toBe(true);
  actor.path=Array.from({length:15-actor.x},(_,i)=>({x:actor.x+i+1,z:actor.z}));actor.state='moving';actor.shipCasketTask277={casketId:casket.id,action:'carry',phase:'carry',patient:{kind:'mechanical',id:mech.id},progressCore:0,lastWorkedAt:w.tick};
  syncShipCasketPassenger277(w,actor);expect(shipCasketCarrierOf277(w,{kind:'mechanical',id:mech.id})).toBe(actor);const expected=structuredClone(actor.motion!);delete expected.snowEntryPending;expect(mech.motion).toEqual(expected);expect(mech.motion).not.toBe(actor.motion);
- const speed=mech.motion!.speedFactor!;expect(speed).toBeGreaterThan(2.5/4.6);expect(speed).toBeLessThan(1);expect(validMechanoidShape(mech,277,w.tick)).toBe(true);
- expect(validMechanoidShape(mech,276,w.tick)).toBe(kind==='lancer');
+ const speed=mech.motion!.speedFactor!;expect(speed).toBeGreaterThan(2.5/4.6);expect(speed).toBeLessThan(1);
+ expect(validMechanoidShape(mech,w.schemaVersion,w.tick,undefined,w.tick*10)).toBe(true);
+ expect(validMechanoidShape(mech,277,w.tick)).toBe(false);
+ const {coreMove297:_core,coreMoveWalk297:_walk,...legacyMotion}=mech.motion!;
+ legacyMotion.end=travelEnd(legacyMotion);
+ const legacy={...mech,motion:legacyMotion,moveCooldown:legacyMotion.end-w.tick};
+ expect(validMechanoidShape(legacy,277,w.tick)).toBe(true);
+ expect(validMechanoidShape(legacy,276,w.tick)).toBe(kind==='lancer');
  if(kind==='pikeman'){
-  expect(speed).toBeGreaterThan(mechanoidDefinition(kind).moveSpeed/4.6);expect(validMechanoidShape(mech,278,w.tick)).toBe(false);
-  expect(validMechanoidShape({...mech,state:'moving',path:[{x:mech.x+1,z:mech.z}]},277,w.tick)).toBe(false);
+  expect(speed).toBeGreaterThan(mechanoidDefinition(kind).moveSpeed/4.6);expect(validMechanoidShape(legacy,278,w.tick)).toBe(true);
+  expect(validMechanoidShape({...legacy,state:'moving',path:[{x:legacy.x+1,z:legacy.z}]},277,w.tick)).toBe(false);
  }
  expect(validateWorld(w)).toEqual([]);const text=serializeWorld(w);expect(serializeWorld(deserializeWorld(text))).toBe(text);
- for(const schemaVersion of [276,278])expect(()=>deserializeWorld(JSON.stringify({...w,schemaVersion}))).toThrow();
+ for(const schemaVersion of [276,278])expect(()=>deserializeWorld(asOldSchema(text,schemaVersion))).toThrow();
  const packet=new SnapshotEncoder().encode(w,0,0,true);expect(new SnapshotDecoder().adopt(structuredClone(packet)).status).toBe('applied');
  const edge=structuredClone(mech.motion);expect(applyCommand(w,{type:'clear-orders',pawnId:actor.id}).ok).toBe(true);expect(actor.shipCasketTask277).toBeUndefined();expect(shipCasketCarrierOf277(w,{kind:'mechanical',id:mech.id})).toBeUndefined();expect(mech.motion).toEqual(edge);
  expect(validateWorld(w)).toEqual([]);const released=serializeWorld(w);expect(serializeWorld(deserializeWorld(released))).toBe(released);
