@@ -4,7 +4,9 @@ import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serial
 import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots.ts';
 import { meleeRecoveryCore } from '../src/sim/melee-statistics.ts';
 import { recruitmentUiFixture } from './scenarios/prison-camp.ts';
-import { SCHEMA_VERSION,type Pawn,type World } from '../src/sim/types.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
+import { numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema.ts';
+import type { Pawn,World } from '../src/sim/types.ts';
 
 function fixture(active=true){
   const {world:w,actorId,patientId}=recruitmentUiFixture();
@@ -18,12 +20,13 @@ const prisonErrors=(w:World)=>validatePrisoners(w,w.schemaVersion,new Set(w.pawn
 
 test('breakout is prospective schema 204 and old saves migrate without adopting a history',()=>{
   const {w,patient}=fixture(false);expect(shape(patient,w)).toBe(true);expect(shape(patient,w,203)).toBe(false);
-  const future=structuredClone(w);future.schemaVersion=203 as World['schemaVersion'];
+  const raw=readHistoricalSave(new URL('./fixtures/legacy-save-schema203-prisoner.json.gz',import.meta.url));
+  const old=JSON.parse(raw) as World,oldId=old.pawns.find(p=>p.prisoner)!.id;
+  const future=structuredClone(old);future.pawns.find(p=>p.id===oldId)!.prisoner!.breakout=patient.prisoner!.breakout;
   expect(()=>deserializeWorld(JSON.stringify(future))).toThrow();
-  delete patient.prisoner!.breakout;w.schemaVersion=203 as World['schemaVersion'];
-  const before=structuredClone(w),restored=deserializeWorld(JSON.stringify(w));
-  expect(restored).toEqual({...before,schemaVersion:SCHEMA_VERSION});
-  expect(restored.pawns.find(p=>p.id===patient.id)!.prisoner!.breakout).toBeUndefined();
+  const restored=deserializeWorld(raw);
+  expect(restored).toEqual(numberOnlyWorld(old as unknown as Record<string,unknown>));
+  expect(restored.pawns.find(p=>p.id===oldId)!.prisoner!.breakout).toBeUndefined();
 });
 
 test('active and completed histories round trip without changing pawn, possessions or RNG',()=>{
@@ -32,7 +35,7 @@ test('active and completed histories round trip without changing pawn, possessio
     expect(validateWorld(w)).toEqual([]);
     const before=structuredClone(w);expect(deserializeWorld(serializeWorld(w))).toEqual(before);expect(w).toEqual(before);
     const result=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,6)));
-    expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(before);
+    expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(campaignPresentation(w));
   }
 });
 
@@ -103,7 +106,7 @@ test('a malformed active delta resyncs atomically and does not consume the valid
   const good=structuredClone(encoder.encode(w,0,6)),bad=structuredClone(good);
   bad.world.pawns.find(p=>p.id===patient.id)!.prisoner!.breakout!.active!.initiatorId=w.nextId;
   expect(decoder.adopt(bad).status).toBe('resync');expect(first.world).toEqual(retained);
-  const result=decoder.adopt(good);expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(w);
+  const result=decoder.adopt(good);expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(campaignPresentation(w));
 });
 
 test('snapshot ownership refuses a forged active need and a care claim before publication',()=>{

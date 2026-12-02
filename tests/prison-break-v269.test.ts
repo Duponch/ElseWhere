@@ -10,6 +10,7 @@ import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serial
 import type { Pawn,Structure,World } from '../src/sim/types.ts';
 import { fixtureBuilding } from './scenarios/deconstruction.ts';
 import { recruitmentUiFixture } from './scenarios/prison-camp.ts';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492.ts';
 
 function fixture() {
   const {world:w,actorId,patientId,bedId}=recruitmentUiFixture();
@@ -164,7 +165,8 @@ test('repeated start and a non-prisoner refuse without redrawing or minting IDs,
 
 test('saving before the next hash check preserves stream, activation and the played continuation',()=>{
   const {w,p}=fixture();p.prisoner!.breakout!.rng=1;
-  w.tick+=((p.id-w.tick%PRISON_BREAK_CHECK_INTERVAL+PRISON_BREAK_CHECK_INTERVAL)%PRISON_BREAK_CHECK_INTERVAL)-1;
+  const untilCheck=(p.id-w.tick%PRISON_BREAK_CHECK_INTERVAL+PRISON_BREAK_CHECK_INTERVAL)%PRISON_BREAK_CHECK_INTERVAL;
+  setDeclaredSubsystemTick297(w,w.tick+untilCheck-1);
   expect(validateWorld(w)).toEqual([]);const resumed=deserializeWorld(serializeWorld(w));
   stepWorld(w,3);stepWorld(resumed,3);expect(serializeWorld(resumed)).toBe(serializeWorld(w));
   expect(prisonBreakActive(p)).toBe(true);expect(p.prisoner!.breakout!.lastAt).toBe(p.prisoner!.breakout!.active!.startedAt);
