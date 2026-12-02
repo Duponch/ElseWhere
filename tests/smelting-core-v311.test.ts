@@ -135,9 +135,9 @@ test.each(['source-queued','source-active','placed'] as const)('forbidding a %s 
 });
 
 test('a power cut during held transport keeps the original weapon and leaves RNG and bill untouched',()=>{
-  const {w,p,station,bill,weapon}=camp(),rng=w.rng;
+  const {w,p,station,bill,weapon}=camp();
   until(w,()=>p.cooking?.ingredients[0]?.stage==='held'&&(p.motion?.end??0)<=w.tick);
-  const id=weapon!.id;station.power!.on=false;processCooking(w,p,context(w));
+  const id=weapon!.id,rng=w.rng;station.power!.on=false;processCooking(w,p,context(w));
   expect(p.cooking).toBeNull();expect(w.piles.find(q=>q.id===id)).toBe(weapon);expect(weapon!.owner.type).toBe('ground');
   expect(w.rng).toBe(rng);expect(bill.target).toBe(1);expect(weapon!.weapon).toBeDefined();
 });
