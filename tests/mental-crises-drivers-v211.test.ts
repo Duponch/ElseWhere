@@ -12,6 +12,7 @@ import { LightEnvironmentCache } from '../src/sim/light-environment.ts';
 import { shootingQueries } from '../src/sim/shooting.ts';
 import { applyCommand,stepWorld } from '../src/sim/engine.ts';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
+import { registeredMapPresentation } from '../src/sim/world-map-presentation.ts';
 import { effectiveSkillLevel } from '../src/sim/work-types.ts';
 import { structureMaxHp } from '../src/sim/thing-damage-rules.ts';
 import { newDoorState } from '../src/sim/door-rules.ts';
@@ -121,14 +122,14 @@ test('exhaustion during a pursuit cancels only its future path and replays the e
 });
 
 test('native Tantrum finishes its last fatal recovery before wandering and remains saveable through natural recovery',()=>{
-  const fixture=mentalCrisesNativeFixture('tantrum',1),w=fixture.world,p=w.pawns.find(p=>p.id===fixture.aggressorId)!;
+  const fixture=mentalCrisesNativeFixture('tantrum',49),w=fixture.world,p=w.pawns.find(p=>p.id===fixture.aggressorId)!;
   const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
   function frontier(checkpoint=false):void {
     expect(validateWorld(w)).toEqual([]);
     expect(deserializeWorld(serializeWorld(w))).toEqual(w);
     const result=decoder.adopt(structuredClone(encoder.encode(w,0,0,checkpoint)));
     if(result.status!=='applied')throw new Error(JSON.stringify(result));
-    expect(result.world).toEqual(w);
+    expect(result.world).toEqual(registeredMapPresentation(w));
   }
   expect(applyCommand(w,{type:'order-job',pawnId:p.id,jobId:fixture.jobId,queue:false}).ok).toBe(true);frontier();
   let entered=false,wandered=false,finished=false,remaining:number=fixture.buildingIds.length;

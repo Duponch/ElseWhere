@@ -10,7 +10,7 @@ import { isBarrier,damageBarrier } from './barriers.ts';
 import { damageStructure,structureMaxHp } from './thing-damage.ts';
 import { mentalMeleeOwnership } from './aggressive-crisis-order.ts';
 import { prisonBreakMeleeOwned } from './prison-break-state.ts';
-import { isRoomDoor } from './door-rules.ts';
+import { doorAt, isRoomDoor } from './door-rules.ts';
 import { disturbanceEvents } from './disturbance.ts';
 import { automaticPermission,automaticTarget } from './automatic-combat-state.ts';
 import type { shootingQueries } from './shooting.ts';
@@ -169,13 +169,23 @@ export function processMelee(world:World,pawn:Pawn,getBlocked:NavigationGrid,bud
     }else{
       budget.remaining--;pawn.planCooldown=20;
       const path=meleeRoute(world,pawn,meleePlaces(world,pawn,target),blocked);
-      if(!path){if(m.order?.auto==='social')finishSocialFight(world,pawn);else {cancelMelee(pawn);pawn.path=[];pawn.state='idle';}return;}pawn.path=path;
+      if(!path){if(m.order?.auto==='social')finishSocialFight(world,pawn);else {cancelMelee(pawn);pawn.path=[];pawn.state='idle';}return;}
+      if(m.order?.auto==='mental'&&!m.order.structure&&pawn.mental?.crisis?.kind!=='tantrum'){
+        // The pursuit search treats closed doors as traversable so it can
+        // find a victim beyond one. The physical path ends at the near side.
+        // Core movement can then finish the paid prefix without opening it.
+        const barrier=path.findIndex(cell=>{
+          const door=doorAt(world,cell);return !!door&&isRoomDoor(door.kind)&&!door.door?.open;
+        });
+        if(barrier>0)path.length=barrier;
+      }
+      pawn.path=path;
     }
   }
   const step=pawn.path[0];
   if(step&&m.order?.auto==='mental'&&!m.order.structure&&pawn.mental?.crisis?.kind!=='tantrum'){
-    const door=world.structures.find(s=>isRoomDoor(s.kind)&&s.x===step.x&&s.z===step.z&&!s.door?.open);
-    if(door){m.order={...m.order,targetId:door.id,startedDowned:false,structure:true};pawn.path=[];pawn.state='idle';pawn.planCooldown=0;return;}
+    const door=doorAt(world,step);
+    if(door&&isRoomDoor(door.kind)&&!door.door?.open){m.order={...m.order,targetId:door.id,startedDowned:false,structure:true};pawn.path=[];pawn.state='idle';pawn.planCooldown=0;return;}
   }
   if(step){pawn.state='moving';if(startTravel(world,pawn,step,getLight)){
     shiftActorPath297(pawn.path);
