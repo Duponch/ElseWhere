@@ -9,6 +9,7 @@ import {startAlcoholBinge265} from '../src/sim/mental-break';
 import {pawnBody} from '../src/sim/health-rules';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization';
 import {registeredMapPresentation} from '../src/sim/world-map-presentation';
+import {chemicalJoySources394} from '../src/sim/recreation-ingestion-394';
 import {SnapshotEncoder,SnapshotDecoder,type SnapshotMessage} from '../src/bridge/snapshots';
 import type {MaterialPile,NeedTask,Pawn,World} from '../src/sim/types';
 
@@ -93,15 +94,21 @@ test.each([true,false])('inventory policy physically collects three without a do
  expect(source.quantity).toBe(2);expect(p.health?.alcohol).toBeUndefined();saveExactly(w);adoptExactly(w,encoder,decoder,checkpoint);
 });
 
-test.each([true,false])('owned inventory is a valid real pickup, another person inventory is rejected; checkpoint=%s',checkpoint=>{
+test.each([true,false])('owned inventory splits a real held dose, another person inventory is rejected; checkpoint=%s',checkpoint=>{
  const {w,p}=scene(true);until(w,()=>w.piles.some(q=>q.item==='beer'&&q.owner.type==='inventory'&&q.owner.pawnId===p.id));
  w.piles=w.piles.filter(q=>q.owner.type!=='ground');addMaterial(w,'beer',1,{type:'inventory',pawnId:w.pawns[1]!.id},'beer');
  const own=w.piles.find(q=>q.owner.type==='inventory'&&q.owner.pawnId===p.id)!,other=w.piles.find(q=>q.owner.type==='inventory'&&q.owner.pawnId!==p.id)!;
  Object.assign(w.drugPolicies![0]!.beer,{takeToInventory:0,allowedForJoy:true});p.needCooldown=0;p.recreation.level=0;
+ expect(chemicalJoySources394(w,p)?.map(pile=>pile.id)).toEqual([own.id]);
  const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();adoptExactly(w,encoder,decoder,true);
- until(w,()=>p.need?.kind==='eat'&&p.need.phase==='pickup');expect(task(p)).toMatchObject({sourcePileId:own.id,quantity:1,alcoholReason:'joy'});expect(validAlcoholConsumeTransport265(w)).toBe(true);saveExactly(w);
- const good=structuredClone(encoder.encode(w,0,1,checkpoint)),bad=structuredClone(good);task(bad.world.pawns[0]!).sourcePileId=other.id;
+ // The joy giver takes an owned inventory dose at admission: no ground
+ // pickup or travel is needed before choosing the drinking destination.
+ until(w,()=>p.need?.kind==='eat'&&p.need.phase==='choose-spot');expect(task(p)).toMatchObject({sourcePileId:own.id,quantity:1,alcoholReason:'joy'});
+ expect(task(p).carryPileId).toBe(held(w).id);expect(held(w).quantity).toBe(1);expect(own.quantity).toBe(2);expect(other.quantity).toBe(1);
+ expect(validAlcoholConsumeTransport265(w)).toBe(true);saveExactly(w);
+ const good=structuredClone(encoder.encode(w,0,1,checkpoint)),bad=structuredClone(good);task(bad.world.pawns[0]!).carryPileId=other.id;
  expect(decoder.adopt(bad).status).toBe('resync');const retry=decoder.adopt(good);expect(retry.status).toBe('applied');if(retry.status==='applied')expect(retry.world).toEqual(expected(w));
+ const raw=structuredClone(w);task(raw.pawns[0]!).carryPileId=other.id;expect(()=>deserializeWorld(JSON.stringify(raw))).toThrow();
  until(w,()=>!!p.health?.alcohol);expect(own.quantity).toBe(2);expect(other.quantity).toBe(1);saveExactly(w);adoptExactly(w,encoder,decoder,checkpoint);
 });
 
