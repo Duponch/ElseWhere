@@ -12,13 +12,13 @@ import {attachGeneratedAnimalGrowth256} from '../src/sim/animal-growth-runtime-2
 import {adultAgeTicks} from '../src/sim/animal-life';
 import {MAX_WILDLIFE,type WildAnimal} from '../src/sim/wildlife-state';
 import {initialAnimalTargetWeight256} from '../src/sim/initial-animals-256';
+import {setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492';
 
 /** Declared small physical subsystem fixture. No accepted Planet/campaign,
  * composed generation, Core seed parity or natural chronology is claimed.
  * The tested producer is the real SIM advanceWildlife, never a spawn mock. */
 function prepared(){
- expect(SCHEMA_VERSION).toBe(262);
- const w=emptyGeographicLandscape256(262,32,32);w.tick=121;w.tiles=Array.from({length:1024},()=>({terrain:'soil-natural'}));
+ const w=emptyGeographicLandscape256(262,32,32);setDeclaredSubsystemTick297(w,121);w.tiles=Array.from({length:1024},()=>({terrain:'soil-natural'}));
  w.site={revision:3,tileId:0,mapSeed:262,biome:'temperate-forest',hilliness:'flat',river:'none',stones:['granite','slate'],coastAngle:null,mutatorCode:0};
  w.climate={revision:4,tileId:0,adoptedAt:121,calendarOrigin:100000,definition:{latitude:0,longitude:0,meanTemperature:20,rainfall:900,amplitude:3}};
  w.wildlife={profile:'geographic-fauna-v3',rng:1,animals:[],eatenPlants:0,eatenItems:0,eatenNutrition:0};initializeGeographicRenewal262(w);return w;
@@ -35,7 +35,8 @@ test('absent historical marker stays literal and saves refuse stale/future/acces
  const w=prepared();delete w.wildlife!.geographicRenewal262;const before=JSON.stringify(w);
  expect(advanceGeographicRenewal262(w,()=>{throw Error('Historical runtime must remain absent');})).toBe('absent');expect(JSON.stringify(w)).toBe(before);
  const marker={revision:1 as const,adoptedAt:121,lastTick:121};w.wildlife!.geographicRenewal262=marker;
- expect(validGeographicRenewal262(w,262)).toBe(true);for(const version of [255,256,259,260,261,263])expect(validGeographicRenewal262(w,version)).toBe(false);
+ for(const version of [262,263,SCHEMA_VERSION])expect(validGeographicRenewal262(w,version)).toBe(true);
+ for(const version of [255,256,259,260,261,SCHEMA_VERSION+1])expect(validGeographicRenewal262(w,version)).toBe(false);
  marker.lastTick=120;expect(validGeographicRenewal262(w,262)).toBe(false);marker.lastTick=121;
  const raw={tick:121,worldMaps:{sites:[{id:1,map:{site:w.site,wildlife:w.wildlife}}]}};
  expect(validGeographicRenewalCampaignRaw262(raw,262)).toBe(true);expect(validGeographicRenewalCampaignRaw262(raw,261)).toBe(false);
