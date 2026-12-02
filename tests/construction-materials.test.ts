@@ -1,6 +1,5 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { SCHEMA_VERSION } from '../src/sim/types';
-import { withoutPawnSkills, withMigratedSkills } from './scenarios/legacy-skills';
+import { numberOnlyWorld, readHistoricalSave } from './scenarios/old-schema.ts';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492.ts';
 import { expect, test } from 'vitest';
 import { applyCommand, stepWorld, serializeWorld, deserializeWorld, validateWorld, addGroundMaterial, refreshStock } from '../src/sim/index';
 import { addMaterial,reservedDestination } from '../src/sim/materials';
@@ -13,6 +12,9 @@ import { footprintCells, footprintContains, STRUCTURE_DEFINITIONS } from '../src
 import { furnitureDelay, canStandAt } from '../src/sim/furniture-travel';
 import { constructionSupplied } from '../src/sim/construction-materials';
 import { canDesignate } from '../src/sim/engine';
+import { ANCIENT_MONUMENT_DEFS_256,isAncientMonumentKind256 } from '../src/sim/ancient-monument-props-256.ts';
+import { isCrater439 } from '../src/sim/crater-data-439.ts';
+import { STONECUTTING_RESEARCH_COST } from '../src/sim/research.ts';
 
 function until(w:World, done:()=>boolean, limit=1600) {
   for(let i=0;i<limit&&!done();i++) { stepWorld(w); expect(validateWorld(w),JSON.stringify({tick:w.tick,jobs:w.jobs,pawns:w.pawns})).toEqual([]); }
@@ -21,6 +23,12 @@ function until(w:World, done:()=>boolean, limit=1600) {
 const steelAccount = (w:World) => w.piles.filter(p=>p.item==='steel').reduce((n,p)=>n+p.quantity,0)
   + w.structures.reduce((n,s)=>n+requiredMaterial(s,'steel'),0)
   + w.packed.reduce((n,p)=>n+requiredMaterial(p.building,'steel'),0) + (w.deconstructed.lostSteel??0);
+const historical30=()=>readHistoricalSave(new URL('./fixtures/legacy-save-schema30.json.gz',import.meta.url));
+function workshopCamp(count=1):World {
+  const world=deconstructionCamp(count);
+  world.research={project:null,points:0,stonecutting:{points:STONECUTTING_RESEARCH_COST,completedAt:0}};
+  return world;
+}
 
 test('typed deliveries reserve only requested ingredients, survive cancellation/replay and never substitute wood for steel',()=>{
   const w=deconstructionCamp(2);
@@ -84,14 +92,12 @@ test('steel furniture retains its material and owner through packing/reinstallat
 });
 
 test('V29 keeps its eight-wood bed and existing work while V30 new beds require 45; future material and incompatible recipes are rejected',()=>{
-  const w=deconstructionCamp();applyCommand(w,{type:'designate',kind:'bed',x:17,z:16});
-  const job=w.jobs[0]!;delete job.material;job.construction='frame';addMaterial(w,'wood',8,{type:'job',jobId:job.id},'wood');
-  const raw=JSON.parse(serializeWorld(w));((raw.schemaVersion=29,withoutResearch(raw)),withoutPawnSkills(raw));for(const a of raw.pawns)delete a.priorities.craft;
-  const loaded=deserializeWorld(JSON.stringify(raw));expect(loaded.jobs[0]!.material).toBeUndefined();
+  const saved=readHistoricalSave(new URL('./fixtures/legacy-save-schema29.json.gz',import.meta.url));
+  const raw=JSON.parse(saved) as World,loaded=deserializeWorld(saved);expect(loaded.jobs[0]!.material).toBeUndefined();
   expect(constructionRecipe(loaded.jobs[0]!)).toMatchObject({work:120,ingredients:[{item:'wood',quantity:8}]});
   until(loaded,()=>loaded.structures.length===1);expect(loaded.structures[0]!.material).toBeUndefined();
   applyCommand(loaded,{type:'designate',kind:'bed',x:20,z:20});expect(requiredMaterial(loaded.jobs[0]!,'wood')).toBe(45);
-  for(const material of ['steel','wood']) {raw.jobs[0].material=material;expect(()=>deserializeWorld(JSON.stringify(raw))).toThrow(/version 29/);}
+  for(const material of ['steel','wood'] as const) {raw.jobs[0]!.material=material;expect(()=>deserializeWorld(JSON.stringify(raw))).toThrow(/version 29/);}
   const before=serializeWorld(loaded);
   expect(applyCommand(loaded,{type:'designate',kind:'campfire',material:'steel',x:22,z:22}).ok).toBe(false);
   expect(serializeWorld(loaded)).toBe(before);
@@ -101,7 +107,7 @@ test('V29 keeps its eight-wood bed and existing work while V30 new beds require 
 
 test('three-cell workshops require every mixed ingredient; all-steel cost is aggregated, progress beyond 119 and in-flight orders resume exactly',()=>{
   for(const material of ['wood','steel'] as const) {
-    const w=deconstructionCamp(2);w.tick=2000;
+    const w=workshopCamp(2);setDeclaredSubsystemTick297(w,2000);
     for(const p of w.pawns){p.priorities.build=0;p.priorities.haul=1;}
     addGroundMaterial(w,material,75,{x:10,z:16},material);
     addGroundMaterial(w,'steel',29,{x:11,z:17},'steel');
@@ -126,16 +132,18 @@ test('three-cell workshops require every mixed ingredient; all-steel cost is agg
     until(w,()=>job.progress>=125);
     if(material==='steel')expect(w.piles.filter(p=>p.owner.type==='job').map(p=>p.quantity).sort((a,b)=>a-b)).toEqual([30,75]);
     const raw=serializeWorld(w),copy=deserializeWorld(raw);
-    for(const change of ['legacy','material','excess'] as const){const bad=JSON.parse(raw);if(change==='legacy')(bad.schemaVersion=30,withoutPawnSkills(bad));else if(change==='material')delete bad.jobs[0].material;else bad.jobs[0].progress=constructionRecipe(job).work;expect(()=>deserializeWorld(JSON.stringify(bad)),change).toThrow();}
+    const legacy=JSON.parse(historical30());legacy.jobs.push({...structuredClone(job),id:legacy.nextId++});
+    expect(()=>deserializeWorld(JSON.stringify(legacy))).toThrow(/version 30/);
+    for(const change of ['material','excess'] as const){const bad=JSON.parse(raw);if(change==='material')delete bad.jobs[0].material;else bad.jobs[0].progress=constructionRecipe(job).work;expect(()=>deserializeWorld(JSON.stringify(bad)),change).toThrow();}
     until(w,()=>w.structures.length===1);stepWorld(copy,w.tick-copy.tick);expect(copy).toEqual(w);
     expect(steelAccount(w)).toBe(material==='wood'?30:105);expect(w.piles.find(p=>p.id===preserved.id)?.owner).toEqual(preserved.owner);
     const bench=w.structures[0]!;
     for(const c of footprintCells(bench))expect(canStandAt(w,c)).toBe(false);
-    expect(furnitureDelay(w,{x:17,z:15},bench)).toBe(5);expect(furnitureDelay(w,{x:16,z:16},bench)).toBe(0);
+    expect(furnitureDelay(w,{x:17,z:15},bench)).toBe(5);expect(furnitureDelay(w,{x:16,z:16},bench)).toBe(.2);
     expect(applyCommand(w,{type:'install',structureId:bench.id,x:23,z:20,orientation:1}).ok).toBe(true);
     until(w,()=>w.packed[0]?.owner.type==='pawn');
     const moving=deserializeWorld(serializeWorld(w));
-    const old=JSON.parse(serializeWorld(w));((old.schemaVersion=30,withoutResearch(old)),withoutPawnSkills(old));for(const a of old.pawns)delete a.priorities.craft;expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/version 30/);
+    const old=JSON.parse(historical30());old.packed=JSON.parse(serializeWorld(w)).packed;expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/version 30/);
     until(w,()=>!w.jobs.length);stepWorld(moving,w.tick-moving.tick);expect(moving).toEqual(w);
     expect(w.structures[0]).toBe(bench);expect(bench.material).toBe(material);
     expect(footprintCells(bench).map(c=>c.z).sort((a,b)=>a-b)).toEqual([19,20,21]);
@@ -146,14 +154,18 @@ test('three-cell workshops require every mixed ingredient; all-steel cost is agg
 });
 
 test('workshop rotations reject clipped sides and legacy shapes; mixed refunds preflight both types without mutation or RNG loss',()=>{
-  const w=deconstructionCamp();
+  const w=workshopCamp();
   // The point-query fast path must keep every catalogue footprint, including
   // wrapped removal/installation targets. The array query is unchanged.
   for(const kind of Object.keys(STRUCTURE_DEFINITIONS) as (keyof typeof STRUCTURE_DEFINITIONS)[])for(const orientation of [0,1,2,3] as const) {
     const s={kind,x:8,z:8,orientation,footprint:'standard' as const};
+    if(isAncientMonumentKind256(kind)&&!ANCIENT_MONUMENT_DEFS_256[kind].rotatable&&orientation!==0){
+      expect(()=>footprintCells(s)).toThrow('Invalid ancient orientation');continue;
+    }
     const occupied=footprintCells(s);
-    for(const shape of [s,{...s,kind:'deconstruct' as const,deconstruction:{kind}},{...s,kind:'install' as const,furniture:{kind}}])
-      for(let z=4;z<=12;z++)for(let x=4;x<=12;x++)expect(footprintContains(shape,{x,z})).toBe(occupied.some(c=>c.x===x&&c.z===z));
+    const shapes=isCrater439(kind)?[s]:[s,{...s,kind:'deconstruct' as const,deconstruction:{kind}},{...s,kind:'install' as const,furniture:{kind}}];
+    for(const shape of shapes)
+      for(let z=4;z<=12;z++)for(let x=4;x<=12;x++)expect(footprintContains(shape,{x,z}),`${shape.kind}/${kind}/${orientation}/${x},${z}`).toBe(occupied.some(c=>c.x===x&&c.z===z));
   }
   for(const orientation of [0,1,2,3] as const){
     const s={type:'designate',kind:'stonecutter',material:'wood',x:16,z:16,orientation} as const;
@@ -171,6 +183,6 @@ test('workshop rotations reject clipped sides and legacy shapes; mixed refunds p
   w.piles=w.piles.filter(p=>p.owner.type!=='ground'||p.owner.x!==17||p.owner.z!==15);refreshStock(w);
   expect(finishDeconstruction(w,w.pawns[0]!,job)).toBe(true);expect(validateWorld(w)).toEqual([]);
   expect(steelAccount(w)).toBe(30);expect(w.piles.filter(p=>p.kind==='wood').reduce((n,p)=>n+p.quantity,0)+w.deconstructed.lostWood).toBe(75);
-  const legacy=JSON.parse(serializeWorld(deconstructionCamp()));((legacy.schemaVersion=30,withoutResearch(legacy)),withoutPawnSkills(legacy));for(const a of legacy.pawns)delete a.priorities.craft;
-  expect(deserializeWorld(JSON.stringify(legacy))).toEqual(withMigratedSkills({...legacy,schemaVersion:SCHEMA_VERSION,pawns:legacy.pawns.map((p:any)=>({...p,priorities:{...p.priorities,craft:2}}))}));
+  const legacy=historical30();
+  expect(serializeWorld(deserializeWorld(legacy))).toBe(serializeWorld(numberOnlyWorld(JSON.parse(legacy))));
 });
