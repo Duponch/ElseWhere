@@ -50,7 +50,7 @@ test.each(['downed-refugee','prisoner-joiner'] as const)('native %s holds its or
  const invalid=structuredClone(site),invalidPawn=invalid.rescue447!.held!.pawn as unknown as Record<string,unknown>;
  delete invalidPawn.orders;
  expect(validateRescueSite447(invalid,root,new Set(),root.tick*10)).toContain('Invalid held rescue human identity or local activity.');
- delete invalid.rescue447!.held;invalid.closed=true;
+ delete invalid.rescue447!.held;invalid.closed={atCore:invalid.createdAtCore,reason:'map-removed',lost:[]};
  invalid.rescue447!.spawnedAtCore=invalid.rescue447!.passedAtCore=invalid.createdAtCore;
  expect(validateRescueSite447(invalid,root,new Set(),root.tick*10)).toContain('Rescue Site original lacks its exclusive current owner.');
 });
