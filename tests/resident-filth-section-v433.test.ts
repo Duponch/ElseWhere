@@ -5,6 +5,7 @@ import {addFilth,advanceFilth,removeFilth} from '../src/sim/filth';
 import type {World} from '../src/sim/types';
 import {newCorePathBudget297} from '../src/sim/core-path-budget-297';
 import {ResidentFilthEncoder,ResidentFilthFrameOwner,readResidentFilthFrame,type ResidentFilthDelta,type ResidentFilthPublication} from '../src/bridge/resident-filth-section';
+import {FilthPresentationPieces} from '../src/render/filth-presentation-pieces';
 
 type Wire={publication:ResidentFilthPublication;filth:ResidentFilthDelta};
 function harness(){
@@ -43,14 +44,17 @@ test('unchanged and header-only publications retain every ordered item and leave
  expect(a.world).toStrictEqual(before);expect(readResidentFilthFrame(structuredClone(c.world))).toBeUndefined();
 });
 
-test('same-tick row edits and exact physical nextCheckCore changes send complete changed records only',()=>{
+test('same-tick row edits and exact physical nextCheckCore changes keep the ordered literal state',()=>{
  const h=harness();h.world.filth!.items[0]!.nextCheckCore=h.world.tick*10+5;
  const a=h.send(),before=structuredClone(a.world);h.world.filth!.items[1]!.thickness=2;
  const b=h.send(),section=b.wire.filth.section;if(section.mode!=='items')throw Error('Expected item section');
  expect(section.upserted).toHaveLength(1);expect(section.upserted[0]).toStrictEqual(h.world.filth!.items[1]);expect(b.world.filth!.items[0]).toBe(a.world.filth!.items[0]);
  expect(b.world.filth!.items[1]).not.toBe(a.world.filth!.items[1]);expect(a.world).toStrictEqual(before);
  h.world.tick++;h.world.corePathBudget297=newCorePathBudget297(h.world.tick);if(h.world.deterioration)h.world.deterioration.lastTick=h.world.tick;advanceFilth(h.world,0);const c=h.send(),next=c.wire.filth.section;if(next.mode!=='items')throw Error('Expected item section');
- expect(next.upserted).toHaveLength(1);expect(next.upserted[0]!.id).toBe(h.world.filth!.items[0]!.id);expect(next.upserted[0]!.nextCheckCore).toBe(h.world.filth!.items[0]!.nextCheckCore);
+ expect(next.upserted).toEqual([]);expect(next.clocks).toEqual([h.world.filth!.items[0]!.id,h.world.filth!.items[0]!.nextCheckCore]);
+ expect(readResidentFilthFrame(c.world)!.visualToken).toBe(readResidentFilthFrame(b.world)!.visualToken);
+ expect(readResidentFilthFrame(c.world)!.itemsToken).not.toBe(readResidentFilthFrame(b.world)!.itemsToken);
+ expect(readResidentFilthFrame(b.world)!.visualToken).not.toBe(readResidentFilthFrame(a.world)!.visualToken);
  expect(b.world.filth!.items[0]!.nextCheckCore).toBe(before.tick*10+5);
 });
 
@@ -63,6 +67,20 @@ test('replacement clones, key order, insertion, removal, reorder, empty and reac
  h.world.filth!.items.reverse();const d=h.send();expect(d.wire.filth.section).toHaveProperty('order',h.world.filth!.items.map(row=>row.id));expect(d.world.filth!.items[0]).toBe(c.world.filth!.items.at(-1));
  h.world.filth!.items=[];const empty=h.send();expect(empty.world.filth!.items).toEqual([]);expect(addFilth(h.world,{x:2,z:3},'blood')).toBe(true);const live=h.send();expect(live.world.filth!.items).toHaveLength(1);
  expect(a.world.filth!.items).toHaveLength(3);expect(empty.world.filth!.items).toHaveLength(0);
+});
+
+test('a retained filth drawing still observes a changed floor under its exact decal',()=>{
+ const h=harness(),a=h.send(),pieces=new FilthPresentationPieces();
+ const first=pieces.readWorld(a.world,true),row=h.world.filth!.items[0]!;
+ row.nextCheckCore++;
+ const b=h.send(),stable=pieces.readWorld(b.world);
+ expect(stable.changed).toBe(false);expect(stable.blocks).toBe(first.blocks);
+ const at=row.z*h.world.width+row.x;
+ h.world.tiles[at]={...h.world.tiles[at]!,floor:'steel-tile'};
+ const c=h.send(),moved=pieces.readWorld(c.world),literal=new FilthPresentationPieces().read(c.world.filth!.items,true,c.world);
+ expect(readResidentFilthFrame(c.world)!.visualToken).toBe(readResidentFilthFrame(b.world)!.visualToken);
+ expect(moved.changed).toBe(true);
+ expect(moved.blocks.map(block=>block.pieces)).toStrictEqual(literal.blocks.map(block=>block.pieces));
 });
 
 test('missing edge, stale delivery, clear and checkpoints never borrow an uncertified predecessor',()=>{
@@ -97,6 +115,9 @@ test('malformed metadata, IDs, reset, order, markers and data descriptors refuse
   w=>Object.assign(w.filth.section,{order:[a.world.filth!.items[0]!.id]}),
   w=>Object.assign(w.filth.section,{order:[a.world.filth!.items[0]!.id,a.world.filth!.items[0]!.id,a.world.filth!.items[2]!.id]}),
   w=>Object.assign(w.filth.section,{future:undefined}),w=>Object.assign(w.publication.world,{filth:[]}),
+  w=>Object.assign(w.filth.section,{clocks:[a.world.filth!.items[0]!.id,42]}),
+  w=>Object.assign(w.filth.section,{clocks:[a.world.filth!.items[1]!.id]}),
+  w=>Object.assign(w.filth.section,{clocks:[a.world.filth!.items[1]!.id,-1]}),
   w=>{if(w.filth.section.mode==='items')Object.assign(w.filth.section.header,{items:[]});},
  ];
  for(const mutate of corruptions){const wire=structuredClone(good.wire);mutate(wire);expect(h.prepare(wire)).toBeUndefined();expect(readResidentFilthFrame(a.world)).toBe(frame);}

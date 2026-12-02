@@ -21,7 +21,7 @@ import { gunzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { serialize } from 'node:v8';
 import {expandCorePhaseWire379} from './expand-core-phase-wire-379';
-import {createFullRetainedCanonicalExpander379} from './expand-full-retained-379';
+import {createFullRetainedCanonicalExpander379,createFilthCanonicalExpander} from './expand-full-retained-379';
 
 const [savePath, outPath, ticksArg = '60', profile = 'mixed'] = process.argv.slice(2);
 if (!savePath || !outPath) throw Error('Usage: replay-record <save> <out.json> [macroTicks] [profile]');
@@ -89,6 +89,7 @@ const heldPaths = new Map<number, readonly unknown[]>();
 // reader. No numerical quantisation or key/array reordering is permitted.
 const heldActorLists = new Map<string, any[]>();
 const expandFullRetained=createFullRetainedCanonicalExpander379();
+const expandFilth=createFilthCanonicalExpander();
 // Private resource columns are expanded directly from the wire format here.
 // This deliberately imports neither the product row decoder nor its ownership
 // facts: the preceding C9 message hashes remain the literal-value oracle.
@@ -273,12 +274,13 @@ const scope: any = {
     // RAW=1 records the literal phase envelopes (without expanding frontier
     // path patches or other prior-version columns). Graph transport itself is
     // always reconstructed so its raw logical content remains comparable.
-    if (!process.env.RAW) message = expandPiles(expandResources(expandPaths(expandActors(expandResourceColumns(expandStructureOwnership(expandFullRetained(message)))))));
+    if (!process.env.RAW) message = expandPiles(expandResources(expandPaths(expandActors(expandResourceColumns(expandStructureOwnership(expandFullRetained(expandFilth(message))))))));
     if(adopted&&message?.type==='resident-publication'&&message.publication?.type==='snapshot'){
       const w=message.publication.world;
       if(canonical(adopted.pawns).sha!==canonical(w.pawns).sha||canonical(adopted.wildlife?.animals).sha!==canonical(w.wildlife?.animals).sha)throw Error('Resident actor adoption differs from independent reconstruction');
       if(canonical(adopted.resources).sha!==canonical(heldResourceOrder.map(id=>heldResources.get(id))).sha)throw Error('Resident resource adoption differs from independent reconstruction');
       if(canonical(adopted.jobs).sha!==canonical(w.jobs).sha||canonical(adopted.thermal).sha!==canonical(w.thermal).sha)throw Error('Resident retained Full adoption differs from independent reconstruction');
+      if(!process.env.RAW&&canonical(adopted.filth).sha!==canonical(w.filth).sha)throw Error('Resident filth adoption differs from independent reconstruction');
     }
     if(process.env.ACTOR_FRAMES && message?.type==='resident-publication' && message.publication?.type==='snapshot'){
       const p=message.publication, w=p.world;

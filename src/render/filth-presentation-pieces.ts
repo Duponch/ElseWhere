@@ -1,6 +1,7 @@
 import type {FilthRecord} from '../sim/filth-rules';
 import type {World} from '../sim/types';
 import {readSnapshotTileChanges} from '../bridge/snapshot-changes';
+import {readResidentFilthFrame} from '../bridge/resident-filth-section';
 import {filthDecal} from './filth-appearance';
 import {FLOOR_SURFACE_Y,filthDecalBounds,filthSurfacePatches,surfaceHeightAtCell,type FilthSurface,type SurfacePatch} from './surface-height';
 
@@ -72,6 +73,12 @@ export class FilthPresentationPieces {
   const before=this.world;this.world=undefined;
   const changes=!reset&&before&&before!==world&&before.seed===world.seed&&before.width===world.width&&before.height===world.height
    ?readSnapshotTileChanges(before,world):undefined;
+  if(changes?.length===0){
+   const visual=readResidentFilthFrame(world)?.visualToken;
+   if(visual&&visual===readResidentFilthFrame(before!)?.visualToken){
+    this.world=world;return {blocks:this.blocks,count:this.count,changed:false};
+   }
+  }
   const result=this.readSurface(world.filth?.items??[],reset,world,changes?new Set(changes):undefined);
   this.world=world;return result;
  }

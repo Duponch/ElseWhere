@@ -8,7 +8,7 @@ type Row=Data&{id:number};
 type Presence={readonly present:false}|{readonly present:true;readonly value:unknown};
 type Section={readonly mode:'absent'}|{readonly mode:'literal';readonly value:unknown}|{
  readonly mode:'items';readonly reset:boolean;readonly count:number;readonly header:Data;
- readonly removed:readonly number[];readonly upserted:readonly Row[];readonly order?:readonly number[];
+ readonly removed:readonly number[];readonly upserted:readonly Row[];readonly clocks?:readonly number[];readonly order?:readonly number[];
 };
 export interface ResidentFilthDelta {
  readonly epoch:number;readonly revision:number;readonly tick:number;readonly checkpoint:boolean;
@@ -74,7 +74,7 @@ function same(before:unknown,value:unknown):boolean {
  return true;
 }
 interface Items {readonly header:Data;readonly values:readonly Row[];readonly slots:ReadonlyMap<number,number>}
-interface Held {readonly presence:Presence;readonly items?:Items;readonly rootToken:object;readonly itemsToken:object}
+interface Held {readonly presence:Presence;readonly items?:Items;readonly rootToken:object;readonly itemsToken:object;readonly visualToken?:object}
 const index=(values:readonly Row[])=>new Map(values.map((row,ordinal)=>[row.id,ordinal]));
 function split(value:unknown,nextId:number):{value:Data&{items:Row[]};ids:Set<number>}|undefined {
  if(!record(value)||!own(value,'items')||!dense(value.items))return;
@@ -86,11 +86,30 @@ function split(value:unknown,nextId:number):{value:Data&{items:Row[]};ids:Set<nu
   const id=Object.getOwnPropertyDescriptor(row,'id');if(!id?.enumerable||!own(id,'value')||!integer(id.value,1,nextId-1)||seen.has(id.value))return;seen.add(id.value);
  }return {value:value as Data&{items:Row[]},ids:seen};
 }
-function heldItems(header:Data,values:readonly Row[],slots:ReadonlyMap<number,number>,old?:Held):Held {
+function heldItems(header:Data,values:readonly Row[],slots:ReadonlyMap<number,number>,old?:Held,keepVisual=false):Held {
  const keepValues=!!old?.items&&old.items.values===values;
  if(keepValues&&same(old!.items!.header,header))return old!;
  const value=Object.freeze({...header,items:values});
- return {presence:{present:true,value},items:{header,values,slots},rootToken:{},itemsToken:keepValues?old!.itemsToken:{}};
+ return {presence:{present:true,value},items:{header,values,slots},rootToken:{},itemsToken:keepValues?old!.itemsToken:{},visualToken:(keepVisual||keepValues?old?.visualToken:undefined)??{}};
+}
+
+/** Same ordered own-data shape. Only the already-present scheduler cursor may
+ * change. Literal and unusual rows still use the full row reader below. */
+function clockChange(before:Row,row:Row):number|undefined {
+ const next=Object.getOwnPropertyDescriptor(row,'nextCheckCore');
+ if(!next?.enumerable||!own(next,'value')||!integer(next.value)||!integer(before.nextCheckCore)||next.value===before.nextCheckCore)return;
+ const keys=keysFor.get(before),current=Reflect.ownKeys(row);
+ if(!keys||current.length!==keys.length)return;
+ for(let i=0;i<keys.length;i++){
+  const key=keys[i]!;if(current[i]!==key)return;
+  if(key==='nextCheckCore')continue;
+  const field=Object.getOwnPropertyDescriptor(row,key);
+  if(!field?.enumerable||!own(field,'value')||!Object.is(before[key],field.value)||field.value!==null&&typeof field.value==='object')return;
+ }
+ return next.value;
+}
+function clockRow(before:Row,value:number):Row {
+ const row={...before,nextCheckCore:value};keysFor.set(row,keysFor.get(before)!);return Object.freeze(row);
 }
 
 export class ResidentFilthEncoder {
@@ -109,14 +128,15 @@ export class ResidentFilthEncoder {
    section={mode:'literal',value};next=old?.presence.present&&Object.is(old.presence.value,value)?old:{presence:{present:true,value},rootToken:{},itemsToken:{}};
   }else{
    const filth=list.value,previous=old?.items,reset=!previous;
-   const header=copy({...filth,items:0}) as Data,removed:number[]=[],upserted:Row[]=[],seen=list.ids;
+   const header=copy({...filth,items:0}) as Data,removed:number[]=[],upserted:Row[]=[],clocks:number[]=[],seen=list.ids;
    let unchangedOrder=!!previous&&previous.values.length===filth.items.length,values:Row[]|undefined;
    for(let ordinal=0;ordinal<filth.items.length;ordinal++){
     const row=filth.items[ordinal]!,ordered=previous?.values[ordinal],sameSlot=ordered?.id===row.id,
      before=sameSlot?ordered:previous?.values[previous.slots.get(row.id)??-1];
     if(!sameSlot)unchangedOrder=false;
-    const value=before&&same(before,row)?before:copy(row) as Row;
-    if(value!==before)upserted.push(value);
+    const clock=before&&clockChange(before,row);
+    const value=clock!==undefined?clockRow(before!,clock):before&&same(before,row)?before:copy(row) as Row;
+    if(clock!==undefined)clocks.push(row.id,clock);else if(value!==before)upserted.push(value);
     if(values)values.push(value);
     else if(value!==previous?.values[ordinal])values=[...(previous?.values.slice(0,ordinal)??[]),value];
    }
@@ -132,7 +152,7 @@ export class ResidentFilthEncoder {
    }
    if(nextValues!==previous?.values)Object.freeze(nextValues);
    next=heldItems(header,nextValues,unchangedOrder?previous!.slots:index(nextValues),old);
-   section={mode:'items',reset,count:nextValues.length,header,removed,upserted,...order?{order}:{}};
+   section={mode:'items',reset,count:nextValues.length,header,removed,upserted,...clocks.length?{clocks}:{},...order?{order}:{}};
   }
   const world={...packet.world} as unknown as Data;if(own(world,'filth'))world.filth=0;
   // Every value copy and reference check completed before producer advancement.
@@ -144,20 +164,37 @@ export class ResidentFilthEncoder {
 
 interface State {readonly owner:object;readonly epoch:number;readonly revision:number;readonly tick:number;readonly held:Held}
 export interface PreparedResidentFilth {readonly packet:SnapshotMessage<true>;readonly previous:State|undefined;readonly state:State}
-export interface ResidentFilthFrame {readonly rootToken:object;readonly itemsToken:object}
-const frames=new WeakMap<World,ResidentFilthFrame>();
-export const readResidentFilthFrame=(world:World):ResidentFilthFrame|undefined=>frames.get(world);
+export interface ResidentFilthFrame {readonly rootToken:object;readonly itemsToken:object;readonly visualToken?:object}
+const frames=new WeakMap<World,{readonly frame:ResidentFilthFrame;readonly presence:Presence}>();
+export function readResidentFilthFrame(world:World):ResidentFilthFrame|undefined {
+ const held=frames.get(world);if(!held)return;
+ const field=Object.getOwnPropertyDescriptor(world,'filth');
+ if(held.presence.present?!field||!own(field,'value')||field.value!==held.presence.value:!!field)return;
+ return held.frame;
+}
 
 function prepareItems(raw:Data,old:Held|undefined,nextId:number,checkpoint:boolean,maxItems:number):Held|undefined {
- if(!exact(raw,own(raw,'order')?['mode','reset','count','header','removed','upserted','order']:['mode','reset','count','header','removed','upserted'])
+ if(!exact(raw,['mode','reset','count','header','removed','upserted',...own(raw,'clocks')?['clocks']:[],...own(raw,'order')?['order']:[]])
   ||typeof raw.reset!=='boolean'||raw.reset!==(checkpoint||!old?.items)||!integer(raw.count,0,maxItems)||!record(raw.header)||!own(raw.header,'items')||raw.header.items!==0||!valid(raw.header)
   ||!dense(raw.removed)||!dense(raw.upserted)||raw.upserted.length>maxItems||own(raw,'order')&&!dense(raw.order))return;
  const previous=raw.reset?undefined:old?.items,touched=new Set<number>(),removed=raw.removed as unknown[],writes=new Map<number,Row>();
- if(raw.reset&&(removed.length||own(raw,'order')))return;
+ let keepVisual=!!previous&&!removed.length&&!own(raw,'order');
+ if(raw.reset&&(removed.length||own(raw,'order')||own(raw,'clocks')))return;
  for(const id of removed){if(!integer(id,1,nextId-1)||touched.has(id)||!previous?.slots.has(id))return;touched.add(id);}
  for(const row of raw.upserted){
   if(!record(row)||!integer(row.id,1,nextId-1)||touched.has(row.id)||!valid(row))return;touched.add(row.id);
-  const before=previous?.values[previous.slots.get(row.id)??-1];writes.set(row.id,before&&same(before,row)?before:copy(row) as Row);
+  const before=previous?.values[previous.slots.get(row.id)??-1],item=before&&same(before,row)?before:copy(row) as Row;
+  keepVisual&&=!!before&&before.kind===item.kind&&before.x===item.x&&before.z===item.z&&before.thickness===item.thickness;
+  writes.set(row.id,item);
+ }
+ if(own(raw,'clocks')){
+  const clocks=raw.clocks;if(!dense(clocks)||!clocks.length||clocks.length%2||clocks.length>2*(previous?.values.length??0))return;
+  for(let i=0;i<clocks.length;i+=2){
+   const id=clocks[i],clock=clocks[i+1];if(!integer(id,1,nextId-1)||!integer(clock)||touched.has(id))return;
+   const before=previous!.values[previous!.slots.get(id)??-1];
+   if(!before||!integer(before.nextCheckCore)||clock===before.nextCheckCore||keysFor.get(before)?.some(key=>before[key]!==null&&typeof before[key]==='object'))return;
+   touched.add(id);writes.set(id,clockRow(before,clock));
+  }
  }
  const sparse=!!previous&&!removed.length&&!own(raw,'order')&&[...writes.keys()].every(id=>previous.slots.has(id));
  let values:readonly Row[],slots:ReadonlyMap<number,number>;
@@ -183,7 +220,7 @@ function prepareItems(raw:Data,old:Held|undefined,nextId:number,checkpoint:boole
   }
  }
  if(values.length!==raw.count)return;
- return heldItems(copy(raw.header) as Data,values,slots,old);
+ return heldItems(copy(raw.header) as Data,values,slots,old,keepVisual);
 }
 
 /** Prepare before the base/natural/auxiliary admission; commit only after ALL
@@ -221,6 +258,7 @@ export class ResidentFilthFrameOwner {
  commit(world:World,draft:PreparedResidentFilth):void {
   if(!this.canCommit(world,draft))throw Error('Lost filth frame preparation');
   const held=draft.state.held;
-  this.current=draft.state;frames.set(world,Object.freeze({rootToken:held.rootToken,itemsToken:held.itemsToken}));
+  this.current=draft.state;
+  frames.set(world,{presence:held.presence,frame:Object.freeze({rootToken:held.rootToken,itemsToken:held.itemsToken,visualToken:held.visualToken})});
  }
 }

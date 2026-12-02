@@ -45,3 +45,43 @@ export function createFullRetainedCanonicalExpander379(){
   return {...message,publication:{...packet,world},auxiliary};
  };
 }
+
+/** Restore the literal filth graph before hashing either wire representation.
+ * This oracle keeps its own predecessor and uses none of the MAIN readers. */
+export function createFilthCanonicalExpander(){
+ let previous:undefined|{epoch:number;revision:number;items:any[]|undefined};
+ return (message:any):any=>{
+  if(message?.type!=='resident-publication')return message;
+  const packet=message.publication,meta=message.auxiliary?.filth;
+  if(packet?.type!=='snapshot'||!meta){previous=undefined;return message;}
+  const {section}=meta,world={...packet.world},checkpoint=packet.kind==='checkpoint';
+  if(meta.epoch!==packet.epoch||meta.revision!==packet.revision||meta.tick!==world.tick||meta.checkpoint!==checkpoint
+    ||!checkpoint&&(!previous||previous.epoch!==meta.epoch||previous.revision!==packet.baseRevision||meta.baseRevision!==packet.baseRevision))throw Error('Missing canonical filth predecessor');
+  const old=checkpoint?undefined:previous?.items;
+  let items:any[]|undefined;
+  if(section.mode==='absent'){
+   if(Object.hasOwn(world,'filth'))throw Error('Unexpected canonical filth');
+  }else if(world.filth!==0)throw Error('Missing canonical filth marker');
+  else if(section.mode==='literal')world.filth=section.value;
+  else{
+   if(section.mode!=='items'||section.reset!==!old)throw Error('Invalid canonical filth reset');
+   const byId=new Map<number,any>((old??[]).map(row=>[row.id,row])),touched=new Set<number>();
+   for(const id of section.removed){if(touched.has(id)||!byId.delete(id))throw Error('Invalid canonical filth removal');touched.add(id);}
+   for(const row of section.upserted){if(touched.has(row.id))throw Error('Repeated canonical filth row');touched.add(row.id);byId.set(row.id,row);}
+   if(section.clocks){
+    const clocks=section.clocks;if(!old||clocks.length%2)throw Error('Invalid canonical filth clocks');
+    for(let i=0;i<clocks.length;i+=2){
+     const [id,clock]=[clocks[i],clocks[i+1]],before=byId.get(id);
+     if(touched.has(id)||!before||!Number.isSafeInteger(clock)||clock<0)throw Error('Invalid canonical filth clock');
+     touched.add(id);byId.set(id,{...before,nextCheckCore:clock});
+    }
+   }
+   items=section.order?section.order.map((id:number)=>byId.get(id)):[...byId.values()];
+   if(!items||items.length!==section.count||items.length!==byId.size||items.some(r=>!r)||new Set(items.map(r=>r.id)).size!==items.length)throw Error('Invalid canonical filth count/order');
+   world.filth={...section.header,items};
+  }
+  previous={epoch:packet.epoch,revision:packet.revision,items:items&&structuredClone(items)};
+  const {filth:_filth,...auxiliary}=message.auxiliary;
+  return {...message,publication:{...packet,world},auxiliary};
+ };
+}
