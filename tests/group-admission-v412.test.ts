@@ -95,11 +95,11 @@ test('strict old256 validates two maps and both historical groups before the sca
  const old=JSON.parse(literal),loaded=deserializeCampaign(literal),next=deserializeCampaign(JSON.stringify({...old,schemaVersion:257}));
  expect(old.schemaVersion).toBe(256);expect(old.worldGroups.groups).toHaveLength(2);expect(old.worldMaps.sites).toHaveLength(2);
  expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);
- expect(serializeCampaign(loaded)).toBe(serializeCampaign(next));
+ const accepted=serializeCampaign(loaded);expect(accepted).toBe(serializeCampaign(next));
  expect(loaded.worldMaps!.sites.map(s=>[s.id,s.tile])).toEqual(old.worldMaps.sites.map((s:{id:number;tile:number})=>[s.id,s.tile]));
  expect(loaded.worldGroups!.groups.map(g=>[g.originMapId,g.state.id,g.state.phase])).toEqual(old.worldGroups.groups.map((g:{originMapId:number;state:{id:number;phase:string}})=>[g.originMapId,g.state.id,g.state.phase]));
  for(const {state} of loaded.worldGroups!.groups){expect('admission'in state).toBe(false);expect('humanPreparation'in state).toBe(false);}
- for(const mutate of [(r:typeof old)=>r.worldGroups.groups[0].state.admission={revision:1},(r:typeof old)=>r.worldGroups.groups[1].state.humanPreparation={revision:1,releaseIds:[],passengers:[]},(r:typeof old)=>r.worldMaps.sites[1].map.pawns[0].jobId=r.nextId+100,(r:typeof old)=>r.schemaVersion=SCHEMA_VERSION+1]){const bad=structuredClone(old);mutate(bad);expect(()=>deserializeCampaign(JSON.stringify(bad))).toThrow();expect(serializeCampaign(loaded)).toBe(serializeCampaign(deserializeCampaign(literal)));}
+ for(const mutate of [(r:typeof old)=>r.worldGroups.groups[0].state.admission={revision:1},(r:typeof old)=>r.worldGroups.groups[1].state.humanPreparation={revision:1,releaseIds:[],passengers:[]},(r:typeof old)=>r.worldMaps.sites[1].map.pawns[0].jobId=r.nextId+100,(r:typeof old)=>r.schemaVersion=SCHEMA_VERSION+1]){const bad=structuredClone(old);mutate(bad);expect(()=>deserializeCampaign(JSON.stringify(bad))).toThrow();expect(serializeCampaign(loaded)).toBe(accepted);}
  exact(loaded,'06-migrated-two-map-literal-groups');
 });
 
