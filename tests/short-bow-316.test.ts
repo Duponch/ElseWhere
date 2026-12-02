@@ -93,7 +93,7 @@ test('visitors may sell a short bow from schema 316, with the same random draws'
   expect(VISITOR_RANGED_POOL[VISITOR_SHORT_BOW_INDEX316]!.value).toBe(44.64);
   let bows=0;
   for(let n=1;n<=3000;n++){
-    const seed=Math.imul(n,1013904223)>>>0,now=generateVisitorStock(seed,100,101,700),old=generateVisitorStock(seed,100,101,700,315);
+    const seed=Math.imul(n,1013904223)>>>0,now=generateVisitorStock(seed,100,101,700,316),old=generateVisitorStock(seed,100,101,700,315);
     expect(now.rng).toBe(old.rng);
     for(const p of old.piles)expect(now.piles).toContainEqual(expect.objectContaining({item:p.item,quantity:p.quantity}));
     if(now.piles.some(p=>p.item==='short-bow'))bows++;
