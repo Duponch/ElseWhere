@@ -1,6 +1,7 @@
 import {expect,test} from 'vitest';
 import {startShortCircuitDischarge} from '../src/sim/bomb-system.ts';
-import {advanceWorldProjectiles} from '../src/sim/projectile-system.ts';
+import {createCoreProjectileStepper297} from '../src/sim/core-projectile-system-297.ts';
+import {effectiveCore297} from '../src/sim/core-phase-297.ts';
 import {BOMB_RADIUS,bombCellCore,validBombWaveShape,validateBombWaves,type MiniTurretBombWave} from '../src/sim/bomb-state.ts';
 import {captureBombCells} from '../src/sim/bomb-cells.ts';
 import {miniTurretExplosive} from '../src/sim/bomb-eligibility.ts';
@@ -8,13 +9,14 @@ import {reconcileTemperature} from '../src/sim/temperature.ts';
 import {newPowerState} from '../src/sim/power-rules.ts';
 import {crashlandedProfile} from '../src/sim/game-profile.ts';
 import {fixtureBuilding,deconstructionCamp} from './scenarios/deconstruction.ts';
+import {setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492.ts';
 import type {Structure,World} from '../src/sim/types.ts';
 import type {Mechanoid} from '../src/sim/mechanoid-state.ts';
 
 /** Explosion transport fixtures bypass selection/drain, which have their own
  * incident tests. Reports bind the captured source and geometry explicitly. */
 function fixture():{w:World;source:Structure} {
-  const w=deconstructionCamp(0,40);w.tick=30100;w.gameProfile=crashlandedProfile();
+  const w=deconstructionCamp(0,40);setDeclaredSubsystemTick297(w,30100);w.gameProfile=crashlandedProfile();
   const source:Structure={id:w.nextId++,kind:'power-conduit',x:20,z:20,orientation:0,footprint:'standard',material:'steel',power:newPowerState('power-conduit')};
   w.structures.push(source);
   w.miscIncidents={profile:'cassandra-misc-v1',adoptedAt:0,rng:123,nextCheck:30200,introDone:true,
@@ -28,7 +30,13 @@ function emit(w:World,source:Structure,radius:number):MiniTurretBombWave[] {
     center:{x:source.x,z:source.z},energyWd:(radius/.05)**2,flameRadius:radius,...bomb!==undefined?{bombRadius:bomb}:{},outcome:'discharge'}};
   return w.bombWaves!;
 }
-function advance(w:World,ticks=1):void {for(let i=0;i<ticks;i++){w.tick++;advanceWorldProjectiles(w);}}
+function advance(w:World,ticks=1):void {
+  const initial=effectiveCore297(w),projectiles=createCoreProjectileStepper297(w);
+  for(let core=initial+1;core<=initial+ticks*10;core++){
+    w.tick=Math.floor(core/10);w.phaseCore297=core%10;
+    projectiles.advance(core);
+  }
+}
 function validWaves(w:World):void {const errors:string[]=[];validateBombWaves(w,errors);expect(errors).toEqual([]);}
 
 test('discharge reserves Flame then Bomb identities, retaining its living conduit and both RNG streams',()=>{
