@@ -2,7 +2,7 @@ import {expect,test} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {createScenarioWorld} from '../src/sim/new-game.ts';
-import {createStartingCandidateRoster,startingPartyFromRoster} from '../src/sim/starting-candidates.ts';
+import {createStartingCandidateRoster,previewStartingCandidate,startingPartyFromRoster} from '../src/sim/starting-candidates.ts';
 import {generateStartingWorld,resolveStartingSite,startingSiteChoices} from '../src/sim/starting-world.ts';
 import {stepWorld} from '../src/sim/engine.ts';
 import {deserializeWorld,hashWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
@@ -23,7 +23,11 @@ const arrival=(w:World)=>w.startingArrival as StartingArrivalPending;
 const loose=(w:World)=>arrival(w).pods.flatMap(p=>p.items).find(p=>p.owner.type==='starting-pod')!;
 
 test('a born wimp keeps the matching clinical marker while contained in the original capsule',()=>{
-  const w=prepared(337),pawn=arrival(w).pods.map(pod=>pod.pawn).find(p=>p.traits?.includes('wimp'));
+  const seed=Array.from({length:100},(_,index)=>337+index).find(candidateSeed=>
+    startingPartyFromRoster(candidateSeed,createStartingCandidateRoster(candidateSeed)).selected.some(candidate=>
+      previewStartingCandidate(candidateSeed,candidate).traits?.includes('wimp')));
+  expect(seed).toBeDefined();
+  const w=prepared(seed!),pawn=arrival(w).pods.map(pod=>pod.pawn).find(p=>p.traits?.includes('wimp'));
   expect(pawn?.health?.wimp362).toBe(true);
   expect(validateStartingArrivalOwners(w)).toEqual([]);
   expect(arrival(deserializeWorld(serializeWorld(w))).pods.find(pod=>pod.pawn.id===pawn!.id)?.pawn).toEqual(pawn);
