@@ -5,20 +5,18 @@ import {createDeteriorationState,DETERIORATION_INTERVAL} from '../src/sim/deteri
 import {validDeteriorationHistoricalTransport,validDeteriorationTransport} from '../src/sim/deterioration-save.ts';
 import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
 import {secondaryContext,flushSecondaryContext} from '../src/sim/secondary-site-context.ts';
-import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
+import {applyCommand} from '../src/sim/engine.ts';
+import type {World} from '../src/sim/types.ts';
 import {equipmentCamp} from './scenarios/equipment.ts';
 import {preparedCassandraExpedition} from './scenarios/secondary-incidents-v379.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 
 /** Boundary preparation only: no exposure or damage history is credited. */
 function current(){
  const w=equipmentCamp(1);if(w.fires)w.fires.clockCore=w.tick*10;
  w.deterioration=createDeteriorationState(w.seed,w.tick);return w;
 }
-function old251(w:World){
- const old=structuredClone(w);(old as {schemaVersion:number}).schemaVersion=251;delete old.deterioration;
- if(old.secondarySite)delete old.secondarySite.map.deterioration;
- return old;
-}
+const old251=(pair=false):World=>JSON.parse(readHistoricalSave(new URL(pair?'./fixtures/legacy-secondary-deterioration-251.json.gz':'./fixtures/legacy-save-schema251.json.gz',import.meta.url))) as World;
 const checkpoint=(w:World)=>new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,0)));
 
 test('252 exact local calendar and same-tick RNG change survive file/checkpoint/delta without main RNG mutation',()=>{
@@ -31,23 +29,23 @@ test('252 exact local calendar and same-tick RNG change survive file/checkpoint/
  w.deterioration!.rng=w.deterioration!.rng===1?2:1;
  const delta=structuredClone(encoder.encode(w,0,0));expect(delta.kind).toBe('delta');
  const second=decoder.adopt(delta);expect(second.status).toBe('applied');
- if(second.status==='applied')expect(second.world).toEqual(w);
+ if(second.status==='applied')expect(second.world).toEqual(campaignPresentation(w));
  expect(JSON.stringify(first.world)).toBe(frozen);expect(w.rng).toBe(rng);expect(before).not.toBe(JSON.stringify(w));
 });
 
 test('251 original two-map validation precedes neutral prospective calendar adoption',()=>{
- const {w}=preparedCassandraExpedition(),old=old251(w),before=JSON.stringify(old);
+ const old=old251(true),before=JSON.stringify(old);
  const migrated=deserializeWorld(before),expected=structuredClone(old);
- expected.schemaVersion=SCHEMA_VERSION;expected.deterioration=createDeteriorationState(old.seed,old.tick);
+ expected.deterioration=createDeteriorationState(old.seed,old.tick);
  expected.secondarySite!.map.deterioration=createDeteriorationState(old.secondarySite!.map.seed,old.tick);
- expect(migrated).toEqual(expected);expect(migrated.rng).toBe(old.rng);expect(JSON.stringify(old)).toBe(before);
- expect(migrated.deterioration).not.toBe(migrated.secondarySite!.map.deterioration);
+ expect(serializeWorld(migrated)).toBe(serializeWorld(numberOnlyWorld({...expected})));expect(migrated.rng).toBe(old.rng);expect(JSON.stringify(old)).toBe(before);
+ expect(migrated.deterioration).not.toBe(secondaryContext(migrated)!.deterioration);
  const corrupt=structuredClone(old);corrupt.secondarySite!.map.pawns[0]!.orders.queue='broken' as never;
  expect(()=>deserializeWorld(JSON.stringify(corrupt))).toThrow(/Invalid version251/);
 });
 
 test('old RAW/full/delta, inactive-map and archive future clocks refuse before adoption without replacing the owner graph',()=>{
- const base=old251(current());
+ const base=old251();
  const probes:Array<(w:Record<string,any>)=>void>=[
   w=>w.deterioration={revision:1,rng:1,lastTick:w.tick},
   w=>w.pawns[0].deterioration={revision:1,rng:1,lastTick:w.tick},
@@ -59,7 +57,7 @@ test('old RAW/full/delta, inactive-map and archive future clocks refuse before a
   expect(validDeteriorationHistoricalTransport(bad,251)).toBe(false);
   expect(()=>deserializeWorld(frozen)).toThrow(/deterioration/i);expect(checkpoint(bad).status).toBe('resync');expect(JSON.stringify(bad)).toBe(frozen);
  }
- const {w}=preparedCassandraExpedition(),old=old251(w);old.secondarySite!.map.deterioration=createDeteriorationState(old.seed,old.tick);
+ const old=old251(true);old.secondarySite!.map.deterioration=createDeteriorationState(old.seed,old.tick);
  expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/deterioration/i);
  const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();const first=decoder.adopt(structuredClone(encoder.encode(base,0,0)));
  expect(first.status).toBe('applied');if(first.status!=='applied')throw Error('Expected old baseline');const frozen=JSON.stringify(first.world);
@@ -71,7 +69,7 @@ test('old RAW/full/delta, inactive-map and archive future clocks refuse before a
 });
 
 test('RAW251 schema has precedence over a misleading world envelope before future-field rejection',()=>{
- const base=old251(current());
+ const base=old251();
  const probes:Array<(w:Record<string,any>)=>void>=[
   w=>w.deterioration=createDeteriorationState(w.seed,w.tick),
   w=>w.pawns[0].deterioration=createDeteriorationState(w.seed,w.tick),
@@ -81,7 +79,7 @@ test('RAW251 schema has precedence over a misleading world envelope before futur
   const frozen=JSON.stringify(bad);expect(validDeteriorationHistoricalTransport(bad,251)).toBe(false);
   expect(()=>deserializeWorld(frozen)).toThrow(/deterioration/i);expect(JSON.stringify(bad)).toBe(frozen);
  }
- const {w}=preparedCassandraExpedition(),secondary=old251(w) as unknown as Record<string,any>;secondary.world={};
+ const secondary=old251(true) as unknown as Record<string,any>;secondary.world={};
  secondary.secondarySite.map.deterioration=createDeteriorationState(secondary.seed,secondary.tick);
  expect(validDeteriorationHistoricalTransport(secondary,251)).toBe(false);
  expect(()=>deserializeWorld(JSON.stringify(secondary))).toThrow(/deterioration/i);
@@ -121,12 +119,15 @@ test('descriptor-safe historical checks skip large grids and catch cycles/getter
 
 test('two map-local clocks stay independent through pre-flush presentation and strict inactive validation',()=>{
  const {w,local}=preparedCassandraExpedition();
+ const site=w.worldMaps!.sites.find(s=>s.kind==='legacy-site')!,homeId=w.worldMaps!.rootMapId!;
+ expect(applyCommand(w,{type:'map-view',mapId:site.id}).ok).toBe(true);
  w.deterioration=createDeteriorationState(w.seed,w.tick);local.deterioration=createDeteriorationState(local.seed,w.tick);
- local.deterioration.rng=w.deterioration.rng===1?2:1;w.secondarySite!.selected=true;
+ local.deterioration.rng=w.deterioration.rng===1?2:1;
  const localBefore=structuredClone(local.deterioration),homeBefore=structuredClone(w.deterioration);
  const shown=campaignPresentation(w);expect(shown.deterioration).toEqual(localBefore);expect(shown.deterioration).not.toEqual(homeBefore);
  expect(checkpoint(shown).status).toBe('applied');flushSecondaryContext(w);
- expect(deserializeWorld(serializeWorld(w))).toEqual(w);expect(secondaryContext(w)!.deterioration).toEqual(localBefore);
- const bad=structuredClone(w);bad.secondarySite!.map.deterioration!.lastTick=w.tick-25;
+ const saved=serializeWorld(w);expect(serializeWorld(deserializeWorld(saved))).toBe(saved);expect(secondaryContext(w)!.deterioration).toEqual(localBefore);
+ expect(applyCommand(w,{type:'map-view',mapId:homeId}).ok).toBe(true);
+ const bad=JSON.parse(serializeWorld(w)) as World;bad.worldMaps!.sites.find(s=>s.id===site.id)!.map!.deterioration!.lastTick=w.tick-25;
  expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();expect(w.deterioration).toEqual(homeBefore);
 });

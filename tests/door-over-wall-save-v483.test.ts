@@ -10,6 +10,8 @@ import {validReadingWorld295} from '../src/sim/book-transport-295.ts';
 import {campaignOnlySummary} from '../src/sim/world-map-presentation.ts';
 import * as compatibility from '../src/sim/schema-compatibility-257.ts';
 import {advanceDoorOverWall483,buildDoorOverWallScenario483,copyDoorOverWall483,planDoorOverWall483} from './scenarios/door-over-wall-v483.ts';
+import {numberOnlyWorld} from './scenarios/old-schema.ts';
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import type {Job,World} from '../src/sim/types.ts';
 
 let paid:ReturnType<typeof buildDoorOverWallScenario483>;
@@ -25,7 +27,7 @@ test('authentic295 native reading campaign validates entirely and changes only i
  const old=JSON.parse(bytes.toString('utf8')),before=JSON.stringify(old);
  expect(old.schemaVersion).toBe(295);expect(validateCampaignSchema295(old)).toEqual([]);expect(JSON.stringify(old)).toBe(before);
  const restored=deserializeCampaign(bytes.toString('utf8')) as World;
- expect(JSON.parse(serializeCampaign(restored))).toEqual({...old,schemaVersion:296});expect(validReadingWorld295(restored)).toBe(true);
+ expect(serializeCampaign(restored)).toEqual(serializeCampaign(numberOnlyWorld(old)));expect(validReadingWorld295(restored)).toBe(true);
  expect(restored.jobs.some(j=>Object.hasOwn(j,'wallDoor296'))).toBe(false);expect(restored.nextId).toBe(old.nextId);expect(restored.rng).toBe(old.rng);
 });
 
@@ -36,13 +38,20 @@ test('authentic295 is fully checked before a wallDoor field or malformed pre-exi
  old.pawns[0].wallDoor296={manual:true};expect(validateCampaignSchema295(old).length).toBeGreaterThan(0);expect(()=>deserializeCampaign(JSON.stringify(old))).toThrow();
 });
 
-test('all explicit closed schema families retain295 and296 and refuse297',()=>{
- for(const guard of Object.values(compatibility)){expect(guard(295)).toBe(true);expect(guard(296)).toBe(true);expect(guard(297)).toBe(false);expect(guard(0)).toBe(false);}
+test('all closed schema families enforce their introduction and the supported maximum',()=>{
+ for(const [name,guard] of Object.entries(compatibility)){
+  const first=Number(/^isSchema(\d+)(?:OrLater|Or257)$/.exec(name)?.[1]);
+  expect(Number.isInteger(first),name).toBe(true);
+  expect(guard(first-1),name).toBe(false);expect(guard(first),name).toBe(true);
+  for(const version of [295,296,297,SCHEMA_VERSION])expect(guard(version),name).toBe(version>=first);
+  expect(guard(SCHEMA_VERSION+1),name).toBe(false);expect(guard(0),name).toBe(false);
+ }
  const old=JSON.parse(readFileSync(new URL('./fixtures/novel-v482-active-native.json',import.meta.url),'utf8'));
- expect(validNovelHistoricalTransport295(old,296)).toBe(true);expect(validNovelHistoricalTransport295(old,297)).toBe(false);
+ expect(validNovelHistoricalTransport295(old,296)).toBe(true);expect(validNovelHistoricalTransport295(old,297)).toBe(true);
+ expect(validNovelHistoricalTransport295(old,SCHEMA_VERSION+1)).toBe(false);
 });
 
-test.each([295,297])('wall-door shape refuses schema%s without enriching historical saves',version=>{
+test.each([295,SCHEMA_VERSION+1])('wall-door shape refuses schema%s without enriching historical saves',version=>{
  const f=planned(),before=JSON.stringify(f.world);expect(validWallDoorHistoricalTransport296(f.world,version)).toBe(false);expect(validWallDoorJob296(f.job,version)).toBe(false);expect(JSON.stringify(f.world)).toBe(before);
  const raw=JSON.parse(serializeCampaign(f.world));raw.schemaVersion=version;expect(()=>deserializeCampaign(JSON.stringify(raw))).toThrow();
 });
