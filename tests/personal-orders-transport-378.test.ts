@@ -13,6 +13,7 @@ import {designateHunt} from '../src/sim/hunting.ts';
 import {applyPersonalAnimalOrder378} from '../src/sim/personal-animal-orders-378.ts';
 import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
 import {registryCamp,preparedMap} from './helpers/world-maps-v255.ts';
+import {asOldSchema} from './scenarios/old-schema.ts';
 import {registeredMapId,flushRegisteredMap} from '../src/sim/world-map-context.ts';
 import type {World} from '../src/sim/types.ts';
 
@@ -37,9 +38,9 @@ test.each(readers)('%s preserves personal title and queue in checkpoints and sam
 });
 test.each(readers)('%s rejects schema377 future fields and malformed378 data before adoption',(_name,factory)=>{
  for(const version of [377,378])for(const feature of ['identity','queue','hunting','handling','archive'] as const){
-  const h=harness(factory);(h.w as unknown as {schemaVersion:number}).schemaVersion=version;
+  const h=harness(factory,JSON.parse(asOldSchema(JSON.stringify(createWorld(378,20,20)),version)));
   try{
-   const first=h.reader.adopt(h.packet());expect(first.status).toBe('applied');if(first.status!=='applied')continue;
+   const first=h.reader.adopt(h.packet());expect(first.status,first.status==='resync'?first.reason:undefined).toBe('applied');if(first.status!=='applied')continue;
    const before=JSON.stringify(first.world),packet=h.packet(),p=packet.world.pawns[0]!;
    if(feature==='identity')p.identity378=version===377?{revision:1,title:'Cheffe'}:{revision:1,title:''};
    if(feature==='queue')p.orderedQueue378=version===377?[{type:'read-book-295',pawnId:p.id,bookId:1}]:new Array(1);
