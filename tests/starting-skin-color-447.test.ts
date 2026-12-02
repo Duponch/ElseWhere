@@ -1,6 +1,7 @@
 import {afterEach,expect,test,vi} from 'vitest';
 import {drawStartingSkinColor447} from '../src/sim/starting-skin-color-447.ts';
 import * as skinGeneration from '../src/sim/starting-skin-color-447.ts';
+import * as hairGeneration from '../src/sim/starting-hair-color-447.ts';
 import * as skillGeneration from '../src/sim/skill-generation-372.ts';
 import {WorldGenerationRandom} from '../src/sim/world-generation-random.ts';
 import {drawStartingCandidate447} from '../src/sim/starting-candidate-birth-447.ts';
@@ -33,18 +34,22 @@ test('the real singleton gene selector consumes the second draw on the same capt
  expect(random.integerValue()).toBe(reference.integerValue());
 });
 
-test('the production melanin substep precedes skills and consumes exactly its two verified draws',()=>{
- const random=WorldGenerationRandom.fromState({seed:343017,counter:112}),skin=skinGeneration.drawStartingSkinColor447,skills=skillGeneration.coreSkillRecords372;
+test('the production melanin substep precedes hair colour and skills, consuming exactly its two verified draws',()=>{
+ const random=WorldGenerationRandom.fromState({seed:343017,counter:112}),skin=skinGeneration.drawStartingSkinColor447,hair=hairGeneration.drawStartingHairColor447,skills=skillGeneration.coreSkillRecords372;
  const order:string[]=[];let endCounter:number|undefined;
  vi.spyOn(skinGeneration,'drawStartingSkinColor447').mockImplementation(stream=>{
   const before=random.state.counter;order.push('melanin');const result=skin(stream);endCounter=random.state.counter;
   expect(endCounter-before).toBe(2);return result;
  });
+ vi.spyOn(hairGeneration,'drawStartingHairColor447').mockImplementation((stream,skinColor,age)=>{
+  order.push('hair');expect(random.state.counter).toBe(endCounter);
+  const result=hair(stream,skinColor,age);endCounter=random.state.counter;return result;
+ });
  vi.spyOn(skillGeneration,'coreSkillRecords372').mockImplementation((birth,lastResetTick)=>{
   order.push('skills');expect(random.state.counter).toBe(endCounter);return skills(birth,lastResetTick);
  });
  const pawn=drawStartingCandidate447(random,1,'crashlanded',STARTING_CANDIDATE_NAMES);
- expect(order).toEqual(['melanin','skills']);expect(pawn.appearance!.skinColor).toBeGreaterThan(0);
+ expect(order).toEqual(['melanin','hair','skills']);expect(pawn.appearance!.skinColor).toBeGreaterThan(0);
 });
 
 test('both player factions retain the advertised melanin across names and final allocation',()=>{

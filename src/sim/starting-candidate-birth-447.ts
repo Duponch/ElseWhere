@@ -10,6 +10,7 @@ import {drawStartingShuffledBackground447,drawStartingTraits447} from './startin
 import {selectStartingHead447} from './starting-head-447.ts';
 import {generateStartingAddictions447} from './starting-addictions-447.ts';
 import {drawStartingSkinColor447} from './starting-skin-color-447.ts';
+import {drawStartingHairColor447} from './starting-hair-color-447.ts';
 import {startingPawn} from './starting-pawns.ts';
 import {bornWimpRecord362} from './wimp-record-362.ts';
 import {combineWorldSeed,type WorldGenerationRandom} from './world-generation-random.ts';
@@ -22,7 +23,7 @@ import type {Pawn} from './types.ts';
  *
  * Core order delivered here: component needs, gender, age, initial needs,
  * private identity-seeded head, shuffled childhood/adulthood, name, traits,
- * body, melanin, skills, initial addictions, scenario modifiers. The head's nested stream does not advance
+ * body, melanin/hair colours, skills, initial addictions, scenario modifiers. The head's nested stream does not advance
  * this birth stream. Names, other portrait fields, age ailments and relations
  * remain the delivered adapted model; solid biographies, complete initial health and Core gear are not
  * claimed. In particular these omissions preclude a global Core RNG parity. */
@@ -57,9 +58,10 @@ export function drawStartingCandidate447(random:WorldGenerationRandom,identity:n
  if(background.adulthood)applyCoreBackstoryBody370(pawn);
  else pawn.appearance.bodyType=random.value()<.5?'Thin':birth.sex==='female'?'Female':'Male';
  // GenerateGenes is between body type and skills. With no DLC installed or forced
- // genes, melanin is its first random substep. Hair colour/brightness and
- // greying remain adapted; no invented draws replace those later substeps.
+ // genes, melanin precedes the hair gene, brightness and age-based greying.
+ // Both float colours use the existing persisted RGB24 projection.
  pawn.appearance.skinColor=drawStartingSkinColor447(random);
+ pawn.appearance.hairColor=drawStartingHairColor447(random,pawn.appearance.skinColor,Math.floor(birth.age.biologicalTicks/HUMAN_YEAR_TICKS));
  pawn.skills=coreSkillRecords372({draw:()=>random.value(),integer:(min,max)=>random.integer(min,max),ageYears:Math.floor(birth.age.biologicalTicks/HUMAN_YEAR_TICKS),background,traits,kind:startingPawnKind446(scenario)},-1);
  bornWimpRecord362(pawn,0);
  // GenerateInitialHediffs follows skills/relations and precedes styles and
