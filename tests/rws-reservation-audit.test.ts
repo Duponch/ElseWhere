@@ -6,6 +6,8 @@ import {ImportContext} from '../src/import/rimworld/convert.ts';
 import {ImportNotes} from '../src/import/rimworld/notes.ts';
 import {auditImportedReservations} from '../src/import/rimworld/import-reservation-audit.ts';
 import {createWorld} from '../src/sim/engine.ts';
+import {cookingSpot} from '../src/sim/cooking-bills.ts';
+import {placeRwsFootprint} from '../src/import/rimworld/local-coordinates.ts';
 import type {WildAnimal} from '../src/sim/wildlife-state.ts';
 
 const base=readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8');
@@ -22,6 +24,14 @@ const row=(claimant:string,job:number,target:string)=>`<li><claimant>Thing_${cla
 const sourceRows=(ctx:ImportContext,rows:string[])=>ctx.map.node.children.push(parseXml(`<reservationManager><reservations>${rows.join('')}</reservations></reservationManager>`));
 
 describe('RimWorld reservation receipts are audited, not synthesized',()=>{
+ it('reflects the directional interaction cell of single-cell Core workstations',()=>{
+  const {coordinates}=context(),source={x:7,z:9};
+  for(const kind of ['campfire','crafting-spot','butcher-spot'] as const){
+   const placed=placeRwsFootprint(coordinates,kind,source,0,[1,1])!;
+   expect(placed).toMatchObject({...coordinates.cell(source),orientation:2,exact:true});
+   expect(cookingSpot({id:1,kind,...placed,footprint:'standard'})).toEqual(coordinates.cell({x:7,z:8}));
+  }
+ });
  it('checks the original job, exact actor, real workstation, matching seat and reflected cell',()=>{
   const ctx=context(),{w}=ctx,p=w.pawns[0]!,other=w.pawns[1]!,bench=w.nextId++,chair=w.nextId++,wrongChair=w.nextId++;
   actor(ctx,'Human','Human9','Research',41,p.id);actor(ctx,'Human','Human12','Research',42,other.id);
