@@ -1,3 +1,4 @@
+import {foodCanContainHumanMeat422} from './human-food-422.ts';
 import {isPackRecipe416} from './utility-apparel-content-416.ts';
 import {isOrdnance402,ordnanceHasQuality402} from './ordnance-402.ts';
 import {isShellRecipe401,validShellIngredients401} from './shell-production-401.ts';
@@ -47,7 +48,7 @@ import { isAnimalCorpseItem, isAnimalMeat } from './biome-items.ts';
 import { foodStationUsable } from './food-workstations.ts';
 import { consumeCookingFuel } from './fuel.ts';
 import { applyCookingHeat } from './thermal-sources.ts';
-import { corpseFresh } from './corpses.ts';
+import { canButcherCorpse422 } from './human-butchery-422.ts';
 import { finishButchery } from './butchery.ts';
 import { foodPoisonFromRecipe } from './food-poisoning.ts';
 import { roomCleanliness } from './filth.ts';
@@ -145,7 +146,7 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
       ||entry.stage==='placed'&&(pile.owner.type!=='ground'||pile.owner.x!==entry.cell.x||pile.owner.z!==entry.cell.z)
       ||entry.stage==='held'&&(pile.owner.type!=='pawn'||pile.owner.pawnId!==pawn.id))){context.release();return;}
     if((coreDrug||brewing||pemmican||kibble||task.recipe==='chemfuel-from-organics')&&pile&&ticksUntilRot(pile,world.tick)<=0){context.release();return;}
-    if(!pile||!cremation&&isAnimalCorpseItem(pile.item)&&!corpseFresh(pile,world.tick)||(task.recipe==='cook-survival-meal'||task.recipe==='cook-simple-meal-bulk'||task.recipe==='cook-fine-meal-bulk'||task.recipe==='cook-lavish-meal-bulk'||task.recipe==='vegetarian-fine-meal'||task.recipe==='cook-vegetarian-fine-meal-bulk'||task.recipe==='carnivore-fine-meal'||task.recipe==='cook-carnivore-fine-meal-bulk'||task.recipe==='vegetarian-lavish-meal'||task.recipe==='cook-vegetarian-lavish-meal-bulk'||task.recipe==='cook-carnivore-lavish-meal'||task.recipe==='cook-carnivore-lavish-meal-bulk')&&ticksUntilRot(pile,world.tick)<=0||pile.item!==entry.item||pile.quantity<entry.quantity||entry.stage!=='held'&&(reservations?reservations(pile.id):reservedSource(world,pile.id))>pile.quantity){context.release();return;}
+    if(!pile||!cremation&&(isAnimalCorpseItem(pile.item)||pile.humanCorpse)&&!canButcherCorpse422(world,pile,pawn.id)||(task.recipe==='cook-survival-meal'||task.recipe==='cook-simple-meal-bulk'||task.recipe==='cook-fine-meal-bulk'||task.recipe==='cook-lavish-meal-bulk'||task.recipe==='vegetarian-fine-meal'||task.recipe==='cook-vegetarian-fine-meal-bulk'||task.recipe==='carnivore-fine-meal'||task.recipe==='cook-carnivore-fine-meal-bulk'||task.recipe==='vegetarian-lavish-meal'||task.recipe==='cook-vegetarian-lavish-meal-bulk'||task.recipe==='cook-carnivore-lavish-meal'||task.recipe==='cook-carnivore-lavish-meal-bulk')&&ticksUntilRot(pile,world.tick)<=0||pile.item!==entry.item||pile.quantity<entry.quantity||entry.stage!=='held'&&(reservations?reservations(pile.id):reservedSource(world,pile.id))>pile.quantity){context.release();return;}
     if((cremation||burningApparel)&&reservedSource(world,pile.id,pawn.id)>0){context.release();return;}
     if((task.recipe==='cook-survival-meal'||task.recipe==='cook-simple-meal-bulk'||task.recipe==='cook-fine-meal-bulk'||task.recipe==='cook-lavish-meal-bulk'||task.recipe==='vegetarian-fine-meal'||task.recipe==='cook-vegetarian-fine-meal-bulk'||task.recipe==='carnivore-fine-meal'||task.recipe==='cook-carnivore-fine-meal-bulk'||task.recipe==='vegetarian-lavish-meal'||task.recipe==='cook-vegetarian-lavish-meal-bulk'||task.recipe==='cook-carnivore-lavish-meal'||task.recipe==='cook-carnivore-lavish-meal-bulk')&&(!bill.filters[entry.item]
       ||entry.stage==='source'&&(pile.owner.type!=='ground'||(pile.owner.x-station.x)**2+(pile.owner.z-station.z)**2>bill.radius**2)
@@ -237,11 +238,12 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   const apparel=isGarment?{...newApparelState(item as ApparelItem,material,world.schemaVersion),...(activeColor?{activeColor383:activeColor}:{}),quality:craftingQuality(craftingSkill(pawn).level,()=>healthRandom(random),useInspiration360(world,pawn,'creativity'))}:undefined;
   const weapon=isGunRecipe(task.recipe)||isSmithingWeaponRecipe267(task.recipe)?{...newWeaponState(item as WeaponItem),quality:isOrdnance402(item)&&!ordnanceHasQuality402(item)||isNeolithicWeapon403(item)&&neolithicWeapon403(item).family==='club'?'normal':craftingQuality(craftingSkill(pawn).level,()=>healthRandom(random),useInspiration360(world,pawn,'creativity'))}:undefined;
   const foodPoison=world.schemaVersion>=89&&culinary&&!kibble&&!brewing&&!coreDrug?foodPoisonFromRecipe(roomCleanliness(world,pawn),(pawn.skills.cooking?.level??0),()=>healthRandom(random)):undefined;
+  const humanIngredient422=world.schemaVersion>=422&&foodCanContainHumanMeat422(item)&&task.ingredients.some(i=>i.item==='human-meat');
   const medicineSkill=medicine||coreDrug?completedMedicineSkill(pawn,task.workTicks??0):undefined;
   // All preconditions succeeded. Consume once, create once, then store physically.
   for(const [id,quantity] of used)markPileContentWrite379(pileById(world,id)!).quantity-=quantity;
   world.piles=filterPileEntries(world.piles,p=>p.quantity>0);
-  const id=world.nextId++;appendPileEntries(world.piles,{id,item,kind:ITEM_DEFINITIONS[item].kind,quantity:kibble?kibbleOutputUnits(station):recipe.outputUnits,owner:{type:'pawn',pawnId:pawn.id},...freshRot(item,world.tick),...(foodPoison?{foodPoison}:{}),...apparel?{apparel}:{},...(weapon?{weapon}:{})});
+  const id=world.nextId++;appendPileEntries(world.piles,{id,item,kind:ITEM_DEFINITIONS[item].kind,quantity:kibble?kibbleOutputUnits(station):recipe.outputUnits,owner:{type:'pawn',pawnId:pawn.id},...freshRot(item,world.tick),...(foodPoison?{foodPoison}:{}),...humanIngredient422?{humanIngredient422:true as const}:{},...apparel?{apparel}:{},...(weapon?{weapon}:{})});
   world.rng=random.rng;
   if(medicineSkill)pawn.skills.intellectual=medicineSkill;
   if(isTailoring(task.recipe)){(world.tailoring??={completed:0,cancelled:0,lostCloth:0}).completed++;}

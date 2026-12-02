@@ -106,10 +106,14 @@ export function updateWellbeing(world: World, pawn: Pawn,body?:BodyAssessment,re
   if(isMoodBasics345(world.schemaVersion))advanceRoomSize345(world,pawn,body,topology);
 }
 
-export function rememberMeal(world: World, pawn: Pawn, atTable: boolean, raw = false, food?: ItemId): void {
-  rememberRoomUse(world,pawn,'dining');rememberIngestionAt(pawn,world.tick,{atTable,raw,food});
+export function rememberMeal(world: World, pawn: Pawn, atTable: boolean, raw = false, food?: ItemId, humanIngredient422?:true): void {
+  rememberRoomUse(world,pawn,'dining');rememberIngestionAt(pawn,world.tick,{atTable,raw,food,humanIngredient422});
 }
-export function rememberIngestionAt(pawn:Pawn,tick:number,{atTable,raw=false,food}:{atTable?:boolean;raw?:boolean;food?:ItemId}):void {
+export function rememberIngestionAt(pawn:Pawn,tick:number,{atTable,raw=false,food,humanIngredient422}:{atTable?:boolean;raw?:boolean;food?:ItemId;humanIngredient422?:true}):void {
+  if(food==='human-meat'||humanIngredient422){
+    const cannibal=pawn.traits?.includes('cannibal');
+    gainMoodPoolMemory350(pawn,food==='human-meat'?cannibal?'ate-human-raw-cannibal':'ate-human-raw':cannibal?'ate-human-cooked-cannibal':'ate-human-cooked',tick);
+  }
   // Fine and lavish tastes replace one another; table/raw thoughts remain independent.
   const taste=food==='fine-meal'||food==='vegetarian-fine-meal'||food==='carnivore-fine-meal'?'ate-fine-meal' as const:food==='lavish-meal'||food==='vegetarian-lavish-meal'||food==='carnivore-lavish-meal'?'ate-lavish-meal' as const:undefined;
   const kinds = [...(atTable===false ? ['ate-without-table' as const] : []), ...(raw ? ['ate-raw-food' as const] : []), ...(taste ? [taste] : []),...(food==='nutrient-paste-meal'?['ate-nutrient-paste' as const]:[]),...(food==='kibble'?['ate-kibble' as const]:[])];
@@ -120,3 +124,4 @@ export function rememberIngestionAt(pawn:Pawn,tick:number,{atTable,raw=false,foo
    return {kind,expiresAt:tick+TICKS_PER_DAY,...ordinal!==undefined?{sourceMemoryOrdinal383:ordinal}:{}};
   })];
 }
+import {gainMoodPoolMemory350} from './mood-pool-memories-350.ts';

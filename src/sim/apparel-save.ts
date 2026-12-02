@@ -1,3 +1,4 @@
+import {isHumanLeather422} from './special-textiles-383.ts';
 import {isOrbitalTargeter421,isUtilityApparel416,validUtilityApparelCharges416} from './utility-apparel-content-416.ts';
 import {isPatchleather403} from './special-textiles-383.ts';
 import {isNewGarment402} from './apparel-definitions.ts';
@@ -28,7 +29,7 @@ const capturedApparelCandidates=(version:number):MaterialPile[]=>{
   const seen=new Set<string>(),out:MaterialPile[]=[];
   for(const item of Object.keys(APPAREL) as ApparelItem[]){
     if(version<403&&(item==='wood-war-mask'||isPatchleather403(item)))continue;
-    if(version<421&&isOrbitalTargeter421(item)||version<420&&item==='flak-jacket'||version<416&&isUtilityApparel416(item)||version<408&&item==='psychic-foil-helmet'||version<267&&isSmithingApparel267(item)||version<383&&isSpecialApparel383(item))continue;
+    if(version<422&&isHumanLeather422(item)||version<421&&isOrbitalTargeter421(item)||version<420&&item==='flak-jacket'||version<416&&isUtilityApparel416(item)||version<408&&item==='psychic-foil-helmet'||version<267&&isSmithingApparel267(item)||version<383&&isSpecialApparel383(item))continue;
     if(version<256&&isCoreStartingApparel256(item))continue;
     const historical=item==='flak-vest'||item==='cloth-shirt'||version>=72&&item==='cloth-tribalwear';
     if(version<90&&!historical||version<91&&V91_ITEM_IDS.includes(item)||version<120&&V120_ANIMAL_PRODUCT_ITEMS.includes(item)||version<141&&item==='flak-helmet'||version<148&&item==='recon-helmet'||version<241&&item==='recon-armor'||version<245&&item.endsWith('-tuque')||version<178&&item.startsWith('foxfur-')||version<308&&isTextileApparelItem308(item)||version<312&&isGarmentItem312(item)||version<353&&isHatItem353(item)||version<358&&isDevilstrandApparel358(item))continue;
@@ -48,7 +49,7 @@ export function validApparelShape(p:Record<string,unknown>,version:number):boole
   if(version<63||typeof p.item!=='string'||!Object.hasOwn(APPAREL,p.item)||!record(a))return false;
   if(!validApparelProvenance284(a,version))return false;
   const item=p.item as ApparelItem,definition=APPAREL[item];
-  if(version<421&&isOrbitalTargeter421(item)||version<420&&item==='flak-jacket'||version<416&&isUtilityApparel416(item)||version<408&&item==='psychic-foil-helmet'||version<267&&isSmithingApparel267(item)||version<383&&isSpecialApparel383(item))return false;
+  if(version<422&&isHumanLeather422(item)||version<421&&isOrbitalTargeter421(item)||version<420&&item==='flak-jacket'||version<416&&isUtilityApparel416(item)||version<408&&item==='psychic-foil-helmet'||version<267&&isSmithingApparel267(item)||version<383&&isSpecialApparel383(item))return false;
   if(isUtilityApparel416(item)
     ?!validUtilityApparelCharges416(item,a.quality,a.charges416)
     :Object.hasOwn(a,'charges416'))return false;

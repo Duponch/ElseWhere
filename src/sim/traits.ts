@@ -82,7 +82,7 @@ export const TRAITS = Object.freeze({
   sickly:n('Immunity',-1,'Maladif','Contracte de lui-même une maladie de la région en moyenne tous les 30 jours (grippe, peste, paludisme, maladie du sommeil, vers ou mécanites selon le biome). Médecine +4 à la naissance.',{randomDiseaseMtbDays:30,skillGains:{medicine:4}}),
   nudist:n('Nudist',0,'Nudiste','Humeur +20 sans vêtement couvrant le torse ou les jambes, −3 sinon.'),
   psychopath:n('Psychopath',0,'Psychopathe','Aucune empathie : ne souffre ni des morts, ni des pertes, ni des cadavres observés, ni d’un colon sans sépulture ; les discussions ne changent pas son opinion des autres et un animal lié ou une caresse ne l’émeut pas.'),
-  cannibal:n('Cannibal',0,'Cannibale','Ne souffre pas de voir un cadavre humain frais. La viande humaine n’existe pas encore dans ce jeu.'),
+  cannibal:n('Cannibal',0,'Cannibale','Apprécie la viande et les vêtements de provenance humaine. Les dépouilles et le dépeçage humains ne le troublent pas.'),
   'too-smart':n('TooSmart',0,'Trop intelligent','Apprentissage général +75 %, mais seuil de crise mineure augmenté de 12 points.',{learning:.75,breakOffset:12}),
   brawler:n('Brawler',0,'Bagarreur','Toucher en mêlée comme avec 4 niveaux de plus. Humeur −10 en portant une arme à distance. Mêlée +4 et Tir −10 à la naissance, jamais de passion pour le tir.',{meleeHit:4,skillGains:{melee:4,shooting:-10}}),
   masochist:n('Masochist',0,'Masochiste','La douleur le réjouit : humeur +5, +10, +15 ou +20 selon la douleur, au lieu des pensées de douleur habituelles.'),

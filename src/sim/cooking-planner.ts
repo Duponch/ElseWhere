@@ -32,7 +32,7 @@ import { planComponentWork } from './component-work-plan.ts';
 import { validBiofuelIngredients,MEDICINE_REQUIREMENTS,validMedicineIngredients,isGunRecipe,gunQuota,isFlakRecipe,flakRequirements,ADVANCED_COMPONENT_REQUIREMENTS,type AdvancedComponentMaterial } from './production-recipes.ts';
 import { isAnimalCorpseItem } from './biome-items.ts';
 import { foodStationUsable, usesCookingFuel } from './food-workstations.ts';
-import { corpseFresh } from './corpses.ts';
+import { canButcherCorpse422 } from './human-butchery-422.ts';
 import { ticksUntilRot } from './food-preservation.ts';
 import { planUnfinished } from './tailoring-plan.ts';
 import { footprintCells } from './definitions.ts';
@@ -118,7 +118,7 @@ export function planCooking(world:World,pawn:Pawn,reachable:Reachability,budget:
       const resumed=planUnfinished(world,pawn,station,bill,reachable,budget);if(resumed.plan)return resumed.plan;if(resumed.handled)continue;
       const byValue=cooksAnimalProducts353(bill.recipe);
       const requiresFreshIngredients=bill.recipe==='brew-wort'||isPemmicanRecipe(bill.recipe)||isKibbleRecipe(bill.recipe)||bill.recipe==='chemfuel-from-organics'||bill.recipe==='cook-survival-meal'||bill.recipe==='cook-simple-meal-bulk'||bill.recipe==='cook-fine-meal-bulk'||bill.recipe==='cook-lavish-meal-bulk'||bill.recipe==='vegetarian-fine-meal'||bill.recipe==='cook-vegetarian-fine-meal-bulk'||bill.recipe==='carnivore-fine-meal'||bill.recipe==='cook-carnivore-fine-meal-bulk'||bill.recipe==='vegetarian-lavish-meal'||bill.recipe==='cook-vegetarian-lavish-meal-bulk'||bill.recipe==='cook-carnivore-lavish-meal'||bill.recipe==='cook-carnivore-lavish-meal-bulk';
-      const sources=world.piles.filter(p=>eggAllowedForPlayer256(p)&&admittedIngredient(bill,p.item)&&(!isDisposalRecipe(bill.recipe)||disposalIngredientAllowed(bill,p))&&(!isSmeltingRecipe(bill.recipe)||smeltingIngredientAllowed(bill,p))&&(!isCremationRecipe(bill.recipe)||cremationIngredientAllowed(world,bill,p)&&(!p.humanCorpse||!burialClaim(world,p.humanCorpse.pawnId,pawn.id)))&&(isCremationRecipe(bill.recipe)||!isAnimalCorpseItem(p.item)||corpseFresh(p,world.tick))&&(!requiresFreshIngredients||ticksUntilRot(p,world.tick)>0)&&p.owner.type==='ground'&&allows(p.owner)&&distance(p.owner,station)<=bill.radius**2)
+      const sources=world.piles.filter(p=>eggAllowedForPlayer256(p)&&admittedIngredient(bill,p.item)&&(!isDisposalRecipe(bill.recipe)||disposalIngredientAllowed(bill,p))&&(!isSmeltingRecipe(bill.recipe)||smeltingIngredientAllowed(bill,p))&&(!isCremationRecipe(bill.recipe)||cremationIngredientAllowed(world,bill,p)&&(!p.humanCorpse||!burialClaim(world,p.humanCorpse.pawnId,pawn.id)))&&(isCremationRecipe(bill.recipe)||!isAnimalCorpseItem(p.item)&&!p.humanCorpse||canButcherCorpse422(world,p,pawn.id))&&(!requiresFreshIngredients||ticksUntilRot(p,world.tick)>0)&&p.owner.type==='ground'&&allows(p.owner)&&distance(p.owner,station)<=bill.radius**2)
         // Schema 353 (Core AllowMix): the least nutritious things first, then
         // distance. Every older ingredient is one unit, so this key is neutral.
         .sort((a,b)=>(byValue?cookingUnitValue353(a.item)-cookingUnitValue353(b.item):0)||distance(a.owner as Cell,station)-distance(b.owner as Cell,station)||a.id-b.id);

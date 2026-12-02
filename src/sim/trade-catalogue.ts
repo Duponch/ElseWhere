@@ -95,6 +95,7 @@ export const TRADE_CATALOGUE:Readonly<Partial<Record<ItemId,TradeCatalogueEntry>
   'shell-high-explosive':value(55,false,{healthAffectsPrice:true,maxHitPoints:60}),'shell-incendiary':value(55,false,{healthAffectsPrice:true,maxHitPoints:60}),
   hay:value(.6,false,{playerCanBuy:false,playerCanSell:false}),kibble:value(1.1,false,{playerCanBuy:false,playerCanSell:false}),
   berries:value(1.2),rice:value(1.1),potato:value(1.1),corn:value(1.1),'hare-meat':value(2),'red-fox-meat':value(2),foxfur:value(3.5),
+  'human-meat':value(.8),
   'nutrient-paste-meal':value(10,false,{playerCanSell:false}),
   'simple-meal':value(15,false,{playerCanSell:false}),'fine-meal':value(20,false,{playerCanSell:false}),'vegetarian-fine-meal':value(20,false,{playerCanSell:false}),'carnivore-fine-meal':value(20,false,{playerCanSell:false}),'lavish-meal':value(40,false,{playerCanSell:false}),'vegetarian-lavish-meal':value(40,false,{playerCanSell:false}),'carnivore-lavish-meal':value(40,false,{playerCanSell:false}),'survival-meal':value(24,true),
   'granite-blocks':value(.9,false,{playerCanSell:false}),'limestone-blocks':value(.9,false,{playerCanSell:false}),

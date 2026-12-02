@@ -189,13 +189,18 @@ export function personalMoodThoughts(pawn:Pawn,c:PersonalMoodContext):readonly M
   for(const t of [pawn.hunger<=0?starvation[Math.max(0,malnutritionStage(pawn.health?.malnutrition)-1)]:hunger[hungerStage(pawn.hunger)],v313&&c.despawned313?undefined:fatigue[restStage(pawn.rest)],c.environment?comforts[comfortStage(c.environment.comfort)]:undefined,c.environment?beauty[(v313?beautyStage313:beautyStage)(c.environment.beauty)]:undefined,pawn.prisoner?undefined:leisure[joyStage(pawn.recreation.level)],pains[painStage(pawn.health?medicalPain(pawn.health):0)]])if(t)thoughts.push(t);
   if((pawn.health?.toxicBuildup?.severity??0)>=Math.fround(.04)||cryptosleepSick256(pawn.health?.cryptosleepSickness)||(pawn.health?.flu?.severity??0)>0||(pawn.health?.immuneDiseases?.malaria?.severity??0)>0||(pawn.health?.immuneDiseases?.plague?.severity??0)>0||v313&&!!pawn.health?.infections?.cases.length||(pawn.health?.immuneDiseases?.['sleeping-sickness']?.severity??0)>0||!!pawn.health?.parasites306||!!pawn.health?.mechanites307)thoughts.push(sick);
   const ambientTemperature460=pawn.cryptosleepHeldAt271===undefined&&pawn.shipCryptosleepHeldAt277===undefined?c.ambientTemperature460:undefined;
-  let condition=1,minComfortable460=16,maxComfortable460=26,tainted351=0,taintedItem351:ApparelItem|undefined;
+  let condition=1,minComfortable460=16,maxComfortable460=26,tainted351=0,humanLeather=0,taintedItem351:ApparelItem|undefined;
   for(const pile of c.items)if(pile.owner.type==='apparel'&&pile.owner.pawnId===pawn.id){
     if(pile.apparel?.corpseWear284===true){tainted351++;taintedItem351??=pile.item as ApparelItem;}
+    if(pile.apparel?.material==='humanleather')humanLeather++;
     condition=Math.min(condition,pile.apparel!.hitPoints/APPAREL[pile.item as keyof typeof APPAREL].hitPoints);
     if(ambientTemperature460!==undefined){const insulation=apparelInsulation(pile);minComfortable460-=insulation.cold;maxComfortable460+=insulation.heat;}
   }
   if(condition<.5)thoughts.push(apparel[condition<.2?1:0]!);
+  if(humanLeather){
+    const enjoys=pawn.traits?.some(t=>t==='cannibal'||t==='bloodlust');
+    if(enjoys||!pawn.traits?.includes('psychopath'))thoughts.push(situation('human-leather-apparel','Vêtements en cuir humain',Math.min(humanLeather,4)*(enjoys?2:-2),'Le cuir humain des vêtements portés agit sur l’humeur.'));
+  }
   // Schema 351: DeadMansApparel, nullified by Bloodlust, valid while despawned.
   if(tainted351&&isStrip351(c.schemaVersion)&&!pawn.traits?.includes('bloodlust')){const dead=deadMansApparelThought351(tainted351,taintedItem351!);if(dead)thoughts.push(dead);}
   if(ambientTemperature460!==undefined)thoughts.push(...thermalMoodThoughts460(ambientTemperature460,{min:minComfortable460,max:maxComfortable460}));

@@ -1,3 +1,4 @@
+import {validHumanMealIngredient422} from './human-food-422.ts';
 import {isNeolithicWeapon403} from './neolithic-weapons-403.ts';
 import {isBreachAxe402} from './breach-axe-402.ts';
 import {isOrdnance402} from './ordnance-402.ts';
@@ -105,6 +106,7 @@ export function validatePileRecordShape(item:Record<string,unknown>,world:Pick<W
  if(unavailableEcologyItem(item.item,version))errors.push('Future animal product in older save.');
  if(!validTreePileShape(item,version,validationTick,world.nextId,(raw,tick)=>validOriginalTreeResource(raw,world,version,tick)))errors.push('Invalid or future minified tree.');
 if(!validMechCorpseShape(item,version,input.tick as number))errors.push('Invalid or future mechanoid carcass.');
+if(!validHumanMealIngredient422(item,item.item,version))errors.push('Invalid or future human meal ingredient.');
 if(!validFoodContamination(item.foodPoison,item.item as keyof typeof ITEM_DEFINITIONS,version>=89))errors.push('Invalid food contamination.');
 if(item.item==='human-corpse'?!validHumanCorpseShape(item.humanCorpse,version,input.tick as number):item.humanCorpse!==undefined)errors.push('Invalid human corpse metadata.');
 if(item.item!=='human-corpse'&&!validCorpseShape(item,version))errors.push('Invalid corpse metadata for schema.');

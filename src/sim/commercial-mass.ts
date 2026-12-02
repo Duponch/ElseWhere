@@ -51,7 +51,7 @@ const TEXTILE=Object.freeze({tribalwear:500,shirt:300,pants:500,duster:2000,park
  * Quality, HP and the seven represented stuffs do not alter these masses. */
 export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSION):number|undefined {
   if(futureMortarItem404(item,version))return undefined;
-  if(isSpecialTextileMaterial383(item))return version>=(item==='patchleather'?403:item==='thrumbofur'?382:383)?SPECIAL_TEXTILE_FACTS_383[item].massGrams:undefined;
+  if(isSpecialTextileMaterial383(item))return version>=(item==='humanleather'?422:item==='patchleather'?403:item==='thrumbofur'?382:383)?SPECIAL_TEXTILE_FACTS_383[item].massGrams:undefined;
   if(version<383&&isSpecialApparel383(item))return undefined;
   if(version>=402){const ordnance=ordnance402(item);if(ordnance)return ordnance.massGrams;}
   if(isFirearm401(item))return version>=401?FIREARMS_401[item].massGrams:undefined;
@@ -81,6 +81,7 @@ export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSIO
   if(item==='jade')return version>=256?500:undefined;
   if(item==='slag-steel-chunk')return version>=256?8000:undefined;
   if(item==='raw-fungus')return version>=256?30:undefined;
+  if(item==='human-meat')return version>=422?30:undefined;
   if(isAnimalItem256(item))return version>=256&&!unavailableEcologyItem(item,version)?(ANIMAL_ITEM_MASS_GRAMS_256 as Readonly<Partial<Record<ItemId,number>>>)[item]:undefined;
   if(item==='chocolate'&&version<394)return undefined;
   if(item==='pemmican'&&version<248)return undefined;

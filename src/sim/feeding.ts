@@ -100,7 +100,7 @@ export function processFeeding(world:World,doctor:Pawn,context:NeedContext):void
   splicePileEntries(world.piles,world.piles.indexOf(food),1);p.hunger=Math.min(100,p.hunger+nutritionOf(food));
   commitHumanIngestion299(p,ingestedAt299);
   gainFoodJoy394(world.schemaVersion,p,food);
-  rememberMeal(world,p,true,rawFoodThought(food.item),food.item);
+  rememberMeal(world,p,true,rawFoodThought(food.item),food.item,food.humanIngredient422);
   context.event(`${p.name} a mangé une portion (${t.quantity} × ${ITEM_DEFINITIONS[food.item].label}) au lit, avec l’aide de ${doctor.name}.`);
   releaseWork(world,doctor);
   ingestFoodRisk(world,p,food);

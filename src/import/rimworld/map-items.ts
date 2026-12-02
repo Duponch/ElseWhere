@@ -28,7 +28,7 @@ const items:Record<string,Item>={
  WoolMegasloth:i('megasloth-wool'),
  WoolSheep:ia('muffalo-wool','Laine de mouton : devient de la laine de muffalo.'),Synthread:i('synthread'),
  Hyperweave:i('hyperweave'),Leather_Thrumbo:i('thrumbofur'),
- Leather_Patch:i('patchleather'),Leather_Human:ix('Cuir humain : absent.'),
+ Leather_Patch:i('patchleather'),Leather_Human:i('humanleather'),
  MealNutrientPaste:i('nutrient-paste-meal'),MealSimple:i('simple-meal'),MealFine:i('fine-meal'),MealFine_Veg:i('vegetarian-fine-meal'),
  MealFine_Meat:i('carnivore-fine-meal'),MealLavish:i('lavish-meal'),MealLavish_Veg:i('vegetarian-lavish-meal'),MealLavish_Meat:i('carnivore-lavish-meal'),
  MealSurvivalPack:i('survival-meal'),Hay:i('hay'),RawBerries:i('berries'),RawRice:i('rice'),RawPotatoes:i('potato'),RawCorn:i('corn'),RawAgave:i('agave-fruit'),
@@ -73,7 +73,8 @@ for(const [race,id] of Object.entries(meats))items[`Meat_${race}`]=i(id);
 items.Meat_Goat=i('goat-meat');items.Meat_Thrumbo=i('thrumbo-meat');
 for(const [race,id,label] of [['Sheep','alpaca-meat','alpaga'],['Cow','yak-meat','yak']] as const)
  items[`Meat_${race}`]=ia(id,`Viande de cet animal : devient de la viande de ${label}, comme l’animal lui-même.`);
-for(const race of ['Alphabeaver','Human'])items[`Meat_${race}`]=ix(`Viande (${race}) : absente d’Elsewhere.`);
+items.Meat_Human=i('human-meat');
+items.Meat_Alphabeaver=ix('Viande d’alphacastor : absente d’Elsewhere.');
 for(const bird of ['Cassowary','Chicken','Cobra','Duck','Emu','Goose','Iguana','Ostrich','Tortoise','Turkey']){
  const id=bird.toLowerCase();
  items[`Egg${bird}Unfertilized`]=i(`${id}-egg-unfertilized` as ItemId);
@@ -110,7 +111,7 @@ const stuff:Record<string,DefMapping<StuffSpec>>={
  WoolSheep:adapt({construction:'muffalo-wool',apparel:'muffalo-wool'},'Laine de mouton : devient de la laine de muffalo.'),
  Leather_Thrumbo:exact({construction:'thrumbofur',apparel:'thrumbofur'}),
  Leather_Patch:exact({construction:'patchleather',apparel:'patchleather'}),
- Leather_Human:adapt({construction:'plainleather',apparel:'plainleather'},'Cuir humain : devient du cuir ordinaire.'),
+ Leather_Human:exact({construction:'humanleather',apparel:'humanleather'}),
 };
 const textiles:Record<string,ApparelMaterial>={Leather_Plain:'plainleather',Leather_Light:'light-leather',Leather_Dog:'dog-leather',Leather_Bear:'bear-leather',
  Leather_Bird:'bird-leather',Leather_Chinchilla:'chinchilla-fur',Leather_Elephant:'elephant-leather',Leather_GuineaPig:'guinea-pig-fur',Leather_Heavy:'heavy-fur',

@@ -114,6 +114,7 @@ export function pileMaxHp(p:Pick<MaterialPile,'kind'|'item'>,version=p.item==='d
   if(version<256&&(p.item==='flak-pants'||p.item==='plasteel-flak-helmet'))return 0;
   if(p.item==='slag-steel-chunk')return version>=256?300:0;
   if(p.item==='hops'||p.item==='wort'||p.item==='beer')return version>=265?(p.item==='beer'?50:60):0;
+  if(p.item==='human-meat')return version>=422&&p.kind==='food'?60:0;
   if(p.item==='dye'||p.item==='ambrosia')return version>=382?50:0;
   if(p.item==='reinforced-barrel')return version>=404&&p.kind==='component'?75:0;
   if(p.item===RESURRECTION_SERUM_417)return version>=417&&p.kind==='artifact'?RESURRECTION_FACTS_417.hitPoints:0;
@@ -142,6 +143,7 @@ export function pileFlammability(p:Pick<MaterialPile,'kind'|'item'>):number {
   if(isSpecialTextileMaterial383(p.item))return SPECIAL_TEXTILE_FACTS_383[p.item].flammability;
   if(isSpecialApparel383(p.item))return SPECIAL_TEXTILE_FACTS_383[APPAREL[p.item].material as keyof typeof SPECIAL_TEXTILE_FACTS_383].flammability;
   if(p.item==='dye'||p.item==='ambrosia')return 1;
+  if(p.item==='human-meat')return .5;
   if(p.kind==='neurotrainer')return NEUROTRAINER_FACTS_400.flammability;
   if(p.item==='ai-core'&&p.kind==='ai-core')return AI_CORE_CONTENT_298.flammability;
   if(p.kind==='book')return 1;

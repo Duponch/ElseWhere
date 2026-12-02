@@ -114,7 +114,7 @@ export function advanceHumanCorpses(w:World,layout?:ThermalLayout):void {
 }
 /** All still attached possessions are destroyed together; a dropped weapon is
  * deliberately absent. Preflight the whole ledger before changing any owner. */
-export function destroyHumanCorpse(w:World,pile:MaterialPile,cause:'fire'|'bullet'|'bomb'|'cremation'|'roof'='fire'):boolean {
+export function destroyHumanCorpse(w:World,pile:MaterialPile,cause:'fire'|'bullet'|'bomb'|'cremation'|'butchery'|'roof'='fire'):boolean {
   const person=corpsePawn(w,pile);if(!person||!w.piles.includes(pile))return false;
   return destroyHumanBodyContents(w,person,pile,cause);
 }
@@ -124,7 +124,7 @@ export function destroyRetainedHumanBody256(w:World,person:Pawn):boolean {
   if(w.schemaVersion<256||!w.pawns.includes(person)||person.state!=='dead'||!person.health?.death||person.body?.lostAt!==undefined||person.body?.pileId!==undefined)return false;
   return destroyHumanBodyContents(w,person,undefined,'roof');
 }
-function destroyHumanBodyContents(w:World,person:Pawn,pile:MaterialPile|undefined,cause:'fire'|'bullet'|'bomb'|'cremation'|'roof'):boolean {
+function destroyHumanBodyContents(w:World,person:Pawn,pile:MaterialPile|undefined,cause:'fire'|'bullet'|'bomb'|'cremation'|'butchery'|'roof'):boolean {
   const contents=w.piles.filter(p=>p===pile||[...(!pile?['pawn']:[]),'equipment','apparel','inventory'].includes(p.owner.type)&&'pawnId' in p.owner&&p.owner.pawnId===person.id);
   const packed=w.packed.filter(p=>(p.owner.type==='inventory'||!pile&&p.owner.type==='pawn')&&p.owner.pawnId===person.id);
   const lost={...w.destroyed?.lost};

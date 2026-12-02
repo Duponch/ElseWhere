@@ -32,6 +32,7 @@ export const BEDROLL_TEXTILES_256=Object.freeze({
  synthread:Object.freeze({category:'fabric' as const,workFactor:1,workOffset:0,hitPointsFactor:SPECIAL_TEXTILE_FACTS_383.synthread.hitPointsFactor,flammabilityFactor:.7,beautyFactor:2.3,beautyOffset:0,restFactor:1}),
  hyperweave:Object.freeze({category:'fabric' as const,workFactor:1,workOffset:0,hitPointsFactor:SPECIAL_TEXTILE_FACTS_383.hyperweave.hitPointsFactor,flammabilityFactor:.4,beautyFactor:5.5,beautyOffset:0,restFactor:1}),
  thrumbofur:Object.freeze({category:'leathery' as const,workFactor:1,workOffset:0,hitPointsFactor:SPECIAL_TEXTILE_FACTS_383.thrumbofur.hitPointsFactor,flammabilityFactor:1,beautyFactor:8,beautyOffset:0,restFactor:1}),
+ humanleather:Object.freeze({category:'leathery' as const,workFactor:1,workOffset:0,hitPointsFactor:1,flammabilityFactor:1,beautyFactor:1,beautyOffset:0,restFactor:1}),
 });
 export type BedrollTextile256=keyof typeof BEDROLL_TEXTILES_256;
 export const BEDROLL_MATERIALS_256=Object.freeze(Object.keys(BEDROLL_TEXTILES_256) as BedrollTextile256[]);
@@ -44,6 +45,7 @@ export const textileStructureMaxHp383=(base:number,material:BedrollTextile256):n
 /** Base item market values, not a sale price or a stuff factor. */
 export const BEDROLL_TEXTILE_MARKET_VALUES_256=Object.freeze({
  patchleather:SPECIAL_TEXTILE_FACTS_383.patchleather.marketValue,
+ humanleather:SPECIAL_TEXTILE_FACTS_383.humanleather.marketValue,
  "dog-leather":2,
  "cloth":1.5,
  "light-leather":1.9,

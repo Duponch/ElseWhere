@@ -47,7 +47,7 @@ export function advanceGroupIngestion(group:ActiveGroup,c:GroupIngestionContext)
     person.hunger=Math.min(100,person.hunger+ITEM_DEFINITIONS[pile.item].nutrition*quantity);
     commitHumanIngestion299(person,ingestedAt299);
     // No dining-room observation or missing-table thought without that job.
-    rememberIngestionAt(person,c.tick,{raw:false,food:pile.item});
+    rememberIngestionAt(person,c.tick,{raw:false,food:pile.item,humanIngredient422:pile.humanIngredient422});
     if(pemmican)setGroupPemmicanCounter(group,'consumed',consumed);else group.ledger.foodConsumed=consumed;
     removed.push({pawnId:owner.pawnId,grams:mass*quantity});
     if(cause){

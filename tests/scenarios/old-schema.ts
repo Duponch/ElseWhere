@@ -7,8 +7,8 @@ import {isTextileApparelItem308,isTextileMaterial308} from '../../src/sim/textil
 import {isGarmentItem312,isHatItem353} from '../../src/sim/apparel-definitions.ts';
 import {isCookingAnimalProduct353} from '../../src/sim/cooking-ingredients-353.ts';
 import {isDevilstrandItem358} from '../../src/sim/devilstrand-358.ts';
-import {isSpecialApparel383,isSpecialTextileMaterial383,isFutureSpecialTextileItem383} from '../../src/sim/special-textiles-383.ts';
-import {unavailableEcologyItem} from '../../src/sim/cave-products-256.ts';
+import {isHumanLeather422,isSpecialApparel383,isSpecialTextileMaterial383,isFutureSpecialTextileItem383} from '../../src/sim/special-textiles-383.ts';
+import {isHumanButcheryItem422,unavailableEcologyItem} from '../../src/sim/cave-products-256.ts';
 import {createDefaultApparelPolicyRegistry} from '../../src/sim/apparel-policy.ts';
 import {initialFoodPolicies} from '../../src/sim/food-policy.ts';
 import {deserializeWorld,serializeWorld} from '../../src/sim/serialization.ts';
@@ -390,7 +390,11 @@ function strip(value:unknown,version:number):void {
   // Schema 382 introduces an opt-in dye storage category. A fixture of an
   // older newly created zone/shelf keeps its own flags and no future key.
   if(version<382&&o.filters&&typeof o.filters==='object'&&!Array.isArray(o.filters))delete (o.filters as Record<string,unknown>).dye;
-  if(version<382&&Array.isArray(o.allowed)&&typeof o.name==='string'&&Number.isSafeInteger(o.id))o.allowed=o.allowed.filter(id=>!unavailableEcologyItem(id,version));
+  if(Array.isArray(o.allowed)&&typeof o.name==='string'&&Number.isSafeInteger(o.id))o.allowed=o.allowed.filter(id=>!unavailableEcologyItem(id,version));
+  if(version<422){
+    if(Array.isArray(o.allowedItems)&&Array.isArray(o.allowedMaterials)){o.allowedItems=o.allowedItems.filter(i=>!isHumanLeather422(i));o.allowedMaterials=o.allowedMaterials.filter(m=>!isHumanLeather422(m));}
+    if(typeof o.recipe==='string'&&o.filters&&typeof o.filters==='object'&&!Array.isArray(o.filters))for(const k of Object.keys(o.filters))if(isHumanButcheryItem422(k)||o.recipe==='butcher-creature'&&k==='human-corpse')delete (o.filters as Record<string,unknown>)[k];
+  }
   // A custom title can be omitted; a real banishment/departure or queued
   // intent cannot be erased to manufacture a historical save.
   if(version<378&&o.identity378&&typeof o.identity378==='object'&&!Object.hasOwn(o.identity378,'banishedAt'))delete o.identity378;

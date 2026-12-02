@@ -117,7 +117,8 @@ export function dispensePasteAtContact(world:World,pawn:Pawn,request:PasteReques
     ||world.packed.some(p=>p.owner.type==='pawn'&&p.owner.pawnId===pawn.id)||!Number.isSafeInteger(world.nextId+1))return;
   const removed=request.ingredients!.filter(i=>pileById(world,i.pileId)!.quantity===i.quantity).length;
   if(world.piles.length-removed+1>32768)return;
-  const pile:MaterialPile={id:world.nextId,kind:'food',item:'nutrient-paste-meal',quantity:1,owner:{type:'pawn',pawnId:pawn.id},...freshRot('nutrient-paste-meal',world.tick)};
+  const humanIngredient422=world.schemaVersion>=422&&request.ingredients!.some(i=>pileById(world,i.pileId)?.item==='human-meat');
+  const pile:MaterialPile={...humanIngredient422?{humanIngredient422:true as const}:{},id:world.nextId,kind:'food',item:'nutrient-paste-meal',quantity:1,owner:{type:'pawn',pawnId:pawn.id},...freshRot('nutrient-paste-meal',world.tick)};
   for(const i of request.ingredients!){const p=pileById(world,i.pileId)!;markPileContentWrite379(p).quantity-=i.quantity;}
   world.piles=filterPileEntries(world.piles,p=>p.quantity>0);world.nextId++;appendPileEntries(world.piles,pile);
   delete request.ingredients;request.producedAt=world.tick;refreshStock(world);return pile;

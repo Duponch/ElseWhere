@@ -19,6 +19,6 @@ export function applyEggPermission256(world:World,command:EggPermissionCommand25
  return {ok:true};
 }
 /** Unequal permissions remain separate; only the destination owns parents. */
-export function canMergeEggPile256(a:Pick<MaterialPile,'egg'|'eggForbidden'>,b:Pick<MaterialPile,'egg'|'eggForbidden'>):boolean {
- return a.eggForbidden===b.eggForbidden&&(!a.egg&&!b.egg||!!a.egg&&!!b.egg&&a.egg.atTick===b.egg.atTick&&(a.egg.temperatureDamage>=1)===(b.egg.temperatureDamage>=1));
+export function canMergeEggPile256(a:Pick<MaterialPile,'egg'|'eggForbidden'|'humanIngredient422'>,b:Pick<MaterialPile,'egg'|'eggForbidden'|'humanIngredient422'>):boolean {
+ return a.humanIngredient422===b.humanIngredient422&&a.eggForbidden===b.eggForbidden&&(!a.egg&&!b.egg||!!a.egg&&!!b.egg&&a.egg.atTick===b.egg.atTick&&(a.egg.temperatureDamage>=1)===(b.egg.temperatureDamage>=1));
 }

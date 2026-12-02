@@ -330,7 +330,7 @@ export const PRODUCTION_RECIPES = Object.freeze({
   'make-advanced-component':Object.freeze({label:'Composant avancé',station:'fabrication-bench',work:'craft',inputs:['component','steel','plasteel','gold'] as readonly ProductionIngredient[],units:34,workTicks:1000,outputUnits:1}),
   'smash-mechanoid':Object.freeze({label:'Concasser une carcasse mécanique',station:'crafting-spot',work:'craft',inputs:MECH_CORPSE_ITEMS as readonly ProductionIngredient[],units:1,workTicks:45,outputUnits:23}),
   'shred-mechanoid':Object.freeze({label:'Broyer une carcasse mécanique',station:'machining-table',work:'craft',inputs:MECH_CORPSE_ITEMS as readonly ProductionIngredient[],units:1,workTicks:30,outputUnits:23}),
-  'butcher-creature':Object.freeze({label:'Dépecer une créature',station:'butcher-spot',work:'cook',inputs:ANIMAL_CORPSE_ITEMS as readonly ProductionIngredient[],units:1,workTicks:45,outputUnits:50}),
+  'butcher-creature':Object.freeze({label:'Dépecer une créature',station:'butcher-spot',work:'cook',inputs:[...ANIMAL_CORPSE_ITEMS,'human-corpse'] as readonly ProductionIngredient[],units:1,workTicks:45,outputUnits:50}),
   shirt:Object.freeze({label:'Chemise',station:'tailor-bench',work:'craft',inputs:APPAREL_MATERIALS as readonly ProductionIngredient[],units:45,workTicks:270,outputUnits:1}),
   tribalwear:Object.freeze({label:'Tenue tribale',station:'crafting-spot',work:'craft',inputs:APPAREL_MATERIALS as readonly ProductionIngredient[],units:60,workTicks:180,outputUnits:1}),
   pants:Object.freeze({label:'Pantalon',station:'tailor-bench',work:'craft',inputs:APPAREL_MATERIALS as readonly ProductionIngredient[],units:40,workTicks:160,outputUnits:1}),

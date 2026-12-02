@@ -247,7 +247,7 @@ for(const kind of Object.keys(JOB_DURATION) as JobKind[]) {
 export function validConstructionMaterial(kind:unknown,material:unknown,version:number=SCHEMA_VERSION):boolean {
   if(isBookcaseKind383(kind))return version>=383&&isBarricadeMaterial382(material);
   if(version<403&&material==='patchleather')return false;
-  if(version<383&&isSpecialTextileMaterial383(material))return false;
+  if(version<422&&material==='humanleather'||version<383&&isSpecialTextileMaterial383(material))return false;
   if(kind==='barricade')return version>=382&&isBarricadeMaterial382(material);
   if(isJoyTableKind354(kind))return isJoyTablesSchema354(version)&&typeof material==='string'&&!isUpholsteryMaterial(material as ConstructionMaterial)&&recipes.has(`${kind}:${material}`);
   if(isShipComputerSensorsKind298(kind))return isSchema298OrLater(version)&&material==='steel';

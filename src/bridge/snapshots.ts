@@ -1,3 +1,4 @@
+import {validHumanMealIngredient422} from '../sim/human-food-422.ts';
 import {validFrameOwners301} from '../sim/finish-frame-save-301.ts';
 import {validPersonalOrdersTransport378,validPersonalOrdersProjection378} from './personal-orders-transport-378.ts';
 import {validateBanishedDepartures378} from '../sim/pawn-banish-save-378.ts';
@@ -903,7 +904,7 @@ function validPile(pile:MaterialPile,world:World|DynamicWorld,deferAnimalHolder=
       ||!world.structures.some(s=>s.id===owner.structureId&&s.kind==='egg-box')||!eggSpeciesForItem256(pile.item)||pile.kind!=='food'
       ||pile.quantity>EGG_BOX_MAX_CONTENT_374||Object.hasOwn(pile,'eggForbidden')||Object.hasOwn(pile,'forbidden'))return false;
   }else return false;
-  if(Object.keys(pile).some(key=>!['id','kind','item','quantity','owner','rot','foodPoison','corpse','humanCorpse','mechCorpse','damage','unfinished','gunWork','flakWork','componentWork','artWork','smithingWork','prostheticWork273','apparel','weapon','haulRequested','innerResource','plantPack','egg','eggForbidden','forbidden',...((Number(world.schemaVersion)===295||(Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion))))?['book']:[])].includes(key)))return false;
+  if(Object.keys(pile).some(key=>!['id','kind','item','quantity','owner','rot','foodPoison','humanIngredient422','corpse','humanCorpse','mechCorpse','damage','unfinished','gunWork','flakWork','componentWork','artWork','smithingWork','prostheticWork273','apparel','weapon','haulRequested','innerResource','plantPack','egg','eggForbidden','forbidden',...((Number(world.schemaVersion)===295||(Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion))))?['book']:[])].includes(key)))return false;
   if(!validMaterialPermission256(pile,world.schemaVersion))return false;
   if(!validEggPile256(pile,world.schemaVersion,heldDuckInventoryClock256(world,pile,world.schemaVersion,world.tick),world.nextId)||unavailableEcologyItem(pile.item,world.schemaVersion))return false;
   if(world.schemaVersion<194&&Object.hasOwn(pile,'mechCorpse'))return false;
@@ -915,7 +916,7 @@ function validPile(pile:MaterialPile,world:World|DynamicWorld,deferAnimalHolder=
     ||!Number.isSafeInteger(rot.atTick)||rot.atTick<0||rot.atTick>world.tick
     ||rot.rate!==undefined&&(!Number.isFinite(rot.rate)||rot.rate<0||rot.rate>1)))return false;
   const record=pile as unknown as Record<string,unknown>;
-  return validFoodContamination(pile.foodPoison,pile.item,world.schemaVersion>=89)
+  return validHumanMealIngredient422(pile,pile.item,world.schemaVersion)&&validFoodContamination(pile.foodPoison,pile.item,world.schemaVersion>=89)
     &&validMechCorpseShape(pile,world.schemaVersion,world.tick)
     &&(pile.item==='human-corpse'?validHumanCorpseShape(pile.humanCorpse,world.schemaVersion,world.tick):pile.humanCorpse===undefined)
     &&(pile.item==='human-corpse'||validCorpseShape(record,world.schemaVersion))

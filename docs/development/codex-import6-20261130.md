@@ -1324,3 +1324,7 @@ GeneratedSave contient encore deux exemplaires de chacun de ces cinq types au de
 ## Lot codex-import35
 
 La qualification reprise au schéma 421 confirme les deux générateurs de tornade de GeneratedSave. Ils figurent parmi les vêtements utilitaires repris et le nombre d’objets et piles perdus passe de 10 à 8. Yes, Test et GeneratedSave ont chacun franchi 600 ticks, deux relectures exactes, la sonde d’anniversaire et quatre publications adoptées. Les trois sources sont intactes. GeneratedSave a suivi le mode test explicite.
+
+### Dépeçage et matières humaines · schéma 422
+
+Le dépeçage reprend l’identité de la dépouille, le rendement selon les parties naturelles présentes et l’état clinique, le sang et les conséquences de la boucherie. Les pensées du travailleur et de la colonie durent six jours. Cannibale, Soif de sang et Psychopathe les neutralisent. Les recettes restent filtrées par défaut. La viande humaine suit les règles de pourriture de la viande crue. Sa présence dans les repas est conservée à la fabrication, à l’import, au fractionnement des piles et lors de la consommation. Les pensées de consommation distinguent viande crue, plat et cannibalisme. La provenance du cuir passe par la matière réelle du vêtement. La pensée dépend du nombre de pièces portées et des traits.
