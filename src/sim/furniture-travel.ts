@@ -146,7 +146,7 @@ export function canStandAt(world:World,cell:Cell,geometry?:StructureNavigationGe
   const version=world.schemaVersion;
   geometry??=captureStructureNavigation(world);
   if(!Number.isInteger(cell.x)||!Number.isInteger(cell.z)||cell.x<0||cell.z<0||cell.x>=world.width||cell.z>=world.height||['rock','water'].includes(world.tiles[cell.z*world.width+cell.x]!.terrain))return false;
-  for(const s of geometry?.at(cell)??world.structures)if(s.id!==ignore&&(geometry||footprintContains(s,cell))&&(version<22?s.kind==='wall'||s.kind==='table':!FURNITURE_TRAVEL[s.kind].stand))return false;
+  for(const s of geometry?.at(cell)??world.structures)if((geometry||footprintContains(s,cell))&&(version<22?s.kind==='wall'||s.kind==='table':!FURNITURE_TRAVEL[s.kind].stand)&&s.id!==ignore)return false;
   if(version>=28){
     // The cell is an in-map integer cell here: the pile index answers in a step.
     const index=pileIndex(world),indexed=index?!!(index.groundFacts[cell.z*world.width+cell.x]!&PILE_CHUNK):undefined;

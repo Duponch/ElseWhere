@@ -10,10 +10,11 @@ import { promoteWallDoorManual296 } from './wall-door-runtime-296.ts';
 export interface DeconstructionTarget { structureId: number; kind: Structure['kind']; material?:ConstructionMaterial }
 /** Lost construction wood and retired fuel history are distinct ledger terms. */
 export interface DeconstructionLedger { lostHay365?:number; lostGold298?:number; lostJade382?:number; lostAiCores298?:number; lostPlasteel275?:number; lostAdvancedComponents271?:number; lostWort?:number; lostBeer?:number; count: number; lostWood: number; fuelTicks: number; lostSteel?:number; lostSilver?:number; lostUranium?:number; lostComponents?:number; lostBlocks?:Partial<Record<import('./building-materials.ts').BlockMaterial,number>>; lostTextiles?:Partial<Record<import('./building-materials.ts').UpholsteryMaterial,number>> }
-export const deconstructionAt = (world: World, cell: Cell & {targetId?:number}) => world.structures.find(s => !isCrater439(s.kind)&&(cell.targetId===undefined||s.id===cell.targetId)&&footprintContains(s, cell));
+export const deconstructionAt = (world: World, cell: Cell & {targetId?:number}) => world.structures.find(s => (cell.targetId===undefined||s.id===cell.targetId)&&footprintContains(s, cell)&&!isCrater439(s.kind));
 export const deconstructionTarget = (world: World, job: Job) => world.structures.find(s => s.id === job.deconstruction?.structureId);
 export function deconstructionReserved(world: World, id: number, exceptPawn?: number): boolean {
-  return world.pawns.some(p=>p.id!==exceptPawn&&(p.serviceTask439?.targetId===id||p.paintTask438?.targets.some(d=>d.target==='building'&&d.id===id)))||world.jobs.some(j => (j.deconstruction?.structureId??j.furniture?.structureId) === id && j.reservedBy !== null && j.reservedBy !== exceptPawn);
+  if((world.service439||world.paint438)&&world.pawns.some(p=>p.id!==exceptPawn&&(p.serviceTask439?.targetId===id||p.paintTask438?.targets.some(d=>d.target==='building'&&d.id===id))))return true;
+  return world.jobs.some(j => (j.deconstruction?.structureId??j.furniture?.structureId) === id && j.reservedBy !== null && j.reservedBy !== exceptPawn);
 }
 /** Reserve the object, not its owner's bed assignment or a table's eating surface.
  * A queued order may follow the same pawn's service; other users must finish first. */

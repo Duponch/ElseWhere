@@ -33,7 +33,7 @@ export function campfire(world: World, id: number): Structure | undefined {
 }
 /** Waiting refuels reserve the workstation as well as their fuel. */
 export function fuelStationReserved(world: World, id: number, exceptPawn?: number): boolean {
-  if(deconstructionReserved(world,id,exceptPawn)||world.pawns.some(p=>p.id!==exceptPawn&&p.serviceTask439?.targetId===id))return true;
+  if(deconstructionReserved(world,id,exceptPawn))return true;
   for(const p of world.pawns) {
     if(p.id!==exceptPawn&&(p.cooking?.stationId===id||p.haul?.destination.type==='fuel'&&p.haul.destination.structureId===id))return true;
     for(const task of p.orders?.queue??[])if(typeof task!=='number'&&(isCookingOrder(task)?task.cooking.stationId===id:task.destination.type==='fuel'&&task.destination.structureId===id))return true;

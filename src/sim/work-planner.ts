@@ -872,7 +872,8 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
     return;
    }
   }};
-  const families=WORK_FAMILIES.filter(family=>(family.minimumSchema===undefined||world.schemaVersion>=family.minimumSchema)&&(!family.rimOnly||rim));
+  const families=WORK_FAMILIES.filter(family=>(family.minimumSchema===undefined||world.schemaVersion>=family.minimumSchema)&&(!family.rimOnly||rim)
+    &&(family.id!==30||painting)&&(family.id!==31||servicing));
 
   const bestSoFar=():Candidate|null=>best;
   if(!rim)for(const family of families)runFamily(family.id);
