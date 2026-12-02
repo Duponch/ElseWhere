@@ -1400,3 +1400,5 @@ Quatre processus Node séparés ont exécuté le même import suivi de 200 ticks
 Les quatre passages mesurent la colonie importée avec les mécanismes actifs de leur version. L’écart par paire varie de +1,73 à +8,68 ms par tick. La marge de C: a été vérifiée au-dessus de 22 Gio pendant les contrôles.
 
 Le 2 décembre, la comparaison alternée des 15 commits, le rejeu strict du Worker et les mesures après correction ont été consignés dans le [bilan de coût du lot import 35](codex-import35-perf-20261202.md).
+
+Le [lot import 36](codex-import36-20261202.md) poursuit ces reprises au schéma 435. Il contient le relevé qualifié des trois témoins, l’inventaire des familles Core encore sous-couvertes et les mesures alternées sur Yes et Les Forges.

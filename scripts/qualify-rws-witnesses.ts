@@ -93,6 +93,8 @@ function census(w:World,conversion:RwsConversion,save:RwsSave){
   completedAdvancedLights:w.research?.advancedLights?.completedAt!==undefined,
   concreteOnSoftSand:w.tiles.filter(t=>t.terrain==='soft-sand'&&t.floor==='ancient-concrete').length,
   developerFloors:w.developerPlacements381?.floors.length??0,developerBills:w.developerPlacements381?.bills?.length??0,
+  floodLights:w.structures.filter(s=>s.kind==='flood-light').length,customLampColors:w.structures.filter(s=>s.lightColor!==undefined).length,
+  partialStorageHauls:w.pawns.filter(p=>p.haul?.partialStorage431).length,
   billsBeforeResearch:sum(w.structures,s=>s.bills?.filter(b=>!productionResearchUnlocked(w,b.recipe)).length??0),
   marineBillsBeforeResearch:sum(w.structures,s=>s.bills?.filter(b=>(b.recipe==='make-marine-armor'||b.recipe==='make-marine-helmet')&&!productionResearchUnlocked(w,b.recipe)).length??0),
   bionicBillsBeforeResearch:sum(w.structures,s=>s.bills?.filter(b=>b.recipe.startsWith('make-bionic-')&&!productionResearchUnlocked(w,b.recipe)).length??0),
@@ -185,8 +187,13 @@ for(const {file,developerTest} of inputs){
    if(facts.activeApparel.exact!==facts.activeApparel.mapped)e.push('Une couleur active de vêtement effectivement importé diffère de la source.');
    if(sourceHash==='bd9af6c8d0da9c9f29ff98ae2193f0ebb64f95614ec51021f6f5ae5fa2e952b3'&&(facts.activeApparel.source!==183||facts.activeApparel.mapped<114))e.push('Régression du corpus de couleurs actives de Yes (183 sources, au moins 114 propriétaires admis).');
    if(contracts[sourceHash]&&(people.mappedOwners<5||people.mappedLeaders<6))e.push('Régression des identités hors carte / chefs de faction.');
-   const expectedJobs=sourceHash==='bd9af6c8d0da9c9f29ff98ae2193f0ebb64f95614ec51021f6f5ae5fa2e952b3'?10:sourceHash==='50232588cecceb82dabb2c26c14bc78b1774488eae465413ee65f7f7758ff064'?3:11;
-   if(contracts[sourceHash]&&(c.notes.after.get('active-jobs')??0)<expectedJobs)e.push('Régression des tâches en cours.');
+   const yes=sourceHash==='bd9af6c8d0da9c9f29ff98ae2193f0ebb64f95614ec51021f6f5ae5fa2e952b3',test=sourceHash==='50232588cecceb82dabb2c26c14bc78b1774488eae465413ee65f7f7758ff064';
+   if(contracts[sourceHash]){
+    if((c.notes.after.get('active-jobs')??0)<(yes?12:test?3:29))e.push('Régression des tâches en cours.');
+    if((c.notes.after.get('reservations')??0)<(yes?32:test?2:51))e.push('Régression des réservations actives.');
+    if(facts.floodLights!==(test?0:1)||facts.customLampColors!==(yes?11:0))e.push('Projecteur ou couleur de lampe perdue.');
+    if(facts.partialStorageHauls!==(yes?2:0))e.push('Dépôt partiel en cours perdu.');
+   }
    result.contractErrors=e;if(e.length)failed=true;}
   result.families=Object.fromEntries(FAMILIES.map(f=>[f,{before:c.notes.before.get(f),after:c.notes.after.get(f),...c.notes.summary(f)}]));
   if(details)result.gaps=FAMILIES.flatMap(f=>[...(c.notes.tallies.get(f)?.values()??[])].filter(row=>row.status!=='exact').map(row=>({family:f,...row,origin:gapOrigin(f,row)})));
