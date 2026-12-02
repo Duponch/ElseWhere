@@ -35,19 +35,23 @@ it('imports actual alphabeaver identity, anatomy, meat and precise age with stab
  expect(validateWorld(w)).toEqual([]);
  const text=serializeCampaignUnchecked(w);expect(serializeCampaignUnchecked(deserializeCampaign(text))).toBe(text);
 });
-it('uses exclusive tree food, Core hunger, reproductive and retaliation facts',()=>{
+it('uses the Core dendrovore mask, hunger, reproductive and retaliation facts',()=>{
  const {animal:a}=imported(),facts=animalCore256('alphabeaver');
- expect(animalDietFlags256(a.species)).toBe(0x80);expect(animalPlantDiet256(a)).toBe(false);expect(animalPlantDiet256(a,true)).toBe(true);
- for(const item of ['alphabeaver-meat','hay','rice','milk','kibble','simple-meal'] as const)expect(animalItemDiet256(a,item)).toBe(false);
+ expect(animalDietFlags256(a.species)).toBe(0x1a91);expect(animalPlantDiet256(a)).toBe(false);expect(animalPlantDiet256(a,true)).toBe(true);
+ for(const item of ['alphabeaver-meat','hay','milk','simple-meal'] as const)expect(animalItemDiet256(a,item),item).toBe(false);
+ for(const item of ['rice','kibble','raw-fungus','pemmican'] as const){
+  expect(animalItemDiet256(a,item),item).toBe(true);
+  expect(animalItemDiet256(a,item,false,446),item).toBe(false);
+ }
  expect(animalFoodPerDay(a)).toBeCloseTo(4.8);expect(animalNutritionMax(a)).toBeCloseTo(.45);
  expect(gestationTicks(a.species)).toBe(8.5*TICKS_PER_DAY);expect(facts.race.litterSizeCurve).toEqual([[.5,0],[1,1],[3,1],[3.5,0]]);
  expect(facts.race.manhunterOnDamageChance).toBe(.5);expect(facts.race.manhunterOnTameFailChance).toBe(.1);
 });
-it('physically eats its selected tree while leaving grass and grain in place',()=>{
+it('physically eats its selected tree while leaving grass in place',()=>{
  const {world:w,animal:a}=imported();
  const tree={id:w.nextId++,kind:'tree' as const,species:'pine' as const,x:a.x+1,z:a.z,amount:27,growth:1,growthTick:w.tick};
  const grass={id:w.nextId++,kind:'wild-plant' as const,species:'grass' as const,x:a.x,z:a.z+1,amount:0,growth:1,growthTick:w.tick};
- w.resources=[tree,grass];a.food=0;
+ w.resources=[tree,grass];w.piles=[];a.food=0;
  const choices=animalFoods(w,a);expect(choices.map(c=>c.id)).toEqual([tree.id]);
  a.meal={kind:'plant',id:tree.id,quantity:1,progress:50};
  finishAnimalMeal(w,a);

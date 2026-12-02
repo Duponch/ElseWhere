@@ -33,6 +33,7 @@ const reach=(w:World,p:Pawn)=>reachableCells(w,p,blockedCells(w),new Set());
 
 // Core RaceProperties.foodType, including inherited animal defs.
 const withoutRoughFodder:ReadonlySet<AnimalSpeciesId>=new Set([
+  'alphabeaver', // DendrovoreAnimal includes Tree and Kibble, without Plant (Hay).
   'grizzly-bear','polar-bear','yorkshire-terrier','labrador-retriever','husky',
   'cougar','panther','lynx','cat','cobra','warg','timber-wolf','arctic-wolf',
   'fennec-fox','red-fox','arctic-fox','megascarab','spelopede','megaspider',

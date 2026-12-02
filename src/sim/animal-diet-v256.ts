@@ -6,7 +6,8 @@ import {isAnimalMeat} from './biome-items.ts';
 import {SCHEMA_VERSION} from './types.ts';
 /** Numeric food categories, not a predator/herbivore inference. The source
  * composite flags are facts; actual candidates/contact remain wildlife-food. */
-const flags:Readonly<Record<string,number>>={AnimalProduct:0x20,DendrovoreAnimal:0x80,VegetarianRoughAnimal:0x1f51,CarnivoreAnimal:0xb0a,CarnivoreAnimalStrict:0xa,OmnivoreAnimal:0x1f1b,OmnivoreRoughAnimal:0x1f5b,OvivoreAnimal:0xb20};
+const dendrovore=0x1a91;
+const flags:Readonly<Record<string,number>>={AnimalProduct:0x20,DendrovoreAnimal:dendrovore,VegetarianRoughAnimal:0x1f51,CarnivoreAnimal:0xb0a,CarnivoreAnimalStrict:0xa,OmnivoreAnimal:0x1f1b,OmnivoreRoughAnimal:0x1f5b,OvivoreAnimal:0xb20};
 const dietBySpecies=new Map<string,number>(Object.entries(CORE_ANIMAL_DATA_256).map(([species,data])=>{
  let value=0;for(const name of data.race.foodType.split(',')){
   const key=name.trim();if(!Object.hasOwn(flags,key))throw Error('Unbound animal food category.');value|=flags[key]!;
@@ -20,6 +21,7 @@ export function animalPlantDiet256(a:WildAnimal,tree=false):boolean|undefined {
 export function animalItemDiet256(a:WildAnimal,item:ItemId,corpse=false,version:number=SCHEMA_VERSION):boolean|undefined {
  if(item==='hops'&&version<265)return false;
  const diet=animalDietFlags256(a.species);if(diet===undefined)return;
+ if(diet===dendrovore&&version<447)return false; // Historical dendrovores admitted no pile food.
  const category=item==='raw-fungus'?0x1001:corpse?8:isAnimalMeat(item)?2:item==='hay'||item==='hops'?0x40:item==='kibble'?0x800:item==='milk'||item==='insect-jelly'||eggSpeciesForItem256(item)?0x20:item==='pemmican'?0x200:item.endsWith('-meal')||item==='legacy-portion'?0x100:['berries','rice','corn','potato','agave-fruit'].includes(item)?1:0;
  return category!==0&&(diet&category)!==0;
 }
