@@ -12,6 +12,7 @@ import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {campTurret,miniTurretCamp} from './scenarios/mini-turret-v212.ts';
 import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
+import {asOldSchema} from './scenarios/old-schema.ts';
 
 it('has a two-cell-wide emplacement, a blind close range and an intrinsic three-round burst',()=>{
   const w=miniTurretCamp(),s=campTurret(w),enemy=w.pawns[1]!;
@@ -70,5 +71,5 @@ it('fires Core uranium slugs only beyond the dead zone and reloads two uranium p
   expect(validateWorld(w)).toEqual([]);
   const raw=serializeWorld(w);
   expect(serializeWorld(deserializeWorld(raw))).toBe(raw);
-  expect(()=>deserializeWorld(raw.replace(`"schemaVersion":${SCHEMA_VERSION}`,'"schemaVersion":409'))).toThrow(/version409/);
+  expect(()=>deserializeWorld(asOldSchema(raw,409))).toThrow(/version409/);
 });
