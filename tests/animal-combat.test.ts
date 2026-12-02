@@ -1,6 +1,4 @@
-import { withoutHunting,withMigratedHunting } from './scenarios/legacy-skills';
-import { stripV120 } from './scenarios/strip-v120';
-import { withoutPredatorFoodPolicies,withoutPredatorApparelPolicies } from './scenarios/legacy-save';
+import {asOldSchema,numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema';
 import { expect,test } from 'vitest';
 import { applyCommand,stepWorld,validateWorld,serializeWorld,deserializeWorld } from '../src/sim/index';
 import { HARE_MODEL,HUMAN_MODEL } from '../src/sim/body-model';
@@ -17,6 +15,8 @@ import { animalEscape } from '../src/sim/wildlife-flight';
 import { MotionRecorder } from '../src/bridge/motion-tracks';
 import { travelPieces } from '../src/sim/travel-timing';
 import { animalCombatCamp } from './scenarios/animal-combat';
+import {advanceWorldCore297} from '../src/sim/engine';
+import {createAnimalMedicalRecord256} from '../src/sim/animal-clinical-age-v256';
 
 const record=()=>({...createMedicalRecord(),body:'hare' as const});
 const noScar=()=>.999999;
@@ -54,7 +54,7 @@ test('violent downing and later blood loss are distinct, death is irreversible a
     expect(validateWorld(w)).toEqual([]);
   }
   expect([...outcomes].sort()).toEqual(['dead','downed']);
-  const w=animalCombatCamp(),a=w.wildlife!.animals[0]!;a.health={...record(),tick:w.tick,bloodLoss:180_000_000};
+  const w=animalCombatCamp(),a=w.wildlife!.animals[0]!;a.health={...createAnimalMedicalRecord256(w,a),bloodLoss:180_000_000};
   advanceAnimalHealth(w,a);expect(a.state).toBe('downed');expect(a.health.death).toBeUndefined();
   damageAnimalWithBullet(w,a,{part:'heart',damage:7});expect(a.state).toBe('dead');
   const dead=structuredClone(a),piles=structuredClone(w.piles),rng=w.rng;stepWorld(w,50);expect(a.food).toBe(dead.food);expect(a.health).toEqual(dead.health);
@@ -66,7 +66,7 @@ test('violent downing and later blood loss are distinct, death is irreversible a
 test('real shots use small-animal collision and moving overlays, preserve aim/save/flight and physiological consequences',()=>{
   const w=animalCombatCamp(),a=w.wildlife!.animals[0]!,p=w.pawns[0]!;
   const full=captureWorldProjectileTargets(w).scene(new Set([a.id]),.4),batch=captureProjectileBatch(w);
-  expect(full.target(`animal:${a.id}`)).toMatchObject({bodySize:.2,friendly:false,standing:true});
+  expect(full.target(`animal:${a.id}`)).toMatchObject({bodySize:Math.fround(.2),friendly:false,standing:true});
   expect(batch.refresh(w)(new Set([a.id]),.4).at(a)).toEqual(full.at(a));
   expect(applyCommand(w,{type:'shoot',pawnIds:[p.id],targetId:a.id}).ok).toBe(true);
   const copy=deserializeWorld(serializeWorld(w));let flight=false,hit=false;
@@ -87,20 +87,29 @@ test('flight negotiates an enclosure, captured diagonal remains continuous after
   for(let z=8;z<=12;z++)w.tiles[z*w.width+11]={terrain:'rock'};
   scareAnimal(w,a,{x:8,z:10},w.tick*10);const nav=animalNavigation(w),path=animalEscape(w,a,nav)!;
   expect(path.length).toBeGreaterThan(5);let from={x:a.x,z:a.z};for(const next of path){expect(nav.step(from,next)).toBe(true);from=next;}
-  a.path=[{x:9,z:11}];moveAnimal(w,a,nav.step);const before=structuredClone(a.motion!);w.tick++;
+  a.path=[{x:9,z:11}];moveAnimal(w,a,nav.step);const before=structuredClone(a.motion!);
+  // Play the physical interval, including its age/budget/contact owners.
+  // The committed diagonal is still in flight when the bullet arrives.
+  for(let n=0;n<10;n++)advanceWorldCore297(w);expect(before.end).toBeGreaterThan(w.tick);
   damageAnimalWithBullet(w,a,{part:'tail',damage:1},w.tick*10,w.pawns[0]);
   expect(a.motion!.from).toEqual(before.from);expect(a.motion!.to).toEqual(before.to);expect(a.motion!.start).toBe(before.start);
-  const pieces=travelPieces(a.motion!);expect(pieces[0]!.end).toBe(w.tick);expect(pieces[0]!.toFraction).toBeCloseTo(1/Math.SQRT2);
+  const pieces=travelPieces(a.motion!);expect(pieces[0]!.end).toBe(w.tick);expect(pieces[0]!.toFraction).toBeCloseTo((w.tick-before.start)/(before.end-before.start));
   expect(pieces.at(-1)!.toFraction).toBe(1);for(let i=1;i<pieces.length;i++)expect(pieces[i]!.fromFraction).toBe(pieces[i-1]!.toFraction);
   const recorder=new MotionRecorder();recorder.capture(w);expect(recorder.snapshot().find(t=>t.id===a.id)!.segments).toEqual(pieces);
   expect(validateWorld(w)).toEqual([]);const copy=deserializeWorld(serializeWorld(w));stepWorld(w,120);stepWorld(copy,120);expect(copy).toEqual(w);expect(validateWorld(w)).toEqual([]);
 });
 
 test('V76 migration is neutral and corruption cannot cross species, clocks, phases or projectile schemas',()=>{
-  const w=withoutPredatorFoodPolicies(animalCombatCamp()),a=w.wildlife!.animals[0]!,legacy=stripV120(structuredClone(w)) as any;legacy.schemaVersion=76;withoutHunting(legacy);
-  for(const animal of legacy.wildlife.animals){delete animal.ageTicks;delete animal.parents;delete animal.pregnancy;delete animal.mating;}
-  const migrated=deserializeWorld(JSON.stringify(legacy));expect(migrated).toEqual(withoutPredatorApparelPolicies(stripV120(withMigratedHunting(w))));expect(migrated.wildlife!.animals[0]!.health).toBeUndefined();
+  // Released V71 humans provide genuine old fields. V73 adds only Research
+  // priority; append the literal V76 hare shape, before any medical fields,
+  // age tracker, projectile or prospective ownership ever existed.
+  const old=JSON.parse(readHistoricalSave(new URL('./fixtures/legacy-tailoring-71.json.gz',import.meta.url))) as {schemaVersion:number;tick:number;nextId:number;seed:number;pawns:{priorities:{research?:number}}[];wildlife?:unknown};
+  expect(old.schemaVersion).toBe(71);for(const p of old.pawns)p.priorities.research=3;
+  old.wildlife={profile:'temperate-hares-v1',rng:(old.seed^0x784caf31)>>>0||1,animals:[{id:old.nextId++,species:'hare',sex:'female',x:10,z:10,food:.2,rest:1,state:'idle',path:[],nextDecision:old.tick}],eatenPlants:0,eatenNutrition:0,eatenItems:0};
+  const legacy=JSON.parse(asOldSchema(JSON.stringify(old),76));
+  const migrated=deserializeWorld(JSON.stringify(legacy));expect(migrated).toEqual(numberOnlyWorld(legacy));expect(migrated.wildlife!.animals[0]!.health).toBeUndefined();
   legacy.wildlife.animals[0].health=record();expect(()=>deserializeWorld(JSON.stringify(legacy))).toThrow();
+  const w=animalCombatCamp(),a=w.wildlife!.animals[0]!;
   damageAnimalWithBullet(w,a,{part:'tail',damage:1});expect(validateWorld(w)).toEqual([]);
   for(const mutate of [(s:any)=>s.wildlife.animals[0].health.body='human',(s:any)=>s.wildlife.animals[0].health.injuries[0].part='left-hand',(s:any)=>s.wildlife.animals[0].health.tick++,
     (s:any)=>s.wildlife.animals[0].state='dead',(s:any)=>s.pawns[0].health=structuredClone(s.wildlife.animals[0].health)]){
