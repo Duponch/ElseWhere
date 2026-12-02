@@ -7,6 +7,7 @@ import {validAnimalTrainingWorld282} from '../src/sim/animal-training-world-282.
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {ResidentPresentationAssembler} from '../src/bridge/resident-presentation-assembler.ts';
 import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
+import {asNumberOnly,asPreparedLegacyClockFixture} from './scenarios/old-schema.ts';
 
 function publication(w:World){
  const encoder=new SnapshotEncoder(),strict=new SnapshotDecoder(),resident=new ResidentPresentationAssembler();
@@ -22,17 +23,24 @@ function working(){
  expect(validateWorld(f.world)).toEqual([]);return f;
 }
 
+/** This fixture tests the historical training boundary. The specialised bed
+ * in the live test camp was introduced later than the training tracker. */
+function saveBeforeTraining(world:World):string {
+ const prepared=structuredClone(world);
+ delete prepared.wildlife!.animals[0]!.domestic!.bedId;
+ return asPreparedLegacyClockFixture(serializeWorld(prepared),281);
+}
+
 test('strict281 migration changes only the number, without offering a tracker, intent, food or training',()=>{
- const f=animalHaulingCamp459(),old=structuredClone(f.world);Object.assign(old,{schemaVersion:281});
- const raw=JSON.stringify(old),loaded=deserializeWorld(raw);expect(SCHEMA_VERSION).toBe(282);
- expect(JSON.parse(serializeWorld(loaded))).toEqual({...old,schemaVersion:282});expect(loaded.wildlife!.animals[0]!.training).toBeUndefined();
+ const f=animalHaulingCamp459(),raw=saveBeforeTraining(f.world),old=JSON.parse(raw) as World,loaded=deserializeWorld(raw);
+ expect(serializeWorld(loaded)).toBe(asNumberOnly(raw,281));expect(loaded.wildlife!.animals[0]!.training).toBeUndefined();
  expect(loaded.rng).toBe(old.rng);expect(loaded.nextId).toBe(old.nextId);expect(JSON.stringify(old)).toBe(raw);publication(old);publication(loaded);
 });
 
 test('a real changed request is rejected in281 before migration, while old human hauling and ordinary labels remain old content',()=>{
  const f=animalHaulingCamp459();expect(applyCommand(f.world,{type:'animal-training',animalId:f.animal.id,skill:'haul',wanted:true}).ok).toBe(true);
- const old=structuredClone(f.world);Object.assign(old,{schemaVersion:281});
- expect(validAnimalTrainingHistoricalTransport282(old,281)).toBe(false);expect(()=>deserializeWorld(JSON.stringify(old))).toThrow();
+ const raw=saveBeforeTraining(f.world),old=JSON.parse(raw) as World;
+ expect(validAnimalTrainingHistoricalTransport282(old,281)).toBe(false);expect(()=>deserializeWorld(raw)).toThrow(/Future animal training or hauling/);
  const packet=new SnapshotEncoder().encode(old,0,0);
  expect(new SnapshotDecoder().adopt(structuredClone(packet)).status).toBe('resync');expect(new ResidentPresentationAssembler().adopt(structuredClone(packet)).status).toBe('resync');
  const animal=structuredClone(f.animal);
@@ -68,8 +76,9 @@ test('invalid skill, consumed-food counter, captured phase and missing animal re
  expect(q.strict.adopt(structuredClone(packet)).status).toBe('applied');expect(q.resident.adopt(packet).status).toBe('applied');
 });
 
-test('future283 cannot enter a RAW world or either fresh public reader',()=>{
- const w=animalHaulingCamp459().world;Object.assign(w,{schemaVersion:283});expect(()=>deserializeWorld(JSON.stringify(w))).toThrow();
- expect(validAnimalTrainingHistoricalTransport282(w,283)).toBe(false);
+test('a future schema cannot enter a RAW world or either fresh public reader',()=>{
+ const w=animalHaulingCamp459().world,future=SCHEMA_VERSION+1;
+ Object.assign(w,{schemaVersion:future});expect(()=>deserializeWorld(JSON.stringify(w))).toThrow();
+ expect(validAnimalTrainingHistoricalTransport282(w,future)).toBe(false);
  const packet=new SnapshotEncoder().encode(w,0,0);expect(new SnapshotDecoder().adopt(structuredClone(packet)).status).toBe('resync');expect(new ResidentPresentationAssembler().adopt(packet).status).toBe('resync');
 });
