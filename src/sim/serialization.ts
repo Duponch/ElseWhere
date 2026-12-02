@@ -210,12 +210,12 @@ import { validSite } from './site.ts';
 import {validMineVeinTransport437,validateMineVein437} from './mine-vein-437.ts';
 import {validateSurfacePaint438} from './surface-paint-438.ts';
 import {validSurfacePaintField438,validPaintDesignationsField438,validPaintTaskField438,paintableBuilding438,paintableFloor438} from './surface-paint-state-438.ts';
+import {isAnimalFurnitureKind440,validateAnimalBeds440} from './animal-beds-440.ts';
 import {validServiceTransport439} from './service-order-state-439.ts';
 import {validateService439} from './service-order-439.ts';
 import {validateCraters439} from './crater-439.ts';
-import {isAnimalFurnitureKind440,validateAnimalBeds440} from './animal-beds-440.ts';
-import {validRoseResource441} from './rose-441.ts';
 import {validMegascreen442} from './megascreen-442.ts';
+import {validRoseResource441} from './rose-441.ts';
 import { validScenario } from './scenario-save.ts';
 import { validGameProfile,validateGameProfile } from './game-profile-save.ts';
 import {grantFoundationalResearch382} from './foundational-research-382.ts';
@@ -435,7 +435,7 @@ export function validateGeneratedLocalMap256(input:unknown,context:{readonly cal
       ||!record(input.site)||input.site.revision!==3||Object.hasOwn(input,'worldMaps')||Object.hasOwn(input,'worldGroups')||!context||!Number.isSafeInteger(context.calendarOrigin))return ['Expected an unpublished geographic local-map candidate with its actual campaign clock.'];
     if(context.settlement&&(!validGeographicSettlementDimensions262(Number(input.schemaVersion),input.width,input.height,context.settlementDimensions)||['scenario','expeditionSite','startingArrival'].some(k=>Object.hasOwn(input,k))))return ['A non-starting settlement must have its actual new geographic body, without arrival or Camp provenance.'];
     if(context.worldTarget263&&(!isSchema263OrLater(Number(input.schemaVersion))||input.width!==context.worldTarget263.context.dimensions.width||input.height!==context.worldTarget263.context.dimensions.height||!record(input.site)||worldTargetConstructionReason263(input as unknown as World,context.worldTarget263.context,Number(input.site.tileId),Number(input.width))||['scenario','expeditionSite','startingArrival'].some(k=>Object.hasOwn(input,k))))return ['World target generation differs from its real construction authority.'];
-    return validateSchema(input,input.schemaVersion as 256|257|258|259|260|261|262|263|264|265|266|267|268|269|270|271|272|273|274|275|276|277|278|279|280|281|282|283|284|285|286|287|288|289|290|291|292|293|294|295|296|297|298|299|300|301|302|303|304|305|306|307|308|309|310|311|312|313|314|315|316|317|318|319|320|321|322|323|324|325|326|327|328|329|330|331|332|333|334|335|336|337|338|339|340|341|342|343|344|345|346|347|348|349|350|351|352|353|354|355|356|357|358|359|360|361|362|363|364|365|366|367|368|369|370|371|372|373|374|375|376|377|378|379|380|381|382|383|384|385|386|387|388|389|390|391|392|393|394|395|396|397|398|399|400|401|402|403|404|405|406|407|408|409|410|411|412|413|414|415|416|417|418|419|420|421|422|423|424|425|426|427|428|429 | 430 | 431 | 432 | 433 | 434 | 435,false,undefined,context);
+    return validateSchema(input,input.schemaVersion as 256|257|258|259|260|261|262|263|264|265|266|267|268|269|270|271|272|273|274|275|276|277|278|279|280|281|282|283|284|285|286|287|288|289|290|291|292|293|294|295|296|297|298|299|300|301|302|303|304|305|306|307|308|309|310|311|312|313|314|315|316|317|318|319|320|321|322|323|324|325|326|327|328|329|330|331|332|333|334|335|336|337|338|339|340|341|342|343|344|345|346|347|348|349|350|351|352|353|354|355|356|357|358|359|360|361|362|363|364|365|366|367|368|369|370|371|372|373|374|375|376|377|378|379|380|381|382|383|384|385|386|387|388|389|390|391|392|393|394|395|396|397|398|399|400|401|402|403|404|405|406|407|408|409|410|411|412|413|414|415|416|417|418|419|420|421|422|423|424|425|426|427|428|429 | 430 | 431 | 432 | 433 | 434 |435|436|437|438|439|440|441|442|443|444|445,false,undefined,context);
   }catch{return ['Invalid unpublished geographic local-map candidate.'];}
 }
 function validateSharedCampaign(root:CampaignState):string[] {const view=emptyCampaignOwner(root);brandCampaignContext(view,root);return validateCampaignSharedFields(view);}
@@ -772,13 +772,12 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   if(!errors.length&&!(generatedContext?validPeaceTalksRegistryScalars293(world):validPeaceTalksBindings293(world)))errors.push('Invalid PeaceTalks reciprocal bindings.');
   if(!errors.length&&!validPartyWorld292(world))errors.push('Invalid Party owner or membership.');
   if(version>=45)errors.push(...validatePawnHealth(world));
-  errors.push(...validateMineVein437(world,version),...validateService439(world,version),...validateCraters439(world,version),...validateAnimalBeds440(world,version));
+  errors.push(...validateMineVein437(world,version),...validateAnimalBeds440(world,version),...validateService439(world,version),...validateCraters439(world,version));
   if((Object.hasOwn(world,'paint438')&&!validPaintDesignationsField438(world,version))||
    world.tiles.some(t=>Object.hasOwn(t,'paint438')&&!validSurfacePaintField438(t,version,paintableFloor438(t)))||
    world.structures.some(t=>Object.hasOwn(t,'paint438')&&!validSurfacePaintField438(t,version,paintableBuilding438(t)))||
    world.pawns.some(p=>Object.hasOwn(p,'paintTask438')&&!validPaintTaskField438(p,version,world.tick,world.nextId,world.tiles.length)))errors.push('Invalid or future surface paint.');
   else if(version>=438)errors.push(...validateSurfacePaint438(world,version));
-
   if(!validUtilityApparelJobs416(world,version))errors.push('Invalid utility apparel job or owner.');
   if(version>=46)errors.push(...validateRescues(world));
   if(version>=48)errors.push(...validateFeeding(world));

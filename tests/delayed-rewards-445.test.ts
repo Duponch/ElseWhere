@@ -17,7 +17,7 @@ import type {World} from '../src/sim/types';
 
 const cargo='<li><def>ComponentIndustrial</def><id>ComponentIndustrial991</id><health>60</health><stackCount>5</stackCount></li><li Class="ThingWithComps"><def>Gun_BoltActionRifle</def><id>Gun_BoltActionRifle992</id><health>70</health><quality>Good</quality><stackCount>1</stackCount></li>';
 function fixture(contents=cargo){
- const w=foodWorkstationCamp(),save=readRwsSave(readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8')),ctx=new ImportContext(save,save.maps[0]!,w,new ImportNotes());
+ const w=foodWorkstationCamp(),save=readRwsSave(readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8')),ctx=new ImportContext(save,save.maps[0]!,w,new ImportNotes(),false);
  const signal='Quest77.OuterNodeCompleted0';
  const q=parseXml(`<li><id>77</id><root>DelayedRewardDropPods</root><name>Promesse tenue</name><description>Les objets promis.</description><hidden>True</hidden><appearanceTick>359000</appearanceTick><acceptanceTick>359000</acceptanceTick><parts>
  <li Class="QuestPart_DropPods"><inSignal>${signal}</inSignal><mapParent>${save.maps[0]!.parent}</mapParent><destroyItemsOnCleanup>True</destroyItemsOnCleanup><items>${contents}</items></li>

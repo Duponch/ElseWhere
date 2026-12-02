@@ -1,8 +1,8 @@
-import {importDelayedReward445} from './import-delayed-rewards-445.ts';
 import type {WorldMapRecord} from '../../sim/world-map-state.ts';
 import {newEscapeShipSite419} from '../../sim/escape-ship-site-419.ts';
 import {importUtilityCharges416} from './convert-items.ts';
 import {importPodFlight421} from './import-pod-flights-421.ts';
+import {importDelayedReward445} from './import-delayed-rewards-445.ts';
 /** Authoritative saved world Sites, not newly generated quest rewards. The
  * ownership record stores the actual source Thing and timeout exactly where
  * the existing Site model can hold them. Historical quest cards that have
@@ -369,7 +369,6 @@ export function importRwsWorldQuests(ctx:ImportContext,secondary?:SecondaryShipI
   if(!ended&&root==='DelayedRewardDropPods'&&!delayedError){
    notes.countAfter('history');notes.def('history',`Quête ${id} : ${name}`,'adapted',root,'Délai Core, signaux et objets originaux repris. Capsules physiques à l’échéance ; placement local selon Elsewhere.');continue;
   }
-
   if(restored.has(id)){notes.countAfter('history');notes.def('history',`Quête ${id} : ${name}`,'adapted',root,'Mission active et contenu physique repris ; le modèle ne porte pas les titres et textes de quête originaux.');continue;}
   const tradeError=!ended&&root==='TradeRequest'?importAcceptedTradeRequest(ctx,q):undefined;
   if(!ended&&root==='TradeRequest'&&!tradeError){

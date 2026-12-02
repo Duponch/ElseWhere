@@ -16,7 +16,7 @@ import { siteHudLayout } from './site-hud';
 
 const mapSizeLabels: Record<number, string> = { 32: 'terrain d’essai', 64: 'compacte', 128: 'compacte', 200: 'petite', 250: 'moyenne' };
 
-export type Tool = 'fill-in' | 'open-container' | import('../sim/surface-paint-state-438').PaintTool438 | 'mine-vein' | 'allow' | 'forbid' | 'strip' | 'snow-clear' | 'remove-snow-clear' | BuildableFloorKind | 'home' | 'remove-home' | 'ignore-roof' | 'haul-chunks' | 'select' | 'allowed-expand' | 'allowed-shrink' | Exclude<JobKind, 'sow'|'repair'|'fix-breakdown'|'flick'|'lay-floor'> | 'cancel' | 'stockpile' | 'remove-stockpile' | 'growing' | 'remove-growing' | 'smooth-surface' | 'plan' | 'remove-plan';
+export type Tool = import('../sim/surface-paint-state-438').PaintTool438 | 'fill-in' | 'open-container' | 'mine-vein' | 'allow' | 'forbid' | 'strip' | 'snow-clear' | 'remove-snow-clear' | BuildableFloorKind | 'home' | 'remove-home' | 'ignore-roof' | 'haul-chunks' | 'select' | 'allowed-expand' | 'allowed-shrink' | Exclude<JobKind, 'sow'|'repair'|'fix-breakdown'|'flick'|'lay-floor'> | 'cancel' | 'stockpile' | 'remove-stockpile' | 'growing' | 'remove-growing' | 'smooth-surface' | 'plan' | 'remove-plan';
 export type Panel = 'quests' | 'world' | 'animals' | 'wildlife' | 'research' | 'architect' | 'work' | 'schedule' | 'assign' | 'history' | 'menu' | null;
 export type ArchitectCategory = 'orders' | 'zones' | 'structure' | 'floors' | 'furniture' | 'temperature' | 'recreation' | 'production' | 'power' | 'ship';
 /** Visible Core work order (naturalPriority), omitting Smithing and Tailoring
@@ -56,10 +56,10 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   {id:'remove-building-paint',title:'Retirer la peinture des bâtiments',hint:'Un colon affecté à Art retire la peinture et récupère une teinture par bâtiment.',key:'',category:'orders'},
   {id:'remove-floor-paint',title:'Retirer la peinture du sol',hint:'Un colon affecté à Art retire la peinture et récupère une teinture par case.',key:'',category:'orders'},
   {id:'strip',title:'Dépouiller',hint:'Cliquer ou tracer un rectangle sur les corps, les personnes à terre et les prisonniers détenus. Un colon au Transport retire leurs vêtements, armes et inventaire au sol.',key:'',category:'orders'},
+  {id:'mine-vein',title:'Miner le filon',hint:'Étendre le minage au minerai adjacent au fur et à mesure de sa découverte.',key:'',category:'orders'},
   { id:'mine',title:'Miner',hint:'Désigner les massifs à creuser. Les fragments restent au sol après extraction.',key:'L',category:'orders' },
   {id:'open-container',title:'Ouvrir',hint:'Désigner les contenants occupés. Un colon affecté à la Manutention rejoint leur accès et les ouvre.',key:'',category:'orders'},
   {id:'fill-in',title:'Combler',hint:'Désigner les cratères à combler par un travail de Construction, sans matériau.',key:'',category:'orders'},
-  {id:'mine-vein',title:'Miner le filon',hint:'Étendre le minage au minerai adjacent au fur et à mesure de sa découverte.',key:'',category:'orders'},
   { id:'haul-chunks',title:'Transporter',hint:'Désigner les fragments à ranger dans une réserve qui les accepte. Les autres objets sont transportés automatiquement selon les réglages de stockage et de travail.',key:'P',category:'orders' },
   { id: 'chop', title: 'Abattre', hint: 'Cliquer ou tracer un rectangle sur les arbres à couper. Échap annule le tracé.', key: 'B', category: 'orders' },
   { id: 'harvest', title: 'Récolter', hint: 'Cliquer ou tracer un rectangle sur les plantes récoltables.', key: 'H', category: 'orders' },

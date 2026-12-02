@@ -75,9 +75,10 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  // Keep the new pursuit plan and concrete pending reward owners for rejection.
   // MineVein has no default. Keep actual vein designations for historical rejection.
   if(version<436&&o.richExplorerGrant436===true){delete o.richExplorerGrant436;delete o.gunTurrets;}
-  // Concrete services and craters remain in invalid historical fixtures.
+  // The old forms have neither surface paint nor a species choice in pots.
   if(version<438)delete o.paint438;
   if(version<441)delete o.selectedSpecies;
   if(version<440){
@@ -90,9 +91,6 @@ function strip(value:unknown,version:number):void {
     if(Array.isArray(o.structures))o.structures=o.structures.filter(s=>s?.kind!=='megascreen-television');
     if(Array.isArray(o.packed))o.packed=o.packed.filter(p=>p?.building?.kind!=='megascreen-television');
   }
-  // Keep reciprocal fights of prisoners for strict old-schema rejection.
-  // Keep prepared pursuits for strict old-schema rejection.
-  // Keep the delayed reward owner for strict old-schema rejection.
   // Schema 435 adds no strawberry defaults. Actual strawberry plants, zones,
   // and work are retained so the historical validator rejects the future crop.
   if(version<434){
