@@ -88,13 +88,14 @@ it('V421 preserves eager tail read groups, tag rereads, empty strings and sparse
   const value=input({fertility:grid('fertility',ordinary.fertility,refusal==='number'?NaN:1),snowDepth:grid('snow',ordinary.snowDepth,0),sandDepth:grid('sand',ordinary.sandDepth,0),
    naturalRoof:grid('roof',ordinary.naturalRoof,refusal==='bit'?2:0),water:grid('water',ordinary.water,0),baseWater:grid('baseWater',ordinary.baseWater,0),
    walkableNoDoor:grid('walkable',ordinary.walkableNoDoor,1),occupied:grid('occupied',ordinary.occupied,0),blocksPlanting:grid('blocks',ordinary.blocksPlanting,0),terrainDefIds:ids,terrainTags:tags});
-  if(refusal==='none')expect(validatePlantMap256(value)).toEqual(Object.keys(WILD_PLANT_GENERATION_FACTS_256));
+  if(refusal==='none')expect(validatePlantMap256(value)).toEqual(Object.keys(WILD_PLANT_GENERATION_FACTS_256).filter(id=>id!=='Plant_Timbershroom'));
   else expect(()=>validatePlantMap256(value)).toThrow('Invalid initial plant cell');
   const expected=['fertility','snow','sand'];
   if(refusal!=='number')expected.push('roof','water','baseWater','walkable','occupied','blocks');
   if(refusal==='none')expected.push('def','tags','tags');
   expect(reads).toEqual(expected);
  }
+ expect(validatePlantMap256(input({schemaVersion:408}))).toEqual(Object.keys(WILD_PLANT_GENERATION_FACTS_256));
  // Array.every has always skipped absent tag slots. Keep its literal public
  // semantics rather than introducing a stricter tag census for this change.
  const tags=Array.from({length:576},()=>new Array<string>(2)),value=input({terrainTags:tags});
