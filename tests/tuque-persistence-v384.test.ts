@@ -1,6 +1,6 @@
 import {expect,test} from 'vitest';
 import {applyCommand,deserializeWorld,serializeWorld,stepWorld,validateWorld} from '../src/sim/index.ts';
-import {SCHEMA_VERSION,type MaterialPile,type World} from '../src/sim/types.ts';
+import type {MaterialPile,World} from '../src/sim/types.ts';
 import {comfortableTemperature} from '../src/sim/heat-rules.ts';
 import {APPAREL,apparelDuration,apparelInsulation,newApparelState} from '../src/sim/apparel-rules.ts';
 import {validApparelShape} from '../src/sim/apparel-save.ts';
@@ -10,16 +10,20 @@ import {newCookingBill,validBillSettings} from '../src/sim/cooking-bills.ts';
 import {productionResearchUnlocked} from '../src/sim/machining.ts';
 import {addGroundMaterial} from '../src/sim/materials.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
-import {preparedCassandraExpedition} from './scenarios/secondary-incidents-v379.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema';
 import {tuqueWorkshopV384} from './scenarios/tuque-v384.ts';
 const until=(w:World,done:()=>boolean)=>{for(let i=0;i<700&&!done();i++)stepWorld(w);expect(done()).toBe(true);};
-const historical=(w:World)=>{w.apparelPolicies=w.apparelPolicies!.map(p=>({...p,allowedItems:p.allowedItems.filter(i=>!i.endsWith('-tuque'))}));(w as {schemaVersion:number}).schemaVersion=244;return w;};
+const historical244=():{campaign:string;helmet:string}=>JSON.parse(readHistoricalSave(new URL('./fixtures/legacy-tuque-244.json.gz',import.meta.url)));
 
 test('new permissions and20-unit bill are prospective, research gated and versioned without touching old durations',()=>{
   const {world:w}=tuqueWorkshopV384();
   expect(w.apparelPolicies!.every(p=>p.allowedItems.includes('cloth-tuque')&&p.allowedItems.includes('muffalo-wool-tuque'))).toBe(true);
   expect(productionResearchUnlocked(w,'tuque')).toBe(true);delete w.research!.completedAt;expect(productionResearchUnlocked(w,'tuque')).toBe(false);
-  const bill=newCookingBill(w.nextId++,'tuque');expect(bill.filters).toEqual({cloth:true,'muffalo-wool':true});expect(validBillSettings(bill,'tuque',244)).toBe(false);expect(validBillSettings(bill,'tuque',245)).toBe(true);
+  const bill=newCookingBill(w.nextId++,'tuque');
+  expect(bill.filters).toEqual(Object.fromEntries(['cloth','muffalo-wool','alpaca-wool','bison-wool','megasloth-wool','devilstrand','synthread','hyperweave'].map(material=>[material,true])));
+  expect(validBillSettings(bill,'tuque',w.schemaVersion)).toBe(true);
+  const historical=newCookingBill(bill.id,'tuque',245);expect(historical.filters).toEqual({cloth:true,'muffalo-wool':true});
+  expect(validBillSettings(historical,'tuque',244)).toBe(false);expect(validBillSettings(historical,'tuque',245)).toBe(true);
   expect(APPAREL['cloth-shirt'].equipTicks).toBe(9);expect(APPAREL['flak-helmet'].equipTicks).toBe(9);expect(APPAREL['recon-helmet'].equipTicks).toBe(12);
   for(const item of ['cloth-tuque','muffalo-wool-tuque'] as const){expect(commercialItemMassGrams(item,245)).toBe(70);expect(commercialItemMassGrams(item,244)).toBeUndefined();}
 });
@@ -40,8 +44,8 @@ test('physical helmet replacement and removal keep captured14/5 ticks, ground id
 });
 
 test('244 migration validates BOTH maps, preserves literal permissions and rejects every future tuque container',()=>{
-  const {w}=preparedCassandraExpedition(),old=historical(w),before=JSON.parse(JSON.stringify(old));
-  expect(deserializeWorld(JSON.stringify(old))).toEqual({...before,schemaVersion:SCHEMA_VERSION});
+  const {campaign}=historical244(),old=JSON.parse(campaign) as World;
+  expect(old.schemaVersion).toBe(244);expect(deserializeWorld(campaign)).toEqual(numberOnlyWorld(JSON.parse(campaign)));
   for(const side of ['home','secondary'] as const){
     for(const payload of [{piles:[{item:'cloth-tuque'}]},{piles:[{item:'muffalo-wool-tuque'}]},{piles:[{item:'unfinished-tuque'}]},{packed:[{building:{bills:[{recipe:'tuque'}]}}]},{stockpiles:[{filters:{'cloth-tuque':false}}]}]){
       const bad=structuredClone(old),local=side==='home'?bad:bad.secondarySite!.map;Object.assign(local,payload);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow(/Future tuque catalogue/);
@@ -53,12 +57,16 @@ test('244 migration validates BOTH maps, preserves literal permissions and rejec
 });
 
 test('an old helmet action cannot inherit a tuque replacement duration and future snapshots resync without adoption',()=>{
-  const {world:w,pawnId}=tuqueWorkshopV384();addGroundMaterial(w,'apparel',1,{x:12,z:10},'flak-helmet');const helmet=w.piles.at(-1)!;
-  expect(applyCommand(w,{type:'order-equipment',pawnId,itemId:helmet.id,action:'wear',queue:false}).ok).toBe(true);historical(w);w.pawns[0]!.equipmentTask!.duration=14;
-  expect(()=>deserializeWorld(JSON.stringify(w))).toThrow(/captured apparel duration/);
-  const current=tuqueWorkshopV384().world;addGroundMaterial(current,'apparel',1,{x:12,z:12},'cloth-tuque');const garment=current.piles.at(-1)!;
+  const {helmet}=historical244(),old=JSON.parse(helmet) as World;
+  expect(deserializeWorld(helmet).pawns[0]!.equipmentTask?.duration).toBe(9);
+  const bad=structuredClone(old);bad.pawns[0]!.equipmentTask!.duration=14;
+  expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow(/captured apparel duration/);
+  const garment:MaterialPile={id:old.nextId++,kind:'apparel',item:'cloth-tuque',quantity:1,owner:{type:'ground',x:12,z:12},apparel:newApparelState('cloth-tuque',undefined,245)};
   expect(validApparelShape(garment as unknown as Record<string,unknown>,244)).toBe(false);expect(validApparelShape(garment as unknown as Record<string,unknown>,245)).toBe(true);
-  const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder(),packet=structuredClone(encoder.encode(current,0,0));(packet.world as {schemaVersion:number}).schemaVersion=244;expect(decoder.adopt(packet).status).toBe('resync');
+  const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder(),first=decoder.adopt(structuredClone(encoder.encode(old,0,0)));
+  expect(first.status).toBe('applied');if(first.status!=='applied')throw Error('Historical wardrobe checkpoint refused');
+  const before=structuredClone(first.world);old.piles.push(garment);
+  expect(decoder.adopt(structuredClone(encoder.encode(old,0,0))).status).toBe('resync');expect(first.world).toEqual(before);
 });
 
 test('historical domain guard reads item/recipe/permission domains without walking terrain arrays',()=>{

@@ -29,6 +29,8 @@ const capturedApparelCandidates=(version:number):MaterialPile[]=>{
   const seen=new Set<string>(),out:MaterialPile[]=[];
   for(const item of Object.keys(APPAREL) as ApparelItem[]){
     if(version<403&&(item==='wood-war-mask'||isPatchleather403(item)))continue;
+    if(version<402&&isNewGarment402(item)||version<400&&item.endsWith('-tribal-headdress')||version<399&&item.endsWith('-hood')
+      ||version<396&&item==='shield-belt'||version<394&&item.endsWith('-cloth-mask')||version<393&&(item==='marine-armor'||item==='marine-helmet'))continue;
     if(version<422&&isHumanLeather422(item)||version<421&&isOrbitalTargeter421(item)||version<420&&item==='flak-jacket'||version<416&&isUtilityApparel416(item)||version<408&&item==='psychic-foil-helmet'||version<267&&isSmithingApparel267(item)||version<383&&isSpecialApparel383(item))continue;
     if(version<256&&isCoreStartingApparel256(item))continue;
     const historical=item==='flak-vest'||item==='cloth-shirt'||version>=72&&item==='cloth-tribalwear';
