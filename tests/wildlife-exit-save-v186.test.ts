@@ -1,9 +1,8 @@
 import { expect,test } from 'vitest';
-import { withoutPredatorFoodPolicies,withoutPredatorApparelPolicies } from './scenarios/legacy-save';
+import {asOldSchema,asNumberOnly,readHistoricalSave} from './scenarios/old-schema.ts';
 import { createWorld,deserializeWorld,serializeWorld,validateWorld } from '../src/sim/index';
 import { enableWildlife } from '../src/sim/wildlife';
 import { refreshStock } from '../src/sim/materials';
-import { SCHEMA_VERSION } from '../src/sim/types';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots';
 import { PresentationChanges } from '../src/bridge/presentation-changes';
 import { validAnimalExit } from '../src/sim/wildlife-save';
@@ -20,13 +19,18 @@ function fixture(){
 }
 
 test('173 is validated before neutral adoption; no departures or random draws are invented',()=>{
-  const w=fixture(),legacy=withoutPredatorApparelPolicies(withoutPredatorFoodPolicies(JSON.parse(serializeWorld(w))));legacy.schemaVersion=173;
+  // Actual released174 bytes have no exit owner/default. The173→174 step is
+  // number-only; do not smuggle a current campaign registry into a173 claim.
+  const source=readHistoricalSave(new URL('../public/test-saves/v186/faune-affamee.json',import.meta.url));
+  const legacy=JSON.parse(asOldSchema(source,173));
+  // Keep a real pre-existing movement route in the historical witness too.
+  const first=legacy.wildlife.animals[0];first.state='moving';
+  first.path=Array.from({length:12},(_,i)=>({x:11-i,z:12}));
   const migrated=deserializeWorld(JSON.stringify(legacy));
-  const expected=structuredClone(legacy);expected.schemaVersion=SCHEMA_VERSION;
-  // V217 extends the untouched meal-only profile. Other permissions and
-  // wildlife records remain historical; V227 adds no kibble permission.
-  expected.foodPolicies.find((p:{id:number})=>p.id===2).allowed.push('nutrient-paste-meal');
-  expect(migrated).toEqual(expected);
+  expect(serializeWorld(migrated)).toBe(asNumberOnly(JSON.stringify(legacy),173));
+  expect(migrated.rng).toBe(legacy.rng);expect(migrated.nextId).toBe(legacy.nextId);
+  expect(migrated.wildlife).toMatchObject(legacy.wildlife);
+  expect(migrated.wildlife?.animals.map(a=>a.id)).toEqual(legacy.wildlife.animals.map((a:{id:number})=>a.id));
   expect(migrated.wildlife?.exitedAnimals).toBeUndefined();
   expect(migrated.wildlife?.animals[0]?.exiting).toBeUndefined();
   expect(validateWorld(migrated)).toEqual([]);

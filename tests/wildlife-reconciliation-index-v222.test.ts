@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
-import { preparePredationDemo } from '../scripts/create-test-save-predation-v190.ts';
+import {readFileSync} from 'node:fs';
 import { adultAgeTicks, animalLifeStage } from '../src/sim/animal-life.ts';
 import { applyCommand, createWorld } from '../src/sim/engine.ts';
 import { addGroundMaterial, refreshStock } from '../src/sim/materials.ts';
-import { validateWorld } from '../src/sim/serialization.ts';
+import {deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import type { Resource, World } from '../src/sim/types.ts';
 import { animalMealTarget } from '../src/sim/wildlife-food.ts';
 import { cancelAnimalExit, exitSuppressed } from '../src/sim/wildlife-exit.ts';
@@ -206,7 +206,11 @@ test('suppressed departure keeps the real edge while releasing its remaining exi
 });
 
 test('predation remains live and a removed prey releases only its unstarted route', () => {
-  const w = preparePredationDemo({ domesticPrey: false }), [fox, prey] = w.wildlife!.animals;
+  // The actual released teaching scene has the correct historical owner
+  // clocks. Prepare its wild-prey variant before real current adoption.
+  const raw=JSON.parse(readFileSync('public/test-saves/v190/predation.json','utf8')) as World;
+  expect(raw.wildlife!.animals).toHaveLength(2);delete raw.wildlife!.animals[1]!.domestic;
+  const w=deserializeWorld(JSON.stringify(raw)),[fox,prey]=w.wildlife!.animals;
   appendPlantMeals(w, 16);
   fox!.predation = { targetId: prey!.id, startedAtCore: w.tick * 10, firstHit: true };
   fox!.path = [{ x: fox!.x + 1, z: fox!.z }]; fox!.state = 'moving';
