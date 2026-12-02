@@ -1,4 +1,4 @@
-import {declareUnplayedFixture296} from './scenarios/initial-core-clock-v492';
+import {readHistoricalSave} from './scenarios/old-schema.ts';
 import { expect, test } from 'vitest';
 import { validCapturedTravelDelay } from '../src/sim/captured-travel-delay.ts';
 import { startTravel } from '../src/sim/movement.ts';
@@ -15,8 +15,8 @@ const durationError = 'Inconsistent travel duration.';
 const cases = [{ source: 'fence', delay: 2, introduced: 119 },
   { source: 'burned-wood', delay: .1, introduced: 89 }] as const;
 function physicalEdge(source: typeof cases[number]['source'], historical=false) {
-  const world = cleanlinessCamp(), pawn = world.pawns[0]!, target = { x: pawn.x + 1, z: pawn.z + 1 };
-  if(historical)declareUnplayedFixture296(world);
+  const world = historical?JSON.parse(readHistoricalSave(new URL('./fixtures/legacy-save-schema296.json.gz',import.meta.url))) as World:cleanlinessCamp();
+  const pawn = world.pawns[0]!, target = { x: pawn.x + 1, z: pawn.z + 1 };
   // A controlled quiet fixture exposes the edge rather than selecting other work.
   for (const key of Object.keys(pawn.priorities) as (keyof Pawn['priorities'])[]) pawn.priorities[key] = 0;
   if (source === 'fence') world.structures.push({ id: world.nextId++, kind: 'fence', ...target,
