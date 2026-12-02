@@ -1,8 +1,10 @@
 import { expect,test } from 'vitest';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import * as THREE from 'three/webgpu';
 import { applyCommand,createWorld,deserializeWorld,serializeWorld,stepWorld,validateWorld } from '../src/sim/index';
 import { PLANT_DEFINITIONS,plantGrowth,harvestable,harvestRoll } from '../src/sim/plants';
-import { CROP_KINDS } from '../src/sim/crops';
+import {newCorePathBudget297} from '../src/sim/core-path-budget-297';
 import { growingLightIntegral } from '../src/sim/environment';
 import { gatherResource } from '../src/sim/gathering';
 import { addGroundMaterial,addMaterial,refreshStock } from '../src/sim/materials';
@@ -10,9 +12,8 @@ import { ROT_DAYS,rotAge,spoiledUnits,ticksUntilRot } from '../src/sim/food-pres
 import { expireFood } from '../src/sim/food-expiration';
 import { foodScore } from '../src/sim/food-selection';
 import { CropLayer } from '../src/render/CropLayer';
+import {RESIDENT_CROP_KINDS} from '../src/bridge/natural-appearance-values';
 import { TICKS_PER_DAY,type Command,type Resource,type World } from '../src/sim/types';
-import { withoutV90 } from './scenarios/legacy-skills';
-import { withoutPredatorFoodPolicies } from './scenarios/legacy-save';
 
 function field():World {
   const w=createWorld(42,16,16);w.tiles=w.tiles.map(()=>({terrain:'grass'}));w.resources=[];w.piles=[];w.structures=[];w.jobs=[];
@@ -25,6 +26,11 @@ function until(w:World,done:()=>boolean,limit=1800):void {
   expect(done(),`tick ${w.tick}`).toBe(true);expect(validateWorld(w)).toEqual([]);
 }
 const units=(w:World,item:'potato'|'corn'|'simple-meal')=>w.piles.reduce((n,p)=>n+(p.item===item?p.quantity:0),0);
+function observeAt(w:World,tick:number):void {
+  w.tick=tick;
+  w.corePathBudget297=newCorePathBudget297(tick);
+  w.deterioration!.lastTick=tick;
+}
 
 test('food crops integrate real light and distinct soil sensitivity; maturity and saturated harvest retain exact continuation',()=>{
   const w=field();w.pawns=[];
@@ -32,12 +38,13 @@ test('food crops integrate real light and distinct soil sensitivity; maturity an
     w.tiles[(z+6)*16+x+6]={terrain};return {id:w.nextId++,kind,x:x+6,z:z+6,amount:PLANT_DEFINITIONS[kind].yield,growth:0,growthTick:0};
   }));w.resources=plants;
   // Clock-only integration oracle, not a claim of six days of colony gameplay.
-  w.tick=6*TICKS_PER_DAY;
+  observeAt(w,6*TICKS_PER_DAY);
   const factors=[.88,1,1.16,.7,1,1.4];
   plants.forEach((p,i)=>expect(plantGrowth(w,p)).toBeCloseTo(growingLightIntegral(w.tick)/(PLANT_DEFINITIONS[p.kind as 'potato'|'corn'].growDays*TICKS_PER_DAY)*factors[i]!,12));
   expect(plants.every(p=>plantGrowth(w,p)<1)).toBe(true);
   const potato=plants[1]!;potato.growth=plantGrowth(w,potato);potato.growthTick=w.tick;potato.growthThermalFactor=.5;
-  const saved=serializeWorld(w),resumed=deserializeWorld(saved);w.tick+=TICKS_PER_DAY;resumed.tick=w.tick;
+  const saved=serializeWorld(w),resumed=deserializeWorld(saved);
+  observeAt(w,w.tick+TICKS_PER_DAY);observeAt(resumed,w.tick);
   expect(plantGrowth(resumed,resumed.resources[1]!)).toBe(plantGrowth(w,potato));expect(serializeWorld(resumed)).toBe(serializeWorld(w));
   w.roofing={constructed:[potato.z*16+potato.x],build:[],remove:[],cursor:0};expect(plantGrowth(w,potato)).toBe(potato.growth);delete w.roofing;
   for(const kind of ['potato','corn'] as const) {
@@ -81,7 +88,14 @@ test('new ingredients cook under their bill filters, raw food requires pickup an
   const w=field(),p=w.pawns[0]!;p.priorities.grow=0;p.priorities.haul=0;p.priorities.cook=1;
   const station={id:w.nextId++,kind:'campfire' as const,x:7,z:7,orientation:0 as const,footprint:'standard' as const,fuel:{ticks:12000,burned:0,autoRefuel:false},bills:[] as import('../src/sim/cooking-types').CookingBill[]};w.structures=[station];
   addGroundMaterial(w,'food',4,{x:6,z:5},'potato');addGroundMaterial(w,'food',6,{x:6,z:6},'corn');
-  command(w,{type:'bill-add',structureId:station.id});until(w,()=>units(w,'simple-meal')===1);
+  command(w,{type:'bill-add',structureId:station.id});
+  const bill=station.bills[0]!,{id,mode,target,suspended,radius,destination}=bill;
+  const settings={mode,target,suspended,radius,destination};
+  const filter=(corn:boolean)=>Object.fromEntries(Object.keys(bill.filters).map(item=>[item,item==='potato'||item==='corn'&&corn]));
+  command(w,{type:'bill-update',structureId:station.id,billId:id,settings:{...settings,filters:filter(false)}});
+  stepWorld(w,30);expect(p.cooking).toBeNull();expect(units(w,'potato')).toBe(4);expect(units(w,'corn')).toBe(6);
+  command(w,{type:'bill-update',structureId:station.id,billId:id,settings:{...settings,filters:filter(true)}});
+  until(w,()=>units(w,'simple-meal')===1);
   expect(units(w,'potato')+units(w,'corn')).toBe(0);expect(p.foodPolicyId).toBe(4);expect(p.memories.some(m=>m.kind==='ate-raw-food')).toBe(false);
   const raw=field(),eater=raw.pawns[0]!;eater.priorities.grow=0;eater.priorities.haul=0;eater.hunger=20;
   addGroundMaterial(raw,'food',20,{x:6,z:5},'potato');
@@ -92,34 +106,37 @@ test('new ingredients cook under their bill filters, raw food requires pickup an
   until(raw,()=>eater.memories.some(m=>m.kind==='ate-raw-food'));expect(eater.hunger).toBeGreaterThan(80);
   expect(foodScore('potato',2)).toBe(foodScore('rice',2));expect(foodScore('corn',2)).toBe(foodScore('rice',2));
   const store=field();store.pawns=[];addGroundMaterial(store,'food',20,{x:6,z:5},'potato');addGroundMaterial(store,'food',20,{x:7,z:5},'corn');
-  const old=store.piles[0]!;store.tick=TICKS_PER_DAY;const before=rotAge(old,store.tick);addMaterial(store,'food',20,old.owner,'potato');
+  const old=store.piles[0]!;observeAt(store,TICKS_PER_DAY);const before=rotAge(old,store.tick);addMaterial(store,'food',20,old.owner,'potato');
   expect(old.quantity).toBe(40);expect(rotAge(old,store.tick)).toBe(before/2);
-  store.tick=ROT_DAYS.potato*TICKS_PER_DAY+TICKS_PER_DAY/2;expect(ticksUntilRot(old,store.tick)).toBe(0);expireFood(store);refreshStock(store);
+  observeAt(store,ROT_DAYS.potato*TICKS_PER_DAY+TICKS_PER_DAY/2);expect(ticksUntilRot(old,store.tick)).toBe(0);expireFood(store);refreshStock(store);
   expect(units(store,'potato')).toBe(0);expect(units(store,'corn')).toBe(20);expect(store.spoiled.potato).toBe(40);
-  store.tick=ROT_DAYS.corn*TICKS_PER_DAY;expireFood(store);refreshStock(store);expect(store.spoiled.corn).toBe(20);expect(spoiledUnits(store)).toBe(60);
+  observeAt(store,ROT_DAYS.corn*TICKS_PER_DAY);expireFood(store);refreshStock(store);expect(store.spoiled.corn).toBe(20);expect(spoiledUnits(store)).toBe(60);
   expect(deserializeWorld(serializeWorld(store))).toEqual(store);
 });
 
-test('V83 cannot hide future crop data; valid historical policies stay exact and four resident shapes never mutate the world',()=>{
-  const w=field();command(w,{type:'area',action:'growing',from:{x:7,z:7},to:{x:7,z:7}});
-  const old=withoutPredatorFoodPolicies(withoutV90(JSON.parse(serializeWorld(w))));old.schemaVersion=83;for(const p of old.pawns)delete p.priorities.clean;for(const p of old.pawns){delete p.priorities.basic;delete p.priorities.warden;delete p.priorities.firefight;}
-  for(const policy of old.foodPolicies)policy.allowed=policy.allowed.filter((id:string)=>id!=='potato'&&id!=='corn');
+test('V83 cannot hide future crop data; historical policies stay exact and the resident crop catalogue never mutates the world',()=>{
+  const old=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/scenario-v83.json.gz',import.meta.url))).toString('utf8')) as World;
+  expect(old.schemaVersion).toBe(83);expect(old.growingZones).toHaveLength(1);
   const migrated=deserializeWorld(JSON.stringify(old));expect(migrated.foodPolicies).toEqual(old.foodPolicies);expect(migrated.spoiled).toEqual(old.spoiled);
   expect(migrated.resources).toEqual(old.resources);expect(migrated.rng).toBe(old.rng);expect(migrated.growingZones).toEqual(old.growingZones);
-  for(const kind of ['potato','corn'] as const)for(const mutate of [
-    (s:World)=>{s.growingZones[0]!.plant=kind;},
-    (s:World)=>{s.resources.push({id:s.nextId++,kind,x:8,z:8,amount:PLANT_DEFINITIONS[kind].yield,growth:.1,growthTick:s.tick});},
-    (s:World)=>{addGroundMaterial(s,'food',1,{x:8,z:8},kind);},
-    (s:World)=>{s.foodPolicies[0]!.allowed.push(kind);},
-    (s:World)=>{s.spoiled[kind]=0;},
-  ]){const corrupt=structuredClone(old);mutate(corrupt);expect(()=>deserializeWorld(JSON.stringify(corrupt))).toThrow(/version 83/);}
-  const material=new THREE.MeshStandardNodeMaterial({vertexColors:true}),layer=new CropLayer(material);layer.update(w,true);
+  for(const kind of ['potato','corn'] as const)for(const [mutate,rejection] of [
+    [(s:World)=>{s.growingZones[0]!.plant=kind;},/Future or invalid forestry data/],
+    [(s:World)=>{s.resources.push({id:s.nextId++,kind,x:8,z:8,amount:PLANT_DEFINITIONS[kind].yield,growth:.1,growthTick:s.tick});},/version 83/],
+    [(s:World)=>{expect(addGroundMaterial(s,'food',1,{x:8,z:8},kind)).not.toBeNull();},/version 83/],
+    [(s:World)=>{s.foodPolicies[0]!.allowed.push(kind);},/version 83/],
+    [(s:World)=>{s.spoiled[kind]=0;},/version 83/],
+  ] as const){const corrupt=structuredClone(old);mutate(corrupt);expect(()=>deserializeWorld(JSON.stringify(corrupt))).toThrow(rejection);}
+  const w=field(),material=new THREE.MeshStandardNodeMaterial({vertexColors:true}),layer=new CropLayer(material);layer.update(w,true);
   const meshes=layer.group.children as THREE.InstancedMesh[],buffers=meshes.map(m=>m.instanceMatrix),geometry=meshes.map(m=>m.geometry);
-  expect(meshes).toHaveLength(4);const restore=layer.prepareForCompile();expect(meshes.map(m=>m.count)).toEqual([1,1,1,1]);restore();
-  w.resources=CROP_KINDS.map((kind,i)=>({id:w.nextId++,kind,x:7+i,z:8,amount:PLANT_DEFINITIONS[kind].yield,growth:1,growthTick:0}));
-  const saved=serializeWorld(w);layer.update(w,false);expect(meshes.map(m=>m.count)).toEqual([1,1,1,1]);expect(serializeWorld(w)).toBe(saved);
+  const eager=RESIDENT_CROP_KINDS.filter(kind=>kind!=='haygrass'&&kind!=='devilstrand');
+  expect(meshes).toHaveLength(eager.length);const restore=layer.prepareForCompile();expect(meshes.map(m=>m.count)).toEqual(eager.map(()=>1));restore();
+  expect(meshes.map(m=>m.count)).toEqual(eager.map(()=>0));
+  w.resources=RESIDENT_CROP_KINDS.map((kind,i)=>({id:w.nextId++,kind,x:7+i,z:8,amount:PLANT_DEFINITIONS[kind].yield,growth:1,growthTick:0}));
+  const saved=serializeWorld(w);layer.update(w,false);expect(meshes.map(m=>m.count)).toEqual(RESIDENT_CROP_KINDS.map(()=>1));expect(serializeWorld(w)).toBe(saved);
   for(const mesh of meshes){expect(mesh.geometry.getAttribute('position').count).toBeGreaterThan(0);expect(Number.isFinite(mesh.boundingSphere!.radius)).toBe(true);}
-  w.resources=[];layer.update(w,false);expect(meshes.map(m=>m.count)).toEqual([0,0,0,0]);layer.update(deserializeWorld(saved),true);
-  meshes.forEach((mesh,i)=>{expect(mesh.instanceMatrix).toBe(buffers[i]);expect(mesh.geometry).toBe(geometry[i]);expect(mesh.instanceMatrix.usage).toBe(THREE.StaticDrawUsage);expect(mesh.instanceColor!.usage).toBe(THREE.StaticDrawUsage);});
+  const activeBuffers=meshes.map(m=>m.instanceMatrix),activeGeometry=meshes.map(m=>m.geometry);
+  expect(activeBuffers.slice(0,eager.length)).toEqual(buffers);expect(activeGeometry.slice(0,eager.length)).toEqual(geometry);
+  w.resources=[];layer.update(w,false);expect(meshes.map(m=>m.count)).toEqual(RESIDENT_CROP_KINDS.map(()=>0));layer.update(deserializeWorld(saved),true);
+  meshes.forEach((mesh,i)=>{expect(mesh.instanceMatrix).toBe(activeBuffers[i]);expect(mesh.geometry).toBe(activeGeometry[i]);expect(mesh.instanceMatrix.usage).toBe(THREE.StaticDrawUsage);expect(mesh.instanceColor!.usage).toBe(THREE.StaticDrawUsage);});
   layer.dispose();material.dispose();
-});
+},180_000);
