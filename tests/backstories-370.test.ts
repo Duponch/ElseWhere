@@ -1,7 +1,7 @@
 import {describe,expect,test,vi} from 'vitest';
 import {existsSync,readdirSync,readFileSync} from 'node:fs';
 import {deserializeWorld,serializeWorld,stepWorld,validateWorld} from '../src/sim/index.ts';
-import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema.ts';
+import {asNumberOnly,readHistoricalSave} from './scenarios/old-schema.ts';
 import {SCHEMA_VERSION,type Pawn,type World} from '../src/sim/types.ts';
 import {CORE_BACKSTORIES_370,CORE_BACKSTORY_LIST_370,isCoreBackstoryId370,type CoreBackstory370} from '../src/sim/core-backstories-370.ts';
 import {CORE_BACKSTORY_TEXTS_370} from '../src/sim/core-backstory-texts-370.ts';
@@ -195,12 +195,15 @@ describe('saves',()=>{
   });
   test('strict below 370; 369 migrates by its number only; old stories stay valid',()=>{
     const current=serializeWorld(game());
-    expect(()=>deserializeWorld(current.replace(`{"schemaVersion":${SCHEMA_VERSION},`,'{"schemaVersion":369,'))).toThrow();
+    const raw=readHistoricalSave(new URL('./fixtures/legacy-save-schema369.json.gz',import.meta.url));
+    const migrated=deserializeWorld(raw);
+    const forged=JSON.parse(raw) as World;
+    forged.pawns[0]!.background=(JSON.parse(current) as World).pawns[0]!.background;
+    expect(()=>deserializeWorld(JSON.stringify(forged))).toThrow(/future colonist background/i);
     const bad=JSON.parse(current) as World;bad.pawns[0]!.background={childhood:'SewerKid57',adulthood:'Newborn79' as never};expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
     const mixed=JSON.parse(current) as World;mixed.pawns[0]!.background={childhood:'school-child',adulthood:'Chef52'};expect(()=>deserializeWorld(JSON.stringify(mixed))).toThrow();
-    // An older save holds no Core story (the helper drops them); it migrates by its number only.
-    const old=JSON.parse(asOldSchema(current,369)) as Record<string,unknown>,migrated=deserializeWorld(JSON.stringify(old));
-    expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(serializeWorld(migrated)).toBe(serializeWorld(numberOnlyWorld(old)));
+    expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(serializeWorld(migrated)).toBe(asNumberOnly(raw,369));
+    expect(migrated.pawns.map(p=>p.background)).toEqual((JSON.parse(raw) as World).pawns.map(p=>p.background));
     expect(migrated.pawns.every(p=>!p.background||!isCoreBackstoryId370(p.background.childhood))).toBe(true);
     expect(validBackground({childhood:'school-child',adulthood:'medic'},370,{biologicalTicks:ADULT,chronologicalTicks:ADULT})).toBe(true);
   });
