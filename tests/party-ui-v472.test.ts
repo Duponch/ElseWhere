@@ -3,7 +3,7 @@ import {partyView292,partyParticipation292} from '../src/ui/party-inspection-292
 import {readStatusAlerts} from '../src/ui/status-alerts';
 import {medicalCamp} from './scenarios/health';
 import {queryPawnStatus} from '../src/sim/diagnostics';
-import type {World} from '../src/sim/types';
+import {SCHEMA_VERSION,type World} from '../src/sim/types';
 
 function scene():World {
  const world=medicalCamp(4),now=world.tick*10,pawn=world.pawns[0]!;
@@ -46,5 +46,5 @@ test('V472 celebration time reads the common duration and never invents a finish
 });
 
 test('V472 old and unknown future schema views stay closed',()=>{
- const world=scene();for(const version of [291,294,'292']){Object.assign(world,{schemaVersion:version});expect(partyView292(world)).toBeUndefined();}
+ const world=scene();for(const version of [291,SCHEMA_VERSION+1,'292']){Object.assign(world,{schemaVersion:version});expect(partyView292(world)).toBeUndefined();}
 });

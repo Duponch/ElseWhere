@@ -1,4 +1,3 @@
-import {legacyCampaignMap} from './helpers/legacy-fixture-guards.ts';
 import {afterEach,expect,test,vi} from 'vitest';
 import {createOwnedDeteriorationOwner,validDeteriorationHistoricalTransport,validDeteriorationTransport} from '../src/sim/deterioration-save.ts';
 import {createDeteriorationState} from '../src/sim/deterioration-content.ts';
@@ -8,7 +7,7 @@ import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
 import {flushSecondaryContext} from '../src/sim/secondary-site-context.ts';
 import type {World} from '../src/sim/types.ts';
 import {deconstructionCamp,fixtureBuilding} from './scenarios/deconstruction.ts';
-import {preparedCassandraExpedition} from './scenarios/secondary-incidents-v379.ts';
+import {incidentCommand,preparedCassandraExpedition} from './scenarios/secondary-incidents-v379.ts';
 
 afterEach(()=>vi.restoreAllMocks());
 function fixture(){
@@ -167,8 +166,9 @@ test('membership/order edits, checkpoints and genuine two-map projections remain
  flushSecondaryContext(w);
  const encoder=new SnapshotEncoder({structureDelta:true}),native=new NativeClockDecoder(),raw=new SnapshotDecoder();
  const seen:World[]=[];
- for(const selected of [false,true,false]){
-  w.secondarySite!.selected=selected;
+ const home=w.worldMaps!.rootMapId!,expedition=w.worldMaps!.sites.find(site=>site.kind==='legacy-site')!.id;
+ for(const mapId of [home,expedition,home]){
+  incidentCommand(w,{type:'map-view',mapId});
   const source=campaignPresentation(w),packet=structuredClone(encoder.encode(source,0,0));
   expect(packet.kind).toBe('checkpoint');
   const accepted=native.adopt(structuredClone(packet)),oracle=raw.adopt(structuredClone(packet));
@@ -176,7 +176,7 @@ test('membership/order edits, checkpoints and genuine two-map projections remain
   expect(native.frontiers.at(-1)!.witness).toBe(false);
   if(accepted.status==='applied')seen.push(accepted.world);
  }
- expect(legacyCampaignMap(seen[0]!).active).toBe('home');expect(legacyCampaignMap(seen[1]!).active).toBe('secondary');expect(legacyCampaignMap(seen[2]!).active).toBe('home');
+ expect(seen.map(w=>w.campaignMap?.revision===2?w.campaignMap.activeMapId:null)).toEqual([home,expedition,home]);
  expect(seen[0]).toEqual(seen[2]);expect(seen[0]!.structures).not.toBe(seen[2]!.structures);
 });
 
