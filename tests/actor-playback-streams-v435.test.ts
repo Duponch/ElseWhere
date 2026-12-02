@@ -167,7 +167,9 @@ test('closed immutable histories schedule only real endpoint/dependency changes 
  const candidate=one(false),reference=one(true),both=[reference,candidate];
  const streams=(h:typeof candidate)=>[h.pawns.feedbackSource!,namedMesh(h.wildlife.mesh,'Wild hare — GPU rig').geometry,namedMesh(h.machines.group,'scyther bodies and carcasses — original GPU rig').geometry].map(g=>['aFrom','aTo','aTravel','aMotion','aAnimal'].flatMap(name=>{const a=g.getAttribute(name);if(!a)return[];const array=a.array;return[...new Uint32Array(array.buffer,array.byteOffset,array.byteLength/4)];}));
  const frame=(tick:number,dt=1/240,speed=1,reset=false)=>{for(const h of both){h.timeline.tick=tick;h.pawns.blend.value=1;h.pawns.time.value=tick/6%(2*Math.PI);h.pawns.updateTravel(h.world,h.timeline,dt,speed);h.pawns.presentAnimations();h.wildlife.update(h.world,h.timeline,reset,h.pawns,undefined,dt,speed);h.machines.update(h.world,h.timeline,reset);h.scene.updateMatrixWorld();}expect(streams(candidate)).toEqual(streams(reference));};
- const matrices=(h:typeof candidate)=>{const result:number[][]=[];h.parent.traverse(object=>result.push(object.matrixWorld.elements.slice()));return result;};
+ // The owned wildlife group mounts only present species and visible
+ // companions; the native reference keeps every hidden rig attached.
+ const matrices=(h:typeof candidate)=>{const result:number[][]=[];h.parent.traverseVisible(object=>result.push(object.matrixWorld.elements.slice()));return result;};
  try{
   frame(99,1/240,1,true);expect(matrices(candidate)).toEqual(matrices(reference));for(let i=0;i<160;i++)frame(99+i*.06);
   expect(matrices(candidate)).toEqual(matrices(reference));
