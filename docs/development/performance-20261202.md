@@ -1,5 +1,74 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Schéma 446 · `codex-perf10`
+
+### Contrôle de perf9 sur Yes à ×1
+
+Quatre paires de 10 s après chauffe, à caméra fixe, dans une seule session Chrome WebGPU en mode normal à 1 440 × 1 000, son et musique coupés. A correspond à `d6ca49e5`, B à `c577c2db`. Le sens alterne A/B, B/A, A/B, B/A. Les deux versions chargent le même import Yes à zéro tick.
+
+| Mesure | Perf8 A | Perf9 B | Écart apparié B − A |
+|---|---:|---:|---:|
+| Images/s | 210,3 / 207,0 / 210,4 / 246,3 | 241,1 / 217,2 / 227,1 / 239,4 | −6,9 à +30,8 |
+| P95 RAF, ms | 7,7 / 7,6 / 7,9 / 6,6 | 6,8 / 7,2 / 7,1 / 6,7 | −0,9 à +0,1 |
+| Rendu CPU par RAF, ms | 2,62–3,11 | 2,68–2,98 | −0,39 à +0,07 |
+| Présentation des phases, ms/s | 5,7–6,1 | 5,1–5,5 | −0,9 à −0,4 |
+
+Perf9 gagne dans trois paires sur quatre. Perf8 lui-même descend à 207–246 images/s dans cette session et son p95 dépasse la plage historique de 5,6–6,4 ms dans les quatre fenêtres. L’écart entre les qualifications se retrouve donc aussi sur le témoin. La comparaison alternée ne reproduit pas de régression de perf9. Le contact alimentaire déclenche un Full dans chaque fenêtre A et aucun dans B. Les 12 vues fixes appariées ont des pixels identiques. Données dans `tmp/perf-20261202/perf10/summary-regression.json` et `summary-regression-fulls.json`.
+
+### Attribution GPU de la passe principale de Yes
+
+La sonde intercale des images normales et des images où elle retire une seule famille dans la passe principale, avec timestamps du même passage WebGPU. Les écarts mesurent la contribution marginale dans cette scène et dépendent aussi de la profondeur et des surfaces rendues visibles par le retrait. L’herbe produit le plus grand écart, malgré un seul objet soumis par Three. Le masque propose 65 227 instances sur 80 275, mais le seuil d’activation de 20 % laisse le dessin direct traiter les 80 275 dans ce cadrage. Les médianes de baisse GPU sont de 1,21 ms pour l’herbe (−0,78 à +1,44), 0,46 ms pour les sols et piles, 0,37 ms pour les autres végétaux, 0,35 ms pour les acteurs et 0,31 ms pour les structures. La saleté et les autres transparences n’ont pas d’effet stable dans ce cadrage. La trace brute et son annuaire des objets sont dans `gpu-yes-b1.json` et `gpu-yes-b1-summary.json`.
+
+Un premier shader écourtait le calcul pour les brins déjà dégénérés par le masque. Trois paires Chrome de 8 s par témoin gardent les 18 vues fixes identiques. Sur Yes le temps médian de la passe principale varie de −0,32 à +0,24 ms selon la paire, avec deux hausses. Son p95 reste entre 2,36 et 2,39 ms sur les deux versions. Aux Forges les médianes restent entre 2,78 et 2,80 ms. L’écart apparié de p95 RAF va de −1,1 à +0,7 ms sur Yes et de −0,1 à +1,3 ms aux Forges. L’essai a été retiré.
+
+Le deuxième essai lit directement le texel de couverture qui contient la racine du brin et ne calcule que la transition de densité de sa bande. Sur Yes, 40 paires de timestamps natifs donnent 1,117 → 1,145 ms en médiane par bras et +0,002 ms en médiane des écarts appariés (−1,255 à +2,568). Aux Forges, 39 paires donnent 2,809 → 2,787 ms, avec un écart médian de −0,003 ms (−1,558 à +1,572). Les trois vues fixes de chaque témoin sont identiques. Ce shader reste hors du produit. Le deuxième relevé d’attribution confirme que l’herbe et les autres végétaux dominent les contributions positives, avec respectivement 0,50 et 0,81 ms dans cette série. Aucune eau n’est soumise dans ce cadrage. L’identification automatique ne sait pas isoler le relief de cette version compilée. Données dans `summary-grass-gpu.json`, `summary-resource-trials.json` et `resource-yes-b1-summary.json`.
+
+Dessiner l’herbe plus tard dans la liste opaque donne un écart GPU médian apparié de +0,001 ms sur 40 paires de Yes et +0,042 ms sur 37 paires des Forges. Deux des trois angles de Yes changent des pixels. L’ordre reste celui du témoin. Données dans `summary-chunks-order-trials.json`.
+
+Le relevé dans les listes de soumission de Three inclut aussi les pages rejouées par commandes natives. Il compte deux pages de terrain, sept dessins de sols et piles, cinq de végétation hors herbe, cinq de structures, deux de roches, un dessin d’herbe et aucun d’eau dans le cadrage de Yes. Les retraits appariés donnent les plus grandes contributions médianes aux sols et piles (0,93 ms), à la végétation (0,73 ms) et aux structures (0,64 ms) sur cette série. L’herbe (0,20 ms) et le terrain (0,18 ms) restent dispersés. Chaque retrait découvre une partie de la scène, donc ces contributions varient avec la charge et la profondeur et ne s’additionnent pas. Données dans `coverage-yes-b1-summary.json`.
+
+Le relevé répété par famille sépare un dessin de sol de six dessins de piles. Leurs retraits donnent 0,04 et 0,27 ms en médiane avec des écarts qui changent de signe. La végétation hors herbe retrouve 0,71 ms, l’herbe 0,44 ms et le terrain 0,35 ms. La contribution de la végétation est celle qui se retrouve sur les deux relevés des listes de soumission. Données dans `final-yes-a1-summary.json`.
+
+L’essai du seuil indirect écarte 15 048 brins sur Yes et 15 124 aux Forges, en passant d’un dessin à douze. Les six vues fixes restent identiques. Les 40 paires GPU de Yes donnent un écart médian de −0,028 ms (−1,276 à +1,067), avec 25 paires en baisse et une médiane par bras de 1,339 → 1,399 ms. Les Forges donnent −0,095 ms en médiane sur 39 paires (−1,050 à +1,322). Le seuil reste celui du témoin vu la dispersion et son effet sur la référence prioritaire. Données dans `summary-coverage-trials.json`.
+
+### Application des ressources et simulation des Forges
+
+Dans la trace CPU de référence, `updateWorldChunks` prend 176 ms sur 24 Fulls. La préparation des listes de ressources des chunks en prend 21 ms, la remise à jour des bases de recul des arbres 14 ms, la génération des identités 13 ms et le redimensionnement 11 ms. Limiter la remise à jour des bases au journal de croissance et de recul réduit les visites médianes de 143 à 95 aux Forges sur six paires de Fulls. Le gain de temps reste incertain, avec un écart médian de +1,65 ms pour l’appel complet (−9,9 à +3,6). Sur 14 paires du même geste de croissance contrôlé aux Forges, les pixels sont identiques et l’application des ressources passe de 1,20 à 1,15 ms (écarts −0,30 à +0,30 ms). Aucun redimensionnement correspondant n’a été observé pendant la fenêtre Yes. L’essai a été retiré.
+
+Pour préparer les lots de ressources, l’annuaire résident lit les mêmes ordinaux du monde admis. Il réunit validation et collecte dans une seule passe, puis trie uniquement les lots dont les ordinaux ne sont plus croissants, notamment après un déplacement ou une réinsertion. Les membres, références, lots vides et ordre des lots restent identiques. Dans le client des Forges à ×6, 35 paires portant sur les mêmes appels et 78 781 lignes donnent 29,0 → 25,5 ms cumulés. Les quatre blocs donnent 3,8 → 3,1, 5,8 → 5,3, 9,1 → 8,0 et 10,3 → 9,1 ms. L’écart par paire va de −0,6 à +0,4 ms. Le contrôle vérifie directement toutes les références et leur ordre. La fenêtre normale de Yes n’a pas traversé ce chemin. Données dans `summary-chunks-order-trials.json`.
+
+Le profil de 240 macro-ticks des Forges attribue 306 ms au bloc thermique et végétal. La flore sauvage en prend 139 ms, le cycle des plantes 47 ms, les geysers naturels 45 ms. Les voisinages de la flore coûtent 31 ms, et la reconstruction des empreintes pleines pour les geysers 32 ms. Borner l’invalidation des voisinages aux chunks touchés et à leurs quatre voisins laisse les 2 203 demandes et 622 recalculs des Forges inchangés sur 240 macro-ticks mesurés. Dans quatre paires de 130 macro-ticks après 40 d’échauffement, le temps moyen du banc bouge de −0,49 à +0,27 ms aux Forges et de −0,90 à +0,75 ms sur Yes. Toutes les sauvegardes sont identiques par témoin. L’essai a été retiré. Données dans `flora-ab.json` et `flora-count-*.log`.
+
+Les geysers naturels et les générateurs géothermiques reprennent les empreintes déjà calculées par l’annuaire partagé des bâtiments. Une construction qui laisse les empreintes pleines inchangées conserve exactement le même ensemble de cellules exclues. Une destruction, une nouvelle empreinte pleine ou une perte du témoin d’appartenance reprend les empreintes courantes. Les 183 lectures des Forges reconstruisent l’ensemble 30 → 1 fois et prennent 43,53 → 1,75 ms au total sur le passage instrumenté. Le banc intégré en quatre paires varie de −0,27 à +4,66 ms par macro-tick aux Forges et de −4,03 à +1,68 ms sur Yes, à sauvegarde identique. Ce banc ne montre pas de gain global. Données dans `heat-ab.json` et `heat-count-*.log`.
+
+Le contrôle sur les mêmes appels confirme exactement les cellules et leur ordre. Les quatre blocs alternés des Forges donnent 11,36 → 2,19, 9,49 → 0,10, 16,92 → 0,16 et 17,56 → 0,12 ms. Yes ne demande aucune empreinte de geyser dans cette séquence. Données dans `heat-dual-*.log`.
+
+Le rejeu strict sur la même horloge virtuelle compare les messages et sauvegardes des deux versions. Yes retrouve 554 messages et 105 événements audio dans le même ordre après 134 macro-ticks. Les Forges retrouvent 743 messages et 577 événements audio après 135 macro-ticks. Chaque sauvegarde a la même empreinte octet pour octet. Les vérifications de l’adoption, des apparences naturelles, des journaux terrain et ressources, de l’index des piles et des porteurs humains sont actives. Données dans `replay-*-strict.json` et `replay-*-a/b.json`.
+
+Les petits groupes Vitest à un Worker donnent 107 cas verts, dont les 31 cas des groupes faune, acteurs, marqueurs de chasse et phases. Deux échecs sont reproduits sur `c577c2db` même. Le lot de traits attendu par `origami-resource-zero-wear` est vide à la ligne 52. `resident-resource-base-v431` relève une différence des versions d’attributs GPU de la culture entre les chemins résident et de référence à la ligne 166. Les assertions sont conservées. Données dans `tests-*.log` et `baseline-*.log`.
+
+Le typage `tsc --noEmit` et le build Pages passent avec les deux optimisations.
+
+### Qualification finale dans le client
+
+Trois paires de 8 s après chauffe dans une seule session Chrome WebGPU en mode normal. A est `c577c2db`. B contient `f0018069` et `fc958581`. La caméra, le format et les réglages audio sont identiques au contrôle perf8/perf9. Les écarts appariés sont donnés en B moins A.
+
+| Mesure | A | B | Écart apparié |
+|---|---:|---:|---:|
+| Yes ×1, images/s | 236,4 / 302,5 / 227,1 | 200,8 / 288,5 / 242,9 | −35,6 à +15,8 |
+| Yes ×1, p95 RAF (ms) | 7,2 / 6,2 / 7,4 | 8,4 / 5,9 / 6,9 | −0,5 à +1,2 |
+| Yes ×1, p99 RAF (ms) | 24,0 / 17,9 / 24,0 | 25,8 / 20,2 / 22,2 | −1,8 à +2,3 |
+| Les Forges ×6, images/s | 101,4 / 110,2 / 104,4 | 121,3 / 104,8 / 100,9 | −5,4 à +19,9 |
+| Les Forges ×6, p95 RAF (ms) | 14,4 / 16,5 / 16,6 | 12,8 / 16,4 / 14,1 | −2,5 à −0,1 |
+| Les Forges ×6, p99 RAF (ms) | 91,4 / 91,2 / 85,3 | 87,1 / 89,8 / 91,0 | −4,3 à +5,7 |
+| Les Forges ×6, application graphique par Full (ms) | 60,7 / 60,6 / 60,9 | 56,8 / 59,3 / 58,2 | −3,9 à −1,4 |
+| Les Forges ×6, adoption par Full (ms) | 64,8 / 63,7 / 63,5 | 60,5 / 58,8 / 66,7 | −4,9 à +3,2 |
+| Les Forges ×6, front (macro-ticks/s) | 27,35 / 27,70 / 29,47 | 27,72 / 28,31 / 25,97 | −3,50 à +0,61 |
+
+Le p95 de Yes reste au-dessus de la cible de 5 ms, avec deux longues images de plus de 50 ms par fenêtre dans les deux bras. Aux Forges le p95 RAF et le coût complet de l’application baissent dans les trois paires. Ces écarts portent sur le lot complet. Les gains isolés du tri et des empreintes sont établis par les sondes au même état. Le front et la médiane des durées Worker dans le client restent dispersés. Les 18 prises à trois angles sur les deux témoins ont les mêmes pixels à vue et tick identiques. Données dans `summary-final.json` et `final-*.json`.
+
+L’empreinte SHA-256 du RWS privé est inchangée. Les builds temporaires, l’import local et le rapport privé ont été retirés après qualification. Les mesures et leurs scripts restent dans `tmp/perf-20261202/perf10/`. La marge finale de C: est de 18,16 Gio.
+
 ## Schéma 446 · `codex-perf9`
 
 Départ `d6ca49e5`. Yes est réimportée à zéro tick, sans planète. Les Forges utilisent le témoin public. Les mesures de cadence passent dans une seule session Chrome WebGPU en mode normal à 1 440 × 1 000, avec son et musique coupés. Les fenêtres de 10 s suivent 5 s d’échauffement et alternent A/B, B/A, A/B. Les écarts appariés sont donnés en B moins A.
