@@ -324,3 +324,24 @@ Le premier passage atteint 672 fichiers et 4 874 cas, dont 4 660 verts, 170 
 - `fodder-food-v316` · `a valid schema-226 diet migrates neutrally and keeps kibble prospective after ordinary ticks and reload`. Le schéma 226 refuse le registre cartographique actuel avant d’atteindre la politique alimentaire recherchée. Le test utilise désormais l’atelier émis par le code `804c04c4`, puis compare l’étape 226 → 227 à un changement de numéro seul.
 
 Les reprises des groupes 22 à 24 valident le feu et ses coûts, les gardes de panne, le réveil de la réserve, le dromadaire, la télévision depuis le lit et les anciens régimes. La seconde reprise de six fichiers joue 117 cas verts, y compris les admissions et refus par aliment de l’alphacastor. Les reprises longues du scénario public d’orage et des archives de caisson restent à enregistrer. Le contrôle de provenance du caisson a pris 285,5 s en reprise isolée et doit être rejoué avec un budget adapté à cette archive.
+
+## Groupe 25
+
+Le premier passage atteint 700 fichiers et 5 023 cas, dont 4 799 verts, 180 échecs et 44 ignorés. Le groupe 25 a pris 1 524 s, principalement sur les migrations d’archives de forge. Il relève les dix cas ci-dessous.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `forestry-save-v471` | cultivated provenance is literal true only on the thirteen real tree species in291 and never inferred from birth |
+| `forestry-save-v471` | prospective choices and research preserve old seven crops while294 and old marked envelopes remain closed |
+| `forestry-save-v471` | strict290 migration changes only the number and offers no tree research choice birth or cultivated origin |
+| `forestry-save-v471` | new supported family keeps predecessor content and numeric lower bounds while294 stays closed |
+| `forge-equipment-v443` | armor Stuff does not admit textile recipes or enrich historical policy defaults; future filters remain strict |
+| `forge-migration-v443` | Les Forges upgrades a strict complete266 witness to the current schema by version number only |
+| `forestry-ui-v471` | forest choices follow potential biome flora even when no tree is physically present |
+| `forestry-ui-v471` | unresearched, historical, unknown-biome and context-free controls retain the existing crops |
+| `forestry-ui-v471` | hydroponic choices never offer trees, including after research in a forest biome |
+| `forestry-ui-v471` | an absent capable planter does not hide researched choices or fabricate completed sowing |
+
+Le sélecteur partagé des deux interfaces proposait des cultures futures en ancienne version. Il lit désormais le catalogue compatible avec la version et le même filtre hydroponique que la simulation. Les attentes du schéma courant prennent en compte le psychoïde, le fumefeuille et la fraise. Les contrôles historiques de sylviculture utilisent le premier numéro futur et un témoin 290 émis par `53474721`. Le masque de guerre reste distinct des onze armures et casques historiques. La migration des Forges au schéma 266 a pris 653,7 s. Les Aulnes et les Éclaircies passent avec leurs budgets actuels.
+
+La reprise de la sylviculture et du catalogue d’armures joue 35 cas verts sur trois fichiers. Les Forges reste à rejouer avec le budget de 780 s propre à cette archive.
