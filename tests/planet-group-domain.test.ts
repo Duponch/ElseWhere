@@ -2,6 +2,8 @@ import {legacyPlanet} from './helpers/legacy-fixture-guards.ts';
 import { describe,it,expect } from 'vitest';
 import { commercialCamp } from './helpers/commercial-v193.ts';
 import { addMaterial } from '../src/sim/materials.ts';
+import { deserializeWorld } from '../src/sim/serialization.ts';
+import { readHistoricalSave } from './scenarios/old-schema.ts';
 import { generatePlanet,planetHomeInput,tileCoordinates,tileCorners } from '../src/sim/planet-generation.ts';
 import { validatePlanet,validatePlanetTopology } from '../src/sim/planet-save.ts';
 import { captureGroupMass,captureGroupTravel,captureGroupDeparture,groupDepartureCurrent,type PreparingGroup,type AwayGroup } from '../src/sim/group-capture.ts';
@@ -15,8 +17,16 @@ import { validateGroupState } from '../src/sim/group-save.ts';
 import type { MaterialPile,World } from '../src/sim/types.ts';
 
 const quota=()=>({nodes:PLANET_QUERY_NODES,arcs:PLANET_QUERY_ARCS});
+function legacyGroupCamp(){
+  const raw=readHistoricalSave(new URL('./fixtures/legacy-save-schema196-group.json.gz',import.meta.url));
+  // Validate the genuine pre-registry owner via the public loader; exercise
+  // the old single collective producer on its original record.
+  deserializeWorld(raw);
+  const world:World=JSON.parse(raw),foodId=world.piles.find(p=>p.item==='survival-meal')!.id;
+  return {world,foodId};
+}
 function camp(){
-  const fixture=commercialCamp(),w=fixture.world;
+  const fixture=legacyGroupCamp(),w=fixture.world;
   w.planet=generatePlanet(42,planetHomeInput(w),w.tick);w.planet.nextGroupId=2;
   return fixture;
 }
@@ -24,7 +34,7 @@ function loading(w:World,foodId:number):PreparingGroup {
   const members=w.pawns.slice(0,2),first=members[0]!;
   first.x=4;first.z=8;members[1]!.x=3;members[1]!.z=9;
   const preview=previewGroupLoading(w,members.map(p=>p.id),[{pileId:foodId,quantity:2}],groupFormationAuthority(w));
-  expect(preview.kind).toBe('ready');if(preview.kind!=='ready')throw Error('Loading preparation refused');
+  if(preview.kind!=='ready')throw Error(preview.reason);
   const group:PreparingGroup={id:1,startedAt:w.tick,destination:legacyPlanet(w).civilianTile,ledger:emptyGroupLedger(),phase:'loading',
     memberIds:members.map(p=>p.id),rendezvous:{x:4,z:8},meeting:members.map(p=>({pawnId:p.id,cell:{x:p.x,z:p.z}})),manifest:preview.manifest,cursor:0,
     exits:members.map((p,i)=>({pawnId:p.id,cell:{x:0,z:8+i}}))};
@@ -32,7 +42,7 @@ function loading(w:World,foodId:number):PreparingGroup {
 }
 function take(w:World,group:PreparingGroup):void {
   const pickup=prepareGroupPickup(w,group,groupFormationAuthority(w,true));
-  expect(pickup.kind).toBe('ready');if(pickup.kind!=='ready')throw Error('Contact pickup refused');
+  expect(pickup.kind,pickup.kind==='refused'?pickup.reason:undefined).toBe('ready');if(pickup.kind!=='ready')throw Error('Contact pickup refused');
   expect(commitGroupPickup(w,group,pickup.plan)).toBe(true);
 }
 function departed():World {
