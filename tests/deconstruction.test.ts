@@ -1,5 +1,5 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
-import { withoutPawnSkills, withMigratedSkills } from './scenarios/legacy-skills';
+import { numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492';
 import { expect, test } from 'vitest';
 import { applyCommand, stepWorld, serializeWorld, deserializeWorld, validateWorld, addGroundMaterial } from '../src/sim/index';
 import { footprintCells } from '../src/sim/definitions';
@@ -11,6 +11,7 @@ import { releaseWork } from '../src/sim/work-release';
 import { fuelStationReserved } from '../src/sim/fuel';
 import { availablePins } from '../src/sim/recreation-space';
 import { SnapshotEncoder, SnapshotDecoder } from '../src/bridge/snapshots';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation';
 import { woodAccount } from './scenarios/colony-player';
 import { deconstructionCamp, fixtureBuilding } from './scenarios/deconstruction';
 import type { World } from '../src/sim/types';
@@ -43,7 +44,7 @@ test('construction precedes demolition; forced and queued removals preserve foot
   stepWorld(copy,w.tick-copy.tick);expect(copy).toEqual(w);expect(woodAccount(w)).toBe(initial);
   expect(w.deconstructed.count).toBe(2);expect(w.stock.wood).toBeGreaterThanOrEqual(6);expect(w.stock.wood).toBeLessThanOrEqual(7);
   expect(blockedCells(w)[16*w.width+14]).toBe(0);expect(w.structures).toHaveLength(1);
-  const adopted=decoder.adopt(structuredClone(encoder.encode(w,0,1)));expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(w);
+  const adopted=decoder.adopt(structuredClone(encoder.encode(w,0,1)));expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(campaignPresentation(w));
 });
 
 test('odd refunds can round either way; saturated ground and identity limits do not delete buildings, consume RNG or duplicate material',()=>{
@@ -67,11 +68,12 @@ test('odd refunds can round either way; saturated ground and identity limits do 
 
 test('object reservations coordinate beds, seats, recreation and fuel; removal cleans ownership and table references while preserving held food',()=>{
   const w=deconstructionCamp(2),[builder,user]=w.pawns;
+  setDeclaredSubsystemTick297(w,4000);
   const bed=fixtureBuilding(w,'bed',14,16),job=designate(w,14,16);user!.bedId=bed.id;user!.need={kind:'sleep',phase:'travel',bedId:bed.id,target:{x:14,z:16}};
   expect(deconstructionAvailable(w,job,builder!.id)).toBe(false);expect(queryOrderOptions(w,builder!.id,bed)[0]!.enabled).toBe(false);
   releaseWork(w,user!);expect(applyCommand(w,{type:'order-job',pawnId:builder!.id,jobId:job.id,queue:false}).ok).toBe(true);
   until(w,()=>!w.jobs.includes(job));expect(user!.bedId).toBeNull();
-  const fire=fixtureBuilding(w,'campfire',14,18);fire.fuel!.ticks=8000;fire.fuel!.burned=4000;w.tick=4000;
+  const fire=fixtureBuilding(w,'campfire',14,18);fire.fuel!.ticks=8000;fire.fuel!.burned=4000;
   const fireJob=designate(w,14,18),initial=woodAccount(w);
   expect(applyCommand(w,{type:'order-job',pawnId:builder!.id,jobId:fireJob.id,queue:false}).ok).toBe(true);expect(fuelStationReserved(w,fire.id,user!.id)).toBe(true);
   const wood=w.stock.wood;until(w,()=>!w.jobs.includes(fireJob));expect(w.stock.wood).toBe(wood);expect(woodAccount(w)).toBe(initial);expect(w.deconstructed.fuelTicks).toBe(12000);
@@ -86,14 +88,17 @@ test('object reservations coordinate beds, seats, recreation and fuel; removal c
 });
 
 test('rectangle deduplicates multi-cell furniture, cancellation preserves it, and V23 migration rejects corrupted or disguised removal state',()=>{
-  const w=deconstructionCamp();for(const policy of w.foodPolicies)policy.allowed=policy.allowed.filter(id=>id!=='pemmican');fixtureBuilding(w,'bed',14,16,1);fixtureBuilding(w,'table',16,17,2);
-  const old=JSON.parse(serializeWorld(w));((old.schemaVersion=23,withoutResearch(old)),withoutPawnSkills(old));for(const a of old.pawns){delete a.priorities.mine;delete a.priorities.craft;}delete old.deconstructed;delete old.packed;
-  expect(deserializeWorld(JSON.stringify(old))).toEqual(withMigratedSkills(w));
+  const raw=readHistoricalSave(new URL('./fixtures/legacy-save-schema23.json.gz',import.meta.url));
+  const old=JSON.parse(raw) as World,w=deserializeWorld(raw);
+  const withLedger={...JSON.parse(raw),deconstructed:{count:0,lostWood:0,fuelTicks:0}};
+  expect(serializeWorld(w)).toBe(serializeWorld(numberOnlyWorld(withLedger)));
   expect(applyCommand(w,{type:'area',action:'deconstruct',from:{x:14,z:16},to:{x:16,z:17}}).affected).toBe(2);
   const saved=serializeWorld(w);expect(deserializeWorld(saved)).toEqual(w);expect(deconstructionDuration(w.jobs[0]!)).toBeGreaterThan(1);
-  for(const mutate of [(s:any)=>s.jobs[0].deconstruction=null,(s:any)=>s.jobs[0].deconstruction.structureId=999999,(s:any)=>s.jobs[0].deconstruction.kind='table',(s:any)=>s.jobs[0].x++,(s:any)=>s.jobs[0].progress=1,(s:any)=>s.deconstructed.lostWood=-1,(s:any)=>s.schemaVersion=23]) {
+  for(const mutate of [(s:any)=>s.jobs[0].deconstruction=null,(s:any)=>s.jobs[0].deconstruction.structureId=999999,(s:any)=>s.jobs[0].deconstruction.kind='table',(s:any)=>s.jobs[0].x++,(s:any)=>s.jobs[0].progress=1,(s:any)=>s.deconstructed.lostWood=-1]) {
     const bad=JSON.parse(saved);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
   }
+  const disguised=structuredClone(old);disguised.jobs.push({...structuredClone(w.jobs[0]!),id:disguised.nextId++});
+  expect(()=>deserializeWorld(JSON.stringify(disguised))).toThrow(/version 23/);
   const corrupt=structuredClone(old);corrupt.pawns[0].hunger=-1;expect(()=>deserializeWorld(JSON.stringify(corrupt))).toThrow(/version 23/);
   expect(applyCommand(w,{type:'area',action:'cancel',from:{x:15,z:16},to:{x:16,z:16}}).affected).toBe(2);expect(w.jobs).toEqual([]);expect(w.structures).toHaveLength(2);expect(w.deconstructed.count).toBe(0);expect(validateWorld(w)).toEqual([]);
 });
