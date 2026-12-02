@@ -23,3 +23,10 @@ export interface ImmuneDiseaseState {
   vomit?:VomitState;
 }
 export const immuneDiseaseEpisodes425=(state:ImmuneDiseaseState):ImmuneDiseaseState[]=>state.additional425?[state,...state.additional425]:[state];
+/** Frequent clinical readers borrow the primary episode directly. The extra
+ * per-part list exists only for a patient with several scaria infections. */
+export function firstActiveImmuneEpisode425(state:ImmuneDiseaseState):ImmuneDiseaseState|undefined {
+  if(state.severity>0)return state;
+  if(state.additional425)for(const child of state.additional425)if(child.severity>0)return child;
+  return undefined;
+}

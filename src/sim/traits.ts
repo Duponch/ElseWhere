@@ -1,4 +1,3 @@
-import {immuneDiseaseEpisodes425} from './immune-diseases-types.ts';
 import type { Pawn,World } from './types.ts';
 import type { BackgroundSkillId,BackgroundWorkTag } from './colonist-backgrounds.ts';
 
@@ -220,7 +219,8 @@ export const globalLearningFactor=(pawn:TraitBearer):number=>1+(pawn.traits?.red
 type BreakThresholdPawn=TraitBearer&Pick<Pawn,'health'>;
 export const minorBreakThreshold=(pawn:BreakThresholdPawn):number=>{
   const state=pawn.health?.immuneDiseases?.['scaria-infection'];
-  const offset=state?immuneDiseaseEpisodes425(state).reduce((sum,s)=>sum+(s.severity>=780_000_000?8:s.severity>=330_000_000?4:s.severity>0?2:0),0):0;
+  let offset=state?(state.severity>=780_000_000?8:state.severity>=330_000_000?4:state.severity>0?2:0):0;
+  if(state?.additional425)for(const child of state.additional425)offset+=child.severity>=780_000_000?8:child.severity>=330_000_000?4:child.severity>0?2:0;
   return Math.max(1,Math.min(50,35+offset+(pawn.traits?.reduce((sum,id)=>sum+TRAITS[id].breakOffset,0)??0)));
 };
 /** Core derives major/extreme from the modified minor threshold. Do not add the

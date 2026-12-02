@@ -54,10 +54,10 @@ export type AnimalCareContext=NeedContext&{candidates:()=>Reachability|null;bloc
 /** The ordinary patient must belong to the colony and stay physically down.
  * The anatomy comes from the animal record, never a surrogate human Pawn. */
 export function animalScariaCureReady425(w:World,a:WildAnimal,doctor?:Pawn):boolean {
- return w.schemaVersion>=425&&a.health?.scaria261?.cureRequested425===true&&!!a.domestic&&['industrial','best'].includes(a.domestic.care)&&a.state==='downed'&&!a.health.death&&!!animalRestingSpot(w,a)&&(!doctor||doctor.skills.medicine.level>=8);
+ return w.schemaVersion>=425&&a.health?.scaria261?.cureRequested425===true&&!!a.domestic&&(a.domestic.care==='industrial'||a.domestic.care==='best')&&a.state==='downed'&&!a.health.death&&!!animalRestingSpot(w,a)&&(!doctor||doctor.skills.medicine.level>=8);
 }
 function patientReady(w:World,a:WildAnimal,doctor?:Pawn):boolean {
-  const cure=animalScariaCureReady425(w,a,doctor);
+  const cure=a.state==='downed'&&a.health?.scaria261?.cureRequested425===true&&animalScariaCureReady425(w,a,doctor);
   return (!doctor||allowedAreaAllows(w,doctor,a))&&(!a.manhunter||cure)&&veterinaryCareSpeciesAllowed(a.species,w.schemaVersion,a)&&!!a.domestic&&a.domestic.care!=='none'&&
     (a.state==='downed'||a.state==='sleeping')&&(!a.motion||a.motion.end<=w.tick)&&
     (w.schemaVersion<212||!a.burning&&!a.flee&&!a.threat&&!a.retaliation&&!a.strike&&!a.stun&&!(a.health?.foodPoisoning?.vomit||a.health?.cryptosleepSickness?.vomit||a.health?.toxicBuildup?.vomit||a.health?.toxicBuildup?.vomitRequestedAt!==undefined))&&
@@ -114,7 +114,7 @@ export function animalCareProposal(w:World,doctor:Pawn,reach:Reachability):Anima
     }
   if(!best)return;
   const task:AnimalCareTask={animalId:best.target.id,spot:best.spot,phase:'approach',progress:0};
-  if(animalScariaCureReady425(w,best.target,doctor)){
+  if(best.target.health?.scaria261?.cureRequested425===true&&animalScariaCureReady425(w,best.target,doctor)){
     const planned=planImplantIngredients(w,doctor,best.target,task.spot,reach);if(!planned)return;
     task.cureScaria425=true;task.workCore425=0;task.ingredients=planned.ingredients;task.phase='pickup';return {task,path:planned.path,target:best.target};
   }

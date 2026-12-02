@@ -1,5 +1,5 @@
 import { immunityGainSpeed } from './infection-rules.ts';
-import { IMMUNE_DISEASE_KINDS,immuneDiseaseEpisodes425,isAnimalImmuneDisease420,type ImmuneDiseaseKind,type ImmuneDiseaseState } from './immune-diseases-types.ts';
+import { IMMUNE_DISEASE_KINDS,firstActiveImmuneEpisode425,isAnimalImmuneDisease420,type ImmuneDiseaseKind,type ImmuneDiseaseState } from './immune-diseases-types.ts';
 import type { MedicalContext,MedicalRecord } from './injury-types.ts';
 
 export const IMMUNE_DISEASE_UNIT=1_000_000_000;
@@ -39,10 +39,14 @@ export function immuneDiseaseModifiers(record:MedicalRecord):ImmuneDiseaseModifi
   let pain=0,consciousnessOffset=0,consciousnessMax=Infinity,manipulationOffset=0,breathingOffset=0,bloodFiltrationOffset=0;
   for(const kind of IMMUNE_DISEASE_KINDS){
     const state=record.immuneDiseases[kind];
-    const stage=immuneDiseaseStage(kind,kind==='scaria-infection'&&state?Math.max(...immuneDiseaseEpisodes425(state).map(s=>s.severity)):state?.severity??0);if(stage==='none')continue;
     if(kind==='scaria-infection'){
-      pain+=immuneDiseaseEpisodes425(record.immuneDiseases[kind]!).reduce((sum,s)=>sum+(s.severity<=0?0:s.severity>=780_000_000?.12:s.severity>=330_000_000?.08:.05),0);
-    }else if(kind==='animal-flu'){
+      if(!state)continue;
+      let total=state.severity<=0?0:state.severity>=780_000_000?.12:state.severity>=330_000_000?.08:.05;
+      if(state.additional425)for(const child of state.additional425)total+=child.severity<=0?0:child.severity>=780_000_000?.12:child.severity>=330_000_000?.08:.05;
+      pain+=total;continue;
+    }
+    const stage=immuneDiseaseStage(kind,state?.severity??0);if(stage==='none')continue;
+    if(kind==='animal-flu'){
       if(stage==='extreme'){pain+=.05;consciousnessOffset-=.15;manipulationOffset-=.2;breathingOffset-=.2;}
       else if(stage==='major'){consciousnessOffset-=.1;manipulationOffset-=.1;breathingOffset-=.15;}
       else{consciousnessOffset-=.05;manipulationOffset-=.05;breathingOffset-=.1;}
@@ -79,6 +83,6 @@ export function immuneDiseaseSeverityPerDay(kind:ImmuneDiseaseKind,state:ImmuneD
 }
 export function immuneDiseaseImmunityPerDay(record:MedicalRecord,kind:ImmuneDiseaseKind,context:MedicalContext,filtration=1):number {
   const state=record.immuneDiseases?.[kind],rule=IMMUNE_DISEASE_DEFINITIONS[kind];
-  const active=state&&immuneDiseaseEpisodes425(state).find(s=>s.severity>0);
+  const active=state&&firstActiveImmuneEpisode425(state);
   return active?rule.immunityPerDay*immunityGainSpeed(record,context,filtration)*active.luck/1_000_000:rule.immunityPerDayNotSick;
 }

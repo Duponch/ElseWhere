@@ -64,8 +64,9 @@ export function createGroundCapacityReader(world:World):GroundCapacityReader {
   };
   for(const p of world.pawns){
     if(p.haul)haul(p.haul,p.id);
-    for(const i of p.surgery?.ingredients??[])if(i.stage!=='placed')add(i.cell,{pawnId:p.id,quantity:i.quantity,exclusive:true});
-    if(p.animalCare?.ingredients)for(const i of p.animalCare.ingredients)if(i.stage!=='placed')add(i.cell,{pawnId:p.id,quantity:i.quantity,exclusive:true});
+    const humanIngredients=p.surgery?.ingredients,animalIngredients=p.animalCare?.ingredients;
+    if(humanIngredients)for(const i of humanIngredients)if(i.stage!=='placed')add(i.cell,{pawnId:p.id,quantity:i.quantity,exclusive:true});
+    if(animalIngredients)for(const i of animalIngredients)if(i.stage!=='placed')add(i.cell,{pawnId:p.id,quantity:i.quantity,exclusive:true});
     if(p.ward?.kind==='food'){const t=p.ward;add(t.spot,{pawnId:p.id,item:byId.get(t.phase==='pickup'?t.sourcePileId:t.carryPileId!)?.item,quantity:t.quantity,exclusive:true});}
     for(const task of p.orders?.queue??[])if(typeof task!=='number'){
       if(isCookingOrder(task)){for(const i of task.cooking.ingredients)if(i.stage!=='placed')add(i.cell,{pawnId:p.id,queued:true,item:i.item,quantity:i.quantity,exclusive:true});}
@@ -117,8 +118,11 @@ function cellCapacity(world: World, cell: Cell, item: ItemId, limit: number, exc
   if(capacity<=0||world.schemaVersion>=21&&(!(geometry?geometry.groundAllows(cell):groundOccupancyAllowsIndexed(world,cell))||zone&&!(geometry?.storageAllows?geometry.storageAllows(cell):storageOccupancyAllowsIndexed(world,cell))))return 0;
   // Hot capacity queries must not allocate an array/generator of every transport.
   for (const pawn of world.pawns) {
-    if(pawn.id!==exceptPawn)for(const i of pawn.surgery?.ingredients??[])if(i.stage!=='placed'&&i.cell.x===cell.x&&i.cell.z===cell.z)return 0;
-    if(pawn.id!==exceptPawn)if(pawn.animalCare?.ingredients)for(const i of pawn.animalCare.ingredients)if(i.stage!=='placed'&&i.cell.x===cell.x&&i.cell.z===cell.z)return 0;
+    if(pawn.id!==exceptPawn){
+      const humanIngredients=pawn.surgery?.ingredients,animalIngredients=pawn.animalCare?.ingredients;
+      if(humanIngredients)for(const i of humanIngredients)if(i.stage!=='placed'&&i.cell.x===cell.x&&i.cell.z===cell.z)return 0;
+      if(animalIngredients)for(const i of animalIngredients)if(i.stage!=='placed'&&i.cell.x===cell.x&&i.cell.z===cell.z)return 0;
+    }
     if(pawn.id!==exceptPawn&&pawn.ward?.kind==='food'&&pawn.ward.spot.x===cell.x&&pawn.ward.spot.z===cell.z){
       const t=pawn.ward,food=world.piles.find(p=>p.id===(t.phase==='pickup'?t.sourcePileId:t.carryPileId));
       if(!food||food.item!==item)return 0;capacity-=t.quantity;
