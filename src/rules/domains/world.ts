@@ -54,7 +54,7 @@ export const RESEARCH_DOMAIN: RuleDomain = {
         pinned('hiTech', 'Établi de haute technologie', 1, sim('research.ts', 'benchSpeedFactor'), "hi-tech-research-bench'?1:.75"),
         pinned('simple', 'Établi simple', 0.75, sim('research.ts', 'benchSpeedFactor'), "hi-tech-research-bench'?1:.75"),
         pinned('analyzer', 'Bonus du multi-analyseur', 0.1, sim('research.ts', 'benchSpeedFactor'), '?.1:0'),
-        pinned('analyzerRange', 'Portée du multi-analyseur', 8, sim('research-facilities.ts', 'researchFacilityLinked'), 'researchFacilityDistance(station,facility)>8'),
+        pinned('analyzerRange', 'Portée du multi-analyseur', 8, sim('research-facilities.ts', 'researchFacilityLinked'), 'centerDistance(desk,analyzer)>8'),
         pinned('outdoor', 'Facteur dehors', 0.75, sim('research.ts', 'benchSpeedFactor'), '(outdoor?.75:1)'),
         pinned('notLab', 'Facteur hors laboratoire', 0.8, sim('research.ts', 'benchSpeedFactor'), "room.role!=='laboratory'?.8:1"),
       ],

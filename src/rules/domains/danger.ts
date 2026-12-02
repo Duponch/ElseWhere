@@ -12,8 +12,7 @@ import { ARTIFICIAL_PARTS } from '../../sim/artificial-parts-rules.ts';
 import { PROSTHETIC_DEFINITIONS_273 } from '../../sim/prosthetic-content-273.ts';
 import { MALNUTRITION_LABELS } from '../../sim/malnutrition.ts';
 import { HEAT_LABELS } from '../../sim/heat-severity.ts';
-import { QUALITY_LABELS, WEAPON_QUALITIES } from '../../sim/equipment-rules.ts';
-import type { RangedWeaponItem } from '../../sim/equipment-rules.ts';
+import { isRangedWeaponItem, QUALITY_LABELS, WEAPON_QUALITIES } from '../../sim/equipment-rules.ts';
 import { rangedWeaponProfile, shootingAccuracy } from '../../sim/ranged-statistics.ts';
 import { meleeDodgeChance, meleeHitChance } from '../../sim/melee-statistics.ts';
 import { meleeStunCore318 } from '../../sim/stun.ts';
@@ -137,7 +136,7 @@ export const HEALTH_DOMAIN: RuleDomain = {
 };
 
 const K = 'combat';
-const RANGED: readonly RangedWeaponItem[] = ['revolver', 'bolt-action-rifle', 'pump-shotgun', 'short-bow', 'recurve-bow', 'greatbow', 'autopistol', 'machine-pistol', 'chain-shotgun', 'heavy-smg', 'lmg', 'assault-rifle', 'sniper-rifle', 'emp-launcher'];
+const RANGED = Object.freeze(Object.keys(ITEM_DEFINITIONS).filter(isRangedWeaponItem));
 export const RULES_RANGED_WEAPONS = RANGED;
 export const COMBAT_DOMAIN: RuleDomain = {
   id: K, label: 'Combat', coverage: 'partial',
