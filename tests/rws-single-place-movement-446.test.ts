@@ -81,7 +81,7 @@ it('retains the bill worker’s final approach only when the ingredients are alr
  Object.assign(p,{x:15,z:16,state:'moving'});ctx.thingIds.set('Station1',stationId);
  const ingredient={pileId:w.nextId++,item:'rice' as const,quantity:10,stage:'held' as 'held'|'placed',cell:spot};
  p.cooking={stationId,billId:w.nextId++,spot,actionCell:spot,phase:'gather',ingredients:[ingredient],progress:0,productId:null,storageId:null};
- const node=parseXml(`<thing><jobs><curJob><def>DoBill</def></curJob></jobs>${pather(ctx,next,'Thing_Station1','InteractionCell')}</thing>`);
+ const node=parseXml(`<thing><jobs><curJob><def>DoBill</def></curJob><curDriver><curToilIndex>12</curToilIndex></curDriver></jobs>${pather(ctx,next,'Thing_Station1','InteractionCell')}</thing>`);
  expect(resumeImportedJobMovement446(ctx,p,node)).toBeUndefined();expect(p.motion).toBeUndefined();
  ingredient.stage='placed';
  expect(resumeImportedJobMovement446(ctx,p,node)).toContain('coût restant');

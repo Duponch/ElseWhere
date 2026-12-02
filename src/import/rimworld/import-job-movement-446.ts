@@ -1,11 +1,13 @@
 import type {ImportContext} from './convert.ts';
-import {text,type XmlNode} from './xml.ts';
+import {num,text,type XmlNode} from './xml.ts';
 import {referencedThingId} from './rws-save.ts';
 import {importedMovementCell,readImportedChargedEdge,applyImportedMovement} from './import-movement.ts';
 import {blockedCells,canStep,reachableCells,routeToCell,routeToJob} from '../../sim/pathfinding.ts';
 import {allowedAreaAllows} from '../../sim/allowed-area-state.ts';
 import {haulOrderCell} from '../../sim/player-hauling.ts';
 import {destinationCell} from '../../sim/work-planner.ts';
+import {footprintCells} from '../../sim/definitions.ts';
+import {paintCell438} from '../../sim/surface-paint-state-438.ts';
 import type {Cell,Pawn} from '../../sim/types.ts';
 
 /** Use the already admitted leg and destination. The source destination and
@@ -13,15 +15,41 @@ import type {Cell,Pawn} from '../../sim/types.ts';
  * television own their readers. */
 export function resumeImportedJobMovement446(ctx:ImportContext,p:Pawn,node:XmlNode):string|undefined {
  if(ctx.w.schemaVersion<446||p.state!=='moving'||p.motion)return;
- let target:Cell|undefined,thingId:number|undefined,mode:'OnCell'|'InteractionCell'|'ClosestTouch';
+ const def=text(node,'jobs/curJob/def'),toil=num(node,'jobs/curDriver/curToilIndex'),
+  currentIngredient=ctx.thingIds.get(referencedThingId(text(node,'jobs/curJob/targetB')??'')??'');
+ let target:Cell|undefined,thingId:number|undefined,contacts:Cell[]|undefined,mode:'OnCell'|'InteractionCell'|'ClosestTouch'|'Touch';
  if(p.research){target=p.research.spot;thingId=p.research.stationId;mode='InteractionCell';}
  else if(p.deepWork){target=p.deepWork.spot;thingId=p.deepWork.structureId;mode='InteractionCell';}
  else if(p.need?.kind==='sleep'&&p.need.phase==='travel'){target=p.need.target;thingId=p.need.bedId??undefined;mode='OnCell';}
  else if(p.recreation.task?.phase==='travel'&&p.recreation.task.activity!=='watch-television'&&p.recreation.task.activity!=='read'){target=p.recreation.task.target;mode='OnCell';}
- else if(p.cooking?.phase==='gather'&&text(node,'jobs/curJob/def')==='DoBill'&&p.cooking.ingredients.every(i=>i.stage==='placed')){
-  target=p.cooking.spot;thingId=p.cooking.stationId;mode='InteractionCell';
+ else if(p.cooking?.phase==='gather'&&def==='DoBill'){
+  const task=p.cooking,held=task.ingredients.find(i=>i.stage==='held'),source=task.ingredients.find(i=>i.stage==='source');
+  // The local motor delivers any held ingredient before its next pickup.
+  // Do not transplant Core's opportunistic collection edge onto that leg.
+  if(toil===4&&!held&&source&&source.pileId===currentIngredient){
+   const pile=ctx.w.piles.find(s=>s.id===source.pileId);if(pile?.owner.type!=='ground')return;
+   target=pile.owner;thingId=pile.id;mode='ClosestTouch';
+  }else if(toil===7&&held&&held.pileId===currentIngredient||toil===12&&task.ingredients.every(i=>i.stage==='placed')){
+   target=task.spot;thingId=task.stationId;mode='InteractionCell';
+  }else return;
  }
- else if(p.haul&&!p.haul.whole&&text(node,'jobs/curJob/def')==='HaulToCell'){
+ else if(p.paintTask438){
+  const task=p.paintTask438,painting=def==='PaintBuilding'||def==='PaintFloor',removing=def==='RemovePaintBuilding'||def==='RemovePaintFloor';
+  if(!painting&&!removing||task.progress!==0)return;
+  if(task.phase==='collect'&&painting&&toil===2){
+   const dye=task.dyes[0],pile=ctx.w.piles.find(s=>s.id===dye?.pileId);
+   if(!dye||dye.pileId!==currentIngredient||pile?.owner.type!=='ground')return;
+   target=pile.owner;thingId=pile.id;mode='ClosestTouch';
+  }else if(task.phase==='approach'&&toil===(def==='PaintBuilding'?8:def==='PaintFloor'?7:def==='RemovePaintBuilding'?3:2)){
+   const surface=task.targets[0];if(!surface||(surface.target==='building')!==def.endsWith('Building'))return;
+   target=paintCell438(ctx.w,surface);mode='Touch';
+   if(surface.target==='building'){
+    const building=ctx.w.structures.find(s=>s.id===surface.id);if(!building)return;
+    thingId=building.id;contacts=footprintCells(building);
+   }
+  }else return;
+ }
+ else if(p.haul&&!p.haul.whole&&def==='HaulToCell'){
   mode='ClosestTouch';
   if(p.haul.phase==='pickup'){target=haulOrderCell(ctx.w,p.haul);thingId=p.haul.sourcePileId;}
   else target=destinationCell(ctx.w,p.haul.destination)??undefined;
@@ -33,7 +61,10 @@ export function resumeImportedJobMovement446(ctx:ImportContext,p:Pawn,node:XmlNo
  const w=ctx.w,occupied=new Set<number>();let blocked:ReturnType<typeof blockedCells>|undefined;
  const movement=readImportedChargedEdge(ctx,p,node,from=>{
   const reach=reachableCells(w,from,blocked??=blockedCells(w),occupied);
-  const path=mode==='ClosestTouch'&&(from.x!==target.x||from.z!==target.z)?routeToJob(w,target,reach):routeToCell(w,target,reach);
+  let path:Cell[]|null;
+  if(mode==='Touch'){
+   path=null;for(const cell of contacts??[target]){const candidate=routeToJob(w,cell,reach,true);if(candidate&&(!path||candidate.length<path.length))path=candidate;}
+  }else path=mode==='ClosestTouch'&&(from.x!==target.x||from.z!==target.z)?routeToJob(w,target,reach):routeToCell(w,target,reach);
   return path&&path.every(c=>allowedAreaAllows(w,p,c))?path:undefined;
  },(from,to)=>canStep(w,from,to,blocked??=blockedCells(w),occupied)&&allowedAreaAllows(w,p,to));
  if(!movement)return;

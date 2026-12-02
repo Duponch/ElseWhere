@@ -33,7 +33,12 @@ export function bindImportedPaint438(ctx:ImportContext,p:Pawn,job:XmlNode,driver
   if(count){dyes.push({pileId:s.id,count});missing-=count;}
  }
  if(missing)return reject('La teinture réellement portée et réservée ne couvre pas les surfaces de la file.');
- const rawProgress=num(driver,painting?'paintingTime':'removalTime')??0,progress=rawProgress*60;
+ const rawProgress=num(driver,painting?'paintingTime':'removalTime')??0,toil=num(driver,'curToilIndex'),
+  workToil=def==='PaintBuilding'?9:def==='PaintFloor'?8:def==='RemovePaintBuilding'?4:3;
+ // These counters survive the completed surface until the next work toil
+ // initializes them. They are not work acquired on an approach or pickup.
+ const progress=w.schemaVersion>=446&&toil!==undefined&&toil!==workToil?0:rawProgress*60;
+ if(!Number.isFinite(rawProgress)||rawProgress<0)return reject('Progression de peinture invalide.');
  if(!Number.isFinite(progress)||progress<0||progress>=60)return reject('Progression de peinture invalide.');
  const task:PaintTask438={targets,dyes,phase:dyes.length?'collect':progress>0?'work':'approach',progress:dyes.length?0:progress,lastWorkedAt:w.tick};
  p.paintTask438=task;const errors=validateSurfacePaint438(w,w.schemaVersion);if(errors.length){delete p.paintTask438;return reject(errors.join(' '));}

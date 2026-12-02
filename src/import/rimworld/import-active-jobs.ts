@@ -255,15 +255,17 @@ function production(j:JobContext):Outcome {
  if(!existingProductionAllowed(w,recipe))return reject('Recette existante encore verrouillée par ses prérequis locaux ; aucune recherche ni dérogation ajoutée.','model');
  if(!productionWorkerQualified(p,recipe))return reject('Compétence effective de l’acteur inférieure au prérequis de la recette.','model');
  if(!j.forced&&!workPriority(p,billWork(bill,s)))return reject('Priorité du travail de cette facture désactivée pour son acteur.','model');
- if(toil!==4&&toil!==7&&toil!==14)return reject('Stade de facture autre que collecte ou travail.');
- const targetB=pileAt(ctx,text(job,'targetB')),resumingWork=toil===14;
+ if(toil!==4&&toil!==7&&toil!==12&&toil!==14)return reject('Stade de facture autre que collecte ou travail.');
+ const targetB=pileAt(ctx,text(job,'targetB')),resumingWork=toil===14,returningToStation=toil===12;
  const workpiece=targetB&&(targetB.unfinished??targetB.artWork??targetB.smithingWork??targetB.gunWork??targetB.flakWork??targetB.prostheticWork273??targetB.componentWork);
  const boundPiece=workpiece&&workpiece.recipe===recipe&&workpiece.authorId===p.id&&(workpiece.billId===undefined||workpiece.billId===bill.id);
  const placed=items(job,'placedThings').map(n=>({ref:text(n,'thing'),quantity:num(n,'count'),placed:true}));
  const gatheredRefs=[text(job,'targetB'),...items(job,'targetQueueB').map(n=>text(n))];
  const gatheredQuantities=[num(job,'count'),...items(job,'countQueue').map(n=>Number(text(n)))];
  if(gatheredRefs.length!==gatheredQuantities.length)return reject('Compte d’ingrédients non identifiable.');
- const entries=boundPiece?[{ref:text(job,'targetB'),quantity:1,placed:resumingWork}]:[...placed,...resumingWork?[]:gatheredRefs.map((ref,i)=>({ref,quantity:gatheredQuantities[i],placed:false}))];
+ // After collecting, targetB still names the last deposited ingredient.
+ // Only placedThings owns the inputs on the final approach to the bench.
+ const entries=boundPiece?[{ref:text(job,'targetB'),quantity:1,placed:resumingWork||returningToStation}]:[...placed,...resumingWork||returningToStation?[]:gatheredRefs.map((ref,i)=>({ref,quantity:gatheredQuantities[i],placed:false}))];
  if(!entries.length)return reject('Ni ouvrage existant ni ingrédients placés identifiables.');
  const spot=cookingSpot(s);if(!canStandAt(w,spot))return reject('Place de travail inaccessible.');
  const ingredients:CookingIngredient[]=[],incoming=new Map<number,{item:string;quantity:number}>();
