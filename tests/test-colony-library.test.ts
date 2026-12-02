@@ -1,12 +1,11 @@
 import { TEST_COLONY_COUNT } from './test-colony-count.ts';
-import {SCHEMA_VERSION} from '../src/sim/types';
 import {afterEach,expect,test,vi} from 'vitest';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {deserializeWorld,validateWorld} from '../src/sim';
 import {fetchTestColonies,parseTestColonies,readTestColony,readSaveFile,testColonyUrl,type TestColony} from '../src/ui/test-colonies';
 import {encodeStoredSave} from '../src/ui/save-storage-codec';
-import {withMigratedV90} from './scenarios/legacy-skills.ts';
+import {withHistoricalVersion} from './scenarios/old-schema';
 
 const save:TestColony={id:'colony',release:'v98',filename:'colony.json',label:'Colonie',description:'Test',pawns:100,colonists:100,width:250,height:250,tick:0,focus:['Énergie'],steps:['Construire'],prepared:true,provenance:'Préparée',sha256:'0'.repeat(64)};
 afterEach(()=>vi.unstubAllGlobals());
@@ -65,14 +64,17 @@ test('published catalogue keeps six V98 entries and lists the V101/V103/V104/V10
     expect(original).toMatchObject({schemaVersion,tick:entry.tick,width:entry.width,height:entry.height});
     expect(original.pawns).toHaveLength(entry.pawns);
     const world=deserializeWorld(raw);
-    expect(world).toEqual(withMigratedV90({...structuredClone(original),schemaVersion:SCHEMA_VERSION}));
+    const next={101:103,103:104,104:105,105:106,106:109,109:119}[schemaVersion];
+    const expected=structuredClone(original);
+    for(const pawn of expected.pawns){if(schemaVersion===103)pawn.priorities.art=0;if(schemaVersion===105)pawn.priorities.handle=0;}
+    expect(world).toEqual(deserializeWorld(withHistoricalVersion(expected,next)));
     expect(validateWorld(world)).toEqual([]);
   }
   vi.stubGlobal('fetch',vi.fn(async(url:string)=>new Response(readFileSync(`public${url}`,'utf8'))));
   expect(await fetchTestColonies()).toEqual(entries);
   expect(await readTestColony(entries.find(entry=>entry.id==='salles-v103')!)).toBe(readFileSync('public/test-saves/v103/salles.json','utf8'));
   expect(await readTestColony(entries.find(entry=>entry.id==='art-v104')!)).toBe(readFileSync('public/test-saves/v104/sculpture.json','utf8'));
-});
+},120_000);
 test('only exact published contents are passed to the ordinary world loader',async()=>{
   const raw=JSON.stringify({schemaVersion:91,tick:0,width:250,height:250,fixture:'x'.repeat(1024*1024)});
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));

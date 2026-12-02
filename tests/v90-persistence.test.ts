@@ -1,5 +1,3 @@
-import { gunzipSync } from 'node:zlib';
-import { readFileSync } from 'node:fs';
 import { expect,test } from 'vitest';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { COMPLEX_FURNITURE_RESEARCH_COST,complexFurnitureUnlocked,researchCost } from '../src/sim/research.ts';
@@ -9,8 +7,9 @@ import { SCHEMA_VERSION,type World } from '../src/sim/types.ts';
 import { equipmentCamp } from './scenarios/equipment.ts';
 import { addMaterial } from '../src/sim/materials.ts';
 import { applyCommand,stepWorld } from '../src/sim/engine.ts';
+import {readHistoricalSave} from './scenarios/old-schema';
 
-const fixture=()=>JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/colony-v89.json.gz',import.meta.url))).toString()) as World;
+const fixture=()=>JSON.parse(readHistoricalSave(new URL('./fixtures/legacy-colony-local-89.json.gz',import.meta.url))) as World;
 const ordinary=(pawn:World['pawns'][number])=>(pawn.faction??'colony')==='colony'&&!pawn.visitor&&!pawn.prisoner&&pawn.state!=='dead';
 
 test('V89 is validated strictly, then receives only prospective V90 persistence',()=>{
@@ -30,7 +29,11 @@ test('V89 is validated strictly, then receives only prospective V90 persistence'
   const migrated=deserializeWorld(JSON.stringify(source));
   expect(source).toEqual(before);expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
   expect(migrated.tick).toBe(before.tick);expect(migrated.rng).toBe(oldRng);expect(migrated.nextId).toBe(before.nextId);
-  expect(migrated.scenario).toEqual(before.scenario);expect(migrated.research).toEqual(before.research);
+  expect(migrated.scenario).toEqual(before.scenario);
+  expect(migrated.research).toEqual({...before.research,
+    electricity:{points:researchCost('electricity'),completedAt:0},
+    passiveCooler:{points:researchCost('passive-cooler'),completedAt:0},
+  });
   expect(migrated.research?.complexFurniture).toBeUndefined();
   expect([...migrated.structures,...migrated.packed.map(p=>p.building)].filter(s=>['bed','table','stool'].includes(s.kind)).every(s=>s.quality==='normal')).toBe(true);
   expect(migrated.piles.filter(p=>p.item==='cloth-shirt'||p.item==='cloth-tribalwear').every(p=>p.apparel?.material==='cloth')).toBe(true);

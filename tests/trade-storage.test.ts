@@ -1,6 +1,5 @@
 import { expect,test } from 'vitest';
-import { withoutV90 } from './scenarios/legacy-skills';
-import { withoutPredatorFoodPolicies } from './scenarios/legacy-save';
+import {readHistoricalSave} from './scenarios/old-schema';
 import { applyCommand,stepWorld,serializeWorld,deserializeWorld,validateWorld } from '../src/sim/index';
 import { addMaterial,reservedSource } from '../src/sim/materials';
 import { groundPile,storageCapacity } from '../src/sim/ground-placement';
@@ -61,13 +60,17 @@ test('physical deliveries fill one silver reserve to 500 while wood still stops 
 });
 
 test('V87 retains its 75-unit policies on migration and refuses an out-of-version capacity before migration',()=>{
-  const w=camp();command(w,{type:'stockpile',enabled:true,x:15,z:16,capacity:75});
-  const raw=withoutPredatorFoodPolicies(withoutV90(JSON.parse(serializeWorld(w))));raw.schemaVersion=87;for(const p of raw.pawns)delete p.priorities.clean;
-  const savedZone=structuredClone(raw.stockpiles[0]),migrated=deserializeWorld(JSON.stringify(raw));
-  expect(migrated.stockpiles[0]).toEqual(savedZone);
-  command(migrated,{type:'stockpile',enabled:true,x:15,z:16,priority:3});
+  const archived=readHistoricalSave(new URL('./fixtures/legacy-stock-capacity-87.json.gz',import.meta.url)),raw=JSON.parse(archived);
+  expect(raw.schemaVersion).toBe(87);
+  const savedZone=structuredClone(raw.stockpiles[0]),migrated=deserializeWorld(archived);
+  expect(migrated.stockpiles[0]).toEqual({...savedZone,zoneId:savedZone.id});
+  command(migrated,{type:'stockpile',enabled:true,x:savedZone.x,z:savedZone.z,priority:3});
   expect(migrated.stockpiles[0]!.capacity).toBe(75);
-  command(migrated,{type:'stockpile',enabled:true,x:16,z:16});expect(migrated.stockpiles[1]!.capacity).toBe(500);
+  const count=migrated.stockpiles.length;
+  const occupied=new Set([...migrated.structures,...migrated.stockpiles].map(s=>s.z*migrated.width+s.x));
+  const free=migrated.tiles.findIndex((tile,i)=>tile.terrain==='grass'&&!occupied.has(i));
+  expect(free).toBeGreaterThanOrEqual(0);command(migrated,{type:'stockpile',enabled:true,x:free%migrated.width,z:Math.floor(free/migrated.width)});
+  expect(migrated.stockpiles).toHaveLength(count+1);expect(migrated.stockpiles.find(s=>s.z*migrated.width+s.x===free)?.capacity).toBe(500);
   raw.stockpiles[0].capacity=500;
   expect(()=>deserializeWorld(JSON.stringify(raw))).toThrow(/Invalid storage policy/);
 });
