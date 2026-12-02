@@ -11,7 +11,7 @@ const pixel=(texture:THREE.DataTexture,u:number,v:number)=> {
  return [...data.subarray(at,at+4)];
 };
 const slot=(u:number,v:number)=>Math.floor(u*4)+Math.floor(v*4)*4;
-const solidCoats=new Set(['goat','pig','thrumbo']);
+const solidCoats=new Set(['goat','pig','thrumbo','alphabeaver']);
 const panelUV=(panel:typeof ANIMAL_PASTEL_PANELS[number],u:number,v:number)=>{
  const index=ANIMAL_PASTEL_PANELS.indexOf(panel);
  return [((index%4)*64+8.5+u*47)/256,(Math.floor(index/4)*64+8.5+v*47)/256] as const;
