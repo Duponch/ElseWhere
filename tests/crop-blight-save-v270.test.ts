@@ -6,8 +6,9 @@ import {crashlandedProfile} from '../src/sim/game-profile.ts';
 import {advanceCropBlight} from '../src/sim/plant-blight.ts';
 import {validCropBlight,validCropBlightCalendar} from '../src/sim/plant-blight-save.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
-import {SCHEMA_VERSION,TICKS_PER_DAY,type World} from '../src/sim/types.ts';
+import {TICKS_PER_DAY,type World} from '../src/sim/types.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 
 function infected():World {
   const w=deconstructionCamp(0,24);w.growingZones=[];w.stockpiles=[];w.packed=[];
@@ -56,10 +57,12 @@ test('save roundtrip and deterministic local continuation preserve complete blig
 });
 
 test('schema204 migration is neutral and rejects prospective infection before upgrading',()=>{
-  const w=infected();delete w.resources[0]!.blight;w.schemaVersion=204 as World['schemaVersion'];
-  expect(deserializeWorld(JSON.stringify(w))).toEqual({...w,schemaVersion:SCHEMA_VERSION});
-  const future=infected();future.schemaVersion=204 as World['schemaVersion'];
-  expect(()=>deserializeWorld(JSON.stringify(future))).toThrow('Invalid version 204 save');
+  const raw=readHistoricalSave(new URL('./fixtures/legacy-save-schema204.json.gz',import.meta.url));
+  const old=JSON.parse(raw) as World,p=old.resources.find(resource=>resource.kind==='rice');
+  if(!p)throw Error('Missing historical rice plant');
+  expect(serializeWorld(deserializeWorld(raw))).toBe(serializeWorld(numberOnlyWorld(JSON.parse(raw))));
+  p.blight={...infected().resources[0]!.blight!,since:old.tick,lastHarmTick:old.tick,nextCheck:old.tick+(p.id-old.tick%200+200)%200+1};
+  expect(()=>deserializeWorld(JSON.stringify(old))).toThrow('Invalid version 204 save');
 });
 
 test('Misc blight calendar validates adoption, opportunities and exact 30-day history',()=>{

@@ -25,7 +25,9 @@ const valid=(w:World)=>expect(validateWorld(w)).toEqual([]);
 test('a grower physically cuts a sick mature crop without XP or product, then sows a healthy replacement',()=>{
   const w=healrootCamp(32),pawn=w.pawns[0]!,p=crop(w);
   expect(applyCommand(w,{type:'area',action:'growing',from:p,to:p}).ok).toBe(true);infectCrop(w,p,1);
-  const rng=w.rng,xp=pawn.skills.plants!.xp;valid(w);
+  const xp=pawn.skills.plants!.xp;valid(w);
+  until(w,()=>w.jobs.some(j=>j.kind==='cut'&&j.id===pawn.jobId&&workProgress(j)>0));
+  const rng=w.rng;
   until(w,()=>!w.resources.includes(p));expect(pawn.skills.plants!.xp).toBe(xp);expect(w.piles).toEqual([]);expect(w.rng).toBe(rng);valid(w);
   until(w,()=>w.resources.some(r=>r.kind==='rice'&&r.id!==p.id));
   const replacement=w.resources.find(r=>r.kind==='rice')!;expect(replacement.blight).toBeUndefined();expect(plantGrowth(w,replacement)).toBeGreaterThan(0);
