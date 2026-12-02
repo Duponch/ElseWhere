@@ -82,32 +82,32 @@ function requireDescriptor(descriptor:StartingCandidateDescriptor):void {
 export interface StartingCandidateRules {capableOfViolence?:boolean;scenario?:ClassicScenarioSelection436}
 /** PawnGenerator's own retry: a person who refuses violent work is not born;
  * the next generation of the same entry is tried instead (bounded). */
-function admitted(seed:number,descriptor:StartingCandidateDescriptor,rules:StartingCandidateRules):StartingCandidateDescriptor {
-  if(SCHEMA_VERSION>=446&&rules.capableOfViolence){
+function admitted(seed:number,descriptor:StartingCandidateDescriptor,rules:StartingCandidateRules,version:number=SCHEMA_VERSION):StartingCandidateDescriptor {
+  if(version>=446&&rules.capableOfViolence){
     let current=descriptor;
     // GenerateNewPawnInternal never relaxes MustBeCapableOfViolence: its
     // 70/100-attempt escape hatches concern scenario checks and validators.
     for(let attempt=0;attempt<120;attempt++){
-      if(violentWorkRefusal(previewStartingCandidate(seed,current,undefined,rules.scenario))===undefined)return current;
+      if(violentWorkRefusal(previewStartingCandidate(seed,current,version,rules.scenario))===undefined)return current;
       if(attempt<119)current=rerollStartingCandidate(current);
     }
     throw Error('Aucun candidat capable de violence après 120 essais.');
   }
   let current=descriptor;
-  for(let attempt=0;rules.capableOfViolence&&attempt<100&&violentWorkRefusal(previewStartingCandidate(seed,current,undefined,rules.scenario))!==undefined;attempt++)current=rerollStartingCandidate(current);
+  for(let attempt=0;rules.capableOfViolence&&attempt<100&&violentWorkRefusal(previewStartingCandidate(seed,current,version,rules.scenario))!==undefined;attempt++)current=rerollStartingCandidate(current);
   return current;
 }
-export function createStartingCandidateRoster(seed:number,rules:StartingCandidateRules={}):StartingCandidateDescriptor[] {
+export function createStartingCandidateRoster(seed:number,rules:StartingCandidateRules={},version:number=SCHEMA_VERSION):StartingCandidateDescriptor[] {
   requireSeed(seed);
   const scenario=rules.scenario??'crashlanded',count=classicStartCount436(scenario);
   // Core generates the selected group until covered, then adds reserves.
-  const roster=Array.from({length:count},(_,i)=>admitted(seed,{serial:i+1,generation:0},rules));
+  const roster=Array.from({length:count},(_,i)=>admitted(seed,{serial:i+1,generation:0},rules,version));
   // The first birth plus at most twenty whole-team renewals mirrors Core's
   // bounded starter-generation check. Reserves are not repeatedly regenerated.
-  for(let attempt=0;attempt<20&&startingPartyMissingWork(seed,roster,scenario).length;attempt++){
-    for(let index=0;index<count;index++)roster[index]=admitted(seed,rerollStartingCandidate(roster[index]!),rules);
+  for(let attempt=0;attempt<20&&startingPartyMissingWork(seed,roster,scenario,version).length;attempt++){
+    for(let index=0;index<count;index++)roster[index]=admitted(seed,rerollStartingCandidate(roster[index]!),rules,version);
   }
-  for(let index=count;index<STARTING_CANDIDATE_COUNT;index++)roster.push(admitted(seed,{serial:index+1,generation:0},rules));
+  for(let index=count;index<STARTING_CANDIDATE_COUNT;index++)roster.push(admitted(seed,{serial:index+1,generation:0},rules,version));
   return roster;
 }
 /** A new person replaces this entry. Moving an entry does not change its
@@ -265,8 +265,8 @@ export function previewStartingParty(seed:number,selected:readonly StartingCandi
  * disable tags; their mood, learning and social effects are not incapacities.
  * Zero skill, work priority or an initial age ailment cannot make this warning.
  * Deliberate team reordering may leave gaps; the caller may continue anyway. */
-export function startingPartyMissingWork(seed:number,selected:readonly StartingCandidateDescriptor[],scenario:ClassicScenarioSelection436='crashlanded'):readonly WorkType[] {
+export function startingPartyMissingWork(seed:number,selected:readonly StartingCandidateDescriptor[],scenario:ClassicScenarioSelection436='crashlanded',version:number=SCHEMA_VERSION):readonly WorkType[] {
   requirePreviewSelection(seed,selected,scenario);
-  const pawns=selected.map(d=>previewStartingCandidate(seed,d,undefined,scenario));
+  const pawns=selected.map(d=>previewStartingCandidate(seed,d,version,scenario));
   return STARTING_REQUIRED_WORK.filter(work=>pawns.every(p=>backgroundWorkRefusal(p,work)!==undefined));
 }

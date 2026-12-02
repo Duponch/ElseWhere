@@ -23,7 +23,7 @@ import {isClassicScenario436,type ClassicScenarioSelection436} from './classic-s
 import {enableQuests} from './quests.ts';
 import {prepareStartingOriginalDraft256} from './starting-original-draft-256.ts';
 import {wakeUnfoggedTempleMechs256} from './temple-mech-duty-256.ts';
-import {attachStartingOriginalRoster256,requireOriginalStartingWorld256,type StartingOriginalRoster256} from './starting-original-roster-256.ts';
+import {attachStartingOriginalRoster256,requireOriginalStartingWorld256,type StartingOriginalRoster256,type StartingRosterBirthContext256} from './starting-original-roster-256.ts';
 import {prepareGeographicPhysicalMap256} from './geographic-map-physical-256.ts';
 import {portableLocalRoadAngular256} from './local-road-angular-256.ts';
 import {populateGeographicRoads256} from './geographic-roads-256.ts';
@@ -80,7 +80,7 @@ export interface InitialGenerationWorking256 {adjacentPermutation:number[];adjac
 export interface ActualShrines750256 {
  generate(world:World,context:AncientPlacementContext256,random:WorldGenerationRandom,owners:{roster:StartingOriginalRoster256;working:InitialGenerationWorking256;lordIds:HiveLordIds256;casketGroupIds:AncientCasketGroupIds256;absoluteCore:number;humanNames?:AncientHumanNameWorking256}):AncientScatterResult256;
 }
-export interface GeographicNewGameBindings256 {shrines750:ActualShrines750256}
+export interface GeographicNewGameBindings256 {shrines750:ActualShrines750256;provisionalBirthVersion?:StartingRosterBirthContext256['version']}
 /** No owner, constructor, random stream or terrain is changed by this guard. */
 export function requireGeographicNewGameInputs256(input:GeographicNewGameInput256,bindings:GeographicNewGameBindings256|undefined):{bindings:GeographicNewGameBindings256;request:StartingOriginalRequest256} {
  if(!bindings||typeof bindings.shrines750?.generate!=='function')throw Error('Unresolved actual ScatterShrines750/interior_ancientTemple producer; Base_Player cannot be published');
@@ -107,7 +107,7 @@ export function* createGeographicNewGame256(input:GeographicNewGameInput256,bind
  // map-generation Rand and all SeedPart streams. The zero-seed sentinel is its
  // existing explicit constructor rule, never a missing captured input default.
  const runtimeRng=(description.mapSeed>>>0)||0x9e3779b9;
- const roster=prepareStartingOriginalDraft256(draft,geography,tile,request,absoluteCore,size),lordIds=constructCampaignLordIds256(),casketGroupIds=constructAncientCasketGroupIds256(),runtimeBirth=initialMapGenerationRuntime256();
+ const roster=prepareStartingOriginalDraft256(draft,geography,tile,request,absoluteCore,size,accepted.bindings.provisionalBirthVersion),lordIds=constructCampaignLordIds256(),casketGroupIds=constructAncientCasketGroupIds256(),runtimeBirth=initialMapGenerationRuntime256();
  // The current authored NPC producer owns its actual names/backgrounds. Do
  // not construct an unused native-name context or load its research tables.
  const working:InitialGenerationWorking256={...captureMapGenerationRuntime256(runtimeBirth,size,size),adjacentUses:0,rootsToUnfog:[]};

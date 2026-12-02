@@ -28,10 +28,14 @@ const drain=<Y,T>(it:Generator<Y,T,void>):T=>{let s=it.next();while(!s.done)s=it
 
 /** Advance within the colony stage, 0..1: the generator's own steps, then the pods. */
 type ColonyAdvance=(part:number)=>void;
+// The discarded settlers affect the pet, the 875 draws and the identity
+// frontier of everything imported next. Keep this conversion version stable
+// as playable starting scenarios evolve independently.
+const RWS_PROVISIONAL_BIRTH_VERSION=445;
 function colonyOn(draft:GeographicWorldDraft256,tile:number,size:GeographicCreationSize262,seed:number,advance:ColonyAdvance=()=>{}):World {
- const geography=captureGeneratedGeography256(draft),roster=createStartingCandidateRoster(seed);
+ const geography=captureGeneratedGeography256(draft),roster=createStartingCandidateRoster(seed,{},RWS_PROVISIONAL_BIRTH_VERSION);
  advance(.1);
- const generation=createGeographicNewGame256({draft,geography,tile,size,scenario:'crashlanded',startingParty:startingOriginalRequestFromRoster256(seed,roster)},{shrines750:ACTUAL_SHRINES_750_256});
+ const generation=createGeographicNewGame256({draft,geography,tile,size,scenario:'crashlanded',startingParty:startingOriginalRequestFromRoster256(seed,roster)},{shrines750:ACTUAL_SHRINES_750_256,provisionalBirthVersion:RWS_PROVISIONAL_BIRTH_VERSION});
  let step=generation.next();
  while(!step.done){const {completed,total}=step.value;if(total>0)advance(.1+.8*Math.min(1,completed/total));step=generation.next();}
  const w=step.value;advance(.92);
