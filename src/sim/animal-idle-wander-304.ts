@@ -211,10 +211,22 @@ function nearRegions(w:World,root:Cell,radius:number,nav:Nav,limit:number,admit:
  const graph=regionGraph(w,nav),r2=radius*radius;
  const nearBox=(x0:number,x1:number,z0:number,z1:number)=>{const dx=Math.max(x0-root.x,0,root.x-x1),dz=Math.max(z0-root.z,0,root.z-z1);return dx*dx+dz*dz<=r2;};
  const start=regionAt(w,graph,root);if(!start)return [];
- const admitted=[start],seen=new Set([start]);
+ const admitted=[start],seen=new Set([start.tag]),{width,height}=w;
  for(let q=0;q<admitted.length&&admitted.length<limit;q++)for(const c of exits(w,graph,admitted[q]!)){
-  const cx=c%w.width,cz=(c-cx)/w.width,bx=cx-cx%12,bz=cz-cz%12;if(!nearBox(bx,Math.min(w.width-1,bx+11),bz,Math.min(w.height-1,bz+11)))continue;
-  const r=regionAtIndex(w,graph,c);if(!r||seen.has(r))continue;seen.add(r);
+  const tag=graph.regionOf[c]!;
+  if(tag<0||tag>0&&seen.has(tag))continue;
+  // Every cell of a known region belongs to the same block. Its extents
+  // decide admission once, even when several boundary cells reach it.
+  let r:Region|undefined;
+  if(tag>0)r=graph.regions[tag-1];
+  else {
+   // Preserve the order and the range of lazy region construction.
+   const cx=c%width,cz=(c-cx)/width,bx=cx-cx%12,bz=cz-cz%12;
+   if(!nearBox(bx,Math.min(width-1,bx+11),bz,Math.min(height-1,bz+11)))continue;
+   r=regionAtIndex(w,graph,c);
+  }
+  if(!r)continue;
+  seen.add(r.tag);
   if(!nearBox(r.x0,r.x1,r.z0,r.z1)||!admit(r))continue;admitted.push(r);if(admitted.length===limit)return admitted;
  }
  return admitted;
