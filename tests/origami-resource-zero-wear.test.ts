@@ -49,8 +49,11 @@ test('a real zero-wear resource layer never creates wear materials, meshes or re
   const companions:unknown[]=[],bodies:THREE.Mesh[]=[],brushes:THREE.Mesh[]=[];
   group.traverse(object=>{if(!(object instanceof THREE.Mesh))return;companions.push(object.userData.referenceCompanion);if(object.userData.referenceCompanion==='lines')brushes.push(object);else if(!object.userData.referenceCompanion)bodies.push(object);});
   expect(createWear).not.toHaveBeenCalled();expect(registerWear).not.toHaveBeenCalled();expect(companions).not.toContain('wear');
-  expect(brushes.length).toBeGreaterThan(0);expect(bodies.length).toBeGreaterThan(0);
-  for(const mesh of [...bodies,...brushes])for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material])expect((material as THREE.NodeMaterial).normalNode).toBeNull();
+  expect(brushes).toHaveLength(0);expect(bodies.length).toBeGreaterThan(0);
+  for(const mesh of bodies)for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
+   expect((material as THREE.NodeMaterial).normalNode).toBeNull();
+   expect((material as THREE.NodeMaterial).colorNode).not.toBeNull();
+  }
   expect(Reflect.get(context,'wearGeometries').size).toBe(0);expect(JSON.stringify(record)).toBe(before);
  }finally{layer.dispose();plain.dispose();paint.dispose();context.dispose();}
 });

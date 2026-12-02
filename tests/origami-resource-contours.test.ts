@@ -11,6 +11,7 @@ import {CropLayer} from '../src/render/CropLayer';
 import {AnimalCargoLayer282} from '../src/render/AnimalCargoLayer282';
 import {GraphicsStyleContext,withGraphicsStyle} from '../src/render/graphics-style';
 import {DEFAULT_GRAPHICS_STYLE_PREFERENCES} from '../src/ui3d/native-preferences';
+import {SURFACE_STROKE_FACE,SURFACE_STROKE_UV} from '../src/render/surfaces/NaturalSurfaceModels';
 
 test('fallback box contours expose twelve creases without triangle diagonals or source mutation',()=>{
   const source=new THREE.BoxGeometry(1,1,1),before=Array.from(source.getAttribute('position').array);
@@ -41,19 +42,21 @@ function isPaintedContour(object:THREE.Object3D):object is THREE.Mesh {
   return (Array.isArray(object.material)?object.material:[object.material]).some(material=>material.userData.origamiBrush===true);
 }
 
-test('empty crop painted bands share resident transforms and restore the public compile warmup counts',()=>{
+test('empty crop surfaces carry their own ink coordinates and restore the public compile warmup counts',()=>{
   const context=new GraphicsStyleContext({...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style:'origami',edges:0,blackEdges:1});
   const material=new THREE.MeshLambertNodeMaterial(),layer=withGraphicsStyle(context,()=>new CropLayer(material));
   try{
     const bodies=layer.group.children.filter((object):object is THREE.InstancedMesh=>object instanceof THREE.InstancedMesh&&!isPaintedContour(object)),lines=layer.group.children.filter(isPaintedContour);
-    expect(lines.length).toBe(bodies.length);expect(lines.length).toBeGreaterThan(0);
-    for(const line of lines){
-      expect(line).toBeInstanceOf(THREE.InstancedMesh);expect(line).not.toBeInstanceOf(THREE.LineSegments);
-      expect(bodies.some(body=>Reflect.get(line,'instanceMatrix')===body.instanceMatrix)).toBe(true);
-      expect(line.geometry.userData.origamiBrushPrebuilt).toBe(true);expect(line.geometry.getAttribute('position').count).toBeGreaterThan(0);
+    expect(lines).toHaveLength(0);expect(bodies.length).toBeGreaterThan(0);
+    for(const body of bodies){
+      const {geometry}=body,vertices=geometry.getAttribute('position').count;
+      expect(vertices).toBeGreaterThan(0);
+      expect(geometry.getAttribute(SURFACE_STROKE_FACE)?.count).toBe(vertices);
+      expect(geometry.getAttribute(SURFACE_STROKE_UV)?.count).toBe(vertices);
+      expect(body.instanceMatrix.count).toBeGreaterThan(0);
     }
-    const restore=layer.prepareForCompile();expect(bodies.every(body=>body.count===1)).toBe(true);expect(lines.every(line=>Reflect.get(line,'count')===1)).toBe(true);
-    restore();expect(bodies.every(body=>body.count===0)).toBe(true);expect(lines.every(line=>Reflect.get(line,'count')===0)).toBe(true);
+    const restore=layer.prepareForCompile();expect(bodies.every(body=>body.count===1)).toBe(true);
+    restore();expect(bodies.every(body=>body.count===0)).toBe(true);
   }finally{layer.dispose();material.dispose();context.dispose();}
 });
 
