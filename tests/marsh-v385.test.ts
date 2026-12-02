@@ -1,4 +1,3 @@
-import {createDeteriorationState} from '../src/sim/deterioration-content.ts';
 import {expect,test} from 'vitest';
 import {addGroundMaterial} from '../src/sim/materials.ts';
 import {applyCommand,stepWorld,serializeWorld,deserializeWorld,validateWorld} from '../src/sim/index.ts';
@@ -15,10 +14,10 @@ import {thermalLayout} from '../src/sim/temperature.ts';
 import {terrainRetainsSnow} from '../src/sim/snow-surface.ts';
 import {addFilth} from '../src/sim/filth.ts';
 import {FireContent} from '../src/sim/fire-content.ts';
-import {SCHEMA_VERSION,type World,type DesignateCommand} from '../src/sim/types.ts';
+import type {World,DesignateCommand} from '../src/sim/types.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {marshWorkshopV385} from './scenarios/marsh-v385.ts';
-import {preparedCassandraExpedition} from './scenarios/secondary-incidents-v379.ts';
+import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema';
 
 const until=(w:World,done:()=>boolean,limit=1000)=>{for(let i=0;i<limit&&!done();i++)stepWorld(w);expect(done(),`tick ${w.tick}`).toBe(true);};
 
@@ -37,8 +36,8 @@ test('marsh is walkable with30 physical Core and distinct180/18 perceived costs;
   const {world:w,pawnId,marshCell,storage,sourceId}=marshWorkshopV385(),pawn=w.pawns.find(p=>p.id===pawnId)!,i=marshCell.z*w.width+marshCell.x;
   expect(MARSH_PATH_COST_CORE).toBe(30);expect(MARSH_PERCEIVED_CORE).toEqual({ordinary:180,drafted:18});expect(blockedCells(w)[i]).toBe(0);
   expect(terrainTravelDelay(w,i)).toBe(3);expect(furnitureDelay(w,{x:14,z:16},marshCell)).toBe(3);
-  const ordinary=navigationCosts(w,pawn).costs!;expect(ordinary.get(i)).toBe(7000);
-  expect(applyCommand(w,{type:'draft',pawnIds:[pawnId],enabled:true}).ok).toBe(true);expect(navigationCosts(w,pawn).costs!.get(i)).toBe(1600);
+  const ordinary=navigationCosts(w,pawn).costs!;expect(ordinary.get(i)).toBe(30+180);
+  expect(applyCommand(w,{type:'draft',pawnIds:[pawnId],enabled:true}).ok).toBe(true);expect(navigationCosts(w,pawn).costs!.get(i)).toBe(30+18);
   const reach=reachableCells(w,pawn,blockedCells(w),new Set());expect(routeToCell(w,marshCell,reach)).not.toBeNull();
   expect(applyCommand(w,{type:'draft',pawnIds:[pawnId],enabled:false}).ok).toBe(true);
   until(w,()=>pawn.motion?.terrainDelay===3&&(pawn.motion.end>w.tick));
@@ -59,7 +58,7 @@ test('all delivered supports and ordinary conduit/floors refuse atomically, grow
   const before=serializeWorld(w);expect(applyCommand(w,{type:'designate',kind:'lay-floor',floor:'wood-planks',...marshCell}).ok).toBe(false);expect(serializeWorld(w)).toBe(before);
   expect(applyCommand(w,{type:'area',action:'growing',from:marshCell,to:marshCell}).affected??0).toBe(0);expect(w.growingZones).toEqual([]);
   expect(applyCommand(w,{type:'stockpile',enabled:true,...marshCell,filters:{wood:true,food:false}}).ok).toBe(true);
-  const bad=structuredClone(w);bad.structures.push({id:bad.nextId++,kind:'power-conduit',...marshCell,orientation:0,footprint:'standard',material:'steel'});expect(validateMarshTransport(bad)).toContain('Building lacks support on marsh.');
+  const bad=structuredClone(w);bad.structures.push({id:bad.nextId++,kind:'power-conduit',...marshCell,orientation:0,footprint:'standard',material:'steel'});expect(validateMarshTransport(bad)).toContain('Building lacks actual terrain support.');
 });
 
 test('wet ground has no fire fuel even with wood, extinguishes an attached fire at the existing pulse and rejects snow/floor',()=>{
@@ -77,9 +76,9 @@ test('wet ground has no fire fuel even with wood, extinguishes an attached fire 
 });
 
 test('245 migration is literal on both maps and refuses future wet cells or malformed local authority before bump246',()=>{
-  const {w}=preparedCassandraExpedition();(w as {schemaVersion:number}).schemaVersion=245;delete w.deterioration;for(const policy of w.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='pemmican');if(w.research)delete w.research.pemmican;delete w.secondarySite!.map.deterioration;const old=JSON.parse(JSON.stringify(w));
-  // V252's prospective clocks are the sole added domains; all old geography/owners stay exact.
-  const expected={...old,schemaVersion:SCHEMA_VERSION,deterioration:createDeteriorationState(w.seed,w.tick)};expected.secondarySite.map.deterioration=createDeteriorationState(w.secondarySite!.map.seed,w.tick);expect(deserializeWorld(JSON.stringify(w))).toEqual(expected);
+  const original=readHistoricalSave(new URL('./fixtures/legacy-marsh-two-maps245.json.gz',import.meta.url));
+  const w=JSON.parse(original),upgraded=deserializeWorld(original);
+  expect(w.schemaVersion).toBe(245);expect(upgraded).toEqual(numberOnlyWorld(w));expect(upgraded.worldMaps?.sites).toHaveLength(2);
   for(const side of ['home','secondary'] as const){
     const future=structuredClone(w),map=side==='home'?future:future.secondarySite!.map;map.tiles[0]={terrain:'marsh'};expect(()=>deserializeWorld(JSON.stringify(future))).toThrow(/version245/);
     const malformed=structuredClone(w),local=side==='home'?malformed:malformed.secondarySite!.map;local.tiles=[];expect(()=>deserializeWorld(JSON.stringify(malformed))).toThrow(/version245/);
@@ -100,8 +99,8 @@ test('wet perception follows the terrain/object maximum and historical pre-farmi
   const {world:w,pawnId,marshCell}=marshWorkshopV385(),pawn=w.pawns.find(p=>p.id===pawnId)!,chunkCell={x:marshCell.x+1,z:marshCell.z},i=chunkCell.z*w.width+chunkCell.x;
   // A neighbouring wet cell owns one real chunk; no mixed ground slot.
   addGroundMaterial(w,'chunk',1,chunkCell,'granite-chunk');expect(furnitureDelay(w,marshCell,chunkCell)).toBe(4.2);
-  expect(navigationCosts(w,pawn).costs!.get(i)).toBe(7400);expect(navigationCosts(w,pawn).floors.get(i)).toBe(7000);
-  expect(applyCommand(w,{type:'draft',pawnIds:[pawnId],enabled:true}).ok).toBe(true);expect(navigationCosts(w,pawn).costs!.get(i)).toBe(2000);expect(navigationCosts(w,pawn).floors.get(i)).toBe(1600);
+  expect(navigationCosts(w,pawn).costs!.get(i)).toBe(42+180);expect(navigationCosts(w,pawn).floors.get(i)).toBe(30+180);
+  expect(applyCommand(w,{type:'draft',pawnIds:[pawnId],enabled:true}).ok).toBe(true);expect(navigationCosts(w,pawn).costs!.get(i)).toBe(42+18);expect(navigationCosts(w,pawn).floors.get(i)).toBe(30+18);
   const historical=structuredClone(w);historical.tiles=historical.tiles.map(()=>({terrain:'grass'}));delete (historical as Partial<World>).growingZones;
   expect(validateMarshTransport(historical,7)).toEqual([]);
 });
