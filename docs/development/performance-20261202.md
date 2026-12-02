@@ -6,6 +6,36 @@ La branche `codex-perf2` part de `bb8ad93a`, avec le dimensionnement du premier 
 
 Deux cas isolés exercent les vrais modèles et marqueurs du lièvre et de l’alpaga lors des transitions 16 → 32 → 64. Ils reproduisent tous deux l’échec d’identité avant le correctif et passent après, avec les drapeaux conservés. Les tests de feu attaché et des alias de géométrie passent aussi. Les trois cas intégrés de `WildlifeLayer` s’arrêtent sur `No shared actual animal model for alphabeaver` avant les assertions du marqueur, avec le même échec avant et après le correctif. L’alphacastor est inscrit dans le catalogue actif de la faune, mais son modèle est absent du registre du rendu.
 
+Le build instrumenté 430 compile et Chrome atteint le menu. Le chargement de Yes échoue avec la même exception dans le constructeur de `MainColonyRenderer` à l’initialisation des modèles de faune. Le profil de production, la qualification des FPS et l’évaluation de l’application graphique des publications restent bloqués sur ce catalogue.
+
+## Surcoût du schéma 430 sur Les Forges
+
+Même sauvegarde publiée des Forges pour `453fb056` (421) et `bb8ad93a` (430), chargée et migrée par chaque version. Le banc esbuild `perf-save-bench.ts` tourne dans le scope fermé d’origine, 160 macro-ticks mesurés après 45 d’échauffement. Quatre paires A/B alternées, une mesure à la fois.
+
+| Version | Temps moyen par macro-tick par passage (ms) | Moyenne (ms) | p95 frontière par passage (ms) |
+|---|---|---:|---|
+| 421 | 23,740 / 22,956 / 23,089 / 21,930 | 22,929 | 36,185 / 41,025 / 39,868 / 33,571 |
+| 430 | 24,643 / 24,029 / 23,278 / 26,145 | 24,524 | 38,992 / 40,258 / 36,302 / 44,245 |
+
+Le surcoût observé va de +0,189 à +4,215 ms dans les quatre premières paires, avec +0,988 ms de médiane et +1,595 ms en moyenne (+7,0 %). Deux paires dans l’ordre inverse, toujours présentées 421 → 430, donnent 24,088 → 25,327 et 30,351 → 36,108 ms. Les six paires donnent le même signe. L’ensemble atteint 24,359 → 26,588 ms (+9,2 %), avec +1,156 ms de médiane et une étendue de +0,189 à +5,757 ms. Le +17 % initial est plausible sur un passage isolé, mais ne constitue pas la valeur typique de cette comparaison. La comparaison interschémas mesure l’effet global des versions sur ce témoin.
+
+Profil CPU du schéma 430, 240 macro-ticks après 60 d’échauffement sous échantillonnage V8. La frontière représente 89,6 % de la fenêtre sur Yes et 89,8 % sur Les Forges. La passe de faune représente 24,9 % et 16,4 % en temps inclusif, navigation comprise. Sur Yes le lien bureau–analyseur reconstruisait à chaque essai un ensemble opaque à partir de toutes les structures. `researchFacilityLinked` compte 1,42 % en propre, plus environ 1,2 point sous ses lectures de l’empreinte des structures. Ces postes n’expliquent pas à eux seuls l’écart interschémas des Forges.
+
+## Frontière macro · liens de recherche indexés
+
+Dans le propriétaire fermé du Worker, le calcul du lien lit l’index de structures existant sur les seules cellules du tracé. La portée utilise les empreintes déjà calculées. Les portes et le terrain restent lus en direct. Le lecteur public conserve le parcours exhaustif, également utilisé comme oracle de la voie indexée sous `VERIFY_TERRAIN_CACHES=1`. Sept tests de recherche avec l’oracle actif passent, dont les changements successifs d’état d’une porte et le remplacement de la liste de structures.
+
+Quatre paires A/B alternées, mêmes sauvegardes 430, 240 macro-ticks après 60 d’échauffement. Le SHA-256 de l’état complet est unique par carte sur les huit passages.
+
+| Colonie | A, ms par macro-tick | B, ms par macro-tick | Moyenne A → B | Étendue appariée B − A |
+|---|---|---|---|---|
+| Yes | 17,379 / 15,874 / 16,460 / 18,285 | 15,600 / 18,095 / 15,825 / 15,755 | 17,000 → 16,319 (−4,0 %) | −2,530 à +2,221 ms |
+| Les Forges | 25,143 / 25,722 / 23,337 / 24,115 | 23,898 / 24,233 / 24,213 / 23,131 | 24,579 → 23,869 (−2,9 %) | −1,489 à +0,876 ms |
+
+Trois paires sur quatre sont favorables sur chaque carte. La suppression du parcours complet dans le Worker est vérifiée indépendamment de la dispersion des chronos. Cette comparaison porte sur la simulation seule à schéma constant. Elle ne permet pas de soustraire l’écart mesuré entre 421 et 430 et d’en attribuer la cause au lien de recherche.
+
+Le rejeu virtuel strict du Worker confirme l’identité des 549 messages de Yes et des 739 des Forges dans leur ordre d’émission. Le lecteur résident adopte respectivement 49 Fulls et 488 phases après 135 macro-ticks, puis 41 Fulls et 518 phases après 140 macro-ticks. Les deux textes de sauvegarde sont identiques octet pour octet entre A et B. Le typage passe. Les données de cette reprise sont sous `tmp/perf-20261202-perf2/`.
+
 ## Premier lot · schéma 421
 
 Référence `8e768cd6`, branche `codex-perf1`. Yes provient de la sauvegarde Steam lue en place avec `scripts/import-rws.ts --ticks 0 --no-planet`. La carte importée est validée et son aller-retour de sauvegarde est exact. Elle contient 13 colons, 150 animaux, 2 184 structures et 2 264 piles. Les Forges est le témoin de stress versionné `public/test-saves/v432/les-forges-crash-test.json`.

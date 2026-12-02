@@ -4,6 +4,7 @@ import { cookingSpot } from '../src/sim/cooking-bills.ts';
 import { WorkEnvironmentCache } from '../src/sim/work-environment.ts';
 import { nearbyResearchFacility,processResearch,researchRate,researchCleanlinessFactor,researchStationUsable } from '../src/sim/research.ts';
 import { researchFacilityDistance,researchFacilityLinked } from '../src/sim/research-facilities.ts';
+import { withJournalTerrainReadScope } from '../src/sim/terrain-read-scope.ts';
 import { validateResearch } from '../src/sim/research-save.ts';
 import { enclosedRoom } from './scenarios/cleanliness.ts';
 import { ensureFilth } from '../src/sim/filth-rules.ts';
@@ -35,6 +36,22 @@ test('Core range uses true centers, links share an analyzer, and walls require a
   b.power!.on=false;expect(nearbyResearchFacility(w,desk)).toBeUndefined();
   // An unpowered nearer linked analyzer still occupies this definition's one
   // slot; the farther active analyzer supplies no second simultaneous link.
+});
+
+test('the indexed analyzer link sees door changes and replaced structure membership',()=>{
+  const w=camp(),desk=building(w,'hi-tech-research-bench',10,10),analyzer=building(w,'multi-analyzer',17,10);
+  const owner={},linked=()=>withJournalTerrainReadScope(owner,()=>researchFacilityLinked(w,desk,analyzer));
+  expect(linked()).toBe(true);
+  for(let z=0;z<w.height;z++)if(z!==10)building(w,'wall',14,z);
+  const door=building(w,'door',14,10);
+  door.door={open:false,holdOpen:false,forbidden:false,changedAt:0,from:0,lastTouch:-12,closeAt:null};
+  expect(linked()).toBe(false);
+  door.door.open=true;
+  expect(linked()).toBe(true);
+  door.door.open=false;
+  expect(linked()).toBe(false);
+  w.structures=w.structures.filter(s=>s!==door);
+  expect(linked()).toBe(true);
 });
 
 test('two researchers progress at their exclusive desks with the same analyzer and preserve acquired points',()=>{
