@@ -125,7 +125,7 @@ test('clinical death expires passive memories at the frozen loss frontier withou
 test('a final ration comes from the actual other carrier and its exact mass delta, with atomic policy refusal',()=>{
   const {world,group}=away(),eater=group.members[0]!,carrier=group.members[1]!;
   eater.hunger=23;carrier.hunger=80;const meal=add(world,group,'survival-meal','food',1,carrier),mass=captureGroupMass(group.members,group.items)!,notices:string[]=[];
-  const c={tick:world.tick,schemaVersion:SCHEMA_VERSION,foodPolicies:world.foodPolicies,foodPoisonFactor:1,random:random(world),notice:(_p:Pawn,message:string)=>notices.push(message)};
+  const c={tick:world.tick,coreAt299:group.lastPersonalTick*10,schemaVersion:SCHEMA_VERSION,foodPolicies:world.foodPolicies,foodPoisonFactor:1,random:random(world),notice:(_p:Pawn,message:string)=>notices.push(message)};
   const result=advanceGroupIngestion(group,c),remaining=applyConsumedGroupMass(mass,[result]);
   expect(eater.hunger).toBe(100);expect(group.items).not.toContain(meal);expect(group.ledger.foodConsumed).toBe(1);
   expect(result).toEqual({massRemovedGrams:300,removed:[{pawnId:carrier.id,grams:300}]});expect(remaining.grams).toBe(mass.grams-300);
