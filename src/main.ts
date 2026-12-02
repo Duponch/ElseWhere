@@ -1722,11 +1722,10 @@ async function replaceColony(action: () => Promise<void>,confirmedDraft?:WorldCr
 /** Panels whose first opening builds many pieces (tables, catalogues). */
 const PREWARMED_PANELS:readonly Exclude<Panel,null>[]=['wildlife','animals','work','schedule','assign','research','architect'];
 let uiPrewarm:{cancelled:boolean}|undefined;
-/** Builds the large panels' pieces ahead, one panel at a time, only while the
- * game is paused, no page is open and the camera has been still for a second:
- * their first opening then reuses parked pieces instead of painting them. */
+/** Builds large panels in slices during a quiet pause. Their first opening
+ * borrows the painted pieces without delaying a confirming publication. */
 function startUiPrewarm():void {
-  if(uiPrewarm)uiPrewarm.cancelled=true;
+  if(uiPrewarm){uiPrewarm.cancelled=true;nativeUi?.cancelPrewarmPage();}
   if(!nativeUi)return;
   const token={cancelled:false};uiPrewarm=token;
   const pause=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
@@ -1734,25 +1733,30 @@ function startUiPrewarm():void {
   const idle=()=>{
     const now=performance.now(),current=renderer?JSON.stringify(renderer.captureGraphicsView()):'';
     if(current!==view){view=current;stillSince=now;}
-    return !!renderer&&!!snapshot&&currentSpeed===0&&currentPanel===null&&!nativeWindows.current&&!nativeUi?.hasOpenGamePage()&&!frontMenu.isOpen()&&!launchProgress&&!replacingWorld&&!presentationPreparation&&!simulationStopped&&!graphicsFault&&!document.hidden&&now-stillSince>=1000;
+    return !!renderer&&!!snapshot&&currentSpeed===0&&currentPanel===null&&!nativeWindows.current&&!nativeUi?.hasOpenGamePage()&&!frontMenu.isOpen()&&!launchProgress&&!replacingWorld&&!presentationPreparation&&!simulationStopped&&!graphicsFault&&!document.hidden&&!client.hasPendingPresentationRequests&&now-stillSince>=1000;
   };
   void (async()=>{
     for(const panel of PREWARMED_PANELS){
+      let page:NativePage|undefined,observed:World|undefined,delay=400;
       for(;;){
-        await pause(400);
+        await pause(delay);
         if(token.cancelled)return;
-        if(!idle())continue;
+        if(!idle()){delay=400;continue;}
         let done=true;
-        try{const page=buildNativePanel({...readNativeState(),panel},nativeActions());if(page)done=!!nativeUi?.prewarmPage(page);}
+        try{
+          if(!page||observed!==snapshot){observed=snapshot;page=buildNativePanel({...readNativeState(),panel},nativeActions())??undefined;}
+          if(page)done=!!nativeUi?.prewarmPage(page);
+        }
         catch{/* Optional: the panel builds its pieces when opened. */}
         if(done)break;
+        delay=16;
       }
     }
     if(uiPrewarm===token)uiPrewarm=undefined;
   })();
 }
 function beginLaunch(kind:LaunchKind):void {
-  endLaunch();launchTimeline.length=0;if(uiPrewarm){uiPrewarm.cancelled=true;uiPrewarm=undefined;}
+  endLaunch();launchTimeline.length=0;if(uiPrewarm){uiPrewarm.cancelled=true;uiPrewarm=undefined;nativeUi?.cancelPrewarmPage();}
   launchProgress=new LaunchProgress(kind,performance.now(),session.hasWorld&&!simulationStopped);
   launchTicker=setInterval(paintLaunch,500);paintLaunch();
   startEarlyRenderer();

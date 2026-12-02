@@ -426,6 +426,9 @@ interface CardboardGeometry { readonly face: THREE.BufferGeometry; readonly shad
 type CardboardGeometryCache = (key: string, make: () => CardboardGeometry) => CardboardGeometry;
 /** Distinct shared cut shapes kept; beyond it, pieces own their geometry. */
 const SHARED_CARDBOARD_GEOMETRIES = 4096;
+export function cardboardTextureSize({w,h,textureWidth,textureHeight}:CardboardPieceOptions):readonly [number,number]{
+  return [textureWidth??Math.max(128,Math.round(w*280)),textureHeight??Math.max(84,Math.round(h*280))];
+}
 export function createCardboardPiece({
   w, h, depth = 0.044, bgColor = PALETTE.kraftBase,
   bevel = 0.026, seed = 1, drawFn, interactive = false,
@@ -462,8 +465,7 @@ export function createCardboardPiece({
     ? geometryCache(JSON.stringify([w, h, depth, bevel, seed, paper, uvPadding]), makeGeometry)
     : makeGeometry();
 
-  const wPx = textureWidth??Math.max(128, Math.round(w * 280));
-  const hPx = textureHeight??Math.max(84, Math.round(h * 280));
+  const [wPx,hPx]=cardboardTextureSize({w,h,textureWidth,textureHeight});
   const canvas = paintCanvas();
   canvas.width = wPx;
   canvas.height = hPx;
@@ -740,12 +742,12 @@ export class PrototypeCardboardArt {
   /** Releases only this factory's paint and geometry; shared materials live until dispose(). */
   /** Detach pieces kept for later reuse: out of the scene and of hit testing,
    * resources kept. One pass over the hit list for the whole batch. */
-  parkPieces(pieces: Iterable<CardboardPiece>): void {
+  parkPieces(pieces: Iterable<CardboardPiece>,detach=true): void {
     const meshes = new Set<THREE.Mesh>();
     for (const piece of pieces) {
       if (!this.pieces.has(piece)) continue;
       for (const mesh of piece.userData.interactiveMeshes ?? []) meshes.add(mesh);
-      piece.removeFromParent();
+      if(detach)piece.removeFromParent();
     }
     if (!meshes.size) return;
     let kept = 0;

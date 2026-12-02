@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import {cameraDollyDirection} from '../ui/physical-keys';
 import {selectNativeWorldObjects,worldMarkersInRectangle,worldSelectionRectangle,type NativeWorldRoutePreview} from './native-world-selection';
 import {PAWN_TABLE,workLabelDown} from './native-pawn-table';
-import {PrototypeCardboardArt,MANAGEMENT_BUTTONS,PALETTE,drawHandRect,drawMarkerLine,customCardboardTheme,type CardboardPiece,type CardboardDraw,type CardboardPieceOptions} from './prototype-art';
+import {PrototypeCardboardArt,MANAGEMENT_BUTTONS,PALETTE,cardboardTextureSize,drawHandRect,drawMarkerLine,customCardboardTheme,type CardboardPiece,type CardboardDraw,type CardboardPieceOptions} from './prototype-art';
 import {drawNativeActionIcon,drawNativeActionIconInBox} from './native-action-icons';
 import {drawJournalPictogram} from '../ui/journal-pictograms';
 import {mixUiColor,readableUiInk,uiTintedSurface} from './ui-theme';
@@ -57,7 +57,7 @@ function sliderValueAt(slider:NativeSlider,fraction:number):number{
   const stepped=Number((slider.min+Math.round((raw-slider.min)/slider.step)*slider.step).toPrecision(12));
   return position===1?slider.max:THREE.MathUtils.clamp(stepped,slider.min,slider.max);
 }
-type PagePiece={piece:CardboardPiece;hit:Hit;geometry:string;paint:string};
+type PagePiece={piece:CardboardPiece;hit:Hit;geometry:string;paint:string;warmLayoutOnly?:true};
 type FloatMenuView={page:NativePage;box?:NativePageBox;pieces:CardboardPiece[];controls:Hit[];materials:NativeOpacityMaterial[];opacity:number;scroll:number;focus?:string};
 /** Parked page pieces: at most this many, and this many canvas pixels (each
  * pixel exists once on the CPU canvas and once in the GPU texture). Large
@@ -65,6 +65,7 @@ type FloatMenuView={page:NativePage;box?:NativePageBox;pieces:CardboardPiece[];c
 /** Hand-cut outline variants of controls: same-size controls share geometry. */
 const CONTROL_CUT_VARIANTS=16;
 const PARKED_PAGE_PIECES=6000,PARKED_PAGE_PIXELS=16_000_000,PARKED_PIECE_MAX_PIXELS=250_000;
+const PREWARM_PAGE_YIELD=Symbol('page prewarm yield');
 const pagePiecePixels=(piece:CardboardPiece):number=>(piece.userData.wPx??0)*(piece.userData.hPx??0);
 const NATIVE_GLOBE_DEPTH=3.2;
 export interface NativeStageOptions {
@@ -188,6 +189,9 @@ export class NativeStage {
   /** Pieces of closed pages, kept so that reopening a page needs no geometry,
    * paint or texture upload. Least recently parked first; bounded in pixels. */
   private readonly parkedPagePieces=new Map<string,PagePiece>();
+  private prewarmSurface:NativeWindowSurface|undefined;
+  private prewarmSlice:{deadline:number;painted:boolean}|undefined;
+  private readonly prewarmedTextures=new WeakMap<THREE.Texture,number>();
   private parkedPagePixels=0;
   private readonly hits=new Map<THREE.Mesh,Hit>();
   private readonly insetControls=new WeakMap<CardboardPiece,Hit[]>();
@@ -483,21 +487,33 @@ export class NativeStage {
   }
   setTextEntities(entities:readonly NativeTextEntity[]):void{if(this.sharedTextEntities===entities)return;this.sharedTextEntities=entities;if(this.surface.page&&!this.surface.page.textEntities){this.rebuildPage(true);this.invalidate();}}
   setAutoHideBottom(enabled:boolean):void{this.autoHideBottom=enabled;this.bottomOpen=!enabled||this.lastPointer.y>=this.height-14;this.extraAnimating=true;this.invalidate();}
-  /** Builds a page's pieces without showing it and parks them, so that its
-   * first real opening reuses them. Only while no page is shown in game: no
-   * frame is rendered in between, and the empty page is restored at once. */
+  /** Paints and uploads one bounded slice on a detached window. Replaying
+   * the layout borrows the exact pieces already painted by earlier slices. */
   prewarmPage(page:NativePage):boolean{
     if(this.closed||this.surface.page||this.floatMenu||this.frontVisible||!this.worldVisible||this.shipCurtainOwner298!==undefined)return false;
-    const scroll=this.surface.scroll;
-    this.surface.page=page;
+    if(this.prewarmSurface&&this.prewarmSurface.page?.id!==page.id)this.cancelPrewarmPage();
+    const live=this.surface,composing=this.composingStack,surface=this.prewarmSurface??=new NativeWindowSurface();
+    surface.pageGroup.visible=false;
+    this.surface=surface;this.composingStack=true;surface.page=page;
+    this.prewarmSlice={deadline:performance.now()+4,painted:false};
+    let finished=true;
     try{
       this.rebuildPage(true);
-      // Upload the new pieces' paint now, not at the page's first frame.
-      const renderer=this.overlayRenderer;
-      if(renderer)for(const piece of this.surface.pagePieces)renderer.initTexture(piece.userData.texture);
+      return true;
+    }catch(error){
+      if(error!==PREWARM_PAGE_YIELD)throw error;
+      finished=false;return false;
+    }finally{
+      if(!finished)this.art.parkPieces(surface.pagePieces,false);
+      this.prewarmSlice=undefined;this.surface=live;this.composingStack=composing;
+      if(finished)this.cancelPrewarmPage();
     }
-    finally{this.surface.page=null;this.rebuildPage(true);this.surface.scroll=scroll;this.invalidate();}
-    return true;
+  }
+  cancelPrewarmPage():void{
+    const warm=this.prewarmSurface;if(!warm)return;
+    const live=this.surface;this.prewarmSurface=undefined;this.surface=warm;
+    try{warm.pagePieceIds.clear();this.retirePagePieces();}
+    finally{this.surface=live;}
   }
   /** Native id of the control under the pointer (read by the learning helper). */
   get hoveredNativeId():string|undefined{const id=this.hovered?.userData.nativeId;return typeof id==='string'&&id?id:undefined;}
@@ -2935,10 +2951,26 @@ export class NativeStage {
     }
   }
   private pagePiece(id:string,options:CardboardPieceOptions,ink:string,x:number,y:number,z:number,control?:NativeControl,input?:NativeRow['input']):CardboardPiece{
-    this.surface.pagePieceIds.add(id);
     const geometry=JSON.stringify([options.w,options.h,options.depth??.044,options.bevel??.026,options.seed??1,!!options.interactive,options.paper,options.hitOnly,options.cacheBackground,options.textureWidth,options.textureHeight,options.uvPadding,options.surface]);
     const paint=JSON.stringify([options.bgColor??PALETTE.kraftBase,options.surface,ink]);
     let record=this.surface.retainedPagePieces.get(id),created=false;
+    const warm=this.prewarmSlice,available=record??this.parkedPagePieces.get(id);
+    let warmLayoutOnly=false;
+    if(warm&&!options.hitOnly){
+      const [width,height]=cardboardTextureSize(options);
+      // The parking limit would discard this canvas before the window can
+      // open. Retain only its detached layout while warming smaller pieces.
+      warmLayoutOnly=width*height>PARKED_PIECE_MAX_PIXELS;
+    }
+    if(warm&&!options.hitOnly&&!warmLayoutOnly){
+      const texture=available?.piece.userData.texture;
+      const painting=available?.geometry!==geometry||available.paint!==paint;
+      if(painting||texture&&this.prewarmedTextures.get(texture)!==texture.version){
+        if(warm.painted&&performance.now()>=warm.deadline)throw PREWARM_PAGE_YIELD;
+        warm.painted=true;
+      }
+    }
+    this.surface.pagePieceIds.add(id);
     if(!record){
       const parked=this.parkedPagePieces.get(id);
       if(parked){
@@ -2954,8 +2986,8 @@ export class NativeStage {
     const interaction=record?{hoverTarget:record.piece.userData.hoverTarget,hoverVal:record.piece.userData.hoverVal,pressVal:record.piece.userData.pressVal,hovered:this.hovered===record.piece,moving:this.moving.has(record.piece),pressed:this.down?.piece===record.piece}:undefined;
     if(record&&record.geometry!==geometry){this.unregister(record.piece);this.surface.retainedPagePieces.delete(id);record=undefined;}
     if(!record){
-      const piece=this.art.createPiece(options);piece.userData.nativeId=id;
-      record={piece,hit:this.register(piece,control,input),geometry,paint};created=true;
+      const piece=this.art.createPiece(warmLayoutOnly?{...options,hitOnly:true}:options);piece.userData.nativeId=id;
+      record={piece,hit:this.register(piece,control,input),geometry,paint,...warmLayoutOnly?{warmLayoutOnly:true as const}:{}};created=true;
       this.surface.retainedPagePieces.set(id,record);this.surface.pageGroup.add(piece);
       if(interaction){piece.userData.hoverTarget=interaction.hoverTarget;piece.userData.hoverVal=interaction.hoverVal;piece.userData.pressVal=interaction.pressVal;if(interaction.hovered)this.hovered=piece;if(interaction.moving)this.moving.add(piece);if(interaction.pressed&&this.down)this.down.piece=piece;}
       if(wasEditing&&old){this.editing=record.hit;this.editingPaintDirty=true;}
@@ -2967,6 +2999,12 @@ export class NativeStage {
     piece.userData.tooltip=hint;piece.userData.nativeDisabled=!!control?.disabled;
     const editing=this.editing===hit;
     if(!created&&record.paint!==paint&&!editing)piece.redraw(options.drawFn,options.bgColor);
+    if(warm&&!options.hitOnly&&!warmLayoutOnly&&this.overlayRenderer){
+      const texture=piece.userData.texture;
+      if(this.prewarmedTextures.get(texture)!==texture.version){
+        this.overlayRenderer.initTexture(texture);this.prewarmedTextures.set(texture,texture.version);
+      }
+    }
     if(!editing)piece.userData.drawFn=options.drawFn;
     record.paint=editing?'':paint;
     if(created||piece.userData.basePos.x!==x||piece.userData.basePos.y!==y||piece.userData.basePos.z!==z){piece.setBaseTransform(x,y,z);this.setPose(piece,piece.userData.hoverVal);}
@@ -2986,7 +3024,7 @@ export class NativeStage {
       piece.userData.hoverTarget=piece.userData.hoverVal=piece.userData.pressVal=0;
       const previous=this.parkedPagePieces.get(id);
       if(previous){this.parkedPagePieces.delete(id);this.parkedPagePixels-=pagePiecePixels(previous.piece);this.art.disposePiece(previous.piece);}
-      if(pagePiecePixels(piece)>PARKED_PIECE_MAX_PIXELS){this.art.disposePiece(piece);continue;}
+      if(record.warmLayoutOnly||pagePiecePixels(piece)>PARKED_PIECE_MAX_PIXELS){this.art.disposePiece(piece);continue;}
       this.parkedPagePieces.set(id,record);this.parkedPagePixels+=pagePiecePixels(piece);parked.push(piece);
     }
     if(!parked.length)return;
