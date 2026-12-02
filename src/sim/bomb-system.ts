@@ -233,7 +233,7 @@ export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,read
       const id=idOf(t.key);let attempted=false;
       if(t.key.startsWith('pawn:')){const p=w.pawns.find(p=>p.id===id);if(p&&p.state!=='dead'){damagePawnWithBomb(w,p,core,amount,wave.instigatorKey,profile?.armorPenetration);attempted=true;}}
       else if(t.key.startsWith('animal:')){const a=w.wildlife?.animals.find(a=>a.id===id);if(a&&a.state!=='dead'){damageAnimalWithBomb(w,a,core,wave.center,amount,wave.instigatorKey);attempted=true;}}
-      else if(t.key.startsWith('mech:')){const m=w.mechanoids?.find(m=>m.id===id);if(m&&m.state!=='dead'){damageMechanoidWithBomb(w,m,core,amount,profile?.armorPenetration);attempted=true;}}
+      else if(t.key.startsWith('mech:')){const m=w.mechanoids?.find(m=>m.id===id);if(m&&m.state!=='dead'){damageMechanoidWithBomb(w,m,core,amount,profile?.armorPenetration,m.temple?.sleepThenAssault446?wave.instigatorKey:undefined);attempted=true;}}
       else if(t.key.startsWith('structure:')||t.key.startsWith('packed:')){
         const packed=t.key.startsWith('packed:')?w.packed.find(p=>p.building.id===id&&p.owner.type==='ground'):undefined;
         const s=packed?.building??(t.key.startsWith('structure:')?structureById(w,id):undefined);

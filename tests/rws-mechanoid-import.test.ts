@@ -3,7 +3,8 @@ import {describe,expect,it} from 'vitest';
 import {createWorld} from '../src/sim/engine.ts';
 import type {World} from '../src/sim/types.ts';
 import {validateMechanoids} from '../src/sim/mechanoid-save.ts';
-import {mechanicalDuty256,sleepingTempleMech256} from '../src/sim/temple-mech-duty-256.ts';
+import {mechanicalDuty256,sleepingTempleMech256,validTempleMechField256} from '../src/sim/temple-mech-duty-256.ts';
+import {finishExplorationReveal256} from '../src/sim/exploration-runtime-256.ts';
 import {ImportContext} from '../src/import/rimworld/convert.ts';
 import {readRwsSave,readThing} from '../src/import/rimworld/rws-save.ts';
 import {ImportNotes} from '../src/import/rimworld/notes.ts';
@@ -11,8 +12,8 @@ import {parseXml} from '../src/import/rimworld/xml.ts';
 import {coreMechanoidPart,importRwsMechanoids} from '../src/import/rimworld/convert-mechanoids.ts';
 
 const fixture=readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8');
-const context=()=>{
- const save=readRwsSave(fixture),w=createWorld(17,20,20);
+const context=(sourceClock?:number)=>{
+ const original=readRwsSave(fixture),save=sourceClock===undefined?original:{...original,ticksGame:sourceClock},w=createWorld(17,20,20);
  w.pawns=[];w.structures=[];w.worldMaps={nextLordId:9} as World['worldMaps'];
  return new ImportContext(save,save.maps[0]!,w,new ImportNotes(),true);
 };
@@ -53,5 +54,30 @@ describe('RWS original mechanical actors',()=>{
   expect(a.heading).toBe(Math.PI/2);expect(a.temple).toBeUndefined();expect(mechanicalDuty256(w,a)).toBeUndefined();
   expect(a.health?.injuries).toMatchObject([{part:'lancer-right-sight-sensor',kind:'gunshot',severity:2500}]);
   expect(a.health?.missing).toMatchObject([{part:'lancer-right-arm'}]);expect(validateMechanoids(w)).toEqual([]);
+ });
+ it('resumes forced LayDown and SleepForever, then wakes on reveal of the occupied cell',()=>{
+  const ctx=context(103),w=ctx.w;
+  w.tick=10;w.phaseCore297=3;w.exploration={revision:1};
+  w.worldFactions={revision:1,contentModel:'original-faction-content-v1',generatedAt:0,playerFactionId:1,nextFactionId:3,nextSettlementId:1,factions:[
+   {id:2,def:'Mechanoid',hidden:true,name:'Machines en attente',randomKey:0,colorFromSpectrum:0,leaderOwnerId:null}],relations:[],settlements:[],leaders:[]};
+  ctx.save.factions.push({loadId:'Faction_2',def:'Mechanoid',hidden:true,relations:[],defeated:false});
+  ctx.map.things.push(mech('Mech_Pikeman','PikemanTest',`<faction>Faction_2</faction><mindState><duty><def>SleepForever</def></duty></mindState>
+   <jobs><curJob><def>LayDown</def><startTick>9</startTick><forceSleep>True</forceSleep><targetA>(10, 0, 10)</targetA></curJob>
+   <curDriver Class="JobDriver_LayDown"><curToilIndex>1</curToilIndex><startTick>9</startTick><asleep>True</asleep></curDriver></jobs>
+   <pather><moving>False</moving><nextCell>(10, 0, 10)</nextCell><nextCellCostInitial>1</nextCellCostInitial></pather>`));
+  ctx.map.node.children.push(parseXml(`<lordManager><lords><li><faction>Faction_2</faction><ownedPawns><li>Thing_PikemanTest</li></ownedPawns>
+    <lordJob Class="LordJob_SleepThenAssaultColony"><faction>Faction_2</faction><wakeOnPawnUnfogged>True</wakeOnPawnUnfogged></lordJob>
+    <curLordToilIdx>0</curLordToilIdx><ticksInToil>103</ticksInToil></li></lords></lordManager>`));
+  const occupied=9*20+10;w.tiles[occupied]={terrain:'soil-natural',fogged:true};
+  importRwsMechanoids(ctx);const body=w.mechanoids![0]!;
+  expect(body).toMatchObject({path:[],state:'idle',temple:{group:9,madeAtCore:0,awakeAtCore:null,goal:null,sleepThenAssault446:{wakeWhenRevealed:true,sendWakeMessage:true,layDownAtCore:9}}});
+  expect(ctx.notes.messages.filter(n=>n.kind==='lost')).toEqual([]);expect(validateMechanoids(w)).toEqual([]);
+  expect(validTempleMechField256(body,445,w.tick,103)).toBe(false);
+  finishExplorationReveal256(w,{changedCells:[occupied-1],interiorCells:[occupied-1]});expect(sleepingTempleMech256(body)).toBe(true);
+  delete w.tiles[occupied]!.fogged;
+  finishExplorationReveal256(w,{changedCells:[occupied],interiorCells:[occupied]});
+  expect(body.temple?.awakeAtCore).toBe(103);expect(body.temple?.sleepThenAssault446?.layDownAtCore).toBeUndefined();
+  expect(mechanicalDuty256(w,body)?.phase).toBe('assault');expect(validateMechanoids(w)).toEqual([]);
+  expect(w.events.at(-1)?.message).toContain('s’éveillent');
  });
 });

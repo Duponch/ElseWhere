@@ -53,7 +53,21 @@ export function mechaRemainingCoverage(owner:MechanicalBody):number {
   return Math.max(0,Math.min(1,model.parts.reduce((sum,p,i)=>sum+(partMissing(record,p.id)?0:model.coverage[i]!),0)));
 }
 export const mechaMass=(owner:MechanicalBody):number=>mechanoidDefinition(owner.mechKind).mass*mechaRemainingCoverage(owner);
-export interface MechanoidImpactContext {externalViolence?:boolean}
+export interface MechanoidImpactContext {externalViolence?:boolean;instigatorKey?:string}
+
+/** Trigger_PawnHarmed on the sleep graph is restricted to Faction.OfPlayer.
+ * Read the real event's instigator only for a sleeping imported group. */
+function playerMechanicalInstigator(w:World,key:string|undefined):boolean {
+ const match=/^(pawn|animal|structure):([1-9]\d*)$/.exec(key??'');if(!match)return false;
+ const id=Number(match[2]),player=w.worldFactions?.playerFactionId;
+ if(match[1]==='pawn'){
+  const p=w.pawns.find(p=>p.id===id);
+  return !!p&&(p.worldAffiliation259?player!==undefined&&p.worldAffiliation259.factionId===player:(p.faction??'colony')==='colony'&&!p.visitor&&!p.prisoner);
+ }
+ if(match[1]==='animal')return !!w.wildlife?.animals.some(a=>a.id===id&&a.domestic);
+ const s=w.structures.find(s=>s.id===id);
+ return !!s&&(Object.hasOwn(s,'factionId')?player!==undefined&&s.factionId===player:true);
+}
 
 /** The resolver owns a draft record and PRNG. Validate the whole result before
  * adopting either. Death-on-downed is probability one and consumes no draw;
@@ -72,9 +86,10 @@ export function commitMechanoidImpact(w:World,m:Mechanoid,record:MedicalRecord,r
   const status=medicalStatus(adopted),changed=m.state!==status;
   const harmed=adopted.missing.length>(m.health?.missing.length??0)||adopted.injuries.some(i=>i.severity>(m.health?.injuries.find(old=>old.id===i.id)?.severity??0));
   w.rng=random.rng;m.health=adopted;
-  if(harmed&&(context.externalViolence??true))wakeTempleMechGroup256(w,m,atCore);
+  if(harmed&&(context.externalViolence??true)&&(!m.temple?.sleepThenAssault446||m.temple.awakeAtCore===null&&playerMechanicalInstigator(w,context.instigatorKey)))wakeTempleMechGroup256(w,m,atCore);
   if(context.externalViolence??true)wakeSiteMechGroup263(w,m,atCore);
   if(status!=='mobile'){
+    if(status==='dead'&&m.temple?.sleepThenAssault446)delete m.temple.sleepThenAssault446.layDownAtCore;
     m.state=status;m.path=[];if(mechanicalOrder256(m))mechanicalOrder256(m)!.goal=null;cancelMelee(m);cancelMechanoidRanged(m);stopMechanoidEmpStun(m,atCore,w.tick);delete m.stun;delete m.psychicBerserk417;
     const group=mechRaidGroup261(w,m.raid?.group);
     if(status==='dead'&&group?.members.includes(m.id)&&!group.lost.includes(m.id)){group.lost.push(m.id);group.lost.sort((a,b)=>a-b);}

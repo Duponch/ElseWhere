@@ -158,7 +158,7 @@ export function createCoreProjectileStepper297(world:World) {
       damageAnimalWithBullet(world,animal,{damage:profile.damage,...arrowHit326(p.weaponItem),stoppingPower:profile.stoppingPower,armorPenetration:profile.armorPenetration},core,launcher,launcher?.id,p.flight.launcherKey);
       impact();
     }
-    if(mech){damageMechanoidWithBullet(world,mech,{damage:profile.damage,...arrowHit326(p.weaponItem)},core,profile.armorPenetration);delayMechanoidImpact(world,mech,core,false,profile.stoppingPower);impact();}
+    if(mech){damageMechanoidWithBullet(world,mech,{damage:profile.damage,...arrowHit326(p.weaponItem)},core,profile.armorPenetration,mech.temple?.sleepThenAssault446?p.flight.launcherKey:undefined);delayMechanoidImpact(world,mech,core,false,profile.stoppingPower);impact();}
     if(structure||packed){
       if(!applyStructureExternalDamage(world,(structure??packed?.building)!,profile.damage,profile.damage,'bullet',world.rng,core,p.flight.launcherKey as BombInstigatorKey))throw new RangeError('Cannot commit Bullet structure impact');impact();
     }else if(barrier){

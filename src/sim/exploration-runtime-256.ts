@@ -28,7 +28,7 @@ export function prepareRemovedFogMineable256(world:World,cell:number):RemovedFog
 export function finishExplorationReveal256(world:World,result:FogReveal256,completedMineId?:number):void {
  const retired=retireEmptyMinesAfterReveal256(world,result.changedCells,completedMineId);
  if(!retired.ok)throw Error('Revealed mine cancellation failed: '+retired.reason);
- if(result.changedCells.length)wakeUnfoggedTempleMechs256(world);
+ if(result.changedCells.length)wakeUnfoggedTempleMechs256(world,result.changedCells);
 }
 export function commitRemovedFogBlocker256(world:World,removed:RemovedFogBlocker256|undefined,completedMineId?:number):void {
  if(!removed)return;

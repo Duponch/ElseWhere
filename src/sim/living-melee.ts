@@ -86,7 +86,7 @@ export function strikeLivingTarget(w:World,attacker:LivingTarget,target:LivingTa
       // Schema 348, Notify_DamageTaken: a landed blow (even deflected) may enrage a wild animal.
       if(isManhunterRevengeSchema348(w.schemaVersion))rollManhunterOnHarm348(w,target,combatTargetKey(attacker),randomState,core);
     }
-    else if(isMechanoidTarget(target)){if(!commitMechanoidImpact(w,target,impact.record,randomState,core))throw new Error('Mechanical melee transaction refused');}
+    else if(isMechanoidTarget(target)){if(!commitMechanoidImpact(w,target,impact.record,randomState,core,target.temple?.sleepThenAssault446?{instigatorKey:combatTargetKey(attacker)}:undefined))throw new Error('Mechanical melee transaction refused');}
     else {target.health=impact.record;if(target.visitor&&w.schemaVersion>=384)notifyVisitorHarm384(w,target,isPawnTarget(attacker)?attacker:undefined,w.schemaVersion>=389?toughDamage361(target,damage):impact.totalDamageDealt,undefined,false,core);}
   }
   w.rng=randomState.rng;
