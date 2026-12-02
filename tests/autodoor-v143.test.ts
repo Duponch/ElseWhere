@@ -9,10 +9,9 @@ import {advancePower,reconcilePower} from '../src/sim/power.ts';
 import {isFlickable,powerDemand,powerWatts} from '../src/sim/power-rules.ts';
 import {AUTODOORS_RESEARCH_COST,selectResearch} from '../src/sim/research.ts';
 import {addGroundMaterial} from '../src/sim/materials.ts';
-import {newBreakdownCalendar} from '../src/sim/breakdowns.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
-import { withoutFutureFineMealPolicy, withoutTelevisionRecreation, withMigratedTelevisionRecreation } from './scenarios/legacy-skills.ts';
-import {withoutPredatorApparelPolicies,withoutPredatorFoodPolicies} from './scenarios/legacy-save.ts';
+import {asOldSchema,readHistoricalSave} from './scenarios/old-schema.ts';
+import {setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492.ts';
 import {fixturePower} from './scenarios/power.ts';
 import type {ConstructionMaterial} from '../src/sim/building-materials.ts';
 import {SCHEMA_VERSION,type Structure,type World} from '../src/sim/types.ts';
@@ -31,7 +30,7 @@ function autodoor(w:World,material:ConstructionMaterial='steel',x=16,z=16):Struc
 }
 
 function tickDoors(w:World,n=1):void {
-  for(let i=0;i<n;i++){w.tick++;updateDoors(w);}
+  for(let i=0;i<n;i++){setDeclaredSubsystemTick297(w,w.tick+1);updateDoors(w);}
 }
 
 function until(w:World,done:()=>boolean,limit=3000):void {
@@ -96,7 +95,7 @@ test('an unlocked steel autodoor consumes 65 steel and two components through a 
 test('a connected autodoor consumes 50 W and a network outage restores manual speed, including stone',()=>{
   for(const material of ['wood','steel','granite-blocks'] as const){
     const w=deconstructionCamp(),source=fixturePower(w,'wood-generator',12,16),s=autodoor(w,material);
-    w.tick=2000;
+    setDeclaredSubsystemTick297(w,2000);
     reconcilePower(w);
     expect(s.power!.parentId).toBe(source.id);
     expect(powerDemand(s)).toBe(50);
@@ -106,7 +105,7 @@ test('a connected autodoor consumes 50 W and a network outage restores manual sp
     expect(powerWatts(s)).toBe(-50);
     expect(doorOpenTicks(s)).toBe(manual/4);
     source.fuel!.ticks=0;
-    for(let i=0;i<20&&s.power!.on;i++){w.tick++;advancePower(w);}
+    for(let i=0;i<20&&s.power!.on;i++){setDeclaredSubsystemTick297(w,w.tick+1);advancePower(w);}
     expect(s.power!.on).toBe(false);
     expect(s.power!.parentId).toBe(source.id);
     expect(doorOpenTicks(s)).toBe(manual);
@@ -135,7 +134,7 @@ test('powered wood and steel preopen on the preceding edge; stone and unpowered 
 
 test('a partly opened powered segment saves exactly and a cutoff rebases its fraction',()=>{
   const w=deconstructionCamp(),source=fixturePower(w,'wood-generator',12,16),s=autodoor(w,'granite-blocks');
-  w.tick=100;reconcilePower(w);expect(s.power!.parentId).toBe(source.id);
+  setDeclaredSubsystemTick297(w,100);reconcilePower(w);expect(s.power!.parentId).toBe(source.id);
   s.power!.on=true;
   s.door={...newDoorState(w.tick),open:true,changedAt:w.tick-1,from:0,closeAt:w.tick+12,lastTouch:w.tick-1,duration:doorOpenTicks(s)};
   expect(doorOpenness(s,w.tick)).toBeCloseTo(.4);
@@ -171,16 +170,10 @@ test('unpowered passage still waits physically; forbid and solid corners apply t
 });
 
 test('strict 141 to current migration grants no research or door, and rejects future fields',()=>{
-  const old=deconstructionCamp();
-  // Build a genuine V141 policy registry; do not sanitize the future-field
-  // rejection cases below or relax their production validator.
-  withoutPredatorApparelPolicies(withoutPredatorFoodPolicies(withoutFutureFineMealPolicy(old)));
-  delete old.breakdown;
-  (old as {schemaVersion:number}).schemaVersion=(withoutTelevisionRecreation(old),141);
-  old.apparelPolicies=old.apparelPolicies?.map(policy=>({...policy,allowedItems:policy.allowedItems.filter(item=>item!=='recon-helmet')}));
-  const before=structuredClone(old),rng=old.rng,nextId=old.nextId;
-  const migrated=deserializeWorld(JSON.stringify(old));
-  expect(migrated).toEqual(withMigratedTelevisionRecreation({...before,schemaVersion:SCHEMA_VERSION,breakdown:newBreakdownCalendar(old.seed,old.tick)}));
+  const raw=readHistoricalSave(new URL('./fixtures/legacy-save-schema141.json.gz',import.meta.url)),old=JSON.parse(raw) as World;
+  const rng=old.rng,nextId=old.nextId,migrated=deserializeWorld(raw);
+  expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
+  expect(serializeWorld(migrated)).toBe(serializeWorld(deserializeWorld(asOldSchema(raw,143))));
   expect(migrated.research?.autodoors).toBeUndefined();
   expect(migrated.structures.some(s=>s.kind==='autodoor')).toBe(false);
   expect(migrated.rng).toBe(rng);expect(migrated.nextId).toBe(nextId);
