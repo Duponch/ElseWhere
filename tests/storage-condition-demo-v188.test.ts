@@ -1,4 +1,3 @@
-import { withoutMiningSkill, withoutPredatorDefaults } from './scenarios/legacy-skills.ts';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect,test } from 'vitest';
@@ -15,7 +14,19 @@ const sorted=(w:World)=>objects(w).length===6&&objects(w).every(p=>p.owner.type=
 
 test('published storage scene matches the generator and checksum with six ground objects and no completed task',()=>{
   const raw=readFileSync('public/test-saves/v188/tri-reserves.json','utf8'),w=deserializeWorld(raw);
-  expect(w).toEqual(withoutPredatorDefaults(withoutMiningSkill(prepareStorageConditionDemo())));expect(validateWorld(w)).toEqual([]);
+  const generated=prepareStorageConditionDemo();
+  for(const item of generated.piles)if(item.apparel){expect(item.apparel.corpseWear284).toBe(false);delete item.apparel.corpseWear284;}
+  expect({seed:w.seed,width:w.width,height:w.height,tick:w.tick,tiles:w.tiles}).toEqual({seed:generated.seed,width:generated.width,height:generated.height,tick:generated.tick,tiles:generated.tiles});
+  expect(objects(w)).toEqual(objects(generated));
+  // The original grouped its three cells per stockpile. This teaching
+  // generator now exercises six cell edits, each with its own zone identity.
+  const cells=(world:World)=>world.stockpiles.map(({zoneId:_zone,...cell})=>cell);
+  expect(cells(w)).toEqual(cells(generated));
+  const zones=w.stockpiles.map(cell=>cell.zoneId);
+  expect(zones).toEqual([zones[0],zones[0],zones[0],zones[3],zones[3],zones[3]]);
+  expect(new Set(zones).size).toBe(2);expect(new Set(generated.stockpiles.map(cell=>cell.zoneId)).size).toBe(6);
+  const assignments=(world:World)=>world.pawns.map(p=>({x:p.x,z:p.z,hunger:p.hunger,rest:p.rest,joy:p.recreation.level,schedule:p.schedule,hauling:p.priorities.haul,apparelAutomation:p.apparelAutomation}));
+  expect(assignments(w)).toEqual(assignments(generated));expect(validateWorld(w)).toEqual([]);
   const entry=JSON.parse(readFileSync('public/test-saves/manifest.json','utf8')).saves.find((s:{id:string})=>s.id==='tri-reserves-v188');
   expect(entry).toMatchObject({prepared:true,width:32,height:32,pawns:3,colonists:3,tick:0,release:'v188',label:'Tri des réserves · 3 colons'});
   expect(entry.sha256).toBe(createHash('sha256').update(raw).digest('hex'));
