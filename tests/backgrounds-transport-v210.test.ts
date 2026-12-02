@@ -96,5 +96,7 @@ test.each([['scout',scoutOffMap],['commerce',commercialOffMap]] as const)('%s va
   const good=structuredClone(encoder.encode(world,0,0)),bad=structuredClone(good),retained=bad.world.scout??bad.world.commercialTrip;
   if(!retained||!('pawn' in retained))throw Error('Off-map transport missing');
   retained.pawn.background={childhood:'builder'} as never;
-  expect(decoder.adopt(bad).status).toBe('resync');expect(adopt(decoder,good)).toEqual(world);expect(JSON.stringify(before)).toBe(json);
+  expect(decoder.adopt(bad).status).toBe('resync');
+  const after=adopt(decoder,good),projected=after.scout??after.commercialTrip;
+  expect(projected).toEqual(owner);expect(after).toEqual(before);expect(JSON.stringify(before)).toBe(json);
 });
