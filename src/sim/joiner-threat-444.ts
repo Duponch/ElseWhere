@@ -8,8 +8,38 @@ import {chooseRaidComposition} from './raids.ts';
 import {computeThreatPoints,summaryHealthPercent} from './threat-points.ts';
 import {WORLD_FACTION_DEFINITIONS_256} from './world-faction-catalog.ts';
 import {TICKS_PER_DAY,type Cell,type World} from './types.ts';
+import {VerseRand} from './verse-rand.ts';
+import {chooseQuestStream446} from './natural-quests-446.ts';
 
 export interface JoinerThreat444 {entry:Cell;factionId:number;challenge:1|2|3;composition:RaidComposition}
+
+export function joinerEnemyFactions446(world:World):{factionId:number;family:RaidFamily331}[] {
+ return world.worldFactions?.factions.flatMap(f=>{
+  const definition=WORLD_FACTION_DEFINITIONS_256[f.def],family=RAID_FAMILY_BY_DEF_331[f.def];
+  return definition.permanentEnemy&&!f.hidden&&!definition.hidden&&!f.lifecycle259?.defeated&&!f.lifecycle259?.temporary&&family&&family!=='mechanoid'
+   ?[{factionId:f.id,family}]:[];
+ })??[];
+}
+/** The root's challenge, walk-in spot and enemy faction precede pawn birth;
+ * Util_Raid's composition follows it. Core's uniform faction draw uses an
+ * integer range, not floor(Value*count). The physical spot and raid maker
+ * still use Elsewhere's existing arrival/composition implementations. */
+export function prepareJoinerThreat446(world:World,random:VerseRand):Omit<JoinerThreat444,'composition'>&{family:RaidFamily331;budget:number}|undefined {
+ if(!world.economy)return;
+ const colonists=world.pawns.filter(p=>isColonist(p)&&p.state!=='dead'&&!p.prisoner&&!p.visitor);
+ const points=computeThreatPoints({timeFactorWholeDays:true,animalPoints:homeAnimalThreatPoints329(world),knownWealth:world.economy.wealth.knownStorytellerWealth,freeColonists:colonists.length,
+  colonistHealthSum:colonists.reduce((n,p)=>n+(p.health?summaryHealthPercent(p.health):1),0),elapsedDays:world.tick/TICKS_PER_DAY,adaptationDays:world.economy.adaptationDays,seedBucket:Math.floor(world.tick/250),difficulty:threatModifiers382(world)}).points;
+ const rating=chooseQuestStream446(random,[1,2,3] as const,()=>true,n=>n===1?.60:n===2?.25:.15);
+ if(rating===undefined)return;
+ const entry=arrivalEntry(world,random.int);if(!entry)return;
+ const faction=random.randomElement(joinerEnemyFactions446(world));if(!faction)return;
+ return {entry,...faction,challenge:rating,budget:Math.min(10000,Math.max(RAID_FAMILY_MIN_POINTS_331[faction.family],Math.fround(points*rating)))};
+}
+export function finishJoinerThreat446(plan:NonNullable<ReturnType<typeof prepareJoinerThreat446>>,random:VerseRand):JoinerThreat444 {
+ const adapted={rng:random.int>>>0||1};
+ const composition=plan.family==='pirate'?chooseRaidComposition(plan.budget,adapted):chooseRaidComposition331(plan.budget,plan.family,adapted);
+ return {entry:plan.entry,factionId:plan.factionId,challenge:plan.challenge,composition};
+}
 
 /** Core Util_RandomizePointsChallengeRating and QuestNode_GetFaction, evaluated
  * once when the offer is born. The letter and eventual raid use this receipt. */

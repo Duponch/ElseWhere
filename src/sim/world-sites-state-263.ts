@@ -33,6 +33,7 @@ export type WorldSite263=ItemStash263|DestroyedSettlement263|import('./peace-tal
 /** One narrow non-Royalty Cassandra quest cycle; persisted future checks only.
  * Absent families keep their own tickets and never become another ItemStash. */
 export interface WorldQuestCalendar263 {
+ natural446?:import('./natural-quests-446.ts').NaturalQuestFrontier446;
  revision:1;adoptedAtCore:number;nextCheckCore:number;cycle:number;
  pendingCore:number|null;previousHitInterval:number;rng:number;
  opportunities:number;siteOffers:number;recent:string[];

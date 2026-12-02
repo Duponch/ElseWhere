@@ -22,12 +22,13 @@ const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&
 const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 const keys=(r:Record<string,unknown>,required:readonly string[],optional:readonly string[]=[])=>required.every(k=>Object.hasOwn(r,k))&&Object.keys(r).every(k=>required.includes(k)||optional.includes(k));
 function calendar(value:unknown,core:number,nextId:number,version:number):value is WorldQuestCalendar263 {
- if(!record(value)||!keys(value,['revision','adoptedAtCore','nextCheckCore','cycle','pendingCore','previousHitInterval','rng','opportunities','siteOffers','recent','populationAdaptationDays','populationAtCore','knownColonistIds']))return false;
+ if(!record(value)||!keys(value,['revision','adoptedAtCore','nextCheckCore','cycle','pendingCore','previousHitInterval','rng','opportunities','siteOffers','recent','populationAdaptationDays','populationAtCore','knownColonistIds'],version>=446?['natural446']:[]))return false;
  const s=value;
+ if(Object.hasOwn(s,'natural446')&&(!record(s.natural446)||!keys(s.natural446,['adoptedAtCore','seed','iterations','firstCycle'])||!int(s.natural446.adoptedAtCore,Number(s.adoptedAtCore),core)||s.natural446.adoptedAtCore%10!==0||!int(s.natural446.seed,0,0xffffffff)||!int(s.natural446.iterations,0,0xffffffff)||!int(s.natural446.firstCycle,Math.floor(Number(s.natural446.adoptedAtCore)/600000),Math.floor(Number(s.natural446.adoptedAtCore)/600000))||s.pendingCore!==null))return false;
  return s.revision===1&&int(s.adoptedAtCore,0,core)&&s.adoptedAtCore%10===0&&int(s.nextCheckCore,core+1)&&s.nextCheckCore%1000===0&&s.nextCheckCore<=Math.floor(core/1000)*1000+1000&&int(s.cycle,0,Math.floor(core/600000))
   &&(s.pendingCore===null||int(s.pendingCore,core+1,(Number(s.cycle)+1)*600000-1)&&s.pendingCore%1000===0)
   &&int(s.previousHitInterval,-1000000,Math.floor(core/1000))&&int(s.rng,1,0xffffffff)&&int(s.opportunities)&&int(s.siteOffers,0,s.opportunities)
-  &&Array.isArray(s.recent)&&s.recent.length<=5&&s.recent.length===Math.min(5,s.siteOffers)&&s.recent.every(x=>x==='item-stash'||version>=411&&x==='bandit-camp'||isSchema284OrLater(version)&&x==='trade-request'||(version===293||(version===294||(version===295||(version===296||isCorePhysicalSchema297(version)))))&&x==='peace-talks')
+  &&Array.isArray(s.recent)&&s.recent.length<=5&&s.recent.length===Math.min(5,s.siteOffers)&&s.recent.every(x=>x==='item-stash'||version>=446&&x==='pursued-joiner'||version>=411&&x==='bandit-camp'||isSchema284OrLater(version)&&x==='trade-request'||(version===293||(version===294||(version===295||(version===296||isCorePhysicalSchema297(version)))))&&x==='peace-talks')
   &&typeof s.populationAdaptationDays==='number'&&Number.isFinite(s.populationAdaptationDays)&&s.populationAdaptationDays>=0&&Number.isInteger(s.populationAdaptationDays*2)
   &&int(s.populationAtCore,s.adoptedAtCore,core)&&s.populationAtCore%10===0&&Array.isArray(s.knownColonistIds)&&s.knownColonistIds.length<=4096&&s.knownColonistIds.every(id=>int(id,1,nextId-1))&&new Set(s.knownColonistIds).size===s.knownColonistIds.length;
 }

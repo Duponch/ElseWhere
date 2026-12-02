@@ -2,7 +2,7 @@ import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {sendLetter352} from './letters-352.ts';
 import {isSchema284OrLater} from './schema-compatibility-257.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
-import {registeredMap} from './world-map-context.ts';
+import {registeredMap,flushRegisteredMap} from './world-map-context.ts';
 import {isColonist} from './affiliation.ts';
 import {computeThreatPoints,summaryHealthPercent} from './threat-points.ts';
 import {storytellerIncidents347,threatModifiers382} from './game-profile.ts';
@@ -16,6 +16,10 @@ import {expireWorldSites263} from './world-site-holder-263.ts';
 import {offerEscapeShip419} from './escape-ship-site-419.ts';
 import type {World} from './types.ts';
 import type {CampaignState} from './world-map-state.ts';
+import {VerseRand} from './verse-rand.ts';
+import {chooseNaturalQuest446,naturalQuestOpportunity446,type NaturalQuest446} from './natural-quests-446.ts';
+import {canRunPursuedJoiner446,offerPursuedJoiner446} from './quests.ts';
+import {joinerEnemyFactions446} from './joiner-threat-444.ts';
 /** Real SIM only. Absence is preserved by every RAW migration/admission.
  * Adoption happens at the true current tick, skips the current quest cycle,
  * and grants no retrospective quest, Thing, history or RNG opportunity. */
@@ -32,7 +36,40 @@ export function advanceWorldSites263(root:CampaignState):void {
  // An absent valuation is a refused opportunity, never assumed free wealth.
  const wealth=home?.economy?.wealth.knownStorytellerWealth??0,adaptation=home?.economy?.adaptationDays??0;
  const points=home?computeThreatPoints({knownWealth:wealth,freeColonists:people.length,colonistHealthSum:people.reduce((sum,p)=>sum+(p.health?summaryHealthPercent(p.health):1),0),elapsedDays:root.tick/6000,adaptationDays:adaptation,seedBucket:Math.floor(root.tick/250),difficulty:threatModifiers382(root)}).points:0;
- const selected=advanceWorldQuestCalendar263(calendar,core,{acceptAtHit329:Number(root.schemaVersion)>=329,banditCamp411:root.schemaVersion>=411,points,progress:people.length+wealth*.0001,adjustedPopulation:people.length,hasFreeColonist:people.length>0,hasHomeMap:!!home,tradeRequests284:isSchema284OrLater(root.schemaVersion)&&!!root.tradeRequests284&&core>root.tradeRequests284.adoptedAtCore,peaceTalks293:(Number(root.schemaVersion)===293||(Number(root.schemaVersion)===294||(Number(root.schemaVersion)===295||(Number(root.schemaVersion)===296||isCorePhysicalSchema297(Number(root.schemaVersion))))))});
+ const legacySelection=()=>advanceWorldQuestCalendar263(calendar,core,{acceptAtHit329:Number(root.schemaVersion)>=329,banditCamp411:root.schemaVersion>=411,points,progress:people.length+wealth*.0001,adjustedPopulation:people.length,hasFreeColonist:people.length>0,hasHomeMap:!!home,tradeRequests284:isSchema284OrLater(root.schemaVersion)&&!!root.tradeRequests284&&core>root.tradeRequests284.adoptedAtCore,peaceTalks293:(Number(root.schemaVersion)===293||(Number(root.schemaVersion)===294||(Number(root.schemaVersion)===295||(Number(root.schemaVersion)===296||isCorePhysicalSchema297(Number(root.schemaVersion))))))});
+ let selected:NaturalQuest446|null;
+ // A previously recorded opportunity is resolved on its original calendar.
+ // The prospective Core comp takes ownership only at the next cycle boundary.
+ if(root.schemaVersion>=446&&(calendar.natural446||calendar.adoptedAtCore<=1000&&core<=1000||core%600000===0)){
+  if(!naturalQuestOpportunity446(calendar,core))return;
+  if(!home||!people.length)return;
+  const random=VerseRand.fromState(calendar.natural446!);
+  let siteEligible:boolean|undefined;
+  const homeTile=root.worldMaps.sites.find(s=>s.kind==='settlement'&&registeredMap(root,s.id)===home)?.tile;
+  const hasSite=()=>siteEligible??=(typeof homeTile==='number'&&siteTile263(root,homeTile,()=>.5)!==undefined);
+  const canRun=(key:NaturalQuest446):boolean=>{
+   if(key==='pursued-joiner')return canRunPursuedJoiner446(home);
+   if(key==='trade-request')return prepareTradeRequestBirth284(root).ok;
+   if(key==='peace-talks')return preparePeaceTalksBirth293(root).ok;
+   if(key==='bandit-camp')return !!prepareBanditCamp411(root,points,(tile,draw)=>siteTile263(root,tile,draw));
+   if(key==='item-stash')return prepareItemStashBirth263(root,points).ok;
+   if(key==='prisoner-joiner')return hasSite()&&joinerEnemyFactions446(home).length>0;
+   return hasSite();
+  };
+  const allPeople=[...root.worldMaps.sites.flatMap(s=>registeredMap(root,s.id)!.pawns),...root.worldGroups.groups.flatMap(r=>'members'in r.state?r.state.members:[])];
+  const seen=new Set<number>();let adjustedPopulation=0;
+  for(const pawn of allPeople){if(seen.has(pawn.id)||pawn.state==='dead'||pawn.health?.death)continue;seen.add(pawn.id);if(pawn.prisoner)adjustedPopulation+=.5;else if(isColonist(pawn)&&!pawn.visitor)adjustedPopulation++;}
+  for(const map of homes)adjustedPopulation+=map.quests?.entries.filter(q=>q.status==='offered'||q.status==='accepted').length??0;
+  selected=chooseNaturalQuest446(random,{points,progress:people.length+wealth*.0001,daysPassed:core/60000,adjustedPopulation,adaptationDays:calendar.populationAdaptationDays,recent:calendar.recent,canRun});
+  if(selected==='pursued-joiner'&&offerPursuedJoiner446(home,random)){
+   flushRegisteredMap(home);
+   calendar.siteOffers++;calendar.recent.unshift('pursued-joiner');if(calendar.recent.length>5)calendar.recent.length=5;
+  }
+  calendar.natural446={...calendar.natural446!,...random.state};
+  // Unsupported selected roots retain their actual tickets. No other offer
+  // is substituted, and no fabricated refugee/prisoner is published.
+  if(selected==='pursued-joiner'||selected==='downed-refugee'||selected==='prisoner-joiner')return;
+ }else selected=legacySelection();
  if(selected==='peace-talks'){
   const offer=preparePeaceTalksBirth293(root);if(!offer.ok)return;offer.commit();notifyPeaceTalksBorn293(calendar);
   root.worldGroups.events.push({tick:root.tick,type:'command',message:'Une faction propose des pourparlers. Consultez Quêtes et envoyez une caravane au lieu indiqué.'});if(root.worldGroups.events.length>80)root.worldGroups.events.splice(0,root.worldGroups.events.length-80);

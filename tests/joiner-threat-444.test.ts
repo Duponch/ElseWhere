@@ -11,6 +11,9 @@ import {defaultWorldGenerationSettings} from '../src/sim/world-generation-settin
 import {describeJoinerThreat444,planJoinerThreat444} from '../src/sim/joiner-threat-444.ts';
 import {deserializeWorld,serializeWorld} from '../src/sim/serialization.ts';
 import {QUEST_OFFER_TICKS} from '../src/sim/quest-state.ts';
+import {offerPursuedJoiner446} from '../src/sim/quests.ts';
+import {VerseRand} from '../src/sim/verse-rand.ts';
+import {HUMAN_YEAR_TICKS} from '../src/sim/human-age.ts';
 
 function drain<T>(iterator:Generator<unknown,T,void>):T {
  let next=iterator.next();
@@ -25,6 +28,20 @@ test('a prepared offer keeps its pursuers and physical entrance across reload',(
  const startingParty=startingOriginalRequestFromRoster256(343017,createStartingCandidateRoster(343017),scenario);
  const w=drain(createGeographicNewGame256({draft,geography,tile:27029,size:200,scenario,startingParty,startQuests:true},{shrines750:ACTUAL_SHRINES_750_256}));
  stepWorld(w,35);
+ const natural=deserializeWorld(serializeWorld(w)),birthRandom=new VerseRand(318777);
+ expect(offerPursuedJoiner446(natural,birthRandom)).toBe(true);
+ const naturalOffer=natural.quests!.entries[0]!;
+ expect(naturalOffer.core446).toBe(true);
+ expect(naturalOffer.age!.biologicalTicks).toBeGreaterThanOrEqual(14*HUMAN_YEAR_TICKS);
+ expect(naturalOffer.age!.chronologicalTicks).toBeGreaterThanOrEqual(naturalOffer.age!.biologicalTicks);
+ const nativeSaved=serializeWorld(natural);
+ expect(serializeWorld(deserializeWorld(nativeSaved))).toBe(nativeSaved);
+ expect(()=>deserializeWorld(asOldSchema(nativeSaved,445))).toThrow();
+ expect(applyCommand(natural,{type:'answer-quest',questId:naturalOffer.id,accept:true}).ok).toBe(true);
+ stepWorld(natural,naturalOffer.joinDelay);
+ expect(naturalOffer.pawnId).toBeDefined();
+ expect(natural.pawns.find(p=>p.id===naturalOffer.pawnId)?.age).toEqual(naturalOffer.age);
+ expect(serializeWorld(deserializeWorld(serializeWorld(natural)))).toBe(serializeWorld(natural));
  const record=planJoinerThreat444(w,{rng:318777});
  if(!record)throw Error('Missing Core pursuit plan');
  expect(['Pirate','TribeSavage']).toContain(w.worldFactions!.factions.find(f=>f.id===record.factionId)?.def);

@@ -18,6 +18,10 @@ import { QUEST_HISTORY_LIMIT,QUEST_OFFER_TICKS,QUEST_RETRY_TICKS,type JoinerQues
 import { TICKS_PER_DAY,type CommandResult,type World } from './types.ts';
 import {describeJoinerThreat444,joinerThreatFaction444,planJoinerThreat444} from './joiner-threat-444.ts';
 import {bindBornHumanFaction259} from './world-affiliation-259.ts';
+import {VerseRand,roundToInt} from './verse-rand.ts';
+import {drawStartingHumanAge446} from './starting-candidate-age-446.ts';
+import {birthFactionDef370,backstoryFiltersFor370,drawAdmittedCoreBackground370} from './core-backstory-draw-370.ts';
+import {prepareJoinerThreat446,finishJoinerThreat446,joinerEnemyFactions446} from './joiner-threat-444.ts';
 
 export const questsSupported=(w:World):boolean=>storytellerIncidents347(w)&&w.raids?.profile==='cassandra-raids-v1';
 const offMap=(w:World)=>w.scout&&(w.scout.phase==='travelling'||w.scout.phase==='awaiting-entry')?w.scout:w.commercialTrip&&'pawn' in w.commercialTrip?w.commercialTrip:undefined;
@@ -31,6 +35,46 @@ function liveCount(w:World):number {
 function log(w:World,message:string):void {
   w.events.push({tick:w.tick,type:'command',message});
   if(w.events.length>80)w.events.splice(0,w.events.length-80);
+}
+/** Local execution limits are checked before a natural ticket is offered.
+ * Core's map/faction TestRun is kept distinct from population weighting. */
+export function canOfferPursuedJoiner446(w:World):boolean {
+ return canRunPursuedJoiner446(w)&&liveCount(w)>0&&admission(w)
+  &&!(w.quests?.entries.some(q=>q.status==='offered'||q.status==='accepted'))
+  &&(w.quests?.serial??0)<Number.MAX_SAFE_INTEGER;
+}
+export function canRunPursuedJoiner446(w:World):boolean {
+ return questsSupported(w)&&!!w.economy&&joinerEnemyFactions446(w).length>0&&!!arrivalEntry(w,w.quests?.rng??w.seed);
+}
+/** A prospective root generation. The persisted announcement is complete
+ * before the letter; acceptance never draws its age, backstory or pursuers.
+ * Core-only has ChildrenAllowed=false, so the development-stage node does
+ * not consume a child/adult draw. Names, traits, gear and pawn reuse remain
+ * the existing human-constructor adaptations, not full PawnGenerator parity. */
+export function offerPursuedJoiner446(w:World,random:VerseRand):boolean {
+ if(!canOfferPursuedJoiner446(w))return false;
+ if(!w.quests)enableQuests(w);
+ const s=w.quests!,plan=prepareJoinerThreat446(w,random);if(!plan)return false;
+ const joinDelay=Math.ceil(random.rangeInclusive(600,1200)/10);
+ // SpaceRefugee and Colonist share the Human curve and cryosleep=1.
+ const age=drawStartingHumanAge446({float:(a,b)=>random.rangeFloat(a,b),value:()=>random.value,integer:(a,b)=>random.range(a,b)},'crashlanded',5500+Math.floor(w.tick/(60*TICKS_PER_DAY)));
+ const faction=birthFactionDef370(w,()=>random.value,'random',undefined);
+ const background=drawAdmittedCoreBackground370(()=>random.value,age.biologicalTicks,backstoryFiltersFor370('SpaceRefugee',faction));
+ const name=random.randomElement(ARRIVAL_NAMES)!,profile=random.range(0,3) as 0|1|2;
+ const raidDelay=roundToInt(random.rangeInclusive(1800,2400)/250)*25;
+ const coreThreat444=finishJoinerThreat446(plan,random);
+ const q:JoinerQuest={core446:true,id:s.serial+1,offeredAt:w.tick,expiresAt:w.tick+QUEST_OFFER_TICKS,name,profile,age,background,joinDelay,raidDelay,status:'offered',coreThreat444};
+ if(s.entries.length>=QUEST_HISTORY_LIMIT){
+  const pinned=[w.raids?.active?.originQuestId,w.raids?.last?.originQuestId],old=s.entries.findIndex(q=>!pinned.includes(q.id));
+  if(old<0)return false;s.entries.splice(old,1);
+ }
+ const adapted={rng:random.int>>>0||1},relationship=chooseOfferedRelationship(relationshipOfferCandidates(w,age),adapted);
+ if(relationship)q.relationship=relationship;
+ s.serial=q.id;s.entries.push(q);s.nextCheck=w.tick+8*TICKS_PER_DAY;
+ const pursuit=describeJoinerThreat444(w,coreThreat444);
+ log(w,`${name} demande asile. La poursuite annoncée comprend ${pursuit}. Décidez dans Quêtes.`);
+ sendLetter352(w,{cls:'new-quest',title:`Demande d’asile : ${name}`,text:`${name} demande asile. Si vous l’accueillez, le groupe suivant arrivera à la colonie : ${pursuit}.`,offer:{kind:'asylum',id:q.id,expiresAt:q.expiresAt}});
+ return true;
 }
 export function enableQuests(w:World):void {
   if(!questsSupported(w))throw Error('Les offres locales demandent une colonie Atterrissage avec Cassandra.');
@@ -48,7 +92,7 @@ export function applyQuestCommand(w:World,c:QuestCommand):CommandResult {
   const s=w.quests,q=s?.entries.find(q=>q.id===c.questId);
   if(!s||!q||q.status!=='offered'||w.tick>=q.expiresAt)return {ok:false,code:'missing-target',reason:'Cette offre est déjà traitée ou expirée.'};
   if(c.accept){
-    if(!questsSupported(w)||liveCount(w)>=12||!admission(w)||!arrivalEntry(w,s.rng))return {ok:false,code:'occupied',reason:'Aucune entrée accessible ou capacité pour accueillir cette personne.'};
+    if(!questsSupported(w)||!q.core446&&liveCount(w)>=12||!admission(w)||!arrivalEntry(w,s.rng))return {ok:false,code:'occupied',reason:'Aucune entrée accessible ou capacité pour accueillir cette personne.'};
     q.status='accepted';q.acceptedAt=w.tick;
     log(w,q.coreThreat444?`Asile accepté pour ${q.name}. La recrue arrivera par la bordure, suivie par ${describeJoinerThreat444(w,q.coreThreat444)}.`
       :`Asile accepté pour ${q.name} : une personne puis un bandit au couteau arriveront au bord de la carte.`);
@@ -102,6 +146,9 @@ export function advanceQuests(w:World):void {
     if(current.raidAt!==undefined&&w.tick>=current.raidAt+60){current.status='concluded';current.endedAt=current.raidAt+60;log(w,`La quête d'asile de ${current.name} est conclue. Cette conclusion ne signifie pas que la poursuite est vaincue.`);}
   }
   if(w.tick<s.nextCheck)return;
+  // The geographic campaign's common Core quest comp owns new opportunities.
+  // Existing announcements and in-flight phases above keep their own clocks.
+  if(w.schemaVersion>=446&&w.site?.revision===3&&w.worldMaps&&w.worldSites263?.quest?.natural446){s.nextCheck=w.tick+QUEST_RETRY_TICKS;return;}
   // No speculative draws when a phase or admission blocks the next offer.
   if(s.entries.some(q=>q.status==='offered'||q.status==='accepted')||!questsSupported(w)||liveCount(w)===0||liveCount(w)>=12||!admission(w)||s.serial>=Number.MAX_SAFE_INTEGER||!Number.isSafeInteger(w.tick+8*TICKS_PER_DAY)||!arrivalEntry(w,s.rng)){
     s.nextCheck=w.tick+QUEST_RETRY_TICKS;return;

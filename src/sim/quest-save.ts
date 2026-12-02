@@ -64,7 +64,7 @@ export function validateQuests(world: World, version: number): string[] {
     const hasArrival = raw.arrivedAt !== undefined || raw.pawnId !== undefined || raw.entry !== undefined;
     const hasRaid = raw.raidAt !== undefined || raw.raidGroupId !== undefined;
     const threat=raw.coreThreat444;
-    const fields = [...base, ...(version>=444&&Object.hasOwn(raw,'coreThreat444')?['coreThreat444']:[]), ...(version>=191&&raw.background!==undefined?['background','age']:[]), ...(version>=195&&raw.relationship!==undefined?['relationship']:[]), ...(accepted ? ['acceptedAt'] : []), ...(hasArrival ? ['arrivedAt', 'pawnId', 'entry'] : []),
+    const fields = [...base, ...(version>=446&&Object.hasOwn(raw,'core446')?['core446']:[]), ...(version>=444&&Object.hasOwn(raw,'coreThreat444')?['coreThreat444']:[]), ...(version>=191&&raw.background!==undefined?['background','age']:[]), ...(version>=195&&raw.relationship!==undefined?['relationship']:[]), ...(accepted ? ['acceptedAt'] : []), ...(hasArrival ? ['arrivedAt', 'pawnId', 'entry'] : []),
       ...(hasRaid ? ['raidAt', 'raidGroupId'] : []), ...(terminal ? ['endedAt'] : [])];
     if(Object.hasOwn(raw,'coreThreat444')){
       const family=object(threat)&&integer(threat.factionId,1)?joinerThreatFaction444(world,threat.factionId):undefined;
@@ -77,7 +77,7 @@ export function validateQuests(world: World, version: number): string[] {
         continue;
       }
     }
-    if (!exact(raw, fields) || !validOfferedBackground(raw,version) || !validAnnouncedRelationshipShape(raw,world,version) || !integer(raw.offeredAt, state.adoptedAt, world.tick)
+    if (Object.hasOwn(raw,'core446')&&(version<446||raw.core446!==true||!threat)||!exact(raw, fields) || !validOfferedBackground(raw,version) || !validAnnouncedRelationshipShape(raw,world,version) || !integer(raw.offeredAt, state.adoptedAt, world.tick)
       || raw.expiresAt !== Number(raw.offeredAt) + QUEST_OFFER_TICKS || !integer(raw.expiresAt, 0)
       || typeof raw.name !== 'string' || !raw.name.trim() || raw.name.length > 48
       || !integer(raw.profile, 0, 2) || !integer(raw.joinDelay, 60, 120)
