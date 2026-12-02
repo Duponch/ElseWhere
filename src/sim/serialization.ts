@@ -342,6 +342,7 @@ import {validNullActivePod424} from './active-drop-pod-424.ts';
 import {validFoamTurret406} from './foam-turret-406.ts';
 import {validMortar404} from './mortar-404.ts';
 import { SCHEMA_VERSION, TICKS_PER_DAY } from './types.ts';
+import {divisibleStorageStack431} from './storage-haul-431.ts';
 import { validateScoutRegistry } from './caravan-save.ts';
 import { scoutRegistryView,scoutOnMapId } from './caravan-trip.ts';
 import { adultAgeTicks } from './animal-life.ts';
@@ -987,7 +988,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
           || (pile.owner.type === 'ground' && cellKey(pile.owner) === cellKey(haul.destination))) errors.push('Invalid clearing destination reservation.');
       } else {
         const zone = haul.destination.type==='stockpile'?storageCellById(world,haul.destination.stockpileId):undefined;
-        if (!zone || !pile || !storageCellAccepts(world,zone,pile) || (version>=6 ? storageCapacity(world,zone,pile,pawn.id)<haul.quantity : groundQuantity(world, zone) + reservedDestination(world, haul.destination) > zone.capacity)) errors.push('Invalid storage capacity reservation.');
+        if (!zone || !pile || !storageCellAccepts(world,zone,pile) || (version>=431&&haul.partialStorage431 ? !divisibleStorageStack431(pile) : version>=6 ? storageCapacity(world,zone,pile,pawn.id)<haul.quantity : groundQuantity(world, zone) + reservedDestination(world, haul.destination) > zone.capacity)) errors.push('Invalid storage capacity reservation.');
         if (zone && pile?.owner.type === 'ground' && cellKey(zone) === cellKey(pile.owner)) errors.push('Haul source is its own destination.');
       }
     }
@@ -2136,6 +2137,7 @@ function deserializeCampaignObserved(serialized: string): CampaignState {
   if(record(input)&&input.schemaVersion===427){const old=(migrationStep(chain,427)?validateCampaignSchema(input,427):[]);if(old.length)throw new Error('Invalid version427 save: '+old.join(' '));input.schemaVersion=428;}
   if(record(input)&&input.schemaVersion===428){const old=(migrationStep(chain,428)?validateCampaignSchema(input,428):[]);if(old.length)throw new Error('Invalid version428 save: '+old.join(' '));input.schemaVersion=429;}
   if(record(input)&&input.schemaVersion===429){const old=(migrationStep(chain,429)?validateCampaignSchema(input,429):[]);if(old.length)throw new Error('Invalid version429 save: '+old.join(' '));input.schemaVersion=430;}
+  if(record(input)&&input.schemaVersion===430){const old=(migrationStep(chain,430)?validateCampaignSchema(input,430):[]);if(old.length)throw new Error('Invalid version430 save: '+old.join(' '));input.schemaVersion=431;}
   const errors = validateWorld(input); if (errors.length) throw new Error(`Invalid save: ${errors.join(' ')}`);
   const world = input as World;
   const resources=hasLoadedRoot(world)?world.resources:undefined;

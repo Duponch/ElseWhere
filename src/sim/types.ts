@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 430 as const;
+export const SCHEMA_VERSION = 431 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -37,6 +37,8 @@ export interface StockpileCell extends Cell, StorageConditions { /** Logical zon
 export interface GrowingZone { basinId?:number; id: number; cells: number[]; plant: import('./forestry-content-291.ts').GrowingPlant291; allowSow: boolean; allowCut: boolean }
 export type HaulDestination = {type:'transport-pod410';structureId:number;loadSourceId:number} | {type:'fermenting-barrel';structureId:number} | {type:'hopper';structureId:number} | { type:'turret';structureId:number;forced?:true } | { type: 'fuel'; structureId: number; forced?: boolean; forCooking?: boolean;forCrafting?:true } | { type: 'stockpile'; stockpileId: number; forHunting?: true } | { type: 'job'; jobId: number; forConstruction?: boolean } | ({ type: 'aside'; growingZoneId?: number; sowCell?: Cell; constructionId?: number; forConstruction?: boolean } & Cell);
 export interface HaulTask {
+  /** Continue a real storage delivery whose first stop can absorb only part. */
+  partialStorage431?:true;
   haulOpportunity379?:{quantity:number};
   constructionBatch379?:import('./construction-batch-379.ts').ConstructionBatch379;
   /** A whole furniture identity, never a divisible material pile. */

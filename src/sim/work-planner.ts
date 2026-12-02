@@ -50,6 +50,7 @@ import { deconstructionAvailable } from './deconstruction-rules.ts';
 import { startWallDoorWork296 } from './wall-door-state-296.ts';
 import { validSowingClearance } from './sowing-clearance.ts';
 import { sowingJobAllowed,startHarvestBatch429 } from './farming.ts';
+import {divisibleStorageStack431} from './storage-haul-431.ts';
 import {addHarvestJobQueueCells429} from './harvest-queue-429.ts';
 import { constructionCandidates } from './construction-planner.ts';
 import { haulReservations } from './haul-reservations.ts';
@@ -137,6 +138,10 @@ export function destinationValid(world: World, pawn: Pawn): boolean {
   if(task.whole)return furnitureHaulValid(world,task,pawn.id);
   const pile = world.piles.find(item => item.id === (task.phase === 'pickup' ? task.sourcePileId : task.carryPileId));
   const destination=task.destination;
+  if(task.partialStorage431&&destination.type==='stockpile'){
+    const zone=storageCellById(world,destination.stockpileId);
+    return !!pile&&!!zone&&divisibleStorageStack431(pile)&&storageCellAccepts(world,zone,pile);
+  }
   if(destination.type==='aside'&&destination.constructionId!==undefined&&!world.jobs.some(j=>j.id===destination.constructionId))return false;
   return !!pile && destinationCapacity(world, task.destination, pile.kind, pawn.id, pile) >= task.quantity;
 }

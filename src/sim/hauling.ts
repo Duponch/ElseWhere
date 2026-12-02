@@ -16,12 +16,13 @@ import { copyPileCondition } from './pile-condition.ts';
 import {turretReserveQ406,turretRefillQ406} from './autocannon-406.ts';
 import { refuelable, fuelFillPerItem, fuelLimit, REFUEL_WORK_TICKS } from './fuel.ts';
 import { reloadableTurret,turretReloadPawnReason,TURRET_RELOAD_WORK_TICKS } from './mini-turret-reload.ts';
-import { destinationCell, destinationValid } from './work-planner.ts';
+import { destinationCapacity, destinationCell, destinationValid } from './work-planner.ts';
+import {nextStorageHaulStop431} from './storage-haul-431.ts';
 import { releaseWork } from './work-release.ts';
 import { footprintCells } from './definitions.ts';
 import { adjacent, workNeighbours } from './pathfinding.ts';
 import { woodWallTouch301 } from './wall-frame-kind-301.ts';
-import { transferPile,reservedSource } from './materials.ts';
+import { depositMaterialPart,transferPile,reservedSource } from './materials.ts';
 import {carryStackLimit379} from './carry-quantity-379.ts';
 import {planConstructionPlantRetirement,commitConstructionPlantRetirement} from './plant-retirement.ts';
 import { haulingWork } from './work-types.ts';
@@ -69,6 +70,17 @@ export function processHaul(world: World, pawn: Pawn, move: (target: Cell, allow
   const touch = task.destination.type === 'job' && woodWallTouch301(world, target as Job);
   const atTarget = task.destination.type === 'job' ? footprintCells(target as Job).some(cell => touch ? workNeighbours(cell, undefined, true).some(next => sameCell(next, pawn)) : adjacent(pawn, cell)) && !footprintCells(target as Job).some(cell => sameCell(pawn, cell)) : task.destination.type==='fuel'?footprintCells(target as Job).some(cell=>nearby(pawn,cell)):nearby(pawn, target);
   if (!atTarget) { move(target, task.destination.type !== 'job'); return; }
+  if(task.partialStorage431&&task.destination.type==='stockpile'){
+    const available=destinationCapacity(world,task.destination,carry.kind,pawn.id,carry);
+    if(available<carry.quantity){
+      if(available>0&&!depositMaterialPart(world,carry,target,available,pawn.id)){releaseWork(world,pawn);return;}
+      task.quantity=carry.quantity;
+      const next=nextStorageHaulStop431(world,pawn,carry,task.destination.stockpileId);
+      if(!next){releaseWork(world,pawn);return;}
+      task.destination=next;if(next.type!=='stockpile')delete task.partialStorage431;
+      pawn.path=[];pawn.state='moving';pawn.planCooldown=0;return;
+    }
+  }
   if(task.destination.type==='job'&&!constructionSiteFree(world,target as Job,pawn.id)){releaseWork(world,pawn);return;}
   if(task.destination.type==='job'&&(target as Job).kind!=='fix-breakdown'&&(target as Job).kind!=='lay-floor'){
     // transferPile to this live job cannot fail after these exact source/owner

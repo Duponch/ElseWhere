@@ -1,3 +1,4 @@
+import {smeltOrDestroyTotal433} from '../../sim/smelt-or-destroy-content-433.ts';
 /** Resume only jobs whose actual actor, target and present stage can be
  * expressed by the simulation. Core does not save the complete path; the
  * local motor will find its next route from the already imported cell. */
@@ -42,6 +43,7 @@ import {blockedCells,reachableCells,routeToJob} from '../../sim/pathfinding.ts';
 import {allowedAreaAllows} from '../../sim/allowed-area-state.ts';
 import {carryStackLimit379} from '../../sim/carry-quantity-379.ts';
 import {validHaulOpportunity379} from '../../sim/haul-opportunity-379.ts';
+import {divisibleStorageStack431,PARTIAL_STORAGE_HAUL_VERSION} from '../../sim/storage-haul-431.ts';
 import {bindImportedRescue418} from './import-rescue-418.ts';
 import type {MaterialPile} from '../../sim/types.ts';
 
@@ -91,7 +93,7 @@ function haul(j:JobContext):Outcome {
  const duplicate=!held&&p.interruptedCargo&&def==='HaulToCell'&&text(job,'haulOpportunisticDuplicates')==='True'?
   w.piles.find(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id&&i.item===pile.item):undefined;
  if(!held&&p.interruptedCargo&&!duplicate)return reject('Un autre objet est réellement porté.');
- let destination:HaulDestination|undefined,capacity=0,replacement=false;
+ let destination:HaulDestination|undefined,capacity=0,replacement=false,partial=false;
  if(def==='Refuel'){
   // Core Refuel has the building in A and the fuel in B; its dispatch below
   // normalizes them to the same real references used by this function.
@@ -116,7 +118,8 @@ function haul(j:JobContext):Outcome {
     destination={type:'stockpile',stockpileId:zone.id};capacity=storageCapacity(w,zone,pile,p.id);
    }
   }
-  if(held&&(!destination||capacity<pile.quantity)){
+  partial=held&&destination?.type==='stockpile'&&w.schemaVersion>=PARTIAL_STORAGE_HAUL_VERSION&&capacity>0&&capacity<pile.quantity&&divisibleStorageStack431(pile);
+  if(held&&!partial&&(!destination||capacity<pile.quantity)){
    destination=replacementHaulDestination(ctx,p,pile);
    if(!destination)return reject('Aucun dépôt accessible ne peut recevoir la cargaison réelle.');
    capacity=pile.quantity;replacement=true;
@@ -136,10 +139,11 @@ function haul(j:JobContext):Outcome {
   return result.ok?accept('Reprise de la seconde collecte avec sa pile déjà portée, sa réservation et son dépôt.'):result;
  }
  const quantity=held?available:Math.min(available,capacity,requested!);
- if(!Number.isSafeInteger(quantity)||quantity<=0||capacity<quantity)return reject('La réservation exacte excède la capacité disponible.');
- p.haul={sourcePileId:pile.id,quantity,phase:held?'deliver':'pickup',destination,carryPileId:held?pile.id:null};
+ if(!Number.isSafeInteger(quantity)||quantity<=0||(!partial&&capacity<quantity))return reject('La réservation exacte excède la capacité disponible.');
+ p.haul={sourcePileId:pile.id,quantity,phase:held?'deliver':'pickup',destination,carryPileId:held?pile.id:null,...partial?{partialStorage431:true}:{}};
  if(held)delete p.interruptedCargo;
  if(forced)p.orders.active='haul';moving(p);
+ if(partial)return accept('La case Core reçoit sa part disponible avant la recherche d’un dépôt pour le reliquat.');
  if(replacement)return accept('Cargaison réelle conservée. Dépôt de remplacement choisi parmi les stockages accessibles ou les cases de dégagement.');
  return accept(requested!==quantity?`Quantité réelle ${quantity}; quota Core ${requested??'absent'} (la suite opportuniste est recalculée).`:undefined);
 }

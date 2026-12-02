@@ -73,6 +73,13 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<431){
+    const haul=o.haul as {partialStorage431?:true}|undefined;
+    if(haul?.partialStorage431&&version>=44){
+      o.haul=null;o.interruptedCargo=true;o.state='idle';o.path=[];o.planCooldown=0;
+      const orders=o.orders as {active?:unknown}|undefined;if(orders?.active==='haul')orders.active=null;
+    }
+  }
   if(version<421){
     const futureOrbital=(item:unknown)=>item==='orbital-power-beam-targeter'||item==='orbital-bombardment-targeter'||item==='tornado-generator';
     const diseases=o.immuneDiseases as Record<string,unknown>|undefined;

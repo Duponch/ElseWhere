@@ -1,4 +1,5 @@
 import {mirroredHumanPetMotion415} from './animal-rescue-ledger-415.ts';
+import {validPartialStorageHaulShape431} from './storage-haul-431.ts';
 import {aimingFactorOf361} from './shooting-traits-361.ts';
 import {validPawnIdentity378} from './pawn-identity-state-378.ts';
 import {validOrderedQueuePawn378} from './ordered-queue-378.ts';
@@ -258,6 +259,7 @@ function pawnRecordShape(item:Record<string,unknown>,world:PawnRecordContext,ver
     }
   } else if (item.comfort !== undefined || item.memories !== undefined || (record(item.need) && item.need.dining !== undefined)) errors.push('Legacy save contains version 4 fields.');
   if (haul !== null) {
+    if(record(haul)&&!validPartialStorageHaulShape431(haul,version))errors.push('Invalid or future partial storage delivery.');
     if(record(haul)&&!validConstructionBatchShape379(haul,version))errors.push('Invalid or future construction batch shape.');
     if(record(haul)&&!validHaulOpportunityShape379(haul,version))errors.push('Invalid or future opportunistic hauling shape.');
     if(record(haul)&&record(haul.destination)&&haul.destination.forHunting!==undefined&&!(version>=79&&haul.destination.type==='stockpile'&&haul.destination.forHunting===true))errors.push('Invalid hunting haul provenance.');

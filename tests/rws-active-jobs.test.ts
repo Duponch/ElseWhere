@@ -15,6 +15,8 @@ import {addMaterial} from '../src/sim/materials.ts';
 import {cookingSpot,newCookingBill,ingredientPlaceFree,ingredientWithinReach} from '../src/sim/cooking-bills.ts';
 import {productionWorkTotal} from '../src/sim/production-recipes.ts';
 import {groundCapacity} from '../src/sim/ground-placement.ts';
+import {processHaul} from '../src/sim/hauling.ts';
+import {PARTIAL_STORAGE_HAUL_VERSION} from '../src/sim/storage-haul-431.ts';
 import {footprintCells} from '../src/sim/definitions.ts';
 import type {Cell,MaterialPile,Pawn,Resource,Structure} from '../src/sim/types.ts';
 import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
@@ -60,6 +62,30 @@ it('restores actual haul pickup reservation and carried delivery, not the fictiv
  expect(b!.haul).toMatchObject({sourcePileId:bPile.id,quantity:24,phase:'deliver',carryPileId:bPile.id});expect(b!.interruptedCargo).toBeUndefined();
  expect(a!.path).toEqual([]);expect(b!.path).toEqual([]);check(ctx);
  stepWorld(w,60);expect(validateWorld(w)).toEqual([]);
+});
+
+it('retains the claimed storage stop, deposits what fits and continues with the same carried stack',()=>{
+ const ctx=context(),w=ctx.w,p=w.pawns[0]!,first={x:18,z:15},next={x:18,z:17};
+ p.priorities.haul=1;Object.assign(p,first);
+ for(const cell of [first,next])expect(applyCommand(w,{type:'area',action:'stockpile',from:cell,to:cell}).ok).toBe(true);
+ const firstSlot=w.stockpiles.find(cell=>cell.x===first.x&&cell.z===first.z)!,nextSlot=w.stockpiles.find(cell=>cell.x===next.x&&cell.z===next.z)!;
+ for(const cell of [firstSlot,nextSlot]){cell.filters.food=true;cell.items=undefined;cell.capacity=200;}
+ const existing=pile(ctx,'HayThere',195,{type:'ground',...first});
+ const held=pile(ctx,'HayHeld',35,{type:'pawn',pawnId:p.id});p.interruptedCargo=true;
+ sourceJob(ctx,p,`<def>HaulToCell</def><targetA>Thing_HayHeld</targetA><targetB>${raw(ctx,first)}</targetB><count>39</count><haulMode>ToCellStorage</haulMode>`,'<curToilIndex>9</curToilIndex>');
+ importActiveJobs(ctx);
+ expect(p.haul).toMatchObject({partialStorage431:true,phase:'deliver',carryPileId:held.id,quantity:35,destination:{stockpileId:firstSlot!.id}});
+ const saved=serializeWorld(w);expect(serializeWorld(deserializeWorld(saved))).toBe(saved);
+ const historical=asOldSchema(saved,PARTIAL_STORAGE_HAUL_VERSION-1);
+ expect(deserializeWorld(historical).pawns[0]!.interruptedCargo).toBe(true);
+ const forged=JSON.parse(historical);forged.pawns[0].haul=p.haul;delete forged.pawns[0].interruptedCargo;
+ expect(()=>deserializeWorld(JSON.stringify(forged))).toThrow(/future partial storage delivery/);
+ processHaul(w,p,()=>{throw Error('At the first stop');},()=>{});
+ expect(existing.quantity).toBe(200);expect(held.quantity).toBe(30);
+ expect(p.haul).toMatchObject({partialStorage431:true,carryPileId:held.id,quantity:30,destination:{stockpileId:nextSlot!.id}});
+ const intermediate=serializeWorld(w);expect(serializeWorld(deserializeWorld(intermediate))).toBe(intermediate);
+ Object.assign(p,next);processHaul(w,p,()=>{throw Error('At the next stop');},()=>{});
+ expect(p.haul).toBeNull();expect(held.owner).toEqual({type:'ground',...next});expect(validateWorld(w)).toEqual([]);
 });
 
 it('keeps actual research station and elapsed work interval without fabricating global progress',()=>{
