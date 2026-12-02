@@ -37,11 +37,11 @@ test('visitors now carry every represented clothing family and stuff, with the s
   expect(VISITOR_CLOTHING_POOL[15]!.item).toBe('cloth-shirt');
   const items=new Set<string>();
   for(let n=1;n<=3000;n++){
-    const seed=Math.imul(n,1013904223)>>>0,now=generateVisitorStock(seed,100,101,700),old=generateVisitorStock(seed,100,101,700,313);
+    const seed=Math.imul(n,1013904223)>>>0,now=generateVisitorStock(seed,100,101,700,314),old=generateVisitorStock(seed,100,101,700,313);
     // Identical random consumption: the same final state and every older pile kept.
     expect(now.rng).toBe(old.rng);
     for(const p of old.piles)expect(now.piles).toContainEqual(expect.objectContaining({item:p.item,quantity:p.quantity}));
-    for(const p of now.piles)if(p.kind==='apparel'){items.add(p.item);expect(tradeRefusal(p,'buy',700)).toBeUndefined();expect(p.apparel!.material).toBe(APPAREL[p.item as keyof typeof APPAREL].material);}
+    for(const p of now.piles)if(p.kind==='apparel'){items.add(p.item);expect(tradeRefusal(p,'buy',700,undefined,'visitor',314)).toBeUndefined();expect(p.apparel!.material).toBe(APPAREL[p.item as keyof typeof APPAREL].material);}
   }
   expect([...items].some(i=>i.endsWith('-tuque'))).toBe(true);expect([...items].some(i=>i.endsWith('-jacket'))).toBe(true);
   expect([...items].some(i=>i.endsWith('-pants'))).toBe(true);expect([...items].some(i=>i.startsWith('wolf-leather-')||i.startsWith('light-leather-'))).toBe(true);

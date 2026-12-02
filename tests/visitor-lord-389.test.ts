@@ -10,6 +10,7 @@ import {notifyVisitorHarm384} from '../src/sim/visitor-hostility-384';
 import {controlledInjury} from './scenarios/health';
 import {deconstructionCamp} from './scenarios/deconstruction';
 import {visitorTradeFixture} from './scenarios/visitors';
+import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema';
 import type {World} from '../src/sim/types';
 
 function until(w:World,condition:()=>boolean,maximum=500):void {
@@ -133,9 +134,8 @@ test('without a local target, a defense review leaves the departure route availa
 
 test('migration keeps the exact previous visit and rejects future lord duties on a 388 save',()=>{
   const {world:w}=visitorTradeFixture(),serialized=serializeWorld(w);
-  const old=JSON.parse(serialized);
-  old.schemaVersion=388;
-  expect(serializeWorld(deserializeWorld(JSON.stringify(old)))).toBe(serialized);
+  const legacy=asOldSchema(serialized,388),old=JSON.parse(legacy);
+  expect(deserializeWorld(legacy)).toEqual(numberOnlyWorld(old));
   old.visitors.groups[0].lord389={};
   expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/Invalid version388/);
 });
