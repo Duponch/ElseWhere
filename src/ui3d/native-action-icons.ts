@@ -12,7 +12,7 @@ const families:Readonly<Record<string,NativeActionIconKind>>={
   structure:'wall',floors:'floor',furniture:'chair',temperature:'thermometer',recreation:'horseshoe',production:'workbench',power:'power',ship:'rocket',
   allow:'check',forbid:'cancel',strip:'shirt',plan:'plan','remove-plan':'plan-remove',
   'fill-in':'mine','open-container':'casket','eject-fuel':'drop',select:'information',mine:'mine','mine-vein':'mine','haul-chunks':'haul',haul:'haul',chop:'axe',harvest:'harvest',cut:'scissors',uninstall:'uninstall',deconstruct:'deconstruct',cancel:'cancel',
-  wall:'wall',door:'door',autodoor:'door','mini-turret':'gun',sandbags:'wall',barricade:'wall',fence:'fence','fence-gate':'fence','pen-marker':'flag','spike-trap':'sword','ied-high-explosive':'gun','ied-incendiary':'flame','firefoam-popper':'foam',
+  wall:'wall',door:'door',autodoor:'door','animal-flap':'door','mini-turret':'gun',sandbags:'wall',barricade:'wall',fence:'fence','fence-gate':'fence','pen-marker':'flag','spike-trap':'sword','ied-high-explosive':'gun','ied-incendiary':'flame','firefoam-popper':'foam',
   'build-bridge':'bridge','remove-bridge':'bridge-remove','smooth-floor':'floor','smooth-wall':'wall','smooth-surface':'floor','remove-floor':'floor-remove','wood-planks':'floor',
   'animal-sleeping-box':'animal-bed','animal-bed':'animal-bed','animal-sleeping-spot':'animal-bed','sleeping-spot':'bed',bedroll:'bed',bed:'bed','double-bed':'bed','hospital-bed':'medical-bed','vitals-monitor':'cross',
   table:'table','table-square':'table','table-long':'table','table-large':'table','double-bedroll':'bed','double-sleeping-spot':'bed','wall-lamp':'lamp','dining-chair':'chair',armchair:'chair',couch:'chair','end-table':'table',dresser:'shelf',shelf:'shelf','small-shelf':'shelf',bookcase:'shelf','small-bookcase':'shelf','egg-box':'shelf',stool:'chair',grave:'grave','flower-pot':'growing',
@@ -29,6 +29,12 @@ const families:Readonly<Record<string,NativeActionIconKind>>={
   electricity:'power',
   ieds:'gun','tree-sowing':'faune',firefoam:'foam','ship-cryptosleep':'casket','ship-basics':'rocket',prosthetics:'limb',bionics:'limb',cryptosleep:'casket','long-blades':'sword',brewing:'barrel','geothermal-power':'power','biofuel-refining':'drop','nutrient-paste':'pot','deep-drilling':'drill','sterile-materials':'floor','drug-production':'recherches','penoxycyline-production':'recherches','medicine-production':'cross',hydroponics:'growing','gun-turrets':'gun','complex-furniture':'chair',stonecutting:'mine',smithing:'anvil',machining:'workbench',gunsmithing:'gun','complex-clothing':'shirt',pemmican:'food','packaged-survival-meals':'food',autodoors:'door','plate-armor':'shield','flak-armor':'shield',batteries:'battery','solar-power':'solar','air-conditioning':'thermometer',microelectronics:'chip',fabrication:'workbench','advanced-fabrication':'chip','recon-armor':'shield','marine-armor':'shield',
   'cryptosleep-casket':'casket',
+  // Schemas 421–446: turrets, spots, pods, scanner and the last explosive traps.
+  'rocket-swarm-turret':'gun','uranium-slug-turret':'gun','autocannon-turret':'gun','foam-turret':'foam',mortar:'gun','long-range-scanner':'radar',
+  'marriage-spot':'flag','party-spot':'flag','caravan-packing-spot':'flag','pod-launcher':'rocket','transport-pod':'rocket',
+  'ied-emp':'gun','ied-smoke':'gun','ied-firefoam':'foam','ied-antigrain':'gun',
+  'advanced-lights':'lamp','psychite-refining':'recherches','go-juice-production':'recherches','psychoid-brewing':'barrel','wake-up-production':'recherches',
+  'transport-pods':'rocket',mortars:'gun','charged-shot':'gun','multibarrel-weapons':'gun',cocoa:'growing','smokepop-belt':'shield','shield-belts':'shield',
   settings:'travail',options:'travail',save:'save',load:'load',export:'export',resume:'play',start:'play',pause:'pause',close:'cancel',back:'back',copy:'copy',paste:'paste',delete:'cancel',remove:'cancel',plus:'plus',minus:'minus',check:'check',information:'information',info:'information',
   'rotate-left':'rotate-left','rotate-right':'rotate-right','clear-orders':'cancel','manage-work':'travail','toggle-draft':'shield',mobilize:'shield','target-shot':'ordres','target-melee':'sword','fire-at-will':'gun',
 };
