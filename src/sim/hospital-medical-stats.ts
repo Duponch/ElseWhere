@@ -9,7 +9,7 @@ import {televisionBedRest446} from './television-bed-state-446.ts';
 /** Current physical service only. A reservation, journey or carried body is
  * not a bed use. Callers already resolving the carrier can supply that result. */
 export function currentMedicalBed(world:World,pawn:Pawn,carried=!!carrierOf(world,pawn.id)):Structure|undefined {
-  const viewing=world.schemaVersion>=446?televisionBedRest446(pawn):undefined;
+  const viewing=pawn.state==='recreating'&&world.schemaVersion>=446?televisionBedRest446(pawn):undefined;
   const need=pawn.need?.kind==='sleep'&&pawn.need.phase==='sleep'?pawn.need:viewing;
   if(carried||pawn.state==='dead'||pawn.health?.death||pawn.moveCooldown!==0||pawn.motion&&pawn.motion.end>world.tick||
     !viewing&&!['sleeping','resting','downed'].includes(pawn.state)||!need||need.bedId===null)return;

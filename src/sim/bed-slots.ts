@@ -49,8 +49,10 @@ function firstBedSlotClaimant(world:World,bed:Structure,slot:BedSlot,exceptPawnI
     if(pawn.id!==exceptPawnId&&pawn.state!=='dead'){
       if(!bed.medical&&pawnBedSlot(pawn,bed)===slot)return pawn.id;
       if(pawn.need?.kind==='sleep'&&pawn.need.bedId===bed.id&&same(pawn.need.target,head))return pawn.id;
-      const viewing=pawn.recreation?.task;
-      if(world.schemaVersion>=446&&viewing?.activity==='watch-television'&&viewing.televisionBedId446===bed.id&&same(viewing.target,head))return pawn.id;
+      if(world.schemaVersion>=446&&(pawn.state==='recreating'||pawn.state==='moving')){
+        const viewing=pawn.recreation?.task;
+        if(viewing?.activity==='watch-television'&&viewing.televisionBedId446===bed.id&&same(viewing.target,head))return pawn.id;
+      }
     }
     const rescue=pawn.rescue;
     if(rescue&&rescue.patientId!==exceptPawnId&&rescue.bedId===bed.id&&(isDoubleBedKind(bed.kind)?rescue.bedSlot===slot:slot===0))return rescue.patientId;
