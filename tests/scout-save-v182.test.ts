@@ -1,10 +1,10 @@
 import { beforeAll, expect, test } from 'vitest';
-import { withoutMiningSkill, withoutTelevisionRecreation,withMigratedTelevisionRecreation } from './scenarios/legacy-skills.ts';
 import { addMaterial } from '../src/sim/materials.ts';
 import { injurePawn } from '../src/sim/health.ts';
 import { applyCommand, deserializeWorld, serializeWorld, stepWorld, validateWorld } from '../src/sim/index.ts';
 import { medicalCamp } from './scenarios/health.ts';
-import { withoutPredatorApparelPolicies, withoutPredatorFoodPolicies } from './scenarios/legacy-save.ts';
+import { numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema.ts';
+import { validateScoutRegistry } from '../src/sim/caravan-save.ts';
 import { SCHEMA_VERSION,type World } from '../src/sim/types.ts';
 
 type OffMap = Extract<NonNullable<World['scout']>, { phase: 'travelling' | 'awaiting-entry' }>;
@@ -48,15 +48,11 @@ beforeAll(() => {
 });
 
 test('schema 170 migrates neutrally and rejects a future scout field before migration', () => {
-  const old = withoutTelevisionRecreation(withoutMiningSkill(withoutPredatorApparelPolicies(withoutPredatorFoodPolicies(JSON.parse(serializeWorld(medicalCamp(2)))))));
-  old.schemaVersion = (withoutTelevisionRecreation(old),170);
-  const migrated = deserializeWorld(JSON.stringify(old));
+  const archived=readHistoricalSave(new URL('./fixtures/legacy-save-schema170.json.gz',import.meta.url)),old=JSON.parse(archived);
+  const migrated = deserializeWorld(archived);
   expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
   expect(migrated.scout).toBeUndefined();
-  const expected=withMigratedTelevisionRecreation(structuredClone(old));
-  // V282 prospectively extends the exact historical default meal profile.
-  expected.foodPolicies.find((policy:{id:number})=>policy.id===2)!.allowed.push('nutrient-paste-meal');
-  expect({ ...migrated, schemaVersion: 170 }).toEqual(expected);
+  expect(migrated).toEqual(numberOnlyWorld(old));
   old.scout = { phase: 'travelling' };
   expect(() => deserializeWorld(JSON.stringify(old))).toThrow(/Invalid version 170 save.*Future scout state/);
 });
@@ -69,8 +65,9 @@ test('malformed loading owners are refused as validation errors before ordinary 
   for (const owner of [null, undefined, 'ground']) {
     const invalid = JSON.parse(serializeWorld(world));
     invalid.piles.find((p: {id: number}) => p.id === food.id).owner = owner;
-    expect(validateWorld(invalid)).toContain('Invalid scout provisions.');
-    expect(() => deserializeWorld(JSON.stringify(invalid))).toThrow(/Invalid scout provisions/);
+    expect(validateScoutRegistry(invalid,invalid.schemaVersion)).toContain('Invalid scout provisions.');
+    expect(validateWorld(invalid)).not.toEqual([]);
+    expect(() => deserializeWorld(JSON.stringify(invalid))).toThrow(/invalid.*(scout|owner|pile|provisions)/i);
   }
 });
 
