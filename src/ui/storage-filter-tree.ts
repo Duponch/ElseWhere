@@ -31,14 +31,15 @@ export const STORAGE_FILTER_TREE:readonly StorageFilterNode[]=[
       ]),
     ]),
     branch('animal-food','Fourrage',leaves(id=>id==='hay'||id==='kibble')),
+    ...leaves(id=>id==='chocolate'),
   ]),
   branch('manufactured','Produits manufacturés',[
     branch('medicines','Médicaments',kind('medicine')),
-    branch('drugs','Drogues',kind('drug')),
+    branch('drugs','Drogues',leaves((id,k)=>k==='drug'||id==='healer-mech-serum'||id==='resurrector-mech-serum')),
     branch('mortar-shells','Obus de mortier',kind('shell')),
     branch('prostheses','Prothèses',kind('prosthesis')),
     branch('brewing-products','Brassage',leaves(id=>id==='wort'||id==='beer')),
-    branch('brewing-plants','Matières végétales',leaves(id=>id==='hops'||id==='dye')),
+    branch('brewing-plants','Matières végétales',leaves(id=>id==='hops'||id==='dye'||id==='psychoid-leaves'||id==='smokeleaf-leaves')),
     branch('textiles','Textiles',[
       branch('leathers','Cuirs',leaves((id,k)=>k==='textile'&&id!=='cloth'&&!id.endsWith('-wool')&&id!=='devilstrand'&&id!=='synthread'&&id!=='hyperweave')),
       branch('wools','Laines',leaves(id=>id.endsWith('-wool'))),
@@ -52,7 +53,11 @@ export const STORAGE_FILTER_TREE:readonly StorageFilterNode[]=[
     ...leaves((_id,k)=>['jade','steel','gold','uranium','plasteel','silver','wood'].includes(k)),
   ]),
   branch('plants','Plantes déracinées',kind('plant')),
-  branch('objects','Objets',[branch('unfinished','Inachevé',kind('unfinished')),branch('books','Livres',kind('book')),...kind('ai-core')]),
+  branch('objects','Objets',[
+    branch('unfinished','Inachevé',kind('unfinished')),branch('books','Livres',kind('book')),
+    branch('artifacts','Artefacts',leaves(id=>id==='psychic-animal-pulser'||id==='psychic-soothe-pulser')),
+    ...leaves((id,k)=>k==='ai-core'||k==='neurotrainer'||id==='skull'||id==='techprof-subpersona-core'),
+  ]),
   branch('weapons','Armes',[
     branch('ranged','Armes à distance',leaves((id,k)=>k==='weapon'&&isRangedWeaponItem(id))),
     branch('melee','Armes de mêlée',leaves((id,k)=>k==='weapon'&&!isRangedWeaponItem(id))),

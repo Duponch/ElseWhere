@@ -44,7 +44,11 @@ test('complete kinds stay category-only, a partial kind whitelists every selecte
   const partial=storageTreePermissions(selected);
   expect(storageTreeSelection(partial.filters,partial.items)).toEqual(selected);
   expect(selected.has('hops')).toBe(false);expect(partial.items).toBeDefined();
-  selected.add('hops');
+  expect(selected.has('chocolate')).toBe(true);
+  for(const item of ['hops','smokeleaf-leaves','psychoid-leaves'] as const){
+    expect(selected.has(item)).toBe(false);
+    selected.add(item);
+  }
   expect(storageTreePermissions(selected).items).toBeUndefined();
 });
 test('Core raw foods and the persona core remain individually searchable and survive policy roundtrip',()=>{
