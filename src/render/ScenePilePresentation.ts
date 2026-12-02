@@ -22,6 +22,12 @@ interface PileRecord {readonly id:number;source:number;pile:MaterialPile;input:I
 interface Bundle {readonly id:number;readonly source:number;readonly chunk:string;readonly value:PileBundle;readonly signature:string}
 interface Chunk {readonly id:number;readonly signature:string;readonly bundles:readonly PileBundle[];readonly source:number}
 export interface ScenePileChunks {readonly activeKeys:ReadonlySet<string>;readonly emptiedKeys:readonly string[];readonly changedChunks:readonly {key:string;signature:string;bundles:readonly PileBundle[]}[]}
+const ownedPlacementParts=new WeakSet<Placement>();
+/** Parts produced and frozen by this projection can be retained as exact
+ * previous slot values. Mutable placement callers still need a snapshot. */
+export function readOwnedPilePlacement(part:Placement):Placement|undefined {
+ return ownedPlacementParts.has(part)?part:undefined;
+}
 
 /** Capture once with the owned bundle. Reassembling a changed chunk can then
  * reuse the exact text for all of its unchanged neighbours, in source order. */
@@ -280,7 +286,12 @@ export class ScenePilePresentation {
   for(let i=0;i<chunk.bundles.length;i++){
    const bundle=chunk.bundles[i]!;
    let parts=this.partCache.get(bundle);
-   if(!parts){parts=Object.freeze(pileParts([bundle]).map(part=>Object.freeze(part)));this.partCache.set(bundle,parts);}
+   if(!parts){
+    parts=Object.freeze(pileParts([bundle]).map(part=>{
+     Object.freeze(part);ownedPlacementParts.add(part);return part;
+    }));
+    this.partCache.set(bundle,parts);
+   }
    visit(parts);
   }
  }

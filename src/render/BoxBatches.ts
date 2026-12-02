@@ -7,7 +7,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, float, texture, uv } from 'three/tsl';
 import { material } from './primitives';
 import type { Placement } from './primitives';
-import type {ScenePileChunks,ScenePilePresentation} from './ScenePilePresentation';
+import {readOwnedPilePlacement,type ScenePileChunks,type ScenePilePresentation} from './ScenePilePresentation';
 import { BoxMesh, configureBoxMaterial } from './BoxMesh';
 import { createTurretCastGeometry } from './turret-cast-geometry';
 import {SpatialInstanceRanges379,type SpatialInstanceRange379} from './SpatialInstanceRanges379';
@@ -395,7 +395,7 @@ export class BoxBatches {
     targets.tint.setInstances(mesh.colorBuffer,ids);
     const selected=this.targetGroups.get(group);if(selected)targets.tint.setTargets(selected);
     this.publishPreparedBatch(mesh);mesh.commitOwnedOpaque435();
-    if(pile)this.pileBatchStates.set(mesh,{geometry,matrix:mesh.instanceMatrix,matrixVersion:mesh.instanceMatrix.version,items:items.map(item=>({...item}))});
+    if(pile)this.pileBatchStates.set(mesh,{geometry,matrix:mesh.instanceMatrix,matrixVersion:mesh.instanceMatrix.version,items:items.map(item=>readOwnedPilePlacement(item)??{...item})});
   }
 
   /** Same category order, atlas ordinals and ordered bound fold as a full set.
@@ -414,19 +414,19 @@ export class BoxBatches {
     const variants=!rock&&this.preparedSurfaces?this.ensurePreparedVariant(mesh):undefined;
     if(variants&&items.length<oldLength){variants.array.fill(-1,items.length,oldLength);prepared=true;variantFirst=items.length;variantLast=oldLength-1;}
     for(let i=0;i<items.length;i++){
-      const item=items[i]!,old=previous[i];let changed=!old;
-      if(!old||!sameTransform(old,item)){
+      const item=items[i]!,old=previous[i],same=old===item;let changed=!old;
+      if(!same&&(!old||!sameTransform(old,item))){
         object.position.set(item.x,item.y,item.z);object.rotation.set(0,item.ry??0,0);
         object.scale.set(item.sx??1,item.sy??1,item.sz??1);object.updateMatrix();
         mesh.setMatrixAt(i,object.matrix);matrices=changed=true;matrixFirst=Math.min(matrixFirst,i);matrixLast=i;
       }
-      if(!old||!Object.is(old.color??0xffffff,item.color??0xffffff)){
+      if(!same&&(!old||!Object.is(old.color??0xffffff,item.color??0xffffff))){
         restore();mesh.setColorAt(i,color.setHex(item.color??0xffffff));colors=changed=true;colorFirst=Math.min(colorFirst,i);colorLast=i;
       }
       const targetId=item.targetId;
       if(!ids&&(i>=targets.ids.length||!Object.is(targetId,targets.ids[i])))ids=targets.ids.slice(0,i);
       if(ids)ids[i]=targetId;
-      if(!old||!Object.is(old.targetId,item.targetId)){restore();idsChanged=changed=true;}
+      if(!same&&(!old||!Object.is(old.targetId,item.targetId))){restore();idsChanged=changed=true;}
       let modelChanged=false;
       if(atlas){
         const slot=this.itemAtlas.slot(item.shape as ItemShape|undefined),ordinal=patternIndices!.get(slot)??0;
@@ -435,11 +435,11 @@ export class BoxBatches {
         const data=mesh.itemShapeBuffer!.array;
         if(data[i*2]!==slot||data[i*2+1]!==ordinal){modelChanged=data[i*2]!==slot;mesh.setItemShapeAt(i,slot,ordinal);shapes=changed=true;shapeFirst=Math.min(shapeFirst,i);shapeLast=i;}
       }
-      if(rock&&(!old||!Object.is(old.key,item.key))){
+      if(rock&&!same&&(!old||!Object.is(old.key,item.key))){
         (mesh.geometry.getAttribute('chunkContour') as THREE.InstancedBufferAttribute).setXYZW(i,...chunkContour(item.key));contours=changed=true;contourFirst=Math.min(contourFirst,i);contourLast=i;
       }
-      if(variants&&(!old||modelChanged||!sameScale(old,item)||old.surfaceDesign!==item.surfaceDesign)){this.writePreparedVariant(mesh,i,item,geometry,atlas,!resident);prepared=changed=true;variantFirst=Math.min(variantFirst,i);variantLast=Math.max(variantLast,i);}
-      if(changed)previous[i]={...item};
+      if(variants&&(!old||modelChanged||!same&&(!sameScale(old,item)||old.surfaceDesign!==item.surfaceDesign))){this.writePreparedVariant(mesh,i,item,geometry,atlas,!resident);prepared=changed=true;variantFirst=Math.min(variantFirst,i);variantLast=Math.max(variantLast,i);}
+      if(!same){const retained=readOwnedPilePlacement(item);if(retained||changed)previous[i]=retained??{...item};}
     }
     previous.length=items.length;mesh.activeCount=items.length;
     const dirty=(attribute:THREE.BufferAttribute|THREE.InterleavedBuffer,first:number,last:number,stride:number)=>{if(resident)markResidentAttributeRange(attribute,first*stride,(last-first+1)*stride);else attribute.needsUpdate=true;};
