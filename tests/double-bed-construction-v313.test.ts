@@ -33,15 +33,17 @@ test.each(['wood','steel'] as const)('a researched %s double bed consumes 85 rea
   expect(account(w,material)).toBe(85);expect(w.piles.filter(p=>p.item===material)).toHaveLength(0);
 });
 
-test('two assignments remain attached to their places during physical packing, carried replay and rotated installation',()=>{
+test('packing suspends both local bed claims and rotated installation restores the carried owners',()=>{
   const w=deconstructionCamp(2);unlock(w);const bed=fixtureBuilding(w,'double-bed',15,17),a=w.pawns[0]!,b=w.pawns[1]!;Object.assign(bed,{material:'wood'});
   expect(applyCommand(w,{type:'assign-bed',bedId:bed.id,pawnId:a.id,slot:0}).ok).toBe(true);
   expect(applyCommand(w,{type:'assign-bed',bedId:bed.id,pawnId:b.id,slot:1}).ok).toBe(true);b.priorities.build=0;
   expect(applyCommand(w,{type:'install',structureId:bed.id,x:23,z:21,orientation:3}).ok).toBe(true);
   until(w,()=>w.packed[0]?.owner.type==='pawn');expect(w.structures).toHaveLength(0);
-  expect([a.bedId,b.bedId]).toEqual([bed.id,bed.id]);expect([a.bedSlot,b.bedSlot]).toEqual([0,1]);
+  expect([a.bedId,b.bedId]).toEqual([null,null]);expect([a.bedSlot,b.bedSlot]).toEqual([undefined,undefined]);
+  expect([a.mapBed,b.mapBed]).toEqual([0,1].map(slot=>({revision:1,mapId:null,bedId:bed.id,slot})));
   const copy=deserializeWorld(serializeWorld(w));until(w,()=>!w.jobs.length);stepWorld(copy,w.tick-copy.tick);expect(copy).toEqual(w);
   expect(w.structures[0]).toBe(bed);expect(bed).toMatchObject({x:23,z:21,orientation:3});
+  expect([a.bedId,b.bedId]).toEqual([bed.id,bed.id]);
   expect([a.bedSlot,b.bedSlot]).toEqual([0,1]);expect(bedSlotCell(bed,0)).toEqual({x:23,z:21});expect(bedSlotCell(bed,1)).toEqual({x:23,z:22});
   expect(applyCommand(w,{type:'designate',kind:'deconstruct',x:22,z:22}).ok).toBe(true);
   expect(finishDeconstruction(w,a,w.jobs[0]!)).toBe(true);expect([a.bedId,b.bedId]).toEqual([null,null]);
