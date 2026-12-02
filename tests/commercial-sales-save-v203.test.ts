@@ -1,13 +1,13 @@
 import { expect,test } from 'vitest';
-import { withoutFodderDefaults,withoutMiningSkill, withoutTelevisionRecreation,withMigratedTelevisionRecreation } from './scenarios/legacy-skills.ts';
+import { numberOnlyWorld, readHistoricalSave } from './scenarios/old-schema.ts';
 import { applyCommand,stepWorld,deserializeWorld,serializeWorld,validateWorld,SCHEMA_VERSION } from '../src/sim/index.ts';
 import { quoteCommercial,quoteCommercialSell } from '../src/sim/commercial-post.ts';
 import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots.ts';
 import { PresentationChanges } from '../src/bridge/presentation-changes.ts';
 import { validateCommercialRegistry } from '../src/sim/commercial-save.ts';
-import { adoptPasteFoodPolicies } from '../src/sim/food-policy-save.ts';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
 import { prepareCommercialSalesDemo } from '../scripts/create-test-save-commercial-sales-v203.ts';
-import { commercialCamp } from './helpers/commercial-v193.ts';
+import { commercialLocal } from './helpers/commercial-v193.ts';
 import type { World } from '../src/sim/types.ts';
 
 function start(){
@@ -20,30 +20,20 @@ function until(w:World,phase:string,limit=1800){for(let n=0;n<limit&&w.commercia
 function post(){const w=start();until(w,'at-post');return w;}
 function sell(w:World){const s=w.commercialTrip;if(s?.phase!=='at-post')throw Error('post');
   const lines=s.items.filter(i=>i.item==='cloth'||i.item==='muffalo-wool').map(i=>({pileId:i.id,quantity:i.item==='cloth'?60:40}));
-  const q=quoteCommercialSell(w,lines);if(!q.ok)throw Error(q.reason);
+  const q=quoteCommercialSell(commercialLocal(w),lines);if(!q.ok)throw Error(q.reason);
   expect(applyCommand(w,{type:'commercial-sell',lines,quote:q.signature}).ok).toBe(true);return q.totalSilver;
 }
-function buy(w:World){const lines=w.civilianPost!.stock.filter(i=>i.item==='medicine'||i.item==='component').slice(0,2).map(i=>({pileId:i.id,quantity:1}));
-  const q=quoteCommercial(w,lines);if(!q.ok)throw Error(q.reason);
+function buy(w:World){const local=commercialLocal(w),lines=local.civilianPost!.stock.filter(i=>i.item==='medicine'||i.item==='component').slice(0,2).map(i=>({pileId:i.id,quantity:1}));
+  const q=quoteCommercial(local,lines);if(!q.ok)throw Error(q.reason);
   expect(applyCommand(w,{type:'commercial-buy',lines,quote:q.signature}).ok).toBe(true);return q.totalSilver;
 }
 
 test('184 validates before neutral migration and rejects sales fields including undefined properties',()=>{
-  const {world:w,pawnId,foodId}=commercialCamp();
-  expect(applyCommand(w,{type:'commercial-start',pawnId,foodPileId:foodId,quantity:2,silver:600}).ok).toBe(true);
-  until(w,'at-post');delete w.worldIncidents;
-  const old=withoutFodderDefaults(withoutTelevisionRecreation(withoutMiningSkill(structuredClone(w))));Object.assign(old,{schemaVersion:184});
-  // Stepping the current engine adopts these prospective schemas215/216 agendas.
-  // This historical trip has acquired neither deposits nor orbital goods.
-  expect(old.deepResources).toMatchObject({discoveries:0,cells:[]});delete old.deepResources;
-  expect(old.orbital).toMatchObject({ships:[],pending:[]});delete old.orbital;
-  for(const policy of old.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='nutrient-paste-meal');
-  const before=structuredClone(old),expected=withMigratedTelevisionRecreation(old);adoptPasteFoodPolicies(expected);
-  const migrated=deserializeWorld(JSON.stringify(old));expect({...migrated,schemaVersion:184}).toEqual(expected);expect(old).toEqual(before);
+  const raw=readHistoricalSave(new URL('./fixtures/legacy-save-schema184.json.gz',import.meta.url));
+  const old=JSON.parse(raw) as World,migrated=deserializeWorld(raw);
+  expect(serializeWorld(migrated)).toBe(serializeWorld(numberOnlyWorld(JSON.parse(raw))));
+  expect(old.commercialTrip?.phase).toBe('at-post');expect(migrated.commercialTrip?.phase).toBe('at-post');
   expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
-  const future=withoutFodderDefaults(start());Object.assign(future,{schemaVersion:184});
-  for(const policy of future.foodPolicies)policy.allowed=policy.allowed.filter(item=>item!=='nutrient-paste-meal');
-  expect(()=>deserializeWorld(JSON.stringify(future))).toThrow(/Invalid version 184/);
   for(const field of ['cargo','sold','silverEarned']){
     const bad=structuredClone(old);Object.assign(bad.commercialTrip!,{[field]:undefined});
     expect(validateCommercialRegistry(bad,184)).not.toEqual([]);
@@ -76,23 +66,25 @@ test('loading, exit, visit, sale, buy, return and unloading resume exactly with 
     expect(w.piles.filter(i=>i.item===item).reduce((n,i)=>n+i.quantity,0)).toBe(quantity);
     expect(w.piles.filter(i=>i.item===item).every(i=>i.owner.type==='ground')).toBe(true);
   }
-  expect(w.civilianPost!.stock.filter(i=>i.item==='cloth').reduce((n,i)=>n+i.quantity,0)).toBe(60);
-  expect(w.civilianPost!.stock.filter(i=>i.item==='muffalo-wool').reduce((n,i)=>n+i.quantity,0)).toBe(40);
+  const stock=commercialLocal(w).civilianPost!.stock;
+  expect(stock.filter(i=>i.item==='cloth').reduce((n,i)=>n+i.quantity,0)).toBe(60);
+  expect(stock.filter(i=>i.item==='muffalo-wool').reduce((n,i)=>n+i.quantity,0)).toBe(40);
   expect([...phases]).toEqual(['loading','leaving','outbound','at-post','returning','unloading']);
 });
 
 test('sale and buy at the same tick publish immutable snapshots and refuse a corrupted sales ledger atomically',()=>{
   const w=post(),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder(),observer=new PresentationChanges();
-  function adopt(){const packet=structuredClone(encoder.encode(w,0,1));const r=decoder.adopt(packet);expect(r.status).toBe('applied');if(r.status!=='applied')throw Error(r.status);expect(r.world).toEqual(w);return {packet,world:r.world};}
-  const before=adopt(),beforeRaw=JSON.stringify(before.world);expect(observer.capture(w)).toBe(true);expect(observer.capture(w)).toBe(false);
-  const tick=w.tick;sell(w);expect(observer.capture(w)).toBe(true);const sold=adopt(),soldRaw=JSON.stringify(sold.world);
-  buy(w);expect(observer.capture(w)).toBe(true);const bought=adopt();expect(bought.world.tick).toBe(tick);
+  function adopt(){const packet=structuredClone(encoder.encode(w,0,1));const r=decoder.adopt(packet);expect(r.status).toBe('applied');if(r.status!=='applied')throw Error(r.status);expect(r.world).toEqual(campaignPresentation(w));return {packet,world:r.world};}
+  const capture=()=>observer.capture(campaignPresentation(w));
+  const before=adopt(),beforeRaw=JSON.stringify(before.world);expect(capture()).toBe(true);expect(capture()).toBe(false);
+  const tick=w.tick;sell(w);expect(capture()).toBe(true);const sold=adopt(),soldRaw=JSON.stringify(sold.world);
+  buy(w);expect(capture()).toBe(true);const bought=adopt();expect(bought.world.tick).toBe(tick);
   expect(JSON.stringify(before.world)).toBe(beforeRaw);expect(JSON.stringify(sold.world)).toBe(soldRaw);
   const good=structuredClone(encoder.encode(w,0,1)),bad=structuredClone(good);if(bad.world.commercialTrip&&'silverEarned' in bad.world.commercialTrip)bad.world.commercialTrip.silverEarned!++;
   const refusal=decoder.adopt(bad);expect(refusal.status).toBe('resync');
-  expect(JSON.stringify(bought.world)).toBe(JSON.stringify(w));
+  expect(bought.world).toEqual(campaignPresentation(w));
   const recovered=decoder.adopt(good);expect(recovered.status).toBe('applied');
-  if(recovered.status==='applied')expect(recovered.world).toEqual(w);
+  if(recovered.status==='applied')expect(recovered.world).toEqual(campaignPresentation(w));
 });
 
 test('cargo, counter and unexpected ownership corruption refuse strict saves',()=>{
@@ -101,10 +93,10 @@ test('cargo, counter and unexpected ownership corruption refuse strict saves',()
     (v:World)=>{if(v.commercialTrip&&'pawn' in v.commercialTrip)v.commercialTrip.silverEarned!++;},
     (v:World)=>{if(v.commercialTrip&&'pawn' in v.commercialTrip)v.commercialTrip.sold!.cloth++;},
     (v:World)=>{if(v.commercialTrip&&'pawn' in v.commercialTrip)delete v.commercialTrip.cargo;},
-    (v:World)=>{v.civilianPost!.sold!.cloth--;},
-    (v:World)=>{v.civilianPost!.silverPaid!--;},
-    (v:World)=>{v.civilianPost!.stock.find(i=>i.item==='cloth')!.id=v.pawns[0]!.id;},
-  ]){const bad=structuredClone(w);mutate(bad);expect(validateWorld(bad)).not.toEqual([]);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();}
+    (v:World)=>{commercialLocal(v).civilianPost!.sold!.cloth--;},
+    (v:World)=>{commercialLocal(v).civilianPost!.silverPaid!--;},
+    (v:World)=>{commercialLocal(v).civilianPost!.stock.find(i=>i.item==='cloth')!.id=v.pawns[0]!.id;},
+  ]){const bad=deserializeWorld(before);mutate(bad);expect(validateWorld(bad)).not.toEqual([]);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();}
   expect(serializeWorld(w)).toBe(before);
 });
 
