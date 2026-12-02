@@ -1,4 +1,4 @@
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
+import { readHistoricalSave } from './scenarios/old-schema';
 import { SCHEMA_VERSION } from '../src/sim/types';
 import { expect,test } from 'vitest';
 import { applyCommand,stepWorld,serializeWorld,deserializeWorld,validateWorld } from '../src/sim/index';
@@ -8,6 +8,7 @@ import { controlledInjury } from './scenarios/health';
 import { startTravel } from '../src/sim/movement';
 import { PresentationChanges } from '../src/bridge/presentation-changes';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation';
 import type { World } from '../src/sim/types';
 
 const fire=(w:World)=>applyCommand(w,{type:'shoot',pawnIds:[w.pawns[0].id],targetId:w.pawns[1].id});
@@ -19,7 +20,7 @@ test('command → preparation → real emission → medical impact, precise Core
   for(let i=0;i<16;i++){
     stepWorld(w);for(const c of copies){stepWorld(c);expect(c).toEqual(w);}
     expect(validateWorld(w)).toEqual([]);observer.capture(w);
-    const received=decoder.adopt(structuredClone(encoder.encode(w,0,6)));expect(received.status).toBe('applied');if(received.status==='applied')expect(received.world).toEqual(w);
+    const received=decoder.adopt(structuredClone(encoder.encode(w,0,6)));expect(received.status).toBe('applied');if(received.status==='applied')expect(received.world).toEqual(campaignPresentation(w));
     if(i===0){expect(w.projectiles).toBeUndefined();expect(p.skills.shooting.xp).toBe(xp);}
     for(const b of w.projectiles??[]) {
       if(b.emittedAtCore===start+18){emitted=true;expect(p.skills.shooting.xp).toBe(xp+38000);}
@@ -64,9 +65,8 @@ test('atomic refusals, lost line, captured edge, target falls and shooter incapa
 });
 
 test('V55 migration is strict; current phase shape and skill cannot conceal invalid ownership or timing',()=>{
-  const w=firingCamp(),legacy=structuredClone(w) as any;(legacy.schemaVersion=55,withoutResearch(legacy));
-  for(const p of legacy.pawns){delete p.skills.shooting;delete p.skills.melee;}
-  const migrated=deserializeWorld(JSON.stringify(legacy));expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(migrated.pawns[0].skills.shooting).toEqual({level:8,xp:0,dailyXp:0,passion:0});
+  const w=firingCamp(),archived=readHistoricalSave(new URL('./fixtures/legacy-save-schema55.json.gz',import.meta.url)),legacy=JSON.parse(archived);
+  const migrated=deserializeWorld(archived);expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(migrated.pawns[0].skills.shooting).toEqual({level:8,xp:0,dailyXp:0,passion:0});
   legacy.pawns[0].shooting={order:null,stance:null};expect(()=>deserializeWorld(JSON.stringify(legacy))).toThrow(/version 55/);
   fire(w);const mutations=[(s:any)=>s.pawns[0].shooting.stance.endsAtCore++, (s:any)=>s.pawns[0].shooting.order.weaponId++, (s:any)=>s.pawns[0].shooting.order=null,(s:any)=>s.pawns[0].skills.shooting.level=21,(s:any)=>s.pawns[0].shooting.stance.invented=true];
   for(const mutate of mutations){const invalid=structuredClone(w);mutate(invalid);expect(validateWorld(invalid).length).toBeGreaterThan(0);expect(()=>deserializeWorld(JSON.stringify(invalid))).toThrow();}
