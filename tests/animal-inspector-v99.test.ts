@@ -5,6 +5,7 @@ import { createMedicalRecord } from '../src/sim/injury-state';
 import { adultAgeTicks } from '../src/sim/animal-life';
 import type { WildAnimal } from '../src/sim/wildlife-state';
 import { startAnimalManhunter } from '../src/sim/animal-manhunter';
+import { animalHaulingCamp459 } from './scenarios/animal-hauling-v459';
 
 function fixture() {
   const world = createWorld(901, 16, 16);
@@ -50,9 +51,9 @@ test('starvation exit is distinct from ordinary wandering and remains overridden
   expect(animalInspectorView(world,animal.id)?.activity).toBe('Fuit');
 });
 
-test('applicable tabs have labelled panels; advanced training remains absent', () => {
+test('applicable tabs have labelled panels and training belongs to domestic animals', () => {
   const markup = animalInspectorScaffold();
-  for (const tab of ['info', 'health']) {
+  for (const tab of ['info', 'health', 'training']) {
     expect(markup).toContain(`role="tab" id="animal-tab-${tab}" aria-controls="animal-panel-${tab}"`);
     expect(markup).toContain(`role="tabpanel" id="animal-panel-${tab}" aria-labelledby="animal-tab-${tab}"`);
   }
@@ -60,7 +61,11 @@ test('applicable tabs have labelled panels; advanced training remains absent', (
   expect(markup).toContain('data-animal-tame');
   expect(markup).toContain('data-animal-care');
   expect(markup).not.toContain('animal-tab-needs');
-  expect(markup).not.toMatch(/dressage|training/i);
+  const wild=fixture(),domestic=animalHaulingCamp459();
+  expect(animalInspectorView(wild.world,wild.animal.id)?.training).toBeUndefined();
+  const training=animalInspectorView(domestic.world,domestic.animalId)?.training;
+  expect(training?.rows.map(r=>r.skill)).toEqual(['obedience','haul']);
+  expect(training?.rows[1]?.prerequisites).toContain('Obéissance 0/3');
 });
 
 test('temporary rage names the real human target safely and stays distinct from medical disease',()=>{
