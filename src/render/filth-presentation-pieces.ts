@@ -20,9 +20,13 @@ class HeightReadCache {
 type Capture=Pick<FilthRecord,'id'|'x'|'z'|'kind'|'thickness'>;
 interface Entry {
  readonly source:Capture;readonly width:number|undefined;readonly height:number|undefined;
- readonly heights:readonly HeightCapture[];readonly pieces:readonly FilthPresentationPiece[];readonly offset:number;
+ readonly heights:readonly HeightCapture[];readonly pieces:readonly FilthPresentationPiece[];
+ readonly ground:readonly FilthPresentationPiece[];readonly offset:number;
 }
 export interface FilthPresentationBlock {readonly offset:number;readonly pieces:readonly FilthPresentationPiece[];readonly changed:boolean}
+interface FilthPresentationFrame {
+ readonly blocks:readonly FilthPresentationBlock[];readonly count:number;readonly changed:boolean;
+}
 
 /** Preserve transparent draw order. Unchanged identities borrow their exact
  * pieces; insertions/removals only rewrite shifted blocks, never re-derive
@@ -31,6 +35,8 @@ export class FilthPresentationPieces {
  private entries=new Map<number,Entry>();
  private ordered:Entry[]=[];
  private blocks:readonly FilthPresentationBlock[]=[];
+ private ground:readonly (readonly FilthPresentationPiece[])[]=[];
+ get groundPieces():readonly (readonly FilthPresentationPiece[])[]{return this.ground;}
  private count=0;
  // Scalars only: no World, surface, tile, callback or ID owner is retained.
  private readonly heightCells=new Map<number,HeightCell>();
@@ -55,21 +61,21 @@ export class FilthPresentationPieces {
   }
   return true;
  }
- read(items:readonly FilthRecord[],reset=false,surface?:FilthSurface):{blocks:readonly FilthPresentationBlock[];count:number;changed:boolean} {
+ read(items:readonly FilthRecord[],reset=false,surface?:FilthSurface):FilthPresentationFrame {
   this.world=undefined;
   return this.readSurface(items,reset,surface);
  }
  /** Closed application path. A World flag, shared array or equal tick cannot
   * prove surface stability. Missing/evicted history and public reads return to
   * complete height observation. The predecessor is committed only on success. */
- readWorld(world:World,reset=false):{blocks:readonly FilthPresentationBlock[];count:number;changed:boolean} {
+ readWorld(world:World,reset=false):FilthPresentationFrame {
   const before=this.world;this.world=undefined;
   const changes=!reset&&before&&before!==world&&before.seed===world.seed&&before.width===world.width&&before.height===world.height
    ?readSnapshotTileChanges(before,world):undefined;
   const result=this.readSurface(world.filth?.items??[],reset,world,changes?new Set(changes):undefined);
   this.world=world;return result;
  }
- private readSurface(items:readonly FilthRecord[],reset:boolean,surface?:FilthSurface,changedTiles?:ReadonlySet<number>):{blocks:readonly FilthPresentationBlock[];count:number;changed:boolean} {
+ private readSurface(items:readonly FilthRecord[],reset:boolean,surface?:FilthSurface,changedTiles?:ReadonlySet<number>):FilthPresentationFrame {
   const nested=this.reading;
   // A nested public read may be triggered by a surface getter. Its historical
   // local Map cannot invalidate this outer call's still-live view.
@@ -81,11 +87,12 @@ export class FilthPresentationPieces {
   try{return this.readWithin(items,reset,surface,heights,nested?undefined:changedTiles);}
   finally {if(!nested){this.reading=false;if(this.clearHeightCells||this.heightCells.size>HEIGHT_CACHE_LIMIT)this.heightCells.clear();this.clearHeightCells=false;}}
  }
- private readWithin(items:readonly FilthRecord[],reset:boolean,surface:FilthSurface|undefined,heights:HeightCache,changedTiles:ReadonlySet<number>|undefined):{blocks:readonly FilthPresentationBlock[];count:number;changed:boolean} {
+ private readWithin(items:readonly FilthRecord[],reset:boolean,surface:FilthSurface|undefined,heights:HeightCache,changedTiles:ReadonlySet<number>|undefined):FilthPresentationFrame {
   if(!reset&&items.length===this.ordered.length&&items.every((item,i)=>{
    const old=this.ordered[i]!;return old.source.id===item.id&&this.same(old,item,surface,heights,changedTiles);
   }))return {blocks:this.blocks,count:this.count,changed:false};
   const next=new Map<number,Entry>(),ordered:Entry[]=[],blocks:FilthPresentationBlock[]=[];
+  const ground:(readonly FilthPresentationPiece[])[]=[];
   let count=0,changed=reset;
   for(const item of items){
    const old=!reset?this.entries.get(item.id):undefined;
@@ -107,14 +114,20 @@ export class FilthPresentationPieces {
      for(const patch of surface?filthSurfacePatches(surface,bounds):[{...bounds,height:FLOOR_SURFACE_Y}])pieces.push({decal,patch});
     }
     const captured:HeightCapture[]=[];observed.forEach((height,index)=>captured.push({index,height}));
-    entry={source:{id:item.id,x:item.x,z:item.z,kind:item.kind,thickness:item.thickness},width:surface?.width,height:surface?.height,heights:captured,pieces,offset:count};
+    const groundPieces=pieces.filter(piece=>piece.patch.height===0);
+    entry={source:{id:item.id,x:item.x,z:item.z,kind:item.kind,thickness:item.thickness},width:surface?.width,height:surface?.height,heights:captured,pieces,
+     ground:groundPieces.length===pieces.length?pieces:groundPieces,offset:count};
    }
    const dirty=entry!==old||entry.offset!==count;
    blocks.push({offset:count,pieces:entry.pieces,changed:dirty});changed=changed||dirty;
+   if(entry.ground.length)ground.push(entry.ground);
    const retained=entry.offset===count?entry:{...entry,offset:count};
    next.set(item.id,retained);ordered.push(retained);count+=entry.pieces.length;
   }
   changed=changed||count!==this.count;this.count=count;this.entries=next;this.ordered=ordered;this.blocks=blocks;
+  // Raised floors and water never contribute pigment to grass. A change to
+  // those decals keeps the exact ordered ground projection resident.
+  if(ground.length!==this.ground.length||ground.some((pieces,i)=>pieces!==this.ground[i]))this.ground=ground;
   return {blocks,count,changed};
  }
 }

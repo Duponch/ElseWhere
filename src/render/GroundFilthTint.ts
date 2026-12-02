@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {Fn,If,Loop,float,mix,texture,uniform,vec2,vec3} from 'three/tsl';
 import {FILTH_ATLAS} from './filth-appearance';
-import type {FilthPresentationBlock} from './filth-presentation-pieces';
+import type {FilthPresentationPiece} from './filth-presentation-pieces';
 
 /** A spatial directory of the existing decal pieces, never a blade census.
  * Records keep the same F32 pose/shape/clip and draw order as FilthLayer. The
@@ -19,6 +19,7 @@ export class GroundFilthTint {
   get cells():ReadonlySet<number>{return this.coveredCells;}
   private width=0;
   private height=0;
+  private ground:readonly (readonly FilthPresentationPiece[])[]=[];
   constructor(readonly atlas:THREE.DataTexture){
     for(const map of [this.index,this.records]){map.minFilter=map.magFilter=THREE.NearestFilter;map.generateMipmaps=false;map.needsUpdate=true;}
   }
@@ -49,15 +50,11 @@ export class GroundFilthTint {
       return result;
     })();
   }
-  update(frame:{blocks:readonly FilthPresentationBlock[];changed:boolean},width:number,height:number):void {
-    if(!frame.changed&&this.width===width&&this.height===height)return;
-    this.width=width;this.height=height;
+  update(ground:readonly (readonly FilthPresentationPiece[])[],width:number,height:number):void {
+    if(this.width===width&&this.height===height&&(this.ground===ground||!this.ground.length&&!ground.length))return;
     const buckets=new Map<number,number[]>(),values:number[]=[];
     let minX=width,minZ=height,maxX=-1,maxZ=-1;
-    for(const block of frame.blocks)for(const {decal:d,patch:p} of block.pieces){
-      // Grass has no roots through raised floors/bridges or water. Retain only
-      // the physical ground piece; adjacent heights keep their own clips.
-      if(p.height!==0)continue;
+    for(const pieces of ground)for(const {decal:d,patch:p} of pieces){
       const record=values.length/12,angle=Math.fround(d.rotation);
       values.push(Math.fround(d.x),Math.fround(d.z),Math.cos(angle),Math.sin(angle),Math.fround(d.width),Math.fround(d.height),d.tile,Number(d.flip),p.minX,p.minZ,p.maxX,p.maxZ);
       const west=Math.max(0,Math.floor(p.minX+.5)),east=Math.min(width-1,Math.floor(p.maxX+.5));
@@ -83,6 +80,7 @@ export class GroundFilthTint {
     };
     update(this.index,index,w,h);update(this.records,records,rw,rh);
     this.indexSize.value.set(w,h);this.recordsSize.value.set(rw,rh);this.bounds.value.set(minX,minZ,maxX,maxZ);this.active.value=Number(present);
+    this.ground=ground;this.width=width;this.height=height;
   }
   dispose():void {this.index.dispose();this.records.dispose();}
 }

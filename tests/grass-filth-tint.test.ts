@@ -53,6 +53,23 @@ test('only changed adopted filth updates the directory; texture toggles and gras
   grass.dispose();filth.dispose();
 });
 
+test('raised filth keeps the grass directory resident until a stain reaches the ground',()=>{
+  const width=12,height=8,surface:FilthSurface={width,height,tiles:Array.from({length:width*height},()=>({terrain:'soil'}))};
+  for(let z=2;z<=4;z++)for(let x=6;x<=8;x++)surface.tiles[z*width+x]!.floor='wood-planks';
+  const ground=stain(1,'blood',2,3),raised=stain(2,'dirt',7,3),layer=new FilthLayer();
+  layer.update([ground],false,surface);
+  const {index,records}=layer.groundTint;
+  const versions=[index.version,records.version],count=layer.mesh.geometry.instanceCount;
+  layer.update([raised,ground],false,surface);
+  expect(layer.mesh.geometry.instanceCount).toBeGreaterThan(count);
+  expect([index.version,records.version]).toEqual(versions);
+
+  delete surface.tiles[3*width+7]!.floor;
+  layer.update([raised,ground],false,surface);
+  expect([index.version,records.version]).toEqual(versions.map(version=>version+1));
+  layer.dispose();
+});
+
 test('existing coverage texels reject clean cells while adopted candidate changes retain pigment, snow and covers',()=>{
   const world=createWorld(444,12,12);world.tiles=world.tiles.map(()=>({terrain:'soil'}));
   world.resources=[];world.structures=[{id:400,kind:'wall',x:3,z:3,orientation:0,footprint:'standard'}];world.piles=[];world.packed=[];

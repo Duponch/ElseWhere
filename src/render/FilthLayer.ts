@@ -76,8 +76,7 @@ export class FilthLayer {
     this.apply(this.presentation.readWorld(world,reset),world.width,world.height);
   }
   private apply(frame:ReturnType<FilthPresentationPieces['read']>,width?:number,height?:number):void {
-    if(width!==undefined&&height!==undefined)this.groundTint.update(frame,width,height);
-    else this.groundTint.update({blocks:[],changed:frame.changed},0,0);
+    this.groundTint.update(this.presentation.groundPieces,width??0,height??0);
     if(!frame.changed)return;
     this.revision++;
     const count=frame.count,resized=count>this.capacity;
