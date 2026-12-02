@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { expect,test } from 'vitest';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots';
 import { createScenarioWorld } from '../src/sim/new-game';
@@ -9,8 +7,10 @@ import { applyCommand } from '../src/sim/engine';
 import { survivorDecisions,survivorInitialAreas } from './scenarios/survivor-player';
 import { furnitureDelay,navigationCosts,terrainTravelDelay } from '../src/sim/furniture-travel';
 import { HILLINESS,resolveSite } from '../src/sim/site';
-import { SCHEMA_VERSION } from '../src/sim/types';
-import { withMigratedBasic } from './scenarios/legacy-skills';
+import { campaignPresentation } from '../src/sim/secondary-site-presentation';
+import { numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema';
+
+const historicalSite=()=>JSON.parse(readHistoricalSave(new URL('./fixtures/legacy-save-schema82-local.json.gz',import.meta.url)));
 
 function clearPlannedLowPlants(world:ReturnType<typeof createScenarioWorld>):void {
   const started=world.tick;
@@ -37,11 +37,11 @@ test.each(HILLINESS)('shared player can place its first physical camp on the cho
 });
 
 test('real V82 snapshot migrates without inventing a site, terrain, clock or new stock; future data is rejected before migration',()=>{
-  const historical=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/scenario-v82.json.gz',import.meta.url))).toString());
+  const historical=historicalSite();
   expect(historical.schemaVersion).toBe(82);expect(historical.scenario.revision).toBe(1);
   const migrated=deserializeWorld(JSON.stringify(historical));
   expect(migrated.resources.map(resource=>resource.id)).toEqual(historical.resources.filter((resource:{kind:string})=>resource.kind!=='rock').map((resource:{id:number})=>resource.id));
-  expect(migrated).toEqual(withMigratedBasic({...historical,schemaVersion:SCHEMA_VERSION}));expect(migrated.site).toBeUndefined();
+  expect(migrated).toEqual(numberOnlyWorld(historical));expect(migrated.site).toBeUndefined();
   for(const mutate of [(w:any)=>w.site=resolveSite(w.seed),(w:any)=>w.scenario.revision=2,(w:any)=>w.tiles[0]={terrain:'rich-soil'},(w:any)=>w.tiles[0]={terrain:'gravel'}]) {
     const bad=structuredClone(historical);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow(/version 82/);
   }
@@ -66,13 +66,13 @@ test('new site provenance, physical landing and both new soils survive continuat
   const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
   const first=decoder.adopt(structuredClone(encoder.encode(world,0,1,true)));
   expect(first.status).toBe('applied');if(first.status!=='applied')throw Error('Checkpoint refused');
-  expect(first.world).toEqual(world);const before=structuredClone(first.world);
+  expect(first.world).toEqual(campaignPresentation(world));const before=structuredClone(first.world);
   const i=world.tiles.findIndex(t=>t.terrain==='grass');world.tiles[i]={terrain:'rich-soil'};
   const second=decoder.adopt(structuredClone(encoder.encode(world,0,1)));
-  expect(second.status).toBe('applied');if(second.status!=='applied')throw Error('Delta refused');expect(second.world).toEqual(world);
+  expect(second.status).toBe('applied');if(second.status!=='applied')throw Error('Delta refused');expect(second.world).toEqual(campaignPresentation(world));
   world.tiles[i]={terrain:'gravel'};
   const third=decoder.adopt(structuredClone(encoder.encode(world,0,1)));
-  expect(third.status).toBe('applied');if(third.status!=='applied')throw Error('Delta refused');expect(third.world).toEqual(world);expect(first.world).toEqual(before);
+  expect(third.status).toBe('applied');if(third.status!=='applied')throw Error('Delta refused');expect(third.world).toEqual(campaignPresentation(world));expect(first.world).toEqual(before);
 });
 
 test('site contracts reject missing/foreign provenance and natural floor costs agree with search without changing historical soils',()=>{
@@ -86,6 +86,6 @@ test('site contracts reject missing/foreign provenance and natural floor costs a
   for(const terrain of ['grass','rich-soil','gravel'] as const) {
     world.tiles[0]={terrain};expect(terrainTravelDelay(world,0)).toBe(.2);expect(furnitureDelay(world,{x:1,z:0},cell)).toBe(.2);expect(navigationCosts(world).floors.get(0)).toBe(67);
   }
-  delete world.site;
-  for(const terrain of ['grass','soil'] as const){world.tiles[0]={terrain};expect(terrainTravelDelay(world,0)).toBe(0);expect(navigationCosts(world).floors.has(0)).toBe(false);}
+  const historical=historicalSite();expect(historical.site).toBeUndefined();
+  for(const terrain of ['grass','soil'] as const){historical.tiles[0]={terrain};expect(terrainTravelDelay(historical,0)).toBe(0);expect(navigationCosts(historical).floors.has(0)).toBe(false);}
 });

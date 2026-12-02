@@ -11,6 +11,8 @@ import {validatePlanet} from '../src/sim/planet-save.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {NaturalResourcePresentation} from '../src/render/NaturalResourcePresentation.ts';
 import {NaturalResourcePresentationV225 as Reference} from './scenarios/natural-presentation-baseline-v225.ts';
+import {campaignPresentation} from '../src/sim/secondary-site-presentation';
+import {asOldSchema,numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema';
 
 const party=startingPartyFromRoster(333,createStartingCandidateRoster(333));
 function prepared(seed=333,tile=startingSiteChoices(generateStartingWorld(seed))[0]!) {
@@ -92,15 +94,19 @@ test('new starts cannot lose or downgrade their mandatory tile climate',()=>{
 });
 
 test('229 migration validates before changing the schema and never invents prospective geography',()=>{
-  const old={...createScenarioWorld(42,32,'crashlanded'),schemaVersion:229};
-  expect(deserializeWorld(JSON.stringify(old))).toEqual({...old,schemaVersion:SCHEMA_VERSION});
-  expect(()=>deserializeWorld(JSON.stringify({...prepared(),schemaVersion:229}))).toThrow();
+  const {bare}=JSON.parse(readHistoricalSave(new URL('./fixtures/legacy-site-climate-229.json.gz',import.meta.url))) as {bare:string};
+  const old=JSON.parse(bare),migrated=deserializeWorld(bare);
+  expect(migrated).toEqual(numberOnlyWorld(old));
+  expect(migrated).not.toHaveProperty('planet');expect(migrated).not.toHaveProperty('climate');
+  const prospective=prepared();
+  expect(()=>deserializeWorld(asOldSchema(serializeWorld(prospective),229))).toThrow();
 });
 
 test('snapshot admission preserves its confirmed world when a new climate is removed or contradicted',()=>{
   const world=prepared(),encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
   const first=decoder.adopt(structuredClone(encoder.encode(world,0,0,true)));
-  expect(first.status).toBe('applied');
+  expect(first.status).toBe('applied');if(first.status!=='applied')throw Error('Initial checkpoint refused');
+  const confirmed=structuredClone(first.world);
   stepWorld(world);const retry=structuredClone(encoder.encode(world,0,1,true));
   for(const kind of ['missing','temperature','profile'] as const){
     const packet=structuredClone(retry),bad=packet.world;
@@ -110,9 +116,10 @@ test('snapshot admission preserves its confirmed world when a new climate is rem
     const rejected=decoder.adopt(structuredClone(packet));
     expect(rejected.status).toBe('resync');if(rejected.status!=='resync')throw Error('Invalid climate admitted');
     expect(rejected.reason).toBe(kind==='temperature'?'Climat du lieu de départ incohérent.':'Personne, possession ou propriétaire de capsule initiale invalide.');
+    expect(first.world).toEqual(confirmed);
   }
   const next=decoder.adopt(retry);
-  expect(next.status).toBe('applied');if(next.status==='applied')expect(next.world).toEqual(world);
+  expect(next.status).toBe('applied');if(next.status==='applied')expect(next.world).toEqual(campaignPresentation(world));
 });
 
 test('confirmed plant forecasts keep the original output on tile climate boundaries',()=>{
