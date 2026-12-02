@@ -25,12 +25,13 @@ import {defaultWorldGenerationSettings} from '../src/sim/world-generation-settin
 import {captureGeneratedGeography256} from '../src/sim/world-geography-owner-256.ts';
 import {createGeographicNewGame256} from '../src/sim/geographic-new-game-256.ts';
 import {ACTUAL_SHRINES_750_256} from '../src/sim/ancient-temple-orchestration-256.ts';
-import {createStartingCandidateRoster} from '../src/sim/starting-candidates.ts';
+import {createStartingCandidateRoster,previewStartingCandidate} from '../src/sim/starting-candidates.ts';
 import {startingOriginalRequestFromRoster256} from '../src/sim/starting-original-request-256.ts';
 import {planetTile} from '../src/sim/planet-geography-256.ts';
 import {medicalCamp} from './scenarios/health.ts';
 import {asOldSchema,withoutHumanLeather422} from './scenarios/old-schema.ts';
 import {startingPawn} from '../src/sim/starting-pawns.ts';
+import {HUMAN_YEAR_TICKS} from '../src/sim/human-age.ts';
 import {addMaterial,refreshStock} from '../src/sim/materials.ts';
 import {emptyGroupLedger} from '../src/sim/group-loading.ts';
 import type {GroupState} from '../src/sim/group-state.ts';
@@ -44,9 +45,12 @@ let raw:string;
 beforeAll(()=>{
   const settings={...defaultWorldGenerationSettings(),rainfall:4 as const,temperature:2 as const};
   const draft=drain(generateGeographicWorldDraft256({seed:'Camp2274 preview 256 🌲',settings,tick:0,nextThingId:1,playerDef:'PlayerColony',playerName:'Évasion déclarée'}));
-  const geography=captureGeneratedGeography256(draft),roster=createStartingCandidateRoster(343017);
+  const geography=captureGeneratedGeography256(draft);
+  const start=Array.from({length:32},(_,i)=>343017+i).map(seed=>({seed,roster:createStartingCandidateRoster(seed)}))
+    .find(({seed,roster})=>roster.every(birth=>previewStartingCandidate(seed,birth).age!.biologicalTicks>=18*HUMAN_YEAR_TICKS));
+  if(!start)throw Error('The old age floor also applies to the five retained candidates.');
   const home=drain(createGeographicNewGame256({draft,geography,tile:27029,size:200,scenario:'crashlanded',
-    startingParty:startingOriginalRequestFromRoster256(343017,roster)},{shrines750:ACTUAL_SHRINES_750_256}));
+    startingParty:startingOriginalRequestFromRoster256(start.seed,start.roster)},{shrines750:ACTUAL_SHRINES_750_256}));
   home.worldSites263??={revision:1,nextId:1,entries:[]};
   raw=serializeCampaign(home);
 },180000);
