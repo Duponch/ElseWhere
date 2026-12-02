@@ -38,9 +38,9 @@ test('V349 actual replant location has its distinct sprout and neither tree inte
   rows.clear();buildJobMarkers(extraction,new Group(),false,sink as unknown as BoxBatches);expect([...rows.values()].flat()).toEqual([]);
 });
 
-test('V349 vector atlas contains the shared shovel and sprout in separate slots and releases late loads',()=>{
-  const svg=decodeURIComponent(TREE_DESIGNATION_ATLAS_URL.split(',')[1]!);expect(svg).toContain('viewBox="0 0 128 64"');
-  for(const [id,x] of [['extract-tree',0],['replant-tree',64]] as const){const expected=pictogramSvg(id).replace('<svg ',`<svg x="${x}" y="0" `).replace('width="96" height="96"','width="64" height="64"');expect(svg).toContain(expected);}
+test('vector markers have their own slots without requiring architect atlas cells',()=>{
+  const svg=decodeURIComponent(TREE_DESIGNATION_ATLAS_URL.split(',')[1]!);expect(svg).toContain('viewBox="0 0 704 64"');
+  for(const [id,x] of [['extract-tree',0],['replant-tree',64],['eject-fuel',576]] as const){const expected=pictogramSvg(id).replace('<svg ',`<svg x="${x}" y="0" `).replace('width="96" height="96"','width="64" height="64"');expect(svg).toContain(expected);}
   const pending:{url:string;complete:(t:Texture)=>void}[]=[],loader:SceneTextureLoader=(url,complete)=>{pending.push({url,complete});},layer=new DesignationIconLayer(loader);
   expect(pending.map(p=>p.url)).toEqual([UI_ATLAS_URL,...ARCHITECT_ICON_ATLASES,TREE_DESIGNATION_ATLAS_URL]);
   const loaded=new Texture(),late=new Texture(),disposed=vi.spyOn(loaded,'dispose'),lateDisposed=vi.spyOn(late,'dispose');pending[3]!.complete(loaded);layer.dispose();pending[3]!.complete(late);expect(disposed).toHaveBeenCalledOnce();expect(lateDisposed).toHaveBeenCalledOnce();

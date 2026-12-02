@@ -21,7 +21,8 @@ const CHOP_ICON_HEIGHT_FRACTION = .72;
 export const DESIGNATION_ICON_KINDS = ['mine', 'chop', 'harvest', 'cut', 'extract-tree', 'replant-tree'] as const;
 export type DesignationIconKind = typeof DESIGNATION_ICON_KINDS[number];
 const ICON_INDEX: Readonly<Record<DesignationIconKind, number>> = { mine: 0, chop: 1, harvest: 2, cut: 3, 'extract-tree':80, 'replant-tree':81 };
-const EXTRA_ICON_KINDS = ['smooth-floor','smooth-wall','haul-chunks', 'deconstruct', 'uninstall', 'remove-floor', 'build-roof', 'remove-roof','paint-building','paint-floor','remove-building-paint','remove-floor-paint','open-container','eject-fuel','fill-in'] as const;
+const ARCHITECT_MARKER_KINDS = ['haul-chunks','deconstruct','uninstall','remove-floor','build-roof','remove-roof'] as const;
+const EXTRA_ICON_KINDS = ['smooth-floor','smooth-wall',...ARCHITECT_MARKER_KINDS,'paint-building','paint-floor','remove-building-paint','remove-floor-paint','open-container','eject-fuel','fill-in'] as const;
 type MarkerKind = DesignationIconKind | typeof EXTRA_ICON_KINDS[number] | 'construction-forbidden';
 type MarkerTarget = { kind: MarkerKind; x: number; z: number };
 /** Core draws Area_BuildRoof/Area_NoRoof only from the SelectedUpdate of the
@@ -196,8 +197,7 @@ function fallbackAtlas(atlas?: 0 | 1): THREE.DataTexture {
     line(1, 4, 2, 10, 13, 2); line(1, 8, 10, 13, 13, 2);
     line(2, 5, 2, 9, 12, 2); line(2, 8, 12, 13, 9, 2); line(2, 13, 9, 12, 6);
     line(3, 4, 3, 12, 12); line(3, 12, 3, 4, 12); line(3, 3, 2, 5, 4, 2); line(3, 11, 2, 13, 4, 2);
-  } else for (const kind of EXTRA_ICON_KINDS) {
-    if(kind==='smooth-floor'||kind==='smooth-wall')continue;
+  } else for (const kind of ARCHITECT_MARKER_KINDS) {
     const cell = ARCHITECT_ICON_MAPPING[kind]!;
     if (cell.atlas !== atlas) continue;
     const icon = cell.row * 6 + cell.column;
