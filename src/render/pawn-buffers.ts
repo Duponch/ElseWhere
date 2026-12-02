@@ -1,22 +1,28 @@
 import * as THREE from 'three/webgpu';
 
-/** Grow the three resident meshes together. Keep materials/node graphs so both
+/** Grow the resident meshes together. Keep materials/node graphs so both
  * colour and shadow pipelines survive population changes. Each geometry owns
  * its static vertices; trajectory attributes remain shared by all consumers. */
 export function growPawnBuffers(meshes:readonly THREE.Mesh[],required:number,retireGeometry?:(geometry:THREE.BufferGeometry,mesh:THREE.Mesh)=>void):void {
   const capacity=2**Math.ceil(Math.log2(Math.max(1,required)));
   const shared=new Map<string,THREE.InstancedBufferAttribute>();
   const interleaved=new Map<THREE.InterleavedBuffer,THREE.InstancedInterleavedBuffer>();
+  const views=new Map<THREE.InterleavedBufferAttribute,THREE.InterleavedBufferAttribute>();
   const replacements=meshes.map(mesh=>{
-    const geometry=mesh.geometry.clone() as THREE.InstancedBufferGeometry;
-    for(const [name,previous] of Object.entries(mesh.geometry.attributes)) {
+    const original=mesh.geometry,geometry=original.clone() as THREE.InstancedBufferGeometry;
+    for(const [name,previous] of Object.entries(original.attributes)) {
       if(previous instanceof THREE.InterleavedBufferAttribute && previous.data instanceof THREE.InstancedInterleavedBuffer) {
-        let next=interleaved.get(previous.data);
-        if(!next){
-          next=new THREE.InstancedInterleavedBuffer(new Float32Array(capacity*previous.data.stride),previous.data.stride,previous.data.meshPerAttribute).setUsage(previous.data.usage);
-          next.array.set(previous.data.array);interleaved.set(previous.data,next);
+        let view=views.get(previous);
+        if(!view){
+          let next=interleaved.get(previous.data);
+          if(!next){
+            next=new THREE.InstancedInterleavedBuffer(new Float32Array(capacity*previous.data.stride),previous.data.stride,previous.data.meshPerAttribute).setUsage(previous.data.usage);
+            next.array.set(previous.data.array);interleaved.set(previous.data,next);
+          }
+          view=new THREE.InterleavedBufferAttribute(next,previous.itemSize,previous.offset,previous.normalized);
+          views.set(previous,view);
         }
-        geometry.setAttribute(name,new THREE.InterleavedBufferAttribute(next,previous.itemSize,previous.offset,previous.normalized));
+        geometry.setAttribute(name,view);
         continue;
       }
       if(!(previous instanceof THREE.InstancedBufferAttribute))continue;
@@ -28,9 +34,9 @@ export function growPawnBuffers(meshes:readonly THREE.Mesh[],required:number,ret
       }
       geometry.setAttribute(name,next);
     }
-    return geometry;
+    return {mesh,original,geometry};
   });
-  // No render can interleave this synchronous replacement. Dispose only after
-  // every clone is ready: shared old attributes are no longer used anywhere.
-  meshes.forEach((mesh,i)=>{const previous=mesh.geometry;mesh.geometry=replacements[i]!;if(retireGeometry)retireGeometry(previous,mesh);else previous.dispose();});
+  // All consumers switch before a disposal callback can observe a mesh.
+  for(const {mesh,geometry} of replacements)mesh.geometry=geometry;
+  for(const {mesh,original} of replacements){if(retireGeometry)retireGeometry(original,mesh);else original.dispose();}
 }

@@ -1,12 +1,15 @@
 import {expect,test,vi} from 'vitest';
 import * as THREE from 'three/webgpu';
+import {uniform} from 'three/tsl';
 import {createWorld} from '../src/sim/engine';
 import {designateHunt} from '../src/sim/hunting';
 import {adultAgeTicks} from '../src/sim/animal-life';
 import type {WildAnimal} from '../src/sim/wildlife-state';
 import {WildlifeLayer} from '../src/render/WildlifeLayer';
 import {ownActorPlaybackWorld435} from '../src/render/ActorPlayback435';
-import {AnimalSlaughterMarkerStyle,ANIMAL_DESIGNATION_ATLAS_URL} from '../src/render/AnimalSlaughterMarker';
+import {AnimalSlaughterMarkerStyle,ANIMAL_DESIGNATION_ATLAS_URL,animalSlaughterMarker} from '../src/render/AnimalSlaughterMarker';
+import {AnimalModels} from '../src/render/models/AnimalModels';
+import {growPawnBuffers} from '../src/render/pawn-buffers';
 
 function fixture(count=2){
  const world=createWorld(90,20,20);world.resources=[];world.jobs=[];
@@ -39,6 +42,26 @@ test('hunting marker grows with the resident pool and disappears when its actor 
   const tamed=structuredClone(world);tamed.wildlife!.animals[19]!.domestic={since:0,care:'none',tameness:5,nextDecay:45000};layer.update(tamed,undefined);expect(marker.visible).toBe(false);
   const gone=structuredClone(world);gone.wildlife!.animals=gone.wildlife!.animals.slice(0,19);layer.update(gone,undefined);expect(marker.visible).toBe(false);expect(marker.geometry.instanceCount).toBe(19);
  }finally{layer.dispose();}
+});
+
+test.each(['hare','alpaca'])('the %s marker keeps the body attribute identities across successive growths',species=>{
+ const models=new AnimalModels(),style=new AnimalSlaughterMarkerStyle();
+ const source=models.get(species).instantiate(16),body=new THREE.Mesh(source,new THREE.MeshBasicMaterial());
+ const marker=animalSlaughterMarker(source,{blend:uniform(1),travelTime:uniform(0)},style,1);
+ const names=['aFrom','aTo','aTravel','aScale','aAnimal'];
+ marker.geometry.getAttribute('aSlaughter').setX(0,2);
+ try{
+  for(const [required,capacity] of [[20,32],[40,64]] as const){
+   const previous=body.geometry.getAttribute('aFrom');
+   growPawnBuffers([body,marker],required);
+   expect(body.geometry.getAttribute('aFrom')).not.toBe(previous);
+   for(const name of names)expect(marker.geometry.getAttribute(name)).toBe(body.geometry.getAttribute(name));
+   expect(body.geometry.getAttribute('aFrom').count).toBe(capacity);
+   const flags=marker.geometry.getAttribute('aSlaughter');
+   expect(flags.count).toBe(capacity);
+   expect(flags.getX(0)).toBe(2);
+  }
+ }finally{body.geometry.dispose();body.material.dispose();marker.geometry.dispose();(marker.material as THREE.Material).dispose();style.dispose();models.dispose();}
 });
 
 test('hunting/slaughter share one atlas and identical zoom cutoffs, including the zero cutoff setting',()=>{

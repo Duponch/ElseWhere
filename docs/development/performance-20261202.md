@@ -1,5 +1,13 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Reprise au schéma 430 · croissance des lots animaux
+
+La branche `codex-perf2` part de `bb8ad93a`, avec le dimensionnement du premier lot reporté dans `1be88338`. Lors d’une croissance, `growPawnBuffers` partageait le nouveau tampon intercalé, mais créait un objet `InterleavedBufferAttribute` par géométrie. Le corps et le marqueur avaient donc des vues distinctes. Le remplacement garde désormais une vue unique par identité source et bascule tous les consommateurs avant de notifier la retraite des géométries. Le travail intervient seulement à la croissance.
+
+Deux cas isolés exercent les vrais modèles et marqueurs du lièvre et de l’alpaga lors des transitions 16 → 32 → 64. Ils reproduisent tous deux l’échec d’identité avant le correctif et passent après, avec les drapeaux conservés. Les tests de feu attaché et des alias de géométrie passent aussi. Les trois cas intégrés de `WildlifeLayer` s’arrêtent sur `No shared actual animal model for alphabeaver` avant les assertions du marqueur, avec le même échec avant et après le correctif. L’alphacastor est inscrit dans le catalogue actif de la faune, mais son modèle est absent du registre du rendu.
+
+## Premier lot · schéma 421
+
 Référence `8e768cd6`, branche `codex-perf1`. Yes provient de la sauvegarde Steam lue en place avec `scripts/import-rws.ts --ticks 0 --no-planet`. La carte importée est validée et son aller-retour de sauvegarde est exact. Elle contient 13 colons, 150 animaux, 2 184 structures et 2 264 piles. Les Forges est le témoin de stress versionné `public/test-saves/v432/les-forges-crash-test.json`.
 
 Le banc de publication du 25 novembre charge les sauvegardes par le parcours normal du client. Le routeur local Playwright sert les distributions gelées et les ressources du projet. Chrome 158.0.8127.89 utilise le backend WebGPU Three et l’adaptateur AMD RDNA-1, en 1 440 × 1 000, DPR 1, avec les réglages graphiques initiaux, le son et la musique désactivés. Le compositeur est configuré pour mesurer les soumissions au-delà de la fréquence de l’écran. Chaque fenêtre suit 5 s d’échauffement. Les ticks/s correspondent au front physique reçu, phases comprises, en macro-ticks de 10 ticks Core. Les données brutes et les adaptations locales des sondes sont sous `tmp/perf-20261202/`.
