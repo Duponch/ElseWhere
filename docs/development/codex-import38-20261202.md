@@ -14,7 +14,7 @@ L’aperçu conserve un flux privé par candidat et projette l’âge sur des un
 
 **Quêtes naturelles.** L’asile rejoint les occasions du conteur. Le cycle, la courbe d’acceptation, la sélection par population et par récence et le tirage réservoir reprennent les règles Core. Les anciennes occasions restent jouables jusqu’à la borne suivante. L’import lit la graine signée `persistentRandomValue` et la date d’installation source quand elles sont admises. Cassandra et Phoebe utilisent alors le composant Core-only d’index 20. Le flux Verse de sélection reste privé à Elsewhere. Les racines du réfugié à terre et du prisonnier volontaire conservent leurs tickets, sans producteur de site ni d’occupant. [Règles, sources et limites](quest-generation-446-20261202.md)
 
-**Trajets et télévision.** `Pawn_PathFollower.ExposeData` écrit le prochain pas, son coût initial, son coût restant et la destination. Le lecteur garde le pas et sa fraction restante lorsque le moteur humain peut les représenter. Le suffixe du trajet se reconstruit dans la carte Elsewhere. La recherche, le travail profond, le repos et les loisirs exigent une destination et un mode de contact concordants avec le travail local admis. Cette reprise couvre aussi l’approche d’ouverture, d’éjection, de rebouchage et de télévision. Le transport des piles, les factures et la peinture multi-étapes peuvent changer de cible en cours de reprise et gardent leur adaptation. Un pas incompatible reste signalé et ne donne aucun travail ni loisir d’avance.
+**Trajets et télévision.** `Pawn_PathFollower.ExposeData` écrit le prochain pas, son coût initial, son coût restant et la destination. Le lecteur garde le pas et sa fraction restante lorsque le moteur humain peut les représenter. Le suffixe du trajet se reconstruit dans la carte Elsewhere. La recherche, le travail profond, le repos et les loisirs exigent une destination et un mode de contact concordants avec le travail local admis. Cette reprise couvre aussi l’ouverture, l’éjection, le rebouchage, la télévision, les deux approches de `HaulToCell` et l’arrivée à l’établi quand tous les ingrédients d’une facture sont déposés. La collecte d’ingrédients, la peinture multi-étapes et les trajets avec une cible de remplacement gardent leur adaptation. Un pas incompatible reste signalé sans travail ni loisir acquis d’avance.
 
 `JobDriver_WatchTelevision` distingue le siège de `targetC` du lit et de son attente. Le lit réel reste réservé. `WatchBuildingUtility.CanWatchFromBed` applique le rectangle de vision de l’appareil, la place occupée, l’orientation du lit et le dégagement de la vue. La position reprend la pose couchée éveillée existante et le personnel soignant conserve la place de contact clinique. Le sommeil reprend dans le même lit à la fin de la condition d’éveil. La durée d’attente d’origine est projetée au pas local de 10 ticks Core.
 
@@ -22,11 +22,13 @@ L’aperçu conserve un flux privé par candidat et projette l’âge sur des un
 
 | Témoin | Import | Ticks locaux | Relectures | Anniversaire | Publications adoptées | Pertes déclarées |
 |---|---:|---:|---|---|---:|---:|
-| Yes | 13,374 s | 600 | Identiques avant et après | Franchi | 4 | 0 |
-| Test | 13,638 s | 600 | Identiques avant et après | Franchi | 4 | 0 |
-| GeneratedSave, mode développeur | 7,880 s | 600 | Identiques avant et après | Franchi | 4 | 0 |
+| Yes | 12,428 s | 600 | Identiques avant et après | Franchi | 4 | 0 |
+| Test | 12,184 s | 600 | Identiques avant et après | Franchi | 4 | 0 |
+| GeneratedSave, mode développeur | 8,136 s | 600 | Identiques avant et après | Franchi | 4 | 0 |
 
 Les trois fichiers source ont conservé leur empreinte. Les causes terminales de décès que Core n’a jamais écrites restent indéterminables dans Yes.
+
+Le contrat de GeneratedSave continue d’utiliser le mode développeur pour reprendre les factures verrouillées. Sur le point d’entrée normal `runRwsImport`, la conversion retourne `converted` en 445 comme en 446.
 
 ## Coût mesuré
 
@@ -48,6 +50,8 @@ Le premier import Yes du lot décalait de 106 la frontière d’identités local
 
 Yes est plus rapide dans trois des quatre paires de la dernière série. L’écart médian apparié vaut −0,872 ms, alors que les médianes de séries diffèrent de +0,240 ms. Sur Les Forges, deux paires sur quatre sont plus rapides. Les mesures de simulation se recouvrent et le contrat de non-régression reste à établir. Le contrôle par étape confirme que la création de la colonie provisoire représente la majeure partie de l’import, avec 10,202 s en médiane sur la base et 10,134 s sur le lot dans cette série. Le lecteur de trajets évite désormais de chercher une route de repli quand seul le pas engagé intéresse la reprise du travail.
 
+La reprise des pas de transport et de retour à l’établi conserve l’empreinte de l’export converti de Yes utilisé pour l’A/B. Son import isolé vaut 12,035 s. La qualification de ces lecteurs a rejoué les trois témoins et les 19 tests ciblés de trajectoire et de télévision. Le typage complet passe.
+
 ## Régression
 
 `food-crops` a signalé un budget de chemin périmé et une horloge de détérioration périmée dans deux observations où le test avançait directement le temps. Le test de cuisine vérifie aussi le refus réel par filtre avant de réautoriser le maïs. Le test V83 utilise désormais l’archive historique du dépôt et teste le rejet de chacun des cinq types d’injection. Les nombres de lots résidents suivent le catalogue de présentation, avec des assertions conservées sur l’identité des buffers, l’immuabilité du monde et l’usage des attributs.
@@ -62,4 +66,4 @@ Le premier passage a terminé 127 fichiers sur les 2 179 du registre et trouvé 
 
 Le quatrième groupe vérifie aussi le panneau de dressage selon la domesticité, la précision simple et l’horloge du combat des animaux, ainsi que l’ancien format d’un cadavre qui précède le propriétaire d’inventaire. Le test d’ordre de conduite en 376 retire explicitement les seules mesures d’historique générées par la fixture actuelle. Il conserve son pas, sa route, ses identités et la comparaison de la migration par numéro. Pour la mêlée, une vraie archive 71 sert de base à la forme 77. Le test vérifie que le même ordre animal est accepté sous 78 après son refus sous 77.
 
-Les 43 échecs d’assertions ou de préparation ont repassé leurs cas ciblés, y compris le retrait de carte de l’archive géographique contrôlée par empreinte. Quatre autres contrôles avaient expiré à 120 secondes. Leur délai a été aligné à 240 secondes en conservant toutes leurs assertions. Le cas clinique de l’animal à terre du port 298 passe avec la préparation 310 qui possède son budget de chemin réel. La sélection complète, dont le fichier de promenade animale interrompu, reste à exécuter.
+Les 43 cas d’assertion ou de préparation sont verts au rejeu ciblé, y compris le retrait de carte de l’archive géographique contrôlée par empreinte. Les quatre contrôles de présentation expirés à 120 secondes repassent aussi avec leurs assertions d’origine et un délai de 240 secondes. Leurs temps observés sont 172,1 s, 185,1 s, 205,2 s et 212,9 s. Le cas clinique de l’animal à terre du port 298 passe avec la préparation 310 qui possède son budget de chemin réel. La sélection complète, dont le fichier de promenade animale interrompu, reste à exécuter.
