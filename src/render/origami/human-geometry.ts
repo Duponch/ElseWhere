@@ -194,7 +194,9 @@ const chestParts=new Set([
   'reference-torso','apparel-flak-vest','apparel-duster-left','apparel-duster-right','apparel-parka-coat',
   'apparel-recon-body','apparel-recon-breastplate','apparel-plate-breast','apparel-plate-plackart',
 ]);
-const chestEdgeParts=new Set(['apparel-duster-left','apparel-duster-right','apparel-recon-breastplate','apparel-plate-plackart']);
+// The bare torso also cuts its side quads at the crests: otherwise the sculpted
+// front meets their long edges in T-junctions and the closed body opens.
+const chestEdgeParts=new Set(['reference-torso','apparel-duster-left','apparel-duster-right','apparel-recon-breastplate','apparel-plate-plackart']);
 const HUMAN_VERTEX_STRIDE=18;
 
 /** Cut the front at the two crests, sternum and taper lines. Apply the same
@@ -261,10 +263,13 @@ function fitChestFace(data:number[],start:number,fitFrontEdges:boolean):void {
     // Both halves of a side quad must share their exact subdivision. Cutting
     // just the half with the forward edge leaves a T-junction across its UV.
     const sideFit=fitFrontEdges&&(face.some(p=>p.front)||triangles[index^1]?.some(front));
-    if(!frontFace&&!sideFit){data.push(...triangle.flat());continue;}
+    // Side quads cut at the crests also split their back edge: the flat back
+    // takes the same horizontal cuts so the closed surface keeps no T-junction.
+    const backFace=fitFrontEdges&&triangle.every(v=>v[5]!< -.9);
+    if(!frontFace&&!sideFit&&!backFace){data.push(...triangle.flat());continue;}
     let rows=[face];
     for(const plane of planesY)rows=cut(rows,1,plane);
-    const polygons=rows.flatMap(row=>{
+    const polygons=backFace?rows:rows.flatMap(row=>{
       if(row.every(p=>p.values[1]!<=lowerY+epsilon))return [extendCreaseBoundary(row,lowerY)];
       if(row.every(p=>p.values[1]!>=upperY-epsilon))return [extendCreaseBoundary(row,upperY)];
       let cells=[row];
