@@ -1,6 +1,7 @@
 import {ITEM_DEFINITIONS} from '../sim/items';
 import {isCarpetFloor355,carpetColor355} from '../sim/carpet-355';
 import {drawCatalogueArtwork} from './picto-catalogue-artwork';
+import {drawStrawberry435} from './strawberry-artwork-435';
 
 /** One original drawing per semantic symbol, shared by Canvas, SVG and atlases.
  * Coordinates are authored, not randomly displaced at paint time. Slightly
@@ -167,7 +168,8 @@ export function pictoArtwork(input:string):PictoArtwork|undefined {
  if(id.startsWith('mountain-')){const ore=id.slice(9);rock(d,stoneColors[ore]??P.stone);d.shape([[24,31],[31,23],[39,30],[34,40],[25,40]],stoneColors[ore]??P.ochre);id='drawn';}
  if(id.startsWith('plant:')){
   const plant=id.slice(6);
-  if(/tree|oak|birch|pine|poplar|drago|saguaro/.test(plant))tree(d,plant);
+  if(plant==='strawberry')drawStrawberry435(d,P);
+  else if(/tree|oak|birch|pine|poplar|drago|saguaro/.test(plant))tree(d,plant);
   else if(/corn|rice|haygrass/.test(plant))wheat(d);
   else if(/rock/.test(plant))rock(d);
   else if(/berry|berries|brambles/.test(plant)){sprout(d);for(const[x,y]of[[17,30],[26,26],[42,17],[45,25]])d.ellipse(x!,y!,3.4,3.4,P.plum);}

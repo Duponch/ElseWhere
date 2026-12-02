@@ -38,7 +38,7 @@ const LEAFLESS_TICKS=6000;
  * The bound is only ever earlier than the change, so skipping until then
  * yields the same values as reading every plant at every publication. */
 function naturalVisualDue(world:World,r:Resource,readGrowth:()=>number,ready:boolean):number {
- if(r.kind==='healroot')return world.tick;
+ if(r.kind==='healroot'||r.kind==='strawberry')return world.tick;
  let due=Infinity;
  const leaflessAt=r.plantLife?.leaflessAt;
  if(leaflessAt!==undefined&&world.tick-leaflessAt<LEAFLESS_TICKS)due=leaflessAt+LEAFLESS_TICKS;
@@ -112,7 +112,7 @@ export class WorkerNaturalAppearance {
    if(!checkpoint&&before&&world.tick<before.due&&!touched.has(id))continue;
    current=r;value=undefined;
    const size=floraSize(world,r,readGrowth),ready=harvestable(world,r,readGrowth),ripe=r.kind==='berries'&&ready,
-    leafless=plantLeafless(world,r),support=r.kind==='healroot'&&hydroponicBasinAt(world,r)!==undefined;
+    leafless=plantLeafless(world,r),support=(r.kind==='healroot'||r.kind==='strawberry')&&hydroponicBasinAt(world,r)!==undefined;
    if(!Number.isFinite(size)||size<=0||size>1)throw Error('Invalid natural visual size');
    const due=naturalVisualDue(world,r,readGrowth,ready);
    if(before&&same(before,r,size,ripe,leafless,ready,support)){before.due=due;continue;}
@@ -139,7 +139,7 @@ export class WorkerNaturalAppearance {
    let value:number|undefined;const readGrowth=():number=>value??(value=(r.growth??1)===1?1:growth(r));
    const capture=this.captures.get(r.id);if(!naturalCapture(capture))throw Error(`Natural visual capture missing for resource ${r.id}`);
    const size=floraSize(world,r,readGrowth),ready=harvestable(world,r,readGrowth),ripe=r.kind==='berries'&&ready,
-    leafless=plantLeafless(world,r),support=r.kind==='healroot'&&hydroponicBasinAt(world,r)!==undefined;
+    leafless=plantLeafless(world,r),support=(r.kind==='healroot'||r.kind==='strawberry')&&hydroponicBasinAt(world,r)!==undefined;
    if(!same(capture,r,size,ripe,leafless,ready,support))throw Error(`Skipped natural visual change for resource ${r.id} at tick ${world.tick} (due ${capture.due})`);
   }
  }

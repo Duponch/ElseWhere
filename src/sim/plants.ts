@@ -1,3 +1,4 @@
+import {STRAWBERRY_435} from './strawberry-435.ts';
 import {plantCompletelyIgnoresFertility256,plantSubstrateAllowed256} from './plant-substrate-256.ts';
 import {cropYieldFactor347} from './game-profile.ts';
 import {naturalPlantSubstrate256,terrainGroundFertility256} from './natural-terrain-runtime-256.ts';
@@ -16,6 +17,7 @@ import { DEVILSTRAND_PLANT_358 } from './devilstrand-358.ts';
 import {isDeadStump382} from './native-special-plants-382.ts';
 
 export const PLANT_DEFINITIONS = Object.freeze({
+  strawberry:STRAWBERRY_435,
   smokeleaf:{label:'Fumefeuille',growDays:7.5,minFertility:.5,sensitivity:1,afterHarvest:0,yield:9},
   psychoid:{label:'Psychoïde',growDays:9,minFertility:.5,sensitivity:.4,afterHarvest:0,yield:8},
   tinctoria:{label:'Tinctoria',growDays:2,minFertility:.7,sensitivity:1,afterHarvest:0,yield:1},

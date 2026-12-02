@@ -13,7 +13,7 @@ export const BLIGHT_COLOR=0xa26b32;
 export const floraColor=(r:Resource):number=>r.blight?BLIGHT_COLOR:(r.kind==='psychoid'||r.kind==='smokeleaf')?0x809256:r.kind==='tinctoria'?0xb885be:FLORA_COLORS[isMedicinalPlant(r)?'healroot-wild':r.species??'berry-bush'];
 export const isClusterPlantSpecies=(species:Resource['species']):boolean=>species==='grass'||species==='tall-grass';
 export const floraTreeHeight=(r:Resource):number=>r.species==='timbershroom'?1.65:r.species==='saguaro'?2.2:r.species==='drago'?3.25:r.species==='pine'?4.6:r.species==='poplar'?4.3:r.species==='bamboo'?3.4:r.species==='palm'?4.5:r.species==='cypress'?4.8:r.species==='willow'?3.6:3.8;
-export const hydroponicFloraHeight=(world:World,r:Resource):number=>(r.kind==='healroot'||r.kind==='tinctoria'||(r.kind==='psychoid'||r.kind==='smokeleaf'))&&hydroponicBasinAt(world,r)?HYDROPONIC_SUPPORT_HEIGHT:0;
+export const hydroponicFloraHeight=(world:World,r:Resource):number=>(r.kind==='strawberry'||r.kind==='healroot'||r.kind==='tinctoria'||(r.kind==='psychoid'||r.kind==='smokeleaf'))&&hydroponicBasinAt(world,r)?HYDROPONIC_SUPPORT_HEIGHT:0;
 export const floraIdentity=(world:World,r:Resource,appearance?:NaturalObservation):string=>{
   const support=hydroponicFloraHeight(world,r);
   return `${r.kind}:${r.x}:${r.z}:${r.stone??''}:${r.species??''}:${appearance?.size??floraSize(world,r)}:${isMedicinalPlant(r)&&(appearance?.leafless??plantLeafless(world,r))}${r.blight?':blight':''}${support?`:support=${support}`:''}`;
@@ -73,6 +73,11 @@ export function appendFlora(parts:FloraParts,world:World,r:Resource,turn:number,
         sx:.12,sy:.20,sz:.23,ry:angle,color:r.blight?BLIGHT_COLOR:0xa6b896});
     }
     add(parts.bushes,{y:.37,sx:.10,sy:.10,sz:.10,color:r.blight?0x68513a:0xb7a5b9});
+  } else if(r.kind==='strawberry') {
+    // Low rosette and red fruit share the existing bush/berry chunk batches.
+    add(parts.bushes,{y:.12,sx:.30,sy:.12,sz:.30,ry:turn,key:r.id});
+    for(let i=0;i<3;i++){const a=turn+i*2.094;add(parts.bushes,{dx:.20*Math.sin(a),dz:.20*Math.cos(a),y:.16,sx:.15,sy:.08,sz:.20,ry:a});}
+    for(let i=0;i<4;i++){const a=turn+i*2.4;add(parts.fruit,{dx:.19*Math.sin(a),dz:.19*Math.cos(a),y:.18+(i%2)*.04,sx:.95,sy:1.15,sz:.95,color:r.blight?0x68513a:0xb74e48,key:fruit});}
   } else if(r.kind==='tinctoria'||(r.kind==='psychoid'||r.kind==='smokeleaf')) {
     for(let i=0;i<3;i++){const a=turn+i*2.4,dx=.18*Math.sin(a),dz=.18*Math.cos(a);
       add(parts.blades,{dx,dz,y:.20,sx:.08,sy:.38,sz:.17,color:0x62915b,ry:a});

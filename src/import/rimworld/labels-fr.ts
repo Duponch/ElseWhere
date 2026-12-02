@@ -5,6 +5,7 @@
 import {ITEM_DEFINITIONS} from '../../sim/items.ts';
 import {ANIMAL_SPECIES} from '../../sim/animal-species.ts';
 import {FLORA_DEFINITIONS} from '../../sim/biome-flora.ts';
+import {PLANT_DEFINITIONS} from '../../sim/plants.ts';
 import {TRAITS} from '../../sim/traits.ts';
 import {buildingLabels} from '../../ui/building-labels.ts';
 import {TERRAIN_LABELS} from '../../ui/terrain-inspection.ts';
@@ -20,7 +21,7 @@ function nameOf(family:Family,id:string):string|undefined {
   case 'items':case 'apparel':case 'weapons':return id==='active-mech-drop-pod'?own(buildingLabels,id):labelOf(ITEM_DEFINITIONS,id);
   case 'buildings':return own(buildingLabels,id);
   case 'animals':{const label=labelOf(ANIMAL_SPECIES,id);return label&&capital(label);}
-  case 'plants':return labelOf(FLORA_DEFINITIONS,id)??labelOf(ITEM_DEFINITIONS,id);
+  case 'plants':return labelOf(FLORA_DEFINITIONS,id)??labelOf(PLANT_DEFINITIONS,id)??labelOf(ITEM_DEFINITIONS,id);
   case 'traits':return labelOf(TRAITS,id);
   case 'terrain':return own(TERRAIN_LABELS,id);
   case 'research':return researchProjects.find(project=>project.id===id)?.title;

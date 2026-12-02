@@ -462,6 +462,7 @@ export function nativeSpecialRows(state: NativeUiState, nativeActions: NativeUiA
       await send({ type: 'growing-policy', zoneId: current.id, plant, allowSow: current.allowSow, allowCut: current.allowCut });
     }, false, zone.plant === plant, growingCultureHelp(plant, world));
     const choice = button('special-crop-select', growingPlantLabel291(zone.plant), () => {}, false, false, growingCultureHelp(zone.plant, world));
+    if(zone.plant==='strawberry')choice.icon='resource-strawberry';
     choice.select = { value: zone.plant, options: choices.map(plant => ({value:plant,label:growingPlantLabel291(plant),hint:growingCultureHelp(plant,world)})), onChange:async value => {
       const plant = choices.find(plant => plant === value); if (plant) await choosePlant(plant).onActivate();
     } };

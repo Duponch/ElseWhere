@@ -29,4 +29,4 @@ export const growingPlantLabel291=(plant:GrowingPlant291):string=>isForestrySpec
 export const growingPlantMinFertility291=(plant:GrowingPlant291):number=>isForestrySpecies291(plant)?FLORA_DEFINITIONS[plant].minFertility:PLANT_DEFINITIONS[plant].minFertility;
 /** Local work units: ten Core ticks each; speed/light remain runtime inputs. */
 export const growingPlantSowTicks291=(plant:GrowingPlant291):number=>isForestrySpecies291(plant)?400:plant==='healroot'?8:plant==='smokeleaf'?40:plant==='devilstrand'?DEVILSTRAND_SOW_TICKS_358:plant==='tinctoria'?54:17;
-export const growingPlantSowSkill291=(plant:GrowingPlant291):number=>plant==='cocoa'?8:isForestrySpecies291(plant)?6:plant==='healroot'?8:plant==='smokeleaf'?4:plant==='hops'?3:plant==='psychoid'?6:plant==='devilstrand'?DEVILSTRAND_PLANT_358.sowMinSkill:0;
+export const growingPlantSowSkill291=(plant:GrowingPlant291):number=>plant==='strawberry'?5:plant==='cocoa'?8:isForestrySpecies291(plant)?6:plant==='healroot'?8:plant==='smokeleaf'?4:plant==='hops'?3:plant==='psychoid'?6:plant==='devilstrand'?DEVILSTRAND_PLANT_358.sowMinSkill:0;

@@ -75,6 +75,8 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  // Schema 435 adds no strawberry defaults. Actual strawberry plants, zones,
+  // and work are retained so the historical validator rejects the future crop.
   if(version<434){
     delete o.lightColor;
     if(Array.isArray(o.structures))o.structures=o.structures.filter(s=>s?.kind!=='flood-light');

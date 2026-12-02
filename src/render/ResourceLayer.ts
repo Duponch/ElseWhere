@@ -177,7 +177,7 @@ function resizeResources(world:World,group:THREE.Group,resources:ResourceLookup,
 }
 
 function visibleResourceKeys(world:World,r:World['resources'][number],appearance?:NaturalAppearanceReader):number[]{
-  if(r.kind!=='berries'&&r.kind!=='tinctoria'&&(r.kind!=='psychoid'&&r.kind!=='smokeleaf')&&!r.species&&!isMedicinalPlant(r))return [r.id];
+  if(r.kind!=='strawberry'&&r.kind!=='berries'&&r.kind!=='tinctoria'&&(r.kind!=='psychoid'&&r.kind!=='smokeleaf')&&!r.species&&!isMedicinalPlant(r))return [r.id];
   return [r.id,...((appearance?.read(r).leafless??plantLeafless(world,r))?[]:[-r.id*2]),...((appearance?appearance.harvestable(r):harvestable(world,r))?[-r.id*2-1]:[])];
 }
 
@@ -813,7 +813,7 @@ export class ResourceLayer {
       if(previous?.signature===signature){this.deferredChunks.delete(key);continue;}
       this.graphicsComparisonRevision++;
       const sizes=new Map(rows.map(row=>[row.resource.id,row.size])),visibleKeys=new Set<number>();
-      for(const row of rows){const r=row.resource;visibleKeys.add(r.id);if(r.kind==='berries'||r.kind==='tinctoria'||(r.kind==='psychoid'||r.kind==='smokeleaf')||r.species||isMedicinalPlant(r)){if(!row.leafless)visibleKeys.add(-r.id*2);if(r.kind==='berries'?row.ripe:ripe(r))visibleKeys.add(-r.id*2-1);}}
+      for(const row of rows){const r=row.resource;visibleKeys.add(r.id);if(r.kind==='strawberry'||r.kind==='berries'||r.kind==='tinctoria'||(r.kind==='psychoid'||r.kind==='smokeleaf')||r.species||isMedicinalPlant(r)){if(!row.leafless)visibleKeys.add(-r.id*2);if(r.kind==='berries'?row.ripe:ripe(r))visibleKeys.add(-r.id*2-1);}}
       let resourceLookup:Map<number,Resource>|undefined;
       const chunkResourcesById=()=>resourceLookup??=new Map(rows.map(row=>[row.resource.id,row.resource]));
       if (previous&&rows.every(row => previous.identities.get(row.resource.id) === row.identity)) {
@@ -882,7 +882,7 @@ export class ResourceLayer {
           appendFlora({trunks,crowns,cones,cacti,blades:cropBlades,bushes:cropBushes,fruit:cropFlowers},world,resource,turn,row.size);
           continue;
         }
-        if(resource.species||isMedicinalPlant(resource)){appendFlora({trunks,crowns,cones,blades,cacti,bushes,fruit:berries},world,resource,turn,row.size);continue;}
+        if(resource.kind==='strawberry'||resource.species||isMedicinalPlant(resource)){appendFlora({trunks,crowns,cones,blades,cacti,bushes,fruit:berries},world,resource,turn,row.size);continue;}
         if (resource.kind === 'rock') {
           rocks.push({ x, y: 0.3, z, sx: 0.46 + n * 0.14, sy: 0.35 + n * 0.15, sz: 0.43, ry: turn, color: resource.stone ? stoneColor(resource.stone) : 0x92998d, pigment:'stone' });
         } else {

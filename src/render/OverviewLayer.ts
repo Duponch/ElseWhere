@@ -14,7 +14,7 @@ import { syncTerrainPaintUvs } from './TerrainLayer';
 import { OverviewBatch,configureOverviewMaterial } from './OverviewBatch';
 
 type OverviewKind='tree'|'berries'|'wild-plant'|'rock';
-const overviewKind=(r:Resource):OverviewKind=>r.kind==='healroot'||(r.kind==='tinctoria'||(r.kind==='psychoid'||r.kind==='smokeleaf'))?'wild-plant':r.kind as OverviewKind;
+const overviewKind=(r:Resource):OverviewKind=>r.kind==='strawberry'?'berries':r.kind==='healroot'||(r.kind==='tinctoria'||(r.kind==='psychoid'||r.kind==='smokeleaf'))?'wild-plant':r.kind as OverviewKind;
 
 /** Resident distant representation. Switching zoom never rebuilds geometry.
  * Terrain keeps its exact heights/colors. Tiny fruit/branches yield to silhouettes. */

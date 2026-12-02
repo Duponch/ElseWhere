@@ -1,4 +1,5 @@
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
+import {STRAWBERRY_VERSION_435} from './strawberry-435.ts';
 import type { PowerParentReader } from './power-parent-validation.ts';
 import type { StagingGeometryReader } from './staging-validation.ts';
 import type { ValidationIdentityContext,ValidationIdentityMembership } from './validation-identities.ts';
@@ -16,7 +17,7 @@ const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&
 const integer=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 const hydro=(v:unknown):v is Record<string,unknown>=>record(v)&&v.kind==='hydroponics-basin';
 const hydroCrops=['rice','potato','cotton','healroot','hops','tinctoria'];
-const hydroCropInVersion=(kind:string,version:number):boolean=>hydroCrops.includes(kind)&&(kind!=='hops'||version>=265)&&(kind!=='tinctoria'||version>=382);
+const hydroCropInVersion=(kind:string,version:number):boolean=>kind==='strawberry'?version>=STRAWBERRY_VERSION_435:hydroCrops.includes(kind)&&(kind!=='hops'||version>=265)&&(kind!=='tinctoria'||version>=382);
 export const hydroponicPlantAllowed=(world:World,basinId:number,plant:{kind:string;x:number;z:number}):boolean=>
   world.schemaVersion>=203&&hydroCropInVersion(plant.kind,world.schemaVersion)&&world.growingZones.some(z=>z.basinId===basinId&&z.cells.includes(plant.z*world.width+plant.x));
 

@@ -18,7 +18,7 @@ export const PLANT_MAP:Readonly<Record<string,DefMapping<PlantSpec>>>={
  Glowstool:wild('glowstool'),Agarilux:wild('agarilux'),Bryolux:wild('bryolux'),
  Plant_Rice:crop('rice'),Plant_Potato:crop('potato'),Plant_Corn:crop('corn'),Plant_Cotton:crop('cotton'),Plant_Healroot:crop('healroot'),
  Plant_Haygrass:crop('haygrass'),Plant_Hops:crop('hops'),Plant_Devilstrand:crop('devilstrand'),
- Plant_Strawberry:none('Fraisier cultivé : culture absente d’Elsewhere.'),Plant_Ambrosia:wild('ambrosia'),
+ Plant_Strawberry:crop('strawberry'),Plant_Ambrosia:wild('ambrosia'),
  Plant_Daylily:exact<PlantSpec>({pot:'daylily'}),Plant_Rose:none('Rosier (pot de fleurs) : fleur décorative absente.'),
  Plant_Tinctoria:crop('tinctoria'),Plant_Smokeleaf:crop('smokeleaf'),Plant_Psychoid:crop('psychoid'),
  Plant_TreeCocoa:wild('cocoa'),Plant_Timbershroom:wild('timbershroom'),Plant_TreeGauranlen:none('Arbre Gauranlen : extension, absent.'),
