@@ -55,8 +55,13 @@ test('hold-fire cancels acquired warmup, but engaged burst survives policy and p
   const cooldown=s.turret!.cooldownCore;
   for(const gun of [s,campTurret(copy)]){gun.power!.switchOn=false;gun.power!.on=false;}
   stepWorld(w,2);stepWorld(copy,2);expect(copy).toEqual(w);expect(s.turret!.cooldownCore).toBe(cooldown);
+  const startupCore=(Math.floor(w.tick*10/200)+1)*200;
   s.power!.switchOn=true;campTurret(copy).power!.switchOn=true;replayUntil(()=>s.power!.on);
-  expect(s.turret!.cooldownCore).toBe(cooldown-10);expect(validateWorld(w)).toEqual([]);
+  expect(w.tick).toBe(Math.ceil(startupCore/10));
+  expect(s.turret!.cooldownCore).toBe(cooldown-(w.tick*10-startupCore+1));
+  stepWorld(w);stepWorld(copy);expect(copy).toEqual(w);
+  expect(s.turret!.cooldownCore).toBe(cooldown-(w.tick*10-startupCore+1));
+  expect(validateWorld(w)).toEqual([]);
 });
 
 test('private second shot does not reacquire a fallen victim; a lost line fails with cooldown while preentry failure has none',()=>{
