@@ -74,7 +74,7 @@ test('kibble is a prospective cook recipe on both butcher stations with two exac
   expect(kibbleOutputUnits({kind:'butcher-table'})).toBe(50);expect(kibbleOutputUnits({kind:'butcher-spot'})).toBe(35);
 });
 
-test.each(['milk',...ANIMAL_MEAT_ITEMS] as const)('real protein %s satisfies its own quota with hay and raw vegetables',protein=>{
+test.each(['milk','human-meat',...ANIMAL_MEAT_ITEMS] as const)('real protein %s satisfies its own quota with hay and raw vegetables',protein=>{
   expect(kibbleIngredientGroup(protein)).toBe('protein');
   for(const vegetable of ['rice','berries','potato','corn','agave-fruit','hay']){
     expect(kibbleIngredientGroup(vegetable)).toBe('vegetable');
@@ -87,7 +87,7 @@ test('same-category substitutions, over/under quotas, invalid units and prepared
     [{item:'milk',quantity:21},{item:'hay',quantity:19}],[{item:'milk',quantity:20},{item:'hay',quantity:19}],
     [{item:'milk',quantity:20},{item:'hay',quantity:21}],[{item:'milk',quantity:19.5},{item:'hay',quantity:20.5}],
     [{item:'milk',quantity:20},{item:'hay',quantity:20},{item:'rice',quantity:0}]])expect(validKibbleIngredients(parts)).toBe(false);
-  for(const item of ['simple-meal','fine-meal','survival-meal','nutrient-paste-meal','kibble','wood','cloth','human-corpse','hare-corpse','human-meat']){
+  for(const item of ['simple-meal','fine-meal','survival-meal','nutrient-paste-meal','kibble','wood','cloth','human-corpse','hare-corpse']){
     expect(kibbleIngredientGroup(item)).toBeNull();expect(validKibbleIngredients([{item:'milk',quantity:20},{item,quantity:20}])).toBe(false);
   }
   expect(validKibbleIngredients([{item:'milk',quantity:10},{item:'hare-meat',quantity:10},{item:'hay',quantity:12},{item:'rice',quantity:8}])).toBe(true);
@@ -96,6 +96,8 @@ test('same-category substitutions, over/under quotas, invalid units and prepared
 test('creation has schema227 and no research, power, or skill prerequisite; all new inputs are explicit bill filters',()=>{
   const {w,s}=scene(),p=w.pawns[0]!,bill=s.bills![0]!;p.skills.cooking!.level=0;
   expect(productionResearchUnlocked(w,RECIPE)).toBe(true);expect(productionWorkerQualified(p,RECIPE)).toBe(true);
+  expect(newCookingBill(1,RECIPE).filters['human-meat']).toBe(true);
+  expect(newCookingBill(1,RECIPE,421).filters['human-meat']).toBeUndefined();
   const historical=newCookingBill(bill.id,RECIPE,227);
   expect(validBillSettings(historical,RECIPE,227)).toBe(true);expect(validBillSettings(historical,RECIPE,226)).toBe(false);
   // Core defaultIngredientFilter: fertilized eggs and insect jelly start refused.
