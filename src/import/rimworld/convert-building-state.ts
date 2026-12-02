@@ -1,3 +1,4 @@
+import {isPaintColor438,paintableBuilding438} from '../../sim/surface-paint-state-438.ts';
 /** Physical state on the source building itself, not a generated replacement.
  * Elapsed Core times are rebased to the current local clock; references to
  * pawns/contents are deliberately handled by their real owner importers. */
@@ -103,6 +104,12 @@ export function admitImportedStructureOwner(ctx:ImportContext,t:RwsThing,s:Struc
 /** Existing runtime states with bounded numerical formats. No forced change
  * to research, network wiring or operational availability is necessary. */
 export function importBuildingSnapshot(ctx:ImportContext,t:RwsThing,s:Structure):void {
+ const paint=text(t.node,'paintColorDef');
+ if(paint&&paint!=='null'){
+  if(ctx.w.schemaVersion>=438&&isPaintColor438(paint)&&paintableBuilding438(s)){s.paint438=paint;ctx.notes.def('building-state','Peinture','exact',paint);}
+  else ctx.notes.def('building-state','Peinture','dropped',undefined,'Couleur ou surface de peinture non représentée.');
+ }
+
  if(ctx.w.schemaVersion>=434&&isColorLamp434(s.kind)){
   const raw=text(t.node,'glowColorOverride');
   if(raw){

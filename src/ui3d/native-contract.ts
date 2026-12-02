@@ -248,6 +248,7 @@ export interface NativeUiState {
   fault?:string;
   saves:readonly SavedColony[];
   /** Schema 369: the colour of the Planifier tool. */
+  paintColor438?:import('../sim/surface-paint-state-438').PaintColor438;
   planColor369?:import('../sim/plans-369').PlanColor369;
   attackTargetMode?:'shoot'|'melee'|null;
 }
@@ -298,6 +299,7 @@ export interface NativeUiActions {
   /** Schema 369: the plan tools. `planColor369` picks the Planifier colour
    * (Core's colour grid); `editPlan369` arms Planifier on a plan (expand) or
    * Retirer le plan (shrink), as the plan gizmos do. */
+  paintColor438?:(color:import('../sim/surface-paint-state-438').PaintColor438,tool:'paint-building'|'paint-floor')=>void;
   planColor369?:(color:import('../sim/plans-369').PlanColor369)=>void;
   editPlan369?:(planId:number,shrink:boolean)=>void;
   paintAllowedArea?:(id:number,enabled:boolean)=>void;

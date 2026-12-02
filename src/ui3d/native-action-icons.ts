@@ -7,7 +7,7 @@ export type NativeActionIconKind=OriginalIcon|'wall'|'floor'|'floor-remove'|'bri
 // Semantic IDs belong to the catalogue, never to text translated for display.
 // Every delivered tool/project has an explicit entry or a floor-material rule.
 const families:Readonly<Record<string,NativeActionIconKind>>={
-  'flood-light':'lamp','light-color':'paint','light-color-copy':'copy','light-color-paste':'paste','pawn-rename':'rename','pawn-banish':'banish',
+  'paint-building':'paint','paint-floor':'paint','remove-building-paint':'paint','remove-floor-paint':'paint','flood-light':'lamp','light-color':'paint','light-color-copy':'copy','light-color-paste':'paste','pawn-rename':'rename','pawn-banish':'banish',
   architecte:'architecte',architect:'architecte',travail:'travail',work:'travail',planning:'planning',schedule:'planning',assignations:'assignations',assign:'assignations',animaux:'animaux',animals:'animaux',faune:'faune',wildlife:'faune',recherches:'recherches',research:'recherches',quetes:'quetes',quests:'quetes',monde:'monde',world:'monde',historique:'historique',history:'historique',factions:'factions',menu:'menu',ordres:'ordres',orders:'ordres',zones:'zones',
   structure:'wall',floors:'floor',furniture:'chair',temperature:'thermometer',recreation:'horseshoe',production:'workbench',power:'power',ship:'rocket',
   allow:'check',forbid:'cancel',strip:'shirt',plan:'plan','remove-plan':'plan-remove',

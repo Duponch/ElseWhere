@@ -5,7 +5,7 @@ import {readSnapshotStructureChanges} from '../bridge/snapshot-changes';
 // truthiness, optional clocks and whole EMP / wick object values. A native
 // tuple is serialized immediately; RAW keeps the original array expression.
 function tuple(s:Structure):unknown[] {
-  return [s.id,s.x,s.z,s.medical,s.prisoner,s.emp,s.fuel? s.fuel.ticks>0:undefined,s.door?.changedAt,s.door?.open,s.power?.on,s.power?.parentId,s.power?.switchOn,
+  return [s.id,s.x,s.z,s.paint438,s.medical,s.prisoner,s.emp,s.fuel? s.fuel.ticks>0:undefined,s.door?.changedAt,s.door?.open,s.power?.on,s.power?.parentId,s.power?.switchOn,
     s.turret?[s.turret.ammoQ,s.turret.autoReload,s.turret.holdFire,s.turret.targetKey,!!s.turret.warmup,
       s.turret.burst?.targetKey,!!s.turret.burst,s.turret.cooldownCore>0,s.turret.wick]:undefined,...(s.lightColor?[s.lightColor.red,s.lightColor.green,s.lightColor.blue]:[])];
 }

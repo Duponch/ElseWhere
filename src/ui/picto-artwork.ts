@@ -362,6 +362,14 @@ export function pictoArtwork(input:string):PictoArtwork|undefined {
  case 'passive-cooler':d.shape([[18,15],[47,15],[43,55],[22,55]],P.wood);d.ellipse(32,16,15,6,P.blue);for(const y of[29,41])d.line([[21,y],[44,y]],2);d.path('M 9 35 Q 2 26 9 19 M 55 38 Q 62 29 56 20',null,1.5,P.blue);break;
  case 'wall-lamp':d.rect(6,8,12,50,P.stone);d.line([[6,22],[18,22]],1.2);d.line([[6,40],[18,40]],1.2);d.line([[18,28],[30,28],[34,22]],3,P.wood);d.path('M 26 22 L 31 9 L 49 9 L 54 22 Z',P.paper);d.line([[27,23],[53,23]],2);for(const x of[30,40,50])d.line([[x,28],[x+(x<40?-2:x>40?2:0),35]],1.5,P.ochre);break;
  case 'flood-light':d.shape([[26,31],[38,31],[36,54],[47,58],[17,58],[28,54]],P.stone);d.line([[18,27],[46,27]],3,P.ink);for(const x of [7,35]){d.shape([[x,10],[x+23,8],[x+24,25],[x+1,28]],P.stone);d.shape([[x+4,13],[x+19,12],[x+20,22],[x+5,24]],P.paper);d.line([[x+8,15],[x+16,14]],1,P.ochre);}for(const x of [6,32,58])d.line([[x,32],[x+(x<32?-2:x>32?2:0),39]],1.5,P.ochre);break;
+ case 'paint-building':case 'paint-floor':case 'remove-building-paint':case 'remove-floor-paint':{
+  const floor=id.endsWith('floor')||id==='remove-floor-paint',remove=id.startsWith('remove-');
+  if(floor){d.shape([[6,40],[29,27],[56,41],[32,56]],P.stone);d.line([[18,34],[43,49]],1.2,P.paper);d.line([[18,48],[43,34]],1.2,P.paper);}
+  else{d.shape([[7,18],[36,9],[36,48],[7,56]],P.stone);d.shape([[36,9],[55,19],[55,54],[36,48]],P.paper);d.line([[9,29],[34,21]],1.4,P.ink);d.line([[9,41],[34,33]],1.4,P.ink);}
+  if(remove){d.shape([[23,38],[42,21],[54,33],[36,49]],P.paper);d.shape([[23,38],[36,49],[29,55],[17,45]],P.red);d.line([[37,52],[53,52]],2,P.ochre);}
+  else{d.shape([[24,42],[41,15],[47,18],[31,46]],P.wood);d.shape([[18,49],[23,38],[32,43],[29,53],[17,56]],P.blue);d.line([[21,50],[28,46]],1.2,P.paper);}
+  break;
+ }
  case 'light-color':d.ellipse(32,32,23,23,P.paper);for(const [x,y,c] of [[22,18,P.red],[42,22,P.green],[41,43,P.blue],[20,42,P.ochre]] as const)d.ellipse(x,y,6,6,c);d.ellipse(31,32,5,5,P.paper);break;
  case 'light-color-copy':d.rect(9,8,31,37,P.stone);d.rect(23,21,31,36,P.paper);d.ellipse(39,39,9,9,P.ochre);d.line([[39,31],[39,47]],1,P.red);break;
  case 'light-color-paste':d.rect(13,13,38,43,P.paper);d.rect(23,7,18,12,P.stone);d.line([[22,32],[33,43],[46,27]],3,P.green);d.ellipse(45,48,5,5,P.ochre);break;

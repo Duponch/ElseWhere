@@ -8,6 +8,7 @@ const EMPTY:Readonly<OrderedWorkClaims378>=Object.freeze({});
 export function captureOrderedWorkClaims378(world:World,exceptPawnId?:number):OrderedWorkClaims378 {
   if(Number(world.schemaVersion)<378)return EMPTY;
   let jobs:Set<number>|undefined,structures:Set<number>|undefined;
+  for(const pawn of world.pawns)if(pawn.id!==exceptPawnId)for(const d of pawn.paintTask438?.targets??[])if(d.target==='building')(structures??=new Set()).add(d.id);
   for(const pawn of world.pawns)if(pawn.id!==exceptPawnId)for(const order of pawn.orderedQueue378??[]){
     for(const target of orderedTargets378(order)){
       if(target.kind==='job')(jobs??=new Set()).add(target.id);

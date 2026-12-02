@@ -57,7 +57,7 @@ export function finishBridge(w:World,job:Job):boolean {
 }
 function revealWetGround(w:World,c:Cell):void {
   const index=c.z*w.width+c.x;
-  const tile=w.tiles[index]!;delete tile.bridge;markTerrainCellChanged(w.tiles,index);refreshDuckWaterCell256(w,c);
+  const tile=w.tiles[index]!;delete tile.bridge;delete tile.paint438;markTerrainCellChanged(w.tiles,index);refreshDuckWaterCell256(w,c);
   if(!terrainHoldsSnow256(tile.terrain)){setSnowDepth(w,index,0);delete tile.snowDepth;}
   if(!terrainAcceptsFilth256(tile))for(const f of [...w.filth?.items??[]])if(same(f,c))removeFilth(w,f);
 }

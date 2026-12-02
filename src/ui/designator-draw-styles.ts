@@ -23,6 +23,7 @@ const toolCategories:Readonly<Record<string,DrawStyleCategory>> = {
   stockpile:'zones', growing:'zones', 'remove-stockpile':'removeZones', 'remove-growing':'removeZones',
   home:'areas', 'remove-home':'areas', 'allowed-expand':'areas', 'allowed-shrink':'areas',
   'build-roof':'areas', 'remove-roof':'areas', 'ignore-roof':'areas', 'snow-clear':'areas', 'remove-snow-clear':'areas',
+  'paint-building':'orders','paint-floor':'orders','remove-building-paint':'orders','remove-floor-paint':'orders',
   deconstruct:'orders', 'smooth-surface':'orders', 'smooth-wall':'orders', 'smooth-floor':'orders',
   mine:'mine','mine-vein':'plants', chop:'plants', cut:'plants', harvest:'plants', cancel:'cancel', plan:'plans', 'remove-plan':'removePlans',
   'haul-chunks':'rectangle', allow:'rectangle', forbid:'rectangle', strip:'rectangle', uninstall:'rectangle',

@@ -1,3 +1,4 @@
+import {paintWanted438,paintProposal438,startPaint438,paintGiver438,type PaintProposal438} from './surface-paint-438.ts';
 import {isIedTrapKind357} from './ied-traps-357.ts';
 import {woodWallTouch301} from './wall-frame-kind-301.ts';
 import {captureOrderedWorkClaims378,orderedJobClaimed378} from './ordered-work-claims-378.ts';
@@ -148,6 +149,7 @@ export function destinationValid(world: World, pawn: Pawn): boolean {
 interface Candidate { surgery?:NonNullable<ReturnType<typeof surgeryProposal>>; animalHandling?:NonNullable<ReturnType<typeof handlingProposal>>; animalCare?:NonNullable<ReturnType<typeof animalCareProposal>>; firefighting?:NonNullable<ReturnType<typeof firefightingProposal>>; ward?:NonNullable<ReturnType<typeof wardenProposal>>; hunting?:NonNullable<ReturnType<typeof huntingProposal>>; research?:NonNullable<ReturnType<typeof researchProposal>>; feed?:NonNullable<ReturnType<typeof feedingProposal>>; patientRest?:NonNullable<ReturnType<typeof patientProposal>>; tend?:NonNullable<ReturnType<typeof tendingProposal>>; rescue?:{patientId:number;bedId:number;path:Cell[]}; whole?:true; clearance?:{resourceId:number;progress:number}; cooking?: CookingPlan; priority: number; rank: number; distance: number; id: number; job?: Job; sourceId?: number; quantity?: number; destination?: HaulDestination; target: Cell }
 interface Candidate {animalLeading?:NonNullable<ReturnType<typeof leadingProposal>>;animalProduct?:NonNullable<ReturnType<typeof productProposal>>}
 interface Candidate {brewing?:NonNullable<ReturnType<typeof barrelExtractionProposal265>>}
+interface Candidate {paint438?:PaintProposal438}
 interface Candidate {strip351?:import('./strip-351.ts').StripProposal351}
 interface Candidate {eggBox374?:import('./egg-box-374.ts').EggBoxProposal374}
 interface Candidate {deepWork?:NonNullable<ReturnType<typeof deepWorkProposal>>}
@@ -202,6 +204,7 @@ const WORK_FAMILIES:readonly {id:number;givers:readonly (readonly [RimWorkGiverI
  {id:26,givers:[['HunterHunt']]},
  {id:27,givers:[['Research']]},
  {id:28,givers:[['Drill'],['GroundPenetratingScan']]},
+ {id:30,givers:[['PaintBuilding'],['PaintFloor'],['RemovePaintBuilding'],['RemovePaintFloor']],minimumSchema:438},
  {id:29,givers:[['CleanFilth'],['CleanClearSnow']],rimOnly:true},
 ];
 
@@ -236,6 +239,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
     if(c.prisonerRelease){const basic=workPriority(pawn,'basic'),warden=workPriority(pawn,'warden');return basic>0&&(warden===0||basic<=warden)?'BasicReleasePrisoner':'ReleasePrisoner';}
     if(c.ward)return c.ward.task.kind==='food'?'DeliverFoodToPrisoner':c.ward.task.kind==='execute'?'DoExecution':'ChatWithPrisoner';
     if(c.brewing)return 'TakeBeerOutOfFermentingBarrel';
+    if(c.paint438)return c.paint438.giver;
     if(c.strip351)return 'Strip';
     if(c.eggBox374)return 'EmptyEggBox';
     if(c.animalRescue)return 'DoctorRescue';
@@ -301,6 +305,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
   const brewing=once(()=>world.schemaVersion>=265&&workPriority(pawn,'haul')>0&&structuresOfKind(world,'fermenting-barrel').some(s=>s.fermentation&&(s.fermentation.wort>0&&s.fermentation.progress>=1||barrelFreeCapacity265(world,s.id,pawn.id)>0&&(looseWort??=world.piles.some(p=>p.item==='wort'&&p.owner.type==='ground')))));
   const deepWorking=once(()=>deepWorkWanted(world,pawn));
   // Schema 351: WorkGiver_Strip.ShouldSkip when no Strip designation exists.
+  const painting=once(()=>paintWanted438(world)&&workPriority(pawn,'art')>0);
   const stripping=once(()=>stripWanted351(world)&&workPriority(pawn,'haul')>0);
   // Schema 374: WorkGiver_EmptyEggBox has a box whose eggs can be emptied.
   const emptyingEggBox=once(()=>eggBoxEmptyWanted374(world,pawn));
@@ -316,8 +321,8 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
   let canReload:boolean|undefined;
   const fires=once(()=>filteredStructures(world,'fuel-and-turrets',s=>isGunTurret406(s.kind)||isFueledBuilding(s.kind)).filter(s=>!orderedClaims.structures?.has(s.id)&&allows(s)&&(isGunTurret406(s.kind)?(canReload??=!turretReloadPawnReason(pawn))&&wantsTurretReload(world,s):wantsFuel(world,s))));
   const hoppers=once(()=>workPriority(pawn,'haul')>0?structuresOfKind(world,'hopper').filter(s=>!orderedClaims.structures?.has(s.id)&&allows(s)&&hopperFillWanted(world,s.id)):[]);
-  if (!world.jobs.length && !brewing() && !stripping() && !emptyingEggBox() && !deepWorking() && !handling() && !leading() && !gathering() && !vet() && !vetFeed() && !animalRescuing() && !cleaning() && !burying() && !fightingFire() && !warding() && !releasePatients().length && !selfCare() && !selfTreatment() && !tendable().length && !operations().length && !feedable().length && !patients().length && !researching() && !hunting() && !cooking() && !fires().length && !hoppers().length && (!storageCells(world).length || !world.piles.length && !world.packed.length || workPriority(pawn,'haul') === 0)) { pawn.planCooldown = PLAN_INTERVAL; return; }
-  if (!world.jobs.length && !brewing() && !stripping() && !emptyingEggBox() && !deepWorking() && !handling() && !leading() && !gathering() && !vet() && !vetFeed() && !animalRescuing() && !cleaning() && !burying() && !fightingFire() && !warding() && !releasePatients().length && !selfCare() && !selfTreatment() && !tendable().length && !operations().length && !feedable().length && !patients().length && !researching() && !hunting() && !cooking() && !fires().length && !hoppers().length && !mayImproveFurnitureStorage(world) && !mayImproveStorage(world)) {pawn.planCooldown=PLAN_INTERVAL;return;}
+  if (!world.jobs.length && !brewing() && !stripping() && !painting() && !emptyingEggBox() && !deepWorking() && !handling() && !leading() && !gathering() && !vet() && !vetFeed() && !animalRescuing() && !cleaning() && !burying() && !fightingFire() && !warding() && !releasePatients().length && !selfCare() && !selfTreatment() && !tendable().length && !operations().length && !feedable().length && !patients().length && !researching() && !hunting() && !cooking() && !fires().length && !hoppers().length && (!storageCells(world).length || !world.piles.length && !world.packed.length || workPriority(pawn,'haul') === 0)) { pawn.planCooldown = PLAN_INTERVAL; return; }
+  if (!world.jobs.length && !brewing() && !stripping() && !painting() && !emptyingEggBox() && !deepWorking() && !handling() && !leading() && !gathering() && !vet() && !vetFeed() && !animalRescuing() && !cleaning() && !burying() && !fightingFire() && !warding() && !releasePatients().length && !selfCare() && !selfTreatment() && !tendable().length && !operations().length && !feedable().length && !patients().length && !researching() && !hunting() && !cooking() && !fires().length && !hoppers().length && !mayImproveFurnitureStorage(world) && !mayImproveStorage(world)) {pawn.planCooldown=PLAN_INTERVAL;return;}
   const blocked = getBlocked();
   const clearingCells=new Set<number>();
   for(const job of world.jobs){
@@ -343,7 +348,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
   let reachable: Reachability | null = null;
   try{
   const first = ready[0];
-  if (first && (!brewing()||first.priority<workPriority(pawn,'haul')) && (!stripping()||first.priority<workPriority(pawn,'haul')) && (!emptyingEggBox()||first.priority<workPriority(pawn,'haul')) && !deepWorking() && (!handling()||first.priority<workPriority(pawn,'handle')) && (!leading()||first.priority<workPriority(pawn,'handle')) && (!gathering()||first.priority<workPriority(pawn,'handle')) && (!vet()||first.priority<workPriority(pawn,'doctor')) && (!vetFeed()||first.priority<workPriority(pawn,'doctor')) && (!animalRescuing()||first.priority<workPriority(pawn,'doctor')) && (!cleaning()||first.priority<workPriority(pawn,'clean')) && (!burying()||first.priority<workPriority(pawn,'haul')) && (!fightingFire()||first.priority<workPriority(pawn,'firefight')) && (!warding()||first.priority<workPriority(pawn,'warden')) && (!releasePatients().length||first.priority<releasePriority) && (!hunting()||first.priority<workPriority(pawn,'hunt')) && (!researching()||first.priority<=workPriority(pawn,'research')) && !selfCare() && !selfTreatment() && !tendable().length && !operations().length && !feedable().length && (!patients().length||patients().every(p=>workPriority(pawn,p.prisoner?'warden':'doctor')>first.priority)) && (!cooking() || productionRank()>first.priority) && (workPriority(pawn,'haul') === 0 || first.priority <= workPriority(pawn,'haul'))
+  if (first && (!painting()||first.priority<workPriority(pawn,'art')) && (!brewing()||first.priority<workPriority(pawn,'haul')) && (!stripping()||first.priority<workPriority(pawn,'haul')) && (!emptyingEggBox()||first.priority<workPriority(pawn,'haul')) && !deepWorking() && (!handling()||first.priority<workPriority(pawn,'handle')) && (!leading()||first.priority<workPriority(pawn,'handle')) && (!gathering()||first.priority<workPriority(pawn,'handle')) && (!vet()||first.priority<workPriority(pawn,'doctor')) && (!vetFeed()||first.priority<workPriority(pawn,'doctor')) && (!animalRescuing()||first.priority<workPriority(pawn,'doctor')) && (!cleaning()||first.priority<workPriority(pawn,'clean')) && (!burying()||first.priority<workPriority(pawn,'haul')) && (!fightingFire()||first.priority<workPriority(pawn,'firefight')) && (!warding()||first.priority<workPriority(pawn,'warden')) && (!releasePatients().length||first.priority<releasePriority) && (!hunting()||first.priority<workPriority(pawn,'hunt')) && (!researching()||first.priority<=workPriority(pawn,'research')) && !selfCare() && !selfTreatment() && !tendable().length && !operations().length && !feedable().length && (!patients().length||patients().every(p=>workPriority(pawn,p.prisoner?'warden':'doctor')>first.priority)) && (!cooking() || productionRank()>first.priority) && (workPriority(pawn,'haul') === 0 || first.priority <= workPriority(pawn,'haul'))
     && (first.priority<constructionHaulPriority(pawn)||!world.jobs.some(isConstruction))) {
     const source = first.job.kind === 'sow' ? world.piles.find(p => p.owner.type === 'ground' && sameCell(p.owner, first.job)) : undefined;
     if (!source || reservedSource(world, source.id) === 0) {
@@ -416,6 +421,10 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
   // to (and the work type of the priority, when it is not the giver's own).
   const candidateReach=reachable;
   const runFamily=(id:number):void=>{switch(id){
+   case 30:{
+    if(painting())for(const giver of ['RemovePaintBuilding','RemovePaintFloor','PaintBuilding','PaintFloor'] as const)if(reachableBy(giver)){const proposal=paintProposal438(world,pawn,candidateReach!,allows,giver);if(proposal){const candidate:Candidate={paint438:proposal,priority:workPriority(pawn,'art'),rank:0,distance:proposal.path.length,id:proposal.task.targets[0]!.id,target:proposal.cell};if(!best||cmp(candidate,best)<0)best=candidate;}}
+    return;
+   }
    case 0:{
   if(brewing()&&reachableBy('TakeBeerOutOfFermentingBarrel')){
     for(const candidate of fermentationHaulCandidates265(world,pawn,candidateReach))if(!best||cmp(candidate,best)<0)best=candidate;
@@ -884,6 +893,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
   }
   if(burying()&&(rim?!best||compareRimWorkGivers(rimWorkGiver('HaulCorpses'),workPriority(pawn,'haul'),rimWorkGiver(giverOf(best)),best.priority)<0:!best||workPriority(pawn,'haul')<best.priority||workPriority(pawn,'haul')===best.priority&&best.rank>1)&&assignBurial(world,pawn,()=>reachable))return;
   if(best?.cleaning){startCleaning(pawn,best.cleaning);return;}
+  if(best?.paint438){startPaint438(world,pawn,best.paint438);return;}
   if(best?.strip351){startStrip351(world,pawn,best.strip351);return;}
   if(best?.eggBox374){startEggBoxEmpty374(pawn,best.eggBox374);return;}
   if(best?.brewing){pawn.brewing=best.brewing.task;pawn.path=best.brewing.path;pawn.state=pawn.path.length?'moving':'working';return;}

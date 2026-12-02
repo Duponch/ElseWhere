@@ -1,3 +1,4 @@
+import {PAINT_COLORS_438,isPaintColor438} from '../sim/surface-paint-state-438';
 /** Linked walls: one continuous presentation surface for every wall cell and
  * every doorway lintel, the 3D counterpart of RimWorld's linked wall atlas.
  *
@@ -53,11 +54,12 @@ function shade(color: number, amount: number): number {
   return channel(16) << 16 | channel(8) << 8 | channel(0);
 }
 export function wallBodyColor(code: number): number {
+  const paint=materialNames[wallCodeMaterial(code)]?.split('|')[1];if(isPaintColor438(paint))return PAINT_COLORS_438[paint];
   if (code & 8) return TIMBER_BODY;
-  const material = materialNames[wallCodeMaterial(code)] || undefined;
+  const material = materialNames[wallCodeMaterial(code)]?.split('|')[0] || undefined;
   return buildingMaterialColor(material as Structure['material'], MASONRY_FALLBACK) ?? MASONRY_FALLBACK;
 }
-export function wallCapColor(code: number): number { return code & 8 ? TIMBER_CAP : masonryCapColor(wallBodyColor(code)); }
+export function wallCapColor(code: number): number { return materialNames[wallCodeMaterial(code)]?.includes('|')?masonryCapColor(wallBodyColor(code)):code & 8 ? TIMBER_CAP : masonryCapColor(wallBodyColor(code)); }
 /** The lighter cap band of a masonry wall of this body colour. */
 export const masonryCapColor = (body: number): number => shade(body, 1.1);
 
@@ -80,7 +82,7 @@ export function readWallGrid(world: Pick<World, 'width' | 'height' | 'structures
     if (s.x < 0 || s.z < 0 || s.x >= width || s.z >= height) continue;
     const at = s.z * width + s.x;
     if (s.kind === 'wall') {
-      codes[at] = encode(0, s.material === 'wood', indexOf(s.material)); ids[at] = s.id; material.set(at, s.material);
+      codes[at] = encode(0, s.material === 'wood', indexOf(s.paint438?(s.material??'')+'|'+s.paint438:s.material)); ids[at] = s.id; material.set(at, s.material);
     } else if (isRoomDoor(s.kind)) doors.push(s);
     else if(isWallAppliance(s.kind))appliances.push(s);
   }

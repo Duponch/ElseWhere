@@ -12,7 +12,7 @@ export interface DeconstructionLedger { lostHay365?:number; lostGold298?:number;
 export const deconstructionAt = (world: World, cell: Cell & {targetId?:number}) => world.structures.find(s => (cell.targetId===undefined||s.id===cell.targetId)&&footprintContains(s, cell));
 export const deconstructionTarget = (world: World, job: Job) => world.structures.find(s => s.id === job.deconstruction?.structureId);
 export function deconstructionReserved(world: World, id: number, exceptPawn?: number): boolean {
-  return world.jobs.some(j => (j.deconstruction?.structureId??j.furniture?.structureId) === id && j.reservedBy !== null && j.reservedBy !== exceptPawn);
+  return world.pawns.some(p=>p.id!==exceptPawn&&p.paintTask438?.targets.some(d=>d.target==='building'&&d.id===id))||world.jobs.some(j => (j.deconstruction?.structureId??j.furniture?.structureId) === id && j.reservedBy !== null && j.reservedBy !== exceptPawn);
 }
 /** Reserve the object, not its owner's bed assignment or a table's eating surface.
  * A queued order may follow the same pawn's service; other users must finish first. */

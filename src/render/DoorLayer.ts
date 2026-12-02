@@ -1,3 +1,4 @@
+import {PAINT_COLORS_438} from '../sim/surface-paint-state-438';
 import { markShadowFamily } from './shadow-casters';
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, mat4, normalLocal, positionLocal, transformNormal, uniform, clamp, select, texture, uv, instanceIndex, uint } from 'three/tsl';
@@ -121,7 +122,7 @@ export class DoorLayer {
   updateNative(world:World,cutaway:boolean,reset:boolean,doors:ReadonlyArray<World['structures'][number]>,axes:ReadonlyMap<number,0|1>,gateAxes:ReadonlyMap<number,0|1>):void {
     this.phaseWorld297=undefined;const phaseSlots=new Map(doors.map((structure,index)=>[structure.id,{slot:index*2,structure}]));
     if(reset){this.history.clear();this.key='';this.animation.reset();}
-    const key=String(cutaway)+doors.map(s=>`${s.id}:${s.kind}:${s.material}:${s.x}:${s.z}:${(s.kind==='fence-gate'?gateAxes:axes).get(s.z*world.width+s.x)??0}:${s.door!.changedAt}:${s.door!.from}:${s.door!.open}:${doorMotionTicks(s)}`).join('|');
+    const key=String(cutaway)+doors.map(s=>`${s.id}:${s.kind}:${s.material}:${s.paint438}:${s.x}:${s.z}:${(s.kind==='fence-gate'?gateAxes:axes).get(s.z*world.width+s.x)??0}:${s.door!.changedAt}:${s.door!.from}:${s.door!.open}:${doorMotionTicks(s)}`).join('|');
     if(key===this.key){this.phaseWorld297=world;this.phaseSlots297=phaseSlots;return;}this.key=key;this.targetTint.restore();
     const live=new Set(doors.map(s=>s.id));for(const id of this.history.keys())if(!live.has(id))this.history.delete(id);
     const count=doors.length*2;
@@ -138,7 +139,7 @@ export class DoorLayer {
         const side=sideIndex===0?-1:1,leaf=leaves[sideIndex]!;
         object.position.set(leaf.x,leaf.y,leaf.z);object.rotation.set(0,angle,0);object.scale.set(leaf.sx!,leaf.sy!,leaf.sz!);object.updateMatrix();
         this.mesh.setMatrixAt(index,object.matrix);
-        color.setHex(doorLeafColor(s.material));
+        color.setHex(s.paint438?PAINT_COLORS_438[s.paint438]:doorLeafColor(s.material));
         if(s.kind==='autodoor')color.lerp(AUTODOOR_TINT,.24);
         this.mesh.setColorAt(index,color);targetIds.push(s.id);this.writeSurface(index,s,leaf,preparedIds);
         for(const [attribute,state] of [[current,pair.current],[previous,pair.previous]] as const)attribute.setXYZW(index,state.changedAt,state.from,(state.open?1:-1)/doorMotionTicks({...s,door:state}),0);
@@ -180,7 +181,7 @@ export class DoorLayer {
     const doors=world.structures.filter(s=>isRoomDoor(s.kind)||s.kind==='fence-gate');
     const axes=doors.some(s=>isRoomDoor(s.kind))?doorOrientations(world):EMPTY_AXES;
     const gateAxes=doors.some(s=>s.kind==='fence-gate')?penBoundaryAxes(world):EMPTY_AXES;
-    const key=String(cutaway)+doors.map(s=>`${s.id}:${s.kind}:${s.material}:${s.x}:${s.z}:${(s.kind==='fence-gate'?gateAxes:axes).get(s.z*world.width+s.x)??0}:${s.door!.changedAt}:${s.door!.from}:${s.door!.open}:${doorMotionTicks(s)}`).join('|');
+    const key=String(cutaway)+doors.map(s=>`${s.id}:${s.kind}:${s.material}:${s.paint438}:${s.x}:${s.z}:${(s.kind==='fence-gate'?gateAxes:axes).get(s.z*world.width+s.x)??0}:${s.door!.changedAt}:${s.door!.from}:${s.door!.open}:${doorMotionTicks(s)}`).join('|');
     if(key===this.key)return;this.key=key;this.targetTint.restore();
     const live=new Set(doors.map(s=>s.id));for(const id of this.history.keys())if(!live.has(id))this.history.delete(id);
     const count=doors.length*2;
@@ -197,7 +198,7 @@ export class DoorLayer {
         const side=sideIndex===0?-1:1,leaf=leaves[sideIndex]!;
         object.position.set(leaf.x,leaf.y,leaf.z);object.rotation.set(0,angle,0);object.scale.set(leaf.sx!,leaf.sy!,leaf.sz!);object.updateMatrix();
         this.mesh.setMatrixAt(index,object.matrix);
-        color.setHex(doorLeafColor(s.material));
+        color.setHex(s.paint438?PAINT_COLORS_438[s.paint438]:doorLeafColor(s.material));
         if(s.kind==='autodoor')color.lerp(AUTODOOR_TINT,.24);
         this.mesh.setColorAt(index,color);targetIds.push(s.id);this.writeSurface(index,s,leaf,preparedIds);
         for(const [attribute,state] of [[current,pair.current],[previous,pair.previous]] as const)attribute.setXYZW(index,state.changedAt,state.from,(state.open?1:-1)/doorMotionTicks({...s,door:state}),0);

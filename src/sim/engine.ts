@@ -1,3 +1,5 @@
+import {isPaintTool438} from './surface-paint-state-438.ts';
+import {applySurfacePaint438,processPaint438,cancelPaint438,applyPaintArea438,reconcilePaint438} from './surface-paint-438.ts';
 import {designateMineVeinCells437,contiguousMineVeinJobIds437} from './mine-vein-437.ts';
 import {autoFirefoam417,applyUtilityApparel416,cancelUtilityApparel417,processUtilityApparel416} from './utility-apparel-416.ts';
 import {changeTrainedAnimalsRelease415} from './animal-defense-415.ts';
@@ -863,6 +865,7 @@ function applyLocalCommand(world: World, command: LocalCommand): CommandResult {
   if(command&&typeof command==='object'&&hiddenExplorationCommandTarget256(world,command))return refusal('missing-target','Cette cible n’est pas connue sur la carte actuelle.');
   if(command.type==='material-forbid'){const result=applyMaterialPermission256(world,command);if(result.ok&&Number(world.schemaVersion)>=379){reconcileConstructionBatches379(world);reconcileHaulOpportunities379(world);reconcileOrders(world);wakePlanners(world);}return result;}
   if(command.type==='area'&&(command.action==='allow'||command.action==='forbid')){const result=applyAreaMaterialPermission256(world,command);if(result.ok&&Number(world.schemaVersion)>=379){reconcileConstructionBatches379(world);reconcileHaulOpportunities379(world);reconcileOrders(world);wakePlanners(world);}return result;}
+  if(command.type==='area'&&isPaintTool438(command.action))return applyPaintArea438(world,command);
   if(command.type==='area'&&command.action==='strip')return command.cells===undefined?applyStripArea351(world,command):refusal('invalid-command','Cet ordre exige un rectangle plein.');
   if(command.type==='egg-forbid'){const result=applyEggPermission256(world,command);if(result.ok&&Number(world.schemaVersion)>=379){reconcileHaulOpportunities379(world);reconcileOrders(world);wakePlanners(world);}return result;}
   if(command.type==='map-view'||command.type==='map-settle'||command.type==='map-abandon'||command.type==='group-select'||command.type==='group-enter')return refusal('invalid-command','Une commande de campagne valide est requise.');
@@ -877,7 +880,7 @@ function applyLocalCommand(world: World, command: LocalCommand): CommandResult {
   // A storage plan owns settings only; it creates no hauling destination and
   // must not advance unrelated clocks/services when those settings change.
   if(command.type==='blueprint-storage-policy')return applyBlueprintStorage380(world,command);
-  const result=stripCancel351(world,command,applyCommandInternal(world,command));
+  const result=cancelPaint438(world,command,stripCancel351(world,command,applyCommandInternal(world,command)));
   // Developer mode, god mode: choosing a research project completes it (Core's god mode makes research free).
   if(result.ok&&command.type==='research-project'&&command.project&&devGodMode())finishCurrentResearch(world);
   if(command.type==='firefoam-auto-rebuild')return result;
@@ -895,7 +898,7 @@ function applyLocalCommand(world: World, command: LocalCommand): CommandResult {
     stopForbiddenConstructionExecutions379(world);
     reconcilePodRescueResults(world);
     syncCarriedAnimals(world);reconcileAnimalRescues(world);reconcileAnimalRest(world);
-    reconcileWildlife(world);reconcileStrip351(world);
+    reconcileWildlife(world);reconcileStrip351(world);reconcilePaint438(world);
     detachMissingBills(world);detachMissingSmithingBills267(world);detachMissingGunBills(world);detachMissingFlakBills(world);detachMissingArtBills(world);detachMissingComponentBills(world);detachMissingProstheticBills273(world);reconcileBreakdownJobs(world);reconcileRepairs(world);reconcilePowerFlicks(world);
     if(command.type.startsWith('order-')&&'pawnId' in command){const actor=world.pawns.find(p=>p.id===command.pawnId);if(actor)delete actor.flee;}
     reconcilePrisoners(world);reconcileRescues(world);reconcileWarden(world);reconcilePatientRest(world);reconcileTending(world);reconcileSurgery(world);reconcilePasteRequests(world);reconcileFeeding(world);reconcileAnimalFeeding(world);reconcileEquipmentTasks(world);for(const pawn of world.pawns){if(factionCommsTask298(pawn))reconcileFactionComms298(world,pawn);if(pawn.orbitalTrade)reconcileOrbitalTrade(world,pawn);if(pawn.deepWork)reconcileDeepWork(world,pawn);reconcileWeaponMemory(world,pawn);}reconcileOrders(world);const thermal=reconcileTemperature(world);reconcilePlantLighting(world,()=>readPlantLight(world));updateFoodTemperatures(world,thermal);updatePlantTemperatures(world,thermal);}
@@ -1055,6 +1058,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command.type==='clear-orders'&&world.pawns.find(p=>p.id===command.pawnId)?.draft)return applyDraftCommand(world,{type:'draft-stop',pawnIds:[command.pawnId]});
   if(command.type==='order-strip')return applyStripOrder351(world,command);
   if(command.type==='order-animal-378')return applyPersonalAnimalOrder378(world,command);
+  if(command.type==='surface-paint')return applySurfacePaint438(world,command);
   if(command.type==='strip-designate')return designateStrip351(world,command);
   if(command.type==='order-equipment'||command.type==='weapon-permission'||command.type==='apparel-permission'||command.type==='forget-weapon')return applyEquipment(world,command);
   if(command.type==='order-feed')return applyFeeding(world,command);
@@ -1650,7 +1654,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       if(pawn.need?.kind==='eat' && pawn.need.dining && !validDiningPlace(world,pawn.need.dining)) {pawn.need.phase='choose-spot';pawn.need.dining=null;pawn.need.progress=0;delete pawn.need.workRemainder;pawn.path=[];pawn.state='moving';}
       if(factionCommsTask298(pawn))reconcileFactionComms298(world,pawn);if(pawn.orbitalTrade)reconcileOrbitalTrade(world,pawn);if(pawn.deepWork)reconcileDeepWork(world,pawn);
       reconcileAllowedAreaPawn(world,pawn);
-      if (pawn.moveCooldown > 0) { if(pawn.draft)pawn.draft.lastActiveTick=world.tick; pawn.state = pawn.jobId !== null || pawn.need || pawn.haul || pawn.cooking || pawn.recreation.task || pawn.draft || rocket || pawn.utilityApparelJob416 || pawn.research || Number(world.schemaVersion)>=378&&pawn.identity378?.banishedAt!==undefined&&!isColonist(pawn)&&!pawn.prisoner || groupOnMapMember(world,pawn.id) || scoutOnMapId(world)===pawn.id || commercialOnMapId(world)===pawn.id || pawn.brewing || factionCommsTask298(pawn) || pawn.orbitalTrade || pawn.deepWork || pawn.animalHandling || pawn.animalCare || pawn.animalFeed || pawn.animalRescue || pawn.burial || pawn.shipCasketTask277 || pawn.cryptosleepTask || pawn.openCasket || pawn.firefoamTask290 || pawn.strip351 || pawn.cleaning || pawn.visitor || pawn.podRescue || pawn.trade || pawn.burning || pawn.firefighting || pawn.hunting || pawn.mental?.crisis || pawn.raid || pawn.tactics || pawn.melee || pawn.flee || pawn.bombRefuge || pawn.heatRefuge || pawn.allowedAreaReturn || pawn.equipmentTask || pawn.ward || pawn.feed || pawn.tend || pawn.surgery || pawn.rescue || isSchema300OrLater(Number(world.schemaVersion))&&idleWanderTask300(pawn)?.kind==='move' ? 'moving' : 'idle'; continue; }
+      if (pawn.moveCooldown > 0) { if(pawn.draft)pawn.draft.lastActiveTick=world.tick; pawn.state = pawn.jobId !== null || pawn.need || pawn.haul || pawn.cooking || pawn.recreation.task || pawn.draft || rocket || pawn.utilityApparelJob416 || pawn.research || Number(world.schemaVersion)>=378&&pawn.identity378?.banishedAt!==undefined&&!isColonist(pawn)&&!pawn.prisoner || groupOnMapMember(world,pawn.id) || scoutOnMapId(world)===pawn.id || commercialOnMapId(world)===pawn.id || pawn.brewing || factionCommsTask298(pawn) || pawn.orbitalTrade || pawn.deepWork || pawn.animalHandling || pawn.animalCare || pawn.animalFeed || pawn.animalRescue || pawn.burial || pawn.shipCasketTask277 || pawn.cryptosleepTask || pawn.openCasket || pawn.firefoamTask290 || pawn.strip351 || pawn.paintTask438 || pawn.cleaning || pawn.visitor || pawn.podRescue || pawn.trade || pawn.burning || pawn.firefighting || pawn.hunting || pawn.mental?.crisis || pawn.raid || pawn.tactics || pawn.melee || pawn.flee || pawn.bombRefuge || pawn.heatRefuge || pawn.allowedAreaReturn || pawn.equipmentTask || pawn.ward || pawn.feed || pawn.tend || pawn.surgery || pawn.rescue || isSchema300OrLater(Number(world.schemaVersion))&&idleWanderTask300(pawn)?.kind==='move' ? 'moving' : 'idle'; continue; }
       if(processBurning(world,pawn,needsContext))continue;
       if(bombDanger(world,pawn,getBlocked,budget,getLight,bombSources))continue;
       if(pawn.coupleTask285&&processHeatRefuge(world,pawn,needsContext,thermal))continue;
@@ -1756,6 +1760,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       if(pawn.cryptosleepTask&&processCryptosleepTask271(world,pawn,needsContext))continue;
       if(pawn.firefoamTask290&&processFirefoamManual290(world,pawn,needsContext))continue;
       if(pawn.openCasket&&processAncientCasketOpening256(world,pawn,needsContext))continue;
+      if(pawn.paintTask438&&!pawn.draft&&processPaint438(world,pawn,needsContext))continue;
       if(pawn.strip351&&!pawn.draft&&processStrip351(world,pawn,needsContext))continue;
       if(pawn.orders.active==='bury'&&pawn.burial){processBurial(world,pawn,needsContext);continue;}
       if(pawn.cleaning?.forced&&processCleaning(world,pawn,needsContext))continue;
@@ -1794,7 +1799,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       if(!isForcedPersonalAnimalOrder378(pawn)&&!pawn.surgery&&pawn.planCooldown===0&&recoverDroppedWeapon(world,pawn,candidates))continue;
       if(!isForcedPersonalAnimalOrder378(pawn)&&!pawn.surgery&&pawn.planCooldown===0&&considerApparelPolicy(world,pawn,candidates))continue;
       if(processReturnToAllowedArea(world,pawn,needsContext))continue;
-      if (pawn.jobId === null && pawn.haul === null && !pawn.rescue && !pawn.animalHandling && !pawn.animalCare && !pawn.animalFeed && !pawn.animalRescue && !pawn.ward&&!pawn.feed&&!pawn.tend&&!pawn.surgery && !pawn.cooking && !pawn.hunting && !pawn.orbitalTrade && !pawn.deepWork && !pawn.brewing && !pawn.research && !pawn.burial && !pawn.cleaning && !pawn.strip351 && pawn.planCooldown === 0) {planWork(world, pawn, getBlocked, occupied, budget);idlePlanningResolved300=isSchema300OrLater(Number(world.schemaVersion))&&budget.remaining>0&&budget.pairs>0&&pawn.planCooldown>0;}
+      if (pawn.jobId === null && pawn.haul === null && !pawn.rescue && !pawn.animalHandling && !pawn.animalCare && !pawn.animalFeed && !pawn.animalRescue && !pawn.ward&&!pawn.feed&&!pawn.tend&&!pawn.surgery && !pawn.cooking && !pawn.hunting && !pawn.orbitalTrade && !pawn.deepWork && !pawn.brewing && !pawn.research && !pawn.burial && !pawn.cleaning && !pawn.strip351 && !pawn.paintTask438 && pawn.planCooldown === 0) {planWork(world, pawn, getBlocked, occupied, budget);idlePlanningResolved300=isSchema300OrLater(Number(world.schemaVersion))&&budget.remaining>0&&budget.pairs>0&&pawn.planCooldown>0;}
       }
       if(pawn.firefighting&&processFirefighting(world,pawn,needsContext))continue;
       if(world.podLoadOrders410&&processPodLoading410(world,pawn,needsContext,false))continue;
@@ -1963,7 +1968,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     if(world.roofing)reconcileRoofJobs(world,roofs);
     reconcileFires(world);reconcilePowerFlicks(world);reconcilePower(world);reconcileOrders(world);syncCarriedAnimals(world);reconcileAnimalRescues(world);reconcileAnimalRest(world);reconcileWildlife(world);advanceCorpses(world,thermal);advanceMechanoidCorpses(world);reconcileDomesticWork(world);advanceHumanCorpses(world);reconcileBurials(world);reconcileCommercialOnMap(world);
     if(world.hunting)world.hunting.targets=world.hunting.targets.filter(id=>world.wildlife?.animals.some(a=>a.id===id&&a.state!=='dead')||world.pawns.some(p=>p.hunting?.animalId===id));
-    reconcileStrip351(world);
+    reconcileStrip351(world);reconcilePaint438(world);
     // Death is captured before an active traveller becomes an immutable archive.
     if(world.schemaVersion>=236)advanceMinifiedTrees(world);
     advanceScoutTrip(world);advanceCommercialTrip(world);if(!world.worldMaps&&!isSecondaryContext(world))advanceGroup(world);

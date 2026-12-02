@@ -1,3 +1,4 @@
+import {PAINT_COLORS_438,isPaintColor438,paintableFloor438} from '../../sim/surface-paint-state-438.ts';
 import {emptyGeographicLandscape256} from '../../sim/generation.ts';
 import {geographicLocalSite256} from '../../sim/site-geographic-256.ts';
 import {captureLocalMap,registeredMap,sharedCampaignData} from '../../sim/world-map-context.ts';
@@ -299,6 +300,7 @@ function importTerrain(ctx:ImportContext):void {
  const terrainNames=Object.keys(TERRAIN_MAP),top=decodeDefGrid(map.grids.terrainTop,terrainNames),under=decodeDefGrid(map.grids.terrainUnder,terrainNames);
  const rockNames=[...Object.keys(ROCK_MAP),...COMPRESSED_CHUNKS],compressed=decodeDefGrid(map.grids.compressedThings,rockNames);
  const roofs=decodeDefGrid(map.grids.roofs,Object.keys(ROOF_MAP));
+ const colors=decodeDefGrid(map.grids.color,Object.keys(PAINT_COLORS_438));
  for(const [hash,count] of [...top.unknown,...under.unknown])notes.def('terrain',`#${hash}`,'unknown',undefined,'Terrain inconnu : sol naturel.',count);
  // Rock things outside the compressed grid (damaged rock, mined ore…).
  const rockThings=new Map<number,RwsThing>();
@@ -344,6 +346,9 @@ function importTerrain(ctx:ImportContext):void {
     if(rm.to.ore)ores++;else rocks++;
    }
   }
+  const paint=colors.values[source];
+  if(paint&&w.schemaVersion>=438&&isPaintColor438(paint)&&paintableFloor438(tile)){tile.paint438=paint;notes.def('terrain','Peinture du sol','exact',paint);}
+  else if(paint)notes.def('terrain','Peinture du sol','dropped',undefined,'Cette surface ne peut pas conserver la peinture.');
   w.tiles[i]=tile;
  }
  notes.mapped('terrain',`${cells} cases : ${floors} sols construits, ${bridges} ponts, ${rocks} cases de roche, ${ores} cases de minerai.`);notes.countBefore('terrain',cells);notes.countAfter('terrain',cells);

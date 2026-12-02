@@ -110,7 +110,7 @@ export function removeFloor(w:World,job:Job):boolean {
   const previous=d.item==='wood'?ledger.lostWood:d.item==='steel'?ledger.lostSteel??0:d.item&&isBlockMaterial(d.item)?ledger.lostBlocks?.[d.item]??0:d.item==='cloth'?ledger.lostTextiles?.cloth??0:d.item==='hay'?ledger.lostHay365??0:0;
   if(!Number.isSafeInteger(ledger.count+1)||!Number.isSafeInteger(previous+lost))return false;
   for(const drop of drops)if(d.item)addMaterial(w,ITEM_DEFINITIONS[d.item].kind,drop.quantity,{type:'ground',...drop.cell},d.item);
-  w.rng=rng;delete tile.floor;markTerrainCellChanged(w.tiles,job.z*w.width+job.x);refreshDuckWaterCell256(w,job);ledger.count++;
+  w.rng=rng;delete tile.floor;delete tile.paint438;markTerrainCellChanged(w.tiles,job.z*w.width+job.x);refreshDuckWaterCell256(w,job);ledger.count++;
   if(d.item==='wood')ledger.lostWood+=lost;else if(d.item==='steel')ledger.lostSteel=(ledger.lostSteel??0)+lost;
   else if(d.item&&isBlockMaterial(d.item)){ledger.lostBlocks??={};ledger.lostBlocks[d.item]=(ledger.lostBlocks[d.item]??0)+lost;}
   else if(d.item==='cloth'&&lost>0){ledger.lostTextiles??={};ledger.lostTextiles.cloth=(ledger.lostTextiles.cloth??0)+lost;}
@@ -141,7 +141,7 @@ function removeSterileFloor(w:World,job:Job):boolean {
     losses.push({item,quantity:lost});
   }
   for(const refund of refunds)addMaterial(w,ITEM_DEFINITIONS[refund.item].kind,refund.quantity,{type:'ground',...refund.cell},refund.item);
-  w.rng=rng;delete w.tiles[job.z*w.width+job.x]!.floor;markTerrainCellChanged(w.tiles,job.z*w.width+job.x);refreshDuckWaterCell256(w,job);ledger.count++;
+  w.rng=rng;delete w.tiles[job.z*w.width+job.x]!.floor;delete w.tiles[job.z*w.width+job.x]!.paint438;markTerrainCellChanged(w.tiles,job.z*w.width+job.x);refreshDuckWaterCell256(w,job);ledger.count++;
   for(const loss of losses)if(loss.item==='steel')ledger.lostSteel=(ledger.lostSteel??0)+loss.quantity;else ledger.lostSilver=(ledger.lostSilver??0)+loss.quantity;
   for(const f of [...w.filth?.items??[]])if(f.x===job.x&&f.z===job.z)removeFilth(w,f);
   refreshStock(w);return true;

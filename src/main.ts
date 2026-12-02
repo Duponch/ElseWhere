@@ -1,3 +1,5 @@
+import {isPaintTool438,type PaintColor438} from './sim/surface-paint-state-438';
+let nativePaintColor438:PaintColor438='Structure_Red';
 import {buildNativeLetterDialog,decisionLetterCommand} from './ui3d/native-letter-dialog';
 import {NativeWindowStack,nativeWindowLayer} from './ui3d/native-window-stack';
 import {isConduitKind} from './sim/conduit-kinds-382.ts';
@@ -1511,7 +1513,7 @@ function readNativeState():NativeUiState {
     selectedMechanoidId:selectedPawn!==undefined&&snapshot?.mechanoids?.some(actor=>actor.id===selectedPawn)?selectedPawn:undefined,
     speed:currentSpeed,hasGame:session.hasWorld,busy:session.busy||replacingWorld||waitingRequests.size>0,
     fault:simulationStopped?'La simulation s’est arrêtée. Rechargez une colonie validée.':graphicsFault?'Le rendu doit être rétabli.':undefined,
-    saves:saveStorageReady?session.saves():[],planColor369:nativePlanColor369,attackTargetMode:shootingControls.mode};
+    saves:saveStorageReady?session.saves():[],paintColor438:nativePaintColor438,planColor369:nativePlanColor369,attackTargetMode:shootingControls.mode};
 }
 function nativeActions():NativeUiActions {
   return {
@@ -1565,6 +1567,7 @@ function nativeActions():NativeUiActions {
     openVisitorTrade:()=>nativeLocalTrade?.openVisitors(),openOrbitalTrade:id=>openLearningOrbitalTrade(()=>nativeLocalTrade?.openOrbital(id)),openFactionComms298:id=>{void attempt(async()=>nativeFactionComms298?.open(id));},
     launchShip298:id=>nativeShipTerminal298?.openLaunch(id),
     resizeZone:(kind,id,shrink)=>{nativeWindows.current=undefined;editZone(kind,id,shrink);},
+    paintColor438:(color,tool)=>{nativePaintColor438=color;applyTool(tool);},
     planColor369:color=>{nativePlanColor369=color;if(nativeToolPalette)nativeWindows.current=buildNativeToolPalette(readNativeState(),nativeActions(),nativeToolPalette);applyTool('plan');planTarget369=undefined;},
     editPlan369:(planId,shrink)=>{const plan=snapshot?planById369(snapshot,planId):undefined;if(!plan)return;nativeWindows.current=undefined;setTool(shrink?'remove-plan':'plan');if(!shrink){nativePlanColor369=plan.color;planTarget369=planId;}refreshNativeUi();},
     paintAllowedArea:(id,enabled)=>{if(!snapshot?.allowedAreas?.some(area=>area.id===id))return;nativeWindows.current=undefined;setPanel(null);applyTool(enabled?'allowed-expand':'allowed-shrink');allowedAreaEditId=id;renderer?.setAllowedAreaTarget(id);},
@@ -2181,6 +2184,7 @@ function designatePlans369(action:'plan'|'remove-plan',from:Cell,to:Cell,cells?:
 }
 function designateArea(action: AreaAction, from: Cell, to: Cell, cells?:readonly number[]) {
   if (!snapshot || replacingWorld || frontMenu.isOpen()) return;
+  if(isPaintTool438(action)){void attempt(()=>client.command({type:'area',action,from,to,...cells?{cells}:{},...action.startsWith('paint-')?{paintColor438:nativePaintColor438}:{}}));return;}
   if(action==='plan'||action==='remove-plan'){designatePlans369(action,from,to,cells);return;}
   void attempt(async () => {
     let response:string|undefined;

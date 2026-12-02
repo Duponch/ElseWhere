@@ -1,3 +1,4 @@
+import {PAINT_COLORS_438,type PaintColor438} from '../sim/surface-paint-state-438';
 import {CORE_MESSAGES_407,HISTORY_SERIES_407} from '../sim/history-core-defs-407.ts';
 import {narrativeEntries407,recordedPlot407} from './native-history-source-407.ts';
 import {CORE_DRUGS_395,CORE_DRUG_ITEMS_395,coreDrugInVersion395,type CoreDrug395} from '../sim/core-drugs-395';
@@ -5,7 +6,7 @@ import {coreDrugPolicyOf395} from '../sim/alcohol-policy-265';
 import {journalPictogram} from '../ui/journal-events';
 import { storedPriority } from '../sim/work-types.ts';
 import {liveNativePage} from './native-page-refresh';
-import {CARPET_FLOORS_355,carpetColor355,isCarpetFloor355} from '../sim/carpet-355';
+import {CARPET_COLORS_355,CARPET_FLOORS_355,carpetColor355,isCarpetFloor355} from '../sim/carpet-355';
 import {LETTER_CLASSES_352,isSchema352OrLater} from '../sim/letters-352';
 import {DEFAULT_PLAN_COLOR_369,PLAN_COLORS_369,PLAN_COLOR_DEFS_369,planColorHex369} from '../sim/plans-369';
 import {storytellerIncidents347,tutorialMode347} from '../sim/game-profile';
@@ -209,6 +210,7 @@ function bulkOrderMenu(tool:NativeBulkOrder,state:NativeUiState,actions:NativeUi
 function nativeToolControl(tool:(typeof toolDefinitions)[number],state:NativeUiState,actions:NativeUiActions):NativeControl {
  const id=tool.id,selected=state.tool===id,entity=selected?constructionToolObject(id,state.constructionMaterial):undefined;
  return button(`tool-${tool.id}-select`,tool.title,architectGuard(state,actions,(current,gesture?:NativeGesture)=>{
+  if((tool.id==='paint-building'||tool.id==='paint-floor')&&actions.paintColor438){const chosen=tool.id;const colors=Object.entries(PAINT_COLORS_438) as [PaintColor438,number][];const page=detailPage('paint-colors-438','Couleur de peinture',[{id:'paint-colors',label:'Une teinture par surface',compact:true,presentation:'plain',controls:colors.map(([color,rgb],i)=>button(`paint-color-${i}`,Object.values(CARPET_COLORS_355).find(c=>c.core===color)?.label??color,()=>actions.paintColor438!(color,chosen),{color:'#'+rgb.toString(16).padStart(6,'0'),caption:state.paintColor438===color?'Choisie':undefined,hint:'Choisir la couleur puis tracer les surfaces à peindre.'}))}],[],()=>open(buildNativeToolPalette(current,actions,'orders')));page.width=600;open(page);return;}
   if(tool.id==='plan'&&actions.planColor369)return planColorPage369(current,actions);
   if(CONSTRUCTION_STUFF_KINDS.has(tool.id))return constructionMaterialMenu(tool,current,actions,gesture);
   return actions.tool(tool.id);

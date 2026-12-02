@@ -1,3 +1,4 @@
+import {PAINT_COLORS_438} from '../sim/surface-paint-state-438';
 import type { Structure, World } from '../sim/types';
 import type { Placement } from './primitives';
 
@@ -220,6 +221,7 @@ export function decorateFurniturePlacements(world:Pick<World,'structures'|'packe
   for(const item of items){
     if(item.targetId===undefined||item.surfaceDesign!==undefined)continue;
     const s=subjects.get(item.targetId);
+    if(s?.paint438)item.color=PAINT_COLORS_438[s.paint438];
     const design=s?furnitureSurfaceDesign(item,s.kind,s.material):packed.has(item.targetId)&&(item.sx??1)*(item.sz??1)>.14?parcel:0;
     if(design)item.surfaceDesign=design;
   }

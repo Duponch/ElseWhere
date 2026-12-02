@@ -16,7 +16,7 @@ import { siteHudLayout } from './site-hud';
 
 const mapSizeLabels: Record<number, string> = { 32: 'terrain d’essai', 64: 'compacte', 128: 'compacte', 200: 'petite', 250: 'moyenne' };
 
-export type Tool = 'mine-vein' | 'allow' | 'forbid' | 'strip' | 'snow-clear' | 'remove-snow-clear' | BuildableFloorKind | 'home' | 'remove-home' | 'ignore-roof' | 'haul-chunks' | 'select' | 'allowed-expand' | 'allowed-shrink' | Exclude<JobKind, 'sow'|'repair'|'fix-breakdown'|'flick'|'lay-floor'> | 'cancel' | 'stockpile' | 'remove-stockpile' | 'growing' | 'remove-growing' | 'smooth-surface' | 'plan' | 'remove-plan';
+export type Tool = import('../sim/surface-paint-state-438').PaintTool438 | 'mine-vein' | 'allow' | 'forbid' | 'strip' | 'snow-clear' | 'remove-snow-clear' | BuildableFloorKind | 'home' | 'remove-home' | 'ignore-roof' | 'haul-chunks' | 'select' | 'allowed-expand' | 'allowed-shrink' | Exclude<JobKind, 'sow'|'repair'|'fix-breakdown'|'flick'|'lay-floor'> | 'cancel' | 'stockpile' | 'remove-stockpile' | 'growing' | 'remove-growing' | 'smooth-surface' | 'plan' | 'remove-plan';
 export type Panel = 'quests' | 'world' | 'animals' | 'wildlife' | 'research' | 'architect' | 'work' | 'schedule' | 'assign' | 'history' | 'menu' | null;
 export type ArchitectCategory = 'orders' | 'zones' | 'structure' | 'floors' | 'furniture' | 'temperature' | 'recreation' | 'production' | 'power' | 'ship';
 /** Visible Core work order (naturalPriority), omitting Smithing and Tailoring
@@ -51,6 +51,10 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   { id: 'select', title: 'Inspecter', hint: 'Choisir un colon, un objet ou une zone ; survoler le terrain pour le lire', key: 'Échap', category: 'orders' },
   {id:'allow',title:'Autoriser',hint:'Cliquer ou tracer un rectangle pour autoriser les objets au sol connus. Les plantes et bâtiments ne sont pas concernés.',key:'U',category:'orders'},
   {id:'forbid',title:'Interdire',hint:'Cliquer ou tracer un rectangle pour interdire les objets au sol connus. Les plantes et bâtiments ne sont pas concernés.',key:'F',category:'orders'},
+  {id:'paint-building',title:'Peindre les bâtiments',hint:'Un colon affecté à Art apporte une teinture par bâtiment et peint au contact.',key:'',category:'orders'},
+  {id:'paint-floor',title:'Peindre le sol',hint:'Un colon affecté à Art apporte une teinture par case et peint au contact.',key:'',category:'orders'},
+  {id:'remove-building-paint',title:'Retirer la peinture des bâtiments',hint:'Un colon affecté à Art retire la peinture et récupère une teinture par bâtiment.',key:'',category:'orders'},
+  {id:'remove-floor-paint',title:'Retirer la peinture du sol',hint:'Un colon affecté à Art retire la peinture et récupère une teinture par case.',key:'',category:'orders'},
   {id:'strip',title:'Dépouiller',hint:'Cliquer ou tracer un rectangle sur les corps, les personnes à terre et les prisonniers détenus. Un colon au Transport retire leurs vêtements, armes et inventaire au sol.',key:'',category:'orders'},
   { id:'mine',title:'Miner',hint:'Désigner les massifs à creuser. Les fragments restent au sol après extraction.',key:'L',category:'orders' },
   {id:'mine-vein',title:'Miner le filon',hint:'Étendre le minage au minerai adjacent au fur et à mesure de sa découverte.',key:'',category:'orders'},

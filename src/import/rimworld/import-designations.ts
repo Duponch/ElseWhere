@@ -1,3 +1,4 @@
+import {isPaintColor438} from '../../sim/surface-paint-state-438.ts';
 import {designateMineVeinCells437,veinOre437} from '../../sim/mine-vein-437.ts';
 /** Import graphical player intentions, not guessed work or finished effects.
  * Core Designation.ExposeData writes def, target (a cell or Thing reference)
@@ -17,7 +18,7 @@ import type {GapOrigin} from './gap-origin.ts';
 const CELL_ACTIONS:Readonly<Record<string,JobKind>>={Mine:'mine',SmoothFloor:'smooth-floor',SmoothWall:'smooth-wall',RemoveFloor:'remove-floor',RemoveFoundation:'remove-bridge'};
 const THING_ACTIONS:Readonly<Record<string,JobKind>>={CutPlant:'cut',HarvestPlant:'harvest',Deconstruct:'deconstruct',Uninstall:'uninstall'};
 const DELEGATED=new Set(['Haul','Hunt','Tame','Slaughter','ReleaseAnimalToWild']);
-const ABSENT:Readonly<Record<string,string>>={PaintBuilding:'Peinture des bâtiments non représentée.',PaintFloor:'Peinture du sol non représentée.',RemovePaintBuilding:'Retrait de peinture du bâtiment non représenté.',RemovePaintFloor:'Retrait de peinture du sol non représenté.',Open:'Ordre d’ouverture générique sans acteur non représenté (les ordres de caisson actuels exigent une personne).',EjectFuel:'Ordre d’éjection du combustible non représenté.',ExtractSkull:'Ordre d’extraction de crâne non représenté.',FillIn:'Ordre de comblement non représenté.'};
+const ABSENT:Readonly<Record<string,string>>={Open:'Ordre d’ouverture générique sans acteur non représenté (les ordres de caisson actuels exigent une personne).',EjectFuel:'Ordre d’éjection du combustible non représenté.',ExtractSkull:'Ordre d’extraction de crâne non représenté.',FillIn:'Ordre de comblement non représenté.'};
 type Outcome={ok:true;to:string;note?:string}|{ok:false;reason:string;origin:GapOrigin};
 const failure=(reason:string,origin:GapOrigin='model'):Outcome=>({ok:false,reason,origin});
 const success=(to:string,note?:string):Outcome=>({ok:true,to,...note?{note}:{}});
@@ -39,6 +40,15 @@ function missingSource(ctx:ImportContext,id:string|undefined):Outcome {
 
 function importDesignation(ctx:ImportContext,node:XmlNode,def:string):Outcome {
  const w=ctx.w,raw=text(node,'target');
+ if(['PaintBuilding','PaintFloor','RemovePaintBuilding','RemovePaintFloor'].includes(def)){
+  const target=def.endsWith('Building')?'building':'floor',cell=target==='floor'?sourceCell(ctx,raw):undefined;
+  const id=target==='floor'?cell?ctx.index(cell):undefined:ctx.thingIds.get(referencedThingId(raw)??'');
+  if(id===undefined)return failure('Surface source absente.','source');
+  const color=def.startsWith('Paint')?text(node,'colorDef'):undefined;
+  if(def.startsWith('Paint')&&!isPaintColor438(color))return failure('Couleur de peinture source inconnue.','source');
+  return command(ctx,{type:'surface-paint',target,ids:[id],...isPaintColor438(color)?{color}:{}},def);
+ }
+
  if(def==='MineVein'){
   const cell=sourceCell(ctx,raw);if(!cell)return failure('Case source absente ou hors carte.','source');
   const i=ctx.index(cell);

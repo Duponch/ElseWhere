@@ -2193,7 +2193,7 @@ export class SceneRenderCore {
       zonesChanged=this.roofs.updateAreas(world,intents.roofBuild,intents.roofRemove,this.boxes,first,known)||zonesChanged;
     if(plansChanged){this.planTintPlacements369=planOverlayPlacements369({width:world.width,height:world.height,plans369:intents.plans369});zonesChanged=true;}
     if(this.selectedObjects?.some(selected=>selected.kind==='stockpile'?stockpileChanged:selected.kind==='growing'?growingChanged:selected.kind==='plan'&&(plansChanged||surface)))this.updateSelectedObject();
-    if(first||surface||this.confirmedDesignationsDirty||previous.jobs!==intents.jobs||previous.roofBuild!==intents.roofBuild||previous.roofRemove!==intents.roofRemove)
+    if(first||surface||this.confirmedDesignationsDirty||previous.jobs!==intents.jobs||previous.paint438!==intents.paint438||previous.roofBuild!==intents.roofBuild||previous.roofRemove!==intents.roofRemove)
       this.designations.update(world,intents);
     if(this.pawns.feedbackSource&&(first||this.confirmedPathDirty||previous.routes!==intents.routes))
       this.actionFeedback.updateConfirmedPath(intents.routes,world,this.selectedPawns,this.pawns.feedbackSource,this.actorScene297?.humans);

@@ -1,3 +1,4 @@
+import {validSurfacePaintField438,paintableBuilding438} from './surface-paint-state-438.ts';
 import {validLampColor434} from './advanced-lights-434.ts';
 import {isIedSpecial412} from './ied-special-412.ts';
 import {isJoyTableKind354,JOY_TABLES_354} from './joy-tables-354.ts';
@@ -126,6 +127,7 @@ export function validatePackedFurnitureRecords(packed:readonly import('./furnitu
       if(b.flower!==undefined&&(b.kind!=='flower-pot'||validateFlowerPotState(b.flower,world.tick).length)||b.kind==='flower-pot'&&b.flower===undefined)errors.push('Invalid packed flower pot state.');
       if(b.gatherSpot!==undefined&&(!['table','table-square','table-long','table-large'].includes(b.kind)||typeof b.gatherSpot!=='boolean'))errors.push('Invalid packed gathering spot.');
     }
+    if(!validSurfacePaintField438(b,version,paintableBuilding438(b)))errors.push('Invalid packed surface paint.');
     if(!validShelfBuildingShape(b,version))errors.push('Invalid packed shelf storage state.');
     if(!validSpikeTrapBuildingShape(b,version,true))errors.push('Invalid packed spike trap state.');
     if(isSculptureKind(b.kind)){

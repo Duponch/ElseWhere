@@ -1,3 +1,4 @@
+import {PAINT_COLORS_438} from '../sim/surface-paint-state-438';
 import {ornateDoorSecondCell414} from '../sim/ornate-door-414.ts';
 import { doorOrientations, isRoomDoor } from '../sim/door-rules';
 import type { World } from '../sim/types';
@@ -19,7 +20,7 @@ export function doorLeafPartsForStructure(s:World['structures'][number],cutaway:
   const ornate=s.kind==='ornate-door',other=ornate?ornateDoorSecondCell414(s):s;
   const x=(s.x+other.x)/2,z=(s.z+other.z)/2,halfWidth=ornate?.90:gate?.37:.42,angle=axis*Math.PI/2;
   return [-1,1].map(side=>({targetId:s.id,key:s.id,x:x+side*halfWidth/2*Math.cos(angle),y:(top+bottom)/2,
-    z:z-side*halfWidth/2*Math.sin(angle),sx:halfWidth,sy:top-bottom,sz:gate?.085:flap?.045:.14,ry:angle,color:flap?(buildingMaterialColor(s.material,side===1?0xa29d78:0xb0a883)??0xa29d78):doorLeafColor(s.material)}));
+    z:z-side*halfWidth/2*Math.sin(angle),sx:halfWidth,sy:top-bottom,sz:gate?.085:flap?.045:.14,ry:angle,color:s.paint438?PAINT_COLORS_438[s.paint438]:flap?(buildingMaterialColor(s.material,side===1?0xa29d78:0xb0a883)??0xa29d78):doorLeafColor(s.material)}));
 }
 
 export function doorLeafParts(world:World,cutaway:boolean,subjects:readonly World['structures'][number][]=world.structures):Placement[] {

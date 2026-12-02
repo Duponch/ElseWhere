@@ -14,6 +14,7 @@ import type { Pawn, World } from '../sim/types';
 /** Reports confirmed phases only. Open-ended research and scanning have no
  * invented completion timer; clearing uses its own persisted work counter. */
 export function specificWorkActivity(world: World, pawn: Pawn): string | undefined {
+  if(pawn.paintTask438){const task=pawn.paintTask438,d=task.targets[0];if(d){if(task.phase==='collect')return 'Va chercher de la teinture';const label=d.color?'Peinture':'Retrait de peinture',target=d.target==='building'?'du bâtiment':'du sol';return task.phase==='work'?`${label} ${target} (${Math.min(99,Math.floor(task.progress/60*100))} %)`:`Rejoint la surface · ${label.toLocaleLowerCase('fr')} ${target}`;}}
   const couple=coupleActivity285(world,pawn);if(couple)return couple.label;
   const party=partyParticipation292(world,pawn);if(party)return party;
   if (pawn.research) {

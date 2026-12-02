@@ -1,3 +1,4 @@
+import {validSurfacePaintField438,paintableFloor438,isPaintColor438} from '../sim/surface-paint-state-438.ts';
 import {validHumanMealIngredient422} from '../sim/human-food-422.ts';
 import {validFrameOwners301} from '../sim/finish-frame-save-301.ts';
 import {validPersonalOrdersTransport378,validPersonalOrdersProjection378} from './personal-orders-transport-378.ts';
@@ -1565,15 +1566,17 @@ export class SnapshotDecoder {
       let tiles = previous.tiles;
       if (message.tiles?.length) {
         const touched = new Set<number>();
-        if(message.tiles.some(tile=>!Array.isArray(tile)||Reflect.ownKeys(tile).some(k=>k!=='length'&&(typeof k!=='string'||!/^\d+$/.test(k)||Number(k)>=tile.length||(!Object.hasOwn(Object.getOwnPropertyDescriptor(tile,k)!,'value')||Object.getOwnPropertyDescriptor(tile,k)!.enumerable!==true)))||Array.from({length:tile.length},(_,i)=>i).some(i=>!Object.hasOwn(tile,i))||tile.length>(message.world.schemaVersion>=367?13:message.world.schemaVersion>=256?12:message.world.schemaVersion>=247?9:message.world.schemaVersion>=239?8:message.world.schemaVersion>=186?7:6)))return resync('Future snow/terrain tuple.');
+        if(message.tiles.some(tile=>!Array.isArray(tile)||Reflect.ownKeys(tile).some(k=>k!=='length'&&(typeof k!=='string'||!/^\d+$/.test(k)||Number(k)>=tile.length||(!Object.hasOwn(Object.getOwnPropertyDescriptor(tile,k)!,'value')||Object.getOwnPropertyDescriptor(tile,k)!.enumerable!==true)))||Array.from({length:tile.length},(_,i)=>i).some(i=>!Object.hasOwn(tile,i))||tile.length>(message.world.schemaVersion>=438?14:message.world.schemaVersion>=367?13:message.world.schemaVersion>=256?12:message.world.schemaVersion>=247?9:message.world.schemaVersion>=239?8:message.world.schemaVersion>=186?7:6)))return resync('Future snow/terrain tuple.');
         if(message.world.schemaVersion<186&&message.tiles.some(tile=>tile.length>6))return resync('Rendement minier futur dans ce delta.');
         for (const tuple of message.tiles) {
-          const [index, terrain, stone, miningDamage, ore, floor, miningYield, snowDepth, bridge, collapsedRock,fogged,mineable,smoothedWall367]=tuple;
+          const [index, terrain, stone, miningDamage, ore, floor, miningYield, snowDepth, bridge, collapsedRock,fogged,mineable,smoothedWall367,paint438]=tuple;
           if(tuple.length===13&&smoothedWall367!==true)return resync('Empty smoothed wall tuple.');
           if(tuple.length===10&&collapsedRock===undefined)return resync('Empty collapsed rock tuple.');
           if(tuple.length===11&&fogged===undefined)return resync('Empty exploration tuple.');
           if(tuple.length===12&&mineable===undefined)return resync('Empty Mineable tuple.');
-          const candidate={terrain,...stone===undefined?{}:{stone},...miningDamage===undefined?{}:{miningDamage},...ore===undefined?{}:{ore},...miningYield===undefined?{}:{miningYield},...floor===undefined?{}:{floor},...snowDepth===undefined?{}:{snowDepth},...bridge===undefined?{}:{bridge},...collapsedRock===undefined?{}:{collapsedRock},...fogged===undefined?{}:{fogged},...mineable===undefined?{}:{mineable},...smoothedWall367===undefined?{}:{smoothedWall367}};
+          const candidate={terrain,...stone===undefined?{}:{stone},...miningDamage===undefined?{}:{miningDamage},...ore===undefined?{}:{ore},...miningYield===undefined?{}:{miningYield},...floor===undefined?{}:{floor},...snowDepth===undefined?{}:{snowDepth},...bridge===undefined?{}:{bridge},...collapsedRock===undefined?{}:{collapsedRock},...fogged===undefined?{}:{fogged},...mineable===undefined?{}:{mineable},...smoothedWall367===undefined?{}:{smoothedWall367},...paint438===undefined?{}:{paint438}};
+          if(!validSurfacePaintField438(candidate,message.world.schemaVersion,paintableFloor438(candidate)))return resync('Invalid paint surface.');
+          if(tuple.length===14&&!isPaintColor438(paint438))return resync('Empty paint tuple.');
           if(!validSmoothWallTile367(candidate,message.world.schemaVersion))return resync('Invalid or future smoothed wall.');
           if(!validMineableTile256(candidate,message.world.schemaVersion,message.world.site?.revision===3,message.world.nextId))return resync('Invalid or future Mineable owner.');
           if(!validExplorationTile256(candidate,message.world.schemaVersion,Object.hasOwn(message.world,'exploration')))return resync('Invalid or future fog cell.');
@@ -1583,7 +1586,7 @@ export class SnapshotDecoder {
           touched.add(index);
         }
         tiles = tiles.slice();
-        for (const [index, terrain, stone, miningDamage, ore, floor, miningYield, snowDepth, bridge, collapsedRock,fogged,mineable,smoothedWall367] of message.tiles) tiles[index] = {terrain,...stone===undefined?{}:{stone},...miningDamage===undefined?{}:{miningDamage},...ore===undefined?{}:{ore},...floor===undefined?{}:{floor},...miningYield===undefined?{}:{miningYield},...snowDepth===undefined?{}:{snowDepth},...bridge===undefined?{}:{bridge},...collapsedRock===undefined?{}:{collapsedRock:{id:collapsedRock.id,terrain:collapsedRock.terrain}},...fogged===undefined?{}:{fogged},...mineable===undefined?{}:{mineable:{id:mineable.id,def:mineable.def,terrain:mineable.terrain}},...smoothedWall367===undefined?{}:{smoothedWall367}};
+        for (const [index, terrain, stone, miningDamage, ore, floor, miningYield, snowDepth, bridge, collapsedRock,fogged,mineable,smoothedWall367,paint438] of message.tiles) tiles[index] = {terrain,...stone===undefined?{}:{stone},...miningDamage===undefined?{}:{miningDamage},...ore===undefined?{}:{ore},...floor===undefined?{}:{floor},...miningYield===undefined?{}:{miningYield},...snowDepth===undefined?{}:{snowDepth},...bridge===undefined?{}:{bridge},...collapsedRock===undefined?{}:{collapsedRock:{id:collapsedRock.id,terrain:collapsedRock.terrain}},...fogged===undefined?{}:{fogged},...mineable===undefined?{}:{mineable:{id:mineable.id,def:mineable.def,terrain:mineable.terrain}},...smoothedWall367===undefined?{}:{smoothedWall367},...paint438===undefined?{}:{paint438}};
         changedTileIndices = [...touched];
       }
       let resources = previous.resources;

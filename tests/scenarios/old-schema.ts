@@ -77,6 +77,7 @@ function strip(value:unknown,version:number):void {
   const o=value as Record<string,unknown>;
   // MineVein has no default. Keep actual vein designations for historical rejection.
   if(version<436&&o.richExplorerGrant436===true){delete o.richExplorerGrant436;delete o.gunTurrets;}
+  if(version<438)delete o.paint438;
   // Schema 435 adds no strawberry defaults. Actual strawberry plants, zones,
   // and work are retained so the historical validator rejects the future crop.
   if(version<434){

@@ -1,3 +1,4 @@
+import {validSurfacePaintField438,paintableFloor438,isPaintColor438} from '../sim/surface-paint-state-438.ts';
 import {validPlantLife} from '../sim/plant-life-save.ts';
 import {createPersonalOrdersTransportValidators378} from './personal-orders-transport-378.ts';
 import {createResidentConstructionValidators379} from '../sim/construction-forbid-save-379.ts';
@@ -247,15 +248,16 @@ function tileChanges(previous:Tile[],raw:unknown):{tiles:Tile[];indices:number[]
  if(!dense(raw))return;
  const touched=new Set<number>(),changes:{index:number;tile:Tile}[]=[];
  for(const tuple of raw){
-  if(!dense(tuple)||tuple.length<2||tuple.length>13)return;
-  const [index,terrain,stone,miningDamage,ore,floor,miningYield,snowDepth,bridge,collapsedRock,fogged,mineable,smoothedWall367]=tuple;
+  if(!dense(tuple)||tuple.length<2||tuple.length>14)return;
+  const [index,terrain,stone,miningDamage,ore,floor,miningYield,snowDepth,bridge,collapsedRock,fogged,mineable,smoothedWall367,paint438]=tuple;
+  if(tuple.length===14&&!isPaintColor438(paint438))return;
   if(tuple.length===13&&smoothedWall367!==true)return;
   if(!integer(index,0,previous.length-1)||touched.has(index)||typeof terrain!=='string'
    ||collapsedRock!==undefined&&!record(collapsedRock)||mineable!==undefined&&!record(mineable))return;
   const tile={terrain,...stone===undefined?{}:{stone},...miningDamage===undefined?{}:{miningDamage},...ore===undefined?{}:{ore},
    ...floor===undefined?{}:{floor},...miningYield===undefined?{}:{miningYield},...snowDepth===undefined?{}:{snowDepth},
    ...bridge===undefined?{}:{bridge},...collapsedRock===undefined?{}:{collapsedRock:{id:collapsedRock.id,terrain:collapsedRock.terrain}},
-   ...fogged===undefined?{}:{fogged},...mineable===undefined?{}:{mineable:{id:mineable.id,def:mineable.def,terrain:mineable.terrain}},...smoothedWall367===undefined?{}:{smoothedWall367:true as const}} as Tile;
+   ...fogged===undefined?{}:{fogged},...mineable===undefined?{}:{mineable:{id:mineable.id,def:mineable.def,terrain:mineable.terrain}},...smoothedWall367===undefined?{}:{smoothedWall367:true as const},...paint438===undefined?{}:{paint438}} as Tile;
   touched.add(index);changes.push({index,tile});
  }
  if(!changes.length)return {tiles:previous,indices:[]};

@@ -268,6 +268,7 @@ function physicalReservedSource(world: World, pileId: number, exceptPawn?: numbe
       if(humanIngredients)for(const i of humanIngredients)if(i.pileId===pileId&&i.stage!=='held')quantity+=i.quantity;
       if(animalIngredients)for(const i of animalIngredients)if(i.pileId===pileId&&i.stage!=='held')quantity+=i.quantity;
       if(pawn.tend?.phase==='pickup'&&pawn.tend.medicine?.sourcePileId===pileId)quantity+=pawn.tend.medicine.quantity;
+      for(const dye of pawn.paintTask438?.dyes??[])if(dye.pileId===pileId)quantity+=world.piles.find(s=>s.id===dye.pileId)?.quantity??dye.count;
       if(pawn.need?.kind==='eat'&&pawn.need.phase==='pickup')for(const ingredient of pawn.need.paste?.ingredients??[])if(ingredient.pileId===pileId)quantity+=ingredient.quantity;
       if(pawn.feed?.phase==='pickup')for(const ingredient of pawn.feed.paste?.ingredients??[])if(ingredient.pileId===pileId)quantity+=ingredient.quantity;
       if(pawn.feed?.phase==='pickup'&&pawn.feed.sourcePileId===pileId)quantity+=pawn.feed.quantity;
@@ -360,6 +361,7 @@ export function createSourceReservationRead379(world:World,pileIds?:readonly num
   }
   for(const p of candidates?.people??world.pawns){
    if(p.id!==exceptPawn&&!exceptPawns?.has(p.id)){
+    for(const dye of p.paintTask438?.dyes??[])add(dye.pileId,world.piles.find(s=>s.id===dye.pileId)?.quantity??dye.count);
     if(p.recreation.task?.activity==='read'&&p.recreation.task.stage==='pickup')add(p.recreation.task.bookId,1);
     if(p.burial?.phase==='pickup')add(p.burial.corpseId!,1);
     if(p.hunting)add(p.hunting.animalId,1);
@@ -435,6 +437,7 @@ export function reservedSourcesByPile(world: World, exceptPawn?: number): Readon
         const apparel=pileById(world,pawn.utilityApparelJob416.itemId);
         if(apparel&&isPackApparel416(apparel.item))add(pawn.utilityApparelJob416.fuelId,UTILITY_APPAREL_416[apparel.item].chemfuel);
       }
+      for(const dye of pawn.paintTask438?.dyes??[])add(dye.pileId,world.piles.find(s=>s.id===dye.pileId)?.quantity??dye.count);
       if(pawn.recreation.task?.activity==='read'&&pawn.recreation.task.stage==='pickup')add(pawn.recreation.task.bookId,1);
       if (pawn.burial?.phase === 'pickup' && pawn.burial.corpseId !== undefined) add(pawn.burial.corpseId, 1);
       if (pawn.hunting) add(pawn.hunting.animalId, 1);
