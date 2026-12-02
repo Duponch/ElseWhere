@@ -1,6 +1,8 @@
 import type {ImportContext} from './convert.ts';
 import {at,num,text,type XmlNode} from './xml.ts';
 import {effectiveCore297} from '../../sim/core-phase-297.ts';
+import {doorAt,doorOpenTicks,doorWait} from '../../sim/door-rules.ts';
+import {isPowerActive} from '../../sim/power-rules.ts';
 import {coreMoveDuration297,CORE_MOVE_DIAGONAL297,HUMAN_MOVE_SPEED297} from '../../sim/human-move-core-297.ts';
 import {MIN_PAWN_SPEED_V87,maxPawnSpeedFactor307} from '../../sim/travel-validation.ts';
 import type {Cell,Pawn} from '../../sim/types.ts';
@@ -25,6 +27,11 @@ export function readImportedChargedEdge(ctx:ImportContext,p:Pawn,node:XmlNode|un
    start=(now-(total-left))/10,end=(now+left)/10;
   if(start>=0&&speedFactor>=MIN_PAWN_SPEED_V87&&speedFactor<=maxPawnSpeedFactor307(ctx.w.schemaVersion)
     &&Math.abs(coreMoveDuration297(from,next,speedFactor,0,false)-total/10)<1e-7&&edgeAllowed(from,next)){
+   // StartPath, also used after a Core reload, drops this edge when an
+   // operable door still makes the pawn wait. Powered doors opening in at
+   // most 20 Core ticks do not require that reset.
+   const door=doorAt(ctx.w,next);
+   if(door?.door&&(!isPowerActive(door)||doorOpenTicks(door)>2)&&doorWait(door,now/10)>0)return;
    const path=route(next);if(!path)return;
    return {...next,path,moveCooldown:left/10,motion:{from,to:next,start,end,speedFactor,coreMove297:true},
     detail:'Destination et coût restant du pas Core conservés; seule la suite du chemin, non sauvegardée par Core, est recalculée.'};

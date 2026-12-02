@@ -14,6 +14,7 @@ import {cookingSpot} from '../src/sim/cooking-bills.ts';
 import {addMaterial} from '../src/sim/materials.ts';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
+import {newDoorState} from '../src/sim/door-rules.ts';
 import type {Cell,Structure} from '../src/sim/types.ts';
 
 function context():ImportContext {
@@ -96,4 +97,16 @@ it('skips path work for a charged edge outside the human motor and runs the requ
  expect(readImportedChargedEdge(ctx,p,node,route,()=>true)).toBeUndefined();expect(calls).toEqual([]);
  expect(readImportedMovement(ctx,p,node,route,()=>true)).toMatchObject({...from,path:[next],moveCooldown:0});
  expect(calls).toEqual([from]);
+});
+
+it('restarts from the actual source when a slow door must still open on reload',()=>{
+ const ctx=context(),w=ctx.w,p=w.pawns[0]!,from={x:p.x,z:p.z},next={x:p.x+1,z:p.z},target={x:p.x+2,z:p.z};
+ const door=fixtureBuilding(w,'door',next.x,next.z);door.door=newDoorState(w.tick);
+ const node=parseXml(`<thing>${pather(ctx,next,raw(ctx,target),'OnCell')}</thing>`),origins:Cell[]=[];
+ const route=(origin:Cell)=>{origins.push(origin);return origin.x===from.x?[next,target]:[target];};
+ expect(readImportedMovement(ctx,p,node,route,()=>true)).toMatchObject({...from,path:[next,target],moveCooldown:0});
+ expect(origins).toEqual([from]);
+ Object.assign(door.door,{open:true,from:1});origins.length=0;
+ expect(readImportedMovement(ctx,p,node,route,()=>true)).toMatchObject({...next,path:[target],moveCooldown:.7,motion:{from,to:next}});
+ expect(origins).toEqual([next]);
 });
