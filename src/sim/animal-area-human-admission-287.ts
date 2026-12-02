@@ -68,7 +68,7 @@ export function animalAreaHumanPhaseMutable287(world:World,affected:readonly Paw
  const releaseJob=(job:object,j:Fields,full:boolean):boolean=>{
   del(job,'installationWork');del(job,'clearance');set(job,'reservedBy');set(job,'status');
   if(!full)return true;
-  del(job,'pickTicks');
+  del(job,'pickTicks');del(job,'harvestQueue429');
   const tree=j.tree===undefined?undefined:fields(j.tree),repair=j.repair===undefined?undefined:fields(j.repair);
   if(j.tree!==undefined&&!tree||j.repair!==undefined&&!repair)return false;
   const reset=tree?.kind==='replant'||typeof j.kind==='string'&&['smooth-wall','smooth-floor','remove-bridge','remove-floor','flick','repair','fix-breakdown','mine','sow','deconstruct','build-roof','remove-roof'].includes(j.kind)||!!j.furniture;

@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 428 as const;
+export const SCHEMA_VERSION = 429 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -63,6 +63,8 @@ export interface Job extends Cell { forbidden379?:true; tailorSteel379?:true; wa
   /** Real wood Wall Frame work only; absent history is captured at contact, never load. */
   frameWork301?:import('./finish-frame-save-301.ts').FrameWork301;
   tree?:import('./tree-transfer-state.ts').TreeTask; plantTarget?:{resourceId:number};
+  /** Automatic plant-work tail; all claims belong to this same active Job. */
+  harvestQueue429?:number[];
   fixBreakdown?:import('./breakdowns.ts').BreakdownTarget;
   floor?:import('./flooring.ts').FloorKind;
   flick?:{structureId:number;kind:StructureKind;on:boolean};

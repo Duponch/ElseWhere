@@ -90,7 +90,7 @@ export function prepareReformDeparture260(w:World,input:ReformDepartureInput260)
  for(const [job,d] of jobDrafts){
   if(d.reservedBy===null&&wallDoorImplicitOrphan296(d)){retiredWallJobs.add(job);continue;}
   if(job.wallDoor296){if(d.wallDoor296)put(job,'wallDoor296',d.wallDoor296);else del(job,'wallDoor296');}
-  for(const key of ['clearance','installationWork','reservedBy','status','pickTicks','progress','workRemainder'] as const){if(Object.hasOwn(d,key))put(job,key,d[key]&&typeof d[key]==='object'?job[key]:d[key]);else del(job,key);}
+  for(const key of ['clearance','installationWork','reservedBy','status','pickTicks','progress','workRemainder','harvestQueue429'] as const){if(Object.hasOwn(d,key))put(job,key,d[key]&&typeof d[key]==='object'?job[key]:d[key]);else del(job,key);}
   if(job.tree?.kind==='replant'&&d.tree?.kind==='replant')for(const key of ['phase','carryPileId','workCore','durationCore'] as const){if(Object.hasOwn(d.tree,key))put(job.tree,key,d.tree[key]);else del(job.tree,key);}
   if(job.repair&&d.repair&&!Object.hasOwn(d.repair,'warmed'))del(job.repair,'warmed');
  }

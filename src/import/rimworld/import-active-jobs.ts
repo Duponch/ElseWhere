@@ -24,7 +24,7 @@ import {validateRecreation} from '../../sim/recreation-save.ts';
 import {isDiningSeat,seatAt} from '../../sim/dining.ts';
 import {recreationSiteValid} from '../../sim/recreation-space.ts';
 import {footprintCells} from '../../sim/definitions.ts';
-import {growingJobValid,jobDuration} from '../../sim/farming.ts';
+import {growingJobValid,jobDuration,reserveHarvestQueue429} from '../../sim/farming.ts';
 import {setWorkUnits} from '../../sim/work-progress.ts';
 import {canStandAt} from '../../sim/furniture-travel.ts';
 import {pawnBedSlot,bedSlotCell,occupiedMedicalBed401} from '../../sim/bed-slots.ts';
@@ -188,8 +188,9 @@ function growing(j:JobContext):Outcome {
  const here=Math.abs(p.x-target.x)+Math.abs(p.z-target.z)<=1;
  if(work!==undefined&&work>0&&!here)return reject('Travail déjà engagé, mais hors de portée locale.');
  if(existing)Object.assign(existing,order);else{w.nextId++;w.jobs.push(order);}p.jobId=order.id;if(j.forced)p.orders.active=order.id;
+ const queue=items(job,'targetQueueA'),retained=def==='Harvest'&&!j.forced?reserveHarvestQueue429(w,p,existing??order,queue.flatMap(n=>{const id=ownerId(ctx,text(n));return id===undefined?[]:[id];})):[];
  if(toil===5&&here)working(p);else moving(p);
- return accept(items(job,'targetQueueA').length?'La tête de la tournée est réservée; les cibles suivantes restent des intentions automatiques (pas d’ordre joueur inventé).':undefined);
+ return accept(queue.length?`Tournée automatique : ${retained.length}/${queue.length} cibles suivantes conservées avec le même propriétaire natif.`:undefined);
 }
 
 function sleeping(j:JobContext):Outcome {

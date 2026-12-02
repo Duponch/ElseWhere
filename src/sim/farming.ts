@@ -1,4 +1,10 @@
 import {isConduitKind} from './conduit-kinds-382.ts';
+import {addHarvestQueueCells429,harvestResourcesById429,harvestQueueResources429} from './harvest-queue-429.ts';
+import {caveRadialPattern256} from './local-cave-radial-256.ts';
+import {RoomTopologyCache} from './room-topology.ts';
+import {plantHarvestWorkCore} from './construction-plants.ts';
+import {captureAllowedArea,allowedAreaAllows} from './allowed-area-state.ts';
+import {resetWork} from './work-progress.ts';
 import { resourceArrayDelta } from './resource-array-delta.ts';
 import {markResourceArrayChanged} from './resource-mutation-journal.ts';
 import {extractTreeDefinition} from './tree-transfer-rules.ts';
@@ -21,7 +27,7 @@ import { plantSkill } from './plant-skills.ts';
 import { hydroponicBasinAt,hydroponicCropAllowed,hydroponicSowingAllowed } from './hydroponics.ts';
 import {isRoofed} from './roof-rules.ts';
 import {FLORA_DEFINITIONS} from './biome-flora.ts';
-import {choppable,plantCanYieldNow} from './plants.ts';
+import {choppable,plantCanYieldNow,harvestable} from './plants.ts';
 import {isForestrySpecies291,forestSowingChoices291,growingPlantMinFertility291,growingPlantSowSkill291,growingPlantSowTicks291} from './forestry-content-291.ts';
 import {isDeadStump382} from './native-special-plants-382.ts';
 import type { GrowingZone, Job, JobKind, Pawn, Resource, World } from './types.ts';
@@ -245,7 +251,8 @@ function intention(world: World, zone: GrowingZone, cell: number, ctx: Context, 
 
 /** Cancel generated work and zone-bound clearance; independent designations survive. */
 export function cancelGrowingJobs(world: World, zoneIds: ReadonlySet<number>,drops?:DropPlan): void {
-  const ids = new Set(world.jobs.filter(j => j.growingZoneId !== undefined && zoneIds.has(j.growingZoneId)).map(j => j.id));
+  const cells=new Set(world.growingZones.filter(z=>zoneIds.has(z.id)).flatMap(z=>z.cells));
+  const ids = new Set(world.jobs.filter(j => j.growingZoneId !== undefined && zoneIds.has(j.growingZoneId)||harvestQueueResources429(world,j).some(r=>cells.has(index(world,r)))).map(j => j.id));
   for (const pawn of world.pawns) if (pawn.jobId !== null && ids.has(pawn.jobId)||pawn.haul?.destination.type==='aside'&&zoneIds.has(pawn.haul.destination.growingZoneId??-1)) releaseWork(world, pawn,drops);
   for(const pawn of world.pawns)pawn.orders.queue=pawn.orders.queue.filter(o=>typeof o==='number'||!('destination' in o)||o.destination.type!=='aside'||!zoneIds.has(o.destination.growingZoneId??-1));
   world.jobs = world.jobs.filter(j => !ids.has(j.id));
@@ -263,6 +270,76 @@ export function growingJobValid(world: World, job: Job, shared?:Context): boolea
     const desired = intention(world, zone, cell, ctx,job.reservedBy!==null,job.id);
     return desired?.kind === job.kind && desired.cell === target;
   })());
+}
+
+/** Reserve a real automatic Harvest tail, without manufacturing player orders
+ * or additional active jobs. Imported continuations use the same admission. */
+export function reserveHarvestQueue429(world:World,pawn:Pawn,head:Job,targets:readonly number[]):number[] {
+ if(world.schemaVersion<429||head.kind!=='harvest'||head.status!=='active'||head.reservedBy!==pawn.id||pawn.jobId!==head.id||head.flowerPotId!==undefined||head.tree||head.clearance||pawn.orders.active===head.id)return [];
+ const byId=harvestResourcesById429(world),policy=captureAllowedArea(world,pawn),claimed=new Set<number>();
+ for(const a of world.wildlife?.animals??[])if(a.meal?.kind==='plant')claimed.add(a.meal.id);
+ for(const j of world.jobs)if(j.id!==head.id&&j.reservedBy!==null){if(j.plantTarget)claimed.add(j.plantTarget.resourceId);else {const r=resourceAt(world,index(world,j));if(r)claimed.add(r.id);}for(const id of j.harvestQueue429??[])claimed.add(id);}
+ const queuedOrders=new Set(world.pawns.flatMap(p=>p.orders.queue.filter((o):o is number=>typeof o==='number'))),accepted:number[]=[],remove=new Set<number>();
+ const headRivals=world.jobs.filter(j=>j.id!==head.id&&j.x===head.x&&j.z===head.z);
+ if(headRivals.some(j=>j.kind!=='harvest'||j.growingZoneId===undefined||j.reservedBy!==null||queuedOrders.has(j.id)))return [];
+ for(const j of headRivals)remove.add(j.id);
+ const seen=new Set<number>([head.plantTarget?.resourceId??resourceAt(world,index(world,head))?.id??-1]);
+ for(const id of targets.slice(0,39)){
+  if(seen.has(id)||claimed.has(id))continue;seen.add(id);
+  const r=byId.get(id);if(!r||!harvestable(world,r)||policy&&!allowedAreaAllows(world,pawn,r,policy))continue;
+  const zone=growingZoneAt(world,index(world,r));
+  const target:Job={...head,x:r.x,z:r.z,plantTarget:{resourceId:id},...zone?{growingZoneId:zone.id}:{}};
+  if(!zone)delete target.growingZoneId;
+  if(!growingJobValid(world,target))continue;
+  const rivals=world.jobs.filter(j=>j.id!==head.id&&j.x===r.x&&j.z===r.z);
+  if(rivals.some(j=>j.kind!=='harvest'||j.growingZoneId===undefined||j.reservedBy!==null||queuedOrders.has(j.id)))continue;
+  for(const j of rivals)remove.add(j.id);
+  accepted.push(id);
+ }
+ if(accepted.length){const source=resourceAt(world,index(world,head));if(!head.plantTarget&&source)head.plantTarget={resourceId:source.id};head.harvestQueue429=accepted;if(remove.size)world.jobs=world.jobs.filter(j=>!remove.has(j.id));}
+ return accepted;
+}
+
+const harvestRooms429=new WeakMap<World,RoomTopologyCache>();
+/** WorkGiver_GrowerHarvest: first 40 Core radial cells, same room, wanted
+ * plant on later cells, 2400 work budget, distance sorting for 3+ targets. */
+export function startHarvestBatch429(world:World,pawn:Pawn,head:Job):boolean {
+ if(world.schemaVersion<429||head.kind!=='harvest'||head.growingZoneId===undefined||head.progress!==0||head.workRemainder||head.harvestQueue429)return false;
+ const first=resourceAt(world,index(world,head));if(!first)return false;
+ let cache=harvestRooms429.get(world);if(!cache){cache=new RoomTopologyCache();harvestRooms429.set(world,cache);}const rooms=cache.read(world),room=rooms.at(head.x,head.z);
+ if(room?.kind!=='space')return false;
+ const pattern=caveRadialPattern256(4).offsets,found:Resource[]=[];let work=0;
+ const claimed=new Set<number>();for(const j of world.jobs)if(j.id!==head.id&&j.reservedBy!==null){if(j.plantTarget)claimed.add(j.plantTarget.resourceId);else{const r=resourceAt(world,index(world,j));if(r)claimed.add(r.id);}for(const id of j.harvestQueue429??[])claimed.add(id);}
+ for(const a of world.wildlife?.animals??[])if(a.meal?.kind==='plant')claimed.add(a.meal.id);
+ const policy=captureAllowedArea(world,pawn);
+ for(let i=0;i<40;i++){
+  const [dx,dz]=pattern[i]!,x=first.x+dx,z=first.z-dz;if(x<0||z<0||x>=world.width||z>=world.height||rooms.at(x,z)!==room)continue;
+  const r=resourceAt(world,z*world.width+x);if(!r||claimed.has(r.id)||!harvestable(world,r)||plantGrowth(world,r)<1||policy&&!allowedAreaAllows(world,pawn,r,policy))continue;
+  const zone=growingZoneAt(world,index(world,r));if(r.id!==first.id&&(!zone||!sameGrowingPlant291(r,zone)))continue;
+  const target={...head,x,z,...zone?{growingZoneId:zone.id}:{}};if(!zone)delete target.growingZoneId;if(!growingJobValid(world,target))continue;
+  work+=plantHarvestWorkCore(r);if(r.id!==first.id&&work>2400)break;found.push(r);
+ }
+ if(found.length<2||!found.some(r=>r.id===first.id))return false;
+ if(found.length>=3)found.sort((a,b)=>(a.x-pawn.x)**2+(a.z-pawn.z)**2-((b.x-pawn.x)**2+(b.z-pawn.z)**2));
+ const next=found[0]!,before={x:head.x,z:head.z,plantTarget:head.plantTarget,growingZoneId:head.growingZoneId};
+ head.x=next.x;head.z=next.z;head.plantTarget={resourceId:next.id};head.growingZoneId=growingZoneAt(world,index(world,next))?.id;
+ if(!reserveHarvestQueue429(world,pawn,head,found.slice(1).map(r=>r.id)).length){Object.assign(head,before);if(before.plantTarget===undefined)delete head.plantTarget;if(before.growingZoneId===undefined)delete head.growingZoneId;return false;}
+ return next.id!==first.id;
+}
+
+/** Extract invalidated references until a live, still permitted target remains.
+ * The owner and Job ID are unchanged; each plant starts with zero paid work. */
+export function continueHarvestBatch429(world:World,pawn:Pawn,head:Job):boolean {
+ const queue=head.harvestQueue429;if(!queue)return false;
+ const byId=harvestResourcesById429(world),policy=captureAllowedArea(world,pawn);
+ while(queue.length){
+  const id=queue.shift()!,r=byId.get(id);if(!r||!harvestable(world,r)||policy&&!allowedAreaAllows(world,pawn,r,policy))continue;
+  const zone=growingZoneAt(world,index(world,r)),target={...head,x:r.x,z:r.z,plantTarget:{resourceId:id},...zone?{growingZoneId:zone.id}:{}};if(!zone)delete target.growingZoneId;
+  if(!growingJobValid(world,target))continue;
+  head.x=r.x;head.z=r.z;head.plantTarget={resourceId:id};if(zone)head.growingZoneId=zone.id;else delete head.growingZoneId;
+  if(!queue.length)delete head.harvestQueue429;resetWork(head);delete head.pickTicks;pawn.path=[];pawn.state='moving';pawn.planCooldown=0;return true;
+ }
+ delete head.harvestQueue429;return false;
 }
 
 /** Bounded rotating discovery; work execution and reservations use the ordinary planner. */
@@ -287,6 +364,7 @@ export function scheduleGrowing(world: World): void {
     count = world.jobs.filter(j => j.growingZoneId !== undefined).length;
   }
   const ctx = context(world), occupied = new Set(world.jobs.map(j => index(world, j)));
+  addHarvestQueueCells429(world,occupied);
   const budget = Math.min(FARM_SCAN_BUDGET, entries.length);
   for (let n = 0; n < budget && count < FARM_QUEUE_LIMIT; n++) {
     const { zone, cell } = entries[world.growingCursor % entries.length]!;

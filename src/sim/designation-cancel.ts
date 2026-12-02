@@ -88,7 +88,7 @@ export function applyDesignationCancel(world:World,command:Command):CommandResul
   if(command.type==='cancel-resource'){
     const resource=world.resources.find(r=>r.id===id);if(!resource||resource.kind!=='tree'&&!isPlant(resource))return fail('Cette plante n’existe plus.','missing-target');
     const jobs=world.jobs.filter(j=>j.tree?.kind==='extract'&&j.tree.resourceId===id
-      ||['cut','chop','harvest'].includes(j.kind)&&same(j,resource));
+      ||['cut','chop','harvest'].includes(j.kind)&&same(j,resource)||j.harvestQueue429?.includes(id));
     if(!jobs.length)return fail('Aucun ordre de plante à annuler.','missing-target');
     return cancelIntentJobs(world,new Set(jobs.map(j=>j.id)));
   }

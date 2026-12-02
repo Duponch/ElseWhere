@@ -1,6 +1,8 @@
 import {isShipCasket277,captureShipCasketAnimals277} from './ship-casket-state-277.ts';
 import {isSchema271OrLater} from './schema-compatibility-257.ts';
 import {clearingDuration} from './gathering.ts';
+import {validHarvestQueueShape429} from './harvest-queue-429.ts';
+import {isPlant} from './plants.ts';
 import {captureHumanOwners} from './human-owners.ts';
 import {captureTreeOccurrences} from './tree-transfer-owners.ts';
 import {validOriginalTreeResource} from './tree-transfer-resource-save.ts';
@@ -123,11 +125,13 @@ export function hasTreeDomain(occurrences:readonly TreeOwnerOccurrence[],jobs:re
 }
 export function validPlantTargetShape(raw:unknown,version:number,nextId:number):boolean {
   if(!record(raw))return false;
+  if(!validHarvestQueueShape429(raw,version,nextId))return false;
+  if(Object.hasOwn(raw,'harvestQueue429')&&!Object.hasOwn(raw,'plantTarget'))return false;
   if(!Object.hasOwn(raw,'plantTarget'))return true;
   return version>=235&&['chop','cut','harvest'].includes(String(raw.kind))&&record(raw.plantTarget)&&exact(raw.plantTarget,['resourceId'])&&integer(raw.plantTarget.resourceId,1,nextId-1);
 }
 function currentTreeDomain(w:World):boolean {
-  if(w.piles.some(hasTreePayload)||w.jobs.some(j=>Object.hasOwn(j,'tree')||Object.hasOwn(j,'plantTarget')||j.kind==='extract-tree'||j.kind==='replant-tree'))return true;
+  if(w.piles.some(hasTreePayload)||w.jobs.some(j=>Object.hasOwn(j,'tree')||Object.hasOwn(j,'plantTarget')||Object.hasOwn(j,'harvestQueue429')||j.kind==='extract-tree'||j.kind==='replant-tree'))return true;
   // These are real local containers, absent from w.piles. Removed-map holders
   // belong to WorldPawns instead: their scalar owner guard and registrar own
   // the original tree once, without importing it into another map's domain.
@@ -162,6 +166,10 @@ export function validateTreeTransport(w:World,version:number=w.schemaVersion,col
       if(j.plantTarget){const r=byResource.get(j.plantTarget.resourceId);if(!r||r.x!==j.x||r.z!==j.z)return false;}
       const source=j.clearance?.resourceId??j.tree?.resourceId??j.plantTarget?.resourceId??(['chop','cut','harvest'].includes(j.kind)?legacyCells.get(`${j.x}:${j.z}`):undefined);
       if(j.status==='active'&&j.reservedBy!==null&&byPawn.get(j.reservedBy)?.jobId===j.id&&source!==undefined){const owner=claimed.get(source);if(owner!==undefined&&owner!==j.id)return false;claimed.set(source,j.id);}
+      if(j.harvestQueue429){
+        const p=j.reservedBy===null?undefined:byPawn.get(j.reservedBy);if(!p||p.jobId!==j.id||p.orders.active===j.id)return false;
+        for(const id of j.harvestQueue429){const r=byResource.get(id);if(id===source||claimed.has(id)||r&&!isPlant(r)||!r&&ids.has(id))return false;claimed.set(id,j.id);}
+      }
     }
     const activeJobValid=(j:TreeJob,p:Pawn):boolean=>{
       if(!isColonist(p)||p.prisoner||p.draft||p.visitor||p.raid||p.body||p.state==='dead'||p.state==='downed'||medicalWorkRefusal(p)||backgroundWorkRefusal(p,j.tree.kind==='extract'?'gather':'grow')||

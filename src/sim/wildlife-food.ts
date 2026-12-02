@@ -65,11 +65,12 @@ export function reservedPlantWorkCells(world:World):Set<number> {
   const cells=new Set<number>();
   for(const job of world.jobs)if(job.reservedBy!==null&&['harvest','cut','sow'].includes(job.kind))
     cells.add(job.z*world.width+job.x);
+  addHarvestQueueCells429(world,cells);
   return cells;
 }
 function unclaimedPlant(world:World,r:Resource,except:number,workCells?:ReadonlySet<number>):boolean {
   return !world.wildlife?.animals.some(a=>a.id!==except&&a.meal?.kind==='plant'&&a.meal.id===r.id)
-    &&(workCells?!workCells.has(r.z*world.width+r.x):!world.jobs.some(j=>j.reservedBy!==null&&j.x===r.x&&j.z===r.z&&['harvest','cut','sow'].includes(j.kind)));
+    &&(workCells?!workCells.has(r.z*world.width+r.x):!reservedPlantWorkCells(world).has(r.z*world.width+r.x));
 }
 function grazeablePlant(r:Resource,growth:number,world:World):boolean {
   if(world.snow&&r.kind!=='tree'&&(world.tiles[r.z*world.width+r.x]!.snowDepth??0)>.5)return false;
@@ -104,6 +105,7 @@ export function animalFoods(world:World,a:WildAnimal,readArea:(a:WildAnimal)=>An
   for(const other of world.wildlife?.animals??[])if(other.id!==a.id&&other.meal?.kind==='plant')claimedPlants.add(other.meal.id);
   const reservedPlantCells=new Set<number>();
   for(const job of world.jobs)if(job.reservedBy!==null&&(job.kind==='harvest'||job.kind==='cut'||job.kind==='sow'))reservedPlantCells.add(job.z*world.width+job.x);
+  addHarvestQueueCells429(world,reservedPlantCells);
   if((animalPlantDiet256(a)||animalPlantDiet256(a,true))??!animalSpecies(a.species).predator)for(const entry of grazingCandidates(world)){
     const r=entry.r;
     // A partial graze earlier in this tick rewrites growth in place: re-read it.
@@ -181,3 +183,4 @@ export function finishAnimalMeal(world:World,a:WildAnimal,readArea?:(a:WildAnima
   delete a.meal;a.state='idle';a.nextDecision=world.tick;
   if(ingested)ingestFoodRisk(world,a,ingested,false);
 }
+import {addHarvestQueueCells429} from './harvest-queue-429.ts';

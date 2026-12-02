@@ -67,6 +67,7 @@ function pawnClaim(w:World,p:Pawn,def:string,target:Target):Bound|undefined {
  if((def==='Harvest'||def==='Sow'||def==='CutPlant')&&p.jobId!==null){
   const j=w.jobs.find(j=>j.id===p.jobId&&j.reservedBy===p.id);
   if(j&&(def==='Harvest'?j.kind==='harvest':def==='Sow'?j.kind==='sow':j.kind==='chop'||j.kind==='cut')&&(idIs(target,j.plantTarget?.resourceId)||cellIs(target,j)))return {kind:'travail de culture'};
+  if(j&&def==='Harvest'&&j.kind==='harvest'&&j.harvestQueue429?.some(id=>{const r=w.resources.find(r=>r.id===id);return !!r&&(idIs(target,id)||cellIs(target,r));}))return {kind:'tournée automatique de récolte'};
  }
  if(def==='Clean'&&p.cleaning?.targets.some(id=>idIs(target,id)))return {kind:'nettoyage'};
  if((def==='OperateDeepDrill'||def==='UseGroundPenetratingScanner')&&p.deepWork?.kind===(def==='OperateDeepDrill'?'drill':'scan')&&(idIs(target,p.deepWork.structureId)||cellIs(target,p.deepWork.spot)))return {kind:'travail souterrain'};

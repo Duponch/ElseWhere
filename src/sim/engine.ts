@@ -390,7 +390,8 @@ import { setTurretHoldFire } from './mini-turret.ts';
 import { bombDanger,captureBombDangerSources } from './bomb-danger.ts';
 import { processHaul } from './hauling.ts';
 import { initializeHydroponicBasin,advanceHydroponics,hydroponicCropAllowed } from './hydroponics.ts';
-import { scheduleGrowing, cancelGrowingJobs, growingJobValid, finishSowing, jobDuration, growingZoneAt, resourceAt } from './farming.ts';
+import { scheduleGrowing, cancelGrowingJobs, growingJobValid, finishSowing, jobDuration, growingZoneAt, resourceAt,continueHarvestBatch429 } from './farming.ts';
+import {harvestQueueResources429} from './harvest-queue-429.ts';
 import { isPlant, harvestable,choppable,berryYield,plantCanYieldNow } from './plants.ts';
 import { search, searchCandidates, destinationValid, planWork, type SearchBudget, type NavigationGrid } from './work-planner.ts';
 import { regionMapFor } from './regions.ts';
@@ -1268,7 +1269,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
     wakePlanners(world); refreshStock(world); return { ok: true };
   }
   if(command.type==='cancel'){
-    const jobs=new Set(world.jobs.filter(j=>[...footprintCells(j),...furnitureSourceCells(world,j)].some(c=>sameCell(c,command))).flatMap(j=>j.wallDoor296?.plan?[j.id,j.wallDoor296.plan.id]:[j.id]));
+    const jobs=new Set(world.jobs.filter(j=>[...footprintCells(j),...furnitureSourceCells(world,j),...harvestQueueResources429(world,j)].some(c=>sameCell(c,command))).flatMap(j=>j.wallDoor296?.plan?[j.id,j.wallDoor296.plan.id]:[j.id]));
     if(!jobs.size)return refusal('missing-target','Aucun ordre a annuler ici.');
     return cancelIntentJobs(world,jobs);
   }
@@ -1364,6 +1365,7 @@ function completeJob(world: World, pawn: Pawn, job: Job): void {
     if(isShipComputerSensorsKind298(job.kind)||isShipPartKind276(job.kind)||job.kind==='geothermal-generator'||job.kind==='watermill-generator'||job.kind==='vent'||job.kind==='fence'||job.kind==='fence-gate'||job.kind==='pen-marker'||job.kind==='wall'||isRoomDoor(job.kind)||job.kind==='cooler')invalidateAnimalPens(world);
   }
   if(job.kind==='cooler'||job.kind==='wall'||isRoomDoor(job.kind))autoRoofRooms(world,job);
+  if(job.kind==='harvest'&&continueHarvestBatch429(world,pawn,job))return;
   removeIdentity(world.jobs,job); pawn.jobId = null; pawn.path = []; if(!medicallyStopped(pawn))pawn.state = 'idle'; pawn.planCooldown = 0;
   event(world, 'job', `${pawn.name} a terminé le travail : ${JOB_LABEL[job.kind]}.`); wakePlanners(world);
 }

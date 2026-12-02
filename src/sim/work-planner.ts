@@ -49,7 +49,8 @@ import { furnitureReady, furnitureWorkTarget, packedAt } from './furniture-rules
 import { deconstructionAvailable } from './deconstruction-rules.ts';
 import { startWallDoorWork296 } from './wall-door-state-296.ts';
 import { validSowingClearance } from './sowing-clearance.ts';
-import { sowingJobAllowed } from './farming.ts';
+import { sowingJobAllowed,startHarvestBatch429 } from './farming.ts';
+import {addHarvestQueueCells429} from './harvest-queue-429.ts';
 import { constructionCandidates } from './construction-planner.ts';
 import { haulReservations } from './haul-reservations.ts';
 import { asBuilder, ConstructionOccupancy, constructionHaulPriority, constructionObstructions, constructionSiteFree, isConstruction } from './construction-rules.ts';
@@ -314,6 +315,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
   if (!world.jobs.length && !brewing() && !stripping() && !emptyingEggBox() && !deepWorking() && !handling() && !leading() && !gathering() && !vet() && !vetFeed() && !animalRescuing() && !cleaning() && !burying() && !fightingFire() && !warding() && !releasePatients().length && !selfCare() && !selfTreatment() && !tendable().length && !operations().length && !feedable().length && !patients().length && !researching() && !hunting() && !cooking() && !fires().length && !hoppers().length && !mayImproveFurnitureStorage(world) && !mayImproveStorage(world)) {pawn.planCooldown=PLAN_INTERVAL;return;}
   const blocked = getBlocked();
   const clearingCells=new Set<number>();
+  addHarvestQueueCells429(world,clearingCells);
   for(const job of world.jobs){
     if(!job.clearance){
       if(world.schemaVersion<235||job.flowerPotId!==undefined||!(['cut','chop','harvest'].includes(job.kind)||job.tree?.kind==='extract'))continue;
@@ -351,7 +353,8 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
         if (!source || destination) {
           if (source && destination) pawn.haul={sourcePileId:source.id,quantity,phase:'pickup',destination,carryPileId:null};
           else {first.job.reservedBy=pawn.id;first.job.status='active';pawn.jobId=first.job.id;startWallDoorWork296(first.job);}
-          pawn.path=path;pawn.state=path.length?'moving':'working';pawn.planCooldown=PLAN_INTERVAL;return;
+          const retargeted=!source&&startHarvestBatch429(world,pawn,first.job);
+          pawn.path=retargeted?[]:path;pawn.state=retargeted||path.length?'moving':'working';pawn.planCooldown=PLAN_INTERVAL;return;
         }
         reachable=null; // Partial result cannot rank the remaining jobs.
       }
@@ -904,7 +907,8 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
     const path = routeToJob(world, best.target, reachable, !best.job,budget.structureGeometry?.())!;
     if (best.destination) pawn.haul = planConstructionBatch379(world,pawn,{ ...(best.whole?{whole:true as const}:{}), sourcePileId: best.sourceId!, quantity: best.quantity!, phase: 'pickup', destination: best.destination, carryPileId: null },reachable!);
     else { if(best.job!.kind==='install')best.job!.installationWork=asBuilder(pawn)?'build':'haul';if(best.clearance)best.job!.clearance=best.clearance;best.job!.reservedBy = pawn.id; best.job!.status = 'active'; pawn.jobId = best.job!.id;startWallDoorWork296(best.job!); }
-    pawn.path = path; pawn.state = path.length ? 'moving' : 'working'; return;
+    const retargeted=best.job?startHarvestBatch429(world,pawn,best.job):false;
+    pawn.path = retargeted?[]:path; pawn.state = retargeted||path.length ? 'moving' : 'working'; return;
   }
   }finally{if(reachable&&'kind' in reachable)reachable.dispose?.();}
 }

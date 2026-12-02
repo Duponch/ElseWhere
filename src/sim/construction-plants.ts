@@ -112,7 +112,7 @@ export function plantExecutionReserved(world:World,resourceId:number,pawnId:numb
   return world.jobs.some(j=>{
     if(j.status!=='active'||j.reservedBy===null||j.reservedBy===pawnId)return false;
     const id=j.clearance?.resourceId??(j.tree?.kind==='extract'?j.tree.resourceId:undefined)??j.plantTarget?.resourceId;
-    const matches=id===resourceId||id===undefined&&j.flowerPotId===undefined&&['cut','chop','harvest'].includes(j.kind)&&j.x===source.x&&j.z===source.z;
+    const matches=id===resourceId||j.harvestQueue429?.includes(resourceId)||id===undefined&&j.flowerPotId===undefined&&['cut','chop','harvest'].includes(j.kind)&&j.x===source.x&&j.z===source.z;
     return matches&&world.pawns.some(p=>p.id===j.reservedBy&&p.jobId===j.id);
   });
 }
