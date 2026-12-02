@@ -3,6 +3,7 @@ import { applyCommand, createWorld } from '../src/sim/index';
 import type { Resource, Structure, World } from '../src/sim/types';
 import { newCookingBill } from '../src/sim/cooking-bills';
 import { newShelfStorage } from '../src/sim/shelf-storage';
+import { MEDICAL_CARE, type MedicalCare } from '../src/sim/medicine-rules';
 import type { NativeControl, NativePage, NativeUiActions, NativeUiState } from '../src/ui3d/native-contract';
 import { buildNativeInspector, setNativeInspectorTab } from '../src/ui3d/native-inspector';
 import { NATIVE_TAB_CARD_PAD, layoutNativePage } from '../src/ui3d/native-layout';
@@ -191,10 +192,19 @@ describe('an animal: the tabs of Races_Animal_Base and the gizmos', () => {
     }
     setNativeInspectorTab('none');
   });
-  it('keeps every control of the old animal dossier reachable', () => {
+  it('keeps every control of the old animal dossier reachable', async () => {
     const f = rescue(), ui = inspector(f.world, { selectedAnimalId: f.animalId }), found = new Set<string>();
     for (const id of ['none', 'training', 'health', 'needs']) { setNativeInspectorTab(id); for (const control of allControls(ui.rebuild())) found.add(control.id); }
-    for (const id of ['animal-rescue-select', 'train-obedience', 'train-haul', 'animal-care', 'animal-slaughter']) expect(found.has(id), id).toBe(true);
+    for (const id of ['animal-rescue-select', 'train-obedience', 'train-haul', 'animal-slaughter']) expect(found.has(id), id).toBe(true);
+    setNativeInspectorTab('health');
+    for (const policy of Object.keys(MEDICAL_CARE) as MedicalCare[]) {
+      const option = allControls(ui.rebuild()).find(control => control.id === `animal-care-${policy}`)!;
+      expect(option.label).toBe(MEDICAL_CARE[policy]);
+      await option.onActivate();
+      expect(f.animal.domestic!.care).toBe(policy);
+      const active = allControls(ui.rebuild()).filter(control => control.id.startsWith('animal-care-') && control.active);
+      expect(active.map(control => control.id)).toEqual([option.id]);
+    }
     setNativeInspectorTab('none');
   });
   it('keeps the group label of several selected things (InspectPaneUtility.AdjustedLabelFor)', () => {
