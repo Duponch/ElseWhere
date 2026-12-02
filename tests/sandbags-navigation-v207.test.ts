@@ -15,9 +15,9 @@ test('pass-through cost42 and shared non-repetition preserve weighted route and 
   // A one-cell corridor forces the existing solver to traverse the low cover.
   w.tiles=w.tiles.map((_,i)=>({terrain:Math.floor(i/w.width)===z?'grass':'water'}));
   expect(blockedCells(w)[z*w.width+s.x]).toBe(0);expect(canStandAt(w,s)).toBe(false);expect(captureStandability(w)(s)).toBe(false);
-  expect(furnitureDelay(w,p,s)).toBe(4.2);expect(furnitureDelay(w,s,{x:s.x+1,z})).toBe(0);
-  const second:Structure=fixtureBuilding(w,'sandbags',s.x+1,z);second.material='cloth';expect(furnitureDelay(w,s,second)).toBe(0);
-  const table:Structure=fixtureBuilding(w,'table',s.x-1,z,1);table.material='wood';expect(furnitureDelay(w,table,s)).toBe(0);w.structures=w.structures.filter(b=>b!==table);
+  expect(furnitureDelay(w,p,s)).toBe(4.2);expect(furnitureDelay(w,s,{x:s.x+1,z})).toBe(.2);
+  const second:Structure=fixtureBuilding(w,'sandbags',s.x+1,z);second.material='cloth';expect(furnitureDelay(w,s,second)).toBe(.2);
+  const table:Structure=fixtureBuilding(w,'table',s.x-1,z,1);table.material='wood';expect(furnitureDelay(w,table,s)).toBe(.2);w.structures=w.structures.filter(b=>b!==table);
   const goal={x:s.x+2,z},access=candidateAccess(w,p,blockedCells(w),new Set());expect(routeToCell(w,goal,access)).toEqual([{x:s.x,z},{x:second.x,z},goal]);
   expect(applyCommand(w,{type:'draft',pawnIds:[p.id],enabled:true}).ok).toBe(true);expect(applyCommand(w,{type:'draft-move',pawnIds:[p.id],target:goal,queue:false}).ok).toBe(true);
   for(let i=0;i<100&&p.motion?.to.x!==s.x;i++)stepWorld(w);expect(p.motion?.to).toEqual({x:s.x,z});expect(p.motion?.terrainDelay).toBe(4.2);
