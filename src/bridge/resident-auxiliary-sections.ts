@@ -38,9 +38,18 @@ type AuxiliaryWire<T extends {world:object}>=T extends unknown?Omit<T,'world'|'m
 export type ResidentAuxiliaryPublication=AuxiliaryWire<SnapshotMessage<true>>;
 const own=(value:object,key:PropertyKey)=>Object.hasOwn(value,key);
 const integer=(value:unknown,min=0):value is number=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=min;
+function dataKeys(value:unknown):readonly string[]|undefined {
+ if(!value||typeof value!=='object'||Array.isArray(value)||Object.getPrototypeOf(value)!==Object.prototype)return;
+ const keys=Reflect.ownKeys(value);
+ for(const key of keys){
+  if(typeof key!=='string')return;
+  const field=Object.getOwnPropertyDescriptor(value,key);
+  if(!field?.enumerable||!own(field,'value'))return;
+ }
+ return keys as string[];
+}
 function dataRecord(value:unknown):value is Record<string,unknown> {
- if(!value||typeof value!=='object'||Array.isArray(value)||Object.getPrototypeOf(value)!==Object.prototype)return false;
- return Reflect.ownKeys(value).every(key=>typeof key==='string'&&Object.getOwnPropertyDescriptor(value,key)?.enumerable===true&&own(Object.getOwnPropertyDescriptor(value,key)!,'value'));
+ return dataKeys(value)!==undefined;
 }
 function dense(value:unknown):value is unknown[] {
  if(!Array.isArray(value)||Object.getPrototypeOf(value)!==Array.prototype||Reflect.ownKeys(value).length!==value.length+1)return false;
@@ -55,14 +64,20 @@ function copyData(value:unknown,depth=0):unknown {
  if(depth>24)throw Error('Auxiliary data depth');
  if(value===null||value===undefined||typeof value==='string'||typeof value==='number'||typeof value==='boolean')return value;
  if(dense(value))return Object.freeze(value.map(v=>copyData(v,depth+1)));
- if(!dataRecord(value))throw Error('Auxiliary producer requires plain own data');
- const keys=Object.keys(value),out:Record<string,unknown>={};for(const key of keys)Object.defineProperty(out,key,{value:copyData(value[key],depth+1),writable:true,enumerable:true,configurable:true});capturedKeys.set(out,keys);return Object.freeze(out);
+ const keys=dataKeys(value);
+ if(!keys)throw Error('Auxiliary producer requires plain own data');
+ const record=value as Record<string,unknown>,out:Record<string,unknown>={};
+ for(const key of keys)Object.defineProperty(out,key,{value:copyData(record[key],depth+1),writable:true,enumerable:true,configurable:true});
+ capturedKeys.set(out,keys);return Object.freeze(out);
 }
 function validData(value:unknown,depth=0):boolean {
  if(depth>24)return false;
  if(value===null||value===undefined||typeof value==='string'||typeof value==='number'||typeof value==='boolean')return true;
  if(dense(value))return value.every(v=>validData(v,depth+1));
- return dataRecord(value)&&Object.keys(value).every(key=>validData(value[key],depth+1));
+ const keys=dataKeys(value);if(!keys)return false;
+ const record=value as Record<string,unknown>;
+ for(const key of keys)if(!validData(record[key],depth+1))return false;
+ return true;
 }
 function sameData(before:unknown,value:unknown):boolean {
  if(Object.is(before,value))return true;
