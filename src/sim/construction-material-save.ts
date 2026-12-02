@@ -1,3 +1,4 @@
+import {validMegascreen442} from './megascreen-442.ts';
 import {isSchema277OrLater} from './schema-compatibility-257.ts';
 import {validConstructionMarkers379} from './construction-state-379.ts';
 import {isShipCasketKind277} from './ship-casket-content-277.ts';
@@ -19,6 +20,7 @@ export function validateConstructionMaterials(world:World|Pick<World,'tick'>,ver
     if(!validConstructionMarkers379(entity,version))errors.push('Invalid or future construction permission/material provenance.');
     if(entity.kind==='ornate-door'&&(!validConstructionMaterial(entity.kind,entity.material,version)||entity.footprint!=='standard'))errors.push('Invalid ornate door material or schema.');
     if(entity.kind==='watermill-generator'&&(version<414||entity.material!=='steel'||entity.footprint!=='standard'))errors.push('Invalid watermill material or schema.');
+    if(!validMegascreen442(entity,version))errors.push('Invalid or future megascreen.');
     if(entity.kind==='flatscreen-television'&&(version<413||entity.material!=='steel'||entity.footprint!=='standard'))errors.push('Invalid flatscreen material or schema.');
     if(entity.kind==='moisture-pump'&&(version<413||entity.material!=='steel'||entity.footprint!=='standard'))errors.push('Invalid moisture pump material or schema.');
     if(entity.kind==='wall-torch'&&(version<413||entity.material!=='wood'||entity.footprint!=='standard'))errors.push('Invalid wall torch material or schema.');

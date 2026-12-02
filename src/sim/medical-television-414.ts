@@ -33,12 +33,12 @@ export function canWatchTelevisionFromBed414(w:World,p:Cell,bed:Structure,tv:Str
 export function watchTelevisionDuringCare414(w:World,p:Pawn,bed:Structure,topology?:()=>RoomTopology):void {
   const joy=p.recreation;
   if(w.schemaVersion<414||joy.level>=95||joy.bored.television||p.prisoner||!isColonist(p))return;
-  const flat=structuresOfKind(w,'flatscreen-television'),tubes=structuresOfKind(w,'tube-television');
-  if(!flat.length&&!tubes.length)return;
+  const mega=structuresOfKind(w,'megascreen-television'),flat=structuresOfKind(w,'flatscreen-television'),tubes=structuresOfKind(w,'tube-television');
+  if(!mega.length&&!flat.length&&!tubes.length)return;
   const body=pawnBody(p);
   if(!body.canBeAwake||body.capacities.sight<=0)return;
   let best:Structure|undefined,distance=Infinity;
-  for(const family of [tubes,flat])for(const tv of family){
+  for(const family of [tubes,flat,mega])for(const tv of family){
     const candidate=(tv.x-p.x)**2+(tv.z-p.z)**2;
     if(candidate<distance&&canWatchTelevisionFromBed414(w,p,bed,tv,topology)){best=tv;distance=candidate;}
   }

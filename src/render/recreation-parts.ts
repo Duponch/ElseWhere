@@ -17,10 +17,20 @@ export function televisionParts(world:World):Placement[] {
   const parts:Placement[]=[];
   for(const tv of world.structures){
     if(tv.kind==='telescope'){telescopeParts(tv,parts);continue;}
-    if(tv.kind!=='tube-television'&&tv.kind!=='flatscreen-television')continue;
+    if(tv.kind!=='tube-television'&&tv.kind!=='flatscreen-television'&&tv.kind!=='megascreen-television')continue;
     const ry=tv.orientation*Math.PI/2,c=Math.cos(ry),s=Math.sin(ry);
     const part=(x:number,z:number,y:number,sx:number,sy:number,sz:number,color:number)=>
       parts.push({targetId:tv.id,key:tv.id,x:tv.x+x*c+z*s,z:tv.z+z*c-x*s,y,sx,sy,sz,ry,color});
+    if(tv.kind==='megascreen-television'){
+      const active=tvActive(tv);
+      part(1,0,.09,2.38,.18,.54,0x69716c);
+      for(const x of [.25,1.75])part(x,-.025,.42,.13,.64,.18,0x85948c);
+      part(1,0,1.01,2.85,1.12,.18,0x788780);
+      part(1,.103,1.015,2.65,.91,.025,0x344c47);
+      part(1,.12,1.015,2.52,.79,.015,active?0xb7d4cb:0x556b63);
+      part(2.26,.125,.48,.075,.035,.02,active?0xc2d7a1:0x686b55);
+      continue;
+    }
     if(tv.kind==='flatscreen-television'){
       const active=tvActive(tv);
       part(.5,0,.09,1.52,.17,.48,0x6a685c);

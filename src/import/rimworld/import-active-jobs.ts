@@ -166,7 +166,8 @@ function research(j:JobContext):Outcome {
 function recreation(j:JobContext):Outcome {
  const {ctx,p,job,driver,toil,def}=j,w=ctx.w,building=stationAt(ctx,text(job,'targetA')),target=parseCell(ctx,text(job,'targetB'));
  if(!building||!target||p.interruptedCargo)return reject('Jeu, place ou occupation originale indisponible.');
- const activity=def==='Play_Chess'?'chess':'horseshoes',seat=activity==='chess'?w.structures.find(s=>isDiningSeat(s.kind)&&seatAt(s,target)):undefined;
+ if(def==='WatchTelevision'&&text(job,'targetC')&&text(job,'targetC')!=='null')return reject('Le travail de télévision couché relève du repos médical et de sa propre place de lit.');
+ const activity=def==='WatchTelevision'?'watch-television':def==='Play_Chess'?'chess':'horseshoes',seat=activity==='chess'||activity==='watch-television'?w.structures.find(s=>isDiningSeat(s.kind)&&seatAt(s,target)):undefined;
  if(activity==='chess'&&!seat)return reject('Le siège exact de jeu d’échecs n’existe pas.');
  const ticks=num(driver,'ticksLeftThisToil');
  if(toil!==0&&toil!==1||toil===1&&(ticks===undefined||ticks<=0||ticks>4000||!same(p,target)))return reject('Phase de jeu non représentable à la position actuelle.');
@@ -327,7 +328,7 @@ export function importActiveJobs(ctx:ImportContext):void {
     result=haul({...j,job:normalized});break;
    }
    case 'Research':result=research(j);break;
-   case 'Play_Horseshoes':case 'Play_Chess':result=recreation(j);break;
+   case 'WatchTelevision':case 'Play_Horseshoes':case 'Play_Chess':result=recreation(j);break;
    case 'Harvest':case 'Sow':case 'CutPlant':result=growing(j);break;
    case 'LayDown':result=sleeping(j);break;
    case 'Clean':result=cleaning(j);break;

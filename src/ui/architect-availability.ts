@@ -67,6 +67,7 @@ export const architectCategoryAvailable=(world:World,category:ArchitectCategory)
 /** Catalogue visibility only. Placement still has its own shared simulation
  * validation; an occupied cell or an empty stock never removes an icon. */
 export function architectToolAvailable(world:World,tool:Tool):boolean {
+  if(tool==='megascreen-television')return false;
   if(tool==='firefoam-popper'&&!isSchema290OrLater(world.schemaVersion))return false;
   if(isJoyTableKind354(tool)&&!joyTableTechAllows354(tool,world))return false;
   if(tool==='smooth-floor'&&!isSchema281OrLater(world.schemaVersion))return false;

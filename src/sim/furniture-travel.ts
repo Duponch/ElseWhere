@@ -85,6 +85,7 @@ export const FURNITURE_TRAVEL:Readonly<Record<StructureKind,Readonly<{delay:numb
   'wall-torch':{delay:0,stand:true,repeat:false},
   'rocket-swarm-turret':{delay:50,stand:false,repeat:false},
   'watermill-generator':{delay:0,stand:false,repeat:false},
+  'megascreen-television':{delay:5,stand:false,repeat:true},
   'flatscreen-television':{delay:5,stand:false,repeat:true},
   'tube-television':{delay:4.2,stand:false,repeat:true},
   'ancient-road-barrier':{delay:4.2,stand:false,repeat:true},

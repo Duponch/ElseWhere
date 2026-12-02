@@ -69,6 +69,7 @@ export const OCCUPANCY = Object.freeze({
   mortar:Object.freeze({clearItems:false,items:true,zones:true,store:false}),
   'ornate-door':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
   'watermill-generator':Object.freeze({clearItems:true,items:false,zones:false,store:false}),
+  'megascreen-television':Object.freeze({clearItems:true,items:true,zones:false,store:false}),
   'flatscreen-television':Object.freeze({clearItems:true,items:true,zones:false,store:false}),
   'tube-television':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
   'telescope':Object.freeze({clearItems:false,items:true,zones:false,store:false}),

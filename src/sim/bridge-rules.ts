@@ -71,7 +71,7 @@ export const BUILDING_SUPPORT:Readonly<Record<StructureKind,'Light'|'Medium'|'He
   'chess-table':'Light',
   'hoopstone-ring':'Light','game-of-ur-board':'Light','poker-table':'Light',
   'billiards-table':'Medium',
-  'flatscreen-television':'Light','tube-television':'Light',telescope:'Light',
+  'megascreen-television':'Light','flatscreen-television':'Light','tube-television':'Light',telescope:'Light',
   'spike-trap':'Light',
   'ied-high-explosive':'Light','ied-incendiary':'Light','ied-emp':'Light','ied-smoke':'Light','ied-firefoam':'Light','ied-antigrain':'Light',
   'sandbags':'Light','barricade':'Stuff',

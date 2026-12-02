@@ -214,7 +214,7 @@ export function offerRecreation300(world:World,pawn:Pawn,context:NeedContext,aft
       const seats=readSpace().seats;
       for(const tv of televisions)for(const target of televisionWatchCells(tv)) {
         const key=cellIndex(world,target.x,target.z),seat=seats.get(key);
-        if(!reserved.has(key)&&(seat||tv.kind==='flatscreen-television'))candidates.push({activity,buildingId:tv.id,...seat?{seatId:seat.id}:{},target,phase:'travel',elapsed:0});
+        if(!reserved.has(key)&&(seat||tv.kind==='flatscreen-television'||tv.kind==='megascreen-television'))candidates.push({activity,buildingId:tv.id,...seat?{seatId:seat.id}:{},target,phase:'travel',elapsed:0});
       }
     } else if(activity==='social-relax'||activity==='visit-sick') {
       const seats=readSpace().seats;

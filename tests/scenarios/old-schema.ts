@@ -86,6 +86,10 @@ function strip(value:unknown,version:number):void {
     if(Array.isArray(o.jobs))o.jobs=o.jobs.filter(j=>!later(j?.kind));
     if(Array.isArray(o.packed))o.packed=o.packed.filter(p=>!later(p?.building?.kind));
   }
+  if(version<442){
+    if(Array.isArray(o.structures))o.structures=o.structures.filter(s=>s?.kind!=='megascreen-television');
+    if(Array.isArray(o.packed))o.packed=o.packed.filter(p=>p?.building?.kind!=='megascreen-television');
+  }
   // Schema 435 adds no strawberry defaults. Actual strawberry plants, zones,
   // and work are retained so the historical validator rejects the future crop.
   if(version<434){

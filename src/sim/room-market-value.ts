@@ -123,6 +123,7 @@ const BUILDINGS: Readonly<Record<StructureKind, BuildingValueDef>> = Object.free
   'ornate-door':def(30,15000,'impassable',{gold:50}),
   'rocket-swarm-turret':def(-20,10000,'pass-through',{steel:200,plasteel:20,component:2,chemfuel:180}),
   'watermill-generator':def(-20,4000,'impassable',{wood:280,steel:80,component:3}),
+  'megascreen-television':def(0,80000,'pass-through',{steel:260,component:22}),
   'flatscreen-television':def(0,40000,'pass-through',{steel:140,component:16}),
   'tube-television': def(0, 10000, 'pass-through', {steel:80,component:4}),
   telescope: def(0, 0, 'pass-through', {steel:50,component:1}),

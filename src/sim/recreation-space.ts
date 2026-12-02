@@ -135,7 +135,7 @@ export function recreationSiteValid(world: World, task: RecreationTask, space?: 
   if(task.activity==='watch-television') {
     const tv=television??(space?space.televisions?.get(task.buildingId!):world.structures.find(s=>s.id===task.buildingId&&isTelevision(s.kind)));
     const seat=space?space.seats.get(task.target.z*world.width+task.target.x):world.structures.find(s=>s.id===task.seatId&&isDiningSeat(s.kind));
-    return world.schemaVersion>=190&&!!tv&&tvActive(tv)&&(task.seatId===undefined?tv.kind==='flatscreen-television':!!seat&&seat.id===task.seatId&&seatAt(seat,task.target)&&!deconstructionReserved(world,seat.id))
+    return world.schemaVersion>=190&&!!tv&&tvActive(tv)&&(task.seatId===undefined?(tv.kind==='flatscreen-television'||tv.kind==='megascreen-television'):!!seat&&seat.id===task.seatId&&seatAt(seat,task.target)&&!deconstructionReserved(world,seat.id))
       &&isTelevisionCell(tv,task.target)&&!deconstructionReserved(world,tv.id)
       &&clearThrow(world,tv,task.target,space)&&televisionSameRoom(world,tv,task.target,space?.roomTopology??readTopology);
   }

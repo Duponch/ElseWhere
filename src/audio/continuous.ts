@@ -17,7 +17,7 @@ export type MachineLoopKind='machine.wood-generator'|'machine.wind-turbine'|'mac
 /** Structures with a running loop: Core WoodFiredGenerator_Ambience and
  * ChemfuelFiredGenerator_Ambience (soundAmbientProducingPower), WindTurbine_Ambience,
  * GeothermalPlant_Ambience (CompProperties_AmbientSound, disabledOnUnpowered). */
-export const MACHINE_LOOP_STRUCTURES:ReadonlySet<string>=new Set(['wood-generator','wind-turbine','chemfuel-generator','geothermal-generator','ground-scanner','tube-television']);
+export const MACHINE_LOOP_STRUCTURES:ReadonlySet<string>=new Set(['wood-generator','wind-turbine','chemfuel-generator','geothermal-generator','ground-scanner','tube-television','megascreen-television']);
 const continuousStructure=(s:Structure)=>s.kind==='campfire'||MACHINE_LOOP_STRUCTURES.has(s.kind);
 const watchingBySnapshot = new WeakMap<World, ReadonlySet<number>>();
 
@@ -74,7 +74,7 @@ export function runningMachineAudioSource(structure:Structure, world?:World):
       gain:Math.max(.25,Math.min(.75,(structure.wind?.cachedWatts??0)/2500))};
   if (world && structure.kind === 'ground-scanner' && (structure.deepScanner?.lastScanAt ?? -2) >= world.tick - 1)
     return {id:`scanner:${structure.id}`,kind:'machine.ground-scanner',x:structure.x,z:structure.z,gain:.68};
-  if (world && structure.kind === 'tube-television' && televisionWatched(world, structure.id))
+  if (world && (structure.kind === 'tube-television'||structure.kind==='megascreen-television') && televisionWatched(world, structure.id))
     return {id:`television:${structure.id}`,kind:'recreation.television',x:structure.x,z:structure.z,gain:.6};
 }
 

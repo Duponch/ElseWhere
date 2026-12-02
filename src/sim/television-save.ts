@@ -30,8 +30,8 @@ export function validTelevisionState(w:World,version:number):boolean {
   const research=w.research,entry=research?.tubeTelevision,active=research?.project==='tube-television',unlocked=version>=388||entry?.completedAt!==undefined;
   if((entry!==undefined||active)&&(version<190||!progress(entry,TUBE_TELEVISION_RESEARCH_COST,w.tick,active)
     ||!progress(research?.complexFurniture,COMPLEX_FURNITURE_RESEARCH_COST,w.tick)||research?.complexFurniture?.completedAt===undefined))return false;
-  const building=(s:Structure,packed=false):boolean=>!isTelevision(s.kind)||(s.kind==='flatscreen-television'?version>=413:version>=190&&(unlocked||!packed&&developerResearchPlacement381(w,s)))&&s.material==='steel'&&s.footprint==='standard'
-    &&integer(s.orientation,0,3)&&(s.damage===undefined||integer(s.damage,1,s.kind==='flatscreen-television'?FLATSCREEN_413.maxHitPoints-1:99))
+  const building=(s:Structure,packed=false):boolean=>!isTelevision(s.kind)||(s.kind==='megascreen-television'?version>=442:s.kind==='flatscreen-television'?version>=413:version>=190&&(unlocked||!packed&&developerResearchPlacement381(w,s)))&&s.material==='steel'&&s.footprint==='standard'
+    &&integer(s.orientation,0,3)&&(s.damage===undefined||integer(s.damage,1,s.kind==='megascreen-television'?84:s.kind==='flatscreen-television'?FLATSCREEN_413.maxHitPoints-1:99))
     &&['quality','breakdown','medical','prisoner','bills','fuel','battery','cooler','door','wind','heater','flower','gatherSpot','art','grave','pen'].every(k=>(s as unknown as Record<string,unknown>)[k]===undefined)
     &&object(s.power)&&Object.keys(s.power).every(k=>['on','parentId','switchOn'].includes(k))&&typeof s.power.on==='boolean'
     &&(s.power.switchOn===undefined||typeof s.power.switchOn==='boolean')&&!(s.power.on&&s.power.switchOn===false)
@@ -79,7 +79,7 @@ export function validTelevisionTasks(w:World):boolean {
     const tv=w.structures.find(s=>s.id===task.buildingId&&isTelevision(s.kind)),seat=w.structures.find(s=>s.id===task.seatId&&isDiningSeat(s.kind));
     const seatKey=seat?.kind==='couch'?-1-(Number(task.target.z)*w.width+Number(task.target.x)):seat?.id;
     if(!tv||!isTelevisionCell(tv,task.target as {x:number;z:number}))return false;
-    if(task.seatId===undefined?tv.kind!=='flatscreen-television':!seat||!seatAt(seat,task.target as {x:number;z:number})||seats.has(seatKey!))return false;
+    if(task.seatId===undefined?tv.kind!=='flatscreen-television'&&tv.kind!=='megascreen-television':!seat||!seatAt(seat,task.target as {x:number;z:number})||seats.has(seatKey!))return false;
     if(task.phase==='travel'?(p.state!=='moving'||task.elapsed!==0):(p.state!=='recreating'||p.path.length>0||p.moveCooldown>0||p.x!==task.target.x||p.z!==task.target.z))return false;
     if(seatKey!==undefined)seats.add(seatKey);
     const count=(users.get(tv.id)??0)+1;if(count>televisionCapacity(tv.kind))return false;users.set(tv.id,count);
