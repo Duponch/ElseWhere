@@ -1,5 +1,110 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Schéma 435 · remise en route du client normal
+
+La branche `codex-perf3` part de `722d0df5` avec les cinq commits de performance reportés. L’alphacastor a un modèle original adapté du capybara, avec un corps bas, une queue en palette, deux incisives et des oreilles rondes. Le manifeste sert au registre et à la compilation. La queue et les incisives suivent les propriétaires cliniques Tail et AnimalJaw. Le même corps sert aux deux styles, à la dépouille et au cadrage individuel de l’atelier. Les tests parcourent les 59 espèces, dont la poule et l’oie qui partagent les lots existants du dindon et du canard.
+
+Une fois la faune construite, Chrome refusait encore le premier dessin de Yes. Le pipeline du colon demandait 17 textures fragment pour une limite de 16. Le champ lumineux scalaire et la teinte des lampes occupent maintenant deux couches RGBA8 d’une même texture. Les coordonnées, le filtrage linéaire et les coefficients sont conservés. Une carte sans lumière personnalisée met seulement à jour la couche scalaire après allocation. Le registre de ressources connaît cette texture du constructeur.
+
+Yes se charge via le sélecteur de fichiers du vrai menu natif, dans Chrome 158.0.8127.89, WebGPU AMD RDNA-1. Le témoin reste en schéma 435, carte 250 × 250, 13 colons, 150 animaux et 57 lots résidents. Cette sauvegarde ne contient aucun alphacastor vivant. La copie de qualification est issue d’un import strict de `Yes.rws` en lecture seule, sans génération de planète et sans tick joué.
+
+Le parcours natif a aussi généré une nouvelle carte 250 × 250 et atteint la partie au tick 0. Le catalogue de la même version a servi aux quatre captures de l’alphacastor vivant et mort, en Pastel et en Gouache. Les fichiers d’origine de l’import restent en lecture seule.
+
+Une seconde limite WebGPU est apparue sur les aperçus humains. Le masque de morphologie et les deux coordonnées UV partagent désormais un `vec3` qui utilise la même interpolation en perspective. La matière et les traits utilisent directement les deux composantes UV interpolées. Le masque conserve son seuil et sa normale géométrique lorsque le relief est désactivé.
+
+Les 32 fichiers de faune et d’acteurs nommés dans le journal d’intégration passent en petits groupes avec un worker. Les contrats actualisés suivent le catalogue réel, la durée de l’arrivée du ressort et l’échelle graphique par stade. Pour les huit cas historiques, la migration stricte du témoin public Les Éclaircies est mutualisée dans le worker de qualification. Chaque cas recharge son propre état validé, et l’empreinte du témoin d’origine reste contrôlée. Les tests de chasse vérifient l’identité des cinq attributs du corps et du marqueur après croissance.
+
+## Profil avant optimisation au schéma 435
+
+Client normal, chargement par le menu natif, Chrome WebGPU AMD RDNA-1, 1 440 × 1 000, une instance, effets sonores et musique coupés. La fenêtre de 12 s suit 5 s d’échauffement. Elle comporte l’échantillonnage V8 et les timestamps GPU. Le front compte les macro-ticks reçus, phases comprises.
+
+| Témoin | Images soumises/s | RAF p95 / p99 | RAF > 50 ms | CPU callback / rendu | Plus longue passe GPU p50 / p95 | Worker p50 par macro-tick | Adoption / application par Full | Front reçu |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Yes ×1 | 218,4 | 9,0 / 21,6 ms | 2 | 3,94 / 2,92 ms | 2,23 / 2,35 ms | 6,0 ms | 12,53 / 11,38 ms | 6,06/6 |
+| Les Forges ×6 | 107,0 | 17,3 / 93,0 ms | 31 | 7,21 / 3,74 ms | 2,79 / 2,82 ms | 28,25 ms | 47,30 / 50,07 ms | 27,59/36 |
+
+`renderScene` prend 74,2 % du temps des callbacks sur Yes et 51,9 % sur Les Forges. `_renderObjectDirect` représente 39,1 % et 22,1 % du profil V8 en temps inclusif. Dans le relevé distinct de 120 images, la roche coûte 14,7 ms sur Yes et 25,0 ms sur Les Forges. Parmi les appels de préparation de ce matériau, 500 sur 620 et 580 sur 1 280 portent une plage de zéro indice. Aucun attribut de roche n’est transféré dans cette fenêtre.
+
+Sur Les Forges, le drain avant image cumule 1 194 ms dans le profil V8. La préparation des ressources en représente 235 ms, dont 57 ms propres, 37 ms dans le scellement des lignes et 21 ms dans la recherche d’ordinal en surcouche. Le décodage des deux listes d’acteurs en représente 132 ms, dont 80 ms dans le scellement récursif. Pour les piles, phases incluses, la préparation des groupes approche 119 ms en propre, la mise à jour des instances 96 ms et la comparaison de leurs transformations 85 ms. Les traces distinguent les appels de phases et les applications de Fulls.
+
+## Soumission des lots de roche au schéma 435
+
+Le producteur publie la visibilité avec la plage d’indices. Trois paires A/B alternées de 10 s par témoin, dans la même session, avec 5 s d’échauffement par passage. La sonde de lots mesure séparément 120 images hors de cette fenêtre. Les plages nulles passent de 496–558 à 0 appels sur Yes et de 570–583 à 0 aux Forges. Le coût attribué aux roches passe de 14,4 / 15,9 / 21,2 à 3,7 / 2,7 / 2,2 ms sur Yes et de 28,8 / 23,7 / 23,7 à 19,9 / 16,6 / 16,2 ms sur Les Forges. Sur Yes, le nombre de mises à jour de liaisons attribuées à ces lots passe de 154–168 à zéro. Ce compteur est local aux roches.
+
+| Témoin | Images/s A → B | RAF p95 A → B, ms | Front A → B, macro-ticks/s |
+|---|---|---|---|
+| Yes ×1 | 207,6 / 208,9 / 176,1 → 137,7 / 213,3 / 228,1 | 8,1 / 8,1 / 10,1 → 12,6 / 7,8 / 7,8 | 6,00 / 5,98 / 5,96 → 6,01 / 6,00 / 6,00 |
+| Les Forges ×6 | 89,3 / 108,2 / 112,5 → 116,4 / 131,8 / 110,9 | 20,5 / 15,5 / 15,2 → 14,1 / 12,9 / 15,1 | 26,77 / 29,13 / 29,44 → 28,97 / 31,66 / 28,94 |
+
+Les écarts appariés de débit vont de −69,9 à +52,0 images/s sur Yes et de −1,6 à +27,1 aux Forges. Le p95 des Forges baisse de 0,1 à 6,4 ms dans les trois paires. La baisse du coût des roches se reproduit partout, tandis que le débit global reste dispersé. Les 18 comparaisons d’images à tick et angle identiques sont exactes (25,92 millions de pixels). Les six scripts Worker des deux builds ont les mêmes SHA-256. Les 15 tests ciblés couvrent notamment les transitions de plages de roche, les deux matières et la publication des surfaces.
+
+## Journal résident des ressources au schéma 435
+
+L’adoption construit les deux journaux à partir d’un seul parcours ordonné des écritures. Les deux journaux partagent déjà les entrées d’ajout et de retrait. Le scellement de ces entrées se fait une fois. Les contrôles de colonnes, d’identité, d’ordre, de croissance et de vie des plantes restent exercés. Les trois paires A/B de 10 s utilisent le même client normal, avec une mesure autour de la préparation résidente des ressources.
+
+| Témoin | Préparation des ressources par Full A → B, ms | Adoption complète A → B, ms | Images/s A → B | RAF p95 A → B, ms | Front A → B |
+|---|---|---|---|---|---|
+| Yes ×1 | 0,097 / 0,091 / 0,094 → 0,077 / 0,109 / 0,100 | 12,56 / 11,73 / 10,99 → 11,62 / 10,97 / 12,48 | 195,9 / 243,3 / 248,9 → 244,5 / 246,6 / 199,6 | 9,2 / 6,9 / 7,2 → 7,2 / 6,9 / 8,9 | 6,00 / 6,02 / 5,98 → 6,01 / 5,99 / 6,01 |
+| Les Forges ×6 | 14,92 / 15,88 / 16,77 → 14,01 / 12,87 / 14,34 | 46,44 / 45,93 / 48,72 → 46,63 / 43,45 / 44,45 | 124,4 / 116,8 / 102,8 → 127,0 / 130,5 / 120,3 | 14,6 / 14,8 / 15,6 → 12,4 / 13,1 / 13,7 | 30,25 / 27,98 / 27,77 → 31,48 / 31,67 / 29,99 |
+
+Sur Les Forges, la préparation des ressources passe de 15,86 à 13,74 ms par Full en moyenne (−13,4 %), avec des écarts appariés de −3,01 à −0,91 ms. Le débit reçu gagne 1,23 à 3,68 macro-ticks/s, pour une moyenne de 28,67 → 31,04. Le p95 baisse de 1,7 à 2,2 ms, tandis que le nombre d’intervalles > 50 ms évolue de −2 à +4 selon la paire. Sur Yes le coût des ressources est sous 0,11 ms et les écarts changent de signe.
+
+Le rejeu strict compare 596 messages (142 macro-ticks, 53 Fulls et 531 phases) sur Yes et 790 messages (152 macro-ticks, 44 Fulls et 561 phases) sur Les Forges. Il reconstruit indépendamment les ressources, les acteurs, les tâches et le thermique. Les messages ordonnés et les empreintes des textes de sauvegarde sont identiques. Les 18 vues natives à tick et caméra identiques comparent 25,92 millions de pixels sans écart. Les 14 tests ciblés passent avec un worker.
+
+## Prototype écarté de scellement des acteurs
+
+Le prototype réunissait les boucles de scellement tout en conservant la validation des descripteurs, de la profondeur et de la taille. Le banc existant `perf-actor-columns.ts` rejoue les 53 Fulls de Yes et les 44 Fulls des Forges de ces mêmes traces. Chaque chiffre résume dix lectures de la même charge par passage, avec cinq paires A/B alternées. Les 9 cas Vitest et les comparaisons exactes avec les acteurs littéraux passent.
+
+| Témoin | Décodage médian par Full A → B, ms | Écart apparié |
+|---|---|---|
+| Yes | 3,51 / 3,82 / 3,81 / 3,99 / 3,77 → 3,62 / 3,48 / 3,41 / 3,67 / 3,54 | −0,40 à +0,11 ms |
+| Les Forges | 6,26 / 7,26 / 6,35 / 6,46 / 6,24 → 6,68 / 7,55 / 6,23 / 6,12 / 6,97 | −0,34 à +0,73 ms |
+
+Le candidat est retiré après les trois paires défavorables aux Forges. Le diff et les relevés restent dans `tmp/perf-20261202/schema435/`.
+
+## Application graphique des piles
+
+Le lot GPU conserve une référence aux placements scalaires gelés par le producteur résident. Quand le même placement est encore au même ordinal, son identité dispense de relire la transformation, la couleur et le contour. Les ordinaux d’atlas demeurent recalculés dans l’ordre du lot, notamment après une insertion ou un déplacement. Les appelants mutables continuent de fournir des instantanés par copie.
+
+| Témoin | Mise à jour d’un lot A → B, ms | Images/s A → B | RAF p95 A → B, ms | Front A → B |
+|---|---|---|---|---|
+| Yes ×1 | 0,241 / 0,229 / 0,220 → 0,173 / 0,163 / 0,151 | 221,1 / 227,6 / 241,7 → 215,0 / 224,7 / 234,0 | 8,4 / 7,1 / 6,6 → 8,2 / 8,0 / 7,3 | 5,99 / 6,00 / 6,00 → 6,00 / 6,02 / 5,99 |
+| Les Forges ×6 | 0,195 / 0,183 / 0,201 → 0,073 / 0,064 / 0,073 | 104,8 / 115,6 / 102,3 → 117,3 / 119,3 / 112,5 | 15,5 / 14,2 / 16,0 → 14,7 / 14,0 / 14,5 | 27,58 / 29,47 / 28,06 → 29,56 / 31,06 / 28,47 |
+
+Le coût moyen de cette mise à jour passe de 0,193 à 0,070 ms sur Les Forges (−63,7 %), avec une baisse de 0,119 à 0,129 ms selon la paire. Le gain de débit global des Forges va de 3,6 à 12,5 images/s. Le p99 évolue de −3,2 à +6,0 ms. Le coût local baisse aussi sur Yes (−0,066 à −0,068 ms), où le débit global recule de 2,9 à 7,7 images/s dans ces trois paires. Le gain sur Les Forges et la suppression du travail redondant justifient de garder ce changement. Les 17 tests ciblés comparent notamment les matrices et les données GPU, les couleurs, l’ordre de l’atlas et les bornes. Les 18 images natives appariées représentent 25,92 millions de pixels identiques. Les six scripts Worker sont identiques octet pour octet.
+
+## Front de simulation
+
+Le banc existant `perf-save-bench.ts`, empaqueté esbuild avec le propriétaire fermé, mesure 240 macro-ticks après 60 d’échauffement avec échantillonnage V8. Yes prend 19,18 ms par macro-tick, dont 89,4 % à la frontière. Les Forges prennent 29,83 ms, dont 90,0 % à la frontière. Aux Forges, le p95 de la frontière vaut 46,52 ms et le débit du banc vaut 33,53 macro-ticks/s sur cette fenêtre, pour une cible de 36. Les passes de faune et de planification du travail occupent respectivement 14,7 % et 11,1 % du profil inclusif aux Forges. Pour Yes, ces parts valent 24,1 % et 12,1 %. Le budget complet de ×6 est de 27,78 ms par macro-tick, avant les publications et le rendu.
+
+La file circulaire de navigation conserve son ordre d’extraction. Elle parcourt les cases vides avec un indice borné, puis avance son curseur absolu une fois. Le banc à charge fixe sans échantillonnage mesure quatre paires A/B alternées de 240 macro-ticks après 60 d’échauffement.
+
+| Témoin | Temps par macro-tick A → B, ms | Écart apparié |
+|---|---|---|
+| Yes | 17,721 / 17,191 / 19,021 / 17,718 → 20,125 / 17,838 / 17,035 / 18,639 | −1,986 à +2,404 ms |
+| Les Forges | 25,305 / 25,967 / 26,283 / 28,008 → 24,885 / 25,001 / 25,416 / 27,149 | −0,966 à −0,420 ms |
+
+Les Forges gagnent dans les quatre paires, avec une moyenne de 26,391 à 25,613 ms (−2,95 %). Sur Yes, la moyenne évolue de 17,913 à 18,409 ms avec des signes opposés. Les huit passages donnent la même empreinte d’état intégral par carte. Les 13 tests ciblés passent, dont les parents et coûts d’un Dijkstra indépendant, l’égalité des chemins repris et la conservation des coins des portes. Le rejeu strict redonne les 596 messages de Yes et les 790 des Forges dans le même ordre, ainsi que les mêmes empreintes des textes de sauvegarde.
+
+## Relevé final en client normal
+
+Chrome WebGPU avec effets sonores et musique coupés, une instance, 10 s de mesure après 5 s d’échauffement par vitesse. Les vitesses se succèdent dans chaque carte. Les séries alternées des sections précédentes servent à l’attribution des gains. La médiane Worker porte sur les estimations de coût moyen par macro-tick des salves ayant publié un Full.
+
+| Témoin | Vitesse | Images/s | RAF p95 / p99 | RAF > 50 ms | CPU callback / rendu, ms | Worker p50, ms | Adoption / application par Full, ms | Front reçu |
+|---|---|---:|---|---:|---|---:|---|---:|
+| Yes | Pause | 378,7 | 3,3 / 4,0 ms | 1 | 2,25 / 1,84 | — | — | 0 |
+| Yes | ×1 | 209,2 | 8,7 / 21,9 ms | 2 | 4,11 / 3,07 | 5,00 | 11,96 / 10,71 | 6,02 |
+| Yes | ×3 | 191,9 | 12,2 / 23,1 ms | 4 | 4,22 / 2,94 | 28,00 | 15,68 / 14,14 | 17,98 |
+| Yes | ×6 | 138,3 | 20,9 / 39,8 ms | 8 | 5,37 / 3,22 | 22,98 | 15,04 / 14,12 | 34,91 |
+| Les Forges | Pause | 328,7 | 4,1 / 4,9 ms | 1 | 2,45 / 2,01 | — | — | 0 |
+| Les Forges | ×1 | 183,7 | 11,3 / 29,1 ms | 7 | 4,47 / 2,97 | 5,00 | 21,70 / 24,22 | 6,00 |
+| Les Forges | ×3 | 143,4 | 12,7 / 57,9 ms | 24 | 5,43 / 3,23 | 86,50 | 30,02 / 36,93 | 17,96 |
+| Les Forges | ×6 | 134,8 | 11,9 / 70,6 ms | 29 | 5,79 / 3,34 | 28,46 | 53,47 / 44,91 | 33,41 |
+
+Yes dépasse 200 images/s en moyenne à ×1. Le p95 de 8,7 ms laisse la cible de 5 ms ouverte. Le front de ×3 est proche de 18 sur les deux cartes. Le ×6 atteint 34,91/36 sur Yes et 33,41/36 sur Les Forges dans cette fenêtre. Aux Forges, l’adoption complète coûte encore 53,47 ms dans ce passage. Le scellement des acteurs et l’application graphique des ressources restent des postes à réduire. Sur Yes le rendu des objets effectivement dessinés et leurs liaisons restent en tête.
+
+Le typage et le build Pages passent. Les relevés bruts, les profils, les captures de l’alphacastor et les comparaisons exactes sont conservés dans `tmp/perf-20261202/schema435/`.
+
 ## Reprise au schéma 430 · croissance des lots animaux
 
 La branche `codex-perf2` part de `bb8ad93a`, avec le dimensionnement du premier lot reporté dans `1be88338`. Lors d’une croissance, `growPawnBuffers` partageait le nouveau tampon intercalé, mais créait un objet `InterleavedBufferAttribute` par géométrie. Le corps et le marqueur avaient donc des vues distinctes. Le remplacement garde désormais une vue unique par identité source et bascule tous les consommateurs avant de notifier la retraite des géométries. Le travail intervient seulement à la croissance.
