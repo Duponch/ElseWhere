@@ -38,7 +38,7 @@ function prepared(item:WeaponItem='revolver',stage:'source'|'held'|'placed'='sou
 type Fixture=ReturnType<typeof prepared>;
 const checkpoint=(w:World)=>new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
 function exact(w:World){expect(validateWorld(w)).toEqual([]);expect(validSmeltingTransport(w,w.schemaVersion)).toBe(true);expect(deserializeWorld(serializeWorld(w))).toEqual(w);const result=checkpoint(w);expect(result.status).toBe('applied');if(result.status==='applied')expect(result.world).toEqual(campaignPresentation(w));}
-function refused(w:World){expect(validSmeltingTransport(w,w.schemaVersion)).toBe(false);expect(checkpoint(w).status).toBe('resync');expect(()=>deserializeWorld(JSON.stringify(w))).toThrow();}
+function refused(w:World,reason?:string){expect(validSmeltingTransport(w,w.schemaVersion),reason).toBe(false);expect(checkpoint(w).status,reason).toBe('resync');expect(()=>deserializeWorld(JSON.stringify(w)),reason).toThrow();}
 function output(f:Fixture,item:'steel'|'plasteel'='steel',quantity=12){
   f.w.piles=[];addMaterial(f.w,item,quantity,{type:'pawn',pawnId:f.p.id},item);
   f.p.cooking!.ingredients=[];f.p.cooking!.phase='output';f.p.cooking!.progress=0;f.p.cooking!.productId=f.w.piles[0]!.id;f.bill.target=0;return f;
@@ -122,8 +122,16 @@ test('bill update copies filter settings deeply and invalid modes fail atomicall
   settings.smeltFilter!.hpMin=99;settings.filters.revolver=false;expect(f.bill.smeltFilter!.hpMin).toBe(0);expect(f.bill.filters.revolver).toBe(true);exact(f.w);
 });
 test('malformed weapon stage, condition, quantity, progress and forbidden state share file and Decoder refusal',()=>{
-  const changes:((f:Fixture)=>void)[]=[f=>{f.pile.quantity=2;},f=>{f.pile.weapon!.forbidden=true;},f=>{f.pile.weapon!.hitPoints=0;},f=>{Object.assign(f.pile.weapon!,{extra:true});},f=>{f.pile.owner={type:'pawn',pawnId:f.w.pawns[1]!.id};},f=>{f.p.cooking!.progress=1;},f=>{f.p.cooking!.phase='interrupted';},f=>{f.bill.filters.revolver=false;},f=>{f.bill.smeltFilter!.qualityMin='good';},f=>{f.bill.radius=0;}];
-  for(const change of changes){const f=prepared();change(f);refused(f.w);}
+  const changes:Record<string,(f:Fixture)=>void>={
+    quantity:f=>{f.pile.quantity=2;}, forbidden:f=>{f.pile.weapon!.forbidden=true;}, condition:f=>{f.pile.weapon!.hitPoints=0;},
+    extra:f=>{Object.assign(f.pile.weapon!,{extra:true});}, owner:f=>{f.pile.owner={type:'pawn',pawnId:f.w.pawns[1]!.id};},
+    progress:f=>{f.p.cooking!.progress=productionWorkTotal('smelt-weapon')+1;}, interrupted:f=>{f.p.cooking!.phase='interrupted';},
+    filter:f=>{f.bill.filters.revolver=false;}, quality:f=>{f.bill.smeltFilter!.qualityMin='good';}, radius:f=>{f.bill.radius=0;},
+  };
+  for(const [name,change] of Object.entries(changes)){const f=prepared();change(f);refused(f.w,name);}
+});
+test('a started bill keeps its paid work while its original weapon is gathered again',()=>{
+  const f=prepared();f.p.cooking!.progress=1;exact(f.w);
 });
 test('output refuses weapon metadata and quantities beyond each metal envelope',()=>{
   for(const [item,limit] of [['steel',19],['plasteel',8]] as const){
