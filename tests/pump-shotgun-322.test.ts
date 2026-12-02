@@ -42,7 +42,7 @@ test('a drafted colonist with a pump shotgun aims 54 Core ticks and shoots; the 
 test('visitors may sell a pump shotgun or an EMP launcher from schema 322, with the same random draws',()=>{
   let shotguns=0,emp=0;
   for(let n=1;n<=4000;n++){
-    const seed=Math.imul(n,1013904223)>>>0,now=generateVisitorStock(seed,100,101,700),old=generateVisitorStock(seed,100,101,700,321);
+    const seed=Math.imul(n,1013904223)>>>0,now=generateVisitorStock(seed,100,101,700,322),old=generateVisitorStock(seed,100,101,700,321);
     expect(now.rng).toBe(old.rng);
     for(const p of old.piles)expect(now.piles).toContainEqual(expect.objectContaining({item:p.item,quantity:p.quantity}));
     if(now.piles.some(p=>p.item==='pump-shotgun'))shotguns++;if(now.piles.some(p=>p.item==='emp-launcher'))emp++;
