@@ -140,12 +140,12 @@ export function importPottedDaylily(ctx:ImportContext,thing:RwsThing,pots:Readon
  const pot=pots.get(ctx.index(ctx.coordinates.cell(thing.pos)));
  if(!pot?.flower||pot.flower.plant)return false;
  const rawGrowth=num(thing.node,'growth')??0;
- const plant={species:'daylily' as const,sownAt:w.tick,lastTick:w.tick,growth:Math.max(.0001,Math.min(1,rawGrowth)),
+ const plant={species:thing.def==='Plant_Rose'?'rose' as const:'daylily' as const,sownAt:w.tick,lastTick:w.tick,growth:Math.max(.0001,Math.min(1,rawGrowth)),
   ageCore:Math.max(0,Math.floor(num(thing.node,'age')??0)),unlitCore:Math.max(0,Math.floor(num(thing.node,'unlitTicks')??0)),
   hitPoints:Math.max(0,Math.min(DAYLILY_DEFINITION.maxHitPoints,thing.hp??DAYLILY_DEFINITION.maxHitPoints))};
  if(validateDaylilyState(plant,w.tick).length)return false;
  pot.flower={...pot.flower,plant};
- notes.countAfter('plants');notes.def('plants',thing.def,rawGrowth===plant.growth&&thing.hp===plant.hitPoints?'exact':'adapted','daylily');
+ notes.countAfter('plants');notes.def('plants',thing.def,rawGrowth===plant.growth&&thing.hp===plant.hitPoints?'exact':'adapted',plant.species);
  return true;
 }
 

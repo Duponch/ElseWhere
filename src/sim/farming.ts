@@ -22,7 +22,7 @@ import { TemperatureView, outdoorTemperature,temperatureAt } from './temperature
 import { releaseWork, type DropPlan } from './work-release.ts';
 import { isGrowingTerrain } from './soil.ts';
 import { createPlantLife } from './plant-life.ts';
-import { sowDaylily } from './flower-pot.ts';
+import { sowPottedFlower441 } from './flower-pot.ts';
 import { plantSkill } from './plant-skills.ts';
 import { hydroponicBasinAt,hydroponicCropAllowed,hydroponicSowingAllowed } from './hydroponics.ts';
 import {isRoofed} from './roof-rules.ts';
@@ -135,7 +135,8 @@ export function sowingJobAllowed(world:World,pawn:Pawn,job:Pick<Job,'kind'|'grow
 export function jobDuration(world: World, job: Job, capturedResource?:Resource|null): number {
   if(job.tree?.kind==='extract')return extractTreeDefinition(world.resources.find(r=>r.id===job.tree!.resourceId)??{kind:'tree'})?.workCore??800;
   if(job.tree?.kind==='replant')return job.tree.durationCore??800;
-  if(job.flowerPotId!==undefined&&job.kind==='sow')return 54;
+  if(job.flowerPotId!==undefined&&job.kind==='sow')return world.structures.find(s=>s.id===job.flowerPotId)?.flower?.selectedSpecies==='rose'?75:54;
+  if(job.kind==='sow'&&job.growingZoneId!==undefined&&zoneCells(world).byId.get(job.growingZoneId)?.plant==='rose')return 75;
   if(job.kind==='sow'&&job.growingZoneId!==undefined&&zoneCells(world).byId.get(job.growingZoneId)?.plant==='haygrass')return 17;
   if(job.kind==='sow'&&job.growingZoneId!==undefined&&zoneCells(world).byId.get(job.growingZoneId)?.plant==='healroot')return 80;
   // Schema 358: Core Plant_Devilstrand sowWork 400 (only sown from 358).
@@ -391,7 +392,7 @@ export function scheduleGrowing(world: World): void {
 }
 export function finishSowing(world: World, job: Job): void {
   if(geyserBlocksPlantOrFloor256(world,job))return;
-  if(job.flowerPotId!==undefined){const pot=world.structures.find(s=>s.id===job.flowerPotId&&s.kind==='flower-pot');if(pot?.flower&&!pot.flower.plant)pot.flower={...pot.flower,plant:sowDaylily(world.tick)};return;}
+  if(job.flowerPotId!==undefined){const pot=world.structures.find(s=>s.id===job.flowerPotId&&s.kind==='flower-pot');if(pot?.flower&&!pot.flower.plant)pot.flower={...pot.flower,plant:sowPottedFlower441(world.tick,pot.flower.selectedSpecies??'daylily')};return;}
   const zone=world.growingZones.find(z=>z.id===job.growingZoneId);
   if(!zone||zone.basinId!==undefined&&(!hydroponicSowingAllowed(world,zone)||!zone.cells.includes(index(world,job))))return;
   const kind=zone.plant;

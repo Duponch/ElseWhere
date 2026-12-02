@@ -462,7 +462,7 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
  if(kind==='grave')s.grave=initialGrave();
  if(kind==='sarcophagus')s.grave={colonists:true,strangers:false};
  if(kind==='pen-marker')s.pen={accepted:[...penAnimalsForVersion(w.schemaVersion)]};
- if(kind==='flower-pot')s.flower=createFlowerPotState();
+ if(kind==='flower-pot')s.flower={...createFlowerPotState(),...(text(t.node,'plantDefToGrow')==='Plant_Rose'?{selectedSpecies:'rose' as const}:{})};
  if(kind==='fermenting-barrel')s.fermentation=newFermentationState265();
  if(kind==='spike-trap'||isIedTrapKind357(kind))s.spikeTrap=initialSpikeTrapState(w,s);
  if(isFueledBuilding(kind))s.fuel=newBuildingFuel(kind);
@@ -509,6 +509,7 @@ function importPlants(ctx:ImportContext):void {
   const dead=Object.hasOwn(DEAD_PLANT_MAP,t.def);
   if(t.cls!=='Plant'&&!dead)continue;notes.countBefore('plants');
   const m=lookup(dead?DEAD_PLANT_MAP:PLANT_MAP,t.def);if(!m||isDropped(m)){notes.def('plants',t.def,m?'dropped':'unknown',undefined,m&&isDropped(m)?m.drop:'Plante inconnue.');continue;}
+  if(t.def==='Plant_Rose'&&importPottedDaylily(ctx,t,pots))continue;
   if('pot' in m.to){if(!importPottedDaylily(ctx,t,pots))notes.def('plants',t.def,'dropped',undefined,'Aucun pot de fleurs compatible à cette case.');continue;}
   const local=ctx.coordinates.cell(t.pos),i=ctx.index(local),tile=w.tiles[i]!,growth=Math.max(0,Math.min(1,num(t.node,'growth')??1));
   const probe='wild' in m.to?{kind:FLORA_DEFINITIONS[m.to.wild].kind,species:m.to.wild}:{kind:m.to.crop};

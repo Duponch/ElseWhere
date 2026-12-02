@@ -7,7 +7,7 @@ const scalar=(value:unknown):value is Scalar=>value===null||value===undefined||[
 function capture(s:Structure):Slot|undefined {
  const plant=s.flower?.plant,fuel=s.fuel;
  if(!scalar(plant?.hitPoints)||!scalar(plant?.growth)||!scalar(fuel?.ticks))return;
- const v:Scalar[]=[s.id,s.kind,s.material,s.x,s.z,s.orientation,s.footprint,s.medical,s.grave?.corpseId,!!plant,plant?plant.hitPoints>0:undefined,plant?Math.floor(plant.growth*4):undefined,
+ const v:Scalar[]=[s.id,s.kind,s.material,s.x,s.z,s.orientation,s.footprint,s.medical,s.grave?.corpseId,!!plant,plant?plant.hitPoints>0:undefined,plant?plant.species==='rose'?`${Math.floor(plant.growth*4)}:rose`:Math.floor(plant.growth*4):undefined,
   s.power?.on,s.power?.parentId,s.power?.switchOn,s.breakdown?.brokenAt??'',fuel?fuel.ticks>0:'',s.vent?.open,
   s.kind==='cryptosleep-casket'?!!s.cryptosleep?.human:s.kind==='ship-cryptosleep-casket'?!!s.shipCryptosleep277?.occupant:undefined,s.kind==='ship-reactor'?(s.shipReactor275?.state??'hibernating'):undefined,s.prisoner,s.lightColor?.red,s.lightColor?.green,s.lightColor?.blue,s.paint438];
  if(!v.every(scalar))return;

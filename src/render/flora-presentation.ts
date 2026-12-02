@@ -10,7 +10,7 @@ import {isDeadStump382} from '../sim/native-special-plants-382';
 
 const FLORA_COLORS={timbershroom:0x9b785e,cocoa:0x63824d,'burned-stump':0x302b26,'chopped-stump':0x8b6d47,'smashed-stump':0x6a4f36,ambrosia:0x77934d,glowstool:0xa79583,agarilux:0xb6a1bc,bryolux:0x7b8eaa,pine:0x47684c,birch:0x8fa467,oak:0x57754d,poplar:0x849752,drago:0x728966,saguaro:0x698661,agave:0x839c89,moss:0x718356,grass:0x929357,'tall-grass':0x7d8a4f,brambles:0x556648,'berry-bush':0x677b55,'healroot-wild':0x829b74,'alocasia':0x789c80,'astragalus':0xb2a6bd,'bush':0x687c58,'chokevine':0x69745a,'clivia':0x9c9a72,'dandelion':0xc6b567,'pincushion-cactus':0x88a381,'rafflesia':0xb67874,'low-shrub':0x879573,'bamboo':0x899c66,'cecropia':0x729977,'cypress':0x678c76,'maple':0xaa986b,'palm':0x8da170,'teak':0x65816b,'willow':0x8fa58a};
 export const BLIGHT_COLOR=0xa26b32;
-export const floraColor=(r:Resource):number=>r.blight?BLIGHT_COLOR:(r.kind==='psychoid'||r.kind==='smokeleaf')?0x809256:r.kind==='tinctoria'?0xb885be:FLORA_COLORS[isMedicinalPlant(r)?'healroot-wild':r.species??'berry-bush'];
+export const floraColor=(r:Resource):number=>r.blight?BLIGHT_COLOR:r.kind==='rose'?0xa94855:(r.kind==='psychoid'||r.kind==='smokeleaf')?0x809256:r.kind==='tinctoria'?0xb885be:FLORA_COLORS[isMedicinalPlant(r)?'healroot-wild':r.species??'berry-bush'];
 export const isClusterPlantSpecies=(species:Resource['species']):boolean=>species==='grass'||species==='tall-grass';
 export const floraTreeHeight=(r:Resource):number=>r.species==='timbershroom'?1.65:r.species==='saguaro'?2.2:r.species==='drago'?3.25:r.species==='pine'?4.6:r.species==='poplar'?4.3:r.species==='bamboo'?3.4:r.species==='palm'?4.5:r.species==='cypress'?4.8:r.species==='willow'?3.6:3.8;
 export const hydroponicFloraHeight=(world:World,r:Resource):number=>(r.kind==='strawberry'||r.kind==='healroot'||r.kind==='tinctoria'||(r.kind==='psychoid'||r.kind==='smokeleaf'))&&hydroponicBasinAt(world,r)?HYDROPONIC_SUPPORT_HEIGHT:0;
@@ -73,6 +73,11 @@ export function appendFlora(parts:FloraParts,world:World,r:Resource,turn:number,
         sx:.12,sy:.20,sz:.23,ry:angle,color:r.blight?BLIGHT_COLOR:0xa6b896});
     }
     add(parts.bushes,{y:.37,sx:.10,sy:.10,sz:.10,color:r.blight?0x68513a:0xb7a5b9});
+  } else if(r.kind==='rose') {
+    add(parts.blades,{y:.23,sx:.055,sy:.42,sz:.055,color:0x5c8053,key:r.id});
+    for(let i=0;i<3;i++){const a=turn+i*2.094;add(parts.bushes,{dx:.15*Math.sin(a),dz:.15*Math.cos(a),y:.19,sx:.19,sy:.065,sz:.10,ry:a,color:0x6a8a57});}
+    for(let i=0;i<5;i++){const a=turn+i*1.257;add(parts.bushes,{dx:.07*Math.sin(a),dz:.07*Math.cos(a),y:.44+(i%2)*.025,sx:.13,sy:.065,sz:.13,ry:a,color:r.blight?0x68513a:0xb45461});}
+    add(parts.bushes,{y:.48,sx:.10,sy:.06,sz:.10,color:0xd08b89});
   } else if(r.kind==='strawberry') {
     // Low rosette and red fruit share the existing bush/berry chunk batches.
     add(parts.bushes,{y:.12,sx:.30,sy:.12,sz:.30,ry:turn,key:r.id});

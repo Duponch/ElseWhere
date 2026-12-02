@@ -1,3 +1,4 @@
+import {rosePlants441} from './decorative-plants-441.ts';
 import {isConduitKind} from './conduit-kinds-382.ts';
 import { roomWithoutStats303 } from './room-region-limit-303.ts';
 import { isBedKind } from './bed-kinds.ts';
@@ -65,6 +66,7 @@ export class RoomQualityCapture {
     for(const i of adjacent){const tile=w.tiles[i]!;if(tile.smoothedWall367){wealth+=smoothedWallMarketValue367(tile);totalBeauty+=smoothedWallBeauty367(tile);}else if(rock373&&tile.terrain==='rock')totalBeauty+=roughRockBeauty373(tile,w.schemaVersion);}
     // Trees are pass-through, not standable, even though their market value
     // is zero. Wild herbs/crops and minified furniture do not reduce space.
+    for(const r of rosePlants441(w))if(contains(index(r)))totalBeauty+=14;
     for(const r of w.resources)if(r.kind==='tree')cannotStand.add(index(r));
     for(const f of w.filth?.items??[]){if(contains(index(f)))totalBeauty+=filthBeauty(f);if(containsClean(index(f)))totalClean+=FILTH_DEFINITIONS[f.kind].cleanliness;}
     for(const p of w.piles)if(p.owner.type==='ground'){const i=index(p.owner);if(contains(i))totalBeauty+=p.item==='slag-steel-chunk'?-8:p.kind==='corpse'?-20:-4;if(p.kind==='chunk')cannotStand.add(i);}

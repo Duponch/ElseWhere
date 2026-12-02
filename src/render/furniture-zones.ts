@@ -39,7 +39,7 @@ export function furnitureStructureValues(s: Structure): readonly unknown[] | und
   const plant = s.flower?.plant, fuel = s.fuel, hitPoints = plant?.hitPoints, growth = plant?.growth, ticks = fuel?.ticks;
   for (const v of [hitPoints, growth, ticks]) if (v !== undefined && v !== null && typeof v !== 'number') return undefined;
   return [s.id, s.kind, s.material, s.x, s.z, s.orientation, s.footprint, s.medical, s.prisoner, s.grave?.corpseId,
-    !!plant, plant ? plant.hitPoints > 0 : undefined, plant ? Math.floor(plant.growth * 4) : undefined,
+    plant?.species,!!plant, plant ? plant.hitPoints > 0 : undefined, plant ? Math.floor(plant.growth * 4) : undefined,
     s.power?.on, s.power?.parentId, s.power?.switchOn, !!s.breakdown, s.breakdown?.brokenAt ?? '', fuel ? fuel.ticks > 0 : '', s.vent?.open,
     s.paint438,s.lightColor?.red,s.lightColor?.green,s.lightColor?.blue,
     s.kind === 'cryptosleep-casket' ? !!s.cryptosleep?.human : s.kind === 'ship-cryptosleep-casket' ? !!s.shipCryptosleep277?.occupant : undefined,

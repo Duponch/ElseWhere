@@ -79,6 +79,7 @@ function strip(value:unknown,version:number):void {
   if(version<436&&o.richExplorerGrant436===true){delete o.richExplorerGrant436;delete o.gunTurrets;}
   // Concrete services and craters remain in invalid historical fixtures.
   if(version<438)delete o.paint438;
+  if(version<441)delete o.selectedSpecies;
   if(version<440){
     const later=(kind:unknown)=>kind==='animal-sleeping-box'||kind==='animal-bed';
     if(Array.isArray(o.structures))o.structures=o.structures.filter(s=>!later(s?.kind));

@@ -143,6 +143,7 @@ export function habitatParts(world: World): Placement[] {
         if(plant){
           const height=.16+.24*Math.floor(plant.growth*4)/4;
           for (const [dx, dz] of [[0, 0], [-0.16, 0.08], [0.16, 0.08], [0, -0.16]]) add(dx, .43+height/2, dz, .17, height, .17, plant.hitPoints>0?0x54733d:0x796641);
+          if(plant.species==='rose'&&plant.hitPoints>0)for(const d of [-1,0,1])add(d*.07,.45+height,d*.045,.13,.08,.13,0xb45461);
         }
         break;
       }
@@ -278,6 +279,7 @@ export function habitatPartsForStructure(structure: Structure): Placement[] {
       if(plant){
         const height=.16+.24*Math.floor(plant.growth*4)/4;
         for (const [dx, dz] of [[0, 0], [-0.16, 0.08], [0.16, 0.08], [0, -0.16]]) add(dx, .43+height/2, dz, .17, height, .17, plant.hitPoints>0?0x54733d:0x796641);
+          if(plant.species==='rose'&&plant.hitPoints>0)for(const d of [-1,0,1])add(d*.07,.45+height,d*.045,.13,.08,.13,0xb45461);
       }
       break;
     }

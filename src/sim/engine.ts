@@ -1,3 +1,4 @@
+import {applyFlowerPotPlant441} from './rose-441.ts';
 import {isAnimalFurnitureKind440} from './animal-bed-kinds-440.ts';
 import {applyServiceOrder439,processService439,reconcileService439} from './service-order-439.ts';
 import {applyServiceArea439,cancelServiceArea439} from './service-order-area-439.ts';
@@ -1173,6 +1174,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
     if(!command.enabled)for(const pawn of world.pawns)if(pawn.haul?.destination.type==='fuel'&&!pawn.haul.destination.forced&&pawn.haul.destination.structureId===fire.id)releaseWork(world,pawn,drops);
     fire.fuel!.autoRefuel=command.enabled;wakePlanners(world);refreshStock(world);return {ok:true};
   }
+  if(command.type==='flower-pot-plant')return applyFlowerPotPlant441(world,command);
   if (command.type === 'growing-policy') {
     const zone = world.growingZones.find(z => z.id === command.zoneId);
     if (!zone || typeof command.allowSow !== 'boolean' || typeof command.allowCut !== 'boolean' || command.plant!==undefined&&!isGrowingPlantInVersion291(command.plant,world.schemaVersion)) return refusal('invalid-command', 'Zone ou réglages de culture invalides.');

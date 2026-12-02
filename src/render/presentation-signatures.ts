@@ -1,3 +1,4 @@
+const roseFlowerSignature441=(plant:unknown):boolean=>!!plant&&typeof plant==='object'&&Object.getOwnPropertyDescriptor(plant,'species')?.value==='rose';
 import type { StockpileCell, Structure, World } from '../sim/types';
 import {readResidentAuxiliaryFrame} from '../bridge/resident-auxiliary-sections';
 
@@ -16,7 +17,7 @@ function allScalars(values: readonly Scalar[]): boolean {
 }
 
 function legacyStructureSignature(structures: readonly Structure[], doorAxesKey: string, packageKey: string): string {
-  return doorAxesKey + packageKey + structures.map(s => `${s.id}:${s.kind}:${s.material}:${s.x}:${s.z}:${s.orientation}:${s.footprint}:${s.medical}:${s.grave?.corpseId}:${s.flower?.plant ? `${s.flower.plant.hitPoints > 0}:${Math.floor(s.flower.plant.growth * 4)}` : ''}:${s.power?.on}:${s.power?.parentId}:${s.power?.switchOn}:${s.breakdown?.brokenAt ?? ''}:${s.fuel ? s.fuel.ticks > 0 : ''}${s.kind==='cryptosleep-casket'?':crypto'+!!s.cryptosleep?.human:s.kind==='ship-cryptosleep-casket'?':crypto'+!!s.shipCryptosleep277?.occupant:''}${s.kind==='ship-reactor'?':reactor'+(s.shipReactor275?.state??'hibernating'):''}${s.prisoner?':prisoner':''}${s.paint438?':paint'+s.paint438:''}${s.lightColor?':light'+s.lightColor.red+','+s.lightColor.green+','+s.lightColor.blue:''}`).join('|');
+  return doorAxesKey + packageKey + structures.map(s => `${s.id}:${s.kind}:${s.material}:${s.x}:${s.z}:${s.orientation}:${s.footprint}:${s.medical}:${s.grave?.corpseId}:${s.flower?.plant ? `${s.flower.plant.hitPoints > 0}:${Math.floor(s.flower.plant.growth * 4)}${roseFlowerSignature441(s.flower.plant)?':rose':''}` : ''}:${s.power?.on}:${s.power?.parentId}:${s.power?.switchOn}:${s.breakdown?.brokenAt ?? ''}:${s.fuel ? s.fuel.ticks > 0 : ''}${s.kind==='cryptosleep-casket'?':crypto'+!!s.cryptosleep?.human:s.kind==='ship-cryptosleep-casket'?':crypto'+!!s.shipCryptosleep277?.occupant:''}${s.kind==='ship-reactor'?':reactor'+(s.shipReactor275?.state??'hibernating'):''}${s.prisoner?':prisoner':''}${s.paint438?':paint'+s.paint438:''}${s.lightColor?':light'+s.lightColor.red+','+s.lightColor.green+','+s.lightColor.blue:''}`).join('|');
 }
 
 /** Recapture all interpolation inputs on every read, including mutable arrays.
@@ -62,7 +63,7 @@ export class StructurePresentationSignature {
       v[0] = s.id; v[1] = s.kind; v[2] = s.material; v[3] = s.x; v[4] = s.z;
       v[5] = s.orientation; v[6] = s.footprint; v[7] = s.medical; v[8] = s.grave?.corpseId;
       v[9] = !!plant; v[10] = plant ? plant.hitPoints > 0 : undefined;
-      v[11] = plant ? Math.floor(plant.growth * 4) : undefined;
+      v[11] = plant ? roseFlowerSignature441(plant)?`${Math.floor(plant.growth*4)}:rose`:Math.floor(plant.growth * 4) : undefined;
       v[12] = s.power?.on; v[13] = s.power?.parentId; v[14] = s.power?.switchOn;
       v[15] = s.breakdown?.brokenAt ?? ''; v[16] = fuel ? fuel.ticks > 0 : '';v[17]=s.kind==='cryptosleep-casket'?!!s.cryptosleep?.human:s.kind==='ship-cryptosleep-casket'?!!s.shipCryptosleep277?.occupant:undefined;v[18]=s.kind==='ship-reactor'?(s.shipReactor275?.state??'hibernating'):undefined;v[19]=s.prisoner;v[20]=s.lightColor?.red;v[21]=s.lightColor?.green;v[22]=s.lightColor?.blue;
       if (!allScalars(v)) {

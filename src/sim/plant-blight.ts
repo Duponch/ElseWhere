@@ -20,7 +20,7 @@ const safeClock=(world:World):boolean=>Number.isSafeInteger(world.tick)&&world.t
  * Callers discovering candidates already walk the world's resource list. */
 export function cropBlightable(world:World,plant:Resource):boolean {
   // Core Plant_Devilstrand is neverBlightable (it exists only from schema 358).
-  return world.schemaVersion>=205&&isCrop(plant)&&plant.kind!=='devilstrand'&&plant.species===undefined&&!plant.blight&&
+  return world.schemaVersion>=205&&isCrop(plant)&&plant.kind!=='devilstrand'&&plant.kind!=='rose'&&plant.species===undefined&&!plant.blight&&
     plant.growth!==undefined&&plant.growth>=.0001;
 }
 

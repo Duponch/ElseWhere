@@ -503,6 +503,11 @@ export function nativeSpecialRows(state: NativeUiState, nativeActions: NativeUiA
     if(iedsUnlocked357(world))rows.push(toggle('spike-trap-auto-rebuild','Reconstruire automatiquement le piège',!!structure.spikeTrap?.autoRebuild,async on=>{assertScope(scope);await send({type:'spike-trap-auto-rebuild',structureId:structure.id,on});}),row('ied-trap-rebuild-cost','Après explosion',`Nouveau plan, livraison de ${IED_COMMON_357.shellCount} ${facts.shell==='shell-incendiary'?'obus incendiaires':'obus explosifs'} et construction complète.`));
   }
   if (structure.kind === 'spike-trap') rows.push(toggle('spike-trap-auto-rebuild','Reconstruire automatiquement le piège',!!structure.spikeTrap?.autoRebuild,async on=>{assertScope(scope);await send({type:'spike-trap-auto-rebuild',structureId:structure.id,on});}),row('spike-trap-rebuild-cost','Après déclenchement',`Nouveau plan, livraison de ${constructionCostText(structure)} et construction complète.`,'Les alliés conservent un risque d’accident.'));
+  if(structure.kind==='flower-pot'&&structure.flower&&world.schemaVersion>=441){
+    const flower=structure.flower;
+    rows.push({id:'flower-pot-plant',label:'Fleur à semer',controls:[{...button('flower-pot-plant',flower.selectedSpecies==='rose'?'Rosier':'Hémérocalle',()=>{}),select:{value:flower.selectedSpecies??'daylily',options:[{value:'daylily',label:'Hémérocalle'},{value:'rose',label:'Rosier'}],onChange:async value=>{assertScope(scope);if(value==='daylily'||value==='rose')await send({type:'flower-pot-plant',structureId:structure.id,species:value});}}}]});
+    rows.push(row('flower-pot-lived','Plante actuelle',flower.plant?(flower.plant.species==='rose'?'Rosier · beauté 14 · vie 7,5 jours':'Hémérocalle · beauté 18 · vie 4,5 jours'):'Pot vide'));
+  }
   rows.push(...bedPolicyRows(world, structure, scope));
   if (isBurialContainer256(structure.kind, world.schemaVersion)) rows.push(...gravePolicyRows(world, structure, scope));
   if (structure.shelf && world.schemaVersion >= 286) rows.push({ id: 'special-linked-storage', label: 'Réglages liés des étagères', controls: [button('special-linked-storage', 'Lier, délier ou renommer…', () => linkedStoragePage(scope, structure.id))] });

@@ -1,3 +1,4 @@
+import {plantPathCosts441} from './decorative-plants-441.ts';
 import {isWallAttachment} from './wall-torch-413.ts';
 import {isConduitKind} from './conduit-kinds-382.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -252,7 +253,7 @@ export function furnitureDelay(world:World,from:Cell,to:Cell,terrainOverride?:Du
     }
   }
   const actor=trap?spikeTrapNavigationActor(world,from):undefined,overrideCost=terrainOverride?.coreCost(world.tiles[to.z*world.width+to.x]!);
-  return Math.max(repeats&&previousRepeats?0:objectDelay,materialDelay,(overrideCost===undefined?terrainTravelDelay(world,to.z*world.width+to.x):overrideCost/10),world.snow?snowTravelDelay(world.tiles[to.z*world.width+to.x]!.snowDepth??0):0)
+  return Math.max(repeats&&previousRepeats?0:objectDelay,materialDelay,plantPathCosts441(world).has(to.z*world.width+to.x)?1.4:0,(overrideCost===undefined?terrainTravelDelay(world,to.z*world.width+to.x):overrideCost/10),world.snow?snowTravelDelay(world.tiles[to.z*world.width+to.x]!.snowDepth??0):0)
     +(actor&&spikeTrapKnowsOf(world,actor)?SPIKE_TRAP_WALK_DELAY:0);
 }
 interface TerrainCostLayer {terrain:Uint8Array|Uint16Array;maximum:number;marsh:ReadonlyMap<number,number>}
@@ -435,6 +436,7 @@ function computeNavigationCosts(world:World,origin?:Cell,terrainOverride?:DuckTe
     terrain=layer.terrain;terrainMaximum=layer.maximum;marshPerceptionCosts=layer.marsh;
   }else{terrain=new Uint8Array(world.tiles.length);marshPerceptionCosts=new Map();}
   if(version>=29)for(const p of groundMaterialFloorPiles(world)){const i=p.owner.z*width+p.owner.x;floors.set(i,Math.max(floors.get(i)??0,467));costs.set(i,Math.max(costs.get(i)??0,467));}
+  for(const [i,cost] of plantPathCosts441(world)){costs.set(i,Math.max(costs.get(i)??0,cost));floors.set(i,Math.max(floors.get(i)??0,cost));}
   // Door wait is added after the terrain/object/material maximum, not compared
   // with it. Preserve present zero entries for fully open doors on bare floors.
   for(const s of geometry?.roomDoors??world.structures)if(isRoomDoor(s.kind)) {const i=s.z*width+s.x;repeaters.delete(i);costs.set(i,Math.max(costs.get(i)??0,terrain[i]??0)+Math.round(doorWait(s,isCorePhysicalSchema297(Number(world.schemaVersion))?effectiveLocal297(world):world.tick)/3*1000));}
@@ -500,6 +502,7 @@ function captureLazyNavigation379(world:World,terrainOverride:DuckTerrainOverrid
   const addDoor=(s:World['structures'][number]):number=>{const i=s.z*width+s.x,list=doors.get(i),wait=Math.round(doorWait(s,now)/3*1000);if(list)list.push(wait);else doors.set(i,[wait]);return i;};
   for(const s of geometry.roomDoors??world.structures)if(isRoomDoor(s.kind)){const i=addDoor(s);if(human)roomDoors.add(i);}
   if(human&&isFenceGateSpeedSchema303(version))for(const s of filteredStructures(world,'fence-gates',s=>s.kind==='fence-gate'))addDoor(s);
+  const plants=plantPathCosts441(world);
   const anyChunk=!!(pileFacts.mask&PILE_CHUNK),anyFloor=!!(pileFacts.mask&PILE_MATERIAL_FLOOR);
   const initial=(i:number):number|undefined=>{const value=columns.pages[Math.floor(i/256)]?.costs[i%256],v=value===undefined&&(!Number.isInteger(i)||i<0||i>=size)?base.costs.get(i):value||undefined;return v!==undefined||!frames?v:frames.get(i);};
   /** The capture's object cost at i (its `costs` map entry). */
@@ -507,22 +510,23 @@ function captureLazyNavigation379(world:World,terrainOverride:DuckTerrainOverrid
     let v=initial(i);const f=facts[i]!;
     if(f&PILE_CHUNK)v=Math.max(v??0,1400);
     if(f&PILE_MATERIAL_FLOOR)v=Math.max(v??0,467);
+    if(plants.has(i))v=Math.max(v??0,467);
     const waits=doors.get(i);if(waits)for(const wait of waits)v=Math.max(v??0,terrain[i]??0)+wait;
     return v;
   };
   let initialMaximum=base.costs.size?base.costMaximum:-Infinity;
   if(frames)for(const [i,v] of frames)if(!base.costs.has(i)&&v>initialMaximum)initialMaximum=v;
-  let sparseMaximum=initialMaximum;if(anyChunk)sparseMaximum=Math.max(sparseMaximum,1400);if(anyFloor)sparseMaximum=Math.max(sparseMaximum,467);
+  let sparseMaximum=initialMaximum;if(anyChunk)sparseMaximum=Math.max(sparseMaximum,1400);if(anyFloor||plants.size)sparseMaximum=Math.max(sparseMaximum,467);
   for(const i of doors.keys())sparseMaximum=Math.max(sparseMaximum,sparse(i)!);
-  const anySparse=base.costs.size>0||!!frames?.size||anyChunk||anyFloor||doors.size>0;
+  const anySparse=base.costs.size>0||!!frames?.size||anyChunk||anyFloor||plants.size>0||doors.size>0;
   const overlay=(extra:(i:number)=>number|undefined,extraMaximum:number):NavigationCostLookup=>({
     get(i){const floor=terrain[i]||undefined,value=extra(i);return value===undefined?floor:Math.max(value,floor??0);},
     has:i=>!!terrain[i]||extra(i)!==undefined,maximum:Math.max(layer.maximum,extraMaximum)});
   const fire=fireNavigationCosts(world),traps=human&&spikeTrapKnowsOf(world,human)?knownSpikeTrapCosts(world,geometry):undefined;
   const addLayers=(lookup:NavigationCostLookup|undefined)=>{const withFire=addFireNavigationCosts(lookup,fire),withTraps=traps?addFireNavigationCosts(withFire,traps):withFire;return addFireNavigationCosts(withTraps,layer.marsh);};
   const costs=addLayers(anySparse||layer.maximum?overlay(sparse,sparseMaximum):undefined);
-  const floorExtra=(i:number)=>facts[i]!&PILE_MATERIAL_FLOOR?467:undefined;
-  const floors=addLayers(overlay(floorExtra,anyFloor?467:-Infinity))!;
+  const floorExtra=(i:number)=>(facts[i]!&PILE_MATERIAL_FLOOR)||plants.has(i)?467:undefined;
+  const floors=addLayers(overlay(floorExtra,anyFloor||plants.size?467:-Infinity))!;
   const unsupported=():never=>{throw Error('Lazy navigation sets cannot be iterated');};
   const lazySet=(has:(i:number)=>boolean,materialize?:()=>Set<number>):ReadonlySet<number>=>{
    if(!materialize)return {has,get size():number{return unsupported();},forEach:unsupported,entries:unsupported,keys:unsupported,values:unsupported,[Symbol.iterator]:unsupported} as ReadonlySet<number>;

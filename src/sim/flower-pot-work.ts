@@ -17,7 +17,7 @@ export function advanceFlowerPots(world:World,light:LightEnvironment,temperature
   }
   if(world.tick%10)return;
   for(const pot of structureFamily379(world,'flower-pots',kind=>kind==='flower-pot')){if(pot.kind!=='flower-pot'||!pot.flower)continue;
-    if(pot.flower.plant&&daylilyStatus(pot.flower.plant)==='dead'){if(!due(world,pot.id,'cut')&&Number.isSafeInteger(world.nextId+1))world.jobs.push(job(world,pot.id,'cut',pot.x,pot.z));}
+    if(pot.flower.plant&&(daylilyStatus(pot.flower.plant)==='dead'||world.schemaVersion>=441&&pot.flower.plant.species!==(pot.flower.selectedSpecies??'daylily'))){if(!due(world,pot.id,'cut')&&Number.isSafeInteger(world.nextId+1))world.jobs.push(job(world,pot.id,'cut',pot.x,pot.z));}
     else if(pot.flower.allowSow&&!pot.flower.plant&&sowingTemperatureAllowed(temperature.at(world,pot))&&!due(world,pot.id,'sow')&&Number.isSafeInteger(world.nextId+1))world.jobs.push(job(world,pot.id,'sow',pot.x,pot.z));
   }
 }
