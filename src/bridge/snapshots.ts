@@ -863,6 +863,7 @@ function prepareStructureChanges(previous:World,world:Pick<World,'nextId'|'width
     structureIndices:stable?structureIndices:undefined};
 }
 
+const ordinaryPileFields=new Set(['id','kind','item','quantity','owner','rot','foodPoison','humanIngredient422','corpse','humanCorpse','mechCorpse','damage','unfinished','gunWork','flakWork','componentWork','artWork','smithingWork','prostheticWork273','apparel','weapon','haulRequested','innerResource','plantPack','egg','eggForbidden','forbidden']);
 /** Check a transported pile using the same item and optional-state contracts as saves. */
 function validPile(pile:MaterialPile,world:World|DynamicWorld,deferAnimalHolder=false):boolean {
   if(!pile||typeof pile!=='object'||Array.isArray(pile)||!Number.isSafeInteger(pile.id)||pile.id<1||pile.id>=world.nextId
@@ -904,7 +905,10 @@ function validPile(pile:MaterialPile,world:World|DynamicWorld,deferAnimalHolder=
       ||!world.structures.some(s=>s.id===owner.structureId&&s.kind==='egg-box')||!eggSpeciesForItem256(pile.item)||pile.kind!=='food'
       ||pile.quantity>EGG_BOX_MAX_CONTENT_374||Object.hasOwn(pile,'eggForbidden')||Object.hasOwn(pile,'forbidden'))return false;
   }else return false;
-  if(Object.keys(pile).some(key=>!['id','kind','item','quantity','owner','rot','foodPoison','humanIngredient422','corpse','humanCorpse','mechCorpse','damage','unfinished','gunWork','flakWork','componentWork','artWork','smithingWork','prostheticWork273','apparel','weapon','haulRequested','innerResource','plantPack','egg','eggForbidden','forbidden',...((Number(world.schemaVersion)===295||(Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion))))?['book']:[])].includes(key)))return false;
+  for(const key of Object.keys(pile))if(!ordinaryPileFields.has(key)){
+    const version=Number(world.schemaVersion);
+    if(key!=='book'||(version!==295&&version!==296&&!isCorePhysicalSchema297(version)))return false;
+  }
   if(!validMaterialPermission256(pile,world.schemaVersion))return false;
   if(!validEggPile256(pile,world.schemaVersion,heldDuckInventoryClock256(world,pile,world.schemaVersion,world.tick),world.nextId)||unavailableEcologyItem(pile.item,world.schemaVersion))return false;
   if(world.schemaVersion<194&&Object.hasOwn(pile,'mechCorpse'))return false;
