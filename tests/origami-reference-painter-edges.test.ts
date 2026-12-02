@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {describe,expect,it} from 'vitest';
 import * as THREE from 'three/webgpu';
 import {GouacheCardboardPainter} from '../src/render/origami/reference-painter';
-import {applyReferenceWearScale,createReferenceEdgeGeometry,referenceEdgeVisuals} from '../src/render/origami/reference-edges';
+import {applyReferenceWearScale,createReferenceEdgeGeometry,REFERENCE_WEAR_SURFACE_OFFSET,referenceEdgeVisuals} from '../src/render/origami/reference-edges';
 
 const hash=(s:string)=>createHash('sha256').update(s.replace(/\s+/g,'')).digest('hex');
 
@@ -39,11 +39,13 @@ describe('literal Atelier gouache and physical edge reference',()=>{
   });
 
   it('keeps the original physical skirt arithmetic and triangle/UV emission',()=>{
+    expect(REFERENCE_WEAR_SURFACE_OFFSET).toBe(.0022);
     let source=readFileSync(new URL('../src/render/origami/reference-edges.ts',import.meta.url),'utf8');
     source=source.slice(source.indexOf('export function createPhysicalEdgeWearGeometry('),source.indexOf('      return wearGeo;'))
       .replace('export function createPhysicalEdgeWearGeometry(nonIndexedGeo: THREE.BufferGeometry, edgesGeo: THREE.BufferGeometry, wearScale = 0.75): THREE.BufferGeometry | null','function createPhysicalEdgeWearMesh(nonIndexedGeo, edgesGeo)')
       .replace('const vKey = (x: number, y: number, z: number)','const vKey = (x, y, z)')
       .replace('const eKey = (k1: string, k2: string)','const eKey = (k1, k2)')
+      .replace('const epsN = REFERENCE_WEAR_SURFACE_OFFSET;','const epsN = 0.0022;')
       .replace('      for (let i = 0; i < livePosArray.length; i++) {','      const wearScale = currentEdgeWearPct / 100;\n      for (let i = 0; i < livePosArray.length; i++) {');
     expect(hash(source)).toBe('641758573a929ef8861aa658039afa3e46b2fb3aa4dc862ae87c22e03c76b310');
   });
