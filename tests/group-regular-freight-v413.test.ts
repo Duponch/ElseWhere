@@ -1,8 +1,7 @@
 import {validateTrade} from '../src/sim/trade-save';
 import {writeTestFileSync} from './test-output';
 import {withWorldGroup} from '../src/sim/world-map-context';
-import {harness as campaignHarness} from './helpers/group-admission-v412';
-import {preparedMap} from './helpers/world-maps-v255';
+import {asOldSchema,numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema';
 import {validAncientMonumentState256} from '../src/sim/ancient-monument-save-256';
 import {validGlowPodPacked256} from '../src/sim/cave-glowpod-minification-256';
 import {validateFurniture} from '../src/sim/furniture-transfer-save';
@@ -22,7 +21,7 @@ import {validCaravanBedrollPacks256,canReturnGroupBedrolls256} from '../src/sim/
 import {validatePackedFurnitureRecords} from '../src/sim/furniture-transfer-save';
 import {draftSplitInventory,commitSplitInventory} from '../src/sim/group-inventory-reorganization';
 import {openGroupReorganization,groupReorganizationBalance} from '../src/sim/group-reorganization-balance';
-import {serializeWorld,deserializeWorld} from '../src/sim/serialization';
+import {deserializeWorld} from '../src/sim/serialization';
 import {setMaterialForbidden256} from '../src/sim/material-permission-256';
 import type {PackedFurniture} from '../src/sim/furniture-rules';
 import {ITEM_DEFINITIONS,type ItemId} from '../src/sim/items';
@@ -114,10 +113,12 @@ test('capture, prospective mass and split sum real pack masses and keep original
 });
 
 test('strict257 migration gives no freight, receipt, owner or draw and rejects future revision2 before migration',()=>{
- const f=campaignHarness(),other=preparedMap(f.w,52,'legacy-site',true),p=f.map.pawns[0]!,q=other.pawns[0]!;
- f.start([p]);f.command({type:'map-view',mapId:1});f.command({type:'group-start',originMapId:1,memberIds:[q.id],sources:[],destination:f.w.planet!.homeTile});
- const raw=JSON.parse(serializeWorld(f.w));raw.schemaVersion=257;const literal=JSON.stringify(raw);
- const copy=deserializeWorld(literal);expect(JSON.parse(serializeWorld(copy))).toEqual({...raw,schemaVersion:258});expect(copy.rng).toBe(f.w.rng);expect(copy.nextId).toBe(f.w.nextId);
+ const original=readHistoricalSave(new URL('./fixtures/legacy-two-formations-256.json.gz',import.meta.url));
+ const literal=asOldSchema(original,257),raw=JSON.parse(literal),q=raw.worldMaps.sites[1].map.pawns[0];
+ expect(raw).toEqual({...JSON.parse(original),schemaVersion:257});
+ const copy=deserializeWorld(literal);expect(copy).toEqual(numberOnlyWorld(raw));expect(copy.rng).toBe(raw.rng);expect(copy.nextId).toBe(raw.nextId);
+ expect(copy.worldGroups!.groups).toHaveLength(2);
+ expect(copy.worldGroups!.groups.map(({state})=>state.freight)).toEqual(raw.worldGroups.groups.map((row:{state:{freight:unknown}})=>row.state.freight));
  for(const row of [0,1]){const bad=JSON.parse(literal);bad.worldGroups.groups[row].state.bedrollLoading={revision:2,manifest:[]};expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow(/257/);}
  const badInventory=JSON.parse(literal),map=badInventory.worldMaps.sites[1].map;map.piles.push({id:badInventory.nextId++,item:'advanced-component',kind:'advanced-component',quantity:1,owner:{type:'inventory',pawnId:q.id}});expect(()=>deserializeWorld(JSON.stringify(badInventory))).toThrow(/257/);
  expect(JSON.stringify(raw)).toBe(literal);
