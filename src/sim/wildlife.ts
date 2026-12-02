@@ -369,7 +369,12 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
       const inside=(c:Cell)=>{if(!penRead){pen=grazingPen(world,a);penRead=true;}return !pen||pen.has(c.z*world.width+c.x);};
       return processAnimalRest(world,a,{medicalRest,night,nutrition,readArea,carriedOrClaimed:services.carriedOrClaimed,
         free:c=>inside(c)&&('kind' in c&&isAnimalFurnitureKind440(c.kind)?getNav(a).occupy(c):getNav(a).free(c)),step:(from,to)=>inside(to)&&getNav(a).step(from,to),
-        route:(goals,rank)=>{if(searches>=1)return null;searches++;return getNav(a).restRoute(a,goals.filter(inside),rank);},
+        route:(goals,rank)=>{
+          if(searches>=1)return null;
+          searches++;
+          const local=goals.filter(inside),nav=getNav(a);
+          return local.some(c=>'kind'in c&&isAnimalFurnitureKind440(c.kind))?nav.restRoute(a,local,rank):nav.route(a,local,rank);
+        },
         move:()=>{moveAnimal(world,a,getNav(a).step,body.capacities.moving,getNav(a).geometry);}});
     };
     if(medicalRest&&rest())continue;

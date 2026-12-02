@@ -65,7 +65,8 @@ export function animalSpotAvailable(w:World,s:Structure,a:WildAnimal,exceptPawn?
 }
 export function animalRestingSpot(w:World,a:WildAnimal):Structure|undefined {
   if(w.schemaVersion<221||a.animalRest?.phase!=='sleep'||(a.motion?.end??0)>w.tick)return;
-  return animalBeds440(w).find(s=>s.id===a.animalRest!.spotId&&same(s,a));
+  const spot=structureById(w,a.animalRest.spotId);
+  return spot&&isAnimalBedKind440(spot.kind)&&same(spot,a)?spot:undefined;
 }
 function clearRest(w:World,a:WildAnimal):void {
   if(!a.animalRest)return;
