@@ -17,6 +17,9 @@ import {HUMAN_YEAR_TICKS} from '../src/sim/human-age.ts';
 import type {MedicalRecord} from '../src/sim/injury-types.ts';
 import {fixtureBuilding} from './scenarios/deconstruction.ts';
 import {medicalCamp} from './scenarios/health.ts';
+import {asNumberOnly,asOldSchema,readHistoricalSave} from './scenarios/old-schema.ts';
+
+const schema209=()=>readHistoricalSave(new URL('./fixtures/legacy-save-schema209.json.gz',import.meta.url));
 
 const medical=(r:unknown,version=210)=>validateMedicalRecord(r,true,true,true,true,false,false,true,true,true,true,true,version,version>=127);
 function installed(kind:WoodenPartKind='peg-leg',part:WoodenPartSite='left-leg'){
@@ -55,8 +58,9 @@ function operation(phase:'pickup'|'approach'|'placed'|'work'='pickup'){
 }
 
 test('schema209 migration is neutral and adds no prosthesis, wound marker or surgical ingredient',()=>{
-  const old=medicalCamp();old.schemaVersion=209 as World['schemaVersion'];const before=structuredClone(old);
-  expect(deserializeWorld(JSON.stringify(old))).toEqual({...before,schemaVersion:SCHEMA_VERSION});expect(old).toEqual(before);
+  const raw=schema209(),loaded=deserializeWorld(raw);
+  expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);expect(serializeWorld(loaded)).toBe(asNumberOnly(raw,209));
+  expect(loaded.pawns.every(p=>!p.health?.artificialParts&&!p.surgery?.ingredients)).toBe(true);
 });
 
 test('all three wooden kinds and their six sites preserve their actual medical records on save/reload',()=>{
@@ -138,6 +142,7 @@ test('shared transport rejects anatomy corruption atomically and retains earlier
   expect(decoder.adopt(structuredClone(encoder.encode(w,0,1))).status).toBe('resync');expect(first.world).toEqual(previous);
   w.pawns[0]!.health!.artificialParts![0]!.installedAt--;
   expect(decoder.adopt(structuredClone(encoder.encode(w,0,1,true))).status).toBe('applied');expect(first.world).toEqual(previous);
-  const old=structuredClone(w);old.schemaVersion=209 as World['schemaVersion'];
+  const old=JSON.parse(asOldSchema(schema209(),209)) as World,record=createMedicalRecord(old.tick);
+  record.missing=[{part:'left-leg',bornAt:old.tick}];expect(installWoodenPart(record,'left-leg','peg-leg')).toBe(true);old.pawns[0]!.health=record;
   expect(()=>deserializeWorld(JSON.stringify(old))).toThrow('Invalid version 209 save');
 });
