@@ -10,10 +10,15 @@ import {needsHighTechBench,researchCost,selectResearch} from '../src/sim/researc
 import {isTelevisionCell,televisionGain,televisionWatchCells,tvActive} from '../src/sim/television-recreation.ts';
 import {recreationSiteValid} from '../src/sim/recreation-space.ts';
 import {processPatientRest} from '../src/sim/patient-rest.ts';
+import {processRecreation} from '../src/sim/recreation.ts';
+import {blockedCells,reachableCells} from '../src/sim/pathfinding.ts';
+import {thingHashOffset301} from '../src/sim/thing-interval-301.ts';
 import {appendStructureEntries} from '../src/sim/structure-navigation.ts';
 import {SCHEMA_VERSION,type Structure} from '../src/sim/types.ts';
+import {releaseWork} from '../src/sim/work-release.ts';
 import {controlledInjury,medicalCamp} from './scenarios/health.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
+import {setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492.ts';
 
 const kind='flatscreen-television' as const;
 test('requires both Core prerequisites and a high-tech bench before introducing the widescreen blueprint',()=>{
@@ -67,20 +72,29 @@ test('imports the original two-cell flatscreen through the strict current owner'
 
 test('a patient watches a powered set ahead of the bed without giving up the bed',()=>{
  const w=medicalCamp(1,32),p=w.pawns[0]!;
+ let tick=Math.max(w.tick,500);
+ const offset=thingHashOffset301(p.id);
+ while((((tick*10+offset)|0)%211+211)%211>=10)tick++;
+ setDeclaredSubsystemTick297(w,tick);
  const bed:Structure={id:w.nextId++,kind:'hospital-bed',x:10,z:10,orientation:0,footprint:'standard',medical:true,material:'steel'};
- const tv:Structure={id:w.nextId++,kind,x:10,z:17,orientation:0,footprint:'standard',material:'steel',power:{on:true,parentId:null}};
+ const tv:Structure={id:w.nextId++,kind,x:10,z:16,orientation:2,footprint:'standard',material:'steel',power:{on:true,parentId:null}};
  w.structures=[];appendStructureEntries(w,bed,tv);
  Object.assign(p,{x:10,z:10,state:'resting',path:[],priorities:{...p.priorities,bedrest:1},
   need:{kind:'sleep',phase:'sleep',target:{x:10,z:10},bedId:bed.id,medical:'bedrest'}});
  controlledInjury(w,p,'left-arm',5000);
- p.recreation.level=10;
- const context={release:()=>false,search:()=>null,move:()=>{throw Error('The patient left the bed');},event:()=>{}};
+ p.recreation.level=10;p.recreation.bored.solitary=true;p.recreation.tolerance.solitary=60;p.schedule.fill('recreation');
+ expect(isTelevisionCell(tv,p)).toBe(true);
+ const context={release:()=>releaseWork(w,p),search:(goals:ReadonlySet<number>)=>reachableCells(w,p,blockedCells(w),new Set(),goals),move:()=>{throw Error('The patient left the bed');},event:()=>{}};
  expect(processPatientRest(w,p,context)).toBe(true);
+ expect(p.recreation.task).toMatchObject({activity:'watch-television',buildingId:tv.id,televisionBedId446:bed.id,phase:'active',elapsed:0});
+ expect(p.recreation.level).toBe(10);
+ expect(processRecreation(w,p,context)).toBe(true);
  expect(p.recreation.level).toBeGreaterThan(10);
- expect(p).toMatchObject({state:'resting',need:{bedId:bed.id,medical:'bedrest'}});
+ expect(p).toMatchObject({state:'recreating',x:10,z:10});
  const watched=p.recreation.level;
  tv.power!.on=false;
- expect(processPatientRest(w,p,context)).toBe(true);
+ expect(processRecreation(w,p,context)).toBe(true);
+ expect(p).toMatchObject({state:'resting',need:{bedId:bed.id,medical:'bedrest'}});
  expect(p.recreation.level).toBe(watched);
  tv.power!.on=true;bed.orientation=2;
  expect(processPatientRest(w,p,context)).toBe(true);
