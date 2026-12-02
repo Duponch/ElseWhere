@@ -25,6 +25,7 @@ import {pawnBody} from './health-rules.ts';
 import {hasMentalBreak} from './mental-state.ts';
 import {healthRandom} from './health.ts';
 import {colonyExpectation} from './colony-economy.ts';
+import {ensureCommercialPost} from './commercial-post.ts';
 export interface GroupCampaignGeometry256 extends GroupMotionGeometry {
  passable(root:CampaignState,tile:number):boolean;
  finalPushDestination(root:CampaignState,tile:number):boolean;
@@ -107,7 +108,12 @@ export class GroupCampaignRuntime256 {
      const cost=planetCostContext(w,travel.mass);cost.homeCivilCore-=w.tick*10-coreTick;
      const next=advanceGroupRouteInterval256(w.planet!,g,{travel,cost,deltaCore,version:root.schemaVersion,validFinalPushDestination:tile=>this.geometry.finalPushDestination(root,tile)});if(!('members'in next.state))throw Error('Invalid caravan route result');w.group=next.state;
      if(next.state.tile!==g.tile)adoptGroupProvisionClimate(w,next.state);
-     if(next.event==='arrived')groupLog(w,'La caravane est arrivee a sa destination.');
+     if(next.event==='arrived'){
+      // Planet1/2 has a single civilian post. Planet3 instead opens its
+      // identified settlement through the registered arrival action.
+      if(w.planet&&w.planet.revision!==3&&next.state.tile===w.planet.civilianTile)ensureCommercialPost(w);
+      groupLog(w,'La caravane est arrivee a sa destination.');
+     }
     });
    },afterTween:(id,deltaCore)=>{
     const row=root.worldGroups!.groups.find(r=>r.state.id===id);if(!row||!('members'in row.state)||!row.state.travel)return;
