@@ -44,13 +44,13 @@ describe('gamewide paint residency',()=>{
   expect(BASE_REFERENCE_PAINT_DESCRIPTORS.slice(0,43)).toEqual(PROTECTED_REFERENCE_PAINT_DESCRIPTORS);
   BESTIARY_PAINT_DESCRIPTORS.forEach((descriptor,index)=>expect(bestiaryPaintProfile(descriptor.sourceKey)).toBe(43+index));
  });
- it('matches the exact independent material union of all36+9 corrected presentation factories',()=>{
-  expect(usage().size).toBe(45);
+ it('matches the exact independent material union of all36+10 corrected presentation factories',()=>{
+  expect(usage().size).toBe(46);
   const union=[...new Set([...usage().values()].flat())].sort((a,b)=>a-b);
   expect(union).toEqual([...GAME_REQUIRED_VIRTUAL_IDS78.slice(43)].sort((a,b)=>a-b));
  });
- it('includes all13 adaptation pigment references without creating new identities',()=>{
-  expect(ADAPTATION_PAINT_DESCRIPTORS).toHaveLength(13);
+ it('includes all14 adaptation pigment references without creating new identities',()=>{
+  expect(ADAPTATION_PAINT_DESCRIPTORS).toHaveLength(14);
   for(const descriptor of ADAPTATION_PAINT_DESCRIPTORS)expect(GAME_USED_BESTIARY_DESCRIPTORS).toContain(descriptor);
  });
  it('plans78 pigments and77 face templates once, so every animal arrival needs no paint admission',()=>{

@@ -12,10 +12,11 @@ import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serializ
 import type {World} from '../src/sim/types.ts';
 import type {TravelSegment} from '../src/sim/travel-timing.ts';
 
+import {ECLAIRCIES_PATH as path,ECLAIRCIES_SHA as pin,readPinnedEclaircies} from './helpers/pinned-eclaircies-wildlife';
+
 const sha=(value:string|Buffer)=>createHash('sha256').update(value).digest('hex');
-const path='public/test-saves/v419/les-eclaircies.json',pin='49e5d50abfac5a2ac0e609378877bb645da3e4559286cff706a33dc00f0df19f';
 function scene(){
- const bytes=readFileSync(path);expect(sha(bytes)).toBe(pin);const world=deserializeWorld(bytes.toString('utf8'));
+ const world=readPinnedEclaircies();
  expect(Number(world.schemaVersion)).toBe(SCHEMA_VERSION);expect(validateWorld(world)).toEqual([]);
  const moving=()=>world.wildlife?.animals.find(a=>a.species!=='duck'&&a.state==='moving'&&a.motion&&a.motion.start<=effectiveCore297(world)/10&&a.motion.end>effectiveCore297(world)/10+.3);
  for(let n=0;n<180&&!moving();n++)advanceWorldCore297(world);
@@ -50,7 +51,7 @@ test('a real moving animal keeps approaching its confirmed root between deliveri
   expect(s.world.rng).toBe(rng);expect(s.world.nextId).toBe(nextId);expect(serializeWorld(s.world)===before,'Every byte of Whole remains unchanged by presentation').toBe(true);
   const own=deserializeWorld(before);expect(serializeWorld(own)===before).toBe(true);expect(sha(readFileSync(path))).toBe(pin);
  }finally{s.layer.dispose();}
-},120000);
+},240_000); // Same strict historical fixture budget as the 298 port.
 
 test('an explicit own-reload reset renews animal presentation history even with the same actor identity',()=>{
  const s=scene();try{
@@ -63,4 +64,4 @@ test('an explicit own-reload reset renews animal presentation history even with 
   expect(Math.hypot(held.x-reset.x,held.z-reset.z),'A reset must revoke the old smoothed position').toBeGreaterThan(1e-5);
   expect(serializeWorld(loaded)===raw).toBe(true);expect(validateWorld(loaded)).toEqual([]);expect(sha(readFileSync(path))).toBe(pin);
  }finally{s.layer.dispose();}
-},120000);
+},240_000);

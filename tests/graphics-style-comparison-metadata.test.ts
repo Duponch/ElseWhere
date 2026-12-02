@@ -1,5 +1,5 @@
 /** Metadata/measurement boundary only. Real Core/Layer prototype methods and
- * the public collector run; tiny meshes stand for owners, never53 baked models,
+ * the public collector run; tiny meshes stand for owners, without baked models,
  * atlas pixels, an admitted World, a renderer/device or a gameplay scene. */
 import {afterEach,expect,test,vi} from 'vitest';
 import {BufferAttribute,Group,InstancedBufferGeometry,Mesh,MeshStandardNodeMaterial,OrthographicCamera,Vector3} from 'three/webgpu';
@@ -53,15 +53,15 @@ function catalogFixture(){
   };
 }
 
-test('the public Core measurement admits53 compact owners and cancels exact render-state changes without rebuilding Native diagnostics or a tree census',async()=>{
+test('the public Core measurement admits the catalogue of compact owners and cancels exact render-state changes without rebuilding Native diagnostics or a tree census',async()=>{
   const f=catalogFixture();
   try{
-    expect(f.rows).toHaveLength(53);
+    expect(f.rows.map(row=>row.species)).toEqual([...ANIMAL_SPECIES_IDS]);
     const result=await f.measure();
     expect(result).toMatchObject({status:'incomplete',reason:'insufficient-frames'}); // no rendered samples in this contract
     expect(countValues(result.context)).toBeLessThanOrEqual(1024);expect(JSON.stringify(result.context).length).toBeLessThanOrEqual(16384);
     const state=result.context.settings.origamiBaked as {animals:{rigs:readonly (readonly[string,string,string,number])[]};trees:{catalogRevision:number}};
-    expect(state.animals.rigs).toHaveLength(53);expect(state.animals.rigs[0]).toEqual([f.rows[0]!.species,f.rows[0]!.mesh.geometry.uuid,f.rows[0]!.mesh.material.uuid,1|2|4|16|32|256]);
+    expect(state.animals.rigs.map(rig=>rig[0])).toEqual([...ANIMAL_SPECIES_IDS]);expect(state.animals.rigs[0]).toEqual([f.rows[0]!.species,f.rows[0]!.mesh.geometry.uuid,f.rows[0]!.mesh.material.uuid,1|2|4|16|32|256]);
     expect(state.trees.catalogRevision).toBe(3);expect(state).not.toHaveProperty('cache');expect(state.animals.rigs[0]).not.toHaveProperty('atlas');
     const first=f.rows[0]!;
     const mutations:[string,()=>()=>void][]=[

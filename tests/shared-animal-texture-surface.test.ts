@@ -17,6 +17,7 @@ import {EnvironmentLighting} from '../src/render/EnvironmentLighting';
 import {AnimationDetail} from '../src/render/AnimationDetail';
 import {DEFAULT_GRAPHICS_STYLE_PREFERENCES} from '../src/ui3d/native-preferences';
 import {ANIMAL_SPECIES_IDS,type AnimalSpeciesId} from '../src/sim/animal-species';
+import {animalPresentationSpecies403} from '../src/render/wildlife-presentation-groups';
 import {adultAgeTicks} from '../src/sim/animal-life';
 import {attachGeneratedAnimalGrowth256} from '../src/sim/animal-growth-runtime-256';
 import {initializeAnimalEggLayer256} from '../src/sim/animal-egg-local-v256';
@@ -55,10 +56,11 @@ function unchanged(g:THREE.BufferGeometry,original:ReturnType<typeof geometryFac
  for(const[name,row]of Object.entries(original.attributes)){const a=g.getAttribute(name);expect(a).toBe(row.attribute);expect(a.array).toBe(row.array);expect(a.array).toEqual(row.bytes);}
 }
 
-test('all56 common models retain complete Source triangle order, anatomy, both exact UV domains and the33-float resident layout before either texture is selected',()=>{
+const residentSpecies=ANIMAL_SPECIES_IDS.filter(species=>animalPresentationSpecies403(species)===species);
+
+test('every catalogue model retains complete Source triangle order, anatomy, both exact UV domains and the33-float resident layout before either texture is selected',()=>{
  const models=new AnimalModels();
  try{
-  expect(ANIMAL_SPECIES_IDS).toHaveLength(56);
   for(const species of ANIMAL_SPECIES_IDS){
    const model=models.get(species),source=commonAnimalPresentationGeometry(1,species,false);if(!source)throw Error('Actual Source species missing: '+species);
    const coatSource=new THREE.BufferGeometry();for(const[name,a]of Object.entries(source.attributes))coatSource.setAttribute(name,a);if(source.index)coatSource.setIndex(source.index);bakeAnimalCoatCoordinates(coatSource,species);
@@ -82,7 +84,7 @@ test('all56 common models retain complete Source triangle order, anatomy, both e
     expect(runtime.userData.animalSurfaceProfileStride).toBe(128);expect(model.geometry.hasAttribute('bakedUv')).toBe(false);expect(model.geometry.userData.origamiWear).toBeUndefined();expect(origamiAnimalCachedWearBytes(species)).toBe(0);
    }finally{runtime.dispose();other.dispose();coatSource.dispose();disposeSource(source);}
   }
-  expect(models.snapshot()).toMatchObject({models:56,leases:0,closing:false});
+  expect(models.snapshot()).toMatchObject({models:ANIMAL_SPECIES_IDS.length,leases:0,closing:false});
  }finally{models.dispose();}
  expect(models.snapshot()).toMatchObject({models:0,cpuBytes:0,closing:true});
  const tiny=new AnimalModels(1);try{expect(()=>tiny.get('deer')).toThrow(/before allocation/);expect(tiny.snapshot().models).toBe(0);}finally{tiny.dispose();}
@@ -95,7 +97,7 @@ test('actual wildlife changes texture data on the same geometry/material; injury
  try{
   layer.setSelected(new Set([animal.id]));layer.update(world,undefined,true);const mesh=body(layer),geometry=mesh.geometry,material=mesh.material,initial=geometryFacts(geometry),program=material.colorNode,normal=material.normalNode,position=material.positionNode,output=material.outputNode,mask=material.maskNode,version=material.version;
   retiredBody=geometry;geometry.addEventListener('dispose',retiredBodyDispose);
-  const complete=layer.sharedSurfaceStatus();expect(complete.species).toHaveLength(56);expect(complete.species.every(s=>s.pipeline==='shared-paint'&&!s.sourceRibbons)).toBe(true);expect(complete.positiveEffectsTransitional).toBe(false);
+  const complete=layer.sharedSurfaceStatus();expect(complete.species.map(s=>s.species)).toEqual(residentSpecies);expect(complete.species.every(s=>s.pipeline==='shared-paint'&&!s.sourceRibbons)).toBe(true);expect(complete.positiveEffectsTransitional).toBe(false);
   expect([material.roughness,material.metalness,material.transparent,material.depthWrite,material.alphaTest]).toEqual([.88,.02,false,true,0]);expect(normal).toBeNull();expect(output).not.toBeNull();expect(mask).not.toBeNull();expect(context.reliefLod).toBeUndefined();
   for(const style of ['origami','default','origami']as const){const before=JSON.stringify(world);context.update({...context.preferences,style});layer.update(world,undefined);unchanged(mesh.geometry,initial);expect(mesh.material).toBe(material);expect(material.colorNode).toBe(program);expect(material.positionNode).toBe(position);expect(material.normalNode).toBe(normal);expect(material.outputNode).toBe(output);expect(material.maskNode).toBe(mask);expect(material.version).toBe(version);expect(context.surfaceEncoding.value).toBe(style==='origami'?1:0);expect(JSON.stringify(world)).toBe(before);}
   for(const child of layer.mesh.children)if(child instanceof THREE.Mesh)expect(child.children.some(c=>c instanceof THREE.Mesh&&(c.material as THREE.Material).userData.origamiBrush)).toBe(false);
@@ -106,7 +108,7 @@ test('actual wildlife changes texture data on the same geometry/material; injury
   const capacity=geometry.getAttribute('aFrom').count,grown=structuredClone(changed);grown.wildlife!.animals=Array.from({length:capacity+1},(_,i)=>i===0?structuredClone(deer):freshAnimal(grown,'deer',i,Math.floor(adultAgeTicks('deer')*.4)));grown.nextId=Math.max(grown.nextId,1000+capacity);
   layer.update(grown,undefined);const next=mesh.geometry;expect(next).not.toBe(geometry);expect(mesh.material).toBe(material);expect(next.getAttribute('position').array).toEqual(initial.attributes.position!.bytes);expect(next.getAttribute('animalSurfaceUv').array).toEqual(initial.attributes.animalSurfaceUv!.bytes);expect(next.instanceCount).toBe(capacity+1);expect(next.getAttribute('aScale').getX(1)).toBeLessThan(next.getAttribute('aScale').getX(0));
   expect(retiredBodyDispose).not.toHaveBeenCalled();expect(Object.keys(geometry.attributes).some(name=>name.startsWith('uvFaceStrokeGpuRetirement'))).toBe(false);
-  const slot=ANIMAL_SPECIES_IDS.indexOf('deer'),aux=[layer.mesh.children[slot*3+1],layer.mesh.children[slot*3+2],layer.flames.children[slot]] as THREE.Mesh[];
+  const slot=residentSpecies.indexOf('deer'),aux=[layer.mesh.children[slot*3+1],layer.mesh.children[slot*3+2],layer.flames.children[slot]] as THREE.Mesh[];
   for(const item of aux){const actual=item.geometry.getAttribute('aFrom') as THREE.InterleavedBufferAttribute,expected=next.getAttribute('aFrom') as THREE.InterleavedBufferAttribute;expect(actual.data).toBe(expected.data);}
   const dead=structuredClone(grown),corpse=dead.wildlife!.animals[0]!;corpse.health!.bloodLoss=BLOOD_UNIT;reconcileMedicalDeath(corpse.health!);corpse.state='dead';layer.update(dead,undefined);expect(next.getAttribute('aAnimal').getZ(0)).toBe(2);expect(next.getAttribute('aAbsent').getX(0)).toBeGreaterThan(0);expect(mesh.material).toBe(material);
   const grownMaterial=mesh.material;layer.setTexturesEnabled(false);expect(mesh.material).not.toBe(grownMaterial);expect(mesh.geometry).toBe(next);layer.setTexturesEnabled(true);expect(mesh.material).toBe(grownMaterial);expect(mesh.geometry).toBe(next);
@@ -128,10 +130,12 @@ test('positive optional effects retain the same body and black-stroke program fa
  try{
   layer.update(world,undefined,true);await publish(context.preferences);const mesh=body(layer),geometry=mesh.geometry,material=mesh.material,position=material.positionNode,partTable=layer.sharedSurfaceStatus().species.find(s=>s.species==='deer')!;
   await publish({...context.preferences,impasto:.5,edges:.65,wear:.75});expect(mesh.geometry).toBe(geometry);expect(mesh.material).toBe(material);expect(material.positionNode).toBe(position);expect(material.normalNode).not.toBeNull();expect(layer.sharedSurfaceStatus().species.find(s=>s.species==='deer')!.modelKey).toBe(partTable.modelKey);
-  const wear=mesh.children.find(c=>c instanceof THREE.Mesh&&c.name.includes('optional physical paint wear')) as Body;expect(wear).toBeInstanceOf(THREE.Mesh);expect(wear.visible).toBe(false);expect(Reflect.get(context,'wearGeometries').size).toBe(56);expect(wear.geometry.getAttribute('aFrom')).toBe(geometry.getAttribute('aFrom'));
+  const wear=mesh.children.find(c=>c instanceof THREE.Mesh&&c.name.includes('optional physical paint wear')) as Body;expect(wear).toBeInstanceOf(THREE.Mesh);expect(wear.visible).toBe(false);expect(Reflect.get(context,'wearGeometries').size).toBe(residentSpecies.length);expect(wear.geometry.getAttribute('aFrom')).toBe(geometry.getAttribute('aFrom'));
   const wearGeometry=wear.geometry,wearMaterial=wear.material,bodyVersion=material.version,wearVersion=wearMaterial.version;await publish({...context.preferences,style:'origami'});expect(wear.visible).toBe(true);await publish({...context.preferences,style:'default'});expect(wear.visible).toBe(false);expect(wear.geometry).toBe(wearGeometry);expect(wear.material).toBe(wearMaterial);expect(material.version).toBe(bodyVersion);expect(wearMaterial.version).toBe(wearVersion);
   const disposeGeometry=vi.fn(),disposeMaterial=vi.fn();wearGeometry.addEventListener('dispose',disposeGeometry);wearMaterial.addEventListener('dispose',disposeMaterial);await publish({...context.preferences,impasto:0,wear:0});expect(mesh.geometry).toBe(geometry);expect(mesh.material).toBe(material);expect(material.normalNode).toBeNull();expect(context.reliefLod).toBeUndefined();expect(mesh.children).not.toContain(wear);expect(disposeGeometry).toHaveBeenCalledOnce();expect(disposeMaterial).toHaveBeenCalledOnce();expect(Reflect.get(context,'wearGeometries').size).toBe(0);expect(Reflect.get(context,'brushGeometries').size).toBe(0);for(const species of ANIMAL_SPECIES_IDS)expect(origamiAnimalCachedWearBytes(species),species+'/wear zero').toBe(0);
- }finally{init.mockRestore();renderer.dispose();owner.close();}
+ }finally{init.mockRestore();owner.close();}
+ // The cold stub never owns a device or a loop. Native renderer disposal
+ // would try to initialize its canvas after the assertion above.
 },60_000);
 
 interface Binding {name:string;isSampledTexture?:boolean;texture?:THREE.Texture;visibility:number}

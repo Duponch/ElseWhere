@@ -14,6 +14,10 @@ import {PawnLayer} from '../src/render/PawnLayer';
 import {WildlifeLayer} from '../src/render/WildlifeLayer';
 import {buildBestiaryAnimal} from '../src/render/origami/bestiary-registry';
 import {compileBestiaryAnimalBody} from '../src/render/origami/bestiary-geometry';
+import {ANIMAL_SPECIES_IDS} from '../src/sim/animal-species';
+import {animalPresentationSpecies403} from '../src/render/wildlife-presentation-groups';
+
+const residentSpecies=ANIMAL_SPECIES_IDS.filter(species=>animalPresentationSpecies403(species)===species);
 
 function digest(geometry:THREE.BufferGeometry):string {
  const hash=createHash('sha256');
@@ -54,8 +58,9 @@ describe('zero wear omits actor work at construction, not only visibility',()=>{
   try{expect(on.wear).toBeInstanceOf(THREE.BufferGeometry);expect(off.wear).toBeNull();expect(digest(off.surface)).toBe(digest(on.surface));expect(digest(off.lines)).toBe(digest(on.lines));}
   finally{source.dispose();for(const result of [on,off]){result.surface.dispose();result.lines.dispose();result.wear?.dispose();}}
  });
- it('omits wear for every56 species while replacing dedicated cached wear and preserving shared bodies/ribbons',()=>{
-  expect(ORIGAMI_ANIMAL_SPECIES).toHaveLength(56);
+ it('omits wear for every authored species while replacing dedicated cached wear and preserving shared bodies/ribbons',()=>{
+  expect(new Set(ORIGAMI_ANIMAL_SPECIES)).toEqual(new Set(residentSpecies));
+  expect(ORIGAMI_ANIMAL_SPECIES).toHaveLength(residentSpecies.length);
   for(const species of ORIGAMI_ANIMAL_SPECIES){
    const zero=origamiAnimalPresentationGeometry(2,species,false)!,positive=origamiAnimalPresentationGeometry(2,species)!;
    expect(origamiAnimalCachedWearBytes(species),species).toBeGreaterThan(0);
@@ -139,10 +144,10 @@ describe('zero wear omits actor work at construction, not only visibility',()=>{
   const layer=withGraphicsStyle(context,()=>new WildlifeLayer());
   try{
    const rigs=Reflect.get(layer,'rigs') as {mesh:THREE.Mesh;origamiWear?:THREE.Mesh}[];
-   expect(rigs).toHaveLength(56);
+   expect(rigs).toHaveLength(residentSpecies.length);
    for(const rig of rigs){expect(rig.origamiWear).toBeUndefined();expect(Object.hasOwn(rig.mesh.geometry.userData,'origamiWear')).toBe(false);}
    const {species}=layer.sharedSurfaceStatus();
-   expect(species).toHaveLength(56);
+   expect(species.map(surface=>surface.species)).toEqual(residentSpecies);
    for(const surface of species){
     expect(surface).toMatchObject({pipeline:'shared-paint',sourceRibbons:false});
     expect(surface.faces).toBeGreaterThan(0);expect(surface.strokeEdges).toBeGreaterThan(0);

@@ -10,6 +10,8 @@ import {ownActorPlaybackWorld435} from '../src/render/ActorPlayback435';
 import {AnimalSlaughterMarkerStyle,ANIMAL_DESIGNATION_ATLAS_URL,animalSlaughterMarker} from '../src/render/AnimalSlaughterMarker';
 import {AnimalModels} from '../src/render/models/AnimalModels';
 import {growPawnBuffers} from '../src/render/pawn-buffers';
+import {ANIMAL_SPECIES_IDS} from '../src/sim/animal-species';
+import {animalPresentationSpecies403} from '../src/render/wildlife-presentation-groups';
 
 function fixture(count=2){
  const world=createWorld(90,20,20);world.resources=[];world.jobs=[];
@@ -25,7 +27,7 @@ test('real hunt designation shares the slaughter batch and current interpolated 
   expect(designateHunt(world,{type:'hunt',animalId:animals[0]!.id,enabled:true}).ok).toBe(true);
   animals[1]!.domestic={since:0,care:'none',tameness:5,nextDecay:45000,slaughter:true};const before=structuredClone(world);
   layer.update(world,undefined,true);const marker=mesh(layer),body=layer.mesh.children.find(m=>m.name.startsWith('Wild hare '))as THREE.Mesh<THREE.InstancedBufferGeometry>;
-  expect(marker.visible).toBe(true);expect(marker.geometry.instanceCount).toBe(2);expect(layer.mesh.children.filter(m=>m.name.startsWith('Domestic slaughter'))).toHaveLength(53);
+  expect(marker.visible).toBe(true);expect(marker.geometry.instanceCount).toBe(2);expect(layer.mesh.children.filter(m=>m.name.startsWith('Domestic slaughter'))).toHaveLength(new Set(ANIMAL_SPECIES_IDS.map(animalPresentationSpecies403)).size);
   for(const name of ['aFrom','aTo','aTravel','aScale','aAnimal'])expect(marker.geometry.getAttribute(name)).toBe(body.geometry.getAttribute(name));
   const flags=marker.geometry.getAttribute('aSlaughter')as THREE.InstancedBufferAttribute;expect([flags.getX(0),flags.getX(1)]).toEqual([2,1]);const version=flags.version;
   for(let i=0;i<4;i++)layer.update(world,undefined,false);expect(flags.version).toBe(version);expect(world).toEqual(before);

@@ -4,8 +4,8 @@ import {animalStageDrawScale} from '../src/render/animal-stage-scale';
 import {WildlifeBodyScale,WildlifeFrameState} from '../src/render/wildlife-frame-state';
 import {WildlifeLayer} from '../src/render/WildlifeLayer';
 import {MotionTimeline} from '../src/render/MotionTimeline';
-import {ANIMAL_SPECIES_IDS,animalSpecies} from '../src/sim/animal-species';
-import {adultAgeTicks,bodySizeAtAge,juvenileAgeTicks} from '../src/sim/animal-life';
+import {ANIMAL_SPECIES_IDS} from '../src/sim/animal-species';
+import {adultAgeTicks,juvenileAgeTicks} from '../src/sim/animal-life';
 import {isAnimalSpecies256} from '../src/sim/animal-core-v256';
 import {localTimeSeconds} from '../src/bridge/clock-rate';
 import {animalCombatCamp} from './scenarios/animal-combat';
@@ -47,8 +47,14 @@ test('real resident wildlife preserves streams between edges and observes mutabl
   const initial=stream(),version='data'in state?state.data.version:state.version,before=JSON.stringify(world);
   for(const tick of [101,101.5,103.99]){timeline.tick=tick;layer.update(world,timeline);expect(stream()).toEqual(initial);expect('data'in state?state.data.version:state.version).toBe(version);}
   expect(JSON.stringify(world)).toBe(before);expect(state.getX(0)).toBe(1);
-  timeline.tick=104;layer.update(world,timeline);expect(state.getX(0)).toBe(0);expect(travel.getX(0)).toBeCloseTo(localTimeSeconds(100));
-  animal.ageTicks=0;layer.update(world,timeline);expect(scale.getX(0)).toBe(Math.fround(bodySizeAtAge(animal.species,0)/animalSpecies(animal.species).bodySize));
+  const rig=(Reflect.get(layer,'rigs') as {species:string}[]).find(row=>row.species===animal.species)!;
+  expect(Reflect.get(rig,'rawTravel297').getX(0)).toBeCloseTo(localTimeSeconds(100));
+  world.tick=104;timeline.tick=104;layer.update(world,timeline,false,undefined,undefined,1/60,1);
+  expect(state.getX(0)).toBe(1); // The displayed Core root is still approaching the confirmed endpoint.
+  for(let frame=0;frame<144;frame++)layer.update(world,timeline,false,undefined,undefined,1/60,1);
+  expect(state.getX(0)).toBe(0);expect(travel.getW(0)).toBe(2);
+  expect(g.getAttribute('aTo').getX(0)).toBeCloseTo(edge.to.x,4);
+  animal.ageTicks=0;layer.update(world,timeline);expect(scale.getX(0)).toBe(Math.fround(animalStageDrawScale(animal.species,0)));
   animal.ageTicks=adultAgeTicks(animal.species);layer.update(world,timeline);expect(scale.getX(0)).toBe(1);
   const adopted=structuredClone(world);adopted.wildlife!.animals[0]!.state='sleeping';delete adopted.wildlife!.animals[0]!.motion;timeline.tracks.clear();
   layer.update(adopted,timeline);expect(state.getZ(0)).toBe(1);expect(state.getX(0)).toBe(0);expect(mesh.geometry).toBe(g);

@@ -1,5 +1,4 @@
-import {readFileSync} from 'node:fs';
-import {createHash} from 'node:crypto';
+import {readPinnedEclaircies} from './helpers/pinned-eclaircies-wildlife';
 import {expect,test} from 'vitest';
 import * as THREE from 'three/webgpu';
 import {WildlifeLayer} from '../src/render/WildlifeLayer';
@@ -19,9 +18,7 @@ function clinical(kind:'dead'|'downed'):{world:World;animal:WildAnimal}{
   const {world,animalId}=animalRescueCamp(),animal=world.wildlife!.animals.find(a=>a.id===animalId)!;
   expect(animal.state).toBe('downed');expect(animal.health?.death).toBeUndefined();return {world,animal};
  }
- const bytes=readFileSync('public/test-saves/v419/les-eclaircies.json');
- expect(createHash('sha256').update(bytes).digest('hex')).toBe('49e5d50abfac5a2ac0e609378877bb645da3e4559286cff706a33dc00f0df19f');
- const world=deserializeWorld(bytes.toString('utf8')),animal=world.wildlife!.animals.find(a=>a.species==='hare'&&a.state!=='dead')!;
+ const world=readPinnedEclaircies(),animal=world.wildlife!.animals.find(a=>a.species==='hare'&&a.state!=='dead')!;
  if(!animal)throw Error('Pinned public scene has no original living hare');
  // Actual projectile injury/death transaction commits medical state and RNG.
  // It keeps any captured falling edge through the existing health producer.
@@ -51,4 +48,4 @@ test.each(['dead','downed'] as const)('a real clinical %s animal keeps falling/r
   expect(serializeWorld(world)===raw,'Every actual clinical Whole byte remains unchanged by rendering').toBe(true);
   expect(serializeWorld(deserializeWorld(raw))===raw).toBe(true);
  }finally{layer.dispose();}
-},120000);
+},240_000); // Includes strict validation at every schema of the pinned save.
