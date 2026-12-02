@@ -51,6 +51,9 @@ const taskMs = (): number => {
 interface Row { n: number; at: number; type: string; kind?: string; tick?: number; core?: number; bytes: number; sha: string; wireBytes?:number; transferredBytes?:number }
 const rows: Row[] = [], replies = new Map<number, any>();
 const actorFrames: unknown[] = [];
+const confirmedWorlds: {epoch:number;revision:number;sha:string}[] = [];
+const audioEvents:unknown[]=[];
+let statePhases=0,allocatorEdits=0;
 let verifyAdopt:undefined|((message:any)=>any),adoptedFulls=0,adoptedPhases=0;
 let lastTick = -1, firstTick = -1;
 const sha = (buffer: Uint8Array | string) => createHash('sha256').update(buffer).digest('hex');
@@ -90,6 +93,29 @@ const heldPaths = new Map<number, readonly unknown[]>();
 const heldActorLists = new Map<string, any[]>();
 const expandFullRetained=createFullRetainedCanonicalExpander379();
 const expandFilth=createFilthCanonicalExpander();
+// Rebuild the literal allocator independently of the product phase reader.
+// Message and World hashes can then compare a combined phase with the old Full.
+let sectionWorld:{epoch:number;revision:number;core:number;nextId:number}|undefined;
+function expandSectionPhase(message:any):any {
+  if(message?.type==='resident-publication'&&message.publication?.type==='campaign-only'){sectionWorld=undefined;return message;}
+  if(message?.type!=='resident-section-phase'&&message?.type!=='resident-publication'||message.publication?.type!=='snapshot')return message;
+  const {publication}=message,{world}=publication,core=world.tick*10+(world.phaseCore297??0);
+  let nextId=world.nextId;
+  if(message.type==='resident-section-phase'){
+    const phase=message.phase;
+    if(!sectionWorld||world.nextId!==0||publication.kind!=='delta'||publication.speed!==6||phase.epoch!==sectionWorld.epoch
+       ||phase.epoch!==publication.epoch||phase.baseRevision!==sectionWorld.revision||phase.baseRevision!==publication.baseRevision
+       ||phase.revision!==sectionWorld.revision+1||phase.revision!==publication.revision||phase.fromCore!==sectionWorld.core||phase.toCore!==core||core<sectionWorld.core)throw Error('Broken resident section phase predecessor');
+    const written=Object.hasOwn(phase,'allocator');
+    nextId=written?phase.allocator:sectionWorld.nextId;
+    if(!Number.isSafeInteger(nextId)||nextId<sectionWorld.nextId||written&&nextId===sectionWorld.nextId)throw Error('Broken resident allocator delta');
+    statePhases++;if(written)allocatorEdits++;
+    const {phase:_phase,...envelope}=message;
+    message={...envelope,type:'resident-publication',publication:{...publication,world:{...world,nextId}}};
+  }
+  sectionWorld={epoch:publication.epoch,revision:publication.revision,core,nextId};
+  return message;
+}
 // Private resource columns are expanded directly from the wire format here.
 // This deliberately imports neither the product row decoder nor its ownership
 // facts: the preceding C9 message hashes remain the literal-value oracle.
@@ -253,6 +279,7 @@ function expandPiles(message: any): any {
 const scope: any = {
   onmessage: null,
   postMessage(message: any,transfer?:ArrayBuffer[]) {
+    if(message?.type==='fault')throw Error('Publication replay stopped: '+message.reason);
     if (message?.type === 'reply') replies.set(message.id, message);
     // BENCH=1: a fixed-workload timing bench. Each message pays the structured
     // clone a browser pays at postMessage; nothing is hashed or expanded.
@@ -271,6 +298,12 @@ const scope: any = {
     if(transfer?.length)message=structuredClone(message,{transfer});
     const adopted=verifyAdopt?.(message);
     message=expandCorePhaseWire379(message);
+    message=expandSectionPhase(message);
+    if(process.env.VERIFY_ADOPTION){
+      const cues=message.audioCues??message.publication?.audioCues;
+      if(cues)audioEvents.push(...structuredClone(cues));
+      if(adopted){const p=message.publication;confirmedWorlds.push({epoch:p.epoch,revision:p.revision,sha:canonical(adopted).sha});}
+    }
     // RAW=1 records the literal phase envelopes (without expanding frontier
     // path patches or other prior-version columns). Graph transport itself is
     // always reconstructed so its raw logical content remains comparable.
@@ -310,7 +343,7 @@ if(process.env.VERIFY_ADOPTION){
   const reader=new ResidentVegetationAssembler(),owner=new CorePhaseFrameOwner297();
   verifyAdopt=raw=>{
     if(raw?.type==='actor-frontier-297'||raw?.type==='actor-phase-297'){const captured=Object.hasOwn(raw,'phaseWire379')?captureNativeMessageForDeferred297(raw):structuredClone(raw);owner.commit(owner.prepare(captured));adoptedPhases++;return;}
-    if(raw?.type!=='resident-publication')return;
+    if(raw?.type!=='resident-publication'&&raw?.type!=='resident-section-phase')return;
     const packet=readResidentWorkerMessage(structuredClone(raw));
     if(packet.type==='campaign-only'){const result=reader.adoptCampaignOnly(packet);if(result.status!=='applied')throw Error('Campaign reader: '+JSON.stringify(result));owner.clear();return;}
     if(packet.type!=='snapshot')throw Error('Expected resident snapshot');
@@ -359,9 +392,10 @@ if (process.env.BENCH) {
 }
 const saved = await request({ type: 'save' });
 const kinds = new Map<string, number>(); for (const row of rows) { const k = row.type + (row.kind ? ':' + row.kind : ''); kinds.set(k, (kinds.get(k) ?? 0) + 1); }
-const out = { save: savePath, profile, macroTicks: lastTick - firstTick, messages: rows.length, kinds: Object.fromEntries(kinds), totalBytes: rows.reduce((s, r) => s + r.bytes, 0), allSha: sha(rows.map(r => r.sha).join('\n')), saveSha: sha(String(saved.data)), rows };
+const worldProof=process.env.VERIFY_ADOPTION?{confirmedWorlds,confirmedSha:canonical(confirmedWorlds).sha,audioCount:audioEvents.length,audioSha:canonical(audioEvents).sha}:{};
+const out = { save: savePath, profile, macroTicks: lastTick - firstTick, messages: rows.length, kinds: Object.fromEntries(kinds), totalBytes: rows.reduce((s, r) => s + r.bytes, 0), allSha: sha(rows.map(r => r.sha).join('\n')), saveSha: sha(String(saved.data)), statePhases,allocatorEdits,...worldProof,rows };
 writeFileSync(outPath, JSON.stringify(out));
 if(process.env.ACTOR_FRAMES)writeFileSync(process.env.ACTOR_FRAMES,serialize(actorFrames));
 if(process.env.VERIFY_ADOPTION)console.error(JSON.stringify({adoptedFulls,adoptedPhases}));
-console.log(JSON.stringify({ ...out, rows: undefined }));
+console.log(JSON.stringify({ ...out, rows: undefined, confirmedWorlds:undefined }));
 process.exit(0);

@@ -1,0 +1,86 @@
+import {expect,test} from 'vitest';
+import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots';
+import {ResidentSectionPhaseEncoder} from '../src/bridge/resident-section-phase';
+import {ResidentAuxiliaryEncoder} from '../src/bridge/resident-auxiliary-sections';
+import {ResidentMotionRecorder} from '../src/bridge/resident-motion';
+import {ResidentVegetationAssembler} from '../src/bridge/resident-vegetation-assembler';
+import {readResidentWorkerMessage,residentPublication,residentSectionPhase,type ResidentAuxiliaryEnvelope,type ResidentSectionPhaseEnvelope} from '../src/bridge/resident-protocol';
+import {WorkerNaturalAppearance} from '../src/bridge/worker-natural-appearance';
+import {applyCommand} from '../src/sim/index';
+import {withJournalTerrainReadScope} from '../src/sim/terrain-read-scope';
+import {fixture} from './resident-presentation-fixtures-v427';
+
+function harness(){
+ const world=fixture(),sourceOwner={},snapshots=new SnapshotEncoder({structureDelta:true}),sections=new ResidentSectionPhaseEncoder();
+ const auxiliary=new ResidentAuxiliaryEncoder(true,true,false,sourceOwner),natural=new WorkerNaturalAppearance(),resident=new ResidentVegetationAssembler(),literal=new SnapshotDecoder(),motion=new ResidentMotionRecorder();
+ const capture=(calm=false)=>{
+  motion.capture(world);
+  const packet={...snapshots.encode(world,0,6),motion:motion.snapshot()},appearance=natural.capture(world,packet);
+  const staged=sections.prepare(packet,calm),encoded=withJournalTerrainReadScope(sourceOwner,()=>auxiliary.capture(packet,world));
+  const base=residentPublication(encoded.publication,appearance,encoded.auxiliary);
+  const wire=structuredClone(staged.phase?residentSectionPhase(base,staged.phase):base);
+  staged.commit();return {wire,packet:structuredClone(packet)};
+ };
+ const decode=(wire:ResidentAuxiliaryEnvelope|ResidentSectionPhaseEnvelope)=>{
+  const packet=readResidentWorkerMessage(wire);
+  if(packet.type!=='snapshot')throw Error('Missing resident snapshot');
+  return packet;
+ };
+ const adopt=(wire:ResidentAuxiliaryEnvelope|ResidentSectionPhaseEnvelope,accept?:()=>boolean)=>resident.adopt(decode(wire),accept);
+ const expectSame=(entry:ReturnType<typeof capture>)=>{
+  const packet=decode(structuredClone(entry.wire)),expected=literal.adopt(entry.packet),actual=resident.adopt(packet);
+  expect(actual.status).toBe('applied');expect(expected.status).toBe('applied');
+  if(actual.status!=='applied'||expected.status!=='applied')throw Error('Missing accepted Worlds');
+  expect(actual.world).toStrictEqual(expected.world);expect(Object.keys(actual.world)).toEqual(Object.keys(expected.world));
+  expect(resident.readMotion(packet)).toStrictEqual(entry.packet.motion);
+  return actual.world;
+ };
+ return {world,capture,adopt,decode,expectSame,resident};
+}
+
+test('one state phase adopts allocated jobs and another resident section with the same predecessor',()=>{
+ const h=harness(),before=h.expectSame(h.capture());
+ const world=h.world,x=6,z=7;world.tiles[z*world.width+x]={terrain:'soil'};
+ expect(applyCommand(world,{type:'designate',kind:'wall',material:'wood',x,z}).ok).toBe(true);
+ world.pawns[0]!.hunger-=.025;
+ const next=h.capture(true);
+ expect(next.wire.type).toBe('resident-section-phase');
+ if(next.wire.type!=='resident-section-phase')throw Error('Missing phase');
+ expect(next.wire.publication.world.nextId).toBe(0);
+ expect(next.wire.phase.allocator).toBe(world.nextId);
+ expect(next.wire.auxiliary.retained379?.jobs).toMatchObject({mode:'rows',upserted:[expect.objectContaining({id:world.nextId-1})]});
+ expect(next.wire.phase.revision).toBe(next.wire.auxiliary.revision);
+ expect(next.wire.phase.baseRevision).toBe(next.wire.auxiliary.baseRevision);
+ const missingAllocation=structuredClone(next.wire);
+ Reflect.deleteProperty(missingAllocation.phase,'allocator');
+ expect(h.adopt(missingAllocation).status).toBe('resync');
+ expect(h.expectSame(next).jobs.at(-1)?.id).toBe(world.nextId-1);
+ expect(before.nextId).toBeLessThan(world.nextId);
+ const unchanged=h.capture(true);
+ expect(unchanged.wire.type==='resident-section-phase'&&Object.hasOwn(unchanged.wire.phase,'allocator')).toBe(false);
+ h.expectSame(unchanged);
+});
+
+test('a bad family or a late refusal never advances the common predecessor; retry stays exact',()=>{
+ const h=harness();h.expectSame(h.capture());
+ h.world.pawns[0]!.rest-=.01;
+ const next=h.capture(true);
+ if(next.wire.type!=='resident-section-phase')throw Error('Missing phase');
+ const malformed=(edit:(wire:ResidentSectionPhaseEnvelope)=>void)=>{
+  const wire=structuredClone(next.wire) as ResidentSectionPhaseEnvelope;edit(wire);
+  expect(h.adopt(wire).status).toBe('resync');
+ };
+ malformed(w=>Object.assign(w.phase,{baseRevision:-1}));
+ malformed(w=>Object.assign(w.phase,{allocator:h.world.nextId-1}));
+ malformed(w=>Object.assign(w.auxiliary,{baseRevision:-1}));
+ malformed(w=>Object.assign(w.natural,{revision:-1}));
+ let reads=0;
+ malformed(w=>Object.defineProperty(w.publication.world,'nextId',{enumerable:true,get(){reads++;return 0;}}));
+ expect(reads).toBe(0);
+ const refused=h.decode(structuredClone(next.wire));
+ expect(h.resident.adopt(refused,()=>false).status).toBe('resync');
+ expect(()=>h.resident.readMotion(refused)).toThrow('before successful admission');
+ h.expectSame(next);
+ expect(h.adopt(structuredClone(next.wire)).status).toBe('stale');
+ h.expectSame(h.capture(true));
+});

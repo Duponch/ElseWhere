@@ -26,7 +26,7 @@ import {isOwnedResidentFilthCopyInternal,isOwnedResidentFilthItemListInternal} f
 import {createFirefoamLaneValidatorsInternal290} from '../sim/firefoam-save-290';
 import {ResidentVegetationAssembler} from './resident-vegetation-assembler';
 import {createNativeResidentOwnerChannel379} from './resident-owner-records-379';
-import {readResidentWorkerMessage} from './resident-protocol';
+import {isResidentEnvelopeType,readResidentSectionPhase,readResidentWorkerMessage} from './resident-protocol';
 import {planetTileCount} from '../sim/planet-geography-256';
 import type {NativeSnapshotDispatch379} from './native-snapshot-dispatch-379';
 import {prepareNativeAuxLeaseReader379} from './native-aux-lease-reader-379';
@@ -164,6 +164,7 @@ function createNativeLane379(privateStream:boolean):PrivateNativeCloneResidentLa
   }
   protected override preparedPublication(original:Packet,prepared:Packet):void {
    if(!scope||scope.frame!==frame||scope.frame.original!==original)return;
+   if(readResidentSectionPhase(original)!==undefined)preflightFull297(prepared);
    scope.prepared=prepared;
   }
   protected override firefoamTransport(value:unknown,version:unknown):boolean {
@@ -182,7 +183,7 @@ function createNativeLane379(privateStream:boolean):PrivateNativeCloneResidentLa
    const held=frame,eligible=!closed&&!!held&&!held.consumed&&packet===held.original;
    if(eligible){held.consumed=true;scope={frame:held,prepared:undefined};}
    try{
-    if(eligible)preflightFull297(packet);
+    if(eligible&&readResidentSectionPhase(packet)===undefined)preflightFull297(packet);
     let physicalFull:PreparedCoreFull297|undefined;
     const result=super.adopt(packet,view=>{
      if(acceptExtra&&!acceptExtra(view))return false;
@@ -274,7 +275,7 @@ function createNativeLane379(privateStream:boolean):PrivateNativeCloneResidentLa
       deferredSet(deferred,event,{eventRaw:native.value,captured,arrivalAt,receipt:undefined,phaseReceipt297,taken:false,used:false});return;
      }
      const envelope=captured as {type?:unknown;publication?:Packet};
-     const packet=envelope.type==='resident-publication'&&envelope.publication?.type==='snapshot'?envelope.publication:undefined;
+     const packet=isResidentEnvelopeType(envelope.type)&&envelope.publication?.type==='snapshot'?envelope.publication:undefined;
      // The captured packet is a private own-data envelope. Its shared World
      // body is marked exactly once below through the original native packet.
      if(packet)ordinary.add(packet);
@@ -283,7 +284,7 @@ function createNativeLane379(privateStream:boolean):PrivateNativeCloneResidentLa
     }catch{/* No deferred authority: the ordinary strict immediate reader owns malformed inputs. */}
     try{
      const raw=native.value as Record<string,unknown>|null;
-     if(!raw||typeof raw!=='object'||raw.type!=='resident-publication')return;
+     if(!raw||typeof raw!=='object'||!isResidentEnvelopeType(raw.type))return;
      const packet=raw.publication as Packet;
      if(!packet||typeof packet!=='object'||packet.type!=='snapshot'||!packet.world||typeof packet.world!=='object')return;
      mark(packet);

@@ -74,7 +74,7 @@ import { AudioCueRecorder } from './audio-cues';
 /** Both fixed entrypoints execute this identical authoritative engine. The
  * closed entry supplies its concrete transport encoder; public default stays
  * complete. Request ordering, clocks, ACK and SAVE never select that boundary. */
-export function startSimulationWorker(scope:DedicatedWorkerGlobalScope,send:(message:(Response&ShipOwnerReplyMetadata298)|ShipRuntimeResponse298)=>void,snapshots:SnapshotEncoder<true>=new SnapshotEncoder({structureDelta:true,minimumStructures:1000}),publishLocal?:(world:World,publication:SnapshotMessage<true>,originalPacket:SnapshotMessage<true>)=>void,createMotionRecorder:()=>MotionRecorder=()=>new MotionRecorder(),publishPhaseLocal?:(world:World,phase:CorePhaseEnvelope297)=>void,exclusiveTerrainOwner?:object,createPhasePublisher:()=>CorePhasePublisher297=()=>new CorePhasePublisher297()):void {
+export function startSimulationWorker(scope:DedicatedWorkerGlobalScope,send:(message:(Response&ShipOwnerReplyMetadata298)|ShipRuntimeResponse298)=>void,snapshots:SnapshotEncoder<true>=new SnapshotEncoder({structureDelta:true,minimumStructures:1000}),publishLocal?:(world:World,publication:SnapshotMessage<true>,originalPacket:SnapshotMessage<true>,calm:boolean)=>void,createMotionRecorder:()=>MotionRecorder=()=>new MotionRecorder(),publishPhaseLocal?:(world:World,phase:CorePhaseEnvelope297)=>void,exclusiveTerrainOwner?:object,createPhasePublisher:()=>CorePhasePublisher297=()=>new CorePhasePublisher297()):void {
 let world: CampaignState | undefined;
 // Only fixed Worker entrypoints provide this owner. Mutable test/public
 // runtimes retain the complete scope-entry reference checks.
@@ -220,7 +220,7 @@ function visibleOwner297():World|undefined {
 }
 const audioCues=new AudioCueRecorder();
 // Tick publications use this only after the presentation observers captured that tick.
-const publishCapturedTick = (checkpoint = false) => {
+const publishCapturedTick = (checkpoint = false,calm=false) => {
   let published: { epoch: number; revision: number } | undefined;
   if (world) {
     const publicationStarted=performance.now();
@@ -234,7 +234,7 @@ const publishCapturedTick = (checkpoint = false) => {
     const publication={...packet,urgentThreats:urgentThreats.snapshot(),motion:recordedMotion,...physicalFull297?{corePhase297:physicalFull297.metadata}:{},...cues.length?{audioCues:cues}:{}};
     // The fixed resident entry observes this exact confirmed World synchronously.
     // Commands, ACK, public snapshots and SAVE retain their existing path.
-    if(publishLocal)publishLocal(visible,publication,packet);else send(publication);
+    if(publishLocal)publishLocal(visible,publication,packet,calm);else send(publication);
     if(physicalFull297)phasePublisher297.commitFull(physicalFull297,performance.now());
     audioCues.commitPublication297(audioPublication297);
     published = { epoch: packet.epoch, revision: packet.revision };
@@ -652,12 +652,12 @@ function physicalVisibleWorld297():World|undefined {
  if(presentationScope297&&physicalMemo297?.owner===world)return physicalMemo297.value;
  const value=physicalVisibleCoreMap297(world as World);if(presentationScope297)physicalMemo297={owner:world,value};return value;
 }
-function publishActualFull297():void {
+function publishActualFull297(calm=false):void {
  // Observers were already captured at the actual Core boundary. Calling
  // publish() here would scan Audio again even for silent terrain changes.
  const previous=observedWorld,current=visibleWorld();
  if(current&&current!==previous){presentationChanges.capture(current);motion.capture(current);ownedTerrain(()=>audioCues.capture(current));}
- publishCapturedTick();
+ publishCapturedTick(false,calm);
 }
 function publishDuePhysical297(force=false,batchTail=false):void {
  if(!world)return;const visible=physicalVisibleWorld297();if(!visible)return;
@@ -681,7 +681,7 @@ function publishDuePhysical297(force=false,batchTail=false):void {
   const interval=calmFullIntervalMs(now);
   const tail=batchTail&&(!phasePublisher297.frontierMode297||now-lastFullPublishedAt>=interval);
   const stale=phasePublisher297.frontierMode297&&now-lastFullPublishedAt>=Math.max(CALM_FULL_MAX_AGE_MS,interval);
-  if(force||!quiet||tail||stale||!phasePublisher297.frontierMode297&&phasePublisher297.quietBudgetExpired(now)){publishActualFull297();return;}
+  if(force||!quiet||tail||stale||!phasePublisher297.frontierMode297&&phasePublisher297.quietBudgetExpired(now)){publishActualFull297(quiet&&!force&&phasePublisher297.frontierMode297);return;}
   if(!phasePublisher297.frontierMode297)return;
  }
  if(!phasePublisher297.canPublishActors297)return;

@@ -174,7 +174,7 @@ export class ResidentAuxiliaryFrameOwner {
  readMotion(packet:SnapshotMessage<true>){return this.motion.read(packet);}
  commitLiteralMotion(packet:SnapshotMessage<true>):void {this.motion.commitLiteral(packet);}
  clear():void {this.current=undefined;this.filth.clear();this.motion.clear();this.actors.clear();this.resources.clear();this.structures.clear();this.retained.clear();}
- prepare(packet:SnapshotMessage<true>,raw:unknown,privateLease379?:unknown):PreparedResidentAuxiliary|'stale'|undefined {
+ prepare(packet:SnapshotMessage<true>,raw:unknown,privateLease379?:unknown,original=packet):PreparedResidentAuxiliary|'stale'|undefined {
   if(!dataRecord(packet)||!dataRecord(packet.world)||!integer(packet.epoch,1)||!integer(packet.revision,1)||!integer(packet.world.tick))return;
   const old=this.current,checkpoint=packet.kind==='checkpoint';
   if(old&&(packet.epoch<old.epoch||packet.epoch===old.epoch&&packet.revision<=old.revision))return 'stale';
@@ -183,7 +183,7 @@ export class ResidentAuxiliaryFrameOwner {
    ||Object.keys(raw.sections).some(key=>!(RESIDENT_AUXILIARY_KEYS as readonly string[]).includes(key))
    ||checkpoint&&Object.keys(raw.sections).length!==RESIDENT_AUXILIARY_KEYS.length
    ||!checkpoint&&(!old||old.epoch!==packet.epoch||packet.baseRevision!==old.revision||raw.baseRevision!==old.revision||packet.revision!==old.revision+1||packet.world.tick<old.tick))return;
-  const original=packet;let motion:PreparedResidentMotion|undefined;
+  let motion:PreparedResidentMotion|undefined;
   let actors:PreparedResidentAuxiliary['actors'];
   if(own(raw,'actors')){actors=this.actors.prepare(packet,raw.actors);if(!actors)return;packet=actors.packet;}
   else if((packet.world as unknown as Record<string,unknown>).pawns===0||(packet.world.wildlife as unknown as Record<string,unknown>|undefined)?.animals===0)return;

@@ -1,4 +1,5 @@
 import {decodeOwnedCorePhaseWire379} from './core-phase-wire-379';
+import {isResidentEnvelopeType} from './resident-protocol';
 /** Representation capture only, never an admission or native-source capability.
  * Called by the fixed lane inside its first trusted MessageEvent listener. */
 const ownKeys=Reflect.ownKeys,descriptor=Object.getOwnPropertyDescriptor,proto=Object.getPrototypeOf;
@@ -31,10 +32,14 @@ function controls(value:Data):Data {
  for(const key of ['checkpoint','progress','urgentThreats','audioCues','motion','corePhase297'])if(descriptor(copy,key))copy[key]=owned(copy[key],new Set());
  return freeze(copy);
 }
+function captureResidentEnvelope(copy:Data):void {
+ copy.publication=controls(copy.publication as Data);
+ if(copy.type==='resident-section-phase'&&descriptor(copy,'phase'))copy.phase=owned(copy.phase,new Set());
+}
 export function captureNativeMessageForDeferred(value:unknown):unknown {
  const copy=outer(value);
  if(copy.type==='actor-phase-297'||copy.type==='actor-frontier-297')return owned(copy,new Set());
- if(copy.type==='resident-publication')copy.publication=controls(copy.publication as Data);
+ if(isResidentEnvelopeType(copy.type))captureResidentEnvelope(copy);
  else return controls(copy);
  return freeze(copy);
 }
@@ -95,7 +100,7 @@ export function captureNativeMessageForDeferred297(value:unknown):unknown {
   const captured=ownedCore297(copy,new Set297<object>(),{left:1048576}) as object;
   weakAdd297.call(capturedCoreRoots297,captured);return captured;
  }
- if(copy.type==='resident-publication')copy.publication=controls(copy.publication as Data);
+ if(isResidentEnvelopeType(copy.type))captureResidentEnvelope(copy);
  else return controls(copy);
  return freeze(copy);
 }

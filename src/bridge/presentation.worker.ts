@@ -5,7 +5,8 @@ import {SourceMotionPhasePublisher297} from './source-motion-phase-publisher-297
 import {encodeCorePhaseWire379} from './core-phase-wire-379';
 /// <reference lib="webworker" />
 import {startSimulationWorker} from './simulation-runtime';
-import {residentPublication} from './resident-protocol';
+import {residentPublication,residentSectionPhase} from './resident-protocol';
+import {ResidentSectionPhaseEncoder} from './resident-section-phase';
 import {TerrainJournalSnapshotEncoder} from './terrain-journal-encoder';
 import {ResidentAuxiliaryEncoder} from './resident-auxiliary-sections';
 import {withJournalTerrainReadScope} from '../sim/terrain-read-scope';
@@ -137,14 +138,17 @@ const postOutput379=(message:unknown,transfer?:Transferable[]):void=>{
 const publicationSourceOwner={};
 const snapshots=new FixedPresentationEncoder(publicationSourceOwner);
 const auxiliary=new ResidentAuxiliaryEncoder(true,true,true,publicationSourceOwner);
+const sections=new ResidentSectionPhaseEncoder();
 startSimulationWorker(scope,message=>{
- if(message.type==='campaign-only'){snapshots.clearNatural();auxiliary.clear();}
+ if(message.type==='campaign-only'){snapshots.clearNatural();auxiliary.clear();sections.clear();}
  postOutput379(residentPublication(message));
-},snapshots,(world,publication,originalPacket)=>{
+},snapshots,(world,publication,originalPacket,calm)=>{
  // Natural observes the complete confirmed value before auxiliary capture
  // replaces both retained sections and ordered filth with private wire data.
  const appearance=snapshots.takeNatural(originalPacket),resident=withJournalTerrainReadScope(publicationSourceOwner,()=>auxiliary.capture(publication,world));
- postOutput379(residentPublication(resident.publication,appearance,resident.auxiliary));
+ const draft=sections.prepare(publication,calm),envelope=residentPublication(resident.publication,appearance,resident.auxiliary);
+ postOutput379(draft.phase?residentSectionPhase(envelope,draft.phase):envelope);
+ draft.commit();
 },()=>new ResidentMotionRecorder(true),(_world,phase)=>{
  const packed=encodeCorePhaseWire379(phase);
  if(packed)postOutput379(packed.message,packed.transfer);else postOutput379(phase);

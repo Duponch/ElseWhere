@@ -1,3 +1,5 @@
+import {isResidentEnvelopeType} from './resident-protocol';
+
 /** Representation fact, NOT admission authority. The fixed browser Worker
  * listener observes genuine structured clones before application dispatch;
  * their ordinary record identities can never become Proxies subsequently.
@@ -109,7 +111,7 @@ export function observeNativeResidentOwners379(source:Worker|MessagePort):()=>vo
   const raw=read?.(event,source);if(!raw||typeof raw!=='object')return;
   try{
    const type=Object.getOwnPropertyDescriptor(raw,'type'),packet=Object.getOwnPropertyDescriptor(raw,'publication');
-   if(type?.value!=='resident-publication'||!packet||!Object.hasOwn(packet,'value')||!packet.value||typeof packet.value!=='object')return;
+   if(!isResidentEnvelopeType(type?.value)||!packet||!Object.hasOwn(packet,'value')||!packet.value||typeof packet.value!=='object')return;
    const kind=Object.getOwnPropertyDescriptor(packet.value,'type')?.value;
    if(kind==='snapshot'||kind==='campaign-only')enroll(raw);
   }catch{/* Representation optimization only: strict admission remains. */}
@@ -179,7 +181,7 @@ export function createNativeResidentOwnerChannel379(){
   const raw=privateEventData?.(event,port);
   if(!raw||typeof raw!=='object')return;
   const type=ownDescriptor(raw,'type');
-  if(type?.value!=='resident-publication')return;
+  if(!isResidentEnvelopeType(type?.value))return;
   // Frame admission uses arrival before enrollment, including on a large Full.
   apply(arrivalsSet,arrival,[event,receiveTime()]);
   const packet=ownDescriptor(raw,'publication')?.value;
