@@ -1,5 +1,88 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Schéma 446 · `codex-perf18` · 3 décembre
+
+La mesure principale à ×6 additionne les temps d’adoption résidente et d’application graphique des ancrages complets et des phases de sections sans ancrage, puis divise la somme par la durée de la fenêtre. Elle exclut le rendu RAF et les phases de mouvement seules. Le débit est celui du front publié, en macro-tics par seconde. Chaque bras recharge le même témoin dans Chrome WebGPU en mode normal, avec le son et la musique coupés. La série ×6 utilise des fenêtres de 12 s dans l’ordre A/B, B/A puis A/B avec le compositeur standard. Les fenêtres à ×1 utilisent le compositeur sans limite de fréquence. Les traces restent sous `tmp/perf-20261202/perf18/`.
+
+### Référence avant perf16 et départ du lot
+
+| Colonie à ×6 | Fil d’affichage, ms/s `08c74431` → `d738d173` | Macro-tics/s `08c74431` → `d738d173` |
+|---|---|---|
+| Yes | 86,5 / 87,4 / 86,4 → 92,6 / 103,4 / 94,9 | 34,34 / 35,87 / 34,11 → 34,96 / 35,11 / 33,75 |
+| Les Forges | 100,4 / 104,1 / 89,5 → 92,2 / 90,3 / 93,5 | 30,14 / 24,14 / 30,54 → 31,90 / 33,97 / 30,80 |
+
+Sur Yes, les ancrages prennent 13,0–15,4 ms à l’adoption avant perf16 et 16,2–19,3 ms au départ du lot. Les phases coûtent 18,4–20,7 ms à l’adoption et 12,3–16,4 ms à l’application. Aux Forges, les ancrages appliqués tombent de 0,92–1,08 à 0,33–0,42 par seconde et les phases appliquées atteignent 0,50–0,67 par seconde. Leur adoption prend 50,5–55,8 ms et leur application 42,7–47,8 ms. Le temps par seconde augmente dans les trois paires de Yes et baisse dans deux paires sur trois aux Forges. Les 18 comparaisons de pixels aux mêmes angles et tics concordent. Données `reference-*`.
+
+### Compteurs végétaux et journal des ressources
+
+Le Worker envoyait déjà les compteurs d’âge, d’obscurité et de prochaine vérification en tuples numériques. La voie d’apparence suit ses propres écritures et les échéances qui peuvent changer le dessin. Le World confirmé conserve chaque compteur. Aux Forges, on relève environ 3 000 à 3 200 écritures de vie par phase en moyenne selon la fenêtre.
+
+L’essai spécialisé par forme d’objet rend l’admission des ressources d’une phase plus chère aux Forges dans deux paires sur trois, avec **16,28 / 18,63 / 21,74 → 23,53 / 22,27 / 21,55 ms**. Le temps par seconde y monte de **92,8 / 95,6 / 101,2 à 95,7 / 100,4 / 106,2 ms/s**, et le débit passe de **31,37 / 31,05 / 30,47 à 31,06 / 30,39 / 30,27 macro-tics/s**. Cette reconstruction par forme a été retirée. Données `plant-*`.
+
+Le premier journal compact ne couvrait que les deltas sans ajout ni retrait. Il n’a capté aucune écriture aux Forges dans la première paire, malgré environ 20 000 écritures de vie pendant les phases de la fenêtre. Une fois les changements d’effectif pris en charge, les 76 189 écritures du journal complet étaient encore toutes converties en objets. L’index graphique des ressources et le lecteur du mildiou consultaient le journal complet pour vérifier la révision, puis travaillaient sur le journal de base. Le catalogue des modèles d’arbres ouvrait aussi le journal complet pour vérifier la présence des espèces. Ces lecteurs reprennent le journal de base après vérification de la même chaîne de révisions. Le journal complet reste disponible aux lecteurs qui consomment les compteurs. Le lecteur d’apparence reprend également la liste des ID admis quand il joue deux révisions adjacentes. Données intermédiaires `resident-forges-m1.json`, `journal-forges-m1.json` et `base-reads-forges-m1.json`.
+
+### Qualification à ×6 face au main du départ
+
+| Trois paires de 12 s | Yes A → B | Les Forges A → B |
+|---|---|---|
+| Fil d’affichage, ms/s | 97,7 / 94,1 / 97,8 → 94,1 / 98,4 / 90,2 | 99,1 / 101,4 / 97,1 → 96,9 / 89,9 / 92,4 |
+| Macro-tics publiés/s | 34,95 / 35,49 / 35,31 → 34,93 / 35,28 / 35,33 | 31,12 / 30,95 / 31,45 → 30,98 / 31,31 / 31,08 |
+| Ancrages appliqués/s | 2,41–2,50 → 2,50–2,58 | 0,41–0,42 → 0,42 |
+| Adoption / application d’un ancrage, ms | 17,1–18,5 / 13,5–14,5 → 15,8–18,0 / 13,4–14,1 | 44,5–48,3 / 45,7–46,2 → 45,3–50,4 / 43,7–46,6 |
+| Phases appliquées/s | 0,50–0,58 → 0,50–0,58 | 0,58–0,66 → 0,58 |
+| Adoption / application d’une phase, ms | 17,9–21,5 / 11,8–14,2 → 17,6–19,4 / 12,1–12,6 | 51,4–56,6 / 45,9–47,0 → 48,2–52,3 / 41,0–50,3 |
+
+Aux Forges, 73 619, 74 736 et 76 804 écritures restent en colonnes pendant les trois fenêtres candidates. L’admission des ressources d’une phase prend **20,96 / 18,06 / 17,13 → 14,56 / 15,84 / 17,41 ms**. Le poste graphique correspondant prend **9,10 / 7,00 / 8,19 → 10,94 / 8,29 / 6,31 ms** et varie dans les deux sens. Le coût total baisse de 2,2 à 11,5 ms/s aux Forges dans les trois paires, avec un écart de débit de −0,37 à +0,36 macro-tic/s. Sur Yes, le coût baisse dans deux paires et augmente de 4,3 ms/s dans la troisième. Le meilleur ancrage reste à 15,8 ms. Les 18 comparaisons de pixels à état et angle identiques concordent. Données `final-resident-*`.
+
+Aux Forges, l’adoption et l’application d’une phase totalisent encore 90–99 ms, pour 90–94 ms par ancrage. La série avec `08c74431`, menée au départ du lot, reste la référence pour la décision de cadence. Le candidat coûte 90–98 ms/s sur Yes dans sa session, contre 86–87 ms/s pour le témoin d’avant perf16 dans la première série. Les économies sont établies face au main actuel aux Forges. Je recommande de reprendre la cadence antérieure, avec les lecteurs de ressources optimisés, si la priorité est de réduire le travail d’affichage sur les deux colonies.
+
+### Ancrages de Yes à ×6
+
+La capture du prédécesseur détachait et scellait encore les lettres à chaque ancrage. Elles reprennent désormais la même révision que l’historique, avec les seules lignes modifiées dans la pile, l’archive et les épingles. Les tâches ordinaires réutilisent le tableau et les réserves déjà copiés, contrôlés et scellés par leur propriétaire. Les formes imbriquées continuent par la copie intégrale.
+
+Avec les lecteurs de ressources fixés dans les deux bras, la capture du prédécesseur passe de **2,93 / 2,85 / 3,08 à 1,95 / 1,93 / 2,02 ms**. L’adoption totale d’un ancrage passe de **16,75 / 16,76 / 19,60 à 16,56 / 15,58 / 17,81 ms**. Le temps par seconde descend de **99,90 / 98,98 / 106,91 à 96,77 / 92,73 / 94,95 ms/s**. Le débit donne **35,26 / 35,69 / 34,91 → 35,49 / 35,36 / 35,35 macro-tics/s**. Les neuf comparaisons de pixels concordent. Les ancrages restent au-dessus de la cible d’environ 14,3 ms. Données `anchor-check-*`.
+
+Le rejeu strict sur le candidat avec colonnes et lettres compare 45 mondes et 554 messages sur Yes, 39 mondes et 743 messages aux Forges. Les sauvegardes finales sont identiques octet pour octet. Les 105 et 577 événements audio sont identiques dans leur ordre d’émission. Une fenêtre Chrome séparée aux Forges compare le décodeur natif au décodeur exhaustif sur 6 548 objets dans trois phases et un ancrage. Les quatre admissions réussissent. Les groupes ciblés comptent 219 tests verts, dont les transactions de surface, les lecteurs natifs, le cycle de vie du rendu, la faune, les acteurs, les ressources et la saleté. Quatre échecs de scène se reproduisent file par file sur `d738d173`, trois dans `fixed-tree-world-admission.test.ts` et un dans `scene-resource-index-v228.test.ts`. Données `final-resident-*-compare.json`, `native-oracle-forges-b1.json`, `tests-final-resident-*.log` et `tests-baseline-scene-resource.log`.
+
+### Préparation native des dessins sur Yes à ×1
+
+Le profil du lot précédent place `_renderObjectDirect` à 62,5 % du temps inclusif de `renderScene` et `updateForRender` à 39,0 %. L’atlas de peinture de la végétation est déjà emprunté par le programme Source. Le propriétaire du matériau déclarait sa copie préparée et le masque, et l’atlas original déclenchait encore le refus de réutilisation. Déclarer cette texture permet à environ deux dessins de plus par image de reprendre leur préparation. Leurs entrées par objet restent actives et demandent encore environ 24 visites de nœuds par image.
+
+| Atlas seul, cinq paires de 30 s avec rechargement | Témoin → candidat |
+|---|---|
+| p95 RAF, ms | 6,5 / 6,2 / 6,2 / 5,9 / 6,7 → 7,0 / 6,5 / 5,6 / 5,4 / 5,8 |
+| CPU moyen de `renderScene`, ms/RAF | 2,42 / 2,38 / 2,40 / 2,32 / 2,42 → 2,53 / 2,52 / 2,29 / 2,26 / 2,37 |
+| Images/s | 264,6 / 266,1 / 267,6 / 271,7 / 263,6 → 247,9 / 251,1 / 278,0 / 281,5 / 269,2 |
+
+Les 15 comparaisons de pixels concordent. Les écarts changent de signe selon la paire. La marge de sécurité du masque a la même valeur pour tous les dessins d’un contexte de peinture. L’essai suivant la place dans le groupe partagé pour éviter qu’un réglage commun maintienne les entrées par objet actives. Données `draw-*`.
+
+| Atlas et marge partagée, cinq paires de 30 s avec rechargement | Témoin → candidat |
+|---|---|
+| p95 RAF, ms | 6,3 / 6,8 / 7,0 / 6,8 / 7,3 → 6,2 / 6,0 / 6,2 / 5,7 / 6,6 |
+| CPU moyen de `renderScene`, ms/RAF | 2,41 / 2,47 / 2,56 / 2,56 / 2,61 → 2,31 / 2,33 / 2,34 / 2,35 / 2,57 |
+| Images/s | 262,8 / 253,8 / 249,1 / 248,0 / 244,1 → 271,7 / 272,1 / 267,7 / 272,1 / 247,4 |
+
+La préparation réutilisée passe de 11,10–11,27 à 13,23–13,32 dessins par image. Les visites des entrées par objet mesurées avec l’atlas seul disparaissent et les 15 comparaisons de pixels concordent. Le p95 baisse de 0,1 à 1,1 ms dans les cinq paires. Le budget de 5 ms reste ouvert. Le typage et les 42 tests repris après le changement de groupe passent. Le test du masque polygonal couvre désormais son lecteur de métadonnées exact et le refus d’un lecteur étranger. Son ancienne attente de refus pour le lecteur exact échouait déjà au départ. Données `draw-shared-*`, `draw-repair-profile-yes-b1.json` et `tests-draw-repair.log`.
+
+La déclaration de l’atlas à toutes les vitesses donne sur Yes à ×6 **94,19 / 90,65 / 93,40 → 97,27 / 98,00 / 97,64 ms/s** et **34,82 / 35,23 / 34,92 → 34,50 / 35,39 / 35,34 macro-tics/s**. Selon la paire, le candidat applique davantage d’ancrages ou de phases et le coût par ancrage varie de −0,23 à +0,28 ms. Aux Forges, le fil d’affichage passe de **94,83 / 92,70 / 95,43 à 90,39 / 92,41 / 88,76 ms/s**, avec **30,17 / 31,88 / 30,14 → 30,50 / 30,65 / 31,88 macro-tics/s**. La variante suivante limite la déclaration au mode de préparation directe déjà employé à ×1. Le propriétaire la republie au changement de mode. Données `draw-x6-*`.
+
+| Contrôle de la variante limitée à ×6, trois paires | Fil d’affichage, ms/s | Macro-tics/s |
+|---|---|---|
+| Yes | 99,99 / 97,64 / 90,05 → 93,67 / 90,47 / 98,47 | 35,39 / 35,38 / 34,13 → 35,19 / 35,35 / 35,65 |
+| Les Forges | 96,21 / 93,26 / 94,67 → 88,86 / 87,85 / 97,21 | 31,72 / 32,65 / 31,96 → 32,61 / 31,79 / 31,54 |
+
+En vitesse six, Yes conserve environ 8,9 dessins par image sur la voie réutilisée et Les Forges 5,2. Les écarts de temps total et de débit changent de signe dans les paires. Les 18 comparaisons de pixels concordent. Données `draw-scope-fast-*`.
+
+| Variante limitée, Yes à ×1, cinq paires de 30 s avec rechargement | Témoin → candidat |
+|---|---|
+| p95 RAF, ms | 6,5 / 5,5 / 5,9 / 7,0 / 6,8 → 6,2 / 6,7 / 6,1 / 6,5 / 7,0 |
+| CPU moyen de `renderScene`, ms/RAF | 2,44 / 2,31 / 2,38 / 2,66 / 2,62 → 2,48 / 2,62 / 2,41 / 2,55 / 2,64 |
+| Images/s | 259,0 / 274,2 / 268,0 / 240,7 / 242,7 → 257,1 / 243,1 / 265,8 / 249,7 / 239,2 |
+
+La variante limitée réutilise toujours la préparation d’environ deux dessins de plus par image et les 15 comparaisons de pixels concordent. Le CPU de rendu monte dans quatre paires sur cinq. L’essai à toutes les vitesses augmente le travail d’affichage de Yes à ×6 dans les trois paires. Les essais de rendu sont écartés. Le test du masque polygonal conserve ses contrôles du lecteur exact, de la texture non déclarée et du lecteur étranger. Données `draw-scope-*` et diff d’essai `draw-scope-prototype.patch`.
+
+Aucune des traces GPU du lot ne signale de perte de périphérique. Après retrait des essais, le typage et les 32 tests de surface et de préparation native repris passent. Le SHA-256 du `Yes.rws` de départ concorde après les mesures. Les compilations temporaires et l’import de travail ont été retirés. Les deux optimisations retenues sont celles des journaux de ressources et de la capture des ancrages. Leurs mesures sont celles de `final-resident-*` et `anchor-check-*`.
+
 ## Schéma 446 · `codex-perf17` · 3 décembre
 
 ### Nouvelle mesure de perf16 à ×6
