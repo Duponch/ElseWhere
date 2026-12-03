@@ -1,7 +1,7 @@
 import {filterPileEntries} from './pile-identity-directory.ts';
 import {interruptWork} from './interrupted-cargo.ts';
 import { ANIMAL_MEAT_ITEMS } from './biome-items.ts';
-import { emptySpoilage, isPerishable, ticksUntilRot } from './food-preservation.ts';
+import { emptySpoilage, isPerishable, ticksUntilRot,type PerishableItem } from './food-preservation.ts';
 import { ITEM_DEFINITIONS } from './items.ts';
 import { releaseWork } from './work-release.ts';
 import type {MaterialPile, World} from './types.ts';
@@ -11,7 +11,7 @@ import {refreshStock} from './materials.ts';
 import {interruptAnimalHaul282} from './animal-hauling-282.ts';
 import {isCookingOrder,orderedTargets378} from './order-types.ts';
 
-/** Expire before actions: a last-tick ingredient cannot be ingested or cooked.
+/** Historical immediate expiry before actions: a last-tick ingredient cannot be ingested or cooked.
  * Only an expiry allocates a set or reconciles tasks; normal checks leave ages intact. */
 export function expireFood(world: World): void {
   if(world.schemaVersion>=469)return;
@@ -80,7 +80,8 @@ function retireFood(world:World,piles:Iterable<MaterialPile>):boolean {
     }
     refreshStock(world);
   }
-  for (const item of ['raw-fungus','pemmican','hay','nutrient-paste-meal','berries', 'milk', 'rice', 'potato', 'corn', 'simple-meal','fine-meal','vegetarian-fine-meal','carnivore-fine-meal','lavish-meal','vegetarian-lavish-meal','carnivore-lavish-meal','herbal-medicine','agave-fruit',...ANIMAL_MEAT_ITEMS] as const) if (losses![item]) {
+  const retiredItems:readonly PerishableItem[]=world.schemaVersion>=469?Object.keys(losses!) as PerishableItem[]:['raw-fungus','pemmican','hay','nutrient-paste-meal','berries', 'milk', 'rice', 'potato', 'corn', 'simple-meal','fine-meal','vegetarian-fine-meal','carnivore-fine-meal','lavish-meal','vegetarian-lavish-meal','carnivore-lavish-meal','herbal-medicine','agave-fruit',...ANIMAL_MEAT_ITEMS];
+  for (const item of retiredItems) if (losses![item]) {
     world.spoiled[item]=(world.spoiled[item]??0)+losses![item]!;
     world.events.push({ tick: world.tick, type: 'need', message: `${losses![item]} ${ITEM_DEFINITIONS[item].label} ont pourri.` });
   }

@@ -3,7 +3,7 @@ import {advanceWorldCore297} from '../src/sim/engine';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization';
 import {addGroundMaterial,transferPile} from '../src/sim/materials';
 import {advanceRareFood469,expireFood} from '../src/sim/food-expiration';
-import {ROT_DAYS,rotAge,ticksUntilRot} from '../src/sim/food-preservation';
+import {ROT_DAYS,rotAge,ticksUntilRot,spoiledUnits} from '../src/sim/food-preservation';
 import {validatePreservation} from '../src/sim/food-preservation-save';
 import {lastRareFoodCore469,pendingRareFoodExpiry469,rareFoodDue469} from '../src/sim/food-rare-cadence-469';
 import {updateFoodTemperatures} from '../src/sim/thermal-food';
@@ -14,6 +14,7 @@ import {advanceLocalEggs256} from '../src/sim/animal-egg-local-v256';
 import {prepareFalloutExposureScenario481} from './scenarios/toxic-fallout-v481';
 import {advanceToxicFalloutEnvironment294,toxicFalloutCellOrder294} from '../src/sim/toxic-fallout-environment-294';
 import type {MaterialPile,World} from '../src/sim/types';
+import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots';
 
 import {environmentCadenceRoom468 as room,environmentCadenceClock468 as clock} from './scenarios/environment-cadence';
 
@@ -77,6 +78,27 @@ test('469 fertilized eggs retain Normal hatcher progression and ruin switches th
   pile.egg!.temperatureDamage=1;advanceLocalEggs256(w);
   expect(pile.id).toBe(id);expect(pile.item).toBe('turkey-egg-unfertilized');expect(pile.egg).toBeUndefined();
   expect(pile.rot).toEqual({progress:0,atTick:4});
+  pile.rot!.progress=ROT_DAYS['turkey-egg-unfertilized']*6000-1;
+  clock(w,50);const before=spoiledUnits(w);advanceRareFood469(w);
+  for(let n=0;n<250&&w.piles.includes(pile);n++)advanceWorldCore297(w);
+  expect(w.piles).not.toContain(pile);expect(w.spoiled['turkey-egg-unfertilized']).toBe(1);
+  expect(spoiledUnits(w)).toBe(before+1);expect(validateWorld(w)).toEqual([]);
+});
+
+test('469 loss accounting covers an actual formerly omitted perishable and strictly rejects non-rot counters',()=>{
+  const w=room();addGroundMaterial(w,'food',4,{x:4,z:4},'smokeleaf-leaves');const pile=w.piles[0]!;
+  pile.rot={progress:ROT_DAYS['smokeleaf-leaves']*6000-1,atTick:0};
+  const old=JSON.parse(serializeWorld(w));old.spoiled['smokeleaf-leaves']=1;
+  expect(validatePreservation(old,468)).toContain('Invalid cumulative food spoilage.');
+  for(let n=0;n<260&&w.piles.includes(pile);n++)advanceWorldCore297(w);
+  expect(w.piles).not.toContain(pile);expect(w.spoiled['smokeleaf-leaves']).toBe(4);expect(spoiledUnits(w)).toBe(4);
+  expect(validateWorld(w)).toEqual([]);const saved=serializeWorld(w);expect(deserializeWorld(saved)).toEqual(w);
+  const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder(),adopted=decoder.adopt(structuredClone(encoder.encode(w,0,1,true)));
+  expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world.spoiled).toEqual(w.spoiled);
+  for(const item of ['wood','steel','turkey-egg-fertilized','hare-corpse']){
+    const invalid=JSON.parse(saved);invalid.spoiled[item]=1;
+    expect(()=>deserializeWorld(JSON.stringify(invalid))).toThrow(/spoilage/);
+  }
 });
 
 test('469 explicit fallout age destruction commits immediately without awaiting or scanning Rare buckets',()=>{

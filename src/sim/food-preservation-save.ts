@@ -5,6 +5,7 @@ import { TICKS_PER_DAY, type World } from './types.ts';
 import {validToxicFalloutRotCredit294} from './toxic-fallout-save-294.ts';
 import {pendingRareFoodExpiry469} from './food-rare-cadence-469.ts';
 
+const MODERN_SPOILAGE_469=Object.keys(ROT_DAYS).filter(id=>!id.endsWith('-corpse'));
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 /** Base shapes/items/tick have already been checked; no new state is inferred on load. */
 export function validatePreservation(world: World, version: number): string[] {
@@ -13,7 +14,7 @@ export function validatePreservation(world: World, version: number): string[] {
     if (world.spoiled !== undefined || world.piles.some(p => p.rot !== undefined)) errors.push('Legacy save contains food preservation fields.');
     return errors;
   }
-  const permitted=[...(version>=382?['ambrosia']:[]),...(version>=265?['hops','wort']:[]),...(version>=256?['raw-fungus']:[]),...(version>=256?Object.keys(ANIMAL_ITEM_ROT_DAYS_256).filter(id=>!id.endsWith('-corpse')):[]),...(version>=248?['pemmican']:[]),...(version>=227?['hay']:[]),...(version>=217?['nutrient-paste-meal']:[]),'berries','rice','simple-meal',...(version>=178?['red-fox-meat']:[]),...(version>=152?['fine-meal']:[]),...(version>=154?['lavish-meal']:[]),...(version>=155?['vegetarian-fine-meal']:[]),...(version>=156?['carnivore-fine-meal']:[]),...(version>=157?['vegetarian-lavish-meal']:[]),...(version>=159?['carnivore-lavish-meal']:[]),...(version>=120?['milk']:[]),...(version>=51?['herbal-medicine']:[]),...(version>=79?['hare-meat']:[]),...(version>=84?['potato','corn']:[]),...(version>=91?['agave-fruit','snow-hare-meat','deer-meat','muffalo-meat','gazelle-meat','dromedary-meat']:[])];
+  const permitted=version>=469?MODERN_SPOILAGE_469:[...(version>=382?['ambrosia']:[]),...(version>=265?['hops','wort']:[]),...(version>=256?['raw-fungus']:[]),...(version>=256?Object.keys(ANIMAL_ITEM_ROT_DAYS_256).filter(id=>!id.endsWith('-corpse')):[]),...(version>=248?['pemmican']:[]),...(version>=227?['hay']:[]),...(version>=217?['nutrient-paste-meal']:[]),'berries','rice','simple-meal',...(version>=178?['red-fox-meat']:[]),...(version>=152?['fine-meal']:[]),...(version>=154?['lavish-meal']:[]),...(version>=155?['vegetarian-fine-meal']:[]),...(version>=156?['carnivore-fine-meal']:[]),...(version>=157?['vegetarian-lavish-meal']:[]),...(version>=159?['carnivore-lavish-meal']:[]),...(version>=120?['milk']:[]),...(version>=51?['herbal-medicine']:[]),...(version>=79?['hare-meat']:[]),...(version>=84?['potato','corn']:[]),...(version>=91?['agave-fruit','snow-hare-meat','deer-meat','muffalo-meat','gazelle-meat','dromedary-meat']:[])];
   if(!record(world.spoiled)||!['berries','rice','simple-meal'].every(k=>Object.hasOwn(world.spoiled,k))||Object.entries(world.spoiled).some(([k,n])=>!permitted.includes(k)||unavailableEcologyItem(k,version)||!Number.isSafeInteger(n)||n!<0))errors.push('Invalid cumulative food spoilage.');
   for (const pile of world.piles) {
     if(pile.kind==='corpse')continue; // Full persistent-corpse contract validates its age separately.
