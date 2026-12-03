@@ -49,16 +49,27 @@ export function spawnEnabledHivePawn256(w:World,h:ActualHive256,core:number,rand
 }
 /** Existing two reachable searches, with the same exclusions. A read-only
  * no-wipe check prevents a reproductive event from deleting another owner. */
-export function enabledHiveChildCell256(w:World,h:Pick<ActualHive256,'x'|'z'>,random:Random):number|null {
+export function enabledHiveChildCell256(w:World,h:Pick<ActualHive256,'x'|'z'>,random:Random,options?:{allowUnreachable?:true;forbidden?:(cell:number)=>boolean}):number|null {
  const capture=captureHiveClosewalk256(w),root=h.z*w.width+h.x;
  const allowed=(cell:number,min:number)=>{
   const x=cell%w.width,z=Math.floor(cell/w.width);
+  if(options?.forbidden?.(cell)||w.infestation461?.tunnels.some(t=>Math.max(Math.abs(t.x-x),Math.abs(t.z-z))<=1))return false;
   if(!capture.physical.roofed(cell)||!capture.physical.normalWalkable(cell)||(x-h.x)**2+(z-h.z)**2<min*min)return false;
   if(w.structures.some(s=>s.kind==='glow-pod'&&s.x===x&&s.z===z||s.kind==='insect-hive'&&Math.max(Math.abs(s.x-x),Math.abs(s.z-z))<=1))return false;
   return !w.piles.some(p=>p.owner.type==='ground'&&p.owner.x===x&&p.owner.z===z&&(p.item==='insect-jelly'));
  };
- const first=capture.tryCell(root,10,random,c=>allowed(c,3.5)),selected=first??capture.tryCell(root,10,random,c=>allowed(c,0));if(selected===null)return null;
- const minimum=first===null?0:3.5,near={x:selected%w.width,z:Math.floor(selected/w.width)},grid=captureWorldShotGrid(w),radial=caveRadialPattern256(2);
+ const first=capture.tryCell(root,10,random,c=>allowed(c,3.5));let selected=first??capture.tryCell(root,10,random,c=>allowed(c,0)),minimum=first===null?0:3.5;
+ if(selected===null&&options?.allowUnreachable){
+  minimum=3.5;const lowX=Math.max(0,h.x-10),highX=Math.min(w.width,h.x+10),lowZ=Math.max(0,h.z-10),highZ=Math.min(w.height,h.z+10);
+  const valid=(x:number,z:number)=>x<w.width&&z<w.height&&allowed(z*w.width+x,minimum);
+  for(let tries=0;tries<20&&selected===null;tries++){const x=random.integer(lowX,highX+1),z=random.integer(lowZ,highZ+1);if(valid(x,z))selected=z*w.width+x;}
+  if(selected===null){const xs=Array.from({length:highX-lowX+1},(_,i)=>lowX+i),zs=Array.from({length:highZ-lowZ+1},(_,i)=>lowZ+i);
+   for(const axis of [xs,zs])for(let i=axis.length-1;i>0;i--){const at=random.integer(0,i+1);[axis[at],axis[i]]=[axis[i]!,axis[at]!];}
+   outer:for(const x of xs)for(const z of zs)if(valid(x,z)){selected=z*w.width+x;break outer;}
+  }
+ }
+ if(selected===null)return null;
+ const near={x:selected%w.width,z:Math.floor(selected/w.width)},grid=captureWorldShotGrid(w),radial=caveRadialPattern256(2);
  for(let i=0;i<radial.count;i++){const [dx,dz]=radial.offsets[i]!,x=near.x+dx,z=near.z+dz;if(x<0||z<0||x>=w.width||z>=w.height)continue;const cell=z*w.width+x;
   if(allowed(cell,minimum)&&!capture.physical.edifice(cell)&&clearShotSegment(grid,near,{x,z}))return cell;
  }return null;

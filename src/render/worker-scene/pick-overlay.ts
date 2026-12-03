@@ -5,6 +5,7 @@ const labels:Record<PresentedPick['target']['kind'],string>={
   pawn:'Personnage',animal:'Animal',mechanoid:'Mécanoïde',terrain:'Terrain',outside:'Hors carte',geyser:'Geyser',
   packed:'Bâtiment emballé',pile:'Pile',structure:'Bâtiment',resource:'Ressource',rock:'Roche',job:'Chantier',
   growing:'Zone de culture',stockpile:'Stockage',plan:'Plan',
+  'infestation-tunnel':'Tunnel d’insectes',
 };
 const sameRect=(a:DOMRect,b:DOMRect)=>a.width===b.width&&a.height===b.height&&a.left===b.left&&a.top===b.top;
 

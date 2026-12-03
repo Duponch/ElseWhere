@@ -25,13 +25,18 @@ const integer=(v:unknown,min:number,max=Number.MAX_SAFE_INTEGER):v is number=>ty
 function closed(v:unknown,keys:readonly string[],optional:readonly string[]=[]):v is Record<string,unknown>{
  return plain(v)&&Reflect.ownKeys(v).every(k=>typeof k==='string'&&(keys.includes(k)||optional.includes(k))&&Object.getOwnPropertyDescriptor(v,k)?.enumerable===true&&Object.hasOwn(Object.getOwnPropertyDescriptor(v,k)!,'value'))&&keys.every(k=>Object.hasOwn(v,k));
 }
+function dense(v:unknown):v is unknown[] {
+ if(!Array.isArray(v)||Object.getPrototypeOf(v)!==Array.prototype||Reflect.ownKeys(v).length!==v.length+1)return false;
+ for(let i=0;i<v.length;i++){const field=Object.getOwnPropertyDescriptor(v,String(i));if(!field||field.enumerable!==true||!Object.hasOwn(field,'value'))return false;}
+ return true;
+}
 export function validInfestation461(value:unknown,version:number,w:Pick<World,'tick'|'nextId'|'width'|'height'|'schemaVersion'|'phaseCore297'>):boolean {
  if(!plain(value))return false;
  if(!Object.hasOwn(value,'infestation461'))return !('infestation461' in (value as object));
  const field=Object.getOwnPropertyDescriptor(value,'infestation461');
  if(version<INFESTATION_SCHEMA_461||!field?.enumerable||!Object.hasOwn(field,'value')||!closed(field.value,['revision','tunnels'],['lastIncidentCore']))return false;
  const state=field.value,now=effectiveCore297(w);
- if(state.revision!==1||!Array.isArray(state.tunnels)||Object.keys(state.tunnels).length!==state.tunnels.length||state.tunnels.length>30||Object.hasOwn(state,'lastIncidentCore')&&!integer(state.lastIncidentCore,0,now))return false;
+ if(state.revision!==1||!dense(state.tunnels)||state.tunnels.length>30||Object.hasOwn(state,'lastIncidentCore')&&!integer(state.lastIncidentCore,0,now))return false;
  const ids=new Set<number>(),cells=new Set<number>();
  for(const t of state.tunnels){
   if(!closed(t,['id','x','z','madeAtCore','spawnAtCore','lastCore','spawnHive','insectsPoints','spawnedByInfestationThingComp','filthSpawnMtb','filthSpawnRadius'])

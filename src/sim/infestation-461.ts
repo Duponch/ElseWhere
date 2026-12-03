@@ -34,9 +34,9 @@ export function createInfestationTunnel461(w:InfestationWorld461,cell:number,ran
 }
 /** Core child search operates around a real previous tunnel position. Only
  * the cell is read from this projection, whose components are never stepped. */
-function nextTunnelCell(w:InfestationWorld461,cell:number,random:Random):number|null {
+function nextTunnelCell(w:InfestationWorld461,cell:number,random:Random,pending:readonly InfestationTunnel461[]):number|null {
  const source={x:cell%w.width,z:Math.floor(cell/w.width)};
- return enabledHiveChildCell256(w,source,random);
+ return enabledHiveChildCell256(w,source,random,{allowUnreachable:true,forbidden:at=>pending.some(t=>Math.max(Math.abs(t.x-at%w.width),Math.abs(t.z-Math.floor(at/w.width)))<=1)});
 }
 export interface InfestationAdmission461 {fire():boolean}
 /** Eligibility is evaluated only for an actual big-threat opportunity. Core
@@ -52,7 +52,7 @@ export function captureHomeInfestation461(w:InfestationWorld461,points:number,dr
   const random=animalClinicalRandom256(draw),tunnels:InfestationTunnel461[]=[];
   let cell=root;
   for(let i=0;i<count;i++){
-   if(i){const near=nextTunnelCell(w,cell,random);if(near===null)continue;cell=near;}
+   if(i){const near=nextTunnelCell(w,cell,random,tunnels);if(near===null)continue;cell=near;}
    if(w.infestation461?.tunnels.some(t=>t.x===cell%w.width&&t.z===Math.floor(cell/w.width))||tunnels.some(t=>t.x===cell%w.width&&t.z===Math.floor(cell/w.width)))continue;
    if((state?.tunnels.length??0)+tunnels.length>=30)break;
    tunnels.push(createInfestationTunnel461(w,cell,random));
@@ -100,10 +100,11 @@ export function advanceInfestation461(w:InfestationWorld461):InfestationChange46
     const lordIds=captureCampaignLordIds256(campaign);
     if(tunnel.spawnHive){
      const frontier={...captureMapGenerationRuntime256(owner,w.width,w.height),adjacentUses:0,lordIds,runtimeWildlifeRng:w.wildlife?.rng??((w.seed^0x632be5ab)>>>0||1),enemyReproductionRateFactor:hiveReproductionFactor256(w),atCore:core};
+     const animalCount=w.wildlife?.animals.length??0;
      const result=spawnActualHive256(w,tunnel.z*w.width+tunnel.x,random,frontier,{spawnInsectsImmediately:false,canSpawnHives:true,canSpawnInsects:true,dormant:false,aggressive:true,spawnJellyImmediately:true,runtime:true,infestation461:true});
      if(result.status!=='ready')throw Error('Infestation emergence refused: '+result.reason);
      maps.generationRuntime=finishMapGenerationRuntime256(owner,frontier);maps.nextLordId=frontier.lordIds.nextId;
-     changed.structuresChanged=true;changed.actorsChanged=true;
+     changed.structuresChanged=true;if((w.wildlife?.animals.length??0)!==animalCount)changed.actorsChanged=true;
     }
     if(spawnTunnelAssault461(w,tunnel,random,lordIds))changed.actorsChanged=true;maps.nextLordId=lordIds.nextId;
     state.tunnels=state.tunnels.filter(t=>t!==tunnel);changed.tunnelsChanged=true;break;

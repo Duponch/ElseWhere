@@ -73,17 +73,18 @@ it('has a closed physical deadline shape, rejects future state and exposes real 
  const absent=fixture(),rng=absent.rng;expect(advanceInfestation461(absent)).toEqual({tunnelsChanged:false,structuresChanged:false,actorsChanged:false,plantsChanged:false});expect(absent.rng).toBe(rng);
 });
 
-it('emerges into a distinct enabled aggressive Hive with initial insects and real jelly, then preserves their native runtime',()=>{
+it('emerges into a distinct enabled Hive with real forbidden jelly, then wakes and generates insects on its native ticks',()=>{
  const w=fixture();w.structures=[];w.tick=1;w.phaseCore297=7;
  const ctx={...context(w),atCore:17},random=new WorldGenerationRandom(17);
  const result=spawnActualHive256(w,24*48+24,random,ctx,{spawnInsectsImmediately:false,canSpawnHives:true,canSpawnInsects:true,dormant:false,aggressive:true,spawnJellyImmediately:true,runtime:true,infestation461:true});
  expect(result.status).toBe('ready');if(result.status!=='ready')throw Error(result.reason);
- const hive=result.hive;expect(hive.caveHive.infestation461).toBe(true);expect(hive.caveHive.temple).toBeUndefined();expect(hive.caveHive.awakeAtCore).toBe(17);
- expect(w.wildlife!.animals.reduce((n,a)=>n+CAVE_INSECT_DATA_256[a.species as keyof typeof CAVE_INSECT_DATA_256].kind.combatPower,0)).toBeGreaterThanOrEqual(200);
- expect(w.wildlife!.hiveLords![0]).toMatchObject({aggressive:true,phase:'defend-expand'});expect(w.piles.some(p=>p.item==='insect-jelly'&&p.quantity===20)).toBe(true);
+ const hive=result.hive;expect(hive.caveHive.infestation461).toBe(true);expect(hive.caveHive.temple).toBeUndefined();expect(hive.caveHive.awakeAtCore).toBeNull();
+ expect(w.wildlife!.animals).toEqual([]);expect(w.piles.some(p=>p.item==='insect-jelly'&&p.quantity===20&&p.forbidden===true)).toBe(true);
  expect(validCaveHiveBuilding256(hive,SCHEMA_VERSION,w)).toBe(true);expect(validCaveHiveBuilding256(hive,460,w)).toBe(false);
  w.tick=2;w.phaseCore297=0;const plan=planActualHiveRuntime256(w,ctx);expect(plan.status,plan.status==='blocked'?plan.reason:undefined).toBe('ready');if(plan.status==='ready')expect(plan.commit()).toBe(true);
- expect(hive.caveHive.lastCore).toBe(20);
+ expect(hive.caveHive.lastCore).toBe(20);expect(hive.caveHive.awakeAtCore).toBe(18);
+ expect(w.wildlife!.animals.reduce((n,a)=>n+CAVE_INSECT_DATA_256[a.species as keyof typeof CAVE_INSECT_DATA_256].kind.combatPower,0)).toBeGreaterThanOrEqual(200);
+ expect(w.wildlife!.hiveLords![0]).toMatchObject({aggressive:true,phase:'defend-expand'});
 });
 
 it('executes a prepared GroundSpawner deadline only at its real committed Core boundary',()=>{
@@ -96,8 +97,8 @@ it('executes a prepared GroundSpawner deadline only at its real committed Core b
  w.tick=Math.floor((tunnel.spawnAtCore-1)/10);w.phaseCore297=(tunnel.spawnAtCore-1)%10;tunnel.lastCore=tunnel.spawnAtCore-1;
  expect(advanceInfestation461(w)).toEqual({tunnelsChanged:false,structuresChanged:false,actorsChanged:false,plantsChanged:false});expect(w.structures).toEqual([]);
  const at=tunnel.spawnAtCore;w.tick=Math.floor(at/10);w.phaseCore297=at%10;
- expect(advanceInfestation461(w)).toMatchObject({tunnelsChanged:true,structuresChanged:true,actorsChanged:true});
- expect(w.infestation461.tunnels).toEqual([]);expect(w.structures.some(s=>s.kind==='insect-hive')).toBe(true);expect(w.worldMaps!.nextLordId).toBeGreaterThan(0);
+ expect(advanceInfestation461(w)).toMatchObject({tunnelsChanged:true,structuresChanged:true,actorsChanged:false});
+ expect(w.infestation461.tunnels).toEqual([]);expect(w.structures.some(s=>s.kind==='insect-hive')).toBe(true);expect(w.worldMaps!.nextLordId).toBe(0);
 });
 
 it('imports the saved tunnel deadline and original content switches without running emergence or allocating a hive',()=>{
@@ -107,4 +108,6 @@ it('imports the saved tunnel deadline and original content switches without runn
  expect(w.infestation461!.tunnels).toEqual([expect.objectContaining({id:100,x:24,z:24,spawnAtCore:1787,spawnHive:true,insectsPoints:100})]);expect(w.rng).toBe(rng);expect(w.structures).toHaveLength(1);expect(ctx.thingIds.get(source.id)).toBe(100);
  const invalid=readThing(parseXml('<thing Class="TunnelHiveSpawner"><def>TunnelHiveSpawner</def><id>TunnelHiveSpawner732</id><pos>(20,0,20)</pos><secondarySpawnTick>1777</secondarySpawnTick><spawnHive>Unknown</spawnHive></thing>'));
  const before=JSON.stringify(w);expect(importRwsInfestationTunnel461(ctx,invalid)).toBe(true);expect(JSON.stringify(w)).toBe(before);
+ const drill=readThing(parseXml('<thing Class="TunnelHiveSpawner"><def>TunnelHiveSpawner</def><id>TunnelHiveSpawner733</id><pos>(20,0,20)</pos><secondarySpawnTick>1777</secondarySpawnTick><spawnedByInfestationThingComp>True</spawnedByInfestationThingComp></thing>'));
+ expect(importRwsInfestationTunnel461(ctx,drill)).toBe(true);expect(JSON.stringify(w)).toBe(before);expect([...ctx.notes.tallies.get('items')!.values()].some(row=>row.status==='dropped'&&row.note?.includes('foreuse'))).toBe(true);
 });

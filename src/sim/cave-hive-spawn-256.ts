@@ -18,7 +18,7 @@ import {captureGeographicGenerationReachability256} from './geographic-generatio
 import {RoomTopologyCache} from './room-topology.ts';
 import {CAVE_INSECT_DATA_256} from './cave-insect-data-256.ts';
 import type {CaveInsectSpecies256} from './cave-insect-constructor-256.ts';
-import {spawnEnabledHivePawn256,enabledHivePoints256,createFunctionalHiveInsect256} from './temple-hive-production-256.ts';
+import {createFunctionalHiveInsect256} from './temple-hive-production-256.ts';
 import {depositHiveSlime256,type HiveAdjacentRuntime256} from './cave-hive-filth-256.ts';
 import type {ActualHive256,HiveLord256,ActualGlowPod256} from './cave-hive-state-256.ts';
 import {planHiveJellyDeposit256} from './cave-hive-products-256.ts';
@@ -53,7 +53,7 @@ export function spawnActualHive256(w:World,cell:number,random:Pick<WorldGenerati
  if(aside&&!aside.commit())throw Error('Stale Temple Hive ground-owner placement');
  w.wildlife??={profile:'geographic-fauna-v3',rng:context.runtimeWildlifeRng,animals:[],eatenPlants:0,eatenNutrition:0,eatenItems:0};
  w.wildlife.hiveLords??=[];
- const hiveId=allocate(w),chosenKind=kind(0,random),hive:ActualHive256={id:hiveId,kind:'insect-hive',x,z,orientation:0,footprint:'standard',factionId:faction[0]!.id,caveHive:{revision:1,madeAtCore,awakeAtCore:options.dormant&&!options.spawnInsectsImmediately?null:madeAtCore,...options.canSpawnHives?(options.infestation461?{infestation461:true as const}:{temple:true as const}):{},chosenKind,spawnedPawnIds:[],canSpawnPawns:options.canSpawnInsects,nextPawnSpawnCore:-1,canSpawnHives:options.canSpawnHives,nextHiveSpawnCore:-1,wasActivated:false,jellyLeftCore:0,podLeftCore:0,healCore:0,maintenanceCore:0}};
+ const hiveId=allocate(w),chosenKind=kind(0,random),hive:ActualHive256={id:hiveId,kind:'insect-hive',x,z,orientation:0,footprint:'standard',factionId:faction[0]!.id,caveHive:{revision:1,madeAtCore,awakeAtCore:options.infestation461||options.dormant&&!options.spawnInsectsImmediately?null:madeAtCore,...options.canSpawnHives?(options.infestation461?{infestation461:true as const}:{temple:true as const}):{},chosenKind,spawnedPawnIds:[],canSpawnPawns:options.canSpawnInsects,nextPawnSpawnCore:-1,canSpawnHives:options.canSpawnHives,nextHiveSpawnCore:-1,wasActivated:false,jellyLeftCore:0,podLeftCore:0,healCore:0,maintenanceCore:0}};
  // MakeThing allocates before Initialize(chosenKind); allocator and RNG are
  // independent but retain this explicit original identity at the one spawn.
  appendStructureEntries(w,hive);
@@ -80,11 +80,9 @@ export function spawnActualHive256(w:World,cell:number,random:Pick<WorldGenerati
   c.nextPawnSpawnCore=nextPawnTick(w,c.spawnedPawnIds.length,random,context.enemyReproductionRateFactor);
  }
  if(options.infestation461){
-  for(let attempts=0;enabledHivePoints256(w,hive)<200&&attempts<1000;attempts++)if(!spawnEnabledHivePawn256(w,hive,madeAtCore,random,context.lordIds))break;
-  c.nextPawnSpawnCore=nextPawnTick(w,c.spawnedPawnIds.length,random,context.enemyReproductionRateFactor);
-  if(options.spawnJellyImmediately){const locations=[[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]].map(([dx,dz])=>({x:x+dx!,z:z+dz!}));
+  if(options.spawnJellyImmediately&&w.piles.filter(p=>p.item==='insect-jelly'&&p.owner.type==='ground'&&Math.max(Math.abs(p.owner.x-x),Math.abs(p.owner.z-z))<=1).reduce((n,p)=>n+p.quantity,0)<40){const locations=[[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]].map(([dx,dz])=>({x:x+dx!,z:z+dz!}));
    for(let left=locations.length;left>0;left--){const at=random.integer(0,left),near=locations[at]!;[locations[at],locations[left-1]]=[locations[left-1]!,near];
-    if(near.x<0||near.z<0||near.x>=w.width||near.z>=w.height)continue;const plan=planHiveJellyDeposit256(w,near,20,false);if(plan&&plan.commit())break;
+    if(near.x<0||near.z<0||near.x>=w.width||near.z>=w.height)continue;const plan=planHiveJellyDeposit256(w,near,20,true);if(plan&&plan.commit())break;
    }
   }
  }
@@ -94,7 +92,7 @@ export function spawnActualHive256(w:World,cell:number,random:Pick<WorldGenerati
  const extras=random.integer(0,3);
  for(let pod=0;pod<extras;pod++){
   closewalk=captureRandomClosewalk256(w,options.runtime?captureHiveClosewalk256(w).reach:undefined);const reach=captureGeographicGenerationReachability256(w);
-  const near=tryRandomClosewalkCellNear256(closewalk,cell,5,random,i=>!terrainIsWater256(w.tiles[i]!.terrain)&&reach.canReach(cell,i,'closed-dry')&&!reach.physical.edifice(i));
+  const near=tryRandomClosewalkCellNear256(closewalk,cell,5,random,i=>!terrainIsWater256(w.tiles[i]!.terrain)&&reach.canReach(cell,i,'closed-dry')&&!reach.physical.edifice(i)&&(!options.infestation461||!w.infestation461?.tunnels.some(t=>t.x===i%w.width&&t.z===Math.floor(i/w.width))));
   if(near===null)continue;
   const glow:ActualGlowPod256={id:allocate(w),kind:'glow-pod',x:near%w.width,z:Math.floor(near/w.width),orientation:0,footprint:'standard',factionId:hive.factionId,glowPod:{revision:1,madeAtCore,ageCore:-1}};appendStructureEntries(w,glow);
  }

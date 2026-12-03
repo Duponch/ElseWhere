@@ -13,6 +13,7 @@ export function importRwsInfestationTunnel461(ctx:ImportContext,source:RwsThing)
  if(w.schemaVersion<461||!pos||!ctx.inside(pos))return reject('Le tunnel ne possède pas de position physique admise.');
  if(items(source.node,'questTags').length)return reject('Les signaux de quête du tunnel ne peuvent pas être conservés.');
  for(const key of ['spawnHive','spawnedByInfestationThingComp']){const raw=text(source.node,key);if(raw!==undefined&&raw!=='True'&&raw!=='False')return reject('Un état booléen du tunnel source est illisible.');}
+ if(text(source.node,'spawnedByInfestationThingComp')==='True')return reject('Le tunnel de foreuse exige le comportement de protection de son équipement créateur, encore absent du pilote insecte natif.');
  const deadline=num(source.node,'secondarySpawnTick'),points=Math.fround(num(source.node,'insectsPoints')??0),mtb=Math.fround(num(source.node,'filthSpawnMTB')??.3),radius=Math.fround(num(source.node,'filthSpawnRadius')??3);
  const bool=(key:string,fallback:boolean)=>text(source.node,key)===undefined?fallback:text(source.node,key)==='True';
  const tunnel:InfestationTunnel461={id:w.nextId,x:pos.x,z:pos.z,madeAtCore:now,lastCore:now,spawnAtCore:deadline??0,spawnHive:bool('spawnHive',true),insectsPoints:points,spawnedByInfestationThingComp:bool('spawnedByInfestationThingComp',false),filthSpawnMtb:mtb,filthSpawnRadius:radius};
