@@ -21,7 +21,6 @@ const SetType=Set,setHas=Set.prototype.has,setAdd=Set.prototype.add;
 const unsupported=Symbol('Unsupported Core phase graph');
 const phaseType=(v:unknown):v is CorePhaseEnvelope297['type']=>v==='actor-frontier-297'||v==='actor-phase-297';
 function sameKeys(a:readonly PropertyKey[],b:readonly PropertyKey[]):boolean {if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true;}
-type SourceObject={id:number;nodes:number;height:number};
 
 /** The real prepared phase already owns its detached data. The writer also
  * rechecks the graph domain during its one packing walk, so an unsupported
@@ -30,8 +29,9 @@ export function encodeCorePhaseWire379(packet:CorePhaseEnvelope297):{readonly me
  try{
   const type=descriptor(packet,'type'),toCore=descriptor(packet,'toCore');
   if(!type?.enumerable||!own(type,'value')||!phaseType(type.value)||!toCore?.enumerable||!own(toCore,'value')||typeof toCore.value!=='number'||!finite(toCore.value))return;
-  const words:number[]=[],numbers:number[]=[],strings:string[]=[],shapes:string[][]=[],stringIds=new Map<string,number>(),shapeIds=new Map<string,number>(),objects=new WeakMap<object,SourceObject>();
-  let objectCount=0,left=MAX_NODES;
+  const words:number[]=[],numbers:number[]=[],strings:string[]=[],shapes:string[][]=[],stringIds=new Map<string,number>(),shapeIds=new Map<string,number>(),objects=new WeakMap<object,number>();
+  const subtreeNodes:number[]=[],subtreeHeights:number[]=[];
+  let left=MAX_NODES;
   const put=(tag:number,data=0)=>{if(data>LOW)throw unsupported;words.push((tag<<28)|data);};
   function walk(v:unknown,depth:number):number {
    if(--left<0||depth>MAX_DEPTH)throw unsupported;
@@ -40,8 +40,14 @@ export function encodeCorePhaseWire379(packet:CorePhaseEnvelope297):{readonly me
    if(typeof v==='string'){let id=stringIds.get(v);if(id===undefined){id=strings.length;stringIds.set(v,id);strings.push(v);}put(STRING,id);return 0;}
    if(typeof v!=='object')throw unsupported;
    const before=objects.get(v);
-   if(before){if(!before.nodes||(left-=before.nodes-1)<0||depth+before.height>MAX_DEPTH)throw unsupported;put(REFERENCE,before.id);return before.height;}
-   const entry:SourceObject={id:objectCount++,nodes:0,height:0};objects.set(v,entry);
+   if(before!==undefined){
+    const nodes=subtreeNodes[before]!,height=subtreeHeights[before]!;
+    if(!nodes||(left-=nodes-1)<0||depth+height>MAX_DEPTH)throw unsupported;
+    put(REFERENCE,before);return height;
+   }
+   const objectId=subtreeNodes.length;objects.set(v,objectId);
+   // Zero nodes marks an ancestor still being written, whose reference would be a cycle.
+   subtreeNodes.push(0);subtreeHeights.push(0);
    const start=left;let height=0;
    if(isArray(v)){
     const length=v.length;if(proto(v)!==ArrayPrototype||length>left||ownKeys(v).length!==length+1)throw unsupported;put(ARRAY,length);
@@ -49,13 +55,13 @@ export function encodeCorePhaseWire379(packet:CorePhaseEnvelope297):{readonly me
    }else{
     if(proto(v)!==ObjectPrototype)throw unsupported;
     const keys=ownKeys(v);if(keys.length>left)throw unsupported;
-    let layout:string[]|undefined;for(const key of keys)if(typeof key!=='string')throw unsupported;else (layout??=[]).push(key);
-    const shape=layout??[],name=shape.join('\0');let id=shapeIds.get(name);
+    for(const key of keys)if(typeof key!=='string')throw unsupported;
+    const shape=keys as string[],name=shape.join('\0');let id=shapeIds.get(name);
     if(id===undefined){id=shapes.length;shapeIds.set(name,id);shapes.push(shape);}else if(!sameKeys(shape,shapes[id]!))throw unsupported;
     put(OBJECT,id);
     for(const key of shape){const d=descriptor(v,key);if(!d?.enumerable||!own(d,'value'))throw unsupported;height=max(height,1+walk(d.value,depth+1));}
    }
-   entry.nodes=1+start-left;entry.height=height;return height;
+   subtreeNodes[objectId]=1+start-left;subtreeHeights[objectId]=height;return height;
   }
   walk(packet,0);
   const packedWords=new IntWords(words).buffer as ArrayBuffer,packedNumbers=new DoubleWords(numbers).buffer as ArrayBuffer;
