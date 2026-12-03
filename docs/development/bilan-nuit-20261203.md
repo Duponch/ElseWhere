@@ -4,8 +4,8 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 
 ## En bref
 
-- **Jeu :** les imports 39, 40 et 41 sont terminés et intégrés à main, qui passe au schéma 460. L'import 42 est en cours.
-- **Performances :** perf17 à perf20 sont intégrés. perf21 est en cours.
+- **Jeu :** les imports 39 à 42 sont terminés et intégrés à main, qui passe au schéma 466. L'import 43 est en cours.
+- **Performances :** perf17 à perf21 sont intégrés. perf22 est en cours.
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
 
@@ -60,6 +60,17 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - la sauvegarde refusait les doses en cours de transport pour une exérèse ;
   - une ancienne migration ajoutait la laine de mouton aux anciennes politiques de vêtements.
 
+### Import 42 (schéma 466)
+
+- **Infestation :** un vrai tunnel apparaît, puis une ruche qui se réveille et fait naître ses insectes.
+- **Épaves de vaisseau :** l'épave défoliante et l'épave psychique tombent du ciel. On peut les attaquer, et elles agissent jusqu'à leur destruction.
+- **Événements :**
+  - les météorites, avec leurs gisements ;
+  - la migration de troupeaux sauvages à travers la région ;
+  - l'offre d'accueil d'un voyageur, à partir de sa lettre.
+- **Opérations vétérinaires :** elles utilisent l'anatomie de chaque espèce, avec la réservation du patient, du chevet et des doses.
+- **Corrigé :** le test du climatiseur, dont les données de test étaient fausses, ainsi que de vrais défauts sur les épaves, le voyageur, les tunnels et les ruches.
+
 **À chaque lot :** Yes, Test et GeneratedSave jouent 600 ticks et se rechargent à l'identique. Les fichiers RimWorld d'origine restent intacts. Le coût de simulation mesuré reste dans le bruit de mesure, mais aucun lot n'a pu prouver qu'il était strictement neutre.
 
 ## Performances
@@ -84,26 +95,41 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Les Forges gagnent 0,4 à 2,2 macro-ticks par seconde, mais le Worker reste à 31-32 ms par macro-tick.
   - Yes passe sous le budget dans deux mesures sur trois.
   - Sur Yes, le plafond de rattrapage de 250 ms coûte jusqu'à 1,8 macro-tick par seconde dans les premières secondes. Il fait partie du contrat de réactivité validé, donc je le garde.
-- **perf21** continue sur le temps du Worker. Il signalera aussi les calculs qu'Elsewhere fait plus souvent que le jeu de base.
+- **perf21** a ajouté deux petites optimisations exactes, sur les recherches de chemin et sur l'encodage des mouvements, sans gain global au ×6. Son audit a surtout trouvé des calculs qu'Elsewhere fait bien plus souvent que le jeu de base :
+
+  | Calcul | Elsewhere | Jeu de base |
+  |---|---|---|
+  | Faim, sommeil et loisirs | tous les 10 ticks | tous les 150 ticks |
+  | Échange de chaleur entre les pièces | tous les 10 ticks | tous les 120 ticks |
+  | Pourrissement de la nourriture | tous les 10 ticks | tous les 250 ticks |
+  | Envie de manger ou de dormir pendant un travail | à chaque tick local | quand le travail finit ou est interrompu |
+
+  S'aligner sur le jeu de base est plus fidèle et devrait alléger la simulation. Comme cela change le déroulement de la partie, c'est confié au lot de jeu (import 43), avec ses tests et la vérification des témoins.
+- **perf22** travaille sur les envois vers l'affichage à ×6 et sur le temps de chargement d'une partie.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
 ## Tests
 
-Après chaque intégration, j'ai lancé le typage et les tests concernés, environ 800 fichiers en tout. Aucune régression nouvelle. Quelques échecs déjà présents avant ces lots demeurent :
+Après chaque intégration, j'ai lancé le typage et les tests concernés, près de 1 000 fichiers en tout. Quand un test échouait, j'ai relancé ce même test sur des versions antérieures pour savoir quel lot l'avait introduit.
 
-- `cooler.test.ts` échoue sur toutes les versions depuis avant l'import 39. L'import 42 en cherche la cause.
-- Deux tests longs, `cryptosleep-mapremoved-v447` et l'expédition de `heatwave`, dépassent leur délai de 30 s quand la machine est chargée, et déjà avant ces lots.
-- `native-phase-capture297` fige le texte d'un fichier que les lots de performances ont modifié.
-- Six tests n'avaient pas encore prévu les vaches et les moutons de l'import 41 : modèles d'animaux, tailles des bébés, meutes, tuques, recettes de fonte et import d'objets. Elles passaient avant l'import 41. Le lot de jeu suivant doit vérifier, test par test, s'il s'agit d'attentes périmées ou d'un vrai défaut.
-- `wildlife-lazy-readers` échouait déjà avant ces lots.
+- **Corrigés depuis :**
+  - `cooler.test.ts`, en échec depuis avant l'import 39 : les données de test étaient fausses ;
+  - `native-phase-capture297`, qui figeait le texte d'un fichier modifié depuis ;
+  - deux tests de modèles d'animaux qui ne prévoyaient pas les vaches et les moutons.
+- **Encore en échec, confiés à l'import 43 :** quatre tests qui passaient avant l'import 41.
+  - Le plus important : une ancienne sauvegarde valide (schéma 402) est refusée. Il peut s'agir d'un vrai défaut.
+  - Les trois autres portent sur les tuques, les recettes de fonte et les meutes.
+  - S'y ajoute `wildlife-lazy-readers`, en échec depuis avant ces lots.
+- **Délais dépassés :** deux tests longs, `cryptosleep-mapremoved-v447` et l'expédition de `heatwave`, dépassent leur délai de 30 s quand la machine est chargée. C'était déjà le cas avant ces lots.
 
 ## Ce qui reste ouvert
 
-- **Import 42 en cours :**
-  - l'infestation et les deux épaves de vaisseau, encore sans effet ;
-  - les événements divers manquants : l'inconnu qui rejoint la colonie, la météorite, la migration animale et l'homme sauvage ;
-  - les opérations vétérinaires.
+- **Import 43 en cours :**
+  - les cinq tests ci-dessus ;
+  - l'alignement des rythmes sur le jeu de base : besoins, chaleur des pièces, pourrissement, envies pendant un travail ;
+  - l'homme sauvage, les stratégies de raid manquantes et les renforts alliés ;
+  - la suite du relevé des manques.
 - **Génération des candidats de départ :** les noms, les relations, les blessures de départ et l'équipement ne suivent pas encore le jeu de base.
 - **Les Forges à ×6 :** sous la cible de 36 macro-ticks par seconde.
 - **Suggestion à valider par toi :** ajouter `optimizeDeps.entries ['*.html']` dans `vite.config.ts`. Je n'y ai pas touché.
