@@ -73,6 +73,14 @@ it('has a closed physical deadline shape, rejects future state and exposes real 
  const absent=fixture(),rng=absent.rng;expect(advanceInfestation461(absent)).toEqual({tunnelsChanged:false,structuresChanged:false,actorsChanged:false,plantsChanged:false});expect(absent.rng).toBe(rng);
 });
 
+it('retains the local-boundary receipt of an existing glowing pod during a physical phase',()=>{
+ const w=fixture();w.tick=1;w.phaseCore297=6;
+ const pod={kind:'glow-pod',id:10,x:18,z:18,orientation:0,footprint:'standard',factionId:7,
+   glowPod:{revision:1,madeAtCore:0,ageCore:-1,lastCore:10}};
+ expect(validCaveHiveBuilding256(pod,w.schemaVersion,w)).toBe(true);
+ expect(validCaveHiveBuilding256({...pod,glowPod:{...pod.glowPod,lastCore:16}},w.schemaVersion,w)).toBe(false);
+});
+
 it('emerges into a distinct enabled Hive with real forbidden jelly, then wakes and generates insects on its native ticks',()=>{
  const w=fixture();w.structures=[];w.tick=1;w.phaseCore297=7;
  const ctx={...context(w),atCore:17},random=new WorldGenerationRandom(17);

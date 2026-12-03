@@ -189,7 +189,7 @@ export function validateWildlife(w:World,version:number,ids:Set<number>):string[
   const s=w.wildlife;if(s===undefined)return [];
   const errors:string[]=[];
   if(!validAnimalTrainingTransport282(w))errors.push('Invalid animal training or local haul ownership.');
-  if(!validHiveLordHeader256(s,version,w.nextId,w.tick))return ['Invalid or future insect Lord header'];
+  if(!validHiveLordHeader256(s,version,w.nextId,w.tick,w.phaseCore297))return ['Invalid or future insect Lord header'];
   if(!validWildlifePredationState(w,version))errors.push('Invalid wildlife predation state.');
   if(!validWildlifeManhunterState(w,version,isCorePhysicalSchema297(version)?effectiveCore297(w):undefined))errors.push('Invalid wildlife manhunter state.');
   if(!validWildlifeExitState(w,version))errors.push('Invalid wildlife exit state.');
