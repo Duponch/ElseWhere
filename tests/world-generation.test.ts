@@ -5,6 +5,7 @@ import { addGroundMaterial, applyCommand, createWorld, deserializeWorld, hashWor
 import { blockedCells, reachableCells, routeToJob } from '../src/sim/pathfinding.ts';
 import type { Terrain, World } from '../src/sim/types.ts';
 import { geologicalField, siteStones, STONE_KINDS } from '../src/sim/geology.ts';
+import { MAX_EXTENDED_MAP_SIZE } from '../src/sim/map-config.ts';
 
 function neighbors(world: World, index: number): number[] {
   const x = index % world.width; const z = Math.floor(index / world.width);
@@ -224,6 +225,7 @@ describe('seeded temperate valley generation', () => {
     expect(long.jobs).toEqual([]);
     expect(long.piles.find(pile => pile.kind === 'wood')?.owner).toEqual({ type: 'ground', x: 249, z: 125 });
     expect(long.stock.wood).toBe(12);
-    expect(() => deserializeWorld(JSON.stringify({ ...long, width: 251 }))).toThrow('Invalid dimensions.');
+    expect(() => deserializeWorld(JSON.stringify({ ...long, width: 251 }))).toThrow('Invalid terrain grid.');
+    expect(() => deserializeWorld(JSON.stringify({ ...long, width: MAX_EXTENDED_MAP_SIZE + 1 }))).toThrow('Invalid dimensions.');
   },240_000);
 });
