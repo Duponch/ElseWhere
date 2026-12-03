@@ -17,6 +17,19 @@ Le chargement prépare un seul modèle de chapeaux, détaché, et sa géométrie
 
 Ces deux paires par colonie comprennent aussi la lecture de la croissance résidente dans Conseils. Le code du vêtement se déclenche aux Forges et le profil isole le coût de la construction du modèle. La dispersion des chargements ne permet pas de chiffrer isolément le surcoût de sa préparation. Les quatre paires conservent le monde d’ouverture et les pixels de la zone centrale. Données `tmp/perf-20261202/perf25/profil-*` et `gestes-*`.
 
+### Premier feu
+
+Dans les profils V8, le feu déclenche surtout la confirmation d’une publication. Elle occupe 37,4 ms sur Yes et 45,0 ms aux Forges dans des tâches de 47,5 et 72,6 ms. L’application graphique compte pour 19,4 et 28,4 ms. Les postes incluent l’admission des propriétaires, l’application des acteurs et les effets des structures. Les compilations synchrones observées durent au plus 0,1 ms par appel.
+
+La compilation initiale inclut désormais le feu au sol, même lorsqu’il est absent. L’application des effets utilise les structures et axes de porte déjà préparés par le contexte de surface. La liste inclut la fermentation, la géothermie et les mèches explosives. Une comparaison dont les clés suivent l’ordre des effets d’origine évite les reconstructions déclenchées par un ordre différent. Les entrées publiques conservent le parcours exhaustif.
+
+| Colonie | Tâche maximale témoin → candidat, ms | RAF maximale témoin → candidat, ms | Appels synchrones au geste |
+| --- | --- | --- | --- |
+| Yes | 75,4 → 39,1 et 77,7 → 36,9 | 87,4 → 45,8 et 91,6 → 41,6 | 2 → 0 et 2 → 0 |
+| Les Forges | 101,0 → 54,3 et 67,3 → 42,9 | 125,1 → 58,4 et 70,7 → 45,9 | 4 → 1 et 2 → 1 |
+
+Ces mesures incluent les autres changements du candidat. La série précédente, avec la seule lecture résidente de Conseils et la préparation du vêtement, ramenait déjà le premier feu à 41,7–43,7 ms sur Yes et à 52,1–52,6 ms aux Forges. La préparation du feu réduit le nombre d’appels synchrones au geste, tandis que le gain CPU propre aux effets reste confondu avec la dispersion entre séries. Données `gestes-complets-*`.
+
 ## Schéma 466 · `codex-perf24` · Chargement et premiers gestes
 
 Le témoin est `af6f4d4f`. Les deux bras chargent une seule carte dans Chrome WebGPU en mode normal, son et musique coupés. Chaque bras repart du fichier choisi dans le menu. Yes emprunte le véritable parcours d’import RimWorld et Les Forges celui d’une sauvegarde normale.

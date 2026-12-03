@@ -49,14 +49,16 @@ test('native doors preserve empty compile restoration and grown buffers',()=>{
 
 test('native VFX decision preserves every appliance branch and skips RAW geometry on a stable key',()=>{
   const w=world(),a=new StructureVfxLayer(),b=new StructureVfxLayer(),preparation=new SceneStructurePreparation();
-  const kinds:Structure['kind'][]=['mini-turret','autodoor','machining-table','fabrication-bench','electric-stove','fueled-stove','hi-tech-research-bench','multi-analyzer','battery','biofuel-refinery','chemfuel-generator','wood-generator','campfire','heater','bed'];
+  const kinds:Structure['kind'][]=['mini-turret','autodoor','machining-table','fabrication-bench','electric-stove','fueled-stove','hi-tech-research-bench','multi-analyzer','battery','biofuel-refinery','chemfuel-generator','wood-generator','campfire','heater','bed','fermenting-barrel','geothermal-generator','ied-incendiary','firefoam-popper'];
   w.structures=kinds.map((kind,i)=>({...building(kind,900+i,3+i%5*4,3+Math.floor(i/5)*5),power:{on:true,parentId:null}}));
   for(const s of w.structures)if(['fueled-stove','chemfuel-generator','wood-generator','campfire'].includes(s.kind))s.fuel={ticks:100,burned:0,autoRefuel:true};
   w.structures[0]!.turret=newMiniTurretState();w.structures[0]!.turret!.wick={startedAtCore:w.tick*10,endCore:w.tick*10+240};
   w.structures[1]!.door=newDoorState(w.tick);w.structures[8]!.battery={stored:600*120000/4};
+  const foam=w.structures[18]!;foam.breakdown={brokenAt:w.tick};foam.firefoam290={autoRebuild:false,wick:{startedAtCore:w.tick*10,endCore:w.tick*10+30}};
+  w.structures[17]!.iedWick357={startedAtCore:w.tick*10,endCore:w.tick*10+30};
   const check=(reset=false)=>{const prepared=preparation.read(w);a.adopt(w,reset);b.adoptNative(w,reset,prepared.axes,prepared.effects);expect(vfxAppearance(b)).toStrictEqual(vfxAppearance(a));};
   try{
-    check(true);const stable=vi.spyOn(b,'adopt');check();expect(stable).not.toHaveBeenCalled();stable.mockRestore();
+    check(true);const stable=vi.spyOn(b as unknown as {applyEffects:()=>void},'applyEffects');check();expect(stable).not.toHaveBeenCalled();stable.mockRestore();
     for(const index of [2,3,4,5]){w.pawns[0]!.state='working';w.pawns[0]!.cooking={stationId:w.structures[index]!.id,phase:'work'} as CookingTask;check();}
     w.pawns[0]!.cooking!.phase='output';check();
     w.structures[8]!.battery!.stored=0;check();w.structures[8]!.battery!.stored=600*120000;check();

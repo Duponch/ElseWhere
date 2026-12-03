@@ -43,6 +43,12 @@ test('far removes ground fire and structural FX, and keeps a sparse weather fiel
   try{
     detail.beginFrame(0,camera,100,world.tick);fire.adopt(world,true);structures.adopt(world,true);structures.setView(camera,target);fire.present(world.tick);structures.present(world.tick);weather.present(input);
     expect((fire.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount).toBe(0);expect(fire.mesh.visible).toBe(false);expect(structures.smoke.geometry.instanceCount).toBe(0);expect(weather.mesh.geometry.instanceCount).toBe(51);
+    const geometry=fire.mesh.geometry as THREE.InstancedBufferGeometry,positions=geometry.getAttribute('firePosition') as THREE.InstancedBufferAttribute,version=positions.version;
+    const restore=fire.prepareForCompile();
+    expect(fire.mesh.visible).toBe(true);expect(geometry.instanceCount).toBe(1);
+    restore();
+    expect(fire.mesh.visible).toBe(false);expect(geometry.instanceCount).toBe(0);
+    expect(geometry.getAttribute('firePosition')).toBe(positions);expect(positions.version).toBe(version);
     detail.setSettings({...detail.settings,enabled:false});detail.beginFrame(1,camera,100,world.tick);fire.present(world.tick);structures.present(world.tick);weather.present(input);
     expect((fire.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount).toBe(1);expect(structures.smoke.geometry.instanceCount).toBeGreaterThan(0);expect(weather.mesh.geometry.instanceCount).toBeGreaterThan(0);expect(world).toEqual(before);
     ensureFireState(world).items=[];fire.adopt(world);structures.adopt(world);fire.present(world.tick);structures.present(world.tick);weather.present({...input,rainRate:0});

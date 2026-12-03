@@ -121,6 +121,11 @@ export class FireLayer {
     this.drawn.length=count;if(dirty)positions.needsUpdate=slots.needsUpdate=true;
     (this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount=count;this.mesh.visible=count>0;this.cache.flush();
   }
+  prepareForCompile():()=>void {
+    const geometry=this.mesh.geometry as THREE.InstancedBufferGeometry,count=geometry.instanceCount,visible=this.mesh.visible;
+    this.mesh.visible=true;geometry.instanceCount=Math.max(1,count);
+    return ()=>{this.mesh.visible=visible;geometry.instanceCount=count;};
+  }
   setTexturesEnabled(enabled:boolean):void {setFireTexturesEnabled(this.mesh,enabled);}
   dispose():void {this.cache.dispose();this.flames.length=0;this.mesh.geometry.dispose();(this.mesh.material as THREE.Material).dispose();}
 }

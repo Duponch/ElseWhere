@@ -165,22 +165,19 @@ export class StructureVfxLayer {
   // V299_NATIVE_BEGIN
   /** Prototype-only entry for the centrally admitted, closed native path.
    * Neither this method nor an optional axes map supplies that admission.
-   * RAW adopt below remains literal, including its reads and construction.
-   * A miss deliberately pays this decision again in RAW adopt; a hit never
-   * constructs glow/smoke/fire arrays or evaluates their geometry. */
+   * A hit never constructs glow, smoke or fire geometry. A miss uses the
+   * same confirmed subjects and door axes as the decision. */
   adoptNative(world:GeyserWorld256,reset=false,preparedDoorAxes?:ReadonlyMap<number,0|1>,subjects:ReadonlyArray<World['structures'][number]>=world.structures):void {
-    // A reset is always a miss, exactly like RAW's key=null before capture.
-    // Avoid a second decision pass on that already-known cold branch.
-    if(reset){this.adopt(world,true);return;}
+    if(reset){this.applyEffects(world,true,subjects,preparedDoorAxes);return;}
     const working=new Set<number>();
     for(const pawn of world.pawns)if(pawn.state==='working'&&pawn.cooking?.phase==='work')working.add(pawn.cooking.stationId);
     const tokens:string[]=[],harvested=harvestedGeyserIds264(world);
+    for(const t of world.fires?.tornadoes421??[])tokens.push(`tornado:${t.id}:${t.x}:${t.z}:${world.tick}`);
     for(const g of world.geysers?.items??[])tokens.push(`geyser:${g.id}:${g.x}:${g.z}:${g.sprayTicksLeft>0&&!harvested.has(g.id)}:${knownSpawnedThing256(world,geyserCells256(world.width,g))}`);
     let doorAxes=preparedDoorAxes;
     for(const s of subjects){
       const on=s.kind==='geothermal-generator'?powerWatts(s,world)>0:isPowerActive(s),work=working.has(s.id);
       const wick=actualBombWick256(s)??(isIedTrapKind357(s.kind)?s.iedWick357:undefined);if(wick)tokens.push(`${s.id}:turret-wick:${wick.startedAtCore}`);
-      const foamWick=s.kind==='firefoam-popper'?s.firefoam290?.wick:undefined;if(foamWick)tokens.push(`${s.id}:firefoam-wick:${foamWick.startedAtCore}:${foamWick.endCore}`);
       if(s.kind==='autodoor'){
         doorAxes??=doorOrientations(world);
         const axis=doorAxes.get(s.z*world.width+s.x)??0;
@@ -221,10 +218,10 @@ export class StructureVfxLayer {
         const z=cells.reduce((sum,cell)=>sum+cell.z,0)/cells.length;
         tokens.push(`${s.id}:breakdown:${s.breakdown.brokenAt}:${x}:${z}`);
       }
+      const foamWick=s.kind==='firefoam-popper'?s.firefoam290?.wick:undefined;if(foamWick)tokens.push(`${s.id}:firefoam-wick:${foamWick.startedAtCore}:${foamWick.endCore}`);
       if(s.emp&&s.emp.untilCore>world.tick*10)tokens.push(`${s.id}:emp:${s.emp.untilCore}`);
     }
     for(const wave of world.firefoam290?.waves??[])tokens.push(`firefoam-wave:${wave.id}:${wave.nextCell}`);
-    for(const t of world.fires?.tornadoes421??[])tokens.push(`tornado:${t.id}:${t.x}:${t.z}:${world.tick}`);
     for(const p of world.projectiles??[])if(projectileGunTurret(p)&&Math.ceil(p.emittedAtCore/10)===world.tick)tokens.push(`turret-shot:${p.id}`);
     if(world.blindSmoke402)for(const [cell,density] of Object.entries(world.blindSmoke402))tokens.push(`blind-smoke:${cell}:${Math.ceil(density/32)}`);
     for(const wave of world.bombWaves??[])if(Math.ceil(bombDetonationCore(wave)/10)===world.tick){
@@ -236,11 +233,15 @@ export class StructureVfxLayer {
     }
     for(const fire of world.fires?.items??[])if(fire.attachedPawnId===undefined&&fire.attachedAnimalId===undefined)tokens.push(`${fire.id}:ground-fire:${fire.x}:${fire.z}:${fire.size}`);
     if(tokens.join('|')===this.key)return;
-    this.adopt(world);
+    this.applyEffects(world,false,subjects,doorAxes);
   }
   // V299_NATIVE_END
 
   adopt(world:GeyserWorld256,reset=false):void {
+    this.applyEffects(world,reset,world.structures);
+  }
+
+  private applyEffects(world:GeyserWorld256,reset:boolean,subjects:ReadonlyArray<World['structures'][number]>,doorAxes?:ReadonlyMap<number,0|1>):void {
     if(reset)this.key=null;
     const working=new Set<number>();
     for(const pawn of world.pawns)if(pawn.state==='working'&&pawn.cooking?.phase==='work')working.add(pawn.cooking.stationId);
@@ -264,8 +265,7 @@ export class StructureVfxLayer {
     const harvested=harvestedGeyserIds264(world);
     for(const g of world.geysers?.items??[]){const spraying=g.sprayTicksLeft>0&&!harvested.has(g.id);tokens.push(`geyser:${g.id}:${g.x}:${g.z}:${spraying}:${knownSpawnedThing256(world,geyserCells256(world.width,g))}`);if(spraying&&knownSpawnedThing256(world,geyserCells256(world.width,g)))puff(g.x+.5,.16,g.z+.5,g.id,.48,0,1.32,10);}
     const h=WORLD_SCALE.stonecutterHeight;
-    let doorAxes:ReadonlyMap<number,0|1>|undefined;
-    for(const s of world.structures){
+    for(const s of subjects){
       const on=s.kind==='geothermal-generator'?powerWatts(s,world)>0:isPowerActive(s),work=working.has(s.id);
       const wick=actualBombWick256(s)??(isIedTrapKind357(s.kind)?s.iedWick357:undefined);if(wick){
         tokens.push(`${s.id}:turret-wick:${wick.startedAtCore}`);

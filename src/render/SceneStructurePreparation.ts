@@ -5,13 +5,14 @@ import { penBoundaryAxes } from './pen-parts';
 import { readSnapshotStructureChanges,readSnapshotTileChanges } from '../bridge/snapshot-changes';
 import {readResidentCollectionChanges379} from '../bridge/resident-collection-changes-379';
 import {readResidentStructureMutableOrdinals379} from '../bridge/resident-structures-section-379';
+import {actualBombWick256} from '../sim/ancient-casket-explosive-state-256';
 
 export type SceneStructureGeometry=Pick<Structure,'id'|'kind'|'x'|'z'|'orientation'|'footprint'>;
 type Capture=SceneStructureGeometry&{effect:boolean};
 const effectKinds=new Set<string>(['firefoam-popper','electric-crematorium','electric-smelter','mini-turret','autodoor','machining-table','fabrication-bench','electric-stove',
   'fueled-stove','hi-tech-research-bench','multi-analyzer','battery','biofuel-refinery','chemfuel-generator',
-  'wood-generator','campfire','torch-lamp']);
-const effect=(s:Structure)=>effectKinds.has(s.kind)||!!s.casketWick||!!s.breakdown||!!s.emp;
+  'wood-generator','campfire','torch-lamp','fermenting-barrel','geothermal-generator']);
+const effect=(s:Structure)=>effectKinds.has(s.kind)||!!actualBombWick256(s)||!!s.iedWick357||!!s.breakdown||!!s.emp;
 const doorScoreKind=(kind:unknown)=>kind==='wall'||kind==='vent'||isRoomDoor(kind);
 const penBoundaryKind=(kind:Structure['kind'])=>kind==='fence'||kind==='fence-gate'||kind==='wall'||isRoomDoor(kind);
 const solidDoorTerrain=(terrain:World['tiles'][number]['terrain'])=>terrain==='rock'||terrain==='water';

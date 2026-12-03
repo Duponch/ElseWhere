@@ -1835,6 +1835,7 @@ export class SceneRenderCore {
     const restoreJournalBubbles=this.journalBubbles.prepareForCompile(),restoreDragMeasures=this.dragMeasureLabels.prepareForCompile();
     const restoreActionParticles=this.actionParticles.prepareForCompile();
     const restoreStructureVfx=this.structureVfx.prepareForCompile();
+    const restoreGroundFires=this.fires.prepareForCompile();
     const restoreWind=this.wind.prepareForCompile();
     const restoreRoofs=this.roofs.prepare();
     const restoreDoors=this.doors.prepareForCompile();
@@ -1911,7 +1912,7 @@ export class SceneRenderCore {
       // restorers must therefore run last to recover their real runtime flag.
       for (const [object, value] of culling) object.frustumCulled = value;
       restoreMechanoids();
-      restoreWind();restorePawnFires();restorePawnCargo();restoreWildlife();restoreAnimalCargo();restoreRopes();restoreFeedback();restoreJournalBubbles();restoreDragMeasures();restoreActionParticles();restoreStructureVfx();restoreRoofs();restoreDoors();restoreWalls();restoreCrops();restorePlants();restoreGrass();restoreDesignations();restoreFilth();restoreFloors();restoreClouds();restorePrecipitation();
+      restoreWind();restorePawnFires();restoreGroundFires();restorePawnCargo();restoreWildlife();restoreAnimalCargo();restoreRopes();restoreFeedback();restoreJournalBubbles();restoreDragMeasures();restoreActionParticles();restoreStructureVfx();restoreRoofs();restoreDoors();restoreWalls();restoreCrops();restorePlants();restoreGrass();restoreDesignations();restoreFilth();restoreFloors();restoreClouds();restorePrecipitation();
       restoreSnow();restoreBoxes();restoreArea();restoreTurretRange();restoreFacilityLinks();restoreMapOutline();restoreHints();restoreOrderRock();restoreConstruction();restoreGhosts();restoreDeep();
       restoreOverview();
       restoreLabels?.();
