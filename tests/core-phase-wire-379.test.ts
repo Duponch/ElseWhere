@@ -56,6 +56,21 @@ test('unsupported source descriptors, cycles, holes, numbers and depth use liter
  for(const payload of bad)expect(encodeCorePhaseWire379({...phase(),payload} as unknown as CorePhaseEnvelope297)).toBeUndefined();expect(reads).toBe(0);
 });
 
+test('encoder columns keep reentrant and successive transfers independent',()=>{
+ const outer={...phase(),payload:Array.from({length:1800},(_,i)=>i/3)},inner={...phase(),payload:[-0,17]};
+ let nested:CorePhaseWire379|undefined;
+ const source=new Proxy(outer,{getOwnPropertyDescriptor(target,key){
+  if(key==='payload')nested=transfer(inner);
+  return Reflect.getOwnPropertyDescriptor(target,key);
+ }});
+ const encoded=pack(source);
+ const later=transfer({...phase(),payload:[99]});
+ expect(nested).toBeDefined();
+ equivalent(expandCorePhaseWire379(nested!),inner,false);
+ equivalent(expandCorePhaseWire379(encoded.message),outer,false);
+ expect(expandCorePhaseWire379(later)).toMatchObject({payload:[99]});
+});
+
 function rejected(wire:unknown):void {expect(()=>captureNativeMessageForDeferred297(wire)).toThrow();expect(isCapturedCoreData297(wire)).toBe(false);}
 function manual(words:number[],numbers:number[],strings:string[],shapes:string[][]):CorePhaseWire379 {
  return {type:'actor-frontier-297',toCore:230,phaseWire379:{format:CORE_PHASE_GRAPH_FORMAT379,words:new Int32Array(words).buffer,numbers:new Float64Array(numbers).buffer,strings,shapes}};

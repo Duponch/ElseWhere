@@ -1,5 +1,105 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Schéma 460 · `codex-perf21` · 3 décembre
+
+Témoin `08037738`, après import 41. Yes est réimportée à zéro tic, sans planète. Les Forges reprend le témoin v432 avec migration par le client. Le premier passage de 36 s à ×6 aux Forges donne 31,43 macro-tics publiés/s et 30,26 ms de Worker actif par macro-tic, dont 21,67 de simulation, 5,66 de préparation et d’encodage, 1,05 d’observation et 0,20 de transfert. Données `tmp/perf-20261202/perf21/`.
+
+Le profil de 36 s du Worker empaqueté sous Node isole les fonctions. Aux Forges, en parts inclusives des échantillons, la faune représente 10,94 % (promenade 3,51 %), la planification 8,36 %, la préparation des phases d’acteurs 6,62 %, leur mise en binaire 3,33 %, la cuisine 2,78 %, la passe température et flore 2,33 % et le transport 2,22 %. Sur Yes, la faune et la planification représentent 14,34 % et 10,43 %, devant les décisions de besoins (5,42 %). Ces parts s’imbriquent et les durées Node ne servent pas à conclure sur le débit Chrome.
+
+Sur Yes, la première fenêtre Chrome donne 35,24 macro-tics publiés/s, 22,79 ms de Worker actif par macro-tic, dont 16,70 de simulation, 4,31 d’encodage et de préparation, 0,72 d’observation et 0,17 de transfert. La limite de rattrapage de 250 ms reste celle du produit.
+
+### Première série d’alternance à ×6
+
+Une instance Chrome WebGPU en mode normal, trois paires de 14 s par témoin, dans l’ordre A/B, B/A, A/B. Chaque bras recharge sa sauvegarde, avec son et musique coupés. A est `08037738`. B essaye ensemble la cible unique des recherches animales, le recours aux index et la sélection directe du premier travail, et le calcul des bornes d’une arborescence d’acteur pendant sa copie.
+
+| Mesure, trois paires A → B | Yes | Les Forges |
+|---|---:|---:|
+| Simulation, ms/macro-tic | 17,73 → 24,19 / 16,03 → 16,57 / 18,28 → 16,37 | 21,50 → 22,47 / 20,79 → 21,62 / 20,53 → 19,98 |
+| Encodage et préparation, ms/macro-tic | 4,93 → 6,42 / 4,71 → 4,46 / 4,80 → 4,70 | 5,64 → 6,02 / 5,23 → 5,49 / 5,22 → 5,91 |
+| Observation des acteurs, ms/macro-tic | 0,81 → 1,20 / 0,70 → 0,72 / 0,79 → 0,72 | 1,02 → 1,09 / 0,97 → 1,02 / 1,00 → 0,96 |
+| Worker actif, ms/macro-tic | 24,67 → 33,38 / 22,50 → 22,80 / 25,05 → 22,89 | 30,06 → 31,54 / 28,77 → 29,98 / 28,51 → 28,61 |
+| Macro-tics publiés/s | 35,19 → 29,27 / 35,76 → 35,74 / 35,38 → 35,67 | 31,13 → 30,61 / 32,76 → 31,56 / 33,28 → 34,11 |
+
+Le candidat groupé dépasse son témoin aux Forges de 0,10 à 1,48 ms/macro-tic et son écart de débit va de −1,20 à +0,83 macro-tic/s. Sur Yes, l’écart de Worker va de −2,16 à +8,71 ms et celui de débit de −5,92 à +0,29 macro-tic/s. La première fenêtre candidate de Yes compte 19 réservations atteignant la limite de rattrapage, contre quatre pour le témoin. Les 18 comparaisons de pixels fixes sont identiques. Les traces `qualification-*.json` couvrent aussi les encodages binaires seuls et les différents types de publication.
+
+En simulation seule, 16 paires de neuf macro-tics après 56 d’échauffement séparent les deux changements de simulation. Le parcours des piles via l’index et la sélection du premier travail donnent un écart médian de +0,06 ms dans `planWork` aux Forges (−0,62 à +1,13). La cible unique numérique donne +0,03 ms dans la recherche aux Forges (−0,04 à +2,05) et +0,08 ms sur Yes (−1,04 à +2,53). Les sauvegardes sont identiques après 200 macro-tics sur les deux cartes. Ces variantes et le calcul des bornes pendant la copie des acteurs sont retirés. Données `resident-*.json`.
+
+Une seconde variante de navigation conserve les ensembles de cibles et les règles de départage. Une reprise dont la couche de coût est déjà terminée saute la préparation de ses colonnes. Une recherche de travail construit directement les indices des cases d’interaction, dans l’ordre d’origine. Un trajet relu dans un champ déjà calculé évite d’allouer un ensemble pour sa destination. Au banc de 16 paires, le calcul du champ aux Forges gagne 0,077 ms/macro-tic en médiane (−2,442 à +0,110, 14 paires plus rapides). Sur Yes, l’écart médian donne +0,010 ms (−0,853 à +0,702). La simulation entière donne −0,033 ms aux Forges et +0,499 ms sur Yes, à l’intérieur de l’étendue des paires. Sauvegardes identiques à 200 macro-tics. Données `requetes-*.json`.
+
+L’ajout de tableaux réutilisables aux requêtes de repas et de refuge conserve ces sauvegardes. Une recherche qui échoue conserve deux copies détachées pour le refuge suivant. L’écart médian de la passe faune donne +0,24 ms aux Forges (−1,71 à +0,78) et +0,10 ms sur Yes (−0,50 à +1,16). Cette réutilisation est retirée. Données `tampons-*.json`.
+
+### Encodage des phases d’acteurs
+
+L’encodeur écrit dans deux colonnes typées réutilisables. Seuls des buffers transférables de taille exacte sortent du producteur. Un appel imbriqué possède ses colonnes et un paquet exceptionnel ne laisse pas de gros buffer résident. Le parcours des descripteurs, les limites du graphe, l’ordre des dictionnaires, les références et les doubles restent identiques.
+
+Sur les paquets du vrai Worker à ×6, le banc isole l’encodeur et compare les messages et buffers octet par octet. Douze paires alternées sous Node et V8, en ms par paquet après échauffement.
+
+| Témoin | Paquets | Médiane A → B | Écart apparié médian et étendue | Paires plus rapides |
+|---|---:|---:|---:|---:|
+| Yes | 96 | 0,231 → 0,224 | −0,0065 (−0,0146 à −0,0012) | 12/12 |
+| Les Forges | 97 | 0,761 → 0,740 | −0,0174 (−0,0439 à −0,0112) | 12/12 |
+
+Ce coût isolé représente seulement une partie de la préparation des publications. Les données `wire-micro-*.json` ne mesurent pas le transfert ni le débit du client.
+
+Les mêmes paquets ont ensuite été encodés en alternance dans Chrome 158.0.8127.89. La médiane passe de 0,180 à 0,159 ms sur Yes et de 0,570 à 0,515 ms aux Forges. Les écarts appariés donnent −0,019 ms (−0,024 à +0,007, 11/12 paires plus rapides) sur Yes et −0,052 ms (−0,065 à +0,099, 10/12) aux Forges. Dictionnaires et buffers identiques. Données `wire-chrome-*.json`.
+
+### Qualification dans le client à ×6
+
+Trois séries par carte dans une instance Chrome WebGPU normale, avec rechargement et fenêtres de 14 s. A est `08037738`, M ajoute l’encodeur et B ajoute aussi les trajets. Les ordres tournent A/M/B, M/B/A puis B/A/M. Toutes les fenêtres sont conservées dans `verification-*.json`. Les 54 comparaisons de pixels fixes (A/M, M/B et A/B) concordent.
+
+| Mesure, trois paires A → B | Yes | Les Forges |
+|---|---:|---:|
+| Simulation, ms/macro-tic | 17,39 → 17,12 / 17,40 → 17,84 / 15,85 → 16,36 | 20,48 → 22,53 / 22,52 → 22,49 / 22,41 → 22,17 |
+| Encodage et préparation, ms/macro-tic | 4,67 → 4,59 / 4,68 → 4,82 / 4,46 → 4,60 | 5,28 → 6,66 / 6,08 → 6,07 / 6,08 → 5,37 |
+| Dont encodage binaire seul, ms/macro-tic | 0,40 → 0,35 / 0,39 → 0,37 / 0,36 → 0,33 | 1,04 → 1,83 / 1,15 → 1,01 / 1,12 → 0,99 |
+| Observation des acteurs, ms/macro-tic | 0,78 → 0,73 / 0,76 → 0,78 / 0,69 → 0,72 | 0,96 → 1,07 / 1,12 → 1,07 / 1,06 → 1,07 |
+| Worker actif, ms/macro-tic | 23,97 → 23,52 / 24,00 → 24,62 / 22,04 → 22,73 | 28,47 → 32,22 / 31,75 → 31,63 / 31,57 → 30,54 |
+| Macro-tics publiés/s | 35,73 → 35,64 / 35,32 → 35,55 / 35,74 → 35,86 | 33,76 → 30,49 / 30,44 → 30,45 / 29,49 → 31,21 |
+
+| Mesure, trois paires A → M | Yes | Les Forges |
+|---|---:|---:|
+| Simulation, ms/macro-tic | 17,39 → 18,31 / 17,40 → 18,38 / 15,85 → 17,88 | 20,48 → 31,96 / 22,52 → 21,95 / 22,41 → 22,02 |
+| Encodage et préparation, ms/macro-tic | 4,67 → 5,30 / 4,68 → 4,88 / 4,46 → 4,71 | 5,28 → 9,75 / 6,08 → 5,54 / 6,08 → 5,44 |
+| Dont encodage binaire seul, ms/macro-tic | 0,40 → 0,39 / 0,39 → 0,37 / 0,36 → 0,36 | 1,04 → 1,72 / 1,15 → 1,05 / 1,12 → 0,96 |
+| Observation des acteurs, ms/macro-tic | 0,78 → 0,82 / 0,76 → 0,80 / 0,69 → 0,76 | 0,96 → 1,47 / 1,12 → 1,02 / 1,06 → 1,02 |
+| Worker actif, ms/macro-tic | 23,97 → 25,64 / 24,00 → 25,23 / 22,04 → 24,49 | 28,47 → 46,36 / 31,75 → 30,45 / 31,57 → 30,36 |
+| Macro-tics publiés/s | 35,73 → 35,40 / 35,32 → 34,93 / 35,74 → 34,48 | 33,76 → 20,18 / 30,44 → 30,90 / 29,49 → 30,92 |
+
+Le code retenu réunit les deux réductions ciblées. Sur Yes le débit varie de −0,09 à +0,23 macro-tic/s face au témoin, avec 22,73 à 24,62 ms de Worker actif. Aux Forges, les écarts vont de −1,03 à +3,75 ms et de −3,27 à +1,72 macro-tics/s. La médiane du Worker donne 31,57 → 31,63 ms et celle du débit 30,44 → 30,49. Le budget de 27,8 ms n’est atteint dans aucune fenêtre des Forges. Le bras M ralentit dans les trois paires de Yes, jusque dans la simulation. Les mesures du client ne permettent pas d’attribuer ce ralentissement à l’encodage ni d’annoncer un gain global. Les gains reproductibles portent sur l’encodeur isolé et sur la préparation du champ de chemin aux Forges.
+
+### Écarts de cadence à transmettre au lot projet
+
+Référence primaire, l’assemblage Core installé **1.6.4871 rev590** identifié dans [l’étude du tic par tic](etude-tic-par-tic-20261202.md), et les arbres de décision du XML installé. L’annonce officielle décrit le principe de répartition de la charge. [Ludeon, mise à jour 1.6](https://ludeon.com/blog/2025/06/announcing-odyssey-and-update-1-6/)
+
+| Famille | Elsewhere | Core 1.6.4871 |
+|---|---|---|
+| Baisse de faim et repos humains et animaux | Toutes les 10 unités Core dans `updateNeeds` et la passe faune | `Pawn_NeedsTracker.NeedsTrackerTick` lance les `NeedInterval` à 150 tics hachés par personnage. Voir `Need_Food.NeedInterval` et `Need_Rest.NeedInterval`. |
+| Baisse des loisirs et tolérances humaines | Tous les 10 tics Core dans `updateNeeds` et `recreation-rules.ts` | `Need_Joy.NeedInterval`, dans la même passe à 150 tics. Les gains pendant une activité relèvent du pilote de cette activité. |
+| Offres de nourriture et de repos pendant un travail humain | Proposition réexaminée par `processNeedsDecision300` avant la poursuite du travail, à chaque tic local, puis gardes propres à la recherche | `JobGiver_GetFood` et `JobGiver_GetRest` appartiennent à l’arbre principal. `Pawn_JobTracker.DetermineNextJob` le consulte selon la fin, l’expiration ou l’interruption d’une tâche. Le coucher a aussi sa propre vérification dans `Toils_LayDown`. |
+| Admission d’un secours pendant une promenade d’animal dressé | `tryStartPetRescue415` peut examiner les patients entre deux arêtes d’une promenade en cours, une fois `nextDecision` passé | `JobGiver_RescueNearby` figure dans l’arbre principal Animal. La promenade conserve son pilote jusqu’à sa fin ou son interruption. |
+| Échanges passifs des pièces avec les pièces voisines et l’extérieur | `temperature.ts` calcule l’échange toutes les 10 unités Core | `Verse.MapTemperature.MapTemperatureTick` appelle `RoomTempTracker.EqualizeTemperature` toutes les 120 unités Core. Rapport 12 pour cet échange, hors sources, refroidisseurs, aérations et portes. |
+| Expiration des aliments avec ticker Rare | Examen des expirations alimentaires toutes les 10 unités Core, avec des lectures thermiques lors de la passe et des contacts pertinents | `Verse.TickList` espace Rare de 250 et `CompRottable.CompTickRare` avance le composant par 250. Rapport 25 sur les examens systématiques comparables. Les œufs fécondés utilisent Normal. |
+
+Core appelle le traitement par intervalle d’un animal à 15 tics et consulte l’arbre constant des ordres par échéances de 30. Les offres de nourriture, de repos et de secours ci-dessus appartiennent à l’arbre principal. L’attente des promenades Elsewhere possède déjà une échéance native calculée. Le facteur 15 concerne les calculs des jauges et tolérances, sans préjuger du coût total des besoins ni des changements de seuil et d’ordre de décision. Le lot conserve ces cadences.
+
+La vie et la température des plantes suivent déjà 200 tics locaux, soit les 2 000 tics de `Plant.TickLong`. La croissance analytique à la lecture constitue une différence de modèle. Pour le pourrissement, l’âge suit des ancres thermiques, tandis que Core applique la température lue à son échéance. Il faut distinguer le passage d’expiration des lectures d’admission dans les tâches.
+
+### Familles import 41 dans les témoins
+
+Au chargement des deux témoins, aucun dossier de chirurgie courante ni de dégradation d’organe n’est actif, et aucun bovin ou ovin n’est présent. La production animale toutes espèces confondues représente 0,08 % aux Forges et 0,10 % sur Yes. Aux Forges, les propositions de récolte des animaux représentent 0,18 %, dont 0,15 point dans la recherche de chemin. `reconcileSurgery` représente 0,02 % aux Forges et 0,01 % sur Yes. L’exécution des soins, la dégradation d’organe et l’écriture des souvenirs alimentaires sont sous la résolution du profil sur les deux cartes. Cette séance mesure principalement les gardes de ces familles. Le coût d’une colonie qui exploite ces règles à grande échelle reste à qualifier.
+
+`CompHasGatherableBodyResource.CompTick` progresse chaque tic dans Core. `advanceAnimalProducts` progresse une fois par tic local, soit une cadence dix fois moindre, vaches et moutons compris. Les lectures qui proposent la traite et la tonte relèvent de la planification.
+
+### Contrôles
+
+Le typage et 276 tests ciblés passent avec un seul Worker Vitest. Le groupe de faune laisse un échec hérité à `wildlife-lazy-readers.test.ts:46`, reproduit avec le code de navigation de `08037738`. L’assertion observe un appel à `animalBody`. Le premier passage de la campagne longue de promenade a été interrompu pendant l’essai du candidat retiré. Les tests de navigation, de faune, d’acteurs, de ressources, de cycle de rendu et de préparation de surface ont été exécutés pour le code retenu.
+
+La preuve `native-phase-capture297` s’arrêtait à l’empreinte de `native-message-capture.ts`, commun au témoin et au candidat. Les quatre empreintes des modules candidats sont recalées sur les sources vérifiées, avec les mêmes comparaisons d’empreintes et les mêmes témoins historiques. Ses 26 tests passent.
+
+Le rejeu strict mixte compare chaque message, le monde confirmé et l’audio avec les vérifications d’adoption, de ressources, de terrain, de piles et de porteurs actives. Yes donne 554 messages après 134 macro-tics et Les Forges 757 après 135. Les sauvegardes finales restent identiques octet pour octet, empreintes abrégées `a0fa703b2c623d2c` et `69309adc237b2670`. Données `retenu-*-compare.json` et journaux de rejeu.
+
+Le contrôle de présentation du dépôt passe dans Chrome pour le minage et l’abattage avec changements de vitesse. Il couvre 21 263 images et ne relève aucune occupation d’une case solide. Données `presentation.log`.
+
 ## Schéma 452 · `codex-perf20` · 3 décembre
 
 Témoin `2ba56395`, après import 40. Yes a été réimportée à zéro tic, sans planète. Les Forges est la sauvegarde de charge v432, migrée par le client. Les premières fenêtres de 36 s chargent la partie en Chrome WebGPU normal, une instance, son et musique coupés. Elles servent à choisir les postes à mesurer en alternance.

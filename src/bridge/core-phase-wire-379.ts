@@ -16,27 +16,45 @@ const ObjectPrototype=Object.prototype,ArrayPrototype=Array.prototype,BufferProt
 const isArray=Array.isArray,ArrayType=Array,arrayJoin=Array.prototype.join,finite=Number.isFinite,safeInteger=Number.isSafeInteger,max=Math.max,IntWords=Int32Array,DoubleWords=Float64Array;
 const bufferLength=descriptor(BufferPrototype,'byteLength')!.get!,bufferResizable=descriptor(BufferPrototype,'resizable')?.get;
 const typedLength=descriptor(proto(IntWords.prototype),'length')!.get!;
+const typedBuffer=descriptor(proto(IntWords.prototype),'buffer')!.get!;
 const copyWords=IntWords.prototype.set,copyNumbers=DoubleWords.prototype.set;
 const SetType=Set,setHas=Set.prototype.has,setAdd=Set.prototype.add;
 const unsupported=Symbol('Unsupported Core phase graph');
 const phaseType=(v:unknown):v is CorePhaseEnvelope297['type']=>v==='actor-frontier-297'||v==='actor-phase-297';
 function sameKeys(a:readonly PropertyKey[],b:readonly PropertyKey[]):boolean {if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true;}
+interface EncodeColumns {words:Int32Array;numbers:Float64Array}
+let idleEncodeColumns:EncodeColumns|undefined;
 
 /** The real prepared phase already owns its detached data. The writer also
  * rechecks the graph domain during its one packing walk, so an unsupported
  * shape, cycle, number or extent retains the exact ordinary literal path. */
 export function encodeCorePhaseWire379(packet:CorePhaseEnvelope297):{readonly message:CorePhaseWire379;readonly transfer:ArrayBuffer[]}|undefined {
+ // Only exact-size copies leave the encoder. A nested call owns its own
+ // columns, and a one-off large graph must not leave a large resident buffer.
+ const columns=idleEncodeColumns??{words:new IntWords(1024),numbers:new DoubleWords(512)};
+ idleEncodeColumns=undefined;
  try{
   const type=descriptor(packet,'type'),toCore=descriptor(packet,'toCore');
   if(!type?.enumerable||!own(type,'value')||!phaseType(type.value)||!toCore?.enumerable||!own(toCore,'value')||typeof toCore.value!=='number'||!finite(toCore.value))return;
-  const words:number[]=[],numbers:number[]=[],strings:string[]=[],shapes:string[][]=[],stringIds=new Map<string,number>(),shapeIds=new Map<string,number>(),objects=new WeakMap<object,number>();
+  let {words,numbers}=columns,wordCount=0,numberCount=0;
+  let wordCapacity=typedLength.call(words) as number,numberCapacity=typedLength.call(numbers) as number;
+  const strings:string[]=[],shapes:string[][]=[],stringIds=new Map<string,number>(),shapeIds=new Map<string,number>(),objects=new WeakMap<object,number>();
   const subtreeNodes:number[]=[],subtreeHeights:number[]=[];
   let left=MAX_NODES;
-  const put=(tag:number,data=0)=>{if(data>LOW)throw unsupported;words.push((tag<<28)|data);};
+  const put=(tag:number,data=0)=>{
+   if(data>LOW)throw unsupported;
+   if(wordCount===wordCapacity){wordCapacity*=2;const grown=new IntWords(wordCapacity);copyWords.call(grown,words);words=columns.words=grown;}
+   words[wordCount++]=(tag<<28)|data;
+  };
   function walk(v:unknown,depth:number):number {
    if(--left<0||depth>MAX_DEPTH)throw unsupported;
    if(v===undefined){put(UNDEFINED);return 0;}if(v===null){put(NULL);return 0;}if(v===false){put(FALSE);return 0;}if(v===true){put(TRUE);return 0;}
-   if(typeof v==='number'){if(!finite(v))throw unsupported;put(NUMBER,numbers.length);numbers.push(v);return 0;}
+   if(typeof v==='number'){
+    if(!finite(v))throw unsupported;
+    put(NUMBER,numberCount);
+    if(numberCount===numberCapacity){numberCapacity*=2;const grown=new DoubleWords(numberCapacity);copyNumbers.call(grown,numbers);numbers=columns.numbers=grown;}
+    numbers[numberCount++]=v;return 0;
+   }
    if(typeof v==='string'){let id=stringIds.get(v);if(id===undefined){id=strings.length;stringIds.set(v,id);strings.push(v);}put(STRING,id);return 0;}
    if(typeof v!=='object')throw unsupported;
    const before=objects.get(v);
@@ -64,9 +82,15 @@ export function encodeCorePhaseWire379(packet:CorePhaseEnvelope297):{readonly me
    subtreeNodes[objectId]=1+start-left;subtreeHeights[objectId]=height;return height;
   }
   walk(packet,0);
-  const packedWords=new IntWords(words).buffer as ArrayBuffer,packedNumbers=new DoubleWords(numbers).buffer as ArrayBuffer;
+  const wireWords=new IntWords(wordCount),wireNumbers=new DoubleWords(numberCount);
+  copyWords.call(wireWords,new IntWords(typedBuffer.call(words),0,wordCount));
+  copyNumbers.call(wireNumbers,new DoubleWords(typedBuffer.call(numbers),0,numberCount));
+  const packedWords=typedBuffer.call(wireWords) as ArrayBuffer,packedNumbers=typedBuffer.call(wireNumbers) as ArrayBuffer;
   return {message:{type:type.value,toCore:toCore.value,phaseWire379:{format:CORE_PHASE_GRAPH_FORMAT379,words:packedWords,numbers:packedNumbers,strings,shapes}},transfer:[packedWords,packedNumbers]};
  }catch{return undefined;}
+ finally{
+  if(typedLength.call(columns.words)<=MAX_SCRATCH_ELEMENTS&&typedLength.call(columns.numbers)<=MAX_SCRATCH_ELEMENTS)idleEncodeColumns=columns;
+ }
 }
 
 // Native representation capture: only the original Object/Array data
