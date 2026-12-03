@@ -25,7 +25,6 @@ import {orbitalWillTrade338} from '../src/sim/orbital-trade-338.ts';
 import {pileFlammability,pileMaxHp} from '../src/sim/thing-damage-rules.ts';
 import {commercialItemMassGrams} from '../src/sim/commercial-mass.ts';
 import {DETERIORATION_RATES} from '../src/sim/deterioration-content.ts';
-import {isSpecialTextileMaterial383} from '../src/sim/special-textiles-383.ts';
 import {validConstructionMaterial} from '../src/sim/construction-materials.ts';
 import {FURNITURE_MATERIALS,furnitureMaxHitPoints} from '../src/sim/furniture-stats.ts';
 import {growingCultureChoices} from '../src/ui/growing-controls.ts';
@@ -66,14 +65,18 @@ test('Core facts: Devilstrand research, Plant_Devilstrand and DevilstrandCloth',
 });
 
 test('Fabric stuff: every textile garment family, the tuque included, with the Core factors applied',()=>{
-  const materials358=APPAREL_MATERIALS.filter(m=>!isSpecialTextileMaterial383(m));expect(materials358.at(-1)).toBe('devilstrand');expect(materials358).toHaveLength(23);
+  const materials358=APPAREL_MATERIALS.filter(material=>{
+    const item=apparelItemFor('shirt',material);
+    return validApparelShape({kind:'apparel',item,quantity:1,owner:{type:'ground',x:1,z:1},apparel:newApparelState(item)},358);
+  });
+  expect(materials358.at(-1)).toBe('devilstrand');expect(materials358).toHaveLength(23);
   expect(DEVILSTRAND_APPAREL_ITEMS_358).toHaveLength(10);
   for(const item of DEVILSTRAND_APPAREL_ITEMS_358){
     expect(APPAREL[item]).toMatchObject({material:'devilstrand'});expect(ITEM_DEFINITIONS[item]).toMatchObject({kind:'apparel',stackLimit:1,color:0xb43c3c});
     const family=APPAREL[item].family!;expect(apparelItemFor(family,'devilstrand')).toBe(item);
     expect(tailoringMaterialAllowed(family,'devilstrand')).toBe(true);
   }
-  expect(PRODUCTION_RECIPES.tuque.inputs.filter(m=>!isSpecialTextileMaterial383(m)).at(-1)).toBe('devilstrand');expect(tailoringMaterialAllowed('tuque','devilstrand')).toBe(true);
+  expect(PRODUCTION_RECIPES.tuque.inputs.filter(m=>materials358.some(material=>material===m)).at(-1)).toBe('devilstrand');expect(tailoringMaterialAllowed('tuque','devilstrand')).toBe(true);
   // Parka: 180 HP x 1.3, cold 20 x 2, armour 1.40/0.36/3.00 x 0.2.
   expect(APPAREL['devilstrand-parka']).toMatchObject({label:'Parka en soie du diable',hitPoints:234,coldInsulation:40,heatInsulation:0});
   expect(APPAREL['devilstrand-parka'].ratings.sharp).toBeCloseTo(.28,9);expect(APPAREL['devilstrand-parka'].ratings.blunt).toBeCloseTo(.072,9);
