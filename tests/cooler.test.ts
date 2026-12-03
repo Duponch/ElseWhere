@@ -1,8 +1,9 @@
 import { writeTestFileSync } from './test-output.ts';
-import { withoutHunting } from './scenarios/legacy-skills';
+import { readHistoricalSave } from './scenarios/old-schema';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492';
 import { expect,test } from 'vitest';
 
-import { applyCommand,stepWorld,serializeWorld,deserializeWorld,validateWorld,createWorld } from '../src/sim/index';
+import { applyCommand,stepWorld,serializeWorld,deserializeWorld,validateWorld } from '../src/sim/index';
 import { coolerFaces,coolerFaceBlocked,newCoolerState,advanceCoolers } from '../src/sim/cooler';
 import { AIR_CONDITIONING_COST,CLOTHING_RESEARCH_COST } from '../src/sim/research';
 import { TemperatureView,reconcileTemperature } from '../src/sim/temperature';
@@ -56,9 +57,15 @@ test('research switching, construction gating, invalid commands, migration and s
   expect(applyCommand(w,{type:'designate',kind:'cooler',material:'steel',x:3,z:3}).ok).toBe(false);
   const {w:active,s}=fixture();for(const target of [NaN,Infinity,-274,1001]){const before=serializeWorld(active);expect(applyCommand(active,{type:'cooler-target',structureId:s.id,target}).ok).toBe(false);expect(serializeWorld(active)).toBe(before);}
   command(active,{type:'cooler-target',structureId:s.id,target:-5});stepWorld(active,40);const copy=deserializeWorld(serializeWorld(active));stepWorld(active,100);stepWorld(copy,100);expect(copy).toEqual(active);
-  for(const corrupt of [(w:World)=>delete w.structures.find(s=>s.kind==='cooler')!.cooler,(w:World)=>w.structures.find(s=>s.kind==='cooler')!.cooler!.target=Infinity,(w:World)=>delete w.research!.airConditioning]){const bad=structuredClone(active);corrupt(bad);expect(validateWorld(bad).length).toBeGreaterThan(0);}
-  const old=JSON.parse(serializeWorld(createWorld(42,16,16)));old.schemaVersion=74;withoutHunting(old);expect(deserializeWorld(JSON.stringify(old)).research).toBeUndefined();
-  for(const corrupt of [(w:any)=>w.research={project:null,points:0,airConditioning:{points:0}},(w:any)=>w.pawns[0].health={tick:0,nextInjuryId:1,injuries:[],missing:[],bloodLoss:0,hypothermia:1},(w:any)=>w.structures[0]={id:w.nextId++,kind:'bed',x:0,z:0,orientation:0,footprint:'standard',cooler:{target:21,high:false}}]){const bad=structuredClone(old);corrupt(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow(/version 74/);}
+  for(const corrupt of [(w:World)=>delete w.structures.find(s=>s.kind==='cooler')!.cooler,(w:World)=>w.structures.find(s=>s.kind==='cooler')!.cooler!.target=Infinity]){const bad=structuredClone(active);corrupt(bad);expect(validateWorld(bad).length).toBeGreaterThan(0);}
+  // Core allows an acquired appliance before the colony knows its research.
+  // Only a new designation needs that completed project.
+  const acquired=structuredClone(active);delete acquired.research!.airConditioning;
+  expect(validateWorld(acquired)).toEqual([]);
+  expect(applyCommand(acquired,{type:'designate',kind:'cooler',material:'steel',x:3,z:2}).ok).toBe(false);
+  const historical=readHistoricalSave(new URL('../artifacts/heatwave-checkpoint-v74.json',import.meta.url)),old=JSON.parse(historical);
+  expect(old.schemaVersion).toBe(74);expect(deserializeWorld(historical).research).toBeUndefined();
+  for(const corrupt of [(w:any)=>w.research={project:null,points:0,airConditioning:{points:0}},(w:any)=>w.pawns[0].health={tick:w.tick,nextInjuryId:1,injuries:[],missing:[],bloodLoss:0,hypothermia:1},(w:any)=>w.structures[0]={id:w.nextId++,kind:'bed',x:0,z:0,orientation:0,footprint:'standard',cooler:{target:21,high:false}}]){const bad=structuredClone(old);corrupt(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow(/version 74/);}
 });
 
 test('a cooler breaches physically and conserves destruction salvage, with deterministic continuation',()=>{
@@ -107,7 +114,7 @@ test('player builds and researches a cold store, freezes real provisions, loses 
 
 
 test('helpers deliver the full recipe but only Construction 5 finishes; deconstruction returns half and cannot minify',()=>{
-  const w=deconstructionCamp(),p=w.pawns[0]!;p.skills.construction.level=4;p.schedule.fill('work');w.tick=2000;
+  const w=deconstructionCamp(),p=w.pawns[0]!;p.skills.construction.level=4;p.schedule.fill('work');setDeclaredSubsystemTick297(w,2000);
   w.research={project:null,points:0,airConditioning:{points:AIR_CONDITIONING_COST,completedAt:0}};
   addGroundMaterial(w,'steel',75,{x:10,z:16},'steel');addGroundMaterial(w,'steel',15,{x:10,z:17},'steel');addGroundMaterial(w,'component',3,{x:10,z:18},'component');refreshStock(w);
   command(w,{type:'designate',kind:'cooler',material:'steel',x:18,z:16});const job=w.jobs[0]!;
