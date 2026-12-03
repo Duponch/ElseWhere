@@ -96,7 +96,7 @@ const expandFullRetained=createFullRetainedCanonicalExpander379();
 const expandFilth=createFilthCanonicalExpander();
 // Rebuild the literal allocator independently of the product phase reader.
 // Message and World hashes can then compare a combined phase with the old Full.
-let sectionWorld:{epoch:number;revision:number;core:number;nextId:number;world:any}|undefined;
+let sectionWorld:{epoch:number;revision:number;core:number;nextId:number;speed:number;world:any}|undefined;
 function applySectionRows(before:any[],delta:any):any[]{
  const result=before.slice(0,delta.length);
  let last=-1;
@@ -114,13 +114,16 @@ function expandSectionPhase(message:any):any {
   let nextId=world.nextId;
   if(message.type==='resident-section-phase'){
     const phase=message.phase;
-    if(!sectionWorld||world.nextId!==0||publication.kind!=='delta'||publication.speed!==6||phase.epoch!==sectionWorld.epoch
+    const permittedSpeed=phase.retainGraphics==='actors'
+      ?sectionWorld?.speed===publication.speed&&[1,3,6].includes(publication.speed)&&core>sectionWorld.core
+      :publication.speed===6&&(phase.retainGraphics===undefined||phase.retainGraphics===true);
+    if(!sectionWorld||world.nextId!==0||publication.kind!=='delta'||!permittedSpeed||phase.epoch!==sectionWorld.epoch
        ||phase.epoch!==publication.epoch||phase.baseRevision!==sectionWorld.revision||phase.baseRevision!==publication.baseRevision
        ||phase.revision!==sectionWorld.revision+1||phase.revision!==publication.revision||phase.fromCore!==sectionWorld.core||phase.toCore!==core||core<sectionWorld.core)throw Error('Broken resident section phase predecessor');
     const written=Object.hasOwn(phase,'allocator');
     nextId=written?phase.allocator:sectionWorld.nextId;
     if(!Number.isSafeInteger(nextId)||nextId<sectionWorld.nextId||written&&nextId===sectionWorld.nextId)throw Error('Broken resident allocator delta');
-    statePhases++;if(written)allocatorEdits++;if(phase.retainGraphics===true)retainedGraphicAnchors++;
+    statePhases++;if(written)allocatorEdits++;if(phase.retainGraphics===true||phase.retainGraphics==='actors')retainedGraphicAnchors++;
     const literal={...world,nextId};
     for(const [key,edits] of Object.entries(phase.sections??{}) as [string,any][]){
       const prior=sectionWorld.world[key];
@@ -143,7 +146,7 @@ function expandSectionPhase(message:any):any {
     const {phase:_phase,...envelope}=message;
     message={...envelope,type:'resident-publication',publication:{...publication,world:literal}};
   }
-  sectionWorld={epoch:publication.epoch,revision:publication.revision,core,nextId,world:message.publication.world};
+  sectionWorld={epoch:publication.epoch,revision:publication.revision,core,nextId,speed:publication.speed,world:message.publication.world};
   return message;
 }
 // Private resource columns are expanded directly from the wire format here.
@@ -382,7 +385,7 @@ if(process.env.VERIFY_ADOPTION){
     if(packet.type==='campaign-only'){const result=reader.adoptCampaignOnly(packet);if(result.status!=='applied')throw Error('Campaign reader: '+JSON.stringify(result));owner.clear();return;}
     if(packet.type!=='snapshot')throw Error('Expected resident snapshot');
     const result=reader.adopt(packet);if(result.status!=='applied')throw Error('Resident reader: '+JSON.stringify(result));
-    if(packet.corePhase297)owner.adoptFull(result.world,packet.epoch,packet.revision,reader.readMotion(packet),packet.corePhase297,packet.speed as 0|1|3|6,packet.kind==='checkpoint',retainsResidentGraphicAnchor?.(packet)===true);
+    if(packet.corePhase297)owner.adoptFull(result.world,packet.epoch,packet.revision,reader.readMotion(packet),packet.corePhase297,packet.speed as 0|1|3|6,packet.kind==='checkpoint',retainsResidentGraphicAnchor?.(packet)??false);
     adoptedFulls++;return result.world;
   };
 }

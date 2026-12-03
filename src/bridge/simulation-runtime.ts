@@ -19,6 +19,7 @@ import {invalidateActorPathSources297} from '../sim/actor-path-source-297';
 import {invalidateActorRecordSources297} from '../sim/actor-record-source-297';
 import {coreMapId297,physicalVisibleCoreMap297} from './core-phase-data-297';
 import type {CorePhaseEnvelope297} from './core-phase-projection-297';
+import type {ResidentGraphicRetention} from './resident-section-phase';
 /// <reference lib="webworker" />
 import {pendingWorldEntry263} from '../sim/world-target-access-263';
 import {prepareWorldTargetEntry263} from '../sim/world-target-entry-263';
@@ -74,7 +75,7 @@ import { AudioCueRecorder } from './audio-cues';
 /** Both fixed entrypoints execute this identical authoritative engine. The
  * closed entry supplies its concrete transport encoder; public default stays
  * complete. Request ordering, clocks, ACK and SAVE never select that boundary. */
-export function startSimulationWorker(scope:DedicatedWorkerGlobalScope,send:(message:(Response&ShipOwnerReplyMetadata298)|ShipRuntimeResponse298)=>void,snapshots:SnapshotEncoder<true>=new SnapshotEncoder({structureDelta:true,minimumStructures:1000}),publishLocal?:(world:World,publication:SnapshotMessage<true>,originalPacket:SnapshotMessage<true>,calm:boolean,retainGraphics:boolean)=>void,createMotionRecorder:()=>MotionRecorder=()=>new MotionRecorder(),publishPhaseLocal?:(world:World,phase:CorePhaseEnvelope297)=>void,exclusiveTerrainOwner?:object,createPhasePublisher:()=>CorePhasePublisher297=()=>new CorePhasePublisher297(),calmGraphicAnchorIntervalMs=0):void {
+export function startSimulationWorker(scope:DedicatedWorkerGlobalScope,send:(message:(Response&ShipOwnerReplyMetadata298)|ShipRuntimeResponse298)=>void,snapshots:SnapshotEncoder<true>=new SnapshotEncoder({structureDelta:true,minimumStructures:1000}),publishLocal?:(world:World,publication:SnapshotMessage<true>,originalPacket:SnapshotMessage<true>,calm:boolean,retainGraphics:ResidentGraphicRetention)=>void,createMotionRecorder:()=>MotionRecorder=()=>new MotionRecorder(),publishPhaseLocal?:(world:World,phase:CorePhaseEnvelope297)=>void,exclusiveTerrainOwner?:object,createPhasePublisher:()=>CorePhasePublisher297=()=>new CorePhasePublisher297(),calmGraphicAnchorIntervalMs=0):void {
 let world: CampaignState | undefined;
 // Only fixed Worker entrypoints provide this owner. Mutable test/public
 // runtimes retain the complete scope-entry reference checks.
@@ -164,6 +165,7 @@ function resumeNeutralEncounter261(previous:object|undefined):void {
 let lastPublishedTick=-1;
 /** Wall time of the last complete publication; see publishDuePhysical297. */
 let lastFullPublishedAt=-Infinity;
+let lastPublishedSpeed=0;
 let lastCompleteGraphicAnchorAt=-Infinity;
 const CALM_FULL_INTERVAL_MS=250;
 /** Frontier: oldest age of the published World when changes are pending. A
@@ -221,7 +223,7 @@ function visibleOwner297():World|undefined {
 }
 const audioCues=new AudioCueRecorder();
 // Tick publications use this only after the presentation observers captured that tick.
-const publishCapturedTick = (checkpoint = false,calm=false) => {
+const publishCapturedTick = (checkpoint = false,calm=false,actorSection=false) => {
   let published: { epoch: number; revision: number } | undefined;
   if (world) {
     const publicationStarted=performance.now();
@@ -232,7 +234,12 @@ const publishCapturedTick = (checkpoint = false,calm=false) => {
     actualViewEpoch301=packet.epoch;
     const recordedMotion=motion.snapshot();
     const physicalFull297=isCorePhysicalSchema297(Number(visible.schemaVersion))?phasePublisher297.prepareFull(visible,packet.epoch,packet.revision,recordedMotion,coreMapId297(physicalVisibleWorld297()!),'frontier'):undefined;
-    const retainGraphics=!!publishLocal&&calm&&speed===6&&physicalFull297?.canRetainGraphics===true&&publicationStarted-lastCompleteGraphicAnchorAt<calmGraphicAnchorIntervalMs;
+    const withinGraphicDeadline=!!publishLocal&&physicalFull297?.canRetainGraphics===true&&publicationStarted-lastCompleteGraphicAnchorAt<calmGraphicAnchorIntervalMs;
+    let retainGraphics:ResidentGraphicRetention=false;
+    if(withinGraphicDeadline){
+     if(calm&&speed===6)retainGraphics=true;
+     else if(actorSection&&speed>0&&speed===lastPublishedSpeed&&physicalFull297?.continuesCore)retainGraphics='actors';
+    }
     const publication={...packet,urgentThreats:urgentThreats.snapshot(),motion:recordedMotion,...physicalFull297?{corePhase297:physicalFull297.metadata}:{},...cues.length?{audioCues:cues}:{}};
     // The fixed resident entry observes this exact confirmed World synchronously.
     // Commands, ACK, public snapshots and SAVE retain their existing path.
@@ -241,6 +248,7 @@ const publishCapturedTick = (checkpoint = false,calm=false) => {
     audioCues.commitPublication297(audioPublication297);
     published = { epoch: packet.epoch, revision: packet.revision };
     lastFullPublishedAt=performance.now();
+    lastPublishedSpeed=speed;
     if(!retainGraphics)lastCompleteGraphicAnchorAt=lastFullPublishedAt;
     if(!checkpoint){const cost=lastFullPublishedAt-publicationStarted;fullPublicationCostMs=fullPublicationCostMs>0?fullPublicationCostMs*.7+cost*.3:cost;}
   }
@@ -655,12 +663,12 @@ function physicalVisibleWorld297():World|undefined {
  if(presentationScope297&&physicalMemo297?.owner===world)return physicalMemo297.value;
  const value=physicalVisibleCoreMap297(world as World);if(presentationScope297)physicalMemo297={owner:world,value};return value;
 }
-function publishActualFull297(calm=false):void {
+function publishActualFull297(calm=false,actorSection=false):void {
  // Observers were already captured at the actual Core boundary. Calling
  // publish() here would scan Audio again even for silent terrain changes.
  const previous=observedWorld,current=visibleWorld();
  if(current&&current!==previous){presentationChanges.capture(current);motion.capture(current);ownedTerrain(()=>audioCues.capture(current));}
- publishCapturedTick(false,calm);
+ publishCapturedTick(false,calm,actorSection);
 }
 function publishDuePhysical297(force=false,batchTail=false):void {
  if(!world)return;const visible=physicalVisibleWorld297();if(!visible)return;
@@ -684,7 +692,7 @@ function publishDuePhysical297(force=false,batchTail=false):void {
   const interval=calmFullIntervalMs(now);
   const tail=batchTail&&(!phasePublisher297.frontierMode297||now-lastFullPublishedAt>=interval);
   const stale=phasePublisher297.frontierMode297&&now-lastFullPublishedAt>=Math.max(CALM_FULL_MAX_AGE_MS,interval);
-  if(force||!quiet||tail||stale||!phasePublisher297.frontierMode297&&phasePublisher297.quietBudgetExpired(now)){publishActualFull297(quiet&&!force&&phasePublisher297.frontierMode297);return;}
+  if(force||!quiet||tail||stale||!phasePublisher297.frontierMode297&&phasePublisher297.quietBudgetExpired(now)){publishActualFull297(quiet&&!force&&phasePublisher297.frontierMode297,!force&&phasePublisher297.canRetainActorGraphics297);return;}
   if(!phasePublisher297.frontierMode297)return;
  }
  if(!phasePublisher297.canPublishActors297)return;
@@ -740,7 +748,7 @@ function runCoreTask297(now:number):void {
   // Doors that opened or closed on the visible map: a frontier anchor ships
   // their state in the next actor packet; any other anchor needs a Full.
   if(row.doorsMoved297.length){if(phasePublisher297.frontierMode297)phasePublisher297.markDoors297(row.doorsMoved297);else phasePublisher297.requestFull();}
-  if(result.localTickCompleted)phasePublisher297.observeMacroActors297(visible);
+  if(result.localTickCompleted)phasePublisher297.observeMacroActors297(visible,!!publishLocal);
   // Preserve causal FX/strike/shot barriers. Audio-only work cues can use the
   // exact guarded actor envelope without forcing a complete World capture.
   const event=result.maps.some(item=>item.strikeAudio297.length>0||item.shotAudio297.length>0||item.projectileEvents.upserted.length>0||item.projectileEvents.removed.length>0);

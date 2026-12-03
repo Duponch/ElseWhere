@@ -7,12 +7,13 @@ import type {PresentationSegment} from '../sim/travel-timing';
 import {effectiveCore297} from '../sim/core-phase-297';
 import {frozenDataCopy297,frozenDataInPlace297} from './core-frozen-copy-297';
 import {isOwnedResidentActorListInternal} from './resident-actors-section';
+import type {ResidentGraphicRetention} from './resident-section-phase';
 import {hasOwnedResidentMotionCoreLimits297} from './resident-motion';
 import {isCapturedCoreData297} from './native-message-capture';
 import {coreAnchor297,coreInteger297,coreOwnRecord297,copyCoreData297,readCorePhaseData297,sameCoreLayout297,validCoreTrace297} from './core-phase-data-297';
 import {CORE_HUMAN_OPTIONAL297,CORE_ANIMAL_OPTIONAL297,CORE_MECH_OPTIONAL297,type CoreActorMode297,type CoreActorScene297,type CoreHumanPose297,type CoreAnimalMeal297,type CoreActorSceneRecord297,type CorePhaseAnchor297,type CoreFullPhaseMetadata297,type CorePhaseTypedProjection297,type CoreActorProjection297,type CoreProjectileTrace297,type CorePathKeep297} from './core-phase-projection-297';
 
-type State={anchor:CorePhaseAnchor297;validationAnchor:CorePhaseAnchor297;world:World;actorScene:CoreActorScene297;actorMode:CoreActorMode297;core:number;nextId:number;seq:number;tracks:PawnTrack[];trackSlots?:ReadonlyMap<number,number>;trace:Map<number,CoreProjectileTrace297>};
+type State={anchor:CorePhaseAnchor297;validationAnchor:CorePhaseAnchor297;world:World;actorScene:CoreActorScene297;actorMode:CoreActorMode297;core:number;speed:0|1|3|6;nextId:number;seq:number;tracks:PawnTrack[];trackSlots?:ReadonlyMap<number,number>;trace:Map<number,CoreProjectileTrace297>};
 export interface PreparedCoreFull297 {readonly previous:object|undefined;readonly projection:CorePhaseTypedProjection297;readonly owner:object}
 export interface PreparedCorePhase297 {readonly previous:object;readonly projection:CorePhaseTypedProjection297;readonly owner:object}
 // The resident decoder and the phase parser have already checked the
@@ -50,14 +51,15 @@ export class CorePhaseFrameOwner297 {
  get currentNextId():number|undefined{return this.state?.nextId;}
  get currentAnchor():CorePhaseAnchor297|undefined{return this.state?.anchor;}
  get currentSequence():number|undefined{return this.state?.seq;}
- prepareFull(world:World,epoch:number,revision:number,motion:PawnTrack[]|undefined,metadata:unknown,speed:0|1|3|6,reset=false,retainGraphics=false):PreparedCoreFull297 {
+ prepareFull(world:World,epoch:number,revision:number,motion:PawnTrack[]|undefined,metadata:unknown,speed:0|1|3|6,reset=false,retainGraphics:ResidentGraphicRetention=false):PreparedCoreFull297 {
   if(!isCorePhysicalSchema297(Number(world.schemaVersion)))throw Error('Phase anchor requires current schema297');
   const core=effectiveCore297(world),m=copyCoreData297(metadata);
   const frontier=coreOwnRecord297(m)&&Object.hasOwn(m,'actorMode297');
   if(!coreOwnRecord297(m)||Reflect.ownKeys(m).length!==(frontier?4:3)||frontier&&m.actorMode297!=='frontier'||!Object.hasOwn(m,'mapId')||!Object.hasOwn(m,'core')||!Object.hasOwn(m,'projectilesRetained')||m.core!==core||!coreInteger297(m.mapId)||!Array.isArray(m.projectilesRetained))throw Error('Invalid full Core phase metadata');
   const validationAnchor=coreAnchor297(world,epoch,revision,core,m.mapId),old=this.state,same=!reset&&old?.anchor.epoch===epoch&&old.anchor.mapId===m.mapId;
   if(same&&(core<old!.core||world.nextId<old!.nextId))throw Error('Full World predates its committed actor phase');
-  if(retainGraphics&&(!same||speed!==6||!frontier||old!.actorMode!=='frontier'||revision!==old!.validationAnchor.revision+1||!sameCoreLayout297(old!.anchor,validationAnchor)))throw Error('Resident section cannot retain the graphic anchor');
+  if(retainGraphics&&(!same||!frontier||old!.actorMode!=='frontier'||revision!==old!.validationAnchor.revision+1||!sameCoreLayout297(old!.anchor,validationAnchor)||
+   (retainGraphics==='actors'?(speed!==1&&speed!==3&&speed!==6)||old!.speed!==speed||core<=old!.validationAnchor.core:speed!==6)))throw Error('Resident section cannot retain the graphic anchor');
   const anchor=retainGraphics?old!.anchor:validationAnchor;
   if(!Array.isArray(motion))throw Error('Full Core anchor lost confirmed tracks');
   // The native resident decoder can prove the exact finite/occurrence/depth
@@ -76,7 +78,7 @@ export class CorePhaseFrameOwner297 {
    isOwnedResidentActorListInternal(humans)?humans:frozenDataInPlace297(humans),
    isOwnedResidentActorListInternal(animals)?animals:frozenDataInPlace297(animals),
    isOwnedResidentActorListInternal(mechanical)?mechanical:frozenDataInPlace297(mechanical));
-  const next:State={anchor,validationAnchor,world,actorScene,actorMode,core,nextId:world.nextId,seq:0,tracks,trackSlots,trace};
+  const next:State={anchor,validationAnchor,world,actorScene,actorMode,core,speed,nextId:world.nextId,seq:0,tracks,trackSlots,trace};
   const projection:CorePhaseTypedProjection297=Object.freeze({kind:'full',audioCues:Object.freeze([]),anchor,...retainGraphics?{residentRevision:revision}:{},phaseSeq:0,nextId:world.nextId,fromCore:core,core,speed,world,actorScene,actors:Object.freeze([]),tracks,projectiles:Object.freeze({upserted:Object.freeze([...trace.values()]),removed:Object.freeze([])})});
   const result=Object.freeze({previous:old,projection,owner:this.identity});this.prepared.set(result,next);return result;
  }
@@ -84,7 +86,7 @@ export class CorePhaseFrameOwner297 {
   const next=this.prepared.get(prepared);if(!next||prepared.owner!==this.identity||prepared.previous!==this.state)throw Error('Stale Core full staging');
   this.prepared.delete(prepared);this.state=next;return prepared.projection;
  }
- adoptFull(world:World,epoch:number,revision:number,motion:PawnTrack[]|undefined,metadata:unknown,speed:0|1|3|6,reset=false,retainGraphics=false):CorePhaseTypedProjection297 {
+ adoptFull(world:World,epoch:number,revision:number,motion:PawnTrack[]|undefined,metadata:unknown,speed:0|1|3|6,reset=false,retainGraphics:ResidentGraphicRetention=false):CorePhaseTypedProjection297 {
   return this.commitFull(this.prepareFull(world,epoch,revision,motion,metadata,speed,reset,retainGraphics));
  }
  prepare(raw:unknown):PreparedCorePhase297 {

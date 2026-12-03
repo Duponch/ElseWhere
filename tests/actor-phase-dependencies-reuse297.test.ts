@@ -41,6 +41,16 @@ test('a capture that is not one of this module is ignored, never trusted',()=>{
  expect(result.data).toEqual(real.data);expect((result.data as Data).human).not.toBe((forged.data as Data).human);
 });
 
+test('a worn item can use a resident actor section while mixed unsupported dependencies still demand a complete anchor',()=>{
+ const world=createWorld(11,48,48),pawn=world.pawns[0]!,before=captureActorPhaseDependencies297(world);
+ world.piles.push({id:world.nextId++,kind:'apparel',item:'cloth-pants',quantity:1,owner:{type:'apparel',pawnId:pawn.id}});
+ const apparel=captureActorPhaseDependencies297(world,before);
+ expect(patchableDependencyChanges297(before,apparel)).toBeUndefined();
+ expect(patchableDependencyChanges297(before,apparel,true)).toStrictEqual({humans:[pawn.id],cargo:false,residentActorSection:true});
+ pawn.appearance!.hairColor^=0x101;
+ expect(patchableDependencyChanges297(before,captureActorPhaseDependencies297(world,apparel),true)).toBeUndefined();
+});
+
 test('warmed owned key lists still observe same-tick live value and key changes',()=>{
  const world=createWorld(11,48,48),pawn=world.pawns[0]!,appearance=pawn.appearance!;
  const held=captureActorPhaseDependencies297(world),original=JSON.stringify(held.data),color=appearance.hairColor,tick=world.tick;
