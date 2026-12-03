@@ -103,7 +103,7 @@ test('full bindings refuse patient/bed/contact/cargo conflicts and work without 
 });
 test('exclusive service and quantitative source reservations include surgery without duplicating a dose',()=>{
   const w=snapshot(),d=w.pawns[0]!,patient=w.pawns[1]!,other=structuredClone(d);other.id=w.nextId++;other.x=7;other.z=9;
-  other.surgery={...structuredClone(d.surgery!),spot:{x:7,z:10}};w.pawns.push(other);
+  other.surgery={...structuredClone(d.surgery!),bedId:d.surgery!.bedId!,spot:{x:7,z:10}};w.pawns.push(other);
   expect(validateSurgeries(w,179)).toContain('Duplicate surgical patient reservation.');
   expect(validateSurgeries(w,179)).toContain('Invalid surgical dose ownership or shared reservation.');
   delete other.surgery;other.tend={patientId:patient.id,spot:{x:7,z:10},phase:'approach',progress:0};

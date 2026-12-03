@@ -309,7 +309,7 @@ function queuedPileIds378(world:World,exceptPawn?:number,exceptPawns?:ReadonlySe
 /** A single-source query needs only membership, not every queued pile id.
  * Resolve a corpse's retained identity at most once, only if a queued order
  * targets a person or animal. Read afresh on every call, including while paused. */
-function queuedPileClaimed378(world:World,pileId:number,exceptPawn?:number,exceptPawns?:ReadonlySet<number>):boolean {
+export function queuedPileClaimed378(world:World,pileId:number,exceptPawn?:number,exceptPawns?:ReadonlySet<number>):boolean {
  if(Number(world.schemaVersion)<378)return false;
  let pile:MaterialPile|undefined,readPile=false;
  for(const pawn of orderedHumanCandidates379(world.pawns)){

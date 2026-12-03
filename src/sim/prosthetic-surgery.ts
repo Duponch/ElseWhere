@@ -39,12 +39,14 @@ import type { Reachability } from './pathfinding.ts';
 import type { NeedContext } from './needs.ts';
 import type { Cell,Pawn,World,MaterialPile } from './types.ts';
 import { structureById } from './structure-navigation.ts';
+import {isLocatedSurgery475} from './surgery-state.ts';
 
 const release=(w:World,d:Pawn):void=>{if(!releaseWork(w,d))interruptWork(w,d);};
 export function implantSurgeryReason(w:World,d:Pawn,p:Pawn|undefined,accepted=false):string|undefined {
   if(!isFreeSurgeryDoctor280(d))return 'Seul un colon libre peut opérer.';
   if(!accepted&&p){const reason=allowedAreaReason(w,d,p);if(reason)return reason;}
   const task=accepted?d.surgery:undefined,request=p?.surgeryRequest;
+  if(task&&!isLocatedSurgery475(task))return 'La préparation de cette prothèse ne possède pas de chevet.';
   const refusal=backgroundWorkRefusal(d,'doctor')??medicalWorkRefusal(d);if(refusal)return refusal;
   if(workPriority(d,'doctor')===0)return 'Médecin est désactivé.';
   if(d.interruptedCargo)return 'Déposer la cargaison avant l’opération.';

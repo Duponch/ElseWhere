@@ -54,7 +54,7 @@ function working(c:Camp) {
   carrying(c);until(c.world,()=>actor(c.world,c.doctorId).surgery?.phase==='work');
   const doctor=actor(c.world,c.doctorId),patient=actor(c.world,c.patientId),task=doctor.surgery!;
   expect(task.consumedMedicine).toBe(c.item);expect(task.medicine).toBeUndefined();expect(units(c.world)).toBe(2);
-  expect(Math.abs(doctor.x-patient.x)+Math.abs(doctor.z-patient.z)).toBe(1);expect(doctor).toMatchObject({x:task.spot.x,z:task.spot.z,moveCooldown:0,state:'working'});
+  expect(Math.abs(doctor.x-patient.x)+Math.abs(doctor.z-patient.z)).toBe(1);expect(doctor).toMatchObject({x:task.spot!.x,z:task.spot!.z,moveCooldown:0,state:'working'});
   expect(patient.state).toBe('downed');expect(lyingPatient(patient)).toBe(true);expect(patient.health!.anesthetic).toBeDefined();
   expect(patient.surgeryRequest).toMatchObject({part:'left-arm'});expect(doctor.skills.medicine.xp).toBe(0);
 }
@@ -209,7 +209,7 @@ test('disappearance of the directly infected target or a newly solid bedside int
   for(const cause of ['infection','obstacle'] as const) {
     const c=surgeryCamp(),carryId=carrying(c),w=c.world,doctor=actor(w,c.doctorId),patient=actor(w,c.patientId);
     if(cause==='infection')patient.health!.infections!.cases=[]; // Prepared disappearance, not a claimed natural acquisition/recovery.
-    else {const spot=doctor.surgery!.spot;w.structures.push({id:w.nextId++,kind:'wall',x:spot.x,z:spot.z,orientation:0,footprint:'standard',material:'wood'});}
+    else {const spot=doctor.surgery!.spot!;w.structures.push({id:w.nextId++,kind:'wall',x:spot.x,z:spot.z,orientation:0,footprint:'standard',material:'wood'});}
     stepWorld(w);valid(w);expect(doctor.surgery).toBeUndefined();expect(patient.health!.anesthetic).toBeUndefined();expect(doctor.skills.medicine.xp).toBe(0);
     expect(units(w)).toBe(3);expect(w.piles.filter(pile=>pile.id===carryId)).toHaveLength(1);replay(w,3);
   }

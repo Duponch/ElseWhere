@@ -69,6 +69,7 @@ function retireFood(world:World,piles:Iterable<MaterialPile>):FoodRetirement469|
       || pawn.animalFeed && expired.has(pawn.animalFeed.phase==='pickup'?pawn.animalFeed.sourcePileId:pawn.animalFeed.carryPileId!)
       || pawn.animalCare?.medicine && expired.has(pawn.animalCare.phase==='pickup'?pawn.animalCare.medicine.sourcePileId:pawn.animalCare.medicine.carryPileId!)
       || pawn.tend?.medicine && expired.has(pawn.tend.phase==='pickup'?pawn.tend.medicine.sourcePileId:pawn.tend.medicine.carryPileId!)
+      || world.schemaVersion>=475&&pawn.surgery?.medicine && expired.has(pawn.surgery.phase==='pickup'?pawn.surgery.medicine.sourcePileId:pawn.surgery.medicine.carryPileId!)
       || pawn.feed && expired.has((pawn.feed.phase==='pickup'?pawn.feed.sourcePileId:pawn.feed.carryPileId)??-1)
       || pawn.ward?.kind==='food' && expired.has(pawn.ward.phase==='pickup'?pawn.ward.sourcePileId:pawn.ward.carryPileId!)
       || n?.kind === 'eat' && expired.has((n.phase === 'pickup' ? n.sourcePileId : n.carryPileId)??-1);

@@ -43,6 +43,8 @@ import { implantSurgeryReason,implantSurgeryProposal,processImplantSurgery,planS
 import { validImplantTaskRelations } from './surgery-ingredients.ts';
 import {isFreeSurgeryDoctor280} from './prisoner-surgery-rules-280.ts';
 import { structureById } from './structure-navigation.ts';
+import {isLocatedSurgery475} from './surgery-state.ts';
+import {processSurgeryPickup475,validSurgeryPickup475} from './surgery-pickup-475.ts';
 
 const release=(world:World,doctor:Pawn):void=>{if(!releaseWork(world,doctor))interruptWork(world,doctor);};
 /** Sparse pending requests cost no clinical/topology query on other pawns. */
@@ -66,9 +68,9 @@ export function surgeryReason(world:World,doctor:Pawn,patient:Pawn|undefined,acc
   if(!lyingPatient(patient)||carrierOf(world,patient.id))return 'Le patient doit être installé dans un lit.';
   const bed=currentMedicalBed(world,patient,false);
   if(isDoubleBedKind(bed?.kind))return 'L’opération exige un lit simple : le lit double reste un couchage civil.';
-  if(!bed||!rescueBedAvailable(world,bed,patient,doctor.id)||patient.x!==bed.x||patient.z!==bed.z||task&&task.bedId!==bed.id)return 'Le lit du patient n’est plus disponible.';
+  if(!bed||!rescueBedAvailable(world,bed,patient,doctor.id)||patient.x!==bed.x||patient.z!==bed.z||task&&isLocatedSurgery475(task)&&task.bedId!==bed.id)return 'Le lit du patient n’est plus disponible.';
   if(patientClaimed(world,patient.id,doctor))return 'Le patient est déjà pris en charge.';
-  if(task&&(!(bedServicePlace339(world,patient,task.spot)||(Math.abs(task.spot.x-bed.x)+Math.abs(task.spot.z-bed.z)===1&&canStandAt(world,task.spot)))||reservedServiceCells(world,doctor.id).has(task.spot.z*world.width+task.spot.x)))return 'Le chevet n’est plus disponible.';
+  if(task&&isLocatedSurgery475(task)&&(!(bedServicePlace339(world,patient,task.spot)||(Math.abs(task.spot.x-bed.x)+Math.abs(task.spot.z-bed.z)===1&&canStandAt(world,task.spot)))||reservedServiceCells(world,doctor.id).has(task.spot.z*world.width+task.spot.x)))return 'Le chevet n’est plus disponible.';
   return undefined;
 }
 export function surgeryProposal(world:World,doctor:Pawn,patient:Pawn,reach:Reachability):{task:SurgeryTask;path:Cell[]}|undefined {
@@ -111,7 +113,8 @@ export function reconcileSurgery(world:World):void {
   }
   for(const doctor of world.pawns)if(doctor.surgery){
     const patient=world.pawns.find(p=>p.id===doctor.surgery!.patientId);
-    if(!allowedAreaServicesAllowed(world,doctor)||surgeryReason(world,doctor,patient,true)||!patient||(doctor.surgery.implant||doctor.surgery.cureScaria425||doctor.surgery.exciseCarcinoma460?!validImplantTaskRelations(world,doctor,patient,doctor.surgery):!doctor.surgery.consumedMedicine&&!medicineTaskValid(world,doctor,patient,doctor.surgery)))release(world,doctor);
+    const task=doctor.surgery;
+    if(!allowedAreaServicesAllowed(world,doctor)||surgeryReason(world,doctor,patient,true)||!patient||(!isLocatedSurgery475(task)?!validSurgeryPickup475(world,doctor,patient,task):task.implant||task.cureScaria425||task.exciseCarcinoma460?!validImplantTaskRelations(world,doctor,patient,task):!task.consumedMedicine&&!medicineTaskValid(world,doctor,patient,task)))release(world,doctor);
   }
 }
 export function processSurgery(world:World,doctor:Pawn,context:NeedContext,doctorGlow:()=>number,patientGlow:(cell:Cell)=>number):void {
@@ -122,6 +125,10 @@ export function processSurgery(world:World,doctor:Pawn,context:NeedContext,docto
   if(doctor.health&&medicalCivilTick271(doctor.health)<world.tick)updatePawnHealth(world,doctor);
   if(patient?.health&&medicalCivilTick271(patient.health)<world.tick)updatePawnHealth(world,patient);
   if(doctor.surgery!==task)return;
+  if(!isLocatedSurgery475(task)){
+    if(surgeryReason(world,doctor,patient,true)||!patient||!processSurgeryPickup475(world,doctor,patient,context))release(world,doctor);
+    return;
+  }
   if(surgeryReason(world,doctor,patient,true)||!patient||!task.consumedMedicine&&!((task.cureScaria425||task.exciseCarcinoma460)?validImplantTaskRelations(world,doctor,patient,task):medicineTaskValid(world,doctor,patient,task))){release(world,doctor);return;}
   if((task.cureScaria425||task.exciseCarcinoma460)&&task.ingredients?.some(i=>i.stage!=='placed')){if(!gatherImplantIngredient(world,doctor,task,context))release(world,doctor);return;}
   if(task.phase==='pickup'){pickupMedicalMedicine(world,doctor,task,context);return;}

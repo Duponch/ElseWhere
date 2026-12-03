@@ -71,7 +71,7 @@ function pawnClaim(w:World,p:Pawn,def:string,target:Target):Bound|undefined {
  if(def==='DoBill'&&p.surgery){
   const task=p.surgery,m=task.medicine;
   if(m&&(idIs(target,m.sourcePileId)||idIs(target,m.carryPileId)))return {kind:'médicament opératoire',detail:task.phase==='pickup'?'Dose originale réservée à la collecte.':'Dose originale réellement portée par le médecin, sans seconde réservation de pile au sol.'};
-  if(idIs(target,task.patientId)||cellIs(target,task.spot)||workSeat(w,target,task.spot))return {kind:'opération médicale',detail:m?'Patient et chevet portés par la vraie tâche ; dose originale encore détenue.':'Patient et chevet portés par la vraie tâche ; dose déjà consommée sans réservation fictive.'};
+  if(idIs(target,task.patientId)||cellIs(target,task.spot)||task.spot&&workSeat(w,target,task.spot))return {kind:'opération médicale',detail:task.spot?m?'Patient et chevet portés par la vraie tâche ; dose originale encore détenue.':'Patient et chevet portés par la vraie tâche ; dose déjà consommée sans réservation fictive.':'Patient réservé par la vraie collecte de dose ; aucun chevet futur réservé.'};
  }
  if(def==='DoBill'&&p.cooking){
   const c=p.cooking;

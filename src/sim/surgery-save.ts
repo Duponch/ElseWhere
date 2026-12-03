@@ -21,6 +21,8 @@ import {ARTIFICIAL_PARTS,artificialPartAvailable273,artificialPartIngredient273,
 import {isProstheticItem273} from './prosthetic-content-273.ts';
 import { validImplantTaskRelations } from './surgery-ingredients.ts';
 import type { Pawn,World } from './types.ts';
+import {isLocatedSurgery475} from './surgery-state.ts';
+import {validSurgeryPickup475} from './surgery-pickup-475.ts';
 
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -40,6 +42,15 @@ export function validSurgeryRequestShape(value:unknown,version:number,tick:numbe
 }
 export function validSurgeryTaskShape(value:unknown,version:number,w:Bounds):boolean {
  if(value===undefined)return true;
+ if(object(value)&&(!Object.hasOwn(value,'bedId')||!Object.hasOwn(value,'spot'))){
+  const m=value.medicine;
+  return version>=475&&!Object.hasOwn(value,'bedId')&&!Object.hasOwn(value,'spot')
+   &&keys(value,['patientId','part','phase','medicine','progress','workCore'],['common458','removePart459'])
+   &&int(value.patientId,1,w.nextId-1)&&validChoice(value,version)&&(Object.hasOwn(value,'common458')||value.removePart459===true)
+   &&value.phase==='pickup'&&value.progress===0&&value.workCore===0
+   &&object(m)&&keys(m,['item','sourcePileId','carryPileId','quantity'])&&isMedicine(m.item as never)
+   &&int(m.sourcePileId,1,w.nextId-1)&&m.carryPileId===null&&m.quantity===1;
+ }
  if(version<179||!object(value)||!keys(value,['patientId','part','bedId','spot','phase','progress','workCore'],['medicine','consumedMedicine',...version>=210?['implant','ingredients']:[],...isSchema273OrLater(version)?['removeArtificial273']:[],...version>=405?['harvest405']:[],...version>=425?['cureScaria425']:[],...version>=458?['common458']:[],...version>=459?['removePart459']:[],...version>=460?['exciseCarcinoma460']:[]])
   ||!int(value.patientId,1,w.nextId-1)||!int(value.bedId,1,w.nextId-1)||!validChoice(value,version)
   ||!object(value.spot)||!keys(value.spot,['x','z'])||!int(value.spot.x,0,w.width-1)||!int(value.spot.z,0,w.height-1)
@@ -88,8 +99,12 @@ export function validateSurgeries(w:World,version:number,onlyBedIds?:ReadonlySet
   const offMap=w.scout&&'pawn' in w.scout?w.scout.pawn.id:w.commercialTrip&&'pawn' in w.commercialTrip?w.commercialTrip.pawn.id:undefined;
   const serviceKey=(cell:{x:number;z:number})=>cell.z*w.width+cell.x;
   for(const p of w.pawns){
-    if(onlyBedIds&&!(p.surgery&&onlyBedIds.has(p.surgery.bedId))
-      &&!(p.need?.kind==='sleep'&&onlyBedIds.has(p.need.bedId??0)))continue;
+    if(onlyBedIds){
+      const collectingPatient=p.surgery&&!isLocatedSurgery475(p.surgery)?byId.get(p.surgery.patientId):undefined;
+      const surgicalBedId=p.surgery?.bedId??(collectingPatient?.need?.kind==='sleep'?collectingPatient.need.bedId:undefined);
+      if(!(surgicalBedId!==undefined&&surgicalBedId!==null&&onlyBedIds.has(surgicalBedId))
+        &&!(p.need?.kind==='sleep'&&onlyBedIds.has(p.need.bedId??0)))continue;
+    }
     if(!validPawnSurgeryShape(p,version,w)){errors.push('Invalid or future surgery state.');continue;}
     if(p.surgeryRequest){
       const active=work.get(p.id),anesthetic=p.health?.anesthetic;
@@ -97,19 +112,23 @@ export function validateSurgeries(w:World,version:number,onlyBedIds?:ReadonlySet
         ||anesthetic&&(!active||anestheticCivilBornAt271(p.health!)!<p.surgeryRequest.requestedAt))errors.push('Invalid surgical patient request.');
     }
     const t=p.surgery;if(!t)continue;
-    const patient=byId.get(t.patientId),bed=w.structures.find(b=>b.id===t.bedId&&isBedKind(b.kind));
+    const patient=byId.get(t.patientId),bed=w.structures.find(b=>b.id===(t.bedId??(patient?.need?.kind==='sleep'?patient.need.bedId:undefined))&&isBedKind(b.kind));
     if(!isColonist(p)||p.prisoner||p.visitor||p.podRescue||p.id===offMap||medicalWorkRefusal(p)||p.priorities.doctor===0||p.orders.active!==null
       ||p.draft||p.mental?.crisis||p.melee?.order||p.shooting?.order||t.exciseCarcinoma460&&p.skills.medicine.level<10||t.cureScaria425&&p.skills.medicine.level<8||t.implant&&p.skills.medicine.level<ARTIFICIAL_PARTS[t.implant].medicineSkill)errors.push('Invalid surgical doctor.');
     if(!patient||patient===p||patient.id===offMap||!patient.surgeryRequest||patient.surgeryRequest.part!==t.part
       ||patient.surgeryRequest.implant!==t.implant||patient.surgeryRequest.harvest405!==t.harvest405||patient.surgeryRequest.cureScaria425!==t.cureScaria425||patient.surgeryRequest.removePart459!==t.removePart459||patient.surgeryRequest.common458!==t.common458||patient.surgeryRequest.exciseCarcinoma460?.conditionId!==t.exciseCarcinoma460?.conditionId||patient.surgeryRequest.removeArtificial273!==t.removeArtificial273||surgeryRequestReason(patient,t.part,{version,...(t.phase==='work'?{allowAnesthetic:true as const}:{}),...(t.implant?{implant:t.implant}:{}),...(t.removeArtificial273?{removeArtificial273:t.removeArtificial273}:{}),...t.harvest405?{harvest405:true as const}:{},...t.cureScaria425?{cureScaria425:true as const}:{},...t.exciseCarcinoma460?{exciseCarcinoma460:t.exciseCarcinoma460}:{},...t.removePart459?{removePart459:true as const}:{},...t.common458?{common458:t.common458}:{}}))errors.push('Surgical task lacks an eligible matching patient.');
     if(patients.has(t.patientId))errors.push('Duplicate surgical patient reservation.');patients.add(t.patientId);
     if(!bed||isDoubleBedKind(bed.kind)||bed.prisoner&&(!isSchema280OrLater(version)||!patient?.prisoner)||!patient||!rescueBedAvailable(w,bed,patient,p.id)||!lyingPatient(patient)||patient.need?.kind!=='sleep'||patient.need.bedId!==bed.id||patient.x!==bed.x||patient.z!==bed.z
-      ||!(bedServicePlace339(w,patient,t.spot)||(Math.abs(t.spot.x-bed.x)+Math.abs(t.spot.z-bed.z)===1&&canStandAt(w,t.spot))))errors.push('Surgical patient or bedside is not physically installed.');
+      ||isLocatedSurgery475(t)&&!(bedServicePlace339(w,patient,t.spot)||(Math.abs(t.spot.x-bed.x)+Math.abs(t.spot.z-bed.z)===1&&canStandAt(w,t.spot))))errors.push('Surgical patient or bedside is not physically installed.');
     if(w.pawns.some(other=>other!==p&&(other.tend?.patientId===t.patientId||other.feed?.patientId===t.patientId||other.ward?.patientId===t.patientId||other.rescue?.patientId===t.patientId
-      ||serviceCell(other,w)&&serviceKey(serviceCell(other,w)!)===serviceKey(t.spot))))errors.push('Surgery conflicts with a patient or bedside reservation.');
+      ||isLocatedSurgery475(t)&&serviceCell(other,w)&&serviceKey(serviceCell(other,w)!)===serviceKey(t.spot))))errors.push('Surgery conflicts with a patient or bedside reservation.');
     // A queued sustaining command retains its independent priority intent.
     // The engine suspends that provider while this physical service is active.
     if(p.jobId!==null||p.haul||p.cooking||p.need||p.recreation.task||p.tend||p.feed||p.rescue||p.ward||p.research||p.animalCare||p.animalHandling||p.equipmentTask||p.hunting||p.burial||p.cleaning||p.firefighting||p.interruptedCargo)errors.push('Surgery conflicts with another doctor activity.');
+    if(!isLocatedSurgery475(t)){
+      if(p.state!=='moving'||!patient||!validSurgeryPickup475(w,p,patient,t))errors.push('Invalid exclusive surgical source pickup.');
+      continue;
+    }
     if(t.phase==='work'){
       if((t.implant&&isProstheticItem273(t.implant)||t.cureScaria425||t.exciseCarcinoma460)&&(!patient||!validImplantTaskRelations(w,p,patient,t)))errors.push('Invalid retained industrial surgery inputs.');
       if(!patient?.health?.anesthetic||t.workCore>(patient.health.tick-patient.health.anesthetic.bornAt+1)*10||!medicineAllowed(patient,t.consumedMedicine!)||p.state!=='working'||p.moveCooldown!==0||p.motion&&p.motion.end>w.tick||p.path.length||p.x!==t.spot.x||p.z!==t.spot.z

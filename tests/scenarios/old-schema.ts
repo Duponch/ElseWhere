@@ -735,3 +735,23 @@ export function withoutFurnitureMetals474(json:string):string {
   };
   visit(raw);return JSON.stringify(raw);
 }
+
+/** Explicit prepared-fixture projection only. asOldSchema itself retains a
+ * new source pickup so a historical validator can refuse the future state. */
+export function withoutUnlocatedSurgery475(json:string):string {
+ const raw=JSON.parse(json) as unknown;
+ const visit=(value:unknown):void=>{
+  if(!value||typeof value!=='object')return;
+  if(Array.isArray(value)){for(const entry of value)visit(entry);return;}
+  const row=value as Record<string,unknown>,task=row.surgery;
+  if(task&&typeof task==='object'&&!Array.isArray(task)&&!Object.hasOwn(task,'spot')&&!Object.hasOwn(task,'bedId')){
+   const pickup=task as Record<string,unknown>,medicine=pickup.medicine as Record<string,unknown>|undefined;
+   if(pickup.phase!=='pickup'||pickup.progress!==0||pickup.workCore!==0||!medicine||medicine.carryPileId!==null||medicine.quantity!==1
+    ||!['anesthetize','euthanize'].includes(String(pickup.common458))&&pickup.removePart459!==true
+    ||Object.keys(pickup).some(k=>!['patientId','part','phase','medicine','progress','workCore','common458','removePart459'].includes(k)))throw Error('Historical surgery projection requires a prepared unlocated single-dose pickup');
+   delete row.surgery;row.path=[];row.state='idle';row.moveCooldown=0;row.planCooldown=0;delete row.motion;
+  }
+  for(const entry of Object.values(row))visit(entry);
+ };
+ visit(raw);return JSON.stringify(raw);
+}

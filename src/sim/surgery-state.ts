@@ -13,7 +13,7 @@ export interface SurgicalIngredient {
 /** Patient intent survives the ordinary work interruption caused by anesthesia. */
 export interface SurgeryRequest {part:SurgicalPart;requestedAt:number;implant?:ArtificialPartKind;removeArtificial273?:ArtificialPartKind;harvest405?:true;cureScaria425?:true;removePart459?:true;common458?:CommonSurgery458;exciseCarcinoma460?:ExciseCarcinomaChoice460}
 /** One physical medical service. Medicine is owned only before administration. */
-export interface SurgeryTask {
+export interface LocatedSurgeryTask {
   patientId:number;part:SurgicalPart;bedId:number;spot:Cell;
   implant?:ArtificialPartKind;removeArtificial273?:ArtificialPartKind;harvest405?:true;cureScaria425?:true;removePart459?:true;common458?:CommonSurgery458;exciseCarcinoma460?:ExciseCarcinomaChoice460;ingredients?:SurgicalIngredient[];
   phase:'pickup'|'approach'|'work';
@@ -23,6 +23,19 @@ export interface SurgeryTask {
   /** Actual Core time worked, independent of the dynamic speed multiplier. */
   workCore:number;
 }
+/** Core DoBill toil 4 has selected and reserved its original dose, but has
+ * not yet resolved the patient's InteractionCell. Absence is real state:
+ * never serialize a future bed/spot simply to satisfy the located driver. */
+export interface SurgeryPickup475 {
+  patientId:number;part:SurgicalPart;phase:'pickup';medicine:TendMedicine;
+  common458?:CommonSurgery458;removePart459?:true;
+  bedId?:never;spot?:never;implant?:never;removeArtificial273?:never;
+  harvest405?:never;cureScaria425?:never;exciseCarcinoma460?:never;
+  ingredients?:never;consumedMedicine?:never;progress:number;workCore:number;
+}
+export type SurgeryTask=LocatedSurgeryTask|SurgeryPickup475;
+export const isLocatedSurgery475=(task:SurgeryTask):task is LocatedSurgeryTask=>
+  task.bedId!==undefined&&task.spot!==undefined;
 export type SurgeryCommand={type:'surgery-request';pawnId:number;part:SurgicalLimb}|{type:'surgery-cancel';pawnId:number}
   |{type:'surgery-install';pawnId:number;part:ArtificialPartSite;implant:ArtificialPartKind}
   |{type:'surgery-remove-prosthetic';pawnId:number;part:ArtificialPartSite;implant?:ArtificialPartKind}

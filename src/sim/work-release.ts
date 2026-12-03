@@ -48,7 +48,7 @@ export function humanSleepingSpotActors(world:World,ids:ReadonlySet<number>):Paw
   if(!ids.size)return [];
   const patients=new Set(world.pawns.filter(p=>ids.has(p.bedId??-1)||p.need?.kind==='sleep'&&ids.has(p.need.bedId??-1)).map(p=>p.id));
   return world.pawns.filter(p=>p.need?.kind==='sleep'&&ids.has(p.need.bedId??-1)
-    ||p.rescue&&ids.has(p.rescue.bedId)||p.surgery&&ids.has(p.surgery.bedId)
+    ||p.rescue&&ids.has(p.rescue.bedId)||p.surgery&&(ids.has(p.surgery.bedId??-1)||patients.has(p.surgery.patientId))
     ||p.ward&&patients.has(p.ward.patientId)||p.feed&&patients.has(p.feed.patientId)||p.tend&&patients.has(p.tend.patientId));
 }
 

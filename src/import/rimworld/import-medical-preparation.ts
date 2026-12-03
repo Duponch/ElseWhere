@@ -39,7 +39,7 @@ export function bindImportedMedicalApproach(j:Preparation,c:ImportedMedicalBill4
    ||!materialAllowedForPlayer256(pile)||!medicineAllowed(patient,pile.item)||!c.allowedMedicine?.includes(pile.item)
    ||w.packed.some(q=>q.owner.type==='pawn'&&q.owner.pawnId===p.id))return refuse('Le médecin ne porte pas la dose originale unique et autorisée.','model');
  const need=patient.need,bed=need?.kind==='sleep'?w.structures.find(s=>s.id===need.bedId):undefined,spot=importedMovementCell(ctx,node,'pather/destination');
- if(!bed||!spot||!bedServicePlace339(w,patient,spot)||text(node,'pather/moving')!=='True'||text(node,'pather/peMode')!=='OnCell'
+ if(!bed||!spot||!bedServicePlace339(w,patient,spot)||at(node,'pather/moving')&&text(node,'pather/moving')!=='True'||text(node,'pather/peMode')!=='OnCell'
    ||p.x===spot.x&&p.z===spot.z)return refuse('Le trajet ne désigne pas le chevet réel encore à rejoindre.','model');
  const grid=blockedCells(w),occupied=new Set<number>();
  const movement=readImportedChargedEdge(ctx,p,node,from=>{

@@ -42,7 +42,7 @@ it('retains the exact target through real admission, exclusive one-dose transpor
  expect(patient.health!.anesthetic).toBeUndefined();expect(units(w,'herbal-medicine')).toBe(3);
  const copy=checkpoint(w);stepWorld(w,2);stepWorld(copy,2);expect(copy).toEqual(w);
  until(w,()=>doctor.surgery?.phase==='work');expect(units(w,'herbal-medicine')).toBe(2);expect(doctor.motion?.end??0).toBeLessThanOrEqual(w.tick);
- expect(doctor.moveCooldown).toBe(0);expect(doctor).toMatchObject({x:doctor.surgery!.spot.x,z:doctor.surgery!.spot.z,state:'working'});
+ expect(doctor.moveCooldown).toBe(0);expect(doctor).toMatchObject({x:doctor.surgery!.spot!.x,z:doctor.surgery!.spot!.z,state:'working'});
  const anesthesia=structuredClone(patient.health!.anesthetic),rng=w.rng;command(w,{type:'surgery-cancel',pawnId:patient.id});
  expect(patient.health!.anesthetic).toEqual(anesthesia);expect(w.rng).toBe(rng);expect(patient.health!.missing).toEqual([]);expect(units(w,'herbal-medicine')).toBe(2);checkpoint(w);
 });

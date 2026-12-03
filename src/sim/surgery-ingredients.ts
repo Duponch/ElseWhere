@@ -62,7 +62,7 @@ export function planImplantIngredients(w:World,doctor:Pawn,patient:Pawn|WildAnim
 /** Shared runtime/save ownership check. Clinical eligibility and bedside
  * reservation remain the caller's responsibility. It performs no mutation. */
 export function validImplantTaskRelations(w:World,doctor:Pawn,patient:Pawn|WildAnimal|undefined,task:IngredientTask425):boolean {
-  if(!patient||!task.implant&&!task.removeArtificial273&&!task.cureScaria425&&!task.exciseCarcinoma460&&!task.operation466||task.medicine)return false;
+  if(!patient||!task.spot||!task.implant&&!task.removeArtificial273&&!task.cureScaria425&&!task.exciseCarcinoma460&&!task.operation466||task.medicine)return false;
   const operation=task.operation466;
   if(operation&&(!validAnimalSurgeryOperation466(operation,w.schemaVersion)||!('species'in patient)||!patient.surgery466||!sameAnimalSurgery466(patient.surgery466,operation)||task.implant||task.removeArtificial273||task.cureScaria425||task.exciseCarcinoma460))return false;
   const excise=operation?.exciseCarcinoma460??task.exciseCarcinoma460;

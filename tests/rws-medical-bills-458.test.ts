@@ -19,6 +19,7 @@ import {at} from '../src/import/rimworld/xml.ts';
 import {addMaterial,refreshStock,reservedSource} from '../src/sim/materials.ts';
 import type {BodyPartId} from '../src/sim/body-definition.ts';
 import type {World,Cell} from '../src/sim/types.ts';
+import {isLocatedSurgery475} from '../src/sim/surgery-state.ts';
 
 const original=readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8');
 const defs=['MedicineHerbal','MedicineIndustrial','MedicineUltratech'];
@@ -117,6 +118,7 @@ function carriedPreparation(){
  }
  expect(doctor.surgery?.phase).toBe('approach');expect(doctor.motion).toBeDefined();check(w);
  const task=structuredClone(doctor.surgery!),edge=structuredClone(doctor.motion!),dose=w.piles.find(q=>q.id===task.medicine!.carryPileId)!;
+ if(!isLocatedSurgery475(task))throw Error('The native carried approach must already have selected its bedside');
  expect(edge.start).toBeLessThan(w.tick);expect(edge.end).toBeGreaterThan(w.tick);expect(patient.health!.anesthetic).toBeUndefined();
  f.ctx=new ImportContext({...f.ctx.save,ticksGame:w.tick*10},f.ctx.map,w,f.ctx.notes,false);
  patientSource(f,bill('Euthanize'));
@@ -128,8 +130,9 @@ function carriedPreparation(){
  return {...f,source,task,edge,dose};
 }
 
-it('resumes the original carried surgical dose away from the bedside with its reservation and charged edge',()=>{
- const {ctx,w,doctor,patient,task,edge,dose}=carriedPreparation(),before={health:structuredClone(patient.health),piles:structuredClone(w.piles),skills:structuredClone(doctor.skills),rng:w.rng,next:w.nextId};
+it.each([true,false])('resumes the original carried surgical dose with its reservation and charged edge (moving serialized: %s)',serialized=>{
+ const {ctx,w,doctor,patient,task,edge,dose,source}=carriedPreparation(),before={health:structuredClone(patient.health),piles:structuredClone(w.piles),skills:structuredClone(doctor.skills),rng:w.rng,next:w.nextId};
+ if(!serialized){const path=at(source.node,'pather')!;path.children.splice(path.children.indexOf(at(path,'moving')!),1);}
  importActiveJobs(ctx);auditImportedReservations(ctx);
  expect(doctor.surgery).toEqual({...task,medicine:{item:dose.item,sourcePileId:dose.id,carryPileId:dose.id,quantity:1}});
  expect(doctor.motion).toMatchObject({from:edge.from,to:edge.to,start:edge.start,end:edge.end,coreMove297:true});
@@ -140,7 +143,7 @@ it('resumes the original carried surgical dose away from the bedside with its re
  expect(doctor.surgery?.consumedMedicine).toBe(dose.item);expect(w.piles.some(q=>q.id===dose.id)).toBe(false);expect(reload).toEqual(w);check(w);
 });
 
-it.each(['reservation','dose','destination','work','queue','edge'] as const)('refuses contradictory surgical travel proof: %s',kind=>{
+it.each(['reservation','dose','destination','work','queue','edge','stopped'] as const)('refuses contradictory surgical travel proof: %s',kind=>{
  const {ctx,w,doctor,patient,source}=carriedPreparation();
  if(kind==='reservation')at(ctx.map.node,'reservationManager/reservations')!.children.splice(0);
  if(kind==='dose')at(source.node,'jobs/curJob/targetB')!.text='Thing_OtherDose';
@@ -148,6 +151,7 @@ it.each(['reservation','dose','destination','work','queue','edge'] as const)('re
  if(kind==='work')at(source.node,'jobs/curDriver/ticksSpentDoingRecipeWork')!.text='1';
  if(kind==='queue')at(source.node,'jobs/curJob/targetQueueB')!.children.push(parseXml('<li>Thing_OtherDose</li>'));
  if(kind==='edge')at(source.node,'pather/nextCellCostLeft')!.text='0';
+ if(kind==='stopped')at(source.node,'pather/moving')!.text='False';
  const before={doctor:structuredClone(doctor),health:structuredClone(patient.health),piles:structuredClone(w.piles),rng:w.rng,next:w.nextId};
  importActiveJobs(ctx);
  expect(patient.surgeryRequest?.common458).toBe('euthanize');expect(doctor).toEqual(before.doctor);expect(patient.health).toEqual(before.health);expect(w.piles).toEqual(before.piles);expect(w.rng).toBe(before.rng);expect(w.nextId).toBe(before.next);

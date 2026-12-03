@@ -163,7 +163,7 @@ test('request refusals and corrupted held/staged ledgers are rejected before cre
     if(corrupt==='phase')task.phase='pickup';
     if(corrupt==='quantity')ingredients[0]!.quantity=2;
     if(corrupt==='alias')ingredients[1]!.pileId=ingredients[0]!.pileId;
-    if(corrupt==='staging')ingredients[0]!.cell={...task.spot};
+    if(corrupt==='staging')ingredients[0]!.cell={...task.spot!};
     if(corrupt==='medicine')ingredients.find(i=>i.item===c.item)!.item='herbal-medicine';
     expect(()=>deserializeWorld(serializeWorld(bad))).toThrow();
   }
