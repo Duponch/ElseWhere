@@ -2,7 +2,7 @@ import {isSchema256Or257} from './schema-compatibility-257.ts';
 import type {LocalBiomeRules256} from './local-biome-rules-v256.ts';
 import {WILD_PLANT_GENERATION_FACTS_256 as FACTS,type WildPlantGenerationDef256 as Def} from './wild-plant-generation-data-256.ts';
 import {WorldGenerationRandom} from './world-generation-random.ts';
-import {createWildPlantSpawner256} from './wild-plant-spawner-256.ts';
+import {createInitialWildPlantSpawner256} from './wild-plant-spawner-256.ts';
 import {clampPlant256,plantCellOrder256} from './wild-plant-generation-math-256.ts';
 
 const f=Math.fround;
@@ -73,7 +73,7 @@ export function validatePlantMap256(input:WildPlantMapInput256):readonly Def[] {
 /** Initial generation only; isolated planning remains independent of w.rng. */
 export function* generateInitialWildPlants256(input:InitialWildPlantsInput256):Generator<InitialWildPlantsProgress256,InitialWildPlantsResult256> {
  if(![input.stepSeed,input.worldSeed,input.tileHash].every(v=>Number.isInteger(v)&&v>=-2147483648&&v<=4294967295))throw Error('Invalid initial plant seeds');
- const order=validatePlantMap256(input),n=input.width*input.height,random=new WorldGenerationRandom(input.stepSeed),spawner=createWildPlantSpawner256(input,order);
+ const order=validatePlantMap256(input),n=input.width*input.height,random=new WorldGenerationRandom(input.stepSeed),spawner=createInitialWildPlantSpawner256(input,order);
  const cellOrder=plantCellOrder256(n,input.worldSeed,input.tileHash),placed:GeneratedInitialPlant256[]=[];
  for(let visited=0;visited<n;visited++){
   const c=cellOrder.cells[visited]!;

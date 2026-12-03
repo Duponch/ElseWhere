@@ -9,6 +9,7 @@ export interface PlantSpawnerCell256 {
  readonly terrainDefId:string;readonly terrainTags:readonly string[];readonly occupied:boolean;readonly blocksPlanting:boolean;readonly snowDepth:number;readonly sandDepth:number;
 }
 export interface PlantSpawnerRegionCounts256 {readonly count:number;readonly species:ReadonlyMap<string,number>}
+interface InitialPlantClusterCell256 {readonly x:number;readonly z:number;readonly def:Def|undefined}
 /** Single-use population built while the actual map captures its physical
  * owners. Transfer only within that synchronous composition; no World or
  * mutable Resource is retained and no population survives the advance. */
@@ -45,6 +46,9 @@ export class PlantRegionCache256 {
 export function createWildPlantSpawner256(input:WildPlantMapInput256,order:readonly Def[],cache?:PlantRegionCache256) {
  return createPlantSpawner256(input,order,cache);
 }
+export function createInitialWildPlantSpawner256(input:WildPlantMapInput256,order:readonly Def[]) {
+ return createPlantSpawner256(input,order,undefined,undefined,undefined,true);
+}
 export function createSpatialWildPlantSpawner256(input:PlantSpatialSpawnerInput256,order:readonly Def[]) {
  return createPlantSpawner256(input,order,undefined,input.spatial);
 }
@@ -54,7 +58,7 @@ export function createSpatialWildPlantSpawner256(input:PlantSpatialSpawnerInput2
 export function createPreparedSpatialWildPlantSpawner256(input:PlantSpatialSpawnerInput256,order:readonly Def[],population:PreparedPlantPopulation256) {
  return createPlantSpawner256(input,order,undefined,input.spatial,population);
 }
-function createPlantSpawner256(input:WildPlantMapInput256|PlantSpatialSpawnerInput256,order:readonly Def[],cache?:PlantRegionCache256,spatial?:PlantSpatialSpawnerInput256['spatial'],population?:PreparedPlantPopulation256) {
+function createPlantSpawner256(input:WildPlantMapInput256|PlantSpatialSpawnerInput256,order:readonly Def[],cache?:PlantRegionCache256,spatial?:PlantSpatialSpawnerInput256['spatial'],population?:PreparedPlantPopulation256,indexInitialClusters=false) {
  const n=input.width*input.height;
  const captured=spatial?undefined:input as WildPlantMapInput256;
  const ordinaryWeights=new Map<Def,number>();for(const row of input.rules.wildPlants)ordinaryWeights.set(row.defId as Def,f(row.commonality*2));
@@ -71,7 +75,24 @@ function createPlantSpawner256(input:WildPlantMapInput256|PlantSpatialSpawnerInp
  const topology=captured?(cache?cache.read(input.width,input.height,captured.regionTypes,base!):createPlantGenerationRegions256(input.width,input.height,captured.regionTypes,base!)):undefined;
  const regionCounts=new Int32Array(topology?.regions.length??0),regionSpecies=topology?.regions.map(()=>new Map<string,number>())??[],globalSpecies=population?.globalSpecies??new Map<string,number>();
  const at=population?.at??new Map<number,ExistingGenerationPlant256>();let totalPlants=population?.totalPlants??0;
- const record=(plant:ExistingGenerationPlant256)=>{at.set(plant.cell,plant);if(!plant.nonStump)return;totalPlants++;globalSpecies.set(plant.defId,(globalSpecies.get(plant.defId)??0)+1);if(spatial){spatial.record();return;}for(const r of touchablePlantRegions256(topology!,plant.cell,captured!.walkableNoDoor)){regionCounts[r]++;const counts=regionSpecies[r]!;counts.set(plant.defId,(counts.get(plant.defId)??0)+1);}};
+ // Initial generation asks once per map cell and grows a single population.
+ // Keep its occupied positions by block, including stumps. An entry keeps
+ // its slot on replacement, and the draw still uses sorted distances.
+ const side=16,columns=Math.ceil(input.width/side);
+ const clusters=indexInitialClusters?{blocks:new Array<InitialPlantClusterCell256[]|undefined>(columns*Math.ceil(input.height/side)),slots:new Int32Array(n).fill(-1)}:undefined;
+ const record=(plant:ExistingGenerationPlant256)=>{
+  if(clusters){
+   const x=plant.cell%input.width,z=Math.floor(plant.cell/input.width);
+   const key=Math.floor(z/side)*columns+Math.floor(x/side),cells=clusters.blocks[key]??=[];
+   const id=Object.hasOwn(FACTS,plant.defId)?plant.defId as Def:undefined;
+   const row={x,z,def:id&&FACTS[id].wildClusterRadius>0?id:undefined},slot=clusters.slots[plant.cell]!;
+   if(slot<0){clusters.slots[plant.cell]=cells.length;cells.push(row);}else cells[slot]=row;
+  }
+  at.set(plant.cell,plant);if(!plant.nonStump)return;
+  totalPlants++;globalSpecies.set(plant.defId,(globalSpecies.get(plant.defId)??0)+1);
+  if(spatial){spatial.record();return;}
+  for(const r of touchablePlantRegions256(topology!,plant.cell,captured!.walkableNoDoor)){regionCounts[r]++;const counts=regionSpecies[r]!;counts.set(plant.defId,(counts.get(plant.defId)??0)+1);}
+ };
  if(!population)for(const plant of input.existing)record(plant);
  const countAt=(region:PlantGenerationRegion256)=>spatial?spatial.counts(region,at).count:regionCounts[region.id]!;
  const speciesAt=(region:PlantGenerationRegion256,def:string)=>spatial?spatial.counts(region,at).species.get(def)??0:regionSpecies[region.id]!.get(def)??0;
@@ -106,8 +127,18 @@ function createPlantSpawner256(input:WildPlantMapInput256|PlantSpatialSpawnerInp
    });
    if(candidates.length){
     const clusterDistances=new Map<Def,number[]>(),cx=c%input.width,cz=Math.floor(c/input.width),radius=maxCluster*2;
-    for(let z=Math.max(0,cz-radius);z<=Math.min(input.height-1,cz+radius);z++)for(let x=Math.max(0,cx-radius);x<=Math.min(input.width-1,cx+radius);x++){
-     const cell=z*input.width+x,plant=at.get(cell),def=plant&&Object.hasOwn(FACTS,plant.defId)?plant.defId as Def:undefined;if(!def||FACTS[def].wildClusterRadius<=0)continue;const distance=delta(c,cell);if(distance>radius*radius)continue;
+    const west=Math.max(0,cx-radius),east=Math.min(input.width-1,cx+radius),north=Math.max(0,cz-radius),south=Math.min(input.height-1,cz+radius);
+    if(clusters){
+     for(let z=Math.floor(north/side);z<=Math.floor(south/side);z++)for(let x=Math.floor(west/side);x<=Math.floor(east/side);x++){
+      const cells=clusters.blocks[z*columns+x];if(!cells)continue;
+      for(const row of cells)if(row.def){
+       const dx=cx-row.x,dz=cz-row.z,distance=dx*dx+dz*dz;if(distance>radius*radius)continue;
+       const distances=clusterDistances.get(row.def)??[];distances.push(distance);clusterDistances.set(row.def,distances);
+      }
+     }
+    }else for(let z=north;z<=south;z++)for(let x=west;x<=east;x++){
+     const cell=z*input.width+x,plant=at.get(cell),def=plant&&Object.hasOwn(FACTS,plant.defId)?plant.defId as Def:undefined;
+     if(!def||FACTS[def].wildClusterRadius<=0)continue;const distance=delta(c,cell);if(distance>radius*radius)continue;
      const distances=clusterDistances.get(def)??[];distances.push(distance);clusterDistances.set(def,distances);
     }
     const weights=candidates.map(d=>{
