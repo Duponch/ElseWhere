@@ -3,13 +3,16 @@ import {depletedHumanHunger} from '../../src/sim/human-need-rates.ts';
 import type {Pawn,World} from '../../src/sim/types.ts';
 
 /** Enumerate the ten Core phases so this oracle does not share the map scheduler. */
-export function coreNeedPulseAt(id:number,tick:number):boolean {
+function coreActorPulseAt(id:number,tick:number,interval:number):boolean {
   if(tick===0)return false;
   for(let core=10*tick-9;core<=10*tick;core++){
-    if((((core|0)+groupHashOffset256(id))|0)%150===0)return true;
+    if((((core|0)+groupHashOffset256(id))|0)%interval===0)return true;
   }
   return false;
 }
+
+export const coreNeedPulseAt=(id:number,tick:number):boolean=>coreActorPulseAt(id,tick,150);
+export const coreLayDownReviewAt=(id:number,tick:number):boolean=>coreActorPulseAt(id,tick,211);
 
 export function nextCoreNeedPulse(id:number,after:number):number {
   for(let tick=after+1;tick<=after+15;tick++){
