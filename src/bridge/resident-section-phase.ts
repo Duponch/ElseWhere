@@ -1,5 +1,6 @@
 import type {SnapshotMessage} from './snapshots';
 import {captureSectionValues,prepareSectionEdits,ResidentSectionValues,restoreSectionEdits,type SectionEdits,type SectionValues} from './resident-section-journal';
+import {capturedResidentJobRows379} from './resident-auxiliary-sections';
 
 type Packet=SnapshotMessage<true>;
 type Revision={readonly epoch:number;readonly revision:number;readonly core:number;readonly nextId:number;readonly sections?:SectionValues};
@@ -65,6 +66,10 @@ export class ResidentSectionPhaseEncoder {
     ...next.nextId===previous.nextId?{}:{allocator:next.nextId},...carriesSections?{sections}:{},...retainGraphics?{retainGraphics:true}:{}};
   }
   if(retainGraphics&&!phase)throw Error('A retained graphic anchor requires a resident phase');
+  if(packet.speed===6&&transport){
+   const jobs=capturedResidentJobRows379(transport.publication,packet.world.jobs);
+   if(jobs)(restored??={}).jobs=jobs;
+  }
   const sections=packet.speed===6&&transport?captureSectionValues(packet.world,restored):undefined;
   return {phase,commit:()=>{
    if(this.previous!==previous)throw Error('Lost resident section phase producer predecessor');
