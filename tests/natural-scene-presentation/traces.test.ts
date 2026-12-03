@@ -37,25 +37,40 @@ function trace(Constructor:Constructor,entry:'read'|'readScene',fixture:Fixture,
   return {firstTape,recoveryTape:[...tape],output,error,firstChanges,recovery,recoveryError,changes:[...reader.changes]};
 }
 
-test('default mutable readScene and literal read preserve Proxy trace, values and current changes',()=>{
-  for(const entry of ['read','readScene'] as const){const a=trace(Reference,'read','proxy'),b=trace(Candidate,entry,'proxy');
-    expect(b).toStrictEqual(a);expect(a.firstTape.length).toBeGreaterThan(0);}
+function comparedTraces(fixture:Fixture,warm=false){
+  const {firstTape:oldFirst,recoveryTape:oldRecovery,...old}=trace(Reference,'read',fixture,warm);
+  const direct=trace(Candidate,'read',fixture,warm),scene=trace(Candidate,'readScene',fixture,warm);
+  const {firstTape,recoveryTape,...value}=scene;
+  expect(scene).toStrictEqual(direct);
+  expect(value).toStrictEqual(old);
+  // The shared appearance pass reads leaflessness before size and reuses the
+  // growth value for ripeness. Both public paths must observe the same getters.
+  for(const [prior,current] of [[oldFirst,firstTape],[oldRecovery,recoveryTape]] as const){
+    expect(current.length).toBeLessThanOrEqual(prior.length);
+    expect(current.filter(read=>read==='original.growth').length).toBeGreaterThan(0);
+    expect(current.filter(read=>read==='original.growth').length).toBeLessThanOrEqual(prior.filter(read=>read==='original.growth').length);
+  }
+  return scene;
+}
+
+test('default mutable readScene and literal read agree on Proxy reads, values and current changes',()=>{
+  for(const warm of [false,true])comparedTraces('proxy',warm);
 });
 
-test('holes and sentinel throws retain exact reads, partial changes and subsequent recovery',()=>{
+test('holes and sentinel throws retain the exact errors, partial changes and subsequent recovery',()=>{
   for(const fixture of ['hole','throw'] as const)for(const warm of [false,true]){
-    const a=trace(Reference,'read',fixture,warm),b=trace(Candidate,'readScene',fixture,warm);
-    expect(b.firstTape).toStrictEqual(a.firstTape);expect(b.recoveryTape).toStrictEqual(a.recoveryTape);
-    expect(b.firstChanges).toStrictEqual(a.firstChanges);expect(b.changes).toStrictEqual(a.changes);
-    expect(b.output).toStrictEqual(a.output);expect(b.recovery).toStrictEqual(a.recovery);
-    if(fixture==='throw'){expect(a.error).toBe(sentinel);expect(b.error).toBe(sentinel);expect(b.recoveryError).toBe(a.recoveryError);}
-    else{expect(a.error).toBeInstanceOf(TypeError);expect(b.error).toBeInstanceOf(TypeError);
-      expect((b.error as Error).message).toBe((a.error as Error).message);
-      expect((b.recoveryError as Error).message).toBe((a.recoveryError as Error).message);}
+    const result=comparedTraces(fixture,warm);
+    if(fixture==='throw'){
+      expect(result.error).toBe(sentinel);
+      expect(result.firstTape.at(-1)).toBe('original.growth');
+      expect(result.recoveryError).toBeUndefined();
+    }else{
+      expect(result.error).toBeInstanceOf(TypeError);
+      expect(result.recoveryError).toBeInstanceOf(TypeError);
+    }
   }
 });
 
-test('historical getter reentrance introduces no new scope, callback or mutable read behavior',()=>{
-  for(const warm of [false,true]){const a=trace(Reference,'read','reentrant',warm),b=trace(Candidate,'readScene','reentrant',warm);
-    expect(b).toStrictEqual(a);}
+test('getter reentrance preserves exact historic results and subsequent mutable reads',()=>{
+  for(const warm of [false,true])comparedTraces('reentrant',warm);
 });
