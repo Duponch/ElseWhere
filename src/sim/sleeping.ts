@@ -22,6 +22,7 @@ import type { NeedContext } from './needs.ts';
 import type { Cell, Pawn, World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
 import {offerBedTelevision447} from './bed-joy-447.ts';
+import {mapNeedLocalTicks467} from './map-need-cadence-467.ts';
 
 const same = (a: Cell, b: Cell): boolean => a.x === b.x && a.z === b.z;
 const NEED_INTERVAL = 20;
@@ -127,7 +128,8 @@ function continueSleepingAfterServices300(world:World,pawn:Pawn,context:NeedCont
     if (task.phase === 'travel') context.event(`${pawn.name} s’allonge ${bed ? 'dans son lit' : 'au sol'}.`);
     task.phase = 'sleep'; pawn.path = []; pawn.state = 'sleeping'; pawn.collapsePending = false; pawn.restZeroTicks = 0;
     advanceRoomRest(world,pawn);
-    pawn.rest = Math.min(100, pawn.rest + (bed&&!isGroundSleepingSpotKind(bed.kind) ? BED_REST_PER_TICK * (bed.ancientBed409||bed.kind==='bedroll'||bed.kind==='hospital-bed'||isDoubleBedKind(bed.kind)?bedRestEffectiveness(bed):BUILDING_MATERIALS[bed.material??'wood'].restFactor) : GROUND_REST_PER_TICK)*humanRestGain398(pawn));
+    const elapsed=mapNeedLocalTicks467(world.schemaVersion,pawn.id,world.tick);
+    if(elapsed)pawn.rest=Math.min(100,pawn.rest+(bed&&!isGroundSleepingSpotKind(bed.kind)?BED_REST_PER_TICK*(bed.ancientBed409||bed.kind==='bedroll'||bed.kind==='hospital-bed'||isDoubleBedKind(bed.kind)?bedRestEffectiveness(bed):BUILDING_MATERIALS[bed.material??'wood'].restFactor):GROUND_REST_PER_TICK)*humanRestGain398(pawn)*elapsed);
     if (pawn.rest >= 100) {
       if(bed&&world.schemaVersion>=447){
         pawn.state='resting';

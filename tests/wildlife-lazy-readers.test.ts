@@ -7,6 +7,8 @@ import * as rest from '../src/sim/animal-rest.ts';
 import {animalNutritionMax} from '../src/sim/animal-life.ts';
 import {createMedicalRecord,addResolvedInjury} from '../src/sim/injury-state.ts';
 import * as medical from '../src/sim/injury-state.ts';
+import {mapActorIntervalDue467} from '../src/sim/map-need-cadence-467.ts';
+import {setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492.ts';
 import type {Structure} from '../src/sim/types.ts';
 import type {WildAnimal} from '../src/sim/wildlife-state.ts';
 
@@ -29,6 +31,9 @@ function fixture(){
 
 test('a healthy animal keeps its committed edge and all needs without assessing an unused body',()=>{
  const {w,a}=fixture(),body=vi.spyOn(health,'animalBody');
+ let due=w.tick;
+ while(!mapActorIntervalDue467(a.id,due,150))due++;
+ setDeclaredSubsystemTick297(w,due);
  a.motion={from:{x:5,z:6},to:{x:6,z:6},start:w.tick-1,end:w.tick+2,speedFactor:1,terrainDelay:0};a.state='moving';
  const edge=structuredClone(a.motion),before=structuredClone(w),foodPerTick=animalNutritionMax(a);
  advanceWildlife(w);

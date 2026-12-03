@@ -76,6 +76,23 @@ test('a trained rescuer carries the original person into a real bed and resumes 
   expect(deserializeWorld(serializeWorld(w)).schemaVersion).toBe(SCHEMA_VERSION);
 });
 
+test('a trained pet finishes its owned wander before looking for a nearby patient',()=>{
+  const {world:w,handler:patient,animal,bedId}=trainedCamp();
+  w.structures.find(s=>s.id===bedId)!.medical=true;patient.bedId=null;
+  Object.assign(patient,{x:19,z:12});
+  controlledInjury(w,patient,'left-leg',30000);controlledInjury(w,patient,'right-leg',30000);
+  expect(patient.state).toBe('downed');
+  const destination={x:animal.x+3,z:animal.z};
+  animal.wander!.job={kind:'goto',destination};
+  animal.path=Array.from({length:3},(_,i)=>({x:animal.x+i+1,z:animal.z}));
+  animal.state='moving';animal.nextDecision=w.tick;
+  stepWorld(w);
+  expect(w.wildlife?.petRescues415).toBeUndefined();
+  expect(animal.wander!.job).toEqual({kind:'goto',destination});
+  until(w,()=>!!w.wildlife?.petRescues415?.[0]);
+  expect(w.wildlife?.petRescues415?.[0]).toMatchObject({animalId:animal.id,patientId:patient.id});
+});
+
 test('a trained rescuer can take a downed colony animal to an animal bed',()=>{
   const {world:w,animal:rescuer,spotId}=trainedCamp();
   const spot=w.structures.find(s=>s.id===spotId)!;

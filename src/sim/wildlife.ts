@@ -1,4 +1,5 @@
 import {processHerdMigration463} from './herd-migration-463.ts';
+import {mapNeedLocalTicks467} from './map-need-cadence-467.ts';
 import {isAnimalFurnitureKind440} from './animal-bed-kinds-440.ts';
 import {animalRestingSpot} from './animal-rest.ts';
 import {bedRestEffectiveness} from './furniture-stats.ts';
@@ -277,8 +278,13 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     if(medicalRest&&a.haul&&a.haul.phase!=='holding'){interruptAnimalHaul282(world,a);hauling.invalidate();}
     const nutrition=animalNutritionMax(a);
     const wantFood=a.confusion?.05:species.predator?.3:.45,urgent=species.predator?.12:.18,hungry=species.predator?.24:.36;
-    a.food=Math.max(0,a.food-animalFoodPerDay(a)/6000*malnutritionModifiers(a.health?.malnutrition).hungerFactor*(a.food<nutrition*urgent?.25:a.food<nutrition*hungry?.5:1));
-    a.rest=Math.max(0,Math.min(1,a.rest+(a.state==='sleeping'?.0003809524*(world.schemaVersion>=440&&a.animalRest?bedRestEffectiveness(animalRestingSpot(world,a)??{kind:'sleeping-spot'}):.8):-.00015833333*(a.rest<.01?.6:a.rest<.14?.3:a.rest<.28?.7:1))));
+    const elapsedNeeds=mapNeedLocalTicks467(world.schemaVersion,a.id,world.tick);
+    if(elapsedNeeds){
+      const foodFall=animalFoodPerDay(a)/6000*malnutritionModifiers(a.health?.malnutrition).hungerFactor*(a.food<nutrition*urgent?.25:a.food<nutrition*hungry?.5:1);
+      a.food=Math.max(0,a.food-foodFall*elapsedNeeds);
+      const restChange=a.state==='sleeping'?.0003809524*(world.schemaVersion>=440&&a.animalRest?bedRestEffectiveness(animalRestingSpot(world,a)??{kind:'sleeping-spot'}):.8):-.00015833333*(a.rest<.01?.6:a.rest<.14?.3:a.rest<.28?.7:1);
+      a.rest=Math.max(0,Math.min(1,a.rest+restChange*elapsedNeeds));
+    }
     if(isSchema287OrLater(Number(world.schemaVersion))&&a.animalAreaReturn287)reconcileAnimalAreaTasks287(world,a,readArea(a));
     // Transport owns position only: life, health, bleeding and needs still advance.
     if(world.schemaVersion>=221&&(readCarrier(a.id)||petRescuerOf415(world,a.id,'animal',true)))continue;
