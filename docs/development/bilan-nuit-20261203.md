@@ -4,7 +4,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 
 ## En bref
 
-- **Jeu :** les imports 39 à 42 sont terminés et intégrés à main, qui passe au schéma 466. L'import 43 est terminé mais pas encore intégré : il sera intégré avec l'import 44, en cours.
+- **Jeu :** les imports 39 à 44 sont terminés et intégrés à main, qui passe au schéma 476. L'import 45 est en cours.
 - **Performances :** perf17 à perf26 sont intégrés, perf23 en partie seulement. perf27 et perf28 sont terminés et attendent l'intégration des imports 43 et 44. perf29 est en cours.
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
@@ -71,19 +71,28 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **Opérations vétérinaires :** elles utilisent l'anatomie de chaque espèce, avec la réservation du patient, du chevet et des doses.
 - **Corrigé :** le test du climatiseur, dont les données de test étaient fausses, ainsi que de vrais défauts sur les épaves, le voyageur, les tunnels et les ruches.
 
-### Import 43 (schéma 472, pas encore intégré)
+### Imports 43 et 44 (schéma 476, intégrés ensemble)
 
 - **Rythmes du jeu de base :**
   - la faim, le sommeil et les loisirs sont mis à jour tous les 150 ticks, et non plus tous les 10 ;
   - les pièces échangent leur chaleur tous les 120 ticks ;
   - le pourrissement est vérifié tous les 250 ticks ;
   - un colon ne se demande s'il doit manger ou dormir qu'à la fin de son travail, ou si on l'interrompt.
-- **Ajouts :** l'homme sauvage, la vitesse de lecture et le conduit étanche.
-- **Tests :** les cinq tests signalés par l'import 41 étaient périmés, ils sont corrigés.
-- **Pourquoi il attend :** sur Yes, la simulation gagne 3,4 ms par tick, mais le Worker à ×6 tombe de 81 % à 76 % du rythme demandé. Les envois vers l'affichage deviennent plus nombreux.
-  - Codex n'avait passé que 46 tests. J'en ai lancé 250 autres : une vingtaine échouent, alors qu'ils passent sur main. Ce sont des tests de lits, de nourriture et de besoins qui attendaient l'ancien rythme.
-  - L'import 44 corrige ces tests et la baisse à ×6. Je l'intégrerai avec l'import 43 après une nouvelle vérification.
-  - Cette vérification est en cours sur 258 fichiers. Elle a déjà trouvé un test resté obsolète, que j'ai corrigé : un témoin d'éclairage attendait un reçu de changement absent, alors que le moteur en publie désormais un. L'import 45 a démarré par-dessus.
+- **Ajouts de l'import 43 :** l'homme sauvage, la vitesse de lecture et le conduit étanche.
+- **Ajouts de l'import 44 :**
+  - la perte forcée d'une partie du corps lors d'une opération ;
+  - les sujets des schémas de recherche, tirés comme dans le jeu de base ;
+  - le mobilier courant dans quatre métaux du jeu de base ;
+  - les six listes de noms des candidats, lues dans le jeu installé ;
+  - le trajet vers une opération à dose unique.
+- **Deux vrais défauts corrigés par l'import 44 :**
+  - une rotation invalide pouvait faire échouer le calcul des cases occupées ;
+  - les souvenirs d'une personne hors carte en sommeil pouvaient rendre Yes impossible à sauvegarder. Yes passe désormais les sauvegardes strictes jusqu'à 1 900 ticks.
+- **Les tests :**
+  - Codex n'avait d'abord passé que 46 tests pour l'import 43. J'en ai lancé 250 autres : une vingtaine échouaient alors qu'ils passent sur main. C'étaient des tests de lits, de nourriture et de besoins qui attendaient l'ancien rythme. L'import 44 les a corrigés, avec 57 rejeux en tout ; la campagne Atterrissage atteint le jour 24 et la campagne prison passe.
+  - Ma vérification finale a rejoué 235 fichiers de tests sur les deux imports placés sur main. J'y ai corrigé un témoin d'éclairage resté obsolète : il attendait l'absence d'un reçu de changement que le moteur publie désormais.
+  - Les autres échecs sont soit déjà connus, soit des délais dépassés quand la machine est chargée. Les deux chargements de grandes sauvegardes publiques en cause passent quand on les relance seuls.
+- **Effet sur les performances à ×6 :** l'import 44 a ramené de 20 à 8, par fenêtre de 300 ticks, les envois complets causés par l'import 43. Sur Yes, le gain se confirme. Aux Forges, les nouvelles cadences coûtent encore du temps au Worker : voir perf28 et perf29.
 
 **À chaque lot :** Yes, Test et GeneratedSave jouent 600 ticks et se rechargent à l'identique. Les fichiers RimWorld d'origine restent intacts. Le coût de simulation mesuré reste dans le bruit de mesure, mais aucun lot n'a pu prouver qu'il était strictement neutre.
 
@@ -183,10 +192,10 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
 
 ## Ce qui reste ouvert
 
-- **Import 44 en cours :**
-  - les tests cassés par le changement de rythme de l'import 43, et la baisse à ×6 ;
+- **Import 45 en cours :**
+  - d'abord les échecs anciens listés ci-dessous, par leur cause ;
   - les stratégies de raid manquantes et les renforts alliés ;
-  - l'opération sur une partie du corps imposée, les autres opérations préparées dans les parties RimWorld, les sujets de recherche des schémas et les matériaux du mobilier ;
+  - les opérations à plusieurs doses et vétérinaires, et les autres familles de mobilier ;
   - puis la génération des candidats de départ.
 - **Toujours en échec sur main :**
   - Échecs anciens, déjà dans la liste des échecs connus du 23 novembre : `simulation.test.ts`, `infection-colony`, `death-thoughts-save-v274` et `food-readability-v393`.
