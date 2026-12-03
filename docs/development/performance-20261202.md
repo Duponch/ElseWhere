@@ -1,5 +1,89 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Schéma 466 · `codex-perf23` · Première image jouable et phases graphiques
+
+**Intégration (3 décembre) :** seuls les deux changements à ×6 sont intégrés : pages statiques conservées et niveaux d’étagère par cases modifiées. Le ciblage de la caméra d’ouverture, qui gagnait 4 à 8 s de chargement, n’est pas intégré. Il ne préparait plus l’autre projection, la vue d’ensemble ni les effets encore cachés, comme le feu, les particules, les bulles ou la pluie. Leur compilation tomberait alors en pleine partie, au premier usage. Le lot suivant doit garder ce gain sans reporter de compilation sur une image de jeu.
+
+Témoin `85bf74d1`. Les profils de départ dans `tmp/perf-20261202/perf23/debut-*` utilisent le chargement normal de la sauvegarde des Forges et le parcours d’import de Yes. Chrome utilise WebGPU avec les réglages graphiques usuels et le son coupé. Les profils V8 servent à attribuer les coûts. Les séries alternées rechargent la sauvegarde à chaque bras, avec une seule carte ouverte et les mêmes ressources publiques servies aux deux bras.
+
+| Profil de départ | Yes | Les Forges |
+|---|---:|---:|
+| Choix du fichier → première image jouable | 46,18 s | 40,78 s |
+| Réception → début de l’application de la carte | 2,29 s | 3,53 s |
+| Application initiale avant la préparation | 4,52 s | 4,60 s |
+| Préparation après l’application | 22,58 s | 25,37 s |
+
+La réception mobilise notamment l’admission résidente (environ 1,39 s sur Yes et 1,71 s aux Forges) et la restauration de la géographie (0,96 et 1,06 s). L’application initiale construit notamment les acteurs et leurs cargaisons (1,23 à 1,30 s), les ressources (0,76 à 0,98 s) et la peinture du terrain (0,40 à 0,42 s). La préparation derrière le chargement lance une première compilation à la transaction de surfaces, puis la préparation de la scène, des variantes humaines et des ombres. Sur les Forges, la période des variantes humaines et de leurs ombres occupe 12,20 s sur le passage profilé, dont environ 4 s dans un dessin d’ombre masqué.
+
+Le lancement natif conserve la transaction des surfaces. Il cible la caméra d’ouverture pour la compilation générale de couleur et laisse les variantes de couleur supplémentaires à la compilation ordinaire au premier usage. L’essai qui retirait aussi le préchauffage des ombres humaines modifiait deux pixels sur le bord d’un colon de Yes. Deux chargements témoins ont donné les mêmes pixels. La soumission d’ombre canonique rétablit le SHA-256 du témoin. Le lancement écarte le préchauffage spéculatif des espèces absentes. Le globe est préparé pendant la pause, après l’ouverture de la carte. Une ouverture immédiate utilise le même globe, préparé à la demande. L’interface native saute la construction du panneau monde historique masqué à l’acceptation.
+
+### Chargement, trois paires alternées
+
+| Choix du fichier → première image jouable | Paire 1 A → B | Paire 2 A → B | Paire 3 A → B |
+|---|---:|---:|---:|
+| Yes, import RWS | 53,48 → 48,93 s | 55,48 → 48,12 s | 50,19 → 41,60 s |
+| Les Forges, chargement natif | 41,46 → 36,58 s | 43,83 → 38,81 s | 38,84 → 34,58 s |
+
+| Étape, médiane [étendue], en secondes | Yes A → B | Les Forges A → B |
+|---|---:|---:|
+| Lecture du fichier | 0,07 [0,05–0,07] → 0,08 [0,07–0,08] | 0,03 [0,03–0,03] → 0,03 [0,03–0,04] |
+| Conversion RWS après lecture | 15,06 [14,99–15,41] → 14,15 [13,04–15,48] | — |
+| Worker simulation prêt, depuis le choix du fichier | 0,17 [−0,44–0,28] → 0,18 [−0,29–0,19] | −0,31 [−0,32–−0,26] → −0,24 [−0,34–0,17] |
+| Parsing JSON de la dernière save | 0,08 [0,06–0,08] → 0,08 [0,07–0,08] | 0,08 [0,07–0,08] → 0,07 [0,06–0,08] |
+| Validation finale | 1,41 [1,38–1,53] → 1,33 [1,26–1,51] | 1,33 [1,18–1,58] → 1,65 [1,35–2,02] |
+| Encodage et première publication côté Worker | 0,46 [0,39–0,60] → 0,43 [0,39–0,54] | 0,44 [0,40–0,59] → 0,51 [0,44–0,74] |
+| Choix → réception de la première publication | 20,57 [20,24–21,05] → 19,97 [17,60–20,63] | 8,20 [7,31–8,85] → 8,82 [8,22–9,42] |
+| Réception → début d’application | 2,81 [2,58–3,01] → 2,17 [2,07–2,30] | 3,88 [3,87–3,94] → 3,04 [2,85–3,08] |
+| Application de la carte | 5,65 [4,72–5,85] → 5,57 [4,82–6,04] | 4,59 [4,46–4,88] → 5,17 [4,53–5,44] |
+| Préparation après application | 23,40 [21,43–25,09] → 19,70 [16,87–20,45] | 23,91 [22,39–25,36] → 20,01 [18,31–20,82] |
+| Dont attentes des pipelines GPU | 4,49 [4,00–4,90] → 2,49 [2,08–2,49] | 4,71 [4,36–4,95] → 2,45 [2,01–2,66] |
+| Globe derrière le chargement | 0,81 [0,72–0,85] → 0 | 0,77 [0,75–0,81] → 0 |
+| Fin de préparation et de préchauffage → première image | 0,13 [0,11–0,14] → 0,16 [0,15–0,17] | 0,04 [0,04–0,05] → 0,09 [0,07–0,10] |
+
+Les étapes se recouvrent. Un Worker prêt avant le choix du fichier donne un temps négatif. Le délai entre la réception et la préparation recule de 0,32 à 0,79 s sur Yes et de 0,28 à 0,95 s aux Forges. La préparation des ombres et la construction des objets de la première carte restent les principaux postes graphiques. Les images d’ouverture comparées font 708 × 590 pixels, hors interface. Les six paires donnent les mêmes octets PNG, la même empreinte du World affiché et, sur Yes, la même empreinte du texte converti. Série brute `tmp/perf-20261202/perf23/visible-*`.
+
+Dans le candidat, la partie variantes humaines et ombres dure encore 10,71 à 12,79 s sur Yes et 10,89 à 13,04 s aux Forges. Le suivi du temps par étape commence plus tôt dans B puisque la compilation générale quitte la transaction de surfaces. Les attentes GPU sont incluses dans le temps de préparation. Les variantes différées peuvent compiler au premier changement de projection ou d’apparence.
+
+### Essais écartés sur les phases
+
+Le cache des mots de pigmentation a produit les mêmes textures. Sur cinq paires Node avec les pièces issues de 1 409 traces de Yes et de 4 173 traces des Forges, il fait passer le coût médian de 2,45 à 2,74 ms par mise à jour sur Yes et de 3,74 à 3,72 ms aux Forges. Le banc modifie l’épaisseur d’une trace à la fois et reconstruit les mêmes textures dans les deux bras. La disposition compacte des texels reste à refaire quand un dépôt change la répartition des pièces. Le cache a été retiré.
+
+Le filtrage des changements de cargaisons par le journal a également été retiré. Aux Forges, son poste varie de 0,22 à 0,33 ms dans le témoin et de 0,31 à 0,42 ms dans le candidat. Trois paires du candidat qui combinait ces deux essais avec les supports et les pages statiques figurent dans `tmp/perf-20261202/perf23/sections-*`. Le coût d’affichage des Forges y baisse de 7,49 à 30,79 ms/s selon la paire, avec des écarts de débit de −3,99 à +4,00 macro-tics/s. La cadence et le travail constaté varient assez pour justifier une nouvelle série sur les deux changements conservés.
+
+### Application graphique à ×6
+
+Quand la géométrie confirme l’absence d’étagère, le contexte de surface des piles passe directement aux supports de sol. Aux Forges, la carte chargée compte 1 778 piles et zéro étagère. Avec des étagères, le journal des piles limite le calcul des niveaux aux cases dont les membres changent. La projection des piles reçoit les seuls identifiants dont le support a changé si sa révision précédente correspond. Une lecture sans cette preuve recalculera les supports à partir du monde confirmé.
+
+La réconciliation des groupes statiques contrôle les versions des matériaux, indices et attributs, ainsi que l’ordre, les masques et les bornes de chaque page. Une page identique garde ses plages et ses liens d’upload. La réconciliation continue de reconstruire les pages dont les sources changent. Un contrôle de portée partielle continue de forcer la copie des écritures non couvertes.
+
+Sur les sept pages statiques des Forges en pause, deux paires alternées isolent les appels à géométrie identique. Huit blocs de 80 appels par bras donnent 0,569 → 0,226 ms puis 0,338 → 0,214 ms par appel. Les étendues par bras sont respectivement 0,329–0,660 → 0,191–0,329 ms et 0,299–0,405 → 0,190–0,283 ms. Ce contrôle mesure le cas stable, hors fenêtre de jeu à ×6. Données `noyaux-forges-*`.
+
+La série `sections-retenues-*` isole ces deux modifications dans le client, avec le même chargement dans les deux bras, en fenêtres de 18 s, avec rechargement entre les bras. Les 18 comparaisons de rendu du monde entier concordent à tick et caméra identiques, soit 25,92 millions de pixels. Les temps d’affichage ci-dessous additionnent l’adoption et l’application des ancrages et des phases.
+
+| Carte, paire | Affichage, ms/s A → B | Macro-tics/s A → B | Adoption de phase, ms A → B | Application de phase, ms A → B |
+|---|---:|---:|---:|---:|
+| Yes 1 | 103,63 → 107,02 | 35,22 → 35,28 | 20,83 → 22,89 | 16,72 → 19,19 |
+| Yes 2 | 112,91 → 107,23 | 32,70 → 34,80 | 29,17 → 22,40 | 16,78 → 15,54 |
+| Yes 3 | 125,35 → 114,94 | 33,14 → 30,47 | 26,60 → 29,84 | 16,57 → 18,80 |
+| Les Forges 1 | 112,90 → 121,25 | 31,77 → 30,79 | 61,53 → 59,64 | 54,42 → 58,70 |
+| Les Forges 2 | 140,10 → 129,71 | 24,37 → 25,77 | 65,25 → 68,43 | 69,34 → 65,07 |
+| Les Forges 3 | 135,65 → 135,67 | 25,21 → 23,59 | 65,75 → 65,41 | 62,83 → 62,82 |
+
+Le total et le débit à ×6 restent dans la dispersion de la série. Une partie de la baisse de temps par seconde provient de la baisse de débit dans certains passages, notamment Yes 3. Aux Forges, le contexte de surface mesure 3,22–5,60 ms par phase dans A et 3,55–4,46 dans B. Les mises à jour graphiques des piles prennent 3,45–3,98 ms et 3,33–4,68 ms. Le coût dominant dans les scopes mesurés reste l’application des ressources, puis la saleté et les autres traitements de surface.
+
+### Contrôles d’identité
+
+Typage réussi. Les groupes à un Worker couvrent 37 fichiers voisins et 305 tests du code retenu. Le test du quota des deux emplacements de sauvegarde attend une capture native absente de ce poste. Les groupes incluent l’admission des arbres fixes, la préparation et les transactions de surfaces, le cycle de vie du rendu, les acteurs, les phases, les ressources et la faune. Le rejeu mixte strict compare les messages dans l’ordre, chaque monde confirmé, le texte final de sauvegarde et les événements audio. Le SHA-256 du fichier RWS a été vérifié avant et après l’import en ligne de commande.
+
+| Témoin | Macro-tics | Messages | Phases de sections | Événements audio |
+|---|---:|---:|---:|---:|
+| Yes | 134 | 554 | 6 | 105 |
+| Les Forges | 135 | 763 | 5 | 577 |
+
+Les contrôles approfondis des journaux, de la flore, des piles et des porteurs étaient actifs. Le texte final de sauvegarde est identique octet pour octet sur chaque témoin. Le code livré a repassé le typage, 66 tests ciblés en deux groupes et le rejeu strict. Rapports `tmp/perf-20261202/perf23/livraison-*-compare.json`.
+
+Le contrôle de présentation du minage a signalé une discontinuité de pose sur 10 551 soumissions du candidat. Le témoin en signale 30 sur 10 438 soumissions, dont le même trajet du colon 12409 au tic 2157. Une reprise du candidat a signalé une suppression de tâche au tic 2799 lorsque la lecture était au tic 2796,67. La seconde paire de minage a qualifié 10 603 soumissions sur le candidat et 10 598 sur le témoin. L’abattage a qualifié 10 334 soumissions sur le candidat avec les mêmes assertions du lanceur. Rapports sous `tmp/test-runs/perf23-*/artifacts/harvest-sync-verification.json`.
+
 ## Schéma 460 · `codex-perf22`
 
 Témoin `ae0cc9fa`. Chrome WebGPU normal, une instance, effets sonores et musique coupés. La première série sert à attribuer les coûts et suit l’ordre Les Forges puis Yes. Les fenêtres de 18 s cumulent les adoptions et applications des ancrages et des phases de sections. Données `tmp/perf-20261202/perf22/baseline-*`. Le routage de ces premiers builds de mesure omettait certaines ressources publiques, dont la police du jeu et deux textures du diorama. Les séries initiales restent des mesures de diagnostic. La série native finale sert les ressources locales aux deux bras.

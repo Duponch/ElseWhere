@@ -90,6 +90,20 @@ export function pileShelfCells(world:World):ReadonlyMap<number,PileShelfCell>{
   }
   return cells;
 }
+function writeShelfTiers(shelf:PileShelfCell,ids:readonly number[],write:(id:number,surface:PileSurface)=>void):void{
+  if(shelf.bookcase){
+    // The books share one board. Keep the whole row centred at every fill level.
+    const angle=(shelf.orientation??0)*Math.PI/2,c=Math.cos(angle),s=Math.sin(angle),middle=(ids.length-1)/2;
+    for(let level=0;level<ids.length;level++){
+      const dx=(level-middle)*.16;
+      write(ids[level]!,{x:dx*c,y:.42,z:-dx*s,scale:.3,scaleHeight:true,shelfId:shelf.id,level});
+    }
+    return;
+  }
+  for(let level=0;level<ids.length;level++){
+    write(ids[level]!,{x:0,y:SHELF_LEVELS[Math.min(level,2)]!,z:0,scale:SHELF_ITEM_SCALE,scaleHeight:true,shelfId:shelf.id,level});
+  }
+}
 /** Shared exact shelf arithmetic; the owner may retain the closed geometry
  * input, while the public reader always derives it from its current World. */
 export function pileIdentitySurfacesFromCells(width:number,piles:World['piles'],cells:ReadonlyMap<number,PileShelfCell>):ReadonlyMap<number,PileSurface>{
@@ -100,23 +114,41 @@ export function pileIdentitySurfacesFromCells(width:number,piles:World['piles'],
     if(cells.has(key)){const ids=byCell.get(key)??[];ids.push(pile.id);byCell.set(key,ids);}
   }
   for(const [cell,ids]of byCell){
-    const shelf=cells.get(cell)!;
     ids.sort((a,b)=>a-b);
-    if(shelf.bookcase){
-      // The books share one board. Keep the whole row centred at every fill level.
-      const angle=(shelf.orientation??0)*Math.PI/2,c=Math.cos(angle),s=Math.sin(angle),middle=(ids.length-1)/2;
-      for(let level=0;level<ids.length;level++){
-        const dx=(level-middle)*.16;
-        result.set(ids[level]!,{x:dx*c,y:.42,z:-dx*s,scale:.3,scaleHeight:true,shelfId:shelf.id,level});
-      }
-      continue;
-    }
-    // The three boards already separate stacks vertically in the same cell.
-    for(let level=0;level<ids.length;level++){
-      result.set(ids[level]!,{x:0,y:SHELF_LEVELS[Math.min(level,2)]!,z:0,scale:SHELF_ITEM_SCALE,scaleHeight:true,shelfId:shelf.id,level});
-    }
+    writeShelfTiers(cells.get(cell)!,ids,(id,surface)=>result.set(id,surface));
   }
   return result;
+}
+
+const shelfEdits=new WeakMap<ReadonlyMap<number,PileSurface>,{before:WeakRef<ReadonlyMap<number,PileSurface>>;ids:readonly number[]}>();
+export function readPileShelfEdits(before:ReadonlyMap<number,PileSurface>,after:ReadonlyMap<number,PileSurface>):readonly number[]|undefined{
+  const edit=shelfEdits.get(after);
+  return edit?.before.deref()===before?edit.ids:undefined;
+}
+
+/** Call with copied, sorted member lists from an admitted predecessor. Only
+ * the touched cells can gain, lose, or reposition a shelf identity. */
+export function patchPileShelfTiers(before:ReadonlyMap<number,PileSurface>,cells:ReadonlyMap<number,PileShelfCell>,
+  oldMembers:ReadonlyMap<number,readonly number[]>,newMembers:ReadonlyMap<number,readonly number[]>,touched:ReadonlySet<number>,
+  same:(prior:PileSurface|undefined,next:PileSurface)=>boolean):ReadonlyMap<number,PileSurface>{
+  const ids=new Set<number>(),positions=new Map<number,PileSurface>();
+  for(const cell of touched){
+    for(const id of oldMembers.get(cell)??[])ids.add(id);
+    const current=newMembers.get(cell);
+    if(current)writeShelfTiers(cells.get(cell)!,current,(id,surface)=>{ids.add(id);positions.set(id,surface);});
+  }
+  let next:Map<number,PileSurface>|undefined;
+  const changed:number[]=[];
+  for(const id of ids){
+    const held=before.get(id),surface=positions.get(id);
+    if(surface?same(held,surface):!held)continue;
+    next??=new Map(before);
+    if(surface)next.set(id,surface);else next.delete(id);
+    changed.push(id);
+  }
+  if(!next)return before;
+  shelfEdits.set(next,{before:new WeakRef(before),ids:Object.freeze(changed)});
+  return next;
 }
 export function pileIdentitySurfaces(world:World):ReadonlyMap<number,PileSurface>{
   const cached=entry(world);if(cached?.identities)return cached.identities;

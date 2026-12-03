@@ -7,7 +7,7 @@ import {corpseVisualMask} from './corpse-presentation';
 import type {World,Structure,MaterialPile,Job} from '../sim/types';
 import {pileParts,type PileBundle} from './pile-parts';
 import type {Placement} from './primitives';
-import {pileSurfaces,pileShelfCells,pileIdentitySurfacesFromCells,type PileSurface,type PileShelfCell,type PileSurfaceReadPair} from './pile-surfaces';
+import {pileSurfaces,pileShelfCells,pileIdentitySurfacesFromCells,readPileShelfEdits,type PileSurface,type PileShelfCell,type PileSurfaceReadPair} from './pile-surfaces';
 import {isActorPlaybackWorld435} from './ActorPlayback435';
 import {activeApparelColorHex383} from '../sim/apparel-active-color-383';
 
@@ -217,7 +217,11 @@ export class ScenePilePresentation {
     if(old&&old.cells!==supports.cells){
      for(const cell of new Set([...old.cells.keys(),...supports.cells.keys()]))if(old.cells.get(cell)!==supports.cells.get(cell))for(const id of this.surfaceMembers.get(cell)??[])changed.add(id);
     }
-    if(old&&old.identities!==supports.identities)for(const id of new Set([...old.identities.keys(),...supports.identities.keys()]))if(old.identities.get(id)!==supports.identities.get(id))changed.add(id);
+    if(old&&old.identities!==supports.identities){
+     const edits=readPileShelfEdits(old.identities,supports.identities);
+     if(edits)for(const id of edits)changed.add(id);
+     else for(const id of new Set([...old.identities.keys(),...supports.identities.keys()]))if(old.identities.get(id)!==supports.identities.get(id))changed.add(id);
+    }
     const sources:number[]=[];
     for(const id of changed){if(removed.has(id))continue;const source=directory.source(id);if(source===undefined){if(this.records.has(id))valid=false;continue;}sources.push(source);}
     if(valid)sparse={sources:sources.sort((a,b)=>a-b),removed:[...removed].sort((a,b)=>(beforeView?.directory.capturedSource(a)??beforeDirectory.capturedSource(a)??0)-(beforeView?.directory.capturedSource(b)??beforeDirectory.capturedSource(b)??0))};

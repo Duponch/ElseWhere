@@ -10,7 +10,7 @@ import {SceneApplicationContext} from '../src/render/SceneApplicationContext';
 import {SceneResourceIndex,readSceneResourceFrame} from '../src/render/scene-resource-index';
 import {RoofLayer,roofSurfaceCells} from '../src/render/RoofLayer';
 import {EnvironmentLightField} from '../src/render/EnvironmentLightField';
-import {pileSurfaces,pileIdentitySurfaces} from '../src/render/pile-surfaces';
+import {pileSurfaces,pileIdentitySurfaces,readPileShelfEdits} from '../src/render/pile-surfaces';
 import {harness} from './resident-presentation-fixtures-v427';
 import {setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492';
 
@@ -93,7 +93,16 @@ test('only physical support membership changes rebuild shared support cells, and
   const a=adopt();h.world.structures[0]!.x-=2;h.world.structures.push({id:h.world.nextId++,kind:'bed',x:18,z:18,orientation:0,footprint:'standard',material:'wood'});
   h.world.piles[0]!.quantity+=1;h.world.piles.push({id:h.world.nextId++,kind:'wood',item:'wood',quantity:5,owner:{type:'ground',x:17,z:17}});
   const b=adopt();expect(b.cells).toBe(a.cells);expect(b.identities).toBe(a.identities);
-  h.world.piles.at(-1)!.owner={type:'ground',x:12,z:12};const c=adopt();expect(c.cells).toBe(a.cells);expect(c.identities).not.toBe(a.identities);expect(c.identities.size).toBe(3);expect(a.identities.size).toBe(2);
+  const added=h.world.piles.at(-1)!;added.owner={type:'ground',x:12,z:12};const c=adopt();expect(c.cells).toBe(a.cells);expect(c.identities).not.toBe(a.identities);expect(c.identities.size).toBe(3);expect(a.identities.size).toBe(2);
+  expect(readPileShelfEdits(b.identities,c.identities)).toEqual([added.id]);
   h.world.structures[3]!.orientation=1;h.world.structures[3]!.x=14;const d=adopt();expect(d.cells).not.toBe(a.cells);expect(d.identities).toBe(c.identities);
+  const [first,second]=h.world.piles;h.world.piles.shift();const e=adopt();
+  expect(readPileShelfEdits(d.identities,e.identities)).toEqual([first!.id,second!.id,added.id]);
+  expect(readPileShelfEdits(e.identities,d.identities)).toBeUndefined();
+  expect(d.identities.get(second!.id)?.level).toBe(1);expect(e.identities.get(second!.id)?.level).toBe(0);
+  const [shelf]=h.world.structures.splice(1,1);const without=adopt();
+  expect(without.identities.size).toBe(0);expect(e.identities.size).toBe(2);
+  h.world.structures.splice(1,0,shelf!);const restored=adopt();
+  expect(restored.identities).toEqual(e.identities);
  }finally{context.clear();index.clear();}
 });

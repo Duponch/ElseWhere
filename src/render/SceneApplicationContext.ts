@@ -8,7 +8,7 @@ import type {World} from '../sim/types';
 import {SceneStructurePreparation,type SceneStructureGeometry} from './SceneStructurePreparation';
 import {SceneLightTopology} from './SceneLightTopology';
 import {ScenePilePresentation,type ScenePileChunks} from './ScenePilePresentation';
-import {pileSurfaces,pileShelfCells,pileIdentitySurfacesFromCells,isPileSupportMember379,type PileSurface,type PileSurfaceReadPair,type PileShelfCell} from './pile-surfaces';
+import {pileSurfaces,pileShelfCells,pileIdentitySurfacesFromCells,patchPileShelfTiers,isPileSupportMember379,type PileSurface,type PileSurfaceReadPair,type PileShelfCell} from './pile-surfaces';
 import type {PreparedPhysicalRoofs} from './RoofLayer';
 import type {PreparedEnvironmentLight} from './EnvironmentLightField';
 import {readSceneResourceFrame,type SceneResourceFrame} from './scene-resource-index';
@@ -92,8 +92,16 @@ export class SceneApplicationContext {
  }
 
  private prepareSupports(world:World):void {
+  if(this.shelves.size===0){
+   // There can be table or other support cells, but none owns ordered tiers.
+   // Every pile journal is irrelevant until the geometry adds a shelf.
+   if(this.identities.size)this.identities=new Map();
+   this.shelfMembers.clear();this.shelfCellsById.clear();this.shelfWorld=world;this.supportChanged=false;
+   this.piles.prepareSupports(world,false,{cells:this.cells,identities:this.identities});
+   return;
+  }
   const proof=!this.supportChanged&&this.shelfWorld&&this.shelfWorld!==world?readResidentCollectionChanges379(this.shelfWorld,world,'piles'):undefined;
-  let members:Map<number,number[]>|undefined,sparseMembers=false;
+  let members:Map<number,number[]>|undefined,sparseCells:Set<number>|undefined;
   if(proof){
    const touched=new Set<number>();for(const edge of proof.edges)for(const row of [...edge.removed,...edge.added,...edge.updated])touched.add(row.id);
    const edits:{id:number;cell:number|undefined}[]=[];let valid=true;
@@ -105,7 +113,7 @@ export class SceneApplicationContext {
     // shared support identities intact. No bucket/map copy, re-sort or census.
     this.shelfWorld=world;this.piles.prepareSupports(world,false,{cells:this.cells,identities:this.identities});return;
    }
-   if(valid){members=new Map(this.shelfMembers);sparseMembers=true;const copied=new Set<number>();
+   if(valid){members=new Map(this.shelfMembers);const copied=sparseCells=new Set<number>();
     const bucket=(cell:number):number[]=>{let ids=members!.get(cell);if(!copied.has(cell)||!ids){ids=ids?.slice()??[];members!.set(cell,ids);copied.add(cell);}return ids;};
     for(const {id,cell}of edits){const old=this.shelfCellsById.get(id);if(old===cell)continue;if(old!==undefined){const ids=bucket(old),at=ids.indexOf(id);if(at>=0)ids.splice(at,1);if(!ids.length)members.delete(old);this.shelfCellsById.delete(id);}if(cell!==undefined){bucket(cell).push(id);this.shelfCellsById.set(id,cell);}}
    }
@@ -115,11 +123,13 @@ export class SceneApplicationContext {
     const cell=p.owner.z*world.width+p.owner.x;if(!this.shelves.has(cell))continue;let ids=members.get(cell);if(!ids){ids=[];members.set(cell,ids);}ids.push(p.id);this.shelfCellsById.set(p.id,cell);
    }
   }
-  let changed=this.supportChanged||members.size!==this.shelfMembers.size;
-  for(const [cell,ids]of members){ids.sort((a,b)=>a-b);if(!numbers(this.shelfMembers.get(cell),ids))changed=true;}
-  if(changed){
-   const piles=sparseMembers&&proof?[...this.shelfCellsById.keys()].map(id=>{const source=proof.after.source(id);return source===undefined?undefined:world.piles[source];}).filter((p):p is World['piles'][number]=>p!==undefined):world.piles;
-   this.identities=retainMapValues(this.identities,pileIdentitySurfacesFromCells(world.width,piles,this.shelves),sameSurface);
+  if(sparseCells){
+   for(const cell of sparseCells)members.get(cell)?.sort((a,b)=>a-b);
+   this.identities=patchPileShelfTiers(this.identities,this.shelves,this.shelfMembers,members,sparseCells,sameSurface);
+  }else{
+   let changed=this.supportChanged||members.size!==this.shelfMembers.size;
+   for(const [cell,ids]of members){ids.sort((a,b)=>a-b);if(!numbers(this.shelfMembers.get(cell),ids))changed=true;}
+   if(changed)this.identities=retainMapValues(this.identities,pileIdentitySurfacesFromCells(world.width,world.piles,this.shelves),sameSurface);
   }
   this.shelfMembers=members;this.shelfWorld=world;this.supportChanged=false;this.piles.prepareSupports(world,false,{cells:this.cells,identities:this.identities});
  }
