@@ -265,7 +265,7 @@ Le premier passage atteint 588 fichiers et 4 173 cas. Il relève 136 échecs e
 | 21 | `escape-ship-419` | retains the undated EscapeShip across disk saves and strictly rejects it in the older schema |
 | 21 | `encounter` | autonomous sentry fires with real anatomy, hostile XP, captured relations and exact phase continuation |
 | 21 | `encounter` | new encounter is reproducible, opt-in and separated from strict V57 migration |
-| 21 | `encounter` | player encounter sleeping reserve → downed ally → defense → rescue/medicine and one day of recovery |
+| 21 | `encounter` | player encounter ({"mobile":false,"sleeping":true}) → downed ally → defense → rescue/medicine and one day of recovery |
 | 21 | `family-ui-transport-v214` | the actual future offer announces one existing human and admission registers that exact link without a false family history |
 | 21 | `family-ui-transport-v214` | same-tick family packets validate the complete human and Thing namespace before atomic checkpoint or delta adoption |
 
@@ -1138,8 +1138,27 @@ Le premier passage atteint 2184 fichiers et 14280 cas, dont 13627 verts, 549 éc
 | Fichier | Cas en échec au premier passage |
 | --- | --- |
 | `terrain-journal-v429` | real historical/public inputs keep strict SAVE and shared physical campaign Tile arrays |
+| `tutorial-profile-347` | migrates a 346 save by its number only; the profile stays |
 
 Les deux dépassements mesurés sont de 39,088 secondes pour la migration du tutoriel et de 332,260 secondes pour les deux grandes cartes du journal de terrain. Les nouveaux délais gardent les mêmes vérifications. Les six colonies V98 et les six migrations d’armes sur les trois grandes cartes passent.
 
 Le rejeu du masque d’ombre, du lecteur de masques et du chargement avec ou sans validation intermédiaire passe dans les trois fichiers (12 cas). Le lecteur de la texture de masque examiné est le lecteur réellement admis par le compilateur. Un lecteur différent de cette même texture déclenche encore le repli prévu et ne partage aucune révision.
-| `tutorial-profile-347` | migrates a 346 save by its number only; the profile stays |
+
+## Groupe 79
+
+Le premier passage atteint 2190 fichiers et 14288 cas, dont 13635 verts, 549 échecs et 104 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `daylight-speed-engine-v492` | Échec au chargement du fichier |
+| `native-phase-capture297` | Échec au chargement du fichier |
+
+Les quatre fichiers de présentation de la faune repassent (8 cas). Les rejeux des soins aux visiteurs, de la météo et des cadences passent (32 cas). Les huit cas de réalisation des commandes marchandes passent. La création d’une carte accepte les dimensions géographiques jusqu’à 400 cases depuis le schéma 256. Une largeur de 251 avec une grille de 250 reste refusée par le contrôle de grille, et une largeur au-delà de 400 est refusée par le contrôle des dimensions.
+
+Le rejeu du registre des cartes a révélé un défaut produit partagé. Quitter la dernière carte gardait le carnet d’historique de la campagne, mais le registre sans carte en refusait la clé. Le carnet garde la même validation structurelle après l’abandon. La campagne sans carte se relit à l’identique et permet la réinstallation réelle. Les trois suites de transport, du registre et du carnet passent leurs 17 cas. Le cas sur la borne et la géométrie des dimensions passe séparément.
+
+## Groupe 80
+
+Le premier passage atteint 2191 fichiers et 14290 cas, dont 13637 verts, 549 échecs et 104 ignorés.
+
+L’inventaire des rapports confirme la couverture fichier par fichier du registre, y compris les douze fichiers ajoutés pendant le lot. Deux fichiers avaient échoué au chargement du groupe 79, en plus des 549 cas détaillés. Le premier passage s’est déroulé pendant les corrections et leurs rejeux. Un passage complet sur le dernier commit reste à qualifier.
