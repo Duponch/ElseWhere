@@ -8,7 +8,7 @@ import {nutritionOf} from '../src/sim/items.ts';
 import {ROT_DAYS} from '../src/sim/food-preservation.ts';
 import type {MaterialPile,Pawn} from '../src/sim/types.ts';
 import {equipmentCamp} from './scenarios/equipment.ts';
-import {markCaravanSourceAtHome,registryCamp,startOne} from './helpers/world-maps-v255.ts';
+import {registryCamp,startOne} from './helpers/world-maps-v255.ts';
 import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
 function camp(count=2){const w=equipmentCamp(count);w.piles=[];for(const p of w.pawns){p.foodPolicyId=2;p.hunger=23;p.state='hungry';}return w;}
 function pile(w:ReturnType<typeof camp>,item:MaterialPile['item'],quantity=1,owner?:MaterialPile['owner']){addMaterial(w,'food',quantity,owner??{type:'ground',x:6+w.piles.length%8,z:6+Math.floor(w.piles.length/8)},item);return w.piles.at(-1)!;}
@@ -31,8 +31,7 @@ test('every meal phase remains engaged after a diet change, while patients, cris
  p.need=null;
  const projections:Partial<Pawn>[]=[{state:'downed'},{state:'resting'},{medicalSleep:true},{need:{kind:'sleep',medical:'patient',phase:'travel',bedId:null,target:{x:p.x,z:p.z}}},{mental:{crisis:{kind:'food-binge'}} as Pawn['mental']}];
  for(const patch of projections){const view={...w,pawns:[{...p,...patch}]};const r=captureFoodReadability(view);expect(r.excludedPawnIds).toEqual([p.id]);expect(r.evaluatedPawnIds).toEqual([]);expect(r.blockedPawnIds).toEqual([]);}
- const campaign=registryCamp(),ration=campaign.piles.find(p=>p.item==='survival-meal'&&p.owner.type==='ground'&&p.quantity>=8)!;
- markCaravanSourceAtHome(campaign,ration);
+ const campaign=registryCamp();
  const {person}=startOne(campaign),published=campaignPresentation(campaign);
  const preparing=captureFoodReadability(published);
  expect(preparing.excludedPawnIds).toContain(person.id);expect(preparing.evaluatedPawnIds).not.toContain(person.id);
