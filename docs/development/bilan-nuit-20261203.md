@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 42 sont terminés et intégrés à main, qui passe au schéma 466. L'import 43 est terminé mais pas encore intégré : il sera intégré avec l'import 44, en cours.
-- **Performances :** perf17 à perf25 sont intégrés, perf23 en partie seulement. perf26 est en cours.
+- **Performances :** perf17 à perf26 sont intégrés, perf23 en partie seulement. perf27 est en cours.
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
 
@@ -146,7 +146,11 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - En échange, le modèle du chapeau est préparé au chargement, qui prend environ une seconde de plus aux Forges.
   - La fiche Conseils lit maintenant la croissance déjà calculée par le Worker. Sa première ouverture prend 14 ms au lieu de 55 sur Yes, et 23–28 ms au lieu de 70 aux Forges.
   - À ×6, seules les cases touchées par une trace de saleté sont recalculées. Aux Forges, l'affichage gagne 3 à 7 ms par seconde, et le débit reste dans le bruit de mesure.
-- **perf26** reprend le chargement (la préparation des personnages et de leurs ombres prend encore environ 11 s), puis le calcul du Worker à ×6 aux Forges.
+- **perf26** prépare toutes les espèces animales et leurs ombres en même temps que les personnages, avant la première image.
+  - Aux Forges, la première apparition d'une espèce absente au chargement pouvait geler jusqu'à 283 ms. Elle reste maintenant sous 30 ms.
+  - La conversion du fichier RimWorld de Yes gagne environ 1 s : de 12,3–12,6 s à 11,5 s. Le chargement complet gagne environ 2 s sur Yes, en médiane. Aux Forges, le gain reste dans le bruit de mesure.
+  - Sur le Worker à ×6, ses essais sur les chemins et le stockage n'ont pas donné de gain reproductible et ont été retirés. Aux Forges, le Worker prend toujours 29 à 31 ms par macro-tick, pour un budget de 27,8 ms.
+- **perf27** rend la préparation des envois vers l'affichage proportionnelle à ce qui change, soit 5 à 6 ms par macro-tick aux Forges. Il s'attaque ensuite à la promenade de la faune et à la planification du travail.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
