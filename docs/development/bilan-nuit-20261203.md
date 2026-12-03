@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 42 sont terminés et intégrés à main, qui passe au schéma 466. L'import 43 est terminé mais pas encore intégré : il sera intégré avec l'import 44, en cours.
-- **Performances :** perf17 à perf26 sont intégrés, perf23 en partie seulement. perf27 est en cours.
+- **Performances :** perf17 à perf26 sont intégrés, perf23 en partie seulement. perf27 est terminé et attend l'intégration des imports 43 et 44. perf28 est en cours.
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
 
@@ -83,6 +83,7 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **Pourquoi il attend :** sur Yes, la simulation gagne 3,4 ms par tick, mais le Worker à ×6 tombe de 81 % à 76 % du rythme demandé. Les envois vers l'affichage deviennent plus nombreux.
   - Codex n'avait passé que 46 tests. J'en ai lancé 250 autres : une vingtaine échouent, alors qu'ils passent sur main. Ce sont des tests de lits, de nourriture et de besoins qui attendaient l'ancien rythme.
   - L'import 44 corrige ces tests et la baisse à ×6. Je l'intégrerai avec l'import 43 après une nouvelle vérification.
+  - Cette vérification est en cours sur 258 fichiers. Elle a déjà trouvé un test resté obsolète, que j'ai corrigé : un témoin d'éclairage attendait un reçu de changement absent, alors que le moteur en publie désormais un. L'import 45 a démarré par-dessus.
 
 **À chaque lot :** Yes, Test et GeneratedSave jouent 600 ticks et se rechargent à l'identique. Les fichiers RimWorld d'origine restent intacts. Le coût de simulation mesuré reste dans le bruit de mesure, mais aucun lot n'a pu prouver qu'il était strictement neutre.
 
@@ -150,7 +151,13 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Aux Forges, la première apparition d'une espèce absente au chargement pouvait geler jusqu'à 283 ms. Elle reste maintenant sous 30 ms.
   - La conversion du fichier RimWorld de Yes gagne environ 1 s : de 12,3–12,6 s à 11,5 s. Le chargement complet gagne environ 2 s sur Yes, en médiane. Aux Forges, le gain reste dans le bruit de mesure.
   - Sur le Worker à ×6, ses essais sur les chemins et le stockage n'ont pas donné de gain reproductible et ont été retirés. Aux Forges, le Worker prend toujours 29 à 31 ms par macro-tick, pour un budget de 27,8 ms.
-- **perf27** rend la préparation des envois vers l'affichage proportionnelle à ce qui change, soit 5 à 6 ms par macro-tick aux Forges. Il s'attaque ensuite à la promenade de la faune et à la planification du travail.
+- **perf27** rend la préparation des envois vers l'affichage plus proportionnelle à ce qui change : le Worker réutilise les dépendances des personnages et des animaux qui n'ont pas changé, applique les trajets au moment où ils sont confirmés et partage le travail déjà vérifié entre ses encodeurs.
+  - À charge fixe, aux Forges, la préparation des personnages gagne 0,28 à 0,37 ms par macro-tick, dans les quatre paires de mesures. Sur Yes, l'observation gagne 0,02 à 0,10 ms.
+  - Dans Chrome à ×6, le débit varie de −1,0 à +1,2 macro-tick par seconde sur Yes, et de −0,9 à +1,5 aux Forges : **le gain global reste dans le bruit de mesure.** Le meilleur essai des Forges atteint 34,2 macro-ticks par seconde, avec 27,9 ms de Worker, encore au-dessus du budget de 27,8 ms.
+  - Ses essais sur la promenade de la faune et la planification du travail donnaient des résultats mixtes ; ils ont été retirés. Un encodage binaire des envois ralentissait les six paires, il a aussi été retiré.
+  - Rejeu strict identique : 1 317 messages, 84 mondes confirmés, 682 sons et les deux sauvegardes finales octet pour octet.
+  - Je l'ai placé par-dessus les imports 43 et 44, sans conflit. Il sera intégré après eux, une fois revérifié sur cette base.
+- **perf28** revérifie perf27 sur les nouvelles cadences, puis mesure dans le vrai Worker ce qu'elles changent à ×6, sur Yes et aux Forges. Il continue ensuite à réduire le temps du Worker des Forges vers le budget.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
