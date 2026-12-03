@@ -153,7 +153,7 @@ export function processEating(world: World, pawn: Pawn, context: NeedContext): v
     }
     const atTable = adjacentTable(world, pawn) !== null;
     gainFoodJoy394(world.schemaVersion,pawn,pile);
-    rememberMeal(world, pawn, atTable, rawFoodThought(pile.item), pile.item,pile.humanIngredient422);
+    rememberMeal(world, pawn, atTable, rawFoodThought(pile.item), pile.item,pile.humanIngredient422,pile.insectIngredient456);
     pawn.need = null; pawn.state = 'idle'; pawn.planCooldown = 0; pawn.needCooldown = 0;
     if(task.forced)pawn.orders.active=null;
     context.event(`${pawn.name} a mangé une portion (${task.quantity} × ${ITEM_DEFINITIONS[pile.item].label}) ${atTable ? 'à table' : 'sans table'}.`);

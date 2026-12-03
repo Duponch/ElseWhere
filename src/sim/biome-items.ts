@@ -41,7 +41,7 @@ export const BIOME_ITEM_DEFINITIONS = Object.freeze({
 } as const);
 export const V190_ITEM_IDS:readonly string[]=Object.freeze(Object.keys(BIOME_ITEM_DEFINITIONS).filter(id=>id.startsWith('red-fox-')||id==='foxfur'||id.startsWith('foxfur-')));
 export const V91_ITEM_IDS:readonly string[]=Object.freeze(Object.keys(BIOME_ITEM_DEFINITIONS).filter(id=>!V190_ITEM_IDS.includes(id)));
-export const ANIMAL_MEAT_ITEMS=['hare-meat','snow-hare-meat','deer-meat','muffalo-meat','gazelle-meat','dromedary-meat','red-fox-meat',...ANIMAL_MEAT_ITEMS_256,'human-meat'] as const;
+export const ANIMAL_MEAT_ITEMS=['hare-meat','snow-hare-meat','deer-meat','muffalo-meat','gazelle-meat','dromedary-meat','red-fox-meat',...ANIMAL_MEAT_ITEMS_256,'human-meat','megaspider-meat'] as const;
 export const ANIMAL_CORPSE_ITEMS=['hare-corpse','snow-hare-corpse','deer-corpse','muffalo-corpse','gazelle-corpse','dromedary-corpse','red-fox-corpse',...ANIMAL_CORPSE_ITEMS_256] as const;
 export const ANIMAL_LEATHER_ITEMS=['light-leather','plainleather','bluefur','camelhide','foxfur',...ANIMAL_LEATHER_ITEMS_256] as const;
 const animalMeatIds=new Set<string>(ANIMAL_MEAT_ITEMS),animalCorpseIds=new Set<string>(ANIMAL_CORPSE_ITEMS);

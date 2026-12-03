@@ -3,6 +3,7 @@ import {validDaylilyResource455} from '../sim/daylily-455.ts';
 import {captureResidentEdits379,orderedResourceOrdinals379,residentResourceEditCount379,type CapturedResidentEdits379} from './resident-resource-edit-rows-379';
 import {validSurfacePaintField438,paintableFloor438,isPaintColor438} from '../sim/surface-paint-state-438.ts';
 import {validHumanMealIngredient422} from '../sim/human-food-422.ts';
+import {validInsectMealIngredient456} from '../sim/insect-food-456.ts';
 import {validFrameOwners301} from '../sim/finish-frame-save-301.ts';
 import {validPersonalOrdersTransport378,validPersonalOrdersProjection378} from './personal-orders-transport-378.ts';
 import {validateBanishedDepartures378} from '../sim/pawn-banish-save-378.ts';
@@ -866,7 +867,7 @@ function prepareStructureChanges(previous:World,world:Pick<World,'nextId'|'width
     structureIndices:stable?structureIndices:undefined};
 }
 
-const ordinaryPileFields=new Set(['id','kind','item','quantity','owner','rot','foodPoison','humanIngredient422','corpse','humanCorpse','mechCorpse','damage','unfinished','gunWork','flakWork','componentWork','artWork','smithingWork','prostheticWork273','apparel','weapon','haulRequested','innerResource','plantPack','egg','eggForbidden','forbidden']);
+const ordinaryPileFields=new Set(['id','kind','item','quantity','owner','rot','foodPoison','humanIngredient422','insectIngredient456','corpse','humanCorpse','mechCorpse','damage','unfinished','gunWork','flakWork','componentWork','artWork','smithingWork','prostheticWork273','apparel','weapon','haulRequested','innerResource','plantPack','egg','eggForbidden','forbidden']);
 /** Check a transported pile using the same item and optional-state contracts as saves. */
 function validPile(pile:MaterialPile,world:World|DynamicWorld,deferAnimalHolder=false):boolean {
   if(!pile||typeof pile!=='object'||Array.isArray(pile)||!Number.isSafeInteger(pile.id)||pile.id<1||pile.id>=world.nextId
@@ -923,7 +924,7 @@ function validPile(pile:MaterialPile,world:World|DynamicWorld,deferAnimalHolder=
     ||!Number.isSafeInteger(rot.atTick)||rot.atTick<0||rot.atTick>world.tick
     ||rot.rate!==undefined&&(!Number.isFinite(rot.rate)||rot.rate<0||rot.rate>1)))return false;
   const record=pile as unknown as Record<string,unknown>;
-  return validHumanMealIngredient422(pile,pile.item,world.schemaVersion)&&validFoodContamination(pile.foodPoison,pile.item,world.schemaVersion>=89)
+  return validHumanMealIngredient422(pile,pile.item,world.schemaVersion)&&validInsectMealIngredient456(pile,pile.item,world.schemaVersion)&&validFoodContamination(pile.foodPoison,pile.item,world.schemaVersion>=89)
     &&validMechCorpseShape(pile,world.schemaVersion,world.tick)
     &&(pile.item==='human-corpse'?validHumanCorpseShape(pile.humanCorpse,world.schemaVersion,world.tick):pile.humanCorpse===undefined)
     &&(pile.item==='human-corpse'||validCorpseShape(record,world.schemaVersion))

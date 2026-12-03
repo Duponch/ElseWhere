@@ -2,6 +2,7 @@ import {smeltOrDestroyTotal433} from './smelt-or-destroy-content-433.ts';
 import {finishSmeltOrDestroy433} from './smelt-or-destroy-433.ts';
 import {processBillCargoPickup449} from './bill-cargo-pickup-449.ts';
 import {foodCanContainHumanMeat422} from './human-food-422.ts';
+import {INSECT_FOOD_SCHEMA,INSECT_MEAT_ITEM} from './insect-food-456.ts';
 import {isPackRecipe416} from './utility-apparel-content-416.ts';
 import {isOrdnance402,ordnanceHasQuality402} from './ordnance-402.ts';
 import {isShellRecipe401,validShellIngredients401} from './shell-production-401.ts';
@@ -244,11 +245,12 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   const weapon=isGunRecipe(task.recipe)||isSmithingWeaponRecipe267(task.recipe)?{...newWeaponState(item as WeaponItem),quality:isOrdnance402(item)&&!ordnanceHasQuality402(item)||isNeolithicWeapon403(item)&&neolithicWeapon403(item).family==='club'?'normal':craftingQuality(craftingSkill(pawn).level,()=>healthRandom(random),useInspiration360(world,pawn,'creativity'))}:undefined;
   const foodPoison=world.schemaVersion>=89&&culinary&&!kibble&&!brewing&&!coreDrug?foodPoisonFromRecipe(roomCleanliness(world,pawn),(pawn.skills.cooking?.level??0),()=>healthRandom(random)):undefined;
   const humanIngredient422=world.schemaVersion>=422&&foodCanContainHumanMeat422(item)&&task.ingredients.some(i=>i.item==='human-meat');
+  const insectIngredient456=world.schemaVersion>=INSECT_FOOD_SCHEMA&&foodCanContainHumanMeat422(item)&&task.ingredients.some(i=>i.item===INSECT_MEAT_ITEM);
   const medicineSkill=medicine||coreDrug?completedMedicineSkill(pawn,task.workTicks??0):undefined;
   // All preconditions succeeded. Consume once, create once, then store physically.
   for(const [id,quantity] of used)markPileContentWrite379(pileById(world,id)!).quantity-=quantity;
   world.piles=filterPileEntries(world.piles,p=>p.quantity>0);
-  const id=world.nextId++;appendPileEntries(world.piles,{id,item,kind:ITEM_DEFINITIONS[item].kind,quantity:kibble?kibbleOutputUnits(station):recipe.outputUnits,owner:{type:'pawn',pawnId:pawn.id},...freshRot(item,world.tick),...(foodPoison?{foodPoison}:{}),...humanIngredient422?{humanIngredient422:true as const}:{},...apparel?{apparel}:{},...(weapon?{weapon}:{})});
+  const id=world.nextId++;appendPileEntries(world.piles,{id,item,kind:ITEM_DEFINITIONS[item].kind,quantity:kibble?kibbleOutputUnits(station):recipe.outputUnits,owner:{type:'pawn',pawnId:pawn.id},...freshRot(item,world.tick),...(foodPoison?{foodPoison}:{}),...humanIngredient422?{humanIngredient422:true as const}:{},...insectIngredient456?{insectIngredient456:true as const}:{},...apparel?{apparel}:{},...(weapon?{weapon}:{})});
   world.rng=random.rng;
   if(medicineSkill)pawn.skills.intellectual=medicineSkill;
   if(isTailoring(task.recipe)){(world.tailoring??={completed:0,cancelled:0,lostCloth:0}).completed++;}

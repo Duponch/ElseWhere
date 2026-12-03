@@ -41,7 +41,7 @@ export function processBillCargoPickup449(w:World,p:Pawn,task:CookingTask,held:C
   if(Math.abs(p.x-cell.x)+Math.abs(p.z-cell.z)>1){move(cell,false);return;}
   if(p.moveCooldown>0||(p.motion?.end??0)>w.tick)return;
   mergePileEgg256(cargo,count,source.egg);
-  mergePileContamination(cargo,count,source.foodPoison);
+  mergePileContamination(cargo,count,source.foodPoison,source.insectIngredient456);
   mergeThingDamage(cargo,count,source.damage,pileMaxHp(cargo,w.schemaVersion));
   mergeRot(cargo,count,rotAge(source,w.tick),w.tick);
   markPileContentWrite379(cargo).quantity+=count;

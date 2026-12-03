@@ -1,4 +1,5 @@
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
+import {INSECT_FOOD_SCHEMA,INSECT_MEAT_ITEM} from './insect-food-456.ts';
 import {pileById,appendPileEntries,filterPileEntries} from './pile-identity-directory.ts';
 import { allowedAreaServicesAllowed } from './allowed-area-services.ts';
 import { allowedAreaAllows } from './allowed-area-state.ts';
@@ -40,22 +41,23 @@ export function pasteHoppers(world:World,dispenser:Structure):Structure[] {
   return world.structures.filter(s=>s.kind==='hopper'&&!cells.some(c=>c.x===s.x&&c.z===s.z)&&cells.some(c=>Math.abs(c.x-s.x)+Math.abs(c.z-s.z)===1))
     .sort((a,b)=>a.id-b.id);
 }
-export function hopperAccepts(item:string):boolean {
+export function hopperAccepts(item:string,version=INSECT_FOOD_SCHEMA):boolean {
+  if(item===INSECT_MEAT_ITEM)return version>=INSECT_FOOD_SCHEMA;
   return item==='raw-fungus'||item==='rice'||item==='potato'||item==='corn'||item==='berries'||item==='agave-fruit'||item==='milk'||isAnimalMeat(item);
 }
 export function hopperCapacity(world:World,hopperId:number,item:ItemId,exceptPawn?:number):number {
   const hopper=world.structures.find(s=>s.id===hopperId&&s.kind==='hopper');
-  return world.schemaVersion>=217&&hopper&&hopperAccepts(item)?groundCapacity(world,hopper,item,exceptPawn):0;
+  return world.schemaVersion>=217&&hopper&&hopperAccepts(item,world.schemaVersion)?groundCapacity(world,hopper,item,exceptPawn):0;
 }
 export function hopperFillWanted(world:World,hopperId:number):boolean {
   const hopper=world.structures.find(s=>s.id===hopperId&&s.kind==='hopper');if(!hopper||world.schemaVersion<217)return false;
   if(!world.structures.some(s=>s.kind==='nutrient-paste-dispenser'&&pasteHoppers(world,s).some(h=>h.id===hopper.id)))return false;
   const pile=groundPile(world,hopper);
-  return !pile||hopperAccepts(pile.item)&&pile.quantity/ITEM_DEFINITIONS[pile.item].stackLimit<=.35;
+  return !pile||hopperAccepts(pile.item,world.schemaVersion)&&pile.quantity/ITEM_DEFINITIONS[pile.item].stackLimit<=.35;
 }
 function hopperFood(world:World,dispenser:Structure):MaterialPile[] {
   return pasteHoppers(world,dispenser).flatMap(h=>{
-    const p=groundPile(world,h);return p&&p.kind==='food'&&hopperAccepts(p.item)?[p]:[];
+    const p=groundPile(world,h);return p&&p.kind==='food'&&hopperAccepts(p.item,world.schemaVersion)?[p]:[];
   });
 }
 export function pasteAvailableUnits(world:World,dispenser:Structure,exceptPawn?:number):number {
@@ -110,6 +112,17 @@ export function pasteRequestValid(world:World,pawn:Pawn,request:PasteRequest,eat
 }
 /** Production occurs at arrival, before the five-tick pickup wait. All checks
  * precede withdrawal; afterwards the meal is ordinary conserved cargo. */
+export function pasteMeatIngredients(world:World,request:PasteRequest):{human:boolean;insect:boolean} {
+  let human=false,insect=false;
+  for(const ingredient of request.ingredients??[]){
+    const item=pileById(world,ingredient.pileId)?.item;
+    if(item==='human-meat')human=world.schemaVersion>=422;
+    if(item===INSECT_MEAT_ITEM)insect=world.schemaVersion>=INSECT_FOOD_SCHEMA;
+    if(human&&insect)break;
+  }
+  return {human,insect};
+}
+
 export function dispensePasteAtContact(world:World,pawn:Pawn,request:PasteRequest,eater:Pawn=pawn):MaterialPile|undefined {
   if(request.producedAt!==undefined||!pasteRequestValid(world,pawn,request,eater)||pawn.x!==request.spot.x||pawn.z!==request.spot.z
     ||pawn.moveCooldown>0||(pawn.motion?.end??0)>world.tick||(pawn.stun?.untilCore??0)>world.tick*10
@@ -117,8 +130,8 @@ export function dispensePasteAtContact(world:World,pawn:Pawn,request:PasteReques
     ||world.packed.some(p=>p.owner.type==='pawn'&&p.owner.pawnId===pawn.id)||!Number.isSafeInteger(world.nextId+1))return;
   const removed=request.ingredients!.filter(i=>pileById(world,i.pileId)!.quantity===i.quantity).length;
   if(world.piles.length-removed+1>32768)return;
-  const humanIngredient422=world.schemaVersion>=422&&request.ingredients!.some(i=>pileById(world,i.pileId)?.item==='human-meat');
-  const pile:MaterialPile={...humanIngredient422?{humanIngredient422:true as const}:{},id:world.nextId,kind:'food',item:'nutrient-paste-meal',quantity:1,owner:{type:'pawn',pawnId:pawn.id},...freshRot('nutrient-paste-meal',world.tick)};
+  const {human:humanIngredient422,insect:insectIngredient456}=pasteMeatIngredients(world,request);
+  const pile:MaterialPile={...humanIngredient422?{humanIngredient422:true as const}:{},...insectIngredient456?{insectIngredient456:true as const}:{},id:world.nextId,kind:'food',item:'nutrient-paste-meal',quantity:1,owner:{type:'pawn',pawnId:pawn.id},...freshRot('nutrient-paste-meal',world.tick)};
   for(const i of request.ingredients!){const p=pileById(world,i.pileId)!;markPileContentWrite379(p).quantity-=i.quantity;}
   world.piles=filterPileEntries(world.piles,p=>p.quantity>0);world.nextId++;appendPileEntries(world.piles,pile);
   delete request.ingredients;request.producedAt=world.tick;refreshStock(world);return pile;

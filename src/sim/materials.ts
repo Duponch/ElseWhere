@@ -201,7 +201,7 @@ export function transferPile(world:World,pile:MaterialPile,owner:MaterialOwner):
     let remaining=pile.quantity;
     for(const target of world.piles)if(target!==pile&&target.item===pile.item&&sameOwner(target.owner,owner)&&canMergeEggPile256(target,pile)){
       const moved=Math.min(remaining,ITEM_DEFINITIONS[pile.item].stackLimit-target.quantity);if(moved<=0)continue;
-      mergePileEgg256(target,moved,pile.egg);mergePileContamination(target,moved,pile.foodPoison);mergeThingDamage(target,moved,pile.damage,pileMaxHp(target,world.schemaVersion));mergeRot(target,moved,rotAge(pile,world.tick),world.tick);
+      mergePileEgg256(target,moved,pile.egg);mergePileContamination(target,moved,pile.foodPoison,pile.insectIngredient456);mergeThingDamage(target,moved,pile.damage,pileMaxHp(target,world.schemaVersion));mergeRot(target,moved,rotAge(pile,world.tick),world.tick);
       if(pile.weapon)mergeTuskCondition(target,moved,pile.weapon.hitPoints);
       markPileContentWrite379(target).quantity+=moved;remaining-=moved;if(!remaining)break;
     }
@@ -210,7 +210,7 @@ export function transferPile(world:World,pile:MaterialPile,owner:MaterialOwner):
   }
   const target=world.piles.find(p=>p!==pile&&p.item===pile.item&&sameOwner(p.owner,owner)&&canMergeEggPile256(p,pile)&&p.quantity+pile.quantity<=ITEM_DEFINITIONS[pile.item].stackLimit);
   if(target){
-    mergePileEgg256(target,pile.quantity,pile.egg);mergePileContamination(target,pile.quantity,pile.foodPoison);mergeThingDamage(target,pile.quantity,pile.damage,pileMaxHp(target,world.schemaVersion));mergeRot(target,pile.quantity,rotAge(pile,world.tick),world.tick);
+    mergePileEgg256(target,pile.quantity,pile.egg);mergePileContamination(target,pile.quantity,pile.foodPoison,pile.insectIngredient456);mergeThingDamage(target,pile.quantity,pile.damage,pileMaxHp(target,world.schemaVersion));mergeRot(target,pile.quantity,rotAge(pile,world.tick),world.tick);
     if(pile.weapon)mergeTuskCondition(target,pile.quantity,pile.weapon.hitPoints);
     markPileContentWrite379(target).quantity+=pile.quantity;removeIdentity(world.piles,pile);
   }else assignPileOwner(pile,{...owner});
@@ -228,7 +228,7 @@ export function depositMaterialPart(world:World,source:MaterialPile,cell:Cell,qu
   let remaining=quantity;
   for(const target of targets){
     const moved=Math.min(remaining,ITEM_DEFINITIONS[source.item].stackLimit-target.quantity);
-    mergePileEgg256(target,moved,source.egg);mergePileContamination(target,moved,source.foodPoison);mergeThingDamage(target,moved,source.damage,pileMaxHp(target,world.schemaVersion));mergeRot(target,moved,rotAge(source,world.tick),world.tick);
+    mergePileEgg256(target,moved,source.egg);mergePileContamination(target,moved,source.foodPoison,source.insectIngredient456);mergeThingDamage(target,moved,source.damage,pileMaxHp(target,world.schemaVersion));mergeRot(target,moved,rotAge(source,world.tick),world.tick);
     if(source.weapon)mergeTuskCondition(target,moved,source.weapon.hitPoints);
     markPileContentWrite379(target).quantity+=moved;remaining-=moved;if(!remaining)break;
   }

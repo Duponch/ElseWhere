@@ -1,11 +1,11 @@
 import {ANIMAL_EGG_CONTENT_256,eggSpeciesForItem256} from './animal-egg-content-v256.ts';
 import { isAnimalMeat } from './biome-items.ts';
 import { interactionGoals, routeCost, routeToJob, routeToCell, type Reachability } from './pathfinding.ts';
-import { planPasteRequest,type PasteRequest } from './nutrient-paste.ts';
+import { pasteMeatIngredients,planPasteRequest,type PasteRequest } from './nutrient-paste.ts';
 import { ITEM_DEFINITIONS, type ItemId } from './items.ts';
 import {FOOD_TASTE_MOOD,foodTasteThought,humanMeatIngestionThought,foodMoodOptimality,type FoodEater} from './food-ingestion-thoughts.ts';
+import {INSECT_FOOD_SCHEMA,INSECT_MEAT_ITEM,INSECT_MEAT_MOOD_RAW,INSECT_MEAT_MOOD_COOKED} from './insect-food-456.ts';
 import {MOOD_POOL_MEMORIES_350} from './mood-pool-memories-350.ts';
-import {pileById} from './pile-identity-directory.ts';
 import { ticksUntilRot } from './food-preservation.ts';
 import { allowedFood, type FoodItemId } from './food-policy.ts';
 import { selfAllowedFood,createSelfFoodAccessibilityQuery379,createAssistedFoodAccessibilityQuery379 } from './prison-food.ts';
@@ -37,14 +37,15 @@ export function foodScore(item: ItemId, distance: number,eater?:FoodEater,humanI
   }
   return score-distance;
 }
-export function pileFoodScore(world: Pick<World,'tick'>, pile: MaterialPile, distance: number,eater?:FoodEater): number {
-  return foodScore(pile.item, distance,eater,pile.humanIngredient422) + (ticksUntilRot(pile, world.tick) < TICKS_PER_DAY / 2 ? 12 : 0);
+export function pileFoodScore(world: {tick:number;schemaVersion?:number}, pile: MaterialPile, distance: number,eater?:FoodEater): number {
+  const insect=(pile.insectIngredient456||pile.item===INSECT_MEAT_ITEM)&&(world.schemaVersion??0)>=INSECT_FOOD_SCHEMA?pile.item===INSECT_MEAT_ITEM?INSECT_MEAT_MOOD_RAW:pile.insectIngredient456?INSECT_MEAT_MOOD_COOKED:0:0;
+  return foodScore(pile.item, distance,eater,pile.humanIngredient422) + (insect?foodMoodOptimality(insect):0) + (ticksUntilRot(pile, world.tick) < TICKS_PER_DAY / 2 ? 12 : 0);
 }
 /** Predict the very ingredients of the admitted request, using the existing
  * pile-ID index. No hopper/map scan, mutation, memory or random draw. */
 export function pasteFoodScore(world:World,request:PasteRequest,distance:number,eater:FoodEater):number {
-  const human=world.schemaVersion>=422&&request.ingredients?.some(i=>pileById(world,i.pileId)?.item==='human-meat');
-  return foodScore('nutrient-paste-meal',distance,eater,human);
+  const {human,insect}=pasteMeatIngredients(world,request);
+  return foodScore('nutrient-paste-meal',distance,eater,human)+(insect?foodMoodOptimality(INSECT_MEAT_MOOD_COOKED):0);
 }
 /** Preserve the original source order and every live request check; only the
  * immutable dispenser kind is preselected by the private owner. */

@@ -1,4 +1,5 @@
 import {foodCanContainHumanMeat422} from '../../sim/human-food-422.ts';
+import {CORE_INSECT_MEAT,INSECT_FOOD_SCHEMA} from '../../sim/insect-food-456.ts';
 import {isUtilityApparel416,isPackApparel416,UTILITY_APPAREL_416} from '../../sim/utility-apparel-content-416.ts';
 /** Cold import admission for real saved items. Unlike addMaterial (production,
  * which merges stacks and starts fresh clocks), preserve each source owner's
@@ -95,7 +96,11 @@ export function rwsItemCondition(ctx:ImportContext,t:RwsThing,item:ItemId):{cond
    if(requested>=max)adaptations.push('Âge de pourriture ramené sous le seuil de disparition d’Elsewhere.');
   }else adaptations.push('Cet objet n’a pas de compteur de pourriture dans Elsewhere.');
  }
- if(w.schemaVersion>=422&&foodCanContainHumanMeat422(item)&&listItems(t.node,'ingredients').some(ingredient=>text(ingredient)==='Meat_Human'))condition.humanIngredient422=true;
+ if(w.schemaVersion>=422&&foodCanContainHumanMeat422(item))for(const ingredient of listItems(t.node,'ingredients')){
+  const def=text(ingredient);
+  if(def==='Meat_Human')condition.humanIngredient422=true;
+  if(w.schemaVersion>=INSECT_FOOD_SCHEMA&&def===CORE_INSECT_MEAT)condition.insectIngredient456=true;
+ }
  const poison=num(t.node,'poisonPct');
  if(poison!==undefined&&poison>0){
   if(foodCanCarryPoison(item))condition.foodPoison={fraction:clamp(poison,0,1),cause:POISON_CAUSE[text(t.node,'cause')??'Unknown']??'unknown'};

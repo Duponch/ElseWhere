@@ -32,7 +32,7 @@ export function captureStartingGeneratedPlacement256(world:World,arrival:CoreSta
    for(const op of plan.operations){
     if(op.kind==='absorb'){
      const target=targets.find(p=>p.id===op.targetId)!;
-     mergePileEgg256(target,op.quantity,source.egg);mergePileContamination(target,op.quantity,source.foodPoison);mergeThingDamage(target,op.quantity,source.damage,pileMaxHp(target,256));mergeRot(target,op.quantity,rotAge(source,0),0);markPileContentWrite379(target).quantity+=op.quantity;
+     mergePileEgg256(target,op.quantity,source.egg);mergePileContamination(target,op.quantity,source.foodPoison,source.insectIngredient456);mergeThingDamage(target,op.quantity,source.damage,pileMaxHp(target,256));mergeRot(target,op.quantity,rotAge(source,0),0);markPileContentWrite379(target).quantity+=op.quantity;
     }else {
      const next:MaterialPile=op.split?{...structuredClone(source),id:op.id,quantity:op.quantity,owner:{type:'ground',...cell}}:source;
      markPileContentWrite379(next).quantity=op.quantity;assignPileOwner(next,{type:'ground',...cell});appendPileEntries(world.piles,next);const list=ground.get(key)??[];list.push(next);ground.set(key,list);

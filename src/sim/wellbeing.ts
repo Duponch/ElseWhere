@@ -4,6 +4,7 @@ import { bedSlotCell,pawnBedSlot } from './bed-slots.ts';
 import {coupleBed285} from './couple-bed-285.ts';
 import { updateMood,expireMealMemories } from './mood.ts';
 import {foodTasteThought,humanMeatIngestionThought} from './food-ingestion-thoughts.ts';
+import {INSECT_FOOD_SCHEMA,INSECT_MEAT_ITEM} from './insect-food-456.ts';
 import {isFirstDays343,sampleDarkness343} from './first-days-343.ts';
 import {advanceRoomSize345,isMoodBasics345} from './room-size-need-345.ts';
 import {advanceOutdoors359,isOutdoors359} from './outdoors-need-359.ts';
@@ -107,12 +108,13 @@ export function updateWellbeing(world: World, pawn: Pawn,body?:BodyAssessment,re
   if(isMoodBasics345(world.schemaVersion))advanceRoomSize345(world,pawn,body,topology);
 }
 
-export function rememberMeal(world: World, pawn: Pawn, atTable: boolean, raw = false, food?: ItemId, humanIngredient422?:true): void {
-  rememberRoomUse(world,pawn,'dining');rememberIngestionAt(pawn,world.tick,{atTable,raw,food,humanIngredient422});
+export function rememberMeal(world: World, pawn: Pawn, atTable: boolean, raw = false, food?: ItemId, humanIngredient422?:true,insectIngredient456?:true): void {
+  rememberRoomUse(world,pawn,'dining');rememberIngestionAt(pawn,world.tick,{atTable,raw,food,humanIngredient422,insectIngredient456,schemaVersion:world.schemaVersion});
 }
-export function rememberIngestionAt(pawn:Pawn,tick:number,{atTable,raw=false,food,humanIngredient422}:{atTable?:boolean;raw?:boolean;food?:ItemId;humanIngredient422?:true}):void {
+export function rememberIngestionAt(pawn:Pawn,tick:number,{atTable,raw=false,food,humanIngredient422,insectIngredient456,schemaVersion=0}:{atTable?:boolean;raw?:boolean;food?:ItemId;humanIngredient422?:true;insectIngredient456?:true;schemaVersion?:number}):void {
   const human=humanMeatIngestionThought(food,humanIngredient422,pawn);
   if(human)gainMoodPoolMemory350(pawn,human,tick);
+  if(schemaVersion>=INSECT_FOOD_SCHEMA&&(food===INSECT_MEAT_ITEM||insectIngredient456))gainMoodPoolMemory350(pawn,food===INSECT_MEAT_ITEM?'ate-insect-raw':'ate-insect-cooked',tick);
   // Fine and lavish tastes replace one another; table/raw thoughts remain independent.
   const flavor=foodTasteThought(food,pawn,raw),taste=flavor==='ate-fine-meal'||flavor==='ate-lavish-meal'?flavor:undefined;
   const kinds = [...(atTable===false ? ['ate-without-table' as const] : []), ...(flavor ? [flavor] : []),...(food==='nutrient-paste-meal'?['ate-nutrient-paste' as const]:[])];

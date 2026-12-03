@@ -73,7 +73,7 @@ export function draftSplitInventory(members:readonly CaravanPhysicalPawn256[],it
     const n=Math.min(fragment.quantity,ITEM_DEFINITIONS[into.item].stackLimit-into.quantity);if(n<=0)continue;
     const absorbedId=n===fragment.quantity?fragment.id:newIdentity(),absorbedShares=splitShares(fragment,n),targetShares=shares.get(into.id)!;
     for(const [id,units] of absorbedShares)targetShares.set(id,(targetShares.get(id)??0)+units);
-    mergePileEgg256(into,n,fragment.egg);mergePileContamination(into,n,fragment.foodPoison);mergeThingDamage(into,n,fragment.damage);mergeRot(into,n,rotAge(fragment,tick),tick);markPileContentWrite379(into).quantity+=n;markPileContentWrite379(fragment).quantity-=n;
+    mergePileEgg256(into,n,fragment.egg);mergePileContamination(into,n,fragment.foodPoison,fragment.insectIngredient456);mergeThingDamage(into,n,fragment.damage);mergeRot(into,n,rotAge(fragment,tick),tick);markPileContentWrite379(into).quantity+=n;markPileContentWrite379(fragment).quantity-=n;
     receipts.push({sourceId:p.id,quantity:n,fromPawnId:from,toPawnId:target.id,fragmentId:absorbedId,absorbedById:into.id});
     if(!fragment.quantity){draft.splice(draft.indexOf(fragment),1);shares.delete(fragment.id);return;}
    }

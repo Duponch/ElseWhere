@@ -39,6 +39,7 @@ export function itemInformation(pile:MaterialPile,world?:World):ObjectInformatio
   }
   add('Général','Quantité',String(pile.quantity),'Quantité réellement présente dans cette pile.');
   add('Général','Limite de pile',String(definition.stackLimit),'Quantité maximale d’une pile de cet objet.');
+  if(pile.insectIngredient456)add('Alimentation','Ingrédient','Viande d’insecte','Le goût de la viande d’insecte peut laisser un mauvais souvenir après le repas.');
   if(isMinifiedTree(pile)){
     add('Général','Masse','150 kg','Masse de l’arbre entier ; son portage à la main est distinct du transport de provisions en voyage.');
     add('Général','Points de vie',`${pileMaxHp(pile,235)-pileDamage(pile)} / ${pileMaxHp(pile,235)}`,'État de l’emballage, distinct de la santé de l’arbre conservé à l’intérieur.');

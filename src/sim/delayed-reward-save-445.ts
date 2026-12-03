@@ -33,7 +33,7 @@ export function registerDelayedRewards445(root:CampaignState,version:number,ids:
   const payload=(items:unknown,heldAt:number,empty=false):boolean=>{
    if(!dense(items,64)||(!empty&&!items.length)||(empty&&items.length))return false;
    return items.every(value=>{
-    if(!plain(value)||!closed(value,['id','kind','item','quantity','owner','foodPoison','damage','apparel','weapon','rot','book','forbidden','humanIngredient422'])||!identity(value.id)||!plain(value.owner)||value.owner.type!=='ground'||!closed(value.owner,['type','x','z'])||
+    if(!plain(value)||!closed(value,['id','kind','item','quantity','owner','foodPoison','damage','apparel','weapon','rot','book','forbidden','humanIngredient422','insectIngredient456'])||!identity(value.id)||!plain(value.owner)||value.owner.type!=='ground'||!closed(value.owner,['type','x','z'])||
      !integer(value.owner.x,0,4095)||!integer(value.owner.z,0,4095)||typeof value.item!=='string'||!Object.hasOwn(ITEM_DEFINITIONS,value.item)||
      ['plant','corpse','mech-corpse','unfinished'].includes(String(value.kind))||Object.hasOwn(value,'egg'))return false;
     return !validatePileRecordShape(value,{width:4096,height:4096,nextId:root.nextId,tick:heldAt},version).length;
