@@ -9,9 +9,11 @@ import {createResidentConstructionValidators379,validConstructionTransport379} f
 import {createResidentOwnerLeafRun379,isOrdinaryResidentOwnerRecord379} from '../src/bridge/resident-owner-records-379';
 import {readSnapshotChanges,readSnapshotResourceStructure} from '../src/bridge/snapshot-changes';
 import {readResidentResourceBaseChanges} from '../src/bridge/resident-resource-base-journal';
+import {readResidentCollectionChanges379,readResidentResourceBaseCollectionChanges379} from '../src/bridge/resident-collection-changes-379';
 import {adoptSiteClimate} from '../src/sim/site-climate';
 import {createPlantLife,PLANT_LIFE_INTERVAL} from '../src/sim/plant-life';
 import type {World,Resource} from '../src/sim/types';
+import {composeFinalResourceMembership} from '../src/render/natural-presentation-events';
 import {fixture} from './resident-presentation-fixtures-v427';
 
 function harness(world=fixture(),compact=true){
@@ -60,6 +62,13 @@ test('life tuples reconstruct only the changed immutable row and keep the indepe
  const next=h.capture();if(next.oracle.kind!=='delta')throw Error('Expected delta');expect(next.oracle.resources!.life).toHaveLength(4);
  const b=h.adopt(next),index=b.resources.findIndex(row=>row.id===r.id);expect(b.resources[index]).not.toBe(a.resources[index]);expect(b.resources[1-index]).toBe(a.resources[1-index]);
  expect(readResidentResourceBaseChanges(a,b)!.edges[0]!.updated).toEqual([]);expect(readSnapshotChanges(a,b)!.resourceIndices).toEqual([index]);expect(Object.isFrozen(b.resources[index]!.plantLife)).toBe(true);
+ const base=readResidentResourceBaseCollectionChanges379(a,b)!;
+ expect(base.edges).toStrictEqual(readResidentResourceBaseChanges(a,b)!.edges);
+ expect(base.after.source(r.id)).toBe(index);
+ expect(composeFinalResourceMembership(a,b)?.present.size).toBe(0);
+ const row=readSnapshotResourceStructure(a,b)!.edges[0]!.updated[0];
+ expect(row).toBe(readResidentCollectionChanges379(a,b,'resources')!.edges[0]!.updated[0]);
+ expect(Object.isFrozen(row)).toBe(true);
 });
 
 test('owned negative resource collections eliminate row descriptor walks while mutable copies and inherited lanes stay strict',()=>{
@@ -113,6 +122,7 @@ test('sparse existing-ID writes retain the exact private directory and preserve 
  const a=capture(),old=structuredClone(a.state.values);world.resources[0]!.amount++;world.resources[1]!.growth=.55;delete world.resources[1]!.growthThermalFactor;
  const b=capture();expect(b.state.slots).toBe(a.state.slots);expect(b.indices).toEqual([0,1]);expect(b.edge!.updated.map(row=>row.id)).toEqual(world.resources.map(row=>row.id));expect(b.baseEdge!.updated.map(row=>row.id)).toEqual([world.resources[0]!.id]);
  expect(Object.hasOwn(b.state.values[1]!,'growthThermalFactor')).toBe(false);expect(a.state.values).toStrictEqual(old);
- const removed=world.resources.shift()!;world.resources.push({...removed,id:world.nextId++,x:5});const c=capture();expect(c.state.slots).not.toBe(b.state.slots);expect(c.indices).toBeUndefined();expect(c.state.values.map(row=>row.id)).toEqual(world.resources.map(row=>row.id));
+ const removed=world.resources.shift()!;world.resources[0]!.growth=.58;world.resources.push({...removed,id:world.nextId++,x:5});const c=capture();expect(c.state.slots).not.toBe(b.state.slots);expect(c.indices).toBeUndefined();expect(c.state.values.map(row=>row.id)).toEqual(world.resources.map(row=>row.id));
  expect(c.edge!.removed).toEqual([{id:removed.id,beforeOrdinal:0}]);expect(c.edge!.added).toEqual([{id:world.resources.at(-1)!.id,afterOrdinal:1}]);
+ expect(c.edge!.updated).toStrictEqual([{id:world.resources[0]!.id,afterOrdinal:0}]);expect(c.baseEdge!.updated).toEqual([]);
 });

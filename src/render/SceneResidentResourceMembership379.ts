@@ -1,8 +1,7 @@
 import {isCavePlant256,CAVE_PLANT_FACTS_256} from '../sim/cave-flora-256';
 import type {LightSource} from '../sim/light-sources';
 import type {World,Resource} from '../sim/types';
-import {readResidentCollectionChanges379,readResidentCollectionDirectory379,type ResidentCollectionDirectory379} from '../bridge/resident-collection-changes-379';
-import {readResidentResourceBaseChanges} from '../bridge/resident-resource-base-changes';
+import {readResidentCollectionChanges379,readResidentCollectionDirectory379,readResidentResourceBaseCollectionChanges379,type ResidentCollectionDirectory379} from '../bridge/resident-collection-changes-379';
 import type {SnapshotResourceStructureEdge} from '../bridge/snapshot-changes';
 import {WORLD_SCALE} from '../world/scale';
 import {isClusterPlantSpecies,isResidentCrop} from './flora-presentation';
@@ -53,9 +52,8 @@ export class SceneResidentResourceMembership379 {
  adopt(world:World,reset=false):SceneResourceAccess|undefined {
   const directory=readResidentCollectionDirectory379(world,'resources');if(!directory)return;
   const before=this.world,oldDirectory=this.directory,sameMap=!reset&&before&&before!==world&&before.seed===world.seed&&before.width===world.width&&before.height===world.height;
-  const journal=sameMap?readResidentCollectionChanges379(before,world,'resources'):undefined;
-  const base=journal?readResidentResourceBaseChanges(before!,world):undefined;
-  const plan=journal&&this.captures.size===journal.before.count?this.affected(base?.edges??journal.edges,this.captures.size):undefined;
+  const journal=sameMap?(readResidentResourceBaseCollectionChanges379(before,world)??readResidentCollectionChanges379(before,world,'resources')):undefined;
+  const plan=journal&&this.captures.size===journal.before.count?this.affected(journal.edges,this.captures.size):undefined;
   const oldKeys=new Map<number,string>(),oldSources=new Map<number,number>(),edits:RockCoverEdit[]=[],balance=new Map<number,number>();
   const removed:ResourceMembershipCapture379[]=[],changed:ResourceMembershipCapture379[]=[],seen=new Set<number>();
   const valid=(r:Resource)=>Number.isSafeInteger(r.id)&&r.id>0&&Number.isSafeInteger(r.x)&&Number.isSafeInteger(r.z)&&r.x>=0&&r.z>=0&&r.x<world.width&&r.z<world.height;

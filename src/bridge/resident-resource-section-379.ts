@@ -8,6 +8,7 @@ import {PLANT_LIFE_INTERVAL} from '../sim/plant-life';
 import {PLANT_SPECIES} from '../sim/biome-flora';
 import {verifyTerrainWriteCaches} from '../sim/terrain-mutation-journal';
 import {verifyResourceJournal} from '../sim/resource-mutation-journal';
+import {sealResidentResourceEdits379,sparseResourceEdits379} from './resident-resource-edit-rows-379';
 
 /** Fixed presentation wire only. Resources are constructed from checked
  * columns before they are first exposed; old public/literal Worlds never
@@ -127,7 +128,13 @@ function readShapes(raw:unknown,allowed:ReadonlySet<string>):string[][]|undefine
 function construct(keys:readonly string[],values:readonly unknown[]):Data {
  const out:Data={};for(let i=0;i<keys.length;i++)Object.defineProperty(out,keys[i]!,{value:values[i],enumerable:true,writable:true,configurable:true});return out;
 }
-function decodeRows(raw:unknown,nextId:number):{values:Resource[];slots:Map<number,number>;maxId:number}|undefined {
+/** Fixed Native columns have detached own keys and primitive/object values
+ * constructed here. After the prototype guard, assignments create identical
+ * ordinary data properties without a temporary descriptor for every field. */
+function assignFields(keys:readonly string[],values:readonly unknown[]):Data {
+ const out:Data={};for(let i=0;i<keys.length;i++)out[keys[i]!]=values[i];return out;
+}
+function decodeRows(raw:unknown,nextId:number,stablePrototypes=false):{values:Resource[];slots:Map<number,number>;maxId:number}|undefined {
  const data=captureRecord(raw);if(!data||!exact(data,['shapes','layouts','numbers','strings','objectShapes','objectLayouts','objectNumbers'])
   ||!column(data.layouts,Uint16Array,MAX_ROWS)||!column(data.numbers,Float64Array,MAX_ROWS*MAX_FIELDS)
   ||!column(data.objectLayouts,Uint16Array,MAX_ROWS*2)||!column(data.objectNumbers,Float64Array,MAX_ROWS*MAX_FIELDS*2))return;
@@ -135,11 +142,12 @@ function decodeRows(raw:unknown,nextId:number):{values:Resource[];slots:Map<numb
  // All remaining reads are indexed reads of genuine, non-shared typed arrays.
  // The external key/string graphs have already been detached by descriptors.
  const layouts=data.layouts,numbers=data.numbers,objectLayouts=data.objectLayouts,objectNumbers=data.objectNumbers;
+ const make=stablePrototypes&&!Reflect.ownKeys(Object.prototype).some(key=>typeof key==='string'&&(resourceKeys.has(key)||nestedKeys.has(key)))?assignFields:construct;
  const objects:Data[]=[],objectFields:string[][]=[];let at=0;
  for(let i=0;i<objectLayouts.length;i++){
   const keys=objectShapes[objectLayouts[i]!];if(!keys||at+keys.length>objectNumbers.length)return;const values:unknown[]=[];
   for(const _key of keys){const n=objectNumbers[at++]!;if(!Number.isFinite(n)&&!Number.isNaN(n))return;values.push(Number.isNaN(n)?undefined:n);}
-  objects.push(Object.freeze(construct(keys,values)));objectFields.push(keys);
+  objects.push(Object.freeze(make(keys,values)));objectFields.push(keys);
  }
  if(at!==objectNumbers.length)return;
  const values=residentOwnerArray379<Resource>(),slots=new Map<number,number>();let maxId=0;at=0;
@@ -152,7 +160,7 @@ function decodeRows(raw:unknown,nextId:number):{values:Resource[];slots:Map<numb
    else if(key==='sown291'){if(n!==0&&n!==1)return;fields.push(n===1);}
    else {if(!integer(n,0,objects.length-1)||objectFields[n]!.some(field=>!(key==='plantLife'?lifeKeys:blightKeys).has(field)))return;fields.push(objects[n]);}
   }
-  const row=construct(keys,fields) as unknown as Resource;if(!integer(row.id,1,nextId-1)||slots.has(row.id))return;
+  const row=make(keys,fields) as unknown as Resource;if(!integer(row.id,1,nextId-1)||slots.has(row.id))return;
   slots.set(row.id,values.length);maxId=Math.max(maxId,row.id);values.push(sealedRow(row));
  }
  if(at!==numbers.length)return;return {values:sealedList(values,maxId),slots,maxId};
@@ -208,6 +216,10 @@ function sameResourceGraphs379(a:unknown,b:unknown):boolean {
  };return visit(a,b);
 }
 
+function literalEdge379(edge:ResourceStructureCandidate|undefined):ResourceStructureCandidate|undefined {
+ return edge&&{beforeCount:edge.beforeCount,afterCount:edge.afterCount,removed:edge.removed,added:edge.added,updated:edge.updated};
+}
+
 /** One private immutable resource predecessor. No old mutable World array is
  * adopted into it, and no state advances until the enclosing Full commits. */
 export class ResidentResourceFrameOwner379 {
@@ -222,28 +234,23 @@ export class ResidentResourceFrameOwner379 {
    const outer=captureRecord(packet),world=captureRecord(outer?.world),section=captureRecord(raw);if(!outer||!world||!section)return;
    const source={...outer,world} as unknown as SnapshotMessage<true>,draft=this.prepareChecked(source,section,privateRaw,lifeOwned);
    if(privateRaw&&(verifyTerrainWriteCaches||verifyResourceJournal)){
-    const oracle=this.prepareChecked(source,section,false,false);
-    if(!!draft!==!!oracle||draft&&oracle&&(!sameResourceGraphs379(draft.state.values,oracle.state.values)||!sameResourceGraphs379([draft.indices,draft.edge,draft.baseEdge],[oracle.indices,oracle.edge,oracle.baseEdge])||draft.state.values.some(row=>draft.state.slots.get(row.id)!==oracle.state.slots.get(row.id))))throw Error('Private Native resources differ from exhaustive preparation');
+    const oracle=this.prepareChecked(source,section,false,false,false);
+    if(!!draft!==!!oracle||draft&&oracle&&(!sameResourceGraphs379(draft.state.values,oracle.state.values)||!sameResourceGraphs379(draft.indices,oracle.indices)||!sameResourceGraphs379(literalEdge379(draft.edge),oracle.edge)||!sameResourceGraphs379(literalEdge379(draft.baseEdge),oracle.baseEdge)||draft.state.values.some(row=>draft.state.slots.get(row.id)!==oracle.state.slots.get(row.id))))throw Error('Private Native resources differ from exhaustive preparation');
    }
    if(!draft)return;
    Object.freeze(draft.state);if(draft.indices)Object.freeze(draft.indices);
-   const sealChanges=(rows:readonly object[])=>{for(const row of rows)Object.freeze(row);Object.freeze(rows);};
-   if(draft.edge){
-    sealChanges(draft.edge.removed);sealChanges(draft.edge.added);sealChanges(draft.edge.updated);Object.freeze(draft.edge);
-    // Both journals use the same membership records. The base journal has
-    // its own value replacements, excluding growth and life-only changes.
-    if(draft.baseEdge&&draft.baseEdge!==draft.edge){sealChanges(draft.baseEdge.updated);Object.freeze(draft.baseEdge);}
-   }
+   if(draft.edge)sealResidentResourceEdits379(draft.edge);
+   if(draft.baseEdge&&draft.baseEdge!==draft.edge)sealResidentResourceEdits379(draft.baseEdge);
    if(generation!==this.generation)return;
    const prepared=Object.freeze({...draft,generation});this.drafts.add(prepared);return prepared;
   }catch{return;}
  }
- private prepareChecked(packet:SnapshotMessage<true>,raw:unknown,privateRaw=false,lifeOwned=false):Omit<PreparedResidentResources379,'generation'>|undefined {
+ private prepareChecked(packet:SnapshotMessage<true>,raw:unknown,privateRaw=false,lifeOwned=false,compactUpdates=true):Omit<PreparedResidentResources379,'generation'>|undefined {
   const previous=this.current,checkpoint=packet.kind==='checkpoint',nextId=packet.world.nextId;
   if(!record(raw)||!exact(raw,['checkpoint','rows'])||raw.checkpoint!==checkpoint||!integer(nextId,1)
    ||!checkpoint&&(!previous||previous.epoch!==packet.epoch||previous.revision!==packet.baseRevision||packet.revision!==previous.revision+1))return;
   if(checkpoint){
-   if((packet.world as unknown as Data).resources!==0||raw.rows===null)return;const decoded=decodeRows(raw.rows,nextId);if(!decoded)return;
+   if((packet.world as unknown as Data).resources!==0||raw.rows===null)return;const decoded=decodeRows(raw.rows,nextId,lifeOwned);if(!decoded)return;
    const state:State={epoch:packet.epoch,revision:packet.revision,...decoded,slots:immutableSlots(decoded.slots)},full={...packet,world:{...packet.world,resources:state.values}} as SnapshotMessage<true>;
    return {previous,state,packet:full,indices:undefined,edge:undefined,baseEdge:undefined};
   }
@@ -254,7 +261,7 @@ export class ResidentResourceFrameOwner379 {
   }
   const patch=captureRecord((packet as unknown as Data).resources);
   if(!patch||Object.keys(patch).some(key=>!['removed','upserted','order','growth','life'].includes(key))||!own(patch,'removed')||patch.upserted!==0||raw.rows===null)return;
-  const decoded=decodeRows(raw.rows,nextId),gone=intList(patch.removed,nextId),order=own(patch,'order')?intList(patch.order,nextId):undefined;
+  const decoded=decodeRows(raw.rows,nextId,lifeOwned),gone=intList(patch.removed,nextId),order=own(patch,'order')?intList(patch.order,nextId):undefined;
   if(!decoded||!gone||own(patch,'order')&&!order)return;
   const growth=own(patch,'growth')?tuples(patch.growth,old.length,privateRaw):undefined,life=own(patch,'life')?tuples(patch.life,old.length,privateRaw):undefined;
   if(own(patch,'growth')&&!growth||own(patch,'life')&&!life)return;
@@ -263,25 +270,27 @@ export class ResidentResourceFrameOwner379 {
    // Exact existing-ID path: one copy on the first write, and indices/edges
    // collected alongside each checked tuple. No writes Map or second walk of
    // all changed IDs; the private membership index survives unchanged.
-   let values=old;const touched=new Set<number>(),indices:number[]=[],updated:ResourceStructureCandidate['updated'][number][]=[],baseUpdated:ResourceStructureCandidate['updated'][number][]=[];
+   let values=old;const touched=new Set<number>(),indices:number[]=[],ids:number[]=[],baseUpdated:ResourceStructureCandidate['updated'][number][]=[];
    for(const row of decoded.values){
     const slot=oldSlots.get(row.id);if(slot===undefined||old[slot]?.id!==row.id)return;
-    if(values===old)values=residentOwnerArraySlice379(old);values[slot]=row;touched.add(row.id);indices.push(slot);updated.push({id:row.id,afterOrdinal:slot});baseUpdated.push({id:row.id,afterOrdinal:slot});
+    if(values===old)values=residentOwnerArraySlice379(old);values[slot]=row;touched.add(row.id);indices.push(slot);ids.push(row.id);baseUpdated.push({id:row.id,afterOrdinal:slot});
    }
    if(growth)for(let i=0;i<growth.length;i+=4){
     const id=growth[i]!,value=growth[i+1]!,tick=growth[i+2]!,factor=growth[i+3]!,slot=oldSlots.get(id),prior=old[slot??-1];
     if(!integer(id,1,nextId-1)||!prior||typeof prior.growth!=='number'||touched.has(id)||!Number.isFinite(value)||value<0||value>1||!integer(tick,0,packet.world.tick)||!Number.isNaN(factor)&&(!Number.isFinite(factor)||factor<0||factor>1)||slot===undefined||prior.id!==id)return;
     const row={...prior,growth:value,growthTick:tick};if(Number.isNaN(factor))delete row.growthThermalFactor;else Object.defineProperty(row,'growthThermalFactor',{value:factor,enumerable:true,writable:true,configurable:true});
     inheritLife379(prior,row,lifeOwned);
-    if(values===old)values=residentOwnerArraySlice379(old);values[slot]=sealedRow(row);touched.add(id);indices.push(slot);updated.push({id,afterOrdinal:slot});
+    if(values===old)values=residentOwnerArraySlice379(old);values[slot]=sealedRow(row);touched.add(id);indices.push(slot);ids.push(id);
    }
    if(life)for(let i=0;i<life.length;i+=4){
     const id=life[i]!,slot=oldSlots.get(id),prior=old[slot??-1];if(!integer(id,1,nextId-1)||!prior?.plantLife||touched.has(id)||slot===undefined||prior.id!==id)return;
     const row={...prior,plantLife:Object.freeze({...prior.plantLife,age:life[i+1]!,darkTicks:life[i+2]!,nextCheck:life[i+3]!})};if(!validLifePatch379(prior,row,packet.world.schemaVersion,packet.world,lifeOwned))return;
-    if(values===old)values=residentOwnerArraySlice379(old);values[slot]=sealedRow(row);touched.add(id);indices.push(slot);updated.push({id,afterOrdinal:slot});
+    if(values===old)values=residentOwnerArraySlice379(old);values[slot]=sealedRow(row);touched.add(id);indices.push(slot);ids.push(id);
    }
-   const edge:ResourceStructureCandidate={beforeCount:old.length,afterCount:old.length,removed:[],added:[],updated},state:State={epoch:packet.epoch,revision:packet.revision,values:values===old?old:sealedList(values,before.maxId),slots:before.slots,maxId:before.maxId};
-   return {previous,state,packet:{...packet,resources:restored} as SnapshotMessage<true>,indices,edge,baseEdge:{...edge,updated:baseUpdated}};
+   const baseEdge={beforeCount:old.length,afterCount:old.length,removed:[],added:[],updated:baseUpdated};
+   const edge=compactUpdates?sparseResourceEdits379(baseEdge,ids,indices):{...baseEdge,updated:ids.map((id,i)=>({id,afterOrdinal:indices[i]!}))};
+   const state:State={epoch:packet.epoch,revision:packet.revision,values:values===old?old:sealedList(values,before.maxId),slots:before.slots,maxId:before.maxId};
+   return {previous,state,packet:{...packet,resources:restored} as SnapshotMessage<true>,indices,edge,baseEdge};
   }
   const touched=new Set<number>(),removed:ResourceStructureCandidate['removed'][number][]=[],writes=new Map<number,Resource>(),appended:Resource[]=[];
   for(const id of gone){const slot=oldSlots.get(id);if(slot===undefined||touched.has(id))return;touched.add(id);removed.push({id,beforeOrdinal:slot});}
@@ -314,17 +323,17 @@ export class ResidentResourceFrameOwner379 {
   const maxId=Math.max(before.maxId,decoded.maxId),state:State={epoch:packet.epoch,revision:packet.revision,values:values===old?old:sealedList(values,maxId),slots,maxId};
   let edge:ResourceStructureCandidate|undefined,baseEdge:ResourceStructureCandidate|undefined;
   if(!order){
-   const added:ResourceStructureCandidate['added'][number][]=[],updated:ResourceStructureCandidate['updated'][number][]=[],baseUpdated:ResourceStructureCandidate['updated'][number][]=[];
+   const added:ResourceStructureCandidate['added'][number][]=[],baseUpdated:ResourceStructureCandidate['updated'][number][]=[],ids:number[]=[],ordinals:number[]=[];
    // The map's first keys are admitted full rows. The growth and life
    // checks only admit existing identities, after those rows in order.
    let ordinal=0;
    for(const id of writes.keys()){
     const full=ordinal++<decoded.values.length,afterOrdinal=slots.get(id)!;
     if(full&&!oldSlots.has(id))added.push({id,afterOrdinal});
-    else{updated.push({id,afterOrdinal});if(full)baseUpdated.push({id,afterOrdinal});}
+    else{ids.push(id);ordinals.push(afterOrdinal);if(full)baseUpdated.push({id,afterOrdinal});}
    }
-   edge={beforeCount:old.length,afterCount:values.length,removed,added,updated};
-   baseEdge={...edge,updated:baseUpdated};
+   baseEdge={beforeCount:old.length,afterCount:values.length,removed,added,updated:baseUpdated};
+   edge=compactUpdates?sparseResourceEdits379(baseEdge,ids,ordinals):{...baseEdge,updated:ids.map((id,i)=>({id,afterOrdinal:ordinals[i]!}))};
   }
   return {previous,state,packet:{...packet,resources:restored} as SnapshotMessage<true>,indices:undefined,edge,baseEdge};
  }

@@ -1,5 +1,6 @@
-import {readSnapshotChanges,sameSnapshotChangeDomain,type SnapshotChanges} from '../bridge/snapshot-changes';
+import {readSnapshotChanges,sameSnapshotChangeDomain,type SnapshotChanges,type SnapshotResourceStructure} from '../bridge/snapshot-changes';
 import {readSnapshotResourceStructure} from '../bridge/snapshot-changes';
+import {readResidentResourceBaseCollectionChanges379} from '../bridge/resident-collection-changes-379';
 import {FLORA_DEFINITIONS} from '../sim/biome-flora';
 import {plantLeafless} from '../sim/plant-life';
 import {createPlantGrowthForecastReader,harvestable,isPlant,plantFertility,PLANT_DEFINITIONS} from '../sim/plants';
@@ -447,6 +448,17 @@ export function composeFinalResourceStructure(from:World,to:World):FinalResource
     return {removed:new Set<number>(),present,added:new Set<number>(),tileIndices:changes.tileIndices,
       beforeCount:from.resources.length,afterCount:to.resources.length};
   }
+  return composeFinalResourceEdges(from,to,result);
+}
+
+/** Membership-only readers need the same ordered edits for bases. They do
+ * not observe clocks or growth, even if those changed in the same revision. */
+export function composeFinalResourceMembership(from:World,to:World):FinalResourceStructure|undefined {
+  const base=readResidentResourceBaseCollectionChanges379(from,to);
+  return base?composeFinalResourceEdges(from,to,{edges:base.edges,tileIndices:[]}):composeFinalResourceStructure(from,to);
+}
+
+function composeFinalResourceEdges(from:World,to:World,result:SnapshotResourceStructure):FinalResourceStructure|undefined {
   let count=from.resources.length;
   const removed=new Set<number>(),present=new Map<number,number>(),added=new Set<number>();
   for(const edge of result.edges){

@@ -3,7 +3,7 @@
  * are mutated before the actual presentation World is admitted by Core. */
 import type {World,Resource} from '../../sim/types';
 import {readSnapshotChanges} from '../../bridge/snapshot-changes';
-import {composeFinalResourceStructure} from '../natural-presentation-events';
+import {composeFinalResourceMembership} from '../natural-presentation-events';
 import type {TreeBakeDemand} from '../origami/TreeBakeOwner';
 import {TREE_MODEL_SPECIES,isTreeModelSpecies,usesSharedTreeModel,treeModelVariant,type TreeModels,type TreeModelSpecies,type TreeModelVariant} from './TreeModels';
 
@@ -36,7 +36,7 @@ export class FixedTreeCohorts {
  inspect(world:World,options:{reset?:boolean;immutableSnapshot?:boolean}={}):FixedTreeCohortPlan{
   if(this.closed)throw Error('Tree cohort projection closed');
   const from=this.world,proof=options.immutableSnapshot&&!options.reset&&from&&from!==world&&from.seed===world.seed&&from.width===world.width&&from.height===world.height
-   ?composeFinalResourceStructure(from,world):undefined;
+   ?composeFinalResourceMembership(from,world):undefined;
   let byId:ReadonlyMap<number,TreeModelSpecies>,counts:readonly number[],inspectedResources=0,traversal:FixedTreeCohortPlan['traversal']='full';
   if(proof&&proof.beforeCount===from!.resources.length&&proof.afterCount===world.resources.length&&readSnapshotChanges(from!,from!)&&readSnapshotChanges(world,world)){
    traversal='certified-journal';let edited:Map<number,TreeModelSpecies>|undefined,nextCounts:number[]|undefined;

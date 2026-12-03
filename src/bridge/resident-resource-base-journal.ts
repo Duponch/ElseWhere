@@ -1,5 +1,6 @@
 import type {World} from '../sim/types';
 import type {ResourceStructureCandidate,SnapshotResourceStructureEdge} from './snapshots';
+import {residentPlacementRows379,residentRemovalRows379} from './resident-resource-edit-rows-379';
 
 export interface ResidentResourceBaseChanges {readonly edges:readonly SnapshotResourceStructureEdge[]}
 interface Stamp {journal:ResidentResourceBaseJournal;generation:number;epoch:number;revision:number}
@@ -31,10 +32,8 @@ export class ResidentResourceBaseJournal {
   const cost=candidate===undefined?0:4+2*(candidate.removed.length+candidate.added.length+candidate.updated.length);
   let edge:SnapshotResourceStructureEdge|undefined;
   if(candidate!==undefined&&cost<=this.budget){
-   const placements=(edits:ResourceStructureCandidate['added'])=>Object.freeze(edits.map(edit=>Object.freeze({id:edit.id,afterOrdinal:edit.afterOrdinal})).sort((a,b)=>a.afterOrdinal-b.afterOrdinal));
    edge=Object.freeze({parentRevision:previous.revision,revision,beforeCount:candidate.beforeCount,afterCount:candidate.afterCount,
-    removed:Object.freeze(candidate.removed.map(edit=>Object.freeze({id:edit.id,beforeOrdinal:edit.beforeOrdinal})).sort((a,b)=>a.beforeOrdinal-b.beforeOrdinal)),
-    added:placements(candidate.added),updated:placements(candidate.updated)});
+    removed:residentRemovalRows379(candidate.removed,true),added:residentPlacementRows379(candidate.added,true),updated:residentPlacementRows379(candidate.updated,true)});
   }
   const values=edge===undefined?0:cost;
   this.records.set(revision,Object.freeze({parentRevision:previous.revision,edge,values}));this.values+=values;

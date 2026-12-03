@@ -1,6 +1,5 @@
 import type {Resource,World} from '../sim/types';
-import {readResidentCollectionChanges379,readResidentCollectionDirectory379} from '../bridge/resident-collection-changes-379';
-import {readResidentResourceBaseChanges} from '../bridge/resident-resource-base-changes';
+import {readResidentCollectionDirectory379,readResidentResourceBaseCollectionChanges379} from '../bridge/resident-collection-changes-379';
 import {knownPosition256} from './exploration-readers-256';
 
 /** The native alert reader follows accepted immutable Worlds. Blight is a
@@ -26,8 +25,8 @@ export class ResidentBlightRead379 {
   };
   if(!directory||!this.previous)return full();
   if(this.previous!==world){
-   const proof=readResidentCollectionChanges379(this.previous,world,'resources'),base=proof&&readResidentResourceBaseChanges(this.previous,world);
-   if(!proof||!base)return full();
+   const base=readResidentResourceBaseCollectionChanges379(this.previous,world);
+   if(!base)return full();
    const affected=new Map<number,boolean>();
    for(const edge of base.edges){for(const row of edge.removed)affected.set(row.id,false);for(const row of edge.added)affected.set(row.id,true);for(const row of edge.updated)affected.set(row.id,true);}
    for(const [id,present] of affected){

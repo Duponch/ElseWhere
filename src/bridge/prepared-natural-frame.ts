@@ -34,6 +34,7 @@ interface Page {readonly sizes:Float64Array;readonly flags:Uint8Array;readonly v
 interface State {
  readonly owner:object;readonly domain:object;readonly epoch:number;readonly revision:number;readonly tick:number;
  readonly naturalCount:number;readonly orderRevision:number;readonly pages:ReadonlyMap<number,Page>;
+ readonly adjacentChanges:readonly number[];
  readonly frame:PreparedNaturalFrame;
  readonly cropCount:number;readonly cropPages:ReadonlyMap<number,Page>;readonly cropFrame:PreparedCropFrame|undefined;
 }
@@ -53,6 +54,7 @@ export function collectPreparedNaturalChanges(previous:PreparedNaturalFrame,next
  const from=states.get(previous),to=states.get(next);
  if(!from||!to||from.owner!==to.owner||from.domain!==to.domain||from.epoch!==to.epoch||from.revision>to.revision||from.orderRevision!==to.orderRevision)return;
  if(from.pages===to.pages)return emptyChanges;
+ if(from.revision+1===to.revision)return to.adjacentChanges;
  const changed:number[]=[],keys=new Set([...from.pages.keys(),...to.pages.keys()]);
  for(const key of keys){
   const a=from.pages.get(key),b=to.pages.get(key);if(a===b)continue;
@@ -214,7 +216,11 @@ export class PreparedNaturalFrameOwner {
     if(!safe(id,1))return;const page=crops.pages.get(Math.floor(id/PAGE)),slot=id%PAGE,flags=page?.flags[slot]??0;if(!(flags&PRESENT))return;
     return Object.freeze({growth:page!.sizes[slot]!,leafless:!!(flags&1),blighted:!!(flags&2),supported:!!(flags&4)});
    }}):undefined;
-  const state:State={owner:this.identity,domain:checkpoint?{}:old!.domain,epoch:publication.epoch,revision:publication.revision,tick:world.tick,naturalCount:count,orderRevision,pages,frame,
+  // Admission has verified these IDs before changing the numeric pages.
+  // Keep the edge for the adjacent reader, even if a page was emptied. A
+  // skipped revision still uses the two endpoint pages above.
+  const adjacentChanges=!checkpoint&&(removed.size||rows.length)?Object.freeze([...removed,...ids].sort((a,b)=>a-b)):emptyChanges;
+  const state:State={owner:this.identity,domain:checkpoint?{}:old!.domain,epoch:publication.epoch,revision:publication.revision,tick:world.tick,naturalCount:count,orderRevision,pages,frame,adjacentChanges,
    cropCount:crops.count,cropPages:crops.pages,cropFrame};
   return {state,previous:old};
  }

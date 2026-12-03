@@ -1,4 +1,5 @@
 import {validServiceTransport439} from '../sim/service-order-state-439.ts';
+import {captureResidentEdits379,orderedResourceOrdinals379,residentResourceEditCount379,type CapturedResidentEdits379} from './resident-resource-edit-rows-379';
 import {validSurfacePaintField438,paintableFloor438,isPaintColor438} from '../sim/surface-paint-state-438.ts';
 import {validHumanMealIngredient422} from '../sim/human-food-422.ts';
 import {validFrameOwners301} from '../sim/finish-frame-save-301.ts';
@@ -340,7 +341,7 @@ export class SnapshotChangeJournal {
       this.reset(world, epoch, revision); return;
     }
     this.records.set(revision, Object.freeze({ parentRevision: previous.revision,
-      resourceIndices: resourceIndices === undefined ? undefined : orderedChangeCopy(resourceIndices),
+      resourceIndices: resourceIndices === undefined ? undefined : orderedResourceOrdinals379(resourceIndices) ?? orderedChangeCopy(resourceIndices),
       tileIndices: orderedChangeCopy(tileIndices) }));
     if (this.records.size > 64) this.records.delete(this.records.keys().next().value!);
     this.revision = revision;
@@ -355,6 +356,9 @@ export class SnapshotChangeJournal {
     const finish=(result:SnapshotChanges|undefined):SnapshotChanges|undefined=>{
       this.lastRead=this.remember(from,to,result);return result;
     };
+    const adjacent=this.records.get(to.revision);
+    if(adjacent?.parentRevision===from.revision)return finish(adjacent.resourceIndices===undefined?undefined:
+      Object.freeze({resourceIndices:adjacent.resourceIndices,tileIndices:adjacent.tileIndices}));
     const resources = new Set<number>(), tiles = new Set<number>();
     let revision = to.revision;
     while (revision > from.revision) {
@@ -521,7 +525,7 @@ export type ResourceStructureCandidate = Omit<SnapshotResourceStructureEdge, 'pa
 interface ResourceStructureStamp { journal: ResourceStructureJournal; generation: number; epoch: number; revision: number }
 interface ResourceStructureRecord {
   readonly parentRevision: number;
-  readonly edge: SnapshotResourceStructureEdge | undefined;
+  readonly edge: CapturedResidentEdits379 | undefined;
   readonly tileIndices: readonly number[];
   readonly values: number;
 }
@@ -557,18 +561,11 @@ export class ResourceStructureJournal {
       this.reset(world, epoch, revision, count); return;
     }
     const cost = candidate === undefined ? 0 : 4 + tileIndices.length
-      + 2 * (candidate.removed.length + candidate.added.length + candidate.updated.length);
-    let edge: SnapshotResourceStructureEdge | undefined;
+      + 2 * residentResourceEditCount379(candidate);
+    let edge: CapturedResidentEdits379 | undefined;
     let tiles: readonly number[] = emptyChangeIndices;
     if (candidate !== undefined && cost <= this.budget) {
-      const removals = Object.freeze(candidate.removed.map(edit => Object.freeze({ id: edit.id, beforeOrdinal: edit.beforeOrdinal }))
-        .sort((a, b) => a.beforeOrdinal - b.beforeOrdinal));
-      const placements = (edits: readonly SnapshotResourcePlacement[]): readonly SnapshotResourcePlacement[] =>
-        Object.freeze(edits.map(edit => Object.freeze({ id: edit.id, afterOrdinal: edit.afterOrdinal }))
-          .sort((a, b) => a.afterOrdinal - b.afterOrdinal));
-      edge = Object.freeze({ parentRevision: previous.revision, revision,
-        beforeCount: candidate.beforeCount, afterCount: candidate.afterCount,
-        removed: removals, added: placements(candidate.added), updated: placements(candidate.updated) });
+      edge = captureResidentEdits379(candidate, previous.revision, revision, true);
       tiles = orderedChangeCopy(tileIndices);
     }
     const values = edge === undefined ? 0 : cost;
@@ -592,7 +589,7 @@ export class ResourceStructureJournal {
       const record = this.records.get(revision);
       if (!record || record.edge === undefined || record.parentRevision < from.revision
         || record.parentRevision >= revision) return undefined;
-      edges.push(record.edge);
+      edges.push(typeof record.edge === 'function' ? record.edge() : record.edge);
       for (const index of record.tileIndices) tiles.add(index);
       revision = record.parentRevision;
     }
