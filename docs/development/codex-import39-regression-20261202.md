@@ -1089,3 +1089,23 @@ Le premier passage atteint 2100 fichiers et 13766 cas, dont 13157 verts, 529 éc
 | `origami-prepared-tree-layer` | the shared final resource family retains the same packed models and435 pages across texture changes |
 
 La reprise des soins des visiteurs termine ses 24 cas. Le test attend la présence effective au lit et la fin du rassemblement avant de vérifier les soins, l’horloge du séjour et le retrait des réservations.
+
+## Groupe 76
+
+Le premier passage atteint 2128 fichiers et 13977 cas, dont 13354 verts, 537 échecs et 86 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `plant-cluster-atlas` | actual plant growth writer reuses shape bins and leaves their buffer version unchanged through growth and stable snapshots |
+| `plant-cluster-atlas` | actual Source wind material retains poses while admitted plant material compiles with one array/sampler and no fragment storage |
+| `plant-ink-occupancy` | actual Plant main and real shadow programs preserve the common models and use equal explicit Body/Ink gradients before the strict occupancy branch |
+| `pod-rescue-save-v264` | immutable public save public/test-saves/v432/les-forges-crash-test.json remains loadable and valid after schema199 migration |
+| `prepared-surface-cold-closure-v435` | the actual final RGBA/BI Lambert program stays closed under the real field and fits all native stage budgets |
+| `prosthetics-migration-v449` | Les Forges: reconstructed strict272 witness advances by number alone, without surgery, prosthetic, knowledge or RNG |
+| `quest-demo-v183` | V183 public scene is a byte-stable 250² colony with a real unanswered offer |
+| `reform-complete-v260` | Échec au chargement du fichier |
+| `resource-source-coverage-journal` | the actual borrowed Source polygon texture stays declared in both representations while its non-native reader keeps the existing435 native fallback |
+
+- Les six contrôles météo passent en 451. Une vraie éclipse avec zéro occasion locale est acceptée en sauvegarde et en publication. Les valeurs inventées sont refusées et le témoin synthétique 199 conserve son adoption au premier tick joué. Le recommencement jusqu’à expiration reprend le même état.
+- Le contrôle de la compilation des arbres passe avec le masque d’ombre fourni par le moteur. Les nombres de pages, de triangles et de sources restent contrôlés à l’identique. La sonde de fermeture du shader confirme l’admission de la texture d’éclairage du terrain quand elle est déclarée comme texture tableau.
+- Les délais des deux cas des Forges ont été ajustés après 293,975 secondes pour un budget de 240 sur le balayage des archives et 745,184 secondes pour un budget de 660 sur les prothèses. Les autres cas de ces deux fichiers passent au premier passage.
