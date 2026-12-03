@@ -70,6 +70,39 @@ test('raised filth keeps the grass directory resident until a stain reaches the 
   layer.dispose();
 });
 
+test('resident grass ranges preserve each ordered record across insertions, removals and changed bounds',()=>{
+  const world=createWorld(444,16,16);world.tiles=world.tiles.map(()=>({terrain:'soil'}));
+  const resident=new FilthLayer(),literal=new FilthLayer();
+  const a=stain(1,'ash',2,2),b=stain(2,'dirt',7,7),c=stain(3,'blood',12,12);
+  const read=(layer:FilthLayer)=>{
+    const tint=layer.groundTint,{x,z,y,w}=tint['bounds'].value,iw=tint.index.image.width;
+    const index=tint.index.image.data as Float32Array,records=tint.records.image.data as Float32Array;
+    return [...tint.cells].sort((a,b)=>a-b).map(cell=>{
+      const cx=cell%world.width,cz=Math.floor(cell/world.width);
+      expect(cx).toBeGreaterThanOrEqual(x);expect(cx).toBeLessThanOrEqual(z);
+      expect(cz).toBeGreaterThanOrEqual(y);expect(cz).toBeLessThanOrEqual(w);
+      const header=((cz-y)*iw+cx-x)*4,first=index[header]!,count=index[header+1]!;
+      return [cell,records.slice(first*12,(first+count)*12)];
+    });
+  };
+  const apply=(items:FilthRecord[])=>{
+    world.filth={rng:17,items,cleaned:0};resident.updateWorld(world);literal.update(items,false,world);
+    expect(read(resident)).toEqual(read(literal));
+  };
+  try{
+    apply([a,b,c]);
+    const index=resident.groundTint.index.image.data,coverage=resident.groundTint.cells;
+    const d=stain(4,'vomit',7,7,3);
+    apply([a,d,b,c]);
+    expect(resident.groundTint.index.image.data).toBe(index);
+    apply([a,{...d,z:8,thickness:2},c]);
+    apply([c,a]);
+    apply([c,a,stain(5,'ash',1,12)]);
+    apply([]);
+    expect(coverage.size).toBeGreaterThan(0);
+  }finally{resident.dispose();literal.dispose();}
+});
+
 test('existing coverage texels reject clean cells while adopted candidate changes retain pigment, snow and covers',()=>{
   const world=createWorld(444,12,12);world.tiles=world.tiles.map(()=>({terrain:'soil'}));
   world.resources=[];world.structures=[{id:400,kind:'wall',x:3,z:3,orientation:0,footprint:'standard'}];world.piles=[];world.packed=[];

@@ -8,7 +8,7 @@ Le témoin est `145345f6`. Chaque bras repart du fichier choisi dans le client C
 
 L’ajout du premier chapeau aux Forges passe 248,92 ms dans l’extension du modèle humain lors du profil V8. La construction du modèle prend 161,92 ms, dont 120,52 ms pour les traits des faces. Le rattachement du corps prend 87,01 ms, dont 67,43 ms pour la géométrie d’usure. Aucun appel synchrone à `createRenderPipeline` n’apparaît pendant ce geste.
 
-Le chargement prépare un seul modèle de chapeaux, détaché, et sa géométrie d’usure si l’effet est actif. La première utilisation promeut ce modèle avec les mêmes flux d’instances, les mêmes indices et les mêmes traits. Une autre extension libère le modèle préparé avant de demander son propre budget. Le modèle et les couleurs affichés à l’ouverture ne changent pas.
+Le chargement prépare un seul modèle de chapeaux, détaché, et sa géométrie d’usure si l’effet est actif. La première utilisation promeut ce modèle avec les mêmes flux d’instances, les mêmes indices et les mêmes traits. Une autre extension libère le modèle préparé avant de demander son propre budget.
 
 | Colonie | Tâche maximale témoin → candidat, ms | RAF maximale témoin → candidat, ms | Chargement témoin → candidat, s |
 | --- | --- | --- | --- |
@@ -48,7 +48,25 @@ Pour chaque geste, les deux plages agrègent les deux bras d’une même série.
 
 Sur Yes, les deux RAF de pluie augmentent dans cette série. Les plus longues tâches de pluie baissent dans les deux paires des Forges. Certains appels de pipeline de moins de 0,1 ms apparaissent au relevé de pluie plutôt que de feu sur Yes. Les maxima de tâche du témoin au début du geste de faune aux Forges ont été relevés après une capture intermédiaire. Les RAF de faune restent comparables. Le gain qualifié pour le vêtement concerne le modèle de chapeaux mesuré aux Forges. Les deux paires complètes gardent les mêmes pixels à l’ouverture et autour du colon après le chapeau, le même texte de Conseils et le même monde après les gestes. Le chargement complet passe de 41,42–44,19 à 39,97–42,41 s sur Yes et de 33,60–33,85 à 34,69–34,80 s aux Forges.
 
-La lecture isolée de Conseils juste après chargement, avant les gestes ou la reprise du jeu, passe de 54,1 à 14,3 ms sur Yes et de 68,9 à 22,8 ms aux Forges dans la première paire. Le contenu intégral de la fiche concorde. Le gain porte sur ce calcul déclenché à froid. Il reste du travail au fil principal lors de la publication de la météo.
+La lecture isolée de Conseils juste après chargement, avant les gestes ou la reprise du jeu, passe de 54,1 à 14,3 et de 55,9 à 14,0 ms sur Yes. Aux Forges, elle passe de 68,9 à 22,8 et de 70,0 à 27,6 ms. Le contenu intégral de la fiche concorde dans chaque paire. Le gain porte sur le calcul déclenché à froid.
+
+### Teintes de l’herbe sous les traces à ×6
+
+Le répertoire des teintes garde les plages de chaque cellule tant que leurs données restent valides. Une modification recalcule les cellules couvertes par l’ancien et le nouveau bloc de trace. Les cellules touchées gardent l’ordre des traces et les douze valeurs Float32 par occurrence. Un changement de limites, un changement d’ordre des blocs survivants ou un excès de plages inutilisées déclenche le compactage complet. Le répertoire GPU est marqué seulement si une cellule change de plage. Les textures marquées sont encore transférées en entier par Three.js. Le nombre de blocs est parcouru pour comparer leurs identités, puis seules les cellules touchées sont réécrites.
+
+Les mesures suivantes portent sur des fenêtres de 16 s après 5 s à ×6, avec rechargement à chaque bras. Le total inclut l’admission et l’application des ancrages et des phases, y compris les tentatives d’admission. La colonne « phase » mesure l’application graphique seule.
+
+| Colonie et paire | Teintes par phase, ms | Application d’une phase, ms | Fil d’affichage, ms/s | Macro-tics/s |
+| --- | --- | --- | --- | --- |
+| Yes 1 | 3,30 → 0,28 | 34,37 → 38,90 | 182,15 → 171,75 | 30,13 → 30,46 |
+| Yes 2 | 4,17 → 1,52 | 33,50 → 38,82 | 177,53 → 170,77 | 29,78 → 31,34 |
+| Les Forges 1 | 4,72 → 0,67 | 46,53 → 42,61 | 96,79 → 85,73 | 28,72 → 28,57 |
+| Les Forges 2 | 2,61 → 0,63 | 44,60 → 38,92 | 92,96 → 93,34 | 31,83 → 30,30 |
+| Les Forges 3 | 2,44 → 0,70 | 40,67 → 37,68 | 93,88 → 89,72 | 32,05 → 32,21 |
+
+Les plages directes prennent en charge les 9 modifications mesurées sur Yes et les 26 des Forges. L’application d’une phase baisse de 3,0 à 5,7 ms aux Forges. Sur Yes le temps des ressources varie de 6,9–8,9 à 11,9–12,8 ms par phase et l’application totale d’une phase augmente dans les deux paires. Le fil d’affichage cumulé baisse de 6,8 à 10,4 ms/s sur Yes et donne des écarts de −11,1, +0,4 et −4,2 ms/s aux Forges. Le débit aux Forges reste dans la dispersion et n’atteint pas 36 macro-tics/s. Données `phases-*`.
+
+Aux Forges, l’admission d’une phase passe de 55,0–59,2 à 52,0–53,8 ms. L’application d’un ancrage passe de 47,4–50,3 à 39,0–44,4 ms. L’admission d’un ancrage fluctue de 52,1–54,7 à 47,0–65,6 ms. Les six scripts Worker ont les mêmes empreintes dans les deux builds. L’admission des ancrages reste le plus gros coût individuel aux Forges.
 
 ## Schéma 466 · `codex-perf24` · Chargement et premiers gestes
 

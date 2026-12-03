@@ -73,10 +73,10 @@ export class FilthLayer {
   /** Only the closed scene application calls this. The presentation owner
    * obtains its own exact predecessor suffix, rather than trusting a flag. */
   updateWorld(world:World,reset=false):void {
-    this.apply(this.presentation.readWorld(world,reset),world.width,world.height);
+    this.apply(this.presentation.readWorld(world,reset),world.width,world.height,!reset);
   }
-  private apply(frame:ReturnType<FilthPresentationPieces['read']>,width?:number,height?:number):void {
-    this.groundTint.update(this.presentation.groundPieces,width??0,height??0);
+  private apply(frame:ReturnType<FilthPresentationPieces['read']>,width?:number,height?:number,patchResident=false):void {
+    this.groundTint.update(this.presentation.groundPieces,width??0,height??0,patchResident);
     if(!frame.changed)return;
     this.revision++;
     const count=frame.count,resized=count>this.capacity;
