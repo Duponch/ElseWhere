@@ -73,8 +73,12 @@ export function prepareReformDeparture260(w:World,input:ReformDepartureInput260)
   if((Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion))))){delete d.draft;del(p,'draft');}
   releaseAllowedAreaReturn(d);finishRoomRest(w,d);
   const task=d.recreation.task;if((task?.activity==='horseshoes'||task?.activity==='chess'||task?.activity==='watch-television'||task?.activity==='hoopstone'||task?.activity==='billiards'||task?.activity==='game-of-ur'||task?.activity==='poker'||task?.activity==='view-art')&&task.phase==='active'&&task.elapsed>0)rememberRoomUse(w,d,'recreation');
+  const assignments=Object.keys(d);
   cancelAutomaticCombat(d);cancelHunting(d);clearReleasedPawnAssignments259(d);
   for(const key of deleted)del(p,key);
+  // Seal the deletions carried out by the existing release on the draft.
+  // Local toils added after Reform must also leave the original before transfer.
+  for(const key of assignments)if(!Object.hasOwn(d,key))del(p,key);
   for(const key of ['jobId','haul','cooking','need','state','planCooldown','needCooldown'] as const)put(p,key,d[key]);
   put(p,'planCooldown',0);put(p,'path',[]);put(p,'moveCooldown',0);put(p.orders,'active',null);put(p.orders,'queue',[]);put(p.recreation,'task',null);
   if(d.roomMemories!==oldMemories){if(d.roomMemories)put(p,'roomMemories',d.roomMemories.map(m=>{const i=oldMemories?.indexOf(m)??-1;return i<0?m:p.roomMemories![i];}));else del(p,'roomMemories');}

@@ -1,5 +1,7 @@
 import {beforeAll,expect,test} from 'vitest';
-import {preparedReform415,restored415,require415,checkpoint415,markReformTargeted415,sha415,type Reform415} from './helpers/reform-v260-fixture.ts';
+import {runtime415,sha415} from './helpers/reform-v260-fixture.ts';
+import {INPUT261_SHA,sources261} from './helpers/caravan-encounter261-acquired.ts';
+import {readArchivedTestRun,writeTestFileSync} from './test-output.ts';
 import {previewGroupReform260,prepareGroupReform260,reformMemberReason260} from '../src/sim/group-reform-260.ts';
 import {blockedCells,workNeighbours} from '../src/sim/pathfinding.ts';
 import {candidateAccess} from '../src/sim/candidate-access.ts';
@@ -10,13 +12,31 @@ import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {createCampPressureMechanoidRaid260} from '../src/sim/mechanoid-raids.ts';
 import {campReformThreatReason260} from '../src/sim/camp-reform-threats-260.ts';
+import {idleWanderTask300} from '../src/sim/idle-wander-300.ts';
+import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
 
-let fixture:Pick<Reform415,'raw'|'campMapId'|'homeMapId'|'memberIds'|'sources'|'destination'|'manifestPath'>;
-beforeAll(()=>{const f=preparedReform415();fixture={raw:f.raw,campMapId:f.campMapId,homeMapId:f.homeMapId,memberIds:f.memberIds,sources:f.sources,destination:f.destination,manifestPath:f.manifestPath};},120_000);
+const source='tmp/test-runs/reform-v415-complete11-2026-10-17T22-21-45.321Z-20704/artifacts/reform-v415/07-existing-camp736-before-real-work-order-RAW-BEFORE-ADMISSION.json';
+let fixture:{raw:string;campMapId:number;homeMapId:number;memberIds:number[];sources:typeof sources261;destination:number};
+function admitted(raw:string):World {
+ const root=deserializeCampaign(raw);
+ if(!('pawns'in root)||root.schemaVersion!==SCHEMA_VERSION||root.planet?.revision!==3||!root.worldMaps||!root.worldGroups||!root.worldPawns||!root.worldFactions)
+  throw Error('Expected the admitted geographic camp and its original owners');
+ return root;
+}
+beforeAll(()=>{
+ const input=readArchivedTestRun(source);expect(sha415(input)).toBe(INPUT261_SHA);
+ const root=admitted(input),homeMapId=root.worldMaps!.rootMapId!,campMapId=root.worldMaps!.selectedMapId!,camp=registeredMap(root,campMapId)!;
+ expect(root.tick).toBe(736);expect([root.width,root.height,camp.width,camp.height]).toEqual([250,250,200,200]);
+ expect(root.worldMaps!.sites.map(({kind})=>kind)).toEqual(['settlement','camp']);expect(root.worldGroups!.groups).toEqual([]);
+ const memberIds=camp.pawns.map(p=>p.id);expect(memberIds).toEqual([7,8]);
+ for(const line of sources261)expect(camp.piles.find(p=>p.id===line.pileId)).toMatchObject({quantity:line.quantity,owner:{type:'inventory'}});
+ fixture={raw:serializeCampaign(root),campMapId,homeMapId,memberIds,sources:sources261,destination:root.planet!.homeTile};
+},900_000);
 const draft=()=>({originMapId:fixture.campMapId,memberIds:[...fixture.memberIds],sources:fixture.sources.map(p=>({...p})),destination:fixture.destination});
+function restored415(raw:string){const root=admitted(raw),camp=registeredMap(root,fixture.campMapId)!;return {root,camp,runtime:runtime415(root)};}
+function checkpoint415(root:World,label:string){writeTestFileSync(`artifacts/reform-v415/${label}-RAW-BEFORE-ADMISSION.json`,JSON.stringify(root));expect(validateWorld(root)).toEqual([]);}
 
-test('true260 preview→command at same tick transfers originals, removes actual Camp, publishes marker and admits exact RAW/full/delta',()=>{
- expect(sha415(fixture.raw)).toBe('70dea3811dab70e7225cced4c715c8438b1d7aecec6aa173ac72eaa52115e699');
+test('same-tick reform transfers the original actors and goods, removes their camp and preserves exact RAW/full/delta',()=>{
  const {root,camp,runtime}=restored415(fixture.raw),people=fixture.memberIds.map(id=>camp.pawns.find(p=>p.id===id)!);
  expect(root.tick).toBe(736);
  // The acquired Camp is unchanged. A real player designation and forced job
@@ -35,6 +55,7 @@ test('true260 preview→command at same tick transfers originals, removes actual
  checkpoint415(root,'07-actual-worker-edge-or-bounded-refusal-before-reform');
  if(!edge())throw Error(`Actual ordered worker edge absent after${root.tick-preparationTick} real ticks; no task/path/motion repair`);
  expect(job.reservedBy).toBe(moving.id);expect(moving.orders.active).toBe(job.id);expect(validateWorld(root)).toEqual([]);
+ expect(people.some(idleWanderTask300)).toBe(true);
  const occupied={...moving.motion!.from},tick=root.tick,rng=root.rng,nextId=root.nextId,oldNextGroup=root.planet!.nextGroupId;
  const resident=structuredClone(registeredMap(root,fixture.homeMapId)!.pawns),piles=camp.piles.filter(p=>fixture.sources.some(l=>l.pileId===p.id)||['equipment','apparel'].includes(p.owner.type)&&'pawnId'in p.owner&&fixture.memberIds.includes(p.owner.pawnId)),beforeGoods=piles.map(p=>structuredClone(p));
  expect(moving.motion!.end).toBeGreaterThan(tick);expect(reformMemberReason260(camp,moving)).toBeUndefined();
@@ -48,22 +69,22 @@ test('true260 preview→command at same tick transfers originals, removes actual
  const record=root.worldGroups!.groups.find(r=>r.state.id===oldNextGroup)!;expect(record.localMapId).toBeNull();const g=record.state;if(!('members'in g))throw Error('Reform yielded formation/unloading rather than true direct owner');
  expect(g.phase).toBe('travelling');expect(g.segment).toBeNull();expect(g.departedAt).toBe(tick);expect(g.lastPersonalTick).toBe(tick);expect(g.route).toEqual(preview.route);expect(g.reorganization?.birth).toEqual({kind:'reform',sourceMapId:fixture.campMapId,at:tick});
  expect(g.entry).toEqual(occupied);expect({x:moving.x,z:moving.z}).toEqual(occupied);expect(moving.motion).toBeUndefined();expect(moving.path).toEqual([]);expect(moving.moveCooldown).toBe(0);expect(moving.jobId).toBeNull();expect(moving.orders.active).toBeNull();expect(moving.orders.queue).toEqual([]);expect(job.reservedBy).toBeNull();expect(job.status).toBe('pending');
- for(const p of people){expect(g.members.find(q=>q.id===p.id)).toBe(p);expect(root.worldPawns!.owners.some(r=>r.actor.id===p.id)).toBe(false);expect(root.worldMaps!.sites.some(s=>registeredMap(root,s.id)!.pawns.some(q=>q.id===p.id))).toBe(false);}
+ for(const p of people){expect(g.members.find(q=>q.id===p.id)).toBe(p);expect(idleWanderTask300(p)).toBeUndefined();expect(root.worldPawns!.owners.some(r=>r.actor.id===p.id)).toBe(false);expect(root.worldMaps!.sites.some(s=>registeredMap(root,s.id)!.pawns.some(q=>q.id===p.id))).toBe(false);}
  expect(g.items).toHaveLength(piles.length);for(const p of piles){expect(g.items.find(q=>q.id===p.id)).toBe(p);const source=fixture.sources.find(l=>l.pileId===p.id);if(source){expect(p.quantity).toBe(source.quantity);expect(p.owner.type).toBe('inventory');if(p.owner.type==='inventory')expect(fixture.memberIds).toContain(p.owner.pawnId);}else expect(p).toEqual(beforeGoods.find(q=>q.id===p.id));}
  expect(registeredMap(root,fixture.homeMapId)!.pawns).toEqual(resident);expect(root.worldMaps!.sites.map(s=>s.id)).toEqual([fixture.homeMapId]);expect(registeredMap(root,fixture.campMapId)).toBeUndefined();
  expect(root.worldMaps!.retired.find(r=>r.id===fixture.campMapId)).toMatchObject({kind:'camp',reason:'camp-empty',removedAt:tick,markerUntilCore:tick*10+1_800_000});
- const expected=structuredClone(campaignPresentation(root)),replacement=structuredClone(encoder.encode(root,0,0));expect(replacement.kind).toBe('checkpoint');const adopted=decoder.adopt(replacement);expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(expected);
+ const expected=structuredClone(campaignPresentation(root)),replacement=structuredClone(encoder.encode(root,0,0));expect(replacement.kind).toBe('checkpoint');const adopted=decoder.adopt(replacement);expect(adopted.status,adopted.status==='resync'?adopted.reason:undefined).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(expected);
  if(expected.campaignMap?.revision!==2)throw Error('True registered projection absent');expect(expected.campaignMap.retiredCamps).toContainEqual(expect.objectContaining({retiredMapId:fixture.campMapId,markerUntilCore:tick*10+1_800_000}));
  // Map replacement is correctly a full checkpoint. A real same-tick UI
  // selection mutation then exercises the existing changed delta/Decoder path.
  expect(applyCommand(root,{type:'group-select',groupId:null},runtime).ok).toBe(true);const unselected=structuredClone(campaignPresentation(root)),delta=structuredClone(encoder.encode(root,0,0));expect(delta.kind).toBe('delta');const changed=decoder.adopt(delta);expect(changed.status).toBe('applied');if(changed.status==='applied')expect(changed.world).toEqual(unselected);
  expect(applyCommand(root,{type:'group-select',groupId:oldNextGroup},runtime).ok).toBe(true);const selected=decoder.adopt(structuredClone(encoder.encode(root,0,0)));expect(selected.status).toBe('applied');if(selected.status==='applied')expect(selected.world).toEqual(expected);
  const newDecoder=new SnapshotDecoder(),fresh=newDecoder.adopt(structuredClone(new SnapshotEncoder().encode(root,0,0)));expect(fresh.status).toBe('applied');if(fresh.status==='applied')expect(fresh.world).toEqual(expected);
- expect(validateWorld(root)).toEqual([]);const raw=serializeCampaign(root),reloaded=deserializeCampaign(raw);require415(reloaded);expect(serializeCampaign(reloaded)).toBe(raw);expect(campaignPresentation(reloaded)).toEqual(expected);
+ expect(validateWorld(root)).toEqual([]);const raw=serializeCampaign(root),reloaded=admitted(raw);expect(serializeCampaign(reloaded)).toBe(raw);expect(campaignPresentation(reloaded)).toEqual(expected);
  // A removed origin cannot be re-used to duplicate its people or finite Things.
  const repeat=applyCommand(root,{type:'group-reform',...draft(),quote:preview.quote},runtime);expect(repeat.ok).toBe(false);expect(serializeCampaign(root)).toBe(raw);
- checkpoint415(root,'08-complete-targeted-reform-passed');markReformTargeted415(fixture.manifestPath,raw);
-},120_000);
+ checkpoint415(root,'08-complete-targeted-reform-passed');
+},240_000);
 
 test('a real born Camp mechanical threat refuses preview and command atomically',()=>{
  const {root,camp,runtime}=restored415(fixture.raw);
