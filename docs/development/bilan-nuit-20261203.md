@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 44 sont terminés et intégrés à main, qui passe au schéma 476. L'import 45 est en cours.
-- **Performances :** perf17 à perf28 sont intégrés, perf23 en partie seulement. perf29 est en cours.
+- **Performances :** perf17 à perf29 sont intégrés, perf23 en partie seulement. perf30 est en cours.
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
 
@@ -172,7 +172,13 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Deux optimisations exactes : la réutilisation du répertoire du journal résident, et le retrait d'une recherche redondante par ressource dans la capture d'apparence. À charge fixe, elles gagnent 0,5 à 1,3 ms sur les envois complets de Yes. Sur le débit global, les écarts vont de −8,4 à +0,6 macro-tick par seconde sur Yes et de −4,3 à +1,5 aux Forges : le gain n'est pas établi.
   - Rejeu strict identique : 1 327 messages, 83 mondes, 682 sons, deux sauvegardes octet pour octet. Le meilleur essai des Forges atteint 33,0 macro-ticks par seconde pour 28,4 ms de Worker.
   - Le premier passage du minage, dans le contrôle de présentation, signale encore par moments des discontinuités de pose. C'est le cas depuis perf19, témoin compris ; les reprises passent.
-- **perf29** cherche pourquoi les nouvelles cadences provoquent plus d'envois complets et différés, et comment publier seulement ce que l'affichage lit vraiment. Il continuera ensuite vers le budget des Forges, puis sur l'intermittence du minage.
+- **perf29** a compté, pour chaque envoi complet, ce qui l'a provoqué.
+  - Aux Forges, les nouvelles cadences n'ajoutent aucun envoi complet : 2 complets et 14 différés sur 300 macro-ticks, aux mêmes échéances qu'avant. Leur taille ne grandit que de 0,075 %. Le surcoût vu par perf28 ne vient donc pas de là.
+  - Sur Yes, 22 envois complets sont imposés par le portage des animaux, les tenues, les loisirs ou un changement du nombre d'animaux ; 8 partent à leur échéance ordinaire.
+  - Deux gains locaux exacts : la préparation des températures dans les envois (Forges 388–429 → 328–352 µs) et le taux de pourriture des piles au sol, calculé une fois par zone (Forges 169–348 → 124–144 µs par macro-tick). Sur le débit global, les écarts restent dans le bruit. Aux Forges, le Worker tient 32,4 à 34,4 macro-ticks par seconde, pour 28,0 à 29,6 ms de calcul.
+  - L'à-coup du minage vient d'un rattrapage de l'horloge d'affichage après deux longues mises à jour graphiques.
+  - Intégré après vérification sur main. J'y ai corrigé un test périmé du journal des envois, en échec depuis un lot de ce matin : il attendait un parcours que ce lot a rendu inutile.
+- **perf30** remplace les envois complets imposés par des envois partiels, quand l'affichage peut reconstruire l'état. Il mesure l'effet sur les longues images du fil d'affichage à ×1, ×3 et ×6, puis confirme la cause de l'à-coup du minage.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
