@@ -2,6 +2,8 @@
 
 Un tic Core est un pas de l’horloge du jeu, à raison de 60 par seconde à vitesse normale. Elsewhere regroupe dix de ces pas pour certaines décisions dans un « tic local ». Une publication est le message qui apporte à l’affichage un état déjà calculé.
 
+**Décision de Saf, 3 décembre 2026 : chantiers abandonnés.** Pas de conversion au tic par tic, pas de portage WebAssembly, pas de fusion de la simulation avec l’affichage. Elsewhere garde le tic local de dix tics Core, TypeScript et la simulation sur un fil séparé. Raisons : quelques tics de décalage produisent le même genre d’écart que deux parties de RimWorld entre elles ; WebAssembly ne gagnerait que 4 à 7 % sur le plus gros calcul ; réunir simulation et affichage supprimerait les copies mais dégraderait la fluidité. On renonce aux mêmes tirages à graine égale pendant la partie ; la génération de la planète et des colons de départ n’est pas concernée. La fidélité continue règle par règle, et les performances visent les publications et le rendu. Le prototype reste archivé sur `codex-tick-study`, sans fusion. Ne pas rouvrir ces chantiers sans nouvelle demande de Saf.
+
 **Recommandation pour décision.** Garder TypeScript et, si la conversion est retenue, avancer famille par famille vers le calendrier exact de RimWorld 1.6. Juger chaque tranche sur les décisions et tirages à tic égal, puis sur le débit avec affichage. Compter **8 à 12 lots**, hors retards de fidélité déjà connus. Le prototype est isolé sur `codex-tick-study`.
 
 ## Pourquoi Elsewhere peut déjà jouer à 60 tics Core/s
