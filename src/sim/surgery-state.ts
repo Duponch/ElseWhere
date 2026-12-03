@@ -1,3 +1,4 @@
+import type {ExciseCarcinomaChoice460} from './excise-carcinoma-460.ts';
 import type {CommonSurgery458} from './common-surgery-458.ts';
 import type { SurgicalLimb } from './surgery-anatomy.ts';
 import type { ArtificialPartKind,ArtificialPartSite } from './artificial-parts-types.ts';
@@ -10,11 +11,11 @@ export interface SurgicalIngredient {
   stage:'source'|'held'|'placed';cell:Cell;
 }
 /** Patient intent survives the ordinary work interruption caused by anesthesia. */
-export interface SurgeryRequest {part:SurgicalPart;requestedAt:number;implant?:ArtificialPartKind;removeArtificial273?:ArtificialPartKind;harvest405?:true;cureScaria425?:true;removePart459?:true;common458?:CommonSurgery458}
+export interface SurgeryRequest {part:SurgicalPart;requestedAt:number;implant?:ArtificialPartKind;removeArtificial273?:ArtificialPartKind;harvest405?:true;cureScaria425?:true;removePart459?:true;common458?:CommonSurgery458;exciseCarcinoma460?:ExciseCarcinomaChoice460}
 /** One physical medical service. Medicine is owned only before administration. */
 export interface SurgeryTask {
   patientId:number;part:SurgicalPart;bedId:number;spot:Cell;
-  implant?:ArtificialPartKind;removeArtificial273?:ArtificialPartKind;harvest405?:true;cureScaria425?:true;removePart459?:true;common458?:CommonSurgery458;ingredients?:SurgicalIngredient[];
+  implant?:ArtificialPartKind;removeArtificial273?:ArtificialPartKind;harvest405?:true;cureScaria425?:true;removePart459?:true;common458?:CommonSurgery458;exciseCarcinoma460?:ExciseCarcinomaChoice460;ingredients?:SurgicalIngredient[];
   phase:'pickup'|'approach'|'work';
   medicine?:TendMedicine;
   consumedMedicine?:MedicineItem;
@@ -25,6 +26,7 @@ export interface SurgeryTask {
 export type SurgeryCommand={type:'surgery-request';pawnId:number;part:SurgicalLimb}|{type:'surgery-cancel';pawnId:number}
   |{type:'surgery-install';pawnId:number;part:ArtificialPartSite;implant:ArtificialPartKind}
   |{type:'surgery-remove-prosthetic';pawnId:number;part:ArtificialPartSite;implant?:ArtificialPartKind}
+  |{type:'surgery-excise-carcinoma';pawnId:number;part:SurgicalPart;conditionId:number}
   |{type:'surgery-remove-part';pawnId:number;part:SurgicalPart}
   |{type:'surgery-common';pawnId:number;part:'torso';operation:CommonSurgery458}
   |{type:'surgery-cure-scaria';pawnId:number;part:'torso'}

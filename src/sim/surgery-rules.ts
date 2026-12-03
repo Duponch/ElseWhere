@@ -1,3 +1,4 @@
+import {exciseCarcinomaRequestReason460,type ExciseCarcinomaChoice460} from './excise-carcinoma-460.ts';
 import {generalRemovalRequestReason459} from './general-removal-459.ts';
 import {commonSurgeryRequestReason458,type CommonSurgery458} from './common-surgery-458.ts';
 import {workSpeedGlobal361} from './traits.ts';
@@ -25,8 +26,8 @@ import {isTherapeuticCaptiveSurgery280} from './prisoner-surgery-rules-280.ts';
 export const SURGERY_PARTS=SURGICAL_LIMBS;
 export const SURGERY_WORK=2000;
 export const surgeryBaseXp=(workedCoreTicks:number):number=>Math.round(workedCoreTicks*.1*16*XP_SCALE);
-export interface SurgeryPatientOptions {version?:number;allowAnesthetic?:true;implant?:ArtificialPartKind;removeArtificial273?:ArtificialPartKind;harvest405?:true;cureScaria425?:true;removePart459?:true;common458?:CommonSurgery458}
-export const surgeryWorkFor405=(remove:ArtificialPartKind|undefined,cureScaria425=false,common458?:CommonSurgery458):number=>common458==='anesthetize'?0:common458==='euthanize'?500:cureScaria425?4500:remove==='painstopper'?2500:SURGERY_WORK;
+export interface SurgeryPatientOptions {version?:number;allowAnesthetic?:true;implant?:ArtificialPartKind;removeArtificial273?:ArtificialPartKind;harvest405?:true;cureScaria425?:true;removePart459?:true;common458?:CommonSurgery458;exciseCarcinoma460?:ExciseCarcinomaChoice460}
+export const surgeryWorkFor405=(remove:ArtificialPartKind|undefined,cureScaria425=false,common458?:CommonSurgery458,exciseCarcinoma460?:ExciseCarcinomaChoice460):number=>exciseCarcinoma460?4500:common458==='anesthetize'?0:common458==='euthanize'?500:cureScaria425?4500:remove==='painstopper'?2500:SURGERY_WORK;
 const secureCaptive405=(patient:Pawn)=>!!patient.prisoner&&!patient.prisoner.escape&&!prisonBreakActive(patient)&&patient.prisoner.releasedAt===undefined;
 function harvestRequestReason405(patient:Pawn,part:unknown,options:SurgeryPatientOptions):string|undefined {
   if((options.version??SCHEMA_VERSION)<405||!organForSite405(part))return 'Cet organe ne peut pas être prélevé.';
@@ -37,6 +38,7 @@ function harvestRequestReason405(patient:Pawn,part:unknown,options:SurgeryPatien
   return undefined;
 }
 export function surgeryRequestReason(patient:Pawn,part:unknown,options:SurgeryPatientOptions={}):string|undefined {
+  if(options.exciseCarcinoma460)return exciseCarcinomaRequestReason460(patient,part,options.exciseCarcinoma460,options.version??SCHEMA_VERSION,!!options.allowAnesthetic);
   if(options.removePart459)return generalRemovalRequestReason459(patient,part,options.version??SCHEMA_VERSION,!!options.allowAnesthetic);
   if(options.common458!==undefined)return commonSurgeryRequestReason458(patient,part,options.common458,options.version??SCHEMA_VERSION,!!options.allowAnesthetic);
   if(options.cureScaria425){
@@ -91,7 +93,7 @@ export function medicalSurgeryDoctorChance(doctor:Pawn):number {
 }
 const BED_QUALITY:Readonly<Record<WeaponQuality,number>>={awful:.9,poor:.95,normal:1,good:1.05,excellent:1.1,masterwork:1.15,legendary:1.3};
 export interface SurgeryChanceInput {
-  doctor:Pawn;medicine:MedicineItem;bedQuality?:WeaponQuality;
+  doctor:Pawn;medicine:MedicineItem;medicinePotency?:number;bedQuality?:WeaponQuality;
   patientGlow:number;roomCleanliness:number|null;outdoors:boolean;
   /** Definition of the physically used bed, before quality and environment. */
   bedSurgeryFactor?:number;
@@ -105,6 +107,8 @@ export interface SurgeryChanceInput {
 export function surgerySuccessChance(input:SurgeryChanceInput):number {
   const bed=(input.bedSurgeryFactor??1)*BED_QUALITY[input.bedQuality??'normal']*curve(input.patientGlow,[[0,.75],[.5,1]])*(input.outdoors?.85:1);
   const room=input.roomCleanliness===null?.6:curve(input.roomCleanliness,[[-5,.6],[0,1],[1,1.1],[5,1.15]]);
-  const medicine=curve(MEDICINES[input.medicine].potency,[[0,.7],[1,1],[2,1.3]]);
+  const potency=input.medicinePotency??MEDICINES[input.medicine].potency;
+  if(!Number.isFinite(potency)||potency<0||potency>Math.fround(1.6))throw RangeError('Invalid actual surgery medicine potency');
+  const medicine=curve(potency,[[0,.7],[1,1],[2,1.3]]);
   return Math.max(0,Math.min(.98,medicalSurgeryDoctorChance(input.doctor)*bed*room*medicine*(input.recipeFactor??1.2)*(input.inspired?SURGERY_INSPIRATION_FACTOR_360:1)));
 }

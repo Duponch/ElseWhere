@@ -1,3 +1,4 @@
+import type {CarcinomaFatalReceipt460} from './excise-carcinoma-460.ts';
 import type {ToxicBuildup256} from './toxic-buildup-256.ts';
 import type { BodyPartId } from './body-definition.ts';
 import type { InjuryKind,ScarPain } from './injury-rules.ts';
@@ -73,7 +74,7 @@ export interface MedicalRecord {
   malnutrition?:number;
   infections?:InfectionState;
   /** An unrecorded date uses the observation tick for the frozen clinical record. */
-  death?:{tick:number;cause:'execution'|'blood-loss'|'vital-failure'|'trauma'|'heatstroke'|'hypothermia'|'downed'|'infection'|'malnutrition'|'flu'|'malaria'|'plague'|'sleeping-sickness'|'animal-flu'|'animal-plague'|'heart-artery-blockage'|'heart-attack'|'toxic-buildup'|'drug-overdose'|'scaria'|'unrecorded'|'resurrection-psychosis';dateUnrecorded391?:true};
+  death?:{tick:number;cause:'execution'|'blood-loss'|'vital-failure'|'trauma'|'heatstroke'|'hypothermia'|'downed'|'infection'|'malnutrition'|'flu'|'malaria'|'plague'|'sleeping-sickness'|'animal-flu'|'animal-plague'|'heart-artery-blockage'|'heart-attack'|'toxic-buildup'|'drug-overdose'|'scaria'|'unrecorded'|'resurrection-psychosis'|'surgery-failure';dateUnrecorded391?:true;carcinoma460?:CarcinomaFatalReceipt460};
 }
 export interface MedicalContext {
   schemaVersion?:number;
