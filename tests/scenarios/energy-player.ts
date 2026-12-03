@@ -197,10 +197,11 @@ export function energyTransitionDecisions(w:World,s:EnergyPlayerState):Decision[
   }
   return [];
 }
-export function energyDecisions(w:World,s:EnergyPlayerState):Decision[] {
+/** An active defensive raid can reuse this pilot without an electricity notebook. */
+export function energyDecisions(w:World,s?:EnergyPlayerState):Decision[] {
   const recovery=energyRecoveryDecisions(w);if(recovery!==undefined)return recovery;
   // The extra cadence performs no ordinary camp, mining or construction scan.
-  if(electricalTransition(s)&&w.tick%250!==0&&!crashlandedThreatActive(w))return energyTransitionDecisions(w,s);
+  if(s&&electricalTransition(s)&&w.tick%250!==0&&!crashlandedThreatActive(w))return energyTransitionDecisions(w,s);
   const base=crashlandedDecisions(w);
   if(w.raids?.active){
     const people=w.pawns.filter(p=>isColonist(p)&&p.state!=='dead'&&p.state!=='downed'&&!p.mental?.crisis);
@@ -295,6 +296,7 @@ export function energyDecisions(w:World,s:EnergyPlayerState):Decision[] {
       out.push({reason:'Rejoindre le poste réel devant le dortoir afin de couvrir la retraite avec l’arme équipée.',command:{type:'draft-move',pawnIds:[p.id],target:camp.pin,queue:false}});
     return out;
   }
+  if(!s)throw Error('Energy campaign requires its electricity notebook outside a raid.');
   if(w.pawns.some(p=>p.draft)||base.some(d=>d.command.type.startsWith('order-tend')||d.command.type==='order-feed'||d.command.type==='order-rescue'))return base;
   const maintenance=energyHomeDecisions(w,s);if(maintenance.length)return maintenance;
   const out=base.filter(d=>d.command.type!=='priority'),p=energyPlan(s),colonists=w.pawns.filter(isColonist),builder=colonists.reduce((a,b)=>a.skills.construction.level>=b.skills.construction.level?a:b),cook=colonists.reduce((a,b)=>(a.skills.cooking?.level??0)>=(b.skills.cooking?.level??0)?a:b),grower=colonists.find(q=>q!==builder&&q!==cook)!;
