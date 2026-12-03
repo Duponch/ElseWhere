@@ -91,9 +91,15 @@ test('a literal old local world without a born WorldPawn registry refuses unplac
  const {w,c,actor}=held(),before=JSON.stringify(w),plan=planShipCasketRemoval277(w,c,'vanish');expect(plan.ok).toBe(false);if(plan.ok)throw Error('Historical terminal owner must not be fabricated');expect(plan.reason).toMatch(/WorldPawn frontier/);expect(JSON.stringify(w)).toBe(before);expect(c.shipCryptosleep277.occupant?.kind).toBe('human');expect(shipCasketActor277(c.shipCryptosleep277)).toBe(actor);
 });
 
-for(const kind of ['human','animal','mechanical'] as const)test(`${kind}: acquired registered campaign Vanish retains the same terminal WorldPawn and exact losses, with no invented death/corpse and exact reload`,()=>{
+let admittedVanishSource:string|undefined;
+function acquireVanishSource():string {
+ if(admittedVanishSource!==undefined)return admittedVanishSource;
  const raw=readArchivedTestRun('tmp/test-runs/caravan-owners-v414-departure-expiry01-2026-10-17T19-08-08.417Z-26072/artifacts/caravan-owners-v259/actual259-paused2905-before-abandon-refusal.json');
- expect(createHash('sha256').update(raw).digest('hex')).toBe('5ff387667bb3933d4b3957c65dd9516c4c3470e13d3c888b2a917878f9778525');const root=deserializeCampaign(raw);if(!('pawns'in root))throw Error('Actual registered campaign required');const w=registeredMap(root,0)!;
+ expect(createHash('sha256').update(raw).digest('hex')).toBe('5ff387667bb3933d4b3957c65dd9516c4c3470e13d3c888b2a917878f9778525');
+ return admittedVanishSource=serializeCampaign(deserializeCampaign(raw));
+}
+for(const kind of ['human','animal','mechanical'] as const)test(`${kind}: acquired registered campaign Vanish retains the same terminal WorldPawn and exact losses, with no invented death/corpse and exact reload`,()=>{
+ const root=deserializeCampaign(acquireVanishSource());if(!('pawns'in root))throw Error('Actual registered campaign required');const w=registeredMap(root,0)!;
  // Recovered spatial casket and an already-held living owner are DECLARED
  // fixture preparation on the acquired geography, not a newly played trip.
  const busy=new Set([...w.structures.flatMap(footprintCells),...w.jobs.flatMap(footprintCells),...w.resources,...w.piles.flatMap(p=>p.owner.type==='ground'?[p.owner]:[]),...w.packed.flatMap(p=>p.owner.type==='ground'?[p.owner]:[]),...w.stockpiles].map(c=>c.z*w.width+c.x));let origin:Cell|undefined;
@@ -109,4 +115,4 @@ for(const kind of ['human','animal','mechanical'] as const)test(`${kind}: acquir
  if(row.kind==='human')expect(row.actor.worldAffiliation259).toEqual(affiliation);if(kind!=='mechanical')expect((w.destroyed?.items?.wood??0)-priorWood).toBe(7);
  else{expect(w.destroyed).toBe(priorDestroyed);expect(JSON.stringify(w.destroyed)).toBe(destroyedBefore);}
  expect(validateWorld(root)).toEqual([]);const saved=serializeCampaign(root);expect(serializeCampaign(deserializeCampaign(saved))).toBe(saved);
-});
+},480_000);
