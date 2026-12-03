@@ -8,6 +8,8 @@ import {COOKING_ANIMAL_PRODUCTS_353,COOKING_FERTILIZED_EGGS_353,COOKING_UNFERTIL
 import {ANIMAL_EGG_CONTENT_256} from '../src/sim/animal-egg-content-v256.ts';
 import {planCookingOrder} from '../src/sim/player-cooking.ts';
 import {APPAREL,HAT_ITEMS353,apparelInsulation,conflictsWith,newApparelState} from '../src/sim/apparel-rules.ts';
+import {APPAREL_MATERIALS} from '../src/sim/apparel-definitions.ts';
+import {isSpecialTextileMaterial383} from '../src/sim/special-textiles-383.ts';
 import {validApparelShape} from '../src/sim/apparel-save.ts';
 import {ITEM_DEFINITIONS} from '../src/sim/items.ts';
 import {CLOTHING_RESEARCH_COST} from '../src/sim/research.ts';
@@ -138,8 +140,12 @@ test('kibble from eggs; insect jelly and fertilized eggs only once the bill allo
 });
 
 test('the cowboy and bowler hats have their Core stats, recipes, values and layer in every material',()=>{
-  // Every tailoring material, devilstrand (schema 358) included.
-  expect(HAT_ITEMS353).toHaveLength(23*2);
+  // The ordinary catalogue here uses the shared non-special tailoring materials.
+  const expected=APPAREL_MATERIALS.filter(material=>!isSpecialTextileMaterial383(material))
+    .flatMap(material=>[`${material}-cowboy-hat`,`${material}-bowler-hat`]);
+  expect(HAT_ITEMS353).toEqual(expected);
+  expect(APPAREL['sheep-wool-cowboy-hat']).toMatchObject({family:'cowboy-hat',material:'sheep-wool'});
+  expect(APPAREL['sheep-wool-bowler-hat']).toMatchObject({family:'bowler-hat',material:'sheep-wool'});
   for(const item of HAT_ITEMS353){expect(ITEM_DEFINITIONS[item].kind).toBe('apparel');expect(APPAREL[item].coverage).toEqual(APPAREL['cloth-tuque'].coverage);}
   expect(PRODUCTION_RECIPES['cowboy-hat']).toMatchObject({units:25,workTicks:180,station:'tailor-bench'});
   expect(PRODUCTION_RECIPES['bowler-hat']).toMatchObject({units:20,workTicks:180,station:'tailor-bench'});
