@@ -6,10 +6,11 @@ vi.mock('../src/render/origami/reference-resident-paint-library',async original=
 import {GraphicsStyleContext,withGraphicsStyle} from '../src/render/graphics-style';
 import {DEFAULT_GRAPHICS_STYLE_PREFERENCES} from '../src/ui3d/native-preferences';
 import {WildlifeLayer} from '../src/render/WildlifeLayer';
+import {animalPresentationSpecies403} from '../src/render/wildlife-presentation-groups';
 import {AnimationDetail} from '../src/render/AnimationDetail';
 import type {ActorAnimationCache} from '../src/render/ActorAnimationCache';
 import {EnvironmentLighting} from '../src/render/EnvironmentLighting';
-import {ANIMAL_SPECIES_IDS,type AnimalSpeciesId} from '../src/sim/animal-species';
+import {ANIMAL_SPECIES,ANIMAL_SPECIES_IDS,type AnimalSpeciesId} from '../src/sim/animal-species';
 import {adultAgeTicks} from '../src/sim/animal-life';
 import {attachGeneratedAnimalGrowth256,validAnimalGrowthTracker256} from '../src/sim/animal-growth-runtime-256';
 import {initializeAnimalEggLayer256} from '../src/sim/animal-egg-local-v256';
@@ -22,7 +23,12 @@ import {corpseVisualMask} from '../src/render/corpse-presentation';
 import type {WildAnimal} from '../src/sim/wildlife-state';
 
 type Mesh=THREE.Mesh<THREE.InstancedBufferGeometry,THREE.NodeMaterial>;
-function body(layer:WildlifeLayer,species:string){const mesh=layer.mesh.children.find(o=>o.name===`Wild ${species} — GPU rig`);if(!(mesh instanceof THREE.Mesh))throw Error('Missing real species rig '+species);return mesh as Mesh;}
+function body(layer:WildlifeLayer,species:AnimalSpeciesId){
+ const owner=animalPresentationSpecies403(species);
+ const mesh=layer.mesh.children.find(o=>o.name===`Wild ${owner} — GPU rig`);
+ if(!(mesh instanceof THREE.Mesh))throw Error('Missing real species rig '+species);
+ return mesh as Mesh;
+}
 function values(g:THREE.BufferGeometry,name:string){const a=g.getAttribute(name);return Array.from({length:a.count},(_,v)=>Array.from({length:a.itemSize},(_,c)=>a.getComponent(v,c)));}
 function owner(style:'default'|'origami'){
  const context=new GraphicsStyleContext({...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style,impasto:0,wear:0}),flush=vi.spyOn(context,'flushPaint').mockImplementation(()=>{}),requirePaint=vi.spyOn(context,'requirePaint'),brush=vi.spyOn(context,'prepareBrushGeometry'),lighting=new EnvironmentLighting(),detail=new AnimationDetail(),layer=withGraphicsStyle(context,()=>new WildlifeLayer(lighting.configure,undefined,detail));
@@ -38,12 +44,12 @@ function freshAnimal(species:AnimalSpeciesId,index:number,ageTicks:number,world:
  attachGeneratedAnimalGrowth256(animal,world.tick*10,world.schemaVersion);initializeAnimalEggLayer256(animal);expect(validAnimalGrowthTracker256(animal,world.schemaVersion,world.tick)).toBe(true);expect(animal.wander).toEqual({revision:1,nextMoveOrderIsWait:false});return animal;
 }
 
-test('all56 active animals share corrected geometry, clinical owners, native/cached poses and growth across styles; Default keeps coat surfaces without Origami companions or bake admission',()=>{
+test('every catalogue animal shares geometry, clinical owners, poses and growth across styles while Default retains its coat surfaces',()=>{
  let world=animalCombatCamp();world.resources=[];world.piles=[];world.wildlife!.animals=ANIMAL_SPECIES_IDS.map((species,i)=>freshAnimal(species,i,adultAgeTicks(species),world));world.nextId=Math.max(world.nextId,1000);
  const legacy=owner('default'),origami=owner('origami'),camera=new THREE.OrthographicCamera(-16,16,16,-16,.1,100);camera.position.set(20,20,20);camera.lookAt(16,0,16);camera.updateMatrixWorld();
  const compare=()=>{
   const before=JSON.stringify(world);for(const o of [legacy,origami])o.layer.update(world,undefined,true);expect(JSON.stringify(world)).toBe(before);
-  for(const species of ANIMAL_SPECIES_IDS){const a=body(legacy.layer,species),b=body(origami.layer,species);expect(a.visible,species).toBe(true);expect(a.geometry.instanceCount,species).toBe(1);expect(b.geometry.instanceCount,species).toBe(1);expect(a.geometry.userData.origamiReference,species).toBe(b.geometry.userData.origamiReference);expect(a.geometry.userData.origamiReference,species).toBeTruthy();
+  for(const species of ANIMAL_SPECIES_IDS){const a=body(legacy.layer,species),b=body(origami.layer,species),owner=animalPresentationSpecies403(species),size=world.wildlife!.animals.filter(animal=>animalPresentationSpecies403(animal.species)===owner).length;expect(a.visible,species).toBe(true);expect(a.geometry.instanceCount,species).toBe(size);expect(b.geometry.instanceCount,species).toBe(size);expect(a.geometry.userData.origamiReference,species).toBe(b.geometry.userData.origamiReference);expect(a.geometry.userData.origamiReference,species).toBeTruthy();
    for(const field of ['position','normal','color','animalPart','bindPivot','uv','animalPaint','animalSurfaceUv','aFrom','aTo','aTravel','aAnimal','aBiology','aCarrier','aCorpseHandoff','aCorpseFrom','aCorpseTo'])expect(values(a.geometry,field),species+'/'+field).toEqual(values(b.geometry,field));
    expect(Array.from(a.geometry.index!.array),species+'/indices').toEqual(Array.from(b.geometry.index!.array));expect(a.geometry.drawRange,species+'/active range').toEqual(b.geometry.drawRange);
    const material=a.material as THREE.MeshStandardNodeMaterial;expect(material).toBeInstanceOf(THREE.MeshStandardNodeMaterial);expect(material.roughness).toBe(.88);expect(material.metalness).toBe(.02);expect(material.normalNode).toBeNull();expect(material.positionNode).not.toBeNull();expect(material.colorNode).not.toBeNull();
@@ -54,7 +60,7 @@ test('all56 active animals share corrected geometry, clinical owners, native/cac
   expect(legacy.layer.bakedStatus()).toMatchObject({eligible:false,pending:false,published:[]});expect(legacy.requirePaint).not.toHaveBeenCalled();expect(legacy.brush).not.toHaveBeenCalled();
  };
  try{
-  expect(ANIMAL_SPECIES_IDS).toHaveLength(56);compare();const adultScales=ANIMAL_SPECIES_IDS.map(s=>body(legacy.layer,s).geometry.getAttribute('aScale').getX(0)),deerActive=body(legacy.layer,'deer').geometry.drawRange.count;
+  expect([...ANIMAL_SPECIES_IDS].sort()).toEqual(Object.keys(ANIMAL_SPECIES).sort());compare();const adultScales=ANIMAL_SPECIES_IDS.map(s=>body(legacy.layer,s).geometry.getAttribute('aScale').getX(0)),deerActive=body(legacy.layer,'deer').geometry.drawRange.count;
   // A real localized injury removes an existing outside silhouette part; the
   // renderer consumes the resulting medical record and packed mask unchanged.
   const deer=world.wildlife!.animals.find(a=>a.species==='deer')!,health=deer.health=createAnimalMedicalRecord256(world,deer),model=medicalModel(health);
@@ -70,6 +76,11 @@ test('all56 active animals share corrected geometry, clinical owners, native/cac
   }
   // The existing texture toggle selects actual plain/coat materials; it does
   // not swap the shared bind geometry or create an atlas/brush owner in Default.
-  const geometries=ANIMAL_SPECIES_IDS.map(s=>body(legacy.layer,s).geometry);legacy.layer.setTexturesEnabled(false);for(const rig of rigs(legacy.layer))expect(rig.mesh.material).toBe(rig.plainMaterial);legacy.layer.setTexturesEnabled(true);for(const rig of rigs(legacy.layer))expect(rig.mesh.material).toBe(rig.texturedMaterial);expect(ANIMAL_SPECIES_IDS.map(s=>body(legacy.layer,s).geometry)).toEqual(geometries);expect(legacy.requirePaint).not.toHaveBeenCalled();expect(legacy.brush).not.toHaveBeenCalled();
+  const geometries=ANIMAL_SPECIES_IDS.map(s=>body(legacy.layer,s).geometry),residents=rigs(legacy.layer),textured=residents.map(rig=>rig.mesh.material);
+  legacy.layer.setTexturesEnabled(false);
+  for(const [index,rig] of residents.entries()){expect(textured[index],rig.species).not.toBe(rig.plainMaterial);expect(rig.mesh.material,rig.species).toBe(rig.plainMaterial);}
+  legacy.layer.setTexturesEnabled(true);
+  for(const [index,rig] of residents.entries())expect(rig.mesh.material,rig.species).toBe(textured[index]);
+  expect(ANIMAL_SPECIES_IDS.map(s=>body(legacy.layer,s).geometry)).toEqual(geometries);expect(legacy.requirePaint).not.toHaveBeenCalled();expect(legacy.brush).not.toHaveBeenCalled();
  }finally{origami.dispose();legacy.dispose();}
 },60000);

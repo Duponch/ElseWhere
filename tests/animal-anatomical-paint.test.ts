@@ -11,7 +11,10 @@ const pixel=(texture:THREE.DataTexture,u:number,v:number)=> {
  return [...data.subarray(at,at+4)];
 };
 const slot=(u:number,v:number)=>Math.floor(u*4)+Math.floor(v*4)*4;
-const solidCoats=new Set(['goat','pig','thrumbo','alphabeaver']);
+// Cow markings and the sheep's dark muzzle are authored mesh pigments. These
+// coats address the plain atlas panel, while patterned atlas coats still use
+// their named anatomical panels.
+const meshPigmentCoats=new Set(['goat','pig','thrumbo','alphabeaver','cow','sheep']);
 const panelUV=(panel:typeof ANIMAL_PASTEL_PANELS[number],u:number,v:number)=>{
  const index=ANIMAL_PASTEL_PANELS.indexOf(panel);
  return [((index%4)*64+8.5+u*47)/256,(Math.floor(index/4)*64+8.5+v*47)/256] as const;
@@ -38,7 +41,7 @@ test('every real animal triangle stays in a single padded anatomical panel, with
      expect(local).toBeLessThanOrEqual(56);
     }
    }
-   expect([...panels].some(panel=>panel!=='plain'),species).toBe(!solidCoats.has(species));
+   expect([...panels].some(panel=>panel!=='plain'),species).toBe(!meshPigmentCoats.has(species));
   }
  }finally{models.dispose();}
 },60_000);
