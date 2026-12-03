@@ -1,3 +1,4 @@
+import {clearOrganDecayWithin457} from './organ-decay-457.ts';
 import {organForSite405,type OrganSite405} from './medical-parts-405.ts';
 import {removeAnimalConditionsWithin256} from './animal-age-condition-state-256.ts';
 import {removeChemicalDamageWithin397} from './drug-complications-397.ts';
@@ -34,6 +35,6 @@ function removeSurgicalPart(record:MedicalRecord,part:SurgicalLimb|OrganSite405)
   const injuries=record.injuries.filter(injury=>!isWithinPart(injury.part,part,HUMAN_MODEL));
   const missing=record.missing.filter(root=>!isWithinPart(root.part,part,HUMAN_MODEL));
   missing.push({part,bornAt:record.tick});
-  record.injuries=injuries;record.missing=missing;removeInfectionsWithin(record,part);removeChemicalDamageWithin397(record,part);
+  record.injuries=injuries;record.missing=missing;clearOrganDecayWithin457(record,part);removeInfectionsWithin(record,part);removeChemicalDamageWithin397(record,part);
   if(record.artificialParts){record.artificialParts=record.artificialParts.filter(p=>!isWithinPart(p.part,part,HUMAN_MODEL));if(!record.artificialParts.length)delete record.artificialParts;}
 }

@@ -38,6 +38,9 @@ function affectVisitor384(w:World,p:Pawn,requested:(before:number)=>number,reaso
 export function notifyHarmfulPsychicUse416(w:World,p:Pawn):void {
  if(w.schemaVersion>=416)affectVisitor384(w,p,()=>-200,'utilisation d’une lance psychique');
 }
+export function notifyEuthanasiaViolation458(w:World,patient:Pawn):void {
+ if(w.schemaVersion>=458)affectVisitor384(w,patient,()=>-100,'euthanasie',true);
+}
 export function notifyOrganViolation405(w:World,patient:Pawn):void {
  if(w.schemaVersion>=405)affectVisitor384(w,patient,()=>-70,'prélèvement d’organe',true);
 }

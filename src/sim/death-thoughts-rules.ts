@@ -10,6 +10,8 @@ export const DEATH_THOUGHT_RULES:Readonly<Record<DeathThoughtKind,{duration:numb
   'observed-corpse':{duration:TICKS_PER_DAY/2,limit:3,offset:-4,stackMultiplier:.5,label:'Cadavre aperçu',description:'Cadavre humain frais vu à proximité ; le revoir renouvelle ce souvenir.'},
   'observed-rotting-corpse':{duration:TICKS_PER_DAY/2,limit:5,offset:-6,stackMultiplier:.5,label:'Cadavre décomposé aperçu',description:'Cadavre humain non frais vu à proximité ; le revoir renouvelle ce souvenir.'},
   // Schema 364: KnowGuestExecuted stage 2 (generic brutal) and KilledHumanlikeBloodlust.
+  'colonist-euthanized458':{duration:6*TICKS_PER_DAY,limit:5,offset:-3,stackMultiplier:.75,label:'Colon euthanasié',description:'Un colon a été euthanasié. Le geste était sans cruauté, mais sa mort reste triste.'},
+  'guest-euthanized458':{duration:6*TICKS_PER_DAY,limit:5,offset:-3,stackMultiplier:.75,label:'Personne euthanasiée',description:'Une personne détenue a été euthanasiée. Le geste était sans cruauté, mais sa mort reste triste.'},
   'guest-executed':{duration:6*TICKS_PER_DAY,limit:5,offset:-5,stackMultiplier:.75,label:'Prisonnier exécuté',description:'Un prisonnier a été tué de sang-froid par la colonie. Cela semblait un peu cruel. Six jours.'},
   'killed-humanlike-bloodlust':{duration:4*TICKS_PER_DAY,limit:5,offset:12,stackMultiplier:.75,label:'A tué quelqu’un',description:'La soif de sang fait de cette mise à mort un plaisir. Quatre jours.'},
 });

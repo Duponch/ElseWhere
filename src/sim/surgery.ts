@@ -1,3 +1,5 @@
+import {commitEuthanasia458} from './common-surgery-458.ts';
+import {createMedicalRecord} from './injury-state.ts';
 import {finishMentalBreak} from './mental-state.ts';
 import {planImplantIngredients,gatherImplantIngredient,implantIngredientsReady,consumeImplantAnestheticDose273,consumeImplantIngredients} from './surgery-ingredients.ts';
 import {isDoubleBedKind} from './bed-kinds.ts';
@@ -53,8 +55,8 @@ export function surgeryReason(world:World,doctor:Pawn,patient:Pawn|undefined,acc
   if(doctor.interruptedCargo)return 'Déposer la cargaison avant l’opération.';
   if(!patient||patient===doctor||!patient.surgeryRequest)return 'Aucune demande opératoire valide pour ce patient.';
   const part=patient.surgeryRequest.part;
-  const reason=surgeryRequestReason(patient,part,{version:world.schemaVersion,...task?.consumedMedicine?{allowAnesthetic:true as const}:{},...patient.surgeryRequest.removeArtificial273?{removeArtificial273:patient.surgeryRequest.removeArtificial273}:{},...patient.surgeryRequest.harvest405?{harvest405:true as const}:{},...patient.surgeryRequest.cureScaria425?{cureScaria425:true as const}:{}});if(reason)return reason;
-  if(task&&(task.part!==part||task.removeArtificial273!==patient.surgeryRequest.removeArtificial273||task.harvest405!==patient.surgeryRequest.harvest405||task.cureScaria425!==patient.surgeryRequest.cureScaria425))return 'Le membre demandé a changé.';
+  const reason=surgeryRequestReason(patient,part,{version:world.schemaVersion,...task?.consumedMedicine?{allowAnesthetic:true as const}:{},...patient.surgeryRequest.removeArtificial273?{removeArtificial273:patient.surgeryRequest.removeArtificial273}:{},...patient.surgeryRequest.harvest405?{harvest405:true as const}:{},...patient.surgeryRequest.cureScaria425?{cureScaria425:true as const}:{},...patient.surgeryRequest.common458?{common458:patient.surgeryRequest.common458}:{}});if(reason)return reason;
+  if(task&&(task.part!==part||task.removeArtificial273!==patient.surgeryRequest.removeArtificial273||task.harvest405!==patient.surgeryRequest.harvest405||task.cureScaria425!==patient.surgeryRequest.cureScaria425||task.common458!==patient.surgeryRequest.common458))return 'Le membre demandé a changé.';
   if(patient.surgeryRequest.cureScaria425&&doctor.skills.medicine.level<8)return 'Médecine 8 est requise.';
   if(patient.surgeryRequest.removeArtificial273==='painstopper'&&doctor.skills.medicine.level<5)return 'Médecine 5 est requise.';
   if(task?.consumedMedicine&&!medicineAllowed(patient,task.consumedMedicine))return 'Le plafond médical du patient interdit ce médicament.';
@@ -70,7 +72,7 @@ export function surgeryProposal(world:World,doctor:Pawn,patient:Pawn,reach:Reach
   if(patient.surgeryRequest?.implant)return implantSurgeryProposal(world,doctor,patient,reach);
   if(surgeryReason(world,doctor,patient))return;
   const access=bedsideAccess(world,doctor,patient,reach,undefined,false,'interaction');if(!access)return;
-  const task:SurgeryTask={patientId:patient.id,part:patient.surgeryRequest!.part,bedId:patient.need!.kind==='sleep'?patient.need!.bedId!:-1,spot:access.spot,phase:'approach',progress:0,workCore:0,...patient.surgeryRequest!.removeArtificial273?{removeArtificial273:patient.surgeryRequest!.removeArtificial273}:{},...patient.surgeryRequest!.harvest405?{harvest405:true as const}:{},...patient.surgeryRequest!.cureScaria425?{cureScaria425:true as const}:{}};
+  const task:SurgeryTask={patientId:patient.id,part:patient.surgeryRequest!.part,bedId:patient.need!.kind==='sleep'?patient.need!.bedId!:-1,spot:access.spot,phase:'approach',progress:0,workCore:0,...patient.surgeryRequest!.removeArtificial273?{removeArtificial273:patient.surgeryRequest!.removeArtificial273}:{},...patient.surgeryRequest!.harvest405?{harvest405:true as const}:{},...patient.surgeryRequest!.cureScaria425?{cureScaria425:true as const}:{},...patient.surgeryRequest!.common458?{common458:patient.surgeryRequest!.common458}:{}};
   if(task.cureScaria425){const planned=planImplantIngredients(world,doctor,patient,task.spot,reach);if(!planned)return;task.ingredients=planned.ingredients;task.phase='pickup';return {task,path:planned.path};}
   const path=reserveMedicalMedicine(world,doctor,patient,task,reach,1);if(!path)return;
   return {task,path};
@@ -92,16 +94,17 @@ export function applySurgery(world:World,command:SurgeryCommand):CommandResult {
   if(command.type==='surgery-remove-prosthetic'&&!isSchema273OrLater(world.schemaVersion))return fail('Cette partie ne permet pas le retrait de prothèses.');
   const removed=command.type==='surgery-remove-prosthetic'?patient.health?.artificialParts?.find(p=>p.part===command.part&&(!command.implant? p.kind!=='joywire':p.kind===command.implant))?.kind:undefined;
   if(command.type==='surgery-remove-prosthetic'&&!removed)return fail('Aucune prothèse installée à retirer.');
-  const reason=surgeryRequestReason(patient,command.part,{version:world.schemaVersion,...command.type==='surgery-install'?{implant:command.implant}:removed?{removeArtificial273:removed}:command.type==='surgery-harvest'?{harvest405:true as const}:command.type==='surgery-cure-scaria'?{cureScaria425:true as const}:{}});if(reason)return fail(reason);
+  const reason=surgeryRequestReason(patient,command.part,{version:world.schemaVersion,...command.type==='surgery-install'?{implant:command.implant}:removed?{removeArtificial273:removed}:command.type==='surgery-harvest'?{harvest405:true as const}:command.type==='surgery-common'?{common458:command.operation}:command.type==='surgery-cure-scaria'?{cureScaria425:true as const}:{}});if(reason)return fail(reason);
   if(patient.surgeryRequest)return fail('Une opération est déjà demandée ; annulez-la pour changer de membre.');
-  patient.surgeryRequest={part:command.part,requestedAt:world.tick,...command.type==='surgery-install'?{implant:command.implant}:removed?{removeArtificial273:removed}:command.type==='surgery-harvest'?{harvest405:true as const}:command.type==='surgery-cure-scaria'?{cureScaria425:true as const}:{}};patient.planCooldown=0;
+  if(command.type==='surgery-common')patient.health??=createMedicalRecord(world.tick);
+  patient.surgeryRequest={part:command.part,requestedAt:world.tick,...command.type==='surgery-install'?{implant:command.implant}:removed?{removeArtificial273:removed}:command.type==='surgery-harvest'?{harvest405:true as const}:command.type==='surgery-common'?{common458:command.operation}:command.type==='surgery-cure-scaria'?{cureScaria425:true as const}:{}};patient.planCooldown=0;
   for(const doctor of world.pawns)if(workPriority(doctor,'doctor')>0)doctor.planCooldown=0;
   return {ok:true};
 }
 export function reconcileSurgery(world:World):void {
   for(const patient of world.pawns)if(patient.surgeryRequest){
     const administered=world.pawns.some(d=>d.surgery?.patientId===patient.id&&!!d.surgery.consumedMedicine);
-    if(surgeryRequestReason(patient,patient.surgeryRequest.part,{version:world.schemaVersion,...administered?{allowAnesthetic:true as const}:{},...patient.surgeryRequest.implant?{implant:patient.surgeryRequest.implant}:{},...patient.surgeryRequest.removeArtificial273?{removeArtificial273:patient.surgeryRequest.removeArtificial273}:{},...patient.surgeryRequest.harvest405?{harvest405:true as const}:{},...patient.surgeryRequest.cureScaria425?{cureScaria425:true as const}:{}}))delete patient.surgeryRequest;
+    if(surgeryRequestReason(patient,patient.surgeryRequest.part,{version:world.schemaVersion,...administered?{allowAnesthetic:true as const}:{},...patient.surgeryRequest.implant?{implant:patient.surgeryRequest.implant}:{},...patient.surgeryRequest.removeArtificial273?{removeArtificial273:patient.surgeryRequest.removeArtificial273}:{},...patient.surgeryRequest.harvest405?{harvest405:true as const}:{},...patient.surgeryRequest.cureScaria425?{cureScaria425:true as const}:{},...patient.surgeryRequest.common458?{common458:patient.surgeryRequest.common458}:{}}))delete patient.surgeryRequest;
   }
   for(const doctor of world.pawns)if(doctor.surgery){
     const patient=world.pawns.find(p=>p.id===doctor.surgery!.patientId);
@@ -119,7 +122,7 @@ export function processSurgery(world:World,doctor:Pawn,context:NeedContext,docto
   if(surgeryReason(world,doctor,patient,true)||!patient||!task.consumedMedicine&&!(task.cureScaria425?validImplantTaskRelations(world,doctor,patient,task):medicineTaskValid(world,doctor,patient,task))){release(world,doctor);return;}
   if(task.cureScaria425&&task.ingredients?.some(i=>i.stage!=='placed')){if(!gatherImplantIngredient(world,doctor,task,context))release(world,doctor);return;}
   if(task.phase==='pickup'){pickupMedicalMedicine(world,doctor,task,context);return;}
-  if(doctor.moveCooldown>0)return;
+  if(doctor.moveCooldown>0||task.common458&&(doctor.motion?.end??0)>world.tick)return;
   if(doctor.x!==task.spot.x||doctor.z!==task.spot.z){context.move(task.spot,true);return;}
   if(!task.consumedMedicine){
     if((task.cureScaria425?!implantIngredientsReady(world,doctor,patient,task):!task.medicine||task.medicine.quantity!==1)||!canAdministerAnesthetic(patient.health!)){release(world,doctor);return;}
@@ -131,7 +134,16 @@ export function processSurgery(world:World,doctor:Pawn,context:NeedContext,docto
     reconcilePawnHealth(world,patient);
     context.event(`${doctor.name} anesthésie ${patient.name} et commence l’opération.`);
   }
-  const gained=10*medicalSurgerySpeed(doctor,doctorGlow()),finishing=task.progress+gained>=surgeryWorkFor405(task.removeArtificial273,task.cureScaria425);
+  const gained=10*medicalSurgerySpeed(doctor,doctorGlow()),finishing=task.progress+gained>=surgeryWorkFor405(task.removeArtificial273,task.cureScaria425,task.common458);
+  if(task.common458){
+    doctor.state='working';doctor.path=[];task.workCore+=10;task.progress+=gained;
+    if(!finishing)return;
+    learnSkill(doctor.skills.medicine,surgeryBaseXp(task.workCore),doctor);
+    delete patient.surgeryRequest;
+    if(task.common458==='euthanize')commitEuthanasia458(world,doctor,patient,context);
+    else context.event(`${doctor.name} a anesthésié ${patient.name}.`);
+    release(world,doctor);return;
+  }
   const restitution=(task.removeArtificial273||task.harvest405)&&finishing?planArtificialRestitution273(world,patient,task.part,[],!!task.harvest405,task.removeArtificial273==='painstopper'?'painstopper':undefined):[];if(!restitution){reportRestitutionBlocked273(world,patient,context);return;}
   doctor.state='working';doctor.path=[];task.workCore+=10;task.progress+=gained;
   if(!finishing)return;
