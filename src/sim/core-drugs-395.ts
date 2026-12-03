@@ -1,37 +1,37 @@
 /** Core 1.6.4871 drug and recipe facts. Ingestion ticks are Core ticks / 10. */
 export const CORE_DRUGS_395 = {
   'go-juice': {
-    label:'Go-juice', source:'GoJuice', chemical:'go-juice', market:53, grams:100, color:0x86b8ba,
+    label:'Go-juice', source:'GoJuice', chemical:'go-juice', category:'hard', market:53, grams:100, color:0x86b8ba,
     joy:40, ingestTicks:8, seatRadius:0, high:.5, highDecay:.75, rest:.4, tolerance:0,
     addictiveness:.026, addictionGain:.2, overdoseChance:.005, mood:5,
   },
   yayo: {
-    label:'Yayo', source:'Yayo', chemical:'psychite', market:21, grams:50, color:0xe1d9c6,
+    label:'Yayo', source:'Yayo', chemical:'psychite', category:'hard', market:21, grams:50, color:0xe1d9c6,
     joy:80, ingestTicks:15, seatRadius:8, high:.75, highDecay:1.5, rest:.4, tolerance:.04,
     addictiveness:.01, addictionGain:.2, overdoseChance:.01, mood:35,
   },
   flake: {
-    label:'Flake', source:'Flake', chemical:'psychite', market:14, grams:50, color:0xccbd9c,
+    label:'Flake', source:'Flake', chemical:'psychite', category:'hard', market:14, grams:50, color:0xccbd9c,
     joy:70, ingestTicks:65, seatRadius:8, high:.75, highDecay:3, rest:.2, tolerance:.04,
     addictiveness:.05, addictionGain:.3, overdoseChance:.015, mood:35,
   },
   'smokeleaf-joint': {
-    label:'Joint de fumefeuille',source:'SmokeleafJoint',chemical:'smokeleaf',market:11,grams:50,color:0x9f9a70,
+    label:'Joint de fumefeuille',source:'SmokeleafJoint',chemical:'smokeleaf',category:'social',market:11,grams:50,color:0x9f9a70,
     joy:80,ingestTicks:72,seatRadius:0,high:.5,highDecay:1,rest:-.1,tolerance:.03,
     addictiveness:.02,addictionGain:.06,overdoseChance:0,mood:13,
   },
   'psychite-tea': {
-    label:'Thé de psychite',source:'PsychiteTea',chemical:'psychite',market:10,grams:50,color:0xb88f78,
+    label:'Thé de psychite',source:'PsychiteTea',chemical:'psychite',category:'social',market:10,grams:50,color:0xb88f78,
     joy:40,ingestTicks:21,seatRadius:0,high:.75,highDecay:3,rest:.1,tolerance:.03,
     addictiveness:.02,addictionGain:.15,overdoseChance:0,mood:12,
   },
   luciferium: {
-    label:'Luciférium',source:'Luciferium',chemical:'luciferium',market:70,grams:10,color:0xa75852,
+    label:'Luciférium',source:'Luciferium',chemical:'luciferium',category:'medical',market:70,grams:10,color:0xa75852,
     joy:0,ingestTicks:10,seatRadius:0,high:1,highDecay:0,rest:0,tolerance:0,
     addictiveness:1,addictionGain:.1,overdoseChance:0,mood:0,
   },
   'wake-up': {
-    label:'Wake-up',source:'WakeUp',chemical:'wake-up',market:35,grams:5,color:0xe0bb77,
+    label:'Wake-up',source:'WakeUp',chemical:'wake-up',category:'hard',market:35,grams:5,color:0xe0bb77,
     joy:40,ingestTicks:10,seatRadius:0,high:.75,highDecay:1.5,rest:1,tolerance:0,
     addictiveness:.02,addictionGain:.2,overdoseChance:.005,mood:0,
   },

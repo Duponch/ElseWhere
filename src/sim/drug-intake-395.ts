@@ -6,6 +6,7 @@ import {effectiveCore297} from './core-phase-297.ts';
 import {calendarTick} from './calendar.ts';
 import {isColonist} from './affiliation.ts';
 import {ingestCoreDrug395} from './drug-clinical-395.ts';
+import {notifyDrugDesire392} from './chemical-desire-392.ts';
 import {createMedicalRecord,reconcileMedicalDeath} from './injury-state.ts';
 import {healthRandom,reconcilePawnHealth,updatePawnHealth} from './health.ts';
 import {pawnBody} from './health-rules.ts';
@@ -49,6 +50,7 @@ export function finishCoreDrug395(world:World,pawn:Pawn,item:CoreDrug395):void {
   const record=pawn.health??=createMedicalRecord(world.tick);
   if(record.death)return;
   const rest=ingestCoreDrug395(record,item,effectiveCore297(world),alcoholBodySize265(pawn),()=>healthRandom(world));
+  notifyDrugDesire392(pawn,world.schemaVersion,CORE_DRUGS_395[item].category);
   pawn.rest=Math.max(0,Math.min(100,pawn.rest+rest*100));
   gainRecreation(pawn.recreation,'chemical',CORE_DRUGS_395[item].joy);
   reconcileMedicalDeath(record);

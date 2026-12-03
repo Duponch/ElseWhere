@@ -43,9 +43,14 @@ export function advanceChemicalDesire392(pawn:Pawn,body:BodyAssessment|undefined
   store(pawn,Math.max(0,f(level-fall)));
 }
 
-/** Beer and ambrosia are social drugs. Penoxycyline is medical. */
+/** Need_Chemical_Any.Notify_IngestedDrug: Medical does not satisfy this need. */
+export function notifyDrugDesire392(pawn:Pawn,version:number,category:'social'|'hard'|'medical'):void {
+  if(category!=='medical'&&version>=392&&chemicalDesireApplies392(pawn)&&chemicalDesireDegree392(pawn))store(pawn,Math.min(1,f(chemicalDesireLevel392(pawn)+f(category==='hard'?.3:.2))));
+}
+
+/** Beer and ambrosia retain the same notification on the map and in caravans. */
 export function notifySocialDrugDesire392(pawn:Pawn,version:number):void {
-  if(version>=392&&chemicalDesireApplies392(pawn)&&chemicalDesireDegree392(pawn))store(pawn,Math.min(1,f(chemicalDesireLevel392(pawn)+f(.2))));
+  notifyDrugDesire392(pawn,version,'social');
 }
 
 const labels=['Privation de drogues','Forte envie de drogues','Envie de drogues','Apaisement chimique','Satisfaction chimique'];
