@@ -10,16 +10,21 @@ import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {ResidentPresentationAssembler} from '../src/bridge/resident-presentation-assembler.ts';
 import {stepWorld} from '../src/sim/engine.ts';
 import {SCHEMA_VERSION,type Structure,type World} from '../src/sim/types.ts';
+import {archivedTestRunPath} from './test-output.ts';
+import {numberOnlyWorld} from './scenarios/old-schema';
 
-test('276 adds hull kinds,275 components continue, and future278 remains closed',()=>{
+const futureSchema=SCHEMA_VERSION+1;
+
+test('276 adds hull kinds,275 components continue, and unknown future versions remain closed',()=>{
  expect(isSchema275OrLater(275)).toBe(true);expect(isSchema275OrLater(276)).toBe(true);
  expect(isSchema276OrLater(276)).toBe(true);
- for(const version of [275,278,276.5,'276',NaN])expect(isSchema276OrLater(version)).toBe(false);
+ for(const version of [278,SCHEMA_VERSION])expect(isSchema276OrLater(version)).toBe(true);
+ for(const version of [275,futureSchema,276.5,'276',NaN])expect(isSchema276OrLater(version)).toBe(false);
  const header={width:32,height:32,nextId:20};
  for(const kind of ['ship-beam','ship-engine'] as const)for(const orientation of [0,1,2,3] as const){
   const part={id:10,kind,x:16,z:16,orientation,footprint:'standard',material:'steel',power:{on:false,parentId:null}};
   expect(validShipHullBuilding276(part,276,header)).toBe(true);
-  for(const version of [275,278])expect(validShipHullBuilding276(part,version,header)).toBe(false);
+  for(const version of [275,futureSchema])expect(validShipHullBuilding276(part,version,header)).toBe(false);
   expect(validShipHullField276({kind},276,'job')).toBe(true);expect(validShipHullField276(part,276,'packed')).toBe(false);
   for(const mutate of [
    {...part,damage:400},{...part,damage:0},{...part,x:0,z:0},{...part,quality:undefined},
@@ -39,7 +44,7 @@ test('275 historical fences cover actual namespaces and sparse public upserts, w
   {stockpiles:[{items:{'ship-beam':false}}]}, {stockpiles:[{allowed:['ship-engine']}]},
   {world:{schemaVersion:275},structures:{removed:[],upserted:[{kind:'ship-beam'}]}},
  ];
- for(const raw of entries){expect(validShipPartHistoricalTransport276(raw,275)).toBe(false);expect(validShipPartHistoricalTransport276(raw,276)).toBe(true);expect(validShipPartHistoricalTransport276(raw,278)).toBe(false);}
+ for(const raw of entries){expect(validShipPartHistoricalTransport276(raw,275)).toBe(false);expect(validShipPartHistoricalTransport276(raw,276)).toBe(true);expect(validShipPartHistoricalTransport276(raw,futureSchema)).toBe(false);}
  let reads=0;const ordinary={structures:[{kind:'wall'}],research:{shipBasics:{points:0}}};
  Object.defineProperty(ordinary,'resources',{enumerable:true,get(){reads++;throw Error('No terrain walk');}});
  expect(validShipPartHistoricalTransport276(ordinary,275)).toBe(true);
@@ -50,19 +55,19 @@ test('275 historical fences cover actual namespaces and sparse public upserts, w
  expect(validShipHullBuilding276(part,276,{width:32,height:32,nextId:20})).toBe(false);expect(reads).toBe(0);
 });
 
-const SOURCE_275='tmp/ship-reactor-v451/native-ui/2026-10-21T21-55-10-451Z/played-startup.json';
+const SOURCE_275=archivedTestRunPath('tmp/ship-reactor-v451/native-ui/2026-10-21T21-55-10-451Z/played-startup.json');
 const SHA_275='43db8af22cfc5f4db9d880601d7fda91ebc6721c6d90a13e51a80b9dbfd764d0';
 function acquired(){
  const text=readFileSync(SOURCE_275,'utf8');expect(createHash('sha256').update(text).digest('hex')).toBe(SHA_275);
  const before=JSON.parse(text) as World;expect(before.schemaVersion).toBe(275);
- // The old expected migration target276 now continues to277 by number alone;
- // the acquired275 source and every strict275/276 content fence stay literal.
+ // Leave the actual 275 input in the historical reader. A second read from
+ // 276 lets all the later unrelated migrations act on both paths equally.
  const w=deserializeWorld(text);expect(w.schemaVersion).toBe(SCHEMA_VERSION);expect(validateWorld(w)).toEqual([]);
  return {w,before,text};
 }
 
 test.skipIf(!existsSync(SOURCE_275))('the acquired native V451 activation migrates by number alone, preserving reactor and pressure through a real step and both public readers',()=>{
- const {w,before,text}=acquired();expect(JSON.parse(serializeWorld(w))).toEqual({...before,schemaVersion:SCHEMA_VERSION});
+ const {w,before,text}=acquired();expect(serializeWorld(w)).toBe(serializeWorld(numberOnlyWorld(JSON.parse(text))));
  expect(validShipReactorWorld275(w)).toBe(true);expect(validateShipReactorThreats275(w)).toEqual([]);
  expect(validShipReactorContinuation275(before,w)).toBe(true);expect(validShipReactorThreatContinuation275(before,w)).toBe(true);
  const encoder=new SnapshotEncoder({structureDelta:true}),decoder=new SnapshotDecoder(),resident=new ResidentPresentationAssembler();
@@ -108,5 +113,5 @@ test.skipIf(!existsSync(SOURCE_275))('276 admits declared existing hull parts on
  const packed=JSON.parse(text) as World;packed.structures=packed.structures.filter(s=>s.id!==beam.id);packed.packed.push({building:beam,owner:{type:'ground',x:6,z:15}});
  expect(()=>deserializeWorld(JSON.stringify(packed))).toThrow();
  const collision=JSON.parse(text) as World;collision.structures.find(s=>s.id===beam.id)!.id=collision.pawns[0]!.id;expect(()=>deserializeWorld(JSON.stringify(collision))).toThrow();
- const future=JSON.parse(text);future.schemaVersion=278;expect(()=>deserializeWorld(JSON.stringify(future))).toThrow();expect(validShipReactorContinuation275(w,future)).toBe(false);expect(validShipReactorThreatContinuation275(w,future)).toBe(false);
+ const future=JSON.parse(text);future.schemaVersion=futureSchema;expect(()=>deserializeWorld(JSON.stringify(future))).toThrow();expect(validShipReactorContinuation275(w,future)).toBe(false);expect(validShipReactorThreatContinuation275(w,future)).toBe(false);
 },120000);
