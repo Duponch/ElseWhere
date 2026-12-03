@@ -100,6 +100,7 @@ import {importRwsHiveOwners} from './convert-hive-owners.ts';
 import {initializeFirefoamPopper290} from '../../sim/firefoam-290.ts';
 import {newWindTurbineState,adoptWind} from '../../sim/wind.ts';
 import {structureMaxHp} from '../../sim/thing-damage-rules.ts';
+import {expandedFurnitureMetal474} from '../../sim/furniture-stats.ts';
 import {validConstructionMaterial,constructionMaterials,type ConstructionMaterial} from '../../sim/construction-materials.ts';
 import {createWildPlantResource256} from '../../sim/wild-plant-acquisition-v256.ts';
 import {createPlantLife} from '../../sim/plant-life.ts';
@@ -440,7 +441,11 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
  // Material from stuff, validated by Elsewhere's own rules.
  const allowed=constructionMaterials(kind);
  if(allowed.length){
-  const stuff=t.stuff?lookup(STUFF_MAP,t.stuff):undefined,raw=(kind==='animal-sleeping-box'||kind==='ornate-door'||kind==='barricade'||kind==='animal-flap'||kind==='foam-turret'||isBookcaseKind383(kind))&&t.stuff?lookup(ITEM_MAP,t.stuff):undefined,wanted=raw&&!isDropped(raw)&&validConstructionMaterial(kind,raw.to,w.schemaVersion)?raw.to as ConstructionMaterial:stuff&&!isDropped(stuff)?stuff.to.construction:undefined;
+  const stuff=t.stuff?lookup(STUFF_MAP,t.stuff):undefined;
+  const mapped=stuff&&!isDropped(stuff)?stuff.to:undefined;
+  const raw=(kind==='animal-sleeping-box'||kind==='ornate-door'||kind==='barricade'||kind==='animal-flap'||kind==='foam-turret'||isBookcaseKind383(kind))&&t.stuff?lookup(ITEM_MAP,t.stuff):undefined;
+  const metal=mapped?.metal;
+  const wanted=expandedFurnitureMetal474(kind,metal)?metal:raw&&!isDropped(raw)&&validConstructionMaterial(kind,raw.to,w.schemaVersion)?raw.to as ConstructionMaterial:mapped?.construction;
   let material:ConstructionMaterial|undefined=wanted&&validConstructionMaterial(kind,wanted,w.schemaVersion)?wanted:undefined;
   if(!material){material=allowed.find(m=>validConstructionMaterial(kind,m,w.schemaVersion));if(t.stuff&&material)ctx.notes.def('buildings',`${t.def} (${t.stuff})`,'adapted',`${kind} en ${material}`,'Matière non admise pour ce bâtiment dans Elsewhere : matière par défaut.');}
   if(material)s.material=material;

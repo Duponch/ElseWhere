@@ -11,7 +11,7 @@ export const HABITAT_FURNITURE_KINDS=['animal-sleeping-box','animal-bed','shelf'
 export type HabitatFurnitureKind=typeof HABITAT_FURNITURE_KINDS[number];
 export type FurnitureQuality=WeaponQuality;
 export const FURNITURE_QUALITIES=WEAPON_QUALITIES;
-export type FurnitureMaterial='jade'|'wood'|'steel'|'granite-blocks'|'limestone-blocks'|'marble-blocks'|'sandstone-blocks'|'slate-blocks'|BedrollTextile256;
+export type FurnitureMaterial='jade'|'wood'|'steel'|'silver'|'gold'|'plasteel'|'uranium'|'granite-blocks'|'limestone-blocks'|'marble-blocks'|'sandstone-blocks'|'slate-blocks'|BedrollTextile256;
 export type FurnitureStuffCategory='woody'|'metallic'|'stony'|'fabric'|'leathery';
 
 export interface FurnitureDefinition {
@@ -84,6 +84,10 @@ export const FURNITURE_MATERIALS:Readonly<Record<FurnitureMaterial,FurnitureMate
   jade:material({category:'stony',workFactor:5,workOffset:0,hitPointsFactor:.5,flammabilityFactor:0,beautyFactor:2.5,beautyOffset:10,restFactor:1}),
   wood:material({category:'woody',workFactor:.7,workOffset:0,hitPointsFactor:.65,flammabilityFactor:1,beautyFactor:1,beautyOffset:0,restFactor:1}),
   steel:material({category:'metallic',workFactor:1,workOffset:0,hitPointsFactor:1,flammabilityFactor:.4,beautyFactor:1,beautyOffset:0,restFactor:1}),
+  silver:material({category:'metallic',workFactor:1,workOffset:0,hitPointsFactor:.7,flammabilityFactor:.4,beautyFactor:2,beautyOffset:6,restFactor:1}),
+  gold:material({category:'metallic',workFactor:.9,workOffset:0,hitPointsFactor:.6,flammabilityFactor:.4,beautyFactor:4,beautyOffset:20,restFactor:1}),
+  plasteel:material({category:'metallic',workFactor:2.2,workOffset:0,hitPointsFactor:2.8,flammabilityFactor:0,beautyFactor:1,beautyOffset:0,restFactor:1}),
+  uranium:material({category:'metallic',workFactor:1.9,workOffset:0,hitPointsFactor:2.5,flammabilityFactor:0,beautyFactor:.5,beautyOffset:0,restFactor:1}),
   'granite-blocks':material({category:'stony',workFactor:6,workOffset:140,hitPointsFactor:1.7,flammabilityFactor:0,beautyFactor:1,beautyOffset:0,restFactor:.9}),
   'limestone-blocks':material({category:'stony',workFactor:6,workOffset:140,hitPointsFactor:1.55,flammabilityFactor:0,beautyFactor:1,beautyOffset:0,restFactor:.9}),
   'marble-blocks':material({category:'stony',workFactor:5.5,workOffset:140,hitPointsFactor:1.2,flammabilityFactor:0,beautyFactor:1,beautyOffset:1,restFactor:.9}),
@@ -119,7 +123,7 @@ export const SCULPTURE_MATERIALS:Readonly<Record<SculptureMaterial,Readonly<{mak
   'slate-blocks':Object.freeze({makeFactor:1.3,beautyFactor:1.1,beautyOffset:0}),
 });
 export const isSculptureKind=(value:unknown):value is SculptureKind=>typeof value==='string'&&Object.hasOwn(SCULPTURE_DEFINITIONS,value);
-export const isSculptureMaterial=(value:unknown):value is SculptureMaterial=>isFurnitureMaterial(value)&&['woody','metallic','stony'].includes(FURNITURE_MATERIALS[value].category);
+export const isSculptureMaterial=(value:unknown):value is SculptureMaterial=>typeof value==='string'&&Object.hasOwn(SCULPTURE_MATERIALS,value);
 export function sculptureWorkToMakeCore(kind:SculptureKind,materialName:SculptureMaterial):number {
   return SCULPTURE_DEFINITIONS[kind].coreWorkToMake*SCULPTURE_MATERIALS[materialName].makeFactor;
 }
@@ -138,6 +142,13 @@ export function sculptureBeauty(value:FurnitureLike,version:number=SCHEMA_VERSIO
   return 5*(fraction===.5?lower+(lower%2):Math.round(units));
 }
 
+/** Core MaxHitPoints uses f32 before midpoint-even finalization, with a
+ * five-point quantum above 200. Only the newly admitted metal records use it. */
+export function furnitureMetalMaxHp474(base:number,metal:typeof FURNITURE_METALS_474[number]):number {
+  const even=(value:number)=>{const lower=Math.floor(value);return value-lower===.5?lower+lower%2:Math.round(value);};
+  const hp=Math.fround(Math.fround(base)*Math.fround(FURNITURE_MATERIALS[metal].hitPointsFactor));
+  return hp>200?even(Math.fround(hp/5))*5:even(hp);
+}
 export interface FurnitureLike {kind:string;material?:string;quality?:string;ancientBed409?:true}
 export interface FurnitureCell {x:number;z:number}
 export interface FurnitureStructureLike extends FurnitureLike,FurnitureCell {id?:number;orientation?:0|1|2|3;footprint?:string;cells?:readonly FurnitureCell[]}
@@ -153,6 +164,12 @@ export const isFurnitureMaterial=(value:unknown):value is FurnitureMaterial=>typ
  * is not silently accepted by serialization, but pure stat reads stay neutral. */
 export const furnitureQuality=(value:unknown):FurnitureQuality=>isFurnitureQuality(value)?value:'normal';
 
+export const FURNITURE_METALS_474=Object.freeze(['silver','gold','plasteel','uranium'] as const);
+export const isFurnitureMetal474=(value:unknown):value is typeof FURNITURE_METALS_474[number]=>typeof value==='string'&&(FURNITURE_METALS_474 as readonly string[]).includes(value);
+/** Additional native Stuff for the existing habitat family. Soft furniture
+ * keeps its Fabric/Leathery recipe and already delivered families keep theirs. */
+export const expandedFurnitureMetal474=(kind:unknown,materialName:unknown):boolean=>
+  isFurnitureMetal474(materialName)&&isHabitatFurnitureKind(kind)&&kind!=='animal-sleeping-box'&&kind!=='bookcase'&&kind!=='small-bookcase'&&materialAllowed(kind,materialName);
 export function materialAllowed(kind:HabitatFurnitureKind,value:unknown):value is FurnitureMaterial {
   if(!isFurnitureMaterial(value))return false;
   return FURNITURE_DEFINITIONS[kind].categories.includes(FURNITURE_MATERIALS[value].category);
@@ -161,7 +178,8 @@ export function furnitureWorkToBuildCore(kind:HabitatFurnitureKind,materialName:
   const d=FURNITURE_DEFINITIONS[kind],m=FURNITURE_MATERIALS[materialName];return d.coreWork*m.workFactor+m.workOffset;
 }
 export function furnitureMaxHitPoints(kind:HabitatFurnitureKind,materialName:FurnitureMaterial):number {
-  return FURNITURE_DEFINITIONS[kind].maxHitPoints*FURNITURE_MATERIALS[materialName].hitPointsFactor;
+  const base=FURNITURE_DEFINITIONS[kind].maxHitPoints;
+  return isFurnitureMetal474(materialName)?furnitureMetalMaxHp474(base,materialName):base*FURNITURE_MATERIALS[materialName].hitPointsFactor;
 }
 /** Schema 311: Core Beauty finalisation. The stuff factor applies to a positive
  * base only, the stuff offset is added, the quality factor applies to a
