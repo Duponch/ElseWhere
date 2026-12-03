@@ -87,6 +87,9 @@ test('missing predecessor and incomplete checkpoint are refused; valid adjacent 
 test('a late Worker failure after staging crop changes keeps all crop captures retryable',()=>{
  const world=field(),encoder=new SnapshotEncoder({structureDelta:true}),producer=new WorkerNaturalAppearance();producer.capture(world,encoder.encode(world,0,1));
  world.resources[0]!.growth=.13;const packet=encoder.encode(world,0,1),last=world.resources.at(-1)!,id=last.id;last.id=0;
- expect(()=>producer.capture(world,packet)).toThrow('Invalid natural visual resource ID');last.id=id;
+ expect(()=>producer.capture(world,packet)).toThrow('Invalid natural visual resource ID');
+ last.id=world.resources[0]!.id;
+ expect(()=>producer.capture(world,packet)).toThrow('Duplicate natural visual resource ID');
+ last.id=id;
  expect(cropRows(producer.capture(world,packet).crops).map(row=>row.id)).toEqual([world.resources[0]!.id]);
 });
