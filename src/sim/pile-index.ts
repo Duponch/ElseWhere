@@ -60,6 +60,8 @@ export interface PileIndex {
   readonly groundMaterialFloors:readonly MaterialPile[];
   /** Every ground pile of slag (item 'slag-steel-chunk', any position), in array order. */
   readonly groundSlag:readonly MaterialPile[];
+  /** Ground food and corpses, including a public off-map entry, in source order. */
+  readonly groundFood:readonly MaterialPile[];
   /** Sum of worn apparel move offsets per integer wearer id, added in array order from 0. */
   readonly wornOffsets:ReadonlyMap<number,number>;
   /** Wearers with an apparel pile whose item has no apparel definition: readers scan (and throw as before). */
@@ -81,7 +83,7 @@ export interface PileIndex {
 interface Entry extends PileIndex {
   owner?:object;
   generation:number;epoch:number;length:number;first:MaterialPile|undefined;last:MaterialPile|undefined;groundOutside:number;
-  readonly groundAt:Map<number,MaterialPile[]>;readonly groundChunks:MaterialPile[];readonly groundMaterialFloors:MaterialPile[];readonly groundSlag:MaterialPile[];
+  readonly groundAt:Map<number,MaterialPile[]>;readonly groundChunks:MaterialPile[];readonly groundMaterialFloors:MaterialPile[];readonly groundSlag:MaterialPile[];readonly groundFood:MaterialPile[];
   readonly wornOffsets:Map<number,number>;readonly undefinedWorn:Set<number>;readonly worn:Map<number,MaterialPile[]>;readonly equipment:Map<number,MaterialPile>;
   delivered?:Map<number,MaterialPile[]>;carried?:Map<number,MaterialPile[]>;
   shieldBelts396?:Map<number,MaterialPile>;
@@ -121,7 +123,7 @@ function unchanged(piles:readonly MaterialPile[],seen:readonly unknown[],count:n
 }
 /** Adds piles[from..] to `e`, in array order: the same result as building with them. */
 function add(e:Entry,piles:readonly MaterialPile[],from:number):void {
-  const {width,height,version,groundAt,groundFacts,groundChunks,groundMaterialFloors,groundSlag,wornOffsets,undefinedWorn,worn,equipment,beerPiles,ambrosiaPiles,joyFoodPiles394,seen}=e;
+  const {width,height,version,groundAt,groundFacts,groundChunks,groundMaterialFloors,groundSlag,groundFood,wornOffsets,undefinedWorn,worn,equipment,beerPiles,ambrosiaPiles,joyFoodPiles394,seen}=e;
   const joyFoodAvailable=version>=394;
   for(let n=piles.length,k=from;k<n;k++){
     const p=piles[k]!,owner=p.owner;seen.push(p,owner,p.kind,p.item);
@@ -132,6 +134,7 @@ function add(e:Entry,piles:readonly MaterialPile[],from:number):void {
       if(chunk)groundChunks.push(p);
       if(floor)groundMaterialFloors.push(p);
       if(p.item==='slag-steel-chunk')groundSlag.push(p);
+      if(p.kind==='food'||p.kind==='corpse')groundFood.push(p);
       if(inMap(owner.x,owner.z,width,height)){
         const i=owner.z*width+owner.x,list=groundAt.get(i);if(list)list.push(p);else groundAt.set(i,[p]);
         const flags=groundFacts[i]!|(chunk?PILE_CHUNK:0)|(floor?PILE_MATERIAL_FLOOR:0);
@@ -160,7 +163,7 @@ function add(e:Entry,piles:readonly MaterialPile[],from:number):void {
 }
 function build(world:World):Entry {
   const piles=world.piles,width=world.width,height=world.height;
-  const e:Entry={width,height,version:world.schemaVersion,groundAt:new Map(),groundFacts:new Uint8Array(width*height),groundChunks:[],groundMaterialFloors:[],groundSlag:[],
+  const e:Entry={width,height,version:world.schemaVersion,groundAt:new Map(),groundFacts:new Uint8Array(width*height),groundChunks:[],groundMaterialFloors:[],groundSlag:[],groundFood:[],
     wornOffsets:new Map(),undefinedWorn:new Set(),worn:new Map(),equipment:new Map(),beerPiles:[],ambrosiaPiles:[],joyFoodPiles394:[],seen:[],
     generation,owner:terrainJournalReadOwner(),epoch,length:piles.length,first:piles[0],last:piles[piles.length-1],groundOutside:0};
   groundMasks379.set(e,0);add(e,piles,0);
@@ -216,6 +219,14 @@ export function indexedCarriedPiles(world:World,pawnId:number):readonly Material
   if(verifyPileIndex){
     const scanned=world.piles.filter(p=>p.owner.type==='pawn'&&p.owner.pawnId===pawnId);
     if(rows.length!==scanned.length||rows.some((p,i)=>p!==scanned[i]))pileIndexMismatch('carried piles');
+  }
+  return rows;
+}
+export function indexedGroundFood(world:World):readonly MaterialPile[]|undefined {
+  const rows=pileIndex(world)?.groundFood;
+  if(rows&&verifyPileIndex){
+    const scanned=world.piles.filter(p=>p.owner.type==='ground'&&(p.kind==='food'||p.kind==='corpse'));
+    if(rows.length!==scanned.length||rows.some((p,i)=>p!==scanned[i]))pileIndexMismatch('ground food');
   }
   return rows;
 }

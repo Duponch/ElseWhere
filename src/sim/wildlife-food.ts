@@ -6,6 +6,7 @@ import {animalPlantDiet256,animalItemDiet256,legacyAnimalFungus256} from './anim
 import {isAnimalSpecies256} from './animal-core-v256.ts';
 import type { Cell,Resource,World } from './types.ts';
 import {splicePileEntries,pileById} from './pile-identity-directory.ts';
+import {indexedGroundFood} from './pile-index.ts';
 import { ingestFoodRisk } from './food-hygiene.ts';
 import type { WildAnimal } from './wildlife-state.ts';
 import { createPlantGrowthReader,harvestable,isPlant,plantGrowth } from './plants.ts';
@@ -79,7 +80,7 @@ function grazeablePlant(r:Resource,growth:number,world:World):boolean {
  * Every structural plant change replaces world.resources (identity check);
  * the only in-place change during wildlife decisions is a partial graze,
  * which each reader re-validates through growth/growthTick. */
-interface GrazingCandidate {readonly r:Resource;readonly growth:number;readonly sourceGrowth:number|undefined;readonly sourceTick:number|undefined;readonly tree:boolean}
+interface GrazingCandidate {readonly r:Resource;readonly sourceGrowth:number|undefined;readonly sourceTick:number|undefined;readonly tree:boolean}
 const grazingCaches=new WeakMap<World,{resources:readonly Resource[];tick:number;snow:unknown;candidates:GrazingCandidate[]}>();
 function grazingCandidates(world:World):readonly GrazingCandidate[] {
   const cached=grazingCaches.get(world);
@@ -89,7 +90,7 @@ function grazingCandidates(world:World):readonly GrazingCandidate[] {
   const candidates:GrazingCandidate[]=[],readGrowth=createPlantGrowthReader(world);
   for(const r of world.resources)if((r.kind!=='haygrass'||world.schemaVersion>=227)&&isPlant(r)&&!plantLeafless(world,r)){
     const growth=readGrowth(r);
-    if(grazeablePlant(r,growth,world))candidates.push({r,growth,sourceGrowth:r.growth,sourceTick:r.growthTick,tree:r.kind==='tree'});
+    if(grazeablePlant(r,growth,world))candidates.push({r,sourceGrowth:r.growth,sourceTick:r.growthTick,tree:r.kind==='tree'});
   }
   grazingCaches.set(world,{resources:world.resources,tick:world.tick,snow:world.snow,candidates});
   return candidates;
@@ -99,21 +100,22 @@ export function animalFoods(world:World,a:WildAnimal,readArea:(a:WildAnimal)=>An
   const capacity=animalNutritionMax(a);
   const nutritionWanted=world.schemaVersion>=446?Math.fround(Math.fround(capacity)-Math.fround(a.food)):undefined;
   const pen=grazingPen(world,a),policy=readArea(a),inside=(c:Cell)=>!policy||policy.has(c.z*world.width+c.x);
+  const plantDiet=animalPlantDiet256(a),treeDiet=animalPlantDiet256(a,true);
   // A food search can inspect thousands of plants. Collect competing claims
   // once for this decision instead of walking every animal and job per plant.
-  const claimedPlants=new Set<number>();
-  for(const other of world.wildlife?.animals??[])if(other.id!==a.id&&other.meal?.kind==='plant')claimedPlants.add(other.meal.id);
-  const reservedPlantCells=new Set<number>();
-  for(const job of world.jobs){if(job.reservedBy!==null&&(job.kind==='harvest'||job.kind==='cut'||job.kind==='sow'))reservedPlantCells.add(job.z*world.width+job.x);if(job.harvestQueue429)addHarvestJobQueueCells429(world,job,reservedPlantCells);}
-  if((animalPlantDiet256(a)||animalPlantDiet256(a,true))??!animalSpecies(a.species).predator)for(const entry of grazingCandidates(world)){
-    const r=entry.r;
-    // A partial graze earlier in this tick rewrites growth in place: re-read it.
-    let growth=entry.growth;
-    if(r.growth!==entry.sourceGrowth||r.growthTick!==entry.sourceTick){growth=plantGrowth(world,r);if(!grazeablePlant(r,growth,world))continue;}
-    if(inside(r)&&(!pen||pen.has(r.z*world.width+r.x))&&(animalPlantDiet256(a,entry.tree)??true)&&!claimedPlants.has(r.id)&&!reservedPlantCells.has(r.z*world.width+r.x))result.push({id:r.id,kind:'plant',x:r.x,z:r.z,quantity:1});
+  if((plantDiet||treeDiet)??!animalSpecies(a.species).predator){
+    const claimedPlants=new Set<number>();
+    for(const other of world.wildlife?.animals??[])if(other.id!==a.id&&other.meal?.kind==='plant')claimedPlants.add(other.meal.id);
+    const reservedPlantCells=reservedPlantWorkCells(world);
+    for(const entry of grazingCandidates(world)){
+      const r=entry.r;
+      // A partial graze earlier in this tick rewrites growth in place: re-read it.
+      if((r.growth!==entry.sourceGrowth||r.growthTick!==entry.sourceTick)&&!grazeablePlant(r,plantGrowth(world,r),world))continue;
+      if(inside(r)&&(!pen||pen.has(r.z*world.width+r.x))&&((entry.tree?treeDiet:plantDiet)??true)&&!claimedPlants.has(r.id)&&!reservedPlantCells.has(r.z*world.width+r.x))result.push({id:r.id,kind:'plant',x:r.x,z:r.z,quantity:1});
+    }
   }
   let reservations:ReadonlyMap<number,number>|undefined;
-  for(const p of world.piles)if(animalPileFood(world,a,p)&&p.owner.type==='ground'&&inside(p.owner)&&(!pen||pen.has(p.owner.z*world.width+p.owner.x))) {
+  for(const p of indexedGroundFood(world)??world.piles)if(p.owner.type==='ground'&&(p.kind==='food'||p.kind==='corpse')&&animalPileFood(world,a,p)&&inside(p.owner)&&(!pen||pen.has(p.owner.z*world.width+p.owner.x))) {
     // No reservation scan is needed when this decision sees only plants.
     reservations??=reservedSourcesByPile(world,a.id);
     const available=p.quantity-(reservations.get(p.id)??0),nutrition=ITEM_DEFINITIONS[p.item].nutrition/100;
