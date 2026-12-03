@@ -16,6 +16,7 @@ import { search } from '../src/sim/work-planner.ts';
 import { TICKS_PER_DAY,type Orientation,type World } from '../src/sim/types.ts';
 import { prepareTelevisionWorld } from './scenarios/television-v208.ts';
 import { fixtureBuilding } from './scenarios/deconstruction.ts';
+import { coreNeedPulseAt } from './scenarios/needs-cadence.ts';
 
 // Engineering fixtures precede player commands. Every viewing transition below
 // uses ordinary simulation travel; no actor, joy, fuel or seat is moved in flight.
@@ -78,10 +79,16 @@ test('two viewers travel to distinct reserved seats, gain only at contact, then 
   until(w,()=>active(w).length===2&&active(w).every(p=>p.moveCooldown===0));
   while(resumed.tick<w.tick)stepWorld(resumed);
   expect(serializeWorld(resumed)).toBe(serializeWorld(w));expect(validateWorld(w)).toEqual([]);
-  const p=active(w)[0]!,level=p.recreation.level,tolerance=p.recreation.tolerance.television,skills=structuredClone(p.skills);
+  const p=active(w)[0]!,skills=structuredClone(p.skills);
   const fall=(colonyExpectation(w,p)?.joyToleranceDropPerDay??.18)*100/TICKS_PER_DAY;
-  stepWorld(w);stepWorld(resumed);
-  expect(p.recreation.level-level).toBeCloseTo(RECREATION_GAIN*1.2*(1-Math.max(0,tolerance-fall)/100),10);
+  for(let n=0;n<15;n++){
+    const level=p.recreation.level,tolerance=p.recreation.tolerance.television;
+    stepWorld(w);stepWorld(resumed);
+    const afterFall=Math.max(0,tolerance-(coreNeedPulseAt(p.id,w.tick)?fall*15:0));
+    const gain=RECREATION_GAIN*1.2*(1-afterFall/100);
+    expect(p.recreation.level-level).toBeCloseTo(gain,10);
+    expect(p.recreation.tolerance.television).toBeCloseTo(afterFall+gain*.65,10);
+  }
   expect(p.skills).toEqual(skills);expect(p.comfort).toBeGreaterThan(0);
   expect(serializeWorld(resumed)).toBe(serializeWorld(w));
 });
