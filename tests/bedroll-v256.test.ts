@@ -26,7 +26,7 @@ function until(w:World,done:()=>boolean,limit=1600){for(let n=0;n<limit&&!done()
 
 test('all soft materials have paid 40-unit recipes and their distinct HP/fire factors; old furniture admission stays literal',()=>{
  expect(FURNITURE_TRAVEL.bedroll).toEqual({delay:1.4,stand:true,repeat:true});
- const additions:Partial<Record<Structure['material'] & string,number>>={devilstrand:358,synthread:383,hyperweave:383,thrumbofur:383,patchleather:403,humanleather:422};
+ const additions:Partial<Record<Structure['material'] & string,number>>={devilstrand:358,synthread:383,hyperweave:383,thrumbofur:383,patchleather:403,humanleather:422,'sheep-wool':454};
  expect(BEDROLL_MATERIALS_256.filter(material=>!Object.hasOwn(additions,material))).toHaveLength(22);
  expect(BEDROLL_MATERIALS_256).toEqual(expect.arrayContaining(Object.keys(additions)));
  expect(constructionMaterials('bedroll')).toEqual(BEDROLL_MATERIALS_256);
