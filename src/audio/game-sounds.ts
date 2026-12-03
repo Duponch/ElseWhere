@@ -38,6 +38,7 @@ export const ANIMAL_EAT_CLASSES: readonly AnimalEatClass[] = ['herbivore', 'bird
 /** Core voice of each species' adult stage; null: Core plays none (foxes, the
  * adult big birds). Cougar, lynx and panther have no idle call in Core. */
 const VOICE: Readonly<Record<AnimalSpeciesId, AnimalVoiceFamily | null>> = {
+  cow:'bovine',sheep:'cervid',
   alphabeaver:'rodent',
   goat: 'cervid', pig: 'boar', thrumbo: 'pachyderm',
   hare: 'rodent', 'snow-hare': 'rodent', deer: 'cervid', muffalo: 'bovine', gazelle: 'cervid', dromedary: 'equine',
@@ -52,6 +53,7 @@ const VOICE: Readonly<Record<AnimalSpeciesId, AnimalVoiceFamily | null>> = {
   yak: 'bovine',
 };
 const EAT: Readonly<Record<AnimalSpeciesId, AnimalEatClass>> = {
+  cow:'herbivore',sheep:'herbivore',
   alphabeaver:'herbivore',
   goat: 'herbivore', pig: 'herbivore', thrumbo: 'herbivore',
   hare: 'rodent', 'snow-hare': 'rodent', deer: 'herbivore', muffalo: 'herbivore', gazelle: 'herbivore', dromedary: 'herbivore',

@@ -1,3 +1,4 @@
+import {isFarmAnimal454} from './farm-animals-454.ts';
 import {ANIMAL_SPECIES_256,type AnimalLeatherItem256} from './animal-species-v256.ts';
 import {isBird403} from "./bird-core-403.ts";
 import {ANIMAL_SPECIES_IDS_256,isAnimalSpecies256} from './animal-core-v256.ts';
@@ -105,7 +106,7 @@ export const ANIMAL_SPECIES:Readonly<Record<AnimalSpeciesId,AnimalSpeciesProfile
 });
 const speciesIds=new Set<string>(ANIMAL_SPECIES_IDS);
 export const isAnimalSpecies=(value:unknown):value is AnimalSpeciesId=>typeof value==='string'&&speciesIds.has(value);
-export const isAnimalSpeciesInVersion=(value:unknown,version:number):value is AnimalSpeciesId=>isAnimalSpecies(value)&&(version>=423||value!=='alphabeaver')&&(version>=403||!isBird403(value))&&(version>=382||!isAnimalSpecies382(value))&&(version>=256||!isAnimalSpecies256(value));
+export const isAnimalSpeciesInVersion=(value:unknown,version:number):value is AnimalSpeciesId=>isAnimalSpecies(value)&&(version>=454||!isFarmAnimal454(value))&&(version>=423||value!=='alphabeaver')&&(version>=403||!isBird403(value))&&(version>=382||!isAnimalSpecies382(value))&&(version>=256||!isAnimalSpecies256(value));
 export const animalSpecies=(id:AnimalSpeciesId):AnimalSpeciesProfile=>ANIMAL_SPECIES[id];
 
 export interface BiomeFaunaEntry {readonly species:AnimalSpeciesId;readonly commonality:number}

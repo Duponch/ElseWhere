@@ -254,6 +254,7 @@ for(const kind of Object.keys(JOB_DURATION) as JobKind[]) {
 export function validConstructionMaterial(kind:unknown,material:unknown,version:number=SCHEMA_VERSION):boolean {
   if(isCrater439(kind))return version>=439&&material===undefined;
   if(isBookcaseKind383(kind))return version>=383&&isBarricadeMaterial382(material);
+  if(version<454&&material==='sheep-wool')return false;
   if(version<403&&material==='patchleather')return false;
   if(version<422&&material==='humanleather'||version<383&&isSpecialTextileMaterial383(material))return false;
   if(kind==='barricade')return version>=382&&isBarricadeMaterial382(material);

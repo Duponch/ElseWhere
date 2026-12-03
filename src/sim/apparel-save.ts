@@ -1,3 +1,4 @@
+import {isFarmAnimalItem454} from './farm-animals-454.ts';
 import {isHumanLeather422} from './special-textiles-383.ts';
 import {isOrbitalTargeter421,isUtilityApparel416,validUtilityApparelCharges416} from './utility-apparel-content-416.ts';
 import {EXOTIC_STOCK_CARGO_SCHEMA_450,isPsychicLanceStock450} from './exotic-stock-cargo-450.ts';
@@ -32,7 +33,7 @@ const capturedApparelCandidates=(version:number):MaterialPile[]=>{
     if(version<403&&(item==='wood-war-mask'||isPatchleather403(item)))continue;
     if(version<402&&isNewGarment402(item)||version<400&&item.endsWith('-tribal-headdress')||version<399&&item.endsWith('-hood')
       ||version<396&&item==='shield-belt'||version<394&&item.endsWith('-cloth-mask')||version<393&&(item==='marine-armor'||item==='marine-helmet'))continue;
-    if(version<422&&isHumanLeather422(item)||version<421&&isOrbitalTargeter421(item)||version<420&&item==='flak-jacket'||version<416&&isUtilityApparel416(item)||version<408&&item==='psychic-foil-helmet'||version<267&&isSmithingApparel267(item)||version<383&&isSpecialApparel383(item))continue;
+    if(version<454&&isFarmAnimalItem454(item)||version<422&&isHumanLeather422(item)||version<421&&isOrbitalTargeter421(item)||version<420&&item==='flak-jacket'||version<416&&isUtilityApparel416(item)||version<408&&item==='psychic-foil-helmet'||version<267&&isSmithingApparel267(item)||version<383&&isSpecialApparel383(item))continue;
     if(version<256&&isCoreStartingApparel256(item))continue;
     const historical=item==='flak-vest'||item==='cloth-shirt'||version>=72&&item==='cloth-tribalwear';
     if(version<90&&!historical||version<91&&V91_ITEM_IDS.includes(item)||version<120&&V120_ANIMAL_PRODUCT_ITEMS.includes(item)||version<141&&item==='flak-helmet'||version<148&&item==='recon-helmet'||version<241&&item==='recon-armor'||version<245&&item.endsWith('-tuque')||version<178&&item.startsWith('foxfur-')||version<308&&isTextileApparelItem308(item)||version<312&&isGarmentItem312(item)||version<353&&isHatItem353(item)||version<358&&isDevilstrandApparel358(item))continue;
@@ -53,7 +54,7 @@ export function validApparelShape(p:Record<string,unknown>,version:number):boole
   if(!validApparelProvenance284(a,version))return false;
   const item=p.item as ApparelItem,definition=APPAREL[item];
   const lanceCargo=version>=EXOTIC_STOCK_CARGO_SCHEMA_450&&isPsychicLanceStock450(item);
-  if(version<422&&isHumanLeather422(item)||version<421&&isOrbitalTargeter421(item)||version<420&&item==='flak-jacket'||version<416&&isUtilityApparel416(item)||version<408&&item==='psychic-foil-helmet'||version<267&&isSmithingApparel267(item)||version<383&&isSpecialApparel383(item))return false;
+  if(version<454&&isFarmAnimalItem454(item)||version<422&&isHumanLeather422(item)||version<421&&isOrbitalTargeter421(item)||version<420&&item==='flak-jacket'||version<416&&isUtilityApparel416(item)||version<408&&item==='psychic-foil-helmet'||version<267&&isSmithingApparel267(item)||version<383&&isSpecialApparel383(item))return false;
   if(isUtilityApparel416(item)
     ?!validUtilityApparelCharges416(item,a.quality,a.charges416)
     :Object.hasOwn(a,'charges416'))return false;

@@ -11,8 +11,8 @@ const even=(v:number)=>Math.floor(v)+(v-Math.floor(v)===.5?Math.floor(v)%2:v-Mat
 /** Orbital BulkGoods, StockGenerator_Category Textiles: 1-2 distinct defs,
  * uniforms, totalPriceRange 2200-4000 for each. The actual stock is split by
  * the ordinary orbital owner. Current private RNG/ordering, not Core's RNG. */
-export function orbitalTextileStock383(draw:()=>number):{item:ApparelMaterial;quantity:number}[] {
- const remaining=POOL.slice(),count=draw()<.5?1:2,stock:{item:ApparelMaterial;quantity:number}[]=[];
+export function orbitalTextileStock383(draw:()=>number,version=383):{item:ApparelMaterial;quantity:number}[] {
+ const remaining=POOL.map((item,index)=>index===4&&version>=454?'sheep-wool' as const:item),count=draw()<.5?1:2,stock:{item:ApparelMaterial;quantity:number}[]=[];
  for(let i=0;i<count;i++){
   const item=remaining.splice(Math.floor(draw()*remaining.length),1)[0],value=Math.fround(2200+Math.fround(1800*Math.fround(draw())));
   if(item)stock.push({item,quantity:Math.max(0,even(Math.fround(value/Math.fround(APPAREL_TRADE_MATERIAL_VALUES_279[item]))))});

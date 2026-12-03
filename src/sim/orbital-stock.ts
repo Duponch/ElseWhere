@@ -73,7 +73,7 @@ export function orbitalStock(w:World,ship:OrbitalShip,state:Pick<OrbitalState,'r
   }
   if(w.schemaVersion>=383){
     const exotic=ship.kind==='exotic'&&w.schemaVersion>=400?exoticStock400(()=>orbitalRandom(state),true,w.schemaVersion):undefined;
-    const stock=ship.kind==='bulk'?orbitalTextileStock383(()=>orbitalRandom(state)):[{item:'hyperweave' as const,quantity:exotic?.hyperweave??exoticHyperweaveStock383(()=>orbitalRandom(state),true)}];
+    const stock=ship.kind==='bulk'?orbitalTextileStock383(()=>orbitalRandom(state),w.schemaVersion):[{item:'hyperweave' as const,quantity:exotic?.hyperweave??exoticHyperweaveStock383(()=>orbitalRandom(state),true)}];
     for(const {item,quantity:total} of stock)for(let quantity=total;quantity>0;){const n=Math.min(quantity,ITEM_DEFINITIONS[item].stackLimit);result.push({id:w.nextId++,item,kind:'textile',quantity:n,owner:{type:'orbital-ship',shipId:ship.id}});quantity-=n;}
     for(const {item,quantity} of exotic?.trainers??[])for(let i=0;i<quantity;i++)result.push({id:w.nextId++,item,kind:'neurotrainer',quantity:1,owner:{type:'orbital-ship',shipId:ship.id}});
     if(exotic?.tusks)result.push({id:w.nextId++,item:'elephant-tusk',kind:'weapon',quantity:exotic.tusks,owner:{type:'orbital-ship',shipId:ship.id},weapon:{hitPoints:150,quality:'normal'}});

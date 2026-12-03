@@ -8,9 +8,9 @@ import {schemaAtLeast} from './schema-range.ts';
  * pastel colours are our own. */
 export const isTextileApparel308=schemaAtLeast(308);
 export const TEXTILE_MATERIALS308=['dog-leather','bear-leather','bird-leather','chinchilla-fur','elephant-leather','guinea-pig-fur','heavy-fur','lizard-leather',
-  'panthera-fur','pig-leather','rhinoceros-leather','wolf-leather','alpaca-wool','bison-wool','megasloth-wool'] as const;
+  'panthera-fur','pig-leather','rhinoceros-leather','wolf-leather','alpaca-wool','bison-wool','megasloth-wool','sheep-wool'] as const;
 export type TextileMaterial308=typeof TEXTILE_MATERIALS308[number];
-export const FABRIC_TEXTILES308=['alpaca-wool','bison-wool','megasloth-wool'] as const;
+export const FABRIC_TEXTILES308=['alpaca-wool','bison-wool','megasloth-wool','sheep-wool'] as const;
 export type FabricTextile308=typeof FABRIC_TEXTILES308[number];
 export const isTextileMaterial308=(value:unknown):value is TextileMaterial308=>typeof value==='string'&&(TEXTILE_MATERIALS308 as readonly string[]).includes(value);
 
@@ -23,6 +23,7 @@ export interface TextileMaterialFact308 {
 const fact=(label:string,color:number,sharp:number,blunt:number,heat:number,cold:number,hot:number,hp:number,value:number):TextileMaterialFact308=>
   Object.freeze({label,color,armor:Object.freeze({sharp,blunt,heat}),coldInsulation:cold,heatInsulation:hot,hitPointsFactor:hp,marketValue:value});
 export const TEXTILE_MATERIAL_FACTS308:Readonly<Record<TextileMaterial308,TextileMaterialFact308>>=Object.freeze({
+  'sheep-wool':fact('laine de mouton',0xd9cfaf,.36,0,1.1,26,10,1,2.7),
   'dog-leather':fact('cuir de chien',0xd7c28a,.81,.24,1.5,14,16,1.3,2),
   'bear-leather':fact('cuir d’ours',0x8f7b6e,1.12,.24,1.5,20,20,1.3,3.4),
   'bird-leather':fact('cuir d’oiseau',0x7f8693,.67,.14,1.5,10,10,1,1.8),

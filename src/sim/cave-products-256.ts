@@ -1,3 +1,4 @@
+import {isFarmAnimalItem454} from './farm-animals-454.ts';
 import {isAlphabeaverItem423} from './alphabeaver-423.ts';
 import {isOrbitalTargeter421} from './utility-apparel-content-416.ts';
 import {isAnimalItem256,isAnimalItem382} from './animal-items-v256.ts';
@@ -14,5 +15,5 @@ export const isFutureEcologyItem256=(item:unknown):boolean=>item==='jade'||isCor
 export const BIRD_ITEMS_403=['chicken-meat','chicken-corpse','goose-corpse','chicken-egg-fertilized','chicken-egg-unfertilized','goose-egg-fertilized','goose-egg-unfertilized'] as const;
 const birdItems403=new Set<unknown>(BIRD_ITEMS_403);
 export const isHumanButcheryItem422=(item:unknown):boolean=>item==='human-meat'||isHumanLeather422(item);
-export const unavailableEcologyItem=(item:unknown,version:number):boolean=>version<428&&item==='centipede-burner-corpse'||version<423&&isAlphabeaverItem423(item)||version<422&&isHumanButcheryItem422(item)||version<421&&isOrbitalTargeter421(item)||version<420&&(item==='flak-jacket'||item==='unfinished-flak-jacket')||version<412&&item==='elephant-tusk'||version<403&&(birdItems403.has(item)||isPatchleather403(item))||version<383&&isFutureSpecialTextileItem383(item)||version<382&&(item==='ambrosia'||item==='dye'||isAnimalItem382(item)||version<256&&isFutureEcologyItem256(item));
+export const unavailableEcologyItem=(item:unknown,version:number):boolean=>version<454&&isFarmAnimalItem454(item)||version<428&&item==='centipede-burner-corpse'||version<423&&isAlphabeaverItem423(item)||version<422&&isHumanButcheryItem422(item)||version<421&&isOrbitalTargeter421(item)||version<420&&(item==='flak-jacket'||item==='unfinished-flak-jacket')||version<412&&item==='elephant-tusk'||version<403&&(birdItems403.has(item)||isPatchleather403(item))||version<383&&isFutureSpecialTextileItem383(item)||version<382&&(item==='ambrosia'||item==='dye'||isAnimalItem382(item)||version<256&&isFutureEcologyItem256(item));
 export const CAVE_PRODUCT_FACTS_256={massGrams:30,hitPoints:60,flammability:1,deterioration:6,rotDays:30,marketValue:1.1,nutrition:.05,foodPoisonHuman:.02,foodType:'Fungus',rawBad:true} as const;

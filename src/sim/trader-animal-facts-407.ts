@@ -1,3 +1,4 @@
+import {FARM_ANIMAL_TRADE_454} from './farm-animals-454.ts';
 /** Data/Core 1.6.4871 caravan animal stock generators and resolved race facts. */
 export const CARAVAN_ANIMAL_STOCK_407={
   "tribe-bulk":{"kindCount":[2,2],"count":[3,4],"maxWildness":0.7,"sold":["AnimalFarm"],"pairs":["AnimalFarm"]},
@@ -7,7 +8,7 @@ export const CARAVAN_ANIMAL_STOCK_407={
   "outlander-slaver":{"kindCount":[1,2],"count":[1,3],"maxWildness":1.0,"sold":["AnimalFighter"],"pairs":[]},
   "outlander-exotic":{"kindCount":[3,3],"count":[1,3],"maxWildness":1.0,"sold":["AnimalUncommon","AnimalFighter","AnimalFarm","AnimalPet"],"pairs":["AnimalFarm"]},
 } as const;
-export const TRADER_ANIMAL_RACES_407={
+export const TRADER_ANIMAL_RACES_407={...FARM_ANIMAL_TRADE_454,
   alphabeaver:{tags:['AnimalUncommon'],wildness:.75},
   "chicken":{"tags":["AnimalFarm"],"wildness":0.0},
   "goose":{"tags":["AnimalFarm"],"wildness":0.6},

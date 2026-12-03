@@ -71,7 +71,7 @@ const CLOTHING_STUFF314:readonly (readonly [string|null,number,boolean])[]=Objec
 export function visitorClothingStuff314(roll:number,fabricOnly:boolean,version=0):string|undefined {
   const rows=CLOTHING_STUFF314.filter(r=>!fabricOnly||r[2]);
   let ticket=roll*rows.reduce((n,r)=>n+r[1],0);
-  for(const row of rows){const [material,weight]=row;ticket-=weight;if(ticket<0)return material??(row===CLOTHING_STUFF314[2]&&version>=358?'devilstrand':version>=383?(row===CLOTHING_STUFF314[1]?'synthread':row===CLOTHING_STUFF314[3]?'hyperweave':row===CLOTHING_STUFF314[27]?'thrumbofur':undefined):undefined);}
+  for(const row of rows){const [material,weight]=row;ticket-=weight;if(ticket<0)return material??(row===CLOTHING_STUFF314[4]&&version>=454?'sheep-wool':row===CLOTHING_STUFF314[2]&&version>=358?'devilstrand':version>=383?(row===CLOTHING_STUFF314[1]?'synthread':row===CLOTHING_STUFF314[3]?'hyperweave':row===CLOTHING_STUFF314[27]?'thrumbofur':undefined):undefined);}
   return undefined;
 }
 export function visitorSelectionWeight(value:number):number {

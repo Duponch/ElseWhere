@@ -26,7 +26,7 @@ const items:Record<string,Item>={
  Leather_Pig:i('pig-leather'),Leather_Rhinoceros:i('rhinoceros-leather'),Leather_Wolf:i('wolf-leather'),Leather_Fox:i('foxfur'),
  Leather_Bluefur:i('bluefur'),Leather_Camel:i('camelhide'),WoolMuffalo:i('muffalo-wool'),WoolAlpaca:i('alpaca-wool'),WoolBison:i('bison-wool'),
  WoolMegasloth:i('megasloth-wool'),
- WoolSheep:ia('muffalo-wool','Laine de mouton : devient de la laine de muffalo.'),Synthread:i('synthread'),
+ WoolSheep:i('sheep-wool'),Synthread:i('synthread'),
  Hyperweave:i('hyperweave'),Leather_Thrumbo:i('thrumbofur'),
  Leather_Patch:i('patchleather'),Leather_Human:i('humanleather'),
  MealNutrientPaste:i('nutrient-paste-meal'),MealSimple:i('simple-meal'),MealFine:i('fine-meal'),MealFine_Veg:i('vegetarian-fine-meal'),
@@ -71,8 +71,7 @@ const meats:Record<string,ItemId>={Hare:'hare-meat',Deer:'deer-meat',Muffalo:'mu
  Squirrel:'squirrel-meat',Tortoise:'tortoise-meat',Turkey:'turkey-meat',Warg:'warg-meat',Pig:'pig-meat',Wolf_Timber:'timber-wolf-meat',Yak:'yak-meat'} as Record<string,ItemId>;
 for(const [race,id] of Object.entries(meats))items[`Meat_${race}`]=i(id);
 items.Meat_Goat=i('goat-meat');items.Meat_Thrumbo=i('thrumbo-meat');
-for(const [race,id,label] of [['Sheep','alpaca-meat','alpaga'],['Cow','yak-meat','yak']] as const)
- items[`Meat_${race}`]=ia(id,`Viande de cet animal : devient de la viande de ${label}, comme l’animal lui-même.`);
+items.Meat_Cow=i('cow-meat');items.Meat_Sheep=i('sheep-meat');
 items.Meat_Human=i('human-meat');
 items.Meat_Alphabeaver=exact('alphabeaver-meat');
 for(const bird of ['Cassowary','Chicken','Cobra','Duck','Emu','Goose','Iguana','Ostrich','Tortoise','Turkey']){
@@ -109,7 +108,7 @@ const stuff:Record<string,DefMapping<StuffSpec>>={
  Uranium:adapt({construction:'steel',metal:'uranium'},'Uranium : les bâtiments en uranium deviennent en acier.'),
  Cloth:exact({construction:'cloth',apparel:'cloth'}),DevilstrandCloth:exact({construction:'devilstrand',apparel:'devilstrand'}),
  Synthread:exact({construction:'synthread',apparel:'synthread'}),Hyperweave:exact({construction:'hyperweave',apparel:'hyperweave'}),
- WoolSheep:adapt({construction:'muffalo-wool',apparel:'muffalo-wool'},'Laine de mouton : devient de la laine de muffalo.'),
+ WoolSheep:exact({construction:'sheep-wool',apparel:'sheep-wool'}),
  Leather_Thrumbo:exact({construction:'thrumbofur',apparel:'thrumbofur'}),
  Leather_Patch:exact({construction:'patchleather',apparel:'patchleather'}),
  Leather_Human:exact({construction:'humanleather',apparel:'humanleather'}),

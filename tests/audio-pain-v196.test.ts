@@ -93,6 +93,7 @@ test('tending, blood loss, illness, sedated surgery and death do not masquerade 
 // Contract documented in audio-coverage-20261122 and codex-audio2-20261129.
 // The 1,000-tick birds in this scene are chicks.
 const woundVoices: Record<AnimalSpeciesId, string | null> = {
+  cow:'bovine',sheep:'cervid',
   alphabeaver:'rodent',
   hare: 'hare', 'snow-hare': 'hare', deer: 'deer', muffalo: 'muffalo',
   gazelle: 'gazelle', dromedary: 'dromedary', 'red-fox': 'red-fox', bison: 'bison',

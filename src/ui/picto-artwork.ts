@@ -72,6 +72,19 @@ function flask(d:Drawing){d.path('M 24 8 L 40 8 L 39 13 L 37 13 L 37 29 L 52 50 
 function tree(d:Drawing,id:string){d.line([[32,33],[31,56]],5,P.wood);if(id.includes('pine')){d.shape([[32,7],[48,28],[41,28],[55,45],[10,45],[23,28],[16,28]],P.green);return;}if(/saguaro|agave|drago/.test(id)){d.path('M 29 55 L 29 14 Q 32 6 36 14 L 36 31 L 44 31 L 44 22 Q 47 16 50 22 L 50 33 Q 50 40 36 39 L 36 55 Z',P.sage);d.path('M 29 39 Q 15 39 15 31 L 15 25 Q 18 20 21 25 L 21 33 L 29 33',P.sage);return;}d.path('M 16 43 Q 3 36 13 25 Q 9 12 23 13 Q 31 2 40 12 Q 55 8 54 24 Q 66 34 51 42 Q 43 50 32 43 Q 20 49 16 43 Z',id.includes('birch')?P.ochre:P.sage);d.line([[31,47],[29,34],[22,29]],1.4,P.green);d.line([[29,37],[41,26]],1.4,P.green);}
 function rock(d:Drawing,color=P.stone){d.shape([[8,44],[12,25],[26,13],[44,18],[56,38],[49,52],[23,55]],color);d.line([[12,25],[31,30],[44,18]],1.3);d.line([[31,30],[27,48],[49,52]],1.3);}
 function animal(d:Drawing,id:string,color=P.wood){
+ if(/(?:^|-)cow(?:-|$)/.test(id)){
+  d.path('M 9 27 Q 18 19 36 24 L 42 17 L 54 19 L 58 32 L 50 38 L 48 53 L 42 53 L 40 39 L 24 39 L 22 53 L 16 53 L 14 38 Z',color);
+  d.path('M 13 27 Q 17 20 24 24 L 25 32 L 18 35 Z',P.ink,1);d.path('M 31 25 L 38 26 L 41 34 L 33 37 L 29 32 Z',P.ink,1);
+  d.ellipse(52,31,7,5,'#d7aaa2',1.3);d.ellipse(53,30,1,1,P.ink,0);d.ellipse(48,24,1.1,1.1,P.ink,0);
+  d.path('M 43 19 L 40 12 L 46 16 M 53 20 L 57 13 L 56 23',P.paper,1.6);d.line([[10,28],[6,33],[6,47]],1.8);d.line([[5,46],[4,50],[8,50]],2);return;
+ }
+ if(/(?:^|-)sheep(?:-|$)/.test(id)){
+  d.path('M 12 38 Q 4 33 10 27 Q 8 20 16 19 Q 19 12 26 18 Q 32 12 37 19 Q 44 17 46 24 L 44 39 Q 34 47 15 42 Z',color);
+  for(const [x,y]of [[15,25],[24,22],[33,24],[18,33],[28,34]] as const)d.path(`M ${x-3} ${y} Q ${x} ${y-4} ${x+3} ${y}`,null,1.1,P.ochre);
+  d.line([[17,42],[17,53],[22,53]],3,P.ink);d.line([[35,43],[35,53],[40,53]],3,P.ink);
+  d.path('M 40 24 Q 46 17 52 24 L 57 36 Q 51 42 45 37 Z',P.ink,1.5);d.ellipse(50,27,1.1,1.1,P.paper,0);
+  d.path('M 45 23 Q 36 12 34 23 Q 34 32 42 29 Q 46 26 42 22',P.paper,1.6);d.line([[10,35],[6,39]],3);return;
+ }
  const bird=/hen|chicken|duck|turkey|ostrich|emu|cassowary|goose/.test(id),rabbit=/hare|rabbit/.test(id),elephant=/elephant/.test(id),snake=/cobra|snake/.test(id),turtle=/tortoise/.test(id);
  if(snake){d.path('M 13 47 C 3 33 53 44 47 28 C 42 16 20 29 25 17 Q 32 7 45 16',null,8,P.green);d.ellipse(45,15,8,5,P.sage);d.ellipse(48,14,1,1,P.ink,0);return;}
  if(turtle){d.ellipse(32,35,21,16,P.sage);d.line([[18,31],[29,24],[41,29],[41,41],[28,46],[18,39],[18,31]],1.5,P.green);d.ellipse(55,37,6,5,P.sage);for(const[x,y]of[[16,48],[43,49],[16,22],[42,22]])d.ellipse(x!,y!,4,3,P.sage);return;}
@@ -178,6 +191,7 @@ export function pictoArtwork(input:string):PictoArtwork|undefined {
   else {sprout(d);if(/healroot/.test(plant)){d.line([[25,49],[39,49]],3,P.paper);d.line([[32,42],[32,56]],3,P.paper);}}
   id='drawn';
  }
+ if(id==='cow'||id==='sheep'){animal(d,id,color);id='drawn';}
  switch(id){
  case 'drawn':break;
  case 'architecte':

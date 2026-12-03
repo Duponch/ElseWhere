@@ -9,6 +9,7 @@ type Family='hoof'|'bear'|'cat'|'dog'|'rodent'|'bird'|'snake'|'turtle'|'monkey'|
 /** Original shape decisions, not measured Core meshes or copied silhouettes.
  * Adult scale follows the species size; ratios/colours express our3D language. */
 const forms:Readonly<Record<AnimalSpeciesId256,readonly [Family,number,number,number,number]>>={
+ cow:['hoof',.77,.68,1.38,0xcac1ae],sheep:['hoof',.58,.48,1.02,0xd9cfaf],
  alphabeaver:['rodent',.50,.32,.94,0x806443],
  goat:['hoof',.48,.66,1.06,0xc5bcaa],pig:['boar',.71,.48,1.26,0xd8aaa0],thrumbo:['hoof',.78,.95,1.58,0xe1dfd7],
  megascarab:['insect',.77,.19,.96,0x9da78e],spelopede:['insect',.52,.24,1.64,0xa39782],megaspider:['insect',.94,.34,1.31,0x858f9b],
@@ -29,10 +30,13 @@ export function animalShape256(species:AnimalSpeciesId256):{rings:readonly Anima
   ring(-l*.60,w*.13,.025,h*.6,0,'torso');ring(-l*.37,w*.48,.025,h,0,'torso');ring(0,w*.58,.025,h*1.15,0,'torso');ring(l*.29,w*.51,.025,h*1.20,0,'torso');ring(l*.45,w*.85,.02,h*1.8,.5,'torso');ring(l*.57,w*.57,.03,h*1.2,1,head);ring(l*.69,w*.34,.03,h*.9,1,mouth);
  }else{
   ring(-l*.5,w*.30,leg,leg+h*.78,0,'torso');ring(-l*.31,w*.48,leg,leg+h,0,'torso');ring(l*.05,w*.5,leg,leg+h,0,'torso');ring(l*.29,w*.40,leg+h*.12,leg+h*.92,0,'torso');
-  ring(headZ,w*.24,headY-h*.37,headY+h*.23,.5,neck);ring(headZ+l*.12,w*.25,headY-h*.20,headY+h*.24,1,head);ring(headZ+l*(family==='cat'?.29:.32),w*.16,headY-h*.18,headY+h*.07,1,mouth);
+  ring(headZ,w*.24,headY-h*.37,headY+h*.23,.5,neck);ring(headZ+l*.12,w*.25,headY-h*.20,headY+h*.24,1,head);ring(headZ+l*(family==='cat'?.29:.32),w*.16,headY-h*.18,headY+h*.07,1,mouth,species==='cow'?0xd7aaa2:species==='sheep'?0x676056:tint);
  }
  const parts:HarePart[]=[],add=(size:HarePart['size'],center:HarePart['center'],part:BodyPartId,bone=0,color=tint,pivot:HarePart['pivot']=[0,0,0],core=false)=>parts.push({size,center,bodyPart:part,bone,color,pivot,core});
  add([w,h,l],[0,leg+h*.5,0],'torso',0,tint,[0,0,0],true);
+ if(species==='cow')for(const [side,z,length]of [[-1,-.20,.31],[1,.18,.38]] as const)
+  add([.025*scale,h*.64,l*length],[side*w*.49,leg+h*.58,l*z],'torso',0,0x514c45);
+ if(species==='sheep')for(const z of [-.30,0,.27])add([w*.82,h*.26,l*.24],[0,leg+h*.96,l*z],'torso',0,0xe2d8be);
  // One actual anatomical leg record per rendered limb. Birds have two, snakes
  // none, monkey has its true two legs plus arms rather than four false legs.
  const legs=rows.filter(row=>row.depth==='outside'&&row.defId==='Leg');
@@ -72,7 +76,7 @@ export function animalShape256(species:AnimalSpeciesId256):{rings:readonly Anima
   if(species==='turkey')for(const side of [-1,1])add([w*.52,h*.85,.13*scale],[side*w*.22,leg+h*.61,-l*.51],'tail',0,0xaaa38e);
  }
  if(family==='turtle'&&species==='tortoise')add([w*.96,h*.65,l*.78],[0,leg+h*.83,0],'torso',0,0x7f8b73);
- if(['caribou','elk','ibex','bison','yak'].includes(species))for(const side of [-1,1]){
+ if(['caribou','elk','ibex','bison','yak','cow','sheep'].includes(species))for(const side of [-1,1]){
   add([.075*scale,.37*scale,.09*scale],[side*w*.29,headY+.28*scale,headZ+.04*scale],head,3,0xc5bda1,headPivot);
   if(species==='elk'||species==='caribou')add([.27*scale,.07*scale,.09*scale],[side*w*.40,headY+.41*scale,headZ+.04*scale],head,3,0xc5bda1,headPivot);
  }

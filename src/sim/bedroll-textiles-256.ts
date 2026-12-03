@@ -3,6 +3,7 @@ import {SPECIAL_TEXTILE_FACTS_383} from './special-textiles-383.ts';
  * Legacy materials and recipes remain literal. These soft materials enter new
  * bedroll recipes prospectively at256; item HP is never used as a stuff factor. */
 export const BEDROLL_TEXTILES_256=Object.freeze({
+ 'sheep-wool':Object.freeze({category:'fabric' as const,workFactor:1,workOffset:0,hitPointsFactor:1,flammabilityFactor:1.7,beautyFactor:1.5,beautyOffset:0,restFactor:1}),
  "dog-leather":Object.freeze({"category":"leathery" as const,"workFactor":1,"workOffset":0,"hitPointsFactor":1.3,"flammabilityFactor":1,"beautyFactor":1,"beautyOffset":0,"restFactor":1}),
  "cloth":Object.freeze({category:"fabric" as const,"workFactor":1,"workOffset":0,"hitPointsFactor":1,"flammabilityFactor":1.2,"beautyFactor":1.0,"beautyOffset":0,"restFactor":1}),
  "light-leather":Object.freeze({category:"leathery" as const,"workFactor":1,"workOffset":0,"hitPointsFactor":1.0,"flammabilityFactor":1,"beautyFactor":1,"beautyOffset":0,"restFactor":1}),
@@ -44,6 +45,7 @@ export const textileStructureMaxHp383=(base:number,material:BedrollTextile256):n
 
 /** Base item market values, not a sale price or a stuff factor. */
 export const BEDROLL_TEXTILE_MARKET_VALUES_256=Object.freeze({
+ 'sheep-wool':2.7,
  patchleather:SPECIAL_TEXTILE_FACTS_383.patchleather.marketValue,
  humanleather:SPECIAL_TEXTILE_FACTS_383.humanleather.marketValue,
  "dog-leather":2,

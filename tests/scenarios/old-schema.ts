@@ -1,5 +1,6 @@
 import {isUtilityApparel416,isPackWorkpiece416,isPackRecipe416} from '../../src/sim/utility-apparel-content-416.ts';
 import {EXOTIC_STOCK_CARGO_SCHEMA_450,isPsychicLanceStock450} from '../../src/sim/exotic-stock-cargo-450.ts';
+import {isFarmAnimalItem454} from '../../src/sim/farm-animals-454.ts';
 import {LEGACY_TRAIT_IDS} from '../../src/sim/traits.ts';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
@@ -122,6 +123,12 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  // Catalogue defaults must be historical. Physical animals, garments, raw
+  // piles and jobs stay present so explicit future-owner fixtures still fail.
+  if(version<454){
+    for(const key of ['allowed','allowedItems','allowedMaterials','items'])if(Array.isArray(o[key]))o[key]=(o[key] as unknown[]).filter(v=>!isFarmAnimalItem454(v));
+    for(const key of Object.keys(o))if(isFarmAnimalItem454(key))delete o[key];
+  }
   if(version<453)delete o.loadedReset453;
   if(version<452){
     delete o.lastMassAnimalInsanityCore452;

@@ -19,8 +19,8 @@ for(const [core,id] of Object.entries(CORE_ANIMAL_IDS_256))species[core]=exact(i
 Object.assign(species,{
  Pig:exact('pig'),
  Goat:exact('goat'),
- Sheep:adapt('alpaca','Mouton : devient un alpaga (animal à laine le plus proche).'),
- Cow:adapt('yak','Vache : devient un yak (animal laitier le plus proche).'),
+ Sheep:exact('sheep'),
+ Cow:exact('cow'),
  Thrumbo:exact('thrumbo'),Alphabeaver:exact('alphabeaver'),Mammoth:drop('Mammouth : espèce absente.'),
 });
 export const ANIMAL_MAP:Readonly<Record<string,DefMapping<AnimalSpeciesId>>>=species;

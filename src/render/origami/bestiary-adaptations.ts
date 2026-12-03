@@ -22,6 +22,8 @@ export const BESTIARY_ADAPTATION_MANIFEST=Object.freeze({
   rat:{parent:'guinea_pig',label:'Rat',changes:['long low trunk','tapered muzzle and pink nose','rounded closed ears','long narrow bare tail','four existing small-mammal leg pivots','surface-anchored eyes'],legs:4,antlers:0,bodyLength:.6665},
   'arctic-wolf':{parent:'timber_wolf',label:'Loup arctique',changes:['snow source palette','broader taller chest and longer legs','blunter long muzzle','closed triangular ears','full tail','surface-anchored eyes'],legs:4,antlers:0,bodyLength:1.518},
   goat:{parent:'ibex',label:'Chèvre',changes:['cream domestic coat','compact swept horns','ears and chin beard','raised short tail','surface-anchored eyes'],legs:4,antlers:0},
+  cow:{parent:'yak',label:'Vache',changes:['smooth broad dairy body without wool skirt','cream and charcoal coat patches','wide pink muzzle','short outward horns and ears','thin hanging tail','four source hoof pivots and surface-anchored eyes'],legs:4,antlers:0},
+  sheep:{parent:'ibex',label:'Mouton',changes:['compact full wool body','short legs and neck','cream fleece and dark muzzle','paired curled ram horns','short wool tail','four source hoof pivots and surface-anchored eyes'],legs:4,antlers:0},
   pig:{parent:'boar',label:'Cochon',changes:['pink domestic coat','rounded head and flat snout without tusks','triangular ears','raised curled tail','surface-anchored eyes'],legs:4,antlers:0},
   alphabeaver:{parent:'capybara',label:'Alphacastor',changes:['long low brown trunk','broad flat paddle tail','paired prominent incisors','small round ears','four source leg pivots','surface-anchored eyes'],legs:4,antlers:0,bodyLength:.84},
  }),
@@ -222,6 +224,43 @@ export function createBestiaryAdaptations(THREE:ThreeAPI,registerMaterial?:Regis
   chain(tail,[[0,0,0],[-.11,.11,0],[-.15,.20,0]],.105,coat,'tail','tail');
   root.userData.primaryMaterial=coat;return root;
  }
+ function cow():BestiaryGroup{
+  const root=canonical.build('yak'),trunk=body(root),coat=cream;
+  recolor(root,root.userData.primaryMaterial,coat);
+  // The yak's hanging skirt is not a dairy-cow body. Keep its actual four
+  // articulated hoof rigs; replace only this new species' torso and face.
+  for(const child of root.children.slice())if(isMesh(child)&&child!==trunk)remove(child);
+  replaceGeometry(trunk,tapered(1.58,.81,.82,.96,.96));trunk.position.set(0,1.02,0);
+  for(const [x,z,width,height]of [[-.40,.415,.40,.34],[.24,-.415,.53,.42],[-.37,-.415,.25,.25]] as const)
+   root.add(box([width,height,.026],charcoal,[x,1.11,z],'coat-patch','torso'));
+  const h=head(root);clear(h);h.position.set(.80,1.02,0);
+  const skull=mesh(tapered(.40,.48,.42,.90,.86,-.025),coat,{pos:[.12,.025,0]},'head','head');
+  h.add(skull,box([.28,.22,.38],pink,[.37,-.14,0],'muzzle','jaw'));
+  for(const side of [-1,1]){
+   h.add(box([.026,.045,.055],charcoal,[.515,-.13,side*.11],'nostril','nose'));
+   h.add(box([.20,.10,.12],coat,[.03,.15,side*.26],side>0?'left-ear':'right-ear',undefined,[side*.28,0,side*.18]));
+   chain(h,[[.04,.23,side*.13],[.015,.32,side*.25],[-.045,.39,side*.32]],.055,pigment('matAntlerCream'),'horn','head');
+  }
+  eyes(root,skull);
+  const tail=new THREE.Group();tail.position.set(-.79,1.17,0);root.add(tail);root.userData.tailGroup=tail;
+  chain(tail,[[0,0,0],[-.10,-.24,0],[-.11,-.52,0]],.045,coat,'tail','tail');tail.add(box([.10,.17,.10],charcoal,[-.11,-.57,0],'tail-tuft','tail'));
+  root.userData.primaryMaterial=coat;return root;
+ }
+ function sheep():BestiaryGroup{
+  const root=canonical.build('ibex'),trunk=body(root),coat=cream;recolor(root,root.userData.primaryMaterial,coat);
+  replaceGeometry(trunk,connectedAnimalLoft([{point:[-.58,.85,0],width:.36,depth:.48},{point:[-.38,.86,0],width:.70,depth:.72},{point:[.28,.87,0],width:.72,depth:.72},{point:[.53,.85,0],width:.45,depth:.50}]));trunk.position.set(0,0,0);
+  for(const leg of root.userData.legs){leg.position.y*=.82;leg.scale.y*=.82;}
+  const h=head(root);clear(h);h.position.set(.50,.96,0);
+  const skull=mesh(tapered(.36,.34,.31,.76,.76,-.04),coat,{pos:[.10,0,0]},'head','head');
+  h.add(skull,mesh(tapered(.22,.19,.24,.68,.85,-.025),charcoal,{pos:[.33,-.10,0]},'muzzle','jaw'));
+  for(const side of [-1,1]){
+   h.add(box([.19,.075,.09],coat,[.04,.025,side*.22],side>0?'left-ear':'right-ear',undefined,[side*.30,0,-.12]));
+   chain(h,[[.015,.12,side*.12],[-.09,.24,side*.22],[-.24,.19,side*.25],[-.27,.035,side*.26],[-.14,-.02,side*.27],[-.08,.07,side*.27]],.085,pigment('matAntlerCream'),'curled-horn','head');
+  }
+  eyes(root,skull);
+  const tail=new THREE.Group();tail.position.set(-.57,.85,0);root.add(tail);root.userData.tailGroup=tail;tail.add(box([.13,.22,.13],coat,[-.04,-.10,0],'tail','tail'));
+  root.userData.primaryMaterial=coat;return root;
+ }
  function pig():BestiaryGroup{
   const root=canonical.build('boar'),trunk=body(root),coat=pink;recolor(root,root.userData.primaryMaterial,coat);
   trunk.scale.set(1.02,1.10,1.16);
@@ -266,7 +305,7 @@ export function createBestiaryAdaptations(THREE:ThreeAPI,registerMaterial?:Regis
   ]),charcoal,{},'paddle-tail','tail'));
   return root;
  }
- const builders:Readonly<Record<BestiaryAdaptationId,()=>BestiaryGroup>>=Object.freeze({cat,megascarab,elk,'arctic-fox':arcticFox,monkey,rat,'arctic-wolf':arcticWolf,goat,pig,alphabeaver});
+ const builders:Readonly<Record<BestiaryAdaptationId,()=>BestiaryGroup>>=Object.freeze({cat,megascarab,elk,'arctic-fox':arcticFox,monkey,rat,'arctic-wolf':arcticWolf,goat,cow,sheep,pig,alphabeaver});
  const admitted=(id:string):id is BestiaryAdaptationId=>Object.hasOwn(builders,id);
  return Object.freeze({ids:Object.freeze(Object.keys(builders)),materialRecords:canonical.materialRecords,manifest:BESTIARY_ADAPTATION_MANIFEST,
   build(id:string):BestiaryGroup{
