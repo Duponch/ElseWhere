@@ -1,5 +1,6 @@
 import { numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema';
 import { expect, test } from 'vitest';
+import { coreNeedPulseAt } from './scenarios/needs-cadence.ts';
 import { applyCommand, stepWorld, serializeWorld, deserializeWorld, validateWorld, addGroundMaterial, refreshStock } from '../src/sim/index';
 import { BLOCK_MATERIALS, type BlockMaterial } from '../src/sim/building-materials';
 import { constructionRecipe, requiredMaterial, validConstructionMaterial } from '../src/sim/construction-materials';
@@ -41,9 +42,16 @@ test('a stone bed keeps its identity and reduced rest through use, packing and r
   const w=deconstructionCamp(),p=w.pawns[0]!;const material='marble-blocks';
   addGroundMaterial(w,'blocks',45,{x:12,z:16},material);applyCommand(w,{type:'designate',kind:'bed',material,x:17,z:16});
   until(w,()=>w.structures.length===1);const bed=w.structures[0]!;p.bedId=bed.id;p.rest=10;
-  until(w,()=>p.state==='sleeping');const sleeping=serializeWorld(w),before=p.rest;stepWorld(w,10);expect(p.rest-before).toBeCloseTo(BED_REST_PER_TICK*.9*10,9);
-  const normal=deserializeWorld(sleeping);normal.structures[0]!.material='wood';const start=normal.pawns[0]!.rest;stepWorld(normal,10);expect(normal.pawns[0]!.rest-start).toBeCloseTo(BED_REST_PER_TICK*10,9);
-  const copy=deserializeWorld(sleeping);stepWorld(copy,10);expect(copy).toEqual(w);
+  until(w,()=>p.state==='sleeping');const sleeping=serializeWorld(w);
+  const normal=deserializeWorld(sleeping),copy=deserializeWorld(sleeping);normal.structures[0]!.material='wood';
+  for(let n=0;n<15;n++){
+    const stoneRest=p.rest,woodRest=normal.pawns[0]!.rest;
+    stepWorld(w);stepWorld(normal);stepWorld(copy);
+    const elapsed=coreNeedPulseAt(p.id,w.tick)?15:0;
+    expect(p.rest-stoneRest).toBeCloseTo(BED_REST_PER_TICK*.9*elapsed,9);
+    expect(normal.pawns[0]!.rest-woodRest).toBeCloseTo(BED_REST_PER_TICK*elapsed,9);
+  }
+  expect(copy).toEqual(w);
   p.rest=100;stepWorld(w);expect(applyCommand(w,{type:'install',structureId:bed.id,x:20,z:20,orientation:1}).ok).toBe(true);
   until(w,()=>w.packed[0]?.owner.type==='pawn');const moving=deserializeWorld(serializeWorld(w));until(w,()=>!w.jobs.length);stepWorld(moving,w.tick-moving.tick);expect(moving).toEqual(w);expect(w.structures[0]).toBe(bed);expect(p.bedId).toBe(bed.id);expect(account(w,material)).toBe(45);
   applyCommand(w,{type:'designate',kind:'deconstruct',x:21,z:20});const job=w.jobs[0]!;expect(deconstructionDuration(job)).toBe(177);

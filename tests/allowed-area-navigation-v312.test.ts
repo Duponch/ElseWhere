@@ -10,6 +10,8 @@ import { searchAllowed } from '../src/sim/work-planner.ts';
 import { startTravel } from '../src/sim/movement.ts';
 import { updateNeeds } from '../src/sim/needs.ts';
 import { medicalCamp } from './scenarios/health.ts';
+import { hungerBeforeNextMeal,nextCoreNeedPulse } from './scenarios/needs-cadence.ts';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492.ts';
 
 function camp(){const w=medicalCamp(1,32),p=w.pawns[0]!;w.structures=[];w.jobs=[];w.resources=[];w.piles=[];w.tiles=w.tiles.map(()=>({terrain:'soil'}));p.x=5;p.z=5;return {w,p};}
 test('indexed Dial ring preserves LIFO, decrease key and wrap against the baseline queue',()=>{
@@ -53,7 +55,10 @@ test('return uses one shared search, settled-layer cell-id tie and strict edge a
 });
 test('critical hunger without an admitted portion can return while its ordinary hunger keeps depleting',()=>{
   const {w,p}=camp(),target={x:6,z:5};w.allowedAreas=[{id:w.nextId++,label:'Foyer',color:4,cells:[target.z*w.width+target.x]}];p.allowedAreaId=w.allowedAreas[0]!.id;p.hunger=1;p.state='hungry';
-  const before=p.hunger;updateNeeds(w,p);expect(p.hunger).toBeLessThan(before);
+  const before=p.hunger,from=w.tick,due=nextCoreNeedPulse(p.id,from);
+  setDeclaredSubsystemTick297(w,due-1);updateNeeds(w,p);expect(p.hunger).toBe(before);
   const ctx={searchAllowed:()=>searchAllowed(w,p,blockedCells(w),new Set(),{remaining:1,pairs:100},captureAllowedArea(w,p)!),search:()=>null,move:()=>{},release:()=>true,event:()=>{}};
-  expect(processReturnToAllowedArea(w,p,ctx)).toBe(true);expect(p.allowedAreaReturn?.target).toEqual(target);expect(p.state).toBe('moving');expect(p.need).toBeNull();expect(w.piles).toEqual([]);expect(p.hunger).toBeLessThan(before);
+  expect(processReturnToAllowedArea(w,p,ctx)).toBe(true);expect(p.allowedAreaReturn?.target).toEqual(target);expect(p.state).toBe('moving');expect(p.need).toBeNull();expect(w.piles).toEqual([]);
+  setDeclaredSubsystemTick297(w,due);updateNeeds(w,p);
+  expect(p.hunger).toBe(hungerBeforeNextMeal(w,p,from,before));expect(p.hunger).toBeLessThan(before);
 });
