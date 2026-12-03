@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 42 sont terminés et intégrés à main, qui passe au schéma 466. L'import 43 est terminé mais pas encore intégré : il sera intégré avec l'import 44, en cours.
-- **Performances :** perf17 à perf26 sont intégrés, perf23 en partie seulement. perf27 est terminé et attend l'intégration des imports 43 et 44. perf28 est en cours.
+- **Performances :** perf17 à perf26 sont intégrés, perf23 en partie seulement. perf27 et perf28 sont terminés et attendent l'intégration des imports 43 et 44. perf29 est en cours.
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
 
@@ -157,7 +157,13 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Ses essais sur la promenade de la faune et la planification du travail donnaient des résultats mixtes ; ils ont été retirés. Un encodage binaire des envois ralentissait les six paires, il a aussi été retiré.
   - Rejeu strict identique : 1 317 messages, 84 mondes confirmés, 682 sons et les deux sauvegardes finales octet pour octet.
   - Je l'ai placé par-dessus les imports 43 et 44, sans conflit. Il sera intégré après eux, une fois revérifié sur cette base.
-- **perf28** revérifie perf27 sur les nouvelles cadences, puis mesure dans le vrai Worker ce qu'elles changent à ×6, sur Yes et aux Forges. Il continue ensuite à réduire le temps du Worker des Forges vers le budget.
+- **perf28** a revérifié perf27 sur les nouvelles cadences, puis mesuré dans le vrai Worker ce qu'elles changent à ×6, en trois paires par colonie.
+  - **Sur Yes, les cadences font gagner :** la simulation prend 3,6 à 11,5 ms de moins par macro-tick, et le débit confirmé passe de 17,7–28,8 à 26,7–31,7 macro-ticks par seconde.
+  - **Aux Forges, elles font perdre :** les envois d'état différés deviennent plus nombreux et plus lourds. Dans la dernière paire, 10 envois sur 16 sont différés, et leur coût moyen passe de 82,7 à 118,3 ms. Le débit confirmé passe de 25,2–29,0 à 20,1–27,7 macro-ticks par seconde.
+  - Deux optimisations exactes : la réutilisation du répertoire du journal résident, et le retrait d'une recherche redondante par ressource dans la capture d'apparence. À charge fixe, elles gagnent 0,5 à 1,3 ms sur les envois complets de Yes. Sur le débit global, les écarts vont de −8,4 à +0,6 macro-tick par seconde sur Yes et de −4,3 à +1,5 aux Forges : le gain n'est pas établi.
+  - Rejeu strict identique : 1 327 messages, 83 mondes, 682 sons, deux sauvegardes octet pour octet. Le meilleur essai des Forges atteint 33,0 macro-ticks par seconde pour 28,4 ms de Worker.
+  - Le premier passage du minage, dans le contrôle de présentation, signale encore par moments des discontinuités de pose. C'est le cas depuis perf19, témoin compris ; les reprises passent.
+- **perf29** cherche pourquoi les nouvelles cadences provoquent plus d'envois complets et différés, et comment publier seulement ce que l'affichage lit vraiment. Il continuera ensuite vers le budget des Forges, puis sur l'intermittence du minage.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
