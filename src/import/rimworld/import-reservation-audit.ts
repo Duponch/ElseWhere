@@ -68,7 +68,11 @@ function pawnClaim(w:World,p:Pawn,def:string,target:Target):Bound|undefined {
   if(idIs(target,p.research.stationId)||idIs(target,p.research.facilityId))return {kind:'recherche'};
   if(cellIs(target,p.research.spot)||workSeat(w,target,p.research.spot))return {kind:'place de recherche',detail:'Case de service du poste, sans réservation séparée du siège.'};
  }
- if(def==='DoBill'&&p.surgery&&(idIs(target,p.surgery.patientId)||cellIs(target,p.surgery.spot)||workSeat(w,target,p.surgery.spot)))return {kind:'opération médicale',detail:'Patient et chevet portés par la vraie tâche ; dose déjà consommée sans réservation fictive.'};
+ if(def==='DoBill'&&p.surgery){
+  const task=p.surgery,m=task.medicine;
+  if(m&&(idIs(target,m.sourcePileId)||idIs(target,m.carryPileId)))return {kind:'médicament opératoire',detail:task.phase==='pickup'?'Dose originale réservée à la collecte.':'Dose originale réellement portée par le médecin, sans seconde réservation de pile au sol.'};
+  if(idIs(target,task.patientId)||cellIs(target,task.spot)||workSeat(w,target,task.spot))return {kind:'opération médicale',detail:m?'Patient et chevet portés par la vraie tâche ; dose originale encore détenue.':'Patient et chevet portés par la vraie tâche ; dose déjà consommée sans réservation fictive.'};
+ }
  if(def==='DoBill'&&p.cooking){
   const c=p.cooking;
   if(idIs(target,c.stationId))return {kind:'facture'};

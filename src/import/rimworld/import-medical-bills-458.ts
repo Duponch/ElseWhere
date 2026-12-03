@@ -10,6 +10,7 @@ import {surgeryReason} from '../../sim/surgery.ts';
 import {createMedicalRecord} from '../../sim/injury-state.ts';
 import {anestheticCivilBornAt271} from '../../sim/anesthetic.ts';
 import {medicalRemovalFront460,readPlacedExcisionDoses460} from './import-operative-removals-460.ts';
+import {bindImportedMedicalApproach} from './import-medical-preparation.ts';
 import type {CommonSurgery458} from '../../sim/common-surgery-458.ts';
 import type {BodyPartId} from '../../sim/body-definition.ts';
 import type {Pawn} from '../../sim/types.ts';
@@ -128,6 +129,7 @@ export function bindImportedMedicalWork458(j:JobContext):Outcome {
  const deferred=!c.patient.surgeryRequest&&(c.consumedMedicine.length>0||!!c.patient.health?.anesthetic);
  const refuse=(reason:string,origin:GapOrigin='source'):Refusal=>{if(deferred)reportBill(ctx,c,false,reason,origin);return reject(reason,origin);};
  if(text(job,'bill')!==c.id)return refuse('Le pilote ne référence pas l’identité de la facture médicale du patient.');
+ if(toil===7)return bindImportedMedicalApproach(j,c,front.request);
  if(!front.work||toil!==14)return refuse(c.recipe==='Anesthetize'?'Étape instantanée d’anesthésie déjà commencée. L’état clinique et les doses sont conservés.':'Étape médicale inconnue ou préparation au sol non représentée. La demande admissible reste en attente.','importer');
  const cls=driver?.attrs?.Class;if(!driver||cls&&!['JobDriver_DoBill','Verse.AI.JobDriver_DoBill'].includes(cls))return refuse('Classe du pilote opératoire contradictoire.');
  for(const field of ['ended','wantBeginNextToil'])if(at(driver,field)&&text(driver,field)!=='False')return refuse('Pilote opératoire terminé ou en transition.');

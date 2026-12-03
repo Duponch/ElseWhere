@@ -15,6 +15,7 @@ import {lyingPatient} from '../src/sim/care-access.ts';
 import {anestheticCivilBornAt271} from '../src/sim/anesthetic.ts';
 import {EXCISE_CARCINOMA_460} from '../src/sim/excise-carcinoma-460.ts';
 import {GENERAL_REMOVAL_459} from '../src/sim/general-removal-459.ts';
+import {at} from '../src/import/rimworld/xml.ts';
 import {addMaterial,refreshStock,reservedSource} from '../src/sim/materials.ts';
 import type {BodyPartId} from '../src/sim/body-definition.ts';
 import type {World,Cell} from '../src/sim/types.ts';
@@ -102,4 +103,53 @@ it.each(['Euthanize','RemoveBodyPart','ExciseCarcinoma'] as const)('resumes %s w
  for(const ingredient of actual.ingredients??[])expect(reservedSource(w,ingredient.pileId)).toBe(ingredient.quantity);
  expect(patient.health!.anesthetic).toEqual(anesthetic);expect(doctor.skills).toEqual(skills);expect(w.rng).toBe(rng);expect(w.nextId).toBe(next);expect(w.piles.filter(p=>p.kind==='medicine').reduce((n,p)=>n+p.quantity,0)).toBe(medicine);
  expect(f.ctx.notes.after.get('reservations')).toBe(1);check(w);const copy=deserializeWorld(serializeWorld(w));stepWorld(w,3);stepWorld(copy,3);expect(copy).toEqual(w);check(w);
+});
+
+/** Prepare the original dose through native pickup and capture an actual
+ * partly charged travel edge before the doctor reaches the patient's bed. */
+function carriedPreparation(){
+ const f=context(),{w,doctor,patient}=f;
+ expect(applyCommand(w,{type:'surgery-common',pawnId:patient.id,part:'torso',operation:'euthanize'}).ok).toBe(true);
+ expect(applyCommand(w,{type:'priority',pawnId:doctor.id,work:'doctor',value:1}).ok).toBe(true);
+ for(let i=0;i<900;i++){
+  if(doctor.surgery?.phase==='approach'&&doctor.surgery.medicine?.carryPileId&&doctor.motion&&doctor.motion.start<w.tick&&doctor.motion.end>w.tick)break;
+  stepWorld(w);
+ }
+ expect(doctor.surgery?.phase).toBe('approach');expect(doctor.motion).toBeDefined();check(w);
+ const task=structuredClone(doctor.surgery!),edge=structuredClone(doctor.motion!),dose=w.piles.find(q=>q.id===task.medicine!.carryPileId)!;
+ expect(edge.start).toBeLessThan(w.tick);expect(edge.end).toBeGreaterThan(w.tick);expect(patient.health!.anesthetic).toBeUndefined();
+ f.ctx=new ImportContext({...f.ctx.save,ticksGame:w.tick*10},f.ctx.map,w,f.ctx.notes,false);
+ patientSource(f,bill('Euthanize'));
+ const source=readThing(parseXml(`<thing Class="Pawn"><def>Human</def><id>Doctor1</id><jobs><curJob><def>DoBill</def><loadID>903</loadID><bill>Bill_901</bill><targetA>Thing_Patient1</targetA><targetB>Thing_Dose1</targetB><count>1</count><targetQueueB/><countQueue/><placedThings/></curJob><curDriver Class="JobDriver_DoBill"><curToilIndex>7</curToilIndex><workLeft>0</workLeft><billStartTick>0</billStartTick><ticksSpentDoingRecipeWork>0</ticksSpentDoingRecipeWork></curDriver></jobs><pather><moving>True</moving><peMode>OnCell</peMode><destination>${raw(w,task.spot)}</destination><nextCell>${raw(w,edge.to)}</nextCell><nextCellCostInitial>${(edge.end-edge.start)*10}</nextCellCostInitial><nextCellCostLeft>${(edge.end-w.tick)*10}</nextCellCostLeft></pather></thing>`));
+ f.ctx.thingIds.set(source.id,doctor.id);f.ctx.thingIds.set('Dose1',dose.id);f.ctx.map.things.unshift(source);
+ const reservations=parseXml('<map><reservationManager><reservations><li><claimant>Thing_Doctor1</claimant><target>Thing_Patient1</target><job>Job_903</job><maxPawns>1</maxPawns><stackCount>-1</stackCount></li><li><claimant>Thing_Doctor1</claimant><target>Thing_Dose1</target><job>Job_903</job><maxPawns>1</maxPawns><stackCount>1</stackCount></li></reservations></reservationManager></map>');
+ f.ctx.map.node.children.push(...reservations.children);
+ delete patient.surgeryRequest;delete doctor.surgery;doctor.x=edge.from.x;doctor.z=edge.from.z;doctor.path=[];doctor.moveCooldown=0;delete doctor.motion;doctor.state='idle';doctor.interruptedCargo=true;
+ return {...f,source,task,edge,dose};
+}
+
+it('resumes the original carried surgical dose away from the bedside with its reservation and charged edge',()=>{
+ const {ctx,w,doctor,patient,task,edge,dose}=carriedPreparation(),before={health:structuredClone(patient.health),piles:structuredClone(w.piles),skills:structuredClone(doctor.skills),rng:w.rng,next:w.nextId};
+ importActiveJobs(ctx);auditImportedReservations(ctx);
+ expect(doctor.surgery).toEqual({...task,medicine:{item:dose.item,sourcePileId:dose.id,carryPileId:dose.id,quantity:1}});
+ expect(doctor.motion).toMatchObject({from:edge.from,to:edge.to,start:edge.start,end:edge.end,coreMove297:true});
+ expect(doctor.moveCooldown).toBe(edge.end-w.tick);expect(doctor.x!==task.spot.x||doctor.z!==task.spot.z).toBe(true);
+ expect(doctor.interruptedCargo).toBeUndefined();expect(patient.health).toEqual(before.health);expect(w.piles).toEqual(before.piles);expect(doctor.skills).toEqual(before.skills);expect(w.rng).toBe(before.rng);expect(w.nextId).toBe(before.next);
+ expect(ctx.notes.after.get('reservations')).toBe(2);check(w);
+ const reload=deserializeWorld(serializeWorld(w));for(let i=0;i<120&&!doctor.surgery?.consumedMedicine;i++){stepWorld(w);stepWorld(reload);}
+ expect(doctor.surgery?.consumedMedicine).toBe(dose.item);expect(w.piles.some(q=>q.id===dose.id)).toBe(false);expect(reload).toEqual(w);check(w);
+});
+
+it.each(['reservation','dose','destination','work','queue','edge'] as const)('refuses contradictory surgical travel proof: %s',kind=>{
+ const {ctx,w,doctor,patient,source}=carriedPreparation();
+ if(kind==='reservation')at(ctx.map.node,'reservationManager/reservations')!.children=[];
+ if(kind==='dose')at(source.node,'jobs/curJob/targetB')!.text='Thing_OtherDose';
+ if(kind==='destination')at(source.node,'pather/destination')!.text=raw(w,{x:1,z:1});
+ if(kind==='work')at(source.node,'jobs/curDriver/ticksSpentDoingRecipeWork')!.text='1';
+ if(kind==='queue')at(source.node,'jobs/curJob/targetQueueB')!.children.push(parseXml('<li>Thing_OtherDose</li>'));
+ if(kind==='edge')at(source.node,'pather/nextCellCostLeft')!.text='0';
+ const before={doctor:structuredClone(doctor),health:structuredClone(patient.health),piles:structuredClone(w.piles),rng:w.rng,next:w.nextId};
+ importActiveJobs(ctx);
+ expect(patient.surgeryRequest?.common458).toBe('euthanize');expect(doctor).toEqual(before.doctor);expect(patient.health).toEqual(before.health);expect(w.piles).toEqual(before.piles);expect(w.rng).toBe(before.rng);expect(w.nextId).toBe(before.next);
+ expect(ctx.notes.after.get('active-jobs')??0).toBe(0);check(w);
 });
