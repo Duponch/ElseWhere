@@ -189,6 +189,7 @@ test('hospital surgery multiplies quality and environment once, requires physica
   const ordinary=surgerySuccessChance(chanceInput);
   expect(surgerySuccessChance({...chanceInput,bedSurgeryFactor:bedSurgeryFactor(bed)})).toBeCloseTo(ordinary*1.1);
   expect(surgerySuccessChance({...chanceInput,patientGlow:1,roomCleanliness:5,outdoors:false,bedSurgeryFactor:1.1})).toBe(.98);
+  world.rng=17;
   expect(applyCommand(world,{type:'surgery-request',pawnId:patient.id,part:'left-arm'})).toEqual({ok:true});
   doctor.priorities.doctor=1;
   expect(surgeryReason(world,doctor,patient)).toMatch(/installé dans un lit/);expect(patient.health!.anesthetic).toBeUndefined();
