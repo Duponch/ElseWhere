@@ -82,7 +82,7 @@ export function orbitalStock(w:World,ship:OrbitalShip,state:Pick<OrbitalState,'r
     const textbookCount=orbitalRandom(state)<.5?1:2;
     for(const item of [...Array<'textbook'>(textbookCount).fill('textbook'),'schematic'] as const){
       const id=w.nextId++;if(!Number.isSafeInteger(id)||!Number.isSafeInteger(w.nextId))return result;
-      const book=generateStudyBook391(item,id,()=>orbitalRandom(state));
+      const book=generateStudyBook391(item,id,()=>orbitalRandom(state),w);
       result.push({id,item,kind:'book',quantity:1,owner:{type:'orbital-ship',shipId:ship.id},book});
     }
   }

@@ -37,7 +37,8 @@ test('a native orbital textbook can be purchased, delivered and read for its own
  if(book.book?.revision!==2||!book.book.lessons)throw Error('Expected an original textbook');
  const skill=book.book.lessons[0]!.skill;
  reader.skills[skill]={level:1,xp:0,dailyXp:0,passion:0};
- expect(w.piles.some(p=>p.item==='schematic'&&p.book?.revision===2&&p.book.topics?.length===1)).toBe(true);
+ const stockSchematic=w.piles.find(p=>p.item==='schematic'&&p.owner.type==='orbital-ship'&&p.owner.shipId===ids.shipId);
+ expect(stockSchematic?.book).toMatchObject({revision:2,topics:[expect.objectContaining({project:expect.any(String)}),expect.objectContaining({project:expect.any(String)})]});
  command(w,{type:'order-orbital-trade',pawnId:reader.id,shipId:ids.shipId,consoleId:ids.consoleId});
  until(w,()=>reader.orbitalTrade?.phase==='ready');
  const lines=[{pileId:book.id,quantity:1}],quote=quoteOrbitalTrade(w,reader.id,ids.shipId,lines);
@@ -70,11 +71,16 @@ test('strict metadata guard rejects future fields and accessors without reading 
 
 test('future study books use Core quality rates without changing their two-draw commercial contract',()=>{
  const skillRates=[.05,.075,.1,.125,.15,.175,.2],researchRates=[.008,.012,.016,.02,.024,.028,.032],seen=new Set<string>();
+ const w=emptyLandscape(482,32,32);
  for(const item of ['textbook','schematic'] as const)for(const draws of [[.5,.5],[Math.exp(-2),.125],[Math.exp(-2),.25],[1/4294967296,.25]]){
-  let count=0;const book=generateStudyBook391(item,55,()=>draws[count++]!),quality=WEAPON_QUALITIES.indexOf(book.quality);seen.add(book.quality);
+  let count=0;const book=generateStudyBook391(item,55,()=>draws[count++]!,w),quality=WEAPON_QUALITIES.indexOf(book.quality);seen.add(book.quality);
   expect(count).toBe(2);
   if(book.lessons)expect(book.lessons[0]!.gain).toBe(skillRates[quality]);
-  else expect(book.topics[0]!.gain).toBe(researchRates[quality]);
+  else {
+   const base=Math.fround(researchRates[quality]!);
+   const gain=book.topics.length===1?base:Math.fround(Math.fround(base*1.25)/2);
+   expect(book.topics.map(topic=>topic.gain)).toEqual(Array(book.topics.length).fill(gain));
+  }
  }
  expect(seen).toEqual(new Set(['normal','good','excellent','masterwork']));
 });
