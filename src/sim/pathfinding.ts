@@ -184,7 +184,7 @@ export function routeToCell(world: World, target: Cell, reachable: Reachability)
   let cursor = cellIndex(world, target.x, target.z);
   if(!hasReachableCell(reachable,cursor))return null;
   if(cursor===reachable.start)return [];
-  const field=resolveField(reachable,new Set([cursor]));
+  const field='kind' in reachable?reachable.resolve(new Set([cursor])):reachable;
   const path:Cell[]=[];
   while(cursor!==field.start){path.push({x:cursor%world.width,z:Math.floor(cursor/world.width)});cursor=field.parents[cursor]!;}
   return markActorPathCreated297(path.reverse());
@@ -231,9 +231,14 @@ export function reachableCells(world: World, start: Cell, blocked: Uint8Array, o
 
 export function routeToJob(world: World, target: Cell & { kind?: string; orientation?: 0 | 1 | 2 | 3; footprint?: 'standard' | 'legacy-single' }, reachable: Reachability, allowTarget = false,geometry?:StructureNavigationGeometry): Cell[] | null {
   const cells = target.kind ? footprintCells(target as Job) : [target];
-  const candidates: Cell[] = cells.flatMap(cell => workNeighbours(cell,target.kind,woodWallTouch301(world,target))).filter(cell => (allowTarget || !cells.some(occupied => occupied.x === cell.x && occupied.z === cell.z))&&canStopAt(world,cell,reachable)&&(target.kind!=='smooth-floor'&&target.kind!=='smooth-wall'||canTouchSmoothFloor281(world,cell,target,geometry)));
-  if ((allowTarget||target.kind==='smooth-floor')&&canStopAt(world,target,reachable)) candidates.unshift({ x: target.x, z: target.z });
-  const goals=new Set(candidates.filter(c=>inBounds(world,c.x,c.z)).map(c=>cellIndex(world,c.x,c.z)).filter(i=>hasReachableCell(reachable,i)));
+  const candidates:number[]=[],wallTouch=woodWallTouch301(world,target);
+  const smoothing=target.kind==='smooth-floor'||target.kind==='smooth-wall';
+  for(const origin of cells)for(const cell of workNeighbours(origin,target.kind,wallTouch)){
+    if((allowTarget||!cells.some(occupied=>occupied.x===cell.x&&occupied.z===cell.z))&&canStopAt(world,cell,reachable)&&(!smoothing||canTouchSmoothFloor281(world,cell,target,geometry)))candidates.push(cellIndex(world,cell.x,cell.z));
+  }
+  if((allowTarget||target.kind==='smooth-floor')&&canStopAt(world,target,reachable))candidates.unshift(cellIndex(world,target.x,target.z));
+  const goals=new Set<number>();
+  for(const index of candidates)if(hasReachableCell(reachable,index))goals.add(index);
   if(!goals.size)return null;
   if(goals.has(reachable.start))return [];
   const field=resolveField(reachable,goals);
@@ -241,9 +246,7 @@ export function routeToJob(world: World, target: Cell & { kind?: string; orienta
   // the value routeCost would read after reconstructing it. Keep the first
   // candidate on a tie and materialize only the winning parent chain.
   let best=-1,bestCost=Infinity;
-  for (const cell of candidates) {
-    if (!inBounds(world, cell.x, cell.z)) continue;
-    const index=cellIndex(world,cell.x,cell.z);
+  for (const index of candidates) {
     if(!hasReachableCell(field,index))continue;
     const cost=field.costs[index]!;
     if(best===-1||cost<bestCost){best=index;bestCost=cost;}

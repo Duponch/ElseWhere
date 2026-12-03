@@ -97,6 +97,13 @@ export class WeightedSearch {
       }
     }
     if(allGroups&&!remaining)goalCost=0;
+    // A resumed query for a settled target often has no eligible layer left.
+    // Only read the terrain cost programs when some node can be relaxed.
+    let pending=this.pending;
+    if(pending===undefined||!(costs[pending]!<=goalCost)){
+      this.field.unreachedGroups=remaining;
+      return this.field;
+    }
     // The loop below reads the same lookups in the same order as a plain
     // relaxation of the eight DIRECTIONS; it only keeps per-node facts in
     // locals (every lookup is a pure function of its index during a search).
@@ -105,7 +112,6 @@ export class WeightedSearch {
     const extraColumns=verifyTerrainWriteCaches?undefined:searchNavigationCostColumns(extraCosts),floorColumns=verifyTerrainWriteCaches?undefined:searchNavigationCostColumns(floors);
     const cardinal=this.cardinal,diagonal=this.diagonal;
     let topology:OwnedNavigationGrid379|undefined,compiledAttempted=false;
-    let pending=this.pending;
     while(pending!==undefined&&costs[pending]!<=goalCost) {
       const index=pending;settled[index]=1;field.visited++;
       if(goals?.has(index))goalCost=costs[index]!;
