@@ -45,7 +45,7 @@ test('same-renderer image preparation holds every World application but continue
   expect(f.adoptOrderRoutes.mock.calls).toEqual(inputs.map(world=>[world,field(f.core,'selectedPawns')]));
   expect(f.admit.mock.calls.map(c=>c[0])).toEqual(inputs);expect(f.adopt).toHaveBeenCalledTimes(3);expect(f.applied).not.toHaveBeenCalled();expect(field<{world:World;reset:boolean}>(f.core,'pendingSurfaceWorld')).toEqual({world:inputs[2],reset:true});expect(JSON.stringify(inputs)).toBe(before);
   f.gate.resolve();await job;
-  expect(f.applied).toHaveBeenCalledExactlyOnceWith(inputs[2],true);expect(field(f.core,'renderer')).toBe(renderer);expect(renderer.dispose).not.toHaveBeenCalled();expect(field(f.core,'preparing')).toBe(false);expect(field(f.core,'sharedSurfacePreparation')).toBeUndefined();expect(f.graphics.preferences.style).toBe('origami');expect(f.graphics.prepareSharedSurfaceAssets).toHaveBeenCalledTimes(3);expect(f.renderer.initTexture).toHaveBeenCalledTimes(3);expect(f.graphics.surfacePreparation.dirty).toBe(false);
+  expect(f.applied).toHaveBeenCalledExactlyOnceWith(inputs[2],true,false);expect(field(f.core,'renderer')).toBe(renderer);expect(renderer.dispose).not.toHaveBeenCalled();expect(field(f.core,'preparing')).toBe(false);expect(field(f.core,'sharedSurfacePreparation')).toBeUndefined();expect(f.graphics.preferences.style).toBe('origami');expect(f.graphics.prepareSharedSurfaceAssets).toHaveBeenCalledTimes(3);expect(f.renderer.initTexture).toHaveBeenCalledTimes(3);expect(f.graphics.surfacePreparation.dirty).toBe(false);
   expect(f.events.indexOf('compile')).toBeLessThan(f.events.indexOf('apply:13:true'));expect(f.events.at(-1)).toBe('upload');
  }finally{f.gate.resolve();await job.catch(()=>{});f.texture.dispose();}
 });
@@ -54,7 +54,7 @@ test('a failed candidate prepares the previous preference on the same renderer b
  const f=fixture(),old={...f.graphics.preferences};f.compile.mockImplementationOnce(async()=>{await f.gate.promise;throw Error('TEST candidate compile failed');}).mockImplementationOnce(async()=>{f.events.push('rollback-compiled');});const job=begin(f),handled=job.catch(error=>error),world=packet(15);
  try{
   call(f.core,'applyWorld',world,false);f.gate.resolve();const error=await handled;
-  expect(error).toBeInstanceOf(Error);expect((error as Error).message).toBe('TEST candidate compile failed');expect(f.graphics.preferences).toEqual(old);expect(f.compile).toHaveBeenCalledTimes(2);expect(f.applied).toHaveBeenCalledExactlyOnceWith(world,false);expect(f.events.indexOf('rollback-compiled')).toBeLessThan(f.events.indexOf('apply:15:false'));expect(field(f.core,'fatalError')).toBeUndefined();expect(f.renderer.dispose).not.toHaveBeenCalled();expect(field(f.core,'preparing')).toBe(false);
+  expect(error).toBeInstanceOf(Error);expect((error as Error).message).toBe('TEST candidate compile failed');expect(f.graphics.preferences).toEqual(old);expect(f.compile).toHaveBeenCalledTimes(2);expect(f.applied).toHaveBeenCalledExactlyOnceWith(world,false,false);expect(f.events.indexOf('rollback-compiled')).toBeLessThan(f.events.indexOf('apply:15:false'));expect(field(f.core,'fatalError')).toBeUndefined();expect(f.renderer.dispose).not.toHaveBeenCalled();expect(field(f.core,'preparing')).toBe(false);
  }finally{f.gate.resolve();await handled;f.texture.dispose();}
 });
 
