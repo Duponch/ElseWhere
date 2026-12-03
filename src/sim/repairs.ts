@@ -12,7 +12,7 @@ import type { Job,Pawn,World,Structure } from './types.ts';
 import { structureById,captureStructureNavigation } from './structure-navigation.ts';
 import {sharesConstructionLayer} from './power-grid.ts';
 
-export interface RepairTarget { structureId:number; warmed?:true }
+export interface RepairTarget { structureId:number; warmed?:true; loadedReset453?:true }
 function repairCellBusy382(world:World,s:Structure,busy:ReadonlySet<number>):boolean {
   if(!busy.has(s.z*world.width+s.x))return false;
   if(world.schemaVersion<382||!isWallAttachment(s.kind)&&!captureStructureNavigation(world).at(s).some(other=>isWallAttachment(other.kind)))return true;
@@ -48,9 +48,14 @@ export function advanceRepair(world:World,pawn:Pawn,job:Job,light:number,body:Bo
   pawn.path=[];pawn.state='working';
   for(let core=0;core<10;core++){
     advanceWork(job,1.7*light*constructionSpeed(pawn)*physicalWorkFactor(pawn,'build',body));
-    const threshold=job.repair!.warmed?20:80;
+    // JobDriver_Repair does not expose ticksToNextRepair. Its reconstructed
+    // driver starts at zero (SetupToils never reruns initAction). Retain that
+    // boundary as an unpaid, one-use native phase, not invented warmup work.
+    const reset=world.schemaVersion>=453&&job.repair!.loadedReset453===true;
+    const threshold=reset?0:job.repair!.warmed?20:80;
     if(job.progress>=threshold){
       setWorkUnits(job,(job.progress-threshold)*WORK_FRACTIONS+(job.workRemainder??0));job.repair!.warmed=true;
+      if(reset)delete job.repair!.loadedReset453;
       if(--s.damage===0){learnSkill(pawn.skills.construction,50*(core+1),pawn);delete s.damage;structureDamageChanged379(world,s);return true;}
     }
   }

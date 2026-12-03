@@ -8,6 +8,7 @@ import { isRepairableStructure,structureMaxHp } from './thing-damage-rules.ts';
 import { barrierMaxHp,isBarrier } from './barriers.ts';
 import { CONSTRUCTION_MATERIALS } from './building-materials.ts';
 import { repairWanted } from './repairs.ts';
+import {ancientRepairContact256} from './ancient-monument-runtime-256.ts';
 import { ITEM_DEFINITIONS,V219_ITEM_IDS } from './items.ts';
 import { validFireResourceLosses } from './fire-save.ts';
 import type { World } from './types.ts';
@@ -36,11 +37,15 @@ export function validateBarriers(world:World,version:number):string[] {
   for(const j of world.jobs){
     const r:unknown=j.repair;
     if(j.kind!=='repair'){if(r!==undefined)errors.push('Unexpected repair target.');continue;}
-    if(version<67||!object(r)||Object.keys(r).some(k=>!['structureId','warmed'].includes(k))||!integer(r.structureId,1)||r.warmed!==undefined&&r.warmed!==true){errors.push('Invalid repair job.');continue;}
+    if(version<67||!object(r)||Object.keys(r).some(k=>!['structureId','warmed','loadedReset453'].includes(k))||!integer(r.structureId,1)||r.warmed!==undefined&&r.warmed!==true){errors.push('Invalid repair job.');continue;}
+    if(Object.hasOwn(r,'loadedReset453')){
+      const p=world.pawns.find(p=>p.id===j.reservedBy&&p.jobId===j.id);
+      if(version<453||r.loadedReset453!==true||r.warmed!==undefined||j.progress!==0||j.workRemainder!==undefined||j.status!=='active'||!p||p.state!=='working'||p.path.length||p.moveCooldown!==0||(p.motion?.end??0)>world.tick||!ancientRepairContact256(world,p,j))errors.push('Invalid or future loaded Repair reset boundary.');
+    }
     const s=world.structures.find(s=>s.id===r.structureId);
     if(!s||!(version>=87?isRepairableStructure(s):isBarrier(s))||s.x!==j.x||s.z!==j.z||s.orientation!==j.orientation||s.footprint!==j.footprint||j.material!==undefined||j.deconstruction||j.construction||j.furniture||j.clearance||j.growingZoneId!==undefined||j.escrow.wood||j.escrow.food)errors.push('Repair does not match its building.');
     if(!errors.length&&!repairWanted(world,j))errors.push('Repair outside home, undamaged or marked for removal.');
-    if(j.reservedBy===null&&(j.progress!==0||j.workRemainder!==undefined||r.warmed))errors.push('Interrupted repair kept work.');
+    if(j.reservedBy===null&&(j.progress!==0||j.workRemainder!==undefined||r.warmed||r.loadedReset453))errors.push('Interrupted repair kept work.');
   }
   return errors;
 }

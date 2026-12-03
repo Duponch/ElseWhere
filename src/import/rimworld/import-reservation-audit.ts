@@ -16,6 +16,8 @@ type Bound={kind:string;detail?:string};
 const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
 const idIs=(target:Target,id:number|null|undefined):boolean=>'id'in target&&target.id===id;
 const cellIs=(target:Target,cell:Cell|undefined):boolean=>'cell'in target&&!!cell&&same(target.cell,cell);
+const recreationJobs={Play_Chess:'chess',Play_Horseshoes:'horseshoes',SocialRelax:'social-relax',Play_Billiards:'billiards',Play_Poker:'poker'} as const;
+const recreationFor=(def:string)=>Object.hasOwn(recreationJobs,def)?recreationJobs[def as keyof typeof recreationJobs]:undefined;
 const sourceCell=(ctx:ImportContext,raw:string):Cell|undefined=>{
  const m=/^\(\s*(-?\d+)\s*,\s*-?\d+\s*,\s*(-?\d+)\s*\)$/.exec(raw);
  if(!m)return;const c=ctx.coordinates.cell({x:Number(m[1]),z:Number(m[2])});
@@ -26,7 +28,13 @@ const jobIdentity=(node:XmlNode|undefined):string|undefined=>{
 };
 
 function haulClaim(w:World,h:HaulTask,def:string,target:Target):Bound|undefined {
- if(def!=='HaulToCell'&&def!=='Refuel')return;
+ if(def==='HaulToContainer'&&h.constructionBatch379){
+  const batch=h.constructionBatch379,source=batch.sources.find(row=>idIs(target,row.pileId)),building=batch.destinations.find(row=>idIs(target,row.jobId));
+  if(source)return {kind:'matériaux de chantier',detail:`Quantité réservée dans la pile source : ${source.quantity}.`};
+  if(building)return {kind:'approvisionnement de chantier',detail:`Quantité réservée au chantier : ${building.quantity}.`};
+  if(idIs(target,h.carryPileId))return {kind:'matériaux de chantier',detail:'Pile réellement portée et réservée aux dépôts prévus.'};
+ }
+ if(def!=='HaulToCell'&&def!=='Refuel'&&!(def==='Hunt'&&h.destination.type==='stockpile'&&h.destination.forHunting))return;
  if(idIs(target,h.sourcePileId)||idIs(target,h.carryPileId))return {kind:'transport',detail:h.phase==='pickup'?`Quantité réservée par le transport natif : ${h.quantity}.`:`Quantité portée par le transport natif : ${h.quantity} ; plus de réservation autonome de la pile source.`};
  const d=h.destination;
  if(d.type==='stockpile'){
@@ -49,6 +57,13 @@ function pawnClaim(w:World,p:Pawn,def:string,target:Target):Bound|undefined {
   if(p.animalRescue&&(idIs(target,p.animalRescue.animalId)||idIs(target,p.animalRescue.spotId)))return {kind:'sauvetage animal'};
  }
  if(p.haul){const claim=haulClaim(w,p.haul,def,target);if(claim)return claim;}
+ if(def==='HaulToContainer'&&p.burial&&(idIs(target,p.burial.corpseId)||idIs(target,p.burial.graveId)))return {kind:'inhumation'};
+ if(def==='TendPatient'){
+  const service=p.tend??p.animalCare;
+  const patient=p.tend?.patientId??p.animalCare?.animalId;
+  if(service&&(idIs(target,patient)||idIs(target,service.medicine?.sourcePileId)||idIs(target,service.medicine?.carryPileId)||cellIs(target,service.spot)))return {kind:'soin'};
+ }
+ if(def==='Hunt'&&p.hunting&&idIs(target,p.hunting.animalId))return {kind:'chasse'};
  if(def==='Research'&&p.research){
   if(idIs(target,p.research.stationId)||idIs(target,p.research.facilityId))return {kind:'recherche'};
   if(cellIs(target,p.research.spot)||workSeat(w,target,p.research.spot))return {kind:'place de recherche',detail:'Case de service du poste, sans réservation séparée du siège.'};
@@ -61,9 +76,17 @@ function pawnClaim(w:World,p:Pawn,def:string,target:Target):Bound|undefined {
   if(cellIs(target,c.spot)||workSeat(w,target,c.spot))return {kind:'place de facture',detail:'Case de service du poste, sans réservation séparée du siège.'};
  }
  if(def==='LayDown'&&p.need?.kind==='sleep'&&(idIs(target,p.need.bedId)||cellIs(target,p.need.target)))return {kind:'place de repos',detail:'La place réellement occupée ou visée est portée par la tâche de repos.'};
- if((def==='Play_Chess'||def==='Play_Horseshoes')&&p.recreation.task?.activity===(def==='Play_Chess'?'chess':'horseshoes')){
+ if(p.recreation.task&&p.recreation.task.activity===recreationFor(def)){
   const r=p.recreation.task;
-  if(idIs(target,r.buildingId)||idIs(target,r.seatId)||cellIs(target,r.target))return {kind:'loisir'};
+  if(r.activity!=='social-relax'&&idIs(target,r.buildingId)||idIs(target,r.seatId)||cellIs(target,r.target))return {kind:'loisir'};
+ }
+ if((def==='Mine'||def==='ConstructFinishFrame'||def==='Repair')&&p.jobId!==null){
+  const j=w.jobs.find(q=>q.id===p.jobId&&q.reservedBy===p.id);
+  if(j){
+   const tile=w.tiles[j.z*w.width+j.x];
+   const id=def==='Mine'?tile?.mineable?.id??tile?.collapsedRock?.id:def==='Repair'?j.repair?.structureId:j.id;
+   if(idIs(target,id)||def==='Mine'&&cellIs(target,j))return {kind:def==='Mine'?'extraction':def==='Repair'?'réparation':'construction'};
+  }
  }
  if((def==='Harvest'||def==='Sow'||def==='CutPlant')&&p.jobId!==null){
   const j=w.jobs.find(j=>j.id===p.jobId&&j.reservedBy===p.id);
@@ -91,10 +114,14 @@ const nativeTask=(p:Pawn|undefined,a:WildAnimal|undefined,def:string):boolean=>{
  if(p)switch(def){
   case 'Rescue':return !!(p.rescue||p.animalRescue);
   case 'HaulToCell':case 'Refuel':return !!p.haul;
+  case 'HaulToContainer':return !!(p.haul||p.burial);
+  case 'TendPatient':return !!(p.tend||p.animalCare);
+  case 'Hunt':return !!(p.hunting||p.haul);
+  case 'Mine':case 'ConstructFinishFrame':case 'Repair':return p.jobId!==null;
   case 'Research':return !!p.research;
   case 'DoBill':return !!p.cooking;
   case 'LayDown':return p.need?.kind==='sleep';
-  case 'Play_Chess':case 'Play_Horseshoes':return !!p.recreation.task;
+  case 'Play_Chess':case 'Play_Horseshoes':case 'SocialRelax':case 'Play_Billiards':case 'Play_Poker':return !!p.recreation.task;
   case 'Harvest':case 'Sow':case 'CutPlant':return p.jobId!==null;
   case 'Clean':return !!p.cleaning;
   case 'OperateDeepDrill':case 'UseGroundPenetratingScanner':return !!p.deepWork;

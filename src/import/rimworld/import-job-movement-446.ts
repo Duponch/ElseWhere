@@ -17,6 +17,7 @@ export function resumeImportedJobMovement446(ctx:ImportContext,p:Pawn,node:XmlNo
  if(ctx.w.schemaVersion<446||p.state!=='moving'||p.motion)return;
  const def=text(node,'jobs/curJob/def'),toil=num(node,'jobs/curDriver/curToilIndex'),
   currentIngredient=ctx.thingIds.get(referencedThingId(text(node,'jobs/curJob/targetB')??'')??'');
+ const sourceMode=text(node,'pather/peMode');
  let target:Cell|undefined,thingId:number|undefined,contacts:Cell[]|undefined,mode:'OnCell'|'InteractionCell'|'ClosestTouch'|'Touch';
  if(p.research){target=p.research.spot;thingId=p.research.stationId;mode='InteractionCell';}
  else if(p.deepWork){target=p.deepWork.spot;thingId=p.deepWork.structureId;mode='InteractionCell';}
@@ -52,16 +53,39 @@ export function resumeImportedJobMovement446(ctx:ImportContext,p:Pawn,node:XmlNo
   if(p.haul.phase==='pickup'){target=haulOrderCell(ctx.w,p.haul);thingId=p.haul.sourcePileId;}
   else target=destinationCell(ctx.w,p.haul.destination)??undefined;
  }
+ else if(def==='HaulToContainer'&&p.haul?.phase==='pickup'&&toil===1){
+  if(sourceMode!=='Touch'&&sourceMode!=='OnCell')return;
+  mode=sourceMode;target=haulOrderCell(ctx.w,p.haul);thingId=p.haul.sourcePileId;
+ }
+ else if(def==='HaulToContainer'&&p.haul?.destination.type==='job'&&toil===5){
+  const {jobId}=p.haul.destination,frame=ctx.w.jobs.find(j=>j.id===jobId);
+  const cell=importedMovementCell(ctx,node,'pather/destination');
+  if(!frame||!cell)return;
+  const footprint=footprintCells(frame);
+  if(footprint.some(c=>c.x===cell.x&&c.z===cell.z)||!footprint.some(c=>Math.abs(c.x-cell.x)+Math.abs(c.z-cell.z)===1))return;
+  mode='OnCell';target=cell;
+ }
+ else if(def==='HaulToContainer'&&p.burial){
+  const burial=p.burial;
+  if(burial.phase==='pickup'&&toil===1){
+   const corpse=ctx.w.piles.find(q=>q.id===burial.corpseId);if(corpse?.owner.type!=='ground')return;
+   if(sourceMode!=='Touch'&&sourceMode!=='OnCell')return;
+   mode=sourceMode;target=corpse.owner;thingId=corpse.id;
+  }else if(burial.phase==='carry'&&toil===5){
+   const grave=ctx.w.structures.find(s=>s.id===burial.graveId);if(!grave)return;
+   mode='Touch';target=grave;thingId=grave.id;contacts=footprintCells(grave);
+  }else return;
+ }
  else return;
  const rawDestination=text(node,'pather/destination'),cell=importedMovementCell(ctx,node,'pather/destination'),
-  id=ctx.thingIds.get(referencedThingId(rawDestination??'')??''),sourceMode=text(node,'pather/peMode');
+  id=ctx.thingIds.get(referencedThingId(rawDestination??'')??'');
  if(!target||sourceMode!==mode||!(cell?cell.x===target.x&&cell.z===target.z:thingId!==undefined&&id===thingId))return;
  const w=ctx.w,occupied=new Set<number>();let blocked:ReturnType<typeof blockedCells>|undefined;
  const movement=readImportedChargedEdge(ctx,p,node,from=>{
   const reach=reachableCells(w,from,blocked??=blockedCells(w),occupied);
   let path:Cell[]|null;
   if(mode==='Touch'){
-   path=null;for(const cell of contacts??[target]){const candidate=routeToJob(w,cell,reach,true);if(candidate&&(!path||candidate.length<path.length))path=candidate;}
+   path=null;for(const cell of contacts??[target]){const candidate=routeToJob(w,cell,reach,def!=='HaulToContainer');if(candidate&&(!path||candidate.length<path.length))path=candidate;}
   }else path=mode==='ClosestTouch'&&(from.x!==target.x||from.z!==target.z)?routeToJob(w,target,reach):routeToCell(w,target,reach);
   return path&&path.every(c=>allowedAreaAllows(w,p,c))?path:undefined;
  },(from,to)=>canStep(w,from,to,blocked??=blockedCells(w),occupied)&&allowedAreaAllows(w,p,to));

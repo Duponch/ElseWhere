@@ -102,7 +102,8 @@ export function processRecreation(world: World, pawn: Pawn, context: NeedContext
       // started) keeps running while the player walks to the next shot.
       const between=task.activity==='billiards'&&task.since354!==undefined;
       if(between&&billiardsGameOver354(world,task)){context.event(`${pawn.name} termine son loisir : ${labels[task.activity]}.`);context.release();return true;}
-      if(pawn.x!==task.target.x||pawn.z!==task.target.z||task.activity==='watch-television'&&world.schemaVersion>=446&&(pawn.moveCooldown>0||(pawn.motion?.end??0)>world.tick)) {context.move(task.target,true);return true;}
+      const needsSettledContact=task.activity==='watch-television'&&world.schemaVersion>=446||world.schemaVersion>=453&&(task.activity==='social-relax'||task.activity==='poker'||task.activity==='billiards');
+      if(pawn.x!==task.target.x||pawn.z!==task.target.z||needsSettledContact&&(pawn.moveCooldown>0||(pawn.motion?.end??0)>world.tick)) {context.move(task.target,true);return true;}
       task.phase='active';pawn.path=[];pawn.state='recreating';
       if(!between)context.event(`${pawn.name} commence à ${labels[task.activity]}.`);
       if(task.activity==='billiards')task.since354??=world.tick;

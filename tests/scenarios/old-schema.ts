@@ -122,6 +122,7 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<453)delete o.loadedReset453;
   if(version<452){
     delete o.lastMassAnimalInsanityCore452;
     if('species' in o&&o.species!=='thrumbo')delete o.exitAtCore382;

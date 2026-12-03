@@ -11,7 +11,8 @@ import {medicalCamp,controlledInjury} from './scenarios/health.ts';
 import {fixtureBuilding} from './scenarios/deconstruction.ts';
 import {asOldSchema,asNumberOnly} from './scenarios/old-schema.ts';
 import {applyCommand,stepWorld,refreshStock,validateWorld,serializeWorld,deserializeWorld} from '../src/sim/index';
-import {addMaterial} from '../src/sim/materials.ts';
+import {addMaterial,reservedDestination,reservedSource} from '../src/sim/materials.ts';
+import {deliveredMaterial} from '../src/sim/construction-materials.ts';
 import {cookingSpot,newCookingBill,ingredientPlaceFree,ingredientWithinReach} from '../src/sim/cooking-bills.ts';
 import {productionWorkTotal} from '../src/sim/production-recipes.ts';
 import {groundCapacity} from '../src/sim/ground-placement.ts';
@@ -24,6 +25,8 @@ import {productionResearchUnlocked,existingProductionAllowed} from '../src/sim/m
 import {smithingWorkTotal267} from '../src/sim/smithing-content-267.ts';
 import {auditImportedReservations} from '../src/import/rimworld/import-reservation-audit.ts';
 import {newPowerState} from '../src/sim/power-rules.ts';
+import {initialGrave} from '../src/sim/burial.ts';
+import {funeralFixture} from './scenarios/hygiene-ui.ts';
 
 function context(count=1):ImportContext{
  const save=readRwsSave(readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8')),w=medicalCamp(count),coords=new RwsLocalCoordinates(w.width,w.height);
@@ -48,6 +51,54 @@ function pile(ctx:ImportContext,ref:string,quantity:number,owner:MaterialPile['o
  addMaterial(ctx.w,kind,quantity,owner,item);const p=ctx.w.piles.at(-1)!;ctx.thingIds.set(ref,p.id);return p;
 }
 const check=(ctx:ImportContext)=>{expect(validateWorld(ctx.w)).toEqual([]);expect(validateWorld(deserializeWorld(serializeWorld(ctx.w)))).toEqual([]);};
+
+it('resumes the actual pickup and container queues of a construction haul',()=>{
+ const ctx=context(),w=ctx.w,p=w.pawns[0]!;
+ delete p.background;Object.assign(p,{x:7,z:10,hunger:100,rest:100});p.priorities.build=1;p.skills.construction.level=20;
+ const first=pile(ctx,'Wood1',3,{type:'ground',x:8,z:10},'wood','wood');
+ const second=pile(ctx,'Wood2',7,{type:'ground',x:11,z:10},'wood','wood');
+ for(const x of [14,18])expect(applyCommand(w,{type:'designate',kind:'wall',material:'wood',x,z:12}).ok).toBe(true);
+ const a=w.jobs[0]!,b=w.jobs[1]!;ctx.thingIds.set('Wall1',a.id);ctx.thingIds.set('Wall2',b.id);
+ sourceJob(ctx,p,'<def>HaulToContainer</def><loadID>26</loadID><targetA>Thing_Wood1</targetA><targetB>Thing_Wall1</targetB><targetC>Thing_Wall2</targetC><targetQueueA><li>Thing_Wood1</li><li>Thing_Wood2</li></targetQueueA><targetQueueB><li>Thing_Wall2</li></targetQueueB><count>10</count>','<curToilIndex>1</curToilIndex>');
+ ctx.map.node.children.push(parseXml(`<reservationManager><reservations>${['Wood1','Wood2','Wall1','Wall2'].map(id=>`<li><claimant>Thing_Human${p.id}</claimant><target>Thing_${id}</target><job>Job_26</job></li>`).join('')}</reservations></reservationManager>`));
+ refreshStock(w);importActiveJobs(ctx);auditImportedReservations(ctx);
+ expect(p.haul).toMatchObject({sourcePileId:first.id,carryPileId:null,quantity:10,constructionBatch379:{sources:[{pileId:first.id,quantity:3},{pileId:second.id,quantity:7}],destinations:[{jobId:a.id,quantity:5},{jobId:b.id,quantity:5}]}});
+ expect(reservedSource(w,second.id)).toBe(7);
+ expect(reservedDestination(w,{type:'job',jobId:b.id},undefined,'wood')).toBe(5);
+ expect(ctx.notes.after.get('reservations')).toBe(4);check(ctx);
+ const raw=serializeWorld(w),reload=deserializeWorld(raw);
+ const delivered=()=>w.jobs.filter(j=>deliveredMaterial(w,j,'wood')===5).length;
+ for(let i=0;i<110&&delivered()<2;i++){stepWorld(w);stepWorld(reload);}
+ expect(delivered()).toBe(2);expect(serializeWorld(reload)).toBe(serializeWorld(w));
+});
+
+it('keeps already carried construction material at delivery with zero remaining pickup count',()=>{
+ const ctx=context(),w=ctx.w,p=w.pawns[0]!;
+ delete p.background;Object.assign(p,{x:7,z:10,hunger:100,rest:100});p.priorities.build=1;
+ const carry=pile(ctx,'Wood1',5,{type:'pawn',pawnId:p.id},'wood','wood');p.interruptedCargo=true;
+ expect(applyCommand(w,{type:'designate',kind:'wall',material:'wood',x:14,z:12}).ok).toBe(true);
+ const frame=w.jobs[0]!;ctx.thingIds.set('Wall1',frame.id);
+ sourceJob(ctx,p,'<def>HaulToContainer</def><targetA>Thing_Wood1</targetA><targetB>Thing_Wall1</targetB><count>0</count>','<curToilIndex>5</curToilIndex>');
+ refreshStock(w);importActiveJobs(ctx);
+ expect(p.haul).toMatchObject({phase:'deliver',carryPileId:carry.id,quantity:5,constructionBatch379:{sources:[]}});
+ expect(p.interruptedCargo).toBeUndefined();expect(carry.owner).toEqual({type:'pawn',pawnId:p.id});expect(deliveredMaterial(w,frame,'wood')).toBe(0);check(ctx);
+});
+
+it('resumes a prepared grave wait at physical contact and deposits the same corpse after the remaining Core time',()=>{
+ const {w,actor,other,body}=funeralFixture();other.priorities.haul=0;
+ const grave=fixtureBuilding(w,'grave',25,16);grave.grave=initialGrave();
+ const corpse=w.piles.find(q=>q.id===body.body?.pileId)!;
+ expect(applyCommand(w,{type:'order-bury',pawnId:actor.id,bodyPawnId:body.id,graveId:grave.id}).ok).toBe(true);
+ for(let i=0;i<200&&actor.burial?.phase!=='bury';i++)stepWorld(w);
+ expect(actor.burial?.phase).toBe('bury');expect(corpse.owner).toEqual({type:'pawn',pawnId:actor.id});
+ delete actor.burial;actor.orders.active=null;actor.interruptedCargo=true;
+ const ctx={...context(),w} as ImportContext;
+ ctx.thingIds.set('Corpse1',corpse.id);ctx.thingIds.set('Grave1',grave.id);
+ sourceJob(ctx,actor,'<def>HaulToContainer</def><targetA>Thing_Corpse1</targetA><targetB>Thing_Grave1</targetB><count>0</count><playerForced>True</playerForced>','<curToilIndex>7</curToilIndex><ticksLeftThisToil>130</ticksLeftThisToil>');
+ importActiveJobs(ctx);expect(actor.burial).toMatchObject({corpseId:corpse.id,graveId:grave.id,phase:'bury',progress:37});check(ctx);
+ stepWorld(w,12);expect(grave.grave.corpseId).toBeUndefined();stepWorld(w);
+ expect(grave.grave.corpseId).toBe(corpse.id);expect(corpse.owner).toEqual({type:'grave',graveId:grave.id});check(ctx);
+});
 
 it('resumes existing shell and breach-axe bills and their six source reservations without adding research',()=>{
  const ctx=context(2),w=ctx.w,[a,b]=w.pawns;

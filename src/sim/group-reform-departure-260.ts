@@ -97,6 +97,7 @@ export function prepareReformDeparture260(w:World,input:ReformDepartureInput260)
   for(const key of ['clearance','installationWork','reservedBy','status','pickTicks','progress','workRemainder','harvestQueue429'] as const){if(Object.hasOwn(d,key))put(job,key,d[key]&&typeof d[key]==='object'?job[key]:d[key]);else del(job,key);}
   if(job.tree?.kind==='replant'&&d.tree?.kind==='replant')for(const key of ['phase','carryPileId','workCore','durationCore'] as const){if(Object.hasOwn(d.tree,key))put(job.tree,key,d.tree[key]);else del(job.tree,key);}
   if(job.repair&&d.repair&&!Object.hasOwn(d.repair,'warmed'))del(job.repair,'warmed');
+  if(job.repair&&d.repair&&!Object.hasOwn(d.repair,'loadedReset453'))del(job.repair,'loadedReset453');
  }
  if(retiredWallJobs.size)put(w,'jobs',w.jobs.filter(j=>!retiredWallJobs.has(j)));
  for(const a of animals){

@@ -4,6 +4,10 @@ import {bindImportedService439} from './import-service-jobs-439.ts';
 import {bindImportedTelevision446} from './import-television-446.ts';
 import {resumeImportedJobMovement446} from './import-job-movement-446.ts';
 import {billCargoPickup449} from '../../sim/bill-cargo-pickup-449.ts';
+import {bindImportedContainerHaul452} from './import-container-hauling.ts';
+import {bindImportedConstruction452} from './import-construction-jobs-452.ts';
+import {bindImportedCareHunt452} from './import-care-hunt-jobs-452.ts';
+import {bindImportedRecreation452} from './import-recreation-jobs-452.ts';
 /** Resume only jobs whose actual actor, target and present stage can be
  * expressed by the simulation. Core does not save the complete path; the
  * local motor will find its next route from the already imported cell. */
@@ -13,7 +17,7 @@ import type {Cell,Job,Pawn,HaulDestination} from '../../sim/types.ts';
 import type {CookingIngredient,CookingTask} from '../../sim/cooking-types.ts';
 import type {ProductionIngredient} from '../../sim/production-recipes.ts';
 import {at,items,num,text,type XmlNode} from './xml.ts';
-import {referencedThingId} from './rws-save.ts';
+import {referencedThingId,type RwsThing} from './rws-save.ts';
 import {workPriority,haulingWork,workType} from '../../sim/work-types.ts';
 import {storageCells,storageCellAccepts} from '../../sim/shelf-storage.ts';
 import {groundCapacity,storageCapacity} from '../../sim/ground-placement.ts';
@@ -321,14 +325,23 @@ function production(j:JobContext):Outcome {
 
 /** Public hook, called after owners/absolute clock/final geometry. */
 export function importActiveJobs(ctx:ImportContext):void {
+ const tending:{source:RwsThing;job:XmlNode}[]=[];
+ for(const source of ctx.map.things){
+  if(source.cls!=='Pawn'||source.def!=='Human')continue;
+  const job=at(source.node,'jobs/curJob'),def=text(job,'def');if(!job||!def)continue;
+  // The patient's actual LayDown owns its bed slot before another pawn's
+  // tending task can reserve that service. Source Thing order is immaterial.
+  if(def==='TendPatient')tending.push({source,job});else importActiveJob(ctx,source,job,def);
+ }
+ for(const {source,job} of tending)importActiveJob(ctx,source,job,'TendPatient');
+}
+
+function importActiveJob(ctx:ImportContext,t:RwsThing,job:XmlNode,def:string):void {
  const {w,notes}=ctx;
- for(const t of ctx.map.things){
-  if(t.cls!=='Pawn'||t.def!=='Human')continue;
-  const job=at(t.node,'jobs/curJob'),def=text(job,'def');if(!job||!def)continue;
   const p=w.pawns.find(p=>p.id===ctx.thingIds.get(t.id));
-  if(t.faction!==undefined&&ctx.save.playerFaction!==undefined?t.faction!==ctx.save.playerFaction:!p||!isColonist(p))continue;
+  if(t.faction!==undefined&&ctx.save.playerFaction!==undefined?t.faction!==ctx.save.playerFaction:!p||!isColonist(p))return;
   notes.countBefore('active-jobs');
-  if(!p||!isColonist(p)){notes.def('active-jobs',def,'dropped',undefined,'Acteur d’origine non repris.');continue;}
+  if(!p||!isColonist(p)){notes.def('active-jobs',def,'dropped',undefined,'Acteur d’origine non repris.');return;}
   let result:Outcome;
   const driver=at(t.node,'jobs/curDriver'),j={ctx,p,node:t.node,job,driver,def,toil:num(driver,'curToilIndex'),forced:text(job,'playerForced')==='True'};
   if(p.state==='downed'&&def!=='LayDown'||p.state==='dead'||p.mental?.crisis||p.draft||p.jobId!==null||p.haul||p.cooking||p.need||p.research||p.recreation.task||p.cleaning||p.orders.active!==null||medicalWorkRefusal(p)&&def!=='LayDown'&&!(def==='WatchTelevision'&&w.schemaVersion>=446))result=reject('Acteur déjà occupé, mobilisé ou incapable dans le modèle chargé.');
@@ -337,6 +350,10 @@ export function importActiveJobs(ctx:ImportContext):void {
    case 'PaintBuilding':case 'PaintFloor':case 'RemovePaintBuilding':case 'RemovePaintFloor':result=bindImportedPaint438(ctx,p,job,driver,def);break;
    case 'Rescue': result=bindImportedRescue418(ctx,p,t.node,job,j.toil,j.forced);break;
    case 'HaulToCell': result=haul(j);break;
+   case 'HaulToContainer': result=bindImportedContainerHaul452(j);break;
+   case 'Mine':case 'ConstructFinishFrame':case 'Repair':result=bindImportedConstruction452(j);break;
+   case 'TendPatient':case 'Hunt':result=bindImportedCareHunt452(j);break;
+   case 'SocialRelax':case 'Play_Billiards':case 'Play_Poker':result=bindImportedRecreation452(j);break;
    case 'Refuel':{
     // Keep original job and swap only the field names to our haul helper.
     const a=at(job,'targetA'),b=at(job,'targetB');
@@ -358,5 +375,4 @@ export function importActiveJobs(ctx:ImportContext):void {
   if(result.ok){const movement=resumeImportedJobMovement446(ctx,p,t.node);if(movement)result.detail=(result.detail?result.detail+' ':'')+movement;notes.countAfter('active-jobs');notes.def('active-jobs',def,'adapted',def,result.detail??'Tâche reprise sur ses cibles réelles; chemin Core recalculé.');}
   else {notes.def('active-jobs',def,'dropped',undefined,result.reason,1,result.origin);notes.lost('active-jobs',`${p.name} — ${def}: ${result.reason}`);}
   const queued=items(t.node,'jobs/jobQueue/jobs');if(queued.length)notes.lost('active-jobs',`${p.name} — ${queued.length} jobs en file Core, non transformés en ordres forcés.`);
- }
 }
