@@ -125,14 +125,11 @@ function readShapes(raw:unknown,allowed:ReadonlySet<string>):string[][]|undefine
  const rows=captureDense(raw,65536);if(!rows)return;const result:string[][]=[];
  for(const rawRow of rows){const row=captureDense(rawRow,MAX_FIELDS);if(!row||row.some(key=>typeof key!=='string'||!allowed.has(key))||new Set(row).size!==row.length)return;result.push(row as string[]);}return result;
 }
-function construct(keys:readonly string[],values:readonly unknown[]):Data {
- const out:Data={};for(let i=0;i<keys.length;i++)Object.defineProperty(out,keys[i]!,{value:values[i],enumerable:true,writable:true,configurable:true});return out;
+function defineField(row:Data,key:string,value:unknown):void {
+ Object.defineProperty(row,key,{value,enumerable:true,writable:true,configurable:true});
 }
-/** Fixed Native columns have detached own keys and primitive/object values
- * constructed here. After the prototype guard, assignments create identical
- * ordinary data properties without a temporary descriptor for every field. */
-function assignFields(keys:readonly string[],values:readonly unknown[]):Data {
- const out:Data={};for(let i=0;i<keys.length;i++)out[keys[i]!]=values[i];return out;
+function assignField(row:Data,key:string,value:unknown):void {
+ row[key]=value;
 }
 function decodeRows(raw:unknown,nextId:number,stablePrototypes=false):{values:Resource[];slots:Map<number,number>;maxId:number}|undefined {
  const data=captureRecord(raw);if(!data||!exact(data,['shapes','layouts','numbers','strings','objectShapes','objectLayouts','objectNumbers'])
@@ -142,25 +139,31 @@ function decodeRows(raw:unknown,nextId:number,stablePrototypes=false):{values:Re
  // All remaining reads are indexed reads of genuine, non-shared typed arrays.
  // The external key/string graphs have already been detached by descriptors.
  const layouts=data.layouts,numbers=data.numbers,objectLayouts=data.objectLayouts,objectNumbers=data.objectNumbers;
- const make=stablePrototypes&&!Reflect.ownKeys(Object.prototype).some(key=>typeof key==='string'&&(resourceKeys.has(key)||nestedKeys.has(key)))?assignFields:construct;
- const objects:Data[]=[],objectFields:string[][]=[];let at=0;
+ // Keys are detached and the Native fast path has no inherited fields to
+ // intercept writes. Fill only a private draft until the columns are checked.
+ const write=stablePrototypes&&!Reflect.ownKeys(Object.prototype).some(key=>typeof key==='string'&&(resourceKeys.has(key)||nestedKeys.has(key)))?assignField:defineField;
+ const lifeShapes=objectShapes.map(keys=>keys.every(key=>lifeKeys.has(key)));
+ const blightShapes=objectShapes.map(keys=>keys.every(key=>blightKeys.has(key)));
+ const objects:Data[]=[];let at=0;
  for(let i=0;i<objectLayouts.length;i++){
-  const keys=objectShapes[objectLayouts[i]!];if(!keys||at+keys.length>objectNumbers.length)return;const values:unknown[]=[];
-  for(const _key of keys){const n=objectNumbers[at++]!;if(!Number.isFinite(n)&&!Number.isNaN(n))return;values.push(Number.isNaN(n)?undefined:n);}
-  objects.push(Object.freeze(make(keys,values)));objectFields.push(keys);
+  const keys=objectShapes[objectLayouts[i]!];if(!keys||at+keys.length>objectNumbers.length)return;const row:Data={};
+  for(const key of keys){const n=objectNumbers[at++]!;if(!Number.isFinite(n)&&!Number.isNaN(n))return;write(row,key,Number.isNaN(n)?undefined:n);}
+  objects.push(Object.freeze(row));
  }
  if(at!==objectNumbers.length)return;
  const values=residentOwnerArray379<Resource>(),slots=new Map<number,number>();let maxId=0;at=0;
  for(let i=0;i<layouts.length;i++){
-  const keys=shapes[layouts[i]!];if(!keys||at+keys.length>numbers.length)return;const fields:unknown[]=[];
+  const keys=shapes[layouts[i]!];if(!keys||at+keys.length>numbers.length)return;const fields:Data={};
   for(const key of keys){
-   const n=numbers[at++]!;if(Number.isNaN(n)){fields.push(undefined);continue;}
-   if(numeric.has(key)){if(!Number.isFinite(n))return;fields.push(n);}
-   else if(text.has(key)){if(!integer(n,0,strings.length-1))return;fields.push(strings[n]);}
-   else if(key==='sown291'){if(n!==0&&n!==1)return;fields.push(n===1);}
-   else {if(!integer(n,0,objects.length-1)||objectFields[n]!.some(field=>!(key==='plantLife'?lifeKeys:blightKeys).has(field)))return;fields.push(objects[n]);}
+   const n=numbers[at++]!;let value:unknown;
+   if(Number.isNaN(n))value=undefined;
+   else if(numeric.has(key)){if(!Number.isFinite(n))return;value=n;}
+   else if(text.has(key)){if(!integer(n,0,strings.length-1))return;value=strings[n];}
+   else if(key==='sown291'){if(n!==0&&n!==1)return;value=n===1;}
+   else {if(!integer(n,0,objects.length-1)||!(key==='plantLife'?lifeShapes:blightShapes)[objectLayouts[n]!])return;value=objects[n];}
+   write(fields,key,value);
   }
-  const row=make(keys,fields) as unknown as Resource;if(!integer(row.id,1,nextId-1)||slots.has(row.id))return;
+  const row=fields as unknown as Resource;if(!integer(row.id,1,nextId-1)||slots.has(row.id))return;
   slots.set(row.id,values.length);maxId=Math.max(maxId,row.id);values.push(sealedRow(row));
  }
  if(at!==numbers.length)return;return {values:sealedList(values,maxId),slots,maxId};

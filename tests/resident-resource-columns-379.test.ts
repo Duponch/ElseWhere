@@ -40,6 +40,11 @@ test('column construction preserves own undefined, -0, nested records and proper
  const actual=draft.state.values;expect(actual).toStrictEqual(rows);expect(JSON.stringify(actual)).toBe(JSON.stringify(rows));expect(Object.is(actual[0]!.amount,-0)).toBe(true);expect(Object.hasOwn(actual[0]!,'species')).toBe(true);
  expect(Object.isFrozen(rows)).toBe(false);expect(Object.isFrozen(rows[0])).toBe(false);expect(Object.isFrozen(rows[0]!.plantLife)).toBe(false);
  expect(Object.isFrozen(actual)).toBe(true);expect(Object.isFrozen(actual[0])).toBe(true);expect(Object.isFrozen(actual[0]!.plantLife)).toBe(true);
+ const wrongLayout=structuredClone(wire);
+ const columns=wrongLayout.resources!.rows!;
+ const keys=columns.shapes[columns.layouts[0]!]!;
+ columns.numbers[keys.indexOf('plantLife')]=columns.numbers[keys.indexOf('blight')]!;
+ expect(reader.prepare(wrongLayout.packet,wrongLayout.resources)).toBeUndefined();
  rows[0]!.plantLife!.age=10;rows[0]!.growth=.75;expect(actual[0]!.plantLife!.age).toBe(0);expect(actual[0]!.growth).toBe(.25);expect(hasOwnedResidentResourceShape379(actual,2)).toBe(true);
 });
 
