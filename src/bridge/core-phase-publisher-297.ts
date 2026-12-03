@@ -36,7 +36,7 @@ function heldPathTail297(path:readonly {readonly x:number;readonly z:number}[],c
  for(let i=0;i<count;i++){const cell=live[i] as {x?:unknown;z?:unknown}|null|undefined,copy=path[from+i]!;if(cell===null||cell===undefined||cell!==cells[from+i]||cell.x!==copy.x||cell.z!==copy.z)return -1;}
  return count;
 }
-interface SourceCommit {anchor:CorePhaseAnchor297;core:number;seq:number;nextId:number;tracks:Map<number,PriorTrack>;actorMode297?:'frontier';dependencies?:ActorPhaseDependencies297;terrainCursor?:TerrainJournalCursor}
+interface SourceCommit {anchor:CorePhaseAnchor297;core:number;seq:number;nextId:number;actorMode297?:'frontier';dependencies?:ActorPhaseDependencies297;terrainCursor?:TerrainJournalCursor}
 export interface CorePhaseStepObservation297 {readonly core:number;readonly actorsChanged:readonly number[];readonly projectileEvents:CoreProjectileEvents297;readonly requiresFull:boolean;
  /** World changed in a way a calm Full may publish (ground presentation,
   * unexplained allocations): like a completed macro, never a hard barrier. */
@@ -74,6 +74,7 @@ export class CorePhasePublisher297 {
  }
  private state:SourceCommit|undefined;
  private committedTrackSource?:readonly PawnTrack[];
+ private committedTracks=new Map<number,PriorTrack>();
  private readonly dirtyActors=new Set<number>();
  private readonly retained=new Map<number,CoreProjectileTrace297>();
  private readonly fxUpserted=new Map<number,CoreProjectileTrace297>();
@@ -108,7 +109,7 @@ export class CorePhasePublisher297 {
  /** For each sent row, the live path cell objects its path was copied from,
   * in the same order (see heldPathTail297). */
  private readonly sentPathCells297=new Map<number,unknown>();
- reset():void{this.pileBaseline297=undefined;this.pileDirty297=false;this.sentRows297.clear();this.sentPathCells297.clear();this.doorDirty297.clear();this.poseDirty297.clear();this.mealTargets297.clear();this.pendingDependencies297=undefined;this.state=undefined;this.dirtyActors.clear();this.retained.clear();this.fxUpserted.clear();this.fxRemoved.clear();this.pendingCore=undefined;this.fullPending=false;this.quietFullPending=false;this.macroActorProofPending297=false;this.quietObservedAt=undefined;this.lastSentAt=-Infinity;this.sourceGeneration++;this.slots.clear();}
+ reset():void{this.pileBaseline297=undefined;this.pileDirty297=false;this.sentRows297.clear();this.sentPathCells297.clear();this.doorDirty297.clear();this.poseDirty297.clear();this.mealTargets297.clear();this.pendingDependencies297=undefined;this.state=undefined;this.committedTracks=new Map();this.committedTrackSource=undefined;this.dirtyActors.clear();this.retained.clear();this.fxUpserted.clear();this.fxRemoved.clear();this.pendingCore=undefined;this.fullPending=false;this.quietFullPending=false;this.macroActorProofPending297=false;this.quietObservedAt=undefined;this.lastSentAt=-Infinity;this.sourceGeneration++;this.slots.clear();}
  get needsFull():boolean{return this.fullPending||this.quietFullPending||!this.state;}
  /** Quiet needs a new complete anchor at the logical tail. Only an explicitly
   * committed frontier anchor permits confirmed actors to cross a calm macro. */
@@ -192,22 +193,22 @@ export class CorePhasePublisher297 {
  }
  due(now:number):boolean {if(!Number.isFinite(now))throw Error('Invalid publication time');return now-this.lastSentAt>=20;}
  private captureTracks(tracks:readonly PawnTrack[]){
-  const previous=this.state?.tracks??new Map<number,PriorTrack>(),indices=this.state?changedMotionSlots(this.committedTrackSource,tracks):undefined;
-  if(indices?.length===0)return {next:previous,patches:[] as CoreMotionPatch297[]};
-  const next=indices?new Map(previous):new Map<number,PriorTrack>(),patches:CoreMotionPatch297[]=[];
-  const changed=indices?indices.map(i=>tracks[i]!):tracks;
-  for(const track of changed){const prior=previous.get(track.id),current=track.segments;let drop=0,keep=0;
-   if(prior?.sources===current&&isSealedMotionHistory(current)){next.set(track.id,prior);continue;}
+  const previous=this.committedTracks,indices=changedMotionSlots(this.committedTrackSource,tracks);
+  const records=new Map<number,PriorTrack>(),patches:CoreMotionPatch297[]=[];
+  for(let i=0;i<(indices?.length??tracks.length);i++){
+   const track=tracks[indices?indices[i]!:i]!,prior=previous.get(track.id),current=track.segments;let drop=0,keep=0;
+   const sealed=isSealedMotionHistory(current);
+   if(prior?.sources===current&&sealed){if(!indices)records.set(track.id,prior);continue;}
    if(prior){drop=current.length?prior.sources.indexOf(current[0]!):prior.sources.length;if(drop<0)drop=0;while(keep<current.length&&drop+keep<prior.sources.length&&current[keep]===prior.sources[drop+keep]){const piece=current[keep]!;if((own(piece,'stagger')||own(piece,'stuns'))&&!sameCoreValue297(prior.values[drop+keep],piece))break;keep++;}}
    // Recorder owns segment identities. All newly appended pieces are copied at
    // this synchronous publication boundary, including corrections/stationary STOP.
    const appended=current.slice(keep).map(value=>ownedMotionPiece297(value)??frozenDataCopy297(value));
-   const values=prior?prior.values.slice(drop,drop+keep).concat(appended):appended;
+   const values=sealed?current:prior?prior.values.slice(drop,drop+keep).concat(appended):appended;
    if(!prior||drop||keep!==prior.sources.length||appended.length)patches.push(Object.freeze({id:track.id,drop,keep,append:Object.freeze(appended)}));
-   next.set(track.id,{sources:isSealedMotionHistory(current)?current:current.slice(),values});
+   records.set(track.id,{sources:sealed?current:current.slice(),values});
   }
-  if(!indices)for(const id of previous.keys())if(!next.has(id))throw Error('Recorder membership change requires a full anchor');
-  return{next,patches};
+  if(!indices)for(const id of previous.keys())if(!records.has(id))throw Error('Recorder membership change requires a full anchor');
+  return{records,patches,replace:!indices};
  }
  preparePhase(world:World,tracks:readonly PawnTrack[],speed:0|1|3|6,audioCues:readonly AudioCue[]=[]){
   if(audioCues.length>128)throw Error('Core phase audio exceeds the existing pending bound');
@@ -254,10 +255,14 @@ export class CorePhasePublisher297 {
    meals.sort((a,b)=>a.id-b.id);
   }
   const motion=this.captureTracks(tracks),packet:CorePhaseEnvelope297=Object.freeze({type:before.actorMode297==='frontier'?'actor-frontier-297':'actor-phase-297',audioCues:frozenDataCopy297(audioCues),epoch:before.anchor.epoch,mapId:before.anchor.mapId,baseRevision:before.anchor.revision,phaseSeq:before.seq+1,nextId:world.nextId,fromCore:before.core,toCore:core,speed,actors:Object.freeze(rows),tracks:Object.freeze(motion.patches),projectiles:Object.freeze({upserted:Object.freeze([...this.fxUpserted.values()]),removed:Object.freeze([...this.fxRemoved])}),...poses.length?{poses297:Object.freeze(poses)}:{},...doors.length?{doors297:Object.freeze(doors)}:{},...piles.length?{piles297:Object.freeze(piles)}:{},...keeps.length?{paths297:Object.freeze(keeps)}:{},...meals.length?{meals297:Object.freeze(meals)}:{}});
-  return{packet,before,generation,held,trackSource:tracks,pilePreparation,next:{anchor:before.anchor,core,seq:packet.phaseSeq,nextId:world.nextId,tracks:motion.next,...before.actorMode297?{actorMode297:before.actorMode297,dependencies:this.pendingDependencies297??before.dependencies,terrainCursor:before.terrainCursor}:{}}};
+  return{packet,before,generation,held,trackSource:tracks,trackRecords:motion.records,replaceTracks:motion.replace,pilePreparation,next:{anchor:before.anchor,core,seq:packet.phaseSeq,nextId:world.nextId,...before.actorMode297?{actorMode297:before.actorMode297,dependencies:this.pendingDependencies297??before.dependencies,terrainCursor:before.terrainCursor}:{}}};
  }
  commitPhase(prepared:ReturnType<CorePhasePublisher297['preparePhase']>,sentAt:number):void {
   if(prepared.before!==this.state||prepared.generation!==this.sourceGeneration||!Number.isFinite(sentAt))throw Error('Stale actor publication');
+  // A recorder journal describes only the changed slots of this predecessor.
+  // A failed send or an abandoned draft never alters the committed history.
+  if(prepared.replaceTracks)this.committedTracks=prepared.trackRecords;
+  else for(const [id,track] of prepared.trackRecords)this.committedTracks.set(id,track);
   this.state=prepared.next;this.committedTrackSource=prepared.trackSource;this.lastSentAt=sentAt;this.dirtyActors.clear();this.fxUpserted.clear();this.fxRemoved.clear();this.pendingCore=undefined;
   // The row as the renderer now holds it (with its rebuilt path), not as sent.
   for(const[id,value]of prepared.held){this.sentRows297.set(id,value.row);this.sentPathCells297.set(id,value.cells);}
@@ -315,24 +320,27 @@ export class CorePhasePublisher297 {
   // Same rule as captureTracks: the Recorder owns segment identities, so a
   // segment already copied at the committed baseline keeps that owned copy
   // (stagger/stun arrays may be aliased: those are compared by value).
-  const committed=this.state?.tracks;
+  const committed=this.committedTracks;
   for(const track of tracks){
-   const prior=committed?.get(track.id),current=track.segments;
-   if(prior?.sources===current&&isSealedMotionHistory(current)){nextTracks.set(track.id,prior);continue;}
+   const prior=committed.get(track.id),current=track.segments;
+   if(isSealedMotionHistory(current)){
+    nextTracks.set(track.id,prior?.sources===current?prior:{sources:current,values:current});
+    continue;
+   }
    const values:PresentationSegment[]=new Array(current.length);
    const offset=prior&&current.length?prior.sources.indexOf(current[0]!):-1;
    for(let i=0;i<current.length;i++){
     const piece=current[i]!,at=offset<0?-1:offset+i,held=at>=0&&at<prior!.sources.length&&prior!.sources[at]===piece?prior!.values[at]:undefined;
     values[i]=held!==undefined&&!((own(piece,'stagger')||own(piece,'stuns'))&&!sameCoreValue297(held,piece))?held:ownedMotionPiece297(piece)??frozenDataCopy297(piece);
    }
-   nextTracks.set(track.id,{sources:isSealedMotionHistory(current)?current:current.slice(),values});
+   nextTracks.set(track.id,{sources:current.slice(),values});
   }
   const previous=this.state,canRetainGraphics=previous?.actorMode297==='frontier'&&actorMode297==='frontier'&&sameCoreLayout297(previous.anchor,anchor)&&anchor.revision===previous.anchor.revision+1;
   return{metadata,anchor,core,generation,tracks:nextTracks,trackSource:tracks,retained,actorMode297,dependencies,terrainCursor,piles:pilePreparation?.baseline,pilePreparation,canRetainGraphics};
  }
  commitFull(prepared:ReturnType<CorePhasePublisher297['prepareFull']>,sentAt:number):void {
   if(prepared.generation!==this.sourceGeneration||!Number.isFinite(sentAt))throw Error('Full Core publication raced a new phase');
-  this.state={anchor:prepared.anchor,core:prepared.core,seq:0,nextId:prepared.anchor.nextId,tracks:prepared.tracks,...prepared.actorMode297?{actorMode297:prepared.actorMode297,dependencies:prepared.dependencies,terrainCursor:prepared.terrainCursor}:{}};this.committedTrackSource=prepared.trackSource;this.lastSentAt=sentAt;
+  this.state={anchor:prepared.anchor,core:prepared.core,seq:0,nextId:prepared.anchor.nextId,...prepared.actorMode297?{actorMode297:prepared.actorMode297,dependencies:prepared.dependencies,terrainCursor:prepared.terrainCursor}:{}};this.committedTracks=prepared.tracks;this.committedTrackSource=prepared.trackSource;this.lastSentAt=sentAt;
   this.retained.clear();for(const[id,t]of prepared.retained)this.retained.set(id,t);
   this.slots.clear();for(const kind of ['human','animal','mechanical'] as const)prepared.anchor.layout[kind].forEach((id,index)=>this.slots.set(id,{kind,index}));
   this.dirtyActors.clear();this.fxUpserted.clear();this.fxRemoved.clear();this.pendingCore=undefined;this.fullPending=false;this.quietFullPending=false;this.macroActorProofPending297=false;this.quietObservedAt=undefined;this.sourceGeneration++;
