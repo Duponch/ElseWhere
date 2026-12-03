@@ -47,6 +47,8 @@ Une paire instrumentée supplémentaire exécute les gestes en pause après chaq
 
 Sur les sept gestes, les deux bras font chacun trois appels synchrones à `createRenderPipeline`, pendant le feu ou la pluie. Les appels eux-mêmes durent au plus 0,1 ms sur Yes. Le changement de vêtement aux Forges occupe environ 200 ms, sans appel synchrone à `createRenderPipeline` dans les deux bras. Les traces complètes sont dans `tmp/perf-20261202/perf24/gestes-*`. La série qui mesure le chargement seul a exécuté les mêmes gestes, mais sa sélection initiale des catégories Chrome ne capturait pas les tâches principales.
 
+La faune absente conserve le préchauffage hors scène du témoin. Le cas instrumenté fait apparaître un yak absent à l’ouverture.
+
 ### Fabriques épinglées du projet daylight-night
 
 Le premier HEAD de ce lot contient déjà `fe65932b`. Ce commit réépingle le corps courant de `createCoreMovement297` après les modifications `f4121dc5` et `915a22c1` réunies dans l’historique par `e4592123`. Il met aussi à jour l’empreinte du corps précédent en fins de ligne LF. Les corps historiques complet et sélectionné ont leurs empreintes antérieures. Le projet `daylight-night` exécute les quatre cas de `tests/daylight-speed-engine-v492.test.ts` avec `--maxWorkers=1` et réussit. Relevé `tmp/perf-20261202/perf24/daylight.log`.
@@ -69,6 +71,23 @@ Le candidat retenu décide par groupe spatial. Le journal d’apparence et l’i
 | Les Forges 2 | 8,58 → 5,51 ms | 52,96 → 47,10 ms | 110,29 → 96,58 ms/s | 24,71 → 28,10 |
 
 Les mesures d’affichage additionnent admission et application des ancrages et des phases. Aux Forges, 24 puis 28 groupes passent par les plages directes au cours de neuf phases dans chaque bras candidat. Sur Yes le raccourci ne se déclenche pas dans ces fenêtres. Le temps d’affichage cumulé y augmente de 3,02 à 8,41 ms/s, avec davantage d’ancrages appliqués et 0,44 à 0,63 macro-tic/s supplémentaire. La série établit un gain dans l’application des ressources aux Forges. La mesure du débit global reste dispersée. Les quatre paires conservent les mêmes pixels d’ouverture. Données `tmp/perf-20261202/perf24/plages-*`.
+
+Les mesures suivantes isolent l’encodage des teintes d’herbe sous les traces. La réutilisation des valeurs flottantes des blocs réduit ce poste sur Yes (4,50 → 3,60 et 5,47 → 3,45 ms par phase), tandis que l’affichage cumulé y augmente de 18,97 et 27,55 ms/s et le débit perd 1,89 et 6,37 macro-tics/s. Aux Forges, l’encodage prend 4,13 → 4,17 et 3,07 → 3,31 ms. Le répertoire des cellules et la texture des enregistrements restaient reconstruits à chaque modification. L’essai a été retiré malgré ses textures et cellules strictement identiques dans les tests. Données `tmp/perf-20261202/perf24/teintes-*`.
+
+### Contexte des surfaces
+
+Le contexte repartait d’une lecture complète dès que le journal d’ordinaux stables ne suffisait plus. Sur une liste scellée par le propriétaire natif, la préparation relit les propriétaires mutables, puis prend les écritures, retraits et ajouts du journal de la collection. Les captures des survivants immuables gardent leur ordre. Le parcours exhaustif reste le chemin de lecture des listes publiques et des changements d’ordre sans preuve. Le test vérifie les ordinaux du propriétaire mutable, le retrait d’une ligne au milieu de la liste et l’ajout à la fin, ainsi que l’ordre transmis à la préparation des supports.
+
+| Colonie et paire à ×6 | Lignes de structures lues dans la fenêtre | Contexte par phase | Affichage cumulé | Macro-tics/s |
+|---|---:|---:|---:|---:|
+| Yes 1 | 1 980 → 1 986 | 0,38 → 0,33 ms | 182,64 → 186,83 ms/s | 29,14 → 30,29 |
+| Yes 2 | 1 920 → 2 057 | 0,50 → 0,37 ms | 181,80 → 192,39 ms/s | 30,11 → 30,34 |
+| Les Forges 1 | 105 945 → 1 208 | 4,22 → 2,32 ms | 114,50 → 103,68 ms/s | 24,75 → 26,13 |
+| Les Forges 2 | 98 341 → 1 209 | 3,84 → 2,63 ms | 96,13 → 96,90 ms/s | 27,27 → 28,35 |
+
+Le témoin de ces deux paires par colonie contient déjà le redimensionnement des ressources. Le coût local du contexte baisse de 1,21 à 1,90 ms par phase aux Forges. Pour le fil d’affichage entier, les écarts appariés de −10,82 et +0,77 ms/s aux Forges et de +4,19 et +10,59 sur Yes ne démontrent pas un gain commun. Les deux fenêtres candidates de Yes appliquent davantage d’ancrages, avec respectivement 3,06 et 3,18 ancrages/s contre 2,98 et 2,87. Les six scripts Worker ont des SHA-256 identiques dans les deux builds. Les quatre paires conservent les mondes et les pixels d’ouverture. Le typage et les 37 tests du groupe contexte, structures et transactions de surface passent, ainsi que les groupes de préparation du rendu, faune, acteurs, ressources et phases. Données `tmp/perf-20261202/perf24/contexte-*` et `validation-*.log`.
+
+La vérification native de présentation a consommé plus de 180 s. Le lanceur a expiré après le minage. La relance directe du même banc a conservé les durées, les changements de vitesse et les assertions. Le minage et la coupe sont qualifiés, avec 21 199 intervalles d’image, 44 changements de vitesse et aucune occupation solide. Données `tmp/perf-20261202/perf24/presentation.log`, `presentation-direct.log` et `presentation-direct.json`.
 
 ## Schéma 466 · `codex-perf23` · Première image jouable et phases graphiques
 

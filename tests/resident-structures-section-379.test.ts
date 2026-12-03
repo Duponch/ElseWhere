@@ -9,6 +9,7 @@ import {SnapshotEncoder,SnapshotDecoder,type SnapshotMessage} from '../src/bridg
 import {WorkerNaturalAppearance} from '../src/bridge/worker-natural-appearance';
 import {residentPublication,readResidentWorkerMessage,type ResidentAuxiliaryEnvelope} from '../src/bridge/resident-protocol';
 import {readSnapshotChanges,readSnapshotStructureChanges} from '../src/bridge/snapshot-changes';
+import {SceneStructurePreparation} from '../src/render/SceneStructurePreparation';
 import {fixture} from './resident-presentation-fixtures-v427';
 import type {Structure,World} from '../src/sim/types';
 
@@ -27,6 +28,10 @@ function prepare(reader:ResidentStructuresFrameOwner379,p:SnapshotMessage<true>)
 test('only new negative ordinary rows are immutable; positive owners retain mutable roots and strict traversal',()=>{
  const v=validators(),reader=new ResidentStructuresFrameOwner379(),raw=known([wall(1),{...wall(2),casket:{humans:[],animals:[],items:[]}} as unknown as Structure,wall(3)]),p=checkpoint(raw),draft=prepare(reader,p),rows=draft.state!.values;
  expect(rows).not.toBe(raw);expect(rows).toStrictEqual(raw);expect(Object.isFrozen(rows)).toBe(true);expect(Object.isFrozen(rows[0])).toBe(true);expect(Object.isFrozen(rows[1])).toBe(false);
+ const first={...fixture(),structures:rows};let visited=0;
+ const preparation=new SceneStructurePreparation((_world,_rows,_changed,count)=>{visited=count;});
+ preparation.read(first,true);expect(visited).toBe(3);
+ rows[1]!.x=6;expect(preparation.read({...first}).indices).toStrictEqual([1]);expect(visited).toBe(1);
  expect(hasOwnedResidentStructureShape379(rows,100)).toBe(true);expect(v.construction.transport({structures:rows},379)).toBe(validConstructionTransport379({structures:rows},379));expect(v.personal.transport({structures:rows},379)).toBe(validPersonalOrdersTransport378({structures:rows},379));
  (rows[1] as any).forbidden379=true;expect(v.construction.transport({structures:rows},379)).toBe(false);delete (rows[1] as any).forbidden379;
  (rows[1] as any).identity378={revision:1,title:''};expect(v.personal.transport({structures:rows},379)).toBe(false);delete (rows[1] as any).identity378;
@@ -84,6 +89,13 @@ test('actual checkpoint, sparse changes, removal/order and late rejection match 
  const adopt=(value:ReturnType<typeof capture>)=>{const expected=literal.adopt(structuredClone(value.oracle)),actual=reader.adopt(unwrap(value.envelope));expect(actual.status,actual.status==='resync'?actual.reason:undefined).toBe('applied');expect(expected.status).toBe('applied');if(actual.status!=='applied'||expected.status!=='applied')throw Error('Refused');expect(actual.world).toStrictEqual(expected.world);expect(JSON.stringify(actual.world)).toBe(JSON.stringify(expected.world));return actual.world;};
  const a=adopt(capture()),before=structuredClone(a);expect(Object.isFrozen(a.structures[0])).toBe(true);world.structures[0]!.damage=1;const next=capture();
  let rejected:World|undefined;expect(reader.adopt(unwrap(structuredClone(next.envelope)),w=>{rejected=w;return false;}).status).toBe('resync');expect(readSnapshotChanges(a,rejected!)).toBeUndefined();
- const b=adopt(next);expect(b.structures[1]).toBe(a.structures[1]);expect(readSnapshotStructureChanges(a,b)!.structureIndices).toEqual([0]);world.structures.splice(0,1);world.structures.push({...wall(world.nextId++),x:9,z:7});world.tiles[9+7*world.width]={terrain:'soil'};world.structures.reverse();const c=adopt(capture());
+ const b=adopt(next);expect(b.structures[1]).toBe(a.structures[1]);expect(readSnapshotStructureChanges(a,b)!.structureIndices).toEqual([0]);
+ let visited=0;let geometry:readonly Pick<Structure,'id'|'x'>[]=[];
+ const presentation=new SceneStructurePreparation((_world,rows,_changed,count)=>{geometry=rows.map(({id,x})=>({id,x}));visited=count;});
+ presentation.read(b,true);
+ world.structures.splice(0,1);world.structures.push({...wall(world.nextId++),x:9,z:7});world.tiles[9+7*world.width]={terrain:'soil'};
+ const appended=adopt(capture());expect(presentation.read(appended).indices).toBeUndefined();expect(visited).toBe(1);
+ expect(geometry).toStrictEqual(appended.structures.map(({id,x})=>({id,x})));
+ world.structures.reverse();const c=adopt(capture());
  expect(c.structures.map(row=>row.id)).toEqual(world.structures.map(row=>row.id));adopt(capture(true));expect(a).toStrictEqual(before);
 });

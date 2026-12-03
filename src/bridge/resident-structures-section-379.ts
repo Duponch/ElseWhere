@@ -42,6 +42,11 @@ export function hasOwnedResidentStructureShape379(values:unknown,nextId:number):
  const held=values&&typeof values==='object'?shapes.get(values):undefined;
  return !!held&&held.maxId<nextId&&held.positives.every(positiveShape);
 }
+/** The list itself and all other rows are frozen by the native owner. These
+ * ordinals retain mutable row data and still need to be observed by readers. */
+export function readResidentStructureMutableOrdinals379(values:readonly Structure[]):readonly number[]|undefined {
+ return shapes.get(values)?.positives.map(row=>row.ordinal);
+}
 export function createResidentStructureTransport379(keys:ReadonlySet<PropertyKey>):{
  read:(value:object)=>boolean;
  array:(values:readonly unknown[],visit:(value:unknown)=>boolean)=>boolean|undefined;

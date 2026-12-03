@@ -3,6 +3,8 @@ import type { Structure, World } from '../sim/types';
 import { doorOrientations, isRoomDoor } from '../sim/door-rules';
 import { penBoundaryAxes } from './pen-parts';
 import { readSnapshotStructureChanges,readSnapshotTileChanges } from '../bridge/snapshot-changes';
+import {readResidentCollectionChanges379} from '../bridge/resident-collection-changes-379';
+import {readResidentStructureMutableOrdinals379} from '../bridge/resident-structures-section-379';
 
 export type SceneStructureGeometry=Pick<Structure,'id'|'kind'|'x'|'z'|'orientation'|'footprint'>;
 type Capture=SceneStructureGeometry&{effect:boolean};
@@ -18,6 +20,36 @@ const capture=(s:Structure,old?:Capture):Capture=>{
   return old&&old.id===id&&old.kind===kind&&Object.is(old.x,x)&&Object.is(old.z,z)&&old.orientation===orientation&&old.footprint===footprint&&old.effect===active
     ?old:{id,kind,x,z,orientation,footprint,effect:active};
 };
+
+/** Recover the ordered capture across a resident membership edit. Surviving
+ * captures keep their scalar values and relative order. Only the exact final
+ * entries mentioned by the journal are read back from the target World. */
+function rebaseCaptures(from:World,world:World,before:Capture[],mutable:readonly number[]):{captures:Capture[];visited:number}|undefined {
+  const proof=readResidentCollectionChanges379(from,world,'structures');
+  if(!proof||proof.before.count!==before.length||proof.after.count!==world.structures.length)return;
+  const removed=new Set<number>(),added=new Set<number>(),updated=new Set<number>();
+  let count=before.length;
+  for(const edge of proof.edges){
+    if(edge.beforeCount!==count)return;
+    for(const {id} of edge.removed){if(!added.delete(id))removed.add(id);updated.delete(id);}
+    for(const {id} of edge.added){added.add(id);updated.delete(id);}
+    for(const {id} of edge.updated)if(!added.has(id))updated.add(id);
+    count=edge.afterCount;
+  }
+  if(count!==world.structures.length)return;
+  for(const i of mutable){const id=world.structures[i]!.id;if(!added.has(id))updated.add(id);}
+  const next=removed.size?before.filter(row=>!removed.has(row.id)):before.slice();
+  const firstAdded=next.length;
+  if(firstAdded+added.size!==world.structures.length)return;
+  for(const ids of [updated,added])for(const id of ids){
+    const ordinal=proof.after.source(id),s=ordinal===undefined?undefined:world.structures[ordinal];
+    if(ordinal===undefined||!s||s.id!==id)return;
+    if(ids===updated?next[ordinal]?.id!==id:ordinal<firstAdded)return;
+    const previous=proof.before.capturedSource(id);
+    next[ordinal]=capture(s,previous===undefined?undefined:before[previous]);
+  }
+  return {captures:next,visited:added.size+updated.size};
+}
 
 /** Projection owned by the closed MAIN renderer, never an admission capability.
  * The journal proves which ordinals changed, not that arbitrary Worlds are
@@ -51,19 +83,29 @@ export class SceneStructurePreparation {
     const changes=!reset&&sameMap&&previous!==world&&this.#captures.length===world.structures.length
       ?readSnapshotStructureChanges(previous,world):undefined;
     let indices=changes?.structureIndices;
+    const mutable=!indices&&!reset&&sameMap&&previous!==world?readResidentStructureMutableOrdinals379(world.structures):undefined;
+    if(mutable&&previous?.structures===world.structures)indices=mutable;
     if(indices)for(const i of indices)if(this.#captures[i]?.id!==world.structures[i]?.id){indices=undefined;break;}
+    const before=this.#captures,rebased=!indices&&mutable&&previous?rebaseCaptures(previous,world,before,mutable):undefined;
     // Mark invalid before the first consumer read. A throw never leaves an old
     // World as the base for partially updated captures.
     this.#world=undefined;
     let topology=reset||!sameMap||this.#captures.length!==world.structures.length,subjects=topology,geometry=topology;
-    const update=(i:number):void=>{
-      const s=world.structures[i]!,old=this.#captures[i],next=capture(s,old);
+    const compare=(old:Capture|undefined,next:Capture):void=>{
       if(!old||old.kind!==next.kind||old.x!==next.x||old.z!==next.z)topology=true;
       if(!old||old.kind!==next.kind||old.effect!==next.effect)subjects=true;
       if(!old||old.id!==next.id||old.kind!==next.kind||!Object.is(old.x,next.x)||!Object.is(old.z,next.z)||old.orientation!==next.orientation||old.footprint!==next.footprint)geometry=true;
+    };
+    const update=(i:number):void=>{
+      const old=before[i],next=capture(world.structures[i]!,old);
+      compare(old,next);
       this.#captures[i]=next;
     };
     if(indices)for(const i of indices)update(i);
+    else if(rebased){
+      for(let i=0;i<rebased.captures.length&&!(topology&&subjects&&geometry);i++)compare(before[i],rebased.captures[i]!);
+      this.#captures=rebased.captures;
+    }
     else {
       // A checkpoint or missing structure suffix still reads EVERY primitive.
       // It need not rebuild support maps, gate axes and memberships when that
@@ -104,7 +146,7 @@ export class SceneStructurePreparation {
       this.#axesKey=[...this.#axes].join(':');
     }
     if(penChanged)this.#gateAxes=penBoundaryAxes({...world,structures:this.#penRows});
-    this.geometry?.(world,this.#captures,geometry,indices?.length??this.#captures.length);
+    this.geometry?.(world,this.#captures,geometry,indices?.length??rebased?.visited??this.#captures.length);
     this.#jobs=jobs;this.#world=world;
     return {
       world,indices,axes:this.#axes,axesKey:this.#axesKey,gateAxes:this.#gateAxes,
