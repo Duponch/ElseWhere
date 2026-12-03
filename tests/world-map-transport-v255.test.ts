@@ -11,6 +11,7 @@ import {validCampaignSummary,validRegisteredPresentation} from '../src/sim/world
 import {removeEmptyCamps} from '../src/sim/world-map-authority.ts';
 import {validLostMemories} from '../src/sim/world-map-lost.ts';
 import {UrgentThreatObserver} from '../src/bridge/urgent-threats.ts';
+import {campaignLetters352,sendLetter352} from '../src/sim/letters-352.ts';
 import {withinSaveTextLimit} from '../src/sim/save-text-limit.ts';
 import type {CampaignOnlyMessage} from '../src/bridge/protocol.ts';
 import type {World} from '../src/sim/types.ts';
@@ -22,7 +23,20 @@ test('campaign-only summary has Lost memories, rejects scalar/hostile metadata b
 
 test('active local formations use actual owners and inactive formations are only bounded references',()=>{const w=registryCamp(),g=startOne(w),encoder=new SnapshotEncoder({structureDelta:true}),decoder=new SnapshotDecoder();expect(validRegisteredPresentation(registeredMapPresentation(w)!)).toBe(true);expect(decoder.adopt(structuredClone(encoder.encode(w,0,0))).status).toBe('applied');preparedMap(w);command(w,{type:'map-view',mapId:1});const packet=structuredClone(encoder.encode(w,0,0));expect(decoder.adopt(packet).status).toBe('applied');const bad=structuredClone(packet);bad.revision++;const metadata=bad.world.campaignMap;if(!metadata||metadata.revision!==2)throw Error('Missing registry projection');metadata.groups[0]!.state.id=g.id+1000;expect(decoder.adopt(bad).status).toBe('resync');});
 
-test('physical camp-root promotion retains pre-tick episodes and reports a simultaneous new arrival once',()=>{const w=registryCamp(),other=preparedMap(w,52,'settlement'),source=registeredMap(w,0)!;for(const pawn of source.pawns.splice(0)){pawn.x=other.pawns[0]!.x+1; pawn.z=other.pawns[0]!.z;pawn.bedId=null;other.pawns.push(pawn);}source.piles=[];w.worldMaps!.sites[0]!.kind='camp';flushRegisteredMap(source);flushRegisteredMap(other);const observer=new UrgentThreatObserver();observer.bootstrap(w);observer.prepareMaps(w);w.tick++;other.raids={profile:'camp-raids-v1',rng:1,nextCheck:null,serial:1,completed:0,departed:[],active:{id:1,startedAt:w.tick,members:[w.nextId++],lost:[],phase:'assault',deadline:w.tick+1000,lossPermille:500}};flushRegisteredMap(other);removeEmptyCamps(w);expect(w.worldMaps!.rootMapId).toBe(1);expect(observer.capture(w,'major')).toBe(true);expect(observer.snapshot().rows).toMatchObject([{mapId:1,tile:52,kind:'raid',lastTick:w.tick,totalArrivals:1}]);observer.prepareMaps(w);expect(observer.capture(w,'major')).toBe(false);});
+test('physical camp-root promotion retains pre-tick episodes and reports a simultaneous new arrival once',()=>{
+ const w=registryCamp(),other=preparedMap(w,52,'settlement'),source=registeredMap(w,0)!;
+ for(const pawn of source.pawns.splice(0)){pawn.x=other.pawns[0]!.x+1;pawn.z=other.pawns[0]!.z;pawn.bedId=null;other.pawns.push(pawn);}
+ source.piles=[];w.worldMaps!.sites[0]!.kind='camp';flushRegisteredMap(source);flushRegisteredMap(other);
+ const observer=new UrgentThreatObserver();observer.bootstrap(w);observer.prepareMaps(w);w.tick++;
+ const actor=other.pawns[0]!;
+ sendLetter352(other,{cls:'threat-big',title:'Raid',text:'Des ennemis arrivent sur la colonie.',targets:[{kind:'actor',id:actor.id}]});
+ flushRegisteredMap(other);removeEmptyCamps(w);expect(w.worldMaps!.rootMapId).toBe(1);
+ expect(observer.capture(w,'major')).toBe(true);
+ expect(observer.snapshot().rows).toMatchObject([{kind:'letter',lastTick:w.tick,totalArrivals:1}]);
+ expect(campaignLetters352(w)?.archive.at(-1)).toMatchObject({mapId:1,cls:'threat-big',targets:[{kind:'actor',id:actor.id}]});
+ observer.prepareMaps(w);expect(observer.capture(w,'major')).toBe(false);
+ expect(observer.snapshot().rows).toHaveLength(1);
+});
 
 test('last-map campaign packet stays usable for actual caravan and post state, with no active map invented',()=>{
  const w=registryCamp(),runtime=new GroupCampaignRuntime256(createGroupCampaignGeometry256(w),new GroupCaravanPhysical256());runtime.bootstrap(w);
