@@ -3,6 +3,7 @@ import { medicalCamp,controlledInjury } from './scenarios/health.ts';
 import { fixtureBuilding } from './scenarios/deconstruction.ts';
 import { applyCommand,stepWorld } from '../src/sim/engine.ts';
 import { bedSlotCell,bedSlotClaimed } from '../src/sim/bed-slots.ts';
+import { hungerBeforeNextMeal } from './scenarios/needs-cadence.ts';
 import { applyMedicalBed,rescueBedAvailable,rescueBedPlaces } from '../src/sim/medical-beds.ts';
 import { applyPrisonBed,reconcilePrisoners } from '../src/sim/prisoners.ts';
 import { prisonBedValid } from '../src/sim/prison-space.ts';
@@ -68,10 +69,11 @@ test('two civil rescues claim different durable places and a third patient canno
 test('real carry mirrors the patient edge and reloads before depositing into head1 beside a sleeping owner',()=>{
   const {world:w,bed}=camp(3),[actor,patient,neighbor]=w.pawns as [Pawn,Pawn,Pawn];
   actor.priorities.doctor=1;fallen(w,patient,9,7);own(w,patient,bed.id,1);own(w,neighbor,bed.id,0,true);
-  const neighborTarget=structuredClone(neighbor.need),id=patient.id,hunger=patient.hunger;
+  const neighborTarget=structuredClone(neighbor.need),id=patient.id,hunger=patient.hunger,start=w.tick;
   expect(applyRescue(w,{pawnId:actor.id,patientId:patient.id,queue:false}).ok).toBe(true);
   until(w,()=>actor.rescue?.phase==='carry'&&(actor.motion?.end??0)>w.tick);
-  expect(patient.motion).toEqual(actor.motion);expect(carrierOf(w,id)).toBe(actor);expect(patient.hunger).toBeLessThan(hunger);roundTrip(w);
+  expect(patient.motion).toEqual(actor.motion);expect(carrierOf(w,id)).toBe(actor);
+  expect(patient.hunger).toBe(hungerBeforeNextMeal(w,patient,start,hunger));roundTrip(w);
   const restored=deserializeWorld(serializeWorld(w)),restoredActor=restored.pawns.find(p=>p.id===actor.id)!;
   until(w,()=>!actor.rescue);
   until(restored,()=>!restoredActor.rescue);expect(restored).toEqual(w);

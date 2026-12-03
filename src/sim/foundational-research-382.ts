@@ -30,7 +30,7 @@ export const passiveCoolerUnlocked382=(w:ResearchOwner):boolean=>w.schemaVersion
 export function foundationalBuildProject382(kind:unknown):FoundationalProject382|undefined {
  switch(kind){
   case 'passive-cooler':return 'passive-cooler';
-  case 'power-conduit':case 'hidden-conduit':case 'power-switch':case 'wood-generator':case 'chemfuel-generator':case 'wind-turbine':
+  case 'power-conduit':case 'hidden-conduit':case 'waterproof-conduit':case 'power-switch':case 'wood-generator':case 'chemfuel-generator':case 'wind-turbine':
   case 'standing-lamp':case 'sun-lamp':case 'wall-lamp':case 'heater':case 'electric-tailor-bench':case 'electric-smithy':case 'electric-stove':case 'electric-smelter':case 'electric-crematorium':return 'electricity';
   default:return undefined;
  }

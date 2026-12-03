@@ -27,6 +27,8 @@ import { surgerySuccessChance } from '../src/sim/surgery-rules.ts';
 import { processPatientRest } from '../src/sim/patient-rest.ts';
 import { validateWorld,serializeWorld,deserializeWorld } from '../src/sim/serialization.ts';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots.ts';
+import { coreNeedPulseAt,nextCoreNeedPulse } from './scenarios/needs-cadence.ts';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492.ts';
 import type { NeedContext } from '../src/sim/needs.ts';
 import type { Orientation,Pawn,Structure,World } from '../src/sim/types.ts';
 
@@ -35,6 +37,16 @@ function spot(w:World,x=14,z=14,orientation:Orientation=0){expect(placeHumanSlee
 function context(w:World,p:Pawn):NeedContext{return {search:()=>reachableCells(w,p,blockedCells(w),new Set()),move:()=>{},release:()=>releaseWork(w,p),event:()=>{}};}
 function installed(w:World,p:Pawn,b:Structure,medical=false){Object.assign(p,bedSlotCell(b,0),{bedId:medical?null:b.id,path:[],moveCooldown:0,motion:null,state:medical?'downed':'sleeping'});p.need={kind:'sleep',phase:'sleep',bedId:b.id,target:bedSlotCell(b,0)!,...medical?{medical:'patient' as const}:{}};}
 function until(w:World,predicate:()=>boolean,max=400){for(let n=0;n<max&&!predicate();n++)stepWorld(w,1);expect(predicate(),`Expected physical transition at ${w.tick}`).toBe(true);}
+function expectSleepRecovery(w:World,p:Pawn,gain:number):void {
+  const due=nextCoreNeedPulse(p.id,w.tick+1);
+  const before=p.rest;
+  setDeclaredSubsystemTick297(w,due-1);
+  expect(processSleeping(w,p,context(w,p),false)).toBe(true);
+  expect(p.rest).toBe(before);
+  setDeclaredSubsystemTick297(w,due);
+  expect(processSleeping(w,p,context(w,p),false)).toBe(true);
+  expect(p.rest-before).toBeCloseTo(gain*15,12);
+}
 function roundTrip(w:World){
   expect(validateWorld(w)).toEqual([]);
   expect(deserializeWorld(serializeWorld(w))).toStrictEqual(w);
@@ -86,15 +98,24 @@ test('three assigned people travel to distinct heads, sleep exclusively, and res
   for(const [i,p] of w.pawns.entries())expect(applyCommand(w,{type:'assign-bed',bedId:beds[i]!.id,pawnId:p.id}).ok).toBe(true);
   const starts=w.pawns.map(p=>({x:p.x,z:p.z}));until(w,()=>w.pawns.every(p=>p.state==='sleeping'));
   for(const [i,p] of w.pawns.entries()){expect({x:p.x,z:p.z}).toEqual(bedSlotCell(beds[i]!,0));expect({x:p.x,z:p.z}).not.toEqual(starts[i]);expect(p.need).toMatchObject({kind:'sleep',phase:'sleep',bedId:beds[i]!.id});expect(bedSlotClaimed(w,beds[i]!,0,p.id)).toBe(false);}
-  const rest=w.pawns.map(p=>p.rest);stepWorld(w,1);for(const [i,p] of w.pawns.entries())expect(p.rest-rest[i]!).toBeCloseTo(GROUND_REST_PER_TICK,12);
+  const start=w.pawns.map(p=>p.rest);
+  for(let n=0;n<15;n++){
+    const rest=w.pawns.map(p=>p.rest);stepWorld(w,1);
+    for(const [i,p] of w.pawns.entries()){
+      expect(p.state).toBe('sleeping');
+      expect(p.rest-rest[i]!).toBeCloseTo(coreNeedPulseAt(p.id,w.tick)?GROUND_REST_PER_TICK*15:0,12);
+    }
+  }
+  for(const [i,p] of w.pawns.entries())expect(p.rest-start[i]!).toBeCloseTo(GROUND_REST_PER_TICK*15,12);
 });
 
 test('spot sleep matches free ground recovery and preserves historical wood/stone bed arithmetic',()=>{
   for(const [kind,material,gain] of [['sleeping-spot',undefined,GROUND_REST_PER_TICK],['bed','wood',BED_REST_PER_TICK],['bed','granite-blocks',BED_REST_PER_TICK*.9]] as const){
-    const w=camp(),p=w.pawns[0]!,b:Structure=kind==='sleeping-spot'?spot(w):fixtureBuilding(w,kind,14,14);if(material)b.material=material;installed(w,p,b);const before=p.rest;
-    expect(processSleeping(w,p,context(w,p),false)).toBe(true);expect(p.rest-before).toBeCloseTo(gain,12);
+    const w=camp(),p=w.pawns[0]!,b:Structure=kind==='sleeping-spot'?spot(w):fixtureBuilding(w,kind,14,14);if(material)b.material=material;installed(w,p,b);
+    expectSleepRecovery(w,p,gain);
   }
-  const w=camp(),p=w.pawns[0]!;p.state='sleeping';p.need={kind:'sleep',phase:'sleep',bedId:null,target:{x:p.x,z:p.z}};const before=p.rest;processSleeping(w,p,context(w,p),false);expect(p.rest-before).toBeCloseTo(GROUND_REST_PER_TICK,12);
+  const w=camp(),p=w.pawns[0]!;p.state='sleeping';p.need={kind:'sleep',phase:'sleep',bedId:null,target:{x:p.x,z:p.z}};
+  expectSleepRecovery(w,p,GROUND_REST_PER_TICK);
 });
 
 test('unfinished movement does not grant spot sleep, room observations or comfort',()=>{

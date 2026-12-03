@@ -9,7 +9,7 @@ import { growingLightIntegral } from '../src/sim/environment';
 import { gatherResource } from '../src/sim/gathering';
 import { addGroundMaterial,addMaterial,refreshStock } from '../src/sim/materials';
 import { ROT_DAYS,rotAge,spoiledUnits,ticksUntilRot } from '../src/sim/food-preservation';
-import { expireFood } from '../src/sim/food-expiration';
+import { firstRareFoodTick } from './scenarios/food-rare-expiry';
 import { foodScore } from '../src/sim/food-selection';
 import { CropLayer } from '../src/render/CropLayer';
 import {RESIDENT_CROP_KINDS} from '../src/bridge/natural-appearance-values';
@@ -106,11 +106,27 @@ test('new ingredients cook under their bill filters, raw food requires pickup an
   until(raw,()=>eater.memories.some(m=>m.kind==='ate-raw-food'));expect(eater.hunger).toBeGreaterThan(80);
   expect(foodScore('potato',2)).toBe(foodScore('rice',2));expect(foodScore('corn',2)).toBe(foodScore('rice',2));
   const store=field();store.pawns=[];addGroundMaterial(store,'food',20,{x:6,z:5},'potato');addGroundMaterial(store,'food',20,{x:7,z:5},'corn');
-  const old=store.piles[0]!;observeAt(store,TICKS_PER_DAY);const before=rotAge(old,store.tick);addMaterial(store,'food',20,old.owner,'potato');
+  const [old,corn]=[store.piles[0]!,store.piles[1]!];observeAt(store,TICKS_PER_DAY);const before=rotAge(old,store.tick);addMaterial(store,'food',20,old.owner,'potato');
   expect(old.quantity).toBe(40);expect(rotAge(old,store.tick)).toBe(before/2);
-  observeAt(store,ROT_DAYS.potato*TICKS_PER_DAY+TICKS_PER_DAY/2);expect(ticksUntilRot(old,store.tick)).toBe(0);expireFood(store);refreshStock(store);
-  expect(units(store,'potato')).toBe(0);expect(units(store,'corn')).toBe(20);expect(store.spoiled.potato).toBe(40);
-  observeAt(store,ROT_DAYS.corn*TICKS_PER_DAY);expireFood(store);refreshStock(store);expect(store.spoiled.corn).toBe(20);expect(spoiledUnits(store)).toBe(60);
+  for(const [item,pile,quantity,threshold] of [
+    ['potato',old,40,ROT_DAYS.potato*TICKS_PER_DAY+TICKS_PER_DAY/2],
+    ['corn',corn,20,ROT_DAYS.corn*TICKS_PER_DAY],
+  ] as const){
+    expect(ticksUntilRot(pile,threshold-1)).toBe(1);
+    expect(ticksUntilRot(pile,threshold)).toBe(0);
+    // Keep the live map frontier contiguous while staging the stack a warm
+    // tick before its age limit. The calculation above covers its full age.
+    pile.rot={progress:ROT_DAYS[item]*TICKS_PER_DAY-1,atTick:store.tick};
+    const due=firstRareFoodTick(pile.id,store.tick+1);
+    while(store.tick<due-1){stepWorld(store);expect(units(store,item)).toBe(quantity);}
+    expect(store.piles.find(q=>q.id===pile.id)).toBe(pile);
+    expect(store.spoiled[item]??0).toBe(0);
+    stepWorld(store);
+    expect(store.piles.find(q=>q.id===pile.id)).toBeUndefined();
+    expect(units(store,item)).toBe(0);expect(store.spoiled[item]).toBe(quantity);
+    if(item==='potato')expect(units(store,'corn')).toBe(20);
+  }
+  expect(spoiledUnits(store)).toBe(60);
   expect(deserializeWorld(serializeWorld(store))).toEqual(store);
 });
 

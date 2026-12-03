@@ -108,8 +108,9 @@ test('textbook lessons stop at each Core quality cap while actual reading and it
   const {w,p,book}=active(),cap=caps[i]!;
   book.item='textbook';book.book={revision:2,quality:WEAPON_QUALITIES[i]!,title:'Manuel témoin',description:'Limite de la leçon.',lessons:[{skill:'construction',gain:.1}]};
   p.skills.construction={level:cap+offset,xp:0,dailyXp:0,passion:1};p.skills.intellectual={level:18,xp:0,dailyXp:0,passion:1};
-  const joy=p.recreation.level,lessonXp=Math.round(XP_SCALE*learningFactor(p.skills.construction,p)),baselineXp=Math.round(XP_SCALE*learningFactor(p.skills.intellectual,p));
-  processReading295(w,p,context(w,p));
+  const joy=p.recreation.level,lessonSpeed=.8*(1+.02*18)*.8;
+  const lessonXp=Math.round(Math.round(XP_SCALE*lessonSpeed)*learningFactor(p.skills.construction,p)),baselineXp=Math.round(XP_SCALE*learningFactor(p.skills.intellectual,p));
+  processReading295(w,p,{...context(w,p),recreationGlow:()=>0});
   expect(p.skills.construction.xp).toBe(offset<0?lessonXp:0);expect(p.skills.intellectual.xp).toBe(baselineXp);expect(p.recreation.level).toBeGreaterThan(joy);
   expect(book.owner).toEqual({type:'pawn',pawnId:p.id});expect(readingActive295(p)).toBe(true);
  }

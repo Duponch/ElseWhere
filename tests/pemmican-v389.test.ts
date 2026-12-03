@@ -1,5 +1,7 @@
 import {expect,test} from 'vitest';
 import {applyCommand,stepWorld,serializeWorld,deserializeWorld,validateWorld} from '../src/sim/index.ts';
+import {advanceWorldCore297} from '../src/sim/engine.ts';
+import {effectiveCore297} from '../src/sim/core-phase-297.ts';
 import {PEMMICAN_INPUTS,validPemmicanIngredients} from '../src/sim/pemmican-content.ts';
 import {PRODUCTION_RECIPES,productionWorkTotal,stationAccepts} from '../src/sim/production-recipes.ts';
 import {newCookingBill,validBillSettings} from '../src/sim/cooking-bills.ts';
@@ -12,12 +14,12 @@ import {INGEST_TICKS} from '../src/sim/eating.ts';
 import {foodCanCarryPoison,rawFoodPoisonChance,foodPoisonFromRecipe,ingestionFoodPoison} from '../src/sim/food-poisoning.ts';
 import {addMaterial,depositMaterialPart,transferPile} from '../src/sim/materials.ts';
 import {ROT_DAYS,rotAge,ticksUntilRot} from '../src/sim/food-preservation.ts';
-import {expireFood} from '../src/sim/food-expiration.ts';
 import {commercialItemMassGrams} from '../src/sim/commercial-mass.ts';
 import {tradeCatalogueEntry} from '../src/sim/trade-catalogue.ts';
 import {createScenarioWorld} from '../src/sim/new-game.ts';
 import {TICKS_PER_DAY,type Command,type World} from '../src/sim/types.ts';
 import {pemmicanWorkshopV389} from './scenarios/pemmican-v389.ts';
+import {firstRareFoodTick} from './scenarios/food-rare-expiry.ts';
 
 const accept=(w:World,c:Command)=>expect(applyCommand(w,c),JSON.stringify(c)).toMatchObject({ok:true});
 const until=(w:World,done:()=>boolean,limit=1600)=>{for(let i=0;i<limit&&!done();i++)stepWorld(w);expect(done(),`tick ${w.tick}`).toBe(true);};
@@ -87,15 +89,28 @@ test('one batch poison draw, split/fusion fractions and seventy-day thermal age 
   expect(transferPile(w,source,{type:'ground',...cell})).toBe(true);expect(split.quantity).toBe(20);expect(split.foodPoison!.fraction).toBe(.8);expect(rotAge(split,w.tick)).toBe(800);
   calls=0;expect(ingestionFoodPoison(split,true,1,()=>{calls++;return .5;})).toBe('filthy-kitchen');expect(calls).toBe(1);
   expect(ROT_DAYS.pemmican).toBe(70);expect(ticksUntilRot(split,w.tick)).toBe(70*TICKS_PER_DAY-800);split.rot={progress:0,atTick:w.tick,rate:0};expect(ticksUntilRot(split,w.tick+TICKS_PER_DAY)).toBe(Infinity);
-  split.rot={progress:70*TICKS_PER_DAY-1,atTick:w.tick};w.tick++;expireFood(w);expect(w.piles.some(v=>v.item==='pemmican')).toBe(false);expect(w.spoiled.pemmican).toBe(20);
+  split.rot={progress:70*TICKS_PER_DAY-1,atTick:w.tick};w.pawns=[];
+  const due=firstRareFoodTick(split.id,w.tick+1);
+  while(w.tick<due-1){stepWorld(w);expect(w.piles).toContain(split);expect(w.spoiled.pemmican??0).toBe(0);}
+  stepWorld(w);expect(w.piles.some(v=>v.item==='pemmican')).toBe(false);expect(w.spoiled.pemmican).toBe(20);
   expect(mealQuantity({...p,hunger:42.5}, {...split,quantity:75},75)).toBe(12);
 });
 
 test('expiring an uncarried ingredient cancels the batch while actual in-flight cargo retains its owner and finishes its edge before deposit',()=>{
-  const f=start(),w=f.world,p=f.p;until(w,()=>!!p.motion&&p.motion.end>w.tick+1&&!!p.cooking?.ingredients.some(i=>i.stage==='held'));
+  const f=start(),w=f.world,p=f.p;
+  expect(transferPile(w,w.piles.find(v=>v.id===f.meatId)!,{type:'ground',x:27,z:27})).toBe(true);
+  expect(transferPile(w,w.piles.find(v=>v.id===f.riceId)!,{type:'ground',x:4,z:28})).toBe(true);
+  const interruptedEdge=()=>{
+    const next=effectiveCore297(w)+1;
+    if(!p.motion||p.motion.end*10<=next||!p.cooking?.ingredients.some(i=>i.stage==='held'))return false;
+    const source=p.cooking.ingredients.find(i=>i.stage==='source');
+    return !!source&&next%250===source.pileId%250;
+  };
+  for(let n=0;n<1600&&!interruptedEdge();n++)advanceWorldCore297(w);
+  expect(interruptedEdge()).toBe(true);
   const held=w.piles.find(v=>v.owner.type==='pawn'&&v.owner.pawnId===p.id)!,other=p.cooking!.ingredients.find(i=>i.stage!=='held')!,expired=w.piles.find(v=>v.id===other.pileId)!,quantity=held.quantity,motion=structuredClone(p.motion);
   expired.rot={progress:ROT_DAYS[expired.item as keyof typeof ROT_DAYS]*TICKS_PER_DAY,atTick:w.tick};
-  stepWorld(w); // The complete expiry boundary also refreshes the derived stock before checkpoints.
+  advanceWorldCore297(w); // Expiry occurs while the actual edge is still paid.
   expect(p.cooking).toBeNull();expect(p.interruptedCargo).toBe(true);expect(p.motion).toEqual(motion);expect(held.owner).toEqual({type:'pawn',pawnId:p.id});expect(held.quantity).toBe(quantity);expect(amount(w,'pemmican')).toBe(0);
   const copy=deserializeWorld(serializeWorld(w)),at=w.tick;until(w,()=>!p.interruptedCargo);stepWorld(copy,w.tick-at);expect(serializeWorld(copy)).toBe(serializeWorld(w));expect(w.tick).toBeGreaterThanOrEqual(motion!.end);expect(held.owner.type).toBe('ground');expect(held.quantity).toBe(quantity);expect(validateWorld(w)).toEqual([]);
 });

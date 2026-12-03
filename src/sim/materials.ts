@@ -262,6 +262,7 @@ function physicalReservedSource(world: World, pileId: number, exceptPawn?: numbe
       if((pawn.equipmentTask&&pawn.equipmentTask.action!=='drop'&&pawn.equipmentTask.action!=='remove')&&pawn.equipmentTask.itemId===pileId)quantity++;
       for(const i of pawn.cooking?.ingredients??[])if(i.pileId===pileId&&i.stage!=='held')quantity+=i.quantity;
       if(pawn.animalHandling?.phase==='pickup'&&pawn.animalHandling.sourcePileId===pileId)quantity+=pawn.animalHandling.quantity;
+      if(pawn.wildManTame470?.phase==='pickup'&&pawn.wildManTame470.sourcePileId===pileId)quantity+=pawn.wildManTame470.quantity;
       if(pawn.animalCare?.phase==='pickup'&&pawn.animalCare.medicine?.sourcePileId===pileId)quantity+=pawn.animalCare.medicine.quantity;
       if(pawn.surgery?.phase==='pickup'&&pawn.surgery.medicine?.sourcePileId===pileId)quantity+=pawn.surgery.medicine.quantity;
       const humanIngredients=pawn.surgery?.ingredients,animalIngredients=pawn.animalCare?.ingredients;
@@ -308,7 +309,7 @@ function queuedPileIds378(world:World,exceptPawn?:number,exceptPawns?:ReadonlySe
 /** A single-source query needs only membership, not every queued pile id.
  * Resolve a corpse's retained identity at most once, only if a queued order
  * targets a person or animal. Read afresh on every call, including while paused. */
-function queuedPileClaimed378(world:World,pileId:number,exceptPawn?:number,exceptPawns?:ReadonlySet<number>):boolean {
+export function queuedPileClaimed378(world:World,pileId:number,exceptPawn?:number,exceptPawns?:ReadonlySet<number>):boolean {
  if(Number(world.schemaVersion)<378)return false;
  let pile:MaterialPile|undefined,readPile=false;
  for(const pawn of orderedHumanCandidates379(world.pawns)){
@@ -368,6 +369,7 @@ export function createSourceReservationRead379(world:World,pileIds?:readonly num
     if(p.equipmentTask&&p.equipmentTask.action!=='drop'&&p.equipmentTask.action!=='remove')add(p.equipmentTask.itemId,1);
     for(const i of p.cooking?.ingredients??[])if(i.stage!=='held')add(i.pileId,i.quantity);
     if(p.animalHandling?.phase==='pickup')add(p.animalHandling.sourcePileId,p.animalHandling.quantity);
+    if(p.wildManTame470?.phase==='pickup')add(p.wildManTame470.sourcePileId,p.wildManTame470.quantity);
     if(p.animalCare?.phase==='pickup'&&p.animalCare.medicine)add(p.animalCare.medicine.sourcePileId,p.animalCare.medicine.quantity);
     if(p.surgery?.phase==='pickup'&&p.surgery.medicine)add(p.surgery.medicine.sourcePileId,p.surgery.medicine.quantity);
     const humanIngredients=p.surgery?.ingredients,animalIngredients=p.animalCare?.ingredients;
@@ -445,6 +447,7 @@ export function reservedSourcesByPile(world: World, exceptPawn?: number): Readon
       for (const ingredient of pawn.cooking?.ingredients ?? [])
         if (ingredient.stage !== 'held') add(ingredient.pileId, ingredient.quantity);
       if (pawn.animalHandling?.phase === 'pickup') add(pawn.animalHandling.sourcePileId, pawn.animalHandling.quantity);
+      if (pawn.wildManTame470?.phase === 'pickup') add(pawn.wildManTame470.sourcePileId, pawn.wildManTame470.quantity);
       if (pawn.animalCare?.phase === 'pickup' && pawn.animalCare.medicine) add(pawn.animalCare.medicine.sourcePileId, pawn.animalCare.medicine.quantity);
       if (pawn.surgery?.phase === 'pickup' && pawn.surgery.medicine) add(pawn.surgery.medicine.sourcePileId, pawn.surgery.medicine.quantity);
       const humanIngredients=pawn.surgery?.ingredients,animalIngredients=pawn.animalCare?.ingredients;

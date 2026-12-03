@@ -1,5 +1,5 @@
 import {animalContentsLocation256} from './animal-local-contents-256.ts';
-import { rotAge, rotRateAtTemperature } from './food-preservation.ts';
+import { rotAge, rotRateAtTemperature,ticksUntilRot } from './food-preservation.ts';
 import { TemperatureView } from './temperature.ts';
 import { pawnContentsLocation,updateHumanCorpseTemperatures } from './human-corpses.ts';
 import type { World } from './types.ts';
@@ -22,6 +22,9 @@ export function updateFoodTemperatures(world:World,layout?:ThermalLayout):void {
   let pawns:Map<number,World['pawns'][number]>|undefined,jobs:Map<number,World['jobs'][number]>|undefined;
   for(const pile of piles)if(pile.rot) {
     if(pile.humanCorpse)continue;
+    // Keep the last pre-expiry anchor until the scheduled Rare retirement.
+    // Its exact crossing remains provable after save/load and thermal edits.
+    if(world.schemaVersion>=469&&pile.kind!=='corpse'&&ticksUntilRot(pile,world.tick)<=0)continue;
     const o=pile.owner,rot=pile.rot;
     // Most perishable piles already own their ground cell. They do not need
     // the holder lookup or its suspended-body tests at each thermal pass.

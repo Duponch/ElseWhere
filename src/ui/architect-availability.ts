@@ -49,7 +49,7 @@ const MIN_SCHEMA:Readonly<Partial<Record<Tool,number>>>=Object.freeze({
   'art-bench':104,'machining-table':101,'electric-tailor-bench':90,
   armchair:90,'dining-chair':90,'end-table':90,dresser:90,
   'table-square':90,'table-long':90,'flower-pot':90,grave:89,'remove-floor':89,
-  heater:87,'wind-turbine':87,'power-conduit':85,'hidden-conduit':382,'power-switch':85,
+  heater:87,'wind-turbine':87,'power-conduit':85,'hidden-conduit':382,'waterproof-conduit':472,'power-switch':85,
   battery:85,'solar-generator':85,'fueled-stove':84,'electric-stove':84,
   'butcher-table':84,cooler:75,'research-bench':73,'tailor-bench':73,
   'wood-generator':42,'standing-lamp':42,'passive-cooler':40,

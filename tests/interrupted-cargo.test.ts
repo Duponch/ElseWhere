@@ -1,4 +1,6 @@
 import { expect,test } from 'vitest';
+import {firstRareFoodTick} from './scenarios/food-rare-expiry.ts';
+import {hungerBeforeNextMeal} from './scenarios/needs-cadence.ts';
 import { applyCommand,deserializeWorld,serializeWorld,stepWorld,validateWorld } from '../src/sim/index';
 import { addMaterial,refreshStock } from '../src/sim/materials';
 import { ROT_DAYS,rotAge } from '../src/sim/food-preservation';
@@ -50,9 +52,12 @@ test('a meal is not eaten by an exhausted actor; its age and expiry survive pass
   w.piles=w.piles.filter(q=>q.owner.type!=='pawn');addMaterial(w,'food',1,{type:'pawn',pawnId:p.id},'simple-meal');const held=w.piles.at(-1)!;
   p.need={kind:'eat',phase:'choose-spot',sourcePileId:held.id,carryPileId:held.id,quantity:1,progress:0,dining:null};
   held.rot={progress:ROT_DAYS['simple-meal']*TICKS_PER_DAY-30,atTick:w.tick};refreshStock(w);
-  const total=foodAccount(w),age=rotAge(held,w.tick),hunger=p.hunger;expect(validateWorld(w)).toEqual([]);checked(w);
-  expect(p.need).toMatchObject({kind:'sleep'});expect(p.interruptedCargo).toBe(true);expect(p.hunger).toBeLessThan(hunger);expect(rotAge(held,w.tick)).toBe(age+1);
-  const resumed=deserializeWorld(serializeWorld(w));checked(w,28);checked(resumed,28);expect(resumed).toEqual(w);expect(p.interruptedCargo).toBe(true);
+  const total=foodAccount(w),at=w.tick,age=rotAge(held,at),hunger=p.hunger,due=firstRareFoodTick(held.id,at+30);
+  expect(validateWorld(w)).toEqual([]);checked(w);
+  expect(p.need).toMatchObject({kind:'sleep'});expect(p.interruptedCargo).toBe(true);expect(p.hunger).toBe(hungerBeforeNextMeal(w,p,at,hunger));expect(rotAge(held,w.tick)).toBe(age+1);
+  const resumed=deserializeWorld(serializeWorld(w)),delay=due-1-w.tick;
+  checked(w,delay);checked(resumed,delay);expect(resumed).toEqual(w);expect(p.interruptedCargo).toBe(true);
+  expect(rotAge(held,w.tick)).toBe(age+w.tick-at);expect(p.hunger).toBe(hungerBeforeNextMeal(w,p,at,hunger));
   checked(w);checked(resumed);expect(resumed).toEqual(w);
   expect(p.interruptedCargo).toBeUndefined();expect(p.need).toMatchObject({kind:'sleep'});
   expect(w.piles.some(q=>q.id===held.id)).toBe(false);expect(w.spoiled['simple-meal']).toBe(1);expect(foodAccount(w)).toBe(total);

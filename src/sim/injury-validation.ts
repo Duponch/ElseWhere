@@ -103,13 +103,20 @@ export function validateMedicalRecord(value:unknown,allowGunshot=true,allowBite=
   // prospective animal/owner already admitted by its native clinical header.
   const animalNonFresh=version>=256&&animal&&(!!clinicalAnimal||Object.hasOwn(value,'animalAgeConditions'));
   for(const m of value.missing) {
+    // Core accepts an explicitly targeted SurgicalCut on its zero-coverage
+    // utility slot. GetPartHealth then makes that existing destroyable site
+    // MissingBodyPart. Random damage and ordinary recipes keep their own gates.
+    const forcedUtilityLoss473=version>=473&&object(m)&&m.part==='waist'
+      &&BODY_PARTS.waist?.conceptual===true&&BODY_PARTS.waist.coverage===0
+      &&BODY_PARTS.waist.parent!==null&&BODY_PARTS.waist.destroyable
+      &&(!animal||BODY_PARTS.waist.nativeDefId==='Waist')&&!mechanical;
     // An added shoulder replaces its direct biological clavicle too. This is
     // an owned synthetic-child marker, never permission to lose arbitrary
     // indestructible bones. The full AddedPart guard below checks the rest.
     const shoulderChild273=isSchema273OrLater(version)&&!animal&&!mechanical&&object(m)&&(m.part==='left-clavicle'||m.part==='right-clavicle')
       &&Object.getOwnPropertyDescriptor(m,'nonFresh')?.value===true&&Array.isArray(value.artificialParts)
       &&value.artificialParts.some(p=>object(p)&&p.kind==='prosthetic-arm'&&p.part===(m.part==='left-clavicle'?'left-shoulder':'right-shoulder')&&p.installedAt===m.bornAt);
-    if(!object(m)||!keys(m,['part','bornAt','tended',...(version>=210&&!animal&&!mechanical||animalNonFresh?['nonFresh']:[])])||!bodyPartExists(m.part)||BODY_PARTS[m.part].parent===null||BODY_PARTS[m.part].conceptual||!BODY_PARTS[m.part].destroyable&&!shoulderChild273&&!(version>=256&&!mechanical&&(Object.hasOwn(value,'animalAgeConditions')||animalNonFresh)&&Object.getOwnPropertyDescriptor(m,'nonFresh')?.value===true)||!integer(m.bornAt,0,value.tick)||m.tended!==undefined&&(mechanical||m.tended!==true))return fail;
+    if(!object(m)||!keys(m,['part','bornAt','tended',...(version>=210&&!animal&&!mechanical||animalNonFresh?['nonFresh']:[])])||!bodyPartExists(m.part)||BODY_PARTS[m.part].parent===null||BODY_PARTS[m.part].conceptual&&!forcedUtilityLoss473||!BODY_PARTS[m.part].destroyable&&!shoulderChild273&&!(version>=256&&!mechanical&&(Object.hasOwn(value,'animalAgeConditions')||animalNonFresh)&&Object.getOwnPropertyDescriptor(m,'nonFresh')?.value===true)||!integer(m.bornAt,0,value.tick)||m.tended!==undefined&&(mechanical||m.tended!==true))return fail;
   }
   if(animal)for(const m of value.missing){const descriptor=Object.getOwnPropertyDescriptor(m,'nonFresh');if(descriptor&&(!animalNonFresh||!Object.hasOwn(descriptor,'value')||descriptor.enumerable!==true||descriptor.value!==true))return fail;}
   const record=value as unknown as MedicalRecord;

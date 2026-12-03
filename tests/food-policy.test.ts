@@ -6,6 +6,7 @@ import { addGroundMaterial, applyCommand, createWorld, deserializeWorld, refresh
 import { FOOD_ITEMS, MAX_FOOD_POLICIES } from '../src/sim/food-policy';
 import { queryPawnStatus } from '../src/sim/diagnostics';
 import { captureFoodReadability } from '../src/sim/food-readability';
+import { hungerBeforeNextMeal } from './scenarios/needs-cadence.ts';
 import { CAMPFIRE_CAPACITY } from '../src/sim/fuel';
 import { processNeeds, type NeedContext } from '../src/sim/needs';
 import { processCooking } from '../src/sim/cooking';
@@ -60,7 +61,8 @@ test('choix physique : exclure avant préférence et pourriture, accès de repli
   w.piles[0]!.rot={progress:4*6000-100,atTick:0};
   command(w,{type:'food-policy-update',policyId:1,name:'Matières crues',allowed:['berries','rice']});
   for(let z=0;z<16;z++)w.tiles[z*16+8]={terrain:'water'};
-  checked(w);expect(selection(w)).toBe('rice');expect(p.hunger).toBeLessThan(20);
+  const start=w.tick;checked(w);expect(selection(w)).toBe('rice');
+  expect(p.hunger).toBe(hungerBeforeNextMeal(w,p,start,20));
   until(w,()=>p.hunger>90);expect(w.piles.filter(p=>p.item==='rice').reduce((n,p)=>n+p.quantity,0)).toBe(14);
   const blocked=camp(),q=blocked.pawns[0]!;q.hunger=0;addGroundMaterial(blocked,'food',3,{x:3,z:2},'survival-meal');
   command(blocked,{type:'food-policy-assign',pawnId:q.id,policyId:4});

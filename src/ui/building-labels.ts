@@ -38,7 +38,7 @@ export const buildingLabels: Readonly<Record<StructureKind, string>> = {
   'double-bed':'Lit double',
   'hospital-bed':'Lit d’hôpital',
   grave:'Tombe',
-  'power-conduit': 'Câble électrique', 'hidden-conduit': 'Câble électrique dissimulé', 'power-switch': 'Interrupteur électrique',
+  'power-conduit': 'Câble électrique', 'hidden-conduit': 'Câble électrique dissimulé', 'waterproof-conduit':'Câble électrique étanche', 'power-switch': 'Interrupteur électrique',
   heater:'Radiateur','wind-turbine':'Éolienne',
   'geothermal-generator':'Centrale géothermique',battery: 'Batterie', 'solar-generator': 'Générateur solaire',
   'fueled-stove': 'Cuisinière à bois', 'electric-stove': 'Cuisinière électrique',

@@ -27,6 +27,9 @@ import { addGroundMaterial,refreshStock } from '../src/sim/materials.ts';
 import { releaseWork } from '../src/sim/work-release.ts';
 import { stepWorld } from '../src/sim/engine.ts';
 import { validateWorld } from '../src/sim/serialization.ts';
+import { GROUND_REST_PER_TICK,humanRestGain398 } from '../src/sim/human-need-rates.ts';
+import { nextCoreNeedPulse } from './scenarios/needs-cadence.ts';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492.ts';
 import type { NeedContext } from '../src/sim/needs.ts';
 import type { Cell,Pawn,World } from '../src/sim/types.ts';
 import type { TendTask } from '../src/sim/care-rules.ts';
@@ -102,7 +105,11 @@ test('ordinary outside floor sleep is refused while engaged sleep remains after 
   const w=medicalCamp(),p=w.pawns[0]!;Object.assign(p,{x:4,z:4,rest:10});p.schedule.fill('anything');
   restrict(w,p,[{x:20,z:20}]);expect(processSleeping(w,p,context(w,p),true)).toBe(false);expect(p.need).toBeNull();
   p.need={kind:'sleep',phase:'sleep',bedId:null,target:{x:p.x,z:p.z}};p.state='sleeping';
-  const rest=p.rest;expect(processSleeping(w,p,context(w,p),false)).toBe(true);expect(p.rest).toBeGreaterThan(rest);
+  const rest=p.rest,task=p.need,due=nextCoreNeedPulse(p.id,w.tick);
+  setDeclaredSubsystemTick297(w,due-1);expect(processSleeping(w,p,context(w,p),false)).toBe(true);expect(p.rest).toBe(rest);
+  setDeclaredSubsystemTick297(w,due);expect(processSleeping(w,p,context(w,p),false)).toBe(true);
+  expect(p.need).toBe(task);expect(p.state).toBe('sleeping');
+  expect(p.rest).toBe(rest+GROUND_REST_PER_TICK*humanRestGain398(p)*15);
 });
 
 test('human rescue direct exception covers the outside patient, never an outside destination bed',()=>{

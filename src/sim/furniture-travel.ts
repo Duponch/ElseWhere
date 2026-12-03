@@ -105,6 +105,7 @@ export const FURNITURE_TRAVEL:Readonly<Record<StructureKind,Readonly<{delay:numb
   'wind-turbine':{delay:5,stand:false,repeat:true},
   'power-conduit':{delay:0,stand:true,repeat:false},
   'hidden-conduit':{delay:0,stand:true,repeat:false},
+  'waterproof-conduit':{delay:0,stand:true,repeat:false},
   'power-switch':{delay:0,stand:true,repeat:false},
   battery:{delay:5,stand:false,repeat:true},
   'solar-generator':{delay:5,stand:false,repeat:true},

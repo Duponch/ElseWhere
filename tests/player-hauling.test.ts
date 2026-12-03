@@ -8,6 +8,7 @@ import { reservedDestination, reservedSource } from '../src/sim/materials';
 import { queryOrderOptions } from '../src/sim/player-orders';
 import { rotAge, ROT_DAYS } from '../src/sim/food-preservation';
 import { TICKS_PER_DAY, type World } from '../src/sim/types';
+import { firstRareFoodTick } from './scenarios/food-rare-expiry.ts';
 
 function camp():World {
   const w=createWorld(42,32,32);w.tiles=w.tiles.map(()=>({terrain:'grass'}));w.resources=[];w.piles=[];w.jobs=[];w.structures=[];w.stockpiles=[];w.pawns=w.pawns.slice(0,2);
@@ -85,13 +86,15 @@ test('forced construction deliveries are physical subjobs, builders need no haul
 
 test('waiting hauling survives migration/replay, releases vanished sources, rejects corrupt quantities and legacy extensions atomically',()=>{
   const w=camp(),p=w.pawns[0]!;w.pawns=w.pawns.slice(0,1);storage(w,16,20,true);storage(w,28,10,true,2);
-  addGroundMaterial(w,'food',30,{x:8,z:8},'rice');const rice=w.piles[0]!;
+  addGroundMaterial(w,'food',30,{x:29,z:29},'rice');const rice=w.piles[0]!;
   applyCommand(w,{type:'order-haul',pawnId:p.id,target:{type:'pile',pileId:rice.id},queue:false});applyCommand(w,{type:'order-haul',pawnId:p.id,target:{type:'pile',pileId:rice.id},queue:true});
   const raw=JSON.parse(serializeWorld(w));
   for(const mutate of [(s:any)=>s.pawns[0].orders.queue[0].quantity=11,(s:any)=>s.pawns[0].orders.queue[0].phase='deliver',(s:any)=>s.pawns[0].orders.queue[0].destination.stockpileId=999999,(s:any)=>s.pawns[0].orders.queue=[null],(s:any)=>s.schemaVersion=17]) {
     const invalid=structuredClone(raw);mutate(invalid);expect(()=>deserializeWorld(JSON.stringify(invalid))).toThrow();expect(w).toEqual(raw);
   }
-  rice.rot={progress:ROT_DAYS.rice*TICKS_PER_DAY-1,atTick:w.tick};tick(w);expect(w.spoiled.rice).toBe(30);expect(p.orders).toEqual({active:null,queue:[]});expect(w.stock.food).toBe(0);
+  rice.rot={progress:ROT_DAYS.rice*TICKS_PER_DAY-1,atTick:w.tick};const due=firstRareFoodTick(rice.id,w.tick+1);
+  while(w.tick<due-1){tick(w);expect(w.piles).toContain(rice);expect(rice.quantity).toBe(30);expect(w.spoiled.rice??0).toBe(0);}
+  tick(w);expect(w.spoiled.rice).toBe(30);expect(p.orders).toEqual({active:null,queue:[]});expect(w.stock.food).toBe(0);
   // The active and queued numeric orders were admitted by the V17 engine (a4e3dd38).
   const legacy=gunzipSync(readFileSync(new URL('./fixtures/legacy-player-orders-17.json.gz',import.meta.url))).toString('utf8');
   const old=JSON.parse(legacy),migrated=deserializeWorld(legacy);

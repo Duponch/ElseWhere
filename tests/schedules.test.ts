@@ -2,8 +2,10 @@ import { expect, test } from 'vitest';
 import { addGroundMaterial, applyCommand, createWorld, deserializeWorld, serializeWorld, stepWorld, validateWorld } from '../src/sim/index';
 import { defaultSchedule, hourOfDay, wantsSleep } from '../src/sim/schedule';
 import { BED_REST_PER_TICK, GROUND_REST_PER_TICK, collapseProbability, updateRest } from '../src/sim/rest';
+import { humanRestGain398 } from '../src/sim/human-need-rates.ts';
 import { numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema';
 import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492';
+import { coreLayDownReviewAt,coreNeedPulseAt,nextCoreNeedPulse } from './scenarios/needs-cadence.ts';
 import type { Command, World } from '../src/sim/types';
 
 function camp(tick=0): World {
@@ -39,15 +41,22 @@ test('24 plages atomiques : frontières de sommeil, passage minuit/aube, lit phy
     {type:'schedule-replace',pawnId:-1,assignments:defaultSchedule()},
   ]) { expect(applyCommand(w,command as Command).ok).toBe(false);expect(serializeWorld(w)).toBe(before); }
   const copy=defaultSchedule();expect(applyCommand(w,{type:'schedule-replace',pawnId:p.id,assignments:copy}).ok).toBe(true);copy[0]='work';expect(p.schedule[0]).toBe('sleep');
-  checked(w);expect(p.need).toMatchObject({kind:'sleep',phase:'travel',bedId:p.bedId});expect(p.rest).toBeLessThan(70);
+  checked(w);expect(p.need).toMatchObject({kind:'sleep',phase:'travel',bedId:p.bedId});
+  expect(p.rest).toBeCloseTo(70-(coreNeedPulseAt(p.id,w.tick)?95/6000*15:0),12);
   const saved=serializeWorld(w),restored=deserializeWorld(saved);checked(w,100);checked(restored,100);expect(serializeWorld(restored)).toBe(serializeWorld(w));
   until(w,()=>p.state==='sleeping');expect([p.x,p.z]).toEqual([10,10]);
   p.rest=40;checked(w,1499-w.tick);expect(w.tick).toBe(1499);checked(w);expect(p.state).toBe('sleeping'); // Sleep -> Anything keeps the sleeper.
   paint(w,'work',[6]);checked(w);expect(p.need).toBeNull();expect(p.state).toBe('idle');
   paint(w,'sleep');p.rest=10;until(w,()=>p.state==='sleeping');
-  paint(w,'work');checked(w,100);expect(p.state).toBe('sleeping');until(w,()=>p.need===null);expect(p.rest).toBeGreaterThanOrEqual(20);expect(p.rest).toBeLessThan(20.1);
+  paint(w,'work');
+  let wakeRest=p.rest;
+  while(wakeRest<20)wakeRest+=BED_REST_PER_TICK*humanRestGain398(p)*15;
+  checked(w,100);expect(p.state).toBe('sleeping');until(w,()=>p.need===null);
+  expect(p.rest).toBeCloseTo(wakeRest,12);
   paint(w,'sleep');p.rest=74;until(w,()=>p.state==='sleeping');
-  p.rest=99.99;paint(w,'anything');checked(w);expect(p.rest).toBe(100);expect(p.need).toBeNull();
+  p.rest=99.99;paint(w,'anything');const recovery=nextCoreNeedPulse(p.id,w.tick);
+  while(w.tick<recovery-1){checked(w);expect(p.rest).toBe(99.99);expect(p.state).toBe('sleeping');}
+  checked(w);expect(p.rest).toBe(100);expect(p.need).toBeNull();
   const midnight=camp(5999),sleeper=midnight.pawns[0]!;
   Object.assign(sleeper,{x:10,z:10,rest:70});paint(midnight,'sleep',[0]);checked(midnight);
   expect(hourOfDay(midnight.tick)).toBe(0);expect(sleeper.state).toBe('sleeping');
@@ -62,13 +71,19 @@ test('horaires et actions : finir la tâche, manger malgré Travail, réveil cri
   expect(w.piles.filter(p=>p.item==='wood').reduce((n,p)=>n+p.quantity,0)).toBe(12);
   const foodless=deserializeWorld(serializeWorld(w));foodless.pawns[0]!.hunger=12;foodless.pawns[0]!.rest=2;foodless.pawns[0]!.needCooldown=0;
   checked(foodless);expect(foodless.pawns[0]!.state).toBe('sleeping');
-  addGroundMaterial(foodless,'food',1,{x:2,z:2},'survival-meal');foodless.pawns[0]!.needCooldown=0;
-  checked(foodless);expect(foodless.pawns[0]!.need).toMatchObject({kind:'eat',phase:'pickup'}); // No artificial five-point rest lock.
+  const sleeper=foodless.pawns[0]!;
+  addGroundMaterial(foodless,'food',1,{x:2,z:2},'survival-meal');
+  sleeper.needCooldown=0;
+  const review=Array.from({length:22},(_,index)=>foodless.tick+index+1).find(tick=>coreLayDownReviewAt(sleeper.id,tick))!;
+  while(foodless.tick<review-1){checked(foodless);expect(sleeper.need?.kind).toBe('sleep');}
+  checked(foodless);expect(sleeper.need).toMatchObject({kind:'eat',phase:'pickup'}); // No artificial five-point rest lock.
   paint(foodless,'work');until(foodless,()=>foodless.stock.food===0);expect(foodless.pawns[0]!.hunger).toBeGreaterThan(90);
   const starved=camp();starved.pawns[0]!.hunger=0;starved.pawns[0]!.rest=0;paint(starved,'sleep');checked(starved,150);
   expect(starved.pawns[0]!.need).toBeNull();expect(starved.pawns[0]!.state).not.toBe('sleeping');
   const sealed=camp(),q=sealed.pawns[0]!;sealed.tiles[10*16+9]={terrain:'water'};sealed.tiles[10*16+11]={terrain:'water'};sealed.tiles[9*16+10]={terrain:'water'};sealed.tiles[11*16+9]={terrain:'water'};sealed.tiles[11*16+11]={terrain:'water'};sealed.tiles[12*16+10]={terrain:'water'};
-  checked(sealed);expect(q.need).toMatchObject({kind:'sleep',bedId:null,target:{x:2,z:2}});expect(q.rest).toBeCloseTo(70-95/6000+GROUND_REST_PER_TICK,8);
+  checked(sealed);expect(q.need).toMatchObject({kind:'sleep',bedId:null,target:{x:2,z:2}});
+  const elapsed=coreNeedPulseAt(q.id,sealed.tick)?15:0;
+  expect(q.rest).toBeCloseTo(70+(GROUND_REST_PER_TICK-95/6000)*elapsed,12);
 });
 
 test('fatigue adulte, effondrement probabiliste et migration V11 préservent les états et le rejeu', () => {
@@ -82,9 +97,19 @@ test('fatigue adulte, effondrement probabiliste et migration V11 préservent les
   const fatigueOnly=structuredClone(w),rng=w.rng;
   for(let n=0;n<100;n++)updateRest(fatigueOnly,fatigueOnly.pawns[0]!);
   expect(fatigueOnly.pawns[0]).toMatchObject({restZeroTicks:100,collapsePending:false});expect(fatigueOnly.rng).toBe(rng);
-  checked(w,100);expect(p.need).toBeNull();expect(p.restZeroTicks).toBe(100);
+  checked(w,nextCoreNeedPulse(p.id,w.tick)+5*15-w.tick);
+  expect(p.need).toBeNull();expect(p.restZeroTicks).toBe(90);expect(p.collapsePending).toBe(false);
   const checkpoint=serializeWorld(w),replay=deserializeWorld(checkpoint);
-  until(w,()=>w.events.some(e=>e.message.includes('s’effondre')),2500);
+  const collapseAt=3674;
+  while(w.tick<collapseAt-1){
+    checked(w);
+    expect(p.need?.kind).not.toBe('sleep');
+  }
+  expect(coreNeedPulseAt(p.id,collapseAt)).toBe(true);
+  let draw=w.rng;
+  draw^=draw<<13;draw^=draw>>>17;draw^=draw<<5;
+  expect((draw>>>0)/2**32).toBeLessThan(collapseProbability(p.restZeroTicks+15));
+  checked(w);expect(w.events.find(e=>e.message.includes('s’effondre'))?.tick).toBe(collapseAt);
   checked(replay,w.tick-replay.tick);expect(serializeWorld(replay)).toBe(serializeWorld(w));expect(p.state).toBe('sleeping');
   expect(p.need).toMatchObject({bedId:null,target:{x:p.x,z:p.z}});
   expect(p).not.toHaveProperty('idleWander300');
@@ -96,5 +121,8 @@ test('fatigue adulte, effondrement probabiliste et migration V11 préservent les
   const migrated=deserializeWorld(archived);expect(migrated.restRules).toBe('legacy');expect(migrated.pawns[0]!.schedule).toEqual(Array(24).fill('anything'));
   for(const a of old.pawns)Object.assign(a,{schedule:Array(24).fill('anything'),restZeroTicks:0,collapsePending:false});
   old.restRules='legacy';expect(migrated).toEqual(numberOnlyWorld(old));
-  migrated.pawns[0]!.rest=80;const before=migrated.pawns[0]!.rest;checked(migrated);expect(migrated.pawns[0]!.rest).toBeCloseTo(before-.008,10);
-});
+  const legacy=migrated.pawns[0]!;
+  legacy.rest=80;const due=nextCoreNeedPulse(legacy.id,migrated.tick);
+  while(migrated.tick<due-1){checked(migrated);expect(legacy.rest).toBe(80);}
+  checked(migrated);expect(legacy.rest).toBeCloseTo(80-.008*15,10);
+},90_000); // Two full, validated continuations through the hashed collapse draw.

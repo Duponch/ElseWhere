@@ -109,28 +109,34 @@ const resumed:Checkpoint|undefined=checkpointRaw?JSON.parse(checkpointRaw):undef
 if(resumed&&resumed.protocol!=='food-chain-v84')throw Error('Use a V84 food-chain checkpoint; a V83 20-cell camp has a different player protocol.');
 if(resumed&&resumed.instrumentation!==3&&resumed.instrumentation!==4)throw Error('Use a food-chain checkpoint with confirmed wood/repair instrumentation and prospective ingestion observations.');
 
-/** Completion retains the removed job object and its final reserver. Read that
- * object after the tick so a newly assigned, partially completed harvest is
- * attributed to its actual worker. Resource arrays are replaced on removal;
- * keeping the old array requires no full-map copy on every simulated tick. */
-function completedRiceCell(w:World,message:string,events:World['events'],jobsBefore:readonly Job[],resourcesBefore:readonly Resource[],context:string):number|undefined {
+interface HarvestBeforeStep {job:Job;x:number;z:number;resourceId?:number;remaining?:number[]}
+
+/** A batch can advance its existing Job to the next crop. The original
+ * target and queue are captured by value, while the job reference preserves
+ * its final reserver even if a partially completed job changes hands. */
+function completedRiceCell(w:World,message:string,events:World['events'],jobsBefore:readonly HarvestBeforeStep[],resourcesBefore:readonly Resource[],context:string):number|undefined {
   const people=w.pawns.filter(p=>message.startsWith(`${p.name} `));
-  const diagnostic=(reason:string,candidates:unknown=[]):never=>{throw Error(`${reason}: ${JSON.stringify({context,tick:w.tick,message,people:people.map(p=>({id:p.id,name:p.name,x:p.x,z:p.z})),candidates,jobs:jobsBefore.map(j=>({id:j.id,x:j.x,z:j.z,reservedBy:j.reservedBy,progress:j.progress,retained:w.jobs.some(current=>current.id===j.id)})),riceBefore:resourcesBefore.filter(r=>r.kind==='rice').map(r=>({id:r.id,x:r.x,z:r.z,retained:w.resources.some(current=>current.id===r.id)})),events})}`);};
+  const diagnostic=(reason:string,candidates:unknown=[]):never=>{throw Error(`${reason}: ${JSON.stringify({context,tick:w.tick,message,people:people.map(p=>({id:p.id,name:p.name,x:p.x,z:p.z})),candidates,jobs:jobsBefore,riceBefore:resourcesBefore.filter(r=>r.kind==='rice'&&!w.resources.some(current=>current.id===r.id)),events})}`);};
   if(people.length!==1)return diagnostic('Rice event has no unique actor');
   const pawn=people[0]!;
   const completed=events.some(e=>e.message===`${pawn.name} a terminé le travail : récolte.`);
-  if(!completed){
-    // Clearing/cutting can recover a crop, but does not prove a harvest cycle.
-    if(message.startsWith(`${pawn.name} a dégagé le chantier et a récolté`)
-      ||events.some(e=>e.message===`${pawn.name} a terminé le travail : coupe de plante.`))return;
-    return diagnostic('Rice production has no correlated harvest or clearing completion');
-  }
-  const candidates=jobsBefore.filter(j=>j.kind==='harvest'&&j.reservedBy===pawn.id&&!w.jobs.some(current=>current.id===j.id))
-    .flatMap(job=>{
-      const plant=resourcesBefore.find(r=>r.kind==='rice'&&r.x===job.x&&r.z===job.z);
-      return plant&&!w.resources.some(r=>r.id===plant.id)?[{jobId:job.id,resourceId:plant.id,cell:job.z*w.width+job.x}]:[];
-    });
-  if(candidates.length!==1)return diagnostic('Rice harvest has no unique completed job and removed plant',candidates);
+  // Clearing can yield rice without completing a harvest cycle.
+  if(!completed&&(message.startsWith(`${pawn.name} a dégagé le chantier et a récolté`)
+    ||events.some(e=>e.message===`${pawn.name} a terminé le travail : coupe de plante.`)))return;
+  const candidates=jobsBefore.flatMap(before=>{
+    const {job,resourceId,x,z,remaining}=before;
+    if(job.reservedBy!==pawn.id)return [];
+    const plant=resourcesBefore.find(r=>r.kind==='rice'&&(resourceId===undefined?r.x===x&&r.z===z:r.id===resourceId));
+    if(!plant||w.resources.some(r=>r.id===plant.id))return [];
+    const live=w.jobs.find(current=>current.id===job.id);
+    const next=live?.plantTarget?.resourceId;
+    const advanced=live===job&&pawn.jobId===job.id&&next!==undefined&&next!==plant.id
+      &&remaining?.includes(next)&&job.progress===0&&!job.workRemainder
+      &&w.resources.some(r=>r.id===next&&r.x===job.x&&r.z===job.z);
+    if(completed?!live:advanced)return [{jobId:job.id,resourceId:plant.id,cell:plant.z*w.width+plant.x}];
+    return [];
+  });
+  if(candidates.length!==1)return diagnostic('Rice harvest has no unique removed plant and verified job transition',candidates);
   return candidates[0]!.cell;
 }
 
@@ -191,7 +197,7 @@ test.each(resumed?[resumed.seed]:[42])('Atterrissage : 24 jours, deux récoltes 
     // Include unowned partial jobs: assignment and completion may share a tick.
     // Match positive rice output to both actual job completion and plant loss;
     // grazing, cutting or a failed harvest never increment the cycle counter.
-    const harvestJobs=w.jobs.filter(j=>j.kind==='harvest'),resourcesBefore=w.resources;
+    const harvestJobs=w.jobs.flatMap(job=>job.kind==='harvest'?[{job,x:job.x,z:job.z,resourceId:job.plantTarget?.resourceId,remaining:job.harvestQueue429?.slice()}]:[]),resourcesBefore=w.resources;
     const stations=new Map(w.pawns.flatMap(p=>{const station=w.structures.find(s=>s.id===p.cooking?.stationId);return station?[[p.name,station.kind] as const]:[];}));
     const eating=new Map(w.pawns.flatMap(p=>{const need=p.need,pile=need?.kind==='eat'?w.piles.find(q=>q.id===need.carryPileId):undefined;return pile?[[p.name,pile.item] as const]:[];}));
     const assisted=new Map<number,IngestionRecord>();

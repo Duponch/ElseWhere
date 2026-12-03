@@ -888,7 +888,7 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
         return {id:`scenario-${id}`,label:'',region:'catalogue',controlStyle:'button',
           controls:[{...control(id,SCENARIOS[id].label,()=>{
             if(classicScenario===id)return;
-            classicScenario=id;roster=createStartingCandidateRoster(teamSeed,{capableOfViolence:tutorial,scenario:id});
+            classicScenario=id;roster=createStartingCandidateRoster(teamSeed,{capableOfViolence:tutorial,scenario:id,startingNames:roster[0]?.nameContext?.bank});
             inspected=roster[0]!.serial;invalidateDraft();
           },false,classicScenario===id),caption:people===1?'1 personne':`${people} personnes`}]};
       });
@@ -937,7 +937,7 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
     tutorial = learn; classicScenario='crashlanded';difficultyChosen = reloadChosen = learn; invalidateDraft();
     let seed = ''; try { seed = randomSiteSeed(); teamSeed = Number(randomSiteSeed()); } catch { teamSeed = 0; }
     parameters = { seed, settings: defaultWorldGenerationSettings(), size: 250, season: 'auto' };
-    roster = createStartingCandidateRoster(teamSeed, { capableOfViolence: learn }); inspected = roster[0]!.serial; navigate(learn ? 'world' : 'scenario');
+    roster = createStartingCandidateRoster(teamSeed, { capableOfViolence: learn,startingNames:options.rimWorldTexts?.startingNames?.() }); inspected = roster[0]!.serial; navigate(learn ? 'world' : 'scenario');
   }
   function hide(): void { discardRimWorld(); if(open)tutorialPages(page,undefined); generation++; flow?.cancel(); confirmation = undefined; notice = undefined; open = false; origin='home'; if (!pending) busy = false; show(null,origin); }
   return {

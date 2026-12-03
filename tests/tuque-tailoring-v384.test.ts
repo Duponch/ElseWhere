@@ -1,6 +1,7 @@
 import {expect,test} from 'vitest';
 import {validateCooking} from '../src/sim/cooking-save.ts';
 import {validCookingOrder} from '../src/sim/player-cooking-save.ts';
+import {newCookingBill,validBillSettings} from '../src/sim/cooking-bills.ts';
 import {applyCommand,serializeWorld,deserializeWorld,validateWorld,stepWorld} from '../src/sim/index.ts';
 import {APPAREL,APPAREL_FAMILIES,APPAREL_MATERIALS,apparelItemFor,newApparelState,conflictsWith,apparelInsulation} from '../src/sim/apparel-rules.ts';
 import {ITEM_DEFINITIONS} from '../src/sim/items.ts';
@@ -27,20 +28,27 @@ function workshop(kind:'tailor-bench'|'electric-tailor-bench'='tailor-bench'){
 const unfinished=(w:World)=>w.piles.find(p=>p.unfinished?.recipe==='tuque');
 const textile=(w:World,item:'cloth'|'muffalo-wool'|'light-leather')=>w.piles.filter(p=>p.item===item).reduce((n,p)=>n+p.quantity,0);
 
-test('tuques add only two products and preserve the historical family/material catalogue',()=>{
+test('tuques preserve the historical families and accept exactly the delivered Core fabrics',()=>{
   // Schema 312 adds the T-shirt and the jacket after the five historical families.
   expect(APPAREL_FAMILIES).toEqual(['tribalwear','shirt','pants','duster','parka','tshirt','jacket']);
   for(const family of APPAREL_FAMILIES)for(const material of APPAREL_MATERIALS)expect(APPAREL[apparelItemFor(family,material)]).toBeDefined();
   // Schema 308 adds the three new wools' tuques after these two.
   // Schema 358 adds the devilstrand tuque (a Fabric).
-  expect(Object.keys(APPAREL).filter(item=>item.endsWith('-tuque')).sort()).toEqual(['alpaca-wool-tuque','bison-wool-tuque','cloth-tuque','devilstrand-tuque','hyperweave-tuque','megasloth-wool-tuque','muffalo-wool-tuque','synthread-tuque']);
-  expect(PRODUCTION_RECIPES.tuque).toMatchObject({inputs:['cloth','muffalo-wool','alpaca-wool','bison-wool','megasloth-wool','devilstrand','synthread','hyperweave'],units:20,workTicks:120,outputUnits:1});
+  // Schema 454 adds sheep wool: WoolSheep inherits Fabric from WoolBase.
+  expect(Object.keys(APPAREL).filter(item=>item.endsWith('-tuque')).sort()).toEqual(['alpaca-wool-tuque','bison-wool-tuque','cloth-tuque','devilstrand-tuque','hyperweave-tuque','megasloth-wool-tuque','muffalo-wool-tuque','sheep-wool-tuque','synthread-tuque']);
+  expect(PRODUCTION_RECIPES.tuque).toMatchObject({inputs:['cloth','muffalo-wool','alpaca-wool','bison-wool','megasloth-wool','sheep-wool','devilstrand','synthread','hyperweave'],units:20,workTicks:120,outputUnits:1});
+  for(const version of [402,453,454]){
+    const bill=newCookingBill(1,'tuque',version);
+    expect(bill.filters['sheep-wool']).toBe(version>=454?true:undefined);
+    expect(validBillSettings(bill,'tuque',version)).toBe(true);
+    expect(validBillSettings({...bill,filters:{...bill.filters,'sheep-wool':true}},'tuque',version)).toBe(version>=454);
+  }
   expect(productionWorkTotal('tuque')).toBe(1200000);expect(PRODUCTION_RECIPES.parka.workTicks).toBe(800);
   expect(stationRecipes({kind:'tailor-bench'})).toContain('tuque');expect(stationRecipes({kind:'electric-tailor-bench'})).toContain('tuque');expect(stationRecipes({kind:'crafting-spot'})).not.toContain('tuque');
   expect(()=>apparelItemFor('tuque','light-leather')).toThrow(RangeError);
   expect(()=>recipeProduct('tuque',[{item:'cloth'},{item:'muffalo-wool'}])).toThrow(RangeError);
   expect(()=>recipeProduct('tuque',[{item:'light-leather'}])).toThrow(RangeError);
-  for(const [item,cold] of [['cloth-tuque',9],['muffalo-wool-tuque',14]] as const){
+  for(const [item,cold] of [['cloth-tuque',9],['muffalo-wool-tuque',14],['sheep-wool-tuque',13]] as const){
     expect(ITEM_DEFINITIONS[item].kind).toBe('apparel');expect(APPAREL[item]).toMatchObject({hitPoints:80,equipTicks:5,coldInsulation:cold,heatInsulation:0});
     const pile:MaterialPile={id:1,kind:'apparel',item,quantity:1,owner:{type:'ground',x:1,z:1},apparel:newApparelState(item)};
     expect(apparelInsulation(pile)).toEqual({cold,heat:0});expect(conflictsWith(pile,{...pile,item:'flak-helmet',apparel:newApparelState('flak-helmet')})).toBe(true);

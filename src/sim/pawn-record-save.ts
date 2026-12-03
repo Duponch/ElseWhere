@@ -87,6 +87,7 @@ import {CORE_DRUGS_395,validDrugIntake395} from './core-drugs-395.ts';
 import { INGEST_TICKS } from './eating.ts';
 import { SCHEMA_VERSION, TICKS_PER_DAY } from './types.ts';
 import { validateMedicalRecord } from './injury-validation.ts';
+import {validWildHumanFields470} from './wild-man-save-470.ts';
 
 const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const integer = (value: unknown, min: number, max = Number.MAX_SAFE_INTEGER): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
@@ -114,6 +115,7 @@ export function validateAwayPawnRecordShape(item:Record<string,unknown>,context:
 export function validateShipCasketPawnShape277(item:Record<string,unknown>,world:World,version:number,heldAt:number,casketId:number,coreNow297?:number):string[] {return pawnRecordShape(item,world,version,heldAt,false,undefined,undefined,{casketId,heldAt},isCorePhysicalSchema297(version)?coreNow297??heldAt*10:undefined);}
 export function validateRetainedShipCasketPawnShape277(item:Record<string,unknown>,context:PawnRecordContext,version:number,heldAt:number,casketId:number,coreNow297?:number):string[] {return pawnRecordShape(item,context,version,heldAt,true,undefined,undefined,{casketId,heldAt,retained:true},isCorePhysicalSchema297(version)?coreNow297??heldAt*10:undefined);}
 function pawnRecordShape(item:Record<string,unknown>,world:PawnRecordContext,version:number,validationTick:number,detached:boolean,awayAreaIds?:ReadonlySet<number>,heldPlayer271?:{casketId:number;heldAt:number;retained?:true},heldShip277?:{casketId:number;heldAt:number;retained?:true},coreNow297?:number):string[] {
+  if(!validWildHumanFields470(item,version,validationTick)||(detached||heldPlayer271||heldShip277)&&'wildManTame470'in item)return ['Invalid or future wild human owner.'];
   if(!validOfferHelpPawn447(item,version,world.nextId,detached))return ['Invalid or future rescue help task.'];
   if(Object.hasOwn(item,'animalsReleased415')&&(version<415||item.animalsReleased415!==true))return ['Invalid or future trained-animal release.'];
   if(!validPawnIdentity378(item,version,validationTick))return ['Invalid or future actual Pawn identity.'];

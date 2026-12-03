@@ -23,12 +23,12 @@ export function electricalParts(world:World,cutaway=false,subjects:readonly Stru
   for(const s of world.structures)if(isPowerTransmitter(s.kind))for(const c of footprintCells(s))transmitters.add(c.z*world.width+c.x);
   for(const s of subjects) {
     const on=s.kind==='sun-lamp'?sunLampActive(world,s):isPowerActive(s);
-    if(s.kind==='power-conduit'||showHidden&&s.kind==='hidden-conduit') {
-      const hidden=s.kind==='hidden-conduit';out.push({targetId:s.id,x:s.x,z:s.z,y:.055,sx:.18,sy:.07,sz:.18,color:hidden?0x79b4b4:0xac8258});
+    if(s.kind==='power-conduit'||s.kind==='waterproof-conduit'||showHidden&&s.kind==='hidden-conduit') {
+      const hidden=s.kind==='hidden-conduit',waterproof=s.kind==='waterproof-conduit';out.push({targetId:s.id,x:s.x,z:s.z,y:.055,sx:.18,sy:.07,sz:.18,color:hidden?0x79b4b4:waterproof?0x709aab:0xac8258});
       for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]]) {
         const x=s.x+dx!,z=s.z+dz!;
         if(x<0||z<0||x>=world.width||z>=world.height||!transmitters.has(z*world.width+x))continue;
-        out.push({targetId:s.id,x:s.x+dx!*.25,z:s.z+dz!*.25,y:.06,sx:dx?.55:.085,sy:.055,sz:dz?.55:.085,color:hidden?0x79b4b4:0xa7784d});
+        out.push({targetId:s.id,x:s.x+dx!*.25,z:s.z+dz!*.25,y:.06,sx:dx?.55:.085,sy:.055,sz:dz?.55:.085,color:hidden?0x79b4b4:waterproof?0x52798b:0xa7784d});
       }
     } else if(s.kind==='power-switch') {
       const closed=s.power?.switchOn!==false;

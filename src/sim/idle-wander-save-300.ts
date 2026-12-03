@@ -53,7 +53,8 @@ export function validIdleWanderPawn300(value:unknown,version:number,owner?:IdleW
   }
   const social=data(value,'social');if(social!==undefined&&social!==null){if(!object(social))return false;const fight=data(social,'fight');if(fight!==undefined&&fight!==null&&fight!==false)return false;}
   const health=data(value,'health');if(health!==undefined&&health!==null){if(!object(health))return false;const death=data(health,'death');if(death!==undefined&&death!==null&&death!==false)return false;}
-  const faction=data(value,'faction');if(faction!==undefined&&faction!=='colony')return false;
+  const faction=data(value,'faction'),wild=version>=470&&object(data(value,'wildMan470'))&&data(data(value,'wildMan470') as Record<string,unknown>,'revision')===1;
+  if(faction!==undefined&&faction!=='colony'&&!(wild&&faction==='outlanders'))return false;
   const orders=data(value,'orders'),joy=data(value,'recreation'),mental=data(value,'mental');
   if(!object(orders)||data(orders,'active')!==null||length(data(orders,'queue'))!==0||!object(joy)||data(joy,'task')!==null||!object(mental))return false;
   const crisis=data(mental,'crisis'),wander=data(mental,'wander');
@@ -63,7 +64,7 @@ export function validIdleWanderPawn300(value:unknown,version:number,owner?:IdleW
   if(motion!==undefined&&motion!==null){if(!object(motion))return false;const start=data(motion,'start'),end=data(motion,'end');if(typeof start!=='number'||!Number.isFinite(start)||typeof end!=='number'||!Number.isFinite(end))return false;active=start<=owner.core/10&&end>owner.core/10;}
   const kind=data(task,'kind');
   if(kind==='wait'){
-   const at=data(task,'at');return keys(task,['kind','startedAtCore','expiryIntervalCore','at'])&&integer(data(task,'startedAtCore'),0,owner.core)&&integer(data(task,'expiryIntervalCore'),125,200)&&cell(at)&&data(at,'x')===x&&data(at,'z')===z&&data(value,'state')==='idle'&&data(value,'moveCooldown')===0&&count===0&&!active;
+   const at=data(task,'at');return keys(task,['kind','startedAtCore','expiryIntervalCore','at'])&&integer(data(task,'startedAtCore'),0,owner.core)&&integer(data(task,'expiryIntervalCore'),wild?120:125,wild?240:200)&&cell(at)&&data(at,'x')===x&&data(at,'z')===z&&data(value,'state')==='idle'&&data(value,'moveCooldown')===0&&count===0&&!active;
   }
   if(kind!=='move'||!keys(task,['kind','target'])||data(value,'state')!=='moving')return false;
   const target=data(task,'target');if(!cell(target))return false;

@@ -1,5 +1,6 @@
 import { readHistoricalSave } from './scenarios/old-schema';
 import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492';
+import { firstRareFoodTick } from './scenarios/food-rare-expiry';
 import { expect,test } from 'vitest';
 import { applyCommand,deserializeWorld,serializeWorld,stepWorld,validateWorld } from '../src/sim/index';
 import { medicalCamp } from './scenarios/health';
@@ -90,7 +91,11 @@ test('corpse persistence refuses forged identities, live anatomy, duplicate repr
     (q:any)=>q.schemaVersion=78,(q:any)=>q.piles[0].owner={type:'equipment',pawnId:w.pawns[0]!.id},(q:any)=>{q.wildlife={profile:'temperate-hares-v1'};q.hunting={targets:[p.id],completed:0};}]){
     const broken=JSON.parse(saved);change(broken);expect(validateWorld(broken).length).toBeGreaterThan(0);expect(()=>deserializeWorld(JSON.stringify(broken))).toThrow();
   }
-  const meat=field();addMaterial(meat,'food',3,{type:'ground',x:14,z:14},'hare-meat');meat.tick+=12000;expireFood(meat);expect(meat.spoiled['hare-meat']).toBe(3);expect(meat.piles).toEqual([]);
+  const meat=medicalCamp(0);addMaterial(meat,'food',3,{type:'ground',x:14,z:14},'hare-meat');
+  const raw=meat.piles.find(p=>p.item==='hare-meat')!;raw.rot={progress:11999,atTick:meat.tick};
+  const due=firstRareFoodTick(raw.id,meat.tick+1);
+  while(meat.tick<due-1){stepWorld(meat);expect(meat.piles).toContain(raw);expect(meat.spoiled['hare-meat']??0).toBe(0);}
+  stepWorld(meat);expect(meat.spoiled['hare-meat']).toBe(3);expect(meat.piles).toEqual([]);
   const legacyCorpse=JSON.parse(readHistoricalSave(new URL('./fixtures/legacy-save-schema79.json.gz',import.meta.url))) as World;
   expect(legacyCorpse.piles.filter(p=>p.kind==='corpse')).toHaveLength(1);
   expect(validateCorpses(legacyCorpse,79)).toEqual([]);

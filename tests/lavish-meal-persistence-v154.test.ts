@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { firstRareFoodTick } from './scenarios/food-rare-expiry.ts';
 import { billWanted, countedProducts, newCookingBill } from '../src/sim/cooking-bills.ts';
 import { applyCommand, stepWorld } from '../src/sim/engine.ts';
 import { ensureFireState } from '../src/sim/fire-rules.ts';
@@ -97,6 +98,13 @@ test('V154 meal pile, age and contamination round-trip without retroactive spoil
   expect(deserializeWorld(serializeWorld(world))).toEqual(world);
   meal.rot={progress:4*6000-1,atTick:world.tick};
   world.pawns=[];
+  const expiry=firstRareFoodTick(meal.id,world.tick+1);
+  while(world.tick<expiry-1){
+    stepWorld(world);
+    expect(world.piles.find(p=>p.id===meal.id)).toBe(meal);
+    expect(world.spoiled['lavish-meal']??0).toBe(0);
+    expect(validateWorld(world)).toEqual([]);
+  }
   stepWorld(world);
   expect(world.piles.some(p=>p.item==='lavish-meal')).toBe(false);
   expect(world.spoiled['lavish-meal']).toBe(2);

@@ -11,6 +11,7 @@ import { structureById } from './structure-navigation.ts';
 import {thermalCellOwners379} from './thermal-cell-owners-379.ts';
 import {terrainJournalReadOwner} from './terrain-read-scope.ts';
 import {verifyTerrainWriteCaches} from './terrain-mutation-journal.ts';
+import {effectiveCore297} from './core-phase-297.ts';
 
 export interface ThermalRegion {cells:number[];temperature:number}
 export interface ThermalState {regions:ThermalRegion[]}
@@ -89,13 +90,43 @@ export class TemperatureView {
   }
 }
 
-/** Ten Core ticks per local step. Deterministic mean wall exchange, thin roofs
- * and door conductance; no weather, thick roofs or radiation physics implied. */
-export function advanceTemperature(world:World,layout:ThermalLayout):void {
-  const regions=world.thermal?.regions;if(!regions?.length){applyThermalSources(world,layout);advanceCoolers(world,layout,outdoorTemperature(world));return;}
+/** Core MapTemperature runs the passive room exchange at Core 7 modulo120.
+ * This physical-frontier entry point leaves active sources and portals on
+ * their existing clocks. Mean wall exchange and thin roofs remain the
+ * existing model; no sampled wall cycle or thick-roof physics is implied. */
+export function advancePassiveTemperature468(world:World):boolean {
+  if(world.schemaVersion<468||effectiveCore297(world)%120!==7)return false;
+  const before=world.thermal,layout=reconcileTemperature(world),regions=world.thermal?.regions;
+  let changed=before!==world.thermal;
+  if(!regions?.length)return changed;
   const outside=outdoorTemperature(world),previous=regions.map(r=>r.temperature);
   const air=(id:number)=>id>=0?previous[id]!:outside;
   for(let id=0;id<regions.length;id++) {
+    const r=regions[id]!,shape=layout.rooms[id]!,temperature=r.temperature;
+    if(shape.door)continue;
+    const difference=outside-temperature;
+    const adjusted=Math.abs(difference)<100?difference:Math.sign(difference)*100+5*(difference-Math.sign(difference)*100);
+    let change=adjusted*((1-shape.unroofed/r.cells.length)*.00005+shape.unroofed/r.cells.length*.0007)*120;
+    for(const i of shape.equalize){const target=layout.indices[i]!;change+=((target===-2?(temperature+outside)/2:air(target))-temperature)*.00017*120/r.cells.length;}
+    r.temperature=Math.max(-273.15,Math.min(1000,temperature+change));
+    changed||=r.temperature!==temperature;
+  }
+  for(let id=0;id<regions.length;id++)if(layout.rooms[id]!.isolatedDoor) {
+    const r=regions[id]!,temperature=r.temperature;let change=0;
+    for(const i of layout.rooms[id]!.equalize){const target=layout.indices[i]!;change+=((target===-2?(temperature+outside)/2:air(target))-temperature)*.00017*120;}
+    r.temperature=Math.max(-273.15,Math.min(1000,temperature+change));
+    changed||=r.temperature!==temperature;
+  }
+  return changed;
+}
+
+/** Ten Core ticks per local step for sources and door conductance. Historical
+ * schemas also retain their passive exchange at this old local cadence. */
+export function advanceTemperature(world:World,layout:ThermalLayout):void {
+  const regions=world.thermal?.regions;if(!regions?.length){applyThermalSources(world,layout);advanceCoolers(world,layout,outdoorTemperature(world));return;}
+  const outside=outdoorTemperature(world),previous=world.schemaVersion<468?regions.map(r=>r.temperature):undefined;
+  const air=(id:number)=>id>=0?previous![id]!:outside;
+  if(world.schemaVersion<468)for(let id=0;id<regions.length;id++) {
     const r=regions[id]!,shape=layout.rooms[id]!,difference=outside-r.temperature;
     if(shape.door)continue;
     const adjusted=Math.abs(difference)<100?difference:Math.sign(difference)*100+5*(difference-Math.sign(difference)*100);
@@ -116,7 +147,7 @@ export function advanceTemperature(world:World,layout:ThermalLayout):void {
   }
   // Core also exchanges through walls for a doorway without an adjacent
   // ordinary air region. Apply after the portal mean so it cannot erase heat.
-  for(let id=0;id<regions.length;id++)if(layout.rooms[id]!.isolatedDoor) {
+  if(world.schemaVersion<468)for(let id=0;id<regions.length;id++)if(layout.rooms[id]!.isolatedDoor) {
     const r=regions[id]!,temperature=r.temperature;let change=0;
     for(const i of layout.rooms[id]!.equalize){const target=layout.indices[i]!;change+=((target===-2?(temperature+outside)/2:air(target))-temperature)*.00017*10;}
     r.temperature=Math.max(-273.15,Math.min(1000,temperature+change));

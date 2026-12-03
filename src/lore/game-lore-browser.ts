@@ -2,7 +2,9 @@
  * browser (src/import/rimworld/game-files-browser.ts), in a page or in the
  * lore Worker. Only the definitions, the chosen language and English's
  * `Keyed` strings are read; nothing is written anywhere. */
-import {gameVersionFromHandle,locateGameContent,readGameFolderFromHandle,type GameDirectoryHandle} from '../import/rimworld/game-files-browser.ts';
+import {gameVersionFromHandle,gameResourcesBytesFromHandle,locateGameContent,readGameFolderFromHandle,type GameDirectoryHandle} from '../import/rimworld/game-files-browser.ts';
+import {readGameStartingNames} from '../import/rimworld/game-pawn-names.ts';
+import type {StartingNameBank} from '../sim/starting-name-bank.ts';
 import {gameLoreFileSelection,readGameLore,type GameLoreResult} from './game-lore-reader.ts';
 
 export interface GameLoreBrowserResult extends GameLoreResult {
@@ -12,6 +14,8 @@ export interface GameLoreBrowserResult extends GameLoreResult {
  readonly corePath:string;
  /** Bytes read from the folder. */
  readonly bytesRead:number;
+ /** Optional complete name bank, held in memory only. */
+ readonly startingNames?:StartingNameBank;
 }
 export const NOT_A_GAME_FOLDER='Ce dossier ne contient pas le jeu : choisissez le dossier de RimWorld (celui qui contient « Data »).';
 
@@ -20,5 +24,8 @@ export async function readGameLoreFromHandle(picked:GameDirectoryHandle,language
  let bytesRead=0;
  const folder=await readGameFolderFromHandle(location.core,gameLoreFileSelection(languageFolder),(_path,bytes)=>{bytesRead+=bytes;});
  const result=readGameLore(folder,languageFolder,{corePath:location.path||'.'});
- return {...result,version:await gameVersionFromHandle(location.install),corePath:location.path,bytesRead};
+ const resources=await gameResourcesBytesFromHandle(location.install);
+ if(resources)bytesRead+=resources.byteLength;
+ const startingNames=resources&&readGameStartingNames(resources);
+ return {...result,version:await gameVersionFromHandle(location.install),corePath:location.path,bytesRead,...startingNames?{startingNames}:{}};
 }

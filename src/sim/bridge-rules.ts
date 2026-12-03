@@ -20,7 +20,7 @@ export function validBridgeTile(tile:{terrain?:unknown;floor?:unknown;snowDepth?
 
 /** Core1.6.4871 resolved terrainAffordanceNeeded. Stuff replaces it ONLY for
  * these explicit Stuff rows; furniture does not become Heavy just by stone. */
-export const BUILDING_SUPPORT:Readonly<Record<StructureKind,'Light'|'Medium'|'Heavy'|'Diggable'|'Stuff'|'None'>>={
+export const BUILDING_SUPPORT:Readonly<Record<StructureKind,'Light'|'Medium'|'Heavy'|'Diggable'|'WaterproofConduitable'|'Stuff'|'None'>>={
  'crater-small':'Light','crater-medium':'Light','crater-large':'Light',
  'defoliator-ship-part':'Light','psychic-droner-ship-part':'Light',
  'active-mech-drop-pod':'None',
@@ -61,7 +61,7 @@ export const BUILDING_SUPPORT:Readonly<Record<StructureKind,'Light'|'Medium'|'He
   'animal-sleeping-spot':'Light','animal-sleeping-box':'Light','animal-bed':'Light',
   'marriage-spot':'Light','party-spot':'Light','caravan-packing-spot':'Light','crafting-spot':'Light',
   'butcher-spot':'Light',
-  'power-conduit':'Light','hidden-conduit':'Light',
+  'power-conduit':'Light','hidden-conduit':'Light','waterproof-conduit':'WaterproofConduitable',
   'power-switch':'Light',
   'flood-light':'Light','standing-lamp':'Light',
   'sun-lamp':'Light',
@@ -122,7 +122,7 @@ export const BUILDING_SUPPORT:Readonly<Record<StructureKind,'Light'|'Medium'|'He
 };
 /** Only wall:legacy may omit Stuff in a valid current save; its existing
  * recipe and HP rules already interpret that immutable form as wood. */
-export function buildingSupportNeed256(entity:{kind:string;material?:unknown}):'Light'|'Medium'|'Heavy'|'Diggable'|undefined {
+export function buildingSupportNeed256(entity:{kind:string;material?:unknown}):'Light'|'Medium'|'Heavy'|'Diggable'|'WaterproofConduitable'|undefined {
  if(entity.kind==='barricade')return barricadeStuff382(entity.material)?.support;
  const need=BUILDING_SUPPORT[entity.kind as StructureKind];if(need==='None')return undefined;if(need!=='Stuff')return need;
  if(entity.material==='wood'||entity.kind==='wall'&&entity.material===undefined)return 'Light';if(entity.material==='steel')return 'Medium';

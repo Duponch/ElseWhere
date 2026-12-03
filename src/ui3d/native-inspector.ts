@@ -1,4 +1,6 @@
 import {effectiveCore297} from '../sim/core-phase-297';
+import {wildHumanInspection470} from '../ui/wild-human-inspection-470.ts';
+import {isWildHuman470} from '../sim/wild-man-state-470.ts';
 import {defoliatorAge462,defoliatorRadius462} from '../sim/crashed-ship-state-462';
 import {animalSurgeryOptions466,animalSurgeryWork466} from '../sim/animal-surgery-466';
 import {excisableCarcinomas460} from '../sim/excise-carcinoma-460.ts';
@@ -425,7 +427,7 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
   if (activeTab&&!tabs.some(([tab])=>tab===activeTab&& (tab!=='prisoner'||!!pawn.prisoner))) activeTab=null;
   // Core `OpenTabType` is a class: a tab this person does not have stays remembered but shows nothing.
   const pawnTab: Tab | null = tabs.some(([tab]) => tab === activeTab) ? activeTab as Tab : null;
-  const sex = appearanceOf(pawn, world.seed).sex, status = pawn.prisoner ? 'Prisonnier' : colonist ? 'Colon' : pawn.visitor ? 'Visiteur' : pawn.podRescue ? 'Naufragé' : 'Hors-la-loi';
+  const sex = appearanceOf(pawn, world.seed).sex, status = pawn.prisoner ? 'Prisonnier' : colonist ? 'Colon' : isWildHuman470(pawn) ? 'Personne sauvage' : pawn.visitor ? 'Visiteur' : pawn.podRescue ? 'Naufragé' : 'Hors-la-loi';
   // Core InterfaceToggleTab: clicking the open tab closes it.
   const rows: NativeRow[] = [{ id: 'pawn-tabs', label: '', region:'navigation', compact: true, controls: tabs.filter(([tab]) => tab !== 'prisoner' || pawn.prisoner).map(([tab, label]) => control(`pawn-tab-${tab}`, label, () => { setNativeInspectorTab(activeTab === tab ? 'none' : tab); }, false, activeTab === tab, tabHints[tab])) }];
   // The inspect pane (Core InspectPaneFiller): health, mood, timetable and
@@ -652,6 +654,8 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
       modes: modes.map(mode => ({ id: mode, label: modeLabels[mode], selected: prisoner.mode === mode, hint: modeHints[mode], control: control(`prisoner-mode-${mode}`, modeLabels[mode], () => send({ type: 'prisoner-mode', patientId: pawn.id, mode }), !alive, prisoner.mode === mode, modeHints[mode]) })) } });
   }
   const actions: NativeControl[] = [];
+  const wildHuman=wildHumanInspection470(world,pawn);
+  if(wildHuman)actions.push({...command('tame-wild-human',wildHuman.label,wildHuman.command,wildHuman.disabled),active:wildHuman.selected,hint:wildHuman.hint});
   // Core gizmos to the right of the pane (Command_Toggle merged over the
   // selection, see selectionDraftCommand: the shown state is the merged one).
   const group = selectionGroup(world, pawn), draft = selectionDraftCommand(group), stop = selectionStopCommand(group), fire = selectionFireAtWillCommand(group);

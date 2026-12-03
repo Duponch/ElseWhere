@@ -59,7 +59,7 @@ export function filthBeauty(filth:Pick<BeautyFilth,'kind'>,outdoors=false):numbe
 }
 export function groundObjectBeauty(object:BeautyObject):number {return object.visible===false?0:object.beauty??-4;}
 /** Schema 311: Core Beauty of power buildings that had none here. */
-const POWER_BEAUTY311:Readonly<Record<string,number>>=Object.freeze({'wind-turbine':-12,battery:-15,'wood-generator':-20,'power-conduit':-2,'hidden-conduit':0,'power-switch':-2});
+const POWER_BEAUTY311:Readonly<Record<string,number>>=Object.freeze({'wind-turbine':-12,battery:-15,'wood-generator':-20,'power-conduit':-2,'waterproof-conduit':-2,'hidden-conduit':0,'power-switch':-2});
 export function structureBeauty(structure:BeautyStructure,version:number=SCHEMA_VERSION):number {
   if(isCrater439(structure.kind))return -20;
   const v311=Number(version)>=311;

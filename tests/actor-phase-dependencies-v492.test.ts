@@ -14,13 +14,14 @@ import {INITIAL_ANIMAL_FACTS_256} from '../src/sim/initial-animal-data-256';
 import {enableWildlife} from '../src/sim/wildlife';
 import {SCHEMA_VERSION,type World,type MaterialPile,type Job} from '../src/sim/types';
 import type {WildAnimal} from '../src/sim/wildlife-state';
-import {captureActorPhaseDependencies297,equalActorPhaseDependencies297,type ActorPhaseDependencies297} from '../src/bridge/actor-phase-dependencies-297';
+import {captureActorPhaseDependencies297,equalActorPhaseDependencies297,patchableDependencyChanges297,type ActorPhaseDependencies297} from '../src/bridge/actor-phase-dependencies-297';
 import {captureCoreActor297} from '../src/bridge/core-phase-data-297';
 import {PawnLayer,humanCorpseVisualStage as mainCorpseStage} from '../src/render/PawnLayer';
 import {bodyBloodWord as mainBlood,bodyBloodRegion as mainRegion} from '../src/render/body-blood';
 import {bodyBloodWord,bodyBloodRegion} from '../src/render/body-blood-word-297';
 import {WildlifeBodyScale} from '../src/render/wildlife-frame-state';
 import {fixtureBuilding} from './scenarios/deconstruction';
+import {generateNovelBook295} from '../src/sim/book-state-295';
 
 // Root-only proposals. All worlds originate in the real Engine. Macro/work
 // cases are played and save-validated. Controlled renderer-input cases are
@@ -119,6 +120,28 @@ test('seated recreation is a real pose dependency, not the recreation elapsed co
  const w=world(),p=w.pawns[0]!;delete p.draft;p.state='recreating';p.recreation.task={activity:'social-relax',buildingId:null,target:{x:p.x,z:p.z},phase:'active',elapsed:1};
  const seat=fixtureBuilding(w,'stool',p.x,p.z),standing=capture(w),shown=primitiveStreams(w);p.recreation.task.elapsed=2;assert.equal(equalActorPhaseDependencies297(standing,capture(w)),true);
  p.recreation.task.seatId=seat.id;assert.notDeepEqual(primitiveStreams(w).motion,shown.motion);assert.equal(equalActorPhaseDependencies297(standing,capture(w)),false,'Controlled renderer-input task uses a real stool ID; Raw task admission remains outside this case');
+});
+
+test('a book offer on a travel edge is still an invisible leisure dependency',()=>{
+ const w=world(false),p=w.pawns[0]!;p.state='moving';p.path=[{x:p.x+1,z:p.z}];
+ const id=w.nextId++;w.piles.push({id,kind:'book',item:'novel',quantity:1,owner:{type:'ground',x:p.x+1,z:p.z},book:generateNovelBook295(id,()=>.5)});
+ const before=capture(w),streams=primitiveStreams(w);
+ p.recreation.task={activity:'read',bookId:id,stage:'pickup',phase:'travel',buildingId:null,target:{x:p.x+1,z:p.z},elapsed:0};
+ assert.deepEqual(primitiveStreams(w),streams);
+ assert.equal(equalActorPhaseDependencies297(before,capture(w)),true);
+});
+
+test('leisure pose changes without a new external support travel under the existing anchor',()=>{
+ const w=world(false),p=w.pawns[0]!,before=capture(w),standing=primitiveStreams(w);
+ p.state='recreating';p.recreation.task={activity:'skygaze',buildingId:null,target:{x:p.x,z:p.z},phase:'active',elapsed:0};
+ const active=capture(w);
+ assert.notDeepEqual(primitiveStreams(w).motion,standing.motion);
+ assert.deepEqual(patchableDependencyChanges297(before,active),{humans:[p.id],cargo:false});
+ assert.deepEqual(patchableDependencyChanges297(active,before),{humans:[p.id],cargo:false});
+ const seat=fixtureBuilding(w,'stool',p.x,p.z);
+ p.recreation.task={activity:'social-relax',buildingId:null,seatId:seat.id,target:{x:p.x,z:p.z},phase:'active',elapsed:0};
+ assert.equal(patchableDependencyChanges297(active,capture(w)),undefined);
+ assert.equal(patchableDependencyChanges297(before,capture(w)),undefined);
 });
 
 test('a changed work target changes actual Main contact primitives and requires a new dependency seed',()=>{

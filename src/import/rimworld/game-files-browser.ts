@@ -75,6 +75,19 @@ export async function gameVersionFromHandle(install:GameDirectoryHandle|undefine
  const line=text.split(/\r?\n/)[0]?.trim();return line||undefined;
 }
 
+/** The same Unity resource file used by Node's installed-data reader. Only
+ * the installation handle can reach it. A Data/Core-only choice has no names. */
+export async function gameResourcesBytesFromHandle(install:GameDirectoryHandle|undefined):Promise<Uint8Array|undefined> {
+ if(!install)return;
+ for(const folder of ['RimWorldWin64_Data','RimWorldWin_Data','RimWorldLinux_Data','RimWorldMac.app/Contents/Resources/Data']){
+  let directory:GameDirectoryHandle|undefined=install;
+  for(const segment of folder.split('/'))directory=directory&&await childDirectory(directory,segment);
+  const file=directory&&await childFile(directory,'resources.assets');
+  if(file)return new Uint8Array(await(await file.getFile()).arrayBuffer());
+ }
+ return undefined;
+}
+
 /** Which folders to walk and which files to read, by path relative to the
  * folder being read (forward slashes). */
 export interface GameFileSelection {

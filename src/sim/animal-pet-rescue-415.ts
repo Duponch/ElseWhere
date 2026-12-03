@@ -104,13 +104,19 @@ function tryStart(w:World,a:WildAnimal,ctx:RescueMovement):PetRescue415|undefine
   }
 }
 
+function holdsWanderDriver467(w:World,a:WildAnimal):boolean {
+  const wander=a.wander?.job;
+  if(wander?.kind==='wait')return wander.untilCore>w.tick*10;
+  return wander?.kind==='goto'&&(a.path.length>0||(a.motion?.end??0)>w.tick);
+}
+
 export function processPetRescue415(w:World,a:WildAnimal,ctx:RescueMovement,mayStart:boolean):boolean {
   let task=petRescues415(w)?.find(r=>r.animalId===a.id);
   if(!willing(a)){
     if(task)endPetRescue415(w,task);
     return false;
   }
-  if(!task&&mayStart&&a.nextDecision<=w.tick&&animalBody(a).movingCapable&&!a.haul&&!a.meal&&!a.defendMaster415)
+  if(!task&&mayStart&&a.nextDecision<=w.tick&&(w.schemaVersion<467||!holdsWanderDriver467(w,a))&&!a.haul&&!a.meal&&!a.defendMaster415&&animalBody(a).movingCapable)
     task=tryStart(w,a,ctx);
   if(!task)return false;
   const p=task.kind==='human'?w.pawns.find(q=>q.id===task!.patientId):animalById379(w,task.patientId);

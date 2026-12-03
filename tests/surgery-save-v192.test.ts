@@ -11,6 +11,7 @@ import { reconcilePawnHealth } from '../src/sim/health.ts';
 import { applyCommand,stepWorld } from '../src/sim/engine.ts';
 import { validateWorld,serializeWorld,deserializeWorld } from '../src/sim/serialization.ts';
 import { validSurgeryRequestShape,validSurgeryTaskShape,validateSurgeries } from '../src/sim/surgery-save.ts';
+import { isLocatedSurgery475 } from '../src/sim/surgery-state.ts';
 import type {World} from '../src/sim/types.ts';
 
 /** Prepared operation snapshots. End-to-end routes/admin belong to root's chain. */
@@ -103,7 +104,8 @@ test('full bindings refuse patient/bed/contact/cargo conflicts and work without 
 });
 test('exclusive service and quantitative source reservations include surgery without duplicating a dose',()=>{
   const w=snapshot(),d=w.pawns[0]!,patient=w.pawns[1]!,other=structuredClone(d);other.id=w.nextId++;other.x=7;other.z=9;
-  other.surgery={...structuredClone(d.surgery!),spot:{x:7,z:10}};w.pawns.push(other);
+  if(!d.surgery||!isLocatedSurgery475(d.surgery))throw Error('Located surgery fixture required');
+  other.surgery={...structuredClone(d.surgery),spot:{x:7,z:10}};w.pawns.push(other);
   expect(validateSurgeries(w,179)).toContain('Duplicate surgical patient reservation.');
   expect(validateSurgeries(w,179)).toContain('Invalid surgical dose ownership or shared reservation.');
   delete other.surgery;other.tend={patientId:patient.id,spot:{x:7,z:10},phase:'approach',progress:0};

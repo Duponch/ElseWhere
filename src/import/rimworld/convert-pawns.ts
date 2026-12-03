@@ -38,6 +38,7 @@ import {productKind} from '../../sim/animal-products.ts';
 import {TAMENESS_DECAY} from '../../sim/animal-handling.ts';
 import {importedAnimalId,importAnimalState,finalizeImportedAnimals} from './import-animal-state.ts';
 import {HUMAN_YEAR_TICKS} from '../../sim/human-age.ts';
+import {sourceWildHuman470,adoptImportedWildHuman470} from './import-wild-human-470.ts';
 import type {ScarPain} from '../../sim/injury-rules.ts';
 
 const MIN_ADULT_TICKS=18*HUMAN_YEAR_TICKS;
@@ -52,6 +53,11 @@ export function importPeople(ctx:ImportContext):void {
   if(race.startsWith('Mech_'))continue; // Actual mechanical owners are handled separately.
   if(race==='Human'){
    notes.countBefore('colonists');
+   if(sourceWildHuman470(ctx,t)){
+    const pawn=importColonist(ctx,t,colonists.length,true);
+    if(pawn){adoptImportedWildHuman470(ctx,pawn,t);notes.countAfter('colonists');}
+    continue;
+   }
    const guest=child(t.node,'guest'),host=text(guest,'hostFaction'),prisoner=text(guest,'guestStatus')==='Prisoner'||!!host&&host===player&&t.faction!==player;
    if(prisoner){notes.def('colonists',kind,'dropped',undefined,NON_COLONIST_NOTE.prisoner);continue;}
    if(t.faction!==player){notes.def('colonists',kind,'dropped',undefined,host===player?NON_COLONIST_NOTE.guest:NON_COLONIST_NOTE.hostile);continue;}
@@ -88,7 +94,7 @@ function displayName(node:XmlNode):string {
  const parts=[first,nick&&nick!==first&&nick!==last?`« ${nick} »`:undefined,last].filter(Boolean).join(' ');
  return (parts||nick||'Colon importé').slice(0,80);
 }
-function importColonist(ctx:ImportContext,t:RwsThing,index:number):Pawn|undefined {
+function importColonist(ctx:ImportContext,t:RwsThing,index:number,wild=false):Pawn|undefined {
  const {w,notes}=ctx,node=t.node,name=displayName(node),local=ctx.coordinates.cell(t.pos!);
  const p=startingPawn(w.nextId++,name,local.x,local.z,index%3,66,(w.seed+index*7919)>>>0,w.tick,w.schemaVersion);
  ctx.thingIds.set(t.id,p.id);
@@ -98,7 +104,7 @@ function importColonist(ctx:ImportContext,t:RwsThing,index:number):Pawn|undefine
  const biological=Math.max(MIN_ADULT_TICKS,bio);
  p.age={biologicalTicks:biological,chronologicalTicks:Math.max(biological,chrono)};
  importHumanAppearance(ctx,p,node);
- notes.def('colonists','Colonist','exact','colon',undefined);
+ if(!wild)notes.def('colonists','Colonist','exact','colon',undefined);
  // Traits.
  const traits:TraitId[]=[];
  for(const tr of listItems(node,'story/traits/allTraits')){

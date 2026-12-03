@@ -13,6 +13,7 @@ import {rotAge,ROT_DAYS} from '../src/sim/food-preservation.ts';
 import {createMedicalRecord,addResolvedInjury,medicalStatus} from '../src/sim/injury-state.ts';
 import {BLOOD_UNIT} from '../src/sim/injury-rules.ts';
 import {groupProvisionsWorkshopV391} from './scenarios/group-provisions-v391.ts';
+import {firstRareFoodTick} from './scenarios/food-rare-expiry.ts';
 import type {Command,MaterialPile,World} from '../src/sim/types.ts';
 const accept=(w:World,c:Command)=>{const result=applyCommand(w,c);expect(result,result.reason??JSON.stringify(c)).toMatchObject({ok:true});};
 const until=(w:World,done:()=>boolean,max=1800)=>{for(let i=0;i<max&&!done();i++)stepWorld(w);expect(done(),`tick ${w.tick}`).toBe(true);};
@@ -77,8 +78,16 @@ test('formation refuses unavailable food atomically; already loaded expiry cance
  const f=groupProvisionsWorkshopV391(),w=f.world,p=w.piles.find(v=>v.id===f.pemmicanId)!;p.foodPoison={fraction:.2,cause:'unknown'};
  const before=serializeWorld(w);expect(previewGroupFormation(w,f.memberIds,[{pileId:p.id,quantity:60},{pileId:f.rationId,quantity:4}],f.destination).ok).toBe(false);expect(serializeWorld(w)).toBe(before);delete p.foodPoison;
  begin(f);until(w,()=>{const g=loading(w);return !!g&&g.manifest.slice(0,g.cursor).some(l=>l.item==='pemmican');});
- const g=loading(w)!;const loaded=w.piles.find(v=>v.id===g.manifest.find(l=>l.item==='pemmican')!.carriedPileId)!;const count=loaded.quantity;loaded.rot={progress:70*6000-1,atTick:w.tick};
- stepWorld(w);expect(group(w)).toBeUndefined();expect(w.piles.some(v=>v.id===loaded.id)).toBe(false);expect(w.spoiled.pemmican).toBe(count);expect(all(w,'survival-meal')).toBe(4);expect(validateWorld(w)).toEqual([]);
+ const g=loading(w)!;const loaded=w.piles.find(v=>v.id===g.manifest.find(l=>l.item==='pemmican')!.carriedPileId)!;const count=loaded.quantity,owner=structuredClone(loaded.owner);loaded.rot={progress:70*6000-1,atTick:w.tick};
+ expect(owner.type).toBe('inventory');
+ const due=firstRareFoodTick(loaded.id,w.tick+1);expect(due).toBeGreaterThan(w.tick+1);
+ stepWorld(w);expect(group(w)).toBeUndefined();
+ while(w.tick<due){
+  expect(w.piles.find(v=>v.id===loaded.id)).toMatchObject({quantity:count,owner});
+  expect(w.spoiled.pemmican??0).toBe(0);expect(all(w,'survival-meal')).toBe(4);
+  stepWorld(w);
+ }
+ expect(w.piles.some(v=>v.id===loaded.id)).toBe(false);expect(w.spoiled.pemmican).toBe(count);expect(all(w,'survival-meal')).toBe(4);expect(validateWorld(w)).toEqual([]);
 });
 
 test('one poison draw per multi-unit meal and policy filtering reuse the existing off-map physiology kernel',()=>{

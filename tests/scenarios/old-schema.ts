@@ -1,3 +1,4 @@
+import {expandedFurnitureMetal474} from '../../src/sim/furniture-stats.ts';
 import {isUtilityApparel416,isPackWorkpiece416,isPackRecipe416} from '../../src/sim/utility-apparel-content-416.ts';
 import {EXOTIC_STOCK_CARGO_SCHEMA_450,isPsychicLanceStock450} from '../../src/sim/exotic-stock-cargo-450.ts';
 import {isFarmAnimalItem454} from '../../src/sim/farm-animals-454.ts';
@@ -145,6 +146,9 @@ function strip(value:unknown,version:number):void {
   if(version<464){delete o.wandererJoins464;delete o.questBirth464;}
   if(version<465){delete o.meteorites465;delete o.meteorite465;}
   if(version<466){delete o.surgery466;delete o.operation466;}
+  // An actual wild human remains a future identity in old-schema rejection
+  // fixtures. Only the new local handling task can be omitted from a draft.
+  if(version<470)delete o.wildManTame470;
   if(version<461)delete o.infestation461;
   if(version<460){
     delete o.exciseCarcinoma460;
@@ -699,4 +703,75 @@ export function withHistoricalVersion(old:Record<string,unknown>,version:number)
 /** The same reference for a parsed old save already relabelled and stripped. */
 export function numberOnlyWorld(old:Record<string,unknown>):World {
   return deserializeWorld(withHistoricalVersion(old,Number(old.schemaVersion)+1));
+}
+
+/** Explicit test-only historical projection. Ordinary asOldSchema preserves
+ * a recorded forced utility loss so the old validator can refuse it. A fixture
+ * exercising a different old rule may deliberately remove only this content. */
+export function withoutForcedUtilityLoss473(json:string):string {
+  const visit=(value:unknown):void=>{
+    if(!value||typeof value!=='object')return;
+    if(Array.isArray(value)){for(const entry of value)visit(entry);return;}
+    const row=value as Record<string,unknown>;
+    if(Array.isArray(row.injuries)&&Array.isArray(row.missing)&&Number.isSafeInteger(row.nextInjuryId))
+      row.missing=row.missing.filter(part=>!part||typeof part!=='object'||(part as {part?:unknown}).part!=='waist');
+    for(const child of Object.values(row))visit(child);
+  };
+  const value=JSON.parse(json);visit(value);return JSON.stringify(value);
+}
+
+/** Project an undamaged test fixture through the original steel conversion. */
+export function withoutFurnitureMetals474(json:string):string {
+  const raw=JSON.parse(json) as unknown;
+  const visit=(value:unknown):void=>{
+    if(!value||typeof value!=='object')return;
+    if(Array.isArray(value)){for(const entry of value)visit(entry);return;}
+    const record=value as Record<string,unknown>;
+    if(expandedFurnitureMetal474(record.kind,record.material)){
+      if(record.damage!==undefined||record.frameDamage!==undefined)throw Error('Historical metal furniture requires an undamaged prepared fixture');
+      record.material='steel';
+    }
+    for(const entry of Object.values(record))visit(entry);
+  };
+  visit(raw);return JSON.stringify(raw);
+}
+
+/** Explicit prepared-fixture projection only. asOldSchema itself retains a
+ * new source pickup so a historical validator can refuse the future state. */
+export function withoutUnlocatedSurgery475(json:string):string {
+ const raw=JSON.parse(json) as unknown;
+ const visit=(value:unknown):void=>{
+  if(!value||typeof value!=='object')return;
+  if(Array.isArray(value)){for(const entry of value)visit(entry);return;}
+  const row=value as Record<string,unknown>,task=row.surgery;
+  if(task&&typeof task==='object'&&!Array.isArray(task)&&!Object.hasOwn(task,'spot')&&!Object.hasOwn(task,'bedId')){
+   const pickup=task as Record<string,unknown>,medicine=pickup.medicine as Record<string,unknown>|undefined;
+   if(pickup.phase!=='pickup'||pickup.progress!==0||pickup.workCore!==0||!medicine||medicine.carryPileId!==null||medicine.quantity!==1
+    ||!['anesthetize','euthanize'].includes(String(pickup.common458))&&pickup.removePart459!==true
+    ||Object.keys(pickup).some(k=>!['patientId','part','phase','medicine','progress','workCore','common458','removePart459'].includes(k)))throw Error('Historical surgery projection requires a prepared unlocated single-dose pickup');
+   delete row.surgery;row.path=[];row.state='idle';row.moveCooldown=0;row.planCooldown=0;delete row.motion;
+  }
+  for(const entry of Object.values(row))visit(entry);
+ };
+ visit(raw);return JSON.stringify(raw);
+}
+
+/** A Touch contract cannot be relabelled as the old OnCell contract. Retire
+ * only this prepared future task, keeping its actual ground dose and intent. */
+export function withoutSurgeryTouch476(json:string):string {
+ const raw=JSON.parse(json) as unknown;
+ const visit=(value:unknown):void=>{
+  if(!value||typeof value!=='object')return;
+  if(Array.isArray(value)){for(const entry of value)visit(entry);return;}
+  const row=value as Record<string,unknown>,task=row.surgery;
+  if(task&&typeof task==='object'&&!Array.isArray(task)&&Object.hasOwn(task,'touch476')){
+   const pickup={...task} as Record<string,unknown>;
+   if(pickup.touch476!==true||Object.hasOwn(pickup,'spot')||Object.hasOwn(pickup,'bedId'))throw Error('Historical Touch projection requires the actual resolved unlocated Touch contract');
+   delete pickup.touch476;
+   withoutUnlocatedSurgery475(JSON.stringify({surgery:pickup}));
+   delete row.surgery;row.path=[];row.state='idle';row.moveCooldown=0;row.planCooldown=0;delete row.motion;
+  }
+  for(const entry of Object.values(row))visit(entry);
+ };
+ visit(raw);return JSON.stringify(raw);
 }

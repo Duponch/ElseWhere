@@ -17,7 +17,7 @@ export const DRAW_STYLE_CATEGORIES = {
 export type DrawStyleCategory = keyof typeof DRAW_STYLE_CATEGORIES;
 
 const toolCategories:Readonly<Record<string,DrawStyleCategory>> = {
-  wall:'walls', 'power-conduit':'conduits', 'hidden-conduit':'conduits',
+  wall:'walls', 'power-conduit':'conduits', 'hidden-conduit':'conduits', 'waterproof-conduit':'conduits',
   fence:'defenses', sandbags:'defenses', barricade:'defenses',
   'lay-floor':'floors', 'remove-floor':'floors', 'build-bridge':'foundations', 'remove-bridge':'floors',
   stockpile:'zones', growing:'zones', 'remove-stockpile':'removeZones', 'remove-growing':'removeZones',

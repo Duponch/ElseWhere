@@ -3,6 +3,7 @@
  * it only the material actually delivered inside Core's resourceContainer. */
 import type {ImportContext} from './convert.ts';
 import type {JobKind,DesignateCommand} from '../../sim/types.ts';
+import {expandedFurnitureMetal474} from '../../sim/furniture-stats.ts';
 import {ITEM_DEFINITIONS,type ItemId} from '../../sim/items.ts';
 import {canDesignate,applyCommand} from '../../sim/engine.ts';
 import {constructionMaterials,validConstructionMaterial,newConstructionRecipe379} from '../../sim/construction-materials.ts';
@@ -34,7 +35,9 @@ export function importConstructionPlans(ctx:ImportContext):void {
   const where=placeRwsFootprint(ctx.coordinates,spec.to.kind,t.pos,t.rot,spec.to.size);
   if(!where){lost('Emprise non représentée.');continue;}
   const stuff=lookup(STUFF_MAP,t.stuff);
-  const material=stuff&&!isDropped(stuff)?stuff.to.construction:constructionMaterials(kind)[0];
+  const mapped=stuff&&!isDropped(stuff)?stuff.to:undefined;
+  const metal=mapped?.metal;
+  const material=expandedFurnitureMetal474(kind,metal)?metal:mapped?mapped.construction:constructionMaterials(kind)[0];
   if(material!==undefined&&!validConstructionMaterial(kind,material,w.schemaVersion)){lost('Matériau de construction non admis.');continue;}
   const command:DesignateCommand={type:'designate',kind,x:where.x,z:where.z,orientation:where.orientation,...material!==undefined?{material}:{}};
   const decision=canDesignate(w,command);

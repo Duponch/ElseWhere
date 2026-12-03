@@ -89,6 +89,7 @@ import {validMeteorites465} from '../sim/meteorite-state-465.ts';
 import {isCrashedShipKind462} from '../sim/crashed-ship-state-462.ts';
 import {validCrashedShipBuilding462,validateCrashedShipState462} from '../sim/crashed-ship-save-462.ts';
 import {validateWandererJoins464} from '../sim/wanderer-join-save-464.ts';
+import {validateWildHumans470} from '../sim/wild-man-save-470.ts';
 import {validCaveHiveBuilding256,validateCaveHiveOwners256} from '../sim/cave-hive-save-256.ts';
 import {validateHiveRuntimeOwners256} from '../sim/cave-hive-runtime-save-256.ts';
 import {validMaterialPermission256} from '../sim/material-permission-256.ts';
@@ -1903,6 +1904,10 @@ export class SnapshotDecoder {
     if(validateCaveHiveOwners256(next,next.schemaVersion).length||validateHiveRuntimeOwners256(next).length)return resync('Invalid actual Hive/GlowPod/Lord continuation.');
     if(Object.hasOwn(next,'wandererJoins464')){
       const error=validateWandererJoins464(next,next.schemaVersion,next.campaignMap?.revision===2?next.campaignMap:undefined)[0];
+      if(error)return resync(error);
+    }
+    if(next.pawns.some(p=>Object.hasOwn(p,'wildMan470')||Object.hasOwn(p,'wildManTame470'))){
+      const error=validateWildHumans470(next,next.schemaVersion)[0];
       if(error)return resync(error);
     }
     if(!validLocalRoadPropsState256(next,next.schemaVersion))return resync('Édifice routier invalide ou futur.');

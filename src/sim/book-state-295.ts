@@ -1,6 +1,9 @@
 import {WEAPON_QUALITIES,type WeaponQuality} from './equipment-rules.ts';
 import {BACKGROUND_SKILL_IDS,type BackgroundSkillId} from './colonist-backgrounds.ts';
 import {RESEARCH_PARENT_LABELS} from './research-prerequisites.ts';
+import {drawCoreSchematicTopics} from './schematic-subjects.ts';
+import {VerseRand,hashCombineInt} from './verse-rand.ts';
+import type {World} from './types.ts';
 import type {ResearchProject} from './research.ts';
 
 /** Core 1.6.4871 Novel facts. HP have one authority: MaterialPile.damage. */
@@ -91,19 +94,22 @@ export {TITLE_START as NOVEL_TITLE_STARTS_295,TITLE_END as NOVEL_TITLE_ENDS_295,
 /** Only quality consumes the commercial stream (two draws, same bounded
  * Gaussian as visitor stock). Original fiction has an identity-local stream;
  * neither lookup nor copying regenerates the saved text. */
-export function generateNovelBook295(identity:number,random:()=>number):NovelBook295 {
+function drawBookQuality(identity:number,random:()=>number):WeaponQuality {
  if(!Number.isSafeInteger(identity)||identity<=0)throw RangeError('Invalid Novel identity.');
  const draw=()=>{const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw RangeError('Invalid Novel commercial draw.');return n;};
  const gaussian=Math.sqrt(-2*Math.log(Math.max(1/4294967296,draw())))*Math.sin(2*Math.PI*draw());
- const quality=WEAPON_QUALITIES[Math.max(2,Math.min(5,Math.floor(2.5+gaussian)))]!;
+ return WEAPON_QUALITIES[Math.max(2,Math.min(5,Math.floor(2.5+gaussian)))]!;
+}
+export function generateNovelBook295(identity:number,random:()=>number):NovelBook295 {
+ const quality=drawBookQuality(identity,random);
  let seed=((identity>>>0)^Math.floor(identity/4294967296)^0xb00c4295)>>>0;if(!seed)seed=1;
  const select=<T>(values:readonly T[]):T=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;seed>>>=0;return values[seed%values.length]!;};
  return {revision:1,quality,title:`${select(TITLE_START)} ${select(TITLE_END)}`,description:select(STORIES)};
 }
 
 /** Original copy from the colony's book supplier. */
-export function generateStudyBook391(item:StudyBookItem391,identity:number,random:()=>number):StudyBook391 {
- const {quality}=generateNovelBook295(identity,random);
+export function generateStudyBook391(item:StudyBookItem391,identity:number,random:()=>number,world:Pick<World,'research'|'schemaVersion'>):StudyBook391 {
+ const quality=drawBookQuality(identity,random);
  if(item==='textbook'){
   const skill=BACKGROUND_SKILL_IDS[identity%BACKGROUND_SKILL_IDS.length]!;
   const label={construction:'construction',mining:'extraction',plants:'culture',animals:'élevage',
@@ -112,12 +118,12 @@ export function generateStudyBook391(item:StudyBookItem391,identity:number,rando
   return {revision:2,quality,title:`Manuel de ${label}`,description:`Des exercices et des exemples pratiques de ${label}.`,
    lessons:[{skill,gain:[.05,.075,.1,.125,.15,.175,.2][WEAPON_QUALITIES.indexOf(quality)]!}]};
  }
- const topic=([
-  {coreDef:'Autodoors',project:'autodoors'},
-  {coreDef:'Devilstrand',project:'devilstrand'},
-  {coreDef:'PackagedSurvivalMeal',project:'packaged-survival-meals'},
- ] as const)[identity%3]!;
- const subject=RESEARCH_PARENT_LABELS[topic.project];
- return {revision:2,quality,title:`Schéma · ${subject}`,description:`Un dossier technique sur la recherche ${subject}.`,
-  topics:[{...topic,gain:[.008,.012,.016,.02,.024,.028,.032][WEAPON_QUALITIES.indexOf(quality)]!}]};
+ // Subjects use the book's private stream. The complete Core author draw
+ // remains adapted until the ordinary author generator is available.
+ const local=new VerseRand(hashCombineInt(identity,0));
+ local.rangeFloat(100,200); // The age draw precedes author and subjects.
+ const topics=drawCoreSchematicTopics(world,quality,local);
+ const subject=topics.map(topic=>RESEARCH_PARENT_LABELS[topic.project!]).join(' et ');
+ return {revision:2,quality,title:(`Schéma · ${subject}`).slice(0,NOVEL_TITLE_MAX_LENGTH_295).trimEnd(),
+  description:`Un dossier technique sur ${subject}.`,topics};
 }

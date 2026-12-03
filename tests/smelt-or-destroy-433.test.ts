@@ -34,7 +34,7 @@ const exact=(w:ReturnType<typeof staged>['w'])=>{expect(validateWorld(w)).toEqua
 
 it('retains the mixed Core bill as one counter and both equipment categories',()=>{
  expect(coreRecipe('SmeltOrDestroyThing')).toBe('smelt-or-destroy');
- const b=newCookingBill(12,'smelt-or-destroy');
+ const b=newCookingBill(12,'smelt-or-destroy',433);
  configureImportedBill(b,parseXml('<li><repeatMode>RepeatCount</repeatMode><repeatCount>7</repeatCount><ingredientFilter><allowedDefs><li>Gun_Revolver</li><li>Apparel_PowerArmor</li></allowedDefs><allowedHitPointsPercents>0.2~0.8</allowedHitPointsPercents><allowedQualityLevels>Poor~Good</allowedQualityLevels></ingredientFilter></li>'),'SmeltOrDestroyThing',new Map());
  expect(b).toMatchObject({target:7,recipe:'smelt-or-destroy',filters:{revolver:true,'marine-armor':true,'wood-club':false},smeltFilter:{hpMin:20,hpMax:80,qualityMin:'poor',qualityMax:'good'}});
  expect(validBillSettings(b,b.recipe,433)).toBe(true);expect(validBillSettings(b,b.recipe,432)).toBe(false);

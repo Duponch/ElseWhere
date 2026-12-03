@@ -1,3 +1,4 @@
+import {hasPersonalCivilTask,MAP_NEED_CADENCE_SCHEMA_467} from './map-need-cadence-467.ts';
 import {stopUtilityApparel416} from './utility-apparel-416.ts';
 import {stopOperatingRockets415} from './rocket-swarm-414.ts';
 import {assignPileOwner} from './pile-index.ts';
@@ -47,7 +48,7 @@ export function humanSleepingSpotActors(world:World,ids:ReadonlySet<number>):Paw
   if(!ids.size)return [];
   const patients=new Set(world.pawns.filter(p=>ids.has(p.bedId??-1)||p.need?.kind==='sleep'&&ids.has(p.need.bedId??-1)).map(p=>p.id));
   return world.pawns.filter(p=>p.need?.kind==='sleep'&&ids.has(p.need.bedId??-1)
-    ||p.rescue&&ids.has(p.rescue.bedId)||p.surgery&&ids.has(p.surgery.bedId)
+    ||p.rescue&&ids.has(p.rescue.bedId)||p.surgery&&(ids.has(p.surgery.bedId??-1)||patients.has(p.surgery.patientId))
     ||p.ward&&patients.has(p.ward.patientId)||p.feed&&patients.has(p.feed.patientId)||p.tend&&patients.has(p.tend.patientId));
 }
 
@@ -55,6 +56,7 @@ export function humanSleepingSpotActors(world:World,ids:ReadonlySet<number>):Paw
  * pawn a Shift-click on a Work column turns off (schema 344). */
 function priorityZeroReleases(world:World,pawnId:number,work:WorkType,pawns:Set<number>):void {
   const pawn=world.pawns.find(p=>p.id===pawnId),job=world.jobs.find(j=>j.id===pawn?.jobId);
+  if(pawn?.wildManTame470&&work==='handle')pawns.add(pawn.id);
   if(pawn?.ward&&work==='warden'||pawn?.animalHandling&&work==='handle'&&!(Number(world.schemaVersion)>=378&&pawn.animalHandling.forced378===true)||(pawn?.animalCare||pawn?.animalFeed||pawn?.animalRescue)&&work==='doctor')pawns.add(pawn.id);
   if(pawn?.burial&&work==='haul'&&pawn.orders.active!=='bury'||pawn?.cleaning&&!pawn.cleaning.forced&&work==='clean')pawns.add(pawn!.id);
   if(pawn&&((pawn.surgery&&work==='doctor')||(pawn.tend&&work==='doctor'&&pawn.orders.active!=='tend')||(pawn.feed&&work===feedingWork(world.pawns.find(p=>p.id===pawn.feed!.patientId))&&pawn.orders.active!=='feed')||(pawn.brewing&&work==='haul')||(pawn.haul&&pawn.orders.active!=='haul'&&disablesWork(world,pawn,work,haulingWork(pawn.haul.destination)))||(job&&workType(job)===work&&pawn.orders.active===null)||(pawn.cooking&&pawn.orders.active!=='cook'&&disablesWork(world,pawn,work,taskWork(pawn.cooking,structureById(world,pawn.cooking.stationId))))))pawns.add(pawn.id);
@@ -239,7 +241,9 @@ export function releaseAssignments(world:World,pawn:Pawn,despawning=false,ownerL
     world.jobs=world.jobs.filter(j=>j!==releasedJob);
     for(const p of world.pawns)p.orders.queue=p.orders.queue.filter(o=>o!==releasedJob.id);
   }
+  const reopensNeeds=world.schemaVersion>=MAP_NEED_CADENCE_SCHEMA_467&&(releasedJob?.id===pawn.jobId||pawn.need!==null||pawn.recreation.task!==null||hasPersonalCivilTask(pawn));
   clearReleasedPawnAssignments259(pawn);
+  if(reopensNeeds)pawn.needCooldown=0;
   if(ownerLoss)delete pawn.orderedQueue378;
 }
 
@@ -250,6 +254,7 @@ export function clearReleasedPawnAssignments259(pawn:Pawn):void {
   if(pawn.coupleTask285)throw Error('Entered couple stage requires its actual pair release before own-record cleanup');
   releaseIdleWander300(pawn,false);
   delete pawn.frameToil301;delete pawn.postureUntilCore301;
+  delete pawn.wildManTame470;
   delete (pawn as FactionCommsPawn298).factionComms298;
   delete pawn.brewing;delete pawn.orbitalTrade;delete pawn.deepWork;delete pawn.animalHandling;delete pawn.animalCare;delete pawn.animalFeed;delete pawn.burial;delete pawn.cleaning;delete pawn.trade;delete pawn.firefighting;delete pawn.ward;delete pawn.heatRefuge;delete pawn.research;delete pawn.tend;delete pawn.feed;delete pawn.medicalSleep;delete pawn.equipmentTask;
   delete pawn.shipCasketTask277;delete pawn.cryptosleepTask;delete pawn.rescue;delete pawn.animalRescue;delete pawn.surgery;delete pawn.hunting;delete pawn.openCasket;delete pawn.firefoamTask290;delete pawn.strip351;delete pawn.paintTask438;delete pawn.serviceTask439;

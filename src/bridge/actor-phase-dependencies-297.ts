@@ -193,7 +193,9 @@ function captureDependencies297(world:World,held?:ActorPhaseDependencies297,reso
   const contact=humanWorkContact297(world,p,pawnsById,jobs,0,pileJoin?.byId),couple=coupleBed285(world,p),viewing=televisionBedRest446(p),sleepId=p.need?.kind==='sleep'?p.need.bedId:viewing?.bedId??null;
   const bed=couple??((!!viewing||p.state==='sleeping'||p.state==='resting'||p.state==='downed')&&sleepId!==null?structureById(world,sleepId):undefined);
   const slot=bed?pawnBedSlot(p,bed):undefined,seated=seatedOnFurniture(p),small=!!p.melee?.strike&&!!world.wildlife?.animals.some(a=>a.id===p.melee!.strike!.targetId&&a.species==='hare');
-  const recreation=p.recreation.task,paste=pasteCollectionSource(p),identity=appearanceOf(p,world.seed),body=bodies.get(p.id),visitor=world.visitors?.groups.find(g=>g.id===p.visitor?.group);
+  // The scene reads leisure only once the actor is actually recreating.
+  // Selecting a book or walking to a future seat is ordinary World state.
+  const recreation=p.state==='recreating'?p.recreation.task:null,paste=pasteCollectionSource(p),identity=appearanceOf(p,world.seed),body=bodies.get(p.id),visitor=world.visitors?.groups.find(g=>g.id===p.visitor?.group);
   const dining=p.state==='eating'&&p.need?.kind==='eat'&&p.need.dining?adjacentTable(world,p):null;
   const leisure=recreation&&recreation.buildingId!==null?structureById(world,recreation.buildingId):undefined;
   const patient=recreation?.activity==='visit-sick'?pawnsById.get(recreation.patientId!):undefined;
@@ -285,11 +287,20 @@ export function equalActorPhaseDependencies297(a:ActorPhaseDependencies297,b:Act
  * work contact (work pose, contact pose, reach, yaw), the animation pose, and
  * the carried pile (presented from the pile patch of the same packet). */
 const HUMAN_CONTACT_SLOT297=11,HUMAN_POSE_SLOT297=12,HUMAN_CARGO_SLOT297=17;
+const HUMAN_LEISURE_SLOT297=15;
 const ANIMAL_MEAL_SLOT297=7;
 type AnimalMealDependency297=readonly [string,number,readonly [number,number]|null]|null;
 interface AnimalMealChange297 {id:number;target:Cell|null}
+/** Frontier poses carry the complete Pawn. Ending a visible leisure action
+ * needs no external reference. Starting one with no seat, site or patient
+ * also has no dependence on a newer Full. Leave changes involving actual
+ * furniture or a patient on the existing exact support boundary. */
+function patchableLeisure297(before:unknown,after:unknown):boolean {
+ if(after===null)return true;
+ return before===null&&Array.isArray(after)&&after[3]===undefined&&after[4]===null&&after[5]===undefined&&after[6]===null&&after[7]===null;
+}
 /** Changes between two dependency captures that frontier patches can present:
- * `humans` lists contact, pose and carried-pile changes, `animalMeals` lists
+ * `humans` lists contact, pose, self-contained leisure and carried-pile changes, `animalMeals` lists
  * meal contacts, and `cargo` tells whether a carried pile changed. A pose change is
  * derived from the human's own record and its work target, so a pose patch
  * (complete record + Worker-computed contact) presents it; a cargo change is
@@ -309,7 +320,7 @@ export function patchableDependencyChanges297(a:ActorPhaseDependencies297,b:Acto
   let changed=false;
   for(let slot=0;slot<p.length;slot++)if(!equalOwnedDependencyValue297(p[slot],q[slot],true)){
    if(slot===HUMAN_CARGO_SLOT297)cargo=true;
-   else if(slot!==HUMAN_CONTACT_SLOT297&&slot!==HUMAN_POSE_SLOT297)return undefined;
+   else if(slot!==HUMAN_CONTACT_SLOT297&&slot!==HUMAN_POSE_SLOT297&&!(slot===HUMAN_LEISURE_SLOT297&&patchableLeisure297(p[slot],q[slot])))return undefined;
    changed=true;
   }
   if(changed)humans.push(p[0] as number);

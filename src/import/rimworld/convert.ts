@@ -100,6 +100,7 @@ import {importRwsHiveOwners} from './convert-hive-owners.ts';
 import {initializeFirefoamPopper290} from '../../sim/firefoam-290.ts';
 import {newWindTurbineState,adoptWind} from '../../sim/wind.ts';
 import {structureMaxHp} from '../../sim/thing-damage-rules.ts';
+import {expandedFurnitureMetal474} from '../../sim/furniture-stats.ts';
 import {validConstructionMaterial,constructionMaterials,type ConstructionMaterial} from '../../sim/construction-materials.ts';
 import {createWildPlantResource256} from '../../sim/wild-plant-acquisition-v256.ts';
 import {createPlantLife} from '../../sim/plant-life.ts';
@@ -112,7 +113,7 @@ import {ITEM_DEFINITIONS,type ItemId} from '../../sim/items.ts';
 import {setMaterialForbidden256} from '../../sim/material-permission-256.ts';
 import {invalidateTerrainJournal} from '../../sim/terrain-mutation-journal.ts';
 import {projectProgress,readProjectProgress,researchCost,researchPrerequisite,RESEARCH_SCALE,type ResearchProject} from '../../sim/research.ts';
-import {terrainBridgeable256} from '../../sim/natural-terrain-runtime-256.ts';
+import {terrainBridgeable256,terrainSupportsAffordance256} from '../../sim/natural-terrain-runtime-256.ts';
 import {createGeographicSiteClimate256,climateDate} from '../../sim/site-climate.ts';
 
 import type {CoreFactionNames} from '../../sim/world-faction-core-names.ts';
@@ -413,10 +414,13 @@ function importBuildings(ctx:ImportContext):void {
   if(!placed){notes.def('buildings',t.def,'dropped',spec.kind,'Emprise impossible à reproduire dans Elsewhere.');continue;}
   const s=buildStructure(ctx,t,spec.kind,placed);if(!s)continue;
   const cells=footprintCells(s);
+  if(spec.kind==='waterproof-conduit'&&cells.some(c=>!ctx.inside(c)||!terrainSupportsAffordance256(w.tiles[ctx.index(c)]!,'WaterproofConduitable',w))){
+   notes.def('buildings',t.def,'dropped',spec.kind,'Le conduit étanche exige le support Core WaterproofConduitable du terrain non recouvert.');continue;
+  }
   if(cells.some(c=>{
    if(!ctx.inside(c))return true;
    const i=ctx.index(c),other=occupied.get(i),tile=w.tiles[i]!;
-   return tile.terrain==='rock'||spec.kind!=='watermill-generator'&&isWaterTerrain(tile.terrain)&&!tile.bridge||!!other&&(isWallAttachment(spec.kind)||isWallAttachment(other.kind)?sharesConstructionLayer(other.kind,s.kind,w.schemaVersion,other.orientation,s.orientation):!isConduitKind(spec.kind)&&!isConduitKind(other.kind))||isWallAttachment(spec.kind)&&(attachments.get(i)?.some(a=>sharesConstructionLayer(a.kind,s.kind,w.schemaVersion,a.orientation,s.orientation))??false);
+   return tile.terrain==='rock'||spec.kind!=='watermill-generator'&&spec.kind!=='waterproof-conduit'&&isWaterTerrain(tile.terrain)&&!tile.bridge||!!other&&(isWallAttachment(spec.kind)||isWallAttachment(other.kind)?sharesConstructionLayer(other.kind,s.kind,w.schemaVersion,other.orientation,s.orientation):!isConduitKind(spec.kind)&&!isConduitKind(other.kind))||isWallAttachment(spec.kind)&&(attachments.get(i)?.some(a=>sharesConstructionLayer(a.kind,s.kind,w.schemaVersion,a.orientation,s.orientation))??false);
   })){
    notes.def('buildings',t.def,'dropped',spec.kind,isWallAttachment(spec.kind)?'Applique murale : cellule pleine, terrain incompatible ou face déjà occupée.':'Emplacement occupé ou sur roche/eau dans Elsewhere.');continue;
   }
@@ -437,7 +441,11 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
  // Material from stuff, validated by Elsewhere's own rules.
  const allowed=constructionMaterials(kind);
  if(allowed.length){
-  const stuff=t.stuff?lookup(STUFF_MAP,t.stuff):undefined,raw=(kind==='animal-sleeping-box'||kind==='ornate-door'||kind==='barricade'||kind==='animal-flap'||kind==='foam-turret'||isBookcaseKind383(kind))&&t.stuff?lookup(ITEM_MAP,t.stuff):undefined,wanted=raw&&!isDropped(raw)&&validConstructionMaterial(kind,raw.to,w.schemaVersion)?raw.to as ConstructionMaterial:stuff&&!isDropped(stuff)?stuff.to.construction:undefined;
+  const stuff=t.stuff?lookup(STUFF_MAP,t.stuff):undefined;
+  const mapped=stuff&&!isDropped(stuff)?stuff.to:undefined;
+  const raw=(kind==='animal-sleeping-box'||kind==='ornate-door'||kind==='barricade'||kind==='animal-flap'||kind==='foam-turret'||isBookcaseKind383(kind))&&t.stuff?lookup(ITEM_MAP,t.stuff):undefined;
+  const metal=mapped?.metal;
+  const wanted=expandedFurnitureMetal474(kind,metal)?metal:raw&&!isDropped(raw)&&validConstructionMaterial(kind,raw.to,w.schemaVersion)?raw.to as ConstructionMaterial:mapped?.construction;
   let material:ConstructionMaterial|undefined=wanted&&validConstructionMaterial(kind,wanted,w.schemaVersion)?wanted:undefined;
   if(!material){material=allowed.find(m=>validConstructionMaterial(kind,m,w.schemaVersion));if(t.stuff&&material)ctx.notes.def('buildings',`${t.def} (${t.stuff})`,'adapted',`${kind} en ${material}`,'Matière non admise pour ce bâtiment dans Elsewhere : matière par défaut.');}
   if(material)s.material=material;

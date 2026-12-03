@@ -1,0 +1,28 @@
+# Personne sauvage — Core 1.6.4871 et frontière 470
+
+Relecture du 3 décembre 2026 de l’installation privée `E:/Steam/steamapps/common/RimWorld`, `Version.txt` : **1.6.4871 rev590**. SHA256 de `RimWorldWin64_Data/Managed/Assembly-CSharp.dll`, recalculé : `5cf1b5be399d5b1c9c56ca72c9d35b4ecf307feacf5859d04ac5a1aa5926356a`. Aucun XML, source décompilé, texte ou asset propriétaire n’est intégré au produit. Les nombres et transitions sont réécrits dans les modules du lot.
+
+## Faits relus
+
+- `IncidentWorker_WildManWandersIn` demande un humain du genre `WildMan`, avec une ancienne faction humaine non joueuse tirée par le donneur de faction, puis retire sa faction avant l’apparition. Une case de bord doit atteindre la colonie. Les retombées toxiques et une saison incompatible empêchent l’incident. `Verse.MapTemperature.SeasonAcceptableFor` compare la température saisonnière, strictement entre les bornes de confort de la race, sans employer la variation diurne.
+- `PawnKinds_Special.xml`, `WildMan` : corps humain ; filtres d’histoires Offworld/Pirate/Tribal ; facteur d’acceptation d’arrestation 0,5 ; résistance initiale 28–44. Les statistiques spécifiques de sauvagerie et de rage employées ici reprennent aussi le relevé du lot42 : 0,75 et 0,10. Le seuil Animaux 7 suit la courbe de `TrainableUtility.MinimumHandlingSkill` à cette sauvagerie.
+- `JobDriver_Tame`, `JobDriver_InteractAnimal`, `InteractionWorker_RecruitAttempt`, `TameUtility` : réservation de la personne ; collecte dans l’inventaire réel ; trois dialogues de 270 ticks Core et deux rations de 15 % du maximum alimentaire, chacune plafonnée à 0,3 nutrition. Le dernier échange fixe `mindState.lastAssignedInteractTime`. Une nouvelle tentative exige 30 000 ticks Core. La courbe de sauvagerie multiplie la chance du soigneur par 0,5 à une sauvagerie de 0,75. L’inspiration d’apprivoisement garantit le succès et se termine. Un sauvage emprisonné ajoute un facteur 0,6 ; la réduction de résistance n’est pas sa voie d’apprivoisement.
+- `ThinkTreeDefs/SubTrees_Misc.xml`, `MainWildManBehaviorCore` : sortir des locaux de la colonie si nécessaire, abandon aléatoire d’un équipement ou vêtement avec moyenne de 10 h, nourriture/repos/besoin chimique/loisir. `Humanlike.xml` donne ensuite `JobGiver_WanderAnywhere`, danger maximal Deadly et intervalle de 120–240 ticks Core.
+
+Recherche Internet ciblée le même jour : [l’index officiel de Ludeon](https://ludeon.com/blog/page/11/) mentionne historiquement l’ajout de l’incident. L’URL directe du billet Beta19 a échoué à l’ouverture ; cette recherche ne certifie aucun coefficient4871. Les discussions de joueurs sur le forum officiel ne servent pas de source de règle.
+
+## Portée de l’implémentation
+
+L’identité reste un `Pawn` humain, avec une affiliation réelle `factionId:null` lorsque son monde possède le registre des factions. Un import local sans planète n’invente aucun registre ni clé étrangère ; son genre sauvage conserve cette identité sans faction dans le domaine local. Le tag local `outlanders` signifie seulement « hors colonie » et ne crée aucune faction de visiteurs. L’apprivoisement libre utilise une tâche humaine distincte et une commande distincte de celles de la faune. Les rations acquises restent dans le véritable inventaire du soigneur après interruption. Le succès change l’allégeance du même humain, conserve nom, âge, santé, histoires, compétences, relations et propriétaires des biens, puis initialise son travail et le souvenir de recrutement.
+
+Les fournisseurs humains existants assurent une première continuation des besoins et du loisir. L’errance réemploie le propriétaire persistant et la navigation existants avec une origine propre à la personne et la durée WildMan. Cette réutilisation ne prouve ni l’ordre natif des destinations ni la parité des tirages.
+
+La lecture RWS accepte seulement un `Human` de `kindDef WildMan`, sans faction et sans détention. Elle reprend la personne par le lecteur humain ordinaire, puis son genre sauvage, la désignation Tame et `lastAssignedInteractTime` lorsqu’ils sont présents. Les XML de test sont des sources **préparées**, jamais des sauvegardes natives observées. Aucun indice de toil d’un pilote d’apprivoisement en cours n’est deviné.
+
+## Limites explicites
+
+La génération complète `PawnGenerator` et son ordre de tirage, la réutilisation d’une ancienne personne hors carte, les biens de naissance, le fournisseur ReachOutside et l’abandon spontané des biens restent partiels ou absents. Les besoins gardent les limites des fournisseurs humains existants, dont la recherche de nourriture sauvage sur plante et certaines permissions alimentaires. Il ne faut donc pas présenter une parité complète du comportement sauvage.
+
+La détention exige une tranche cohérente : arrestation non mobilisée propre au WildMan, acceptation0,5, vraie résistance28–44, conservation de l’identité et apprentissage en cellule avec facteur0,6. L’admission actuelle de capture/arrestation n’est pas élargie à moitié ; le validateur refuse ce nouvel état sauvage détenu. Le soin après sauvetage et la reprise des pilotes RWS en cours restent ouverts. La parité du cadavre et des transferts hors carte n’est pas qualifiée par ce lot.
+
+Les tests ciblés couvrent l’identité importée, les frontières de schéma, les trois lecteurs de réservation, la collecte et l’interruption en inventaire, la vraie boucle jouée et sa reprise, l’issue d’échec et son délai ainsi que la commande de l’inspecteur. Leur résultat et les contrôles de performance doivent être rapportés par l’intégration centrale après exécution ; cette note ne les déclare pas verts.

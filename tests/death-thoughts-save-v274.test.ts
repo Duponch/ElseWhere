@@ -35,10 +35,12 @@ test('perceived memories roundtrip independently of affiliation, traits and the 
   expect(validDeathThoughtsTransport(w)).toBe(true);
 });
 
-test('all seven kinds have exact per-kind caps and distinct targets, without merging identities',()=>{
+test('historical death memory sets retain their admission dates, caps and distinct targets',()=>{
   const all:DeathThoughtMemory[]=[];
-  // The two schema 364 kinds (execution) are refused below 364.
-  for(const kind of (Object.keys(DEATH_THOUGHT_RULES) as DeathThoughtKind[]).filter(kind=>!DEATH_THOUGHT_KINDS_364.includes(kind))){
+  const euthanasia:DeathThoughtKind[]=['colonist-euthanized458','guest-euthanized458'];
+  const kinds=(Object.keys(DEATH_THOUGHT_RULES) as DeathThoughtKind[]).filter(kind=>!DEATH_THOUGHT_KINDS_364.includes(kind)&&!euthanasia.includes(kind));
+  expect(kinds).toHaveLength(7);
+  for(const kind of kinds){
     const rule=DEATH_THOUGHT_RULES[kind],rows=Array.from({length:rule.limit},(_,i)=>({kind,otherId:i+1,at:3000}));
     expect(validDeathThoughtsShape(rows,209,3000)).toBe(true);
     expect(validDeathThoughtsShape([...rows,{kind,otherId:100,at:3000}],209,3000)).toBe(false);
@@ -53,6 +55,14 @@ test('all seven kinds have exact per-kind caps and distinct targets, without mer
     all.push(...rows);
   }
   expect(all).toHaveLength(35);expect(validDeathThoughtsShape(all,364,3000)).toBe(true);
+  for(const kind of euthanasia){
+    const rows=Array.from({length:5},(_,i)=>({kind,otherId:i+1,at:3000}));
+    expect(validDeathThoughtsShape(rows,457,3000)).toBe(false);expect(validDeathThoughtsShape(rows,458,3000)).toBe(true);
+    expect(validDeathThoughtsShape([...rows,{kind,otherId:100,at:3000}],458,3000)).toBe(false);
+    expect(validDeathThoughtsShape([...rows,rows[0]],458,3000)).toBe(false);
+    all.push(...rows);
+  }
+  expect(all).toHaveLength(45);expect(validDeathThoughtsShape(all,458,3000)).toBe(true);
 });
 
 test('raw shapes reject missing, extra, nonfinite, sparse and future-schema death memory fields',()=>{

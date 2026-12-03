@@ -143,6 +143,7 @@ const BUILDINGS: Readonly<Record<StructureKind, BuildingValueDef>> = Object.free
   'wind-turbine': def(0, 3300, 'pass-through', {steel:100,component:2}),
   'power-conduit': def(0, 35, 'standable', {steel:1}),
   'hidden-conduit': def(0, 280, 'standable', {steel:2}),
+  'waterproof-conduit': def(0, 35, 'standable', {steel:10}),
   'power-switch': def(0, 200, 'standable', {steel:15,component:1}),
   battery: def(0, 800, 'pass-through', {steel:70,component:2}),
   'solar-generator': def(0, 2500, 'pass-through', {steel:100,component:3}),

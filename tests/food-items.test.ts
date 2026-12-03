@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { createWorld, addGroundMaterial, refreshStock, stepWorld, validateWorld, serializeWorld, deserializeWorld, applyCommand } from '../src/sim/index';
 import { mealQuantity, adultHungerFactor, availableNutrition } from '../src/sim/items';
 import { reservedSource } from '../src/sim/materials';
+import { coreNeedPulseAt,nextCoreNeedPulse } from './scenarios/needs-cadence.ts';
 import legacyMeal from './fixtures/schema-4-meal.json';
 
 function fixture() {
@@ -37,8 +38,14 @@ test('food choice: neutral-adult taste, distance, inaccessible meals, legacy eco
   applyCommand(carrying,{type:'stockpile',enabled:true,x:12,z:12,filters:{wood:false,food:true}});
   stepWorld(carrying);expect(p.haul?.phase).toBe('deliver');
   addGroundMaterial(carrying,'food',20,{x:5,z:2},'berries');p.hunger=20;p.needCooldown=0;stepWorld(carrying);
-  expect(p.haul).toBeNull();const selected=p.need?.kind==='eat'?p.need.sourcePileId:0;
-  expect(carrying.piles.find(pile=>pile.id===selected)?.item).toBe('berries');
+  expect(p.need).toBeNull();expect(p.haul?.phase).toBe('deliver');
+  for(let n=0;n<200&&p.haul;n++)stepWorld(carrying);
+  expect(carrying.piles.find(pile=>pile.item==='rice')?.owner).toEqual({type:'ground',x:12,z:12});
+  expect(p.haul).toBeNull();
+  for(let n=0;n<100&&!p.need;n++)stepWorld(carrying);
+  expect(p.need?.kind).toBe('eat');
+  const task=p.need?.kind==='eat'?p.need:undefined;
+  expect(carrying.piles.find(pile=>pile.id===(task?.carryPileId??task?.sourcePileId))?.item).toBe('berries');
   expect(carrying.piles.filter(p=>p.item==='rice').reduce((n,p)=>n+p.quantity,0)).toBe(10);expect(validateWorld(carrying)).toEqual([]);
   // Spoilage preference changes an actual reachable target, with a strict
   // half-day boundary; it does not grant distant food or alter travel length.
@@ -62,7 +69,8 @@ test.each(['berries','rice'] as const)('aliments (%s) : réservations fractionn�
     for (const p of w.pawns) if (p.need?.kind === 'eat' && !phases.has(p.need.phase)) phases.set(p.need.phase, serializeWorld(w));
     for (const meal of finishing) {
       consumed += meal.quantity; nutrition += meal.quantity * 5;
-      expect(w.pawns.find(p => p.id === meal.id)!.hunger).toBeCloseTo(Math.min(100, meal.hunger - 160 / 6000 * adultHungerFactor(meal.hunger) + meal.quantity * 5), 9);
+      const fall=coreNeedPulseAt(meal.id,w.tick)?160/6000*adultHungerFactor(meal.hunger)*15:0;
+      expect(w.pawns.find(p => p.id === meal.id)!.hunger).toBeCloseTo(Math.min(100,meal.hunger-fall+meal.quantity*5),9);
     }
     expect(w.piles.reduce((n,p) => n+p.quantity, 0) + consumed).toBe(20);
     expect(w.piles.every(p => p.item === item)).toBe(true);
@@ -90,13 +98,23 @@ test('catalogue : limites par objet, logistique hétérogène, arrondis, faim et
   applyCommand(switching,{type:'stockpile',enabled:true,x:12,z:12,filters:{wood:false,food:true},capacity:75,priority:4});
   stepWorld(switching); expect(hauler.haul).toMatchObject({phase:'pickup',quantity:16});
   hauler.hunger = 20; hauler.needCooldown = 0;
-  for(let n=0;n<40&&!hauler.need&&hauler.haul;n++)stepWorld(switching);
-  // The replacement meal uses the actor's own haul stock at the first
-  // reachable decision and releases the storage destination.
+  for(let n=0;n<200&&hauler.haul;n++){
+    expect(hauler.need).toBeNull();
+    stepWorld(switching);
+  }
+  expect(switching.piles).not.toContain(original);expect(hauler.haul).toBeNull();
+  expect(switching.piles).toHaveLength(1);
+  const delivered=switching.piles[0]!;
+  expect(delivered).toMatchObject({item:'berries',quantity:16,owner:{type:'ground',x:12,z:12}});
+  for(let n=0;n<100;n++){
+    if(hauler.need?.kind==='eat'&&hauler.need.carryPileId!=null)break;
+    stepWorld(switching);
+  }
+  // The next job can reuse the same pile after the committed delivery.
   const meal=hauler.need?.kind==='eat'?hauler.need:undefined;
   const source=switching.piles.find(p=>p.id===meal?.sourcePileId);
   expect(hauler.need).toMatchObject({kind:'eat',quantity:16,carryPileId:source?.id});
-  expect(source).toBe(original);expect(source?.quantity).toBe(16);
+  expect(source).toBe(delivered);expect(source?.quantity).toBe(16);
   expect(source?.owner).toEqual({type:'pawn',pawnId:hauler.id});expect(hauler.haul).toBeNull();
   expect(validateWorld(switching)).toEqual([]);
   const w = fixture(); w.pawns = [w.pawns[0]!]; const p = w.pawns[0]!; p.hunger = 100; p.priorities.haul = 1;
@@ -115,13 +133,20 @@ test('catalogue : limites par objet, logistique hétérogène, arrondis, faim et
   expect(w.piles.filter(p=>p.item==='survival-meal').reduce((n,p)=>n+p.quantity,0)).toBe(21);
   expect(w.piles.some(p=>p.owner.type==='ground'&&p.owner.x===8&&p.owner.z===8)).toBe(true);
   const empty=fixture();empty.pawns=[empty.pawns[0]!];
-  for(const [level,factor] of [[100,1],[24,1],[23.9,0.5],[12,0.5],[11.9,0.25],[0,0]]) {
-    empty.pawns[0]!.hunger=level!; stepWorld(empty); expect(empty.pawns[0]!.hunger).toBeCloseTo(Math.max(0,level!-160/6000*factor!),10);
+  const hungry=empty.pawns[0]!;
+  for(const [level,factor] of [[100,1],[24,1],[23.9,0.5],[12,0.5],[11.9,0.25],[0,0]] as const) {
+    hungry.hunger=level;
+    const due=nextCoreNeedPulse(hungry.id,empty.tick);
+    while(empty.tick<due-1){stepWorld(empty);expect(hungry.hunger).toBe(level);}
+    stepWorld(empty);
+    expect(hungry.hunger).toBeCloseTo(Math.max(0,level-160/6000*factor*15),10);
   }
   const migrated=deserializeWorld(JSON.stringify(legacyMeal));
   expect(migrated.foodRules).toBe('legacy'); expect(migrated.piles.filter(p=>p.kind==='food').every(p=>p.item==='legacy-portion')).toBe(true);
   expect(migrated.pawns[0]!.need).toMatchObject({kind:'eat',progress:17,quantity:1});
-  const level=migrated.pawns[0]!.hunger;stepWorld(migrated,33);expect(migrated.pawns[0]!.hunger).toBeCloseTo(level-33*0.015+35,8);
+  const eater=migrated.pawns[0]!,level=eater.hunger;
+  const pulses=Array.from({length:33},(_,index)=>migrated.tick+index+1).filter(tick=>coreNeedPulseAt(eater.id,tick)).length;
+  stepWorld(migrated,33);expect(eater.hunger).toBeCloseTo(level-pulses*15*.015+35,8);
   for(const mutate of [
     (x:any)=>{x.piles[0].item='unknown';}, (x:any)=>{x.piles[0].item='wood';},
     (x:any)=>{x.piles[0].quantity=11;}, (x:any)=>{x.foodRules='magic';},

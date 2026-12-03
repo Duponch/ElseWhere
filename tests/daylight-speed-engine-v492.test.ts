@@ -32,10 +32,12 @@ function run(changes:boolean,current=false){const a=fixture(),b=structuredClone(
   const before=effectiveCore297(a),x=advanceWorldCore297(a),y=advanceWorldCore297(b);
   if(current)expect(y).toStrictEqual(x);
   else{
-   // The full-reader witness predates this receipt. The selected factory
-   // must make its neutral value explicit while matching everything else.
-   for(const receipt of x.maps)expect(receipt.deferredChange297).toBeUndefined();
-   expect(y).toStrictEqual({...x,maps:x.maps.map(receipt=>({...receipt,deferredChange297:false}))});
+   // The full-reader witness movement predates this receipt, but since the
+   // schema 468/469 cadences the Engine always combines it with the passive
+   // temperature and Rare food changes into an explicit boolean. Both
+   // factories must therefore publish exactly the same receipts.
+   for(const receipt of x.maps)expect(typeof receipt.deferredChange297).toBe('boolean');
+   expect(y).toStrictEqual(x);
   }
   expect(effectiveCore297(a)).toBe(before+1);expect(effectiveCore297(b)).toBe(before+1);equal(a,b,'Actual Night Core '+(before+1));
  }

@@ -16,7 +16,9 @@ import { refreshStock } from '../src/sim/materials';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots';
 import { PresentationChanges } from '../src/bridge/presentation-changes';
 import { processRescue } from '../src/sim/rescue';
-import { updateRest,LEGACY_REST_PER_TICK } from '../src/sim/rest';
+import { updateRest,BED_REST_PER_TICK,LEGACY_REST_PER_TICK } from '../src/sim/rest';
+import { depletedHumanRest,humanRestFall395,humanRestGain398 } from '../src/sim/human-need-rates.ts';
+import { coreNeedPulseAt } from './scenarios/needs-cadence.ts';
 import type { World } from '../src/sim/types';
 
 const valid=(w:World)=>expect(validateWorld(w),JSON.stringify({tick:w.tick,errors:validateWorld(w),p:w.pawns.map(p=>({id:p.id,xy:[p.x,p.z],state:p.state,rescue:p.rescue,need:p.need,edge:p.motion,cd:p.moveCooldown}))})).toEqual([]);
@@ -28,13 +30,25 @@ test('physical rescue reserves both actors and bed, shares edges, continues phys
   const w=rescueCamp(),[actor,patient]=w.pawns;patient!.rest=50;const blood=patient!.health!.bloodLoss,rest=patient!.rest;
   stepWorld(w);expect(actor!.rescue?.phase).toBe('approach');resume(w,1);
   until(w,()=>actor!.rescue?.phase==='carry');const pickup=w.tick;expect(patient!.need).toBeNull();expect(patient!.medicalSleep).toBeUndefined();
-  const atPickup=patient!.rest;resume(w);expect(patient!.rest).toBeLessThan(atPickup);expect(patient!.health!.bloodLoss).toBeGreaterThan(blood);
+  let carriedRest=patient!.rest;
+  resume(w);
+  for(let tick=pickup+1;tick<=w.tick;tick++){
+    if(coreNeedPulseAt(patient!.id,tick))carriedRest=depletedHumanRest(carriedRest,false,humanRestFall395(patient!),15);
+  }
+  expect(patient!.rest).toBe(carriedRest);expect(patient!.health!.bloodLoss).toBeGreaterThan(blood);
   w.restRules='legacy';const legacyRest=patient!.rest;updateRest(w,patient!);expect(patient!.rest).toBeCloseTo(legacyRest-LEGACY_REST_PER_TICK,9);w.restRules='adult';
   expect(patient!.x).toBe(actor!.x);expect(patient!.motion).toEqual(actor!.motion);expect(patient!.rest).toBeLessThan(rest+1);
   patient!.motion=Object.fromEntries(Object.entries(patient!.motion!).reverse()) as typeof patient.motion;valid(w);
   until(w,()=>patient!.need?.kind==='sleep');expect(w.tick).toBeGreaterThan(pickup);expect(actor!.rescue).toBeUndefined();
   expect(patient!.need).toMatchObject({kind:'sleep',bedId:w.structures[0]!.id,phase:'sleep'});expect(patient!.bedId).toBeNull();
-  const before=patient!.rest;resume(w,20);expect(patient!.rest).toBeGreaterThan(before);expect(actor!.x===patient!.x&&actor!.z===patient!.z).toBe(false);
+  const firstRestTick=w.tick;
+  let bedRest=patient!.rest;
+  resume(w,20);
+  for(let tick=firstRestTick+1;tick<=w.tick;tick++){
+    if(coreNeedPulseAt(patient!.id,tick))bedRest+=BED_REST_PER_TICK*humanRestGain398(patient!)*15;
+  }
+  expect(patient!.rest).toBeCloseTo(bedRest,12);
+  expect(actor!.x===patient!.x&&actor!.z===patient!.z).toBe(false);
 });
 
 test('competition, accessible bed ranking, role changes and ordinary sleeping have distinct ownership',()=>{

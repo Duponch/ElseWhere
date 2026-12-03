@@ -29,6 +29,7 @@ import { selfAllowedFood,createSelfFoodAccessibilityQuery379 } from './prison-fo
 import { capturePrisonTopology,hasPrisonBedMark379 } from './prison-space.ts';
 import type { Cell, Pawn, World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
+import {hasPersonalCivilTask,LAY_DOWN_OVERRIDE_CORE_467,MAP_NEED_CADENCE_SCHEMA_467,mapActorIntervalDue467,mapNeedLocalTicks467} from './map-need-cadence-467.ts';
 /** A bed structure with this id, found through the shared id index. */
 const bedById=(world:World,id:number):boolean=>{const bed=structureById(world,id);return !!bed&&bed.id===id&&isBedKind(bed.kind);};
 
@@ -42,6 +43,8 @@ const NEED_INTERVAL = 20;
 export interface NeedContext {
   /** Tick-local topology owned and invalidated by the engine; optional for isolated callers. */
   recreationTopology?():import('./room-topology.ts').RoomTopology;
+  /** Existing tick-local light at this same deciding pawn's actual cell. */
+  recreationGlow?():number;
   search(goals?: ReadonlySet<number>): Reachability | null;
   move(target: Cell, exact: boolean): void;
   release(): boolean;
@@ -89,7 +92,7 @@ export type NeedDecision300='handled'|'unavailable'|'pending-current';
  * select work or confer a reservation on a candidate job. */
 function ownsCurrentCivilWork300(world:World,pawn:Pawn):boolean {
  return pawn.jobId!==null&&world.jobs.some(job=>job.id===pawn.jobId&&job.reservedBy===pawn.id)
-  ||!!(pawn.haul||pawn.cooking||pawn.animalRescue||pawn.animalHandling||pawn.animalFeed||pawn.animalCare||pawn.hunting||pawn.burial||pawn.cleaning||pawn.brewing||pawn.deepWork||pawn.research||pawn.ward||pawn.feed||pawn.surgery||pawn.tend||pawn.rescue||pawn.firefighting);
+  ||hasPersonalCivilTask(pawn);
 }
 /** The civil Engine alone consumes the richer decision. Historical/clinical
  * callers keep the boolean wrapper and its original pending ownership. */
@@ -159,7 +162,15 @@ function processNeedsResult300(world:World,pawn:Pawn,context:NeedContext,allowPe
   if(preparation==='direct-order'||preparation==='urgent-work')return false;
   if(preparation==='urgent-sleep')return processSleeping(world,pawn,context,canPlan);
 
-  const foodOffer=offerFoodNeedResult300(world,pawn,context,canPlan);
+  const nativeCadence=world.schemaVersion>=MAP_NEED_CADENCE_SCHEMA_467;
+  // A retained assignment or personal driver still owns the pawn. Forced
+  // interruptions are handled above and by the actual work driver.
+  if(nativeCadence&&!pawn.need&&(pawn.jobId!==null||hasPersonalCivilTask(pawn)||pawn.recreation.task))return false;
+  const sleep=pawn.need?.kind==='sleep'?pawn.need:undefined;
+  // LayDown only asks the main tree from its active lying toil. Explicit wake
+  // and medical continuation still run whenever their owning task is visited.
+  const canOfferFood=canPlan&&(!nativeCadence||!sleep||sleep.phase==='sleep'&&!sleep.medical&&mapActorIntervalDue467(pawn.id,world.tick,LAY_DOWN_OVERRIDE_CORE_467));
+  const foodOffer=offerFoodNeedResult300(world,pawn,context,canOfferFood);
   if(foodOffer==='pending')return allowPendingCurrent300&&isSchema300OrLater(Number(world.schemaVersion))&&ownsCurrentCivilWork300(world,pawn)?'pending-current':true;
 
   if (pawn.need?.kind === 'eat') { processEating(world, pawn, context); return true; }
@@ -184,10 +195,11 @@ function processNeedsResult300(world:World,pawn:Pawn,context:NeedContext,allowPe
 }
 
 export function updateNeeds(world: World, pawn: Pawn,body?:import('./body-capacities.ts').BodyAssessment,readFurnitureSight?:FurnitureSight,topology?:import('./room-topology.ts').RoomTopology|(()=>import('./room-topology.ts').RoomTopology),readTemperature?:()=>number): void {
-  pawn.hunger=depletedHumanHunger(pawn,world.foodRules==='legacy');
-  updateRest(world, pawn);
+  const elapsed=mapNeedLocalTicks467(world.schemaVersion,pawn.id,world.tick);
+  if(elapsed)pawn.hunger=depletedHumanHunger(pawn,world.foodRules==='legacy',elapsed);
+  updateRest(world,pawn,elapsed);
   advanceRoomRest(world,pawn);
-  if(!pawn.prisoner)updateRecreation(pawn,body,(colonyExpectation(world,pawn)?.joyToleranceDropPerDay??.18)*100/TICKS_PER_DAY);
+  if(elapsed&&!pawn.prisoner)updateRecreation(pawn,body,(colonyExpectation(world,pawn)?.joyToleranceDropPerDay??.18)*100/TICKS_PER_DAY*elapsed,elapsed);
   if (pawn.needCooldown > 0) pawn.needCooldown--;
   if(isFirstDays343(world.schemaVersion))advanceSoakingWet343(world,pawn);
   const wellbeingTicks=wellbeingLocalTicks(world,pawn);

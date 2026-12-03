@@ -46,7 +46,9 @@ test('an admitted pack enters as new permanent manhunters with Scaria, real iden
  expect(serializeWorld(reload)).toBe(saved);
  for(let i=0;i<5;i++){stepWorld(w);stepWorld(reload);}
  expect(serializeWorld(reload)).toBe(serializeWorld(w));
- expect(()=>deserializeWorld(withHistoricalVersion(JSON.parse(saved),451))).toThrow(/Invalid.*wild/i);
+ // Project later catalogue defaults away before forging the old reader's
+ // version. Keep the 452 pack deadlines themselves to exercise its fence.
+ expect(()=>deserializeWorld(withHistoricalVersion(JSON.parse(asOldSchema(saved,452)),451))).toThrow(/Invalid.*wild/i);
  const legacy=asOldSchema(saved,451);
  expect(serializeWorld(deserializeWorld(legacy))).toBe(asNumberOnly(legacy,451));
 });

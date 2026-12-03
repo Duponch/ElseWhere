@@ -2,7 +2,6 @@ import {expect,test} from 'vitest';
 import {addGroundMaterial,applyCommand,createWorld,deserializeWorld,refreshStock,serializeWorld,stepWorld,validateWorld} from '../src/sim/index.ts';
 import {FOOD_ITEMS,foodAllowed,initialFoodPolicies} from '../src/sim/food-policy.ts';
 import {foodScore} from '../src/sim/food-selection.ts';
-import {expireFood} from '../src/sim/food-expiration.ts';
 import {ROT_DAYS} from '../src/sim/food-preservation.ts';
 import {ITEM_DEFINITIONS} from '../src/sim/items.ts';
 import {moodThoughts} from '../src/sim/mood.ts';
@@ -10,6 +9,7 @@ import {pileMaxHp} from '../src/sim/thing-damage-rules.ts';
 import {tradeCatalogueEntry} from '../src/sim/trade-catalogue.ts';
 import {TICKS_PER_DAY,type World} from '../src/sim/types.ts';
 import {feedingCamp} from './scenarios/feeding.ts';
+import {firstRareFoodTick} from './scenarios/food-rare-expiry.ts';
 
 const PRODUCT='vegetarian-lavish-meal' as const;
 function hungryColony():World {
@@ -38,8 +38,11 @@ test('the vegetarian lavish product has its own food, preservation and local tra
   for(const index of [0,1,2])expect(initialFoodPolicies()[index]!.allowed).toContain(PRODUCT);
   expect(initialFoodPolicies()[3]!.allowed).not.toContain(PRODUCT);
 
-  const w=hungryColony();addGroundMaterial(w,'food',2,{x:3,z:2},PRODUCT);
-  w.tick=4*TICKS_PER_DAY;expireFood(w);
+  const w=hungryColony();w.pawns=[];addGroundMaterial(w,'food',2,{x:3,z:2},PRODUCT);
+  const pile=w.piles.find(p=>p.item===PRODUCT)!;pile.rot={progress:4*TICKS_PER_DAY-1,atTick:w.tick};
+  const due=firstRareFoodTick(pile.id,w.tick+1);
+  while(w.tick<due-1){stepWorld(w);expect(w.piles).toContain(pile);expect(w.spoiled[PRODUCT]??0).toBe(0);}
+  stepWorld(w);
   expect(w.piles.some(p=>p.item===PRODUCT)).toBe(false);
   expect(w.spoiled[PRODUCT]).toBe(2);
 });

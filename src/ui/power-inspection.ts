@@ -129,7 +129,7 @@ export function powerInspection(world: World, structure: Structure, compact=fals
   } else if (structure.kind === 'power-switch') {
     detail = structure.power.switchOn === false ? 'Interrupteur ouvert · liaison interrompue sur cette case' : 'Interrupteur fermé · liaison établie sur cette case';
   } else if (isConduitKind(structure.kind)) {
-    detail = structure.kind==='hidden-conduit'?'Conducteur dissimulé · 100 PV · incombustible · protégé des attaques et des courts-circuits · aucun remboursement à la déconstruction':'Conducteur passif · transmet le courant entre cellules voisines · aucun remboursement à la déconstruction';
+    detail = structure.kind==='waterproof-conduit'?'Conducteur étanche · 80 PV · 10 acier · eau peu profonde ou boue sans pont · transmet le courant · aucun remboursement à la déconstruction':structure.kind==='hidden-conduit'?'Conducteur dissimulé · 100 PV · incombustible · protégé des attaques et des courts-circuits · aucun remboursement à la déconstruction':'Conducteur passif · transmet le courant entre cellules voisines · aucun remboursement à la déconstruction';
   } else {
     const off = structure.power.switchOn === false;
     const state = structure.breakdown ? 'En panne' : off ? 'Arrêt manuel' : structure.kind === 'wood-generator'

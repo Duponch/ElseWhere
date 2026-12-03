@@ -1,16 +1,19 @@
 import {validStartingCandidateDescriptor,STARTING_CANDIDATE_COUNT,STARTING_PARTY_COUNT,type StartingParty,type StartingCandidateDescriptor} from './starting-candidates.ts';
+import {equalStartingNameBank,equalStartingNameContext} from './starting-name-bank.ts';
 import {classicStartCount436,isClassicScenario436,type ClassicScenario436,type ClassicScenarioSelection436} from './classic-start-436.ts';
 /** Current message payload subtype, not a save field or another RPC. Legacy
  * validStartingParty remains exact and rejects this four-key new-path value. */
 export type StartingOriginalRequest256 = (StartingParty|{version:1;seed:number;selected:StartingCandidateDescriptor[];scenario436:ClassicScenario436}) & {roster:StartingCandidateDescriptor[]};
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype&&Reflect.ownKeys(v).every(k=>typeof k==='string'&&Object.getOwnPropertyDescriptor(v,k)?.enumerable===true&&Object.hasOwn(Object.getOwnPropertyDescriptor(v,k)!,'value'));
 function descriptors(v:unknown,count:number):v is StartingCandidateDescriptor[]{if(!Array.isArray(v)||Object.getPrototypeOf(v)!==Array.prototype||v.length!==count||Reflect.ownKeys(v).length!==count+1)return false;for(let i=0;i<count;i++){const d=Object.getOwnPropertyDescriptor(v,String(i));if(!d||!Object.hasOwn(d,'value')||!d.enumerable||!validStartingCandidateDescriptor(d.value))return false;}return new Set(v.map(d=>d.serial)).size===count;}
-const same=(a:StartingCandidateDescriptor,b:StartingCandidateDescriptor)=>a.serial===b.serial&&a.generation===b.generation&&a.nameOverride===b.nameOverride&&a.birthCounter447===b.birthCounter447;
+const same=(a:StartingCandidateDescriptor,b:StartingCandidateDescriptor)=>a.serial===b.serial&&a.generation===b.generation&&a.nameOverride===b.nameOverride&&a.birthCounter447===b.birthCounter447&&equalStartingNameContext(a.nameContext,b.nameContext);
 export function validStartingOriginalRequest256(value:unknown):value is StartingOriginalRequest256 {
  if(!object(value)||!['version','seed','selected','roster'].every(k=>Object.hasOwn(value,k))||value.version!==1||typeof value.seed!=='number'||!Number.isInteger(value.seed)||value.seed<0||value.seed>0xffffffff||!descriptors(value.roster,STARTING_CANDIDATE_COUNT))return false;
  const tagged=Object.hasOwn(value,'scenario436');
  if(Reflect.ownKeys(value).length!==(tagged?5:4)||tagged&&!isClassicScenario436(value.scenario436)||!descriptors(value.selected,isClassicScenario436(value.scenario436)?classicStartCount436(value.scenario436):STARTING_PARTY_COUNT))return false;
  const roster=value.roster,captured=roster.filter(d=>d.birthCounter447!==undefined);
+ const named=roster.filter(d=>d.nameContext!==undefined);
+ if(named.length&&(named.length!==roster.length||!named.every(d=>equalStartingNameBank(d.nameContext!.bank,named[0]!.nameContext!.bank))))return false;
  if(captured.length&&(captured.length!==roster.length||new Set(captured.map(d=>d.birthCounter447)).size!==roster.length))return false;
  return value.selected.every((d,i)=>same(d,roster[i]!));
 }

@@ -174,6 +174,13 @@ test('workshop rotations reject clipped sides and legacy shapes; mixed refunds p
     for(let z=14;z<=18;z++)for(let x=14;x<=18;x++)expect(footprintContains(s,{x,z})).toBe(expected.some(c=>c[0]===x&&c[1]===z));
     expect(canDesignate(w,{...s,x:orientation%2===0?0:16,z:orientation%2===1?0:16}).ok).toBe(false);
   }
+  const unchanged=serializeWorld(w);
+  for(const heading of [-1,4,1.5]){
+    const invalid={type:'designate',kind:'bed',material:'wood',x:16,z:16,orientation:heading as 0|1|2|3} as const;
+    expect(canDesignate(w,invalid)).toMatchObject({ok:false,reason:'Orientation invalide.'});
+    expect(applyCommand(w,invalid)).toEqual(canDesignate(w,invalid));
+    expect(serializeWorld(w)).toBe(unchanged);
+  }
   const b={id:w.nextId++,kind:'stonecutter',material:'wood',bills:[] as import('../src/sim/cooking-types').CookingBill[],x:17,z:16,orientation:0,footprint:'standard'} as const;w.structures.push(b);
   for(let z=0;z<w.height;z++)for(let x=0;x<w.width;x++)if(x!==17||z!==16)w.piles.push({id:w.nextId++,kind:'food',item:'legacy-portion',quantity:75,owner:{type:'ground',x,z}});
   refreshStock(w);expect(validateWorld(w)).toEqual([]);

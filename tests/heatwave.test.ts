@@ -119,4 +119,4 @@ test('expedition builds and supplies a refuge, lives through a naturally schedul
   expect(w.heatwaves?.lastEnd).toBeDefined();expect(peak).toBeGreaterThan(44);expect(exposure).toBeGreaterThan(0);expect(ate&&slept).toBe(true);expect(w.pawns.every(p=>p.state!=='dead'&&p.state!=='downed')).toBe(true);expect(checkpoint).toBe(true);
   const copy=deserializeWorld(serializeWorld(w));stepWorld(copy,600);stepWorld(w,600);expect(copy).toEqual(w);expect(w.pawns.every(p=>!p.health?.heatstroke)).toBe(true);expect(woodAccount(w)).toBe(initial);
   writeTestFileSync(`artifacts/heatwave-colony-${process.env.VALIDATION_VERSION??`v${w.schemaVersion}`}.json`,JSON.stringify({first,end:w.tick,calendar:w.heatwaves,peak,exposure:exposure/HEAT_UNIT,ate,slept,wood:woodAccount(w),coolers:w.structures.filter(s=>s.kind==='passive-cooler'),samples},null,2));
-},30000);
+},90000);

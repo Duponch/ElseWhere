@@ -2,7 +2,8 @@ import {getToxicFallout294,toxicFalloutCellsPerCore294,type ToxicFalloutActive29
 import {isRoofed} from './roof-rules.ts';
 import {isPlant} from './plants.ts';
 import {damageResource} from './thing-damage.ts';
-import {isPerishable,rotAge,type RotState} from './food-preservation.ts';
+import {isPerishable,rotAge,ticksUntilRot,type RotState} from './food-preservation.ts';
+import {expireExplicitFood469} from './food-expiration.ts';
 import {CORPSE_DESSICATION_TICKS} from './corpses.ts';
 import {animalCarrier} from './animal-rest-state.ts';
 import type {MaterialPile,Pawn,Resource,World} from './types.ts';
@@ -57,6 +58,7 @@ export function advanceToxicFalloutEnvironment294(world:World):FalloutEnvironmen
   for(const pawn of world.pawns)if(pawn.state==='dead'&&pawn.body?.rot&&pawn.body.pileId===undefined&&pawn.body.lostAt===undefined){const cell=pawn.motion&&pawn.motion.end>world.tick?pawn.motion.from:pawn;addBody(cell.z*world.width+cell.x,{kind:'human',actor:pawn});}
   for(const animal of world.wildlife?.animals??[])if(animal.state==='dead'&&animal.corpseRot&&!animalCarrier(world,animal.id)){const cell=animal.motion&&animal.motion.end>world.tick?animal.motion.from:animal;addBody(cell.z*world.width+cell.x,{kind:'animal',actor:animal});}
   const work:FalloutEnvironmentWork294={coreTicks:to-from+1,cells:0,plantTrials:0,plantsKilled:0,itemsAged:0};
+  let expiredFood:Set<MaterialPile>|undefined;
   for(let core=from;core<=to;core++)for(let n=0;n<visits;n++){
     const cell=(order.offset+active.cursor*order.stride)%area;active.cursor=(active.cursor+1)%area;work.cells++;
     if(isRoofed(world,cell))continue;
@@ -70,6 +72,7 @@ export function advanceToxicFalloutEnvironment294(world:World):FalloutEnvironmen
       // corpse at stage2 remains physical but receives no additional age.
       if(pile.kind==='corpse'&&rotAge(pile,world.tick)>=CORPSE_DESSICATION_TICKS)continue;
       addFalloutRotAge294(pile.rot!,world.tick,pile.kind==='corpse');work.itemsAged++;
+      if(world.schemaVersion>=469&&pile.kind!=='corpse'&&isPerishable(pile.item)&&ticksUntilRot(pile,world.tick)<=0)(expiredFood??=new Set()).add(pile);
     }
     for(const body of bodies.get(cell)??[]){
       const rot=body.kind==='human'?body.actor.body!.rot!:body.actor.corpseRot!;
@@ -77,5 +80,6 @@ export function advanceToxicFalloutEnvironment294(world:World):FalloutEnvironmen
       addFalloutRotAge294(rot,world.tick,true);work.itemsAged++;
     }
   }
+  if(expiredFood)expireExplicitFood469(world,expiredFood);
   return work;
 }

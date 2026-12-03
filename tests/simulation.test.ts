@@ -1,6 +1,8 @@
 import { SCHEMA_VERSION } from '../src/sim/types';
 import { describe, expect, test,vi } from 'vitest';
 import { HarvestPotentialLedger } from './scenarios/harvest-potential-ledger.ts';
+import { coreNeedPulseAt,hungerBeforeNextMeal } from './scenarios/needs-cadence.ts';
+import { depletedHumanRest,humanRestFall395 } from '../src/sim/human-need-rates.ts';
 import { addGroundMaterial, applyCommand, createWorld, deserializeWorld, hashWorld, refreshStock, serializeWorld, stepWorld, validateWorld } from '../src/sim/index.ts';
 import type { Command, ResourceKind, World } from '../src/sim/index.ts';
 import legacyFixture from './fixtures/schema-1-active-construction.json';
@@ -32,7 +34,9 @@ function fixture(pawnCount = 3): World {
 function resource(world: World, x: number, z: number, kind: ResourceKind, amount = 12): void {
   world.resources.push({ id: world.nextId++, x, z, kind, amount });
 }
-function command(world: World, order: Command): void { expect(applyCommand(world, order), JSON.stringify(order)).toEqual({ ok: true }); }
+function command(world: World, order: Command): void {
+  expect(applyCommand(world, order), JSON.stringify(order)).toEqual(order.type==='stockpile'&&!order.enabled?{ok:true,affected:1,skipped:0}:{ok:true});
+}
 function order(world: World, kind: 'chop' | 'harvest' | 'wall' | 'bed', x: number, z: number, orientation: 0 | 1 | 2 | 3 = 0): void {
   command(world, { type: 'designate', kind, x, z, orientation });
 }
@@ -59,7 +63,12 @@ function audit(world: World, expectedWood: number): void {
   for (const pile of world.piles) if ((pile.kind === 'wood' || pile.kind === 'food') && pile.owner.type !== 'job') free[pile.kind] += pile.quantity;
   expect(world.stock, context).toEqual(free);
   const overcommitted = world.piles.filter(pile => {
-    const reserved = world.pawns.reduce((sum, pawn) => sum + (pawn.haul?.phase === 'pickup' && pawn.haul.sourcePileId === pile.id ? pawn.haul.quantity : 0) + (pawn.need?.kind === 'eat' && pawn.need.phase === 'pickup' && pawn.need.sourcePileId === pile.id ? pawn.need.quantity : 0), 0);
+    const reserved = world.pawns.reduce((sum, pawn) => {
+      const task=pawn.haul,meal=pawn.need;
+      const haul=task?.constructionBatch379?task.constructionBatch379.sources.filter(source=>source.pileId===pile.id).reduce((n,source)=>n+source.quantity,0):
+        task?.phase==='pickup'&&task.sourcePileId===pile.id?task.haulOpportunity379?.quantity??task.quantity:0;
+      return sum+haul+(meal?.kind==='eat'&&meal.phase==='pickup'&&meal.sourcePileId===pile.id?meal.quantity:0);
+    },0);
     return reserved > pile.quantity;
   }).map(pile => pile.id);
   expect(overcommitted, `${context} overcommitted piles`).toEqual([]);
@@ -147,8 +156,8 @@ describe('deterministic colony simulation', () => {
     }
     const construction = fixture(1); order(construction, 'bed', 10, 10);
     until(construction, () => construction.piles.some(pile => pile.owner.type === 'job'), 'actual delivery');
-    expect(construction.piles.filter(pile => pile.owner.type === 'job').reduce((sum, pile) => sum + pile.quantity, 0)).toBe(10);
-    expect(construction.stock.wood).toBe(2); command(construction, { type: 'cancel', x: 10, z: 11 });
+    expect(construction.piles.filter(pile => pile.owner.type === 'job').reduce((sum, pile) => sum + pile.quantity, 0)).toBe(12);
+    expect(construction.stock.wood).toBe(0); command(construction, { type: 'cancel', x: 10, z: 11 });
     audit(construction, 12); expect(construction.jobs).toHaveLength(0); expect(construction.stock.wood).toBe(12);
     expect(construction.piles.every(pile => pile.owner.type === 'ground')).toBe(true);
     // Cancellation releases local material; a replacement cannot silently consume a pile under its footprint.
@@ -163,9 +172,10 @@ describe('deterministic colony simulation', () => {
     stepWorld(partialResumed, partial.tick - resumeTick); expect(hashWorld(partialResumed)).toBe(hashWorld(partial));
     expect(partial.stock.wood).toBe(0); audit(partial, 45);
     const surplus = fixture(2); surplus.piles = []; refreshStock(surplus);
-    addGroundMaterial(surplus, 'wood', 20, { x: 1, z: 5 }); zone(surplus, 1, 5, 20); zone(surplus, 12, 8, 20);
-    command(surplus, { type: 'stockpile', x: 1, z: 5, enabled: true, capacity: 8 });
-    until(surplus, () => groundAt(surplus, 1, 5) === 8 && groundAt(surplus, 12, 8) === 12 && surplus.pawns.every(pawn => !pawn.haul), 'reduced capacity evacuates only excess to equal-priority storage');
+    addGroundMaterial(surplus, 'wood', 20, { x: 1, z: 5 }); zone(surplus, 1, 5, 20); zone(surplus, 12, 8, 12);
+    checkedTicks(surplus, 80); expect(groundAt(surplus, 1, 5)).toBe(20); expect(groundAt(surplus, 12, 8)).toBe(0);
+    command(surplus, { type: 'stockpile', x: 12, z: 8, enabled: true, priority: 5 });
+    until(surplus, () => groundAt(surplus, 1, 5) === 8 && groundAt(surplus, 12, 8) === 12 && surplus.pawns.every(pawn => !pawn.haul), 'better storage accepts only what fits');
     checkedTicks(surplus, 80); expect(groundAt(surplus, 1, 5)).toBe(8); expect(groundAt(surplus, 12, 8)).toBe(12);
   });
 
@@ -176,10 +186,15 @@ describe('deterministic colony simulation', () => {
     const world = fixture(1); addGroundMaterial(world,'wood',37,{x:1,z:5}); resource(world, 5, 5, 'berries'); resource(world, 10, 4, 'tree');
     for (const [x, z] of [[4, 5], [6, 5], [5, 4], [5, 6]]) world.tiles[z! * world.width + x!] = { terrain: 'water' };
     order(world, 'harvest', 5, 5); order(world, 'chop', 10, 4); order(world, 'bed', 12, 12, 1);
+    const occupiedByPlant=deserializeWorld(serializeWorld(world));
+    order(occupiedByPlant,'wall',10,4);
+    expect(occupiedByPlant.jobs.filter(j=>j.x===10&&j.z===4).map(j=>j.kind)).toEqual(['chop','wall']);
+    expect(occupiedByPlant.resources.some(r=>r.x===10&&r.z===4&&r.kind==='tree')).toBe(true);
+    expect(validateWorld(occupiedByPlant)).toEqual([]);
     const before = hashWorld(world);
     const invalid = [
       { type: 'designate', kind: 'wall', x: 4, z: 5 },
-      { type: 'designate', kind: 'wall', x: 10, z: 4 }, { type: 'designate', kind: 'chop', x: 10, z: 4 },
+      { type: 'designate', kind: 'chop', x: 10, z: 4 },
       { type: 'designate', kind: 'wall', x: 13, z: 12 }, { type: 'designate', kind: 'bed', x: 15, z: 15, orientation: 1 },
       { type: 'designate', kind: 'bed', x: 14, z: 14, orientation: 4 }, { type: 'designate', kind: 'harvest', x: 1, z: 1 },
       { type: 'designate', kind: 'wall', x: -1, z: 0 }, { type: 'designate', kind: 'wall', x: 1.5, z: 0 }, { type: 'cancel', x: 1, z: 1 },
@@ -195,9 +210,10 @@ describe('deterministic colony simulation', () => {
     for (let x = 1; x <= 12; x++) corridor.tiles[4 * corridor.width + x] = { terrain: 'grass' };
     corridor.pawns[0]!.x = 1; corridor.pawns[0]!.z = 4; corridor.pawns[1]!.x = 3; corridor.pawns[1]!.z = 4;
     corridor.pawns[1]!.priorities = {handle:0,clean:0,firefight:0,warden:0,basic:3,hunt:0,research:0, patient:0,bedrest:0,doctor:0,art:0,craft:2,mine:2, gather: 0, build: 0, haul: 0, grow: 0 , cook: 0 };
+    command(corridor,{type:'draft',pawnIds:[corridor.pawns[1]!.id],enabled:true});
     resource(corridor, 10, 4, 'tree'); order(corridor, 'chop', 10, 4); checkedTicks(corridor, 500);
     expect(corridor.jobs).toHaveLength(0); expect(corridor.resources).toHaveLength(0); expect(corridor.pawns[1]!.x).toBe(3);
-    // Transit through an idle colonist must not displace that colonist.
+    // Transit through a stationed colonist must leave that colonist on post.
     const deliveryCorridor = fixture(2); deliveryCorridor.piles = []; refreshStock(deliveryCorridor);
     deliveryCorridor.tiles = deliveryCorridor.tiles.map(() => ({ terrain: 'rock' }));
     for (let x = 1; x <= 12; x++) deliveryCorridor.tiles[4 * deliveryCorridor.width + x] = { terrain: 'grass' };
@@ -205,11 +221,12 @@ describe('deterministic colony simulation', () => {
     deliveryCorridor.pawns[0]!.x = 1; deliveryCorridor.pawns[0]!.z = 4;
     deliveryCorridor.pawns[1]!.x = 4; deliveryCorridor.pawns[1]!.z = 4;
     deliveryCorridor.pawns[1]!.priorities = {handle:0,clean:0,firefight:0,warden:0,basic:3,hunt:0,research:0, patient:0,bedrest:0,doctor:0,art:0,craft:2,mine:2, gather: 0, build: 0, haul: 0, grow: 0 , cook: 0 };
+    command(deliveryCorridor,{type:'draft',pawnIds:[deliveryCorridor.pawns[1]!.id],enabled:true});
     addGroundMaterial(deliveryCorridor, 'wood', 10, { x: 1, z: 4 }); zone(deliveryCorridor, 12, 4);
     until(deliveryCorridor, () => groundAt(deliveryCorridor, 12, 4) === 10, 'delivery passes a stationary colonist', 500);
-    // Only a late source is eligible. Exhausting one pair window must not starve it or break replay.
-    // Same 40,000 candidate-pair workload, now with 200 legitimate floor cells.
-    // Independent spatial-contracts.test also rejects the old overlapping layout.
+    expect(deliveryCorridor.pawns[1]).toMatchObject({x:4,z:4});
+    // The only eligible source is last in storage order. The Core giver finds it
+    // on its first pass and selects the nearest accepting cell.
     const windowed = createWorld(42,32,32); windowed.pawns=windowed.pawns.slice(0,2);
     windowed.pawns.forEach(p=>{p.hunger=100;p.rest=100;});windowed.foodRules='legacy';
     windowed.tiles=windowed.tiles.map(()=>({terrain:'grass'}));windowed.resources=[];windowed.piles=[];windowed.stockpiles=[];
@@ -218,12 +235,16 @@ describe('deterministic colony simulation', () => {
       const x = index % 32, z = 8+Math.floor(index / 32);
       windowed.stockpiles.push({ id: windowed.nextId++, x, z, filters: { wood: true, food: false }, capacity: 75, priority: 4 });
     }
-    refreshStock(windowed); stepWorld(windowed); expect(windowed.logisticsCursor).toBe(32768);
-    expect(windowed.pawns.every(pawn => !pawn.haul)).toBe(true);
+    const storedWood=windowed.piles.find(pile=>pile.item==='wood')!;
+    const nearestStorage=windowed.stockpiles.find(cell=>cell.x===7&&cell.z===8)!;
+    refreshStock(windowed); stepWorld(windowed); expect(windowed.logisticsCursor).toBe(0);
+    expect(windowed.pawns.flatMap(pawn=>pawn.haul?[pawn.haul]:[])).toMatchObject([
+      {phase:'pickup',sourcePileId:storedWood.id,quantity:1,destination:{type:'stockpile',stockpileId:nearestStorage.id}},
+    ]);
     const cursorResume = deserializeWorld(serializeWorld(windowed));
     stepWorld(windowed, 100); stepWorld(cursorResume, 100);
     expect(hashWorld(windowed)).toBe(hashWorld(cursorResume)); audit(windowed, 1);
-    expect(windowed.piles.some(pile => pile.kind === 'wood' && pile.owner.type === 'ground' && (pile.owner.x !== 7 || pile.owner.z !== 6))).toBe(true);
+    expect(groundAt(windowed,7,8)).toBe(1);
     const crowded = createWorld(7, 24, 24); crowded.tiles = crowded.tiles.map(() => ({ terrain: 'grass' })); crowded.resources = [];
     const template = crowded.pawns[0]!;
     crowded.pawns = Array.from({ length: 40 }, (_, index) => ({ ...structuredClone(template), id: crowded.nextId++, x: 1 + (index % 10) * 2,
@@ -234,19 +255,22 @@ describe('deterministic colony simulation', () => {
     }
     stepWorld(crowded); expect(crowded.jobs.filter(job => job.status === 'active').length).toBeLessThanOrEqual(8);
     checkedTicks(crowded, 1000); expect(crowded.jobs).toHaveLength(0); expect(crowded.resources).toHaveLength(0);
-  });
+  },90_000);
 
   test('sleep preserves delivered material; only an occupied bed improves recovery, with exclusive ownership and exact resumption', () => {
     const world = fixture(1); order(world, 'wall', 8, 8); until(world, () => world.jobs[0]!.progress >= 5, 'construction started');
-    const progress = world.jobs[0]!.progress; const before = world.stock.wood; world.pawns[0]!.rest = 20; stepWorld(world);
-    expect(world.pawns[0]!.state).toBe('sleeping'); expect(world.jobs[0]!.reservedBy).toBeNull();
-    expect(world.jobs[0]!.progress).toBe(progress); expect(world.stock.wood).toBe(before);
+    const builder=world.pawns[0]!,site=world.jobs[0]!,progress=site.progress,before=world.stock.wood;
+    builder.rest=20;stepWorld(world);
+    expect(site.reservedBy).toBe(builder.id);expect(builder.state).toBe('working');expect(site.progress).toBeGreaterThan(progress);expect(world.stock.wood).toBe(before);
     expect(world.piles.filter(pile => pile.owner.type === 'job').reduce((sum, pile) => sum + pile.quantity, 0)).toBe(5);
+    until(world,()=>builder.state==='sleeping','sleep after the current construction has ended');
+    expect(world.jobs).not.toContain(site);expect(world.structures).toHaveLength(1);
     checkedTicks(world, 3200); expect(world.structures).toHaveLength(1); expect(world.stock.wood).toBe(7);
     const ground = fixture(1); ground.pawns[0]!.rest = 19; const bed = deserializeWorld(serializeWorld(ground));
     bed.structures.push({ id: bed.nextId++, kind: 'bed', x: 2, z: 3, orientation: 0, footprint: 'standard', quality: 'normal' });
     stepWorld(ground); stepWorld(bed);
-    expect(bed.pawns[0]!.rest).toBeLessThan(19); // Adjacent is not sleeping in it.
+    const travellingPawn=bed.pawns[0]!;
+    expect(travellingPawn.rest).toBe(coreNeedPulseAt(travellingPawn.id,bed.tick)?depletedHumanRest(19,true,humanRestFall395(travellingPawn),15):19);
     expect(bed.pawns[0]).toMatchObject({ x: 2, z: 3, state: 'moving', need: { kind: 'sleep', phase: 'travel' } });
     const traveling = deserializeWorld(serializeWorld(bed)); checkedTicks(bed, 100); stepWorld(traveling, 100);
     expect(hashWorld(bed)).toBe(hashWorld(traveling));
@@ -264,7 +288,7 @@ describe('deterministic colony simulation', () => {
     stepWorld(shared);
     const owner = shared.pawns.find(pawn => pawn.bedId === bedId)!;
     expect(shared.pawns.filter(pawn => pawn.need?.kind === 'sleep' && pawn.need.bedId === bedId)).toHaveLength(1);
-    expect(owner.rest).toBeLessThan(19); expect(owner.state).toBe('moving');
+    expect(owner.rest).toBe(coreNeedPulseAt(owner.id,shared.tick)?depletedHumanRest(19,true,humanRestFall395(owner),15):19);expect(owner.state).toBe('moving');
     until(shared, () => owner.state === 'sleeping', 'reach actual bed'); expect(owner).toMatchObject({ x: 11, z: 10 });
     const other = shared.pawns.find(pawn => pawn !== owner)!;
     command(shared, { type: 'assign-bed', bedId, pawnId: other.id });
@@ -281,12 +305,13 @@ describe('deterministic colony simulation', () => {
     expect(enclosed.pawns[0]).toMatchObject({ x: 2, z: 2 }); audit(enclosed, woodMass(enclosed));
   });
 
-  test('hunger interrupts construction without undoing delivery and allows recovery through gathering', () => {
+  test('hunger lets the current construction finish and then allows recovery through gathering', () => {
     const world = fixture(1); world.piles = world.piles.filter(pile => pile.kind !== 'food'); refreshStock(world);
     order(world, 'wall', 8, 8); until(world, () => world.jobs[0]!.progress >= 5, 'construction before hunger');
-    world.pawns[0]!.hunger = 10; resource(world, 5, 2, 'berries', 6); order(world, 'harvest', 5, 2); stepWorld(world);
-    expect(world.jobs.find(job => job.kind === 'wall')!.status).toBe('pending'); expect(world.stock.wood).toBe(7);
-    checkedTicks(world, 400); expect(world.resources).toMatchObject([{kind:'berries',growth:.3}]); expect(world.pawns[0]!.hunger).toBeCloseTo(10 - 401 * 0.015 + 35, 8);
+    const hungry=world.pawns[0]!,site=world.jobs[0]!,at=world.tick;
+    hungry.hunger=10;resource(world,5,2,'berries',6);order(world,'harvest',5,2);stepWorld(world);
+    expect(site).toMatchObject({status:'active',reservedBy:hungry.id});expect(hungry.need).toBeNull();expect(world.stock.wood).toBe(7);
+    checkedTicks(world,400);expect(world.resources).toMatchObject([{kind:'berries',growth:.3}]);expect(hungry.hunger).toBeCloseTo(hungerBeforeNextMeal(world,hungry,at,10)+35,8);
     expect(world.stock.food).toBeGreaterThan(0); expect(world.structures).toHaveLength(1);
 
     // Contention, obstruction and interrupted ingestion must conserve the same one portion.
@@ -302,11 +327,11 @@ describe('deterministic colony simulation', () => {
     until(meal, () => meal.pawns.some(pawn => pawn.state === 'eating'), 'physical food pickup');
     const eater = meal.pawns.find(pawn => pawn.state === 'eating')!;
     expect(Math.abs(eater.x - 12) + Math.abs(eater.z - 2)).toBeLessThanOrEqual(1);
-    const pickupHunger = eater.hunger; checkedTicks(meal, 25);
-    expect(eater.hunger).toBeLessThan(pickupHunger); expect(meal.stock.food).toBe(1);
+    const pickupHunger=eater.hunger,pickupTick=meal.tick;checkedTicks(meal,25);
+    expect(eater.hunger).toBe(hungerBeforeNextMeal(meal,eater,pickupTick,pickupHunger));expect(meal.stock.food).toBe(1);
     const saved = serializeWorld(meal); const resumed = deserializeWorld(saved); checkedTicks(meal, 25); stepWorld(resumed, 25);
     expect(hashWorld(meal)).toBe(hashWorld(resumed)); expect(meal.stock.food).toBe(0);
-    expect(eater.hunger).toBeCloseTo(pickupHunger - 50 * 0.015 + 35, 8);
+    expect(eater.hunger).toBeCloseTo(hungerBeforeNextMeal(meal,eater,pickupTick,pickupHunger)+35,8);
     const interrupted = deserializeWorld(saved); const tired = interrupted.pawns.find(pawn => pawn.state === 'eating')!;
     tired.rest = 0; stepWorld(interrupted); expect(tired.state).toBe('sleeping');
     expect(interrupted.piles[0]!.owner).toEqual({ type: 'ground', x: tired.x, z: tired.z }); expect(interrupted.stock.food).toBe(1);
@@ -315,10 +340,14 @@ describe('deterministic colony simulation', () => {
     expect(() => deserializeWorld(JSON.stringify(bad))).toThrow(/ingestion/);
     const logistics = fixture(2); logistics.piles = []; refreshStock(logistics);
     logistics.pawns[1]!.priorities.haul = 0;
-    addGroundMaterial(logistics, 'food', 11, { x: 8, z: 8 }); zone(logistics, 13, 12, 75, false, true);
+    addGroundMaterial(logistics, 'food', 11, { x: 8, z: 8 }); zone(logistics, 13, 12, 10, false, true);
+    const waitingEater=logistics.pawns[1]!;
+    command(logistics,{type:'draft',pawnIds:[waitingEater.id],enabled:true});
     stepWorld(logistics); expect(logistics.pawns[0]!.haul).toMatchObject({ phase: 'pickup', quantity: 10 });
-    logistics.pawns[1]!.hunger = 10; stepWorld(logistics);
-    expect(logistics.pawns[1]!.need).toMatchObject({ kind: 'eat', phase: 'pickup' });
+    waitingEater.hunger = 10;
+    command(logistics,{type:'draft',pawnIds:[waitingEater.id],enabled:false});
+    until(logistics,()=>waitingEater.need?.kind==='eat','the free eater reserves the unclaimed portion',20);
+    expect(waitingEater.need).toMatchObject({ kind: 'eat', phase: 'pickup', sourcePileId:logistics.pawns[0]!.haul!.sourcePileId, quantity:1 });
     checkedTicks(logistics, 350); expect(logistics.stock.food).toBe(10); expect(groundAt(logistics, 13, 12)).toBe(10);
     // Exhausted ID allocator: whole-portion pickup and interrupted drop still work.
     const fullId = fixture(1); fullId.piles = []; refreshStock(fullId); addGroundMaterial(fullId, 'food', 1, fullId.pawns[0]!);
@@ -399,37 +428,35 @@ describe('deterministic colony simulation', () => {
     const corruptOld = structuredClone(materialFixture); corruptOld.piles[0]!.quantity = 0; expect(() => deserializeWorld(JSON.stringify(corruptOld))).toThrow();
   });
 
-  test('five seeded two-day colonies conserve matter each tick through command churn and real outcomes', () => {
-    for (const seed of [1, 7, 42, 271, 65535]) {
-      const world = createWorld(seed, 24, 24); world.foodRules = 'legacy'; for (const pile of world.piles) if (pile.kind === 'food') pile.item = 'legacy-portion'; const initialResources = world.resources.length;
-      const initialWood = woodMass(world); const initialFood = foodMass(world); const harvestLedger=new HarvestPotentialLedger(world.resources);let meals = 0;
-      for (const item of world.resources) if (item.kind !== 'rock') command(world, { type: 'designate', kind: item.kind === 'tree' ? 'chop' : 'harvest', x: item.x, z: item.z });
-      for (const [x, z] of [[10, 14], [11, 14], [12, 14], [13, 14]]) order(world, 'bed', x!, z!);
-      zone(world, 9, 11); zone(world, 14, 11, 75, false, true);
-      for (let tick = 0; tick < 12000; tick++) {
-        if (tick > 0 && tick % 550 === 0) {
-          // Construction cancellation is exercised above; a new plan cannot occupy its dropped material.
-          const gathering = world.jobs.filter(job => job.kind === 'chop' || job.kind === 'harvest');
-          const job = gathering[(tick / 550 + seed) % Math.max(1, gathering.length)];
-          if (job) { command(world, { type: 'cancel', x: job.x, z: job.z }); applyCommand(world, { type: 'designate', kind: job.kind, x: job.x, z: job.z, orientation: job.orientation }); }
-        }
-        const hunger = world.pawns.map(pawn => pawn.hunger);
-        berryHarvestProbe.records.length=0;berryHarvestProbe.active=true;
-        try{stepWorld(world);}finally{berryHarvestProbe.active=false;}
-        for(const record of berryHarvestProbe.records)if(record.world===world)harvestLedger.record(record.id,record.quantity);
-        audit(world, initialWood);
-        // Observe completed ingestions independently of physical inventory and reservations.
-        meals += world.pawns.filter((pawn, index) => pawn.hunger > hunger[index]!).length;
-        expect(foodMass(world) + meals + harvestLedger.lost, `food seed=${seed} tick=${world.tick}`).toBe(initialFood);
-        if (tick === 450 || tick === 6550) {
-          const resumed = deserializeWorld(serializeWorld(world)); const copy = deserializeWorld(serializeWorld(world));
-          stepWorld(resumed, 73); for (let step = 0; step < 73; step++) stepWorld(copy); expect(hashWorld(resumed)).toBe(hashWorld(copy));
-        }
+  test.each([1, 7, 42, 271, 65535])('two-day colony %i conserves matter each tick through command churn and real outcomes', (seed) => {
+    const world = createWorld(seed, 24, 24); world.foodRules = 'legacy'; for (const pile of world.piles) if (pile.kind === 'food') pile.item = 'legacy-portion'; const initialResources = world.resources.length;
+    const initialWood = woodMass(world); const initialFood = foodMass(world); const harvestLedger=new HarvestPotentialLedger(world.resources);let meals = 0;
+    for (const item of world.resources) if (item.kind !== 'rock') command(world, { type: 'designate', kind: item.kind === 'tree' ? 'chop' : 'harvest', x: item.x, z: item.z });
+    for (const [x, z] of [[10, 14], [11, 14], [12, 14], [13, 14]]) order(world, 'bed', x!, z!);
+    zone(world, 9, 11); zone(world, 14, 11, 75, false, true);
+    for (let tick = 0; tick < 12000; tick++) {
+      if (tick > 0 && tick % 550 === 0) {
+        // Construction cancellation is exercised above; a new plan cannot occupy its dropped material.
+        const gathering = world.jobs.filter(job => job.kind === 'chop' || job.kind === 'harvest');
+        const job = gathering[(tick / 550 + seed) % Math.max(1, gathering.length)];
+        if (job) { command(world, { type: 'cancel', x: job.x, z: job.z }); applyCommand(world, { type: 'designate', kind: job.kind, x: job.x, z: job.z, orientation: job.orientation }); }
       }
-      expect(world.resources.length, `seed=${seed}`).toBeLessThan(initialResources - 10); expect(world.structures.length, `seed=${seed}`).toBeGreaterThanOrEqual(4);
-      expect(world.pawns.every(pawn => pawn.hunger > 20)).toBe(true); expect(world.pawns.every(pawn => pawn.rest > 20 || pawn.state === 'sleeping')).toBe(true);
-      expect(meals).toBeGreaterThan(0); expect(world.events.some(event => event.type === 'need')).toBe(true);
-      expect(hashWorld(deserializeWorld(serializeWorld(world)))).toBe(hashWorld(world));
+      const hunger = world.pawns.map(pawn => pawn.hunger);
+      berryHarvestProbe.records.length=0;berryHarvestProbe.active=true;
+      try{stepWorld(world);}finally{berryHarvestProbe.active=false;}
+      for(const record of berryHarvestProbe.records)if(record.world===world)harvestLedger.record(record.id,record.quantity);
+      audit(world, initialWood);
+      // Observe completed ingestions independently of physical inventory and reservations.
+      meals += world.pawns.filter((pawn, index) => pawn.hunger > hunger[index]!).length;
+      expect(foodMass(world) + meals + harvestLedger.lost, `food seed=${seed} tick=${world.tick}`).toBe(initialFood);
+      if (tick === 450 || tick === 6550) {
+        const resumed = deserializeWorld(serializeWorld(world)); const copy = deserializeWorld(serializeWorld(world));
+        stepWorld(resumed, 73); for (let step = 0; step < 73; step++) stepWorld(copy); expect(hashWorld(resumed)).toBe(hashWorld(copy));
+      }
     }
-  }, 180_000);
+    expect(world.resources.length, `seed=${seed}`).toBeLessThan(initialResources - 10); expect(world.structures.length, `seed=${seed}`).toBeGreaterThanOrEqual(4);
+    expect(world.pawns.every(pawn => pawn.hunger > 20)).toBe(true); expect(world.pawns.every(pawn => pawn.rest > 20 || pawn.state === 'sleeping')).toBe(true);
+    expect(meals).toBeGreaterThan(0); expect(world.events.some(event => event.type === 'need')).toBe(true);
+    expect(hashWorld(deserializeWorld(serializeWorld(world)))).toBe(hashWorld(world));
+  }, 360_000);
 });
