@@ -116,6 +116,7 @@ import {validCaravanCommand261,applyCaravanCommand261} from './caravan-commands-
 import {isSchema256Or257} from './schema-compatibility-257.ts';
 import {isCaveHiveKind256} from './cave-hive-state-256.ts';
 import {advanceActualHiveComponents256} from './cave-hive-tick-256.ts';
+import {advanceInfestation461} from './infestation-461.ts';
 import {captureAnimalCombatThreats256} from './cave-hive-lord-256.ts';
 import {applyMaterialPermission256} from './material-permission-256.ts';
 import {applyAreaMaterialPermission256} from './area-material-permission-256.ts';
@@ -2068,13 +2069,16 @@ function advanceCoreMap297(world:World,boundary=false):CoreStepResult297 {
  if(boundary){invalidateHumanMoveSpeed297(world);state.physics.invalidate('macro');state.idle?.invalidate();state.frame?.invalidate();}
  const moved=state.movement.advance();if(moved.changedCells||moved.topologyChanged)state.physics.invalidate('movement');
  const result=state.physics.advance(effectiveCore297(world));
+  const infestation=world.infestation461?.tunnels.length?advanceInfestation461(world):undefined;
+  const infestationChanged=!!(infestation?.tunnelsChanged||infestation?.structuresChanged||infestation?.actorsChanged||infestation?.plantsChanged);
+  if(infestationChanged){state.physics.invalidate('impact');state.movement.invalidate();state.frame?.invalidate();}
  if(result.requiresFull||moved.topologyChanged)state.frame?.invalidate();
  const frameStep301=state.frame?.advance(result.core);
  if(frameStep301?.requiresFull){state.physics.invalidate('impact');state.movement.invalidate();state.frame?.invalidate();}
  const expired=expirePhysicalActorTimers297(world);
  const idleStep300=state.idle?.advance(effectiveCore297(world));
  const contacts=state.contacts,core=result.core;
- if(result.observerEffects297.threatsChanged||frameStep301?.requiresFull)contacts?.invalidateActive(core,'impact');
+  if(result.observerEffects297.threatsChanged||frameStep301?.requiresFull||infestation?.actorsChanged)contacts?.invalidateActive(core,'impact');
  const physicalActorChanges298=[...moved.actorsChanged,...result.actorsChanged,...expired,...(idleStep300?.actorsChanged??[]),...(frameStep301?.actorsChanged??[])];
  contacts?.notifyActorsChanged(core,physicalActorChanges298);
  const contactStep=contacts?.advance(core);
@@ -2084,7 +2088,7 @@ function advanceCoreMap297(world:World,boundary=false):CoreStepResult297 {
  if(reactorStep?.completed)event(world,'command',reactorStep.completed===1?'Un réacteur stellaire a terminé son démarrage.':`${reactorStep.completed} réacteurs stellaires ont terminé leur démarrage.`);
  if(result.requiresFull||frameStep301?.requiresFull){state.movement.invalidate();invalidateHumanMoveSpeed297(world);}
  const actorsChanged=[...new Set(contactStep?.actorsChanged.length?[...physicalActorChanges298,...contactStep.actorsChanged]:physicalActorChanges298)];
- state.result={...result,observerEffects297:{threatsChanged:result.observerEffects297.threatsChanged||moved.topologyChanged||!!frameStep301?.requiresFull,audioChanged:result.observerEffects297.audioChanged||moved.topologyChanged||!!frameStep301?.requiresFull},requiresFull:result.requiresFull||moved.requiresFull||!!frameStep301?.requiresFull||!!reactorStep?.completed||!!contactStep?.requiresFull||!!idleStep300?.requiresFull,deferredChange297:moved.deferredChange297,doorsMoved297:moved.doorsMoved297,actorsChanged};
+ state.result={...result,observerEffects297:{threatsChanged:result.observerEffects297.threatsChanged||moved.topologyChanged||!!frameStep301?.requiresFull,audioChanged:result.observerEffects297.audioChanged||moved.topologyChanged||!!frameStep301?.requiresFull},requiresFull:result.requiresFull||moved.requiresFull||infestationChanged||!!frameStep301?.requiresFull||!!reactorStep?.completed||!!contactStep?.requiresFull||!!idleStep300?.requiresFull,deferredChange297:moved.deferredChange297,doorsMoved297:moved.doorsMoved297,actorsChanged};
  const movementCandidates=takeMovementMotionCandidates379(moved,world);
  if(!boundary&&movementCandidates&&!state.result.requiresFull){
   // Any later actual producer touching this actor cancels the movement pass's

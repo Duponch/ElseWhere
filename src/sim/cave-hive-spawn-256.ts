@@ -18,13 +18,14 @@ import {captureGeographicGenerationReachability256} from './geographic-generatio
 import {RoomTopologyCache} from './room-topology.ts';
 import {CAVE_INSECT_DATA_256} from './cave-insect-data-256.ts';
 import type {CaveInsectSpecies256} from './cave-insect-constructor-256.ts';
-import {createFunctionalHiveInsect256} from './temple-hive-production-256.ts';
+import {spawnEnabledHivePawn256,enabledHivePoints256,createFunctionalHiveInsect256} from './temple-hive-production-256.ts';
 import {depositHiveSlime256,type HiveAdjacentRuntime256} from './cave-hive-filth-256.ts';
 import type {ActualHive256,HiveLord256,ActualGlowPod256} from './cave-hive-state-256.ts';
+import {planHiveJellyDeposit256} from './cave-hive-products-256.ts';
 import {terrainIsWater256} from './natural-terrain-runtime-256.ts';
 const kinds=['megascarab','spelopede','megaspider'] as const,f=Math.fround;
 export interface HiveSpawnContext256 extends HiveAdjacentRuntime256 {readonly unspawnedAnimals?:readonly WildAnimal[];readonly atCore?:number;readonly runtimeWildlifeRng:number;readonly enemyReproductionRateFactor:number;readonly lordIds:{nextId:number}}
-export interface HiveSpawnOptions256 {spawnInsectsImmediately:boolean;canSpawnHives:boolean;canSpawnInsects:boolean;runtime?:true;extras?:false;dormant:boolean;aggressive:boolean;spawnJellyImmediately:false}
+export interface HiveSpawnOptions256 {spawnInsectsImmediately:boolean;canSpawnHives:boolean;canSpawnInsects:boolean;runtime?:true;extras?:false;dormant:boolean;aggressive:boolean;spawnJellyImmediately:boolean;infestation461?:true}
 export const CAVE_HIVE_INITIAL_OPTIONS_256=Object.freeze({spawnInsectsImmediately:true,canSpawnHives:false,canSpawnInsects:false,dormant:false,aggressive:false,spawnJellyImmediately:false} as const);
 type Spawn256={status:'ready';hive:ActualHive256}|{status:'blocked';reason:string};
 const allocate=(w:World)=>{if(!Number.isSafeInteger(w.nextId)||w.nextId<1||!Number.isSafeInteger(w.nextId+1))throw Error('Exhausted actual Hive identity allocator');return w.nextId++;};
@@ -41,9 +42,9 @@ function chooseDefendSpot(w:World,source:ActualHive256,random:Pick<WorldGenerati
  for(const x of xs)for(const z of zs)if(valid(x,z))return z*w.width+x;return null;
 }
 export function spawnActualHive256(w:World,cell:number,random:Pick<WorldGenerationRandom,'integer'|'float'|'value'>,context:HiveSpawnContext256,options:HiveSpawnOptions256=CAVE_HIVE_INITIAL_OPTIONS_256):Spawn256 {
- if(!isSchema256Or257(w.schemaVersion)||w.site?.revision!==3||w.planet?.revision!==3||!options.runtime&&(w.jobs.length||w.exploration||w.snow)||!Number.isSafeInteger(cell)||cell<0||cell>=w.width*w.height||!Number.isSafeInteger(context.runtimeWildlifeRng)||context.runtimeWildlifeRng<1||context.runtimeWildlifeRng>4294967295||!Number.isFinite(context.enemyReproductionRateFactor)||context.enemyReproductionRateFactor<0||!context.lordIds||!Number.isInteger(context.lordIds.nextId)||context.lordIds.nextId<0||context.lordIds.nextId>=2147483646||typeof options.canSpawnHives!=='boolean'||typeof options.canSpawnInsects!=='boolean'||options.spawnJellyImmediately!==false||typeof options.spawnInsectsImmediately!=='boolean'||typeof options.dormant!=='boolean'||typeof options.aggressive!=='boolean')throw Error('Missing actual unpublished Hive creation frontier');
+ if(!isSchema256Or257(w.schemaVersion)||w.site?.revision!==3||w.planet?.revision!==3||!options.runtime&&(w.jobs.length||w.exploration||w.snow)||!Number.isSafeInteger(cell)||cell<0||cell>=w.width*w.height||!Number.isSafeInteger(context.runtimeWildlifeRng)||context.runtimeWildlifeRng<1||context.runtimeWildlifeRng>4294967295||!Number.isFinite(context.enemyReproductionRateFactor)||context.enemyReproductionRateFactor<0||!context.lordIds||!Number.isInteger(context.lordIds.nextId)||context.lordIds.nextId<0||context.lordIds.nextId>=2147483646||typeof options.canSpawnHives!=='boolean'||typeof options.canSpawnInsects!=='boolean'||options.spawnJellyImmediately!==false&&!(w.schemaVersion>=461&&options.infestation461===true)||typeof options.spawnInsectsImmediately!=='boolean'||typeof options.dormant!=='boolean'||typeof options.aggressive!=='boolean')throw Error('Missing actual unpublished Hive creation frontier');
  const madeAtCore=context.atCore??w.tick*10;
- if(!Number.isSafeInteger(madeAtCore)||madeAtCore<Math.max(0,(w.tick-1)*10)||madeAtCore>w.tick*10||options.runtime&&!options.canSpawnHives||options.canSpawnHives!==options.canSpawnInsects)throw Error('Invalid actual enabled Hive birth frontier');
+ if(!Number.isSafeInteger(madeAtCore)||madeAtCore<Math.max(0,(w.tick-1)*10)||madeAtCore>w.tick*10+(options.infestation461?w.phaseCore297??0:0)||options.runtime&&!options.canSpawnHives||options.canSpawnHives!==options.canSpawnInsects)throw Error('Invalid actual enabled Hive birth frontier');
  if(options.canSpawnHives?options.spawnInsectsImmediately:options.dormant||!options.spawnInsectsImmediately||options.runtime)throw Error('Hive spawn lane is neither existing1120 nor enabled Temple');
  const faction=w.worldFactions?.factions.filter(f=>f.def==='Insect');if(!faction||faction.length!==1)return {status:'blocked',reason:'Actual unique Insect faction is absent'};
  const x=cell%w.width,z=Math.floor(cell/w.width),before=options.runtime?captureHiveClosewalk256(w).reach:captureGeographicGenerationReachability256(w);
@@ -52,7 +53,7 @@ export function spawnActualHive256(w:World,cell:number,random:Pick<WorldGenerati
  if(aside&&!aside.commit())throw Error('Stale Temple Hive ground-owner placement');
  w.wildlife??={profile:'geographic-fauna-v3',rng:context.runtimeWildlifeRng,animals:[],eatenPlants:0,eatenNutrition:0,eatenItems:0};
  w.wildlife.hiveLords??=[];
- const hiveId=allocate(w),chosenKind=kind(0,random),hive:ActualHive256={id:hiveId,kind:'insect-hive',x,z,orientation:0,footprint:'standard',factionId:faction[0]!.id,caveHive:{revision:1,madeAtCore,awakeAtCore:options.dormant&&!options.spawnInsectsImmediately?null:madeAtCore,...options.canSpawnHives?{temple:true as const}:{},chosenKind,spawnedPawnIds:[],canSpawnPawns:options.canSpawnInsects,nextPawnSpawnCore:-1,canSpawnHives:options.canSpawnHives,nextHiveSpawnCore:-1,wasActivated:false,jellyLeftCore:0,podLeftCore:0,healCore:0,maintenanceCore:0}};
+ const hiveId=allocate(w),chosenKind=kind(0,random),hive:ActualHive256={id:hiveId,kind:'insect-hive',x,z,orientation:0,footprint:'standard',factionId:faction[0]!.id,caveHive:{revision:1,madeAtCore,awakeAtCore:options.dormant&&!options.spawnInsectsImmediately?null:madeAtCore,...options.canSpawnHives?(options.infestation461?{infestation461:true as const}:{temple:true as const}):{},chosenKind,spawnedPawnIds:[],canSpawnPawns:options.canSpawnInsects,nextPawnSpawnCore:-1,canSpawnHives:options.canSpawnHives,nextHiveSpawnCore:-1,wasActivated:false,jellyLeftCore:0,podLeftCore:0,healCore:0,maintenanceCore:0}};
  // MakeThing allocates before Initialize(chosenKind); allocator and RNG are
  // independent but retain this explicit original identity at the one spawn.
  appendStructureEntries(w,hive);
@@ -60,7 +61,7 @@ export function spawnActualHive256(w:World,cell:number,random:Pick<WorldGenerati
  c.nextHiveSpawnCore=hiveNextReproductionCore256(madeAtCore,roomHiveCount(w,cell),context.enemyReproductionRateFactor,random);
  c.jellyLeftCore=random.integer(26000,30001);c.podLeftCore=random.integer(30000,60001);
  let closewalk=captureRandomClosewalk256(w,options.runtime?captureHiveClosewalk256(w).reach:undefined);
- for(let deposit=0;deposit<10;deposit++){const near=tryRandomClosewalkCellNear256(closewalk,cell,5,random);if(near!==null)depositHiveSlime256(w,near,random,context,isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):madeAtCore);}
+ for(let deposit=0;deposit<(options.infestation461?0:10);deposit++){const near=tryRandomClosewalkCellNear256(closewalk,cell,5,random);if(near!==null)depositHiveSlime256(w,near,random,context,isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):madeAtCore);}
  if(options.spawnInsectsImmediately){
   const target=random.float(200,500);let points=0;
   for(let attempts=0;points<target&&attempts<1000;attempts++){
@@ -77,6 +78,15 @@ export function spawnActualHive256(w:World,cell:number,random:Pick<WorldGenerati
    points=f(points+CAVE_INSECT_DATA_256[c.chosenKind].kind.combatPower);
   }
   c.nextPawnSpawnCore=nextPawnTick(w,c.spawnedPawnIds.length,random,context.enemyReproductionRateFactor);
+ }
+ if(options.infestation461){
+  for(let attempts=0;enabledHivePoints256(w,hive)<200&&attempts<1000;attempts++)if(!spawnEnabledHivePawn256(w,hive,madeAtCore,random,context.lordIds))break;
+  c.nextPawnSpawnCore=nextPawnTick(w,c.spawnedPawnIds.length,random,context.enemyReproductionRateFactor);
+  if(options.spawnJellyImmediately){const locations=[[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]].map(([dx,dz])=>({x:x+dx!,z:z+dz!}));
+   for(let left=locations.length;left>0;left--){const at=random.integer(0,left),near=locations[at]!;[locations[at],locations[left-1]]=[locations[left-1]!,near];
+    if(near.x<0||near.z<0||near.x>=w.width||near.z>=w.height)continue;const plan=planHiveJellyDeposit256(w,near,20,false);if(plan&&plan.commit())break;
+   }
+  }
  }
  // HiveUtility wakes immediate occupants even if a caller also requested
  // dormant. The1120 contract is awake; Temple components retain their true dormancy.

@@ -129,6 +129,7 @@ function strip(value:unknown,version:number):void {
     if(Array.isArray(o.deathThoughts))o.deathThoughts=o.deathThoughts.filter(m=>m?.kind!=='colonist-euthanized458'&&m?.kind!=='guest-euthanized458');
   }
   if(version<459)delete o.removePart459;
+  if(version<461)delete o.infestation461;
   if(version<460){
     delete o.exciseCarcinoma460;
     // Keep an actual surgery-failure death and its receipt for strict old-reader rejection.

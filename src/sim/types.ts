@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 460 as const;
+export const SCHEMA_VERSION = 461 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -245,6 +245,7 @@ export interface Pawn extends Cell {serviceTask439?:import('./service-order-stat
 }
 export interface WorldEvent { tick: number; type: 'job' | 'need' | 'command'; message: string; shieldImpact397?:import('./shield-impact-397.ts').ShieldImpact397 }
 export interface World {
+  infestation461?:import('./infestation-state-461.ts').InfestationState461;
   service439?:import('./service-order-state-439.ts').ServiceDesignation439[];
   paint438?:import('./surface-paint-state-438.ts').PaintDesignation438[];
   /** Campaign test provenance, independent of the current developer preference. */

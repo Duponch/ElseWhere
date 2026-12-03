@@ -3,7 +3,7 @@ import type {CaveInsectSpecies256} from './cave-insect-constructor-256.ts';
 /** References only: actual insects stay in WildlifeState.animals. No actor is
  * duplicated in a hive or Lord, and no grid is retained by a component. */
 export interface CaveHiveComponents256 {
- revision:1;madeAtCore:number;awakeAtCore:number|null;temple?:true;lastCore?:number;chosenKind:CaveInsectSpecies256|null;
+ revision:1;madeAtCore:number;awakeAtCore:number|null;temple?:true;infestation461?:true;lastCore?:number;chosenKind:CaveInsectSpecies256|null;
  spawnedPawnIds:number[];canSpawnPawns:boolean;nextPawnSpawnCore:number;
  canSpawnHives:boolean;nextHiveSpawnCore:number;wasActivated:boolean;
  jellyLeftCore:number;podLeftCore:number;healCore:number;maintenanceCore:number;

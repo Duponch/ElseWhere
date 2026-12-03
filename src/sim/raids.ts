@@ -4,6 +4,9 @@ import {drawBigThreat328,type BigThreat328} from './big-threats-328.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {resolveHomeAnimalInsanityMass} from './home-animal-insanity.ts';
 import {captureHomePack452} from './home-manhunter-pack.ts';
+import {captureHomeInfestation461} from './infestation-461.ts';
+import {INFESTATION_SCHEMA_461} from './infestation-state-461.ts';
+import {journalLetter352,cell352} from './letter-producers-352.ts';
 import {HOME_PACK_SCHEMA} from './home-pack-facts.ts';
 import {isConcurrentRaids341,raidSlotTaken341} from './concurrent-raids-341.ts';
 import {homeRecentFactor341,recordHomeIncident341} from './recent-incidents-341.ts';
@@ -45,13 +48,22 @@ function chooseHomeBigThreat(w:World,points:number|undefined,draw:()=>number):Bi
   return threat;
  }
  let pack:ReturnType<typeof captureHomePack452>;
+ let infestation:ReturnType<typeof captureHomeInfestation461>;
  const lastRage=w.miscIncidents?.lastMassAnimalInsanityCore452;
  const threat=drawBigThreat328(wholeDays,points,draw,recent,id=>{
+  if(id==='infestation'&&w.schemaVersion>=INFESTATION_SCHEMA_461){infestation=points===undefined?undefined:captureHomeInfestation461(w,points,draw);return !!infestation;}
   if(id==='manhunter-pack'){pack=points===undefined?undefined:captureHomePack452(w,points,draw);return !!pack;}
   return id!=='mass-animal-insanity'||points!==undefined&&(lastRage===undefined||effectiveCore297(w)-lastRage>=60000);
  });
  if(threat==='raid')return threat;
- if(threat==='manhunter-pack'){
+ if(threat==='infestation'&&w.schemaVersion>=INFESTATION_SCHEMA_461){
+  if(infestation?.fire()){
+   recordHomeIncident341(w,threat);
+   const tunnel=w.infestation461?.tunnels.at(-1);
+   journalLetter352(w,'threat-big','Infestation',tunnel?[cell352(tunnel)]:[]);
+   log(w,'Des tunnels s’ouvrent sous la roche. Des insectes approchent.');
+  }
+ }else if(threat==='manhunter-pack'){
   if(pack?.fire())recordHomeIncident341(w,threat);
  }else if(threat==='mass-animal-insanity'){
   if(points!==undefined&&resolveHomeAnimalInsanityMass(w,points,draw)){

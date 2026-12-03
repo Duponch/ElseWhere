@@ -14,7 +14,7 @@ import {isWallAttachment} from '../sim/wall-torch-413.ts';
 export const mapResourceSelectable=(resource:Resource):boolean=>!['grass','tall-grass','brambles','moss','astragalus','chokevine','dandelion','low-shrub'].includes(resource.species??'');
 
 /** Terrain and constructed floors are readouts, never selection targets. */
-export type MapObjectSelection = { kind:'geyser'|'packed'|'pile'|'structure'|'resource'|'rock'|'job'|'growing'|'stockpile'|'plan'; id:number };
+export type MapObjectSelection = { kind:'geyser'|'packed'|'pile'|'structure'|'resource'|'rock'|'job'|'growing'|'stockpile'|'plan'|'infestation-tunnel'; id:number };
 
 /** Core Building_Storage (shelves and the hopper): Selector.SelectUnderMouse
  * sorts them before everything else on the clicked cell. */
@@ -57,6 +57,7 @@ export function mapObjectsAt(world:World,cell:Cell):MapObjectSelection[] {
     ...world.packed.filter(p=>p.owner.type==='ground'&&same(p.owner)).map(p=>({kind:'packed' as const,id:p.building.id})),
     ...world.piles.filter(p=>p.owner.type==='ground'&&same(p.owner)).map(p=>({kind:'pile' as const,id:p.id})),
     ...buildings.map(s=>({kind:'structure' as const,id:s.id})),
+    ...(world.infestation461?.tunnels??[]).filter(same).map(t=>({kind:'infestation-tunnel' as const,id:t.id})),
     ...(geyser&&harvested?[{kind:'geyser' as const,id:geyser.id}]:[]),
     ...world.resources.filter(r=>same(r)&&mapResourceSelectable(r)).map(r=>({kind:'resource' as const,id:r.id})),
     ...(world.tiles[cell.z*world.width+cell.x]?.terrain==='rock'?[{kind:'rock' as const,id:cell.z*world.width+cell.x}]:[]),
@@ -74,6 +75,7 @@ function physicalMapObjectCells(world:World,selected:MapObjectSelection):Cell[] 
     case 'packed': {const packed=world.packed.find(p=>p.building.id===selected.id);return packed?.owner.type==='ground'?[packed.owner]:[];}
     case 'pile': {const pile=world.piles.find(p=>p.id===selected.id);return pile?.owner.type==='ground'?[pile.owner]:[];}
     case 'structure': {const structure=world.structures.find(s=>s.id===selected.id);return structure?footprintCells(structure):[];}
+    case 'infestation-tunnel': {const tunnel=world.infestation461?.tunnels.find(t=>t.id===selected.id);return tunnel?[{x:tunnel.x,z:tunnel.z}]:[];}
     case 'resource': {const resource=world.resources.find(r=>r.id===selected.id);return resource&&mapResourceSelectable(resource)?[resource]:[];}
     case 'rock': {const tile=world.tiles[selected.id];return tile?.terrain==='rock'?[{x:selected.id%world.width,z:Math.floor(selected.id/world.width)}]:[];}
     case 'job': {const job=selectedMapJob296(world,selected.id);return job?footprintCells(job):[];}
@@ -93,6 +95,7 @@ export function mapObjectExists(world:World,selected:MapObjectSelection):boolean
     case 'packed':return world.packed.some(p=>p.building.id===selected.id&&p.owner.type==='ground');
     case 'pile':return world.piles.some(p=>p.id===selected.id&&p.owner.type==='ground');
     case 'structure':return world.structures.some(s=>s.id===selected.id);
+    case 'infestation-tunnel':return !!world.infestation461?.tunnels.some(t=>t.id===selected.id);
     case 'resource':return world.resources.some(r=>r.id===selected.id&&mapResourceSelectable(r));
     case 'rock':return world.tiles[selected.id]?.terrain==='rock';
     case 'job':return !!selectedMapJob296(world,selected.id);

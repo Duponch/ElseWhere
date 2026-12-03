@@ -84,6 +84,7 @@ import {validWorldAffiliationFields259,validWorldAffiliationForeignKeys259} from
 import {validPrisonerStateRecord259} from '../sim/prisoner-save.ts';
 import {isAncientGeneratedFloor256} from '../sim/ancient-generated-floor-state-256.ts';
 import {validNaturalHiveLoss256} from '../sim/cave-hive-loss-256.ts';
+import {validInfestation461} from '../sim/infestation-state-461.ts';
 import {validCaveHiveBuilding256,validateCaveHiveOwners256} from '../sim/cave-hive-save-256.ts';
 import {validateHiveRuntimeOwners256} from '../sim/cave-hive-runtime-save-256.ts';
 import {validMaterialPermission256} from '../sim/material-permission-256.ts';
@@ -1535,6 +1536,7 @@ export class SnapshotDecoder {
     }
     if(message.world.arrivals?.pending&&!validBackgroundTransport(message.world.arrivals.pending,message.world.schemaVersion,true))return resync('Profil d’accueil invalide pour ce snapshot.');
     if(Array.isArray(message.world.quests?.entries)&&message.world.quests.entries.some(quest=>!validBackgroundTransport(quest,message.world.schemaVersion,true)))return resync('Profil d’asile invalide pour ce snapshot.');
+    if(!validInfestation461(message.world,message.world.schemaVersion,message.world))return resync('Tunnels d’insectes invalides.');
     if(!validMiscIncidents(message.world.miscIncidents,message.world.schemaVersion,message.world))return resync('Calendrier d’incidents divers invalide pour ce snapshot.');
     if(!validSmallIncidents(message.world.smallIncidents,message.world.schemaVersion,message.world))return resync('Calendrier de petites menaces invalide pour ce snapshot.');
     if(message.world.fluIncidents&&Object.hasOwn(message.world.fluIncidents,'immuneDiseases')&&!validFluIncidents(message.world as World,message.world.schemaVersion))return resync('Calendrier de maladies immunitaires invalide pour ce snapshot.');
@@ -1970,6 +1972,10 @@ export class SnapshotDecoder {
         for(const owner of owners){if(strictIds&&(!Number.isSafeInteger(owner.id)||owner.id<1||owner.id>=next.nextId||ids.has(owner.id)))return resync('Identité dupliquée ou invalide dans le registre relationnel.');if(mechanicalCorpseIds.has(owner.id)&&ids.has(owner.id))return resync('Identité de carcasse mécanique dupliquée.');ids.add(owner.id);}
       }
       if(next.geysers&&!registerGeyserIdentities256(next.geysers,ids))return resync('Duplicate geyser identity.');
+      for(const tunnel of next.infestation461?.tunnels??[]){
+        if(ids.has(tunnel.id))return resync('Identité de tunnel déjà utilisée.');
+        ids.add(tunnel.id);
+      }
       if(next.ancientShrineWarnings&&!registerAncientShrineWarningIds256(next.ancientShrineWarnings,ids))return resync('Duplicate ancient shrine warning Thing identity.');
       if(validateDuckFlyers256(next,next.schemaVersion,ids).length)return resync('Propriétaire de transit animal dupliqué ou invalide.');
       for(const id of mineableIds.values()){if(ids.has(id))return resync('Duplicate Mineable owner.');ids.add(id);}

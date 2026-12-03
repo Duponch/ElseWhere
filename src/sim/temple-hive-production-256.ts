@@ -34,7 +34,7 @@ export function enabledHivePoints256(w:World,h:ActualHive256):number {
 /** A failed capacity/placement adds no actor and spends no Thing/Lord ID.
  * A full unpublished generation candidate is still discarded on an error. */
 export function spawnEnabledHivePawn256(w:World,h:ActualHive256,core:number,random:Random,lordIds:{nextId:number}):boolean {
- if(!h.caveHive.temple||!h.caveHive.canSpawnPawns||h.caveHive.awakeAtCore===null)return false;
+ if(!h.caveHive.temple&&!h.caveHive.infestation461||!h.caveHive.canSpawnPawns||h.caveHive.awakeAtCore===null)return false;
  const owner=w.wildlife;if(!owner||duckPhysicalOwnerCount256(w)>=MAX_WILDLIFE)return false;
  const points=enabledHivePoints256(w,h),available=kinds.filter(k=>Math.fround(points+CAVE_INSECT_DATA_256[k].kind.combatPower)<=500);
  h.caveHive.chosenKind=available.length?available[random.integer(0,available.length)]!:null;
@@ -49,7 +49,7 @@ export function spawnEnabledHivePawn256(w:World,h:ActualHive256,core:number,rand
 }
 /** Existing two reachable searches, with the same exclusions. A read-only
  * no-wipe check prevents a reproductive event from deleting another owner. */
-export function enabledHiveChildCell256(w:World,h:ActualHive256,random:Random):number|null {
+export function enabledHiveChildCell256(w:World,h:Pick<ActualHive256,'x'|'z'>,random:Random):number|null {
  const capture=captureHiveClosewalk256(w),root=h.z*w.width+h.x;
  const allowed=(cell:number,min:number)=>{
   const x=cell%w.width,z=Math.floor(cell/w.width);

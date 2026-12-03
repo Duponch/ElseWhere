@@ -110,6 +110,7 @@ import { OverviewLayer } from './OverviewLayer';
 import * as THREE from 'three/webgpu';
 import {sceneProgramKeys,hasNewProgramKey} from './scene-program-keys';
 import { FurniturePresentation } from './FurnitureLayer';
+import {infestationMarkerParts461,sameInfestationMarkers461} from './infestation-parts-461';
 import { PawnLayer } from './PawnLayer';
 import { FrameMetrics } from './FrameMetrics';
 import { BoxBatches } from './BoxBatches';
@@ -1261,6 +1262,10 @@ export class SceneRenderCore {
       this.rig.configureMap(world.width, world.height, world.scenario?.landing);
       this.daylight.configureShadow(world.width, world.height);
       this.resize();
+    }
+    const previousTunnels=previousWorld?.infestation461?.tunnels,tunnels=world.infestation461?.tunnels;
+    if((previousTunnels?.length||tunnels?.length)&&(newMap||resetPresentation||!sameInfestationMarkers461(previousTunnels,tunnels))){
+      this.boxes.set(this.structureGroup,'infestation-tunnels',infestationMarkerParts461(tunnels));
     }
     if(application)this.hygiene.updateWorld(world,this.boxes,newMap);
     else this.hygiene.update(world,this.boxes,newMap);

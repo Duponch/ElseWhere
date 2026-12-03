@@ -58,8 +58,8 @@ export function planActualHiveRuntime256(w:World,frontier:HiveRuntimeFrontier256
  const originals=w.structures.filter(s=>hive(s)||pod(s));if(!originals.length)return {status:'ready',commit:()=>true};
  const end=w.tick*10,start=end-10;
  if(!isSchema256Or257(w.schemaVersion)||w.site?.revision!==3||w.planet?.revision!==3||start<0||!Number.isFinite(frontier.enemyReproductionRateFactor)||frontier.enemyReproductionRateFactor<0||frontier.adjacentPermutation.length!==8||new Set(frontier.adjacentPermutation).size!==8||frontier.adjacentPermutation.some(i=>!Number.isInteger(i)||i<0||i>7)||!Number.isSafeInteger(frontier.adjacentUses)||frontier.adjacentUses<0)return {status:'blocked',reason:'Missing actual Site3 Hive runtime clock/GenAdj/difficulty'};
- if(originals.some(s=>hive(s)?(s.caveHive.lastCore??s.caveHive.madeAtCore)!==start:pod(s)&&(s.glowPod.lastCore??s.glowPod.madeAtCore)!==start))return {status:'blocked',reason:'Hive/GlowPod continuation is not at its actual current Core boundary'};
- const enabled=originals.some(s=>hive(s)&&s.caveHive.temple);
+ if(originals.some(s=>hive(s)?(s.caveHive.lastCore??s.caveHive.madeAtCore)!==start&&!(s.caveHive.infestation461&&s.caveHive.lastCore===undefined&&s.caveHive.madeAtCore>start&&s.caveHive.madeAtCore<=end):pod(s)&&(s.glowPod.lastCore??s.glowPod.madeAtCore)!==start))return {status:'blocked',reason:'Hive/GlowPod continuation is not at its actual current Core boundary'};
+ const enabled=originals.some(s=>hive(s)&&(s.caveHive.temple||s.caveHive.infestation461));
  if(enabled&&(!frontier.lordIds||!Number.isInteger(frontier.lordIds.nextId)||frontier.lordIds.nextId<0||frontier.lordIds.nextId>=2147483646))return {status:'blocked',reason:'Missing actual enabled Hive Lord counter'};
  const baseLord=frontier.lordIds?.nextId,lordIds={nextId:baseLord??0},baseWildlife=w.wildlife,createdProps:Structure[]=[];
  const baseStructures=w.structures,basePiles=w.piles,baseFilth=w.filth,baseNext=w.nextId,baseUse=frontier.adjacentUses,basePermutation=[...frontier.adjacentPermutation],baseRandom=w.rng,baseJobs=w.jobs,basePacked=w.packed,baseDestroyed=w.destroyed;
@@ -103,7 +103,7 @@ export function planActualHiveRuntime256(w:World,frontier:HiveRuntimeFrontier256
    const c=s.caveHive;if(core<=c.madeAtCore)continue;
    if(++c.healCore>=6000){c.healCore=0;if(s.damage){s.damage--;if(!s.damage)delete s.damage;}}
    if(c.awakeAtCore===null){if(!foggedCell256(stage,s.z*w.width+s.x))c.awakeAtCore=core;continue;}
-   if(c.temple){
+   if(c.temple||c.infestation461){
     if(c.nextPawnSpawnCore===-1){ownWildlife();for(let attempt=0;enabledHivePoints256(stage,s)<200&&attempt<1000;attempt++)if(!spawnEnabledHivePawn256(stage,s,core,fork,lordIds))break;c.nextPawnSpawnCore=hiveNextPawnCore256(core,c.spawnedPawnIds.length,frontier.enemyReproductionRateFactor,fork);}
     if(core>=c.nextPawnSpawnCore){ownWildlife();if(frontier.enemyReproductionRateFactor>0)spawnEnabledHivePawn256(stage,s,core,fork,lordIds);c.nextPawnSpawnCore=hiveNextPawnCore256(core,c.spawnedPawnIds.length,frontier.enemyReproductionRateFactor,fork);}
    }else if(core>=c.nextPawnSpawnCore)c.nextPawnSpawnCore=hiveNextPawnCore256(core,c.spawnedPawnIds.length,frontier.enemyReproductionRateFactor,fork);
@@ -112,7 +112,7 @@ export function planActualHiveRuntime256(w:World,frontier:HiveRuntimeFrontier256
     const childCell=enabledHiveChildCell256(stage,s,fork);
     if(childCell!==null&&frontier.enemyReproductionRateFactor>0&&stage.structures.filter(h=>h.kind==='insect-hive').length<30){
      ownPiles();ownFilth();ownWildlife();if(!copiedPacked){stage.packed=w.packed.map(p=>({...p,owner:{...p.owner}}));copiedPacked=true;}const before=new Set(stage.structures),context={...runtime,runtimeWildlifeRng:stage.wildlife!.rng,enemyReproductionRateFactor:frontier.enemyReproductionRateFactor,lordIds,atCore:core};
-     const child=spawnActualHive256(stage,childCell,fork,context,{spawnInsectsImmediately:false,canSpawnHives:true,canSpawnInsects:true,dormant:false,aggressive:true,spawnJellyImmediately:false,runtime:true,extras:false});
+     const child=spawnActualHive256(stage,childCell,fork,context,{spawnInsectsImmediately:false,canSpawnHives:true,canSpawnInsects:true,dormant:false,aggressive:true,spawnJellyImmediately:false,runtime:true,extras:false,...c.infestation461?{infestation461:true as const}:{}});
      runtime.adjacentPermutation.splice(0,8,...context.adjacentPermutation);runtime.adjacentUses=context.adjacentUses;if(child.status==='ready')for(const p of stage.structures)if(!before.has(p))createdProps.push(p);
     }
    }else consumeDisabledHiveSearch256(stage,s,fork);const topology=new RoomTopologyCache().read(stage),room=topology.at(s.x,s.z),count=stage.structures.filter(b=>hive(b)&&(b.x-s.x)**2+(b.z-s.z)**2<=81&&topology.at(b.x,b.z)===room).length;c.nextHiveSpawnCore=hiveNextReproductionCore256(core,count,frontier.enemyReproductionRateFactor,fork);}
