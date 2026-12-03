@@ -41,7 +41,10 @@ test('the ordinary crop instances gain only the support height and return to gro
   const material=new THREE.MeshBasicNodeMaterial(),layer=new CropLayer(material),pose=new THREE.Matrix4();
   try {
     layer.update(world,true);
-    const rice=layer.group.children[0] as THREE.InstancedMesh;
+    const batches=Reflect.get(layer,'batches') as {kind:Resource['kind'];mesh:THREE.InstancedMesh}[];
+    expect(batches.map(({kind,mesh})=>mesh.count===0?null:kind).filter(Boolean)).toEqual(['rice']);
+    const rice=batches.find(batch=>batch.kind==='rice')!.mesh;
+    expect(layer.group.children).toContain(rice);
     expect(rice.count).toBe(1);rice.getMatrixAt(0,pose);
     expect(pose.elements[12]).toBe(8);expect(pose.elements[14]).toBe(9);expect(pose.elements[13]).toBeCloseTo(.025+HYDROPONIC_SUPPORT_HEIGHT,6);
     const raised=pose.clone();world.structures=[];world.growingZones=[];layer.update(world,false);rice.getMatrixAt(0,pose);
