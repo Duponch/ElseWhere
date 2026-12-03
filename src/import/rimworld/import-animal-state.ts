@@ -5,6 +5,7 @@ import {addScariaInfection425} from '../../sim/scaria-infections-425.ts';
 import {IMMUNE_DISEASE_TEND_OVERLAP_CORE,IMMUNE_DISEASE_UNIT,immuneDiseaseTendCore} from '../../sim/immune-diseases-rules.ts';
 import {validImmuneDiseases} from '../../sim/immune-diseases-save.ts';
 import {gestationProgress399} from '../../sim/animal-gestation-399.ts';
+import {readRwsAnesthetic} from './import-anesthetic.ts';
 /** Import the owners that the existing animal simulation already knows.
  * Reference-dependent records are attached only after every local pawn has
  * its true converted identity. Source clocks are translated at the boundary;
@@ -160,6 +161,18 @@ export function importAnimalHealth(ctx:ImportContext,t:RwsThing,a:WildAnimal,opt
   }
   // Existing scalar clinical owners and native old-age conditions use the
   // same anatomy as animal wounds. Never substitute a guessed body part.
+  if(def==='Anesthetic'&&ctx.w.schemaVersion>=466){
+   const now=effectiveCore297(ctx.w),severity=num(h,'severity'),previous=record.anesthetic;
+   const admitted=!previous&&severity!==undefined&&severity>0?readRwsAnesthetic(record.tick,bornAt(ctx,h),a.id,now,now,num(h,'ticksToDisappear'),severity):undefined;
+   if(admitted){
+    record.anesthetic=admitted.state;
+    if(admittedHealth(ctx,a,allowDeath)){
+     ctx.notes.def('health',`${t.def}: ${def}`,admitted.exact?'exact':'adapted','anesthésie vétérinaire');continue;
+    }
+    delete record.anesthetic;
+   }
+   ctx.notes.def('health',`${t.def}: ${def}`,'dropped',undefined,'Durée ou stade de l’anesthésie vétérinaire source illisible.');continue;
+  }
   if(['Heatstroke','Hypothermia','Malnutrition','CryptosleepSickness'].includes(def)||Object.hasOwn(ANIMAL_AGE_CONDITION_DEFINITIONS_256,def)){
    const prior=structuredClone(record);
    let represented=false,exact=true;

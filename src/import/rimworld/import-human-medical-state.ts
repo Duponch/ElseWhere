@@ -31,7 +31,7 @@ import {HUMAN_PART_MAP} from './map-pawns.ts';
 import {validateMedicalRecord} from '../../sim/injury-validation.ts';
 import {INFECTION_UNIT,INFECTION_TEND_DURATION_CORE,INFECTION_TEND_OVERLAP_CORE} from '../../sim/infection-rules.ts';
 import {PARASITE_TEND_DURATION_CORE306,PARASITE_TEND_OVERLAP_CORE306,type ParasiteKind306} from '../../sim/parasites-306.ts';
-import {ANESTHETIC_UNIT,ANESTHETIC_INTERVAL,ANESTHETIC_DELAY_MIN_CORE,ANESTHETIC_DELAY_MAX_CORE,anestheticStage} from '../../sim/anesthetic.ts';
+import {readRwsAnesthetic} from './import-anesthetic.ts';
 import {FOOD_POISON_UNIT,foodCanCarryPoison,rawFoodPoisonChance,type FoodPoisonCause} from '../../sim/food-poisoning.ts';
 import {ITEM_MAP} from './map-items.ts';
 import {isDropped,lookup} from './mapping.ts';
@@ -195,11 +195,9 @@ export function importStoredHumanMedicalState(ctx:ImportContext,p:Pawn,node:XmlN
      }
     }else why='Partie du corps ou sévérité non représentable.';
    }else if(def==='Anesthetic'&&severity>0){
-    const remaining=num(row,'ticksToDisappear'),expiresAtCore=remaining===undefined?undefined:Math.round(observed+remaining),phase=p.id%ANESTHETIC_INTERVAL;
-    const steps=Math.floor((h.tick-phase)/ANESTHETIC_INTERVAL)-Math.floor((bornAt-phase)/ANESTHETIC_INTERVAL),loss=steps*8_000_000;
-    const actual=ANESTHETIC_UNIT-Math.floor(loss/3),source=Math.round(severity*ANESTHETIC_UNIT);
-    if(expiresAtCore!==undefined&&expiresAtCore>now&&expiresAtCore-bornAt*10>=ANESTHETIC_DELAY_MIN_CORE&&expiresAtCore-bornAt*10<=ANESTHETIC_DELAY_MAX_CORE&&actual>0&&Math.abs(source-actual)<=2_675_000&&anestheticStage(source)===anestheticStage(actual)){
-     h.anesthetic={bornAt,expiresAtCore,severity:actual,remainder:loss%3};represented=true;exact=source===actual;why='Cadence entière de décroissance du propriétaire local, fin d’anesthésie source conservée.';
+    const anesthetic=readRwsAnesthetic(h.tick,bornAt,p.id,observed,now,num(row,'ticksToDisappear'),severity);
+    if(anesthetic){
+     h.anesthetic=anesthetic.state;represented=true;exact=anesthetic.exact;why='Cadence entière de décroissance du propriétaire local, fin d’anesthésie source conservée.';
     }else why='La durée ou la sévérité source ne respecte pas la cadence d’anesthésie déterministe existante.';
    }else if(def==='FoodPoisoning'&&severity>0){
     const source=text(row,'source'),m=source?lookup(ITEM_MAP,source):undefined;

@@ -58,7 +58,7 @@ export function animalSpotAvailable(w:World,s:Structure,a:WildAnimal,exceptPawn?
   if(petRescueBedClaimed415(w,s.id,exceptPawn))return false;
   if(w.schemaVersion<221||!isAnimalBedKind440(s.kind)||!a.domestic||a.state==='dead'||a.health?.death
     ||!animalBedFits440(s,a)||(s.kind!=='animal-sleeping-spot'&&w.schemaVersion<440)||!veterinaryCareSpeciesAllowed(a.species,w.schemaVersion,a)||!canStandAt(w,s,undefined,isAnimalFurnitureKind440(s.kind)?s.id:undefined)||(read?read.claimed(s,a,exceptPawn):animalSpotClaimed(w,s.id,a.id,exceptPawn)))return false;
-  if(s.medical&&(a.domestic.care==='none'||a.domestic.slaughter||!(a.state==='downed'||a.health&&veterinaryNeedsRest(a.health))))return false;
+  if(s.medical&&(a.domestic.care==='none'||a.domestic.slaughter||!(a.surgery466||a.state==='downed'||a.health&&veterinaryNeedsRest(a.health))))return false;
   if(!s.medical&&((read?read.foreignBed(s,a):w.wildlife?.animals.some(other=>other!==a&&other.domestic?.bedId===s.id))||!localBedClaimAvailable256(w,s,a,undefined,bedOwners??read?.beds)))return false;
   return !(read?read.occupiedAnimal(s,a):w.wildlife?.animals.some(other=>other!==a&&same(other,s)))
     &&(a.animalRest?.phase==='sleep'&&same(a,s)||!(read?read.occupiedPawn(s,exceptPawn):w.pawns.some(p=>p.id!==exceptPawn&&p.state!=='dead'&&same(p,s))));

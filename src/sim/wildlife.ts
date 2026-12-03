@@ -272,7 +272,7 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     // Local ground-rest adaptation: keep the existing food/danger priorities.
     // V277 also retains convalescence after tending, as Core medical rest does.
     const medicalRest=!a.confusion&&!!a.domestic&&a.domestic.care!=='none'&&!a.burning&&!a.flee&&!a.threat&&!a.retaliation&&!a.strike
-      &&(animalCareTargets(a).length>0||world.schemaVersion>=212&&veterinaryCareSpeciesAllowed(a.species,world.schemaVersion,a)
+      &&(!!a.surgery466||animalCareTargets(a).length>0||world.schemaVersion>=212&&veterinaryCareSpeciesAllowed(a.species,world.schemaVersion,a)
         &&!!a.health&&veterinaryNeedsRest(a.health));
     if(medicalRest&&a.haul&&a.haul.phase!=='holding'){interruptAnimalHaul282(world,a);hauling.invalidate();}
     const nutrition=animalNutritionMax(a);

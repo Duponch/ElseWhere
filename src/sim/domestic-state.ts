@@ -58,6 +58,7 @@ export interface AnimalHandlingTask {
   drop364?:Cell;
 }
 export interface AnimalCareTask {
+  operation466?:import('./animal-surgery-466.ts').AnimalSurgeryOperation466;
   cureScaria425?:true;
   workCore425?:number;
   ingredients?:import('./surgery-state.ts').SurgicalIngredient[];
@@ -70,6 +71,7 @@ export interface AnimalCareTask {
   medicine?:TendMedicine;
 }
 export type DomesticCommand =
+  | {type:'animal-surgery466';animalId:number;operation?:import('./animal-surgery-466.ts').AnimalSurgeryOperation466}
   | {type:'animal-cure-scaria';animalId:number;enabled:boolean}
   | {type:'animal-training';animalId:number;skill:Exclude<import('./animal-training-state-282.ts').AnimalTrainingSkill282,'tameness'>;wanted:boolean}
   | {type:'order-animal-rescue';pawnId:number;animalId:number}

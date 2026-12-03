@@ -1,5 +1,6 @@
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {validExciseCarcinomaChoice460,type ExciseCarcinomaChoice460} from './excise-carcinoma-460.ts';
+import {animalSurgeryDoses466,sameAnimalSurgery466,validAnimalSurgeryOperation466,type AnimalSurgeryOperation466} from './animal-surgery-466.ts';
 import {pileById,appendPileEntries,splicePileEntries} from './pile-identity-directory.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {artificialPartIngredient273} from './artificial-parts-rules.ts';
@@ -18,10 +19,10 @@ import type {Cell,MaterialPile,Pawn,World} from './types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 import type {NeedContext} from './needs.ts';
 
-type IngredientTask425=Pick<SurgeryTask,'ingredients'|'consumedMedicine'|'medicine'|'implant'|'removeArtificial273'|'cureScaria425'|'spot'>&{phase:string;exciseCarcinoma460?:ExciseCarcinomaChoice460};
-const excision=(p:Pawn|WildAnimal)=>'species'in p?undefined:(p.surgeryRequest as (NonNullable<Pawn['surgeryRequest']>&{exciseCarcinoma460?:ExciseCarcinomaChoice460})|undefined)?.exciseCarcinoma460;
-const cure=(p:Pawn|WildAnimal)=>'species'in p||p.surgeryRequest?.cureScaria425===true;
-const permitted=(p:Pawn|WildAnimal,item:MedicineItem)=>'species'in p?(p.domestic?.care==='best'||p.domestic?.care==='industrial'&&item==='medicine'):medicineAllowed(p,item);
+type IngredientTask425=Pick<SurgeryTask,'ingredients'|'consumedMedicine'|'medicine'|'implant'|'removeArtificial273'|'cureScaria425'|'spot'>&{phase:string;exciseCarcinoma460?:ExciseCarcinomaChoice460;operation466?:AnimalSurgeryOperation466};
+const excision=(p:Pawn|WildAnimal)=>'species'in p?p.surgery466?.exciseCarcinoma460:(p.surgeryRequest as (NonNullable<Pawn['surgeryRequest']>&{exciseCarcinoma460?:ExciseCarcinomaChoice460})|undefined)?.exciseCarcinoma460;
+const cure=(p:Pawn|WildAnimal)=>'species'in p?!p.surgery466:p.surgeryRequest?.cureScaria425===true;
+const permitted=(p:Pawn|WildAnimal,item:MedicineItem)=>'species'in p?(p.domestic?.care==='best'||p.domestic?.care==='industrial'&&MEDICINES[item].potency<=1||!!p.surgery466&&p.domestic?.care==='herbal'&&item==='herbal-medicine'):medicineAllowed(p,item);
 const near=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z||adjacent(a,b);
 const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
 
@@ -29,7 +30,7 @@ const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
  * are valid; no synthetic medicine, hidden escrow or inventory owner is used. */
 export function planImplantIngredients(w:World,doctor:Pawn,patient:Pawn|WildAnimal,spot:Cell,reach:Reachability):{ingredients:SurgicalIngredient[];path:Cell[]}|undefined {
   const excise=excision(patient);
-  if(excise&&(!validExciseCarcinomaChoice460(excise,w.schemaVersion)||'species'in patient||patient.surgeryRequest?.implant||patient.surgeryRequest?.removeArtificial273||patient.surgeryRequest?.cureScaria425))return;
+  if(excise&&(!validExciseCarcinomaChoice460(excise,w.schemaVersion)||('species'in patient?w.schemaVersion<466:patient.surgeryRequest?.implant||patient.surgeryRequest?.removeArtificial273||patient.surgeryRequest?.cureScaria425)))return;
   const distance=(p:MaterialPile)=>p.owner.type==='ground'?(p.owner.x-patient.x)**2+(p.owner.z-patient.z)**2:Infinity;
   const sources=w.piles.filter(p=>materialAllowedForPlayer256(p)&&p.owner.type==='ground'&&allowedAreaAllows(w,doctor,p.owner)&&p.quantity>reservedSource(w,p.id)&&routeToJob(w,p.owner,reach,true));
   sources.sort((a,b)=>distance(a)-distance(b)||a.id-b.id);
@@ -39,7 +40,7 @@ export function planImplantIngredients(w:World,doctor:Pawn,patient:Pawn|WildAnim
   const candidates=excise?[...sources].sort((a,b)=>(isMedicine(b.item)?MEDICINES[b.item].potency:0)-(isMedicine(a.item)?MEDICINES[a.item].potency:0)||distance(a)-distance(b)||a.id-b.id):sources;
   for(const item of (excise?[undefined]:(Object.keys(MEDICINES) as MedicineItem[]).sort((a,b)=>MEDICINES[b].potency-MEDICINES[a].potency))){
     if(item!==undefined&&(!permitted(patient,item)||cure(patient)&&item==='herbal-medicine'))continue;
-    let needed=excise?4:cure(patient)?3:2;const selected:{pile:MaterialPile;quantity:number}[]=component?[{pile:component,quantity:1}]:[];
+    let needed='species'in patient&&patient.surgery466?animalSurgeryDoses466(patient.surgery466):excise?4:cure(patient)?3:2;const selected:{pile:MaterialPile;quantity:number}[]=component?[{pile:component,quantity:1}]:[];
     for(const pile of candidates){
       if((excise?!isMedicine(pile.item)||pile.item==='herbal-medicine'||!permitted(patient,pile.item):pile.item!==item)||medicineClaims(w,pile.id)>=10)continue;
       const quantity=Math.min(needed,pile.quantity-reservedSource(w,pile.id));if(quantity<=0)continue;
@@ -61,11 +62,14 @@ export function planImplantIngredients(w:World,doctor:Pawn,patient:Pawn|WildAnim
 /** Shared runtime/save ownership check. Clinical eligibility and bedside
  * reservation remain the caller's responsibility. It performs no mutation. */
 export function validImplantTaskRelations(w:World,doctor:Pawn,patient:Pawn|WildAnimal|undefined,task:IngredientTask425):boolean {
-  if(!patient||!task.implant&&!task.removeArtificial273&&!task.cureScaria425&&!task.exciseCarcinoma460||task.medicine)return false;
-  const excise=task.exciseCarcinoma460;
-  if(excise&&(!validExciseCarcinomaChoice460(excise,w.schemaVersion)||'species'in patient||task.implant||task.removeArtificial273||task.cureScaria425||excision(patient)?.conditionId!==excise.conditionId))return false;
+  if(!patient||!task.implant&&!task.removeArtificial273&&!task.cureScaria425&&!task.exciseCarcinoma460&&!task.operation466||task.medicine)return false;
+  const operation=task.operation466;
+  if(operation&&(!validAnimalSurgeryOperation466(operation,w.schemaVersion)||!('species'in patient)||!patient.surgery466||!sameAnimalSurgery466(patient.surgery466,operation)||task.implant||task.removeArtificial273||task.cureScaria425||task.exciseCarcinoma460))return false;
+  const excise=operation?.exciseCarcinoma460??task.exciseCarcinoma460;
+  if(excise&&(!validExciseCarcinomaChoice460(excise,w.schemaVersion)||'species'in patient&&!operation||task.implant||task.removeArtificial273||task.cureScaria425||excision(patient)?.conditionId!==excise.conditionId))return false;
   const cargo=w.piles.filter(p=>p.owner.type==='pawn'&&p.owner.pawnId===doctor.id);
-  const retained=(task.phase==='work'||task.phase==='treat')&&(isProstheticItem273(task.implant)||task.cureScaria425===true||!!excise);
+  const retained=(task.phase==='work'||task.phase==='treat')&&(isProstheticItem273(task.implant)||task.cureScaria425===true||!!excise||!!operation);
+  if(operation&&!excise&&task.phase==='treat')return !!task.consumedMedicine&&permitted(patient,task.consumedMedicine)&&cargo.length===0&&!task.ingredients?.length;
   if((task.phase==='work'||task.phase==='treat')&&!retained)return task.ingredients===undefined&&!!task.consumedMedicine&&permitted(patient,task.consumedMedicine)&&cargo.length===0;
   if(retained? !task.consumedMedicine||!permitted(patient,task.consumedMedicine)||cargo.length!==0:task.consumedMedicine!==undefined)return false;
   if(!task.ingredients?.length)return false;
@@ -89,7 +93,7 @@ export function validImplantTaskRelations(w:World,doctor:Pawn,patient:Pawn|WildA
       if(i.stage==='source'&&(groundCapacity(w,i.cell,i.item,doctor.id)<i.quantity||groundPile(w,i.cell)))return false;
     }
   }
-  return component===(required?1:0)&&doses===(excise?retained?3:4:task.cureScaria425?retained?2:3:retained?1:2)&&(!retained||(excise?task.consumedMedicine!=='herbal-medicine':medicine===task.consumedMedicine))&&held<=1&&cargo.length===held
+  return component===(required?1:0)&&doses===(operation?animalSurgeryDoses466(operation)-Number(retained):excise?retained?3:4:task.cureScaria425?retained?2:3:retained?1:2)&&(!retained||(excise?task.consumedMedicine!=='herbal-medicine':medicine===task.consumedMedicine))&&held<=1&&cargo.length===held
     &&((task.phase==='work'||task.phase==='treat')?retained&&task.ingredients.every(i=>i.stage==='placed'):task.phase==='pickup'?held===0&&task.ingredients.some(i=>i.stage==='source'):task.phase==='approach'&&(held===1||task.ingredients.every(i=>i.stage==='placed')));
 }
 
@@ -140,6 +144,7 @@ export function consumeImplantAnestheticDose273(w:World,task:IngredientTask425):
   markPileContentWrite379(pile).quantity--;markPileContentWrite379(i).quantity--;
   if(!pile.quantity)splicePileEntries(w.piles,w.piles.indexOf(pile),1);
   if(!i.quantity)task.ingredients=task.ingredients!.filter(j=>j!==i);
+  if(task.operation466&&!task.ingredients?.length)delete task.ingredients;
   refreshStock(w);
 }
 
@@ -148,7 +153,7 @@ export function consumeImplantAnestheticDose273(w:World,task:IngredientTask425):
  * Read the three real remaining doses BEFORE their final consumption; the
  * saved anesthetic item is the fourth. Existing recipes retain their contract. */
 export function exciseCarcinomaPotency460(task:IngredientTask425):number|undefined {
-  if(!task.exciseCarcinoma460||!task.consumedMedicine||task.consumedMedicine==='herbal-medicine'||!task.ingredients?.length)return;
+  if(!task.exciseCarcinoma460&&!task.operation466?.exciseCarcinoma460||!task.consumedMedicine||task.consumedMedicine==='herbal-medicine'||!task.ingredients?.length)return;
   const counts=new Map<MedicineItem,number>([[task.consumedMedicine,1]]);let count=1;
   for(const i of task.ingredients){
     if(i.stage!=='placed'||!isMedicine(i.item)||i.item==='herbal-medicine'||!Number.isSafeInteger(i.quantity)||i.quantity<1)return;

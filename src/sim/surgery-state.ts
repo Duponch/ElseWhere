@@ -34,9 +34,10 @@ export type SurgeryCommand={type:'surgery-request';pawnId:number;part:SurgicalLi
 
 /** Release state only; the common work release owns physical cargo drops. */
 export function releaseSurgeryState(world:World,doctor:Pawn):void {
-  if(doctor.animalCare?.cureScaria425&&doctor.animalCare.consumedMedicine){
+  if((doctor.animalCare?.cureScaria425||doctor.animalCare?.operation466)&&doctor.animalCare.consumedMedicine){
     const patient=world.wildlife?.animals.find(a=>a.id===doctor.animalCare!.animalId);
-    if(patient?.health?.scaria261)delete patient.health.scaria261.cureRequested425;
+    if(patient&&doctor.animalCare.operation466)delete patient.surgery466;
+    if(doctor.animalCare.cureScaria425&&patient?.health?.scaria261)delete patient.health.scaria261.cureRequested425;
   }
   const task=doctor.surgery;
   if(task?.consumedMedicine){const patient=world.pawns.find(p=>p.id===task.patientId);if(patient)delete patient.surgeryRequest;}

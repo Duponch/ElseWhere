@@ -29,18 +29,18 @@ export interface ImportedMedicalBill458 {
 }
 /** Pure source reader shared by medical recipe adapters. A list is not
  * silently collapsed to one operation; every rejected original is reported. */
-export function readMedicalBillCandidate458(ctx:ImportContext,source:RwsThing):{ok:true;candidate:ImportedMedicalBill458}|Refusal {
+export function readMedicalBillFacts458(source:RwsThing,resolvePart:(part:XmlNode)=>BodyPartId|undefined):{ok:true;candidate:Omit<ImportedMedicalBill458,'patient'>}|Refusal {
  const rows=items(source.node,'billStack/bills');
  if(rows.length!==1)return reject(rows.length?'File de plusieurs factures médicales non représentée par la demande native unique.':'Aucune facture médicale source.','model');
  const bill=rows[0]!,cls=bill.attrs?.Class;
  if(cls!=='Bill_Medical'&&cls!=='RimWorld.Bill_Medical')return reject('Classe de facture médicale inconnue.');
- const patient=ctx.w.pawns.find(p=>p.id===ctx.thingIds.get(source.id)),recipe=text(bill,'recipe'),load=num(bill,'loadID');
- if(!patient||!recipe||load===undefined||!Number.isSafeInteger(load)||load<0)return reject('Patient, recette ou identité de facture médicale introuvable.');
+ const recipe=text(bill,'recipe'),load=num(bill,'loadID');
+ if(!recipe||load===undefined||!Number.isSafeInteger(load)||load<0)return reject('Recette ou identité de facture médicale introuvable.');
  let part:BodyPartId|null=null;
  const rawPart=at(bill,'part');
  if(rawPart&&rawPart.attrs?.IsNull!=='True'&&(rawPart.children.length||text(rawPart))){
-  const index=num(rawPart,'index');part=text(rawPart,'body')==='Human'&&index!==undefined?HUMAN_PART_MAP[index]??null:null;
-  if(part===null)return reject('Partie médicale source non représentée par l’anatomie humaine native.','model');
+  part=resolvePart(rawPart)??null;
+  if(part===null)return reject('Partie médicale source non représentée par l’anatomie native.','model');
  }
  const keys=items(bill,'consumedMedicine/keys'),values=items(bill,'consumedMedicine/values'),consumedMedicine:{item:MedicineItem;quantity:number}[]=[];
  if(keys.length!==values.length)return reject('Compteur des médicaments consommés illisible.');
@@ -64,7 +64,13 @@ export function readMedicalBillCandidate458(ctx:ImportContext,source:RwsThing):{
  else if((num(bill,'ingredientSearchRadius')??999)!==999)policyReason='Rayon de collecte médical source non représenté par la demande native.';
  else if(items(bill,'uniqueRequiredIngredients').length)policyReason='Ingrédients médicaux uniques non représentés par cette demande native.';
  else if(text(filter,'onlySpecialFilters')==='True'||items(filter,'disallowedSpecialFilters').length||text(filter,'allowedHitPointsPercents')&&text(filter,'allowedHitPointsPercents')!=='0~1'||text(filter,'allowedQualityLevels')&&text(filter,'allowedQualityLevels')!=='Awful~Legendary')policyReason='Filtre détaillé des médicaments non représenté par la demande native.';
- return {ok:true,candidate:{patient,source,bill,id:`Bill_${load}`,recipe,part,allowedMedicine,consumedMedicine,...policyReason?{policyReason}:{}}};
+ return {ok:true,candidate:{source,bill,id:`Bill_${load}`,recipe,part,allowedMedicine,consumedMedicine,...policyReason?{policyReason}:{}}};
+}
+export function readMedicalBillCandidate458(ctx:ImportContext,source:RwsThing):{ok:true;candidate:ImportedMedicalBill458}|Refusal {
+ const read=readMedicalBillFacts458(source,part=>{const index=num(part,'index');return text(part,'body')==='Human'&&index!==undefined?HUMAN_PART_MAP[index]:undefined;});
+ if(!read.ok)return read;
+ const patient=ctx.w.pawns.find(p=>p.id===ctx.thingIds.get(source.id));
+ return patient?{ok:true,candidate:{...read.candidate,patient}}:reject('Patient médical d’origine introuvable.');
 }
 type NativeMedicalFront={request:Omit<SurgeryRequest,'requestedAt'>;work:number;acceptsMedicine:(item:MedicineItem)=>boolean};
 function medicalFront(candidate:ImportedMedicalBill458):NativeMedicalFront|Refusal {
@@ -132,7 +138,7 @@ export function bindImportedMedicalWork458(j:JobContext):Outcome {
  if(!isMedicine(medicine)||!front.acceptsMedicine(medicine)||!medicineAllowed(c.patient,medicine))return refuse('La dose source dépasse le plafond médical actuel ou le filtre de la recette.','model');
  const h=c.patient.health,born=h&&anestheticCivilBornAt271(h),started=num(driver,'billStartTick'),rawLeft=num(driver,'workLeft'),left=rawLeft===undefined?undefined:Math.fround(rawLeft),spent=num(driver,'ticksSpentDoingRecipeWork');
  if(!h?.anesthetic||born===undefined||!Number.isSafeInteger(started)||started!<0||started!>ctx.save.ticksGame||Math.floor(started!/10)!==born||left===undefined||left<=0||left>=front.work||!Number.isSafeInteger(spent)||spent!<10)return refuse('Anesthésie, début du travail, progression ou temps travaillé source non identifiables.');
- const placed=items(job,'placedThings'),excision=c.recipe==='ExciseCarcinoma',ingredients=excision?readPlacedExcisionDoses460(ctx,c,placed):undefined;
+ const placed=items(job,'placedThings'),excision=c.recipe==='ExciseCarcinoma',ingredients=excision?readPlacedExcisionDoses460(ctx,placed,item=>medicineAllowed(c.patient,item)):undefined;
  if(items(job,'targetQueueB').length||(excision?!ingredients:placed.some(n=>(num(n,'count')??0)>0)))return refuse('Les doses préparées ne correspondent pas aux piles et quantités réelles de la recette.','model');
  const need=c.patient.need,bed=need?.kind==='sleep'?w.structures.find(s=>s.id===need.bedId):undefined;
  if(!bed)return refuse('Le patient ne possède pas sa place réelle de repos opératoire.','model');

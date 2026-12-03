@@ -1,4 +1,5 @@
 import {importMedicalRequests458,isImportedMedicalDoBill458,bindImportedMedicalWork458} from './import-medical-bills-458.ts';
+import {isVeterinaryDoBill466} from './import-veterinary-bills-466.ts';
 import {smeltOrDestroyTotal433} from '../../sim/smelt-or-destroy-content-433.ts';
 import {bindImportedPaint438} from './import-paint-438.ts';
 import {bindImportedService439} from './import-service-jobs-439.ts';
@@ -332,6 +333,7 @@ export function importActiveJobs(ctx:ImportContext):void {
  for(const source of ctx.map.things){
   if(source.cls!=='Pawn'||source.def!=='Human')continue;
   const job=at(source.node,'jobs/curJob'),def=text(job,'def');if(!job||!def)continue;
+  if(def==='DoBill'&&isVeterinaryDoBill466(ctx,job))continue;
   // The patient's actual LayDown owns its bed slot before another pawn's
   // tending task can reserve that service. Source Thing order is immaterial.
   if(def==='DoBill'&&isImportedMedicalDoBill458(ctx,job))medical.push({source,job});else if(def==='TendPatient')tending.push({source,job});else importActiveJob(ctx,source,job,def);

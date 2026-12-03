@@ -1,5 +1,6 @@
 import {isAnimalBedKind440} from './animal-bed-kinds-440.ts';
 import {validSurgeryTaskShape} from './surgery-save.ts';
+import {animalSurgeryWork466,animalSurgeryRequestReason466,sameAnimalSurgery466,validAnimalSurgeryOperation466} from './animal-surgery-466.ts';
 import {validImplantTaskRelations} from './surgery-ingredients.ts';
 import {animalRestingSpot} from './animal-rest.ts';
 import {ROPE_STRETCH_WAIT377,ROPE_WORK_TICKS377,TRAIL_CELLS377} from './animal-leading-377.ts';
@@ -94,15 +95,35 @@ function validVeterinaryTask(w:World,p:Pawn,version:number):boolean {
   try {
   const c:unknown=p.animalCare;
   if(c===undefined)return true;
-  if(!obj(c)||!keys(c,['animalId','spot','phase','progress'],['medicine','duration',...version>=425?['cureScaria425','workCore425','ingredients','consumedMedicine']:[]])||!int(c.animalId,1,w.nextId-1))return false;
+  if(!obj(c)||!keys(c,['animalId','spot','phase','progress'],['medicine','duration',...version>=425?['cureScaria425','workCore425','ingredients','consumedMedicine']:[],...version>=466?['operation466']:[]])||!int(c.animalId,1,w.nextId-1))return false;
   const a=w.wildlife?.animals.find(a=>a.id===c.animalId);
   if(!a||!veterinaryCareSpeciesAllowed(a.species,version,a)||!validDomesticOwner(w,a,version)
     ||!obj(c.spot)||!keys(c.spot,['x','z'])||!int(c.spot.x,0,w.width-1)||!int(c.spot.z,0,w.height-1)
     ||!['pickup','approach','treat'].includes(String(c.phase))||!finite(c.progress,0)
-    ||(!c.cureScaria425&&(Object.hasOwn(c,'workCore425')||Object.hasOwn(c,'ingredients')||Object.hasOwn(c,'consumedMedicine')))
+    ||(!c.cureScaria425&&!c.operation466&&(Object.hasOwn(c,'workCore425')||Object.hasOwn(c,'ingredients')||Object.hasOwn(c,'consumedMedicine')))
     ||(c.phase==='treat'?!finite(c.duration,1,6000)||Number(c.progress)>=Number(c.duration):c.duration!==undefined||c.progress!==0))return false;
   if(!isColonist(p)||p.prisoner||p.visitor||p.draft||p.mental?.crisis||p.interruptedCargo||p.need||p.haul||p.cooking||p.hunting||p.research||p.ward||p.feed||p.tend||p.surgery||p.rescue||p.animalRescue||p.equipmentTask||p.burial||p.cleaning||p.firefighting||p.jobId!==null||p.melee||p.flee||p.recreation.task||p.orders.active!==null||p.animalHandling||p.animalFeed||p.priorities.doctor===0||!['moving','working','idle'].includes(p.state))return false;
   if(w.pawns.some(other=>other!==p&&(other.animalRescue?.animalId===a.id||other.animalCare?.animalId===a.id||other.animalFeed?.animalId===a.id||other.animalHandling&&leadingClaimIds(other.animalHandling).includes(a.id))))return false;
+  if(Object.hasOwn(c,'operation466')){
+    const operation=c.operation466,task=p.animalCare!,bed=animalRestingSpot(w,a);
+    if(!validAnimalSurgeryOperation466(operation,version)||!a.surgery466||!sameAnimalSurgery466(operation,a.surgery466)||!bed
+      ||Object.hasOwn(c,'cureScaria425')||Object.hasOwn(c,'medicine')||operation.exciseCarcinoma460&&p.skills.medicine.level<10
+      ||!int(c.workCore425,0)||Number(c.workCore425)%10!==0||animalSurgeryRequestReason466(w,a,operation,!!task.consumedMedicine))return false;
+    if(Object.hasOwn(c,'ingredients')){
+      if(!Array.isArray(c.ingredients)||c.ingredients.length>4||Object.keys(c.ingredients).length!==c.ingredients.length)return false;
+      const ids=new Set<number>();
+      for(const i of c.ingredients){
+        if(!obj(i)||!keys(i,['pileId','item','quantity','stage','cell'])||!int(i.pileId,1,w.nextId-1)||ids.has(Number(i.pileId))||!isMedicine(i.item as never)||!int(i.quantity,1,4)||!['source','held','placed'].includes(String(i.stage))
+          ||!obj(i.cell)||!keys(i.cell,['x','z'])||!int(i.cell.x,0,w.width-1)||!int(i.cell.z,0,w.height-1))return false;
+        ids.add(Number(i.pileId));
+      }
+    }
+    const work=animalSurgeryWork466(operation),done=Number(c.workCore425);
+    if(c.phase==='treat'?(work===0||c.duration!==work||done<10||done>work*10-10||Number(c.progress)+1e-7<done*.1||Number(c.progress)>done*1.6+1e-7
+      ||!isMedicine(c.consumedMedicine as never)||!a.health?.anesthetic||a.state!=='downed'||p.x!==task.spot.x||p.z!==task.spot.z)
+      :done!==0||Object.hasOwn(c,'consumedMedicine'))return false;
+    return validImplantTaskRelations(w,p,a,task);
+  }
   if(c.cureScaria425!==undefined){
     const bed=animalRestingSpot(w,a),task=p.animalCare!;
     return version>=425&&c.cureScaria425===true&&p.skills.medicine.level>=8&&!!bed&&!!a.health?.scaria261?.cureRequested425&&a.state==='downed'&&

@@ -1,5 +1,6 @@
 import {effectiveCore297} from '../sim/core-phase-297';
 import {defoliatorAge462,defoliatorRadius462} from '../sim/crashed-ship-state-462';
+import {animalSurgeryOptions466,animalSurgeryWork466} from '../sim/animal-surgery-466';
 import {excisableCarcinomas460} from '../sim/excise-carcinoma-460.ts';
 import {generalRemovalOptions459,generalRemovalRequestReason459} from '../sim/general-removal-459';
 import {COMMON_SURGERIES_458,commonSurgeryLabel458} from '../sim/common-surgery-458';
@@ -1295,7 +1296,25 @@ function animalPane(world: World, animal: WildAnimalView, rows: NativeRow[], dea
   });
   const careControl = find('animal-care')?.controls?.[0], settings: HealthSettingSpec[] = careControl ? [{ id: 'care', label: 'Médicaments :', kind: 'select', value: careControl.label, control: careControl, hint: 'Détermine les soins que les soigneurs donnent à cet animal et la meilleure catégorie de médicament utilisée.' }] : [];
   const pain = painLabel(health ? medicalPain(health) : 0), bleed = health ? health.injuries.reduce((sum, injury) => sum + injuryBleed(health, injury), 0) : 0;
-  tabs.push({ id: 'health', label: 'Santé', hint: tabHints.health, width: 630, height: 430, margin: 0, rows: cardRows({ type: 'health', tab: 'overview', tabs: { overview: control('health-overview', 'Vue d’ensemble', () => undefined, false, true, 'Capacités, lésions et politique de soins.'), operationsLabel: 'Opérations' }, settings,
+  const canOperate=world.schemaVersion>=466&&!dead&&!!animal.domestic;
+  if(!canOperate)healthPane='overview';
+  const overview=control('health-overview','Vue d’ensemble',()=>{healthPane='overview';resetCardScroll();},false,healthPane==='overview','Capacités, lésions et politique de soins.');
+  const surgeryTab=canOperate?control('health-operations',`Opérations${animal.surgery466?' (1)':''}`,()=>{healthPane='operations';resetCardScroll();},false,healthPane==='operations','Demandes opératoires de cet animal.'):undefined;
+  let operations:HealthOperationsSpec|undefined;
+  if(canOperate&&healthPane==='operations'){
+    const request=animal.surgery466,choices=animalSurgeryOptions466(world,animal);
+    const current=request&&choices.find(({operation})=>operation.part===request.part&&operation.common458===request.common458&&operation.removePart459===request.removePart459&&operation.exciseCarcinoma460?.conditionId===request.exciseCarcinoma460?.conditionId);
+    const task=request&&world.pawns.find(p=>p.animalCare?.animalId===animal.id&&p.animalCare.operation466)?.animalCare;
+    const add=!request&&choices.length?{...control('vet-add','Ajouter une opération…',()=>undefined),select:{value:'',options:choices.map((choice,i)=>({value:String(i),label:choice.label,hint:choice.reason,disabled:!!choice.reason})),onChange:(value:string)=>{
+      const choice=value===''?undefined:choices[Number(value)];if(choice&&!choice.reason)return command('vet-order',choice.label,{type:'animal-surgery466',animalId:animal.id,operation:choice.operation}).onActivate();
+    }}}:undefined;
+    const progress=task?.phase==='treat'&&task.operation466?` · ${Math.floor(100*task.progress/Math.max(1,animalSurgeryWork466(task.operation466)))} %`:'';
+    operations={note:'Couchage, vétérinaire et médicaments autorisés requis.',empty:'Aucune opération demandée.',add,request:request?{
+      label:`${current?.label??'Opération demandée'}${progress}`,hint:'La dose administrée conserve son effet après une annulation.',
+      cancel:command('vet-cancel','Annuler',{type:'animal-surgery466',animalId:animal.id}),
+    }:undefined};
+  }
+  tabs.push({ id: 'health', label: 'Santé', hint: tabHints.health, width: 630, height: 430, margin: 0, rows: cardRows({ type: 'health', tab: healthPane, tabs: { overview,operations:surgeryTab,operationsLabel:'Opérations' }, settings,operations,
     pain: dead ? undefined : { ...pain, hint: `Niveau de douleur : ${pct(health ? medicalPain(health) : 0)}` }, capacities: dead ? [] : capacitySpecs(Object.entries(body.capacities), key => capacityLabels[key] ?? key, key => capacityHelp[key] ?? ''), entries,
     bleed: bleed > .01 ? { text: `Saignement : ${pct(bleed)}/jour`, hint: 'Somme des plaies qui saignent encore.' } : undefined, emptyText: '(Aucun problème de santé)' }) });
   const order = ['journal', 'gear', 'social', 'training', 'needs', 'health'];

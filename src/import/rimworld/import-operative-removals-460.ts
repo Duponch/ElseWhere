@@ -1,6 +1,5 @@
 import {EXCISE_CARCINOMA_460,excisableCarcinomas460,exciseCarcinomaMedicine460} from '../../sim/excise-carcinoma-460.ts';
 import {GENERAL_REMOVAL_459} from '../../sim/general-removal-459.ts';
-import {medicineAllowed} from '../../sim/medicine-rules.ts';
 import {pileById} from '../../sim/pile-identity-directory.ts';
 import type {MedicineItem} from '../../sim/medicine-rules.ts';
 import type {SurgicalIngredient,SurgeryRequest} from '../../sim/surgery-state.ts';
@@ -33,7 +32,7 @@ export function medicalRemovalFront460(candidate:ImportedMedicalBill458):Removal
 
 /** Match Core's actual staged compounds, including mixed medical potencies.
  * The surgery owner will separately admit physical bedside and reservations. */
-export function readPlacedExcisionDoses460(ctx:ImportContext,candidate:ImportedMedicalBill458,placed:readonly XmlNode[]):SurgicalIngredient[]|undefined {
+export function readPlacedExcisionDoses460(ctx:ImportContext,placed:readonly XmlNode[],canUse:(item:MedicineItem)=>boolean):SurgicalIngredient[]|undefined {
  const ingredients:SurgicalIngredient[]=[],seen=new Set<number>();
  let doses=0;
  for(const item of placed){
@@ -41,7 +40,7 @@ export function readPlacedExcisionDoses460(ctx:ImportContext,candidate:ImportedM
   if(!Number.isSafeInteger(count)||count!<1||!source)return;
   const id=ctx.thingIds.get(source),pile=id===undefined?undefined:pileById(ctx.w,id);
   if(!pile||seen.has(pile.id)||pile.kind!=='medicine'||pile.owner.type!=='ground'||pile.quantity<count!
-    ||!exciseCarcinomaMedicine460(pile.item)||!medicineAllowed(candidate.patient,pile.item))return;
+    ||!exciseCarcinomaMedicine460(pile.item)||!canUse(pile.item))return;
   seen.add(pile.id);doses+=count!;
   ingredients.push({pileId:pile.id,item:pile.item,quantity:count!,stage:'placed',cell:{x:pile.owner.x,z:pile.owner.z}});
  }

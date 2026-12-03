@@ -293,6 +293,7 @@ import { advanceRaids,enableRaids,exitRaider } from './raids.ts';
 import { processRaider } from './raid-behavior.ts';
 import { advanceArrivals,applyArrival } from './arrivals.ts';
 import {advanceWandererJoin464} from './wanderer-join-464.ts';
+import {applyAnimalSurgery466} from './animal-surgery-466.ts';
 import { advanceQuests,applyQuestCommand } from './quests.ts';
 import { advanceFluIncidents } from './flu-incidents.ts';
 import {withdrawalDisruption402} from './mental-state.ts';
@@ -1104,6 +1105,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   }
   if(command.type==='animal-care-policy')return applyAnimalCarePolicy(world,command);
   if(command.type==='animal-cure-scaria')return applyAnimalScariaCure425(world,command);
+  if(command.type==='animal-surgery466')return applyAnimalSurgery466(world,command);
   if(command.type==='surgery-excise-carcinoma'||command.type==='surgery-remove-part'||command.type==='surgery-common'||command.type==='surgery-request'||command.type==='surgery-cancel'||command.type==='surgery-remove-prosthetic'||command.type==='surgery-harvest'||command.type==='surgery-install'||command.type==='surgery-cure-scaria')return applySurgery(world,command);
   if(command.type==='order-tend')return applyTending(world,command);
   if(command.type==='order-drafted-tend')return applyDraftedTending(world,command);

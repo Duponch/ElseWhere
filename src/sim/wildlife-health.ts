@@ -51,6 +51,7 @@ export function reconcileAnimalHealth(w:World,a:WildAnimal):BodyAssessment|undef
   const body=assessMedical(a.health),status=medicalStatus(a.health,body);if(status==='dead'){commitToxicDeath256(a.health,()=>healthRandom(w));commitScariaDeath261(a.health,scariaRotChance347(w)??(w.schemaVersion>=421?0:undefined),()=>healthRandom(w));if(a.health.scaria261)a.corpseRot=scariaCorpseRot261(a.health,a.corpseRot??{progress:0,atTick:w.tick});}
   if(w.schemaVersion>=256&&status==='dead'){if(a.state!=='dead'){detachHiveInsect256(w,a);const wasSpawned=!animalCarrier(w,a.id);dropAnimalContentsOnDeath256(w,a,wasSpawned);cancelAnimalLocalGroupIntents256(w,a.id);}delete a.mapBed;if(a.domestic)delete a.domestic.bedId;}
   if(status!=='mobile') {
+    if(status==='dead'&&a.surgery466)delete a.surgery466;
     delete a.animalThermalRefuge288;
     delete a.animalAreaReturn287;
     // A real downing also releases the implicit Hive job reservation now;
