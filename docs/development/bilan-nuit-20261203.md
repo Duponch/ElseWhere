@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 42 sont terminés et intégrés à main, qui passe au schéma 466. L'import 43 est terminé mais pas encore intégré : il sera intégré avec l'import 44, en cours.
-- **Performances :** perf17 à perf24 sont intégrés, perf23 en partie seulement. perf25 est en cours.
+- **Performances :** perf17 à perf25 sont intégrés, perf23 en partie seulement. perf26 est en cours.
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
 
@@ -133,8 +133,20 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   | Les Forges | 36,3 à 39,6 s | 33,4 à 37,0 s |
 
   - Les sept premiers gestes après ouverture ont été mesurés : zoom vers la vue d'ensemble, changement de projection, feu, pluie, particules, nouveau vêtement et espèce absente au chargement. Aucun n'est plus lent qu'avant.
-  - Il reste des à-coups qui existaient déjà : aux Forges, le premier changement de vêtement bloque environ 200 ms, le premier feu 40 à 98 ms et la première pluie jusqu'à 87 ms. **perf25 s'en occupe.**
+  - Il reste des à-coups qui existaient déjà : aux Forges, le premier changement de vêtement bloque environ 200 ms, le premier feu 40 à 98 ms et la première pluie jusqu'à 87 ms.
   - À ×6 aux Forges, l'application des ressources passe de 8,6–9 ms à 5,5–7 ms par envoi, et le contexte des surfaces de 3,8–4,2 ms à 2,3–2,6 ms. Le gain global sur le débit reste dans le bruit de mesure.
+- **perf25** a réduit ces à-coups de premier usage :
+
+  | Premier geste (tâche la plus longue) | Yes avant → après | Les Forges avant → après |
+  |---|---:|---:|
+  | Premier chapeau | 21–22 → 22–25 ms | 202–212 → 61–62 ms |
+  | Premier feu | 75–78 → 37–39 ms | 67–101 → 43–54 ms |
+  | Première pluie | 27 → 24–36 ms | 39–88 → 29–40 ms |
+
+  - En échange, le modèle du chapeau est préparé au chargement, qui prend environ une seconde de plus aux Forges.
+  - La fiche Conseils lit maintenant la croissance déjà calculée par le Worker. Sa première ouverture prend 14 ms au lieu de 55 sur Yes, et 23–28 ms au lieu de 70 aux Forges.
+  - À ×6, seules les cases touchées par une trace de saleté sont recalculées. Aux Forges, l'affichage gagne 3 à 7 ms par seconde, et le débit reste dans le bruit de mesure.
+- **perf26** reprend le chargement (la préparation des personnages et de leurs ombres prend encore environ 11 s), puis le calcul du Worker à ×6 aux Forges.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
@@ -159,8 +171,12 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
   - les stratégies de raid manquantes et les renforts alliés ;
   - l'opération sur une partie du corps imposée, les autres opérations préparées dans les parties RimWorld, les sujets de recherche des schémas et les matériaux du mobilier ;
   - puis la génération des candidats de départ.
-- **Toujours en échec sur main :** `death-thoughts-save-v274`, `food-readability-v393` et `infection-colony`.
-  - Dans ce dernier, un colon est blessé au tick 3005, puis personne ne le soigne et aucun médicament n'est utilisé. Il faut savoir si c'est un vrai défaut du jeu ; ce sera confié au prochain lot de jeu.
+- **Toujours en échec sur main :**
+  - Échecs anciens, déjà dans la liste des échecs connus du 23 novembre : `simulation.test.ts`, `infection-colony`, `death-thoughts-save-v274` et `food-readability-v393`.
+    - Dans `simulation.test.ts`, une partie engage plus de matière qu'une pile n'en contient.
+    - Dans `infection-colony`, un colon est blessé au tick 3005, puis personne ne le soigne et aucun médicament n'est utilisé.
+    - Il faut savoir si ce sont de vrais défauts du jeu. Je les confierai au prochain lot de jeu.
+  - `cooking-hat-353` attend 46 chapeaux et en trouve 48. La laine de mouton, ajoutée par l'import 41, crée deux chapeaux de plus, sans doute une valeur de test périmée.
   - Trois tests longs dépassent leur délai quand la machine est chargée, comme avant ces lots : les deux de la géothermie et celui de l'habitat.
 - **Fins de ligne dans ton dossier principal :** 685 fichiers suivis par git y sont en fins de ligne Windows (CRLF), alors que git les enregistre en fins de ligne Unix. Cela concerne 130 fichiers de `src`, 127 de `tests`, 238 de `docs`, 142 d'`artifacts` et 44 de `scripts`. Leur contenu est le même, mais les tests qui comparent l'empreinte d'un fichier échouent à tort dans ce dossier.
   - C'était la cause de l'échec du test de vitesse nocturne : j'ai restauré son seul fichier, et les quatre tests passent.
