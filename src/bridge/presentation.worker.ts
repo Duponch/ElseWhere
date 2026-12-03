@@ -139,6 +139,9 @@ const publicationSourceOwner={};
 const snapshots=new FixedPresentationEncoder(publicationSourceOwner);
 const auxiliary=new ResidentAuxiliaryEncoder(true,true,true,publicationSourceOwner);
 const sections=new ResidentSectionPhaseEncoder();
+// Set to zero for a fresh graphic anchor on every state publication.
+// The state journals and physical actor stream keep their own cadence.
+const CALM_GRAPHIC_ANCHOR_INTERVAL_MS=3000;
 startSimulationWorker(scope,message=>{
  if(message.type==='campaign-only'){snapshots.clearNatural();auxiliary.clear();sections.clear();}
  postOutput379(residentPublication(message));
@@ -152,7 +155,7 @@ startSimulationWorker(scope,message=>{
 },()=>new ResidentMotionRecorder(true),(_world,phase)=>{
  const packed=encodeCorePhaseWire379(phase);
  if(packed)postOutput379(packed.message,packed.transfer);else postOutput379(phase);
-},publicationSourceOwner,()=>new SourceMotionPhasePublisher297(publicationSourceOwner));
+},publicationSourceOwner,()=>new SourceMotionPhasePublisher297(publicationSourceOwner),CALM_GRAPHIC_ANCHOR_INTERVAL_MS);
 const runtimeInput379=scope.onmessage;
 if(!runtimeInput379)throw Error('Missing actual simulation command owner');
 scope.onmessage=event=>{
