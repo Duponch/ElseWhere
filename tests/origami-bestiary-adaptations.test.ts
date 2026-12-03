@@ -16,7 +16,6 @@ import type {AnimalBodyFact256} from '../src/sim/animal-anatomy-v256';
 import {bestiaryPaintProfile} from '../src/render/origami/reference-profiles';
 
 const ids=Object.keys(BESTIARY_ADAPTATION_MANIFEST.species) as BestiaryAdaptationId[];
-const expectedParents=['cougar','spelopede','caribou','fennec','raccoon','guinea_pig','timber_wolf','ibex','boar','capybara'];
 const protectedIds=['hare','snow-hare','deer','muffalo','gazelle','dromedary','red-fox','labrador-retriever','husky','yorkshire-terrier','elephant','fox','camel','dog','buffalo'];
 function meshes(root:THREE.Object3D):BestiaryMesh[]{const result:BestiaryMesh[]=[];root.traverse(object=>{if(object instanceof THREE.Mesh)result.push(object as BestiaryMesh);});return result;}
 function dispose(root:THREE.Object3D):void{for(const mesh of meshes(root))mesh.geometry.dispose();root.clear();}
@@ -46,8 +45,16 @@ const ADAPTATION_CONTRACTS:readonly PrivateContract[]=[
   const reference=createBestiaryReference(THREE),called:string[]=[];
   const guarded:BestiaryFactory={ids:reference.ids,materialRecords:reference.materialRecords,build(id){called.push(id);expect(protectedIds).not.toContain(id);return reference.build(id);}};
   const factory=createBestiaryAdaptations(THREE,undefined,undefined,guarded);
-  try{expect(factory.ids).toEqual(ids);for(const id of ids){const group=factory.build(id);try{expect(group.userData.referenceAdaptation?.parent).toBe(BESTIARY_ADAPTATION_MANIFEST.species[id].parent);expect(group.userData.referenceAdaptation?.literalCopy).toBe(false);}finally{dispose(group);}}
-   expect(called).toEqual(expectedParents);for(const id of protectedIds)expect(()=>factory.build(id)).toThrow('declared adaptation');expect(called).toEqual(expectedParents);
+  try{expect(factory.ids).toEqual(ids);
+   expect(BESTIARY_ADAPTATION_MANIFEST.species.cow.parent).toBe('yak');
+   expect(BESTIARY_ADAPTATION_MANIFEST.species.sheep.parent).toBe('ibex');
+   for(const id of ids){const before=called.length,group=factory.build(id);try{
+    const parent=BESTIARY_ADAPTATION_MANIFEST.species[id].parent;
+    expect(called.slice(before),id).toEqual([parent]);
+    expect(group.userData.referenceAdaptation?.parent).toBe(parent);
+    expect(group.userData.referenceAdaptation?.literalCopy).toBe(false);
+   }finally{dispose(group);}}
+   for(const id of protectedIds)expect(()=>factory.build(id)).toThrow('declared adaptation');expect(called).toHaveLength(ids.length);
   }finally{materials(reference);}
  }},
  {name:'typed adaptation port retains every raw JS triangle input, material, transform, eye and bound for all seven parents',run(){

@@ -55,7 +55,7 @@ describe('item 9 · baby animals use Core drawSize per life stage',()=>{
     expect(animalStageDrawScale('muffalo',adultAgeTicks('muffalo'))).toBe(1);
     expect(animalStageDrawScale('duck',0)).toBeCloseTo(.45/.87,12);
   });
-  test('every species keeps baby < juvenile < adult, including the smaller Core goat and pig babies',()=>{
+  test('every species keeps baby < juvenile < adult, including the smaller Core goat, pig and sheep babies',()=>{
     expect(new Set(ANIMAL_SPECIES_IDS)).toEqual(new Set(Object.keys(ANIMAL_SPECIES)));
     expect(new Set(ANIMAL_SPECIES_IDS).size).toBe(ANIMAL_SPECIES_IDS.length);
     for(const species of ANIMAL_SPECIES_IDS){
@@ -63,6 +63,7 @@ describe('item 9 · baby animals use Core drawSize per life stage',()=>{
       expect(adult,species).toBe(1);expect(baby,species).toBeLessThan(juvenile);expect(juvenile,species).toBeLessThan(1);
       if(species==='goat'){expect(baby).toBeCloseTo(.6/1.42,12);expect(juvenile).toBeCloseTo(1.15/1.42,12);}
       else if(species==='pig'){expect(baby).toBeCloseTo(.6/1.6,12);expect(juvenile).toBeCloseTo(1.15/1.6,12);}
+      else if(species==='sheep'){expect(baby).toBeCloseTo(.6/1.75,12);expect(juvenile).toBeCloseTo(1.3/1.75,12);}
       else if(species==='thrumbo'){expect(baby).toBeCloseTo(2.5/4.8,12);expect(juvenile).toBeCloseTo(4/4.8,12);}
       else expect(baby,species).toBeGreaterThanOrEqual(.45);
       expect(animalStageIndex(species,0)).toBe(0);
