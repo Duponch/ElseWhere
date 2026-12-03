@@ -143,6 +143,7 @@ function strip(value:unknown,version:number):void {
   }
   if(version<463)delete o.herdMigration463;
   if(version<464){delete o.wandererJoins464;delete o.questBirth464;}
+  if(version<465){delete o.meteorites465;delete o.meteorite465;}
   if(version<461)delete o.infestation461;
   if(version<460){
     delete o.exciseCarcinoma460;

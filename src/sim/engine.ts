@@ -118,6 +118,7 @@ import {isCaveHiveKind256} from './cave-hive-state-256.ts';
 import {advanceActualHiveComponents256} from './cave-hive-tick-256.ts';
 import {advanceInfestation461} from './infestation-461.ts';
 import {advanceCrashedShipParts462} from './crashed-ship-runtime-462.ts';
+import {advanceMeteorites465} from './meteorite-465.ts';
 import {isCrashedShipKind462} from './crashed-ship-state-462.ts';
 import {captureAnimalCombatThreats256} from './cave-hive-lord-256.ts';
 import {applyMaterialPermission256} from './material-permission-256.ts';
@@ -2076,7 +2077,9 @@ function advanceCoreMap297(world:World,boundary=false):CoreStepResult297 {
   const infestation=world.infestation461?.tunnels.length?advanceInfestation461(world):undefined;
   const infestationChanged=!!(infestation?.tunnelsChanged||infestation?.structuresChanged||infestation?.actorsChanged||infestation?.plantsChanged);
   const shipChanged=(world.shipCrashHistory462||world.crashedShipIncoming462?.length)?advanceCrashedShipParts462(world,result.core):false;
-  if(infestationChanged||shipChanged){state.physics.invalidate('impact');state.movement.invalidate();state.frame?.invalidate();}
+  const meteorite=world.meteorites465?.incoming.length?advanceMeteorites465(world,result.core):undefined;
+  if(meteorite?.unrepresented)event(world,'command',`${meteorite.unrepresented} blocs de la météorite n’ont pas trouvé de case libre à l’impact.`);
+  if(infestationChanged||shipChanged||meteorite?.terrainChanged){state.physics.invalidate('impact');state.movement.invalidate();state.frame?.invalidate();}
  if(result.requiresFull||moved.topologyChanged)state.frame?.invalidate();
  const frameStep301=state.frame?.advance(result.core);
  if(frameStep301?.requiresFull){state.physics.invalidate('impact');state.movement.invalidate();state.frame?.invalidate();}
@@ -2093,7 +2096,7 @@ function advanceCoreMap297(world:World,boundary=false):CoreStepResult297 {
  if(reactorStep?.completed)event(world,'command',reactorStep.completed===1?'Un réacteur stellaire a terminé son démarrage.':`${reactorStep.completed} réacteurs stellaires ont terminé leur démarrage.`);
  if(result.requiresFull||frameStep301?.requiresFull){state.movement.invalidate();invalidateHumanMoveSpeed297(world);}
  const actorsChanged=[...new Set(contactStep?.actorsChanged.length?[...physicalActorChanges298,...contactStep.actorsChanged]:physicalActorChanges298)];
- state.result={...result,observerEffects297:{threatsChanged:result.observerEffects297.threatsChanged||moved.topologyChanged||!!frameStep301?.requiresFull,audioChanged:result.observerEffects297.audioChanged||moved.topologyChanged||!!frameStep301?.requiresFull},requiresFull:result.requiresFull||moved.requiresFull||infestationChanged||shipChanged||!!frameStep301?.requiresFull||!!reactorStep?.completed||!!contactStep?.requiresFull||!!idleStep300?.requiresFull,deferredChange297:moved.deferredChange297,doorsMoved297:moved.doorsMoved297,actorsChanged};
+ state.result={...result,observerEffects297:{threatsChanged:result.observerEffects297.threatsChanged||moved.topologyChanged||!!frameStep301?.requiresFull,audioChanged:result.observerEffects297.audioChanged||moved.topologyChanged||!!frameStep301?.requiresFull},requiresFull:result.requiresFull||moved.requiresFull||infestationChanged||shipChanged||!!meteorite?.incomingChanged||!!frameStep301?.requiresFull||!!reactorStep?.completed||!!contactStep?.requiresFull||!!idleStep300?.requiresFull,deferredChange297:moved.deferredChange297,doorsMoved297:moved.doorsMoved297,actorsChanged};
  const movementCandidates=takeMovementMotionCandidates379(moved,world);
  if(!boundary&&movementCandidates&&!state.result.requiresFull){
   // Any later actual producer touching this actor cancels the movement pass's

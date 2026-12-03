@@ -93,6 +93,7 @@ import {initializeHydroponicBasin,hydroponicBasinAt} from '../../sim/hydroponics
 import {hydroponicPlantAllowed} from '../../sim/farming-save.ts';
 import {admitImportedNaturalBuilding,importCollapsedRock,importGatheringPolicy,importHydroponicPolicy} from './convert-natural-buildings.ts';
 import {importRwsInfestationTunnel461} from './import-infestation-461.ts';
+import {importRwsMeteorite465} from './import-meteorite-465.ts';
 import {admitRwsCrashedShip462,importRwsCrashedShipIncoming462} from './import-crashed-ships-462.ts';
 import {importRwsHiveOwners} from './convert-hive-owners.ts';
 import {initializeFirefoamPopper290} from '../../sim/firefoam-290.ts';
@@ -391,6 +392,7 @@ function importBuildings(ctx:ImportContext):void {
  for(const t of map.things){
   if(importRwsInfestationTunnel461(ctx,t))continue;
   if(importRwsCrashedShipIncoming462(ctx,t))continue;
+  if(importRwsMeteorite465(ctx,t))continue;
   if(!t.pos)continue;
   if(t.def==='SteamGeyser')continue;
   if(t.cls==='Frame'||t.cls.startsWith('Blueprint')){if(t.cls!=='Frame'&&t.cls!=='Blueprint_Build')notes.def('buildings',t.def,'dropped',undefined,CONSTRUCTION_NOTE);continue;}

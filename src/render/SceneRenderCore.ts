@@ -112,6 +112,7 @@ import {sceneProgramKeys,hasNewProgramKey} from './scene-program-keys';
 import { FurniturePresentation } from './FurnitureLayer';
 import {infestationMarkerParts461,sameInfestationMarkers461} from './infestation-parts-461';
 import {incomingShipParts462,sameIncomingShipParts462} from './crashed-ship-parts-462';
+import {meteoriteParts465,sameMeteoriteParts465} from './meteorite-parts-465';
 import { PawnLayer } from './PawnLayer';
 import { FrameMetrics } from './FrameMetrics';
 import { BoxBatches } from './BoxBatches';
@@ -1271,6 +1272,10 @@ export class SceneRenderCore {
     const oldArrivals=previousWorld?.crashedShipIncoming462,arrivals=world.crashedShipIncoming462;
     if((oldArrivals?.length||arrivals?.length)&&(newMap||resetPresentation||!sameIncomingShipParts462(oldArrivals,arrivals))){
       this.boxes.set(this.structureGroup,'crashed-ship-arrivals',incomingShipParts462(arrivals));
+    }
+    const oldMeteorites=previousWorld?.meteorites465?.incoming,meteorites=world.meteorites465?.incoming;
+    if((oldMeteorites?.length||meteorites?.length)&&(newMap||resetPresentation||!sameMeteoriteParts465(oldMeteorites,meteorites))){
+      this.boxes.set(this.structureGroup,'meteorite-arrivals',meteoriteParts465(meteorites));
     }
     if(application)this.hygiene.updateWorld(world,this.boxes,newMap);
     else this.hygiene.update(world,this.boxes,newMap);

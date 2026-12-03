@@ -1,4 +1,3 @@
-import {validateWandererJoins464} from '../sim/wanderer-join-save-464.ts';
 import {validServiceTransport439} from '../sim/service-order-state-439.ts';
 import {validDaylilyResource455} from '../sim/daylily-455.ts';
 import {captureResidentEdits379,orderedResourceOrdinals379,residentResourceEditCount379,type CapturedResidentEdits379} from './resident-resource-edit-rows-379';
@@ -86,8 +85,10 @@ import {validPrisonerStateRecord259} from '../sim/prisoner-save.ts';
 import {isAncientGeneratedFloor256} from '../sim/ancient-generated-floor-state-256.ts';
 import {validNaturalHiveLoss256} from '../sim/cave-hive-loss-256.ts';
 import {validInfestation461} from '../sim/infestation-state-461.ts';
+import {validMeteorites465} from '../sim/meteorite-state-465.ts';
 import {isCrashedShipKind462} from '../sim/crashed-ship-state-462.ts';
 import {validCrashedShipBuilding462,validateCrashedShipState462} from '../sim/crashed-ship-save-462.ts';
+import {validateWandererJoins464} from '../sim/wanderer-join-save-464.ts';
 import {validCaveHiveBuilding256,validateCaveHiveOwners256} from '../sim/cave-hive-save-256.ts';
 import {validateHiveRuntimeOwners256} from '../sim/cave-hive-runtime-save-256.ts';
 import {validMaterialPermission256} from '../sim/material-permission-256.ts';
@@ -1543,6 +1544,7 @@ export class SnapshotDecoder {
     if(message.world.arrivals?.pending&&!validBackgroundTransport(message.world.arrivals.pending,message.world.schemaVersion,true))return resync('Profil d’accueil invalide pour ce snapshot.');
     if(Array.isArray(message.world.quests?.entries)&&message.world.quests.entries.some(quest=>!validBackgroundTransport(quest,message.world.schemaVersion,true)))return resync('Profil d’asile invalide pour ce snapshot.');
     if(!validInfestation461(message.world,message.world.schemaVersion,message.world))return resync('Tunnels d’insectes invalides.');
+    if(Object.hasOwn(message.world,'meteorites465')&&!validMeteorites465(message.world,message.world.schemaVersion,message.world))return resync('Météorite en chute invalide.');
     if(!validMiscIncidents(message.world.miscIncidents,message.world.schemaVersion,message.world))return resync('Calendrier d’incidents divers invalide pour ce snapshot.');
     if(!validSmallIncidents(message.world.smallIncidents,message.world.schemaVersion,message.world))return resync('Calendrier de petites menaces invalide pour ce snapshot.');
     if(message.world.fluIncidents&&Object.hasOwn(message.world.fluIncidents,'immuneDiseases')&&!validFluIncidents(message.world as World,message.world.schemaVersion))return resync('Calendrier de maladies immunitaires invalide pour ce snapshot.');
@@ -1964,7 +1966,7 @@ export class SnapshotDecoder {
     const shelves=next.structures.some(s=>s.shelf!==undefined)||next.packed.some(p=>p.building.shelf!==undefined);
     const startingArrival=Object.hasOwn(next,'startingArrival'),ancientCaskets=next.structures.some(isAncientCasket256),playerCaskets=next.structures.some(s=>isPlayerCasket271(s)||isShipCasket277(s));
     const crashedShips=Object.hasOwn(next,'crashedShipIncoming462')||Object.hasOwn(next,'shipCrashHistory462');
-    if(crashedShips||next.banishedDepartures378||next.jobs.some(j=>j.wallDoor296?.plan)||next.ancientShrineWarnings||mineableIds.size||next.geysers||next.wildlife?.flyers?.length||collapsedRockIds.size||next.jobs.some(j=>j.tree)||next.piles.some(p=>p.innerResource)||startingArrival||ancientCaskets||playerCaskets||shelves||relationships||Object.hasOwn(next,'orbital')||Object.hasOwn(next,'mechanoids')||next.raids?.mechActive||next.raids?.extraMechActive261?.length||mechanicalCorpseIds.size||Object.hasOwn(next,'projectiles')||Object.hasOwn(next,'bombWaves')||next.pawns.some(p=>Object.hasOwn(p,'bombRefuge')||p.shooting!==undefined)){
+    if(next.meteorites465||crashedShips||next.banishedDepartures378||next.jobs.some(j=>j.wallDoor296?.plan)||next.ancientShrineWarnings||mineableIds.size||next.geysers||next.wildlife?.flyers?.length||collapsedRockIds.size||next.jobs.some(j=>j.tree)||next.piles.some(p=>p.innerResource)||startingArrival||ancientCaskets||playerCaskets||shelves||relationships||Object.hasOwn(next,'orbital')||Object.hasOwn(next,'mechanoids')||next.raids?.mechActive||next.raids?.extraMechActive261?.length||mechanicalCorpseIds.size||Object.hasOwn(next,'projectiles')||Object.hasOwn(next,'bombWaves')||next.pawns.some(p=>Object.hasOwn(p,'bombRefuge')||p.shooting!==undefined)){
       // Only the closed MAIN context can reuse its resource facts. Keep RAW
       // and non-strict collection/getter evaluation on the historical path.
       const owned=validation.resourceFacts&&(next.jobs.some(j=>j.wallDoor296?.plan)||startingArrival||ancientCaskets||playerCaskets||shelves||relationships||Object.hasOwn(next,'orbital'))
@@ -1986,6 +1988,11 @@ export class SnapshotDecoder {
       for(const tunnel of next.infestation461?.tunnels??[]){
         if(ids.has(tunnel.id))return resync('Identité de tunnel déjà utilisée.');
         ids.add(tunnel.id);
+      }
+      for(const fall of next.meteorites465?.incoming??[]){
+        if(ids.has(fall.id))return resync('Identité de météorite déjà utilisée.');
+        ids.add(fall.id);
+        for(const rock of fall.rocks){if(ids.has(rock.id))return resync('Identité de gisement en chute déjà utilisée.');ids.add(rock.id);}
       }
       if(next.ancientShrineWarnings&&!registerAncientShrineWarningIds256(next.ancientShrineWarnings,ids))return resync('Duplicate ancient shrine warning Thing identity.');
       if(validateDuckFlyers256(next,next.schemaVersion,ids).length)return resync('Propriétaire de transit animal dupliqué ou invalide.');

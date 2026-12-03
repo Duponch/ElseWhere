@@ -6,6 +6,7 @@ const labels:Record<PresentedPick['target']['kind'],string>={
   packed:'Bâtiment emballé',pile:'Pile',structure:'Bâtiment',resource:'Ressource',rock:'Roche',job:'Chantier',
   growing:'Zone de culture',stockpile:'Stockage',plan:'Plan',
   'infestation-tunnel':'Tunnel d’insectes',
+  'meteorite-incoming':'Météorite en chute',
 };
 const sameRect=(a:DOMRect,b:DOMRect)=>a.width===b.width&&a.height===b.height&&a.left===b.left&&a.top===b.top;
 

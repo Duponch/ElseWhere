@@ -891,6 +891,7 @@ function objectLabel(world: World, selected: MapObjectSelection): string {
   if (selected.kind === 'resource') { const resource = world.resources.find(r => r.id === selected.id); return resource ? resource.species ? wildPlantTitle(resource.species, floraDefinition(resource)?.label ?? resource.species) : resource.kind : 'Ressource absente'; }
   if (selected.kind === 'plan') { const plan = planById369(world, selected.id); return plan ? planLabel369(plan) : 'Plan absent'; }
   if(selected.kind==='infestation-tunnel')return 'Tunnel d’insectes';
+  if(selected.kind==='meteorite-incoming')return 'Météorite en chute';
   // Core InspectPaneUtility.AdjustedLabelFor: the rock Thing's LabelCap.
   if (selected.kind === 'rock') { const tile = world.tiles[selected.id]; return tile?.terrain === 'rock' ? rockThingLabel(tile) : 'Massif rocheux'; }
   return ({ growing: 'Zone de culture', stockpile: 'Zone de stockage', rock: 'Massif rocheux', geyser: 'Geyser', job: 'Ordre de travail' } as Record<string, string>)[selected.kind] ?? selected.kind;
@@ -1063,6 +1064,9 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
     }
   } else if(selected.kind==='infestation-tunnel'){
     rows.push(row('infestation-state','Activité','La roche se soulève. Des insectes approchent.'));
+  } else if(selected.kind==='meteorite-incoming'){
+    const fall=world.meteorites465?.incoming.find(t=>t.id===selected.id);
+    if(fall)rows.push(row('meteorite-impact','Impact dans',`${(Math.max(0,fall.impactCore-effectiveCore297(world))/60).toLocaleString('fr-FR',{maximumFractionDigits:1})} s`));
   } else if (selected.kind === 'pile') {
     const pile = world.piles.find(pile => pile.id === selected.id); if (pile) {
       const max = pileMaxHp(pile, world.schemaVersion), info = itemInformation(pile, world);
