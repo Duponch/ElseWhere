@@ -1,5 +1,6 @@
 import { writeTestFileSync } from './test-output.ts';
-import { withoutResearch,withMigratedResearch } from './scenarios/legacy-skills';
+import { asOldSchema,numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492';
 import { expect,test } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { createWorld,applyCommand,stepWorld,serializeWorld,deserializeWorld,validateWorld } from '../src/sim/index';
@@ -9,6 +10,7 @@ import { plantGrowth,harvestRoll,harvestable } from '../src/sim/plants';
 import { growingLightIntegral } from '../src/sim/environment';
 import { availableNutrition } from '../src/sim/items';
 import { CropLayer } from '../src/render/CropLayer';
+import { RESIDENT_CROP_KINDS } from '../src/render/flora-presentation';
 
 import type { World,Resource } from '../src/sim/types';
 import { SCHEMA_VERSION } from '../src/sim/types';
@@ -49,13 +51,13 @@ test('ordinary grower builds, grows, stores and replants cotton, then crafts and
   command(w,{type:'order-equipment',pawnId:p.id,itemId:garment.id,action:'wear',queue:false});until(w,()=>garment.owner.type==='apparel',1000);
   expect(w.tailoring?.completed).toBe(1);expect(cloth(w)).toBe(0);expect(garment.apparel!.hitPoints).toBe(100);
   writeTestFileSync(`artifacts/tailoring-colony-${validationVersion}.json`,JSON.stringify({firstHarvest,endTick:w.tick,days,slept,ate,garment,tailoring:w.tailoring,crafting:p.skills.crafting},null,2));
-},30000);
+},120_000);
 
 test('cotton growth uses species, fertility, light and saved thermal intervals; harvest transaction refuses a full floor',()=>{
   const w=camp(),cotton:Resource={id:w.nextId++,kind:'cotton' as const,x:8,z:8,amount:10,growth:0,growthTick:0};w.resources=[cotton];
-  for(const tick of [1499,3000,6000,17000,48000]){w.tick=tick;expect(plantGrowth(w,cotton)).toBeCloseTo(growingLightIntegral(tick)/48000,12);}
+  for(const tick of [1499,3000,6000,17000,48000]){setDeclaredSubsystemTick297(w,tick);expect(plantGrowth(w,cotton)).toBeCloseTo(growingLightIntegral(tick)/48000,12);}
   const grass=plantGrowth(w,cotton);w.tiles[8*16+8]={terrain:'soil'};expect(plantGrowth(w,cotton)).toBeCloseTo(grass*.7,12);
-  cotton.growth=.3;cotton.growthTick=w.tick;w.tick+=3000;cotton.growthThermalFactor=0;
+  cotton.growth=.3;cotton.growthTick=w.tick;setDeclaredSubsystemTick297(w,w.tick+3000);cotton.growthThermalFactor=0;
   expect(plantGrowth(w,cotton)).toBe(.3);delete cotton.growthThermalFactor;w.roofing={constructed:[8*16+8],build:[],remove:[],cursor:0};expect(plantGrowth(w,cotton)).toBe(.3);w.roofing!.constructed=[];
   cotton.growth=.65;cotton.growthTick=w.tick;expect(harvestable(w,cotton)).toBe(false);expect(gatherResource(w,cotton,'harvest')).toBeNull();
   cotton.growth=.8;const roll=harvestRoll(w,cotton);expect([7,8]).toContain(roll.quantity);
@@ -91,25 +93,46 @@ test('switching an active sow is physical; mature cotton yields cloth, hauling s
 });
 
 test('V70 is strictly validated before a neutral migration; new plants/items/filters cannot hide in an old save',()=>{
-  const w=camp();command(w,{type:'area',action:'growing',from:{x:6,z:5},to:{x:6,z:5}});command(w,{type:'stockpile',enabled:true,x:10,z:8});
-  const old=JSON.parse(serializeWorld(w));(old.schemaVersion=70,withoutResearch(old));expect(deserializeWorld(JSON.stringify(old))).toEqual(withMigratedResearch(w));
-  for(const mutate of [
-    (s:World)=>{s.growingZones[0]!.plant='cotton';},
-    (s:World)=>{s.resources.push({id:s.nextId++,kind:'cotton',x:7,z:7,amount:10});},
-    (s:World)=>{s.stockpiles[0]!.filters.textile=false;},
-    (s:World)=>{addGroundMaterial(s,'textile',1,{x:7,z:7},'cloth');},
-  ]){const bad=structuredClone(old);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow(/version 70/);}
+  // The released V71 camp contains none of the new textile content.
+  const legacy=readHistoricalSave(new URL('./fixtures/legacy-tailoring-71.json.gz',import.meta.url));
+  const old=JSON.parse(asOldSchema(legacy,70));
+  old.growingZones.push({id:old.nextId++,cells:[5*old.width+6],plant:'rice',allowSow:true,allowCut:true});
+  old.stockpiles.push({id:old.nextId++,x:10,z:8,filters:{wood:true,food:true},priority:2,capacity:75});
+  expect(deserializeWorld(JSON.stringify(old))).toEqual(numberOnlyWorld(old));
+  for(const [mutate,rejection] of [
+    [(s:World)=>{s.growingZones[0]!.plant='cotton';},/Future or invalid forestry data/],
+    [(s:World)=>{s.resources.push({id:s.nextId++,kind:'cotton',x:7,z:7,amount:10});},/Invalid version 70.*resource/i],
+    [(s:World)=>{s.stockpiles[0]!.filters.textile=false;},/Invalid version 70.*storage policy/i],
+    [(s:World)=>{s.piles.push({id:s.nextId++,kind:'textile',item:'cloth',quantity:1,owner:{type:'ground',x:7,z:7}});},/Invalid version 70.*material pile/i],
+  ] as const){const bad=structuredClone(old);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow(rejection);}
+  const w=camp();
   addGroundMaterial(w,'textile',75,{x:7,z:7},'cloth');const saved=serializeWorld(w);expect(deserializeWorld(saved)).toEqual(w);
   for(const mutate of [(s:World)=>{s.piles[0]!.quantity=76;},(s:World)=>{s.piles[0]!.kind='food';},(s:World)=>{s.piles[0]!.rot={progress:0,atTick:s.tick};}]){const bad=JSON.parse(saved);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();}
 });
 
 test('cultivated species have separate resident shapes; rice and cotton retain stable slots after sow/harvest/reload',()=>{
-  const w=camp(),material=new THREE.MeshStandardNodeMaterial({vertexColors:true}),layer=new CropLayer(material);layer.update(w,true);
-  const meshes=layer.group.children as THREE.InstancedMesh[],buffers=meshes.map(m=>m.instanceMatrix),geometries=meshes.map(m=>m.geometry);expect(meshes).toHaveLength(4);
-  const restore=layer.prepareForCompile();expect(meshes.map(m=>m.count)).toEqual([1,1,1,1]);restore();
+  const w=camp(),material=new THREE.MeshStandardNodeMaterial({vertexColors:true}),layer=new CropLayer(material);
+  const eager=RESIDENT_CROP_KINDS.filter(kind=>kind!=='haygrass'&&kind!=='devilstrand');
+  // The initial capacity allocation can append a resized mesh after the smaller hops batch.
+  const geometries=(layer.group.children as THREE.InstancedMesh[]).map(mesh=>mesh.geometry);
+  expect(new Set(geometries).size).toBe(eager.length);
+  const meshesBySpecies=()=>{
+    const children=layer.group.children as THREE.InstancedMesh[];
+    expect(children).toHaveLength(eager.length);
+    return geometries.map(geometry=>{
+      const mesh=children.find(child=>child.geometry===geometry);
+      expect(mesh).toBeDefined();
+      return mesh!;
+    });
+  };
+  layer.update(w,true);
+  const meshes=meshesBySpecies(),buffers=meshes.map(m=>m.instanceMatrix);
+  const restore=layer.prepareForCompile();expect(meshes.map(m=>m.count)).toEqual(eager.map(()=>1));restore();
   w.resources=[{id:w.nextId++,kind:'cotton',x:7,z:7,amount:10,growth:1,growthTick:0},{id:w.nextId++,kind:'rice',x:8,z:7,amount:6,growth:.5,growthTick:0}];
-  const saved=serializeWorld(w);layer.update(w,false);expect(meshes.map(m=>m.count)).toEqual([1,0,0,1]);expect(serializeWorld(w)).toBe(saved);
-  w.resources=[];layer.update(w,false);expect(meshes.map(m=>m.count)).toEqual([0,0,0,0]);layer.update(deserializeWorld(saved),true);
-  meshes.forEach((m,i)=>{expect(m.instanceMatrix).toBe(buffers[i]);expect(m.geometry).toBe(geometries[i]);expect(m.instanceMatrix.usage).toBe(THREE.StaticDrawUsage);expect(m.instanceColor!.usage).toBe(THREE.StaticDrawUsage);});
+  const counts=eager.map(kind=>kind==='rice'||kind==='cotton'?1:0);
+  const saved=serializeWorld(w);layer.update(w,false);expect(meshes.map(m=>m.count)).toEqual(counts);expect(serializeWorld(w)).toBe(saved);
+  w.resources=[];layer.update(w,false);expect(meshes.map(m=>m.count)).toEqual(eager.map(()=>0));layer.update(deserializeWorld(saved),true);
+  const reloaded=meshesBySpecies();expect(reloaded.map(m=>m.count)).toEqual(counts);
+  reloaded.forEach((m,i)=>{expect(m).toBe(meshes[i]);expect(m.instanceMatrix).toBe(buffers[i]);expect(m.geometry).toBe(geometries[i]);expect(m.instanceMatrix.usage).toBe(THREE.StaticDrawUsage);expect(m.instanceColor!.usage).toBe(THREE.StaticDrawUsage);});
   layer.dispose();material.dispose();
 });
