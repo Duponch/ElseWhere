@@ -32,6 +32,7 @@ import {corpsePartAbsent,validCorpseConsumption} from '../src/sim/corpse-anatomy
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {at} from '../src/import/rimworld/xml.ts';
 import {animalPartId256} from '../src/sim/animal-anatomy-v256.ts';
+import {validApparelShape} from '../src/sim/apparel-save.ts';
 
 const fixture=readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8');
 function context(){
@@ -91,9 +92,29 @@ describe('RimWorld physical item adoption',()=>{
   const old=JSON.parse(encoded);old.schemaVersion=390;
   expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/historical save.*Novel/i);
  });
- it('migrates a valid 402 colony by changing only the schema number',()=>{
-  const {w}=context(),old=asOldSchema(serializeWorld(w),402);
+ it('migrates a prepared valid 402 colony by changing only the schema number',()=>{
+  // Before 454 the importer adapted this fixture's WoolSheep pants to
+  // muffalo wool. Prepare that older catalogue explicitly: the unchanged RWS
+  // now imports real sheep wool, which an original 402 reader must reject.
+  expect(fixture.match(/<stuff>WoolSheep<\/stuff>/g)).toHaveLength(1);
+  const historicalSource=fixture.replace('<stuff>WoolSheep</stuff>','<stuff>WoolMuffalo</stuff>');
+  const {world:w,thingIds}=convertRwsSave(readRwsSave(historicalSource),{planet:false});
+  expect(w.piles.find(p=>p.id===thingIds.get('Apparel_Pants304'))).toMatchObject({item:'muffalo-wool-pants'});
+  const old=asOldSchema(serializeWorld(w),402);
   expect(serializeWorld(deserializeWorld(old))).toBe(old.replace('"schemaVersion":402',`"schemaVersion":${SCHEMA_VERSION}`));
+ });
+ it('keeps exact imported sheep-wool apparel prospective instead of relabelling it as valid 402 or 453 content',()=>{
+  const {w}=context(),pants=w.piles.find(p=>p.item==='sheep-wool-pants')!;
+  expect(pants).toMatchObject({kind:'apparel',apparel:{material:'sheep-wool'}});
+  expect(validApparelShape(pants as unknown as Record<string,unknown>,454)).toBe(true);
+  const current=serializeWorld(w);
+  expect(serializeWorld(deserializeWorld(current))).toBe(current);
+  for(const version of [402,453]){
+   const old=asOldSchema(current,version);
+   expect(JSON.parse(old).piles.find((p:{id:number})=>p.id===pants.id)).toEqual(pants);
+   expect(validApparelShape(pants as unknown as Record<string,unknown>,version)).toBe(false);
+   expect(()=>deserializeWorld(old)).toThrow(/Future animal product in older save/);
+  }
  });
  it('admits only the bounded Core rare-update excess on a corpse',()=>{
   const rot={progress:114.4,atTick:200,rareCredit391:14.4};
