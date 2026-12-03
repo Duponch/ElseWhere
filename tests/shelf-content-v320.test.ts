@@ -2,7 +2,7 @@ import {expect,test} from 'vitest';
 import {applyCommand,createWorld} from '../src/sim/index';
 import type {Job,MaterialPile,Structure} from '../src/sim/types';
 import {footprintCells,footprintContains} from '../src/sim/definitions';
-import {FURNITURE_DEFINITIONS,FURNITURE_MATERIALS,isFurnitureMaterial} from '../src/sim/furniture-stats';
+import {FURNITURE_DEFINITIONS,FURNITURE_MATERIALS} from '../src/sim/furniture-stats';
 import {constructionMaterials,constructionRecipe,validConstructionMaterial} from '../src/sim/construction-materials';
 import {structureMaxHp} from '../src/sim/thing-damage-rules';
 import {FURNITURE_TRAVEL,canStandAt} from '../src/sim/furniture-travel';
@@ -12,19 +12,23 @@ import {constructionObstruction,constructionObstructions} from '../src/sim/const
 import {COMPLEX_FURNITURE_RESEARCH_COST} from '../src/sim/research';
 import {deconstructionCamp} from './scenarios/deconstruction';
 
+const shelfMaterials=[
+  ['wood',229],['steel',229],['jade',256],['granite-blocks',229],['limestone-blocks',229],
+  ['marble-blocks',229],['sandstone-blocks',229],['slate-blocks',229],
+  ['silver',474],['gold',474],['plasteel',474],['uranium',474],
+] as const;
+
 test.each(['shelf','small-shelf'] as const)('%s uses ordinary stuff factors without quality and rejects historical construction',kind=>{
   const def=FURNITURE_DEFINITIONS[kind],amount=kind==='shelf'?20:10,work=kind==='shelf'?500:250,hp=kind==='shelf'?100:50;
   expect(def).toMatchObject({stuff:amount,coreWork:work,maxHitPoints:hp,quality:false,research:'complex-furniture',constructionSkill:0});
-  expect(constructionMaterials(kind)).toEqual(['wood','steel','jade','granite-blocks','limestone-blocks','marble-blocks','sandstone-blocks','slate-blocks']);
-  for(const material of constructionMaterials(kind)){
-    if(!isFurnitureMaterial(material))throw Error('Shelf admitted a material outside its native furniture catalogue');
+  expect(constructionMaterials(kind)).toEqual(shelfMaterials.map(([material])=>material));
+  for(const [material,firstSchema] of shelfMaterials){
     const factors=FURNITURE_MATERIALS[material],recipe=constructionRecipe({kind,material});
     expect(recipe.ingredients).toEqual([{item:material,quantity:amount}]);
     expect(recipe.coreWork).toBe(Math.round(work*factors.workFactor+factors.workOffset));
     expect(recipe.work).toBe(Math.ceil(recipe.coreWork/10));
     expect(structureMaxHp({kind,material})).toBe(Math.round(hp*factors.hitPointsFactor));
     expect(validConstructionMaterial(kind,material,228)).toBe(false);
-    const firstSchema=material==='jade'?256:229;
     expect(validConstructionMaterial(kind,material,firstSchema-1)).toBe(false);
     expect(validConstructionMaterial(kind,material,firstSchema)).toBe(true);
   }
