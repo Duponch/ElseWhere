@@ -6,6 +6,7 @@ import * as food from '../src/sim/wildlife-food.ts';
 import * as rest from '../src/sim/animal-rest.ts';
 import {animalNutritionMax} from '../src/sim/animal-life.ts';
 import {createMedicalRecord,addResolvedInjury} from '../src/sim/injury-state.ts';
+import * as medical from '../src/sim/injury-state.ts';
 import type {Structure} from '../src/sim/types.ts';
 import type {WildAnimal} from '../src/sim/wildlife-state.ts';
 
@@ -42,9 +43,12 @@ test('a clinical animal on a committed edge retains its early capacity assessmen
  const {w,a}=fixture();a.health={...createMedicalRecord(w.tick-1),body:'hare'};
  addResolvedInjury(a.health,'left-front-leg','bruise',500,()=>.999999);
  a.motion={from:{x:5,z:6},to:{x:6,z:6},start:w.tick-1,end:w.tick+2,speedFactor:1,terrainDelay:0};a.state='moving';
- const body=vi.spyOn(health,'animalBody');advanceWildlife(w);
- expect(body.mock.calls.some(([animal])=>animal===a)).toBe(true);
- expect(a.health.tick).toBe(w.tick);expect(a.motion.end).toBe(w.tick+2);
+ // Health reconciliation already assesses this record and shares that
+ // projection with wildlife. The clinical assessment must still happen
+ // before the committed edge causes the decision pass to return early.
+ const edge=structuredClone(a.motion),body=vi.spyOn(medical,'assessMedical');advanceWildlife(w);
+ expect(body.mock.calls.some(([record])=>record===a.health)).toBe(true);
+ expect(a.health.tick).toBe(w.tick);expect(a.motion).toEqual(edge);
 });
 
 test('an animal with no rest action does not read pen geometry',()=>{
