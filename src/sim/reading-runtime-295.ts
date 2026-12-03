@@ -7,7 +7,7 @@ import {knownCell256} from './exploration-visibility-256.ts';
 import {allowedAreaAllows} from './allowed-area-state.ts';
 import {reservedSource} from './materials.ts';
 import {readingBook295,readingPile295,readingSourceAllowed295,readingPickupCandidates295,readingTaskSiteValid295,chooseReadingPlace295,chooseReadingStorage295} from './reading-space-295.ts';
-import {novelJoyFactor295} from './book-state-295.ts';
+import {novelJoyFactor295,textbookMaxSkillLevel295} from './book-state-295.ts';
 import {addSchematicResearch391} from './research.ts';
 import {bookcaseBonusAt383} from './bookcase-room-383.ts';
 import {gainRecreation,RECREATION_GAIN} from './recreation-rules.ts';
@@ -125,16 +125,19 @@ export function processReading295(world:World,pawn:Pawn,context:NeedContext):boo
   if(!readingTaskSiteValid295(world,task)||!same(pawn,task.target))return stop(world,pawn);
   const volume=book.book!,roomBonus=bookcaseBonusAt383(world,pawn,context.recreationTopology);
   pawn.state='recreating';gainRecreation(pawn.recreation,'reading',RECREATION_GAIN*(volume.revision===1?novelJoyFactor295(volume.quality):1)*roomBonus);
-  if(volume.revision===1){
-   pawn.skills.intellectual??={level:0,xp:0,dailyXp:0,passion:0};learnSkill(pawn.skills.intellectual,XP_SCALE,pawn);
-  }else if(volume.lessons){
-   for(const {skill,gain} of volume.lessons){
-    pawn.skills[skill]??={level:0,xp:0,dailyXp:0,passion:0};
-    learnSkill(pawn.skills[skill]!,Math.round(gain*10*XP_SCALE*roomBonus),pawn);
+  if(volume.revision===2){
+   if(volume.lessons){
+    for(const {skill,gain} of volume.lessons){
+     pawn.skills[skill]??={level:0,xp:0,dailyXp:0,passion:0};
+     if(pawn.skills[skill]!.level<textbookMaxSkillLevel295(volume.quality))learnSkill(pawn.skills[skill]!,Math.round(gain*10*XP_SCALE*roomBonus),pawn);
+    }
+   }else{
+    for(const {project,gain} of volume.topics)if(project)addSchematicResearch391(world,project,gain*10*roomBonus,context.event);
    }
-  }else{
-   for(const {project,gain} of volume.topics)if(project)addSchematicResearch391(world,project,gain*10*roomBonus,context.event);
   }
+  // JobDriver_Reading grants 0.1 XP per Core tick after the book's outcomes,
+  // for every book. Room bonus and lesson quality do not scale this baseline.
+  pawn.skills.intellectual??={level:0,xp:0,dailyXp:0,passion:0};learnSkill(pawn.skills.intellectual,XP_SCALE,pawn);
   task.elapsed++;
   if(task.elapsed<readingDuration295(task)&&(manual||pawn.recreation.level<99.99))return true;
   rememberRoomUse(world,pawn,'recreation');context.event(`${pawn.name} termine sa lecture.`);awaiting(pawn,task,'return');

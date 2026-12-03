@@ -14,7 +14,7 @@ import {interruptWork,retryInterruptedCargo} from '../src/sim/interrupted-cargo.
 import {releaseWork} from '../src/sim/work-release.ts';
 import {blockedCells,reachableCells} from '../src/sim/pathfinding.ts';
 import {personalMoodThoughts} from '../src/sim/mood.ts';
-import {learningFactor,XP_SCALE} from '../src/sim/skills.ts';
+import {learningFactor,XP_SCALE,xpRequired} from '../src/sim/skills.ts';
 import {updateRecreation} from '../src/sim/recreation-rules.ts';
 import {WEAPON_QUALITIES} from '../src/sim/equipment-rules.ts';
 import {NOVEL_JOY_FACTORS_295} from '../src/sim/book-state-295.ts';
@@ -83,6 +83,46 @@ test('all seven qualities scale joy only; one raw XP per local read step follows
   expect(p.recreation.level-joy).toBeCloseTo(.144*NOVEL_JOY_FACTORS_295[i]!*.75,10);expect(skill.xp-xp).toBe(Math.round(XP_SCALE*factor));
   expect(w.rng).toBe(rng);expect(w.nextId).toBe(nextId);expect(book.quantity).toBe(1);
  }
+});
+
+test('all three books grant the driver Intellectual baseline independently of their own outcome',()=>{
+ for(const item of ['novel','textbook','schematic'] as const){
+  const {w,p,book}=active();
+  // Prepared outcome boundary on the paid original; pickup and delivery are
+  // established by this fixture's separate native continuation.
+  const metadata={quality:'normal' as const,title:book.book!.title,description:book.book!.description};
+  book.item=item;
+  if(item==='textbook')book.book={...metadata,revision:2,lessons:[{skill:'construction',gain:.1}]};
+  if(item==='schematic')book.book={...metadata,revision:2,topics:[{coreDef:'Autodoors',project:'autodoors',gain:.016}]};
+  p.skills.intellectual={level:18,xp:0,dailyXp:0,passion:1};
+  const expected=Math.round(XP_SCALE*learningFactor(p.skills.intellectual,p)),before=structuredClone(book.book),rng=w.rng,nextId=w.nextId;
+  processReading295(w,p,context(w,p));
+  expect(p.skills.intellectual.xp).toBe(expected);expect(p.skills.intellectual.dailyXp).toBe(expected);
+  expect(book.book).toEqual(before);expect(book.owner).toEqual({type:'pawn',pawnId:p.id});expect(w.rng).toBe(rng);expect(w.nextId).toBe(nextId);
+ }
+});
+
+test('textbook lessons stop at each Core quality cap while actual reading and its baseline continue',()=>{
+ const caps=[2,5,8,10,12,14,16];
+ for(let i=0;i<WEAPON_QUALITIES.length;i++)for(const offset of [-1,0,1]){
+  const {w,p,book}=active(),cap=caps[i]!;
+  book.item='textbook';book.book={revision:2,quality:WEAPON_QUALITIES[i]!,title:'Manuel témoin',description:'Limite de la leçon.',lessons:[{skill:'construction',gain:.1}]};
+  p.skills.construction={level:cap+offset,xp:0,dailyXp:0,passion:1};p.skills.intellectual={level:18,xp:0,dailyXp:0,passion:1};
+  const joy=p.recreation.level,lessonXp=Math.round(XP_SCALE*learningFactor(p.skills.construction,p)),baselineXp=Math.round(XP_SCALE*learningFactor(p.skills.intellectual,p));
+  processReading295(w,p,context(w,p));
+  expect(p.skills.construction.xp).toBe(offset<0?lessonXp:0);expect(p.skills.intellectual.xp).toBe(baselineXp);expect(p.recreation.level).toBeGreaterThan(joy);
+  expect(book.owner).toEqual({type:'pawn',pawnId:p.id});expect(readingActive295(p)).toBe(true);
+ }
+});
+
+test('crossing the lesson cap stops only later lesson ticks and does not cap the driver Intellectual XP',()=>{
+ const {w,p,book}=active();
+ book.item='textbook';book.book={revision:2,quality:'normal',title:'Manuel témoin',description:'Dernière leçon.',lessons:[{skill:'construction',gain:.1},{skill:'intellectual',gain:.1}]};
+ p.skills.construction={level:7,xp:xpRequired(7)-1,dailyXp:0,passion:1};p.skills.intellectual={level:8,xp:0,dailyXp:0,passion:1};
+ const baselineXp=Math.round(XP_SCALE*learningFactor(p.skills.intellectual,p));
+ processReading295(w,p,context(w,p));expect(p.skills.construction.level).toBe(8);const after=structuredClone(p.skills.construction);
+ expect(p.skills.intellectual.xp).toBe(baselineXp);
+ processReading295(w,p,context(w,p));expect(p.skills.construction).toEqual(after);expect(p.skills.intellectual.xp).toBe(2*baselineXp);
 });
 
 test('auto800/manual500 count actual reading; a manual full-joy session continues and still learns',()=>{

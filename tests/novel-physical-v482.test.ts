@@ -1,5 +1,5 @@
 import {expect,test} from 'vitest';
-import {copyNovelBook295,generateNovelBook295,isNovelBook295,novelJoyFactor295,NOVEL_JOY_FACTORS_295} from '../src/sim/book-state-295.ts';
+import {copyNovelBook295,generateNovelBook295,generateStudyBook391,isNovelBook295,novelJoyFactor295,NOVEL_JOY_FACTORS_295} from '../src/sim/book-state-295.ts';
 import {WEAPON_QUALITIES} from '../src/sim/equipment-rules.ts';
 import {ITEM_DEFINITIONS,legacyItem} from '../src/sim/items.ts';
 import {orbitalStock,orbitalRandom} from '../src/sim/orbital-stock.ts';
@@ -36,6 +36,7 @@ test('a native orbital textbook can be purchased, delivered and read for its own
  const book=w.piles.find(p=>p.item==='textbook'&&p.owner.type==='orbital-ship'&&p.owner.shipId===ids.shipId)!;
  if(book.book?.revision!==2||!book.book.lessons)throw Error('Expected an original textbook');
  const skill=book.book.lessons[0]!.skill;
+ reader.skills[skill]={level:1,xp:0,dailyXp:0,passion:0};
  expect(w.piles.some(p=>p.item==='schematic'&&p.book?.revision===2&&p.book.topics?.length===1)).toBe(true);
  command(w,{type:'order-orbital-trade',pawnId:reader.id,shipId:ids.shipId,consoleId:ids.consoleId});
  until(w,()=>reader.orbitalTrade?.phase==='ready');
@@ -65,6 +66,17 @@ test('strict metadata guard rejects future fields and accessors without reading 
  const values=[null,[],{...book(),revision:2},{...book(),title:' '},{...book(),title:'A\nB'},{...book(),description:''},{...book(),quality:'fine'},{...book(),hitPoints:60},{...book(),quest:true},{...book(),[Symbol('future')]:true},accessor,hidden,Object.assign(Object.create({future:true}),book())];
  for(const value of values)expect(isNovelBook295(value)).toBe(false);
  expect(gets).toBe(0);expect(isNovelBook295(Object.assign(Object.create(null),book()))).toBe(true);
+});
+
+test('future study books use Core quality rates without changing their two-draw commercial contract',()=>{
+ const skillRates=[.05,.075,.1,.125,.15,.175,.2],researchRates=[.008,.012,.016,.02,.024,.028,.032],seen=new Set<string>();
+ for(const item of ['textbook','schematic'] as const)for(const draws of [[.5,.5],[Math.exp(-2),.125],[Math.exp(-2),.25],[1/4294967296,.25]]){
+  let count=0;const book=generateStudyBook391(item,55,()=>draws[count++]!),quality=WEAPON_QUALITIES.indexOf(book.quality);seen.add(book.quality);
+  expect(count).toBe(2);
+  if(book.lessons)expect(book.lessons[0]!.gain).toBe(skillRates[quality]);
+  else expect(book.topics[0]!.gain).toBe(researchRates[quality]);
+ }
+ expect(seen).toEqual(new Set(['normal','good','excellent','masterwork']));
 });
 
 test('commercial generation consumes exactly two private draws and persists original identity-derived fiction',()=>{

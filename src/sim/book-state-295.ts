@@ -9,6 +9,10 @@ export const NOVEL_MAX_HIT_POINTS_295=60;
 export const NOVEL_TITLE_MAX_LENGTH_295=96;
 export const NOVEL_DESCRIPTION_MAX_LENGTH_295=640;
 export const NOVEL_JOY_FACTORS_295=Object.freeze([1.2,1.4,1.6,1.8,2,2.25,2.5] as const);
+/** BookOutcomeDoerGainSkillExp caps its lesson, not the reading driver's
+ * separate Intellectual experience. The cap is checked before each tick. */
+export const TEXTBOOK_MAX_SKILL_LEVELS_295=Object.freeze([2,5,8,10,12,14,16] as const);
+export const textbookMaxSkillLevel295=(quality:WeaponQuality):number=>TEXTBOOK_MAX_SKILL_LEVELS_295[WEAPON_QUALITIES.indexOf(quality)]!;
 export interface NovelBook295 {revision:1;quality:WeaponQuality;title:string;description:string;author?:string}
 export type StudyBookItem391='textbook'|'schematic';
 export interface TextbookLesson391 {skill:BackgroundSkillId;gain:number}
@@ -106,7 +110,7 @@ export function generateStudyBook391(item:StudyBookItem391,identity:number,rando
    crafting:'artisanat',artistic:'arts',cooking:'cuisine',medicine:'médecine',intellectual:'méthode scientifique',
    social:'vie sociale',shooting:'tir',melee:'combat rapproché'}[skill];
   return {revision:2,quality,title:`Manuel de ${label}`,description:`Des exercices et des exemples pratiques de ${label}.`,
-   lessons:[{skill,gain:[.05,.0625,.075,.1,.125,.15,.2][WEAPON_QUALITIES.indexOf(quality)]!}]};
+   lessons:[{skill,gain:[.05,.075,.1,.125,.15,.175,.2][WEAPON_QUALITIES.indexOf(quality)]!}]};
  }
  const topic=([
   {coreDef:'Autodoors',project:'autodoors'},
@@ -115,5 +119,5 @@ export function generateStudyBook391(item:StudyBookItem391,identity:number,rando
  ] as const)[identity%3]!;
  const subject=RESEARCH_PARENT_LABELS[topic.project];
  return {revision:2,quality,title:`Schéma · ${subject}`,description:`Un dossier technique sur la recherche ${subject}.`,
-  topics:[{...topic,gain:[.006,.012,.016,.02,.024,.028,.032][WEAPON_QUALITIES.indexOf(quality)]!}]};
+  topics:[{...topic,gain:[.008,.012,.016,.02,.024,.028,.032][WEAPON_QUALITIES.indexOf(quality)]!}]};
 }
