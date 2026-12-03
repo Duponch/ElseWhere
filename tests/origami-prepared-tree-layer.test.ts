@@ -18,6 +18,8 @@ import type {Resource} from '../src/sim/types';
 import type {TreeModel} from '../src/render/models/TreeModels';
 import type {TextureSurfaceSlot} from '../src/render/surfaces/TextureSurface';
 import {StaticSceneCompiler435} from '../src/render/StaticSceneCompiler435';
+import {shadowCasterMask} from '../src/render/shadow-casters';
+import {DEFAULT_SHADOW_SETTINGS} from '../src/render/shadow-settings';
 import {writeTestFileSync} from './test-output';
 
 const settings={impasto:0,wear:0,edges:0,blackEdges:.79,edgeWidth:1.7,strokeImperfection:.15,contourImperfection:.6};
@@ -120,7 +122,7 @@ test('the shared final resource family retains the same packed models and435 pag
   expect(cached).toBeGreaterThan(0);expect(direct).toBeGreaterThan(0);
   const triangles=meshes.reduce((sum,m)=>sum+Math.min(m.geometry.drawRange.count,m.geometry.index!.count)/3,0);
   const originals=meshes.map(mesh=>({mesh,geometry:mesh.geometry,material:mesh.material,index:mesh.geometry.index,fields:Object.fromEntries(Object.entries(mesh.geometry.attributes).map(([k,a])=>[k,{attribute:a,array:a.array,bytes:new Uint8Array(a.array.buffer,a.array.byteOffset,a.array.byteLength).slice()}]))}));
-  compiler.reconcile([f.group],f.layer.compiledMaterials435());const pages=[...compiler.meshes()],facts=compiler.snapshot();
+  compiler.reconcile([f.group],f.layer.compiledMaterials435(),shadowCasterMask(DEFAULT_SHADOW_SETTINGS));const pages=[...compiler.meshes()],facts=compiler.snapshot();
   expect(facts).toMatchObject({candidateFamilies:1,pageObjects:1,sourceObjects:meshes.length,unmergedNativeObjects:0,sourceActiveTriangles:triangles,compiledActiveTriangles:triangles,fallbacks:0});
   expect(facts.pages.flatMap(page=>page.blocks)).toHaveLength(meshes.length);expect(facts.pages.reduce((n,page)=>n+page.sources,0)).toBe(meshes.length);
   const bank=catalog(f.layer.treeBakeDemand().models,31,f.context);banks.push(bank);const stage=f.layer.prepareTreeAssetCatalog(bank.bank);stages.push(stage);stage.warmup.forEach(mesh=>(mesh.material as THREE.Material).addEventListener('dispose',()=>materialDisposals++));
