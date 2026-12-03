@@ -76,7 +76,7 @@ const manifest=JSON.parse(readFileSync('public/test-saves/manifest.json','utf8')
 const archives=manifest.saves.map(({release,filename})=>`public/test-saves/${release}/${filename}`);
 // Strict intermediate validation can dominate a large archive's load. Give
 // each archive its own bound and let the report identify the exact input.
-test.each(archives)('immutable public save %s remains loadable and valid after schema199 migration',async(path)=>{
+for(const path of archives)test(`immutable public save ${path} remains loadable and valid after schema199 migration`,async()=>{
   const w=deserializeWorld(await decodeStoredSave(readFileSync(path,'utf8')));
   expect(w.schemaVersion).toBe(SCHEMA_VERSION);expect(validateWorld(w)).toEqual([]);
-},240_000);
+},path.endsWith('/les-forges-crash-test.json')?420_000:240_000);

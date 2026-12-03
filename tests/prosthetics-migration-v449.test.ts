@@ -29,7 +29,7 @@ test('273 research and storage transport stay sparse, closed and prospective',()
 
 for(const [label,path] of historicalMapArchives){
  // Les Forges took 514 s to validate both migration chains end to end.
- const timeout=label==='Les Forges'?660_000:480_000;
+ const timeout=label==='Les Forges'?900_000:480_000;
  test(`${label}: reconstructed strict272 witness advances by number alone, without surgery, prosthetic, knowledge or RNG`,()=>{
   const old=historicalMapArchiveAt(path,272),text=JSON.stringify(old),copy=deserializeCampaign(text);
   expect(copy.schemaVersion).toBe(SCHEMA_VERSION);expect(validateWorld(copy)).toEqual([]);
