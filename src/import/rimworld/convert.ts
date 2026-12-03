@@ -112,7 +112,7 @@ import {ITEM_DEFINITIONS,type ItemId} from '../../sim/items.ts';
 import {setMaterialForbidden256} from '../../sim/material-permission-256.ts';
 import {invalidateTerrainJournal} from '../../sim/terrain-mutation-journal.ts';
 import {projectProgress,readProjectProgress,researchCost,researchPrerequisite,RESEARCH_SCALE,type ResearchProject} from '../../sim/research.ts';
-import {terrainBridgeable256} from '../../sim/natural-terrain-runtime-256.ts';
+import {terrainBridgeable256,terrainSupportsAffordance256} from '../../sim/natural-terrain-runtime-256.ts';
 import {createGeographicSiteClimate256,climateDate} from '../../sim/site-climate.ts';
 
 import type {CoreFactionNames} from '../../sim/world-faction-core-names.ts';
@@ -413,10 +413,13 @@ function importBuildings(ctx:ImportContext):void {
   if(!placed){notes.def('buildings',t.def,'dropped',spec.kind,'Emprise impossible à reproduire dans Elsewhere.');continue;}
   const s=buildStructure(ctx,t,spec.kind,placed);if(!s)continue;
   const cells=footprintCells(s);
+  if(spec.kind==='waterproof-conduit'&&cells.some(c=>!ctx.inside(c)||!terrainSupportsAffordance256(w.tiles[ctx.index(c)]!,'WaterproofConduitable',w))){
+   notes.def('buildings',t.def,'dropped',spec.kind,'Le conduit étanche exige le support Core WaterproofConduitable du terrain non recouvert.');continue;
+  }
   if(cells.some(c=>{
    if(!ctx.inside(c))return true;
    const i=ctx.index(c),other=occupied.get(i),tile=w.tiles[i]!;
-   return tile.terrain==='rock'||spec.kind!=='watermill-generator'&&isWaterTerrain(tile.terrain)&&!tile.bridge||!!other&&(isWallAttachment(spec.kind)||isWallAttachment(other.kind)?sharesConstructionLayer(other.kind,s.kind,w.schemaVersion,other.orientation,s.orientation):!isConduitKind(spec.kind)&&!isConduitKind(other.kind))||isWallAttachment(spec.kind)&&(attachments.get(i)?.some(a=>sharesConstructionLayer(a.kind,s.kind,w.schemaVersion,a.orientation,s.orientation))??false);
+   return tile.terrain==='rock'||spec.kind!=='watermill-generator'&&spec.kind!=='waterproof-conduit'&&isWaterTerrain(tile.terrain)&&!tile.bridge||!!other&&(isWallAttachment(spec.kind)||isWallAttachment(other.kind)?sharesConstructionLayer(other.kind,s.kind,w.schemaVersion,other.orientation,s.orientation):!isConduitKind(spec.kind)&&!isConduitKind(other.kind))||isWallAttachment(spec.kind)&&(attachments.get(i)?.some(a=>sharesConstructionLayer(a.kind,s.kind,w.schemaVersion,a.orientation,s.orientation))??false);
   })){
    notes.def('buildings',t.def,'dropped',spec.kind,isWallAttachment(spec.kind)?'Applique murale : cellule pleine, terrain incompatible ou face déjà occupée.':'Emplacement occupé ou sur roche/eau dans Elsewhere.');continue;
   }

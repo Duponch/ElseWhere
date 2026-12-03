@@ -136,6 +136,7 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   {id:'chemfuel-generator',title:'Générateur à biocarburant',hint:'2 × 2 fixe · 100 acier + 3 composants · 1 000 W · réservoir de 30 biocarburants, vide à construire · 4,5 unités/jour, arrêt par commutateur ou panne · ravitaillement au contact',key:'',category:'power'},
   {id:'power-conduit',title:'Câble électrique',hint:'cliquer ou tracer une ligne droite · 1 acier par case · peut passer sous un mur · aucun remboursement à la déconstruction',key:'',category:'power'},
   {id:'hidden-conduit',title:'Câble électrique dissimulé',hint:'2 acier par case · caché · incombustible · protégé des dégâts · cliquer ou tracer une ligne droite',key:'',category:'power'},
+  {id:'waterproof-conduit',title:'Câble électrique étanche',hint:'10 acier par case · eau peu profonde ou boue sans pont · 80 PV · aucun remboursement · cliquer ou tracer une ligne droite',key:'',category:'power'},
   {id:'power-switch',title:'Interrupteur électrique',hint:'1 × 1 · coupe le réseau après intervention d’un colon · Travail : Manutention',key:'',category:'power'},
   {id:'battery',title:'Batterie',hint:'1 × 2 · 600 Wj · rendement de charge 50 % · recherche Batteries · Q / E pour tourner',key:'',category:'power'},
   {id:'geothermal-generator',title:'Centrale géothermique',hint:'6 × 6 fixe · 340 acier + 8 composants · Construction 8 · 3 600 W constants sans combustible · placer le geyser sur les quatre cases centrales du plan · recherche Énergie géothermique',key:'',category:'power'},

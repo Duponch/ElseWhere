@@ -24,6 +24,9 @@ export function terrainExtraDeterioration256(tile:Pick<Tile,'terrain'|'floor'|'b
 /** Complete affordances apply only to newly introduced identities or a true
  * geographic site3. Neutral migrations keep old rough-stone graves literal. */
 export function terrainSupportsAffordance256(tile:Pick<Tile,'terrain'|'bridge'|'floor'>&Partial<Pick<Tile,'mineable'>>,need:TerrainAffordance256,w:TerrainRuntimeMetadata256):boolean {
+  // The new cable uses a specific Core substrate tag. Historical neutral
+  // dry-ground support below must never grant a future arbitrary affordance.
+  if(need==='WaterproofConduitable')return (w.schemaVersion??0)>=472&&!tile.bridge&&!tile.floor&&isNaturalTerrain256(tile.terrain)&&DEFS[tile.terrain].affordances.includes(need);
  if(!terrainAvailable256(tile.terrain,w.schemaVersion??255))return false;
  if(isAncientGeneratedFloor256(tile.floor))return (w.schemaVersion??255)>=256&&terrainRetainsFloor(tile,w)&&FLOOR_AFFORDANCES.includes(need);
  if(tile.bridge)return (terrainBridgeable256(tile.terrain,w.schemaVersion??255)||validDrainedBridge413(tile.terrain,w.schemaVersion??255))&&(need==='Walkable'||need==='Light');

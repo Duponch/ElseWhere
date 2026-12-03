@@ -37,7 +37,7 @@ export const BUILDING_MAP:Readonly<Record<string,DefMapping<BuildingSpec>>>={
  BiofuelRefinery:b('biofuel-refinery',3,2),ElectricCrematorium:b('electric-crematorium',3,2),
  SculptureSmall:b('small-sculpture'),SculptureLarge:b('large-sculpture'),SculptureGrand:b('grand-sculpture',2,2),
  PowerConduit:b('power-conduit'),HiddenConduit:b('hidden-conduit'),
- WaterproofConduit:a('power-conduit','Conduit étanche : devient un conduit ordinaire.'),PowerSwitch:b('power-switch'),Battery:b('battery',1,2),
+ WaterproofConduit:b('waterproof-conduit'),PowerSwitch:b('power-switch'),Battery:b('battery',1,2),
  WoodFiredGenerator:b('wood-generator',2,2),ChemfuelPoweredGenerator:b('chemfuel-generator',2,2),SolarGenerator:b('solar-generator',4,4),
  WindTurbine:b('wind-turbine',7,2),GeothermalGenerator:b('geothermal-generator',6,6),
  WatermillGenerator:b('watermill-generator',5,6),

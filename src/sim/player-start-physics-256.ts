@@ -91,6 +91,7 @@ export const START_STRUCTURE_PHYSICS_256={
  "wind-turbine":{"defId":"WindTurbine","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "power-conduit":{"defId":"PowerConduit","passability":0,"edifice":false,"door":false,"fence":false,"fullFill":false},
  "hidden-conduit":{"defId":"HiddenConduit","passability":0,"edifice":false,"door":false,"fence":false,"fullFill":false},
+  "waterproof-conduit":{"defId":"WaterproofConduit","passability":0,"edifice":false,"door":false,"fence":false,"fullFill":false},
  "power-switch":{"defId":"PowerSwitch","passability":0,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "battery":{"defId":"Battery","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "solar-generator":{"defId":"SolarGenerator","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
