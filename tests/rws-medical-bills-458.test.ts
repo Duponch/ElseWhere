@@ -142,7 +142,7 @@ it('resumes the original carried surgical dose away from the bedside with its re
 
 it.each(['reservation','dose','destination','work','queue','edge'] as const)('refuses contradictory surgical travel proof: %s',kind=>{
  const {ctx,w,doctor,patient,source}=carriedPreparation();
- if(kind==='reservation')at(ctx.map.node,'reservationManager/reservations')!.children=[];
+ if(kind==='reservation')at(ctx.map.node,'reservationManager/reservations')!.children.splice(0);
  if(kind==='dose')at(source.node,'jobs/curJob/targetB')!.text='Thing_OtherDose';
  if(kind==='destination')at(source.node,'pather/destination')!.text=raw(w,{x:1,z:1});
  if(kind==='work')at(source.node,'jobs/curDriver/ticksSpentDoingRecipeWork')!.text='1';
