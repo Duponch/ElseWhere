@@ -1,5 +1,102 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Schéma 446 · `codex-perf19` · 3 décembre
+
+Le témoin est `c5b1c02b`. Une instance de Chrome WebGPU en mode normal recharge la sauvegarde avant chaque fenêtre, avec le son et la musique désactivés et le compositeur standard. Les trois paires de 12 s à ×6 alternent A/B, B/A puis A/B. A conserve l’ancrage graphique pendant les phases de sections compatibles. B reprend la cadence graphique d’avant perf16 avec les mêmes journaux et lecteurs que A. Le temps par seconde additionne l’adoption et l’application des ancrages et des phases de sections. Le débit compte le front physique effectivement publié.
+
+| Trois paires A → B | Yes | Les Forges |
+|---|---|---|
+| Fil d’affichage, ms/s | 95,75 / 91,99 / 99,50 → 93,17 / 94,06 / 103,47 | 91,35 / 92,10 / 92,73 → 89,06 / 88,94 / 101,36 |
+| Macro-tics publiés/s | 34,61 / 34,40 / 34,93 → 34,95 / 34,47 / 35,30 | 32,31 / 29,62 / 31,31 → 30,54 / 29,82 / 29,86 |
+| Ancrages graphiques appliqués/s | 2,42–2,57 → 3,00–3,25 | 0,42 → 0,90–0,99 |
+| Adoption par ancrage, ms | 15,87–17,06 → 16,47–18,09 | 42,34–49,74 → 48,72–52,24 |
+
+Le changement de cadence donne un écart apparié de −2,58 à +3,97 ms/s sur Yes et de −3,16 à +8,63 ms/s aux Forges. Le front des Forges perd 1,77 et 1,45 macro-tic/s dans deux paires et en gagne 0,20 dans l’autre. Yes gagne 0,07 à 0,37 macro-tic/s. Les données ne justifient pas de revenir aux ancrages systématiques ni de prévoir une règle différente selon la colonie. Le Worker de présentation conserve un intervalle graphique de 3 s. Une valeur zéro rétablit l’ancrage à chaque publication d’état et laisse les sections journalisées actives. Les 18 comparaisons de pixels à état et caméra fixes sont identiques. Données `tmp/perf-20261202/perf19/cadence-*`.
+
+### Profil du Worker à ×6
+
+Le chronométrage entoure le calcul des dix pas Core par macro-tic, puis la préparation des publications, phases d’acteurs comprises. Le transfert est mesuré dans `postMessage` et séparé de l’encodage. Le temps actif du Worker inclut aussi l’observation des acteurs, la préparation audio et les lectures entre calcul et publication. Deux fenêtres Chrome de 36 s sur séries rechargées, Les Forges puis Yes.
+
+| Mesure dans Chrome | Yes | Les Forges |
+|---|---:|---:|
+| Simulation, ms/macro-tic | 17,10 | 21,46 |
+| Encodage et préparation des publications, ms/macro-tic | 4,46 | 5,92 |
+| `postMessage`, ms/macro-tic | 0,16 | 0,18 |
+| Temps actif total du Worker, ms/macro-tic | 23,37 | 30,25 |
+| Macro-tics publiés/s | 34,98 | 32,02 |
+
+Le profil V8 du même Worker, empaqueté et exécuté sous Node, sert à attribuer les coûts. Le profil de 36 s couvre 878,2 macro-tics aux Forges et 1 212,7 sur Yes. Les durées inclusives ci-dessous peuvent s’imbriquer. La simulation chronométrée sous Node donne 28,48 ms aux Forges et 20,82 ms sur Yes. Le débit de référence reste celui de Chrome.
+
+| Profil V8, ms/macro-tic | Yes | Les Forges |
+|---|---:|---:|
+| Passe faune | 4,09 | 4,32 |
+| Planification du travail | 3,58 | 3,44 |
+| Mise à jour des besoins | 0,55 | 0,87 |
+| Exécution des besoins, dont le sommeil | 1,71 | 0,17 |
+| Cuisine et transport | 0,49 | 2,30 |
+| Fin des travaux | 0,02 | 0,67 |
+| Température et flore | 0,49 | 0,92 |
+| Observation des dépendances des acteurs avant publication | 1,16 | 1,53 |
+| Encodage binaire des phases d’acteurs | 0,41 | 1,35 |
+
+Les mesures sont dans `tmp/perf-20261202/perf19/worker-browser-*` et les profils dans `worker-*.cpuprofile`.
+
+### Essai d’encodage des phases
+
+Le candidat réutilise la liste des champs d’acteurs validée par leur coproducteur pour éviter de redécouvrir la même forme lors de l’encodage binaire. Les trois paires de 16 s avec rechargement donnent les résultats suivants.
+
+| Témoin → candidat | Yes | Les Forges |
+|---|---|---|
+| Encodage et préparation, ms/macro-tic | 4,67 / 6,08 / 5,30 → 4,79 / 5,15 / 4,86 | 8,32 / 9,35 / 5,71 → 7,55 / 12,95 / 5,59 |
+| Macro-tics publiés/s | 35,54 / 28,53 / 32,40 → 35,25 / 33,85 / 34,20 | 26,81 / 23,36 / 30,91 → 24,99 / 16,90 / 31,42 |
+
+La durée de la simulation seule varie de 22,09 à 39,92 ms par macro-tic aux Forges dans cette série, alors que le candidat modifie uniquement le code exécuté après le calcul. Les 18 comparaisons de pixels concordent. L’essai est retiré faute de gain reproductible dans le client. Données `tmp/perf-20261202/perf19/wire-*`.
+
+### Piles de chantier et occupation du stockage
+
+La livraison relisait toutes les piles pour connaître la quantité déjà déposée à un chantier. Chaque validation d’un transport groupé reparcourait aussi le tableau pour compter les piles du porteur. L’index existant range ces deux familles par propriétaire, dans l’ordre des piles. Les transferts suivent les mêmes écritures d’appartenance que le reste de l’index. Les quantités sont lues en direct. Le lecteur public fait le parcours exhaustif et retire le témoin d’indexation lorsqu’il rend le monde mutable à nouveau observable.
+
+Dans la planification du transport, la capacité dépend de l’objet et de son état. Le blocage par un chantier est commun à toutes les demandes sur la même case. La décision relit ce blocage une fois par case et jette le résultat avant l’affectation du travail. Le test d’occupation garde son rôle exact pour les structures et les chantiers.
+
+| Quatre paires Node à charge fixe, 45 + 240 macro-tics | Yes | Les Forges |
+|---|---|---|
+| Simulation, ms/macro-tic | 16,82 / 16,00 / 17,66 / 15,44 → 17,55 / 15,25 / 16,99 / 15,50 | 25,71 / 26,07 / 27,97 / 23,09 → 22,80 / 23,62 / 24,86 / 23,79 |
+| Lectures de matériaux livrés, nombre | 4 → 4 | 2 615 → 2 615 |
+| Temps cumulé de ces lectures, ms | 0,38–0,49 → 0,05–0,06 | 42,62–49,64 → 2,10–2,19 |
+| Calculs d’occupation du stockage, nombre | 2 469 → 477 | 305 → 305 |
+| Temps cumulé de ces calculs, ms | 29,44–33,27 → 6,82–11,62 | 4,51–5,49 → 4,62–5,27 |
+
+Les quatre paires de chaque témoin retrouvent la même empreinte de sauvegarde après 285 macro-tics. La lecture des livraisons économise 40–47 ms sur 240 macro-tics aux Forges dans les quatre paires. Le stockage de Yes évite 1 992 vérifications d’occupation et économise 21,64–26,30 ms sur la même charge. Le temps global varie selon la paire, de −0,75 à +0,73 ms par macro-tic sur Yes et de −3,11 à +0,71 aux Forges. Données `tmp/perf-20261202/perf19/construction-*.json`.
+
+### Qualification finale dans Chrome à ×6
+
+Le témoin est le main du départ avec la cadence à phases conservée. Le candidat ajoute les deux réductions dans la simulation. Les fenêtres durent 12 s après rechargement. Deux paires supplémentaires aux Forges reprennent les mêmes builds dans l’ordre inverse, puis direct, pour vérifier la hausse de coût d’affichage des deux premières paires.
+
+| Témoin → candidat | Yes, trois paires | Les Forges, cinq paires |
+|---|---|---|
+| Fil d’affichage, ms/s | 89,77 / 95,85 / 104,10 → 99,09 / 96,40 / 94,37 | 89,99 / 102,83 / 106,57 / 101,46 / 105,00 → 101,37 / 113,87 / 106,36 / 101,68 / 93,49 |
+| Macro-tics publiés/s | 34,05 / 31,57 / 34,10 → 34,85 / 34,14 / 33,08 | 30,63 / 27,74 / 27,95 / 29,99 / 28,05 → 31,29 / 25,94 / 28,18 / 30,08 / 31,42 |
+| Simulation, ms/macro-tic | 18,03 / 21,28 / 19,37 → 18,22 / 19,85 / 19,23 | 22,41 / 24,45 / 23,77 / 23,04 / 23,70 → 21,78 / 25,85 / 23,53 / 22,56 / 21,62 |
+| Encodage et préparation, ms/macro-tic | 4,53 / 5,21 / 4,97 → 4,87 / 5,13 / 4,94 | 5,91 / 7,75 / 6,80 / 6,32 / 6,60 → 5,77 / 7,61 / 6,58 / 6,11 / 5,62 |
+| Temps actif total du Worker, ms/macro-tic | 24,46 / 28,73 / 26,44 → 25,14 / 27,16 / 26,33 | 31,41 / 35,71 / 33,84 / 32,46 / 33,59 → 30,48 / 37,13 / 33,42 / 31,85 / 30,19 |
+| Adoption par ancrage, ms | 15,78–19,29 → 16,68–18,88 | 49,04–54,12 → 46,30–54,86 |
+
+Aux Forges, la simulation baisse dans quatre paires sur cinq, avec un écart médian de −0,48 ms et une plage de −2,08 à +1,40 ms. Le débit monte dans quatre paires, avec un écart médian de +0,23 macro-tic/s et une plage de −1,80 à +3,37. Le temps d’affichage varie de −11,51 à +11,38 ms/s, avec une médiane appariée de +0,22 ms/s. Sur Yes, le débit va de −1,02 à +2,57 macro-tics/s entre bras appariés et le temps d’affichage de −9,73 à +9,32 ms/s. Le budget de 27,78 ms par macro-tic du Worker reste dépassé aux Forges. Les 24 comparaisons de pixels à état et caméra fixes concordent. Données `client-final-*`.
+
+À ×1 sur Yes, les fenêtres de perf18 restent la référence. La mesure actuelle isole le Worker à ×6 et ne fournit pas de nouvelle piste de rendu à qualifier.
+
+### Exactitude
+
+Le rejeu strict compare le témoin à ancrages systématiques au candidat final à phases. Il vérifie l’adoption, l’apparence naturelle et les caches et journaux de terrain et de ressources, les piles et les porteurs. Yes retrouve les mêmes 45 mondes confirmés, 554 messages et 105 événements audio dans le même ordre après 134 macro-tics. Les Forges retrouvent 39 mondes, 743 messages et 577 événements après 135 macro-tics. Les quatre phases sans ancrage de chaque candidat donnent le même état confirmé que leur ancrage témoin. Les sauvegardes sont identiques octet pour octet. Données `final-perf19-*-compare.json`.
+
+Le typage et les 261 tests ciblés en six groupes passent, avec un seul worker Vitest. Le contrôle comprend l’admission des sections, le clonage natif, les phases d’acteurs, la faune, la saleté, les ressources, le cycle de vie du rendu, la préparation et la transaction de surface, les chantiers et le transport. Le nouveau cas de transport fait changer les propriétaires pendant une même passe, puis vérifie la reprise après une lecture publique.
+
+Le contrôle de présentation dans Chrome a signalé des discontinuités au premier passage de minage du candidat, avec une image de 122,9 ms et un rattrapage de l’horloge après des applications graphiques de 43 et 22 ms. Le minage passe à la reprise, avec 10 579 soumissions, 22 changements de vitesse et un intervalle maximal de 34,7 ms. L’abattage passe avec 10 475 soumissions et 22 changements. Le témoin `c5b1c02b` passe les deux passages de minage et son passage d’abattage. Les assertions sont restées actives et le premier échec demeure dans les données `tmp/test-runs/perf19-presentation*`.
+
+Le rejeu à durée fixe du scénario de minage compare en plus 106 mondes, 1 113 messages et 182 événements audio après 279 macro-tics. La sauvegarde et toutes les empreintes concordent. Donnée `presentation-mine-compare.json`.
+
+Le SHA-256 du RWS original de Yes est inchangé. Les copies de travail importées et les compilations temporaires ont été retirées. Les mesures et leurs scripts restent sous `tmp/perf-20261202/perf19/`. C: dispose de 19,42 Gio libres après nettoyage.
+
 ## Schéma 446 · `codex-perf18` · 3 décembre
 
 La mesure principale à ×6 additionne les temps d’adoption résidente et d’application graphique des ancrages complets et des phases de sections sans ancrage, puis divise la somme par la durée de la fenêtre. Elle exclut le rendu RAF et les phases de mouvement seules. Le débit est celui du front publié, en macro-tics par seconde. Chaque bras recharge le même témoin dans Chrome WebGPU en mode normal, avec le son et la musique coupés. La série ×6 utilise des fenêtres de 12 s dans l’ordre A/B, B/A puis A/B avec le compositeur standard. Les fenêtres à ×1 utilisent le compositeur sans limite de fréquence. Les traces restent sous `tmp/perf-20261202/perf18/`.
