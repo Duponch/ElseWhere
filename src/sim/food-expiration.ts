@@ -4,22 +4,48 @@ import { ANIMAL_MEAT_ITEMS } from './biome-items.ts';
 import { emptySpoilage, isPerishable, ticksUntilRot } from './food-preservation.ts';
 import { ITEM_DEFINITIONS } from './items.ts';
 import { releaseWork } from './work-release.ts';
-import type { World } from './types.ts';
-import {thermalPileOwners379} from './perishable-pile-owners-379.ts';
+import type {MaterialPile, World} from './types.ts';
+import {thermalPileOwners379,rareFoodPileOwners469} from './perishable-pile-owners-379.ts';
+import {effectiveCore297} from './core-phase-297.ts';
+import {refreshStock} from './materials.ts';
+import {interruptAnimalHaul282} from './animal-hauling-282.ts';
+import {isCookingOrder,orderedTargets378} from './order-types.ts';
 
 /** Expire before actions: a last-tick ingredient cannot be ingested or cooked.
  * Only an expiry allocates a set or reconciles tasks; normal checks leave ages intact. */
 export function expireFood(world: World): void {
+  if(world.schemaVersion>=469)return;
+  retireFood(world,thermalPileOwners379(world));
+}
+/** Ordinary Rare retirement at the actual physical thing-ID bucket. Exposure
+ * and availability readers still use the existing analytical thermal anchors;
+ * this tranche does not claim sampled CompRottable temperature/progress. */
+export function advanceRareFood469(world:World):boolean {
+  if(world.schemaVersion<469)return false;
+  return retireFood(world,rareFoodPileOwners469(world,effectiveCore297(world)));
+}
+/** Explicit age writers (fallout) already own their affected candidates. No
+ * new global expiry scan is needed to commit those immediate terminal ages. */
+export function expireExplicitFood469(world:World,piles:Iterable<MaterialPile>):boolean {
+  return world.schemaVersion>=469&&retireFood(world,piles);
+}
+function retireFood(world:World,piles:Iterable<MaterialPile>):boolean {
   let expired: Set<number> | undefined;
   let losses: ReturnType<typeof emptySpoilage> | undefined;
-  for (const pile of thermalPileOwners379(world)) if (pile.kind!=='corpse' && isPerishable(pile.item) && ticksUntilRot(pile, world.tick) <= 0) {
+  for (const pile of piles) if (pile.kind!=='corpse' && !pile.egg && isPerishable(pile.item) && ticksUntilRot(pile, world.tick) <= 0) {
     (expired ??= new Set()).add(pile.id);
     losses??=emptySpoilage();losses[pile.item]=(losses[pile.item]??0)+pile.quantity;
   }
-  if (!expired) return;
+  if (!expired) return false;
   const expiredCarriers=new Set(world.piles.filter(p=>expired.has(p.id)&&p.owner.type==='pawn').map(p=>p.owner.type==='pawn'?p.owner.pawnId:-1));
   world.piles = filterPileEntries(world.piles,pile => !expired.has(pile.id));
   for (const pawn of world.pawns) {
+    if(world.schemaVersion>=469){
+      pawn.orders.queue=pawn.orders.queue.filter(order=>typeof order==='number'||(isCookingOrder(order)
+        ?!order.cooking.ingredients.some(i=>expired.has(i.pileId))&&(order.cooking.productId===null||!expired.has(order.cooking.productId))
+        :!expired.has(order.phase==='pickup'?order.sourcePileId:order.carryPileId!)));
+      if(pawn.orderedQueue378)pawn.orderedQueue378=pawn.orderedQueue378.filter(order=>!orderedTargets378(order).some(t=>t.kind==='pile'&&expired.has(t.id)));
+    }
     // A retained payload still ages normally; its loss does not cancel sleep.
     if(pawn.interruptedCargo&&expiredCarriers.has(pawn.id)){delete pawn.interruptedCargo;pawn.planCooldown=0;}
     const c = pawn.cooking, h = pawn.haul, n = pawn.need;
@@ -43,9 +69,21 @@ export function expireFood(world: World): void {
       pawn.path = []; pawn.state = pawn.moveCooldown > 0 ? 'moving' : 'working';
     }
   }
+  if(world.schemaVersion>=469){
+    for(const animal of world.wildlife?.animals??[]){
+      if(animal.meal?.kind==='pile'&&expired.has(animal.meal.id)){
+        delete animal.meal;animal.path=[];
+        animal.state=(animal.motion?.end??0)>effectiveCore297(world)/10?'moving':'idle';animal.nextDecision=world.tick;
+      }
+      const haul=animal.haul;
+      if(haul&&expired.has(haul.phase==='pickup'?haul.sourcePileId:haul.carryPileId!))interruptAnimalHaul282(world,animal);
+    }
+    refreshStock(world);
+  }
   for (const item of ['raw-fungus','pemmican','hay','nutrient-paste-meal','berries', 'milk', 'rice', 'potato', 'corn', 'simple-meal','fine-meal','vegetarian-fine-meal','carnivore-fine-meal','lavish-meal','vegetarian-lavish-meal','carnivore-lavish-meal','herbal-medicine','agave-fruit',...ANIMAL_MEAT_ITEMS] as const) if (losses![item]) {
     world.spoiled[item]=(world.spoiled[item]??0)+losses![item]!;
     world.events.push({ tick: world.tick, type: 'need', message: `${losses![item]} ${ITEM_DEFINITIONS[item].label} ont pourri.` });
   }
   if (world.events.length > 80) world.events.splice(0, world.events.length - 80);
+  return true;
 }

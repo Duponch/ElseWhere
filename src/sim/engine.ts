@@ -383,7 +383,7 @@ import { wallDoorTarget296, wallDoorRemoval296, canAttachWallDoor296, attachWall
 import { processRecreation } from './recreation.ts';
 import { applyScheduleCommand } from './schedule.ts';
 import { applyFoodPolicyCommand } from './food-policy.ts';
-import { expireFood } from './food-expiration.ts';
+import { advanceRareFood469, expireFood } from './food-expiration.ts';
 export { queryJobStatus, queryPawnStatus } from './diagnostics.ts';
 import { processCooking } from './cooking.ts';
 import { WorkEnvironmentCache, type WorkEnvironment } from './work-environment.ts';
@@ -2077,6 +2077,12 @@ function advanceCoreMap297(world:World,boundary=false):CoreStepResult297 {
  const moved=state.movement.advance();if(moved.changedCells||moved.topologyChanged)state.physics.invalidate('movement');
  const result=state.physics.advance(effectiveCore297(world));
  const passiveTemperatureChanged=world.schemaVersion>=468&&result.core%120===7&&advancePassiveTemperature468(world);
+ const rareFoodChanged=world.schemaVersion>=469&&advanceRareFood469(world);
+ if(rareFoodChanged){
+  if(world.podLoadOrders410)reconcilePodLoadOrders410(world);
+  reconcileGroupPreparation(world);reconcileCommercialOnMap(world);reconcileBillReservePauses289(world);
+  state.movement.invalidate();state.frame?.invalidate();
+ }
   const infestation=world.infestation461?.tunnels.length?advanceInfestation461(world):undefined;
   const infestationChanged=!!(infestation?.tunnelsChanged||infestation?.structuresChanged||infestation?.actorsChanged||infestation?.plantsChanged);
   const shipChanged=(world.shipCrashHistory462||world.crashedShipIncoming462?.length)?advanceCrashedShipParts462(world,result.core):false;
@@ -2089,7 +2095,7 @@ function advanceCoreMap297(world:World,boundary=false):CoreStepResult297 {
  const expired=expirePhysicalActorTimers297(world);
  const idleStep300=state.idle?.advance(effectiveCore297(world));
  const contacts=state.contacts,core=result.core;
-  if(result.observerEffects297.threatsChanged||frameStep301?.requiresFull||infestation?.actorsChanged||shipChanged)contacts?.invalidateActive(core,'impact');
+  if(result.observerEffects297.threatsChanged||frameStep301?.requiresFull||infestation?.actorsChanged||shipChanged||rareFoodChanged)contacts?.invalidateActive(core,'impact');
  const physicalActorChanges298=[...moved.actorsChanged,...result.actorsChanged,...expired,...(idleStep300?.actorsChanged??[]),...(frameStep301?.actorsChanged??[])];
  contacts?.notifyActorsChanged(core,physicalActorChanges298);
  const contactStep=contacts?.advance(core);
@@ -2099,7 +2105,7 @@ function advanceCoreMap297(world:World,boundary=false):CoreStepResult297 {
  if(reactorStep?.completed)event(world,'command',reactorStep.completed===1?'Un réacteur stellaire a terminé son démarrage.':`${reactorStep.completed} réacteurs stellaires ont terminé leur démarrage.`);
  if(result.requiresFull||frameStep301?.requiresFull){state.movement.invalidate();invalidateHumanMoveSpeed297(world);}
  const actorsChanged=[...new Set(contactStep?.actorsChanged.length?[...physicalActorChanges298,...contactStep.actorsChanged]:physicalActorChanges298)];
- state.result={...result,observerEffects297:{threatsChanged:result.observerEffects297.threatsChanged||moved.topologyChanged||!!frameStep301?.requiresFull,audioChanged:result.observerEffects297.audioChanged||moved.topologyChanged||!!frameStep301?.requiresFull},requiresFull:result.requiresFull||moved.requiresFull||passiveTemperatureChanged||infestationChanged||shipChanged||!!meteorite?.incomingChanged||!!frameStep301?.requiresFull||!!reactorStep?.completed||!!contactStep?.requiresFull||!!idleStep300?.requiresFull,deferredChange297:moved.deferredChange297,doorsMoved297:moved.doorsMoved297,actorsChanged};
+ state.result={...result,observerEffects297:{threatsChanged:result.observerEffects297.threatsChanged||moved.topologyChanged||!!frameStep301?.requiresFull,audioChanged:result.observerEffects297.audioChanged||moved.topologyChanged||!!frameStep301?.requiresFull},requiresFull:result.requiresFull||moved.requiresFull||passiveTemperatureChanged||rareFoodChanged||infestationChanged||shipChanged||!!meteorite?.incomingChanged||!!frameStep301?.requiresFull||!!reactorStep?.completed||!!contactStep?.requiresFull||!!idleStep300?.requiresFull,deferredChange297:moved.deferredChange297,doorsMoved297:moved.doorsMoved297,actorsChanged};
  const movementCandidates=takeMovementMotionCandidates379(moved,world);
  if(!boundary&&movementCandidates&&!state.result.requiresFull){
   // Any later actual producer touching this actor cancels the movement pass's

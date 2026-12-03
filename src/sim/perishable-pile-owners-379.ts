@@ -4,6 +4,7 @@ import {capturePileMembershipCursor379,pileMembershipCursorCurrent379,readPileMe
 import {terrainJournalReadOwner} from './terrain-read-scope.ts';
 import {verifyTerrainWriteCaches} from './terrain-mutation-journal.ts';
 import type {MaterialPile,World} from './types.ts';
+import {rareFoodBucket469} from './food-rare-cadence-469.ts';
 
 function thermalCandidate(p:MaterialPile):boolean {
   // Installed save admission permits rot on perishable item/corpse owners
@@ -14,7 +15,7 @@ function thermalCandidate(p:MaterialPile):boolean {
   return p.kind==='corpse'||isPerishable(p.item)||eggSpeciesForItem256(p.item)!==undefined;
 }
 const eggCandidate=(p:MaterialPile)=>eggSpeciesForItem256(p.item)!==undefined;
-interface Members {readonly owner:object;cursor:PileMembershipCursor379;thermal:Set<MaterialPile>;eggs:Set<MaterialPile>}
+interface Members {readonly owner:object;cursor:PileMembershipCursor379;thermal:Set<MaterialPile>;eggs:Set<MaterialPile>;rare?:Map<number,Set<MaterialPile>>}
 const byWorld=new WeakMap<World,Members>();
 
 /** Exact ordered potential component members on a closed actual map. The
@@ -38,10 +39,11 @@ function members(world:World):Members|undefined {
       apply:for(const edit of delta.edits){
         for(const p of edit.removed){
           const wasThermal=cached.thermal.delete(p),wasEgg=cached.eggs.delete(p);
+          cached.rare?.get(rareFoodBucket469(p.id))?.delete(p);
           if(wasThermal!==thermalCandidate(p)||wasEgg!==eggCandidate(p)){cached=undefined;break apply;}
         }
         for(const p of edit.appended){
-          if(thermalCandidate(p)){if(cached.thermal.has(p)){cached=undefined;break apply;}cached.thermal.add(p);}
+          if(thermalCandidate(p)){if(cached.thermal.has(p)){cached=undefined;break apply;}cached.thermal.add(p);if(cached.rare)addRare(cached.rare,p);}
           if(eggCandidate(p)){if(cached.eggs.has(p)){cached=undefined;break apply;}cached.eggs.add(p);}
         }
       }
@@ -49,14 +51,14 @@ function members(world:World):Members|undefined {
     }
   }
   if(!cached){
-    const thermal=new Set<MaterialPile>(),eggs=new Set<MaterialPile>();
+    const thermal=new Set<MaterialPile>(),eggs=new Set<MaterialPile>(),rare=world.schemaVersion>=469?new Map<number,Set<MaterialPile>>():undefined;
     for(const pile of piles){
-      if(thermalCandidate(pile)){if(thermal.has(pile)){byWorld.delete(world);return;}thermal.add(pile);}
+      if(thermalCandidate(pile)){if(thermal.has(pile)){byWorld.delete(world);return;}thermal.add(pile);if(rare)addRare(rare,pile);}
       if(eggCandidate(pile)){if(eggs.has(pile)){byWorld.delete(world);return;}eggs.add(pile);}
     }
     const cursor=capturePileMembershipCursor379(piles,owner);
     if(!cursor){byWorld.delete(world);return;}
-    cached={owner,cursor,thermal,eggs};byWorld.set(world,cached);
+    cached={owner,cursor,thermal,eggs,rare};byWorld.set(world,cached);
   }
   if(verifyTerrainWriteCaches){
     const a=cached.thermal.values(),b=cached.eggs.values();
@@ -64,6 +66,7 @@ function members(world:World):Members|undefined {
       const candidate=thermalCandidate(p);
       if(p.rot&&!candidate)throw Error('Unobserved thermal pile component outside its admitted item family');
       if(candidate&&a.next().value!==p)throw Error('Thermal pile membership differs from its complete ordered capture');
+      if(cached.rare&&candidate&&!cached.rare.get(rareFoodBucket469(p.id))?.has(p))throw Error('Rare food membership differs from its current thing-ID bucket');
       if(eggCandidate(p)&&b.next().value!==p)throw Error('Egg pile membership differs from its complete ordered capture');
     }
     if(!a.next().done||!b.next().done)throw Error('Stale perishable pile membership');
@@ -72,6 +75,19 @@ function members(world:World):Members|undefined {
 }
 export function thermalPileOwners379(world:World):ReadonlySet<MaterialPile>|readonly MaterialPile[] {
   return members(world)?.thermal??world.piles;
+}
+function addRare(buckets:Map<number,Set<MaterialPile>>,pile:MaterialPile):void {
+  const key=rareFoodBucket469(pile.id);let bucket=buckets.get(key);
+  if(!bucket){bucket=new Set();buckets.set(key,bucket);}bucket.add(pile);
+}
+const EMPTY_RARE:readonly MaterialPile[]=Object.freeze([]);
+/** Private runtime buckets use the same verified membership journal as the
+ * thermal owner set. Public mutable calls still inspect the literal array. */
+export function rareFoodPileOwners469(world:World,core:number):Iterable<MaterialPile> {
+  const resident=members(world);
+  if(resident){if(!resident.rare){resident.rare=new Map();for(const pile of resident.thermal)addRare(resident.rare,pile);}return resident.rare.get(core%250)??EMPTY_RARE;}
+  return literalRare();
+  function* literalRare():Generator<MaterialPile>{for(const pile of world.piles)if(rareFoodBucket469(pile.id)===core%250)yield pile;}
 }
 /** A hatching iteration may retire the current pile and append a different
  * one. Match the old copied pass by returning a detached ordered list; the
