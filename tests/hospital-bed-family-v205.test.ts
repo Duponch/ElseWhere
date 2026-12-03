@@ -117,7 +117,8 @@ test('hospital roles, quality, damage and identity survive actual unpacking, int
   expect(applyCommand(w,{type:'assign-bed',bedId:bed.id,pawnId:p.id}).ok).toBe(true);
   const originalRng=w.rng;
   expect(applyCommand(w,{type:'designate',kind:'uninstall',x:bed.x,z:bed.z}).ok).toBe(true);
-  until(w,()=>w.packed.length===1);expect(w.packed[0]!.building).toBe(bed);expect(p.bedId).toBe(bed.id);
+  until(w,()=>w.packed.length===1);expect(w.packed[0]!.building).toBe(bed);
+  expect(p.bedId).toBeNull();expect(p.mapBed).toEqual({revision:1,bedId:bed.id,mapId:null});
   expect(validateFurniture(w,186,new Set(),true)).toContain('Invalid packed building.');
   const invalid=structuredClone(w);invalid.packed[0]!.building.footprint='legacy-single';expect(validateWorld(invalid).length).toBeGreaterThan(0);
   expect(applyCommand(w,{type:'install',structureId:bed.id,x:23,z:20,orientation:3}).ok).toBe(true);
