@@ -68,6 +68,20 @@ Les plages directes prennent en charge les 9 modifications mesurées sur Yes et 
 
 Aux Forges, l’admission d’une phase passe de 55,0–59,2 à 52,0–53,8 ms. L’application d’un ancrage passe de 47,4–50,3 à 39,0–44,4 ms. L’admission d’un ancrage fluctue de 52,1–54,7 à 47,0–65,6 ms. Les six scripts Worker ont les mêmes empreintes dans les deux builds. L’admission des ancrages reste le plus gros coût individuel aux Forges.
 
+Sur les deux colonies en pause, Chrome WebGPU affiche la même capture autour d’une trace dont la teinte vient de changer, après écriture par plages puis après compactage intégral à partir des mêmes pièces. La sonde vérifie que la première écriture garde le répertoire résident et que le second passage le reconstruit. Le test compare aussi tous les enregistrements et l’ordre des mélanges pour des insertions, suppressions, déplacements et changements de limites. Données `pixels-filth-*`.
+
+### Ancrages supplémentaires sur Yes dans perf24
+
+La reprise de `19fcb035` face à `145345f6` retrace les décisions du Worker et le type réellement envoyé, avant le comptage graphique. Les six scripts Worker concordent octet pour octet. Les deux nouvelles paires passent de 47 à 49 puis de 46 à 49 émissions d’ancrages imposés. Les échéances calmes de ces fenêtres passent toutes sous forme de phases qui gardent l’ancrage graphique. Sur le même intervalle de tics Core, les ancrages imposés passent de 46 à 46 et de 46 à 48. Dans la seconde paire, le voisinage des tics 12 307 700 à 12 307 720 montre un envoi au milieu côté témoin et deux envois autour côté candidat. Les demandes rapprochées peuvent se rejoindre dans le budget mural de 20 ms du Worker.
+
+Les applications graphiques passent de 49 à 48, puis de 44 à 49. Dans la seconde paire, les appels d’admission augmentent de trois. Les deux autres applications correspondent à la variation de l’écart entre compteurs d’admission et d’application aux bords des fenêtres. La première paire avance de 33,74 à 34,83 macro-tics/s et applique un ancrage de moins. Dans la seconde, elle avance de 32,47 à 32,76. La progression, le regroupement des demandes imposées et le décalage entre émission, admission et application expliquent les écarts observés. Données `ancrages-*` et `workers-contexte.json`.
+
+### Contrôles
+
+Le rejeu strict a vérifié 45 mondes confirmés, 554 messages et 105 événements audio sur 134 macro-tics de Yes. Aux Forges, il en a vérifié 39, 763 et 577 sur 135 macro-tics. Les sauvegardes finales concordent octet pour octet et le fichier `Yes.rws` garde le même SHA-256 avant et après l’import. Données `qualification-*` et `yes-rws-hash.json`.
+
+Le typage final passe. Les groupes Vitest à un seul Worker couvrent le modèle humain, l’usure, l’animation et les effets, les Conseils, la faune, les acteurs, les phases, le clone natif, les ressources, les traces et le cycle de vie du rendu. La transaction de surface, la préparation coordonnée et ses remplacements sont également vérifiés. Journaux `tests-*`, `verification-tests-*`, `texture-final.log` et `typecheck-final.log`.
+
 ## Schéma 466 · `codex-perf24` · Chargement et premiers gestes
 
 Le témoin est `af6f4d4f`. Les deux bras chargent une seule carte dans Chrome WebGPU en mode normal, son et musique coupés. Chaque bras repart du fichier choisi dans le menu. Yes emprunte le véritable parcours d’import RimWorld et Les Forges celui d’une sauvegarde normale.
