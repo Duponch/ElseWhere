@@ -11,7 +11,7 @@ import {PlantClusterLayer} from '../src/render/PlantClusterLayer';
 import {createStylizedSurfaceTexture} from '../src/render/stylized-surfaces';
 import {planPlantAtlas,packPlantFaceBins,plantFaceBin,plantFaceRatio} from '../src/render/origami/baked/plants/PlantAtlasPlan';
 import {plantAtlasTerms,planPlantGpuPreparation} from '../src/render/origami/baked/plants/PlantAtlasGpu';
-import {PlantAtlasSurface} from '../src/render/origami/baked/plants/PlantAtlasSurface';
+import {attachAdmittedPlantTuft} from './helpers/admitted-plant-tuft';
 import {writeTestFileSync} from './test-output';
 
 const limits={maxCpuBytes:32*1024*1024,maxPeakGpuBytes:384*1024*1024,existingLiveGpuBytes:0};
@@ -59,7 +59,9 @@ test('actual Source512 P/KM and shared stroke kernel compile cold for both B and
 },120000);
 
 test('actual plant growth writer reuses shape bins and leaves their buffer version unchanged through growth and stable snapshots',()=>{
- const context=new GraphicsStyleContext({...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style:'default',impasto:0,wear:0}),plain=new THREE.MeshLambertNodeMaterial({flatShading:true}),pastel=createStylizedSurfaceTexture('vegetation'),layer=withGraphicsStyle(context,()=>new PlantClusterLayer(plain,plain,undefined,pastel)),atlas=Reflect.get(layer,'plantAtlas')as PlantAtlasSurface,bins=vi.spyOn(atlas,'bins');
+ const context=new GraphicsStyleContext({...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style:'default',impasto:0,wear:0}),plain=new THREE.MeshLambertNodeMaterial({flatShading:true}),pastel=createStylizedSurfaceTexture('vegetation'),layer=withGraphicsStyle(context,()=>new PlantClusterLayer(plain,plain,undefined,pastel));
+ expect(layer.atlasStatus()).toEqual({pipeline:'direct-source',ready:false,refused:true});
+ const fixture=attachAdmittedPlantTuft(layer,context,pastel),bins=vi.spyOn(fixture.surface,'bins');
  // Presentation-only record: exact Resource kind/species, no SIM execution.
  const plant={id:71,kind:'wild-plant'as const,species:'grass'as const,x:4,z:5,amount:1,growth:1},world={resources:[plant]}as unknown as Parameters<PlantClusterLayer['update']>[0];
  try{
@@ -67,17 +69,18 @@ test('actual plant growth writer reuses shape bins and leaves their buffer versi
   plant.growth=.5;layer.update(world,false,new Map([[plant.id,{resource:plant,size:.65}]]));expect(bins).toHaveBeenCalledTimes(1);expect(attribute.array).toEqual(before);expect(attribute.version).toBe(version);expect(mesh.instanceMatrix.version).toBeGreaterThan(matrixVersion);
   layer.update(world,false,new Map([[plant.id,{resource:plant,size:.65}]]));expect(bins).toHaveBeenCalledTimes(1);expect(attribute.version).toBe(version);
   plant.x++;layer.update(world,false,new Map([[plant.id,{resource:plant,size:.65}]]));expect(bins).toHaveBeenCalledTimes(2);
- }finally{bins.mockRestore();layer.dispose();plain.dispose();pastel.dispose();context.dispose();}
+ }finally{bins.mockRestore();fixture.release();layer.dispose();plain.dispose();pastel.dispose();context.dispose();}
 },60000);
 
 test('actual Source wind material retains poses while admitted plant material compiles with one array/sampler and no fragment storage',()=>{
- const context=new GraphicsStyleContext({...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style:'default',impasto:0,wear:0}),plain=new THREE.MeshLambertNodeMaterial({flatShading:true}),pastel=createStylizedSurfaceTexture('vegetation'),layer=withGraphicsStyle(context,()=>new PlantClusterLayer(plain,plain,undefined,pastel)),models=Reflect.get(layer,'surfaceModels')as ReturnType<typeof compileNaturalSurfaceModels>,sourceMaterial=Reflect.get(layer,'windTextured')as THREE.NodeMaterial,sourceMesh=Reflect.get(layer,'mesh')as THREE.InstancedMesh,geometry=sourceMesh.geometry.clone(),changed=vi.fn(),surface=new PlantAtlasSurface(context,geometry,models.stroke,sourceMaterial,pastel,changed),r=renderer(),init=vi.spyOn(r,'init').mockImplementation(()=>{throw Error('No GPU in final plant material contract');});
+ const context=new GraphicsStyleContext({...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style:'default',impasto:0,wear:0}),plain=new THREE.MeshLambertNodeMaterial({flatShading:true}),pastel=createStylizedSurfaceTexture('vegetation'),layer=withGraphicsStyle(context,()=>new PlantClusterLayer(plain,plain,undefined,pastel));
+ const {surface,sourceMaterial,mesh:sourceMesh,release}=attachAdmittedPlantTuft(layer,context,pastel),geometry=sourceMesh.geometry,r=renderer(),init=vi.spyOn(r,'init').mockImplementation(()=>{throw Error('No GPU in final plant material contract');});
  try{
   // The real slots cohort controls admission. A warmup/high-water draw count
   // must not start a new bake for an empty world; a live slot still forwards.
-  const atlas=Reflect.get(layer,'plantAtlas')as PlantAtlasSurface,slots=Reflect.get(layer,'slots')as Map<number,{index:number;signature:string}>,pending=vi.spyOn(atlas,'needsPreparation').mockReturnValue(true),staged=Promise.resolve(undefined),prepare=vi.spyOn(atlas,'stage').mockReturnValue(staged),oldCount=sourceMesh.count,noPaint={}as ReturnType<GraphicsStyleContext['prepareAtlasPaint']>,assertExclusive=vi.fn();
+  const slots=Reflect.get(layer,'slots')as Map<number,{index:number;signature:string}>,pending=vi.spyOn(surface,'needsPreparation').mockReturnValue(true),staged=Promise.resolve(undefined),prepare=vi.spyOn(surface,'stage').mockReturnValue(staged),oldCount=sourceMesh.count,noPaint={}as ReturnType<GraphicsStyleContext['prepareAtlasPaint']>,assertExclusive=vi.fn();
   try{expect(slots.size).toBe(0);sourceMesh.count=4;expect(layer.hasPendingAtlasResources()).toBe(false);expect(layer.prepareAtlasResources(r,noPaint,assertExclusive)).toBeUndefined();expect(pending).not.toHaveBeenCalled();expect(prepare).not.toHaveBeenCalled();slots.set(7,{index:0,signature:'TEST live cohort only'});expect(layer.hasPendingAtlasResources()).toBe(true);expect(layer.prepareAtlasResources(r,noPaint,assertExclusive)).toBe(staged);expect(prepare).toHaveBeenCalledTimes(1);slots.clear();expect(layer.hasPendingAtlasResources()).toBe(false);}
   finally{slots.clear();sourceMesh.count=oldCount;pending.mockRestore();prepare.mockRestore();}
   geometry.setAttribute('plantAtlasBins',new THREE.InstancedBufferAttribute(new Uint32Array(surface.bins([.9,.6,1.012])),2));const mesh=new THREE.InstancedMesh(geometry,surface.material,1),matrix=new THREE.Matrix4().compose(new THREE.Vector3(2,0,3),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),.4),new THREE.Vector3(.9,.6,1.012));mesh.setMatrixAt(0,matrix);mesh.setColorAt(0,new THREE.Color(.3,.6,.2));const before=mesh.instanceMatrix.array.slice(),b=cold(r,mesh),bindings=report('plant-atlas-final',b,mesh),sampled=bindings.filter(x=>x.isSampledTexture),samplers=bindings.filter(x=>x.isSampler&&!x.isSampledTexture);expect(surface.material).toBeInstanceOf(THREE.MeshLambertNodeMaterial);expect(surface.material.positionNode).toBe(sourceMaterial.positionNode);expect(surface.selectedMaterial()).toBe(surface.material);expect(sampled).toHaveLength(1);expect(sampled[0]!.texture!).toBeInstanceOf(THREE.DataArrayTexture);expect((sampled[0]!.texture!.image as {depth:number}).depth).toBe(2);expect(b.fragmentShader).toContain('texture_2d_array<f32>');expect(samplers).toHaveLength(1);expect(bindings.filter(x=>x.isStorageBuffer&&(x.visibility&2)!==0)).toHaveLength(0);expect(b.fragmentShader).not.toMatch(/NodeBuffer_\w+\.value\s*\[/);expect(b.fragmentShader).not.toContain('v_surfaceStrokeFace');expect(mesh.instanceMatrix.array).toEqual(before);expect(init).not.toHaveBeenCalled();mesh.dispose();
- }finally{surface.dispose();geometry.dispose();layer.dispose();plain.dispose();pastel.dispose();context.dispose();init.mockRestore();}
+ }finally{release();layer.dispose();plain.dispose();pastel.dispose();context.dispose();init.mockRestore();}
 },120000);
