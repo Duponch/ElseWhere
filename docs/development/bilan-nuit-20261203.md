@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 44 sont terminés et intégrés à main, qui passe au schéma 476. L'import 45 est en cours.
-- **Performances :** perf17 à perf29 sont intégrés, perf23 en partie seulement. perf30 est en cours.
+- **Performances :** perf17 à perf30 sont intégrés, perf23 en partie seulement. perf31 est en cours.
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
 
@@ -178,7 +178,13 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Deux gains locaux exacts : la préparation des températures dans les envois (Forges 388–429 → 328–352 µs) et le taux de pourriture des piles au sol, calculé une fois par zone (Forges 169–348 → 124–144 µs par macro-tick). Sur le débit global, les écarts restent dans le bruit. Aux Forges, le Worker tient 32,4 à 34,4 macro-ticks par seconde, pour 28,0 à 29,6 ms de calcul.
   - L'à-coup du minage vient d'un rattrapage de l'horloge d'affichage après deux longues mises à jour graphiques.
   - Intégré après vérification sur main. J'y ai corrigé un test périmé du journal des envois, en échec depuis un lot de ce matin : il attendait un parcours que ce lot a rendu inutile.
-- **perf30** remplace les envois complets imposés par des envois partiels, quand l'affichage peut reconstruire l'état. Il mesure l'effet sur les longues images du fil d'affichage à ×1, ×3 et ×6, puis confirme la cause de l'à-coup du minage.
+- **perf30** fait passer en envois partiels les changements de portage des animaux, de tenue et de loisir.
+  - Sur Yes à ×6, l'affichage ne reconstruit plus entièrement ses graphismes que 3 fois au lieu de 22 sur 300 macro-ticks. Le calendrier des envois et les ticks de décision ne changent pas. Seul un changement du nombre d'animaux impose encore une reconstruction complète.
+  - Sur Yes à ×3, le fil d'affichage gagne 0,4 à 1,8 ms par envoi pour l'adoption et 0,4 à 1,2 ms pour l'application. À ×6, les écarts de débit vont de −2,5 à +2,7 macro-ticks par seconde sur Yes et de −2,4 à +3,7 aux Forges : pas de gain global établi.
+  - Aux Forges à ×6, chaque envoi coûte encore 47 à 60 ms d'adoption et 33 à 41 ms d'application au fil d'affichage, contre 5 à 6 ms de calcul du Worker par macro-tick. C'est le poste le plus lourd qui reste.
+  - L'à-coup du minage est localisé : après une réception groupée, l'horloge d'affichage se recale d'un coup d'environ quatre ticks. Aucune correction n'est encore livrée.
+  - Rejeu strict identique, images identiques à l'ouverture dans les 14 paires. Intégré après vérification sur main : typage et 50 fichiers de tests (391 tests) passent.
+- **perf31** rend ce recalage progressif, sans dépasser le plafond de rattrapage de 250 ms. Il réduit ensuite le coût d'adoption des envois sur le fil d'affichage, d'abord aux Forges à ×6.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
