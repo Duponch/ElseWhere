@@ -48,11 +48,42 @@ Sur Yes, les trois ancrages moyens économisent entre 4,70 et 7,71 ms face au ma
 
 Le rejeu strict compare 45 mondes et 554 messages sur Yes, 39 mondes et 743 messages aux Forges. Les sauvegardes et les 105 et 577 événements audio, dans l’ordre, sont identiques. Les 141 tests voisins du lecteur passent, avec un seul worker Vitest. Le groupe de 46 tests repris après la modification de l’historique et le typage passent aussi. Données `phase-*-compare.json`, `anchor-*-compare.json` et les journaux de tests.
 
+L’essai étendant le journal des ancrages à toutes les sections compatibles passe aussi le rejeu strict. Sur Yes, l’adoption d’un ancrage passe de **17,15 / 17,64 à 18,74 / 15,86 ms**. Aux Forges, elle passe de **54,64 / 52,82 à 43,14 / 44,82 ms** et le débit de **31,40 / 32,40 à 30,00 / 31,30 macro-tics/s**. Ces deux paires laissent l’écart d’adoption ouvert sur Yes et le débit baisse dans les deux paires des Forges. La branche conserve le journal ciblé de l’historique. Données `all-*.json`.
+
+Un dernier essai diffère le scellement des copies littérales au moment où une phase les emprunte. Sur Yes à ×6, l’adoption d’un ancrage donne **17,80 / 21,55 / 15,90 → 18,49 / 14,97 / 16,12 ms** et le débit **34,65 / 36,02 / 35,32 → 36,04 / 36,18 / 29,05 macro-tics/s**. L’écart d’adoption change de signe et le débit s’inverse dans la dernière paire. Le lecteur garde le scellement à la capture. Données `cold-*.json`.
+
 ### Support des taches au sol
 
 Le lecteur de saleté compare la hauteur des seules cases écrites dans le journal des cases. Une écriture laissant le support à la même hauteur ne déclenche plus de lecture des taches si la révision visuelle de la saleté est aussi identique. Un changement de plancher sous une tache reste visible dès la révision confirmée. Les lectures publiques continuent de prendre en charge les cartes mutables.
 
 Aux Forges à ×6, la sonde attribue 17,0 ms à l’admission des ressources d’une phase, puis 7,7 ms à leur application graphique, 4,0 ms à la saleté, 3,7 ms aux piles et 3,4 ms au compilateur statique. Dans les deux paires de 12 s qui contiennent des phases dans les deux bras, la saleté prend **7,74 / 5,97 → 6,41 / 3,86 ms** par phase. L’application entière prend **51,54 / 43,40 → 52,74 / 32,74 ms**. Le contrôle de la deuxième paire a traité 56 ancrages en 12 s et aucune phase conservant l’ancrage. La dispersion de l’application entière ne permet pas de déduire un gain global. Les 37 tests du groupe saleté, surface et herbe passent, dont la comparaison des pièces avec la voie littérale après pose d’un plancher. Données `application-forges-*.json`.
+
+### Préparation native des dessins
+
+Le profil de Yes à ×1 attribue 62,5 % du temps inclusif de `renderScene` à `_renderObjectDirect` et 39,0 % à `updateForRender`. Le candidat identifie un groupe de dessins par son premier objet. L’apparition d’un groupe plus haut dans la liste triée laisse donc intacte la préparation des groupes suivants. Il conserve aussi une seule vérification de la plage spatiale au moment où Three la soumet, après les éventuels passages d’ombre qui modifient puis rétablissent la plage. Les tests de commandes natives couvrent ces deux cas.
+
+| Cinq paires de 30 s, A/B puis B/A en alternance | Témoin → candidat |
+|---|---|
+| Yes ×1, p95 RAF, ms | 6,4 / 8,1 / 6,4 / 6,5 / 6,9 → 6,6 / 6,1 / 7,6 / 5,7 / 7,0 |
+| Yes ×1, CPU moyen de `renderScene`, ms | 2,37 / 2,70 / 2,52 / 2,65 / 2,44 → 2,43 / 2,41 / 2,63 / 2,45 / 2,78 |
+| Yes ×1, images/s | 265,4 / 235,0 / 254,6 / 248,5 / 255,7 → 263,3 / 262,3 / 243,2 / 269,5 / 235,0 |
+| Les Forges ×6, p95 RAF, ms | 10,6 / 23,4 / 13,8 / 35,0 / 22,7 → 40,2 / 16,8 / 57,9 / 35,0 / 51,6 |
+| Les Forges ×6, CPU moyen de `renderScene`, ms | 3,18 / 3,36 / 3,22 / 3,66 / 3,56 → 3,91 / 3,29 / 3,79 / 3,61 / 4,08 |
+
+Sur Yes, l’écart du p95 par paire est compris entre −2,0 et +1,2 ms. La cible de 5 ms reste ouverte. Les premières fenêtres des Forges dans une partie continue prennent des trajectoires différentes. Les changements de table ou de siège pendant un repas provoquent des ancrages urgents, identifiés par la dépendance `human-14` du Worker. Dans les paires 1, 3 et 5, le relevé indique respectivement **0 / 25 / 4 → 112 / 93 / 92** publications imputées à cette dépendance entre les relevés. Les deux fenêtres les plus lentes de perf16 en comptaient 44 et 45. Cette différence de charge empêche d’attribuer l’écart de p95 au rendu seul. Une série distincte recharge la sauvegarde avant chaque bras. Les pixels des deux chemins concordent à état et angle égaux sur les deux témoins. Données `draws-*.json` et `draws-*.cpuprofile`.
+
+| Les Forges ×6, trois paires de 12 s avec rechargement | Témoin → candidat |
+|---|---|
+| Ancrages complets appliqués/s | 0,42 / 0,42 / 0,42 → 0,42 / 0,33 / 0,42 |
+| CPU moyen de `renderScene`, ms | 3,19 / 3,01 / 3,23 → 4,26 / 2,94 / 3,43 |
+| p95 RAF, ms | 11,3 / 10,7 / 11,9 → 14,7 / 10,5 / 12,2 |
+| Macro-tics publiés/s | 31,78 / 34,14 / 31,36 → 23,57 / 33,36 / 30,41 |
+
+Dans le premier contrôle opposant les deux caches actifs à ×6, le passage par objet réduit les réenregistrements de 19,63 à 11,26 pour 100 images, avec un CPU de rendu de 3,28 à 3,21 ms. Le second contrôle recoupe une rafale de publications et donne 4,67 à 11,25 réenregistrements pour 100 images. L’alternance après rechargement confirme que la suppression des changements de rang ne suffit pas à qualifier l’activation à ×6. Les 78 tests de commandes, surfaces, cycle de vie, acteurs et chasse du candidat passent. Données `draws-direct-*.json` et `draws-fixed-*.json`.
+
+L’alternance image par image aux Forges vérifie l’effet propre du rendu en gardant les paires au même monde confirmé, au même nombre de dessins et de triangles. Sur 471 paires, le rendu actuel et le candidat prennent **3,42 et 3,41 ms** en moyenne. La différence médiane est nulle et les 5e et 95e centiles de l’écart sont −1,7 et +1,7 ms. Sur 637 paires opposant les deux caches actifs à ×6, leurs moyennes sont **3,06 et 3,11 ms**, avec un écart médian nul et des centiles de −1,3 et +1,5 ms. Le cache reste actif à ×1. Le candidat de rendu est retiré. Données `frames-{ab,cb}-forges.json`.
+
+Les nouveaux relevés des phases aux Forges contiennent en moyenne 1 548 à 3 552 écritures de compteurs de vie des plantes par phase selon la fenêtre observée. Le décodage de ces écritures et la mise à jour des lots graphiques de ressources restent des postes importants. Aucun relevé de perf17 n’a signalé de perte de périphérique WebGPU.
 
 ## Schéma 446 · `codex-perf16` · 3 décembre
 
