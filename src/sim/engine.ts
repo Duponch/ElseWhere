@@ -146,7 +146,7 @@ import type {CampaignState} from './world-map-state.ts';
 import {applyWorldMapCommand,validWorldMapCommand,removeEmptyCamps,enterRegisteredSite} from './world-map-authority.ts';
 import {advanceCampPressure260} from './camp-pressure-260.ts';
 import {applyRegisteredGroupCommand} from './world-map-groups.ts';
-import {registeredCampaign,registeredMaps,registeredMapId,campaignClockContext,selectedRegisteredMap,flushRegisteredMap,withWorldGroup} from './world-map-context.ts';
+import {registeredCampaign,registeredMaps,registeredMapId,campaignClockContext,selectedRegisteredMap,flushRegisteredMap,withWorldGroup,localWorldGroups} from './world-map-context.ts';
 import {canDesignateBridge,finishBridge,removeBridge} from './bridge.ts';
 import {marshSupportsFootprint} from './marsh.ts';
 import {newVentState,ventPlacementAllowed} from './vent.ts';
@@ -2084,7 +2084,9 @@ function advanceCoreMap297(world:World,boundary=false):CoreStepResult297 {
  const result=state.physics.advance(effectiveCore297(world));
  const passiveTemperatureChanged=world.schemaVersion>=468&&result.core%120===7&&advancePassiveTemperature468(world);
  const rareFoodChanged=world.schemaVersion>=469&&advanceRareFood469(world);
+ let rareFoodHard=false;
  if(rareFoodChanged){
+  rareFoodHard=rareFoodChanged.requiresHardProjection||!!world.podLoadOrders410?.length||!!world.commercialTrip||!!world.group||localWorldGroups(world).length>0;
   if(world.podLoadOrders410)reconcilePodLoadOrders410(world);
   reconcileGroupPreparation(world);reconcileCommercialOnMap(world);reconcileBillReservePauses289(world);
   state.movement.invalidate();state.frame?.invalidate();
@@ -2111,7 +2113,7 @@ function advanceCoreMap297(world:World,boundary=false):CoreStepResult297 {
  if(reactorStep?.completed)event(world,'command',reactorStep.completed===1?'Un réacteur stellaire a terminé son démarrage.':`${reactorStep.completed} réacteurs stellaires ont terminé leur démarrage.`);
  if(result.requiresFull||frameStep301?.requiresFull){state.movement.invalidate();invalidateHumanMoveSpeed297(world);}
  const actorsChanged=[...new Set(contactStep?.actorsChanged.length?[...physicalActorChanges298,...contactStep.actorsChanged]:physicalActorChanges298)];
- state.result={...result,observerEffects297:{threatsChanged:result.observerEffects297.threatsChanged||moved.topologyChanged||!!frameStep301?.requiresFull,audioChanged:result.observerEffects297.audioChanged||moved.topologyChanged||!!frameStep301?.requiresFull},requiresFull:result.requiresFull||moved.requiresFull||passiveTemperatureChanged||rareFoodChanged||infestationChanged||shipChanged||!!meteorite?.incomingChanged||!!frameStep301?.requiresFull||!!reactorStep?.completed||!!contactStep?.requiresFull||!!idleStep300?.requiresFull,deferredChange297:moved.deferredChange297,doorsMoved297:moved.doorsMoved297,actorsChanged};
+ state.result={...result,observerEffects297:{threatsChanged:result.observerEffects297.threatsChanged||moved.topologyChanged||!!frameStep301?.requiresFull,audioChanged:result.observerEffects297.audioChanged||moved.topologyChanged||!!frameStep301?.requiresFull},requiresFull:result.requiresFull||moved.requiresFull||rareFoodHard||infestationChanged||shipChanged||!!meteorite?.incomingChanged||!!frameStep301?.requiresFull||!!reactorStep?.completed||!!contactStep?.requiresFull||!!idleStep300?.requiresFull,deferredChange297:moved.deferredChange297||passiveTemperatureChanged||!!rareFoodChanged,doorsMoved297:moved.doorsMoved297,actorsChanged};
  const movementCandidates=takeMovementMotionCandidates379(moved,world);
  if(!boundary&&movementCandidates&&!state.result.requiresFull){
   // Any later actual producer touching this actor cancels the movement pass's
@@ -2125,8 +2127,8 @@ function advanceCoreMap297(world:World,boundary=false):CoreStepResult297 {
 /** requiresFull preserves the existing conservative boundary signal. Only the
  * fixed bridge may use the separate actual hard receipt to coalesce calm macros. */
 export interface AdvancedCoreMap297 extends CoreStepResult297 {mapId:number;world:World;readonly requiresHardFull297:boolean;
- /** Changes a calm Full may publish (footprint filth, trodden snow, a released
-  * idle wander): published by the next calm Full or caught by the macro actor
+ /** Changes a calm Full may publish, including unclaimed food spoilage and
+  * passive room temperature: the next calm Full or the macro actor
   * dependency check, rather than a hard Full. Never a simulation input. */
  readonly deferredFull297:boolean;
  /** Doors that opened or closed during this step (ids). A frontier anchor

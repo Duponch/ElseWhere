@@ -15,7 +15,8 @@ test('468 passive exchange commits at physical Core7 and127, survives partial-ph
   for(let core=1;core<=6;core++){const result=advanceWorldCore297(w);expect(result.core).toBe(core);expect(w.thermal!.regions[0]!.temperature).toBe(old);}
   const checkpoint=serializeWorld(w),copy=deserializeWorld(checkpoint);
   const due=advanceWorldCore297(w);advanceWorldCore297(copy);
-  expect(due.core).toBe(7);expect(due.maps[0]!.requiresFull).toBe(true);
+  expect(due.core).toBe(7);
+  expect(due.maps[0]).toMatchObject({requiresFull:true,requiresHardFull297:false,deferredFull297:true});
   expect(w.thermal!.regions[0]!.temperature).toBeCloseTo(expected(outdoorTemperature(w),old),12);
   expect(copy).toEqual(w);
   const at7=w.thermal!.regions[0]!.temperature;

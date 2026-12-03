@@ -1,5 +1,5 @@
 import {expect,test} from 'vitest';
-import {advanceWorldCore297} from '../src/sim/engine';
+import {advanceWorldCore297,createWorld} from '../src/sim/engine';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization';
 import {addGroundMaterial,transferPile} from '../src/sim/materials';
 import {advanceRareFood469,expireFood} from '../src/sim/food-expiration';
@@ -38,7 +38,8 @@ test('469 retirement uses native ID buckets, preserves pending analytical anchor
   advanceWorldCore297(w);advanceWorldCore297(copy);expect(w.piles).toContain(pile);
   advanceWorldCore297(w);advanceWorldCore297(copy);expect(w.piles).toContain(pile);
   const due=advanceWorldCore297(w);advanceWorldCore297(copy);
-  expect(due.core).toBe(23);expect(due.maps[0]!.requiresFull).toBe(true);
+  expect(due.core).toBe(23);
+  expect(due.maps[0]).toMatchObject({requiresFull:true,requiresHardFull297:false,deferredFull297:true});
   expect(w.piles).toEqual([]);expect(w.spoiled['simple-meal']).toBe(3);expect(copy).toEqual(w);
   const overdue=JSON.parse(saved);overdue.phaseCore297=3;
   expect(()=>deserializeWorld(JSON.stringify(overdue))).toThrow(/food age/);
@@ -48,6 +49,18 @@ test('469 retirement uses native ID buckets, preserves pending analytical anchor
   expect(lastRareFoodCore469(23,273)).toBe(273);expect(rareFoodDue469(23,273)).toBe(true);
 });
 
+test('469 reserved food expiry removes the last personal order and retains the hard publication barrier',()=>{
+  const w=room(),pawn=createWorld(81,32,32).pawns[0]!;
+  w.pawns.push(pawn);clock(w,10);
+  const pile=nearRot(w,23);
+  pawn.orderedQueue378=[{type:'order-consume',pawnId:pawn.id,pileId:pile.id,queue:false}];
+  clock(w,22);
+  const due=advanceWorldCore297(w);
+  expect(due.core).toBe(23);expect(due.maps[0]!.requiresHardFull297).toBe(true);
+  expect(w.piles).not.toContain(pile);expect(pawn.orderedQueue378).toBeUndefined();
+  expect(validateWorld(w)).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
+});
+
 test('469 journal buckets follow append, native splice, owner transfer and literal public ID edits without querying every rot component',()=>{
   const w=room(),owner={};clock(w,20);const first=nearRot(w,23),other={...first,id:first.id+1,owner:{type:'ground' as const,x:5,z:4},rot:{progress:23999,atTick:1}};
   first.rot!.atTick=1;
@@ -55,7 +68,7 @@ test('469 journal buckets follow append, native splice, owner transfer and liter
   withJournalTerrainReadScope(owner,()=>{
     expect([...rareFoodPileOwners469(w,23)]).toEqual([first]);
     Object.defineProperty(other,'rot',{get:()=>{throw Error('Unscheduled component read');},configurable:true});
-    clock(w,23);expect(advanceRareFood469(w)).toBe(true);expect(w.piles).toEqual([other]);
+    clock(w,23);expect(advanceRareFood469(w)).toEqual({requiresHardProjection:false});expect(w.piles).toEqual([other]);
     Object.defineProperty(other,'rot',{value:{progress:0,atTick:2},writable:true,configurable:true});
     const added={...other,id:first.id+250};appendPileEntries(w.piles,added);
     expect([...rareFoodPileOwners469(w,273)]).toEqual([added]);
@@ -72,7 +85,7 @@ test('469 fertilized eggs retain Normal hatcher progression and ruin switches th
   const pile=w.piles[0]!,id=pile.id;expect(pile.rot).toBeUndefined();
   for(let tick=1;tick<=3;tick++){
     clock(w,tick*10);advanceLocalEggs256(w);expect(pile.egg!.atTick).toBe(tick);expect(pile.egg!.progress).toBeGreaterThan(0);
-    expect(advanceRareFood469(w)).toBe(false);expect(w.piles).toContain(pile);
+    expect(advanceRareFood469(w)).toBeUndefined();expect(w.piles).toContain(pile);
   }
   const growing=pile.egg!.progress;clock(w,40);advanceLocalEggs256(w);expect(pile.egg!.progress).toBeGreaterThan(growing);
   pile.egg!.temperatureDamage=1;advanceLocalEggs256(w);

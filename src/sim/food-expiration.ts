@@ -20,34 +20,47 @@ export function expireFood(world: World): void {
 /** Ordinary Rare retirement at the actual physical thing-ID bucket. Exposure
  * and availability readers still use the existing analytical thermal anchors;
  * this tranche does not claim sampled CompRottable temperature/progress. */
-export function advanceRareFood469(world:World):boolean {
-  if(world.schemaVersion<469)return false;
+export interface FoodRetirement469 {readonly requiresHardProjection:boolean}
+export function advanceRareFood469(world:World):FoodRetirement469|undefined {
+  if(world.schemaVersion<469)return;
   return retireFood(world,rareFoodPileOwners469(world,effectiveCore297(world)));
 }
 /** Explicit age writers (fallout) already own their affected candidates. No
  * new global expiry scan is needed to commit those immediate terminal ages. */
 export function expireExplicitFood469(world:World,piles:Iterable<MaterialPile>):boolean {
-  return world.schemaVersion>=469&&retireFood(world,piles);
+  return world.schemaVersion>=469&&!!retireFood(world,piles);
 }
-function retireFood(world:World,piles:Iterable<MaterialPile>):boolean {
+function retireFood(world:World,piles:Iterable<MaterialPile>):FoodRetirement469|undefined {
   let expired: Set<number> | undefined;
+  let expiredCarriers: Set<number> | undefined;
   let losses: ReturnType<typeof emptySpoilage> | undefined;
+  let requiresHardProjection=false;
   for (const pile of piles) if (pile.kind!=='corpse' && !pile.egg && isPerishable(pile.item) && ticksUntilRot(pile, world.tick) <= 0) {
     (expired ??= new Set()).add(pile.id);
+    if(pile.owner.type==='pawn')(expiredCarriers??=new Set()).add(pile.owner.pawnId);
+    requiresHardProjection||=pile.owner.type!=='ground';
     losses??=emptySpoilage();losses[pile.item]=(losses[pile.item]??0)+pile.quantity;
   }
-  if (!expired) return false;
-  const expiredCarriers=new Set(world.piles.filter(p=>expired.has(p.id)&&p.owner.type==='pawn').map(p=>p.owner.type==='pawn'?p.owner.pawnId:-1));
+  if (!expired) return;
   world.piles = filterPileEntries(world.piles,pile => !expired.has(pile.id));
   for (const pawn of world.pawns) {
     if(world.schemaVersion>=469){
-      pawn.orders.queue=pawn.orders.queue.filter(order=>typeof order==='number'||(isCookingOrder(order)
-        ?!order.cooking.ingredients.some(i=>expired.has(i.pileId))&&(order.cooking.productId===null||!expired.has(order.cooking.productId))
-        :!expired.has(order.phase==='pickup'?order.sourcePileId:order.carryPileId!)));
-      if(pawn.orderedQueue378)pawn.orderedQueue378=pawn.orderedQueue378.filter(order=>!orderedTargets378(order).some(t=>t.kind==='pile'&&expired.has(t.id)));
+      if(pawn.orders.queue.length){
+        const remaining=pawn.orders.queue.filter(order=>typeof order==='number'||(isCookingOrder(order)
+          ?!order.cooking.ingredients.some(i=>expired.has(i.pileId))&&(order.cooking.productId===null||!expired.has(order.cooking.productId))
+          :!expired.has(order.phase==='pickup'?order.sourcePileId:order.carryPileId!)));
+        if(remaining.length!==pawn.orders.queue.length){pawn.orders.queue=remaining;requiresHardProjection=true;}
+      }
+      if(pawn.orderedQueue378){
+        const remaining=pawn.orderedQueue378.filter(order=>!orderedTargets378(order).some(t=>t.kind==='pile'&&expired.has(t.id)));
+        if(remaining.length!==pawn.orderedQueue378.length){
+          if(remaining.length)pawn.orderedQueue378=remaining;else delete pawn.orderedQueue378;
+          requiresHardProjection=true;
+        }
+      }
     }
     // A retained payload still ages normally; its loss does not cancel sleep.
-    if(pawn.interruptedCargo&&expiredCarriers.has(pawn.id)){delete pawn.interruptedCargo;pawn.planCooldown=0;}
+    if(pawn.interruptedCargo&&expiredCarriers?.has(pawn.id)){delete pawn.interruptedCargo;pawn.planCooldown=0;}
     const c = pawn.cooking, h = pawn.haul, n = pawn.need;
     const affected = c && (c.ingredients.some(i => expired.has(i.pileId)) || c.productId !== null && expired.has(c.productId))
       || h && expired.has(h.phase === 'pickup' ? h.sourcePileId : h.carryPileId!)
@@ -59,6 +72,7 @@ function retireFood(world:World,piles:Iterable<MaterialPile>):boolean {
       || pawn.feed && expired.has((pawn.feed.phase==='pickup'?pawn.feed.sourcePileId:pawn.feed.carryPileId)??-1)
       || pawn.ward?.kind==='food' && expired.has(pawn.ward.phase==='pickup'?pawn.ward.sourcePileId:pawn.ward.carryPileId!)
       || n?.kind === 'eat' && expired.has((n.phase === 'pickup' ? n.sourcePileId : n.carryPileId)??-1);
+    requiresHardProjection||=!!affected;
     if(affected&&c?.recipe==='make-pemmican'){interruptWork(world,pawn,true);continue;}
     if (!affected || releaseWork(world, pawn)) continue;
     // Another ingredient may still be carried when a remote reservation rots.
@@ -73,11 +87,15 @@ function retireFood(world:World,piles:Iterable<MaterialPile>):boolean {
   if(world.schemaVersion>=469){
     for(const animal of world.wildlife?.animals??[]){
       if(animal.meal?.kind==='pile'&&expired.has(animal.meal.id)){
+        requiresHardProjection=true;
         delete animal.meal;animal.path=[];
         animal.state=(animal.motion?.end??0)>effectiveCore297(world)/10?'moving':'idle';animal.nextDecision=world.tick;
       }
       const haul=animal.haul;
-      if(haul&&expired.has(haul.phase==='pickup'?haul.sourcePileId:haul.carryPileId!))interruptAnimalHaul282(world,animal);
+      if(haul&&expired.has(haul.phase==='pickup'?haul.sourcePileId:haul.carryPileId!)){
+        requiresHardProjection=true;
+        interruptAnimalHaul282(world,animal);
+      }
     }
     refreshStock(world);
   }
@@ -87,5 +105,5 @@ function retireFood(world:World,piles:Iterable<MaterialPile>):boolean {
     world.events.push({ tick: world.tick, type: 'need', message: `${losses![item]} ${ITEM_DEFINITIONS[item].label} ont pourri.` });
   }
   if (world.events.length > 80) world.events.splice(0, world.events.length - 80);
-  return true;
+  return {requiresHardProjection};
 }
