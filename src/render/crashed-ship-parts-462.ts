@@ -3,7 +3,8 @@ import type {World} from '../sim/types';
 import type {Placement} from './primitives';
 
 /** Original folded hull, vents and a visible sensor head in the furniture batch. */
-export function crashedShipParts462(world:Pick<World,'structures'>):Placement[] {
+export function crashedShipParts462(world:Pick<World,'structures'|'shipCrashHistory462'>):Placement[] {
+  if(!world.shipCrashHistory462)return [];
   const parts:Placement[]=[];
   for(const ship of world.structures){
     if(!isCrashedShipKind462(ship.kind))continue;
