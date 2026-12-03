@@ -5,6 +5,8 @@ import type { ArtificialPartKind,ArtificialPartSite } from './artificial-parts-t
 import type { MedicineItem,TendMedicine } from './medicine-rules.ts';
 import type { Cell,Pawn,World } from './types.ts';
 
+export const SURGERY_STACK_SOURCE_SCHEMA=478;
+
 export type SurgicalPart=import('./body-definition.ts').BodyPartId;
 export interface SurgicalIngredient {
   pileId:number;item:'wood'|MedicineItem|import('./prosthetic-content-273.ts').ProstheticItem273;quantity:number;
@@ -24,7 +26,7 @@ export interface LocatedSurgeryTask {
   /** Actual Core time worked, independent of the dynamic speed multiplier. */
   workCore:number;
 }
-/** Core DoBill toil 4 has selected and reserved its original dose, but has
+/** Core DoBill toil 4 has selected one dose and reserved its whole source stack, but has
  * not yet resolved the patient's InteractionCell. Absence is real state:
  * never serialize a future bed/spot simply to satisfy the located driver. */
 export interface SurgeryPickup475 {

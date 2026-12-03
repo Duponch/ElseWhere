@@ -773,6 +773,30 @@ export function withoutSmartRaid477(json:string):string {
  visit(raw);return JSON.stringify(raw);
 }
 
+/** Retire only a prepared operating job whose source stack is larger than one dose. */
+export function withoutSurgerySourceStack478(json:string):string {
+ const raw=JSON.parse(json) as unknown;
+ const visit=(value:unknown):void=>{
+  if(!value||typeof value!=='object')return;
+  if(Array.isArray(value)){for(const entry of value)visit(entry);return;}
+  const row=value as Record<string,unknown>;
+  if(Array.isArray(row.pawns)&&Array.isArray(row.piles)){
+   const sources=new Set(row.piles.filter(p=>p.kind==='medicine'&&p.owner?.type==='ground'&&p.quantity>1).map(p=>p.id));
+   for(const p of row.pawns){
+    const task=p.surgery;
+    if(!task||Object.hasOwn(task,'spot')||Object.hasOwn(task,'bedId')||!sources.has(task.medicine?.sourcePileId))continue;
+    const prepared=JSON.stringify(p);
+    const retired=task.touch476===true?withoutSurgeryTouch476(prepared):withoutUnlocatedSurgery475(prepared);
+    const projection=JSON.parse(retired);
+    delete p.surgery;delete p.motion;
+    Object.assign(p,projection);
+   }
+  }
+  for(const entry of Object.values(row))visit(entry);
+ };
+ visit(raw);return JSON.stringify(raw);
+}
+
 /** A Touch contract cannot be relabelled as the old OnCell contract. Retire
  * only this prepared future task, keeping its actual ground dose and intent. */
 export function withoutSurgeryTouch476(json:string):string {
