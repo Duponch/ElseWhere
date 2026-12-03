@@ -1,5 +1,98 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf26` · Chargement et Worker
+
+Le témoin est `fee13fe6`, schéma 466. Chaque bras ouvre à nouveau le fichier depuis le menu de Chrome WebGPU, en pause pour le chargement et les gestes, avec le son et la musique coupés. Les paires alternent A/B et B/A dans la même instance de Chrome. Les mesures comparées n’échantillonnent pas le CPU. Les traces V8 séparées servent à attribuer les coûts.
+
+### Préparation du rendu
+
+Le premier profil mesure 7,9 s de préparation couleur sur Yes et 7,4 s aux Forges. Les variantes humaines et leurs ombres ajoutent respectivement 10,4 et 10,9 s. Les attentes de cession du fil pendant la compilation ne représentent que 0,18 et 0,22 s. Les variantes humaines supplémentaires rejoignent les deux traversées couleur déjà nécessaires. Les parcours restent successifs, car Three réutilise le contexte de compilation et les listes de rendu entre les deux projections. Les promesses de création des pipelines restent groupées.
+
+La passe masquée garde la caméra, le contexte et les matériaux d’ombre natifs de Three. Elle prépare les programmes et leurs bindings sans émettre les commandes de dessin. La vraie passe suivante remplit les cartes d’ombre et enregistre les commandes résidentes. Les espèces absentes rejoignent la préparation, ombres comprises, puis sont détachées avant la vraie passe. Chaque programme de corps partage son matériau d’usure. Les géométries, les textures d’animation et les attributs d’instances restent propres à chaque espèce. Le dernier utilisateur libère le matériau.
+
+Les quatre paires de chargement en secondes donnent **45,68 → 41,35, 45,68 → 42,45, 45,03 → 44,29 et 43,27 → 46,81** sur Yes. Aux Forges elles donnent **33,44 → 30,86, 33,33 → 38,87, 35,61 → 34,90 et 33,82 → 34,08**. L’écart médian apparié vaut −1,99 s sur Yes et −0,23 s aux Forges. Il varie de −4,33 à +3,54 s sur Yes et de −2,58 à +5,55 s aux Forges. Le gain total est variable aux Forges.
+
+| Étape, en secondes | Yes, témoin → candidat | Les Forges, témoin → candidat |
+| --- | --- | --- |
+| Lecture du fichier | 0,05–0,07 → 0,04–0,10 | 0,02–0,03 → 0,02–0,03 |
+| Conversion RWS | 12,34–13,54 → 12,52–14,25 | |
+| Acheminement de la demande au Worker déjà lancé | 0,01–0,02 → 0,01 | 0,005–0,006 → 0,005–0,006 |
+| Restauration jusqu’à l’encodage de la première publication | 2,85–3,90 → 2,56–3,21 | 6,18–6,42 → 5,46–6,86 |
+| Dont validation finale | 1,19–2,10 → 1,15–1,46 | 1,16–1,67 → 1,01–1,36 |
+| Encodage et envoi de la première publication | 0,37–0,58 → 0,35–0,41 | 0,37–0,46 → 0,36–0,49 |
+| De l’envoi à la réception de cette publication | 0,51–1,10 → 0,61–0,74 | 0,12–0,15 → 0,12–0,13 |
+| De la première publication au début de la préparation | 6,18–7,36 → 6,26–7,01 | 6,75–7,12 → 6,26–7,61 |
+| Préparation de surface avant la couleur | 0,63–0,95 → 0,52–0,73 | 1,40–1,57 → 1,27–1,61 |
+| Couleur dans les deux projections | 7,06–7,66 → 11,59–13,01 | 6,76–7,70 → 11,38–14,69 |
+| Variantes humaines supplémentaires séparées et ombres masquées | 10,76–11,45 → 5,06–6,00 | 9,29–11,51 → 4,92–5,95 |
+| Dont passe d’ombre masquée | 5,31–5,91 → 5,06–5,99 | 4,80–5,74 → 4,91–5,94 |
+| Passe d’ombre finale et fin de préparation | 0,67–0,78 → 0,64–0,93 | 0,68–0,87 → 0,69–0,79 |
+| Préparation du globe | 0,65–0,75 → 0,63–0,91 | 0,66–0,84 → 0,67–0,77 |
+| Du globe à la première image jouable | 0,11–0,13 → 0,10–0,13 | 0,03–0,05 → 0,03–0,06 |
+
+Le profil du témoin aux Forges attribue 3,45 s de CPU de la passe masquée à la construction des graphes de nœuds d’ombre. La suppression du dessin ne supprime pas ce travail. La couleur inclut maintenant les variantes humaines supplémentaires et les espèces absentes. Le premier affichage d’une nouvelle espèce aux Forges reste sous 30 ms de RAF dans les quatre bras candidats, après un maximum de 283,4 ms dans un bras témoin.
+
+### Sept premiers gestes
+
+Plages des maxima de chaque bras, en millisecondes. La tâche est le plus long `RunTask` du fil principal et le RAF est le plus long intervalle qui recouvre le geste. Les paires individuelles et les appels synchrones sont dans `chargement-*.json`.
+
+| Geste | Yes, tâche | Yes, RAF | Les Forges, tâche | Les Forges, RAF |
+| --- | --- | --- | --- | --- |
+| Vue d’ensemble | 10,6–18,2 → 9,7–12,4 | 20,9–33,4 → 16,6–20,8 | 8,5–9,4 → 9,8–13,3 | 12,5–16,7 → 20,8–24,9 |
+| Projection | 9,4–15,3 → 8,8–11,0 | 8,3–16,9 → 8,3–12,5 | 8,9–10,3 → 9,8–14,9 | 8,4–12,5 → 12,5 |
+| Feu | 39,2–57,2 → 37,4–42,5 | 45,8–62,5 → 41,7–50,0 | 41,3–68,6 → 41,2–140,3 | 45,8–91,6 → 45,8–145,7 |
+| Pluie | 28,3–35,2 → 23,9–30,5 | 33,4–79,0 → 25,0–50,0 | 35,4–42,6 → 33,8–60,8 | 41,6–58,4 → 41,6–83,3 |
+| Particules d’action | 25,0–103,6 → 24,9–32,4 | 29,1–41,5 → 29,1–50,0 | 30,0–37,1 → 24,9–41,4 | 29,2–41,5 → 29,1–46,1 |
+| Vêtement | 21,0–26,4 → 19,8–23,9 | 24,9–112,5 → 24,9–29,1 | 53,0–75,9 → 52,6–77,1 | 54,1–79,3 → 58,3–79,1 |
+| Espèce absente | 21,0–95,1 → 19,9–23,6 | 25,1–104,1 → 20,8–29,2 | 21,4–269,7 → 22,6–26,8 | 24,9–283,4 → 24,9–29,2 |
+
+Le feu aux Forges dans la deuxième paire est l’unique geste candidat au-dessus de 100 ms. Les deux appels synchrones de ce geste durent 0,1 ms au total. Dans les trois autres bras candidats le feu donne 41,2–45,0 ms de tâche. La météo de Yes atteint encore un intervalle de 50 ms de RAF dans deux bras candidats. La mesure inclut les lectures et la confirmation de la commande sur le fil principal.
+
+### Conversion de Yes
+
+Le profil de la conversion complète attribue 8,97 s à la création du monde de départ, dont 2,01 s au peuplement initial en plantes sauvages. Ses choix de regroupement occupent 1,87 s, dont 1,29 s dans le corps du choix. Le premier index en blocs, utilisé dans les quatre paires de chargement ci-dessus, conserve une recherche dans la table des plantes à chaque lecture. La conversion complète isolée donne 15,84 → 15,61, 15,55 → 15,72, 15,39 → 16,29 et 15,43 → 16,27 s. Ce premier essai est remplacé.
+
+La version finale prépare les coordonnées et le type de chaque plante dans son bloc de 16 × 16 à l’enregistrement. La sélection examine les blocs qui croisent le voisinage utile, inclut les mêmes souches, vérifie le même rayon et trie les mêmes distances avant le tirage. Le renouvellement en partie conserve son lecteur. La validation de la carte et les contrôles du résultat de l’import restent intégraux.
+
+Sur la carte utilisée par la conversion réelle de Yes, six paires alternées dans un seul processus après échauffement donnent **2,175 → 0,948, 2,376 → 0,910, 2,219 → 1,056, 2,331 → 0,950, 2,184 → 0,895 et 2,413 → 0,912 s** pour le peuplement initial. Le gain apparié varie de 1,16 à 1,50 s. Les positions, espèces et âges tirés et les sorties des deux générateurs pseudo-aléatoires ont le même SHA-256 dans les douze passages. La conversion complète qui a fourni ces entrées donne 15,13 → 14,78 s et produit le même texte de sauvegarde. Données `conversion-flore-c-*`.
+
+Dans deux nouvelles paires Chrome avec cet index, la conversion seule passe de **12,550 → 11,461 s et de 12,276 → 11,472 s**. Le chargement complet passe de **42,042 → 40,352 s et de 41,263 → 41,266 s**. Les deux bras gardent l’empreinte du texte importé, du monde et des pixels d’ouverture. Le chargement natif des Forges ne fait pas appel au peuplement initial. Données `charge-final-*`.
+
+### Worker à ×6
+
+Le profil séparé du Worker aux Forges couvre environ 549 macro-tics. La faune compte pour 4,33 ms par macro-tic, dont 1,57 ms pour la promenade. La planification compte pour 4,00 ms, dont 1,81 ms dans le champ pondéré. La préparation des phases d’acteurs compte pour 3,03 ms, l’observation des dépendances 1,42 ms, le transport des piles dans la simulation 1,30 ms et la cuisine 1,25 ms. Les besoins pèsent 0,98 ms et la température 0,96 ms. Ces mesures incluent l’échantillonnage et servent au classement des postes.
+
+Le prototype de calcul commun du masque de voisins, essayé sur trois paires de 240 macro-tics après 60 d’échauffement, donne des écarts de +0,79, −0,46 et −2,80 ms aux Forges, et +0,26, +0,54 et +0,27 ms sur Yes. Les deux sauvegardes sont identiques dans les six paires. Le prototype est retiré.
+
+Les mesures suivantes isolent le candidat du stockage dans Chrome. Les deux bras ont le même rendu et la même conversion. Une fenêtre dure 16 s après 5 s d’échauffement, avec retour à la sauvegarde avant chaque bras. Les quatre colonnes du Worker sont en ms par macro-tic. L’encodage inclut la préparation de la publication et exclut le transfert. Le total actif comprend le transfert et la gestion du cycle de travail.
+
+| Colonie et paire | Simulation | Encodage et préparation | Observation | Worker actif | Macro-tics/s confirmés |
+| --- | --- | --- | --- | --- | --- |
+| Yes 1 | 19,39 → 18,99 | 6,75 → 6,49 | 0,86 → 0,88 | 28,34 → 27,72 | 33,42 → 33,76 |
+| Yes 2 | 20,68 → 18,25 | 6,59 → 6,20 | 0,92 → 0,85 | 29,59 → 26,61 | 32,25 → 34,49 |
+| Yes 3 | 18,44 → 26,76 | 6,08 → 10,61 | 0,82 → 1,09 | 26,57 → 40,63 | 34,33 → 24,04 |
+| Les Forges 1 | 20,55 → 21,28 | 6,37 → 5,34 | 0,99 → 1,03 | 29,70 → 29,47 | 32,86 → 32,83 |
+| Les Forges 2 | 21,55 → 20,94 | 6,31 → 5,30 | 1,05 → 1,01 | 30,78 → 29,03 | 31,42 → 33,78 |
+| Les Forges 3 | 20,80 → 21,72 | 5,27 → 5,62 | 1,00 → 1,03 | 28,84 → 30,28 | 33,59 → 31,83 |
+
+Le débit global reste partagé entre les bras sur les deux cartes. La troisième paire de Yes ralentit à la fois sur la simulation, l’encodage et l’observation. Aux Forges les trois fenêtres candidates dépassent le budget de 27,8 ms par macro-tic. Données `worker-qual-*`.
+
+Le candidat prétrie les destinations de stockage pour tous les articles et partage les listes d’admission entre états de piles quand les filtres le permettent. Avec 240 macro-tics mesurés après 60 d’échauffement, le temps de `planWork` en ms par macro-tic donne **1,995 → 1,858, 2,056 → 1,774 et 1,996 → 1,781** sur Yes. Aux Forges il donne **2,900 → 3,052, 2,965 → 3,097 et 2,947 → 2,936**. Les sauvegardes sont identiques dans les six paires. Le gain isolé sur Yes ne se confirme pas aux Forges. Le candidat est retiré. Données `stockage-*`.
+
+### Première pluie sur Yes
+
+Dans les deux traces V8 supplémentaires, les plus longues tâches du témoin durent 33,9 et 32,8 ms. `syncNativeGuidance` en occupe 27,1 et 26,2 ms. Dans la première, la lecture de Conseils occupe 17,0 ms, dont 5,4 pour les places civiles et 4,6 pour la recherche. Dans les bras avec le rendu et l’import retenus, les plus longues tâches durent 27,9 et 28,3 ms. L’admission du monde avant le rendu en occupe 21,4 et 21,2 ms. Les intervalles RAF passent de 50,0 et 45,8 à 33,3 et 33,4 ms dans cette série instrumentée. Les bras sans échantillonnage atteignent encore 50 ms.
+
+Un essai rend paresseuse la lecture des places civiles, en gardant le même calcul de cardinalité et les mêmes sections de Conseils. Dans le banc isolé de huit paires, les places civiles prennent 1,26–1,55 → 1,16–1,39 ms sur Yes et 6,81–7,33 → 5,99–7,08 ms aux Forges. Dans les deux paires Chrome de Yes avec une lecture de Conseils explicitement déclenchée pendant la pluie, le RAF donne 62,5 → 37,5 et 41,8 → 37,5 ms. La tâche maximale donne 36,5 → 23,7 et 25,0 → 34,1 ms. La lecture complète à ce geste passe de 7,1 à 16,2 et de 8,4 à 15,9 ms. Les lectures répétées du même monde donnent des médianes de 4,20 → 4,10 et 4,20 → 4,40 ms. Le gain visé sur la lecture de Conseils de Yes ne se reproduit pas. L’essai est retiré. Données `pluie-*` et `conseils-places-paires.json`.
+
+### Contrôles
+
+Le rejeu strict sur Yes compare 45 mondes confirmés, 554 messages et 105 événements audio sur 134 macro-tics. Aux Forges il compare 39 mondes, 763 messages et 577 événements audio sur 135 macro-tics. Les mondes, les messages, l’audio et les sauvegardes finales concordent. Les paires Chrome gardent la même empreinte du monde d’ouverture, du monde après les sept gestes, et des captures centrales, du vêtement et de la nouvelle espèce quand capturés. Données `qualification-*`, `chargement-*` et `charge-final-*`.
+
+Le typage et les groupes Vitest voisins à un seul Worker passent pour le rendu, la faune, les acteurs, les surfaces, la flore, les phases, le clone natif, les ressources et Conseils. Le fichier `rws-import.test.ts` a deux échecs identiques sur `fee13fe6` et le candidat. Les attentes sont encore le pantalon en laine de muffalo et la ligne de rapport « adapté » pour `WoolSheep`. Le résultat actuel importe le pantalon en laine de mouton. Données `tests26-*`, `voisins26-*`, `rws-base.log` et `typecheck-retained.log`.
+
+Les mesures et preuves brutes sont dans `tmp/perf-20261202/perf26/`. Le SHA-256 du fichier `Yes.rws` de départ concorde avant et après qualification. Les builds et l’import de travail ont été retirés. C: dispose de 17,34 Gio libres après nettoyage.
+
 ## `codex-perf25` · Vêtements, premiers effets et surfaces
 
 Le témoin est `145345f6`. Chaque bras repart du fichier choisi dans le client Chrome WebGPU, en pause, sans son ni musique. Les paires alternent A/B puis B/A. Les gestes déclenchent de vraies commandes du Worker depuis le mode développeur de la partie. Le maximum de tâche provient des événements `RunTask` du fil principal et le maximum d’image des intervalles RAF qui recouvrent le geste. Les profils V8 servent à l’attribution des coûts. Les fenêtres comparées désactivent l’échantillonnage V8.
