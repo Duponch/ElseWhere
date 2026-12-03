@@ -1625,6 +1625,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     const decisionWorkGlow=()=>workGlow(decidingPawn);
     const needsContext = {
       recreationTopology:()=>getLight().topology,
+      recreationGlow:()=>getLight().lightAt(decidingPawn),
       searchAllowed:(policy:import('./allowed-area-state.ts').AllowedAreaPolicy)=>searchAllowed(world,decidingPawn,getBlocked(),occupied,budget,policy),
       search: (goals?: ReadonlySet<number>) => search(world, decidingPawn, getBlocked(), occupied, budget, goals),
       move: (target: Cell, exact: boolean) => moveToward(world, decidingPawn, target, true, getBlocked, budget, exact, getLight),

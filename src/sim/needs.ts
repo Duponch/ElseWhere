@@ -43,6 +43,8 @@ const NEED_INTERVAL = 20;
 export interface NeedContext {
   /** Tick-local topology owned and invalidated by the engine; optional for isolated callers. */
   recreationTopology?():import('./room-topology.ts').RoomTopology;
+  /** Existing tick-local light at this same deciding pawn's actual cell. */
+  recreationGlow?():number;
   search(goals?: ReadonlySet<number>): Reachability | null;
   move(target: Cell, exact: boolean): void;
   release(): boolean;

@@ -10,6 +10,8 @@ import {readingBook295,readingPile295,readingSourceAllowed295,readingPickupCandi
 import {novelJoyFactor295,textbookMaxSkillLevel295} from './book-state-295.ts';
 import {addSchematicResearch391} from './research.ts';
 import {bookcaseBonusAt383} from './bookcase-room-383.ts';
+import {readingSpeed471} from './reading-speed-471.ts';
+import {sharedLightEnvironmentCache} from './light-environment.ts';
 import {gainRecreation,RECREATION_GAIN} from './recreation-rules.ts';
 import {assignmentAt} from './schedule.ts';
 import {allowedAreaRecreationAllowed} from './allowed-area-services.ts';
@@ -126,13 +128,14 @@ export function processReading295(world:World,pawn:Pawn,context:NeedContext):boo
   const volume=book.book!,roomBonus=bookcaseBonusAt383(world,pawn,context.recreationTopology);
   pawn.state='recreating';gainRecreation(pawn.recreation,'reading',RECREATION_GAIN*(volume.revision===1?novelJoyFactor295(volume.quality):1)*roomBonus);
   if(volume.revision===2){
+   const outcomeFactor=roomBonus*(world.schemaVersion>=471?readingSpeed471(world,pawn,context.recreationGlow?.()??sharedLightEnvironmentCache(world).read(world).lightAt(pawn)):1);
    if(volume.lessons){
     for(const {skill,gain} of volume.lessons){
      pawn.skills[skill]??={level:0,xp:0,dailyXp:0,passion:0};
-     if(pawn.skills[skill]!.level<textbookMaxSkillLevel295(volume.quality))learnSkill(pawn.skills[skill]!,Math.round(gain*10*XP_SCALE*roomBonus),pawn);
+     if(pawn.skills[skill]!.level<textbookMaxSkillLevel295(volume.quality))learnSkill(pawn.skills[skill]!,Math.round(gain*10*XP_SCALE*outcomeFactor),pawn);
     }
    }else{
-    for(const {project,gain} of volume.topics)if(project)addSchematicResearch391(world,project,gain*10*roomBonus,context.event);
+    for(const {project,gain} of volume.topics)if(project)addSchematicResearch391(world,project,gain*10*outcomeFactor,context.event);
    }
   }
   // JobDriver_Reading grants 0.1 XP per Core tick after the book's outcomes,
