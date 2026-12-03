@@ -42,7 +42,10 @@ export function beginUnfinished(world:World,pawn:Pawn):MaterialPile|null {
   if(!allowedAreaWorkAllowed(world,pawn))return null;
   const task=pawn.cooking!,recipe=task.recipe;
   if(!isTailoring(recipe))return null;
-  const item=unfinishedItem(recipe),units=PRODUCTION_RECIPES[recipe].units,existing=task.ingredients.length===1?world.piles.find(p=>p.id===task.ingredients[0]!.pileId&&p.unfinished):undefined;
+  const item=unfinishedItem(recipe),units=PRODUCTION_RECIPES[recipe].units;
+  const id=task.ingredients.length===1?task.ingredients[0]!.pileId:undefined;
+  const first=id===undefined?undefined:pileById(world,id);
+  const existing=first?.unfinished?first:first&&world.piles.find(p=>p.id===id&&p.unfinished);
   if(existing){if(existing.unfinished!.authorId!==pawn.id)return null;existing.unfinished!.billId=task.billId;return existing;}
   const material=tailoringMaterialFromIngredients(task.ingredients);
   if(!material||!tailoringMaterialAllowed(recipe,material)||task.ingredients.some(i=>i.item!==material)||task.ingredients.reduce((n,i)=>n+i.quantity,0)!==units)return null;

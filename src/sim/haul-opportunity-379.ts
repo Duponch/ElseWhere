@@ -1,5 +1,7 @@
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {pileById,splicePileEntries} from './pile-identity-directory.ts';
+import {indexedCarriedPiles,pileIndex,pileIndexMismatch,verifyPileIndex} from './pile-index.ts';
+import {terrainJournalReadOwner} from './terrain-read-scope.ts';
 import {isColonist} from './affiliation.ts';
 import {allowedAreaAllows} from './allowed-area-state.ts';
 import {canMergeEggPile256,eggAllowedForPlayer256} from './animal-egg-permission-v256.ts';
@@ -33,12 +35,15 @@ export function validHaulOpportunityShape379(raw:unknown,version:number):boolean
   &&plain(d)&&(d.type==='stockpile'?data(d,['type','stockpileId'],['forHunting'])&&int(d.stockpileId)&&(!Object.hasOwn(d,'forHunting')||d.forHunting===true):d.type==='fuel'&&data(d,['type','structureId'],['forced','forCooking','forCrafting'])&&int(d.structureId)&&['forced','forCooking','forCrafting'].every(k=>!Object.hasOwn(d,k)||d[k]===true));
 }
 const mergeable=(a:MaterialPile,b:MaterialPile)=>a.item===b.item&&a.kind===b.kind&&canMergeEggPile256(a,b);
-function carryFor(w:World,p:Pawn,t:HaulTask):MaterialPile|undefined {return w.piles.find(i=>i.id===t.carryPileId&&i.owner.type==='pawn'&&i.owner.pawnId===p.id);}
+function carryFor(w:World,p:Pawn,t:HaulTask):MaterialPile|undefined {
+ const indexed=indexedCarriedPiles(w,p.id);
+ return indexed?indexed.find(i=>i.id===t.carryPileId):w.piles.find(i=>i.id===t.carryPileId&&i.owner.type==='pawn'&&i.owner.pawnId===p.id);
+}
 export function validHaulOpportunity379(w:World,p:Pawn,t:HaulTask,version:number,storageGeometry?:StorageGeometry):boolean {
  if(!validHaulOpportunityShape379(t,version))return false;if(!t.haulOpportunity379)return true;
  const carry=carryFor(w,p,t),source=pileById(w,t.sourcePileId),target=destinationCell(w,t.destination);
  if(!isColonist(p)||p.prisoner||['dead','downed'].includes(p.state)||!carry||!source||source.owner.type!=='ground'||!target||!mergeable(carry,source)||!ITEM_DEFINITIONS[source.item]||ITEM_DEFINITIONS[source.item].stackLimit<=1)return false;
- if(w.piles.filter(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id).length!==1||w.packed.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id))return false;
+ if((indexedCarriedPiles(w,p.id)??w.piles.filter(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id)).length!==1||w.packed.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id))return false;
  return materialAllowedForPlayer256(source)&&eggAllowedForPlayer256(source)&&allowedAreaAllows(w,p,source.owner)&&allowedAreaAllows(w,p,target)
   &&t.quantity===carry.quantity+t.haulOpportunity379.quantity&&t.quantity<=carryQuantityBound379(w,carry.item)
   &&source.quantity-reservedSource(w,source.id,p.id)>=t.haulOpportunity379.quantity
@@ -70,14 +75,27 @@ export function planNextHaulOpportunity379(w:World,p:Pawn):void {
  const space=Math.min(carryStackLimit379(w,p,carry.item),destinationCapacity(w,t.destination,carry.kind,p.id,carry))-carry.quantity;if(space<=0)return;
  // No pickup/task mutation occurs until the chosen opportunity is installed.
  const reserved=createSourceReservationRead379(w,undefined,p.id);
- const candidates=w.piles.filter(i=>i.owner.type==='ground'&&i.id!==carry.id&&mergeable(carry,i)&&i.quantity<ITEM_DEFINITIONS[i.item].stackLimit&&materialAllowedForPlayer256(i)&&eggAllowedForPlayer256(i)&&allowedAreaAllows(w,p,i.owner)
-  &&(i.owner.x-p.x)**2+(i.owner.z-p.z)**2<=64&&(i.owner.x!==target.x||i.owner.z!==target.z)&&i.quantity>reserved(i.id))
-  .sort((a,b)=>{const x=a.owner as Cell,y=b.owner as Cell;return (x.x-p.x)**2+(x.z-p.z)**2-((y.x-p.x)**2+(y.z-p.z)**2)||a.id-b.id;});
+ const isCandidate=(i:MaterialPile)=>i.owner.type==='ground'&&i.id!==carry.id&&mergeable(carry,i)&&i.quantity<ITEM_DEFINITIONS[i.item].stackLimit&&materialAllowedForPlayer256(i)&&eggAllowedForPlayer256(i)&&allowedAreaAllows(w,p,i.owner)
+  &&(i.owner.x-p.x)**2+(i.owner.z-p.z)**2<=64&&(i.owner.x!==target.x||i.owner.z!==target.z)&&i.quantity>reserved(i.id);
+ const byDistance=(a:MaterialPile,b:MaterialPile)=>{const x=a.owner as Cell,y=b.owner as Cell;return (x.x-p.x)**2+(x.z-p.z)**2-((y.x-p.x)**2+(y.z-p.z)**2)||a.id-b.id||w.piles.indexOf(a)-w.piles.indexOf(b);};
+ const index=terrainJournalReadOwner()&&Number.isInteger(p.x)&&Number.isInteger(p.z)?pileIndex(w):undefined;
+ let candidates:MaterialPile[];
+ if(index&&index.groundOutside===0){
+  candidates=[];
+  for(let z=Math.max(0,p.z-8);z<=Math.min(w.height-1,p.z+8);z++)for(let x=Math.max(0,p.x-8);x<=Math.min(w.width-1,p.x+8);x++){
+   const piles=index.groundAt.get(z*w.width+x);
+   if(piles)for(const pile of piles)if(isCandidate(pile))candidates.push(pile);
+  }
+  candidates.sort(byDistance);
+  if(verifyPileIndex){const scanned=w.piles.filter(isCandidate).sort(byDistance);if(scanned.length!==candidates.length||scanned.some((pile,i)=>pile!==candidates[i]))pileIndexMismatch('opportunistic haul candidates');}
+ }else candidates=w.piles.filter(isCandidate).sort(byDistance);
  if(!candidates.length)return;
- const reach=candidateAccess(w,p,blockedCells(w),new Set(),true);
- for(const source of candidates){const path=routeToJob(w,source.owner as Cell,reach,true);if(!path)continue;const quantity=Math.min(space,source.quantity-reserved(source.id));if(quantity<1)continue;
-  t.sourcePileId=source.id;markPileContentWrite379(t).quantity=carry.quantity+quantity;t.phase='pickup';t.haulOpportunity379={quantity};p.path=path;p.planCooldown=0;p.state=path.length?'moving':'working';return;
- }
+ const reach=candidateAccess(w,p,blockedCells(w),new Set(),true,p,undefined,undefined,false,true);
+ try{
+  for(const source of candidates){const path=routeToJob(w,source.owner as Cell,reach,true);if(!path)continue;const quantity=Math.min(space,source.quantity-reserved(source.id));if(quantity<1)continue;
+   t.sourcePileId=source.id;markPileContentWrite379(t).quantity=carry.quantity+quantity;t.phase='pickup';t.haulOpportunity379={quantity};p.path=path;p.planCooldown=0;p.state=path.length?'moving':'working';return;
+  }
+ }finally{reach.dispose?.();}
 }
 export function processHaulOpportunity379(w:World,p:Pawn,move:(target:Cell,allowTarget:boolean)=>void):void {
  const t=p.haul;if(!t?.haulOpportunity379)return;
