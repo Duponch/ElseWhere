@@ -372,7 +372,17 @@ export class SceneRenderCore {
           // Existing fixed-tree admission is kept BEFORE the real new model
           // writers. New arrivals remain held and can supersede this target.
           const latestBeforeApply=this.takePendingSurfaceWorld();
-          if(latestBeforeApply){reset=reset||latestBeforeApply.reset;entry={...latestBeforeApply,reset};continue;}
+          if(latestBeforeApply){
+            reset=reset||latestBeforeApply.reset;
+            const retarget=trees?.retarget;
+            const latestPlan=retarget&&!latestBeforeApply.alreadyApplied&&this.canBakeTrees
+              ?this.resources.inspectFixedTreeCohort(latestBeforeApply.world,reset,this.immutableWorlds.has(latestBeforeApply.world)):undefined;
+            if(!retarget||!latestPlan||!trees?.covers?.(latestPlan)){entry={...latestBeforeApply,reset};continue;}
+            // The bank covers the new models. Rebind its pending projection to
+            // the actual World before either its models or its textures commit.
+            retarget(latestPlan);
+            plan=latestPlan;target=latestBeforeApply;applied=false;
+          }
           assertCurrent();const full=this.coreFullInputs297.get(target.world);
           this.presentation.discardThrough(full?full.core/10:target.world.tick);
           if(!target.alreadyApplied){this.applyAdmittedWorld(target.world,reset,plan);applied=true;}
@@ -427,7 +437,8 @@ export class SceneRenderCore {
     let demand:TreeBakeDemand=prospectiveDemand??this.resources.treeBakeDemand();if(!demand.models.length)return;
     const MiB=1024*1024,owner=this.bakedTreeOwner??=new TreeBakeOwner({cpuBytes:128*MiB,gpuBytes:512*MiB}),paintKey=fixedTreePaintKey(this.graphicsStyle);
     let candidate:OwnedTreeCatalog|undefined,borrowed=false,staging:ReturnType<ResourceLayer['prepareTreeAssetCatalog']>|undefined,publication:ReturnType<ResourceLayer['setTreeAssetCatalog']>|undefined,settled=false,rolledBack=false,closed=false,directReason:string|undefined;
-    const covers=(next:TreeBakeDemand)=>directReason?next.key===demand.key:!!candidate&&candidate.paintKey===paintKey&&next.models.every(model=>candidate!.modelKeys.includes(model.key));
+    const covers=(next:TreeBakeDemand)=>paintKey===fixedTreePaintKey(this.graphicsStyle)
+      &&(directReason?next.key===demand.key:!!candidate&&candidate.paintKey===paintKey&&next.models.every(model=>candidate!.modelKeys.includes(model.key)));
     const publish=()=>{if(directReason)publication=this.resources.setTreeDirectFallback(directReason,demand);else{staging=this.resources.prepareTreeAssetCatalog(candidate,this.environmentLighting.configure,demand);publication=staging.publish();}};
     try{
       assertCurrent();const active=owner.activeCatalog;
