@@ -10,6 +10,7 @@ import { HP_UNIT } from '../src/sim/injury-rules.ts';
 import { moodThoughts } from '../src/sim/mood.ts';
 import type { World } from '../src/sim/types.ts';
 import { numberOnlyWorld } from './scenarios/old-schema.ts';
+import { nextCoreNeedPulse } from './scenarios/needs-cadence.ts';
 
 describe('économie V105 : adoption et relevé', () => {
   it('reprend la démonstration V104 sans modifier son contenu ni lui imposer une adoption', () => {
@@ -72,10 +73,18 @@ describe('économie V105 : adoption et relevé', () => {
     for(const w of [historical,adopted]){
       w.pawns[0]!.recreation.tolerance.solitary=50;
       w.pawns[0]!.recreation.level=55;
+      w.pawns[0]!.schedule.fill('work');
+    }
+    const due=nextCoreNeedPulse(historical.pawns[0]!.id,historical.tick);
+    for(let tick=1;tick<due;tick++){
+      for(const w of [historical,adopted]){
+        stepWorld(w);expect(w.pawns[0]!.recreation.tolerance.solitary).toBe(50);expect(w.pawns[0]!.recreation.level).toBe(55);
+      }
     }
     stepWorld(historical);stepWorld(adopted);
-    expect(historical.pawns[0]!.recreation.tolerance.solitary).toBeCloseTo(50-18/6000,10);
-    expect(adopted.pawns[0]!.recreation.tolerance.solitary).toBeCloseTo(50-13/6000,10);
+    expect(historical.pawns[0]!.recreation.tolerance.solitary).toBeCloseTo(50-18/6000*15,10);
+    expect(adopted.pawns[0]!.recreation.tolerance.solitary).toBeCloseTo(50-13/6000*15,10);
+    expect(historical.pawns[0]!.recreation.level).toBeCloseTo(55-60/6000*15,10);
     expect(adopted.pawns[0]!.recreation.level).toBeCloseTo(historical.pawns[0]!.recreation.level,10);
   });
 });
