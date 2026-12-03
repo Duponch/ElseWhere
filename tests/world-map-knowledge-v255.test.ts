@@ -18,6 +18,10 @@ test('removing the original map preserves only its validated filth witness throu
  const w=registryCamp(),first=startOne(w);until(w,()=>w.worldGroups!.groups.some(g=>g.state.id===first.id&&'members'in g.state),3000);const g=w.worldGroups!.groups.find(g=>g.state.id===first.id)!.state;if(!('members'in g))throw Error('No real departed caravan');const source=registeredMap(w,0)!;
  // Explicit paused personal-foot preparation to exercise the owner capability; no acquisition or RNG claim.
  ensureFilth(source);g.members[0]!.filthFeet={lastTerrain:'dirt',carried:[{kind:'dirt',thickness:1}]};flushRegisteredMap(source);expect(validateWorld(w)).toEqual([]);
+ const history=w.history407;expect(history).toBeDefined();
  command(w,{type:'map-abandon',mapId:0,confirm:true});expect(w.worldGroups!.abandonedContents[0]!.filthPresent).toBe(true);const view=globalOwnerContexts(w,true).find(v=>v.group?.id===first.id)!;expect(view.filth).toBeUndefined();expect(projectionAllowsFilth(view)).toBe(true);expect(validateWorld(w)).toEqual([]);
- const text=serializeCampaign(w),copy=deserializeCampaign(text);expect(serializeCampaign(copy)).toBe(text);const bad=JSON.parse(text);bad.worldGroups.abandonedContents[0].filthPresent=false;expect(validateWorld(bad)).toContain('Invalid away group person.');expect(()=>deserializeCampaign(JSON.stringify(bad))).toThrow();expect(serializeCampaign(w)).toBe(text);
+ expect(w.history407).toBe(history);
+ const text=serializeCampaign(w),copy=deserializeCampaign(text);expect(serializeCampaign(copy)).toBe(text);expect(copy.history407).toEqual(history);
+ const bad=JSON.parse(text);bad.worldGroups.abandonedContents[0].filthPresent=false;expect(validateWorld(bad)).toContain('Invalid away group person.');expect(()=>deserializeCampaign(JSON.stringify(bad))).toThrow();expect(serializeCampaign(w)).toBe(text);
+ const forged=JSON.parse(text);forged.history407.playLog={};expect(validateWorld(forged)).toContain('Invalid or future historical narratives.');
 },30000);
