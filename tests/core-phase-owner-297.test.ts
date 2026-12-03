@@ -21,6 +21,16 @@ describe('render-limited Core phase staging297',()=>{
  it('keeps a complete STOP event and rejects a future tag shape',()=>{const {owner}=anchored(),raw=packet(),stop={from:{x:10,z:10},to:{x:10,z:10},start:20.1,end:20.1,fromFraction:0,toFraction:0,stop297:true as const};const data={...raw,tracks:[{id:7,drop:0,keep:0,append:[stop]}]};expect(owner.prepare(data).projection.tracks[0]!.segments[0]).toEqual(stop);expect(()=>owner.prepare({...data,tracks:[{id:7,drop:0,keep:0,append:[{...stop,toFraction:1}]}]})).toThrow();expect(owner.currentCore).toBe(200);});
  it('does not mint Native authority from a valid representation or frozen token',()=>{const {owner}=anchored(),projection=owner.commit(owner.prepare(packet()));expect(readNativeCorePhaseInput297(projection)).toBeUndefined();expect(readNativeCorePhaseInput297(Object.freeze({}))).toBeUndefined();const lane=createNativeCloneResidentLane();expect(()=>lane.adoptCorePhase297(packet())).toThrow();lane.close();});
  it('forces Full for an allocator change not fully described as projectile births',()=>{const publisher=new CorePhasePublisher297(),world=numericWorld();const full=publisher.prepareFull(world,1,1,[{id:7,segments:[]}],0);publisher.commitFull(full,0);expect(publisher.allocatorNeedsFull({...world,nextId:101})).toBe(true);expect(publisher.allocatorNeedsFull(world)).toBe(false);});
+ it('retains the actor section anchor only with a running predecessor and identical slot membership',()=>{
+  const owner=new CorePhaseFrameOwner297(),metadata=(core:number)=>({mapId:0,core,projectilesRetained:[],actorMode297:'frontier'}),tracks=[{id:7,segments:[]}];
+  const first=owner.adoptFull(numericWorld(),1,1,tracks,metadata(200),3);
+  expect(()=>owner.prepareFull(numericWorld(),1,2,tracks,metadata(200),3,false,'actors')).toThrow('retain');
+  expect(()=>owner.prepareFull(numericWorld(1),1,2,tracks,metadata(201),1,false,'actors')).toThrow('retain');
+  const removed=numericWorld(1);removed.pawns=[];
+  expect(()=>owner.prepareFull(removed,1,2,tracks,metadata(201),3,false,'actors')).toThrow('retain');
+  const next=owner.adoptFull(numericWorld(1),1,2,tracks,metadata(201),3,false,'actors');
+  expect(next.anchor).toBe(first.anchor);expect(next.residentRevision).toBe(2);expect(next.world.phaseCore297).toBe(1);
+ });
  it('only advances journaled motion histories after the winning draft commits',()=>{
   const world=numericWorld(),publisher=new CorePhasePublisher297(),recorder=new MotionRecorder(true);
   recorder.capture(world);

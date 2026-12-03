@@ -2,7 +2,7 @@ import type {Response,CampaignOnlyMessage} from './protocol';
 import type {SnapshotMessage} from './snapshots';
 import type {NaturalVisualDelta} from './natural-appearance-values';
 import type {ResidentAuxiliaryDelta,ResidentAuxiliaryPublication} from './resident-auxiliary-sections';
-import type {ResidentSectionPhase} from './resident-section-phase';
+import type {ResidentGraphicRetention,ResidentSectionPhase} from './resident-section-phase';
 
 /** Fixed presentation Worker only. No flag on a public SnapshotMessage grants
  * resident admission or a prepared-appearance capability. */
@@ -45,9 +45,10 @@ export function residentSectionPhase(envelope:ResidentAuxiliaryEnvelope,phase:Re
  return {...envelope,type:'resident-section-phase',publication:encoded,phase};
 }
 export function readResidentSectionPhase(packet:SnapshotMessage<true>):unknown {return sectionPhases.get(packet);}
-export function retainsResidentGraphicAnchor(packet:SnapshotMessage<true>):boolean {
+export function retainsResidentGraphicAnchor(packet:SnapshotMessage<true>):ResidentGraphicRetention {
  const raw=sectionPhases.get(packet);
- return !!raw&&typeof raw==='object'&&Object.getOwnPropertyDescriptor(raw,'retainGraphics')?.value===true;
+ const keep=raw&&typeof raw==='object'?Object.getOwnPropertyDescriptor(raw,'retainGraphics')?.value:undefined;
+ return keep===true||keep==='actors'?keep:false;
 }
 /** @internal Read-only packet association established only by the fixed lane. */
 export function readResidentNaturalSidecar(packet:SnapshotMessage<true>|CampaignOnlyMessage):unknown {return naturalSidecars.get(packet);}

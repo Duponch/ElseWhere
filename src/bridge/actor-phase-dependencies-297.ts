@@ -296,7 +296,7 @@ export function equalActorPhaseDependencies297(a:ActorPhaseDependencies297,b:Act
  * work contact (work pose, contact pose, reach, yaw), the animation pose, and
  * the carried pile (presented from the pile patch of the same packet). */
 const HUMAN_CONTACT_SLOT297=11,HUMAN_POSE_SLOT297=12,HUMAN_CARGO_SLOT297=17;
-const HUMAN_LEISURE_SLOT297=15;
+const HUMAN_APPAREL_SLOT297=3,HUMAN_LEISURE_SLOT297=15;
 const ANIMAL_MEAL_SLOT297=7;
 type AnimalMealDependency297=readonly [string,number,readonly [number,number]|null]|null;
 interface AnimalMealChange297 {id:number;target:Cell|null}
@@ -315,12 +315,19 @@ function patchableLeisure297(before:unknown,after:unknown):boolean {
  * (complete record + Worker-computed contact) presents it; a cargo change is
  * presented with the pile patch of the same packet (the changed piles' current
  * records). `undefined` means some other dependency changed: the caller must
- * keep requesting a genuine Full. An empty list means no change. */
-export function patchableDependencyChanges297(a:ActorPhaseDependencies297,b:ActorPhaseDependencies297):{humans:number[];cargo:boolean;animalMeals?:AnimalMealChange297[]}|undefined {
+ * keep requesting a genuine Full. The resident lane can keep the graphic
+ * anchor for carrying, apparel and leisure by publishing their World delta
+ * at the same frontier. An empty list means no change. */
+export function patchableDependencyChanges297(a:ActorPhaseDependencies297,b:ActorPhaseDependencies297,residentActors=false):{humans:number[];cargo:boolean;animalMeals?:AnimalMealChange297[];residentActorSection?:true}|undefined {
  if(!a||!b||!ownedDependencies297.has(a)||!ownedDependencies297.has(b))return undefined;
  const x=a.data as Record<string,unknown>,y=b.data as Record<string,unknown>;
  const keys=Object.keys(x);if(keys.length!==Object.keys(y).length)return undefined;
- for(const key of keys)if(key!=='human'&&key!=='animalGroups'&&(!Object.hasOwn(y,key)||!equalOwnedDependencyValue297(x[key],y[key],true)))return undefined;
+ let residentActorSection=false;
+ for(const key of keys)if(key!=='human'&&key!=='animalGroups'){
+  if(!Object.hasOwn(y,key))return undefined;
+  if(equalOwnedDependencyValue297(x[key],y[key],true))continue;
+  if(residentActors&&key==='animalCargo')residentActorSection=true;else return undefined;
+ }
  const before=x.human,after=y.human;if(!Array.isArray(before)||!Array.isArray(after)||before.length!==after.length)return undefined;
  const humans:number[]=[];let cargo=false;
  if(before!==after)for(let i=0;i<before.length;i++){
@@ -329,7 +336,9 @@ export function patchableDependencyChanges297(a:ActorPhaseDependencies297,b:Acto
   let changed=false;
   for(let slot=0;slot<p.length;slot++)if(!equalOwnedDependencyValue297(p[slot],q[slot],true)){
    if(slot===HUMAN_CARGO_SLOT297)cargo=true;
-   else if(slot!==HUMAN_CONTACT_SLOT297&&slot!==HUMAN_POSE_SLOT297&&!(slot===HUMAN_LEISURE_SLOT297&&patchableLeisure297(p[slot],q[slot])))return undefined;
+   else if(slot!==HUMAN_CONTACT_SLOT297&&slot!==HUMAN_POSE_SLOT297&&!(slot===HUMAN_LEISURE_SLOT297&&patchableLeisure297(p[slot],q[slot]))){
+    if(residentActors&&(slot===HUMAN_APPAREL_SLOT297||slot===HUMAN_LEISURE_SLOT297))residentActorSection=true;else return undefined;
+   }
    changed=true;
   }
   if(changed)humans.push(p[0] as number);
@@ -354,7 +363,8 @@ export function patchableDependencyChanges297(a:ActorPhaseDependencies297,b:Acto
    }
   }
  }
- return animalMeals.length?{humans,cargo,animalMeals}:{humans,cargo};
+ const patches=animalMeals.length?{humans,cargo,animalMeals}:{humans,cargo};
+ return residentActorSection?{...patches,residentActorSection:true}:patches;
 }
 /** Presentation equality of two material pile records: exact own-data
  * equality of every field except the rot clock (`rot`: progress, rate and

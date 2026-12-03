@@ -1,25 +1,25 @@
 import {expect,test} from 'vitest';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots';
-import {ResidentSectionPhaseEncoder} from '../src/bridge/resident-section-phase';
+import {ResidentSectionPhaseEncoder,type ResidentGraphicRetention} from '../src/bridge/resident-section-phase';
 import {captureSectionValues,prepareSectionEdits,ResidentSectionValues,restoreSectionEdits} from '../src/bridge/resident-section-journal';
 import {ResidentAuxiliaryEncoder} from '../src/bridge/resident-auxiliary-sections';
 import {ResidentMotionRecorder} from '../src/bridge/resident-motion';
 import {ResidentVegetationAssembler} from '../src/bridge/resident-vegetation-assembler';
 import {readResidentWorkerMessage,residentPublication,residentSectionPhase,type ResidentAuxiliaryEnvelope,type ResidentSectionPhaseEnvelope} from '../src/bridge/resident-protocol';
 import {WorkerNaturalAppearance} from '../src/bridge/worker-natural-appearance';
-import {applyCommand} from '../src/sim/index';
+import {applyCommand,stepWorld} from '../src/sim/index';
 import {withJournalTerrainReadScope} from '../src/sim/terrain-read-scope';
 import {fixture} from './resident-presentation-fixtures-v427';
 
 function harness(){
  const world=fixture(),sourceOwner={},snapshots=new SnapshotEncoder({structureDelta:true}),sections=new ResidentSectionPhaseEncoder();
  const auxiliary=new ResidentAuxiliaryEncoder(true,true,false,sourceOwner),natural=new WorkerNaturalAppearance(),resident=new ResidentVegetationAssembler(),literal=new SnapshotDecoder(),motion=new ResidentMotionRecorder();
- const capture=(calm=false)=>{
+ const capture=(calm=false,speed=6,graphics:ResidentGraphicRetention=false)=>{
   motion.capture(world);
-  const packet={...snapshots.encode(world,0,6),motion:motion.snapshot()},appearance=natural.capture(world,packet);
+  const packet={...snapshots.encode(world,0,speed),motion:motion.snapshot()},appearance=natural.capture(world,packet);
   const encoded=withJournalTerrainReadScope(sourceOwner,()=>auxiliary.capture(packet,world));
   const base=residentPublication(encoded.publication,appearance,encoded.auxiliary);
-  const staged=sections.prepare(packet,calm,base);
+  const staged=sections.prepare(packet,calm,base,graphics);
   const wire=structuredClone(staged.phase?residentSectionPhase(base,staged.phase):base);
   staged.commit();return {wire,packet:structuredClone(packet)};
  };
@@ -31,14 +31,26 @@ function harness(){
  const adopt=(wire:ResidentAuxiliaryEnvelope|ResidentSectionPhaseEnvelope,accept?:()=>boolean)=>resident.adopt(decode(wire),accept);
  const expectSame=(entry:ReturnType<typeof capture>)=>{
   const packet=decode(structuredClone(entry.wire)),expected=literal.adopt(entry.packet),actual=resident.adopt(packet);
-  expect(actual.status).toBe('applied');expect(expected.status).toBe('applied');
-  if(actual.status!=='applied'||expected.status!=='applied')throw Error('Missing accepted Worlds');
+  if(actual.status!=='applied'||expected.status!=='applied')throw Error(JSON.stringify({actual,expected:expected.status}));
   expect(actual.world).toStrictEqual(expected.world);expect(Object.keys(actual.world)).toEqual(Object.keys(expected.world));
   expect(resident.readMotion(packet)).toStrictEqual(entry.packet.motion);
   return actual.world;
  };
  return {world,capture,adopt,decode,expectSame,resident};
 }
+
+test.each([1,3,6])('an actor section at speed %s keeps the exact World and refuses a different predecessor speed',speed=>{
+ const h=harness();h.expectSame(h.capture(false,speed));
+ stepWorld(h.world,1);
+ h.world.pawns[0]!.hunger-=.025;
+ const next=h.capture(false,speed,'actors');
+ if(next.wire.type!=='resident-section-phase')throw Error('Missing actor section');
+ expect(next.wire.phase.retainGraphics).toBe('actors');
+ const otherSpeed=structuredClone(next.wire);
+ otherSpeed.publication.speed=speed===1?3:1;
+ expect(h.adopt(otherSpeed).status).toBe('resync');
+ expect(h.expectSame(next).pawns[0]!.hunger).toBe(h.world.pawns[0]!.hunger);
+});
 
 test('one state phase adopts allocated jobs and another resident section with the same predecessor',()=>{
  const h=harness(),before=h.expectSame(h.capture());
