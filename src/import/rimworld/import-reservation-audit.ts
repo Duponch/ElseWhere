@@ -68,6 +68,7 @@ function pawnClaim(w:World,p:Pawn,def:string,target:Target):Bound|undefined {
   if(idIs(target,p.research.stationId)||idIs(target,p.research.facilityId))return {kind:'recherche'};
   if(cellIs(target,p.research.spot)||workSeat(w,target,p.research.spot))return {kind:'place de recherche',detail:'Case de service du poste, sans réservation séparée du siège.'};
  }
+ if(def==='DoBill'&&p.surgery&&(idIs(target,p.surgery.patientId)||cellIs(target,p.surgery.spot)||workSeat(w,target,p.surgery.spot)))return {kind:'opération médicale',detail:'Patient et chevet portés par la vraie tâche ; dose déjà consommée sans réservation fictive.'};
  if(def==='DoBill'&&p.cooking){
   const c=p.cooking;
   if(idIs(target,c.stationId))return {kind:'facture'};
@@ -119,7 +120,7 @@ const nativeTask=(p:Pawn|undefined,a:WildAnimal|undefined,def:string):boolean=>{
   case 'Hunt':return !!(p.hunting||p.haul);
   case 'Mine':case 'ConstructFinishFrame':case 'Repair':return p.jobId!==null;
   case 'Research':return !!p.research;
-  case 'DoBill':return !!p.cooking;
+  case 'DoBill':return !!(p.cooking||p.surgery);
   case 'LayDown':return p.need?.kind==='sleep';
   case 'Play_Chess':case 'Play_Horseshoes':case 'SocialRelax':case 'Play_Billiards':case 'Play_Poker':return !!p.recreation.task;
   case 'Harvest':case 'Sow':case 'CutPlant':return p.jobId!==null;

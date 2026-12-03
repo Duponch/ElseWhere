@@ -1,3 +1,4 @@
+import {importMedicalRequests458,isImportedMedicalDoBill458,bindImportedMedicalWork458} from './import-medical-bills-458.ts';
 import {smeltOrDestroyTotal433} from '../../sim/smelt-or-destroy-content-433.ts';
 import {bindImportedPaint438} from './import-paint-438.ts';
 import {bindImportedService439} from './import-service-jobs-439.ts';
@@ -325,14 +326,17 @@ function production(j:JobContext):Outcome {
 
 /** Public hook, called after owners/absolute clock/final geometry. */
 export function importActiveJobs(ctx:ImportContext):void {
+ importMedicalRequests458(ctx);
+ const medical:{source:RwsThing;job:XmlNode}[]=[];
  const tending:{source:RwsThing;job:XmlNode}[]=[];
  for(const source of ctx.map.things){
   if(source.cls!=='Pawn'||source.def!=='Human')continue;
   const job=at(source.node,'jobs/curJob'),def=text(job,'def');if(!job||!def)continue;
   // The patient's actual LayDown owns its bed slot before another pawn's
   // tending task can reserve that service. Source Thing order is immaterial.
-  if(def==='TendPatient')tending.push({source,job});else importActiveJob(ctx,source,job,def);
+  if(def==='DoBill'&&isImportedMedicalDoBill458(ctx,job))medical.push({source,job});else if(def==='TendPatient')tending.push({source,job});else importActiveJob(ctx,source,job,def);
  }
+ for(const {source,job} of medical)importActiveJob(ctx,source,job,'DoBill');
  for(const {source,job} of tending)importActiveJob(ctx,source,job,'TendPatient');
 }
 
@@ -369,7 +373,7 @@ function importActiveJob(ctx:ImportContext,t:RwsThing,job:XmlNode,def:string):vo
    case 'Clean':result=cleaning(j);break;
    case 'Wait_Wander':result=idleWait(j);break;
    case 'OperateDeepDrill':case 'OperateScanner':case 'UseGroundPenetratingScanner':result=deepWork(j);break;
-   case 'DoBill':result=production(j);break;
+   case 'DoBill':result=isImportedMedicalDoBill458(ctx,job)?bindImportedMedicalWork458(j):production(j);break;
    default: result=reject('Type ou stade du JobDriver Core non traduit.');
   }
   if(result.ok){const movement=resumeImportedJobMovement446(ctx,p,t.node);if(movement)result.detail=(result.detail?result.detail+' ':'')+movement;notes.countAfter('active-jobs');notes.def('active-jobs',def,'adapted',def,result.detail??'Tâche reprise sur ses cibles réelles; chemin Core recalculé.');}

@@ -1,0 +1,80 @@
+import {readFileSync} from 'node:fs';
+import {expect,it} from 'vitest';
+import {readRwsSave,readThing} from '../src/import/rimworld/rws-save.ts';
+import {convertRwsSave,ImportContext} from '../src/import/rimworld/convert.ts';
+import {parseXml} from '../src/import/rimworld/xml.ts';
+import {ImportNotes} from '../src/import/rimworld/notes.ts';
+import {readMedicalBillCandidate458,importMedicalRequests458} from '../src/import/rimworld/import-medical-bills-458.ts';
+import {importActiveJobs} from '../src/import/rimworld/import-active-jobs.ts';
+import {auditImportedReservations} from '../src/import/rimworld/import-reservation-audit.ts';
+import {HUMAN_PART_MAP} from '../src/import/rimworld/map-pawns.ts';
+import {surgeryCamp} from './helpers/surgery-v192.ts';
+import {applyCommand,stepWorld} from '../src/sim/engine.ts';
+import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
+import {lyingPatient} from '../src/sim/care-access.ts';
+import {anestheticCivilBornAt271} from '../src/sim/anesthetic.ts';
+import type {World,Cell} from '../src/sim/types.ts';
+
+const original=readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8');
+const defs=['MedicineHerbal','MedicineIndustrial','MedicineUltratech'];
+function bill(recipe='Anesthetize',extra='',allowed=defs){return `<li Class="Bill_Medical"><loadID>901</loadID><recipe>${recipe}</recipe><part IsNull="True"/><ingredientSearchRadius>999</ingredientSearchRadius><allowedSkillRange>0~20</allowedSkillRange><ingredientFilter><allowedDefs>${allowed.map(d=>`<li>${d}</li>`).join('')}</allowedDefs><allowedHitPointsPercents>0~1</allowedHitPointsPercents><allowedQualityLevels>Awful~Legendary</allowedQualityLevels></ingredientFilter>${extra}</li>`;}
+function context(){
+ const c=surgeryCamp(),w=c.world;for(const p of w.pawns){delete p.traits;delete p.background;}delete w.pawns.find(p=>p.id===c.patientId)!.health!.infections;
+ const save={...readRwsSave(original),ticksGame:w.tick*10},map={...save.maps[0]!,width:w.width,height:w.height,things:[]};
+ const ctx=new ImportContext(save,map,w,new ImportNotes(),false);
+ return {...c,ctx,w,doctor:w.pawns.find(p=>p.id===c.doctorId)!,patient:w.pawns.find(p=>p.id===c.patientId)!};
+}
+const raw=(w:World,c:Cell)=>`(${c.x},0,${w.height-1-c.z})`;
+function patientSource(f:ReturnType<typeof context>,rows:string,jobs=''){
+ const t=readThing(parseXml(`<thing Class="Pawn"><def>Human</def><id>Patient1</id><pos>${raw(f.w,f.patient)}</pos><billStack><bills>${rows}</bills></billStack>${jobs}</thing>`));f.ctx.thingIds.set(t.id,f.patient.id);f.ctx.map.things.push(t);return t;
+}
+function check(w:World){expect(validateWorld(w),`tick ${w.tick}`).toEqual([]);const saved=serializeWorld(w);expect(serializeWorld(deserializeWorld(saved))).toBe(saved);}
+
+it.each(['Anesthetize','Euthanize'] as const)('converts an actual serialized %s pending bill to one native request without medicine/RNG/clinical work',recipe=>{
+ const parsed=readRwsSave(original),person=parsed.maps[0]!.things.find(t=>t.cls==='Pawn'&&t.def==='Human'&&t.faction===parsed.playerFaction)!;
+ const source=original.replace(`<id>${person.id}</id>`,`<id>${person.id}</id><billStack><bills>${bill(recipe)}</bills></billStack>`);
+ const before=readRwsSave(source),result=convertRwsSave(before,{planet:false}),p=result.world.pawns.find(p=>p.id===result.thingIds.get(person.id))!;
+ expect(p.surgeryRequest).toMatchObject({part:'torso',requestedAt:result.world.tick,common458:recipe==='Anesthetize'?'anesthetize':'euthanize'});
+ expect(p.health!.anesthetic).toBeUndefined();expect(result.notes.tallies.get('production')&&[...result.notes.tallies.get('production')!.values()].some(r=>r.def.startsWith(recipe)&&r.status==='adapted')).toBe(true);check(result.world);
+});
+
+it('exposes a pure generic medical reader with the real part, recipe, filter and consumed counters for later recipes',()=>{
+ const f=context(),part=HUMAN_PART_MAP.indexOf('left-lung'),row=bill('RemoveBodyPart','<consumedMedicine><keys><li>MedicineIndustrial</li></keys><values><li>1</li></values></consumedMedicine>').replace('<part IsNull="True"/>',`<part><body>Human</body><index>${part}</index></part>`),source=patientSource(f,row),before=structuredClone(f.w);
+ const result=readMedicalBillCandidate458(f.ctx,source);expect(result.ok).toBe(true);
+ if(result.ok)expect(result.candidate).toMatchObject({patient:f.patient,id:'Bill_901',recipe:'RemoveBodyPart',part:'left-lung',allowedMedicine:['herbal-medicine','medicine','glitterworld-medicine'],consumedMedicine:[{item:'medicine',quantity:1}]});
+ expect(f.w).toEqual(before);
+});
+
+it.each(['<keys><li>MedicineIndustrial</li></keys><values/>','<keys><li>MedicineIndustrial</li></keys><values><li>0.5</li></values>'])('refuses an unreadable consumed medicine ledger %s without effects',ledger=>{
+ const f=context(),source=patientSource(f,bill('Euthanize',`<consumedMedicine>${ledger}</consumedMedicine>`)),before=structuredClone(f.w);
+ expect(readMedicalBillCandidate458(f.ctx,source).ok).toBe(false);importMedicalRequests458(f.ctx);expect(f.w).toEqual(before);expect(f.ctx.notes.summary('production').dropped).toBe(1);check(f.w);
+});
+
+it.each(['queue','filter','suspended','doctor','unknown'] as const)('declares unavailable %s medical requests without altering original owners or consuming medicine',kind=>{
+ const f=context(),rows=kind==='queue'?bill()+bill('Euthanize'):kind==='filter'?bill('Anesthetize','',['MedicineHerbal']):kind==='suspended'?bill('Anesthetize','<suspended>True</suspended>'):kind==='doctor'?bill('Anesthetize','<pawnRestriction>Thing_Doctor1</pawnRestriction>'):bill('UnknownSurgery');
+ patientSource(f,rows);const before=structuredClone(f.w);importMedicalRequests458(f.ctx);expect(f.w).toEqual(before);expect([...f.ctx.notes.tallies.get('production')!.values()].every(r=>r.status==='dropped'&&r.note)).toBe(true);check(f.w);
+});
+
+it('retains the pending request while explicitly refusing an unknown active preparation stage',()=>{
+ const f=context();patientSource(f,bill('Euthanize'));
+ const source=readThing(parseXml('<thing Class="Pawn"><def>Human</def><id>Doctor1</id><jobs><curJob><def>DoBill</def><bill>Bill_901</bill><targetA>Thing_Patient1</targetA></curJob><curDriver Class="JobDriver_DoBill"><curToilIndex>12</curToilIndex></curDriver></jobs></thing>'));
+ f.ctx.thingIds.set(source.id,f.doctor.id);f.ctx.map.things.unshift(source);const rng=f.w.rng,next=f.w.nextId;
+ importActiveJobs(f.ctx);expect(f.patient.surgeryRequest?.common458).toBe('euthanize');expect(f.doctor.surgery).toBeUndefined();expect(f.ctx.notes.after.get('active-jobs')??0).toBe(0);
+ expect([...f.ctx.notes.tallies.get('active-jobs')!.values()].some(r=>r.status==='dropped'&&r.note?.includes('préparation'))).toBe(true);expect(f.w.rng).toBe(rng);expect(f.w.nextId).toBe(next);check(f.w);
+});
+
+it('resumes source medical work only on its real patient/bedside, consumed dose and readable clock, regardless of Thing order',()=>{
+ const f=context(),{w,patient,doctor}=f;expect(applyCommand(w,{type:'surgery-common',pawnId:patient.id,part:'torso',operation:'euthanize'}).ok).toBe(true);expect(applyCommand(w,{type:'priority',pawnId:doctor.id,work:'doctor',value:1}).ok).toBe(true);
+ for(let i=0;i<900&&doctor.surgery?.phase!=='work';i++)stepWorld(w);
+ expect(doctor.surgery?.phase).toBe('work');check(w);const actual=structuredClone(doctor.surgery!),anesthetic=structuredClone(patient.health!.anesthetic!),skills=structuredClone(doctor.skills),rng=w.rng,next=w.nextId,medicine=w.piles.filter(p=>p.kind==='medicine').reduce((n,p)=>n+p.quantity,0);
+ const consumed='<consumedMedicine><keys><li>MedicineIndustrial</li></keys><values><li>1</li></values></consumedMedicine>';
+ f.ctx=new ImportContext({...f.ctx.save,ticksGame:w.tick*10},f.ctx.map,w,f.ctx.notes,false);
+ patientSource(f,bill('Euthanize',consumed),'<jobs><curJob><def>LayDown</def><targetA>Thing_Bed1</targetA></curJob><curDriver><curToilIndex>2</curToilIndex><asleep>False</asleep></curDriver></jobs>');
+ const source=readThing(parseXml(`<thing Class="Pawn"><def>Human</def><id>Doctor1</id><jobs><curJob><def>DoBill</def><loadID>903</loadID><bill>Bill_901</bill><targetA>Thing_Patient1</targetA></curJob><curDriver Class="JobDriver_DoBill"><curToilIndex>14</curToilIndex><billStartTick>${anestheticCivilBornAt271(patient.health!)!*10}</billStartTick><workLeft>${500-actual.progress}</workLeft><ticksSpentDoingRecipeWork>${actual.workCore}</ticksSpentDoingRecipeWork></curDriver></jobs><pather><moving>False</moving></pather></thing>`));
+ f.ctx.thingIds.set(source.id,doctor.id);f.ctx.thingIds.set('Bed1',f.bedId);f.ctx.map.things.unshift(source);
+ delete patient.surgeryRequest;patient.need=null;patient.state='downed';delete doctor.surgery;doctor.state='idle';
+ const reservations=parseXml(`<map><reservationManager><reservations><li><claimant>Thing_Doctor1</claimant><target>Thing_Patient1</target><job>Job_903</job><maxPawns>1</maxPawns><stackCount>-1</stackCount></li></reservations></reservationManager></map>`);f.ctx.map.node.children.push(...reservations.children);
+ importActiveJobs(f.ctx);auditImportedReservations(f.ctx);expect(lyingPatient(patient)).toBe(true);expect(doctor.surgery).toMatchObject({patientId:patient.id,bedId:f.bedId,phase:'work',common458:'euthanize',consumedMedicine:'medicine',progress:Math.fround(500-Math.fround(500-actual.progress)),workCore:actual.workCore});
+ expect(patient.health!.anesthetic).toEqual(anesthetic);expect(doctor.skills).toEqual(skills);expect(w.rng).toBe(rng);expect(w.nextId).toBe(next);expect(w.piles.filter(p=>p.kind==='medicine').reduce((n,p)=>n+p.quantity,0)).toBe(medicine);
+ expect(f.ctx.notes.after.get('reservations')).toBe(1);check(w);const copy=deserializeWorld(serializeWorld(w));stepWorld(w,3);stepWorld(copy,3);expect(copy).toEqual(w);check(w);
+});
