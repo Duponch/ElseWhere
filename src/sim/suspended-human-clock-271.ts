@@ -27,6 +27,40 @@ export function validMedicalCivilHeader271(value:unknown,version:number,human=tr
  return isSchema271OrLater(version)&&human&&Object.hasOwn(d,'value')&&d.enumerable===true&&Number.isSafeInteger(d.value)&&d.value>=0&&!!t&&Object.hasOwn(t,'value')&&Number.isSafeInteger(t.value)&&t.value>=0&&d.value>=t.value&&Number.isSafeInteger(d.value*10);
 }
 type Write271={object:object;key:string;before:PropertyDescriptor|undefined;after:unknown};
+type MemoryWrite271=(object:object,key:string,value:unknown)=>void;
+
+function retainSuspendedThoughts271(pawn:Pawn,heldAt:number,targetCivil:number,coreElapsed:number,targetPhase:number,put:MemoryWrite271,links?:(()=>boolean)[]):void {
+ const social=pawn.social;
+ const dated=(list:readonly object[]|undefined,born:(memory:Record<string,unknown>)=>number)=>{
+  if(!list)return;
+  if(links){const originals=[...list];links.push(()=>list.length===originals.length&&list.every((m,i)=>m===originals[i]));}
+  for(const memory of list){const m=memory as Record<string,unknown>,at=born(m),old=m.suspendedTicks??0;
+   links?.push(()=>born(m)===at&&(m.suspendedTicks??0)===old);
+   if(!Number.isSafeInteger(at)||at<0||at>targetCivil||typeof old!=='number'||!Number.isSafeInteger(old)||old<0)throw Error('Invalid actual suspended memory');
+   if(list===social?.memories&&m.core383){
+    const stamp=m.core383 as SocialCoreStamp383;
+    if(links){const proof=JSON.stringify(stamp);links.push(()=>m.core383===stamp&&JSON.stringify(stamp)===proof);}
+    if(coreElapsed)put(memory,'core383',socialStamp383(pawn.nativeHuman?.sourceThingId382??pawn.id,targetCivil,socialAgeCore383(stamp,heldAt),stamp.moodPowerFactor,targetPhase));
+    continue;
+   }
+   const span=targetCivil-Math.max(heldAt,at);if(span){if(!Number.isSafeInteger(old+span))throw Error('Suspended memory clock exhausted');put(memory,'suspendedTicks',old+span);}
+  }
+ };
+ // The stored expiry dates also identify the original events.
+ dated(pawn.memories,m=>Number(m.expiresAt)-6000);
+ dated(pawn.roomMemories,m=>Number(m.expiresAt)-(isFirstDaysMemory343(m.kind)?FIRST_DAYS_MEMORIES_343[m.kind].duration:isMoodPoolMemory350(m.kind)?MOOD_POOL_MEMORIES_350[m.kind].duration:6000));
+ const at=(m:Record<string,unknown>)=>Number(m.at);
+ for(const list of [pawn.bereavement,pawn.deathThoughts,pawn.familyBereavement,pawn.romanceMemories,pawn.partyMemories292,pawn.coupleMemories285,social?.memories])dated(list,at);
+}
+
+/** TickMothballed advances age and records, but never calls Need_Mood.
+ * Apply the held thought clocks to the private row prepared for adoption. */
+export function retainMothballedHumanMemories271(pawn:Pawn,heldAt:number,targetCivil:number):void {
+ retainSuspendedThoughts271(pawn,heldAt,targetCivil,(targetCivil-heldAt)*10,0,(object,key,value)=>{
+  (object as Record<string,unknown>)[key]=value;
+ });
+}
+
 export interface SuspendedHumanResume271 {current():boolean;commit():boolean}
 /** Pure plan over actual originals. No mutation, random draw or skipped tick
  * is performed while planning or while adopting the held civil gap. */
@@ -67,28 +101,7 @@ export function prepareSuspendedHumanResume271(pawn:Pawn,heldAt:number,targetCiv
  // Marker and explicit held/target Core proof jointly bind this frozen timer;
  // no elapsed off-map recovery and no historical <=296 retiming.
  if(physical297!==undefined&&marker===heldAt){const stagger=pawn.stagger;links.push(()=>pawn.stagger===stagger);if(stagger&&deltaCore297)add(stagger,'untilCore',deltaCore297);}
- // These are factual event dates with an individual active-age correction.
- const dated=(list:readonly object[]|undefined,born:(memory:Record<string,unknown>)=>number)=>{
-  if(!list)return;const originals=[...list];links.push(()=>list.length===originals.length&&list.every((m,i)=>m===originals[i]));
-  for(const memory of list){const m=memory as Record<string,unknown>,at=born(m),old=m.suspendedTicks??0;
-   links.push(()=>born(m)===at&&(m.suspendedTicks??0)===old);
-   if(!Number.isSafeInteger(at)||at<0||at>targetCivil||typeof old!=='number'||!Number.isSafeInteger(old)||old<0)throw Error('Invalid actual suspended memory');
-   // Core stamped social occurrences retain their exact active age across a
-   // holder. Re-anchor the first need interval after release: translating
-   // the hash cadence by arbitrary suspended time would shift its phase.
-   if(list===pawn.social?.memories&&m.core383){
-    const stamp=m.core383 as SocialCoreStamp383,proof=JSON.stringify(stamp);links.push(()=>m.core383===stamp&&JSON.stringify(stamp)===proof);
-    if(deltaCore297)put(memory,'core383',socialStamp383(pawn.nativeHuman?.sourceThingId382??pawn.id,targetCivil,socialAgeCore383(stamp,heldAt),stamp.moodPowerFactor,physical297?physical297.targetCore297%10:0));
-    continue;
-   }
-   const span=targetCivil-Math.max(heldAt,at);if(span){if(!Number.isSafeInteger(old+span))throw Error('Suspended memory clock exhausted');put(memory,'suspendedTicks',old+span);}
-  }
- };
- // Their expiresAt is an original civil deadline, not an event date. Keep it
- // unchanged and store the same per-memory correction as dated thoughts.
- dated(pawn.memories,m=>Number(m.expiresAt)-6000);
- dated(pawn.roomMemories,m=>Number(m.expiresAt)-(isFirstDaysMemory343(m.kind)?FIRST_DAYS_MEMORIES_343[m.kind].duration:isMoodPoolMemory350(m.kind)?MOOD_POOL_MEMORIES_350[m.kind].duration:6000));
- dated(pawn.bereavement,m=>Number(m.at));dated(pawn.deathThoughts,m=>Number(m.at));dated(pawn.familyBereavement,m=>Number(m.at));dated(pawn.romanceMemories,m=>Number(m.at));dated(pawn.partyMemories292,m=>Number(m.at));dated(pawn.coupleMemories285,m=>Number(m.at));dated(pawn.social?.memories,m=>Number(m.at));
+ retainSuspendedThoughts271(pawn,heldAt,targetCivil,deltaCore297,physical297?physical297.targetCore297%10:0,put,links);
  const coupleOthers285=pawn.coupleMemories285?.map(m=>m.otherId);
  links.push(()=>!coupleOthers285||pawn.coupleMemories285?.every((m,i)=>m.otherId===coupleOthers285[i])===true);
  const lists=[pawn.memories,pawn.roomMemories,pawn.bereavement,pawn.deathThoughts,pawn.familyBereavement,pawn.romanceMemories,pawn.partyMemories292,pawn.coupleMemories285,pawn.social?.memories],social=pawn.social;

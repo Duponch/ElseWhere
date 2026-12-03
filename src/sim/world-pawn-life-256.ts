@@ -3,7 +3,7 @@ import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {scariaRotChance347} from './game-profile.ts';
 import {clonePlainData} from './plain-clone.ts';
 import {worldPawnPhysicalCore297} from './world-pawn-physical-clock-297.ts';
-import {medicalCivilTick271,medicalElapsedTicks271} from './suspended-human-clock-271.ts';
+import {medicalCivilTick271,medicalElapsedTicks271,retainMothballedHumanMemories271} from './suspended-human-clock-271.ts';
 import {markCorpseWornApparel284} from './apparel-provenance-284.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {cancelAlcoholSpatial265} from './alcohol-state-265.ts';
@@ -118,6 +118,7 @@ function advancePreparedWorldPawnRow256(row:WorldPawnOwner256,toCore:number,rand
   if(mothball){
    if(version<391)return {ok:false,reason:'Human AgeTickMothballed requires actual records/birthday binding'};
    const agedTicks=toCore%15000===0?1500:toCore%15000/10;
+   retainMothballedHumanMemories271(row.actor,row.clockCore/10,toCore/10);
    advanceMothballedHumanAge391(row.actor,{tick:row.actor.health?.tick??toCore/10,schemaVersion:version,random,notice:message=>notices.push(message)},agedTicks,delta/10);
    row.clockCore=toCore;
    return {ok:true};
