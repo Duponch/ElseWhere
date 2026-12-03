@@ -2,7 +2,9 @@ import type {MaterialPile,Pawn,World} from './types.ts';
 import type {CampaignState} from './world-map-state.ts';
 import type {ItemStash263,ItemStashThreat263} from './world-sites-state-263.ts';
 import {VerseRand,roundToInt,simpleCurveEvaluate} from './verse-rand.ts';
+import {questGenerationRandom447} from './quest-generation-random-447.ts';
 import {registeredMap} from './world-map-context.ts';
+import {isColonist} from './affiliation.ts';
 import {siteTile263} from './world-site-producer-263.ts';
 import {WORLD_FACTION_DEFINITIONS_256,WORLD_FACTION_TECH_LEVEL_259} from './world-faction-catalog.ts';
 import {startingPawn} from './starting-pawns.ts';
@@ -32,12 +34,30 @@ export interface RescueSite447 {
  passedAtCore?:number;
 }
 const no=(reason:string)=>({ok:false as const,reason});
-export function rescueSiteCandidates447(root:CampaignState,kind:RescueRoot447):boolean {
+function rescueSiteInputs447(root:CampaignState){
  const registry=root.worldSites263,maps=root.worldMaps,factions=root.worldFactions;
- const home=maps?.sites.find(s=>s.kind==='settlement'&&s.tile!==null);
- if(root.schemaVersion<447||!registry||registry.entries.length>=4096||!Number.isSafeInteger(registry.nextId+1)||!Number.isSafeInteger(root.nextId+2)||!factions||!home||home.tile===null||!registeredMap(root,home.id)?.foodPolicies.length||!root.worldPawns)return false;
- if(kind==='prisoner-joiner'&&!factions.factions.some(f=>f.id!==factions.playerFactionId&&!f.hidden&&!f.lifecycle259?.defeated&&WORLD_FACTION_DEFINITIONS_256[f.def].humanlike&&factions.relations.some(r=>r.aId===Math.min(f.id,factions.playerFactionId)&&r.bId===Math.max(f.id,factions.playerFactionId)&&r.kind==='hostile')))return false;
- return siteTile263(root,home.tile,()=>.5)!==undefined;
+ if(root.schemaVersion<447||!registry||registry.entries.length>=4096||!Number.isSafeInteger(registry.nextId+1)||!Number.isSafeInteger(root.nextId+2)||!factions||!maps||!root.worldPawns)return;
+ const homes=maps.sites.flatMap(site=>{
+  if(site.kind!=='settlement'||site.tile===null)return [];
+  const map=registeredMap(root,site.id);
+  if(!map?.foodPolicies.length||!map.pawns.some(p=>isColonist(p)&&!p.prisoner&&!p.visitor&&p.state!=='dead'&&!p.health?.death))return [];
+  return [{id:site.id,tile:site.tile,map}];
+ });
+ return {registry,maps,factions,homes};
+}
+function rescueEnemies447(factions:NonNullable<CampaignState['worldFactions']>){
+ const player=factions.playerFactionId;
+ return factions.factions.filter(f=>f.id!==player&&!f.hidden&&!f.lifecycle259?.defeated&&WORLD_FACTION_DEFINITIONS_256[f.def].humanlike&&factions.relations.some(r=>r.aId===Math.min(f.id,player)&&r.bId===Math.max(f.id,player)&&r.kind==='hostile'));
+}
+/** TestRun's challenge and optional asker pick their first admitted node.
+ * GetMap and GetSiteTile then make their real integer choices on the caller's
+ * stream. Site-part selection still uses the available local controllers. */
+export function testRescueSite447(root:CampaignState,kind:RescueRoot447,random:VerseRand):boolean {
+ const input=rescueSiteInputs447(root);
+ if(!input)return false;
+ const home=random.randomElement(input.homes);
+ if(!home||siteTile263(root,home.tile,questGenerationRandom447(random))===undefined)return false;
+ return kind==='downed-refugee'||rescueEnemies447(input.factions).length>0;
 }
 /** DamageUntilDowned(false), then damage the two moving-limb cores without
  * bleeding or destroyed legs. The existing integer clinical kernel and local
@@ -61,15 +81,19 @@ export function woundRescueRefugee447(pawn:Pawn,random:VerseRand,tick=0):boolean
  * draft and commits its frontier for every selected ticket, even on failure. */
 export function prepareRescueSite447(root:CampaignState,kind:RescueRoot447,points:number,random:VerseRand):
  {ok:false;reason:string}|{ok:true;site:ItemStash263;current():boolean;commit():void} {
- if(!rescueSiteCandidates447(root,kind)||!Number.isFinite(points)||points<0||points>10000)return no('Actual rescue Site, home and human ownership registries required');
- const registry=root.worldSites263!,maps=root.worldMaps!,factions=root.worldFactions!,homeRow=maps.sites.find(s=>s.kind==='settlement'&&s.tile!==null)!,home=registeredMap(root,homeRow.id)!;
+ const input=rescueSiteInputs447(root);
+ if(!input||!Number.isFinite(points)||points<0||points>10000)return no('Actual rescue Site, home and human ownership registries required');
+ const {registry,maps,factions,homes}=input;
  const tick=root.tick,nextId=root.nextId,nextSiteId=registry.nextId,entries=registry.entries,before=JSON.stringify([entries,factions,maps.sites.map(s=>[s.id,s.tile])]);
  let factor=1;if(random.rangeFloat(0,Math.fround(.85))>=Math.fround(.6))factor=1.5;if(random.rangeFloat(0,1)>=Math.fround(.85))factor=2;
  const curve=[[35,35],[400,175],[1000,300],[2000,425],[3000,700],[4000,800],[5000,900],[10000,1250]] as const;
  const threatPoints=Math.max(0,Math.min(10000,simpleCurveEvaluate(curve,Math.fround(points*factor))));
+ const origin=random.randomElement(homes);
+ if(!origin)return no('No inhabited home for the rescue quest');
+ const home=origin.map;
  // Asker selection and its descriptive grammar are not yet represented.
- const tile=siteTile263(root,homeRow.tile!,()=>Math.min(1-Number.EPSILON,random.value),true);if(tile===undefined)return no('No reachable rescue Site tile');
- const enemy=factions.factions.filter(f=>f.id!==factions.playerFactionId&&!f.hidden&&!f.lifecycle259?.defeated&&WORLD_FACTION_DEFINITIONS_256[f.def].humanlike&&factions.relations.some(r=>r.aId===Math.min(f.id,factions.playerFactionId)&&r.bId===Math.max(f.id,factions.playerFactionId)&&r.kind==='hostile'));
+ const tile=siteTile263(root,origin.tile,questGenerationRandom447(random));if(tile===undefined)return no('No reachable rescue Site tile');
+ const enemy=rescueEnemies447(factions);
  let threat:ItemStashThreat263={kind:'none'},factionId:number|null=null;
  // Existing Site threat controllers provide the executable Core-only parts.
  // Their finite roster/content and placement retain their documented adapters.
@@ -106,6 +130,6 @@ export function prepareRescueSite447(root:CampaignState,kind:RescueRoot447,point
  const context={seed:home.seed,width:home.width,height:home.height,...home.climate?{climate:structuredClone(home.climate)}:{},...home.site?{site:structuredClone(home.site)}:{},...home.scenario?{scenario:structuredClone(home.scenario)}:{}};
  const site:ItemStash263={kind:'item-stash',id:nextSiteId,tile,factionId,createdAtCore:tick*10,mapId:null,expiresAtCore,heldAtCore:tick*10,items:[],threat,rescue447:{kind,pawnId:pawn.id,name,held:{pawn,items:[shirt],context}}};
  const stamp=JSON.stringify(site);let used=false;
- const current=()=>!used&&root.tick===tick&&root.nextId===nextId&&root.worldSites263===registry&&registry.entries===entries&&registry.nextId===nextSiteId&&root.worldMaps===maps&&root.worldFactions===factions&&JSON.stringify([entries,factions,maps.sites.map(s=>[s.id,s.tile])])===before&&JSON.stringify(site)===stamp&&Object.isExtensible(entries)&&Object.getOwnPropertyDescriptor(entries,'length')?.writable===true;
+ const current=()=>!used&&root.tick===tick&&root.nextId===nextId&&root.worldSites263===registry&&registry.entries===entries&&registry.nextId===nextSiteId&&root.worldMaps===maps&&registeredMap(root,origin.id)===home&&root.worldFactions===factions&&JSON.stringify([entries,factions,maps.sites.map(s=>[s.id,s.tile])])===before&&JSON.stringify(site)===stamp&&Object.isExtensible(entries)&&Object.getOwnPropertyDescriptor(entries,'length')?.writable===true;
  return {ok:true,site,current,commit(){if(!current())throw Error('Actual rescue Site birth changed before commit');used=true;entries.push(site);registry.nextId++;root.nextId+=2;}};
 }

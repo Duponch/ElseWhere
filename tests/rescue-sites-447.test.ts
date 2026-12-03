@@ -7,7 +7,7 @@ import {createStartingCandidateRoster} from '../src/sim/starting-candidates.ts';
 import {startingOriginalRequestFromRoster256} from '../src/sim/starting-original-request-256.ts';
 import {defaultWorldGenerationSettings} from '../src/sim/world-generation-settings.ts';
 import {deserializeCampaign,serializeCampaign,validateWorld} from '../src/sim/serialization.ts';
-import {prepareRescueSite447,type RescueRoot447} from '../src/sim/rescue-site-447.ts';
+import {prepareRescueSite447,testRescueSite447,type RescueRoot447} from '../src/sim/rescue-site-447.ts';
 import {captureRescueSiteHumans447} from '../src/sim/rescue-site-owners-447.ts';
 import {validateRescueSite447} from '../src/sim/rescue-site-save-447.ts';
 import {prepareItemStashTransfer263} from '../src/sim/world-site-holder-263.ts';
@@ -18,6 +18,7 @@ import {medicalCamp} from './scenarios/health.ts';
 import {VerseRand} from '../src/sim/verse-rand.ts';
 import {questGenerationRandom447} from '../src/sim/quest-generation-random-447.ts';
 import {draftItemStashGoods263} from '../src/sim/world-site-goods-263.ts';
+import {siteTile263} from '../src/sim/world-site-producer-263.ts';
 import {coreTradeRequestDuration447} from '../src/sim/trade-request-rules-284.ts';
 import {releaseWork} from '../src/sim/work-release.ts';
 import {hostileTo,playerCombatFaction} from '../src/sim/affiliation.ts';
@@ -35,13 +36,29 @@ beforeAll(()=>{
  const draft=drain(generateGeographicWorldDraft256({seed:'Camp2274 preview 256 🌲',settings,tick:0,nextThingId:1,playerDef:'PlayerColony',playerName:'Secours déclaré447'}));
  const geography=captureGeneratedGeography256(draft),startingParty=startingOriginalRequestFromRoster256(343017,createStartingCandidateRoster(343017),'crashlanded');
  const root=drain(createGeographicNewGame256({draft,geography,tile:27029,size:200,scenario:'crashlanded',startingParty},{shrines750:ACTUAL_SHRINES_750_256}));
+ for(let elapsed=0;elapsed<500&&root.startingArrival?.phase!=='opened';elapsed++)stepWorld(root);
+ expect(root.startingArrival?.phase).toBe('opened');
+ expect(root.pawns).toHaveLength(3);
  root.worldSites263??={revision:1,nextId:1,entries:[]};raw=serializeCampaign(root);
 },180000);
 function birth(kind:RescueRoot447){
  const root=deserializeCampaign(raw) as World,random=new VerseRand(318777),before=serializeCampaign(root),offer=prepareRescueSite447(root,kind,500,random);
  if(!offer.ok)throw Error(offer.reason);
+ const tileDraw=new VerseRand(318777);tileDraw.rangeFloat(0,Math.fround(.85));tileDraw.rangeFloat(0,1);
+ const home=root.worldMaps!.sites.find(site=>site.kind==='settlement')!.tile!;
+ expect(tileDraw.range(0,1)).toBe(0);
+ const tile=siteTile263(root,home,questGenerationRandom447(tileDraw));
+ expect(tileDraw.state.iterations).toBe(4);expect(offer.site.tile).toBe(tile);
  expect(serializeCampaign(root)).toBe(before);expect(offer.current()).toBe(true);offer.commit();return {root,site:offer.site};
 }
+test('both rescue TestRuns consume the actual home and site choices without reserving or allocating them',()=>{
+ const root=deserializeCampaign(raw) as World,random=new VerseRand(318777),before=serializeCampaign(root);
+ expect(testRescueSite447(root,'downed-refugee',random)).toBe(true);
+ expect(random.state.iterations).toBe(2);
+ expect(testRescueSite447(root,'prisoner-joiner',random)).toBe(true);
+ expect(random.state.iterations).toBe(4);
+ expect(serializeCampaign(root)).toBe(before);
+});
 test.each(['downed-refugee','prisoner-joiner'] as const)('native %s holds its original person and possessions through save, rejects 446 and duplicate ownership',kind=>{
  const {root,site}=birth(kind),q=site.rescue447!,held=q.held!;
  expect(captureRescueSiteHumans447(root)?.byId.get(q.pawnId)?.pawn).toBe(held.pawn);

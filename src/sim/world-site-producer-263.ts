@@ -11,9 +11,12 @@ import {draftItemStashGoods263,draftAiCoreSiteGoods298} from './world-site-goods
 import {healthRandom} from './health.ts';
 import type {CampaignState} from './world-map-state.ts';
 import type {ItemStash263,ItemStashThreat263} from './world-sites-state-263.ts';
-/** Actual reachable surface distance7..27 from a real player home. One
- * uniform draw over candidates, no favorable retry or new geography seed. */
-export function siteTile263(root:CampaignState,homeTile:number,draw:()=>number,preferCloser=false):number|undefined {
+import type {QuestGenerationRandom447} from './quest-generation-random-447.ts';
+
+/** Use the live geographic surface and occupation. Core's successful
+ * FastTileFinder query selects one tile uniformly with Rand.Range(int,int).
+ * Explicit legacy callers and the scanner retain their existing selectors. */
+export function siteTile263(root:CampaignState,homeTile:number,draw:(()=>number)|Pick<QuestGenerationRandom447,'integer'>,preferCloser=false):number|undefined {
  if(root.planet?.revision!==3)return;
  const surface=planetGeography256(root.planet).surface,tiles=surface.tiles,distances=new Int16Array(tiles.length).fill(-1),queue=[homeTile],candidates:number[]=[];
  const occupied=new Set([...(root.worldMaps?.sites??[]).map(s=>s.tile),...root.worldFactions!.settlements.map(s=>s.tile),...root.worldSites263!.entries.filter(s=>!('closed'in s)||!s.closed).map(s=>s.tile),...(root.worldMaps?.retired??[]).filter(s=>s.markerUntilCore!==undefined&&s.markerUntilCore>root.tick*10).map(s=>s.tile)]);
@@ -22,6 +25,7 @@ export function siteTile263(root:CampaignState,homeTile:number,draw:()=>number,p
   for(const next of tile.neighbours){const t=tiles[next]!;if(distances[next]!==-1||!worldBiomeCanSettle(t.biome)||t.hilliness==='impassable')continue;distances[next]=d+1;queue.push(next);}
  }
  if(!candidates.length)return;
+ if(typeof draw!=='function')return candidates[draw.integer(0,candidates.length)];
  if(!preferCloser)return candidates[Math.floor(draw()*candidates.length)];
  const weight=(tile:number)=>1-(distances[tile]!-7)/20.01;
  let roll=draw()*candidates.reduce((sum,tile)=>sum+weight(tile),0);
@@ -32,7 +36,7 @@ export function siteTile263(root:CampaignState,homeTile:number,draw:()=>number,p
  * calendar. It supplies real threat points, never a Site/pending/actor list.
  * Unsupported generated threat controllers retain their own selected ticket;
  * they are not silently converted to a peaceful Site. */
-export function prepareItemStashBirth263(root:CampaignState,points:number,request?:AiCoreSiteRequest298,questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447):{ok:false;reason:string}|{ok:true;site:ItemStash263;current():boolean;commit():void} {
+export function prepareItemStashBirth263(root:CampaignState,points:number,request?:AiCoreSiteRequest298,questRandom?:QuestGenerationRandom447):{ok:false;reason:string}|{ok:true;site:ItemStash263;current():boolean;commit():void} {
  if(request!==undefined&&!validAiInformationIntent298(request,root))return {ok:false,reason:'Invalid prospective paid information intent'};
  const registry=root.worldSites263,maps=root.worldMaps,factions=root.worldFactions;
  const homeRecord=request?maps?.sites.find(s=>s.id===request.homeMapId&&s.kind==='settlement'&&s.tile!==null):maps?.sites.find(s=>s.kind==='settlement'&&s.tile!==null);
@@ -42,7 +46,7 @@ export function prepareItemStashBirth263(root:CampaignState,points:number,reques
  const random={rng},draw=()=>questRandom?questRandom.draw():healthRandom(random);
  const paidSelection=request?preparePaidAiSiteTile298(root,atCore,draw):undefined;
  if(paidSelection&&!paidSelection.ok)return paidSelection;
- const tile=paidSelection?.ok?paidSelection.tile:siteTile263(root,home.tile,draw);if(tile===undefined)return {ok:false,reason:'No actual reachable unoccupied Site tile at distance7..27'};
+ const tile=paidSelection?.ok?paidSelection.tile:siteTile263(root,home.tile,questRandom??draw);if(tile===undefined)return {ok:false,reason:'No actual reachable unoccupied Site tile at distance7..27'};
  let threat:ItemStashThreat263={kind:'none'},factionId:number|null=null;
  if(draw()<.85){
   const kinds=['ambush-edge','ambush-hidden','manhunters',...points>=300?['outpost','turrets']:[],...points>=400?['sleeping-mechanoids']:[]] as const,kind=kinds[Math.floor(draw()*kinds.length)]!;

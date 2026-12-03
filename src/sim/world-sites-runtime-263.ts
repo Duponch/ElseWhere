@@ -1,4 +1,4 @@
-import {prepareRescueSite447,rescueSiteCandidates447} from './rescue-site-447.ts';
+import {prepareRescueSite447,testRescueSite447} from './rescue-site-447.ts';
 import {testTradeRequest447} from './trade-request-test-run-447.ts';
 import {questGenerationRandom447} from './quest-generation-random-447.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -56,7 +56,7 @@ export function advanceWorldSites263(root:CampaignState):void {
    if(key==='peace-talks')return root.schemaVersion>=447?testPeaceTalks447(root,questGenerationRandom447(random)):preparePeaceTalksBirth293(root).ok;
    if(key==='bandit-camp')return !!prepareBanditCamp411(root,points,(tile,draw)=>siteTile263(root,tile,draw));
    if(key==='item-stash')return prepareItemStashBirth263(root,points).ok;
-   if(root.schemaVersion>=447&&(key==='prisoner-joiner'||key==='downed-refugee'))return rescueSiteCandidates447(root,key);
+   if(root.schemaVersion>=447&&(key==='prisoner-joiner'||key==='downed-refugee'))return testRescueSite447(root,key,random);
    if(key==='prisoner-joiner')return hasSite()&&joinerEnemyFactions446(home).length>0;
    return hasSite();
   };
@@ -80,7 +80,7 @@ export function advanceWorldSites263(root:CampaignState):void {
    }else if(selected==='item-stash'){
     const offer=prepareItemStashBirth263(root,points,undefined,shared);if(offer.ok){offer.commit();born=true;title='Cache signalée';text='Une cache est signalée sur la planète. Ses objets restent dans leur contenant jusqu’à votre arrivée.';}
    }else if(selected==='bandit-camp'){
-    const offer=prepareBanditCamp411(root,points,(tile,draw)=>siteTile263(root,tile,draw),shared);if(offer){offer.commit();born=true;title='Camp de bandits';text='Une faction demande de neutraliser un camp hostile. La récompense sera livrée à la colonie après sa défaite.';}
+    const offer=prepareBanditCamp411(root,points,tile=>siteTile263(root,tile,shared),shared);if(offer){offer.commit();born=true;title='Camp de bandits';text='Une faction demande de neutraliser un camp hostile. La récompense sera livrée à la colonie après sa défaite.';}
    }else if(selected==='trade-request'){
     const offer=prepareTradeRequestBirth284(root,shared);if(offer.ok){offer.commit();born=true;title=`Demande commerciale : ${offer.request.settlementName}`;text='Une demande commerciale est disponible dans Quêtes, avec ses quantités et son délai.';letterOffer={kind:'trade-request',id:offer.request.id};logTradeRequest284(root,text);}
    }else if(selected==='peace-talks'){
