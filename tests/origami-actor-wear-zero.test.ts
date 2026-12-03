@@ -120,7 +120,6 @@ describe('zero wear omits actor work at construction, not only visibility',()=>{
   const flush=vi.spyOn(context,'flushPaint').mockImplementation(()=>{}),create=vi.spyOn(context,'createWearMaterial'),track=vi.spyOn(context,'trackWearGeometry');
   const layer=withGraphicsStyle(context,()=>new PawnLayer());
   const compiled:THREE.Object3D[]=[];
-  const compiler={compileAsync:async(object:THREE.Object3D)=>{compiled.push(object);}};
   try{
    invoke(layer,'createPawnMesh',2);
    expect(Reflect.get(layer,'wearEffect')).toBeUndefined();
@@ -133,7 +132,7 @@ describe('zero wear omits actor work at construction, not only visibility',()=>{
    expect(strokes.faceCount).toBeGreaterThan(0);
    expect(strokes.edgeCount).toBeGreaterThan(0);
    expect(body.geometry.getAttribute('origamiPaintUv').count).toBe(body.geometry.getAttribute('position').count);
-   await layer.prepareBodyPipelines(compiler as unknown as THREE.WebGPURenderer,new THREE.Scene(),[new THREE.OrthographicCamera()],async()=>{});
+   await layer.withBodyPipelineVariants(async()=>{layer.group.traverse(object=>compiled.push(object));});
    expect(compiled.length).toBeGreaterThan(0);expect(compiled.every(object=>!object.name.includes('physical paint wear'))).toBe(true);
    expect(create).not.toHaveBeenCalled();expect(track).not.toHaveBeenCalled();expect(Reflect.get(context,'wearGeometries').size).toBe(0);
   }finally{layer.dispose();context.dispose();create.mockRestore();track.mockRestore();flush.mockRestore();}
@@ -155,5 +154,29 @@ describe('zero wear omits actor work at construction, not only visibility',()=>{
    const restore=layer.prepare();restore();layer.setTexturesEnabled(false);layer.setTexturesEnabled(true);
    expect(create).not.toHaveBeenCalled();expect(track).not.toHaveBeenCalled();expect(Reflect.get(context,'wearGeometries').size).toBe(0);
   }finally{layer.dispose();context.dispose();create.mockRestore();track.mockRestore();flush.mockRestore();}
+ },60_000);
+ it('shares the wear program while each species owns its instance data and can release it',()=>{
+  const settings={...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style:'origami' as const,wear:.75};
+  const context=new GraphicsStyleContext(settings);
+  vi.spyOn(context,'flushPaint').mockImplementation(()=>{});
+  const layer=withGraphicsStyle(context,()=>new WildlifeLayer());
+  try{
+   const rigs=Reflect.get(layer,'rigs') as {origamiWear?:THREE.Mesh}[];
+   const meshes=rigs.flatMap(rig=>rig.origamiWear?[rig.origamiWear]:[]);
+   const a=meshes.find((mesh,index)=>meshes.slice(index+1).some(other=>other.material===mesh.material));
+   const b=meshes.find(mesh=>mesh!==a&&mesh.material===a?.material);
+   expect(a).toBeDefined();expect(b).toBeDefined();
+   expect(a!.geometry).not.toBe(b!.geometry);
+   expect(a!.geometry.getAttribute('aFrom')).not.toBe(b!.geometry.getAttribute('aFrom'));
+   const material=a!.material as THREE.Material,disposed=vi.fn();material.addEventListener('dispose',disposed);
+   withGraphicsStyle(context,()=>context.update({...settings,wear:0}));
+   expect(rigs.every(rig=>rig.origamiWear===undefined)).toBe(true);
+   expect(disposed).toHaveBeenCalledOnce();
+   withGraphicsStyle(context,()=>context.update(settings));
+   const newMeshes=rigs.flatMap(rig=>rig.origamiWear?[rig.origamiWear]:[]);
+   expect(newMeshes).toHaveLength(meshes.length);
+   expect(new Set(newMeshes.map(mesh=>mesh.material)).size).toBe(new Set(meshes.map(mesh=>mesh.material)).size);
+   expect(newMeshes.some(mesh=>mesh.material===material)).toBe(false);
+  }finally{layer.dispose();context.dispose();}
  },60_000);
 });

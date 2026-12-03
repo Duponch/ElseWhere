@@ -170,21 +170,26 @@ function standIns(object:THREE.Object3D,mesh:Body,source:THREE.InstancedBufferGe
   }
   return children.map(child=>child.material);
 }
-test.each([false,true])('cold warm-up compiles the two body variants of the current texture setting (textures %s) through stand-ins for both cameras and covers them with one shadow warm-up, then restores the active native choice',async(textures)=>{
+test.each([false,true])('both projections and the shadow warm-up see the real body and one alternate for the current texture setting (textures %s)',async(textures)=>{
   const {world,exact,layer,frame}=setup();
   try{
     frame(0,101,iso(30));layer.setTexturesEnabled(textures);
     const mesh=body(layer),source=layer.feedbackSource!,savedMaterial=mesh.material,scene=new THREE.Scene();scene.add(layer.group);
     const cameras=[iso(30),perspective()],colour:{materials:Surface[];camera:THREE.Camera}[]=[],shadows:Surface[][]=[];let group:THREE.Object3D|undefined;
     mesh.visible=false;source.instanceCount=0;
-    const renderer={compileAsync:vi.fn(async(object:THREE.Object3D,camera:THREE.Camera,actualScene?:THREE.Scene)=>{
-      expect(actualScene).toBe(scene);expect(mesh.visible).toBe(true);expect(source.instanceCount).toBe(1);expect(mesh.material).toBe(savedMaterial);
-      group??=object;expect(object).toBe(group);colour.push({materials:standIns(object,mesh,source),camera});
+    const renderer={compileAsync:vi.fn(async(object:THREE.Object3D,camera:THREE.Camera)=>{
+      expect(object).toBe(scene);expect(mesh.visible).toBe(true);expect(source.instanceCount).toBe(1);expect(mesh.material).toBe(savedMaterial);
+      const current=object.getObjectByName('Colonists — body variant warm-up stand-ins')!;
+      group??=current;expect(current).toBe(group);
+      const alternate=standIns(current,mesh,source);
+      expect(alternate).toHaveLength(1);expect(alternate).not.toContain(savedMaterial);
+      colour.push({materials:[alternate[0]!,savedMaterial],camera});
     })};
-    await layer.prepareBodyPipelines(renderer as unknown as THREE.WebGPURenderer,scene,cameras,async()=>{
+    await layer.withBodyPipelineVariants(async()=>{
+      for(const camera of cameras)await renderer.compileAsync(scene,camera);
       expect(mesh.visible).toBe(true);expect(source.instanceCount).toBe(1);expect(colour).toHaveLength(2);
       let inScene=false;scene.traverse(object=>{if(object===group)inScene=true;});expect(inScene).toBe(true);
-      shadows.push(standIns(group!,mesh,source));
+      shadows.push([...standIns(group!,mesh,source),savedMaterial]);
     });
     expect(renderer.compileAsync).toHaveBeenCalledTimes(2);expect(shadows).toHaveLength(1);
     const variants=shadows[0]!;expect(variants).toHaveLength(2);expect(new Set(variants).size).toBe(2);
@@ -207,8 +212,9 @@ test.each(['colour','shadow'] as const)('warm-up restores material, visibility, 
     const mesh=body(layer),source=layer.feedbackSource!,savedMaterial=mesh.material,scene=new THREE.Scene(),error=Error(`deliberate ${failure} warm rejection`);
     scene.add(layer.group);mesh.visible=false;source.instanceCount=0;
     let colours=0,shadows=0,group:THREE.Object3D|undefined;
-    const renderer={compileAsync:vi.fn(async(object:THREE.Object3D)=>{group=object;colours++;if(failure==='colour'&&colours===2)throw error;})};
-    await expect(layer.prepareBodyPipelines(renderer as unknown as THREE.WebGPURenderer,scene,[iso(30),perspective()],async()=>{
+    const renderer={compileAsync:vi.fn(async(object:THREE.Object3D,_camera:THREE.Camera)=>{group=object.getObjectByName('Colonists — body variant warm-up stand-ins');colours++;if(failure==='colour'&&colours===2)throw error;})};
+    await expect(layer.withBodyPipelineVariants(async()=>{
+      for(const camera of [iso(30),perspective()])await renderer.compileAsync(scene,camera);
       shadows++;if(failure==='shadow')throw error;
     })).rejects.toBe(error);
     expect(colours).toBe(2);expect(shadows).toBe(failure==='colour'?0:1);expect(group!.parent).toBeNull();

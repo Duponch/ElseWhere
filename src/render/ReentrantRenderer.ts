@@ -7,6 +7,7 @@ import { Fn, float, vec3, vec4 } from 'three/tsl';
 type BundleContext = { _currentRenderBundle: unknown };
 type PipelineRouting = { getForRender(renderObject: unknown, promises?: { push(promise: Promise<void>): unknown } | null): unknown };
 type CompileContext = { _initialized: boolean; _pipelines?: PipelineRouting };
+type WarmupBackend = {isWebGPUBackend?:boolean;draw?: (...args:unknown[])=>void};
 type ShadowNodes = { colorNode: Node | null; depthNode: Node | null; positionNode: Node | null };
 type ShadowSource = Material & { colorNode?: Node | null; castShadowNode?: Node | null; maskNode?: Node | null; maskShadowNode?: Node | null; depthNode?: Node | null; castShadowPositionNode?: Node | null; positionNode?: Node | null };
 type ShadowNodeContext = { _getShadowNodes?: (material: ShadowSource) => ShadowNodes };
@@ -128,17 +129,23 @@ export class ReentrantRenderer extends WebGPURenderer {
     }
   }
 
-  /** Hidden warm-up render whose new pipelines are created asynchronously,
-   * in parallel: objects whose pipeline is not ready yet are simply not drawn
-   * (Three's own readiness check). Never for a visible frame, and the caller
-   * must re-record retained bundles afterwards with an ordinary render. */
+  /** Use Three's native nested passes and their actual render contexts while
+   * preparing pipelines. Rasterization and bundle recording are completed
+   * by the caller's ordinary render after the pipelines are ready. */
   async renderWarmingPipelines(scene: Object3D, camera: Camera): Promise<void> {
     const context = this as unknown as CompileContext;
     if (!context._initialized) await this.init();
     this.installPipelineGathering(context._pipelines);
+    const backend=this.backend as unknown as WarmupBackend|undefined;
+    const skipDraw=backend?.isWebGPUBackend===true&&typeof backend.draw==='function';
+    const ownDraw=skipDraw?Object.getOwnPropertyDescriptor(backend,'draw'):undefined;
+    if(skipDraw)backend.draw=()=>{};
     this.warmingRender = true;
     try { this.render(scene, camera); }
-    finally { this.warmingRender = false; }
+    finally {
+      this.warmingRender = false;
+      if(skipDraw){if(ownDraw)Object.defineProperty(backend,'draw',ownDraw);else delete backend.draw;}
+    }
     await Promise.all([...this.pendingPipelines]);
   }
 

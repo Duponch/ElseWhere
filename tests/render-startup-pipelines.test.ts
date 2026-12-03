@@ -31,3 +31,14 @@ test('initial warm-up submits colour and shadow passes before waiting for their 
   expect(finished).toBe(true);
  }finally{complete();compile.mockRestore();}
 });
+
+test('the hidden WebGPU warm-up restores inherited draws even if traversal throws',async()=>{
+ const draw=vi.fn(),backend=Object.create({isWebGPUBackend:true,draw}),scene=new Scene(),camera=new OrthographicCamera();
+ const failure=Error('warm-up traversal');
+ const renderer=Object.assign(Object.create(ReentrantRenderer.prototype),{
+  backend,_initialized:true,pendingPipelines:new Set(),render:()=>{backend.draw();throw failure;},
+ }) as ReentrantRenderer;
+ await expect(renderer.renderWarmingPipelines(scene,camera)).rejects.toBe(failure);
+ expect(draw).not.toHaveBeenCalled();expect(Object.hasOwn(backend,'draw')).toBe(false);
+ backend.draw();expect(draw).toHaveBeenCalledOnce();
+});

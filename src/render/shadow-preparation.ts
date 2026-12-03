@@ -7,12 +7,11 @@ import type { BoxBatches } from './BoxBatches';
 export async function prepareShadowPipelines(renderer:WebGPURenderer,scene:Scene,camera:Camera,boxes:BoxBatches,parallel=false):Promise<void> {
   const restore=boxes.prepareEmptyShadows();let timer:ReturnType<typeof setTimeout>|undefined;
   try {
-    // Parallel warm-ups compile every new pipeline concurrently but skip the
-    // draws still compiling; the owner ends with an ordinary render that
-    // re-records retained bundles (landscape.needsUpdate) with ready pipelines.
+    // The following ordinary pass records the actual draws and waits for the
+    // same ordered queue. This pass only needs its pipeline promises to settle.
     const warming=parallel?(renderer as WebGPURenderer&{renderWarmingPipelines?:(scene:Scene,camera:Camera)=>Promise<void>}).renderWarmingPipelines:undefined;
-    if(warming)await warming.call(renderer,scene,camera);
-    else renderer.render(scene,camera);
+    if(warming){await warming.call(renderer,scene,camera);return;}
+    renderer.render(scene,camera);
     const context=renderer.getContext() as GPUCanvasContext|WebGL2RenderingContext;
     if('getConfiguration' in context) {
       const device=context.getConfiguration()?.device;

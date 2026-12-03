@@ -582,16 +582,12 @@ export class PawnLayer {
     if(!this.humanModel||!this.pawnMesh||!this.texturedMaterial||!this.humanBodyBakeOptions||!this.humanPastelFromSample)return undefined;
     const model=this.humanModel;return{model,createGeometry:()=>model.createGeometry(),geometry:this.pawnMesh.geometry as THREE.InstancedBufferGeometry,sourceMaterial:this.texturedMaterial,nativeMaterial:this.nativeTexturedMaterial,buildOptions:this.humanBodyBakeOptions,morphPosition:()=>pawnMorph(positionLocal,true,undefined,undefined,true).mul(PAWN_MODEL_SCALE),pastelTexture:this.surfaceTexture,pastelUv:humanTailoringUvNode(),pastelFromSample:this.humanPastelFromSample};
   }
-  /** Call only while the owner suspends frames and prepares scene visibility.
-   * compileAsync skips shadows; prepareShadow must request a real shadow pass.
-   * Every body variant (and its wear effect) draws through a detached stand-in
-   * sharing the body attributes, index and user data: the same render-object
-   * cache key as the body itself. One compilation per camera and ONE shadow
-   * warm-up cover all variants. The body keeps its own material throughout. */
-  async prepareBodyPipelines(renderer: THREE.WebGPURenderer, scene: THREE.Scene,
-    cameras: readonly THREE.Camera[], prepareShadow: () => Promise<void>, progress?: (done:number,total:number)=>void): Promise<void> {
+  /** Expose the alternate body and wear programs while the owner compiles
+   * the complete scene and its shadows. The actual body covers the active
+   * variant in both passes and keeps its material throughout. */
+  async withBodyPipelineVariants(prepare: () => Promise<void>): Promise<void> {
     const mesh = this.pawnMesh;
-    if (!mesh) return;
+    if (!mesh) return prepare();
     const geometry = mesh.geometry as THREE.InstancedBufferGeometry;
     const savedVisible = mesh.visible, savedCount = geometry.instanceCount;
     const effect=this.wearEffect,savedWear=effect?{visible:effect.visible,count:effect.geometry.instanceCount}:undefined;
@@ -602,23 +598,20 @@ export class PawnLayer {
     const variants=(this.texturesEnabled?[this.texturedMaterial,this.nativeTexturedMaterial,...(this.bodyAtlas?.materials??[])]
       :[this.plainMaterial,this.nativePlainMaterial]).filter((variant):variant is NonNullable<typeof variant>=>!!variant);
     const stands=new THREE.Group();stands.name='Colonists — body variant warm-up stand-ins';
-    for(const variant of variants){
-      stands.add(bodyVariantStandIn(mesh,variant));
-      // Its material is never disposed: that would release the shared programs.
-      // three r186 NodeMaterial.copy skips the inherited alphaTest accessor
-      // (stored as _alphaTest): without it the clone compiles a program the
-      // wear never draws, and the real one is built again on its first draw.
-      if(effect){const material=effect.material.clone();material.alphaTest=effect.material.alphaTest;material.positionNode=variant.positionNode;stands.add(bodyVariantStandIn(effect,material));}
-    }
     try {
+      for(const variant of variants){
+        if(variant!==mesh.material)stands.add(bodyVariantStandIn(mesh,variant));
+        // NodeMaterial.copy in r186 skips its inherited alphaTest accessor.
+        if(effect&&effect.material.positionNode!==variant.positionNode){
+          const material=effect.material.clone();material.alphaTest=effect.material.alphaTest;material.positionNode=variant.positionNode;
+          stands.add(bodyVariantStandIn(effect,material));
+        }
+      }
       mesh.visible = true;
       geometry.instanceCount = Math.max(1, savedCount);
       if(effect){effect.visible=true;effect.geometry.instanceCount=Math.max(1,effect.geometry.instanceCount);}
-      (mesh.parent??scene).add(stands);
-      progress?.(0,2);
-      for(const camera of cameras)await renderer.compileAsync(stands,camera,scene);
-      progress?.(1,2);
-      await prepareShadow();
+      mesh.parent?.add(stands);
+      await prepare();
     } finally {
       stands.removeFromParent();
       mesh.visible = savedVisible;

@@ -85,6 +85,7 @@ class WildlifeBodyProgram {
   readonly slaughter:THREE.SpriteNodeMaterial;
   /** Attached fire of every species with the program's fire shape. */
   readonly fire:THREE.MeshBasicNodeMaterial;readonly fireShape:{readonly carried:boolean;readonly scaled:boolean};
+  private wear?:{material:THREE.MeshStandardNodeMaterial;users:number;stopRefresh:()=>void};
   constructor(first:SpeciesRig,travelTime:WildlifeLayer['travelTime'],detail:AnimationDetail,configure:((m:THREE.MeshStandardNodeMaterial)=>void)|undefined,graphics:GraphicsStyleContext,readonly bones:readonly number[],prepared:AffineStrokeOwner|undefined,style:AnimalSlaughterMarkerStyle,fireShape:{readonly carried:boolean;readonly scaled:boolean}) {
     const binder=this.binder,firstCache=first.animationCache;
     const cache=new ActorAnimationCacheNodes(detail,binder.texture(rig=>rig.animationCache.texture,firstCache.texture),binder.uniform(rig=>rig.animationCache.minimumScaleValue,firstCache.minimumScaleValue),binder.uniform(rig=>rig.animationCache.originsValue,firstCache.originsValue));
@@ -240,7 +241,26 @@ class WildlifeBodyProgram {
     const bodyOptions:SharedPaintSurfaceOptions={context:graphics,base:baseColor,pastel:pastelFromSample(texture(coat,surfaceUv.zw)),faceUv:surfaceUv.xy,profile,pigmentDomain:'game-static78',includeGeneric:true,gouacheTransform:withBlood,stroke:buildStroke()};applySharedPaintSurface(textured,bodyOptions);
     this.plain=mat;this.textured=textured;
   }
-  dispose():void {this.plain.dispose();this.textured.dispose();this.slaughter.dispose();this.fire.dispose();}
+  /** Wear samples the same graphics maps and pose program for all these
+   * species. The object binder still supplies each rig's own animation data. */
+  acquireWear(graphics:GraphicsStyleContext):{material:THREE.MeshStandardNodeMaterial;release:()=>void} {
+    if(!this.wear){
+      const create=()=>graphics.createWearMaterial(this.plain.positionNode,attribute('animalPaintUv','vec2'));
+      const material=create();actorExplorationMaterial256(material);material.maskNode=this.plain.maskNode;material.maskShadowNode=this.plain.maskShadowNode;
+      const stopRefresh=graphics.trackSharedSurfaceRefresh(()=>{
+        if(!graphics.wearEnabled)return;
+        const fresh=create();
+        try{material.colorNode=fresh.colorNode;material.opacityNode=fresh.opacityNode;material.normalNode=fresh.normalNode;material.positionNode=fresh.positionNode;}
+        finally{fresh.dispose();}
+        material.needsUpdate=true;
+      });
+      this.wear={material,users:0,stopRefresh};
+    }
+    const row=this.wear;row.users++;let released=false;
+    return {material:row.material,release:()=>{if(released)return;released=true;if(--row.users===0&&this.wear===row)this.retireWear();}};
+  }
+  private retireWear():void {const row=this.wear;this.wear=undefined;row?.stopRefresh();row?.material.dispose();}
+  dispose():void {this.retireWear();this.plain.dispose();this.textured.dispose();this.slaughter.dispose();this.fire.dispose();}
 }
 /** One program per distinct bone set and stroke representation; every
  * species rig of a layer acquires its program here. */
@@ -271,24 +291,6 @@ class SpeciesRig {
   readonly sharedModel:AnimalModel;
   private bodyAtlas:ActorAtlasOwner|undefined;
   private readonly atlasRows=new Map<number,number>();private atlasPublishedCount=0;
-  /** Detached stand-in for compiling this rig's body and fire programs away
-   * from the drawn scene: new geometries sharing the SAME attribute objects,
-   * index and user data (same render-object cache key), current materials,
-   * one instance. Never added to a scene; never disposed (its attributes are
-   * this rig's own GPU buffers). */
-  compileStandIn():THREE.Group{
-    const group=new THREE.Group();
-    for(const source of [this.mesh,this.flames]as THREE.Mesh[]){
-      const from=source.geometry as THREE.InstancedBufferGeometry,stand=new THREE.InstancedBufferGeometry();
-      for(const [name,attribute] of Object.entries(from.attributes))stand.setAttribute(name,attribute);
-      if(from.index)stand.setIndex(from.index);
-      stand.userData=from.userData;stand.instanceCount=1;
-      // Both stand-ins draw shared programs with this rig's resources.
-      const mesh=new THREE.Mesh(stand,source.material);this.bodyProgram.binder.attach(mesh,this);mesh.frustumCulled=false;mesh.castShadow=source.castShadow;mesh.layers.mask=source.layers.mask;mesh.receiveShadow=source.receiveShadow;mesh.renderOrder=source.renderOrder;
-      group.add(mesh);
-    }
-    return group;
-  }
   private selectSurfaceMaterial():void{if(this.mesh)this.mesh.material=this.texturesEnabled?(this.bodyAtlas?.selectedMaterial(this.texturedMaterial)??this.texturedMaterial):this.plainMaterial;}
   actorAtlasStatus(){return this.bodyAtlas?.status();}
   private observeAtlasRow(id:number,slot:number,geometry:THREE.BufferGeometry):boolean{
@@ -408,7 +410,7 @@ class SpeciesRig {
     if(!graphics.wearEnabled){
       if(this.origamiWear){
         const effect=this.origamiWear,release=this.wearCleanup,errors:unknown[]=[];this.origamiWear=undefined;this.wearCleanup=undefined;
-        for(const close of [()=>this.clearOrigamiPartUnions(),()=>release?.(),()=>effect.removeFromParent(),()=>effect.geometry.dispose(),()=>(effect.material as THREE.Material).dispose()])try{close();}catch(e){errors.push(e);}
+        for(const close of [()=>this.clearOrigamiPartUnions(),()=>release?.(),()=>effect.removeFromParent(),()=>effect.geometry.dispose()])try{close();}catch(e){errors.push(e);}
         // The canonical compiler drops its optional cached wear arrays when
         // asked for the bare model. Existing immutable body arrays stay live.
         let bare:THREE.InstancedBufferGeometry|undefined;
@@ -418,28 +420,26 @@ class SpeciesRig {
       }
       return;
     }
-    if(this.origamiWear){
-      const effect=this.origamiWear,material=effect.material as THREE.MeshStandardNodeMaterial,fresh=graphics.createWearMaterial(this.plainMaterial.positionNode,attribute('animalPaintUv','vec2'));
-      try{material.colorNode=fresh.colorNode;material.opacityNode=fresh.opacityNode;material.normalNode=fresh.normalNode;material.positionNode=fresh.positionNode;}finally{fresh.dispose();}material.needsUpdate=true;graphics.refreshEdgeObject(effect,'wear');return;
-    }
+    if(this.origamiWear){graphics.refreshEdgeObject(this.origamiWear,'wear');return;}
     const capacity=this.mesh.geometry.getAttribute('aFrom').count,temporary=commonAnimalPresentationGeometry(capacity,this.species,true);if(!temporary)throw Error('Actual animal wear model is absent');
-    let geometry:THREE.InstancedBufferGeometry|undefined,material:THREE.MeshStandardNodeMaterial|undefined,releaseGeometry:(()=>void)|undefined,releaseObject:(()=>void)|undefined,effect:THREE.Mesh|undefined,attached=false;
+    let geometry:THREE.InstancedBufferGeometry|undefined,releaseProgram:(()=>void)|undefined,releaseGeometry:(()=>void)|undefined,releaseObject:(()=>void)|undefined,effect:THREE.Mesh|undefined,attached=false;
     try{
       const wear=temporary.userData.origamiWear;if(!(wear instanceof THREE.InstancedBufferGeometry))throw Error('Actual animal physical-wear geometry missing');geometry=wear;
       for(const[name,a]of Object.entries(this.mesh.geometry.attributes))if(a instanceof THREE.InstancedBufferAttribute||a instanceof THREE.InterleavedBufferAttribute&&a.data instanceof THREE.InstancedInterleavedBuffer)geometry.setAttribute(name,a);geometry.instanceCount=(this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount;geometry.userData.animationCache=this.animationCache;
-      material=graphics.createWearMaterial(this.plainMaterial.positionNode,attribute('animalPaintUv','vec2'));actorExplorationMaterial256(material);material.maskNode=this.plainMaterial.maskNode;material.maskShadowNode=this.plainMaterial.maskShadowNode;
-      effect=new THREE.Mesh(geometry,material);this.bodyProgram.binder.attach(effect,this);effect.name=`Wild ${this.species} — optional physical paint wear`;effect.frustumCulled=false;effect.castShadow=false;effect.receiveShadow=true;effect.userData.origamiTexturesEnabled=this.texturesEnabled;
+      const wearProgram=this.bodyProgram.acquireWear(graphics);releaseProgram=wearProgram.release;
+      effect=new THREE.Mesh(geometry,wearProgram.material);this.bodyProgram.binder.attach(effect,this);effect.name=`Wild ${this.species} — optional physical paint wear`;effect.frustumCulled=false;effect.castShadow=false;effect.receiveShadow=true;effect.userData.origamiTexturesEnabled=this.texturesEnabled;
       releaseGeometry=graphics.trackWearGeometry(geometry);releaseObject=graphics.trackEdgeObject(effect,'wear');this.origamiWear=effect;this.mesh.add(effect);
       // This optional real producer adds a nested child after the fixed
       // world-coordinate rig was admitted. Settle that child without reopening
       // every other species' invisible matrix branch.
       if(this.mesh.parent instanceof WorldCoordinateGroup)effect.updateWorldMatrix(true,false);
       this.installOrigamiPartUnions();this.refreshOrigamiPartUnion();
-      const freeGeometry=releaseGeometry,freeObject=releaseObject;this.wearCleanup=()=>{try{freeObject();}finally{freeGeometry();}};attached=true;
+      const freeGeometry=releaseGeometry,freeObject=releaseObject,freeProgram=releaseProgram;
+      this.wearCleanup=()=>{try{freeObject();}finally{try{freeGeometry();}finally{freeProgram();}}};attached=true;
     }finally{
       const errors:unknown[]=[];
       const cleanup=[()=>temporary.dispose(),()=>{const lines=temporary.userData.origamiLines;if(lines instanceof THREE.BufferGeometry)lines.dispose();}];
-      if(!attached){this.origamiWear=undefined;cleanup.push(()=>releaseObject?.(),()=>releaseGeometry?.(),()=>effect?.removeFromParent(),()=>geometry?.dispose(),()=>material?.dispose(),()=>this.installOrigamiPartUnions(),()=>this.refreshOrigamiPartUnion());}
+      if(!attached){this.origamiWear=undefined;cleanup.push(()=>releaseObject?.(),()=>releaseGeometry?.(),()=>effect?.removeFromParent(),()=>geometry?.dispose(),()=>releaseProgram?.(),()=>this.installOrigamiPartUnions(),()=>this.refreshOrigamiPartUnion());}
       for(const close of cleanup)try{close();}catch(e){errors.push(e);}if(errors.length)throw new AggregateError(errors,'Animal physical-wear preparation cleanup failed');
     }
   }
@@ -480,7 +480,7 @@ class SpeciesRig {
   disposeOrigamiCompanions():void {
     this.clearOrigamiPartUnions();
     this.releaseFeatureRefresh?.();this.releaseFeatureRefresh=undefined;this.wearCleanup?.();this.wearCleanup=undefined;
-    if(this.origamiWear){this.origamiWear.geometry.dispose();(this.origamiWear.material as THREE.Material).dispose();this.origamiWear.removeFromParent();this.origamiWear=undefined;}
+    if(this.origamiWear){this.origamiWear.geometry.dispose();this.origamiWear.removeFromParent();this.origamiWear=undefined;}
   }
   retireSurfaceGeometryStorage():void {
     this.bodyAtlas?.attachGpuRetirement([this.mesh.geometry,...this.retiredSurfaceGeometries]);this.bodyAtlas?.dispose();this.bodyAtlas=undefined;this.atlasRows.clear();this.atlasPublishedCount=0;
@@ -954,8 +954,7 @@ export class WildlifeLayer {
   }
   actorPlaybackMetrics435(){return this.activeRigs.map(rig=>({species:rig.species,...rig.playbackMetrics435()}));}
   presentAnimations(pawns?:PawnLayer):void {for(const rig of this.activeRigs)rig.presentAnimations(pawns);}
-  /** Species present on the map are prepared behind the loading screen; the
-   * others compile in the background afterwards (compileStandIn). */
+  /** Temporarily expose the resident programs behind the loading screen. */
   prepare(scope:'all'|'active'='all'):()=>void{
     const all=scope==='all',rigs=all?this.rigs:this.activeRigs,restores:(()=>void)[]=[];
     const releaseMounts=all&&this.ownedGpuMatrices435;
@@ -979,13 +978,12 @@ export class WildlifeLayer {
     }catch(error){restore();throw error;}
     return restore;
   }
-  /** Rigs whose programs a load-time preparation did not cover. */
+  /** Resident rigs absent from the current actor roster. */
   inactiveRigs():readonly SpeciesRig[]{
     const active=new Set(this.activeRigs),inactive=this.rigs.filter(rig=>!active.has(rig));
     if(this.ownedGpuMatrices435)for(const rig of inactive)rig.updateClock(this.clockTick,this.clockPawns);
     return inactive;
   }
-  isActiveRig(rig:SpeciesRig):boolean{return this.activeRigs.includes(rig);}
   dispose():void{
     if(this.surfaceClosed)return;this.surfaceClosed=true;this.surfaceRevision++;
     for(const r of this.rigs){
