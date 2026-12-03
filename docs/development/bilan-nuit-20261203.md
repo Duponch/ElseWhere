@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39, 40 et 41 sont terminés et intégrés à main, qui passe au schéma 460. L'import 42 est en cours.
-- **Performances :** perf17, perf18 et perf19 sont intégrés. perf20 est en cours.
+- **Performances :** perf17 à perf20 sont intégrés. perf21 est en cours.
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
 
@@ -80,7 +80,11 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **Simulation :** perf19 a allégé deux calculs sans changer les règles :
   - les livraisons aux chantiers sur Les Forges, de 45 ms à 2 ms pour 240 macro-ticks ;
   - les vérifications de stockage sur Yes, de 2 469 à 477.
-- **perf20** s'attaque maintenant au temps du Worker à ×6. Il cherche aussi pourquoi Yes publie 34 macro-ticks par seconde alors que son Worker en permettrait 37.
+- **perf20** a réduit le temps du Worker à ×6 avec six optimisations exactes : faune, cuisine et transport, préparation de la recherche de travail, lectures anatomiques, encodage des mouvements et sections déjà confirmées.
+  - Les Forges gagnent 0,4 à 2,2 macro-ticks par seconde, mais le Worker reste à 31-32 ms par macro-tick.
+  - Yes passe sous le budget dans deux mesures sur trois.
+  - Sur Yes, le plafond de rattrapage de 250 ms coûte jusqu'à 1,8 macro-tick par seconde dans les premières secondes. Il fait partie du contrat de réactivité validé, donc je le garde.
+- **perf21** continue sur le temps du Worker. Il signalera aussi les calculs qu'Elsewhere fait plus souvent que le jeu de base.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
@@ -91,7 +95,8 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, envir
 - `cooler.test.ts` échoue sur toutes les versions depuis avant l'import 39. L'import 42 en cherche la cause.
 - Deux tests longs, `cryptosleep-mapremoved-v447` et l'expédition de `heatwave`, dépassent leur délai de 30 s quand la machine est chargée, et déjà avant ces lots.
 - `native-phase-capture297` fige le texte d'un fichier que les lots de performances ont modifié.
-- Deux tests des modèles d'animaux n'avaient pas encore prévu les vaches et les moutons. L'import 42 les vérifie en premier.
+- Six tests n'avaient pas encore prévu les vaches et les moutons de l'import 41 : modèles d'animaux, tailles des bébés, meutes, tuques, recettes de fonte et import d'objets. Elles passaient avant l'import 41. Le lot de jeu suivant doit vérifier, test par test, s'il s'agit d'attentes périmées ou d'un vrai défaut.
+- `wildlife-lazy-readers` échouait déjà avant ces lots.
 
 ## Ce qui reste ouvert
 
