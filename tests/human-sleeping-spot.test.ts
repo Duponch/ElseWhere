@@ -27,7 +27,7 @@ import { surgerySuccessChance } from '../src/sim/surgery-rules.ts';
 import { processPatientRest } from '../src/sim/patient-rest.ts';
 import { validateWorld,serializeWorld,deserializeWorld } from '../src/sim/serialization.ts';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots.ts';
-import { groupHashOffset256 } from '../src/sim/group-core-cadence-256.ts';
+import { coreNeedPulseAt,nextCoreNeedPulse } from './scenarios/needs-cadence.ts';
 import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492.ts';
 import type { NeedContext } from '../src/sim/needs.ts';
 import type { Orientation,Pawn,Structure,World } from '../src/sim/types.ts';
@@ -37,12 +37,8 @@ function spot(w:World,x=14,z=14,orientation:Orientation=0){expect(placeHumanSlee
 function context(w:World,p:Pawn):NeedContext{return {search:()=>reachableCells(w,p,blockedCells(w),new Set()),move:()=>{},release:()=>releaseWork(w,p),event:()=>{}};}
 function installed(w:World,p:Pawn,b:Structure,medical=false){Object.assign(p,bedSlotCell(b,0),{bedId:medical?null:b.id,path:[],moveCooldown:0,motion:null,state:medical?'downed':'sleeping'});p.need={kind:'sleep',phase:'sleep',bedId:b.id,target:bedSlotCell(b,0)!,...medical?{medical:'patient' as const}:{}};}
 function until(w:World,predicate:()=>boolean,max=400){for(let n=0;n<max&&!predicate();n++)stepWorld(w,1);expect(predicate(),`Expected physical transition at ${w.tick}`).toBe(true);}
-function restPulse(pawnId:number,tick:number):boolean {
-  for(let core=10*tick-9;core<=10*tick;core++)if((((core|0)+groupHashOffset256(pawnId))|0)%150===0)return true;
-  return false;
-}
 function expectSleepRecovery(w:World,p:Pawn,gain:number):void {
-  const due=Array.from({length:15},(_,index)=>w.tick+2+index).find(tick=>restPulse(p.id,tick))!;
+  const due=nextCoreNeedPulse(p.id,w.tick+1);
   const before=p.rest;
   setDeclaredSubsystemTick297(w,due-1);
   expect(processSleeping(w,p,context(w,p),false)).toBe(true);
@@ -107,7 +103,7 @@ test('three assigned people travel to distinct heads, sleep exclusively, and res
     const rest=w.pawns.map(p=>p.rest);stepWorld(w,1);
     for(const [i,p] of w.pawns.entries()){
       expect(p.state).toBe('sleeping');
-      expect(p.rest-rest[i]!).toBeCloseTo(restPulse(p.id,w.tick)?GROUND_REST_PER_TICK*15:0,12);
+      expect(p.rest-rest[i]!).toBeCloseTo(coreNeedPulseAt(p.id,w.tick)?GROUND_REST_PER_TICK*15:0,12);
     }
   }
   for(const [i,p] of w.pawns.entries())expect(p.rest-start[i]!).toBeCloseTo(GROUND_REST_PER_TICK*15,12);

@@ -11,6 +11,7 @@ import {animalBodySize,animalNutritionMax,adultAgeTicks} from '../src/sim/animal
 import {animalBedFits440,validateAnimalBeds440} from '../src/sim/animal-beds-440';
 import {constructionRecipe,constructionMaterials,validConstructionMaterial} from '../src/sim/construction-materials';
 import {bedRestEffectiveness} from '../src/sim/furniture-stats';
+import {coreNeedPulseAt} from './scenarios/needs-cadence.ts';
 import {structureMaxHp,structureFlammability} from '../src/sim/thing-damage-rules';
 import {canStandAt,FURNITURE_TRAVEL} from '../src/sim/furniture-travel';
 import {animalSleepingSpotParts} from '../src/render/animal-sleeping-spot-parts';
@@ -62,7 +63,12 @@ it.each(['animal-sleeping-box','animal-bed'] as const)('walks onto %s to sleep w
  until(w,()=>a.animalRest?.phase==='travel');expect(a.domestic!.bedId).toBe(bed.id);
  expect(deserializeWorld(serializeWorld(w))).toEqual(w);until(w,()=>a.animalRest?.phase==='sleep');
  expect({x:a.x,z:a.z}).toEqual({x:bed.x,z:bed.z});expect(animalRestingSpot(w,a)).toBe(bed);
- const rest=a.rest;stepWorld(w,1);expect(a.rest-rest).toBeCloseTo(.0003809524*bedRestEffectiveness(bed),10);
+ const initial=a.rest,gain=.0003809524*bedRestEffectiveness(bed)*15;
+ for(let n=0;n<15;n++){
+  const rest=a.rest;stepWorld(w,1);
+  expect(a.rest-rest).toBeCloseTo(coreNeedPulseAt(a.id,w.tick)?gain:0,10);
+ }
+ expect(a.rest-initial).toBeCloseTo(gain,10);
  const other=structuredClone(a);other.id=w.nextId++;other.x=18;delete other.animalRest;delete other.domestic!.bedId;delete other.mapBed;w.wildlife!.animals.push(other);
  expect(animalSpotAvailable(w,bed,other)).toBe(false);expect(validateWorld(w)).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
  const pos={x:a.x,z:a.z};releaseAnimalSpotBindings(w,bed.id);expect(a.domestic!.bedId).toBeUndefined();expect(a.animalRest).toBeUndefined();expect({x:a.x,z:a.z}).toEqual(pos);

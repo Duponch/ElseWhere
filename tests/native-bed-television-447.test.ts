@@ -13,22 +13,23 @@ import {continueSleeping300} from '../src/sim/sleeping.ts';
 import {thingHashOffset301} from '../src/sim/thing-interval-301.ts';
 import type {Pawn,Structure,World} from '../src/sim/types.ts';
 import {releaseWork} from '../src/sim/work-release.ts';
-import {initializeDeclaredFixtureTick297} from './scenarios/initial-core-clock-v492';
+import {initializeDeclaredFixtureTick297,setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492';
+import {coreNeedPulseAt} from './scenarios/needs-cadence.ts';
 import {controlledInjury,medicalCamp} from './scenarios/health.ts';
 import {asNumberOnly,asOldSchema} from './scenarios/old-schema.ts';
 import {fixturePower} from './scenarios/power.ts';
 
-function fixture(dueReview=true){
+function fixture(dueReview=true,coincideWithNeeds=false){
   const world=medicalCamp(2,32,0),pawn=world.pawns[0]!;
   const due=(tick:number)=>{
     const offset=((tick*10|0)+thingHashOffset301(pawn.id))|0;
     return (offset%211+211)%211<10;
   };
   let tick=3000;
-  while(due(tick)!==dueReview)tick++;
-  initializeDeclaredFixtureTick297(world,tick);
-  world.deterioration=createDeteriorationState(world.seed,tick);
-  expect(effectiveCore297(world)).toBe(tick*10);
+  while(due(tick)!==dueReview||coincideWithNeeds&&!coreNeedPulseAt(pawn.id,tick))tick++;
+  initializeDeclaredFixtureTick297(world,coincideWithNeeds?tick-1:tick);
+  world.deterioration=createDeteriorationState(world.seed,world.tick);
+  expect(effectiveCore297(world)).toBe(world.tick*10);
   world.structures=[];
   const bed:Structure={id:world.nextId++,kind:'hospital-bed',x:12,z:15,orientation:2,footprint:'standard',material:'steel',medical:true,quality:'normal'};
   const television:Structure={id:world.nextId++,kind:'tube-television',x:12,z:12,orientation:0,footprint:'standard',material:'steel',power:newPowerState('tube-television')};
@@ -90,10 +91,13 @@ it.each(['off-interval','asleep','work','enough-joy','no-power'] as const)('leav
 });
 
 it('gives a fully rested colonist seated in their own bed the same native job',()=>{
-  const {world,pawn,bed,television}=fixture();
+  const {world,pawn,bed,television}=fixture(true,true);
   delete bed.medical;pawn.bedId=bed.id;
   pawn.need={kind:'sleep',bedId:bed.id,target:{x:bed.x,z:bed.z},phase:'sleep'};
   pawn.state='sleeping';pawn.rest=99.99;
+  expect(continueSleeping300(world,pawn,driver(world,pawn))).toBe(true);
+  expect(pawn.rest).toBe(99.99);expect(pawn.recreation.task).toBeNull();
+  setDeclaredSubsystemTick297(world,world.tick+1);
   expect(continueSleeping300(world,pawn,driver(world,pawn))).toBe(true);
   expect(pawn.rest).toBe(100);expect(pawn.need).toBeNull();
   expect(pawn.recreation.task).toMatchObject({activity:'watch-television',buildingId:television.id,televisionBedId446:bed.id,phase:'active'});

@@ -10,6 +10,10 @@ import { COMPLEX_FURNITURE_RESEARCH_COST } from '../src/sim/research.ts';
 import { medicalCamp } from './scenarios/health.ts';
 import { fixtureBuilding } from './scenarios/deconstruction.ts';
 import { exhaustedCarrier } from './scenarios/interrupted-cargo.ts';
+import { coreNeedPulseAt,nextCoreNeedPulse } from './scenarios/needs-cadence.ts';
+import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492.ts';
+import { BED_REST_PER_TICK,humanRestGain398 } from '../src/sim/human-need-rates.ts';
+import { bedRestEffectiveness } from '../src/sim/furniture-stats.ts';
 import type { Cell,Pawn,Structure,World } from '../src/sim/types.ts';
 
 function camp(orientation:0|1|2|3=0,count=2){
@@ -33,6 +37,7 @@ function partner(w:World,a:Pawn,b:Pawn,kind:'lover'|'spouse'){
   w.relationships={links:[{kind,aId:Math.min(a.id,b.id),bId:Math.max(a.id,b.id),recordedAt:w.tick}]};
 }
 function posture(p:Pawn){return structuredClone({bedId:p.bedId,bedSlot:p.bedSlot,need:p.need,motion:p.motion,path:p.path,state:p.state,rest:p.rest});}
+const bedPulse=(pawn:Pawn,bed:Structure)=>BED_REST_PER_TICK*bedRestEffectiveness(bed)*humanRestGain398(pawn)*15;
 
 test.each([
   {orientation:0 as const,heads:[{x:10,z:10},{x:11,z:10}],centers:[{x:10,z:10.5},{x:11,z:10.5}]},
@@ -49,7 +54,12 @@ test.each([
   until(w,()=>[a,b].every(p=>p.need?.kind==='sleep'&&p.need.phase==='sleep'&&p.moveCooldown===0));
   expect(sleepTarget(a)).toEqual(heads[0]);expect(sleepTarget(b)).toEqual(heads[1]);
   expect({x:a.x,z:a.z}).toEqual(heads[0]);expect({x:b.x,z:b.z}).toEqual(heads[1]);
-  const rest=[a.rest,b.rest];stepWorld(w,4);expect(a.rest).toBeGreaterThan(rest[0]!);expect(b.rest).toBeGreaterThan(rest[1]!);
+  const initial=[a.rest,b.rest];
+  for(let n=0;n<15;n++){
+    const rest=[a.rest,b.rest];stepWorld(w,1);
+    for(const [i,p] of [a,b].entries())expect(p.rest-rest[i]!).toBeCloseTo(coreNeedPulseAt(p.id,w.tick)?bedPulse(p,bed):0,12);
+  }
+  expect(a.rest-initial[0]!).toBeCloseTo(bedPulse(a,bed),12);expect(b.rest-initial[1]!).toBeCloseTo(bedPulse(b,bed),12);
   expect([a.bedSlot,b.bedSlot]).toEqual([0,1]);expect(validateWorld(w)).toEqual([]);
 });
 
@@ -75,9 +85,10 @@ test('removing the first owner does not renumber the remaining durable place',()
   // The projection now contains only the remaining on-map person. The slot
   // helper must not infer a new place from that person's owner-array rank.
   w.pawns=w.pawns.filter(p=>p.id!==a.id);
+  setDeclaredSubsystemTick297(w,nextCoreNeedPulse(b.id,w.tick));
   processSleeping(w,b,context(w,b),false);
   expect(b.bedSlot).toBe(1);expect(sleepTarget(b)).toEqual(target);expect({x:b.x,z:b.z}).toEqual(target);
-  expect(b.rest).toBeGreaterThan(rest);expect(bedSlotClaimed(w,bed,0)).toBe(false);
+  expect(b.rest-rest).toBeCloseTo(bedPulse(b,bed),12);expect(bedSlotClaimed(w,bed,0)).toBe(false);
 });
 
 test.each(['lover','spouse'] as const)('only an actual %s may automatically join a partially owned bed',kind=>{
@@ -118,9 +129,14 @@ test('automatic candidate head1 survives when head0 alone is forbidden',()=>{
 
 test('sleep gains no rest until the captured edge to its own head has finished',()=>{
   const {w,bed,a}=camp(),target=bedSlotCell(bed,1)!;a.bedId=bed.id;a.bedSlot=1;Object.assign(a,target);
+  const interruptedPulse=nextCoreNeedPulse(a.id,w.tick),arrivalPulse=nextCoreNeedPulse(a.id,interruptedPulse);
+  setDeclaredSubsystemTick297(w,interruptedPulse);
   a.need={kind:'sleep',phase:'travel',bedId:bed.id,target};a.motion={from:{x:target.x-1,z:target.z},to:{...target},start:w.tick,end:w.tick+3};a.moveCooldown=3;
   const rest=a.rest;processSleeping(w,a,context(w,a),false);expect(a.rest).toBe(rest);expect(a.need.phase).toBe('travel');
-  w.tick+=3;a.moveCooldown=0;processSleeping(w,a,context(w,a),false);expect(a.need.phase).toBe('sleep');expect(a.rest).toBeGreaterThan(rest);
+  setDeclaredSubsystemTick297(w,interruptedPulse+3);a.moveCooldown=0;
+  processSleeping(w,a,context(w,a),false);expect(a.need.phase).toBe('sleep');expect(a.rest).toBe(rest);
+  setDeclaredSubsystemTick297(w,arrivalPulse);
+  processSleeping(w,a,context(w,a),false);expect(a.rest-rest).toBeCloseTo(bedPulse(a,bed),12);
 });
 
 test('collapse on owned head1 keeps that bed; the corresponding foot provides no bed bonus',()=>{
