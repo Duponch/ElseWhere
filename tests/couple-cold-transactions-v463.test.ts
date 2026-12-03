@@ -87,10 +87,12 @@ test('both real Reform departures retain the same people and finite goods, retir
 
 test('Reform then explicit abandonment of the remaining partner keeps its first finish and original physical owner',()=>{
  const f=fixture(),plan=ready(f,[f.a]);expect(plan.commit().ok).toBe(true);const clock=f.b.coupleClock285,memories=f.b.coupleMemories285,goods=f.map.piles.filter(p=>'pawnId'in p.owner&&p.owner.pawnId===f.b.id);
+ expect(f.b.need?.kind).toBe('sleep');
  // A remaining living colonist really keeps the Camp; only this subsequent
  // explicit abandon has MapRemoved authority. No impossible auto-retire is invented.
  const result=abandonRegisteredMap(f.root,1,true);expect(result.ok,result.reason).toBe(true);
  const row=f.root.worldPawns!.owners.find(r=>r.actor.id===f.b.id)!;expect(row.actor).toBe(f.b);expect(f.b.coupleClock285).toEqual(clock);expect(f.b.coupleMemories285).toEqual(memories);expect(f.b.coupleMemories285).toHaveLength(1);
+ expect(f.b.need).toBeNull();expect(f.b.needCooldown).toBe(20);
  for(const p of goods)expect(row.items.find(i=>i.id===p.id)).toBe(p);expect(f.root.worldPawns!.owners.some(r=>r.actor.id===f.a.id)).toBe(false);reload(f.root);
 },120_000);
 
