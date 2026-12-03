@@ -18,7 +18,7 @@ export function staticSceneSourceLayers435(source:THREE.Object3D):number{return 
  * mutable position/bounds determines slot identity or the spatial page. */
 export function setStaticSceneSource435(source:THREE.Mesh,key:string,quadrant:0|1|2|3,partitions:2|4=4):void{if(quadrant>=partitions)throw new RangeError('Static source bucket outside its producer partition.');sourceTags.set(source,{key,quadrant,partitions});}
 
-type Choice={source:THREE.Mesh;root:THREE.Object3D;material:THREE.NodeMaterial;key:string;sourceKey:string;signature:string;names:string[];attributes:THREE.BufferAttribute[];index:THREE.BufferAttribute;start:number;count:number;layers:number;quadrant:0|1|2|3|undefined;partitions:2|4|undefined};
+type Choice={source:THREE.Mesh;root:THREE.Object3D;material:THREE.NodeMaterial;materialVersion:number;key:string;sourceKey:string;signature:string;names:string[];attributes:THREE.BufferAttribute[];index:THREE.BufferAttribute;indexVersion:number;start:number;count:number;layers:number;quadrant:0|1|2|3|undefined;partitions:2|4|undefined;boundX:number;boundY:number;boundZ:number;boundRadius:number};
 type CopyRun={sourceStart:number;count:number;slotStart:number};
 type Mapping={remap:Int32Array;vertexCount:number;sourceRuns:CopyRun[];slotRuns:CopyRun[]};
 type Block=Mapping&{key:string;attributes:THREE.BufferAttribute[];names:string[];versions:number[];allocation:StaticArenaAllocation435};
@@ -54,8 +54,8 @@ export class StaticSceneCompiler435 {
   if(!identityChain(source))return this.reject('transformed-source-or-parent');
   for(let at:THREE.Object3D|null=source.parent;at;at=at.parent)if((at instanceof THREE.Group&&at.renderOrder!==0)||Reflect.get(at,'isClippingGroup'))return this.reject('group-order-or-clipping');
   if(source.onBeforeRender!==THREE.Object3D.prototype.onBeforeRender||source.onAfterRender!==THREE.Object3D.prototype.onAfterRender||source.onBeforeShadow!==THREE.Object3D.prototype.onBeforeShadow||source.onAfterShadow!==THREE.Object3D.prototype.onAfterShadow)return this.reject('custom-callback');
-  const position=geometry.getAttribute('position'),index=geometry.index;
-  if(!(position instanceof THREE.BufferAttribute)||!index||!geometry.boundingSphere||!source.layers.mask)return this.reject('missing-position-index-bounds-layer');
+  const position=geometry.getAttribute('position'),index=geometry.index,sphere=geometry.boundingSphere;
+  if(!(position instanceof THREE.BufferAttribute)||!index||!sphere||!source.layers.mask)return this.reject('missing-position-index-bounds-layer');
   const names=Object.keys(geometry.attributes).sort(),attributes:THREE.BufferAttribute[]=[];
   for(const name of names){const a=geometry.getAttribute(name);if(!(a instanceof THREE.BufferAttribute)||a instanceof THREE.InstancedBufferAttribute||!(a.array instanceof Float32Array)||a.count!==position.count||a.normalized||a.gpuType!==THREE.FloatType)return this.reject('unsupported-layout');attributes.push(a);}
   if(!(index.array instanceof Uint16Array)&&!(index.array instanceof Uint32Array))return this.reject('unsupported-index');
@@ -72,7 +72,8 @@ export class StaticSceneCompiler435 {
     ? `${layers & ~SHADOW_FAMILY_BITS}:${(familyBits & shadowMask)!==0}` : layers;
   const key=[this.id(root),material.uuid,source.castShadow,source.receiveShadow,source.renderOrder,source.frustumCulled,pageLayers,layout].join('|');
   const signature=[this.id(geometry),this.id(index),...attributes.map(a=>this.id(a)),position.count].join(':');
-  return{source,root,material,key,sourceKey:tag?`owned:${tag.key}`:`object:${this.id(source)}`,signature,names,attributes,index,start,count,layers,quadrant:tag?.quadrant,partitions:tag?.partitions};
+  return{source,root,material,materialVersion:material.version,key,sourceKey:tag?`owned:${tag.key}`:`object:${this.id(source)}`,signature,names,attributes,index,indexVersion:index.version,start,count,layers,quadrant:tag?.quadrant,partitions:tag?.partitions,
+   boundX:sphere.center.x,boundY:sphere.center.y,boundZ:sphere.center.z,boundRadius:sphere.radius};
  }
  private restoreSources():void{for(const[source,layers]of this.hidden){if(source.layers.mask===0)source.layers.mask=layers;hiddenSourceLayers.delete(source);}this.hidden.clear();}
  private release(page:Page):void{this.ownedProducer435?.forget(page.mesh);page.spatial?.dispose();page.mesh.removeFromParent();page.arena.dispose();}
@@ -161,6 +162,20 @@ export class StaticSceneCompiler435 {
   for(let a=0;a<block.attributes.length;a++){const source=block.attributes[a]!;if(source.version===block.versions[a])continue;
    const version=this.retainedVersion(source);if(source.updateRanges.length)for(const range of source.updateRanges)this.copyRange(page,block,a,range.start,range.count);else this.copyVertices(page,block,a,0,block.vertexCount);block.versions[a]=version;}
  }
+ private samePage(page:Page,choices:readonly Choice[]):boolean{
+  if(page.boundsDirty||page.choices.length!==choices.length||page.mesh.geometry!==page.arena.geometry)return false;
+  let layers=0;
+  for(let i=0;i<choices.length;i++){
+   const next=choices[i]!,old=page.choices[i]!,cached=page.sources.get(next.sourceKey);
+   if(old.source!==next.source||old.sourceKey!==next.sourceKey||old.key!==next.key||old.layers!==next.layers||old.material!==next.material||old.materialVersion!==next.materialVersion
+    ||!cached||cached.signature!==next.signature||old.indexVersion!==next.indexVersion||old.start!==next.start||old.count!==next.count
+    ||!Object.is(old.boundX,next.boundX)||!Object.is(old.boundY,next.boundY)||!Object.is(old.boundZ,next.boundZ)||!Object.is(old.boundRadius,next.boundRadius))return false;
+   const {attributes,versions}=cached.block;
+   for(let a=0;a<attributes.length;a++)if(attributes[a]!.version!==versions[a])return false;
+   layers|=next.layers;
+  }
+  return layers===page.mesh.layers.mask;
+ }
  private update(page:Page,choices:Choice[]):void{
   const grouped=this.groups(choices),oldGeometry=page.arena.geometry,growthBytes=page.arena.stats.growthCopiedBytes;page.choices=choices;
   page.mesh.layers.mask=choices.reduce((mask,choice)=>mask|choice.layers,0);
@@ -209,9 +224,17 @@ export class StaticSceneCompiler435 {
   for(const root of roots)root.traverse(object=>{if(!(object instanceof THREE.Mesh)||!visibleBelow(object,root))return;const choice=this.choice(object,root,knownMaterials,shadowMask);if(choice){const rows=grouped.get(choice.key)??[];rows.push(choice);grouped.set(choice.key,rows);}});
   const selected=this.selected(grouped),active=new Set<string>();this.stats.eligibleObjects=[...grouped.values()].reduce((n,c)=>n+c.length,0);this.stats.candidateFamilies=grouped.size;
   try{
-   for(const item of selected){active.add(item.key);const old=this.pages.get(item.key);if(old)this.update(old,item.choices);else this.pages.set(item.key,this.create(item.key,item.choices,item.quadrant));}
-   for(const[key,page]of this.pages)if(!active.has(key)){this.release(page);this.pages.delete(key);}
-   this.links.clear();for(const page of this.pages.values())for(const block of page.blocks.values())for(let a=0;a<block.attributes.length;a++){const attribute=block.attributes[a]!,links=this.links.get(attribute)??[];links.push({page,block,attribute:a});this.links.set(attribute,links);}
+   let changed=false;
+   for(const item of selected){
+    active.add(item.key);const old=this.pages.get(item.key);
+    if(old&&this.samePage(old,item.choices))continue;
+    if(old)this.update(old,item.choices);else this.pages.set(item.key,this.create(item.key,item.choices,item.quadrant));
+    changed=true;
+   }
+   for(const[key,page]of this.pages)if(!active.has(key)){this.release(page);this.pages.delete(key);changed=true;}
+   if(changed){
+    this.links.clear();for(const page of this.pages.values())for(const block of page.blocks.values())for(let a=0;a<block.attributes.length;a++){const attribute=block.attributes[a]!,links=this.links.get(attribute)??[];links.push({page,block,attribute:a});this.links.set(attribute,links);}
+   }
    this.blockedRoots.clear();for(const page of this.pages.values())for(const choice of page.choices){this.hidden.set(choice.source,choice.layers);hiddenSourceLayers.set(choice.source,choice.layers);choice.source.layers.mask=0;}
    this.stats.sourceObjects=this.hidden.size;this.stats.unmergedNativeObjects=this.stats.eligibleObjects-this.hidden.size;this.stats.pageObjects=this.pages.size;this.stats.sourceActiveTriangles=[...this.pages.values()].reduce((n,p)=>n+p.choices.reduce((m,c)=>m+c.count/3,0),0);this.stats.compiledActiveTriangles=[...this.pages.values()].reduce((n,p)=>n+p.indices/3,0);this.syncVisibility();
   }catch(error){this.clear();this.stats.fallbacks++;throw error;}

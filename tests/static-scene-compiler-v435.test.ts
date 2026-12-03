@@ -58,9 +58,13 @@ describe('private435 genuine static world geometry pages',()=>{
  });
  it('unchanged adoption and100camera/visibility changes keep Mesh/geometry/buffers and copy counters stable',()=>{
   const f=fixture();try{
-   f.owner.reconcile([f.root],[f.material]);const page=f.owner.meshes()[0]!,geometry=page.geometry,buffer=geometry.getAttribute('position'),before=f.owner.snapshot();
+   f.owner.reconcile([f.root],[f.material]);const page=f.owner.meshes()[0]!,geometry=page.geometry,buffer=geometry.getAttribute('position'),bounds=geometry.boundingSphere,before=f.owner.snapshot();
    for(let frame=0;frame<100;frame++){f.root.visible=!!(frame%2);f.owner.syncVisibility();}f.root.visible=true;f.owner.reconcile([f.root],[f.material]);
    expect(f.owner.meshes()[0]).toBe(page);expect(page.geometry).toBe(geometry);expect(page.geometry.getAttribute('position')).toBe(buffer);expect(f.owner.snapshot().rebuilds).toBe(before.rebuilds);expect(f.owner.snapshot().copiedBytes).toBe(before.copiedBytes);
+   expect(geometry.boundingSphere).toBe(bounds);
+   f.a.geometry.boundingSphere!.radius+=4;f.owner.reconcile([f.root],[f.material]);
+   expect(geometry.boundingSphere).not.toBe(bounds);
+   expect(geometry.boundingSphere!.radius).toBeGreaterThan(bounds!.radius);
   }finally{dispose(f);}
  });
  it('producer position/color range patches change exact corners without rebuilding; pending uploads coalesce',()=>{
