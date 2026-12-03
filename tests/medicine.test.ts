@@ -4,6 +4,7 @@ import { medicineCamp } from './scenarios/medicine';
 import { selfTendingCamp } from './scenarios/self-tending';
 import { urgentSelfCamp } from './scenarios/urgent-care';
 import { controlledInjury } from './scenarios/health';
+import { firstRareFoodTick } from './scenarios/food-rare-expiry';
 import { applyCommand,stepWorld } from '../src/sim/engine';
 import { serializeWorld,deserializeWorld,validateWorld } from '../src/sim/serialization';
 import { addMaterial,reservedSource } from '../src/sim/materials';
@@ -95,10 +96,17 @@ test('depleted doses trigger a physical refill; at most ten doctors claim one st
 });
 
 test('herbal age survives pickup and expires before treatment; policy cancellation retains cargo on saturated ground',()=>{
-  const w=medicineCamp(1,32,'herbal-medicine'),d=w.pawns[0]!,p=w.pawns[1]!;
+  const w=medicineCamp(1,32,'herbal-medicine'),d=w.pawns[0]!;
   until(w,()=>d.tend?.phase==='tend');const pile=w.piles.find(s=>s.owner.type==='pawn')!;
   expect(pile.rot).toBeDefined();expect(ticksUntilRot(pile,w.tick)).toBeLessThan(150*6000);pile.rot={progress:150*6000-1,atTick:w.tick};
-  const held=pile.quantity;stepWorld(w);valid(w);expect(units(w)).toBe(4-held);expect(w.spoiled['herbal-medicine']).toBe(held);expect(d.skills.medicine.xp).toBe(0);expect(d.tend).toBeUndefined();replay(w);
+  const held=pile.quantity,due=firstRareFoodTick(pile.id,w.tick+1);
+  while(w.tick<due-1){
+    stepWorld(w);valid(w);
+    expect(d.tend?.medicine?.carryPileId).toBe(pile.id);
+    expect(pile.owner).toEqual({type:'pawn',pawnId:d.id});
+    expect(units(w)).toBe(4);expect(d.skills.medicine.xp).toBe(0);
+  }
+  stepWorld(w);valid(w);expect(units(w)).toBe(4-held);expect(w.spoiled['herbal-medicine']).toBe(held);expect(d.skills.medicine.xp).toBe(0);expect(d.tend).toBeUndefined();replay(w);
   const a=medicineCamp(),doctor=a.pawns[0]!,patient=a.pawns[1]!;until(a,()=>doctor.tend?.phase==='tend');
   for(let z=0;z<a.height;z++)for(let x=0;x<a.width;x++)if(!a.piles.some(p=>p.owner.type==='ground'&&p.owner.x===x&&p.owner.z===z)&&!a.structures.some(s=>s.x===x&&s.z===z))try{addMaterial(a,'wood',75,{type:'ground',x,z},'wood');}catch{}
   // Solid furniture footprint may leave an unfillable cell, while all legal drop cells are full.
