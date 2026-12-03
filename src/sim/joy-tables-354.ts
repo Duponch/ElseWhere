@@ -10,6 +10,10 @@ export const JOY_TABLE_KINDS_354=['hoopstone-ring','billiards-table','game-of-ur
 export type JoyTableKind354=typeof JOY_TABLE_KINDS_354[number];
 export const isJoyTableKind354=(value:unknown):value is JoyTableKind354=>typeof value==='string'&&(JOY_TABLE_KINDS_354 as readonly string[]).includes(value);
 
+/** Metallic Stuff for the five remaining native recreation furniture defs. */
+export const LEISURE_METALS_SCHEMA=479;
+export const isMetalLeisureKind=(kind:unknown):boolean=>kind==='horseshoes'||isJoyTableKind354(kind);
+
 /** JoyGiverDef order in Core: Play_Hoopstone, Play_Billiards, Play_GameOfUr,
  * then Play_Chess, then Play_Poker. */
 export const JOY_TABLE_ACTIVITIES_354=['hoopstone','billiards','game-of-ur','poker'] as const;

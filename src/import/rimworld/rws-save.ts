@@ -75,7 +75,8 @@ function bitGrid(node:XmlNode|undefined,label:string,cells:number):Uint8Array|nu
 
 export function readThing(node:XmlNode,cls=node.attrs?.Class??''):RwsThing {
  const def=text(node,'def')??'',stackText=num(node,'stackCount');
- const health=num(node,'health'),stuff=text(node,'stuff'),quality=text(node,'quality'),faction=text(node,'faction');
+ const health=num(node,'health'),quality=text(node,'quality'),faction=text(node,'faction');
+ const stuff=(cls==='Blueprint_Build'?text(node,'stuffToUse'):undefined)??text(node,'stuff');
  return {node,cls,def,id:text(node,'id')??'',pos:parseCell(text(node,'pos')),rot:num(node,'rot')??0,
   ...stuff?{stuff}:{},...health!==undefined?{hp:health}:{},...quality?{quality}:{},stack:stackText??1,...faction?{faction}:{},forbidden:text(node,'forbidden')==='True'};
 }

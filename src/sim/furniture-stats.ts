@@ -5,6 +5,7 @@ import { isBedKind } from './bed-kinds.ts';
 import { WEAPON_QUALITIES,type WeaponQuality } from './equipment-rules.ts';
 import {isBookcaseKind383} from './bookcase-383.ts';
 import {barricadeStuff382} from './barricade-382.ts';
+import {isMetalLeisureKind} from './joy-tables-354.ts';
 
 /** Core 1.6.4871 names adapted to the stable ids proposed for V90. */
 export const HABITAT_FURNITURE_KINDS=['animal-sleeping-box','animal-bed','shelf','small-shelf','bookcase','small-bookcase','double-bed','bedroll','bed','hospital-bed','table','stool','dining-chair','armchair','end-table','dresser','table-square','table-long','flower-pot','chess-table','table-large','double-bedroll','couch'] as const;
@@ -170,6 +171,8 @@ export const isFurnitureMetal474=(value:unknown):value is typeof FURNITURE_METAL
  * keeps its Fabric/Leathery recipe and already delivered families keep theirs. */
 export const expandedFurnitureMetal474=(kind:unknown,materialName:unknown):boolean=>
   isFurnitureMetal474(materialName)&&isHabitatFurnitureKind(kind)&&kind!=='animal-sleeping-box'&&kind!=='bookcase'&&kind!=='small-bookcase'&&materialAllowed(kind,materialName);
+export const expandedLeisureFurnitureMetal=(kind:unknown,materialName:unknown):materialName is typeof FURNITURE_METALS_474[number]=>
+  isFurnitureMetal474(materialName)&&isMetalLeisureKind(kind);
 export function materialAllowed(kind:HabitatFurnitureKind,value:unknown):value is FurnitureMaterial {
   if(!isFurnitureMaterial(value))return false;
   return FURNITURE_DEFINITIONS[kind].categories.includes(FURNITURE_MATERIALS[value].category);

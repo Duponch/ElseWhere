@@ -1,4 +1,4 @@
-import {expandedFurnitureMetal474} from '../../src/sim/furniture-stats.ts';
+import {expandedFurnitureMetal474,expandedLeisureFurnitureMetal} from '../../src/sim/furniture-stats.ts';
 import {isUtilityApparel416,isPackWorkpiece416,isPackRecipe416} from '../../src/sim/utility-apparel-content-416.ts';
 import {EXOTIC_STOCK_CARGO_SCHEMA_450,isPsychicLanceStock450} from '../../src/sim/exotic-stock-cargo-450.ts';
 import {isFarmAnimalItem454} from '../../src/sim/farm-animals-454.ts';
@@ -729,6 +729,23 @@ export function withoutFurnitureMetals474(json:string):string {
     const record=value as Record<string,unknown>;
     if(expandedFurnitureMetal474(record.kind,record.material)){
       if(record.damage!==undefined||record.frameDamage!==undefined)throw Error('Historical metal furniture requires an undamaged prepared fixture');
+      record.material='steel';
+    }
+    for(const entry of Object.values(record))visit(entry);
+  };
+  visit(raw);return JSON.stringify(raw);
+}
+
+/** Return an undamaged and undelivered leisure fixture to its historical Stuff. */
+export function withoutLeisureFurnitureMetals(json:string):string {
+  const raw=JSON.parse(json) as unknown;
+  const visit=(value:unknown):void=>{
+    if(!value||typeof value!=='object')return;
+    if(Array.isArray(value)){for(const entry of value)visit(entry);return;}
+    const record=value as Record<string,unknown>;
+    if(expandedLeisureFurnitureMetal(record.kind,record.material)){
+      if(record.damage!==undefined||record.frameDamage!==undefined||record.construction==='frame')
+        throw Error('Historical leisure metal requires a prepared undamaged fixture');
       record.material='steel';
     }
     for(const entry of Object.values(record))visit(entry);
