@@ -16,6 +16,7 @@ import {startingPawn} from './starting-pawns.ts';
 import {bornWimpRecord362} from './wimp-record-362.ts';
 import {combineWorldSeed,type WorldGenerationRandom} from './world-generation-random.ts';
 import type {ClassicScenarioSelection436} from './classic-start-436.ts';
+import {drawStartingShuffledName,startingNameLabel,type StartingNameContext,type StartingNameTriple} from './starting-name-bank.ts';
 import {SCHEMA_VERSION,type Pawn} from './types.ts';
 
 /** New starts have an ACTUAL private roster counter, not a reconstruction of
@@ -25,10 +26,10 @@ import {SCHEMA_VERSION,type Pawn} from './types.ts';
  * Core order delivered here: component needs, gender, age, initial needs,
  * private identity-seeded head, shuffled childhood/adulthood, name, traits,
  * body, melanin/hair colours, skills, initial addictions, scenario modifiers. The head's nested stream does not advance
- * this birth stream. Names, other portrait fields, age ailments and relations
- * remain the delivered adapted model; solid biographies, complete initial health and Core gear are not
- * claimed. In particular these omissions preclude a global Core RNG parity. */
-export function drawStartingCandidate447(random:WorldGenerationRandom,identity:number,scenario:ClassicScenarioSelection436,names:readonly string[],version:number=SCHEMA_VERSION):Pawn {
+ * this birth stream. The optional installed names follow the shuffled name
+ * branch. Solid names, solid biographies, the world-wide used-name registry,
+ * other portrait fields, age ailments, relations, complete initial health and Core gear remain adapted. In particular these omissions preclude a global Core RNG parity. */
+export function drawStartingCandidate447(random:WorldGenerationRandom,identity:number,scenario:ClassicScenarioSelection436,names:readonly string[],version:number=SCHEMA_VERSION,nameContext?:StartingNameContext,onName?:(name:StartingNameTriple)=>void):Pawn {
  const boundary=random.state;
  // The Need constructor and AddNeed each initialize the same need before
  // moving to the next definition. Player starters have both Rest and Joy.
@@ -42,8 +43,11 @@ export function drawStartingCandidate447(random:WorldGenerationRandom,identity:n
  // state is independent of every draw before or after this exact call site.
  const headType=selectStartingHead447(identity,birth.sex);
  const background=drawStartingShuffledBackground447(random,birth.age.biologicalTicks,FACTION_BACKSTORY_FILTERS_370[scenario==='lost-tribe'?'PlayerTribe':'PlayerColony']!);
- // Local translated name pool, chosen at the name stage. No Core name data.
- const name=names[random.integer(0,names.length)]!;
+ // An installed bank enters the shuffled Core branch at its actual name
+ // stage. The optional biography and solid-name branches remain adapted.
+ const triple=nameContext?drawStartingShuffledName(random,birth.sex,nameContext):undefined;
+ if(triple)onName?.(triple);
+ const name=triple?startingNameLabel(triple):names[random.integer(0,names.length)]!;
  const birthSeed=combineWorldSeed(boundary.seed,boundary.counter)>>>0;
  const pawn=startingPawn(identity,name,0,0,0,joy,birthSeed);
  pawn.age=birth.age;pawn.background=background;

@@ -39,7 +39,7 @@ export function constructDeliveredStartingOriginalRoster256(request:StartingOrig
  if(version>=447&&request.roster.some(d=>d.birthCounter447!==undefined)){
   const intervals=request.roster.map(descriptor=>{
    const counter=descriptor.birthCounter447!,random=WorldGenerationRandom.fromState({seed:request.seed,counter});
-   drawStartingCandidate447(random,descriptor.serial,classic??'crashlanded',STARTING_CANDIDATE_NAMES,version);
+   drawStartingCandidate447(random,descriptor.serial,classic??'crashlanded',STARTING_CANDIDATE_NAMES,version,descriptor.nameContext);
    return {start:counter,end:random.state.counter};
   }).sort((a,b)=>a.start-b.start);
   if(intervals.some((interval,index)=>interval.end<=interval.start||index>0&&interval.start<intervals[index-1]!.end))throw Error('Starting candidate random boundaries overlap');

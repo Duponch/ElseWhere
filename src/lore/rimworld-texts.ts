@@ -15,6 +15,7 @@ import {legacyLanguageName} from '../import/rimworld/game-files.ts';
 import {DEFAULT_LANGUAGE_FOLDER} from '../import/rimworld/game-grammar.ts';
 import {NOT_A_GAME_FOLDER,readGameLoreFromHandle,type GameLoreBrowserResult} from './game-lore-browser.ts';
 import {gameLoreTexts,gameLoreTextsOf,setGameLoreTexts} from './lore-text.ts';
+import {freezeStartingNameBank,type StartingNameBank} from '../sim/starting-name-bank.ts';
 import {registerInstalledLoreSource} from './lore-installed.ts';
 
 type Permission='granted'|'denied'|'prompt';
@@ -58,6 +59,8 @@ export interface RimWorldTextsState {
 }
 export interface RimWorldTextsController {
  state():RimWorldTextsState;
+ /** Frozen optional catalogue for the next new-game chooser. */
+ startingNames?():StartingNameBank|undefined;
  subscribe(listener:()=>void):()=>void;
  /** At start: the kept folder is read when the browser still allows it. */
  restore():Promise<void>;
@@ -87,7 +90,7 @@ export function createRimWorldTexts(deps:RimWorldTextsDependencies):RimWorldText
  const listeners=new Set<()=>void>();
  let state:RimWorldTextsState={status:deps.picker?'none':'unsupported',folder:undefined,languages:[],language:undefined,version:undefined,loaded:0,missing:0,
   message:deps.picker?'Aucun dossier choisi : les textes d’Elsewhere sont affichés.':UNSUPPORTED_MESSAGE,durationMs:undefined};
- let handle:RimWorldFolderHandle|undefined,generation=0;
+ let handle:RimWorldFolderHandle|undefined,generation=0,startingNames:StartingNameBank|undefined;
  const set=(patch:Partial<RimWorldTextsState>)=>{state={...state,...patch};for(const listener of [...listeners])listener();};
  const savedLanguage=()=>{try{return deps.preferences?.get(RIMWORLD_TEXTS_LANGUAGE_KEY)??null;}catch{return null;}};
 
@@ -95,11 +98,11 @@ export function createRimWorldTexts(deps:RimWorldTextsDependencies):RimWorldText
   const mine=++generation;
   const location=await locateGameContent(picked);
   if(mine!==generation)return;
-  if(!location){setGameLoreTexts(undefined);set({status:'error',languages:[],language:undefined,loaded:0,missing:0,message:NOT_A_GAME_FOLDER});return;}
+  if(!location){setGameLoreTexts(undefined);startingNames=undefined;set({status:'error',languages:[],language:undefined,loaded:0,missing:0,message:NOT_A_GAME_FOLDER});return;}
   const languages=await gameLanguageNamesFromHandle(location.core);
   if(mine!==generation)return;
   const language=defaultGameLanguage(languages,savedLanguage());
-  if(!language){setGameLoreTexts(undefined);set({status:'error',languages,language:undefined,message:'Aucune langue trouvée dans le dossier du jeu (Data/Core/Languages).'});return;}
+  if(!language){setGameLoreTexts(undefined);startingNames=undefined;set({status:'error',languages,language:undefined,message:'Aucune langue trouvée dans le dossier du jeu (Data/Core/Languages).'});return;}
   await load(picked,language,languages,mine);
  }
  async function load(picked:RimWorldFolderHandle,language:string,languages:readonly string[],mine=++generation):Promise<void> {
@@ -109,12 +112,14 @@ export function createRimWorldTexts(deps:RimWorldTextsDependencies):RimWorldText
    const result=await read(picked,language);
    if(mine!==generation)return;
    const label=`RimWorld${result.version?` ${result.version}`:''} · ${result.language.folderName}`;
+   const names=result.startingNames?freezeStartingNameBank(result.startingNames):undefined;
    setGameLoreTexts(gameLoreTextsOf(label,result.language.folderName,result.language.worker,result.entries,result.keyed));
+   startingNames=names;
    set({status:'loaded',version:result.version,loaded:result.entries.length,missing:result.missing.length,durationMs:Math.round(now()-started),
-    message:`${result.entries.length} textes du jeu affichés à la place de ceux d’Elsewhere (${result.language.folderName}).`});
+    message:`${result.entries.length} textes du jeu affichés à la place de ceux d’Elsewhere (${result.language.folderName}).${names?" Les prochains candidats utiliseront aussi les listes de noms lues dans ce dossier.":""}`});
   }catch(error){
    if(mine!==generation)return;
-   setGameLoreTexts(undefined);
+   setGameLoreTexts(undefined);startingNames=undefined;
    set({status:'error',loaded:0,missing:0,message:`Lecture impossible : ${error instanceof Error?error.message:String(error)} Les textes d’Elsewhere restent affichés.`});
   }
  }
@@ -124,6 +129,7 @@ export function createRimWorldTexts(deps:RimWorldTextsDependencies):RimWorldText
 
  const controller:RimWorldTextsController={
   state:()=>state,
+  startingNames:()=>startingNames,
   subscribe(listener){listeners.add(listener);return ()=>{listeners.delete(listener);};},
   async restore(){
    if(!deps.picker)return;
@@ -166,7 +172,7 @@ export function createRimWorldTexts(deps:RimWorldTextsDependencies):RimWorldText
   async forget(){
    generation++;handle=undefined;
    try{await deps.store.clear();}catch{/* Nothing kept to clear. */}
-   setGameLoreTexts(undefined);
+   setGameLoreTexts(undefined);startingNames=undefined;
    set({status:deps.picker?'none':'unsupported',folder:undefined,languages:[],language:undefined,version:undefined,loaded:0,missing:0,durationMs:undefined,
     message:deps.picker?'Dossier oublié : les textes d’Elsewhere sont affichés.':UNSUPPORTED_MESSAGE});
   },
