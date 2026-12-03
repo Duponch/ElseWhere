@@ -73,13 +73,24 @@ export class FilthPresentationPieces {
   const before=this.world;this.world=undefined;
   const changes=!reset&&before&&before!==world&&before.seed===world.seed&&before.width===world.width&&before.height===world.height
    ?readSnapshotTileChanges(before,world):undefined;
-  if(changes?.length===0){
+  // The resident tile journal also contains paint, snow and mine damage.
+  // Filth uses the supporting geometry, so only a change of height matters.
+  let heights:ReadonlySet<number>|undefined;
+  if(changes){
+   const changed=new Set<number>();
+   for(const i of changes){
+    const x=i%world.width,z=Math.floor(i/world.width);
+    if(surfaceHeightAtCell(before!,x,z)!==surfaceHeightAtCell(world,x,z))changed.add(i);
+   }
+   heights=changed;
+  }
+  if(heights?.size===0){
    const visual=readResidentFilthFrame(world)?.visualToken;
    if(visual&&visual===readResidentFilthFrame(before!)?.visualToken){
     this.world=world;return {blocks:this.blocks,count:this.count,changed:false};
    }
   }
-  const result=this.readSurface(world.filth?.items??[],reset,world,changes?new Set(changes):undefined);
+  const result=this.readSurface(world.filth?.items??[],reset,world,heights);
   this.world=world;return result;
  }
  private readSurface(items:readonly FilthRecord[],reset:boolean,surface?:FilthSurface,changedTiles?:ReadonlySet<number>):FilthPresentationFrame {

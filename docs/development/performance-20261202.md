@@ -18,6 +18,12 @@ Le relevé ci-dessous remplace les chiffres à ×6 de la section perf16. Le lanc
 
 Yes perd entre 0,54 et 2,05 macro-tics/s par paire. L’adoption d’un ancrage y augmente de 7,53 à 11,24 ms. Les Forges gagnent 1,86 macro-tic/s dans une paire et en perdent 0,77 et 2,36 dans les deux autres. Les ancrages y diminuent de 58 à 67 %. Les 18 comparaisons de pixels à état et angle égaux concordent. Aucune perte de périphérique WebGPU n’est apparue dans les journaux.
 
+### Support des taches au sol
+
+Le lecteur de saleté compare la hauteur des seules cases écrites dans le journal des cases. Une écriture laissant le support à la même hauteur ne déclenche plus de lecture des taches si la révision visuelle de la saleté est aussi identique. Un changement de plancher sous une tache reste visible dès la révision confirmée. Les lectures publiques continuent de prendre en charge les cartes mutables.
+
+Aux Forges à ×6, la sonde attribue 17,0 ms à l’admission des ressources d’une phase, puis 7,7 ms à leur application graphique, 4,0 ms à la saleté, 3,7 ms aux piles et 3,4 ms au compilateur statique. Dans les deux paires de 12 s qui contiennent des phases dans les deux bras, la saleté prend **7,74 / 5,97 → 6,41 / 3,86 ms** par phase. L’application entière prend **51,54 / 43,40 → 52,74 / 32,74 ms**. Le contrôle de la deuxième paire a traité 56 ancrages en 12 s et aucune phase conservant l’ancrage. La dispersion de l’application entière ne permet pas de déduire un gain global. Les 37 tests du groupe saleté, surface et herbe passent, dont la comparaison des pièces avec la voie littérale après pose d’un plancher. Données `application-forges-*.json`.
+
 ## Schéma 446 · `codex-perf16` · 3 décembre
 
 Départ `08c74431`. Yes est réimporté à zéro tic et sans planète. Les Forges gardent le témoin public de 80 colons. Les données de la session sont sous `tmp/perf-20261202/perf16/`.

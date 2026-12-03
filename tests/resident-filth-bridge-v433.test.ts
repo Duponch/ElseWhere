@@ -9,6 +9,7 @@ import {ResidentVegetationAssembler} from '../src/bridge/resident-vegetation-ass
 import {residentPublication,readResidentWorkerMessage,type ResidentAuxiliaryEnvelope} from '../src/bridge/resident-protocol';
 import {readResidentFilthFrame} from '../src/bridge/resident-filth-section';
 import {readPreparedCropFrame,readPreparedNaturalFrame} from '../src/bridge/prepared-natural-frame';
+import {FilthPresentationPieces} from '../src/render/filth-presentation-pieces';
 
 test('the closed envelope rejects an accessor version without evaluating it',()=>{
  let reads=0;const envelope={type:'resident-publication',get version(){reads++;return 3;},publication:{},natural:{},auxiliary:{}};
@@ -65,6 +66,17 @@ test('absent filth, same empty items, reactivation and checkpoints have exact pr
  h.world.filth.rng=2;const head=h.send();expect(head.world.filth!.items).toBe(empty.world.filth!.items);
  expect(addFilth(h.world,{x:2,z:3},'blood')).toBe(true);const live=h.send();expect(live.world.filth!.items).toHaveLength(1);expect(empty.world.filth!.items).toHaveLength(0);
  const fresh=h.send(true);expect(fresh.world.filth!.items).not.toBe(live.world.filth!.items);expect(readResidentFilthFrame(fresh.world)!.itemsToken).not.toBe(readResidentFilthFrame(live.world)!.itemsToken);
+});
+
+test('confirmed stains retain their support through a same-height tile edit and follow a raised floor',()=>{
+ const h=harness(),pieces=new FilthPresentationPieces(),tile=2+3*h.world.width;
+ const a=pieces.readWorld(h.send().world);
+ h.world.tiles[tile]={terrain:'sand'};
+ const b=pieces.readWorld(h.send().world);
+ expect(b.changed).toBe(false);expect(b.blocks).toBe(a.blocks);
+ h.world.tiles[tile]={terrain:'sand',floor:'steel-tile'};
+ const world=h.send().world,c=pieces.readWorld(world),literal=new FilthPresentationPieces().read(world.filth!.items,true,world);
+ expect(c.changed).toBe(true);expect(c).toStrictEqual(literal);
 });
 
 test.each(['refuse','throw','substitute'] as const)('auxiliary/base/natural/filth admission remains atomic on late extra %s',mode=>{
