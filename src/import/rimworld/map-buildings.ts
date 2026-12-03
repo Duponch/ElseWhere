@@ -12,6 +12,7 @@ const a=(kind:StructureKind,why:string,w=1,d=1)=>adapt<BuildingSpec>({kind,size:
 const x=(why:string)=>drop<BuildingSpec>(why);
 
 export const BUILDING_MAP:Readonly<Record<string,DefMapping<BuildingSpec>>>={
+ DefoliatorShipPart:b('defoliator-ship-part',6,3),PsychicDronerShipPart:b('psychic-droner-ship-part',6,3),
  CraterSmall:b('crater-small',2,2),CraterMedium:b('crater-medium',3,3),CraterLarge:b('crater-large',5,5),
  Wall:b('wall'),Door:b('door'),Autodoor:b('autodoor'),Fence:b('fence'),FenceGate:b('fence-gate'),PenMarker:b('pen-marker'),Sandbags:b('sandbags'),
  Barricade:b('barricade'),AnimalFlap:b('animal-flap'),

@@ -111,6 +111,7 @@ import * as THREE from 'three/webgpu';
 import {sceneProgramKeys,hasNewProgramKey} from './scene-program-keys';
 import { FurniturePresentation } from './FurnitureLayer';
 import {infestationMarkerParts461,sameInfestationMarkers461} from './infestation-parts-461';
+import {incomingShipParts462,sameIncomingShipParts462} from './crashed-ship-parts-462';
 import { PawnLayer } from './PawnLayer';
 import { FrameMetrics } from './FrameMetrics';
 import { BoxBatches } from './BoxBatches';
@@ -1266,6 +1267,10 @@ export class SceneRenderCore {
     const previousTunnels=previousWorld?.infestation461?.tunnels,tunnels=world.infestation461?.tunnels;
     if((previousTunnels?.length||tunnels?.length)&&(newMap||resetPresentation||!sameInfestationMarkers461(previousTunnels,tunnels))){
       this.boxes.set(this.structureGroup,'infestation-tunnels',infestationMarkerParts461(tunnels));
+    }
+    const oldArrivals=previousWorld?.crashedShipIncoming462,arrivals=world.crashedShipIncoming462;
+    if((oldArrivals?.length||arrivals?.length)&&(newMap||resetPresentation||!sameIncomingShipParts462(oldArrivals,arrivals))){
+      this.boxes.set(this.structureGroup,'crashed-ship-arrivals',incomingShipParts462(arrivals));
     }
     if(application)this.hygiene.updateWorld(world,this.boxes,newMap);
     else this.hygiene.update(world,this.boxes,newMap);

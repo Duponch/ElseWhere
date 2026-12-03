@@ -13,6 +13,7 @@ export const buildingLabels: Readonly<Record<StructureKind, string>> = {
   'ship-computer':'Ordinateur de vaisseau','ship-sensors':'Ensemble de capteurs',
   'ship-beam':'Poutre structurelle de vaisseau','ship-engine':'Moteur Johnson–Tanaka',
   'ship-chunk':'Débris de vaisseau',
+  'defoliator-ship-part':'Fragment défoliateur','psychic-droner-ship-part':'Fragment à émission psychique',
   'cryptosleep-casket':'Caisson de cryptosommeil',
   'ancient-cryptosleep-casket':'Capsule ancienne de cryptosommeil',
   column:'Colonne',urn:'Urne','stele-large':'Grande stèle','stele-grand':'Stèle monumentale',sarcophagus:'Sarcophage',

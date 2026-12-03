@@ -1,3 +1,4 @@
+import {hasCrashedShipDrone462,crashedShipDroneLevel462} from './crashed-ship-effects-462.ts';
 import {psychicSensitivityWithFoil408} from './psychic-foil-408.ts';
 import {wornPiles} from './pile-index.ts';
 import {isColonist} from './affiliation.ts';
@@ -35,12 +36,15 @@ export const PSYCHIC_STAGES_350:Readonly<Record<PsychicLevel350,{readonly label:
  * it (appearanceOf, deterministic from seed, id and name). Before 356 such a
  * pawn counted as genderless, so a drone drawn on one hit every such pawn. */
 export const pawnGender350=(p:Pawn,w?:Pick<World,'schemaVersion'|'seed'>):'male'|'female'|'none'=>p.appearance?.sex??(w&&Number(w.schemaVersion)>=356?appearanceOf(p,w.seed).sex:'none');
+const PSYCHIC_RANK_462:Readonly<Record<PsychicLevel350,number>>={soothe:1,low:2,moderate:3,high:4,extreme:5};
 export function psychicDroneThought350(w:World,p:Pawn,worn?:readonly MaterialPile[]):MoodThought|undefined {
  const c=w.miscIncidents?.psychic350,now=w.tick*10;
- if(!isMoodPool350(w.schemaVersion)||!c||now<c.startCore||now>=c.endCore||!w.pawns.includes(p)||p.cryptosleepHeldAt271!==undefined||p.shipCryptosleepHeldAt277!==undefined||pawnGender350(p,w)!==c.gender)return;
- const stage=PSYCHIC_STAGES_350[c.level],sensitivity=psychicSensitivityWithFoil408(p,w.schemaVersion,w.schemaVersion>=408?worn??wornPiles(w,p.id):[]);
+ if(!isMoodPool350(w.schemaVersion)||(!c||now<c.startCore||now>=c.endCore)&&!hasCrashedShipDrone462(w)||!w.pawns.includes(p)||p.cryptosleepHeldAt271!==undefined||p.shipCryptosleepHeldAt277!==undefined)return;
+ const gender=pawnGender350(p,w),source=c&&now>=c.startCore&&now<c.endCore&&gender===c.gender?c:undefined,ship=crashedShipDroneLevel462(w,gender);
+ const level=ship&&(!source||PSYCHIC_RANK_462[ship]>PSYCHIC_RANK_462[source.level])?ship:source?.level;if(!level)return;
+ const stage=PSYCHIC_STAGES_350[level],sensitivity=psychicSensitivityWithFoil408(p,w.schemaVersion,w.schemaVersion>=408?worn??wornPiles(w,p.id):[]);
  // Schema 361: effectMultiplyingStat PsychicSensitivity (traits), exactly 1 without.
- return {id:`psychic-${c.level}`,label:stage.label,offset:sensitivity===1?stage.offset:stage.offset*sensitivity,kind:'situation',description:c.level==='soothe'
+ return {id:`psychic-${level}`,label:stage.label,offset:sensitivity===1?stage.offset:stage.offset*sensitivity,kind:'situation',description:level==='soothe'
   ?'Une émission psychique lointaine apaise les esprits de ce genre sur cette carte, tant qu’elle dure.'
   :'Une émission psychique lointaine pousse les esprits de ce genre vers la folie sur cette carte, tant qu’elle dure.'};
 }

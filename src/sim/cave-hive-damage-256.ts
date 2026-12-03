@@ -47,7 +47,7 @@ export function damageCaveHiveProp256(w:World,s:Structure,amount:number,cause:St
  for(const p of view.piles){const cell=drops.get(p.id);if(cell)assignPileOwner(p,{type:'ground',...cell});}for(const p of view.packed){const cell=drops.get(p.building.id);if(cell)assignPileOwner(p,{type:'ground',...cell});}
  const fire=cause==='fire'?w.fires??ensureFireState({...w}):undefined,owner=pack?.owner,carrierId=owner?.type==='pawn'||owner?.type==='inventory'?owner.pawnId:undefined,origin=owner?.type==='ground'?owner:carrierId!==undefined?w.pawns.find(p=>p.id===carrierId)??s:s;
  const leaving=planCaveHiveKill256(view,s,origin,fire?.rng??rng,spawned);if(!leaving)return false;
- const destroyed=planNaturalHiveLoss256(w.destroyed,s.kind as 'insect-hive'|'glow-pod');if(!destroyed||fire&&!Number.isSafeInteger(fire.ledger.structures+1))return false;
+ const destroyed=planNaturalHiveLoss256(w.destroyed,s.kind as 'insect-hive'|'glow-pod',w.schemaVersion);if(!destroyed||fire&&!Number.isSafeInteger(fire.ledger.structures+1))return false;
  const structures=w.structures,piles=w.piles,packed=w.packed,actualJobs=w.jobs,nextId=w.nextId,before=stamp(s),clock=w.tick,priorRng=w.rng;
  // Synchronous end-to-end preflight; a refused release never adopts the plan.
  if(w.structures!==structures||w.piles!==piles||w.packed!==packed||w.jobs!==actualJobs||w.nextId!==nextId||w.tick!==clock||w.rng!==priorRng||stamp(s)!==before)return false;

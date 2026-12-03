@@ -1,6 +1,7 @@
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {prisonBreakActive} from './prison-break-state.ts';
 import {isColonist,activeThreat} from './affiliation.ts';
+import {isCrashedShipKind462} from './crashed-ship-state-462.ts';
 import type {World,Structure,Pawn} from './types.ts';
 /** Only the actual original catalogue built by the two263 generators. This
  * does not add an owner subsystem or broaden historical structure formats. */
@@ -11,7 +12,7 @@ export function validTargetBuildingFactionShape263(v:unknown,version:number):boo
  const d=Object.getOwnPropertyDescriptor(v,'factionId');return !!d&&Object.hasOwn(d,'value')&&d.enumerable===true&&(d.value===null||typeof d.value==='number'&&Number.isSafeInteger(d.value)&&d.value>0);
 }
 export function targetBuilding263(w:Pick<World,'schemaVersion'>,s:Structure):boolean {return isSchema263OrLater(Number(w.schemaVersion))&&kind(s.kind)&&Object.hasOwn(s,'factionId');}
-export function targetBuildingPlayerUse263(w:Partial<Pick<World,'schemaVersion'|'worldFactions'>>,s:Structure):boolean {return !(kind(s.kind)&&Object.hasOwn(s,'factionId')&&(w.schemaVersion===undefined||isSchema263OrLater(Number(w.schemaVersion))))||!!w.worldFactions&&s.factionId===w.worldFactions.playerFactionId;}
+export function targetBuildingPlayerUse263(w:Partial<Pick<World,'schemaVersion'|'worldFactions'>>,s:Structure):boolean {return !isCrashedShipKind462(s.kind)&&(!(kind(s.kind)&&Object.hasOwn(s,'factionId')&&(w.schemaVersion===undefined||isSchema263OrLater(Number(w.schemaVersion))))||!!w.worldFactions&&s.factionId===w.worldFactions.playerFactionId);}
 /** Core Building.ClaimableBy delegates to Thing's actual faction's potential
  * tool-user threats; its check is not a fabricated win bit or a map-wide
  * guarantee. Current humans are the declared existing tool-user catalogue. */

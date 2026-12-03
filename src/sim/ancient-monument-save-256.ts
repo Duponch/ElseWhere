@@ -4,6 +4,7 @@ import {isCaveHiveKind256} from './cave-hive-state-256.ts';
 import {isAncientMonumentKind256,ancientMonumentMaterial256,ancientMonumentMaxHp256,ancientMonumentCells256,ANCIENT_MONUMENT_DEFS_256} from './ancient-monument-props-256.ts';
 import {isAncientNeutralKind256} from './ancient-monument-runtime-256.ts';
 import {isFurnitureQuality} from './furniture-stats.ts';
+import {isCrashedShipKind462} from './crashed-ship-state-462.ts';
 import type {World} from './types.ts';
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;
 const read=(v:object,k:string)=>{const d=Object.getOwnPropertyDescriptor(v,k);return d&&'value'in d?d.value:undefined;};
@@ -15,6 +16,7 @@ export function validAncientFactionField256(v:unknown,version:number):boolean {
  if(!object(v)||!data(v))return false;
  if(!Object.hasOwn(v,'factionId'))return true;
  if(validTargetBuildingFactionShape263(v,version))return true;
+ if(isCrashedShipKind462(read(v,'kind')))return version>=462&&int(v.factionId,1);
  if(read(v,'kind')==='ancient-cryptosleep-casket')return version>=256&&v.factionId===null;
  return version>=256&&isAncientNeutralKind256(read(v,'kind'))&&(v.factionId===null||int(v.factionId,1));
 }

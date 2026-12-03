@@ -88,6 +88,7 @@ const BUILDINGS: Readonly<Record<StructureKind, BuildingValueDef>> = Object.free
   'ancient-road-barrier':def(0,600,'pass-through',{steel:15}),
   'ancient-road-lamp':def(0,400,'pass-through',{steel:15}),
   'ship-chunk':def(0,12000,'pass-through',{component:11,steel:40}),
+  'defoliator-ship-part':def(0,0,'impassable'),'psychic-droner-ship-part':def(0,0,'impassable'),
   vent:def(0,400,'impassable',{steel:30}),
   shelf:def(20,500,'pass-through'),'small-shelf':def(10,250,'pass-through'),bookcase:def(20,500,'pass-through'),'small-bookcase':def(10,250,'pass-through'),
   'spike-trap':def(45,3200,'standable'),

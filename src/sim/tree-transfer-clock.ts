@@ -20,12 +20,13 @@ export function validPausedTreeLife(plant:Partial<Resource>,version:number,world
   const life:unknown=plant.plantLife;
   if(!validInitialPlantAge256(plant,version))return false;
   if(version<235||plant.kind!=='tree'||plant.species===undefined||!extractTreeDefinition(plant as Resource)||!world.climate&&!((version===291||(version===292||(version===293||(version===294||(version===295||(version===296||isCorePhysicalSchema297(version)))))))&&plant.sown291===true)||!record(life)||
-    !validPlantUnlitCarry398(life,version)||!Object.keys(life).every(k=>['initialAgeCore','unlitCarryCore398','since','bornAt','age','darkTicks','leaflessAt','nextCheck','pausedTicks','ageTick','leaflessPausedTicks'].includes(k))||
+    !validPlantUnlitCarry398(life,version)||!Object.keys(life).every(k=>['initialAgeCore','unlitCarryCore398','since','bornAt','age','darkTicks','leaflessAt','nextCheck','pausedTicks','ageTick','leaflessPausedTicks',...(version>=462?['poisonLeaflessCore462']:[])].includes(k))||
     !integer(life.since,version>=256&&Object.hasOwn(life,'initialAgeCore')?0:(world.climate?.adoptedAt??0),world.tick)||!integer(life.pausedTicks,0,world.tick-life.since)||
     !integer(life.ageTick,life.since+life.pausedTicks,world.tick)||!integer(life.age,0,world.tick-life.since-life.pausedTicks)||
     life.age!==life.ageTick-life.since-life.pausedTicks||!integer(life.darkTicks,0,life.age)||
     !integer(life.nextCheck,world.tick+1,world.tick+PLANT_LIFE_INTERVAL)||
     life.nextCheck%PLANT_LIFE_INTERVAL!==(plant.id!+1)%PLANT_LIFE_INTERVAL)return false;
+  if(Object.hasOwn(life,'poisonLeaflessCore462')&&(version<462||!integer(life.poisonLeaflessCore462,life.since*10,world.tick*10)))return false;
   if(plant.sown291===true&&!Object.hasOwn(life,'bornAt')||Object.hasOwn(life,'bornAt')&&life.bornAt!==life.since)return false;
   if(Object.hasOwn(life,'leaflessAt'))return integer(life.leaflessAt,life.since,world.tick)&&
     integer(life.leaflessPausedTicks,0,life.pausedTicks)&&

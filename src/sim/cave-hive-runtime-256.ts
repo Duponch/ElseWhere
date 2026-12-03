@@ -85,7 +85,7 @@ export function planActualHiveRuntime256(w:World,frontier:HiveRuntimeFrontier256
   const plan=planCaveHiveKill256(stage,s,s,randomState.rng,true);if(!plan)throw Error('Actual natural-building killed leavings cannot fit');
   randomState.rng=plan.rng;if(plan.rubble){stage.filth=plan.rubble.filth;stage.nextId=plan.rubble.nextId;copiedFilth=true;}commitHiveKilledProducts256(stage,plan.hiveProducts);
   stage.structures=stage.structures.filter(b=>b!==s);stage.jobs=stage.jobs.filter(j=>!removedJobs.has(j.id));removed.push({original,core,defeat:s.kind==='insect-hive'&&!stage.structures.some(b=>hive(b)&&!foggedCell256(stage,b.z*stage.width+b.x))});
-  const lost=planNaturalHiveLoss256(stage.destroyed,s.kind as 'insect-hive'|'glow-pod');if(!lost)throw Error('Actual natural destruction counter exhausted');stage.destroyed=lost;
+  const lost=planNaturalHiveLoss256(stage.destroyed,s.kind as 'insect-hive'|'glow-pod',stage.schemaVersion);if(!lost)throw Error('Actual natural destruction counter exhausted');stage.destroyed=lost;
  };
  let failure:string|undefined;
  try {

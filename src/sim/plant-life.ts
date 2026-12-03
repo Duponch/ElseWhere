@@ -35,6 +35,7 @@ export interface PlantLife {
   age:number;
   darkTicks:number;
   leaflessAt?:number;
+  poisonLeaflessCore462?:number;
   nextCheck:number;
 }
 
@@ -51,7 +52,7 @@ export function plantFrostThreshold(id:number):number {
   return -18+((hash^(hash>>>16))>>>0)/0x100000000*8;
 }
 export const plantLeafless=(world:Pick<World,'tick'>,plant:Resource):boolean=>
-  plant.plantLife?.leaflessAt!==undefined&&world.tick-plant.plantLife.leaflessAt<6000;
+  plant.plantLife?.poisonLeaflessCore462!==undefined&&world.tick*10-plant.plantLife.poisonLeaflessCore462<60000||plant.plantLife?.leaflessAt!==undefined&&world.tick-plant.plantLife.leaflessAt<6000;
 
 /** The environmental caller supplies whether this cell uses outdoor air.
  * Exposed frost and an equally cold enclosed greenhouse are distinct rules. */

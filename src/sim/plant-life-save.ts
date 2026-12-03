@@ -24,10 +24,11 @@ export function validOrdinaryPlantLife(plant:Partial<Resource>,version:number,wo
   const life:unknown=plant.plantLife;
   if(!validInitialPlantAge256(plant,version))return false;
   if(life===undefined)return plant.sown291===true?false:!world.climate||!isPlant(plant as Resource);
-  if(version<87||!world.climate&&!((version===291||(version===292||(version===293||(version===294||(version===295||(version===296||isCorePhysicalSchema297(version)))))))&&plant.sown291===true)||!isPlant(plant as Resource)||!record(life)||!validPlantUnlitCarry398(life,version)||!Object.keys(life).every(k=>['initialAgeCore','unlitCarryCore398','since','bornAt','age','darkTicks','leaflessAt','nextCheck'].includes(k)))return false;
+  if(version<87||!world.climate&&!((version===291||(version===292||(version===293||(version===294||(version===295||(version===296||isCorePhysicalSchema297(version)))))))&&plant.sown291===true)||!isPlant(plant as Resource)||!record(life)||!validPlantUnlitCarry398(life,version)||!Object.keys(life).every(k=>['initialAgeCore','unlitCarryCore398','since','bornAt','age','darkTicks','leaflessAt','nextCheck',...(version>=462?['poisonLeaflessCore462']:[])].includes(k)))return false;
   if(!integer(life.since,version>=256&&Object.hasOwn(life,'initialAgeCore')?0:(world.climate?.adoptedAt??0),world.tick)||!integer(life.age,0,world.tick-life.since)||!integer(life.darkTicks,0,life.age)||
     !integer(life.nextCheck,world.tick+1,world.tick+PLANT_LIFE_INTERVAL)||life.nextCheck%PLANT_LIFE_INTERVAL!==(plant.id!+1)%PLANT_LIFE_INTERVAL)return false;
   if(life.age!==Math.max(0,life.nextCheck-PLANT_LIFE_INTERVAL-life.since))return false;
+  if(Object.hasOwn(life,'poisonLeaflessCore462')&&(!integer(life.poisonLeaflessCore462,life.since*10,world.tick*10)||version<462))return false;
   if(plant.sown291===true&&!Object.hasOwn(life,'bornAt')||life.bornAt!==undefined&&life.bornAt!==life.since)return false;
   return life.leaflessAt===undefined||(plant.kind==='berries'||plant.kind==='healroot'||plant.species!==undefined)&&integer(life.leaflessAt,life.since,world.tick)&&life.leaflessAt%PLANT_LIFE_INTERVAL===(plant.id!+1)%PLANT_LIFE_INTERVAL;
 }

@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {deserializeCampaign,validateWorld} from '../../src/sim/serialization.ts';
-import {planetGeography256} from '../../src/sim/planet-geography-256.ts';
+import {validateWorld} from '../../src/sim/serialization.ts';
+import {preparePlanetHydration256} from '../../src/sim/planet-geography-256.ts';
 import {generateForeignWorldFactions256,completeWorldFactionRegistry256} from '../../src/sim/world-faction-generation.ts';
 import {WorldGenerationRandom} from '../../src/sim/world-generation-random.ts';
 import {canPlaceWorldSettlement} from '../../src/sim/world-settlement-placement.ts';
@@ -55,8 +55,10 @@ function source454():{geography:CampaignGeography256;factions:WorldFactionRegist
  if(!geography454){
   const text=readFileSync(MALARIA_GEOGRAPHY_SOURCE454,'utf8');
   if(createHash('sha256').update(text).digest('hex')!==MALARIA_GEOGRAPHY_SOURCE_SHA454)throw Error('Acquired immutable malaria geography source changed');
-  const acquired=deserializeCampaign(text);if(acquired.planet?.revision!==3)throw Error('Actual acquired Planet3 required');
-  const geography=planetGeography256(acquired.planet);
+  // Reuse only the immutable acquired geography, through its strict historical
+  // boundary. No actors, clocks or campaign state are imported or migrated.
+  const acquired=JSON.parse(text) as {schemaVersion:number;planet?:unknown};
+  const {owner:geography}=preparePlanetHydration256(acquired.planet,acquired.schemaVersion);
   const foreign=generateForeignWorldFactions256({version:SCHEMA_VERSION,tick:0,tiles:geography.surface.tiles,selection:[...geography.definition.factions],population:3,nextFactionId:1,nextSettlementId:1,nextThingId:1,random:new WorldGenerationRandom(718)});
   if(!foreign.ok)throw Error(foreign.reason);
   const complete=completeWorldFactionRegistry256({version:SCHEMA_VERSION,draft:foreign.draft,playerDef:'PlayerColony',name:'Soins géographiques déclarés',postWorldRandom:new WorldGenerationRandom(991)});

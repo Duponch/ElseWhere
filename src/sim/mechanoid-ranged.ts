@@ -3,6 +3,7 @@ import type {BulletEmissionInput} from './bullet-emission.ts';
 import {blindSmokeOnLine402} from './blind-smoke-402.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveCore297,effectiveLocal297} from './core-phase-297.ts';
+import {withinCrashedShipDuty462} from './crashed-ship-mechs-462.ts';
 import {mechanicalDuty256,mechanicalOrder256} from './temple-mech-duty-256.ts';
 import { combatTargetByKey,combatTargetKey,combatTargetSize,isAnimalTarget,mechanoidEnemy,meleeThreatTarget,type LivingTarget,type LivingTargetKey } from './combat-target.ts';
 import { clearShotSegment,findShotLine,type ShotGrid } from './combat-space.ts';
@@ -76,7 +77,7 @@ export function planMechanoidRangedPost(w:World,m:Mechanoid,budget:SearchBudget,
   const roster=batch.targets?.()??[...w.pawns,...(w.wildlife?.animals??[])];
   for(const t of m.psychicBerserk417===undefined?roster:[...roster,...w.mechanoids??[]]){
     if(budget.pairs<=0)return null;budget.pairs--;
-    if(!mechanoidEnemy(w,m,t)||distanceSquared(m,t)>65**2)continue;
+    if(!mechanoidEnemy(w,m,t)||!withinCrashedShipDuty462(m,t)||distanceSquared(m,t)>65**2)continue;
     if(budget.pairs<=0)return null;budget.pairs--;
     if(clearShotSegment(q.grid(),m,t))candidates.push(t);
   }
@@ -117,7 +118,7 @@ export function admitMechanoidRangedOrder(w:World,m:Mechanoid,plan:MechanoidRang
   const target=combatTargetByKey(w,plan.targetKey),profile=mechanoidRangedProfile(m.mechKind)!;
   const berserk=m.psychicBerserk417!==undefined,group=berserk?undefined:mechanicalDuty256(w,m);
   if(!group&&!berserk)return false;
-  if(!target||!mechanoidEnemy(w,m,target)||distanceSquared(m,target)>72**2||!q.stands()(plan.cell)
+  if(!target||!withinCrashedShipDuty462(m,target)||!mechanoidEnemy(w,m,target)||distanceSquared(m,target)>72**2||!q.stands()(plan.cell)
     ||group?.phase==='staging'&&distanceSquared(plan.cell,group.stage.point)>28**2
     ||!findShotLine(q.grid(),plan.cell,{cell:target,leans:!isAnimalTarget(target)&&!['resting','sleeping'].includes(target.state)},profile.range).ok)return false;
   let previous:Cell&{id:number}=m;for(const cell of plan.path){if(!canStep(w,previous,cell,q.blocked(),EMPTY))return false;previous={...cell,id:m.id};}
@@ -144,7 +145,7 @@ function beginWarmup(w:World,m:Mechanoid,core:number,q:MechanoidRangedQueries):v
 export function reconcileMechanoidRanged(w:World,m:Mechanoid,core:number,q:MechanoidRangedQueries):void {
   const state=m.ranged;if(!state?.order||core<state.order.admittedAtCore||m.stun&&core<m.stun.untilCore||empMechanoidActive(m,core))return;
   const target=combatTargetByKey(w,state.order.targetKey);
-  const invalid=!target||!mechanoidEnemy(w,m,target)||distanceSquared(m,target)>72**2;
+  const invalid=!target||!withinCrashedShipDuty462(m,target)||!mechanoidEnemy(w,m,target)||distanceSquared(m,target)>72**2;
   const lostAim=state.stance?.phase==='warmup'&&('reason' in planMechanoidShot(w,m,state.stance.targetKey,q,'warmup',core));
   if(invalid||lostAim){cancelMechanoidRanged(m);m.path=[];if(mechanicalOrder256(m))mechanicalOrder256(m)!.goal=null;}
 }

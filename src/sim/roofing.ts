@@ -202,29 +202,31 @@ function executeNaturalRoofSupport256(world:World,removal:boolean,lostSupport?:C
 }
 
 
-/** Skyfaller standard 1x1 HitRoof at its real Core frontier. The centre is
+/** Skyfaller HitRoof at its real Core frontier. The occupied footprint is
  * unconditional; the expanded neighbours are filtered again on EACH pass,
  * like the deferred Core enumerable. Supports do not suppress the centre.
  * A false result has no physical/ID/RNG effect; caller must keep its holder
  * pending and must not mark hasHitRoof or spawn the arriving owner. */
-export function hitSkyfallerRoof256(world:World,cell:Cell,atCore:number):boolean {
+export function hitSkyfallerRoof256(world:World,cell:Cell,atCore:number,footprint:readonly Cell[]=[cell]):boolean {
  if(world.schemaVersion<256||!Number.isSafeInteger(atCore)||(isCorePhysicalSchema297(Number(world.schemaVersion))?atCore!==effectiveCore297(world):atCore<Math.max(0,(world.tick-1)*10)||atCore>world.tick*10)
   ||!Number.isInteger(cell.x)||!Number.isInteger(cell.z)||cell.x<0||cell.z<0||cell.x>=world.width||cell.z>=world.height)return false;
- const center=roofIndex(world,cell);
- // Core does not punch neighbouring roofs when the occupied rect has none.
- if(!roofKindAt(world,center))return true;
+ if(!footprint.length||footprint.some(c=>!Number.isInteger(c.x)||!Number.isInteger(c.z)||c.x<0||c.z<0||c.x>=world.width||c.z>=world.height))return false;
+ if(!footprint.some(c=>roofKindAt(world,roofIndex(world,c))))return true;
  try{
   const projection=roofCollapseProjection256(world),draft=projection.view,hadNatural=!!draft.roofing!.natural;
   draft.roofing!.natural??={thin:[],thick:[]};
   const transaction:CollapseTransaction={pending:[]};naturalCollapseTransactions.set(draft,transaction);
-  const cells:number[]=[];for(let z=cell.z-1;z<=cell.z+1;z++)for(let x=cell.x-1;x<=cell.x+1;x++)if(x>=0&&z>=0&&x<draft.width&&z<draft.height)cells.push(z*draft.width+x);
+  const occupied=new Set(footprint.map(c=>roofIndex(draft,c)));
+  const left=Math.max(0,Math.min(...footprint.map(c=>c.x))-1),right=Math.min(draft.width-1,Math.max(...footprint.map(c=>c.x))+1);
+  const bottom=Math.max(0,Math.min(...footprint.map(c=>c.z))-1),top=Math.min(draft.height-1,Math.max(...footprint.map(c=>c.z))+1);
+  const cells:number[]=[];for(let z=bottom;z<=top;z++)for(let x=left;x<=right;x++)cells.push(z*draft.width+x);
   const spawnedPawnAt=(index:number):boolean=>{
    const at=(a:Parameters<typeof roofPhysicalCell256>[1])=>roofIndex(draft,roofPhysicalCell256(draft,a))===index;
    return draft.pawns.some(p=>p.body?.pileId===undefined&&p.body?.lostAt===undefined&&!carrierOf(draft,p.id)&&at(p))
     ||!!draft.wildlife?.animals.some(a=>!animalCarrier(draft,a.id)&&at(a))
     ||!!draft.mechanoids?.some(at);
   };
-  const selected=(index:number)=>index===center||!spawnedPawnAt(index)&&!new RoofContext(draft).holds(index);
+  const selected=(index:number)=>occupied.has(index)||!spawnedPawnAt(index)&&!new RoofContext(draft).holds(index);
   let count=0;const vanished:number[]=[];
   try{
    for(const index of cells){

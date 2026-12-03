@@ -35,9 +35,10 @@ export interface MiniTurretBombWave {
   autocannon406?:true;
   orbitalRadius421?:number;
   inferno428?:true;
+  crashedShip462?:true;
   ordnance402?:{weapon:Ordnance402;quality:WeaponQuality;fireBurst?:1|2|3};
 }
-export const bombWaveRadius=(wave:MiniTurretBombWave):number=>wave.inferno428?2.4:wave.orbitalRadius421??(wave.rocketTurret414?ROCKET_SWARM_414.turretRadius:wave.rocketSwarm414?ROCKET_SWARM_414.radius:wave.ied357&&'special412'in wave.ied357?IED_SPECIAL_412[wave.ied357.special412].radius:wave.autocannon406?5.9:wave.mortarShell404?MORTAR_SHELLS_404[wave.mortarShell404].radius:wave.ordnance402?
+export const bombWaveRadius=(wave:MiniTurretBombWave):number=>wave.crashedShip462?5:wave.inferno428?2.4:wave.orbitalRadius421??(wave.rocketTurret414?ROCKET_SWARM_414.turretRadius:wave.rocketSwarm414?ROCKET_SWARM_414.radius:wave.ied357&&'special412'in wave.ied357?IED_SPECIAL_412[wave.ied357.special412].radius:wave.autocannon406?5.9:wave.mortarShell404?MORTAR_SHELLS_404[wave.mortarShell404].radius:wave.ordnance402?
   wave.ordnance402.fireBurst?3.9:ORDNANCE_402[wave.ordnance402.weapon].radius:
   wave.casketExplosion?ANCIENT_CASKET_FLAME_RADIUS_256:wave.animalDeath?animalDeathExplosionRadius256(wave.animalDeath):wave.emp?1.1:wave.shortCircuit?.radius??BOMB_RADIUS);
 export const bombDetonationCore=(wave:MiniTurretBombWave):number=>wave.startedAtCore+(wave.ordnance402?ORDNANCE_402[wave.ordnance402.weapon].fuse:0);
@@ -49,7 +50,8 @@ export const bombThingKey=(v:unknown,version=194):v is string=>typeof v==='strin
 export const bombInstigatorKey=(v:unknown,version=194):v is BombInstigatorKey=>bombThingKey(v,version)&&/^(pawn|animal|mech|structure):/.test(v);
 export const bombCellCore=(w:Pick<World,'width'>,wave:MiniTurretBombWave,index:number)=>bombDetonationCore(wave)+Math.floor(Math.hypot(index%w.width-wave.center.x,Math.floor(index/w.width)-wave.center.z)*1.5);
 export function validBombWaveShape(value:unknown,version=193,coreNow297?:number):value is MiniTurretBombWave {
-  if(version<193||!object(value)||!keys(value,['id','sourceId','instigatorKey','center','startedAtCore','advancedAtCore','cells','nextCell','damagedThingKeys',...version>=201?['shortCircuit']:[],...version>=208?['emp']:[],...version>=256?['animalDeath','casketExplosion']:[],...version>=357?['ied357']:[],...version>=402?['ordnance402']:[],...version>=404?['mortarShell404']:[],...version>=414?['rocketSwarm414','rocketTurret414']:[],...version>=406?['autocannon406']:[],...version>=421?['orbitalRadius421']:[],...version>=428?['inferno428']:[]]))return false;
+  if(version<193||!object(value)||!keys(value,['id','sourceId','instigatorKey','center','startedAtCore','advancedAtCore','cells','nextCell','damagedThingKeys',...version>=201?['shortCircuit']:[],...version>=208?['emp']:[],...version>=256?['animalDeath','casketExplosion']:[],...version>=357?['ied357']:[],...version>=402?['ordnance402']:[],...version>=404?['mortarShell404']:[],...version>=414?['rocketSwarm414','rocketTurret414']:[],...version>=406?['autocannon406']:[],...version>=421?['orbitalRadius421']:[],...version>=428?['inferno428']:[],...version>=462?['crashedShip462']:[]]))return false;
+  if(Object.hasOwn(value,'crashedShip462')&&(version<462||value.crashedShip462!==true||typeof value.instigatorKey!=='string'||value.instigatorKey!==`structure:${value.sourceId}`||['inferno428','autocannon406','rocketTurret414','rocketSwarm414','mortarShell404','ordnance402','shortCircuit','emp','animalDeath','casketExplosion','ied357','orbitalRadius421'].some(k=>Object.hasOwn(value,k))))return false;
   if(Object.hasOwn(value,'inferno428')&&(version<428||value.inferno428!==true||typeof value.instigatorKey!=='string'||!/^mech:[1-9]\d*$/.test(value.instigatorKey)||['autocannon406','rocketTurret414','rocketSwarm414','mortarShell404','ordnance402','shortCircuit','emp','animalDeath','casketExplosion','ied357','orbitalRadius421'].some(k=>Object.hasOwn(value,k))))return false;
   const orbital=value.orbitalRadius421;
   if(Object.hasOwn(value,'orbitalRadius421')&&(typeof orbital!=='number'||!Number.isFinite(orbital)||orbital<6||orbital>8||
@@ -153,6 +155,11 @@ export function validateBombWaves(w:World,errors:string[],ids?:NumericMembership
         errors.push('Invalid mortar projectile provenance.');
       ordnanceSources.add(key);
     }
+    if(wave.crashedShip462){
+      const source=w.structures.find(s=>s.id===wave.sourceId),key=`ship:${wave.sourceId}`;ordnanceSources??=new Set();
+      if(ordnanceSources.has(key)||source&&(!source.crashedShip462||source.crashedShip462.landedAtCore!==wave.startedAtCore||source.x!==wave.center.x||source.z!==wave.center.z))errors.push('Invalid crashed-ship impact provenance.');
+      ordnanceSources.add(key);
+    }
     if(wave.inferno428){
       const source=w.projectiles?.find(p=>p&&p.id===wave.sourceId),key=`inferno:${wave.sourceId}`;ordnanceSources??=new Set();
       if(ordnanceSources.has(key)||(source?(!validWorldProjectile(source,w,w.schemaVersion,end)||source.weaponItem!=='inferno-gun'||source.flight.launcherKey!==wave.instigatorKey||source.arrival?.kind!=='impact'||source.advancedAtCore!==wave.startedAtCore||Math.floor(source.arrival.point.x)!==wave.center.x||Math.floor(source.arrival.point.z)!==wave.center.z):seen.has(wave.sourceId)))errors.push('Invalid inferno projectile provenance.');
@@ -174,7 +181,7 @@ export function validateBombWaves(w:World,errors:string[],ids?:NumericMembership
     }
     if(wave.id<=prior||wave.id>=w.nextId||seen.has(wave.id)||wave.center.x>=w.width||wave.center.z>=w.height||wave.startedAtCore>end||wave.advancedAtCore>end
       ||(wave.shortCircuit?seen.has(wave.sourceId)&&!w.structures.some(s=>s.id===wave.sourceId&&s.kind==='power-conduit'&&s.x===wave.center.x&&s.z===wave.center.z)
-        :wave.inferno428||wave.emp||wave.animalDeath||wave.ordnance402||wave.mortarShell404||wave.rocketSwarm414||wave.orbitalRadius421?false:wave.ied357||wave.casketExplosion||wave.rocketTurret414?seen.has(wave.sourceId):seen.has(wave.sourceId)||!miniTurretExplosive(wave.sourceId))||wave.cells.length>w.width*w.height||wave.nextCell<wave.cells.length&&wave.advancedAtCore!==end
+        :wave.crashedShip462||wave.inferno428||wave.emp||wave.animalDeath||wave.ordnance402||wave.mortarShell404||wave.rocketSwarm414||wave.orbitalRadius421?false:wave.ied357||wave.casketExplosion||wave.rocketTurret414?seen.has(wave.sourceId):seen.has(wave.sourceId)||!miniTurretExplosive(wave.sourceId))||wave.cells.length>w.width*w.height||wave.nextCell<wave.cells.length&&wave.advancedAtCore!==end
       ||wave.nextCell===wave.cells.length&&wave.advancedAtCore<=end-10)errors.push('Invalid bomb wave ownership/clock.');
     seen.add(wave.id);prior=wave.id;
     let last=-1,lastCore=-1;

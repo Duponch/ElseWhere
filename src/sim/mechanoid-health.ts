@@ -2,6 +2,7 @@ import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {mechRaidGroup261} from './mechanical-raid-groups-261.ts';
 import {wakeSiteMechGroup263} from './world-site-mechanoids-263.ts';
+import {wakeCrashedShipMember462} from './crashed-ship-mechs-462.ts';
 import {mechanicalOrder256,wakeTempleMechGroup256} from './temple-mech-duty-256.ts';
 import { assessBody,HEALTHY_BODY_INPUT,type BodyAssessment } from './body-capacities.ts';
 import { mechanoidBodyModel } from './mechanoid-anatomy.ts';
@@ -88,6 +89,7 @@ export function commitMechanoidImpact(w:World,m:Mechanoid,record:MedicalRecord,r
   w.rng=random.rng;m.health=adopted;
   if(harmed&&(context.externalViolence??true)&&(!m.temple?.sleepThenAssault446||m.temple.awakeAtCore===null&&playerMechanicalInstigator(w,context.instigatorKey)))wakeTempleMechGroup256(w,m,atCore);
   if(context.externalViolence??true)wakeSiteMechGroup263(w,m,atCore);
+  if(harmed&&(context.externalViolence??true)&&context.instigatorKey)wakeCrashedShipMember462(w,m,atCore);
   if(status!=='mobile'){
     if(status==='dead'&&m.temple?.sleepThenAssault446)delete m.temple.sleepThenAssault446.layDownAtCore;
     m.state=status;m.path=[];if(mechanicalOrder256(m))mechanicalOrder256(m)!.goal=null;cancelMelee(m);cancelMechanoidRanged(m);stopMechanoidEmpStun(m,atCore,w.tick);delete m.stun;delete m.psychicBerserk417;

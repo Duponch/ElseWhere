@@ -45,6 +45,9 @@ import { interruptWork,hasTravellingCargo } from './interrupted-cargo.ts';
 import { commitDrop,releaseAssignments } from './work-release.ts';
 import { releaseFurniture } from './furniture-transfer.ts';
 import { planStructureDestruction } from './thing-destruction.ts';
+import {planNaturalHiveLoss256} from './cave-hive-loss-256.ts';
+import {isCrashedShipKind462,type ActualCrashedShip462} from './crashed-ship-state-462.ts';
+import {notifyCrashedShipHarmed462} from './crashed-ship-runtime-462.ts';
 import {prepareBedOwnershipTransition256} from './actor-bed-transition-256.ts';
 import {prepareCoupleRelease285} from './couple-release-285.ts';
 import { reconcileRoofSupport } from './roofing.ts';
@@ -179,6 +182,9 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   // A thick natural roof alone follows the damage with an unconditional Kill
   // of remaining destroyable Things, which this combined transaction models.
   if(s.kind==='hidden-conduit'&&cause!=='roof-thick')return true;
+  const wreck=installed&&world.schemaVersion>=462&&isCrashedShipKind462(s.kind)?s as ActualCrashedShip462:undefined;
+  if(wreck&&cause==='fire')return true;
+  if(wreck&&cause==='roof')amount*=.2;
   // Schema 357: an installed IED trap carries Core CompExplosive (never 'never explode').
   const ied=isIedSchema357(world.schemaVersion)&&installed&&isIedTrapKind357(s.kind);
   const core=external?.core??(isCorePhysicalSchema297(Number(world.schemaVersion))?effectiveCore297(world):world.tick*10),explosive=ied||world.schemaVersion>=193&&installed&&(s.kind==='mini-turret'||s.kind==='autocannon-turret'||s.kind==='uranium-slug-turret')&&!!s.turret&&miniTurretExplosive(s.id);
@@ -191,6 +197,7 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   if((explosive||rocket)&&!Number.isSafeInteger(core+240)||detonates&&(!Number.isSafeInteger(core+5)||world.bombWaves&&world.bombWaves.length>=world.width*world.height))return false;
   const damage=emits?max:(s.damage??0)+amount;
   if(damage<max){markPileContentWrite379(s).damage=damage;structureDamageChanged379(world,s);if(cause!=='fire')world.rng=rng;
+    if(wreck)notifyCrashedShipHarmed462(world,wreck,core,external?.instigatorKey);
     // IED: startWickOnDamageTaken Bullet/Arrow, then the 20 % hit-point threshold.
     if(ied){if(cause==='bullet'||max-damage<=IED_COMMON_357.startWickHitPoints)startIedWick357(s,core,external?.instigatorKey);}
     else if(rocket&&max-damage<=Math.round(max*.2)&&!s.rocketSwarm414!.wick){
@@ -223,10 +230,11 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   if(emits&&!Number.isSafeInteger(world.nextId+1+(plan.salvage?.drops.length??0)))return false;
   const {salvage,drops}=plan;
   const destruction=world.destroyed??{count:0,lost:{}},lost={...destruction.lost};
+  const wreckLedger=wreck?planNaturalHiveLoss256(world.destroyed,wreck.kind,world.schemaVersion):undefined;if(wreck&&!wreckLedger)return false;
   // ActiveTransporter is an Item with no recipe or construction-material loss.
   const activePod=s.kind==='active-mech-drop-pod';
   const fermentation=fermentationContents265(s);if(fermentation)lost[fermentation.item]=(lost[fermentation.item]??0)+fermentation.quantity;
-  for(const cost of constructionRecipe(s).ingredients){const key=cost.item as keyof typeof lost,quantity=cost.quantity-(salvage?.returned.get(cost.item)??0);if(quantity)lost[key]=(lost[key]??0)+quantity;}
+  if(!wreck)for(const cost of constructionRecipe(s).ingredients){const key=cost.item as keyof typeof lost,quantity=cost.quantity-(salvage?.returned.get(cost.item)??0);if(quantity)lost[key]=(lost[key]??0)+quantity;}
   if(serviceLoss)lost.component=(lost.component??0)+serviceLoss;
   const fuelLost=s.fuel?.ticks??0,fuelBurned=s.fuel?.burned??0;
   const energy=s.battery?(s.battery.stored+(s.battery.half?.5:0)):0;
@@ -247,6 +255,7 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   if(s.rocketSwarm414?.order?.operatorId!==undefined)retireRocketOperator415(world,s);
   if(world.wildlife?.petRescues415)retirePetRescueBed415(world,s.id);
   world.structures=world.structures.filter(b=>b!==s);world.packed=world.packed.filter(p=>p!==packed);
+  if(wreck)notifyCrashedShipHarmed462(world,wreck,core,external?.instigatorKey,true);
   bedOwnership?.commit();
   for(const p of world.pawns)if(p.bombRefuge?.sourceId===s.id){
     p.bombRefuge.endCore=Math.min(p.bombRefuge.endCore,core);
@@ -274,7 +283,7 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
     if(p.need?.kind==='eat'&&p.need.dining?.tableId===s.id)p.need.dining.tableId=null;
   }
   releaseStructureMelee(world,s.id);
-  if(!activePod)world.destroyed={...destruction,count:destruction.count+1,lost};
+  if(!activePod)world.destroyed=wreckLedger?{...wreckLedger,lost}:{...destruction,count:destruction.count+1,lost};
   if(state){if(!activePod)state.ledger.structures++;state.ledger.batteryEnergyLost+=energy;state.ledger.fuelTicksLost+=fuelLost;state.ledger.fuelTicksBurned+=fuelBurned;
     if(serviceLoss)state.ledger.items.component=(state.ledger.items.component??0)+serviceLoss;
   }else if(!activePod){

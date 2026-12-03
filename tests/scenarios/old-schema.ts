@@ -129,6 +129,18 @@ function strip(value:unknown,version:number):void {
     if(Array.isArray(o.deathThoughts))o.deathThoughts=o.deathThoughts.filter(m=>m?.kind!=='colonist-euthanized458'&&m?.kind!=='guest-euthanized458');
   }
   if(version<459)delete o.removePart459;
+  if(version<462){delete o.crashedShip462;delete o.crashedShipIncoming462;delete o.shipCrashHistory462;delete o.poisonLeaflessCore462;}
+  if(version<462&&o.destroyed&&typeof o.destroyed==='object'){
+    const ledger=o.destroyed as {count:number;lost?:object;natural?:Record<string,number>;items?:object;resources?:object};
+    if(ledger.natural){
+      for(const key of ['defoliator-ship-part','psychic-droner-ship-part']){
+        ledger.count-=ledger.natural[key]??0;
+        delete ledger.natural[key];
+      }
+      if(!Object.keys(ledger.natural).length)delete ledger.natural;
+      if(ledger.count===0&&!Object.keys(ledger.lost??{}).length&&!ledger.items&&!ledger.resources)delete o.destroyed;
+    }
+  }
   if(version<461)delete o.infestation461;
   if(version<460){
     delete o.exciseCarcinoma460;

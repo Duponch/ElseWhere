@@ -170,9 +170,9 @@ export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,read
   const mortar=wave.mortarShell404&&MORTAR_SHELLS_404[wave.mortarShell404];
   const special=wave.ied357&&'special412'in wave.ied357?IED_SPECIAL_412[wave.ied357.special412]:undefined;
   const antigrain=wave.mortarShell404==='shell-antigrain'||special?.shell==='shell-antigrain';
-  const damage=wave.inferno428?'flame':ordnance?.fireBurst?'flame':facts?.damage??mortar?.damage??special?.damage;
+  const damage=wave.crashedShip462||wave.inferno428?'flame':ordnance?.fireBurst?'flame':facts?.damage??mortar?.damage??special?.damage;
   const profile=ordnance&&projectileProfile(ordnance.weapon,ordnance.quality);
-  const baseAmount=wave.inferno428?10:wave.rocketSwarm414?ROCKET_SWARM_414.damage:profile?.damage??mortar?.amount??special?.amount??BOMB_AMOUNT;
+  const baseAmount=wave.crashedShip462||wave.inferno428?10:wave.rocketSwarm414?ROCKET_SWARM_414.damage:profile?.damage??mortar?.amount??special?.amount??BOMB_AMOUNT;
   let local:ProjectileScene|undefined;const scene=()=>readScene?.()??(local??=captureWorldProjectileTargets(w).scene(new Set(),1));
   const affected=new Set(wave.damagedThingKeys);let changed=false;
   const invalidate=()=>{changed=true;local=undefined;afterImpact?.();};

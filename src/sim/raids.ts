@@ -6,6 +6,7 @@ import {resolveHomeAnimalInsanityMass} from './home-animal-insanity.ts';
 import {captureHomePack452} from './home-manhunter-pack.ts';
 import {captureHomeInfestation461} from './infestation-461.ts';
 import {INFESTATION_SCHEMA_461} from './infestation-state-461.ts';
+import {captureCrashedShip462,eligibleCrashedShip462} from './crashed-ship-runtime-462.ts';
 import {journalLetter352,cell352} from './letter-producers-352.ts';
 import {HOME_PACK_SCHEMA} from './home-pack-facts.ts';
 import {isConcurrentRaids341,raidSlotTaken341} from './concurrent-raids-341.ts';
@@ -51,12 +52,18 @@ function chooseHomeBigThreat(w:World,points:number|undefined,draw:()=>number):Bi
  let infestation:ReturnType<typeof captureHomeInfestation461>;
  const lastRage=w.miscIncidents?.lastMassAnimalInsanityCore452;
  const threat=drawBigThreat328(wholeDays,points,draw,recent,id=>{
+  if(w.schemaVersion>=462&&(id==='defoliator-ship-part'||id==='psychic-ship-part'))
+   return points!==undefined&&eligibleCrashedShip462(w,id==='psychic-ship-part'?'psychic-droner-ship-part':id,points);
   if(id==='infestation'&&w.schemaVersion>=INFESTATION_SCHEMA_461){infestation=points===undefined?undefined:captureHomeInfestation461(w,points,draw);return !!infestation;}
   if(id==='manhunter-pack'){pack=points===undefined?undefined:captureHomePack452(w,points,draw);return !!pack;}
   return id!=='mass-animal-insanity'||points!==undefined&&(lastRage===undefined||effectiveCore297(w)-lastRage>=60000);
  });
  if(threat==='raid')return threat;
- if(threat==='infestation'&&w.schemaVersion>=INFESTATION_SCHEMA_461){
+ if(w.schemaVersion>=462&&(threat==='defoliator-ship-part'||threat==='psychic-ship-part')){
+  const plan=points===undefined?undefined:captureCrashedShip462(w,threat==='psychic-ship-part'?'psychic-droner-ship-part':threat,points,draw);
+  if(plan?.fire())recordHomeIncident341(w,threat);
+  else if(plan?.unrepresented)log(w,`La chute du fragment est suspendue. Le défenseur Core ${plan.unrepresented} ne peut pas être représenté.`);
+ }else if(threat==='infestation'&&w.schemaVersion>=INFESTATION_SCHEMA_461){
   if(infestation?.fire()){
    recordHomeIncident341(w,threat);
    const tunnel=w.infestation461?.tunnels.at(-1);

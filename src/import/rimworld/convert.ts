@@ -92,6 +92,7 @@ import {initializeHydroponicBasin,hydroponicBasinAt} from '../../sim/hydroponics
 import {hydroponicPlantAllowed} from '../../sim/farming-save.ts';
 import {admitImportedNaturalBuilding,importCollapsedRock,importGatheringPolicy,importHydroponicPolicy} from './convert-natural-buildings.ts';
 import {importRwsInfestationTunnel461} from './import-infestation-461.ts';
+import {admitRwsCrashedShip462,importRwsCrashedShipIncoming462} from './import-crashed-ships-462.ts';
 import {importRwsHiveOwners} from './convert-hive-owners.ts';
 import {initializeFirefoamPopper290} from '../../sim/firefoam-290.ts';
 import {newWindTurbineState,adoptWind} from '../../sim/wind.ts';
@@ -388,6 +389,7 @@ function importBuildings(ctx:ImportContext):void {
  const structures:{thing:RwsThing;spec:BuildingSpec}[]=[];
  for(const t of map.things){
   if(importRwsInfestationTunnel461(ctx,t))continue;
+  if(importRwsCrashedShipIncoming462(ctx,t))continue;
   if(!t.pos)continue;
   if(t.def==='SteamGeyser')continue;
   if(t.cls==='Frame'||t.cls.startsWith('Blueprint')){if(t.cls!=='Frame'&&t.cls!=='Blueprint_Build')notes.def('buildings',t.def,'dropped',undefined,CONSTRUCTION_NOTE);continue;}
@@ -413,7 +415,7 @@ function importBuildings(ctx:ImportContext):void {
   })){
    notes.def('buildings',t.def,'dropped',spec.kind,isWallAttachment(spec.kind)?'Applique murale : cellule pleine, terrain incompatible ou face déjà occupée.':'Emplacement occupé ou sur roche/eau dans Elsewhere.');continue;
   }
-  if(!admitImportedStructureOwner(ctx,t,s)||!admitImportedNaturalBuilding(ctx,t,s))continue;
+  if(!admitImportedStructureOwner(ctx,t,s)||!admitImportedNaturalBuilding(ctx,t,s)||!admitRwsCrashedShip462(ctx,t,s))continue;
   w.structures.push(s);for(const c of cells){const i=ctx.index(c),old=occupied.get(i);if(!old||surfacePriority382(s.kind,w.schemaVersion)>=surfacePriority382(old.kind,w.schemaVersion))occupied.set(i,s);if(isWallAttachment(s.kind)){const list=attachments.get(i);if(list)list.push(s);else attachments.set(i,[s]);}if(BLOCKING.has(spec.kind))ctx.blocked.add(i);}
   importGatheringPolicy(ctx,t,s);
   if(spec.kind==='hydroponics-basin'){initializeHydroponicBasin(w,s);importHydroponicPolicy(ctx,t,s);}

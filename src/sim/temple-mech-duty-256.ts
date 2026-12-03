@@ -1,3 +1,4 @@
+import {sleepingCrashedShipMech462,crashedShipMechanicalDuty462} from './crashed-ship-mechs-462.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveCore297,validationCore297} from './core-phase-297.ts';
 import {mechRaidGroup261} from './mechanical-raid-groups-261.ts';
@@ -15,15 +16,16 @@ export interface SleepThenAssault446 {
  layDownAtCore?:number;
 }
 export interface TempleMechDuty256 {group:number;madeAtCore:number;awakeAtCore:number|null;goal:Cell|null;sleepThenAssault446?:SleepThenAssault446}
-export const mechanicalOrder256=(m:Mechanoid)=>m.raid??m.temple??m.site263;
+export const mechanicalOrder256=(m:Mechanoid)=>m.raid??m.temple??m.site263??m.crashedShip462;
 export function mechanicalDuty256(w:World,m:Mechanoid){
+ if(m.crashedShip462)return crashedShipMechanicalDuty462(w,m);
  if(m.site263)return siteMechanicalDuty263(w,m);
  if(m.temple)return m.temple.awakeAtCore===null?undefined:{phase:'assault' as const};
  const group=mechRaidGroup261(w,m.raid?.group);return group?.members.includes(m.id)?group:undefined;
 }
 /** Historical public predicate also guards distinct Site sleepers in existing
  * combat consumers. The actual Temple wake/defog authority below stays literal. */
-export const sleepingTempleMech256=(m:Mechanoid)=>m.temple?.awakeAtCore===null||sleepingSiteMech263(m);
+export const sleepingTempleMech256=(m:Mechanoid)=>m.temple?.awakeAtCore===null||sleepingSiteMech263(m)||sleepingCrashedShipMech462(m);
 export function wakeTempleMechGroup256(w:World,member:Mechanoid,atCore:number):void {
  const duty=member.temple;if(!duty||duty.awakeAtCore!==null)return;
  if(!isSchema256Or257(w.schemaVersion)||!w.mechanoids?.includes(member)||!Number.isSafeInteger(atCore)||atCore<duty.madeAtCore||(isCorePhysicalSchema297(Number(w.schemaVersion))?atCore!==effectiveCore297(w):atCore<Math.max(duty.madeAtCore,(w.tick-1)*10,0)||atCore>w.tick*10))throw Error('Invalid actual Temple mechanical wake');

@@ -53,6 +53,7 @@ const BUILDINGS:Readonly<Record<string,readonly [number,number,boolean]>>={
   brewery:[180,1,true],'fermenting-barrel':[100,1,true],
   'insect-hive':[130,1,false],'glow-pod':[50,1,false],
   'ship-chunk':[300,0,false],
+  'defoliator-ship-part':[1200,0,false],'psychic-droner-ship-part':[1200,0,false],
   'ancient-cryptosleep-casket':[250,1,false],
   'cryptosleep-casket':[250,.5,false],
   shelf:[100,1,true],'small-shelf':[50,1,true],bookcase:[100,1,true],'small-bookcase':[50,1,true],

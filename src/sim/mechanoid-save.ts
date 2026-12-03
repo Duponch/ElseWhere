@@ -10,6 +10,7 @@ import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {validSiteMechField263,validateSiteMechGroups263} from './world-site-mechanoids-263.ts';
 import {mechRaidGroup261} from './mechanical-raid-groups-261.ts';
 import {validMechanicalWorldFactionField259,validMechanicalWorldFaction259} from './mechanoid-world-faction-259.ts';
+import {validCrashedShipMechField462,validateCrashedShipMechs462} from './crashed-ship-mechs-462.ts';
 import {mechanicalOrder256,mechanicalDuty256,validTempleMechField256,validateTempleMechGroups256} from './temple-mech-duty-256.ts';
 import {validRetainedCorpseDamage256} from './retained-corpse-damage-256.ts';
 import { validateMechanoidMedicalRecord } from './injury-validation.ts';
@@ -45,7 +46,7 @@ export function validMechaMedicalRecord(value:unknown,worldTick:number,dead:bool
 export function validMechanoidShape(value:unknown,version:number,tick:number,heldAt277?:number,coreNow297?:number):value is Mechanoid {
  const physicalCoreNow297=validationCore297(version,tick,coreNow297),physicalLocalNow297=isCorePhysicalSchema297(version)?physicalCoreNow297/10:tick;if(isCorePhysicalSchema297(version)&&!Number.isSafeInteger(physicalCoreNow297))return false;
   if(object(value)){const d=Object.getOwnPropertyDescriptor(value,'shipCryptosleepHeldAt277');if(heldAt277!==undefined?(!isSchema277OrLater(version)||heldAt277!==tick||!d?.enumerable||!Object.hasOwn(d,'value')||d.value!==heldAt277):'shipCryptosleepHeldAt277'in value)return false;if(Object.hasOwn(value,'filthFeet')&&(!isSchema277OrLater(version)||!validFilthFeet(value.filthFeet,version)))return false;}
-  if(version<194||!integer(tick)||!object(value)||!validMechanicalWorldFactionField259(value,version)||!validRetainedCorpseDamage256(value,version)||!validTempleMechField256(value,version,tick,coreNow297)||!validSiteMechField263(value,version,tick,coreNow297)||!keys(value,[...version>=417?['psychicBerserk417']:[],'id','mechKind','x','z','state','health','path','motion','heading','moveCooldown','planCooldown','raid','melee','stagger','stun',...(version>=197?['ranged','meleeThreat']:[]),...(version>=208?['emp']:[]),...(version>=256?['corpseDamage','temple']:[]),...(version>=259?['worldFaction259']:[]),...(isSchema263OrLater(version)?['site263']:[]),...(isSchema277OrLater(version)?['filthFeet']:[]),...(heldAt277!==undefined?['shipCryptosleepHeldAt277']:[])])
+  if(version<194||!integer(tick)||!object(value)||!validMechanicalWorldFactionField259(value,version)||!validRetainedCorpseDamage256(value,version)||!validTempleMechField256(value,version,tick,coreNow297)||!validSiteMechField263(value,version,tick,coreNow297)||!validCrashedShipMechField462(value,version,physicalCoreNow297)||!keys(value,[...version>=417?['psychicBerserk417']:[],'id','mechKind','x','z','state','health','path','motion','heading','moveCooldown','planCooldown','raid','melee','stagger','stun',...(version>=197?['ranged','meleeThreat']:[]),...(version>=208?['emp']:[]),...(version>=256?['corpseDamage','temple']:[]),...(version>=462?['crashedShip462']:[]),...(version>=259?['worldFaction259']:[]),...(isSchema263OrLater(version)?['site263']:[]),...(isSchema277OrLater(version)?['filthFeet']:[]),...(heldAt277!==undefined?['shipCryptosleepHeldAt277']:[])])
     ||!integer(value.id,1)||!isMechanoidKind(value.mechKind)||version<197&&value.mechKind!=='scyther'||version<428&&value.mechKind==='centipede-burner'||!integer(value.x)||!integer(value.z)
     ||typeof value.state!=='string'||!['idle','moving','working','downed','dead'].includes(value.state)||!finite(value.heading,-Math.PI*2,Math.PI*2)
     ||!finite(value.moveCooldown,0,1000)||!integer(value.planCooldown,0,1000)||!Array.isArray(value.path)||!value.path.every(cell)
@@ -103,6 +104,7 @@ export function validateMechanoids(w:World,version:number=w.schemaVersion,ids:Nu
   if(version<194||!Array.isArray(w.mechanoids)){errors.push('Invalid mechanoid population.');return errors;}
   errors.push(...validateTempleMechGroups256(w));
   errors.push(...validateSiteMechGroups263(w));
+  if(version>=462)errors.push(...validateCrashedShipMechs462(w));
   const inBounds=(c:{x:number;z:number})=>c.x>=0&&c.z>=0&&c.x<w.width&&c.z<w.height;
   for(const m of w.mechanoids){
     if(!validMechanoidShape(m,version,w.tick,undefined,isCorePhysicalSchema297(version)?effectiveCore297(w):undefined)){errors.push('Invalid mechanoid shape.');continue;}

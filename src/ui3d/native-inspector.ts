@@ -1,3 +1,5 @@
+import {effectiveCore297} from '../sim/core-phase-297';
+import {defoliatorAge462,defoliatorRadius462} from '../sim/crashed-ship-state-462';
 import {excisableCarcinomas460} from '../sim/excise-carcinoma-460.ts';
 import {generalRemovalOptions459,generalRemovalRequestReason459} from '../sim/general-removal-459';
 import {COMMON_SURGERIES_458,commonSurgeryLabel458} from '../sim/common-surgery-458';
@@ -964,6 +966,14 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
   if (structure) {
     const max = structureMaxHp(structure), use = targetBuildingPlayerUse263(world, structure);
     if(max>0)rows.push(meterRow('structure-condition', 'Points de vie', Math.max(0, max - (structure.damage ?? 0)), max, undefined, `${Math.max(0, max - (structure.damage ?? 0))} / ${max}`));
+    const wreck=structure.crashedShip462;
+    if(wreck?.kind==='defoliator'){
+      const radius=defoliatorRadius462(defoliatorAge462(wreck,effectiveCore297(world)));
+      rows.push(row('ship-defoliation','Rayon de défoliation',`${radius.toLocaleString('fr-FR',{maximumFractionDigits:1})} cases`));
+    }
+    if(wreck?.kind==='psychic'){
+      rows.push(row('ship-drone-gender','Genre visé',wreck.gender==='male'?'Masculin':'Féminin'),row('ship-drone-level','Intensité de l’onde',['Faible','Moyenne','Forte','Extrême'][wreck.level-2]));
+    }
     rows.push(row('structure-orientation', 'Orientation', String(structure.orientation)));
     if (structure.material) rows.push(row('structure-material', 'Matériau', constructionMaterialLabel(structure.material)));
     if (structure.quality) rows.push(row('structure-quality', 'Qualité', structure.quality));

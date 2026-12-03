@@ -117,6 +117,8 @@ import {isSchema256Or257} from './schema-compatibility-257.ts';
 import {isCaveHiveKind256} from './cave-hive-state-256.ts';
 import {advanceActualHiveComponents256} from './cave-hive-tick-256.ts';
 import {advanceInfestation461} from './infestation-461.ts';
+import {advanceCrashedShipParts462} from './crashed-ship-runtime-462.ts';
+import {isCrashedShipKind462} from './crashed-ship-state-462.ts';
 import {captureAnimalCombatThreats256} from './cave-hive-lord-256.ts';
 import {applyMaterialPermission256} from './material-permission-256.ts';
 import {applyAreaMaterialPermission256} from './area-material-permission-256.ts';
@@ -685,6 +687,7 @@ export function canDesignate(world: World, command: DesignateCommand|import('./c
   if(command?.kind==='ship-reactor'){if(installing||!shipReactorUnlocked275(world))return refusal('invalid-command','Recherchez Réacteur stellaire pour construire cet édifice fixe.');const reason=shipReactorPlacementRefusal275(world,command);if(reason)return refusal('occupied',reason);}
   if(command&&inBounds(world,command.x,command.z)&&command.kind!=='mine'&&foggedCell256(world,cellIndex(world,command.x,command.z)))return refusal('missing-target','Cette cellule n’est pas encore découverte.');
   if(isCaveHiveKind256(command?.kind)&&(!installing||command.kind!=='glow-pod'||!isSchema256Or257(world.schemaVersion)||command.orientation!==0))return refusal('invalid-command','Cet édifice naturel est généré ; seul son vrai paquet peut être réinstallé.');
+  if(isCrashedShipKind462(command?.kind))return refusal('invalid-command','Les fragments de vaisseau arrivent en chute.');
   if(isLocalRoadProp256(command?.kind)||isShipChunk256(command?.kind))return refusal('invalid-command','Cet édifice routier est un vestige généré, sans commande de construction.');
   if(command&&Object.hasOwn(command,'bridge'))return refusal('invalid-command','La fondation est un état de terrain, pas un champ de commande.');
   if(command?.kind==='build-bridge'||command?.kind==='remove-bridge')return canDesignateBridge(world,command);
@@ -2071,14 +2074,15 @@ function advanceCoreMap297(world:World,boundary=false):CoreStepResult297 {
  const result=state.physics.advance(effectiveCore297(world));
   const infestation=world.infestation461?.tunnels.length?advanceInfestation461(world):undefined;
   const infestationChanged=!!(infestation?.tunnelsChanged||infestation?.structuresChanged||infestation?.actorsChanged||infestation?.plantsChanged);
-  if(infestationChanged){state.physics.invalidate('impact');state.movement.invalidate();state.frame?.invalidate();}
+  const shipChanged=(world.shipCrashHistory462||world.crashedShipIncoming462?.length)?advanceCrashedShipParts462(world,result.core):false;
+  if(infestationChanged||shipChanged){state.physics.invalidate('impact');state.movement.invalidate();state.frame?.invalidate();}
  if(result.requiresFull||moved.topologyChanged)state.frame?.invalidate();
  const frameStep301=state.frame?.advance(result.core);
  if(frameStep301?.requiresFull){state.physics.invalidate('impact');state.movement.invalidate();state.frame?.invalidate();}
  const expired=expirePhysicalActorTimers297(world);
  const idleStep300=state.idle?.advance(effectiveCore297(world));
  const contacts=state.contacts,core=result.core;
-  if(result.observerEffects297.threatsChanged||frameStep301?.requiresFull||infestation?.actorsChanged)contacts?.invalidateActive(core,'impact');
+  if(result.observerEffects297.threatsChanged||frameStep301?.requiresFull||infestation?.actorsChanged||shipChanged)contacts?.invalidateActive(core,'impact');
  const physicalActorChanges298=[...moved.actorsChanged,...result.actorsChanged,...expired,...(idleStep300?.actorsChanged??[]),...(frameStep301?.actorsChanged??[])];
  contacts?.notifyActorsChanged(core,physicalActorChanges298);
  const contactStep=contacts?.advance(core);
@@ -2088,7 +2092,7 @@ function advanceCoreMap297(world:World,boundary=false):CoreStepResult297 {
  if(reactorStep?.completed)event(world,'command',reactorStep.completed===1?'Un réacteur stellaire a terminé son démarrage.':`${reactorStep.completed} réacteurs stellaires ont terminé leur démarrage.`);
  if(result.requiresFull||frameStep301?.requiresFull){state.movement.invalidate();invalidateHumanMoveSpeed297(world);}
  const actorsChanged=[...new Set(contactStep?.actorsChanged.length?[...physicalActorChanges298,...contactStep.actorsChanged]:physicalActorChanges298)];
- state.result={...result,observerEffects297:{threatsChanged:result.observerEffects297.threatsChanged||moved.topologyChanged||!!frameStep301?.requiresFull,audioChanged:result.observerEffects297.audioChanged||moved.topologyChanged||!!frameStep301?.requiresFull},requiresFull:result.requiresFull||moved.requiresFull||infestationChanged||!!frameStep301?.requiresFull||!!reactorStep?.completed||!!contactStep?.requiresFull||!!idleStep300?.requiresFull,deferredChange297:moved.deferredChange297,doorsMoved297:moved.doorsMoved297,actorsChanged};
+ state.result={...result,observerEffects297:{threatsChanged:result.observerEffects297.threatsChanged||moved.topologyChanged||!!frameStep301?.requiresFull,audioChanged:result.observerEffects297.audioChanged||moved.topologyChanged||!!frameStep301?.requiresFull},requiresFull:result.requiresFull||moved.requiresFull||infestationChanged||shipChanged||!!frameStep301?.requiresFull||!!reactorStep?.completed||!!contactStep?.requiresFull||!!idleStep300?.requiresFull,deferredChange297:moved.deferredChange297,doorsMoved297:moved.doorsMoved297,actorsChanged};
  const movementCandidates=takeMovementMotionCandidates379(moved,world);
  if(!boundary&&movementCandidates&&!state.result.requiresFull){
   // Any later actual producer touching this actor cancels the movement pass's

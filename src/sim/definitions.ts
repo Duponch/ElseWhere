@@ -1,3 +1,4 @@
+import {crashedShipCells462,isCrashedShipKind462} from './crashed-ship-state-462.ts';
 import {isCrater439,craterCells439,CRATERS_439} from './crater-data-439.ts';
 import {ornateDoorSecondCell414} from './ornate-door-414.ts';
 import {watermillFootprint414,watermillFootprintContains414} from './watermill-content-414.ts';
@@ -59,6 +60,8 @@ export const STRUCTURE_DEFINITIONS = Object.freeze({
   'ancient-cryptosleep-casket':Object.freeze({id:'ancient-cryptosleep-casket',width:1,depth:2,blocksMovement:false}),
   column:Object.freeze({id:'column',width:1,depth:1,blocksMovement:false}),urn:Object.freeze({id:'urn',width:1,depth:1,blocksMovement:false}),
   'stele-large':Object.freeze({id:'stele-large',width:2,depth:2,blocksMovement:false}),'stele-grand':Object.freeze({id:'stele-grand',width:3,depth:3,blocksMovement:false}),sarcophagus:Object.freeze({id:'sarcophagus',width:1,depth:2,blocksMovement:false}),
+  'defoliator-ship-part':Object.freeze({id:'defoliator-ship-part',width:6,depth:3,blocksMovement:true}),
+  'psychic-droner-ship-part':Object.freeze({id:'psychic-droner-ship-part',width:6,depth:3,blocksMovement:true}),
   'ship-chunk':Object.freeze({id:'ship-chunk',width:2,depth:2,blocksMovement:false}),
   'ancient-road-barrier':Object.freeze({id:'ancient-road-barrier',width:1,depth:1,blocksMovement:false}),
   'ancient-road-lamp':Object.freeze({id:'ancient-road-lamp',width:1,depth:1,blocksMovement:false}),
@@ -213,6 +216,7 @@ export function footprintContains(entity: FootprintEntity, cell: Cell): boolean 
   if(kind==='cryptosleep-casket')return cryptosleepCells271(entity,entity.orientation??0).some(c=>c.x===cell.x&&c.z===cell.z);
   if(kind==='ancient-cryptosleep-casket')return ancientCasketCells256(entity,entity.orientation??0).some(c=>c.x===cell.x&&c.z===cell.z);
   if(kind==='ship-chunk')return dx>=0&&dx<=1&&dz>=0&&dz<=1;
+  if(isCrashedShipKind462(kind))return dx>=-2&&dx<=3&&dz>=-1&&dz<=1;
   if(isAncientMonumentKind256(kind))return ancientMonumentCells256(kind,entity,entity.orientation??0).some(c=>c.x===cell.x&&c.z===cell.z);
   if(kind==='nutrient-paste-dispenser'){const d=FOOTPRINT_DIRECTIONS[entity.orientation??0]!,side=FOOTPRINT_DIRECTIONS[((entity.orientation??0)+1)%4]!,along=dx*d[0]+dz*d[1],across=dx*side[0]+dz*side[1];return along>=-1&&along<=2&&Math.abs(across)<=1;}
   if(kind==='hydroponics-basin'){const d=FOOTPRINT_DIRECTIONS[entity.orientation??0]!,along=dx*d[0]+dz*d[1];return along>=0&&along<=3&&dx===d[0]*along&&dz===d[1]*along;}
@@ -249,6 +253,7 @@ export function footprintCells(entity: FootprintEntity): Cell[] {
   if(kind==='cryptosleep-casket')return cryptosleepCells271(entity,entity.orientation??0);
   if(kind==='ancient-cryptosleep-casket')return ancientCasketCells256(entity,entity.orientation??0);
   if(kind==='ship-chunk')return Array.from({length:4},(_,i)=>({x:entity.x+i%2,z:entity.z+Math.floor(i/2)}));
+  if(isCrashedShipKind462(kind))return crashedShipCells462(entity);
   if(isAncientMonumentKind256(kind))return ancientMonumentCells256(kind,entity,entity.orientation??0);
   if(kind==='nutrient-paste-dispenser'){const d=FOOTPRINT_DIRECTIONS[entity.orientation??0]!,side=FOOTPRINT_DIRECTIONS[((entity.orientation??0)+1)%4]!;return [-1,0,1,2].flatMap(a=>[-1,0,1].map(b=>({x:entity.x+d[0]*a+side[0]*b,z:entity.z+d[1]*a+side[1]*b})));}
   if(kind==='pod-launcher')return [...cells,podLauncherFarCell409(entity,entity.orientation??0)];

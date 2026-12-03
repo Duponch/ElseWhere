@@ -70,6 +70,7 @@ export function structureBeauty(structure:BeautyStructure,version:number=SCHEMA_
   if(isShipCasketKind277(structure.kind))return SHIP_CASKET_CONTENT_277.beauty;
   if(isShipPartKind276(structure.kind))return 0; // Fixed inputs, no Stuff or Beauty override.
   if(structure.kind==='ship-chunk')return -20;
+  if(structure.kind==='defoliator-ship-part'||structure.kind==='psychic-droner-ship-part')return -200;
   if(structure.kind==='brewery'||structure.kind==='fermenting-barrel')return 0;
   if(structure.kind==='geothermal-generator')return -30;
   if(structure.kind==='chemfuel-generator')return -20;

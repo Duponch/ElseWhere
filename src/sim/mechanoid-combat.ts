@@ -1,3 +1,4 @@
+import {withinCrashedShipDuty462} from './crashed-ship-mechs-462.ts';
 import {advanceMechPsychic417} from './psychic-lance-targets-417.ts';
 import {shiftActorPath297} from './actor-path-source-297.ts';
 import {markActorRecordSource297} from './actor-record-source-297.ts';
@@ -79,7 +80,7 @@ export function mechanoidMeleeTools(m:Mechanoid):MeleeTool[] {
 const EMPTY:ReadonlySet<number>=new Set();
 function present(w:World,m:Mechanoid,core:number):LivingTarget|undefined {
   const order=m.melee?.order;if(!order||order.structure||core>=order.jobUntilCore!)return;
-  const t=combatTarget(w,order.targetId);return t&&mechanoidEnemy(w,m,t)&&distanceSquared(m,t)<=72**2?t:undefined;
+  const t=combatTarget(w,order.targetId);return t&&mechanoidEnemy(w,m,t)&&withinCrashedShipDuty462(m,t)&&distanceSquared(m,t)<=72**2?t:undefined;
 }
 /** Acquisition uses actual populations and one supplied pair/navigation budget.
  * Null means incomplete; it never commits a target or consumes randomness. */
@@ -88,7 +89,7 @@ function acquire(w:World,m:Mechanoid,budget:SearchBudget,batch:MechanoidCombatBa
   const candidates:LivingTarget[]=[];
   for(const t of [...w.pawns,...(w.wildlife?.animals??[]),...m.psychicBerserk417===undefined?[]:w.mechanoids??[]]){
     if(budget.pairs<=0)return null;budget.pairs--;
-    if(!mechanoidEnemy(w,m,t)||distanceSquared(m,t)>65**2)continue;
+    if(!mechanoidEnemy(w,m,t)||!withinCrashedShipDuty462(m,t)||distanceSquared(m,t)>65**2)continue;
     if(budget.pairs<=0)return null;budget.pairs--;
     if(clearShotSegment(batch.grid(),m,t))candidates.push(t);
   }

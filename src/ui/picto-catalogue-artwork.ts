@@ -1,9 +1,11 @@
+import {drawCrashedShipArtwork462} from './crashed-ship-artwork-462';
 import type {Drawing,PictoPalette} from './picto-artwork';
 
 /** Additional catalogue subjects in the same 64-point ink as the original set.
  * Material variants carry the pigment of their actual delivered item. */
 export function drawCatalogueArtwork(d:Drawing,id:string,material:string|undefined,p:PictoPalette):boolean {
  const fill=material??p.sage;
+ if(drawCrashedShipArtwork462(d,id,p))return true;
  if(material!==undefined&&id.startsWith('neurotrainer-')){
   // The Core skill variants all use the same physical SkillNeurotrainer.
   d.path('M 13 39 L 13 27 Q 13 21 20 18 L 45 14 Q 52 15 53 24 L 52 38 Q 50 45 43 46 L 23 50 Q 15 48 13 39 Z',p.silver);
