@@ -86,7 +86,7 @@ it('keeps already carried construction material at delivery with zero remaining 
 
 it('resumes a prepared grave wait at physical contact and deposits the same corpse after the remaining Core time',()=>{
  const {w,actor,other,body}=funeralFixture();other.priorities.haul=0;
- const grave=fixtureBuilding(w,'grave',25,16);grave.grave=initialGrave();
+ const grave:Structure=fixtureBuilding(w,'grave',25,16);grave.grave=initialGrave();
  const corpse=w.piles.find(q=>q.id===body.body?.pileId)!;
  expect(applyCommand(w,{type:'order-bury',pawnId:actor.id,bodyPawnId:body.id,graveId:grave.id}).ok).toBe(true);
  for(let i=0;i<200&&actor.burial?.phase!=='bury';i++)stepWorld(w);
@@ -96,8 +96,8 @@ it('resumes a prepared grave wait at physical contact and deposits the same corp
  ctx.thingIds.set('Corpse1',corpse.id);ctx.thingIds.set('Grave1',grave.id);
  sourceJob(ctx,actor,'<def>HaulToContainer</def><targetA>Thing_Corpse1</targetA><targetB>Thing_Grave1</targetB><count>0</count><playerForced>True</playerForced>','<curToilIndex>7</curToilIndex><ticksLeftThisToil>130</ticksLeftThisToil>');
  importActiveJobs(ctx);expect(actor.burial).toMatchObject({corpseId:corpse.id,graveId:grave.id,phase:'bury',progress:37});check(ctx);
- stepWorld(w,12);expect(grave.grave.corpseId).toBeUndefined();stepWorld(w);
- expect(grave.grave.corpseId).toBe(corpse.id);expect(corpse.owner).toEqual({type:'grave',graveId:grave.id});check(ctx);
+ stepWorld(w,12);expect(grave.grave!.corpseId).toBeUndefined();stepWorld(w);
+ expect(grave.grave!.corpseId).toBe(corpse.id);expect(corpse.owner).toEqual({type:'grave',graveId:grave.id});check(ctx);
 });
 
 it('resumes existing shell and breach-axe bills and their six source reservations without adding research',()=>{

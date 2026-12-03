@@ -22,7 +22,7 @@ export const STORAGE_FILTER_TREE:readonly StorageFilterNode[]=[
   branch('foods','Aliments',[
     branch('meals','Plats',leaves((id,k)=>k==='food'&&(id.endsWith('-meal')||id==='pemmican'||id==='legacy-portion'))),
     branch('raw-food','Aliments crus',[
-      branch('meat','Viandes crues',leaves(id=>isAnimalMeat(id)||id==='megaspider-meat')),
+      branch('meat','Viandes crues',leaves(isAnimalMeat)),
       branch('vegetarian','Végétaux',leaves(id=>rawPlantFood.has(id))),
       branch('animal-products','Produits animaliers',[
         ...leaves(id=>id==='milk'||id==='insect-jelly'),

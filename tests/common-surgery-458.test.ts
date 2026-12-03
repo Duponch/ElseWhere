@@ -49,7 +49,7 @@ it('uses an allowed herbal dose for zero-work anesthesia and preserves it when o
  const f=fixture('anesthetize','herbal-medicine'),{w,patient,doctor}=f;patient.medicalCare='herbal';
  until(w,()=>lyingPatient(patient));enable(f);until(w,()=>patient.health!.anesthetic!==undefined);
  expect(surgeryWorkFor405(undefined,false,'anesthetize')).toBe(0);expect(units(w)).toBe(2);expect(doctor.surgery).toBeUndefined();
- const before=structuredClone(patient.health!.anesthetic);stepWorld(w,2);expect(patient.health!.anesthetic?.bornAt).toBe(before.bornAt);expect(patient.health!.anesthetic?.expiresAtCore).toBe(before.expiresAtCore);checkpoint(w);
+ const before=structuredClone(patient.health!.anesthetic!);stepWorld(w,2);expect(patient.health!.anesthetic?.bornAt).toBe(before.bornAt);expect(patient.health!.anesthetic?.expiresAtCore).toBe(before.expiresAtCore);checkpoint(w);
 });
 
 it('euthanizes only after the actual dose and 500 surgical work, then saves the humane consequences',()=>{
