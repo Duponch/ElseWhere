@@ -47,9 +47,8 @@ test('physical 50-wood construction, cooling without refrigeration, empty refill
   const baseline=structuredClone(w);baseline.structures.find(s=>s.id===cooler.id)!.fuel!.ticks=0;baseline.structures.find(s=>s.id===cooler.id)!.fuel!.autoRefuel=false;
   stepWorld(w,500);stepWorld(baseline,500);
   expect(w.thermal!.regions[0]!.temperature).toBe(17);
-  // This room has an actual entrance now. Its independent uncooled replay
-  // reaches this temperature after the same 500 ticks and outside exchange.
-  expect(baseline.thermal!.regions[0]!.temperature).toBeCloseTo(21.85715443,8);
+  // The uncooled control exchanges with its exterior at Core7 modulo 120.
+  expect(baseline.thermal!.regions[0]!.temperature).toBeCloseTo(21.81365078,8);
   const food=w.piles.find(p=>p.item==='rice')!,other=baseline.piles.find(p=>p.id===food.id)!;
   expect(rotAge(food,w.tick)).toBe(rotAge(other,baseline.tick));expect(food.rot?.rate??1).toBe(1);
   expect(canStandAt(w,cooler)).toBe(false);expect(furnitureDelay(w,{x:15,z:16},cooler)).toBe(3);
