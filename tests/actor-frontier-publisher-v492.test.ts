@@ -13,6 +13,7 @@ import{physicalVisibleCoreMap297,coreMapId297}from'../src/bridge/core-phase-data
 import{TerrainJournalSnapshotEncoder}from'../src/bridge/terrain-journal-encoder';
 import{peekTerrainJournalCursor,markTerrainCellChanged,invalidateTerrainJournal,TERRAIN_JOURNAL_CAPACITY}from'../src/sim/terrain-mutation-journal';
 import{adultAgeTicks}from'../src/sim/animal-life';
+import{PawnLayer}from'../src/render/PawnLayer';
 import type{World}from'../src/sim/types';
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
 function setup(doorAtCore?:number,frontier=true,enroll=true,seed?:(world:World)=>void){
@@ -66,6 +67,37 @@ test('a real macro needs an explicit post-suffix membership/dependency proof bef
  const borrowed=row.fields.planCooldown;second.planCooldown=0;assert.equal(row.fields.planCooldown,borrowed,'Prepared rows do not retain mutable actor fields');
  const staged=h.owner.prepare(tx.packet);h.p.commitPhase(tx,1020);const projection=h.owner.commit(staged);assert.equal(projection.actorScene.core,10);assert.equal(effectiveCore297(projection.world),0);assert.equal(projection.world,h.fullWorld);
  const record=projection.actorScene.byId[second.id]!;assert.ok(record.kind==='human');assert.equal(record.actor.planCooldown,borrowed);
+});
+test('a self-contained leisure pose and its end match a literal Full in the Main streams',()=>{
+ const h=setup(undefined,true,true,w=>{delete w.pawns[0]!.draft;w.pawns[0]!.planCooldown=20;});
+ const shadow=new PawnLayer(),literal=new PawnLayer(),world=h.local(),pawn=world.pawns[0]!;
+ const stream=(layer:PawnLayer)=>{
+  const geometry=layer.feedbackSource!;
+  return ['aFrom','aTo','aMotion','aCargo'].map(name=>{
+   const row=geometry.getAttribute(name);return [row.getX(0),row.getY(0),row.getZ(0),row.getW(0)];
+  });
+ };
+ try{
+  shadow.update(h.fullWorld,1,true);literal.update(h.fullWorld,1,true);
+  for(const recreating of [true,false]){
+   for(let i=0;i<10;i++)h.step(false);
+   pawn.state=recreating?'recreating':'idle';
+   pawn.recreation.task=recreating?{activity:'skygaze',buildingId:null,target:{x:pawn.x,z:pawn.z},phase:'active',elapsed:0}:null;
+   assert.deepEqual(validateWorld(h.root),[]);
+   const whole=serializeCampaign(h.root);
+   h.p.observeMacroActors297(world);assert.equal(h.p.canPublishActors297,true);
+   const tx=h.p.preparePhase(world,h.motion.snapshot(),6),phase=h.owner.commit(h.owner.prepare(tx.packet));
+   h.p.commitPhase(tx,1100+tx.packet.toCore);
+   assert.equal(phase.world,h.fullWorld);
+   assert.deepEqual(phase.actorScene.humans[0]!.recreation.task,pawn.recreation.task);
+   const poses=new Map(phase.poses297?.map(row=>[row.id,row]));assert.ok(poses.has(pawn.id));
+   const view={...h.fullWorld,tick:world.tick,phaseCore297:world.phaseCore297,pawns:phase.actorScene.humans.map(p=>({...p}))};
+   shadow.updatePhase297(h.fullWorld,view,poses,new Set([0]),poses,new Map());
+   literal.update(world,literal.blend.value,false);
+   assert.deepEqual(stream(shadow),stream(literal));
+   assert.equal(serializeCampaign(h.root),whole,'Only the publication changed');
+  }
+ }finally{shadow.dispose();literal.dispose();}
 });
 test('dependency change atmacro10 stays hard after a later macro returns to baseline; only commitFull reseeds it',()=>{
  const h=setup(),pawn=h.local().pawns[0]!;assert.ok(pawn.appearance);const original=pawn.appearance.hairColor;
