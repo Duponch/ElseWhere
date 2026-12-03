@@ -17,6 +17,7 @@ import {unavailableEcologyItem} from '../src/sim/cave-products-256.ts';
 import {penAnimalsForVersion} from '../src/sim/animal-pens.ts';
 import {validConstructionMaterial} from '../src/sim/construction-materials.ts';
 import {APPAREL} from '../src/sim/apparel-definitions.ts';
+import {extendApparelPolicies308,extendApparelPolicies312} from '../src/sim/apparel-policy.ts';
 import {visitorClothingStuff314} from '../src/sim/trade-stock.ts';
 import {orbitalTextileStock383} from '../src/sim/textile-stock-383.ts';
 import {drawLiveStock407} from '../src/sim/trader-animals-407.ts';
@@ -115,6 +116,16 @@ it('includes the real species in contemporary caravan stock and farm arrivals wi
   w.wildlife!.animals=[];if(resolveSelectedFarmAnimals305(w,seed*7411))for(const a of w.wildlife!.animals)if(a.species==='cow'||a.species==='sheep'){arrivals.add(a.species);expect(a.domestic).toBeDefined();}
  }
  expect([...arrivals].sort()).toEqual(['cow','sheep']);check(w);
+});
+
+it('keeps the historical wool policy expansion distinct from a new sheep-wool catalogue',()=>{
+ const legacy={allowedItems:['muffalo-wool-shirt','plainleather-duster'],allowedMaterials:['muffalo-wool','plainleather']};
+ extendApparelPolicies308([legacy]);extendApparelPolicies312([legacy]);
+ expect(legacy.allowedItems).toEqual(expect.arrayContaining(['alpaca-wool-shirt','alpaca-wool-tshirt','dog-leather-duster','dog-leather-jacket']));
+ expect(legacy.allowedMaterials).toContain('alpaca-wool');
+ expect([...legacy.allowedItems,...legacy.allowedMaterials].every(item=>!item.startsWith('sheep-wool'))).toBe(true);
+ const modern=camp('sheep').w.apparelPolicies![0]!;
+ expect(modern.allowedItems).toContain('sheep-wool-shirt');expect(modern.allowedMaterials).toContain('sheep-wool');
 });
 
 it.each(['cow','sheep'] as const)('owns distinct %s geometry for both styles and complete original SVG artwork',species=>{

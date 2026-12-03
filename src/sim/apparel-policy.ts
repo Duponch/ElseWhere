@@ -9,6 +9,7 @@ import {ARMOR_STUFFS267,ARMOR_STUFF_DEFINITIONS267,SMITHING_APPAREL_ITEMS267,isS
 import {FABRIC_TEXTILES308,TEXTILE_APPAREL_ITEMS308,TEXTILE_MATERIALS308,isTextileApparelItem308,isTextileMaterial308} from './textile-apparel-308.ts';
 import {DEVILSTRAND_APPAREL_ITEMS_358,isDevilstrandApparel358} from './devilstrand-358.ts';
 import {SPECIAL_APPAREL_ITEMS_383,SPECIAL_TEXTILE_MATERIALS_383,isHumanLeather422,isPatchleather403,isSpecialApparel383,isSpecialTextileMaterial383} from './special-textiles-383.ts';
+import {isFarmAnimalItem454} from './farm-animals-454.ts';
 
 export type ApparelPolicyMaterial=ApparelMaterial|ArmorStuff267;
 export const APPAREL_POLICY_MATERIALS267:readonly ApparelPolicyMaterial[]=Object.freeze([...APPAREL_MATERIALS,...ARMOR_STUFFS267]);
@@ -143,10 +144,11 @@ export function extendApparelPolicies308(policies:unknown):void {
     const allowLeather=new Set(['tribalwear','shirt','pants','duster','parka'].filter(f=>items.includes(`plainleather-${f}`)));
     const allowWool=new Set(['tribalwear','shirt','pants','duster','parka','tuque'].filter(f=>items.includes(`muffalo-wool-${f}`)));
     for(const item of TEXTILE_APPAREL_ITEMS308){
+      if(isFarmAnimalItem454(item))continue;
       const cut=item.lastIndexOf('-'),material=item.slice(0,cut),family=item.slice(cut+1);
       if((wools as readonly string[]).includes(material)?allowWool.has(family):allowLeather.has(family))add(items,item);
     }
-    for(const m of TEXTILE_MATERIALS308)if((wools as readonly string[]).includes(m)?materials.includes('muffalo-wool'):materials.includes('plainleather'))add(materials,m);
+    for(const m of TEXTILE_MATERIALS308)if(!isFarmAnimalItem454(m)&&((wools as readonly string[]).includes(m)?materials.includes('muffalo-wool'):materials.includes('plainleather')))add(materials,m);
   }
 }
 /** Migration 311 -> 312: a policy that allowed a material's button-down shirt
