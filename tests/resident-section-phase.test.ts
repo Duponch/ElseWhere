@@ -119,6 +119,29 @@ test('a complete graphic anchor can carry only the changed rows of campaign hist
  h.expectSame(unchanged);
 });
 
+test('a complete graphic anchor retains unchanged letter rows and preserves archive ordering',()=>{
+ const h=harness();
+ h.world.letters352={revision:1,next:3,stack:[1,2],pinned:[],archive:[
+  {id:1,tick:0,cls:'neutral',title:'Premier courrier',text:'Premier courrier',targets:[]},
+  {id:2,tick:0,cls:'neutral',title:'Second courrier',text:'Second courrier',targets:[]},
+ ]};
+ const before=h.expectSame(h.capture());
+ h.world.letters352.stack.shift();
+ Object.assign(h.world.letters352.archive[1]!,{read:true});
+ const next=h.capture();
+ if(next.wire.type!=='resident-section-phase')throw Error('Missing letter journal on complete graphic anchor');
+ expect(next.wire.phase.retainGraphics).toBeUndefined();
+ expect(next.wire.phase.sections?.letters352).toStrictEqual({fields:[],history:[
+  ['stack',{length:1,rows:[[0,2]]}],['archive',{length:2,rows:[[1,h.world.letters352.archive[1]]]}],
+ ]});
+ const after=h.expectSame(next);
+ expect(after.letters352?.archive[0]).toStrictEqual(before.letters352?.archive[0]);
+ const unchanged=h.capture();
+ if(unchanged.wire.type!=='resident-section-phase')throw Error('Missing stable letter journal');
+ expect(unchanged.wire.phase.sections?.letters352).toStrictEqual({fields:[]});
+ expect(h.expectSame(unchanged).letters352).toBe(after.letters352);
+});
+
 test('a bad family or a late refusal never advances the common predecessor; retry stays exact',()=>{
  const h=harness();h.expectSame(h.capture());
  h.world.pawns[0]!.rest-=.01;

@@ -1,6 +1,7 @@
 /** Exact transport for the sections that do not yet have a dedicated wire
  * codec. A delta borrows from one admitted predecessor only. */
 import {CAMPAIGN_FIELDS} from '../sim/secondary-site-state';
+import {hasOwnedRetainedJobsShape379} from './resident-full-retained-379';
 
 type Data = Record<string, unknown>;
 
@@ -25,6 +26,8 @@ const record = (value: unknown): value is Data => dataObject(value) && !Array.is
 const MAX_NODES = 262144;
 const MAX_ROWS = 65536;
 const historyLists = new Set(['tales', 'playLog', 'series', 'pawnRecords', 'quests408']);
+const letterLists = new Set(['stack', 'archive', 'pinned']);
+const journaledLists = (key: string) => key === 'history407' ? historyLists : key === 'letters352' ? letterLists : undefined;
 
 /** Leave aliases, accessors and unusual representations on the existing
  * literal path. Only an exact own-data tree can borrow individual records. */
@@ -69,12 +72,13 @@ function edits(key: SectionKey, before: object, next: object): SectionChange | u
   if (keys.length !== previous.length || keys.some((name, i) => name !== previous[i])) return;
   const fields: [string, unknown][] = [];
   const history: [string, ArrayChange][] = [];
+  const lists = journaledLists(key);
   let owners: ArrayChange | undefined;
   for (const name of keys) {
     const a = before[name], b = next[name];
     if (key === 'worldPawns' && name === 'owners' && Array.isArray(a) && Array.isArray(b)) {
       owners = arrayEdits(a, b);
-    } else if (key === 'history407' && historyLists.has(name) && Array.isArray(a) && Array.isArray(b)) {
+    } else if (lists?.has(name) && Array.isArray(a) && Array.isArray(b)) {
       const change = arrayEdits(a, b);
       if (change.rows.length || change.length !== a.length) history.push([name, change]);
     } else if (!same(a, b)) fields.push([name, b]);
@@ -152,6 +156,11 @@ export class ResidentSectionValues {
       if (value === restored?.[key]) {
         const size = this.sizes.get(value)!;
         if (size.nodes <= MAX_NODES && size.depth <= 20) values[key] = value;
+      } else if (key === 'jobs' && Array.isArray(value) && typeof source.nextId === 'number' && hasOwnedRetainedJobsShape379(value, source.nextId)) {
+        // The retained jobs owner already copied, checked and froze the rows
+        // and their distinct scalar escrows. Register the exact tree size.
+        this.sizes.set(value, {nodes: 1 + 2 * value.length, depth: value.length ? 2 : 0});
+        values[key] = value;
       } else if (tree(value, new Set())) {
         const copy = structuredClone(value);
         this.seal(copy);
@@ -162,9 +171,9 @@ export class ResidentSectionValues {
   }
 }
 
-export function prepareSectionEdits(packet: object, world: Data, before: SectionValues, only?: SectionKey): SectionEdits | undefined {
+export function prepareSectionEdits(packet: object, world: Data, before: SectionValues, keys: readonly SectionKey[] = sectionKeys): SectionEdits | undefined {
   const changes: SectionEdits = {}, selected = new Set<string>(), roots = new Map<object, SectionKey>(), shared=new Set<SectionKey>();
-  for (const key of only === undefined ? sectionKeys : [only]) {
+  for (const key of keys) {
     const prior = before[key], next = world[key], nodes = new Set<object>();
     if (!prior || !dataObject(next) || !tree(next, nodes)) continue;
     const change = edits(key, prior, next);
@@ -223,9 +232,10 @@ function restoreObject(key: string, previous: Data, edit: unknown): Data | undef
     if (owners !== previous.owners) (out ??= { ...previous }).owners = owners;
   }
   if (own(edit, 'history')) {
-    if (key !== 'history407' || !Array.isArray(edit.history) || !edit.history.length || edit.history.length > historyLists.size) return;
+    const lists = journaledLists(key);
+    if (!lists || !Array.isArray(edit.history) || !edit.history.length || edit.history.length > lists.size) return;
     for (const row of edit.history) {
-      if (!Array.isArray(row) || row.length !== 2 || !historyLists.has(row[0]) || seen.has(row[0]) || !own(previous, row[0])) return;
+      if (!Array.isArray(row) || row.length !== 2 || !lists.has(row[0]) || seen.has(row[0]) || !own(previous, row[0])) return;
       const before = previous[row[0]];
       if (!Array.isArray(before)) return;
       const after = restoreArray(before, row[1]);

@@ -132,7 +132,7 @@ function expandSectionPhase(message:any):any {
         for(const [field,value] of edits.fields){if(!Object.hasOwn(prior,field))throw Error('Unknown resident section field');Object.defineProperty(next,field,{value,writable:true,enumerable:true,configurable:true});}
         if(edits.owners)next.owners=applySectionRows(prior.owners,edits.owners);
         for(const [field,rows] of edits.history??[]){
-          if(key!=='history407'||!Object.hasOwn(prior,field)||!Array.isArray(prior[field]))throw Error('Unknown history list');
+          if(!['history407','letters352'].includes(key)||!Object.hasOwn(prior,field)||!Array.isArray(prior[field]))throw Error('Unknown history or letter list');
           next[field]=applySectionRows(prior[field],rows);
           count.writes+=rows.rows.length;
         }

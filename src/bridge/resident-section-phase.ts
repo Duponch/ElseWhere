@@ -3,6 +3,7 @@ import {captureSectionValues,prepareSectionEdits,ResidentSectionValues,restoreSe
 
 type Packet=SnapshotMessage<true>;
 type Revision={readonly epoch:number;readonly revision:number;readonly core:number;readonly nextId:number;readonly sections?:SectionValues};
+const anchorJournals=['letters352','history407'] as const;
 
 /** A state phase continues the last committed resident World. Physical actors
  * may already be ahead of that World; the Native Core owner still checks
@@ -44,24 +45,25 @@ export class ResidentSectionPhaseEncoder {
  prepare(packet:Packet,calm:boolean,transport?:{readonly publication:object;readonly auxiliary:object},retainGraphics=false):{readonly phase:ResidentSectionPhase|undefined;readonly commit:()=>void} {
   const previous=this.previous,next=revision(packet);
   let phase:ResidentSectionPhase|undefined;
-  let history:SectionValues|undefined;
+  let restored:SectionValues|undefined;
   if(packet.speed===6&&continues(previous,packet,next)&&next.nextId>=previous.nextId){
    const encoded=transport?.publication as Packet|undefined;
-   const sharesHistory=!!encoded&&encoded.world.history407===packet.world.history407;
+   const shared=encoded?anchorJournals.filter(key=>encoded.world[key]===packet.world[key]):[];
    const before=previous.sections;
-   const sections=encoded&&before&&(calm||sharesHistory)?prepareSectionEdits(transport!,encoded.world as unknown as Record<string,unknown>,before,calm?undefined:'history407'):undefined;
-   // The graphic anchor may be new even when the campaign history has a
-   // usable predecessor. Advance its detached Worker copy by the same rows.
-   if(sections?.history407&&before&&sharesHistory){
-    history=restoreSectionEdits({history407:0},{history407:sections.history407},before);
-    if(!history)delete sections.history407;
+   const sections=encoded&&before&&(calm||shared.length)?prepareSectionEdits(transport!,encoded.world as unknown as Record<string,unknown>,before,calm?undefined:shared):undefined;
+   // The graphic anchor can advance while these campaign lists continue
+   // from the same resident revision. Apply their rows to the Worker copy too.
+   if(sections&&before)for(const key of shared){
+    if(!sections[key])continue;
+    const kept=restoreSectionEdits({[key]:0},{[key]:sections[key]},before);
+    if(kept)Object.assign(restored??={},kept);else delete sections[key];
    }
    const carriesSections=sections&&Object.keys(sections).length>0;
    if(calm||carriesSections)phase={epoch:next.epoch,baseRevision:previous.revision,revision:next.revision,fromCore:previous.core,toCore:next.core,
     ...next.nextId===previous.nextId?{}:{allocator:next.nextId},...carriesSections?{sections}:{},...retainGraphics?{retainGraphics:true}:{}};
   }
   if(retainGraphics&&!phase)throw Error('A retained graphic anchor requires a resident phase');
-  const sections=packet.speed===6&&transport?captureSectionValues(packet.world,history):undefined;
+  const sections=packet.speed===6&&transport?captureSectionValues(packet.world,restored):undefined;
   return {phase,commit:()=>{
    if(this.previous!==previous)throw Error('Lost resident section phase producer predecessor');
    this.previous=sections?{...next,sections}:next;
