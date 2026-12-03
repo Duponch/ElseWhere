@@ -703,3 +703,18 @@ export function withHistoricalVersion(old:Record<string,unknown>,version:number)
 export function numberOnlyWorld(old:Record<string,unknown>):World {
   return deserializeWorld(withHistoricalVersion(old,Number(old.schemaVersion)+1));
 }
+
+/** Explicit test-only historical projection. Ordinary asOldSchema preserves
+ * a recorded forced utility loss so the old validator can refuse it. A fixture
+ * exercising a different old rule may deliberately remove only this content. */
+export function withoutForcedUtilityLoss473(json:string):string {
+  const visit=(value:unknown):void=>{
+    if(!value||typeof value!=='object')return;
+    if(Array.isArray(value)){for(const entry of value)visit(entry);return;}
+    const row=value as Record<string,unknown>;
+    if(Array.isArray(row.injuries)&&Array.isArray(row.missing)&&Number.isSafeInteger(row.nextInjuryId))
+      row.missing=row.missing.filter(part=>!part||typeof part!=='object'||(part as {part?:unknown}).part!=='waist');
+    for(const child of Object.values(row))visit(child);
+  };
+  const value=JSON.parse(json);visit(value);return JSON.stringify(value);
+}
