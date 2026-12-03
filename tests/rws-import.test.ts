@@ -131,6 +131,7 @@ describe('Conversion of the small colony',()=>{
   const bed=w.structures.find(s=>s.kind==='bed')!;expect(bed).toMatchObject({quality:'good',material:'wood'});
   expect(footprintCells(bed).map(c=>`${c.x},${c.z}`).sort()).toEqual(['4,14','4,15']);
   expect(w.structures.find(s=>s.kind==='table')).toMatchObject({quality:'normal'});
+  expect(w.structures.find(s=>s.kind==='telescope')).toMatchObject({x:6,z:13,orientation:2,material:'wood'});
  });
  it('imports colonists with identity, traits, Core backstories, skills, priorities, health and gear',()=>{
   expect(w.pawns).toHaveLength(2);
@@ -148,7 +149,8 @@ describe('Conversion of the small colony',()=>{
   expect(alma.health?.missing).toEqual([expect.objectContaining({part:'left-pinky'})]);
   expect(bruno.health?.artificialParts).toEqual([expect.objectContaining({part:'left-leg',kind:'peg-leg'})]);
   const gear=(id:number,type:string)=>w.piles.filter(p=>p.owner.type===type&&'pawnId' in p.owner&&p.owner.pawnId===id).map(p=>p.item);
-  expect(gear(alma.id,'apparel')).toEqual(['cloth-shirt']);expect(gear(alma.id,'equipment')).toEqual(['revolver']);expect(gear(alma.id,'inventory')).toEqual(['simple-meal']);
+  expect(gear(alma.id,'apparel')).toEqual(['cloth-shirt','shield-belt']);expect(gear(alma.id,'equipment')).toEqual(['revolver']);expect(gear(alma.id,'inventory')).toEqual(['simple-meal']);
+  expect(w.piles.find(p=>p.item==='shield-belt')?.apparel).toMatchObject({quality:'normal',hitPoints:100,shield396:{energy:0,resetTicks:0,atCore:360000}});
   expect(w.piles.find(p=>p.item==='revolver')?.weapon).toMatchObject({quality:'masterwork',hitPoints:80});
   expect(gear(bruno.id,'apparel')).toEqual(['muffalo-wool-pants']);expect(gear(bruno.id,'equipment')).toEqual(['steel-longsword']);
  });
@@ -186,9 +188,10 @@ describe('Conversion of the small colony',()=>{
   const home=Array.from({length:400},(_,i)=>i).filter(i=>i%20>=1&&i%20<=10&&Math.floor(i/20)>=9&&Math.floor(i/20)<=18);
   expect(w.home).toEqual(home);
  });
- it('names every loss in the French report',()=>{
+ it('reports the retained items and the exact omissions of map-only conversion in French',()=>{
   const report=frenchReport({title:'Petite colonie',conversion});
-  for(const lost of ['Télescope : absent','Ceinture bouclier','Thrumbo','Lucifèrium','Laine de mouton','sans planète'])expect(report).toContain(lost);
+  for(const row of ['| Telescope | 1 | repris | Télescope |','| Apparel_ShieldBelt | 1 | repris | Ceinture bouclier |','| Thrumbo (sauvage) | 1 | repris | Thrumbo |','| Luciferium | 1 | repris | Luciférium |','| Apparel_Pants (WoolSheep) | 1 | adapté |'])expect(report).toContain(row);
+  for(const loss of ['Date de la sauvegarde non reprise (carte sans planète)','Brouillard des zones inexplorées : sans planète','| Plant_Ambrosia | 1 | perdu |','| Plant_Grass | 1 | perdu |','| Plant_TreeOak | 1 | perdu |'])expect(report).toContain(loss);
   expect(report).not.toContain('Pyromane : trait absent');
  });
  it('runs a few hundred ticks and stays valid',()=>{
