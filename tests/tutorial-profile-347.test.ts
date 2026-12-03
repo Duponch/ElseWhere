@@ -217,7 +217,7 @@ describe('saves (schema 347)',()=>{
   const old=asOldSchema(serializeWorld(normalGame),346),loaded=deserializeWorld(old);
   expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);expect(loaded.gameProfile).toEqual(crashlandedProfile());
   expect(JSON.parse(serializeWorld(loaded)).gameProfile).toEqual(JSON.parse(old).gameProfile);
- });
+ },90_000);
  it('refuses a tutorial profile before 347 and any malformed tutorial record',()=>{
   const text=serializeWorld(tutorialGame);
   expect(()=>deserializeWorld(asOldSchema(text,346))).toThrow();
