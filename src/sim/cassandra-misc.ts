@@ -1,3 +1,5 @@
+import {canOfferWandererJoin464,offerWandererJoin464} from './wanderer-join-464.ts';
+import {VerseRand} from './verse-rand.ts';
 import {captureHerdMigration463} from './herd-migration-463.ts';
 import {drawIntroMiscIncident329,drawMiscIncident329,type MiscRow329} from './misc-lottery-329.ts';
 import {journalLetter352} from './letter-producers-352.ts';
@@ -172,7 +174,7 @@ export function miscLotteryRows329(world:World,state:CassandraMiscCalendar):Misc
     {id:'self-tame',weight:1,population:null,resolve:()=>resolveSelectedSelfTame305(world,draw)},
     world.schemaVersion>=383?{id:'ambrosia-sprout',weight:1,population:null,eligible:()=>!!prepareAmbrosiaSprout383(world),resolve:()=>resolveSelectedAmbrosiaSprout383(world,seed())}:{id:'ambrosia-sprout',weight:1,population:null},
     {id:'farm-animals',weight:.4,population:null,resolve:()=>resolveSelectedFarmAnimals305(world,seed())},
-    {id:'wanderer-join',weight:.4,population:-.4},
+    world.schemaVersion>=464?{id:'wanderer-join',weight:.4,population:-.4,eligible:()=>canOfferWandererJoin464(world),resolve:()=>offerWandererJoin464(world,new VerseRand(seed()))}:{id:'wanderer-join',weight:.4,population:-.4},
     world.schemaVersion>=382?{id:'thrumbo-passes',weight:.7,population:null,eligible:()=>eligibleThrumboPasses382(world),resolve:()=>resolveSelectedThrumboPasses382(world,seed())}:{id:'thrumbo-passes',weight:.7,population:null},
     {id:'ransom-demand',weight:2,population:.4,eligible:()=>false},
     {id:'meteorite',weight:.5,population:null},

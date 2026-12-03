@@ -1,3 +1,4 @@
+import {importWandererJoin464} from './import-wanderer-join-464.ts';
 import type {WorldMapRecord} from '../../sim/world-map-state.ts';
 import {newEscapeShipSite419} from '../../sim/escape-ship-site-419.ts';
 import {importUtilityCharges416} from './convert-items.ts';
@@ -323,7 +324,7 @@ function retainClosedQuest408(ctx:ImportContext,q:XmlNode,id:number,root:string,
  return true;
 }
 
-export function importRwsWorldQuests(ctx:ImportContext,secondary?:SecondaryShipImporter):Set<string> {
+export function importRwsWorldQuests(ctx:ImportContext,secondary?:SecondaryShipImporter,finishWorldPeople?:()=>void):Set<string> {
  importFactionSnapshot(ctx);
  const {w,notes}=ctx,quests=sourceQuests(ctx),nodes=sourceWorldObjects(ctx).filter(n=>text(n,'def')!=='Settlement');
  const restored=new Set<number>(),objectReasons=new Map<string,string>(),recovered=new Set<string>();
@@ -367,9 +368,14 @@ export function importRwsWorldQuests(ctx:ImportContext,secondary?:SecondaryShipI
    }
   }
  }else for(const n of nodes){notes.countBefore('world');notes.def('world',`${text(n,'def')} #${num(n,'ID')??0}`,'dropped',undefined,'Planète exacte requise pour importer les objets du monde.');}
+ finishWorldPeople?.();
  for(const q of quests){
   const id=questId(q),root=text(q,'root')??'?',name=text(q,'name')??root,ended=text(q,'ended')==='True',outcome=text(q,'endOutcome')??'Indéterminé';
   notes.countBefore('history');
+  const wandererError=!ended&&root==='WandererJoins'?importWandererJoin464(ctx,q):undefined;
+  if(!ended&&root==='WandererJoins'&&!wandererError){
+   notes.countAfter('history');notes.def('history',`Quête ${id} : ${name}`,'adapted',root,'Même personne, mêmes biens et même lettre de décision. Entrée à pied selon la carte Elsewhere.');continue;
+  }
   const delayedError=!ended&&root==='DelayedRewardDropPods'?importDelayedReward445(ctx,q):undefined;
   if(!ended&&root==='DelayedRewardDropPods'&&!delayedError){
    notes.countAfter('history');notes.def('history',`Quête ${id} : ${name}`,'adapted',root,'Délai Core, signaux et objets originaux repris. Capsules physiques à l’échéance ; placement local selon Elsewhere.');continue;
@@ -387,7 +393,7 @@ export function importRwsWorldQuests(ctx:ImportContext,secondary?:SecondaryShipI
   const request=partOfClass(q,'QuestPart_InitiateTradeRequest'),requested=text(request,'requestedThingDef'),quantity=num(request,'requestedCount');
   const requestedMapping=requested?lookup(ITEM_MAP,requested):undefined;
   const requestFamily=requestedMapping&&!isDropped(requestedMapping)?tradeRequestFamilyForItem284(requestedMapping.to):undefined;
-  const reason=ended?`Quête historique (${outcome}) : reçu complet (propriétaires, récompenses ou site d’origine) non conservé par Core après nettoyage ; aucun faux historique produit.`:delayedError??tradeError??(destination&&objectReasons.get(destination)||'Type ou état de quête sans propriétaire complet dans Elsewhere.');
+  const reason=ended?`Quête historique (${outcome}) : reçu complet (propriétaires, récompenses ou site d’origine) non conservé par Core après nettoyage ; aucun faux historique produit.`:wandererError??delayedError??tradeError??(destination&&objectReasons.get(destination)||'Type ou état de quête sans propriétaire complet dans Elsewhere.');
   notes.def('history',`Quête ${id} : ${name}`,'dropped',root,reason,1,!ended&&root==='TradeRequest'?(!requested||quantity===undefined?'source':requestFamily?'importer':'both'):undefined);
  }
  return recovered;

@@ -291,6 +291,7 @@ import {reconcileKidnapParticipant261} from './caravan-kidnap-261.ts';
 import { advanceRaids,enableRaids,exitRaider } from './raids.ts';
 import { processRaider } from './raid-behavior.ts';
 import { advanceArrivals,applyArrival } from './arrivals.ts';
+import {advanceWandererJoin464} from './wanderer-join-464.ts';
 import { advanceQuests,applyQuestCommand } from './quests.ts';
 import { advanceFluIncidents } from './flu-incidents.ts';
 import {withdrawalDisruption402} from './mental-state.ts';
@@ -1514,7 +1515,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     advanceHumanAges(world);
     sampleColonyEconomy(world);
     if(world.schemaVersion>=408)advanceHistoryGraphs408(world);
-    advanceArrivals(world);advanceHeatwaves(world);advanceMiscIncidents(world);advanceSmallIncidents(world);advanceVisitors(world);advancePodRescues(world);advanceFluIncidents(world);
+    advanceArrivals(world);if(world.wandererJoins464?.pending)advanceWandererJoin464(world);advanceHeatwaves(world);advanceMiscIncidents(world);advanceSmallIncidents(world);advanceVisitors(world);advancePodRescues(world);advanceFluIncidents(world);
     advanceToxicFalloutEnvironment294(world);
     const beforeWeather=world.structures;
     advanceSurfaceWeather(world,cell=>{const c={type:'designate' as const,kind:'chop' as const,...cell};if(canDesignate(world,c).ok)applyLocalCommand(world,c);});

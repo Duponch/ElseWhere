@@ -6,6 +6,7 @@ import type {ArchiveSource407} from '../../sim/letters-352.ts';
 import {registeredMapId} from '../../sim/world-map-context.ts';
 
 const classByDef=new Map(Object.entries(LETTER_CLASSES_352).map(([cls,v])=>[v.def,cls as LetterClass352]));
+classByDef.set('AcceptJoiner','positive');
 const clip=(s:string,n:number)=>s.length>n?s.slice(0,n-1)+'…':s;
 const inline=(s:string)=>s.replace(/\(\*[^)]*\)|\(\/[A-Za-z]+\)/g,'');
 const sourceKey=(n:XmlNode,version:number)=>{const id=text(n,'ID')??(version>=407&&text(n,'def')!==undefined?'0':undefined);return id?`${n.attrs?.Class==='Message'?'Message':'Letter'}_${id}`:undefined;};

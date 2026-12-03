@@ -1,3 +1,4 @@
+import {answerWandererJoin464} from './wanderer-join-464.ts';
 import {isChoiceLetterSchema,resolveDecisionLetter352,sendLetter352} from './letters-352.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
 import { enableAndInitializeWork, initializesWorkLikeCore302 } from './work-initialization.ts';
@@ -53,6 +54,7 @@ export function advanceArrivals(world:World):void {
 export function applyArrival(world:World,command:ArrivalCommand):CommandResult {
   const refuse=(reason:string):CommandResult=>({ok:false,code:'invalid-command',reason});
   if(command.type==='enable-arrivals') {if(world.gameProfile)return refuse('Le calendrier d’accueil historique n’est pas disponible avec ce narrateur.');enableArrivals(world);return {ok:true};}
+  if(world.wandererJoins464?.pending?.id===command.offerId)return answerWandererJoin464(world,command.offerId,command.accept);
   const s=world.arrivals,o=s?.pending;
   if(!o||!Number.isSafeInteger(command.offerId)||command.offerId!==o.id||typeof command.accept!=='boolean'||world.tick>=o.expiresAt)return refuse('Cette demande n’est plus disponible.');
   if(!command.accept) {

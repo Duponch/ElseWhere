@@ -69,7 +69,7 @@ export function validExpeditionOrigin(value:unknown,w:Pick<World,'tick'|'planet'
 // Explicit map namespace: adding another World domain requires a conscious
 // partition decision. A future field is not accepted because World ignores it.
 export const LOCAL_FIELDS=new Set([
- 'infestation461','crashedShipIncoming462','shipCrashHistory462',
+ 'infestation461','crashedShipIncoming462','shipCrashHistory462','wandererJoins464',
  'podLoadOrders410',
  'developerPlacements381',
  'banishedDepartures378',

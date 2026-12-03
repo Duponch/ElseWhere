@@ -1,3 +1,4 @@
+import {validateWandererJoins464} from '../sim/wanderer-join-save-464.ts';
 import {validServiceTransport439} from '../sim/service-order-state-439.ts';
 import {validDaylilyResource455} from '../sim/daylily-455.ts';
 import {captureResidentEdits379,orderedResourceOrdinals379,residentResourceEditCount379,type CapturedResidentEdits379} from './resident-resource-edit-rows-379';
@@ -1898,6 +1899,10 @@ export class SnapshotDecoder {
     }
     if(next.destroyed!==undefined&&!validNaturalHiveLoss256(next.destroyed,next.schemaVersion))return resync('Invalid or future reconstructed natural Hive loss counter.');
     if(validateCaveHiveOwners256(next,next.schemaVersion).length||validateHiveRuntimeOwners256(next).length)return resync('Invalid actual Hive/GlowPod/Lord continuation.');
+    if(Object.hasOwn(next,'wandererJoins464')){
+      const error=validateWandererJoins464(next,next.schemaVersion,next.campaignMap?.revision===2?next.campaignMap:undefined)[0];
+      if(error)return resync(error);
+    }
     if(!validLocalRoadPropsState256(next,next.schemaVersion))return resync('Édifice routier invalide ou futur.');
     if(!validSandbagsState(next,next.schemaVersion))return resync('Sacs de sable ou bilan textile invalides ou futurs.');
     if(!validTelevisionState(next,next.schemaVersion))return resync('Télévision ou loisir télévisé invalide ou futur.');

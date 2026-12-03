@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 463 as const;
+export const SCHEMA_VERSION = 464 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -245,6 +245,7 @@ export interface Pawn extends Cell {serviceTask439?:import('./service-order-stat
 }
 export interface WorldEvent { tick: number; type: 'job' | 'need' | 'command'; message: string; shieldImpact397?:import('./shield-impact-397.ts').ShieldImpact397 }
 export interface World {
+  wandererJoins464?:import('./wanderer-join-464.ts').WandererJoins464;
   crashedShipIncoming462?:import('./crashed-ship-state-462.ts').CrashedShipIncoming462[];
   shipCrashHistory462?:Partial<Record<import('./crashed-ship-state-462.ts').CrashedShipKind462,number>>;
   infestation461?:import('./infestation-state-461.ts').InfestationState461;

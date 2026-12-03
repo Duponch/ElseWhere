@@ -15,6 +15,7 @@ interface WorldPawnCommon256 {
  originMapId:number|null;context:WorldGroupRecord['context'];
  /** World-owned human whose map of origin is unrecorded. Context is for validation and ticking only. */
  originUnrecorded391?:true;
+ questBirth464?:import('./wanderer-join-464.ts').WandererQuestBirth464;
  /** Actual observation/biological frontier; mothballed clinical tick may precede it. */
  clockCore:number;enteredAtAbsCore:number;
  physicalClockCore297?:number;

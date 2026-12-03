@@ -157,8 +157,7 @@ export function convertRwsSave(save:RwsSave,options:ConvertOptions={}):RwsConver
  orientGeneratedImportBase(w,ctx.coordinates);
  const flightOwners=listItems(save.world?.node,'worldObjects/worldObjects').some(n=>text(n,'def')==='TravellingTransporters');
  loadRwsLocalMap(ctx,stage,true,flightOwners);
- const recovered=importRwsWorldQuests(ctx,planSecondaryEscapeShip);
- if(flightOwners)importWorldPeople(ctx);
+ const recovered=importRwsWorldQuests(ctx,planSecondaryEscapeShip,flightOwners?()=>importWorldPeople(ctx):undefined);
  if(save.maps.length>1||flightOwners){
   const secondary=[...ctx.secondarySources??[]].flatMap(([id,source])=>{
    const world=registeredMap(w,id);return world?[{source,world}]:[];

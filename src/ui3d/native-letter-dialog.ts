@@ -7,7 +7,7 @@ export function decisionLetterCommand(letter:Letter352,world:World,accept:boolea
  const offer=letter.offer;
  if(!isDecisionOffer(offer)||offer.outcome||world.tick>=offer.expiresAt||!world.letters352?.stack.includes(letter.id))return null;
  if(offer.kind==='arrival'){
-  const pending=world.arrivals?.pending;
+  const pending=world.wandererJoins464?.pending??world.arrivals?.pending;
   return pending?.id===offer.id&&pending.openedAt===letter.tick&&pending.expiresAt===offer.expiresAt?{type:'answer-arrival',offerId:offer.id,accept}:null;
  }
  const quest=world.quests?.entries.find(entry=>entry.id===offer.id);
