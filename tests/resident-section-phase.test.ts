@@ -1,7 +1,7 @@
 import {expect,test} from 'vitest';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots';
 import {ResidentSectionPhaseEncoder} from '../src/bridge/resident-section-phase';
-import {captureSectionValues,prepareSectionEdits,restoreSectionEdits} from '../src/bridge/resident-section-journal';
+import {captureSectionValues,prepareSectionEdits,ResidentSectionValues,restoreSectionEdits} from '../src/bridge/resident-section-journal';
 import {ResidentAuxiliaryEncoder} from '../src/bridge/resident-auxiliary-sections';
 import {ResidentMotionRecorder} from '../src/bridge/resident-motion';
 import {ResidentVegetationAssembler} from '../src/bridge/resident-vegetation-assembler';
@@ -73,16 +73,50 @@ test('ordered records preserve nested jobs, world owner changes and property pre
  const edits=prepareSectionEdits({world},world,held);
  expect(edits).toStrictEqual({jobs:{length:2,rows:[[0,world.jobs[0]]]},worldPawns:{fields:[['atCore',10]],owners:{length:1,rows:[[0,world.worldPawns.owners[0]]]}}});
  const reconstructed={jobs:0,worldPawns:0};
- expect(restoreSectionEdits(reconstructed,structuredClone(edits),held)).toBe(true);
+ expect(restoreSectionEdits(reconstructed,structuredClone(edits),held)).toBeDefined();
  expect(reconstructed).toStrictEqual(world);
  expect(Object.is(previous.jobs[0]!.clearance!.progress,-0)).toBe(true);
- expect(restoreSectionEdits({jobs:0},{jobs:{length:2,rows:[[1,{}],[1,{}]]}},held)).toBe(false);
+ expect(restoreSectionEdits({jobs:0},{jobs:{length:2,rows:[[1,{}],[1,{}]]}},held)).toBeUndefined();
+});
+
+test('the resident predecessor retains sealed rows and owns only the changed data of the next phase',()=>{
+ const values=new ResidentSectionValues();
+ const literal={jobs:[{id:2,escrow:{wood:2}},{id:4,escrow:{wood:3}}],flora:{scan:4}};
+ const first=values.capture(literal);
+ const row={id:4,escrow:{wood:5}},changes={jobs:{length:2,rows:[[1,row]]},flora:{fields:[]}};
+ const packet={jobs:0,flora:0},restored=values.restore(packet,changes,first);
+ const second=values.capture(packet,restored);
+ literal.jobs[0]!.escrow.wood=9;row.escrow.wood=9;
+ const jobs=second.jobs as typeof literal.jobs;
+ expect(jobs).toStrictEqual([{id:2,escrow:{wood:2}},{id:4,escrow:{wood:5}}]);
+ expect(jobs[0]).toBe((first.jobs as typeof literal.jobs)[0]);
+ expect(Object.isFrozen(jobs[1]!.escrow)).toBe(true);
+ expect(second.flora).toBe(first.flora);
+ const malformed={jobs:0,flora:0};
+ expect(values.restore(malformed,{jobs:changes.jobs,flora:{fields:[['other',1]]}},second)).toBeUndefined();
+ expect(malformed).toEqual({jobs:0,flora:0});
 });
 
 test('a live reference outside an edited section keeps the literal clone graph',()=>{
  const world={jobs:[{id:2,escrow:{wood:2}}],flora:{scan:4}},held=captureSectionValues(world);
  const packet={world,control:{item:world.jobs[0]!.escrow}};
  expect(prepareSectionEdits(packet,world,held)).toStrictEqual({flora:{fields:[]}});
+});
+
+test('a complete graphic anchor can carry only the changed rows of campaign history',()=>{
+ const h=harness();
+ h.world.history407={startAbsCore:0,tales:[],playLog:[],series:[{def:'Wealth_Total',values:[1]}]};
+ h.expectSame(h.capture());
+ h.world.history407.series[0]!.values.push(2);
+ const next=h.capture();
+ if(next.wire.type!=='resident-section-phase')throw Error('Missing history phase on complete graphic anchor');
+ expect(next.wire.phase.retainGraphics).toBeUndefined();
+ expect(next.wire.phase.sections).toStrictEqual({history407:{fields:[],history:[['series',{length:1,rows:[[0,{def:'Wealth_Total',values:[1,2]}]]}]]}});
+ expect(h.expectSame(next).history407).toStrictEqual(h.world.history407);
+ const unchanged=h.capture();
+ if(unchanged.wire.type!=='resident-section-phase')throw Error('Missing stable history phase');
+ expect(unchanged.wire.phase.sections).toStrictEqual({history407:{fields:[]}});
+ h.expectSame(unchanged);
 });
 
 test('a bad family or a late refusal never advances the common predecessor; retry stays exact',()=>{

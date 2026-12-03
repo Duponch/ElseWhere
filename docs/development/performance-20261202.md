@@ -18,6 +18,36 @@ Le relevé ci-dessous remplace les chiffres à ×6 de la section perf16. Le lanc
 
 Yes perd entre 0,54 et 2,05 macro-tics/s par paire. L’adoption d’un ancrage y augmente de 7,53 à 11,24 ms. Les Forges gagnent 1,86 macro-tic/s dans une paire et en perdent 0,77 et 2,36 dans les deux autres. Les ancrages y diminuent de 58 à 67 %. Les 18 comparaisons de pixels à état et angle égaux concordent. Aucune perte de périphérique WebGPU n’est apparue dans les journaux.
 
+### Réutilisation des sections au même prédécesseur
+
+Le lecteur garde les sections immuables de la dernière révision admise. Une phase vide reprend leur identité. Une phase avec écritures détache le journal entrant, remplace les lignes écrites et conserve les données des autres lignes. Les limites de taille et de profondeur continuent de compter les sous-arbres conservés. Une transaction refusée laisse le prédécesseur utilisable pour la reprise.
+
+| Chrome à ×6, trois paires de 12 s avec le lecteur seul | Yes A → B | Les Forges A → B |
+|---|---|---|
+| Adoption par phase, ms | 30,63 / 30,87 / 33,61 → 22,39 / 21,71 / 22,37 | 55,10 / 56,46 / 54,74 → 54,93 / 54,37 / 54,00 |
+| Application par phase, ms | 12,42 / 12,63 / 13,10 → 11,81 / 13,26 / 12,60 | 47,84 / 48,74 / 49,00 → 47,36 / 48,69 / 48,10 |
+| Adoption par ancrage, ms | 22,82 / 21,80 / 22,42 → 25,41 / 26,38 / 24,08 | 59,36 / 45,10 / 48,98 → 53,44 / 49,90 / 51,96 |
+| Macro-tics publiés/s | 33,82 / 34,76 / 34,63 → 34,69 / 34,76 / 34,91 | 30,39 / 31,30 / 31,34 → 31,53 / 31,78 / 32,10 |
+
+Ce relevé intermédiaire isole le lecteur. Dans le rejeu strict, la préparation et la conservation des sections passent de 14,28 à 4,63 ms par phase sur Yes et de 6,55 à 4,22 ms aux Forges. L’adoption des phases baisse dans chaque paire Chrome. Quand un ancrage complet publie encore l’historique littéral, le lecteur doit en sceller les copies. Le premier relevé Chrome de Yes donne 9,02 ms de capture par ancrage avec le lecteur d’origine et 11,74 ms avec le lecteur candidat. Le détail du rejeu attribue 8,54 ms de la capture d’origine à l’historique. Données `phase-*.json` et `phase-*-replay.log`.
+
+### Historique journalisé même lors d’un nouvel ancrage graphique
+
+L’historique de Yes contient notamment 372 récits, 150 interactions, 11 séries et 168 dossiers de compteurs. Depuis perf16, le lecteur le détache à chaque réception d’un ancrage littéral à ×6 pour préparer le prédécesseur suivant. Un delta qui renouvelle l’ancrage peut maintenant reprendre cet historique par sa révision précédente. Il transmet en ordre les lignes réellement modifiées. Le Worker reprend la même copie détachée de l’historique. Un changement de forme, un partage de références ou un point de reprise sans prédécesseur garde la représentation littérale.
+
+| Chrome à ×6, trois paires de 12 s, `e60d47a2` → lecteur, historique et saleté | Yes A → B | Les Forges A → B |
+|---|---|
+| Ancrages complets appliqués/s | 2,32 / 2,41 / 2,41 → 2,50 / 2,25 / 2,42 | 0,42 / 0,42 / 0,42 → 0,42 / 0,42 / 0,42 |
+| Adoption par ancrage, ms | 24,52 / 22,29 / 22,51 → 16,81 / 17,55 / 17,81 | 42,62 / 51,66 / 49,48 → 53,48 / 46,52 / 44,68 |
+| Application par ancrage, ms | 15,17 / 13,89 / 14,47 → 12,96 / 14,56 / 14,09 | 44,34 / 46,04 / 44,94 → 44,78 / 45,56 / 43,80 |
+| Adoption par phase, ms | 30,57 / 28,43 / 28,77 → 18,49 / 21,33 / 17,76 | 57,98 / 52,93 / 54,80 → 52,38 / 56,53 / 55,57 |
+| Application par phase, ms | 12,91 / 12,35 / 11,41 → 12,40 / 14,09 / 13,20 | 45,15 / 48,79 / 47,55 → 49,80 / 49,03 / 45,33 |
+| Macro-tics publiés/s | 33,85 / 35,52 / 35,12 → 35,04 / 33,81 / 33,98 | 31,51 / 30,47 / 31,49 → 31,12 / 31,50 / 32,21 |
+
+Sur Yes, les trois ancrages moyens économisent entre 4,70 et 7,71 ms face au main perf16. Le relevé antérieur à perf16, refait en début de lot, était de 14,16 à 14,43 ms. Le débit varie de −1,71 à +1,19 macro-tic/s par paire sur Yes et de −0,39 à +1,03 aux Forges. Le coût total des phases aux Forges varie encore entre les paires. Les 18 comparaisons de pixels à état et angle égaux concordent. Données `anchor-*.json`.
+
+Le rejeu strict compare 45 mondes et 554 messages sur Yes, 39 mondes et 743 messages aux Forges. Les sauvegardes et les 105 et 577 événements audio, dans l’ordre, sont identiques. Les 141 tests voisins du lecteur passent, avec un seul worker Vitest. Le groupe de 46 tests repris après la modification de l’historique et le typage passent aussi. Données `phase-*-compare.json`, `anchor-*-compare.json` et les journaux de tests.
+
 ### Support des taches au sol
 
 Le lecteur de saleté compare la hauteur des seules cases écrites dans le journal des cases. Une écriture laissant le support à la même hauteur ne déclenche plus de lecture des taches si la révision visuelle de la saleté est aussi identique. Un changement de plancher sous une tache reste visible dès la révision confirmée. Les lectures publiques continuent de prendre en charge les cartes mutables.

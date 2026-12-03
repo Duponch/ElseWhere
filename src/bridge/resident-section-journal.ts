@@ -11,7 +11,7 @@ type SectionKey = (typeof sectionKeys)[number];
 const sectionNames = new Set<string>(sectionKeys);
 
 type ArrayChange = { readonly length: number; readonly rows: readonly (readonly [number, unknown])[] };
-type ObjectChange = { readonly fields: readonly (readonly [string, unknown])[]; readonly owners?: ArrayChange };
+type ObjectChange = { readonly fields: readonly (readonly [string, unknown])[]; readonly owners?: ArrayChange; readonly history?: readonly (readonly [string, ArrayChange])[] };
 type SectionChange = ArrayChange | ObjectChange;
 export type SectionEdits = Partial<Record<SectionKey, SectionChange>>;
 export type SectionValues = Partial<Record<SectionKey, object>>;
@@ -24,6 +24,7 @@ const dataObject = (value: unknown): value is object =>
 const record = (value: unknown): value is Data => dataObject(value) && !Array.isArray(value);
 const MAX_NODES = 262144;
 const MAX_ROWS = 65536;
+const historyLists = new Set(['tales', 'playLog', 'series', 'pawnRecords', 'quests408']);
 
 /** Leave aliases, accessors and unusual representations on the existing
  * literal path. Only an exact own-data tree can borrow individual records. */
@@ -46,6 +47,11 @@ function tree(value: unknown, seen: Set<object>, depth = 0): boolean {
 function same(before: unknown, next: unknown): boolean {
   if (Object.is(before, next)) return true;
   if (!dataObject(before) || !dataObject(next) || Array.isArray(before) !== Array.isArray(next)) return false;
+  if (Array.isArray(before) && Array.isArray(next)) {
+    if (before.length !== next.length) return false;
+    for (let i = 0; i < before.length; i++) if (!same(before[i], next[i])) return false;
+    return true;
+  }
   const a = before as Data, b = next as Data, keys = Object.keys(a), current = Object.keys(b);
   return keys.length === current.length && keys.every((key, index) => key === current[index] && same(a[key], b[key]));
 }
@@ -62,14 +68,18 @@ function edits(key: SectionKey, before: object, next: object): SectionChange | u
   const keys = Object.keys(next), previous = Object.keys(before);
   if (keys.length !== previous.length || keys.some((name, i) => name !== previous[i])) return;
   const fields: [string, unknown][] = [];
+  const history: [string, ArrayChange][] = [];
   let owners: ArrayChange | undefined;
   for (const name of keys) {
     const a = before[name], b = next[name];
     if (key === 'worldPawns' && name === 'owners' && Array.isArray(a) && Array.isArray(b)) {
       owners = arrayEdits(a, b);
+    } else if (key === 'history407' && historyLists.has(name) && Array.isArray(a) && Array.isArray(b)) {
+      const change = arrayEdits(a, b);
+      if (change.rows.length || change.length !== a.length) history.push([name, change]);
     } else if (!same(a, b)) fields.push([name, b]);
   }
-  return { fields, ...owners ? { owners } : {} };
+  return { fields, ...owners ? { owners } : {}, ...history.length ? { history } : {} };
 }
 
 /** The other live packet fields may share values with one of these sections.
@@ -95,18 +105,66 @@ function findSharedSections(packet: object, world: Data, selected: ReadonlySet<s
   return visit(packet);
 }
 
-export function captureSectionValues(world: object): SectionValues {
+export function captureSectionValues(world: object, restored?: SectionValues): SectionValues {
   const source = world as Data, values: SectionValues = {};
   for (const key of sectionKeys) {
     const value = source[key];
-    if (dataObject(value) && tree(value, new Set())) values[key] = structuredClone(value);
+    if (restored?.[key]) values[key] = restored[key];
+    else if (dataObject(value) && tree(value, new Set())) values[key] = structuredClone(value);
   }
   return values;
 }
 
-export function prepareSectionEdits(packet: object, world: Data, before: SectionValues): SectionEdits | undefined {
+type TreeSize = { readonly nodes: number; readonly depth: number };
+
+/** Private copies of the admitted predecessor. Values inherited from an
+ * earlier phase are already owned and checked, including the tree limits. */
+export class ResidentSectionValues {
+  private readonly sizes = new WeakMap<object, TreeSize>();
+
+  private seal(value: object): TreeSize {
+    const known = this.sizes.get(value);
+    if (known) return known;
+    let nodes = 1, depth = 0;
+    for (const child of Object.values(value)) {
+      if (!dataObject(child)) continue;
+      const size = this.seal(child);
+      nodes += size.nodes;
+      depth = Math.max(depth, size.depth + 1);
+    }
+    const size = { nodes, depth };
+    Object.freeze(value);
+    this.sizes.set(value, size);
+    return size;
+  }
+
+  restore(world: Data, edits: unknown, before: SectionValues): SectionValues | undefined {
+    const restored = restoreSectionEdits(world, edits, before);
+    if (restored) for (const value of Object.values(restored)) this.seal(value);
+    return restored;
+  }
+
+  capture(world: object, restored?: SectionValues): SectionValues {
+    const source = world as Data, values: SectionValues = {};
+    for (const key of sectionKeys) {
+      const value = source[key];
+      if (!dataObject(value)) continue;
+      if (value === restored?.[key]) {
+        const size = this.sizes.get(value)!;
+        if (size.nodes <= MAX_NODES && size.depth <= 20) values[key] = value;
+      } else if (tree(value, new Set())) {
+        const copy = structuredClone(value);
+        this.seal(copy);
+        values[key] = copy;
+      }
+    }
+    return values;
+  }
+}
+
+export function prepareSectionEdits(packet: object, world: Data, before: SectionValues, only?: SectionKey): SectionEdits | undefined {
   const changes: SectionEdits = {}, selected = new Set<string>(), roots = new Map<object, SectionKey>(), shared=new Set<SectionKey>();
-  for (const key of sectionKeys) {
+  for (const key of only === undefined ? sectionKeys : [only]) {
     const prior = before[key], next = world[key], nodes = new Set<object>();
     if (!prior || !dataObject(next) || !tree(next, nodes)) continue;
     const change = edits(key, prior, next);
@@ -134,6 +192,7 @@ function ordinaryFields(value: unknown, keys: readonly string[]): value is Data 
 function restoreArray(previous: readonly unknown[], edit: unknown): unknown[] | undefined {
   if (!ordinaryFields(edit, ['length', 'rows']) || !finiteInteger(edit.length, 0, MAX_ROWS) ||
       !Array.isArray(edit.rows) || edit.rows.length > edit.length) return;
+  if (!edit.rows.length && edit.length === previous.length) return previous as unknown[];
   const out = previous.slice(0, edit.length);
   let after = -1;
   for (const row of edit.rows) {
@@ -145,33 +204,53 @@ function restoreArray(previous: readonly unknown[], edit: unknown): unknown[] | 
 }
 
 function restoreObject(key: string, previous: Data, edit: unknown): Data | undefined {
-  const fields = record(edit) && own(edit, 'owners') ? ['fields', 'owners'] : ['fields'];
+  if (!record(edit)) return;
+  const fields = ['fields'];
+  if (own(edit, 'owners')) fields.push('owners');
+  if (own(edit, 'history')) fields.push('history');
   if (!ordinaryFields(edit, fields) || !Array.isArray(edit.fields) || edit.fields.length > Object.keys(previous).length) return;
-  const out = { ...previous }, seen = new Set<string>();
+  const seen = new Set<string>();
+  let out: Data | undefined;
   for (const row of edit.fields) {
     if (!Array.isArray(row) || row.length !== 2 || typeof row[0] !== 'string' || seen.has(row[0]) || !own(previous, row[0])) return;
     seen.add(row[0]);
-    Object.defineProperty(out, row[0], { value: row[1], enumerable: true, configurable: true, writable: true });
+    Object.defineProperty(out ??= { ...previous }, row[0], { value: row[1], enumerable: true, configurable: true, writable: true });
   }
   if (own(edit, 'owners')) {
     if (key !== 'worldPawns' || seen.has('owners') || !Array.isArray(previous.owners)) return;
     const owners = restoreArray(previous.owners, edit.owners);
     if (!owners) return;
-    out.owners = owners;
+    if (owners !== previous.owners) (out ??= { ...previous }).owners = owners;
   }
-  return out;
+  if (own(edit, 'history')) {
+    if (key !== 'history407' || !Array.isArray(edit.history) || !edit.history.length || edit.history.length > historyLists.size) return;
+    for (const row of edit.history) {
+      if (!Array.isArray(row) || row.length !== 2 || !historyLists.has(row[0]) || seen.has(row[0]) || !own(previous, row[0])) return;
+      const before = previous[row[0]];
+      if (!Array.isArray(before)) return;
+      const after = restoreArray(before, row[1]);
+      if (!after || after === before) return;
+      seen.add(row[0]);
+      (out ??= { ...previous })[row[0]] = after;
+    }
+  }
+  return out ?? previous;
 }
 
-export function restoreSectionEdits(world: Data, edits: unknown, before: SectionValues): boolean {
-  if (!record(edits) || !tree(edits, new Set())) return false;
+export function restoreSectionEdits(world: Data, edits: unknown, before: SectionValues): SectionValues | undefined {
+  if (!record(edits) || !tree(edits, new Set())) return;
   const keys = Object.keys(edits);
-  if (!keys.length || keys.some(key => !sectionNames.has(key))) return false;
+  if (!keys.length || keys.some(key => !sectionNames.has(key))) return;
+  let detached: Data;
+  try { detached = structuredClone(edits); } catch { return; }
+  const restored: SectionValues = {};
   for (const name of keys) {
     const key = name as SectionKey, previous = before[key];
-    if (!previous || !own(world, key) || world[key] !== 0) return false;
-    const next = Array.isArray(previous) ? restoreArray(previous, edits[key]) : restoreObject(key, previous as Data, edits[key]);
-    if (!next) return false;
-    world[key] = next;
+    if (!previous || !own(world, key) || world[key] !== 0) return;
+    const next = Array.isArray(previous) ? restoreArray(previous, detached[key]) : restoreObject(key, previous as Data, detached[key]);
+    if (!next) return;
+    restored[key] = next;
   }
-  return true;
+  Object.assign(world, restored);
+  return restored;
 }
