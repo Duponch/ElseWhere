@@ -65,6 +65,7 @@ import { fuelCapacity, wantsFuel, fuelItem, refuelable,isFueledBuilding } from '
 import { mayImproveStorage } from './idle-logistics.ts';
 import { asideCapacity, findAsideDestination } from './haul-aside.ts';
 import { storageCapacity,createGroundCapacityReader,type StorageGeometry } from './ground-placement.ts';
+import {groundOccupancyAllowsIndexed,storageOccupancyAllowsIndexed} from './occupancy.ts';
 import { legacyItem, type ItemId } from './items.ts';
 import { storageConditionKey } from './storage-condition.ts';
 import { constructionCapacity, constructionRecipe, deliveredMaterial } from './construction-materials.ts';
@@ -613,6 +614,17 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
     // Planning does not mutate piles/reservations until a candidate is committed.
     // A destination/item capacity is therefore stable for this one invocation.
     const storageCapacities = new Map<string,number>();
+    // The same storage cell can be considered for several kinds or conditions.
+    // Its footprints and terrain stay fixed for this synchronous decision.
+    let storageOccupancy:WeakMap<Cell,boolean>|undefined;
+    const storageGeometry:StorageGeometry={
+      groundAllows:cell=>groundOccupancyAllowsIndexed(world,cell),
+      storageAllows(cell){
+        const reads=storageOccupancy??=new WeakMap();
+        const held=reads.get(cell);if(held!==undefined)return held;
+        const allowed=storageOccupancyAllowsIndexed(world,cell);reads.set(cell,allowed);return allowed;
+      },
+    };
     // Every test below that can `continue` is a pure read of state that this
     // loop never mutates, so they are evaluated cheapest-first and the
     // pile-only facts are computed once per pile instead of once per pair.
@@ -663,7 +675,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
         const zone=zonesByCell.get(cellIndex(world,destination.target.x,destination.target.z))!;
         const key=`${destination.destination.stockpileId}:${zone.quality||zone.hitPoints||zone.allowFresh===false||zone.allowRotten===false?storageConditionKey(pile,world.tick,zone.allowFresh===false||zone.allowRotten===false):pile.item}`;
         let cached=storageCapacities.get(key);
-        if(cached===undefined){cached=storageCapacity(world,zone,pile,undefined,undefined,placementFacts);storageCapacities.set(key,cached);}
+        if(cached===undefined){cached=storageCapacity(world,zone,pile,undefined,storageGeometry,placementFacts);storageCapacities.set(key,cached);}
         capacity=cached;
       }
       if(destination.destination.type==='hopper')capacity=hopperCapacity(world,destination.destination.structureId,pile.item,pawn.id);
@@ -718,7 +730,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
         const pile=sources[pileIndex]!,d=destinations[destinationIndex]!,zone=zonesByCell.get(cellIndex(world,d.target.x,d.target.z))!;
         const capacityKey=`${(d.destination as {stockpileId:number}).stockpileId}:${zone.quality||zone.hitPoints||zone.allowFresh===false||zone.allowRotten===false?storageConditionKey(pile,world.tick,zone.allowFresh===false||zone.allowRotten===false):pile.item}`;
         let capacity=storageCapacities.get(capacityKey);
-        if(capacity===undefined){capacity=storageCapacity(world,zone,pile,undefined,undefined,placementFacts);storageCapacities.set(capacityKey,capacity);}
+        if(capacity===undefined){capacity=storageCapacity(world,zone,pile,undefined,storageGeometry,placementFacts);storageCapacities.set(capacityKey,capacity);}
         ok=capacity>0&&(d.candidateReach??=canReach(world,d.target,candidateReach,true));
         known.set(destinationIndex,ok);return ok;
       };
