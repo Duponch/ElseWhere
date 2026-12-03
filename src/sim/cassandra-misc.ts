@@ -1,3 +1,4 @@
+import {captureHerdMigration463} from './herd-migration-463.ts';
 import {drawIntroMiscIncident329,drawMiscIncident329,type MiscRow329} from './misc-lottery-329.ts';
 import {journalLetter352} from './letter-producers-352.ts';
 import {storytellerIncidents347} from './game-profile.ts';
@@ -175,7 +176,7 @@ export function miscLotteryRows329(world:World,state:CassandraMiscCalendar):Misc
     world.schemaVersion>=382?{id:'thrumbo-passes',weight:.7,population:null,eligible:()=>eligibleThrumboPasses382(world),resolve:()=>resolveSelectedThrumboPasses382(world,seed())}:{id:'thrumbo-passes',weight:.7,population:null},
     {id:'ransom-demand',weight:2,population:.4,eligible:()=>false},
     {id:'meteorite',weight:.5,population:null},
-    {id:'herd-migration',weight:1,population:null},
+    world.schemaVersion>=463?{id:'herd-migration',weight:1,population:null,resolve:()=>captureHerdMigration463(world,draw)?.fire()??false}:{id:'herd-migration',weight:1,population:null},
     {id:'wild-man',weight:1,population:0},
     psychic?{id:'psychic-drone',weight:1,population:null,eligible:()=>eligiblePsychic350(world,'drone',state),resolve:()=>resolveSelectedPsychic350(world,'drone',draw,state)}:{id:'psychic-drone',weight:1,population:null},
     {id:'toxic-fallout',weight:MISC_TOXIC_FALLOUT_WEIGHT,population:null,eligible:()=>eligibleToxicFallout294(world),resolve:()=>resolveSelectedToxicFallout294(world,seed())},

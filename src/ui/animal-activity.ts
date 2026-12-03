@@ -39,6 +39,7 @@ export function animalActivity(world:World,animal:WildAnimal,quotaTargets?:Reado
   }
   if(animal.strike)return 'Riposte';
   if(animal.threat)return 'Se défend';
+  if(animal.herdMigration463)return 'Traverse la région';
   if(animal.exiting)return 'Quitte la carte faute de nourriture';
   if(animal.animalThermalRefuge288)return animal.animalThermalRefuge288.phase==='travel'?'Refuge thermique · rejoint l’abri choisi':'Refuge thermique · attend éveillé';
   if(animal.animalRest)return animal.animalRest.phase==='travel'?'Rejoint son couchage':'Dort au couchage';

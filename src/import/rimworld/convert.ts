@@ -55,6 +55,7 @@ import {importRwsDesignations} from './import-designations.ts';
 import {PAINT_COLORS_438,isPaintColor438,paintableFloor438} from '../../sim/surface-paint-state-438.ts';
 import {auditImportedReservations} from './import-reservation-audit.ts';
 import {importAnimalJobs} from './import-animal-jobs.ts';
+import {importHerdMigrations463} from './import-herd-migration-463.ts';
 import {importAnimalDesignations} from './import-animal-jobs.ts';
 import {importRwsCorpses} from './import-corpses.ts';
 import {importRwsMechanoids} from './convert-mechanoids.ts';
@@ -212,6 +213,7 @@ function loadRwsLocalMap(ctx:ImportContext,stage:(stage:RwsConvertStage)=>void,p
 function resumeRwsLocalMap(ctx:ImportContext):void {
  importAnimalDesignations(ctx);
  importActiveJobs(ctx);
+ importHerdMigrations463(ctx);
  importAnimalJobs(ctx);
  auditImportedReservations(ctx);
  // Normal command APIs restore source intent without adding history.

@@ -141,6 +141,7 @@ function strip(value:unknown,version:number):void {
       if(ledger.count===0&&!Object.keys(ledger.lost??{}).length&&!ledger.items&&!ledger.resources)delete o.destroyed;
     }
   }
+  if(version<463)delete o.herdMigration463;
   if(version<461)delete o.infestation461;
   if(version<460){
     delete o.exciseCarcinoma460;

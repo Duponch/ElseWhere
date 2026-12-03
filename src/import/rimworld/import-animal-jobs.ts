@@ -63,6 +63,7 @@ export function importAnimalJobs(ctx:ImportContext):void {
  for(const a of owners){
   const t=sources.get(a.id);if(!t)continue;
   const n=t.node,job=text(n,'jobs/curJob/def');
+  if(a.herdMigration463&&job==='Goto')continue;
   // Animal personal cargo already has a native inventory owner; unlike a
   // human's carry slot, hauling animals use that owner during delivery too.
   const cargo: {pile:MaterialPile,source:ReturnType<typeof readThing>}[]=[];

@@ -1,3 +1,4 @@
+import {processHerdMigration463} from './herd-migration-463.ts';
 import {isAnimalFurnitureKind440} from './animal-bed-kinds-440.ts';
 import {animalRestingSpot} from './animal-rest.ts';
 import {bedRestEffectiveness} from './furniture-stats.ts';
@@ -358,6 +359,10 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     const held=!danger&&services.humanService(a.id)&&((!!a.taming?.designated||!!a.domestic)&&animalHandlingHolding(world,a.id)
       ||!!a.domestic&&(animalCareInProgress(world,a)||animalFeedingInProgress(world,a)));
     if(held&&!(a.state==='eating'&&a.meal)){cancelAnimalExit(world,a);continue;}
+    if(a.herdMigration463){
+      const nav=getNav(a);
+      if(processHerdMigration463(world,a,{nav,takeSearch:takeHaulSearch,move:()=>{moveAnimal(world,a,nav.step,body.capacities.moving,nav.geometry);},depart:()=>departures.add(a.id)}))continue;
+    }
     if(a.eggLay&&processAnimalEggLay256(world,a,()=>moveAnimal(world,a,getNav(a).step,body.capacities.moving,getNav(a).geometry)))continue;
     const returnToArea=()=>{const policy=readArea(a);if(!policy&&!a.animalAreaReturn287)return false;return processAnimalAreaReturn287(world,a,{policy,nav:getNav(a),takeSearch:takeHaulSearch,...medicalRest?{fallbackRoute:(goals:Cell[])=>getNav(a).failedRouteTo(a,goals)}:{},move:()=>{moveAnimal(world,a,getNav(a).step,body.capacities.moving,getNav(a).geometry);}});};
     if(isSchema287OrLater(Number(world.schemaVersion))&&!medicalRest&&returnToArea())continue;
@@ -545,7 +550,7 @@ export function animalPathContinuationAllowed297(world:World,a:WildAnimal,core:n
  if(a.haul&&a.haul.phase!=='holding'&&!animalHaulAvailable282(world,a,c.night))return false;
  // Specialized routes were admitted before the generic pen fallback. Keep
  // this separation: allowed-area costs are not a strict corridor wall.
- const special=!!(roped377||group||a.burning||a.flee||a.threat||a.retaliation||a.manhunter||a.predation||a.exiting||a.animalRest||a.eggLay||a.confusion||a.hiveJob||a.animalAreaReturn287||a.animalThermalRefuge288||a.haul&&a.haul.phase!=='holding'
+ const special=!!(roped377||group||a.burning||a.flee||a.threat||a.retaliation||a.manhunter||a.predation||a.exiting||a.herdMigration463||a.animalRest||a.eggLay||a.confusion||a.hiveJob||a.animalAreaReturn287||a.animalThermalRefuge288||a.haul&&a.haul.phase!=='holding'
    ||a.defendMaster415!==undefined||world.wildlife?.petRescues415?.some(task=>task.animalId===a.id));
  if(!special){if(animalFalloutNextStepBlocked294(world,a))return false;const pen=grazingPen(world,a),next=a.path[0]!;if(pen&&!pen.has(next.z*world.width+next.x))return false;}
  return true;
