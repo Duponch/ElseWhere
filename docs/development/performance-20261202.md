@@ -1,5 +1,76 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf28` · Cadences Core et publications à ×6
+
+Le lot part de `aa831595`, qui rejoue perf27 sur `19f582ba` (imports 43 et 44, schéma 476). Le témoin demandé pour Chrome est `56892c3a`. Cette comparaison mesure l’intégration entière, perf27 compris. La requalification à schéma constant isole perf27 face à `19f582ba`.
+
+Le typage et les 85 tests voisins de la qualification perf27 passent. Le rejeu mixte de Yes compare 554 messages, 44 états confirmés et 105 événements audio après 134 macro-tics. Celui des Forges compare 773 messages, 39 états et 577 événements après 135 macro-tics. Les deux sauvegardes finales et les paquets avant expansion coïncident pour chaque colonie. La comparaison canonique inclut les valeurs, les références partagées et les octets des colonnes binaires.
+
+Le premier `test:presentation` à schéma 476 s’arrête sur des discontinuités au minage, notamment autour du tic 2 157 déjà documenté par l’import 44. Sur `19f582ba`, le minage se qualifie dans la fenêtre suivante et le surveillant atteint sa limite de 180 s pendant l’abattage. En reprenant la carte et les désignations du lanceur natif, le rejeu à horloge contrôlée depuis le tic 2 000 compare 765 messages identiques après 190 macro-tics, avec les mêmes états, sons, colonnes et sauvegarde. Les traces navigateur et le rejeu de ce cas sont conservés.
+
+### De `56892c3a` à `aa831595` dans Chrome WebGPU
+
+Trois paires A/B, B/A, A/B dans une même instance, sauvegarde rouverte à chaque bras, son et musique coupés. La fenêtre mesure 16 s après 5 s d’échauffement à ×6. Les temps sont en ms par macro-tic produit par le Worker. Le débit compte les macro-tics confirmés par le client. Les deux dernières colonnes comptent les ancrages graphiques et les publications qui conservent cet ancrage, ramenés à 300 macro-tics produits. Elles comptent des envois. Le compteur distinct des demandes de report émises par le moteur est dans les données brutes.
+
+| Colonie et paire | Simulation | Encodage et préparation | Observation | Worker actif | Macro-tics/s confirmés | Fulls complets / 300 | Fulls différés / 300 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Yes 1 | 30,19 → 23,62 | 13,05 → 10,31 | 1,17 → 1,05 | 46,58 → 36,81 | 21,21 → 26,66 | 45,03 → 37,77 | 1,77 → 0,70 |
+| Yes 2 | 35,01 → 23,56 | 16,64 → 9,40 | 1,23 → 1,03 | 55,58 → 35,72 | 17,73 → 27,43 | 53,55 → 34,58 | 1,05 → 1,36 |
+| Yes 3 | 23,88 → 20,32 | 7,92 → 7,81 | 1,02 → 0,97 | 34,38 → 30,62 | 28,79 → 31,67 | 29,88 → 30,71 | 1,95 → 1,18 |
+| Les Forges 1 | 27,34 → 29,57 | 7,71 → 8,41 | 1,32 → 1,47 | 38,84 → 42,22 | 25,17 → 23,16 | 4,46 → 4,84 | 6,68 → 7,26 |
+| Les Forges 2 | 23,32 → 32,53 | 7,18 → 10,86 | 1,11 → 1,62 | 33,67 → 48,24 | 29,04 → 20,14 | 3,86 → 4,59 | 6,44 → 9,18 |
+| Les Forges 3 | 24,60 → 24,18 | 7,33 → 7,78 | 1,17 → 1,20 | 35,32 → 35,35 | 27,65 → 27,68 | 4,06 → 4,05 | 6,76 → 6,76 |
+
+Yes gagne 3,56 à 11,45 ms de simulation et 2,88 à 9,70 macro-tics/s dans les trois paires. Aux Forges, les écarts appariés vont de −0,42 à +9,21 ms de simulation et de −8,90 à +0,03 macro-tic/s. L’encodage et la préparation augmentent dans les trois paires aux Forges, de 0,45 à 3,69 ms par macro-tic. Dans la dernière paire, le Worker émet exactement 16 publications d’état dans chaque bras, dont dix gardent l’ancrage, et leur coût moyen envoi compris passe de 82,7 à 118,3 ms. Cette paire gagne 0,82 ms de préparation et d’envoi des phases d’acteurs par macro-tic. Les demandes de report passent de 143–146 à 161–169 par 300 macro-tics sur Yes, et de 114–120 à 139–147 aux Forges. Deux processus Node extérieurs à la sonde étaient actifs pendant les mesures. Les pixels de la zone centrale à l’ouverture coïncident dans les six paires. Données `cadences-*.json`.
+
+En simulation seule, sur 150 macro-tics après 60 d’échauffement aux Forges, les trois paires donnent 29,09 → 27,15, 29,52 → 29,76 et 28,01 → 25,10 ms par macro-tic. Les empreintes de sauvegarde sont stables à l’intérieur de chaque version. Les règles Core du schéma 476 produisent un état différent du schéma 466. Cette seconde mesure situe l’écart de simulation entre −2,91 et +0,24 ms, avec une seule paire en légère hausse. Données `sim-cadences-forges-*.json`.
+
+### Profil avant optimisation, schéma 476
+
+Le Worker isolé et échantillonné aux Forges produit 648 macro-tics, neuf ancrages complets et dix-sept différés en 28 s. Il consacre 30,25 ms par macro-tic à la simulation, 8,47 à l’encodage et la préparation et 1,58 à l’observation. La préparation des phases d’acteurs représente 3,02 ms. Pour les publications d’état, les principaux postes inclusifs sont l’encodeur du monde et de la nature (1,81 ms), l’auxiliaire résident (1,08 ms) et le journal des sections (0,56 ms). L’observation des acteurs ne force aucun Full aux Forges dans la sonde des causes. Les demandes différées sont regroupées par le moteur de publication existant.
+
+La simulation consacre 4,46 ms par macro-tic à la faune, dont 1,55 aux promenades, et 3,80 à la planification, dont 1,71 au champ pondéré. La cuisine prend 1,30 ms, le transport 1,20 ms et la validation des travaux de culture 0,61 ms. Le profil de Yes et les compteurs d’émission sont conservés avec ceux des Forges dans `worker-*.cpuprofile` et `worker-*.json`.
+
+### Optimisations et essais à charge fixe
+
+Le parcours qui vérifie les références partagées du paquet réunit la recherche du propriétaire et la marque de visite dans le répertoire déjà construit pour les sections. Il compte toujours chaque objet distinct et contrôle chaque propriété. Les valeurs scalaires sont écartées avant l’appel récursif. Dans le lecteur naturel, une ressource déjà capturée porte la marque de visite du paquet courant. Seuls les identifiants absents de cette capture consultent le répertoire des écritures en attente. L’oracle de l’apparence et le refus d’un identifiant en double restent exercés.
+
+Quatre paires alternées à charge fixe, 180 macro-tics à ×6 depuis chaque sauvegarde. Les temps sont en millisecondes par appel. Le candidat chronométré incluait aussi la réutilisation de l’index des acteurs, mesurée séparément. Chaque bras visite cinq sections différées sur Yes et neuf aux Forges, par paire.
+
+| Colonie et paire | Journal, ancrage complet | Journal, ancrage différé | Capture d’apparence |
+| --- | ---: | ---: | ---: |
+| Yes 1 | 11,113 → 9,855 | 12,270 → 11,653 | 2,119 → 2,226 |
+| Yes 2 | 10,619 → 9,802 | 12,752 → 13,212 | 1,977 → 2,037 |
+| Yes 3 | 11,161 → 10,082 | 12,604 → 14,489 | 2,207 → 2,076 |
+| Yes 4 | 10,197 → 9,669 | 12,692 → 13,333 | 2,042 → 2,082 |
+| Les Forges 1 | 3,859 → 3,483 | 14,060 → 11,900 | 20,034 → 18,699 |
+| Les Forges 2 | 3,576 → 3,480 | 13,289 → 13,867 | 18,817 → 19,716 |
+| Les Forges 3 | 3,759 → 3,475 | 13,025 → 11,888 | 19,025 → 18,578 |
+| Les Forges 4 | 3,678 → 3,814 | 13,067 → 13,476 | 20,637 → 17,583 |
+
+Le journal gagne de 0,53 à 1,26 ms sur les ancrages complets de Yes dans les quatre paires. Aux Forges, la variation sur les différés va de −2,16 à +0,58 ms. La capture d’apparence aux Forges gagne trois paires, avec des écarts allant de −3,05 à +0,90 ms. Sur Yes le même poste varie de −0,13 à +0,11 ms. Données `ancres-six-*.jsonl`.
+
+L’essai de réutilisation des emplacements d’acteurs donne −0,55 à −0,01 ms par publication sur Yes et −0,55 à +0,28 ms aux Forges. Ses résultats aux Forges sont mixtes et l’essai a été retiré. La validation des travaux de culture a été essayée avec une recherche directe de l’obstacle pour une seule case et la lecture des réservations de semis à la demande. Sur quatre paires de simulation seule, 150 macro-tics après 60 d’échauffement, son coût varie de −0,004 à +0,005 ms par macro-tic sur Yes et de −0,084 à +0,102 ms aux Forges. Les sauvegardes sont identiques dans les deux colonies et les écarts changent de signe. Cet essai a aussi été retiré. Données `sim-farming-*.json`.
+
+Les deux changements retenus passent le typage et 41 tests ciblés, dont le refus d’un identifiant de ressource dupliqué après une écriture mise en attente. Face à `aa831595`, le rejeu strict conserve les 1 327 messages, les 83 états confirmés et les 682 événements audio. Les deux sauvegardes finales, les paquets avant expansion et les octets des colonnes sont identiques. Données `optimisation-*-replay.json` et les empreintes des paquets dans les fichiers `*.wire.json`.
+
+### Qualification Chrome des deux changements retenus
+
+Même protocole, à schéma 476 dans les deux bras. Les pixels de la zone centrale à l’ouverture, les mondes initiaux et les sorties de conversion de Yes coïncident dans chaque paire.
+
+| Colonie et paire | Simulation | Encodage et préparation | Observation | Worker actif | Macro-tics/s confirmés | Fulls complets / 300 | Fulls différés / 300 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Yes 1 | 17,53 → 16,71 | 6,86 → 7,25 | 0,87 → 0,81 | 26,61 → 26,05 | 34,90 → 35,08 | 30,48 → 30,38 | 1,07 → 2,66 |
+| Yes 2 | 18,65 → 25,63 | 7,45 → 11,48 | 0,88 → 1,08 | 28,40 → 40,24 | 32,71 → 24,28 | 31,44 → 37,81 | 1,71 → 0,77 |
+| Yes 3 | 17,14 → 16,37 | 7,39 → 6,59 | 0,83 → 0,77 | 26,66 → 24,98 | 34,46 → 35,02 | 29,84 → 29,75 | 2,17 → 3,19 |
+| Les Forges 1 | 21,50 → 20,41 | 5,58 → 5,22 | 1,05 → 1,02 | 30,00 → 28,44 | 31,52 → 32,99 | 3,54 → 3,35 | 5,91 → 5,58 |
+| Les Forges 2 | 23,63 → 22,44 | 7,07 → 5,64 | 1,16 → 1,10 | 33,91 → 31,11 | 28,97 → 29,97 | 3,87 → 3,12 | 6,46 → 6,23 |
+| Les Forges 3 | 20,72 → 23,11 | 5,08 → 6,01 | 1,02 → 1,14 | 28,58 → 32,33 | 33,62 → 29,33 | 3,34 → 3,82 | 5,01 → 5,73 |
+
+Sur Yes les écarts appariés de Worker actif vont de −1,69 à +11,84 ms et ceux de débit de −8,44 à +0,56 macro-tic/s. Aux Forges les plages sont de −2,80 à +3,76 ms et de −4,29 à +1,47 macro-tic/s. Les écarts d’encodage et de préparation aux Forges vont de −1,42 à +0,93 ms. La préparation des sections par publication d’état y donne 11,64 → 10,46, 11,72 → 11,10 et 11,10 → 11,91 ms. La dispersion recouvre zéro pour le débit et l’actif des deux colonies. Le meilleur bras candidat aux Forges donne 32,99 macro-tics/s à 28,44 ms actifs par macro-tic. Données `optimisation-*.json`.
+
+Le `test:presentation` final qualifie le minage et atteint le délai global de 180 s pendant l’abattage. L’abattage, relancé seul dans le même build avec 45 s, les mêmes changements de vitesse et les mêmes assertions, se qualifie. Les deux traces soumises passent l’oracle sur 20 854 images et 44 changements de vitesse. Elles sont conservées sous `tmp/test-runs/perf28-presentation-finale-watchdog/` et `tmp/test-runs/perf28-presentation-abattage/`. Le résultat en deux passages laisse ouverte l’intermittence du premier minage.
+
 ## `codex-perf27` · Publication du Worker et recherche de trajet
 
 Le témoin est `9253143b`. Le profil V8 du Worker et les fenêtres Chrome servent à deux mesures distinctes. Le profil sous Node attribue les coûts à débit variable. Le banc à charge fixe rejoue les mêmes tics et les mêmes publications après chaque rechargement. Chrome mesure le client normal à ×6, avec son et musique coupés, une seule instance et une sauvegarde rouverte avant chaque bras.
