@@ -1,7 +1,8 @@
 import type {SnapshotMessage} from './snapshots';
+import {captureSectionValues,prepareSectionEdits,restoreSectionEdits,type SectionEdits,type SectionValues} from './resident-section-journal';
 
 type Packet=SnapshotMessage<true>;
-type Revision={readonly epoch:number;readonly revision:number;readonly core:number;readonly nextId:number};
+type Revision={readonly epoch:number;readonly revision:number;readonly core:number;readonly nextId:number;readonly sections?:SectionValues};
 
 /** A state phase continues the last committed resident World. Physical actors
  * may already be ahead of that World; the Native Core owner still checks
@@ -13,6 +14,8 @@ export interface ResidentSectionPhase {
  readonly fromCore:number;
  readonly toCore:number;
  readonly allocator?:number;
+ readonly sections?:SectionEdits;
+ readonly retainGraphics?:true;
 }
 
 const integer=(value:unknown,min:number):value is number=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=min;
@@ -38,15 +41,20 @@ export class ResidentSectionPhaseEncoder {
 
  clear():void {this.previous=undefined;}
 
- prepare(packet:Packet,calm:boolean):{readonly phase:ResidentSectionPhase|undefined;readonly commit:()=>void} {
+ prepare(packet:Packet,calm:boolean,transport?:{readonly publication:object;readonly auxiliary:object},retainGraphics=false):{readonly phase:ResidentSectionPhase|undefined;readonly commit:()=>void} {
   const previous=this.previous,next=revision(packet);
-  const phase=calm&&packet.speed===6&&continues(previous,packet,next)&&next.nextId>=previous.nextId
-   ?{epoch:next.epoch,baseRevision:previous.revision,revision:next.revision,fromCore:previous.core,toCore:next.core,
-      ...next.nextId===previous.nextId?{}:{allocator:next.nextId}}
-   :undefined;
+  let phase:ResidentSectionPhase|undefined;
+  if(calm&&packet.speed===6&&continues(previous,packet,next)&&next.nextId>=previous.nextId){
+   const encoded=transport?.publication as Packet|undefined;
+   const sections=encoded&&previous.sections&&prepareSectionEdits(transport!,encoded.world as unknown as Record<string,unknown>,previous.sections);
+   phase={epoch:next.epoch,baseRevision:previous.revision,revision:next.revision,fromCore:previous.core,toCore:next.core,
+    ...next.nextId===previous.nextId?{}:{allocator:next.nextId},...sections?{sections}:{},...retainGraphics?{retainGraphics:true}:{}};
+  }
+  if(retainGraphics&&!phase)throw Error('A retained graphic anchor requires a resident phase');
+  const sections=packet.speed===6&&transport?captureSectionValues(packet.world):undefined;
   return {phase,commit:()=>{
    if(this.previous!==previous)throw Error('Lost resident section phase producer predecessor');
-   this.previous=next;
+   this.previous=sections?{...next,sections}:next;
   }};
  }
 }
@@ -54,7 +62,6 @@ export class ResidentSectionPhaseEncoder {
 interface Prepared {
  readonly packet:Packet;
  readonly previous:Revision|undefined;
- readonly next:Revision;
 }
 
 export class ResidentSectionPhaseReader {
@@ -72,23 +79,28 @@ export class ResidentSectionPhaseReader {
   if(!integer(tick,0)||!integer(corePhase,0)||corePhase>9||nextIdMarker!==0)return;
   const next={epoch,revision:index,core:tick*10+corePhase,nextId:nextIdMarker};
   if(packet.kind!=='delta'||!phase||typeof phase!=='object'||Object.getPrototypeOf(phase)!==Object.prototype||!continues(previous,packet,next)||packet.speed!==6)return;
-  const fields=Object.getOwnPropertyDescriptors(phase),allocator=fields.allocator;
-  const expected=['epoch','baseRevision','revision','fromCore','toCore',...allocator?['allocator']:[]];
+  const fields=Object.getOwnPropertyDescriptors(phase),allocator=fields.allocator,sections=fields.sections,graphics=fields.retainGraphics;
+  const expected=['epoch','baseRevision','revision','fromCore','toCore',...allocator?['allocator']:[],...sections?['sections']:[],...graphics?['retainGraphics']:[]];
   if(Reflect.ownKeys(fields).length!==expected.length||expected.some(key=>!fields[key]?.enumerable||!Object.hasOwn(fields[key]!,'value')))return;
   if(fields.epoch!.value!==next.epoch||fields.baseRevision!.value!==previous.revision||fields.revision!.value!==next.revision
-   ||fields.fromCore!.value!==previous.core||fields.toCore!.value!==next.core)return;
+   ||fields.fromCore!.value!==previous.core||fields.toCore!.value!==next.core||graphics&&graphics.value!==true)return;
   const nextId=allocator?allocator.value:previous.nextId;
   if(!integer(nextId,previous.nextId)||allocator&&nextId===previous.nextId)return;
-  const reconstructed={...packet,world:{...packet.world,nextId}} as typeof packet;
-  return {packet:reconstructed,previous,next:{...next,nextId}};
+  const world={...packet.world,nextId};
+  if(sections&&(!previous.sections||!restoreSectionEdits(world as unknown as Record<string,unknown>,sections.value,previous.sections)))return;
+  const reconstructed={...packet,world} as typeof packet;
+  return {packet:reconstructed,previous};
  }
 
- commit(draft:Prepared):void {
+ commit(draft:Prepared,packet:Packet):void {
   if(!this.canCommit(draft))throw Error('Lost resident section phase reader predecessor');
-  this.previous=draft.next;
+  this.observe(packet);
  }
 
  canCommit(draft:Prepared):boolean {return draft.previous===this.previous;}
 
- observe(packet:Packet):void {this.previous=revision(packet);}
+ observe(packet:Packet):void {
+  const next=revision(packet);
+  this.previous=packet.speed===6?{...next,sections:captureSectionValues(packet.world)}:next;
+ }
 }

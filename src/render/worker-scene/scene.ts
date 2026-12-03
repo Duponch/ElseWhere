@@ -19,6 +19,7 @@ import type {World} from '../../sim/types';
 import {hitActors} from '../PawnSelectionInput';
 import {clickedMapObject} from '../../ui/map-object-selection';
 import {readNativeCorePhaseInput297} from '../../bridge/native-clone-resident';
+import {coreResidentRevision297} from '../../bridge/core-phase-projection-297';
 import {WorkerSpeedHud} from './speed-hud';
 import type {ColonySpeed,SpeedHudHits} from './protocol';
 import type {CameraInput,PickTarget,PresentedPick,SceneSize} from './protocol';
@@ -116,7 +117,7 @@ export class WorkerColonyScene extends SceneRenderCore {
     }
     const full=readNativeCorePhaseInput297(this.received?.coreInput297);
     return {frame:this.submissions,tick:world.tick,presentationTick:this.hasTracks?this.timeline.tick:world.tick,
-      ...(full?.kind==='full'&&full.world===world?{epoch:full.anchor.epoch,revision:full.anchor.revision}:{}),
+      ...(full?.kind==='full'&&full.world===world?{epoch:full.anchor.epoch,revision:coreResidentRevision297(full)}:{}),
       map:world.campaignMap?.revision===2?world.campaignMap.activeMapId:0,camera:this.captureGraphicsView(),viewport:{...viewport},u,v,target};
   }
   frameWithAdmissions(now:number,drain:()=>void):void {

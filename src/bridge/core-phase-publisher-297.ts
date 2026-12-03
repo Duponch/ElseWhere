@@ -7,7 +7,7 @@ import type {Mechanoid} from '../sim/mechanoid-state';
 import type {PresentationSegment} from '../sim/travel-timing';
 import {changedMotionSlots,isSealedMotionHistory,ownedMotionPiece297,type PawnTrack} from './motion-tracks';
 import {effectiveCore297} from '../sim/core-phase-297';
-import {coreAnchor297,coreMapId297,validCoreAudioCues297} from './core-phase-data-297';
+import {coreAnchor297,coreMapId297,sameCoreLayout297,validCoreAudioCues297} from './core-phase-data-297';
 import type {CoreActorProjection297,CorePhaseAnchor297,CorePhaseEnvelope297,CoreFullPhaseMetadata297,CoreProjectileEvents297,CoreProjectileTrace297,CoreMotionPatch297,CoreHumanPose297,CoreDoorPatch297,CorePilePatch297,CorePathKeep297,CoreAnimalMeal297} from './core-phase-projection-297';
 import {structureById} from '../sim/structure-navigation';
 import {captureCoreActorFast297,captureCoreActorHeldPath297,frozenDataCopy297,sameCapturedActor297,withCapturedCoreActorPath297} from './core-frozen-copy-297';
@@ -327,7 +327,8 @@ export class CorePhasePublisher297 {
    }
    nextTracks.set(track.id,{sources:isSealedMotionHistory(current)?current:current.slice(),values});
   }
-  return{metadata,anchor,core,generation,tracks:nextTracks,trackSource:tracks,retained,actorMode297,dependencies,terrainCursor,piles:pilePreparation?.baseline,pilePreparation};
+  const previous=this.state,canRetainGraphics=previous?.actorMode297==='frontier'&&actorMode297==='frontier'&&sameCoreLayout297(previous.anchor,anchor)&&anchor.revision===previous.anchor.revision+1;
+  return{metadata,anchor,core,generation,tracks:nextTracks,trackSource:tracks,retained,actorMode297,dependencies,terrainCursor,piles:pilePreparation?.baseline,pilePreparation,canRetainGraphics};
  }
  commitFull(prepared:ReturnType<CorePhasePublisher297['prepareFull']>,sentAt:number):void {
   if(prepared.generation!==this.sourceGeneration||!Number.isFinite(sentAt))throw Error('Full Core publication raced a new phase');

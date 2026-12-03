@@ -74,7 +74,7 @@ import { AudioCueRecorder } from './audio-cues';
 /** Both fixed entrypoints execute this identical authoritative engine. The
  * closed entry supplies its concrete transport encoder; public default stays
  * complete. Request ordering, clocks, ACK and SAVE never select that boundary. */
-export function startSimulationWorker(scope:DedicatedWorkerGlobalScope,send:(message:(Response&ShipOwnerReplyMetadata298)|ShipRuntimeResponse298)=>void,snapshots:SnapshotEncoder<true>=new SnapshotEncoder({structureDelta:true,minimumStructures:1000}),publishLocal?:(world:World,publication:SnapshotMessage<true>,originalPacket:SnapshotMessage<true>,calm:boolean)=>void,createMotionRecorder:()=>MotionRecorder=()=>new MotionRecorder(),publishPhaseLocal?:(world:World,phase:CorePhaseEnvelope297)=>void,exclusiveTerrainOwner?:object,createPhasePublisher:()=>CorePhasePublisher297=()=>new CorePhasePublisher297()):void {
+export function startSimulationWorker(scope:DedicatedWorkerGlobalScope,send:(message:(Response&ShipOwnerReplyMetadata298)|ShipRuntimeResponse298)=>void,snapshots:SnapshotEncoder<true>=new SnapshotEncoder({structureDelta:true,minimumStructures:1000}),publishLocal?:(world:World,publication:SnapshotMessage<true>,originalPacket:SnapshotMessage<true>,calm:boolean,retainGraphics:boolean)=>void,createMotionRecorder:()=>MotionRecorder=()=>new MotionRecorder(),publishPhaseLocal?:(world:World,phase:CorePhaseEnvelope297)=>void,exclusiveTerrainOwner?:object,createPhasePublisher:()=>CorePhasePublisher297=()=>new CorePhasePublisher297()):void {
 let world: CampaignState | undefined;
 // Only fixed Worker entrypoints provide this owner. Mutable test/public
 // runtimes retain the complete scope-entry reference checks.
@@ -164,6 +164,10 @@ function resumeNeutralEncounter261(previous:object|undefined):void {
 let lastPublishedTick=-1;
 /** Wall time of the last complete publication; see publishDuePhysical297. */
 let lastFullPublishedAt=-Infinity;
+let lastCompleteGraphicAnchorAt=-Infinity;
+// Resident state and physical actor messages retain their existing cadence.
+// Only the repair anchor is spaced out during a calm, compatible ×6 run.
+const CALM_GRAPHIC_ANCHOR_INTERVAL_MS=3000;
 const CALM_FULL_INTERVAL_MS=250;
 /** Frontier: oldest age of the published World when changes are pending. A
  * saturated Worker (large colony at high speed) may run long batches whose
@@ -231,14 +235,16 @@ const publishCapturedTick = (checkpoint = false,calm=false) => {
     actualViewEpoch301=packet.epoch;
     const recordedMotion=motion.snapshot();
     const physicalFull297=isCorePhysicalSchema297(Number(visible.schemaVersion))?phasePublisher297.prepareFull(visible,packet.epoch,packet.revision,recordedMotion,coreMapId297(physicalVisibleWorld297()!),'frontier'):undefined;
+    const retainGraphics=!!publishLocal&&calm&&speed===6&&physicalFull297?.canRetainGraphics===true&&publicationStarted-lastCompleteGraphicAnchorAt<CALM_GRAPHIC_ANCHOR_INTERVAL_MS;
     const publication={...packet,urgentThreats:urgentThreats.snapshot(),motion:recordedMotion,...physicalFull297?{corePhase297:physicalFull297.metadata}:{},...cues.length?{audioCues:cues}:{}};
     // The fixed resident entry observes this exact confirmed World synchronously.
     // Commands, ACK, public snapshots and SAVE retain their existing path.
-    if(publishLocal)publishLocal(visible,publication,packet,calm);else send(publication);
+    if(publishLocal)publishLocal(visible,publication,packet,calm,retainGraphics);else send(publication);
     if(physicalFull297)phasePublisher297.commitFull(physicalFull297,performance.now());
     audioCues.commitPublication297(audioPublication297);
     published = { epoch: packet.epoch, revision: packet.revision };
     lastFullPublishedAt=performance.now();
+    if(!retainGraphics)lastCompleteGraphicAnchorAt=lastFullPublishedAt;
     if(!checkpoint){const cost=lastFullPublishedAt-publicationStarted;fullPublicationCostMs=fullPublicationCostMs>0?fullPublicationCostMs*.7+cost*.3:cost;}
   }
   lastPublishedTick=world?.tick??-1;

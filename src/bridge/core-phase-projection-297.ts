@@ -145,6 +145,8 @@ export interface CorePhaseTypedProjection297 {
  readonly kind:'full'|'phase';
  readonly audioCues:readonly AudioCue[];
  readonly anchor:CorePhaseAnchor297;
+ /** Latest confirmed World revision when the physical layout anchor is held. */
+ readonly residentRevision?:number;
  readonly phaseSeq:number;
  readonly nextId:number;
  readonly fromCore:number;
@@ -164,6 +166,7 @@ export interface CorePhaseTypedProjection297 {
  /** Meal patches of this phase (already applied to actorScene.animals). */
  readonly meals297?:readonly CoreAnimalMeal297[];
 }
+export const coreResidentRevision297=(value:CorePhaseTypedProjection297):number=>value.residentRevision??value.anchor.revision;
 /** Header transport only. Never stored in the saved World. */
 export interface CoreFullPhaseMetadata297 {
  /** Shape metadata only; the private Native Full receipt alone attests it. */

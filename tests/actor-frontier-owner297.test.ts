@@ -12,6 +12,23 @@ function packet(toCore=230,type:CorePhaseEnvelope297['type']='actor-frontier-297
 function changed(world:World){const pawn={...world.pawns[0]!,x:5,z:4,path:[{x:6,z:4}]};delete pawn.motion;return captureCoreActor297('human',0,pawn);}
 
 describe('detached actor frontier297 representation and ownership staging',()=>{
+ it('retains the graphic layout while the actor packets must use the new resident revision',()=>{
+  const {owner,full}=setup(),world=numericWorld(210,101);
+  const staged=owner.prepareFull(world,1,2,[],metadata(210),6,false,true);
+  expect(staged.projection.anchor).toBe(full.anchor);
+  expect(owner.currentCore).toBe(200);
+  const section=owner.commitFull(staged);
+  expect(section.residentRevision).toBe(2);
+  const phase={...packet(220),speed:6,fromCore:210,nextId:101};
+  expect(()=>owner.prepare(phase)).toThrow('header');
+  const played=owner.commit(owner.prepare({...phase,baseRevision:2}));
+  expect(played.anchor).toBe(full.anchor);
+  expect(played.world).toBe(world);
+  expect(played.residentRevision).toBe(2);
+  const changedLayout=numericWorld(230,101);changedLayout.pawns.reverse();
+  expect(()=>owner.prepareFull(changedLayout,1,3,[],metadata(230),6,false,true)).toThrow('graphic anchor');
+  expect(owner.adoptFull(changedLayout,1,3,[],metadata(230),6).anchor).not.toBe(full.anchor);
+ });
  it('crosses civil ticks only through its explicitly selected frontier mode, preserving the exact authentic Full',()=>{const {owner,world,full}=setup(),before=structuredClone(world),p=owner.commit(owner.prepare(packet(230,'actor-frontier-297',[changed(world)])));expect(p.world).toBe(world);expect(p.world).toEqual(before);expect(p.world.tick).toBe(20);expect(p.world.phaseCore297).toBe(0);expect(p.actorScene.core).toBe(230);expect(p.actorScene.humans[0]!.x).toBe(5);expect(full.actorScene.humans[0]!.x).toBe(2);expect(owner.currentCore).toBe(230);expect(owner.currentAnchor).toBe(full.anchor);});
  it('the old phase stays same-civil even when the Full selected frontier mode',()=>{const {owner}=setup();expect(()=>owner.prepare(packet(210,'actor-phase-297'))).toThrow('header');expect(owner.currentCore).toBe(200);expect(owner.commit(owner.prepare(packet(209,'actor-phase-297'))).core).toBe(209);});
  it('a frontier tag on an unmarked historical Full cannot select the new contract',()=>{const {owner}=setup(false);expect(()=>owner.prepare(packet(201))).toThrow('header');expect(owner.currentCore).toBe(200);expect(owner.commit(owner.prepare(packet(201,'actor-phase-297'))).core).toBe(201);});

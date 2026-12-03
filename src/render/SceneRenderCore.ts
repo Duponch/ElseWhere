@@ -6,7 +6,8 @@ import {MapLabelBatch} from './MapLabelBatch';
 import {dragMeasures,dragShowsSideLengths} from './drag-measurements';
 import {isCorePhysicalSchema297} from '../sim/physical-schema-297.ts';
 import {readNativeCorePhaseInput297} from '../bridge/native-clone-resident';
-import {readResidentCollectionDirectory379} from '../bridge/resident-collection-changes-379';
+import {readResidentCollectionChanges379,readResidentCollectionDirectory379} from '../bridge/resident-collection-changes-379';
+import {coreResidentRevision297} from '../bridge/core-phase-projection-297';
 import type {CorePhaseTypedProjection297,CorePhaseAnchor297,CoreActorScene297,CoreHumanPose297,CoreDoorPatch297,CorePilePatch297} from '../bridge/core-phase-projection-297';
 import {canRetainOpaqueWorld435,OwnedOpaqueRevisions435} from './OwnedOpaqueRevisions435';
 import {createOwnedMaterialResources435} from './OwnedMaterialResources435';
@@ -560,7 +561,7 @@ export class SceneRenderCore {
   private readonly coreFullInputs297=new WeakMap<World,CorePhaseTypedProjection297>();
   private readonly pendingCore297:CorePhaseTypedProjection297[]=[];
   private presentationFrame297=0;
-  private calmFullFrame297:{frame:number;anchor:CorePhaseAnchor297}|undefined;
+  private calmFullFrame297:{frame:number;anchor:CorePhaseAnchor297;revision:number}|undefined;
   private hasCalmFrameGates297=false;
   /** Called by the actual Main RAF entry before its Native FIFO drain. */
   protected beginPresentationFrame297():void {
@@ -595,17 +596,19 @@ export class SceneRenderCore {
   private presentCorePhases297():void {
     if(this.holdSurfaceWorld||!this.pendingCore297.length)return;
     const anchor=this.appliedCoreAnchor297;if(!anchor)return;
+    const world=this.world,played=world&&this.coreFullInputs297.get(world),revision=played?coreResidentRevision297(played):anchor.revision;
     const received=this.received&&this.coreFullInputs297.get(this.received.world),applicable:CorePhaseTypedProjection297[]=[],retained:CorePhaseTypedProjection297[]=[];
     for(const input of this.pendingCore297){
-      if(input.anchor===anchor){
+      if(input.anchor===anchor&&input.world===world){
         if(input.core<this.appliedCore297)continue; // This exact anchor already presented it.
         (input.core/10<=this.timeline.tick+1e-10?applicable:retained).push(input);continue;
       }
       const sameOwner=input.anchor.epoch===anchor.epoch&&input.anchor.mapId===anchor.mapId;
-      if(sameOwner&&input.anchor.revision>anchor.revision){retained.push(input);continue;}
+      const ownerRevision=coreResidentRevision297(input);
+      if(sameOwner&&ownerRevision>revision){retained.push(input);continue;}
       // Snapshot epoch/revision are already committed Native order, not a Core-time guess.
-      if(input.anchor.epoch<anchor.epoch||input.anchor.epoch===anchor.epoch&&input.anchor.revision<anchor.revision)continue;
-      if(input.anchor===received?.anchor){retained.push(input);continue;}
+      if(input.anchor.epoch<anchor.epoch||input.anchor.epoch===anchor.epoch&&ownerRevision<revision)continue;
+      if(input.anchor===received?.anchor&&input.world===received?.world){retained.push(input);continue;}
       throw Error('Unordered actor phase presentation anchor');
     }
     this.pendingCore297.splice(0,this.pendingCore297.length,...retained);
@@ -617,7 +620,7 @@ export class SceneRenderCore {
       for(const row of p.meals297??[]){changedIds.add(row.id);animal.add(row.index);mealChanged=true;}
     }
     if(mealChanged)this.animalMealsPatched297=true;
-    const world=this.world;if(!world||last.world!==world)throw Error('Actor frontier lost its presented authentic Full');
+    if(!world||last.world!==world)throw Error('Actor frontier lost its presented authentic World');
     const actors=last.actorScene;let posed=false,doored=false,piled=false;
     const poseChanges=new Map<number,CoreHumanPose297>(),doorChanges=new Map<number,CoreDoorPatch297['door']>(),pileChanges=new Map<number,CorePilePatch297['pile']>();
     // Patches accumulate until the next Full: a later packet about other doors
@@ -1112,7 +1115,7 @@ export class SceneRenderCore {
       this.pendingSurfaceWorld={world,reset:reset||(this.pendingSurfaceWorld?.reset??false)};
       // A newly admitted authentic Full contains the complete actor frontier
       // for its anchor. Older-anchor phases cannot be presented after it.
-      if(coreInput){const retained=this.pendingCore297.filter(input=>input.anchor===coreInput.anchor);this.pendingCore297.splice(0,this.pendingCore297.length,...retained);}
+      if(coreInput){const retained=this.pendingCore297.filter(input=>input.anchor===coreInput.anchor&&input.world===world);this.pendingCore297.splice(0,this.pendingCore297.length,...retained);}
     }
     this.immutableSnapshot=immutableSnapshot;
     if(immutableSnapshot)this.immutableWorlds.add(world);else this.immutableWorlds.delete(world);
@@ -1131,7 +1134,7 @@ export class SceneRenderCore {
     }
     if(reset||!tracks){if(!reset)this.presentation.clear();this.applyWorld(world,reset);return;}
     if(calm){
-      if(!this.calmFullFrame297)this.calmFullFrame297={frame:this.presentationFrame297+1,anchor:coreInput!.anchor};
+      if(!this.calmFullFrame297)this.calmFullFrame297={frame:this.presentationFrame297+1,anchor:coreInput!.anchor,revision:coreResidentRevision297(coreInput!)};
       this.hasCalmFrameGates297=true;
     }
     this.presentation.push(world,at,calm?this.calmFullFrame297!.frame:undefined);
@@ -1154,16 +1157,17 @@ export class SceneRenderCore {
   }
   private applyAdmittedWorld(world:World,resetPresentation=false,treePlan?:FixedTreeCohortPlan):void{
     const phase=this.coreFullInputs297.get(world),retainOpaque=canRetainOpaqueWorld435(this.world,world,this.appliedCoreAnchor297,phase?.anchor,!!this.applicationContext&&!!this.world&&this.immutableWorlds.has(this.world)&&this.immutableWorlds.has(world),resetPresentation);
+    const section=retainOpaque&&phase?.residentRevision!==undefined&&phase.anchor===this.appliedCoreAnchor297;
     this.appliedCoreAnchor297=phase?.anchor;this.appliedCore297=phase?.core??-Infinity;this.actorScene297=phase?.actorScene;this.animalMealsPatched297=false;
-    const calm=this.calmFullFrame297;if(calm&&phase?.anchor.epoch===calm.anchor.epoch&&phase.anchor.mapId===calm.anchor.mapId&&phase.anchor.revision>=calm.anchor.revision)this.calmFullFrame297=undefined;
+    const calm=this.calmFullFrame297;if(calm&&phase?.anchor.epoch===calm.anchor.epoch&&phase.anchor.mapId===calm.anchor.mapId&&coreResidentRevision297(phase)>=calm.revision)this.calmFullFrame297=undefined;
     this.ownedOpaqueRevisions435?.setEnabled(!!this.applicationContext&&this.immutableWorlds.has(world));this.ownedOpaqueRevisions435?.adoptWorldContinuity435(retainOpaque);
     if(!this.immutableWorlds.has(world))this.applicationContext?.clear();
     ownActorPlaybackWorld435(world,!!this.applicationContext&&this.immutableWorlds.has(world));
-    try{this.resources.beginFixedWorldApplication(world,treePlan,resetPresentation,this.immutableWorlds.has(world));withPileSurfaceReads(()=>this.applyWorldWithinSurfaceReads(world,resetPresentation),this.applicationContext?.readSupports);if(this.applicationContext?.read(world))this.applicationContext.commit(world);this.resources.completeFixedWorld(world,treePlan,this.immutableWorlds.has(world));}
+    try{this.resources.beginFixedWorldApplication(world,treePlan,resetPresentation,this.immutableWorlds.has(world));withPileSurfaceReads(()=>this.applyWorldWithinSurfaceReads(world,resetPresentation,section),this.applicationContext?.readSupports);if(this.applicationContext?.read(world))this.applicationContext.commit(world);this.resources.completeFixedWorld(world,treePlan,this.immutableWorlds.has(world));}
     catch(error){this.ownedOpaqueRevisions435?.invalidateResources();this.resources.abortFixedWorldApplication();this.applicationContext?.abort();throw error;}
   }
 
-  private applyWorldWithinSurfaceReads(world: World, resetPresentation = false): void {
+  private applyWorldWithinSurfaceReads(world: World, resetPresentation = false, section = false): void {
     if (this.disposed) return;
     if(this.zoneQueryFrontier&&this.zoneFrontierReached(world,this.zoneQueryFrontier))this.zoneQueryFrontier=undefined;
     this.invalidatePausedShadow(resetPresentation);
@@ -1174,6 +1178,8 @@ export class SceneRenderCore {
     this.orderTargetIndex=undefined;
     const now = this.hostPort.now();
     const previousWorld = this.world;
+    const resourceGraphicsRevision=section?this.resources.worldGeometryRevision:undefined;
+    const changedStructureKinds=section&&previousWorld?this.changedStructureKinds(previousWorld,world):undefined;
     // Worker deltas keep immutable terrain/resources references stable. A changed
     // collection is inspected once; ordinary pawn snapshots do not scan the map.
     const newMap = !previousWorld||previousWorld.seed!==world.seed||previousWorld.width!==world.width||previousWorld.height!==world.height||previousWorld.scenario?.id!==world.scenario?.id||previousWorld.scenario?.revision!==world.scenario?.revision||
@@ -1206,7 +1212,8 @@ export class SceneRenderCore {
     if(this.environmentLighting.exploration.adopt(world,newMap||resetPoses,previousWorld&&this.immutableWorlds.has(previousWorld)&&this.immutableWorlds.has(world)?changedTiles:null))this.invalidatePausedShadow();
     if (newMap) { this.configureDiorama(); this.configureRoom(); }
     this.updateDeepResources();
-    this.fires.adopt(world,newMap);this.wind.adopt(world,newMap);
+    if(newMap||previousWorld?.fires!==world.fires||!changedStructureKinds||changedStructureKinds.has('campfire')||changedStructureKinds.has('torch-lamp'))this.fires.adopt(world,newMap);
+    if(newMap||!changedStructureKinds||changedStructureKinds.has('wind-turbine'))this.wind.adopt(world,newMap);
     this.environmentLighting.update(world);
     this.snowSurface.update(world,newMap,immutableTileChanges);
     if(!this.snowSurface.group.parent)this.scene.add(this.snowSurface.group);
@@ -1331,7 +1338,27 @@ export class SceneRenderCore {
     this.refreshZonesTint();
     this.environmentLighting.exploration.bind(this.scene);
     this.updateHover();
-    this.reconcileStaticCompiler435();
+    if(!section||groundChanged||changedTiles?.length||this.resources.worldGeometryRevision!==resourceGraphicsRevision)this.reconcileStaticCompiler435();
+  }
+
+  private changedStructureKinds(previous:World,world:World):ReadonlySet<Structure['kind']>|undefined {
+    const kinds=new Set<Structure['kind']>();
+    if(previous.structures===world.structures)return kinds;
+    const journal=readResidentCollectionChanges379(previous,world,'structures');
+    if(!journal)return;
+    const touched=new Set<number>();
+    for(const edge of journal.edges){
+      for(const row of edge.added)touched.add(row.id);
+      for(const row of edge.removed)touched.add(row.id);
+      for(const row of edge.updated)touched.add(row.id);
+    }
+    for(const id of touched){
+      const before=journal.before.source(id),after=journal.after.source(id);
+      if(before===undefined&&journal.before.capturedSource(id)!==undefined||after===undefined&&journal.after.capturedSource(id)!==undefined)return;
+      if(before!==undefined)kinds.add(previous.structures[before]!.kind);
+      if(after!==undefined)kinds.add(world.structures[after]!.kind);
+    }
+    return kinds;
   }
 
   setFloorSelection(floor:BuildableFloorKind|undefined):void {
@@ -2624,8 +2651,8 @@ export class SceneRenderCore {
     if(world===frontier)return true;
     // Several authoritative designations can share the same simulation tick.
     // Only the actual native Full revision distinguishes their admission order.
-    const played=this.coreFullInputs297?.get(world)?.anchor,confirmed=this.coreFullInputs297?.get(frontier)?.anchor;
-    if(played&&confirmed)return played.epoch===confirmed.epoch&&played.mapId===confirmed.mapId&&played.revision>=confirmed.revision;
+    const played=this.coreFullInputs297?.get(world),confirmed=this.coreFullInputs297?.get(frontier);
+    if(played&&confirmed)return played.anchor.epoch===confirmed.anchor.epoch&&played.anchor.mapId===confirmed.anchor.mapId&&coreResidentRevision297(played)>=coreResidentRevision297(confirmed);
     return world.tick>frontier.tick;
   }
   private readAreaIndex(world:World):AreaIndex {

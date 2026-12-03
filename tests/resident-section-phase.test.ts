@@ -1,6 +1,7 @@
 import {expect,test} from 'vitest';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots';
 import {ResidentSectionPhaseEncoder} from '../src/bridge/resident-section-phase';
+import {captureSectionValues,prepareSectionEdits,restoreSectionEdits} from '../src/bridge/resident-section-journal';
 import {ResidentAuxiliaryEncoder} from '../src/bridge/resident-auxiliary-sections';
 import {ResidentMotionRecorder} from '../src/bridge/resident-motion';
 import {ResidentVegetationAssembler} from '../src/bridge/resident-vegetation-assembler';
@@ -16,8 +17,9 @@ function harness(){
  const capture=(calm=false)=>{
   motion.capture(world);
   const packet={...snapshots.encode(world,0,6),motion:motion.snapshot()},appearance=natural.capture(world,packet);
-  const staged=sections.prepare(packet,calm),encoded=withJournalTerrainReadScope(sourceOwner,()=>auxiliary.capture(packet,world));
+  const encoded=withJournalTerrainReadScope(sourceOwner,()=>auxiliary.capture(packet,world));
   const base=residentPublication(encoded.publication,appearance,encoded.auxiliary);
+  const staged=sections.prepare(packet,calm,base);
   const wire=structuredClone(staged.phase?residentSectionPhase(base,staged.phase):base);
   staged.commit();return {wire,packet:structuredClone(packet)};
  };
@@ -59,6 +61,28 @@ test('one state phase adopts allocated jobs and another resident section with th
  const unchanged=h.capture(true);
  expect(unchanged.wire.type==='resident-section-phase'&&Object.hasOwn(unchanged.wire.phase,'allocator')).toBe(false);
  h.expectSame(unchanged);
+});
+
+test('ordered records preserve nested jobs, world owner changes and property presence',()=>{
+ const previous={jobs:[{id:2,clearance:{progress:-0}},{id:4,escrow:{wood:2}}],worldPawns:{atCore:0,owners:[{actor:{id:5,rest:1}},{actor:{id:7,rest:2}}],last:undefined}};
+ const held=captureSectionValues(previous);
+ const world=structuredClone(previous);
+ world.jobs[0]!.clearance!.progress=0;
+ world.worldPawns.atCore=10;
+ world.worldPawns.owners.splice(0,1);
+ const edits=prepareSectionEdits({world},world,held);
+ expect(edits).toStrictEqual({jobs:{length:2,rows:[[0,world.jobs[0]]]},worldPawns:{fields:[['atCore',10]],owners:{length:1,rows:[[0,world.worldPawns.owners[0]]]}}});
+ const reconstructed={jobs:0,worldPawns:0};
+ expect(restoreSectionEdits(reconstructed,structuredClone(edits),held)).toBe(true);
+ expect(reconstructed).toStrictEqual(world);
+ expect(Object.is(previous.jobs[0]!.clearance!.progress,-0)).toBe(true);
+ expect(restoreSectionEdits({jobs:0},{jobs:{length:2,rows:[[1,{}],[1,{}]]}},held)).toBe(false);
+});
+
+test('a live reference outside an edited section keeps the literal clone graph',()=>{
+ const world={jobs:[{id:2,escrow:{wood:2}}],flora:{scan:4}},held=captureSectionValues(world);
+ const packet={world,control:{item:world.jobs[0]!.escrow}};
+ expect(prepareSectionEdits(packet,world,held)).toStrictEqual({flora:{fields:[]}});
 });
 
 test('a bad family or a late refusal never advances the common predecessor; retry stays exact',()=>{

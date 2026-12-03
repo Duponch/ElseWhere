@@ -53,7 +53,8 @@ const rows: Row[] = [], replies = new Map<number, any>();
 const actorFrames: unknown[] = [];
 const confirmedWorlds: {epoch:number;revision:number;sha:string}[] = [];
 const audioEvents:unknown[]=[];
-let statePhases=0,allocatorEdits=0;
+let statePhases=0,allocatorEdits=0,retainedGraphicAnchors=0;
+const sectionEdits=new Map<string,{phases:number;writes:number}>();
 let verifyAdopt:undefined|((message:any)=>any),adoptedFulls=0,adoptedPhases=0;
 let lastTick = -1, firstTick = -1;
 const sha = (buffer: Uint8Array | string) => createHash('sha256').update(buffer).digest('hex');
@@ -95,7 +96,17 @@ const expandFullRetained=createFullRetainedCanonicalExpander379();
 const expandFilth=createFilthCanonicalExpander();
 // Rebuild the literal allocator independently of the product phase reader.
 // Message and World hashes can then compare a combined phase with the old Full.
-let sectionWorld:{epoch:number;revision:number;core:number;nextId:number}|undefined;
+let sectionWorld:{epoch:number;revision:number;core:number;nextId:number;world:any}|undefined;
+function applySectionRows(before:any[],delta:any):any[]{
+ const result=before.slice(0,delta.length);
+ let last=-1;
+ for(const [index,value] of delta.rows){
+  if(!(index>last&&index<=result.length&&index<delta.length))throw Error('Broken resident section row');
+  result[index]=value;last=index;
+ }
+ if(result.length!==delta.length)throw Error('Missing resident section row');
+ return result;
+}
 function expandSectionPhase(message:any):any {
   if(message?.type==='resident-publication'&&message.publication?.type==='campaign-only'){sectionWorld=undefined;return message;}
   if(message?.type!=='resident-section-phase'&&message?.type!=='resident-publication'||message.publication?.type!=='snapshot')return message;
@@ -109,11 +120,25 @@ function expandSectionPhase(message:any):any {
     const written=Object.hasOwn(phase,'allocator');
     nextId=written?phase.allocator:sectionWorld.nextId;
     if(!Number.isSafeInteger(nextId)||nextId<sectionWorld.nextId||written&&nextId===sectionWorld.nextId)throw Error('Broken resident allocator delta');
-    statePhases++;if(written)allocatorEdits++;
+    statePhases++;if(written)allocatorEdits++;if(phase.retainGraphics===true)retainedGraphicAnchors++;
+    const literal={...world,nextId};
+    for(const [key,edits] of Object.entries(phase.sections??{}) as [string,any][]){
+      const prior=sectionWorld.world[key];
+      if(world[key]!==0||prior===null||typeof prior!=='object')throw Error('Missing resident section predecessor');
+      const count=sectionEdits.get(key)??{phases:0,writes:0};
+      if(Array.isArray(prior)){literal[key]=applySectionRows(prior,edits);count.writes+=edits.rows.length;}
+      else{
+        const next={...prior};
+        for(const [field,value] of edits.fields){if(!Object.hasOwn(prior,field))throw Error('Unknown resident section field');Object.defineProperty(next,field,{value,writable:true,enumerable:true,configurable:true});}
+        if(edits.owners)next.owners=applySectionRows(prior.owners,edits.owners);
+        literal[key]=next;count.writes+=edits.fields.length+(edits.owners?.rows.length??0);
+      }
+      count.phases++;sectionEdits.set(key,count);
+    }
     const {phase:_phase,...envelope}=message;
-    message={...envelope,type:'resident-publication',publication:{...publication,world:{...world,nextId}}};
+    message={...envelope,type:'resident-publication',publication:{...publication,world:literal}};
   }
-  sectionWorld={epoch:publication.epoch,revision:publication.revision,core,nextId};
+  sectionWorld={epoch:publication.epoch,revision:publication.revision,core,nextId,world:message.publication.world};
   return message;
 }
 // Private resource columns are expanded directly from the wire format here.
@@ -308,6 +333,10 @@ const scope: any = {
     // path patches or other prior-version columns). Graph transport itself is
     // always reconstructed so its raw logical content remains comparable.
     if (!process.env.RAW) message = expandPiles(expandResources(expandPaths(expandActors(expandResourceColumns(expandStructureOwnership(expandFullRetained(expandFilth(message))))))));
+    // The following nested jobs phase may borrow rows that travelled in an
+    // earlier ordinary resident codec, even when its wire world used a marker.
+    if(sectionWorld&&message?.type==='resident-publication'&&message.publication?.type==='snapshot')
+      sectionWorld.world=(process.env.RAW?expandFullRetained(message):message).publication.world;
     if(adopted&&message?.type==='resident-publication'&&message.publication?.type==='snapshot'){
       const w=message.publication.world;
       if(canonical(adopted.pawns).sha!==canonical(w.pawns).sha||canonical(adopted.wildlife?.animals).sha!==canonical(w.wildlife?.animals).sha)throw Error('Resident actor adoption differs from independent reconstruction');
@@ -339,7 +368,7 @@ if(process.env.VERIFY_RESOURCE_JOURNAL)(await import('../src/sim/resource-mutati
 if(process.env.VERIFY_PILE_INDEX)(await import('../src/sim/pile-index.ts')).setPileIndexVerification(true);
 if(process.env.VERIFY_HUMAN_CARRIERS)(await import('../src/sim/rescue-state.ts')).setHumanCarrierCacheVerification(true);
 if(process.env.VERIFY_ADOPTION){
-  const {ResidentVegetationAssembler}=await import('../src/bridge/resident-vegetation-assembler.ts'),{CorePhaseFrameOwner297}=await import('../src/bridge/core-phase-owner-297.ts'),{readResidentWorkerMessage}=await import('../src/bridge/resident-protocol.ts'),{captureNativeMessageForDeferred297}=await import('../src/bridge/native-message-capture.ts');
+  const {ResidentVegetationAssembler}=await import('../src/bridge/resident-vegetation-assembler.ts'),{CorePhaseFrameOwner297}=await import('../src/bridge/core-phase-owner-297.ts'),{readResidentWorkerMessage,retainsResidentGraphicAnchor}=await import('../src/bridge/resident-protocol.ts'),{captureNativeMessageForDeferred297}=await import('../src/bridge/native-message-capture.ts');
   const reader=new ResidentVegetationAssembler(),owner=new CorePhaseFrameOwner297();
   verifyAdopt=raw=>{
     if(raw?.type==='actor-frontier-297'||raw?.type==='actor-phase-297'){const captured=Object.hasOwn(raw,'phaseWire379')?captureNativeMessageForDeferred297(raw):structuredClone(raw);owner.commit(owner.prepare(captured));adoptedPhases++;return;}
@@ -348,7 +377,7 @@ if(process.env.VERIFY_ADOPTION){
     if(packet.type==='campaign-only'){const result=reader.adoptCampaignOnly(packet);if(result.status!=='applied')throw Error('Campaign reader: '+JSON.stringify(result));owner.clear();return;}
     if(packet.type!=='snapshot')throw Error('Expected resident snapshot');
     const result=reader.adopt(packet);if(result.status!=='applied')throw Error('Resident reader: '+JSON.stringify(result));
-    if(packet.corePhase297)owner.adoptFull(result.world,packet.epoch,packet.revision,reader.readMotion(packet),packet.corePhase297,packet.speed as 0|1|3|6,packet.kind==='checkpoint');
+    if(packet.corePhase297)owner.adoptFull(result.world,packet.epoch,packet.revision,reader.readMotion(packet),packet.corePhase297,packet.speed as 0|1|3|6,packet.kind==='checkpoint',retainsResidentGraphicAnchor?.(packet)===true);
     adoptedFulls++;return result.world;
   };
 }
@@ -393,7 +422,7 @@ if (process.env.BENCH) {
 const saved = await request({ type: 'save' });
 const kinds = new Map<string, number>(); for (const row of rows) { const k = row.type + (row.kind ? ':' + row.kind : ''); kinds.set(k, (kinds.get(k) ?? 0) + 1); }
 const worldProof=process.env.VERIFY_ADOPTION?{confirmedWorlds,confirmedSha:canonical(confirmedWorlds).sha,audioCount:audioEvents.length,audioSha:canonical(audioEvents).sha}:{};
-const out = { save: savePath, profile, macroTicks: lastTick - firstTick, messages: rows.length, kinds: Object.fromEntries(kinds), totalBytes: rows.reduce((s, r) => s + r.bytes, 0), allSha: sha(rows.map(r => r.sha).join('\n')), saveSha: sha(String(saved.data)), statePhases,allocatorEdits,...worldProof,rows };
+const out = { save: savePath, profile, macroTicks: lastTick - firstTick, messages: rows.length, kinds: Object.fromEntries(kinds), totalBytes: rows.reduce((s, r) => s + r.bytes, 0), allSha: sha(rows.map(r => r.sha).join('\n')), saveSha: sha(String(saved.data)), statePhases,allocatorEdits,retainedGraphicAnchors,sectionEdits:Object.fromEntries(sectionEdits),...worldProof,rows };
 writeFileSync(outPath, JSON.stringify(out));
 if(process.env.ACTOR_FRAMES)writeFileSync(process.env.ACTOR_FRAMES,serialize(actorFrames));
 if(process.env.VERIFY_ADOPTION)console.error(JSON.stringify({adoptedFulls,adoptedPhases}));

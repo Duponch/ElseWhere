@@ -142,11 +142,11 @@ const sections=new ResidentSectionPhaseEncoder();
 startSimulationWorker(scope,message=>{
  if(message.type==='campaign-only'){snapshots.clearNatural();auxiliary.clear();sections.clear();}
  postOutput379(residentPublication(message));
-},snapshots,(world,publication,originalPacket,calm)=>{
+},snapshots,(world,publication,originalPacket,calm,retainGraphics)=>{
  // Natural observes the complete confirmed value before auxiliary capture
  // replaces both retained sections and ordered filth with private wire data.
  const appearance=snapshots.takeNatural(originalPacket),resident=withJournalTerrainReadScope(publicationSourceOwner,()=>auxiliary.capture(publication,world));
- const draft=sections.prepare(publication,calm),envelope=residentPublication(resident.publication,appearance,resident.auxiliary);
+ const envelope=residentPublication(resident.publication,appearance,resident.auxiliary),draft=sections.prepare(publication,calm,envelope,retainGraphics);
  postOutput379(draft.phase?residentSectionPhase(envelope,draft.phase):envelope);
  draft.commit();
 },()=>new ResidentMotionRecorder(true),(_world,phase)=>{

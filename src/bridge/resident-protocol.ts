@@ -39,10 +39,16 @@ export function residentPublication(message:Response|ResidentAuxiliaryPublicatio
 export function residentSectionPhase(envelope:ResidentAuxiliaryEnvelope,phase:ResidentSectionPhase):ResidentSectionPhaseEnvelope {
  const publication=envelope.publication;
  if(publication.kind!=='delta')throw Error('Resident section phase requires a delta');
- const encoded={...publication,world:{...publication.world,nextId:0}} as typeof publication;
+ const world={...publication.world,nextId:0};
+ for(const name of Object.keys(phase.sections??{}))Object.defineProperty(world,name,{value:0,enumerable:true,writable:true,configurable:true});
+ const encoded={...publication,world} as typeof publication;
  return {...envelope,type:'resident-section-phase',publication:encoded,phase};
 }
 export function readResidentSectionPhase(packet:SnapshotMessage<true>):unknown {return sectionPhases.get(packet);}
+export function retainsResidentGraphicAnchor(packet:SnapshotMessage<true>):boolean {
+ const raw=sectionPhases.get(packet);
+ return !!raw&&typeof raw==='object'&&Object.getOwnPropertyDescriptor(raw,'retainGraphics')?.value===true;
+}
 /** @internal Read-only packet association established only by the fixed lane. */
 export function readResidentNaturalSidecar(packet:SnapshotMessage<true>|CampaignOnlyMessage):unknown {return naturalSidecars.get(packet);}
 /** @internal This association is granted only by the fixed v3 envelope reader. */

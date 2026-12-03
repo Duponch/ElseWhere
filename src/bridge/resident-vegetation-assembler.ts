@@ -25,7 +25,7 @@ export class ResidentVegetationAssembler extends ResidentPresentationAssembler {
   const phase=readResidentSectionPhase(original);
   const state=phase===undefined?undefined:this.sections.prepare(packet,phase);
   if(state==='stale')return {status:'stale'};
-  if(phase!==undefined&&!state)return {status:'resync',reason:'Invalid resident section phase predecessor or allocator'};
+  if(phase!==undefined&&!state)return {status:'resync',reason:'Invalid resident section phase predecessor or edits'};
   if(state)packet=state.packet;
   let auxiliary:PreparedResidentAuxiliary|undefined;
   if(rawAuxiliary!==undefined){
@@ -43,7 +43,7 @@ export class ResidentVegetationAssembler extends ResidentPresentationAssembler {
    if(!draft)throw Error('Missing admitted natural frame');
    this.natural.commit(result.world,draft);
    if(auxiliary)this.auxiliary.commit(result.world,auxiliary);else{this.auxiliary.clear();this.auxiliary.commitLiteralMotion(original);}
-   if(state)this.sections.commit(state);else this.sections.observe(packet);
+   if(state)this.sections.commit(state,packet);else this.sections.observe(packet);
   }
   return result;
  }

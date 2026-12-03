@@ -85,6 +85,13 @@ export function coreAnchor297(w:World,epoch:number,revision:number,core:number,m
  const ids=[...layout.human,...layout.animal,...layout.mechanical];if(new Set(ids).size!==ids.length||ids.some(id=>!coreInteger297(id,1,w.nextId-1)))throw Error('Invalid Core phase membership');
  return copyCoreData297({epoch,mapId,revision,core,width:w.width,height:w.height,nextId:w.nextId,layout});
 }
+export function sameCoreLayout297(before:CorePhaseAnchor297|undefined,next:CorePhaseAnchor297):before is CorePhaseAnchor297 {
+ return !!before&&before.epoch===next.epoch&&before.mapId===next.mapId&&before.width===next.width&&before.height===next.height
+  &&(['human','animal','mechanical'] as const).every(kind=>{
+   const current=next.layout[kind],previous=before.layout[kind];
+   return current.length===previous.length&&current.every((id,index)=>id===previous[index]);
+  });
+}
 const finite=(v:unknown,min=-Infinity,max=Infinity):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
 const cellKeys297=['x','z'];
 const actorHeader297=['kind','id','index','fields'];

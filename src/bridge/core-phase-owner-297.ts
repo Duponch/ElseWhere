@@ -9,10 +9,10 @@ import {frozenDataCopy297,frozenDataInPlace297} from './core-frozen-copy-297';
 import {isOwnedResidentActorListInternal} from './resident-actors-section';
 import {hasOwnedResidentMotionCoreLimits297} from './resident-motion';
 import {isCapturedCoreData297} from './native-message-capture';
-import {coreAnchor297,coreInteger297,coreOwnRecord297,copyCoreData297,readCorePhaseData297,validCoreTrace297} from './core-phase-data-297';
+import {coreAnchor297,coreInteger297,coreOwnRecord297,copyCoreData297,readCorePhaseData297,sameCoreLayout297,validCoreTrace297} from './core-phase-data-297';
 import {CORE_HUMAN_OPTIONAL297,CORE_ANIMAL_OPTIONAL297,CORE_MECH_OPTIONAL297,type CoreActorMode297,type CoreActorScene297,type CoreHumanPose297,type CoreAnimalMeal297,type CoreActorSceneRecord297,type CorePhaseAnchor297,type CoreFullPhaseMetadata297,type CorePhaseTypedProjection297,type CoreActorProjection297,type CoreProjectileTrace297,type CorePathKeep297} from './core-phase-projection-297';
 
-type State={anchor:CorePhaseAnchor297;world:World;actorScene:CoreActorScene297;actorMode:CoreActorMode297;core:number;nextId:number;seq:number;tracks:PawnTrack[];trackSlots?:ReadonlyMap<number,number>;trace:Map<number,CoreProjectileTrace297>};
+type State={anchor:CorePhaseAnchor297;validationAnchor:CorePhaseAnchor297;world:World;actorScene:CoreActorScene297;actorMode:CoreActorMode297;core:number;nextId:number;seq:number;tracks:PawnTrack[];trackSlots?:ReadonlyMap<number,number>;trace:Map<number,CoreProjectileTrace297>};
 export interface PreparedCoreFull297 {readonly previous:object|undefined;readonly projection:CorePhaseTypedProjection297;readonly owner:object}
 export interface PreparedCorePhase297 {readonly previous:object;readonly projection:CorePhaseTypedProjection297;readonly owner:object}
 // The resident decoder and the phase parser have already checked the
@@ -50,13 +50,15 @@ export class CorePhaseFrameOwner297 {
  get currentNextId():number|undefined{return this.state?.nextId;}
  get currentAnchor():CorePhaseAnchor297|undefined{return this.state?.anchor;}
  get currentSequence():number|undefined{return this.state?.seq;}
- prepareFull(world:World,epoch:number,revision:number,motion:PawnTrack[]|undefined,metadata:unknown,speed:0|1|3|6,reset=false):PreparedCoreFull297 {
+ prepareFull(world:World,epoch:number,revision:number,motion:PawnTrack[]|undefined,metadata:unknown,speed:0|1|3|6,reset=false,retainGraphics=false):PreparedCoreFull297 {
   if(!isCorePhysicalSchema297(Number(world.schemaVersion)))throw Error('Phase anchor requires current schema297');
   const core=effectiveCore297(world),m=copyCoreData297(metadata);
   const frontier=coreOwnRecord297(m)&&Object.hasOwn(m,'actorMode297');
   if(!coreOwnRecord297(m)||Reflect.ownKeys(m).length!==(frontier?4:3)||frontier&&m.actorMode297!=='frontier'||!Object.hasOwn(m,'mapId')||!Object.hasOwn(m,'core')||!Object.hasOwn(m,'projectilesRetained')||m.core!==core||!coreInteger297(m.mapId)||!Array.isArray(m.projectilesRetained))throw Error('Invalid full Core phase metadata');
-  const anchor=coreAnchor297(world,epoch,revision,core,m.mapId),old=this.state,same=!reset&&old?.anchor.epoch===epoch&&old.anchor.mapId===m.mapId;
+  const validationAnchor=coreAnchor297(world,epoch,revision,core,m.mapId),old=this.state,same=!reset&&old?.anchor.epoch===epoch&&old.anchor.mapId===m.mapId;
   if(same&&(core<old!.core||world.nextId<old!.nextId))throw Error('Full World predates its committed actor phase');
+  if(retainGraphics&&(!same||speed!==6||!frontier||old!.actorMode!=='frontier'||revision!==old!.validationAnchor.revision+1||!sameCoreLayout297(old!.anchor,validationAnchor)))throw Error('Resident section cannot retain the graphic anchor');
+  const anchor=retainGraphics?old!.anchor:validationAnchor;
   if(!Array.isArray(motion))throw Error('Full Core anchor lost confirmed tracks');
   // The native resident decoder can prove the exact finite/occurrence/depth
   // contract while constructing immutable motion, including retained slices.
@@ -64,7 +66,7 @@ export class CorePhaseFrameOwner297 {
   const ownedMotion=hasOwnedResidentMotionCoreLimits297(motion),tracks=ownedMotion?motion:frozenDataInPlace297(motion),trace=same?new Map(old!.trace):new Map<number,CoreProjectileTrace297>(),seen=new Set<number>();
   const trackSlots=ownedMotion?new Map<number,number>():undefined;
   if(trackSlots){for(let i=0;i<tracks.length;i++){const track=tracks[i]!;ownedPlaybackHistories297.add(track.segments);trackSlots.set(track.id,i);}ownedTrackLists297.add(tracks);}
-  for(const value of m.projectilesRetained){if(!validCoreTrace297(value,anchor,core)||seen.has(value.id))throw Error('Invalid retained Core projectile');seen.add(value.id);trace.set(value.id,value);}
+  for(const value of m.projectilesRetained){if(!validCoreTrace297(value,validationAnchor,core)||seen.has(value.id))throw Error('Invalid retained Core projectile');seen.add(value.id);trace.set(value.id,value);}
   for(const[id,value]of trace)if(value.endCore<core-640)trace.delete(id);
   const humans=world.pawns,animals=world.wildlife?.animals??[],mechanical=world.mechanoids??[];
   // The closed resident decoder already checked the complete own-data tree
@@ -74,20 +76,20 @@ export class CorePhaseFrameOwner297 {
    isOwnedResidentActorListInternal(humans)?humans:frozenDataInPlace297(humans),
    isOwnedResidentActorListInternal(animals)?animals:frozenDataInPlace297(animals),
    isOwnedResidentActorListInternal(mechanical)?mechanical:frozenDataInPlace297(mechanical));
-  const next:State={anchor,world,actorScene,actorMode,core,nextId:world.nextId,seq:0,tracks,trackSlots,trace};
-  const projection:CorePhaseTypedProjection297=Object.freeze({kind:'full',audioCues:Object.freeze([]),anchor,phaseSeq:0,nextId:world.nextId,fromCore:core,core,speed,world,actorScene,actors:Object.freeze([]),tracks,projectiles:Object.freeze({upserted:Object.freeze([...trace.values()]),removed:Object.freeze([])})});
+  const next:State={anchor,validationAnchor,world,actorScene,actorMode,core,nextId:world.nextId,seq:0,tracks,trackSlots,trace};
+  const projection:CorePhaseTypedProjection297=Object.freeze({kind:'full',audioCues:Object.freeze([]),anchor,...retainGraphics?{residentRevision:revision}:{},phaseSeq:0,nextId:world.nextId,fromCore:core,core,speed,world,actorScene,actors:Object.freeze([]),tracks,projectiles:Object.freeze({upserted:Object.freeze([...trace.values()]),removed:Object.freeze([])})});
   const result=Object.freeze({previous:old,projection,owner:this.identity});this.prepared.set(result,next);return result;
  }
  commitFull(prepared:PreparedCoreFull297):CorePhaseTypedProjection297 {
   const next=this.prepared.get(prepared);if(!next||prepared.owner!==this.identity||prepared.previous!==this.state)throw Error('Stale Core full staging');
   this.prepared.delete(prepared);this.state=next;return prepared.projection;
  }
- adoptFull(world:World,epoch:number,revision:number,motion:PawnTrack[]|undefined,metadata:unknown,speed:0|1|3|6,reset=false):CorePhaseTypedProjection297 {
-  return this.commitFull(this.prepareFull(world,epoch,revision,motion,metadata,speed,reset));
+ adoptFull(world:World,epoch:number,revision:number,motion:PawnTrack[]|undefined,metadata:unknown,speed:0|1|3|6,reset=false,retainGraphics=false):CorePhaseTypedProjection297 {
+  return this.commitFull(this.prepareFull(world,epoch,revision,motion,metadata,speed,reset,retainGraphics));
  }
  prepare(raw:unknown):PreparedCorePhase297 {
   const before=this.state;if(!before)throw Error('Actor phase before Native full anchor');
-  const input=readCorePhaseData297(raw,before.anchor,before.core,before.seq+1,before.nextId,new Set(before.trace.keys()),before.actorMode);
+  const input=readCorePhaseData297(raw,before.validationAnchor,before.core,before.seq+1,before.nextId,new Set(before.trace.keys()),before.actorMode);
   const ownedInput=isCapturedCoreData297(input);
   const rows=this.expandPaths297(before.actorScene,input.actors,input.paths297);
   const actorScene=this.patchActors(before.actorScene,rows,input.toCore,input.poses297,input.meals297);
@@ -121,8 +123,8 @@ export class CorePhaseFrameOwner297 {
   for(const value of input.projectiles.upserted)trace.set(value.id,value);
   // removed means physical SIM cleanup, never erasure of playable history.
   for(const[id,value]of trace)if(value.endCore<input.toCore-640)trace.delete(id);
-  const next:State={anchor:before.anchor,world:before.world,actorScene,actorMode:before.actorMode,core:input.toCore,nextId:input.nextId,seq:input.phaseSeq,tracks,trackSlots,trace};
-  const projection:CorePhaseTypedProjection297=Object.freeze({kind:'phase',audioCues:input.audioCues,anchor:before.anchor,phaseSeq:input.phaseSeq,nextId:input.nextId,fromCore:input.fromCore,core:input.toCore,speed:input.speed,world:before.world,actorScene,actors:rows,tracks,projectiles:input.projectiles,...input.poses297?{poses297:input.poses297}:{},...input.doors297?{doors297:input.doors297}:{},...input.piles297?{piles297:input.piles297}:{},...input.meals297?{meals297:input.meals297}:{}});
+  const next:State={...before,actorScene,core:input.toCore,nextId:input.nextId,seq:input.phaseSeq,tracks,trackSlots,trace};
+  const projection:CorePhaseTypedProjection297=Object.freeze({kind:'phase',audioCues:input.audioCues,anchor:before.anchor,...before.anchor!==before.validationAnchor?{residentRevision:input.baseRevision}:{},phaseSeq:input.phaseSeq,nextId:input.nextId,fromCore:input.fromCore,core:input.toCore,speed:input.speed,world:before.world,actorScene,actors:rows,tracks,projectiles:input.projectiles,...input.poses297?{poses297:input.poses297}:{},...input.doors297?{doors297:input.doors297}:{},...input.piles297?{piles297:input.piles297}:{},...input.meals297?{meals297:input.meals297}:{}});
   const result=Object.freeze({previous:before,projection,owner:this.identity});this.prepared.set(result,next);return result;
  }
  commit(prepared:PreparedCorePhase297):CorePhaseTypedProjection297 {

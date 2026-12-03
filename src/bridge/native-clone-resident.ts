@@ -26,7 +26,7 @@ import {isOwnedResidentFilthCopyInternal,isOwnedResidentFilthItemListInternal} f
 import {createFirefoamLaneValidatorsInternal290} from '../sim/firefoam-save-290';
 import {ResidentVegetationAssembler} from './resident-vegetation-assembler';
 import {createNativeResidentOwnerChannel379} from './resident-owner-records-379';
-import {isResidentEnvelopeType,readResidentSectionPhase,readResidentWorkerMessage} from './resident-protocol';
+import {isResidentEnvelopeType,readResidentSectionPhase,readResidentWorkerMessage,retainsResidentGraphicAnchor} from './resident-protocol';
 import {planetTileCount} from '../sim/planet-geography-256';
 import type {NativeSnapshotDispatch379} from './native-snapshot-dispatch-379';
 import {prepareNativeAuxLeaseReader379} from './native-aux-lease-reader-379';
@@ -189,7 +189,7 @@ function createNativeLane379(privateStream:boolean):PrivateNativeCloneResidentLa
      if(acceptExtra&&!acceptExtra(view))return false;
      if(eligible&&isCorePhysicalSchema297(Number(view.schemaVersion))){
       const prepared=scope?.prepared;if(!prepared)throw Error('Missing staged Native Full publication');
-      physicalFull=phaseOwner297.prepareFull(view,packet.epoch,packet.revision,prepared.motion,packet.corePhase297,packet.speed as 0|1|3|6,packet.kind==='checkpoint');
+      physicalFull=phaseOwner297.prepareFull(view,packet.epoch,packet.revision,prepared.motion,packet.corePhase297,packet.speed as 0|1|3|6,packet.kind==='checkpoint',retainsResidentGraphicAnchor(packet));
      }
      return true;
     });

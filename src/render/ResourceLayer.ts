@@ -240,6 +240,7 @@ export class ResourceLayer {
   private treeDemandEpoch=0;
   /** Updated only by actual chunk/preview writers; never by RAF or a read. */
   private graphicsComparisonRevision=0;
+  get worldGeometryRevision():number{return this.graphicsComparisonRevision;}
   /* Bounded chunk rebuilds. A full chunk rebuild (merge + optional wear) costs
    * tens of ms; rebuilding every affected chunk in one publication produced
    * 70-290 ms frames on forest maps. With a finite budget, chunks beyond it
