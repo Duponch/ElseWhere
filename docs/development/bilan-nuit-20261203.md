@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 44 sont terminés et intégrés à main, qui passe au schéma 476. L'import 45 est en cours.
-- **Performances :** perf17 à perf26 sont intégrés, perf23 en partie seulement. perf27 et perf28 sont terminés et attendent l'intégration des imports 43 et 44. perf29 est en cours.
+- **Performances :** perf17 à perf28 sont intégrés, perf23 en partie seulement. perf29 est en cours.
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
 
@@ -165,7 +165,7 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Dans Chrome à ×6, le débit varie de −1,0 à +1,2 macro-tick par seconde sur Yes, et de −0,9 à +1,5 aux Forges : **le gain global reste dans le bruit de mesure.** Le meilleur essai des Forges atteint 34,2 macro-ticks par seconde, avec 27,9 ms de Worker, encore au-dessus du budget de 27,8 ms.
   - Ses essais sur la promenade de la faune et la planification du travail donnaient des résultats mixtes ; ils ont été retirés. Un encodage binaire des envois ralentissait les six paires, il a aussi été retiré.
   - Rejeu strict identique : 1 317 messages, 84 mondes confirmés, 682 sons et les deux sauvegardes finales octet pour octet.
-  - Je l'ai placé par-dessus les imports 43 et 44, sans conflit. Il sera intégré après eux, une fois revérifié sur cette base.
+  - Je l'ai placé par-dessus les imports 43 et 44, sans conflit, puis intégré avec perf28 : sur cette base, le typage et les 40 fichiers de tests des modules modifiés passent (277 tests).
 - **perf28** a revérifié perf27 sur les nouvelles cadences, puis mesuré dans le vrai Worker ce qu'elles changent à ×6, en trois paires par colonie.
   - **Sur Yes, les cadences font gagner :** la simulation prend 3,6 à 11,5 ms de moins par macro-tick, et le débit confirmé passe de 17,7–28,8 à 26,7–31,7 macro-ticks par seconde.
   - **Aux Forges, elles font perdre :** les envois d'état différés deviennent plus nombreux et plus lourds. Dans la dernière paire, 10 envois sur 16 sont différés, et leur coût moyen passe de 82,7 à 118,3 ms. Le débit confirmé passe de 25,2–29,0 à 20,1–27,7 macro-ticks par seconde.
