@@ -94,7 +94,7 @@ export class OwnedOpaqueRevisions435 {
     if(this.renderer&&this.renderer!==renderer)throw Error('Owned opaque renderer cannot be replaced');
     this.renderer=renderer;this.scene=scene;
     const nodes:unknown=Reflect.get(renderer,'_nodes');
-    if(!this.drawCommands&&Reflect.get(renderer.backend,'isWebGPUBackend')===true&&record435(nodes)&&typeof nodes.getNodeFrameForRender==='function')this.drawCommands=new SourceCommandBundles(renderer,scene,{epoch:()=>this.commandEpoch,serial:()=>this.commandSerial,revision:mesh=>this.meshes.get(mesh)?.commandRevision??-1,accepts:(mesh,material)=>{
+    if(!this.drawCommands&&Reflect.get(renderer.backend,'isWebGPUBackend')===true&&record435(nodes)&&typeof nodes.getNodeFrameForRender==='function')this.drawCommands=new SourceCommandBundles(renderer,scene,{epoch:()=>this.commandEpoch,serial:()=>this.commandSerial,revision:mesh=>this.meshes.get(mesh)?.commandRevision??-1,directSingletons:()=>this.directCommands,accepts:(mesh,material)=>{
       const row=this.meshes.get(mesh);
       return this.enabled&&this.preflightReady&&row!==undefined&&this.checkVisibleMesh435(mesh,row).commandEligible===true&&row.commandMaterial===material&&canPrepareSourceCommands435(mesh,mesh.geometry);
     },certify:draw=>this.certifyCommand(draw),complete:draw=>{if(draw435(draw))this.finish(draw.object,draw.scene,draw.camera,draw.material);}});
@@ -102,6 +102,8 @@ export class OwnedOpaqueRevisions435 {
     for(const resource of resources){this.fixedResources.add(resource);if(resource instanceof DataArrayTexture)this.arrayTextures.add(resource);this.addResource(resource);}
     this.invalidateResources();
   }
+  private directCommands=false;
+  setDirectCommandReuse(enabled:boolean):void {this.directCommands=enabled;}
   invalidateResources():void {this.resourceEpoch++;this.commandEpoch++;this.commandSerial++;this.counts.resourceInvalidations++;}
   adoptWorldContinuity435(retain:boolean):void{if(retain)this.counts.retainedWorlds++;else this.invalidateResources();}
   publishSharedSurfaceTextures(textures:readonly Texture[]):void {

@@ -1111,6 +1111,7 @@ export class SceneRenderCore {
       }
     }
     this.received={world,speed,tracks,immutableSnapshot,coreInput297};
+    this.ownedOpaqueRevisions435?.setDirectCommandReuse(speed===1);
     if(this.holdSurfaceWorld){
       this.pendingSurfaceWorld={world,reset:reset||(this.pendingSurfaceWorld?.reset??false)};
       // A newly admitted authentic Full contains the complete actor frontier

@@ -21,6 +21,7 @@ export interface SourceCommandOwnership {
   * while callbacks are executing. */
  serial?():number;
  accepts(mesh:Mesh,material:NodeMaterial):boolean;
+ directSingletons?():boolean;
  certify(draw:unknown):SourceSharedCommandPlan|undefined;
  /** Complete the private producer receipt after exceptional native repair;
   * the object's actual render callbacks have already run exactly once. */
@@ -31,10 +32,10 @@ type Objects=(rows:Row[],camera:Camera,scene:Scene,lights:unknown,pass?:string|n
 type Direct=(object:Mesh,material:NodeMaterial,scene:Scene,camera:Camera,lights:unknown,group:unknown,clipping:unknown,pass?:string|null)=>void;
 type Backend={isWebGPUBackend?:boolean;_draw:NativeDraw;get(value:object):Data;updateBinding(binding:Binding):void;pipelineUtils:{createBundleEncoder(context:Context,label?:string):{finish():unknown}}};
 type Routing={backend:Backend;info:Info;contextNode:{id:number;version:number};toneMapping:unknown;outputColorSpace:unknown;_renderObjects:Objects;_renderObjectDirect:Direct;_handleObjectFunction:unknown;_currentRenderObjectFunction:unknown;renderObject:unknown;_currentRenderBundle:unknown;_currentRenderContext:Context;_nodes:{getCacheKey(scene:Scene,lights:unknown):unknown;getNodeFrameForRender(draw:Draw):Frame;updateGroup(binding:Binding):boolean};};
-type Command={row:Row;draw:Draw;pipeline:unknown;parameters:Parameters;layout:SourceCommandDrawState435;plan:SourceSharedCommandPlan|undefined;revision:number|undefined};
+type Command={row:Row;draw:Draw;pipeline:unknown;bindings:object[];vertices:object[];parameters:Parameters;layout:SourceCommandDrawState435;plan:SourceSharedCommandPlan|undefined;revision:number|undefined};
 type Run={rows:Row[];commands:Command[];epoch:number;key:unknown[];bundle:unknown;certified:boolean;negative:boolean};
 type Encoder={finish():unknown};
-type Recording={run:Run;context:Context;encoder:Encoder;sets:Sets;count:number;total:number;lastDraw:Draw|undefined;flushed:boolean;fallback:boolean};
+type Recording={run:Run;context:Context;encoder:Encoder|undefined;sets:Sets;count:number;total:number;lastDraw:Draw|undefined;flushed:boolean;fallback:boolean};
 const freshSets=():Sets=>({attributes:{},bindingGroups:[],pipeline:null,index:null});
 const sameKey=(a:readonly unknown[],b:readonly unknown[])=>a.length===b.length&&a.every((value,index)=>value===b[index]);
 
@@ -64,15 +65,15 @@ export class SourceCommandBundles {
    // actual spatial producer; an arbitrary indirect transition stays native.
    const layout=selectedSourceDraw435(draw.object,draw.geometry);
    if(recording.fallback||!layout){
-    if(!recording.flushed){recording.run.bundle=recording.encoder.finish();if(recording.count)data.currentPass.executeBundles([recording.run.bundle]);data.currentSets=freshSets();recording.flushed=true;recording.fallback=true;}
+    if(!recording.flushed){if(recording.encoder){recording.run.bundle=recording.encoder.finish();if(recording.count)data.currentPass.executeBundles([recording.run.bundle]);data.currentSets=freshSets();}recording.flushed=true;recording.fallback=true;}
     cache.counts.fallbackDraws++;cache.nativeDraw.call(this,draw,info,data,pipeline,bindings,vertices,parameters,pass,data.currentSets,cameraSlot);return;
    }
    const index=recording.count++,previous=recording.run.commands[index],row=recording.run.rows.find(row=>row.object===draw.object&&row.material===draw.material);
    if(!row)throw Error('Source command did not match its actual native list item.');
-   if(previous){previous.row={...row};previous.draw=draw;previous.pipeline=pipeline;Object.assign(previous.parameters,parameters);previous.layout=layout;previous.plan=undefined;previous.revision=undefined;}
-   else recording.run.commands.push({row:{...row},draw,pipeline,parameters:{...parameters},layout,plan:undefined,revision:undefined});
+   if(previous){previous.row={...row};previous.draw=draw;previous.pipeline=pipeline;previous.bindings=bindings;previous.vertices=vertices;Object.assign(previous.parameters,parameters);previous.layout=layout;previous.plan=undefined;previous.revision=undefined;}
+   else recording.run.commands.push({row:{...row},draw,pipeline,bindings,vertices,parameters:{...parameters},layout,plan:undefined,revision:undefined});
    if(layout.indirect)cache.counts.indirectRecordedDraws++;
-   cache.nativeDraw.call(this,draw,info,data,pipeline,bindings,vertices,parameters,recording.encoder,recording.sets,cameraSlot);
+   cache.nativeDraw.call(this,draw,info,data,pipeline,bindings,vertices,parameters,recording.encoder??pass,recording.encoder?recording.sets:sets,cameraSlot);
   };
   this.routing._renderObjects=this.wrappedObjects;this.backend._draw=this.wrappedDraw;
  }
@@ -93,7 +94,7 @@ export class SourceCommandBundles {
    while(at<rows.length){
     const first=at,owned=this.accepts(rows[at]!);at++;
     while(at<rows.length&&this.accepts(rows[at]!)===owned)at++;
-    if(!owned||at-first<2){if(first===0&&at===rows.length)this.nativeObjects.call(r,rows,camera,scene,lights,pass);else this.nativeObjects.call(r,rows.slice(first,at),camera,scene,lights,pass);continue;}
+    if(!owned||at-first===1&&this.owner.directSingletons?.()!==true){if(first===0&&at===rows.length)this.nativeObjects.call(r,rows,camera,scene,lights,pass);else this.nativeObjects.call(r,rows.slice(first,at),camera,scene,lights,pass);continue;}
     let run=runs[slot++];if(!run){run={rows:[],commands:[],epoch:-1,key:[],bundle:undefined,certified:false,negative:false};runs.push(run);}
     const epoch=this.owner.epoch();let same=run.epoch===epoch&&sameKey(run.key,key)&&run.commands.length===at-first;
     for(let i=first;i<at;i++){
@@ -110,7 +111,7 @@ export class SourceCommandBundles {
   }finally{this.recording=outer;}
  }
  private record(run:Run,camera:Camera,scene:Scene,lights:unknown,data:Data,key:unknown[],repair=false):void {
-  const context=this.routing._currentRenderContext,encoder=this.backend.pipelineUtils.createBundleEncoder(context,'source-owned-native-commands');
+  const context=this.routing._currentRenderContext,encoder=run.rows.length===1?undefined:this.backend.pipelineUtils.createBundleEncoder(context,'source-owned-native-commands');
   const recording:Recording={run,context,encoder,sets:freshSets(),count:0,total:0,lastDraw:undefined,flushed:false,fallback:false};this.recording=recording;
   try{
    if(repair){
@@ -120,17 +121,17 @@ export class SourceCommandBundles {
     for(const row of run.rows){const before=recording.total;this.routing._renderObjectDirect(row.object,row.material,scene,camera,lights,row.group,row.clippingContext,null);if(recording.total>before)this.owner.complete(recording.lastDraw);}
    }else this.nativeObjects.call(this.routing,run.rows,camera,scene,lights,null);
   }finally{this.recording=undefined;}
-  run.commands.length=recording.count;if(!recording.flushed)run.bundle=encoder.finish();run.key=key.slice();run.epoch=this.owner.epoch();
+  run.commands.length=recording.count;if(!recording.flushed)run.bundle=encoder?.finish();run.key=key.slice();run.epoch=this.owner.epoch();
   run.certified=!recording.fallback&&run.commands.length===run.rows.length;
   const geometries=new Set<Mesh['geometry']>();
   for(const command of run.commands){command.plan=this.owner.certify(command.draw);command.revision=this.owner.revision?.(command.row.object,command.row.material);if(!command.plan||geometries.has(command.draw.geometry))run.certified=false;geometries.add(command.draw.geometry);}
   if(!run.certified)this.counts.uncertifiedRuns++;
   run.negative=!run.certified;
-  if(!recording.flushed){data.currentPass.executeBundles([run.bundle]);data.currentSets=freshSets();}
+  if(encoder&&!recording.flushed){data.currentPass.executeBundles([run.bundle]);data.currentSets=freshSets();}
   this.counts.recordings++;this.counts.recordedDraws+=run.commands.length;this.counts.draws+=recording.total;
  }
  private replay(run:Run,camera:Camera,scene:Scene,lights:unknown,data:Data):void {
-  const r=this.routing,nodes=r._nodes,epoch=this.owner.serial?.()??this.owner.epoch();let triangles=0,accounted=0,changedSelection=false,indirectDraws=0;
+  const r=this.routing,nodes=r._nodes,epoch=this.owner.serial?.()??this.owner.epoch(),direct=run.rows.length===1;let triangles=0,accounted=0,changedSelection=false,indirectDraws=0;
   for(const command of run.commands){
    const {row,draw,plan,parameters,layout}=command;draw.camera=camera;
    Reflect.apply(row.object.onBeforeRender,row.object,[r,scene,camera,row.geometry,row.material,row.group]);
@@ -142,16 +143,25 @@ export class SourceCommandBundles {
    for(const node of plan!.shared){frame.updateNode(node);if(plan!.liveObjectInputs&&node.updateType==='object')this.counts.objectNodeVisits++;else this.counts.sharedNodeVisits++;}
    for(const binding of plan!.bindings){const object=plan!.liveObjectInputs&&binding.groupNode?.shared!==true;this.counts[object?'objectBindingVisits':'sharedBindingVisits']++;if(!nodes.updateGroup(binding))continue;this.counts[object?'objectBindingUpdates':'sharedBindingUpdates']++;if(binding.update()){this.backend.updateBinding(binding);this.counts[object?'objectBufferUploads':'sharedBufferUploads']++;}if(binding.updateRanges.length)binding.clearUpdateRanges();}
    if(plan!.liveObjectInputs)this.counts.liveObjectDraws++;
-   r.info.update(row.object,parameters.vertexCount,parameters.instanceCount);accounted++;triangles+=parameters.vertexCount*parameters.instanceCount/3;if(layout.indirect)indirectDraws++;
-   Reflect.apply(row.object.onAfterRender,row.object,[r,scene,camera,row.geometry,row.material,row.group]);
+   if(!direct){r.info.update(row.object,parameters.vertexCount,parameters.instanceCount);accounted++;triangles+=parameters.vertexCount*parameters.instanceCount/3;}
+   if(layout.indirect)indirectDraws++;
+   if(!direct)Reflect.apply(row.object.onAfterRender,row.object,[r,scene,camera,row.geometry,row.material,row.group]);
   }
   if(changedSelection||(this.owner.serial?.()??this.owner.epoch())!==epoch){
    // A native shadow atlas can be allocated/resized in updateBefore. Keep its
    // actual shadow draws in Info; undo only our unsubmitted main commands.
    r.info.render.drawCalls-=accounted;r.info.render.triangles-=triangles;this.counts.lateRepairs++;if(changedSelection)this.counts.spatialRepairs++;
-   this.record(run,camera,scene,lights,data,run.key,true);return;
+   this.record(run,camera,scene,lights,data,run.key,true);
+   if(direct){const row=run.rows[0]!;Reflect.apply(row.object.onAfterRender,row.object,[r,scene,camera,row.geometry,row.material,row.group]);}
+   return;
   }
-  data.currentPass.executeBundles([run.bundle]);data.currentSets=freshSets();
+  if(direct){
+   // The native receipt supplies the actual pipeline and binding layouts.
+   // Keep the encoder's live sets so adjacent native draws can reuse them.
+   const {row,draw,pipeline,bindings,vertices,parameters}=run.commands[0]!;
+   this.nativeDraw.call(this.backend,draw,r.info,data,pipeline,bindings,vertices,parameters,data.currentPass,data.currentSets);
+   Reflect.apply(row.object.onAfterRender,row.object,[r,scene,camera,row.geometry,row.material,row.group]);
+  }else{data.currentPass.executeBundles([run.bundle]);data.currentSets=freshSets();}
   this.counts.replays++;this.counts.replayedDraws+=run.commands.length;this.counts.draws+=run.commands.length;this.counts.nativeObjectBypasses+=run.commands.length;
   this.counts.indirectReplayedDraws+=indirectDraws;
  }
