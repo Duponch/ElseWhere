@@ -6,8 +6,10 @@ import {forestNativeSpecies291,forestSowingChoices291,growingPlantLabel291,isFor
 import {isSchema291OrLater} from '../sim/schema-compatibility-257.ts';
 import {devilstrandUnlocked358} from '../sim/devilstrand-358.ts';
 import {strawberryHelp435} from '../sim/strawberry-435.ts';
+import {daylilyHelp455} from '../sim/daylily-455.ts';
 
 const CULTURE_HELP:Record<CropKind,string>={
+  daylily:daylilyHelp455,
   rose:'Rosier décoratif : beauté 14 dès le semis, aucune récolte. Semis 75 ticks nominaux ; croissance 1,5 jour pondéré et durée de vie 7,5 jours. Fertilité minimale 70 %, lumière minimale 30 %. Sol ou pot de fleurs, sans hydroponie.',
   strawberry:strawberryHelp435,
   smokeleaf:'Fumefeuille : sol et hydroponie.',psychoid:'Psychoïde',tinctoria:'Plante tinctoriale : sol et hydroponie, semis de 54 ticks ; 2 jours pondérés de croissance, 12 jours de vie, fertilité minimale 70 %, produit une teinture. La peinture des surfaces reste à raccorder.',

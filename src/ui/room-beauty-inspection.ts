@@ -54,6 +54,7 @@ export class RoomBeautyInspection {
       if(!structureRoomStandable(s.kind))for(const c of footprint)if(cells.has(index(c)))values.push(index(c));
     }
     values.push('roses');for(const r of world.resources)if(r.kind==='rose'&&contains(index(r)))values.push(r.id,index(r),14);
+    if(world.schemaVersion>=455){values.push('daylilies');for(const r of world.resources)if(r.kind==='daylily'&&contains(index(r)))values.push(r.id,index(r),18);}
     values.push('trees');
     for(const r of world.resources)if(r.kind==='tree'&&cells.has(index(r)))values.push(index(r));
     values.push('filth');

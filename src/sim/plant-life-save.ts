@@ -19,6 +19,7 @@ export function validOrdinaryPlantLife(plant:Partial<Resource>,version:number,wo
   if(plant.species!==undefined&&!isPlantSpeciesInVersion(plant.species,version))return false;
   if(plant.kind==='tinctoria'&&version<382||isDeadStump382(plant.species)&&plant.kind!=='wild-plant')return false;
   if(plant.kind==='healroot'&&version<182)return false;
+  if(plant.kind==='daylily'&&(version<455||plant.amount!==0||plant.species!==undefined))return false;
   if(plant.species==='healroot-wild'&&version<167)return false;
   const life:unknown=plant.plantLife;
   if(!validInitialPlantAge256(plant,version))return false;

@@ -34,7 +34,7 @@ export function plantInspection(world:World,plant:Resource):string {
   const cave=isCavePlant256(plant.species,world.schemaVersion)||plant.species==='timbershroom';
   if(cave){let cache=lightCaches.get(world);if(!cache){cache=new LightEnvironmentCache();lightCaches.set(world,cache);}const exposure=cache.read(world).lightAtIgnoringCavePlants(plant);constraints.push(exposure>0?'Plante de grotte · dépérit au soleil ou à la lumière artificielle':'Plante de grotte · pousse dans l’obscurité');}
   if(plant.plantLife?.initialAgeCore!==undefined)constraints.push(`Âge : ${(effectivePlantAgeCore256(plant.plantLife)/60000).toFixed(1)} jours`);
-  const light=plantLight(world,plant);if(!cave&&light<=.51)constraints.push('Lumière insuffisante');else if(plant.growthLight==='artificial-full')constraints.push('Lumière horticole 100 %');
+  const light=plantLight(world,plant),minGlow=plant.kind==='daylily'?.3:.51;if(!cave&&light<=minGlow)constraints.push('Lumière insuffisante');else if(plant.growthLight==='artificial-full')constraints.push('Lumière horticole 100 %');
   if(factor<1)constraints.push(`Température ${temperature.toFixed(1)} °C · Croissance thermique ${Math.round(factor*100)} %`);
   if(isPlant(plant)) {
     const def=floraDefinition(plant)??PLANT_DEFINITIONS[plant.kind as keyof typeof PLANT_DEFINITIONS],fertility=plantFertility(world,plant);
@@ -42,7 +42,7 @@ export function plantInspection(world:World,plant:Resource):string {
     soil=` · Fertilité ${Math.round(fertility*100)} % · Effet sur cette plante ${Math.round(growthFactor*100)} %`;
   }
   const medicine=plant.kind==='healroot'?' · Racine médicinale cultivée · Plantes 8 pour commencer le semis seulement, sans minimum à la récolte · Travail de base : semis 80 ticks, récolte 40 ticks · Produit : médicament à base de plantes · Coupe sans dose':'';
-  return ` · Croissance ${Math.floor(plantGrowth(world,plant)*100)} % · ${plant.blight?'Récolte impossible':harvestable(world,plant)?`Récolte : environ ${Math.round(berryYield(world,plant))} ${harvestProductLabel(plant)}`:plant.kind==='tree'?(choppable(world,plant)&&berryYield(world,plant)>0?'Bois disponible par coupe':'Pas encore de bois récoltable'):plant.species&&!floraDefinition(plant)?.product?'Végétation de pâturage':'Pas encore récoltable'} · ${constraints.length?constraints.join(' · '):'Croissance diurne'}${soil}${medicine}`;
+  return ` · Croissance ${Math.floor(plantGrowth(world,plant)*100)} % · ${plant.kind==='daylily'?'Plante décorative · beauté 18 · aucune récolte':plant.blight?'Récolte impossible':harvestable(world,plant)?`Récolte : environ ${Math.round(berryYield(world,plant))} ${harvestProductLabel(plant)}`:plant.kind==='tree'?(choppable(world,plant)&&berryYield(world,plant)>0?'Bois disponible par coupe':'Pas encore de bois récoltable'):plant.species&&!floraDefinition(plant)?.product?'Végétation de pâturage':'Pas encore récoltable'} · ${constraints.length?constraints.join(' · '):'Croissance diurne'}${soil}${medicine}`;
 }
 
 export function growingTemperatureInspection(world:World,cell:Cell,plant?:GrowingPlant291):string {

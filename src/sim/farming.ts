@@ -137,6 +137,7 @@ export function jobDuration(world: World, job: Job, capturedResource?:Resource|n
   if(job.tree?.kind==='replant')return job.tree.durationCore??800;
   if(job.flowerPotId!==undefined&&job.kind==='sow')return world.structures.find(s=>s.id===job.flowerPotId)?.flower?.selectedSpecies==='rose'?75:54;
   if(job.kind==='sow'&&job.growingZoneId!==undefined&&zoneCells(world).byId.get(job.growingZoneId)?.plant==='rose')return 75;
+  if(world.schemaVersion>=455&&job.kind==='sow'&&job.growingZoneId!==undefined&&zoneCells(world).byId.get(job.growingZoneId)?.plant==='daylily')return 54;
   if(job.kind==='sow'&&job.growingZoneId!==undefined&&zoneCells(world).byId.get(job.growingZoneId)?.plant==='haygrass')return 17;
   if(job.kind==='sow'&&job.growingZoneId!==undefined&&zoneCells(world).byId.get(job.growingZoneId)?.plant==='healroot')return 80;
   // Schema 358: Core Plant_Devilstrand sowWork 400 (only sown from 358).

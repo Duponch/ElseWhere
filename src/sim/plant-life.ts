@@ -165,13 +165,13 @@ export function advancePlantLife(world:World,layout:ThermalLayout,providedLight?
         plant.growthTick=world.tick;
       }
     }
-    const sufficientlyLit=((plant.kind==='tinctoria'||plant.kind==='rose')?Math.max(0,(glow-.3)/.7):Math.max(0,(glow-.51)/.49))>.001;
+    const sufficientlyLit=((plant.kind==='tinctoria'||plant.kind==='rose'||plant.kind==='daylily')?Math.max(0,(glow-.3)/.7):Math.max(0,(glow-.51)/.49))>.001;
     if(cave||sufficientlyLit){
       life.darkTicks=0;
       if(life.unlitCarryCore398!==undefined)delete life.unlitCarryCore398;
     }else life.darkTicks+=elapsed;
     const definition=plant.species?FLORA_DEFINITIONS[plant.species]:PLANT_DEFINITIONS[plant.kind as keyof typeof PLANT_DEFINITIONS];
-    const aged=effectivePlantAgeCore256(life)>definition.growDays*(plant.species?FLORA_DEFINITIONS[plant.species].lifespanMultiplier:plant.kind==='rose'?5:plant.kind==='tinctoria'?6:8)*60000;
+    const aged=effectivePlantAgeCore256(life)>definition.growDays*(plant.species?FLORA_DEFINITIONS[plant.species].lifespanMultiplier:plant.kind==='daylily'?3:plant.kind==='rose'?5:plant.kind==='tinctoria'?6:8)*60000;
     const caveDamage=cave?caveLightDamage256(environment?environment.lightAtIgnoringCavePlants(plant):isRoofed(world,cell)?0:light):0;
     const darkDying=life.darkTicks*10+(life.unlitCarryCore398??0)>450000;
     if(aged||darkDying||caveDamage)damageResource(world,plant,Math.max(aged||darkDying?10:0,caveDamage),aged?'age':cave?'rotting':'darkness');

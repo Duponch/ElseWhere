@@ -168,6 +168,8 @@ function strip(value:unknown,version:number):void {
   }
   // Schema 435 adds no strawberry defaults. Actual strawberry plants, zones,
   // and work are retained so the historical validator rejects the future crop.
+  // An actual ground daylily and its zone or work likewise survive relabelling
+  // for strict pre-455 rejection. The historical flower pot needs no rewrite.
   if(version<434){
     delete o.lightColor;
     if(Array.isArray(o.structures))o.structures=o.structures.filter(s=>s?.kind!=='flood-light');

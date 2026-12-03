@@ -1,4 +1,5 @@
 import {STRAWBERRY_435} from './strawberry-435.ts';
+import {DAYLILY_455} from './daylily-455.ts';
 import {plantCompletelyIgnoresFertility256,plantSubstrateAllowed256} from './plant-substrate-256.ts';
 import {cropYieldFactor347} from './game-profile.ts';
 import {naturalPlantSubstrate256,terrainGroundFertility256} from './natural-terrain-runtime-256.ts';
@@ -17,6 +18,7 @@ import { DEVILSTRAND_PLANT_358 } from './devilstrand-358.ts';
 import {isDeadStump382} from './native-special-plants-382.ts';
 
 export const PLANT_DEFINITIONS = Object.freeze({
+  daylily:DAYLILY_455,
   rose:{label:'Rosier',growDays:1.5,minFertility:.7,sensitivity:1,afterHarvest:0,yield:0},
   strawberry:STRAWBERRY_435,
   smokeleaf:{label:'Fumefeuille',growDays:7.5,minFertility:.5,sensitivity:1,afterHarvest:0,yield:9},
@@ -111,7 +113,7 @@ function readPlantGrowth(world:World,plant:Resource,inputs?:GrowthPassInputs):nu
   const def = plant.species?FLORA_DEFINITIONS[plant.species]:PLANT_DEFINITIONS[plant.kind as keyof typeof PLANT_DEFINITIONS], fertility = inputs?inputs.fertility(plant):plantFertility(world, plant);
   const ignoreFertility=plantCompletelyIgnoresFertility256(plant.species,world.schemaVersion);
   if(!ignoreFertility&&fertility<def.minFertility||world.schemaVersion>=256&&(inputs?inputs.allowed(plant):plantSubstrateAllowed256(plant.species,world.schemaVersion,naturalPlantSubstrate256(world.tiles[plant.z*world.width+plant.x]!)))===false)return base;
-  const integral=cave||plant.growthLight==='artificial-full'?fullGrowingLightIntegral:(plant.kind==='tinctoria'||plant.kind==='rose')?tinctoriaGrowingLightIntegral382:annualGrowingLightIntegral;
+  const integral=cave||plant.growthLight==='artificial-full'?fullGrowingLightIntegral:(plant.kind==='tinctoria'||plant.kind==='rose'||plant.kind==='daylily')?tinctoriaGrowingLightIntegral382:annualGrowingLightIntegral;
   const lightTime = inputs?inputs.lightTime(plant,cave||plant.growthLight==='artificial-full'):integral(world) - integral(world, plant.growthTick ?? world.tick);
   const factor = (plant.growthThermalFactor ?? 1) * (ignoreFertility?1:1 - def.sensitivity + fertility * def.sensitivity);
   return clamp(base + lightTime * factor / (def.growDays * TICKS_PER_DAY));
@@ -183,7 +185,7 @@ function createPlantGrowthInputs(world:World):GrowthPassInputs {
       const value=plantSubstrateAllowed256(species,world.schemaVersion,substrate);entry.allowed.set(species,value);return value;
     },
     lightTime(plant,artificial){
-      if(!artificial&&(plant.kind==='tinctoria'||plant.kind==='rose')){
+      if(!artificial&&(plant.kind==='tinctoria'||plant.kind==='rose'||plant.kind==='daylily')){
         const values=tinctoria??=new Map();const read=(t:number)=>{let v=values.get(t);if(v===undefined){v=tinctoriaGrowingLightIntegral382(world,t);values.set(t,v);}return v;};
         return read(world.tick)-read(plant.growthTick??world.tick);
       }
@@ -215,7 +217,7 @@ export function createPlantGrowthForecastReader(world:World):(plant:Resource,tic
   return (plant,tick)=>{probe.tick=tick;return readPlantGrowth(probe,plant,inputs);};
 }
 export const choppable=(world:World,plant:Resource):boolean=>isDeadStump382(plant.species)?(plant.growth??1)>0:plant.kind==='tree'&&plant.species!=='cocoa'&&(!plant.species||plantGrowth(world,plant)>=FLORA_DEFINITIONS[plant.species].harvestMinGrowth);
-export const harvestable = (world: World, plant: Resource,readGrowth?:()=>number): boolean => !plant.blight&&plant.kind!=='rose'&&isPlant(plant)&&(plant.kind!=='tree'||plant.species==='cocoa')&&
+export const harvestable = (world: World, plant: Resource,readGrowth?:()=>number): boolean => !plant.blight&&plant.kind!=='rose'&&plant.kind!=='daylily'&&isPlant(plant)&&(plant.kind!=='tree'||plant.species==='cocoa')&&
   (!plant.species||!isDeadStump382(plant.species)&&FLORA_DEFINITIONS[plant.species].product!==null)&&(readGrowth?readGrowth():plantGrowth(world,plant)) > (plant.species?FLORA_DEFINITIONS[plant.species].harvestMinGrowth:HARVEST_MIN_GROWTH);
 export function berryYield(world: World, plant: Resource): number {
   if(plant.blight)return 0;

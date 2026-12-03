@@ -2,6 +2,7 @@ import {ITEM_DEFINITIONS} from '../sim/items';
 import {isCarpetFloor355,carpetColor355} from '../sim/carpet-355';
 import {drawCatalogueArtwork} from './picto-catalogue-artwork';
 import {drawStrawberry435} from './strawberry-artwork-435';
+import {drawDaylily455} from './daylily-artwork-455';
 
 /** One original drawing per semantic symbol, shared by Canvas, SVG and atlases.
  * Coordinates are authored, not randomly displaced at paint time. Slightly
@@ -182,6 +183,7 @@ export function pictoArtwork(input:string):PictoArtwork|undefined {
  if(id.startsWith('plant:')){
   const plant=id.slice(6);
   if(plant==='strawberry')drawStrawberry435(d,P);
+  else if(plant==='daylily')drawDaylily455(d,P);
   else if(/tree|oak|birch|pine|poplar|drago|saguaro/.test(plant))tree(d,plant);
   else if(/corn|rice|haygrass/.test(plant))wheat(d);
   else if(/rock/.test(plant))rock(d);

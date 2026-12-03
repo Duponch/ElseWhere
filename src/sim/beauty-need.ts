@@ -1,4 +1,4 @@
-import {rosePlants441} from './decorative-plants-441.ts';
+import {decorativePlants455} from './decorative-plants-441.ts';
 import {beautyStumps408,stumpBeauty408} from './stump-beauty-408.ts';
 import { daylilyBeauty } from './flower-pot.ts';
 import { BeautyMap,BeautyMapCache,RoomBeautyCapture,floorBeauty,filthBeauty,groundObjectBeauty,markDefaultPerceptionCells,structureBeauty,type BeautyCell,type BeautyInput,type BeautyStructure } from './room-beauty.ts';
@@ -28,7 +28,7 @@ export function worldBeautyInput(world:World):BeautyInput {
   const objects=[...world.piles.flatMap(p=>{if(p.owner.type!=='ground')return [];const key=p.owner.z*world.width+p.owner.x,bookcase=bookcases?.get(key);return [{id:p.id,x:bookcase?.x??p.owner.x,z:bookcase?.z??p.owner.z,kind:p.kind,beauty:bookcase?bookBeauty383(p):p.kind==='corpse'?-20:-4,visible:!!bookcase||!protectedCells.has(key)}];}),
     ...world.packed.flatMap(p=>p.owner.type==='ground'?[{id:p.building.id,x:p.owner.x,z:p.owner.z,kind:'packed-furniture',beauty:-4}]:[]),
     ...world.structures.flatMap(s=>s.kind==='flower-pot'?[{id:s.id,x:s.x,z:s.z,kind:'flower',beauty:daylilyBeauty(s.flower?.plant)}]:[])];
-  for(const p of rosePlants441(world))objects.push({id:p.id,x:p.x,z:p.z,kind:'flower',beauty:14});
+  for(const p of decorativePlants455(world))objects.push({id:p.id,x:p.x,z:p.z,kind:'flower',beauty:p.kind==='daylily'?18:14});
   for(const p of beautyStumps408(world))objects.push({id:p.id,x:p.x,z:p.z,kind:'plant',beauty:stumpBeauty408(p)});
   // The pot keeps its material/quality contribution; the plant is additional.
   // A baseBeauty override on a furniture kind is ignored by structureBeauty.
@@ -75,7 +75,7 @@ export function beautyMapAt(world:World,perceivers:readonly BeautyCell[]):Beauty
   }
   for(const p of world.packed)if(p.owner.type==='ground'){const i=index(p.owner);if(i<0||!needed[i])continue;const value=groundObjectBeauty({x:p.owner.x,z:p.owner.z,beauty:-4});thingsIn[i]+=value;thingsOut[i]+=value;}
   for(const s of world.structures)if(s.kind==='flower-pot'){const i=index(s);if(i<0||!needed[i])continue;const value=groundObjectBeauty({x:s.x,z:s.z,beauty:daylilyBeauty(s.flower?.plant)});thingsIn[i]+=value;thingsOut[i]+=value;}
-  for(const p of rosePlants441(world)){const i=index(p);if(i>=0&&needed[i]){thingsIn[i]+=14;thingsOut[i]+=14;}}
+  for(const p of decorativePlants455(world)){const i=index(p);if(i>=0&&needed[i]){const beauty=p.kind==='daylily'?18:14;thingsIn[i]+=beauty;thingsOut[i]+=beauty;}}
   for(const p of beautyStumps408(world)){
     const i=index(p);if(i<0||!needed[i])continue;
     const value=stumpBeauty408(p);thingsIn[i]+=value;thingsOut[i]+=value;

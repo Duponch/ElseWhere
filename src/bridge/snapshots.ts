@@ -1,4 +1,5 @@
 import {validServiceTransport439} from '../sim/service-order-state-439.ts';
+import {validDaylilyResource455} from '../sim/daylily-455.ts';
 import {captureResidentEdits379,orderedResourceOrdinals379,residentResourceEditCount379,type CapturedResidentEdits379} from './resident-resource-edit-rows-379';
 import {validSurfacePaintField438,paintableFloor438,isPaintColor438} from '../sim/surface-paint-state-438.ts';
 import {validHumanMealIngredient422} from '../sim/human-food-422.ts';
@@ -666,8 +667,8 @@ import { validPlantGrowthLight } from '../sim/plant-light-save.ts';
  * without growth fields. Keep its physical and vital bounds shared with saves. */
 function validDomesticHealroot(resource:Resource,world:World|DynamicWorld):boolean {
   if(hasPausedTreeClock(resource)&&!validPlantLife(resource,world.schemaVersion,world))return false;
-  if(resource.kind!=='healroot')return true;
-  if(world.schemaVersion<182||resource.amount!==1||resource.species!==undefined
+  if(resource.kind!=='healroot'&&resource.kind!=='daylily')return true;
+  if((resource.kind==='daylily'?!validDaylilyResource455(resource,world.schemaVersion):world.schemaVersion<182||resource.amount!==1)||resource.species!==undefined
     ||!Number.isSafeInteger(resource.id)||resource.id<1||resource.id>=world.nextId
     ||!Number.isSafeInteger(resource.x)||resource.x<0||resource.x>=world.width
     ||!Number.isSafeInteger(resource.z)||resource.z<0||resource.z>=world.height
