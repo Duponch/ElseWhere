@@ -353,6 +353,7 @@ export class PawnLayer {
   private readonly bodyPartUnions:ActorPartUnionIndex[]=[];
   private bodyPartUnionReader?:HumanPartUnionReader;
   private readonly humanModels=new HumanModels();
+  private preparedHatWear?:{key:string;geometry:THREE.InstancedBufferGeometry};
   private readonly cargoModel=new HumanCargoModel();
   private humanModel?:HumanModel;
   private humanStroke?:FaceStrokeData;
@@ -521,6 +522,18 @@ export class PawnLayer {
   private refreshBodyPartUnion(body=this.pawnMesh?.geometry as THREE.InstancedBufferGeometry|undefined):void{if(!body||!this.bodyPartUnionReader)return;const state=this.bodyPartUnionReader.read(body,body.instanceCount);for(const union of this.bodyPartUnions)union.reconcile(state);}
   private syncBodyInstances(body=this.pawnMesh?.geometry as THREE.InstancedBufferGeometry|undefined):void{if(!body)return;body.userData.animationCache=this.animationCache;if(this.wearEffect){for(const[name,a]of Object.entries(body.attributes))if(a instanceof THREE.InstancedBufferAttribute||a instanceof THREE.InterleavedBufferAttribute&&a.data instanceof THREE.InstancedInterleavedBuffer)this.wearEffect.geometry.setAttribute(name,a);this.wearEffect.geometry.instanceCount=body.instanceCount;this.wearEffect.geometry.userData.animationCache=this.animationCache;}this.refreshBodyPartUnion(body);}
   private adoptBodyGeometry(body:THREE.InstancedBufferGeometry):void{this.refreshWearEffect();this.installBodyPartUnions(body);this.syncBodyInstances(body);}
+  private humanModelFeatures(){return{smithing:this.smithingGeometry,mace:this.maceGeometry,longsword:this.longswordGeometry,spear:this.spearGeometry,hats353:this.hatGeometry353,utility417:this.utilityGeometry417};}
+  private discardPreparedHatWear():void{const prepared=this.preparedHatWear;this.preparedHatWear=undefined;prepared?.geometry.dispose();}
+
+  /** Prepare the common first hat extension behind loading. Neither its
+   * geometry nor its stroke table is bound until an admitted pawn wears one. */
+  prepareHatExtension(world:World):void{
+    if(world.schemaVersion<353||!this.humanModel||this.hatGeometry353)return;
+    const features={...this.humanModelFeatures(),hats353:true},model=this.humanModels.prepare(features);
+    if(!this.graphics?.wearEnabled||!model||this.preparedHatWear?.key===model.key)return;
+    this.discardPreparedHatWear();
+    this.preparedHatWear={key:model.key,geometry:createHumanWearGeometry(features)};
+  }
   private retireWearEffect():void{
     const effect=this.wearEffect,release=this.releaseWearEffect;this.wearEffect=undefined;this.releaseWearEffect=undefined;this.wearModelKey=undefined;if(!effect)return;
     this.clearBodyPartUnions();
@@ -540,13 +553,16 @@ export class PawnLayer {
    * only gates its visibility. Zero owns no wear geometry, material or cache. */
   private refreshWearEffect():void{
     const context=this.graphics,body=this.pawnMesh;if(!context||!body)return;
-    if(!context.wearEnabled){const had=!!this.wearEffect;this.retireWearEffect();if(had){this.installBodyPartUnions();this.syncBodyInstances();}return;}
+    if(!context.wearEnabled){this.discardPreparedHatWear();const had=!!this.wearEffect;this.retireWearEffect();if(had){this.installBodyPartUnions();this.syncBodyInstances();}return;}
     if(this.wearEffect&&this.wearModelKey!==this.humanModel?.key)this.retireWearEffect();
     const source=body.material as THREE.MeshStandardNodeMaterial;
     if(this.wearEffect){const material=this.wearEffect.material,fresh=context.createWearMaterial(source.positionNode,attribute('origamiPaintUv','vec2'));try{material.colorNode=fresh.colorNode;material.opacityNode=fresh.opacityNode;material.normalNode=fresh.normalNode;material.positionNode=fresh.positionNode;}finally{fresh.dispose();}material.needsUpdate=true;context.refreshEdgeObject(this.wearEffect,'wear');return;}
     let geometry:THREE.InstancedBufferGeometry|undefined,material:THREE.MeshStandardNodeMaterial|undefined,effect:THREE.Mesh<THREE.InstancedBufferGeometry,THREE.MeshStandardNodeMaterial>|undefined,releaseGeometry:(()=>void)|undefined,releaseObject:(()=>void)|undefined,attached=false;
     try{
-      geometry=createHumanWearGeometry({smithing:this.smithingGeometry,mace:this.maceGeometry,longsword:this.longswordGeometry,spear:this.spearGeometry,hats353:this.hatGeometry353,utility417:this.utilityGeometry417});material=context.createWearMaterial(source.positionNode,attribute('origamiPaintUv','vec2'));this.configure?.(actorExplorationMaterial256(material));material.maskNode=source.maskNode;material.maskShadowNode=source.maskShadowNode;
+      const prepared=this.preparedHatWear;
+      if(prepared&&prepared.key===this.humanModel?.key){geometry=prepared.geometry;this.preparedHatWear=undefined;}
+      else geometry=createHumanWearGeometry(this.humanModelFeatures());
+      material=context.createWearMaterial(source.positionNode,attribute('origamiPaintUv','vec2'));this.configure?.(actorExplorationMaterial256(material));material.maskNode=source.maskNode;material.maskShadowNode=source.maskShadowNode;
       effect=new THREE.Mesh(geometry,material);effect.name='Colonists — optional physical paint wear';effect.frustumCulled=false;effect.castShadow=false;effect.receiveShadow=true;effect.userData.origamiTexturesEnabled=this.texturesEnabled;
       releaseGeometry=context.trackWearGeometry(geometry);releaseObject=context.trackEdgeObject(effect,'wear');const freeGeometry=releaseGeometry,freeObject=releaseObject;this.releaseWearEffect=()=>{try{freeObject();}finally{freeGeometry();}};this.wearEffect=effect;this.wearModelKey=this.humanModel?.key;this.group.add(effect);this.installBodyPartUnions();this.syncBodyInstances();attached=true;
     }finally{if(!attached){releaseObject?.();releaseGeometry?.();effect?.removeFromParent();geometry?.dispose();material?.dispose();this.wearEffect=undefined;this.releaseWearEffect=undefined;this.wearModelKey=undefined;}}
@@ -554,7 +570,7 @@ export class PawnLayer {
   /** Canonical model records are borrowed, with no second CPU/GPU mirror.
    * The prepared owner has a stable runtime binding across equipment models. */
   private createHumanGeometry():THREE.InstancedBufferGeometry{
-    const model=this.humanModels.get({smithing:this.smithingGeometry,mace:this.maceGeometry,longsword:this.longswordGeometry,spear:this.spearGeometry,hats353:this.hatGeometry353,utility417:this.utilityGeometry417}),changed=model!==this.humanModel;this.humanModel=model;this.humanCanonicalTables.add(model.strokes);
+    const model=this.humanModels.get(this.humanModelFeatures()),changed=model!==this.humanModel;this.humanModel=model;this.humanCanonicalTables.add(model.strokes);
     if(!this.humanStroke){const owner=this;let closed=false;this.humanStroke={get faceCount(){return owner.humanModel!.strokes.faceCount;},get edgeCount(){return owner.humanModel!.strokes.edgeCount;},get maxEdgesPerFace(){return owner.humanModel!.strokes.maxEdgesPerFace;},get values(){return owner.humanModel!.strokes.values;},get buffer(){return owner.humanModel!.strokes.buffer;},get node(){return owner.humanModel!.strokes.node;},get cpuBytes(){return owner.humanModel!.strokes.cpuBytes;},assertCurrent(){if(closed)throw Error('Human canonical facade retired');owner.humanModel!.assertCurrent();},dispose(){closed=true;}};}
     if(changed)this.graphics?.preparedStrokes.refresh(this.humanStroke);
     return model.createGeometry();
@@ -621,6 +637,7 @@ export class PawnLayer {
     this.smithingGeometry=smithing;this.maceGeometry=mace;this.longswordGeometry=longsword;this.spearGeometry=spear;this.hatGeometry353=hats353;this.utilityGeometry417=utility417;
     if(!this.pawnMesh)return;
     const previous=this.pawnMesh.geometry as THREE.InstancedBufferGeometry,next=this.createHumanGeometry();
+    if(this.preparedHatWear&&this.preparedHatWear.key!==this.humanModel?.key)this.discardPreparedHatWear();
     for(const [name,attribute]of Object.entries(previous.attributes))if(attribute instanceof THREE.InstancedBufferAttribute
       ||attribute instanceof THREE.InterleavedBufferAttribute&&attribute.data instanceof THREE.InstancedInterleavedBuffer)next.setAttribute(name,attribute);
     next.userData={...previous.userData,...next.userData};next.instanceCount=previous.instanceCount;
@@ -2080,7 +2097,7 @@ export class PawnLayer {
     this.shieldBelts396?.dispose();
     this.shieldBelts396=undefined;
     this.playback435.clear();
-    this.releaseFeatureRefresh?.();this.releaseFeatureRefresh=undefined;this.retireWearEffect();
+    this.releaseFeatureRefresh?.();this.releaseFeatureRefresh=undefined;this.discardPreparedHatWear();this.retireWearEffect();
     this.clearBodyPartUnions();
     // All borrowers stop together. Real initialized candidates retain their
     // r186 geometry-dispose listener until this point, even after growth.

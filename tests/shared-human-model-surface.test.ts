@@ -38,6 +38,32 @@ test('physical human wear shares strip diagonals with identical expansion, pigme
  }finally{wear.dispose();}
 });
 
+test('a detached hat extension promotes the exact model and makes room for a different extension',()=>{
+ const features={smithing:false,mace:false,longsword:false,spear:false},hat={...features,hats353:true};
+ const models=new HumanModels(),literal=new HumanModels();
+ try{
+  const active=models.get(features),prepared=models.prepare(hat)!,expected=literal.get(hat);
+  expect(models.get(features)).toBe(active);
+  expect(models.get(hat)).toBe(prepared);
+  const actualGeometry=prepared.createGeometry(),expectedGeometry=expected.createGeometry();
+  try{
+   expect(actualGeometry.index!.array).toEqual(expectedGeometry.index!.array);
+   expect(actualGeometry.getAttribute('position').array).toEqual(expectedGeometry.getAttribute('position').array);
+   expect(prepared.strokes.values).toEqual(expected.strokes.values);
+  }finally{actualGeometry.dispose();expectedGeometry.dispose();}
+  const idle=models.prepare({...hat,utility417:true})!;
+  expect(idle).toBeDefined();
+  models.get({...features,spear:true});
+  expect(()=>idle.assertCurrent()).toThrow();
+  const limited=new HumanModels(active.cpuBytes);
+  try{
+   limited.get(features);
+   expect(limited.prepare(hat)).toBeUndefined();
+   expect(()=>limited.get(hat)).toThrow('Shared human model retention budget refused');
+  }finally{limited.dispose();}
+ }finally{models.dispose();literal.dispose();}
+},60000);
+
 test('carried and released items borrow one complete model and preserve real cargo ranges and preparation',()=>{
  const source=cargoGeometry(),model=new HumanCargoModel(),carried=model.createGeometry(),released=model.createGeometry();let carriedRetired=false;
  try{

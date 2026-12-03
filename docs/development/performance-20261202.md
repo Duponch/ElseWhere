@@ -1,5 +1,22 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf25` · Vêtements, premiers effets et surfaces
+
+Le témoin est `145345f6`. Chaque bras repart du fichier choisi dans le client Chrome WebGPU, en pause, sans son ni musique. Les paires alternent A/B puis B/A. Les gestes déclenchent de vraies commandes du Worker depuis le mode développeur de la partie. Le maximum de tâche provient des événements `RunTask` du fil principal et le maximum d’image des intervalles RAF qui recouvrent le geste. Les profils V8 servent à l’attribution des coûts. Les fenêtres comparées désactivent l’échantillonnage V8.
+
+### Premier vêtement
+
+L’ajout du premier chapeau aux Forges passe 248,92 ms dans l’extension du modèle humain lors du profil V8. La construction du modèle prend 161,92 ms, dont 120,52 ms pour les traits des faces. Le rattachement du corps prend 87,01 ms, dont 67,43 ms pour la géométrie d’usure. Aucun appel synchrone à `createRenderPipeline` n’apparaît pendant ce geste.
+
+Le chargement prépare un seul modèle de chapeaux, détaché, et sa géométrie d’usure si l’effet est actif. La première utilisation promeut ce modèle avec les mêmes flux d’instances, les mêmes indices et les mêmes traits. Une autre extension libère le modèle préparé avant de demander son propre budget. Le modèle et les couleurs affichés à l’ouverture ne changent pas.
+
+| Colonie | Tâche maximale témoin → candidat, ms | RAF maximale témoin → candidat, ms | Chargement témoin → candidat, s |
+| --- | --- | --- | --- |
+| Yes | 34,4 → 34,2 et 21,7 → 28,0 | 41,7 → 37,5 et 25,0 → 33,3 | 46,44 → 44,93 et 44,04 → 43,34 |
+| Les Forges | 211,4 → 56,9 et 221,6 → 57,7 | 212,5 → 58,4 et 220,9 → 58,1 | 36,94 → 34,81 et 33,66 → 34,18 |
+
+Ces deux paires par colonie comprennent aussi la lecture de la croissance résidente dans Conseils. Le code du vêtement se déclenche aux Forges et le profil isole le coût de la construction du modèle. La dispersion des chargements ne permet pas de chiffrer isolément le surcoût de sa préparation. Les quatre paires conservent le monde d’ouverture et les pixels de la zone centrale. Données `tmp/perf-20261202/perf25/profil-*` et `gestes-*`.
+
 ## Schéma 466 · `codex-perf24` · Chargement et premiers gestes
 
 Le témoin est `af6f4d4f`. Les deux bras chargent une seule carte dans Chrome WebGPU en mode normal, son et musique coupés. Chaque bras repart du fichier choisi dans le menu. Yes emprunte le véritable parcours d’import RimWorld et Les Forges celui d’une sauvegarde normale.

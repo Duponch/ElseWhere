@@ -1820,6 +1820,7 @@ export class SceneRenderCore {
     this.preparing = true;this.ownedOpaqueRevisions435?.setEnabled(false);this.ownedOpaqueRevisions435?.invalidateResources();
     this.uploadSharedSurfaceAssets();
     if(initial)await this.prepareSharedTreeTextures();
+    if(initial&&this.world)this.pawns.prepareHatExtension(this.world);
     const restoreDiorama = this.dioramaEnabled || this.roomEnabled ? await this.diorama?.prepare() : undefined;
     this.invalidatePausedShadow();
     const culling = new Map<THREE.Object3D, boolean>();
