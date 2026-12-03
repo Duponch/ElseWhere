@@ -1,19 +1,27 @@
 import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {expect,test,vi} from 'vitest';
-import {createWorld,applyCommand,stepWorld,validateWorld} from '../src/sim/index.ts';
+import {createWorld,applyCommand,stepWorld,validateWorld,serializeWorld,deserializeWorld} from '../src/sim/index.ts';
 import * as workPlanner from '../src/sim/work-planner.ts';
 import {blockedCells,adjacent} from '../src/sim/pathfinding.ts';
 import {addMaterial,refreshStock} from '../src/sim/materials.ts';
 import {requiredMaterial,constructionSupplied} from '../src/sim/construction-materials.ts';
 import {workProgress} from '../src/sim/work-progress.ts';
 import {effectiveCore297} from '../src/sim/core-phase-297.ts';
-import type {Pawn} from '../src/sim/types.ts';
+import type {Pawn,World} from '../src/sim/types.ts';
+import {asOldSchema} from './scenarios/old-schema.ts';
 
-test('food reach pending lets the actual Engine advance its admitted supplied current job without admitting a lower offer',()=>{
+test.each(['historical pending search','Core job ownership'] as const)('%s keeps an admitted frame at work',rule=>{
  // Declared unplayed scenario, not a campaign save or a fabricated played
  // edge. A real planner admits the initial frame; every measured processor
  // remains real except the explicit pending result of Engine's food search.
- const w=createWorld(42,32,32);expect(w.schemaVersion).toBe(SCHEMA_VERSION);
+ const fresh=createWorld(42,32,32),historical=rule==='historical pending search';
+ const w=historical?JSON.parse(asOldSchema(serializeWorld(fresh),466)) as World:fresh;
+ const assertValid=()=>{
+  if(historical)expect(deserializeWorld(JSON.stringify(w))).toStrictEqual({...w,schemaVersion:SCHEMA_VERSION});
+  else expect(validateWorld(w)).toEqual([]);
+ };
+ expect(w.schemaVersion).toBe(historical?466:SCHEMA_VERSION);
+ assertValid();
  const pawn=w.pawns[0]!;
  for(const p of w.pawns){
   p.hunger=100;p.rest=100;p.recreation.level=100;p.schedule.fill('work');
@@ -38,7 +46,7 @@ test('food reach pending lets the actual Engine advance its admitted supplied cu
  expect(pawn.jobId).toBe(job.id);expect(job.reservedBy).toBe(pawn.id);expect(job.status).toBe('active');
  expect(pawn.path).toEqual([]);expect(pawn.moveCooldown).toBe(0);expect(pawn.state).toBe('working');
  expect(pawn.need).toBeNull();expect(pawn.orders.active).toBeNull();expect(pawn.orders.queue).toEqual([]);
- expect(validateWorld(w)).toEqual([]);
+ assertValid();
  pawn.hunger=29.9;pawn.needCooldown=0;
  const before={core:effectiveCore297(w),progress:workProgress(job),ingest:pawn.lastIngestAtCore299,
   food:w.piles.filter(p=>p.kind==='food').reduce((sum,p)=>sum+p.quantity,0),
@@ -52,7 +60,8 @@ test('food reach pending lets the actual Engine advance its admitted supplied cu
  try{
   stepWorld(w,1); // Exactly one real macro / ten physical Core.
   const foodCalls=search.mock.calls.filter(args=>args[1].id===pawn.id);
-  expect(foodCalls).toHaveLength(1);expect(foodCalls[0]![5]?.size).toBeGreaterThan(0);
+  if(historical){expect(foodCalls).toHaveLength(1);expect(foodCalls[0]![5]?.size).toBeGreaterThan(0);}
+  else expect(foodCalls).toEqual([]);
   expect(effectiveCore297(w)).toBe(before.core+10);
   expect(w.jobs.find(j=>j.id===job.id)).toBe(job);expect(pawn.jobId).toBe(job.id);
   expect(job.reservedBy).toBe(pawn.id);expect(job.status).toBe('active');expect(constructionSupplied(w,job)).toBe(true);
@@ -62,9 +71,7 @@ test('food reach pending lets the actual Engine advance its admitted supplied cu
   expect(pawn.lastIngestAtCore299).toBe(before.ingest);
   expect(w.piles.filter(p=>p.kind==='food').reduce((sum,p)=>sum+p.quantity,0)).toBe(before.food);
   expect(JSON.stringify(w.piles.filter(p=>p.owner.type==='job'&&p.owner.jobId===job.id))).toBe(before.frame);
-  expect(validateWorld(w)).toEqual([]);
-  // Expected sole rule RED on the old Engine: admitted job progress stays
-  // constant because processNeeds returns true for this pending search.
-  expect(workProgress(job),'already admitted current work must advance while food search is still unknown').toBeGreaterThan(before.progress);
+  assertValid();
+  expect(workProgress(job),'already admitted current work must advance').toBeGreaterThan(before.progress);
  }finally{search.mockRestore();}
 });
