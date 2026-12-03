@@ -1,3 +1,4 @@
+import {generalRemovalOptions459,generalRemovalRequestReason459} from '../sim/general-removal-459';
 import {COMMON_SURGERIES_458,commonSurgeryLabel458,type CommonSurgery458} from '../sim/common-surgery-458';
 import { painShockThreshold362 } from '../sim/trait-links-362';
 import {firefoamProtectionText290} from './firefoam-inspection-290.ts';
@@ -50,6 +51,7 @@ export interface SurgeryInspectionActions {
   install?:(pawnId:number,part:ArtificialPartSite,implant:ArtificialPartKind)=>void;
   remove?:(pawnId:number,part:ArtificialPartSite)=>void;
   cancel:(pawnId:number)=>void;
+  removePart?:(pawnId:number,part:BodyPartId)=>void;
   common?:(pawnId:number,operation:CommonSurgery458)=>void;
 }
 
@@ -71,9 +73,9 @@ export function healthSurgeryView(pawn:Pawn,world?:World) {
   const phase=doctor?.surgery?.phase;
   const installing=request?.implant!==undefined,removing=request?.removeArtificial273!==undefined,wooden=installing&&!isProstheticItem273(request!.implant);
   const status=request
-    ?`${request.common458?request.common458==='anesthetize'?'Anesthésie demandée':'Euthanasie demandée':installing?`Pose demandée (${ARTIFICIAL_PARTS[request.implant!].label.toLocaleLowerCase('fr-FR')})`:request.cureScaria425?'Gu\u00e9rison de la scaria demand\u00e9e':removing?`Retrait demandé (${ARTIFICIAL_PARTS[request.removeArtificial273!].label.toLocaleLowerCase('fr-FR')})`:request.harvest405?'Prélèvement demandé':'Amputation demandée'} : ${request.common458?'corps entier':BODY_PARTS[request.part].label.toLocaleLowerCase('fr-FR')} · ${phase==='work'?'opération en cours':phase==='pickup'?installing?wooden?'collecte du bois et des médicaments':'collecte de la pièce et des médicaments':'collecte du médicament':phase==='approach'?'approche du chevet':installing?wooden?'en attente du lit, du médecin, du bois et des médicaments':'en attente du lit, du médecin, de la pièce et des médicaments':'en attente du lit, du médecin et du médicament'}.`
+    ?`${request.common458?request.common458==='anesthetize'?'Anesthésie demandée':'Euthanasie demandée':installing?`Pose demandée (${ARTIFICIAL_PARTS[request.implant!].label.toLocaleLowerCase('fr-FR')})`:request.cureScaria425?'Gu\u00e9rison de la scaria demand\u00e9e':removing?`Retrait demandé (${ARTIFICIAL_PARTS[request.removeArtificial273!].label.toLocaleLowerCase('fr-FR')})`:request.removePart459?'Retrait chirurgical demandé':request.harvest405?'Prélèvement demandé':'Amputation demandée'} : ${request.common458?'corps entier':BODY_PARTS[request.part].label.toLocaleLowerCase('fr-FR')} · ${phase==='work'?'opération en cours':phase==='pickup'?installing?wooden?'collecte du bois et des médicaments':'collecte de la pièce et des médicaments':'collecte du médicament':phase==='approach'?'approche du chevet':installing?wooden?'en attente du lit, du médecin, du bois et des médicaments':'en attente du lit, du médecin, de la pièce et des médicaments':'en attente du lit, du médecin et du médicament'}.`
     :'Aucune opération demandée.';
-  return {status,common:world&&world.schemaVersion>=458?COMMON_SURGERIES_458.map(operation=>({operation,label:commonSurgeryLabel458(operation),reason:request?'Une opération est déjà demandée pour ce patient.':surgeryRequestReason(pawn,'torso',{version:world.schemaVersion,common458:operation})})):[],canCancel:!!request&&pawn.state!=='dead'&&!pawn.health?.death,
+  return {status,generalRemovals:world?generalRemovalOptions459(pawn.health,world.schemaVersion).map(option=>({...option,label:`${option.label} · ${BODY_PARTS[option.part].label.toLocaleLowerCase('fr-FR')}`,reason:request?'Une opération est déjà demandée pour ce patient.':generalRemovalRequestReason459(pawn,option.part,world.schemaVersion)})):[],common:world&&world.schemaVersion>=458?COMMON_SURGERIES_458.map(operation=>({operation,label:commonSurgeryLabel458(operation),reason:request?'Une opération est déjà demandée pour ce patient.':surgeryRequestReason(pawn,'torso',{version:world.schemaVersion,common458:operation})})):[],canCancel:!!request&&pawn.state!=='dead'&&!pawn.health?.death,
     choices:SURGERY_PARTS.map(part=>({part,label:BODY_PARTS[part].label,
       reason:request?'Une opération est déjà demandée pour ce patient.':surgeryRequestReason(pawn,part,{version:world?.schemaVersion})})),
     removals:world&&isSchema273OrLater(world.schemaVersion)?(pawn.health?.artificialParts??[]).filter(a=>isProstheticItem273(a.kind)).map(a=>({part:a.part,kind:a.kind,label:`${ARTIFICIAL_PARTS[a.kind].label} · ${BODY_PARTS[a.part].label.toLocaleLowerCase('fr-FR')}`,reason:request?'Une opération est déjà demandée pour ce patient.':surgeryRemoveRequestReason273(pawn,a.part,a.kind,{version:world.schemaVersion})})):[],
@@ -84,6 +86,12 @@ export function healthSurgeryView(pawn:Pawn,world?:World) {
 /** Re-read the selected snapshot at click time; stale controls never send a
  * replacement request or make a missing member. Worker validation still owns
  * races between this display and the command's actual acknowledgement. */
+export function requestInspectedRemoval459(pawn:Pawn|undefined,part:BodyPartId,actions:SurgeryInspectionActions):string|undefined {
+  const reason=!pawn?'Aucun patient sélectionné.':pawn.surgeryRequest?'Une opération est déjà demandée pour ce patient.':generalRemovalRequestReason459(pawn,part,actions.version?.()??0);
+  if(reason)return reason;
+  if(!actions.removePart)return 'Cette opération n’est pas disponible.';
+  actions.removePart(pawn!.id,part);return undefined;
+}
 export function requestInspectedCommonSurgery458(pawn:Pawn|undefined,operation:CommonSurgery458,actions:SurgeryInspectionActions):string|undefined {
   const reason=!pawn?'Aucun patient sélectionné.':pawn.surgeryRequest?'Une opération est déjà demandée pour ce patient.':surgeryRequestReason(pawn,'torso',{version:actions.version?.(),common458:operation});
   if(reason)return reason;
@@ -284,6 +292,12 @@ export function createHealthInspection(panel:HTMLElement,selected?:()=>Pawn|unde
       button.onclick=()=>{const refusal=requestInspectedCommonSurgery458(selected(),operation,surgery);if(refusal){request.textContent=refusal;request.hidden=false;}};
       row.append(button);operations.append(row);
     }
+    if(surgery.removePart)for(const part of HUMAN_BODY){
+      const row=document.createElement('p'),button=document.createElement('button');row.className='health-operation-row';row.hidden=true;
+      button.type='button';button.dataset.surgeryRemovePart459=part.id;
+      button.onclick=()=>{const refusal=requestInspectedRemoval459(selected(),part.id,surgery);if(refusal){request.textContent=refusal;request.hidden=false;}};
+      row.append(button);operations.append(row);
+    }
     for(const part of SURGERY_PARTS){
       const row=document.createElement('p'),button=document.createElement('button');row.className='health-operation-row';button.type='button';button.dataset.surgeryPart=part;
       button.textContent=`Amputer : ${BODY_PARTS[part].label.toLocaleLowerCase('fr-FR')}`;button.disabled=true;
@@ -340,15 +354,21 @@ export function updateHealthInspection(panel:HTMLElement,pawn:Pawn,world?:World)
   const crypto=details.querySelector('[data-health="cryptosleep-sickness"]'),sickness=health?.cryptosleepSickness;if(crypto)crypto.textContent=sickness?`${sickness.remainingCore>0?`Mal de cryptosommeil · ${(sickness.remainingCore/2500).toFixed(1)} h restantes`:'Vomissement résiduel'}${sickness.vomit?' · Vomit':''}`:'';
   const surgery=details.querySelector('[data-health="surgery"]');if(surgery?.querySelector('[data-health="surgery-request"]')){
     const view=healthSurgeryView(pawn,world),request=surgery.querySelector<HTMLElement>('[data-health="surgery-request"]')!;request.textContent=view.status;request.hidden=!pawn.surgeryRequest;
-    surgery.querySelector<HTMLElement>('[data-health="surgery-empty"]')!.hidden=view.common.some(choice=>choice.reason===undefined)||view.choices.some(choice=>choice.reason===undefined)||view.installations.some(choice=>choice.reason===undefined&&surgery.querySelector(`[data-surgery-install="${choice.implant}:${choice.part}"]`))||view.removals.some(choice=>choice.reason===undefined)||!!pawn.surgeryRequest;
+    surgery.querySelector<HTMLElement>('[data-health="surgery-empty"]')!.hidden=view.generalRemovals.some(choice=>choice.reason===undefined)||view.common.some(choice=>choice.reason===undefined)||view.choices.some(choice=>choice.reason===undefined)||view.installations.some(choice=>choice.reason===undefined&&surgery.querySelector(`[data-surgery-install="${choice.implant}:${choice.part}"]`))||view.removals.some(choice=>choice.reason===undefined)||!!pawn.surgeryRequest;
     for(const choice of view.common){
       const button=surgery.querySelector<HTMLButtonElement>(`[data-surgery-common458="${choice.operation}"]`);if(!button)continue;
       button.disabled=choice.reason!==undefined;button.parentElement!.hidden=choice.reason!==undefined&&pawn.surgeryRequest?.common458!==choice.operation;
       setTooltip(button,{title:choice.label,body:choice.reason??(choice.operation==='anesthetize'?'Une dose autorisée est administrée au chevet. L’anesthésie continue ensuite à se dissiper.':'Une dose autorisée et une intervention au chevet, sous anesthésie. Cette opération met définitivement fin à la vie du patient.')});
     }
+    for(const button of surgery.querySelectorAll<HTMLButtonElement>('[data-surgery-remove-part459]'))button.parentElement!.hidden=true;
+    for(const choice of view.generalRemovals){
+      const button=surgery.querySelector<HTMLButtonElement>(`[data-surgery-remove-part459="${choice.part}"]`);if(!button)continue;
+      button.textContent=choice.label;button.disabled=choice.reason!==undefined;button.parentElement!.hidden=false;
+      setTooltip(button,{title:choice.label,body:choice.reason??'Retrait irréversible, après une dose autorisée et une intervention au chevet. Risques : échec opératoire, lésions ou décès. Les parties récupérables sont déposées près du médecin.'});
+    }
     for(const choice of view.choices){
       const button=surgery.querySelector<HTMLButtonElement>(`[data-surgery-part="${choice.part}"]`)!;
-      button.disabled=choice.reason!==undefined;button.parentElement!.hidden=choice.reason!==undefined&&(pawn.surgeryRequest?.part!==choice.part||pawn.surgeryRequest.implant!==undefined);
+      button.disabled=choice.reason!==undefined;button.parentElement!.hidden=(world?.schemaVersion??0)>=459||choice.reason!==undefined&&(pawn.surgeryRequest?.part!==choice.part||pawn.surgeryRequest.implant!==undefined);
       setTooltip(button,{title:`Amputation · ${choice.label}`,body:choice.reason??'Retire définitivement ce membre directement infecté et ses parties dépendantes. Continuer les soins et attendre l’immunité reste possible.',rows:[{label:'Préparation',value:'Lit, médecin et une dose autorisée'},{label:'Risques',value:'Échec opératoire et lésions'},{label:'Après annulation',value:'Anesthésie et dose déjà administrée conservées'}]});
       surgery.querySelector(`[data-surgery-reason="${choice.part}"]`)!.textContent=choice.reason??'Infection présente sur ce membre.';
     }
@@ -362,6 +382,7 @@ export function updateHealthInspection(panel:HTMLElement,pawn:Pawn,world?:World)
     }
     for(const button of surgery.querySelectorAll<HTMLButtonElement>('[data-surgery-remove]'))button.parentElement!.hidden=true;
     for(const choice of view.removals){
+      if((world?.schemaVersion??0)>=459&&choice.kind!=='painstopper')continue;
       const button=surgery.querySelector<HTMLButtonElement>(`[data-surgery-remove="${choice.kind}:${choice.part}"]`);if(!button)continue;
       button.disabled=choice.reason!==undefined;button.parentElement!.hidden=choice.reason!==undefined;
       setTooltip(button,{title:`Retrait · ${choice.label}`,body:choice.reason??'Une dose autorisée, un lit et un médecin. En cas de réussite, la même sorte de prothèse est récupérée au sol ; le membre redevient absent. Risque d’échec opératoire.'});

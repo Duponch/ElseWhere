@@ -2371,7 +2371,7 @@ function rebuildInspector() {
     createJournalInspection(panel);
     createSkillsInspection(panel);
     createEquipmentInspection(panel,current,send);
-    createHealthInspection(panel,()=>current()?.pawn,send,managed,healthSurgeryActionsAvailable280(inspected,snapshot.schemaVersion)?{version:()=>current()?.world.schemaVersion,request:(pawnId,part)=>send({type:'surgery-request',pawnId,part}),cancel:pawnId=>send({type:'surgery-cancel',pawnId}),install:(pawnId,part,implant)=>send({type:'surgery-install',pawnId,part,implant}),remove:(pawnId,part)=>send({type:'surgery-remove-prosthetic',pawnId,part}),common:(pawnId,operation)=>send({type:'surgery-common',pawnId,part:'torso',operation})}:undefined);
+    createHealthInspection(panel,()=>current()?.pawn,send,managed,healthSurgeryActionsAvailable280(inspected,snapshot.schemaVersion)?{version:()=>current()?.world.schemaVersion,request:(pawnId,part)=>send({type:'surgery-request',pawnId,part}),cancel:pawnId=>send({type:'surgery-cancel',pawnId}),install:(pawnId,part,implant)=>send({type:'surgery-install',pawnId,part,implant}),remove:(pawnId,part)=>send({type:'surgery-remove-prosthetic',pawnId,part}),removePart:(pawnId,part)=>send({type:'surgery-remove-part',pawnId,part}),common:(pawnId,operation)=>send({type:'surgery-common',pawnId,part:'torso',operation})}:undefined);
     if(inspected.prisoner)createPrisonerInspection(panel,current,send);
     if(managed){
       el('manage-work').onclick = () => setPanel('work');

@@ -128,6 +128,7 @@ function strip(value:unknown,version:number):void {
     delete o.common458;
     if(Array.isArray(o.deathThoughts))o.deathThoughts=o.deathThoughts.filter(m=>m?.kind!=='colonist-euthanized458'&&m?.kind!=='guest-euthanized458');
   }
+  if(version<459)delete o.removePart459;
   if(version<456){
     delete o.insectIngredient456;
     if(o.filters&&typeof o.filters==='object'&&'recipe' in o)delete (o.filters as Record<string,unknown>)['megaspider-meat'];

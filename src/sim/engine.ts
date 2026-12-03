@@ -990,7 +990,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command.type==='commercial-return')return applyCommercialReturn(world);
   if(command.type==='scout-start'||command.type==='scout-cancel'||command.type==='scout-unload')return applyScoutCommand(world,command);
   const actors='pawnIds' in command&&Array.isArray(command.pawnIds)?command.pawnIds:'pawnId' in command&&command.pawnId!==null?[command.pawnId]:[];
-  const captiveOperation280=isSchema280OrLater(world.schemaVersion)&&(['surgery-request','surgery-install','surgery-cancel'].includes(command.type)||world.schemaVersion>=405&&(command.type==='surgery-harvest'||command.type==='surgery-remove-prosthetic'&&command.implant==='painstopper')||world.schemaVersion>=458&&command.type==='surgery-common'||world.schemaVersion>=425&&command.type==='surgery-cure-scaria');
+  const captiveOperation280=isSchema280OrLater(world.schemaVersion)&&(['surgery-request','surgery-install','surgery-cancel'].includes(command.type)||world.schemaVersion>=405&&(command.type==='surgery-harvest'||command.type==='surgery-remove-prosthetic'&&command.implant==='painstopper')||world.schemaVersion>=459&&command.type==='surgery-remove-part'||world.schemaVersion>=458&&command.type==='surgery-common'||world.schemaVersion>=425&&command.type==='surgery-cure-scaria');
   if(actors.some(id=>world.pawns.find(p=>p.id===id)?.prisoner)&&!['medical-care','medical-policy','food-policy-assign','drug-policy-assign'].includes(command.type)&&!captiveOperation280)return refusal('invalid-command','Une personne détenue ne reçoit pas d’ordres de colon. Utilisez son inspection de prison.');
   if(actors.some(id=>groupOnMapMember(world,id))&&(typeof command.type==='string'&&command.type.startsWith('order-')||['clear-orders','draft','draft-move','draft-stop','shoot','melee','clean-room'].includes(command.type)))return refusal('invalid-command','Terminez ou annulez la préparation du groupe avant de donner un autre ordre.');
   const scoutId=scoutOnMapId(world)??commercialOnMapId(world);
@@ -1098,7 +1098,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   }
   if(command.type==='animal-care-policy')return applyAnimalCarePolicy(world,command);
   if(command.type==='animal-cure-scaria')return applyAnimalScariaCure425(world,command);
-  if(command.type==='surgery-common'||command.type==='surgery-request'||command.type==='surgery-cancel'||command.type==='surgery-remove-prosthetic'||command.type==='surgery-harvest'||command.type==='surgery-install'||command.type==='surgery-cure-scaria')return applySurgery(world,command);
+  if(command.type==='surgery-remove-part'||command.type==='surgery-common'||command.type==='surgery-request'||command.type==='surgery-cancel'||command.type==='surgery-remove-prosthetic'||command.type==='surgery-harvest'||command.type==='surgery-install'||command.type==='surgery-cure-scaria')return applySurgery(world,command);
   if(command.type==='order-tend')return applyTending(world,command);
   if(command.type==='order-drafted-tend')return applyDraftedTending(world,command);
   if(command.type==='order-consume')return applyConsume(world,command);

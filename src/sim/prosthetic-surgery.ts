@@ -121,11 +121,16 @@ export function planArtificialRestitution273(w:World,p:Pawn,part:import('./body-
  const items=removed.map(old=>isProstheticItem273(old.kind)?old.kind:'wood' as const);
  const organ=includeNatural&&organForSite405(part);
  if(organ&&p.health&&cleanNaturalOrgan405(p.health,part))items.push(organ);
+ return planSurgeryReturns459(w,p,items,ingredients);
+}
+/** Core RemoveBodyPart spawns at the physician, with the exact ordered list
+ * captured from the actual patient. Historical callers retain their anchor. */
+export function planSurgeryReturns459(w:World,anchor:Cell,items:readonly import('./items.ts').ItemId[],ingredients:readonly import('./surgery-state.ts').SurgicalIngredient[]=[]):MaterialPile[]|null {
  if(!items.length)return [];
  if(!isSchema273OrLater(w.schemaVersion)||!Number.isSafeInteger(w.nextId+items.length))return null;
  const consumed=new Map<number,number>();
  for(const i of ingredients){const q=w.piles.find(q=>q.id===i.pileId);if(i.stage!=='placed'||!q||q.item!==i.item||q.owner.type!=='ground'||q.owner.x!==i.cell.x||q.owner.z!==i.cell.z||!Number.isSafeInteger(i.quantity)||i.quantity<1)return null;consumed.set(q.id,(consumed.get(q.id)??0)+i.quantity);if(consumed.get(q.id)!>q.quantity)return null;}
- const shadow={...w,piles:w.piles.flatMap(q=>{const used=consumed.get(q.id)??0;return used===q.quantity?[]:used?[{...q,quantity:q.quantity-used}]:[q];})},result:MaterialPile[]=[],cells=nearbyGround(w,p);
+ const shadow={...w,piles:w.piles.flatMap(q=>{const used=consumed.get(q.id)??0;return used===q.quantity?[]:used?[{...q,quantity:q.quantity-used}]:[q];})},result:MaterialPile[]=[],cells=nearbyGround(w,anchor);
  for(const item of items){
   const cell=cells.find(c=>{const occupied=groundPile(shadow,c);return (!occupied||item==='wood'&&occupied.item==='wood')&&groundCapacity(shadow,c,item)>=1;});
   if(!cell)return null;

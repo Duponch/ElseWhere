@@ -1,3 +1,4 @@
+import {generalRemovalRequestReason459} from './general-removal-459.ts';
 import {commonSurgeryRequestReason458,type CommonSurgery458} from './common-surgery-458.ts';
 import {workSpeedGlobal361} from './traits.ts';
 import { isColonist } from './affiliation.ts';
@@ -24,7 +25,7 @@ import {isTherapeuticCaptiveSurgery280} from './prisoner-surgery-rules-280.ts';
 export const SURGERY_PARTS=SURGICAL_LIMBS;
 export const SURGERY_WORK=2000;
 export const surgeryBaseXp=(workedCoreTicks:number):number=>Math.round(workedCoreTicks*.1*16*XP_SCALE);
-export interface SurgeryPatientOptions {version?:number;allowAnesthetic?:true;implant?:ArtificialPartKind;removeArtificial273?:ArtificialPartKind;harvest405?:true;cureScaria425?:true;common458?:CommonSurgery458}
+export interface SurgeryPatientOptions {version?:number;allowAnesthetic?:true;implant?:ArtificialPartKind;removeArtificial273?:ArtificialPartKind;harvest405?:true;cureScaria425?:true;removePart459?:true;common458?:CommonSurgery458}
 export const surgeryWorkFor405=(remove:ArtificialPartKind|undefined,cureScaria425=false,common458?:CommonSurgery458):number=>common458==='anesthetize'?0:common458==='euthanize'?500:cureScaria425?4500:remove==='painstopper'?2500:SURGERY_WORK;
 const secureCaptive405=(patient:Pawn)=>!!patient.prisoner&&!patient.prisoner.escape&&!prisonBreakActive(patient)&&patient.prisoner.releasedAt===undefined;
 function harvestRequestReason405(patient:Pawn,part:unknown,options:SurgeryPatientOptions):string|undefined {
@@ -36,6 +37,7 @@ function harvestRequestReason405(patient:Pawn,part:unknown,options:SurgeryPatien
   return undefined;
 }
 export function surgeryRequestReason(patient:Pawn,part:unknown,options:SurgeryPatientOptions={}):string|undefined {
+  if(options.removePart459)return generalRemovalRequestReason459(patient,part,options.version??SCHEMA_VERSION,!!options.allowAnesthetic);
   if(options.common458!==undefined)return commonSurgeryRequestReason458(patient,part,options.common458,options.version??SCHEMA_VERSION,!!options.allowAnesthetic);
   if(options.cureScaria425){
     if((options.version??SCHEMA_VERSION)<425||part!=='torso')return 'Op\u00e9ration indisponible.';
