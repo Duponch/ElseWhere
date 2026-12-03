@@ -17,7 +17,7 @@ type JobsSection=Literal|{readonly mode:'rows';readonly reset:boolean;readonly c
 type ThermalSection=Literal|{readonly mode:'regions';readonly reset:true;readonly count:number;readonly value:ThermalState}|{readonly mode:'regions';readonly reset:false;readonly count:number;readonly temperatures:Float64Array};
 export interface ResidentFullRetainedDelta379 {readonly epoch:number;readonly revision:number;readonly tick:number;readonly checkpoint:boolean;readonly baseRevision?:number;readonly jobs:JobsSection;readonly thermal:ThermalSection}
 interface JobsHeld {readonly rows:Job[];readonly slots:ReadonlyMap<number,number>;readonly maxId:number}
-interface ThermalCapture {readonly value:ThermalState;readonly source:ThermalState;readonly cells:readonly number[][];readonly generation:object}
+interface ThermalCapture {readonly value:ThermalState;readonly source:ThermalState;readonly cells:readonly number[][];readonly cellsFirst:readonly boolean[];readonly generation:object}
 interface Held {readonly epoch:number;readonly revision:number;readonly tick:number;readonly jobs?:JobsHeld;readonly thermal?:ThermalState}
 interface ProducerHeld extends Held {readonly thermalCapture?:ThermalCapture}
 type Captured={readonly publication:Packet;readonly delta:ResidentFullRetainedDelta379;readonly previous:ProducerHeld|undefined;readonly next:ProducerHeld};
@@ -117,20 +117,34 @@ function freezeThermal(value:unknown,area:number):ThermalState|undefined {
 }
 function captureThermal(source:ThermalState|undefined,area:number,old?:ThermalCapture):{section:ThermalSection;held?:ThermalCapture} {
  if(!source||!exact(source,['regions'])||!Array.isArray(source.regions))return {section:{mode:'literal'}};
- let sameLayout=!!old&&old.generation===generation&&old.source===source&&source.regions.length===old.cells.length;
- if(sameLayout)for(let i=0;i<source.regions.length;i++){
-  const row=source.regions[i]!,previous=old!.value.regions[i]!;
-  if(!exact(row,['cells','temperature'])||!finiteTemperature(row.temperature)||row.cells!==old!.cells[i]||row.cells.length!==previous.cells.length||Object.keys(row).some((k,j)=>k!==Object.keys(previous)[j])){sameLayout=false;break;}
- }
- if(sameLayout){
-  if(verifyTerrainWriteCaches||verifyResourceJournal)for(let i=0;i<source.regions.length;i++)if(source.regions[i]!.cells.some((cell,j)=>!Object.is(cell,old!.value.regions[i]!.cells[j])))throw Error('Unmarked thermal geometry write in retained Full');
-  const changes:number[]=[],rows=old!.value.regions.slice();
-  for(let i=0;i<rows.length;i++){const previous=rows[i]!,temperature=source.regions[i]!.temperature;if(Object.is(previous.temperature,temperature))continue;changes.push(i,temperature);rows[i]=Object.freeze({...previous,temperature});}
-  const value=changes.length?Object.freeze({regions:Object.freeze(rows) as ThermalRegion[]}):old!.value;
-  return {section:{mode:'regions',reset:false,count:rows.length,temperatures:new Float64Array(changes)},held:{...old!,value}};
+ // At the same predecessor, admit the two own properties directly. The
+ // frozen predecessor already records their order and the full topology.
+ if(old&&old.generation===generation&&old.source===source&&source.regions.length===old.cells.length){
+  const changes:number[]=[];
+  let sameLayout=true;
+  for(let i=0;i<source.regions.length;i++){
+   const row=source.regions[i]!,previous=old.value.regions[i]!;
+   if(!row||Object.getPrototypeOf(row)!==Object.prototype){sameLayout=false;break;}
+   const keys=Reflect.ownKeys(row),cellSlot=old.cellsFirst[i]?0:1;
+   if(keys.length!==2||keys[cellSlot]!=='cells'||keys[1-cellSlot]!=='temperature'){sameLayout=false;break;}
+   const cells=Object.getOwnPropertyDescriptor(row,'cells'),temperature=Object.getOwnPropertyDescriptor(row,'temperature');
+   if(!cells?.enumerable||!own(cells,'value')||cells.value!==old.cells[i]||cells.value.length!==previous.cells.length||
+      !temperature?.enumerable||!own(temperature,'value')||!finiteTemperature(temperature.value)){sameLayout=false;break;}
+   if(!Object.is(previous.temperature,temperature.value))changes.push(i,temperature.value);
+  }
+  if(sameLayout){
+   if(verifyTerrainWriteCaches||verifyResourceJournal)for(let i=0;i<source.regions.length;i++)if(source.regions[i]!.cells.some((cell,j)=>!Object.is(cell,old.value.regions[i]!.cells[j])))throw Error('Unmarked thermal geometry write in retained Full');
+   let value=old.value;
+   if(changes.length){
+    const rows=value.regions.slice();
+    for(let i=0;i<changes.length;i+=2){const slot=changes[i]!;rows[slot]=Object.freeze({...rows[slot]!,temperature:changes[i+1]!});}
+    value=Object.freeze({regions:Object.freeze(rows) as ThermalRegion[]});
+   }
+   return {section:{mode:'regions',reset:false,count:value.regions.length,temperatures:new Float64Array(changes)},held:{...old,value}};
+  }
  }
  const value=freezeThermal(source,area);if(!value)return {section:{mode:'literal'}};
- return {section:{mode:'regions',reset:true,count:value.regions.length,value},held:{value,source,cells:source.regions.map(r=>r.cells),generation}};
+ return {section:{mode:'regions',reset:true,count:value.regions.length,value},held:{value,source,cells:source.regions.map(r=>r.cells),cellsFirst:value.regions.map(row=>Object.keys(row)[0]==='cells'),generation}};
 }
 const header=(packet:Packet)=>({epoch:packet.epoch,revision:packet.revision,tick:packet.world.tick,checkpoint:packet.kind==='checkpoint',...packet.kind==='delta'?{baseRevision:packet.baseRevision}:{}});
 function predecessor(packet:Packet,old:Held|undefined):boolean {return integer(packet.epoch,1)&&integer(packet.revision,1)&&integer(packet.world.tick)&&integer(packet.world.nextId,1)&&(packet.kind==='checkpoint'||!!old&&packet.epoch===old.epoch&&packet.baseRevision===old.revision&&packet.revision===old.revision+1&&packet.world.tick>=old.tick);}
