@@ -13,6 +13,7 @@ import {surgeryReason} from '../../sim/surgery.ts';
 import {validateSurgeries} from '../../sim/surgery-save.ts';
 import type {SurgeryRequest} from '../../sim/surgery-state.ts';
 import type {Pawn} from '../../sim/types.ts';
+import {surgicalDoseTouchRoute476} from '../../sim/surgery-touch-476.ts';
 
 type Preparation={ctx:ImportContext;p:Pawn;node:XmlNode;job:XmlNode;driver:XmlNode|undefined;forced:boolean};
 type Outcome={ok:true;detail:string}|{ok:false;reason:string;origin:'source'|'model'|'importer'};
@@ -43,16 +44,17 @@ export function bindImportedMedicalSource475(j:Preparation,c:ImportedMedicalBill
  }
  if(items(ctx.map.node,'physicalInteractionReservationManager/reservations').some(r=>targetId(r)===pile.id))return refuse('Une interaction physique avec la dose précède déjà sa prise.');
  // Core's moving default is true; a proven active edge need not repeat it.
- if(at(node,'pather/moving')&&text(node,'pather/moving')!=='True'||text(node,'pather/peMode')!=='OnCell'
-  ||ctx.thingIds.get(referencedThingId(text(node,'pather/destination'))??'')!==pile.id)return refuse('Le trajet ne désigne pas la source originale avec un contact OnCell identifiable.','model');
+ const mode=text(node,'pather/peMode'),touch=mode==='Touch'&&w.schemaVersion>=476;
+ if(at(node,'pather/moving')&&text(node,'pather/moving')!=='True'||mode!=='OnCell'&&!touch
+  ||ctx.thingIds.get(referencedThingId(text(node,'pather/destination'))??'')!==pile.id)return refuse('Le trajet ne désigne pas la source originale avec un mode de contact identifiable.','model');
  const grid=blockedCells(w),occupied=new Set<number>(),destination={x:pile.owner.x,z:pile.owner.z};
  const movement=readImportedChargedEdge(ctx,p,node,from=>{
-  const path=routeToCell(w,destination,reachableCells(w,from,grid,occupied));
+  const reach=reachableCells(w,from,grid,occupied),path=touch?surgicalDoseTouchRoute476(w,p,from,destination,reach):routeToCell(w,destination,reach);
   return path&&path.every(cell=>allowedAreaAllows(w,p,cell))?path:undefined;
  },(from,to)=>canStep(w,from,to,grid,occupied)&&allowedAreaAllows(w,p,to));
  if(!movement)return refuse('Le pas Core déjà engagé vers la dose ne peut pas être conservé.','model');
  const old={...p};
- p.surgery={...choice,patientId:patient.id,phase:'pickup',progress:0,workCore:0,medicine:{item:pile.item,sourcePileId:pile.id,carryPileId:null,quantity:1}};
+ p.surgery={...choice,patientId:patient.id,phase:'pickup',progress:0,workCore:0,medicine:{item:pile.item,sourcePileId:pile.id,carryPileId:null,quantity:1},...touch?{touch476:true as const}:{}};
  p.planCooldown=0;applyImportedMovement(p,movement);
  const reason=surgeryReason(w,p,patient,true),errors=reason?[reason]:validateSurgeries(w,w.schemaVersion);
  if(errors.length){for(const key of Object.keys(p))if(!Object.hasOwn(old,key))delete (p as unknown as Record<string,unknown>)[key];Object.assign(p,old);return refuse(errors.join(' '),'model');}

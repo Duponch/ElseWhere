@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs';
 import {expect,it} from 'vitest';
 import {surgeryCamp} from './helpers/surgery-v192';
 import {fixtureBuilding} from './scenarios/deconstruction';
-import {asNumberOnly,asOldSchema,withoutUnlocatedSurgery475} from './scenarios/old-schema';
+import {asNumberOnly,asOldSchema,withoutUnlocatedSurgery475,withoutSurgeryTouch476} from './scenarios/old-schema';
 import {applyCommand,stepWorld} from '../src/sim/engine';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization';
 import {coreMoveDuration297} from '../src/sim/human-move-core-297';
@@ -25,6 +25,9 @@ import {parseXml,at} from '../src/import/rimworld/xml';
 import {importActiveJobs} from '../src/import/rimworld/import-active-jobs';
 import {auditImportedReservations} from '../src/import/rimworld/import-reservation-audit';
 import {HUMAN_PART_MAP} from '../src/import/rimworld/map-pawns';
+import {surgicalDoseTouch476,surgicalDoseTouchCells476} from '../src/sim/surgery-touch-476';
+import {markTerrainCellChanged} from '../src/sim/terrain-mutation-journal';
+import {newDoorState} from '../src/sim/door-rules';
 
 const original=readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8');
 const raw=(w:World,c:Cell)=>`(${c.x},0,${w.height-1-c.z})`;
@@ -123,7 +126,7 @@ it.each(['patient-reservation','dose-reservation','shared','dose','count','queue
  if(kind==='count')at(source.node,'jobs/curJob/count')!.text='2';
  if(kind==='queue')at(source.node,'jobs/curJob/targetQueueB')!.children.push(parseXml('<li>Thing_OtherDose</li>'));
  if(kind==='placed')at(source.node,'jobs/curJob/placedThings')!.children.push(parseXml('<li><thing>Thing_Dose1</thing><count>1</count></li>'));
- if(kind==='mode')at(source.node,'pather/peMode')!.text='Touch';
+ if(kind==='mode')at(source.node,'pather/peMode')!.text='ClosestTouch';
  if(kind==='stopped')at(source.node,'pather/moving')!.text='False';
  if(kind==='destination')at(source.node,'pather/destination')!.text='Thing_OtherDose';
  if(kind==='edge')at(source.node,'pather/nextCellCostLeft')!.text='0';
@@ -142,4 +145,83 @@ it('keeps strict historical refusal, exact shape exclusions and number-only migr
  const saved=serializeWorld(w);expect(()=>deserializeWorld(asOldSchema(saved,474))).toThrow(/Invalid version474 save/);
  const projected=withoutUnlocatedSurgery475(saved),old=asOldSchema(projected,474);expect(serializeWorld(deserializeWorld(old))).toBe(asNumberOnly(projected,474));
  const historical=deserializeWorld(old);expect(historical.piles).toEqual(w.piles);expect(historical.rng).toBe(w.rng);expect(historical.nextId).toBe(w.nextId);expect(historical.pawns.find(p=>p.id===f.patient.id)!.surgeryRequest).toEqual(f.patient.surgeryRequest);
+});
+
+/** Ordinary Core ClosestTouch resolves to Touch for the 42-cost river cell.
+ * Both endpoints of its charged step remain on ordinary grass. */
+function touchFixture(diagonal=false){
+ const f=fixture(),{w,doctor,source}=f,from={x:11,z:diagonal?2:3},to={x:12,z:diagonal?2:3};
+ doctor.x=from.x;doctor.z=from.z;
+ const river=3*w.width+13;w.tiles[river]={...w.tiles[river]!,terrain:'river-chest-deep'};markTerrainCellChanged(w.tiles,river);
+ at(source.node,'pos')!.text=raw(w,from);at(source.node,'pather/peMode')!.text='Touch';at(source.node,'pather/nextCell')!.text=raw(w,to);
+ const path=at(source.node,'pather')!;path.children.splice(path.children.indexOf(at(path,'moving')!),1);
+ const rebuilt=readThing(source.node);f.ctx.map.things[f.ctx.map.things.indexOf(source)]=rebuilt;
+ return {...f,source:rebuilt,from,to};
+}
+
+it.each([false,true])('resumes saved Core Touch at its real %s contact, retaining dose, paid time and reload before bedside consumption',diagonal=>{
+ const f=touchFixture(diagonal),{w,doctor,patient,dose}=f,before={health:structuredClone(patient.health),piles:structuredClone(w.piles),rng:w.rng,next:w.nextId};
+ admit(f);auditImportedReservations(f.ctx);expect(doctor.surgery).toMatchObject({touch476:true,phase:'pickup',medicine:{sourcePileId:dose.id,carryPileId:null}});
+ expect(doctor.motion).toMatchObject({from:f.from,to:f.to,start:(w.tick*10-5)/10,end:(w.tick*10+f.left)/10});expect(f.ctx.notes.after.get('reservations')).toBe(2);
+ expect(w.piles).toEqual(before.piles);expect(patient.health).toEqual(before.health);expect(w.rng).toBe(before.rng);expect(w.nextId).toBe(before.next);
+ expect(surgicalDoseTouch476(w,doctor,{x:13,z:3})).toBe(true);
+ expect(processSurgeryPickup475(w,doctor,patient,{move:()=>{throw Error('No move before paid contact');},search:()=>null,release:()=>false,event:()=>{throw Error('No anesthesia before paid contact');}})).toBe(true);
+ expect(dose.owner).toEqual({type:'ground',x:13,z:3});expect(doctor.surgery).not.toHaveProperty('spot');
+ const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder(),packet=decoder.adopt(structuredClone(encoder.encode(w,0,1)));expect(packet.status).toBe('applied');
+ if(packet.status==='applied')expect(packet.world.pawns.find(p=>p.id===doctor.id)!.surgery).toEqual(doctor.surgery);
+ const copy=deserializeWorld(serializeWorld(w));let carried=false;
+ for(let i=0;i<150&&!doctor.surgery?.consumedMedicine;i++){
+  stepWorld(w);stepWorld(copy);expect(copy).toEqual(w);
+  if(doctor.surgery?.phase==='approach'){
+   carried=true;expect(doctor.surgery).not.toHaveProperty('touch476');expect(dose.owner).toEqual({type:'pawn',pawnId:doctor.id});expect(patient.health!.anesthetic).toBeUndefined();
+  }
+ }
+ expect(carried).toBe(true);expect(doctor.surgery?.consumedMedicine).toBe(dose.item);expect(w.piles.some(q=>q.id===dose.id)).toBe(false);expect(patient.health!.anesthetic).toBeDefined();check(w);
+});
+
+it('retains the resolved Touch contract if its original costly ground becomes ordinary before arrival',()=>{
+ const f=touchFixture(),{w,doctor,dose}=f;admit(f);
+ const cell=3*w.width+13;w.tiles[cell]={...w.tiles[cell]!,terrain:'grass'};markTerrainCellChanged(w.tiles,cell);
+ for(let i=0;i<20&&doctor.surgery?.phase==='pickup';i++)stepWorld(w);
+ expect(doctor.surgery?.phase).toBe('approach');expect(dose.owner).toEqual({type:'pawn',pawnId:doctor.id});expect(doctor.motion?.from).toEqual(f.to);check(w);
+});
+
+it('replans its still uncollected dose when a saved diagonal contact closes during the paid edge',()=>{
+ const f=touchFixture(true),{w,doctor,patient,dose}=f;admit(f);
+ fixtureBuilding(w,'wall',12,3);fixtureBuilding(w,'wall',13,2);
+ expect(surgicalDoseTouch476(w,f.to,{x:13,z:3})).toBe(false);
+ const copy=deserializeWorld(serializeWorld(w));stepWorld(w,2);stepWorld(copy,2);expect(copy).toEqual(w);
+ expect(doctor.surgery).toMatchObject({phase:'pickup',touch476:true});expect(dose.owner).toEqual({type:'ground',x:13,z:3});expect(patient.health!.anesthetic).toBeUndefined();
+ for(let i=0;i<100&&doctor.surgery?.phase==='pickup';i++){stepWorld(w);stepWorld(copy);}
+ expect(copy).toEqual(w);expect(doctor.surgery?.phase).toBe('approach');expect(dose.owner).toEqual({type:'pawn',pawnId:doctor.id});expect(patient.health!.anesthetic).toBeUndefined();check(w);
+});
+
+it('uses the existing Core one-open-side contact rule, including PassThroughOnly furniture, closed corners, doors and bridges',()=>{
+ const f=fixture(),{w,doctor}=f,actor={x:7,z:7},target={x:8,z:8};
+ expect(surgicalDoseTouch476(w,actor,target)).toBe(true);expect(surgicalDoseTouch476(w,{x:6,z:7},target)).toBe(false);expect(surgicalDoseTouch476(w,target,target)).toBe(true);
+ const a=fixtureBuilding(w,'wall',7,8),b=fixtureBuilding(w,'wall',8,7);expect(surgicalDoseTouch476(w,actor,target)).toBe(false);
+ w.structures=w.structures.map(s=>s===b?{...s,kind:'dining-chair'}:s);expect(surgicalDoseTouch476(w,actor,target)).toBe(true);
+ w.structures=w.structures.map(s=>s.id===b.id?{...s,kind:'door',door:{...newDoorState(w.tick),open:true,from:1}}:s);expect(surgicalDoseTouch476(w,actor,target)).toBe(false);
+ w.structures=w.structures.filter(s=>s.id!==b.id);const index=7*w.width+8;w.tiles[index]={...w.tiles[index]!,terrain:'water-deep',bridge:true};markTerrainCellChanged(w.tiles,index);
+ expect(surgicalDoseTouch476(w,actor,target)).toBe(true);expect(surgicalDoseTouchCells476(w,doctor,target)).toContainEqual(actor);
+ expect(surgicalDoseTouch476(w,{x:a.x,z:a.z},target)).toBe(true); // Cardinal touch never needs a corner.
+});
+
+it.each(['before','after','forbidden'] as const)('releases real Touch ownership and reservations on %s cancellation/invalidation without consumption',when=>{
+ const f=touchFixture(),{w,doctor,patient,dose}=f;admit(f);
+ if(when==='after'){for(let i=0;i<20&&doctor.surgery?.phase==='pickup';i++)stepWorld(w);expect(dose.owner).toEqual({type:'pawn',pawnId:doctor.id});}
+ if(when==='forbidden'){markPileContentWrite379(dose).forbidden=true;stepWorld(w);}else expect(applyCommand(w,{type:'surgery-cancel',pawnId:patient.id}).ok).toBe(true);
+ expect(doctor.surgery).toBeUndefined();expect(patient.health!.anesthetic).toBeUndefined();expect(w.piles.filter(q=>q.id===dose.id)).toHaveLength(1);expect(dose.quantity).toBe(1);expect(dose.owner.type).toBe('ground');expect(reservedSource(w,dose.id)).toBe(0);check(w);
+});
+
+it('strictly refuses a future Touch contract at 475 and migrates a genuine old OnCell colony by number alone',()=>{
+ const f=touchFixture();admit(f);const {w,doctor}=f,task=structuredClone(doctor.surgery!),saved=serializeWorld(w);
+ expect(validSurgeryTaskShape(task,SCHEMA_VERSION,w)).toBe(true);expect(validSurgeryTaskShape(task,475,w)).toBe(false);
+ for(const touch476 of [false,null,'Touch',1,undefined])expect(validSurgeryTaskShape({...task,touch476},SCHEMA_VERSION,w)).toBe(false);
+ expect(validSurgeryTaskShape({...task,bedId:f.bed.id,spot:{x:1,z:1},phase:'approach',medicine:{...task.medicine,carryPileId:f.dose.id}},SCHEMA_VERSION,w)).toBe(false);
+ expect(()=>deserializeWorld(asOldSchema(saved,475))).toThrow(/Invalid version475 save/);
+ const projected=withoutSurgeryTouch476(saved),old=asOldSchema(projected,475);expect(serializeWorld(deserializeWorld(old))).toBe(asNumberOnly(projected,475));
+ expect(deserializeWorld(old).piles).toEqual(w.piles);expect(deserializeWorld(old).rng).toBe(w.rng);
+ const ordinary=fixture();admit(ordinary);const onCell=serializeWorld(ordinary.w);expect(withoutSurgeryTouch476(onCell)).toBe(onCell);
+ expect(serializeWorld(deserializeWorld(asOldSchema(onCell,475)))).toBe(asNumberOnly(onCell,475));
 });

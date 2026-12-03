@@ -125,6 +125,15 @@ function cornerOpen(world:World,cell:Cell,at:(cell:Cell)=>readonly Structure[]):
   for(const s of at(cell))if(isRoomDoor(s.kind)||s.kind==='fence-gate'||(STRUCTURE_DEFINITIONS as Readonly<Record<string,{blocksMovement?:boolean}|undefined>>)[s.kind]?.blocksMovement)return false;
   return true;
 }
+/** Core Touch for a non-edifice 1×1 Thing, including its occupied cell.
+ * Reuse the same doorless corner rule as sculpture interaction. */
+export function singleCellTouch366(world:World,actor:Cell,target:Cell,at?:(cell:Cell)=>readonly Structure[]):boolean {
+  if(actor.x<0||actor.z<0||actor.x>=world.width||actor.z>=world.height||target.x<0||target.z<0||target.x>=world.width||target.z>=world.height)return false;
+  const dx=Math.abs(actor.x-target.x),dz=Math.abs(actor.z-target.z);
+  if(dx>1||dz>1)return false;if(!dx||!dz)return true;
+  const read=at??(()=>{const g=captureStructureNavigation(world);return (c:Cell)=>g.at(c);})();
+  return cornerOpen(world,{x:actor.x,z:target.z},read)||cornerOpen(world,{x:target.x,z:actor.z},read);
+}
 /** PathEndMode.Touch around the sculpture: the 8-way ring of its occupied
  * rect, a corner cell only if the corner touch is allowed. */
 export function viewArtTouchCell366(world:World,s:Structure,cell:Cell,at?:(cell:Cell)=>readonly Structure[]):boolean {

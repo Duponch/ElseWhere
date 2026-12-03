@@ -45,7 +45,8 @@ export function validSurgeryTaskShape(value:unknown,version:number,w:Bounds):boo
  if(object(value)&&(!Object.hasOwn(value,'bedId')||!Object.hasOwn(value,'spot'))){
   const m=value.medicine;
   return version>=475&&!Object.hasOwn(value,'bedId')&&!Object.hasOwn(value,'spot')
-   &&keys(value,['patientId','part','phase','medicine','progress','workCore'],['common458','removePart459'])
+   &&keys(value,['patientId','part','phase','medicine','progress','workCore'],['common458','removePart459',...version>=476?['touch476']:[]])
+   &&(!Object.hasOwn(value,'touch476')||value.touch476===true)
    &&int(value.patientId,1,w.nextId-1)&&validChoice(value,version)&&(Object.hasOwn(value,'common458')||value.removePart459===true)
    &&value.phase==='pickup'&&value.progress===0&&value.workCore===0
    &&object(m)&&keys(m,['item','sourcePileId','carryPileId','quantity'])&&isMedicine(m.item as never)

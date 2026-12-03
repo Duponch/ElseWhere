@@ -755,3 +755,23 @@ export function withoutUnlocatedSurgery475(json:string):string {
  };
  visit(raw);return JSON.stringify(raw);
 }
+
+/** A Touch contract cannot be relabelled as the old OnCell contract. Retire
+ * only this prepared future task, keeping its actual ground dose and intent. */
+export function withoutSurgeryTouch476(json:string):string {
+ const raw=JSON.parse(json) as unknown;
+ const visit=(value:unknown):void=>{
+  if(!value||typeof value!=='object')return;
+  if(Array.isArray(value)){for(const entry of value)visit(entry);return;}
+  const row=value as Record<string,unknown>,task=row.surgery;
+  if(task&&typeof task==='object'&&!Array.isArray(task)&&Object.hasOwn(task,'touch476')){
+   const pickup={...task} as Record<string,unknown>;
+   if(pickup.touch476!==true||Object.hasOwn(pickup,'spot')||Object.hasOwn(pickup,'bedId'))throw Error('Historical Touch projection requires the actual resolved unlocated Touch contract');
+   delete pickup.touch476;
+   withoutUnlocatedSurgery475(JSON.stringify({surgery:pickup}));
+   delete row.surgery;row.path=[];row.state='idle';row.moveCooldown=0;row.planCooldown=0;delete row.motion;
+  }
+  for(const entry of Object.values(row))visit(entry);
+ };
+ visit(raw);return JSON.stringify(raw);
+}

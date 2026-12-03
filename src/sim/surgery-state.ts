@@ -14,6 +14,7 @@ export interface SurgicalIngredient {
 export interface SurgeryRequest {part:SurgicalPart;requestedAt:number;implant?:ArtificialPartKind;removeArtificial273?:ArtificialPartKind;harvest405?:true;cureScaria425?:true;removePart459?:true;common458?:CommonSurgery458;exciseCarcinoma460?:ExciseCarcinomaChoice460}
 /** One physical medical service. Medicine is owned only before administration. */
 export interface LocatedSurgeryTask {
+  touch476?:never;
   patientId:number;part:SurgicalPart;bedId:number;spot:Cell;
   implant?:ArtificialPartKind;removeArtificial273?:ArtificialPartKind;harvest405?:true;cureScaria425?:true;removePart459?:true;common458?:CommonSurgery458;exciseCarcinoma460?:ExciseCarcinomaChoice460;ingredients?:SurgicalIngredient[];
   phase:'pickup'|'approach'|'work';
@@ -28,6 +29,8 @@ export interface LocatedSurgeryTask {
  * never serialize a future bed/spot simply to satisfy the located driver. */
 export interface SurgeryPickup475 {
   patientId:number;part:SurgicalPart;phase:'pickup';medicine:TendMedicine;
+  /** The resolved Core pather mode persists; absence retains 475 OnCell. */
+  touch476?:true;
   common458?:CommonSurgery458;removePart459?:true;
   bedId?:never;spot?:never;implant?:never;removeArtificial273?:never;
   harvest405?:never;cureScaria425?:never;exciseCarcinoma460?:never;
