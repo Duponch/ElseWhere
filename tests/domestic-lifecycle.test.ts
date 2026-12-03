@@ -13,10 +13,13 @@ import {BLOOD_UNIT} from '../src/sim/injury-rules.ts';
 import {reconcileMedicalDeath} from '../src/sim/injury-state.ts';
 import {TICKS_PER_DAY} from '../src/sim/types.ts';
 import {blockedCells,reachableCells} from '../src/sim/pathfinding.ts';
+import {transferPile} from '../src/sim/materials.ts';
+import {nextRareFoodTick} from './scenarios/food-rare-expiry.ts';
 
 type Kind='care'|'handle';
-function begin(kind:Kind){
+function begin(kind:Kind,atRareBoundary=false){
   const w=domesticColony(),p=w.pawns[0]!,target=w.wildlife!.animals[kind==='care'?1:0]!;
+  if(atRareBoundary)Object.assign(target,{x:29,z:29});
   if(kind==='care'){
     p.priorities.handle=0;target.state='sleeping';target.rest=.2;
   }else{
@@ -28,6 +31,7 @@ function begin(kind:Kind){
     const task=kind==='care'?p.animalCare:p.animalHandling;
     if(task?.phase==='approach'&&p.moveCooldown>0&&
       (kind==='care'?!!p.animalCare?.medicine?.carryPileId:!!p.animalHandling?.carryPileId)){
+      if(atRareBoundary&&nextRareFoodTick(supply(w,p.id).id,w.tick)!==w.tick+1)continue;
       expect(validateWorld(w)).toEqual([]);
       return {w,p,target,task};
     }
@@ -44,9 +48,9 @@ function saved(w:World){expect(validateWorld(w)).toEqual([]);expect(deserializeW
 
 for(const kind of ['care','handle'] as const){
   test(`${kind}: a carried supply expiring during a real movement clears its claim without duplication`,()=>{
-    const {w,p}=begin(kind),held=supply(w,p.id),id=held.id,item=held.item,total=count(w,item),rng=w.rng;
+    const {w,p}=begin(kind,true),held=supply(w,p.id),id=held.id,item=held.item,total=count(w,item),rng=w.rng;
     held.rot={progress:ROT_DAYS[item as keyof typeof ROT_DAYS]*TICKS_PER_DAY,atTick:w.tick};
-    // The engine expires supplies before the travelling worker can resume.
+    // At its Rare deadline the supply disappears before the paid edge can resume work.
     stepWorld(w);
     expect(kind==='care'?p.animalCare:p.animalHandling).toBeUndefined();
     expect(w.piles.some(p=>p.id===id)).toBe(false);
@@ -67,10 +71,14 @@ for(const kind of ['care','handle'] as const){
 
 test('expiry of a reserved ground source releases a handler before pickup',()=>{
   const w=domesticColony(),p=w.pawns[0]!,a=w.wildlife!.animals[0]!;
+  const berries=w.piles.find(i=>i.item==='berries')!;
+  expect(transferPile(w,berries,{type:'ground',x:29,z:29})).toBe(true);
   p.priorities.doctor=0;expect(applyTaming(w,{type:'tame',animalId:a.id,enabled:true}).ok).toBe(true);
   startHandling(p,handlingProposal(w,p,reachableCells(w,p,blockedCells(w),new Set()))!);
   expect(p.animalHandling?.phase).toBe('pickup');
-  const source=w.piles.find(i=>i.id===p.animalHandling!.sourcePileId)!;
+  const source=w.piles.find(i=>i.id===p.animalHandling!.sourcePileId)!,due=nextRareFoodTick(source.id,w.tick);
+  expect(source).toBe(berries);
+  while(w.tick<due-1){stepWorld(w);expect(p.animalHandling).toMatchObject({phase:'pickup',sourcePileId:source.id});}
   source.rot={progress:ROT_DAYS.berries*TICKS_PER_DAY,atTick:w.tick};
   stepWorld(w);
   expect(p.animalHandling).toBeUndefined();

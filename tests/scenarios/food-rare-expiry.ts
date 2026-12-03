@@ -5,3 +5,9 @@ export function firstRareFoodTick(id:number,firstSpoiledTick:number):number {
   }
   throw Error('Expected one Rare tick per 250 Core ticks');
 }
+
+/** A pile already spoiled at this closed checkpoint can leave on any phase of the next one. */
+export function nextRareFoodTick(id:number,tick:number):number {
+  const due=firstRareFoodTick(id,tick);
+  return due===tick?due+25:due;
+}
