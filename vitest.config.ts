@@ -15,7 +15,7 @@ function phaseCapturePlugin(){
  // Compact phase wire is a new representation candidate, not an exemption
  // from the historical proof. Keep the previous exact qualified body on its
  // own import branch, as well as the independent public32 reference.
- const phasePaths=['src/bridge/native-message-capture.ts','src/bridge/core-phase-data-297.ts','src/bridge/native-clone-resident.ts','src/bridge/core-phase-wire-379.ts'],expected=['be98f704ab2b51125bf94ba31b19044c20de8714e65b0204f47408a379171545','8284179d8656f94449fdd7f9389230959b0a38b5fd45f72c7caf08b65d3ac047','88b3046b09f61c76f000480c63002e1796b3ed5918c83be6417228693b2d2a03','b50d2af7d76574a50bc4a1d75254b383ef7b456235f316ad0a8f863cbf5d143b'],norm=(v:string)=>path.resolve(v).split(path.sep).join('/').toLowerCase(),token='test-before-phase-capture492',qualifiedToken='test-qualified-phase-capture492',qualifiedLaneToken='test-qualified-native-lane492',helper=path.resolve(root,'tests/helpers/phase-capture-proof-v492.ts').split(path.sep).join('/'),rows=new Map<string,{path:string;id:string;body:string;sha:string}>();
+ const phasePaths=['src/bridge/native-message-capture.ts','src/bridge/core-phase-data-297.ts','src/bridge/native-clone-resident.ts','src/bridge/core-phase-wire-379.ts'],expected=['be98f704ab2b51125bf94ba31b19044c20de8714e65b0204f47408a379171545','d880c808f715422b56026a4cbf44f2e740d62f229600cd9639f07dc6b97b2237','88b3046b09f61c76f000480c63002e1796b3ed5918c83be6417228693b2d2a03','b50d2af7d76574a50bc4a1d75254b383ef7b456235f316ad0a8f863cbf5d143b'],norm=(v:string)=>path.resolve(v).split(path.sep).join('/').toLowerCase(),token='test-before-phase-capture492',qualifiedToken='test-qualified-phase-capture492',qualifiedLaneToken='test-qualified-native-lane492',helper=path.resolve(root,'tests/helpers/phase-capture-proof-v492.ts').split(path.sep).join('/'),rows=new Map<string,{path:string;id:string;body:string;sha:string}>();
  for(let i=0;i<phasePaths.length;i++){const p=phasePaths[i]!,id=path.resolve(root,p),body=fs.readFileSync(id,'utf8'),h=sha(body);if(h!==expected[i])throw Error('Exact qualified Phase3 body required '+p);rows.set(norm(id),{path:p,id,body,sha:h});}
  const before=fs.readFileSync(path.resolve(root,'tests/fixtures/native-message-capture-public32-v492.ts.txt'),'utf8');if(sha(before)!=='aa7604f10ffc5042f9e3d726c6222d07c22d4cfb1919643f306895eb06e02613')throw Error('Exact public32 reference fixture required');
  const qualified=fs.readFileSync(path.resolve(root,'tests/fixtures/native-message-capture-qualified-7f0102-v492.ts.txt'),'utf8');if(sha(qualified)!=='7f010278a7ecc3dc68ae5b751d75d5697ddccbbf66ac97e78d0475d890795c63')throw Error('Exact qualified previous capture body required');
@@ -32,17 +32,18 @@ function nightFactoryPlugin(){
  // real Engine branch against the exact pre-optimization current-contract
  // body. The older full-reader reference predates deferredChange297.
  const full=fs.readFileSync(path.resolve(root,'tests/fixtures/daylight-core-full-a56-v492.ts.txt'),'utf8'),selected=fs.readFileSync(path.resolve(root,'tests/fixtures/daylight-core-selected-da98-v492.ts.txt'),'utf8'),previous=fs.readFileSync(path.resolve(root,'tests/fixtures/daylight-core-previous-dd5f-v492.ts.txt'),'utf8'),current=fs.readFileSync(core,'utf8');
- const currentSHA='4f12cbba740f1a8cf0f8307f64c86c649a19c21179785c7c58bb18d3b43cb575';
- const previousSHA='dd5f8f232d715f4f3e15471ed8e5d288137219cd70c5275a45e37b6a83712116';
- if(sha(full)!=='a56c6254ea76f1d85717593052a2e4320dc355f34ad54769c25bec648512dc20'||sha(selected)!=='da98fb84f07dd7b5b14e2a8553082f72751cc64c5a02511d6f9e0f5ffa4aae62'||sha(previous)!==previousSHA||sha(current)!==currentSHA)throw Error('Exact historical full, selected, previous and current daylight factory bodies required');
- process.env.DAYLIGHT_SPEED_BEFORE_CORE_SHA='a56c6254ea76f1d85717593052a2e4320dc355f34ad54769c25bec648512dc20';process.env.DAYLIGHT_SPEED_SELECTED_CORE_SHA='da98fb84f07dd7b5b14e2a8553082f72751cc64c5a02511d6f9e0f5ffa4aae62';process.env.DAYLIGHT_SPEED_PREVIOUS_CORE_SHA=previousSHA;process.env.DAYLIGHT_SPEED_CURRENT_CORE_SHA=currentSHA;
+ const currentSHA='833e8e7355021b34aff0ddf06a9f8f875140f68cb3c66517980581546cc7aa4e';
+ // Pin the exact LF historical artifact delivered in dbb04d58.
+ const previousSHA='085f370206b8a81ecd7d8dab1484303072645112f6c658fdd6fc7ab6f60a57f4';
+ const digests={full:sha(full),daylight:sha(selected),previous:sha(previous),current:sha(current)};
+ if(digests.full!=='a56c6254ea76f1d85717593052a2e4320dc355f34ad54769c25bec648512dc20'||digests.daylight!=='da98fb84f07dd7b5b14e2a8553082f72751cc64c5a02511d6f9e0f5ffa4aae62'||digests.previous!==previousSHA||digests.current!==currentSHA)throw Error('Exact historical full, selected, previous and current daylight factory bodies required');
  const helper=path.resolve(root,'tests/helpers/daylight-core-factories-v492.ts').split(path.sep).join('/'),router=[
   'import {createCoreMovement297 as full} from '+JSON.stringify(fullId)+';',
   'import {createCoreMovement297 as daylight} from '+JSON.stringify(dayId)+';',
   'import {createCoreMovement297 as previous} from '+JSON.stringify(previousId)+';',
   'import {createCoreMovement297 as current} from '+JSON.stringify(currentId)+';',
   'import {createDaylightFactoryForTest297} from '+JSON.stringify(helper)+';',
-  'export function createCoreMovement297(world){return createDaylightFactoryForTest297(world,full,daylight,previous,current);}'
+  'export function createCoreMovement297(world){return createDaylightFactoryForTest297(world,full,daylight,previous,current,'+JSON.stringify(digests)+');}'
  ].join('\n')+'\n';
  return {name:'test-only-daylight-night-factories-v492',enforce:'pre' as const,resolveId(source:string,importer?:string){
   const q=source.indexOf('?'),bare=q<0?source:source.slice(0,q),query=q<0?'':source.slice(q+1);let absolute:string;
