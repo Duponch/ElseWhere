@@ -114,9 +114,9 @@ export function advanceMedical(record:MedicalRecord,ticks:number,context:Medical
     if(record.organDecay457){
       const actorId=context.alcoholOwner?.id??context.toxicOwner?.id;
       if((context.schemaVersion??0)<457||actorId===undefined)throw Error('Organ decay lacks its actual human owner');
-      for(let core=(record.tick-1)*10+1;core<=record.tick*10&&!record.death;core++)advanceOrganDecayCore457(record,actorId,core,medicalCivilCore271(record,core));
+      for(let core=(record.tick-1)*10+1;core<=record.tick*10&&!record.death&&record.organDecay457;core++)advanceOrganDecayCore457(record,actorId,core,medicalCivilCore271(record,core));
+      if(record.death)return;
     }
-    if(record.death)return;
     advanceImmuneDiseases(record,context);
     advanceMechanites307(record);
     if(record.death)return;
