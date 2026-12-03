@@ -94,6 +94,14 @@ function sameData(before:unknown,value:unknown):boolean {
 function samePresence(before:Presence|undefined,world:object,key:ResidentAuxiliaryKey):boolean {
  const present=own(world,key);return !!before&&before.present===present&&(!present||before.present&&sameData(before.value,(world as Record<string,unknown>)[key]));
 }
+const capturedJobRows=new WeakMap<object,{readonly source:World['jobs'];readonly rows:World['jobs']}>();
+/** Synchronous handoff within the fixed publication. The retained encoder
+ * already checked and froze this exact source for this exact wire packet. */
+export function capturedResidentJobRows379(publication:object,source:World['jobs']):World['jobs']|undefined {
+ const captured=capturedJobRows.get(publication);
+ if(captured)capturedJobRows.delete(publication);
+ return captured?.source===source?captured.rows:undefined;
+}
 
 /** One synchronous, read-only producer pass. The current response must still be
  * posted synchronously, exactly like SnapshotEncoder's existing alias contract. */
@@ -133,6 +141,7 @@ export class ResidentAuxiliaryEncoder {
   this.motion.commit(motion);
   if(actors)this.actors.commit(actors);
   if(retained)this.retained!.commit(retained);
+  if(packet.speed===6&&retained?.next.jobs)capturedJobRows.set(captured.publication,{source:packet.world.jobs,rows:retained.next.jobs.rows});
   this.epoch=packet.epoch;this.revision=packet.revision;this.tick=packet.world.tick;this.previous=next;
   return {publication:captured.publication as unknown as ResidentAuxiliaryPublication,auxiliary:{epoch:packet.epoch,revision:packet.revision,tick:packet.world.tick,checkpoint,
    ...checkpoint?{}:{baseRevision:packet.baseRevision},sections,filth:captured.filth,motion:motion.motion,...actors?{actors:actors.actors}:{},...resources?.resources?{resources:resources.resources}:{},...this.ownedStructures?{structures:{epoch:packet.epoch,revision:packet.revision,checkpoint,...checkpoint?{}:{baseRevision:packet.baseRevision}}}:{},...retained?{retained379:retained.delta}:{}}};

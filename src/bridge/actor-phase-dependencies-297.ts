@@ -174,6 +174,20 @@ export function captureActorPhaseDependenciesWithResourceJoin297(world:World,hel
 const dependencyScale=new WildlifeBodyScale();
 function captureDependencies297(world:World,held?:ActorPhaseDependencies297,resourceById?:((id:number)=>Resource|undefined),pileJoin?:ActorPileJoin379):ActorPhaseDependencies297 {
  if(!isCorePhysicalSchema297(Number(world.schemaVersion)))throw Error('Dependency capture requires actual schema297');
+ const prior=held&&ownedDependencies297.has(held)?held.data as Record<string,unknown>:undefined;
+ const keep=(old:unknown,fresh:unknown):unknown=>old!==undefined&&equalOwnedDependencyValue297(old,fresh)?old:frozenDataCopy297(fresh);
+ // Compare the freshly observed inputs at once. An unchanged collection
+ // keeps its previous rows and never allocates a second array just to discard it.
+ const keepRows=<Row>(old:unknown,source:readonly Row[],read:(row:Row,index:number)=>unknown):readonly unknown[]=>{
+  const rows=Array.isArray(old)?old as readonly unknown[]:undefined;
+  let out=rows?.length===source.length?undefined:new Array<unknown>(source.length);
+  for(let i=0;i<source.length;i++){
+   const row=keep(rows?.[i],read(source[i]!,i));
+   if(!out&&row!==rows?.[i])out=rows!.slice(0,i);
+   if(out)out[i]=row;
+  }
+  return out?Object.freeze(out):rows!;
+ };
  const pawnsById=new Map(world.pawns.map(p=>[p.id,p])),jobs=new Map(world.jobs.map(j=>[j.id,j]));
  const bodies=new Map<number,MaterialPile>(),carried=new Map<number,MaterialPile>(),gear=new Map<number,string>(),apparel=new Map<number,unknown[]>(),pileRows=pileJoin?.rows??world.piles;
  for(const pile of pileRows){
@@ -189,7 +203,7 @@ function captureDependencies297(world:World,held?:ActorPhaseDependencies297,reso
   if(fire.attachedAnimalId!==undefined){let rows=animalFires.get(fire.attachedAnimalId);if(!rows){rows=[];animalFires.set(fire.attachedAnimalId,rows);}rows.push([fire.id,fire.size]);}
  }
  const quotas=autoSlaughterTargets(world);
- const human=world.pawns.map(p=>{
+ const human=keepRows(prior?.human,world.pawns,p=>{
   const contact=humanWorkContact297(world,p,pawnsById,jobs,0,pileJoin?.byId),couple=coupleBed285(world,p),viewing=televisionBedRest446(p),sleepId=p.need?.kind==='sleep'?p.need.bedId:viewing?.bedId??null;
   const bed=couple??((!!viewing||p.state==='sleeping'||p.state==='resting'||p.state==='downed')&&sleepId!==null?structureById(world,sleepId):undefined);
   const slot=bed?pawnBedSlot(p,bed):undefined,seated=seatedOnFurniture(p),small=!!p.melee?.strike&&!!world.wildlife?.animals.some(a=>a.id===p.melee!.strike!.targetId&&a.species==='hare');
@@ -224,18 +238,26 @@ function captureDependencies297(world:World,held?:ActorPhaseDependencies297,reso
   else for(const r of world.resources)if(plantMeals.has(r.id)&&plantMeals.get(r.id)===undefined)plantMeals.set(r.id,r);
  }
  if(pileMeals.size){if(pileJoin)for(const id of pileMeals.keys())pileMeals.set(id,pileJoin.byId(id));else for(const p of world.piles)if(pileMeals.has(p.id)&&pileMeals.get(p.id)===undefined)pileMeals.set(p.id,p);}
- const animalGroups=presented.map(([species,rows])=>[species,rows.map(a=>{
-  const corpse=a.corpsePile?.corpse,medical=corpse?.health??a.health;
-  const absence=corpse?captureCorpseAbsence(corpse):undefined;
-  const blood=corpse?bodyBloodWord(corpse.health,absence):bodyBloodWord(medical);
-  const mask=corpse?corpseVisualMask(corpse,absence):a.health?corpseVisualMask({animalId:a.id,species:a.species,sex:a.sex,ageTicks:a.ageTicks,health:a.health}):0;
-  const meal=a.meal,target=meal?.kind==='plant'?plantMeals.get(meal.id):meal?pileMeals.get(meal.id)?.owner:undefined;
-  const doorId=a.manhunter?.door?.targetId,door=doorId===undefined?undefined:structureById(world,doorId);
-  return [a.id,a.species,dependencyScale.read(corpse??a),blood,mask,a.domestic?.slaughter===true,quotas.has(a.id),
-   meal?[meal.kind,meal.id,target&&'x' in target?cell(target):null]:null,structure(door),a.carrierId,
-   a.corpsePile?[a.corpsePile.id,owner(a.corpsePile.owner),corpse?.facing]:null,
-   animalFires.get(a.id)??[]];
- })]);
+ const priorGroups=Array.isArray(prior?.animalGroups)?prior.animalGroups as readonly (readonly unknown[])[]:undefined;
+ let groups=priorGroups?.length===presented.length?undefined:new Array<readonly unknown[]>(presented.length);
+ for(let i=0;i<presented.length;i++){
+  const [species,rows]=presented[i]!,old=priorGroups?.[i],match=old?.[0]===species?old:undefined;
+  const kept=keepRows(match?.[1],rows,a=>{
+   const corpse=a.corpsePile?.corpse,medical=corpse?.health??a.health;
+   const absence=corpse?captureCorpseAbsence(corpse):undefined;
+   const blood=corpse?bodyBloodWord(corpse.health,absence):bodyBloodWord(medical);
+   const mask=corpse?corpseVisualMask(corpse):a.health?corpseVisualMask({animalId:a.id,species:a.species,sex:a.sex,ageTicks:a.ageTicks,health:a.health}):0;
+   const meal=a.meal,target=meal?.kind==='plant'?plantMeals.get(meal.id):meal?pileMeals.get(meal.id)?.owner:undefined;
+   const doorId=a.manhunter?.door?.targetId,door=doorId===undefined?undefined:structureById(world,doorId);
+   return [a.id,a.species,dependencyScale.read(corpse??a),blood,mask,a.domestic?.slaughter===true,quotas.has(a.id),
+    meal?[meal.kind,meal.id,target&&'x' in target?cell(target):null]:null,structure(door),a.carrierId,
+    a.corpsePile?[a.corpsePile.id,owner(a.corpsePile.owner),corpse?.facing]:null,
+    animalFires.get(a.id)??[]];
+  });
+  const group=match&&kept===match[1]?match:Object.freeze([species,kept]);
+  if(!groups&&group!==old)groups=priorGroups!.slice(0,i);
+  if(groups)groups[i]=group;
+ }
  const animalCargo=(world.wildlife?.animals??[]).flatMap(a=>{
   const t=a.haul;if(!a.domestic||a.state==='dead'||!t||t.phase==='pickup'||t.carryPileId===null)return [];
   const accept=(p:MaterialPile)=>p.id===t.carryPileId&&p.owner.type==='inventory'&&p.owner.pawnId===a.id&&p.quantity>0;
@@ -245,22 +267,9 @@ function captureDependencies297(world:World,held?:ActorPhaseDependencies297,reso
  const mechanical=(world.mechanoids??[]).map(a=>[a.id,a.mechKind,mechanoidVisualMask(a)]);
  const mechanicalBodies=pileRows.filter(p=>p.mechCorpse&&(p.owner.type==='ground'||p.owner.type==='pawn')).map(p=>[p.id,owner(p.owner),p.mechCorpse!.mechKind,p.mechCorpse!.heading,mechanoidVisualMask(p.mechCorpse!)]);
  const departed=(world.raids?.departed??[]).map(a=>[a.pawnId,cell(a.cell)]);
- const prior=held&&ownedDependencies297.has(held)?held.data as Record<string,unknown>:undefined;
- const keep=(old:unknown,fresh:unknown):unknown=>old!==undefined&&equalOwnedDependencyValue297(old,fresh)?old:frozenDataCopy297(fresh);
- const keepRows=(old:unknown,fresh:readonly unknown[]):unknown=>{
-  const rows=Array.isArray(old)?old as readonly unknown[]:undefined,out:unknown[]=new Array(fresh.length);let same=!!rows&&rows.length===fresh.length;
-  for(let i=0;i<fresh.length;i++){const row=keep(rows?.[i],fresh[i]);if(row!==rows?.[i])same=false;out[i]=row;}
-  return same?rows:Object.freeze(out);
- };
- const priorGroups=Array.isArray(prior?.animalGroups)?prior.animalGroups as readonly (readonly unknown[])[]:undefined;
- let sameGroups=!!priorGroups&&priorGroups.length===animalGroups.length;
- const groups=animalGroups.map(([species,rows],i)=>{
-  const old=priorGroups?.[i],match=Array.isArray(old)&&old.length===2&&old[0]===species?old:undefined,kept=keepRows(match?.[1],rows as unknown[]);
-  if(match&&kept===match[1])return match;sameGroups=false;return Object.freeze([species,kept]);
- });
- const data=Object.freeze({map:keep(prior?.map,[world.seed,world.width,world.height]),human:keepRows(prior?.human,human),animalGroups:sameGroups?priorGroups:Object.freeze(groups),
-  animalCargo:keepRows(prior?.animalCargo,animalCargo),mechanical:keepRows(prior?.mechanical,mechanical),mechanicalBodies:keepRows(prior?.mechanicalBodies,mechanicalBodies),departed:keepRows(prior?.departed,departed),
-  humanCarry:keepRows(prior?.humanCarry,groupHumanCarryPairs257(world).map(p=>[p.carrierId,p.patientId]))});
+ const data=Object.freeze({map:keep(prior?.map,[world.seed,world.width,world.height]),human,animalGroups:groups?Object.freeze(groups):priorGroups,
+  animalCargo:keepRows(prior?.animalCargo,animalCargo,row=>row),mechanical:keepRows(prior?.mechanical,mechanical,row=>row),mechanicalBodies:keepRows(prior?.mechanicalBodies,mechanicalBodies,row=>row),departed:keepRows(prior?.departed,departed,row=>row),
+  humanCarry:keepRows(prior?.humanCarry,groupHumanCarryPairs257(world),p=>[p.carrierId,p.patientId])});
  const result=Object.freeze({format:'actor-phase-dependencies-297-1' as const,data});ownedDependencies297.add(result);return result;
 }
 /* Plain loops, no callback per element (this runs over every dependency row
@@ -314,7 +323,7 @@ export function patchableDependencyChanges297(a:ActorPhaseDependencies297,b:Acto
  for(const key of keys)if(key!=='human'&&key!=='animalGroups'&&(!Object.hasOwn(y,key)||!equalOwnedDependencyValue297(x[key],y[key],true)))return undefined;
  const before=x.human,after=y.human;if(!Array.isArray(before)||!Array.isArray(after)||before.length!==after.length)return undefined;
  const humans:number[]=[];let cargo=false;
- for(let i=0;i<before.length;i++){
+ if(before!==after)for(let i=0;i<before.length;i++){
   const p=before[i] as unknown[],q=after[i] as unknown[];
   if(p===q)continue;if(!Array.isArray(p)||!Array.isArray(q)||p.length!==q.length||!Object.is(p[0],q[0]))return undefined;
   let changed=false;

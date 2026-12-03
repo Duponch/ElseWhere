@@ -89,20 +89,24 @@ function edits(key: SectionKey, before: object, next: object): SectionChange | u
 /** The other live packet fields may share values with one of these sections.
  * Falling back preserves the historic structured-clone graph in that case.
  * Most large data (map grid and geometry) is already absent from a delta. */
-function findSharedSections(packet: object, world: Data, selected: ReadonlySet<string>, retained: ReadonlyMap<object,SectionKey>, shared: Set<SectionKey>): boolean {
-  const visited = new Set<object>();
-  const visit = (value: unknown): boolean => {
-    if (!value || typeof value !== 'object' || visited.has(value)) return true;
-    if (visited.size >= MAX_NODES) return false;
-    const owner=retained.get(value);
+function findSharedSections(packet: object, world: Data, selected: ReadonlySet<string>, retained: Map<object,SectionKey|null>, shared: Set<SectionKey>): boolean {
+  let visited = 0;
+  const visit = (value: object): boolean => {
+    // The first external reference reports the selected owner. From then on
+    // this same entry records that the object already used one budget slot.
+    const owner = retained.get(value);
+    if (owner === null) return true;
+    if (visited++ >= MAX_NODES) return false;
     if(owner!==undefined)shared.add(owner);
-    visited.add(value);
+    retained.set(value, null);
     if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) return true;
     if (!dataObject(value)) return false;
     for (const key of Object.keys(value)) {
       if (value === world && selected.has(key)) continue;
       const field = Object.getOwnPropertyDescriptor(value, key);
-      if (!field || !own(field, 'value') || !visit(field.value)) return false;
+      if (!field || !own(field, 'value')) return false;
+      const child: unknown = field.value;
+      if (child !== null && typeof child === 'object' && !visit(child)) return false;
     }
     return true;
   };
@@ -172,7 +176,7 @@ export class ResidentSectionValues {
 }
 
 export function prepareSectionEdits(packet: object, world: Data, before: SectionValues, keys: readonly SectionKey[] = sectionKeys): SectionEdits | undefined {
-  const changes: SectionEdits = {}, selected = new Set<string>(), roots = new Map<object, SectionKey>(), shared=new Set<SectionKey>();
+  const changes: SectionEdits = {}, selected = new Set<string>(), roots = new Map<object, SectionKey|null>(), shared=new Set<SectionKey>();
   for (const key of keys) {
     const prior = before[key], next = world[key], nodes = new Set<object>();
     if (!prior || !dataObject(next) || !tree(next, nodes)) continue;
@@ -180,7 +184,7 @@ export function prepareSectionEdits(packet: object, world: Data, before: Section
     if (!change) continue;
     for (const node of nodes) {
       const owner=roots.get(node);
-      if(owner!==undefined){shared.add(owner);shared.add(key);}
+      if(owner!==undefined&&owner!==null){shared.add(owner);shared.add(key);}
       roots.set(node,key);
     }
     changes[key] = change;

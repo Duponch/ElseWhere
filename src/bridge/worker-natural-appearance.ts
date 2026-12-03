@@ -98,7 +98,9 @@ export class WorkerNaturalAppearance {
    const r=world.resources[ordinal]!,id=r.id;
    if(!Number.isSafeInteger(id)||id<=0||id>=world.nextId)throw Error('Invalid natural visual resource ID');
    if(physicalRemoved?.has(id))throw Error('Natural visual resource is both present and removed');
-   const previous=staged.get(id)??(!checkpoint?this.captures.get(id):undefined),
+   // A retained capture already records this visit, even if its replacement
+   // was staged below. Only a new identifier needs the staging lookup.
+   const previous=(!checkpoint?this.captures.get(id):undefined)??staged.get(id),
     before=naturalCapture(previous)?previous:undefined,cropBefore=previous&&!naturalCapture(previous)?previous:undefined;
    if(previous?.seen===visit)throw Error('Duplicate natural visual resource ID');
    if(previous)previous.seen=visit;

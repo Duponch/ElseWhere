@@ -5,7 +5,7 @@ import {isAnimalSpecies256} from '../sim/animal-core-v256';
 import {animalVisualParts256} from './animal-visual-parts-v256';
 import type { BodyPartId } from '../sim/body-definition';
 import type { CorpseState } from '../sim/corpses';
-import { captureCorpseAbsence } from '../sim/corpse-anatomy';
+import { medicalModel,modelHasPart,type BodyModel } from '../sim/body-model';
 
 export type CorpseStage='fresh'|'rotting'|'desiccated';
 /** At most 23 exact bits fit in a float32 cargo word. Anatomical absence is
@@ -24,7 +24,28 @@ function nativeOriginalVisualPart256(corpse:CorpseState,part:BodyPartId):BodyPar
  const row=match[3]==='leg'?leg:rows.find(row=>row.parent===leg.index&&row.defId===(match[3]==='paw'?'Paw':'Hoof'));
  return row?animalPartId256(body,row.index):part;
 }
-export function corpseVisualMask(corpse:CorpseState,absent=captureCorpseAbsence(corpse)):number {
- return (animalVisualParts256(corpse.species)??visualParts).reduce((mask,part,index)=>mask+(absent(nativeOriginalVisualPart256(corpse,part))?2**index:0),0);
+interface VisualAbsences {readonly base:number;readonly lost:ReadonlyMap<BodyPartId,number>}
+const legacyVisualMasks=new WeakMap<BodyModel,Map<CorpseState['species'],VisualAbsences>>();
+const grownVisualMasks=new WeakMap<BodyModel,Map<CorpseState['species'],VisualAbsences>>();
+function visualAbsences(corpse:CorpseState):VisualAbsences {
+ const model=medicalModel(corpse.health),cache=corpse.health.animalGrowth===undefined?legacyVisualMasks:grownVisualMasks;
+ let species=cache.get(model);if(!species){species=new Map();cache.set(model,species);}
+ const held=species.get(corpse.species);if(held)return held;
+ const lost=new Map<BodyPartId,number>();let base=0;
+ (animalVisualParts256(corpse.species)??visualParts).forEach((part,index)=>{
+  const clinical=nativeOriginalVisualPart256(corpse,part),bit=2**index;
+  if(!modelHasPart(model,clinical)){base|=bit;return;}
+  for(let root:BodyPartId|null=clinical;root!==null;root=model.byId[root].parent)lost.set(root,(lost.get(root)??0)|bit);
+ });
+ const value={base,lost};species.set(corpse.species,value);return value;
+}
+export function corpseVisualMask(corpse:CorpseState,absent?:(part:BodyPartId)=>boolean):number {
+ if(absent)return (animalVisualParts256(corpse.species)??visualParts).reduce((mask,part,index)=>mask+(absent(nativeOriginalVisualPart256(corpse,part))?2**index:0),0);
+ // Only the immutable anatomy is prepared. Missing and consumed parts are
+ // read from the actual record, including edits within the same macro-tic.
+ const {base,lost}=visualAbsences(corpse);let mask=base;
+ for(const part of corpse.health.missing)mask|=lost.get(part.part)??0;
+ for(const part of corpse.consumedParts??[])mask|=lost.get(part.part)??0;
+ return mask;
 }
 export const corpseVisualPartBit=(part:BodyPartId,species?:string):number=>{const index=(species?animalVisualParts256(species)??visualParts:visualParts).indexOf(part);return index<0?0:2**index;};

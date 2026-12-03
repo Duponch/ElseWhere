@@ -4,11 +4,12 @@ import { readHistoricalSave } from './scenarios/old-schema';
 import { createAnimalMedicalRecord256 } from '../src/sim/animal-clinical-age-v256';
 import { ANIMAL_SPECIES_IDS,type AnimalSpeciesId } from '../src/sim/animal-species';
 import { adultAgeTicks,bodySizeAtAge } from '../src/sim/animal-life';
-import { animalBodyModel } from '../src/sim/body-model';
+import { animalBodyModel,medicalModel } from '../src/sim/body-model';
 import { corpseFresh,corpseYield,type CorpseState } from '../src/sim/corpses';
-import { corpsePartAbsent,corpseCoverage,corpsePartNutrition,selectCorpsePart,projectCorpseConsumption,validCorpseConsumption } from '../src/sim/corpse-anatomy';
+import { captureCorpseAbsence,corpsePartAbsent,corpseCoverage,corpsePartNutrition,selectCorpsePart,projectCorpseConsumption,validCorpseConsumption } from '../src/sim/corpse-anatomy';
 import { validateCorpses,validCorpseShape } from '../src/sim/corpse-save';
 import { SCHEMA_VERSION,type MaterialPile,type World } from '../src/sim/types';
+import { corpseVisualMask } from '../src/render/corpse-presentation';
 
 // The schema-178 engine (c4d69e5a) materialized the hare's body from a
 // declared fatal blood loss in animalCombatCamp and validated the save.
@@ -23,6 +24,24 @@ function fixture(){
 }
 const curve=(raw:number)=>raw<=5?raw*14/5:raw<=40?14+(raw-5)*26/35:raw;
 const shape=(pile:MaterialPile,version:number)=>validCorpseShape(pile as unknown as Record<string,unknown>,version);
+
+test('prepared silhouettes still see missing and consumed parts edited on the same record',()=>{
+  const {body}=fixture();
+  for(const species of ANIMAL_SPECIES_IDS){
+    const ageTicks=adultAgeTicks(species),health=createAnimalMedicalRecord256({tick:body.health.tick,schemaVersion:SCHEMA_VERSION},{species,ageTicks});
+    const corpse:CorpseState={...body,species,ageTicks,health};
+    const original=()=>corpseVisualMask(corpse,captureCorpseAbsence(corpse));
+    expect(corpseVisualMask(corpse)).toBe(original());
+    for(const part of medicalModel(health).parts){
+      health.missing=[{part:part.id,bornAt:health.tick}];
+      expect(corpseVisualMask(corpse)).toBe(original());
+      health.missing=[];
+      corpse.consumedParts=[{part:part.id,atTick:health.tick}];
+      expect(corpseVisualMask(corpse)).toBe(original());
+      delete corpse.consumedParts;
+    }
+  }
+});
 
 test('natural subtree nutrition counts descendants once, preserves historical yields and uses frozen biological size',()=>{
   const {pile,body}=fixture(),history=structuredClone(body);
