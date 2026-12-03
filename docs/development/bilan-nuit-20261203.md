@@ -1,0 +1,104 @@
+# Bilan du 3 décembre 2026 (nuit et matinée)
+
+Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en autonomie. Il est mis à jour au fil des lots.
+
+## En bref
+
+- **Jeu :** les imports 39, 40 et 41 sont terminés et intégrés à main, qui passe au schéma 460. L'import 42 est en cours.
+- **Performances :** perf17, perf18 et perf19 sont intégrés. perf20 est en cours.
+- **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
+- **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
+
+## Jeu
+
+### Import 39 (schéma 451)
+
+- **Deux quêtes de secours.**
+  - Réfugié à terre : il attend sur un site avec ses biens. On va le secourir sur place, et il rejoint la colonie.
+  - Prisonnier prêt à se joindre : l'ordre d'aide doit arriver jusqu'à lui.
+  - Elles s'affichent dans l'onglet Quêtes, avec l'échéance et un lien vers la case du monde.
+- **La télévision au lit :** un colon alité peut regarder la télévision. C'est une vraie tâche, avec sa place réservée.
+- **Les candidats au départ** se rapprochent du jeu de base : tirage de la tête, couleur de peau et de cheveux, addictions de départ, coiffures et barbes.
+- **L'import des parties RimWorld** reprend aussi :
+  - les factures en cours de collecte ;
+  - la peinture et le décapage commencés ;
+  - un pas déjà engagé devant une porte.
+- **Les tests :** Codex a parcouru les 2 191 fichiers de tests et corrigé 549 échecs par leur cause commune. La plupart étaient des tests périmés, mais plusieurs étaient de vrais défauts du jeu :
+  - les éclipses étaient comptées sur le mauvais calendrier, ce qui rendait certaines parties impossibles à recharger ;
+  - le carnet de campagne était perdu quand on abandonnait la dernière carte ;
+  - des tâches restaient bloquées pendant la reformation d'une caravane depuis un camp ;
+  - l'arbre des filtres de stockage oubliait 21 objets ;
+  - les caissons de cryptosommeil n'explosaient pas au bon moment ;
+  - un colon qui s'effondrait de fatigue gardait sa tâche de promenade.
+
+### Import 40 (schéma 452)
+
+Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que contiennent les trois parties témoins. Il a classé les manques selon leur fréquence pendant la première année d'une colonie ordinaire : voir [le relevé](codex-import40-20261203.md).
+
+- **Deux grosses menaces du conteur :**
+  - les meutes d'animaux enragés porteurs de scarie ;
+  - la rage collective d'un troupeau déjà présent sur la carte. L'import a retrouvé dans Yes la date d'une rage collective programmée.
+- **Les drogues :** chaque prise satisfait le besoin chimique selon le type de drogue.
+- **La lecture :** tous les livres développent l'intellect, et les manuels s'arrêtent au plafond de leur qualité.
+- **L'import :** les champs de cacao importés restent du cacao au lieu de devenir des pommes de terre.
+- **Corrigé :** un vrai défaut du chargement des arbres, qui préparait deux fois le même modèle.
+
+### Import 41 (schéma 460)
+
+- **Vaches et moutons :** ce sont maintenant les vraies espèces du jeu de base, avec leur lait, leur laine, leurs pictogrammes et leurs modèles dans les deux styles graphiques. Avant, l'import les changeait en yaks et en alpagas. Les yaks et alpagas des anciennes parties restent intacts.
+- **Hémérocalles :** elles se cultivent aussi en pleine terre.
+- **Viande d'insecte :** la manger donne les deux souvenirs du jeu de base, crue ou dans un repas.
+- **Opérations, sur les humains pour l'instant :**
+  - retrait de n'importe quelle partie du corps ;
+  - anesthésie ;
+  - euthanasie ;
+  - exérèse du carcinome, qui consomme quatre vraies doses de médicament.
+- **Maladie :** la dégénérescence des organes peut survenir.
+- **Import d'une partie RimWorld :** il reprend les tâches ordinaires en cours (minage, construction, réparation, transport, soins, chasse, détente, billard, poker) et les opérations déjà demandées ou commencées. Sur les témoins, toutes les tâches et réservations sont reprises : 12 sur 12 pour Yes, 3 sur 3 pour Test, 29 sur 29 pour GeneratedSave.
+- **Trois vrais défauts corrigés :**
+  - les recettes refusaient la viande d'insecte ;
+  - la sauvegarde refusait les doses en cours de transport pour une exérèse ;
+  - une ancienne migration ajoutait la laine de mouton aux anciennes politiques de vêtements.
+
+**À chaque lot :** Yes, Test et GeneratedSave jouent 600 ticks et se rechargent à l'identique. Les fichiers RimWorld d'origine restent intacts. Le coût de simulation mesuré reste dans le bruit de mesure, mais aucun lot n'a pu prouver qu'il était strictement neutre.
+
+## Performances
+
+| Mesure sur Yes | 2 décembre (début) | 3 décembre |
+|---|---:|---:|
+| ×1, images par seconde | 181 | environ 235 à 280 |
+| ×1, 95 % des images sous | 10,9 ms | 5,5 à 7 ms |
+| ×6, simulation (macro-ticks/s, cible 36) | 34,9 | 33 à 35,5 |
+
+- **×1 :** nettement plus fluide qu'au début, mais la cible de 5 ms n'est pas tout à fait atteinte.
+- **×6 sur Yes :** Yes est presque à la cible.
+- **×6 sur Les Forges :** elles restent vers 28 à 31 macro-ticks par seconde. Le frein est le calcul du Worker : environ 30 ms par macro-tick pour un budget de 27,8 ms. Ce temps se répartit entre la simulation (21,5 ms), la préparation des envois vers l'affichage (5,9 ms) et le reste. L'affichage n'est pas en cause.
+- **Rythme des grosses copies vers l'affichage :**
+  - perf16 avait remplacé une partie de ces copies par des envois plus petits, les « phases ». Une phase coûte presque autant qu'une copie complète.
+  - perf18 a rendu les phases moins chères sur Les Forges, de 2 à 11 ms par seconde d'affichage, et proposait pourtant de revenir à l'ancien rythme.
+  - perf19 a tranché par la mesure : revenir à l'ancien rythme faisait perdre jusqu'à 1,8 macro-tick par seconde sur Les Forges. **Les phases restent donc en place.** Un réglage du Worker permet de rétablir l'ancien rythme pour de futurs essais.
+- **Simulation :** perf19 a allégé deux calculs sans changer les règles :
+  - les livraisons aux chantiers sur Les Forges, de 45 ms à 2 ms pour 240 macro-ticks ;
+  - les vérifications de stockage sur Yes, de 2 469 à 477.
+- **perf20** s'attaque maintenant au temps du Worker à ×6. Il cherche aussi pourquoi Yes publie 34 macro-ticks par seconde alors que son Worker en permettrait 37.
+
+Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
+
+## Tests
+
+Après chaque intégration, j'ai lancé le typage et les tests concernés, environ 800 fichiers en tout. Aucune régression nouvelle. Quelques échecs déjà présents avant ces lots demeurent :
+
+- `cooler.test.ts` échoue sur toutes les versions depuis avant l'import 39. L'import 42 en cherche la cause.
+- Deux tests longs, `cryptosleep-mapremoved-v447` et l'expédition de `heatwave`, dépassent leur délai de 30 s quand la machine est chargée, et déjà avant ces lots.
+- `native-phase-capture297` fige le texte d'un fichier que les lots de performances ont modifié.
+- Deux tests des modèles d'animaux n'avaient pas encore prévu les vaches et les moutons. L'import 42 les vérifie en premier.
+
+## Ce qui reste ouvert
+
+- **Import 42 en cours :**
+  - l'infestation et les deux épaves de vaisseau, encore sans effet ;
+  - les événements divers manquants : l'inconnu qui rejoint la colonie, la météorite, la migration animale et l'homme sauvage ;
+  - les opérations vétérinaires.
+- **Génération des candidats de départ :** les noms, les relations, les blessures de départ et l'équipement ne suivent pas encore le jeu de base.
+- **Les Forges à ×6 :** sous la cible de 36 macro-ticks par seconde.
+- **Suggestion à valider par toi :** ajouter `optimizeDeps.entries ['*.html']` dans `vite.config.ts`. Je n'y ai pas touché.
