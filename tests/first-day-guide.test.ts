@@ -11,9 +11,24 @@ import { bedSlotCell,bedSlotClaimed,bedSlotsCount,captureBedSlotClaimReader,civi
 import { actualBedOwners256,captureActorBeds256 } from '../src/sim/actor-bed-local-256';
 import { isDoubleBedKind } from '../src/sim/bed-kinds';
 import { registeredCampaign } from '../src/sim/world-map-context';
+import {readPreparedCropFrame} from '../src/bridge/prepared-natural-frame';
+import {vegetationHarness} from './resident-vegetation-fixtures-v430';
 
 const camp=()=>{const w=deconstructionCamp(3);w.stockpiles=[];w.growingZones=[];return w;};
 const row=(w:World,id:FirstDayGuideId)=>readFirstDayGuide(w).find(s=>s.id===id)!;
+
+test('confirmed crop observations give the same cultivation advice across revisions as the literal growth reader',()=>{
+ const h=vegetationHarness(),crop=h.world.resources[0]!;
+ crop.kind='rice';
+ h.world.growingZones=[{id:h.world.nextId++,plant:'rice',cells:[crop.z*h.world.width+crop.x],allowSow:true,allowCut:true}];
+ for(const [growth,status] of [[.25,'started'],[.99,'ready']] as const){
+  crop.growth=growth;
+  const world=h.send();
+  expect(readPreparedCropFrame(world)?.lookup(crop.id)?.growth).toBe(growth);
+  expect(row(world,'cultivation')).toEqual(row(structuredClone(world),'cultivation'));
+  expect(row(world,'cultivation').status).toBe(status);
+ }
+});
 const plan=(w:World,kind:Job['kind']):Job=>{
   const j:Job={id:w.nextId++,kind,x:8,z:8,orientation:0,footprint:'standard',status:'pending',reservedBy:null,progress:0,escrow:{wood:0,food:0},construction:'blueprint'};
   w.jobs.push(j);return j;

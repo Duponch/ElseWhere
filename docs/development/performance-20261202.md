@@ -30,6 +30,26 @@ La compilation initiale inclut désormais le feu au sol, même lorsqu’il est a
 
 Ces mesures incluent les autres changements du candidat. La série précédente, avec la seule lecture résidente de Conseils et la préparation du vêtement, ramenait déjà le premier feu à 41,7–43,7 ms sur Yes et à 52,1–52,6 ms aux Forges. La préparation du feu réduit le nombre d’appels synchrones au geste, tandis que le gain CPU propre aux effets reste confondu avec la dispersion entre séries. Données `gestes-complets-*`.
 
+### Première pluie et autres gestes
+
+Le profil de la première pluie attribue 41,6 ms sur Yes et 55,0 ms aux Forges au calcul annuel de la lumière des cultures par la fiche Conseils. Le calcul se produit lorsque le jeu attire pour la première fois l’attention sur une notion. Il peut aussi tomber lors d’un autre premier geste. Le calcul des places de couchage compte encore 21,6 ms dans cette lecture aux Forges. Conseils lit désormais l’observation résidente exacte de croissance, même valeur Float64 que le calcul de la plante au tic confirmé. Il conserve les autres conditions de récolte et utilise le lecteur historique si l’observation manque.
+
+Pour chaque geste, les deux plages agrègent les deux bras d’une même série. Les paires individuelles restent dans les traces.
+
+| Geste | Yes, tâche puis RAF témoin → candidat, ms | Les Forges, tâche puis RAF témoin → candidat, ms |
+| --- | --- | --- |
+| Vue d’ensemble | 9,6–11,3 → 10,4–13,7 et 20,8–20,9 → 12,4–20,9 | 10,9–16,3 → 9,4–10,6 et 20,8–29,1 → 16,7–20,9 |
+| Projection | 9,8–10,8 → 8,5–13,7 et 8,4 → 8,4–12,4 | 14,6–15,6 → 10,0–11,0 et 16,7–16,8 → 12,5 |
+| Feu | 75,4–77,7 → 36,9–39,1 et 87,4–91,6 → 41,6–45,8 | 67,3–101,0 → 42,9–54,3 et 70,7–125,1 → 45,9–58,4 |
+| Pluie | 26,6–27,3 → 24,4–35,8 et 29,1–33,3 → 37,5–49,9 | 38,5–87,8 → 29,2–40,2 et 41,6–108,3 → 58,2–58,3 |
+| Particules d’action | 32,3–32,6 → 27,7–31,0 et 37,4–37,6 → 33,2–37,4 | 27,6–29,9 → 27,9–34,5 et 29,1–33,3 → 29,2–37,4 |
+| Chapeau | 21,0–22,1 → 22,4–24,8 et 25,0 → 29,2–29,3 | 202,2–212,1 → 61,0–61,8 et 204,2–212,6 → 62,5–62,7 |
+| Espèce absente | 26,6–86,7 → 22,1–27,2 et 33,4–95,7 → 24,9–29,2 | 176,9–184,9 → 25,8–28,0 et 25,0 → 25,1–29,2 |
+
+Sur Yes, les deux RAF de pluie augmentent dans cette série. Les plus longues tâches de pluie baissent dans les deux paires des Forges. Certains appels de pipeline de moins de 0,1 ms apparaissent au relevé de pluie plutôt que de feu sur Yes. Les maxima de tâche du témoin au début du geste de faune aux Forges ont été relevés après une capture intermédiaire. Les RAF de faune restent comparables. Le gain qualifié pour le vêtement concerne le modèle de chapeaux mesuré aux Forges. Les deux paires complètes gardent les mêmes pixels à l’ouverture et autour du colon après le chapeau, le même texte de Conseils et le même monde après les gestes. Le chargement complet passe de 41,42–44,19 à 39,97–42,41 s sur Yes et de 33,60–33,85 à 34,69–34,80 s aux Forges.
+
+La lecture isolée de Conseils juste après chargement, avant les gestes ou la reprise du jeu, passe de 54,1 à 14,3 ms sur Yes et de 68,9 à 22,8 ms aux Forges dans la première paire. Le contenu intégral de la fiche concorde. Le gain porte sur ce calcul déclenché à froid. Il reste du travail au fil principal lors de la publication de la météo.
+
 ## Schéma 466 · `codex-perf24` · Chargement et premiers gestes
 
 Le témoin est `af6f4d4f`. Les deux bras chargent une seule carte dans Chrome WebGPU en mode normal, son et musique coupés. Chaque bras repart du fichier choisi dans le menu. Yes emprunte le véritable parcours d’import RimWorld et Les Forges celui d’une sauvegarde normale.

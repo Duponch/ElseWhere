@@ -10,6 +10,7 @@ import { ticksUntilRot } from '../sim/food-preservation';
 import { foodStationUsable,isStove } from '../sim/food-workstations';
 import { PRODUCTION_RECIPES,stationAccepts } from '../sim/production-recipes';
 import { createPlantGrowthReader,harvestable } from '../sim/plants';
+import {readPreparedCropFrame} from '../bridge/prepared-natural-frame';
 import { storageCells,storageCellAccepts } from '../sim/shelf-storage';
 import { structureMaxHp } from '../sim/thing-damage-rules';
 import { workPriority } from '../sim/work-types';
@@ -101,7 +102,9 @@ export function readFirstDayGuide(world:World,food:FoodReadability=captureFoodRe
   const zones=world.growingZones.filter(z=>foodCrop(z.plant)&&z.cells.length>0);
   const zoneCells=new Set(zones.flatMap(z=>z.cells));
   const crops=world.resources.filter(r=>foodCrop(r.kind)&&zoneCells.has(r.z*world.width+r.x));
-  const growth=createPlantGrowthReader(world),harvest=crops.filter(r=>harvestable(world,r,()=>growth(r))).length;
+  const cropFrame=readPreparedCropFrame(world);
+  let growth:ReturnType<typeof createPlantGrowthReader>|undefined;
+  const harvest=crops.filter(r=>harvestable(world,r,()=>cropFrame?.lookup(r.id)?.growth??(growth??=createPlantGrowthReader(world))(r))).length;
   const stations=world.structures.filter(s=>(isStove(s.kind)||s.kind==='campfire')&&aliveBuilding(s)&&!retiring.has(s.id));
   const configured=stations.filter(s=>(s.bills??[]).some(b=>(b.recipe==='simple-meal'||b.recipe==='cook-simple-meal-bulk')
     &&stationAccepts(s,b.recipe)&&!b.suspended&&(b.mode==='forever'||b.target>0)
