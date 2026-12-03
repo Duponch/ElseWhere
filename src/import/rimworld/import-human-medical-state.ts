@@ -1,4 +1,5 @@
 import {addScariaInfection425} from '../../sim/scaria-infections-425.ts';
+import {isOrganDecayPart457,validOrganDecay457} from '../../sim/organ-decay-457.ts';
 /** Already implemented systemic clinical owners, imported from actual
  * RimWorld hediff and immunity records. Required EW-only clocks/parameters
  * have explicit adaptations; no disease is rolled or created speculatively. */
@@ -43,7 +44,7 @@ const parasites:Readonly<Record<string,ParasiteKind306>>={GutWorms:'gut-worms',M
 const ageConditions=ANIMAL_AGE_CONDITION_DEFINITIONS_256;
 const coreDrugDefs=new Set(['GoJuiceHigh','YayoHigh','FlakeHigh','GoJuiceTolerance','PsychiteTolerance','GoJuiceAddiction','PsychiteAddiction','DrugOverdose','SmokeleafHigh','SmokeleafTolerance','SmokeleafAddiction','PsychiteTeaHigh','LuciferiumHigh','LuciferiumAddiction','WakeUpHigh','WakeUpTolerance','WakeUpAddiction']);
 const alcoholDefs=new Set(['AlcoholHigh','AlcoholTolerance','AlcoholAddiction','Hangover','AlcoholHangover','Cirrhosis','AlcoholBrainDamage']);
-const systemic=new Set(['BloodLoss','Heatstroke','Hypothermia','Malnutrition','CryptosleepSickness','Flu','WoundInfection','ToxicBuildup','Anesthetic','FoodPoisoning','PenoxycylineHigh','AmbrosiaHigh','AmbrosiaTolerance','AmbrosiaAddiction',...alcoholDefs,...Object.keys(immune),...Object.keys(mechanites),...Object.keys(parasites),...Object.keys(ageConditions)]);
+const systemic=new Set(['OrganDecay','Decayed','BloodLoss','Heatstroke','Hypothermia','Malnutrition','CryptosleepSickness','Flu','WoundInfection','ToxicBuildup','Anesthetic','FoodPoisoning','PenoxycylineHigh','AmbrosiaHigh','AmbrosiaTolerance','AmbrosiaAddiction',...alcoholDefs,...Object.keys(immune),...Object.keys(mechanites),...Object.keys(parasites),...Object.keys(ageConditions)]);
 export const isStoredHumanMedicalDef=(def:string)=>systemic.has(def)||coreDrugDefs.has(def)||def==='ChemicalDamageModerate'||def==='ChemicalDamageSevere';
 const scaled=(raw:number,unit:number)=>Math.max(0,Math.min(unit,Math.round(raw*unit)));
 const f=Math.fround;
@@ -130,7 +131,15 @@ export function importStoredHumanMedicalState(ctx:ImportContext,p:Pawn,node:XmlN
   const tend=(duration:number,overlap:number,min=duration)=>{const quality=num(row,'tendQuality'),remaining=num(row,'tendTicksLeft')??0;if(quality===undefined||remaining<=0)return undefined;
    const source=observed+remaining,expiresAtCore=Math.min(now+duration+overlap-1,Math.max(bornAt*10+min,Math.round(source)));
    if(source!==expiresAtCore||quality>1.3||quality<0)exact=false;return {quality:scaled(quality/1.3,1300),expiresAtCore};};
-  if(def==='CryptosleepSickness'){
+  if(def==='OrganDecay'){
+   const part=partOf(row),perDay=num(row,'severityPerDay');
+   if(w.schemaVersion>=457&&isOrganDecayPart457(part)&&severity!==undefined&&perDay!==undefined&&!h.organDecay457?.some(c=>c.part===part)){
+    (h.organDecay457??=[]).push({part,severity:f(severity),perDay:f(perDay),bornAt});represented=validOrganDecay457(h,w.schemaVersion);
+    exact=false;why='Organe naturel exact, sévérité Single et vitesse journalière sauvegardée conservés ; phase clinique liée à l’identité native, flux aléatoire local indépendant. Perte finale native de l’organe ; historique Decayed du cadavre non représenté.';
+   }else why='Organe naturel, sévérité ou composant severityPerDay source absent ou non représentable ; aucun organe ni vitesse ne sont inventés.';
+  }else if(def==='Decayed'){
+   why='Modèle ElseWhere : l’organe manquant et la physiologie restent représentables, mais la blessure Decayed propre au cadavre et son historique ne disposent pas de propriétaire natif équivalent.';
+  }else if(def==='CryptosleepSickness'){
    const remainingCore=num(row,'ticksToDisappear'),initialCore=num(row,'disappearsAfterTicks'),noiseSeed=num(row,'seed');
    const receipt={remainingCore,initialCore,noiseSeed};
    if(validCryptosleepSicknessState256(receipt)){h.cryptosleepSickness=receipt;represented=true;}

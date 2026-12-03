@@ -1,4 +1,5 @@
 import {artificialPartCovering} from './artificial-parts.ts';
+import {clearOrganDecayWithin457} from './organ-decay-457.ts';
 import type {BodyPart,BodyPartId} from './body-definition.ts';
 import {medicalModel} from './body-model.ts';
 import {reconcilePawnHealth} from './health.ts';
@@ -74,6 +75,7 @@ export function worstSerumCondition411(health:MedicalRecord):Cure411|undefined {
   if(amount)offer(amount>=800_000_000?0:6,999,()=>{delete health[key];});
  }
  if(health.toxicBuildup?.severity)offer(health.toxicBuildup.severity>=800_000_000?0:6,999,()=>{delete health.toxicBuildup;});
+ for(const entry of health.organDecay457??[])offer(entry.part==='heart'&&entry.severity>=.6?0:6,coverage(entry.part),()=>clearOrganDecayWithin457(health,entry.part));
  for(const entry of health.animalAgeConditions?.cases??[]){
   const lethal=entry.kind==='HeartAttack',dangerous=lethal||entry.kind==='Carcinoma';
   offer(lethal?0:dangerous?6:7,coverage(entry.part??undefined),()=>{

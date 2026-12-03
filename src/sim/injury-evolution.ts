@@ -1,3 +1,4 @@
+import {advanceOrganDecayCore457} from './organ-decay-457.ts';
 import {advanceResurrectionEffects417} from './resurrection-effects-417.ts';
 import {advanceCoreDrugs395,hasActiveCoreDrugs395} from './drug-clinical-395.ts';
 import {advanceCoveredInFirefoam290} from './firefoam-actor-state-290.ts';
@@ -67,7 +68,7 @@ export function advanceMedical(record:MedicalRecord,ticks:number,context:Medical
   if((record.infections?.cases.length||pending)&&!Number.isSafeInteger((record.tick+ticks)*10))throw new Error('Infection clock exhausted');
   if(record.immuneDiseases&&!Number.isSafeInteger((record.tick+ticks)*10))throw new Error('Immune disease clock exhausted');
   if(record.mechanites307&&!Number.isSafeInteger((record.tick+ticks)*10))throw new Error('Mechanite clock exhausted');
-  if(!fallout&&record.resurrection417?.psychosisAt===undefined&&!animalConditions&&!activeDrugs&&!alcoholClinicalActive265(record.alcohol)&&!record.injuries.length&&!record.missing.length&&!record.bloodLoss&&!record.infections?.cases.length&&!record.infections?.immunity&&!record.foodPoisoning&&!record.toxicBuildup&&!record.cryptosleepSickness&&!record.flu&&!record.immuneDiseases&&!record.mechanites307&&!record.anesthetic&&!(context.malnutritionRate&&(context.starving||record.malnutrition))){advanceCoveredInFirefoam290(record,ticks*10);record.tick+=ticks;if(record.civilTick271!==undefined)record.civilTick271=endCivil;return;}
+  if(!fallout&&record.resurrection417?.psychosisAt===undefined&&!animalConditions&&!activeDrugs&&!alcoholClinicalActive265(record.alcohol)&&!record.injuries.length&&!record.missing.length&&!record.bloodLoss&&!record.infections?.cases.length&&!record.infections?.immunity&&!record.foodPoisoning&&!record.toxicBuildup&&!record.cryptosleepSickness&&!record.organDecay457&&!record.flu&&!record.immuneDiseases&&!record.mechanites307&&!record.anesthetic&&!(context.malnutritionRate&&(context.starving||record.malnutrition))){advanceCoveredInFirefoam290(record,ticks*10);record.tick+=ticks;if(record.civilTick271!==undefined)record.civilTick271=endCivil;return;}
   const end=record.tick+ticks;
   while(record.tick<end) {
     record.tick++;
@@ -109,6 +110,12 @@ export function advanceMedical(record:MedicalRecord,ticks:number,context:Medical
       if(record.death)return;
     }
     advanceInfections(record,context,random);
+    if(record.death)return;
+    if(record.organDecay457){
+      const actorId=context.alcoholOwner?.id??context.toxicOwner?.id;
+      if((context.schemaVersion??0)<457||actorId===undefined)throw Error('Organ decay lacks its actual human owner');
+      for(let core=(record.tick-1)*10+1;core<=record.tick*10&&!record.death;core++)advanceOrganDecayCore457(record,actorId,core,medicalCivilCore271(record,core));
+    }
     if(record.death)return;
     advanceImmuneDiseases(record,context);
     advanceMechanites307(record);

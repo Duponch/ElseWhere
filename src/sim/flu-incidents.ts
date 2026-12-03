@@ -1,4 +1,6 @@
 import {hasBionicPart383} from './artificial-parts-rules.ts';
+import {acquireOrganDecay457,eligibleOrganDecayParts457} from './organ-decay-457.ts';
+import {HUMAN_YEAR_TICKS} from './human-age.ts';
 import { isPenoxycyline337,penoxycylineImmuneTo337 } from './penoxycyline-337.ts';
 import {journalLetter352,actors352} from './letter-producers-352.ts';
 import {storytellerIncidents347,isPhoebe382,diseaseIntervalFactor382} from './game-profile.ts';
@@ -274,6 +276,20 @@ export function resolveMechaniteIncident307(world:World,kind:MechaniteKind307,
 /** O(1) on 99/100 ticks and O(n) only when a disease opportunity is drawn.
  * Remaining unimplemented disease selections keep their original silent share.
  * The historical exponential category chance is a documented local adaptation. */
+export function resolveOrganDecayIncident457(world:World,state=world.fluIncidents?.immuneDiseases):number {
+  if(Number(world.schemaVersion)<457||!state)return 0;
+  const candidates=fluCandidates(world).filter(p=>(!p.age||p.age.biologicalTicks>=3*HUMAN_YEAR_TICKS)&&eligibleOrganDecayParts457(p.health??createMedicalRecord(world.tick)).length);
+  if(!candidates.length)return 0;
+  const pawn=candidates[Math.floor(random(state)*candidates.length)]!;
+  if(pawn.health&&pawn.health.tick<world.tick)updatePawnHealth(world,pawn);
+  if(pawn.state==='dead')return 0;
+  const record=pawn.health??=createMedicalRecord(world.tick);
+  if(!acquireOrganDecay457(record,()=>random(state)))return 0;
+  reconcilePawnHealth(world,pawn);state.episodes++;state.cases++;
+  emit(world,`${pawn.name} souffre de dégénérescence d’un organe. Cette maladie ne se soigne pas : prévoyez un organe de remplacement.`);
+  journalLetter352(world,'negative',`Dégénérescence d’un organe : ${pawn.name}`,actors352([pawn.id]));return 1;
+}
+
 export function advanceFluIncidents(world:World):void {
   adoptImmuneDiseaseIncidents(world);
   const state=world.fluIncidents;if(!state||world.tick<state.nextCheck)return;
@@ -300,6 +316,7 @@ export function advanceFluIncidents(world:World):void {
     else if(state.immuneDiseases&&Number(world.schemaVersion)>=309&&selected==='Disease_SleepingSickness'){state.immuneDiseases.draws++;resolveImmuneDiseaseIncident(world,'sleeping-sickness',state.immuneDiseases);}
     else if(state.immuneDiseases&&isParasites306(Number(world.schemaVersion))&&(selected==='Disease_GutWorms'||selected==='Disease_MuscleParasites')){state.immuneDiseases.draws++;resolveParasiteIncident306(world,selected==='Disease_GutWorms'?'gut-worms':'muscle-parasites',state.immuneDiseases);}
     else if(state.immuneDiseases&&isMechanites307(Number(world.schemaVersion))&&(selected==='Disease_FibrousMechanites'||selected==='Disease_SensoryMechanites')){state.immuneDiseases.draws++;resolveMechaniteIncident307(world,selected==='Disease_FibrousMechanites'?'fibrous-mechanites':'sensory-mechanites',state.immuneDiseases);}
+    else if(state.immuneDiseases&&Number(world.schemaVersion)>=457&&selected==='Disease_OrganDecay'){state.immuneDiseases.draws++;resolveOrganDecayIncident457(world,state.immuneDiseases);}
     // Other selected diseases consume their opportunity, as in the existing
     // bounded implementation. This does not claim a complete storyteller.
     return;
@@ -310,6 +327,7 @@ export function advanceFluIncidents(world:World):void {
   const ticket=random(state)*biome.humanWeight,plagueCeiling=FLU_WEIGHT+((world.site?.biome==='tundra')?80:100);
   if(ticket>=FLU_WEIGHT){
     const extension=state.immuneDiseases;
+    if(Number(world.schemaVersion)>=457&&extension&&ticket>=biome.humanWeight-10){extension.draws++;resolveOrganDecayIncident457(world,extension);return;}
     if(world.schemaVersion>=207&&extension&&(ticket<plagueCeiling||ticket<300&&(world.site?.biome??'temperate-forest')==='temperate-forest')){
       extension.draws++;
       resolveImmuneDiseaseIncident(world,ticket<plagueCeiling?'plague':'malaria',extension);

@@ -123,6 +123,7 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<457)delete o.organDecay457;
   if(version<456){
     delete o.insectIngredient456;
     if(o.filters&&typeof o.filters==='object'&&'recipe' in o)delete (o.filters as Record<string,unknown>)['megaspider-meat'];

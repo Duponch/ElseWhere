@@ -17,6 +17,7 @@ export interface Injury {
 }
 export interface MissingPart {part:BodyPartId;bornAt:number;tended?:true;nonFresh?:true}
 export interface MedicalRecord {
+  organDecay457?:import('./organ-decay-457.ts').OrganDecay457[];
   resurrection417?:import('./resurrection-effects-417.ts').ResurrectionEffects417;
   psychicShockUntil416?:number;
   /** Schema 362: the person is a Wimp (PainShockThreshold 0.3 instead of 0.8), set at birth (trait-links-362). */
