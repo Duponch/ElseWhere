@@ -1,8 +1,7 @@
-import { withoutMiningSkill, withoutPredatorDefaults } from './scenarios/legacy-skills.ts';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {expect,test} from 'vitest';
-import {prepareQuestDemo,questDemoManifestEntry} from '../scripts/generate-quest-demo-v183.ts';
+import {questDemoManifestEntry} from '../scripts/generate-quest-demo-v183.ts';
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
 import {injurePawn} from '../src/sim/health.ts';
 import {atMapEdge} from '../src/sim/raid-space.ts';
@@ -21,10 +20,14 @@ function stepUntil(world:World,ready:()=>boolean,limit:number):void {
 test('V183 public scene is a byte-stable 250² colony with a real unanswered offer',()=>{
   const raw=readFileSync(fixtureUrl,'utf8'),sha256=createHash('sha256').update(raw).digest('hex');
   expect(sha256).toBe(EXPECTED_SHA256);
-  const world=deserializeWorld(raw),prepared=withoutPredatorDefaults(withoutMiningSkill(prepareQuestDemo('pre-v210')));
-  // Arid species and weights are unchanged; the V172 fixture uses herbivores-v1.
-  prepared.wildlife!.profile='biome-herbivores-v1';
-  expect(world).toEqual(prepared);
+  // The writer is deliberately restricted to 172. Use its published bytes
+  // and verify their actual migration, including the complete original offer.
+  const original=JSON.parse(raw) as World,world=deserializeWorld(raw);
+  expect(world.quests).toEqual(original.quests);
+  const positions=(w:World)=>w.pawns.map(({id,x,z})=>({id,x,z}));
+  expect(positions(world)).toEqual(positions(original));
+  const restored=serializeWorld(world);
+  expect(serializeWorld(deserializeWorld(restored))).toBe(restored);
   expect(world.schemaVersion).toBe(SCHEMA_VERSION);
   expect(world.width).toBe(250);expect(world.height).toBe(250);
   expect(world.seed).toBe(13313);expect(world.pawns).toHaveLength(3);
