@@ -1,5 +1,102 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Schéma 452 · `codex-perf20` · 3 décembre
+
+Témoin `2ba56395`, après import 40. Yes a été réimportée à zéro tic, sans planète. Les Forges est la sauvegarde de charge v432, migrée par le client. Les premières fenêtres de 36 s chargent la partie en Chrome WebGPU normal, une instance, son et musique coupés. Elles servent à choisir les postes à mesurer en alternance.
+
+| Chrome à ×6, premier relevé | Yes | Les Forges |
+|---|---:|---:|
+| Simulation, ms/macro-tic | 18,52 | 28,47 |
+| Encodage et préparation, ms/macro-tic | 4,63 | 8,02 |
+| Dont encodage binaire des acteurs, ms/macro-tic | 0,34 | 1,49 |
+| Observation des dépendances des acteurs, ms/macro-tic | 0,88 | 1,36 |
+| Transfert `postMessage`, ms/macro-tic | 0,18 | 0,26 |
+| Worker actif, ms/macro-tic | 25,18 | 40,90 |
+| Macro-tics publiés/s | 34,54 | 23,23 |
+
+Dans le profil échantillonné du même Worker sous Node, la faune représente 4,84 ms/macro-tic aux Forges et 4,83 à Yes, la planification 3,91 et 3,25. Aux Forges, cuisine et transport totalisent environ 2,7 ms/macro-tic, et la préparation des phases d’acteurs environ 2,98 ms, hors encodage par le canal. Aux Forges, les appels échantillonnés de la scaria et du besoin chimique totalisent environ 4 ms sur près de 800 macro-tics. La lecture, les quêtes de sauvetage et la folie collective ne ressortent pas comme postes distincts sur ces deux trajectoires. Ces données ne permettent pas d’attribuer l’écart avec le relevé de perf19 à ces règles. Traces brutes sous `tmp/perf-20261202/perf20/`.
+
+### Débit de Yes à ×6
+
+Sur trois fenêtres rechargées du témoin, le Worker calcule 33,41 à 35,44 macro-tics/s et en envoie 33,44 à 35,52 dans les mêmes fenêtres. L’écart entre les deux fronts est de zéro à un macro-tic à la fin. Le compteur de réservations dépasse le plafond de rattrapage de 250 ms dans 3 à 10 lots par fenêtre. Ces écrêtements retirent l’équivalent de 0,52 à 1,78 macro-tic/s sur Yes et de 5,08 à 12,52 aux Forges. Entre la fin d’un lot et un nouveau réveil, Yes attend aussi 0,52 à 2,44 s cumulées sur une fenêtre d’environ 15 s. Le calcul du crédit inclut ces attentes au réveil suivant, dans la limite du plafond. Les Forges attendent de 0 à 21 ms au total à ces mêmes fins de lot. Les publications forcées occupent une partie des pointes à Yes. Sur la première fenêtre de 36 s, 37 émissions sont liées au fret animal, avec 43 ms d’encodage en moyenne par émission. Les données de ces compteurs sont dans `postes-*.json`.
+
+Une relance immédiate en fin de lot, limitée à une par réveil et au cas où un tic Core entier est déjà dû, a été écartée. Au rejeu mixte de Yes, elle change le front du 14ᵉ message de 12305764 à 12305768 et change le nombre de macro-tics joués avant les commandes de vitesse suivantes. La règle des crédits et le passage des commandes entre les tics restent ceux du témoin. Rejeu du prototype dans `clock-compare.json`.
+
+### Première série de candidats
+
+Trois paires Chrome de 14 s par colonie, A/B puis B/A puis A/B, avec rechargement dans la même instance. Le premier candidat regroupe le coût des arêtes de chemin, les lectures de piles pour la cuisine et le transport, le modèle anatomique et le codec d’acteurs. Temps actif en ms/macro-tic.
+
+| Témoin | Worker actif A → B | Macro-tics publiés/s A → B |
+|---|---|---|
+| Yes | 28,22 → 27,57 / 26,24 → 24,52 / 23,16 → 25,60 | 33,97 → 33,51 / 34,11 → 35,41 / 35,60 → 34,18 |
+| Les Forges | 31,79 → 35,69 / 41,76 → 35,74 / 31,62 → 31,41 | 29,15 → 27,15 / 23,55 → 27,83 / 30,94 → 30,44 |
+
+L’écart apparié du Worker va de −1,72 à +2,44 ms sur Yes et de −6,02 à +3,90 ms aux Forges. Les 18 échantillons de pixels fixes sont identiques. La série ne dégage pas de gain global reproductible.
+
+### Encodage binaire des acteurs
+
+L’encodeur reprend la liste de clés déjà vérifiée au lieu d’en allouer une deuxième. Les références du graphe pointent sur des colonnes numériques de tailles et de profondeurs. La détection des cycles, le contrôle des descripteurs et les limites de nœuds et de profondeur sont maintenus.
+
+Un banc séparé reprend 70 paquets d’acteurs de Yes et 69 des Forges produits par le Worker réel à ×6 sous horloge contrôlée. Les dictionnaires et les buffers sont identiques octet pour octet. Douze paires Node/V8 après échauffement, en ms par paquet.
+
+| Témoin | Médiane A → B | Écart apparié médian et étendue | Paires plus rapides |
+|---|---:|---:|---:|
+| Yes | 0,360 → 0,360 | +0,0002 (−0,015 à +0,051) | 6/12 |
+| Les Forges | 1,071 → 1,049 | −0,019 (−0,146 à +0,225) | 9/12 |
+
+Ce gain local des Forges est trop petit pour expliquer la dispersion du débit de la première série Chrome. Données `wire-micro-*.json`.
+
+### Simulation et observation des acteurs
+
+L’index des piles fournit les aliments et les cadavres au sol dans l’ordre des piles. La faune calcule les deux admissibilités végétales une fois par décision. Elle continue à relire une plante broutée depuis la capture, ainsi que les réservations et les quantités. Pour le transport opportuniste, le même index fournit les piles portées et les cases au sol du rayon de huit cases. Le tri d’origine reste la distance puis l’identifiant, avec l’ordre des piles en cas d’égalité. La cuisine reprend les identités de piles déjà indexées. La planification applique ses sorties anticipées avant de préparer la recherche. Le calcul du masque d’un cadavre et celui du sang partagent le modèle clinique de la même lecture. La taille dessinée reste recalculée dès que l’espèce, l’âge ou la croissance qui la déterminent changent.
+
+Le banc instrumenté de 40 + 100 macro-tics alterne le témoin, la variante de cuisine, transport et faune, et une variante séparée du lecteur de coûts des chemins. Les sauvegardes sont identiques dans les trois bras. Les mesures suivent les appels de simulation, sans publication.
+
+| Poste, ms/macro-tic, trois paires | Yes | Les Forges |
+|---|---|---|
+| Faune | 4,025 → 3,994 / 4,907 → 4,657 / 4,191 → 4,182 | 4,468 → 4,356 / 5,080 → 4,948 / 4,795 → 4,771 |
+| Planification | 0,618 → 0,599 / 0,643 → 0,711 / 0,627 → 0,639 | 3,354 → 3,414 / 3,806 → 3,615 / 3,446 → 3,508 |
+| Cuisine et transport | 0,670 → 0,667 / 0,808 → 0,735 / 0,690 → 0,688 | 1,273 → 1,241 / 1,567 → 1,511 / 1,368 → 1,393 |
+| Simulation totale | 15,908 → 15,734 / 18,614 → 18,609 / 16,403 → 16,313 | 24,371 → 23,892 / 27,414 → 26,215 / 24,612 → 25,320 |
+
+Dans un second banc avec deux mondes isolés et 16 paires courtes alternées dans un seul processus, la simulation totale varie de −5,11 à +1,19 ms/macro-tic sur Yes (médiane +0,13) et de −19,70 à +25,65 aux Forges (médiane −0,28). Les sauvegardes sont identiques après 200 macro-tics sur Yes et 344 aux Forges. Pour Yes, la tentative à 344 tics a été arrêtée par le validateur de la sauvegarde du témoin A avec `Invalid or future cremation station, filter or original owner`. La comparaison validée porte sur le passage plus court.
+
+Le lecteur de coûts des chemins à une colonne numérique ne montre pas de gain. Dans ces 16 paires, il coûte +0,35 ms/macro-tic en médiane sur Yes (−8,22 à +13,17) et +0,76 aux Forges (−21,16 à +12,75). Il est retiré. Le poste faune présente un petit gain ciblé dans les trois paires instrumentées sur chaque colonie. Les résultats de planification, de cuisine et de transport restent proches de la dispersion du banc. Données `sub-*.json` et `resident-*.json`.
+
+### Qualification Chrome du code retenu à ×6
+
+Trois nouvelles paires de 14 s par colonie, rechargées dans une seule instance. A est le schéma 452 de départ. B réunit les changements ci-dessus et la réutilisation, côté Worker, des sections confirmées. Pour le prochain prédécesseur, l’encodeur reprend les lignes déjà admises et détache les lignes modifiées depuis les edits validés. Ce chemin est réservé aux sections dont la valeur encodée provient du même original. Les autres sont capturées intégralement.
+
+| Mesure, trois paires A → B | Yes | Les Forges |
+|---|---|---|
+| Simulation, ms/macro-tic | 20,39 → 21,93 / 19,45 → 18,80 / 18,43 → 18,74 | 24,68 → 22,33 / 23,51 → 22,96 / 22,92 → 22,67 |
+| Encodage et préparation, ms/macro-tic | 5,03 → 5,63 / 5,13 → 4,69 / 4,73 → 5,06 | 6,67 → 5,72 / 7,02 → 6,21 / 6,29 → 6,72 |
+| Observation des acteurs, ms/macro-tic | 0,96 → 0,96 / 0,93 → 0,83 / 0,88 → 0,84 | 1,20 → 1,06 / 1,15 → 1,08 / 1,13 → 1,08 |
+| Encodage binaire seul, ms/macro-tic | 0,45 → 0,47 / 0,44 → 0,42 / 0,41 → 0,42 | 1,28 → 1,15 / 1,17 → 1,15 / 1,17 → 1,13 |
+| Préparation du prédécesseur des sections, ms/publication d’état | 10,02 → 11,51 / 10,23 → 9,72 / 9,94 → 9,49 | 12,46 → 10,68 / 12,36 → 11,21 / 13,06 → 11,94 |
+| Worker actif, ms/macro-tic | 27,66 → 30,04 / 26,77 → 25,48 / 25,24 → 25,84 | 34,67 → 31,10 / 33,74 → 32,31 / 32,34 → 32,48 |
+| Macro-tics publiés/s | 33,40 → 31,26 / 33,97 → 34,90 / 33,91 → 33,93 | 27,90 → 30,10 / 28,47 → 28,82 / 30,05 → 30,49 |
+
+Aux Forges, l’écart apparié du Worker va de −3,57 à +0,14 ms/macro-tic et le débit gagne de 0,35 à 2,20 macro-tics/s. Le budget de 27,8 ms reste hors d’atteinte dans ces fenêtres. Sur Yes, l’écart du Worker va de −1,29 à +2,38 ms et celui du débit de −2,14 à +0,93 macro-tic/s. Deux fenêtres du candidat passent sous le budget. La première le dépasse et le débit reste inférieur à 36 en régime tenu. Les 18 comparaisons de pixels fixes sont identiques. Les traces `qualification-*.json` contiennent les mesures par fenêtre et les compteurs d’horloge.
+
+Quatre paires supplémentaires du rejeu mixte chronométré sous Node gardent le même nombre d’appels par poste dans chaque bras. Les écarts appariés par appel sont les suivants.
+
+| Poste, en ms par appel | Yes | Les Forges |
+|---|---|---|
+| Prédécesseur des sections | −0,320 (−0,478 à +0,221) | −0,287 (−0,766 à +0,421) |
+| Observation des acteurs | −0,092 (−0,131 à −0,057) | −0,091 (−0,262 à +0,466) |
+| Préparation de la phase d’acteurs | +0,023 (+0,003 à +0,032) | −0,048 (−0,424 à +0,361) |
+
+Cette dernière préparation conserve son code d’origine. La mesure porte donc sur l’effet du lot entier dans cette boucle. Données `timed-*.log`.
+
+### Exactitude
+
+Le rejeu strict du code retenu couvre 134 macro-tics sur Yes et 135 aux Forges, avec les vérifications des journaux, de l’adoption, des piles et des porteurs activées. Il retrouve respectivement 554 et 749 messages, 45 et 39 mondes confirmés, et 105 et 577 événements audio identiques. Les sauvegardes sérialisées ont les mêmes empreintes par témoin. Les voisins de simulation et de présentation passent en neuf groupes Vitest à un seul Worker, 352 tests dans 45 fichiers. Le typage est vert. Traces `retenu-*-compare.json` et `tests-final-*.log`.
+
+Le lanceur de présentation a interrompu le premier passage au bout de 180 s. Un passage direct avec les mêmes assertions a ensuite signalé 30 discontinuités de mine. Lors des reprises isolées, ces assertions passent sur le témoin mine (10 243 soumissions), le candidat mine (10 496) et le candidat coupe (10 333). Le dossier `tmp/test-runs/perf20-presentation-*` conserve ces preuves. Le premier lancement avait repris par erreur le nom de dossier temporaire `perf19-presentation` et remplacé le JSON et la capture de sa première tentative mine. Les preuves du témoin et du passage retenu de perf19 sont dans leurs dossiers propres.
+
+Le scénario de mine a aussi été rejoué sous horloge contrôlée. Ses 1 113 messages, ses états confirmés, ses événements audio et sa sauvegarde après 279 macro-tics sont identiques. L’empreinte du fichier RimWorld source de Yes correspond à celle relevée avant l’import. Données `retenu-mine-compare.json` et `yes-source.sha256`.
+
 ## Schéma 446 · `codex-perf19` · 3 décembre
 
 Le témoin est `c5b1c02b`. Une instance de Chrome WebGPU en mode normal recharge la sauvegarde avant chaque fenêtre, avec le son et la musique désactivés et le compositeur standard. Les trois paires de 12 s à ×6 alternent A/B, B/A puis A/B. A conserve l’ancrage graphique pendant les phases de sections compatibles. B reprend la cadence graphique d’avant perf16 avec les mêmes journaux et lecteurs que A. Le temps par seconde additionne l’adoption et l’application des ancrages et des phases de sections. Le débit compte le front physique effectivement publié.
