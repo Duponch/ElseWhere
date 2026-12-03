@@ -80,6 +80,7 @@ import { DoorLayer } from './DoorLayer';
 import type { SceneStructurePreparation } from './SceneStructurePreparation';
 import { WallLayer } from './WallLayer';
 import { prepareShadowPipelines } from './shadow-preparation';
+import { ReentrantRenderer } from './ReentrantRenderer';
 import { PausedShadowCache } from './PausedShadowCache';
 import { installCommand } from '../sim/furniture-commands';
 import type { Structure } from '../sim/types';
@@ -1791,7 +1792,7 @@ export class SceneRenderCore {
     })();
   }
 
-  protected async preparePresentationResources(compileOnly=false,prepareTreeAssets=true): Promise<void> {
+  protected async preparePresentationResources(compileOnly=false,initial=true): Promise<void> {
     if(compileOnly){
       // Data changes keep the existing model/material programs and all LOD/
       // shadow variants. Unlike render-based warmups, compileAsync never
@@ -1805,7 +1806,7 @@ export class SceneRenderCore {
     }
     this.preparing = true;this.ownedOpaqueRevisions435?.setEnabled(false);this.ownedOpaqueRevisions435?.invalidateResources();
     this.uploadSharedSurfaceAssets();
-    if(prepareTreeAssets)await this.prepareSharedTreeTextures();
+    if(initial)await this.prepareSharedTreeTextures();
     const restoreDiorama = this.dioramaEnabled || this.roomEnabled ? await this.diorama?.prepare() : undefined;
     this.invalidatePausedShadow();
     const culling = new Map<THREE.Object3D, boolean>();
@@ -1870,17 +1871,21 @@ export class SceneRenderCore {
         await this.room.prepare(this.renderer, this.rig.perspective);
       }
       this.environmentLighting.exploration.bind(this.scene);
-      preparePawnCargo();
-      this.preparationProgress.report('scene',0,1);
-      await this.renderer.compileAsync(this.scene, this.rig.orthographic,null,event=>{if(event.lengthComputable&&event.total>0)this.preparationProgress.report('scene',event.loaded,event.total);});
-      preparePawnCargo();
-      await this.renderer.compileAsync(this.scene, this.rig.perspective);
-      this.compiledScenePrograms=sceneProgramKeys(this.scene);
-      await this.pawns.prepareBodyPipelines(this.renderer,this.scene,[this.rig.orthographic,this.rig.perspective],async()=>{
-        const shadow=(this.room?.lighting.shadowLight??this.daylight.light).shadow,needsUpdate=shadow.needsUpdate;
-        try {shadow.needsUpdate=true;preparePawnCargo();await prepareShadowPipelines(this.renderer,this.scene,this.rig.orthographic,this.boxes,true);}
-        finally {shadow.needsUpdate=needsUpdate;}
-      },(done,total)=>this.preparationProgress.report('actors',done,total));
+      const prepareColorAndActorShadows=async()=>{
+        preparePawnCargo();
+        this.preparationProgress.report('scene',0,1);
+        await this.renderer.compileAsync(this.scene,this.rig.orthographic,null,event=>{if(event.lengthComputable&&event.total>0)this.preparationProgress.report('scene',event.loaded,event.total);});
+        preparePawnCargo();
+        await this.renderer.compileAsync(this.scene,this.rig.perspective);
+        this.compiledScenePrograms=sceneProgramKeys(this.scene);
+        await this.pawns.prepareBodyPipelines(this.renderer,this.scene,[this.rig.orthographic,this.rig.perspective],async()=>{
+          const shadow=(this.room?.lighting.shadowLight??this.daylight.light).shadow,needsUpdate=shadow.needsUpdate;
+          try {shadow.needsUpdate=true;preparePawnCargo();await prepareShadowPipelines(this.renderer,this.scene,this.rig.orthographic,this.boxes,true);}
+          finally {shadow.needsUpdate=needsUpdate;}
+        },(done,total)=>this.preparationProgress.report('actors',done,total));
+      };
+      if(initial&&this.backend==='WebGPU'&&this.renderer instanceof ReentrantRenderer)await this.renderer.gatherInitialPipelines(prepareColorAndActorShadows);
+      else await prepareColorAndActorShadows();
       this.landscape.needsUpdate=true;
       preparePawnCargo();
       this.preparationProgress.report('shadows',0,1);

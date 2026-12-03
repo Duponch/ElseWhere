@@ -1,5 +1,102 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Schéma 460 · `codex-perf22`
+
+Témoin `ae0cc9fa`. Chrome WebGPU normal, une instance, effets sonores et musique coupés. La première série sert à attribuer les coûts et suit l’ordre Les Forges puis Yes. Les fenêtres de 18 s cumulent les adoptions et applications des ancrages et des phases de sections. Données `tmp/perf-20261202/perf22/baseline-*`. Le routage de ces premiers builds de mesure omettait certaines ressources publiques, dont la police du jeu et deux textures du diorama. Les séries initiales restent des mesures de diagnostic. La série native finale sert les ressources locales aux deux bras.
+
+| Première fenêtre à ×6 | Les Forges | Yes |
+|---|---:|---:|
+| Affichage, ms/s | 109,45 | 102,22 |
+| Macro-tics publiés/s | 19,87 | 31,43 |
+| Adoption / application d’une phase, ms | 64,91 / 62,32 | 32,40 / 17,15 |
+| Adoption / application d’un ancrage, ms | 60,33 / 56,23 | 21,74 / 18,36 |
+
+Aux Forges, l’admission des ressources prend 16,69 ms par phase et la préparation des sections 5,13 ms. À l’application, les ressources prennent 9,28 ms, la réconciliation des groupes statiques 6,46 ms, la saleté 5,77 ms, le contexte de surface 4,64 ms et les piles 4,55 ms. Ces lectures sont inclusives. La même fenêtre donne 49,04 ms de Worker actif par macro-tic. Les paires de qualification repartiront du même état au chargement.
+
+### Deux prototypes écartés à ×6
+
+Le premier prototype conservait le répertoire des acteurs quand leur ordre et leurs identités restaient stables. Le second conservait les pages statiques dont les sources, révisions et bornes étaient identiques. Leur essai commun en trois paires de 16 s, avec rechargement de chaque côté, a donné neuf empreintes de pixels identiques par colonie. Le temps de l’affichage a augmenté dans les trois paires des Forges. Les deux prototypes ont été retirés. Données `sections-*-*.json` et `sections-windows.json`.
+
+| Témoin | Affichage A → B, ms/s par paire | Macro-tics/s A → B par paire |
+|---|---|---|
+| Les Forges | 100,15 → 103,14 · 96,65 → 98,13 · 91,53 → 104,73 | 31,29 → 28,74 · 29,82 → 31,86 · 31,82 → 30,35 |
+| Yes | 102,79 → 94,72 · 96,02 → 98,63 · 90,43 → 97,03 | 34,38 → 35,66 · 35,77 → 33,88 · 34,54 → 34,86 |
+
+### Décodage des ressources dans les lignes résidentes
+
+Chaque colonne validée écrit directement dans sa ligne privée, dans l’ordre des clés transmis. L’admissibilité d’une forme imbriquée comme horloge ou comme flétrissure se calcule une fois par forme. Les contrôles d’identité, de valeur, de propriétés propres et d’allocateur gardent leurs conditions. A est `ae0cc9fa`, B ne change que ce décodeur. Trois paires de 16 s, ordres AB, BA, AB, rechargées. Données `colonnes-*-*.json` et `colonnes-windows.json`.
+
+| Témoin | Affichage A → B, ms/s par paire | Macro-tics/s A → B par paire |
+|---|---|---|
+| Les Forges | 93,58 → 90,05 · 100,17 → 89,72 · 89,60 → 93,58 | 33,86 → 34,51 · 27,32 → 33,07 · 34,28 → 34,73 |
+| Yes | 110,46 → 100,31 · 94,92 → 95,30 · 107,91 → 98,39 | 34,44 → 35,39 · 36,24 → 34,68 · 33,92 → 34,96 |
+
+Aux Forges, l’adoption d’une phase coûte 46,79–52,33 → 50,07–51,32 ms et son application 43,39–51,01 → 44,27–46,08 ms. Sur Yes, ces plages sont 18,36–23,40 → 18,93–21,86 ms et 13,57–17,38 → 14,16–19,04 ms. La portée du seul décodeur de ressources aux Forges donne 16,70 → 16,17 ms, 14,97 → 16,07 ms et 15,27 → 16,63 ms, avec des volumes d’écritures différents. La mesure isole l’allocation retirée dans le code, mais le coût unitaire reste dans la dispersion de Chrome. Le débit progresse dans les trois paires des Forges et neuf empreintes de pixels sont identiques par colonie.
+
+### Décomposition du chargement
+
+En mode normal, le départ est le changement de fichier dans le sélecteur. L’arrivée est le premier retour du rendu de la carte, une fois la préparation et l’écran de chargement fermés. Dans Yes, le parcours clique sur « Jouer » dès que la conversion le permet. Le Worker de simulation est créé avant le choix du fichier dans les deux cas. Les instants sont relatifs au choix, en secondes. Les étapes du Worker et de l’affichage se recouvrent.
+
+| Premier passage, s | Les Forges, JSON | Yes, import RWS |
+|---|---:|---:|
+| Lecture du fichier, durée | 0,047 | 0,083 |
+| Conversion terminée, validation et relecture comprises | — | 14,185 |
+| Requête reçue par le Worker de simulation | 0,264 | 14,36 |
+| Validation finale dans le Worker de simulation | 4,877–5,985 | 16,041–17,174 |
+| Encodage et émission du premier état | 5,988–6,350 | 17,176–17,524 |
+| Première publication reçue à l’affichage | 6,465 | 18,239 |
+| Début de la préparation du rendu, après application initiale | 13,578 | 24,988 |
+| Fin de cette préparation | 36,826 | 45,201 |
+| Préchauffage de la planète, durée | 0,755 | 0,760 |
+| Première image jouable | 37,619 | 46,107 |
+
+Yes effectue une première validation à 11,0 s et termine sa sérialisation à 11,95 s avant la relecture stricte de la conversion. Ce passage initial est chargé. Les valeurs absolues servent à localiser les étapes et seront vérifiées en alternance.
+
+La trace de chargement suivante compte 827 appels de cession de la main sur Les Forges et 830 sur Yes, pour 0,05 à 0,10 s cumulée. L’attente des pipelines GPU représente 4,43 à 6,31 s. Sur les fenêtres témoins des Forges, la préparation des variantes d’acteurs et de leurs ombres occupe environ 10,4 à 10,7 s entre les jalons « acteurs » et « ombres ».
+
+Le premier essai regroupait uniquement les deux caméras. Les durées du choix au premier rendu sur Les Forges ont été 35,80 → 33,91 s, 33,88 → 33,77 s et 33,38 → 42,76 s. Sur Yes elles ont été 42,09 → 42,53 s, 41,46 → 42,05 s et 41,94 → 49,03 s. Les images et les mondes du premier rendu sont identiques dans les trois paires, ainsi que la conversion de Yes. Cette variante est écartée. Données `chargement-*-*.json`.
+
+### Préparation GPU groupée et mesures avec toutes les ressources
+
+Pendant le premier chargement WebGPU, les deux préparations couleur gardent leur ordre. Le préchauffage asynchrone des ombres des acteurs peut soumettre ses propres pipelines pendant la compilation des pipelines couleur. La préparation attend leur achèvement avant le rendu final des ombres qui réenregistre les lots résidents. Le premier rendu utilisable conserve la même préparation d’entrée et les mêmes modèles.
+
+La série `natif-*-*.json` repart de `ae0cc9fa` dans A. B regroupe les lignes de ressources, les observations d’apparence immuables par palier exact et le préchauffage. Chaque bras recharge la colonie. Le JSON des Forges passe par le chargement ordinaire et Yes par le véritable import RimWorld avec sa planète. La présence de cette dernière explique la distinction avec les fenêtres Yes des séries `baseline` et `colonnes`, qui partaient du témoin sans planète. La fenêtre à ×6 commence 5 s après le choix de la vitesse, dure 16 s et cumule l’adoption et l’application des deux types de publication sur le fil d’affichage.
+
+| Témoin | Affichage à ×6, ms/s A → B par paire | Macro-tics/s A → B par paire |
+|---|---|---|
+| Les Forges | 88,31 → 90,86 · 89,62 → 87,26 · 92,00 → 84,32 | 34,45 → 32,42 · 32,17 → 32,48 · 32,78 → 32,28 |
+| Yes | 190,05 → 176,63 · 180,98 → 173,04 · 181,52 → 167,94 | 32,14 → 33,58 · 31,04 → 33,60 · 33,14 → 31,67 |
+
+| Témoin | Adoption d’un ancrage, ms | Adoption d’une phase, ms | Application d’une phase, ms |
+|---|---:|---:|---:|
+| Les Forges | 49,53–51,25 → 49,23–54,14 | 50,64–52,86 → 47,63–51,99 | 42,76–46,82 → 44,13–46,00 |
+| Yes | 28,67–32,24 → 27,56–29,20 | 34,66–38,43 → 31,73–50,00 | 33,40–34,24 → 32,52–39,15 |
+
+Les observations préparées partagent les objets figés pour les tailles exactes des paliers, sans allocation par consultation. Les tailles littérales gardent leur précision. Cette modification fait partie de B. Aux Forges, la portée graphique des ressources donne 7,60–8,92 → 8,09–9,40 ms par phase et l’effet propre de cette modification reste indéterminé. La baisse du temps d’affichage est établie sur Yes. Aux Forges, le gain médian est de 2,36 ms/s, avec une paire en hausse, et le débit médian varie de 32,78 à 32,42 macro-tics/s. La phase coûte encore environ autant qu’un ancrage aux Forges. L’admission des écritures de ressources et l’application graphique des ressources restent les plus gros postes suivis de cette chaîne.
+
+| Témoin | Choix du fichier jusqu’au premier rendu, s | Préparation couleur et acteurs, s | Attente cumulée des pipelines GPU, s |
+|---|---|---:|---:|
+| Les Forges | 35,32 → 34,27 · 35,81 → 34,05 · 35,55 → 34,30 | 11,76–12,48 → 11,20–11,54 | 4,88–5,23 → 3,32–3,62 |
+| Yes | 41,90 → 40,94 · 44,69 → 42,35 · 43,47 → 43,92 | 11,65–13,30 → 10,89–11,65 | 4,65–5,14 → 3,48–3,82 |
+
+| Étapes du bras B | Les Forges | Yes |
+|---|---:|---:|
+| Lecture du fichier | 20–30 ms | 40–50 ms |
+| Conversion RWS terminée, validation et relecture comprises | — | 11,99–12,80 s après le choix |
+| Worker de simulation prêt à recevoir une requête | −0,23 à +0,14 s autour du choix | −0,22 à +0,18 s autour du choix |
+| Démarrage du Worker de simulation, mesuré depuis sa création | 0,73–0,81 s | 0,72–0,81 s |
+| Analyse du JSON par le Worker de simulation | 0,06 s | 0,07–0,11 s |
+| Validation finale dans le Worker de simulation | 1,01–1,13 s | 1,03–1,14 s |
+| Encodage et émission du premier état | 0,36–0,38 s | 0,35–0,36 s |
+| Première publication reçue | 6,66–6,75 s après le choix | 15,50–16,80 s après le choix |
+| Préparation du rendu après application initiale | 18,97–19,42 s | 18,27–19,48 s |
+
+Aux Forges, le gain jusqu’au premier rendu va de 1,05 à 1,76 s dans les trois paires. Sur Yes, les écarts sont −0,96 s, −2,34 s et +0,45 s. L’étape de préparation GPU raccourcit dans les six paires. La conversion de Yes reste dans la même plage et produit exactement les mêmes octets. Les douze bras ont reçu tous leurs fichiers statiques. Les six paires donnent les mêmes mondes chargés et les mêmes pixels dans la capture centrale de 708 × 590. Aucune piste de rendu ou de HUD à ×1 n’a été qualifiée dans ce lot.
+
+Le rejeu strict compare 39 mondes, 757 messages et 577 événements audio aux Forges, puis 45 mondes, 554 messages et 105 événements audio sur Yes. Les deux sauvegardes finales sont identiques octet pour octet et les séquences d’événements sont identiques dans leur ordre d’émission. Données `final-*-compare.json`. Le typage et 199 tests sur 25 fichiers voisins passent. Le contrôle optionnel du quota de stockage utilise une capture historique absente du poste et reste ignoré.
+
+Le premier contrôle de présentation du candidat signale 11 discontinuités au minage. Le témoin réussit les deux gestes. À la reprise, le minage du candidat qualifie ses 10 425 soumissions. Le lanceur interrompt ensuite le parcours à sa limite globale de 180 s. L’abattage exécuté seul avec les mêmes durées, commandes et assertions qualifie ses 10 463 soumissions. Rapports `tmp/test-runs/perf22-presentation-*/artifacts/harvest-sync-verification.json`.
+
 ## Schéma 460 · `codex-perf21` · 3 décembre
 
 Témoin `08037738`, après import 41. Yes est réimportée à zéro tic, sans planète. Les Forges reprend le témoin v432 avec migration par le client. Le premier passage de 36 s à ×6 aux Forges donne 31,43 macro-tics publiés/s et 30,26 ms de Worker actif par macro-tic, dont 21,67 de simulation, 5,66 de préparation et d’encodage, 1,05 d’observation et 0,20 de transfert. Données `tmp/perf-20261202/perf21/`.

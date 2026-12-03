@@ -98,6 +98,7 @@ export class ReentrantRenderer extends WebGPURenderer {
   private pipelineRoutingInstalled = false;
   /** Set only inside renderWarmingPipelines. */
   private warmingRender = false;
+  private gatheringInitialPipelines = false;
 
   /** Three 0.186 builds one object's program, then awaits that object's GPU
    * pipeline before building the next program: CPU program building and GPU
@@ -110,8 +111,20 @@ export class ReentrantRenderer extends WebGPURenderer {
     try {
       await (super.compileAsync as (scene: Object3D, camera: Camera, targetScene: Object3D | null, onProgress: ((event: ProgressEvent) => void) | null) => Promise<void>)(scene, camera, targetScene, onProgress);
     } finally {
-      // Every gathered creation resolves, even on failure (Three's own guarantee).
-      await Promise.all([...this.pendingPipelines]);
+      if (!this.gatheringInitialPipelines) await Promise.all([...this.pendingPipelines]);
+    }
+  }
+
+  /** Initial preparation runs with the visible render suspended. The color
+   * traversals still run in order, and the asynchronous shadow warm-up may
+   * submit its pipelines while the color pipelines are finishing. */
+  async gatherInitialPipelines(prepare: () => Promise<void>): Promise<void> {
+    const alreadyGathering = this.gatheringInitialPipelines;
+    this.gatheringInitialPipelines = true;
+    try { await prepare(); }
+    finally {
+      this.gatheringInitialPipelines = alreadyGathering;
+      if (!alreadyGathering) await Promise.all([...this.pendingPipelines]);
     }
   }
 
