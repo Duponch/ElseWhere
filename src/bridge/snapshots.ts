@@ -793,7 +793,7 @@ export function pileWithRot(old:MaterialPile,progress:number,atTick:number,rate:
 /** True when `next` is exactly `previous` with only its rot clock replaced by
  * what a rot tuple carries: same keys in the same order, every other value
  * identical. The receiver then rebuilds `next` from the pile it holds. */
-function pileRotOnlyChange(previous:MaterialPile,next:MaterialPile):boolean {
+function pileRotOnlyChange(previous:MaterialPile,next:MaterialPile,stableBase:boolean):boolean {
   const rot=next.rot;
   if(!rot||typeof next!=='object'||typeof rot!=='object'||Array.isArray(next)||Array.isArray(rot)||typeof rot.progress!=='number'||typeof rot.atTick!=='number'||rot.rate!==undefined&&(typeof rot.rate!=='number'||Number.isNaN(rot.rate)))return false;
   if(!Object.prototype.propertyIsEnumerable.call(previous,'rot'))return equalPileValue(pileWithRot(previous,rot.progress,rot.atTick,rot.rate??NaN),next);
@@ -802,7 +802,7 @@ function pileRotOnlyChange(previous:MaterialPile,next:MaterialPile):boolean {
     ||rotKeys[0]!=='progress'||rotKeys[1]!=='atTick'||rot.rate!==undefined&&rotKeys[2]!=='rate')return false;
   for(let i=0;i<left.length;i++){
     const key=left[i]!;
-    if(key!==right[i]||key!=='rot'&&!equalPileValue((previous as unknown as Record<string,unknown>)[key],(next as unknown as Record<string,unknown>)[key]))return false;
+    if(key!==right[i]||!stableBase&&key!=='rot'&&!equalPileValue((previous as unknown as Record<string,unknown>)[key],(next as unknown as Record<string,unknown>)[key]))return false;
   }
   return true;
 }
@@ -1197,7 +1197,9 @@ export class SnapshotEncoder<SparseStructures extends boolean = false> {
       const stableBase=previous!==undefined&&this.pileBaseUnchanged(pile,previous);
       const sameValue=previous!==undefined&&(stableBase?Object.hasOwn(previous,'rot')===Object.hasOwn(pile,'rot')&&equalPileValue(previous.rot,pile.rot):equalPileValue(previous,pile));
       if(!sameValue){
-        if(this.pileRotDelta&&previous!==undefined&&pileRotOnlyChange(previous,pile)){
+        // The fixed encoder has already proved that the ordinary base and
+        // its nested owner have had no writes since this exact copy.
+        if(this.pileRotDelta&&previous!==undefined&&pileRotOnlyChange(previous,pile,stableBase)){
           // Stored food re-anchors its rot clock at every rate change: three
           // numbers instead of the complete pile, rebuilt from the held one.
           const rot=pile.rot!,rate=rot.rate??NaN;rotValues.push(pile.id,rot.progress,rot.atTick,rate);

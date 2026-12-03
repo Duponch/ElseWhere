@@ -1,5 +1,73 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf29` · Déclenchement des Fulls et horloges de pourriture
+
+Témoin `40b6ec5d`, schéma 476. La sonde du Worker suit les 3 000 premiers tics Core après le passage à ×6 depuis chaque sauvegarde. Elle relève le motif de chaque envoi, les écritures depuis l'envoi précédent et les lignes ou colonnes réellement produites par chaque section. Le chargement et le changement de vitesse sont exclus du compte. Les relevés par révision sont dans `tmp/perf-20261202/perf29/trace-{forges,yes}.json.fulls.json`.
+
+| Colonie | Fulls complets | Fulls différés | Motifs |
+| --- | ---: | ---: | --- |
+| Les Forges | 2 | 14 | 16 échéances calmes, dont les réancrages graphiques de 3 s aux tics Core 4 467 et 5 592 |
+| Yes | 22 | 8 | 10 changements de portage animal, 9 de tenue, 2 de référence de loisir, 1 d'effectif animal, 8 échéances calmes |
+
+| Contenu par Full, minimum–maximum | Les Forges | Yes |
+| --- | ---: | ---: |
+| Pions humains entiers / champs numériques humains | 1–80 / 0–686 | 0–12 / 0–106 |
+| Animaux entiers / champs numériques animaux | 3–37 / 895–1 083 | 0–40 / 137–682 |
+| Piles entières modifiées / horloges de pourriture | 11–40 / 316–370 | 3–9 / 0–110 |
+| Températures de région | 55–133 | 53–55 |
+| Travaux, en journal ou en section littérale | 121–234 | 0–243 |
+| Croissance / compteurs de vie végétale | 1 600–2 076 / 1 706–1 831 | 0 / 0 |
+| Structures modifiées / cultures de la couche naturelle | 69–87 / 1 677–1 678 | 35–44 / 0 |
+| Horloges de saleté / segments de mouvement ajoutés | 852–982 / 843–1 073 | 12–368 / 12–425 |
+| Enveloppe sérialisée par la sonde, en ko décimaux | 644–795 | 169–373 |
+
+Chaque colonie passe par 25 échanges thermiques passifs. La sonde relève 18 881 réancrages d'horloge de pile aux Forges et 25 294 sur Yes, 1 599 et 240 passages de besoins humains, et aucune disparition de nourriture au contrôle Rare. Le réancrage local de la pourriture lors d'un changement de taux et le contrôle de disparition Rare à 250 tics sont deux écritures distinctes. Les échanges thermiques sollicitent un report que le Worker regroupe jusqu'à l'échéance calme. Les Fulls complets de ces fenêtres ont tous un déclencheur d'ancrage ou de dépendance d'acteur. Les valeurs scalaires sont déjà coalescées par acteur, région ou pile depuis le même prédécesseur. Les motifs de Yes viennent des contrôles de dépendances d'acteurs et précèdent l'encodage des sections. Le nombre d'envois du client Chrome dépend aussi des échéances du Worker et de l'avancée réelle de la partie.
+
+Aux Forges, l'envoi moyen de 698 ko contient environ 11 ko d'horloges de pourriture et 1,5 ko de températures de région, sans compter les en-têtes. Chaque horloge utilise l'identifiant et trois valeurs, chaque température un index et une valeur. Les autres sections avancent au même prédécesseur, notamment les travaux, la végétation, la saleté et les trajectoires. Les valeurs de pourriture restent nécessaires à l'inspection et à la reconstruction de l'état confirmé.
+
+Le même rejeu causal aux Forges sur `56892c3a`, avant les cadences Core, donne déjà 2 complets et 14 différés, aux mêmes échéances. La taille moyenne du paquet passe de 697 177 à 697 698 octets (+0,075 %). Le nombre moyen de températures passe de 57 à 95. Les colonnes d'horloges de pourriture restent à 341 piles en moyenne, les travaux à 184 lignes, la croissance à 1 803 lignes et les compteurs de vie à 1 784. Les visites de besoins passent de 23 920 à 1 599. La hausse de 82,7 à 118,3 ms par envoi observée dans un passage Chrome de perf28 reste un écart de temps d'exécution. La hausse de volume mesurée est de 521 octets par paquet. Relevé par révision `before-cadences-forges.json.fulls.json`.
+
+Le profil V8 du Worker isolé compte 632 macro-tics aux Forges. Il donne 37,86 ms actives par macro-tic, dont 26,45 ms de simulation, 1,41 ms d'observation et 3,62 ms de préparation et d'envoi des publications d'état. Les coûts inclusifs de simulation sont de 4,17 ms pour la faune, dont 1,37 de promenade, 3,37 ms pour la planification, 0,80 ms pour les températures de surface et 0,38 ms pour la mise à jour des horloges des denrées. La préparation des phases d'acteurs prend 2,59 ms et leur encodage binaire 1,32 ms par macro-tic. Sur Yes, 852 macro-tics donnent 25,87 ms actives, dont 18,37 ms de simulation, 0,89 ms d'observation et 4,23 ms de préparation et d'envoi des publications d'état. Profils et compteurs `worker-*.cpuprofile` et `worker-*.json`.
+
+### Changements exacts
+
+- L'encodeur des Fulls vérifie les deux descripteurs de chaque région directement et réemploie le tableau résident lorsque les températures sont identiques. Une colonne d'horloge de pile réutilise la preuve de base ordinaire du même prédécesseur. Les clés de la pile, la forme de son horloge et l'admission exhaustive en cas de preuve manquante restent vérifiées.
+- La simulation calcule le taux de pourriture une fois par région pour les piles au sol. Elle consulte toujours la position courante de chaque pile. Le test d'échéance Rare des piles au sol est nécessaire seulement avant un changement de taux. Le dernier réancrage avant expiration est conservé.
+
+Quatre paires isolées par colonie, depuis la sauvegarde, sur 180 macro-tics demandés par bras. Le tableau donne les moyennes par appel de chaque bras et la dispersion des écarts appariés. Les gains portent sur ces fonctions, dont la durée représente une petite fraction du macro-tic. Données `clocks29-*.jsonl`.
+
+| Colonie | Capture thermique par publication d'état | Écart apparié | Actualisation des horloges par macro-tic | Écart apparié |
+| --- | ---: | ---: | ---: | ---: |
+| Yes | 153–159 → 116–148 µs | −39 à −5 µs | 150–157 → 102–110 µs | −52 à −44 µs |
+| Les Forges | 388–429 → 328–352 µs | −101 à −37 µs | 169–348 → 124–144 µs | −204 à −45 µs |
+
+La réutilisation expérimentale de l'ordre des champs déjà figé par la capture des acteurs a été retirée. Sur Yes, les quatre paires isolées de la sonde `postes-*.jsonl` augmentent le coût de l'encodeur binaire de 21 à 122 µs par appel. La recherche d'une preuve d'ordre dans chaque objet s'ajoute à la visite des petites feuilles qui n'en ont pas.
+
+### Chrome WebGPU à ×6
+
+Témoin `40b6ec5d`. La sonde rouvre la sauvegarde à chaque bras, avec une seule partie, son et musique coupés. La première série utilise une instance de Chrome, dans l'ordre A/B, B/A puis A/B pour chaque colonie. Une deuxième instance rejoue les paires Yes 4 et 5, en B/A puis A/B, avec les mêmes builds. Chaque mesure dure 16 s après 5 s d'échauffement. Les quatre colonnes de temps sont en millisecondes par macro-tic produit par le Worker. Les comptes d'envoi sont ramenés à 300 macro-tics produits. Le backend WebGPU et l'identité des pixels de l'ouverture sont vérifiés dans les huit paires.
+
+| Colonie et paire | Simulation | Encodage et préparation | Observation | Worker actif | Macro-tics/s confirmés | Fulls complets / 300 | Fulls différés / 300 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Yes 1 | 16,58 → 16,55 | 7,03 → 6,53 | 0,79 → 0,75 | 25,68 → 25,07 | 34,91 → 35,23 | 30,38 → 30,11 | 1,07 → 3,17 |
+| Yes 2 | 17,17 → 16,54 | 6,78 → 6,95 | 0,83 → 0,76 | 26,11 → 25,49 | 34,62 → 35,32 | 29,15 → 31,12 | 3,24 → 1,58 |
+| Yes 3 | 16,83 → 24,62 | 6,56 → 10,13 | 0,79 → 1,10 | 25,46 → 37,68 | 35,38 → 26,22 | 31,00 → 35,72 | 1,05 → 0,71 |
+| Yes 4 | 16,73 → 17,64 | 6,34 → 6,64 | 0,80 → 0,82 | 25,12 → 26,41 | 35,76 → 34,43 | 29,23 → 30,39 | 2,09 → 1,63 |
+| Yes 5 | 16,82 → 16,86 | 6,22 → 6,61 | 0,79 → 0,78 | 25,09 → 25,51 | 35,35 → 35,33 | 29,55 → 30,70 | 1,06 → 2,65 |
+| Les Forges 1 | 21,36 → 20,43 | 5,16 → 5,91 | 1,04 → 1,00 | 29,34 → 29,12 | 32,46 → 33,46 | 2,88 → 2,79 | 5,75 → 5,58 |
+| Les Forges 2 | 18,97 → 20,26 | 4,83 → 5,01 | 0,93 → 0,98 | 26,40 → 27,98 | 35,78 → 34,40 | 3,66 → 2,72 | 6,80 → 5,98 |
+| Les Forges 3 | 22,18 → 21,23 | 5,66 → 5,45 | 1,07 → 1,04 | 30,87 → 29,59 | 30,92 → 32,35 | 3,62 → 3,47 | 6,63 → 5,78 |
+
+Les écarts appariés de temps actif vont de −0,62 à +12,22 ms sur Yes et de −1,28 à +1,59 ms aux Forges. Ceux de débit vont de −9,16 à +0,69 et de −1,38 à +1,43 macro-tic/s. La baisse de 9,16 macro-tics/s sur Yes 3 est conservée. Le ralentissement touche les trois postes du Worker. Les processus Node relevés ont démarré environ 50 s après la fenêtre concernée. Sur les deux reprises, l'écart de débit revient à −1,33 puis −0,02 macro-tic/s. La médiane appariée du débit est de −0,02 macro-tic/s sur Yes, +1,00 aux Forges. Les gains sont qualifiés à l'échelle des fonctions isolées. Les mesures globales restent dispersées. Les Forges restent à 27,98–29,59 ms actives et 32,35–34,40 macro-tics/s dans les bras candidats. Les variations du nombre de Fulls par 300 macro-tics dans Chrome restent liées à des temps muraux et à des fronts différents. La sonde à horloge contrôlée confirme la même suite de messages. Données `final29-*.json`.
+
+### Exactitude et présentation
+
+Le typage et 139 tests dans 18 fichiers passent, dont la preuve de capture native et les transactions de surface. Le rejeu strict de 300 macro-tics à ×6 franchit 301 macro-tics en comptant la pause de clôture. Il compare 735 messages, 53 états et 315 événements audio sur Yes, puis 949 messages, 36 états et 1 803 événements audio aux Forges. Les paquets bruts avant expansion, les états confirmés, les sons et les sauvegardes finales concordent octet pour octet. Rapports `final-300-*-compare.json` et empreintes des colonnes et des graphes dans `final-300-*-replay.json.wire.json`.
+
+Au minage, le témoin perf19 et les traces perf23 et perf28 montrent le même départ au tic 2 157, après plusieurs applications graphiques, sans compilation enregistrée. Dans la trace perf28 la plus chargée, deux applications durent 62 et 25 ms. Entre les deux soumissions concernées, l'horloge de lecture passe de 2 154,45 à 2 159,48, dont 4,27 tics séparés par un seul intervalle de frame de 4 ms. Le premier segment prend fin à 2 158,50 et le second à 2 158,04. La première image soumise du nouveau trajet montre donc déjà son arrivée et le contrôle relève des déplacements de 1 et 1,19 case. Sur le témoin perf28, une soumission intercepte l'intérieur de ce même segment vers 2 157,65. Le rejeu contrôlé de perf28 avait déjà établi l'identité des trajets et des messages. Les corrections de réserve dans `MotionTimeline.adopt` savent avancer l'horloge d'un coup après une livraison tardive ou un afflux de publications. La trace situe l'accroc dans ce rattrapage de présentation sous charge. La branche de correction déclenchée dans les passages en échec reste à établir.
+
+Le `test:presentation` du candidat réussit sur le minage et l'abattage, avec 10 601 et 10 623 soumissions qualifiées et 44 changements de vitesse. Au tic 2 157, une soumission du minage montre l'intérieur du segment avant son extrémité. Rapport `tmp/test-runs/perf29-final29-presentation-watchdog/artifacts/harvest-sync-verification.json`.
+
 ## `codex-perf28` · Cadences Core et publications à ×6
 
 Le lot part de `aa831595`, qui rejoue perf27 sur `19f582ba` (imports 43 et 44, schéma 476). Le témoin demandé pour Chrome est `56892c3a`. Cette comparaison mesure l’intégration entière, perf27 compris. La requalification à schéma constant isole perf27 face à `19f582ba`.

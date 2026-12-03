@@ -87,10 +87,13 @@ test('tile-only never traverses resource ordinals; repeated full/tile reads do n
  records(journal).set(2,{...prior,resourceIndices:counted(prior.resourceIndices!,()=>resourceReads++),tileIndices:counted(prior.tileIndices,()=>tileReads++)});
  const tiles=readSnapshotTileChanges(a,b);expect(tiles).toStrictEqual([3,8]);expect(resourceReads).toBe(0);expect(tileReads).toBe(1);
  expect(readSnapshotTileChanges(a,b)).toBe(tiles);expect(resourceReads).toBe(0);expect(tileReads).toBe(1);
- const full=readSnapshotChanges(a,b);expect(full).toStrictEqual({resourceIndices:[0,1],tileIndices:[3,8]});expect(resourceReads).toBe(1);expect(tileReads).toBe(2);
- expect(readSnapshotChanges(a,b)).toBe(full);expect(resourceReads).toBe(1);expect(tileReads).toBe(2);
+ // A full read over one adjacent record returns that record's frozen, already
+ // ordered arrays without traversing or copying them.
+ const full=readSnapshotChanges(a,b);expect(full).toStrictEqual({resourceIndices:[0,1],tileIndices:[3,8]});expect(resourceReads).toBe(0);expect(tileReads).toBe(1);
+ expect(full!.resourceIndices).toBe(records(journal).get(2)!.resourceIndices);expect(full!.tileIndices).toBe(records(journal).get(2)!.tileIndices);
+ expect(readSnapshotChanges(a,b)).toBe(full);expect(resourceReads).toBe(0);expect(tileReads).toBe(1);
  journal.append(b,c,1,3,undefined,[4]);expect(readSnapshotChanges(a,c)).toBeUndefined();expect(readSnapshotTileChanges(a,c)).toStrictEqual([3,4,8]);
- expect(resourceReads).toBe(1);expect(tileReads).toBe(3);
+ expect(resourceReads).toBe(0);expect(tileReads).toBe(2);
 });
 
 test('ordered capture keeps duplicate/reversed input normalization and immutable ownership exact',()=>{
