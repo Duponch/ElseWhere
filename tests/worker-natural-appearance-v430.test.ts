@@ -8,6 +8,7 @@ import type {Resource,World} from '../src/sim/types';
 import {SnapshotEncoder,type SnapshotMessage} from '../src/bridge/snapshots';
 import {isResidentCrop,type NaturalVisualDelta,type NaturalVisualUpsert} from '../src/bridge/natural-appearance-values';
 import {WorkerNaturalAppearance} from '../src/bridge/worker-natural-appearance';
+import {PreparedNaturalFrameOwner,readPreparedNaturalFrame} from '../src/bridge/prepared-natural-frame';
 
 // This is the literal pre-extraction expression, independently evaluated with
 // public plantGrowth. These numerical fixtures claim no played/SAVE history.
@@ -55,6 +56,22 @@ test.each([0,1,2,4] as const)('current publication matches every public value ex
   expect(first.upsert).toHaveLength(h.world.resources.filter(r=>!isResidentCrop(r)).length);
   for(const tick of [1501,1531,1563,4499,4500,5999,6000,6001,TICKS_PER_YEAR-1,TICKS_PER_YEAR,TICKS_PER_YEAR+1]){h.world.tick=tick;h.read();}
   expect(first).toStrictEqual(frozen);
+});
+
+test('prepared appearance retains exact literal sizes beside shared frozen steps',()=>{
+ const world=fixture(),packet=new SnapshotEncoder({structureDelta:true}).encode(world,0,1);
+ const capture=new WorkerNaturalAppearance().capture(world,packet);
+ const [first,second,other]=capture.upsert;
+ const step={size:.3+.7*3/4,ripe:false,leafless:false,harvestable:false};
+ const upsert=[{...first!,...step},{...second!,...step},{...other!,...step,size:.731},...capture.upsert.slice(3)];
+ const owner=new PreparedNaturalFrameOwner(),draft=owner.prepare(world,packet,{...capture,upsert});
+ if(!draft)throw Error('Prepared appearance refused');
+ owner.commit(world,draft);
+ const frame=readPreparedNaturalFrame(world)!;
+ expect(frame.lookup(first!.id)).toStrictEqual(step);
+ expect(frame.lookup(first!.id)).toBe(frame.lookup(second!.id));
+ expect(Object.isFrozen(frame.lookup(first!.id))).toBe(true);
+ expect(frame.lookup(other!.id)).toStrictEqual({...step,size:.731});
 });
 
 test('same-tick metadata is silent, while shape identity, blight, and hydroponic support remain dirty',()=>{

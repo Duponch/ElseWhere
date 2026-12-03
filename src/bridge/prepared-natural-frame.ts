@@ -21,6 +21,16 @@ const emptyChanges:readonly number[]=Object.freeze([]);
 export interface PreparedNaturalObservation {
  readonly size:number;readonly ripe:boolean;readonly leafless:boolean;readonly harvestable:boolean;
 }
+function naturalObservation(size:number,flags:number):PreparedNaturalObservation {
+ return Object.freeze({size,ripe:!!(flags&1),leafless:!!(flags&2),harvestable:!!(flags&4)});
+}
+/** The appearance producer uses the four growth steps in floraSize. Reuse
+ * their frozen values across resources and revisions. Literal admitted sizes
+ * outside these steps still retain the exact double supplied by the packet. */
+const naturalSteps=new Map([0,1,2,3,4].map(quarter=>{
+ const size=.3+.7*quarter/4;
+ return [size,Array.from({length:8},(_,flags)=>naturalObservation(size,flags))] as const;
+}));
 export interface PreparedNaturalFrame {
  readonly epoch:number;readonly revision:number;readonly tick:number;readonly naturalCount:number;
  lookup(id:number):PreparedNaturalObservation|undefined;
@@ -209,7 +219,8 @@ export class PreparedNaturalFrameOwner {
   const frame:PreparedNaturalFrame=Object.freeze({epoch:publication.epoch,revision:publication.revision,tick:world.tick,naturalCount:count,
    lookup:(id:number):PreparedNaturalObservation|undefined=>{
     if(!safe(id,1))return;const page=pages.get(Math.floor(id/PAGE)),slot=id%PAGE,flags=page?.flags[slot]??0;if(!(flags&PRESENT))return;
-    return Object.freeze({size:page!.sizes[slot]!,ripe:!!(flags&1),leafless:!!(flags&2),harvestable:!!(flags&4)});
+    const size=page!.sizes[slot]!;
+    return naturalSteps.get(size)?.[flags&7]??naturalObservation(size,flags);
    }});
   const cropFrame:PreparedCropFrame|undefined=extended?Object.freeze({epoch:publication.epoch,revision:publication.revision,tick:world.tick,cropCount:crops.count,
    lookup:(id:number):PreparedCropObservation|undefined=>{
