@@ -5,6 +5,8 @@ import {SnapshotEncoder,SnapshotDecoder,type SnapshotMessage} from '../src/bridg
 import {MotionRecorder} from '../src/bridge/motion-tracks';
 import {PresentationChanges} from '../src/bridge/presentation-changes';
 import {createWorld,applyCommand,stepWorld,serializeWorld} from '../src/sim/index';
+import {advanceWorldCore297} from '../src/sim/engine';
+import {effectiveCore297} from '../src/sim/core-phase-297';
 import {deserializeCampaign,serializeCampaign} from '../src/sim/serialization';
 import {finalizeInitialWorldRegistry} from '../src/sim/world-map-context';
 import {newDoorState} from '../src/sim/door-rules';
@@ -14,6 +16,7 @@ import type {World} from '../src/sim/types';
 
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
 const batchTicks=Math.floor(250*6*LOCAL_TICKS_PER_SECOND/1000);
+const batchCoreTasks=Math.floor(250*6*LOCAL_TICKS_PER_SECOND*10/1000);
 function prepared(raid=false){
  // Fixed declared unit World, not a played campaign. Actual clock, SIM,
  // serializers, threat observer, motion/audio recorders and encoder remain real.
@@ -39,7 +42,17 @@ async function harness(raid=false,forcePhases=false){
  const intervals:number[]=[];vi.stubGlobal('setInterval',(callback:()=>void,ms:number)=>{wake=callback;intervals.push(ms);return 1;});
  // Controlled host tasks prevent native Node MessagePort callbacks after a test.
  vi.stubGlobal('MessageChannel',class {port1={onmessage:undefined as undefined|((event:{data:unknown})=>void),unref(){}};port2={unref(){},postMessage:(data:unknown)=>{const owned=structuredClone(data);posted.push(()=>this.port1.onmessage?.({data:owned}));}};});
- const drain=()=>{for(let i=0;posted.length&&i<64;i++)posted.shift()!();expect(posted).toHaveLength(0);};
+ // The current Worker pays one posted task per Core step. The host can
+ // reserve a full 250 ms window, plus control wakes which hold no credit.
+ const drain=()=>{
+  for(let i=0;posted.length&&i<batchCoreTasks+2;i++){
+   posted.shift()!();
+   // The first task has already reserved the batch. Let the presentation
+   // window reopen between explicit observations without issuing another wake.
+   if(forcePhases)now+=21;
+  }
+  expect(posted).toHaveLength(0);
+ };
  const realCapture=PresentationChanges.prototype.capture;
  if(forcePhases)vi.spyOn(PresentationChanges.prototype,'capture').mockImplementation(function(this:PresentationChanges,w:World){realCapture.call(this,w);return true;});
  const encoder=new SnapshotEncoder<true>({structureDelta:true,minimumStructures:1000}),motion=new RecordedMotion(),encode=encoder.encode.bind(encoder);
@@ -56,7 +69,8 @@ async function harness(raid=false,forcePhases=false){
  expect(request({type:'speed',speed:6}).reply.ok).toBe(true);
  return {input,messages,publications,order,motion,encoder,oracle,initialTick,intervals,request,saved,drain,
   setElapsed(ms:number){now=1000+ms;},wake(){wake();},failPause(){failPauseEncode=true;},
-  oracleSteps(count:number){stepWorld(oracle as World,count);return serializeCampaign(oracle);}};
+  oracleSteps(count:number){stepWorld(oracle as World,count);return serializeCampaign(oracle);},
+  oracleCoreSteps(count:number){for(let i=0;i<count;i++)advanceWorldCore297(oracle);return serializeCampaign(oracle);}};
 }
 function decoded(rows:{packet:SnapshotMessage<true>}[]){
  const reader=new SnapshotDecoder();let result:World|undefined;
@@ -75,16 +89,36 @@ test('pause confirms a played batch without duplicating its real last-tick audio
 test('every explicitly requested intermediate presentation phase remains at its played tick before pause0',async()=>{
  // Existing observer-control deliberately forces phase delivery; Core is real.
  const h=await harness(false,true),start=h.publications.length;h.setElapsed(250);h.wake();h.drain();const pause=h.request({type:'speed',speed:0});expect(pause.reply.ok).toBe(true);const rows=h.publications.slice(start),normal=rows.slice(0,-1);
- expect(normal.map(row=>[row.world.tick,row.packet.speed])).toEqual(Array.from({length:batchTicks},(_,i)=>[h.initialTick+i+1,6]));expect(rows.at(-1)?.world.tick).toBe(h.initialTick+batchTicks);expect(rows.at(-1)?.packet.speed).toBe(0);
- const oracle=deserializeCampaign(serializeCampaign(h.oracle));for(const row of normal){stepWorld(oracle as World,1);expect(row.world.tick).toBe(oracle.tick);expect(row.world.rng).toBe(oracle.rng);}expect(rows.flatMap(row=>row.packet.audioCues??[]).filter(cue=>cue.kind==='door.close')).toHaveLength(1);expect(h.saved()).toBe(h.oracleSteps(batchTicks));
+ expect(normal.filter(row=>effectiveCore297(row.world)%10===0).map(row=>[row.world.tick,row.packet.speed]))
+  .toEqual(Array.from({length:batchTicks},(_,i)=>[h.initialTick+i+1,6]));
+ expect(rows.at(-1)?.world.tick).toBe(h.initialTick+batchTicks);expect(rows.at(-1)?.packet.speed).toBe(0);
+ const oracle=deserializeCampaign(serializeCampaign(h.oracle));
+ for(const row of normal){
+  const observed=effectiveCore297(row.world);expect(observed).toBeGreaterThan(effectiveCore297(oracle));
+  while(effectiveCore297(oracle)<observed)advanceWorldCore297(oracle);
+  expect(row.world.rng).toBe(oracle.rng);expect(row.packet.speed).toBe(6);
+ }
+ expect(rows.flatMap(row=>row.packet.audioCues??[]).filter(cue=>cue.kind==='door.close')).toHaveLength(1);expect(h.saved()).toBe(h.oracleSteps(batchTicks));
 });
 test('nonzero controls apply at the current point; the20ms wake funds only the later real batch',async()=>{
  const h=await harness(false,true);expect(h.intervals).toEqual([20]);h.setElapsed(250);const changed=h.request({type:'speed',speed:3});expect(changed.reply.ok).toBe(true);expect(changed.rows.map(row=>[row.world.tick,row.packet.speed])).toEqual([[h.initialTick,3]]);
- const before=h.publications.length;h.setElapsed(500);h.wake();h.drain();const interval=h.publications.slice(before),additional=Math.floor(250*3*LOCAL_TICKS_PER_SECOND/1000);expect(interval.at(-1)?.world.tick).toBe(h.initialTick+additional);expect(interval.every(row=>row.packet.speed===3)).toBe(true);const pause=h.request({type:'speed',speed:0});expect(pause.rows).toHaveLength(1);expect(h.saved()).toBe(h.oracleSteps(additional));
+ const before=h.publications.length;h.setElapsed(500);h.wake();h.drain();
+ const interval=h.publications.slice(before),additionalCore=Math.floor(250*3*LOCAL_TICKS_PER_SECOND*10/1000);
+ expect(interval.every(row=>row.packet.speed===3)).toBe(true);
+ expect(h.motion.ticks).toContain(h.initialTick+Math.floor(additionalCore/10));
+ const pause=h.request({type:'speed',speed:0});expect(pause.rows).toHaveLength(1);
+ expect(effectiveCore297(pause.rows[0]!.world)).toBe(h.initialTick*10+additionalCore);
+ expect(h.saved()).toBe(h.oracleCoreSteps(additionalCore));
 });
 test('a real regular first-step raid pause remains immediate and its urgent token survives a later manual pause',async()=>{
  const h=await harness(true),start=h.publications.length;h.setElapsed(Math.ceil(1000/(6*LOCAL_TICKS_PER_SECOND)));h.wake();h.drain();const pause=h.request({type:'speed',speed:0});expect(pause.reply.ok).toBe(true);const rows=h.publications.slice(start);
- expect(rows).toHaveLength(2);expect(rows.map(row=>row.world.tick)).toEqual([h.initialTick+1,h.initialTick+1]);for(const row of rows)expect(row.packet).toMatchObject({speed:0,urgentThreats:{urgentHeld:true,pauseRevision:1,rows:[{kind:'raid'}]}});expect(h.saved()).toBe(h.oracleSteps(1));expect(h.publications.at(-1)?.world.raids?.active).toBeDefined();
+ const core=h.initialTick*10;
+ expect(rows.map(({world,packet})=>[effectiveCore297(world),packet.speed])).toEqual([[core+1,6],[core+10,0],[core+10,0]]);
+ expect(rows[0]!.packet.urgentThreats).toEqual({generation:1,serial:0,pauseRevision:0,urgentHeld:false,rows:[]});
+ const raidLetter={site:'home',kind:'letter',totalArrivals:1,lastTick:h.initialTick+1,lastCount:1};
+ expect(rows[1]!.packet.urgentThreats).toEqual({generation:1,serial:1,pauseRevision:1,urgentHeld:true,rows:[raidLetter]});
+ expect(rows[2]!.packet.urgentThreats).toEqual(rows[1]!.packet.urgentThreats);
+ expect(h.saved()).toBe(h.oracleSteps(1));expect(h.publications.at(-1)?.world.raids?.active).toBeDefined();
 });
 test('invalid speed refuses without mutation; subsequent manual pause does not acquire old credit',async()=>{
  const h=await harness(),before=h.saved();h.setElapsed(250);const refused=h.request({type:'speed',speed:2});expect(refused.reply).toMatchObject({ok:false,outcome:'refused'});expect(refused.rows).toEqual([]);expect(h.saved()).toBe(before);expect(h.request({type:'speed',speed:0}).reply.ok).toBe(true);expect(h.saved()).toBe(h.oracleSteps(0));expect(h.messages.some(message=>message.type==='fault')).toBe(false);
