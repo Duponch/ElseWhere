@@ -1109,3 +1109,24 @@ Le premier passage atteint 2128 fichiers et 13977 cas, dont 13354 verts, 537 éc
 - Les six contrôles météo passent en 451. Une vraie éclipse avec zéro occasion locale est acceptée en sauvegarde et en publication. Les valeurs inventées sont refusées et le témoin synthétique 199 conserve son adoption au premier tick joué. Le recommencement jusqu’à expiration reprend le même état.
 - Le contrôle de la compilation des arbres passe avec le masque d’ombre fourni par le moteur. Les nombres de pages, de triangles et de sources restent contrôlés à l’identique. La sonde de fermeture du shader confirme l’admission de la texture d’éclairage du terrain quand elle est déclarée comme texture tableau.
 - Les délais des deux cas des Forges ont été ajustés après 293,975 secondes pour un budget de 240 sur le balayage des archives et 745,184 secondes pour un budget de 660 sur les prothèses. Les autres cas de ces deux fichiers passent au premier passage.
+
+## Groupe 77
+
+Le premier passage atteint 2156 fichiers et 14101 cas, dont 13460 verts, 547 échecs et 94 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `rock-contiguous-storage` | final owner actual Source kernel uses one storage, large-map eight-page fallback and one again with same-style stable graphs |
+| `rws-import` | imports colonists with identity, traits, Core backstories, skills, priorities, health and gear |
+| `rws-import` | names every loss in the French report |
+| `scalar-ink-resource-cold` | scalar and V67 Resource routes preserve actual layouts/one-bank/main-shadow CPU packing over P-compact-full-BI-P publication |
+| `shared-actor-catalog-textures` | the actual actor gallery starts in Pastel with complete human tools and weapon poses, then switches only appearance data |
+| `ship-casket-removal-v453` | human: acquired registered campaign Vanish retains the same terminal WorldPawn and exact losses, with no invented death/corpse and exact reload |
+| `ship-casket-removal-v453` | animal: acquired registered campaign Vanish retains the same terminal WorldPawn and exact losses, with no invented death/corpse and exact reload |
+| `ship-casket-removal-v453` | mechanical: acquired registered campaign Vanish retains the same terminal WorldPawn and exact losses, with no invented death/corpse and exact reload |
+| `ship-part-save-v452` | 276 adds hull kinds,275 components continue, and future278 remains closed |
+| `ship-part-save-v452` | 275 historical fences cover actual namespaces and sparse public upserts, without reading terrain or getters |
+
+- Les 16 cas du rejeu ciblé des atlas et de la pause passent. Le décor végétal réel est refusé par le petit atlas et garde son dessin direct. La touffe commune admise sert aux mêmes contrôles de stockage des instances, de vent, d’encre et de shaders. La pause garde le premier pas réellement publié à ×6, puis deux vues du même tick Core et le même jeton de lettre.
+- Dans le petit RWS synthétique, le télescope, la ceinture bouclier, le thrumbo et le luciférium sont repris. Le rapport donne l’adaptation de la laine de mouton et signale les pertes de date, de brouillard et de flore de cette conversion sans planète. La sonde a vérifié la case du télescope et l’état initial de la ceinture portée.
+- Les trois contrôles de disparition en caisson ont dépassé leur délai initial de 30 secondes avec 316,087, 292,376 et 248,600 secondes. Ils réutilisent maintenant la même archive acquise et migrée une seule fois, toujours par le lecteur strict, puis chargent des mondes indépendants. Les trois contrôles restent disponibles séparément.

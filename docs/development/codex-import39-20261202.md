@@ -206,6 +206,27 @@ L’écart apparié médian du temps CPU du fil est de +0,630 ms sur Yes et de �
 
 La lecture et conversion de Yes à froid donnent 12,837 s [10,830–12,869] sur la base et 11,741 s [10,767–12,887] sur le 450. L’ordre est A/B, B/A puis A/B, avec un processus neuf par import. L’écart apparié médian vaut −0,064 s [−1,096 à +0,018]. Les six conversions produisent le même prochain identifiant. Les deux états de la dernière paire sont identiques hors numéro de schéma.
 
+### Qualification après la correction météo
+
+| Témoin au schéma 451 | Import | Ticks locaux | Relectures | Publications adoptées | Anniversaire natif |
+| --- | ---: | ---: | --- | ---: | --- |
+| Yes | 10,482 s | 600 | Identiques avant et après | 4 | Hors carte, 44 → 45 ans |
+| Test | 11,100 s | 600 | Identiques avant et après | 4 | Hors carte, 70 → 71 ans |
+| GeneratedSave, mode développeur | 7,748 s | 600 | Identiques avant et après | 4 | Sur carte, 29 → 30 ans |
+
+Les trois originaux gardent leur empreinte. Les trois contrôles de contrat et les trois listes de pertes restent vides. Les causes terminales absentes du dossier source de Yes restent indéterminables.
+
+Le rejeu du 451 répète le banc esbuild sans `--keep-names` contre `d1af9ebb`. Les 120 macros d’échauffement précèdent douze paires alternées de 50 macros dans un même processus. Les états complets et les messages concordent après 720 macros, hors numéro de schéma.
+
+| Monde | Base médiane [étendue], ms par tick | 451 médiane [étendue], ms par tick | Écart apparié médian [étendue], ms | Paires plus rapides |
+| --- | ---: | ---: | ---: | ---: |
+| Yes | 20,937 [15,721–30,151] | 20,389 [16,200–30,851] | +0,484 [−5,936 à +5,333] | 5/12 |
+| Les Forges | 33,028 [24,625–43,046] | 34,989 [26,198–46,232] | +0,198 [−5,685 à +15,017] | 6/12 |
+
+L’écart apparié médian du temps CPU du fil vaut +0,310 ms sur Yes et +0,330 ms sur Les Forges. Les étendues appariées traversent zéro et la limite d’absence de ralentissement reste à établir.
+
+Pour l’import froid de Yes, les trois paires A/B, B/A et A/B donnent 10,855 s [10,644–10,870] sur la base et 10,640 s [10,637–10,723] en 451. L’écart apparié médian vaut −0,132 s [−0,233 à −0,004]. Toutes les conversions ont le même prochain identifiant. Les deux états de la dernière paire concordent hors schéma.
+
 ## Sélection de régression
 
 Le [registre des échecs et de leurs corrections](codex-import39-regression-20261202.md) suit la couverture des fichiers et les reprises ciblées. Le contrôle des capsules accepte les valeurs de loisir du nouvel Atterrissage 447. Les six créations concernées passent leurs deux relectures et la reprise jusqu’à l’ouverture. Le catalogue de recettes autorise la viande humaine dès la création d’une facture de fourrage. Les deux Architectes affichent les coûts avec le matériau choisi. Les caissons ordinaires et spatiaux explosent au dernier tick de leur mèche à partir de leur dernier état admissible. L’éclairage des plantes lit les fonctions de toiture après leur initialisation. L’alphacastor utilise le masque `DendrovoreAnimal`, y compris les croquettes et les produits agricoles récoltés compatibles. Le seuil des anciens schémas reste en vigueur. Le typage complet passe.
