@@ -16,6 +16,8 @@ import {ImportNotes} from '../src/import/rimworld/notes.ts';
 import {readRwsSave,readThing} from '../src/import/rimworld/rws-save.ts';
 import {parseXml} from '../src/import/rimworld/xml.ts';
 import {readFileSync} from 'node:fs';
+import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
+import {createWorld} from '../src/sim/index.ts';
 
 /** Prepared event-only physical owner. Its partial Planet marker is an input
  * to native terrain/region readers, never a saved or generated planet claim. */
@@ -79,6 +81,18 @@ it('retains the local-boundary receipt of an existing glowing pod during a physi
    glowPod:{revision:1,madeAtCore:0,ageCore:-1,lastCore:10}};
  expect(validCaveHiveBuilding256(pod,w.schemaVersion,w)).toBe(true);
  expect(validCaveHiveBuilding256({...pod,glowPod:{...pod.glowPod,lastCore:16}},w.schemaVersion,w)).toBe(false);
+});
+
+it('rejects a tunnel sharing an identity with a settler on a map without other reserved owners',()=>{
+ const w=createWorld(461,32,32) as InfestationWorld461;
+ const tunnel=createInfestationTunnel461(w,18*32+18,new WorldGenerationRandom(73));
+ w.infestation461={revision:1,tunnels:[tunnel]};
+ const checkpoint=structuredClone(new SnapshotEncoder().encode(w,0,1,true));
+ expect(checkpoint.kind).toBe('checkpoint');if(checkpoint.kind!=='checkpoint')throw Error('Missing checkpoint');
+ expect(new SnapshotDecoder().adopt(checkpoint).status).toBe('applied');
+ const corrupt=structuredClone(checkpoint);
+ corrupt.world.infestation461!.tunnels[0]!.id=corrupt.world.pawns[0]!.id;
+ expect(new SnapshotDecoder().adopt(corrupt)).toMatchObject({status:'resync',reason:'Identité de tunnel déjà utilisée.'});
 });
 
 it('emerges into a distinct enabled Hive with real forbidden jelly, then wakes and generates insects on its native ticks',()=>{
