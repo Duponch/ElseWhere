@@ -1,5 +1,58 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Schéma 446 · `codex-perf16` · 3 décembre
+
+Départ `08c74431`. Yes est réimporté à zéro tic et sans planète. Les Forges gardent le témoin public de 80 colons. Les données de la session sont sous `tmp/perf-20261202/perf16/`.
+
+### État résident et ancrage graphique
+
+Les phases conservent le même prédécesseur pour l’allocateur, les acteurs, les tâches, les personnages du monde, la flore et les sections de campagne. Les tableaux transportent les lignes modifiées dans l’ordre exact. Les objets transportent les champs modifiés. Les besoins restent dans les lignes d’acteurs et la végétation visible garde son journal de ressources et son lecteur d’apparence existants. Les formes non prises en charge (clés nouvelles, objets partagés avec un autre champ) suivent la voie littérale dans la même transaction.
+
+À ×6, une phase calme peut conserver l’ancrage graphique si le plan de slots des acteurs et le propriétaire de la carte concordent. Les acteurs doivent désormais citer la nouvelle révision du monde, même quand l’ancrage graphique est le même. Les changements urgents et les changements de carte continuent de créer leur ancrage. L’ancrage calme complet revient à la première publication due après trois secondes. Les mises à jour d’état et de mouvement gardent leur cadence d’origine.
+
+Dans le rendu, une phase appliquée sur le même ancrage consulte le journal des structures avant de relire les feux et le vent. Le compilateur statique ne repasse que si le relief, les cases ou la révision des ressources visuelles ont changé. Une discontinuité de présentation retombe sur l’application complète. Les autres consommateurs, notamment les acteurs et les ressources visuelles qui changent, sont encore appelés sur chaque état confirmé.
+
+Le rejeu indépendant reconstitue 45 mondes et 554 messages après 134 macro-tics sur Yes, 39 mondes et 743 messages après 135 macro-tics aux Forges. Les deux sauvegardes et les 105 et 577 événements audio, dans l’ordre, sont identiques. Quatre des cinq phases calmes gardent l’ancrage précédent sur chaque témoin. Sur Les Forges, quatre phases transportent 471 lignes de travaux et 28 écritures du domaine des personnages du monde. Les cinq phases portent 20 écritures de flore et cinq écritures de la carte de campagne. Données `strict-*-compare.json` et `strict-*-b.json`.
+
+| Yes ×6, trois paires Chrome de 12 s | A → B |
+|---|---|
+| Ancrages complets appliqués/s | 2,66 / 2,58 / 3,08 → 2,41 / 2,41 / 2,50 |
+| Phases appliquées sans nouvel ancrage/s | 0 → 0,50 / 0,58 / 0,50 |
+| Adoption par ancrage complet, ms | 17,80 / 20,35 / 14,52 → 24,57 / 20,97 / 23,71 |
+| Application par ancrage complet, ms | 18,03 / 22,94 / 13,37 → 17,28 / 13,65 / 15,55 |
+| Macro-tics publiés/s | 30,29 / 22,89 / 35,46 → 32,57 / 34,95 / 34,49 |
+
+L’adoption par ancrage augmente sur Yes. Les phases conservant l’ancrage coûtent 28,81–33,73 ms à adopter et 11,96–12,58 ms à appliquer. L’écart de débit par paire va de −0,97 à +12,06 macro-tics/s. La plage du candidat est plus serrée dans ces trois relevés.
+
+| Les Forges ×6, trois paires Chrome de 12 s | A → B |
+|---|---|
+| Ancrages complets appliqués/s | 1,00 / 1,00 / 0,92 → 0,42 / 0,33 / 0,42 |
+| Phases appliquées sans nouvel ancrage/s | 0 → 0,58 / 0,58 / 0,58 |
+| Adoption par ancrage complet, ms | 64,45 / 57,23 / 51,43 → 43,98 / 54,17 / 47,84 |
+| Application par ancrage complet, ms | 60,13 / 58,07 / 51,00 → 45,68 / 56,00 / 46,14 |
+| Macro-tics publiés/s | 21,88 / 24,90 / 30,72 → 30,87 / 25,62 / 30,88 |
+
+Les ancrages complets diminuent dans chaque paire. Les phases conservant l’ancrage coûtent 60,41–64,59 ms à adopter et 49,31–53,24 ms à appliquer. Le gain de débit par paire s’étend de +0,16 à +8,99 macro-tics/s. Le volume d’états confirmés appliqués reste proche d’un par seconde. L’adoption totale garde donc un poids important même quand les ancrages se raréfient.
+
+Ordre A/B, B/A puis A/B pour chaque colonie. Les deux bras d’une paire utilisent le même Chrome, en client normal WebGPU, son et musique coupés. La première série a atteint le délai de chargement des ombres dans le témoin des Forges. Une reprise a enregistré le débit sans la ventilation des compteurs d’application. Ces traces restent archivées à part. Les paires reprises en entier avec cette ventilation ont servi au tableau. Le passage sans témoin a notamment enregistré 6,65 macro-tics/s dans le candidat sous forte charge. Aucune perte de périphérique WebGPU n’apparaît dans les journaux. Les dix-huit comparaisons de pixels à état égal concordent. Données `state-windows.json`, `state-{yes,forges}-*.json` et les traces `premier-passage-*` et `sans-attribution-*`.
+
+### Dessins directs déjà préparés
+
+Sur Yes à ×1, l’échantillon Chrome de trois secondes attribue 64,4 % du temps inclusif de `renderScene` à `_renderObjectDirect` et 39,7 % à `updateForRender`. Le nouveau chemin conserve les objets natifs, le pipeline et les groupes de liaison des dessins isolés déjà certifiés. Il rejoue les écritures partagées et soumet le dessin dans le passage actif. La liaison courante reste disponible pour le dessin suivant. Une révision de producteur, de ressource ou de contexte invalide la préparation.
+
+| Yes ×1, cinq paires de 30 s, A/B puis B/A en alternance | A → B |
+|---|---|
+| Dessins dispensés de préparation par image | 8,98 / 9,21 / 9,50 / 9,15 / 9,09 → 11,25 / 11,18 / 11,27 / 11,29 / 11,28 |
+| CPU moyen de `renderScene`, ms | 4,34 / 4,31 / 3,55 / 4,32 / 4,16 → 4,32 / 4,12 / 4,03 / 3,23 / 4,02 |
+| p95 RAF, ms | 13,1 / 12,5 / 9,5 / 13,2 / 14,5 → 11,9 / 11,7 / 13,4 / 8,0 / 10,4 |
+| Images/s | 145,2 / 149,3 / 177,8 / 149,1 / 136,6 → 149,4 / 153,5 / 157,1 / 203,1 / 164,0 |
+
+Le p95 baisse dans quatre des cinq paires, avec un écart de −5,2 à +3,9 ms. Le CPU moyen de rendu varie de −1,09 à +0,48 ms. La cible de 5 ms reste ouverte. Les mesures de ce tableau permutent les chemins dans une seule partie, sur le même build. Le profil du candidat attribue 60,2 % de `renderScene` à `_renderObjectDirect`. Les échantillons de profilage restent séparés des mesures de cadence. Données `render-windows.json` et `render-*.cpuprofile`.
+
+L’essai aux Forges à ×6 donne des p95 de **22,0 / 27,2 / 31,7 / 31,0 / 47,6 → 25,2 / 18,1 / 61,9 / 94,4 / 38,0 ms**. Le CPU de rendu augmente dans quatre paires. Le chemin direct est donc activé à ×1. Les pixels des deux chemins concordent à trois angles sur chacune des colonies. Un second contrôle aux Forges compare les pixels après la révision 300, qui conserve l’ancrage 298, puis après exécution des lecteurs graphiques de la voie complète au même instant. Les empreintes sont identiques. Donnée `render-forges-retained-pixels.json`.
+
+Le typage final, les 134 tests ciblés en quatre groupes et le dernier groupe de 31 tests passent avec un seul worker Vitest. Le dernier groupe couvre à nouveau la phase, les acteurs et les deux tests de faune voisins. Le rejeu final confirme aussi les champs de recherche et d’historique ajoutés au journal de campagne. Les prochains postes sont le coût d’adoption des phases sur Yes, les lecteurs graphiques encore communs aux deux chemins aux Forges, et les écritures de nœuds et de liaisons que la préparation native conserve sur Yes.
+
 ## Schéma 446 · `codex-perf15`
 
 Départ `b4ede5d8`. Yes est réimporté à zéro tic et sans planète. Les Forges gardent le témoin public de 80 colons. Les données de cette session sont sous `tmp/perf-20261202/perf15/`.
