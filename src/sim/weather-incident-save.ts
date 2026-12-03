@@ -1,17 +1,36 @@
-import {MISC_CHECK_INTERVAL,MISC_FIRST_CHECK,MISC_INTRO_TICK,MISC_COLD_COOLDOWN,MISC_ECLIPSE_COOLDOWN,type CassandraMiscCalendar} from './cassandra-misc.ts';
+import {MISC_CHECK_INTERVAL,MISC_FIRST_CHECK,MISC_INTRO_TICK,MISC_COLD_COOLDOWN,MISC_ECLIPSE_COOLDOWN,type CassandraMiscCalendar,type WeatherIncidentState} from './cassandra-misc.ts';
+import {WORLD_CHECK_INTERVAL,WORLD_FIRST_CHECK} from './cassandra-world.ts';
 import {TICKS_PER_DAY,type World} from './types.ts';
 
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
-const keys=(v:Record<string,unknown>,required:string[],optional:string[]=[])=>required.every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>required.includes(k)||optional.includes(k));
+const keys=(v:Record<string,unknown>,required:readonly string[],optional:readonly string[]=[])=>required.every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>required.includes(k)||optional.includes(k));
+const weatherFields=['adoptedAt','coldSnaps','eclipses'];
+const legacyWeatherFields=['lastColdSnapStart','lastEclipseStart','coldSnap','eclipse'];
+const worldEclipseWeatherFields=[...legacyWeatherFields,'worldEclipses451'];
 
-/** Prospective climate incidents share the existing Misc opportunities, not
- * a second storyteller stream. Histories do not allocate entities or owners. */
-export function validWeatherIncidents(value:unknown,version:number,w:Pick<World,'tick'>,calendar:Pick<CassandraMiscCalendar,'adoptedAt'|'heatwaves'|'opportunities'|'active'>):boolean {
+/** Old undifferentiated eclipses keep their original Misc budget. */
+export function miscEclipseCount(weather:WeatherIncidentState|undefined):number {
+  return weather?weather.eclipses-(weather.worldEclipses451??0):0;
+}
+
+export function validWeatherIncidents(value:unknown,version:number,w:Pick<World,'tick'|'worldIncidents'>,calendar:Pick<CassandraMiscCalendar,'adoptedAt'|'heatwaves'|'opportunities'|'active'>):boolean {
   if(value===undefined)return true;
-  if(version<200||!object(value)||!keys(value,['adoptedAt','coldSnaps','eclipses'],['lastColdSnapStart','lastEclipseStart','coldSnap','eclipse'])
-    ||!int(value.adoptedAt,calendar.adoptedAt,w.tick)||!int(value.coldSnaps)||!int(value.eclipses)
-    ||value.coldSnaps+value.eclipses+calendar.heatwaves>calendar.opportunities)return false;
+  if(version<200||!object(value)||!keys(value,weatherFields,version>=451?worldEclipseWeatherFields:legacyWeatherFields)
+    ||!int(value.adoptedAt,calendar.adoptedAt,w.tick)||!int(value.coldSnaps)||!int(value.eclipses))return false;
+  let worldEclipses=0;
+  if('worldEclipses451' in value){
+    const provenance=Object.getOwnPropertyDescriptor(value,'worldEclipses451');
+    const agenda=w.worldIncidents;
+    if(version<451||!provenance?.enumerable||!Object.hasOwn(provenance,'value')||!int(provenance.value,1,value.eclipses)
+      ||!agenda||!int(agenda.adoptedAt)||!int(agenda.opportunities)||!int(agenda.flares)||!int(agenda.auroras??0))return false;
+    worldEclipses=provenance.value;
+    const firstWorldCheck=Math.max(WORLD_FIRST_CHECK,(Math.floor(agenda.adoptedAt/WORLD_CHECK_INTERVAL)+1)*WORLD_CHECK_INTERVAL);
+    if(worldEclipses>agenda.opportunities-agenda.flares-(agenda.auroras??0)
+      ||!int(value.lastEclipseStart,firstWorldCheck+(worldEclipses-1)*MISC_ECLIPSE_COOLDOWN,w.tick)
+      ||value.lastEclipseStart%WORLD_CHECK_INTERVAL!==0)return false;
+  }
+  if(value.coldSnaps+value.eclipses-worldEclipses+calendar.heatwaves>calendar.opportunities)return false;
   const checks:[string,string,string,number,number,number][]=[
     ['coldSnaps','lastColdSnapStart','coldSnap',MISC_COLD_COOLDOWN,1.5*TICKS_PER_DAY,3.5*TICKS_PER_DAY],
     ['eclipses','lastEclipseStart','eclipse',MISC_ECLIPSE_COOLDOWN,.75*TICKS_PER_DAY,1.25*TICKS_PER_DAY],

@@ -6,7 +6,7 @@ import {isMoodPool350} from './mood-pool-memories-350.ts';
 import {tempMapModern261,tempMapAdoptedAtCore261} from './temp-map-incidents-261.ts';
 import { MISC_CHECK_INTERVAL,MISC_FIRST_CHECK,MISC_HEAT_COOLDOWN,MISC_INTRO_TICK } from './cassandra-misc.ts';
 import { TICKS_PER_DAY,type World } from './types.ts';
-import {validWeatherIncidents} from './weather-incident-save.ts';
+import {miscEclipseCount,validWeatherIncidents} from './weather-incident-save.ts';
 import {validShortCircuits} from './short-circuit-save.ts';
 import {validCropBlightCalendar} from './plant-blight-save.ts';
 import {validToxicFalloutCalendar294} from './toxic-fallout-save-294.ts';
@@ -81,7 +81,7 @@ export function validMiscIncidents(value:unknown,version:number,world:Pick<World
   return validWeatherIncidents(value.weather,version,world,calendar)&&validShortCircuits(value.shortCircuits,version,world,calendar)
     &&validCropBlightCalendar(value.cropBlights,version,world,calendar)
     &&validToxicFalloutCalendar294(toxic?.value,version,world as World,calendar)
-    &&(value.cropBlights===undefined&&toxic===undefined||calendar.heatwaves+(calendar.weather?.coldSnaps??0)+(calendar.weather?.eclipses??0)+(calendar.shortCircuits?.count??0)+(calendar.cropBlights?.count??0)+(calendar.toxicFallout?.count??0)+(calendar.resourcePods305??0)+(calendar.volcanicWinters310??0)+(calendar.psychicDrones350??0)+(calendar.psychicSoothes350??0)<=calendar.opportunities)
+    &&(value.cropBlights===undefined&&toxic===undefined||calendar.heatwaves+(calendar.weather?.coldSnaps??0)+miscEclipseCount(calendar.weather)+(calendar.shortCircuits?.count??0)+(calendar.cropBlights?.count??0)+(calendar.toxicFallout?.count??0)+(calendar.resourcePods305??0)+(calendar.volcanicWinters310??0)+(calendar.psychicDrones350??0)+(calendar.psychicSoothes350??0)<=calendar.opportunities)
     &&validResourcePods305(value,world.tick)&&validVolcanicWinters310(value,world.tick)&&validPsychic350(value,version,world.tick)
     &&validRecentIncidents341(value.recent341,version,HOME_RECENT_INCIDENTS_341);
 }

@@ -1,5 +1,6 @@
 import {MISC_CHECK_INTERVAL,MISC_FIRST_CHECK,MISC_INTRO_TICK,type CassandraMiscCalendar} from './cassandra-misc.ts';
 import {TICKS_PER_DAY,type World} from './types.ts';
+import {miscEclipseCount} from './weather-incident-save.ts';
 
 type Context=Pick<World,'tick'>&Partial<Pick<World,'width'|'height'|'nextId'>>;
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -11,7 +12,7 @@ export function validShortCircuits(value:unknown,version:number,w:Context,calend
   if(value===undefined)return true;
   if(version<201||!object(value)||!keys(value,['adoptedAt','count'],['lastStart','last'])
     ||!int(value.adoptedAt,calendar.adoptedAt,w.tick)||!int(value.count)
-    ||value.count+calendar.heatwaves+(calendar.weather?.coldSnaps??0)+(calendar.weather?.eclipses??0)>calendar.opportunities)return false;
+    ||value.count+calendar.heatwaves+(calendar.weather?.coldSnaps??0)+miscEclipseCount(calendar.weather)>calendar.opportunities)return false;
   if(value.count===0)return value.last===undefined&&value.lastStart===undefined;
   const last=value.last,start=value.lastStart;
   const first=value.adoptedAt<MISC_INTRO_TICK&&calendar.adoptedAt<MISC_INTRO_TICK?MISC_INTRO_TICK

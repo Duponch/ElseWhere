@@ -218,6 +218,8 @@ Le schéma 450 conserve le stock physique déjà généré par le commerce exoti
 
 Le contrôleur d’un changement de tenue historique établit maintenant sa durée maximale à partir des vêtements admis par le schéma du fichier. Une ancienne tâche de casque ne peut hériter de la durée d’une capuche introduite ultérieurement. Une sauvegarde de test réellement construite en 244 accepte les neuf ticks du casque et refuse les quatorze ticks forgés.
 
+Depuis le 329, le calendrier mondial tire les éclipses. Les gardes du calendrier local imputaient encore chaque éclipse à ses propres occasions, puis refusaient l’état du monde après le tirage mondial. Le 451 conserve le nombre d’éclipses issues du tirage mondial dans l’historique climatique. Il contrôle ce nombre avec les occasions du calendrier mondial et leur délai réel. Les compteurs antérieurs conservent leur interprétation et le passage du 450 change le seul numéro.
+
 ## Présentation
 
 La sonde locale n’a pas pu joindre le serveur Vite. La version empaquetée, ouverte par Chrome avec musique et sons désactivés, a exécuté le minage et relevé 7 551 images, cinq sauts sur les données brutes et aucune roche occupée. La limite globale de 180 secondes a interrompu la sonde avant la fin de l’abattage. La présentation complète reste à qualifier.

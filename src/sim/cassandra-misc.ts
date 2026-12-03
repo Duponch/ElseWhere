@@ -49,6 +49,8 @@ export const MISC_ECLIPSE_COOLDOWN=15*TICKS_PER_DAY;
 
 export interface WeatherIncidentState {
   adoptedAt:number;coldSnaps:number;eclipses:number;
+  /** Eclipses whose successful ticket was charged to the World calendar. */
+  worldEclipses451?:number;
   lastColdSnapStart?:number;lastEclipseStart?:number;
   coldSnap?:{start:number;end:number};eclipse?:{start:number;end:number};
 }

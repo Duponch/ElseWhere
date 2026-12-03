@@ -56,6 +56,12 @@ export function electricityDisabledAtCore(world:World,coreTick:number):boolean {
   const active=world.worldIncidents?.active;
   return !!active&&coreTick>active.start*10&&coreTick<=active.endCore;
 }
+function resolveWorldEclipse(world:World,state:CassandraWorldCalendar):boolean {
+  const misc=world.miscIncidents;
+  if(!misc||!resolveSelectedEclipse(world,misc,()=>random(state)))return false;
+  if(world.schemaVersion>=451&&misc.weather)misc.weather.worldEclipses451=(misc.weather.worldEclipses451??0)+1;
+  return true;
+}
 /** Called AFTER advancePower: its ten boundaries still see the ending condition. */
 export function advanceWorldIncidents(world:World):void {
   const state=world.worldIncidents;if(!state||!world.gameProfile)return;
@@ -74,7 +80,7 @@ export function advanceWorldIncidents(world:World):void {
   const ticket=random(state)*4;
   // Eclipse and Aurora keep their absent tickets; no retries or renormalization.
   // Schema 329: the eclipse is this World component's Core incident.
-  if(ticket<1.5&&world.schemaVersion>=329&&world.miscIncidents)resolveSelectedEclipse(world,world.miscIncidents,()=>random(state));
+  if(ticket<1.5&&world.schemaVersion>=329)resolveWorldEclipse(world,state);
   else if(ticket>=1.5&&ticket<2.8)resolveSelectedSolarFlare(world);
   else if(ticket>=2.8&&isMiscIncidents305(Number(world.schemaVersion)))resolveSelectedAurora305(world,()=>random(state));
 }
@@ -84,7 +90,7 @@ export function advanceWorldIncidents(world:World):void {
  * consumed without a retry. */
 function drawWorldIncident341(world:World,state:CassandraWorldCalendar,recent:(id:string)=>number):void {
   const rows:{id:WorldRecentIncident341;weight:number;resolve:()=>boolean}[]=[
-    {id:'eclipse',weight:1.5,resolve:()=>!!world.miscIncidents&&resolveSelectedEclipse(world,world.miscIncidents,()=>random(state))},
+    {id:'eclipse',weight:1.5,resolve:()=>resolveWorldEclipse(world,state)},
     {id:'solar-flare',weight:1.3,resolve:()=>resolveSelectedSolarFlare(world)},
     {id:'aurora',weight:1.2,resolve:()=>resolveSelectedAurora305(world,()=>random(state))},
   ];
