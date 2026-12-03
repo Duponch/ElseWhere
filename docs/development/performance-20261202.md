@@ -1,5 +1,64 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf30` · Deltas résidents des acteurs et applications graphiques
+
+Témoin main `f2ca3f451`, schéma 476. Le relevé à horloge contrôlée confirme 22 ancrages forcés et 8 envois calmes sur Yes dans les 3 000 premiers tics Core à ×6. Les Forges ont 16 envois calmes, dont 2 ancrages graphiques et 14 sections résidentes. Chargement et commande de vitesse sont exclus.
+
+| Dépendance | Témoin Yes | Refus du paquet d'acteurs |
+| --- | ---: | --- |
+| Portage animal | 10 | Le lecteur de pose anime les animaux présents. L'attache graphique du chargement utilise l'inventaire et le choix de pile du World. Trois refus correspondent uniquement à des passages de l'arrêt à la marche. Les sept autres changent au moins une pile représentée, dont un en même temps qu'un départ. |
+| Tenue | 9 | L'atlas, les couleurs du rig et les ceintures lisent les piles portées. La phase de pose réutilise la préparation des tenues de l'ancrage. |
+| Loisir | 2 | Les deux départs sont une lecture sur siège et une partie de poker. L'assise, la rotation du corps et les effets relisent la structure ou l'acteur référencé. |
+| Effectif animal | 1 | Les lignes physiques et la lecture du mouvement sont indexées dans une liste d'identifiants figée par l'ancrage. Retirer un animal invalide cette liste. |
+
+Les trois premières familles utilisent le delta résident et ses colonnes existantes. L'envoi confirme le même World au même tic, avec ses piles, acteurs et références. Le lecteur garde l'ancrage graphique quand le prédécesseur, la vitesse, le propriétaire de carte, le terrain et l'ordre des acteurs le permettent. Cet envoi reprend le chemin d'application par section et ses réutilisations de pages et de groupes. La limite existante de 3 s pour le réancrage graphique s'applique aussi à ces sections. Un changement d'effectif, de terrain ou une autre cause dure concomitante garde le chemin complet. Le calendrier des envois d'état et les tics de décision restent ceux du témoin.
+
+| Motif sur 300 macro-tics à ×6 | Yes, ancrages complets | Yes, sections résidentes | Les Forges, ancrages complets | Les Forges, sections résidentes |
+| --- | ---: | ---: | ---: | ---: |
+| Portage animal | 10 → 0 | 0 → 10 | 0 → 0 | 0 → 0 |
+| Tenue | 9 → 0 | 0 → 9 | 0 → 0 | 0 → 0 |
+| Loisir | 2 → 0 | 0 → 2 | 0 → 0 | 0 → 0 |
+| Effectif animal | 1 → 1 | 0 → 0 | 0 → 0 | 0 → 0 |
+| Échéance calme | 0 → 2 | 8 → 6 | 2 → 2 | 14 → 14 |
+| Total | 22 → 3 | 8 → 27 | 2 → 2 | 14 → 14 |
+
+Yes conserve 30 révisions confirmées et Les Forges 16 dans le décompte à horloge contrôlée. Sur Yes, deux échéances calmes reprennent le réancrage périodique désormais sauté par les sections d'acteurs. Le Worker effectue encore sa capture d'état à ces révisions et joint les deltas requis pour que le Main reconstruise le World. Le gain structurel porte sur le nombre de reconstructions graphiques. Relevés par révision `tmp/perf-20261202/perf30/{trace,candidate}-{yes,forges}.json.fulls.json`.
+
+Le rejeu avec oracles indépendants compare 735 messages, 53 états et 315 événements audio sur Yes, puis 949 messages, 36 états et 1 803 événements audio aux Forges. Les messages reconstruits, les états confirmés, les sons et les sauvegardes finales sont identiques octet pour octet. La comparaison brute de Yes trouve 699 enveloppes binaires identiques et 27 différences aux révisions qui changent de voie graphique. Ces révisions sont contrôlées après expansion indépendante. Les 726 enveloppes brutes des Forges sont identiques. Rapports `candidate-300-*-compare.json` et relevés avant expansion `candidate-300-*-replay.json.wire.json`.
+
+### Chrome WebGPU
+
+Chaque bras repart de la sauvegarde, avec une seule partie, son et musique coupés. La première série alterne A/B puis B/A dans une même instance de Chrome. Les troisièmes paires de Yes à ×1 et ×6 reprennent les mêmes builds dans une seconde instance et tracent aussi les tâches longues et les applications graphiques d'au moins 10 ms. Après 5 s d'échauffement, les fenêtres durent 50 s à ×1, 20 s à ×3 et 16 s à ×6. La fenêtre ×1 couvre ainsi environ 300 macro-tics et atteint les changements de tenue et de loisir. L'encodage et la préparation sont mesurés en ms par macro-tic, l'adoption et l'application en ms par publication d'état. Les deux seuils comptent les intervalles entre callbacks RAF consécutifs.
+
+| Colonie, vitesse et paire | Worker, encodage et préparation | Main, adoption | Main, application | RAF > 50 ms | RAF > 100 ms | Macro-tics/s confirmés |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Yes ×1, 1 | 18,57 → 18,51 | 16,05 → 16,83 | 12,52 → 12,65 | 13 → 16 | 0 → 1 | 6,00 → 6,01 |
+| Yes ×1, 2 | 18,25 → 17,91 | 15,66 → 14,76 | 12,25 → 11,58 | 13 → 12 | 0 → 1 | 6,01 → 6,00 |
+| Yes ×1, 3 | 19,03 → 20,02 | 21,35 → 22,82 | 17,96 → 18,56 | 29 → 44 | 8 → 7 | 6,00 → 6,00 |
+| Yes ×3, 1 | 8,10 → 7,60 | 20,26 → 18,48 | 17,40 → 16,23 | 18 → 13 | 0 → 0 | 17,99 → 18,02 |
+| Yes ×3, 2 | 7,93 → 7,72 | 19,83 → 19,44 | 17,13 → 16,69 | 11 → 14 | 2 → 2 | 17,96 → 17,99 |
+| Yes ×6, 1 | 6,36 → 7,96 | 28,70 → 33,57 | 24,67 → 20,69 | 34 → 41 | 3 → 6 | 35,25 → 32,78 |
+| Yes ×6, 2 | 6,59 → 6,64 | 29,31 → 28,57 | 20,23 → 21,14 | 36 → 33 | 2 → 1 | 34,89 → 34,77 |
+| Yes ×6, 3 | 11,20 → 8,16 | 35,91 → 35,32 | 23,33 → 24,01 | 74 → 59 | 9 → 4 | 27,92 → 30,66 |
+| Les Forges ×1, 1 | 18,99 → 18,98 | 19,70 → 20,18 | 20,44 → 19,84 | 40 → 32 | 1 → 1 | 6,00 → 6,00 |
+| Les Forges ×1, 2 | 19,23 → 19,32 | 19,61 → 20,91 | 20,77 → 21,40 | 39 → 43 | 1 → 3 | 5,99 → 5,96 |
+| Les Forges ×3, 1 | 7,64 → 7,92 | 29,75 → 30,75 | 28,24 → 29,22 | 35 → 46 | 8 → 13 | 17,76 → 17,97 |
+| Les Forges ×3, 2 | 7,55 → 8,00 | 31,75 → 32,45 | 28,37 → 29,83 | 41 → 49 | 9 → 12 | 17,97 → 17,57 |
+| Les Forges ×6, 1 | 5,43 → 5,20 | 47,18 → 60,54 | 33,49 → 39,35 | 40 → 34 | 14 → 16 | 35,02 → 32,66 |
+| Les Forges ×6, 2 | 5,87 → 4,92 | 59,06 → 49,51 | 41,09 → 35,23 | 36 → 35 | 15 → 13 | 31,61 → 35,29 |
+
+Les deux paires Yes ×3 baissent de 0,39 à 1,78 ms en adoption et de 0,44 à 1,17 ms en application. Les intervalles longs restent dispersés aux trois vitesses. À ×6, les écarts appariés de débit vont de −2,47 à +2,73 macro-tics/s sur Yes et de −2,36 à +3,68 aux Forges. Aux Forges à ×1 et ×3, la nouvelle voie est inactive dans les fenêtres mesurées et les longs intervalles varient d'une paire à l'autre. Les pixels à l'ouverture coïncident dans les 14 paires. Données `client30-x*.json`.
+
+Dans la reprise Yes ×1, 6 des 8 intervalles du témoin au-dessus de 100 ms et 5 des 7 du candidat ne recouvrent aucune application d'au moins 10 ms. Les quatre applications relevées durent de 14 à 30 ms. Dans la reprise ×6, le candidat compte 4 intervalles au-dessus de 100 ms, dont un recouvre une application de 83 ms. Les traces distinguent donc le coût des applications et les autres tâches du fil principal.
+
+### Qualification
+
+Le typage et 186 tests dans 20 fichiers passent, dont les contrôles de pause, de changement de vitesse, de capture native, de préparation de surface et de cycle de vie du rendu. Le rejeu mixte à ×1, ×3 et ×6 ajoute 554 messages sur Yes et 773 aux Forges, avec les mêmes états, sons et sauvegardes. Avant expansion, 10 en-têtes graphiques changent sur Yes et les 532 autres enveloppes coïncident. Les 547 enveloppes brutes des Forges coïncident. Rapports `candidate-mixed-*-compare.json`.
+
+Le lanceur `test:presentation` atteint sa limite de 180 s avant la fin de l'abattage. L'exécution directe des mêmes séquences et assertions dans Chrome qualifie le candidat, avec 10 565 soumissions en minage et 10 518 en abattage. Au tic 2 157, le curseur de présentation avance de 0,853 tic local en 23,7 ms, soit 36 tics locaux/s, sans recalage. Rapport `tmp/test-runs/perf30-clock-direct/artifacts/harvest-sync-verification.json`.
+
+La trace historique de perf28 montre deux applications graphiques de 62 et 25 ms. Au tic 2 157, le curseur passe de 2 154,447 à 2 158,712 entre deux callbacks espacés de 4 ms. Sur le témoin main, la sonde ajoute ces deux durées aux applications dans cette fenêtre. Elle reproduit au même tic une discontinuité refusée par le test. La réception groupée fait avancer la borne confirmée à 2 162,5. La branche d'excès d'historique de `MotionTimeline.adopt` replace alors le curseur de 2 157,063 à 2 161,204, soit 36 ms derrière cette borne à ×6. Le changement de vitesse date de plusieurs centaines de millisecondes et le seuil du rattrapage après silence ne se déclenche pas dans ce passage. Le saut vient du recalage graphique à la réception. Le plafond de rattrapage de 250 ms est conservé. La sonde instrumentée est locale et aucune modification de l'horloge n'est livrée. Relevés `tmp/test-runs/{perf28-presentation-watchdog,perf30-clock-stress}/artifacts/harvest-sync-verification.json`.
+
 ## `codex-perf29` · Déclenchement des Fulls et horloges de pourriture
 
 Témoin `40b6ec5d`, schéma 476. La sonde du Worker suit les 3 000 premiers tics Core après le passage à ×6 depuis chaque sauvegarde. Elle relève le motif de chaque envoi, les écritures depuis l'envoi précédent et les lignes ou colonnes réellement produites par chaque section. Le chargement et le changement de vitesse sont exclus du compte. Les relevés par révision sont dans `tmp/perf-20261202/perf29/trace-{forges,yes}.json.fulls.json`.
