@@ -23,9 +23,21 @@ import {adoptRainElectrical} from '../../sim/rain-electric.ts';
 import {newQuestCalendar263} from '../../sim/world-quest-calendar-263.ts';
 import {adoptColonyEconomy,freeColonist} from '../../sim/colony-economy.ts';
 import {initializeActualWildFlora256} from '../../sim/wild-plant-actual-runtime-256.ts';
-import {num,text} from './xml.ts';
+import {items,num,text} from './xml.ts';
 import {importWildFloraSnapshot} from './convert-environment.ts';
 import {nativeHumanBiologicalCore256} from '../../sim/native-human-identity-256.ts';
+
+function importMassAnimalInsanityClock({w,map,notes}:ImportContext,core:number):void {
+ const misc=w.miscIncidents;if(!misc)return;
+ const source='storyState/lastFireTicks';
+ const keys=items(map.node,`${source}/keys`),index=keys.findIndex(key=>text(key)==='AnimalInsanityMass');
+ if(index<0)return;
+ const values=items(map.node,`${source}/values`),last=num(values[index]);
+ if(keys.length===values.length&&last!==undefined&&Number.isSafeInteger(last)&&last>=0&&last<=core){
+  misc.lastMassAnimalInsanityCore452=last;
+  notes.def('world','Dernière rage animale collective','exact','Horloge Core de la carte');
+ }else notes.def('world','Dernière rage animale collective','dropped',undefined,'Horloge Core de la carte incohérente.',1,'source');
+}
 
 /** Profile adoption is independent of physical clock/owners. A plain-local
  * fallback does not own the geographic profile; that loss is explicit. */
@@ -86,6 +98,7 @@ export function adoptRwsClock(ctx:ImportContext):void {
  if(w.visitors){delete w.visitors;enableVisitors(w,false,true);}
  if(w.fluIncidents){delete w.fluIncidents;adoptFluIncidents(w);adoptImmuneDiseaseIncidents(w);}
  if(w.miscIncidents){delete w.miscIncidents;adoptMiscIncidents(w);if(tick>0){adoptWeatherIncidents(w);adoptShortCircuits(w);adoptCropBlights(w);adoptToxicFallout294(w);}}
+ importMassAnimalInsanityClock(ctx,core);
  if(ctx.geographic){
   delete w.worldIncidents;adoptWorldIncidents(w);
   delete w.smallIncidents;adoptSmallIncidents(w);

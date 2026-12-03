@@ -72,7 +72,7 @@ import { processAnimalRest } from './animal-rest.ts';
 import { animalFeedingInProgress } from './animal-feeding.ts';
 import { veterinaryCareSpeciesAllowed,veterinaryNeedsRest } from './veterinary-rules.ts';
 import { adultAgeTicks, advanceAnimalLife, animalFoodPerDay, animalLifeStage, animalNutritionMax } from './animal-life.ts';
-import { atMapEdge,cancelAnimalExit,exitSuppressed,finishAnimalExits,stopExitTargeting,timedThrumboExit382,WILDLIFE_EXIT_FOOD_CHECK } from './wildlife-exit.ts';
+import { atMapEdge,cancelAnimalExit,exitSuppressed,finishAnimalExits,stopExitTargeting,timedWildAnimalExit,WILDLIFE_EXIT_FOOD_CHECK } from './wildlife-exit.ts';
 import { animalPreyCandidates,animalPredationTarget,reconcileAnimalPredation,cancelAnimalPredation } from './wildlife-predation.ts';
 import {foodRouting379 as foodRouting} from './animal-food-routing-379.ts';
 import {closedResourceIdentityLookup} from './resource-mutation-journal.ts';
@@ -412,7 +412,7 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
       }
       if(!a.path.length){delete a.meal;a.state='idle';a.nextDecision=world.tick;}
     }
-    if(!a.exiting&&a.species==='thrumbo'&&timedThrumboExit382(a,world.tick)&&!exitSuppressed(a,world.tick)&&searches<1){
+    if(!a.exiting&&timedWildAnimalExit(a,world.tick)&&!exitSuppressed(a,world.tick)&&searches<1){
       searches++;const route=getNav(a).foodOrExitRoute(a,[]);
       if(route?.kind==='exit'){delete a.wander?.job;a.path=route.path;a.exiting={destination:{...(a.path.at(-1)??a)},nextFoodCheck:world.tick+WILDLIFE_EXIT_FOOD_CHECK};a.state=a.path.length?'moving':'idle';}
     }
@@ -420,7 +420,7 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
       const arrived=atMapEdge(world,a)&&!a.path.length;
       // A committed blow must finish recovery while its identity still exists.
       if(arrived&&stopExitTargeting(world,a.id))continue;
-      const timed=timedThrumboExit382(a,world.tick);let checked=timed&&arrived;
+      const timed=timedWildAnimalExit(a,world.tick);let checked=timed&&arrived;
       if((arrived||!a.path.length||world.tick>=a.exiting.nextFoodCheck)&&a.nextDecision<=world.tick&&searches<1){
         searches++;
         const food=timed?[]:animalFoods(world,a,readArea),routing=foodRouting(world,a,food),route=species.predator

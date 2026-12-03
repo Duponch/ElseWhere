@@ -1,6 +1,10 @@
 import {filterPileEntries} from './pile-identity-directory.ts';
 import {homeAnimalThreatPoints329} from './animal-threat-points-329.ts';
-import {drawBigThreat328} from './big-threats-328.ts';
+import {drawBigThreat328,type BigThreat328} from './big-threats-328.ts';
+import {effectiveCore297} from './core-phase-297.ts';
+import {resolveHomeAnimalInsanityMass} from './home-animal-insanity.ts';
+import {captureHomePack452} from './home-manhunter-pack.ts';
+import {HOME_PACK_SCHEMA} from './home-pack-facts.ts';
 import {isConcurrentRaids341,raidSlotTaken341} from './concurrent-raids-341.ts';
 import {homeRecentFactor341,recordHomeIncident341} from './recent-incidents-341.ts';
 import {shipCasketHumanReferences277,shipCasketTerminalParticipant277} from './ship-casket-notifications-277.ts';
@@ -31,6 +35,32 @@ import { TICKS_PER_DAY,type World,type Pawn } from './types.ts';
 import {tutorialMode347,tutorialOrigin347,homeThreatCycle382,threatModifiers382} from './game-profile.ts';
 
 const log=(w:World,message:string)=>{w.events.push({tick:w.tick,type:'command',message});if(w.events.length>80)w.events.splice(0,w.events.length-80);};
+/** Incident admission and resolution occur only at the consumed big-threat
+ * slot. The mass rage checks its actual group when executing, as in Core. */
+function chooseHomeBigThreat(w:World,points:number|undefined,draw:()=>number):BigThreat328 {
+ const recent=homeRecentFactor341(w),wholeDays=Math.floor(w.tick/TICKS_PER_DAY);
+ if(w.schemaVersion<HOME_PACK_SCHEMA){
+  const threat=drawBigThreat328(wholeDays,points,draw,recent);
+  if(threat!=='raid'&&recent)recordHomeIncident341(w,threat);
+  return threat;
+ }
+ let pack:ReturnType<typeof captureHomePack452>;
+ const lastRage=w.miscIncidents?.lastMassAnimalInsanityCore452;
+ const threat=drawBigThreat328(wholeDays,points,draw,recent,id=>{
+  if(id==='manhunter-pack'){pack=points===undefined?undefined:captureHomePack452(w,points,draw);return !!pack;}
+  return id!=='mass-animal-insanity'||points!==undefined&&(lastRage===undefined||effectiveCore297(w)-lastRage>=60000);
+ });
+ if(threat==='raid')return threat;
+ if(threat==='manhunter-pack'){
+  if(pack?.fire())recordHomeIncident341(w,threat);
+ }else if(threat==='mass-animal-insanity'){
+  if(points!==undefined&&resolveHomeAnimalInsanityMass(w,points,draw)){
+   if(w.miscIncidents)w.miscIncidents.lastMassAnimalInsanityCore452=effectiveCore297(w);
+   recordHomeIncident341(w,threat);
+  }
+ }else if(recent)recordHomeIncident341(w,threat);
+ return threat;
+}
 /** Local projection of a Core pirate group, using only physical weapon types
  * Lisière implements. Weighted choices spend until no available role fits. */
 export function chooseRaidComposition(budget:number,random:{rng:number}):PirateRaidComposition {
@@ -122,10 +152,7 @@ export function advanceRaids(w:World):void {
   if(cassandra&&w.schemaVersion>=328&&w.tick!==INTRO_RAID_TICK){
     // Core suppresses the cycle at DaysPassed <= minDaysPassed (day 11.0).
     if(w.tick===homeThreatCycle382(w).start)return;
-    // Schema 341: the absent big threats carry their recent-incident factor,
-    // and a drawn one joins the home record as if it had fired.
-    const recent=homeRecentFactor341(w),threat=drawBigThreat328(Math.floor(w.tick/TICKS_PER_DAY),points,()=>raidRandom(s),recent);
-    if(threat!=='raid'){if(recent)recordHomeIncident341(w,threat);return;}
+    if(chooseHomeBigThreat(w,points,()=>raidRandom(s))!=='raid')return;
   }
   const random={rng:s.rng};
   const mechRandom=s.mechanoid?{rng:s.mechanoid.rng}:undefined;

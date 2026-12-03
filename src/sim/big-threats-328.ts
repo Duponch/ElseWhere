@@ -2,10 +2,8 @@
  *
  * Before 20 whole days the slot is always an enemy raid
  * (forceRaidEnemyBeforeDaysPassed). Afterwards Core draws the incident by its
- * ThreatBig weight among those that can fire. Elsewhere has only the raid
- * (pirates or mechanoids): any other ticket uses the slot up with no event,
- * the rule the small threats and the misc lottery already follow. Points
- * minimums are the Core ones; the absent threats keep no refire memory. */
+ * ThreatBig weight among those that can fire. Unsupported tickets still use
+ * up the slot, as on the small-threat and misc calendars. */
 export const BIG_THREATS_328=Object.freeze([
   {id:'raid',weight:7.4,minPoints:0},
   {id:'infestation',weight:2.7,minPoints:400},
@@ -21,9 +19,9 @@ export const FORCE_RAID_DAYS_328=20;
  * From schema 341 `recent` gives the recent-incident factor of each ticket
  * (recent-incidents-341.ts); the raid ignores it, as Core's RaidEnemy is
  * flagged ignoreRecentSelectionWeighting. */
-export function drawBigThreat328(wholeDays:number,points:number|undefined,random:()=>number,recent?:(id:string)=>number):BigThreat328 {
+export function drawBigThreat328(wholeDays:number,points:number|undefined,random:()=>number,recent?:(id:string)=>number,eligible?:(id:BigThreat328)=>boolean):BigThreat328 {
   if(wholeDays<FORCE_RAID_DAYS_328)return 'raid';
-  const rows=BIG_THREATS_328.filter(row=>points===undefined||points>=row.minPoints);
+  const rows=BIG_THREATS_328.filter(row=>(points===undefined||points>=row.minPoints)&&(!eligible||eligible(row.id)));
   const weight=recent?(row:typeof rows[number])=>row.id==='raid'?row.weight:row.weight*recent(row.id):(row:typeof rows[number])=>row.weight;
   let roll=random()*rows.reduce((sum,row)=>sum+weight(row),0);
   for(const row of rows){roll-=weight(row);if(roll<0)return row.id;}

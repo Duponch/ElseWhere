@@ -1,4 +1,5 @@
 import {animalBedFits440} from '../../sim/animal-beds-440.ts';
+import {HOME_PACK_SCHEMA,isHomePackSpecies452} from '../../sim/home-pack-facts.ts';
 import {isAnimalBedKind440} from '../../sim/animal-bed-kinds-440.ts';
 import {addScariaInfection425} from '../../sim/scaria-infections-425.ts';
 import {IMMUNE_DISEASE_TEND_OVERLAP_CORE,IMMUNE_DISEASE_UNIT,immuneDiseaseTendCore} from '../../sim/immune-diseases-rules.ts';
@@ -249,7 +250,7 @@ export function importAnimalState(ctx:ImportContext,t:RwsThing,a:WildAnimal):voi
  if(rawRest!==undefined)a.rest=clamp(rawRest,0,1);
  if(a.wander&&at(t.node,'mindState'))a.wander.nextMoveOrderIsWait=bool(text(t.node,'mindState/nextMoveOrderIsWait'));
  const exit=num(t.node,'mindState/exitMapAfterTick');
- if(a.species==='thrumbo'&&!a.domestic&&exit!==undefined&&Number.isSafeInteger(exit)&&exit>0&&exit<2147483647){
+ if((a.species==='thrumbo'||ctx.w.schemaVersion>=HOME_PACK_SCHEMA&&isHomePackSpecies452(a.species))&&!a.domestic&&exit!==undefined&&Number.isSafeInteger(exit)&&exit>0&&exit<2147483647){
   const converted=effectiveCore297(ctx.w)+exit-ctx.save.ticksGame;
   if(Number.isSafeInteger(converted)&&converted>0&&converted<=ctx.w.tick*10+150000){a.exitAtCore382=converted;ctx.notes.def('animals',t.def+': départ de visite','exact','échéance Core');}
   else ctx.notes.def('animals',t.def+': départ de visite','dropped',undefined,'Échéance de départ sans ancrage temporel admissible.',1,'source');

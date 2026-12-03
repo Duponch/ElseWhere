@@ -122,6 +122,10 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<452){
+    delete o.lastMassAnimalInsanityCore452;
+    if('species' in o&&o.species!=='thrumbo')delete o.exitAtCore382;
+  }
   if(version<EXOTIC_STOCK_CARGO_SCHEMA_450){
     const cargo=(pile:Partial<World['piles'][number]>|null)=>{
       const owner=pile?.owner?.type,orbital=owner==='orbital-ship'||owner==='orbital-cargo';

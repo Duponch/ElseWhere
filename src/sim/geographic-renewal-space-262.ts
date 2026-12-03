@@ -56,10 +56,11 @@ export function captureGeographicRenewalSpace262(w:World){
  const edges:number[]=[];for(let x=0;x<width;x++)edges.push(x,(height-1)*width+x);for(let z=1;z<height-1;z++)edges.push(z*width,z*width+width-1);
  return {
   /** EdgeRoadChance_Animal=0 in the acquired Core: no road-chance draw. */
-  entry(random:RenewalRandom262):Cell|undefined{
-   for(let i=0;i<100;i++){let x:number,z:number;if(random.value()<.5){x=random.value()<.5?0:width-1;z=random.integer(0,height);}else{z=random.value()<.5?0:height-1;x=random.integer(0,width);}if(accepts(z*width+x))return {x,z};}
+  entry(random:RenewalRandom262,extra?:(cell:number)=>boolean):Cell|undefined{
+   const valid=(cell:number)=>accepts(cell)&&(!extra||extra(cell));
+   for(let i=0;i<100;i++){let x:number,z:number;if(random.value()<.5){x=random.value()<.5?0:width-1;z=random.integer(0,height);}else{z=random.value()<.5?0:height-1;x=random.integer(0,width);}if(valid(z*width+x))return {x,z};}
    const fallback=[...edges];for(let n=fallback.length;n>1;){n--;const at=random.integer(0,n+1),last=fallback[n]!;fallback[n]=fallback[at]!;fallback[at]=last;}
-   for(const cell of fallback)if(accepts(cell))return {x:cell%width,z:Math.floor(cell/width)};return;
+   for(const cell of fallback)if(valid(cell))return {x:cell%width,z:Math.floor(cell/width)};return;
   },
   nearby(root:Cell,radius:number,occupied:ReadonlySet<number>,random:RenewalRandom262):Cell|undefined{
    const cell=tryRandomClosewalkCellNear256(closewalk,root.z*width+root.x,radius,random,cell=>!occupied.has(cell),r=>r.type==='normal'||r.type==='portal'&&openPortals.has(r.cells[0]!));

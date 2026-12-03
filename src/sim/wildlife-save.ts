@@ -1,4 +1,5 @@
 import {validPetRescues415} from './animal-pet-rescue-415.ts';
+import {HOME_PACK_SCHEMA,isHomePackSpecies452} from './home-pack-facts.ts';
 import {validCoreGestation399} from './animal-gestation-399.ts';
 import {validAnimalParents} from './animal-parentage-399.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -145,7 +146,7 @@ export function validWildlifeMotionTiming(tick:number,version:number,a:Pick<Wild
 }
 /** Cheap transport/save check; no route search or mutable World reference. */
 export function validAnimalExit(w:Pick<World,'width'|'height'|'tick'>,version:number,a:WildAnimal):boolean {
-  if(Object.hasOwn(a,'exitAtCore382')&&(version<382||a.species!=='thrumbo'||a.domestic||!int(a.exitAtCore382,1,w.tick*10+150000)))return false;
+  if(Object.hasOwn(a,'exitAtCore382')&&(version<382||a.species!=='thrumbo'&&(version<HOME_PACK_SCHEMA||!isHomePackSpecies452(a.species))||a.domestic||!int(a.exitAtCore382,1,w.tick*10+150000)))return false;
   const exit:unknown=a.exiting;
   if(exit===undefined)return true;
   if(version<174||!object(exit)||!keys(exit,['destination','nextFoodCheck'])

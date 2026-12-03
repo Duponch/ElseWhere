@@ -1,4 +1,5 @@
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
+import {HOME_PACK_SCHEMA} from './home-pack-facts.ts';
 import {HOME_RECENT_INCIDENTS_341,isRecentIncidents341,validRecentIncidents341} from './recent-incidents-341.ts';
 import {validVolcanicWinter310} from './volcanic-winter-state-310.ts';
 import {validPsychic350} from './psychic-state-350.ts';
@@ -45,8 +46,10 @@ export function validMiscIncidents(value:unknown,version:number,world:Pick<World
   if(object(value)&&'toxicFallout'in value&&((version!==294&&(version!==295&&(version!==296&&!isCorePhysicalSchema297(version))))||!toxic||toxic.enumerable!==true||!Object.hasOwn(toxic,'value')||toxic.value===undefined))return false;
   const beavers=object(value)?Object.getOwnPropertyDescriptor(value,'lastAlphabeaversAt423'):undefined;
   if(object(value)&&'lastAlphabeaversAt423'in value&&(version<423||!beavers||!beavers.enumerable||!Object.hasOwn(beavers,'value')||beavers.value===undefined))return false;
+  const rage=object(value)?Object.getOwnPropertyDescriptor(value,'lastMassAnimalInsanityCore452'):undefined;
+  if(object(value)&&'lastMassAnimalInsanityCore452'in value&&(version<HOME_PACK_SCHEMA||!rage?.enumerable||!Object.hasOwn(rage,'value')||!integer(rage.value,0,world.tick*10+(world.phaseCore297??0))))return false;
   if(version<169||!world.gameProfile||!object(value)||
-    !keys(value,['profile','adoptedAt','rng','nextCheck','introDone','checks','opportunities','heatwaves','lastHeatwaveStart','active',...version>=200?['weather']:[],...version>=201?['shortCircuits']:[],...version>=205?['cropBlights']:[],...(version===294||(version===295||(version===296||isCorePhysicalSchema297(version))))?['toxicFallout']:[],...version>=305?['resourcePods305','resourcePod305']:[],...version>=310?['volcanicWinters310','lastVolcanicWinterStart310','volcanicWinter310']:[],...isRecentIncidents341(version)?['recent341']:[],...version>=382?['lastThrumboPassAt382']:[],...version>=423?['lastAlphabeaversAt423']:[],...isMoodPool350(version)?['psychicDrones350','psychicSoothes350','lastPsychicDrone350','lastPsychicSoothe350','psychic350']:[]])||
+    !keys(value,['profile','adoptedAt','rng','nextCheck','introDone','checks','opportunities','heatwaves','lastHeatwaveStart','active',...version>=200?['weather']:[],...version>=201?['shortCircuits']:[],...version>=205?['cropBlights']:[],...(version===294||(version===295||(version===296||isCorePhysicalSchema297(version))))?['toxicFallout']:[],...version>=305?['resourcePods305','resourcePod305']:[],...version>=310?['volcanicWinters310','lastVolcanicWinterStart310','volcanicWinter310']:[],...isRecentIncidents341(version)?['recent341']:[],...version>=382?['lastThrumboPassAt382']:[],...version>=423?['lastAlphabeaversAt423']:[],...version>=HOME_PACK_SCHEMA?['lastMassAnimalInsanityCore452']:[],...isMoodPool350(version)?['psychicDrones350','psychicSoothes350','lastPsychicDrone350','lastPsychicSoothe350','psychic350']:[]])||
     value.profile!=='cassandra-misc-v1'||!integer(value.adoptedAt,0,world.tick)||!integer(value.rng,1,0xffffffff)||
     !integer(value.nextCheck,MISC_FIRST_CHECK)||value.nextCheck%MISC_CHECK_INTERVAL!==0||
     value.nextCheck!==Math.max(MISC_FIRST_CHECK,(Math.floor(scheduleTick/MISC_CHECK_INTERVAL)+1)*MISC_CHECK_INTERVAL)||

@@ -78,6 +78,7 @@ export interface CassandraMiscCalendar {
   recent341?:string[];
   lastThrumboPassAt382?:number;
   lastAlphabeaversAt423?:number;
+  lastMassAnimalInsanityCore452?:number;
   /** Schema 350: psychic drone and soothe counts, last starts (local ticks) and the active condition. */
   psychicDrones350?:number;psychicSoothes350?:number;lastPsychicDrone350?:number;lastPsychicSoothe350?:number;
   psychic350?:import('./psychic-state-350.ts').PsychicEmanation350;

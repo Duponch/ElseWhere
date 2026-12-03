@@ -17,9 +17,9 @@ export function cancelAnimalExit(w:World,a:WildAnimal):void {
   if(a.state==='moving'&&!a.path.length&&(a.motion?.end??0)<=w.tick)a.state='idle';
   a.nextDecision=Math.min(a.nextDecision,w.tick);
 }
-export const timedThrumboExit382=(a:WildAnimal,tick:number):boolean=>a.exitAtCore382!==undefined&&tick*10>=a.exitAtCore382;
+export const timedWildAnimalExit=(a:WildAnimal,tick:number):boolean=>a.exitAtCore382!==undefined&&(a.species==='thrumbo'?tick*10>=a.exitAtCore382:tick*10>a.exitAtCore382);
 export const exitSuppressed=(a:WildAnimal,tick=0)=>!!(a.domestic||a.meal||a.predation||a.manhunter||a.confusion||a.burning||a.flee||a.threat||a.retaliation||a.strike||a.stun)
-  ||a.food>0&&!timedThrumboExit382(a,tick)||['downed','dead','sleeping','eating'].includes(a.state);
+  ||a.food>0&&!timedWildAnimalExit(a,tick)||['downed','dead','sleeping','eating'].includes(a.state);
 
 /** Stop targeting without deleting an already committed recovery. */
 export function stopExitTargeting(w:World,id:number):boolean {
@@ -57,6 +57,9 @@ export function finishAnimalExits(w:World,departures:ReadonlySet<number>):void {
   if(w.hunting)w.hunting.targets=w.hunting.targets.filter(id=>!ids.has(id));
   s.animals=s.animals.filter(a=>!ids.has(a.id));s.exitedAnimals=count+actual.length;
   for(const p of w.pawns)if(p.animalHandling&&ids.has(p.animalHandling.animalId)||p.animalCare&&ids.has(p.animalCare.animalId)||p.animalFeed&&ids.has(p.animalFeed.animalId)||p.animalRescue&&ids.has(p.animalRescue.animalId))interruptWork(w,p);
-  for(const a of actual)w.events.push({tick:w.tick,type:'need',message:`${animalSpecies(a.species).label} ${a.id} a quitté la carte faute de nourriture.`});
+  for(const a of actual){
+    const reason=a.species!=='thrumbo'&&timedWildAnimalExit(a,w.tick)?'.':' faute de nourriture.';
+    w.events.push({tick:w.tick,type:'need',message:`${animalSpecies(a.species).label} ${a.id} a quitté la carte${reason}`});
+  }
   if(w.events.length>80)w.events.splice(0,w.events.length-80);
 }
