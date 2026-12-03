@@ -26,6 +26,8 @@ Le contrôle `TestRun` de `TradeRequest` avance aussi ce compteur avant le calcu
 
 Les pourparlers partagent désormais ce flux dès le `TestRun`. Le foyer habité, la faction et le site utilisent trois tirages entiers dans cet ordre. Si aucune faction n’est admissible, le choix du foyer a déjà consommé son tirage. Le `Run` recommence la sélection et tire ensuite `randInt(12,28)` pour l’échéance. Le site civil assemble encore ses tuiles dans l’ordre de la navigation locale. `FastTileFinder.ComputeQueryJob` remplit sa liste Core par incréments atomiques depuis plusieurs fils. La correspondance exacte des tuiles à graine donnée reste ouverte. Les lettres des demandes commerciales et des pourparlers ouvrent leurs vrais dossiers.
 
+Les deux racines de secours utilisent le même canal entier pour le foyer habité et le site dans `TestRun` et `Run`. Le contrôle d’admissibilité laisse le monde et ses identifiants intacts. Le jeu effectue deux tirages de difficulté avant le choix du foyer dans `Run`. Les tests reconstituent cet ordre sur une colonie réellement sortie des capsules. La cache et le camp de bandits utilisent aussi l’indice entier du flux partagé lorsqu’ils sont produits par ce calendrier. La géographie admissible reste celle du moteur local. Le repli par remplissage de `FastTileFinder`, le choix des parties du site et le reste du tirage des demandeurs restent partiels.
+
 Les deux missions de secours figurent dans Quêtes. Leur dossier identifie la personne et la case, indique l’échéance et ouvre cette case dans Monde. Le globe reste une consultation. L’approche, la visite et l’aide utilisent les ordres habituels. Le résultat rejoint l’historique à l’aide apportée ou à la fermeture du site.
 
 `DownedRefugee` et `PrisonerWillingToJoin` ont chacun un producteur natif. Le site possède la personne et ses biens jusqu’à la visite. La carte reçoit les mêmes identifiants. Le réfugié arrive à terre avec ses blessures. Le script Core laisse la chance de faction absente et le producteur du site passe zéro à ce tirage, ce qui le laisse sans faction personnelle. Le prisonnier a une faction geôlière et un emplacement de détention. L’ordre d’aide doit parvenir au contact avant que la personne rejoigne la colonie. À l’échéance d’un site jamais visité, les blessures temporaires du réfugié guérissent. Il entre au registre du monde avec la réception de ses biens et sans carte d’origine. Un test joue cette échéance puis vérifie la relecture exacte.
@@ -216,6 +218,8 @@ La lecture et conversion de Yes à froid donnent 12,837 s [10,830–12,869] sur 
 
 Les trois originaux gardent leur empreinte. Les trois contrôles de contrat et les trois listes de pertes restent vides. Les causes terminales absentes du dossier source de Yes restent indéterminables.
 
+La reprise après les corrections de fin de campagne et de choix des quêtes retrouve les mêmes conversions au 451. Les relectures avant et après 600 ticks restent identiques. Les douze publications et les trois anniversaires sont validés. Les sources conservent leurs empreintes. Cette reprise mesure 10,638 s sur Yes, 10,568 s sur Test et 7,983 s sur GeneratedSave en mode développeur.
+
 Le rejeu du 451 répète le banc esbuild sans `--keep-names` contre `d1af9ebb`. Les 120 macros d’échauffement précèdent douze paires alternées de 50 macros dans un même processus. Les états complets et les messages concordent après 720 macros, hors numéro de schéma.
 
 | Monde | Base médiane [étendue], ms par tick | 451 médiane [étendue], ms par tick | Écart apparié médian [étendue], ms | Paires plus rapides |
@@ -226,6 +230,24 @@ Le rejeu du 451 répète le banc esbuild sans `--keep-names` contre `d1af9ebb`. 
 L’écart apparié médian du temps CPU du fil vaut +0,310 ms sur Yes et +0,330 ms sur Les Forges. Les étendues appariées traversent zéro et la limite d’absence de ralentissement reste à établir.
 
 Pour l’import froid de Yes, les trois paires A/B, B/A et A/B donnent 10,855 s [10,644–10,870] sur la base et 10,640 s [10,637–10,723] en 451. L’écart apparié médian vaut −0,132 s [−0,233 à −0,004]. Toutes les conversions ont le même prochain identifiant. Les deux états de la dernière paire concordent hors schéma.
+
+La dernière série reprend le même protocole après les corrections de fin de campagne et de quête. Les deux empreintes concordent de nouveau sur chaque monde après 720 macros, hors numéro de schéma.
+
+| Monde | Base médiane [étendue], ms par macro-tick | Lot médiane [étendue], ms par macro-tick | Écart apparié médian [étendue], ms | Paires plus rapides |
+| --- | ---: | ---: | ---: | ---: |
+| Yes | 21,274 [15,070–28,831] | 20,336 [18,733–35,486] | +0,690 [−5,605 à +6,655] | 5/12 |
+| Les Forges | 33,931 [22,636–41,391] | 34,612 [23,596–43,283] | +2,074 [−10,219 à +10,831] | 4/12 |
+
+L’écart apparié médian du temps CPU du fil est de +0,780 ms sur Yes et +2,340 ms sur Les Forges. La mesure appariée penche vers un ralentissement. La dispersion laisse le seuil de non-régression non validé. L’import froid de Yes passe de 10,950 s [10,918–10,980] à 10,856 s [10,650–10,864]. Les trois paires sont plus rapides, avec un écart médian de −0,086 s [−0,329 à −0,061]. Toutes les conversions gardent la frontière d’identités à 68 039. Les deux états de la dernière paire diffèrent seulement par le numéro de schéma.
+
+Le Worker de production, empaqueté avec esbuild et exécuté dans Node, utilise les mêmes octets de Yes sur les deux versions. Chaque mesure dure 20 secondes après cinq secondes de chauffe. Deux paires A/B puis B/A sont mesurées à chaque vitesse.
+
+| Vitesse | Base, part du rythme | Lot, part du rythme |
+| --- | ---: | ---: |
+| ×3 | 97,2 % et 97,2 % | 100,1 % et 97,1 % |
+| ×6 | 80,7 % et 78,8 % | 79,2 % et 79,1 % |
+
+Le ×6 de Yes reste sous le rythme demandé. Ces résultats incluent la publication du Worker. La présentation de bout en bout reste à qualifier. Une sonde de diagnostic a brièvement chevauché le groupe 75, et un premier relevé Worker a été interrompu après une erreur de lecture de son JSON. Les chiffres ci-dessus proviennent des passages alternés complets.
 
 ## Sélection de régression
 
@@ -240,6 +262,8 @@ Le schéma 450 conserve le stock physique déjà généré par le commerce exoti
 Le contrôleur d’un changement de tenue historique établit maintenant sa durée maximale à partir des vêtements admis par le schéma du fichier. Une ancienne tâche de casque ne peut hériter de la durée d’une capuche introduite ultérieurement. Une sauvegarde de test réellement construite en 244 accepte les neuf ticks du casque et refuse les quatorze ticks forgés.
 
 Depuis le 329, le calendrier mondial tire les éclipses. Les gardes du calendrier local imputaient encore chaque éclipse à ses propres occasions, puis refusaient l’état du monde après le tirage mondial. Le 451 conserve le nombre d’éclipses issues du tirage mondial dans l’historique climatique. Il contrôle ce nombre avec les occasions du calendrier mondial et leur délai réel. Les compteurs antérieurs conservent leur interprétation et le passage du 450 change le seul numéro.
+
+L’abandon de la dernière carte conserve le carnet d’historique validé de la campagne. Les tests jouent l’abandon, la relecture exacte et la réinstallation. La reformation du camp garde la vraie personne et son inventaire, libère ses tâches locales sur l’original et permet à la carte d’arrivée de publier un checkpoint lisible. Le rejeu du camp part du vrai témoin issu du moteur.
 
 ## Présentation
 
