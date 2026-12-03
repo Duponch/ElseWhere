@@ -1130,3 +1130,16 @@ Le premier passage atteint 2156 fichiers et 14101 cas, dont 13460 verts, 547 éc
 - Les 16 cas du rejeu ciblé des atlas et de la pause passent. Le décor végétal réel est refusé par le petit atlas et garde son dessin direct. La touffe commune admise sert aux mêmes contrôles de stockage des instances, de vent, d’encre et de shaders. La pause garde le premier pas réellement publié à ×6, puis deux vues du même tick Core et le même jeton de lettre.
 - Dans le petit RWS synthétique, le télescope, la ceinture bouclier, le thrumbo et le luciférium sont repris. Le rapport donne l’adaptation de la laine de mouton et signale les pertes de date, de brouillard et de flore de cette conversion sans planète. La sonde a vérifié la case du télescope et l’état initial de la ceinture portée.
 - Les trois contrôles de disparition en caisson ont dépassé leur délai initial de 30 secondes avec 316,087, 292,376 et 248,600 secondes. Ils réutilisent maintenant la même archive acquise et migrée une seule fois, toujours par le lecteur strict, puis chargent des mondes indépendants. Les trois contrôles restent disponibles séparément.
+
+## Groupe 78
+
+Le premier passage atteint 2184 fichiers et 14280 cas, dont 13627 verts, 549 échecs et 104 ignorés.
+
+| Fichier | Cas en échec au premier passage |
+| --- | --- |
+| `terrain-journal-v429` | real historical/public inputs keep strict SAVE and shared physical campaign Tile arrays |
+
+Les deux dépassements mesurés sont de 39,088 secondes pour la migration du tutoriel et de 332,260 secondes pour les deux grandes cartes du journal de terrain. Les nouveaux délais gardent les mêmes vérifications. Les six colonies V98 et les six migrations d’armes sur les trois grandes cartes passent.
+
+Le rejeu du masque d’ombre, du lecteur de masques et du chargement avec ou sans validation intermédiaire passe dans les trois fichiers (12 cas). Le lecteur de la texture de masque examiné est le lecteur réellement admis par le compilateur. Un lecteur différent de cette même texture déclenche encore le repli prévu et ne partage aucune révision.
+| `tutorial-profile-347` | migrates a 346 save by its number only; the profile stays |
