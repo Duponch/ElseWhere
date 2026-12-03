@@ -6,8 +6,10 @@ import { expect,test } from 'vitest';
 import { feedingCamp } from './scenarios/feeding';
 import { careCamp } from './scenarios/care';
 import { rescueCamp } from './scenarios/rescue';
+import { fixtureBuilding } from './scenarios/deconstruction';
 import { controlledInjury } from './scenarios/health';
 import { applyCommand,stepWorld } from '../src/sim/engine';
+import { defaultSchedule } from '../src/sim/schedule';
 import { serializeWorld,deserializeWorld,validateWorld } from '../src/sim/serialization';
 import { feedingReason,FEED_TICKS } from '../src/sim/feeding-rules';
 import { reservedSource,addMaterial,refreshStock } from '../src/sim/materials';
@@ -108,6 +110,10 @@ test('raw food conserves a partial serving; involuntary cancellation can retain 
 
 test('five-day clinic rescues, tends and repeatedly feeds through player work commands, with an exact meal ledger',()=>{
   const w=rescueCamp(),d=w.pawns[0]!,p=w.pawns[1]!;p.hunger=24;
+  const staffBed=fixtureBuilding(w,'bed',8,4);
+  fixtureBuilding(w,'horseshoes',11,4);
+  expect(applyCommand(w,{type:'assign-bed',pawnId:d.id,bedId:staffBed.id}).ok).toBe(true);
+  expect(applyCommand(w,{type:'schedule-replace',pawnId:d.id,assignments:defaultSchedule()}).ok).toBe(true);
   for(let i=0;i<4;i++)addMaterial(w,'food',10,{type:'ground',x:3+i,z:2},'survival-meal');
   expect(applyCommand(w,{type:'priority',pawnId:d.id,work:'doctor',value:1}).ok).toBe(true);
   let meals=0,assisted=0,minimum=100,lastTick=w.tick;const start=w.tick;
