@@ -4,8 +4,8 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 
 ## En bref
 
-- **Jeu :** les imports 39 à 42 sont terminés et intégrés à main, qui passe au schéma 466. L'import 43 est en cours.
-- **Performances :** perf17 à perf22 sont intégrés. perf23 est en cours.
+- **Jeu :** les imports 39 à 42 sont terminés et intégrés à main, qui passe au schéma 466. L'import 43 est terminé mais pas encore intégré : il sera intégré avec l'import 44, en cours.
+- **Performances :** perf17 à perf22 sont intégrés, ainsi qu'une partie de perf23. perf24 est en cours.
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
 
@@ -71,6 +71,19 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **Opérations vétérinaires :** elles utilisent l'anatomie de chaque espèce, avec la réservation du patient, du chevet et des doses.
 - **Corrigé :** le test du climatiseur, dont les données de test étaient fausses, ainsi que de vrais défauts sur les épaves, le voyageur, les tunnels et les ruches.
 
+### Import 43 (schéma 472, pas encore intégré)
+
+- **Rythmes du jeu de base :**
+  - la faim, le sommeil et les loisirs sont mis à jour tous les 150 ticks, et non plus tous les 10 ;
+  - les pièces échangent leur chaleur tous les 120 ticks ;
+  - le pourrissement est vérifié tous les 250 ticks ;
+  - un colon ne se demande s'il doit manger ou dormir qu'à la fin de son travail, ou si on l'interrompt.
+- **Ajouts :** l'homme sauvage, la vitesse de lecture et le conduit étanche.
+- **Tests :** les cinq tests signalés par l'import 41 étaient périmés, ils sont corrigés.
+- **Pourquoi il attend :** sur Yes, la simulation gagne 3,4 ms par tick, mais le Worker à ×6 tombe de 81 % à 76 % du rythme demandé. Les envois vers l'affichage deviennent plus nombreux.
+  - Codex n'avait passé que 46 tests. J'en ai lancé 250 autres : une vingtaine échouent, alors qu'ils passent sur main. Ce sont des tests de lits, de nourriture et de besoins qui attendaient l'ancien rythme.
+  - L'import 44 corrige ces tests et la baisse à ×6. Je l'intégrerai avec l'import 43 après une nouvelle vérification.
+
 **À chaque lot :** Yes, Test et GeneratedSave jouent 600 ticks et se rechargent à l'identique. Les fichiers RimWorld d'origine restent intacts. Le coût de simulation mesuré reste dans le bruit de mesure, mais aucun lot n'a pu prouver qu'il était strictement neutre.
 
 ## Performances
@@ -109,7 +122,10 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Environ 23 s partent dans la préparation du rendu : les variantes des personnages et leurs ombres prennent à elles seules environ 10 s, et l'attente des programmes graphiques entre 4 et 6 s.
   - La conversion du fichier RimWorld de Yes prend environ 12 s.
   - perf22 a gagné environ 1 s, et un peu d'affichage à ×6 sur Yes.
-- **perf23** s'attaque au temps de chargement : afficher d'abord ce que montre la caméra de départ, sans rien sacrifier en qualité ni en vérification.
+- **perf23** s'est attaqué au temps de chargement, en ne préparant d'abord que ce que montre la caméra de départ. Le chargement gagnait 4 à 8 s : Yes passait de 53 à 48 s et Les Forges de 41 à 37 s, sur une machine chargée par mes tests.
+  - **Je n'ai pas intégré ce gain.** L'autre projection, la vue d'ensemble et les effets encore cachés (feu, particules, bulles, pluie) n'étaient plus préparés au chargement. Ils l'auraient été en pleine partie, au premier zoom arrière ou à la première pluie, avec un gel de 100 à 300 ms à chaque fois.
+  - J'ai intégré ses deux petits gains à ×6 : les pages statiques inchangées sont conservées, et les niveaux d'étagère ne sont recalculés que pour les cases modifiées. Le coût global de l'affichage reste dans le bruit de mesure.
+- **perf24** doit garder le gain de chargement sans reporter aucune préparation pendant le jeu, en mesurant les images les plus longues au premier zoom, au premier feu et à la première pluie. Il répare aussi un test de vitesse nocturne qui ne se charge plus sur main.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
@@ -129,11 +145,12 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
 
 ## Ce qui reste ouvert
 
-- **Import 43 en cours :**
-  - les cinq tests ci-dessus ;
-  - l'alignement des rythmes sur le jeu de base : besoins, chaleur des pièces, pourrissement, envies pendant un travail ;
-  - l'homme sauvage, les stratégies de raid manquantes et les renforts alliés ;
-  - la suite du relevé des manques.
+- **Import 44 en cours :**
+  - les tests cassés par le changement de rythme de l'import 43, et la baisse à ×6 ;
+  - les stratégies de raid manquantes et les renforts alliés ;
+  - l'opération sur une partie du corps imposée, les autres opérations préparées dans les parties RimWorld, les sujets de recherche des schémas et les matériaux du mobilier ;
+  - puis la génération des candidats de départ.
+- **Toujours en échec sur main :** `death-thoughts-save-v274` et `food-readability-v393`. Le test de vitesse nocturne `daylight-speed-engine-v492` ne se charge plus du tout ; il est confié à perf24.
 - **Génération des candidats de départ :** les noms, les relations, les blessures de départ et l'équipement ne suivent pas encore le jeu de base.
 - **Les Forges à ×6 :** sous la cible de 36 macro-ticks par seconde.
 - **Suggestion à valider par toi :** ajouter `optimizeDeps.entries ['*.html']` dans `vite.config.ts`. Je n'y ai pas touché.
