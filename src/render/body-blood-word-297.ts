@@ -14,7 +14,9 @@ export function bodyBloodRegion(part:BodyPartId,animal=false):number {
 }
 export function bodyBloodWord(record:MedicalRecord|undefined,absent?:(part:BodyPartId)=>boolean):number {
   if(!record)return 0;
-  const model=medicalModel(record),regions=[0,0,0,0,0,0],rules=injuryPartRules(model);
+  const model=medicalModel(record);
+  if(!record.injuries.length&&!record.missing.length)return 0;
+  const regions=[0,0,0,0,0,0],rules=injuryPartRules(model);
   for(const injury of record.injuries){
     if(injury.severity<=0||injury.scar?.pain!==undefined||!model.byId[injury.part]||model.byId[injury.part].depth!=='outside'
       ||INJURY_RULES[injury.kind].bleedUnits===0||rules[injury.part].bleed===0
