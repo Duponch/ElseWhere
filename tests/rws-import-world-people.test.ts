@@ -73,7 +73,9 @@ it('rebinds a starter, a leader and a kidnapped relative without inventing their
  expect(validWorldPawnsEnvelope256({worldPawns:w.worldPawns},w.schemaVersion,effectiveCore297(w),w.nextId)).toBe(true);
  expect(validWorldPawnsEnvelope256({worldPawns:w.worldPawns},390,effectiveCore297(w),w.nextId)).toBe(false);
  expect(validateWorldPawnOwners256(w.worldPawns,w,new Set(),undefined,new Set(w.pawns.map(p=>p.id)))).toEqual([]);
- const stamp=socialStamp383(row.actor.nativeHuman!.sourceThingId382,w.tick,59850,1);
+ const nativeThingId=row.actor.nativeHuman?.sourceThingId382;
+ if(nativeThingId!==9001)throw Error('Native source identity required');
+ const stamp=socialStamp383(nativeThingId,w.tick,59850,1);
  const event=w.tick-5985;
  row.actor.social={rng:123,memories:[{kind:'chitchat',otherId:localId,at:event,offset:Math.fround(.66),core383:stamp}]};
  const originalExpiry=w.tick+1;
@@ -87,7 +89,7 @@ it('rebinds a starter, a leader and a kidnapped relative without inventing their
  life.commit();
  const memory=row.actor.social!.memories[0]!;
  expect(memory.at).toBe(event);
- expect(memory.core383).toEqual(socialStamp383(row.actor.nativeHuman!.sourceThingId382,w.tick+1,59850,1));
+ expect(memory.core383).toEqual(socialStamp383(nativeThingId,w.tick+1,59850,1));
  expect(socialAgeCore383(memory.core383!,w.tick+1)).toBe(59850);
  expect(row.actor.roomMemories).toEqual([{kind:'soaking-wet',stage:0,expiresAt:originalExpiry,suspendedTicks:1}]);
  expect(validateWorldPawnOwners256(w.worldPawns,{...w,tick:w.tick+1},new Set(),undefined,localPeople)).toEqual([]);
