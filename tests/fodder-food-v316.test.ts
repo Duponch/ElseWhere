@@ -7,6 +7,7 @@ import {addGroundMaterial,refreshStock} from '../src/sim/materials.ts';
 import {TICKS_PER_DAY,type Command,type World} from '../src/sim/types.ts';
 import {foodWorkstationCamp} from './scenarios/food-workstations.ts';
 import {feedingCamp} from './scenarios/feeding.ts';
+import {hungerBeforeNextMeal} from './scenarios/needs-cadence.ts';
 import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 
 function camp():World {
@@ -43,14 +44,17 @@ test('human food search compares the exact kibble penalty with distance and appl
   addGroundMaterial(restricted,'food',20,{x:25,z:4},'rice');
   command(restricted,{type:'food-policy-update',policyId:4,name:'Croquettes',allowed:['kibble']});
   command(restricted,{type:'food-policy-assign',pawnId:q.id,policyId:4});
-  stepWorld(restricted);expect(selected(restricted)).toBe('kibble');expect(p.hunger).toBeLessThan(20);
+  stepWorld(restricted);expect(selected(restricted)).toBe('kibble');
+  expect(p.hunger).toBe(hungerBeforeNextMeal(w,p,w.tick-1,20));
+  expect(q.hunger).toBe(hungerBeforeNextMeal(restricted,q,restricted.tick-1,20));
 });
 
 test('kibble is physically split and ingested before nutrition and its one-day minus-twelve memory survive reload',()=>{
-  const w=camp(),p=w.pawns[0]!;addGroundMaterial(w,'food',75,{x:5,z:4},'kibble');
+  const w=camp(),p=w.pawns[0]!,start=w.tick;addGroundMaterial(w,'food',75,{x:5,z:4},'kibble');
   until(w,()=>p.need?.kind==='eat'&&p.need.phase==='ingest'&&p.need.progress===1);
   const held=w.piles.find(q=>q.item==='kibble'&&q.owner.type==='pawn')!;
-  expect(held.quantity).toBe(16);expect(units(w,'kibble')).toBe(75);expect(p.hunger).toBeLessThan(20);
+  expect(held.quantity).toBe(16);expect(units(w,'kibble')).toBe(75);
+  expect(p.hunger).toBe(hungerBeforeNextMeal(w,p,start,20));
   expect(p.memories.some(m=>m.kind==='ate-kibble')).toBe(false);
   const resumed=deserializeWorld(serializeWorld(w));until(w,()=>p.memories.some(m=>m.kind==='ate-kibble'));
   stepWorld(resumed,w.tick-resumed.tick);expect(serializeWorld(resumed)).toBe(serializeWorld(w));
@@ -75,7 +79,7 @@ test('a changed diet preserves the committed carried kibble ration and forbids t
 });
 
 test('bedside kibble uses the patient diet, exclusive held nutrition and preserved commitment rather than the doctor diet',()=>{
-  const w=feedingCamp(),doctor=w.pawns[0]!,patient=w.pawns[1]!;
+  const w=feedingCamp(),doctor=w.pawns[0]!,patient=w.pawns[1]!,start=w.tick;
   w.piles=[];refreshStock(w);doctor.foodPolicyId=2;patient.foodPolicyId=4;
   addGroundMaterial(w,'food',75,{x:5,z:3},'kibble');
   expect(applyCommand(w,{type:'order-feed',pawnId:doctor.id,patientId:patient.id,queue:false}).ok).toBe(false);
@@ -85,7 +89,7 @@ test('bedside kibble uses the patient diet, exclusive held nutrition and preserv
   until(w,()=>doctor.feed?.phase==='deliver');
   const held=w.piles.find(q=>q.item==='kibble'&&q.owner.type==='pawn')!;
   expect(held.owner).toEqual({type:'pawn',pawnId:doctor.id});expect(held.quantity).toBe(15);
-  expect(patient.hunger).toBeLessThan(24);expect(units(w,'kibble')).toBe(75);
+  expect(patient.hunger).toBe(hungerBeforeNextMeal(w,patient,start,24));expect(units(w,'kibble')).toBe(75);
   command(w,{type:'food-policy-assign',pawnId:patient.id,policyId:4});const xp=doctor.skills.medicine.xp;
   const resumed=deserializeWorld(serializeWorld(w));until(w,()=>patient.hunger>90);
   stepWorld(resumed,w.tick-resumed.tick);expect(serializeWorld(resumed)).toBe(serializeWorld(w));

@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { hungerBeforeNextMeal } from './scenarios/needs-cadence.ts';
 import { addGroundMaterial, applyCommand, createWorld, deserializeWorld, hashWorld, refreshStock, serializeWorld, stepWorld, validateWorld } from '../src/sim/index.ts';
 import type { StructureKind, World } from '../src/sim/types.ts';
 import { comfortMood, updateWellbeing } from '../src/sim/wellbeing.ts';
@@ -59,6 +60,7 @@ test('two diners reserve distinct seats, physically carry food, save every phase
   const seats = [furniture(w, 'stool', 8, 2, 3), furniture(w, 'stool', 10, 3, 2)];
   w.pawns.forEach(p => addGroundMaterial(w, 'food', 1, { x: 4, z: p.z }));
   const phases = new Map<string, string>();
+  const start = w.tick;
   const initialComfort = w.pawns.map(p => p.comfort);
   for (let i = 0; i < 260; i++) {
     checked(w);
@@ -67,7 +69,7 @@ test('two diners reserve distinct seats, physically carry food, save every phase
     for (const p of w.pawns) {
       if (p.need?.kind !== 'eat') continue;
       if (!phases.has(p.need.phase)) phases.set(p.need.phase, serializeWorld(w));
-      expect(p.hunger).toBeLessThan(20);
+      expect(p.hunger).toBe(hungerBeforeNextMeal(w,p,start,20));
       if (p.need.phase !== 'ingest') expect(p.need.progress).toBe(0);
       else {
         expect(seats).toContain(p.need.dining!.seatId);

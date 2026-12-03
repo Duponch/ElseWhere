@@ -4,6 +4,8 @@ import {numberOnlyWorld} from './scenarios/old-schema';
 import {campaignPresentation} from '../src/sim/secondary-site-presentation';
 import { expect,test } from 'vitest';
 import { feedingCamp } from './scenarios/feeding';
+import { hungerBeforeNextMeal } from './scenarios/needs-cadence.ts';
+import { firstRareFoodTick } from './scenarios/food-rare-expiry.ts';
 import { careCamp } from './scenarios/care';
 import { rescueCamp } from './scenarios/rescue';
 import { fixtureBuilding } from './scenarios/deconstruction';
@@ -27,13 +29,14 @@ const food=(w:World)=>w.piles.filter(p=>p.kind==='food').reduce((n,p)=>n+p.quant
 
 test('physical feeding reserves, splits, carries and ingests only at bedside, preserving every phase on save',()=>{
   const w=feedingCamp(),d=w.pawns[0]!,p=w.pawns[1]!,initial=food(w),xp=d.skills.medicine.xp;
+  const start=w.tick;
   const changes=new PresentationChanges();changes.capture(w);valid(w);
   stepWorld(w);expect(d.feed?.phase).toBe('pickup');expect(reservedSource(w,w.piles[0]!.id)).toBe(1);replay(w,1);
-  until(w,()=>d.feed?.phase==='deliver');expect(changes.capture(w)).toBe(true);expect(food(w)).toBe(initial);expect(p.hunger).toBeLessThan(24);
+  until(w,()=>d.feed?.phase==='deliver');expect(changes.capture(w)).toBe(true);expect(food(w)).toBe(initial);expect(p.hunger).toBe(hungerBeforeNextMeal(w,p,start,24));
   const held=w.piles.find(p=>p.owner.type==='pawn')!,ground=w.piles.find(p=>p.owner.type==='ground')!;
   expect(held.owner).toEqual({type:'pawn',pawnId:d.id});expect(held.quantity).toBe(1);expect(held.item).toBe('simple-meal');expect(rotAge(held,w.tick)).toBe(rotAge(ground,w.tick));replay(w,2);
   until(w,()=>d.feed?.phase==='feed');expect(changes.capture(w)).toBe(true);expect(Math.abs(d.x-p.x)+Math.abs(d.z-p.z)).toBe(1);replay(w,10);
-  while(d.feed!.progress<FEED_TICKS-1){stepWorld(w);valid(w);expect(food(w)).toBe(initial);expect(p.hunger).toBeLessThan(24);}
+  while(d.feed!.progress<FEED_TICKS-1){stepWorld(w);valid(w);expect(food(w)).toBe(initial);expect(p.hunger).toBe(hungerBeforeNextMeal(w,p,start,24));}
   const enc=new SnapshotEncoder(),dec=new SnapshotDecoder();const adopted=dec.adopt(structuredClone(enc.encode(w,0,6)));expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(campaignPresentation(w));
   stepWorld(w);valid(w);expect(p.hunger).toBeGreaterThan(99);expect(food(w)).toBe(initial-1);expect(d.skills.medicine.xp).toBe(xp);expect(p.memories.some(m=>m.kind==='ate-without-table')).toBe(false);expect(d.feed).toBeUndefined();replay(w,10);
 });
@@ -57,14 +60,20 @@ test('patient diet, hunger threshold and medical eligibility govern choice; acce
 
 test('interruptions, spoilage and unreachable food release claims without nutrition or lost cargo',()=>{
   for(const cause of ['cancel','priority','death','hands','bedside','spoil'] as const){
-    const w=feedingCamp(),d=w.pawns[0]!,p=w.pawns[1]!;until(w,()=>d.feed?.phase==='deliver');const total=food(w),held=w.piles.find(p=>p.owner.type==='pawn')!;
+    const w=feedingCamp(),d=w.pawns[0]!,p=w.pawns[1]!,start=w.tick;until(w,()=>d.feed?.phase==='deliver');const total=food(w),held=w.piles.find(p=>p.owner.type==='pawn')!;
     if(cause==='cancel'){expect(applyCommand(w,{type:'clear-orders',pawnId:d.id}).ok).toBe(true);d.priorities.doctor=0;}
     if(cause==='priority')expect(applyCommand(w,{type:'priority',pawnId:d.id,work:'doctor',value:0}).ok).toBe(true);
     if(cause==='death')controlledInjury(w,p,'heart',15000,'cut');
     if(cause==='hands'){controlledInjury(w,d,'left-shoulder',30000);controlledInjury(w,d,'right-shoulder',30000);}
     if(cause==='bedside'){const spot=d.feed!.spot;w.tiles[spot.z*w.width+spot.x]={terrain:'rock',stone:'granite'};}
-    if(cause==='spoil')held.rot={progress:24000,atTick:w.tick};
-    stepWorld(w);valid(w);expect(p.hunger).toBeLessThan(24);expect(d.feed).toBeUndefined();expect(food(w)).toBe(total-(cause==='spoil'?1:0));replay(w,2);
+    if(cause==='spoil'){
+      const expiry=firstRareFoodTick(held.id,w.tick+1);
+      held.rot={progress:24000-1,atTick:w.tick};
+      while(w.tick<expiry-1){
+        stepWorld(w);valid(w);expect(food(w)).toBe(total);expect(d.feed).toBeDefined();
+      }
+    }
+    stepWorld(w);valid(w);expect(p.hunger).toBe(hungerBeforeNextMeal(w,p,start,24));expect(d.feed).toBeUndefined();expect(food(w)).toBe(total-(cause==='spoil'?1:0));replay(w,2);
   }
   const w=feedingCamp(),d=w.pawns[0]!,p=w.pawns[1]!,source=w.piles[0]!;
   if(source.owner.type==='ground'){const {x,z}=source.owner;for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++)if(dx||dz)w.tiles[(z+dz)*w.width+x+dx]={terrain:'rock',stone:'granite'};}
