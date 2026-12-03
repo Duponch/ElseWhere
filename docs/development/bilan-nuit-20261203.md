@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 42 sont terminés et intégrés à main, qui passe au schéma 466. L'import 43 est en cours.
-- **Performances :** perf17 à perf21 sont intégrés. perf22 est en cours.
+- **Performances :** perf17 à perf22 sont intégrés. perf23 est en cours.
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
 
@@ -105,7 +105,11 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   | Envie de manger ou de dormir pendant un travail | à chaque tick local | quand le travail finit ou est interrompu |
 
   S'aligner sur le jeu de base est plus fidèle et devrait alléger la simulation. Comme cela change le déroulement de la partie, c'est confié au lot de jeu (import 43), avec ses tests et la vérification des témoins.
-- **perf22** travaille sur les envois vers l'affichage à ×6 et sur le temps de chargement d'une partie.
+- **perf22** a mesuré le chargement d'une partie : il faut **34 s pour Les Forges et 42 s pour Yes** entre le choix du fichier et la première image jouable.
+  - Environ 23 s partent dans la préparation du rendu : les variantes des personnages et leurs ombres prennent à elles seules environ 10 s, et l'attente des programmes graphiques entre 4 et 6 s.
+  - La conversion du fichier RimWorld de Yes prend environ 12 s.
+  - perf22 a gagné environ 1 s, et un peu d'affichage à ×6 sur Yes.
+- **perf23** s'attaque au temps de chargement : afficher d'abord ce que montre la caméra de départ, sans rien sacrifier en qualité ni en vérification.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
