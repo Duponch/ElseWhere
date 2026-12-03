@@ -16,7 +16,7 @@ export class PreparedNaturalPresentation {
  get active():boolean {return this.previous!==undefined;}
  hasFrameChange(world:World):boolean {return readPreparedNaturalFrame(world)!==this.previous;}
  clear():void {this.previous=undefined;this.previousWorld=undefined;this.ids.clear();this.changes.clear();this.appearance=undefined;}
- readScene(world:World,reset=false,index?:SceneResourceFrame):{changed:boolean}|undefined {
+ readScene(world:World,reset=false,index?:SceneResourceFrame):{changed:boolean;predecessor?:World}|undefined {
   const frame=readPreparedNaturalFrame(world);if(!frame)return;
   this.changes.clear();
   if(!reset&&frame===this.previous)return {changed:false};
@@ -26,6 +26,7 @@ export class PreparedNaturalPresentation {
   };
   this.appearance={read,harvestable:resource=>read(resource).harvestable};
   const affected=!reset&&this.previous?collectPreparedNaturalChanges(this.previous,frame):undefined;
+  const predecessor=affected===undefined?undefined:this.previousWorld;
   if(affected===undefined){
    // Initial/reset/domain gaps still read numbers only. Retire old same-map
    // IDs explicitly: a checkpoint need not trigger the renderer's newMap flag.
@@ -61,6 +62,7 @@ export class PreparedNaturalPresentation {
   }
   this.previous=frame;
   this.previousWorld=world;
-  return {changed:reset||affected===undefined||this.changes.size>0};
+  const changed=reset||affected===undefined||this.changes.size>0;
+  return predecessor?{changed,predecessor}:{changed};
  }
 }

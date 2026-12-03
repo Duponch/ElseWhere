@@ -2217,7 +2217,7 @@ export class SceneRenderCore {
       const result=prepared.readScene(world,resetNatural,frame)!;
       if(!result.changed)return;
       this.plants.update(world,resetNatural,prepared.changes);
-      this.resources.update(world,resetNatural,prepared.changes,frame,prepared.appearance);
+      this.resources.update(world,resetNatural,prepared.changes,frame,prepared.appearance,result.predecessor);
       this.overview.update(world,resetNatural,prepared.changes,prepared.appearance);return;
     }
     const resetNatural=newMap||this.preparedNaturalPresentation.active;

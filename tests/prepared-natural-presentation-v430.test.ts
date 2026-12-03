@@ -1,15 +1,19 @@
 import {expect,test,vi} from 'vitest';
+import {Group,Mesh,MeshStandardNodeMaterial} from 'three/webgpu';
 import {vegetationHarness} from './resident-vegetation-fixtures-v430';
 import {fixture as baseFixture} from './resident-presentation-fixtures-v427';
 import {PreparedNaturalPresentation} from '../src/render/PreparedNaturalPresentation';
 import {NaturalResourcePresentation} from '../src/render/NaturalResourcePresentation';
 import {SceneResourceIndex} from '../src/render/scene-resource-index';
 import {SceneRenderCore} from '../src/render/SceneRenderCore';
+import {ResourceLayer} from '../src/render/ResourceLayer';
 import {readPreparedNaturalFrame} from '../src/bridge/prepared-natural-frame';
 import {floraSize,isResidentCrop} from '../src/render/flora-presentation';
 import {harvestable} from '../src/sim/plants';
 import {plantLeafless} from '../src/sim/plant-life';
 import {newCorePathBudget297} from '../src/sim/core-path-budget-297';
+import {createWorld} from '../src/sim/index';
+import {WORLD_SCALE} from '../src/world/scale';
 import type {World,Resource} from '../src/sim/types';
 
 // Numerical query fixture, not a continued SAVE. Real Worker observer,
@@ -17,8 +21,8 @@ import type {World,Resource} from '../src/sim/types';
 function setFixtureTick(w:World,tick:number):void {
  w.tick=tick;w.corePathBudget297=newCorePathBudget297(tick);
 }
-function fixture():World {
- const w=baseFixture();setFixtureTick(w,1500);w.tiles=w.tiles.map(()=>({terrain:'soil-natural'}));
+function fixture(w=baseFixture()):World {
+ setFixtureTick(w,1500);w.tiles=w.tiles.map(()=>({terrain:'soil-natural'}));
  w.climate={revision:1,profile:'temperate-reference',adoptedAt:0,calendarOrigin:0};
  w.resources=(['grass','oak','berry-bush']as const).map<Resource>((species,i)=>({id:w.nextId++,kind:species==='oak'?'tree':species==='berry-bush'?'berries':'wild-plant',species,
   x:2+i,z:3,amount:10,growth:i===0?.249999:i===1?.2:.649999,growthTick:w.tick,growthLight:'artificial-full'}));
@@ -42,7 +46,7 @@ test('a tick-only prepared change triggers with the same admitted resource array
  const h=vegetationHarness(fixture()),c=consumer(),a=h.send(true);expect(c.read(a,true)).toStrictEqual({changed:true});
  const before=structuredClone(a),initialSize=c.value.appearance!.read(a.resources[0]!).size;
  setFixtureTick(h.w,h.w.tick+1);const b=h.send();expect(b.resources).toBe(a.resources);expect(c.value.hasFrameChange(b)).toBe(true);
- expect(c.read(b)).toStrictEqual({changed:true});expect(c.value.hasFrameChange(b)).toBe(false);
+ const growth=c.read(b);expect(growth).toStrictEqual({changed:true,predecessor:a});expect(growth?.predecessor).toBe(a);expect(c.value.hasFrameChange(b)).toBe(false);
  expect(c.value.appearance!.read(b.resources[0]!).size).not.toBe(initialSize);assertNumbers(c.value,b);expect(a).toStrictEqual(before);
  const unknown=structuredClone(b);expect(readPreparedNaturalFrame(unknown)).toBeUndefined();expect(c.value.hasFrameChange(unknown)).toBe(true);
  expect(c.read(b)).toStrictEqual({changed:false});expect(c.value.changes.size).toBe(0);
@@ -54,9 +58,39 @@ test('skipping admitted B/D never substitutes their scalars for played C, includ
  plant.growth=oldGrowth;setFixtureTick(h.w,h.w.tick+1);const target=h.send(),held=structuredClone(target),targetFrame=readPreparedNaturalFrame(target)!;
  expect(targetFrame.lookup(plant.id)!.size).toBe(readPreparedNaturalFrame(a)!.lookup(plant.id)!.size);
  plant.growth=1;setFixtureTick(h.w,h.w.tick+1);const ahead=h.send();expect(readPreparedNaturalFrame(ahead)!.revision).toBeGreaterThan(targetFrame.revision);
- expect(c.read(target)).toStrictEqual({changed:true});expect(c.value.changes.has(plant.id)).toBe(true);assertNumbers(c.value,target);
+ const skipped=c.read(target);expect(skipped).toStrictEqual({changed:true,predecessor:a});expect(skipped?.predecessor).toBe(a);expect(c.value.changes.has(plant.id)).toBe(true);assertNumbers(c.value,target);
  expect(target).toStrictEqual(held);expect(a).toStrictEqual(first);
  expect(c.value.appearance!.read(target.resources[0]!).size).toBe(targetFrame.lookup(plant.id)!.size);
+});
+
+test('a prepared resize keeps the same ranges, bounds and vertices as chunk application',()=>{
+ const side=WORLD_SCALE.resourceChunkSize;
+ const world=fixture(createWorld(911,side*2,side));world.resources[2]!.x=side+3;
+ const h=vegetationHarness(world),source=new PreparedNaturalPresentation(),index=new SceneResourceIndex();
+ const material=new MeshStandardNodeMaterial();material.userData.rendererOwned=true;
+ const sparse=new ResourceLayer(new Group(),material),literal=new ResourceLayer(new Group(),material);
+ const chunkReads=vi.spyOn(index,'chunksFor');
+ const capture=(layer:ResourceLayer)=>layer.group.children.flatMap(chunk=>chunk.children.map(object=>{
+  const geometry=(object as Mesh).geometry;
+  return {range:{...geometry.drawRange},bounds:geometry.boundingSphere?.clone(),attributes:Object.values(geometry.attributes).map(value=>Array.from(value.array)),indices:Array.from(geometry.index!.array)};
+ }));
+ const apply=(world:World,reset=false)=>{
+  const frame=index.adopt(world,reset),result=source.readScene(world,reset,frame)!;
+  chunkReads.mockClear();
+  sparse.update(world,reset,source.changes,frame,source.appearance,result.predecessor);
+  const sparseReads=chunkReads.mock.calls.map(call=>[...(call[2]??[])]);
+  literal.update(world,reset,source.changes,frame,source.appearance);
+  expect(capture(sparse)).toStrictEqual(capture(literal));
+  return sparseReads;
+ };
+ try{
+  apply(h.send(true),true);
+  const tree=h.w.resources[1]!;
+  tree.growth=.4;setFixtureTick(h.w,h.w.tick+1);apply(h.send());
+  tree.growth=.7;setFixtureTick(h.w,h.w.tick+1);expect(apply(h.send())).toStrictEqual([]);
+  tree.growth=.9;h.w.resources.splice(2,1);setFixtureTick(h.w,h.w.tick+1);expect(apply(h.send())).toStrictEqual([['1:0']]);
+  h.w.resources.splice(1,1);setFixtureTick(h.w,h.w.tick+1);expect(apply(h.send())).toStrictEqual([['0:0']]);
+ }finally{sparse.dispose();literal.dispose();material.dispose();}
 });
 
 test('same-map checkpoint, reorder, removals/rebirth and classification retire exact old IDs',()=>{

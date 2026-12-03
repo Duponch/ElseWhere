@@ -51,6 +51,25 @@ Sur les sept gestes, les deux bras font chacun trois appels synchrones à `creat
 
 Le premier HEAD de ce lot contient déjà `fe65932b`. Ce commit réépingle le corps courant de `createCoreMovement297` après les modifications `f4121dc5` et `915a22c1` réunies dans l’historique par `e4592123`. Il met aussi à jour l’empreinte du corps précédent en fins de ligne LF. Les corps historiques complet et sélectionné ont leurs empreintes antérieures. Le projet `daylight-night` exécute les quatre cas de `tests/daylight-speed-engine-v492.test.ts` avec `--maxWorkers=1` et réussit. Relevé `tmp/perf-20261202/perf24/daylight.log`.
 
+### Exactitude des témoins
+
+Le rejeu strict sur le témoin et le candidat compare 45 mondes confirmés, 554 messages et 105 événements audio sur 134 macro-tics de Yes. Aux Forges, il compare 39 mondes, 763 messages et 577 événements audio sur 135 macro-tics. Les deux sauvegardes finales concordent octet pour octet avec leur témoin. Le SHA-256 du fichier `Yes.rws` était identique avant et après l’import en ligne de commande. Données `tmp/perf-20261202/perf24/qualification-*`.
+
+### Application des phases à ×6
+
+Le témoin des phases contient le nouveau chargement. Sur deux paires par colonie, le premier essai demandait que toute la phase se réduise à des changements de taille. Le raccourci a été refusé pour les 26 phases examinées. Aux Forges, le poste Ressources prenait 8,88 et 9,50 ms par application dans le témoin, puis 10,07 et 9,75 ms dans le candidat. Cette première version a été écartée. Données `tmp/perf-20261202/perf24/ressources-*`.
+
+Le candidat retenu décide par groupe spatial. Le journal d’apparence et l’index de scène doivent certifier le même prédécesseur. Un groupe peut alors réécrire seulement les plages des ressources qui changent de taille quand ses membres, leurs identités et leurs plages affichées restent identiques. Une naissance, un départ ou un changement de support fait reprendre le chemin complet pour les groupes concernés. L’ordre de soumission des plages et les bornes restent identiques, y compris dans un même message qui fait grandir un arbre et retire une plante d’un autre groupe. Le test compare les sommets, les indices et les bornes aux résultats du parcours complet.
+
+| Colonie et paire à ×6 | Ressources par phase | Application par phase | Affichage cumulé | Macro-tics/s |
+|---|---:|---:|---:|---:|
+| Yes 1 | 8,33 → 7,43 ms | 38,90 → 37,23 ms | 190,32 → 198,73 ms/s | 29,35 → 29,98 |
+| Yes 2 | 12,32 → 6,97 ms | 43,67 → 34,53 ms | 191,94 → 194,96 ms/s | 29,12 → 29,56 |
+| Les Forges 1 | 8,96 → 7,00 ms | 55,32 → 54,95 ms | 110,03 → 107,82 ms/s | 28,10 → 27,90 |
+| Les Forges 2 | 8,58 → 5,51 ms | 52,96 → 47,10 ms | 110,29 → 96,58 ms/s | 24,71 → 28,10 |
+
+Les mesures d’affichage additionnent admission et application des ancrages et des phases. Aux Forges, 24 puis 28 groupes passent par les plages directes au cours de neuf phases dans chaque bras candidat. Sur Yes le raccourci ne se déclenche pas dans ces fenêtres. Le temps d’affichage cumulé y augmente de 3,02 à 8,41 ms/s, avec davantage d’ancrages appliqués et 0,44 à 0,63 macro-tic/s supplémentaire. La série établit un gain dans l’application des ressources aux Forges. La mesure du débit global reste dispersée. Les quatre paires conservent les mêmes pixels d’ouverture. Données `tmp/perf-20261202/perf24/plages-*`.
+
 ## Schéma 466 · `codex-perf23` · Première image jouable et phases graphiques
 
 **Intégration (3 décembre) :** seuls les deux changements à ×6 sont intégrés : pages statiques conservées et niveaux d’étagère par cases modifiées. Le ciblage de la caméra d’ouverture, qui gagnait 4 à 8 s de chargement, n’est pas intégré. Il ne préparait plus l’autre projection, la vue d’ensemble ni les effets encore cachés, comme le feu, les particules, les bulles ou la pluie. Leur compilation tomberait alors en pleine partie, au premier usage. Le lot suivant doit garder ce gain sans reporter de compilation sur une image de jeu.

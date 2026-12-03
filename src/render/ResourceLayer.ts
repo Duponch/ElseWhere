@@ -52,12 +52,33 @@ const rangeResourceId=(id:number):number=>id<0?Math.floor(-id/2):id;
  * rebuild). Beyond it, the chunk is rebuilt once with all its members. */
 const RESOURCE_CHUNK_ADDITIONS=24;
 const EXTRA_CHUNK='+';
+// Nonempty like an active chunk, distinct from every serialized row signature.
+const RESIZED_CHUNK='\0';
 const spatialChunkKey=(key:string):string=>key.endsWith(EXTRA_CHUNK)?key.slice(0,-EXTRA_CHUNK.length):key;
 const CHOP_RECOIL_SECONDS = .55;
 type ResourceObject=THREE.Mesh|THREE.LineSegments;
 type Resource=World['resources'][number];
 type ResourceRead={resource:Resource;identity:string;size:number;ripe:boolean;leafless:boolean};
 type ResourceLookup=Pick<ReadonlyMap<number,Resource>,'get'>;
+type ResourceChunk={signature:string;group:THREE.Group;identities:Map<number,string>;originalSizes:Map<number,number>;currentSizes:Map<number,number>;visibleKeys:Set<number>;treeIds:number[];treeModels:readonly TreeModel[];treeCount:number;anonymousTreeCount:number};
+type ResourceRangeOrdinals=ReadonlyMap<number,readonly number[]>;
+// Growing and hiding change buffer contents, never the authored range table.
+const resourceRangeOrdinals=new WeakMap<ResourceRangeData,ResourceRangeOrdinals>();
+function changedRangeOrdinals(data:ResourceRangeData,changed:ReadonlySet<number>):readonly number[]|undefined{
+  if(changed.size*4>=data.ranges.length)return;
+  let directory=resourceRangeOrdinals.get(data);
+  if(!directory){
+    const indexed=new Map<number,number[]>();
+    for(let i=0;i<data.ranges.length;i++){
+      const id=rangeResourceId(data.ranges[i]!.id),ordinals=indexed.get(id);
+      if(ordinals)ordinals.push(i);else indexed.set(id,[i]);
+    }
+    directory=indexed;resourceRangeOrdinals.set(data,directory);
+  }
+  const result:number[]=[];
+  for(const id of changed){const ordinals=directory.get(id);if(ordinals)result.push(...ordinals);}
+  return result.sort((a,b)=>a-b);
+}
 type TreePart = { mesh:ResourceObject; range:ResourceRange; positions:Float32Array; normals:Float32Array; expansions?:Float32Array; brush?:ResourceBrushData;upload:{start:number;count:number} };
 type MutableTreeBase={positions:Float32Array;expansions?:Float32Array;brush?:ResourceBrushData};
 type TreeHit = { at:number; previousAt?:number; workerId:number; jobId:number; x:number; z:number; axisX:number; axisZ:number; angle:number; sample?:AnimationSampleHandle; pendingPose?:boolean };
@@ -132,12 +153,16 @@ function resizeResources(world:World,group:THREE.Group,resources:ResourceLookup,
   for(const object of group.children) {
     const mesh=object as THREE.Mesh,data=mesh.userData.resourceRanges as ResourceRangeData|undefined;
     if(!data)continue;
+    const ordinals=changedRangeOrdinals(data,changed);if(ordinals?.length===0)continue;
     const position=mesh.geometry.getAttribute('position') as THREE.BufferAttribute;let touched=false;
     const brush=resourceBrushData(mesh.geometry);
     const retained=bounds.get(mesh.geometry);let bounded=!!retained;
-    for(let rangeIndex=0;rangeIndex<data.ranges.length;rangeIndex++) {
+    const length=ordinals?.length??data.ranges.length;
+    for(let i=0;i<length;i++) {
+      const rangeIndex=ordinals?.[i]??i;
       const range=data.ranges[rangeIndex]!;
-      const id=rangeResourceId(range.id);if(!changed.has(id))continue;
+      const id=rangeResourceId(range.id);
+      if(!ordinals&&!changed.has(id))continue;
       const resource=resources.get(id),initial=originalSizes.get(id),target=nextSizes.get(id);if(!resource||initial===undefined||target===undefined)continue;
       const ratio=target/initial,support=hydroponicFloraHeight(world,resource);
       const expansion=mesh.geometry.getAttribute('origamiWearExpand') as THREE.BufferAttribute|undefined;
@@ -206,7 +231,7 @@ export class ResourceLayer {
   private readonly targetTint=new ResourceTargetTint((attribute,start,count)=>this.compiledAttributeChanged435?.(attribute,start,count));
   private readonly rangeBounds=new WeakMap<THREE.BufferGeometry,ResourceRangeBounds>();
   private targetPreviewIds=new Set<number>();
-  private readonly chunks=new Map<string,{signature:string;group:THREE.Group;identities:Map<number,string>;originalSizes:Map<number,number>;currentSizes:Map<number,number>;visibleKeys:Set<number>;treeIds:number[];treeModels:readonly TreeModel[];treeCount:number;anonymousTreeCount:number}>();
+  private readonly chunks=new Map<string,ResourceChunk>();
   private readonly resourceChunks=new Map<number,string>();
   private readonly treeParts=new Map<number,TreePart[]>();
   /** Born on the first growth of a chunk. Immutable merged originals remain
@@ -654,9 +679,9 @@ export class ResourceLayer {
       part.positions=base.positions;part.expansions=base.expansions;part.brush=base.brush;
     }
   }
-  update(world: World, newMap: boolean, changes?: ReadonlyMap<number,NaturalPresentationChange>,frame?:SceneResourceFrame,appearance?:NaturalAppearanceReader): void {
+  update(world: World, newMap: boolean, changes?: ReadonlyMap<number,NaturalPresentationChange>,frame?:SceneResourceFrame,appearance?:NaturalAppearanceReader,predecessor?:World): void {
     const pending=this.pendingFixedCohort,projection=pending?.plan??this.applyingFixedWorld??this.treeCohorts.inspect(world,{reset:newMap,immutableSnapshot:!!frame});
-    this.updateWorldChunks(world,newMap,changes,frame,appearance);
+    this.updateWorldChunks(world,newMap,changes,frame,appearance,predecessor);
     if(pending||this.applyingFixedWorld)return;
     this.treeCohorts.commit(projection);
     this.synchronizeFixedTreeCohort();
@@ -671,7 +696,7 @@ export class ResourceLayer {
   }
   /** Hide every member of a chunk and forget its trees and contribution; its
    * group stays for reuse. */
-  private clearResourceChunk(key:string,previous:{signature:string;group:THREE.Group;visibleKeys:Set<number>;treeIds:number[];treeModels:readonly TreeModel[];treeCount:number;anonymousTreeCount:number}):void {
+  private clearResourceChunk(key:string,previous:ResourceChunk):void {
     this.graphicsComparisonRevision++;
     this.preparedResources?.forgetContribution(key);
     retainResources(previous.group, new Set()); previous.visibleKeys.clear(); previous.signature = '';
@@ -679,8 +704,53 @@ export class ResourceLayer {
     previous.treeIds=[];
     previous.treeModels=[];previous.treeCount=0;previous.anonymousTreeCount=0;
   }
-  private updateWorldChunks(world: World, newMap: boolean, changes?: ReadonlyMap<number,NaturalPresentationChange>,frame?:SceneResourceFrame,appearance?:NaturalAppearanceReader): void {
-    if(this.disposed)throw new Error('Resource layer disposed');this.cachedTreeUpdate={world,appearance};this.treeCatalog?.assertCurrent();
+  /** The prepared appearance journal and scene index agree on the predecessor.
+   * Resizing may bypass enumeration of a chunk only when it keeps its
+   * members, identities and selected draw ranges. A birth, removal or move
+   * still uses the original path for each chunk it touches. */
+  private resizePreparedResources(world:World,frame:SceneResourceFrame|undefined,from:World,changes:ReadonlyMap<number,NaturalPresentationChange>,nextKeys:ReadonlyMap<number,string|undefined>,affected:Set<string>,appearance:NaturalAppearanceReader,identity:(r:Resource)=>string):ReadonlyMap<number,NaturalPresentationChange>|undefined {
+    if(this.deferredChunks.size||from.schemaVersion!==world.schemaVersion||treeModelVariant(from)!==treeModelVariant(world))return;
+    if((from.structures!==world.structures||from.growingZones!==world.growingZones)
+      &&(from.growingZones.some(zone=>zone.basinId!==undefined)||world.growingZones.some(zone=>zone.basinId!==undefined)))return;
+    const indexed=readSceneResourceFrame(frame,world,from);if(!indexed)return;
+    const blocked=new Set<string>(),edits=new Map<ResourceChunk,{key:string;sizes:Map<number,number>}>();
+    for(const [id,{resource,size}] of changes){
+      const old=this.resourceChunks.get(id),key=nextKeys.get(id);
+      if(old!==key){if(old)blocked.add(old);if(key)blocked.add(key);continue;}
+      if(!key||!resource||blocked.has(key))continue;
+      const chunk=this.chunks.get(key),extra=this.chunks.get(key+EXTRA_CHUNK);
+      const target=chunk?.visibleKeys.has(id)?chunk:extra?.visibleKeys.has(id)?extra:undefined;
+      if(!target||target.identities.get(id)!==identity(resource)){blocked.add(key);continue;}
+      const visible=visibleResourceKeys(world,resource,appearance);
+      const leaves=-2*id,fruit=leaves-1,fruitVisible=visible.includes(fruit);
+      if(resource.kind==='berries'&&fruitVisible!==appearance.read(resource).ripe
+        ||visible.includes(leaves)!==target.visibleKeys.has(leaves)||fruitVisible!==target.visibleKeys.has(fruit)){
+        blocked.add(key);continue;
+      }
+      // The exact frame can mention a reverted value. Leave its draw pages
+      // alone. For berries, the selected fruit range also certifies ripeness.
+      if(target.currentSizes.get(id)===size)continue;
+      if(resource.kind==='tree'&&this.treeHits.size){blocked.add(key);continue;}
+      let edit=edits.get(target);if(!edit){edit={key,sizes:new Map()};edits.set(target,edit);}edit.sizes.set(id,size);
+    }
+    if(blocked.size===affected.size)return;
+    for(const [chunk,{key,sizes}] of edits){
+      if(blocked.has(key))continue;
+      const lookup={get:(id:number)=>{const slot=chunk.visibleKeys.has(id)?indexed.resourceSource(id):undefined;return slot===undefined?undefined:world.resources[slot];}};
+      resizeResources(world,chunk.group,lookup,chunk.originalSizes,chunk.currentSizes,sizes,this.rangeBounds,this.graphicsStyle);
+      const trees=chunk.treeIds.filter(id=>sizes.has(id));if(trees.length)this.refreshTreeBases(chunk.treeIds,new Set(trees));
+      chunk.signature=RESIZED_CHUNK;this.graphicsComparisonRevision++;
+    }
+    for(const key of affected)if(!blocked.has(key))affected.delete(key);
+    const remaining=new Map<number,NaturalPresentationChange>();
+    for(const [id,change] of changes){
+      const before=this.resourceChunks.get(id),after=nextKeys.get(id);
+      if(before&&blocked.has(before)||after&&blocked.has(after))remaining.set(id,change);
+    }
+    return remaining;
+  }
+  private updateWorldChunks(world: World, newMap: boolean, changes?: ReadonlyMap<number,NaturalPresentationChange>,frame?:SceneResourceFrame,appearance?:NaturalAppearanceReader,predecessor?:World): void {
+    if(this.disposed)throw new Error('Resource layer disposed');const prior=this.cachedTreeUpdate?.world;this.cachedTreeUpdate={world,appearance};this.treeCatalog?.assertCurrent();
     const size=(r:World['resources'][number])=>appearance?.read(r).size??floraSize(world,r);
     const ripe=(r:World['resources'][number])=>appearance?appearance.harvestable(r):harvestable(world,r);
     const variant=treeModelVariant(world),identity=(r:Resource)=>resourceIdentity(world,r)+(r.kind==='tree'?`:tree-shape:${variant}:blight:${r.blight?1:0}`:'');
@@ -721,6 +791,7 @@ export class ResourceLayer {
     let chunks:ReadonlyMap<string,readonly World['resources'][number][]>;
     const partial=!!changes&&!newMap;
     const affected=new Set<string>(),nextKeys=new Map<number,string|undefined>();
+    let remaining=changes;
     if (partial) {
       for (const [id,change] of changes) {
         const oldKey=this.resourceChunks.get(id);
@@ -734,13 +805,15 @@ export class ResourceLayer {
         if(resource?.kind==='berries'&&!ripe(resource))this.growing.set(id,resource);
       }
       for(const key of this.deferredChunks)affected.add(key);
+      if(affected.size&&predecessor&&predecessor===prior&&appearance)
+        remaining=this.resizePreparedResources(world,frame,predecessor,changes,nextKeys,affected,appearance,identity)??changes;
       if(!affected.size)return;
     } else {
       this.deferredChunks.clear();
       this.growing.clear();
       this.resourceChunks.clear();
     }
-    const indexedChunks=indexed?.chunksFor(partial?changes:undefined,partial?affected:undefined);
+    const indexedChunks=indexed?.chunksFor(partial?remaining:undefined,partial?affected:undefined);
     if(indexedChunks){
       const collected=new Map<string,readonly World['resources'][number][]>();
       for(const chunk of indexedChunks.changedChunks){
