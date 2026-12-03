@@ -20,7 +20,7 @@ export function trySpringIedTrap357(w:World,s:Structure,key:LivingTargetKey,atCo
   const actor=combatTargetByKey(w,key),state=s.spikeTrap;
   if(!isIedSchema357(w.schemaVersion)||!state||!isIedTrapKind357(s.kind)||!w.structures.includes(s)||!actor||!present(w,actor)||state.touching.includes(key))return false;
   const c=spikeTrapPhysicalCell(actor,atCore);if(c.x!==s.x||c.z!==s.z)return false;
-  const chance=spikeTrapSpringChance(w,actor,s.kind),stream={rng:w.rng};
+  const chance=spikeTrapSpringChance(w,actor,s.kind,s),stream={rng:w.rng};
   const springs=chance>=1||chance>0&&healthRandom(stream)<chance;
   w.rng=stream.rng;state.touching.push(key);
   if(!springs||s.iedWick357)return false;

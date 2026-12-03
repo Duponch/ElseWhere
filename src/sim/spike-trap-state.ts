@@ -1,3 +1,4 @@
+import {smartKnowsTrap477} from './raid-smart-477.ts';
 import {trapSpringFactor361} from './traits.ts';
 import type { LivingTarget,LivingTargetKey } from './combat-target.ts';
 import type { Cell,Structure,World } from './types.ts';
@@ -18,21 +19,21 @@ export function initialSpikeTrapState(world:World,cell:Cell):SpikeTrapState {
 }
 
 /** Local traps belong to the colony. Mental hostility never changes faction
- * knowledge. No Lord avoidance ratio or factionless human exists locally. */
-export function spikeTrapKnowsOf(_world:World,actor:LivingTarget):boolean {
+ * knowledge. A Smart Lord also supplies a faction-specific observation. */
+export function spikeTrapKnowsOf(world:World,actor:LivingTarget,trap?:Pick<Structure,'id'>):boolean {
   if('mechKind' in actor)return false;
   if('species' in actor)return !!actor.domestic||!actor.manhunter;
-  return actor.faction!=='outlaws'||actor.prisoner?.releasedAt!==undefined;
+  return actor.faction!=='outlaws'||actor.prisoner?.releasedAt!==undefined||!!trap&&smartKnowsTrap477(world,actor,trap);
 }
 /** Building_Trap.SpringChance; from 357 the IED traps scale the wild animal
  * knower chance by trapPeacefulWildAnimalsSpringChanceFactor 0.25. */
-export function spikeTrapSpringChance(world:World,actor:LivingTarget,kind:Structure['kind']='spike-trap'):number {
-  const chance=spikeTrapSpringChanceBase(world,actor,kind);
+export function spikeTrapSpringChance(world:World,actor:LivingTarget,kind:Structure['kind']='spike-trap',trap?:Pick<Structure,'id'>):number {
+  const chance=spikeTrapSpringChanceBase(world,actor,kind,trap);
   // Schema 361: x PawnTrapSpringChance (Nimble 0.1), after the knower factor.
   return 'species' in actor||'mechKind' in actor?chance:chance*trapSpringFactor361(actor);
 }
-function spikeTrapSpringChanceBase(world:World,actor:LivingTarget,kind:Structure['kind']):number {
-  if(!spikeTrapKnowsOf(world,actor))return 1;
+function spikeTrapSpringChanceBase(world:World,actor:LivingTarget,kind:Structure['kind'],trap?:Pick<Structure,'id'>):number {
+  if(!spikeTrapKnowsOf(world,actor,trap))return 1;
   if('species' in actor)return actor.domestic ? .005 : isIedTrapKind357(kind)?.2*IED_COMMON_357.peacefulWildAnimalFactor:.2;
   if('mechKind' in actor)return 1;
   return !actor.faction||actor.faction==='colony' ? .005 : 0;

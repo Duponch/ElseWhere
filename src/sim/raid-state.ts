@@ -33,6 +33,8 @@ export interface RaidGroup {shipReactor275?:import('./ship-reactor-threats-275.t
    * Core tick untilCore or 30 % losses, then assaults (endedAtCore set; the
    * record stays, as the give-up deadline was pushed back by the planned
    * staging). Absent: immediate attack. */
+  /** The active assault Lord uses the colony turret map and knows some traps. */
+  smart477?:true;
   stage330?:{point:Cell;untilCore:number;endedAtCore?:number};
   /** Schema 333 Cassandra home raid: its Core arrival mode, entry points and
    * drop pods (raiders of an unopened pod are only reserved member IDs). */

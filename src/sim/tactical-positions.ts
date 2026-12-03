@@ -1,3 +1,8 @@
+import {smartAvoidance477,smartFiringFactor477} from './raid-avoidance-477.ts';
+import {smartRaid477} from './raid-smart-477.ts';
+import {groundFire} from './fire-rules.ts';
+import {captureStructureNavigation} from './structure-navigation.ts';
+import {spikeTrapKnowsOf} from './spike-trap-state.ts';
 import { distanceSquared } from './affiliation.ts';
 import { candidateAccess } from './candidate-access.ts';
 import { captureStandability } from './furniture-travel.ts';
@@ -29,6 +34,12 @@ export function firingPosition(world:World,pawn:Pawn,target:Pawn,range:number,gr
   const stands=captureStandability(world),claims=tacticalClaims(world,pawn),reach=candidateAccess(world,pawn,blocked,new Set());
   const available=(c:Cell)=>stands(c)&&!blocked[c.z*world.width+c.x]&&!claims.has(c.z*world.width+c.x)&&distanceSquared(c,target)>1.421**2;
   const hits=(c:Cell)=>findShotLine(grid,c,{cell:target,leans:!['sleeping','resting'].includes(target.state)},range).ok;
+  if(pawn.raid&&smartRaid477(world,pawn)){
+    const position=smartFiringPost477(world,pawn,target,range,grid,available,
+      cell=>hits(cell)&&reach.has(cell.z*world.width+cell.x));
+    const path=position?routeToCell(world,position,reach):null;
+    return position&&path?{post:position,path}:undefined;
+  }
   if(available(pawn)&&hits(pawn)&&(distanceSquared(pawn,target)<25||shotCover(grid,target,pawn).blockChance>.01))return {post:{x:pawn.x,z:pawn.z},path:[]};
   const candidates:{post:Cell;score:number;near:boolean;distance:number}[]=[];
   const radius=Math.ceil(range),dx=pawn.x-target.x,dz=pawn.z-target.z;
@@ -42,4 +53,46 @@ export function firingPosition(world:World,pawn:Pawn,target:Pawn,range:number,gr
   const winner=near&&near.score>.33?near:candidates.find(valid);
   if(!winner)return;
   const path=routeToCell(world,winner.post,reach);return path?{post:winner.post,path}:undefined;
+}
+
+/** The Smart request starts on the caster's side of the perpendicular line.
+ * Ties retain the last valid Core CellRect candidate. A safe post over .33
+ * on that side is accepted without searching the far side. */
+function smartFiringPost477(world:World,pawn:Pawn,target:Pawn,range:number,shots:ShotGrid,
+ available:(c:Cell)=>boolean,reachable:(c:Cell)=>boolean):Cell|undefined {
+ const grid=smartAvoidance477(world),geometry=captureStructureNavigation(world);
+ const fire=new Set((world.fires?.items??[]).filter(groundFire).map(f=>f.z*world.width+f.x));
+ const spread=Math.ceil(range),range2=Math.fround(range*range);
+ const f=Math.fround,dx=pawn.x-target.x,dz=pawn.z-target.z;
+ const slope=f(-1/(dx?f(dz/dx):100000000)),intercept=f(target.z-target.x*slope);
+ const above=(c:Cell)=>c.z>c.x*slope+intercept;
+ const casterSide=above(pawn),originRange=Math.sqrt(distanceSquared(pawn,target));
+ let best:Cell|undefined,preference=f(.001);
+ const evaluate=(post:Cell)=>{
+  const index=post.z*world.width+post.x,toTarget=distanceSquared(post,target);
+  if(toTarget>range2||!available(post)||fire.has(index))return;
+  const optimal=f(range*f(.8)*(range*f(.8)));
+  const cover=range>5?shotCover(shots,target,post).blockChance:0;
+  const travelled=f(Math.sqrt(distanceSquared(pawn,post)));
+  const effectiveDistance=originRange>100?f(Math.max(0,travelled-(originRange-100))):travelled;
+  let score=f(.3+cover*.55);
+  score=f(score*Math.pow(f(.967),effectiveDistance));
+  const relative=f(1-f(Math.abs(toTarget-optimal)/optimal));
+  score=f(score*f(f(.7)+f(.3)*relative)*(toTarget<25?.5:1));
+  score=f(score*smartFiringFactor477(grid[index]??0));
+  if(score<preference||!reachable(post)||geometry.at(post).some(s=>s.spikeTrap&&spikeTrapKnowsOf(world,pawn,s)))return;
+  best={x:post.x,z:post.z};preference=score;
+ };
+ evaluate(pawn);
+ if(preference>=1)return best;
+ const scan=(side:boolean)=>{
+  for(let z=Math.max(0,target.z-spread);z<=Math.min(world.height-1,target.z+spread);z++){
+   for(let x=Math.max(0,target.x-spread);x<=Math.min(world.width-1,target.x+spread);x++){
+    const post={x,z};if(above(post)===side)evaluate(post);
+   }
+  }
+ };
+ scan(casterSide);
+ if(!best||preference<=.33)scan(!casterSide);
+ return best;
 }

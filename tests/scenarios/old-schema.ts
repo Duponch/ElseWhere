@@ -756,6 +756,23 @@ export function withoutUnlocatedSurgery475(json:string):string {
  visit(raw);return JSON.stringify(raw);
 }
 
+/** The ordinary pre-Smart raid has the same existing people and receipts.
+ * Project only the future decision authority at the old test boundary. */
+export function withoutSmartRaid477(json:string):string {
+ const raw=JSON.parse(json) as unknown;
+ function visit(value:unknown):void {
+  if(!value||typeof value!=='object')return;
+  if(Array.isArray(value)){for(const entry of value)visit(entry);return;}
+  const row=value as Record<string,unknown>;
+  if(Object.hasOwn(row,'smart477')){
+   if(row.smart477!==true||!Array.isArray(row.members)||row.stage330!==undefined)throw Error('Historical raid projection requires the Smart Lord');
+   delete row.smart477;
+  }
+  for(const entry of Object.values(row))visit(entry);
+ }
+ visit(raw);return JSON.stringify(raw);
+}
+
 /** A Touch contract cannot be relabelled as the old OnCell contract. Retire
  * only this prepared future task, keeping its actual ground dose and intent. */
 export function withoutSurgeryTouch476(json:string):string {

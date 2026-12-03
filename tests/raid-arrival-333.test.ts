@@ -1,6 +1,6 @@
 import {expect,test} from 'vitest';
-import {deconstructionCamp} from './scenarios/deconstruction.ts';
-import {asOldSchema,asNumberOnly} from './scenarios/old-schema.ts';
+import {fixtureBuilding,deconstructionCamp} from './scenarios/deconstruction.ts';
+import {asOldSchema,asNumberOnly,withoutSmartRaid477} from './scenarios/old-schema.ts';
 import {crashlandedProfile} from '../src/sim/game-profile.ts';
 import {adoptColonyEconomy} from '../src/sim/colony-economy.ts';
 import {adoptFluIncidents,FLU_CHECK_INTERVAL,FLU_FIRST_CHECK} from '../src/sim/flu-incidents.ts';
@@ -14,6 +14,14 @@ import {RAID_ARRIVAL_MODES_333,RaidArrivalSpace333,drawRaidArrivalMode333,raidAr
 import {roofKindAt} from '../src/sim/roof-rules.ts';
 import {injurePawn} from '../src/sim/health.ts';
 import {stepWorld} from '../src/sim/engine.ts';
+import {smartAvoidance477} from '../src/sim/raid-avoidance-477.ts';
+import {smartKnowsTrap477,smartRaid477} from '../src/sim/raid-smart-477.ts';
+import {furnitureDelay,navigationCosts} from '../src/sim/furniture-travel.ts';
+import {initialSpikeTrapState,spikeTrapSpringChance} from '../src/sim/spike-trap-state.ts';
+import {trySpringSpikeTrap} from '../src/sim/spike-traps.ts';
+import {blockedCells} from '../src/sim/pathfinding.ts';
+import {captureWorldShotGrid} from '../src/sim/combat-world.ts';
+import {firingPosition} from '../src/sim/tactical-positions.ts';
 import {generateForeignWorldFactions256,completeWorldFactionRegistry256} from '../src/sim/world-faction-generation.ts';
 import {defaultWorldGenerationSettings} from '../src/sim/world-generation-settings.ts';
 import {WorldGenerationRandom} from '../src/sim/world-generation-random.ts';
@@ -56,20 +64,95 @@ function clock(w:World,tick:number):void {
 const factionOf=(w:World,def:string)=>w.worldFactions!.factions.find(f=>f.def===def)!;
 const pirateCompose=(budget:number,r:{rng:number})=>chooseRaidComposition(budget,r);
 /** One Cassandra pirate (or tribal) raid at `points` with a given RNG seed. */
-function raid(base:World,seed:number,points:number,family:'pirate'|'tribe'='pirate'):{w:World;group:RaidGroup|null} {
+function raid(base:World,seed:number,points:number,family:'pirate'|'tribe'='pirate'):{w:World;group:RaidGroup|null;originalCount:number} {
   const w=structuredClone(base),random={rng:seed*40503+7};
   const composition=family==='pirate'?chooseRaidComposition(points,random):chooseRaidComposition331(points,'tribe',random);
   const sites=raidEntries(w,(seed*2654435761>>>0)||1,composition.roster.length);if(!sites)throw Error('No edge');
   const faction=w.worldFactions?factionOf(w,family==='pirate'?'Pirate':'TribeSavage'):undefined;
   const group=createRaidGroup(w,{count:sites.length,sites,random,composition,...faction?{faction331:{factionId:faction.id,family}}:{},
     recompose333:family==='pirate'?pirateCompose:(b,r)=>chooseRaidComposition331(b,'tribe',r)});
-  return {w,group};
+  return {w,group,originalCount:sites.length};
 }
-function find(base:World,points:number,want:(g:RaidGroup)=>boolean,family:'pirate'|'tribe'='pirate'):{w:World;group:RaidGroup} {
-  for(let seed=1;seed<=200;seed++){const r=raid(base,seed,points,family);if(r.group&&want(r.group))return {w:r.w,group:r.group};}
+function find(base:World,points:number,want:(g:RaidGroup,originalCount:number)=>boolean,family:'pirate'|'tribe'='pirate'):{w:World;group:RaidGroup} {
+  for(let seed=1;seed<=200;seed++){const r=raid(base,seed,points,family);if(r.group&&want(r.group,r.originalCount))return {w:r.w,group:r.group};}
   throw Error('No such raid');
 }
 const roundTrip=(w:World)=>{const saved=serializeWorld(w);expect(serializeWorld(deserializeWorld(saved))).toBe(saved);};
+
+test('a born Smart Lord spends 95 percent, retains its authority across a reload and is future content at 476',()=>{
+ const points=700,{w,group}=find(colony(false),points,(g,originalCount)=>g.smart477===true&&g.arrival333?.mode==='edge-walk-in'&&g.members.length!==originalCount);
+ expect(group.composition?.budget).toBe(665);
+ expect(group.stage330).toBeUndefined();
+ expect(w.pawns.filter(p=>p.raid?.group===group.id).every(p=>smartRaid477(w,p)===group)).toBe(true);
+ expect(validateWorld(w)).toEqual([]);
+ const saved=serializeWorld(w);expect(serializeWorld(deserializeWorld(saved))).toBe(saved);
+ expect(()=>deserializeWorld(asOldSchema(saved,476))).toThrow(/Invalid version476 save/);
+ const projected=withoutSmartRaid477(saved);
+ expect(serializeWorld(deserializeWorld(asOldSchema(projected,476)))).toBe(asNumberOnly(projected,476));
+ const invalid=JSON.parse(saved);invalid.raids.active.smart477=false;
+ expect(()=>deserializeWorld(JSON.stringify(invalid))).toThrow(/Invalid smart assault Lord/);
+});
+
+test('colony turret danger respects line of sight, expands into edifices, and excludes the minimum range',()=>{
+ const w=deconstructionCamp(1,72);
+ fixtureBuilding(w,'mini-turret',10,10);
+ const wall=fixtureBuilding(w,'wall',15,10);
+ let grid=smartAvoidance477(w);
+ expect(grid[10*w.width+14]).toBe(45);
+ expect(grid[10*w.width+15]).toBe(45);
+ expect(grid[10*w.width+18]).toBe(0);
+ w.structures=w.structures.filter(s=>s.id!==wall.id);
+ expect(smartAvoidance477(w)[10*w.width+18]).toBe(45);
+ w.structures=[];
+ fixtureBuilding(w,'uranium-slug-turret',10,10);
+ grid=smartAvoidance477(w);
+ expect(grid[10*w.width+21]).toBe(0);
+ expect(grid[10*w.width+22]).toBe(45);
+ expect(grid[10*w.width+59]).toBe(45);
+ expect(grid[10*w.width+60]).toBe(0);
+});
+
+test('a real Smart raider chooses a safer firing position and pays eightfold danger in pathfinding',()=>{
+ const {w,group}=find(colony(false),400,g=>g.smart477===true&&g.arrival333?.mode==='edge-walk-in');
+ const raider=w.pawns.find(p=>p.raid?.group===group.id)!,target=w.pawns.find(p=>!p.raid)!;
+ Object.assign(raider,{x:39,z:25});Object.assign(target,{x:46,z:25});
+ fixtureBuilding(w,'mini-turret',9,25);
+ const i=raider.z*w.width+raider.x;
+ const danger=smartAvoidance477(w);
+ expect(danger[i]).toBe(45);
+ const smart=navigationCosts(w,raider).costs?.get(i)??0;
+ const position=firingPosition(w,raider,target,10,captureWorldShotGrid(w),blockedCells(w));
+ expect(position).toBeDefined();
+ expect(danger[position!.post.z*w.width+position!.post.x]).toBe(0);
+ expect(position!.path.at(-1)).toEqual(position!.post);
+ delete group.smart477;
+ expect(smart-(navigationCosts(w,raider).costs?.get(i)??0)).toBe(360);
+});
+
+test('a known trap costs 800 to plan, 40 Core to cross and springs without a roll only when unknown',()=>{
+ const {w,group}=find(colony(false),700,g=>g.smart477===true&&g.arrival333?.mode==='edge-walk-in');
+ const [raider,mate]=w.pawns.filter(p=>p.raid?.group===group.id);
+ if(!raider||!mate)throw Error('The Smart Lord must own two real raiders');
+ let id=w.nextId;while(!smartKnowsTrap477(w,raider,{id}))id++;
+ w.nextId=id;
+ const trap={...fixtureBuilding(w,'spike-trap',30,20),material:'wood' as const,spikeTrap:initialSpikeTrapState(w,{x:30,z:20})};
+ w.structures=w.structures.map(s=>s.id===trap.id?trap:s);
+ expect(smartKnowsTrap477(w,mate,trap)).toBe(true);
+ expect(spikeTrapSpringChance(w,raider,trap.kind,trap)).toBe(0);
+ const i=trap.z*w.width+trap.x,known= navigationCosts(w,raider).costs?.get(i)??0;
+ const delay=furnitureDelay(w,raider,trap);
+ delete group.smart477;
+ expect(known-(navigationCosts(w,raider).costs?.get(i)??0)).toBe(800);
+ expect(delay-furnitureDelay(w,raider,trap)).toBe(4);
+ expect(spikeTrapSpringChance(w,raider,trap.kind,trap)).toBe(1);
+ group.smart477=true;
+ Object.assign(raider,{x:trap.x,z:trap.z});
+ const rng=w.rng;
+ expect(trySpringSpikeTrap(w,trap,`pawn:${raider.id}`,w.tick*10)).toBe(false);
+ expect(trap.spikeTrap.touching).toContain(`pawn:${raider.id}`);
+ expect(w.rng).toBe(rng);
+ expect(w.structures).toContain(trap);
+});
 
 test('arrival modes follow the Core weights at each point level',()=>{
   const share=(points:number,staged=false,family:'pirate'|'tribe'='pirate')=>{

@@ -15,9 +15,11 @@ import { footprintCells, footprintContains } from './definitions.ts';
 import { frameAt, frameCosts, FRAME_TRAVEL_DELAY } from './construction-costs.ts';
 import { LayeredMap,LayeredSet,overlayNavigationCosts,captureNavigationCostLayers,captureNavigationCostProgram379,transformNavigationCosts,type NavigationCostLookup } from './navigation-costs.ts';
 import { FLOOR_DEFINITIONS } from './flooring.ts';
+import {smartNavigationLayer477} from './raid-avoidance-477.ts';
+import {smartRaid477} from './raid-smart-477.ts';
 import { isTrapKind357 } from './ied-traps-357.ts';
 import { spikeTrapKnowsOf,spikeTrapNavigationActor,SPIKE_TRAP_SEARCH_COST,SPIKE_TRAP_WALK_DELAY } from './spike-trap-state.ts';
-import type { Cell, StructureKind, World } from './types.ts';
+import type { Cell, Structure, StructureKind, World } from './types.ts';
 import { captureStructureNavigation,filteredStructures,type StructureNavigationGeometry } from './structure-navigation.ts';
 import { captureTerrainReadCursor,readTerrainJournal,terrainWriteCount,verifyTerrainWriteCaches,type TerrainJournalCursor } from './terrain-mutation-journal.ts';
 import {terrainReadScope,terrainJournalReadOwner} from './terrain-read-scope.ts';
@@ -213,19 +215,19 @@ const inMap=(world:World,c:Cell)=>Number.isInteger(c.x)&&Number.isInteger(c.z)&&
 export function furnitureDelay(world:World,from:Cell,to:Cell,terrainOverride?:DuckTerrainOverride256,geometry?:StructureNavigationGeometry):number {
   const version=world.schemaVersion;
   if(version<22)return frameAt(world,to)?FRAME_TRAVEL_DELAY:0;
-  let target:StructureKind|undefined,previousRepeats=false,trap=false;
+  let target:StructureKind|undefined,previousRepeats=false,trap:Structure|undefined;
   // Shared footprint index: identical membership/order to the full scan
   // (footprintContains ≡ footprintCells for every structure kind).
   geometry??=captureStructureNavigation(world);
   if(geometry){
     for(const s of geometry.at(to)){
       if(!isConduitKind(s.kind)&&(!isWallAttachment(s.kind)||version<382||target===undefined))target=s.kind;
-      if(isTrapKind357(s.kind)&&s.spikeTrap&&s.x===to.x&&s.z===to.z)trap=true;
+      if(isTrapKind357(s.kind)&&s.spikeTrap&&s.x===to.x&&s.z===to.z)trap=s;
     }
     previousRepeats=geometry.at(from).some(s=>FURNITURE_TRAVEL[s.kind].repeat);
   }else for(const s of world.structures) {
     if(!isConduitKind(s.kind)&&(!isWallAttachment(s.kind)||version<382||target===undefined)&&footprintContains(s,to))target=s.kind;
-    if(isTrapKind357(s.kind)&&s.spikeTrap&&s.x===to.x&&s.z===to.z)trap=true;
+    if(isTrapKind357(s.kind)&&s.spikeTrap&&s.x===to.x&&s.z===to.z)trap=s;
     if(footprintContains(s,from)&&FURNITURE_TRAVEL[s.kind].repeat)previousRepeats=true;
   }
   let objectDelay=target?FURNITURE_TRAVEL[target].delay:frameAt(world,to)?FRAME_TRAVEL_DELAY:0;
@@ -257,7 +259,7 @@ export function furnitureDelay(world:World,from:Cell,to:Cell,terrainOverride?:Du
   }
   const actor=trap?spikeTrapNavigationActor(world,from):undefined,overrideCost=terrainOverride?.coreCost(world.tiles[to.z*world.width+to.x]!);
   return Math.max(repeats&&previousRepeats?0:objectDelay,materialDelay,plantPathCosts441(world).has(to.z*world.width+to.x)?1.4:0,(overrideCost===undefined?terrainTravelDelay(world,to.z*world.width+to.x):overrideCost/10),world.snow?snowTravelDelay(world.tiles[to.z*world.width+to.x]!.snowDepth??0):0)
-    +(actor&&spikeTrapKnowsOf(world,actor)?SPIKE_TRAP_WALK_DELAY:0);
+    +(actor&&spikeTrapKnowsOf(world,actor,trap)?SPIKE_TRAP_WALK_DELAY:0);
 }
 interface TerrainCostLayer {terrain:Uint8Array|Uint16Array;maximum:number;marsh:ReadonlyMap<number,number>}
 /** Per-cell terrain search costs, a pure function of the tiles (terrain, floor,
@@ -379,12 +381,12 @@ function structureTravelBase(geometry:StructureNavigationGeometry):StructureTrav
  * maximum, for an actor knowing the traps: the same cells and values. The
  * additive layers commute, so they can be added to the costs captured for an
  * actor that does not know them. */
-export function knownSpikeTrapCosts(world:World,geometry?:StructureNavigationGeometry):Map<number,number> {
+export function knownSpikeTrapCosts(world:World,geometry?:StructureNavigationGeometry,individual?:Pawn):Map<number,number> {
   const traps=new Map<number,number>();if(world.schemaVersion<226)return traps;
   geometry??=captureStructureNavigation(world);
   const structureBase=geometry?structureTravelBase(geometry):undefined;
-  if(structureBase){for(const {structure,cells} of structureBase.traps)if(structure.spikeTrap)for(const i of cells)traps.set(i,SPIKE_TRAP_SEARCH_COST);}
-  else for(const s of world.structures)if(isTrapKind357(s.kind)&&s.spikeTrap)for(const c of footprintCells(s))traps.set(c.z*world.width+c.x,SPIKE_TRAP_SEARCH_COST);
+  if(structureBase){for(const {structure,cells} of structureBase.traps)if(structure.spikeTrap&&(!individual||spikeTrapKnowsOf(world,individual,structure)))for(const i of cells)traps.set(i,SPIKE_TRAP_SEARCH_COST);}
+  else for(const s of world.structures)if(isTrapKind357(s.kind)&&s.spikeTrap&&(!individual||spikeTrapKnowsOf(world,individual,s)))for(const c of footprintCells(s))traps.set(c.z*world.width+c.x,SPIKE_TRAP_SEARCH_COST);
   return traps;
 }
 /** Captured once per synchronous search. The terrain layer is shared only on an
@@ -413,16 +415,16 @@ function computeNavigationCosts(world:World,origin?:Cell,terrainOverride?:DuckTe
   // order is immaterial: its only aggregate is the maximum integer cost.
   if(structureBase&&frames)for(const [i,v] of frames)if(!structureBase.costs.has(i))costs.set(i,v);
   const repeaters:Set<number>|LayeredSet=layered?new LayeredSet(structureBase?.repeaters):new Set<number>(structureBase?.repeaters),stops:Set<number>|LayeredSet=layered?new LayeredSet(structureBase?.stops):new Set<number>(structureBase?.stops);
-  const actor=version>=226?spikeTrapNavigationActor(world,origin):undefined,knows=!!actor&&spikeTrapKnowsOf(world,actor),traps=new Map<number,number>();
+  const actor=version>=226?spikeTrapNavigationActor(world,origin):undefined,knows=!!actor&&spikeTrapKnowsOf(world,actor),smart=!!actor&&'skills' in actor&&!!actor.raid&&!!smartRaid477(world,actor),traps=new Map<number,number>();
   if(version>=22) {
     const add=(s:World['structures'][number],i:number)=>{
       const p=FURNITURE_TRAVEL[s.kind];
-      if(knows&&isTrapKind357(s.kind)&&s.spikeTrap)traps.set(i,SPIKE_TRAP_SEARCH_COST);
+      if((knows||smart&&spikeTrapKnowsOf(world,actor!,s))&&isTrapKind357(s.kind)&&s.spikeTrap)traps.set(i,SPIKE_TRAP_SEARCH_COST);
       if(p.delay)costs.set(i,Math.round(p.delay/3*1000));
       if(p.repeat)repeaters.add(i);if(!p.stand)stops.add(i);
     };
     if(structureBase){
-      if(knows)for(const {structure,cells} of structureBase.traps)if(structure.spikeTrap)for(const i of cells)traps.set(i,SPIKE_TRAP_SEARCH_COST);
+      if(knows||smart)for(const {structure,cells} of structureBase.traps)if(structure.spikeTrap&&(knows||spikeTrapKnowsOf(world,actor!,structure)))for(const i of cells)traps.set(i,SPIKE_TRAP_SEARCH_COST);
     }
     else for(const s of world.structures)for(const c of footprintCells(s))add(s,c.z*width+c.x);
     for(const j of world.jobs)if(j.construction==='frame'&&!isConduitKind(j.kind)&&j.kind!=='lay-floor'&&j.kind!=='build-bridge')for(const c of footprintCells(j))stops.add(c.z*width+c.x);
@@ -458,7 +460,9 @@ function computeNavigationCosts(world:World,origin?:Cell,terrainOverride?:DuckTe
   const result={costs:captureNavigationCostLayers(terrain,terrainMaximum,costs,additions,!!(costs.size||terrainMaximum)),repeaters,stops,floors:captureNavigationCostLayers(terrain,terrainMaximum,floors,additions)!};
   const human=isCorePhysicalSchema297(Number(version))&&origin&&'id'in origin?humanById379(world.pawns,origin.id):undefined;
   if(!human)return result;
-  return {...result,costs:coreNavigationUnits297(result.costs),floors:coreNavigationUnits297(result.floors)!,coreMoveCosts297:humanMovementCost(world,human)};
+  const costsCore=coreNavigationUnits297(result.costs),floorsCore=coreNavigationUnits297(result.floors)!;
+  const layer=human.raid?smartNavigationLayer477(world,human,costsCore,floorsCore):undefined;
+  return {...result,costs:costsCore,floors:floorsCore,...layer,coreMoveCosts297:humanMovementCost(world,human)};
 }
 
 /** navigationCosts(world, undefined, terrainOverride, geometry) for an animal
@@ -525,7 +529,9 @@ function captureLazyNavigation379(world:World,terrainOverride:DuckTerrainOverrid
   const overlay=(extra:(i:number)=>number|undefined,extraMaximum:number):NavigationCostLookup=>({
     get(i){const floor=terrain[i]||undefined,value=extra(i);return value===undefined?floor:Math.max(value,floor??0);},
     has:i=>!!terrain[i]||extra(i)!==undefined,maximum:Math.max(layer.maximum,extraMaximum)});
-  const fire=fireNavigationCosts(world),traps=human&&spikeTrapKnowsOf(world,human)?knownSpikeTrapCosts(world,geometry):undefined;
+  const fire=fireNavigationCosts(world),knows=human&&spikeTrapKnowsOf(world,human);
+  const smart=human?.raid&&smartRaid477(world,human);
+  const traps=knows||smart?knownSpikeTrapCosts(world,geometry,knows?undefined:human):undefined;
   const addLayers=(lookup:NavigationCostLookup|undefined)=>{const withFire=addFireNavigationCosts(lookup,fire),withTraps=traps?addFireNavigationCosts(withFire,traps):withFire;return addFireNavigationCosts(withTraps,layer.marsh);};
   const costs=addLayers(anySparse||layer.maximum?overlay(sparse,sparseMaximum):undefined);
   const floorExtra=hasPlants?(i:number)=>(facts[i]!&PILE_MATERIAL_FLOOR)||plants.has(i)?467:undefined
@@ -540,7 +546,10 @@ function captureLazyNavigation379(world:World,terrainOverride:DuckTerrainOverrid
   const repeaters=lazySet(i=>{const flags=columns.pages[Math.floor(i/256)]?.flags[i%256];return ((flags===undefined?(!Number.isInteger(i)||i<0||i>=size)&&base.repeaters.has(i):!!(flags&1))||!!(facts[i]!&PILE_CHUNK))&&!removedRepeaters.has(i);},chunks?()=>{const result=new Set(base.repeaters);for(const i of chunks)result.add(i);for(const i of roomDoors)result.delete(i);return result;}:undefined);
   const stops=lazySet(i=>{const flags=columns.pages[Math.floor(i/256)]?.flags[i%256];return (flags===undefined?(!Number.isInteger(i)||i<0||i>=size)&&base.stops.has(i):!!(flags&2))||frameStops.has(i)||!!(facts[i]!&PILE_CHUNK);},chunks?()=>{const result=new Set(base.stops);for(const i of frameStops)result.add(i);for(const i of chunks)result.add(i);return result;}:undefined);
   const capturedCosts=captureNavigationCostProgram379(costs,size),capturedFloors=captureNavigationCostProgram379(floors,size)!;
-  return human?{costs:coreNavigationUnits297(capturedCosts),repeaters,stops,floors:coreNavigationUnits297(capturedFloors)!,coreMoveCosts297:humanMovementCost(world,human)}:{costs:capturedCosts,repeaters,stops,floors:capturedFloors};
+  if(!human)return {costs:capturedCosts,repeaters,stops,floors:capturedFloors};
+  const costsCore=coreNavigationUnits297(capturedCosts),floorsCore=coreNavigationUnits297(capturedFloors)!;
+  const avoidance=human.raid?smartNavigationLayer477(world,human,costsCore,floorsCore):undefined;
+  return {costs:costsCore,repeaters,stops,floors:floorsCore,...avoidance,coreMoveCosts297:humanMovementCost(world,human)};
 }
 /** navigationCosts(world, origin, terrainOverride, geometry) for an animal
  * origin, on demand: the trap-free costs of lazyAnimalNavigationCosts, plus
