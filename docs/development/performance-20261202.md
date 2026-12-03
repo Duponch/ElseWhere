@@ -1,5 +1,56 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Schéma 466 · `codex-perf24` · Chargement et premiers gestes
+
+Le témoin est `af6f4d4f`. Les deux bras chargent une seule carte dans Chrome WebGPU en mode normal, son et musique coupés. Chaque bras repart du fichier choisi dans le menu. Yes emprunte le véritable parcours d’import RimWorld et Les Forges celui d’une sauvegarde normale.
+
+### Préparation de la première carte
+
+Le profil V8 du témoin a retrouvé deux compilations générales. La première transaction de surfaces préparait déjà la scène aux deux projections. La préparation de démarrage repassait aussitôt sur les deux projections et y ajoutait les variantes de distance, les corps, les ombres et les producteurs masqués. Le candidat garde la publication, la validation et la mise en GPU des surfaces de la transaction puis confie la compilation à la préparation complète, derrière l’écran de chargement. Les cargaisons préparées restent en place entre ces passes et le menu natif évite de reconstruire son équivalent HTML masqué.
+
+| Du choix du fichier à la première image jouable | Témoin | Candidat | Écarts appariés |
+|---|---:|---:|---:|
+| Yes, trois paires | 48,37–49,94 s | 44,86–47,27 s | −2,68 / −4,71 / −2,04 s |
+| Les Forges, trois paires | 36,28–39,62 s | 33,40–36,97 s | −2,65 / −3,17 / −2,89 s |
+
+| Étapes en secondes, médiane des trois passages | Yes A → B | Les Forges A → B |
+|---|---:|---:|
+| Lecture du fichier | 0,05 → 0,05 | 0,03 → 0,02 |
+| Conversion de Yes | 13,91 → 13,70 | |
+| Démarrage du Worker | 1,01 → 1,00 | 0,81 → 0,85 |
+| Lecture JSON | 0,07 → 0,06 | 0,06 → 0,07 |
+| Validation finale | 0,96 → 0,92 | 1,19 → 1,31 |
+| Requête Worker à la publication, validation comprise | 2,85 → 2,92 | 6,39 → 6,61 |
+| Publication à la réception par l’affichage | 1,28 → 1,28 | 0,53 → 0,56 |
+| Réception au début de l’application | 2,49 → 2,12 | 3,59 → 2,87 |
+| Application initiale avant la préparation | 5,23 → 5,23 | 4,43 → 4,31 |
+| Surfaces avant le passage couleur | 8,86 → 0,61 | 8,64 → 1,30 |
+| Couleurs aux deux projections | 1,71 → 7,47 | 1,68 → 7,43 |
+| Variantes d’acteurs et ombres | 11,61 → 11,37 | 10,89 → 10,57 |
+| Fin des ombres à la première image | 0,87 → 0,81 | 0,81 → 0,77 |
+
+L’attente des compilations WebGPU, comprise dans les étapes ci-dessus, passe de 4,24 à 1,88 s sur Yes et de 4,01 à 1,71 s aux Forges. Une paire exploratoire prise avant la série donne +1,80 s sur Yes et −11,09 s aux Forges. Les trois paires de qualification ont chacune la même empreinte du monde et les mêmes pixels dans la zone centrale d’ouverture. Les six conversions de Yes ont la même empreinte intégrale. Données `tmp/perf-20261202/perf24/debut-*`, `plein-*` et `usages-*`.
+
+### Premiers gestes après ouverture
+
+Une paire instrumentée supplémentaire exécute les gestes en pause après chaque rechargement. Les actions de test passent par le Worker de simulation et le client attend la soumission graphique du résultat. La trace Chrome donne la tâche maximale du fil principal entre le geste et la stabilisation du dessin. Les intervalles `requestAnimationFrame` donnent la durée maximale entre deux images.
+
+| Premier geste | Yes, tâche A → B | Yes, intervalle A → B | Les Forges, tâche A → B | Les Forges, intervalle A → B |
+|---|---:|---:|---:|---:|
+| Zoom vers la vue d’ensemble | 10,8 → 9,3 ms | 16,6 → 16,7 ms | 13,4 → 10,3 ms | 12,5 → 12,5 ms |
+| Changement de projection | 9,7 → 9,1 ms | 8,3 → 8,4 ms | 12,2 → 11,4 ms | 12,5 → 8,4 ms |
+| Feu au sol | 57,1 → 40,5 ms | 62,6 → 45,9 ms | 98,4 → 80,9 ms | 70,8 → 58,3 ms |
+| Pluie | 67,8 → 67,9 ms | 83,2 → 87,5 ms | 29,3 → 26,8 ms | 33,3 → 29,2 ms |
+| Particules d’action | 29,1 → 26,6 ms | 33,3 → 33,3 ms | 32,1 → 26,4 ms | 33,3 → 25,0 ms |
+| Nouveau vêtement | 20,7 → 24,7 ms | 25,0 → 29,2 ms | 201,2 → 198,1 ms | 204,2 → 200,2 ms |
+| Première espèce absente au chargement | 20,9 → 21,7 ms | 29,0 → 29,2 ms | 25,5 → 26,4 ms | 25,0 → 29,2 ms |
+
+Sur les sept gestes, les deux bras font chacun trois appels synchrones à `createRenderPipeline`, pendant le feu ou la pluie. Les appels eux-mêmes durent au plus 0,1 ms sur Yes. Le changement de vêtement aux Forges occupe environ 200 ms, sans appel synchrone à `createRenderPipeline` dans les deux bras. Les traces complètes sont dans `tmp/perf-20261202/perf24/gestes-*`. La série qui mesure le chargement seul a exécuté les mêmes gestes, mais sa sélection initiale des catégories Chrome ne capturait pas les tâches principales.
+
+### Fabriques épinglées du projet daylight-night
+
+Le premier HEAD de ce lot contient déjà `fe65932b`. Ce commit réépingle le corps courant de `createCoreMovement297` après les modifications `f4121dc5` et `915a22c1` réunies dans l’historique par `e4592123`. Il met aussi à jour l’empreinte du corps précédent en fins de ligne LF. Les corps historiques complet et sélectionné ont leurs empreintes antérieures. Le projet `daylight-night` exécute les quatre cas de `tests/daylight-speed-engine-v492.test.ts` avec `--maxWorkers=1` et réussit. Relevé `tmp/perf-20261202/perf24/daylight.log`.
+
 ## Schéma 466 · `codex-perf23` · Première image jouable et phases graphiques
 
 **Intégration (3 décembre) :** seuls les deux changements à ×6 sont intégrés : pages statiques conservées et niveaux d’étagère par cases modifiées. Le ciblage de la caméra d’ouverture, qui gagnait 4 à 8 s de chargement, n’est pas intégré. Il ne préparait plus l’autre projection, la vue d’ensemble ni les effets encore cachés, comme le feu, les particules, les bulles ou la pluie. Leur compilation tomberait alors en pleine partie, au premier usage. Le lot suivant doit garder ce gain sans reporter de compilation sur une image de jeu.

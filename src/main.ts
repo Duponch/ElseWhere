@@ -1128,8 +1128,8 @@ let saveStorageReady=false;
 const session = new GameSession(client, saveRepository, prepareWorld, () => {
   simulationStopped = false; menuResumeSpeed = undefined; nativeDialogPause.discardResume();nativeUi?.clearNotices();frontMenu.setHasGame(true);
   groupUI.resetForReplacement();mapRegistry.resetForReplacement();mapJumpTo.resetForReplacement();
-  if(campaignOnly){worldTab='maps';refreshWorldPanels(campaignOnly);}
-  if(snapshot){worldTab=snapshot.scout||snapshot.commercialTrip?'individual':snapshot.planet||snapshot.group?'group':'individual';refreshWorldPanels(snapshot);}
+  if(campaignOnly){worldTab='maps';if(!nativeUi)refreshWorldPanels(campaignOnly);}
+  if(snapshot){worldTab=snapshot.scout||snapshot.commercialTrip?'individual':snapshot.planet||snapshot.group?'group':'individual';if(!nativeUi)refreshWorldPanels(snapshot);}
   updateIncident(); syncStorageButtons();
 },()=>{queueMicrotask(()=>snapshotHud.request(true));});
 const frontHost = document.createElement('div'); document.querySelector('#app')!.append(frontHost);
@@ -3730,14 +3730,19 @@ async function prepareWorldView(): Promise<void> {
   if(launchProgress){reportLaunch('world');await yieldToPaint();}
   const activeRenderer=renderer,activeWorld=snapshot;
   if(!activeRenderer||!activeWorld||!hasAuthority()){if(campaignOnly)renderCampaignOnly();return;}
-  launchTimeline.push({stage:'world',at:performance.now()});
-  activeRenderer.setWorld(activeWorld, true, currentSpeed, latestMotion,true,latestCoreFullInput297);
-  launchTimeline.push({stage:'prepare',at:performance.now()});
-  if(launchProgress){reportLaunch('surfaces');activeRenderer.preparationProgress.observer=step=>{if(step.stage!=='first-frame'&&step.stage!=='renderer'&&step.stage!=='world')reportLaunch(step.stage,step.completed,step.total);};}
-  if(latestCorePhaseInput297)activeRenderer.setCorePhase297(latestCorePhaseInput297);
-  if (activeRenderer.compatibilityWarning) notify(activeRenderer.compatibilityWarning, true);
-  syncAudioSources(activeWorld);
-  try{await activeRenderer.preparePresentation();}
+  const admit=()=>{
+    launchTimeline.push({stage:'world',at:performance.now()});
+    activeRenderer.setWorld(activeWorld, true, currentSpeed, latestMotion,true,latestCoreFullInput297);
+    launchTimeline.push({stage:'prepare',at:performance.now()});
+    if(launchProgress){reportLaunch('surfaces');activeRenderer.preparationProgress.observer=step=>{if(step.stage!=='first-frame'&&step.stage!=='renderer'&&step.stage!=='world')reportLaunch(step.stage,step.completed,step.total);};}
+    if(latestCorePhaseInput297)activeRenderer.setCorePhase297(latestCorePhaseInput297);
+    if(activeRenderer.compatibilityWarning)notify(activeRenderer.compatibilityWarning,true);
+    syncAudioSources(activeWorld);
+  };
+  try{
+    if(launchProgress&&nativeUi)await activeRenderer.prepareLaunchWorld(admit);
+    else {admit();await activeRenderer.preparePresentation();}
+  }
   catch(error){if(hasAuthority())throw error;}
   if(renderer!==activeRenderer||!hasAuthority()){activeRenderer.dispose();if(renderer===activeRenderer)renderer=undefined;if(campaignOnly)renderCampaignOnly();return;}
   activeRenderer.preparationProgress.observer=undefined;

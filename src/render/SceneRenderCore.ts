@@ -240,6 +240,7 @@ export class SceneRenderCore {
   private treeTextureTimer?:ReturnType<typeof setTimeout>;
   private holdSurfaceWorld=false;
   private fixedTreeWorldPreparation:Promise<void>|undefined;
+  private admittingStartupWorld=false;
   /** Loading-screen observation of preparePresentation; never awaited. */
   readonly preparationProgress=new PresentationPreparationReporter();
   private pendingSurfaceWorld?:{world:World;reset:boolean;alreadyApplied?:boolean};
@@ -394,7 +395,7 @@ export class SceneRenderCore {
           const latestBeforePublish=this.takePendingSurfaceWorld();
           if(latestBeforePublish){reset=reset||latestBeforePublish.reset;entry={...latestBeforePublish,reset};continue;}
           assertCurrent();batch?.publish();this.uploadSharedSurfaceAssets();
-          if(batch?.ownerKeys.length){
+          if(batch?.ownerKeys.length&&!this.admittingStartupWorld){
             // Compiling the whole scene blocks the main thread for 120 to 330 ms
             // even when the batch needs no program (measured while mining: no
             // new program, shader or pipeline in 17 of 18 batches). It is only
@@ -1744,6 +1745,18 @@ export class SceneRenderCore {
   get cameraMode(): CameraMode { return this.followedPawnId===undefined?this.rig.mode:'perspective'; }
   get audioFocus(): { x: number; z: number } { return { x: this.controls.target.x, z: this.controls.target.z }; }
 
+  /** The first closed admission has no drawable predecessor. Its surface
+   * transaction commits normally, then the full startup pass owns compilation
+   * of the entire prepared scene before the loading overlay is dismissed. */
+  async prepareLaunchWorld(admit:()=>void):Promise<void>{
+    this.admittingStartupWorld=!this.world&&this.backend==='WebGPU'&&this.renderer instanceof ReentrantRenderer;
+    try {
+      admit();
+      if(this.fixedTreeWorldPreparation)await this.fixedTreeWorldPreparation;
+    } finally {this.admittingStartupWorld=false;}
+    await this.preparePresentation();
+  }
+
   /** Warm both projections and resident LOD variants under the loading screen.
    * Do not defer the first overview pipeline to the player's first wheel zoom. */
   async preparePresentation(): Promise<void> {
@@ -1849,7 +1862,6 @@ export class SceneRenderCore {
     const restoreDeep=this.deepResources.prepareForCompile();
     const warmShadow=(this.room?.lighting.shadowLight??this.daylight.light).shadow;
     let restorePawnCargo=()=>{};
-    const preparePawnCargo=()=>{restorePawnCargo();restorePawnCargo=this.pawns.prepareCargoForCompile();};
     try {
       warmShadow.camera.layers.mask=shadowCasterMask(this.shadowSettings,true);
       // The double-sided cursor otherwise compiles both face variants on the
@@ -1871,23 +1883,23 @@ export class SceneRenderCore {
         await this.room.prepare(this.renderer, this.rig.perspective);
       }
       this.environmentLighting.exploration.bind(this.scene);
+      // The confirmed World is held for this whole pass. Both camera builds
+      // and the shadow draws can borrow the same prepared cargo attributes.
+      restorePawnCargo=this.pawns.prepareCargoForCompile();
       const prepareColorAndActorShadows=async()=>{
-        preparePawnCargo();
         this.preparationProgress.report('scene',0,1);
         await this.renderer.compileAsync(this.scene,this.rig.orthographic,null,event=>{if(event.lengthComputable&&event.total>0)this.preparationProgress.report('scene',event.loaded,event.total);});
-        preparePawnCargo();
         await this.renderer.compileAsync(this.scene,this.rig.perspective);
         this.compiledScenePrograms=sceneProgramKeys(this.scene);
         await this.pawns.prepareBodyPipelines(this.renderer,this.scene,[this.rig.orthographic,this.rig.perspective],async()=>{
           const shadow=(this.room?.lighting.shadowLight??this.daylight.light).shadow,needsUpdate=shadow.needsUpdate;
-          try {shadow.needsUpdate=true;preparePawnCargo();await prepareShadowPipelines(this.renderer,this.scene,this.rig.orthographic,this.boxes,true);}
+          try {shadow.needsUpdate=true;await prepareShadowPipelines(this.renderer,this.scene,this.rig.orthographic,this.boxes,true);}
           finally {shadow.needsUpdate=needsUpdate;}
         },(done,total)=>this.preparationProgress.report('actors',done,total));
       };
       if(initial&&this.backend==='WebGPU'&&this.renderer instanceof ReentrantRenderer)await this.renderer.gatherInitialPipelines(prepareColorAndActorShadows);
       else await prepareColorAndActorShadows();
       this.landscape.needsUpdate=true;
-      preparePawnCargo();
       this.preparationProgress.report('shadows',0,1);
       await prepareShadowPipelines(this.renderer,this.scene,this.rig.orthographic,this.boxes);
       if (this.fatalError) throw new Error(this.fatalError);
@@ -2390,7 +2402,7 @@ export class SceneRenderCore {
   }
 
   protected frame(now: number): void {
-    if (this.disposed || this.fatalError || this.preparing) return;
+    if (this.disposed || this.fatalError || this.preparing || this.admittingStartupWorld) return;
     if(this.presentationStopped){if(this.deferDirtySharedSurfaces())return;this.renderer.info.reset();this.renderScene();return;}
     if(this.hasTracks){this.timeline.advance(now);const due=this.presentation.take(this.timeline.tick,this.received?.coreInput297?undefined:now,this.presentationFrame297);if(due)this.applyWorld(due);this.presentCorePhases297();}
     if(this.preparing||this.holdSurfaceWorld||this.deferDirtySharedSurfaces())return;
