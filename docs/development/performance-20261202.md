@@ -1,5 +1,23 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## Schéma 446 · `codex-perf17` · 3 décembre
+
+### Nouvelle mesure de perf16 à ×6
+
+Le relevé ci-dessous remplace les chiffres à ×6 de la section perf16. Le lancement d’une autre partie entre 01 h 35 et 01 h 45 avait pu perturber le premier relevé. Trois nouvelles paires de 12 s par colonie, dans l’ordre A/B, B/A puis A/B, comparent `08c74431` à `e60d47a2` dans le même Chrome, en client normal WebGPU, son et musique coupés. Yes est réimporté à zéro tic et sans planète. Les traces sont dans `tmp/perf-20261202/perf17/fresh-*`.
+
+| À ×6 | Yes A → B | Les Forges A → B |
+|---|---|---|
+| Ancrages complets appliqués/s | 3,16 / 3,25 / 3,16 → 2,48 / 2,58 / 2,16 | 1,00 / 1,00 / 1,00 → 0,33 / 0,41 / 0,42 |
+| Phases appliquées sans ancrage/s | 0 → 0,58 / 0,58 / 0,50 | 0 → 0,50 / 0,58 / 0,67 |
+| Adoption par ancrage, ms | 14,39 / 14,16 / 14,43 → 22,91 / 21,69 / 25,67 | 47,75 / 48,65 / 45,78 → 55,75 / 51,42 / 49,30 |
+| Application par ancrage, ms | 13,58 / 13,81 / 14,02 → 14,29 / 13,99 / 16,23 | 46,51 / 46,59 / 50,65 → 54,03 / 53,02 / 43,42 |
+| Adoption par phase, ms | — → 32,63 / 29,06 / 34,00 | — → 59,32 / 63,91 / 56,69 |
+| Application par phase, ms | — → 12,59 / 11,04 / 16,43 | — → 53,63 / 55,41 / 48,89 |
+| Macro-tics publiés/s | 35,87 / 35,39 / 35,37 → 34,00 / 34,85 / 33,32 | 30,31 / 30,45 / 29,21 → 29,54 / 28,09 / 31,07 |
+
+Yes perd entre 0,54 et 2,05 macro-tics/s par paire. L’adoption d’un ancrage y augmente de 7,53 à 11,24 ms. Les Forges gagnent 1,86 macro-tic/s dans une paire et en perdent 0,77 et 2,36 dans les deux autres. Les ancrages y diminuent de 58 à 67 %. Les 18 comparaisons de pixels à état et angle égaux concordent. Aucune perte de périphérique WebGPU n’est apparue dans les journaux.
+
 ## Schéma 446 · `codex-perf16` · 3 décembre
 
 Départ `08c74431`. Yes est réimporté à zéro tic et sans planète. Les Forges gardent le témoin public de 80 colons. Les données de la session sont sous `tmp/perf-20261202/perf16/`.
@@ -13,6 +31,8 @@ Les phases conservent le même prédécesseur pour l’allocateur, les acteurs, 
 Dans le rendu, une phase appliquée sur le même ancrage consulte le journal des structures avant de relire les feux et le vent. Le compilateur statique ne repasse que si le relief, les cases ou la révision des ressources visuelles ont changé. Une discontinuité de présentation retombe sur l’application complète. Les autres consommateurs, notamment les acteurs et les ressources visuelles qui changent, sont encore appelés sur chaque état confirmé.
 
 Le rejeu indépendant reconstitue 45 mondes et 554 messages après 134 macro-tics sur Yes, 39 mondes et 743 messages après 135 macro-tics aux Forges. Les deux sauvegardes et les 105 et 577 événements audio, dans l’ordre, sont identiques. Quatre des cinq phases calmes gardent l’ancrage précédent sur chaque témoin. Sur Les Forges, quatre phases transportent 471 lignes de travaux et 28 écritures du domaine des personnages du monde. Les cinq phases portent 20 écritures de flore et cinq écritures de la carte de campagne. Données `strict-*-compare.json` et `strict-*-b.json`.
+
+Les tableaux à ×6 qui suivent restent le relevé historique. Le nouveau relevé perf17 ci-dessus reprend la comparaison après l’interférence signalée.
 
 | Yes ×6, trois paires Chrome de 12 s | A → B |
 |---|---|
