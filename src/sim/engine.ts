@@ -392,7 +392,7 @@ import { advanceFlowerPots } from './flower-pot-work.ts';
 import { createFlowerPotState,cutFlowerPotPlant,flowerPotCanUninstall } from './flower-pot.ts';
 import { sharedLightEnvironmentCache,type LightEnvironment } from './light-environment.ts';
 import { advanceWork,workProgress,setWorkUnits,WORK_FRACTIONS } from './work-progress.ts';
-import { TemperatureView, reconcileTemperature, advanceTemperature } from './temperature.ts';
+import { TemperatureView, reconcileTemperature, advanceTemperature, advancePassiveTemperature468 } from './temperature.ts';
 import { lightSources } from './light-sources.ts';
 import { reconcilePlantLighting } from './plant-lighting.ts';
 import { updatePlantTemperatures } from './thermal-plants.ts';
@@ -2076,6 +2076,7 @@ function advanceCoreMap297(world:World,boundary=false):CoreStepResult297 {
  if(boundary){invalidateHumanMoveSpeed297(world);state.physics.invalidate('macro');state.idle?.invalidate();state.frame?.invalidate();}
  const moved=state.movement.advance();if(moved.changedCells||moved.topologyChanged)state.physics.invalidate('movement');
  const result=state.physics.advance(effectiveCore297(world));
+ const passiveTemperatureChanged=world.schemaVersion>=468&&result.core%120===7&&advancePassiveTemperature468(world);
   const infestation=world.infestation461?.tunnels.length?advanceInfestation461(world):undefined;
   const infestationChanged=!!(infestation?.tunnelsChanged||infestation?.structuresChanged||infestation?.actorsChanged||infestation?.plantsChanged);
   const shipChanged=(world.shipCrashHistory462||world.crashedShipIncoming462?.length)?advanceCrashedShipParts462(world,result.core):false;
@@ -2098,7 +2099,7 @@ function advanceCoreMap297(world:World,boundary=false):CoreStepResult297 {
  if(reactorStep?.completed)event(world,'command',reactorStep.completed===1?'Un réacteur stellaire a terminé son démarrage.':`${reactorStep.completed} réacteurs stellaires ont terminé leur démarrage.`);
  if(result.requiresFull||frameStep301?.requiresFull){state.movement.invalidate();invalidateHumanMoveSpeed297(world);}
  const actorsChanged=[...new Set(contactStep?.actorsChanged.length?[...physicalActorChanges298,...contactStep.actorsChanged]:physicalActorChanges298)];
- state.result={...result,observerEffects297:{threatsChanged:result.observerEffects297.threatsChanged||moved.topologyChanged||!!frameStep301?.requiresFull,audioChanged:result.observerEffects297.audioChanged||moved.topologyChanged||!!frameStep301?.requiresFull},requiresFull:result.requiresFull||moved.requiresFull||infestationChanged||shipChanged||!!meteorite?.incomingChanged||!!frameStep301?.requiresFull||!!reactorStep?.completed||!!contactStep?.requiresFull||!!idleStep300?.requiresFull,deferredChange297:moved.deferredChange297,doorsMoved297:moved.doorsMoved297,actorsChanged};
+ state.result={...result,observerEffects297:{threatsChanged:result.observerEffects297.threatsChanged||moved.topologyChanged||!!frameStep301?.requiresFull,audioChanged:result.observerEffects297.audioChanged||moved.topologyChanged||!!frameStep301?.requiresFull},requiresFull:result.requiresFull||moved.requiresFull||passiveTemperatureChanged||infestationChanged||shipChanged||!!meteorite?.incomingChanged||!!frameStep301?.requiresFull||!!reactorStep?.completed||!!contactStep?.requiresFull||!!idleStep300?.requiresFull,deferredChange297:moved.deferredChange297,doorsMoved297:moved.doorsMoved297,actorsChanged};
  const movementCandidates=takeMovementMotionCandidates379(moved,world);
  if(!boundary&&movementCandidates&&!state.result.requiresFull){
   // Any later actual producer touching this actor cancels the movement pass's
