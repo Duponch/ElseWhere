@@ -213,8 +213,14 @@ const WORK_FAMILIES:readonly {id:number;givers:readonly (readonly [RimWorkGiverI
 ];
 
 export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, occupied: ReadonlySet<number>, budget: SearchBudget): void {
-  const policy=captureAllowedArea(world,pawn),allows=(cell:Cell)=>!policy||allowedAreaAllows(world,pawn,cell,policy);
   const trip=world.commercialTrip;
+  if(groupOnMapMember(world,pawn.id)){pawn.planCooldown=20;return;}
+  if(world.scout&&(world.scout.phase==='loading'||world.scout.phase==='leaving')&&world.scout.pawnId===pawn.id
+    ||trip&&(trip.phase==='loading'||trip.phase==='leaving'||trip.phase==='unloading')&&trip.pawnId===pawn.id){pawn.planCooldown=20;return;}
+  if(medicalWorkRefusal(pawn)){pawn.planCooldown=20;return;}
+  // Never enumerate logistics after another colonist exhausted the shared search budget.
+  if (budget.remaining === 0 || budget.pairs === 0) return;
+  const policy=captureAllowedArea(world,pawn),allows=(cell:Cell)=>!policy||allowedAreaAllows(world,pawn,cell,policy);
   // Schema 301 family: RimWorld's JobGiver_Work order. Each candidate belongs
   // to the work giver RimWorld would use; givers are ordered by the pawn's
   // priority, the work type's natural priority, priorityInType and definition
@@ -292,12 +298,6 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
   const cmp=(a:Candidate,b:Candidate):number=>rim
     ?compareRimWorkGivers(rimWorkGiver(giverFor(a)),a.priority,rimWorkGiver(giverFor(b)),b.priority)||order(regionKey(a),regionKey(b))||horizontalDistanceSquared(pawn,workCell(a))-horizontalDistanceSquared(pawn,workCell(b))||deliveryTie(a,b)||a.id-b.id
     :compareCandidate(a,b);
-  if(groupOnMapMember(world,pawn.id)){pawn.planCooldown=20;return;}
-  if(world.scout&&(world.scout.phase==='loading'||world.scout.phase==='leaving')&&world.scout.pawnId===pawn.id
-    ||trip&&(trip.phase==='loading'||trip.phase==='leaving'||trip.phase==='unloading')&&trip.pawnId===pawn.id){pawn.planCooldown=20;return;}
-  if(medicalWorkRefusal(pawn)){pawn.planCooldown=20;return;}
-  // Never enumerate logistics after another colonist exhausted the shared search budget.
-  if (budget.remaining === 0 || budget.pairs === 0) return;
   const orderedClaims=captureOrderedWorkClaims378(world,pawn.id);
   // Each fact is computed only when a check or a family needs it: with the
   // giver order, most families are never reached.
