@@ -6,6 +6,8 @@ import {constructionRecipe,deliveredMaterial} from '../src/sim/construction-mate
 import {planConstructionBatch379,processConstructionBatch379,reconcileConstructionBatches379,startConstructionBatch379,
  validConstructionBatchShape379,validConstructionBatchTask379} from '../src/sim/construction-batch-379.ts';
 import {blockedCells,reachableCells,routeToJob} from '../src/sim/pathfinding.ts';
+import {assignPileOwner,withPileIndexScope} from '../src/sim/pile-index.ts';
+import {withJournalTerrainReadScope} from '../src/sim/terrain-read-scope.ts';
 import {createMedicalRecord} from '../src/sim/injury-state.ts';
 import {reconcilePawnHealth} from '../src/sim/health.ts';
 import {medicalCamp} from './scenarios/health.ts';
@@ -35,6 +37,29 @@ function until(w:World,done:()=>boolean,limit=700):void {
  expect(done(),JSON.stringify({tick:w.tick,jobs:w.jobs,pawns:w.pawns.map(p=>({x:p.x,z:p.z,haul:p.haul,state:p.state}))})).toBe(true);
 }
 const wood=(w:World)=>w.piles.filter(s=>s.item==='wood').reduce((n,s)=>n+s.quantity,0);
+
+test('construction and carrier reads follow the live pile owners inside one indexed pass',()=>{
+ const f=scene(),task=begin(f),owner={};
+ addMaterial(f.w,'steel',1,{type:'ground',x:10,z:12},'steel');
+ const unrelated=f.w.piles.find(p=>p.item==='steel'&&p.owner.type==='ground'&&p.owner.x===10&&p.owner.z===12)!;
+ withJournalTerrainReadScope(owner,()=>withPileIndexScope(()=>{
+  expect(deliveredMaterial(f.w,f.a,'wood')).toBe(0);
+  expect(validConstructionBatchTask379(f.w,f.p,task,379)).toBe(true);
+  assignPileOwner(f.first,{type:'job',jobId:f.a.id});
+  expect(deliveredMaterial(f.w,f.a,'wood')).toBe(f.first.quantity);
+  assignPileOwner(f.first,{type:'ground',x:8,z:10});
+  expect(deliveredMaterial(f.w,f.a,'wood')).toBe(0);
+  assignPileOwner(unrelated,{type:'pawn',pawnId:f.p.id});
+  expect(validConstructionBatchTask379(f.w,f.p,task,379)).toBe(false);
+  assignPileOwner(unrelated,{type:'ground',x:10,z:12});
+  expect(validConstructionBatchTask379(f.w,f.p,task,379)).toBe(true);
+ }));
+ f.first.owner={type:'job',jobId:f.a.id};
+ expect(deliveredMaterial(f.w,f.a,'wood')).toBe(f.first.quantity);
+ withJournalTerrainReadScope(owner,()=>withPileIndexScope(()=>{
+  expect(deliveredMaterial(f.w,f.a,'wood')).toBe(f.first.quantity);
+ }));
+});
 
 test('a pure local plan keeps the chosen source and target and reserves exact quantities across both lists',()=>{
  const f=scene(),before=serializeWorld(f.w),initial=structuredClone(f.initial),task=planConstructionBatch379(f.w,f.p,f.initial,f.reach);

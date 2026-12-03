@@ -68,6 +68,9 @@ export interface PileIndex {
   readonly worn:ReadonlyMap<number,readonly MaterialPile[]>;
   /** First equipment pile per integer pawn id, in array order. */
   readonly equipment:ReadonlyMap<number,MaterialPile>;
+  /** Living references, in source order. Changes of quantity stay live. */
+  readonly delivered?:ReadonlyMap<number,readonly MaterialPile[]>;
+  readonly carried?:ReadonlyMap<number,readonly MaterialPile[]>;
   /** Chemical source identity only. Quantity and accessibility stay live. */
   readonly beerPiles:readonly MaterialPile[];
   readonly ambrosiaPiles:readonly MaterialPile[];
@@ -80,6 +83,7 @@ interface Entry extends PileIndex {
   generation:number;epoch:number;length:number;first:MaterialPile|undefined;last:MaterialPile|undefined;groundOutside:number;
   readonly groundAt:Map<number,MaterialPile[]>;readonly groundChunks:MaterialPile[];readonly groundMaterialFloors:MaterialPile[];readonly groundSlag:MaterialPile[];
   readonly wornOffsets:Map<number,number>;readonly undefinedWorn:Set<number>;readonly worn:Map<number,MaterialPile[]>;readonly equipment:Map<number,MaterialPile>;
+  delivered?:Map<number,MaterialPile[]>;carried?:Map<number,MaterialPile[]>;
   shieldBelts396?:Map<number,MaterialPile>;
   coreDrugPiles395?:MaterialPile[];
   readonly beerPiles:MaterialPile[];readonly ambrosiaPiles:MaterialPile[];
@@ -145,6 +149,12 @@ function add(e:Entry,piles:readonly MaterialPile[],from:number):void {
         equipment.set(owner.pawnId,p);
         if(p.item==='minigun'&&version>=401)wornOffsets.set(owner.pawnId,(wornOffsets.get(owner.pawnId)??0)+MINIGUN_MOVE_OFFSET_401);
       }
+    }else if(owner.type==='job'){
+      const delivered=e.delivered??=new Map();
+      const list=delivered.get(owner.jobId);if(list)list.push(p);else delivered.set(owner.jobId,[p]);
+    }else if(owner.type==='pawn'){
+      const carried=e.carried??=new Map();
+      const list=carried.get(owner.pawnId);if(list)list.push(p);else carried.set(owner.pawnId,[p]);
     }
   }
 }
@@ -189,6 +199,26 @@ export function pileIndex(world:World):PileIndex|undefined {
 /** Throws when an indexed answer differs from the scan (verification mode). */
 export function pileIndexMismatch(what:string):never {throw Error(`Unmarked pile write: ${what} differs from the scan`);}
 const NO_PILES:readonly MaterialPile[]=[];
+export function indexedDeliveredPiles(world:World,jobId:number):readonly MaterialPile[]|undefined {
+  const index=Number.isSafeInteger(jobId)?pileIndex(world):undefined;
+  if(!index)return;
+  const rows=index.delivered?.get(jobId)??NO_PILES;
+  if(verifyPileIndex){
+    const scanned=world.piles.filter(p=>p.owner.type==='job'&&p.owner.jobId===jobId);
+    if(rows.length!==scanned.length||rows.some((p,i)=>p!==scanned[i]))pileIndexMismatch('delivered piles');
+  }
+  return rows;
+}
+export function indexedCarriedPiles(world:World,pawnId:number):readonly MaterialPile[]|undefined {
+  const index=Number.isSafeInteger(pawnId)?pileIndex(world):undefined;
+  if(!index)return;
+  const rows=index.carried?.get(pawnId)??NO_PILES;
+  if(verifyPileIndex){
+    const scanned=world.piles.filter(p=>p.owner.type==='pawn'&&p.owner.pawnId===pawnId);
+    if(rows.length!==scanned.length||rows.some((p,i)=>p!==scanned[i]))pileIndexMismatch('carried piles');
+  }
+  return rows;
+}
 export function recreationFoodPiles394(world:World):readonly MaterialPile[]{
  if(world.schemaVersion<394)return NO_PILES;
  const indexed=pileIndex(world)?.joyFoodPiles394;

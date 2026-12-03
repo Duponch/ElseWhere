@@ -15,7 +15,7 @@ import {caveRadialPattern256} from './local-cave-radial-256.ts';
 import {refreshStock,reservedSource,transferPile,createSourceReservationRead379} from './materials.ts';
 import {captureOrderedWorkClaims378,orderedJobClaimed378} from './ordered-work-claims-378.ts';
 import {adjacent,routeToJob,workNeighbours,type Reachability} from './pathfinding.ts';
-import {assignPileOwner} from './pile-index.ts';
+import {assignPileOwner,indexedCarriedPiles} from './pile-index.ts';
 import {copyPileCondition} from './pile-condition.ts';
 import {commitConstructionPlantRetirement,planConstructionPlantRetirement} from './plant-retirement.ts';
 import {woodWallTouch301} from './wall-frame-kind-301.ts';
@@ -128,7 +128,10 @@ export function validConstructionBatchTask379(w:World,p:Pawn,task:HaulTask,versi
   const carry=task.carryPileId===null?undefined:pileById(w,task.carryPileId);
   if(carry&&(!simple(carry)||carry.owner.type!=='pawn'||carry.owner.pawnId!==p.id||carry.item!==b.item)||task.carryPileId!==null&&!carry)return false;
   if(task.phase==='pickup'&&b.sources.reduce((n,s)=>n+s.quantity,0)+(carry?.quantity??0)!==task.quantity||task.phase==='deliver'&&carry?.quantity!==task.quantity)return false;
-  if(!queued&&p.haul===task&&(w.piles.filter(s=>s.owner.type==='pawn'&&s.owner.pawnId===p.id).length!==(carry?1:0)||w.packed.some(s=>s.owner.type==='pawn'&&s.owner.pawnId===p.id)))return false;
+  if(!queued&&p.haul===task){
+   const carried=indexedCarriedPiles(w,p.id)??w.piles.filter(s=>s.owner.type==='pawn'&&s.owner.pawnId===p.id);
+   if(carried.length!==(carry?1:0)||w.packed.some(s=>s.owner.type==='pawn'&&s.owner.pawnId===p.id))return false;
+  }
   const reserved=b.sources.length>1?createSourceReservationRead379(view,b.sources.map(s=>s.pileId),exceptPawn):undefined;
   for(const s of b.sources){const source=pileById(w,s.pileId);if(!source||!simple(source)||!materialAllowedForPlayer256(source)||source.item!==b.item||source.owner.type!=='ground'||source.quantity-(reserved?reserved(source.id):reservedSource(view,source.id,exceptPawn))<s.quantity)return false;}
   for(const d of b.destinations){const job=w.jobs.find(j=>j.id===d.jobId);if(!job||!isConstruction(job)||job.kind==='install'||!constructionJobAllowed379(job)||constructionCapacity(view,job,b.item,exceptPawn)<d.quantity)return false;}

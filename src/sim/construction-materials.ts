@@ -1,4 +1,5 @@
 import {isCrater439} from './crater-data-439.ts';
+import {indexedDeliveredPiles} from './pile-index.ts';
 import {isAnimalFurnitureKind440} from './animal-bed-kinds-440.ts';
 import {ORNATE_DOOR_414,ornateDoorMaterials414,ornateDoorMaterial414} from './ornate-door-414.ts';
 import {WALL_TORCH_413} from './wall-torch-413.ts';
@@ -377,7 +378,10 @@ export function constructionRecipe(entity:ConstructionObject):ConstructionRecipe
 }
 export const requiredMaterial=(entity:ConstructionObject,item:ItemId):number=>constructionRecipe(entity).ingredients.find(c=>c.item===item)?.quantity??0;
 export function deliveredMaterial(world:World,job:Job,item:ItemId):number {
-  let amount=0;for(const pile of world.piles)if(pile.item===item&&pile.owner.type==='job'&&pile.owner.jobId===job.id)amount+=pile.quantity;
+  let amount=0;
+  const indexed=indexedDeliveredPiles(world,job.id);
+  if(indexed){for(const pile of indexed)if(pile.item===item)amount+=pile.quantity;}
+  else for(const pile of world.piles)if(pile.item===item&&pile.owner.type==='job'&&pile.owner.jobId===job.id)amount+=pile.quantity;
   return amount;
 }
 export function constructionSupplied(world:World,job:Job):boolean {
