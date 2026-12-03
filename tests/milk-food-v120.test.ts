@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { firstRareFoodTick } from './scenarios/food-rare-expiry.ts';
 import { addGroundMaterial, applyCommand, createWorld, refreshStock, serializeWorld, deserializeWorld, stepWorld, validateWorld } from '../src/sim/index';
 import { ITEM_DEFINITIONS, mealQuantity, rawFoodThought } from '../src/sim/items';
 import { foodScore } from '../src/sim/food-selection';
@@ -58,6 +59,12 @@ test('milk expires after fourteen warm days and is accounted as spoiled', () => 
   refreshStock(w);addGroundMaterial(w,'food',7,{x:2,z:2},'milk');
   const pile=w.piles[0]!;pile.rot={progress:14*TICKS_PER_DAY-1,atTick:w.tick};
   expect(validateWorld(w)).toEqual([]);
+  const expiry=firstRareFoodTick(pile.id,w.tick+1);
+  while(w.tick<expiry-1){
+    stepWorld(w);
+    expect(w.piles).toEqual([pile]);expect(w.spoiled.milk??0).toBe(0);
+    expect(validateWorld(w)).toEqual([]);
+  }
   stepWorld(w);
   expect(w.piles).toEqual([]);
   expect(w.spoiled.milk).toBe(7);
