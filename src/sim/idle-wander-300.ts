@@ -1,6 +1,7 @@
 import {isSchema300OrLater} from './schema-compatibility-257.ts';
 import {effectiveCore297,effectiveLocal297} from './core-phase-297.ts';
 import {isColonist} from './affiliation.ts';
+import {isWildHuman470} from './wild-man-state-470.ts';
 import {allowedAreaOtherActivity,allowedAreaAllows,captureAllowedArea} from './allowed-area-state.ts';
 import {pawnBody} from './health-rules.ts';
 import {stopCapturedTravel297} from './movement.ts';
@@ -56,7 +57,7 @@ export function interruptIdleForArea300(w:World,p:Pawn):void {
  if(policy&&!policy.has(at.z*w.width+at.x)){stopCapturedTravel297(w,p);releaseIdleWander300(p);}
 }
 function mayOffer(w:World,p:Pawn):boolean {
- return isSchema300OrLater(Number(w.schemaVersion))&&w.pawns.includes(p)&&!idleWanderTask300(p)&&isColonist(p)&&!idleOtherActivity300(p)&&!isStunned(p,effectiveCore297(w))
+ return isSchema300OrLater(Number(w.schemaVersion))&&w.pawns.includes(p)&&!idleWanderTask300(p)&&(isColonist(p)||w.schemaVersion>=470&&isWildHuman470(p))&&!idleOtherActivity300(p)&&!isStunned(p,effectiveCore297(w))
   &&p.state!=='dead'&&p.state!=='downed'&&!p.health?.death&&!p.collapsePending&&p.moveCooldown===0&&(p.motion?.end??0)<=effectiveLocal297(w)
   &&p.mental?.wander?.revision===1&&pawnBody(p).canBeAwake&&pawnBody(p).capacities.moving>0
   &&!w.piles.some(q=>q.owner.type==='pawn'&&q.owner.pawnId===p.id)&&!w.packed.some(q=>q.owner.type==='pawn'&&q.owner.pawnId===p.id);
@@ -104,12 +105,13 @@ export function offerIdleWander300(w:World,p:Pawn,context:IdleWanderContext300):
  if(!mayOffer(w,p))return 'unavailable';
  const mind=p.mental!.wander!,wantWait=mind.nextMoveOrderIsWait,stream={rng:w.rng};
  const random=()=>healthRandom(stream);
- const wait=()=>{const interval=125+Math.floor(random()*76);stopCapturedTravel297(w,p);
+ const wild=w.schemaVersion>=470&&isWildHuman470(p);
+ const wait=()=>{const interval=wild?120+Math.floor(random()*121):125+Math.floor(random()*76);stopCapturedTravel297(w,p);
   (p as IdlePawn300).idleWander300={kind:'wait',at:{x:p.x,z:p.z},startedAtCore:effectiveCore297(w),expiryIntervalCore:interval};p.state='idle';p.path=[];
   mind.nextMoveOrderIsWait=!mind.nextMoveOrderIsWait;w.rng=stream.rng;return 'admitted' as const;};
  if(wantWait)return wait();
  const reach=context.candidates();if(!reach)return 'pending';
- const root=colonyWanderRoot300(w,p,reach,random),physical=context.blocked(),occupied=new Set<number>(),comfy=comfortableTemperature(w,p);
+ const root=wild?{x:p.x,z:p.z}:colonyWanderRoot300(w,p,reach,random),physical=context.blocked(),occupied=new Set<number>(),comfy=comfortableTemperature(w,p);
  const free=(c:Cell)=>allowedAreaAllows(w,p,c)&&!idleDestinationReserved300(w,p,c)&&canStandAt(w,c);
  const destination=chooseClinicalWanderDestination256(w,root,{free,occupy:free,step:(a,b)=>canStep(w,a,b,physical,occupied)},
   {canReach:c=>hasReachableCell(reach,c.z*w.width+c.x),pathTo:c=>routeToCell(w,c,reach)??undefined},animalClinicalRandom256(random),

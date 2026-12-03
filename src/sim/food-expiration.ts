@@ -52,6 +52,7 @@ function retireFood(world:World,piles:Iterable<MaterialPile>):boolean {
     const affected = c && (c.ingredients.some(i => expired.has(i.pileId)) || c.productId !== null && expired.has(c.productId))
       || h && expired.has(h.phase === 'pickup' ? h.sourcePileId : h.carryPileId!)
       || pawn.animalHandling && expired.has(pawn.animalHandling.phase==='pickup'?pawn.animalHandling.sourcePileId:pawn.animalHandling.carryPileId!)
+      || pawn.wildManTame470 && expired.has((pawn.wildManTame470.phase==='pickup'?pawn.wildManTame470.sourcePileId:pawn.wildManTame470.carryPileId)??-1)
       || pawn.animalFeed && expired.has(pawn.animalFeed.phase==='pickup'?pawn.animalFeed.sourcePileId:pawn.animalFeed.carryPileId!)
       || pawn.animalCare?.medicine && expired.has(pawn.animalCare.phase==='pickup'?pawn.animalCare.medicine.sourcePileId:pawn.animalCare.medicine.carryPileId!)
       || pawn.tend?.medicine && expired.has(pawn.tend.phase==='pickup'?pawn.tend.medicine.sourcePileId:pawn.tend.medicine.carryPileId!)

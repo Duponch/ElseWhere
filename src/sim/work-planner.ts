@@ -22,6 +22,7 @@ import { workPriority, workType } from './work-types.ts';
 export { workType } from './work-types.ts';
 import { surgeryProposal,startSurgery } from './surgery.ts';
 import { handlingWanted,handlingProposal,startHandling } from './animal-handling.ts';
+import {wildHumanHandlingWanted470,wildHumanTameProposal470,startWildHumanTame470,type WildHumanTameProposal470} from './wild-man-taming-470.ts';
 import { slaughterWanted,slaughterProposal } from './animal-slaughter.ts';
 import { leadingWanted,leadingProposal,startLeading } from './animal-leading.ts';
 import { productWanted,productProposal,startProduct } from './animal-products.ts';
@@ -152,6 +153,7 @@ interface Candidate { surgery?:NonNullable<ReturnType<typeof surgeryProposal>>; 
 interface Candidate {animalLeading?:NonNullable<ReturnType<typeof leadingProposal>>;animalProduct?:NonNullable<ReturnType<typeof productProposal>>}
 interface Candidate {brewing?:NonNullable<ReturnType<typeof barrelExtractionProposal265>>}
 interface Candidate {service439?:ServiceProposal439}
+interface Candidate {wildHumanTame470?:WildHumanTameProposal470}
 interface Candidate {paint438?:PaintProposal438}
 interface Candidate {strip351?:import('./strip-351.ts').StripProposal351}
 interface Candidate {eggBox374?:import('./egg-box-374.ts').EggBoxProposal374}
@@ -303,7 +305,8 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
   // giver order, most families are never reached.
   const animalRescuing=once(()=>animalRescueWanted(world,pawn));
   const releasingWild=once(()=>world.schemaVersion>=364&&releaseWildWanted364(world,pawn));
-  const slaughtering=once(()=>slaughterWanted(world,pawn)),handling=once(()=>slaughtering()||releasingWild()||handlingWanted(world,pawn)),leading=once(()=>leadingWanted(world,pawn)),gathering=once(()=>productWanted(world,pawn)),vet=once(()=>animalCareWanted(world,pawn)),vetFeed=once(()=>animalFeedingWanted(world,pawn));
+  const wildHandling=once(()=>wildHumanHandlingWanted470(world,pawn));
+  const slaughtering=once(()=>slaughterWanted(world,pawn)),handling=once(()=>slaughtering()||releasingWild()||handlingWanted(world,pawn)||wildHandling()),leading=once(()=>leadingWanted(world,pawn)),gathering=once(()=>productWanted(world,pawn)),vet=once(()=>animalCareWanted(world,pawn)),vetFeed=once(()=>animalFeedingWanted(world,pawn));
   const cleaning=once(()=>cleaningWanted(world,pawn)),burying=once(()=>workPriority(pawn,'haul')>0&&world.structures.some(s=>isBurialContainer256(s.kind,world.schemaVersion)&&s.grave?.corpseId===undefined)&&world.pawns.some(p=>p.state==='dead'&&!burialReason(world,pawn,p)));
   const fightingFire=once(()=>firefightingTargets(world,pawn).length>0);
   let looseWort:boolean|undefined;
@@ -849,6 +852,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
     return;
    }
    case 25:{
+  if(wildHandling()&&reachableBy('Tame')){const proposal=wildHumanTameProposal470(world,pawn,candidateReach!);if(proposal){const candidate:Candidate={wildHumanTame470:proposal,priority:workPriority(pawn,'handle'),rank:-.25,distance:Math.abs(pawn.x-proposal.target.x)+Math.abs(pawn.z-proposal.target.z),id:proposal.task.targetId,target:proposal.target};if(!best||cmp(candidate,best)<0)best=candidate;}}
   if(handling()&&reachableBy('Slaughter')){const proposal=handlingProposal(world,pawn,candidateReach!);if(proposal){const candidate:Candidate={animalHandling:proposal,priority:workPriority(pawn,'handle'),rank:-.25,distance:Math.abs(pawn.x-proposal.target.x)+Math.abs(pawn.z-proposal.target.z),id:proposal.task.animalId,target:proposal.target};if(!best||cmp(candidate,best)<0)best=candidate;}}
 
     return;
@@ -921,6 +925,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
   if(best?.eggBox374){startEggBoxEmpty374(pawn,best.eggBox374);return;}
   if(best?.brewing){pawn.brewing=best.brewing.task;pawn.path=best.brewing.path;pawn.state=pawn.path.length?'moving':'working';return;}
   if(best?.deepWork){startDeepWork(pawn,best.deepWork);return;}
+  if(best?.wildHumanTame470){startWildHumanTame470(pawn,best.wildHumanTame470);return;}
   if(best?.animalHandling){startHandling(pawn,best.animalHandling,world);return;}
   if(best?.animalLeading){startLeading(world,pawn,best.animalLeading);return;}
   if(best?.animalProduct){startProduct(pawn,best.animalProduct);return;}

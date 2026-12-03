@@ -145,6 +145,9 @@ function strip(value:unknown,version:number):void {
   if(version<464){delete o.wandererJoins464;delete o.questBirth464;}
   if(version<465){delete o.meteorites465;delete o.meteorite465;}
   if(version<466){delete o.surgery466;delete o.operation466;}
+  // An actual wild human remains a future identity in old-schema rejection
+  // fixtures. Only the new local handling task can be omitted from a draft.
+  if(version<470)delete o.wildManTame470;
   if(version<461)delete o.infestation461;
   if(version<460){
     delete o.exciseCarcinoma460;

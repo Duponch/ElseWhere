@@ -20,7 +20,7 @@ export const isAdmittedVisitorGuest=(p:GuestAffiliation):boolean=>isRescuableVis
 export const isAdmittedGuest=(p:GuestAffiliation):boolean=>p.faction==='outlanders'&&!p.prisoner&&(p.podRescue?.admittedAt!==undefined||isAdmittedVisitorGuest(p));
 export const isPlayerPatient=(p:Pick<Pawn,'faction'|'prisoner'>):boolean=>isColonist(p)||!!p.prisoner;
 export const isCarePatient=(p:GuestAffiliation):boolean=>isPlayerPatient(p)||isAdmittedGuest(p);
-type CombatAffiliation=Pick<Pawn,'faction'|'prisoner'>&Partial<Pick<Pawn,'mental'|'worldAffiliation259'>>;
+type CombatAffiliation=Pick<Pawn,'faction'|'prisoner'>&Partial<Pick<Pawn,'mental'|'worldAffiliation259'|'wildMan470'>>;
 type CombatWorld=Pick<World,'worldFactions'>&{schemaVersion:number};
 export const playerCombatFaction={faction:'colony'} as const;
 type CombatRelationIndex={length:number;byPair:Map<number,Map<number,number>>};
@@ -50,6 +50,7 @@ function combatRelation(rows:WorldFactionRelation256[],first:number,second:numbe
 }
 
 export function factionsHostile(a:CombatAffiliation,b:CombatAffiliation,world?:CombatWorld):boolean {
+  if(a.wildMan470||b.wildMan470)return false;
   const localA=factionOf(a),localB=factionOf(b);
   if(localA==='colony'&&localB==='colony')return false;
   const registry=world&&world.schemaVersion>=389?world.worldFactions:undefined;

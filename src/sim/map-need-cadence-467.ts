@@ -25,5 +25,5 @@ export function mapNeedLocalTicks467(version:number,id:number,tick:number):numbe
 }
 
 export function hasPersonalCivilTask(pawn:Pawn):boolean {
-  return !!(pawn.haul||pawn.cooking||pawn.animalRescue||pawn.animalHandling||pawn.animalFeed||pawn.animalCare||pawn.hunting||pawn.burial||pawn.cleaning||pawn.brewing||pawn.deepWork||pawn.research||pawn.ward||pawn.feed||pawn.surgery||pawn.tend||pawn.rescue||pawn.firefighting);
+  return !!(pawn.haul||pawn.cooking||pawn.animalRescue||pawn.animalHandling||pawn.wildManTame470||pawn.animalFeed||pawn.animalCare||pawn.hunting||pawn.burial||pawn.cleaning||pawn.brewing||pawn.deepWork||pawn.research||pawn.ward||pawn.feed||pawn.surgery||pawn.tend||pawn.rescue||pawn.firefighting);
 }
