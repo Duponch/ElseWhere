@@ -27,6 +27,16 @@ import {researchCost} from '../src/sim/research.ts';
 const fixture=readFileSync(resolve('tests/fixtures/rws/petite-colonie.rws'),'utf8');
 
 describe('RimWorld save reader',()=>{
+ it('preserves a growing zone planted with the Core cacao tree',()=>{
+  const cacao=fixture.replace('<plantDefToGrow>Plant_Potato</plantDefToGrow>','<plantDefToGrow>Plant_TreeCocoa</plantDefToGrow>')
+   .replace('<li>Electricity</li></keys>','<li>Electricity</li><li>TreeSowing</li><li>Cocoa</li></keys>')
+   .replace('<li>0</li></values>','<li>0</li><li>1000</li><li>1000</li></values>');
+  expect(cacao).not.toBe(fixture);
+  const {world}=convertRwsSave(readRwsSave(cacao),{planet:false});
+  expect(world.growingZones).toEqual([expect.objectContaining({plant:'cocoa',allowSow:true})]);
+  const raw=serializeWorld(world);
+  expect(serializeWorld(deserializeWorld(raw))).toBe(raw);
+ });
  it('inflates raw DEFLATE (stored, fixed and dynamic blocks) and decodes base64 like the game writes it',()=>{
   const samples=[new Uint8Array(0),Uint8Array.from({length:70000},(_,i)=>(i*7919)%251),new TextEncoder().encode('abcabcabcabc'.repeat(400))];
   for(const sample of samples)for(const level of [0,1,9]){

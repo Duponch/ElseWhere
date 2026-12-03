@@ -36,6 +36,6 @@ export function zonePlant(def:string|undefined):DefMapping<ZonePlant>|undefined 
  if(!def)return undefined;const m=PLANT_MAP[def];if(!m)return undefined;if('drop' in m)return m;
  if('crop' in m.to)return exact(m.to.crop);
  if('pot' in m.to)return drop('Hémérocalle : culture en pot, pas en champ dans Elsewhere.');
- const trees:readonly string[]=['oak','poplar','pine','birch','saguaro','drago','bamboo','cecropia','cypress','maple','palm','teak','willow'];
+ const trees:readonly string[]=['oak','poplar','pine','birch','saguaro','drago','bamboo','cecropia','cypress','maple','palm','teak','willow','cocoa'];
  return trees.includes(m.to.wild)?exact(m.to.wild as ZonePlant):adapt('potato','Plante sauvage choisie pour un champ : le champ cultivera des pommes de terre.');
 }
