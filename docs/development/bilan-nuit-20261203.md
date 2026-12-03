@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 42 sont terminés et intégrés à main, qui passe au schéma 466. L'import 43 est terminé mais pas encore intégré : il sera intégré avec l'import 44, en cours.
-- **Performances :** perf17 à perf22 sont intégrés, ainsi qu'une partie de perf23. perf24 est en cours.
+- **Performances :** perf17 à perf24 sont intégrés, perf23 en partie seulement. perf25 est en cours.
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
 
@@ -125,7 +125,16 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **perf23** s'est attaqué au temps de chargement, en ne préparant d'abord que ce que montre la caméra de départ. Le chargement gagnait 4 à 8 s : Yes passait de 53 à 48 s et Les Forges de 41 à 37 s, sur une machine chargée par mes tests.
   - **Je n'ai pas intégré ce gain.** L'autre projection, la vue d'ensemble et les effets encore cachés (feu, particules, bulles, pluie) n'étaient plus préparés au chargement. Ils l'auraient été en pleine partie, au premier zoom arrière ou à la première pluie, avec un gel de 100 à 300 ms à chaque fois.
   - J'ai intégré ses deux petits gains à ×6 : les pages statiques inchangées sont conservées, et les niveaux d'étagère ne sont recalculés que pour les cases modifiées. Le coût global de l'affichage reste dans le bruit de mesure.
-- **perf24** doit garder le gain de chargement sans reporter aucune préparation pendant le jeu, en mesurant les images les plus longues au premier zoom, au premier feu et à la première pluie. Il répare aussi un test de vitesse nocturne qui ne se charge plus sur main.
+- **perf24** raccourcit le chargement de 2 à 5 s sans rien reporter pendant le jeu. Toute la préparation reste derrière l'écran de chargement : seule une compilation en double a été retirée.
+
+  | Chargement (choix du fichier → première image jouable) | Avant | Après |
+  |---|---:|---:|
+  | Yes | 48,4 à 49,9 s | 44,9 à 47,3 s |
+  | Les Forges | 36,3 à 39,6 s | 33,4 à 37,0 s |
+
+  - Les sept premiers gestes après ouverture ont été mesurés : zoom vers la vue d'ensemble, changement de projection, feu, pluie, particules, nouveau vêtement et espèce absente au chargement. Aucun n'est plus lent qu'avant.
+  - Il reste des à-coups qui existaient déjà : aux Forges, le premier changement de vêtement bloque environ 200 ms, le premier feu 40 à 98 ms et la première pluie jusqu'à 87 ms. **perf25 s'en occupe.**
+  - À ×6 aux Forges, l'application des ressources passe de 8,6–9 ms à 5,5–7 ms par envoi, et le contexte des surfaces de 3,8–4,2 ms à 2,3–2,6 ms. Le gain global sur le débit reste dans le bruit de mesure.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
@@ -150,7 +159,12 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
   - les stratégies de raid manquantes et les renforts alliés ;
   - l'opération sur une partie du corps imposée, les autres opérations préparées dans les parties RimWorld, les sujets de recherche des schémas et les matériaux du mobilier ;
   - puis la génération des candidats de départ.
-- **Toujours en échec sur main :** `death-thoughts-save-v274` et `food-readability-v393`. Le test de vitesse nocturne `daylight-speed-engine-v492` ne se charge plus du tout ; il est confié à perf24.
+- **Toujours en échec sur main :** `death-thoughts-save-v274`, `food-readability-v393` et `infection-colony`.
+  - Dans ce dernier, un colon est blessé au tick 3005, puis personne ne le soigne et aucun médicament n'est utilisé. Il faut savoir si c'est un vrai défaut du jeu ; ce sera confié au prochain lot de jeu.
+  - Trois tests longs dépassent leur délai quand la machine est chargée, comme avant ces lots : les deux de la géothermie et celui de l'habitat.
+- **Fins de ligne dans ton dossier principal :** 685 fichiers suivis par git y sont en fins de ligne Windows (CRLF), alors que git les enregistre en fins de ligne Unix. Cela concerne 130 fichiers de `src`, 127 de `tests`, 238 de `docs`, 142 d'`artifacts` et 44 de `scripts`. Leur contenu est le même, mais les tests qui comparent l'empreinte d'un fichier échouent à tort dans ce dossier.
+  - C'était la cause de l'échec du test de vitesse nocturne : j'ai restauré son seul fichier, et les quatre tests passent.
+  - La restauration de tous ces fichiers d'un coup m'a été refusée par le contrôle de sécurité automatique. Je te laisse décider : il suffit de les extraire à nouveau depuis git.
 - **Génération des candidats de départ :** les noms, les relations, les blessures de départ et l'équipement ne suivent pas encore le jeu de base.
 - **Les Forges à ×6 :** sous la cible de 36 macro-ticks par seconde.
 - **Suggestion à valider par toi :** ajouter `optimizeDeps.entries ['*.html']` dans `vite.config.ts`. Je n'y ai pas touché.
