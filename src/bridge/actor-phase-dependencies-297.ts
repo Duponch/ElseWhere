@@ -18,7 +18,7 @@ import {firePosition} from '../sim/fire-rules';
 import {anestheticStage} from '../sim/anesthetic';
 import {medicallyStopped} from '../sim/health-rules';
 import {mechanoidVisualMask} from '../sim/mechanoid-presentation';
-import {corpsePartAbsent} from '../sim/corpse-anatomy';
+import {captureCorpseAbsence} from '../sim/corpse-anatomy';
 import {corpseStage,CORPSE_ROT_TICKS,CORPSE_DESSICATION_TICKS} from '../sim/corpses';
 import {humanCorpseAge} from '../sim/human-corpses';
 import {coupleBed285} from '../sim/couple-bed-285';
@@ -171,6 +171,7 @@ export function captureActorPhaseDependencies297(world:World,held?:ActorPhaseDep
 export function captureActorPhaseDependenciesWithResourceJoin297(world:World,held:ActorPhaseDependencies297|undefined,resourceById:((id:number)=>Resource|undefined)|undefined,pileJoin?:ActorPileJoin379):ActorPhaseDependencies297 {
  return captureDependencies297(world,held,resourceById,pileJoin);
 }
+const dependencyScale=new WildlifeBodyScale();
 function captureDependencies297(world:World,held?:ActorPhaseDependencies297,resourceById?:((id:number)=>Resource|undefined),pileJoin?:ActorPileJoin379):ActorPhaseDependencies297 {
  if(!isCorePhysicalSchema297(Number(world.schemaVersion)))throw Error('Dependency capture requires actual schema297');
  const pawnsById=new Map(world.pawns.map(p=>[p.id,p])),jobs=new Map(world.jobs.map(j=>[j.id,j]));
@@ -187,7 +188,7 @@ function captureDependencies297(world:World,held?:ActorPhaseDependencies297,reso
   if(fire.attachedPawnId!==undefined){let rows=pawnFires.get(fire.attachedPawnId);if(!rows){rows=[];pawnFires.set(fire.attachedPawnId,rows);}rows.push([fire.id,fire.size]);}
   if(fire.attachedAnimalId!==undefined){let rows=animalFires.get(fire.attachedAnimalId);if(!rows){rows=[];animalFires.set(fire.attachedAnimalId,rows);}rows.push([fire.id,fire.size]);}
  }
- const scale=new WildlifeBodyScale(),quotas=autoSlaughterTargets(world);
+ const quotas=autoSlaughterTargets(world);
  const human=world.pawns.map(p=>{
   const contact=humanWorkContact297(world,p,pawnsById,jobs,0,pileJoin?.byId),couple=coupleBed285(world,p),viewing=televisionBedRest446(p),sleepId=p.need?.kind==='sleep'?p.need.bedId:viewing?.bedId??null;
   const bed=couple??((!!viewing||p.state==='sleeping'||p.state==='resting'||p.state==='downed')&&sleepId!==null?structureById(world,sleepId):undefined);
@@ -223,11 +224,12 @@ function captureDependencies297(world:World,held?:ActorPhaseDependencies297,reso
  if(pileMeals.size){if(pileJoin)for(const id of pileMeals.keys())pileMeals.set(id,pileJoin.byId(id));else for(const p of world.piles)if(pileMeals.has(p.id)&&pileMeals.get(p.id)===undefined)pileMeals.set(p.id,p);}
  const animalGroups=presented.map(([species,rows])=>[species,rows.map(a=>{
   const corpse=a.corpsePile?.corpse,medical=corpse?.health??a.health;
-  const blood=corpse?bodyBloodWord(corpse.health,part=>corpsePartAbsent(corpse,part)):bodyBloodWord(medical);
-  const mask=corpse?corpseVisualMask(corpse):a.health?corpseVisualMask({animalId:a.id,species:a.species,sex:a.sex,ageTicks:a.ageTicks,health:a.health}):0;
+  const absence=corpse?captureCorpseAbsence(corpse):undefined;
+  const blood=corpse?bodyBloodWord(corpse.health,absence):bodyBloodWord(medical);
+  const mask=corpse?corpseVisualMask(corpse,absence):a.health?corpseVisualMask({animalId:a.id,species:a.species,sex:a.sex,ageTicks:a.ageTicks,health:a.health}):0;
   const meal=a.meal,target=meal?.kind==='plant'?plantMeals.get(meal.id):meal?pileMeals.get(meal.id)?.owner:undefined;
   const doorId=a.manhunter?.door?.targetId,door=doorId===undefined?undefined:structureById(world,doorId);
-  return [a.id,a.species,scale.read(corpse??a),blood,mask,a.domestic?.slaughter===true,quotas.has(a.id),
+  return [a.id,a.species,dependencyScale.read(corpse??a),blood,mask,a.domestic?.slaughter===true,quotas.has(a.id),
    meal?[meal.kind,meal.id,target&&'x' in target?cell(target):null]:null,structure(door),a.carrierId,
    a.corpsePile?[a.corpsePile.id,owner(a.corpsePile.owner),corpse?.facing]:null,
    animalFires.get(a.id)??[]];
@@ -236,7 +238,7 @@ function captureDependencies297(world:World,held?:ActorPhaseDependencies297,reso
   const t=a.haul;if(!a.domestic||a.state==='dead'||!t||t.phase==='pickup'||t.carryPileId===null)return [];
   const accept=(p:MaterialPile)=>p.id===t.carryPileId&&p.owner.type==='inventory'&&p.owner.pawnId===a.id&&p.quantity>0;
   const resolved=pileJoin?.byId(t.carryPileId),pile=pileJoin?resolved&&accept(resolved)?resolved:undefined:world.piles.find(accept);
-  return pile?[[a.id,a.species,a.state,scale.read(a),cargo(pile)]]:[];
+  return pile?[[a.id,a.species,a.state,dependencyScale.read(a),cargo(pile)]]:[];
  });
  const mechanical=(world.mechanoids??[]).map(a=>[a.id,a.mechKind,mechanoidVisualMask(a)]);
  const mechanicalBodies=pileRows.filter(p=>p.mechCorpse&&(p.owner.type==='ground'||p.owner.type==='pawn')).map(p=>[p.id,owner(p.owner),p.mechCorpse!.mechKind,p.mechCorpse!.heading,mechanoidVisualMask(p.mechCorpse!)]);

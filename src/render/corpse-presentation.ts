@@ -5,7 +5,7 @@ import {isAnimalSpecies256} from '../sim/animal-core-v256';
 import {animalVisualParts256} from './animal-visual-parts-v256';
 import type { BodyPartId } from '../sim/body-definition';
 import type { CorpseState } from '../sim/corpses';
-import { corpsePartAbsent } from '../sim/corpse-anatomy';
+import { captureCorpseAbsence } from '../sim/corpse-anatomy';
 
 export type CorpseStage='fresh'|'rotting'|'desiccated';
 /** At most 23 exact bits fit in a float32 cargo word. Anatomical absence is
@@ -24,5 +24,7 @@ function nativeOriginalVisualPart256(corpse:CorpseState,part:BodyPartId):BodyPar
  const row=match[3]==='leg'?leg:rows.find(row=>row.parent===leg.index&&row.defId===(match[3]==='paw'?'Paw':'Hoof'));
  return row?animalPartId256(body,row.index):part;
 }
-export const corpseVisualMask=(corpse:CorpseState):number=>(animalVisualParts256(corpse.species)??visualParts).reduce((mask,part,index)=>mask+(corpsePartAbsent(corpse,nativeOriginalVisualPart256(corpse,part))?2**index:0),0);
+export function corpseVisualMask(corpse:CorpseState,absent=captureCorpseAbsence(corpse)):number {
+ return (animalVisualParts256(corpse.species)??visualParts).reduce((mask,part,index)=>mask+(absent(nativeOriginalVisualPart256(corpse,part))?2**index:0),0);
+}
 export const corpseVisualPartBit=(part:BodyPartId,species?:string):number=>{const index=(species?animalVisualParts256(species)??visualParts:visualParts).indexOf(part);return index<0?0:2**index;};

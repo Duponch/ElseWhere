@@ -1,5 +1,5 @@
 import type { BodyPartId } from './body-definition.ts';
-import { medicalModel,modelHasPart } from './body-model.ts';
+import { medicalModel,modelHasPart,type BodyModel } from './body-model.ts';
 import { adultAgeTicks,bodySizeAtAge } from './animal-life.ts';
 import { isWithinPart } from './injury-rules.ts';
 import type { CorpseState } from './corpses.ts';
@@ -16,9 +16,16 @@ export interface CorpseConsumption {consumesWhole:boolean;consumedParts?:Consume
 const integer=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max;
 
 export function corpsePartAbsent(corpse:CorpseState,part:BodyPartId):boolean {
-  const model=medicalModel(corpse.health);
+  return absentInModel(corpse,part,medicalModel(corpse.health));
+}
+function absentInModel(corpse:CorpseState,part:BodyPartId,model:BodyModel):boolean {
   return !modelHasPart(model,part)||corpse.health.missing.some(m=>isWithinPart(part,m.part,model))
     ||!!corpse.consumedParts?.some(m=>isWithinPart(part,m.part,model));
+}
+/** One synchronous projection, before the next change of clinical geometry. */
+export function captureCorpseAbsence(corpse:CorpseState):(part:BodyPartId)=>boolean {
+  const model=medicalModel(corpse.health);
+  return part=>absentInModel(corpse,part,model);
 }
 
 /** Current human physical absence, distinct from injuries at the death tick.
@@ -31,8 +38,8 @@ export function humanConsumedPartAbsent382(pawn:{body?:{consumedParts382?:Consum
  * contained by an edible external part. Wounds do not reduce nutrition. */
 export function corpseCoverage(corpse:CorpseState,part:BodyPartId='torso'):number {
   const model=medicalModel(corpse.health);
-  if(!modelHasPart(model,part)||corpsePartAbsent(corpse,part))return 0;
-  return model.parts.reduce((sum,p,index)=>sum+(isWithinPart(p.id,part,model)&&!corpsePartAbsent(corpse,p.id)?model.coverage[index]!:0),0);
+  if(absentInModel(corpse,part,model))return 0;
+  return model.parts.reduce((sum,p,index)=>sum+(isWithinPart(p.id,part,model)&&!absentInModel(corpse,p.id,model)?model.coverage[index]!:0),0);
 }
 
 export function corpsePartNutrition(corpse:CorpseState,part:BodyPartId):number {
