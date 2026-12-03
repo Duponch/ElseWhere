@@ -48,15 +48,17 @@ export class ResidentSectionPhaseEncoder {
   let restored:SectionValues|undefined;
   if(packet.speed===6&&continues(previous,packet,next)&&next.nextId>=previous.nextId){
    const encoded=transport?.publication as Packet|undefined;
+   const encodedWorld=encoded?.world as unknown as Record<string,unknown>|undefined;
    const shared=encoded?anchorJournals.filter(key=>encoded.world[key]===packet.world[key]):[];
    const before=previous.sections;
-   const sections=encoded&&before&&(calm||shared.length)?prepareSectionEdits(transport!,encoded.world as unknown as Record<string,unknown>,before,calm?undefined:shared):undefined;
-   // The graphic anchor can advance while these campaign lists continue
-   // from the same resident revision. Apply their rows to the Worker copy too.
-   if(sections&&before)for(const key of shared){
-    if(!sections[key])continue;
+   const sections=encodedWorld&&before&&(calm||shared.length)?prepareSectionEdits(transport!,encodedWorld,before,calm?undefined:shared):undefined;
+   // Keep the new Worker predecessor from the same checked edits whenever
+   // the transport carried the exact original section. An auxiliary codec
+   // may have replaced a section; its canonical version still needs a copy.
+   if(sections&&before&&encodedWorld)for(const key of Object.keys(sections) as (keyof SectionEdits)[]){
+    if(encodedWorld[key]!==(packet.world as unknown as Record<string,unknown>)[key])continue;
     const kept=restoreSectionEdits({[key]:0},{[key]:sections[key]},before);
-    if(kept)Object.assign(restored??={},kept);else delete sections[key];
+    if(kept)Object.assign(restored??={},kept);else if(shared.some(name=>name===key))delete sections[key];
    }
    const carriesSections=sections&&Object.keys(sections).length>0;
    if(calm||carriesSections)phase={epoch:next.epoch,baseRevision:previous.revision,revision:next.revision,fromCore:previous.core,toCore:next.core,
