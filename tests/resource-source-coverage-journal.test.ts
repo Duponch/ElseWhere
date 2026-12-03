@@ -17,7 +17,7 @@ import type{PreparedTextureSurface}from'../src/render/surfaces/PreparedTextureSu
 import type{ResourceLegacyCoverage}from'../src/render/surfaces/ResourceLegacyCoverage';
 import{nativeCompiledFixture435}from'./helpers/owned-opaque-native-fixture-v435';
 
-test('the actual borrowed Source polygon texture stays declared in both representations while its non-native reader keeps the existing435 native fallback',()=>{
+test('the Source mask stays declared in both representations and foreign readers keep the native fallback',()=>{
  const context=new GraphicsStyleContext({...DEFAULT_GRAPHICS_STYLE_PREFERENCES,style:'default',impasto:0,wear:0}),
   flush=vi.spyOn(context,'flushPaint').mockImplementation(()=>{}),environment=new EnvironmentLighting(),
   plain=new THREE.MeshLambertNodeMaterial({vertexColors:true}),paint=new THREE.MeshLambertNodeMaterial({vertexColors:true}),pastel=createStylizedSurfaceTexture('vegetation');
@@ -37,11 +37,17 @@ test('the actual borrowed Source polygon texture stays declared in both represen
   surface.selectRepresentation('pure');surface.setAssets(undefined);expect(ownedMaterialResources435(material)!.textures.has(mask)).toBe(true);
   context.update({...context.preferences,style:'origami'});surface.selectRepresentation('source');surface.setAssets(undefined);expect(surface.material).toBe(material);expect(ownedMaterialResources435(material)!.textures.has(mask)).toBe(true);
 
-  // This is the SAME public reader used by Source coverage. Exercise the real
-  // native binding classes without whitelisting its TextureNode subclass.
+  // The actual metadata reader has a closed compiler contract. An unrelated
+  // subclass with the same texture must still fall back to the native draw.
   const wrapper=metadataTexel(mask,ivec2(0,0)),reader:unknown=Reflect.get(wrapper,'node');
   if(!(reader instanceof THREE.TextureNode)||Object.getPrototypeOf(reader)===THREE.TextureNode.prototype)throw Error('Actual Source metadata subclass required');
   h.updates.push(reader);h.add(reader,'texture','fragment','actualSourcePolygonMask');h.textures.add(mask);
+  expect(compatibleOwnedOpaqueCompiled435(h.state(),h.declaration)).toMatchObject({accepted:true});
+  h.textures.delete(mask);
+  expect(compatibleOwnedOpaqueCompiled435(h.state(),h.declaration)).toMatchObject({accepted:false,reason:'resource-not-declared'});
+  h.textures.add(mask);
+  class ForeignTextureReader extends THREE.TextureNode {}
+  h.updates.push(new ForeignTextureReader(mask,ivec2(0,0)));
   const compiled=h.state();expect(compatibleOwnedOpaqueCompiled435(compiled,h.declaration)).toMatchObject({accepted:false,reason:'texture-writer-not-native'});
 
   scene.add(h.mesh);scene.updateMatrixWorld(true);shadow.map=new THREE.RenderTarget(512,512);shadow.map.depthTexture=new THREE.DepthTexture(512,512);
