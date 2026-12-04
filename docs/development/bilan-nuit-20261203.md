@@ -172,6 +172,13 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **Adaptations :** la tenue des renforts, les armes à variantes absentes ou biocodées, et les relations, affections et tenues des colons de départ restent ouvertes.
 - **Les tests :** il reste 820 anciens cas à revérifier. Après rebasage, j'ai rejoué 54 fichiers ciblés et les 24 fichiers de migration sans les grandes parties publiques : 499 réussites. Le seul échec est la migration V90, déjà recensée.
 
+### Tourelles en blocs (4 décembre, à ta demande)
+
+- Les cinq tourelles (mini-tourelle, autocanon, uranium, mousse et mortier) reprennent le style du reste du jeu : blocs droits, canons carrés, socles alignés. Leurs pièces octogonales arrondies et leurs pieds en étoile ont disparu.
+- Le recentrage sur l'empreinte et les proportions du 2 décembre sont gardés. Les bouches de tir restent aux mêmes positions, pour les effets.
+- Dans l'atelier des assets, les têtes des cinq tourelles se remplaçaient l'une l'autre et s'affichaient à côté du mauvais socle : chaque tourelle y retrouve sa tête.
+- Les pictogrammes des tourelles, eux, montrent encore les canons ronds de l'ancien modèle.
+
 **À chaque lot :** Yes, Test et GeneratedSave jouent 600 ticks et se rechargent à l'identique. Les fichiers RimWorld d'origine restent intacts. Le coût de simulation mesuré reste dans le bruit de mesure, mais aucun lot n'a pu prouver qu'il était strictement neutre.
 
 ## Performances
