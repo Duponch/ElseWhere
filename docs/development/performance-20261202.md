@@ -1,5 +1,96 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf34` · Lectures de piles et simulation
+
+Témoin `615abe89a`. La sonde `pileRows` enveloppe toute la projection résidente des piles, du contrôle du journal jusqu’à la signature des lots. La trace distingue ces étapes, les visites de lignes et les événements de ramasse-miettes du fil principal. Cinq fenêtres Chrome WebGPU de 50 s sur Yes à ×1, avec rechargement et préchauffage à chaque passage. Seuil de pointe de lecture strictement supérieur à 50 ms.
+
+| Fenêtre | Lectures dans les applications | Visites cumulées | Maximum de lecture ms | Pointes de lecture | Maximum RAF ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 158 | 3 932 | 1,2 | 0 | 251,6 |
+| 2 | 155 | 3 857 | 4,9 | 0 | 489,9 |
+| 3 | 148 | 3 688 | 1,4 | 0 | 449,4 |
+| 4 | 158 | 3 931 | 1,4 | 0 | 311,6 |
+| 5 | 149 | 3 712 | 1,4 | 0 | 394,7 |
+
+Les 768 lectures empruntent un journal continu. La plus longue visite 24 lignes sur 2 284, puis recouvre un ramasse-miettes mineur de 3,59 ms. Dans cette même fenêtre, le ramasse-miettes majeur de 465,04 ms participe à l’intervalle RAF de 489,9 ms en dehors d’une application. Les deux pics historiques de lecture au-delà de 200 ms ne se reproduisent pas spontanément dans cette première série.
+
+La fenêtre sous pression mémoire (génération ancienne de V8 plafonnée à 768 Mio, distincte de la qualification) reproduit une lecture de 45,4 ms au tic 1 230 632. Elle visite 27 lignes sur 2 283, avec une arête de journal valide et un seul lot modifié. Un ramasse-miettes majeur couvre 43,83 ms, pendant l’assemblage du lot. La contre-épreuve force une collection synchrone dans le lecteur au tic 1 230 797, au réglage de mémoire habituel. Le journal reste valide et la lecture visite 24 lignes sur 2 282. La trace donne 461,4 ms de lecture dont 459,91 ms de collection, pour un maximum RAF de 486 ms. Cette injection reproduit une pointe à l’intérieur du chronomètre. Elle reste hors des mesures A/B. Les traces historiques situent le lecteur sans dater les collections.
+
+Les piles ordinaires dont le lot est uniquement scalaire gèlent directement leur nouvelle capture. Les lots qui contiennent des données imbriquées restent détachés et gelés comme auparavant. Après une transition prouvée du journal, les cadavres sans autre changement relisent leur âge sur le paquet cible, y compris si une horloge de pourrissement se réancre au même tic. Seuls ceux qui changent de stade recalculent leur lot. Les changements de quantité masquée, de support et de chantier restent appliqués dans la même lecture.
+
+Le profil du Worker empaqueté à ×6 classe les fonctions sur 25 s après 5 s d’échauffement, d’abord Yes puis Les Forges. Les durées échantillonnées sont inclusives et se recouvrent. La passe de faune, la planification et la recherche pondérée totalisent respectivement 3 960, 2 519 et 1 149 ms sur Yes, puis 2 596, 2 292 et 1 868 ms aux Forges. Aux Forges, l’avancement de la recherche pondérée représente à lui seul 843 ms en propre. Les fonctions de cuisine et de transport totalisent 741 et 619 ms inclusives.
+
+La recherche conserve l’ordre des directions et des égalités. Avec les coûts additionnels du programme fermé prouvés positifs ou nuls, elle écarte un pas lorsque le déplacement seul atteint déjà le coût inscrit. Les perceptions signées ou les programmes sans preuve gardent la lecture complète. La vérification de terrain compare la borne au vrai coût. Le banc de simulation à propriétaire fermé mesure 150 macro-tics après 45 d’échauffement, en A/B puis B/A. Les deux colonies conservent leurs empreintes de sauvegarde.
+
+| Colonie | Paire | Simulation ms/macro-tic | Recherche pondérée ms/macro-tic |
+| --- | ---: | ---: | ---: |
+| Yes | 1 | 19,604 → 18,903 | 1,657 → 1,417 |
+| Yes | 2 | 20,355 → 18,650 | 1,685 → 1,386 |
+| Les Forges | 1 | 26,577 → 25,791 | 2,525 → 2,252 |
+| Les Forges | 2 | 27,433 → 26,981 | 2,651 → 2,497 |
+
+Le typage et 129 tests ciblés passent dans 27 fichiers, dont les assertions de `fine-overfull-join297`. Le nouveau cas de piles vérifie un stade franchi au même tic par un tuple de pourriture, le maintien du cadavre voisin et l’égalité avec la reconstruction complète. Le cas de recherche vérifie que le raccourci réduit les consultations et conserve exactement les coûts et les parents.
+
+Le rejeu mixte à horloge virtuelle demande 300 macro-tics sur chaque colonie. Une série active les oracles supplémentaires de terrain, d’index de piles, d’apparence naturelle, d’adoption, de ressources et de porteurs. Une autre garde les chemins de recherche du produit et les contrôles d’adoption, d’apparence, de ressources et de porteurs. Les deux séries donnent les mêmes résultats A/B, avec les mêmes mondes confirmés, en-têtes graphiques, colonnes binaires et sauvegardes finales.
+
+| Colonie | Macro-tics rejoués | Messages égaux | Paquets bruts égaux | Événements audio égaux | SHA-256 de la sauvegarde, préfixe |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Yes | 310 | 1 221 | 1 209 | 330 | `b65932a07c544795` |
+| Les Forges | 316 | 1 482 | 1 256 | 1 934 | `41237734a3506e08` |
+
+### Qualification Chrome WebGPU
+
+Un seul client en 1 440 × 1 000, sons et musique coupés, avec rechargement avant chaque bras. Les paires suivent l’ordre A/B puis B/A. La troisième paire à ×6 suit A/B. Après 5 s d’échauffement, les fenêtres durent 50 s à ×1 sur Yes, 20 s à ×3 et 16 s à ×6 sur les deux colonies. Le profilage CPU, la trace GC et les réglages de diagnostic mémoire sont désactivés. Les visites comptent les passages par le lecteur complet d’une ligne de pile. Le contrôle scalaire du stade examine les cadavres résidents avant ce lecteur. La colonne Pixels compare la capture centrale de 708 × 590 à l’ouverture.
+
+Sur Yes à ×1, les lectures de piles totalisent 116,1 → 44,1 ms puis 141,6 → 53,1 ms par fenêtre, pour 183 → 186 et 186 → 186 lectures. Aucun bras ne présente une lecture au-delà de 50 ms ni un recensement intégral. Le pic RAF de 514,6 ms du témoin recouvre une tâche de 513 ms hors application. La qualification ne tranche pas la cause de cette tâche.
+
+| Colonie | Vitesse | Paire | Adoption ms/pub. | Application ms/pub. | Max RAF ms | RAF > 50/100/250 ms | Lectures de piles > 50 ms | Max lecture ms | Visites complètes | Affichage ms/s | Confirmés/s | Pixels |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Yes | ×1 | 1 | 16,12 → 15,70 | 14,07 → 12,99 | 192,00 → 120,00 | 16/5/0 → 12/2/0 | 0 → 0 | 2,50 → 0,90 | 4 404 → 1 068 | 93,87 → 91,44 | 6,01 → 6,01 | identiques |
+| Yes | ×1 | 2 | 17,42 → 15,86 | 14,66 → 12,99 | 514,60 → 96,10 | 19/4/1 → 14/0/0 | 0 → 0 | 6,40 → 5,10 | 4 458 → 1 073 | 98,77 → 89,99 | 6,01 → 6,00 | identiques |
+| Yes | ×3 | 1 | 20,89 → 22,21 | 19,32 → 20,20 | 130,50 → 270,00 | 17/4/0 → 27/4/1 | 0 → 0 | 1,10 → 1,70 | 2 688 → 730 | 130,54 → 136,70 | 18,02 → 17,98 | identiques |
+| Yes | ×3 | 2 | 20,59 → 21,63 | 20,58 → 19,97 | 126,10 → 102,60 | 18/3/0 → 21/2/0 | 0 → 0 | 1,50 → 1,60 | 2 764 → 753 | 130,55 → 129,84 | 17,93 → 17,70 | identiques |
+| Yes | ×6 | 1 | 31,28 → 31,47 | 21,68 → 20,90 | 156,00 → 155,40 | 40/3/0 → 42/6/0 | 0 → 0 | 7,20 → 1,20 | 2 944 → 837 | 192,18 → 188,47 | 32,87 → 33,04 | identiques |
+| Yes | ×6 | 2 | 33,28 → 32,60 | 22,14 → 22,18 | 257,40 → 160,70 | 59/8/1 → 53/6/0 | 0 → 0 | 6,20 → 2,60 | 2 969 → 818 | 207,51 → 196,95 | 33,38 → 31,82 | identiques |
+| Yes | ×6 | 3 | 32,13 → 32,75 | 21,31 → 21,11 | 125,70 → 143,60 | 54/3/0 → 54/4/0 | 0 → 0 | 1,60 → 1,30 | 3 003 → 848 | 200,20 → 205,45 | 33,22 → 32,27 | identiques |
+| Les Forges | ×3 | 1 | 33,18 → 31,88 | 33,66 → 30,68 | 287,00 → 186,00 | 56/15/1 → 49/14/0 | 0 → 0 | 12,20 → 4,70 | 5 685 → 5 879 | 110,24 → 110,96 | 17,90 → 17,88 | identiques |
+| Les Forges | ×3 | 2 | 31,18 → 32,01 | 30,59 → 31,31 | 150,00 → 184,30 | 49/12/0 → 49/13/0 | 0 → 0 | 2,00 → 1,40 | 5 808 → 5 880 | 109,60 → 109,13 | 17,94 → 17,90 | identiques |
+| Les Forges | ×6 | 1 | 56,47 → 59,24 | 40,76 → 41,19 | 228,00 → 215,20 | 35/18/0 → 35/15/0 | 0 → 0 | 7,00 → 6,10 | 10 450 → 11 127 | 97,09 → 100,31 | 27,84 → 29,24 | identiques |
+| Les Forges | ×6 | 2 | 56,01 → 54,07 | 38,87 → 41,38 | 215,90 → 215,20 | 32/15/0 → 36/18/0 | 0 → 0 | 5,50 → 5,60 | 10 955 → 10 862 | 92,34 → 95,38 | 28,72 → 29,41 | identiques |
+| Les Forges | ×6 | 3 | 52,76 → 56,32 | 42,39 → 43,94 | 209,50 → 221,80 | 34/15/0 → 33/16/0 | 0 → 0 | 2,80 → 12,10 | 11 063 → 11 336 | 94,68 → 87,66 | 29,29 → 28,86 | identiques |
+
+L’actif du Worker comprend aussi la petite part de boucle hors des quatre postes nommés. La file et l’attente sont comptées entre les réveils. Les temps sont en ms par macro-tic, sauf le débit confirmé par seconde.
+
+| Colonie | Vitesse | Paire | Simulation | Préparation | Envoi | Observation | Actif | File | Attente | Confirmés/s |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Yes | ×3 | 1 | 19,55 → 20,88 | 6,89 → 7,11 | 0,65 → 0,63 | 0,87 → 0,87 | 29,29 → 30,88 | 0,46 → 0,42 | 25,72 → 24,22 | 18,02 → 17,98 |
+| Yes | ×3 | 2 | 19,88 → 20,64 | 7,15 → 7,24 | 0,67 → 0,67 | 0,86 → 0,90 | 29,89 → 30,87 | 0,42 → 0,52 | 25,12 → 24,18 | 17,93 → 17,70 |
+| Yes | ×6 | 1 | 19,03 → 19,65 | 7,38 → 7,08 | 0,30 → 0,30 | 0,90 → 0,91 | 28,80 → 29,11 | 0,50 → 0,52 | 1,20 → 0,74 | 32,87 → 33,04 |
+| Yes | ×6 | 2 | 19,68 → 20,70 | 6,72 → 6,82 | 0,27 → 0,31 | 0,92 → 0,95 | 28,78 → 30,03 | 0,52 → 0,62 | 0,64 → 1,30 | 33,38 → 31,82 |
+| Yes | ×6 | 3 | 19,98 → 19,81 | 6,49 → 6,73 | 0,30 → 0,29 | 0,95 → 0,91 | 28,94 → 28,93 | 0,63 → 0,90 | 0,74 → 1,20 | 33,22 → 32,27 |
+| Les Forges | ×3 | 1 | 23,19 → 22,29 | 8,41 → 9,17 | 0,36 → 0,36 | 1,18 → 1,15 | 35,37 → 35,17 | 0,62 → 0,65 | 20,33 → 20,25 | 17,90 → 17,88 |
+| Les Forges | ×3 | 2 | 22,22 → 22,32 | 8,32 → 8,02 | 0,34 → 0,35 | 1,12 → 1,13 | 34,19 → 34,03 | 1,42 → 1,54 | 20,04 → 20,36 | 17,94 → 17,90 |
+| Les Forges | ×6 | 1 | 24,63 → 24,30 | 6,60 → 6,17 | 0,21 → 0,20 | 1,24 → 1,19 | 34,69 → 33,73 | 1,14 → 0,67 | 0,00 → 0,00 | 27,84 → 29,24 |
+| Les Forges | ×6 | 2 | 23,86 → 23,58 | 6,10 → 6,07 | 0,20 → 0,19 | 1,20 → 1,19 | 33,23 → 32,89 | 1,51 → 1,00 | 0,00 → 0,00 | 28,72 → 29,41 |
+| Les Forges | ×6 | 3 | 23,38 → 23,68 | 5,97 → 6,14 | 0,20 → 0,20 | 1,18 → 1,20 | 32,50 → 33,09 | 1,03 → 1,71 | 0,00 → 0,00 | 29,29 → 28,86 |
+
+Sur Yes à ×6, l’écart de débit par paire va de −1,56 à +0,17 macro-tic/s et l’écart d’actif de −0,01 à +1,25 ms. Aux Forges, ces écarts vont de −0,44 à +1,41 macro-tic/s et de −0,96 à +0,59 ms. Le débit global varie selon la paire. Le candidat reste au-dessus du budget de 27,8 ms par macro-tic sur les deux colonies à ×6.
+
+### Recherche pondérée isolée dans le Worker Chrome à ×6
+
+Deux paires supplémentaires de 16 s par colonie, avec la correction des piles dans les deux bras. Seules les trois sources de navigation reviennent au témoin dans le bras A. Le chronomètre enveloppe l’avancement de chaque recherche pondérée, appels écourtés compris.
+
+| Colonie | Paire | Recherche ms/macro-tic | Appels/macro-tic | Actif ms/macro-tic | Confirmés/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Yes | 1 | 1,066 → 1,013 | 6,191 → 6,103 | 27,83 → 26,21 | 33,15 → 34,15 |
+| Yes | 2 | 1,042 → 1,061 | 6,449 → 6,220 | 28,78 → 29,45 | 32,20 → 32,05 |
+| Les Forges | 1 | 3,974 → 2,772 | 8,296 → 8,220 | 34,35 → 34,30 | 28,67 → 27,47 |
+| Les Forges | 2 | 3,045 → 2,859 | 8,312 → 8,275 | 33,17 → 33,96 | 28,84 → 27,66 |
+
+Aux Forges, le poste mesuré baisse dans les deux paires, avec un nombre de recherches proche. Le débit confirmé recule dans les deux paires instrumentées et reste variable dans la qualification ordinaire. Sur Yes, la variation de la recherche va de −0,053 à +0,019 ms par macro-tic dans Chrome. Le gain isolé du banc ne se traduit pas par un gain global établi sur cette colonie.
+
+Les relevés bruts sont dans `tmp/perf-20261202/perf34/`. La série ordinaire porte le préfixe `client34-` et le chronométrage isolé `path34-`. La trace de la collection en lecture est conservée dans `pile-explicit34-x1-yes-a1-gc.json.gz`, et la reproduction sous pression dans `pile-pressure34-x1-yes-a1-gc.json.gz`.
+
 ## `codex-perf33` · Rythme du Worker à ×6
 
 Témoin `a3cacd751`. Deux fenêtres Chrome WebGPU de 16 s par colonie, après 5 s d’échauffement et un rechargement par fenêtre, sons et musique coupés. Les temps sont exprimés en ms par macro-tic. La préparation comprend la capture et l’encodage des publications. L’envoi mesure le coût synchrone de `postMessage`. La file et l’attente sont mesurées entre les réveils du Worker. Le plafond est exprimé en ms de retard retranché par seconde réelle.
