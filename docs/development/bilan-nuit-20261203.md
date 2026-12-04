@@ -4,8 +4,8 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 
 ## En bref
 
-- **Jeu :** les imports 39 à 49 sont terminés et intégrés à main, qui passe au schéma 490. L'import 50 est en cours.
-- **Performances :** perf17 à perf37 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement. perf38 est en cours.
+- **Jeu :** les imports 39 à 50 sont terminés et intégrés à main, qui passe au schéma 490. L'import 51 est en cours.
+- **Performances :** perf17 à perf38 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement. perf39 est en cours.
 - **À décider à ton retour, l'à-coup du minage :** voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
@@ -153,6 +153,15 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **Adaptations :** la panique s'applique au groupe entier, alors que le jeu de base la décide personne par personne ; le choix des vêtements et des armes des renforts, le registre de tous les noms déjà utilisés et les relations, affections et tenues de départ restent ouverts.
 - **Les tests :** il reste 844 anciens cas à revérifier. Après rebasage, j'ai rejoué 132 fichiers : 1 036 réussites. Les deux échecs étaient déjà recensés : la prison inactive qui dépasse son délai, et une évasion de prisonnier (`prisoner-review`) qui échoue aussi sur main.
 
+### Import 50 (schéma 490)
+
+- **Chargement des sauvegardes :** sur une sauvegarde qu'il vient de décoder, le contrôle des chantiers ne lit que les champs présents, dans le même ordre et avec les mêmes refus. La validation stricte des Forges passe de 1 490 à 1 126 ms (−23 %). La migration publique complète des Forges retient de nouveau son délai : 679 s pour 780.
+- **Colons de départ :** le choix évite les noms déjà portés dans le monde préparé, comme le jeu de base.
+- **Renforts tribaux :** sept types de combattants tirent leur arme et son matériau selon le budget et la pondération du jeu de base.
+- **Échec réglé :** le test du mildiou attendait que toute plante cultivée y soit sensible. L'hémérocalle, sans récolte, en est exemptée par le jeu de base, et le test le vérifie désormais.
+- **Point de rigueur :** le choix d'arme des renforts change le jeu sans nouveau numéro de schéma. Le risque est faible, car le schéma 490 n'existait que depuis une heure sur main. J'ai demandé à l'import 51 de le rattacher à son prochain numéro.
+- **Les tests :** il reste 835 anciens cas à revérifier. Après rebasage, j'ai rejoué 67 fichiers ciblés et les 24 fichiers de migration sans les grandes parties publiques : 616 réussites. Le seul échec est la migration V90, déjà recensée, à 124 s pour une limite de 120 s.
+
 **À chaque lot :** Yes, Test et GeneratedSave jouent 600 ticks et se rechargent à l'identique. Les fichiers RimWorld d'origine restent intacts. Le coût de simulation mesuré reste dans le bruit de mesure, mais aucun lot n'a pu prouver qu'il était strictement neutre.
 
 ## Performances
@@ -276,7 +285,13 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Deux corrections exactes : la table annuelle de lumière réutilise la géométrie de chaque jour (21 → 6,5 ms, 7,92 millions de valeurs identiques), et les maillages de cargaison des animaux sont préparés au chargement (267 ms de compilation au premier usage disparaissent).
   - Sur deux paires, les images au-delà de 50 ms passent de 36 à 32. Une image de plus dépasse 250 ms, causée par un nettoyage mémoire dont le point de départ différait déjà entre les deux bras.
   - Intégré après vérification sur main : typage et 309 tests sur 311 dans 46 fichiers. Les deux échecs existent aussi sur main sans être recensés : le compte des espèces animales (46 attendues, 48 présentes), confié à perf38, et le mildiou des cultures, confié au prochain lot de jeu.
-- **perf38** s'attaque à la barre des colons, aux adoptions longues et à la soumission graphique. Chaque lot de performance mesure deux paires sans profileur à ×1 sur Yes.
+- **perf38** a réduit deux coûts ciblés à ×1 sur Yes.
+  - La barre des colons ne repeint plus ses douze cartes quand une seule bande change : 124 à 131 ms de peinture en moins sur 50 s, avec les mêmes pixels.
+  - Le contrôle de dressage fait à chaque mise à jour graphique lit les lits et les enclos par l'index des bâtiments : 17–23 ms → 4 ms.
+  - Le test des cargaisons vérifie désormais les 48 espèces : son échec non recensé est réglé.
+  - Les premières paires comptaient plus d'images au-delà de 50 ms, alors j'ai fait mesurer le bruit avant d'intégrer. Deux passages de la même version diffèrent déjà de ±3 images de ce type, et la pire image varie de 446 à 767 ms. Les deux corrections ensemble ajoutent 0 puis 3 images : c'est dans ce bruit. Aucun gain global de régularité n'est établi, mais les coûts ciblés baissent.
+  - Intégré après vérification sur main : typage et 358 tests dans 58 fichiers, tous réussis. Rejeu strict identique.
+- **perf39** passe au Worker à ×6, où le budget est de 27,8 ms par macro-tick contre 30,5 à 32 ms sur Yes et 38 à 39 ms aux Forges : faune, planification et encodage des phases.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
@@ -296,11 +311,11 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
 
 ## Ce qui reste ouvert
 
-- **Import 50 en cours :**
-  - d'abord `crop-blight-v270` (mildiou des cultures), en échec sur main sans être recensé ;
-  - accélérer encore la vérification de chaque étape de migration, sans en retirer aucune, pour que les tests des grandes parties publiques retiennent leur délai ;
-  - les noms déjà utilisés, les relations, affections et tenues des colons de départ ;
-  - les vêtements et armes des renforts, et les opérations qui mêlent pièces et médicaments.
+- **Import 51 en cours :**
+  - d'abord rattacher le choix d'arme des renforts tribaux à un nouveau numéro de schéma ;
+  - accélérer encore la vérification des migrations anciennes, pour que la migration V90 retienne son délai ;
+  - les relations, affections et tenues des colons de départ ;
+  - les vêtements des renforts et les opérations qui mêlent pièces et médicaments.
 - **Toujours en échec sur main :** plusieurs migrations des grandes parties publiques (Les Forges surtout) dépassent leur délai quand la machine est chargée. Elles figurent déjà dans la liste des échecs connus.
 - **Fins de ligne dans ton dossier principal :** 685 fichiers suivis par git y sont en fins de ligne Windows (CRLF), alors que git les enregistre en fins de ligne Unix. Cela concerne 130 fichiers de `src`, 127 de `tests`, 238 de `docs`, 142 d'`artifacts` et 44 de `scripts`. Leur contenu est le même, mais les tests qui comparent l'empreinte d'un fichier échouent à tort dans ce dossier.
   - C'était la cause de l'échec du test de vitesse nocturne : j'ai restauré son seul fichier, et les quatre tests passent.
