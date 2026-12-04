@@ -3,7 +3,6 @@ import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
 import {ACTUAL_SHRINES_750_256} from '../src/sim/ancient-temple-orchestration-256.ts';
 import {createAssistGroup482} from '../src/sim/assist-colony-482.ts';
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
-import {isCarePatient} from '../src/sim/affiliation.ts';
 import {captureStandability} from '../src/sim/furniture-travel.ts';
 import {createGeographicNewGame256} from '../src/sim/geographic-new-game-256.ts';
 import {HEAT_UNIT} from '../src/sim/heat-severity.ts';
@@ -77,6 +76,10 @@ test('allied fighters fight with a separate Lord and preserve an original and hi
   expect(validateWorld(w)).toEqual([]);
   expect(serializeWorld(deserializeWorld(serializeWorld(w)))).toBe(serializeWorld(w));
 
+  // The travelling originals keep the existing policy. Prepare a distinct
+  // default for the new foreign cohort, without altering any person's choice.
+  expect(applyCommand(w,{type:'food-policy-create',name:'Régime provisoire des renforts'})).toEqual({ok:true});
+  w.foodPolicies.unshift(w.foodPolicies.pop()!);
   const beforeRadio=serializeWorld(w);
   expect(serializeWorld(deserializeWorld(asOldSchema(beforeRadio,489)))).toBe(asNumberOnly(beforeRadio,489));
   expect(createAssistGroup482(w,ally.id,215,()=>.25,'radio')).toBe(true);
@@ -87,9 +90,7 @@ test('allied fighters fight with a separate Lord and preserve an original and hi
   expect(w.pawns).not.toContain(original);expect(w.piles).not.toContain(food);
   expect(food.owner).toEqual({type:'inventory',pawnId:original.id});
   const retiringPolicy=original.foodPolicyId,replacement=w.foodPolicies.find(policy=>policy.id!==retiringPolicy)!;
-  for(const p of w.pawns)if(isCarePatient(p)&&p.foodPolicyId===retiringPolicy)
-    expect(applyCommand(w,{type:'food-policy-assign',pawnId:p.id,policyId:replacement.id}).ok).toBe(true);
-  expect(applyCommand(w,{type:'food-policy-delete',policyId:retiringPolicy}).ok).toBe(true);
+  expect(applyCommand(w,{type:'food-policy-delete',policyId:retiringPolicy})).toEqual({ok:true});
   expect(original.foodPolicyId).toBe(replacement.id);
   const held=serializeWorld(w),reloaded=deserializeWorld(held);
   expect(serializeWorld(reloaded)).toBe(held);
