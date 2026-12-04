@@ -102,6 +102,8 @@ import {newWindTurbineState,adoptWind} from '../../sim/wind.ts';
 import {structureMaxHp} from '../../sim/thing-damage-rules.ts';
 import {expandedFurnitureMetal474,expandedLeisureFurnitureMetal} from '../../sim/furniture-stats.ts';
 import {validConstructionMaterial,constructionMaterials,type ConstructionMaterial} from '../../sim/construction-materials.ts';
+import {CLOTH_MASK_MATERIALS} from '../../sim/apparel-definitions.ts';
+import {markStockpileRowsChanged} from '../../sim/stockpile-zones.ts';
 import {createWildPlantResource256} from '../../sim/wild-plant-acquisition-v256.ts';
 import {createPlantLife} from '../../sim/plant-life.ts';
 import {PLANT_DEFINITIONS} from '../../sim/plants.ts';
@@ -667,7 +669,7 @@ export function resolveApparel(t:RwsThing):Resolved {
  let material=stuff&&!isDropped(stuff)?stuff.to.apparel:undefined;if(stuff&&!isDropped(stuff)&&stuff.adapt)notes.push(stuff.adapt);
  if(!material){notes.push(`Matière ${t.stuff??'inconnue'} absente pour ce vêtement : tissu.`);material='cloth';}
  const family=m.to.family;
- if((family==='tuque'||family==='cloth-mask'||family==='war-veil')&&!['cloth','muffalo-wool','alpaca-wool','bison-wool','megasloth-wool','devilstrand','synthread','hyperweave'].includes(material)){notes.push('Matière non textile pour ce couvre-chef : devient en tissu.');material='cloth';}
+ if((family==='tuque'||family==='cloth-mask'||family==='war-veil')&&!CLOTH_MASK_MATERIALS.some(fabric=>fabric===material)){notes.push('Matière non textile pour ce couvre-chef : devient en tissu.');material='cloth';}
  return {item:`${material}-${family}`,...notes.length?{note:notes.join(' ')}:{}};
 }
 import {STONE_CLUB_STUFF_403} from '../../sim/neolithic-weapons-403.ts';
@@ -700,6 +702,7 @@ function importZones(ctx:ImportContext):void {
    let zoneId:number|undefined,kept=0;
    for(const c of cells){const i=ctx.index(c),tile=w.tiles[i]!;if(used.has(i)||storageBlocked.has(i)||tile.terrain==='rock'||WATER.has(tile.terrain))continue;
     const id=w.nextId++;zoneId??=id;const cell:StockpileCell={...settings,id,x:c.x,z:c.z,filters:{...settings.filters},priority:settings.priority,capacity:ITEM_DEFINITIONS.silver.stackLimit,zoneId,items:{...settings.items}};
+    if(!kept)markStockpileRowsChanged(w);
     w.stockpiles.push(cell);used.add(i);kept++;}
    notes.def('zones',cls,kept===cells.length?'exact':'adapted','zone de stockage',kept===cells.length?undefined:`${cells.length-kept} cases sur ${cells.length} non admises (mur, roche, eau).`);
    if(kept)notes.countAfter('zones');

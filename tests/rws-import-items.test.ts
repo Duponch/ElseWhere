@@ -116,6 +116,18 @@ describe('RimWorld physical item adoption',()=>{
    expect(()=>deserializeWorld(old)).toThrow(/Future animal product in older save/);
   }
  });
+ it('keeps sheep wool in every fabric-only Core headwear family',()=>{
+  const ctx=context();
+  const headwear=[['Apparel_Tuque','tuque'],['Apparel_ClothMask','cloth-mask'],['Apparel_WarVeil','war-veil'],['Apparel_TribalHeaddress','tribal-headdress']];
+  for(const [index,[def,kind]] of headwear.entries()){
+   const thing=readThing(parseXml(`<li><def>${def}</def><id>${def}816</id><stuff>WoolSheep</stuff></li>`));
+   expect(placeGear(ctx,thing,{type:'ground',x:10+index,z:10})).toMatchObject({item:`sheep-wool-${kind}`,apparel:{material:'sheep-wool'}});
+  }
+  refreshStock(ctx.w);
+  expect(validateWorld(ctx.w)).toEqual([]);
+  const saved=serializeWorld(ctx.w);
+  expect(serializeWorld(deserializeWorld(saved))).toBe(saved);
+ });
  it('admits only the bounded Core rare-update excess on a corpse',()=>{
   const rot={progress:114.4,atTick:200,rareCredit391:14.4};
   expect(validCorpseRot(rot,200,100,391)).toBe(true);
