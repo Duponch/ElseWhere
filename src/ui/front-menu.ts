@@ -823,7 +823,11 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
 
   function renderPawns():void {
     if(!worldCreation?.preview||!worldCreation.ticket){navigate('world');return;}
-    const configuration=createStartingPawnsConfiguration({seed:teamSeed,roster,onReroll:(rows,serial)=>worldCreation!.rerollPawn(rows,serial),onRosterChange:next=>{roster=next;clearError();},onError:showError});
+    const configuration=createStartingPawnsConfiguration({seed:teamSeed,roster,onReroll:async(rows,serial)=>{
+      const mine=worldGenerationRun;setBusy(true,'Préparation du personnage…');
+      try{return await worldCreation.rerollPawn(rows,serial);}
+      finally{if(mine===worldGenerationRun&&!root.hidden)setBusy(false);}
+    },onRosterChange:next=>{roster=next;clearError();},onError:showError});
     content.append(configuration.element);pawnsPage=configuration;disposePage=configuration.dispose;
     addNavigation(()=>navigate('site'),'Démarrer',()=>{
       if(!configuration.validate())return;

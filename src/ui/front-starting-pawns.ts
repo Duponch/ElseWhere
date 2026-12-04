@@ -162,7 +162,7 @@ export function createStartingPawnsConfiguration(options:StartingPawnsConfigurat
         busy=true;renderCards();
         const next=options.onReroll?await options.onReroll(roster,descriptor.serial):rerollStartingCandidateForRoster(options.seed,roster,descriptor.serial);
         if(disposed)return;roster=next;
-      }catch(cause){options.onError(cause instanceof Error?cause.message:'Ce candidat ne peut pas être renouvelé.');return;}
+      }catch(cause){if(!disposed)options.onError(cause instanceof Error?cause.message:'Ce candidat ne peut pas être renouvelé.');return;}
       finally{busy=false;if(!disposed)renderCards();}
       if(!publish()){roster=previous;return;}nameDrafts.delete(descriptor.serial);dismissTooltip();render();dossier.querySelector<HTMLButtonElement>('.front-candidate-randomize')?.focus();
       live.textContent=`Nouveau candidat : ${pawns.find(candidate=>candidate.id===descriptor.serial)!.name}.`;
