@@ -1,5 +1,47 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf45` · Calcul du champ pondéré à ×6
+
+Témoin `1981430ba`, schéma 498. Les deux builds du banc A/A ont la même empreinte. Le Worker est empaqueté avec esbuild et recharge la sauvegarde à chaque bras. Les relevés couvrent 126 macro-tics à ×6 après 45 d’échauffement. Le contrôle SHA-256 du fichier RimWorld de Yes est identique avant et après conversion. Le profil de référence des Forges attribuait 406 ms à l’avancée du champ sous `planWork`, dont 190 ms dans la lecture des coûts.
+
+| Colonie | Première paire A/A, médiane | Seconde paire A/A, médiane | Étendue des moyennes de préparation |
+|---|---:|---:|---:|
+| Yes | 46,42 → 45,13 | 45,28 → 46,76 | 19,14–25,75 |
+| Les Forges | 81,56 → 58,55 | 70,79 → 58,57 | 27,78–47,24 |
+
+Les chiffres sont en ms murales par macro-tic. La préparation rapporte les publications hors envoi à tous les macro-tics. L’étendue A/A porte sur les quatre médianes de chaque colonie. Les extrêmes de chaque bras sont conservés dans les relevés bruts.
+
+### Essais de borne du terrain
+
+Le prototype du champ pondéré part du minimum de terrain commun aux deux programmes de déplacement humain. Ce minimum reste valide quand une case répète le coût d’un meuble. Les couches additives admises sont positives ou nulles et la conversion en unités Core est monotone. Le champ peut écarter un pas quand ce minimum exclut déjà toute amélioration stricte. La lecture de chaque pas est inchangée pour la faune, les programmes publics, les coûts additifs sans preuve et les surcouches d’évitement des raids. L’ordre de relaxation et les couches d’égalités sont conservés.
+
+Le premier essai arrondit la borne dans la boucle. Il garde exactement 158 740 cases pondérées visitées sur Yes et 469 356 aux Forges. Les lectures de coûts passent de 392 636 à 309 276 sur Yes et de 1 035 706 à 712 801 aux Forges dans les deux ordres. Pendant la fenêtre, les contrôles de signe des perceptions humides passent de 60 048 et 128 428 lectures à zéro après échauffement. Le temps global sur Yes monte dans les deux paires du premier essai (38,86 → 47,95 et 39,68 → 43,14 ms). Aux Forges il donne 66,09 → 66,60 et 71,50 → 61,45 ms. Le champ pondéré des Forges passe de 7,226 à 6,453 et de 5,502 à 5,525 ms. Le second essai prépare une fois le barème des valeurs de terrain non signées avec le même arrondi Core.
+
+La variante au barème donne 6,261 → 4,231 ms de champ pondéré aux Forges en A/B. Un relevé de 0,23 Gio pendant le bras témoin du B/A fait écarter cette seconde paire. La reprise avec les mêmes builds donne 3,423 → 4,593 ms de champ et 37,38 → 59,49 ms de simulation en B/A. La préparation, inchangée dans le code, varie de 20,85 à 28,53 ms sur cette reprise. Un contrôle direct sur douze trajets présents dans la sauvegarde des Forges retrouve des champs identiques sur 80 418 cases. Le contrôle avec les mêmes programmes chauds et les tableaux réutilisés donne lui aussi des écarts CPU dans les deux sens. La borne par case et sa table d’arrondi sont retirées faute de gain de temps reproductible.
+
+### Preuve de signe reprise à chaque capture
+
+Le calcul des coûts reprend la preuve de signe de la carte des perceptions humides déjà capturée. La carte n’est parcourue qu’au premier usage de la couche. Une écriture qui recrée la couche recrée aussi sa preuve, y compris si une perception devient négative.
+
+| Colonie | Ordre | Simulation, médiane [min–max], ms par macro-tic | Préparation moyenne, ms par macro-tic | Contrôle du signe, ms sur 126 macro-tics |
+|---|---|---|---:|---:|
+| Yes | A/B | 66,56 [31,23–264,53] → 66,59 [32,12–274,56] | 26,37 → 26,18 | 4,010 → 0,337 |
+| Yes | B/A | 56,58 [34,67–273,92] → 52,83 [30,22–197,44] | 23,95 → 21,70 | 3,323 → 0,274 |
+| Les Forges | A/B | 87,16 [40,72–503,81] → 57,18 [31,27–357,84] | 40,83 → 29,05 | 5,965 → 0,350 |
+| Les Forges | B/A | 51,16 [21,91–300,71] → 48,35 [31,23–124,79] | 24,74 → 22,98 | 3,152 → 0,805 |
+
+Les flèches vont du témoin au candidat. Les 60 048 et 128 428 lectures sont supprimées après échauffement, avec les mêmes lectures de coûts d’arêtes et visites du champ dans chaque bras. Le gain local est de 0,024 à 0,029 ms par macro-tic sur Yes et de 0,019 à 0,045 ms aux Forges. La préparation des publications, inchangée, est trop dispersée pour attribuer la baisse de la simulation entière à cette seule opération. Le coût dominant reste le champ pondéré lui-même, puis le reste de la planification.
+
+### Exactitude
+
+Le typage passe, ainsi que les 28 tests ciblés de huit fichiers lancés avec `--maxWorkers=1`. Le nouveau cas vérifie le passage à un coût négatif après une écriture du terrain, puis le retour à un coût positif, sans modifier l’ancienne capture. Le rejeu strict retrouve les mêmes messages, mondes confirmés, événements audio et octets de sauvegarde sur 204 macro-tics sur Yes et 193 aux Forges. Les 790 et 753 paquets bruts comparés sont identiques, en-têtes compris. Les relevés, patches écartés et comparaisons sont sous `tmp/perf-20261202/perf45/`.
+
+### Chrome WebGPU
+
+Le relevé après le typage donnait 4,04–4,38 Gio disponibles. Le bras témoin sur Yes à ×1 utilisait le build conservé de `96cc20b43` (comparaison prévue avec `11c978047`). Il a ouvert Chrome à 3,25 Gio et commencé la fenêtre à 1,13 Gio. La fenêtre a été interrompue à 0,69 Gio. Les deux paires de perf41 restent à mesurer. La trace d’interruption est conservée sous `tmp/perf-20261202/perf42/perf41-repris45-x1-yes-a1-pressure.json`.
+
+La paire ×6 des Forges compare `27ce8620d`, avant les deux lots, au code de `1981430ba`, perf43 et perf44 intégrés. Le candidat reprend le build de perf44 dont les sources et les fichiers publics correspondent à ce tip. Le témoin a ouvert Chrome à 3,14 Gio. La mémoire est descendue à 0,02 Gio pendant le chargement, puis le départ a été refusé à 0,31 Gio en pause, avant le chronomètre. Après fermeture, les relevés ont diminué de 3,13 à 2,84 Gio. La paire reste à mesurer. Le build du témoin et la trace sont sous `tmp/perf-20261202/perf42/`, avec le préfixe `perf43-et44-repris45`. Le serveur de Saf est resté en service.
+
 ## `codex-perf44` · Joignabilité des promenades et planification du travail
 
 Témoin `5c4a5812e`, schéma 498. Le banc empaquette le Worker avec esbuild et recharge la sauvegarde à chaque bras. Il chauffe pendant 45 macro-tics à ×6, puis en mesure 126 pour une demande de 120. Le fichier RimWorld de Yes est resté intact. Le calendrier du banc donne 268 phases d’acteurs et 22 publications d’état sur Yes, 279 et 13 aux Forges. Les temps ci-dessous sont muraux. La préparation rapporte le coût des publications hors envoi à tous les macro-tics.
