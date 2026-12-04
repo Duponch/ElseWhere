@@ -4,7 +4,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 
 ## En bref
 
-- **Jeu :** les imports 39 à 45 sont terminés et intégrés à main, qui passe au schéma 479. L'import 46 est en cours.
+- **Jeu :** les imports 39 à 46 sont terminés et intégrés à main, qui passe au schéma 481. L'import 47 est en cours.
 - **Performances :** perf17 à perf34 sont intégrés, perf23 en partie seulement. perf35 est en cours.
 - **À décider à ton retour, l'à-coup du minage :** voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
@@ -107,6 +107,17 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - `infection-colony` : le scénario attendait qu'un colon soit à terre pour lancer la défense, et Ada, la blessée, mourait pendant ce temps. Avec une défense et une médecin affectées dès la menace, la blessée est soignée, l'infection se déclare puis guérit.
   - `death-thoughts`, `food-readability-v393` et `cooking-hat-353` passent. Le test des chapeaux ignorait les deux chapeaux en laine de mouton.
 - **Les tests :** Codex a rejoué 340 fichiers du registre, soit 2 813 réussites. Après rebasage sur main, j'ai rejoué 238 fichiers : aucun échec ne vient de ce lot. Le chargement d'une ancienne sauvegarde des Aulnes prend près de 240 s même seul, à cause des trois nouvelles étapes de migration validées une à une ; je lui ai donné le délai de 360 s déjà accordé à sa version précédente.
+
+### Import 46 (schéma 481)
+
+- **Assauts en cours à l'import :** une sauvegarde RimWorld importée garde ses assauts humains en cours, avec leurs membres, leur faction et leur étape (regroupement, attaque ou retraite).
+- **Mécanoïdes sortant de l'eau :** une partie apparaît tout de suite, les autres suivent par vagues. L'import reprend leurs destinations et leur étourdissement.
+- **Adaptations :**
+  - un assaut importé suit la tactique d'Elsewhere, et chaque pillard reprend ses propres choix à sa décision suivante ;
+  - la sortie de l'eau n'a pas encore la brume ni le son du jeu de base, et une apparition est repoussée si sa case d'arrivée a été bloquée entre-temps.
+- **Défauts corrigés :** certains couvre-chefs importés perdaient leur laine de mouton, et une sauvegarde prise pendant qu'un mécanoïde se déplaçait pouvait être refusée au rechargement.
+- **Échecs non recensés réglés :** les deux tests de lit double, les trois d'import de sauvegardes RimWorld (le pantalon est bien en laine de mouton) et celui de la coiffe tribale attendaient d'anciennes valeurs. Codex les a mis à jour après avoir trouvé la cause de chacun.
+- **Les tests :** il reste 1 001 anciens cas de tests à revérifier, contre 1 338. Après rebasage sur main, j'ai rejoué 106 fichiers (727 réussites). Un seul échec ne venait pas d'un délai dépassé sous charge, dans `storyteller-fidelity-341`. Il se reproduit tel quel sur main, sans être recensé, et je l'ai confié à l'import 47.
 
 **À chaque lot :** Yes, Test et GeneratedSave jouent 600 ticks et se rechargent à l'identique. Les fichiers RimWorld d'origine restent intacts. Le coût de simulation mesuré reste dans le bruit de mesure, mais aucun lot n'a pu prouver qu'il était strictement neutre.
 
@@ -240,10 +251,10 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
 
 ## Ce qui reste ouvert
 
-- **Import 46 en cours :**
-  - d'abord cinq échecs déjà présents sur main, mais absents de la liste des échecs connus : deux tests de repos dans un lit double, et trois tests d'import de sauvegardes RimWorld, dont un pantalon en laine de mouton attendu en laine de muffalo ;
-  - l'import des groupes d'assaut en cours, l'émergence depuis l'eau et les renforts alliés ;
-  - les opérations à plusieurs doses et vétérinaires, et les matières des autres meubles et ateliers ;
+- **Import 47 en cours :**
+  - d'abord `storyteller-fidelity-341`, en échec sur main sans être recensé : le test ne trouve plus de tirage d'incident dont le ticket est absent ;
+  - les renforts alliés, les opérations à plusieurs doses et vétérinaires, et les matières des autres meubles et ateliers ;
+  - la brume et le son de la sortie de l'eau, si on peut les rendre exacts ;
   - puis la génération des candidats de départ.
 - **Toujours en échec sur main :** plusieurs migrations des grandes parties publiques (Les Forges surtout) dépassent leur délai quand la machine est chargée. Elles figurent déjà dans la liste des échecs connus.
 - **Fins de ligne dans ton dossier principal :** 685 fichiers suivis par git y sont en fins de ligne Windows (CRLF), alors que git les enregistre en fins de ligne Unix. Cela concerne 130 fichiers de `src`, 127 de `tests`, 238 de `docs`, 142 d'`artifacts` et 44 de `scripts`. Leur contenu est le même, mais les tests qui comparent l'empreinte d'un fichier échouent à tort dans ce dossier.
