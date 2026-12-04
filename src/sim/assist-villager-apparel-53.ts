@@ -4,7 +4,8 @@ import {apparelCompatible} from './armor.ts';
 import {drawManufacturedApparelColor383} from './apparel-active-color-383.ts';
 import {drawAssistGearState490} from './assist-gear-490.ts';
 import {partMissing} from './injury-state.ts';
-import {roundToInt} from './verse-rand.ts';
+import {roundToInt,VerseRand} from './verse-rand.ts';
+import {CORE_FLAK_HELMET_PAIRS_503,METAL_FLAK_HELMET_SCHEMA_503} from './metal-flak-helmet-503.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
 import type {Pawn} from './types.ts';
 
@@ -88,13 +89,13 @@ function acceptable(selected:readonly Pair53[],money:number,female:boolean,warmt
  if(attempt<50&&!satisfies(selected,warmth,temperature,attempt<17))return false;
  return attempt>=80||selected.some(p=>p.legs)&&(!female||selected.some(p=>p.torso));
 }
-function addFreeWarmth(selected:Pair53[],warmth:Warmth53,temperature:number,random:ApparelRandom53):void {
+function addFreeWarmth(selected:Pair53[],warmth:Warmth53,temperature:number,random:ApparelRandom53,warmthCatalogue:readonly Pair53[]=catalogue):void {
  if(warmth!=='warm')return;
  const replacementCold=(candidate:Pair53)=>sum(selected.filter(old=>overlaps(old,candidate)),p=>p.cold);
  const replace=(candidate:Pair53)=>{for(let i=selected.length-1;i>=0;i--)if(overlaps(selected[i]!,candidate))selected.splice(i,1);selected.push(candidate);};
  for(let attempt=0;attempt<3;attempt++){
   if(!satisfies(selected,warmth,temperature,true)){
-   const candidates=catalogue.filter(p=>p.price<=193&&p.cold>0&&p.torso&&p.warmth&&replacementCold(p)<p.cold);
+   const candidates=warmthCatalogue.filter(p=>p.price<=193&&p.cold>0&&p.torso&&p.warmth&&replacementCold(p)<p.cold);
    const ordinary=choose(candidates.filter(p=>p.cold<40),p=>f(p.commonality/f(p.price*p.price)),random);
    let best=ordinary;
    if(!best)for(const candidate of candidates)if(!best||f(candidate.cold-replacementCold(candidate))>f(best.cold-replacementCold(best)))best=candidate;
@@ -103,7 +104,7 @@ function addFreeWarmth(selected:Pair53[],warmth:Warmth53,temperature:number,rand
   if(safe(selected,temperature))break;
  }
  if(!satisfies(selected,warmth,temperature,true)){
-  const hat=choose(catalogue.filter(p=>p.price<=44&&p.warmth&&p.cold>=7&&p.head&&replacementCold(p)<p.cold),p=>f(p.commonality/f(p.price*p.price)),random);
+  const hat=choose(warmthCatalogue.filter(p=>p.price<=44&&p.warmth&&p.cold>=7&&p.head&&replacementCold(p)<p.cold),p=>f(p.commonality/f(p.price*p.price)),random);
   if(hat)replace(hat);
  }
 }
@@ -137,3 +138,224 @@ export function drawVillagerApparel53(pawn:Pick<Pawn,'appearance'|'health'|'trai
  });
 }
 export const ASSIST_VILLAGER_APPAREL_SCHEMA_498=498;
+
+export const ASSIST_TOWN_APPAREL_SCHEMA_504=504;
+/** Core-only fixed-seed availability. The two short hashes have no collision
+ * in the installed Core ThingDef database. Each definition gate is isolated
+ * from the ongoing generation counter, including repeated set attempts. */
+export function councilmanPackAvailable54(item:'smokepop-belt'|'firefoam-pack',fixedSeed:number):boolean {
+ const shortHash=item==='smokepop-belt'?58816:37333;
+ return new VerseRand(fixedSeed^shortHash^0x3D28557).chance(f(.15));
+}
+const flakPrice54=roundFive(f(f(f(30*f(1.5))+f(60*f(1.9))+32)+f(9000*f(.0036))));
+const councilmanAdditions54:readonly Pair53[]=[
+ {item:'flak-vest',price:flakPrice54,commonality:1,cold:1,heat:0,maximum:200,torso:true,legs:false,shirt:false,coat:true,head:false,warmth:true},
+ {item:'flak-pants',price:flakPrice54,commonality:1,cold:f(3.5),heat:1,maximum:200,torso:false,legs:true,shirt:false,coat:false,head:false,warmth:true},
+ {item:'smokepop-belt',price:f(174.96),commonality:1,cold:0,heat:0,maximum:100,torso:false,legs:false,shirt:false,coat:false,head:false,warmth:true},
+ {item:'firefoam-pack',price:f(151.96),commonality:1,cold:0,heat:0,maximum:100,torso:false,legs:false,shirt:false,coat:false,head:false,warmth:true},
+];
+const councilmanCatalogue54=[...catalogue,...councilmanAdditions54].sort((a,b)=>b.price-a.price);
+const councilmanHats54=catalogue.filter(pair=>pair.item.endsWith('-bowler-hat'));
+const helmetStuffs54:readonly (readonly ['silver'|'gold'|'steel'|'plasteel'|'uranium',number,number,number])[]=[
+ ['silver',1,.05,1],['gold',10,.02,.9],['steel',1.9,1,1],['plasteel',9,.05,2.2],['uranium',6,.05,1.9],
+];
+const helmetAverage54=f(helmetStuffs54.reduce((total,row)=>total+f(row[2]),0)/helmetStuffs54.length);
+const helmetMultiplier54=f(f(1/helmetStuffs54.length)/helmetAverage54);
+const guardHelmets54:readonly Pair53[]=helmetStuffs54.map(([stuff,value,commonality,workFactor])=>{
+ const item=`${stuff}-simple-helmet` as const,units=stuff==='silver'||stuff==='gold'?400:40;
+ return {item,price:roundFive(f(f(units*f(value))+f(f(3200*f(workFactor))*f(.0036)))),commonality:f(helmetMultiplier54*f(commonality)),
+  maximum:APPAREL[item].hitPoints,cold:f(f(3)*f(.15)),heat:0,torso:false,legs:false,shirt:false,coat:false,head:true,warmth:true};
+});
+const guardCatalogue54=[...councilmanCatalogue54,...guardHelmets54,{
+ item:'psychic-foil-helmet',price:250,commonality:f(.1),maximum:80,cold:2,heat:1,torso:false,legs:false,shirt:false,coat:false,head:true,warmth:true,
+} satisfies Pair53].sort((a,b)=>b.price-a.price);
+const mercenaryCatalogue54=[...guardCatalogue54,...CORE_FLAK_HELMET_PAIRS_503.map(pair=>({
+ item:pair.item,price:pair.price,commonality:pair.commonality,maximum:pair.hitPoints,cold:pair.coldInsulation,heat:pair.heatInsulation,
+ torso:false,legs:false,shirt:false,coat:false,head:true,warmth:true,
+} satisfies Pair53))].sort((a,b)=>b.price-a.price);
+type ClosedTownMercenaryKind54='town-guard'|'town-councilman'|'mercenary-gunner';
+
+/** FirefoampopPack is the only no-quality Thing in these two closed sets.
+ * Its represented normal marker is fixed and consumes no quality draw. */
+export function drawTownApparelGearState54(kind:ClosedTownMercenaryKind54,item:ApparelItem,maximum:number,draw:()=>number):ReturnType<typeof drawAssistGearState490> {
+ if(item!=='firefoam-pack')return drawAssistGearState490(kind,maximum,draw);
+ if(maximum!==100)throw Error('Firefoam pack lost its actual Core maximum');
+ if(kind==='town-councilman')return {quality:'normal',hitPoints:maximum};
+ const minimum=f(kind==='town-guard'?.6:.7),maximumFraction=f(kind==='town-guard'?2:3.2);
+ const fraction=f(f(draw())*(maximumFraction-minimum)+minimum);
+ return {quality:'normal',hitPoints:fraction<1?Math.max(1,roundToInt(f(fraction*maximum))):maximum};
+}
+function townBirths54(selected:readonly Pair53[],kind:ClosedTownMercenaryKind54,pawn:Pick<Pawn,'health'>,random:ApparelRandom53,version:number):VillagerApparelBirth53[] {
+ return selected.map(pair=>{
+  const color=drawManufacturedApparelColor383(pair.item,()=>random.value()),apparel=newApparelState(pair.item,undefined,version);
+  Object.assign(apparel,drawTownApparelGearState54(kind,pair.item,pair.maximum,()=>random.value()));
+  if(color)apparel.activeColor383=color;
+  return {item:pair.item,maximum:pair.maximum,apparel,wearable:APPAREL[pair.item].coverage.parts.some(part=>!pawn.health||!partMissing(pawn.health,part))};
+ });
+}
+function assembleCouncilman54(candidates:readonly Pair53[],money:number,nudist:boolean,random:ApparelRandom53):Pair53[] {
+ return assembleRequired54(candidates,money,nudist,[councilmanHats54],random);
+}
+function assembleRequired54(candidates:readonly Pair53[],money:number,nudist:boolean,requirements:readonly (readonly Pair53[])[],random:ApparelRandom53):Pair53[] {
+ // Required apparel is selected anew on EVERY set attempt, outside the
+ // optional apparel money limit and before the Nudist/early-stop gates.
+ const selected:Pair53[]=[];let remaining=money;
+ for(const requirement of requirements){
+  const required=choose(requirement.filter(pair=>!selected.some(old=>overlaps(old,pair))),pair=>pair.commonality,random);
+  if(required){selected.push(required);remaining=f(remaining-required.price);}
+ }
+ let available=candidates.filter(pair=>!selected.some(old=>overlaps(old,pair)));
+ // Core does not filter the first optional pick by the remaining budget
+ // after required apparel; it applies that filter after the first pick.
+ while(!nudist&&random.value()>=f(.1)){
+  const picked=choose(available,pair=>pair.commonality,random);if(!picked)break;
+  selected.push(picked);remaining=f(remaining-picked.price);
+  available=available.filter(pair=>pair.price<=remaining&&!selected.some(old=>overlaps(old,pair)));
+ }
+ return selected;
+}
+
+/** Closed Town_Councilman selection in a Core faction without a stuff filter.
+ * OutlanderBase's IndustrialBasic/IndustrialAdvanced tags are inherited;
+ * this kind adds IndustrialMilitaryBasic and BeltDefensePop. Its required
+ * BowlerHat occupies UpperHead before optional selection, excluding all
+ * simple/foil helmets. No unrepresented helmet is removed by a money hack.
+ * Apparel_PlateArmor and advanced military armor are outside these tags.
+ * Required hats survive Nudist; warmth may replace them only afterward.
+ * Pigments precede per-Thing quality. FirefoampopPack has no CompQuality and
+ * its full-condition range consumes no draw, unlike the quality-bearing pack.
+ * As with Villager, true maxima are returned for explicit caller projection. */
+export function drawCouncilmanApparel54(pawn:Pick<Pawn,'appearance'|'health'|'traits'>,environment:VillagerApparelEnvironment53,random:ApparelRandom53,version:number):VillagerApparelBirth53[] {
+ const money=random.float(700,1200);
+ random.value(); // Direct headgear comparison at chance one still reads Value.
+ const fixedSeed=random.integerValue();
+ const temperatures=environment.twelfthTemperatures?.map(t=>f(t));
+ const temperature=temperatures?.[0]??21;
+ const warmth:Warmth53=temperatures?temperatures.map(t=>t<12?'warm' as const:t>20?'cool' as const:'any' as const).find(t=>t!=='any')??'any':'any';
+ const candidates=councilmanCatalogue54.filter(pair=>pair.price<=money
+  &&(pair.item!=='smokepop-belt'&&pair.item!=='firefoam-pack'||councilmanPackAvailable54(pair.item,fixedSeed)));
+ let selected:Pair53[]=[];
+ for(let attempt=0;;attempt++){
+  selected=assembleCouncilman54(candidates,money,!!pawn.traits?.includes('nudist'),random);
+  if(acceptable(selected,money,pawn.appearance?.sex==='female',warmth,temperature,attempt,random))break;
+ }
+ if(!satisfies(selected,warmth,temperature,true))addFreeWarmth(selected,warmth,temperature,random);
+ return townBirths54(selected,'town-councilman',pawn,random,version);
+}
+
+/** Town_Guard adds only IndustrialMilitaryBasic and BeltDefensePop to the
+ * two inherited Outlander tags. Its five simple-helmet stuffs and foil helm
+ * are all present; AdvancedHelmet is IndustrialMilitaryAdvanced, absent here.
+ * A gold simple helmet remains in the normalization despite its price being
+ * above every $400–600 guard budget. There are no required apparel pieces. */
+export function drawTownGuardApparel54(pawn:Pick<Pawn,'appearance'|'health'|'traits'>,environment:VillagerApparelEnvironment53,random:ApparelRandom53,version:number):VillagerApparelBirth53[] {
+ const money=random.float(400,600),headgear=random.value()<f(.4),fixedSeed=random.integerValue();
+ const temperatures=environment.twelfthTemperatures?.map(t=>f(t));
+ const temperature=temperatures?.[0]??21;
+ const warmth:Warmth53=temperatures?temperatures.map(t=>t<12?'warm' as const:t>20?'cool' as const:'any' as const).find(t=>t!=='any')??'any':'any';
+ const candidates=guardCatalogue54.filter(pair=>pair.price<=money&&(headgear||!pair.head)
+  &&(pair.item!=='smokepop-belt'&&pair.item!=='firefoam-pack'||councilmanPackAvailable54(pair.item,fixedSeed)));
+ let selected:Pair53[]=[];
+ for(let attempt=0;;attempt++){
+  selected=assemble(candidates,money,!!pawn.traits?.includes('nudist'),random);
+  if(acceptable(selected,money,pawn.appearance?.sex==='female',warmth,temperature,attempt,random))break;
+ }
+ if(!satisfies(selected,warmth,temperature,true))addFreeWarmth(selected,warmth,temperature,random);
+ return townBirths54(selected,'town-guard',pawn,random,version);
+}
+
+/** Mercenary_Gunner's five tags are the guard's complete set plus
+ * IndustrialMilitaryAdvanced, adding only Apparel_AdvancedHelmet's five
+ * metal pairs. Marine/recon armor and helmets require SpacerMilitary and
+ * are outside this kind's tags. Gold remains in commonality normalization
+ * although its price exceeds the whole $1000–1500 range. Inventory options,
+ * combat drugs and weapon biocoding belong to the subsequent birth stages. */
+export function drawMercenaryGunnerApparel54(pawn:Pick<Pawn,'appearance'|'health'|'traits'>,environment:VillagerApparelEnvironment53,random:ApparelRandom53,version:number):VillagerApparelBirth53[] {
+ if(version<METAL_FLAK_HELMET_SCHEMA_503)throw Error('Closed mercenary apparel requires the complete Core metal flak-helmet catalogue');
+ const money=random.float(1000,1500),headgear=random.value()<f(.5),fixedSeed=random.integerValue();
+ const temperatures=environment.twelfthTemperatures?.map(t=>f(t));
+ const temperature=temperatures?.[0]??21;
+ const warmth:Warmth53=temperatures?temperatures.map(t=>t<12?'warm' as const:t>20?'cool' as const:'any' as const).find(t=>t!=='any')??'any':'any';
+ const candidates=mercenaryCatalogue54.filter(pair=>pair.price<=money&&(headgear||!pair.head)
+  &&(pair.item!=='smokepop-belt'&&pair.item!=='firefoam-pack'||councilmanPackAvailable54(pair.item,fixedSeed)));
+ let selected:Pair53[]=[];
+ for(let attempt=0;;attempt++){
+  selected=assemble(candidates,money,!!pawn.traits?.includes('nudist'),random);
+  if(acceptable(selected,money,pawn.appearance?.sex==='female',warmth,temperature,attempt,random))break;
+ }
+ if(!satisfies(selected,warmth,temperature,true))addFreeWarmth(selected,warmth,temperature,random);
+ return townBirths54(selected,'mercenary-gunner',pawn,random,version);
+}
+
+export const ASSIST_TRIBAL_APPAREL_SCHEMA_505=505;
+export type ClosedTribalApparelKind55='tribal-penitent'|'tribal-archer'|'tribal-warrior'|'tribal-hunter'|'tribal-heavy-archer'|'tribal-berserker'|'tribal-chief-ranged'|'tribal-chief-melee';
+export const hasClosedTribalApparel55=(kind:string):kind is ClosedTribalApparelKind55=>Object.hasOwn(tribalProfiles55,kind);
+const tribalwearFamily55:Family53={family:'tribalwear',units:60,work:1800,torso:true,legs:true,shirt:true,coat:false,head:false};
+const tribalwearPairs55=familyPairs(tribalwearFamily55);
+const tribalCatalogue55=[...tribalwearPairs55,...catalogue.filter(pair=>pair.item.endsWith('-parka'))].sort((a,b)=>b.price-a.price);
+// For Neolithic home factions, free warmth can use the basic Medieval
+// clothes too; the faction check rejects Industrial FlakJacket. Tribalwear
+// precedes Parka in the real ThingDef order and also participates in warmth.
+const tribalWarmthCatalogue55=[...families.slice(0,3).flatMap(familyPairs),...tribalwearPairs55,...families.slice(3).flatMap(familyPairs)].sort((a,b)=>b.price-a.price);
+const warVeilPairs55=familyPairs({family:'war-veil',units:20,work:1400,torso:false,legs:false,shirt:false,coat:false,head:true,fabricOnly:true})
+ .map(pair=>({...pair,warmth:false})).sort((a,b)=>b.price-a.price);
+const headdressPairs55=familyPairs({family:'tribal-headdress',units:50,work:6000,torso:false,legs:false,shirt:false,coat:false,head:true,fabricOnly:true}).sort((a,b)=>b.price-a.price);
+const warMaskPairs55:readonly Pair53[]=[{
+ item:'wood-war-mask',price:f(f(25*f(1.2))+f(f(3000*f(.7))*f(.0036))),commonality:1,maximum:52,
+ cold:f(f(8)*f(.05)),heat:f(f(4)*f(.05)),torso:false,legs:false,shirt:false,coat:false,head:true,warmth:true,
+}];
+const plateStuffs55:readonly (readonly ['silver'|'gold'|'steel'|'plasteel'|'wood'|'uranium',number,number,number,number,number])[]=[
+ ['silver',1,.05,1,.7,3],['gold',10,.02,.9,.6,3],['steel',1.9,1,1,1,3],['plasteel',9,.05,2.2,2.8,3],['wood',1.2,1,.7,.65,8],['uranium',6,.05,1.9,2.5,3],
+];
+const plateAverage55=f(plateStuffs55.reduce((sum,row)=>sum+f(row[2]),0)/plateStuffs55.length),plateMultiplier55=f(f(1/plateStuffs55.length)/plateAverage55);
+const platePairs55:readonly Pair53[]=plateStuffs55.map(([stuff,value,commonality,workFactor,hpFactor,cold])=>{
+ const units=stuff==='silver'||stuff==='gold'?1700:170,weight=f(plateMultiplier55*f(commonality));
+ return {item:`${stuff}-plate-armor` as const,price:roundFive(f(f(units*f(value))+f(f(38000*f(workFactor))*f(.0036)))),
+  commonality:stuff==='wood'?f(weight*f(.01)):weight,maximum:roundToInt(roundFive(f(f(290)*f(hpFactor)))),cold,heat:0,
+  torso:true,legs:true,shirt:false,coat:true,head:false,warmth:true};
+}).sort((a,b)=>b.price-a.price);
+const tribalProfiles55:Readonly<Record<ClosedTribalApparelKind55,{money:readonly [number,number];required:readonly (readonly Pair53[])[]}>>={
+ 'tribal-penitent':{money:[50,100],required:[]},
+ 'tribal-archer':{money:[180,350],required:[]},
+ 'tribal-warrior':{money:[200,300],required:[warVeilPairs55]},
+ 'tribal-hunter':{money:[200,300],required:[warVeilPairs55]},
+ 'tribal-heavy-archer':{money:[200,550],required:[warMaskPairs55]},
+ 'tribal-berserker':{money:[200,550],required:[warMaskPairs55]},
+ 'tribal-chief-ranged':{money:[450,750],required:[headdressPairs55,platePairs55]},
+ 'tribal-chief-melee':{money:[450,750],required:[headdressPairs55,platePairs55]},
+};
+
+/** Closed adult Core tribal branch: only the Neolithic optional tag, all
+ * 29 Fabric/Leathery stuffs, plus the kind's ordered required definitions.
+ * Required pieces do not use the budget/optional tags/headgear gate. Their
+ * full-pool reservoir runs again on each attempt, even for a Nudist. Chiefs
+ * select Headdress then PlateArmor; wood plate's derp weight is applied only
+ * AFTER normalization over all six allowed stuffs. No bill filter applies.
+ * Headgear's inherited chance one still reads Value even though neither
+ * optional tagged definition is headgear. Poverty may leave no affordable pair; Core
+ * keeps all 81 attempts and may accept a naked set before free warmth.
+ * Wood WarMask's true heat insulation is .2 in set acceptance, while the
+ * historical catalogue projects it to zero. Historical textile maxima also
+ * remain explicit caller projections. Veil/headdress have no color generator,
+ * so none is invented for Cloth; existing authored material palettes remain. */
+export function drawClosedTribalApparel55(kind:ClosedTribalApparelKind55,pawn:Pick<Pawn,'appearance'|'health'|'traits'>,environment:VillagerApparelEnvironment53,random:ApparelRandom53,version:number):VillagerApparelBirth53[] {
+ if(!hasClosedTribalApparel55(kind))throw Error('Tribal apparel requires its complete original PawnKind set');
+ const profile=tribalProfiles55[kind],money=random.float(...profile.money);
+ random.value();random.integerValue();
+ const temperatures=environment.twelfthTemperatures?.map(t=>f(t));
+ const temperature=temperatures?.[0]??21;
+ const warmth:Warmth53=temperatures?temperatures.map(t=>t<12?'warm' as const:t>20?'cool' as const:'any' as const).find(t=>t!=='any')??'any':'any';
+ const candidates=tribalCatalogue55.filter(pair=>pair.price<=money);
+ let selected:Pair53[]=[];
+ for(let attempt=0;;attempt++){
+  selected=assembleRequired54(candidates,money,!!pawn.traits?.includes('nudist'),profile.required,random);
+  if(acceptable(selected,money,pawn.appearance?.sex==='female',warmth,temperature,attempt,random))break;
+ }
+ if(!satisfies(selected,warmth,temperature,true))addFreeWarmth(selected,warmth,temperature,random,tribalWarmthCatalogue55);
+ return selected.map(pair=>{
+  const color=drawManufacturedApparelColor383(pair.item,()=>random.value()),apparel=newApparelState(pair.item,undefined,version);
+  Object.assign(apparel,drawAssistGearState490(kind,pair.maximum,()=>random.value()));
+  if(color)apparel.activeColor383=color;
+  return {item:pair.item,maximum:pair.maximum,apparel,wearable:APPAREL[pair.item].coverage.parts.some(part=>!pawn.health||!partMissing(pawn.health,part))};
+ });
+}

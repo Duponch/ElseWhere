@@ -110,7 +110,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * Schema 502's knife filters are projected to the historical catalogue.
  * Actual weapons and melee tools remain present for a rejection fixture.
  * Schema 503 projects the new helmet choices out of historical filters.
- * A fixture keeps any actual new helmet so its older schema can refuse it. */
+ * A fixture keeps any actual new helmet so its older schema can refuse it.
+ * At schemas 504 and 505 the generated allied wardrobes still use the same
+ * prepared manifests. Historical neutral fixtures keep the goods as saved. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;
