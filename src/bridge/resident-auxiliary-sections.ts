@@ -6,6 +6,9 @@ import {ResidentActorsEncoder,ResidentActorsFrameOwner,type ResidentActorsDelta}
 import {ResidentResourceRowsEncoder379,ResidentResourceFrameOwner379,bindPreparedResidentResources379,type ResidentResourceSection379,type PreparedResidentResources379} from './resident-resource-section-379';
 import {ResidentStructuresFrameOwner379,bindPreparedResidentStructures379,type ResidentStructuresSection379,type PreparedResidentStructures379} from './resident-structures-section-379';
 import {ResidentFullRetainedEncoder379,ResidentFullRetainedFrameOwner379,type ResidentFullRetainedDelta379,type PreparedResidentFullRetained379} from './resident-full-retained-379';
+import {stockpileRowsRevision} from '../sim/stockpile-zones';
+import {terrainJournalReadOwner} from '../sim/terrain-read-scope';
+import {verifyTerrainWriteCaches} from '../sim/terrain-mutation-journal';
 
 /** Fixed Worker wire adaptation only. Public snapshots and saves keep complete
  * literal auxiliary fields. A zero is a reference marker, never a World value. */
@@ -108,21 +111,30 @@ export function capturedResidentJobRows379(publication:object,source:World['jobs
 export class ResidentAuxiliaryEncoder {
  private epoch=0;private revision=0;private tick=-1;
  private previous:Partial<Record<ResidentAuxiliaryKey,Presence>>={};
+ private previousStockpileRevision?:object;
  private readonly filth=new ResidentFilthEncoder();
  private readonly motion=new ResidentMotionEncoder();
  private readonly actors=new ResidentActorsEncoder();
  private readonly resources=new ResidentResourceRowsEncoder379();
  private readonly retained:ResidentFullRetainedEncoder379|undefined;
- constructor(private readonly compactActors=false,private readonly compactResources=false,private readonly ownedStructures=false,sourceOwner?:object){if(sourceOwner)this.retained=new ResidentFullRetainedEncoder379(sourceOwner);}
- clear():void {this.epoch=this.revision=0;this.tick=-1;this.previous={};this.filth.clear();this.motion.clear();this.actors.clear();this.resources.clear();this.retained?.clear();}
+ constructor(private readonly compactActors=false,private readonly compactResources=false,private readonly ownedStructures=false,private readonly sourceOwner?:object){if(sourceOwner)this.retained=new ResidentFullRetainedEncoder379(sourceOwner);}
+ clear():void {this.epoch=this.revision=0;this.tick=-1;this.previous={};this.previousStockpileRevision=undefined;this.filth.clear();this.motion.clear();this.actors.clear();this.resources.clear();this.retained?.clear();}
  capture(packet:SnapshotMessage<true>,actualSource?:World):{publication:ResidentAuxiliaryPublication;auxiliary:ResidentAuxiliaryDelta} {
   const checkpoint=packet.kind==='checkpoint';
   if(!integer(packet.epoch,1)||!integer(packet.revision,1)||!integer(packet.world.tick)
    ||!checkpoint&&(packet.epoch!==this.epoch||packet.baseRevision!==this.revision||packet.revision!==this.revision+1||packet.world.tick<this.tick))throw Error('Missing auxiliary producer predecessor');
   const sections:Partial<Record<ResidentAuxiliaryKey,Presence>>={},next:Partial<Record<ResidentAuxiliaryKey,Presence>>={...this.previous};
   const world={...packet.world} as Record<string,unknown>;
+  // Only the closed producer supplies this exact source array. Public
+  // snapshots still read mutable caller values on every capture.
+  const stockpileRevision=this.sourceOwner&&terrainJournalReadOwner()===this.sourceOwner
+   &&actualSource&&own(packet.world,'stockpiles')&&packet.world.stockpiles===actualSource.stockpiles
+   ?stockpileRowsRevision(actualSource):undefined;
   for(const key of RESIDENT_AUXILIARY_KEYS){
-   if(checkpoint||!samePresence(this.previous[key],packet.world,key)){
+   const sameStockpiles=key==='stockpiles'&&stockpileRevision!==undefined&&stockpileRevision===this.previousStockpileRevision;
+   if(!checkpoint&&sameStockpiles&&verifyTerrainWriteCaches&&!samePresence(this.previous[key],packet.world,key))
+    throw Error('Owned stockpile rows differ from their publication revision');
+   if(checkpoint||!sameStockpiles&&!samePresence(this.previous[key],packet.world,key)){
     // All captures stage before any producer state is committed. No getter or
     // mutable World is retained if a later section fails its copy.
     const presence:Presence=Object.freeze(own(packet.world,key)?{present:true as const,value:copyData((packet.world as unknown as Record<string,unknown>)[key])}:{present:false as const});
@@ -142,7 +154,7 @@ export class ResidentAuxiliaryEncoder {
   if(actors)this.actors.commit(actors);
   if(retained)this.retained!.commit(retained);
   if(packet.speed===6&&retained?.next.jobs)capturedJobRows.set(captured.publication,{source:packet.world.jobs,rows:retained.next.jobs.rows});
-  this.epoch=packet.epoch;this.revision=packet.revision;this.tick=packet.world.tick;this.previous=next;
+  this.epoch=packet.epoch;this.revision=packet.revision;this.tick=packet.world.tick;this.previous=next;this.previousStockpileRevision=stockpileRevision;
   return {publication:captured.publication as unknown as ResidentAuxiliaryPublication,auxiliary:{epoch:packet.epoch,revision:packet.revision,tick:packet.world.tick,checkpoint,
    ...checkpoint?{}:{baseRevision:packet.baseRevision},sections,filth:captured.filth,motion:motion.motion,...actors?{actors:actors.actors}:{},...resources?.resources?{resources:resources.resources}:{},...this.ownedStructures?{structures:{epoch:packet.epoch,revision:packet.revision,checkpoint,...checkpoint?{}:{baseRevision:packet.baseRevision}}}:{},...retained?{retained379:retained.delta}:{}}};
  }

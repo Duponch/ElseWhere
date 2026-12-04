@@ -433,7 +433,7 @@ import { ITEM_DEFINITIONS } from './items.ts';
 import { constructionSkillRequired,constructionSupplied, validConstructionMaterial } from './construction-materials.ts';
 import { refreshStock } from './materials.ts';
 import { queryArea, validStorageSettings } from './designation.ts';
-import { patchStockpilePolicy,stockpileZoneId,stockpileZoneCells,stockpileCellsByZoneId,zoneCellComponents } from './stockpile-zones.ts';
+import { markStockpileRowsChanged,patchStockpilePolicy,stockpileZoneId,stockpileZoneCells,stockpileCellsByZoneId,zoneCellComponents } from './stockpile-zones.ts';
 import { constructionLineCells, isLineBuildKind, isStrokeBuildKind, type StrokeBuildKind } from './construction-line.ts';
 import {validStrokeCells} from './designation-stroke.ts';
 import { processNeeds,processNeedsDecision300, updateNeeds } from './needs.ts';
@@ -591,6 +591,7 @@ function applyArea(world: World, command: AreaCommand, drops:DropPlan): CommandR
   } else if (command.action === 'stockpile') {
     const target=selection.targetZoneId===undefined?undefined:stockpileCellsByZoneId(world,selection.targetZoneId)[0];
     const settings=target??command;
+    markStockpileRowsChanged(world);
     for(const cells of zoneCellComponents(world.width,selection.cells)){
       const zoneId=target?stockpileZoneId(target):world.nextId;
       for(const index of cells)world.stockpiles.push({id:world.nextId++,zoneId,x:index%world.width,z:Math.floor(index/world.width),filters:{...(settings.filters??{wood:true,food:true,...(world.schemaVersion>=382?{dye:true}:{}),...(isPenoxycyline337(world.schemaVersion)?{drug:true}:{}),...(world.schemaVersion>=265?{wort:true,beer:true}:{}),...((Number(world.schemaVersion)===295||(Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion))))?{book:true}:{})})},...(settings.items!==undefined?{items:{...settings.items}}:{}),...copyStorageConditions(settings),priority:settings.priority??2,capacity:settings.capacity??ITEM_DEFINITIONS.silver.stackLimit});
@@ -1226,6 +1227,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
     if(!validStorageSettings(command.settings,world.schemaVersion))return refusal('invalid-storage','Politique de stockage invalide.');
     const ids=new Set(cells.map(cell=>cell.id));
     interruptAnimalStorage282(world,ids);
+    markStockpileRowsChanged(world);
     for(const cell of cells)patchStockpilePolicy(cell,command.settings);
     for(const pawn of world.pawns)if(pawn.cooking?.storageId!==null&&pawn.cooking?.storageId!==undefined&&ids.has(pawn.cooking.storageId)){
       pawn.cooking.storageId=null;delete pawn.cooking.storageQuantity;pawn.path=[];pawn.planCooldown=0;
@@ -1290,11 +1292,13 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
     const affectedIds=new Set(existing?stockpileZoneCells(world,existing.id).map(cell=>cell.id):[]);
     if (!command.enabled) {
       if (!existing) return refusal('missing-target', 'Aucune cellule de stockage ici.');
+      markStockpileRowsChanged(world);
       removeIdentity(world.stockpiles,existing);
     } else {
       if (growingZoneAt(world, cellIndex(world, command.x, command.z)) || ['water', 'rock'].includes(world.tiles[cellIndex(world, command.x, command.z)]!.terrain)
         || world.resources.some(item => (world.schemaVersion<219||item.kind==='rock')&&sameCell(item, command))
         || [...world.structures, ...world.jobs].some(item => !['deconstruct','uninstall'].includes(item.kind)&&(world.schemaVersion>=219?occupancyOf('furniture' in item?item.furniture?.kind??item.kind:item.kind)?.zones===false:occupancyOf('furniture' in item?item.furniture?.kind??item.kind:item.kind)?.zones!==true)&&occupies(item,command))) return refusal('occupied', 'Stockage impossible sur cette cellule occupée ou infranchissable.');
+      markStockpileRowsChanged(world);
       if (existing) {
         for(const cell of stockpileZoneCells(world,existing.id))patchStockpilePolicy(cell,command);
       } else {const id=world.nextId++;world.stockpiles.push({ id,zoneId:id, x: command.x, z: command.z, filters: { ...(command.filters ?? { wood: true, food: true,...(world.schemaVersion>=382?{dye:true}:{}),...(isPenoxycyline337(world.schemaVersion)?{drug:true}:{}),...(world.schemaVersion>=265?{wort:true,beer:true}:{}),...((Number(world.schemaVersion)===295||(Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion))))?{book:true}:{}) }) },...(command.items!==undefined?{items:{...command.items}}:{}),...copyStorageConditions(command), priority: command.priority ?? 2, capacity: command.capacity ?? ITEM_DEFINITIONS.silver.stackLimit });}

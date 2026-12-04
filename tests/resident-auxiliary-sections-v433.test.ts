@@ -8,14 +8,18 @@ import {StoragePresentationSignature,HomePresentationSignature,RoofDesignationSi
 import {fixture} from './resident-presentation-fixtures-v427';
 import type {World} from '../src/sim/types';
 import {addFilth} from '../src/sim/filth';
+import {applyCommand} from '../src/sim/engine';
+import {withJournalTerrainReadScope} from '../src/sim/terrain-read-scope';
+import {setTerrainWriteCacheVerification} from '../src/sim/terrain-mutation-journal';
 
-function harness(){
- const world=fixture(),encoder=new SnapshotEncoder({structureDelta:true,minimumStructures:0}),natural=new WorkerNaturalAppearance(),auxiliary=new ResidentAuxiliaryEncoder(),reader=new ResidentVegetationAssembler(),strict=new SnapshotDecoder();
+function harness(sourceOwner?:object){
+ const world=fixture(),encoder=new SnapshotEncoder({structureDelta:true,minimumStructures:0}),natural=new WorkerNaturalAppearance(),auxiliary=new ResidentAuxiliaryEncoder(false,false,false,sourceOwner),reader=new ResidentVegetationAssembler(),strict=new SnapshotDecoder();
  world.stockpiles=[{id:world.nextId++,x:5,z:5,capacity:75,priority:1,filters:{wood:true,food:true},items:{wood:true}}];
  world.home=[0,1,2];world.roofing={constructed:[],build:[1,2],remove:[],cursor:0};world.tiles[5+5*world.width]={terrain:'soil'};world.tiles[2+3*world.width]={terrain:'soil'};
  expect(addFilth(world,{x:2,z:3},'blood')).toBe(true);
  const capture=(checkpoint=false)=>{
-  const packet=encoder.encode(world,0,1,checkpoint),before=structuredClone(packet),appearance=natural.capture(world,packet),prepared=auxiliary.capture(packet);
+  const packet=encoder.encode(world,0,1,checkpoint),before=structuredClone(packet),appearance=natural.capture(world,packet);
+  const prepared=sourceOwner?withJournalTerrainReadScope(sourceOwner,()=>auxiliary.capture(packet,world)):auxiliary.capture(packet);
   expect(packet).toStrictEqual(before);expect(Object.isFrozen(world.stockpiles)).toBe(false);
   return{oracle:before,envelope:structuredClone(residentPublication(prepared.publication,appearance,prepared.auxiliary))};
  };
@@ -46,6 +50,26 @@ test('unchanged same-tick auxiliary fields borrow exact old identities after com
  for(const key of RESIDENT_AUXILIARY_KEYS){expect(b.envelope.publication.world[key]).toBe(0);expect(b.oracle.world[key]).not.toBe(0);expect(b.world[key]).toBe(a.world[key]);expect(readResidentAuxiliaryFrame(b.world)!.token(key)).toBe(first.token(key));}
  expect(b.world.tick).toBe(a.world.tick);expect(a.world).toStrictEqual(before);expect(readResidentAuxiliaryFrame(structuredClone(b.world))).toBeUndefined();
  expect(()=>readResidentWorkerMessage(b.oracle)).toThrow('Public publication');
+});
+
+test('owned stockpile captures follow admitted policy and membership writes',()=>{
+ const h=harness({}),first=h.send(),id=first.world.stockpiles[0]!.id;
+ const unchanged=h.send();expect(unchanged.world.stockpiles).toBe(first.world.stockpiles);
+ expect(applyCommand(h.world,{type:'stockpile-policy',stockpileId:id,settings:{priority:3}}).ok).toBe(true);
+ const policy=h.send();expect(policy.world.stockpiles[0]!.priority).toBe(3);
+ expect(first.world.stockpiles[0]!.priority).toBe(1);
+ expect(applyCommand(h.world,{type:'stockpile',x:5,z:5,enabled:false}).ok).toBe(true);
+ expect(h.send().world.stockpiles).toStrictEqual([]);
+ expect(applyCommand(h.world,{type:'stockpile',x:5,z:5,enabled:true}).ok).toBe(true);
+ expect(h.send().world.stockpiles).toHaveLength(1);
+ const cell={x:6,z:5};h.world.tiles[cell.z*h.world.width+cell.x]={terrain:'soil'};
+ expect(applyCommand(h.world,{type:'area',action:'stockpile',from:cell,to:cell}).ok).toBe(true);
+ expect(h.send().world.stockpiles).toHaveLength(2);
+ setTerrainWriteCacheVerification(true);
+ try{
+  h.world.stockpiles[0]!.priority=3;
+  expect(()=>h.capture()).toThrow('Owned stockpile rows differ from their publication revision');
+ }finally{setTerrainWriteCacheVerification(false);}
 });
 
 test('in-place nested edits at the same tick replace exact sections while filth uses exact independent rows',()=>{
