@@ -190,7 +190,10 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Trois optimisations exactes : la position de chaque ressource modifiée n'est cherchée qu'une fois, les journaux déjà copiés à la réception ne sont pas recopiés, et la partie inchangée des indices de végétation n'est pas réécrite. Rejeu strict identique.
   - Un test de la perte du feuillage exigeait une réécriture du tampon d'indices. Désormais, quand les feuilles perdues sont en fin de tampon, c'est la plage de dessin qui raccourcit. J'ai vérifié que les triangles affichés et la scène compilée restent exacts, puis adapté ce seul contrôle. Intégré après vérification sur main : typage et 54 fichiers de tests (304 tests) passent.
   - Le recalage progressif de l'horloge n'est pas intégré : voir la décision ci-dessous.
-- **perf32** raccourcit les applications graphiques des envois, qui causent les réceptions groupées et donc l'à-coup du minage : d'abord sur Yes à ×6 (67 ms par section), puis aux Forges.
+- **perf32** raccourcit les applications graphiques des envois, qui causent les réceptions groupées et donc l'à-coup du minage. Il n'est pas encore intégré.
+  - À ×6, l'application graphique baisse de 1,6 à 2,6 ms par envoi sur Yes et de 2,0 à 2,9 ms aux Forges. Aux Forges, les piles relues passent de 416–421 à 51–52 lignes par section. Rejeu strict identique.
+  - À ×1 sur Yes, les deux paires de contrôle montrent l'inverse : l'application monte de 1,8 ms par envoi, les images de plus de 50 ms passent de 10 à 17 et de 16 à 19, avec deux pics de plus de 500 ms. Les paires suivantes, mesurées sous profileur, se contredisent.
+  - Codex reprend donc deux paires sans profileur à ×1 sur Yes. Si le recul se confirme, il cherche le commit fautif et le corrige avant l'intégration.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
