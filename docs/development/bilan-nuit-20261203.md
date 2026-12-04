@@ -4,8 +4,8 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 
 ## En bref
 
-- **Jeu :** les imports 39 à 44 sont terminés et intégrés à main, qui passe au schéma 476. L'import 45 est en cours.
-- **Performances :** perf17 à perf31 sont intégrés, perf23 en partie seulement. perf32 est en cours.
+- **Jeu :** les imports 39 à 44 sont terminés et intégrés à main, qui passe au schéma 476. L'import 45 est terminé et en cours de vérification avant intégration.
+- **Performances :** perf17 à perf32 sont intégrés, perf23 en partie seulement. perf33 est en cours.
 - **À décider à ton retour, l'à-coup du minage :** voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
@@ -190,10 +190,12 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Trois optimisations exactes : la position de chaque ressource modifiée n'est cherchée qu'une fois, les journaux déjà copiés à la réception ne sont pas recopiés, et la partie inchangée des indices de végétation n'est pas réécrite. Rejeu strict identique.
   - Un test de la perte du feuillage exigeait une réécriture du tampon d'indices. Désormais, quand les feuilles perdues sont en fin de tampon, c'est la plage de dessin qui raccourcit. J'ai vérifié que les triangles affichés et la scène compilée restent exacts, puis adapté ce seul contrôle. Intégré après vérification sur main : typage et 54 fichiers de tests (304 tests) passent.
   - Le recalage progressif de l'horloge n'est pas intégré : voir la décision ci-dessous.
-- **perf32** raccourcit les applications graphiques des envois, qui causent les réceptions groupées et donc l'à-coup du minage. Il n'est pas encore intégré.
-  - À ×6, l'application graphique baisse de 1,6 à 2,6 ms par envoi sur Yes et de 2,0 à 2,9 ms aux Forges. Aux Forges, les piles relues passent de 416–421 à 51–52 lignes par section. Rejeu strict identique.
-  - À ×1 sur Yes, les deux paires de contrôle montrent l'inverse : l'application monte de 1,8 ms par envoi, les images de plus de 50 ms passent de 10 à 17 et de 16 à 19, avec deux pics de plus de 500 ms. Les paires suivantes, mesurées sous profileur, se contredisent.
-  - Codex reprend donc deux paires sans profileur à ×1 sur Yes. Si le recul se confirme, il cherche le commit fautif et le corrige avant l'intégration.
+- **perf32** a raccourci les applications graphiques des envois, qui causent les réceptions groupées et donc l'à-coup du minage.
+  - À ×6, l'application graphique baisse de 1,6 à 2,6 ms par envoi sur Yes et de 2,0 à 2,9 ms aux Forges. Aux Forges, les piles relues passent de 416–421 à 51–52 lignes par section. Le débit reste sous la cible de 36 macro-ticks par seconde.
+  - Trois optimisations exactes : seules les plages de végétation touchées sont réécrites, les horloges de pourrissement ne font plus relire les piles, et les preuves déjà acquises des sections détachées sont réutilisées. Rejeu strict identique.
+  - La première qualification à ×1 sur Yes montrait un recul, avec deux pics de plus de 500 ms. Je l'ai fait vérifier avant d'intégrer : deux nouvelles paires sans profileur donnent au contraire une application plus courte de 0,9 et 0,5 ms par envoi, et aucune image au-delà de 250 ms. Les deux pics de la première mesure restent inexpliqués.
+  - Intégré après vérification sur main : typage, et 784 tests réussis dans 118 fichiers. Les 5 échecs étaient déjà recensés : une ancienne sauvegarde refusée et quatre migrations des Forges qui dépassent leur délai.
+- **perf33** cherche d'abord ce qui empêche d'atteindre 36 macro-ticks par seconde à ×6 (environ 32 sur Yes, 28,5 aux Forges). Le fil d'affichage n'y consacre que 10 à 20 % de son temps, donc le frein est probablement dans le calcul ou l'envoi du Worker. Chaque lot de performance mesure désormais aussi deux paires sans profileur à ×1 sur Yes.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
