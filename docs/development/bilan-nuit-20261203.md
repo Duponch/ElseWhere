@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 53 sont terminés et intégrés à main, qui passe au schéma 498. L'import 54 est en cours.
-- **Performances :** perf17 à perf43 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40 et perf42 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf44 est en cours.
+- **Performances :** perf17 à perf44 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40 et perf42 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf45 est en cours.
 - **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
@@ -357,7 +357,13 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **perf43** a accéléré la recherche de la meilleure case de contact d'une tâche : le calcul s'arrête à la première couche de coût qui en contient une, avec les mêmes départages. Aux Forges, ces calculs visitent 6 381 cases au lieu de 23 142, et leur coût passe de 42 à 19 ms et de 49 à 16 ms dans les deux ordres. Le gain sur la simulation entière reste dans le bruit des contrôles à code identique.
   - Intégré après vérification sur main : typage et 191 tests dans 39 fichiers, tous réussis. Rejeu strict identique sur Yes et Les Forges.
   - La mesure dans Chrome reste en attente de mémoire libre.
-- **perf44** continue sur la simulation à ×6, en commençant par les promenades des animaux, la première dépense de la faune.
+- **perf44** a allégé deux calculs, sans changer les résultats.
+  - **Promenades des animaux :** quand un animal envisage une case éloignée, la question « puis-je l'atteindre ? » est réglée par le graphe de connectivité déjà en place, et le calcul pondéré ne sert plus qu'au chemin retenu. Sur Yes, les cases visitées passent de 91 228 à 32 449, et la promenade de 5,98 à 3,91 ms par macro-tick (de 6,63 à 4,71 ms dans l'ordre inverse).
+  - **Ordre des familles de travail :** il est réutilisé tant que les priorités du colon, relues à chaque fois, n'ont pas changé. Aux Forges, ce calcul passe de 23,6 à 16,9 ms sur 106 appels (de 11,2 à 7,2 ms dans l'ordre inverse).
+  - Le gain sur la simulation entière reste dans le bruit des contrôles à code identique. Rejeu strict identique sur Yes et Les Forges.
+  - Intégré après vérification sur main : typage et 75 fichiers de tests. Un seul échec, `animal-combat` (délai dépassé), échoue de la même façon sur main et figure déjà parmi les échecs connus.
+  - La mesure dans Chrome reste en attente : il restait au mieux 2,93 Gio libres, sous le seuil de 3 Gio.
+- **perf45** continue sur la simulation à ×6 : calcul des chemins aux Forges et reste de la planification.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
@@ -377,11 +383,12 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
 
 ## Ce qui reste ouvert
 
-- **Import 54 en cours :**
-  - d'abord `vegetarian-fine-persistence-v155`, en échec sur main sans être recensé ;
-  - remesurer le coût de simulation des Forges après l'import 52 ;
-  - les liens d'origine, l'équipement des proches et les possessions des colons de départ ;
-  - les tenues des autres renforts et les armes restantes.
+- **Import 54 terminé, en vérification sur main** (schémas 499 à 505) :
+  - `vegetarian-fine-persistence-v155` : le test attendait encore l'ancienne échéance ; le repas contaminé disparaît bien au tick rare de Core ;
+  - Les Forges : la nouvelle mesure ne confirme aucun surcoût de l'import 52, l'écart de 5,8 ms reste dans la dispersion des contrôles à code identique ;
+  - liens de parenté et de couple qui se cumulent, équipement des proches, possessions des colons de départ déposées avec les réserves ;
+  - couteaux en acier, uranium, argent et or, casques pare-balles d'argent, d'or et d'uranium, avec leurs pictogrammes ;
+  - tenues du garde, du conseiller, du mercenaire et des huit renforts tribaux.
 - **Export GLB des humains, animaux et plantes au vent :** il demande de capturer la forme que leur donne la carte graphique ; c'est la suite du kit d'assets.
 - **Toujours en échec sur main :** plusieurs migrations des grandes parties publiques (Les Forges surtout) dépassent leur délai quand la machine est chargée. Elles figurent déjà dans la liste des échecs connus.
 - **Fins de ligne dans ton dossier principal :** 685 fichiers suivis par git y sont en fins de ligne Windows (CRLF), alors que git les enregistre en fins de ligne Unix. Cela concerne 130 fichiers de `src`, 127 de `tests`, 238 de `docs`, 142 d'`artifacts` et 44 de `scripts`. Leur contenu est le même, mais les tests qui comparent l'empreinte d'un fichier échouent à tort dans ce dossier.
