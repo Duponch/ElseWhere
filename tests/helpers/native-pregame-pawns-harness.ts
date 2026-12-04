@@ -16,11 +16,12 @@ import type {FrontMenuOptions} from '../../src/ui/front-menu';
 import type {NativeControl,NativePage,NativeRow} from '../../src/ui3d/native-contract';
 import type {WorldCreationCallbacks256} from '../../src/ui/world-creation-contract';
 
-export const PAWNS_UI_SEED=6157301;
+const PLANET_INPUT_SEED=6157301;
+export const PAWNS_UI_SEED=stableWorldSeedHash(String(PLANET_INPUT_SEED))>>>0;
 /** Pure reduced geography only. No World/Engine, local map, campaign, step,
  * save, Worker or normal whole-planet generator is constructed or invoked. */
 function preparedGeography(){
- const seedText=String(PAWNS_UI_SEED),generationSeed=stableWorldSeedHash(seedText)>>>0,settings={...defaultWorldGenerationSettings(),coverage:1 as const,factions:['OutlanderCivil','TribeCivil',...INTRINSIC_WORLD_FACTIONS] as ReturnType<typeof defaultWorldGenerationSettings>['factions']};
+ const seedText=String(PLANET_INPUT_SEED),generationSeed=PAWNS_UI_SEED,settings={...defaultWorldGenerationSettings(),coverage:1 as const,factions:['OutlanderCivil','TribeCivil',...INTRINSIC_WORLD_FACTIONS] as ReturnType<typeof defaultWorldGenerationSettings>['factions']};
  const cells=cropSurfaceCells(generateCoveredSurfaceMesh(1,2),1,surfaceVisibilityAxis(1));if(cells.length!==92)throw Error('Declared UI mesh requires92 cells.');
  const tiles:WorldSurfaceTile[]=cells.map((cell,id)=>({id,center:cell.center,corners:cell.corners,neighbours:cell.neighbours,biome:'temperate-forest',hilliness:'flat',elevation:20,meanTemperature:12,rainfall:900,swampiness:.25,rivers:[],riverDistance:0}));
  const roads:WorldRoadLink[][]=tiles.map(()=>[]),surface:WorldPhysicalSurface={revision:3,radius:100,seedText,generationSeed,settings:worldClimateSettings(settings),tiles};
@@ -44,10 +45,10 @@ export function createPawnsUiHarness(factory:typeof createNativeFrontMenu=create
  const row=(id:string):NativeRow=>{const value=page?.rows.find(item=>item.id===id);if(!value)throw Error('Missing native row '+id);return value;};
  const click=async(id:string)=>{const value=control(id);if(value.disabled)throw Error('Disabled native control '+id);await value.onActivate();};
  function openSeededCreation(){
-  // Only the two explicit front-menu entropy draws are controlled, and the
+  // Only the front-menu planet entropy draw is controlled, and the
   // browser service is restored synchronously before any later interaction.
   const target=globalThis.crypto,descriptor=Object.getOwnPropertyDescriptor(target,'getRandomValues');
-  Object.defineProperty(target,'getRandomValues',{configurable:true,value:(values:Uint32Array)=>{if(!(values instanceof Uint32Array)||values.length!==1)throw Error('Only one front-menu seed draw is admitted.');values[0]=PAWNS_UI_SEED;return values;}});
+  Object.defineProperty(target,'getRandomValues',{configurable:true,value:(values:Uint32Array)=>{if(!(values instanceof Uint32Array)||values.length!==1)throw Error('Only one front-menu seed draw is admitted.');values[0]=PLANET_INPUT_SEED;return values;}});
   try{menu.showCreation();}finally{if(descriptor)Object.defineProperty(target,'getRandomValues',descriptor);else delete(target as unknown as Record<string,unknown>).getRandomValues;}
  }
  async function enterPawns(){
