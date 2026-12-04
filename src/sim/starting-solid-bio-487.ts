@@ -29,7 +29,7 @@ export function drawStartingSolidBio487(random:StartingBirthRandom447,scenario:C
    if(bio.gender!=='either'&&bio.gender!==sex)continue;
    const child=CORE_SOLID_BACKSTORY_FACTS_487[bio.childhood],adult=CORE_SOLID_BACKSTORY_FACTS_487[bio.adulthood];
    if(!child.categories.includes(category)&&!adult.categories.includes(category))continue;
-   if(context.usedNicknames.includes(bio.name.nick)||context.usedFullNames487?.some(([first,last])=>first===bio.name.first&&last===bio.name.last)||context.usedSingleNames490?.includes(bio.name.nick))continue;
+   if(startingSolidNameUsed490(bio.name,context))continue;
    const weight=startingBioWorkWeight447([...child.disables,...adult.disables]);
    const next=Math.fround(total+weight);
    if(!chosen||random.float(0,next)>=total)chosen=bio;

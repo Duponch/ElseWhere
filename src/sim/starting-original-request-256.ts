@@ -1,5 +1,6 @@
 import {validStartingCandidateDescriptor,STARTING_CANDIDATE_COUNT,STARTING_PARTY_COUNT,type StartingParty,type StartingCandidateDescriptor} from './starting-candidates.ts';
 import {equalStartingNameBank,equalStartingNameContext} from './starting-name-bank.ts';
+import {equalStartingWorldNames491} from './starting-world-names-491.ts';
 import {classicStartCount436,isClassicScenario436,type ClassicScenario436,type ClassicScenarioSelection436} from './classic-start-436.ts';
 /** Current message payload subtype, not a save field or another RPC. Legacy
  * validStartingParty remains exact and rejects this four-key new-path value. */
@@ -13,7 +14,7 @@ export function validStartingOriginalRequest256(value:unknown):value is Starting
  if(Reflect.ownKeys(value).length!==(tagged?5:4)||tagged&&!isClassicScenario436(value.scenario436)||!descriptors(value.selected,isClassicScenario436(value.scenario436)?classicStartCount436(value.scenario436):STARTING_PARTY_COUNT))return false;
  const roster=value.roster,captured=roster.filter(d=>d.birthCounter447!==undefined);
  const named=roster.filter(d=>d.nameContext!==undefined);
- if(named.length&&(named.length!==roster.length||!named.every(d=>equalStartingNameBank(d.nameContext!.bank,named[0]!.nameContext!.bank))))return false;
+ if(named.length&&(named.length!==roster.length||!named.every(d=>equalStartingNameBank(d.nameContext!.bank,named[0]!.nameContext!.bank)&&equalStartingWorldNames491(d.nameContext!.worldNames491,named[0]!.nameContext!.worldNames491))))return false;
  if(captured.length&&(captured.length!==roster.length||new Set(captured.map(d=>d.birthCounter447)).size!==roster.length))return false;
  return value.selected.every((d,i)=>same(d,roster[i]!));
 }

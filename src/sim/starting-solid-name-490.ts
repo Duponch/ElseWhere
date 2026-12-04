@@ -3,6 +3,7 @@ import {monoThingIdHash481} from './raid-water-plan-481.ts';
 import {dotNetTrim} from './verse-text.ts';
 import {drawStartingShuffledName,type StartingNameBank,type StartingNameContext,type StartingNameTriple} from './starting-name-bank.ts';
 import type {StartingBirthRandom447} from './starting-bio-traits-447.ts';
+import {startingWorldNameUsed491} from './starting-world-names-491.ts';
 
 export const STARTING_SOLID_NAMES_VERSION=490;
 export const STARTING_NAME_GENDERS_490=['male','female','either'] as const;
@@ -29,7 +30,8 @@ export function equalStartingNameState490(a:StartingNameState490|undefined,b:Sta
  * both reject a solid proposal, but shuffled nickname retries use triples. */
 export function startingSolidNameUsed490(name:StartingNameTriple,context:StartingNameContext):boolean {
  return context.usedNicknames.includes(name.nick)||context.usedSingleNames490?.includes(name.nick)===true
-  ||context.usedFullNames487?.some(([first,last])=>first===name.first&&last===name.last)===true;
+  ||context.usedFullNames487?.some(([first,last])=>first===name.first&&last===name.last)===true
+  ||startingWorldNameUsed491(name,context.worldNames491);
 }
 export const canonicalStartingName490=(name:StartingNameTriple):string=>`${name.first} '${name.nick}' ${name.last}`;
 export function resolveStartingName490(firstValue:string|undefined,nickValue:string|undefined,lastValue:string|undefined):StartingNameTriple|undefined {

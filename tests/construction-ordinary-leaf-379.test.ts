@@ -1,5 +1,5 @@
 import {expect,test} from 'vitest';
-import {createConstructionValidators379,validConstructionTransport379,validateConstructionForbid379} from '../src/sim/construction-forbid-save-379.ts';
+import {createConstructionValidators379,decodedSaveConstruction379,validConstructionTransport379,validateConstructionForbid379} from '../src/sim/construction-forbid-save-379.ts';
 import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
 
 function native<T>(source:T){
@@ -12,6 +12,26 @@ function native<T>(source:T){
  };
  enroll(value);return {value,known,validators:createConstructionValidators379(v=>known.has(v))};
 }
+
+test('decoded records keep inherited lanes, role, descriptor and array refusals',()=>{
+ const allowed={jobs:[{kind:'wall',construction:'blueprint',forbidden379:true}],resources:[{id:2,kind:'tree'}]};
+ const version=SCHEMA_VERSION;
+ const check=(raw:object,expected:boolean)=>{
+  expect(decodedSaveConstruction379.transport(raw,version)).toBe(expected);
+  expect(validConstructionTransport379(raw,version)).toBe(expected);
+ };
+ check(JSON.parse(JSON.stringify(allowed)),true);
+ check({resources:allowed.jobs},false);
+ const record=JSON.parse('{"pawns":[{}]}');
+ Object.defineProperty(record.pawns[0],'jobs',{value:[],enumerable:false,configurable:true});
+ check(record,false);delete record.pawns[0].jobs;
+ Object.setPrototypeOf(record.pawns[0],{jobs:[]});check(record,false);
+ Object.setPrototypeOf(record.pawns[0],Object.prototype);
+ Object.defineProperty(Object.prototype,'plan',{value:{},configurable:true});
+ try{check(record,false);}finally{Reflect.deleteProperty(Object.prototype,'plan');}
+ check({pawns:new Array(1)},false);
+ check(record,true);
+});
 
 test('native ordinary leaves match strict admission before and after same-object edits',()=>{
  const h=native({resources:[{id:1,kind:'tree',growth:.5},{id:2,kind:'rock'}],structures:[{id:3,kind:'wall'}],piles:[{id:4,quantity:3}]}),

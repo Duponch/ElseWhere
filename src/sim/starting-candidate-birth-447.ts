@@ -31,8 +31,9 @@ import {BACKGROUND_ADULT_MIN_TICKS} from './colonist-backgrounds.ts';
  * body, melanin/hair colours, skills, initial addictions, scenario modifiers. The head's nested stream does not advance
  * this birth stream. An installed catalogue enables the solid biography draw
  * before the shuffled branch. From 490 an installed name-only pool and explicit
- * preference input own immutable permutation snapshots. World-wide used names,
- * other portrait fields, age ailments, relations, complete initial health and Core gear remain adapted. In particular these omissions preclude a global Core RNG parity. */
+ * preference input own immutable permutation snapshots. The world draft
+ * supplies the names of its existing owners. Other portrait fields, age
+ * ailments, relations, complete initial health and Core gear remain adapted. */
 export function drawStartingCandidate447(random:WorldGenerationRandom,identity:number,scenario:ClassicScenarioSelection436,names:readonly string[],version:number=SCHEMA_VERSION,nameContext?:StartingNameContext,onName?:(name:StartingNameTriple)=>void,onNameState490?:(state:StartingNameState490)=>void):Pawn {
  const boundary=random.state;
  // The Need constructor and AddNeed each initialize the same need before
@@ -47,12 +48,12 @@ export function drawStartingCandidate447(random:WorldGenerationRandom,identity:n
  // state is independent of every draw before or after this exact call site.
  const headType=selectStartingHead447(identity,birth.sex);
  // Before 490, extra transient inputs cannot change an older birth's draws.
- const legacyNameContext=version<STARTING_SOLID_NAMES_VERSION&&nameContext?.nameState490?{...nameContext,nameState490:undefined,usedSingleNames490:undefined}:nameContext;
- const solid=version>=487&&legacyNameContext?drawStartingSolidBio487(random,scenario,birth.sex,legacyNameContext):undefined;
+ const generationNames=version<STARTING_SOLID_NAMES_VERSION&&nameContext?{...nameContext,nameState490:undefined,usedSingleNames490:undefined,worldNames491:undefined}:nameContext;
+ const solid=version>=487&&generationNames?drawStartingSolidBio487(random,scenario,birth.sex,generationNames):undefined;
  const background=solid?{childhood:solid.childhood,...birth.age.biologicalTicks>=BACKGROUND_ADULT_MIN_TICKS?{adulthood:solid.adulthood}:{}}:
   drawStartingShuffledBackground447(random,birth.age.biologicalTicks,FACTION_BACKSTORY_FILTERS_370[scenario==='lost-tribe'?'PlayerTribe':'PlayerColony']!);
  const nameDraw=!solid&&version>=STARTING_SOLID_NAMES_VERSION&&nameContext?.bank.solidNames490&&nameContext.nameState490?drawStartingHumanName490(random,birth.sex,nameContext):undefined;
- const triple=solid?.name??nameDraw?.name??(nameContext?drawStartingShuffledName(random,birth.sex,nameContext):undefined);
+ const triple=solid?.name??nameDraw?.name??(generationNames?drawStartingShuffledName(random,birth.sex,generationNames):undefined);
  if(triple)onName?.(triple);
  const nameState=nameDraw?.state??nameContext?.nameState490;
  if(version>=STARTING_SOLID_NAMES_VERSION&&nameState)onNameState490?.(nameState);

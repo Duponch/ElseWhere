@@ -3,6 +3,7 @@ import {worldGenerationKey,type WorldGenerationSettings} from '../sim/world-gene
 import {isCampaignGeography256} from '../sim/world-geography-owner-256';
 import {canPlaceWorldSettlement} from '../sim/world-settlement-placement';
 import {validStartingOriginalRequest256,type StartingOriginalRequest256} from '../sim/starting-original-request-256';
+import {freezeStartingWorldNames491,validStartingWorldNames491} from '../sim/starting-world-names-491.ts';
 import type {WorldCreationCallbacks256,WorldCreationRequest256,WorldCreationPreview256,WorldCreationTicket256,WorldCreationProgress256} from './world-creation-contract';
 const copySettings=(s:WorldGenerationSettings)=>({...s,factions:[...s.factions]});
 export const copyWorldCreationRequest256=(r:WorldCreationRequest256):WorldCreationRequest256=>({seed:r.seed,settings:copySettings(r.settings),player:{...r.player}});
@@ -24,7 +25,8 @@ export function createWorldCreationFlow256(callbacks:WorldCreationCallbacks256){
     if(!Number.isSafeInteger(next.generation)||next.generation<1||next.key!==key||!isCampaignGeography256(next.geography)||next.geography.surface.seedText!==request.seed||worldGenerationKey(next.request.seed,next.request.settings)!==key||!samePlayer(next.request.player,request.player)||worldGenerationKey(next.geography.surface.seedText,{...next.geography.surface.settings,factions:[...next.geography.definition.factions]})!==key)throw Error('Le monde reçu ne correspond pas aux paramètres confirmés.');
     const factions=new Set<number>(),settlements=new Set<number>();for(const f of next.factions){if(!Number.isSafeInteger(f.id)||f.id<1||factions.has(f.id)||typeof f.name!=='string'||typeof f.def!=='string'||typeof f.hidden!=='boolean')throw Error('Résumé des factions invalide.');factions.add(f.id);}
     for(const s of next.settlements){if(!Number.isSafeInteger(s.id)||s.id<1||settlements.has(s.id)||!factions.has(s.factionId)||!Number.isSafeInteger(s.tile)||!next.geography.surface.tiles[s.tile]||typeof s.name!=='string')throw Error('Résumé des implantations invalide.');settlements.add(s.id);}
-    preview={...next,request:copyWorldCreationRequest256(request),factions:next.factions.map(f=>({...f})),settlements:next.settlements.map(s=>({...s}))};return preview;
+    if(Object.hasOwn(next,'nameOwners491')&&!validStartingWorldNames491(next.nameOwners491))throw Error('Registre des noms du monde invalide.');
+    preview={...next,request:copyWorldCreationRequest256(request),factions:next.factions.map(f=>({...f})),settlements:next.settlements.map(s=>({...s})),...next.nameOwners491?{nameOwners491:freezeStartingWorldNames491(next.nameOwners491)}:{}};return preview;
    }finally{if(mine===serial&&!preview)controller=undefined;}
   },
   async confirmSite(tile:number,choices:GeographicCreationOptions262={size:250,season:'auto'}):Promise<WorldCreationTicket256>{

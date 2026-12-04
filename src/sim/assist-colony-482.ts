@@ -1,4 +1,8 @@
 import {drawAssistGearState490} from './assist-gear-490.ts';
+import {drawClosedTribalWeapon491,hasClosedTribalWeaponSet491} from './assist-tribal-weapons-491.ts';
+import {newWeaponState} from './equipment-rules.ts';
+import {backgroundSkillRefusal,violentWorkRefusal} from './colonist-backgrounds.ts';
+import {pawnBody} from './health-rules.ts';
 import {makeAssistRation490} from './assist-rations-490.ts';
 import {openPreparedAssist490} from './assist-prepared-490.ts';
 import {raidRandom} from './raid-state.ts';
@@ -41,8 +45,9 @@ function assistMessage(w:World,message:string):void {
 
 function body(w:World,g:AssistColonyGroup482,cell:Cell,index:number,id:number,nextId:number,rationDraw?:()=>number){
   const kind=g.roster!.roster[index]!,tribe=raidFamilyOfFaction331(w,g.factionId)==='tribe';
+  const closedWeapon=w.schemaVersion>=490&&rationDraw&&isRaidKind331(kind)&&hasClosedTribalWeaponSet491(kind);
   const made=makeRaider(w,{groupId:g.id,index,pawnId:id,nextId,cell,factionId:g.factionId,tribe,kind,
-    weapon:raidRoleWeapon(kind,{world:w,pawnId:id}),exiting:false});
+    weapon:closedWeapon?undefined:raidRoleWeapon(kind,{world:w,pawnId:id}),exiting:false});
   if(!made)return null;
   delete made.pawn.raid;
   made.pawn.faction='outlanders';
@@ -62,7 +67,17 @@ function body(w:World,g:AssistColonyGroup482,cell:Cell,index:number,id:number,ne
       else {for(let i=weaponIndex;i<made.piles.length;i++)made.piles[i]!.id++;made.piles.splice(weaponIndex,0,ration);}
       made.nextId++;
     }
-    for(const item of made.piles)if(item.weapon)Object.assign(item.weapon,drawAssistGearState490(kind,item.weapon.hitPoints,rationDraw));
+    if(closedWeapon){
+      const capable=pawnBody(made.pawn).capacities.manipulation>0&&violentWorkRefusal(made.pawn)===undefined;
+      const selected=capable?drawClosedTribalWeapon491(kind,rationDraw,backgroundSkillRefusal(made.pawn,'shooting')===undefined):undefined;
+      if(selected)made.piles.push({id:made.nextId++,kind:'weapon',item:selected,quantity:1,owner:{type:'equipment',pawnId:id},weapon:newWeaponState(selected)});
+    }
+    for(const item of made.piles)if(item.weapon){
+      Object.assign(item.weapon,drawAssistGearState490(kind,item.weapon.hitPoints,rationDraw));
+      // PawnWeaponGenerator tests Value even with zero chance. The closed
+      // tribal kinds inherit zero and their weapons have no biocode effect.
+      if(closedWeapon)rationDraw();
+    }
   }
   return made;
 }
@@ -93,8 +108,8 @@ export function createAssistGroup482(w:World,factionId:number,points:number,draw
     ...w.schemaVersion>=489?{panic489:{lordId:w.nextId,everGained:count,violentLosses:0,enabled:true,mental:[]}}:{}};
   let next=w.nextId+1;
   const people:Pawn[]=[],goods:World['piles']=[];
-  // Prospective generation precedes arrival layout/departure. PawnKind gear
-  // itself is still the declared local makeRaider adaptation.
+  // Prospective generation precedes arrival layout/departure. Closed tribal
+  // weapon pools use their Core requests. Apparel still comes from makeRaider.
   const prepared=w.schemaVersion>=490?[] as NonNullable<AssistColonyGroup482['prepared490']>:undefined;
   if(prepared)for(let i=0;i<count;i++){
     const made=body(w,group,anchor,i,next,next+1,()=>raidRandom(random));if(!made)return false;

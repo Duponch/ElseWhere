@@ -98,4 +98,23 @@ test('allied fighters fight with a separate Lord and preserve an original and hi
   for(let i=0;i<60&&!w.pawns.includes(original);i++){stepWorld(w);stepWorld(reloaded);}
   expect(w.pawns).toContain(original);expect(w.piles).toContain(food);
   expect(serializeWorld(reloaded)).toBe(serializeWorld(w));
+
+  const tribe=registry.factions.find(f=>f.def==='TribeCivil')!;
+  const tribalRelation=registry.relations.find(r=>r.aId===Math.min(tribe.id,registry.playerFactionId)&&r.bId===Math.max(tribe.id,registry.playerFactionId))!;
+  tribalRelation.kind='ally';tribalRelation.goodwill=75;
+  expect(createAssistGroup482(w,tribe.id,350,()=>.25,'radio')).toBe(true);
+  const tribal=w.assistColony482!.groups.find(g=>g.factionId===tribe.id)!;
+  const pools=new Map<string,RegExp>([
+    ['tribal-warrior',/^(steel|wood)-ikwa$/],['tribal-archer',/^short-bow$/],['tribal-hunter',/^recurve-bow$/],
+    ['tribal-heavy-archer',/^(pila|greatbow)$/],['tribal-berserker',/^(steel|wood)-spear$/],
+    ['tribal-chief-ranged',/^greatbow$/],['tribal-chief-melee',/^(steel|wood|plasteel|uranium|silver)-(spear|longsword)$/],
+  ]);
+  expect(tribal.prepared490?.length).toBe(tribal.roster!.roster.length);
+  let equipped=0;
+  for(const [index,row] of tribal.prepared490!.entries()){
+    const kind=tribal.roster!.roster[index]!,pool=pools.get(kind),weapon=row.items.find(item=>item.kind==='weapon');
+    if(pool&&weapon){expect(weapon.item).toMatch(pool);expect(weapon.owner).toEqual({type:'equipment',pawnId:row.pawn.id});equipped++;}
+  }
+  expect(equipped).toBeGreaterThan(0);
+  expect(serializeWorld(deserializeWorld(serializeWorld(w)))).toBe(serializeWorld(w));
 },150_000);

@@ -1,4 +1,5 @@
 import type { FrontMenu, FrontMenuOptions, FrontMenuOrigin } from '../ui/front-menu';
+import type {StartingNameBank} from '../sim/starting-name-bank.ts';
 import {UI_THEME_PRESETS,uiThemeHex,readableUiInk,uiContrast,type UiTheme} from './ui-theme';
 import type { NativeControl, NativePage, NativeRow } from './native-contract';
 import {MAX_PREFERRED_STARTING_NAMES,PREFERRED_STARTING_INPUT_LENGTH} from '../lore/rimworld-texts.ts';
@@ -81,6 +82,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
   let statusMeter:number|undefined;
   let parameters = { seed: '', settings: defaultWorldGenerationSettings(), size: 250 as GeographicCreationOptions262['size'], season: 'auto' as GeographicCreationOptions262['season'] };
   let teamSeed = 0, roster: StartingCandidateDescriptor[] = [], inspected = 1;
+  let startingNames:StartingNameBank|undefined,preferredNames:readonly string[]|undefined;
   let showCandidateClothes = true;
   let selectedTile: number | null = null, eligible: number[] = [], siteOffset = 0;
   let tests: TestColony[] | undefined;
@@ -236,6 +238,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
     try {
       const preview = await flow.generate({ seed: parameters.seed, settings: parameters.settings, player }, p => { if (mine === generation) progress(p); });
       if (mine !== generation || !open) return;
+      roster=createStartingCandidateRoster(teamSeed,{capableOfViolence:tutorial,scenario:classicScenario,startingNames,preferredNames,worldNames491:preview.nameOwners491});inspected=roster[0]!.serial;
       const occupied = new Set(preview.settlements.map(settlement => settlement.tile));
       eligible = preview.geography.surface.tiles.filter(tile => canPlaceWorldSettlement(preview.geography.surface.tiles, tile.id, { settlementTiles: occupied })).map(tile => tile.id);
       siteOffset = 0; busy = false; navigate('site');
@@ -897,8 +900,7 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
         return {id:`scenario-${id}`,label:'',region:'catalogue',controlStyle:'button',
           controls:[{...control(id,SCENARIOS[id].label,()=>{
             if(classicScenario===id)return;
-            classicScenario=id;roster=createStartingCandidateRoster(teamSeed,{capableOfViolence:tutorial,scenario:id,startingNames:roster[0]?.nameContext?.bank,preferredNames:roster[0]?.nameContext?.nameState490?.preferredNames});
-            inspected=roster[0]!.serial;invalidateDraft();
+            classicScenario=id;roster=[];inspected=1;invalidateDraft();
           },false,classicScenario===id),caption:people===1?'1 personne':`${people} personnes`}]};
       });
       const details:NativeRow[]=[{id:'scenario-description',label:selected.label,detail:selected.description}];
@@ -946,7 +948,8 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
     tutorial = learn; classicScenario='crashlanded';difficultyChosen = reloadChosen = learn; invalidateDraft();
     let seed = ''; try { seed = randomSiteSeed(); teamSeed = Number(randomSiteSeed()); } catch { teamSeed = 0; }
     parameters = { seed, settings: defaultWorldGenerationSettings(), size: 250, season: 'auto' };
-    roster = createStartingCandidateRoster(teamSeed, { capableOfViolence: learn,startingNames:options.rimWorldTexts?.startingNames?.(),preferredNames:options.rimWorldTexts?.preferredStartingNames?.() }); inspected = roster[0]!.serial; navigate(learn ? 'world' : 'scenario');
+    startingNames=options.rimWorldTexts?.startingNames?.();preferredNames=options.rimWorldTexts?.preferredStartingNames?.();
+    roster=[];inspected=1;navigate(learn ? 'world' : 'scenario');
   }
   function hide(): void { discardRimWorld(); if(open)tutorialPages(page,undefined); generation++; flow?.cancel(); confirmation = undefined; notice = undefined; open = false; origin='home'; if (!pending) busy = false; show(null,origin); }
   return {

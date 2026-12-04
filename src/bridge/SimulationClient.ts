@@ -1,4 +1,5 @@
 import {actualViewKey301} from './actual-view-wire-301.ts';
+import {freezeStartingWorldNames491,validStartingWorldNames491} from '../sim/starting-world-names-491.ts';
 import {SaveTextChecker,SAVE_CHECK_UNAVAILABLE} from './save-check.ts';
 import {isActualView301,type ActualView301} from '../sim/actual-view-301.ts';
 import {validGeographicCreationSize262,validGeographicCreationSeason262} from '../sim/geographic-creation-options-262';
@@ -211,8 +212,9 @@ export class SimulationClient {
           const geography=this.snapshots.prepareDraftPreview(data.geography),owner=geography.owner;
           if(worldGenerationKey(owner.surface.seedText,{...owner.surface.settings,factions:[...owner.definition.factions]})!==data.key||data.settlements.length>owner.surface.tiles.length)throw Error('Géographie de préparation différente.');
           for(const s of data.settlements){const def=factions.get(s.factionId);if(!Number.isSafeInteger(s.id)||s.id<1||settlements.has(s.id)||!def||!isWorldFactionDef256(def)||WORLD_FACTION_DEFINITIONS_256[def].player||WORLD_FACTION_DEFINITIONS_256[def].hidden||!Number.isSafeInteger(s.tile)||!owner.surface.tiles[s.tile]||tiles.has(s.tile)||typeof s.name!=='string'||!s.name.length||s.name.length>80)throw Error('Résumé des implantations invalide.');settlements.add(s.id);tiles.add(s.tile);}
+          if(Object.hasOwn(data,'nameOwners491')&&!validStartingWorldNames491(data.nameOwners491))throw Error('Registre des noms du monde invalide.');
           const request=copyDraftRequest256(d.request);Object.freeze(request.player);Object.freeze(request.settings.factions);Object.freeze(request.settings);Object.freeze(request);
-          const preview={generation:d.generation,key:data.key,request,geography:owner,factions:data.factions.map(f=>Object.freeze({...f})),settlements:data.settlements.map(s=>Object.freeze({...s}))};Object.freeze(preview.factions);Object.freeze(preview.settlements);Object.freeze(preview);d.preview=preview;d.geography=geography;
+          const preview={generation:d.generation,key:data.key,request,geography:owner,factions:data.factions.map(f=>Object.freeze({...f})),settlements:data.settlements.map(s=>Object.freeze({...s})),...data.nameOwners491?{nameOwners491:freezeStartingWorldNames491(data.nameOwners491)}:{}};Object.freeze(preview.factions);Object.freeze(preview.settlements);Object.freeze(preview);d.preview=preview;d.geography=geography;
         }catch(error){pending.reply={type:'reply',id:data.id,ok:false,outcome:'refused',reason:error instanceof Error?error.message:String(error)};this.finishReply(data.id,pending);}
         return;
       }

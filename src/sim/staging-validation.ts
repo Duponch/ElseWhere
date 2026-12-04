@@ -25,7 +25,8 @@ const add=(cells:Cells,{x,z}:Cell):void=>{
 const has=(cells:Cells,{x,z}:Cell):boolean=>x===x&&z===z&&cells.get(z)?.has(x)===true;
 
 /** The constructor reads nothing. Each index is captured at its first historical
- * query, after the recipe/reach/terrain guards. Raw file callers do not use it. */
+ * query, after the recipe/reach/terrain guards. Use it only with an owned
+ * graph that stays stable through the validation. */
 export function createStagingValidation(world:World):StagingGeometryReader {
   let resources:{dense:Uint8Array|undefined,cells:Cells|undefined,width:number,height:number}|undefined,resourceFallback=false;
   let occupancy:Map<number,Map<number,boolean>>|undefined;

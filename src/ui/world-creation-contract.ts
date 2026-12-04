@@ -10,7 +10,7 @@ export interface WorldCreationFaction256 {id:number;name:string;def:string;hidde
 export interface WorldCreationSettlement256 {id:number;factionId:number;tile:number;name:string}
 /** Main supplies this owner only after the real external geography boundary.
  * NPC summaries do not own leaders, people, items, local maps or random state. */
-export interface WorldCreationPreview256 {generation:number;key:string;request:WorldCreationRequest256;geography:CampaignGeography256;factions:readonly WorldCreationFaction256[];settlements:readonly WorldCreationSettlement256[]}
+export interface WorldCreationPreview256 {generation:number;key:string;request:WorldCreationRequest256;geography:CampaignGeography256;factions:readonly WorldCreationFaction256[];settlements:readonly WorldCreationSettlement256[];nameOwners491?:readonly import('../sim/starting-world-names-491.ts').StartingWorldName491[]}
 export interface WorldCreationSiteRequest256 extends GeographicCreationOptions262 {generation:number;key:string;tile:number}
 /** Opaque worker receipt, scoped to the exact draft/player/site confirmed. */
 export interface WorldCreationTicket256 extends WorldCreationSiteRequest256 {ticket:string;player:WorldCreationPlayer256}

@@ -1,6 +1,7 @@
 import {STARTING_NAME_GENDERS_490,equalStartingNameState490,freezeStartingNameState490,type StartingSolidNamePools490,type StartingNameState490} from './starting-solid-name-490.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
 import {CORE_SOLID_BACKSTORY_FACTS_487,isCoreSolidBackstoryId487,type CoreSolidBackstoryId487} from './core-solid-backstory-facts-487.ts';
+import {equalStartingWorldNames491,freezeStartingWorldNames491,validStartingWorldNames491,startingWorldWordUsed491,startingWorldNickUsed491,type StartingWorldName491} from './starting-world-names-491.ts';
 
 /** Optional data read from the player's installation. It belongs to the
  * chooser and its request, and is never part of a Pawn or saved World. */
@@ -18,6 +19,7 @@ export interface StartingNameContext {
  readonly usedFullNames487?:readonly (readonly [string,string])[];
  readonly usedSingleNames490?:readonly string[];
  readonly nameState490?:StartingNameState490;
+ readonly worldNames491?:readonly StartingWorldName491[];
 }
 export interface StartingNameTriple {readonly first:string;readonly nick:string;readonly last:string}
 export interface StartingSolidBio487 {
@@ -98,7 +100,8 @@ export function equalStartingNameBank(a:StartingNameBank,b:StartingNameBank):boo
   })));
 }
 export function validStartingNameContext(value:unknown):value is StartingNameContext {
- return record(value,['bank','usedWords','usedNicknames'],['usedFullNames487','usedSingleNames490','nameState490'])&&validStartingNameBank(value.bank)&&words(value.usedWords,0,24)&&words(value.usedNicknames,0,8)
+ return record(value,['bank','usedWords','usedNicknames'],['usedFullNames487','usedSingleNames490','nameState490','worldNames491'])&&validStartingNameBank(value.bank)&&words(value.usedWords,0,24)&&words(value.usedNicknames,0,8)
+  &&(!Object.hasOwn(value,'worldNames491')||validStartingWorldNames491(value.worldNames491))
   &&(value.bank.solidBios487!==undefined||value.nameState490!==undefined?dense(value.usedFullNames487,0,8,pair=>dense(pair,2,2,namePart)):!Object.hasOwn(value,'usedFullNames487'))
   &&(value.nameState490!==undefined?nameState490(value.nameState490,value.bank)&&words(value.usedSingleNames490,0,8):!Object.hasOwn(value,'nameState490')&&!Object.hasOwn(value,'usedSingleNames490'));
 }
@@ -108,12 +111,14 @@ export function equalStartingNameContext(a:StartingNameContext|undefined,b:Start
   &&a.usedNicknames.length===b.usedNicknames.length&&a.usedNicknames.every((value,index)=>value===b.usedNicknames[index])
   &&a.usedFullNames487?.length===b.usedFullNames487?.length&&(!a.usedFullNames487||a.usedFullNames487.every(([first,last],i)=>first===b.usedFullNames487![i]![0]&&last===b.usedFullNames487![i]![1]))
   &&equalStartingNameState490(a.nameState490,b.nameState490)&&a.usedSingleNames490?.length===b.usedSingleNames490?.length
-  &&(!a.usedSingleNames490||a.usedSingleNames490.every((name,index)=>name===b.usedSingleNames490![index]));
+  &&(!a.usedSingleNames490||a.usedSingleNames490.every((name,index)=>name===b.usedSingleNames490![index]))
+  &&equalStartingWorldNames491(a.worldNames491,b.worldNames491);
 }
-export function startingNameContext(bank:StartingNameBank,usedWords:readonly string[],usedNicknames:readonly string[],usedFullNames:readonly (readonly [string,string])[]=[],nameState?:StartingNameState490,usedSingleNames:readonly string[]=[]):StartingNameContext {
+export function startingNameContext(bank:StartingNameBank,usedWords:readonly string[],usedNicknames:readonly string[],usedFullNames:readonly (readonly [string,string])[]=[],nameState?:StartingNameState490,usedSingleNames:readonly string[]=[],worldNames?:readonly StartingWorldName491[]):StartingNameContext {
  const context={bank,usedWords:Object.freeze([...usedWords]),usedNicknames:Object.freeze([...usedNicknames]),
   ...bank.solidBios487||nameState?{usedFullNames487:Object.freeze(usedFullNames.map(pair=>Object.freeze([...pair] as [string,string])))}:{},
   ...nameState?{nameState490:nameState,usedSingleNames490:Object.freeze([...usedSingleNames])}:{},
+  ...worldNames?{worldNames491:freezeStartingWorldNames491(worldNames)}:{},
  };
  if(!validStartingNameContext(context))throw Error('Le contexte des noms des candidats est invalide.');
  return Object.freeze({...context,...nameState?{nameState490:freezeStartingNameState490(nameState)}:{}});
@@ -127,7 +132,7 @@ export function drawStartingShuffledName(random:Pick<WorldGenerationRandom,'valu
   let selected='';
   for(let attempt=0;attempt<=50;attempt++){
    selected=names[random.integer(0,names.length)]!;
-   if(!usedWords.includes(selected))return selected;
+   if(!usedWords.includes(selected)&&!startingWorldWordUsed491(selected,context.worldNames491))return selected;
   }
   return selected;
  };
@@ -136,7 +141,7 @@ export function drawStartingShuffledName(random:Pick<WorldGenerationRandom,'valu
  for(let attempt=0;attempt<50;attempt++){
   if(random.value()<Math.fround(.15))nick=pick(random.value()<Math.fround(.8)?bank.nickUnisex:sex==='male'?bank.nickMale:bank.nickFemale);
   else nick=random.value()<.5?first:last;
-  if(!usedNicknames.includes(nick))break;
+  if(!usedNicknames.includes(nick)&&!startingWorldNickUsed491(nick,context.worldNames491))break;
  }
  return {first,nick,last};
 }

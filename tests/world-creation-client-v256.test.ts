@@ -23,12 +23,24 @@ const actualParty=()=>startingOriginalRequestFromRoster256(7,Array.from({length:
 const startContext=()=>({signal:new AbortController().signal,onProgress:()=>{}});
 const flush=async()=>{for(let i=0;i<12;i++)await Promise.resolve();};
 function fixture(){vi.stubGlobal('Worker',Transport);const client=new SimulationClient(),worker=Transport.current,controller=new AbortController(),progress=vi.fn();const input:WorldCreationRequest256={seed:' literal \uD83C\uDF32 ',settings:defaultWorldGenerationSettings(),player:{scenario:'crashlanded',playerDef:'PlayerColony',playerName:'Colonie choisie'}};return {client,worker,controller,progress,input};}
-function deliverPreview(worker:Transport,request:Extract<Request,{type:'world-draft-generate'}>){
+function deliverPreview(worker:Transport,request:Extract<Request,{type:'world-draft-generate'}>,extra:Record<string,unknown>={}){
  const input=request.request,defs=[...input.settings.factions,'PlayerColony' as const];decoder.owner={surface:{seedText:input.seed,settings:{coverage:.3,rainfall:3,temperature:3,population:3},tiles:[{id:0},{id:1},{id:2}]},definition:{factions:[...input.settings.factions]}};
- worker.deliver({type:'world-draft-preview',id:request.id,generation:request.generation,key:worldGenerationKey(input.seed,input.settings),request:input,geography:{kind:'definition',id:9,definition:{}},factions:defs.map((def,i)=>({id:i+1,def,name:def==='PlayerColony'?input.player.playerName:'Faction '+i,hidden:WORLD_FACTION_DEFINITIONS_256[def].hidden})),settlements:[]});
+ worker.deliver({type:'world-draft-preview',id:request.id,generation:request.generation,key:worldGenerationKey(input.seed,input.settings),request:input,geography:{kind:'definition',id:9,definition:{}},factions:defs.map((def,i)=>({id:i+1,def,name:def==='PlayerColony'?input.player.playerName:'Faction '+i,hidden:WORLD_FACTION_DEFINITIONS_256[def].hidden})),settlements:[],...extra});
  worker.deliver({type:'reply',id:request.id,ok:true});
 }
 async function prepared(){const f=fixture(),promise=f.client.generateWorldDraft256(f.input,{signal:f.controller.signal,onProgress:f.progress}),request=f.worker.requests.at(-1)!;if(request.type!=='world-draft-generate')throw Error('No generate request');deliverPreview(f.worker,request);const preview=await promise;return {...f,preview,request};}
+
+test('the prospective world captures its own typed names and refuses malformed receipts before presenting candidates',async()=>{
+ const f=fixture(),promise=f.client.generateWorldDraft256(f.input,{signal:f.controller.signal,onProgress:f.progress}),request=f.worker.requests.at(-1)!;
+ if(request.type!=='world-draft-generate')throw Error('No generate request');
+ const names=[{ownerId:18,kind:'single',value:'Whole Leader Label'}];
+ deliverPreview(f.worker,request,{nameOwners491:names});const preview=await promise;
+ names[0]!.value='Changed';expect(preview.nameOwners491).toEqual([{ownerId:18,kind:'single',value:'Whole Leader Label'}]);
+ expect(Object.isFrozen(preview.nameOwners491)).toBe(true);expect(Object.isFrozen(preview.nameOwners491![0])).toBe(true);f.client.dispose();
+ const g=fixture(),refused=g.client.generateWorldDraft256(g.input,{signal:g.controller.signal,onProgress:g.progress}),sent=g.worker.requests.at(-1)!;
+ if(sent.type!=='world-draft-generate')throw Error('No generate request');
+ const failure=expect(refused).rejects.toThrow('Registre des noms');deliverPreview(g.worker,sent,{nameOwners491:undefined});await failure;expect(decoder.adopted).toBe(0);g.client.dispose();
+});
 async function confirmed(){const f=await prepared(),site={generation:f.preview.generation,key:f.preview.key,tile:1,size:250 as const,season:'auto' as const},promise=f.client.confirmWorldDraftSite256(site),request=f.worker.requests.at(-1)!,ticket:WorldCreationTicket256={...site,ticket:'9:site',player:{...f.input.player}};f.worker.deliver({type:'reply',id:mockRequestId298(request),ok:true,data:JSON.stringify(ticket)});return {...f,ticket:await promise};}
 afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();Object.assign(decoder,{prepared:0,authorized:0,discarded:0,adopted:0,owner:undefined,receipt:undefined});Transport.instances=0;});
 test('literal parameters/player survive transport copy; preview does not adopt an active World and abort remains effective after preview ACK',async()=>{
