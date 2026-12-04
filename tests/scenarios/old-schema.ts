@@ -79,7 +79,15 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * rejection. Take neutral 488 fixtures before creating the new group.
  * Schema 490 keeps the actual pawn and possessions held in each allied pod
  * for rejection. Take neutral 489 fixtures before the calls that prepare
- * these originals, or use a pod prepared by the historical constructor. */
+ * these originals, or use a pod prepared by the historical constructor.
+ * Schema 491 changes the prospective tribal draw. The prepared manifests
+ * already use schema 490 fields, so no projection rewrites held gear. For
+ * a control of old draws, generate from a declared schema 490 world.
+ * Schema 492 changes the prospective Guard and Councilman draw. Take its
+ * schema 491 control from the original role producer, keeping all items.
+ * Schema 493 keeps the mixed surgery ledger for future-field rejection.
+ * Take neutral 492 fixtures before importing the ledger, with the original
+ * pieces and medicines still available to the doctor. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

@@ -40,6 +40,7 @@ import type { NeedContext } from './needs.ts';
 import type { Cell,Pawn,World,MaterialPile } from './types.ts';
 import { structureById } from './structure-navigation.ts';
 import {isLocatedSurgery475} from './surgery-state.ts';
+import {mixedSurgerySplitBudget493} from './mixed-surgery-ledger-493.ts';
 
 const release=(w:World,d:Pawn):void=>{if(!releaseWork(w,d))interruptWork(w,d);};
 export function implantSurgeryReason(w:World,d:Pawn,p:Pawn|undefined,accepted=false):string|undefined {
@@ -95,14 +96,20 @@ export function processImplantSurgery(w:World,d:Pawn,context:NeedContext,doctorG
     context.event(`${d.name} anesthésie ${p.name} et commence la pose de la prothèse.`);
   }
   const gained=10*medicalSurgerySpeed(d,doctorGlow()),finishing=task.progress+gained>=ARTIFICIAL_PARTS[task.implant].work;
+  if(finishing&&!mixedSurgerySplitBudget493(w,task,false)){release(w,d);return;}
   const restitution=isProstheticItem273(task.implant)&&!isNonReplacingImplant405(task.implant)&&finishing?planArtificialRestitution273(w,p,task.part,task.ingredients,w.schemaVersion>=405):[];
   // Local transactional adaptation: prove every return before final dose/piece
   // consumption, outcome RNG or anatomy. A blocked finish retains valid work.
   if(!restitution){reportRestitutionBlocked273(w,p,context);return;}
+  if(finishing&&!mixedSurgerySplitBudget493(w,task,false,restitution.length)){release(w,d);return;}
   d.state='working';d.path=[];task.workCore+=10;task.progress+=gained;
   if(!finishing)return;
   learnSkill(d.skills.medicine,surgeryBaseXp(task.workCore),d);
-  if(isProstheticItem273(task.implant))consumeImplantIngredients(w,task);
+  if(isProstheticItem273(task.implant)){
+    consumeImplantIngredients(w,task);
+    // The final recipe splits precede the new returned body-part Things.
+    if(task.ledger493)for(let i=0;i<restitution.length;i++)restitution[i]!.id=w.nextId+i;
+  }
   const bed=structureById(w,task.bedId)!;
   const capture=captureCleanliness(w);
   const chance=surgerySuccessChance({doctor:d,medicine:task.consumedMedicine,bedQuality:bed.quality,bedSurgeryFactor:bedSurgeryFactor(bed,w),recipeFactor:1,patientGlow:patientGlow(bed),roomCleanliness:capture.cleanliness(bed),outdoors:surgeryOutdoors(w,bed,capture),inspired:useInspiration360(w,d,'surgery')});

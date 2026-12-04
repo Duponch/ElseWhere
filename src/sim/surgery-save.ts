@@ -25,6 +25,7 @@ import {isLocatedSurgery475} from './surgery-state.ts';
 import {validSurgeryPickup475} from './surgery-pickup-475.ts';
 import {validSurgicalCollectionShape488} from './surgical-collection-488.ts';
 import {collectionMedicine488,medicalCollectionReason488,validMedicalDeposits488} from './medical-collection-488.ts';
+import {validMixedSurgeryLedgerShape493,validMixedSurgeryLedger493} from './mixed-surgery-ledger-493.ts';
 
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -63,11 +64,16 @@ export function validSurgeryTaskShape(value:unknown,version:number,w:Bounds):boo
    &&object(m)&&keys(m,['item','sourcePileId','carryPileId','quantity'])&&isMedicine(m.item as never)
    &&int(m.sourcePileId,1,w.nextId-1)&&m.carryPileId===null&&m.quantity===1;
  }
- if(version<179||!object(value)||!keys(value,['patientId','part','bedId','spot','phase','progress','workCore'],['medicine','consumedMedicine',...version>=210?['implant','ingredients']:[],...isSchema273OrLater(version)?['removeArtificial273']:[],...version>=405?['harvest405']:[],...version>=425?['cureScaria425']:[],...version>=458?['common458']:[],...version>=459?['removePart459']:[],...version>=460?['exciseCarcinoma460']:[]])
+ if(version<179||!object(value)||!keys(value,['patientId','part','bedId','spot','phase','progress','workCore'],['medicine','consumedMedicine',...version>=210?['implant','ingredients']:[],...isSchema273OrLater(version)?['removeArtificial273']:[],...version>=405?['harvest405']:[],...version>=425?['cureScaria425']:[],...version>=458?['common458']:[],...version>=459?['removePart459']:[],...version>=460?['exciseCarcinoma460']:[],...version>=493?['ledger493']:[]])
   ||!int(value.patientId,1,w.nextId-1)||!int(value.bedId,1,w.nextId-1)||!validChoice(value,version)
   ||!object(value.spot)||!keys(value.spot,['x','z'])||!int(value.spot.x,0,w.width-1)||!int(value.spot.z,0,w.height-1)
   ||!['pickup','approach','work'].includes(String(value.phase))||typeof value.progress!=='number'||!Number.isFinite(value.progress)||value.progress<0
   ||!int(value.workCore)||value.workCore%10!==0)return false;
+ const ledger=Object.hasOwn(value,'ledger493');
+ if(ledger&&(!isProstheticItem273(value.implant)||!validMixedSurgeryLedgerShape493(value.ledger493,version,w)
+  ||value.phase!=='approach'&&value.phase!=='work'||!Array.isArray(value.ingredients)
+  ||value.ingredients.some(i=>!object(i)||i.stage!=='placed'||i.corePlaced488!==true||!Object.hasOwn(i,'claim485'))
+  ||value.phase==='approach'&&value.ledger493.holds.length!==0))return false;
  const implant=isArtificialPartKind(value.implant)?value.implant:undefined,work=implant?ARTIFICIAL_PARTS[implant].work:surgeryWorkFor405(isArtificialPartKind(value.removeArtificial273)?value.removeArtificial273:undefined,value.cureScaria425===true,isCommonSurgery458(value.common458)?value.common458:undefined,validExciseCarcinomaChoice460(value.exciseCarcinoma460,version)?value.exciseCarcinoma460:undefined);
  if(value.common458==='anesthetize'?(value.phase==='work'||value.progress!==0||value.workCore!==0):value.progress>=work||value.workCore>work*10-10)return false;
  const worked=()=>Number(value.workCore)>=10&&isMedicine(value.consumedMedicine as never)&&Number(value.progress)+1e-7>=Number(value.workCore)*.1&&Number(value.progress)<=Number(value.workCore)*1.6+1e-7;
@@ -80,8 +86,8 @@ export function validSurgeryTaskShape(value:unknown,version:number,w:Bounds):boo
   let component=0,doses=0,held=0,source=false,allPlaced=true,medicine:string|undefined;const ids=new Set<number>(),cells=new Set<number>(),required=implant?artificialPartIngredient273(implant):undefined;
   for(const i of value.ingredients){
    if(!object(i)||!keys(i,['pileId','item','quantity','stage','cell'],[...version>=485?['claim485']:[],...version>=488?['corePlaced488']:[]])
-    ||Object.hasOwn(i,'claim485')&&(!['none','whole'].includes(String(i.claim485))||i.stage!=='placed'||!value.exciseCarcinoma460)
-    ||Object.hasOwn(i,'corePlaced488')&&(i.corePlaced488!==true||i.stage!=='placed'||!value.exciseCarcinoma460||!Object.hasOwn(i,'claim485'))
+    ||Object.hasOwn(i,'claim485')&&(!['none','whole'].includes(String(i.claim485))||i.stage!=='placed'||!value.exciseCarcinoma460&&!ledger)
+    ||Object.hasOwn(i,'corePlaced488')&&(i.corePlaced488!==true||i.stage!=='placed'||!value.exciseCarcinoma460&&!ledger||!Object.hasOwn(i,'claim485'))
     ||!int(i.pileId,1,w.nextId-1)||ids.has(i.pileId)
     ||i.item!==required&&!isMedicine(i.item as never)||!int(i.quantity,1,value.exciseCarcinoma460?4:value.cureScaria425?3:2)||!['source','held','placed'].includes(String(i.stage))
     ||!object(i.cell)||!keys(i.cell,['x','z'])||!int(i.cell.x,0,w.width-1)||!int(i.cell.z,0,w.height-1)
@@ -136,6 +142,7 @@ export function validateSurgeries(w:World,version:number,onlyBedIds?:ReadonlySet
     }
     const t=p.surgery;if(!t)continue;
     const patient=byId.get(t.patientId),bed=w.structures.find(b=>b.id===(t.bedId??(patient?.need?.kind==='sleep'?patient.need.bedId:undefined))&&isBedKind(b.kind));
+    if(t.ledger493&&!validMixedSurgeryLedger493(w,p,t))errors.push('Invalid mixed surgery residual hold.');
     if(!isColonist(p)||p.prisoner||p.visitor||p.podRescue||p.id===offMap||medicalWorkRefusal(p)||p.priorities.doctor===0||p.orders.active!==null
       ||p.draft||p.mental?.crisis||p.melee?.order||p.shooting?.order||t.exciseCarcinoma460&&p.skills.medicine.level<10||t.cureScaria425&&p.skills.medicine.level<8||t.implant&&p.skills.medicine.level<ARTIFICIAL_PARTS[t.implant].medicineSkill)errors.push('Invalid surgical doctor.');
     if(!patient||patient===p||patient.id===offMap||!patient.surgeryRequest||patient.surgeryRequest.part!==t.part

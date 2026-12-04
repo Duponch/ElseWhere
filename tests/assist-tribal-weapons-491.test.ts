@@ -25,6 +25,11 @@ test('chief melee spends the actual budget before selecting the complete Spear/L
  expect(drawClosedTribalWeapon491('tribal-chief-melee',high.next)).toBe('silver-spear');
  expect(low.count).toBe(2);expect(high.count).toBe(2);
 });
+test('the Mono float budget reaches the silver spear price with a rounded intermediate product',()=>{
+ const justBelow=stream([0.5899998545646667,0]),atPrice=stream([0.5899999141693115,0]);
+ expect(drawClosedTribalWeapon491('tribal-chief-melee',justBelow.next)).toBe('plasteel-spear');
+ expect(drawClosedTribalWeapon491('tribal-chief-melee',atPrice.next)).toBe('silver-spear');
+});
 test('shooting refusal removes ranged pairs without an unrelated fallback',()=>{
  const rng=stream([]);expect(drawClosedTribalWeapon491('tribal-heavy-archer',rng.next,false)).toBeUndefined();expect(rng.count).toBe(0);
  expect(hasClosedTribalWeaponSet491('tribal-penitent')).toBe(false);expect(hasClosedTribalWeaponSet491('villager')).toBe(false);

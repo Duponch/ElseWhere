@@ -9,7 +9,7 @@ import {HEAT_UNIT} from '../src/sim/heat-severity.ts';
 import {createMedicalRecord} from '../src/sim/injury-state.ts';
 import {refreshStock} from '../src/sim/materials.ts';
 import {appendPileEntries} from '../src/sim/pile-identity-directory.ts';
-import {makeRaider} from '../src/sim/raid-spawn.ts';
+import {makeRaider,raidRoleWeapon} from '../src/sim/raid-spawn.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {createStartingCandidateRoster} from '../src/sim/starting-candidates.ts';
 import {startingOriginalRequestFromRoster256} from '../src/sim/starting-original-request-256.ts';
@@ -82,8 +82,29 @@ test('allied fighters fight with a separate Lord and preserve an original and hi
   w.foodPolicies.unshift(w.foodPolicies.pop()!);
   const beforeRadio=serializeWorld(w);
   expect(serializeWorld(deserializeWorld(asOldSchema(beforeRadio,489)))).toBe(asNumberOnly(beforeRadio,489));
+  const oldOutlander=deserializeWorld(asOldSchema(beforeRadio,491));
+  Object.assign(oldOutlander,{schemaVersion:491});
+  expect(createAssistGroup482(oldOutlander,ally.id,215,()=>.25,'radio')).toBe(true);
+  const oldOutlanderPods=oldOutlander.assistColony482!.groups.find(group=>group.origin==='radio')!;
+  expect(oldOutlanderPods.prepared490?.length).toBe(oldOutlanderPods.roster!.roster.length);
+  for(const [index,row] of oldOutlanderPods.prepared490!.entries()){
+    expect(row.items.find(item=>item.kind==='weapon')?.item).toBe(raidRoleWeapon(oldOutlanderPods.roster!.roster[index]!,{world:oldOutlander,pawnId:row.pawn.id}));
+  }
+  const historicalRadio=asOldSchema(JSON.stringify(oldOutlander),491);
+  expect(serializeWorld(deserializeWorld(historicalRadio))).toBe(asNumberOnly(historicalRadio,491));
   expect(createAssistGroup482(w,ally.id,215,()=>.25,'radio')).toBe(true);
   const sent=w.assistColony482!.groups.find(group=>group.origin==='radio')!;
+  let gunRequests=0;
+  for(const [index,row] of sent.prepared490!.entries()){
+    const kind=sent.roster!.roster[index]!,weapon=row.items.find(item=>item.kind==='weapon');
+    if(kind==='town-councilman'){
+      expect(weapon?.item).toMatch(/^(revolver|autopistol)$/);gunRequests++;
+    }else if(kind==='town-guard'){
+      expect(weapon?.item).toMatch(/^(revolver|autopistol|machine-pistol|bolt-action-rifle|pump-shotgun|incendiary-launcher|heavy-smg)$/);gunRequests++;
+    }
+    if(weapon)expect(weapon.owner).toEqual({type:'equipment',pawnId:row.pawn.id});
+  }
+  expect(gunRequests).toBeGreaterThan(0);
   const prepared=sent.prepared490?.find(row=>row.items.some(item=>item.kind==='food'));
   expect(prepared).toBeDefined();
   const original=prepared!.pawn,food=prepared!.items.find(item=>item.kind==='food')!;
@@ -102,6 +123,22 @@ test('allied fighters fight with a separate Lord and preserve an original and hi
   const tribe=registry.factions.find(f=>f.def==='TribeCivil')!;
   const tribalRelation=registry.relations.find(r=>r.aId===Math.min(tribe.id,registry.playerFactionId)&&r.bId===Math.max(tribe.id,registry.playerFactionId))!;
   tribalRelation.kind='ally';tribalRelation.goodwill=75;
+  const preTribal=serializeWorld(w),oldTribal=deserializeWorld(asOldSchema(preTribal,490));
+  expect(serializeWorld(oldTribal)).toBe(preTribal);
+  Object.assign(oldTribal,{schemaVersion:490});
+  expect(createAssistGroup482(oldTribal,tribe.id,350,()=>.25,'radio')).toBe(true);
+  const oldGroup=oldTribal.assistColony482!.groups.find(g=>g.factionId===tribe.id)!;
+  expect(oldGroup.prepared490?.length).toBe(oldGroup.roster!.roster.length);
+  for(const [index,row] of oldGroup.prepared490!.entries()){
+    const expected=raidRoleWeapon(oldGroup.roster!.roster[index]!,{world:oldTribal,pawnId:row.pawn.id});
+    expect(row.items.find(item=>item.kind==='weapon')?.item).toBe(expected);
+  }
+  const historical=asOldSchema(JSON.stringify(oldTribal),490);
+  expect(serializeWorld(deserializeWorld(historical))).toBe(asNumberOnly(historical,490));
+  const oldEquipment=oldGroup.prepared490!.flatMap(row=>row.items).find(item=>item.kind==='weapon')!;
+  expect(oldEquipment).toBeDefined();oldEquipment.quantity=2;
+  expect(()=>deserializeWorld(asOldSchema(JSON.stringify(oldTribal),490))).toThrow(/Invalid version490 save/);
+
   expect(createAssistGroup482(w,tribe.id,350,()=>.25,'radio')).toBe(true);
   const tribal=w.assistColony482!.groups.find(g=>g.factionId===tribe.id)!;
   const pools=new Map<string,RegExp>([

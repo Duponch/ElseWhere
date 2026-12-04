@@ -56,6 +56,13 @@ const catalogue=new Set(['kind','project','item','food','recipe','tool']),filter
 /** Original RAW/public sparse fence BEFORE migration. Same bounded traversal
  * convention as276/277; never read terrain/resources/planet or grant ownership. */
 export function validVictoryContentHistorical298(value:unknown,version:number):boolean {
+ return validHistoricalVictory(value,version,false);
+}
+/** Private graph from the text decoder and its synchronous migrations. */
+export function validDecodedVictoryHistory298(value:unknown,version:number):boolean {
+ return validHistoricalVictory(value,version,true);
+}
+function validHistoricalVictory(value:unknown,version:number,decodedSave:boolean):boolean {
  if(!integer(version,1,SCHEMA_VERSION))return false;if(isSchema298OrLater(version))return true;
  let remaining=2_000_000;const active=new Set<object>();
  const walk=(v:unknown):boolean=>{
@@ -63,13 +70,20 @@ export function validVictoryContentHistorical298(value:unknown,version:number):b
   if(active.has(v)||!Array.isArray(v)&&!plain(v))return false;active.add(v);
   for(const k of Reflect.ownKeys(v)){
    if(typeof k!=='string'||tokens.has(k)){active.delete(v);return false;}
-   const d=Object.getOwnPropertyDescriptor(v,k);if(!d||!Object.hasOwn(d,'value')){active.delete(v);return false;}
+   // The private decoded graph contains data properties. Keep every key,
+   // depth limit and visit order, and avoid re-reading its guaranteed descriptors.
+   const d=decodedSave?undefined:Object.getOwnPropertyDescriptor(v,k);
+   if(!decodedSave&&(!d||!Object.hasOwn(d,'value'))){active.delete(v);return false;}
    if(k==='tiles'||k==='resources'||k==='planet')continue;
-   if(catalogue.has(k)&&typeof d.value==='string'&&tokens.has(d.value)){active.delete(v);return false;}
-   if(filters.has(k)&&Array.isArray(d.value))for(const key of Reflect.ownKeys(d.value)){
-    const field=Object.getOwnPropertyDescriptor(d.value,key);if(!field||!Object.hasOwn(field,'value')||typeof field.value==='string'&&tokens.has(field.value)){active.delete(v);return false;}
+   const child=decodedSave?(v as Record<string,unknown>)[k]:d!.value;
+   if(catalogue.has(k)&&typeof child==='string'&&tokens.has(child)){active.delete(v);return false;}
+   if(filters.has(k)&&Array.isArray(child))for(const key of Reflect.ownKeys(child)){
+    const field=decodedSave?undefined:Object.getOwnPropertyDescriptor(child,key);
+    if(!decodedSave&&(!field||!Object.hasOwn(field,'value'))){active.delete(v);return false;}
+    const token=decodedSave?(child as unknown as Record<PropertyKey,unknown>)[key]:field!.value;
+    if(typeof token==='string'&&tokens.has(token)){active.delete(v);return false;}
    }
-   if(!walk(d.value)){active.delete(v);return false;}
+   if(!walk(child)){active.delete(v);return false;}
   }active.delete(v);return true;
  };
  try{

@@ -2,6 +2,8 @@ import {roundToInt} from './verse-rand.ts';
 import type {RaidKind331} from './raid-factions-331.ts';
 import type {WeaponItem} from './equipment-rules.ts';
 
+export const ASSIST_TRIBAL_WEAPONS_SCHEMA_491=491;
+
 type ClosedKind491=Exclude<Extract<RaidKind331,`tribal-${string}`>,'tribal-penitent'>;
 interface Pair491 {readonly family:'ikwa'|'spear'|'longsword'|'short-bow'|'recurve-bow'|'greatbow'|'pila';readonly item:WeaponItem;readonly price:number;readonly commonality:number}
 const f=Math.fround;
@@ -59,7 +61,7 @@ export const hasClosedTribalWeaponSet491=(kind:RaidKind331):kind is ClosedKind49
  */
 export function drawClosedTribalWeapon491(kind:ClosedKind491,draw:()=>number,canUseRanged=true):WeaponItem|undefined {
  const next=()=>{const value=f(draw());if(!Number.isFinite(value)||value<0||value>1)throw Error('Invalid newborn weapon draw');return value;};
- const request=requests[kind],min=f(request.min),max=f(request.max),money=max<=min?min:f(next()*f(max-min)+min);
+ const request=requests[kind],min=f(request.min),max=f(request.max),money=max<=min?min:f(f(next()*f(max-min))+min);
  const options=pairs.filter(row=>row.price<=money&&request.families.includes(row.family)&&(canUseRanged||!['short-bow','recurve-bow','greatbow','pila'].includes(row.family)));
  if(!options.length)return;
  if(options.length===1)return options[0]!.item;

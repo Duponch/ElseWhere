@@ -44,6 +44,10 @@ function retireFood(world:World,piles:Iterable<MaterialPile>):FoodRetirement469|
   if (!expired) return;
   world.piles = filterPileEntries(world.piles,pile => !expired.has(pile.id));
   for (const pawn of world.pawns) {
+    const ledger=pawn.surgery?.ledger493;
+    if(ledger?.holds.some(hold=>expired.has(hold.pileId))){
+      ledger.holds=ledger.holds.filter(hold=>!expired.has(hold.pileId));requiresHardProjection=true;
+    }
     if(world.schemaVersion>=469){
       if(pawn.orders.queue.length){
         const remaining=pawn.orders.queue.filter(order=>typeof order==='number'||(isCookingOrder(order)

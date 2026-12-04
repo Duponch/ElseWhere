@@ -247,6 +247,9 @@ function surgicalSourceQuantity(world:World,task:SurgeryTask):number {
 function surgicalIngredientQuantity(world:World,i:import('./surgery-state.ts').SurgicalIngredient):number {
  return i.claim485==='whole'?(pileById(world,i.pileId)?.quantity??i.quantity):i.claim485==='none'?0:i.quantity;
 }
+function surgicalHoldQuantity493(world:World,task:import('./surgery-state.ts').SurgeryTask|undefined,id:number):number {
+ return task?.ledger493?.holds.some(hold=>hold.pileId===id)?pileById(world,id)?.quantity??0:0;
+}
 
 function physicalReservedSource(world: World, pileId: number, exceptPawn?: number, exceptTreeJob?:number,exceptPawns?:ReadonlySet<number>): number {
   const candidates=sourceReservationCandidates379(world);
@@ -281,6 +284,7 @@ function physicalReservedSource(world: World, pileId: number, exceptPawn?: numbe
       if(pawn.surgery?.ingredients){
         if(pawn.surgery.collection488)quantity+=surgicalCollectionSourceQuantity488(world,pawn.surgery.collection488,pileId);
         for(const i of pawn.surgery.ingredients)if(i.pileId===pileId&&i.stage!=='held')quantity+=surgicalIngredientQuantity(world,i);
+        quantity+=surgicalHoldQuantity493(world,pawn.surgery,pileId);
       }
       if(pawn.animalCare?.ingredients){
         if(pawn.animalCare.collection488)quantity+=surgicalCollectionSourceQuantity488(world,pawn.animalCare.collection488,pileId);
@@ -394,6 +398,7 @@ export function createSourceReservationRead379(world:World,pileIds?:readonly num
       const collection=p.surgery.collection488;
       if(collection)for(const id of collection.reservedPileIds){const n=surgicalCollectionSourceQuantity488(world,collection,id);if(n)add(id,n);}
       for(const i of p.surgery.ingredients)if(i.stage!=='held')add(i.pileId,surgicalIngredientQuantity(world,i));
+      for(const hold of p.surgery.ledger493?.holds??[])add(hold.pileId,surgicalHoldQuantity493(world,p.surgery,hold.pileId));
     }
     if(p.animalCare?.ingredients){
       const collection=p.animalCare.collection488;
@@ -479,6 +484,7 @@ export function reservedSourcesByPile(world: World, exceptPawn?: number): Readon
         const collection=pawn.surgery.collection488;
         if(collection)for(const id of collection.reservedPileIds){const n=surgicalCollectionSourceQuantity488(world,collection,id);if(n)add(id,n);}
         for(const i of pawn.surgery.ingredients)if(i.stage!=='held')add(i.pileId,surgicalIngredientQuantity(world,i));
+        for(const hold of pawn.surgery.ledger493?.holds??[])add(hold.pileId,surgicalHoldQuantity493(world,pawn.surgery,hold.pileId));
       }
       if(pawn.animalCare?.ingredients){
         const collection=pawn.animalCare.collection488;
