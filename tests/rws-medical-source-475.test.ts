@@ -2,12 +2,15 @@ import {readFileSync} from 'node:fs';
 import {expect,it} from 'vitest';
 import {surgeryCamp} from './helpers/surgery-v192';
 import {fixtureBuilding} from './scenarios/deconstruction';
-import {asNumberOnly,asOldSchema,withoutUnlocatedSurgery475,withoutSurgeryTouch476} from './scenarios/old-schema';
+import {asNumberOnly,asOldSchema,withoutUnlocatedSurgery475,withoutSurgeryTouch476,withoutSurgerySourceStack478} from './scenarios/old-schema';
+import {SURGERY_STACK_SOURCE_SCHEMA} from '../src/sim/surgery-state';
 import {applyCommand,stepWorld} from '../src/sim/engine';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization';
 import {coreMoveDuration297} from '../src/sim/human-move-core-297';
 import {terrainTravelDelay} from '../src/sim/furniture-travel';
-import {refreshStock,reservedSource} from '../src/sim/materials';
+import {createSourceReservationRead379,refreshStock,reservedSource,reservedSourcesByPile} from '../src/sim/materials';
+import {copyPileCondition} from '../src/sim/pile-condition';
+import {withJournalTerrainReadScope} from '../src/sim/terrain-read-scope';
 import {markPileContentWrite379} from '../src/sim/ordinary-pile-source-379';
 import {bedInteractionCells336,patientClaimed} from '../src/sim/care-access';
 import {serviceCell} from '../src/sim/service-reservations';
@@ -117,12 +120,12 @@ it('cancels a genuinely expired reserved herbal source in the existing retiremen
  expect(expireExplicitFood469(f.w,[f.dose])).toBe(true);expect(f.doctor.surgery).toBeUndefined();expect(f.w.piles.some(q=>q.id===f.dose.id)).toBe(false);expect(f.patient.health!.anesthetic).toBeUndefined();expect(f.patient.surgeryRequest).toBeDefined();check(f.w);
 });
 
-it.each(['patient-reservation','dose-reservation','shared','dose','count','queue','placed','mode','destination','edge','work','future-place','physical','stopped'] as const)('refuses contradictory source proof %s without a partial doctor/owner/clinical mutation',kind=>{
+it.each(['patient-reservation','dose-reservation','shared','forbidden-dose','count','queue','placed','mode','destination','edge','work','future-place','physical','stopped'] as const)('refuses contradictory source proof %s without a partial doctor/owner/clinical mutation',kind=>{
  const f=fixture(),{ctx,w,doctor,patient,source,dose}=f,reservations=at(ctx.map.node,'reservationManager/reservations')!;
  if(kind==='patient-reservation')reservations.children.splice(0,1);
- if(kind==='dose-reservation')at(reservations.children[1],'stackCount')!.text='1';
+ if(kind==='dose-reservation'){markPileContentWrite379(dose).quantity=4;at(reservations.children[1],'stackCount')!.text='1';}
  if(kind==='shared')reservations.children.push(structuredClone(reservations.children[1]!));
- if(kind==='dose'){markPileContentWrite379(dose).quantity=2;refreshStock(w);}
+ if(kind==='forbidden-dose')markPileContentWrite379(dose).forbidden=true;
  if(kind==='count')at(source.node,'jobs/curJob/count')!.text='2';
  if(kind==='queue')at(source.node,'jobs/curJob/targetQueueB')!.children.push(parseXml('<li>Thing_OtherDose</li>'));
  if(kind==='placed')at(source.node,'jobs/curJob/placedThings')!.children.push(parseXml('<li><thing>Thing_Dose1</thing><count>1</count></li>'));
@@ -136,6 +139,47 @@ it.each(['patient-reservation','dose-reservation','shared','dose','count','queue
  const before={doctor:structuredClone(doctor),health:structuredClone(patient.health),piles:structuredClone(w.piles),rng:w.rng,next:w.nextId};
  importActiveJobs(ctx);expect(patient.surgeryRequest?.common458).toBe('euthanize');expect(ctx.notes.after.get('active-jobs')??0).toBe(0);
  expect(doctor).toEqual(before.doctor);expect(patient.health).toEqual(before.health);expect(w.piles).toEqual(before.piles);expect(w.rng).toBe(before.rng);expect(w.nextId).toBe(before.next);check(w);
+});
+
+it('reserves the whole original stack, splits one conserved dose after contact and keeps the remaining identity',()=>{
+ const f=fixture('herbal-medicine'),{w,doctor,patient,dose}=f;
+ markPileContentWrite379(dose).quantity=4;
+ markPileContentWrite379(dose).rot={progress:9,atTick:w.tick};
+ const next=w.nextId,owner=structuredClone(dose.owner),rng=w.rng;
+ admit(f);auditImportedReservations(f.ctx);
+ expect(f.ctx.notes.after.get('reservations')).toBe(2);
+ expect(doctor.surgery?.medicine?.quantity).toBe(1);
+ expect(w.nextId).toBe(next);expect(w.rng).toBe(rng);expect(dose.owner).toEqual(owner);
+ const reservations=(quantity:number)=>{
+  expect(reservedSource(w,dose.id)).toBe(quantity);
+  expect(reservedSource(w,dose.id,doctor.id)).toBe(0);
+  expect(reservedSourcesByPile(w).get(dose.id)??0).toBe(quantity);
+  expect(withJournalTerrainReadScope({},()=>createSourceReservationRead379(w,[dose.id])(dose.id))).toBe(quantity);
+ };
+ reservations(4);
+ markPileContentWrite379(dose).quantity=6;
+ reservations(6);
+ const saved=serializeWorld(w);
+ const predecessor=SURGERY_STACK_SOURCE_SCHEMA-1;
+ for(const version of [476,predecessor]){
+   expect(()=>deserializeWorld(asOldSchema(saved,version))).toThrow(new RegExp(`Invalid version${version} save.*exclusive surgical source pickup`));
+ }
+ const projected=withoutSurgerySourceStack478(saved);
+ expect(serializeWorld(deserializeWorld(asOldSchema(projected,predecessor)))).toBe(asNumberOnly(projected,predecessor));
+ const copy=deserializeWorld(saved);
+ for(let i=0;i<20&&doctor.surgery?.phase==='pickup';i++){
+  expect(dose.quantity).toBe(6);expect(w.nextId).toBe(next);
+  stepWorld(w);stepWorld(copy);expect(copy).toEqual(w);
+ }
+ const held=w.piles.find(p=>p.id===next)!;
+ expect(doctor.surgery).toMatchObject({phase:'approach',medicine:{sourcePileId:dose.id,carryPileId:next,quantity:1}});
+ expect(held).toMatchObject({id:next,item:dose.item,quantity:1,owner:{type:'pawn',pawnId:doctor.id}});
+ expect(copyPileCondition(held)).toEqual(copyPileCondition(dose));
+ expect(dose.quantity).toBe(5);expect(dose.owner).toEqual(owner);expect(w.nextId).toBe(next+1);
+ reservations(0);expect(patient.health!.anesthetic).toBeUndefined();check(w);
+ expect(applyCommand(w,{type:'surgery-cancel',pawnId:patient.id}).ok).toBe(true);
+ expect(w.piles.filter(p=>p.item===dose.item&&p.owner.type==='ground').reduce((n,p)=>n+p.quantity,0)).toBe(6);
+ expect(patient.health!.anesthetic).toBeUndefined();check(w);
 });
 
 it('keeps strict historical refusal, exact shape exclusions and number-only migration through the old-schema helper',()=>{

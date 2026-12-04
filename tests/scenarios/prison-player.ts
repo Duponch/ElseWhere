@@ -16,7 +16,7 @@ import { prisonBedValid } from '../../src/sim/prison-space.ts';
 import { isPowerActive } from '../../src/sim/power-rules.ts';
 import { energyDecisions,energySummary,type EnergyPlayerState } from './energy-player.ts';
 import { survivorPlan } from './survivor-player.ts';
-import { crashlandedDecisions } from './crashlanded-player.ts';
+import { canInterruptForOrders,crashlandedDecisions } from './crashlanded-player.ts';
 import type { Decision } from './colony-player.ts';
 import type { Cell,DesignateCommand,Pawn,World,WorkType } from '../../src/sim/types.ts';
 
@@ -127,7 +127,7 @@ function prisonArmDecisions(w:World):Decision[] {
 /** Rally on the visible raid letter, not its future deadline. Nearby grouped
  * defenders support each other instead of leaving one colon alone in melee. */
 function prisonDefenseDecisions(w:World,s:PrisonPlayerState):Decision[]|undefined {
-  const people=living(w).filter(p=>p.state!=='downed'&&!p.mental?.crisis);
+  const people=living(w).filter(p=>p.state!=='downed'&&!p.mental?.crisis&&canInterruptForOrders(p));
   if(w.raids?.active?.phase==='assault'){
     const undrafted=people.filter(p=>!p.draft).map(p=>p.id);
     if(undrafted.length)return [{reason:'Mobiliser les personnes valides dès la lettre du raid pour les rassembler et protéger les civils.',command:{type:'draft',pawnIds:undrafted,enabled:true}}];

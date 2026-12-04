@@ -1,3 +1,4 @@
+import {smartRaidWeight477} from './raid-smart-477.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
 import {giveBornTraits361} from './trait-generation-361.ts';
 import {isSchema275OrLater} from './schema-compatibility-257.ts';
@@ -9,7 +10,7 @@ import { civilianAdmissionFits } from './civilian-away.ts';
 import { newApparelState } from './apparel-rules.ts';
 import { newWeaponState } from './equipment-rules.ts';
 import { captureStandability } from './furniture-travel.ts';
-import { atMapEdge } from './raid-space.ts';
+import { atMapEdge,raidEntries } from './raid-space.ts';
 import { raidRandom,type PirateRaidRole,type RaidComposition,type RaidGroup,type RaidRole } from './raid-state.ts';
 import { startingPawn } from './starting-pawns.ts';
 import { generateBornBackground } from './background-generation.ts';
@@ -118,18 +119,21 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
   // absent and leave the draw. Staging lasts Core 5000-15000 ticks; the give-up
   // timer then starts with the assault.
   if(!independent&&!options.walkInNow347&&w.schemaVersion>=330&&s.profile==='cassandra-raids-v1'){
-    const smart=Math.min(.5,Math.max(0,(composition?.budget??0)/2000));
-    if(raidRandom(random)*(2+smart)<1){
+    const smart=smartRaidWeight477(composition?.budget??0);
+    const strategy=raidRandom(random)*(2+smart);
+    if(strategy<1){
       const delayCore=5000+Math.floor(raidRandom(random)*10001);
       group.stage330={point:{x:sites[0]!.x,z:sites[0]!.z},untilCore:w.tick*10+delayCore};
       group.deadline=deadline+Math.ceil(delayCore/10);
+    }else if(w.schemaVersion>=477&&strategy>=2&&options.recompose333&&!options.forceOneDowned347){
+      group.smart477=true;
     }
   }
   // Schema 333: the Core arrival mode, drawn after every earlier draw.
   let final=composition,arrival:RaidArrival333|undefined;
   if(options.walkInNow347)arrival={mode:'edge-walk-in',atCore:effectiveCore297(w),centers:[{x:sites[0]!.x,z:sites[0]!.z}]};
   else if(!independent&&w.schemaVersion>=333&&s.profile==='cassandra-raids-v1'){
-    const planned=planArrival333(w,{count,sites,composition,chosen,staged:!!group.stage330,recompose:options.recompose333,random,initial:made,generate});
+    const planned=planArrival333(w,{count,sites,composition,chosen,staged:!!group.stage330,smart:!!group.smart477,recompose:options.recompose333,random,initial:made,generate});
     if(!planned)return null;
     ({arrival,made,composition:final}=planned);
     group.members=planned.members;
@@ -172,7 +176,7 @@ export function makeRaider(w:World,o:{groupId:number;index:number;pawnId:number;
  * leaves (AdjustedRaidPoints, re-spent by the caller's group maker), then the
  * layout. Walk-in raiders are generated at their edge cells; a drop only
  * reserves the members' IDs, the pods give them birth when they open. */
-function planArrival333(w:World,o:{count:number;sites:readonly Cell[];composition:RaidComposition|undefined;chosen:RaidSpawnOptions['faction331'];staged:boolean;
+function planArrival333(w:World,o:{count:number;sites:readonly Cell[];composition:RaidComposition|undefined;chosen:RaidSpawnOptions['faction331'];staged:boolean;smart:boolean;
   recompose:RaidSpawnOptions['recompose333'];random:{rng:number};initial:{generated:Pawn[];piles:MaterialPile[];next:number};generate:(at:readonly Cell[],roster:readonly RaidRole[]|undefined)=>{generated:Pawn[];piles:MaterialPile[];next:number}|null}):
   {arrival:RaidArrival333;made:{generated:Pawn[];piles:MaterialPile[];next:number};composition:RaidComposition|undefined;members:number[]}|null {
   const s=w.raids!,{random}=o,family:RaidFamily331=o.chosen?.family??(o.composition?.group331?RAID_MAKERS_331[o.composition.group331].family:'pirate');
@@ -180,12 +184,21 @@ function planArrival333(w:World,o:{count:number;sites:readonly Cell[];compositio
   const resolved=resolveRaidArrivalCenter333(space,drawRaidArrivalMode333(points,family,o.staged,()=>raidRandom(random)),random);
   let composition=o.composition,count=o.count;
   const factor=raidArrivalPointsFactor333(resolved.mode,points);
-  if(factor!==1&&composition&&o.recompose){
-    composition=o.recompose(Math.min(10000,Math.max(points*factor,RAID_FAMILY_MIN_POINTS_331[family]*1.05)),random);count=composition.roster.length;
+  if((factor!==1||o.smart)&&composition&&o.recompose){
+    const adjusted=o.smart?Math.fround(Math.fround(points*factor)*Math.fround(.95)):points*factor;
+    composition=o.recompose(Math.min(10000,Math.max(adjusted,RAID_FAMILY_MIN_POINTS_331[family]*1.05)),random);count=composition.roster.length;
     if(count<1||w.nextId>Number.MAX_SAFE_INTEGER-count*3||!civilianAdmissionFits(w,count,count*2)||s.departed.length+count>w.width*w.height
       ||composition.roster.some(role=>!rosterRoleFits(composition!,role)))return null;
   }
-  const layout=layoutRaidArrival333(space,resolved,count,atCore,random,count===o.count?o.sites:[]);if(!layout)return null;
+  let walkSites=count===o.count?o.sites:[];
+  if(o.smart&&resolved.mode==='edge-walk-in'&&count!==o.count){
+    // The points factor can change the number of people while keeping the
+    // real entry already chosen for this raid.
+    const adjusted=count<o.count?o.sites.slice(0,count):raidEntries(w,random.rng,count,o.sites[0]);
+    if(!adjusted)return null;
+    walkSites=adjusted;
+  }
+  const layout=layoutRaidArrival333(space,resolved,count,atCore,random,walkSites);if(!layout)return null;
   const arrival:RaidArrival333={mode:resolved.mode,atCore,centers:layout.centers.map(c=>({...c})),...layout.memberGroups?{memberGroups:[...layout.memberGroups]}:{},...resolved.fallbackFrom?{fallbackFrom:resolved.fallbackFrom}:{}};
   if(layout.sites){
     const same=composition===o.composition&&layout.sites.length===o.sites.length&&layout.sites.every((c,i)=>c.x===o.sites[i]!.x&&c.z===o.sites[i]!.z);

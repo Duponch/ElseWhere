@@ -42,12 +42,14 @@ function command(world:World,tool:Tool):DesignateCommand {
     Object.assign(fixtureBuilding(world,'pod-launcher',9,8),{material:'steel'});
   if(tool==='wall-lamp'||tool==='wall-torch')
     Object.assign(fixtureBuilding(world,'wall',8,9),{material:'wood'});
-  if(tool==='build-bridge'||tool==='remove-bridge')world.tiles[8*world.width+8]={terrain:'marsh',...(tool==='remove-bridge'?{bridge:true}:{})};
+  if(tool==='build-bridge'||tool==='remove-bridge'||tool==='waterproof-conduit')world.tiles[8*world.width+8]={terrain:'marsh',...(tool==='remove-bridge'?{bridge:true}:{})};
   if(tool==='hopper')Object.assign(fixtureBuilding(world,'nutrient-paste-dispenser',10,8),{material:'steel',power:{on:true,parentId:null}});
   if(tool==='remove-floor')world.tiles[8*world.width+8]!.floor='wood-planks';
   if(isBuildableFloor(tool))return {type:'designate',kind:'lay-floor',floor:tool,x:8,z:8,orientation:0};
-  return {type:'designate',kind:tool as JobKind,x:8,z:8,orientation:0,
-    ...(placementMaterial(tool,'wood')?{material:placementMaterial(tool,'wood')}:{})};
+  // The current selection starts with sheep wool. The historical bedroll
+  // designator was already available with cloth before that textile arrived.
+  const material=tool==='bedroll'&&world.schemaVersion<454?'cloth':placementMaterial(tool,'wood');
+  return {type:'designate',kind:tool as JobKind,x:8,z:8,orientation:0,...material?{material}:{}};
 }
 function engineAdmission(world:World,tool:Tool):CommandResult {
   if(tool==='geothermal-generator'){

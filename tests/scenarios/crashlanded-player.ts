@@ -30,7 +30,7 @@ import { coolingDecisions } from './cooling-player.ts';
 
 export const crashlandedThreatActive=(w:World):boolean=>!!w.raids?.active||!!w.raids?.mechActive||!!w.wildlife?.animals.some(a=>a.manhunter&&a.state!=='dead'&&a.state!=='downed');
 
-function canInterruptForOrders(p:World['pawns'][number]):boolean {
+export function canInterruptForOrders(p:World['pawns'][number]):boolean {
   const health=p.health;
   return !(health?.foodPoisoning?.vomit||health?.cryptosleepSickness?.vomit||health?.toxicBuildup?.vomit
     ||health?.toxicBuildup?.vomitRequestedAt!==undefined||health?.flu?.vomit||health?.immuneDiseases?.malaria?.vomit);

@@ -6,18 +6,22 @@ import { newDoorState } from '../../src/sim/door-rules.ts';
 import { activeThreat, isColonist } from '../../src/sim/affiliation.ts';
 import { queryOrderOptions } from '../../src/sim/player-orders.ts';
 import { addGroundMaterial } from '../../src/sim/materials.ts';
+import { bornWimpRecord362 } from '../../src/sim/wimp-record-362.ts';
 import type { World } from '../../src/sim/types.ts';
 import type { Decision } from './colony-player.ts';
 
 /** Prepared clinic and controlled combatants, all initially healthy. The shot,
  * injury, delayed infection, consumption and recovery must occur in gameplay.
  * Nothing modifies disease rolls or inserts a medical condition. */
-export function infectionCamp(seed=11):World {
+export function infectionCamp(seed:number):World {
   const w=rescueEncounter();w.seed=seed;w.rng=seed;
   for(const [i,p] of w.pawns.slice(0,3).entries()) {
     p.name=['Ada','Noé','Mina'][i]!;p.schedule=defaultSchedule();p.priorities.bedrest=1;
-    p.priorities.patient=1;p.priorities.doctor=0;
+    p.priorities.patient=1;p.priorities.doctor=i===2?1:0;
   }
+  // Ada's ordinary pain threshold makes nonlethal incapacitation possible.
+  // At admission this trait owns an empty clinical record, without a wound.
+  const patient=w.pawns[0]!;patient.traits=['wimp'];bornWimpRecord362(patient,w.tick);
   w.pawns[2]!.skills.medicine={level:8,xp:0,dailyXp:0,passion:1};
   for(const [i,x] of [5,8,11].entries()){
     const bed=fixtureBuilding(w,'bed',x,25);if(i===0)Object.assign(bed,{medical:true});
@@ -50,15 +54,16 @@ export function infectionSummary(w:World) {
  * the retained enemy recovers; no pawn is deleted to protect the care journey. */
 export function infectionDecisions(w:World):Decision[] {
   const doctor=w.pawns[2]!,reserve=w.pawns[1]!;
-  // A defeated sentry remains a real injured person and can recover. Resume
-  // defense after the first rescue without waiting for a second casualty.
-  if(doctor.priorities.doctor===1&&w.pawns.some(p=>!isColonist(p)&&activeThreat(p))&&reserve.state!=='dead'&&reserve.state!=='downed') {
-    if(!reserve.draft)return [{reason:'La sentinelle se relève : mobiliser de nouveau la réserve.',command:{type:'draft',pawnIds:[reserve.id],enabled:true}}];
-    if(reserve.draft.holdFire)return [{reason:'Protéger la convalescence contre une reprise du combat.',command:{type:'fire-at-will',pawnIds:[reserve.id],enabled:true}}];
+  // The reserve covers the medic whenever the living sentry is a threat,
+  // including the initial exchange and any recovery after its first fall.
+  const threatened=w.pawns.some(p=>!isColonist(p)&&activeThreat(p));
+  if(threatened&&!reserve.mental?.crisis&&reserve.state!=='dead'&&reserve.state!=='downed') {
+    if(!reserve.draft)return [{reason:'Mobiliser la réserve face à la sentinelle pour couvrir les secours.',command:{type:'draft',pawnIds:[reserve.id],enabled:true}}];
+    if(reserve.draft.holdFire)return [{reason:'Autoriser le tir de couverture pendant les secours.',command:{type:'fire-at-will',pawnIds:[reserve.id],enabled:true}}];
     return [];
   }
   const combat=encounterDecisions(w);if(combat.length)return combat;
-  if(w.pawns.some(p=>!isColonist(p)&&activeThreat(p)))return [];
+  if(threatened)return [];
   if(doctor.priorities.doctor!==1)return [{reason:'La menace est neutralisée : confier les secours et les soins à la médecin.',command:{type:'priority',pawnId:doctor.id,work:'doctor',value:1}}];
   const patient=w.pawns[0]!;
   if(doctor.tend||doctor.rescue||doctor.feed||doctor.need||doctor.orders.active!==null||doctor.orders.queue.length||doctor.mental?.crisis||doctor.state==='dead'||doctor.state==='downed')return [];

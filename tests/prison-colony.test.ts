@@ -14,13 +14,7 @@ import { crashlandedThreatActive } from './scenarios/crashlanded-player.ts';
 import { survivorPlan } from './scenarios/survivor-player.ts';
 import { blockedCells,reachableCells,routeToJob } from '../src/sim/pathfinding.ts';
 import type { Command,World } from '../src/sim/types.ts';
-import { ITEM_DEFINITIONS,type ItemId } from '../src/sim/items.ts';
-/** Item opened by a resource pod event, from its label, with its quantity. */
-const podDelivery=(message:string):{item:ItemId;quantity:number}|undefined=>{
-  const match=message.match(/^Les capsules se sont ouvertes : (\d+) × (.+) à récupérer/);if(!match)return undefined;
-  const item=(Object.keys(ITEM_DEFINITIONS) as ItemId[]).find(id=>ITEM_DEFINITIONS[id].label===match[2]);
-  expect(item,message).toBeDefined();return {item:item!,quantity:Number(match[1])};
-};
+import {recordResourcePodDelivery,type ResourcePodLedger} from './scenarios/resource-pod-ledger.ts';
 
 // Project-owned Lisière world from the published V85 energy continuation.
 // gzip stores precisely those bytes; this is not a private RimWorld save.
@@ -29,9 +23,7 @@ const fixtureHash=createHash('sha256').update(fixtureBytes).digest('hex');
 const expectedFixtureHash='514086e50ea7a571dbdc8e5540e5c9cdcaa8113cc3dba51a7e06d69df1611fa3';
 const energyReport=JSON.parse(readFileSync('artifacts/energy-colony-v85.json','utf8')) as {player:EnergyPlayerState};
 const loadFixture=()=>deserializeWorld(fixtureBytes.toString('utf8'));
-interface Ledger {consumed:number;harvested:number;cooked:number;steelMined:number;componentsMined:number;medicineConsumed:number;meals:Record<number,number>;mealsByStation:Record<string,number>;
-  /** Resource pods (schema 305) deliver goods from outside the colony. */
-  podSteel?:number;podComponents?:number;podFood?:number;
+interface Ledger extends ResourcePodLedger {consumed:number;harvested:number;cooked:number;steelMined:number;componentsMined:number;medicineConsumed:number;meals:Record<number,number>;mealsByStation:Record<string,number>;
   /** Food a handler feeds an animal while taming, training or maintaining it
    * (Core feeds it at each lesson step): eaten with no meal event. */
   handlingFed?:number}
@@ -145,8 +137,7 @@ function runPrisonJourney(stopTick?:number):void {
     for(const e of w.events.filter(e=>e.tick===w.tick)){
       const eaten=e.message.match(/a mangé une portion \((\d+) ×/),person=[...names].find(([name])=>e.message.startsWith(`${name} `)),id=person?.[1];
       if(eaten){ledger.consumed+=Number(eaten[1]);if(id!==undefined){ledger.meals[id]=(ledger.meals[id]??0)+1;const p=w.pawns.find(p=>p.id===id);if(p?.prisoner&&id===player.targetId){player.fedCaptive++;player.milestones.fedCaptive??=w.tick;}if(id===player.recruitId)player.recruitMeals++;}}
-      const pod=podDelivery(e.message);
-      if(pod){if(pod.item==='steel')ledger.podSteel=(ledger.podSteel??0)+pod.quantity;else if(pod.item==='component')ledger.podComponents=(ledger.podComponents??0)+pod.quantity;else if(ITEM_DEFINITIONS[pod.item].kind==='food')ledger.podFood=(ledger.podFood??0)+pod.quantity;}
+      recordResourcePodDelivery(ledger,e.message);
       const harvest=e.message.match(/a récolté (\d+) (baies|riz|pommes de terre|maïs)/);if(harvest)ledger.harvested+=Number(harvest[1]);
       if(e.message.includes('a cuisiné 1 repas simple')){ledger.cooked++;const kind=person?stations.get(person[0]):undefined;expect(kind,e.message).toBeDefined();ledger.mealsByStation[kind!]=(ledger.mealsByStation[kind!]??0)+1;}
       if(e.message.includes('réduit la résistance de ')){player.conversations++;player.milestones.resistanceReduced??=w.tick;}

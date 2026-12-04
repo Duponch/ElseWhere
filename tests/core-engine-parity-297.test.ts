@@ -1,6 +1,7 @@
 import {expect,test} from 'vitest';
 import {deconstructionCamp,fixtureBuilding} from './scenarios/deconstruction.ts';
 import {controlledInjury} from './scenarios/health.ts';
+import {coreNeedPulseAt,hungerBeforeNextMeal,nextCoreNeedPulse} from './scenarios/needs-cadence.ts';
 import {applyCommand,advanceWorldCore297} from '../src/sim/engine.ts';
 import {effectiveCore297} from '../src/sim/core-phase-297.ts';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
@@ -53,7 +54,8 @@ test('Core1â€“9 do not spend another needs/work interval; the next real mac
   w.tiles[rock.z*w.width+rock.x]={terrain:'rock',stone:'granite'};
   command(w,{type:'designate',kind:'mine',...rock});
   const job=w.jobs.find(j=>j.kind==='mine')!;expect(job).toBeDefined();
-  until(w,()=>w.phaseCore297===0&&p.jobId===job.id&&p.state==='working'&&!!job.pickTicks&&workProgress(job)+1<job.pickTicks!/10,200);
+  until(w,()=>w.phaseCore297===0&&p.jobId===job.id&&p.state==='working'&&!!job.pickTicks&&workProgress(job)+1<job.pickTicks!/10
+    &&!coreNeedPulseAt(p.id,w.tick+1),200);
   const before={tick:w.tick,work:workProgress(job),hunger:p.hunger,rest:p.rest,skills:structuredClone(p.skills),damage:w.tiles[rock.z*w.width+rock.x]!.miningDamage};
   cores(w,9);
   expect(w.tick).toBe(before.tick);expect(w.phaseCore297).toBe(9);
@@ -61,7 +63,15 @@ test('Core1â€“9 do not spend another needs/work interval; the next real mac
   expect(p.skills).toEqual(before.skills);expect(w.tiles[rock.z*w.width+rock.x]!.miningDamage).toBe(before.damage);
   cores(w,1);
   expect(w.tick).toBe(before.tick+1);expect(w.phaseCore297).toBe(0);
-  expect(workProgress(job)).toBeCloseTo(before.work+1,12);expect(p.hunger).toBeLessThan(before.hunger);
+  expect(workProgress(job)).toBeCloseTo(before.work+1,12);
+  expect(p.hunger).toBe(before.hunger);expect(p.rest).toBe(before.rest);
+
+  const nextPulse=nextCoreNeedPulse(p.id,w.tick);
+  untilCore(w,nextPulse*10-1);
+  expect(p.hunger).toBe(before.hunger);expect(p.rest).toBe(before.rest);
+  cores(w,1);
+  expect(p.hunger).toBe(hungerBeforeNextMeal(w,p,before.tick,before.hunger));
+  expect(p.hunger).toBeLessThan(before.hunger);
 });
 
 test.skip('SUPERSEDED by core-reclick-paid-progress: command now engages at the already played Core',()=>{

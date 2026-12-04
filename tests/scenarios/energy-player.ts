@@ -23,7 +23,7 @@ import { BLOOD_UNIT } from '../../src/sim/injury-rules.ts';
 import { FEED_HUNGER,needsAssistedFeeding } from '../../src/sim/feeding-rules.ts';
 import { wantsRescue } from '../../src/sim/rescue.ts';
 import { medicalWorkRefusal,pawnBody } from '../../src/sim/health-rules.ts';
-import { crashlandedDecisions,crashlandedThreatActive } from './crashlanded-player.ts';
+import { canInterruptForOrders,crashlandedDecisions,crashlandedThreatActive } from './crashlanded-player.ts';
 import { survivorPlan } from './survivor-player.ts';
 import type { Decision } from './colony-player.ts';
 import type { Cell, DesignateCommand, StructureKind, World, WorkType } from '../../src/sim/types.ts';
@@ -116,7 +116,7 @@ export function energyDecisionDue(w:World,s?:EnergyPlayerState):boolean {
 export function energyRecoveryDecisions(w:World):Decision[]|undefined {
   if(crashlandedThreatActive(w))return;
   const people=w.pawns.filter(p=>isColonist(p)&&p.state!=='dead');
-  const drafted=people.filter(p=>p.draft&&p.state!=='downed'&&!p.mental?.crisis);
+  const drafted=people.filter(p=>p.draft&&p.state!=='downed'&&!p.mental?.crisis&&canInterruptForOrders(p));
   if(drafted.length)return [{reason:'La menace est terminée : démobiliser au prochain contrôle pour rendre possibles le secours et les soins civils.',
     command:{type:'draft',pawnIds:drafted.map(p=>p.id),enabled:false}}];
   const bleeding=(p:typeof people[number])=>p.health?medicalBleed(p.health):0;
@@ -197,13 +197,14 @@ export function energyTransitionDecisions(w:World,s:EnergyPlayerState):Decision[
   }
   return [];
 }
-export function energyDecisions(w:World,s:EnergyPlayerState):Decision[] {
+/** An active defensive raid can reuse this pilot without an electricity notebook. */
+export function energyDecisions(w:World,s?:EnergyPlayerState):Decision[] {
   const recovery=energyRecoveryDecisions(w);if(recovery!==undefined)return recovery;
   // The extra cadence performs no ordinary camp, mining or construction scan.
-  if(electricalTransition(s)&&w.tick%250!==0&&!crashlandedThreatActive(w))return energyTransitionDecisions(w,s);
+  if(s&&electricalTransition(s)&&w.tick%250!==0&&!crashlandedThreatActive(w))return energyTransitionDecisions(w,s);
   const base=crashlandedDecisions(w);
   if(w.raids?.active){
-    const people=w.pawns.filter(p=>isColonist(p)&&p.state!=='dead'&&p.state!=='downed'&&!p.mental?.crisis);
+    const people=w.pawns.filter(p=>isColonist(p)&&p.state!=='dead'&&p.state!=='downed'&&!p.mental?.crisis&&canInterruptForOrders(p));
     if(people.some(p=>!p.draft))return [{reason:'La lettre annonce une attaque : mobiliser toutes les personnes présentes afin qu’aucune ne poursuive son travail dans la ligne de tir.',command:{type:'draft',pawnIds:people.map(p=>p.id),enabled:true}}];
     // The shared animal policy already selects its physical retreat and target.
     if(w.wildlife?.animals.some(a=>a.manhunter&&a.state!=='dead'&&a.state!=='downed'))return base;
@@ -295,6 +296,7 @@ export function energyDecisions(w:World,s:EnergyPlayerState):Decision[] {
       out.push({reason:'Rejoindre le poste réel devant le dortoir afin de couvrir la retraite avec l’arme équipée.',command:{type:'draft-move',pawnIds:[p.id],target:camp.pin,queue:false}});
     return out;
   }
+  if(!s)throw Error('Energy campaign requires its electricity notebook outside a raid.');
   if(w.pawns.some(p=>p.draft)||base.some(d=>d.command.type.startsWith('order-tend')||d.command.type==='order-feed'||d.command.type==='order-rescue'))return base;
   const maintenance=energyHomeDecisions(w,s);if(maintenance.length)return maintenance;
   const out=base.filter(d=>d.command.type!=='priority'),p=energyPlan(s),colonists=w.pawns.filter(isColonist),builder=colonists.reduce((a,b)=>a.skills.construction.level>=b.skills.construction.level?a:b),cook=colonists.reduce((a,b)=>(a.skills.cooking?.level??0)>=(b.skills.cooking?.level??0)?a:b),grower=colonists.find(q=>q!==builder&&q!==cook)!;

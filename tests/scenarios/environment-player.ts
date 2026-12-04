@@ -1,5 +1,9 @@
 import { isColonist } from '../../src/sim/affiliation.ts';
 import { canDesignate } from '../../src/sim/engine.ts';
+import { animalCorpseItem } from '../../src/sim/corpses.ts';
+import { equippedWeapon,isRangedWeaponItem } from '../../src/sim/equipment-rules.ts';
+import { ticksUntilRot } from '../../src/sim/food-preservation.ts';
+import { availableNutrition } from '../../src/sim/items.ts';
 import { footprintCells,STRUCTURE_DEFINITIONS } from '../../src/sim/definitions.ts';
 import { deliveredMaterial,requiredMaterial } from '../../src/sim/construction-materials.ts';
 import { isPowerActive } from '../../src/sim/power-rules.ts';
@@ -11,7 +15,7 @@ import { climateDate,climateTick } from '../../src/sim/site-climate.ts';
 import { isPlant,plantGrowth,plantTemperatureFactor } from '../../src/sim/plants.ts';
 import { isGrowingTerrain } from '../../src/sim/soil.ts';
 import { windClearance,windObstructions } from '../../src/sim/wind-rules.ts';
-import { blockedCells } from '../../src/sim/pathfinding.ts';
+import { blockedCells,reachableCells,routeCost,routeToJob } from '../../src/sim/pathfinding.ts';
 import { captureStandability } from '../../src/sim/furniture-travel.ts';
 import { queryArea } from '../../src/sim/designation.ts';
 import { prisonDecisions,prisonWoodDecisions,type PrisonPlayerState } from './prison-player.ts';
@@ -116,6 +120,33 @@ function miningDecisions(w:World,s:EnvironmentPlayerState,planned:Decision[]):De
   }return out;
 }
 
+function reserveHuntingDecisions(w:World):Decision[] {
+  const people=w.pawns.filter(p=>isColonist(p)&&p.state!=='dead');
+  if(availableNutrition(w)>=people.length*3.2)return [];
+  const station=w.structures.find(s=>s.bills?.some(b=>b.recipe==='butcher-creature'));
+  const bill=station?.bills?.find(b=>b.recipe==='butcher-creature');
+  if(!station||!bill)return [];
+  const accepts=(item:string)=>(bill.filters as Record<string,boolean>)[item]===true;
+  const freshBody=w.piles.some(p=>p.owner.type==='ground'&&p.kind==='corpse'&&accepts(p.item)
+    &&distance(p.owner,station)<=bill.radius**2&&ticksUntilRot(p,w.tick)>0);
+  if(freshBody){
+    return bill.target===0||bill.suspended?[{reason:'Dépecer une dépouille fraîche quand les réserves baissent.',command:{
+      type:'bill-update',structureId:station.id,billId:bill.id,settings:{...bill,mode:'times',target:1,suspended:false},
+    }}]:[];
+  }
+  if(w.hunting?.targets.length||people.some(p=>p.hunting||p.haul?.phase==='deliver'&&p.haul.destination.type==='stockpile'&&p.haul.destination.forHunting))return [];
+  const hunter=people.find(p=>p.state!=='downed'&&!p.draft&&!p.mental?.crisis&&p.hunger>40&&p.rest>30&&p.priorities.hunt>0
+    &&isRangedWeaponItem(equippedWeapon(w,p)?.item)&&equippedWeapon(w,p)?.item!=='emp-launcher');
+  if(!hunter)return [];
+  const reach=reachableCells(w,hunter,blockedCells(w),new Set<number>());
+  const target=w.wildlife?.animals.filter(a=>a.state!=='dead'&&!a.domestic&&!a.traderCarrier390&&accepts(animalCorpseItem(a.species)))
+    .flatMap(a=>{const path=routeToJob(w,a,reach,true);return path?[{animal:a,cost:routeCost(w,path,reach)}]:[];})
+    .sort((a,b)=>a.cost-b.cost||a.animal.id-b.animal.id)[0]?.animal;
+  return target?[{reason:'Renouveler les réserves par une seule chasse accessible pendant la croissance du riz.',command:{
+    type:'hunt',animalId:target.id,enabled:true,
+  }}]:[];
+}
+
 /** Current stocks, weather, people and power only. No future weather or raid
  * deadline is consulted, and no temperature/growth/resistance is changed. */
 export function environmentDecisions(w:World,s:EnvironmentPlayerState):Decision[] {
@@ -184,6 +215,7 @@ export function environmentDecisions(w:World,s:EnvironmentPlayerState):Decision[
     if(wanted!==on)out.push({reason:wanted?'Démarrer physiquement le générateur de secours avant épuisement de la batterie.':'Économiser le bois quand les réserves électriques sont reconstituées.',command:{type:'power-flick',structureId:generator.id,on:wanted}});
   }
   out.push(...miningDecisions(w,s,out),...prisonWoodDecisions(w,s.prison.campAnchor,out));
+  if(!out.some(d=>d.command.type==='hunt'))out.push(...reserveHuntingDecisions(w));
   const last=new Map<string,Decision>(),plain:Decision[]=[];
   for(const d of out){const c=d.command;if(c.type==='priority')last.set(`priority:${c.pawnId}:${c.work}`,d);else if(c.type==='designate')last.set(`designate:${c.kind}:${c.x}:${c.z}`,d);else plain.push(d);}
   return [...last.values(),...plain];

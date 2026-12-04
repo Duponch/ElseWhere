@@ -274,8 +274,8 @@ test('V90 natural colony continuation: furniture, flower pot and leather apparel
       checkpointRaid();
       // Reuse the established energy-colony raid policy: everybody is
       // mobilised, unarmed civilians enter the shelter and the armed colonist
-      // covers them. The active-raid branch returns before consulting state.
-      for (const decision of energyDecisions(world, undefined as never)) {
+      // covers them. This campaign owns no electrical transition notebook.
+      for (const decision of energyDecisions(world)) {
         accept(world, decision.command);
         journal.push({ tick: world.tick, command: decision.command });
       }
@@ -358,7 +358,10 @@ test('V90 natural colony continuation: furniture, flower pot and leather apparel
         equipmentOrdered = product.owner.type === 'apparel' && product.owner.pawnId === wearer.id;
       }
     }
-    if (productId !== undefined && !equipmentOrdered && !wearer.equipmentTask && wearer.orders.active === null && !wearer.need && wearer.state === 'idle') {
+    // An accepted fitting can be interrupted when a raid mobilises the wearer.
+    // Keep the receipt and resume the same physical garment after the danger.
+    if (productId !== undefined && !wornProduct() && !wearer.draft && !wearer.equipmentTask
+      && wearer.orders.active === null && wearer.orders.queue.length === 0 && !wearer.need && wearer.state === 'idle' && !crashlandedThreatActive(world)) {
       const product = world.piles.find(pile => pile.id === productId);
       if (product) {
         const result = applyCommand(world, { type: 'order-equipment', pawnId: wearer.id, itemId: product.id, action: 'wear', queue: false });

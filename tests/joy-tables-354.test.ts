@@ -1,6 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { FURNITURE_METALS_474 } from '../src/sim/furniture-stats';
+import { structureMaxHp, structureFlammability } from '../src/sim/thing-damage-rules';
+import { placementMaterial } from '../src/ui/construction-controls';
+import { constructionMaterialLines, constructionThingLabel } from '../src/ui/construction-material-presentation';
+import { convertRwsSave } from '../src/import/rimworld/convert';
+import { readRwsSave } from '../src/import/rimworld/rws-save';
 import { applyCommand, createWorld, stepWorld } from '../src/sim/engine';
-import { constructionRecipe, constructionSkillRequired, validConstructionMaterial } from '../src/sim/construction-materials';
+import { constructionMaterials, constructionRecipe, constructionSkillRequired, validConstructionMaterial } from '../src/sim/construction-materials';
 import { footprintCells } from '../src/sim/definitions';
 import { initialRecreation, recreationKind } from '../src/sim/recreation-rules';
 import { recreationSiteValid } from '../src/sim/recreation-space';
@@ -15,9 +22,9 @@ import { structureRoomMarketValue } from '../src/sim/room-market-value';
 import { structureBeauty } from '../src/sim/room-beauty';
 import { architectToolAvailable } from '../src/ui/architect-availability';
 import {
-  JOY_TABLES_354, JOY_TABLE_KINDS_354, joyTableGainFactor354, joyTableRing354, joyTableTechAllows354, type JoyTableKind354,
+  JOY_TABLES_354, JOY_TABLE_KINDS_354, LEISURE_METALS_SCHEMA, joyTableGainFactor354, joyTableRing354, joyTableTechAllows354, type JoyTableKind354,
 } from '../src/sim/joy-tables-354';
-import { asOldSchema,numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema';
+import { asNumberOnly,asOldSchema,numberOnlyWorld,readHistoricalSave,withoutLeisureFurnitureMetals } from './scenarios/old-schema';
 import { initializeDeclaredFixtureTick297 } from './scenarios/initial-core-clock-v492';
 import { enclosedRoom } from './scenarios/cleanliness';
 import { SCHEMA_VERSION, type Pawn, type Structure, type World } from '../src/sim/types';
@@ -45,6 +52,75 @@ function place(w:World,kind:Structure['kind'],x:number,z:number,extra:Partial<St
   const s:Structure={id:w.nextId++,kind,x,z,orientation:0,footprint:'standard',material:'wood',...extra};
   w.structures.push(s);return s;
 }
+
+describe('Core Metallic Stuff for recreation furniture',()=>{
+ it('offers the four metals and retains the fixed ingredients, work and Core material stats',()=>{
+  const historical=LEISURE_METALS_SCHEMA-1;
+  for(const kind of ['horseshoes',...JOY_TABLE_KINDS_354])for(const metal of FURNITURE_METALS_474){
+   expect(constructionMaterials(kind),kind).toContain(metal);
+   expect(validConstructionMaterial(kind,metal,historical),kind).toBe(false);
+   expect(placementMaterial(kind,metal),kind).toBe(metal);
+  }
+  const w=open();
+  const billiards=place(w,'billiards-table',20,20,{material:'plasteel',quality:'normal'});
+  const poker=place(w,'poker-table',25,25,{material:'gold',quality:'normal'});
+  expect(constructionRecipe(billiards)).toEqual({ingredients:[
+   {item:'plasteel',quantity:80},{item:'cloth',quantity:80},{item:'wood',quantity:30},
+  ],coreWork:26400,work:2640});
+  expect(constructionRecipe(poker)).toEqual({ingredients:[
+   {item:'gold',quantity:50},{item:'cloth',quantity:50},{item:'wood',quantity:25},
+  ],coreWork:9000,work:900});
+  expect(constructionMaterialLines(poker).map(({item,required})=>[item,required])).toEqual([['gold',50],['cloth',50],['wood',25]]);
+  expect(constructionThingLabel('Table de poker',poker)).toBe('Table de poker en or');
+  expect(structureMaxHp(billiards)).toBe(700);
+  expect(structureFlammability(billiards)).toBe(0);
+  expect(structureMaxHp(poker)).toBe(150);
+  expect(structureFlammability(poker)).toBe(.4);
+  expect(structureBeauty(poker)).toBe(20);
+  expect(structureMaxHp(place(w,'horseshoes',28,25,{material:'silver'}))).toBe(52);
+  expect(structureMaxHp(place(w,'hoopstone-ring',30,25,{material:'gold'}))).toBe(60);
+  expect(structureMaxHp(place(w,'game-of-ur-board',32,25,{material:'uranium',quality:'normal'}))).toBe(225);
+ });
+
+ it('refuses future Stuff in an old save and migrates a prepared plan by its number alone',()=>{
+  const world=open();
+  const command={type:'designate',kind:'poker-table',x:20,z:20,material:'gold'} as const;
+  delete world.research!.complexFurniture;
+  expect(applyCommand(world,command).ok).toBe(false);
+  world.research!.complexFurniture={points:COMPLEX_FURNITURE_RESEARCH_COST,completedAt:0};
+  expect(applyCommand(world,command).ok).toBe(true);
+  const saved=serializeWorld(world),historical=LEISURE_METALS_SCHEMA-1;
+  expect(()=>deserializeWorld(asOldSchema(saved,historical))).toThrow(/Invalid version.*material/i);
+  const before=withoutLeisureFurnitureMetals(saved);
+  expect(serializeWorld(deserializeWorld(asOldSchema(before,historical)))).toBe(asNumberOnly(before,historical));
+ });
+
+ it('imports metallic placed, planned, delivered and minified furniture with exact reload',()=>{
+  const source=readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8');
+  const additions='<thing Class="Building"><def>BilliardsTable</def><id>MetalBillard</id><map>0</map><pos>(15, 0, 5)</pos><rot>0</rot><stuff>Plasteel</stuff><quality>Normal</quality><health>650</health></thing>'
+   +'<thing Class="Blueprint_Build"><def>Blueprint_BilliardsTable</def><id>MetalPlan</id><map>0</map><pos>(13, 0, 10)</pos><rot>0</rot><stuffToUse>Silver</stuffToUse></thing>'
+   +'<thing Class="Frame"><def>Frame_PokerTable</def><id>MetalFrame</id><map>0</map><pos>(4, 0, 14)</pos><rot>0</rot><stuff>Gold</stuff><workDone>100</workDone><resourceContainer><innerList><li><def>Gold</def><stackCount>14</stackCount></li></innerList></resourceContainer></thing>'
+   +'<thing Class="MinifiedThing"><def>MinifiedThing</def><id>MetalPack</id><map>0</map><pos>(17, 0, 8)</pos><innerContainer><innerList><li Class="Building"><def>HorseshoesPin</def><id>MetalHorseshoes</id><pos>(17, 0, 9)</pos><stuff>Uranium</stuff><health>180</health></li></innerList></innerContainer></thing>'
+   +'<thing Class="Blueprint_Build"><def>Blueprint_Bookcase</def><id>MetalBookcase</id><map>0</map><pos>(14, 0, 16)</pos><rot>0</rot><stuffToUse>Gold</stuffToUse></thing>'
+   +'<thing Class="Blueprint_Build"><def>Blueprint_BookcaseSmall</def><id>MetalSmallBookcase</id><map>0</map><pos>(18, 0, 15)</pos><rot>0</rot><stuffToUse>Silver</stuffToUse></thing>'
+   +'<thing Class="Blueprint_Build"><def>Blueprint_AnimalSleepingBox</def><id>MetalBox</id><map>0</map><pos>(17, 0, 15)</pos><rot>0</rot><stuffToUse>Uranium</stuffToUse></thing>';
+  const result=convertRwsSave(readRwsSave(source.replace('</things>',additions+'</things>')),{planet:false});
+  const world=result.world,id=(key:string)=>result.thingIds.get(key);
+  const production=JSON.stringify([...result.notes.tallies.get('production')?.values()??[]]);
+  expect(world.structures.find(s=>s.id===id('MetalBillard'))).toMatchObject({kind:'billiards-table',material:'plasteel',damage:50});
+  expect(world.jobs.find(job=>job.id===id('MetalPlan')),production).toMatchObject({kind:'billiards-table',material:'silver',construction:'blueprint'});
+  const frame=world.jobs.find(job=>job.id===id('MetalFrame'));
+  expect(frame).toMatchObject({kind:'poker-table',material:'gold',construction:'frame'});
+  expect(world.piles.filter(pile=>pile.owner.type==='job'&&pile.owner.jobId===frame!.id).map(pile=>[pile.item,pile.quantity])).toEqual([['gold',14]]);
+  expect(world.packed.find(p=>p.building.id===id('MetalPack'))?.building).toMatchObject({kind:'horseshoes',material:'uranium',damage:8});
+  expect(world.jobs.find(job=>job.id===id('MetalBookcase'))).toMatchObject({kind:'bookcase',material:'gold',construction:'blueprint'});
+  expect(world.jobs.find(job=>job.id===id('MetalSmallBookcase'))).toMatchObject({kind:'small-bookcase',material:'silver',construction:'blueprint'});
+  expect(world.jobs.find(job=>job.id===id('MetalBox'))).toMatchObject({kind:'animal-sleeping-box',material:'uranium',construction:'blueprint'});
+  expect(validateWorld(world)).toEqual([]);
+  const saved=serializeWorld(world);
+  expect(serializeWorld(deserializeWorld(saved))).toBe(saved);
+ },SLOW);
+});
 
 describe('schema 354 joy tables: Core 1.6 billiards, poker, hoopstone ring and Game of Ur', () => {
  it('takes every number from Buildings_Joy, JoyGivers and Jobs_Joy', () => {

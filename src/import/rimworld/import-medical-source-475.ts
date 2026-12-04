@@ -1,4 +1,4 @@
-/** Core DoBill toil 4: a unique, exclusively reserved ground dose, before
+/** Core DoBill toil 4: one dose from an exclusively reserved ground stack, before
  * StartCarryThing or selection of the patient's future interaction cell. */
 import type {ImportContext} from './convert.ts';
 import type {ImportedMedicalBill458} from './import-medical-bills-458.ts';
@@ -11,7 +11,7 @@ import {isMedicine,medicineAllowed} from '../../sim/medicine-rules.ts';
 import {materialAllowedForPlayer256} from '../../sim/material-permission-256.ts';
 import {surgeryReason} from '../../sim/surgery.ts';
 import {validateSurgeries} from '../../sim/surgery-save.ts';
-import type {SurgeryRequest} from '../../sim/surgery-state.ts';
+import {SURGERY_STACK_SOURCE_SCHEMA,type SurgeryRequest} from '../../sim/surgery-state.ts';
 import type {Pawn} from '../../sim/types.ts';
 import {surgicalDoseTouchRoute476} from '../../sim/surgery-touch-476.ts';
 
@@ -32,9 +32,9 @@ export function bindImportedMedicalSource475(j:Preparation,c:ImportedMedicalBill
   ||referencedThingId(text(job,'targetC'))||importedMovementCell(ctx,job,'targetC'))return refuse('La source ne prouve pas une dose unique encore à prendre sans future place de dépôt.');
  const jobId=num(job,'loadID'),id=ctx.thingIds.get(referencedThingId(text(job,'targetB'))??''),pile=w.piles.find(q=>q.id===id);
  if(!Number.isSafeInteger(jobId)||jobId!<0)return refuse('Identité du travail opératoire source absente.');
- if(!pile||pile.kind!=='medicine'||pile.quantity!==1||pile.owner.type!=='ground'||!isMedicine(pile.item)
+ if(!pile||pile.kind!=='medicine'||!Number.isSafeInteger(pile.quantity)||pile.quantity<1||pile.quantity>1&&w.schemaVersion<SURGERY_STACK_SOURCE_SCHEMA||pile.owner.type!=='ground'||!isMedicine(pile.item)
   ||!materialAllowedForPlayer256(pile)||!medicineAllowed(patient,pile.item)||!c.allowedMedicine?.includes(pile.item)||!allowedAreaAllows(w,p,pile.owner)
-  ||w.piles.some(q=>q.owner.type==='pawn'&&q.owner.pawnId===p.id)||w.packed.some(q=>q.owner.type==='pawn'&&q.owner.pawnId===p.id))return refuse('La source originale n’est pas une dose unique et autorisée au sol, sans cargaison du médecin.','model');
+  ||w.piles.some(q=>q.owner.type==='pawn'&&q.owner.pawnId===p.id)||w.packed.some(q=>q.owner.type==='pawn'&&q.owner.pawnId===p.id))return refuse('La source originale ne contient pas de dose accessible au sol pour ce médecin sans cargaison.','model');
  const targetId=(r:XmlNode)=>ctx.thingIds.get(referencedThingId(text(r,'target'))??'');
  const reservations=items(ctx.map.node,'reservationManager/reservations');
  for(const target of [patient.id,pile.id]){
@@ -58,5 +58,5 @@ export function bindImportedMedicalSource475(j:Preparation,c:ImportedMedicalBill
  p.planCooldown=0;applyImportedMovement(p,movement);
  const reason=surgeryReason(w,p,patient,true),errors=reason?[reason]:validateSurgeries(w,w.schemaVersion);
  if(errors.length){for(const key of Object.keys(p))if(!Object.hasOwn(old,key))delete (p as unknown as Record<string,unknown>)[key];Object.assign(p,old);return refuse(errors.join(' '),'model');}
- return {ok:true,detail:'Même patient et dose unique au sol réservés exclusivement. Pas payé vers la source conservé ; chevet choisi seulement après sa prise réelle, sans consommation, anesthésie ni travail anticipés. '+movement.detail};
+ return {ok:true,detail:'Même patient et même pile au sol réservés en entier. Le pas payé vers la source est conservé. Le médecin prélèvera une dose et choisira alors le chevet, sans consommation, anesthésie ni travail anticipés. '+movement.detail};
 }

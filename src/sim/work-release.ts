@@ -241,7 +241,8 @@ export function releaseAssignments(world:World,pawn:Pawn,despawning=false,ownerL
     world.jobs=world.jobs.filter(j=>j!==releasedJob);
     for(const p of world.pawns)p.orders.queue=p.orders.queue.filter(o=>o!==releasedJob.id);
   }
-  const reopensNeeds=world.schemaVersion>=MAP_NEED_CADENCE_SCHEMA_467&&(releasedJob?.id===pawn.jobId||pawn.need!==null||pawn.recreation.task!==null||hasPersonalCivilTask(pawn));
+  // Only a pawn staying on this map can run its local needs tree again.
+  const reopensNeeds=!despawning&&world.schemaVersion>=MAP_NEED_CADENCE_SCHEMA_467&&(releasedJob?.id===pawn.jobId||pawn.need!==null||pawn.recreation.task!==null||hasPersonalCivilTask(pawn));
   clearReleasedPawnAssignments259(pawn);
   if(reopensNeeds)pawn.needCooldown=0;
   if(ownerLoss)delete pawn.orderedQueue378;

@@ -79,7 +79,6 @@ tests/group-return-passive-v216.test.ts
 tests/group-snapshot-v216.test.ts
 tests/group-social-projection-v413.test.ts
 tests/growing-construction-v361.test.ts
-tests/habitat-apparel-natural.test.ts
 tests/healroot-demo-v179.test.ts
 tests/hospital-bed-save-v205.test.ts
 tests/human-sleeping-spot-bridge.test.ts

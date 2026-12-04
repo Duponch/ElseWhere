@@ -8,6 +8,7 @@ import {orderedHumanCandidates379} from './human-roster-379.ts';
 import {terrainJournalReadOwner,terrainReadScope} from './terrain-read-scope.ts';
 import {verifyTerrainWriteCaches} from './terrain-mutation-journal.ts';
 import {pileById,appendPileEntries} from './pile-identity-directory.ts';
+import type {SurgeryTask} from './surgery-state.ts';
 import {isSchema298OrLater} from './schema-compatibility-257.ts';
 import {validAiCorePile298} from './victory-content-save-298.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -235,6 +236,12 @@ export function depositMaterialPart(world:World,source:MaterialPile,cell:Cell,qu
   while(remaining){const moved=Math.min(remaining,ITEM_DEFINITIONS[source.item].stackLimit);appendPileEntries(world.piles,{...source,...copyPileCondition(source),...source.weapon?{weapon:{...source.weapon}}:{},id:world.nextId++,quantity:moved,owner:{type:'ground',x:cell.x,z:cell.z}});remaining-=moved;}
   markPileContentWrite379(source).quantity-=quantity;refreshStock(world);return true;
 }
+/** An unlocated operating job claims the live source stack, not its eventual dose. */
+function surgicalSourceQuantity(world:World,task:SurgeryTask):number {
+ const medicine=task.medicine!;
+ return task.bedId===undefined?(pileById(world,medicine.sourcePileId)?.quantity??medicine.quantity):medicine.quantity;
+}
+
 function physicalReservedSource(world: World, pileId: number, exceptPawn?: number, exceptTreeJob?:number,exceptPawns?:ReadonlySet<number>): number {
   const candidates=sourceReservationCandidates379(world);
   let quantity = commercialReservedQuantity(world,pileId,exceptPawn)+groupReservedQuantity(world,pileId);
@@ -264,7 +271,7 @@ function physicalReservedSource(world: World, pileId: number, exceptPawn?: numbe
       if(pawn.animalHandling?.phase==='pickup'&&pawn.animalHandling.sourcePileId===pileId)quantity+=pawn.animalHandling.quantity;
       if(pawn.wildManTame470?.phase==='pickup'&&pawn.wildManTame470.sourcePileId===pileId)quantity+=pawn.wildManTame470.quantity;
       if(pawn.animalCare?.phase==='pickup'&&pawn.animalCare.medicine?.sourcePileId===pileId)quantity+=pawn.animalCare.medicine.quantity;
-      if(pawn.surgery?.phase==='pickup'&&pawn.surgery.medicine?.sourcePileId===pileId)quantity+=pawn.surgery.medicine.quantity;
+      if(pawn.surgery?.phase==='pickup'&&pawn.surgery.medicine?.sourcePileId===pileId)quantity+=surgicalSourceQuantity(world,pawn.surgery);
       const humanIngredients=pawn.surgery?.ingredients,animalIngredients=pawn.animalCare?.ingredients;
       if(humanIngredients)for(const i of humanIngredients)if(i.pileId===pileId&&i.stage!=='held')quantity+=i.quantity;
       if(animalIngredients)for(const i of animalIngredients)if(i.pileId===pileId&&i.stage!=='held')quantity+=i.quantity;
@@ -371,7 +378,7 @@ export function createSourceReservationRead379(world:World,pileIds?:readonly num
     if(p.animalHandling?.phase==='pickup')add(p.animalHandling.sourcePileId,p.animalHandling.quantity);
     if(p.wildManTame470?.phase==='pickup')add(p.wildManTame470.sourcePileId,p.wildManTame470.quantity);
     if(p.animalCare?.phase==='pickup'&&p.animalCare.medicine)add(p.animalCare.medicine.sourcePileId,p.animalCare.medicine.quantity);
-    if(p.surgery?.phase==='pickup'&&p.surgery.medicine)add(p.surgery.medicine.sourcePileId,p.surgery.medicine.quantity);
+    if(p.surgery?.phase==='pickup'&&p.surgery.medicine)add(p.surgery.medicine.sourcePileId,surgicalSourceQuantity(world,p.surgery));
     const humanIngredients=p.surgery?.ingredients,animalIngredients=p.animalCare?.ingredients;
     if(humanIngredients)for(const i of humanIngredients)if(i.stage!=='held')add(i.pileId,i.quantity);
     if(animalIngredients)for(const i of animalIngredients)if(i.stage!=='held')add(i.pileId,i.quantity);
@@ -449,7 +456,7 @@ export function reservedSourcesByPile(world: World, exceptPawn?: number): Readon
       if (pawn.animalHandling?.phase === 'pickup') add(pawn.animalHandling.sourcePileId, pawn.animalHandling.quantity);
       if (pawn.wildManTame470?.phase === 'pickup') add(pawn.wildManTame470.sourcePileId, pawn.wildManTame470.quantity);
       if (pawn.animalCare?.phase === 'pickup' && pawn.animalCare.medicine) add(pawn.animalCare.medicine.sourcePileId, pawn.animalCare.medicine.quantity);
-      if (pawn.surgery?.phase === 'pickup' && pawn.surgery.medicine) add(pawn.surgery.medicine.sourcePileId, pawn.surgery.medicine.quantity);
+      if (pawn.surgery?.phase === 'pickup' && pawn.surgery.medicine) add(pawn.surgery.medicine.sourcePileId,surgicalSourceQuantity(world,pawn.surgery));
       const humanIngredients=pawn.surgery?.ingredients,animalIngredients=pawn.animalCare?.ingredients;
       if(humanIngredients)for(const i of humanIngredients)if(i.stage!=='held')add(i.pileId,i.quantity);
       if(animalIngredients)for(const i of animalIngredients)if(i.stage!=='held')add(i.pileId,i.quantity);

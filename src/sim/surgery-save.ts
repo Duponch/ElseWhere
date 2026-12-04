@@ -127,7 +127,7 @@ export function validateSurgeries(w:World,version:number,onlyBedIds?:ReadonlySet
     // The engine suspends that provider while this physical service is active.
     if(p.jobId!==null||p.haul||p.cooking||p.need||p.recreation.task||p.tend||p.feed||p.rescue||p.ward||p.research||p.animalCare||p.animalHandling||p.equipmentTask||p.hunting||p.burial||p.cleaning||p.firefighting||p.interruptedCargo)errors.push('Surgery conflicts with another doctor activity.');
     if(!isLocatedSurgery475(t)){
-      if(p.state!=='moving'||!patient||!validSurgeryPickup475(w,p,patient,t))errors.push('Invalid exclusive surgical source pickup.');
+      if(p.state!=='moving'||!patient||!validSurgeryPickup475(w,p,patient,t,version))errors.push('Invalid exclusive surgical source pickup.');
       continue;
     }
     if(t.phase==='work'){

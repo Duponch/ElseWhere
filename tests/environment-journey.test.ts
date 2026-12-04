@@ -15,6 +15,7 @@ import { metalAccount } from './scenarios/energy-player.ts';
 import type { PrisonPlayerState } from './scenarios/prison-player.ts';
 import { environmentDecisions,environmentSummary,newEnvironmentPlayer,observeEnvironment,type EnvironmentPlayerState } from './scenarios/environment-player.ts';
 import { crashlandedThreatActive } from './scenarios/crashlanded-player.ts';
+import {recordResourcePodDelivery,type ResourcePodLedger} from './scenarios/resource-pod-ledger.ts';
 import type { Command,World } from '../src/sim/types.ts';
 
 // Exact project-owned Lisière continuation after the published V86 recruitment.
@@ -24,7 +25,7 @@ const fixtureHash=createHash('sha256').update(fixtureBytes).digest('hex');
 const expectedFixtureHash='8425c61539267e77315d43c91d5c036de5ea8a9b675d5ec48db8685c3818dbe5';
 const prisonReport=JSON.parse(readFileSync('artifacts/prison-colony-v86.json','utf8')) as {player:PrisonPlayerState};
 const loadFixture=()=>deserializeWorld(fixtureBytes.toString('utf8'));
-interface Ledger {consumed:number;harvested:number;cooked:number;steelMined:number;componentsMined:number}
+interface Ledger extends ResourcePodLedger {consumed:number;harvested:number;cooked:number;steelMined:number;componentsMined:number}
 interface Checkpoint { woodLedger:WoodLedger;repairLedger:RepairLedger;
   protocol:'environment-v87';fixtureHash:string;world:string;player:EnvironmentPlayerState;ledger:Ledger;
   initial:{wood:number;food:number;animalEaten:number;steel:number;component:number};
@@ -76,9 +77,9 @@ function runEnvironmentJourney():void {
     expect(validateWorld(w),c).toEqual([]);
     expect(player.initialPeople.every(id=>w.pawns.some(p=>p.id===id&&isColonist(p)&&p.state!=='dead')),c).toBe(true);
     expect(conservedWood(w,woodLedger),c).toBeCloseTo(initial.wood,7);
-    expect(metalAccount(w,'steel')+fireItem(w,'steel'),c).toBe(initial.steel+ledger.steelMined);
-    expect(metalAccount(w,'component')+fireItem(w,'component')+repairLedger.spent,c).toBe(initial.component+ledger.componentsMined);
-    expect(foodAccount(w)+fireFood(w)+ledger.consumed+9*ledger.cooked+(w.wildlife?.eatenItems??0)-initial.animalEaten,c).toBe(initial.food+ledger.harvested);
+    expect(metalAccount(w,'steel')+fireItem(w,'steel'),c).toBe(initial.steel+ledger.steelMined+(ledger.podSteel??0));
+    expect(metalAccount(w,'component')+fireItem(w,'component')+repairLedger.spent,c).toBe(initial.component+ledger.componentsMined+(ledger.podComponents??0));
+    expect(foodAccount(w)+fireFood(w)+ledger.consumed+9*ledger.cooked+(w.wildlife?.eatenItems??0)-initial.animalEaten,c).toBe(initial.food+ledger.harvested+(ledger.podFood??0));
   };
   const continuation=()=>{
     const saved=serializeWorld(w),copy=deserializeWorld(saved);
@@ -102,6 +103,7 @@ function runEnvironmentJourney():void {
     trackMaintenanceStep(w,repairLedger,()=>trackWoodStep(w,woodLedger,()=>stepWorld(w)));
     for(const target of mines)if(w.tiles[target.cell]!.terrain!=='rock'){if(target.ore==='steel')ledger.steelMined+=40;else if(target.ore==='machinery')ledger.componentsMined+=2;}
     for(const e of w.events.filter(e=>e.tick===w.tick)){
+      recordResourcePodDelivery(ledger,e.message);
       const eaten=e.message.match(/a mangé une portion \((\d+) ×/);
       if(eaten){ledger.consumed+=Number(eaten[1]);if(climateTick(w)%360000>=45*6000)player.winterMeals++;}
       const harvest=e.message.match(/a récolté (\d+) (baies|riz|pommes de terre|maïs)/);

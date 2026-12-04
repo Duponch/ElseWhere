@@ -1,4 +1,4 @@
-import {expandedFurnitureMetal474} from '../../src/sim/furniture-stats.ts';
+import {expandedFurnitureMetal474,expandedLeisureFurnitureMetal} from '../../src/sim/furniture-stats.ts';
 import {isUtilityApparel416,isPackWorkpiece416,isPackRecipe416} from '../../src/sim/utility-apparel-content-416.ts';
 import {EXOTIC_STOCK_CARGO_SCHEMA_450,isPsychicLanceStock450} from '../../src/sim/exotic-stock-cargo-450.ts';
 import {isFarmAnimalItem454} from '../../src/sim/farm-animals-454.ts';
@@ -736,6 +736,23 @@ export function withoutFurnitureMetals474(json:string):string {
   visit(raw);return JSON.stringify(raw);
 }
 
+/** Return an undamaged and undelivered leisure fixture to its historical Stuff. */
+export function withoutLeisureFurnitureMetals(json:string):string {
+  const raw=JSON.parse(json) as unknown;
+  const visit=(value:unknown):void=>{
+    if(!value||typeof value!=='object')return;
+    if(Array.isArray(value)){for(const entry of value)visit(entry);return;}
+    const record=value as Record<string,unknown>;
+    if(expandedLeisureFurnitureMetal(record.kind,record.material)){
+      if(record.damage!==undefined||record.frameDamage!==undefined||record.construction==='frame')
+        throw Error('Historical leisure metal requires a prepared undamaged fixture');
+      record.material='steel';
+    }
+    for(const entry of Object.values(record))visit(entry);
+  };
+  visit(raw);return JSON.stringify(raw);
+}
+
 /** Explicit prepared-fixture projection only. asOldSchema itself retains a
  * new source pickup so a historical validator can refuse the future state. */
 export function withoutUnlocatedSurgery475(json:string):string {
@@ -750,6 +767,47 @@ export function withoutUnlocatedSurgery475(json:string):string {
     ||!['anesthetize','euthanize'].includes(String(pickup.common458))&&pickup.removePart459!==true
     ||Object.keys(pickup).some(k=>!['patientId','part','phase','medicine','progress','workCore','common458','removePart459'].includes(k)))throw Error('Historical surgery projection requires a prepared unlocated single-dose pickup');
    delete row.surgery;row.path=[];row.state='idle';row.moveCooldown=0;row.planCooldown=0;delete row.motion;
+  }
+  for(const entry of Object.values(row))visit(entry);
+ };
+ visit(raw);return JSON.stringify(raw);
+}
+
+/** The ordinary pre-Smart raid has the same existing people and receipts.
+ * Project only the future decision authority at the old test boundary. */
+export function withoutSmartRaid477(json:string):string {
+ const raw=JSON.parse(json) as unknown;
+ function visit(value:unknown):void {
+  if(!value||typeof value!=='object')return;
+  if(Array.isArray(value)){for(const entry of value)visit(entry);return;}
+  const row=value as Record<string,unknown>;
+  if(Object.hasOwn(row,'smart477')){
+   if(row.smart477!==true||!Array.isArray(row.members)||row.stage330!==undefined)throw Error('Historical raid projection requires the Smart Lord');
+   delete row.smart477;
+  }
+  for(const entry of Object.values(row))visit(entry);
+ }
+ visit(raw);return JSON.stringify(raw);
+}
+
+/** Retire only a prepared operating job whose source stack is larger than one dose. */
+export function withoutSurgerySourceStack478(json:string):string {
+ const raw=JSON.parse(json) as unknown;
+ const visit=(value:unknown):void=>{
+  if(!value||typeof value!=='object')return;
+  if(Array.isArray(value)){for(const entry of value)visit(entry);return;}
+  const row=value as Record<string,unknown>;
+  if(Array.isArray(row.pawns)&&Array.isArray(row.piles)){
+   const sources=new Set(row.piles.filter(p=>p.kind==='medicine'&&p.owner?.type==='ground'&&p.quantity>1).map(p=>p.id));
+   for(const p of row.pawns){
+    const task=p.surgery;
+    if(!task||Object.hasOwn(task,'spot')||Object.hasOwn(task,'bedId')||!sources.has(task.medicine?.sourcePileId))continue;
+    const prepared=JSON.stringify(p);
+    const retired=task.touch476===true?withoutSurgeryTouch476(prepared):withoutUnlocatedSurgery475(prepared);
+    const projection=JSON.parse(retired);
+    delete p.surgery;delete p.motion;
+    Object.assign(p,projection);
+   }
   }
   for(const entry of Object.values(row))visit(entry);
  };
