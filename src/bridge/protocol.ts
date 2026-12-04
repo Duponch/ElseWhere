@@ -19,6 +19,7 @@ export type Request =
   | {id:number;type:'world-draft-generate';generation:number;request:import('../ui/world-creation-contract').WorldCreationRequest256}
   | {id:number;type:'world-draft-cancel';generation:number;operationId?:number}
   | {id:number;type:'world-draft-confirm';request:import('../ui/world-creation-contract').WorldCreationSiteRequest256;geographyId:number}
+  | {id:number;type:'world-draft-pawns';generation:number;key:string;command:import('../sim/starting-draft-pawns-496').StartingDraftPawnsCommand496}
   | {id:number;type:'world-draft-start';ticket:import('../ui/world-creation-contract').WorldCreationTicket256;startingParty:import('../sim/starting-original-request-256').StartingOriginalRequest256;maxSettlements:SettlementLimit;threatPauseMode:ThreatPauseMode}
   | {id:number;type:'camp-entry-cancel';operationId:number;groupId:number}
   | { id: number; type: 'init'; maxSettlements?:SettlementLimit; threatPauseMode?: ThreatPauseMode; seed: number; size: number; scenario?:import('../sim/scenario-definitions').ScenarioId; paused?:boolean; site?:import('../sim/site').SiteOptions; startingParty?:import('../sim/starting-candidates').StartingParty; startingWorld?:import('../sim/starting-world').StartingWorld;surface?:'snow-phased-v1' }

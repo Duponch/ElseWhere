@@ -41,6 +41,14 @@ it('retains the mixed Core bill as one counter and both equipment categories',()
  const defaults=newCookingBill(13,b.recipe);expect(defaults.filters['marine-armor']).toBe(true);expect(defaults.filters['wood-club']).toBe(true);expect(defaults.filters['orbital-power-beam-targeter']).toBe(false);
 });
 
+it('suspends a Core weapon disposal bill whose biometric special filter cannot be represented',()=>{
+ const bill=newCookingBill(12,'smelt-or-destroy');
+ const source=parseXml('<li><repeatMode>RepeatCount</repeatMode><repeatCount>7</repeatCount><ingredientFilter><allowedDefs><li>Gun_Revolver</li></allowedDefs><disallowedSpecialFilters><li>AllowBiocodedWeapons</li></disallowedSpecialFilters></ingredientFilter></li>');
+ const changes=configureImportedBill(bill,source,'SmeltOrDestroyThing',new Map());
+ expect(bill).toMatchObject({suspended:true,target:7,filters:{revolver:true}});
+ expect(changes).toContain('Facture suspendue faute de filtre pour les armes biométriques.');
+});
+
 it('drops the secondary metal immediately and carries the first; counts one operation and learns no skill',()=>{
  const {w,p,bill,source,context}=staged(),before=structuredClone(p.skills),rng=w.rng;
  exact(w);expect(finishSmeltOrDestroy433(w,p,bill,context)).toBe(true);

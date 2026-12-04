@@ -1,4 +1,4 @@
-import {captureStartingDropPhysics256} from './starting-drop-physics-256.ts';
+import {captureStartingDropPhysics256,type prepareStartingDropPhysics256} from './starting-drop-physics-256.ts';
 import {START_STRUCTURE_PHYSICS_256} from './player-start-physics-256.ts';
 import {STARTING_PLACE_PLANTS_256,STARTING_PLACE_STRUCTURES_256} from './starting-place-facts-256.ts';
 import {footprintCells} from './definitions.ts';
@@ -13,8 +13,8 @@ import type {World,MaterialPile,Cell} from './types.ts';
  * planned stack outcomes, never another World or an alternate terrain grid.
  * The caller discards this capture immediately after any physical edit. */
 export function captureStartingPlacePhysics256(world:World,arrival:CoreStartingArrivalPending256|undefined,center:Readonly<Cell>,
- ground:ReadonlyMap<number,readonly MaterialPile[]>,spawned:readonly {cell:Readonly<Cell>;downed:boolean}[]) {
- const capture=captureStartingDropPhysics256(world,center),w=world.width,h=world.height,n=w*h;
+ ground:ReadonlyMap<number,readonly MaterialPile[]>,spawned:readonly {cell:Readonly<Cell>;downed:boolean}[],prepared?:ReturnType<typeof prepareStartingDropPhysics256>) {
+ const capture=prepared?prepared(center):captureStartingDropPhysics256(world,center),w=world.width,h=world.height,n=w*h;
  const inBounds=(c:Readonly<Cell>)=>Number.isInteger(c.x)&&Number.isInteger(c.z)&&c.x>=0&&c.z>=0&&c.x<w&&c.z<h;
  const full=new Uint8Array(n),doors=new Uint8Array(n),work=new Uint8Array(n),prevent=new Uint8Array(n),plants=new Uint8Array(n);
  for(const structure of world.structures){const extra=STARTING_PLACE_STRUCTURES_256[structure.kind as keyof typeof STARTING_PLACE_STRUCTURES_256],base=START_STRUCTURE_PHYSICS_256[structure.kind];if(!base||!extra)throw Error('Starting placement lacks actual structure flags: '+structure.kind);

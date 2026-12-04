@@ -1,4 +1,5 @@
 import {disposalIngredientAllowed,DISPOSAL_INPUTS} from './burn-apparel-rules.ts';
+import {validWeaponBiocodeField495} from './weapon-biocoding-495.ts';
 import {isOrdnance402,ordnanceHasQuality402} from './ordnance-402.ts';
 import {isUtilityApparel416,isPackApparel416} from './utility-apparel-content-416.ts';
 import {GUNS_FACTS_342,isGun342} from './guns-342.ts';
@@ -63,7 +64,7 @@ export function smeltingIngredientAllowed(bill:CookingBill,pile:MaterialPile):bo
   if(!isSmeltingRecipe(bill.recipe)||!validSmeltFilter(bill.smeltFilter)||!isWeaponItem(pile.item)||!SMELTING_WEAPONS.includes(pile.item)
     ||pile.kind!=='weapon'||pile.quantity!==1||bill.filters[pile.item]!==true||!record(pile.weapon)
     ||!Object.hasOwn(pile.weapon,'quality')||!Object.hasOwn(pile.weapon,'hitPoints')
-    ||Object.keys(pile.weapon).some(k=>!['quality','hitPoints','forbidden'].includes(k))||pile.weapon.forbidden!==undefined)return false;
+    ||Object.keys(pile.weapon).some(k=>!['quality','hitPoints','forbidden','biocode495'].includes(k))||pile.weapon.forbidden!==undefined||!validWeaponBiocodeField495(pile.weapon,SCHEMA_VERSION,pile.item))return false;
   const weapon=pile.weapon,max=weaponMaxHitPoints(pile.item),quality=WEAPON_QUALITIES.indexOf(weapon.quality);
   if(!Number.isInteger(weapon.hitPoints)||weapon.hitPoints<=0||weapon.hitPoints>max||quality<0)return false;
   const hp=smeltingHitPointsPercent(weapon.hitPoints,max),filter=bill.smeltFilter;

@@ -19,7 +19,7 @@ import {UI_ATLAS_URL} from './pictograms';
 import { randomSiteSeed } from './front-site';
 import './front-world.css';
 import { createStartingPawnsConfiguration,type StartingPawnsConfiguration } from './front-starting-pawns';
-import { createStartingCandidateRoster,startingPartyFromRoster,startingPartyMissingWork,type StartingCandidateDescriptor,type StartingParty } from '../sim/starting-candidates';
+import { startingPartyFromRoster,startingPartyMissingWork,type StartingCandidateDescriptor,type StartingParty } from '../sim/starting-candidates';
 import { BACKGROUND_WORK_LABELS } from '../sim/colonist-backgrounds';
 import type {StartingWorld} from '../sim/starting-world';
 import { testColonyUrl, type TestColony } from './test-colonies';
@@ -782,9 +782,11 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
       const cancel=action('Annuler la génération',()=>{if(mine!==worldGenerationRun)return;worldGenerationRun++;worldCreation.cancel();setBusy(false);navigate('world');});
       cancel.id='front-cancel-world-generation';footer.append(cancel);cancel.focus();
       const progress=(p:WorldCreationProgress256)=>{if(mine!==worldGenerationRun)return;const phases:Record<string,string>={mesh:'Géométrie de la planète',terrain:'Reliefs et biomes',lakes:'Lacs',rivers:'Rivières','ancient-sites':'Sites anciens','foreign-factions':'Factions et implantations','ancient-roads':'Anciennes routes',roads:'Routes','terrain-modifiers':'Particularités du terrain'};status.textContent=`${phases[p.phase]??'Génération du monde'}${p.total?` · ${p.completed} / ${p.total}`:''}…`;};
-      void worldCreation.generate({seed:input.seed,settings:input.settings,player},progress).then(preview=>{
+      void worldCreation.generate({seed:input.seed,settings:input.settings,player},progress).then(async preview=>{
         if(mine!==worldGenerationRun)return;
-        roster=createStartingCandidateRoster(teamSeed,{startingNames,preferredNames,worldNames491:preview.nameOwners491});
+        teamSeed=preview.geography.surface.generationSeed;
+        roster=await worldCreation!.preparePawns({seed:teamSeed,...startingNames?{startingNames}:{},...preferredNames?{preferredNames}:{}});
+        if(mine!==worldGenerationRun||root.hidden)return;
         setBusy(false);navigate('site');
       }).catch(cause=>{if(mine!==worldGenerationRun)return;setBusy(false);showError(cause instanceof Error?cause.message:'Le monde n’a pas pu être généré.');}).finally(()=>cancel.remove());
     });
@@ -821,7 +823,11 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
 
   function renderPawns():void {
     if(!worldCreation?.preview||!worldCreation.ticket){navigate('world');return;}
-    const configuration=createStartingPawnsConfiguration({seed:teamSeed,roster,onRosterChange:next=>{roster=next;clearError();},onError:showError});
+    const configuration=createStartingPawnsConfiguration({seed:teamSeed,roster,onReroll:async(rows,serial)=>{
+      const mine=worldGenerationRun;setBusy(true,'Préparation du personnage…');
+      try{return await worldCreation.rerollPawn(rows,serial);}
+      finally{if(mine===worldGenerationRun&&!root.hidden)setBusy(false);}
+    },onRosterChange:next=>{roster=next;clearError();},onError:showError});
     content.append(configuration.element);pawnsPage=configuration;disposePage=configuration.dispose;
     addNavigation(()=>navigate('site'),'Démarrer',()=>{
       if(!configuration.validate())return;
@@ -959,7 +965,7 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
     reloadChosen = false;
     seed = '';
     worldCreation?.cancel();selectedTile=null;
-    try { seed = randomSiteSeed();teamSeed=Number(randomSiteSeed()); } catch {teamSeed=0; /* Manual entry remains available. */ }
+    try { seed = randomSiteSeed(); } catch { /* Manual entry remains available. */ }
     worldParameters={seed,settings:defaultWorldCreationSettings(),size:250,season:'auto'};
     startingNames=options.rimWorldTexts?.startingNames?.();preferredNames=options.rimWorldTexts?.preferredStartingNames?.();roster=[];
     navigate('scenario');

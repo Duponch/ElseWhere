@@ -45,16 +45,18 @@ import {isFreeSurgeryDoctor280} from './prisoner-surgery-rules-280.ts';
 import { structureById } from './structure-navigation.ts';
 import {isLocatedSurgery475} from './surgery-state.ts';
 import {processSurgeryPickup475,validSurgeryPickup475} from './surgery-pickup-475.ts';
-import {collectionMedicine488,medicalCollectionReason488,processMedicalCollection488} from './medical-collection-488.ts';
+import {collectionMedicine488,collectionImplant494,medicalCollectionReason488,processMedicalCollection488} from './medical-collection-488.ts';
+import {isProstheticItem273} from './prosthetic-content-273.ts';
 import {bedInteractionCells336} from './care-access.ts';
 
 const release=(world:World,doctor:Pawn):void=>{if(!releaseWork(world,doctor))interruptWork(world,doctor);};
 
 function processHumanCollection488(world:World,doctor:Pawn,patient:Pawn,task:SurgeryTask,context:NeedContext):boolean {
   const state=task.collection488,placed=task.ingredients;
-  if(!state||!placed||!task.exciseCarcinoma460)return false;
-  const canUse=collectionMedicine488(patient,true);
-  if(medicalCollectionReason488(world,doctor,state,placed,4,canUse))return false;
+  const component=world.schemaVersion>=494&&task.ledger493&&isProstheticItem273(task.implant)?task.implant:undefined;
+  if(!state||!placed||!task.exciseCarcinoma460&&!component)return false;
+  const canUse=component?collectionImplant494(patient,component):collectionMedicine488(patient,true);
+  if(medicalCollectionReason488(world,doctor,state,placed,component?3:4,canUse,false,component))return false;
   const interaction=()=>bedInteractionCells336(world,patient)?.[0];
   const result=processMedicalCollection488(world,doctor,state,placed,canUse,context,{
     enterSource:()=>{
@@ -142,7 +144,7 @@ export function reconcileSurgery(world:World):void {
     const patient=world.pawns.find(p=>p.id===doctor.surgery!.patientId);
     const task=doctor.surgery;
     if(!allowedAreaServicesAllowed(world,doctor)||surgeryReason(world,doctor,patient,true)||!patient
-      ||(task.collection488?!!medicalCollectionReason488(world,doctor,task.collection488,task.ingredients!,4,collectionMedicine488(patient,true))
+      ||(task.collection488?!!medicalCollectionReason488(world,doctor,task.collection488,task.ingredients!,task.implant?3:4,task.implant&&isProstheticItem273(task.implant)?collectionImplant494(patient,task.implant):collectionMedicine488(patient,true),false,task.implant&&isProstheticItem273(task.implant)?task.implant:undefined)
         :!isLocatedSurgery475(task)?!validSurgeryPickup475(world,doctor,patient,task)
           :task.implant||task.cureScaria425||task.exciseCarcinoma460?!validImplantTaskRelations(world,doctor,patient,task)
             :!task.consumedMedicine&&!(task.ingredients?placedSingleSurgicalMedicine485(world,doctor,patient,task):medicineTaskValid(world,doctor,patient,task))))release(world,doctor);
@@ -151,7 +153,7 @@ export function reconcileSurgery(world:World):void {
 export function processSurgery(world:World,doctor:Pawn,context:NeedContext,doctorGlow:()=>number,patientGlow:(cell:Cell)=>number):void {
   if(!allowedAreaServicesAllowed(world,doctor)){release(world,doctor);return;}
   const task=doctor.surgery;if(!task)return;
-  if(task.implant){processImplantSurgery(world,doctor,context,doctorGlow,patientGlow);return;}
+  if(task.implant&&!task.collection488){processImplantSurgery(world,doctor,context,doctorGlow,patientGlow);return;}
   const patient=world.pawns.find(p=>p.id===task.patientId);
   if(doctor.health&&medicalCivilTick271(doctor.health)<world.tick)updatePawnHealth(world,doctor);
   if(patient?.health&&medicalCivilTick271(patient.health)<world.tick)updatePawnHealth(world,patient);

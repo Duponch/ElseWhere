@@ -6,6 +6,7 @@ import {isCampaignGeography256,type CampaignGeography256} from './world-geograph
 import {describeWorldSite} from './world-site-geography.ts';
 import type {GeographicWorldDraft256} from './world-geographic-draft.ts';
 import type {RelationshipPerson} from './relationship-state.ts';
+import {captureStartingDraftBirths496} from './starting-draft-pawns-496.ts';
 /** No local World or map generation here. The actual completed world draft is
  * the sole owner of these leaders, faction instances and nextThingId frontier.
  * Current creation protocol generates this draft at tick0; other clocks refuse.
@@ -18,5 +19,6 @@ export function prepareStartingOriginalDraft256(draft:GeographicWorldDraft256,ge
   for(const id of [leader.pawn.id,...leader.items.map(p=>p.id),...leader.packed.map(p=>p.building.id)]){if(knownThingIds.has(id)||id>=draft.nextThingId)throw Error('Actual world draft identity frontier is inconsistent');knownThingIds.add(id);}
   knownPeople.set(leader.pawn.id,{id:leader.pawn.id,name:leader.pawn.name,status:'away'});
  }
- return constructDeliveredStartingOriginalRoster256(request,{version,nextId:draft.nextThingId,factions:draft.factions,knownPeople,knownThingIds,context:{seed:site.mapSeed>>>0,width:size,height:size},absoluteCore});
+ const born496=captureStartingDraftBirths496(draft,request);
+ return constructDeliveredStartingOriginalRoster256(request,{version,nextId:draft.nextThingId,factions:draft.factions,knownPeople,knownThingIds,context:{seed:site.mapSeed>>>0,width:size,height:size},absoluteCore,...born496?{born496}:{}});
 }

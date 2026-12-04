@@ -474,6 +474,7 @@ const client = (() => {
   return {
     generateWorldDraft256:(...args:Parameters<SimulationClient['generateWorldDraft256']>)=>native.generateWorldDraft256(...args),
     confirmWorldDraftSite256:(...args:Parameters<SimulationClient['confirmWorldDraftSite256']>)=>native.confirmWorldDraftSite256(...args),
+    prepareWorldDraftPawns496:(...args:Parameters<SimulationClient['prepareWorldDraftPawns496']>)=>native.prepareWorldDraftPawns496(...args),
     startWorldDraft256:(...args:Parameters<SimulationClient['startWorldDraft256']>)=>native.startWorldDraft256(...args),
     hasConfirmedWorldDraft256:(...args:Parameters<SimulationClient['hasConfirmedWorldDraft256']>)=>native.hasConfirmedWorldDraft256(...args),
     setActualView301:(...args:Parameters<SimulationClient['setActualView301']>)=>native.setActualView301(...args),
@@ -1287,6 +1288,7 @@ const worldCreationPlayer256=Object.freeze({scenario:'crashlanded',playerDef:'Pl
 const worldCreationBackend256:WorldCreationCallbacks256={
  generate:async(request,context)=>{await initialRuntimeOptions;await Promise.all([threatPausePreference.whenSettled(),settlementPreference.whenSettled()]);return client.generateWorldDraft256(request,context);},
  confirmSite:request=>client.confirmWorldDraftSite256(request),
+ pawns:command=>client.prepareWorldDraftPawns496(command),
  start:(ticket,party,context)=>session.createConfirmedDraft(()=>client.startWorldDraft256(ticket,party,context)),
 };
 // « Textes de RimWorld » (Options): the player's installed RimWorld texts, read

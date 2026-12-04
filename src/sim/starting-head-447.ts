@@ -12,10 +12,9 @@ import type {HeadTypeId,PawnAppearance} from './pawn-appearance.ts';
  * starts a fresh counter, then PopState restores the caller's exact state.
  * Six equal eligible weights therefore consume five PRIVATE float draws.
  *
- * The chooser has prospective identities1..8 before the world allocator is
- * known. This reproduces the rule for that identity; final allocation keeps
- * the advertised portrait. It does not claim seed parity with the later
- * ThingID assigned by the world draft. */
+ * A prepared world allocates the real identity before candidate generation.
+ * Historical/programmatic choosers without a prepared owner keep their
+ * prospective slot identity and their existing advertised portrait. */
 export function selectStartingHead447(prospectiveIdentity:number,sex:PawnAppearance['sex']):HeadTypeId {
  if(!Number.isInteger(prospectiveIdentity)||prospectiveIdentity<1||prospectiveIdentity>2147483647)throw Error('Invalid human head identity seed');
  return drawActualAncientHumanHead256(prospectiveIdentity,sex==='female'?'Female':'Male') as HeadTypeId;

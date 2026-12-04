@@ -1,3 +1,4 @@
+import {isClassicScenario436,CLASSIC_STARTS_436} from '../sim/classic-start-436.ts';
 import {actualViewKey301} from './actual-view-wire-301.ts';
 import {freezeStartingWorldNames491,validStartingWorldNames491} from '../sim/starting-world-names-491.ts';
 import {SaveTextChecker,SAVE_CHECK_UNAVAILABLE} from './save-check.ts';
@@ -442,7 +443,7 @@ export class SimulationClient {
   async generateWorldDraft256(input:WorldCreationRequest256,context:{signal:AbortSignal;onProgress:(progress:WorldCreationProgress256)=>void}):Promise<WorldCreationPreview256> {
     if(context.signal.aborted)throw new DOMException('Préparation annulée.','AbortError');
     if(this.hasCampPreparation)throw new SimulationRequestError('La préparation de la carte locale attend encore sa décision.','refused');
-    if(!input||!validWorldGenerationSettings(input.settings)||typeof input.seed!=='string'||!sameDraftPlayer256(input.player,input.player)||input.player.scenario!=='crashlanded'&&input.player.scenario!=='tutorial'||input.player.playerDef!=='PlayerColony')throw Error('Paramètres de création invalides.');
+    if(!input||!validWorldGenerationSettings(input.settings)||typeof input.seed!=='string'||!sameDraftPlayer256(input.player,input.player)||input.player.scenario!=='crashlanded'&&input.player.scenario!=='tutorial'&&!isClassicScenario436(input.player.scenario)||input.player.playerDef!==(input.player.scenario==='lost-tribe'?CLASSIC_STARTS_436['lost-tribe'].faction:'PlayerColony'))throw Error('Paramètres de création invalides.');
     if([...this.pending.values()].some(p=>p.type==='init'||p.type==='load'||p.type==='world-draft-start'))throw Error('Un remplacement attend encore sa décision.');
     // A previous fatal worker may be retired before a NEW generation only.
     // Its already-delivered fault is not emitted again into this menu flow.
@@ -459,6 +460,14 @@ export class SimulationClient {
     const raw=await this.request({type:'world-draft-confirm',request:{...request},geographyId:before.geography.id}),ticket:unknown=JSON.parse(raw??'null');
     if(this.worldDraft!==before||!validDraftTicket256(ticket)||ticket.generation!==request.generation||ticket.key!==request.key||ticket.tile!==request.tile||ticket.size!==request.size||ticket.season!==request.season||!sameDraftPlayer256(ticket.player,before.preview.request.player))throw Error('Confirmation de lieu périmée. Générez le monde à nouveau.');
     const confirmed={...ticket,player:{...ticket.player}};Object.freeze(confirmed.player);Object.freeze(confirmed);before.ticket=confirmed;return {...confirmed,player:{...confirmed.player}};
+  }
+  async prepareWorldDraftPawns496(command:import('../sim/starting-draft-pawns-496').StartingDraftPawnsCommand496):Promise<StartingOriginalRequest256> {
+    const before=this.worldDraft;
+    if(!before||before.starting)throw Error('La préparation du monde est perdue.');
+    const raw=await this.request({type:'world-draft-pawns',generation:before.preview.generation,key:before.preview.key,command:structuredClone(command)});
+    const request:unknown=JSON.parse(raw??'null');
+    if(this.worldDraft!==before||before.starting||!validStartingOriginalRequest256(request)||request.roster.some(row=>row.birthId496===undefined))throw Error('La préparation des personnes est perdue.');
+    return request;
   }
   hasConfirmedWorldDraft256(ticket:WorldCreationTicket256):boolean {const d=this.worldDraft,t=d?.ticket;return !this.stopped&&!this.fault&&!d?.starting&&!!t&&validDraftTicket256(ticket)&&t.ticket===ticket.ticket&&t.generation===ticket.generation&&t.key===ticket.key&&t.tile===ticket.tile&&t.size===ticket.size&&t.season===ticket.season&&sameDraftPlayer256(t.player,ticket.player);}
   async startWorldDraft256(ticket:WorldCreationTicket256,startingParty:StartingOriginalRequest256,context:{signal:AbortSignal;onProgress:(progress:WorldCreationProgress256)=>void}):Promise<void> {

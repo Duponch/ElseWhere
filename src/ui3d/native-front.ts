@@ -15,7 +15,7 @@ import { canPlaceWorldSettlement } from '../sim/world-settlement-placement';
 import { describeWorldSite } from '../sim/world-site-geography';
 import {BIOME_LABELS,HILLINESS_LABELS} from '../sim/site';
 import {STONE_LABELS} from '../sim/geology';
-import { createStartingCandidateRoster, previewStartingCandidate, previewStartingParty, rerollStartingCandidateForRoster, validStartingCandidateName, startingPartyMissingWork, type StartingCandidateDescriptor } from '../sim/starting-candidates';
+import { previewStartingCandidate, previewStartingParty, validStartingCandidateName, startingPartyMissingWork, type StartingCandidateDescriptor } from '../sim/starting-candidates';
 import { startingOriginalRequestFromRoster256 } from '../sim/starting-original-request-256';
 import {CLASSIC_STARTS_436,classicStartCount436,type ClassicScenario436,type ClassicScenarioSelection436} from '../sim/classic-start-436';
 import {SCENARIOS} from '../sim/scenario-definitions';
@@ -238,7 +238,9 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
     try {
       const preview = await flow.generate({ seed: parameters.seed, settings: parameters.settings, player }, p => { if (mine === generation) progress(p); });
       if (mine !== generation || !open) return;
-      roster=createStartingCandidateRoster(teamSeed,{capableOfViolence:tutorial,scenario:classicScenario,startingNames,preferredNames,worldNames491:preview.nameOwners491});inspected=roster[0]!.serial;
+      teamSeed=preview.geography.surface.generationSeed;
+      roster=await flow.preparePawns({seed:teamSeed,...tutorial?{capableOfViolence:true}:{},...startingNames?{startingNames}:{},...preferredNames?{preferredNames}:{}});
+      if(mine!==generation||!open)return;inspected=roster[0]!.serial;
       const occupied = new Set(preview.settlements.map(settlement => settlement.tile));
       eligible = preview.geography.surface.tiles.filter(tile => canPlaceWorldSettlement(preview.geography.surface.tiles, tile.id, { settlementTiles: occupied })).map(tile => tile.id);
       siteOffset = 0; busy = false; navigate('site');
@@ -626,7 +628,10 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
         const name=value.trim();if(!validStartingCandidateName(name))throw Error('Le nom doit contenir 1 à 80 caractères, sans caractères de contrôle.');
         roster=roster.map(candidate=>candidate.serial===descriptor.serial?{...candidate,nameOverride:name}:candidate);
       },'text',80);
-      identity.controls=[{...control(`reroll-${descriptor.serial}`,'↻',()=>{if(live(descriptor.serial,descriptor.generation)){roster=rerollStartingCandidateForRoster(teamSeed,roster,descriptor.serial,{capableOfViolence:tutorial,scenario:classicScenario});if(tutorial)options.tutorialLessons?.notify('RandomizePawn');}}),hint:'Renouveler ce candidat : les sept autres profils et leur ordre sont conservés.'}];
+      identity.controls=[{...control(`reroll-${descriptor.serial}`,'↻',async()=>{
+        if(!live(descriptor.serial,descriptor.generation)||!flow)return;
+        await run(async()=>{const next=await flow.rerollPawn(roster,descriptor.serial);if(!current())return;roster=next;if(tutorial)options.tutorialLessons?.notify('RandomizePawn');},'Préparation du personnage…');
+      }),hint:'Renouveler ce candidat : les sept autres profils et leur ordre sont conservés.'}];
       // The name field and Core's Randomize button sit in the card's name zone (below).
       rows.push({id:'candidate-actions',region:'details',label:'',compact:true,controls:[
         {...control(`promote-${descriptor.serial}`,selected?'Laisser sur place':'Choisir pour le départ',()=>{if(live(descriptor.serial,descriptor.generation))reorder(descriptor.serial,roster.findIndex(candidate=>candidate.serial===descriptor.serial)<count?count:count-1);}),hint:selected?'Le candidat suivant rejoint le départ.':'La dernière personne choisie passe dans les réserves.'},
@@ -660,7 +665,7 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
       rows.push({id:'candidate-name',label:'',region:'details',input:identity.input,controls:renew,bio:{creation:true,name:'',buttons:renew,faction,description:{label:`${sex==='female'?'Femme':'Homme'}${bio!==undefined?`, ${bio} ans${chrono!==bio?` (${chrono})`:''}`:''}`,hint:bio!==undefined?`Âge biologique : ${bio} ans. Âge chronologique : ${chrono} ans.`:'Âge non renseigné.'},
         stories,traits:(pawn.traits??[]).map(id=>({id:`candidate-trait-${id}`,label:traitLabel(id,sex),hint:traitTooltip(id,{name:pawn.name,sex})})),incapable,skills}});
       // Schema 370: Core's starting possessions of this person (adulthood story, 25 %).
-      const possessions=startingPossessions370(teamSeed,descriptor,pawn,SCHEMA_VERSION);
+      const possessions=classicScenario==='naked-brutality'?[]:startingPossessions370(teamSeed,descriptor,pawn,SCHEMA_VERSION);
       if(possessions.length){rows.push(heading('candidate-possessions','Possessions'));for(const own of possessions)rows.push(details({id:`candidate-possession-${own.item}`,label:itemTitle(own.item,ITEM_DEFINITIONS[own.item].label),value:`× ${own.quantity}`,hint:'Apportée par cette personne : déposée près du point d’arrivée avec les réserves.'}));}
       const health=pawn.health;
       const conditions:NativeRow[]=[...(health?.injuries??[]).map(injury=>({id:`candidate-injury-${injury.id}`,label:BODY_PARTS[injury.part].label,value:`${injury.scar?.pain!==undefined?'Cicatrice':INJURY_RULES[injury.kind].label} · −${(injury.severity/HP_UNIT).toFixed(1)} PV`})),
@@ -946,7 +951,7 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
     origin='home';
     if(learn)options.tutorialLessons?.begin();else if(tutorial)options.tutorialLessons?.end();
     tutorial = learn; classicScenario='crashlanded';difficultyChosen = reloadChosen = learn; invalidateDraft();
-    let seed = ''; try { seed = randomSiteSeed(); teamSeed = Number(randomSiteSeed()); } catch { teamSeed = 0; }
+    let seed = ''; try { seed = randomSiteSeed(); } catch { /* Manual entry remains available. */ }
     parameters = { seed, settings: defaultWorldGenerationSettings(), size: 250, season: 'auto' };
     startingNames=options.rimWorldTexts?.startingNames?.();preferredNames=options.rimWorldTexts?.preferredStartingNames?.();
     roster=[];inspected=1;navigate(learn ? 'world' : 'scenario');

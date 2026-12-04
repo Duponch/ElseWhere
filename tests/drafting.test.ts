@@ -14,6 +14,8 @@ import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots';
 import { PresentationChanges } from '../src/bridge/presentation-changes';
 import {campaignPresentation} from '../src/sim/secondary-site-presentation';
 import { AUTO_UNDRAFT_TICKS } from '../src/sim/drafting-rules';
+import {groupHashOffset256} from '../src/sim/group-core-cadence-256';
+import {GROUND_REST_PER_TICK,humanRestGain398} from '../src/sim/human-need-rates';
 import type { Cell,World,Command } from '../src/sim/types';
 
 const valid=(w:World)=>expect(validateWorld(w),JSON.stringify({tick:w.tick,p:w.pawns.map(p=>({id:p.id,state:p.state,path:p.path,draft:p.draft,need:p.need,cd:p.moveCooldown}))})).toEqual([]);
@@ -78,7 +80,13 @@ test('a transported patient is released on the captured edge; incapacitation can
 });
 
 test('needs persist, exhaustion physically sleeps, idle auto-undraft is saved, and blocked routes release intentions',()=>{
-  const w=equipmentCamp(1),p=w.pawns[0]!;draft(w);p.hunger=15;p.rest=0;p.collapsePending=true;stepWorld(w);valid(w);expect(p.state).toBe('sleeping');expect(p.draft).toBeDefined();expect(p.rest).toBeGreaterThan(0);replay(w);
+  const w=equipmentCamp(1),p=w.pawns[0]!;draft(w);p.hunger=15;p.rest=0;p.collapsePending=true;stepWorld(w);valid(w);expect(p.state).toBe('sleeping');expect(p.draft).toBeDefined();
+  const firstCore=(w.tick-1)*10+1,hash=groupHashOffset256(p.id);
+  const checkAt=Array.from({length:150},(_,i)=>firstCore+i).find(tick=>((tick+hash)|0)%150===0)!;
+  const restTick=Math.ceil(checkAt/10);
+  expect(restTick).toBeGreaterThan(w.tick);expect(p.rest).toBe(0);
+  while(w.tick<restTick-1){stepWorld(w);expect(p.rest).toBe(0);expect(p.state).toBe('sleeping');}
+  stepWorld(w);expect(p.rest).toBeCloseTo(GROUND_REST_PER_TICK*humanRestGain398(p)*15,12);replay(w);
   command(w,{type:'draft-stop',pawnIds:[p.id]});p.rest=100;p.hunger=100;const start=w.tick;stepWorld(w,AUTO_UNDRAFT_TICKS-1);expect(p.draft).toBeDefined();replay(w,1);expect(p.draft).toBeUndefined();expect(w.tick-start).toBe(AUTO_UNDRAFT_TICKS);
   draft(w);move(w,{x:20,z:20});stepWorld(w,5);const captured=structuredClone(p.motion);
   // Close a distant area without editing any active edge.

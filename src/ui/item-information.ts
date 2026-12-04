@@ -112,6 +112,7 @@ export function itemInformation(pile:MaterialPile,world?:World):ObjectInformatio
   const quality=pile.weapon?.quality??pile.apparel?.quality??pile.book?.quality;
   if(quality)add('Général','Qualité',QUALITY_LABELS[quality],'Qualité propre à cette instance, conservée pendant les déplacements et l’équipement.');
   if(isWeaponItem(pile.item)&&pile.weapon)add('Général','Points de vie',`${pile.weapon.hitPoints} / ${weaponMaxHitPoints(pile.item)}`,'État réel de l’arme sélectionnée.');
+  if(pile.weapon?.biocode495)add('Général','Verrou biométrique',pile.weapon.biocode495.label,'Seule la personne enregistrée peut équiper cette arme.');
   if(isMaceItem269(pile.item)&&pile.weapon){
     const factor=weaponMeleeQualityFactor(pile.weapon.quality),head=maceTool269(`${pile.item}-head`),handle=maceTool269(`${pile.item}-handle`);
     const number=(value:number)=>Number(value.toFixed(2)).toLocaleString('fr-FR');

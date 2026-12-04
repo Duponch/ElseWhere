@@ -5,6 +5,7 @@ export function createMainWorldCreationCallbacks256(backend:WorldCreationCallbac
  return {
   generate:(request,context)=>backend.generate(request,context),
   confirmSite:request=>backend.confirmSite(request),
+  ...backend.pawns?{pawns:backend.pawns.bind(backend)}:{},
   async start(ticket,party,context){await main.replaceConfirmedDraft(ticket,()=>backend.start(ticket,party,context));main.afterCreated();},
  };
 }

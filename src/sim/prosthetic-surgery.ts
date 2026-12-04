@@ -47,7 +47,7 @@ export function implantSurgeryReason(w:World,d:Pawn,p:Pawn|undefined,accepted=fa
   if(!isFreeSurgeryDoctor280(d))return 'Seul un colon libre peut opérer.';
   if(!accepted&&p){const reason=allowedAreaReason(w,d,p);if(reason)return reason;}
   const task=accepted?d.surgery:undefined,request=p?.surgeryRequest;
-  if(task&&!isLocatedSurgery475(task))return 'La préparation de cette prothèse ne possède pas de chevet.';
+  if(task&&!isLocatedSurgery475(task)&&!(w.schemaVersion>=494&&task.collection488&&task.ledger493))return 'La préparation de cette prothèse ne possède pas de chevet.';
   const refusal=backgroundWorkRefusal(d,'doctor')??medicalWorkRefusal(d);if(refusal)return refusal;
   if(workPriority(d,'doctor')===0)return 'Médecin est désactivé.';
   if(d.interruptedCargo)return 'Déposer la cargaison avant l’opération.';
@@ -60,9 +60,9 @@ export function implantSurgeryReason(w:World,d:Pawn,p:Pawn|undefined,accepted=fa
   if(!lyingPatient(p)||carrierOf(w,p.id))return 'Le patient doit être installé dans un lit.';
   const bed=currentMedicalBed(w,p,false);
   if(isDoubleBedKind(bed?.kind))return 'L’opération exige un lit simple : le lit double reste un couchage civil.';
-  if(!bed||!rescueBedAvailable(w,bed,p,d.id)||p.x!==bed.x||p.z!==bed.z||task&&task.bedId!==bed.id)return 'Le lit du patient n’est plus disponible.';
+  if(!bed||!rescueBedAvailable(w,bed,p,d.id)||p.x!==bed.x||p.z!==bed.z||task&&isLocatedSurgery475(task)&&task.bedId!==bed.id)return 'Le lit du patient n’est plus disponible.';
   if(patientClaimed(w,p.id,d))return 'Le patient est déjà pris en charge.';
-  if(task&&(!(bedServicePlace339(w,p,task.spot)||(Math.abs(task.spot.x-bed.x)+Math.abs(task.spot.z-bed.z)===1&&canStandAt(w,task.spot)))||reservedServiceCells(w,d.id).has(task.spot.z*w.width+task.spot.x)))return 'Le chevet n’est plus disponible.';
+  if(task&&isLocatedSurgery475(task)&&(!(bedServicePlace339(w,p,task.spot)||(Math.abs(task.spot.x-bed.x)+Math.abs(task.spot.z-bed.z)===1&&canStandAt(w,task.spot)))||reservedServiceCells(w,d.id).has(task.spot.z*w.width+task.spot.x)))return 'Le chevet n’est plus disponible.';
   return undefined;
 }
 export function implantSurgeryProposal(w:World,d:Pawn,p:Pawn,reach:Reachability):{task:SurgeryTask;path:Cell[]}|undefined {

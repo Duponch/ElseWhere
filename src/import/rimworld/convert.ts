@@ -16,6 +16,7 @@ import type {ItemStash263} from '../../sim/world-sites-state-263.ts';
 import {isWallAttachment} from '../../sim/wall-torch-413.ts';
 import {isIedTrapKind357} from '../../sim/ied-traps-357.ts';
 import type {WeaponItem} from '../../sim/equipment-rules.ts';
+import {readWeaponBiocode495,adoptWeaponBiocode495,mergeWeaponBiocodes495,finalizeWeaponBiocodes495} from './import-weapon-biocoding-495.ts';
 import {maxShieldEnergy396,SHIELD_BELT_396} from '../../sim/shield-belt-content-396.ts';
 import {isConduitKind} from '../../sim/conduit-kinds-382.ts';
 /** Converts a read RimWorld save into an Elsewhere World at the current
@@ -176,6 +177,7 @@ export function convertRwsSave(save:RwsSave,options:ConvertOptions={}):RwsConver
   notes.def('world','Cartes secondaires','dropped',undefined,'Parent ou contenu local sans représentation multicarte.',missing,'importer');
  }
  resumeRwsLocalMap(ctx);
+ finalizeWeaponBiocodes495(ctx);
  reportRwsLifetimeLimits(ctx);
  return {world:w,notes,planetMode:base.planetMode,thingIds:ctx.thingIds};
 }
@@ -277,6 +279,7 @@ export function planSecondaryEscapeShip(ctx:ImportContext,parent:string,site:Ite
   Object.assign(w,accepted,{worldMaps:nextMaps});
   for(const [id,target] of secondary.thingIds)ctx.thingIds.set(id,target);
   (ctx.secondarySources??=new Map()).set(record.id,map);
+  mergeWeaponBiocodes495(ctx,secondary);
   ctx.notes.merge(stageNotes);
  }};
 }
@@ -607,6 +610,8 @@ export function placeGear(ctx:ImportContext,t:RwsThing,owner:MaterialPile['owner
  const {w,notes}=ctx,isApparel=Object.hasOwn(APPAREL_MAP,t.def),family=isApparel?'apparel':'weapons';notes.countBefore(family);
  const resolved=isApparel?resolveApparel(t):resolveWeapon(t);
  if('drop' in resolved){notes.def(family,t.def,resolved.status,undefined,resolved.drop);return undefined;}
+ const bio=isApparel?undefined:readWeaponBiocode495(ctx,t,resolved.item as ItemId);
+ if(bio&&!bio.ok){notes.def(family,t.def,'dropped',resolved.item,bio.reason,1,'model');return;}
  if(resolved.item==='elephant-tusk'){
   const quantity=Math.max(1,Math.trunc(t.stack)),max=owner.type==='equipment'?1:10;
   const hitPoints=Math.min(150,Math.max(1,Math.round(t.hp??150)));
@@ -638,6 +643,7 @@ export function placeGear(ctx:ImportContext,t:RwsThing,owner:MaterialPile['owner
  const quality=t.quality?QUALITY_MAP[t.quality]:undefined;
  const state=pile.apparel??pile.weapon;
  if(state){if(quality)state.quality=quality;if(t.hp!==undefined){const max=state.hitPoints;state.hitPoints=Math.max(1,Math.min(max,Math.round(t.hp)));}}
+ if(bio)adoptWeaponBiocode495(ctx,t,pile,bio);
  if(quantity>1)for(const horn of w.piles.slice(before)){if(horn.item!=='thrumbo-horn'||!horn.weapon)continue;horn.weapon.hitPoints=pile.weapon!.hitPoints;if(t.forbidden&&horn.owner.type==='ground')setMaterialForbidden256(horn,true);}
  importUtilityCharges416(t,pile.item,pile.apparel);
  if(pile.item==='shield-belt'&&pile.apparel&&w.schemaVersion>=396){

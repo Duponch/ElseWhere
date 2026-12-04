@@ -2,6 +2,8 @@ import {drawAssistGearState490} from './assist-gear-490.ts';
 import {ASSIST_TRIBAL_WEAPONS_SCHEMA_491,drawClosedTribalWeapon491,hasClosedTribalWeaponSet491} from './assist-tribal-weapons-491.ts';
 import {newWeaponState,type WeaponItem} from './equipment-rules.ts';
 import {ASSIST_OUTLANDER_WEAPONS_SCHEMA_492,drawClosedOutlanderWeapon492,hasClosedOutlanderWeaponSet492} from './assist-outlander-weapons-492.ts';
+import {drawClosedMercenaryWeapon495} from './assist-outlander-weapons-492.ts';
+import {WEAPON_BIOCODING_SCHEMA_495} from './weapon-biocoding-495.ts';
 import {backgroundSkillRefusal,violentWorkRefusal} from './colonist-backgrounds.ts';
 import {pawnBody} from './health-rules.ts';
 import {makeAssistRation490} from './assist-rations-490.ts';
@@ -46,8 +48,9 @@ function assistMessage(w:World,message:string):void {
 
 function body(w:World,g:AssistColonyGroup482,cell:Cell,index:number,id:number,nextId:number,rationDraw?:()=>number){
   const kind=g.roster!.roster[index]!,tribe=raidFamilyOfFaction331(w,g.factionId)==='tribe';
+  const mercenaryWeapon=w.schemaVersion>=WEAPON_BIOCODING_SCHEMA_495&&kind==='mercenary-gunner';
   const closedWeapon=w.schemaVersion>=ASSIST_TRIBAL_WEAPONS_SCHEMA_491&&rationDraw&&isRaidKind331(kind)
-    &&(hasClosedTribalWeaponSet491(kind)||w.schemaVersion>=ASSIST_OUTLANDER_WEAPONS_SCHEMA_492&&hasClosedOutlanderWeaponSet492(kind));
+    &&(hasClosedTribalWeaponSet491(kind)||w.schemaVersion>=ASSIST_OUTLANDER_WEAPONS_SCHEMA_492&&hasClosedOutlanderWeaponSet492(kind)||mercenaryWeapon);
   const made=makeRaider(w,{groupId:g.id,index,pawnId:id,nextId,cell,factionId:g.factionId,tribe,kind,
     weapon:closedWeapon?undefined:raidRoleWeapon(kind,{world:w,pawnId:id}),exiting:false});
   if(!made)return null;
@@ -75,13 +78,17 @@ function body(w:World,g:AssistColonyGroup482,cell:Cell,index:number,id:number,ne
       let selected:WeaponItem|undefined;
       if(capable&&hasClosedTribalWeaponSet491(kind))selected=drawClosedTribalWeapon491(kind,rationDraw,canUseRanged);
       else if(capable&&hasClosedOutlanderWeaponSet492(kind))selected=drawClosedOutlanderWeapon492(kind,rationDraw,canUseRanged);
+      else if(capable&&mercenaryWeapon)selected=drawClosedMercenaryWeapon495(rationDraw,canUseRanged);
       if(selected)made.piles.push({id:made.nextId++,kind:'weapon',item:selected,quantity:1,owner:{type:'equipment',pawnId:id},weapon:newWeaponState(selected)});
     }
     for(const item of made.piles)if(item.weapon){
       Object.assign(item.weapon,drawAssistGearState490(kind,item.weapon.hitPoints,rationDraw));
       // PawnWeaponGenerator tests Value even with zero chance. The closed
-      // admitted kinds inherit zero and their weapons have no biocode effect.
-      if(closedWeapon)rationDraw();
+      // tribal/town kinds inherit zero; the mercenary branch uses 0.2.
+      if(closedWeapon){
+        const code=Math.fround(rationDraw());
+        if(mercenaryWeapon&&code<Math.fround(.2))item.weapon.biocode495={pawnId:id,label:made.pawn.name};
+      }
     }
   }
   return made;
