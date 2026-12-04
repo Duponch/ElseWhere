@@ -191,10 +191,32 @@ export function routeToCell(world: World, target: Cell, reachable: Reachability)
 }
 
 /** The cheapest of several exact stopping cells, then the shortest parent
- * chain, then the caller's candidate order. Resolve each candidate in the
- * same order as separate routeToCell calls (the weighted frontier is shared),
- * but count parent links and materialize only the selected route. */
+ * chain, then the caller's candidate order. The owned frontier can settle
+ * every contender at the minimum cost in one request. Other readers retain
+ * the separate routeToCell request order. */
 export function routeToBestCellByCostAndLength(world:World,candidates:readonly Cell[],reachable:Reachability):Cell[]|null {
+  if('kind' in reachable&&reachable.resolvesGoalLayer){
+    const goals=new Set<number>();
+    for(const cell of candidates){
+      if(!inBounds(world,cell.x,cell.z))continue;
+      const index=cellIndex(world,cell.x,cell.z);
+      if(hasReachableCell(reachable,index))goals.add(index);
+    }
+    if(!goals.size)return null;
+    if(goals.has(reachable.start))return [];
+    const field=reachable.resolve(goals);
+    let best=-1,bestCost=Infinity,bestLength=Infinity;
+    for(const index of goals){
+      if(!hasReachableCell(field,index)||field.costs[index]!>bestCost)continue;
+      const cost=field.costs[index]!;let length=0;
+      for(let cursor=index;cursor!==field.start;cursor=field.parents[cursor]!)length++;
+      if(cost<bestCost||length<bestLength){best=index;bestCost=cost;bestLength=length;}
+    }
+    if(best===-1)return null;
+    const path:Cell[]=[];
+    for(let cursor=best;cursor!==field.start;cursor=field.parents[cursor]!)path.push({x:cursor%world.width,z:Math.floor(cursor/world.width)});
+    return markActorPathCreated297(path.reverse());
+  }
   const resolved:{index:number;field:DistanceField|null;length:number}[]=[];
   for(const cell of candidates){
     if(!inBounds(world,cell.x,cell.z))continue;

@@ -1,6 +1,7 @@
 import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {expect,test} from 'vitest';
 import {routeToJob,routeToCell,routeCost,routeToBestCellByCostAndLength} from '../src/sim/pathfinding.ts';
+import {WeightedSearch} from '../src/sim/weighted-search.ts';
 import type {CandidateAccess,DistanceField} from '../src/sim/navigation-types.ts';
 import type {World} from '../src/sim/types.ts';
 
@@ -51,4 +52,23 @@ test('multi-stop cleaning route matches individual routes, including length ties
     expect(routeToBestCellByCostAndLength(world,candidates,next)).toEqual(all[0]??null);
     expect(newRequests).toEqual(oldRequests);
   }
+});
+
+test('owned multi-stop search completes the nearest cost layer and can still resume to farther stops',()=>{
+  const world={width:7,height:7,schemaVersion:SCHEMA_VERSION} as World;
+  const extra={maximum:1000,has:(i:number)=>i===1,get:(i:number)=>i===1?1000:undefined};
+  const access=(resolvesGoalLayer?:true):CandidateAccess=>{
+    const search=new WeightedSearch(7,7,0,new Uint8Array(49),extra);
+    return {
+      kind:'candidate-access',resolvesGoalLayer,start:0,connectivityVisited:49,unreachedGroups:0,
+      get visited(){return search.field.visited;},
+      has:i=>i>=0&&i<49,resolve:goals=>search.advance(goals),costTo:i=>search.field.costs[i]!,
+    };
+  };
+  const far={x:6,z:6},short={x:1,z:0},contacts=[far,{x:0,z:2},short];
+  const separate=access(),grouped=access(true);
+  expect(routeToBestCellByCostAndLength(world,contacts,separate)).toEqual([short]);
+  expect(routeToBestCellByCostAndLength(world,contacts,grouped)).toEqual([short]);
+  expect(grouped.visited).toBeLessThan(separate.visited);
+  expect(routeToCell(world,far,grouped)).toEqual(routeToCell(world,far,separate));
 });
