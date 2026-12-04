@@ -5,7 +5,8 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 44 sont terminés et intégrés à main, qui passe au schéma 476. L'import 45 est en cours.
-- **Performances :** perf17 à perf30 sont intégrés, perf23 en partie seulement. perf31 est en cours.
+- **Performances :** perf17 à perf31 sont intégrés, perf23 en partie seulement. perf32 est en cours.
+- **À décider à ton retour, l'à-coup du minage :** voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
 
@@ -184,7 +185,12 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Aux Forges à ×6, chaque envoi coûte encore 47 à 60 ms d'adoption et 33 à 41 ms d'application au fil d'affichage, contre 5 à 6 ms de calcul du Worker par macro-tick. C'est le poste le plus lourd qui reste.
   - L'à-coup du minage est localisé : après une réception groupée, l'horloge d'affichage se recale d'un coup d'environ quatre ticks. Aucune correction n'est encore livrée.
   - Rejeu strict identique, images identiques à l'ouverture dans les 14 paires. Intégré après vérification sur main : typage et 50 fichiers de tests (391 tests) passent.
-- **perf31** rend ce recalage progressif, sans dépasser le plafond de rattrapage de 250 ms. Il réduit ensuite le coût d'adoption des envois sur le fil d'affichage, d'abord aux Forges à ×6.
+- **perf31** a allégé l'adoption des envois sur le fil d'affichage.
+  - À ×6, l'adoption baisse de 3,3 à 4,8 ms par envoi aux Forges et de 1,7 à 2,4 ms sur Yes, dans les trois paires de chaque colonie. Aux Forges, l'application graphique baisse aussi de 1,9 à 2,4 ms. Sur les trois fenêtres de Yes à ×6, les images de plus de 50 ms passent de 172 à 157 et celles de plus de 100 ms de 12 à 9. Le débit reste dans la dispersion des mesures.
+  - Trois optimisations exactes : la position de chaque ressource modifiée n'est cherchée qu'une fois, les journaux déjà copiés à la réception ne sont pas recopiés, et la partie inchangée des indices de végétation n'est pas réécrite. Rejeu strict identique.
+  - Un test de la perte du feuillage exigeait une réécriture du tampon d'indices. Désormais, quand les feuilles perdues sont en fin de tampon, c'est la plage de dessin qui raccourcit. J'ai vérifié que les triangles affichés et la scène compilée restent exacts, puis adapté ce seul contrôle. Intégré après vérification sur main : typage et 54 fichiers de tests (304 tests) passent.
+  - Le recalage progressif de l'horloge n'est pas intégré : voir la décision ci-dessous.
+- **perf32** raccourcit les applications graphiques des envois, qui causent les réceptions groupées et donc l'à-coup du minage : d'abord sur Yes à ×6 (67 ms par section), puis aux Forges.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
@@ -221,4 +227,9 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
   - La restauration de tous ces fichiers d'un coup m'a été refusée par le contrôle de sécurité automatique. Je te laisse décider : il suffit de les extraire à nouveau depuis git.
 - **Génération des candidats de départ :** les noms, les relations, les blessures de départ et l'équipement ne suivent pas encore le jeu de base.
 - **Les Forges à ×6 :** sous la cible de 36 macro-ticks par seconde.
+- **À-coup du minage, décision à prendre :** après une longue mise à jour graphique, l'affichage reçoit plusieurs envois d'un coup. L'horloge d'affichage saute alors d'environ quatre ticks pour reprendre son avance de sécurité de 36 ms.
+  - perf31 a essayé un rattrapage progressif : sans saut, il rejoint le point du saut en 80 ms et reste sous le plafond de 250 ms.
+  - Deux tests existants (`fine-overfull-join297`) exigent que l'avance de 36 ms soit retrouvée dès la réception. Le rattrapage progressif les fait échouer. Ce correctif n'est donc pas intégré.
+  - Il a aussi une limite de fond : en lisant à la vitesse normale, l'affichage ne peut pas retrouver ces 36 ms tant que la simulation continue d'avancer au même rythme. Il faudrait lire brièvement plus vite que la normale, ce que le contrôle de fluidité du minage interdit aussi.
+  - Le choix est entre garder le saut ponctuel ou accepter un affichage légèrement plus en retard pendant ces rattrapages. Rien n'est changé en attendant ta décision. perf32 réduit, en attendant, les longues mises à jour qui provoquent le saut. Le correctif essayé est gardé dans `tmp/perf-20261202/perf31/clock-candidate.patch`.
 - **Suggestion à valider par toi :** ajouter `optimizeDeps.entries ['*.html']` dans `vite.config.ts`. Je n'y ai pas touché.
