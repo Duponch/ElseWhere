@@ -13,7 +13,6 @@ type OrdinaryLeafRun379=(array:readonly unknown[],from:number,accept:(leaf:objec
 type ImmutableTransportMemo379={read:(value:object,version:number,role:number)=>number|undefined;remember:(value:object,version:number,role:number,features:number)=>void;begin:()=>void;end:()=>void;array?:(values:readonly unknown[],visit:(value:unknown)=>boolean)=>boolean|undefined};
 const memoGet379=Function.call.bind(WeakMap.prototype.get) as (map:WeakMap<object,number>,key:object)=>number|undefined;
 const memoSet379=Function.call.bind(WeakMap.prototype.set) as (map:WeakMap<object,number>,key:object,value:number)=>unknown;
-const activeHas379=Function.call.bind(WeakSet.prototype.has) as (set:WeakSet<object>,key:object)=>boolean;
 /** Inspect original owner descriptors before spread/clone or migration can
  * normalize a future marker; grids and relation-reference lists are omitted. */
 export function validConstructionTransport379(raw:unknown,version:number):boolean {
@@ -25,25 +24,25 @@ function constructionTransport379(raw:unknown,version:number,ordinaryLeaf?:((val
   if(!Number.isSafeInteger(version)||version<1||version>SCHEMA_VERSION)return false;
   // The four traversal roles have independent results. A bit mask keeps the
   // original per-role memo without allocating a Set for every resource leaf.
-  const active=new WeakSet<object>(),done=new WeakMap<object,number>();
+  const active=-1,seen=new WeakMap<object,number>();
   const visit=(v:unknown,role?:'job'|'building'|'plan'):boolean=>{
    if(!v||typeof v!=='object')return true;const flag=role==='job'?2:role==='building'?4:role==='plan'?8:1;
-   if(active.has(v))return false;if((done.get(v)??0)&flag)return true;
-   if(immutable?.read(v,version,flag)!==undefined){done.set(v,(done.get(v)??0)|flag);return true;}
+   const prior=seen.get(v)??0;if(prior===active)return false;if(prior&flag)return true;
+   if(immutable?.read(v,version,flag)!==undefined){seen.set(v,prior|flag);return true;}
    const array=Array.isArray(v);
    // An actually ordinary record with no relevant own/inherited lane cannot
    // recurse or own a role-sensitive marker. Recheck that proof now, then
    // retain only this call's exact role result; no persistent shape cache.
-   if(!array&&ordinaryLeaf?.(v)){done.set(v,(done.get(v)??0)|flag);immutable?.remember(v,version,flag,0);return true;}
-   active.add(v);
+   if(!array&&ordinaryLeaf?.(v)){seen.set(v,prior|flag);immutable?.remember(v,version,flag,0);return true;}
+   seen.set(v,active);
    if(array){
     const projected=immutable?.array?.(v,child=>visit(child,role));
     if(projected!==undefined){if(!projected)return false;}
     else {
     if(Object.getPrototypeOf(v)!==Array.prototype||Reflect.ownKeys(v).length!==v.length+1)return false;
     const acceptLeaf=(leaf:object):boolean=>{
-     if(activeHas379(active,leaf))return false;
-     memoSet379(done,leaf,(memoGet379(done,leaf)??0)|flag);return true;
+     const prior=memoGet379(seen,leaf)??0;if(prior===active)return false;
+     if(!(prior&flag))memoSet379(seen,leaf,prior|flag);return true;
     };
     for(let i=0;i<v.length;){
      const through=ordinaryRun?.(v,i,acceptLeaf)??i;
@@ -56,7 +55,7 @@ function constructionTransport379(raw:unknown,version:number,ordinaryLeaf?:((val
     if(!validBlueprintStorageField380(v,version,role==='job')||!validConstructionMarkers379(v,version)||!validConstructionBatchShape379(v,version)||!validHaulOpportunityShape379(v,version))return false;
     for(const k of lanes){const d=Object.getOwnPropertyDescriptor(v,k);if(!d){if(k in v)return false;continue;}const childRole=k==='jobs'?'job':k==='structures'||k==='building'?'building':k==='plan'?'plan':k==='upserted'?role:undefined;if(!d.enumerable||!Object.hasOwn(d,'value')||!visit(d.value,childRole))return false;}
    }
-   active.delete(v);done.set(v,(done.get(v)??0)|flag);immutable?.remember(v,version,flag,0);return true;
+   seen.set(v,prior|flag);immutable?.remember(v,version,flag,0);return true;
   };return visit(raw);
  }catch{return false;}finally{immutable?.end();}
 }

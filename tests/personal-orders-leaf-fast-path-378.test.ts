@@ -1,5 +1,6 @@
 import {expect,test} from 'vitest';
 import {createPersonalOrdersTransportValidators378,validPersonalOrdersProjection378,validPersonalOrdersTransport378} from '../src/bridge/personal-orders-transport-378.ts';
+import {createResidentOwnerLeafRun379,isOrdinaryResidentOwnerRecord379,residentOwnerArray379,residentOwnerRecord379} from '../src/bridge/resident-owner-records-379.ts';
 import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {medicalCamp} from './scenarios/health.ts';
 
@@ -33,6 +34,22 @@ test('every inspected own lane retains hidden/accessor rejection without invokin
    expect(fast.transport(raw,SCHEMA_VERSION),key).toBe(false);expect(reads,key).toBe(0);
   }
  }
+});
+
+test('ordinary array runs stop before changed descriptors and resume after recursive owners',()=>{
+ const fast=createPersonalOrdersTransportValidators378(isOrdinaryResidentOwnerRecord379,undefined,createResidentOwnerLeafRun379);
+ const repeated=residentOwnerRecord379({id:1},{}),last=residentOwnerRecord379({id:3},{});
+ const piles=residentOwnerArray379<object>();
+ piles.push(repeated,{items:[repeated]},last);
+ const raw={piles};
+ const agree=()=>expect(fast.transport(raw,SCHEMA_VERSION)).toBe(validPersonalOrdersTransport378(raw,SCHEMA_VERSION));
+ agree();expect(fast.transport(raw,SCHEMA_VERSION)).toBe(true);
+ let calls=0;
+ Object.defineProperty(last,'identity378',{configurable:true,get(){calls++;throw Error('Own accessor');}});
+ agree();expect(fast.transport(raw,SCHEMA_VERSION)).toBe(false);expect(calls).toBe(0);
+ Reflect.deleteProperty(last,'identity378');
+ Object.defineProperty(piles,2,{configurable:true,get(){calls++;throw Error('Array accessor');}});
+ agree();expect(fast.transport(raw,SCHEMA_VERSION)).toBe(false);expect(calls).toBe(0);
 });
 
 test('inherited inspected fields added to Object.prototype are checked live',()=>{
