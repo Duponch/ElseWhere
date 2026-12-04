@@ -47,6 +47,7 @@ export function pileMarketValue(pile:Pick<MaterialPile,'item'|'weapon'|'apparel'
   if(pile.item==='ai-core'||isNeurotrainer400(pile.item)){const damage=pile.damage??0;if(!Number.isInteger(damage)||damage<0||damage>=entry.maxHitPoints)return undefined;if(entry.healthAffectsPrice)value*=tradeHealthFactor((entry.maxHitPoints-damage)/entry.maxHitPoints);}
   if(isProstheticItem273(pile.item)&&entry.healthAffectsPrice)value*=tradeHealthFactor((entry.maxHitPoints-(pile.damage??0))/entry.maxHitPoints);
   if(pile.item==='thrumbo-horn'||pile.item==='elephant-tusk'){if(!pile.weapon||pile.weapon.quality!=='normal'||pile.weapon.hitPoints<1||pile.weapon.hitPoints>150)return undefined;value*=tradeHealthFactor(pile.weapon.hitPoints/150);}
+  if(pile.weapon?.biocode495)return 0;
   return value>200?roundTradeSilver(value/5)*5:value;
 }
 /** Pricing is separate from permission, source reachability and the atomic transfer.
@@ -89,6 +90,7 @@ export const VISITOR_EXPENSIVE_BUYS_327:ReadonlySet<string>=new Set(['gold','adv
  * generators handle; it sells them and buys them back. */
 export function tradeRefusal(pile:MaterialPile,direction:TradeDirection,tick:number,merchantKind?:'exotic',channel:TradeChannel279='visitor',version:number=0,caravanDeals?:ReadonlySet<string>):string|undefined {
   const entry=tradeCatalogueEntry(pile.item);
+  if(direction==='sell'&&pile.weapon?.biocode495)return 'Personne n’achète une arme biométrique.';
   if(!entry)return 'Cet objet n’a pas de profil commercial disponible.';
   if(pile.quantity<=0||ticksUntilRot(pile,tick)<=0)return 'Cet objet n’est plus disponible.';
   if(direction==='sell'&&!entry.playerCanSell)return 'Cet objet ne peut pas être revendu.';

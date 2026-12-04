@@ -14,7 +14,7 @@ export type WeaponQuality=typeof WEAPON_QUALITIES[number];
 const MELEE_QUALITY_FACTORS=Object.freeze([.8,.9,1,1.1,1.2,1.45,1.65]);
 export const weaponMeleeQualityFactor=(quality:WeaponQuality):number=>MELEE_QUALITY_FACTORS[WEAPON_QUALITIES.indexOf(quality)]!;
 export const QUALITY_LABELS:Readonly<Record<WeaponQuality,string>>={awful:'déplorable',poor:'médiocre',normal:'normal',good:'bon',excellent:'excellent',masterwork:'chef-d’œuvre',legendary:'légendaire'};
-export interface WeaponState {quality:WeaponQuality;hitPoints:number;forbidden?:true}
+export interface WeaponState {quality:WeaponQuality;hitPoints:number;forbidden?:true;biocode495?:import('./weapon-biocoding-495.ts').WeaponBiocode495}
 export type EquipmentAction='equip'|'drop'|'wear'|'remove'|'use-neurotrainer'|'use-pulser'|'use-artifact411';
 export interface EquipmentTask {itemId:number;action:EquipmentAction;progress:number;duration?:number;automatic?:true}
 export type EquipmentCommand={type:'order-equipment';pawnId:number;itemId:number;action:EquipmentAction;queue:boolean}
@@ -42,5 +42,5 @@ export type RangedWeaponItem='revolver'|'bolt-action-rifle'|'emp-launcher'|'shor
 export const isWeaponItem=(item:unknown):item is WeaponItem=>typeof item==='string'&&Object.hasOwn(WEAPON_LABELS,item);
 export const isRangedWeaponItem=(item:unknown):item is RangedWeaponItem=>item==='revolver'||item==='bolt-action-rifle'||item==='emp-launcher'||item==='short-bow'||item==='pump-shotgun'||item==='recurve-bow'||item==='greatbow'||item==='pila'||item==='autopistol'||item==='machine-pistol'||item==='chain-shotgun'||item==='heavy-smg'||item==='lmg'||item==='assault-rifle'||item==='sniper-rifle'||isFirearm401(item)||isOrdnance402(item);
 export const weaponMaxHitPoints=(item:ItemId):number=>item==='elephant-tusk'||item==='thrumbo-horn'?150:isNeolithicWeapon403(item)?neolithicWeapon403(item).hitPoints:isBreachAxe402(item)?breachAxeStuff402(item).hitPoints:isSpearItem272(item)?spearMaxHitPoints272(item):isLongswordItem270(item)?longswordMaxHitPoints270(item):isMaceItem269(item)?maceMaxHitPoints269(item):item==='jade-knife'?50:item==='plasteel-knife'?280:isWeaponItem(item)?100:0;
-export const weaponLabel=(pile:MaterialPile):string=>pile.item==='elephant-tusk'||pile.item==='thrumbo-horn'?WEAPON_LABELS[pile.item]:`${WEAPON_LABELS[pile.item as WeaponItem]??'Arme'} (${QUALITY_LABELS[pile.weapon?.quality??'normal']})`;
+export const weaponLabel=(pile:MaterialPile):string=>pile.item==='elephant-tusk'||pile.item==='thrumbo-horn'?WEAPON_LABELS[pile.item]:`${WEAPON_LABELS[pile.item as WeaponItem]??'Arme'} (${QUALITY_LABELS[pile.weapon?.quality??'normal']})${pile.weapon?.biocode495?' · biométrique':''}`;
 export const newWeaponState=(item:WeaponItem='revolver'):WeaponState=>({quality:'normal',hitPoints:weaponMaxHitPoints(item)});

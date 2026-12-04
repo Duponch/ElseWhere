@@ -1,4 +1,5 @@
 import {isNeurotrainer400,neurotrainerSkill400,newTrainableSkill400,NEUROTRAINER_FACTS_400} from './neurotrainers-400.ts';
+import {weaponBiocodeRefusal495} from './weapon-biocoding-495.ts';
 import {learnDirectSkill} from './skills.ts';
 import {neutralLossPlan} from './destruction-losses.ts';
 import {isColonist} from './affiliation.ts';
@@ -53,6 +54,7 @@ export function equipmentReason(world:World,pawn:Pawn,pile:MaterialPile|undefine
   }
   if(!pile||pile.kind!=='weapon'||world.schemaVersion<269&&isMaceItem269(pile.item)||world.schemaVersion<270&&isLongswordItem270(pile.item)||world.schemaVersion<272&&isSpearItem272(pile.item))return 'Arme introuvable.';
   if(action==='drop')return pile.owner.type==='equipment'&&pile.owner.pawnId===pawn.id?undefined:'Cette arme n’est pas équipée par ce colon.';
+  const coded=weaponBiocodeRefusal495(pile,pawn.id);if(coded)return coded;
   const violence=violentWorkRefusal(pawn);if(violence)return violence;
   if(pile.owner.type!=='ground')return 'Cette arme n’est plus au sol.';
   if(orderedTargetClaimed378(world,'pile',pile.id,pawn.id)||reservedSource(world,pile.id,pawn.id)>0)return 'Cette arme est réservée par un autre travail.';

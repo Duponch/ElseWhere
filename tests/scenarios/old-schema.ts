@@ -90,7 +90,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * pieces and medicines still available to the doctor.
  * Schema 494 admits the piece-and-medicine collection before the deposits are
  * known. Take the 493 fixture before binding the imported 4/7 driver to the
- * doctor, preserving the original prescription, cargo and source quantities. */
+ * doctor, preserving the original prescription, cargo and source quantities.
+ * Schema 495 can biocode existing guns. The old fixture removes the future
+ * lock wherever the original weapon is held, while retaining the weapon. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;
@@ -161,6 +163,7 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<495&&o.kind==='weapon'&&o.weapon&&typeof o.weapon==='object')delete (o.weapon as Record<string,unknown>).biocode495;
   if(version<457)delete o.organDecay457;
   if(version<458){
     delete o.common458;

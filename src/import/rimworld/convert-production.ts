@@ -4,6 +4,7 @@
 import type {ImportContext} from './convert.ts';
 import type {CookingBill} from '../../sim/cooking-types.ts';
 import type {ItemId} from '../../sim/items.ts';
+import {WEAPON_BIOCODING_SCHEMA_495} from '../../sim/weapon-biocoding-495.ts';
 import {isNeolithicWeaponRecipe403} from '../../sim/neolithic-weapons-403.ts';
 import {isDisposalRecipe} from '../../sim/burn-apparel-content.ts';
 import type {ProductionRecipe} from '../../sim/production-recipes.ts';
@@ -94,7 +95,7 @@ const variableRecipes=new Set<ProductionRecipe>([
 const fixedExtras:Partial<Record<ProductionRecipe,readonly string[]>>={'make-flak-helmet':['component','plasteel']};
 /** Core's Scribe default repeatCount=0. Missing values on the completed
  * repeat bills of real colonies must not restart the work. */
-export function configureImportedBill(bill:CookingBill,node:XmlNode,sourceName:string,ids:ReadonlyMap<string,number>):string[] {
+export function configureImportedBill(bill:CookingBill,node:XmlNode,sourceName:string,ids:ReadonlyMap<string,number>,version=WEAPON_BIOCODING_SCHEMA_495):string[] {
  const changes:string[]=[];
  const mode=text(node,'repeatMode')??'RepeatCount';
  bill.mode=mode==='Forever'?'forever':mode==='TargetCount'?'until':'times';
@@ -135,6 +136,10 @@ export function configureImportedBill(bill:CookingBill,node:XmlNode,sourceName:s
   const hp=numberRange(text(ingredientFilter,'allowedHitPointsPercents'),0,100,100),quality=qualityRange(text(ingredientFilter,'allowedQualityLevels'));
   if(hp){bill.smeltFilter.hpMin=hp.min;bill.smeltFilter.hpMax=hp.max;}
   if(quality){bill.smeltFilter.qualityMin=quality.min;bill.smeltFilter.qualityMax=quality.max;}
+  if(version>=WEAPON_BIOCODING_SCHEMA_495&&['smelt-weapon','smelt-or-destroy','destroy-weapon'].includes(bill.recipe)
+    &&listItems(ingredientFilter,'disallowedSpecialFilters').some(row=>text(row)==='AllowBiocodedWeapons'||text(row)==='AllowNonBiocodedWeapons')){
+   bill.suspended=true;changes.push('Facture suspendue faute de filtre pour les armes biométriques.');
+  }
  }else if(text(ingredientFilter,'allowedHitPointsPercents')!=='0~1'&&text(ingredientFilter,'allowedHitPointsPercents')||text(ingredientFilter,'allowedQualityLevels')!=='Awful~Legendary'&&text(ingredientFilter,'allowedQualityLevels'))changes.push('Filtre détaillé d’état des ingrédients absent pour cette recette.');
  if(bill.cremationFilter){
   const special=new Set(listItems(ingredientFilter,'disallowedSpecialFilters').map(n=>n.text.trim()));
@@ -176,7 +181,7 @@ export function importProductionBills(ctx:ImportContext):void {
    if(!station?.bills){notes.def('production',name,'dropped',recipe,'Poste de production non repris.');continue;}
    if(!recipe||!stationAccepts(station,recipe)){notes.def('production',name,'dropped',recipe,'Recette ou poste correspondant absent.');continue;}
    if(station.bills.length>=64){notes.def('production',name,'dropped',recipe,'Limite de 64 factures du poste atteinte.');continue;}
-   const bill=newCookingBill(w.nextId,recipe,w.schemaVersion),changes=configureImportedBill(bill,node,name,ctx.thingIds);
+   const bill=newCookingBill(w.nextId,recipe,w.schemaVersion),changes=configureImportedBill(bill,node,name,ctx.thingIds,w.schemaVersion);
    if(!validBillSettings(bill,recipe,w.schemaVersion)){notes.def('production',name,'dropped',recipe,'Réglages hors du domaine valide.');continue;}
    w.nextId++;station.bills.push(bill);
    const loadId=num(node,'loadID')??0;
