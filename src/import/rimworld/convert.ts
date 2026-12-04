@@ -1,3 +1,4 @@
+import {metalKnifeFromCoreStuff502} from '../../sim/metal-knife-content-502.ts';
 import {isAnimalBedKind440} from '../../sim/animal-bed-kinds-440.ts';
 import {emptyGeographicLandscape256} from '../../sim/generation.ts';
 import {geographicLocalSite256} from '../../sim/site-geographic-256.ts';
@@ -682,13 +683,13 @@ export function resolveApparel(t:RwsThing):Resolved {
 import {STONE_CLUB_STUFF_403} from '../../sim/neolithic-weapons-403.ts';
 const clubStone=(v:unknown):v is typeof STONE_CLUB_STUFF_403[number]=>STONE_CLUB_STUFF_403.some(item=>item===v);
 export function resolveWeapon(t:RwsThing):Resolved {
- if(t.def==='MeleeWeapon_Knife'&&t.stuff==='Plasteel')return {item:'plasteel-knife'};
+ if(t.def==='MeleeWeapon_Knife'){const item=metalKnifeFromCoreStuff502(t.stuff);if(item)return {item};}
  if(t.def==='MeleeWeapon_Knife'&&t.stuff==='Jade')return {item:'jade-knife'};
  const m=lookup(WEAPON_MAP,t.def);if(!m)return {drop:'Arme inconnue.',status:'unknown'};if(isDropped(m))return {drop:m.drop,status:'dropped'};
  const notes:string[]=m.adapt?[m.adapt]:[];if('item' in m.to)return {item:m.to.item,...notes.length?{note:notes.join(' ')}:{}};
  const stuff=t.stuff?lookup(STUFF_MAP,t.stuff):undefined;let metal=stuff&&!isDropped(stuff)?stuff.to.metal:undefined;
  if(m.to.family==='club'&&stuff&&!isDropped(stuff)&&clubStone(stuff.to.construction))return {item:`${stuff.to.construction}-club`};
- if(m.to.family==='breach-axe'&&metal==='wood')metal=undefined;
+ if((m.to.family==='breach-axe'||m.to.family==='knife')&&metal==='wood')metal=undefined;
  if(!metal){notes.push(`Matière ${t.stuff??'inconnue'} absente pour cette arme : acier.`);metal='steel';}
  return {item:`${metal}-${m.to.family}` as WeaponItem,...notes.length?{note:notes.join(' ')}:{}};
 }

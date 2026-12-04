@@ -1,3 +1,5 @@
+import {isNewMetalKnife502,metalKnifeFacts502} from '../sim/metal-knife-content-502';
+import {metalKnifeTool502} from '../sim/metal-knife-combat-502';
 import {bionicRecipe383,prostheticRequirements383,isBionicItem383,isProstheticItem273,PROSTHETIC_DEFINITIONS_273} from '../sim/prosthetic-content-273';
 import {knownPile256} from './exploration-readers-256';
 import {UNDISCOVERED_CELL_LABEL_256} from '../sim/exploration-visibility-256';
@@ -113,6 +115,15 @@ export function itemInformation(pile:MaterialPile,world?:World):ObjectInformatio
   if(quality)add('Général','Qualité',QUALITY_LABELS[quality],'Qualité propre à cette instance, conservée pendant les déplacements et l’équipement.');
   if(isWeaponItem(pile.item)&&pile.weapon)add('Général','Points de vie',`${pile.weapon.hitPoints} / ${weaponMaxHitPoints(pile.item)}`,'État réel de l’arme sélectionnée.');
   if(pile.weapon?.biocode495)add('Général','Verrou biométrique',pile.weapon.biocode495.label,'Seule la personne enregistrée peut équiper cette arme.');
+  if(isNewMetalKnife502(pile.item)&&pile.weapon){
+    const factor=weaponMeleeQualityFactor(pile.weapon.quality),facts=metalKnifeFacts502(pile.item);
+    const number=(v:number)=>Number(v.toFixed(2)).toLocaleString('fr-FR');
+    add('Arme','Matière',facts.label,'Matière réelle du couteau.');
+    for(const [part,label] of [['handle','Manche'],['blade','Tranchant'],['point','Pointe']] as const){
+      const tool=metalKnifeTool502(`${pile.item}-${part}`);
+      add('Mêlée',label,`${number(tool.damage*factor)} dégâts · ${number(tool.cooldownCore/60)} s`,'Dégâts nominaux après matière et qualité, avant protections. Récupération de base avant les facteurs personnels.');
+    }
+  }
   if(isMaceItem269(pile.item)&&pile.weapon){
     const factor=weaponMeleeQualityFactor(pile.weapon.quality),head=maceTool269(`${pile.item}-head`),handle=maceTool269(`${pile.item}-handle`);
     const number=(value:number)=>Number(value.toFixed(2)).toLocaleString('fr-FR');

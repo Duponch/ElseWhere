@@ -1,3 +1,4 @@
+import {NEW_METAL_KNIFE_ITEMS_502,isNewMetalKnife502,metalKnifeFacts502} from '../sim/metal-knife-content-502';
 import {isLongswordItem270,LONGSWORD_ITEMS_270} from '../sim/longsword-content-270';
 import {isSpearItem272,SPEAR_ITEMS_272} from '../sim/spear-content-272';
 import {SPEAR_DYE272,SPEAR_EQUIPMENT272,SPEAR_PARTS272,spearParts272,spearEquipment272} from './spear-parts272';
@@ -281,7 +282,8 @@ function neolithicVisual403(item:NeolithicWeapon403){
   const ikwa=[shaft,{size:[.35,.12,.040],center:[.30,0,0],color},{size:[.14,.065,.037],center:[.54,0,0],color}] as const;
   return {item,equipment:pose.equipment,cargo:0,dye:pose.dye,parts:family==='club'?club:family==='gladius'?gladius:ikwa} as const;
 }
+const metalKnifeVisuals502=new Map(NEW_METAL_KNIFE_ITEMS_502.map((item,index)=>[item,{item,equipment:3+(index+1)/8,cargo:0,dye:-5,parts:KNIFE_PARTS.map((part,index)=>({...part,color:index<2?metalKnifeFacts502(item).color:part.color}))}]));
 const jadeKnifeVisual436={item:'jade-knife',equipment:3,cargo:0,dye:-5,parts:KNIFE_PARTS.map((part,index)=>({...part,color:index<2?0x557645:part.color}))} as const;
 const weaponVisualByItem=new Map<string,typeof WEAPON_VISUALS[number]|typeof elephantTuskVisual412|typeof firearmVisuals401[keyof typeof firearmVisuals401]|ReturnType<typeof ordnanceVisual402>|ReturnType<typeof breachAxeVisual402>|ReturnType<typeof neolithicVisual403>|typeof jadeKnifeVisual436>(
  [...WEAPON_VISUALS,elephantTuskVisual412,...Object.values(firearmVisuals401),...ORDNANCE_ITEMS_402.map(ordnanceVisual402),...BREACH_AXES_402.map(breachAxeVisual402),...NEOLITHIC_WEAPONS_403.map(neolithicVisual403),jadeKnifeVisual436].map(visual=>[visual.item,visual]));
-export const weaponVisual=(item:string|undefined)=>item==='thrumbo-horn'?hornVisual382:item==='pila'?spearVisuals272.get('wood-spear'):isSpearItem272(item)?spearVisuals272.get(item):isLongswordItem270(item)?longswordVisuals270.get(item):isMaceItem269(item)?maceVisuals269.get(item):item===undefined?undefined:weaponVisualByItem.get(item);
+export const weaponVisual=(item:string|undefined)=>isNewMetalKnife502(item)?metalKnifeVisuals502.get(item):item==='thrumbo-horn'?hornVisual382:item==='pila'?spearVisuals272.get('wood-spear'):isSpearItem272(item)?spearVisuals272.get(item):isLongswordItem270(item)?longswordVisuals270.get(item):isMaceItem269(item)?maceVisuals269.get(item):item===undefined?undefined:weaponVisualByItem.get(item);

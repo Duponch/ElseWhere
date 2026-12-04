@@ -1,3 +1,4 @@
+import {isNewMetalKnife502,metalKnifeFacts502} from './metal-knife-content-502.ts';
 import {disposalIngredientAllowed,DISPOSAL_INPUTS} from './burn-apparel-rules.ts';
 import {validWeaponBiocodeField495} from './weapon-biocoding-495.ts';
 import {isOrdnance402,ordnanceHasQuality402} from './ordnance-402.ts';
@@ -81,6 +82,7 @@ export function smeltingSpeed(pawn:Pawn):number {
 }
 /** Intricate components are excluded before rounding. Even a whole yield draws once. */
 export function smeltingYield(item:WeaponItem|SmithingApparel267,random:()=>number):number {
+  if(isNewMetalKnife502(item))return roundYield(metalKnifeFacts502(item).units*.25,random);
   if(isSpearItem272(item)){const material=spearMaterial272(item);if(material==='wood')throw Error('Wooden weapon is not smeltable');return roundYield(spearUnits272(material)*.25,random);}
   if(isLongswordItem270(item)){const material=longswordMaterial270(item);if(material==='wood')throw Error('Wooden weapon is not smeltable');return roundYield(longswordUnits270(material)*.25,random);}
   if(isMaceItem269(item)){const material=maceMaterial269(item);if(material==='wood')throw Error('Wooden weapon is not smeltable');return roundYield(maceUnits269(material)*.25,random);}

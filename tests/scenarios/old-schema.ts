@@ -2,6 +2,7 @@ import {expandedFurnitureMetal474,expandedLeisureFurnitureMetal} from '../../src
 import {isUtilityApparel416,isPackWorkpiece416,isPackRecipe416} from '../../src/sim/utility-apparel-content-416.ts';
 import {EXOTIC_STOCK_CARGO_SCHEMA_450,isPsychicLanceStock450} from '../../src/sim/exotic-stock-cargo-450.ts';
 import {isFarmAnimalItem454} from '../../src/sim/farm-animals-454.ts';
+import {isNewMetalKnife502,METAL_KNIFE_SCHEMA_502} from '../../src/sim/metal-knife-content-502.ts';
 import {LEGACY_TRAIT_IDS} from '../../src/sim/traits.ts';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
@@ -104,7 +105,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * clothes and inventory during a relative's birth. Already owned goods
  * carry no future field and are kept in historical fixtures. Schema 501
  * keeps the loose goods and their receipt together for a pre-501 rejection.
- * A neutral fixture is saved before the loose goods have been generated. */
+ * A neutral fixture is saved before the loose goods have been generated.
+ * Schema 502's knife filters are projected to the historical catalogue.
+ * Actual weapons and melee tools remain present for a rejection fixture. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;
@@ -175,6 +178,9 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<METAL_KNIFE_SCHEMA_502)for(const key of ['filters','items']){
+    const filter=o[key];if(filter&&typeof filter==='object'&&!Array.isArray(filter))for(const item of Object.keys(filter))if(isNewMetalKnife502(item))delete (filter as Record<string,unknown>)[item];
+  }
   if(version<497&&o.smeltFilter)delete o.biocodeFilter497;
   if(version<495&&o.kind==='weapon'&&o.weapon&&typeof o.weapon==='object')delete (o.weapon as Record<string,unknown>).biocode495;
   if(version<457)delete o.organDecay457;

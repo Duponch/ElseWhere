@@ -1,3 +1,4 @@
+import {METAL_KNIFE_ITEM_DEFINITIONS_502} from './metal-knife-content-502.ts';
 import {UTILITY_ITEMS_416,UTILITY_APPAREL_416,type UtilityApparel416} from './utility-apparel-content-416.ts';
 import {NEOLITHIC_WEAPONS_403,neolithicWeapon403,type NeolithicWeapon403} from './neolithic-weapons-403.ts';
 import {BREACH_AXE_ITEMS_402} from './breach-axe-402.ts';
@@ -39,6 +40,7 @@ export type MechCorpseItem=typeof MECH_CORPSE_ITEMS[number];
  * rules are tracked in docs/development/food-items.md. Nutrition uses integer
  * hundredths here; the actor's 0..100 meter represents one nutrition unit. */
 export const ITEM_DEFINITIONS = Object.freeze({
+  ...METAL_KNIFE_ITEM_DEFINITIONS_502,
   ambrosia:Object.freeze({label:'Ambroisie',kind:'drug',stackLimit:150,nutrition:20,maxIngest:1,color:0xbf9860}),
   dye:Object.freeze({label:'Teinture',kind:'dye',stackLimit:75,nutrition:0,maxIngest:0,color:0x858cae}),
   ...PULSER_DEFINITIONS_405,

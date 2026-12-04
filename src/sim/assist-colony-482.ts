@@ -1,4 +1,6 @@
 import {drawAssistGearState490} from './assist-gear-490.ts';
+import {ASSIST_BASIC_WEAPONS_SCHEMA_502,drawClosedBasicWeapon502,hasClosedBasicWeaponSet502} from './assist-basic-weapons-502.ts';
+import {isNeolithicWeapon403,neolithicWeapon403} from './neolithic-weapons-403.ts';
 import {ASSIST_TRIBAL_WEAPONS_SCHEMA_491,drawClosedTribalWeapon491,hasClosedTribalWeaponSet491} from './assist-tribal-weapons-491.ts';
 import {newWeaponState,type WeaponItem} from './equipment-rules.ts';
 import {ASSIST_OUTLANDER_WEAPONS_SCHEMA_492,drawClosedOutlanderWeapon492,hasClosedOutlanderWeaponSet492} from './assist-outlander-weapons-492.ts';
@@ -55,8 +57,9 @@ function assistMessage(w:World,message:string):void {
 function body(w:World,g:AssistColonyGroup482,cell:Cell,index:number,id:number,nextId:number,rationDraw?:()=>number,villageEnvironment?:VillagerApparelEnvironment53){
   const kind=g.roster!.roster[index]!,tribe=raidFamilyOfFaction331(w,g.factionId)==='tribe';
   const mercenaryWeapon=w.schemaVersion>=WEAPON_BIOCODING_SCHEMA_495&&kind==='mercenary-gunner';
+  const basicWeapon=w.schemaVersion>=ASSIST_BASIC_WEAPONS_SCHEMA_502&&hasClosedBasicWeaponSet502(kind);
   const closedWeapon=w.schemaVersion>=ASSIST_TRIBAL_WEAPONS_SCHEMA_491&&rationDraw&&isRaidKind331(kind)
-    &&(hasClosedTribalWeaponSet491(kind)||w.schemaVersion>=ASSIST_OUTLANDER_WEAPONS_SCHEMA_492&&hasClosedOutlanderWeaponSet492(kind)||mercenaryWeapon);
+    &&(basicWeapon||hasClosedTribalWeaponSet491(kind)||w.schemaVersion>=ASSIST_OUTLANDER_WEAPONS_SCHEMA_492&&hasClosedOutlanderWeaponSet492(kind)||mercenaryWeapon);
   const villagerApparel=kind==='villager'&&villageEnvironment!==undefined;
   const roleWeapon=closedWeapon?undefined:raidRoleWeapon(kind,{world:w,pawnId:id});
   const made=makeRaider(w,{groupId:g.id,index,pawnId:id,nextId,cell,factionId:g.factionId,tribe,kind,
@@ -97,10 +100,12 @@ function body(w:World,g:AssistColonyGroup482,cell:Cell,index:number,id:number,ne
       if(capable&&hasClosedTribalWeaponSet491(kind))selected=drawClosedTribalWeapon491(kind,rationDraw,canUseRanged);
       else if(capable&&hasClosedOutlanderWeaponSet492(kind))selected=drawClosedOutlanderWeapon492(kind,rationDraw,canUseRanged);
       else if(capable&&mercenaryWeapon)selected=drawClosedMercenaryWeapon495(rationDraw,canUseRanged);
+      else if(capable&&basicWeapon)selected=drawClosedBasicWeapon502(kind,rationDraw,canUseRanged);
       if(selected)made.piles.push({id:made.nextId++,kind:'weapon',item:selected,quantity:1,owner:{type:'equipment',pawnId:id},weapon:newWeaponState(selected)});
     }else if(villagerApparel&&roleWeapon)made.piles.push({id:made.nextId++,kind:'weapon',item:roleWeapon,quantity:1,owner:{type:'equipment',pawnId:id},weapon:newWeaponState(roleWeapon)});
     for(const item of made.piles)if(item.weapon){
-      Object.assign(item.weapon,drawAssistGearState490(kind,item.weapon.hitPoints,rationDraw));
+      const hasQuality=!(basicWeapon&&isNeolithicWeapon403(item.item)&&neolithicWeapon403(item.item).family==='club');
+      Object.assign(item.weapon,drawAssistGearState490(kind,item.weapon.hitPoints,rationDraw,hasQuality));
       // PawnWeaponGenerator tests Value even with zero chance. The closed
       // tribal/town kinds inherit zero; the mercenary branch uses 0.2.
       if(closedWeapon){

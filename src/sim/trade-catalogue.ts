@@ -1,3 +1,4 @@
+import {NEW_METAL_KNIFE_ITEMS_502,metalKnifeBaseValue502,metalKnifeFacts502} from './metal-knife-content-502.ts';
 import {UTILITY_ITEMS_416,UTILITY_APPAREL_416} from './utility-apparel-content-416.ts';
 import {ULTRATECH_ARTIFACT_ITEMS_411,ULTRATECH_ARTIFACTS_411} from './ultratech-artifacts-411.ts';
 import {RESURRECTION_FACTS_417,RESURRECTION_SERUM_417} from './resurrection-content-417.ts';
@@ -62,6 +63,7 @@ export const TRADE_CATALOGUE:Readonly<Partial<Record<ItemId,TradeCatalogueEntry>
   'prosthetic-leg':value(258,false,{healthAffectsPrice:true,maxHitPoints:50}),
   'bionic-leg':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-eye':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-heart':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),
   'bionic-arm':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-spine':value(1028.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-stomach':value(783.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-ear':value(783.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-jaw':value(783.6,false,{healthAffectsPrice:true,maxHitPoints:50}),'bionic-tongue':value(565.6,false,{healthAffectsPrice:true,maxHitPoints:50}),
+  ...Object.fromEntries(NEW_METAL_KNIFE_ITEMS_502.map(item=>[item,gear(metalKnifeBaseValue502(item),metalKnifeFacts502(item).hitPoints,false,true)])),
   ...Object.fromEntries(SPEAR_ITEMS_272.map(item=>[item,gear(spearBaseValue272(item),spearMaxHitPoints272(item),false,true)])),
   ...Object.fromEntries(LONGSWORD_ITEMS_270.map(item=>[item,gear(longswordBaseValue270(item),longswordMaxHitPoints270(item),false,true)])),
   ...Object.fromEntries(NEOLITHIC_WEAPONS_403.map(item=>{const def=neolithicWeapon403(item);return [item,gear(def.baseValue,def.hitPoints,false,true)];})),

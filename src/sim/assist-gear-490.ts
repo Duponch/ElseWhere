@@ -28,11 +28,11 @@ const qualities:readonly WeaponQuality[]=['awful','poor','normal','good','excell
  * The caller supplies the original, quality-independent MaxHitPoints.
  * Item/material selection and the Core global generation stream remain open;
  * this function does not pretend the adapted selection is a Core gear set. */
-export function drawAssistGearState490(kind:RaidKind331,maxHitPoints:number,draw:()=>number):{quality:WeaponQuality;hitPoints:number} {
+export function drawAssistGearState490(kind:RaidKind331,maxHitPoints:number,draw:()=>number,hasQuality=true):{quality:WeaponQuality;hitPoints:number} {
  if(!Number.isSafeInteger(maxHitPoints)||maxHitPoints<1)throw Error('Invalid newborn gear maximum');
  const next=()=>{const v=Math.fround(draw());if(!Number.isFinite(v)||v<0||v>1)throw Error('Invalid generated-gear draw');return v;};
- const [base,lo,hi]=facts[kind],value=next();
- const quality=qualities[Math.max(0,Math.min(4,base+(value<Math.fround(.1)?-1:value<Math.fround(.2)?1:0)))]!;
+ const [base,lo,hi]=facts[kind],value=hasQuality?next():1;
+ const quality=hasQuality?qualities[Math.max(0,Math.min(4,base+(value<Math.fround(.1)?-1:value<Math.fround(.2)?1:0)))]!:'normal';
  const min=Math.fround(lo),max=Math.fround(hi);
  // Rand.Range returns a constant without consuming Value for a zero span.
  const fraction=max<=min?min:Math.fround(next()*(max-min)+min);

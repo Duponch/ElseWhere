@@ -142,7 +142,7 @@ export const APPAREL_MAP:Readonly<Record<string,DefMapping<ApparelSpec>>>={
  Apparel_ArmorMarineGrenadier:drop('Armure de grenadier : absente.'),
 };
 /** Weapons: a fixed item or a metal family. */
-export type WeaponSpec={readonly item:WeaponItem}|{readonly family:'mace'|'longsword'|'spear'|'breach-axe'|'club'|'gladius'|'ikwa'};
+export type WeaponSpec={readonly item:WeaponItem}|{readonly family:'knife'|'mace'|'longsword'|'spear'|'breach-axe'|'club'|'gladius'|'ikwa'};
 export const WEAPON_MAP:Readonly<Record<string,DefMapping<WeaponSpec>>>={
  Gun_Revolver:exact({item:'revolver'}),Gun_BoltActionRifle:exact({item:'bolt-action-rifle'}),Gun_PumpShotgun:exact({item:'pump-shotgun'}),
  Gun_Autopistol:exact({item:'autopistol'}),Gun_MachinePistol:exact({item:'machine-pistol'}),Gun_ChainShotgun:exact({item:'chain-shotgun'}),
@@ -150,7 +150,7 @@ export const WEAPON_MAP:Readonly<Record<string,DefMapping<WeaponSpec>>>={
  Gun_EmpLauncher:exact({item:'emp-launcher'}),Bow_Short:exact({item:'short-bow'}),Bow_Recurve:exact({item:'recurve-bow'}),Bow_Great:exact({item:'greatbow'}),
  ElephantTusk:exact({item:'elephant-tusk'}),ThrumboHorn:exact({item:'thrumbo-horn'}),
  MeleeWeapon_Mace:exact({family:'mace'}),MeleeWeapon_LongSword:exact({family:'longsword'}),MeleeWeapon_Spear:exact({family:'spear'}),
- MeleeWeapon_Knife:adapt({item:'plasteel-knife'},'Couteau : devient le couteau en plastacier (seul couteau d’Elsewhere).'),
+ MeleeWeapon_Knife:exact({family:'knife'}),
  MeleeWeapon_Club:exact({family:'club'}),MeleeWeapon_Ikwa:exact({family:'ikwa'}),
  MeleeWeapon_Gladius:exact({family:'gladius'}),MeleeWeapon_Axe:adapt({family:'mace'},'Hache : devient une masse.'),
  MeleeWeapon_BreachAxe:exact({family:'breach-axe'}),Pila:exact({item:'pila'}),

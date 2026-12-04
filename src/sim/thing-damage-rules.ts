@@ -1,3 +1,4 @@
+import {isNewMetalKnife502,metalKnifeFacts502} from './metal-knife-content-502.ts';
 import {isOrbitalTargeter421,isUtilityApparel416} from './utility-apparel-content-416.ts';
 import {ornateDoorHitPoints414} from './ornate-door-414.ts';
 import {additionalWorkbenchStuff483,workbenchStuffKind483,WORKBENCH_STUFF_FACTS_483} from './workbench-stuff-483.ts';
@@ -141,6 +142,7 @@ export function pileMaxHp(p:Pick<MaterialPile,'kind'|'item'>,version=p.item==='d
   return p.item==='wood'?150:p.item==='cloth'?80:p.item==='light-leather'?60:p.item==='component'?70:0;
 }
 export function pileFlammability(p:Pick<MaterialPile,'kind'|'item'>):number {
+  if(isNewMetalKnife502(p.item))return metalKnifeFacts502(p.item).flammability;
   if(p.item===RESURRECTION_SERUM_417)return RESURRECTION_FACTS_417.flammability;
   if(isUltratechArtifact411(p.item))return .2;
   if(isOrbitalTargeter421(p.item))return .5;
