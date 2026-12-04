@@ -1,5 +1,46 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf42` · Contre-mesure de perf41 et préparation du Worker
+
+Le contre-contrôle utilise le schéma 495. Le témoin A est `96cc20b43` et le candidat B `11c978047`. Chaque bras ouvre un Chrome WebGPU frais sur Yes, audio et musique coupés, avec cinq secondes de chauffe et une fenêtre prévue de 50 s. Le banc vérifie les processus Chrome et Node et exige 0,7 Gio disponibles avant la fenêtre et à chaque sondage. Les compteurs Windows signalent la pagination soutenue à partir de trois sondages consécutifs à au moins 32 Mio/s en lecture de pages ou 16 Mio/s en écriture. Le serveur de Saf sur le port 5173 reste en service.
+
+| Yes ×1, essai du bras A | Gio libres avant la fenêtre | Gio au rejet | Étape du rejet |
+|---|---:|---:|---|
+| Import direct, essai 1 | 1,016 | 0,662 | Pendant la fenêtre |
+| Import direct, essai 2 | 0,693 | 0,693 | Avant le chronomètre |
+| Import direct, essai 3 | 1,309 | 0,659 | Pendant la fenêtre |
+| Rechargement de la conversion vérifiée | 0,737 | 0,620 | Pendant la fenêtre |
+| Rechargement, compteur natif de pagination | 0,55 | 0,55 | Avant le chronomètre |
+| Rechargement, tas V8 ordinaire | 0,908 | 0,664 | Pendant la fenêtre |
+
+Le rechargement utilise les octets de la conversion produite par le client. Le banc exige le même SHA-256 du monde et les mêmes pixels d’ouverture que l’import direct. Le dernier essai retire le plafond V8 surélevé de l’ancien banc. Quatre fenêtres à ×1 sont interrompues et deux départs sont refusés avant le chronomètre. Aucune paire ne permet de confronter les comptes aux écarts A/A de perf38b (0 à 3 images au-delà de 50 ms, 2 au-delà de 100 ms et 0 au-delà de 250 ms, maxima distants de 124,9 à 320,7 ms). Le Worker empaqueté de perf41 a la même empreinte sur les deux révisions. Le relevé final hors banc va de 2,87 à 3,82 Gio disponibles sur 45 s, dans la plage déjà essayée.
+
+### Banc Worker
+
+Le premier candidat cumule deux essais. Le producteur des lignes d’acteurs reprend la preuve d’une différence scalaire sur un acteur dont il possède la source, et évite la comparaison de la copie gelée dans ce cas. Le candidat snapshot marque directement les captures d’apparence existantes à relire avec le numéro de visite, à la place du Set temporaire de ressources touchées.
+
+Le banc Node empaqueté traite 180 macro-tics après 45 d’échauffement. Les calendriers restent identiques par colonie, avec 398 phases d’acteurs et 20 publications d’état aux Forges, 387 et 30 sur Yes. Les durées murales sont en ms par macro-tic, A → B.
+
+| Colonie | Ordre | Simulation | Préparation | Lignes d’acteurs | Snapshot, dont apparence |
+|---|---|---:|---:|---:|---:|
+| Les Forges | A/B | 72,00 → 95,65 | 33,61 → 42,38 | 7,19 → 9,45 | 7,91 → 11,17 |
+| Les Forges | B/A | 64,45 → 131,28 | 27,63 → 55,14 | 5,79 → 11,86 | 7,00 → 16,71 |
+| Yes | A/B | 47,54 → 48,91 | 15,81 → 18,24 | 2,27 → 2,62 | 3,63 → 4,40 |
+| Yes | B/A | 57,42 → 52,07 | 19,69 → 17,88 | 2,60 → 2,59 | 4,33 → 3,87 |
+
+La simulation commune varie de +23,65 et +66,83 ms aux Forges dans les bras candidats. La préparation, les lignes et le snapshot y montent dans les deux ordres. Le changement de charge interdit une attribution de cette hausse à un seul des deux essais. Le résultat sur Yes change de signe selon l’ordre. À ×6 dans Chrome, deux départs sont écartés avant chronomètre, à 0,562 Gio aux Forges et 0,561 Gio sur Yes. Le débit confirmé et le temps actif du Worker restent sans comparaison valide.
+
+L’essai acteurs seul reprend les Forges au temps CPU du thread Node. Chaque fenêtre couvre 126 macro-tics, 279 phases d’acteurs et 13 publications d’état. Les colonnes sont en ms CPU par macro-tic, A → B.
+
+| Ordre | Lignes d’acteurs | Préparation | Encodage | Simulation |
+|---|---:|---:|---:|---:|
+| A/B | 5,825 → 5,468 | 26,087 → 27,659 | 2,849 → 5,103 | 54,540 → 62,373 |
+| B/A | 5,230 → 4,341 | 21,619 → 22,857 | 3,341 → 5,325 | 46,873 → 45,508 |
+
+Le temps CPU des lignes baisse de 0,36 et 0,89 ms. La préparation augmente de 1,57 et 1,24 ms dans les mêmes paires, avec une hausse de l’encodage dont le code est commun aux deux bras. La préparation complète ne montre aucun gain répétable.
+
+Les 51 tests ciblés de six fichiers passent. Le rejeu strict des deux essais exerce le chemin d’acteurs de production. Il donne les mêmes messages, états confirmés, événements audio et octets de sauvegarde sur Yes (134 macro-tics, 554 messages) et aux Forges (135 macro-tics, 792 messages). Les 542 et 547 messages contrôlés sur le fil sont également identiques. Les essais sont retirés faute de gain de préparation qualifié. Les diff des essais, les relevés bruts et les builds du contre-contrôle perf41 sont sous `tmp/perf-20261202/perf42/`.
+
 ## `codex-perf41` · Rattrapage continu de la présentation
 
 Témoin `d18b9568d`, schéma 493. Lorsqu’une réception groupée laisse plus de 100 ms d’historique au-delà de la réserve de 36 ms, le client compte le temps normal déjà écoulé depuis son dernier RAF. Il résorbe ensuite l’excès en lisant l’historique confirmé jusqu’à 1,2 fois la cadence nominale. L’accélération commence à la réception, s’arrête à la réserve et finit au plus tard à 600 ms. Un excès incompatible avec le temps restant conserve le raccord immédiat à la réserve. Un nouveau reçu ne repousse pas l’échéance. Le plafond existant de 250 ms, les changements de vitesse, la pause, le démarrage et les vrais retards de réception conservent leurs chemins.
