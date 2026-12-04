@@ -177,6 +177,20 @@ it.each([4,7] as const)('keeps a past deposit/C at toil %i while selecting the n
  expect(serializeWorld(w)).toBe(serializeWorld(copy));check(w);
 },120000);
 
+it('declares a residual physical reservation during import before admitting the rest of the collection',()=>{
+ const f=collection('human',4),{w,doctor,ctx,sourceDoctor}=f,spot={x:f.spot.x,z:f.spot.z+1},id=w.nextId;
+ addMaterial(w,'medicine',2,{type:'ground',...spot},'medicine');
+ ctx.thingIds.set('Deposited',id);
+ const job=at(sourceDoctor.node,'jobs/curJob')!;
+ at(job,'count')!.text='1';
+ at(job,'placedThings')!.children.push(parseXml('<li><thing>Thing_Deposited</thing><count>1</count></li>'));
+ at(ctx.map.node,'physicalInteractionReservationManager/reservations')!.children.push(parseXml(f.claim('Deposited',true)));
+ f.admit();
+ expect(doctor.surgery).toBeUndefined();
+ expect(w.piles.find(p=>p.id===id)).toMatchObject({quantity:2,owner:{type:'ground',...spot}});
+ expect([...ctx.notes.tallies.get('active-jobs')!.values()].some(row=>row.note?.includes('reste de sa pile'))).toBe(true);
+});
+
 it.each(['exclusive-source','physical-source','wrong-held-owner','queue-count','recipe-total','mode'] as const)('refuses contradictory original collection evidence transactionally (%s)',kind=>{
  const f=collection(kind==='physical-source'||kind==='queue-count'?'animal':'human',kind==='wrong-held-owner'?7:4);
  const {w,doctor,patient,ctx,sourceDoctor,primary}=f;

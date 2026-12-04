@@ -278,11 +278,14 @@ function physicalReservedSource(world: World, pileId: number, exceptPawn?: numbe
       if(pawn.wildManTame470?.phase==='pickup'&&pawn.wildManTame470.sourcePileId===pileId)quantity+=pawn.wildManTame470.quantity;
       if(pawn.animalCare?.phase==='pickup'&&pawn.animalCare.medicine?.sourcePileId===pileId)quantity+=pawn.animalCare.medicine.quantity;
       if(pawn.surgery?.phase==='pickup'&&pawn.surgery.medicine?.sourcePileId===pileId)quantity+=surgicalSourceQuantity(world,pawn.surgery);
-      const humanIngredients=pawn.surgery?.ingredients,animalIngredients=pawn.animalCare?.ingredients;
-      const collection=pawn.surgery?.collection488??pawn.animalCare?.collection488;
-      if(collection)quantity+=surgicalCollectionSourceQuantity488(world,collection,pileId);
-      if(humanIngredients)for(const i of humanIngredients)if(i.pileId===pileId&&i.stage!=='held')quantity+=surgicalIngredientQuantity(world,i);
-      if(animalIngredients)for(const i of animalIngredients)if(i.pileId===pileId&&i.stage!=='held')quantity+=surgicalIngredientQuantity(world,i);
+      if(pawn.surgery?.ingredients){
+        if(pawn.surgery.collection488)quantity+=surgicalCollectionSourceQuantity488(world,pawn.surgery.collection488,pileId);
+        for(const i of pawn.surgery.ingredients)if(i.pileId===pileId&&i.stage!=='held')quantity+=surgicalIngredientQuantity(world,i);
+      }
+      if(pawn.animalCare?.ingredients){
+        if(pawn.animalCare.collection488)quantity+=surgicalCollectionSourceQuantity488(world,pawn.animalCare.collection488,pileId);
+        for(const i of pawn.animalCare.ingredients)if(i.pileId===pileId&&i.stage!=='held')quantity+=surgicalIngredientQuantity(world,i);
+      }
       if(pawn.tend?.phase==='pickup'&&pawn.tend.medicine?.sourcePileId===pileId)quantity+=pawn.tend.medicine.quantity;
       for(const dye of pawn.paintTask438?.dyes??[])if(dye.pileId===pileId)quantity+=world.piles.find(s=>s.id===dye.pileId)?.quantity??dye.count;
       if(pawn.need?.kind==='eat'&&pawn.need.phase==='pickup')for(const ingredient of pawn.need.paste?.ingredients??[])if(ingredient.pileId===pileId)quantity+=ingredient.quantity;
@@ -387,11 +390,16 @@ export function createSourceReservationRead379(world:World,pileIds?:readonly num
     if(p.wildManTame470?.phase==='pickup')add(p.wildManTame470.sourcePileId,p.wildManTame470.quantity);
     if(p.animalCare?.phase==='pickup'&&p.animalCare.medicine)add(p.animalCare.medicine.sourcePileId,p.animalCare.medicine.quantity);
     if(p.surgery?.phase==='pickup'&&p.surgery.medicine)add(p.surgery.medicine.sourcePileId,surgicalSourceQuantity(world,p.surgery));
-    const humanIngredients=p.surgery?.ingredients,animalIngredients=p.animalCare?.ingredients;
-    const collection=p.surgery?.collection488??p.animalCare?.collection488;
-    if(collection)for(const id of collection.reservedPileIds){const n=surgicalCollectionSourceQuantity488(world,collection,id);if(n)add(id,n);}
-    if(humanIngredients)for(const i of humanIngredients)if(i.stage!=='held')add(i.pileId,surgicalIngredientQuantity(world,i));
-    if(animalIngredients)for(const i of animalIngredients)if(i.stage!=='held')add(i.pileId,surgicalIngredientQuantity(world,i));
+    if(p.surgery?.ingredients){
+      const collection=p.surgery.collection488;
+      if(collection)for(const id of collection.reservedPileIds){const n=surgicalCollectionSourceQuantity488(world,collection,id);if(n)add(id,n);}
+      for(const i of p.surgery.ingredients)if(i.stage!=='held')add(i.pileId,surgicalIngredientQuantity(world,i));
+    }
+    if(p.animalCare?.ingredients){
+      const collection=p.animalCare.collection488;
+      if(collection)for(const id of collection.reservedPileIds){const n=surgicalCollectionSourceQuantity488(world,collection,id);if(n)add(id,n);}
+      for(const i of p.animalCare.ingredients)if(i.stage!=='held')add(i.pileId,surgicalIngredientQuantity(world,i));
+    }
     if(p.tend?.phase==='pickup'&&p.tend.medicine)add(p.tend.medicine.sourcePileId,p.tend.medicine.quantity);
     if(p.need?.kind==='eat'&&p.need.phase==='pickup')for(const i of p.need.paste?.ingredients??[])add(i.pileId,i.quantity);
     if(p.feed?.phase==='pickup')for(const i of p.feed.paste?.ingredients??[])add(i.pileId,i.quantity);
@@ -467,11 +475,16 @@ export function reservedSourcesByPile(world: World, exceptPawn?: number): Readon
       if (pawn.wildManTame470?.phase === 'pickup') add(pawn.wildManTame470.sourcePileId, pawn.wildManTame470.quantity);
       if (pawn.animalCare?.phase === 'pickup' && pawn.animalCare.medicine) add(pawn.animalCare.medicine.sourcePileId, pawn.animalCare.medicine.quantity);
       if (pawn.surgery?.phase === 'pickup' && pawn.surgery.medicine) add(pawn.surgery.medicine.sourcePileId,surgicalSourceQuantity(world,pawn.surgery));
-      const humanIngredients=pawn.surgery?.ingredients,animalIngredients=pawn.animalCare?.ingredients;
-      const collection=pawn.surgery?.collection488??pawn.animalCare?.collection488;
-      if(collection)for(const id of collection.reservedPileIds){const n=surgicalCollectionSourceQuantity488(world,collection,id);if(n)add(id,n);}
-      if(humanIngredients)for(const i of humanIngredients)if(i.stage!=='held')add(i.pileId,surgicalIngredientQuantity(world,i));
-      if(animalIngredients)for(const i of animalIngredients)if(i.stage!=='held')add(i.pileId,surgicalIngredientQuantity(world,i));
+      if(pawn.surgery?.ingredients){
+        const collection=pawn.surgery.collection488;
+        if(collection)for(const id of collection.reservedPileIds){const n=surgicalCollectionSourceQuantity488(world,collection,id);if(n)add(id,n);}
+        for(const i of pawn.surgery.ingredients)if(i.stage!=='held')add(i.pileId,surgicalIngredientQuantity(world,i));
+      }
+      if(pawn.animalCare?.ingredients){
+        const collection=pawn.animalCare.collection488;
+        if(collection)for(const id of collection.reservedPileIds){const n=surgicalCollectionSourceQuantity488(world,collection,id);if(n)add(id,n);}
+        for(const i of pawn.animalCare.ingredients)if(i.stage!=='held')add(i.pileId,surgicalIngredientQuantity(world,i));
+      }
       if (pawn.tend?.phase === 'pickup' && pawn.tend.medicine) add(pawn.tend.medicine.sourcePileId, pawn.tend.medicine.quantity);
       if(pawn.need?.kind==='eat'&&pawn.need.phase==='pickup')for(const ingredient of pawn.need.paste?.ingredients??[])add(ingredient.pileId,ingredient.quantity);
       if(pawn.feed?.phase==='pickup')for(const ingredient of pawn.feed.paste?.ingredients??[])add(ingredient.pileId,ingredient.quantity);

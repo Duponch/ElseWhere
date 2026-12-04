@@ -157,7 +157,7 @@ function processVeterinaryCollection488(w:World,doctor:Pawn,animal:WildAnimal,ta
   const state=task.collection488,placed=task.ingredients,operation=task.operation466;
   if(!state||!placed||!operation||!doctorReady(doctor)||!patientReady(w,animal,doctor)||!animalSurgeryPatientReady466(w,animal,doctor))return false;
   const canUse=collectionMedicine488(animal,!!operation.exciseCarcinoma460);
-  if(medicalCollectionReason488(w,doctor,state,placed,animalSurgeryDoses466(operation),canUse))return false;
+  if(medicalCollectionReason488(w,doctor,state,placed,animalSurgeryDoses466(operation),canUse,operation.common458==='anesthetize'))return false;
   const interaction=()=>veterinaryInteractionCells488(w,animal)?.[0];
   const result=processMedicalCollection488(w,doctor,state,placed,canUse,context,{
     enterSource:()=>{

@@ -130,7 +130,7 @@ export function importVeterinaryBills466(ctx:ImportContext):void {
    }
    const prepared=readMedicalCollection488(ctx,doctor,worker.source.node,worker.job,patient.id,animalSurgeryDoses466(operation),
     item=>!!facts.allowedMedicine?.includes(item)&&(patient.domestic?.care==='best'||patient.domestic?.care==='industrial'&&MEDICINES[item].potency<=1||patient.domestic?.care==='herbal'&&item==='herbal-medicine'),
-    spot=>veterinaryServiceContact488(w,patient,spot));
+    spot=>veterinaryServiceContact488(w,patient,spot),operation.common458==='anesthetize');
    if(!prepared.ok){report(false,prepared.reason);continue;}
    const prior={...doctor},oldHealth=patient.health;
    patient.health??=record;patient.surgery466={...operation,requestedAt:w.tick};

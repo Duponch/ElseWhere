@@ -41,10 +41,13 @@ export function collectionMedicine488(patient:Pawn|WildAnimal,excision:boolean):
 }
 
 export function medicalCollectionReason488(w:World,doctor:Pawn,state:SurgicalCollection488,ingredients:SurgicalIngredient[],doses:number,
- canUse:(pile:MaterialPile)=>boolean):string|undefined {
+ canUse:(pile:MaterialPile)=>boolean,instantAnesthetic=false):string|undefined {
  const collector=surgicalCollectionReason488(w,doctor,state,canUse);
  if(collector)return collector;
  if(!validMedicalDeposits488(ingredients,w))return 'Invalid Core surgical deposit ledger.';
+ const first=ingredients[0];
+ if(!instantAnesthetic&&first?.quantity===1&&first.claim485==='whole'&&(pileById(w,first.pileId)?.quantity??0)>1)
+  return 'The first surgical dose would leave a physical reservation on its residual stack.';
  const held=state.heldPileId===null?undefined:pileById(w,state.heldPileId);
  let total=(held?.quantity??0)+(state.toil===4?state.count:0);
  const quantities=new Map<number,number>();

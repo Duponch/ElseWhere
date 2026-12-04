@@ -19,7 +19,7 @@ const refuse=(reason:string,origin:'source'|'model'='source'):Preparation=>({ok:
 /** Core DoBill 4/7. The only imported cells are past deposits and the
  * current path target. A previous targetC is not an order to deposit again. */
 export function readMedicalCollection488(ctx:ImportContext,p:Pawn,node:XmlNode,job:XmlNode,patientId:number,doses:number,
- canUse:(item:MedicineItem)=>boolean,service:(spot:Cell)=>boolean):Preparation {
+ canUse:(item:MedicineItem)=>boolean,service:(spot:Cell)=>boolean,instantAnesthetic=false):Preparation {
  const w=ctx.w,driver=at(node,'jobs/curDriver'),cls=driver?.attrs?.Class,toil=num(driver,'curToilIndex');
  if(!driver||toil!==4&&toil!==7||cls&&!['JobDriver_DoBill','Verse.AI.JobDriver_DoBill'].includes(cls)
   ||['ended','wantBeginNextToil'].some(key=>at(driver,key)&&text(driver,key)!=='False')
@@ -67,6 +67,9 @@ export function readMedicalCollection488(ctx:ImportContext,p:Pawn,node:XmlNode,j
    claim485:claim.length||normal.length?'whole':'none',corePlaced488:true});
   placedIds.add(pile.id);
  }
+ const first=ingredients[0];
+ if(!instantAnesthetic&&first?.quantity===1&&first.claim485==='whole'&&(pileById(w,first.pileId)?.quantity??0)>1)
+  return refuse('Après la première dose, le mandat physique porte encore sur le reste de sa pile. Cette réserve ne peut pas être reprise pendant le travail.','model');
  const pendingSources=new Set(queue.map(row=>row.pileId));
  if(toil===4)pendingSources.add(target.id);
  if(held[0])pendingSources.add(held[0].id);

@@ -120,7 +120,7 @@ function validVeterinaryTask(w:World,p:Pawn,version:number):boolean {
       &&p.state==='moving'&&c.progress===0&&c.workCore425===0
       &&!['duration','medicine','cureScaria425','consumedMedicine'].some(field=>Object.hasOwn(c,field))
       &&(unlocated?c.phase==='pickup':c.phase==='approach'&&!!task.spot&&veterinaryServiceContact488(w,a,task.spot))
-      &&validMedicalDeposits488(c.ingredients,w)&&!medicalCollectionReason488(w,p,collection,c.ingredients,animalSurgeryDoses466(operation),collectionMedicine488(a,!!operation.exciseCarcinoma460));
+      &&validMedicalDeposits488(c.ingredients,w)&&!medicalCollectionReason488(w,p,collection,c.ingredients,animalSurgeryDoses466(operation),collectionMedicine488(a,!!operation.exciseCarcinoma460),operation.common458==='anesthetize');
   }
   if(Object.hasOwn(c,'operation466')){
     const operation=c.operation466,task=p.animalCare!,bed=animalRestingSpot(w,a);
