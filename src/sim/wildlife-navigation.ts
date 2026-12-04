@@ -5,6 +5,7 @@ import { verifyTerrainWriteCaches } from './terrain-mutation-journal.ts';
 import {isSchema287OrLater} from './schema-compatibility-257.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {registerNavigationGrid379,inheritNavigationBase379} from './owned-navigation-grid-379.ts';
+import {candidatePageConnectivity379,type CandidatePageConnectivity379} from './candidate-page-connectivity-379.ts';
 import {terrainJournalReadOwner} from './terrain-read-scope.ts';
 import {effectiveLocal297} from './core-phase-297.ts';
 import {animalMoveCostCore297} from './animal-move-cost-297.ts';
@@ -95,6 +96,7 @@ function idleScaledCosts(world:World,key:string,geometry:StructureNavigationGeom
  * end with their decision (release). A search started while it is held gets
  * fresh arrays. */
 const idleScratches=new WeakMap<World,WeightedSearchScratch>();
+const idleConnectivityQueues=new WeakMap<WeightedSearchScratch,Int32Array>();
 function idleScratch(world:World):WeightedSearchScratch {
   const size=world.width*world.height;let scratch=idleScratches.get(world);
   if(!scratch||scratch.size!==size){scratch=new WeightedSearchScratch(size);idleScratches.set(world,scratch);}
@@ -419,11 +421,35 @@ export function animalNavigation(world:World,allowClosedGate=false,fencePassable
       const knows=spikeTrapKnowsOf(world,a),key=`${variant}:${knows}`;
       const n=knows?idleWanderCosts(world,key,geometry,()=>{const base=plain(),traps=knownSpikeTrapCosts(world,geometry);
         return {...base,costs:addFireNavigationCosts(base.costs,traps),floors:addFireNavigationCosts(base.floors,traps)!};}):plain();
-      const policy=area(a),scratch=idleScratch(world),pooled=scratch.acquire();
-      const search=new WeightedSearch(width,world.height,a.z*width+a.x,routeGrid(),idleScaledCosts(world,key,geometry,n.costs),n.repeaters,scaleNavigationCosts(n.floors,3),corners,policy?.costs,undefined,pooled?scratch:undefined);
+      const policy=area(a),scratch=idleScratch(world),pooled=scratch.acquire(),start=a.z*width+a.x,grid=routeGrid();
+      const search=new WeightedSearch(width,world.height,start,grid,idleScaledCosts(world,key,geometry,n.costs),n.repeaters,scaleNavigationCosts(n.floors,3),corners,policy?.costs,undefined,pooled?scratch:undefined);
+      let connectivity:CandidatePageConnectivity379|null|undefined;
+      const connected=(c:Cell):boolean=>{
+        const i=c.z*width+c.x;
+        // A short probe already positions the weighted frontier for the
+        // upcoming path. Only farther probes justify admitting the pages.
+        if(Math.abs(c.x-a.x)+Math.abs(c.z-a.z)<16)return hasReachableCell(search.advance(new Set([i])),i);
+        if(connectivity===undefined){
+          connectivity=null;
+          if(pooled&&!flying&&!liveDoors&&terrainJournalReadOwner()){
+            let queue=idleConnectivityQueues.get(scratch);
+            if(!queue){queue=new Int32Array(scratch.size);idleConnectivityQueues.set(scratch,queue);}
+            connectivity=candidatePageConnectivity379(grid,width,world.height,start,queue)??null;
+          }
+        }
+        // Every legal diagonal has a cardinal detour through a clear side.
+        // Allowed-area penalties affect the weighted path, not existence.
+        // The separate queue leaves that exact frontier to pathTo.
+        if(connectivity){
+          const result=connectivity.has(i);
+          if(verifyTerrainWriteCaches&&result!==hasReachableCell(search.advance(new Set([i])),i))throw Error('Idle wander connectivity differs from the weighted frontier');
+          return result;
+        }
+        return hasReachableCell(search.advance(new Set([i])),i);
+      };
       let released=false;
       const live=()=>{if(released)throw Error('Idle wander search read after its release');};
-      return {release(){if(!released){released=true;if(pooled)scratch.release();}},perceivedCostUnits(c:Cell){return inBounds(world,c.x,c.z)?n.costs?.get(c.z*width+c.x)??0:0;},canReach(c:Cell){live();if(!inBounds(world,c.x,c.z)||!free(c)||policy&&!policy.has(c.z*width+c.x))return false;const i=c.z*width+c.x;return hasReachableCell(search.advance(new Set([i])),i);},pathTo(c:Cell){live();if(!inBounds(world,c.x,c.z)||!free(c)||policy&&!policy.has(c.z*width+c.x))return;const i=c.z*width+c.x,reach=search.advance(new Set([i]));return hasReachableCell(reach,i)?routeToCell(world,c,reach)??undefined:undefined;}};
+      return {release(){if(!released){released=true;if(pooled)scratch.release();}},perceivedCostUnits(c:Cell){return inBounds(world,c.x,c.z)?n.costs?.get(c.z*width+c.x)??0:0;},canReach(c:Cell){live();return inBounds(world,c.x,c.z)&&free(c)&&(!policy||policy.has(c.z*width+c.x))&&connected(c);},pathTo(c:Cell){live();if(!inBounds(world,c.x,c.z)||!free(c)||policy&&!policy.has(c.z*width+c.x))return;const i=c.z*width+c.x,reach=search.advance(new Set([i]));return hasReachableCell(reach,i)?routeToCell(world,c,reach)??undefined:undefined;}};
     },
     /** One quota-granted frontier shared by all confusion destination tickets. */
     wanderSearch(a:Cell){
