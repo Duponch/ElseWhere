@@ -39,6 +39,8 @@ import {TAMENESS_DECAY} from '../../sim/animal-handling.ts';
 import {importedAnimalId,importAnimalState,finalizeImportedAnimals} from './import-animal-state.ts';
 import {HUMAN_YEAR_TICKS} from '../../sim/human-age.ts';
 import {sourceWildHuman470,adoptImportedWildHuman470} from './import-wild-human-470.ts';
+import {prepareHumanAssaults480} from './import-human-assaults-480.ts';
+import {equippedMedicalStatus402} from '../../sim/health-rules.ts';
 import type {ScarPain} from '../../sim/injury-rules.ts';
 
 const MIN_ADULT_TICKS=18*HUMAN_YEAR_TICKS;
@@ -47,6 +49,7 @@ const PAIN:Readonly<Record<string,ScarPain>>={Painless:0,LowPain:1,MediumPain:3,
 export function importPeople(ctx:ImportContext):void {
  const {map,save,notes}=ctx,player=save.playerFaction;
  const colonists:{thing:RwsThing;pawn:Pawn}[]=[];const animals:{thing:RwsThing;animal:WildAnimal}[]=[];
+ const assault=prepareHumanAssaults480(ctx);
  for(const t of map.things){
   if(t.cls!=='Pawn'||!t.pos)continue;
   const race=t.def,kind=text(t.node,'kindDef')??race;
@@ -60,6 +63,15 @@ export function importPeople(ctx:ImportContext):void {
    }
    const guest=child(t.node,'guest'),host=text(guest,'hostFaction'),prisoner=text(guest,'guestStatus')==='Prisoner'||!!host&&host===player&&t.faction!==player;
    if(prisoner){notes.def('colonists',kind,'dropped',undefined,NON_COLONIST_NOTE.prisoner);continue;}
+   if(assault?.byPawn.has(t.id)){
+    const pawn=importColonist(ctx,t,colonists.length,true);
+    assault.attach(pawn,t);
+    for(const key of Object.keys(pawn.priorities) as (keyof Pawn['priorities'])[])pawn.priorities[key]=0;
+    const health=equippedMedicalStatus402(ctx.w,pawn);
+    if(health==='downed')pawn.state='downed';
+    if((text(t.node,'healthTracker/healthState')==='Down')!==(health==='downed'))notes.lost('health',`${t.id} : posture Core non reproduite par les affections admises.`);
+    notes.countAfter('colonists');notes.def('colonists',kind,'exact','assaillant original');continue;
+   }
    if(t.faction!==player){notes.def('colonists',kind,'dropped',undefined,host===player?NON_COLONIST_NOTE.guest:NON_COLONIST_NOTE.hostile);continue;}
    const pawn=importColonist(ctx,t,colonists.length);if(pawn){colonists.push({thing:t,pawn});notes.countAfter('colonists');}
    continue;
@@ -71,6 +83,7 @@ export function importPeople(ctx:ImportContext):void {
   const animal=importAnimal(ctx,t,species.to,t.faction===player);
   if(animal){animals.push({thing:t,animal});notes.countAfter('animals');notes.def('animals',`${race}${t.faction===player?' (colonie)':' (sauvage)'}`,mappingStatus(species),species.to,'adapt' in species?species.adapt:undefined);}
  }
+ assault?.publish();
  // Beds and their owners.
  for(const t of map.things){
   if(t.cls!=='Building_Bed')continue;const bedId=ctx.thingIds.get(t.id),bed=ctx.w.structures.find(s=>s.id===bedId);if(!bed)continue;
@@ -94,7 +107,7 @@ function displayName(node:XmlNode):string {
  const parts=[first,nick&&nick!==first&&nick!==last?`« ${nick} »`:undefined,last].filter(Boolean).join(' ');
  return (parts||nick||'Colon importé').slice(0,80);
 }
-function importColonist(ctx:ImportContext,t:RwsThing,index:number,wild=false):Pawn|undefined {
+function importColonist(ctx:ImportContext,t:RwsThing,index:number,foreign=false):Pawn {
  const {w,notes}=ctx,node=t.node,name=displayName(node),local=ctx.coordinates.cell(t.pos!);
  const p=startingPawn(w.nextId++,name,local.x,local.z,index%3,66,(w.seed+index*7919)>>>0,w.tick,w.schemaVersion);
  ctx.thingIds.set(t.id,p.id);
@@ -104,7 +117,7 @@ function importColonist(ctx:ImportContext,t:RwsThing,index:number,wild=false):Pa
  const biological=Math.max(MIN_ADULT_TICKS,bio);
  p.age={biologicalTicks:biological,chronologicalTicks:Math.max(biological,chrono)};
  importHumanAppearance(ctx,p,node);
- if(!wild)notes.def('colonists','Colonist','exact','colon',undefined);
+ if(!foreign)notes.def('colonists','Colonist','exact','colon',undefined);
  // Traits.
  const traits:TraitId[]=[];
  for(const tr of listItems(node,'story/traits/allTraits')){

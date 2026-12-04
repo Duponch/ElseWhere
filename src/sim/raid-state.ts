@@ -1,4 +1,5 @@
 import type { Cell,MaterialPile } from './types.ts';
+import type {RwsAssault480 as RwsAssault480Source} from './raid-rws-assault-480.ts';
 
 export interface RaiderState { group:number; exiting:boolean; goal:Cell|null; kidnap261?:import('./caravan-kidnap-261.ts').RaiderKidnap261;
   /** Schema 334: the raider's pawn kind (its roster role), read at capture for
@@ -35,10 +36,11 @@ export interface RaidGroup {shipReactor275?:import('./ship-reactor-threats-275.t
    * staging). Absent: immediate attack. */
   /** The active assault Lord uses the colony turret map and knows some traps. */
   smart477?:true;
+  rwsAssault480?:RwsAssault480Source;
   stage330?:{point:Cell;untilCore:number;endedAtCore?:number};
   /** Schema 333 Cassandra home raid: its Core arrival mode, entry points and
    * drop pods (raiders of an unopened pod are only reserved member IDs). */
-  arrival333?:import('./raid-arrival-333.ts').RaidArrival333; reason?:'losses'|'timeout'|'colony-down'|'trader-lost'|'non-hostile'; composition?:RaidComposition; originQuestId?:number;caravan261?:CaravanRaidProvenance261;
+  arrival333?:import('./raid-arrival-333.ts').RaidArrival333; reason?:'losses'|'timeout'|'colony-down'|'trader-lost'|'non-hostile'|'source-exit'; composition?:RaidComposition; originQuestId?:number;caravan261?:CaravanRaidProvenance261;
   /** Schema 341: a Cassandra home raid that arrived while another raid group
    * held the map; it lives in extraActive261 (concurrent-raids-341.ts). */
   concurrent341?:true;
@@ -47,7 +49,7 @@ export interface RaidGroup {shipReactor275?:import('./ship-reactor-threats-275.t
    * killed by the downing roll. The tutorial raid and, after the handover,
    * Cassandra's introductory raid. */
   forcedDowned347?:number }
-export interface RaidResult {concurrent341?:true;destroyed277?:number;shipReactor275?:import('./ship-reactor-threats-275.ts').ShipReactorRaidSource275;tempIncident261?:import('./temp-map-raids-261.ts').TempRaidSource261; mechanoid?:true;mechComposition?:import('./mechanoid-raid-state.ts').MechanoidRaidComposition; id:number; tick:number; reason:'defended'|'withdrawn'|'colony-down'; killed:number; downed:number; escaped:number;captured?:number;composition?:RaidComposition; originQuestId?:number;caravan261?:CaravanRaidProvenance261;memberCount261?:number }
+export interface RaidResult {rwsAssault480?:RwsAssault480Source;concurrent341?:true;destroyed277?:number;shipReactor275?:import('./ship-reactor-threats-275.ts').ShipReactorRaidSource275;tempIncident261?:import('./temp-map-raids-261.ts').TempRaidSource261; mechanoid?:true;mechComposition?:import('./mechanoid-raid-state.ts').MechanoidRaidComposition; id:number; tick:number; reason:'defended'|'withdrawn'|'colony-down'; killed:number; downed:number; escaped:number;captured?:number;composition?:RaidComposition; originQuestId?:number;caravan261?:CaravanRaidProvenance261;memberCount261?:number }
 export interface RaidCalendar {extraMechActive261?:import('./mechanoid-raid-state.ts').MechanoidRaidGroup[];extraActive261?:RaidGroup[];extraResults261?:RaidResult[]; mechanoid?:import('./mechanoid-raid-state.ts').MechanoidRaidPolicy;mechActive?:import('./mechanoid-raid-state.ts').MechanoidRaidGroup; profile:'camp-raids-v1'|'cassandra-raids-v1'|'camp-pressure-v1'|'ship-reactor-raids-v1'; rng:number; nextCheck:number|null; serial:number; completed:number; active?:RaidGroup; last?:RaidResult; departed:RaidDeparture[];cassandra?:import('./cassandra-raids.ts').CassandraRaidAgenda;
   /** Schema 331: world faction of the last Cassandra home raid (Core
    * StoryState.lastRaidFaction), whose next raid weight is multiplied by 0.4. */

@@ -14,7 +14,7 @@ export function advanceCaravanMapExits261(root:CampaignState):void {
    if(!actor.raid?.exiting||!atMapEdge(map,actor)||actor.moveCooldown>0||(actor.motion?.end??0)>map.tick||actor.state==='dead'||actor.state==='downed')continue;
    // Schema 341: a home raid (several may share the multi-raid lists) leaves
    // through the ordinary map exit, not this WorldPawn frontier.
-   if(isConcurrentRaids341(map.schemaVersion)){const source=raidSource261(map,actor.raid.group);if(!source?.caravan261&&!source?.tempIncident261)continue;}
+   if(isConcurrentRaids341(map.schemaVersion)){const source=raidSource261(map,actor.raid.group);if(!source?.caravan261&&!source?.tempIncident261&&!source?.rwsAssault480)continue;}
    const carry=actor.raid.kidnap261,patient=carry?.phase==='carry'?map.pawns.find(p=>p.id===carry.patientId):undefined,plan=prepareMapRaiderWorldExit261(map,actor,patient);
    if(!plan.ok){if(refusals.get(actor)!==plan.reason){refusals.set(actor,plan.reason);root.worldGroups!.events.push({tick:root.tick,type:'command',message:plan.reason.slice(0,240)});if(root.worldGroups!.events.length>80)root.worldGroups!.events.shift();}continue;}
    if(!plan.current())continue;plan.commit();refusals.delete(actor);flushRegisteredMap(map);

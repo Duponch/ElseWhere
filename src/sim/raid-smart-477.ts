@@ -8,7 +8,7 @@ export function smartRaid477(world:World,pawn:Pawn):RaidGroup|undefined {
  if(!mandate||pawn.prisoner||world.schemaVersion<477)return;
  const calendar=world.raids;
  const group=calendar?.active?.id===mandate.group?calendar.active:calendar?.extraActive261?.find(row=>row.id===mandate.group);
- if(group?.smart477&&group.members.includes(pawn.id))return group;
+ if((group?.smart477||group?.rwsAssault480?.smart)&&group.members.includes(pawn.id))return group;
 }
 
 export function smartRaidWeight477(points:number):number {
