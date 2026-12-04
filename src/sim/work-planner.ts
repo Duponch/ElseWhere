@@ -56,6 +56,7 @@ import { sowingJobAllowed,startHarvestBatch429 } from './farming.ts';
 import {divisibleStorageStack431} from './storage-haul-431.ts';
 import {addHarvestJobQueueCells429} from './harvest-queue-429.ts';
 import { constructionCandidates } from './construction-planner.ts';
+import {terrainJournalReadOwner} from './terrain-read-scope.ts';
 import { haulReservations } from './haul-reservations.ts';
 import { asBuilder, ConstructionOccupancy, constructionHaulPriority, constructionObstructions, constructionSiteFree, isConstruction } from './construction-rules.ts';
 import { productionPriority, planCooking, type CookingPlan } from './cooking-planner.ts';
@@ -213,6 +214,31 @@ const WORK_FAMILIES:readonly {id:number;givers:readonly (readonly [RimWorkGiverI
  {id:30,givers:[['PaintBuilding'],['PaintFloor'],['RemovePaintBuilding'],['RemovePaintFloor']],minimumSchema:438},
  {id:29,givers:[['CleanFilth'],['CleanClearSnow']],rimOnly:true},
 ];
+
+type WorkFamily=(typeof WORK_FAMILIES)[number];
+function orderWorkFamilies(families:readonly WorkFamily[],priorityOf:(type:WorkType)=>number){
+  const entries=families.flatMap((family,index)=>{
+    let bound:{giver:ReturnType<typeof rimWorkGiver>;priority:number}|undefined;
+    for(const [id,work] of family.givers){
+      const giver=rimWorkGiver(id),priority=priorityOf(work??giver.work);
+      if(priority>0&&(!bound||compareRimWorkGivers(giver,priority,bound.giver,bound.priority)<0))bound={giver,priority};
+    }
+    return bound?[{family,index,bound}]:[];
+  });
+  return entries.sort((a,b)=>compareRimWorkGivers(a.bound.giver,a.bound.priority,b.bound.giver,b.bound.priority)||a.index-b.index);
+}
+const familyWorkTypes=[...new Set(WORK_FAMILIES.flatMap(family=>family.givers.map(([id,work])=>work??rimWorkGiver(id).work)))];
+const familyOrderByPawn=new WeakMap<Pawn,{priorities:ReadonlyMap<WorkType,number>;order:ReturnType<typeof orderWorkFamilies>}>();
+function residentWorkFamilyOrder(pawn:Pawn):ReturnType<typeof orderWorkFamilies>{
+  const previous=familyOrderByPawn.get(pawn);
+  // Read every effective priority, including the current simple-work mode
+  // and background restrictions. Eligibility of a family stays a live check.
+  if(previous&&familyWorkTypes.every(type=>workPriority(pawn,type)===previous.priorities.get(type)))return previous.order;
+  const priorities=new Map(familyWorkTypes.map(type=>[type,workPriority(pawn,type)]));
+  const order=orderWorkFamilies(WORK_FAMILIES,type=>priorities.get(type)!);
+  familyOrderByPawn.set(pawn,{priorities,order});
+  return order;
+}
 
 export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, occupied: ReadonlySet<number>, budget: SearchBudget): void {
   const trip=world.commercialTrip;
@@ -900,25 +926,20 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
     return;
    }
   }};
-  const families=WORK_FAMILIES.filter(family=>(family.minimumSchema===undefined||world.schemaVersion>=family.minimumSchema)&&(!family.rimOnly||rim)
-    &&(family.id!==30||painting)&&(family.id!==31||servicing));
+  const familyEligible=(family:WorkFamily)=>(family.minimumSchema===undefined||world.schemaVersion>=family.minimumSchema)&&(!family.rimOnly||rim)
+    &&(family.id!==30||painting)&&(family.id!==31||servicing);
 
   const bestSoFar=():Candidate|null=>best;
-  if(!rim)for(const family of families)runFamily(family.id);
+  if(!rim){for(const family of WORK_FAMILIES)if(familyEligible(family))runFamily(family.id);}
   else{
     // RimWorld's JobGiver_Work: givers in the pawn's order; a family runs only
     // while its best possible giver can still beat the best candidate found,
     // so the scan stops at the first givers that find a target.
-    const bound=(givers:readonly (readonly [RimWorkGiverId,WorkType?])[])=>{
-      let found:{giver:ReturnType<typeof rimWorkGiver>;priority:number}|undefined;
-      for(const [id,work] of givers){const giver=rimWorkGiver(id),priority=workPriority(pawn,work??giver.work);if(priority>0&&(!found||compareRimWorkGivers(giver,priority,found.giver,found.priority)<0))found={giver,priority};}
-      return found;
-    };
-    const ordered=families.map((family,index)=>({family,index,bound:bound(family.givers)})).filter(entry=>entry.bound)
-      .sort((x,y)=>compareRimWorkGivers(x.bound!.giver,x.bound!.priority,y.bound!.giver,y.bound!.priority)||x.index-y.index);
+    const ordered=terrainJournalReadOwner()?residentWorkFamilyOrder(pawn):orderWorkFamilies(WORK_FAMILIES.filter(familyEligible),type=>workPriority(pawn,type));
     for(const {family,bound} of ordered){
+      if(!familyEligible(family))continue;
       const current=bestSoFar();
-      if(current&&compareRimWorkGivers(bound!.giver,bound!.priority,rimWorkGiver(giverFor(current)),current.priority)>0)break;
+      if(current&&compareRimWorkGivers(bound.giver,bound.priority,rimWorkGiver(giverFor(current)),current.priority)>0)break;
       runFamily(family.id);
     }
   }
