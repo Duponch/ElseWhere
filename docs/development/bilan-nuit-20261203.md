@@ -4,7 +4,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 
 ## En bref
 
-- **Jeu :** les imports 39 à 44 sont terminés et intégrés à main, qui passe au schéma 476. L'import 45 est terminé et en cours de vérification avant intégration.
+- **Jeu :** les imports 39 à 45 sont terminés et intégrés à main, qui passe au schéma 479. L'import 46 est en cours.
 - **Performances :** perf17 à perf33 sont intégrés, perf23 en partie seulement. perf34 est en cours.
 - **À décider à ton retour, l'à-coup du minage :** voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
@@ -94,6 +94,19 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Ma vérification finale a rejoué 235 fichiers de tests sur les deux imports placés sur main. J'y ai corrigé un témoin d'éclairage resté obsolète : il attendait l'absence d'un reçu de changement que le moteur publie désormais.
   - Les autres échecs sont soit déjà connus, soit des délais dépassés quand la machine est chargée. Les deux chargements de grandes sauvegardes publiques en cause passent quand on les relance seuls.
 - **Effet sur les performances à ×6 :** l'import 44 a ramené de 20 à 8, par fenêtre de 300 ticks, les envois complets causés par l'import 43. Sur Yes, le gain se confirme. Aux Forges, les nouvelles cadences coûtent encore du temps au Worker : voir perf28 et perf29.
+
+### Import 45 (schéma 479)
+
+- **Assauts intelligents :** les pillards évitent les zones couvertes par les tourelles et choisissent des postes de tir. Chaque pillard d'une même faction connaît les mêmes pièges, environ 30 %.
+  - **Adaptation :** le jeu de base tire ce choix avec une valeur qui change à chaque lancement du programme. Ici elle vient de la graine de la partie, pour que les mêmes pièges restent connus après un rechargement.
+- **Opérations :** le médecin peut prélever une seule dose dans une pile plus grande ; le reste de la pile reste au sol.
+- **Mobilier :** cinq meubles de loisir se construisent dans les métaux du jeu de base, et l'import d'une sauvegarde conserve la matière de leurs plans.
+- **Défaut corrigé :** quand un colon quittait une carte, ses besoins étaient relancés sur cette carte.
+- **Anciens échecs réglés :**
+  - `simulation.test.ts` : les cinq parties de deux jours passent avec leurs contrôles de conservation. La pile prétendument surengagée était une erreur de calcul du test, qui additionnait le bois déjà porté et le bois réservé.
+  - `infection-colony` : le scénario attendait qu'un colon soit à terre pour lancer la défense, et Ada, la blessée, mourait pendant ce temps. Avec une défense et une médecin affectées dès la menace, la blessée est soignée, l'infection se déclare puis guérit.
+  - `death-thoughts`, `food-readability-v393` et `cooking-hat-353` passent. Le test des chapeaux ignorait les deux chapeaux en laine de mouton.
+- **Les tests :** Codex a rejoué 340 fichiers du registre, soit 2 813 réussites. Après rebasage sur main, j'ai rejoué 238 fichiers : aucun échec ne vient de ce lot. Le chargement d'une ancienne sauvegarde des Aulnes prend près de 240 s même seul, à cause des trois nouvelles étapes de migration validées une à une ; je lui ai donné le délai de 360 s déjà accordé à sa version précédente.
 
 **À chaque lot :** Yes, Test et GeneratedSave jouent 600 ticks et se rechargent à l'identique. Les fichiers RimWorld d'origine restent intacts. Le coût de simulation mesuré reste dans le bruit de mesure, mais aucun lot n'a pu prouver qu'il était strictement neutre.
 
@@ -221,18 +234,12 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
 
 ## Ce qui reste ouvert
 
-- **Import 45 en cours :**
-  - d'abord les échecs anciens listés ci-dessous, par leur cause ;
-  - les stratégies de raid manquantes et les renforts alliés ;
-  - les opérations à plusieurs doses et vétérinaires, et les autres familles de mobilier ;
+- **Import 46 en cours :**
+  - d'abord cinq échecs déjà présents sur main, mais absents de la liste des échecs connus : deux tests de repos dans un lit double, et trois tests d'import de sauvegardes RimWorld, dont un pantalon en laine de mouton attendu en laine de muffalo ;
+  - l'import des groupes d'assaut en cours, l'émergence depuis l'eau et les renforts alliés ;
+  - les opérations à plusieurs doses et vétérinaires, et les matières des autres meubles et ateliers ;
   - puis la génération des candidats de départ.
-- **Toujours en échec sur main :**
-  - Échecs anciens, déjà dans la liste des échecs connus du 23 novembre : `simulation.test.ts`, `infection-colony`, `death-thoughts-save-v274` et `food-readability-v393`.
-    - Dans `simulation.test.ts`, une partie engage plus de matière qu'une pile n'en contient.
-    - Dans `infection-colony`, un colon est blessé au tick 3005, puis personne ne le soigne et aucun médicament n'est utilisé.
-    - Il faut savoir si ce sont de vrais défauts du jeu. Je les confierai au prochain lot de jeu.
-  - `cooking-hat-353` attend 46 chapeaux et en trouve 48. La laine de mouton, ajoutée par l'import 41, crée deux chapeaux de plus, sans doute une valeur de test périmée.
-  - Trois tests longs dépassent leur délai quand la machine est chargée, comme avant ces lots : les deux de la géothermie et celui de l'habitat.
+- **Toujours en échec sur main :** plusieurs migrations des grandes parties publiques (Les Forges surtout) dépassent leur délai quand la machine est chargée. Elles figurent déjà dans la liste des échecs connus.
 - **Fins de ligne dans ton dossier principal :** 685 fichiers suivis par git y sont en fins de ligne Windows (CRLF), alors que git les enregistre en fins de ligne Unix. Cela concerne 130 fichiers de `src`, 127 de `tests`, 238 de `docs`, 142 d'`artifacts` et 44 de `scripts`. Leur contenu est le même, mais les tests qui comparent l'empreinte d'un fichier échouent à tort dans ce dossier.
   - C'était la cause de l'échec du test de vitesse nocturne : j'ai restauré son seul fichier, et les quatre tests passent.
   - La restauration de tous ces fichiers d'un coup m'a été refusée par le contrôle de sécurité automatique. Je te laisse décider : il suffit de les extraire à nouveau depuis git.
