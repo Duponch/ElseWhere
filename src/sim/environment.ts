@@ -29,16 +29,22 @@ export function growingLightIntegral(tick: number): number {
 
 /** Reference celestial geometry reduced to a scalar dot product. The game's
  * horizon corrections are retained, rather than terrestrial sunrise formulas. */
+const seasonalOffset=(latitude:number)=>latitude<=70?.2:latitude>=75?1.5:.2+(latitude-70)/5*1.3;
+const seasonalOrbitY=(day:number,offset:number)=>-Math.cos(day/60*2*Math.PI)*offset;
+function seasonalCorrection(latitude:number):number {
+  const peek=latitude<=70?1:latitude>=75?.05:1-(latitude-70)/5*.95;
+  return (19*peek+17*Math.max(0,Math.min(1,(60-Math.abs(latitude))/60)))*Math.PI/180;
+}
+function seasonalHourLight(hourCos:number,latitudeCos:number,vertical:number,skyLength:number,correction:number):number {
+  const dot=(hourCos*latitudeCos+vertical)/skyLength;
+  const angle=Math.max(0,Math.acos(Math.max(-1,Math.min(1,dot)))-correction);
+  return Math.max(0,Math.min(1,Math.cos(angle)/.7));
+}
 export function seasonalNaturalLight(latitude:number,civilTick:number):number {
   const phase=((civilTick%TICKS_PER_YEAR)+TICKS_PER_YEAR)%TICKS_PER_YEAR;
   const day=Math.floor(phase/TICKS_PER_DAY),hourAngle=(phase%TICKS_PER_DAY/TICKS_PER_DAY-.5)*2*Math.PI;
-  const offset=latitude<=70?.2:latitude>=75?1.5:.2+(latitude-70)/5*1.3;
-  const y=-Math.cos(day/60*2*Math.PI)*offset,lat=latitude*Math.PI/180;
-  const dot=(Math.cos(hourAngle)*Math.cos(lat)+y*Math.sin(lat))/Math.sqrt(1+y*y);
-  const peek=latitude<=70?1:latitude>=75?.05:1-(latitude-70)/5*.95;
-  const correction=(19*peek+17*Math.max(0,Math.min(1,(60-Math.abs(latitude))/60)))*Math.PI/180;
-  const angle=Math.max(0,Math.acos(Math.max(-1,Math.min(1,dot)))-correction);
-  return Math.max(0,Math.min(1,Math.cos(angle)/.7));
+  const y=seasonalOrbitY(day,seasonalOffset(latitude)),lat=latitude*Math.PI/180;
+  return seasonalHourLight(Math.cos(hourAngle),Math.cos(lat),y*Math.sin(lat),Math.sqrt(1+y*y),seasonalCorrection(latitude));
 }
 
 interface SkySample {civil:number;latitude:number|undefined;seasonal:boolean;light:number}
@@ -61,14 +67,27 @@ export function annualNaturalLight(world:ClimateWorld,tick=world.tick):number {
 // No plant/map scan on lookup and no accumulated authoritative growth cache.
 const yearlyPrefixes=new Map<number,Float64Array>();
 const tinctoriaYearlyPrefixes=new Map<number,Float64Array>();
+let annualHourCosines:Float64Array|undefined;
 function annualPrefix(latitude:number,minGlow=.51):Float64Array {
   const prefixes=minGlow===.51?yearlyPrefixes:tinctoriaYearlyPrefixes;
   const cached=prefixes.get(latitude);if(cached)return cached;
   const values=new Float64Array(TICKS_PER_YEAR+1);
-  for(let tick=1;tick<=TICKS_PER_YEAR;tick++) {
-    const phase=tick%TICKS_PER_DAY/TICKS_PER_DAY;
-    const light=phase>=.25&&phase<=.8?Math.max(0,(seasonalNaturalLight(latitude,tick)-minGlow)/(1-minGlow)):0;
-    values[tick]=values[tick-1]!+light;
+  if(!annualHourCosines){
+    annualHourCosines=new Float64Array(TICKS_PER_DAY);
+    for(let hour=0;hour<TICKS_PER_DAY;hour++)annualHourCosines[hour]=Math.cos((hour/TICKS_PER_DAY-.5)*2*Math.PI);
+  }
+  const lat=latitude*Math.PI/180,latitudeCos=Math.cos(lat),latitudeSin=Math.sin(lat);
+  const correction=seasonalCorrection(latitude),offset=seasonalOffset(latitude),glowRange=1-minGlow;
+  // Reuse the same hour angles and day-specific geometry. Accumulate in the
+  // original tick order, including the zero at each next day's midnight.
+  for(let day=0,start=0;start<TICKS_PER_YEAR;day++,start+=TICKS_PER_DAY){
+    const y=seasonalOrbitY(day,offset),vertical=y*latitudeSin,skyLength=Math.sqrt(1+y*y);
+    for(let hour=1;hour<TICKS_PER_DAY;hour++){
+      const phase=hour/TICKS_PER_DAY,tick=start+hour;
+      const light=phase>=.25&&phase<=.8?Math.max(0,(seasonalHourLight(annualHourCosines[hour]!,latitudeCos,vertical,skyLength,correction)-minGlow)/glowRange):0;
+      values[tick]=values[tick-1]!+light;
+    }
+    values[start+TICKS_PER_DAY]=values[start+TICKS_PER_DAY-1]!+0;
   }
   // New geographical starts add real latitudes. Keep the derived annual
   // tables bounded across repeated new games; eviction never alters values.
