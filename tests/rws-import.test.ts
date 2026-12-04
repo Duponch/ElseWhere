@@ -79,13 +79,14 @@ describe('Mapping tables',()=>{
   // Below twenty only the childhood is kept.
   expect(closestBackgrounds('CaveChild30','Hunter74',false)).toEqual({childhood:'CaveChild30',childhoodDistance:0});
  });
- it('maps a named character’s backstory to the closest shuffled one of its slot',()=>{
-  const solid=closestBackgrounds('AccursedChild88','StarKnight5',true);
+ it('keeps named Core histories once admitted, with the old closest-history fallback intact',()=>{
+  expect(closestBackgrounds('AccursedChild88','StarKnight5',true)).toEqual({childhood:'AccursedChild88',adulthood:'StarKnight5',childhoodDistance:0,adulthoodDistance:0});
+  const solid=closestBackgrounds('AccursedChild88','StarKnight5',true,486);
   expect(isCoreBackstoryId370(solid.childhood)&&CORE_BACKSTORIES_370[solid.childhood].slot).toBe('childhood');
   expect(isCoreBackstoryId370(solid.adulthood)&&CORE_BACKSTORIES_370[solid.adulthood].slot).toBe('adulthood');
   expect(solid.childhoodDistance).toBeGreaterThan(0);expect(solid.adulthoodDistance).toBeGreaterThan(0);
   // A chosen adulthood never requires a tag the (pacifist) childhood disables.
-  const pacifist=closestBackgrounds('ConventChild16','StarKnight5',true);
+  const pacifist=closestBackgrounds('ConventChild16','StarKnight5',true,486);
   expect(pacifist.childhood).toBe('ConventChild16');
   expect(CORE_BACKSTORIES_370[pacifist.adulthood as 'Hunter74'].requires).not.toContain('violent');
  });
