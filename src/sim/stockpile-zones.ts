@@ -2,6 +2,17 @@ import type { StockpileCell,StorageSettings,World } from './types.ts';
 import {validAiCoreStorageFilters298} from './storage-filters.ts';
 
 type StorageWorld=Pick<World,'stockpiles'>;
+const revisions=new WeakMap<StockpileCell[],object>();
+/** The closed publication owner can retain this witness. Replacement arrays
+ * start a new revision and writers of existing rows retire the old one. */
+export function stockpileRowsRevision(world:StorageWorld):object {
+  let revision=revisions.get(world.stockpiles);
+  if(!revision){revision={};revisions.set(world.stockpiles,revision);}
+  return revision;
+}
+export function markStockpileRowsChanged(world:StorageWorld):void {
+  revisions.delete(world.stockpiles);
+}
 export const stockpileZoneId=(cell:StockpileCell):number=>cell.zoneId??cell.id;
 export function stockpileCellsByZoneId(world:StorageWorld,zoneId:number):StockpileCell[] {
   return world.stockpiles.filter(cell=>stockpileZoneId(cell)===zoneId);
@@ -21,6 +32,7 @@ export function stockpilePolicyKey(cell:StockpileCell):string {
 /** Legacy saves had no zone identity. Join only cardinal neighbours with the
  * same policy; preserve every physical ID, owner, reservation and pile. */
 export function adoptStockpileZones(world:Pick<World,'width'|'stockpiles'>):void {
+  markStockpileRowsChanged(world);
   const byCell=new Map(world.stockpiles.map(cell=>[cell.z*world.width+cell.x,cell]));
   const visited=new Set<number>();
   for(const seed of world.stockpiles){

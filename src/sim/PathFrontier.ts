@@ -17,7 +17,7 @@ export class PathFrontier {
   private readonly previous:Int32Array;
   private readonly buckets:Int32Array;
   private count=0;
-  private cursor=0;
+  private bucket=0;
   private readonly costs:Float64Array;
   private readonly occupancy?:Uint32Array[];
   private readonly poolOwner?:object;
@@ -76,13 +76,15 @@ export class PathFrontier {
   }
   pop():number|undefined {
     if(!this.count)return undefined;
-    const length=this.heads.length,start=this.cursor%length;
-    let bucket=start;
-    if(this.occupancy)bucket=this.successor(0,start)??this.successor(0,0)!;
-    else while(this.heads[bucket]===-1){bucket++;if(bucket===length)bucket=0;}
-    // The scan stops at the first occupied bucket in circular order. Advance
-    // the absolute cursor once, without redoing the remainder on empty slots.
-    this.cursor+=bucket>=start?bucket-start:bucket+length-start;
+    const length=this.heads.length;
+    let bucket=this.bucket;
+    // Consecutive nodes at the same distance share this bucket. Keep the
+    // circular position directly and consult the index only on an empty head.
+    if(this.heads[bucket]===-1){
+      if(this.occupancy)bucket=this.successor(0,bucket+1)??this.successor(0,0)!;
+      else do{bucket++;if(bucket===length)bucket=0;}while(this.heads[bucket]===-1);
+      this.bucket=bucket;
+    }
     const node=this.heads[bucket]!,next=this.next[node]!;
     this.heads[bucket]=next;if(next>=0)this.previous[next]=-1;else this.mark(bucket,false);this.buckets[node]=-1;this.count--;return node;
   }
