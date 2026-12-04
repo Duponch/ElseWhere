@@ -1,3 +1,4 @@
+import {advanceAssistPanic489,processAssistPanic489} from './assist-panic-489.ts';
 import {activeThreat,distanceSquared,isColonist} from './affiliation.ts';
 import {markActorRecordSource297} from './actor-record-source-297.ts';
 import {assistPursuitTarget482,processAssistCombat482} from './assist-combat-482.ts';
@@ -68,7 +69,8 @@ export function createAssistGroup482(w:World,factionId:number,points:number,draw
   // The local pathing anchor is a real reachable colonist. Core's exterior
   // colony-region sampler is not part of the Elsewhere arrival planner.
   const group:AssistColonyGroup482={id:w.nextId,factionId,members:[],origin:kind,startedAtCore:core,
-    phase:'hunt',phaseAtCore:core,fallback:{x:anchor.x,z:anchor.z},roster};
+    phase:'hunt',phaseAtCore:core,fallback:{x:anchor.x,z:anchor.z},roster,
+    ...w.schemaVersion>=489?{panic489:{lordId:w.nextId,everGained:count,violentLosses:0,enabled:true,mental:[]}}:{}};
   let next=w.nextId+1;
   const people:Pawn[]=[],goods:World['piles']=[];
   if(layout.sites){
@@ -137,7 +139,8 @@ export function advanceAssistColony482(w:World):void {
       else {delete p.assist482;resetOrder(p);}
     }
     if(people.length+(pending?.size??0)!==g.members.length)g.members=g.members.filter(id=>pending?.has(id)||people.some(p=>p.id===id));
-    if(!people.length)continue;
+    advanceAssistPanic489(w,g);
+    if(!people.length||g.phase==='panic')continue;
     if(g.breaches?.some(row=>!g.members.includes(row.pawnId)))g.breaches=g.breaches.filter(row=>g.members.includes(row.pawnId));
     const thermal=g.phase==='hunt'&&crossed(core,197)&&people.some(p=>(p.health?.heatstroke??0)>HEAT_UNIT*.15||(p.health?.hypothermia??0)>HEAT_UNIT*.15);
     const timeout=g.phase==='hunt'&&core>g.phaseAtCore+25000;
@@ -167,6 +170,7 @@ export function advanceAssistColony482(w:World):void {
 export function processAssistActor482(w:World,p:Pawn,ctx:NeedContext,getBlocked:NavigationGrid,budget:SearchBudget,getLight:LightReader):void {
   const g=assistGroupOf482(w,p);
   if(!g)return;
+  if(g.phase==='panic'){processAssistPanic489(w,p,ctx,budget);return;}
   if(p.melee?.strike||p.shooting?.stance?.phase==='cooldown'){p.state='idle';return;}
   if((g.phase==='hunt'||g.phase==='defend')&&processAssistCombat482(w,p,getBlocked,budget,getLight))return;
   if(g.phase==='dig'){

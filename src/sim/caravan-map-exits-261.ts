@@ -14,7 +14,7 @@ export function advanceCaravanMapExits261(root:CampaignState):void {
   for(const actor of map.pawns.slice()){
    if(actor.assist482!==undefined){
     const group=assistGroupOf482(map,actor);
-    if(group?.phase==='exit'&&atMapEdge(map,actor)&&actor.moveCooldown===0){
+    if((group?.phase==='exit'||group?.phase==='panic')&&atMapEdge(map,actor)&&actor.moveCooldown===0){
      const plan=prepareMapAssistWorldExit482(map,actor);if(plan.ok&&plan.current()){plan.commit();flushRegisteredMap(map);}
     }
     continue;

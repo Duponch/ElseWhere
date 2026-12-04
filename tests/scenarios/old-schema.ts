@@ -74,7 +74,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * neutral 486 fixture uses its original shuffled histories before admission.
  * Schema 488 keeps the surgical collection, real cargo and Core deposit
  * receipts for rejection. Take a neutral 487 checkpoint before binding the
- * imported collection, with its normal medicine stocks and patient request. */
+ * imported collection, with its normal medicine stocks and patient request.
+ * Schema 489 keeps the allied Lord's panic counters and fleeing state for
+ * rejection. Take neutral 488 fixtures before creating the new group. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

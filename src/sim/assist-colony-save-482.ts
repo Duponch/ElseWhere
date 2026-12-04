@@ -21,17 +21,31 @@ export function validAssistColony482(w:World,version:number,occupied?:{add(id:nu
     newIds.add(id);return true;
   }
   for(const entry of state.groups){
-    if(!exact(entry,['id','factionId','members','origin','phaseAtCore','phase','fallback'],['startedAtCore','lordId','exit','defense','lastHarmAtCore','arrival','roster','breaches']))return false;
+    if(!exact(entry,['id','factionId','members','origin','phaseAtCore','phase','fallback'],['startedAtCore','lordId','exit','defense','lastHarmAtCore','arrival','roster','breaches','panic489']))return false;
     const g=entry as unknown as AssistColonyGroup482;
     if(!integer(g.id,1,w.nextId-1)||!claim(g.id)||!integer(g.factionId,1,registry.nextFactionId-1)||g.factionId===registry.playerFactionId||
        !registry.factions.some(f=>f.id===g.factionId&&!f.hidden&&!f.lifecycle259?.temporary)||!['natural','radio','rws'].includes(g.origin)||
        (g.origin!=='rws'||g.phase==='hunt'||Object.hasOwn(g,'startedAtCore'))&&!integer(g.startedAtCore,0,core)||
        !integer(g.phaseAtCore,g.startedAtCore??0,core)||!point(g.fallback)||
-       !['hunt','travel','defend','exit','dig'].includes(g.phase)||!dense(g.members,w.width*w.height)||!g.members.length&&!g.arrival)return false;
+       !['hunt','travel','defend','exit','dig',...version>=489?['panic']:[]].includes(g.phase)||!dense(g.members,w.width*w.height)||!g.members.length&&!g.arrival)return false;
     if(g.origin==='rws'){
       if(!integer(g.lordId,0,2147483647)||lords.has(g.lordId)||Object.hasOwn(g,'arrival')||Object.hasOwn(g,'roster'))return false;
       lords.add(g.lordId);
     }else if(Object.hasOwn(g,'lordId'))return false;
+    if(Object.hasOwn(g,'panic489')){
+      const r=g.panic489;
+      if(version<489||!exact(r,['lordId','everGained','violentLosses','enabled','mental'])||
+         !integer(r.lordId,0,Number.MAX_SAFE_INTEGER)||g.origin==='rws'&&r.lordId!==g.lordId||g.origin!=='rws'&&r.lordId!==g.id||
+         !integer(r.everGained,g.members.length,2147483647)||!integer(r.violentLosses,0,r.everGained-g.members.length)||
+         typeof r.enabled!=='boolean'||!dense(r.mental,g.members.length)||g.phase!=='panic'&&r.mental.length||g.phase==='panic'&&!r.enabled)return false;
+      const mentalIds=new Set<number>();
+      for(const row of r.mental){
+        if(!exact(row,['pawnId','age','forceRecoverAfterTicks'])||!g.members.includes(row.pawnId)||mentalIds.has(row.pawnId)||
+           !integer(row.age,0,100000028)||!integer(row.forceRecoverAfterTicks,-1,2147483647))return false;
+        const p=local.get(row.pawnId);if(!p||p.mental?.crisis||p.prisoner||p.state==='dead'||p.state==='downed')return false;
+        mentalIds.add(row.pawnId);
+      }
+    }else if(g.phase==='panic')return false;
     const leaving=g.phase==='travel'||g.phase==='defend'||g.phase==='exit'&&Object.hasOwn(g,'exit');
     if(leaving?!point(g.exit)||g.exit!.x!==0&&g.exit!.z!==0&&g.exit!.x!==w.width-1&&g.exit!.z!==w.height-1:Object.hasOwn(g,'exit'))return false;
     if(g.phase==='defend'?!point(g.defense)||!integer(g.lastHarmAtCore,g.phaseAtCore,core):Object.hasOwn(g,'defense')||Object.hasOwn(g,'lastHarmAtCore'))return false;

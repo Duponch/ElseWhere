@@ -7,10 +7,10 @@ import type {ImportContext} from './convert.ts';
 import {parseCell,referencedThingId,type RwsThing} from './rws-save.ts';
 import {at,dictionary,isNull,items,num,text,type XmlNode} from './xml.ts';
 
-const phases:readonly AssistColonyPhase482[]=['hunt','travel','defend','exit','dig'];
-const duties:readonly string[]=['HuntEnemiesIndividual','TravelOrLeave','Defend','ExitMapBest','ExitMapBest'];
+const phases:readonly AssistColonyPhase482[]=['hunt','travel','defend','exit','dig','panic'];
+const duties:readonly string[]=['HuntEnemiesIndividual','TravelOrLeave','Defend','ExitMapBest','ExitMapBest','ExitMapRandom'];
 const integer=(n:unknown,min:number,max:number):n is number=>Number.isSafeInteger(n)&&Number(n)>=min&&Number(n)<=max;
-const sourceClass=(node:XmlNode|undefined,name:string)=>[name,'RimWorld.'+name,'Verse.AI.Group.'+name].includes(node?.attrs?.Class??'');
+const sourceClass=(node:XmlNode|undefined,name:string)=>[name,'RimWorld.'+name,'Verse.AI.Group.'+name,'Verse.AI.'+name].includes(node?.attrs?.Class??'');
 
 /** A Lord list is references to originals, never another human owner. Only
  * complete, unshared cohorts with readable graph data are admitted. */
@@ -42,12 +42,13 @@ export function prepareAssistColony482(ctx:ImportContext,reservedPeople=0):{
    fail('identité ou faction étrangère du Lord non résolue');continue;
   }
   const index=num(lord,'curLordToilIdx'),ticks=num(lord,'ticksInToil')??0;
-  if(!integer(index,0,4)||!integer(ticks,0,now)){fail('phase du graphe ou durée Core non représentable');continue;}
+  if(!integer(index,0,w.schemaVersion>=489?5:4)||!integer(ticks,0,now)){fail('phase du graphe ou durée Core non représentable');continue;}
   const phase=phases[index]!,refs=items(lord,'ownedPawns').map(n=>referencedThingId(text(n)));
   if(!refs.length||!refs.every(ref=>{
    const t=ref?candidates.get(ref):undefined;
    if(!t?.pos||owners.get(t.id)!==1||t.faction!==faction||text(t.node,'kindDef')==='WildMan'||text(t.node,'guest/hostFaction')!==undefined||
-      text(t.node,'guest/guestStatus')==='Prisoner'||text(t.node,'healthTracker/healthState')==='Dead'||!isNull(at(t.node,'mindState/mentalStateHandler/curState')))return false;
+      text(t.node,'guest/guestStatus')==='Prisoner'||text(t.node,'healthTracker/healthState')==='Dead'||
+      (!isNull(at(t.node,'mindState/mentalStateHandler/curState'))&&(phase!=='panic'||!rawPanic489(at(t.node,'mindState/mentalStateHandler/curState')))))return false;
    const local=ctx.coordinates.cell(t.pos);
    return ctx.inside(local)&&w.tiles[ctx.index(local)]?.terrain!=='rock'&&text(t.node,'mindState/duty/def')===duties[index];
   })||!civilianAdmissionFits(w,reservedPeople+byPawn.size+refs.length)){
@@ -62,6 +63,7 @@ export function prepareAssistColony482(ctx:ImportContext,reservedPeople=0):{
   const timerKeys=triggers.map(([key])=>num(key)).sort((a,b)=>a!-b!);
   const triggerOffset=timerKeys.length===2&&timerKeys[0]===1&&timerKeys[1]===5?0:
    timerKeys.length===2&&timerKeys[0]===6&&timerKeys[1]===10?5:undefined;
+  if(phase==='panic'&&triggerOffset!==5){fail('phase de panique sans transitions automatiques prouvées');continue;}
   if(triggerOffset===undefined||triggers.some(([,value])=>!sourceClass(value,'TriggerData_TicksPassed'))){fail('indexation des compteurs du graphe non résolue');continue;}
   const hunt=data.find(([key])=>num(key)===0)?.[1];
   if(!sourceClass(hunt,'LordToilData_HuntEnemies')){fail('données de chasse du graphe absentes');continue;}
@@ -100,14 +102,20 @@ export function prepareAssistColony482(ctx:ImportContext,reservedPeople=0):{
     fail('données de sortie distinctes du graphe AssistColony ordinaire');continue;
    }
   }
+  const gained=num(lord,'numPawnsEverGained')??0,lost=num(lord,'numPawnsLostViolently')??0;
+  if(phase==='panic'&&(!integer(gained,refs.length,2147483647)||!integer(lost,0,gained-refs.length)||data.some(([key])=>num(key)===5))){fail('panique sans compteurs historiques cohérents ou avec données de toil inattendues');continue;}
   const group:AssistColonyGroup482={id:w.nextId++,factionId,members:[],origin:'rws',lordId,phase,phaseAtCore,fallback,
    ...startedAtCore!==undefined?{startedAtCore}:{},...exit?{exit}:{},...defense?{defense,lastHarmAtCore}:{} };
+
+  if(w.schemaVersion>=489&&integer(gained,refs.length,2147483647)&&integer(lost,0,gained-refs.length)){
+   group.panic489={lordId,everGained:gained,violentLosses:lost,enabled:triggerOffset===5,mental:[]};
+  }else if(phase==='panic'){fail('panique sans compteurs historiques cohérents');continue;}
   groups.push({group,refs:refs as string[]});for(const ref of refs)byPawn.set(ref!,group);
   notes.adapted('colonists',`Lord de renforts ${lordId} : ${refs.length} originaux repris en phase ${phase}, durée Core ${ticks}. Les décisions tactiques et les chemins reprennent dans le moteur local.`);
-  if(triggerOffset)fail('transitions futures de panique automatique du Lord sans équivalent local');
+  if(triggerOffset&&!group.panic489)fail('transitions futures de panique automatique du Lord sans équivalent local');
+  if(phase==='panic')notes.adapted('colonists',`Lord de renforts ${lordId} : état PanicFlee brut repris ; sortie locale par navigation existante, sans le choix Core Best/canBash ni les tirages de WanderAnywhere.`);
   if(phase!=='hunt')notes.lost('colonists',`Lord de renforts ${lordId} : date initiale non sérialisée après la chasse ; seule la date de sa phase courante est reprise, sans date de création inventée.`);
-  const gained=num(lord,'numPawnsEverGained')??0,lost=num(lord,'numPawnsLostViolently')??0;
-  if(gained!==refs.length||lost)fail(`compteurs historiques d’effectif (${gained}) et de pertes violentes (${lost}) sans champs locaux`);
+  if(!group.panic489&&(gained!==refs.length||lost))fail(`compteurs historiques d’effectif (${gained}) et de pertes violentes (${lost}) sans champs locaux`);
   if(items(lord,'ownedBuildings').length||items(lord,'ownedCorpses').length)fail('références historiques aux bâtiments et cadavres du Lord non reprises');
   if(text(lord,'inSignalLeave')||items(lord,'questTags').length)fail('signaux de quête du Lord non repris');
  }
@@ -116,6 +124,8 @@ export function prepareAssistColony482(ctx:ImportContext,reservedPeople=0):{
   byPawn,
   attach(p,t){
    const group=byPawn.get(t.id)!;
+   const raw=rawPanic489(at(t.node,'mindState/mentalStateHandler/curState'));
+   if(group.phase==='panic'&&raw)group.panic489!.mental.push({pawnId:p.id,...raw});
    p.faction='outlanders';p.worldAffiliation259={revision:1,factionId:group.factionId,hostFactionId:null,guestStatus:'Guest'};p.assist482=group.id;
    if(!isNull(at(t.node,'jobs/curJob'))||text(t.node,'pather/moving')==='True')notes.lost('colonists',`${t.id} : travail ou trajet individuel du renfort repris à la prochaine décision locale.`);
   },
@@ -138,4 +148,17 @@ function triggerClock(rows:readonly [XmlNode,XmlNode][],index:number):number|und
  const timer=rows.find(([key])=>num(key)===index)?.[1];
  if(!sourceClass(timer,'TriggerData_TicksPassed'))return;
  const elapsed=num(timer,'ticksPassed')??0;return integer(elapsed,0,2147483647)?elapsed:undefined;
+}
+
+/** Strict raw source: PanicFlee has no subclass fields. Other causes/references
+ * require their own owner and are refused, never rewritten as a mood break. */
+function rawPanic489(node:XmlNode|undefined):{age:number;forceRecoverAfterTicks:number}|undefined {
+ if(!node||isNull(node)||text(node,'def')!=='PanicFlee'||!sourceClass(node,'MentalState_PanicFlee'))return;
+ const age=num(node,'age')??0,forceRecoverAfterTicks=num(node,'forceRecoverAfterTicks')??0;
+ if(!integer(age,0,99999999)||!integer(forceRecoverAfterTicks,-1,2147483647)||
+    ['causedByMood','causedByDamage','causedByPsycast'].some(key=>text(node,key)!==undefined&&text(node,key)!=='False')||
+    ['causedByPawn','sourceFaction'].some(key=>!isNull(at(node,key))))return;
+ const keys=['def','age','forceRecoverAfterTicks','causedByMood','causedByDamage','causedByPsycast','causedByPawn','sourceFaction'];
+ if(node.children.some(child=>!keys.includes(child.name)))return;
+ return {age,forceRecoverAfterTicks};
 }

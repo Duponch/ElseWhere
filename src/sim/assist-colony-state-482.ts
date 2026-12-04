@@ -4,7 +4,7 @@ import type {Cell,Pawn,World} from './types.ts';
 import type {VisitorDig390} from './visitor-digging-390.ts';
 
 export const ASSIST_COLONY_SCHEMA_482=482;
-export type AssistColonyPhase482='hunt'|'travel'|'defend'|'exit'|'dig';
+export type AssistColonyPhase482='hunt'|'travel'|'defend'|'exit'|'dig'|'panic';
 export interface AssistColonyGroup482 {
   id:number;
   factionId:number;
@@ -22,6 +22,22 @@ export interface AssistColonyGroup482 {
   breaches?:{pawnId:number;plan:VisitorDig390}[];
   arrival?:RaidArrival333;
   roster?:RaidComposition;
+  /** Prospective or authoritative RWS receipt. Historical saves omit it. */
+  panic489?:AssistPanic489;
+}
+export interface AssistPanicMental489 {
+  pawnId:number;
+  /** MentalState.age in Core ticks, independent of ticksInToil. */
+  age:number;
+  forceRecoverAfterTicks:number;
+}
+export interface AssistPanic489 {
+  /** Real RWS loadID, or the native local owner's ID in its own namespace. */
+  lordId:number;
+  everGained:number;
+  violentLosses:number;
+  enabled:boolean;
+  mental:AssistPanicMental489[];
 }
 export interface AssistColony482 {groups:AssistColonyGroup482[]}
 

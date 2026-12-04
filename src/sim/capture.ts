@@ -1,3 +1,4 @@
+import {noteAssistLoss489} from './assist-panic-489.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {notifyKidnapLordHarm261} from './caravan-kidnap-lord-261.ts';
 import {commitCapturedGuest259} from './world-affiliation-259.ts';
@@ -81,6 +82,7 @@ export function completeCapture(world:World,patient:Pawn,planned?:DropPlan,recap
   clearQueuedOrders(world,patient);delete patient.priorityWork;delete patient.draft;delete patient.flee;delete patient.equipmentDropPending;
   notifyKidnapLordHarm261(world,patient);
   if(visitor){notifyVisitorDetention384(world,patient);detachCapturedVisitor384(world,patient);}
+  if(patient.assist482!==undefined)noteAssistLoss489(world,patient,'prisoner');
   patient.prisoner=createPrisonerState(world,patient);commitCapturedGuest259(world,patient);patient.bedId=null;delete patient.bedSlot;
   if(world.schemaVersion>=384)forgetLocalActorBed256(world,patient);
   if(patient.raid){patient.raid.goal=null;patient.raid.exiting=true;}
