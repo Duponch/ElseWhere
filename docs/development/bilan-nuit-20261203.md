@@ -4,7 +4,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 
 ## En bref
 
-- **Jeu :** les imports 39 à 50 sont terminés et intégrés à main, qui passe au schéma 490. L'import 51 est en cours.
+- **Jeu :** les imports 39 à 51 sont terminés et intégrés à main, qui passe au schéma 493. L'import 52 est en cours.
 - **Performances :** perf17 à perf39 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement. perf40 est en cours.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
@@ -162,6 +162,16 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **Point de rigueur :** le choix d'arme des renforts change le jeu sans nouveau numéro de schéma. Le risque est faible, car le schéma 490 n'existait que depuis une heure sur main. J'ai demandé à l'import 51 de le rattacher à son prochain numéro.
 - **Les tests :** il reste 835 anciens cas à revérifier. Après rebasage, j'ai rejoué 67 fichiers ciblés et les 24 fichiers de migration sans les grandes parties publiques : 616 réussites. Le seul échec est la migration V90, déjà recensée, à 124 s pour une limite de 120 s.
 
+### Import 51 (schéma 493)
+
+- **Schéma 491 :** le choix d'arme des renforts tribaux de l'import 50 est désormais rattaché à ce numéro. Une sauvegarde 490 garde son ancien comportement.
+- **Schéma 492 :** les gardes et conseillers citadins des renforts tirent aussi leur arme selon les budgets, prix et poids du jeu de base.
+- **Schéma 493 :** l'import reprend les opérations qui implantent une pièce avec des médicaments, au retour au chevet comme pendant le travail sous anesthésie.
+- **Vérification des migrations :** les anciennes cartes ne relisent plus plusieurs fois le brouillard, le terrain et les champs historiques. La validation de la colonie V90 gagne environ 18 %, et sa migration complète passe seule en 113 s pour une limite de 120 s. Sous la charge de mes tests, elle dépasse encore son délai (135 s).
+- **Réserve :** la conversion de Yes est plus lente d'environ 0,7 s dans les huit paires mesurées. J'ai demandé à l'import 52 d'en trouver la cause.
+- **Adaptations :** la tenue des renforts, les armes à variantes absentes ou biocodées, et les relations, affections et tenues des colons de départ restent ouvertes.
+- **Les tests :** il reste 820 anciens cas à revérifier. Après rebasage, j'ai rejoué 54 fichiers ciblés et les 24 fichiers de migration sans les grandes parties publiques : 499 réussites. Le seul échec est la migration V90, déjà recensée.
+
 **À chaque lot :** Yes, Test et GeneratedSave jouent 600 ticks et se rechargent à l'identique. Les fichiers RimWorld d'origine restent intacts. Le coût de simulation mesuré reste dans le bruit de mesure, mais aucun lot n'a pu prouver qu'il était strictement neutre.
 
 ## Performances
@@ -316,11 +326,11 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
 
 ## Ce qui reste ouvert
 
-- **Import 51 en cours :**
-  - d'abord rattacher le choix d'arme des renforts tribaux à un nouveau numéro de schéma ;
-  - accélérer encore la vérification des migrations anciennes, pour que la migration V90 retienne son délai ;
+- **Import 52 en cours :**
+  - d'abord la conversion de Yes, plus lente d'environ 0,7 s depuis l'import 51 ;
   - les relations, affections et tenues des colons de départ ;
-  - les vêtements des renforts et les opérations qui mêlent pièces et médicaments.
+  - les vêtements des renforts ;
+  - la collecte des opérations mixtes avant le dépôt.
 - **Toujours en échec sur main :** plusieurs migrations des grandes parties publiques (Les Forges surtout) dépassent leur délai quand la machine est chargée. Elles figurent déjà dans la liste des échecs connus.
 - **Fins de ligne dans ton dossier principal :** 685 fichiers suivis par git y sont en fins de ligne Windows (CRLF), alors que git les enregistre en fins de ligne Unix. Cela concerne 130 fichiers de `src`, 127 de `tests`, 238 de `docs`, 142 d'`artifacts` et 44 de `scripts`. Leur contenu est le même, mais les tests qui comparent l'empreinte d'un fichier échouent à tort dans ce dossier.
   - C'était la cause de l'échec du test de vitesse nocturne : j'ai restauré son seul fichier, et les quatre tests passent.
