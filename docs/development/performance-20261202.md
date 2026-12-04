@@ -1,5 +1,39 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf41` · Rattrapage continu de la présentation
+
+Témoin `d18b9568d`, schéma 493. Lorsqu’une réception groupée laisse plus de 100 ms d’historique au-delà de la réserve de 36 ms, le client compte le temps normal déjà écoulé depuis son dernier RAF. Il résorbe ensuite l’excès en lisant l’historique confirmé jusqu’à 1,2 fois la cadence nominale. L’accélération commence à la réception, s’arrête à la réserve et finit au plus tard à 600 ms. Un excès incompatible avec le temps restant conserve le raccord immédiat à la réserve. Un nouveau reçu ne repousse pas l’échéance. Le plafond existant de 250 ms, les changements de vitesse, la pause, le démarrage et les vrais retards de réception conservent leurs chemins.
+
+Le seuil de 100 ms demande déjà 500 ms de rattrapage à +20 % si le producteur continue au nominal. La fenêtre de 600 ms couvre les 575 ms qu’exigeraient les 4,141 tics d’excès du minage à ×6 avant prise en compte du temps normal écoulé. La sonde reprend le curseur 2 157,063, la borne 2 162,5 et l’intervalle de réception conservés dans la trace des deux applications de 62 et 25 ms. Elle rejoue ensuite un flux nominal de reçus toutes les 20 ms et des RAF toutes les 5 ms.
+
+| Reprise de la trace | Avance instantanée à la réception | Cadence maximale après réception | Retour à la réserve |
+|---|---:|---:|---:|
+| Témoin | 4,141 tics | 1,00× nominal | immédiat |
+| Candidat | 0 tic | 1,20× nominal | 375 ms |
+
+Le scénario récupérable vérifie l’absence de déplacement à chaque réception, une lecture entre le nominal et 1,2× pendant le rattrapage, un retour à la réserve avant l’échéance et le respect de la borne confirmée. Le scénario hors budget exige l’égalité à la réserve dès la réception. Pour les preuves de trajectoire et de départ de contact du minage, le plafond de vitesse tient compte exclusivement de la durée effectivement accélérée entre deux poses. Il exige une vitesse identique aux deux poses, aucun raccord et deux positions dans l’historique confirmé.
+
+| Chrome WebGPU natif | Images soumises | Raccords d’excès | Rattrapages | Alertes soumises prouvées comme départs de contact | Retard maximal au dernier World reçu, tics locaux | Max RAF |
+|---|---:|---:|---:|---:|---:|---:|
+| Minage | 9 079 | 0 | 2 | 2 | 4,42 | 74,0 ms |
+| Abattage | 8 346 | 0 | 0 | 8 | 2,89 | 48,3 ms |
+
+Les deux passages natifs qualifient les 44 changements de vitesse, avec une réponse maximale de 68,6 ms. Les rapports sont sous `tmp/test-runs/perf41-native41-{mine,chop}/artifacts/`. Le typage final et 49 tests de huit fichiers voisins passent. Le rejeu strict produit les mêmes messages, états confirmés, événements audio et octets de sauvegarde sur Yes (310 macro-tics, 1 221 messages, 330 événements audio) et aux Forges (316 macro-tics, 1 499 messages, 1 934 événements audio). Les 1 209 et 1 256 messages mesurés sur le fil sont également identiques. La source RimWorld de Yes conserve son SHA-256.
+
+Dans le minage stressé, le témoin saute de 2 154,565 à 2 160,504 après l’application de 62,8 ms. Le saut passe par-dessus le déclencheur du second blocage. Sur le candidat, les deux applications sont effectivement retardées de 62,3 et 25,2 ms. La preuve enregistrée au premier départ de contact du colon 12409 entre 2 156,932 et 2 158,384 montre une lecture continue à 1,20× pendant 33,6 ms. L’ancien plafond nominal de cette preuve refusait le départ. La preuve finale qualifie les trois départs enregistrés du candidat et laisse les 13 discontinuités inexpliquées du témoin en échec. La réception suivante dépasse le budget restant du rattrapage commencé au premier blocage, ce qui exerce le raccord de secours de 2 159,308 à 2 163,704. Les captures d’origine sont sous `tmp/test-runs/perf41-stress41-{a,b}-mine/artifacts/`.
+
+### Fenêtres de jeu sans profileur
+
+Chaque bras utilise un seul client Chrome WebGPU, une sauvegarde rechargée, le son et la musique coupés et cinq secondes de chauffe à la vitesse mesurée. Le banc relève la mémoire disponible et les processus Chrome et Node avant le lancement et avant la fenêtre, puis échantillonne la mémoire chaque seconde. Il écarte les fenêtres avec moins de 1 Gio disponible avant ou pendant la mesure.
+
+| Bras écarté avant la mesure | Disponible après chauffe | Minimum au chargement |
+|---|---:|---:|
+| Yes ×1, premier départ A | 0,51 Gio | 0,13 Gio |
+| Yes ×1, reprise A | 0,59 Gio | 0,36 Gio |
+| Les Forges ×6, premier départ A | 0,58 Gio | 0,36 Gio |
+
+Un Chrome déjà ouvert est passé de 571 à 1 852 Mio de mémoire résidente entre le lancement et la première fenêtre. Après les vérifications, la mémoire disponible varie encore de 0,15 à 1,02 Gio sur 50 s sans client du banc. Les relevés de processus et de mémoire sont sous `tmp/perf-20261202/perf41/`. Ces départs ne produisent aucune paire comparable au bruit A/A historique. Les intervalles RAF, la fréquence des raccords et le retard maximal en jeu libre restent à qualifier. Les deux builds de mesure sont conservés pour la reprise.
+
 ## `codex-perf40` · Préparation des publications du Worker à ×6
 
 Témoin `92ddff196`. Le même Worker empaqueté est échantillonné sous Node à ×6 après cinq secondes de chauffe, d’abord aux Forges puis sur Yes. Aux Forges, le profil couvre 25,4 s et 477 macro-tics exécutés dans la fenêtre instrumentée. Le banc à horloge contrôlée rejoue quant à lui 243 macro-tics après 45 d’échauffement et impose les mêmes publications aux deux bras. Les écarts de temps entre ces outils mêlent charge de publication, envoi simulé et charge de la machine.
