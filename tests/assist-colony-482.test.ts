@@ -2,7 +2,8 @@ import {expect,test} from 'vitest';
 import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
 import {ACTUAL_SHRINES_750_256} from '../src/sim/ancient-temple-orchestration-256.ts';
 import {createAssistGroup482} from '../src/sim/assist-colony-482.ts';
-import {stepWorld} from '../src/sim/engine.ts';
+import {applyCommand,stepWorld} from '../src/sim/engine.ts';
+import {isCarePatient} from '../src/sim/affiliation.ts';
 import {captureStandability} from '../src/sim/furniture-travel.ts';
 import {createGeographicNewGame256} from '../src/sim/geographic-new-game-256.ts';
 import {HEAT_UNIT} from '../src/sim/heat-severity.ts';
@@ -85,6 +86,11 @@ test('allied fighters fight with a separate Lord and preserve an original and hi
   const original=prepared!.pawn,food=prepared!.items.find(item=>item.kind==='food')!;
   expect(w.pawns).not.toContain(original);expect(w.piles).not.toContain(food);
   expect(food.owner).toEqual({type:'inventory',pawnId:original.id});
+  const retiringPolicy=original.foodPolicyId,replacement=w.foodPolicies.find(policy=>policy.id!==retiringPolicy)!;
+  for(const p of w.pawns)if(isCarePatient(p)&&p.foodPolicyId===retiringPolicy)
+    expect(applyCommand(w,{type:'food-policy-assign',pawnId:p.id,policyId:replacement.id}).ok).toBe(true);
+  expect(applyCommand(w,{type:'food-policy-delete',policyId:retiringPolicy}).ok).toBe(true);
+  expect(original.foodPolicyId).toBe(replacement.id);
   const held=serializeWorld(w),reloaded=deserializeWorld(held);
   expect(serializeWorld(reloaded)).toBe(held);
   expect(()=>deserializeWorld(asOldSchema(held,489))).toThrow(/Invalid version489 save/);

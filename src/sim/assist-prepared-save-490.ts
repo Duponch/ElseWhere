@@ -26,7 +26,7 @@ export function validAssistPrepared490(w:World,g:AssistColonyGroup482,waiting:Re
   if(!int(id,1,w.nextId-1)||!waiting.has(id)||humans.has(id)||!pod||p.x!==pod.cell.x||p.z!==pod.cell.z||p.assist482!==undefined||
      p.raid||p.visitor||p.prisoner||p.podRescue||p.state==='dead'||p.state==='downed'||p.health?.death||!Array.isArray(p.path)||p.path.length||p.motion||p.moveCooldown||
      p.need||p.haul||p.cooking||p.rescue||p.bedId!==null||p.jobId!==null||p.worldAffiliation259?.factionId!==g.factionId||
-     !validWorldAffiliationForeignKeys259(p,w.worldFactions!))return false;
+     !validWorldAffiliationForeignKeys259(p,w.worldFactions!)||!w.foodPolicies.some(policy=>policy.id===p.foodPolicyId))return false;
   humans.add(id);
   if(validateDetachedPawnRecordShape(p,w,w.schemaVersion,tick,row.heldAtCore).length||
      validatePawnHealthRecord(p,{schemaVersion:w.schemaVersion,tick,width:w.width,height:w.height}).length)return false;
