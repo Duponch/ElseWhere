@@ -19,12 +19,14 @@ import {nativeAnimalAnatomy256} from '../src/sim/native-animal-anatomy-256.ts';
 import {animalPartFact256} from '../src/sim/animal-anatomy-v256.ts';
 import {animalNutritionMax} from '../src/sim/animal-life.ts';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
-import type {World,Pawn,Cell} from '../src/sim/types.ts';
+import {TICKS_PER_DAY,type World,type Pawn,type Cell} from '../src/sim/types.ts';
 import type {WildAnimal} from '../src/sim/wildlife-state.ts';
 import {surgeryCamp} from './helpers/surgery-v192.ts';
 import {declaredAnimalClinicPatient} from './scenarios/animal-clinic-save.ts';
 import {asNumberOnly,asOldSchema} from './scenarios/old-schema.ts';
 import {SURGICAL_COLLECTION_SCHEMA488} from '../src/sim/surgical-collection-488.ts';
+import {expireExplicitFood469} from '../src/sim/food-expiration.ts';
+import {ROT_DAYS} from '../src/sim/food-preservation.ts';
 
 const original=readRwsSave(readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8'));
 type Domain='human'|'animal';
@@ -149,6 +151,18 @@ it.each([4,7] as const)('resumes veterinary single-dose anesthesia at toil %i wi
  expect(patient.health?.anesthetic).toBeDefined();expect(doctor.animalCare).toBeUndefined();expect(medicineCount(w)).toBe(before-1);
  expect(serializeWorld(w)).toBe(serializeWorld(copy));check(w);
 },120000);
+
+it.each([4,7] as const)('releases the veterinary collection at toil %i when its real herbal dose expires',toil=>{
+ const f=collection('animal',toil,'Anesthetize'),{ctx,w,doctor,patient,primary}=f;
+ primary.item='herbal-medicine';primary.rot={progress:0,atTick:w.tick};
+ const index=ctx.map.things.findIndex(thing=>thing.id==='Dose1'),node=ctx.map.things[index]!.node;
+ at(node,'def')!.text='MedicineHerbal';ctx.map.things[index]=readThing(node);
+ refreshStock(w);f.admit();expect(doctor.animalCare?.collection488).toMatchObject({toil});
+ primary.rot.progress=ROT_DAYS['herbal-medicine']*TICKS_PER_DAY;
+ expect(expireExplicitFood469(w,[primary])).toBe(true);
+ expect(doctor.animalCare).toBeUndefined();expect(w.piles).not.toContain(primary);expect(doctor.interruptedCargo).toBeUndefined();
+ expect(patient.health?.anesthetic).toBeUndefined();check(w);
+});
 
 it.each([4,7] as const)('keeps a past deposit/C at toil %i while selecting the next deposit only on arrival',toil=>{
  const f=collection('human',toil),{w,doctor,ctx,sourceDoctor,primary}=f;
