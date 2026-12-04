@@ -1,5 +1,47 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf44` · Joignabilité des promenades et planification du travail
+
+Témoin `5c4a5812e`, schéma 498. Le banc empaquette le Worker avec esbuild et recharge la sauvegarde à chaque bras. Il chauffe pendant 45 macro-tics à ×6, puis en mesure 126 pour une demande de 120. Le fichier RimWorld de Yes est resté intact. Le calendrier du banc donne 268 phases d’acteurs et 22 publications d’état sur Yes, 279 et 13 aux Forges. Les temps ci-dessous sont muraux. La préparation rapporte le coût des publications hors envoi à tous les macro-tics.
+
+| Colonie | Première paire A/A, médianes de simulation | Seconde paire A/A, médianes de simulation | Étendue des moyennes de préparation |
+|---|---:|---:|---:|
+| Yes | 58,49 → 40,39 | 37,12 → 41,45 | 15,34–23,37 |
+| Les Forges | 63,46 → 60,32 | 58,97 → 48,13 | 25,19–30,70 |
+
+### Promenade
+
+Une question de joignabilité peut parcourir le graphe cardinal de la grille de navigation du Worker, avec les portes et les autres obstacles de la décision. Tout pas diagonal admis a un détour cardinal. Le graphe répond à la question de l’existence du trajet. Le champ pondéré continue de fournir le chemin, ses parents et l’ordre des égalités. Les contrôles de destination, de zone et de température et l’ordre des tirages restent en place. La file du graphe est allouée au premier besoin et réutilisée par carte. Elle représente 244 Kio pour une carte de 250 × 250, en plus des pages construites à la demande.
+
+Le premier essai utilise le graphe pour toutes les questions admissibles. Sur Yes, ses 314 recherches descendent de 91 228 à 32 155 cases pondérées visitées. Le temps de promenade passe de 4,01 à 3,17 ms par macro-tic en A/B et de 5,14 à 2,65 ms en B/A. Aux Forges, les 613 recherches visitent 44 220 cases dans les deux bras, avec 28 régions de pages explorées en plus. Le premier témoin des Forges démarre avec 0,65 Gio libres et atteint 1 436 ms sur un seul macro-tic. Cette paire est écartée pour le chronométrage. La série suivante réserve le graphe aux demandes d’au moins 16 cases en distance de Manhattan. Les demandes proches continuent d’avancer le champ pondéré que le prochain trajet pourra reprendre.
+
+### Comparaison du candidat
+
+Le planificateur du Worker garde le dernier ordre des familles de travail d’un colon. Chaque décision relit toutes ses priorités effectives pour valider cet ordre, y compris les restrictions et le mode de l’onglet Travail. Le filtre des familles disponibles reste local à la décision. Le comparateur et l’ordre de départage sont ceux du calcul d’origine.
+
+Les flèches vont du témoin au candidat. Les crochets donnent les extrêmes par macro-tic pour la simulation. Les durées de simulation, de préparation et de promenade sont en ms par macro-tic. L’ordre des familles est chronométré en ms cumulées sur les 126 macro-tics.
+
+| Colonie | Ordre | Simulation, médiane [min–max] | Préparation, moyenne | Promenade, moyenne | Ordre des familles |
+|---|---|---|---:|---:|---:|
+| Yes | A/B | 63,93 [24,34–315,37] → 53,83 [28,32–232,68] | 26,15 → 24,10 | 5,98 → 3,91 | 3,78 → 1,07 |
+| Yes | B/A | 64,50 [32,36–278,99] → 61,36 [34,15–339,75] | 28,07 → 26,88 | 6,63 → 4,71 | 1,90 → 1,08 |
+| Les Forges | A/B | 101,19 [51,20–244,94] → 86,93 [42,48–410,45] | 47,06 → 41,32 | 6,23 → 5,94 | 23,60 → 16,90 |
+| Les Forges | B/A | 47,81 [25,05–138,20] → 66,22 [36,38–382,07] | 24,19 → 36,54 | 3,10 → 4,71 | 11,24 → 7,22 |
+
+Sur Yes, les visites pondérées tombent à 32 449 (−64,4 %) dans les deux ordres, avec 1 094 régions de pages parcourues. Aux Forges, elles restent à 44 220 et le graphe ajoute 12 régions. Les temps de promenade des Forges varient selon l’ordre. Le calcul de l’ordre des familles baisse dans les deux ordres sur les 106 appels aux Forges, de 0,032 à 0,053 ms par macro-tic. Les trois appels sur Yes sont trop peu nombreux pour conclure sur ce poste. Les médianes de Yes varient déjà de 37,12 à 58,49 ms en A/A. Aux Forges, elles vont de 48,13 à 63,46 ms en A/A et s’inversent dans la comparaison du candidat. La préparation, inchangée dans le code, suit la dispersion du banc. Aucun gain du temps total de simulation n’est établi.
+
+### Exactitude
+
+Le typage passe, ainsi que les 38 tests ciblés de huit fichiers lancés avec `--maxWorkers=1`. Le nouveau test confronte les chemins à ceux du champ pondéré avec une porte ouverte ou fermée, une origine bloquée et des cibles proches puis lointaines. Le rejeu strict sur le parcours de production retrouve les mêmes messages, mondes confirmés, événements audio et octets de sauvegarde. Il compare 204 macro-tics sur Yes (802 messages, 790 paquets bruts) et 193 aux Forges (1 001 messages, 753 paquets bruts). Les paquets bruts coïncident, en-têtes graphiques compris.
+
+Les relevés, les reçus du rejeu et les scripts de mesure sont sous `tmp/perf-20261202/perf44/`. Les plus gros postes restants sont le calcul des chemins eux-mêmes aux Forges et le reste de la planification.
+
+### Chrome WebGPU
+
+Le contre-contrôle de perf41 a repris les builds `96cc20b43` et `11c978047`. Le premier bras témoin sur Yes à ×1 s’est ouvert avec 3,89 Gio libres. La fenêtre a démarré à 0,96 Gio et a été interrompue à 0,68 Gio. Les relevés après fermeture sont remontés à 4,80–5,11 Gio. Le deuxième départ a vu un minimum de 0,09 Gio pendant le chargement, puis 0,58 Gio avant la fenêtre. Une fenêtre est écartée et un départ refusé avant le chronomètre. Les deux paires de perf41 restent à mesurer. Les traces d’interruption sont sous `tmp/perf-20261202/perf42/`, avec les préfixes `perf41-repris44` et `perf41-repris44-r2`.
+
+Les deux builds ×6 de perf44 sont prêts sous `tmp/perf-20261202/perf42/worker-client-perf44-candidat-{a,b}/`. Aux Forges, le témoin a été refusé avant sa fenêtre à 0,41 Gio, puis à 0,54 Gio avec les mêmes builds. La paire reste à mesurer. Les relevés de mémoire à la fermeture du dernier Chrome du banc sont descendus de 3,04 à 2,93 Gio. Aucune fenêtre Chrome complète ne permet de comparer le débit, les temps de Worker ou les images longues de ces paires.
+
 ## `codex-perf43` · Simulation du Worker sous Node
 
 Témoin `9e7a7b096`, schéma 495. Le banc empaquette le Worker avec esbuild et recharge la sauvegarde pour chaque bras. À ×6, il chauffe pendant 45 macro-tics et en mesure 126 pour une demande de 120, avec le même calendrier de publications par colonie. Yes produit 268 phases d’acteurs et 22 publications d’état, Les Forges 279 et 13. Les mesures de simulation sont des durées murales par macro-tic. La préparation est la moyenne des captures et de la préparation des publications, hors envoi, rapportée à tous les macro-tics. La mesure CPU de fil sous Windows a une résolution d’environ 15,6 ms. Elle sert de contrôle sur une fenêtre entière.
