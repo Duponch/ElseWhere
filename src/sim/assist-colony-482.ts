@@ -1,5 +1,5 @@
 import {drawAssistGearState490} from './assist-gear-490.ts';
-import {drawClosedTribalWeapon491,hasClosedTribalWeaponSet491} from './assist-tribal-weapons-491.ts';
+import {ASSIST_TRIBAL_WEAPONS_SCHEMA_491,drawClosedTribalWeapon491,hasClosedTribalWeaponSet491} from './assist-tribal-weapons-491.ts';
 import {newWeaponState} from './equipment-rules.ts';
 import {backgroundSkillRefusal,violentWorkRefusal} from './colonist-backgrounds.ts';
 import {pawnBody} from './health-rules.ts';
@@ -45,7 +45,7 @@ function assistMessage(w:World,message:string):void {
 
 function body(w:World,g:AssistColonyGroup482,cell:Cell,index:number,id:number,nextId:number,rationDraw?:()=>number){
   const kind=g.roster!.roster[index]!,tribe=raidFamilyOfFaction331(w,g.factionId)==='tribe';
-  const closedWeapon=w.schemaVersion>=490&&rationDraw&&isRaidKind331(kind)&&hasClosedTribalWeaponSet491(kind);
+  const closedWeapon=w.schemaVersion>=ASSIST_TRIBAL_WEAPONS_SCHEMA_491&&rationDraw&&isRaidKind331(kind)&&hasClosedTribalWeaponSet491(kind);
   const made=makeRaider(w,{groupId:g.id,index,pawnId:id,nextId,cell,factionId:g.factionId,tribe,kind,
     weapon:closedWeapon?undefined:raidRoleWeapon(kind,{world:w,pawnId:id}),exiting:false});
   if(!made)return null;
