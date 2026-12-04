@@ -1,4 +1,5 @@
 import {isFarmAnimalItem454} from './farm-animals-454.ts';
+import {isNewMetalFlakHelmet503,METAL_FLAK_HELMET_SCHEMA_503} from './metal-flak-helmet-503.ts';
 import {isHumanLeather422} from './special-textiles-383.ts';
 import {isOrbitalTargeter421,isUtilityApparel416,validUtilityApparelCharges416} from './utility-apparel-content-416.ts';
 import {EXOTIC_STOCK_CARGO_SCHEMA_450,isPsychicLanceStock450} from './exotic-stock-cargo-450.ts';
@@ -30,6 +31,7 @@ const capturedApparel=(item:ApparelItem,version:number):MaterialPile=>({id:0,kin
 const capturedApparelCandidates=(version:number):MaterialPile[]=>{
   const seen=new Set<string>(),out:MaterialPile[]=[];
   for(const item of Object.keys(APPAREL) as ApparelItem[]){
+    if(version<METAL_FLAK_HELMET_SCHEMA_503&&isNewMetalFlakHelmet503(item))continue;
     if(version<403&&(item==='wood-war-mask'||isPatchleather403(item)))continue;
     if(version<402&&isNewGarment402(item)||version<400&&item.endsWith('-tribal-headdress')||version<399&&item.endsWith('-hood')
       ||version<396&&item==='shield-belt'||version<394&&item.endsWith('-cloth-mask')||version<393&&(item==='marine-armor'||item==='marine-helmet'))continue;
@@ -44,6 +46,7 @@ const capturedApparelCandidates=(version:number):MaterialPile[]=>{
   return out;
 };
 export function validApparelShape(p:Record<string,unknown>,version:number):boolean {
+  if(version<METAL_FLAK_HELMET_SCHEMA_503&&isNewMetalFlakHelmet503(p.item))return false;
   if(version<403&&(p.item==='wood-war-mask'||isPatchleather403(p.item)))return false;
   if(version<402&&isNewGarment402(p.item))return false;
   if(version<400&&typeof p.item==='string'&&p.item.endsWith('-tribal-headdress'))return false;
@@ -71,7 +74,7 @@ export function validApparelShape(p:Record<string,unknown>,version:number):boole
     // Ordinary garments gain inventory custody only in279; the three remaining
     // carried armor types join in284. Actual custodian and holder membership
     // remain the owning domain's responsibility.
-    &&!(a.forbidden===true&&a.forced===true)&&p.quantity===1&&record(p.owner)&&typeof p.owner.type==='string'&&['ground','pawn','apparel',...(lanceCargo||isSchema279OrLater(version)&&isOrdinaryApparel279(item)||version>=421&&isOrbitalTargeter421(item)||version>=420&&item==='flak-jacket'||version>=241&&item==='recon-armor'||version>=408&&item==='psychic-foil-helmet'||version>=393&&(item==='marine-armor'||item==='marine-helmet')||version>=267&&isSmithingApparel267(item)||isSchema284OrLater(version)&&['flak-vest','flak-helmet','recon-helmet'].includes(item)?['inventory']:[]),...(version>=231?['starting-pod']:[]),...(isSchema284OrLater(version)?['trade-request284']:[]),
+    &&!(a.forbidden===true&&a.forced===true)&&p.quantity===1&&record(p.owner)&&typeof p.owner.type==='string'&&['ground','pawn','apparel',...(lanceCargo||isSchema279OrLater(version)&&isOrdinaryApparel279(item)||version>=421&&isOrbitalTargeter421(item)||version>=420&&item==='flak-jacket'||version>=METAL_FLAK_HELMET_SCHEMA_503&&isNewMetalFlakHelmet503(item)||version>=241&&item==='recon-armor'||version>=408&&item==='psychic-foil-helmet'||version>=393&&(item==='marine-armor'||item==='marine-helmet')||version>=267&&isSmithingApparel267(item)||isSchema284OrLater(version)&&['flak-vest','flak-helmet','recon-helmet'].includes(item)?['inventory']:[]),...(version>=231?['starting-pod']:[]),...(isSchema284OrLater(version)?['trade-request284']:[]),
       // Schema 338: Orbital_BulkGoods stocks and buys Clothing-tagged garments.
       ...(version>=338&&(lanceCargo||isOrdinaryApparel279(item)||isSmithingApparel267(item))?['orbital-ship','orbital-cargo']:[])].includes(p.owner.type)
     &&(a.forced===undefined||p.owner.type==='apparel');

@@ -1,3 +1,4 @@
+import {metalFlakHelmetFromCoreStuff503} from '../../sim/metal-flak-helmet-503.ts';
 import {metalKnifeFromCoreStuff502} from '../../sim/metal-knife-content-502.ts';
 import {isAnimalBedKind440} from '../../sim/animal-bed-kinds-440.ts';
 import {emptyGeographicLandscape256} from '../../sim/generation.ts';
@@ -665,7 +666,7 @@ export function resolveApparel(t:RwsThing):Resolved {
  const m=lookup(APPAREL_MAP,t.def);if(!m)return {drop:'Vêtement inconnu.',status:'unknown'};if(isDropped(m))return {drop:m.drop,status:'dropped'};
  const notes:string[]=m.adapt?[m.adapt]:[],stuff=t.stuff?lookup(STUFF_MAP,t.stuff):undefined;
  if('item' in m.to){
-  if(t.def==='Apparel_AdvancedHelmet'&&t.stuff==='Plasteel')return {item:'plasteel-flak-helmet'};
+  if(t.def==='Apparel_AdvancedHelmet'){const item=metalFlakHelmetFromCoreStuff503(t.stuff);if(item)return {item};}
   if(t.def==='Apparel_AdvancedHelmet'&&t.stuff&&t.stuff!=='Steel')notes.push('Matière de casque non représentée : acier.');
   return {item:m.to.item,...notes.length?{note:notes.join(' ')}:{}};
  }

@@ -1,3 +1,4 @@
+import {METAL_FLAK_HELMET_DEFINITIONS_503,NEW_METAL_FLAK_HELMET_ITEMS_503} from './metal-flak-helmet-503.ts';
 import {NEW_METAL_KNIFE_ITEMS_502,metalKnifeBaseValue502,metalKnifeFacts502} from './metal-knife-content-502.ts';
 import {UTILITY_ITEMS_416,UTILITY_APPAREL_416} from './utility-apparel-content-416.ts';
 import {ULTRATECH_ARTIFACT_ITEMS_411,ULTRATECH_ARTIFACTS_411} from './ultratech-artifacts-411.ts';
@@ -128,6 +129,7 @@ export const TRADE_CATALOGUE:Readonly<Partial<Record<ItemId,TradeCatalogueEntry>
   // 9000 work), wood x 1.2 + work x 0.0036.
   'recurve-bow':gear(BOW_FACTS_326['recurve-bow'].baseValue,100,true,true),greatbow:gear(BOW_FACTS_326.greatbow.baseValue,100,true,true),
   pila:gear(BOW_FACTS_326.pila.baseValue,100,true,true),
+  ...Object.fromEntries(NEW_METAL_FLAK_HELMET_ITEMS_503.map(item=>{const facts=METAL_FLAK_HELMET_DEFINITIONS_503[item];return [item,gear(facts.rawBaseValue,facts.hitPoints,true)];})),
   ambrosia:value(15,false,{playerCanBuy:false}),penoxycyline:value(18,false,{maxHitPoints:50}),dye:value(2.65,false),
 });
 export const tradeCatalogueEntry=(item:ItemId):TradeCatalogueEntry|undefined=>TRADE_CATALOGUE[item];

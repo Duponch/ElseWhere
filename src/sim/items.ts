@@ -1,3 +1,4 @@
+import {METAL_FLAK_HELMET_ITEM_DEFINITIONS_503} from './metal-flak-helmet-503.ts';
 import {METAL_KNIFE_ITEM_DEFINITIONS_502} from './metal-knife-content-502.ts';
 import {UTILITY_ITEMS_416,UTILITY_APPAREL_416,type UtilityApparel416} from './utility-apparel-content-416.ts';
 import {NEOLITHIC_WEAPONS_403,neolithicWeapon403,type NeolithicWeapon403} from './neolithic-weapons-403.ts';
@@ -130,6 +131,7 @@ export const ITEM_DEFINITIONS = Object.freeze({
   'flak-vest':Object.freeze({label:'Gilet pare-balles',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0x626d65}),
   'flak-jacket':Object.freeze({label:'Veste pare-éclats',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0x707070}),
   'flak-pants':Object.freeze({label:'Pantalon pare-balles',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0x707070}),
+  ...METAL_FLAK_HELMET_ITEM_DEFINITIONS_503,
   'plasteel-flak-helmet':Object.freeze({label:'Casque pare-balles en plastacier',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0xa0b2b5}),
   'flak-helmet':Object.freeze({label:'Casque pare-balles',kind:'apparel',stackLimit:1,nutrition:0,maxIngest:0,color:0x626d65}),
   ...Object.fromEntries(UTILITY_ITEMS_416.map(item=>{

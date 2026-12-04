@@ -1,3 +1,4 @@
+import {METAL_FLAK_HELMET_RENDER_ALIAS_503} from '../sim/metal-flak-helmet-503';
 import {isNewMetalKnife502} from '../sim/metal-knife-content-502';
 import {isUtilityApparel416} from '../sim/utility-apparel-content-416.ts';
 import {isMortarShell404,MORTAR_BARREL_404} from '../sim/mortar-shells-404';
@@ -18,6 +19,7 @@ import type {Placement} from './primitives';
  * cloth tuque's cargo model; on the ground it keeps its own shape and colour.
  * Sharing the template avoids allocating additional resident vertices. */
 const MARINE_CARGO:Readonly<Partial<Record<ItemId,ItemId>>>=Object.freeze({
+ ...METAL_FLAK_HELMET_RENDER_ALIAS_503,
  'shield-belt':'flak-vest','unfinished-shield-belt':'flak-vest',
  'marine-armor':'recon-armor','marine-helmet':'recon-helmet',
  'unfinished-marine-armor':'recon-armor','unfinished-marine-helmet':'recon-helmet',

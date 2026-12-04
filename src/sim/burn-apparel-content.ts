@@ -1,8 +1,9 @@
 import {APPAREL,type ApparelItem} from './apparel-definitions.ts';
 import {isSmithingApparel267,smithingApparelStuff267} from './smithing-apparel-267.ts';
+import {isMetalFlakHelmet503} from './metal-flak-helmet-503.ts';
 /** Core BurnableByRecipe, distinct from the physical fire flammability stat.
  * Delivered textiles and fixed flak/recon pieces burn; steel-stuff helmet does not. */
-export const BURN_APPAREL_INPUTS:readonly ApparelItem[]=Object.freeze((Object.keys(APPAREL) as ApparelItem[]).filter(item=>item!=='flak-helmet'&&item!=='plasteel-flak-helmet'&&(!isSmithingApparel267(item)||smithingApparelStuff267(item)==='wood')));
+export const BURN_APPAREL_INPUTS:readonly ApparelItem[]=Object.freeze((Object.keys(APPAREL) as ApparelItem[]).filter(item=>!isMetalFlakHelmet503(item)&&(!isSmithingApparel267(item)||smithingApparelStuff267(item)==='wood')));
 export const DISPOSAL_RECIPES_403=['burn-weapon','burn-drugs','destroy-weapon','destroy-apparel'] as const;
 export type DisposalRecipe403=typeof DISPOSAL_RECIPES_403[number];
 export type DisposalRecipe=DisposalRecipe403|'burn-apparel';

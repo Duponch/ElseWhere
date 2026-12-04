@@ -1,3 +1,4 @@
+import {isMetalFlakHelmet503,METAL_FLAK_HELMET_ITEMS_503} from '../../sim/metal-flak-helmet-503.ts';
 /** Core ThingFilter admission. Core filters ThingDefs (not Stuff variants);
  * Elsewhere uses an explicit list of actual ItemIds. In particular merely
  * setting the apparel/weapon category while supplying a nonempty item list
@@ -30,7 +31,7 @@ function resolveFilterItemIds(def:string):ItemId[] {
  const apparel=lookup(APPAREL_MAP,def);
  if(apparel&&!isDropped(apparel)){
   const s=apparel.to;
-  if('item' in s)return s.item==='flak-helmet'||s.item==='plasteel-flak-helmet'?['flak-helmet','plasteel-flak-helmet']:itemIds(s.item);
+  if('item' in s)return isMetalFlakHelmet503(s.item)?[...METAL_FLAK_HELMET_ITEMS_503]:itemIds(s.item);
   if('family' in s)return Object.entries(APPAREL).filter(([,v])=>v.family===s.family).flatMap(([id])=>itemIds(id));
   return allIds().filter(i=>i.endsWith('-'+s.armor)&&ITEM_DEFINITIONS[i].kind==='apparel');
  }
