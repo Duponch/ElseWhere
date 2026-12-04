@@ -135,7 +135,7 @@ export function bindImportedMedicalWork458(j:JobContext):Outcome {
  if(text(job,'bill')!==c.id)return refuse('Le pilote ne référence pas l’identité de la facture médicale du patient.');
  if((toil===4||toil===7)&&front.request.exciseCarcinoma460){
   const patient=c.patient,need=patient.need,bed=need?.kind==='sleep'?w.structures.find(s=>s.id===need.bedId):undefined;
-  if(forced||!bed||!patient.surgeryRequest||patient.health?.anesthetic||c.consumedMedicine.length)
+  if(j.forced||!bed||!patient.surgeryRequest||patient.health?.anesthetic||c.consumedMedicine.length)
    return refuse('La collecte manque du patient au lit et de sa prescription encore non administrée.','model');
   const prepared=readMedicalCollection488(ctx,p,node,job,patient.id,4,item=>front.acceptsMedicine(item)&&medicineAllowed(patient,item),spot=>bedServicePlace339(w,patient,spot));
   if(!prepared.ok)return refuse(prepared.reason,prepared.origin);

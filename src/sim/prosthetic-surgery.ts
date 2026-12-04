@@ -72,7 +72,7 @@ export function implantSurgeryProposal(w:World,d:Pawn,p:Pawn,reach:Reachability)
 }
 export function processImplantSurgery(w:World,d:Pawn,context:NeedContext,doctorGlow:()=>number,patientGlow:(cell:Cell)=>number):void {
   if(!allowedAreaServicesAllowed(w,d)){release(w,d);return;}
-  const task=d.surgery;if(!task?.implant)return;
+  const task=d.surgery;if(!task?.implant||!isLocatedSurgery475(task))return;
   const p=w.pawns.find(p=>p.id===task.patientId);
   if(d.health&&medicalCivilTick271(d.health)<w.tick)updatePawnHealth(w,d);
   if(p?.health&&medicalCivilTick271(p.health)<w.tick)updatePawnHealth(w,p);

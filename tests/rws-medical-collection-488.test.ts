@@ -211,7 +211,7 @@ it.each(['exclusive-source','physical-source','wrong-held-owner','queue-count','
  if(kind==='exclusive-source')at(at(ctx.map.node,'reservationManager/reservations')!.children[1],'maxPawns')!.text='2';
  if(kind==='physical-source')at(ctx.map.node,'physicalInteractionReservationManager/reservations')!.children.push(parseXml(f.claim('Dose1',true)));
  if(kind==='wrong-held-owner'){primary.owner={type:'ground',x:13,z:3};delete doctor.interruptedCargo;}
- if(kind==='queue-count')at(sourceDoctor.node,'jobs/curJob/countQueue')!.children=[];
+ if(kind==='queue-count')at(sourceDoctor.node,'jobs/curJob/countQueue')!.children.splice(0);
  if(kind==='recipe-total')at(sourceDoctor.node,'jobs/curJob/count')!.text='3';
  if(kind==='mode')at(sourceDoctor.node,'pather/peMode')!.text='InteractionCell';
  refreshStock(w);

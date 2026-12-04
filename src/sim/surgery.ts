@@ -12,7 +12,7 @@ import {noteOrganHarvest405} from './harvest-consequences-405.ts';
 import {cleanNaturalOrgan405,organHasAilment405,removeArtificialPart273} from './artificial-parts.ts';
 import {medicalCivilTick271} from './suspended-human-clock-271.ts';
 import { allowedAreaServicesAllowed } from './allowed-area-services.ts';
-import { allowedAreaReason } from './allowed-area-state.ts';
+import { allowedAreaAllows,allowedAreaReason } from './allowed-area-state.ts';
 import { workPriority } from './work-types.ts';
 import { backgroundWorkRefusal } from './colonist-backgrounds.ts';
 import { surgeryRequestReason,medicalSurgerySpeed,surgerySuccessChance,surgeryBaseXp,surgeryWorkFor405 } from './surgery-rules.ts';
@@ -58,7 +58,7 @@ function processHumanCollection488(world:World,doctor:Pawn,patient:Pawn,task:Sur
   const interaction=()=>bedInteractionCells336(world,patient)?.[0];
   const result=processMedicalCollection488(world,doctor,state,placed,canUse,context,{
     enterSource:()=>{
-      const {bedId:_bed,spot:_spot,...unlocated}=doctor.surgery!;
+      const {bedId:_bed,spot:_spot,touch476:_touch,...unlocated}=doctor.surgery!;
       doctor.surgery={...unlocated,phase:'pickup',collection488:state,ingredients:placed};
     },
     enterPatient:()=>{

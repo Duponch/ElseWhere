@@ -72,7 +72,7 @@ test('medicine ownership, progress, source quantity and cargo conflicts share th
     (v:ReturnType<typeof care>)=>{v.doctor.animalCare!.progress=1;},
     (v:ReturnType<typeof care>)=>{v.doctor.interruptedCargo=true;},
     (v:ReturnType<typeof care>)=>{v.doctor.surgery={phase:'pickup'} as never;},
-    (v:ReturnType<typeof care>)=>{v.doctor.animalCare!.spot.x=-1;},
+    (v:ReturnType<typeof care>)=>{v.doctor.animalCare!.spot!.x=-1;},
     (v:ReturnType<typeof care>)=>{Object.assign(v.doctor.animalCare!,{unexpected:1});}]){
     const v=care();mutate(v);expect(validVeterinaryCareTransport(v.w,212)).toBe(false);expect(validateDomesticAnimals(v.w,212).length).toBeGreaterThan(0);expect(checkpoint(v.w).status).toBe('resync');
   }
