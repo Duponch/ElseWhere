@@ -38,6 +38,9 @@ function pileSignature(bundle:PileBundle):string {
 /** Clone BEFORE freezing: seeds may contain nested references to the admitted
  * World. Publication must never freeze or expose those source-owned objects. */
 function ownBundle(value:PileBundle):PileBundle {
+ // Ordinary bundles already own their scalar fields. Only bundles with
+ // nested source values need the detached structured-clone path.
+ if(value.surface===undefined&&value.corpse===undefined&&value.innerResource===undefined)return Object.freeze(value);
  const copy=structuredClone(value),seen=new WeakSet<object>();
  const freeze=(object:object):void=>{if(seen.has(object))return;seen.add(object);for(const child of Object.values(object))if(child!==null&&typeof child==='object')freeze(child);Object.freeze(object);};
  freeze(copy);return copy;
@@ -210,7 +213,7 @@ export class ScenePilePresentation {
    if(valid&&count===afterDirectory.count){
     for(const id of changed){const source=directory.source(id);if(source===undefined){if(directory.capturedSource(id)!==undefined)valid=false;else if(this.records.has(id))removed.add(id);}else if(!this.records.has(id))added++;}
     if(directory.count!==this.records.size-removed.size+added)valid=false;
-    if(!sameClosedWorld){for(const id of this.corpseMembers)changed.add(id);for(const id of this.jobMembers)changed.add(id);}
+    if(!sameClosedWorld)for(const id of this.jobMembers)changed.add(id);
     for(const [id,value]of hidden)if(!Object.is(value,this.hidden.get(id)))changed.add(id);
     for(const [id,value]of this.hidden)if(!Object.is(value,hidden.get(id)))changed.add(id);
     const old=this.previousSupports;
@@ -221,6 +224,16 @@ export class ScenePilePresentation {
      const edits=readPileShelfEdits(old.identities,supports.identities);
      if(edits)for(const id of edits)changed.add(id);
      else for(const id of new Set([...old.identities.keys(),...supports.identities.keys()]))if(old.identities.get(id)!==supports.identities.get(id))changed.add(id);
+    }
+    // The base journal already covers every other input. Pure rot writes
+    // can still cross a stage at the same tick, so read the target clock
+    // before keeping a visible corpse's existing bundle.
+    if(!sameClosedWorld)for(const id of this.corpseMembers){
+     if(changed.has(id))continue;
+     const record=this.records.get(id),source=directory.source(id);
+     if(source===undefined){if(record)valid=false;continue;}
+     const previous=record?.input?.corpseStage;
+     if(previous!==undefined&&corpseStage(world.piles[source]!,world.tick)!==previous)changed.add(id);
     }
     const sources:number[]=[];
     for(const id of changed){if(removed.has(id))continue;const source=directory.source(id);if(source===undefined){if(this.records.has(id))valid=false;continue;}sources.push(source);}
