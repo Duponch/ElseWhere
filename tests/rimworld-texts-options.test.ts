@@ -3,7 +3,7 @@
 // texts read into the lore lookup. Hand-made folder with invented words.
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {createRimWorldTexts,defaultGameLanguage,RIMWORLD_TEXTS_LANGUAGE_KEY,UNSUPPORTED_MESSAGE,type RimWorldFolderHandle,type RimWorldTextsHandleStore} from '../src/lore/rimworld-texts';
-import {NOT_A_GAME_FOLDER} from '../src/lore/game-lore-browser';
+import {NOT_A_GAME_FOLDER,readGameLoreFromHandle} from '../src/lore/game-lore-browser';
 import {gameLoreTexts,setGameLoreTexts,traitLabel} from '../src/lore/lore-text';
 import {installedLoreSources} from '../src/lore/lore-installed';
 import {createNativeFrontMenu} from '../src/ui3d/native-front';
@@ -11,6 +11,7 @@ import type {FrontMenuOptions} from '../src/ui/front-menu';
 import type {NativeControl,NativePage} from '../src/ui3d/native-contract';
 import {TRAITS} from '../src/sim/traits';
 import {fakeDirectory,handMadeRimWorld} from './helpers/hand-made-rimworld';
+import {handMadeStartingNames} from './helpers/hand-made-starting-names.ts';
 
 afterEach(()=>{setGameLoreTexts(undefined);vi.unstubAllGlobals();});
 
@@ -125,5 +126,23 @@ describe('Options page',()=>{
   expect(f.row('rimworld-texts-status')?.value).toBe('Autorisation à renouveler');
   const allow=f.control('rimworld-texts-allow'),activation=allow.onActivate();expect(asking.request).toHaveBeenCalledTimes(1);await activation;
   expect(f.row('rimworld-texts-status')?.value).toBe('Textes de RimWorld affichés');
+ });
+ it('edits only preferred names present in the installed pool and restores the explicit choices',async()=>{
+  const options={picker:async()=>folder(),store:memoryStore(),preferences:memoryPreferences(),
+   read:async (...args:Parameters<typeof readGameLoreFromHandle>)=>({...await readGameLoreFromHandle(...args),startingNames:{...handMadeStartingNames(),solidNames490:{
+    male:[],female:[],either:[{first:'Mara',nick:'Lierre',last:'Val'},{first:'',nick:'Brume',last:''}],
+   }}})};
+  const texts=createRimWorldTexts(options),f=fixture(texts);
+  await texts.choose();f.menu.showOptions!();await f.control('option-section-rimworld-texts').onActivate();
+  const slot=(index:number)=>f.row(`rimworld-texts-preferred-${index}`)!.input!;
+  expect(await slot(0).onCommit("Mara 'Lierre' Val")).toBe(true);
+  expect(await slot(1).onCommit('Brume')).toBe(true);
+  expect(await slot(2).onCommit('NomAbsent')).toBe(false);
+  expect(await slot(2).onCommit("Mara 'Lierre' Val")).toBe(false);
+  expect(texts.preferredStartingNames?.()).toEqual(["Mara 'Lierre' Val"," 'Brume' "]);
+  const reloaded=createRimWorldTexts(options);await reloaded.restore();
+  expect(reloaded.preferredStartingNames?.()).toEqual(["Mara 'Lierre' Val"," 'Brume' "]);
+  expect(await slot(0).onCommit('')).toBe(true);
+  expect(texts.preferredStartingNames?.()).toEqual([" 'Brume' "]);
  });
 });

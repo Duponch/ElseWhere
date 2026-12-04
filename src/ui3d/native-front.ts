@@ -1,6 +1,7 @@
 import type { FrontMenu, FrontMenuOptions, FrontMenuOrigin } from '../ui/front-menu';
 import {UI_THEME_PRESETS,uiThemeHex,readableUiInk,uiContrast,type UiTheme} from './ui-theme';
 import type { NativeControl, NativePage, NativeRow } from './native-contract';
+import {MAX_PREFERRED_STARTING_NAMES,PREFERRED_STARTING_INPUT_LENGTH} from '../lore/rimworld-texts.ts';
 import { createWorldCreationFlow256 } from '../ui/world-creation-flow';
 import type { WorldCreationProgress256 } from '../ui/world-creation-contract';
 import { planetGenerationStep } from '../ui/launch-progress';
@@ -427,7 +428,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
     const state = texts.state(), reading = state.status === 'reading', unsupported = state.status === 'unsupported';
     const status = { unsupported: 'Indisponible dans ce navigateur', none: 'Textes d’Elsewhere', permission: 'Autorisation à renouveler', denied: 'Lecture refusée', reading: 'Lecture…', loaded: 'Textes de RimWorld affichés', error: 'Textes d’Elsewhere' }[state.status];
     const rows: NativeRow[] = [
-      { id: 'rimworld-texts-about', label: 'Si RimWorld est installé sur cet ordinateur, Elsewhere peut afficher ses propres textes (histoires, traits, factions, noms et descriptions des choses) à la place des siens. Les règles ne changent pas. Rien n’est copié ni envoyé : les textes sont lus dans votre dossier à chaque ouverture et gardés en mémoire seulement ; ce navigateur retient seulement le dossier choisi.' },
+      { id: 'rimworld-texts-about', label: 'Si RimWorld est installé sur cet ordinateur, Elsewhere peut afficher ses textes (histoires, traits, factions, noms et descriptions des choses). Rien n’est copié ni envoyé. Les fichiers sont lus dans votre dossier et gardés en mémoire. Le navigateur retient le dossier choisi et vos réglages.' },
       { id: 'rimworld-texts-status', label: 'État', value: status, hint: state.message },
       { id: 'rimworld-texts-message', label: state.message },
       { id: 'rimworld-texts-folder', label: 'Dossier de RimWorld', value: state.folder ?? 'Aucun', hint: 'Choisissez le dossier d’installation de RimWorld, celui qui contient « Data » (par exemple steamapps/common/RimWorld).', controls: [
@@ -438,6 +439,14 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
     if (state.status === 'permission') rows.push({ id: 'rimworld-texts-allow', label: 'Le navigateur demande de nouveau l’autorisation de lire ce dossier.', controls: [control('rimworld-texts-allow', 'Autoriser la lecture', () => texts.allow(), false, false, true)] });
     if (state.languages.length && state.language) rows.push(choice('rimworld-texts-language', 'Langue des textes', state.language, state.languages, value => texts.setLanguage(value), String, reading));
     if (state.status === 'loaded') rows.push({ id: 'rimworld-texts-count', label: 'Textes du jeu', value: String(state.loaded), hint: `${state.loaded} textes du jeu remplacent ceux d’Elsewhere ; ${state.missing} entrées sans définition dans le jeu gardent le texte d’Elsewhere${state.durationMs !== undefined ? ` · lecture en ${state.durationMs} ms` : ''}. La comparaison entrée par entrée est sur la page /lore.html, « Jeu installé ».` });
+    const bank=texts.startingNames?.(),setPreferred=texts.editPreferredStartingName;
+    if((bank?.solidBios487||bank?.solidNames490)&&setPreferred){
+      const preferred=texts.preferredStartingNames?.()??[];
+      for(let index=0;index<Math.min(preferred.length+1,MAX_PREFERRED_STARTING_NAMES);index++){
+        rows.push({...input(`rimworld-texts-preferred-${index}`,index<preferred.length?'Nom préféré':'Ajouter un nom préféré',preferred[index]??'',value=>setPreferred(index,value),'text',PREFERRED_STARTING_INPUT_LENGTH),
+          hint:index<preferred.length?'Effacez le champ pour retirer ce nom.':"Saisissez un nom du catalogue chargé au format Prénom 'Surnom' Nom."});
+      }
+    }
     return rows;
   }
 
@@ -888,7 +897,7 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
         return {id:`scenario-${id}`,label:'',region:'catalogue',controlStyle:'button',
           controls:[{...control(id,SCENARIOS[id].label,()=>{
             if(classicScenario===id)return;
-            classicScenario=id;roster=createStartingCandidateRoster(teamSeed,{capableOfViolence:tutorial,scenario:id,startingNames:roster[0]?.nameContext?.bank});
+            classicScenario=id;roster=createStartingCandidateRoster(teamSeed,{capableOfViolence:tutorial,scenario:id,startingNames:roster[0]?.nameContext?.bank,preferredNames:roster[0]?.nameContext?.nameState490?.preferredNames});
             inspected=roster[0]!.serial;invalidateDraft();
           },false,classicScenario===id),caption:people===1?'1 personne':`${people} personnes`}]};
       });
@@ -937,7 +946,7 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
     tutorial = learn; classicScenario='crashlanded';difficultyChosen = reloadChosen = learn; invalidateDraft();
     let seed = ''; try { seed = randomSiteSeed(); teamSeed = Number(randomSiteSeed()); } catch { teamSeed = 0; }
     parameters = { seed, settings: defaultWorldGenerationSettings(), size: 250, season: 'auto' };
-    roster = createStartingCandidateRoster(teamSeed, { capableOfViolence: learn,startingNames:options.rimWorldTexts?.startingNames?.() }); inspected = roster[0]!.serial; navigate(learn ? 'world' : 'scenario');
+    roster = createStartingCandidateRoster(teamSeed, { capableOfViolence: learn,startingNames:options.rimWorldTexts?.startingNames?.(),preferredNames:options.rimWorldTexts?.preferredStartingNames?.() }); inspected = roster[0]!.serial; navigate(learn ? 'world' : 'scenario');
   }
   function hide(): void { discardRimWorld(); if(open)tutorialPages(page,undefined); generation++; flow?.cancel(); confirmation = undefined; notice = undefined; open = false; origin='home'; if (!pending) busy = false; show(null,origin); }
   return {

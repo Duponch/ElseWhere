@@ -15,7 +15,8 @@ import {legacyLanguageName} from '../import/rimworld/game-files.ts';
 import {DEFAULT_LANGUAGE_FOLDER} from '../import/rimworld/game-grammar.ts';
 import {NOT_A_GAME_FOLDER,readGameLoreFromHandle,type GameLoreBrowserResult} from './game-lore-browser.ts';
 import {gameLoreTexts,gameLoreTextsOf,setGameLoreTexts} from './lore-text.ts';
-import {freezeStartingNameBank,type StartingNameBank} from '../sim/starting-name-bank.ts';
+import {freezeStartingNameBank,type StartingNameBank,type StartingNameTriple} from '../sim/starting-name-bank.ts';
+import {canonicalStartingName490,parseStartingPreferredName490} from '../sim/starting-solid-name-490.ts';
 import {registerInstalledLoreSource} from './lore-installed.ts';
 
 type Permission='granted'|'denied'|'prompt';
@@ -61,6 +62,8 @@ export interface RimWorldTextsController {
  state():RimWorldTextsState;
  /** Frozen optional catalogue for the next new-game chooser. */
  startingNames?():StartingNameBank|undefined;
+ preferredStartingNames?():readonly string[];
+ editPreferredStartingName?(index:number,value:string):void;
  subscribe(listener:()=>void):()=>void;
  /** At start: the kept folder is read when the browser still allows it. */
  restore():Promise<void>;
@@ -74,6 +77,9 @@ export interface RimWorldTextsController {
 }
 
 export const RIMWORLD_TEXTS_LANGUAGE_KEY='elsewhere.rimworldTexts.language';
+const STARTING_NAME_PREFERENCES='elsewhere.rimworldTexts.preferredNames';
+export const MAX_PREFERRED_STARTING_NAMES=6;
+export const PREFERRED_STARTING_INPUT_LENGTH=240;
 export const UNSUPPORTED_MESSAGE='Ce navigateur ne permet pas de choisir un dossier (il faut un navigateur récent comme Chrome, Edge ou Opera). Les textes d’Elsewhere restent affichés.';
 
 /** The language read by default: the saved choice when the game still has
@@ -93,6 +99,12 @@ export function createRimWorldTexts(deps:RimWorldTextsDependencies):RimWorldText
  let handle:RimWorldFolderHandle|undefined,generation=0,startingNames:StartingNameBank|undefined;
  const set=(patch:Partial<RimWorldTextsState>)=>{state={...state,...patch};for(const listener of [...listeners])listener();};
  const savedLanguage=()=>{try{return deps.preferences?.get(RIMWORLD_TEXTS_LANGUAGE_KEY)??null;}catch{return null;}};
+ let preferred:readonly string[]=Object.freeze([]);
+ try{
+  const saved:unknown=JSON.parse(deps.preferences?.get(STARTING_NAME_PREFERENCES)??'[]');
+  if(Array.isArray(saved)&&saved.length<=MAX_PREFERRED_STARTING_NAMES&&saved.every(name=>typeof name==='string'&&name.length<=PREFERRED_STARTING_INPUT_LENGTH&&!/[\u0000-\u001f\u007f-\u009f]/u.test(name)&&!!parseStartingPreferredName490(name))&&new Set(saved).size===saved.length)
+   preferred=Object.freeze(saved);
+ }catch{/* An invalid preference is equivalent to an empty list. */}
 
  async function open(picked:RimWorldFolderHandle):Promise<void> {
   const mine=++generation;
@@ -130,6 +142,26 @@ export function createRimWorldTexts(deps:RimWorldTextsDependencies):RimWorldText
  const controller:RimWorldTextsController={
   state:()=>state,
   startingNames:()=>startingNames,
+  preferredStartingNames:()=>preferred,
+  editPreferredStartingName(index,value){
+   if(!Number.isInteger(index)||index<0||index>preferred.length||index>=MAX_PREFERRED_STARTING_NAMES)throw Error('Choix du nom préféré inconnu.');
+   if(value.length>PREFERRED_STARTING_INPUT_LENGTH||/[\u0000-\u001f\u007f-\u009f]/u.test(value))throw Error('Nom préféré illisible.');
+   const next=[...preferred],trimmed=value.trim();
+   if(!trimmed)next.splice(index,1);
+   else {
+    const parsed=parseStartingPreferredName490(value);
+    if(!parsed)throw Error('Nom préféré illisible.');
+    const name=canonicalStartingName490(parsed);
+    const bank=startingNames,pools=bank?.solidNames490;
+    const match=(row:StartingNameTriple)=>row.first===parsed.first&&row.nick===parsed.nick&&row.last===parsed.last;
+    if(!bank||!bank.solidBios487?.some(row=>match(row.name))&&!pools?.male.some(match)&&!pools?.female.some(match)&&!pools?.either.some(match))
+     throw Error('Ce nom ne figure pas dans le catalogue de RimWorld chargé.');
+    if(preferred.some((used,at)=>at!==index&&used===name))throw Error('Ce nom est déjà préféré.');
+    next[index]=name;
+   }
+   preferred=Object.freeze(next);
+   try{deps.preferences?.set(STARTING_NAME_PREFERENCES,JSON.stringify(preferred));}catch{/* The choice still applies now. */}
+  },
   subscribe(listener){listeners.add(listener);return ()=>{listeners.delete(listener);};},
   async restore(){
    if(!deps.picker)return;

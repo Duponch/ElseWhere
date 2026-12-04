@@ -143,7 +143,7 @@ function nextStreamCandidate447(random:WorldGenerationRandom,serial:number,gener
 function createStreamRoster447(seed:number,rules:StartingCandidateRules,version:number):StartingCandidateDescriptor[] {
  const random=new WorldGenerationRandom(seed),scenario=rules.scenario??'crashlanded',count=classicStartCount436(scenario);
  const bank=rules.startingNames?freezeStartingNameBank(rules.startingNames):undefined,roster:StartingCandidateDescriptor[]=[];
- let nameState=version>=STARTING_SOLID_NAMES_VERSION&&bank&&(bank.solidNames490||rules.preferredNames!==undefined)?initialStartingNameState490(bank,rules.preferredNames):undefined;
+ let nameState=version>=STARTING_SOLID_NAMES_VERSION&&bank&&(bank.solidNames490||rules.preferredNames?.length)?initialStartingNameState490(bank,rules.preferredNames):undefined;
  const captureState=(state:StartingNameState490)=>{nameState=state;};
  const context=(serial?:number)=>bank?nameContextForRoster(seed,roster,bank,version,scenario,serial,nameState):undefined;
  for(let index=0;index<count;index++)roster.push(nextStreamCandidate447(random,index+1,0,rules,version,context(),captureState));
