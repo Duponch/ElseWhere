@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 487 as const;
+export const SCHEMA_VERSION = 490 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -115,7 +115,7 @@ export interface Pawn extends Cell {serviceTask439?:import('./service-order-stat
   age?:import('./human-age.ts').HumanAge;
   appearance?:import('./pawn-appearance.ts').PawnAppearance;
   animalHandling?:import('./domestic-state.ts').AnimalHandlingTask;
-  animalCare?:import('./domestic-state.ts').AnimalCareTask;
+  animalCare?:import('./domestic-state.ts').ActiveAnimalCareTask;
   animalFeed?:import('./animal-feeding-rules.ts').AnimalFeedTask;
   roomMemories?:import('./room-experience.ts').RoomMemory[];
   /** Schema 345: Core Need_RoomSize of a colonist or prisoner; absent is the initial level 0.5. */

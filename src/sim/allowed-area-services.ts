@@ -63,6 +63,8 @@ export function allowedAreaServicesAllowed(world:World,pawn:Pawn):boolean {
   if(feed&&(!patient(feed.patientId)||feed.phase==='pickup'&&(!source(feed.sourcePileId)||!paste(feed.paste))))return false;
   if(pawn.animalCare?.ingredients?.some(i=>!cell(i.cell)||i.stage==='source'&&!source(i.pileId)))return false;
   const surgery=pawn.surgery;
+  const collection=surgery?.collection488??pawn.animalCare?.collection488;
+  if(collection&&(collection.toil===4&&!source(collection.targetPileId)||collection.queue.some(row=>!source(row.pileId))))return false;
   if(surgery){
     if(!patient(surgery.patientId))return false;
     if(surgery.phase==='pickup'&&!source(surgery.medicine?.sourcePileId))return false;

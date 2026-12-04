@@ -1,3 +1,9 @@
+import {drawAssistGearState490} from './assist-gear-490.ts';
+import {makeAssistRation490} from './assist-rations-490.ts';
+import {openPreparedAssist490} from './assist-prepared-490.ts';
+import {raidRandom} from './raid-state.ts';
+import {isRaidKind331} from './raid-factions-331.ts';
+import {advanceAssistPanic489,processAssistPanic489} from './assist-panic-489.ts';
 import {activeThreat,distanceSquared,isColonist} from './affiliation.ts';
 import {markActorRecordSource297} from './actor-record-source-297.ts';
 import {assistPursuitTarget482,processAssistCombat482} from './assist-combat-482.ts';
@@ -33,7 +39,7 @@ function assistMessage(w:World,message:string):void {
   if(w.events.length>80)w.events.shift();
 }
 
-function body(w:World,g:AssistColonyGroup482,cell:Cell,index:number,id:number,nextId:number){
+function body(w:World,g:AssistColonyGroup482,cell:Cell,index:number,id:number,nextId:number,rationDraw?:()=>number){
   const kind=g.roster!.roster[index]!,tribe=raidFamilyOfFaction331(w,g.factionId)==='tribe';
   const made=makeRaider(w,{groupId:g.id,index,pawnId:id,nextId,cell,factionId:g.factionId,tribe,kind,
     weapon:raidRoleWeapon(kind,{world:w,pawnId:id}),exiting:false});
@@ -42,6 +48,22 @@ function body(w:World,g:AssistColonyGroup482,cell:Cell,index:number,id:number,ne
   made.pawn.faction='outlanders';
   made.pawn.assist482=g.id;
   made.pawn.name=`Renfort ${g.id}.${index+1}`;
+  if(w.schemaVersion>=490&&rationDraw&&isRaidKind331(kind)){
+    // GenerateGearFor gives/postprocesses apparel, then inventory, then weapon.
+    // All items selected by this adapted body have CompQuality/useHitPoints.
+    for(const item of made.piles)if(item.apparel)Object.assign(item.apparel,drawAssistGearState490(kind,item.apparel.hitPoints,rationDraw));
+    const weaponIndex=made.piles.findIndex(item=>item.owner.type==='equipment');
+    const rationId=weaponIndex<0?made.nextId:made.piles[weaponIndex]!.id;
+    const ration=makeAssistRation490(kind,id,rationId,w.tick,rationDraw);
+    if(ration){
+      // The local gear constructor has no weapon-stream draw; reserve the
+      // real food Thing before its weapon, matching GenerateGearFor order.
+      if(weaponIndex<0)made.piles.push(ration);
+      else {for(let i=weaponIndex;i<made.piles.length;i++)made.piles[i]!.id++;made.piles.splice(weaponIndex,0,ration);}
+      made.nextId++;
+    }
+    for(const item of made.piles)if(item.weapon)Object.assign(item.weapon,drawAssistGearState490(kind,item.weapon.hitPoints,rationDraw));
+  }
   return made;
 }
 
@@ -63,24 +85,37 @@ export function createAssistGroup482(w:World,factionId:number,points:number,draw
   if(!count||!civilianAdmissionFits(w,count,count*3)||!Number.isSafeInteger(w.nextId+count*4+1))return false;
   const walkSites=resolved.mode==='edge-walk-in'?raidEntries(w,random.rng,count):[];
   if(!walkSites)return false;
-  const core=effectiveCore297(w),layout=layoutRaidArrival333(space,resolved,count,core,random,walkSites);
-  if(!layout)return false;
+  const core=effectiveCore297(w);
   // The local pathing anchor is a real reachable colonist. Core's exterior
   // colony-region sampler is not part of the Elsewhere arrival planner.
   const group:AssistColonyGroup482={id:w.nextId,factionId,members:[],origin:kind,startedAtCore:core,
-    phase:'hunt',phaseAtCore:core,fallback:{x:anchor.x,z:anchor.z},roster};
+    phase:'hunt',phaseAtCore:core,fallback:{x:anchor.x,z:anchor.z},roster,
+    ...w.schemaVersion>=489?{panic489:{lordId:w.nextId,everGained:count,violentLosses:0,enabled:true,mental:[]}}:{}};
   let next=w.nextId+1;
   const people:Pawn[]=[],goods:World['piles']=[];
+  // Prospective generation precedes arrival layout/departure. PawnKind gear
+  // itself is still the declared local makeRaider adaptation.
+  const prepared=w.schemaVersion>=490?[] as NonNullable<AssistColonyGroup482['prepared490']>:undefined;
+  if(prepared)for(let i=0;i<count;i++){
+    const made=body(w,group,anchor,i,next,next+1,()=>raidRandom(random));if(!made)return false;
+    delete made.pawn.assist482;prepared.push({heldAtCore:core,pawn:made.pawn,items:made.piles});next=made.nextId;
+  }
+  const layout=layoutRaidArrival333(space,resolved,count,core,random,walkSites);if(!layout)return false;
   if(layout.sites){
     for(let i=0;i<layout.sites.length;i++){
-      const made=body(w,group,layout.sites[i]!,i,next,next+1);
-      if(!made)return false;
-      people.push(made.pawn);goods.push(...made.piles);next=made.nextId;
+      if(prepared){
+        const row=prepared[i]!;row.pawn.x=layout.sites[i]!.x;row.pawn.z=layout.sites[i]!.z;row.pawn.assist482=group.id;
+        people.push(row.pawn);goods.push(...row.items);
+      }else{
+        const made=body(w,group,layout.sites[i]!,i,next,next+1);if(!made)return false;
+        people.push(made.pawn);goods.push(...made.piles);next=made.nextId;
+      }
     }
     group.members=people.map(p=>p.id);
     delete group.roster;
   }else if(layout.pods){
-    group.members=layout.pods.map(()=>next++);
+    group.members=prepared?prepared.map(row=>row.pawn.id):layout.pods.map(()=>next++);
+    if(prepared){group.prepared490=prepared;for(const [i,row] of prepared.entries())Object.assign(row.pawn,layout.pods[i]!.cell);}
     group.arrival={mode:resolved.mode,atCore:core,factionId,centers:layout.centers,
       ...(layout.memberGroups?{memberGroups:layout.memberGroups}:{}),...(resolved.fallbackFrom?{fallbackFrom:resolved.fallbackFrom}:{}),
       pods:layout.pods.map((pod,i)=>({...pod,pawnId:group.members[i]!}))};
@@ -126,7 +161,7 @@ export function advanceAssistColony482(w:World):void {
   const core=effectiveCore297(w);
   for(const g of state.groups){
     if(g.arrival){
-      advancePersonDropPods333(w,g.arrival,(pod,i,cell)=>body(w,g,cell,i,pod.pawnId,w.nextId));
+      advancePersonDropPods333(w,g.arrival,(pod,i,cell)=>g.prepared490?openPreparedAssist490(w,g,pod,cell):body(w,g,cell,i,pod.pawnId,w.nextId));
       if(g.arrival.pods!.every(pod=>pod.openedAtCore!==undefined&&core>=pod.openedAtCore+30)){delete g.arrival;delete g.roster;}
     }
     const people:Pawn[]=[],pending=g.arrival&&new Set(g.arrival.pods!.filter(pod=>pod.openedAtCore===undefined).map(pod=>pod.pawnId));
@@ -137,7 +172,8 @@ export function advanceAssistColony482(w:World):void {
       else {delete p.assist482;resetOrder(p);}
     }
     if(people.length+(pending?.size??0)!==g.members.length)g.members=g.members.filter(id=>pending?.has(id)||people.some(p=>p.id===id));
-    if(!people.length)continue;
+    advanceAssistPanic489(w,g);
+    if(!people.length||g.phase==='panic')continue;
     if(g.breaches?.some(row=>!g.members.includes(row.pawnId)))g.breaches=g.breaches.filter(row=>g.members.includes(row.pawnId));
     const thermal=g.phase==='hunt'&&crossed(core,197)&&people.some(p=>(p.health?.heatstroke??0)>HEAT_UNIT*.15||(p.health?.hypothermia??0)>HEAT_UNIT*.15);
     const timeout=g.phase==='hunt'&&core>g.phaseAtCore+25000;
@@ -167,6 +203,7 @@ export function advanceAssistColony482(w:World):void {
 export function processAssistActor482(w:World,p:Pawn,ctx:NeedContext,getBlocked:NavigationGrid,budget:SearchBudget,getLight:LightReader):void {
   const g=assistGroupOf482(w,p);
   if(!g)return;
+  if(g.phase==='panic'){processAssistPanic489(w,p,ctx,budget);return;}
   if(p.melee?.strike||p.shooting?.stance?.phase==='cooldown'){p.state='idle';return;}
   if((g.phase==='hunt'||g.phase==='defend')&&processAssistCombat482(w,p,getBlocked,budget,getLight))return;
   if(g.phase==='dig'){

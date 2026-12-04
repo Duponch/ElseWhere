@@ -3,7 +3,10 @@ import {orderedTargetClaimed378} from './order-types.ts';
 import { canStandAt } from './furniture-travel.ts';
 import { routeToCell,routeCost,workNeighbours,type Reachability } from './pathfinding.ts';
 import { reservedServiceCells } from './service-reservations.ts';
-import type { Cell,Pawn,World } from './types.ts';
+import type { Cell,Pawn,Structure,World } from './types.ts';
+import type {WildAnimal} from './wildlife-state.ts';
+import {animalRestingSpot} from './animal-rest.ts';
+import {isAnimalFurnitureKind440} from './animal-bed-kinds-440.ts';
 import { footprintCells } from './definitions.ts';
 import { isRoomDoor } from './door-rules.ts';
 import { structureById } from './structure-navigation.ts';
@@ -25,8 +28,15 @@ const BED_KINDS=new Set(['sleeping-spot','bedroll','bed','hospital-bed','double-
 export function bedInteractionCells336(world:World,patient:Pawn):Cell[]|undefined {
   const need=patient.need?.kind==='sleep'?patient.need:world.schemaVersion>=446?televisionBedRest446(patient):undefined;if(!need||need.bedId===null)return;
   const bed=structureById(world,need.bedId);if(!bed||!BED_KINDS.has(bed.kind))return;
+  return interactionCellsForBed(world,bed,need.target);
+}
+export function veterinaryInteractionCells488(world:World,patient:WildAnimal):Cell[]|undefined {
+  const bed=animalRestingSpot(world,patient);
+  return bed?interactionCellsForBed(world,bed,patient,true):undefined;
+}
+function interactionCellsForBed(world:World,bed:Structure,head:Cell,animal=false):Cell[]|undefined {
   const footprint=footprintCells(bed),inBed=(c:Cell)=>footprint.some(f=>f.x===c.x&&f.z===c.z);
-  const head=need.target;if(!inBed(head))return;
+  if(!inBed(head))return;
   const o=((bed.orientation??0)%4+4)%4,south=SIDE[o]!,east=SIDE[(o+1)%4]!,west={x:-east.x,z:-east.z},north={x:-south.x,z:-south.z};
   const at=(...v:Cell[])=>({x:head.x+v.reduce((n,d)=>n+d.x,0),z:head.z+v.reduce((n,d)=>n+d.z,0)});
   let candidates:Cell[];
@@ -39,7 +49,7 @@ export function bedInteractionCells336(world:World,patient:Pawn):Cell[]|undefine
   }
   const inside=(c:Cell)=>c.x>=0&&c.z>=0&&c.x<world.width&&c.z<world.height;
   const door=(c:Cell)=>world.structures.some(s=>isRoomDoor(s.kind)&&s.x===c.x&&s.z===c.z);
-  const bedCell=(c:Cell)=>world.structures.some(s=>BED_KINDS.has(s.kind)&&footprintCells(s).some(f=>f.x===c.x&&f.z===c.z));
+  const bedCell=(c:Cell)=>world.structures.some(s=>(BED_KINDS.has(s.kind)||animal&&(s.kind==='animal-sleeping-spot'||isAnimalFurnitureKind440(s.kind)))&&footprintCells(s).some(f=>f.x===c.x&&f.z===c.z));
   const walkable=(c:Cell)=>inside(c)&&(canStandAt(world,c)||bedCell(c))&&!door(c);
   const touches=(c:Cell)=>{
     if(inBed(c))return true;
@@ -52,6 +62,10 @@ export function bedInteractionCells336(world:World,patient:Pawn):Cell[]|undefine
   if(cells.some(c=>!bedCell(c)))cells=cells.filter(c=>!bedCell(c));
   if(cells.some(c=>!door(c)))cells=cells.filter(c=>!door(c));
   return cells;
+}
+
+export function veterinaryServiceContact488(world:World,patient:WildAnimal,spot:Cell):boolean {
+  return world.schemaVersion>=488&&!!veterinaryInteractionCells488(world,patient)?.some(cell=>cell.x===spot.x&&cell.z===spot.z);
 }
 
 export const lyingPatient=(p:Pawn):boolean=>p.state!=='dead'&&p.moveCooldown===0&&(p.need?.kind==='sleep'&&p.need.phase==='sleep'&&p.need.bedId!==null||!!televisionBedRest446(p));

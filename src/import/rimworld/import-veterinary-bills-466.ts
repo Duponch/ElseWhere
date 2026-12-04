@@ -13,6 +13,8 @@ import {MEDICINES,type MedicineItem} from '../../sim/medicine-rules.ts';
 import {animalCarcinomas466,animalSurgeryRequestReason466,animalSurgeryWork466,type AnimalSurgeryOperation466} from '../../sim/animal-surgery-466.ts';
 import {validVeterinaryCareTransport} from '../../sim/domestic-save.ts';
 import {readPlacedMedicalApproach482} from './import-medical-placed-482.ts';
+import {readMedicalCollection488} from './import-medical-collection-488.ts';
+import {veterinaryServiceContact488} from '../../sim/care-access.ts';
 import {applyImportedMovement} from './import-movement.ts';
 import {animalSurgeryDoses466,animalSurgeryPatientReady466} from '../../sim/animal-surgery-466.ts';
 import type {WildAnimal} from '../../sim/wildlife-state.ts';
@@ -120,7 +122,29 @@ export function importVeterinaryBills466(ctx:ImportContext):void {
    report(true,'Recette et partie anatomique conservées. La date de demande originale est omise par Core.');continue;
   }
   if(text(worker.job,'bill')!==facts.id){report(false,'La facture vétérinaire du pilote diffère de la prescription.');continue;}
-  if(num(worker.source.node,'jobs/curDriver/curToilIndex')===12){
+  const toil=num(worker.source.node,'jobs/curDriver/curToilIndex');
+  if(toil===4||toil===7){
+   const doctor=w.pawns.find(p=>p.id===ctx.thingIds.get(worker.source.id));
+   if(!doctor||doctor.animalCare||facts.consumedMedicine.length||patient.health?.anesthetic||!animalRestingSpot(w,patient)){
+    report(false,'Collecte vétérinaire dépourvue du médecin libre, du couchage d’origine ou de la prescription avant administration.');continue;
+   }
+   const prepared=readMedicalCollection488(ctx,doctor,worker.source.node,worker.job,patient.id,animalSurgeryDoses466(operation),
+    item=>!!facts.allowedMedicine?.includes(item)&&(patient.domestic?.care==='best'||patient.domestic?.care==='industrial'&&MEDICINES[item].potency<=1||patient.domestic?.care==='herbal'&&item==='herbal-medicine'),
+    spot=>veterinaryServiceContact488(w,patient,spot),operation.common458==='anesthetize');
+   if(!prepared.ok){report(false,prepared.reason);continue;}
+   const prior={...doctor},oldHealth=patient.health;
+   patient.health??=record;patient.surgery466={...operation,requestedAt:w.tick};
+   const common={animalId:patient.id,progress:0,workCore425:0,operation466:operation,collection488:prepared.collection,ingredients:prepared.ingredients};
+   doctor.animalCare=prepared.spot?{...common,phase:'approach',spot:prepared.spot}:{...common,phase:'pickup'};
+   delete doctor.interruptedCargo;doctor.planCooldown=0;applyImportedMovement(doctor,prepared.movement);
+   if(!animalSurgeryPatientReady466(w,patient,doctor)||!validVeterinaryCareTransport(w,w.schemaVersion)){
+    delete patient.surgery466;if(oldHealth===undefined)delete patient.health;else patient.health=oldHealth;
+    for(const key of Object.keys(doctor))if(!Object.hasOwn(prior,key))delete (doctor as unknown as Record<string,unknown>)[key];Object.assign(doctor,prior);
+    report(false,'La collecte vétérinaire ne possède pas ses propriétaires, ses doses et son contact local.');continue;
+   }
+   report(true,'Collecte vétérinaire reprise avec file, quantités et cargaison réelles, avant le choix des dépôts. '+prepared.movement.detail);continue;
+  }
+  if(toil===12){
    const doctor=w.pawns.find(p=>p.id===ctx.thingIds.get(worker.source.id)),bed=animalRestingSpot(w,patient);
    if(!doctor||doctor.animalCare||facts.consumedMedicine.length||patient.health?.anesthetic||!bed){report(false,'Retour vétérinaire sans médecin libre, couchage réel ou prescription encore non administrée.');continue;}
    const prepared=readPlacedMedicalApproach482(ctx,doctor,worker.source.node,worker.job,patient.id,animalSurgeryDoses466(operation),item=>!!facts.allowedMedicine?.includes(item)&&(patient.domestic?.care==='best'||patient.domestic?.care==='industrial'&&MEDICINES[item].potency<=1||patient.domestic?.care==='herbal'&&item==='herbal-medicine'),spot=>Math.abs(spot.x-patient.x)+Math.abs(spot.z-patient.z)===1,operation.common458==='anesthetize');

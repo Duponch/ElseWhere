@@ -1,3 +1,4 @@
+import {noteAssistLoss489} from './assist-panic-489.ts';
 import {filterPileEntries} from './pile-identity-directory.ts';
 import {notifyColonistKidnapped336} from './colony-economy.ts';
 import {preparePartyRelease292} from './party-release-292.ts';
@@ -50,7 +51,7 @@ function prepareMapHumanWorldExit261(w:World,carrier:Pawn,patient:Pawn|undefined
  const calendar=w.raids,group=carrier.raid?.group,active=raidGroup261(w,group);
  const source=raidSource261(w,group),assist=assistExit?assistGroupOf482(w,carrier):undefined;
  const captor=assist?{factionId:assist.factionId}:source?.caravan261??source?.tempIncident261??source?.rwsAssault480;
- if((Number(w.schemaVersion)!==261&&(Number(w.schemaVersion)!==262&&!isSchema263OrLater(Number(w.schemaVersion))))||(Number(root.schemaVersion)!==261&&(Number(root.schemaVersion)!==262&&!isSchema263OrLater(Number(root.schemaVersion))))||!w.pawns.includes(carrier)||mapId===undefined||registeredMap(root,mapId)!==w||w.tick!==root.tick||!root.worldMaps?.sites.some(s=>s.id===mapId)||!state||!factions||!captor||(assistExit?assist?.phase!=='exit'||carrier.prisoner:group===undefined||active?.id===group&&!active.members?.includes(carrier.id)))return no('La sortie ne possède pas ses vrais propriétaires de carte, de faction et de groupe.');
+ if((Number(w.schemaVersion)!==261&&(Number(w.schemaVersion)!==262&&!isSchema263OrLater(Number(w.schemaVersion))))||(Number(root.schemaVersion)!==261&&(Number(root.schemaVersion)!==262&&!isSchema263OrLater(Number(root.schemaVersion))))||!w.pawns.includes(carrier)||mapId===undefined||registeredMap(root,mapId)!==w||w.tick!==root.tick||!root.worldMaps?.sites.some(s=>s.id===mapId)||!state||!factions||!captor||(assistExit?assist?.phase!=='exit'&&assist?.phase!=='panic'||carrier.prisoner:group===undefined||active?.id===group&&!active.members?.includes(carrier.id)))return no('La sortie ne possède pas ses vrais propriétaires de carte, de faction et de groupe.');
  if('kind'in captor&&captor.kind==='pressure'&&captor.sourceMapId!==mapId)return no('La pression ne provient pas de cette vraie carte Battlefield.');
  const released=!!carrier.prisoner&&carrier.prisoner.mode==='release'&&carrier.prisoner.releasedAt!==undefined&&carrier.prisoner.releasedAt<=root.tick&&!!carrier.prisoner.escape;
  const now=root.tick*10;
@@ -90,6 +91,7 @@ function prepareMapHumanWorldExit261(w:World,carrier:Pawn,patient:Pawn|undefined
  const current=()=>!used&&couple.current()&&root.tick===tick&&w.tick===tick&&root.rng===rng&&root.nextId===nextId&&root.worldPawns===state&&root.worldFactions===factions&&state.atCore===now&&registeredMap(root,mapId)===w&&sameSource()&&state.owners.length===membership.length&&state.owners.every((r,i)=>r===membership[i])&&nativeWorldPawnOrderCurrent256(state,nativeBefore)&&w.pawns.length===people.length&&w.pawns.every((p,i)=>p===people[i])&&w.piles.length===piles.length&&w.piles.every((p,i)=>p===piles[i])&&w.packed.length===packs.length&&w.packed.every((p,i)=>p===packs[i])&&originals.every((p,i)=>JSON.stringify(p)===snapshots[i])&&prepared.every((p,i)=>JSON.stringify([p.items,p.packed])===goods[i])&&prepared.every(p=>mutableHistory261(p.history))&&targeters.every((p,i)=>JSON.stringify(p)===targeterSnapshots[i]);
  return {ok:true,departingIds:originals.map(p=>p.id),rows:prepared.map(p=>p.row),current,commit(){
   if(!current())throw Error('Stale actual map raider/kidnap WorldPawn transfer');couple.commit();used=true;cancelWorldPawnGC256(state);
+  if(assist)noteAssistLoss489(w,carrier,'exited',now);
   for(const {original,row,items,packed,history} of prepared){
    const draft=row.actor as unknown as Record<string,unknown>,target=original as unknown as Record<string,unknown>;
    for(const key of Object.keys(target))if(!Object.hasOwn(draft,key))delete target[key];
@@ -102,9 +104,11 @@ function prepareMapHumanWorldExit261(w:World,carrier:Pawn,patient:Pawn|undefined
   if(active?.tempIncident261)for(const id of removedIds)if(active.members.includes(id)&&!active.lost.includes(id))active.lost.push(id);if(active?.tempIncident261)active.lost.sort((a,b)=>a-b);
   if(assist){
    assist.members=assist.members.filter(id=>!removedIds.has(id));
-   const owner=w.assistColony482!;
-   if(!assist.members.length&&!assist.arrival)owner.groups=owner.groups.filter(g=>g!==assist);
-   if(!owner.groups.length)delete w.assistColony482;
+   const owner=w.assistColony482;
+   if(owner){
+    if(!assist.members.length&&!assist.arrival)owner.groups=owner.groups.filter(g=>g!==assist);
+    if(!owner.groups.length)delete w.assistColony482;
+   }
   }
   commitNativeWorldPawnOrder256(state,nativeBefore,staged.nativeOrder);root.rng=random.rng;
   const ids=new Set(originals.map(p=>p.id)),movedItems=new Set(prepared.flatMap(p=>p.items)),movedPacks=new Set(prepared.flatMap(p=>p.packed));

@@ -64,7 +64,7 @@ export function serviceCell(pawn: Pawn,world?:Pick<World,'structures'>): Cell | 
   if(pawn.brewing)return pawn.brewing.spot;
   if(pawn.deepWork)return pawn.deepWork.spot;
   if(pawn.surgery)return pawn.surgery.spot??null;
-  if(pawn.animalCare)return pawn.animalCare.spot;
+  if(pawn.animalCare)return pawn.animalCare.spot??null;
   if(pawn.animalFeed)return pawn.animalFeed.spot;
   if(pawn.ward)return pawn.ward.spot;
   if(pawn.research)return pawn.research.spot;

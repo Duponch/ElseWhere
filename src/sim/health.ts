@@ -1,3 +1,4 @@
+import {noteAssistLoss489} from './assist-panic-489.ts';
 import {isDoubleBedKind} from './bed-kinds.ts';
 import {activatesDeathAcidifier418,burnAcidifierBody418,dissolveDeathAcidifierGear418} from './death-acidifier-418.ts';
 import {superImmune361} from './traits.ts';
@@ -83,6 +84,7 @@ export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),ex
       if(status==='downed'&&bed)pawn.need=bed;
       if(status==='downed'&&wasSleeping)pawn.medicalSleep=true;else delete pawn.medicalSleep;
       pawn.collapsePending=false;pawn.restZeroTicks=0;pawn.state=status;
+        if(pawn.assist482!==undefined)noteAssistLoss489(world,pawn,status==='dead'?'killed':'incapped');
         if(status==='dead'){
           if(world.schemaVersion>=256){delete pawn.mapBed;pawn.bedId=null;delete pawn.bedSlot;}
         if(world.structures.some(b=>b.id===pawn.bedId&&(isDoubleBedKind(b.kind)||b.kind==='sleeping-spot'))||(world.packed??[]).some(pack=>pack.building.id===pawn.bedId&&isDoubleBedKind(pack.building.kind))){pawn.bedId=null;delete pawn.bedSlot;}

@@ -18,6 +18,7 @@ import {combineWorldSeed,type WorldGenerationRandom} from './world-generation-ra
 import type {ClassicScenarioSelection436} from './classic-start-436.ts';
 import {drawStartingShuffledName,startingNameLabel,type StartingNameContext,type StartingNameTriple} from './starting-name-bank.ts';
 import {SCHEMA_VERSION,type Pawn} from './types.ts';
+import {drawStartingHumanName490,STARTING_SOLID_NAMES_VERSION,type StartingNameState490} from './starting-solid-name-490.ts';
 import {drawStartingSolidBio487} from './starting-solid-bio-487.ts';
 import {BACKGROUND_ADULT_MIN_TICKS} from './colonist-backgrounds.ts';
 
@@ -29,9 +30,10 @@ import {BACKGROUND_ADULT_MIN_TICKS} from './colonist-backgrounds.ts';
  * private identity-seeded head, shuffled childhood/adulthood, name, traits,
  * body, melanin/hair colours, skills, initial addictions, scenario modifiers. The head's nested stream does not advance
  * this birth stream. An installed catalogue enables the solid biography draw
- * before the shuffled branch. The name-only solid pool, world-wide used names,
+ * before the shuffled branch. From 490 an installed name-only pool and explicit
+ * preference input own immutable permutation snapshots. World-wide used names,
  * other portrait fields, age ailments, relations, complete initial health and Core gear remain adapted. In particular these omissions preclude a global Core RNG parity. */
-export function drawStartingCandidate447(random:WorldGenerationRandom,identity:number,scenario:ClassicScenarioSelection436,names:readonly string[],version:number=SCHEMA_VERSION,nameContext?:StartingNameContext,onName?:(name:StartingNameTriple)=>void):Pawn {
+export function drawStartingCandidate447(random:WorldGenerationRandom,identity:number,scenario:ClassicScenarioSelection436,names:readonly string[],version:number=SCHEMA_VERSION,nameContext?:StartingNameContext,onName?:(name:StartingNameTriple)=>void,onNameState490?:(state:StartingNameState490)=>void):Pawn {
  const boundary=random.state;
  // The Need constructor and AddNeed each initialize the same need before
  // moving to the next definition. Player starters have both Rest and Joy.
@@ -44,11 +46,16 @@ export function drawStartingCandidate447(random:WorldGenerationRandom,identity:n
  // Core chooses the head here, before biography and name. Its seeded nested
  // state is independent of every draw before or after this exact call site.
  const headType=selectStartingHead447(identity,birth.sex);
- const solid=version>=487&&nameContext?drawStartingSolidBio487(random,scenario,birth.sex,nameContext):undefined;
+ // Before 490, extra transient inputs cannot change an older birth's draws.
+ const legacyNameContext=version<STARTING_SOLID_NAMES_VERSION&&nameContext?.nameState490?{...nameContext,nameState490:undefined,usedSingleNames490:undefined}:nameContext;
+ const solid=version>=487&&legacyNameContext?drawStartingSolidBio487(random,scenario,birth.sex,legacyNameContext):undefined;
  const background=solid?{childhood:solid.childhood,...birth.age.biologicalTicks>=BACKGROUND_ADULT_MIN_TICKS?{adulthood:solid.adulthood}:{}}:
   drawStartingShuffledBackground447(random,birth.age.biologicalTicks,FACTION_BACKSTORY_FILTERS_370[scenario==='lost-tribe'?'PlayerTribe':'PlayerColony']!);
- const triple=solid?.name??(nameContext?drawStartingShuffledName(random,birth.sex,nameContext):undefined);
+ const nameDraw=!solid&&version>=STARTING_SOLID_NAMES_VERSION&&nameContext?.bank.solidNames490&&nameContext.nameState490?drawStartingHumanName490(random,birth.sex,nameContext):undefined;
+ const triple=solid?.name??nameDraw?.name??(nameContext?drawStartingShuffledName(random,birth.sex,nameContext):undefined);
  if(triple)onName?.(triple);
+ const nameState=nameDraw?.state??nameContext?.nameState490;
+ if(version>=STARTING_SOLID_NAMES_VERSION&&nameState)onNameState490?.(nameState);
  const name=triple?startingNameLabel(triple):names[random.integer(0,names.length)]!;
  const birthSeed=combineWorldSeed(boundary.seed,boundary.counter)>>>0;
  const pawn=startingPawn(identity,name,0,0,0,joy,birthSeed);

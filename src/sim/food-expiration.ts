@@ -61,6 +61,14 @@ function retireFood(world:World,piles:Iterable<MaterialPile>):FoodRetirement469|
     }
     // A retained payload still ages normally; its loss does not cancel sleep.
     if(pawn.interruptedCargo&&expiredCarriers?.has(pawn.id)){delete pawn.interruptedCargo;pawn.planCooldown=0;}
+    const collection=pawn.animalCare?.collection488??pawn.surgery?.collection488;
+    if(collection&&(expired.has(collection.targetPileId)||collection.heldPileId!==null&&expired.has(collection.heldPileId)||collection.queue.some(row=>expired.has(row.pileId)))
+      ||pawn.animalCare?.ingredients?.some(row=>row.corePlaced488&&expired.has(row.pileId))
+      ||pawn.surgery?.ingredients?.some(row=>row.corePlaced488&&expired.has(row.pileId))){
+      requiresHardProjection=true;
+      interruptWork(world,pawn,true);
+      continue;
+    }
     const c = pawn.cooking, h = pawn.haul, n = pawn.need;
     const affected = c && (c.ingredients.some(i => expired.has(i.pileId)) || c.productId !== null && expired.has(c.productId))
       || h && expired.has(h.phase === 'pickup' ? h.sourcePileId : h.carryPileId!)

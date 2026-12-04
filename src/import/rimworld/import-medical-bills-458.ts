@@ -4,6 +4,9 @@ import {at,items,num,text,type XmlNode} from './xml.ts';
 import {referencedThingId,type RwsThing} from './rws-save.ts';
 import {HUMAN_PART_MAP} from './map-pawns.ts';
 import {isMedicine,medicineAllowed,type MedicineItem} from '../../sim/medicine-rules.ts';
+import {readMedicalCollection488} from './import-medical-collection-488.ts';
+import {applyImportedMovement} from './import-movement.ts';
+import {bedServicePlace339} from '../../sim/care-access.ts';
 import {surgeryRequestReason} from '../../sim/surgery-rules.ts';
 import {validateSurgeries} from '../../sim/surgery-save.ts';
 import {surgeryReason} from '../../sim/surgery.ts';
@@ -130,6 +133,20 @@ export function bindImportedMedicalWork458(j:JobContext):Outcome {
  const deferred=!c.patient.surgeryRequest&&(c.consumedMedicine.length>0||!!c.patient.health?.anesthetic);
  const refuse=(reason:string,origin:GapOrigin='source'):Refusal=>{if(deferred)reportBill(ctx,c,false,reason,origin);return reject(reason,origin);};
  if(text(job,'bill')!==c.id)return refuse('Le pilote ne référence pas l’identité de la facture médicale du patient.');
+ if((toil===4||toil===7)&&front.request.exciseCarcinoma460){
+  const patient=c.patient,need=patient.need,bed=need?.kind==='sleep'?w.structures.find(s=>s.id===need.bedId):undefined;
+  if(j.forced||!bed||!patient.surgeryRequest||patient.health?.anesthetic||c.consumedMedicine.length)
+   return refuse('La collecte manque du patient au lit et de sa prescription encore non administrée.','model');
+  const prepared=readMedicalCollection488(ctx,p,node,job,patient.id,4,item=>front.acceptsMedicine(item)&&medicineAllowed(patient,item),spot=>bedServicePlace339(w,patient,spot));
+  if(!prepared.ok)return refuse(prepared.reason,prepared.origin);
+  const oldDoctor={...p};
+  const task={...front.request,patientId:patient.id,progress:0,workCore:0,collection488:prepared.collection,ingredients:prepared.ingredients};
+  p.surgery=prepared.spot?{...task,phase:'approach',bedId:bed.id,spot:prepared.spot}:{...task,phase:'pickup'};
+  delete p.interruptedCargo;p.planCooldown=0;applyImportedMovement(p,prepared.movement);
+  const reason=surgeryReason(w,p,patient,true),errors=reason?[reason]:validateSurgeries(w,w.schemaVersion);
+  if(errors.length){for(const key of Object.keys(p))if(!Object.hasOwn(oldDoctor,key))delete (p as unknown as Record<string,unknown>)[key];Object.assign(p,oldDoctor);return refuse(errors.join(' '),'model');}
+  return {ok:true,detail:'Collecte des doses reprise avec la file B, ses quantités et la cargaison d’origine. Les prochains dépôts seront choisis au chevet. '+prepared.movement.detail};
+ }
  if(toil===4)return bindImportedMedicalSource475(j,c,front.request);
  if(toil===7)return bindImportedMedicalApproach(j,c,front.request);
  if(toil===12)return bindImportedMedicalPlaced482(j,c,front.request);

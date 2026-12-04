@@ -1,6 +1,8 @@
 import {isAnimalFurnitureKind440} from './animal-bed-kinds-440.ts';
 import {animalRestingSpot} from './animal-rest.ts';
-import {animalSurgeryPatientReady466,animalSurgeryOperation466,processAnimalSurgery466} from './animal-surgery-466.ts';
+import {animalSurgeryDoses466,animalSurgeryPatientReady466,animalSurgeryOperation466,processAnimalSurgery466} from './animal-surgery-466.ts';
+import {veterinaryInteractionCells488,veterinaryServiceContact488} from './care-access.ts';
+import {collectionMedicine488,medicalCollectionReason488,processMedicalCollection488} from './medical-collection-488.ts';
 import {canAdministerAnesthetic,administerAnesthetic} from './anesthetic.ts';
 import {medicalSurgerySpeed,surgerySuccessChance,surgeryBaseXp} from './surgery-rules.ts';
 import {resolveSurgeryOutcome} from './surgery-outcomes.ts';
@@ -46,7 +48,7 @@ import { interruptWork } from './interrupted-cargo.ts';
 import { releaseWork } from './work-release.ts';
 import { advanceAnimalHealth,reconcileAnimalHealth } from './wildlife-health.ts';
 import type { WildAnimal } from './wildlife-state.ts';
-import type { AnimalCareTask } from './domestic-state.ts';
+import type { AnimalCareTask,ActiveAnimalCareTask } from './domestic-state.ts';
 import type { NeedContext } from './needs.ts';
 import type { Cell,CommandResult,Pawn,World } from './types.ts';
 
@@ -135,10 +137,12 @@ export function animalCareInProgress(w:World,a:WildAnimal):boolean {
   if(w.schemaVersion>=212&&(a.strike||a.stun||(a.health?.foodPoisoning?.vomit||a.health?.cryptosleepSickness?.vomit||a.health?.toxicBuildup?.vomit||a.health?.toxicBuildup?.vomitRequestedAt!==undefined)||a.health?.death||a.domestic.care==='none'||a.motion&&a.motion.end>w.tick))return false;
   return w.pawns.some(p=>p.animalCare?.animalId===a.id&&p.animalCare.phase==='treat'&&doctorReady(p)&&
     p.moveCooldown===0&&(!p.motion||p.motion.end<=w.tick)&&!p.path.length&&
-    p.x===p.animalCare.spot.x&&p.z===p.animalCare.spot.z&&adjacent(p,a));
+    p.x===p.animalCare.spot.x&&p.z===p.animalCare.spot.z
+    &&(adjacent(p,a)||!!p.animalCare.operation466&&veterinaryServiceContact488(w,a,p.animalCare.spot)));
 }
 function taskValid(w:World,doctor:Pawn,a:WildAnimal,task:AnimalCareTask):boolean {
-  if(!doctorReady(doctor)||!patientReady(w,a,doctor)||!canStandAt(w,task.spot)||!adjacent(task.spot,a))return false;
+  if(!doctorReady(doctor)||!patientReady(w,a,doctor)||!canStandAt(w,task.spot)
+    ||!adjacent(task.spot,a)&&!(task.operation466&&veterinaryServiceContact488(w,a,task.spot)))return false;
   if(task.operation466)return animalSurgeryPatientReady466(w,a,doctor)&&validImplantTaskRelations(w,doctor,a,task);
   if(task.cureScaria425)return animalScariaCureReady425(w,a,doctor)&&validImplantTaskRelations(w,doctor,a,task);
   const m=task.medicine;if(!m)return task.phase!=='pickup';
@@ -148,6 +152,30 @@ function taskValid(w:World,doctor:Pawn,a:WildAnimal,task:AnimalCareTask):boolean
     pile.owner.type==='pawn'&&pile.owner.pawnId===doctor.id&&pile.quantity===m.quantity);
 }
 function releaseCare(w:World,doctor:Pawn):void {if(!releaseWork(w,doctor))interruptWork(w,doctor);}
+
+function processVeterinaryCollection488(w:World,doctor:Pawn,animal:WildAnimal,task:ActiveAnimalCareTask,context:NeedContext):boolean {
+  const state=task.collection488,placed=task.ingredients,operation=task.operation466;
+  if(!state||!placed||!operation||!doctorReady(doctor)||!patientReady(w,animal,doctor)||!animalSurgeryPatientReady466(w,animal,doctor))return false;
+  const canUse=collectionMedicine488(animal,!!operation.exciseCarcinoma460);
+  if(medicalCollectionReason488(w,doctor,state,placed,animalSurgeryDoses466(operation),canUse,operation.common458==='anesthetize'))return false;
+  const interaction=()=>veterinaryInteractionCells488(w,animal)?.[0];
+  const result=processMedicalCollection488(w,doctor,state,placed,canUse,context,{
+    enterSource:()=>{
+      const {spot:_spot,...unlocated}=doctor.animalCare!;
+      doctor.animalCare={...unlocated,phase:'pickup',collection488:state,ingredients:placed,operation466:operation};
+    },
+    enterPatient:()=>{
+      const spot=interaction();
+      if(!spot||!allowedAreaAllows(w,doctor,spot)||reservedServiceCells(w,doctor.id).has(spot.z*w.width+spot.x))return;
+      doctor.animalCare={...doctor.animalCare!,spot,phase:'approach',collection488:state,ingredients:placed};
+      return spot;
+    },
+    patientSpot:()=>doctor.animalCare?.spot,
+    currentInteractionCell:interaction,
+  });
+  if(result.status==='complete')delete doctor.animalCare!.collection488;
+  return result.status!=='refused';
+}
 function pickup(w:World,doctor:Pawn,task:AnimalCareTask,ctx:NeedContext):void {
   const m=task.medicine!,pile=pileById(w,m.sourcePileId);
   if(!pile||!materialAllowedForPlayer256(pile)||pile.owner.type!=='ground'||reservedSource(w,pile.id)>pile.quantity){interruptWork(w,doctor);return;}
@@ -171,7 +199,11 @@ export function processAnimalCare(w:World,doctor:Pawn,ctx:AnimalCareContext,ligh
   const task=doctor.animalCare;if(!task)return;
   const patient=w.wildlife?.animals.find(a=>a.id===task.animalId);
   if(patient?.health&&patient.health.tick<w.tick&&!patient.health.death)advanceAnimalHealth(w,patient);
-  if(!patient||!taskValid(w,doctor,patient,task)){releaseCare(w,doctor);return;}
+  if(task.collection488){
+    if(!patient||!processVeterinaryCollection488(w,doctor,patient,task,ctx))releaseCare(w,doctor);
+    return;
+  }
+  if(!patient||!task.spot||!taskValid(w,doctor,patient,task)){releaseCare(w,doctor);return;}
   if(task.operation466){processAnimalSurgery466(w,doctor,patient,task,ctx,doctorGlow,patientGlow,()=>releaseCare(w,doctor));return;}
   if(task.cureScaria425){processAnimalScariaCure425(w,doctor,patient,task,ctx,doctorGlow,patientGlow);return;}
   if(task.phase==='pickup'){pickup(w,doctor,task,ctx);return;}

@@ -16,6 +16,8 @@ export function civilianAdmissionFits(w:World,pawns=0,piles=0):boolean {
 export function civilianAwayCounts(w:World):{people:number;piles:number} {
  const legacy=civilianAway(w),group=w.group&&'members' in w.group?w.group:undefined;
  const arrival=w.startingArrival,contained=arrival&&arrival.phase!=='opened'?arrival.pods:[];
- return {people:Number(!!legacy)+(group?.members.length??0)+contained.length,
-   piles:(legacy?.items.length??0)+(group?.items.length??0)+contained.reduce((n,p)=>n+p.items.length,0)};
+ let assistPeople=0,assistPiles=0;
+ if(w.schemaVersion>=490&&w.assistColony482)for(const owner of w.assistColony482.groups)if(owner.prepared490)for(const row of owner.prepared490){assistPeople++;assistPiles+=row.items.length;}
+ return {people:Number(!!legacy)+(group?.members.length??0)+contained.length+assistPeople,
+   piles:(legacy?.items.length??0)+(group?.items.length??0)+contained.reduce((n,p)=>n+p.items.length,0)+assistPiles};
 }

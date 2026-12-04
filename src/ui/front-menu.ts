@@ -957,7 +957,7 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
     worldCreation?.cancel();selectedTile=null;
     try { seed = randomSiteSeed();teamSeed=Number(randomSiteSeed()); } catch {teamSeed=0; /* Manual entry remains available. */ }
     worldParameters={seed,settings:defaultWorldCreationSettings(),size:250,season:'auto'};
-    roster=createStartingCandidateRoster(teamSeed,{startingNames:options.rimWorldTexts?.startingNames?.()});
+    roster=createStartingCandidateRoster(teamSeed,{startingNames:options.rimWorldTexts?.startingNames?.(),preferredNames:options.rimWorldTexts?.preferredStartingNames?.()});
     navigate('scenario');
   }
 

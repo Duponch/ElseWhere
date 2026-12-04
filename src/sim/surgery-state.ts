@@ -4,6 +4,7 @@ import type { SurgicalLimb } from './surgery-anatomy.ts';
 import type { ArtificialPartKind,ArtificialPartSite } from './artificial-parts-types.ts';
 import type { MedicineItem,TendMedicine } from './medicine-rules.ts';
 import type { Cell,Pawn,World } from './types.ts';
+import type {SurgicalCollection488} from './surgical-collection-488.ts';
 
 export const SURGERY_STACK_SOURCE_SCHEMA=478;
 
@@ -13,12 +14,14 @@ export interface SurgicalIngredient {
   stage:'source'|'held'|'placed';cell:Cell;
   /** A merged deposit can have a whole-stack physical claim or no claim on the surviving target. */
   claim485?:'none'|'whole';
+  corePlaced488?:true;
 }
 /** Patient intent survives the ordinary work interruption caused by anesthesia. */
 export interface SurgeryRequest {part:SurgicalPart;requestedAt:number;implant?:ArtificialPartKind;removeArtificial273?:ArtificialPartKind;harvest405?:true;cureScaria425?:true;removePart459?:true;common458?:CommonSurgery458;exciseCarcinoma460?:ExciseCarcinomaChoice460}
 /** One physical medical service. Medicine is owned only before administration. */
 export interface LocatedSurgeryTask {
   touch476?:never;
+  collection488?:SurgicalCollection488;
   patientId:number;part:SurgicalPart;bedId:number;spot:Cell;
   implant?:ArtificialPartKind;removeArtificial273?:ArtificialPartKind;harvest405?:true;cureScaria425?:true;removePart459?:true;common458?:CommonSurgery458;exciseCarcinoma460?:ExciseCarcinomaChoice460;ingredients?:SurgicalIngredient[];
   phase:'pickup'|'approach'|'work';
@@ -33,6 +36,7 @@ export interface LocatedSurgeryTask {
  * never serialize a future bed/spot simply to satisfy the located driver. */
 export interface SurgeryPickup475 {
   patientId:number;part:SurgicalPart;phase:'pickup';medicine:TendMedicine;
+  collection488?:never;
   /** The resolved Core pather mode persists; absence retains 475 OnCell. */
   touch476?:true;
   common458?:CommonSurgery458;removePart459?:true;
@@ -40,7 +44,11 @@ export interface SurgeryPickup475 {
   harvest405?:never;cureScaria425?:never;exciseCarcinoma460?:never;
   ingredients?:never;consumedMedicine?:never;progress:number;workCore:number;
 }
-export type SurgeryTask=LocatedSurgeryTask|SurgeryPickup475;
+export interface UnlocatedSurgicalCollection488 extends Omit<LocatedSurgeryTask,'bedId'|'spot'|'phase'|'ingredients'|'collection488'> {
+  bedId?:never;spot?:never;phase:'pickup';collection488:SurgicalCollection488;
+  ingredients:SurgicalIngredient[];
+}
+export type SurgeryTask=LocatedSurgeryTask|SurgeryPickup475|UnlocatedSurgicalCollection488;
 export const isLocatedSurgery475=(task:SurgeryTask):task is LocatedSurgeryTask=>
   task.bedId!==undefined&&task.spot!==undefined;
 export type SurgeryCommand={type:'surgery-request';pawnId:number;part:SurgicalLimb}|{type:'surgery-cancel';pawnId:number}
