@@ -190,7 +190,8 @@ test('the original prison on an inactive real map is validated before279 migrati
  const raw=JSON.stringify(w);
  const migrated=deserializeWorld(raw);
  expect(registeredMapForValidation(migrated,0)!.pawns.find(p=>p.id===patient.id)?.surgeryRequest).toEqual(patient.surgeryRequest);
- expect(serializeWorld(deserializeWorld(serializeWorld(migrated)))).toBe(serializeWorld(migrated));
+ const checkpoint=serializeWorld(migrated);
+ expect(serializeWorld(deserializeWorld(checkpoint))).toBe(checkpoint);
  const old={...structuredClone(w),schemaVersion:279};
  expect(validPrisonerSurgeryHistoricalTransport280(old,279)).toBe(false);expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/Future captive surgery/);
  delete old.worldMaps!.sites.find(s=>s.id===0)!.map!.pawns.find(p=>p.id===patient.id)!.surgeryRequest;
