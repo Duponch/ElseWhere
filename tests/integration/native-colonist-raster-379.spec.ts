@@ -15,13 +15,14 @@ for(const software of [true,false])test(`native colonist bar retains exact pixel
    export {drawColonistBarState346} from './src/ui3d/native-colonist-bar-346';
    export {paintHandGauge} from './src/ui3d/native-tab-card';
    export {NATIVE_TEXT} from './src/ui3d/native-ui-scale';
+   export {installReadableText} from './src/ui3d/native-readable-text';
    export {colonistBarLayout,BAR_MARGIN_TOP} from './src/ui3d/native-hud-rimworld';`,resolveDir:process.cwd(),loader:'ts'},bundle:true,format:'esm',platform:'browser',target:'es2023',write:false});
   const url='https://native-hud-oracle.invalid';
   await page.route(`${url}/**`,route=>route.fulfill(route.request().url().endsWith('/modules.js')?{contentType:'text/javascript',body:outputFiles[0]!.text}:{contentType:'text/html',body:'<!doctype html><title>Canvas pixel oracle</title>'}));
   await page.goto(url);
   const result=await page.evaluate(async(software)=>{
    const load=(path:string)=>import(/* @vite-ignore */path);
-   const {NativeColonistBarRaster379,seededRandom,drawHandRect,drawHandBlob,PALETTE,drawColonistBarState346,paintHandGauge,NATIVE_TEXT,colonistBarLayout,BAR_MARGIN_TOP}=await load('/modules.js');
+   const {NativeColonistBarRaster379,seededRandom,drawHandRect,drawHandBlob,PALETTE,drawColonistBarState346,paintHandGauge,NATIVE_TEXT,installReadableText,colonistBarLayout,BAR_MARGIN_TOP}=await load('/modules.js');
    const portrait=async(color:string)=>{const image=new Image();image.src='data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="58" height="54" viewBox="0 0 58 54"><rect width="58" height="54" fill="${color}"/><circle cx="16" cy="19" r="15" fill="rgb(220,50,100)" opacity=".35"/></svg>`);await image.decode();return image;};
    const firstImage=await portrait('#bfc'),secondImage=await portrait('#cc7');
    const cards=Array.from({length:80},(_,i)=>({name:`Pawn ${i}`,mood:55+i%22,selected:false,skin:'#f2cfb1',shirt:'#47684b',loaded:true,image:firstImage,bar:{threshold:'none',tint:false,icons:[] as {kind:string;label:string}[]}}));
@@ -72,7 +73,15 @@ for(const software of [true,false])test(`native colonist bar retains exact pixel
     [slots[9],slots[10]]=[slots[10],slots[9]];check(`presentation order ${viewport}`);
    }
    k*=.99;check('scale without new layout key');
-   cache.clear();check('explicit reset');const stats={...cache.stats};cache.dispose();return{checks,stats};
+   cache.clear();check('explicit reset');
+   cards.splice(12);configure(1440);check('twelve cards');
+   cards[3]!.loaded=false;check('long dirty stripe before portrait load');
+   cards[3]!.loaded=true;check('long dirty stripe after portrait load');
+   installReadableText(original);installReadableText(actual);
+   cards[7]!.name='Very long name requiring the original text fitter';
+   cache.clear();configure(1440);check('long name');
+   cards[3]!.loaded=false;check('long dirty stripe with fitted name');
+   const stats={...cache.stats};cache.dispose();return{checks,stats};
   },software);
   console.log('retained paint counts',JSON.stringify(result.checks.filter(row=>row.label.startsWith('single mood')||row.label.startsWith('all moods')).map(({label,painted,bands,portraits,names})=>({label,painted,bands,portraits,names}))));
   expect(result.checks.filter(row=>row.repeat>0)).toEqual([]);
@@ -80,6 +89,10 @@ for(const software of [true,false])test(`native colonist bar retains exact pixel
   for(const row of result.checks.filter(row=>row.label.startsWith('single mood'))){expect(row.full).toBe(0);expect(row.painted).toBeGreaterThan(0);expect(row.painted).toBeLessThan(8);}
   for(const row of result.checks.filter(row=>row.label.startsWith('unchanged')))expect(row.painted).toBe(0);
   for(const row of result.checks.filter(row=>row.label==='all moods 3440'||row.label==='all moods 1440')){expect(row.full).toBe(0);expect(row.bands).toBeLessThan(480);expect(row.portraits).toBeLessThan(80);}
+  for(const row of result.checks.filter(row=>row.label.startsWith('long dirty stripe'))){
+   expect(row.full).toBe(software?0:1);
+   if(software)expect(row.portraits).toBeLessThan(12);
+  }
   expect(result.checks.find(row=>row.label==='scale without new layout key')?.full).toBe(1);
   expect(result.stats.rngFallbacks).toBe(0);
  }finally{await browser.close();}

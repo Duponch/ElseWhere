@@ -11,6 +11,8 @@ const SQUEEZE=.88,SHRINK=.72,SHORT=16,CACHE=768;
 type Fit={kind:'plain'}|{kind:'scale';scale:number}|{kind:'cut';text:string};
 const installed=new WeakSet<CanvasRenderingContext2D>();
 
+export const hasReadableCanvasText=(ctx:CanvasRenderingContext2D)=>installed.has(ctx);
+
 export function fitCanvasText(measure:(text:string)=>number,text:string,maxWidth:number):Fit{
   const width=measure(text);
   if(width<=maxWidth/SQUEEZE)return {kind:'plain'};
