@@ -15,7 +15,7 @@ interface CostPage {readonly values:Float64Array;readonly states:Uint8Array}
 interface CostOperation {readonly factor:number;readonly round:boolean}
 interface CostOwnership {owner:object|undefined}
 const NO_TERRAIN=new Uint8Array(),NO_SPARSE:ReadonlyMap<number,number>=new Map();
-export interface SearchNavigationCostColumns {readonly pages:readonly (CostPage|undefined)[];read(index:number):number|undefined}
+export interface SearchNavigationCostColumns {readonly pages:readonly (CostPage|undefined)[];readonly nonnegative:boolean;read(index:number):number|undefined}
 /** One producer-owned program for terrain/object maxima, then ordered additive
  * layers and normalization. Values remain doubles; no reassociation of sums or
  * multiplication is allowed. Public/unowned reads execute the live program.
@@ -24,7 +24,7 @@ export interface SearchNavigationCostColumns {readonly pages:readonly (CostPage|
 class CapturedNavigationCosts implements NavigationCostLookup {
   readonly pages:(CostPage|undefined)[];
   readonly maximum:number;
-  constructor(readonly terrain:Uint8Array|Uint16Array,readonly sparse:ReadonlyMap<number,number>,readonly additions:readonly ReadonlyMap<number,number>[],readonly operations:readonly CostOperation[],maximum:number,readonly ownership:CostOwnership,readonly includeBase:boolean,readonly size=terrain.length,readonly source?:NavigationCostLookup){
+  constructor(readonly terrain:Uint8Array|Uint16Array,readonly sparse:ReadonlyMap<number,number>,readonly additions:readonly ReadonlyMap<number,number>[],readonly operations:readonly CostOperation[],maximum:number,readonly ownership:CostOwnership,readonly includeBase:boolean,readonly size=terrain.length,readonly source?:NavigationCostLookup,readonly nonnegative=false){
     this.maximum=maximum;this.pages=[];
   }
   private raw(index:number):number|undefined {
@@ -53,7 +53,7 @@ class CapturedNavigationCosts implements NavigationCostLookup {
   }
   transformed(factor:number,round:boolean):CapturedNavigationCosts {
     this.owned();
-    return new CapturedNavigationCosts(this.terrain,this.sparse,this.additions,[...this.operations,{factor,round}],round?Math.round(this.maximum*factor):this.maximum*factor,this.ownership,this.includeBase,this.size,this.source);
+    return new CapturedNavigationCosts(this.terrain,this.sparse,this.additions,[...this.operations,{factor,round}],round?Math.round(this.maximum*factor):this.maximum*factor,this.ownership,this.includeBase,this.size,this.source,this.nonnegative&&factor>=0&&Number.isFinite(factor));
   }
   owned():boolean {
     const owner=this.ownership.owner;if(owner===undefined)return false;
@@ -73,10 +73,10 @@ export function searchNavigationCostColumns(costs:NavigationCostLookup|undefined
  * Give that immutable program the same owned integer-cell pages as the fused
  * terrain program. Unknown public lookups remain live; callers must not use
  * this admission for a source whose get() can change during the decision. */
-export function captureNavigationCostProgram379(source:NavigationCostLookup|undefined,size:number):NavigationCostLookup|undefined {
+export function captureNavigationCostProgram379(source:NavigationCostLookup|undefined,size:number,nonnegative=false):NavigationCostLookup|undefined {
   const owner=terrainJournalReadOwner();if(!source||!owner)return source;
   if(source instanceof CapturedNavigationCosts&&source.size===size&&source.owned())return source;
-  return new CapturedNavigationCosts(NO_TERRAIN,NO_SPARSE,[],[],source.maximum,{owner},false,size,source);
+  return new CapturedNavigationCosts(NO_TERRAIN,NO_SPARSE,[],[],source.maximum,{owner},false,size,source,nonnegative);
 }
 
 /** Same lookup as overlayNavigationCosts followed by addFireNavigationCosts

@@ -54,6 +54,26 @@ test('producer cost programs compile cold cells once and preserve all transforms
  withJournalTerrainReadScope(owner,()=>expect(searchNavigationCostColumns(costs!)).toBeUndefined());
 });
 
+test('owned nonnegative steps omit impossible relaxations and keep exact costs and parents',()=>{
+ const width=21,height=21,size=width*height,grid=new Uint8Array(size);
+ const costs:NavigationCostLookup={maximum:3,get:i=>i%7===0?3:0,has:()=>true};
+ const floor:NavigationCostLookup={maximum:1,get:i=>i%5===0?1:0,has:()=>true};
+ class CountingRepeaters extends Set<number>{
+  reads=0;
+  override has(i:number){this.reads++;return super.has(i);}
+ }
+ const ids=Array.from({length:size},(_,i)=>i),corners=new Set<number>(),steps={cardinal:10,diagonal:14};
+ withJournalTerrainReadScope({},()=>{
+  registerNavigationGrid379(grid,width,height,corners,grid,[]);
+  const slow=new CountingRepeaters(ids),fast=new CountingRepeaters(ids);
+  const expected=new WeightedSearch(width,height,0,grid,costs,slow,floor,corners,undefined,steps).finish();
+  const actual=new WeightedSearch(width,height,0,grid,captureNavigationCostProgram379(costs,size,true),fast,
+   captureNavigationCostProgram379(floor,size,true),corners,undefined,steps).finish();
+  expect(actual).toStrictEqual(expected);
+  expect(fast.reads).toBeLessThan(slow.reads);
+ });
+});
+
 test('compiled topology retains scratch release and original parent fields after other searches',()=>{
  const width=17,height=17,size=width*height,base=new Uint8Array(size),corners=new Set<number>(),scratch=new WeightedSearchScratch(size);
  withJournalTerrainReadScope({},()=>{
