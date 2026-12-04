@@ -57,6 +57,7 @@ test('point queries keep complete rotated and historical footprints, job targets
     const turned=(along:readonly number[],across:readonly number[])=>along.flatMap(a=>across.map(b=>[direction[0]!*a+side[0]!*b,direction[1]!*a+side[1]!*b]));
     const square=squares[kind];
     const offsets=square?rectangle(0,0,square,square)
+      :['defoliator-ship-part','psychic-droner-ship-part'].includes(kind)?rectangle(-2,-1,6,3)
       :['ancient-cryptosleep-casket','cryptosleep-casket','ship-cryptosleep-casket','sarcophagus','pod-launcher'].includes(kind)?pair[orientation]!
       :['ground-scanner','long-range-scanner','stele-grand','table-large'].includes(kind)?rectangle(-1,-1,3,3)
       :kind==='ship-reactor'?rectangle(orientation===0?-2:-3,orientation===3?-2:-3,orientation%2?7:6,orientation%2?6:7)
