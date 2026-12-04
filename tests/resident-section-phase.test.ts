@@ -96,8 +96,11 @@ test('the resident predecessor retains sealed rows and owns only the changed dat
  const values=new ResidentSectionValues();
  const literal={jobs:[{id:2,escrow:{wood:2}},{id:4,escrow:{wood:3}}],flora:{scan:4}};
  const first=values.capture(literal);
+ expect(values.capture({jobs:first.jobs,flora:first.flora},undefined,first).jobs).toBe(first.jobs);
  const row={id:4,escrow:{wood:5}},changes={jobs:{length:2,rows:[[1,row]]},flora:{fields:[]}};
- const packet={jobs:0,flora:0},restored=values.restore(packet,changes,first);
+ const packet={jobs:0,flora:0};
+ const restored=values.restore(packet,changes,first);
+ expect(restored).toBeDefined();
  const second=values.capture(packet,restored);
  literal.jobs[0]!.escrow.wood=9;row.escrow.wood=9;
  const jobs=second.jobs as typeof literal.jobs;
@@ -105,6 +108,8 @@ test('the resident predecessor retains sealed rows and owns only the changed dat
  expect(jobs[0]).toBe((first.jobs as typeof literal.jobs)[0]);
  expect(Object.isFrozen(jobs[1]!.escrow)).toBe(true);
  expect(second.flora).toBe(first.flora);
+ const external=Object.freeze([{id:7,escrow:{wood:1}}]);
+ expect(values.capture({jobs:external}).jobs).not.toBe(external);
  const malformed={jobs:0,flora:0};
  expect(values.restore(malformed,{jobs:changes.jobs,flora:{fields:[['other',1]]}},second)).toBeUndefined();
  expect(malformed).toEqual({jobs:0,flora:0});

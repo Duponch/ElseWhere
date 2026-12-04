@@ -151,11 +151,11 @@ function unchangedTransportPrototypes():boolean {
  }
  return true;
 }
-/** A projection belongs to graphs constructed here, never arbitrary frozen
- * inputs. Its dependencies include the validator's recursive lanes and every
+/** A projection belongs to graphs constructed by resident owners. Its
+ * dependencies include the validator's recursive lanes and every
  * local marker dependency. Numeric actor edits outside those dependencies can
  * retain the exact transport result, without retaining a predecessor World. */
-export function createResidentActorTransportMemoInternal(keys:ReadonlySet<PropertyKey>):{
+export function createResidentActorTransportMemoInternal(keys:ReadonlySet<PropertyKey>,ownsSection?:(value:object)=>boolean):{
  read:(value:object,version:number,role:number)=>number|undefined;
  remember:(value:object,version:number,role:number,features:number)=>void;
  begin:()=>void;end:()=>void;
@@ -166,7 +166,7 @@ export function createResidentActorTransportMemoInternal(keys:ReadonlySet<Proper
  // entries share this prototype check. Both exits clear it after rejection.
  let protectedRoot:object|undefined;
  const entry=(value:object):TransportEntry|undefined=>{
-  if(!facts.get(value)?.owned)return;
+  if(!facts.get(value)?.owned&&!ownsSection?.(value))return;
   let held=projection.entries.get(value);if(!held){held={results:new Map()};projection.entries.set(value,held);}return held;
  };
  return {

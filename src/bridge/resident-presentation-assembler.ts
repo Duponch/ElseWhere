@@ -65,10 +65,11 @@ import {hasOwnedResidentActorShapeInternal,createResidentActorTransportMemoInter
 import {hasOwnedResidentResourceShape379,hasOwnedResidentResourceTransport379,readPreparedResidentResources379} from './resident-resource-section-379';
 import {hasOwnedResidentStructureShape379,createResidentStructureTransport379,readPreparedResidentStructures379} from './resident-structures-section-379';
 import {validGiftHistoricalTransport274} from '../sim/diplomatic-gift-transport-274';
+import {isOwnedResidentSectionTree} from './resident-section-journal';
 
 const own=(value:object,key:PropertyKey):boolean=>Object.hasOwn(value,key);
 function ownerTransportMemo379(dependencies:ReadonlySet<PropertyKey>,negativeKeys:ReadonlySet<PropertyKey>){
- const actors=createResidentActorTransportMemoInternal(dependencies);
+ const actors=createResidentActorTransportMemoInternal(dependencies,isOwnedResidentSectionTree);
  const structures=createResidentStructureTransport379(negativeKeys);
  return {...actors,array:structures.array,read:(value:object,version:number,role:number)=>hasOwnedResidentResourceTransport379(value,negativeKeys)||structures.read(value)?0:actors.read(value,version,role)};
 }
@@ -98,7 +99,11 @@ function identified(value:unknown,nextId:number):value is {id:number}[] {
  if(!rows(value))return false;const ids=new Set<number>();
  for(const row of value){if(!integer(row.id,1,nextId-1)||ids.has(row.id))return false;ids.add(row.id);}return true;
 }
-function slots<T extends {id:number}>(values:T[]):Map<number,number> {return new Map(values.map((value,index)=>[value.id,index]));}
+function slots<T extends {id:number}>(values:T[]):Map<number,number> {
+ const result=new Map<number,number>();
+ for(let index=0;index<values.length;index++)result.set(values[index]!.id,index);
+ return result;
+}
 function projectionReferences(value:unknown,local:boolean):boolean {
  if(!record(value)||!record(value.mapSize)||!integer(value.mapSize.width,1,MAX_EXTENDED_MAP_SIZE)||!integer(value.mapSize.height,1,MAX_EXTENDED_MAP_SIZE)
   ||!integer(value.campaignSeed,0,0xffffffff)||!rows(value.maps)||!rows(value.groups))return false;
