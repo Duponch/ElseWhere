@@ -11,6 +11,7 @@ export interface WorldDraftPreviewMessage256 {
  geography:import('../sim/world-geography-owner-256').GeographyPacket256;
  factions:readonly import('../ui/world-creation-contract').WorldCreationFaction256[];
  settlements:readonly import('../ui/world-creation-contract').WorldCreationSettlement256[];
+ nameOwners491?:readonly import('../sim/starting-world-names-491.ts').StartingWorldName491[];
 }
 export type Request =
   | import('./actual-view-wire-301.ts').ActualViewRequest301

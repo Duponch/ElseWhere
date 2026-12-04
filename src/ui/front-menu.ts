@@ -1,4 +1,5 @@
 import {worldCreationCalendarFacts262} from './world-creation-calendar-262';
+import type {StartingNameBank} from '../sim/starting-name-bank.ts';
 import {startingOriginalRequestFromRoster256} from '../sim/starting-original-request-256';
 import {createWorldCreationFlow256} from './world-creation-flow';
 import {createWorldDraftParameters,defaultWorldCreationSettings,type WorldDraftParameters} from './world-draft-controls';
@@ -234,6 +235,7 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
   let selectedTile:number|null=null;
   let teamSeed=0;
   let roster:StartingCandidateDescriptor[]=[];
+  let startingNames:StartingNameBank|undefined,preferredNames:readonly string[]|undefined;
   let disposePage:(()=>void)|undefined;
   let disposeDialog:(()=>void)|undefined;
   let pawnsPage:StartingPawnsConfiguration|undefined;
@@ -780,8 +782,10 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
       const cancel=action('Annuler la génération',()=>{if(mine!==worldGenerationRun)return;worldGenerationRun++;worldCreation.cancel();setBusy(false);navigate('world');});
       cancel.id='front-cancel-world-generation';footer.append(cancel);cancel.focus();
       const progress=(p:WorldCreationProgress256)=>{if(mine!==worldGenerationRun)return;const phases:Record<string,string>={mesh:'Géométrie de la planète',terrain:'Reliefs et biomes',lakes:'Lacs',rivers:'Rivières','ancient-sites':'Sites anciens','foreign-factions':'Factions et implantations','ancient-roads':'Anciennes routes',roads:'Routes','terrain-modifiers':'Particularités du terrain'};status.textContent=`${phases[p.phase]??'Génération du monde'}${p.total?` · ${p.completed} / ${p.total}`:''}…`;};
-      void worldCreation.generate({seed:input.seed,settings:input.settings,player},progress).then(()=>{
-        if(mine!==worldGenerationRun)return;setBusy(false);navigate('site');
+      void worldCreation.generate({seed:input.seed,settings:input.settings,player},progress).then(preview=>{
+        if(mine!==worldGenerationRun)return;
+        roster=createStartingCandidateRoster(teamSeed,{startingNames,preferredNames,worldNames491:preview.nameOwners491});
+        setBusy(false);navigate('site');
       }).catch(cause=>{if(mine!==worldGenerationRun)return;setBusy(false);showError(cause instanceof Error?cause.message:'Le monde n’a pas pu être généré.');}).finally(()=>cancel.remove());
     });
     if(!worldCreation||typeof options.getWorldCreationPlayer!=='function'){footer.querySelector<HTMLButtonElement>('.front-next')!.disabled=true;showError('La préparation du monde n’est pas disponible. Vous pouvez conserver vos paramètres.');}
@@ -957,7 +961,7 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
     worldCreation?.cancel();selectedTile=null;
     try { seed = randomSiteSeed();teamSeed=Number(randomSiteSeed()); } catch {teamSeed=0; /* Manual entry remains available. */ }
     worldParameters={seed,settings:defaultWorldCreationSettings(),size:250,season:'auto'};
-    roster=createStartingCandidateRoster(teamSeed,{startingNames:options.rimWorldTexts?.startingNames?.(),preferredNames:options.rimWorldTexts?.preferredStartingNames?.()});
+    startingNames=options.rimWorldTexts?.startingNames?.();preferredNames=options.rimWorldTexts?.preferredStartingNames?.();roster=[];
     navigate('scenario');
   }
 

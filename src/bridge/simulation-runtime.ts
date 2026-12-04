@@ -1,4 +1,5 @@
 import {isActualViewRequest301} from './actual-view-wire-301.ts';
+import {captureStartingWorldNames491} from '../sim/starting-world-names-491.ts';
 import {setActualView301} from '../sim/actual-view-301.ts';
 import {isSchema298OrLater} from '../sim/schema-compatibility-257.ts';
 import {isCorePhysicalSchema297} from '../sim/physical-schema-297.ts';
@@ -437,7 +438,7 @@ async function handleWorldDraft256(request:DraftRequest256):Promise<void> {
    if(!d.draft)throw Error('Le générateur n’a pas produit de monde.');
    if(d.draft.key!==d.key)throw Error('La clé du monde préparé a changé.');
    d.owner=captureGeneratedGeography256(d.draft);const geography=snapshots.reserveDraftPreview(d.owner);d.geographyId=geography.id;
-   send({type:'world-draft-preview',id:request.id,generation:d.generation,key:d.key,request:input,geography,factions:d.draft.factions.factions.map(({id,name,def,hidden})=>({id,name,def,hidden})),settlements:d.draft.factions.settlements.map(({id,factionId,tile,name})=>({id,factionId,tile,name}))});
+   send({type:'world-draft-preview',id:request.id,generation:d.generation,key:d.key,request:input,geography,factions:d.draft.factions.factions.map(({id,name,def,hidden})=>({id,name,def,hidden})),settlements:d.draft.factions.settlements.map(({id,factionId,tile,name})=>({id,factionId,tile,name})),nameOwners491:captureStartingWorldNames491(d.draft.factions.leaders.map(owner=>owner.pawn))});
    send({type:'reply',id:request.id,ok:true});return;
   }
   const d=heldWorldDraft;
@@ -449,6 +450,8 @@ async function handleWorldDraft256(request:DraftRequest256):Promise<void> {
    send({type:'reply',id:request.id,ok:true,data:JSON.stringify(d.ticket)});return;
   }
   if(creatingDraftColony||!sameTicket256(d.ticket,request.ticket)||!validStartingOriginalRequest256(request.startingParty)||!validSettlementLimit(request.maxSettlements)||!validThreatPauseMode(request.threatPauseMode))throw Error('Le départ confirmé n’est plus disponible. Générez le monde à nouveau.');
+  const startingNames=request.startingParty.roster[0]?.nameContext;
+  if(startingNames&&!startingNames.worldNames491)throw Error('Le choix des colons requiert les noms du monde confirmé.');
   if(speed!==0&&world)throw Error('Mettez la partie en pause avant de créer une colonie.');
   requireDraftSite256(d,request.ticket.tile);d.ticket=undefined;d.creationId=request.id;creatingDraftColony=d;ownedCreation=d;
   const scenario=isClassicScenario436(d.request.player.scenario)?d.request.player.scenario:'crashlanded';
