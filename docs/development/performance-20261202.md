@@ -1,5 +1,71 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf32` · Application graphique des sections résidentes
+
+Témoin `b1876f115`. Profils CPU du fil principal sur 16 s après échauffement, client normal Chrome WebGPU à ×6, un chargement par fenêtre, sons et musique coupés. Temps instrumentés en ms par application. Les postes inclusifs se recouvrent, notamment les lots de végétation dans les ressources et la préparation dans le contexte de surface.
+
+| Application | Yes, section | Yes, ancrage | Les Forges, section | Les Forges, ancrage |
+| --- | ---: | ---: | ---: | ---: |
+| Nombre | 38 | 20 | 12 | 6 |
+| Total | 36,22 | 32,83 | 41,63 | 34,58 |
+| Ressources végétales | 13,74 | 12,58 | 5,85 | 3,87 |
+| Dont lots de ressources | 12,42 | 10,85 | 4,24 | — |
+| Pions humains | 2,94 | 2,79 | 4,45 | 3,88 |
+| Faune | 3,07 | 3,83 | 2,45 | 1,85 |
+| Piles | 2,34 | 2,29 | 3,95 | 3,55 |
+| Réconciliation statique | 1,88 | 1,56 | 2,97 | 2,38 |
+| Contexte de surface | 0,45 | 0,32 | 2,94 | 2,20 |
+
+Sur Yes, les échantillons des lots de ressources cumulent 192 ms dans le redimensionnement et 182 ms dans la copie des positions de repos des arbres. Dans une seconde fenêtre, les 31 refus observés du redimensionnement ciblé proviennent tous du contrôle global des zones hydroponiques et des structures. Ces refus couvrent 355 écritures candidates réparties dans 90 demandes de lots. Cette autre fenêtre donne 23,26 ms par section et 24,43 ms par ancrage. La hausse de 43 à 67 ms du relevé perf31 varie donc largement selon la fenêtre.
+
+L’adoption moyenne est de 31,23 ms sur Yes et 49,32 ms aux Forges. La reconstruction et les validations du World en représentent 12,55 et 17,54 ms. Les auxiliaires en représentent 9,80 et 25,94 ms, dont la préparation des ressources 3,33 et 12,12 ms. Sur Yes, la capture du prochain prédécesseur prend 6,80 ms par ancrage et 6,14 ms par section. Les profils bruts et la sonde de refus se trouvent sous `tmp/perf-20261202/perf32/`.
+
+Le redimensionnement ciblé vérifie l’ordre et les cellules des zones liées aux bassins, ainsi que l’absence d’édition du bassin dans le journal des structures. Une preuve absente ou une écriture sur un bassin garde le chemin complet. Les arbres redimensionnés gardent un repos par plage et le compilateur de lots ne relit les indices que des sources qui en ont changé. Dans la première paire de mise au point, 0 puis 46 lots de végétation passent directement par leurs plages sur Yes. Les ressources d’une section prennent 4,69 puis 3,10 ms.
+
+Les horloges de pourrissement restent dans le journal complet. Le journal de base des piles transporte leurs changements de géométrie et d’appartenance. Les cadavres sont encore relus pour leur état visuel, et les ressources au sol ne changent de répertoire de support que si elles changent de case. Dans la première paire aux Forges, les piles passent de 3,97 à 2,27 ms par section et de 4,93 à 1,92 ms par ancrage.
+
+Le prochain prédécesseur conserve les copies privées et gelées dont il possède déjà la preuve. Les validateurs de transport réutilisent les résultats d’une section détachée pour la même identité, le même schéma, le même rôle et les mêmes prototypes. Les validations des liens entre sections et les validations de sauvegarde continuent à lire le World courant.
+
+### Qualification dans le client
+
+Même session Chrome WebGPU à 1 440 × 1 000, un seul client ouvert, sauvegarde rechargée avant chaque bras. Les paires suivent l’ordre A/B puis B/A, avec une troisième paire A/B à ×6. Après 5 s d’échauffement, les fenêtres durent 50 s à ×1, 20 s à ×3 et 16 s à ×6. Les comptages d’images utilisent les intervalles RAF. Le débit suit la dernière borne confirmée par la scène. La sonde de mesure compte chaque passage dans la branche d’excès d’historique de `MotionTimeline.adopt`.
+
+| Colonie, vitesse, paire | Adoption par publication (ms) | Application par publication (ms) | RAF > 50 ms | RAF > 100 ms | Macro-tics confirmés/s | Excès d’historique | Fil d’affichage (ms/s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Yes ×1, 1 | 15,05 → 15,46 | 14,56 → 16,40 | 10 → 17 | 1 → 2 | 6,01 → 6,00 | 42 → 44 | 79,95 → 85,38 |
+| Yes ×1, 2 | 18,87 → 17,08 | 16,79 → 18,62 | 16 → 19 | 4 → 6 | 6,00 → 6,00 | 61 → 50 | 84,06 → 92,42 |
+| Yes ×3, 1 | 21,23 → 21,05 | 18,64 → 17,63 | 10 → 15 | 2 → 3 | 17,99 → 17,94 | 26 → 26 | 127,53 → 125,54 |
+| Yes ×3, 2 | 20,78 → 20,99 | 18,50 → 17,77 | 11 → 10 | 2 → 0 | 18,04 → 18,06 | 26 → 28 | 121,83 → 120,03 |
+| Yes ×6, 1 | 33,34 → 33,22 | 23,99 → 21,43 | 58 → 48 | 5 → 2 | 31,61 → 31,54 | 28 → 27 | 200,57 → 188,69 |
+| Yes ×6, 2 | 31,45 → 32,11 | 23,68 → 21,26 | 45 → 49 | 5 → 2 | 32,35 → 32,22 | 30 → 25 | 197,35 → 191,26 |
+| Yes ×6, 3 | 32,33 → 31,72 | 23,58 → 22,02 | 50 → 44 | 4 → 4 | 32,49 → 31,55 | 28 → 28 | 202,21 → 187,99 |
+| Les Forges ×1, 1 | 23,53 → 23,81 | 27,92 → 27,55 | 64 → 54 | 12 → 15 | 6,00 → 6,00 | 57 → 59 | 113,18 → 106,36 |
+| Les Forges ×1, 2 | 23,15 → 23,32 | 27,67 → 27,36 | 58 → 47 | 9 → 11 | 6,00 → 5,99 | 63 → 56 | 107,70 → 105,26 |
+| Les Forges ×3, 1 | 34,19 → 33,19 | 36,18 → 35,60 | 61 → 56 | 15 → 15 | 17,81 → 17,99 | 40 → 39 | 119,48 → 116,86 |
+| Les Forges ×3, 2 | 34,19 → 32,81 | 36,51 → 34,68 | 56 → 53 | 17 → 14 | 17,95 → 18,02 | 42 → 40 | 120,06 → 114,65 |
+| Les Forges ×6, 1 | 55,55 → 53,76 | 44,50 → 42,53 | 33 → 32 | 17 → 15 | 28,96 → 28,34 | 20 → 20 | 90,90 → 93,51 |
+| Les Forges ×6, 2 | 57,30 → 53,41 | 44,71 → 42,45 | 31 → 30 | 20 → 18 | 28,72 → 28,83 | 22 → 19 | 89,16 → 89,75 |
+| Les Forges ×6, 3 | 54,94 → 53,91 | 46,80 → 43,93 | 37 → 34 | 18 → 16 | 28,47 → 28,47 | 24 → 20 | 101,61 → 97,72 |
+
+Sur Yes à ×6, les ressources d’une section passent de 4,41–4,61 à 3,25–3,65 ms. Le chemin ciblé traite 47–53 lots par fenêtre au lieu de zéro. Les piles sont relues à hauteur de 88–93 lignes par section au témoin et 27–28 avec le candidat. La capture des sections passe de 7,34/6,58/6,54 à 6,77/6,15/6,49 ms. Celle des ancrages passe de 6,59/6,66/7,27 à 7,63/7,57/7,24 ms. Les moyennes globales de capture ne montrent pas de gain dans les paires.
+
+Aux Forges à ×6, les piles passent de 3,78–4,59 à 1,87–2,20 ms par section, et de 416–421 à 51–52 lignes visitées. Les ressources d’une section occupent 5,95–7,50 ms au témoin et 6,72–7,48 ms au candidat. Le contexte de surface passe de 3,21–4,09 à 2,58–3,93 ms et la réconciliation de 2,48–3,45 à 2,97–3,46 ms. La reconstruction et les validations du World par publication donnent 19,02/19,64/19,19 puis 19,00/18,08/19,39 ms. La baisse de l’adoption totale se retrouve dans les trois paires, sans baisse reproductible du seul bloc de validation. Deux fenêtres candidates appliquent une publication de plus. Le temps par seconde du fil d’affichage varie dans les deux sens.
+
+À ×6, l’application baisse de 1,6 à 2,6 ms par publication sur Yes et de 2,0 à 2,9 ms aux Forges. Le débit confirmé reste sous 36 macro-tics/s. Sur Yes, il est légèrement inférieur dans les trois paires, avec une baisse de 0,07 à 0,94 macro-tic/s. Aux Forges, l’écart va de −0,63 à +0,11. Les captures d’ouverture concordent dans les 14 paires. Chaque fenêtre utilise WebGPU et aucune perte de périphérique n’est signalée.
+
+À ×1 sur Yes, les deux fenêtres candidates de qualification ont un maximum RAF de 539,6 et 593,5 ms. L’instrumentation place les plus gros retards dans la mise à jour des pions puis dans les lots de piles. Dans la seconde fenêtre, la lecture des lignes de piles prend 21,6 ms en tout sur 22 sections, à l’intérieur des 524 ms mesurées pour la mise à jour complète des piles. Deux nouvelles paires avec le profileur CPU donnent des écarts de sens opposé pour les images au-delà de 100 ms. Après exclusion du démarrage du profileur, les comptages au-delà de 50/100 ms donnent 25/1 → 21/2 et 31/9 → 20/1. Dans la première fenêtre candidate tracée, 91 des 94 échantillons d’une mise à jour des pions de 148 ms sont dans le ramasse-miettes V8. Le pic initial des lots de piles à plus de 500 ms ne se reproduit pas. Les fenêtres profilées servent au diagnostic et les chiffres du tableau viennent des fenêtres de qualification.
+
+### Rejeu strict
+
+| Colonie | Macro-tics | Messages | Paquets comparés au niveau binaire | Worlds confirmés | Événements audio | SHA-256 de la sauvegarde, préfixe |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Yes | 310 | 1 221 | 1 209 | 100 | 330 | `b65932a07c544795` |
+| Les Forges | 316 | 1 482 | 1 256 | 88 | 1 934 | `41237734a3506e08` |
+
+Les deux bras donnent les mêmes graphes de messages et de Worlds confirmés, les mêmes suites audio et les mêmes octets de sauvegarde. Les empreintes des paquets binaires concordent et aucun en-tête graphique ne diffère. L’horloge de présentation et ses assertions restent inchangées.
+
+Typage vert et 221 tests ciblés dans 28 fichiers. Les tests comparent notamment les plages, indices, positions, normales et bornes de végétation, le repos d’un arbre redimensionné, les niveaux graphiques des piles et les transactions de surface. Les traces restent sous `tmp/perf-20261202/perf32/`. Les builds de qualification et la conversion locale de Yes ont été retirés. L’empreinte du RWS d’origine est inchangée et C: dispose de 12,99 Gio libres au dernier contrôle.
+
 ## `codex-perf31` · Reprise du minage et adoption des publications
 
 Témoin main `113173abc`, schéma 476. Le fichier `MotionTimeline.ts` est identique au témoin du lot 30, dont le minage échoue après les applications de 62 et 25 ms. Au tic 2 157, la branche d'excès d'historique ramène le curseur de 2 157,063 à 2 161,204 dès la réception. Dans la première reprise sur main, une seule injection de 25 ms atteint l'application visée et le minage passe. La sonde a ensuite été calée sur les tics des Worlds appliqués pour déclencher les deux retards.
