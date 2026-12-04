@@ -12,6 +12,7 @@ import {tempMapThreatPoints261,homeIncidentsBlocked261,tempMapTarget261} from '.
 import {outdoorTemperature} from './temperature.ts';
 import {climateTick,siteClimateDefinition,seasonTemperature,geographicSeasonTemperature256,geographicLongitudeOffsetCore256} from './site-climate.ts';
 import {VerseRand} from './verse-rand.ts';
+import {recentColonistExternalHarm486} from './colonist-harm-486.ts';
 import type {World,Pawn} from './types.ts';
 
 const F=Math.fround, YEAR=3600, SPACING=24, COUNT=15;
@@ -94,9 +95,8 @@ function threats(w:World):Threats482 {
 function highDanger(w:World,t:Threats482):boolean {
  const standing=w.pawns.filter(p=>isColonist(p)&&!p.prisoner&&!['dead','downed'].includes(p.state)).length;
  if(t.power===0||t.power<150&&t.power<=standing*18)return false;
- // No lastColonistHarmedTick or unmanned mortar combatPower owner exists in
- // the current model. Those two additional Core High causes remain adapted.
- return t.power>400||t.forceHigh;
+ // Unmanned mortar combatPower remains outside the represented threat sum.
+ return t.power>400||recentColonistExternalHarm486(w)||t.forceHigh;
 }
 function fraction(w:World):number {
  const registry=registeredCampaign(w).worldFactions;if(!registry)return -1;

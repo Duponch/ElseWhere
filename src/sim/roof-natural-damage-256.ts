@@ -1,4 +1,5 @@
 import {incomingDamageFactor361} from './traits.ts';
+import {prepareColonistExternalHarm486} from './colonist-harm-486.ts';
 import {landedStartingPods256,damageStartingPod256} from './starting-pod-damage-256.ts';
 import {damageRoofMineable256} from './roof-mineable-damage-256.ts';
 import {damageFrameFromRoof256,frameCovers256} from './roof-frame-256.ts';
@@ -65,8 +66,9 @@ function hitHuman(world:World,pawn:Pawn,amount:number,thick:boolean):boolean {
  if(pawn.state!=='dead'){
   if(!pawn.health||pawn.health.tick<world.tick)updatePawnHealth(world,pawn,true);
   if(!pawn.health?.death){const record=structuredClone(pawn.health??createMedicalRecord(world.tick)),random={rng:world.rng},draw=()=>healthRandom(random),wasLying=isLying(pawn);
+   const harm=prepareColonistExternalHarm486(world,pawn);
    const armor=thick?undefined:seriesApparelProtection(world,pawn,0,draw,'blunt'),changed=hitRecord(record,amount,draw,thick,armor?.protect,incomingDamageFactor361(pawn));
-   armor?.commit();world.rng=random.rng;pawn.health=record;reconcilePawnHealth(world,pawn,undefined,true,true,'collapse');
+   armor?.commit();harm();world.rng=random.rng;pawn.health=record;reconcilePawnHealth(world,pawn,undefined,true,true,'collapse');
    if(changed)disturbanceEvents(world).damage(pawn,world.tick*10,wasLying);
   }
  }

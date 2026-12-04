@@ -1,4 +1,5 @@
 import {apparelProtection} from './apparel-protection.ts';
+import {prepareColonistExternalHarm486} from './colonist-harm-486.ts';
 import {createAnimalMedicalRecord256} from './animal-clinical-age-v256.ts';
 import {animalCarrier} from './animal-rest-state.ts';
 import {medicalModel} from './body-model.ts';
@@ -61,11 +62,12 @@ function scratch(w:World,a:LivingTarget,amount:number,core:number):void {
   if(a.health?.death||a.state==='dead')return;
   const current=a.health??(animal?createAnimalMedicalRecord256(w,a):{...createMedicalRecord(w.tick),...machine?{body:a.mechKind}:{}});
   const rng={rng:w.rng},random=()=>healthRandom(rng);
+  const harm=!machine&&!animal?prepareColonistExternalHarm486(w,a,core):undefined;
   const garments=!machine&&!animal?apparelProtection(w,a,'sharp',0,random):undefined;
   const natural=animal?naturalArmor321(a):undefined;
   const resist=natural?naturalArmorProtection321(natural,'sharp',0,random):machine?mechanoidProtection('sharp',0,random,a.mechKind):garments?.protect;
   const hit=resolveUnarmoredMelee(machine?{...current,tick:w.tick}:current,{damage:amount,kind:'scratch'},random,resist,true,true);
-  garments?.commit();
+  garments?.commit();harm?.();
   if(animal)commitAnimalImpact(w,a,hit.record,rng,core);
   else if(machine)commitMechanoidImpact(w,a,hit.record,rng,core);
   else{w.rng=rng.rng;a.health=hit.record;reconcilePawnHealth(w,a,undefined,true);}

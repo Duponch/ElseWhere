@@ -18,6 +18,7 @@ import { createMechaMedicalRecord,commitMechanoidImpact } from './mechanoid-heal
 import { mechanoidProtection } from './mechanoid-impact.ts';
 import { carrierOf } from './rescue-state.ts';
 import { spikeTrapImpactProjection } from './spike-trap-impact-projection.ts';
+import {prepareColonistExternalHarm486} from './colonist-harm-486.ts';
 import type { World } from './types.ts';
 import { advanceAnimalHealth,commitAnimalImpact } from './wildlife-health.ts';
 
@@ -59,12 +60,13 @@ export function planSpikeTrapImpact(world:World,key:LivingTargetKey,material:Con
     actor.health??=isAnimalTarget(actor)?createAnimalMedicalRecord256(draft,actor):createMedicalRecord(draft.tick);
     const impacts:MeleeImpactResult[]=[];
     for(let n=0;n<5&&actor.state!=='dead'&&!actor.health.death;n++){
+      const harm=!isAnimalTarget(actor)&&!isMechanoidTarget(actor)?prepareColonistExternalHarm486(draft,actor,atCore):undefined;
       const random={rng:draft.rng},draw=()=>healthRandom(random);
       const clothes=!isAnimalTarget(actor)&&!isMechanoidTarget(actor)?seriesApparelProtection(draft,actor,penetration,draw):undefined;
       const protect=isMechanoidTarget(actor)?mechanoidProtection('sharp',penetration,draw,actor.mechKind):clothes?.protect;
       const impact=resolveUnarmoredMelee(actor.health,{damage:toughDamage361(actor,damage),kind:'stab'},draw,protect,draft.schemaVersion>=324);
       draft.rng=random.rng;
-      clothes?.commit();
+      clothes?.commit();harm?.();
       // Releasing an equipment task can also release a carried patient whose
       // medical owner is due. Keep that real stream consumption in the group.
       random.rng=draft.rng;

@@ -6,6 +6,7 @@ import { BODY_COVERAGE,HUMAN_BODY } from './body-definition.ts';
 import { HP_UNIT,medicalPartInjuryRule } from './injury-rules.ts';
 import { createMedicalRecord,partMissing,remainingPartHealth,addResolvedInjuryBatch } from './injury-state.ts';
 import { healthRandom,reconcilePawnHealth,updatePawnHealth } from './health.ts';
+import {prepareColonistExternalHarm486} from './colonist-harm-486.ts';
 import type { World } from './types.ts';
 
 /** Constructed roof only. Thin-roof Crush targets top/outside parts; it is not
@@ -19,6 +20,7 @@ export function damageFromRoofCollapse(world:World,cells:ReadonlySet<number>):vo
     const health=structuredClone(pawn.health??createMedicalRecord(world.tick)),randomState={rng:world.rng};
     const parts=HUMAN_BODY.flatMap((part,index)=>part.height==='top'&&part.depth==='outside'&&!part.conceptual&&!partMissing(health,part.id)&&BODY_COVERAGE[index]!>0?[{part,weight:BODY_COVERAGE[index]!}]:[]);
     if(!parts.length)continue;
+    const harm=prepareColonistExternalHarm486(world,pawn);
     let amount=(15+Math.floor(healthRandom(randomState)*16))*HP_UNIT;
     let roll=healthRandom(randomState)*parts.reduce((n,p)=>n+p.weight,0),part=parts.at(-1)!.part;
     for(const candidate of parts){roll-=candidate.weight;if(roll<0){part=candidate.part;break;}}
@@ -33,7 +35,7 @@ export function damageFromRoofCollapse(world:World,cells:ReadonlySet<number>):vo
     const traits=medicalPartInjuryRule(health,part.id);
     const wasLying=isLying(pawn);
     if(amount>0)addResolvedInjuryBatch(health,[{part:part.id,kind:traits.solid?'crack':traits.skin?'cut':'crush',severity:amount}],()=>healthRandom(randomState));
-    protection.commit();world.rng=randomState.rng;pawn.health=health;reconcilePawnHealth(world,pawn,undefined,true,false,'collapse');
+    protection.commit();harm();world.rng=randomState.rng;pawn.health=health;reconcilePawnHealth(world,pawn,undefined,true,false,'collapse');
     if(amount>0)disturbance.damage(pawn,world.tick*10,wasLying);
   }
 }

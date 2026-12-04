@@ -17,7 +17,7 @@ import {nativeAnimalAnatomy256} from '../src/sim/native-animal-anatomy-256.ts';
 import {animalPartFact256} from '../src/sim/animal-anatomy-v256.ts';
 import {animalNutritionMax} from '../src/sim/animal-life.ts';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
-import {SCHEMA_VERSION,type World,type Pawn,type Cell} from '../src/sim/types.ts';
+import type {World,Pawn,Cell} from '../src/sim/types.ts';
 import type {WildAnimal} from '../src/sim/wildlife-state.ts';
 import type {SurgicalIngredient} from '../src/sim/surgery-state.ts';
 import type {AnimalSurgeryOperation466} from '../src/sim/animal-surgery-466.ts';
@@ -144,14 +144,14 @@ it.each([['human','none'],['human','whole'],['animal','none'],['animal','whole']
  refreshStock(w);
  if(domain==='animal'){
   const neutral=serializeWorld(w);
-  expect(serializeWorld(deserializeWorld(asOldSchema(neutral,SCHEMA_VERSION-1)))).toBe(asNumberOnly(neutral,SCHEMA_VERSION-1));
+  expect(serializeWorld(deserializeWorld(asOldSchema(neutral,484)))).toBe(asNumberOnly(neutral,484));
  }
  f.admit();
  const task=domain==='human'?doctor.surgery:doctor.animalCare;
  expect(task?.ingredients?.at(-1)).toEqual({...i,claim485});
  expect(pile.quantity).toBe(originalQuantity);expect(reservedSource(w,pile.id)).toBe(claim485==='whole'?pile.quantity:0);
  const json=serializeWorld(w);
- expect(()=>deserializeWorld(asOldSchema(json,SCHEMA_VERSION-1))).toThrow(/Invalid version.*save/);
+ expect(()=>deserializeWorld(asOldSchema(json,484))).toThrow(/Invalid version484 save/);
  const copy=deserializeWorld(json);stepWorld(w,20);stepWorld(copy,20);
  expect(patient.health?.anesthetic).toBeDefined();
  expect(pile.quantity).toBe(originalQuantity-Number(f.ingredients[0]===i));
@@ -180,7 +180,7 @@ it('resumes a single human dose already on the ground without transferring it to
  expect(doctor.surgery?.medicine).toBeUndefined();expect(patient.health?.anesthetic).toBeUndefined();
  expect(reservedSource(w,i.pileId)).toBe(1);
  const json=serializeWorld(w);
- expect(()=>deserializeWorld(asOldSchema(json,SCHEMA_VERSION-1))).toThrow(/Invalid version.*surgery/is);
+ expect(()=>deserializeWorld(asOldSchema(json,484))).toThrow(/Invalid version484 save.*surgery/is);
  const copy=deserializeWorld(json);stepWorld(w,20);stepWorld(copy,20);
  expect(patient.health?.anesthetic).toBeDefined();
  expect(w.piles.some(p=>p.id===i.pileId)).toBe(false);expect(doctor.surgery).toBeUndefined();

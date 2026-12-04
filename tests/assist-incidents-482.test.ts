@@ -44,6 +44,16 @@ describe('Core FactionInteraction allied assistance',()=>{
   m.temple={group:1,madeAtCore:0,awakeAtCore:null,goal:null};
   expect(assistIncidentEligible482(w)).toBe(false);
  });
+ it('admits recent external harm strictly inside 900 Core ticks, after the low-power exception',()=>{
+  const w=dangerWorld();w.phaseCore297=4;w.mechanoids=w.mechanoids!.slice(0,1);
+  w.lastColonistHarmCore486=105;expect(assistIncidentEligible482(w)).toBe(true);
+  w.phaseCore297=5;expect(assistIncidentEligible482(w)).toBe(false);
+  w.phaseCore297=4;w.mechanoids=[];
+  w.pawns=Array.from({length:4},(_,i)=>({id:i+10,faction:'outlaws',state:'idle',worldAffiliation259:{factionId:3}})) as World['pawns'];
+  w.pawns.push(...Array.from({length:8},(_,i)=>({id:i+20,state:'idle'})) as World['pawns']);
+  expect(assistIncidentEligible482(w)).toBe(false);
+  w.pawns.pop();expect(assistIncidentEligible482(w)).toBe(true);
+ });
  it('leaves old schemas and non-interval ticks completely unchanged',()=>{
   const w=dangerWorld();w.tick=101;const before=JSON.stringify(w);advanceAssistIncidents482(w);expect(JSON.stringify(w)).toBe(before);
   w.tick=100;const old=asOldSchema(JSON.stringify(w),481),historical=JSON.parse(old) as World;
