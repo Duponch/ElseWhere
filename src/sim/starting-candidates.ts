@@ -21,6 +21,7 @@ import { applyTraitSkillGains361,drawCoreTraits361,traitForbidsPassion361 } from
 import { traitForcedPassions362 } from './trait-links-362.ts';
 import { bornWimpRecord362 } from './wimp-record-362.ts';
 import {freezeStartingNameBank,equalStartingNameBank,validStartingNameContext,startingNameContext,type StartingNameBank,type StartingNameContext,type StartingNameTriple} from './starting-name-bank.ts';
+import {initialStartingNameState490,STARTING_SOLID_NAMES_VERSION,type StartingNameState490} from './starting-solid-name-490.ts';
 import { SCHEMA_VERSION,type Pawn,type WorkType } from './types.ts';
 
 export const STARTING_CANDIDATE_COUNT=8;
@@ -90,7 +91,7 @@ function requireDescriptor(descriptor:StartingCandidateDescriptor):void {
 
 /** Core StartingPawnUtility.DefaultStartingPawnRequest: in the tutorial every
  * starting or optional pawn is generated with mustBeCapableOfViolence. */
-export interface StartingCandidateRules {capableOfViolence?:boolean;scenario?:ClassicScenarioSelection436;startingNames?:StartingNameBank}
+export interface StartingCandidateRules {capableOfViolence?:boolean;scenario?:ClassicScenarioSelection436;startingNames?:StartingNameBank;preferredNames?:readonly string[]}
 /** PawnGenerator's own retry: a person who refuses violent work is not born;
  * the next generation of the same entry is tried instead (bounded). */
 function admitted(seed:number,descriptor:StartingCandidateDescriptor,rules:StartingCandidateRules,version:number=SCHEMA_VERSION):StartingCandidateDescriptor {
@@ -124,37 +125,44 @@ export function createStartingCandidateRoster(seed:number,rules:StartingCandidat
 }
 /** One actual stream generates the chosen team, whole-team renewals, then
  * reserves. Each descriptor captures the boundary of its own admitted birth. */
-function nextStreamCandidate447(random:WorldGenerationRandom,serial:number,generation:number,rules:StartingCandidateRules,version:number=SCHEMA_VERSION,nameContext?:StartingNameContext):StartingCandidateDescriptor {
+function nextStreamCandidate447(random:WorldGenerationRandom,serial:number,generation:number,rules:StartingCandidateRules,version:number=SCHEMA_VERSION,nameContext?:StartingNameContext,onNameState490?:(state:StartingNameState490)=>void):StartingCandidateDescriptor {
  const scenario=rules.scenario??'crashlanded';
+ let currentContext=nameContext;
  for(let attempt=0;attempt<120;attempt++){
-  const birthCounter447=random.state.counter,pawn=drawStartingCandidate447(random,serial,scenario,NAMES,version,nameContext);
+  let nextState=currentContext?.nameState490;
+  const birthCounter447=random.state.counter,pawn=drawStartingCandidate447(random,serial,scenario,NAMES,version,currentContext,undefined,state=>{nextState=state;});
+  if(nextState)onNameState490?.(nextState);
   if(random.state.counter<=birthCounter447)throw Error('La limite du flux des candidats est atteinte.');
-  if(!rules.capableOfViolence||violentWorkRefusal(pawn)===undefined)return {serial,generation,birthCounter447,...nameContext?{nameContext}:{}};
+  if(!rules.capableOfViolence||violentWorkRefusal(pawn)===undefined)return {serial,generation,birthCounter447,...currentContext?{nameContext:currentContext}:{}};
   if(generation===0xffffffff)throw Error('La limite de renouvellement de ce candidat est atteinte.');
   generation++;
+  if(currentContext&&nextState)currentContext=Object.freeze({...currentContext,nameState490:nextState});
  }
  throw Error('Aucun candidat capable de violence après 120 essais.');
 }
 function createStreamRoster447(seed:number,rules:StartingCandidateRules,version:number):StartingCandidateDescriptor[] {
  const random=new WorldGenerationRandom(seed),scenario=rules.scenario??'crashlanded',count=classicStartCount436(scenario);
  const bank=rules.startingNames?freezeStartingNameBank(rules.startingNames):undefined,roster:StartingCandidateDescriptor[]=[];
- const context=(serial?:number)=>bank?nameContextForRoster(seed,roster,bank,version,scenario,serial):undefined;
- for(let index=0;index<count;index++)roster.push(nextStreamCandidate447(random,index+1,0,rules,version,context()));
+ let nameState=version>=STARTING_SOLID_NAMES_VERSION&&bank&&(bank.solidNames490||rules.preferredNames!==undefined)?initialStartingNameState490(bank,rules.preferredNames):undefined;
+ const captureState=(state:StartingNameState490)=>{nameState=state;};
+ const context=(serial?:number)=>bank?nameContextForRoster(seed,roster,bank,version,scenario,serial,nameState):undefined;
+ for(let index=0;index<count;index++)roster.push(nextStreamCandidate447(random,index+1,0,rules,version,context(),captureState));
  for(let attempt=0;attempt<20&&startingPartyMissingWork(seed,roster,scenario,version).length;attempt++)
-  for(let index=0;index<count;index++)roster[index]=nextStreamCandidate447(random,index+1,roster[index]!.generation+1,rules,version,context(index+1));
- for(let index=count;index<STARTING_CANDIDATE_COUNT;index++)roster.push(nextStreamCandidate447(random,index+1,0,rules,version,context()));
+  for(let index=0;index<count;index++)roster[index]=nextStreamCandidate447(random,index+1,roster[index]!.generation+1,rules,version,context(index+1),captureState);
+ for(let index=count;index<STARTING_CANDIDATE_COUNT;index++)roster.push(nextStreamCandidate447(random,index+1,0,rules,version,context(),captureState));
  return roster;
 }
 /** Snapshot exactly the current chooser's other names. Every birth stores
  * these inputs so a reorder or reroll can never change an existing replay.
  * The full Core world-name registry is still outside this starter model. */
-function nameContextForRoster(seed:number,roster:readonly StartingCandidateDescriptor[],bank:StartingNameBank,version:number,scenario:ClassicScenarioSelection436,exceptSerial?:number):StartingNameContext {
- const usedWords:string[]=[],usedNicknames:string[]=[],usedFullNames:[string,string][]=[];
+function nameContextForRoster(seed:number,roster:readonly StartingCandidateDescriptor[],bank:StartingNameBank,version:number,scenario:ClassicScenarioSelection436,exceptSerial?:number,nameState?:StartingNameState490):StartingNameContext {
+ const usedWords:string[]=[],usedNicknames:string[]=[],usedFullNames:[string,string][]=[],usedSingleNames:string[]=[];
  for(const descriptor of roster){
   if(descriptor.serial===exceptSerial)continue;
   if(descriptor.nameOverride!==undefined){
    usedWords.push(descriptor.nameOverride);
-   if(bank.solidBios487)usedNicknames.push(descriptor.nameOverride);
+   if(nameState)usedSingleNames.push(descriptor.nameOverride);
+   else if(bank.solidBios487)usedNicknames.push(descriptor.nameOverride);
    continue;
   }
   if(descriptor.birthCounter447===undefined||!descriptor.nameContext)throw Error('Le catalogue des noms doit appartenir à tous les candidats.');
@@ -164,7 +172,7 @@ function nameContextForRoster(seed:number,roster:readonly StartingCandidateDescr
   usedWords.push(...[generated.name.first,generated.name.nick,generated.name.last].filter(Boolean));usedNicknames.push(generated.name.nick);
   usedFullNames.push([generated.name.first,generated.name.last]);
  }
- return startingNameContext(bank,usedWords,usedNicknames,usedFullNames);
+ return startingNameContext(bank,usedWords,usedNicknames,usedFullNames,nameState,usedSingleNames);
 }
 /** Independently addressed renewal (legacy/programmatic callers). A captured
  * roster needs rerollStartingCandidateForRoster, which owns its live counter.
@@ -186,21 +194,23 @@ export function rerollStartingCandidateForRoster(seed:number,roster:readonly Sta
   if(index<0)throw new Error('Le candidat à renouveler est absent de la liste.');
   if(roster.some(descriptor=>descriptor.birthCounter447!==undefined)&&!roster.every(descriptor=>descriptor.birthCounter447!==undefined))throw Error('Le flux doit appartenir aux huit candidats.');
   if(SCHEMA_VERSION>=447&&roster.every(descriptor=>descriptor.birthCounter447!==undefined)){
-    const scenario=rules.scenario??'crashlanded';let frontier=0;
+    const scenario=rules.scenario??'crashlanded';let frontier=0,nameState:StartingNameState490|undefined;
     // The entire current roster owns the live frontier. Starting at the
     // replaced slot's old end would reuse a reserve's already consumed birth.
     for(const descriptor of roster){
       const random=WorldGenerationRandom.fromState({seed,counter:descriptor.birthCounter447!});
-      drawStartingCandidate447(random,descriptor.serial,scenario,NAMES,SCHEMA_VERSION,descriptor.nameContext);
+      let endState=descriptor.nameContext?.nameState490;
+      drawStartingCandidate447(random,descriptor.serial,scenario,NAMES,SCHEMA_VERSION,descriptor.nameContext,undefined,state=>{endState=state;});
       if(random.state.counter<=descriptor.birthCounter447!)throw Error('La limite du flux des candidats est atteinte.');
-      frontier=Math.max(frontier,random.state.counter);
+      if(random.state.counter>frontier){frontier=random.state.counter;nameState=endState;}
     }
     const random=WorldGenerationRandom.fromState({seed,counter:frontier});
     const bank=roster[0]!.nameContext?.bank;
-    const nameContext=bank?nameContextForRoster(seed,roster,bank,SCHEMA_VERSION,scenario,serial):undefined;
+    let nameContext=bank?nameContextForRoster(seed,roster,bank,SCHEMA_VERSION,scenario,serial,nameState):undefined;
     for(let attempt=0;attempt<21;attempt++){
       if(result[index]!.generation===0xffffffff)throw Error('La limite de renouvellement de ce candidat est atteinte.');
-      result[index]=nextStreamCandidate447(random,serial,result[index]!.generation+1,rules,SCHEMA_VERSION,nameContext);
+      result[index]=nextStreamCandidate447(random,serial,result[index]!.generation+1,rules,SCHEMA_VERSION,nameContext,state=>{nameState=state;});
+      if(nameContext&&nameState)nameContext=Object.freeze({...nameContext,nameState490:nameState});
       if(!startingPartyMissingWork(seed,result.slice(0,classicStartCount436(scenario)),scenario,SCHEMA_VERSION).length)break;
     }
     return result;

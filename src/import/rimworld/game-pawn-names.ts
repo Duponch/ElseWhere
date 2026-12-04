@@ -1,7 +1,7 @@
 import {unityTextAsset} from './game-grammar.ts';
 import {linesFromString} from '../../sim/verse-text.ts';
 import {freezeStartingNameBank,validStartingNameBank,type StartingNameBank} from '../../sim/starting-name-bank.ts';
-import {readGameSolidBios487} from './game-solid-bios-487.ts';
+import {readGameSolidContent490} from './game-solid-bios-487.ts';
 
 /** Six Unity TextAssets, read in memory from the chosen installation. A
  * partial bank cannot replace the chooser's own default names. Duplicated
@@ -14,6 +14,6 @@ export function readGameStartingNames(resources:Uint8Array):StartingNameBank|und
   lists[key as keyof typeof keys]=linesFromString(text);
  }
  if(!validStartingNameBank(lists))return;
- const solidBios487=readGameSolidBios487(resources),bank=solidBios487?{...lists,solidBios487}:lists;
+ const solidContent=readGameSolidContent490(resources),bank=solidContent?{...lists,...solidContent}:lists;
  return freezeStartingNameBank(validStartingNameBank(bank)?bank:lists);
 }
