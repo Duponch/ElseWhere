@@ -51,7 +51,6 @@ import {produceInitialAnimals256,INITIAL_ANIMALS_SEED_PART_256,GEOGRAPHIC_FAUNA_
 import {captureRandomClosewalk256} from './random-closewalk-256.ts';
 import {initializeExploration256,INITIAL_FOG_SEED_PART_256,type FogEdgeSelectionContext256} from './exploration-initial-256.ts';
 import {captureActualFogPhysical256} from './exploration-physical-256.ts';
-import {captureGeographicGenerationReachability256} from './geographic-generation-reachability-256.ts';
 import {generateLocalRiverFlow256} from './local-river-flow-256.ts';
 import {packRiverWater256} from './river-water-owner-256.ts';
 import {isNaturalTerrain256,NATURAL_TERRAIN_DEFINITIONS_256} from './local-terrain-definitions-256.ts';
@@ -168,13 +167,16 @@ export function* createGeographicNewGame256(input:GeographicNewGameInput256,bind
  working.adjacentPermutation=[...hives.adjacentPermutation];working.adjacentUses=hives.adjacentUses;
  yield {phase:'Snow1150',completed:16,total};initializeGeographicInitialSnow256(w,stream(INITIAL_SNOW_SEED_PART_256));
  yield {phase:'Animals1200',completed:17,total};
- const animals=produceInitialAnimals256(w,{random:stream(INITIAL_ANIMALS_SEED_PART_256),pawnKindOrder:CORE_4871_PAWN_KIND_ORDER,unspawnedAnimals:retained,closewalk:captureRandomClosewalk256(w)});if(animals.status==='blocked')throw Error('Actual1200 refused: '+animals.reason);
+ const closewalk=captureRandomClosewalk256(w);
+ const animals=produceInitialAnimals256(w,{random:stream(INITIAL_ANIMALS_SEED_PART_256),pawnKindOrder:CORE_4871_PAWN_KIND_ORDER,unspawnedAnimals:retained,closewalk});if(animals.status==='blocked')throw Error('Actual1200 refused: '+animals.reason);
  const originalWildlife=w.wildlife;
  w.wildlife=originalWildlife?{...originalWildlife,animals:[...originalWildlife.animals,...animals.originals]}:{profile:GEOGRAPHIC_FAUNA_PROFILE_256,rng:runtimeRng,animals:animals.originals,eatenPlants:0,eatenNutrition:0,eatenItems:0};w.nextId=animals.nextId;
  initializeGeographicRenewal262(w);
  for(const initial of animals.initialGrowth){const a=animals.originals.find(a=>a.id===initial.animalId);if(!a?.growthTracker||a.growthTracker.value!==initial.value||a.growthTracker.nextCheckCore!==initial.nextCheckCore)throw Error('Initial growth receipt disagrees with its actual constructor owner');}
  yield {phase:'Fog1500',completed:18,total};
- const reach=captureGeographicGenerationReachability256(w),fog=initializeExploration256(w,{start:start.cell,rootsToUnfog:working.rootsToUnfog,readers:{standable:reach.physical.standable,roofed:reach.physical.roofed,canReachMapEdgeNoPassClosedDoorsOrWater:reach.canReachMapEdgeNoPassClosedDoorsOrWater},...working.edgeContext?{edgeContext:working.edgeContext}:{}},captureActualFogPhysical256(w),stream(INITIAL_FOG_SEED_PART_256));
+ // Animal admission above only writes the wildlife registry and id frontier.
+ // With the already admitted start, fog uses the same standability and roofs.
+ const fog=initializeExploration256(w,{start:start.cell,rootsToUnfog:working.rootsToUnfog,readers:closewalk.physical,...working.edgeContext?{edgeContext:working.edgeContext}:{}},captureActualFogPhysical256(w),stream(INITIAL_FOG_SEED_PART_256));
  if(fog.edgeContext)working.edgeContext=fog.edgeContext;
  wakeUnfoggedTempleMechs256(w);
  yield {phase:'MutatorFinal1600',completed:19,total};

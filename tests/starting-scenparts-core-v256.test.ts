@@ -11,6 +11,27 @@ import {prepareStartingHeldClinicalResume256} from '../src/sim/starting-held-cli
 import {validCoreStartingArrivalShape256} from '../src/sim/starting-pod-save-256';
 import {validStartingArrivalShape} from '../src/sim/starting-arrival-save';
 import {CORE_STARTING_ARRIVAL_PROFILE_256} from '../src/sim/starting-pod-state-256';
+import {captureStartingDropPhysics256,prepareStartingDropPhysics256} from '../src/sim/starting-drop-physics-256';
+import type {ActualStartMap256} from '../src/sim/actual-local-districts-256';
+
+test('scatter reuses physical rooms within and across disconnected pass-door districts',()=>{
+ const width=24,height=12;
+ const tiles:ActualStartMap256['tiles']=Array.from({length:width*height},(_,i)=>i%width===12?{terrain:'rock',stone:'granite'}:{terrain:'soil-natural'});
+ const map:ActualStartMap256={schemaVersion:256,site:{revision:3},width,height,tiles,structures:[],jobs:[],resources:[],piles:[],packed:[]};
+ const left={x:4,z:5},right={x:16,z:5},prepared=prepareStartingDropPhysics256(map,left);
+ const starts=[left,{x:8,z:6},right];
+ const captures=starts.map(c=>prepared(c));
+ for(let i=0;i<starts.length;i++){
+  const start=starts[i]!,reused=captures[i]!.readers,independent=captureStartingDropPhysics256(map,start).readers;
+  for(const other of [left,right,{x:12,z:5}]){
+   expect(reused.roomAt(other)).toEqual(independent.roomAt(other));
+   expect(reused.passDoorsReachable(start,other)).toBe(independent.passDoorsReachable(start,other));
+  }
+  expect(reused.passDoorsReachable(start,left)).toBe(i!==2);
+  expect(reused.passDoorsReachable(start,right)).toBe(i===2);
+ }
+ expect(()=>prepared({x:12,z:5})).toThrow('Actual starting drop center is not walkable');
+});
 
 test('native22 pet weights remain in their real order and no unsupported clinical choice is removed here',()=>{
  const selected=[1,2,3].map(id=>startingPawn(id,'Original '+id,0,0,0,65,712,0,256));for(const pawn of selected)pawn.skills.animals!.level=20;

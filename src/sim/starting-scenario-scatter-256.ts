@@ -4,8 +4,8 @@ import {captureRandomClosewalk256,randomClosewalkCellNear256} from './random-clo
 import {claimCoreStartingScatterFrontier256} from './starting-pod-birth-256.ts';
 import {divideStartingScatterCount256} from './starting-scatter-stacks-256.ts';
 import {captureStartingGeneratedPlacement256} from './starting-generated-placement-256.ts';
+import {prepareStartingDropPhysics256} from './starting-drop-physics-256.ts';
 import {STARTING_PLACE_STRUCTURES_256} from './starting-place-facts-256.ts';
-import {captureActualLocalDistricts256} from './actual-local-districts-256.ts';
 import {terrainSupportsAffordance256} from './natural-terrain-runtime-256.ts';
 import {roofCells} from './roof-rules.ts';
 import {footprintCells} from './definitions.ts';
@@ -37,12 +37,14 @@ export function applyCoreStartingScatter256(world:World,arrival:CoreStartingArri
  if(arrival)claimCoreStartingScatterFrontier256(arrival,random);
  const width=world.width,height=world.height,start={x:start850%width,z:Math.floor(start850/width)},roofs=roofCells(world),report:{item:string;requested:number;placed:number}[]=[];
  const specs=classic?CLASSIC_STARTS_436[classic].scatter.map(([item,count])=>({item,count,near:true,roof:true} as const)):world.gameProfile?.tutorial347?[...SCATTER,TUTORIAL_SCATTER_347]:SCATTER;
+ let currentClose:ReturnType<typeof captureRandomClosewalk256>|undefined;
+ let placement:ReturnType<typeof prepareStartingDropPhysics256>|undefined;
  for(const spec of specs){
   const building=spec.item==='ship-chunk',definition=building?undefined:ITEM_DEFINITIONS[spec.item],counts=divideStartingScatterCount256(spec.count,building?1:definition!.stackLimit,spec.item==='survival-meal',random),used:Cell[]=[];
   let cluster=-1,left=0,placed=0;
   // Steel/Wood/Meal stacks do not alter regions. A ShipChunk does, so its
   // capture is refreshed only after a successful physical building spawn.
-  let close=captureRandomClosewalk256(world),physical=captureActualLocalDistricts256(world);
+  let close=currentClose??=captureRandomClosewalk256(world);
   const inBounds=(c:Readonly<Cell>)=>c.x>=0&&c.z>=0&&c.x<width&&c.z<height;
   const point=(i:number)=>({x:i%width,z:Math.floor(i/width)});
   const rectAt=(c:Readonly<Cell>):StartingScatterRectangle256=>({minX:c.x,maxX:c.x+(building?1:0),minZ:c.z,maxZ:c.z+(building?1:0)});
@@ -64,7 +66,7 @@ export function applyCoreStartingScatter256(world:World,arrival:CoreStartingArri
   };
   const chooseRotation=(c:Readonly<Cell>)=>{if(!rotationValid(c))return false;random.integer(0,1);return true;}; // Nonrotatable, but TryRandomElement uses exclusive Range.
   const canScatter=(c:Readonly<Cell>)=>{
-   if(!inBounds(c)||layoutRects.some(r=>inside(r,c))||used.some(p=>(p.x-c.x)**2+(p.z-c.z)**2<=25)||!physical.standable(c.z*width+c.x)||spec.near&&world.tiles[c.z*width+c.x]!.fogged===true||!spec.roof&&roofs.has(c.z*width+c.x))return false;
+   if(!inBounds(c)||layoutRects.some(r=>inside(r,c))||used.some(p=>(p.x-c.x)**2+(p.z-c.z)**2<=25)||!close.physical.standable(c.z*width+c.x)||spec.near&&world.tiles[c.z*width+c.x]!.fogged===true||!spec.roof&&roofs.has(c.z*width+c.x))return false;
    if(building){const box=rectAt(c);if(box.maxX>=width||box.maxZ>=height||interactionBlocked(box))return false;for(let z=box.minZ;z<=box.maxZ;z++)for(let x=box.minX;x<=box.maxX;x++)if(!terrainSupportsAffordance256(world.tiles[z*width+x]!,'Light',world))return false;}
    return chooseRotation(c);
   };
@@ -88,10 +90,12 @@ export function applyCoreStartingScatter256(world:World,arrival:CoreStartingArri
     // and filth, never relocates Item owners and offers no harvest/refund.
     world.resources=world.resources.filter(r=>!inside(box,r));
     for(const f of [...world.filth?.items??[]])if(inside(box,f))removeFilth(world,f);
-    world.structures.push(original);close=captureRandomClosewalk256(world);physical=captureActualLocalDistricts256(world);
+    world.structures.push(original);close=currentClose=captureRandomClosewalk256(world);
+    placement=undefined;
    }else {
     const source:MaterialPile={id:world.nextId++,item:spec.item,kind:definition!.kind,quantity,owner:{type:'ground',...loc}};setMaterialForbidden256(source,true);
-    captureStartingGeneratedPlacement256(world,arrival,loc)(source);
+    placement??=prepareStartingDropPhysics256(world,loc);
+    captureStartingGeneratedPlacement256(world,arrival,loc,placement)(source);
     // Schema 349, GenStep_ScatterThings: a near-start item of a tutorial is a starting item.
     if(spec.near&&world.gameProfile?.tutorial347?.lessons349&&world.piles.some(p=>p.id===source.id))recordTutorialStartingItem349(world,source.id);
    }
