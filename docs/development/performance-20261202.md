@@ -57,6 +57,43 @@ Le typage, 111 tests en 17 fichiers avec un Worker de test, et les deux oracles 
 
 Le rejeu strict donne les mêmes messages, paquets bruts, mondes, événements audio et sauvegardes. Aucun en-tête graphique ne diffère. L’empreinte de Yes d’origine est inchangée. Les traces, extractions et fenêtres brutes sont conservées sous `tmp/perf-20261202/perf38/`. Le Worker à ×6 reste ouvert.
 
+### Contre-qualification du bruit à ×1
+
+La branche reste sur le schéma 487. A est le build de `92301ecc1`. B réunit la peinture de la barre et le répertoire des propriétaires domestiques au tip `9d1ec7ecd`. Les huit fenêtres sans profileur se suivent dans la même instance Chrome WebGPU, avec un seul client, le son et la musique coupés, une réimportation de Yes et cinq secondes de chauffe avant chaque fenêtre de 50 s. Les bras d’une paire rechargent le même état, avec la même image de départ. Le relevé `counter38` conserve le build servi à chaque bras.
+
+| Paires A/A, premier → second passage | Max RAF, ms | RAF > 50 / 100 / 250 ms |
+|---|---:|---:|
+| 1 | 445,9 → 766,6 | 16 / 3 / 1 → 16 / 5 / 1 |
+| 2 | 479,2 → 604,1 | 18 / 4 / 1 → 15 / 2 / 1 |
+
+Avec le même build, les écarts absolus sont de 0 et 3 images au-delà de 50 ms, de 2 dans les deux paires au-delà de 100 ms et de 0 au-delà de 250 ms. Le maximum varie de 320,7 et 124,9 ms entre bras. Deux paires mesurent une dispersion locale, sans fixer une borne générale du bruit.
+
+| Changements dans B | Ordre | Max RAF, ms A → B | RAF > 50 / 100 / 250 ms A → B |
+|---|---|---:|---:|
+| Barre, qualification initiale | A/B | 120,8 → 133,2 | 28 / 4 / 0 → 26 / 2 / 0 |
+| Barre, qualification initiale | B/A | 479,2 → 137,6 | 18 / 3 / 1 → 30 / 6 / 0 |
+| Adoption, qualification initiale | A/B | 104,1 → 120,8 | 11 / 1 / 0 → 18 / 3 / 0 |
+| Adoption, qualification initiale | B/A | 562,5 → 120,8 | 23 / 5 / 1 → 25 / 2 / 0 |
+| Barre et adoption | A/B | 320,8 → 408,4 | 13 / 4 / 1 → 13 / 4 / 1 |
+| Barre et adoption | B/A | 391,7 → 600,0 | 15 / 3 / 1 → 18 / 2 / 1 |
+
+Le cumul donne 28 → 31 images au-delà de 50 ms sur ses deux paires et 7 → 6 au-delà de 100 ms. La hausse de trois images est concentrée dans une paire et a la même amplitude que le plus grand écart à build constant. Les maxima candidats augmentent de 87,6 et 208,3 ms, en deçà de la plus grande variation A/A. Les deux bras ont un intervalle au-delà de 250 ms à chaque passage. Ainsi le passage à zéro de ces intervalles dans les essais isolés ne se reproduit pas avec le cumul.
+
+**Décision.** Conserver les deux optimisations. La baisse de peinture et la borne des recherches de propriétaires ont chacune été mesurées dans les deux ordres, avec les preuves de pixels et de rejeu ci-dessus. La nouvelle comparaison à même session ne reproduit pas de hausse du cumul au-delà de la dispersion A/A observée. La qualification ne démontre ni gain global de régularité ni attribution causale du surplus initial. Faute de surplus reproductible en dehors de cette dispersion, aucun nouveau correctif d’images longues n’est déduit de ces paires.
+
+### Relevé du Worker à ×6
+
+Une paire diagnostique de 16 s par colonie, avec les mêmes builds et rechargement avant chaque bras, actualise le partage du temps du Worker. A et B ont le même code de simulation. Le temps actif comprend aussi les coûts de préparation hors des trois colonnes détaillées.
+
+| Colonie | Simulation, ms/macro-tic A → B | Encodage et préparation, ms A → B | Observation, ms A → B | Actif, ms A → B | Macro-tics confirmés/s A → B |
+|---|---:|---:|---:|---:|---:|
+| Yes | 20,96 → 22,03 | 6,97 → 7,25 | 1,02 → 1,05 | 30,54 → 32,00 | 31,50 → 30,66 |
+| Les Forges | 27,44 → 27,07 | 7,52 → 7,28 | 1,38 → 1,31 | 38,86 → 38,11 | 25,23 → 25,71 |
+
+Le débit évolue en sens opposés selon la colonie. Le temps actif dépasse 27,8 ms dans les quatre fenêtres. Ce relevé unique par colonie sert au diagnostic du budget Worker.
+
+Le profil du Worker isolé se prend sur environ 25 s après cinq secondes de chauffe. La faune compte 4 146 ms inclusives sur Yes et 2 705 aux Forges, dont 1 129 et 882 ms de promenade. La planification compte 2 451 et 1 901 ms. L’observation des acteurs donne 699 et 952 ms. Aux Forges, l’encodeur binaire des phases donne 824 ms, dont 799 ms propres dans la marche des objets. Ce dernier parcours relit les clés et descripteurs de données déjà capturées. Supprimer cette seconde lecture demande une preuve d’appartenance des copies, qui couvre les alias et les entrées publiques. Ce relevé n’ajoute aucun changement au Worker. Données `counter38-*` et `worker38b-*` sous `tmp/perf-20261202/perf38/`.
+
 ## `codex-perf37` · Travail du fil principal dans les images longues
 
 Témoin `8cbe5351a`, schéma 487. Le client Chrome WebGPU recharge Yes avant chaque passage de 50 s à ×1, avec un seul client et le son et la musique coupés. La première ouverture du profileur CPU a suspendu son échantillonnage pendant 2,17 s. Ce passage de mise au point (`base37`) est écarté. La trace `cpu37` active le profileur et attend son démarrage avant de relever la première image. Elle arrête le relevé des images avant de fermer le profil.
