@@ -1,4 +1,4 @@
-import {CORE_BACKSTORIES_370,isCoreBackstoryId370,type CoreBackstoryId370} from './core-backstories-370.ts';
+import {coreBackstoryRoleAllowed370,type CoreBackstoryId370} from './core-backstories-370.ts';
 import {BACKGROUND_ADULT_MIN_TICKS} from './colonist-backgrounds.ts';
 
 /** A source adulthood loaded by Pawn_StoryTracker.ExposeData before the
@@ -11,7 +11,7 @@ export function validImportedAdulthood426(value:unknown,adulthood:unknown,versio
   if(version<426||!value||typeof value!=='object'||Array.isArray(value)||Object.getPrototypeOf(value)!==Object.prototype)return false;
   const p=value as ImportedAdulthood426;
   return Reflect.ownKeys(value).length===2&&Object.hasOwn(value,'def')&&Object.hasOwn(value,'biologicalTicks')
-    &&p.def===adulthood&&isCoreBackstoryId370(p.def)&&CORE_BACKSTORIES_370[p.def].slot==='adulthood'
+    &&p.def===adulthood&&coreBackstoryRoleAllowed370(p.def,'adulthood',version)
     &&Number.isSafeInteger(p.biologicalTicks)&&p.biologicalTicks>=0&&p.biologicalTicks<BACKGROUND_ADULT_MIN_TICKS
     &&Number.isSafeInteger(currentAge)&&p.biologicalTicks<=currentAge;
 }

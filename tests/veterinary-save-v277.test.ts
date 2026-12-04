@@ -1,5 +1,6 @@
 import {expect,test} from 'vitest';
 import {declaredAnimalClinicPatient,historicalAnimalClinic} from './scenarios/animal-clinic-save.ts';
+import {fixtureBuilding} from './scenarios/deconstruction.ts';
 import {numberOnlyWorld} from './scenarios/old-schema.ts';
 import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
@@ -89,12 +90,16 @@ test('a second doctor or grouped leading reservation cannot borrow the patient',
 
 test('shared medicine claims include amputation and implant sources, separately from total quantity',()=>{
   const {w,doctor,pile}=care();pile.quantity=25;
+  const bed=fixtureBuilding(w,'bed',9,13);
+  // Reservation-only projection of already located operations. An unlocated
+  // pickup reserves the whole source stack, rather than its eventual dose.
+  const located={patientId:doctor.id,part:'left-arm' as const,bedId:bed.id,spot:{x:9,z:12},progress:0,workCore:0};
   for(let i=0;i<9;i++){
     const other:Pawn=structuredClone(doctor);other.id=w.nextId++;delete other.animalCare;
-    other.surgery={phase:'pickup',medicine:{item:'medicine',sourcePileId:pile.id,carryPileId:null,quantity:1}} as never;w.pawns.push(other);
+    other.surgery={...located,phase:'pickup',medicine:{item:'medicine',sourcePileId:pile.id,carryPileId:null,quantity:1}};w.pawns.push(other);
   }
   expect(medicineClaims(w,pile.id)).toBe(10);expect(reservedSource(w,pile.id)).toBe(10);expect(validVeterinaryCareTransport(w,212)).toBe(true);
   const implant:Pawn=structuredClone(doctor);implant.id=w.nextId++;delete implant.animalCare;
-  implant.surgery={phase:'pickup',ingredients:[{pileId:pile.id,item:'medicine',quantity:2,stage:'source',cell:{x:9,z:12}}]} as never;w.pawns.push(implant);
+  implant.surgery={...located,phase:'pickup',ingredients:[{pileId:pile.id,item:'medicine',quantity:2,stage:'source',cell:{x:9,z:12}}]};w.pawns.push(implant);
   expect(medicineClaims(w,pile.id)).toBe(11);expect(reservedSource(w,pile.id)).toBe(12);expect(validVeterinaryCareTransport(w,212)).toBe(false);
 });

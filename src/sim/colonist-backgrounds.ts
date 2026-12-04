@@ -2,7 +2,7 @@ import {validImportedAdulthood426} from './imported-adulthood-426.ts';
 import { TICKS_PER_DAY, type Pawn, type WorkType } from './types.ts';
 import type { HumanAge } from './human-age.ts';
 import { TRAITS,traitDisablingWorkTag } from './traits.ts';
-import { CORE_BACKSTORIES_370,CORE_SKILL_EXTRA_TAGS_370,CORE_WORK_TYPE_TAGS_370,isCoreBackstoryId370,type CoreBackstoryId370 } from './core-backstories-370.ts';
+import { CORE_BACKSTORIES_370,CORE_SKILL_EXTRA_TAGS_370,CORE_WORK_TYPE_TAGS_370,isCoreBackstoryId370,coreBackstoryRoleAllowed370,type CoreBackstoryId370 } from './core-backstories-370.ts';
 
 export type BackgroundWorkTag = 'manual-dumb' | 'manual-skilled' | 'caring' | 'social' | 'intellectual' | 'plant-work' | 'artistic' | 'animals' | 'hunting' | 'violent' | 'firefighting'
   /** Schema 370: the other Core WorkTags, only ever disabled by a Core backstory. */
@@ -127,10 +127,10 @@ export function validBackground(value:unknown,version:number,age?:HumanAge):bool
  * pairing rule is a draw rule, not a pawn invariant (its fallback and fixed
  * kind stories may break it), so it is not required of a record. */
 function validCoreBackground370(b:Record<string,unknown>,version:number,age:HumanAge):boolean {
-  if(version<370||!isCoreBackstoryId370(b.childhood)||CORE_BACKSTORIES_370[b.childhood].slot!=='childhood')return false;
+  if(!coreBackstoryRoleAllowed370(b.childhood,'childhood',version))return false;
   const receipt=Object.hasOwn(b,'importedAdulthood426');
   if(receipt&&!validImportedAdulthood426(b.importedAdulthood426,b.adulthood,version,age.biologicalTicks))return false;
   if(!Object.hasOwn(b,'adulthood'))return !receipt;
-  return isCoreBackstoryId370(b.adulthood)&&CORE_BACKSTORIES_370[b.adulthood].slot==='adulthood'&&Number.isSafeInteger(age.biologicalTicks)
+  return coreBackstoryRoleAllowed370(b.adulthood,'adulthood',version)&&Number.isSafeInteger(age.biologicalTicks)
     &&(age.biologicalTicks>=BACKGROUND_ADULT_MIN_TICKS||receipt);
 }

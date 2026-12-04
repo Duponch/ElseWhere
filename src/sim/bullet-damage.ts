@@ -7,6 +7,7 @@ import { healthRandom,reconcilePawnHealth,updatePawnHealth } from './health.ts';
 import { notifyVisitorImpact389 } from './visitor-hostility-384.ts';
 import {noteAssistHarm482} from './assist-colony-482.ts';
 import {effectiveCore297} from './core-phase-297.ts';
+import {prepareColonistExternalHarm486} from './colonist-harm-486.ts';
 import type { Cell,Pawn,World } from './types.ts';
 
 /** Damage producer only. No command, projectile emission or target acquisition.
@@ -17,7 +18,8 @@ export function damageUnarmoredPawnWithBullet(world:World,pawn:Pawn,hit:Unarmore
   if(world.schemaVersion<54)throw new Error('Bullet impact requires schema 54');
   if(!world.pawns.includes(pawn))throw new Error('Impact target is not in this world');
   if(pawn.state==='dead'||!hit.damage)return null;
-  if(world.schemaVersion>=396&&receiveShieldHit396(world,pawn,hit.damage,'ranged',source?.core,from)==='absorbed')return null;
+  const harm=prepareColonistExternalHarm486(world,pawn,source?.core);
+  if(world.schemaVersion>=396&&receiveShieldHit396(world,pawn,hit.damage,'ranged',source?.core,from)==='absorbed'){harm();return null;}
   if(!pawn.health||pawn.health.tick<world.tick)updatePawnHealth(world,pawn);
   if(pawn.health?.death)return null;
   const randomState={rng:world.rng};
@@ -27,8 +29,8 @@ export function damageUnarmoredPawnWithBullet(world:World,pawn:Pawn,hit:Unarmore
   // Schema 361: Tough (IncomingDamageFactor 0.5) scales the damage, never the armor draws.
   const tough=toughDamage361(pawn,hit.damage);
   const impact=resolveUnarmoredBullet(pawn.health??createMedicalRecord(world.tick),tough===hit.damage?hit:{...hit,damage:tough},()=>healthRandom(randomState),protection.protect);
-  if(!impact.selected)return impact;
-  protection.commit();world.rng=randomState.rng;pawn.health=impact.record;
+  if(!impact.selected){harm();return impact;}
+  protection.commit();harm();world.rng=randomState.rng;pawn.health=impact.record;
   if(pawn.assist482!==undefined&&impact.layers.length)noteAssistHarm482(world,pawn,source?.core??effectiveCore297(world));
   const deathSource=source&&notifyVisitorImpact389(world,pawn,tough,source.core,source.launcherKey,source.intendedKey);
   reconcilePawnHealth(world,pawn,undefined,true,false,deathSource);

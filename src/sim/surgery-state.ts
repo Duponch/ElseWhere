@@ -11,6 +11,8 @@ export type SurgicalPart=import('./body-definition.ts').BodyPartId;
 export interface SurgicalIngredient {
   pileId:number;item:'wood'|MedicineItem|import('./prosthetic-content-273.ts').ProstheticItem273;quantity:number;
   stage:'source'|'held'|'placed';cell:Cell;
+  /** A merged deposit can have a whole-stack physical claim or no claim on the surviving target. */
+  claim485?:'none'|'whole';
 }
 /** Patient intent survives the ordinary work interruption caused by anesthesia. */
 export interface SurgeryRequest {part:SurgicalPart;requestedAt:number;implant?:ArtificialPartKind;removeArtificial273?:ArtificialPartKind;harvest405?:true;cureScaria425?:true;removePart459?:true;common458?:CommonSurgery458;exciseCarcinoma460?:ExciseCarcinomaChoice460}

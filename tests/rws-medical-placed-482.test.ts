@@ -23,6 +23,7 @@ import type {SurgicalIngredient} from '../src/sim/surgery-state.ts';
 import type {AnimalSurgeryOperation466} from '../src/sim/animal-surgery-466.ts';
 import {surgeryCamp} from './helpers/surgery-v192.ts';
 import {declaredAnimalClinicPatient} from './scenarios/animal-clinic-save.ts';
+import {asNumberOnly,asOldSchema} from './scenarios/old-schema.ts';
 
 const original=readRwsSave(readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8'));
 type Recipe='ExciseCarcinoma'|'Anesthetize'|'Euthanize'|'RemoveBodyPart';
@@ -113,14 +114,75 @@ it.each([['human','ExciseCarcinoma'],['animal','ExciseCarcinoma'],['animal','Ane
  expect(serializeWorld(w)).toBe(serializeWorld(copy));check(w);
 },120000);
 
-it.each(['physical-claim','queue','merged-stack','work','deposit'] as const)('refuses a contradictory staged human proof (%s) transactionally',kind=>{
+it.each(['physical-claim','queue','missing-portion','work','deposit'] as const)('refuses a contradictory staged human proof (%s) transactionally',kind=>{
  const f=preparation('human'),{w,doctor,patient,ctx,sourceDoctor}=f;
  if(kind==='physical-claim')at(ctx.map.node,'physicalInteractionReservationManager/reservations')!.children.pop();
  if(kind==='queue')at(sourceDoctor.node,'jobs/curJob/targetQueueB')!.children.push(parseXml('<li>Thing_Dose1</li>'));
- if(kind==='merged-stack')markPileContentWrite379(w.piles.find(p=>p.id===f.ingredients[0]!.pileId)!).quantity++;
+ if(kind==='missing-portion')markPileContentWrite379(w.piles.find(p=>p.id===f.ingredients[0]!.pileId)!).quantity--;
  if(kind==='work')at(sourceDoctor.node,'jobs/curDriver/workLeft')!.text='1';
  if(kind==='deposit')at(sourceDoctor.node,'jobs/curJob/targetC')!.text=raw(w,{x:0,z:0});
  const before={doctor:structuredClone(doctor),health:structuredClone(patient.health),piles:structuredClone(w.piles),rng:w.rng,next:w.nextId};
  f.admit();expect(doctor.surgery).toBeUndefined();expect(doctor).toEqual(before.doctor);expect(patient.health).toEqual(before.health);expect(w.piles).toEqual(before.piles);expect(w.rng).toBe(before.rng);expect(w.nextId).toBe(before.next);
  expect((patient as Pawn).surgeryRequest?.exciseCarcinoma460).toEqual({conditionId:1});expect(ctx.notes.after.get('active-jobs')??0).toBe(0);check(w);
+},120000);
+
+it.each([['human','none'],['human','whole'],['animal','none'],['animal','whole']] as const)('preserves a %s merged portion with a %s claim',(domain,claim485)=>{
+ const f=preparation(domain),{w,doctor,patient,ctx,sourceDoctor}=f,i=f.ingredients.at(-1)!;
+ const pile=w.piles.find(p=>p.id===i.pileId)!;
+ const originalQuantity=i.quantity+3;
+ markPileContentWrite379(pile).quantity=originalQuantity;
+ const job=at(sourceDoctor.node,'jobs/curJob')!;
+ const last=at(job,'targetB')!.text;
+ if(claim485==='none'){
+  at(job,'targetB')!.text=''; // The carried object was destroyed by the merge.
+  for(const path of ['reservationManager/reservations','physicalInteractionReservationManager/reservations']){
+   const rows=at(ctx.map.node,path)!;
+   rows.children.splice(0,rows.children.length,...rows.children.filter(r=>at(r,'target')?.text!==last));
+  }
+ }
+ at(ctx.map.things.find(t=>'Thing_'+t.id===last)!.node,'stackCount')!.text=String(originalQuantity);
+ refreshStock(w);
+ if(domain==='animal'){
+  const neutral=serializeWorld(w);
+  expect(serializeWorld(deserializeWorld(asOldSchema(neutral,484)))).toBe(asNumberOnly(neutral,484));
+ }
+ f.admit();
+ const task=domain==='human'?doctor.surgery:doctor.animalCare;
+ expect(task?.ingredients?.at(-1)).toEqual({...i,claim485});
+ expect(pile.quantity).toBe(originalQuantity);expect(reservedSource(w,pile.id)).toBe(claim485==='whole'?pile.quantity:0);
+ const json=serializeWorld(w);
+ expect(()=>deserializeWorld(asOldSchema(json,484))).toThrow(/Invalid version484 save/);
+ const copy=deserializeWorld(json);stepWorld(w,20);stepWorld(copy,20);
+ expect(patient.health?.anesthetic).toBeDefined();
+ expect(pile.quantity).toBe(originalQuantity-Number(f.ingredients[0]===i));
+ expect(reservedSource(w,pile.id)).toBe(claim485==='whole'?pile.quantity:0);
+ expect(serializeWorld(w)).toBe(serializeWorld(copy));check(w);
+},120000);
+
+it('resumes a single human dose already on the ground without transferring it to the doctor',()=>{
+ const f=preparation('human'),{w,doctor,patient,ctx,sourceDoctor}=f,i=f.ingredients.at(-1)!;
+ const bill=at(ctx.map.things[1]!.node,'billStack/bills/li')!;
+ at(bill,'recipe')!.text='Anesthetize';
+ bill.children[bill.children.findIndex(n=>n.name==='part')]=parseXml('<part IsNull="True"/>');
+ at(bill,'ingredientFilter/allowedDefs')!.children.unshift(parseXml('<li>MedicineHerbal</li>'));
+ const job=at(sourceDoctor.node,'jobs/curJob')!,last=at(job,'targetB')!.text;
+ const placed=at(job,'placedThings')!;placed.children.splice(0,placed.children.length-1);
+ at(placed.children[0],'count')!.text='1';at(job,'count')!.text='1';
+ for(const path of ['reservationManager/reservations','physicalInteractionReservationManager/reservations']){
+  const rows=at(ctx.map.node,path)!;
+  rows.children.splice(0,rows.children.length,...rows.children.filter(r=>[last,'Thing_Patient1'].includes(at(r,'target')?.text??'')));
+ }
+ w.piles=w.piles.filter(p=>p.id!==f.ingredients[0]!.pileId);
+ markPileContentWrite379(w.piles.find(p=>p.id===i.pileId)!).quantity=1;
+ refreshStock(w);
+ f.admit();
+ expect(doctor.surgery).toMatchObject({common458:'anesthetize',phase:'approach',ingredients:[{...i,quantity:1}]});
+ expect(doctor.surgery?.medicine).toBeUndefined();expect(patient.health?.anesthetic).toBeUndefined();
+ expect(reservedSource(w,i.pileId)).toBe(1);
+ const json=serializeWorld(w);
+ expect(()=>deserializeWorld(asOldSchema(json,484))).toThrow(/Invalid version484 save.*surgery/is);
+ const copy=deserializeWorld(json);stepWorld(w,20);stepWorld(copy,20);
+ expect(patient.health?.anesthetic).toBeDefined();
+ expect(w.piles.some(p=>p.id===i.pileId)).toBe(false);expect(doctor.surgery).toBeUndefined();
+ expect(serializeWorld(w)).toBe(serializeWorld(copy));check(w);
 },120000);

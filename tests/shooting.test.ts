@@ -9,6 +9,7 @@ import { startTravel } from '../src/sim/movement';
 import { PresentationChanges } from '../src/bridge/presentation-changes';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots';
 import { campaignPresentation } from '../src/sim/secondary-site-presentation';
+import { mapNeedLocalTicks467 } from '../src/sim/map-need-cadence-467';
 import type { World } from '../src/sim/types';
 
 const fire=(w:World)=>applyCommand(w,{type:'shoot',pawnIds:[w.pawns[0].id],targetId:w.pawns[1].id});
@@ -87,14 +88,28 @@ test('fractional cadence, fall between cycles and an emitted bullet outlive inte
   for(let i=0;i<5;i++){stepWorld(stopped);stepWorld(resumed);expect(resumed).toEqual(stopped);expect(validateWorld(stopped)).toEqual([]);if(stopped.projectiles?.find(p=>p.id===bulletId)?.arrival)arrived=true;}
   expect(stopped.pawns[0].shooting).toBeUndefined();expect(arrived).toBe(true);
   for(const phase of ['aim','cooldown','undrafted-cooldown']) {
-    const exhausted=firingCamp(),shooter=exhausted.pawns[0];fire(exhausted);
+    const exhausted=firingCamp(),shooter=exhausted.pawns[0];
+    // Keep the emitted bullet's impact outside the sleeper's 12-cell wake radius.
+    exhausted.pawns[1].x=22;expect(fire(exhausted).ok).toBe(true);
     if(phase!=='aim')stepWorld(exhausted,2);
     if(phase==='undrafted-cooldown')applyCommand(exhausted,{type:'draft',pawnIds:[shooter.id],enabled:false});
     const emitted=exhausted.projectiles?.[0]?.id;
+    if(phase==='aim')expect(emitted).toBeUndefined();else expect(emitted).toBeDefined();
     shooter.rest=0;shooter.collapsePending=true;stepWorld(exhausted);
-    expect(shooter.shooting,phase).toBeUndefined();expect(shooter.state,phase).toBe('sleeping');expect(shooter.rest).toBeGreaterThan(0);
+    expect(shooter.shooting,phase).toBeUndefined();expect(shooter.state,phase).toBe('sleeping');
     expect(validateWorld(exhausted),phase).toEqual([]);
     if(emitted)expect(exhausted.projectiles?.some(p=>p.id===emitted)).toBe(true);
-    const copy=deserializeWorld(serializeWorld(exhausted));stepWorld(exhausted,8);stepWorld(copy,8);expect(copy).toEqual(exhausted);
+    // Collapse interrupts immediately; recovery occurs only at the next actual
+    // hashed need boundary, with identical continuation after save/reload.
+    const rest=shooter.rest,copy=deserializeWorld(serializeWorld(exhausted));
+    let recoveryTick=exhausted.tick+1;
+    while(recoveryTick<exhausted.tick+15&&!mapNeedLocalTicks467(exhausted.schemaVersion,shooter.id,recoveryTick))recoveryTick++;
+    expect(mapNeedLocalTicks467(exhausted.schemaVersion,shooter.id,recoveryTick)).toBe(15);
+    while(exhausted.tick<recoveryTick){
+      stepWorld(exhausted);stepWorld(copy);expect(copy).toEqual(exhausted);
+      expect(shooter.state,phase).toBe('sleeping');
+      if(exhausted.tick<recoveryTick)expect(shooter.rest,phase).toBe(rest);
+      else expect(shooter.rest,phase).toBeGreaterThan(rest);
+    }
   }
 });

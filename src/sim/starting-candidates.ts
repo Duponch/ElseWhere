@@ -149,17 +149,22 @@ function createStreamRoster447(seed:number,rules:StartingCandidateRules,version:
  * these inputs so a reorder or reroll can never change an existing replay.
  * The full Core world-name registry is still outside this starter model. */
 function nameContextForRoster(seed:number,roster:readonly StartingCandidateDescriptor[],bank:StartingNameBank,version:number,scenario:ClassicScenarioSelection436,exceptSerial?:number):StartingNameContext {
- const usedWords:string[]=[],usedNicknames:string[]=[];
+ const usedWords:string[]=[],usedNicknames:string[]=[],usedFullNames:[string,string][]=[];
  for(const descriptor of roster){
   if(descriptor.serial===exceptSerial)continue;
-  if(descriptor.nameOverride!==undefined){usedWords.push(descriptor.nameOverride);continue;}
+  if(descriptor.nameOverride!==undefined){
+   usedWords.push(descriptor.nameOverride);
+   if(bank.solidBios487)usedNicknames.push(descriptor.nameOverride);
+   continue;
+  }
   if(descriptor.birthCounter447===undefined||!descriptor.nameContext)throw Error('Le catalogue des noms doit appartenir à tous les candidats.');
   const generated:{name?:StartingNameTriple}={};
   drawStartingCandidate447(WorldGenerationRandom.fromState({seed,counter:descriptor.birthCounter447}),descriptor.serial,scenario,NAMES,version,descriptor.nameContext,value=>{generated.name=value;});
   if(!generated.name)throw Error('Le nom du candidat est absent du flux capturé.');
-  usedWords.push(generated.name.first,generated.name.nick,generated.name.last);usedNicknames.push(generated.name.nick);
+  usedWords.push(...[generated.name.first,generated.name.nick,generated.name.last].filter(Boolean));usedNicknames.push(generated.name.nick);
+  usedFullNames.push([generated.name.first,generated.name.last]);
  }
- return startingNameContext(bank,usedWords,usedNicknames);
+ return startingNameContext(bank,usedWords,usedNicknames,usedFullNames);
 }
 /** Independently addressed renewal (legacy/programmatic callers). A captured
  * roster needs rerollStartingCandidateForRoster, which owns its live counter.

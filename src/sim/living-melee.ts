@@ -30,6 +30,7 @@ import { isManhunterRevengeSchema348,rollManhunterOnHarm348 } from './animal-man
 import { delayMechanoidImpact,mechanoidProtection } from './mechanoid-impact.ts';
 import {notifyVisitorHarm384} from './visitor-hostility-384.ts';
 import {noteAssistHarm482} from './assist-colony-482.ts';
+import {prepareColonistExternalHarm486} from './colonist-harm-486.ts';
 
 /** The same anatomical transaction serves both directions of interspecies
  * combat. Recovery is installed before injury can interrupt either actor. */
@@ -67,6 +68,7 @@ export function strikeLivingTarget(w:World,attacker:LivingTarget,target:LivingTa
     w.rng=randomState.rng;
     if(isAnimalTarget(target))advanceAnimalHealth(w,target);else if(isPawnTarget(target)&&(!target.health||target.health.tick<w.tick))updatePawnHealth(w,target);
     randomState.rng=w.rng;
+    const harm=isPawnTarget(target)?prepareColonistExternalHarm486(w,target,core):undefined;
     const category=['toxic-bite','bite','cut','stab','scratch'].includes(tool.kind)?'sharp':'blunt';
     const protection=isPawnTarget(target)?apparelProtection(w,target,category,tool.penetration,random):undefined;
     const record=target.health??(isAnimalTarget(target)?createAnimalMedicalRecord256(w,target):{...createMedicalRecord(w.tick),...(isMechanoidTarget(target)?{body:target.mechKind}:{})});
@@ -81,7 +83,7 @@ export function strikeLivingTarget(w:World,attacker:LivingTarget,target:LivingTa
       }
     }
     if(w.schemaVersion>=256&&tool.kind==='toxic-bite'&&!isMechanoidTarget(target)){applyToxicBite256(impact.record,impact.totalDamageDealt,isAnimalTarget(target)?animalBodySize(target):1,toxicResistance256(target),random,!!options.huntingForFood);reconcileMedicalDeath(impact.record);}
-    protection?.commit();injured=impact.layers.length>0;stun=impact.stun;
+    protection?.commit();harm?.();injured=impact.layers.length>0;stun=impact.stun;
     if(isAnimalTarget(target)){
       commitAnimalImpact(w,target,impact.record,randomState,core,combatTargetKey(attacker));
       // Schema 348, Notify_DamageTaken: a landed blow (even deflected) may enrage a wild animal.

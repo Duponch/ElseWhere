@@ -1,5 +1,6 @@
 import {ADULTHOODS,CHILDHOODS} from '../sim/colonist-backgrounds.ts';
-import {CORE_BACKSTORY_LIST_370} from '../sim/core-backstories-370.ts';
+import {CORE_BACKSTORIES_370,CORE_BACKSTORY_LIST_370} from '../sim/core-backstories-370.ts';
+import {CORE_SOLID_BACKSTORY_FACT_LIST_487,isCoreSolidBackstoryId487} from '../sim/core-solid-backstory-facts-487.ts';
 import {TRAITS} from '../sim/traits.ts';
 import {WORLD_FACTION_CHOICES} from '../ui/world-draft-controls.ts';
 import {STARTING_CANDIDATE_NAMES} from '../sim/starting-candidates.ts';
@@ -33,6 +34,7 @@ function make(category:LoreCategoryId,group:string,key:string,fields:Fields,sour
 
 const BACKGROUNDS=src('src/sim/colonist-backgrounds.ts','CHILDHOODS'),ADULT_BACKGROUNDS=src('src/sim/colonist-backgrounds.ts','ADULTHOODS');
 const CORE_STORIES=src('src/sim/core-backstory-texts-370.ts','CORE_BACKSTORY_TEXTS_370');
+const SOLID_STORIES=src('src/sim/core-solid-backstory-texts-487.ts','solidBackstoryText487');
 
 function histories():LoreEntry[] {
   const out:LoreEntry[]=[];
@@ -40,6 +42,11 @@ function histories():LoreEntry[] {
   for(const [key,story] of Object.entries(ADULTHOODS))out.push(make('histoires','adulte-elsewhere',key,{title:story.label,description:story.description},ADULT_BACKGROUNDS));
   for(const slot of ['childhood','adulthood'] as const)for(const story of CORE_BACKSTORY_LIST_370)if(story.slot===slot)
     out.push(make('histoires',slot==='childhood'?'enfance-base':'adulte-base',story.id,{title:story.label,shortTitle:story.labelShort,titleFemale:story.labelFemale,shortTitleFemale:story.labelShortFemale,description:story.description,reference:`BackstoryDef ${story.id}`},CORE_STORIES));
+  for(const fact of CORE_SOLID_BACKSTORY_FACT_LIST_487)if(isCoreSolidBackstoryId487(fact.id)){
+    const story=CORE_BACKSTORIES_370[fact.id];
+    for(const slot of fact.solidBioRoles)
+      out.push(make('histoires',slot==='childhood'?'enfance-biographies':'adulte-biographies',story.id,{title:story.label,shortTitle:story.labelShort,description:story.description,reference:`BackstoryDef ${story.id}`},SOLID_STORIES));
+  }
   return out;
 }
 function traits():LoreEntry[] {
@@ -91,8 +98,8 @@ function things():LoreEntry[] {
 }
 
 export const LORE_CATEGORIES:readonly LoreCategoryInfo[]=Object.freeze([
-  {id:'histoires',label:'Histoires',description:'Les passés des personnes, enfance et âge adulte : ceux écrits pour Elsewhere et les 166 du jeu de base, réécrits en français pour Elsewhere.',
-    groups:[{id:'enfance-elsewhere',label:'Enfance · Elsewhere'},{id:'adulte-elsewhere',label:'Âge adulte · Elsewhere'},{id:'enfance-base',label:'Enfance · jeu de base'},{id:'adulte-base',label:'Âge adulte · jeu de base'}],
+  {id:'histoires',label:'Histoires',description:'Enfances et vies adultes, avec les textes français d’Elsewhere.',
+    groups:[{id:'enfance-elsewhere',label:'Enfance · Elsewhere'},{id:'adulte-elsewhere',label:'Âge adulte · Elsewhere'},{id:'enfance-base',label:'Enfance · jeu de base'},{id:'adulte-base',label:'Âge adulte · jeu de base'},{id:'enfance-biographies',label:'Enfance · biographies'},{id:'adulte-biographies',label:'Âge adulte · biographies'}],
     pending:[]},
   {id:'traits',label:'Traits',description:'Chaque degré de trait, avec son nom et sa description. La description dit la règle du trait : une autre histoire peut la reformuler, pas la changer.',
     groups:[{id:'traits',label:'Traits'}],pending:[]},

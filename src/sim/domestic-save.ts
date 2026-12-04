@@ -113,7 +113,8 @@ function validVeterinaryTask(w:World,p:Pawn,version:number):boolean {
       if(!Array.isArray(c.ingredients)||c.ingredients.length>4||Object.keys(c.ingredients).length!==c.ingredients.length)return false;
       const ids=new Set<number>();
       for(const i of c.ingredients){
-        if(!obj(i)||!keys(i,['pileId','item','quantity','stage','cell'])||!int(i.pileId,1,w.nextId-1)||ids.has(Number(i.pileId))||!isMedicine(i.item as never)||!int(i.quantity,1,4)||!['source','held','placed'].includes(String(i.stage))
+        if(!obj(i)||!keys(i,['pileId','item','quantity','stage','cell'],version>=485?['claim485']:[])||Object.hasOwn(i,'claim485')&&(!['none','whole'].includes(String(i.claim485))||i.stage!=='placed')
+          ||!int(i.pileId,1,w.nextId-1)||ids.has(Number(i.pileId))||!isMedicine(i.item as never)||!int(i.quantity,1,4)||!['source','held','placed'].includes(String(i.stage))
           ||!obj(i.cell)||!keys(i.cell,['x','z'])||!int(i.cell.x,0,w.width-1)||!int(i.cell.z,0,w.height-1))return false;
         ids.add(Number(i.pileId));
       }

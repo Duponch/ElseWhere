@@ -15,6 +15,7 @@ import type { Pawn,World } from './types.ts';
 import type { WildAnimal } from './wildlife-state.ts';
 import { createMechaMedicalRecord,commitMechanoidImpact } from './mechanoid-health.ts';
 import { mechanoidProtection } from './mechanoid-impact.ts';
+import {prepareColonistExternalHarm486} from './colonist-harm-486.ts';
 import type { Mechanoid } from './mechanoid-state.ts';
 
 function localizedBurn(record:MedicalRecord,amount:number,random:()=>number,protect?:ImpactProtection,tough=1):boolean {
@@ -37,10 +38,11 @@ export function burnPawn(world:World,pawn:Pawn,amount:number):boolean {
     pendingLoss[pile.item]=total;
   }
   updatePawnHealth(world,pawn);if(pawn.health?.death)return false;
+  const harm=prepareColonistExternalHarm486(world,pawn);
   const state=ensureFireState(world),random=()=>fireRandom(state);
   const record=structuredClone(pawn.health??createMedicalRecord(world.tick));
   const worn=world.piles.filter(p=>p.owner.type==='apparel'&&p.owner.pawnId===pawn.id).map(p=>({id:p.id,item:p.item,quantity:p.quantity} as const));
-  const guard=apparelProtection(world,pawn,'heat',0,random),penetrated=localizedBurn(record,amount,random,guard.protect,incomingDamageFactor361(pawn));guard.commit();
+  const guard=apparelProtection(world,pawn,'heat',0,random),penetrated=localizedBurn(record,amount,random,guard.protect,incomingDamageFactor361(pawn));guard.commit();harm();
   for(const p of worn)if(!world.piles.some(i=>i.id===p.id))state.ledger.items[p.item]=(state.ledger.items[p.item]??0)+p.quantity;
   pawn.health=record;reconcilePawnHealth(world,pawn,undefined,true);
   const apparel=world.piles.filter(p=>p.owner.type==='apparel'&&p.owner.pawnId===pawn.id);

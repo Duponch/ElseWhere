@@ -40,7 +40,7 @@ export function spikeTrapImpactProjection(world:World){
   const mechPrimary=world.raids?.mechActive,mechExtras=world.raids?.extraMechActive261,mechOwners=mechRaidGroups261(world);
   const sameMechanicalOwners=()=>world.raids?.mechActive===mechPrimary&&world.raids?.extraMechActive261===mechExtras&&mechRaidGroups261(world).length===mechOwners.length&&mechRaidGroups261(world).every((g,i)=>g===mechOwners[i]);
   if(world.raids)view.raids={...world.raids,...mechPrimary?{mechActive:structuredClone(mechPrimary)}:{},...mechExtras!==undefined?{extraMechActive261:structuredClone(mechExtras)}:{}};
-  const roots=['pawns','piles','jobs','packed','wildlife','mechanoids','structures','resources','tiles','events','economy','raids','destroyed','scout','commercialTrip','group','bombWaves','thermal'] as const;
+  const roots=['pawns','piles','jobs','packed','wildlife','mechanoids','structures','resources','tiles','events','economy','raids','destroyed','scout','commercialTrip','group','bombWaves','thermal','lastColonistHarmCore486'] as const;
   const refs=roots.map(key=>[key,world[key]] as const);
   const nextId=world.nextId,schemaVersion=world.schemaVersion;
   const collections=[world.pawns,world.piles,world.jobs,world.packed,world.wildlife?.animals,world.mechanoids,
@@ -69,9 +69,11 @@ export function spikeTrapImpactProjection(world:World){
     const humanLordChanged=encoded(view.raids?.active)!==encoded(world.raids?.active);
     const extraLordsChanged=encoded(view.raids?.extraActive261)!==encoded(world.raids?.extraActive261);
     const destroyedChanged=encoded(view.destroyed)!==encoded(world.destroyed);
+    const harmChanged=view.lastColonistHarmCore486!==world.lastColonistHarmCore486;
     let used=false;
     return {adopt:()=>{
       if(used||world.nextId!==nextId||world.schemaVersion!==schemaVersion||refs.some(([key,ref])=>world[key]!==ref)||!sameMechanicalOwners()
+        ||harmChanged&&!writableSlot(world,'lastColonistHarmCore486')
         ||world.raids&&(groupChanged&&!writableSlot(world.raids,'mechActive')||extraMechChanged&&!writableSlot(world.raids,'extraMechActive261'))
         ||collections.some((a,i)=>a&&(a.length!==identities[i]!.length||a.some((item,n)=>item!==identities[i]![n])))
         ||dependencies.some((d,i)=>encoded(d)!==before[i])
@@ -87,6 +89,7 @@ export function spikeTrapImpactProjection(world:World){
       if(humanLordChanged&&world.raids)world.raids.active=view.raids?.active;
       if(extraLordsChanged&&world.raids)world.raids.extraActive261=view.raids?.extraActive261;
       if(destroyedChanged)world.destroyed=view.destroyed;
+      if(harmChanged)world.lastColonistHarmCore486=view.lastColonistHarmCore486;
       if(wavesChanged){world.bombWaves=view.bombWaves;world.nextId=view.nextId;}
       if(thermalChanged){if(view.thermal)world.thermal=view.thermal;else delete world.thermal;}
       return true;
