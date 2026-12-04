@@ -46,9 +46,13 @@ test('growth changes exact positions and compiled bounds without rewriting uncha
 
 test('real leaf loss, recovery, empty chunks and same-ID restoration still rewrite the selected triangles',()=>{
  const f=fixture();try{
-  f.layer.update(f.world,true);f.compile();const initial=f.meshes().flatMap(corners).sort(),versions=f.meshes().map(m=>m.geometry.index!.version);
+  f.layer.update(f.world,true);f.compile();const initial=f.meshes().flatMap(corners).sort(),versions=f.meshes().map(m=>m.geometry.index!.version),
+   ranges=f.meshes().map(m=>m.geometry.drawRange.count);
   const tree=f.world.resources[0]!;tree.plantLife={since:f.world.tick,age:0,darkTicks:0,leaflessAt:f.world.tick,nextCheck:f.world.tick+100};
-  f.layer.update(f.world,false);f.compile();expect(f.meshes().map(m=>m.geometry.index!.version)).not.toEqual(versions);
+  // The lost leaves leave the active range either by an index rewrite or, when
+  // they form its suffix, by a shorter draw range over the unchanged prefix.
+  f.layer.update(f.world,false);f.compile();
+  expect(f.meshes().some((m,i)=>m.geometry.index!.version!==versions[i]||m.geometry.drawRange.count<ranges[i]!)).toBe(true);
   expect(f.meshes().flatMap(corners).length).toBeLessThan(initial.length);
   expect(f.compiler.meshes().flatMap(corners).sort()).toEqual(f.meshes().flatMap(corners).sort());
   delete tree.plantLife;f.layer.update(f.world,false);f.compile();expect(f.meshes().flatMap(corners).sort()).toEqual(initial);
