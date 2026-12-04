@@ -163,6 +163,7 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<497&&o.smeltFilter)delete o.biocodeFilter497;
   if(version<495&&o.kind==='weapon'&&o.weapon&&typeof o.weapon==='object')delete (o.weapon as Record<string,unknown>).biocode495;
   if(version<457)delete o.organDecay457;
   if(version<458){

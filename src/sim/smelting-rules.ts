@@ -66,7 +66,7 @@ export function smeltingIngredientAllowed(bill:CookingBill,pile:MaterialPile):bo
     ||!Object.hasOwn(pile.weapon,'quality')||!Object.hasOwn(pile.weapon,'hitPoints')
     ||Object.keys(pile.weapon).some(k=>!['quality','hitPoints','forbidden','biocode495'].includes(k))||pile.weapon.forbidden!==undefined||!validWeaponBiocodeField495(pile.weapon,SCHEMA_VERSION,pile.item))return false;
   const weapon=pile.weapon,max=weaponMaxHitPoints(pile.item),quality=WEAPON_QUALITIES.indexOf(weapon.quality);
-  if(!Number.isInteger(weapon.hitPoints)||weapon.hitPoints<=0||weapon.hitPoints>max||quality<0)return false;
+  if(!Number.isInteger(weapon.hitPoints)||weapon.hitPoints<=0||weapon.hitPoints>max||quality<0||!billAllowsWeaponBiocode497(bill.biocodeFilter497,pile))return false;
   const hp=smeltingHitPointsPercent(weapon.hitPoints,max),filter=bill.smeltFilter;
   return hp>=filter.hpMin&&hp<=filter.hpMax&&quality>=WEAPON_QUALITIES.indexOf(filter.qualityMin)&&quality<=WEAPON_QUALITIES.indexOf(filter.qualityMax);
 }
@@ -99,3 +99,4 @@ export function validSmeltingProduct(item:unknown,quantity:unknown,recipe:unknow
   // Preserve each old metal/quantity frontier, even with no input left.
   return typeof quantity==='number'&&Number.isInteger(quantity)&&quantity>=1&&(item==='steel'?quantity<=(version>=270?25:19):item==='plasteel'?quantity<=(version>=270?25:version>=269?13:8):version>=269&&(item==='uranium'?quantity<=(version>=270?25:13):(item==='silver'||item==='gold')&&quantity<=(version>=270?250:125)));
 }
+import {billAllowsWeaponBiocode497} from './bill-weapon-biocode-497.ts';

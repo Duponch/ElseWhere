@@ -71,6 +71,8 @@ export function applyBillCommand(world:World,command:BillCommand,drops:DropPlan)
     bill.radius=s.radius;bill.destination=s.destination;
     if(Object.hasOwn(s,'apparelCount'))bill.apparelCount={...s.apparelCount!};else delete bill.apparelCount;
     if(bill.recipe==='smelt-or-destroy'||bill.recipe==='smelt-weapon'||bill.recipe==='smelt-apparel'||isDisposalRecipe(bill.recipe))bill.smeltFilter={...s.smeltFilter!};
+    if(s.biocodeFilter497===undefined)delete bill.biocodeFilter497;
+    else bill.biocodeFilter497=s.biocodeFilter497;
     if(isCremationRecipe(bill.recipe))bill.cremationFilter={...s.cremationFilter!};
     adjustBillReserveTarget289(bill,oldTarget);reconcileBillReservePause289(world,bill);
   }

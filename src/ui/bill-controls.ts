@@ -1,4 +1,5 @@
 import {smeltOrDestroyDescription433} from '../sim/smelt-or-destroy-content-433';
+import {BILL_WEAPON_BIOCODE_SCHEMA_497,billWeaponBiocode497,supportsBillWeaponBiocode497} from '../sim/bill-weapon-biocode-497';
 import {isSchema289OrLater} from '../sim/schema-compatibility-257.ts';
 import {isBionicRecipe383,isProstheticRecipe273,prostheticRequirements383,type BionicRecipe383} from '../sim/prosthetic-content-273';
 import {isSchema278OrLater,isSchema283OrLater} from '../sim/schema-compatibility-257';
@@ -15,7 +16,7 @@ import { countedProducts } from '../sim/cooking-bills';
 import {isApparelCountRecipe278,newApparelCountFilter278,validApparelCountFilter278} from '../sim/apparel-count-278';
 import { queryCookingBillStatus } from '../sim/cooking-diagnostics';
 import type { ApparelCountFilter278,BillSettings,CookingBill } from '../sim/cooking-types';
-import type { Command, Structure, World } from '../sim/types';
+import { SCHEMA_VERSION, type Command, type Structure, type World } from '../sim/types';
 import {isCremationRecipe} from '../sim/cremation-content';
 import {isSmeltingRecipe} from '../sim/smelting-rules';
 import {isDisposalRecipe} from '../sim/burn-apparel-content';
@@ -51,7 +52,7 @@ const biofuelRecipeDescription=(recipe:ProductionRecipe)=>recipe==='chemfuel-fro
   ?'70 bois → 35 biocarburants · 200 ticks à vitesse normale · travail Artisanat · raffinerie alimentée'
   :'3,5 nutrition (70 unités crues) → 35 biocarburants · mélange accepté · 250 ticks à vitesse normale · filtre végétal initial, viandes et lait au choix · travail Artisanat · raffinerie alimentée';
 
-export function billControls(station:Structure,send:(command:Command)=>void,readWorkerOptions?:BillWorkerOptionsReader283):HTMLElement {
+export function billControls(station:Structure,send:(command:Command)=>void,readWorkerOptions?:BillWorkerOptionsReader283,version:number=SCHEMA_VERSION):HTMLElement {
   const root=document.createElement('section');root.className='bill-controls';
   const title=document.createElement('h3');title.textContent='Factures';root.append(title);
   for(const [index,recipe] of stationRecipes(station).entries()){const add=document.createElement('button');add.dataset.addRecipe=recipe;add.id=index===0?'add-cooking-bill':`add-bill-${recipe}`;add.textContent=`Ajouter : ${PRODUCTION_RECIPES[recipe].label.toLowerCase()}`;if(isProstheticRecipe273(recipe))add.title=isBionicRecipe383(recipe)?bionicRecipeDescription383(recipe):prostheticRecipeDescription273;if(isSmithingRecipe267(recipe))add.title=smithingRecipeDescription(recipe);if(isCremationRecipe(recipe))add.title=cremationDescription;if(isDisposalRecipe(recipe))add.title=burnApparelDescription;if(isSmeltingRecipe(recipe))add.title=recipe==='smelt-or-destroy'?smeltOrDestroyDescription433:recipe==='smelt-slag'?slagDescription256:smeltingDescription;if(biofuelRecipe(recipe))add.title=biofuelRecipeDescription(recipe);if(isArtRecipe(recipe))add.title=`Art · ${artMaterialCount(recipe)} unités d’un seul matériau · Artistique détermine la qualité`;if(recipe==='brew-wort')add.title=brewingRecipeDescription;if(recipe==='make-pemmican')add.title=pemmicanRecipeDescription;if(recipe==='cook-simple-meal-bulk')add.title='40 ingrédients crus · 4 repas simples · Cuisine';if(recipe==='cook-fine-meal-bulk')add.title='20 protéines (viande ou lait) + 20 végétaux · 4 plats raffinés · Cuisine 6';if(recipe==='cook-vegetarian-fine-meal-bulk')add.title='60 végétaux crus ou lait · 4 plats raffinés végétariens · Cuisine 6';if(recipe==='cook-carnivore-fine-meal-bulk')add.title='60 viandes crues · 4 plats raffinés carnivores · Cuisine 6';if(recipe==='cook-lavish-meal-bulk')add.title='40 protéines (viande ou lait) + 40 végétaux · 4 plats gastronomiques · Cuisine 8';if(recipe==='cook-vegetarian-lavish-meal-bulk')add.title='100 végétaux crus ou lait · 4 plats gastronomiques végétariens · Cuisine 8';if(recipe==='cook-carnivore-lavish-meal-bulk')add.title='100 viandes crues · 4 plats gastronomiques carnivores · Cuisine 8';add.onclick=()=>send({type:'bill-add',structureId:station.id,recipe});root.append(add);}
@@ -112,6 +113,9 @@ export function billControls(station:Structure,send:(command:Command)=>void,read
       const qualities=WEAPON_QUALITIES.map(q=>[q,qualityLabel[q]] as [string,string]);
       details.append(hpMin,hpMax,select('qualityMin','Qualité minimum',qualities,filter.qualityMin),select('qualityMax','Qualité maximum',qualities,filter.qualityMax));
     }
+    const filterBiocode=version>=BILL_WEAPON_BIOCODE_SCHEMA_497&&supportsBillWeaponBiocode497(bill.recipe);
+    if(filterBiocode)details.append(input('allowBiocoded','Armes à verrou biométrique','checkbox',bill.biocodeFilter497!=='uncoded-only'&&bill.biocodeFilter497!=='neither'),
+      input('allowUncoded','Armes sans verrou biométrique','checkbox',bill.biocodeFilter497!=='coded-only'&&bill.biocodeFilter497!=='neither'));
     if(isCremationRecipe(bill.recipe)){const filter=bill.cremationFilter!;for(const [key,label] of [['colonists','Colons'],['strangers','Étrangers'],['fresh','Corps frais'],['rotting','Corps pourris'],['desiccated','Corps desséchés']] as const)details.append(input(key,label,'checkbox',filter[key]));}
     details.append(...PRODUCTION_RECIPES[bill.recipe].inputs.map(i=>input(i,ITEM_DEFINITIONS[i].label,'checkbox',bill.filters[i]??false)),input('radius','Rayon depuis le poste','number',String(bill.radius)),...(isCremationRecipe(bill.recipe)||isDisposalRecipe(bill.recipe))?[]:[select('destination','Produit',[['stockpile','Meilleur stockage'],['drop','Déposer au sol']],bill.destination)]);form.append(details);
     const apply=document.createElement('button');apply.dataset.applyBill=String(bill.id);apply.textContent='Appliquer la facture';
@@ -168,6 +172,10 @@ export function billControls(station:Structure,send:(command:Command)=>void,read
       const settings:BillSettings={mode:field('mode').value as BillSettings['mode'],target:Number(field('target').value),suspended:(field('suspended') as HTMLInputElement).checked,filters:Object.fromEntries(PRODUCTION_RECIPES[bill.recipe].inputs.map(i=>[i,(field(i) as HTMLInputElement).checked])),radius:Number(field('radius').value),destination:isCremationRecipe(bill.recipe)||isDisposalRecipe(bill.recipe)?'drop':field('destination').value as BillSettings['destination']};
       if(isCremationRecipe(bill.recipe))settings.cremationFilter={colonists:(field('colonists') as HTMLInputElement).checked,strangers:(field('strangers') as HTMLInputElement).checked,fresh:(field('fresh') as HTMLInputElement).checked,rotting:(field('rotting') as HTMLInputElement).checked,desiccated:(field('desiccated') as HTMLInputElement).checked};
       if((bill.recipe==='smelt-or-destroy'||bill.recipe==='smelt-weapon'||bill.recipe==='smelt-apparel')||isDisposalRecipe(bill.recipe))settings.smeltFilter={hpMin:Number(field('hpMin').value),hpMax:Number(field('hpMax').value),qualityMin:field('qualityMin').value as WeaponQuality,qualityMax:field('qualityMax').value as WeaponQuality};
+      if(filterBiocode){
+        const filter=billWeaponBiocode497((field('allowBiocoded') as HTMLInputElement).checked,(field('allowUncoded') as HTMLInputElement).checked);
+        if(filter!==undefined)settings.biocodeFilter497=filter;
+      }
       const reserve=readReserve?.();if(reserve){if(apply.disabled||!validApparelCountFilter278(reserve))return;settings.apparelCount=reserve;}
       send({type:'bill-update',structureId:station.id,billId:bill.id,settings});
     };
@@ -187,6 +195,11 @@ export function updateBillControls(root:ParentNode,station:Structure,world:World
     apparelDrafts278.get(form)?.sync(bill,isSchema278OrLater(world.schemaVersion));
     workerDrafts283.get(form)?.sync(bill,isSchema283OrLater(world.schemaVersion));
     pauseDrafts289.get(form)?.refresh(world,bill,count);
-    if(!form.dataset.dirty)(form.querySelector('[data-field="target"]') as HTMLInputElement).value=String(bill.target);
+    if(!form.dataset.dirty){
+      (form.querySelector('[data-field="target"]') as HTMLInputElement).value=String(bill.target);
+      const coded=form.querySelector<HTMLInputElement>('[data-field="allowBiocoded"]'),uncoded=form.querySelector<HTMLInputElement>('[data-field="allowUncoded"]');
+      if(coded)coded.checked=bill.biocodeFilter497!=='uncoded-only'&&bill.biocodeFilter497!=='neither';
+      if(uncoded)uncoded.checked=bill.biocodeFilter497!=='coded-only'&&bill.biocodeFilter497!=='neither';
+    }
   }
 }

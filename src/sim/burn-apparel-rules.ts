@@ -61,7 +61,7 @@ export function disposalIngredientAllowed(bill:CookingBill,pile:MaterialPile):bo
   }
   const item=pile.item;
   const state=pile.kind==='apparel'&&isApparelItem(item)?pile.apparel:pile.kind==='weapon'&&isWeaponItem(item)?pile.weapon:undefined;
-  if(!state||state.forbidden||pile.quantity!==1)return false;
+  if(!state||state.forbidden||pile.quantity!==1||!billAllowsWeaponBiocode497(bill.biocodeFilter497,pile))return false;
   const max=isApparelItem(item)?APPAREL[item].hitPoints:isWeaponItem(item)?weaponMaxHitPoints(item):0;
   const quality=WEAPON_QUALITIES.indexOf(state.quality),filter=bill.smeltFilter;
   const hp=smeltingHitPointsPercent(state.hitPoints,max);
@@ -73,3 +73,4 @@ export function validDisposalIngredients(recipe:DisposalRecipe,parts:readonly un
   const part=parts[0] as Record<string,unknown>;return (recipe==='burn-drugs'?Number.isSafeInteger(part.quantity)&&Number(part.quantity)>0:part.quantity===1)
     &&DISPOSAL_INPUTS[recipe].some(item=>item===part.item);
 }
+import {billAllowsWeaponBiocode497} from './bill-weapon-biocode-497.ts';
