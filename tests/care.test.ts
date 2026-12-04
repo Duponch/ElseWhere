@@ -4,6 +4,7 @@ import { expect,test } from 'vitest';
 import { careCamp } from './scenarios/care';
 import { rescueCamp } from './scenarios/rescue';
 import { controlledInjury } from './scenarios/health';
+import { nextCoreNeedPulse } from './scenarios/needs-cadence';
 import { applyCommand,stepWorld } from '../src/sim/engine';
 import { serializeWorld,deserializeWorld,validateWorld } from '../src/sim/serialization';
 import { medicalBleed } from '../src/sim/injury-state';
@@ -12,6 +13,7 @@ import { releaseWork } from '../src/sim/work-release';
 import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots';
 import { campaignPresentation } from '../src/sim/secondary-site-presentation.ts';
 import { applyTending } from '../src/sim/tending.ts';
+import { humanRestGain398 } from '../src/sim/human-need-rates';
 import type { World } from '../src/sim/types';
 
 function valid(w:World){expect(validateWorld(w),JSON.stringify({tick:w.tick,p:w.pawns.map(p=>({id:p.id,state:p.state,need:p.need,tend:p.tend})),errors:validateWorld(w)})).toEqual([]);}
@@ -37,7 +39,17 @@ test('patient travels, reserves a medical bed, lies awake then sleeps; treatment
   until(w,()=>p.state==='resting');expect(p.rest).toBeLessThan(100);expect(p.medicalSleep).toBeUndefined();expect(p.need).toMatchObject({bedId:w.structures[0]!.id,phase:'sleep'});
   until(w,()=>d.tend?.phase==='tend');expect(Math.abs(d.x-p.x)+Math.abs(d.z-p.z)).toBe(1);replay(w,10);
   until(w,()=>!treatmentTarget(p));expect(d.skills.medicine.xp).toBe(175000);expect(d.tend).toBeUndefined();
-  until(w,()=>p.state==='resting'&&p.need?.kind==='sleep'&&p.need.medical==='bedrest');p.rest=50;stepWorld(w,2);expect(p.medicalSleep).toBe(true);expect(p.rest).toBeGreaterThan(50);replay(w);
+  until(w,()=>p.state==='resting'&&p.need?.kind==='sleep'&&p.need.medical==='bedrest');
+  p.rest=50;
+  const pulse=nextCoreNeedPulse(p.id,w.tick),bed=w.structures[0]!;
+  while(w.tick<pulse){
+    stepWorld(w);
+    expect(p.medicalSleep).toBe(true);
+    expect(p.need).toMatchObject({kind:'sleep',phase:'sleep',bedId:bed.id,medical:'bedrest'});
+    expect({x:p.x,z:p.z}).toEqual({x:bed.x,z:bed.z});
+    if(w.tick<pulse)expect(p.rest).toBe(50);
+  }
+  expect(p.rest).toBeCloseTo(50+100*150/26250*humanRestGain398(p),12);replay(w);
   const enc=new SnapshotEncoder(),dec=new SnapshotDecoder();const adopted=dec.adopt(structuredClone(enc.encode(w,0,6)));expect(adopted.status).toBe('applied');if(adopted.status==='applied')expect(adopted.world).toEqual(campaignPresentation(w));
   // Ordinary sleep must not hide the clinic from an injured, tired patient.
   const night=careCamp(),sleeper=night.pawns[1]!;sleeper.rest=40;sleeper.schedule.fill('sleep');

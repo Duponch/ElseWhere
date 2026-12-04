@@ -1,6 +1,6 @@
 import {isSchema256Or257} from './schema-compatibility-257.ts';
 import {WorldGenerationRandom,combineWorldSeed} from './world-generation-random.ts';
-import {createMedicalRecord} from './injury-state.ts';
+import {createMedicalRecord,medicalStatus} from './injury-state.ts';
 import {MALNUTRITION_UNIT} from './malnutrition.ts';
 import {classicStartCount436,type ClassicScenarioSelection436} from './classic-start-436.ts';
 import {constructHumanConditionMind256} from './human-condition-mind-256.ts';
@@ -10,7 +10,7 @@ import { FACTION_BACKSTORY_FILTERS_370,backstoryStream370,drawCoreBackground370,
 import { BACKGROUND_SKILL_IDS,backgroundSkillRefusal,backgroundWorkRefusal,violentWorkRefusal } from './colonist-backgrounds.ts';
 import { HUMAN_YEAR_TICKS,crashlandedHumanAge,initialHumanAilments } from './human-age.ts';
 import {drawStartingHumanBasics446,startingPawnRequest446} from './starting-candidate-age-446.ts';
-import {drawStartingCandidate447} from './starting-candidate-birth-447.ts';
+import {drawStartingCandidate447,finishStartingBirthScenario496} from './starting-candidate-birth-447.ts';
 import {createPawnAppearance} from './pawn-appearance.ts';
 import { generateStartingCandidateRelationships } from './relationship-generation.ts';
 import type { RelationshipState } from './relationship-state.ts';
@@ -23,7 +23,10 @@ import { bornWimpRecord362 } from './wimp-record-362.ts';
 import {freezeStartingNameBank,equalStartingNameBank,validStartingNameContext,startingNameContext,type StartingNameBank,type StartingNameContext,type StartingNameTriple} from './starting-name-bank.ts';
 import {initialStartingNameState490,STARTING_SOLID_NAMES_VERSION,type StartingNameState490} from './starting-solid-name-490.ts';
 import {freezeStartingWorldNames491,type StartingWorldName491} from './starting-world-names-491.ts';
-import { SCHEMA_VERSION,type Pawn,type WorkType } from './types.ts';
+import { SCHEMA_VERSION,type MaterialPile,type Pawn,type WorkType } from './types.ts';
+import {NATIVE_STARTING_HUMAN_SCHEMA_496,renameStartingHuman496} from './native-human-identity-256.ts';
+import {makeStartingApparel496,makeStartingInventory496,validStartingGear496} from './starting-owned-apparel-496.ts';
+import type {StartingChemical447} from './starting-addictions-447.ts';
 
 export const STARTING_CANDIDATE_COUNT=8;
 export const STARTING_PARTY_COUNT=3;
@@ -43,6 +46,12 @@ export interface StartingCandidateDescriptor {
   birthCounter447?:number;
   /** Real Thing identity allocated by the prepared world before the birth. */
   birthId496?:number;
+  /** Actual shared-stream counter after the draft has applied this birth's links. */
+  relationsCounter496?:number;
+  /** Actual post-gear scenario hook frontier for the presentation replay. */
+  afterGearCounter496?:number;
+  /** Transient view of the draft's real apparel owners. */
+  birthGear496?:MaterialPile[];
   /** Same immutable external bank and past-name inputs for every replay. */
   nameContext?:StartingNameContext;
 }
@@ -75,10 +84,13 @@ function validDescriptors(value:unknown,count:number):value is StartingCandidate
 }
 export const validStartingCandidateName=(value:unknown):value is string=>typeof value==='string'&&value.length>0&&value.length<=STARTING_CANDIDATE_NAME_MAX&&value.trim()===value&&!/[\u0000-\u001f\u007f-\u009f]/u.test(value);
 export function validStartingCandidateDescriptor(value:unknown):value is StartingCandidateDescriptor {
-  if(!object(value)||!exactKeys(value,['serial','generation'],['nameOverride','birthCounter447','birthId496','nameContext'])
+  if(!object(value)||!exactKeys(value,['serial','generation'],['nameOverride','birthCounter447','birthId496','relationsCounter496','afterGearCounter496','birthGear496','nameContext'])
     ||!Number.isInteger(value.serial)||Number(value.serial)<1||Number(value.serial)>STARTING_CANDIDATE_COUNT||!uint32(value.generation))return false;
   if(Object.hasOwn(value,'birthCounter447')&&!uint32(value.birthCounter447))return false;
   if(Object.hasOwn(value,'birthId496')&&(!Number.isSafeInteger(value.birthId496)||Number(value.birthId496)<1||!Object.hasOwn(value,'birthCounter447')))return false;
+  if(Object.hasOwn(value,'relationsCounter496')&&(!Object.hasOwn(value,'birthId496')||!uint32(value.relationsCounter496)||value.relationsCounter496<=Number(value.birthCounter447)))return false;
+  if(Object.hasOwn(value,'afterGearCounter496')&&(!Object.hasOwn(value,'birthGear496')||!uint32(value.afterGearCounter496)||value.afterGearCounter496<=Number(value.relationsCounter496??value.birthCounter447)))return false;
+  if(Object.hasOwn(value,'birthGear496')&&(!Object.hasOwn(value,'birthId496')||!validStartingGear496(value.birthGear496,Number(value.birthId496),SCHEMA_VERSION)))return false;
   if(Object.hasOwn(value,'nameContext')&&(!Object.hasOwn(value,'birthCounter447')||!validStartingNameContext(value.nameContext)))return false;
   return !Object.hasOwn(value,'nameOverride')||validStartingCandidateName(value.nameOverride);
 }
@@ -96,8 +108,11 @@ function requireDescriptor(descriptor:StartingCandidateDescriptor):void {
 /** Core StartingPawnUtility.DefaultStartingPawnRequest: in the tutorial every
  * starting or optional pawn is generated with mustBeCapableOfViolence. */
 export interface StartingCandidateBirthOwner496 {
- allocate():number;
- retain(descriptor:StartingCandidateDescriptor,pawn:Pawn,end:number,nameState:StartingNameState490|undefined):void;
+ allocate(serial?:number):number;
+ names?(context:StartingNameContext|undefined):StartingNameContext|undefined;
+ relations?(pawn:Pawn,scenario:ClassicScenarioSelection436,random:WorldGenerationRandom,context?:StartingNameContext):StartingNameState490|undefined;
+ reject?(id:number):void;
+ retain(descriptor:StartingCandidateDescriptor,pawn:Pawn,end:number,nameState:StartingNameState490|undefined,gear:MaterialPile[]):void;
  frontier():{end:number;nameState:StartingNameState490|undefined};
 }
 export interface StartingCandidateRules {capableOfViolence?:boolean;scenario?:ClassicScenarioSelection436;startingNames?:StartingNameBank;preferredNames?:readonly string[];worldNames491?:readonly StartingWorldName491[];births496?:StartingCandidateBirthOwner496}
@@ -138,14 +153,28 @@ function nextStreamCandidate447(random:WorldGenerationRandom,serial:number,gener
  const scenario=rules.scenario??'crashlanded';
  let currentContext=nameContext;
  for(let attempt=0;attempt<120;attempt++){
-  let nextState=currentContext?.nameState490;
-  const birthCounter447=random.state.counter,birthId496=rules.births496?.allocate(),pawn=drawStartingCandidate447(random,birthId496??serial,scenario,NAMES,version,currentContext,undefined,state=>{nextState=state;});
+  let nextState=currentContext?.nameState490,relationsCounter496:number|undefined,addictions:readonly StartingChemical447[]=[];
+  const owner=rules.births496,birthCounter447=random.state.counter,birthId496=owner?.allocate(serial);
+  const actualContext=owner?.names?.(currentContext)??currentContext;
+  const pawn=drawStartingCandidate447(random,birthId496??serial,scenario,NAMES,version,actualContext,undefined,state=>{nextState=state;},{
+   native:birthId496!==undefined,deferPostGear:birthId496!==undefined&&version>=NATIVE_STARTING_HUMAN_SCHEMA_496,beforeHealth:owner?.relations?(born,stream)=>{
+    const context=actualContext&&nextState?{...actualContext,nameState490:nextState}:actualContext;
+    nextState=owner.relations!(born,scenario,stream,context)??nextState;
+    relationsCounter496=stream.state.counter;
+   }:undefined,onAddictions:chemicals=>{addictions=chemicals;},
+  });
   if(nextState)onNameState490?.(nextState);
   if(random.state.counter<=birthCounter447)throw Error('La limite du flux des candidats est atteinte.');
-  if(!rules.capableOfViolence||violentWorkRefusal(pawn)===undefined){
-   const descriptor={serial,generation,birthCounter447,...birthId496!==undefined?{birthId496}:{},...currentContext?{nameContext:currentContext}:{}};
-   rules.births496?.retain(descriptor,pawn,random.state.counter,nextState);return descriptor;
+  const bornHealthy=!pawn.nativeHuman||!!pawn.health&&medicalStatus(pawn.health)==='mobile';
+  if(bornHealthy&&(!rules.capableOfViolence||violentWorkRefusal(pawn)===undefined)){
+   const gear=owner&&version>=NATIVE_STARTING_HUMAN_SCHEMA_496?makeStartingApparel496(pawn,scenario,random,version,()=>owner.allocate()):undefined;
+   if(gear)gear.push(...makeStartingInventory496(pawn,scenario,random,addictions,()=>owner!.allocate()));
+   const afterGearCounter496=gear?random.state.counter:undefined;
+   if(gear)finishStartingBirthScenario496(pawn,scenario,random);
+   const descriptor={serial,generation,birthCounter447,...birthId496!==undefined?{birthId496}:{},...relationsCounter496!==undefined?{relationsCounter496}:{},...gear?{birthGear496:gear,afterGearCounter496}:{},...actualContext?{nameContext:actualContext}:{}};
+   owner?.retain(descriptor,pawn,random.state.counter,nextState,gear??[]);return descriptor;
   }
+  owner?.reject?.(pawn.id);
   if(generation===0xffffffff)throw Error('La limite de renouvellement de ce candidat est atteinte.');
   generation++;
   if(currentContext&&nextState)currentContext=Object.freeze({...currentContext,nameState490:nextState});
@@ -267,11 +296,13 @@ function generateStartingCandidate(seed:number,descriptor:StartingCandidateDescr
   const identity=descriptor.serial,birthSeed=hash(seed,identity,descriptor.generation,0x333b17),draw=(salt:number)=>hash(seed,identity,descriptor.generation,salt)/0x100000000;
   if(version>=447){
     const random=descriptor.birthCounter447===undefined?new WorldGenerationRandom(birthSeed):WorldGenerationRandom.fromState({seed,counter:descriptor.birthCounter447});
-    const pawn=drawStartingCandidate447(random,descriptor.birthId496??identity,scenario,NAMES,version,descriptor.nameContext);
+    const pawn=drawStartingCandidate447(random,descriptor.birthId496??identity,scenario,NAMES,version,descriptor.nameContext,undefined,undefined,{
+     native:descriptor.birthId496!==undefined,resumeHealthAt:descriptor.relationsCounter496,resumePostGearAt:descriptor.afterGearCounter496,
+    });
     // The chooser addresses slots. The prepared world retains the real birth
     // identity, including its identity-seeded head, for final transfer.
     pawn.id=identity;
-    if(descriptor.nameOverride!==undefined)pawn.name=descriptor.nameOverride;
+    if(descriptor.nameOverride!==undefined)renameStartingHuman496(pawn,descriptor.nameOverride);
     return pawn;
   }
   const originalName=NAMES[Math.floor(draw(0x333a11)*NAMES.length)]!;
@@ -377,7 +408,7 @@ function requirePreviewSelection(seed:number,selected:readonly StartingCandidate
 export function previewStartingParty(seed:number,selected:readonly StartingCandidateDescriptor[],version:number=SCHEMA_VERSION,scenario:ClassicScenarioSelection436='crashlanded'):StartingPartyPreview {
   requirePreviewSelection(seed,selected,scenario);
   const pawns=selected.map(d=>previewStartingCandidate(seed,d,version,scenario));
-  return {pawns,relationships:generateStartingCandidateRelationships(seed,pawns,version)};
+  return {pawns,relationships:selected[0]?.relationsCounter496===undefined?generateStartingCandidateRelationships(seed,pawns,version):{links:[]}};
 }
 /** True delivered incapacities only. The nine current traits have no work
  * disable tags; their mood, learning and social effects are not incapacities.

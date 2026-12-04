@@ -35,6 +35,7 @@ export interface CookingBill {
   destination:'stockpile'|'drop';
   /** Shared HP/quality filter for whole weapons and apparel destruction. */
   smeltFilter?:SmeltFilter;
+  biocodeFilter497?:import('./bill-weapon-biocode-497.ts').BillWeaponBiocode497;
   cremationFilter?:CremationFilter;
   apparelCount?:ApparelCountFilter278;
   worker?:import('./bill-worker-state-283.ts').BillWorkerPolicy283;

@@ -14,7 +14,10 @@ import {parseXml} from '../src/import/rimworld/xml.ts';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
 import {newWeaponState} from '../src/sim/equipment-rules.ts';
-import type {MaterialPile} from '../src/sim/types.ts';
+import {disposalIngredientAllowed} from '../src/sim/burn-apparel-rules.ts';
+import {asNumberOnly,asOldSchema,withHistoricalVersion} from './scenarios/old-schema.ts';
+import {BILL_WEAPON_BIOCODE_SCHEMA_497} from '../src/sim/bill-weapon-biocode-497.ts';
+import type {MaterialPile,World} from '../src/sim/types.ts';
 import type {ProductionContext} from '../src/sim/production-output.ts';
 
 function staged(item:'marine-armor'|'recon-armor'|'flak-helmet'|'plasteel-flak-helmet'|'shield-belt'|'wood-club'|'gold-plate-armor'='marine-armor',destination:'stockpile'|'drop'='stockpile'){
@@ -41,12 +44,35 @@ it('retains the mixed Core bill as one counter and both equipment categories',()
  const defaults=newCookingBill(13,b.recipe);expect(defaults.filters['marine-armor']).toBe(true);expect(defaults.filters['wood-club']).toBe(true);expect(defaults.filters['orbital-power-beam-targeter']).toBe(false);
 });
 
-it('suspends a Core weapon disposal bill whose biometric special filter cannot be represented',()=>{
- const bill=newCookingBill(12,'smelt-or-destroy');
- const source=parseXml('<li><repeatMode>RepeatCount</repeatMode><repeatCount>7</repeatCount><ingredientFilter><allowedDefs><li>Gun_Revolver</li></allowedDefs><disallowedSpecialFilters><li>AllowBiocodedWeapons</li></disallowedSpecialFilters></ingredientFilter></li>');
- const changes=configureImportedBill(bill,source,'SmeltOrDestroyThing',new Map());
- expect(bill).toMatchObject({suspended:true,target:7,filters:{revolver:true}});
- expect(changes).toContain('Facture suspendue faute de filtre pour les armes biométriques.');
+it('retains the independent Core biometric filters and the old import refusal',()=>{
+ const source=(...special:string[])=>parseXml(`<li><repeatMode>RepeatCount</repeatMode><repeatCount>7</repeatCount><ingredientFilter><allowedDefs><li>Gun_Revolver</li><li>Apparel_PowerArmor</li></allowedDefs><disallowedSpecialFilters>${special.map(name=>`<li>${name}</li>`).join('')}</disallowedSpecialFilters></ingredientFilter></li>`);
+ const old=newCookingBill(12,'smelt-or-destroy',495),bill=newCookingBill(13,'smelt-or-destroy');
+ expect(configureImportedBill(old,source('AllowBiocodedWeapons'),'SmeltOrDestroyThing',new Map(),495)).toContain('Facture suspendue faute de filtre pour les armes biométriques.');
+ expect(old).toMatchObject({suspended:true,target:7,filters:{revolver:true}});
+ expect(old.biocodeFilter497).toBeUndefined();
+ const apparel=staged().source,owner={type:'ground' as const,x:1,z:1};
+ const normal:MaterialPile={id:14,kind:'weapon',item:'revolver',quantity:1,owner,weapon:newWeaponState('revolver')};
+ const coded:MaterialPile={...normal,id:15,weapon:{...normal.weapon!,biocode495:{pawnId:null,label:'Ancien propriétaire'}}};
+ const blocked=['AllowBiocodedWeapons','AllowNonBiocodedWeapons'];
+ for(const [filters,expected,verdicts] of [[[],undefined,[true,true]],[[blocked[0]!],'uncoded-only',[true,false]],[[blocked[1]!],'coded-only',[false,true]],[blocked,'neither',[false,false]]] as const){
+  expect(configureImportedBill(bill,source(...filters),'SmeltOrDestroyThing',new Map())).toEqual([]);
+  expect(bill).toMatchObject({suspended:false,target:7,filters:{revolver:true,'marine-armor':true}});
+  expect(bill.biocodeFilter497).toBe(expected);
+  expect([normal,coded,apparel].map(p=>smeltingIngredientAllowed(bill,p))).toEqual([...verdicts,true]);
+  expect([normal,coded].map(p=>smeltingIngredientAllowed({...bill,recipe:'smelt-weapon'},p))).toEqual(verdicts);
+  expect([normal,coded].map(p=>disposalIngredientAllowed({...bill,recipe:'destroy-weapon'},p))).toEqual(verdicts);
+ }
+});
+
+it('keeps the filter in a real mixed bill and strictly validates the neutral historical projection',()=>{
+ const {w,bill}=staged();
+ bill.biocodeFilter497='neither';
+ exact(w);
+ const save=serializeWorld(w),version=BILL_WEAPON_BIOCODE_SCHEMA_497-1,historical=asOldSchema(save,version);
+ expect(serializeWorld(deserializeWorld(historical))).toBe(asNumberOnly(historical,version));
+ const forged=JSON.parse(historical) as World;
+ forged.structures.find(s=>s.id===w.structures.find(s=>s.bills?.includes(bill))!.id)!.bills![0]!.biocodeFilter497='neither';
+ expect(()=>deserializeWorld(withHistoricalVersion(forged as unknown as Record<string,unknown>,version))).toThrow(new RegExp(`Invalid version${version} save`));
 });
 
 it('drops the secondary metal immediately and carries the first; counts one operation and learns no skill',()=>{

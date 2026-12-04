@@ -12,6 +12,7 @@ import {isWeaponItem,newWeaponState} from './equipment-rules.ts';
 import {GEOGRAPHIC_FAUNA_PROFILE_256} from './initial-animals-256.ts';
 import {refreshStock} from './materials.ts';
 import {freshRot} from './food-preservation.ts';
+import {appendPileEntries} from './pile-identity-directory.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
 import type {MaterialPile,World} from './types.ts';
 import type {ActualStartingPet256} from './starting-pet-state-256.ts';
@@ -52,5 +53,6 @@ export function arriveStanding436(world:World,roster:StartingOriginalRoster256,s
    }
   }
  }
+ for(const entry of roster.selected)appendPileEntries(world.piles,...entry.items);
  consumeOriginalStartingRoster256(world,roster);refreshStock(world);
 }

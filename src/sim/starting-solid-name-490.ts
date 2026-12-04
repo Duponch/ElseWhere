@@ -65,7 +65,7 @@ export function parseStartingPreferredName490(raw:string):StartingNameTriple|und
 export function shuffleStartingNames490<T>(rows:T[],random:Pick<StartingBirthRandom447,'integer'>):void {
  for(let last=rows.length-1;last>0;last--){const at=random.integer(0,last+1),value=rows[last]!;rows[last]=rows[at]!;rows[at]=value;}
 }
-export function drawStartingHumanName490(random:StartingBirthRandom447,sex:'male'|'female',context:StartingNameContext):{name:StartingNameTriple;state:StartingNameState490} {
+export function drawStartingHumanName490(random:StartingBirthRandom447,sex:'male'|'female',context:StartingNameContext,fixedLastName?:string):{name:StartingNameTriple;state:StartingNameState490} {
  const state=context.nameState490,pools=context.bank.solidNames490;
  if(!state||!pools)throw Error('The actual installed solid-name scope is missing.');
  if(random.value()<.5){
@@ -77,14 +77,14 @@ export function drawStartingHumanName490(random:StartingBirthRandom447,sex:'male
     const preferred=[...state.preferredNames];shuffleStartingNames490(preferred,random);
     for(const raw of preferred){
      const name=parseStartingPreferredName490(raw);
-     if(name&&pool.some(row=>row.first===name.first&&row.nick===name.nick&&row.last===name.last)&&!startingSolidNameUsed490(name,context))return {name,state};
+     if(name&&(fixedLastName===undefined||name.last===fixedLastName)&&pool.some(row=>row.first===name.first&&row.nick===name.nick&&row.last===name.last)&&!startingSolidNameUsed490(name,context))return {name,state};
     }
    }
    const order=[...state.order[gender]];shuffleStartingNames490(order,random);
    const next=freezeState(state.preferredNames,{...state.order,[gender]:Object.freeze(order)});
-   for(const index of order){const name=pool[index]!;if(!startingSolidNameUsed490(name,context))return {name,state:next};}
-   return {name:drawStartingShuffledName(random,sex,context),state:next};
+   for(const index of order){const name=pool[index]!;if((fixedLastName===undefined||name.last===fixedLastName)&&!startingSolidNameUsed490(name,context))return {name,state:next};}
+   return {name:drawStartingShuffledName(random,sex,context,fixedLastName),state:next};
   }
  }
- return {name:drawStartingShuffledName(random,sex,context),state};
+ return {name:drawStartingShuffledName(random,sex,context,fixedLastName),state};
 }

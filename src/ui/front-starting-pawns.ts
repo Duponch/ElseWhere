@@ -9,7 +9,7 @@ import { learningFactor, XP_SCALE, xpRequired } from '../sim/skills';
 import { BODY_PARTS } from '../sim/body-definition';
 import { HP_UNIT, INJURY_RULES } from '../sim/injury-rules';
 import { captureRelationshipIndex, type RelationshipViewKind } from '../sim/relationship-state';
-import type { apparelAppearance } from '../render/character-apparel';
+import { apparelAppearance } from '../render/character-apparel';
 import { humanLimbVisualMask } from '../render/human-anatomy-presentation';
 import { factionOf } from '../sim/affiliation';
 import { portraitDataUrl, portraitExpressionOf } from './pawn-portrait';
@@ -81,14 +81,16 @@ export function createStartingPawnsConfiguration(options:StartingPawnsConfigurat
     if(captured?.card.hasPointerCapture(captured.pointerId))captured.card.releasePointerCapture(captured.pointerId);
     for(const card of cards.querySelectorAll('.is-dragged,.is-drop-target'))card.classList.remove('is-dragged','is-drop-target');
   }
-  function apparel():ReturnType<typeof apparelAppearance> {
-    // Crashlanded materialization equips this actual item on every selected person.
+  function apparel(pawn:Pawn):ReturnType<typeof apparelAppearance> {
+    const gear=roster.find(candidate=>candidate.serial===pawn.id)?.birthGear496;
+    if(gear)return apparelAppearance(showClothes?gear.filter(item=>item.kind==='apparel'):[]);
+    // Historical standalone chooser callers have no prepared wardrobe.
     return {marine:false,shirt:showClothes,tribal:false,jacket:false,tshirt:false,vest:false,helmet:false,plateArmor:false,simpleHelmet:false,simpleHelmetColor:undefined,simpleHelmetMaterial:0,plasteelHelmet:false,reconHelmet:false,tuque:0,hat353:0,hatColor353:undefined,silhouette:showClothes?1:0,pants:0,
       color:showClothes?APPAREL['cloth-shirt'].color:undefined,signature:showClothes?'cloth-shirt':'',description:showClothes?'Chemise en tissu':'Vêtements masqués pour le portrait'};
   }
   function portrait(pawn:Pawn,size:number):HTMLImageElement {
     const image=node('img','front-candidate-portrait');image.width=size;image.height=size;image.alt=`Portrait de ${pawn.name}`;
-    image.src=portraitDataUrl(appearanceOf(pawn,options.seed),apparel(),undefined,portraitExpressionOf(pawn),humanLimbVisualMask(pawn));
+    image.src=portraitDataUrl(appearanceOf(pawn,options.seed),apparel(pawn),undefined,portraitExpressionOf(pawn),humanLimbVisualMask(pawn));
     return image;
   }
   function heading(parent:HTMLElement,label:string):void {parent.append(node('h3','',label));}
@@ -152,7 +154,7 @@ export function createStartingPawnsConfiguration(options:StartingPawnsConfigurat
     const body=node('div','front-candidate-portrait-controls');body.append(portrait(pawn,112));
     const clothing=node('label','front-candidate-clothing'),checkbox=node('input');checkbox.type='checkbox';checkbox.checked=showClothes;checkbox.disabled=unavailable();
     clothing.append(checkbox,node('span','','Afficher les vêtements'));body.append(clothing);
-    setTooltip(clothing,{title:'Vêtements du portrait',body:'Affiche ou masque la chemise en tissu réellement fournie au départ. Ce choix de vue ne change pas l’équipement.'});
+    setTooltip(clothing,{title:'Vêtements du portrait',body:'Affiche ou masque les vêtements sur le portrait.'});
     checkbox.addEventListener('change',()=>{if(unavailable())return;showClothes=checkbox.checked;renderCards();renderDossier();dossier.querySelector<HTMLInputElement>('.front-candidate-clothing input')?.focus();},dossierListeners);
     const reroll=action('Aléatoire','front-candidate-randomize');reroll.disabled=unavailable();reroll.dataset.candidateRandomize=String(pawn.id);
     setTooltip(reroll,{title:'Nouveau personnage',body:'Remplace ce candidat par un nouveau profil. Les autres candidats et leur ordre sont conservés.'});
@@ -206,6 +208,7 @@ export function createStartingPawnsConfiguration(options:StartingPawnsConfigurat
   }
   function renderRelations(parent:HTMLElement,pawn:Pawn):void {
     parent.querySelector('.front-candidate-relations')?.remove();
+    if(roster.find(candidate=>candidate.serial===pawn.id)?.relationsCounter496!==undefined)return;
     const section=node('section','front-candidate-relations');heading(section,'Relations');
     const index=captureRelationshipIndex(relationships);let count=0;
     for(const other of pawns){const kinds=index.kinds(pawn.id,other.id);if(!kinds.length)continue;count++;

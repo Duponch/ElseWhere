@@ -4,7 +4,9 @@
 import type {ImportContext} from './convert.ts';
 import type {CookingBill} from '../../sim/cooking-types.ts';
 import type {ItemId} from '../../sim/items.ts';
+import {SCHEMA_VERSION} from '../../sim/types.ts';
 import {WEAPON_BIOCODING_SCHEMA_495} from '../../sim/weapon-biocoding-495.ts';
+import {BILL_WEAPON_BIOCODE_SCHEMA_497,billWeaponBiocode497,supportsBillWeaponBiocode497} from '../../sim/bill-weapon-biocode-497.ts';
 import {isNeolithicWeaponRecipe403} from '../../sim/neolithic-weapons-403.ts';
 import {isDisposalRecipe} from '../../sim/burn-apparel-content.ts';
 import type {ProductionRecipe} from '../../sim/production-recipes.ts';
@@ -95,7 +97,7 @@ const variableRecipes=new Set<ProductionRecipe>([
 const fixedExtras:Partial<Record<ProductionRecipe,readonly string[]>>={'make-flak-helmet':['component','plasteel']};
 /** Core's Scribe default repeatCount=0. Missing values on the completed
  * repeat bills of real colonies must not restart the work. */
-export function configureImportedBill(bill:CookingBill,node:XmlNode,sourceName:string,ids:ReadonlyMap<string,number>,version=WEAPON_BIOCODING_SCHEMA_495):string[] {
+export function configureImportedBill(bill:CookingBill,node:XmlNode,sourceName:string,ids:ReadonlyMap<string,number>,version:number=SCHEMA_VERSION):string[] {
  const changes:string[]=[];
  const mode=text(node,'repeatMode')??'RepeatCount';
  bill.mode=mode==='Forever'?'forever':mode==='TargetCount'?'until':'times';
@@ -136,9 +138,14 @@ export function configureImportedBill(bill:CookingBill,node:XmlNode,sourceName:s
   const hp=numberRange(text(ingredientFilter,'allowedHitPointsPercents'),0,100,100),quality=qualityRange(text(ingredientFilter,'allowedQualityLevels'));
   if(hp){bill.smeltFilter.hpMin=hp.min;bill.smeltFilter.hpMax=hp.max;}
   if(quality){bill.smeltFilter.qualityMin=quality.min;bill.smeltFilter.qualityMax=quality.max;}
-  if(version>=WEAPON_BIOCODING_SCHEMA_495&&['smelt-weapon','smelt-or-destroy','destroy-weapon'].includes(bill.recipe)
-    &&listItems(ingredientFilter,'disallowedSpecialFilters').some(row=>text(row)==='AllowBiocodedWeapons'||text(row)==='AllowNonBiocodedWeapons')){
-   bill.suspended=true;changes.push('Facture suspendue faute de filtre pour les armes biométriques.');
+  if(version>=WEAPON_BIOCODING_SCHEMA_495&&supportsBillWeaponBiocode497(bill.recipe)){
+   const special=listItems(ingredientFilter,'disallowedSpecialFilters').map(row=>text(row));
+   const filter=billWeaponBiocode497(!special.includes('AllowBiocodedWeapons'),!special.includes('AllowNonBiocodedWeapons'));
+   if(version>=BILL_WEAPON_BIOCODE_SCHEMA_497){
+    if(filter===undefined)delete bill.biocodeFilter497;else bill.biocodeFilter497=filter;
+   }else if(filter!==undefined&&bill.recipe!=='burn-weapon'){
+    bill.suspended=true;changes.push('Facture suspendue faute de filtre pour les armes biométriques.');
+   }
   }
  }else if(text(ingredientFilter,'allowedHitPointsPercents')!=='0~1'&&text(ingredientFilter,'allowedHitPointsPercents')||text(ingredientFilter,'allowedQualityLevels')!=='Awful~Legendary'&&text(ingredientFilter,'allowedQualityLevels'))changes.push('Filtre détaillé d’état des ingrédients absent pour cette recette.');
  if(bill.cremationFilter){

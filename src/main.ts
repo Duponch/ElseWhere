@@ -2457,7 +2457,7 @@ function rebuildInspector() {
     const fire=selectedObject?.kind==='structure'?snapshot?.structures.find(s=>s.id===selectedObject!.id&&(stationRecipe(s)!==null||s.kind==='wall-torch'||s.kind==='torch-lamp'||s.kind==='passive-cooler'||s.kind==='wood-generator'||s.kind==='chemfuel-generator')):undefined;
     if(fire) {
       const send=(command:Command)=>command.type==='bill-worker-policy'||command.type==='bill-pause-policy'||command.type==='bill-pause-resume'?client.command(command).then(()=>{renderState();}):void attempt(async()=>{await client.command(command);rebuildInspector();renderState();});
-      if(fire.fuel)panel.append(fireControls(fire,send));if(stationRecipe(fire))panel.append(billControls(fire,send,billId=>client.billWorkerOptions(fire.id,billId)));
+      if(fire.fuel)panel.append(fireControls(fire,send));if(stationRecipe(fire))panel.append(billControls(fire,send,billId=>client.billWorkerOptions(fire.id,billId),snapshot?.schemaVersion));
     }
     const zone = selectedObject?.kind==='growing'?snapshot?.growingZones.find(z=>z.id===selectedObject!.id):selectedObject?.kind==='structure'?snapshot?.growingZones.find(z=>z.basinId===selectedObject!.id):undefined;
     if(zone){panel.append(growingControls(zone,command=>void attempt(async()=>{await client.command(command);renderState();}),snapshot));if(zone.basinId===undefined)panel.querySelector('.cell-card')?.append(zoneActions('growing',zone.id));}

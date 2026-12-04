@@ -13,6 +13,7 @@ import {isApparelItem,newApparelState} from './apparel-rules.ts';
 import {isWeaponItem,newWeaponState} from './equipment-rules.ts';
 import {setMaterialForbidden256} from './material-permission-256.ts';
 import {validStartingApparelColor256} from './starting-apparel-color-256.ts';
+import {validStartingGear496} from './starting-owned-apparel-496.ts';
 import {duckPhysicalOwnerCount256} from './duck-flyer-runtime-256.ts';
 import {MAX_WILDLIFE} from './wildlife-state.ts';
 import type {World,MaterialPile} from './types.ts';
@@ -97,7 +98,9 @@ export function validateCoreStartingArrivalContents256(w:World,a:CoreStartingArr
   const loose=pod.items.filter(p=>p.owner.type==='starting-pod'),groupIndex=loose.some(p=>p.item==='silver')?0:loose.some(p=>p.item==='survival-meal')?1:2,group=classic?.supplies??CORE_STARTING_SUPPLIES_256.filter((_,i)=>i%3===groupIndex);
   if(groups.has(groupIndex))errors.push('Duplicate initial supply group');groups.add(groupIndex);
   if(loose.length!==group.length||loose.some((p,i)=>!validBornSupply(p,pod.id,group[i]![0],group[i]![1],w.nextId,w.schemaVersion)))errors.push('Starting contents do not match the actual ordered recipe');
-  if(pod.items.length!==loose.length)errors.push('Initial adapted constructor unexpectedly acquired unrepresented starting possessions');
+  if(pod.items.length!==loose.length&&(!pod.pawn.nativeHuman?.startingName496
+    ||!validStartingGear496(pod.items.filter(p=>p.owner.type!=='starting-pod'),pod.pawn.id,w.schemaVersion,isClassicScenario436(scenario)?scenario:'crashlanded')))
+    errors.push('Initial original retained an invalid personal item');
   const expectedOrder=[{kind:'human',id:pod.pawn.id},...loose.map(p=>({kind:'item',id:p.id})),...pod.animals.map(p=>({kind:'animal',id:p.id}))];
   if(pod.order.length!==expectedOrder.length||pod.order.some((r,i)=>r.kind!==expectedOrder[i]!.kind||r.id!==expectedOrder[i]!.id))errors.push('Mixed contained Thing order is not physical');
   for(const pile of pod.items)add(pile.id);

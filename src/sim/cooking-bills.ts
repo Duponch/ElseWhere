@@ -112,7 +112,9 @@ export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-
   const cremation=isCremationRecipe(recipe);
   if(smelting?!Object.hasOwn(v,'smeltFilter')||!validSmeltFilter(v.smeltFilter):Object.hasOwn(v,'smeltFilter'))return false;
   if(cremation?!Object.hasOwn(v,'cremationFilter')||!validCremationFilter(v.cremationFilter):Object.hasOwn(v,'cremationFilter'))return false;
-  return Object.keys(v).every(k=>['id','recipe','mode','target','suspended','filters','radius','destination',...smelting?['smeltFilter']:[],...cremation?['cremationFilter']:[],...apparelCount?['apparelCount']:[],...worker?['worker']:[],...reservePause?['reservePause']:[]].includes(k))
+  const biocode='biocodeFilter497'in v?Object.getOwnPropertyDescriptor(v,'biocodeFilter497'):undefined;
+  if('biocodeFilter497'in v&&(!biocode||!biocode.enumerable||!Object.hasOwn(biocode,'value')||version<BILL_WEAPON_BIOCODE_SCHEMA_497||!supportsBillWeaponBiocode497(recipe)||!validBillWeaponBiocode497(biocode.value)))return false;
+  return Object.keys(v).every(k=>['id','recipe','mode','target','suspended','filters','radius','destination',...smelting?['smeltFilter']:[],...cremation?['cremationFilter']:[],...apparelCount?['apparelCount']:[],...worker?['worker']:[],...reservePause?['reservePause']:[],...biocode?['biocodeFilter497']:[]].includes(k))
     &&(smelting||cremation?['times','forever']:['times','until','forever']).includes(v.mode)&&Number.isSafeInteger(v.target)&&v.target>=0&&v.target<=9999
     &&typeof v.suspended==='boolean'&&!!v.filters&&typeof v.filters==='object'&&!Array.isArray(v.filters)
     &&(recipe!=='smelt-weapon'||version>=342||Object.keys(v.filters).every(i=>laterSmeltingGunVersion(i)<=version))
@@ -199,3 +201,4 @@ export function componentWorkpiecePlaceFree(world:World,cell:Cell,spot:Cell,reci
     &&!['water','rock'].includes(world.tiles[cell.z*world.width+cell.x]!.terrain)
     &&!(geometry?geometry.hasResource(cell):world.resources.some(r=>r.x===cell.x&&r.z===cell.z))&&(geometry?geometry.groundAllows(cell):groundOccupancyAllows(world,cell));
 }
+import {BILL_WEAPON_BIOCODE_SCHEMA_497,supportsBillWeaponBiocode497,validBillWeaponBiocode497} from './bill-weapon-biocode-497.ts';

@@ -11,6 +11,7 @@ import {captureGeneratedGeography256} from '../src/sim/world-geography-owner-256
 import {ACTUAL_SHRINES_750_256} from '../src/sim/ancient-temple-orchestration-256.ts';
 import {deserializeWorld,serializeWorld} from '../src/sim/serialization.ts';
 import {stepWorld} from '../src/sim/engine.ts';
+import {NATIVE_STARTING_HUMAN_SCHEMA_496} from '../src/sim/native-human-identity-256.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
 import {handMadeStartingNames} from './helpers/hand-made-starting-names.ts';
 
@@ -47,10 +48,14 @@ for(const id of Object.keys(CLASSIC_STARTS_436) as ClassicScenario436[]){
   const json=serializeWorld(w);
   expect(serializeWorld(deserializeWorld(json))).toBe(json);
   expect(()=>deserializeWorld(asOldSchema(json,435))).toThrow();
+  expect(()=>deserializeWorld(asOldSchema(json,NATIVE_STARTING_HUMAN_SCHEMA_496-1))).toThrow('Invalid version495 save');
   if(id==='lost-tribe'){
    expect(w.startingArrival).toBeUndefined();
    expect(w.pawns.map(p=>p.id)).toEqual(selection.selected.map(d=>d.birthId496));
    expect(w.pawns.map(p=>p.hunger)).toEqual(advertised.pawns.map(p=>p.hunger));
+   for(const candidate of selection.selected){
+    expect(w.piles.filter(p=>(p.owner.type==='apparel'||p.owner.type==='inventory')&&p.owner.pawnId===candidate.birthId496)).toEqual(candidate.birthGear496);
+   }
    expect(w.wildlife?.animals.filter(a=>a.startingPet)).toHaveLength(3);
    expect(w.research?.pemmican?.completedAt).toBe(0);
    expect(w.research?.electricity?.completedAt).toBeUndefined();
@@ -62,12 +67,14 @@ for(const id of Object.keys(CLASSIC_STARTS_436) as ClassicScenario436[]){
    expect(arrival.pods).toHaveLength(1);
    const pod=arrival.pods[0]!;
    expect(pod.pawn.id).toBe(selection.selected[0]!.birthId496);
-   expect(pod.items.map(p=>[p.item,p.quantity])).toEqual(profile.supplies);
+   expect(pod.items.filter(p=>p.owner.type==='starting-pod').map(p=>[p.item,p.quantity])).toEqual(profile.supplies);
+   expect(pod.items.filter(p=>p.owner.type!=='starting-pod')).toEqual(selection.selected[0]!.birthGear496);
    expect(pod.animals).toHaveLength(profile.pets);
    expect(w.research?.gunTurrets?.completedAt).toBe(id==='rich-explorer'?0:undefined);
    stepWorld(w,35);
    expect(w.startingArrival?.phase).toBe('opened');
    expect(w.pawns).toHaveLength(1);
+   for(const item of selection.selected[0]!.birthGear496!)expect(w.piles.find(p=>p.id===item.id)).toEqual(item);
    if(startingNames)expect(w.pawns[0]!.name).toBe(advertised.pawns[0]!.name);
   }
  },180000);

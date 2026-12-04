@@ -1,5 +1,5 @@
 import {expect,test,vi} from 'vitest';
-import {prepareStartingDraftPawns496,rerollStartingDraftPawns496,captureStartingDraftBirths496,originalStartingPawn496,validStartingPawnsPreparation496} from '../src/sim/starting-draft-pawns-496.ts';
+import {prepareStartingDraftPawns496,rerollStartingDraftPawns496,captureStartingDraftBirths496,originalStartingPawn496,originalStartingRelations496,validStartingPawnsPreparation496} from '../src/sim/starting-draft-pawns-496.ts';
 import {previewStartingCandidate} from '../src/sim/starting-candidates.ts';
 import {startingOriginalRequestFromRoster256,validStartingOriginalRequest256} from '../src/sim/starting-original-request-256.ts';
 import {constructDeliveredStartingOriginalRoster256} from '../src/sim/starting-original-roster-256.ts';
@@ -10,16 +10,25 @@ import type {GeographicWorldDraft256} from '../src/sim/world-geographic-draft.ts
 import type {ClassicScenarioSelection436} from '../src/sim/classic-start-436.ts';
 import {handMadeStartingNames} from './helpers/hand-made-starting-names.ts';
 
-const observed=vi.hoisted(()=>({births:[] as {id:number;start:number;end:number;pawn:unknown}[]}));
+const observed=vi.hoisted(()=>({births:[] as {id:number;start:number;end:number;pawn:unknown}[],gear:new Map<number,unknown>()}));
 vi.mock('../src/sim/starting-candidate-birth-447.ts',async original=>{
  const actual=await original<typeof import('../src/sim/starting-candidate-birth-447.ts')>();
  return {...actual,drawStartingCandidate447:(...args:Parameters<typeof actual.drawStartingCandidate447>)=>{
   const start=args[0].state.counter,pawn=actual.drawStartingCandidate447(...args);observed.births.push({id:args[1],start,end:args[0].state.counter,pawn});return pawn;
  }};
 });
+vi.mock('../src/sim/starting-owned-apparel-496.ts',async original=>{
+ const actual=await original<typeof import('../src/sim/starting-owned-apparel-496.ts')>();
+ return {...actual,makeStartingApparel496:(...args:Parameters<typeof actual.makeStartingApparel496>)=>{
+  const items=actual.makeStartingApparel496(...args),born=observed.births.find(row=>row.id===args[0].id);
+  if(born)born.end=args[2].state.counter;observed.gear.set(args[0].id,items);return items;
+ }};
+});
 function draft(scenario:ClassicScenarioSelection436='crashlanded',seed=81337){
- const factions:WorldFactionRegistry256={revision:1,contentModel:'original-faction-content-v1',generatedAt:0,playerFactionId:11,nextFactionId:12,nextSettlementId:1,
-  factions:[{id:11,def:scenario==='lost-tribe'?'PlayerTribe':'PlayerColony',hidden:false,name:'Colonie préparée',randomKey:1,colorFromSpectrum:0,leaderOwnerId:null}],relations:[],settlements:[],leaders:[]};
+ const factions:WorldFactionRegistry256={revision:1,contentModel:'original-faction-content-v1',generatedAt:0,playerFactionId:11,nextFactionId:14,nextSettlementId:1,
+  factions:[{id:11,def:scenario==='lost-tribe'?'PlayerTribe':'PlayerColony',hidden:false,name:'Colonie préparée',randomKey:1,colorFromSpectrum:0,leaderOwnerId:null},
+   {id:12,def:'OutlanderCivil',hidden:false,name:'Voisins préparés',randomKey:2,colorFromSpectrum:0,leaderOwnerId:null},
+   {id:13,def:'Ancients',hidden:true,name:'Anciens préparés',randomKey:3,colorFromSpectrum:0,leaderOwnerId:null}],relations:[],settlements:[],leaders:[]};
  return {revision:1,nextThingId:1007,factions,startingPawnsRandom496:{seed,counter:17}} as GeographicWorldDraft256;
 }
 test.each(['crashlanded','lost-tribe','rich-explorer','naked-brutality'] as const)('the prepared %s draft allocates before birth and transfers each actual generated person once',scenario=>{
@@ -30,6 +39,7 @@ test.each(['crashlanded','lost-tribe','rich-explorer','naked-brutality'] as cons
  const actualBirths=request.roster.map(descriptor=>observed.births.find(row=>row.id===descriptor.birthId496)!);
  expect(actualBirths.every(Boolean)).toBe(true);
  const capture=captureStartingDraftBirths496(d,request)!;
+ const origin=originalStartingRelations496(capture);
  const beforeTransfer=observed.births.length;
  const originals=constructDeliveredStartingOriginalRoster256(request,{version:SCHEMA_VERSION,nextId:d.nextThingId,factions:d.factions,knownPeople:new Map(),knownThingIds:new Set(),context:{seed:123,width:250,height:250},absoluteCore:3600000,born496:capture});
  expect(observed.births).toHaveLength(beforeTransfer);
@@ -39,9 +49,12 @@ test.each(['crashlanded','lost-tribe','rich-explorer','naked-brutality'] as cons
   expect(entry.pawn.id).toBe(entry.descriptor.birthId496);
   const preview=previewStartingCandidate(seed,entry.descriptor,SCHEMA_VERSION,scenario);
   expect(entry.pawn.appearance?.headType).toBe(selectStartingHead447(entry.pawn.id,entry.pawn.appearance!.sex as 'male'|'female'));
-  expect(entry.pawn.appearance).toEqual(preview.appearance);expect(entry.pawn.skills).toEqual(preview.skills);
+  expect(entry.pawn.appearance).toEqual(preview.appearance);expect(entry.pawn.skills).toEqual(preview.skills);expect(entry.pawn.health).toEqual(preview.health);
+  expect(entry.items).toBe(observed.gear.get(entry.pawn.id));
   expect(originalStartingPawn496(capture,entry.descriptor)).toBe(entry.pawn);
  }
+ expect(originals.relationships).toEqual(origin.relationships);
+ expect(originals.relatives.map(row=>row.actor)).toEqual(origin.relatives.map(row=>row.pawn));
  expect(()=>captureStartingDraftBirths496(d,request)).toThrow(/perdue/);
  expect(()=>rerollStartingDraftPawns496(d,request.roster,1)).toThrow(/perdue/);
 });
@@ -50,11 +63,12 @@ test('reroll owns fresh real identities and reorder/name changes keep all other 
  const oldBirths=new Map(initial.roster.map(descriptor=>[descriptor.serial,observed.births.find(row=>row.id===descriptor.birthId496)!.pawn]));
  const oldFrontier=d.nextThingId,selected=initial.roster[0]!,changed=initial.roster.map(row=>row.serial===2?{...row,nameOverride:'Nom choisi'}:row);
  const last=initial.roster.reduce((a,b)=>a.birthCounter447!>b.birthCounter447!?a:b);
- const lastEnd=observed.births.find(row=>row.id===last.birthId496)!.end;
+ const lastEnd=last.afterGearCounter496;
  const renewed=rerollStartingDraftPawns496(d,changed,selected.serial);
  expect(observed.births.find(row=>row.id===oldFrontier)?.start).toBe(lastEnd);
  expect(renewed.roster[0]!.birthId496).toBeGreaterThanOrEqual(oldFrontier);expect(d.nextThingId).toBeGreaterThan(oldFrontier);
  expect(renewed.roster.slice(1)).toEqual(changed.slice(1));
+ expect(renewed.roster[0]!.nameContext?.worldNames491?.find(row=>row.ownerId===changed[1]!.birthId496)).toEqual({ownerId:changed[1]!.birthId496,kind:'triple',name:{first:'Nom choisi',nick:'Nom choisi',last:''}});
  const ordered=[renewed.roster[6]!,...renewed.roster.filter((_,index)=>index!==6)],request=startingOriginalRequestFromRoster256(seed,ordered);
  const capture=captureStartingDraftBirths496(d,request)!;
  for(const descriptor of request.roster){const actual=originalStartingPawn496(capture,descriptor);if(descriptor.serial===selected.serial)expect(actual).not.toBe(oldBirths.get(descriptor.serial));else expect(actual).toBe(oldBirths.get(descriptor.serial));}
@@ -64,7 +78,7 @@ test('a forged, stale or foreign receipt cannot replace any prepared candidate',
  const d=draft(),seed=81337;
  expect(()=>prepareStartingDraftPawns496(d,'crashlanded',{seed:seed+1})).toThrow(/paramètres/);
  const initial=prepareStartingDraftPawns496(d,'crashlanded',{seed});
- const forged=structuredClone(initial);forged.roster[0]!.birthId496!+=99999;expect(validStartingOriginalRequest256(forged)).toBe(true);
+ const forged=structuredClone(initial);forged.roster[0]!.birthId496!+=99999;forged.roster[0]!.birthGear496=[];expect(validStartingOriginalRequest256(forged)).toBe(true);
  expect(()=>captureStartingDraftBirths496(d,forged)).toThrow(/choix|prépar/);
  const renewed=rerollStartingDraftPawns496(d,initial.roster,1);
  expect(()=>captureStartingDraftBirths496(d,initial)).toThrow(/choix|prépar/);

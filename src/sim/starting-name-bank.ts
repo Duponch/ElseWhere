@@ -126,7 +126,7 @@ export function startingNameContext(bank:StartingNameBank,usedWords:readonly str
 /** The shuffled HumanStandard branch of Core's NameBank/NameTriple. The
  * versioned solid-name producer calls it only after its actual fallback;
  * historical births enter directly, with no fabricated solid draws. */
-export function drawStartingShuffledName(random:Pick<WorldGenerationRandom,'value'|'integer'>,sex:'male'|'female',context:StartingNameContext):StartingNameTriple {
+export function drawStartingShuffledName(random:Pick<WorldGenerationRandom,'value'|'integer'>,sex:'male'|'female',context:StartingNameContext,fixedLastName?:string):StartingNameTriple {
  const {bank,usedWords,usedNicknames}=context;
  const pick=(names:readonly string[])=>{
   let selected='';
@@ -136,7 +136,7 @@ export function drawStartingShuffledName(random:Pick<WorldGenerationRandom,'valu
   }
   return selected;
  };
- const first=pick(sex==='male'?bank.firstMale:bank.firstFemale),last=pick(bank.last);
+ const first=pick(sex==='male'?bank.firstMale:bank.firstFemale),last=fixedLastName??pick(bank.last);
  let nick='';
  for(let attempt=0;attempt<50;attempt++){
   if(random.value()<Math.fround(.15))nick=pick(random.value()<Math.fround(.8)?bank.nickUnisex:sex==='male'?bank.nickMale:bank.nickFemale);

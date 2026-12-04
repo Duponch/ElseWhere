@@ -92,7 +92,12 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * known. Take the 493 fixture before binding the imported 4/7 driver to the
  * doctor, preserving the original prescription, cargo and source quantities.
  * Schema 495 can biocode existing guns. The old fixture removes the future
- * lock wherever the original weapon is held, while retaining the weapon. */
+ * lock wherever the original weapon is held, while retaining the weapon.
+ * Schema 496 keeps the native starting identity, its names and its owned
+ * family and goods together for rejection. Neutral 495 fixtures use the
+ * historical birth constructor. Schema 497 removes the extra biometric
+ * bill filter when projecting a fixture. Schema 498 uses the existing
+ * prepared assault manifests: do not rewrite any saved wardrobe. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;
@@ -163,6 +168,7 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<497&&o.smeltFilter)delete o.biocodeFilter497;
   if(version<495&&o.kind==='weapon'&&o.weapon&&typeof o.weapon==='object')delete (o.weapon as Record<string,unknown>).biocode495;
   if(version<457)delete o.organDecay457;
   if(version<458){

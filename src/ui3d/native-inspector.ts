@@ -769,6 +769,17 @@ function billRows(world: World, structure: Structure, billId?:number): NativeRow
 
     }
     if (bill.cremationFilter) for (const [field, label] of [['colonists', 'Colons'], ['strangers', 'Étrangers'], ['fresh', 'Corps frais'], ['rotting', 'Corps pourris'], ['desiccated', 'Corps desséchés']] as const) rows.push(booleanRow(`cremate-${bill.id}-${field}`, label, bill.cremationFilter[field], value => edit(settings => { settings.cremationFilter![field] = value; })));
+    if(world.schemaVersion>=BILL_WEAPON_BIOCODE_SCHEMA_497&&supportsBillWeaponBiocode497(bill.recipe)){
+      const allowsCoded=(filter:BillSettings['biocodeFilter497'])=>filter!=='uncoded-only'&&filter!=='neither';
+      const allowsUncoded=(filter:BillSettings['biocodeFilter497'])=>filter!=='coded-only'&&filter!=='neither';
+      const editFilter=(coded?:boolean,uncoded?:boolean)=>edit(settings=>{
+        const current=settings.biocodeFilter497;
+        const next=billWeaponBiocode497(coded??allowsCoded(current),uncoded??allowsUncoded(current));
+        if(next===undefined)delete settings.biocodeFilter497;else settings.biocodeFilter497=next;
+      });
+      rows.push(booleanRow(`bill-biocoded-${bill.id}`, 'Armes à verrou biométrique', allowsCoded(bill.biocodeFilter497), value=>editFilter(value)),
+        booleanRow(`bill-uncoded-${bill.id}`, 'Armes sans verrou biométrique', allowsUncoded(bill.biocodeFilter497), value=>editFilter(undefined,value)));
+    }
     if (isSchema278OrLater(world.schemaVersion) && isApparelCountRecipe278(bill.recipe)) {
       const filter = bill.apparelCount;
       const changeFilter = (mutate: (filter: NonNullable<BillSettings['apparelCount']>) => void) => edit(settings => {
@@ -1523,3 +1534,4 @@ function buildPane(state: NativeUiState, actions: NativeUiActions, informationOn
   page.textEntities=nativeTextEntitiesFor(world,state.campaign);
   return page;
 }
+import {BILL_WEAPON_BIOCODE_SCHEMA_497,billWeaponBiocode497,supportsBillWeaponBiocode497} from '../sim/bill-weapon-biocode-497';

@@ -91,8 +91,10 @@ export function requireGeographicNewGameInputs256(input:GeographicNewGameInput25
  if(input.tutorial!==undefined&&(input.tutorial!==true||input.scenario!=='crashlanded'||!isSchema347OrLater(SCHEMA_VERSION)))throw Error('Unknown tutorial request');
  const {draft,geography,tile}=input;
  if(!draft||draft.revision!==1||!isCampaignGeography256(geography)||geography.surface!==draft.surface||geography.roads!==draft.roads||draft.factions.generatedAt!==0||!Number.isSafeInteger(draft.nextThingId)||draft.nextThingId<1||!Number.isSafeInteger(tile)||tile<0||tile>=geography.surface.tiles.length)throw Error('Actual confirmed geographic draft/owner/frontier required');
- const nameOwners=input.startingParty.roster[0]!.nameContext?.worldNames491;
- if(nameOwners&&!equalStartingWorldNames491(nameOwners,captureStartingWorldNames491(draft.factions.leaders.map(owner=>owner.pawn))))throw Error('Le registre des noms appartient à un autre monde préparé.');
+ const firstCandidate=input.startingParty.roster[0]!,nameOwners=firstCandidate.nameContext?.worldNames491;
+ // The draft-owned request is checked against every captured person. Its
+ // successive name ledgers also contain already born candidates and relatives.
+ if(firstCandidate.birthId496===undefined&&nameOwners&&!equalStartingWorldNames491(nameOwners,captureStartingWorldNames491(draft.factions.leaders.map(owner=>owner.pawn))))throw Error('Le registre des noms appartient à un autre monde préparé.');
  if(BASE_PLAYER_GENERATION_ORDER_256.length!==EXPECTED.length||BASE_PLAYER_GENERATION_ORDER_256.some((d,i)=>d.defName!==EXPECTED[i]))throw Error('Observed Core Base_Player order disagrees; no alphabetical or omitted750 substitution');
  return {bindings,request:input.startingParty};
 }
