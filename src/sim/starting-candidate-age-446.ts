@@ -58,6 +58,9 @@ export function drawStartingBiologicalYears446(random:Pick<StartingAgeRandom446,
  * its private birth stream; it does not pretend to capture global PawnGenerator.
  * Core ticks are projected to local ticks once (at most nine ticks discarded). */
 export function drawStartingHumanAge446(random:StartingAgeRandom446,scenario:ClassicScenarioSelection436,currentYear=5500,cryptosleepCommonality:number=STARTING_PAWN_KINDS_446[startingPawnKind446(scenario)].cryptosleepCommonality):HumanAge {
+ return drawStartingAgeCore496(random,currentYear,cryptosleepCommonality).age;
+}
+function drawStartingAgeCore496(random:StartingAgeRandom446,currentYear:number,cryptosleepCommonality:number):{age:HumanAge;biologicalCore:number} {
  if(!Number.isSafeInteger(currentYear))throw Error('Invalid current year for human generation');
  const years=drawStartingBiologicalYears446(random),biologicalCore=Math.trunc(f(years*3600000));
  let extraYears=0;
@@ -67,12 +70,12 @@ export function drawStartingHumanAge446(random:StartingAgeRandom446,scenario:Cla
   extraYears=branch<f(.7)?random.integer(0,100):branch<f(.95)?random.integer(100,1000)
    :random.integer(1000,currentYear-2026-Math.floor(biologicalCore/3600000));
  }
- return {biologicalTicks:Math.floor(biologicalCore/10),chronologicalTicks:Math.floor((biologicalCore+extraYears*3600000)/10)};
+ return {age:{biologicalTicks:Math.floor(biologicalCore/10),chronologicalTicks:Math.floor((biologicalCore+extraYears*3600000)/10)},biologicalCore};
 }
 
 /** These two draws are consecutive for the Core starter request and Human
  * race, which have no forced gender. Remaining portrait fields are local. */
-export function drawStartingHumanBasics446(random:StartingAgeRandom446,scenario:ClassicScenarioSelection436):{sex:'male'|'female';age:HumanAge} {
+export function drawStartingHumanBasics446(random:StartingAgeRandom446,scenario:ClassicScenarioSelection436):{sex:'male'|'female';age:HumanAge;biologicalCore:number} {
  const sex=random.value()<.5?'male':'female';
- return {sex,age:drawStartingHumanAge446(random,scenario)};
+ return {sex,...drawStartingAgeCore496(random,5500,STARTING_PAWN_KINDS_446[startingPawnKind446(scenario)].cryptosleepCommonality)};
 }

@@ -2,7 +2,7 @@ import type {Cell,CommandResult,Pawn,World} from './types.ts';
 import type {NeedContext} from './needs.ts';
 import {isColonist} from './affiliation.ts';
 import {appearanceOf} from './pawn-appearance.ts';
-import {ancientHumanNameLabel256} from './ancient-human-name-256.ts';
+import {nativeHumanNameLabel256} from './native-human-identity-256.ts';
 import {actualPlayerOwner259,clearActualGuest259} from './world-affiliation-259.ts';
 import {forgetLocalActorBed256} from './actor-bed-local-256.ts';
 import {planCommandDrops,releaseWork} from './work-release.ts';
@@ -56,7 +56,11 @@ export function applyPawnIdentityCommand378(w:World,c:PawnIdentityCommand378):Co
   // Old appearances derived from a name become their actual visible appearance
   // before that name changes; renaming never changes the body's identity.
   p!.appearance??=appearanceOf(p!,w.seed);
-  if(p!.nativeHuman){const n=p!.nativeHuman.name,chosen=nick||n.first||n.last;p!.nativeHuman={...p!.nativeHuman,name:{...n,nick:chosen,nickSet:!!nick}};p!.name=ancientHumanNameLabel256(p!.nativeHuman.name);}
+  if(p!.nativeHuman){
+   const n=p!.nativeHuman.name,chosen=nick||n.first||n.last;
+   const first=p!.nativeHuman.startingName496&&n.first===n.nick&&!n.last?chosen:n.first;
+   p!.nativeHuman={...p!.nativeHuman,name:{...n,first,nick:chosen,nickSet:!!nick}};p!.name=nativeHumanNameLabel256(p!.nativeHuman);
+  }
   else p!.name=nick;
   const identity={...(p!.identity378??{revision:1 as const})};if(c.title)identity.title=c.title;else delete identity.title;
   if(Object.keys(identity).length>1)p!.identity378=identity;else delete p!.identity378;

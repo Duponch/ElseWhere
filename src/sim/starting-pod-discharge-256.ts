@@ -61,7 +61,8 @@ export function prepareStartingPodDischarge256(world:World,arrival:CoreStartingA
    if(ref.kind==='item'){const source=originals.get(ref.id);if(!source||source.owner.type!=='starting-pod'||source.owner.podId!==pod.id)return fail('Initial item lost its actual holder');if(!placeItem(source))return fail('Actual GenPlace.Near exhausted for a held starting Thing');}
    else {const actor=ref.kind==='human'?pod.pawn:pod.animals.find(a=>a.id===ref.id);if(!actor||actor.id!==ref.id)return fail('Initial actor lost its actual holder');
     const thing:StartingPlaceThing256={id:actor.id,category:'pawn',quantity:1,stackLimit:1,downed:actor.state==='downed',saveCompressible:false},cell=findStartingPlaceNear256(pod.cell,thing,c=>read(c,thing));if(!cell)return fail('Actual GenPlace.Near exhausted for an original starting actor');
-    const health=prepareStartingHeldClinicalResume256(actor.health,world.tick);entrants.push({actor,cell,health});spawned.push({cell,downed:actor.state==='downed'});
+    const health=prepareStartingHeldClinicalResume256(actor.health,world.tick,ref.kind==='human'&&pod.pawn.nativeHuman?.startingName496===true);
+    entrants.push({actor,cell,health});spawned.push({cell,downed:actor.state==='downed'});
    }
   }
   if(!Number.isSafeInteger(nextId+1))return fail('Starting slag namespace exhausted');
@@ -77,6 +78,7 @@ export function prepareStartingPodDischarge256(world:World,arrival:CoreStartingA
  const current=()=>!done&&world.startingArrival===arrival&&arrival.pods.includes(pod)&&JSON.stringify(pod)===podBefore&&world.nextId===beforeId&&world.rng===beforeRng&&world.piles===pilesBefore&&world.pawns===pawnsBefore&&world.wildlife?.animals===animalsBefore&&pilesBefore.length===pileMembers.length&&pilesBefore.every((p,i)=>p===pileMembers[i])&&pawnsBefore.length===pawnMembers.length&&pawnsBefore.every((p,i)=>p===pawnMembers[i])&&(!animalsBefore||animalsBefore.length===animalMembers!.length&&animalsBefore.every((a,i)=>a===animalMembers![i]))&&affected.every((o,i)=>JSON.stringify(o)===signatures[i])&&fog.current();
  return {status:'ready',nextId,current,commit(){if(!current())throw Error('Starting discharge preflight is stale');done=true;
   for(const [original,next] of changed)adopt(original,next);
+  if(pod.pawn.nativeHuman?.startingName496)for(const item of gear)if(item.rot)item.rot={...item.rot,atTick:world.tick};
   const actualItems=spawnedItems.map(next=>{const original=originals.get(next.id);return original?adopt(original,next):next;});world.piles=[...pilesBefore,...actualItems,...gear];world.nextId=nextId;
   for(const {actor,cell,health}of entrants){actor.x=cell.x;actor.z=cell.z;actor.path=[];delete actor.motion;actor.arrivalRotation=0;if(health)actor.health=health;
    if('species'in actor){actor.nextDecision=world.tick;world.wildlife!.animals.push(actor);}else world.pawns.push(actor);

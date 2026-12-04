@@ -584,7 +584,10 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
     // The view preference is shared by the selected portrait and the list;
     // it never modifies the actual candidate or his starting possessions.
     if(showCandidateClothes){look.shirt=true;look.silhouette=1;look.color=APPAREL['cloth-shirt'].color;look.signature='cloth-shirt';}
-    const portraitOf=(pawn:typeof profiles[number])=>portraitDataUrl(appearanceOf(pawn,teamSeed),look,undefined,portraitExpressionOf(pawn),humanLimbVisualMask(pawn));
+    const portraitOf=(pawn:typeof profiles[number])=>{
+      const gear=roster.find(candidate=>candidate.serial===pawn.id)?.birthGear496;
+      return portraitDataUrl(appearanceOf(pawn,teamSeed),gear?apparelAppearance(showCandidateClothes?gear.filter(item=>item.kind==='apparel'):[]):look,undefined,portraitExpressionOf(pawn),humanLimbVisualMask(pawn));
+    };
     const current=()=>open&&page==='pawns'&&generation===draftGeneration&&teamSeed===draftSeed;
     const live=(serial:number,version:number)=>current()?roster.find(candidate=>candidate.serial===serial&&candidate.generation===version):undefined;
     const reorder=(serial:number,target:number)=>{
@@ -667,6 +670,7 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
       // Schema 370: Core's starting possessions of this person (adulthood story, 25 %).
       const possessions=classicScenario==='naked-brutality'?[]:startingPossessions370(teamSeed,descriptor,pawn,SCHEMA_VERSION);
       if(possessions.length){rows.push(heading('candidate-possessions','Possessions'));for(const own of possessions)rows.push(details({id:`candidate-possession-${own.item}`,label:itemTitle(own.item,ITEM_DEFINITIONS[own.item].label),value:`× ${own.quantity}`,hint:'Apportée par cette personne : déposée près du point d’arrivée avec les réserves.'}));}
+      if(descriptor.birthGear496?.length){rows.push(heading('candidate-gear','Équipement'));for(const item of descriptor.birthGear496)rows.push(details({id:`candidate-gear-${item.id}`,label:itemTitle(item.item,ITEM_DEFINITIONS[item.item].label),value:item.owner.type==='apparel'?'Porté au départ':`Dans le sac · × ${item.quantity}`}));}
       const health=pawn.health;
       const conditions:NativeRow[]=[...(health?.injuries??[]).map(injury=>({id:`candidate-injury-${injury.id}`,label:BODY_PARTS[injury.part].label,value:`${injury.scar?.pain!==undefined?'Cicatrice':INJURY_RULES[injury.kind].label} · −${(injury.severity/HP_UNIT).toFixed(1)} PV`})),
         ...(health?.missing??[]).map(part=>({id:`candidate-missing-${part.part}`,label:BODY_PARTS[part.part].label,value:'Partie perdue'})),
@@ -674,10 +678,12 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
         ...nativeClinicalConditionRows(health)];
       rows.push(heading('candidate-health-heading','Santé',2),...conditions.map(row=>details(row,2)));
       if(!conditions.length)rows.push(details({id:'candidate-health-none',label:'Aucun problème de santé enregistré'},2));
+      if(descriptor.relationsCounter496===undefined){
       rows.push(heading('candidate-relations-heading','Relations',2));
       const relationships=captureRelationshipIndex(party.relationships);let related=0;
       for(const other of party.pawns){if(other.id===pawn.id)continue;const kinds=relationshipKinds(relationships,pawn.id,other.id);if(kinds.length){related++;rows.push(details({id:`relationship-${other.id}`,label:other.name,value:kinds.map(kind=>({parent:'Parent',child:'Enfant',sibling:'Fratrie',lover:'Partenaire',fiance:'Fiancé·e',spouse:'Conjoint','ex-lover':'Ancien partenaire','ex-spouse':'Ancien conjoint'})[kind]).join(', ')},2));}}
       if(!related)rows.push(details({id:'candidate-relations-none',label:'Aucun lien connu dans l’équipe choisie'},2));
+      }
       BACKGROUND_SKILL_IDS.forEach(skill=>{
         const usable=party.pawns.filter(person=>!backgroundSkillRefusal(person,skill));
         const best=usable.reduce<typeof usable[number]|undefined>((previous,person)=>{const record=person.skills[skill],before=previous?.skills[skill];return!previous||(record?.level??0)>(before?.level??0)||(record?.level??0)===(before?.level??0)&&(record?.passion??0)>(before?.passion??0)?person:previous;},undefined);
