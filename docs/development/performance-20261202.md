@@ -1,5 +1,76 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf31` · Reprise du minage et adoption des publications
+
+Témoin main `113173abc`, schéma 476. Le fichier `MotionTimeline.ts` est identique au témoin du lot 30, dont le minage échoue après les applications de 62 et 25 ms. Au tic 2 157, la branche d'excès d'historique ramène le curseur de 2 157,063 à 2 161,204 dès la réception. Dans la première reprise sur main, une seule injection de 25 ms atteint l'application visée et le minage passe. La sonde a ensuite été calée sur les tics des Worlds appliqués pour déclencher les deux retards.
+
+Le prototype lit le segment à la cadence nominale sur les RAF. Avec les deux injections, le minage passe les assertions dans Chrome et soumet 10 620 images. Le curseur est à 2 157,235 quand la borne 2 162,3 arrive. Il traverse 2 161,004, le point de recalage de l'ancienne branche, en 79,5 ms de temps mural. La borne confirmée a entre-temps avancé à 2 165,2. Le délai alloué au rattrapage reste de 250 ms. Sur la première exécution sans blocage ajouté, un passage de ×3 à ×6 manque toutefois le seuil de 100 ms pour sa première image soumise (154,2 ms). L'abattage lancé séparément passe avec 7 938 soumissions. Traces `tmp/test-runs/perf31-{base-stress,candidate-stress,candidate-normal,candidate-felling}/artifacts/harvest-sync-verification.json`.
+
+Deux assertions existantes de `tests/fine-overfull-join297.test.ts` imposent une position immédiatement après `adopt`, avant tout RAF. L'une exige au plus la réserve plus 100 ms après une réception groupée, l'autre la réserve exacte de 36 ms. Elles échouent sur un curseur continu. Les 32 autres tests d'horloge de la sélection passent. Le plafond de 250 ms et les assertions restent intacts. Le candidat d'horloge reste dans `tmp/perf-20261202/perf31/clock-candidate.patch`, hors des commits de production. À ×6, l'assertion de continuité du minage limite la lecture à 36 tics locaux/s. Une lecture à cette cadence peut parcourir l'historique déjà livré en 250 ms mais ne peut pas retrouver une réserve de 36 ms si la borne continue elle aussi d'avancer à 36 tics locaux/s.
+
+### Profil Chrome WebGPU à ×6
+
+Après 5 s d'échauffement, le profil CPU du fil principal et les chronomètres couvrent 16 s par colonie, d'abord Les Forges et ensuite Yes. Le coût d'encodage du Worker est suivi séparément. Les postes du tableau sont des millisecondes par publication d'état. La préparation auxiliaire inclut son sous-poste ressources. La reconstruction du World inclut les validations et exclut le propriétaire de la scène d'acteurs et la préparation naturelle. La capture native et le premier accès au clone précèdent `adopt`. Avec l'échantillonnage et les chronomètres activés, les niveaux absolus sont propres à ce profil.
+
+| Poste | Les Forges | Yes |
+| --- | ---: | ---: |
+| Publications d'état adoptées | 17 | 63 |
+| Premier accès au clone natif | 5,98 | 5,10 |
+| Enregistrement des objets natifs | 5,92 | 2,88 |
+| Capture pour remise différée | 2,49 | 0,35 |
+| Adoption totale | 64,14 | 40,79 |
+| Préparation auxiliaire | 38,56 | 13,87 |
+| dont ressources | 20,83 | 6,06 |
+| Journal des sections | 4,54 | 18,73 |
+| Reconstruction et validations World | 19,19 | 15,48 |
+| Propriétaire de la scène d'acteurs | 0,80 | 0,33 |
+| Préparation naturelle | 1,47 | 0,90 |
+| Application graphique d'un ancrage | 49,98 | 43,30 |
+| Application graphique d'une section | 50,26 | 67,00 |
+
+Aux Forges, le profil CPU ramène la préparation des ressources aux écritures des colonnes de plantes, à la copie du tableau de références et aux recherches d'ordinaux. Le scellement des acteurs et les gardes de transport des ordres et de la construction sont les autres fonctions d'adoption les plus échantillonnées. L'application d'une section passe environ 7,17 ms dans les ressources, 4,87 ms dans les piles, 3,53 ms dans la réconciliation géométrique et 3,05 ms dans le contexte de surface. Sur Yes, le compactage des indices des ressources représente à lui seul 828 ms échantillonnées sur 16 s. Profils et compteurs `tmp/perf-20261202/perf31/profile-main-x6-*`.
+
+Le lecteur résout la position des ressources pendant l'admission des lignes modifiées. Les mêmes positions pilotent ensuite l'écriture et le journal. Pour les retraits, la position finale est décalée du nombre de retraits qui la précèdent. Les nouvelles lignes restent ajoutées dans l'ordre reçu. Les tableaux denses déjà admis utilisent la copie de références par l'itérateur natif quand les méthodes natives sont intactes. L'assemblage conserve les positions et l'ordre du tableau complet.
+
+La capture différée du canal natif détache et gèle déjà les champs du journal de section. Le lecteur peut reprendre ces valeurs pour le même prédécesseur après les contrôles de forme, de profondeur et de nombre de nœuds. Les entrées ordinaires conservent leur copie. Le rejeu adopte les sections par la capture différée en plus de sa reconstruction canonique indépendante.
+
+Les indices graphiques conservent leur préfixe lorsque la visibilité des sources correspond à celle du tampon courant. Le reste est écrit par plages contiguës, dans l'ordre original des triangles. Un masque qui raccourcit seulement la plage de dessin conserve la version du tampon. Les tests comparent les triangles actifs après retrait et restauration de leurs ressources.
+
+### Paires Chrome WebGPU
+
+Les Forges précèdent Yes. Chaque bras recharge la même sauvegarde, avec une seule partie, le son et la musique coupés. La première série alterne A/B puis B/A. Une troisième paire à ×6 par colonie reprend A/B et mesure aussi le compactage des indices. Les fenêtres durent 50 s à ×1, 20 s à ×3 et 16 s à ×6 après 5 s d'échauffement. Le débit est celui de la dernière borne confirmée par le lecteur de présentation au début et à la fin de chaque fenêtre. L'adoption, l'application, les ressources et le journal sont en ms par publication d'état. Le temps Main par seconde additionne l'adoption et l'application de ces publications. Les seuils de 50 et 100 ms portent sur les intervalles RAF. Les pixels à l'ouverture coïncident dans les 14 paires. Sources `tmp/perf-20261202/perf31/client31-x*` et `client31-recheck-x*`.
+
+| Colonie, vitesse et paire | Adoption | Application | RAF > 50 ms | RAF > 100 ms | Macro-tics/s confirmés | Main, ms/s | Lecteur des ressources | Journal des sections |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Les Forges ×1, 1 | 25,99 → 23,74 | 28,27 → 27,41 | 73 → 59 | 9 → 10 | 6,00 → 6,00 | 118,22 → 113,53 | 3,65 → 1,96 | 0,00 → 0,00 |
+| Les Forges ×1, 2 | 25,00 → 23,15 | 27,25 → 27,44 | 65 → 57 | 12 → 9 | 6,01 → 6,01 | 121,66 → 114,86 | 3,63 → 1,91 | 0,00 → 0,00 |
+| Les Forges ×3, 1 | 36,14 → 34,97 | 37,24 → 37,68 | 63 → 55 | 17 → 16 | 17,72 → 17,74 | 120,96 → 116,19 | 8,31 → 6,50 | 0,00 → 0,00 |
+| Les Forges ×3, 2 | 37,68 → 34,93 | 38,99 → 38,17 | 59 → 63 | 17 → 19 | 17,69 → 17,91 | 122,50 → 125,74 | 9,38 → 6,91 | 0,00 → 0,00 |
+| Les Forges ×6, 1 | 59,61 → 54,78 | 45,97 → 44,12 | 32 → 36 | 20 → 18 | 27,10 → 28,49 | 98,88 → 92,68 | 18,68 → 15,03 | 4,79 → 2,77 |
+| Les Forges ×6, 2 | 58,29 → 54,11 | 45,96 → 43,61 | 36 → 36 | 19 → 16 | 28,79 → 27,92 | 97,67 → 97,67 | 19,39 → 15,10 | 4,50 → 2,69 |
+| Les Forges ×6, 3 | 57,97 → 54,69 | 45,56 → 43,14 | 36 → 32 | 18 → 20 | 28,27 → 27,86 | 102,49 → 88,96 | 17,83 → 15,48 | 4,35 → 3,05 |
+| Yes ×1, 1 | 20,66 → 19,31 | 16,97 → 17,39 | 22 → 26 | 4 → 5 | 6,00 → 6,01 | 90,29 → 86,58 | 2,76 → 1,35 | 0,00 → 0,00 |
+| Yes ×1, 2 | 23,26 → 19,29 | 18,03 → 17,01 | 29 → 17 | 10 → 2 | 6,00 → 6,00 | 97,53 → 84,92 | 2,79 → 1,29 | 0,00 → 0,00 |
+| Yes ×3, 1 | 24,52 → 21,68 | 22,26 → 21,48 | 36 → 22 | 3 → 4 | 18,06 → 18,04 | 141,48 → 132,68 | 4,17 → 2,33 | 0,00 → 0,00 |
+| Yes ×3, 2 | 23,39 → 21,19 | 20,91 → 20,53 | 32 → 21 | 2 → 5 | 18,09 → 18,00 | 140,59 → 130,03 | 4,07 → 2,33 | 0,00 → 0,00 |
+| Yes ×6, 1 | 34,76 → 32,35 | 23,38 → 23,17 | 57 → 50 | 3 → 2 | 32,60 → 32,41 | 212,04 → 200,71 | 4,79 → 3,52 | 8,68 → 8,23 |
+| Yes ×6, 2 | 35,50 → 33,42 | 23,49 → 23,55 | 58 → 51 | 4 → 4 | 32,62 → 31,97 | 217,24 → 194,17 | 5,01 → 3,45 | 8,65 → 8,72 |
+| Yes ×6, 3 | 35,22 → 33,55 | 23,47 → 23,23 | 57 → 56 | 5 → 3 | 31,10 → 32,55 | 201,59 → 210,34 | 4,82 → 3,40 | 8,70 → 8,58 |
+
+Le seul rétablissement du journal de section passe de 3,87–3,90 à 2,22–2,40 ms aux Forges, et de 1,34–1,67 à 1,29–1,42 ms sur Yes. Dans les deux premières paires, la capture littérale des sections pour le prochain prédécesseur prend encore 6,91–7,30 ms sur Yes. À ×6, le Worker varie de 6,06–6,55 à 6,32–6,38 ms d'encodage et de préparation par macro-tic aux Forges et de 7,82–8,08 à 7,95–8,22 sur Yes.
+
+Le compactage mesuré directement dans la troisième paire coûte 0,091 → 0,056 ms par appel aux Forges et 0,090 → 0,061 ms sur Yes. Sur la fenêtre, le total passe de 4,1 à 2,3 ms aux Forges et de 5,7 à 4,3 ms sur Yes. Le pic sur Yes du profil initial reste isolé.
+
+À ×6, l'adoption baisse dans les trois paires, de 3,28 à 4,83 ms aux Forges et de 1,67 à 2,41 ms sur Yes. L'application aux Forges baisse de 1,85 à 2,42 ms. Sur Yes, elle varie de −0,24 à +0,06 ms. Le débit varie de −0,87 à +1,39 macro-tic/s aux Forges et de −0,64 à +1,46 sur Yes. Les trois fenêtres ×6 de Yes comptent 172 → 157 intervalles au-dessus de 50 ms et 12 → 9 au-dessus de 100 ms. Aux Forges elles comptent 104 → 104 et 57 → 54. Le coût par publication baisse. Le débit et le nombre d'images longues restent sensibles à la dispersion des fenêtres.
+
+### Qualification
+
+Le rejeu strict demande 300 macro-tics avec ×6, ×1, pause et ×3. Sur Yes, les deux bras parcourent 310 macro-tics et rendent les mêmes 1 221 messages, 100 états confirmés et 330 événements audio. Aux Forges, 316 macro-tics donnent les mêmes 1 482 messages, 88 états confirmés et 1 934 événements audio. Les sauvegardes finales sont identiques octet pour octet. Les relevés des enveloppes brutes coïncident pour les 1 209 paquets de Yes et les 1 256 paquets des Forges. Relevés `tmp/perf-20261202/perf31/strict31-*`.
+
+Le typage et 163 tests dans 21 fichiers passent. L'empreinte courante de `native-message-capture.ts` dans la preuve de capture a été actualisée, avec les mêmes références historiques et les mêmes assertions.
+
+L'abattage du candidat de production passe dans Chrome avec 7 481 soumissions. Les deux premiers minages sans injection sont refusés. Dans le premier, aux tics 2 155 et 2 521, les intervalles de 48,4 et 55 ms couvrent une arête de trajet entière à la cadence nominale. Dans le second, au tic 2 157, la branche d'excès d'historique avance le curseur de 2 156,677 à 2 160,404 après trois applications de 33, 25 et 17 ms. La dernière reprise sur le candidat passe avec 7 472 soumissions. Les deux minages sans injection de main passent dans cette série. La fréquence des discontinuités reste à établir. Les assertions sont conservées. Relevés `tmp/test-runs/perf31-{reader-final,reader-mine-recheck,reader-mine-pair,reader-felling-recheck,main-mine,main-mine-pair}/artifacts/harvest-sync-verification.json`.
+
 ## `codex-perf30` · Deltas résidents des acteurs et applications graphiques
 
 Témoin main `f2ca3f451`, schéma 476. Le relevé à horloge contrôlée confirme 22 ancrages forcés et 8 envois calmes sur Yes dans les 3 000 premiers tics Core à ×6. Les Forges ont 16 envois calmes, dont 2 ancrages graphiques et 14 sections résidentes. Chargement et commande de vitesse sont exclus.

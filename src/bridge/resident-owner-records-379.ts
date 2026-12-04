@@ -20,6 +20,7 @@ const weakHas=Function.call.bind(WeakSet.prototype.has) as (set:WeakSet<object>,
 const weakAdd=Function.call.bind(WeakSet.prototype.add) as (set:WeakSet<object>,value:object)=>unknown;
 const setHas=Function.call.bind(Set.prototype.has) as (set:ReadonlySet<PropertyKey>,key:PropertyKey)=>boolean;
 const hasOwn=Object.hasOwn,nativeSlice=Array.prototype.slice,nativeSpecies=ownDescriptor(Array,Symbol.species)?.get;
+const nativeValues=Array.prototype[Symbol.iterator],nativeIteratorPrototype=prototypeOf(apply(nativeValues,[],[])),nativeIteratorNext=ownDescriptor(nativeIteratorPrototype,'next')?.value;
 
 export type ResidentOwnerLeafRun379=(array:readonly unknown[],from:number,accept:(leaf:object)=>boolean)=>number;
 /** Internal scanner capability, never a packet flag or admission receipt.
@@ -47,16 +48,32 @@ export function createResidentOwnerLeafRun379(keys:ReadonlySet<PropertyKey>):Res
  * a custom method/constructor/species: those retain the exact original call
  * and grant no result witness. With these data/native-getter descriptors the
  * native slice necessarily constructs an ordinary Array before reading rows. */
-export function residentOwnerArraySlice379<T>(source:readonly T[],from?:number):T[] {
+function nativeOwnerArraySlice379(source:readonly unknown[]):boolean {
  const slice=ownDescriptor(ownerArrayPrototype,'slice'),constructor=ownDescriptor(ownerArrayPrototype,'constructor'),species=ownDescriptor(nativeArray,Symbol.species);
- if(weakHas(ordinaryArrays,source)&&prototypeOf(source)===ownerArrayPrototype
+ return !!(weakHas(ordinaryArrays,source)&&prototypeOf(source)===ownerArrayPrototype
   &&!ownDescriptor(source,'slice')&&!ownDescriptor(source,'constructor')
   &&slice&&hasOwn(slice,'value')&&slice.value===nativeSlice
   &&constructor&&hasOwn(constructor,'value')&&constructor.value===nativeArray
-  &&nativeSpecies&&species&&hasOwn(species,'get')&&species.get===nativeSpecies){
+  &&nativeSpecies&&species&&hasOwn(species,'get')&&species.get===nativeSpecies);
+}
+export function residentOwnerArraySlice379<T>(source:readonly T[],from?:number):T[] {
+ if(nativeOwnerArraySlice379(source)){
   const result=apply(nativeSlice,source,from===undefined?[]:[from]) as T[];weakAdd(ordinaryArrays,result);return result;
  }
  return from===undefined?source.slice():source.slice(from);
+}
+
+/** The resource reader has already proved a complete, dense array. The native
+ * iterator copies its references without the index descriptors of a frozen
+ * array slice. Any changed hook keeps the original slice semantics. */
+export function copyResidentDenseArray379<T>(source:readonly T[]):T[] {
+ if(nativeOwnerArraySlice379(source)){
+  const nativeIterator=ownDescriptor(ownerArrayPrototype,Symbol.iterator),next=ownDescriptor(nativeIteratorPrototype,'next');
+  const result=!ownDescriptor(source,Symbol.iterator)&&nativeIterator?.value===nativeValues&&next?.value===nativeIteratorNext
+   ?[...source]:apply(nativeSlice,source,[]) as T[];
+  weakAdd(ordinaryArrays,result);return result;
+ }
+ return source.slice();
 }
 /** This literal is constructed here, never supplied by a caller. */
 export function residentOwnerArray379<T>():T[] {const result:T[]=[];weakAdd(ordinaryArrays,result);return result;}

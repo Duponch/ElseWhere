@@ -3,6 +3,7 @@ import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots';
 import {ResidentSectionPhaseEncoder,type ResidentGraphicRetention} from '../src/bridge/resident-section-phase';
 import {captureSectionValues,prepareSectionEdits,ResidentSectionValues,restoreSectionEdits} from '../src/bridge/resident-section-journal';
 import {ResidentAuxiliaryEncoder} from '../src/bridge/resident-auxiliary-sections';
+import {captureNativeMessageForDeferred297} from '../src/bridge/native-message-capture';
 import {ResidentMotionRecorder} from '../src/bridge/resident-motion';
 import {ResidentVegetationAssembler} from '../src/bridge/resident-vegetation-assembler';
 import {readResidentWorkerMessage,residentPublication,residentSectionPhase,type ResidentAuxiliaryEnvelope,type ResidentSectionPhaseEnvelope} from '../src/bridge/resident-protocol';
@@ -107,6 +108,20 @@ test('the resident predecessor retains sealed rows and owns only the changed dat
  const malformed={jobs:0,flora:0};
  expect(values.restore(malformed,{jobs:changes.jobs,flora:{fields:[['other',1]]}},second)).toBeUndefined();
  expect(malformed).toEqual({jobs:0,flora:0});
+});
+
+test('a deferred section reuses only its own detached rows and still validates ordered edits',()=>{
+ const sections={jobs:{length:2,rows:[[1,{id:5,cost:-0,escrow:{wood:2}}]]}};
+ const original={type:'resident-section-phase',publication:{},phase:{sections}};
+ const captured=captureNativeMessageForDeferred297(original) as typeof original;
+ const values=new ResidentSectionValues(),before=values.capture({jobs:[{id:2},{id:4}]}),target={jobs:0};
+ const restored=values.restore(target,captured.phase.sections,before);
+ const jobs=restored?.jobs as {id:number;cost?:number;escrow?:{wood:number}}[];
+ expect(jobs[1]).toBe(captured.phase.sections.jobs.rows[0]![1]);
+ expect(jobs[1]?.cost).toBe(-0);
+ expect(Object.isFrozen(jobs[1]?.escrow)).toBe(true);
+ const malformed=captureNativeMessageForDeferred297({...original,phase:{sections:{jobs:{length:2,rows:[[1,{id:5}],[1,{id:6}]]}}}}) as typeof original;
+ expect(values.restore({jobs:0},malformed.phase.sections,before)).toBeUndefined();
 });
 
 test('a live reference outside an edited section keeps the literal clone graph',()=>{
