@@ -1,5 +1,5 @@
 import {readSnapshotChanges,readSnapshotStructureChanges} from '../bridge/snapshot-changes';
-import {readResidentCollectionChanges379,readResidentCollectionDirectory379,type ResidentCollectionDirectory379} from '../bridge/resident-collection-changes-379';
+import {readResidentCollectionChanges379,readResidentCollectionDirectory379,readResidentPileBaseCollectionChanges379,type ResidentCollectionDirectory379} from '../bridge/resident-collection-changes-379';
 import {WORLD_SCALE} from '../world/scale';
 import {corpseStage} from '../sim/corpses';
 import {materialAllowedForPlayer256} from '../sim/material-permission-256';
@@ -192,7 +192,7 @@ export class ScenePilePresentation {
   const directory=afterView?.directory??readResidentCollectionDirectory379(world,'piles');
   const beforeBase=beforeView?.base??this.world,afterBase=afterView?.base??world;
   const beforeDirectory=beforeBase?readResidentCollectionDirectory379(beforeBase,'piles'):undefined,afterDirectory=readResidentCollectionDirectory379(afterBase,'piles');
-  const proof=beforeBase&&beforeBase!==afterBase?readResidentCollectionChanges379(beforeBase,afterBase,'piles'):undefined;
+  const proof=beforeBase&&beforeBase!==afterBase?(readResidentPileBaseCollectionChanges379(beforeBase,afterBase)??readResidentCollectionChanges379(beforeBase,afterBase,'piles')):undefined;
   let sparse:Readonly<{sources:readonly number[];removed:readonly number[]}>|undefined;
   // A cargo hand-off can change hidden quantities on the very same admitted
   // Full or phase view between RAFs. Its immutable records/ordinals and time
@@ -230,7 +230,8 @@ export class ScenePilePresentation {
   const membership=world.piles.length!==this.ordered.length;let orderChanged=membership;
   const nextOrder=!sparse&&membership?new Array<PileRecord>(world.piles.length):this.ordered;
   const remove=(record:PileRecord)=>{const key=record.input?.key;if(key===undefined)return;const bucket=this.members.get(key);bucket?.delete(record.id);if(!bucket?.size)this.members.delete(key);dirty.add(key);};
-  const forgetDependencies=(record:PileRecord):void=>{if(record.supportCell!==undefined){const ids=this.surfaceMembers.get(record.supportCell);ids?.delete(record.id);if(!ids?.size)this.surfaceMembers.delete(record.supportCell);}this.corpseMembers.delete(record.id);this.jobMembers.delete(record.id);};
+  const forgetSupport=(record:PileRecord):void=>{if(record.supportCell!==undefined){const ids=this.surfaceMembers.get(record.supportCell);ids?.delete(record.id);if(!ids?.size)this.surfaceMembers.delete(record.supportCell);}};
+  const forgetDependencies=(record:PileRecord):void=>{forgetSupport(record);this.corpseMembers.delete(record.id);this.jobMembers.delete(record.id);};
   if(sparse)for(const id of sparse.removed){const record=this.records.get(id)!;remove(record);forgetDependencies(record);this.records.delete(id);}
   const update=(source:number):void=>{
    this.rowVisits379++;
@@ -240,9 +241,13 @@ export class ScenePilePresentation {
    let record:PileRecord;
    if(old){record=old;if(old.input!==input){remove(old);old.input=input;if(input){let bucket=this.members.get(input.key);if(!bucket){bucket=new Map();this.members.set(input.key,bucket);}bucket.set(pile.id,old);dirty.add(input.key);}}else if(old.source!==source&&input)dirty.add(input.key);record.source=source;record.pile=pile;record.seen=visit;}
    else {record={id:pile.id,source,pile,input,seen:visit};this.records.set(pile.id,record);if(input){let bucket=this.members.get(input.key);if(!bucket){bucket=new Map();this.members.set(input.key,bucket);}bucket.set(pile.id,record);dirty.add(input.key);}}
-   forgetDependencies(record);record.supportCell=pile.owner.type==='ground'?pile.owner.z*world.width+pile.owner.x:undefined;
-   if(record.supportCell!==undefined){let ids=this.surfaceMembers.get(record.supportCell);if(!ids){ids=new Set();this.surfaceMembers.set(record.supportCell,ids);}ids.add(record.id);}
-   if(pile.kind==='corpse')this.corpseMembers.add(record.id);if(pile.owner.type==='job')this.jobMembers.add(record.id);
+   const supportCell=pile.owner.type==='ground'?pile.owner.z*world.width+pile.owner.x:undefined;
+   if(record.supportCell!==supportCell){
+    forgetSupport(record);record.supportCell=supportCell;
+    if(supportCell!==undefined){let ids=this.surfaceMembers.get(supportCell);if(!ids){ids=new Set();this.surfaceMembers.set(supportCell,ids);}ids.add(record.id);}
+   }
+   if(pile.kind==='corpse')this.corpseMembers.add(record.id);else this.corpseMembers.delete(record.id);
+   if(pile.owner.type==='job')this.jobMembers.add(record.id);else this.jobMembers.delete(record.id);
    if(!sparse)nextOrder[source]=record;
   };
   if(sparse)for(const source of sparse.sources)update(source);else for(let source=0;source<world.piles.length;source++)update(source);

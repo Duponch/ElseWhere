@@ -79,8 +79,16 @@ export function readResidentCollectionChanges379(from:World,to:World,collection:
  * opening only the base journal for readers of membership and appearance
  * identity. Growth and life tuples are still available to the full reader. */
 export function readResidentResourceBaseCollectionChanges379(from:World,to:World):ResidentCollectionChanges379|undefined {
- const before=stamps.resources.get(from),after=stamps.resources.get(to);
+ return readResidentBaseCollectionChanges379(from,to,'resources');
+}
+/** Pile membership, supports and ordinary pile appearance ignore a pure rot
+ * clock write. Time-dependent corpses still need their own appearance check. */
+export function readResidentPileBaseCollectionChanges379(from:World,to:World):ResidentCollectionChanges379|undefined {
+ return readResidentBaseCollectionChanges379(from,to,'piles');
+}
+function readResidentBaseCollectionChanges379(from:World,to:World,collection:'resources'|'piles'):ResidentCollectionChanges379|undefined {
+ const before=stamps[collection].get(from),after=stamps[collection].get(to);
  if(!before||!after||before.owner!==after.owner)return;
- const base=readResidentResourceBaseChanges(from,to);
+ const base=readResidentResourceBaseChanges(from,to,collection);
  return base&&before.owner.read(before,after,base.edges);
 }

@@ -1,5 +1,5 @@
 import {readSnapshotChanges} from '../bridge/snapshot-changes';
-import {readResidentCollectionChanges379} from '../bridge/resident-collection-changes-379';
+import {readResidentCollectionChanges379,readResidentPileBaseCollectionChanges379} from '../bridge/resident-collection-changes-379';
 import {roofCoverage} from '../sim/roof-rules';
 import {isRoofOutlineKind} from './pitched-roof';
 import {caveLightSources256} from '../sim/cave-flora-256';
@@ -100,7 +100,7 @@ export class SceneApplicationContext {
    this.piles.prepareSupports(world,false,{cells:this.cells,identities:this.identities});
    return;
   }
-  const proof=!this.supportChanged&&this.shelfWorld&&this.shelfWorld!==world?readResidentCollectionChanges379(this.shelfWorld,world,'piles'):undefined;
+  const proof=!this.supportChanged&&this.shelfWorld&&this.shelfWorld!==world?(readResidentPileBaseCollectionChanges379(this.shelfWorld,world)??readResidentCollectionChanges379(this.shelfWorld,world,'piles')):undefined;
   let members:Map<number,number[]>|undefined,sparseCells:Set<number>|undefined;
   if(proof){
    const touched=new Set<number>();for(const edge of proof.edges)for(const row of [...edge.removed,...edge.added,...edge.updated])touched.add(row.id);

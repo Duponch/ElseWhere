@@ -1,6 +1,7 @@
 import {expect,test} from 'vitest';
 import {SnapshotDecoder,SnapshotEncoder,type SnapshotMessage} from '../src/bridge/snapshots';
 import {ResidentPresentationAssembler} from '../src/bridge/resident-presentation-assembler';
+import {readResidentCollectionChanges379,readResidentPileBaseCollectionChanges379} from '../src/bridge/resident-collection-changes-379';
 import type {MaterialPile} from '../src/sim/types';
 import {fixture} from './resident-presentation-fixtures-v427';
 
@@ -38,6 +39,9 @@ test('a re-anchored rot clock travels as three numbers; both readers rebuild the
  expect(packet.piles!.upserted).toEqual([]);expect(rows).toBeInstanceOf(Float64Array);
  expect([...rows]).toEqual(h.food().flatMap(p=>[p.id,p.rot!.progress,p.rot!.atTick,p.rot!.rate!]));
  const b=h.adopt(packet);
+ expect(readResidentPileBaseCollectionChanges379(a,b)?.edges[0]?.updated).toEqual([]);
+ expect(readResidentCollectionChanges379(a,b,'piles')?.edges[0]?.updated.map(row=>row.id)).toEqual(h.food().map(pile=>pile.id));
+ expect(readResidentPileBaseCollectionChanges379(a,structuredClone(b))).toBeUndefined();
  expect(JSON.stringify(b.piles)).toBe(JSON.stringify(h.world.piles));expect(b.piles).toStrictEqual(h.world.piles);
  expect(b.piles[0]).toBe(a.piles[0]);expect(b.piles[1]).not.toBe(a.piles[1]);
  // Back to the full rate: the clock loses its `rate` key (NaN on the wire).
@@ -51,11 +55,13 @@ test('without the option, or when anything else changed, the complete pile is se
  const literal=delta(plain.packet());expect(Object.hasOwn(literal.piles!,'rotClock')).toBe(false);expect(literal.piles!.upserted.map(p=>p.id)).toEqual(plain.food().map(p=>p.id));
  expect(JSON.stringify(plain.adopt(literal).piles)).toBe(JSON.stringify(plain.world.piles));
 
- const h=harness();h.adopt(h.packet());
+ const h=harness(),a=h.adopt(h.packet());
  const [meal,rice]=h.food() as [MaterialPile,MaterialPile];
  h.reanchor(60,.5);meal.quantity=4;
  const mixed=delta(h.packet());expect(mixed.piles!.upserted.map(p=>p.id)).toEqual([meal.id]);expect([...mixed.piles!.rotClock!]).toEqual([rice.id,rice.rot!.progress,rice.rot!.atTick,.5]);
- expect(JSON.stringify(h.adopt(mixed).piles)).toBe(JSON.stringify(h.world.piles));
+ const b=h.adopt(mixed);
+ expect(JSON.stringify(b.piles)).toBe(JSON.stringify(h.world.piles));
+ expect(readResidentPileBaseCollectionChanges379(a,b)?.edges[0]?.updated.map(row=>row.id)).toEqual([meal.id]);
  // A clock with a key the tuple cannot carry, or in another key order, stays whole.
  h.reanchor(10,.25);(rice.rot as unknown as Record<string,unknown>).fallout294=3;meal.rot={atTick:meal.rot!.atTick,progress:meal.rot!.progress,rate:.25};
  const whole=delta(h.packet());expect(Object.hasOwn(whole.piles!,'rotClock')).toBe(false);expect(whole.piles!.upserted.map(p=>p.id).sort()).toEqual([meal.id,rice.id].sort());
