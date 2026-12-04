@@ -4,6 +4,11 @@ import {ResidentPresentationAssembler} from '../src/bridge/resident-presentation
 import {readResidentCollectionChanges379,readResidentPileBaseCollectionChanges379} from '../src/bridge/resident-collection-changes-379';
 import type {MaterialPile} from '../src/sim/types';
 import {fixture} from './resident-presentation-fixtures-v427';
+import {ScenePilePresentation} from '../src/render/ScenePilePresentation';
+import {adultAgeTicks} from '../src/sim/animal-life';
+import {CORPSE_ROT_TICKS} from '../src/sim/corpses';
+import {BLOOD_UNIT} from '../src/sim/injury-rules';
+import {createMedicalRecord} from '../src/sim/injury-state';
 
 // Pile rot clock tuples (piles.rotClock): stored food re-anchors its rot clock at
 // every rate change, and such a pile used to travel whole at every complete
@@ -48,6 +53,34 @@ test('a re-anchored rot clock travels as three numbers; both readers rebuild the
  h.reanchor(30,undefined);
  const back=delta(h.packet());expect(back.piles!.upserted).toEqual([]);expect(Number.isNaN(back.piles!.rotClock![3]!)).toBe(true);
  const c=h.adopt(back);expect(JSON.stringify(c.piles)).toBe(JSON.stringify(h.world.piles));expect(Object.hasOwn(c.piles[1]!.rot!,'rate')).toBe(false);
+});
+
+test('resident scene revisits only corpses that cross a stage on a rot-only edit',()=>{
+ const h=harness(),owner=new ScenePilePresentation();
+ const makeCorpse=(x:number,progress:number):MaterialPile=>{
+  const id=h.world.nextId++;
+  return {id,item:'hare-corpse',kind:'corpse',quantity:1,owner:{type:'ground',x,z:5},
+   corpse:{animalId:id,species:'hare',sex:'female',ageTicks:adultAgeTicks('hare'),
+    health:{...createMedicalRecord(0),body:'hare',bloodLoss:BLOOD_UNIT,death:{tick:0,cause:'blood-loss'}}},
+   rot:{progress,atTick:0}};
+ };
+ const boundary=makeCorpse(6,CORPSE_ROT_TICKS-1),stable=makeCorpse(7,0);
+ h.world.piles.push(boundary,stable);
+ const read=(world:ReturnType<typeof h.adopt>,scene=owner)=>{
+  scene.prepareSupports(world);
+  const result=scene.read(world,new Map())!;expect(scene.acknowledge(result)).toBe(true);return result;
+ };
+ const a=h.adopt(h.packet()),initial=read(a),visited=owner.residentMetrics379().visits;
+ read(h.adopt(h.packet()));
+ expect(owner.residentMetrics379().visits).toBe(visited);
+ boundary.rot!.progress++;stable.rot!.rate=.5;
+ const packet=delta(h.packet());expect(packet.piles!.rotClock).toHaveLength(8);
+ const b=h.adopt(packet),changed=read(b);
+ expect(b.tick).toBe(a.tick);expect(owner.residentMetrics379().visits-visited).toBe(1);
+ const stages=(frame:typeof changed)=>frame.changedChunks.flatMap(row=>row.bundles).filter(pile=>pile.corpse).map(pile=>pile.corpseStage);
+ expect(stages(initial)).toEqual(['fresh','fresh']);expect(stages(changed)).toEqual(['rotting','fresh']);
+ const complete=new ScenePilePresentation();read(b,complete);
+ expect(owner.inspect()).toStrictEqual(complete.inspect());
 });
 
 test('without the option, or when anything else changed, the complete pile is sent as before',()=>{

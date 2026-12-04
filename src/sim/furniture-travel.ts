@@ -545,9 +545,16 @@ function captureLazyNavigation379(world:World,terrainOverride:DuckTerrainOverrid
   const removedRepeaters=human?roomDoors:doors,chunks=human?captureGroundChunkOrder379(index,pileFacts):undefined;
   const repeaters=lazySet(i=>{const flags=columns.pages[Math.floor(i/256)]?.flags[i%256];return ((flags===undefined?(!Number.isInteger(i)||i<0||i>=size)&&base.repeaters.has(i):!!(flags&1))||!!(facts[i]!&PILE_CHUNK))&&!removedRepeaters.has(i);},chunks?()=>{const result=new Set(base.repeaters);for(const i of chunks)result.add(i);for(const i of roomDoors)result.delete(i);return result;}:undefined);
   const stops=lazySet(i=>{const flags=columns.pages[Math.floor(i/256)]?.flags[i%256];return (flags===undefined?(!Number.isInteger(i)||i<0||i>=size)&&base.stops.has(i):!!(flags&2))||frameStops.has(i)||!!(facts[i]!&PILE_CHUNK);},chunks?()=>{const result=new Set(base.stops);for(const i of frameStops)result.add(i);for(const i of chunks)result.add(i);return result;}:undefined);
-  const capturedCosts=captureNavigationCostProgram379(costs,size),capturedFloors=captureNavigationCostProgram379(floors,size)!;
+  // The overlay clamps object costs at the unsigned terrain floor. Fire
+  // and known traps only add positive costs; perception overrides can
+  // supply a signed addition, so check the actual captured layer.
+  let nonnegative=true;
+  for(const cost of layer.marsh.values())if(!(cost>=0)){nonnegative=false;break;}
+  const capturedCosts=captureNavigationCostProgram379(costs,size,nonnegative),capturedFloors=captureNavigationCostProgram379(floors,size,nonnegative)!;
   if(!human)return {costs:capturedCosts,repeaters,stops,floors:capturedFloors};
   const costsCore=coreNavigationUnits297(capturedCosts),floorsCore=coreNavigationUnits297(capturedFloors)!;
+  // The smart raid avoidance layer is an unowned lookup: the search then keeps
+  // reading every step's full cost, without the nonnegative shortcut.
   const avoidance=human.raid?smartNavigationLayer477(world,human,costsCore,floorsCore):undefined;
   return {costs:costsCore,repeaters,stops,floors:floorsCore,...avoidance,coreMoveCosts297:humanMovementCost(world,human)};
 }

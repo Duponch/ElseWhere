@@ -104,12 +104,15 @@ export class WeightedSearch {
       this.field.unreachedGroups=remaining;
       return this.field;
     }
-    // The loop below reads the same lookups in the same order as a plain
-    // relaxation of the eight DIRECTIONS; it only keeps per-node facts in
-    // locals (every lookup is a pure function of its index during a search).
+    // Keep the eight DIRECTIONS in their original relaxation order. Only
+    // closed nonnegative programs can reject a step before reading costs.
     const settled=this.settled,width=this.width,height=this.height,frontier=this.frontier,field=this.field;
     const corners=this.corners,repeaters=this.repeaters,floors=this.floors,extraCosts=this.extraCosts,additiveCosts=this.additiveCosts;
-    const extraColumns=verifyTerrainWriteCaches?undefined:searchNavigationCostColumns(extraCosts),floorColumns=verifyTerrainWriteCaches?undefined:searchNavigationCostColumns(floors);
+    const extraProgram=searchNavigationCostColumns(extraCosts),floorProgram=searchNavigationCostColumns(floors);
+    const extraColumns=verifyTerrainWriteCaches?undefined:extraProgram,floorColumns=verifyTerrainWriteCaches?undefined:floorProgram;
+    const nonnegative=(extraProgram!==undefined||floorProgram!==undefined)&&!additiveCosts&&(!extraCosts||extraProgram?.nonnegative===true)
+      &&(floors===EMPTY_NAVIGATION_COSTS||floorProgram?.nonnegative===true);
+    const skipStep=nonnegative&&!verifyTerrainWriteCaches,checkStep=nonnegative&&verifyTerrainWriteCaches;
     const cardinal=this.cardinal,diagonal=this.diagonal;
     let topology:OwnedNavigationGrid379|undefined,compiledAttempted=false;
     while(pending!==undefined&&costs[pending]!<=goalCost) {
@@ -134,6 +137,8 @@ export class WeightedSearch {
         while(mask){
           const bit=mask&-mask,k=31-Math.clz32(bit),next=index+topology.offsets[k]!;mask&=mask-1;
           if(settled[next])continue;
+          const movement=base+(k>=4?diagonal:cardinal);
+          if(skipStep&&movement>=costs[next]!)continue;
           if(repeat<0)repeat=repeaters.has(index)?1:0;
           let extra:number;
           if(repeat===1&&repeaters.has(next)){
@@ -143,7 +148,8 @@ export class WeightedSearch {
             if(extraColumns){const page=extraColumns.pages[next>>>8],offset=next&255,state=page?.states[offset];extra=state===2?page!.values[offset]!:state===1?0:extraColumns.read(next)??0;}
             else extra=extraCosts?.get(next)??0;
           }
-          const cost=base+(k>=4?diagonal:cardinal)+extra+(additiveCosts?.get(next)??0);
+          const cost=movement+extra+(additiveCosts?.get(next)??0);
+          if(checkStep&&cost<movement)throw Error('Owned navigation step violates its cost bound');
           if(cost<costs[next]!){if(scratch!==undefined&&costs[next]===Infinity)scratch.touch(next);costs[next]=cost;parents[next]=index;frontier.push(next);}
         }
       }else{
@@ -152,6 +158,8 @@ export class WeightedSearch {
         const dx=DX[k]!,dz=DZ[k]!,nx=x+dx,nz=z+dz,next=nz*width+nx;
         if(nx<0||nz<0||nx>=width||nz>=height||blocked[next]||settled[next])continue;
         if(k>=4&&(blocked[index+dx]||blocked[index+dz*width]||corners.has(index+dx)||corners.has(index+dz*width)))continue;
+        const movement=base+(k>=4?diagonal:cardinal);
+        if(skipStep&&movement>=costs[next]!)continue;
         if(repeat<0)repeat=repeaters.has(index)?1:0;
         let extra:number;
         if(repeat===1&&repeaters.has(next)){
@@ -161,7 +169,8 @@ export class WeightedSearch {
           if(extraColumns){const page=extraColumns.pages[next>>>8],offset=next&255,state=page?.states[offset];extra=state===2?page!.values[offset]!:state===1?0:extraColumns.read(next)??0;}
           else extra=extraCosts?.get(next)??0;
         }
-        const cost=base+(k>=4?diagonal:cardinal)+extra+(additiveCosts?.get(next)??0);
+        const cost=movement+extra+(additiveCosts?.get(next)??0);
+        if(checkStep&&cost<movement)throw Error('Owned navigation step violates its cost bound');
         if(cost<costs[next]!) {if(scratch!==undefined&&costs[next]===Infinity)scratch.touch(next);costs[next]=cost;parents[next]=index;frontier.push(next);}
       }
       }
