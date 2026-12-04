@@ -20,6 +20,7 @@ export interface SurgicalIngredient {
 export interface SurgeryRequest {part:SurgicalPart;requestedAt:number;implant?:ArtificialPartKind;removeArtificial273?:ArtificialPartKind;harvest405?:true;cureScaria425?:true;removePart459?:true;common458?:CommonSurgery458;exciseCarcinoma460?:ExciseCarcinomaChoice460}
 /** One physical medical service. Medicine is owned only before administration. */
 export interface LocatedSurgeryTask {
+  ledger493?:import('./mixed-surgery-ledger-493.ts').MixedSurgeryLedger493;
   touch476?:never;
   collection488?:SurgicalCollection488;
   patientId:number;part:SurgicalPart;bedId:number;spot:Cell;
@@ -35,6 +36,7 @@ export interface LocatedSurgeryTask {
  * not yet resolved the patient's InteractionCell. Absence is real state:
  * never serialize a future bed/spot simply to satisfy the located driver. */
 export interface SurgeryPickup475 {
+  ledger493?:never;
   patientId:number;part:SurgicalPart;phase:'pickup';medicine:TendMedicine;
   collection488?:never;
   /** The resolved Core pather mode persists; absence retains 475 OnCell. */

@@ -1,4 +1,5 @@
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
+import {validMixedSurgeryLedger493,mixedSurgerySplitBudget493,type MixedSurgeryLedger493} from './mixed-surgery-ledger-493.ts';
 import {validExciseCarcinomaChoice460,type ExciseCarcinomaChoice460} from './excise-carcinoma-460.ts';
 import {animalSurgeryDoses466,sameAnimalSurgery466,validAnimalSurgeryOperation466,type AnimalSurgeryOperation466} from './animal-surgery-466.ts';
 import {pileById,appendPileEntries,splicePileEntries} from './pile-identity-directory.ts';
@@ -19,7 +20,7 @@ import type {Cell,MaterialPile,Pawn,World} from './types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 import type {NeedContext} from './needs.ts';
 
-type IngredientTask425=Pick<SurgeryTask,'ingredients'|'consumedMedicine'|'medicine'|'implant'|'removeArtificial273'|'cureScaria425'|'spot'>&{phase:string;exciseCarcinoma460?:ExciseCarcinomaChoice460;operation466?:AnimalSurgeryOperation466};
+type IngredientTask425=Pick<SurgeryTask,'ingredients'|'consumedMedicine'|'medicine'|'implant'|'removeArtificial273'|'cureScaria425'|'spot'>&{phase:string;ledger493?:MixedSurgeryLedger493;exciseCarcinoma460?:ExciseCarcinomaChoice460;operation466?:AnimalSurgeryOperation466};
 const excision=(p:Pawn|WildAnimal)=>'species'in p?p.surgery466?.exciseCarcinoma460:(p.surgeryRequest as (NonNullable<Pawn['surgeryRequest']>&{exciseCarcinoma460?:ExciseCarcinomaChoice460})|undefined)?.exciseCarcinoma460;
 const cure=(p:Pawn|WildAnimal)=>'species'in p?!p.surgery466:p.surgeryRequest?.cureScaria425===true;
 const permitted=(p:Pawn|WildAnimal,item:MedicineItem)=>'species'in p?(p.domestic?.care==='best'||p.domestic?.care==='industrial'&&MEDICINES[item].potency<=1||!!p.surgery466&&p.domestic?.care==='herbal'&&item==='herbal-medicine'):medicineAllowed(p,item);
@@ -75,6 +76,7 @@ export function placedSingleSurgicalMedicine485(w:World,doctor:Pawn,patient:Pawn
  * reservation remain the caller's responsibility. It performs no mutation. */
 export function validImplantTaskRelations(w:World,doctor:Pawn,patient:Pawn|WildAnimal|undefined,task:IngredientTask425):boolean {
   if(!patient||!task.spot||!task.implant&&!task.removeArtificial273&&!task.cureScaria425&&!task.exciseCarcinoma460&&!task.operation466||task.medicine)return false;
+  if(task.ledger493&&(!isProstheticItem273(task.implant)||!validMixedSurgeryLedger493(w,doctor,task)))return false;
   const operation=task.operation466;
   if(operation&&(!validAnimalSurgeryOperation466(operation,w.schemaVersion)||!('species'in patient)||!patient.surgery466||!sameAnimalSurgery466(patient.surgery466,operation)||task.implant||task.removeArtificial273||task.cureScaria425||task.exciseCarcinoma460))return false;
   const excise=operation?.exciseCarcinoma460??task.exciseCarcinoma460;
@@ -86,7 +88,7 @@ export function validImplantTaskRelations(w:World,doctor:Pawn,patient:Pawn|WildA
   if(retained? !task.consumedMedicine||!permitted(patient,task.consumedMedicine)||cargo.length!==0:task.consumedMedicine!==undefined)return false;
   if(!task.ingredients?.length)return false;
   const first=task.ingredients[0]!;
-  if(!retained&&first.claim485==='whole'&&first.quantity===1&&operation?.common458!=='anesthetize'
+  if(!task.ledger493&&!retained&&first.claim485==='whole'&&first.quantity===1&&operation?.common458!=='anesthetize'
     &&(!first.corePlaced488||(pileById(w,first.pileId)?.quantity??0)>1))return false;
   if(task.ingredients.some(i=>!i.corePlaced488&&shelfAt(w,i.cell)))return false;
   let held=0,open=false;const cells=new Set<string>();let medicine:MedicineItem|undefined,component=0,doses=0;const required=task.implant?artificialPartIngredient273(task.implant):undefined;
@@ -143,13 +145,15 @@ export function gatherImplantIngredient(w:World,doctor:Pawn,task:IngredientTask4
 
 /** Preflight the whole staged ledger before the anesthesia RNG or any removal. */
 export function implantIngredientsReady(w:World,doctor:Pawn,patient:Pawn|WildAnimal,task:IngredientTask425):MedicineItem|undefined {
-  if(!validImplantTaskRelations(w,doctor,patient,task)||!task.ingredients?.every(i=>i.stage==='placed'))return;
+  if(!validImplantTaskRelations(w,doctor,patient,task)||!task.ingredients?.every(i=>i.stage==='placed')||!mixedSurgerySplitBudget493(w,task,!task.consumedMedicine))return;
   const medicine=task.ingredients.find(i=>isMedicine(i.item))?.item;
   return medicine&&isMedicine(medicine)?medicine:undefined;
 }
 export function consumeImplantIngredients(w:World,task:IngredientTask425):void {
   for(const i of task.ingredients!){
-    const pile=pileById(w,i.pileId)!;markPileContentWrite379(pile).quantity-=i.quantity;
+    const pile=pileById(w,i.pileId)!;
+    if(task.ledger493&&pile.quantity>i.quantity)w.nextId++;
+    markPileContentWrite379(pile).quantity-=i.quantity;
     if(!pile.quantity)splicePileEntries(w.piles,w.piles.indexOf(pile),1);
   }
   delete task.ingredients;refreshStock(w);
@@ -158,6 +162,10 @@ export function consumeImplantIngredients(w:World,task:IngredientTask425):void {
  * piece and the remaining dose stay physically staged until the final toil. */
 export function consumeImplantAnestheticDose273(w:World,task:IngredientTask425):void {
   const i=task.ingredients!.find(i=>isMedicine(i.item))!,pile=pileById(w,i.pileId)!;
+  if(task.ledger493&&pile.quantity>1){
+    w.nextId++;
+    if(i.quantity===1&&i.claim485==='whole')task.ledger493.holds.push({pileId:pile.id,item:i.item as MedicineItem,cell:{...i.cell}});
+  }
   markPileContentWrite379(pile).quantity--;markPileContentWrite379(i).quantity--;
   if(!pile.quantity)splicePileEntries(w.piles,w.piles.indexOf(pile),1);
   if(!i.quantity)task.ingredients=task.ingredients!.filter(j=>j!==i);

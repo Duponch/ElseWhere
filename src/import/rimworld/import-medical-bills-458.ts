@@ -19,6 +19,9 @@ import type {CommonSurgery458} from '../../sim/common-surgery-458.ts';
 import type {BodyPartId} from '../../sim/body-definition.ts';
 import type {Pawn} from '../../sim/types.ts';
 import type {SurgeryRequest} from '../../sim/surgery-state.ts';
+import {ITEM_MAP} from './map-items.ts';
+import {isProstheticItem273,type ProstheticItem273} from '../../sim/prosthetic-content-273.ts';
+import {mixedImplantItem493,mixedImplantFront493,bindImportedMixedSurgery493} from './import-mixed-surgery-493.ts';
 
 type Refusal={ok:false;reason:string;origin:GapOrigin};
 type Outcome={ok:true;detail:string}|Refusal;
@@ -28,6 +31,7 @@ const operationOf=(recipe:string):CommonSurgery458|undefined=>recipe==='Anesthet
 export interface ImportedMedicalBill458 {
  patient:Pawn;source:RwsThing;bill:XmlNode;id:string;recipe:string;part:BodyPartId|null;
  allowedMedicine:readonly MedicineItem[]|undefined;consumedMedicine:readonly {item:MedicineItem;quantity:number}[];
+ allowedParts493?:readonly ProstheticItem273[];
  /** Readable restrictions that the current one-request native owner cannot
   * retain. Future recipe adapters can inspect the same original bill. */
  policyReason?:string;
@@ -57,10 +61,16 @@ export function readMedicalBillFacts458(source:RwsThing,resolvePart:(part:XmlNod
  }
  const legacy=text(bill,'consumedInitialMedicineDef');
  if(legacy){const item=sourceMedicine[legacy];if(!item||consumedMedicine.length)return reject('Ancien compteur de dose contradictoire.');consumedMedicine.push({item,quantity:1});}
- const filter=at(bill,'ingredientFilter'),allowed=at(filter,'allowedDefs');let allowedMedicine:MedicineItem[]|undefined;
+ const filter=at(bill,'ingredientFilter'),allowed=at(filter,'allowedDefs');let allowedMedicine:MedicineItem[]|undefined;const allowedParts493:ProstheticItem273[]=[];
  if(allowed){
   allowedMedicine=[];
-  for(const n of items(allowed)){const item=sourceMedicine[text(n)??''];if(!item||allowedMedicine.includes(item))return reject('Filtre médical contenant une définition non représentée ou répétée.','model');allowedMedicine.push(item);}
+  for(const n of items(allowed)){
+   const def=text(n)??'',item=sourceMedicine[def];
+   if(item){if(allowedMedicine.includes(item))return reject('Filtre médical contenant une définition répétée.','model');allowedMedicine.push(item);continue;}
+   const mapped=ITEM_MAP[def],part=mapped&&'to'in mapped&&isProstheticItem273(mapped.to)?mapped.to:undefined;
+   if(!part||part!==mixedImplantItem493(recipe)||allowedParts493.includes(part))return reject('Filtre médical contenant une définition non représentée ou répétée.','model');
+   allowedParts493.push(part);
+  }
  }
  let policyReason:string|undefined;
  if(text(bill,'suspended')==='True')policyReason='La facture médicale est suspendue et conserve cet état dans le rapport.';
@@ -69,7 +79,7 @@ export function readMedicalBillFacts458(source:RwsThing,resolvePart:(part:XmlNod
  else if((num(bill,'ingredientSearchRadius')??999)!==999)policyReason='Rayon de collecte médical source non représenté par la demande native.';
  else if(items(bill,'uniqueRequiredIngredients').length)policyReason='Ingrédients médicaux uniques non représentés par cette demande native.';
  else if(text(filter,'onlySpecialFilters')==='True'||items(filter,'disallowedSpecialFilters').length||text(filter,'allowedHitPointsPercents')&&text(filter,'allowedHitPointsPercents')!=='0~1'||text(filter,'allowedQualityLevels')&&text(filter,'allowedQualityLevels')!=='Awful~Legendary')policyReason='Filtre détaillé des médicaments non représenté par la demande native.';
- return {ok:true,candidate:{source,bill,id:`Bill_${load}`,recipe,part,allowedMedicine,consumedMedicine,...policyReason?{policyReason}:{}}};
+ return {ok:true,candidate:{source,bill,id:`Bill_${load}`,recipe,part,allowedMedicine,consumedMedicine,...allowedParts493.length?{allowedParts493}:{},...policyReason?{policyReason}:{}}};
 }
 export function readMedicalBillCandidate458(ctx:ImportContext,source:RwsThing):{ok:true;candidate:ImportedMedicalBill458}|Refusal {
  const read=readMedicalBillFacts458(source,part=>{const index=num(part,'index');return text(part,'body')==='Human'&&index!==undefined?HUMAN_PART_MAP[index]:undefined;});
@@ -78,9 +88,12 @@ export function readMedicalBillCandidate458(ctx:ImportContext,source:RwsThing):{
  return patient?{ok:true,candidate:{...read.candidate,patient}}:reject('Patient médical d’origine introuvable.');
 }
 type NativeMedicalFront={request:Omit<SurgeryRequest,'requestedAt'>;work:number;acceptsMedicine:(item:MedicineItem)=>boolean};
-function medicalFront(candidate:ImportedMedicalBill458):NativeMedicalFront|Refusal {
+function medicalFront(candidate:ImportedMedicalBill458,version:number):NativeMedicalFront|Refusal {
  if(candidate.policyReason)return reject(candidate.policyReason,'model');
  if(!candidate.allowedMedicine)return reject('La liste des médicaments autorisés manque dans la source.');
+ const implant=mixedImplantFront493(candidate,version);
+ if(implant)return implant.reason===undefined?implant:reject(implant.reason,'model');
+ if(candidate.allowedParts493?.length)return reject('Cette recette médicale ne prescrit aucune pièce implantable.','model');
  const removal=medicalRemovalFront460(candidate);
  if(removal)return 'reason' in removal?reject(removal.reason,'model'):removal;
  const operation=operationOf(candidate.recipe);
@@ -106,7 +119,7 @@ export function importMedicalRequests458(ctx:ImportContext):void {
   for(const _ of rows)ctx.notes.countBefore('production');
   const read=readMedicalBillCandidate458(ctx,source);
   if(!read.ok){for(const row of rows)ctx.notes.def('production',`${text(row,'recipe')??'Opération inconnue'} (${source.id})`,'dropped',undefined,read.reason,1,read.origin);continue;}
-  const c=read.candidate,front=medicalFront(c);
+  const c=read.candidate,front=medicalFront(c,ctx.w.schemaVersion);
   if('reason' in front){reportBill(ctx,c,false,front.reason,front.origin);continue;}
   const active=ctx.map.things.find(t=>text(t.node,'jobs/curJob/def')==='DoBill'&&text(t.node,'jobs/curJob/bill')===c.id&&ctx.thingIds.get(referencedThingId(text(t.node,'jobs/curJob/targetA')??'')??'')===c.patient.id);
   // An anesthetized source needs the actual consumed-dose driver, not a
@@ -129,10 +142,15 @@ export function bindImportedMedicalWork458(j:JobContext):Outcome {
  const {ctx,p,job,driver,toil,node}=j,w=ctx.w,id=ctx.thingIds.get(referencedThingId(text(job,'targetA')??'')??''),source=id===undefined?undefined:sourceForPatient(ctx,id);
  if(!source)return reject('Patient opératoire source introuvable.');
  const read=readMedicalBillCandidate458(ctx,source);if(!read.ok)return read;
- const c=read.candidate,front=medicalFront(c);if('reason' in front)return front;
+ const c=read.candidate,front=medicalFront(c,w.schemaVersion);if('reason' in front)return front;
  const deferred=!c.patient.surgeryRequest&&(c.consumedMedicine.length>0||!!c.patient.health?.anesthetic);
  const refuse=(reason:string,origin:GapOrigin='source'):Refusal=>{if(deferred)reportBill(ctx,c,false,reason,origin);return reject(reason,origin);};
  if(text(job,'bill')!==c.id)return refuse('Le pilote ne référence pas l’identité de la facture médicale du patient.');
+ if(front.request.implant){
+  const result=bindImportedMixedSurgery493(j,c,front.request);
+  if(deferred)reportBill(ctx,c,result.ok,result.ok?result.detail:result.reason,result.ok?'model':result.origin);
+  return result;
+ }
  if((toil===4||toil===7)&&front.request.exciseCarcinoma460){
   const patient=c.patient,need=patient.need,bed=need?.kind==='sleep'?w.structures.find(s=>s.id===need.bedId):undefined;
   if(j.forced||!bed||!patient.surgeryRequest||patient.health?.anesthetic||c.consumedMedicine.length)

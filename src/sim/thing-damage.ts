@@ -156,6 +156,8 @@ export function damagePile(world:World,pile:MaterialPile,amount:number,cause:'fi
   // Retire the source before releasing consumers; releasing must not drop a burnt pile back onto the ground.
   world.piles=filterPileEntries(world.piles,p=>p!==pile);
   for(const p of world.pawns){
+    const ledger=p.surgery?.ledger493;
+    if(ledger?.holds.some(hold=>hold.pileId===pile.id))ledger.holds=ledger.holds.filter(hold=>hold.pileId!==pile.id);
     if(p.droppedWeaponId===pile.id)delete p.droppedWeaponId;
     if(referencesPile(p,pile.id))interruptWork(world,p,cause==='deterioration'||cause==='roof'||cause==='roof-thick');
     if(p.interruptedCargo&&!world.piles.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id)&&!world.packed.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id))delete p.interruptedCargo;
