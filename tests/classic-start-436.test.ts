@@ -2,6 +2,7 @@ import {expect,test} from 'vitest';
 import {CLASSIC_STARTS_436,type ClassicScenario436} from '../src/sim/classic-start-436.ts';
 import {createStartingCandidateRoster,previewStartingParty} from '../src/sim/starting-candidates.ts';
 import {startingOriginalRequestFromRoster256,validStartingOriginalRequest256} from '../src/sim/starting-original-request-256.ts';
+import {captureStartingWorldNames491} from '../src/sim/starting-world-names-491.ts';
 import {createGeographicNewGame256} from '../src/sim/geographic-new-game-256.ts';
 import {defaultWorldGenerationSettings} from '../src/sim/world-generation-settings.ts';
 import {generateGeographicWorldDraft256} from '../src/sim/world-geographic-draft.ts';
@@ -10,6 +11,7 @@ import {ACTUAL_SHRINES_750_256} from '../src/sim/ancient-temple-orchestration-25
 import {deserializeWorld,serializeWorld} from '../src/sim/serialization.ts';
 import {stepWorld} from '../src/sim/engine.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
+import {handMadeStartingNames} from './helpers/hand-made-starting-names.ts';
 
 function drain<T>(iterator:Generator<unknown,T,void>):T {
  let next=iterator.next();
@@ -18,17 +20,27 @@ function drain<T>(iterator:Generator<unknown,T,void>):T {
 }
 
 for(const id of Object.keys(CLASSIC_STARTS_436) as ClassicScenario436[]){
- const profile=CLASSIC_STARTS_436[id],roster=createStartingCandidateRoster(343017,{scenario:id});
+ const profile=CLASSIC_STARTS_436[id];
  test(`${id} conserve les huit dossiers et le vrai mode d’arrivée`,()=>{
+  const settings={...defaultWorldGenerationSettings(),rainfall:4,temperature:2} as const;
+  const draft=drain(generateGeographicWorldDraft256({seed:'Camp2274 preview 256 🌲',settings,tick:0,nextThingId:1,playerDef:profile.faction,playerName:'QA436'}));
+  const geography=captureGeneratedGeography256(draft),start={draft,geography,tile:27029,size:200 as const,scenario:id};
+  const startingNames=id==='rich-explorer'?handMadeStartingNames():undefined;
+  const worldNames491=startingNames?captureStartingWorldNames491(draft.factions.leaders.map(owner=>owner.pawn)):undefined;
+  const roster=createStartingCandidateRoster(343017,{scenario:id,startingNames,worldNames491});
   const selection=startingOriginalRequestFromRoster256(343017,roster,id);
   expect(selection.selected).toHaveLength(profile.count);
   const advertised=previewStartingParty(selection.seed,selection.selected,undefined,id);
   expect(advertised.pawns).toHaveLength(profile.count);
   expect(validStartingOriginalRequest256({...selection,selected:roster.slice(0,3)})).toBe(false);
-  const settings={...defaultWorldGenerationSettings(),rainfall:4,temperature:2} as const;
-  const draft=drain(generateGeographicWorldDraft256({seed:'Camp2274 preview 256 🌲',settings,tick:0,nextThingId:1,playerDef:profile.faction,playerName:'QA436'}));
-  const geography=captureGeneratedGeography256(draft);
-  const w=drain(createGeographicNewGame256({draft,geography,tile:27029,size:200,scenario:id,startingParty:selection},{shrines750:ACTUAL_SHRINES_750_256}));
+  if(startingNames){
+   expect(worldNames491!.length).toBeGreaterThan(0);
+   const foreignRoster=createStartingCandidateRoster(343017,{scenario:id,startingNames,worldNames491:worldNames491!.slice(1)});
+   const foreign=startingOriginalRequestFromRoster256(343017,foreignRoster,id);
+   expect(validStartingOriginalRequest256(foreign)).toBe(true);
+   expect(()=>createGeographicNewGame256({...start,startingParty:foreign},{shrines750:ACTUAL_SHRINES_750_256}).next()).toThrow('Le registre des noms appartient à un autre monde préparé.');
+  }
+  const w=drain(createGeographicNewGame256({...start,startingParty:selection},{shrines750:ACTUAL_SHRINES_750_256}));
   expect(w.scenario?.id).toBe(id);
   expect(w.worldPawns?.owners.filter(o=>o.startingPawnLeftBehind)).toHaveLength(8-profile.count);
   const json=serializeWorld(w);
@@ -53,6 +65,7 @@ for(const id of Object.keys(CLASSIC_STARTS_436) as ClassicScenario436[]){
    stepWorld(w,35);
    expect(w.startingArrival?.phase).toBe('opened');
    expect(w.pawns).toHaveLength(1);
+   if(startingNames)expect(w.pawns[0]!.name).toBe(advertised.pawns[0]!.name);
   }
  },180000);
 }
