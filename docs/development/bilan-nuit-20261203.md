@@ -5,8 +5,8 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 50 sont terminés et intégrés à main, qui passe au schéma 490. L'import 51 est en cours.
-- **Performances :** perf17 à perf38 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement. perf39 est en cours.
-- **À décider à ton retour, l'à-coup du minage :** voir « Ce qui reste ouvert ».
+- **Performances :** perf17 à perf39 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement. perf40 est en cours.
+- **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
 
@@ -291,7 +291,12 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Le test des cargaisons vérifie désormais les 48 espèces : son échec non recensé est réglé.
   - Les premières paires comptaient plus d'images au-delà de 50 ms, alors j'ai fait mesurer le bruit avant d'intégrer. Deux passages de la même version diffèrent déjà de ±3 images de ce type, et la pire image varie de 446 à 767 ms. Les deux corrections ensemble ajoutent 0 puis 3 images : c'est dans ce bruit. Aucun gain global de régularité n'est établi, mais les coûts ciblés baissent.
   - Intégré après vérification sur main : typage et 358 tests dans 58 fichiers, tous réussis. Rejeu strict identique.
-- **perf39** passe au Worker à ×6, où le budget est de 27,8 ms par macro-tick contre 30,5 à 32 ms sur Yes et 38 à 39 ms aux Forges : faune, planification et encodage des phases.
+- **perf39** est passé au Worker à ×6, où le budget est de 27,8 ms par macro-tick.
+  - Deux optimisations exactes : l'encodeur des phases range l'étendue de chaque sous-arbre dans une colonne compacte, et la planification forme les niveaux de stockage directement dans l'ordre des destinations (0,37–0,40 → 0,26–0,27 ms par macro-tick sur Yes).
+  - Aux Forges à ×6, le débit confirmé monte de 0,6 à 0,8 macro-tick par seconde dans les deux ordres de mesure, mais le Worker reste à 38–39 ms. Sur Yes, les deux fenêtres candidates sont plus rapides, sans gain chiffrable à cause de l'écart entre les deux fenêtres témoins.
+  - À ×1 sur Yes, les images au-delà de 50 ms passent de 21 à 18, dans le bruit.
+  - Intégré après vérification sur main : typage et 503 tests dans 71 fichiers, tous réussis. Rejeu strict identique.
+- **perf40** continue sur le Worker aux Forges : la préparation des envois, qui y coûte 15 à 21 ms par macro-tick, puis les promenades animales et le champ de trajet pondéré.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
@@ -322,9 +327,10 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
   - La restauration de tous ces fichiers d'un coup m'a été refusée par le contrôle de sécurité automatique. Je te laisse décider : il suffit de les extraire à nouveau depuis git.
 - **Génération des candidats de départ :** les noms, les relations, les blessures de départ et l'équipement ne suivent pas encore le jeu de base.
 - **Les Forges à ×6 :** sous la cible de 36 macro-ticks par seconde.
-- **À-coup du minage, décision à prendre :** après une longue mise à jour graphique, l'affichage reçoit plusieurs envois d'un coup. L'horloge d'affichage saute alors d'environ quatre ticks pour reprendre son avance de sécurité de 36 ms.
+- **À-coup du minage, décision prise le 4 décembre :** tu m'as laissé le choix. Je remplace le saut par un **rattrapage progressif borné** : l'affichage rejoue brièvement l'excédent un peu plus vite que la normale, au plus 1,2 fois, jusqu'à retrouver son avance. Si l'excédent est trop grand pour être absorbé en environ une demi-seconde, le saut actuel reste le recours. Les deux tests `fine-overfull-join297` et le contrôle de fluidité du minage seront réécrits pour ce nouveau contrat, et seulement pour lui. Ce sera le travail de perf41, après perf40. Le constat d'origine suit.
+  - Après une longue mise à jour graphique, l'affichage reçoit plusieurs envois d'un coup. L'horloge d'affichage saute alors d'environ quatre ticks pour reprendre son avance de sécurité de 36 ms.
   - perf31 a essayé un rattrapage progressif : sans saut, il rejoint le point du saut en 80 ms et reste sous le plafond de 250 ms.
   - Deux tests existants (`fine-overfull-join297`) exigent que l'avance de 36 ms soit retrouvée dès la réception. Le rattrapage progressif les fait échouer. Ce correctif n'est donc pas intégré.
   - Il a aussi une limite de fond : en lisant à la vitesse normale, l'affichage ne peut pas retrouver ces 36 ms tant que la simulation continue d'avancer au même rythme. Il faudrait lire brièvement plus vite que la normale, ce que le contrôle de fluidité du minage interdit aussi.
-  - Le choix est entre garder le saut ponctuel ou accepter un affichage légèrement plus en retard pendant ces rattrapages. Rien n'est changé en attendant ta décision. perf32 réduit, en attendant, les longues mises à jour qui provoquent le saut. Le correctif essayé est gardé dans `tmp/perf-20261202/perf31/clock-candidate.patch`.
+  - Le correctif de perf31 rejouait l'excédent à la vitesse normale, ce qui laissait l'affichage durablement en retard. Il est gardé dans `tmp/perf-20261202/perf31/clock-candidate.patch`, et perf41 repartira de l'état actuel du code avec une légère accélération bornée. D'ici là, perf32 a déjà réduit les longues mises à jour qui provoquent le saut.
 - **Suggestion à valider par toi :** ajouter `optimizeDeps.entries ['*.html']` dans `vite.config.ts`. Je n'y ai pas touché.
