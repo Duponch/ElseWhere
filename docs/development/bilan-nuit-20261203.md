@@ -4,8 +4,9 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 
 ## En bref
 
-- **Jeu :** les imports 39 à 51 sont terminés et intégrés à main, qui passe au schéma 493. L'import 52 est en cours.
-- **Performances :** perf17 à perf39 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement. perf40 est en cours.
+- **Jeu :** les imports 39 à 52 sont terminés et intégrés à main, qui passe au schéma 495. L'import 53 est en cours.
+- **Performances :** perf17 à perf39 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement. perf40 n'a livré que des mesures. perf41 est en cours.
+- **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
@@ -172,12 +173,33 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **Adaptations :** la tenue des renforts, les armes à variantes absentes ou biocodées, et les relations, affections et tenues des colons de départ restent ouvertes.
 - **Les tests :** il reste 820 anciens cas à revérifier. Après rebasage, j'ai rejoué 54 fichiers ciblés et les 24 fichiers de migration sans les grandes parties publiques : 499 réussites. Le seul échec est la migration V90, déjà recensée.
 
+### Import 52 (schéma 495)
+
+- **Colons de départ :** le Worker garde les candidats dès leur naissance et remet à la carte les personnes choisies, sans les régénérer. En testant dans Chrome, Codex a trouvé un vrai défaut : le menu ne transmettait pas les demandes au Worker. Désormais, un renouvellement ne change qu'une fiche, et les noms choisis sont bien ceux de la colonie.
+- **Chirurgie importée :** les opérations qui mêlent une pièce et des médicaments reprennent aussi pendant la collecte.
+- **Armes biométriques :** une arme liée à une personne le reste à l'import ; personne d'autre ne peut l'équiper et elle ne se vend pas. Les mercenaires tireurs des renforts tirent leur arme selon leur type.
+- **Import plus rapide :** la conversion de Yes revient de 14,5 à 12,2 s, en réutilisant les lectures de terrain, de pièces et de connectivité pendant la création de la carte. Les sauvegardes restent identiques.
+- **Réserve :** aux Forges, la simulation semble coûter environ 5,8 ms de plus par tick, mais un contrôle à code identique bouge déjà de 3,6 ms. L'import 53 remesure ce point en premier.
+- **Les tests :** il reste 806 anciens cas à revérifier. Après rebasage, j'ai rejoué 138 fichiers : 1 104 réussites, aucun échec.
+
 ### Tourelles en blocs (4 décembre, à ta demande)
 
 - Les cinq tourelles (mini-tourelle, autocanon, uranium, mousse et mortier) reprennent le style du reste du jeu : blocs droits, canons carrés, socles alignés. Leurs pièces octogonales arrondies et leurs pieds en étoile ont disparu.
 - Le recentrage sur l'empreinte et les proportions du 2 décembre sont gardés. Les bouches de tir restent aux mêmes positions, pour les effets.
 - Dans l'atelier des assets, les têtes des cinq tourelles se remplaçaient l'une l'autre et s'affichaient à côté du mauvais socle : chaque tourelle y retrouve sa tête.
-- Les pictogrammes des tourelles, eux, montrent encore les canons ronds de l'ancien modèle.
+- Les pictogrammes des tourelles restent tels quels, à ta demande.
+
+### Kit d'assets pour ton designer (4 décembre)
+
+- `npm run assets:kit` produit `livrables/kit-assets/`, un dossier ignoré par git, à la racine du projet :
+  - `atelier-assets.html` : l'atelier des assets en un seul fichier de 3,4 Mo, qui s'ouvre par double-clic dans Chrome ou Edge, sans serveur ni reste du jeu ;
+  - `glb/` : un fichier `.glb` par asset, rangé par famille, à ouvrir dans Blender, centré et posé sur le sol, en mètres, avec ses couleurs à plat ;
+  - `manifeste.json` : la version du jeu, la date, la liste des fichiers et la raison de chaque asset non exporté ;
+  - `LISEZMOI.md` : le mode d'emploi pour le designer.
+- **617 assets sont exportés** : constructions et mobilier, objets, sols, roches, machines, transports et cultures.
+- **705 ne le sont pas encore** : humains, animaux, leurs restes et les plantes au vent, que la carte graphique met en forme. Ils restent visibles dans la page. Leur export demande une capture dédiée, qui reste à faire.
+- `npm run assets:kit -- --check` indique si le kit est en retard sur le code des assets. Je le régénère après chaque intégration qui touche aux assets ; la consigne est dans AGENTS.md.
+- Pendant la génération, une fenêtre Chromium s'ouvre quelques minutes : elle calcule les modèles et se ferme seule.
 
 **À chaque lot :** Yes, Test et GeneratedSave jouent 600 ticks et se rechargent à l'identique. Les fichiers RimWorld d'origine restent intacts. Le coût de simulation mesuré reste dans le bruit de mesure, mais aucun lot n'a pu prouver qu'il était strictement neutre.
 
@@ -313,7 +335,8 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Aux Forges à ×6, le débit confirmé monte de 0,6 à 0,8 macro-tick par seconde dans les deux ordres de mesure, mais le Worker reste à 38–39 ms. Sur Yes, les deux fenêtres candidates sont plus rapides, sans gain chiffrable à cause de l'écart entre les deux fenêtres témoins.
   - À ×1 sur Yes, les images au-delà de 50 ms passent de 21 à 18, dans le bruit.
   - Intégré après vérification sur main : typage et 503 tests dans 71 fichiers, tous réussis. Rejeu strict identique.
-- **perf40** continue sur le Worker aux Forges : la préparation des envois, qui y coûte 15 à 21 ms par macro-tick, puis les promenades animales et le champ de trajet pondéré.
+- **perf40, sans changement de code :** il a profilé la préparation des envois aux Forges (lignes d'acteurs 7 ms, snapshot 5,3 ms, sections auxiliaires 3,7 ms, encodage des phases 3,5 ms par macro-tick). Ses essais gagnaient hors du navigateur mais faisaient baisser le débit dans Chrome aux Forges ; ils sont écartés. Ses mesures ont aussi été perturbées par un manque de mémoire, pendant que je générais le kit d'assets et lançais des tests.
+- **perf41** remplace le saut de l'horloge d'affichage par le rattrapage progressif borné décidé pour l'à-coup du minage.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
@@ -333,11 +356,12 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
 
 ## Ce qui reste ouvert
 
-- **Import 52 en cours :**
-  - d'abord la conversion de Yes, plus lente d'environ 0,7 s depuis l'import 51 ;
-  - les relations, affections et tenues des colons de départ ;
-  - les vêtements des renforts ;
-  - la collecte des opérations mixtes avant le dépôt.
+- **Import 53 en cours :**
+  - d'abord `rules-page` (page des règles), en échec sur main sans être recensé ;
+  - remesurer le coût de simulation des Forges après l'import 52 ;
+  - la naissance des proches, les relations, affections et tenues des colons de départ ;
+  - la tenue complète et les armes restantes des renforts.
+- **Export GLB des humains, animaux et plantes au vent :** il demande de capturer la forme que leur donne la carte graphique ; c'est la suite du kit d'assets.
 - **Toujours en échec sur main :** plusieurs migrations des grandes parties publiques (Les Forges surtout) dépassent leur délai quand la machine est chargée. Elles figurent déjà dans la liste des échecs connus.
 - **Fins de ligne dans ton dossier principal :** 685 fichiers suivis par git y sont en fins de ligne Windows (CRLF), alors que git les enregistre en fins de ligne Unix. Cela concerne 130 fichiers de `src`, 127 de `tests`, 238 de `docs`, 142 d'`artifacts` et 44 de `scripts`. Leur contenu est le même, mais les tests qui comparent l'empreinte d'un fichier échouent à tort dans ce dossier.
   - C'était la cause de l'échec du test de vitesse nocturne : j'ai restauré son seul fichier, et les quatre tests passent.
