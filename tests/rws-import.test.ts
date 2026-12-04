@@ -162,7 +162,9 @@ describe('Conversion of the small colony',()=>{
   expect(gear(alma.id,'apparel')).toEqual(['cloth-shirt','shield-belt']);expect(gear(alma.id,'equipment')).toEqual(['revolver']);expect(gear(alma.id,'inventory')).toEqual(['simple-meal']);
   expect(w.piles.find(p=>p.item==='shield-belt')?.apparel).toMatchObject({quality:'normal',hitPoints:100,shield396:{energy:0,resetTicks:0,atCore:360000}});
   expect(w.piles.find(p=>p.item==='revolver')?.weapon).toMatchObject({quality:'masterwork',hitPoints:80});
-  expect(gear(bruno.id,'apparel')).toEqual(['muffalo-wool-pants']);expect(gear(bruno.id,'equipment')).toEqual(['steel-longsword']);
+  expect(gear(bruno.id,'apparel')).toEqual(['sheep-wool-pants']);
+  expect(w.piles.find(p=>p.item==='sheep-wool-pants')?.apparel).toMatchObject({material:'sheep-wool'});
+  expect(gear(bruno.id,'equipment')).toEqual(['steel-longsword']);
  });
  it('imports the colony animal with its name, master and bond, and the wild animal',()=>{
   const animals=w.wildlife?.animals??[],husky=animals.find(a=>a.species==='husky')!,bruno=w.pawns.find(p=>p.name.startsWith('Bruno'))!;
@@ -200,7 +202,7 @@ describe('Conversion of the small colony',()=>{
  });
  it('reports the retained items and the exact omissions of map-only conversion in French',()=>{
   const report=frenchReport({title:'Petite colonie',conversion});
-  for(const row of ['| Telescope | 1 | repris | Télescope |','| Apparel_ShieldBelt | 1 | repris | Ceinture bouclier |','| Thrumbo (sauvage) | 1 | repris | Thrumbo |','| Luciferium | 1 | repris | Luciférium |','| Apparel_Pants (WoolSheep) | 1 | adapté |'])expect(report).toContain(row);
+  for(const row of ['| Telescope | 1 | repris | Télescope |','| Apparel_ShieldBelt | 1 | repris | Ceinture bouclier |','| Thrumbo (sauvage) | 1 | repris | Thrumbo |','| Luciferium | 1 | repris | Luciférium |','| Apparel_Pants (WoolSheep) | 1 | repris | Pantalon en laine de mouton |'])expect(report).toContain(row);
   for(const loss of ['Date de la sauvegarde non reprise (carte sans planète)','Brouillard des zones inexplorées : sans planète','| Plant_Ambrosia | 1 | perdu |','| Plant_Grass | 1 | perdu |','| Plant_TreeOak | 1 | perdu |'])expect(report).toContain(loss);
   expect(report).not.toContain('Pyromane : trait absent');
  });
