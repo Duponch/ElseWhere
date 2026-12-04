@@ -82,8 +82,29 @@ test('allied fighters fight with a separate Lord and preserve an original and hi
   w.foodPolicies.unshift(w.foodPolicies.pop()!);
   const beforeRadio=serializeWorld(w);
   expect(serializeWorld(deserializeWorld(asOldSchema(beforeRadio,489)))).toBe(asNumberOnly(beforeRadio,489));
+  const oldOutlander=deserializeWorld(asOldSchema(beforeRadio,491));
+  Object.assign(oldOutlander,{schemaVersion:491});
+  expect(createAssistGroup482(oldOutlander,ally.id,215,()=>.25,'radio')).toBe(true);
+  const oldOutlanderPods=oldOutlander.assistColony482!.groups.find(group=>group.origin==='radio')!;
+  expect(oldOutlanderPods.prepared490?.length).toBe(oldOutlanderPods.roster!.roster.length);
+  for(const [index,row] of oldOutlanderPods.prepared490!.entries()){
+    expect(row.items.find(item=>item.kind==='weapon')?.item).toBe(raidRoleWeapon(oldOutlanderPods.roster!.roster[index]!,{world:oldOutlander,pawnId:row.pawn.id}));
+  }
+  const historicalRadio=asOldSchema(JSON.stringify(oldOutlander),491);
+  expect(serializeWorld(deserializeWorld(historicalRadio))).toBe(asNumberOnly(historicalRadio,491));
   expect(createAssistGroup482(w,ally.id,215,()=>.25,'radio')).toBe(true);
   const sent=w.assistColony482!.groups.find(group=>group.origin==='radio')!;
+  let gunRequests=0;
+  for(const [index,row] of sent.prepared490!.entries()){
+    const kind=sent.roster!.roster[index]!,weapon=row.items.find(item=>item.kind==='weapon');
+    if(kind==='town-councilman'){
+      expect(weapon?.item).toMatch(/^(revolver|autopistol)$/);gunRequests++;
+    }else if(kind==='town-guard'){
+      expect(weapon?.item).toMatch(/^(revolver|autopistol|machine-pistol|bolt-action-rifle|pump-shotgun|incendiary-launcher|heavy-smg)$/);gunRequests++;
+    }
+    if(weapon)expect(weapon.owner).toEqual({type:'equipment',pawnId:row.pawn.id});
+  }
+  expect(gunRequests).toBeGreaterThan(0);
   const prepared=sent.prepared490?.find(row=>row.items.some(item=>item.kind==='food'));
   expect(prepared).toBeDefined();
   const original=prepared!.pawn,food=prepared!.items.find(item=>item.kind==='food')!;

@@ -82,7 +82,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * these originals, or use a pod prepared by the historical constructor.
  * Schema 491 changes the prospective tribal draw. The prepared manifests
  * already use schema 490 fields, so no projection rewrites held gear. For
- * a control of old draws, generate from a declared schema 490 world. */
+ * a control of old draws, generate from a declared schema 490 world.
+ * Schema 492 changes the prospective Guard and Councilman draw. Take its
+ * schema 491 control from the original role producer, keeping all items. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;
