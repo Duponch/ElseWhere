@@ -21,15 +21,15 @@ type Preparation={ctx:ImportContext;p:Pawn;node:XmlNode;job:XmlNode;driver:XmlNo
 type Outcome={ok:true;detail:string}|{ok:false;reason:string;origin:'source'|'model'|'importer'};
 const refuse=(reason:string,origin:'source'|'model'|'importer'='source'):Outcome=>({ok:false,reason,origin});
 
-/** A native human excision already has a whole staged-dose mandate. Human
- * single-dose recipes do not: their approach requires real carried medicine. */
+/** Preserve doses already deposited in Core, without transferring them to the doctor's cargo. */
 export function bindImportedMedicalPlaced482(j:Preparation,c:ImportedMedicalBill458,request:Omit<SurgeryRequest,'requestedAt'>):Outcome {
  const {ctx,p,node,job}=j,w=ctx.w,patient=c.patient;
- if(c.recipe!=='ExciseCarcinoma'||!request.exciseCarcinoma460)return refuse('La dose humaine déposée de cette recette exige un mandat natif distinct de la dose portée.','model');
+ const compound=c.recipe==='ExciseCarcinoma'&&!!request.exciseCarcinoma460;
+ if(!compound&&!['Anesthetize','Euthanize','RemoveBodyPart'].includes(c.recipe))return refuse('La préparation au sol de cette recette n’est pas représentée.','model');
  if(j.forced||c.consumedMedicine.length||patient.health?.anesthetic||!patient.surgeryRequest)return refuse('La préparation ne possède pas sa demande sans dose déjà administrée.','model');
  const need=patient.need,bed=need?.kind==='sleep'?w.structures.find(s=>s.id===need.bedId):undefined;
  if(!bed)return refuse('Le patient ne possède pas son véritable lit opératoire.','model');
- const read=readPlacedMedicalApproach482(ctx,p,node,job,patient.id,4,item=>item!=='herbal-medicine'&&medicineAllowed(patient,item)&&!!c.allowedMedicine?.includes(item),spot=>bedServicePlace339(w,patient,spot));
+ const read=readPlacedMedicalApproach482(ctx,p,node,job,patient.id,compound?4:1,item=>(!compound||item!=='herbal-medicine')&&medicineAllowed(patient,item)&&!!c.allowedMedicine?.includes(item),spot=>bedServicePlace339(w,patient,spot),c.recipe==='Anesthetize');
  if(!read.ok)return read;
  const old={...p};
  p.surgery={...request,patientId:patient.id,bedId:bed.id,spot:read.spot,phase:'approach',progress:0,workCore:0,ingredients:read.ingredients};

@@ -3,7 +3,7 @@ import {generalRemovalOption459,prepareGeneralRemoval459} from './general-remova
 import {commitEuthanasia458} from './common-surgery-458.ts';
 import {createMedicalRecord} from './injury-state.ts';
 import {finishMentalBreak} from './mental-state.ts';
-import {planImplantIngredients,gatherImplantIngredient,implantIngredientsReady,consumeImplantAnestheticDose273,consumeImplantIngredients,exciseCarcinomaPotency460} from './surgery-ingredients.ts';
+import {planImplantIngredients,gatherImplantIngredient,implantIngredientsReady,consumeImplantAnestheticDose273,consumeImplantIngredients,exciseCarcinomaPotency460,placedSingleSurgicalMedicine485} from './surgery-ingredients.ts';
 import {isDoubleBedKind} from './bed-kinds.ts';
 import {isSchema273OrLater} from './schema-compatibility-257.ts';
 import {artificialPartAvailable273} from './artificial-parts-rules.ts';
@@ -114,7 +114,7 @@ export function reconcileSurgery(world:World):void {
   for(const doctor of world.pawns)if(doctor.surgery){
     const patient=world.pawns.find(p=>p.id===doctor.surgery!.patientId);
     const task=doctor.surgery;
-    if(!allowedAreaServicesAllowed(world,doctor)||surgeryReason(world,doctor,patient,true)||!patient||(!isLocatedSurgery475(task)?!validSurgeryPickup475(world,doctor,patient,task):task.implant||task.cureScaria425||task.exciseCarcinoma460?!validImplantTaskRelations(world,doctor,patient,task):!task.consumedMedicine&&!medicineTaskValid(world,doctor,patient,task)))release(world,doctor);
+    if(!allowedAreaServicesAllowed(world,doctor)||surgeryReason(world,doctor,patient,true)||!patient||(!isLocatedSurgery475(task)?!validSurgeryPickup475(world,doctor,patient,task):task.implant||task.cureScaria425||task.exciseCarcinoma460?!validImplantTaskRelations(world,doctor,patient,task):!task.consumedMedicine&&!(task.ingredients?placedSingleSurgicalMedicine485(world,doctor,patient,task):medicineTaskValid(world,doctor,patient,task))))release(world,doctor);
   }
 }
 export function processSurgery(world:World,doctor:Pawn,context:NeedContext,doctorGlow:()=>number,patientGlow:(cell:Cell)=>number):void {
@@ -129,19 +129,25 @@ export function processSurgery(world:World,doctor:Pawn,context:NeedContext,docto
     if(surgeryReason(world,doctor,patient,true)||!patient||!processSurgeryPickup475(world,doctor,patient,context))release(world,doctor);
     return;
   }
-  if(surgeryReason(world,doctor,patient,true)||!patient||!task.consumedMedicine&&!((task.cureScaria425||task.exciseCarcinoma460)?validImplantTaskRelations(world,doctor,patient,task):medicineTaskValid(world,doctor,patient,task))){release(world,doctor);return;}
-  if((task.cureScaria425||task.exciseCarcinoma460)&&task.ingredients?.some(i=>i.stage!=='placed')){if(!gatherImplantIngredient(world,doctor,task,context))release(world,doctor);return;}
+  if(surgeryReason(world,doctor,patient,true)||!patient){release(world,doctor);return;}
+  const compound=task.cureScaria425||task.exciseCarcinoma460;
+  const placedDose=!compound&&task.ingredients?placedSingleSurgicalMedicine485(world,doctor,patient,task):undefined;
+  if(!task.consumedMedicine&&!(compound?validImplantTaskRelations(world,doctor,patient,task):task.ingredients?placedDose:medicineTaskValid(world,doctor,patient,task))){release(world,doctor);return;}
+  if(compound&&task.ingredients?.some(i=>i.stage!=='placed')){if(!gatherImplantIngredient(world,doctor,task,context))release(world,doctor);return;}
   if(task.phase==='pickup'){pickupMedicalMedicine(world,doctor,task,context);return;}
   if(doctor.moveCooldown>0||(task.common458||task.removePart459||task.exciseCarcinoma460)&&(doctor.motion?.end??0)>world.tick)return;
   if(doctor.x!==task.spot.x||doctor.z!==task.spot.z){context.move(task.spot,true);return;}
   if(!task.consumedMedicine){
-    if(((task.cureScaria425||task.exciseCarcinoma460)?!implantIngredientsReady(world,doctor,patient,task):!task.medicine||task.medicine.quantity!==1)||!canAdministerAnesthetic(patient.health!)){release(world,doctor);return;}
+    const item=compound?implantIngredientsReady(world,doctor,patient,task):placedDose??(task.medicine?.quantity===1?task.medicine.item:undefined);
+    if(!item||!canAdministerAnesthetic(patient.health!)){release(world,doctor);return;}
     if(task.removePart459&&!planSurgeryReturns459(world,doctor,generalRemovalOption459(patient.health,task.part,world.schemaVersion)!.returns)){reportRestitutionBlocked273(world,patient,context);release(world,doctor);return;}
     if((task.removeArtificial273||task.harvest405)&&!planArtificialRestitution273(world,patient,task.part,[],!!task.harvest405,task.removeArtificial273==='painstopper'?'painstopper':undefined)){reportRestitutionBlocked273(world,patient,context);release(world,doctor);return;}
-    const item=(task.cureScaria425||task.exciseCarcinoma460)?implantIngredientsReady(world,doctor,patient,task)!:task.medicine!.item;
     // All nonrandom guards precede this single clinical/ownership transition.
     if(!administerAnesthetic(patient.health!,()=>healthRandom(world))){release(world,doctor);return;}
-    if(task.cureScaria425||task.exciseCarcinoma460)consumeImplantAnestheticDose273(world,task);else consumeMedicine(world,task);task.consumedMedicine=item;task.phase='work';
+    if(compound)consumeImplantAnestheticDose273(world,task);
+    else if(placedDose)consumeImplantIngredients(world,task);
+    else consumeMedicine(world,task);
+    task.consumedMedicine=item;task.phase='work';
     reconcilePawnHealth(world,patient);
     context.event(`${doctor.name} anesthésie ${patient.name} et commence l’opération.`);
   }

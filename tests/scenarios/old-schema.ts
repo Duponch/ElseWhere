@@ -65,7 +65,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * Schema 483 keeps new workbench and sarcophagus material pairs for rejection.
  * A neutral 482 checkpoint retains its original ordinary materials and bills.
  * Schema 484 keeps unplaced water recovery and vanished identities for
- * rejection; a neutral 483 checkpoint is taken before the blocked emergence. */
+ * rejection; a neutral 483 checkpoint is taken before the blocked emergence.
+ * Schema 485 keeps deposited single human doses and Core claims on merged
+ * deposits for rejection. Take neutral 484 fixtures before importing the task. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

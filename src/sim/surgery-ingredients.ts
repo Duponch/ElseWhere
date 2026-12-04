@@ -59,6 +59,18 @@ export function planImplantIngredients(w:World,doctor:Pawn,patient:Pawn|WildAnim
   }
 }
 
+/** A deposited human dose is a ground item until the doctor reaches the bed. */
+export function placedSingleSurgicalMedicine485(w:World,doctor:Pawn,patient:Pawn,task:IngredientTask425):MedicineItem|undefined {
+  const i=task.ingredients?.[0];
+  if(w.schemaVersion<485||task.phase!=='approach'||!task.spot||task.ingredients?.length!==1||!i||i.stage!=='placed'||i.quantity!==1
+    ||!isMedicine(i.item)||!permitted(patient,i.item)||Math.abs(i.cell.x-task.spot.x)+Math.abs(i.cell.z-task.spot.z)>2||shelfAt(w,i.cell))return;
+  const pile=pileById(w,i.pileId);
+  if(!pile||pile.kind!=='medicine'||pile.item!==i.item||pile.quantity<1||pile.owner.type!=='ground'||!same(pile.owner,i.cell)
+    ||!materialAllowedForPlayer256(pile)||reservedSource(w,pile.id)+Number(i.claim485==='none')>pile.quantity
+    ||w.piles.some(p=>p.owner.type==='pawn'&&p.owner.pawnId===doctor.id))return;
+  return i.item;
+}
+
 /** Shared runtime/save ownership check. Clinical eligibility and bedside
  * reservation remain the caller's responsibility. It performs no mutation. */
 export function validImplantTaskRelations(w:World,doctor:Pawn,patient:Pawn|WildAnimal|undefined,task:IngredientTask425):boolean {
@@ -73,6 +85,8 @@ export function validImplantTaskRelations(w:World,doctor:Pawn,patient:Pawn|WildA
   if((task.phase==='work'||task.phase==='treat')&&!retained)return task.ingredients===undefined&&!!task.consumedMedicine&&permitted(patient,task.consumedMedicine)&&cargo.length===0;
   if(retained? !task.consumedMedicine||!permitted(patient,task.consumedMedicine)||cargo.length!==0:task.consumedMedicine!==undefined)return false;
   if(!task.ingredients?.length)return false;
+  const first=task.ingredients[0]!;
+  if(!retained&&first.claim485==='whole'&&first.quantity===1&&operation?.common458!=='anesthetize')return false;
   if(task.ingredients.some(i=>shelfAt(w,i.cell)))return false;
   let held=0,open=false;const cells=new Set<string>();let medicine:MedicineItem|undefined,component=0,doses=0;const required=task.implant?artificialPartIngredient273(task.implant):undefined;
   for(const i of task.ingredients){
@@ -88,7 +102,9 @@ export function validImplantTaskRelations(w:World,doctor:Pawn,patient:Pawn|WildA
     if(i.stage==='held'){
       held++;if(pile.owner.type!=='pawn'||pile.owner.pawnId!==doctor.id||pile.quantity!==i.quantity)return false;
     }else {
-      if(pile.owner.type!=='ground'||i.stage==='placed'&&!same(pile.owner,i.cell)||reservedSource(w,pile.id)>pile.quantity)return false;
+      if(pile.owner.type!=='ground'||i.stage==='placed'&&!same(pile.owner,i.cell)
+        ||reservedSource(w,pile.id)+(i.claim485==='none'?i.quantity:0)>pile.quantity
+        ||i.claim485&&!materialAllowedForPlayer256(pile))return false;
       if(i.stage==='source'&&isMedicine(i.item)&&medicineClaims(w,pile.id)>10)return false;
       if(i.stage==='source'&&(groundCapacity(w,i.cell,i.item,doctor.id)<i.quantity||groundPile(w,i.cell)))return false;
     }

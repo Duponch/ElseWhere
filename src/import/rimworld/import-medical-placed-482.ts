@@ -14,10 +14,10 @@ export type PlacedMedicalApproach482={ok:true;spot:Cell;ingredients:SurgicalIngr
 const refuse=(reason:string,origin:Refusal['origin']='source'):Refusal=>({ok:false,reason,origin});
 
 /** Core DoBill toil12, after the complete collection loop and before work.
- * This narrow boundary keeps only original whole staged stacks, their order,
+ * This boundary keeps the original staged portions, their order,
  * patient/physical claims and a paid edge to the original interaction cell.
  * It never allocates a dose, chooses a deposit cell or starts anesthesia. */
-export function readPlacedMedicalApproach482(ctx:ImportContext,p:Pawn,node:XmlNode,job:XmlNode,patientId:number,doses:number,canUse:(item:MedicineItem)=>boolean,service:(spot:Cell)=>boolean):PlacedMedicalApproach482 {
+export function readPlacedMedicalApproach482(ctx:ImportContext,p:Pawn,node:XmlNode,job:XmlNode,patientId:number,doses:number,canUse:(item:MedicineItem)=>boolean,service:(spot:Cell)=>boolean,instant=false):PlacedMedicalApproach482 {
  const driver=at(node,'jobs/curDriver'),cls=driver?.attrs?.Class,w=ctx.w;
  if(!driver||num(driver,'curToilIndex')!==12||cls&&!['JobDriver_DoBill','Verse.AI.JobDriver_DoBill'].includes(cls))return refuse('Le pilote ne confirme pas le retour opératoire Core au toil 12.');
  if(['ended','wantBeginNextToil'].some(k=>at(driver,k)&&text(driver,k)!=='False')||at(driver,'nextToilIndex')&&num(driver,'nextToilIndex')!==-1
@@ -34,17 +34,22 @@ export function readPlacedMedicalApproach482(ctx:ImportContext,p:Pawn,node:XmlNo
  for(const row of items(job,'placedThings')){
   const count=num(row,'count'),id=ctx.thingIds.get(referencedThingId(text(row,'thing'))??''),pile=id===undefined?undefined:w.piles.find(q=>q.id===id);
   if(!Number.isSafeInteger(count)||count!<1||!pile||ids.has(pile.id)||pile.kind!=='medicine'||!isMedicine(pile.item)||!canUse(pile.item)||pile.owner.type!=='ground'||!materialAllowedForPlayer256(pile))return refuse('Une dose déposée ne possède pas sa pile originale autorisée.','model');
-  // A larger merged pile would retain a Core whole-stack physical claim,
-  // while the native ingredient mandate only reserves the stated quantity.
-  if(pile.quantity!==count)return refuse('Une pile fusionnée ou partiellement réservée dépasse le mandat natif de doses déposées.','model');
+  if(pile.quantity<count!)return refuse('La pile originale ne contient plus le nombre de doses déposées.');
   const claims=physical.filter(r=>targetId(r)===pile.id),normal=regular.filter(r=>targetId(r)===pile.id);
-  if(claims.length!==1||!ours(claims[0]!)||normal.some(r=>!ours(r)||num(r,'maxPawns')!==1||num(r,'stackCount')!==-1&&num(r,'stackCount')!==count||text(r,'layer'))||normal.length>1)return refuse('La réservation physique originale de chaque pile déposée manque ou se contredit.');
-  ids.add(pile.id);total+=count!;ingredients.push({pileId:pile.id,item:pile.item,quantity:count!,stage:'placed',cell:{x:pile.owner.x,z:pile.owner.z}});
+  const merged=pile.quantity>count!;
+  const claim485: SurgicalIngredient['claim485']=!merged?undefined:claims.length?'whole':'none';
+  if(claim485==='none'?normal.length!==0:claims.length!==1||!ours(claims[0]!)||normal.some(r=>!ours(r)||num(r,'maxPawns')!==1||num(r,'stackCount')!==-1&&num(r,'stackCount')!==count||text(r,'layer'))||normal.length>1)return refuse('La réservation originale de la pile déposée manque ou se contredit.');
+  if(claim485==='whole'&&!instant&&!ingredients.length&&count===1)return refuse('Le reste de cette pile reste sous réserve physique après consommation de la seule dose : ce mandat n’a pas encore de porteur natif.','model');
+  ids.add(pile.id);total+=count!;ingredients.push({pileId:pile.id,item:pile.item,quantity:count!,stage:'placed',cell:{x:pile.owner.x,z:pile.owner.z},...claim485?{claim485}:{}});
  }
  if(total!==doses||!ingredients.length)return refuse('Le compte des doses déposées ne constitue pas la prescription complète.');
- const last=ctx.thingIds.get(referencedThingId(text(job,'targetB'))??''),lastIngredient=ingredients.find(i=>i.pileId===last),place=importedMovementCell(ctx,job,'targetC'),count=num(job,'count');
- if(!lastIngredient||!place||place.x!==lastIngredient.cell.x||place.z!==lastIngredient.cell.z||!Number.isSafeInteger(count)||count!<1||count!>doses)return refuse('La dernière pile B ou sa case de dépôt C n’est pas identifiée.');
- if(regular.some(r=>ours(r)&&targetId(r)!==patientId&&!ids.has(targetId(r)??-1))||physical.some(r=>ours(r)&&!ids.has(targetId(r)??-1)))return refuse('Une réservation de source ou de cible supplémentaire n’a pas de mandat natif à cette frontière.','model');
+ const lastRef=text(job,'targetB'),last=ctx.thingIds.get(referencedThingId(lastRef)??''),place=importedMovementCell(ctx,job,'targetC'),count=num(job,'count');
+ // On a complete merge, GenPlace reports the receiving stack in placedThings
+ // but does not replace B. Scribe omits a B or physical target destroyed by that merge.
+ const lastIngredients=ingredients.filter(i=>i.cell.x===place?.x&&i.cell.z===place.z&&(lastRef?i.pileId===last:i.claim485==='none'));
+ const mergedB=!lastRef&&lastIngredients.length===1;
+ if(lastIngredients.length!==1||!Number.isSafeInteger(count)||count!<1||count!>doses)return refuse('La dernière pile B ou sa case de dépôt C n’est pas identifiée.');
+ if(regular.some(r=>ours(r)&&targetId(r)!==patientId&&!ids.has(targetId(r)??-1))||physical.some(r=>ours(r)&&!ids.has(targetId(r)??-1)&&!(mergedB&&!text(r,'target'))))return refuse('Une réservation de source ou de cible supplémentaire n’a pas de mandat natif à cette frontière.','model');
  const spot=importedMovementCell(ctx,node,'pather/destination');
  if(!spot||!service(spot)||at(node,'pather/moving')&&text(node,'pather/moving')!=='True'||text(node,'pather/peMode')!=='OnCell')return refuse('Le retour ne vise pas le chevet réel avec son trajet encore engagé.','model');
  const grid=blockedCells(w),occupied=new Set<number>();

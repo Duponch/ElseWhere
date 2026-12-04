@@ -123,7 +123,7 @@ export function importVeterinaryBills466(ctx:ImportContext):void {
   if(num(worker.source.node,'jobs/curDriver/curToilIndex')===12){
    const doctor=w.pawns.find(p=>p.id===ctx.thingIds.get(worker.source.id)),bed=animalRestingSpot(w,patient);
    if(!doctor||doctor.animalCare||facts.consumedMedicine.length||patient.health?.anesthetic||!bed){report(false,'Retour vétérinaire sans médecin libre, couchage réel ou prescription encore non administrée.');continue;}
-   const prepared=readPlacedMedicalApproach482(ctx,doctor,worker.source.node,worker.job,patient.id,animalSurgeryDoses466(operation),item=>!!facts.allowedMedicine?.includes(item)&&(patient.domestic?.care==='best'||patient.domestic?.care==='industrial'&&MEDICINES[item].potency<=1||patient.domestic?.care==='herbal'&&item==='herbal-medicine'),spot=>Math.abs(spot.x-patient.x)+Math.abs(spot.z-patient.z)===1);
+   const prepared=readPlacedMedicalApproach482(ctx,doctor,worker.source.node,worker.job,patient.id,animalSurgeryDoses466(operation),item=>!!facts.allowedMedicine?.includes(item)&&(patient.domestic?.care==='best'||patient.domestic?.care==='industrial'&&MEDICINES[item].potency<=1||patient.domestic?.care==='herbal'&&item==='herbal-medicine'),spot=>Math.abs(spot.x-patient.x)+Math.abs(spot.z-patient.z)===1,operation.common458==='anesthetize');
    if(!prepared.ok){report(false,prepared.reason);continue;}
    const prior={...doctor},oldHealth=patient.health;
    patient.health??=record;patient.surgery466={...operation,requestedAt:w.tick};

@@ -19,7 +19,7 @@ import { isSurgicalLimb } from './surgery-anatomy.ts';
 import { surgeryRequestReason,surgeryWorkFor405 } from './surgery-rules.ts';
 import {ARTIFICIAL_PARTS,artificialPartAvailable273,artificialPartIngredient273,isArtificialPartKind,isArtificialPartSite} from './artificial-parts-rules.ts';
 import {isProstheticItem273} from './prosthetic-content-273.ts';
-import { validImplantTaskRelations } from './surgery-ingredients.ts';
+import {placedSingleSurgicalMedicine485,validImplantTaskRelations} from './surgery-ingredients.ts';
 import type { Pawn,World } from './types.ts';
 import {isLocatedSurgery475} from './surgery-state.ts';
 import {validSurgeryPickup475} from './surgery-pickup-475.ts';
@@ -68,7 +68,8 @@ export function validSurgeryTaskShape(value:unknown,version:number,w:Bounds):boo
   if(!Array.isArray(value.ingredients)||value.ingredients.length<(value.cureScaria425||value.exciseCarcinoma460?1:2)||value.ingredients.length>(value.exciseCarcinoma460?4:3)||Object.keys(value.ingredients).length!==value.ingredients.length)return false;
   let component=0,doses=0,held=0,source=false,allPlaced=true,medicine:string|undefined;const ids=new Set<number>(),cells=new Set<number>(),required=implant?artificialPartIngredient273(implant):undefined;
   for(const i of value.ingredients){
-   if(!object(i)||!keys(i,['pileId','item','quantity','stage','cell'])||!int(i.pileId,1,w.nextId-1)||ids.has(i.pileId)
+   if(!object(i)||!keys(i,['pileId','item','quantity','stage','cell'],version>=485?['claim485']:[])||Object.hasOwn(i,'claim485')&&(!['none','whole'].includes(String(i.claim485))||i.stage!=='placed'||!value.exciseCarcinoma460)
+    ||!int(i.pileId,1,w.nextId-1)||ids.has(i.pileId)
     ||i.item!==required&&!isMedicine(i.item as never)||!int(i.quantity,1,value.exciseCarcinoma460?4:value.cureScaria425?3:2)||!['source','held','placed'].includes(String(i.stage))
     ||!object(i.cell)||!keys(i.cell,['x','z'])||!int(i.cell.x,0,w.width-1)||!int(i.cell.z,0,w.height-1)
     ||(value.cureScaria425||value.exciseCarcinoma460)&&i.item==='herbal-medicine'
@@ -79,7 +80,15 @@ export function validSurgeryTaskShape(value:unknown,version:number,w:Bounds):boo
   }
   return component===(implant?1:0)&&doses===(value.exciseCarcinoma460?retained?3:4:value.cureScaria425?retained?2:3:retained?1:2)&&(retained?allPlaced&&held===0&&(value.exciseCarcinoma460?value.consumedMedicine!=='herbal-medicine':medicine===value.consumedMedicine):value.phase==='approach'?held===1||allPlaced:held===0&&source);
  }
- if(Object.hasOwn(value,'ingredients'))return false;
+ if(Object.hasOwn(value,'ingredients')){
+  if(version<485||value.phase!=='approach'||!value.common458&&!value.removePart459
+    ||Object.hasOwn(value,'medicine')||Object.hasOwn(value,'consumedMedicine')||value.progress!==0||value.workCore!==0
+    ||!Array.isArray(value.ingredients)||value.ingredients.length!==1||Object.keys(value.ingredients).length!==1)return false;
+  const i=value.ingredients[0];
+  return object(i)&&keys(i,['pileId','item','quantity','stage','cell'],['claim485'])&&int(i.pileId,1,w.nextId-1)&&isMedicine(i.item as never)
+    &&i.quantity===1&&i.stage==='placed'&&(!Object.hasOwn(i,'claim485')||i.claim485==='none'||i.claim485==='whole'&&value.common458==='anesthetize')
+    &&object(i.cell)&&keys(i.cell,['x','z'])&&int(i.cell.x,0,w.width-1)&&int(i.cell.z,0,w.height-1);
+ }
  const m=value.medicine;
  if(value.phase==='work')return worked()&&m===undefined;
  return value.progress===0&&value.workCore===0&&value.consumedMedicine===undefined&&object(m)&&keys(m,['item','sourcePileId','carryPileId','quantity'])
@@ -136,6 +145,8 @@ export function validateSurgeries(w:World,version:number,onlyBedIds?:ReadonlySet
         ||w.piles.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id))errors.push('Invalid administered surgery phase or cargo.');
     }else if(t.implant||t.cureScaria425||t.exciseCarcinoma460){
       if(p.state!=='moving'||!patient||!validImplantTaskRelations(w,p,patient,t))errors.push('Invalid wooden surgery ingredient ownership or staging.');
+    }else if(t.ingredients){
+      if(p.state!=='moving'||!patient||!placedSingleSurgicalMedicine485(w,p,patient,t))errors.push('Invalid deposited surgical dose or exclusive reservation.');
     }else{
       if(p.state!=='moving'||!patient||!medicineTaskValid(w,p,patient,t))errors.push('Invalid surgery medicine permission or phase.');
       const m=t.medicine!,pile=w.piles.find(i=>i.id===(t.phase==='pickup'?m.sourcePileId:m.carryPileId));
