@@ -128,7 +128,7 @@ it.each([['human',4],['human',7],['animal',4],['animal',7]] as const)('imports a
 
 it('retains the independent cargo at toil 4 and validates the historical schema before migrating',()=>{
  const f=collection('human',4),{w,doctor,sourceDoctor,ctx}=f,old=SURGICAL_COLLECTION_SCHEMA488-1;
- const neutral=serializeWorld(w);
+ const neutral=serializeWorld(surgeryCamp().world);
  expect(serializeWorld(deserializeWorld(asOldSchema(neutral,old)))).toBe(asNumberOnly(neutral,old));
  const id=w.nextId;
  addMaterial(w,'medicine',1,{type:'pawn',pawnId:doctor.id},'medicine');
