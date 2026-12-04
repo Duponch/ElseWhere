@@ -4,11 +4,11 @@ import {effectiveCore297} from './core-phase-297.ts';
 import {canStandAt} from './furniture-travel.ts';
 import {groundPile,nearbyGround} from './ground-placement.ts';
 import {RAID_MAKERS_331} from './raid-factions-331.ts';
-import {RAID_POD_ROOF_CORE_333} from './raid-arrival-333.ts';
+import {RAID_POD_ROOF_CORE_333,type RaidArrival333,type RaidPod333} from './raid-arrival-333.ts';
 import {makeRaider,raidRoleWeapon} from './raid-spawn.ts';
 import {hitSkyfallerRoof256} from './roofing.ts';
 import type {RaidGroup} from './raid-state.ts';
-import type {Cell,MaterialPile,World} from './types.ts';
+import type {Cell,MaterialPile,Pawn,World} from './types.ts';
 
 /* Schema 333 drop pods of a Cassandra home raid. Core DropPodIncoming hits the
  * roof 15 ticks before its impact (a thin roof is punched, with the existing
@@ -17,7 +17,19 @@ import type {Cell,MaterialPile,World} from './types.ts';
  * one) and leaves a steel slag chunk (leaveSlag). One local tick is ten Core
  * ticks: each pod is handled at the first local tick at or after its Core tick. */
 export function advanceRaidPods333(w:World,group:RaidGroup):void {
-  const pods=group.arrival333?.pods;if(!pods||w.schemaVersion<333)return;
+  if(w.schemaVersion<333||!group.arrival333)return;
+  advancePersonDropPods333(w,group.arrival333,(pod,index,cell)=>{
+    const role=group.composition?.roster[index],maker=group.composition?.group331;
+    return makeRaider(w,{groupId:group.id,index,pawnId:pod.pawnId,nextId:w.nextId,cell,factionId:group.arrival333!.factionId,
+      tribe:!!maker&&RAID_MAKERS_331[maker].family==='tribe',weapon:role?raidRoleWeapon(role,{world:w,pawnId:pod.pawnId}):group.id>1&&index===0?'revolver':undefined,exiting:group.phase==='withdraw',...role?{kind:role}:{}});
+  });
+}
+
+type DropBody=(pod:RaidPod333,index:number,cell:Cell)=>{pawn:Pawn;piles:MaterialPile[];nextId:number}|null;
+
+export function advancePersonDropPods333(w:World,arrival:RaidArrival333,body:DropBody):boolean {
+  const pods=arrival.pods;if(!pods)return false;
+  let changed=false;
   for(let i=0;i<pods.length;i++){
     const pod=pods[i]!;if(pod.openedAtCore!==undefined)continue;
     const core=effectiveCore297(w);
@@ -26,9 +38,11 @@ export function advanceRaidPods333(w:World,group:RaidGroup):void {
       // A refused roof impact keeps the pod in the air until the next tick.
       if(!hitSkyfallerRoof256(w,pod.cell,core))continue;
       pod.roofHit=true;
+      changed=true;
     }
-    if(core>=pod.openAtCore)openRaidPod333(w,group,i,core);
+    if(core>=pod.openAtCore&&openRaidPod333(w,pod,i,core,body))changed=true;
   }
+  return changed;
 }
 const actorCells=(w:World):Set<number>=>{
   const cells=new Set<number>();
@@ -37,14 +51,11 @@ const actorCells=(w:World):Set<number>=>{
 };
 /** The raider is born at the opening, with the identity reserved at the
  * arrival. A pod with no free cell around it stays closed until there is one. */
-function openRaidPod333(w:World,group:RaidGroup,index:number,core:number):boolean {
-  const arrival=group.arrival333!,pod=arrival.pods![index]!;
+function openRaidPod333(w:World,pod:RaidPod333,index:number,core:number,body:DropBody):boolean {
   if(!w.foodPolicies[0]||!civilianAdmissionFits(w,1,3)||!Number.isSafeInteger(w.nextId+3))return false;
   const busy=actorCells(w),free=(c:Cell)=>!busy.has(c.z*w.width+c.x)&&canStandAt(w,c);
   const cell=free(pod.cell)?pod.cell:nearbyGround(w,pod.cell).find(free);if(!cell)return false;
-  const role=group.composition?.roster[index],maker=group.composition?.group331;
-  const made=makeRaider(w,{groupId:group.id,index,pawnId:pod.pawnId,nextId:w.nextId,cell:{x:cell.x,z:cell.z},factionId:arrival.factionId,
-    tribe:!!maker&&RAID_MAKERS_331[maker].family==='tribe',weapon:role?raidRoleWeapon(role,{world:w,pawnId:pod.pawnId}):group.id>1&&index===0?'revolver':undefined,exiting:group.phase==='withdraw',...role?{kind:role}:{}});
+  const made=body(pod,index,{x:cell.x,z:cell.z});
   if(!made)return false;
   w.pawns.push(made.pawn);appendPileEntries(w.piles,...made.piles);w.nextId=made.nextId;pod.openedAtCore=core;
   busy.add(cell.z*w.width+cell.x);

@@ -6,6 +6,7 @@ import {factionCommsTask298} from '../sim/faction-comms-state-298';
 import {personalOrderCommands378} from '../ui/order-queue-378';
 import {readAiCoreInformation298} from '../sim/ai-core-information-298';
 import {settledConsoleContact298} from '../sim/console-service-298';
+import {readMilitaryAid482} from '../sim/faction-aid-482';
 
 export interface NativeFactionCommsOptions298 {
  readState:()=>NativeUiState;command:(command:Command)=>Promise<unknown>;
@@ -23,12 +24,13 @@ export function createNativeFactionComms298(options:NativeFactionCommsOptions298
  let active=false,disposed=false,pending=false,generation=0,scope:Scope298|undefined;
  let pawnId:number|undefined,factionId:number|undefined,consoleId:number|undefined;
  let error='',notice='',readyKey='',pauseAttempt='',confirmation:string|undefined;
+ let aidConfirmation:string|undefined,noticeTitle='Cache signalée';
  const ownsPage=(id:string|undefined)=>!!id?.startsWith(prefix);
  const sameScope=(state:NativeUiState)=>!!scope&&!!state.world&&state.epoch===scope.epoch&&state.world.seed===scope.seed&&mapScope(state.world)===scope.mapId;
  function worldFrom(state:NativeUiState):World {if(!sameScope(state))throw Error('La carte ou la colonie a changé. Rouvrez les communications.');return state.world!;}
  const selectedPawn=(world:World)=>world.pawns.find(pawn=>pawn.id===pawnId);
  function factions(world:World){const registry=world.worldFactions;return (registry?.factions??[]).filter(f=>f.id!==registry?.playerFactionId&&!f.hidden&&!f.lifecycle259?.temporary&&!f.lifecycle259?.defeated);}
- function resetConsent(){confirmation=undefined;notice='';readyKey='';}
+ function resetConsent(){confirmation=aidConfirmation=undefined;notice='';readyKey='';}
  function sync(world:World):void {
   const people=world.pawns.filter(p=>isColonist(p)&&p.state!=='dead'&&!p.health?.death),peers=factions(world);
   const before=`${pawnId}:${factionId}:${consoleId}`;
@@ -66,23 +68,46 @@ export function createNativeFactionComms298(options:NativeFactionCommsOptions298
   // Resume is the existing Main guard, so a newer explicit pause/load/fault wins.
   if(token===generation&&active&&options.isCurrent())await options.resume();
  }
- async function cancel(world:World):Promise<void>{const token=generation,p=selectedPawn(world);if(p&&factionCommsTask298(p))await send({type:'cancel-faction-comms',pawnId:p.id});if(token!==generation||!active)return;confirmation=undefined;readyKey='';}
+ async function cancel(world:World):Promise<void>{const token=generation,p=selectedPawn(world);if(p&&factionCommsTask298(p))await send({type:'cancel-faction-comms',pawnId:p.id});if(token!==generation||!active)return;confirmation=aidConfirmation=undefined;readyKey='';}
  async function finishClose():Promise<void>{
   const token=generation,state=options.readState(),current=options.isCurrent();if(!active||pending||disposed)return;
   if(current&&sameScope(state)&&!state.fault&&!state.busy){const ok=await run(cancel,token,state);if(!ok)return;}
   else if(current&&state.busy)return;
-  if(token!==generation)return;active=false;generation++;confirmation=undefined;pauseAttempt='';
+  if(token!==generation)return;active=false;generation++;confirmation=aidConfirmation=undefined;pauseAttempt='';
   // Closing never changes speed. It cannot revive a stale menu/HUD lock.
   if(current&&options.isCurrent())options.close();
  }
  function confirm(world:World):void {const p=selectedPawn(world);if(!p||factionId===undefined||consoleId===undefined||!contact(world,p))throw Error('Le négociateur doit d’abord rejoindre la console.');const offer=readAiCoreInformation298(world,p.id,factionId,consoleId);if(!offer.quote)throw Error(offer.reason??'Le contact doit être vérifié de nouveau.');confirmation=offer.quote;}
- async function execute(world:World):Promise<void>{const token=generation,p=selectedPawn(world),consent=confirmation;if(!p||!consent||factionId===undefined||consoleId===undefined)throw Error('Confirmez de nouveau le coût de l’information.');const current=readAiCoreInformation298(world,p.id,factionId,consoleId);if(current.quote!==consent)throw Error(current.reason??'Le contact a changé. Vérifiez de nouveau votre demande.');await send({type:'request-ai-core-information',pawnId:p.id,factionId,consoleId,quote:consent});if(token!==generation||!active||!options.isCurrent())return;confirmation=undefined;notice='Information payée. La cache est indiquée dans Quêtes et Monde : il faut encore l’atteindre puis rapporter le cœur physique.';}
+ async function execute(world:World):Promise<void>{const token=generation,p=selectedPawn(world),consent=confirmation;if(!p||!consent||factionId===undefined||consoleId===undefined)throw Error('Confirmez de nouveau le coût de l’information.');const current=readAiCoreInformation298(world,p.id,factionId,consoleId);if(current.quote!==consent)throw Error(current.reason??'Le contact a changé. Vérifiez de nouveau votre demande.');await send({type:'request-ai-core-information',pawnId:p.id,factionId,consoleId,quote:consent});if(token!==generation||!active||!options.isCurrent())return;confirmation=undefined;noticeTitle='Cache signalée';notice='Information payée. La cache est indiquée dans Quêtes et Monde : il faut encore l’atteindre puis rapporter le cœur physique.';}
+ async function executeAid(world:World,quote=aidConfirmation):Promise<void>{
+  const token=generation,p=selectedPawn(world);if(!p||!quote||factionId===undefined||consoleId===undefined)throw Error('Vérifiez de nouveau la demande de renforts.');
+  const offer=readMilitaryAid482(world,p.id,factionId,consoleId);if(offer.quote!==quote)throw Error(offer.reason??'Les menaces ou le contact ont changé. Vérifiez de nouveau la demande.');
+  const result=await options.command({type:'request-military-aid',pawnId:p.id,factionId,consoleId,quote});
+  if(result&&typeof result==='object'&&'ok'in result&&result.ok===false)throw Error('reason'in result?String(result.reason):'La demande a été refusée.');
+  if(token!==generation||!active||!options.isCurrent())return;
+  aidConfirmation=undefined;noticeTitle='Renforts demandés';
+  notice=result&&typeof result==='object'&&'affected'in result&&result.affected===0?'L’arrivée n’a pas abouti. Le coût diplomatique et le délai d’une journée sont conservés.':'Les renforts sont en route. Le coût diplomatique est appliqué et une nouvelle demande sera possible dans une journée.';
+ }
+ async function requestAid(world:World):Promise<void>{
+  const p=selectedPawn(world);if(!p||factionId===undefined||consoleId===undefined||!contact(world,p))throw Error('Le négociateur doit d’abord rejoindre la console.');
+  const offer=readMilitaryAid482(world,p.id,factionId,consoleId);
+  if(offer.cannotArrive){noticeTitle='Renforts indisponibles';notice=offer.reason??'Leurs combattants ne peuvent pas arriver à temps.';return;}
+  if(!offer.quote)throw Error(offer.reason??'Le contact doit être vérifié de nouveau.');
+  if(offer.mutualEnemies.length){aidConfirmation=offer.quote;return;}
+  await executeAid(world,offer.quote);
+ }
  function paint():void{
-  if(!active||disposed||!options.isCurrent())return;const state=options.readState();if(!sameScope(state)){active=false;pending=false;generation++;confirmation=undefined;readyKey=pauseAttempt='';options.close();return;}
+  if(!active||disposed||!options.isCurrent())return;const state=options.readState();if(!sameScope(state)){active=false;pending=false;generation++;confirmation=aidConfirmation=undefined;readyKey=pauseAttempt='';options.close();return;}
   const world=worldFrom(state);sync(world);const p=selectedPawn(world),task=p&&factionCommsTask298(p),at=contact(world,p),blocked=pending||state.busy||!!state.fault;
   const registry=world.worldFactions,peer=factions(world).find(f=>f.id===factionId),goodwill=peer&&registry?.relations.find(r=>r.aId===Math.min(peer.id,registry.playerFactionId)&&r.bId===Math.max(peer.id,registry.playerFactionId))?.goodwill;
   const rows:NativeRow[]=[];if(error||state.fault)rows.push({id:prefix+'error',label:'Communication interrompue',value:error||state.fault});
-  if(notice)rows.push({id:prefix+'success',label:'Cache signalée',detail:notice,presentation:'record'});
+  if(notice)rows.push({id:prefix+'success',label:noticeTitle,detail:notice,presentation:'record'});
+  if(aidConfirmation){
+   const live=p&&factionId!==undefined&&consoleId!==undefined?readMilitaryAid482(world,p.id,factionId,consoleId):undefined,stale=live?.quote!==aidConfirmation;
+   rows.push({id:prefix+'aid-confirmation',label:'Ces renforts ne combattront pas toutes les menaces',value:`−${live?.cost??25} relations`,detail:`${peer?.name??'Cette faction'} n’est pas hostile à : ${live?.mutualEnemies.map(f=>f.name).join(', ')||'situation à vérifier'}. Confirmez l’appel malgré ces menaces.`});
+   if(stale)rows.push({id:prefix+'aid-stale',label:'La situation a changé.',detail:live?.reason??'Revenez à la communication et vérifiez les nouvelles menaces.'});
+   options.show({id:prefix+'aid-confirm',title:'Confirmer les renforts',modal:true,closable:!pending,width:6.8,rows,actions:[button('aid-back','Annuler',()=>{aidConfirmation=undefined;},blocked),button('aid-call','Appeler les renforts',world=>executeAid(world),blocked,stale)],onClose:()=>{if(!pending){aidConfirmation=undefined;paint();}}});return;
+  }
   if(confirmation){
    const live=p&&factionId!==undefined&&consoleId!==undefined?readAiCoreInformation298(world,p.id,factionId,consoleId):undefined,stale=live?.quote!==confirmation;
    rows.push({id:prefix+'payment',label:'Information sur un cœur d’IA',value:'1 500 argent',detail:'Le paiement révèle une cache à visiter. Il ne livre aucun objet. Seul l’argent libre au sol couvert par des balises alimentées est utilisable.'});
@@ -99,6 +124,10 @@ export function createNativeFactionComms298(options:NativeFactionCommsOptions298
   ]});
   const offer=at&&p&&factionId!==undefined&&consoleId!==undefined?readAiCoreInformation298(world,p.id,factionId,consoleId):undefined;
   rows.push({id:prefix+'information',label:'Emplacement d’un cœur d’IA',value:'1 500 argent',detail:'La demande vérifie le contact, les relations, la recherche et l’argent libre couvert. Un refus conserve votre argent. La cache garde son délai et ses dangers réels.',controls:[button('request','Demander l’information…',confirm,blocked,!at||!offer?.quote||goodwill===undefined||goodwill<40||world.research?.shipBasics?.completedAt===undefined,offer?.reason)]});
+  if(world.schemaVersion>=482){
+   const aid=at&&p&&factionId!==undefined&&consoleId!==undefined?readMilitaryAid482(world,p.id,factionId,consoleId):undefined;
+   rows.push({id:prefix+'military-aid',label:'Renforts militaires',value:aid?`−${aid.cost} relations`:'Alliance requise',detail:'Les alliés envoient des combattants par capsules. Le coût diplomatique et le délai d’une journée restent acquis si l’arrivée échoue.',controls:[button('request-aid','Demander des renforts',requestAid,blocked,!at||!aid?.quote&&!aid?.cannotArrive,aid?.reason)]});
+  }
   options.show({id:prefix+'contact-page',title:'Communications de faction',modal:false,closable:!pending,width:6.8,rows,actions:[{id:prefix+'close',label:'Fermer',disabled:pending||state.busy,onActivate:finishClose}],onClose:()=>{void finishClose();}});
  }
  function pauseAtContact():void{
@@ -110,8 +139,8 @@ export function createNativeFactionComms298(options:NativeFactionCommsOptions298
   if(disposed||pending)return;if(active&&options.isCurrent()){await finishClose();if(active)return;}
   const state=options.readState(),world=state.world;if(!world)throw Error('Affichez une carte foyer pour communiquer.');if(state.busy||state.fault)throw Error(state.fault??'Une opération est en cours.');
   const mapId=mapScope(world);if(mapId===undefined||mapId===null)throw Error('Aucune carte réelle à utiliser.');
-  active=true;generation++;scope={epoch:state.epoch,seed:world.seed,mapId};pawnId=state.selectedPawnIds.find(id=>world.pawns.some(p=>p.id===id&&isColonist(p)));factionId=undefined;consoleId=preferredConsole;error=notice=readyKey=pauseAttempt='';confirmation=undefined;sync(world);
+  active=true;generation++;scope={epoch:state.epoch,seed:world.seed,mapId};pawnId=state.selectedPawnIds.find(id=>world.pawns.some(p=>p.id===id&&isColonist(p)));factionId=undefined;consoleId=preferredConsole;error=notice=readyKey=pauseAttempt='';confirmation=aidConfirmation=undefined;sync(world);
   options.show({id:prefix+'contact-page',title:'Communications de faction',modal:false,rows:[]});paint();pauseAtContact();
  }
- return {open,ownsPage,update(){if(!active||disposed||!options.isCurrent())return;paint();pauseAtContact();},dispose(){disposed=true;active=false;pending=false;generation++;confirmation=undefined;pauseAttempt='';}};
+ return {open,ownsPage,update(){if(!active||disposed||!options.isCurrent())return;paint();pauseAtContact();},dispose(){disposed=true;active=false;pending=false;generation++;confirmation=aidConfirmation=undefined;pauseAttempt='';}};
 }

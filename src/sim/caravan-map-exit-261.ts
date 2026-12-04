@@ -28,6 +28,7 @@ import {cancelMelee} from './melee-state.ts';
 import {cancelShooting} from './shooting-state.ts';
 import {kidnapping261,kidnapExitPhysicalReason261} from './caravan-kidnap-261.ts';
 import {notifyBillWorkerUnavailable283} from './bill-worker-owners-283.ts';
+import {assistGroupOf482} from './assist-colony-state-482.ts';
 
 type CaptivityRow261=WorldPawnOwner256&{entryKind261?:'map-exit';captivity261?:{factionId:number;atCore:number}};
 /** This actual dossier will be MOVED at commit, after private preflight. */
@@ -38,16 +39,23 @@ export type MapRaiderWorldExit261={ok:true;departingIds:readonly number[];rows:r
  * human holder. No RaidDeparture item archive and no encounterBirth null origin
  * are produced: these actors really leave THIS registered geographic map. */
 export function prepareMapRaiderWorldExit261(w:World,carrier:Pawn,patient?:Pawn):MapRaiderWorldExit261 {
+ return prepareMapHumanWorldExit261(w,carrier,patient,false);
+}
+export function prepareMapAssistWorldExit482(w:World,p:Pawn):MapRaiderWorldExit261 {
+ return prepareMapHumanWorldExit261(w,p,undefined,true);
+}
+function prepareMapHumanWorldExit261(w:World,carrier:Pawn,patient:Pawn|undefined,assistExit:boolean):MapRaiderWorldExit261 {
  const no=(reason:string):MapRaiderWorldExit261=>({ok:false,reason});
  const root=registeredCampaign(w),mapId=registeredMapId(w),state=root.worldPawns,factions=root.worldFactions;
  const calendar=w.raids,group=carrier.raid?.group,active=raidGroup261(w,group);
- const source=raidSource261(w,group),captor=source?.caravan261??source?.tempIncident261??source?.rwsAssault480;
- if((Number(w.schemaVersion)!==261&&(Number(w.schemaVersion)!==262&&!isSchema263OrLater(Number(w.schemaVersion))))||(Number(root.schemaVersion)!==261&&(Number(root.schemaVersion)!==262&&!isSchema263OrLater(Number(root.schemaVersion))))||!w.pawns.includes(carrier)||mapId===undefined||registeredMap(root,mapId)!==w||w.tick!==root.tick||!root.worldMaps?.sites.some(s=>s.id===mapId)||!state||!factions||!captor||group===undefined||active?.id===group&&!active.members?.includes(carrier.id))return no('La sortie ne possède pas ses vrais propriétaires carte/faction/assaut.');
+ const source=raidSource261(w,group),assist=assistExit?assistGroupOf482(w,carrier):undefined;
+ const captor=assist?{factionId:assist.factionId}:source?.caravan261??source?.tempIncident261??source?.rwsAssault480;
+ if((Number(w.schemaVersion)!==261&&(Number(w.schemaVersion)!==262&&!isSchema263OrLater(Number(w.schemaVersion))))||(Number(root.schemaVersion)!==261&&(Number(root.schemaVersion)!==262&&!isSchema263OrLater(Number(root.schemaVersion))))||!w.pawns.includes(carrier)||mapId===undefined||registeredMap(root,mapId)!==w||w.tick!==root.tick||!root.worldMaps?.sites.some(s=>s.id===mapId)||!state||!factions||!captor||(assistExit?assist?.phase!=='exit'||carrier.prisoner:group===undefined||active?.id===group&&!active.members?.includes(carrier.id)))return no('La sortie ne possède pas ses vrais propriétaires de carte, de faction et de groupe.');
  if('kind'in captor&&captor.kind==='pressure'&&captor.sourceMapId!==mapId)return no('La pression ne provient pas de cette vraie carte Battlefield.');
  const released=!!carrier.prisoner&&carrier.prisoner.mode==='release'&&carrier.prisoner.releasedAt!==undefined&&carrier.prisoner.releasedAt<=root.tick&&!!carrier.prisoner.escape;
  const now=root.tick*10;
  if(state.atCore!==now||!nativeWorldPawnOrderCurrent256(state,state.nativeOrder))return no('La passe WorldPawns confirmée doit précéder cette sortie.');
- if(!carrier.raid?.exiting||!atMapEdge(w,carrier)||carrier.moveCooldown!==0||(carrier.motion?.end??0)>w.tick||carrier.state==='dead'||carrier.state==='downed'||carrier.state==='sleeping'||carrier.health?.death||carrier.prisoner&&!released||carrier.need||carrier.melee?.strike||carrier.shooting?.stance||isStunned(carrier,now)||carrierOf(w,carrier.id))return no('Le pillard n’a pas encore atteint sa vraie sortie physique.');
+ if(!assistExit&&!carrier.raid?.exiting||!atMapEdge(w,carrier)||carrier.moveCooldown!==0||(carrier.motion?.end??0)>w.tick||carrier.state==='dead'||carrier.state==='downed'||carrier.state==='sleeping'||carrier.health?.death||carrier.prisoner&&!released||carrier.need||carrier.melee?.strike||carrier.shooting?.stance||isStunned(carrier,now)||carrierOf(w,carrier.id))return no('La personne n’a pas encore atteint sa vraie sortie physique.');
  if(patient&&released)return no('La personne libérée ne possède aucun mandat pour emporter une victime.');
  if(patient){if('sourceToil'in captor)return no('Ce groupe ne possède pas d’autorité de kidnapping.');if('kind'in captor&&captor.kind!=='assault')return no('Une caravane défensive ne possède pas d’autorité de kidnapping.');const reason=kidnapExitPhysicalReason261(w,carrier,patient);if(reason)return no(reason);}
  else if(kidnapping261(carrier))return no('Le passager réel doit sortir dans la même transaction que son ravisseur.');
@@ -75,10 +83,11 @@ export function prepareMapRaiderWorldExit261(w:World,carrier:Pawn,patient?:Pawn)
   suspendWorldPawnGoods259(row,now);const boundary=worldPawnActiveBoundary256(row,root.schemaVersion,now);if(boundary)return no(boundary);
   const pass=preparePassedToWorld256(staged,row,factions,{float:(min,max)=>min+(max-min)*healthRandom(random)},{version:root.schemaVersion,situation:original===patient?'Kidnapped':'Free',conditions});if(!pass.ok)return no(pass.reason);pass.commit();prepared.push({original,row:pass.row,items,packed,history});
  }}catch(e){return no(e instanceof Error?e.message:String(e));}
- const removedIds=new Set(originals.map(p=>p.id)),targeters=w.pawns.filter(p=>!removedIds.has(p.id)&&[p.shooting?.order?.targetId,p.melee?.order?.targetId,p.tactics?.targetId].some(id=>id!==undefined&&id!==null&&removedIds.has(id)));
+ const removedIds=new Set(originals.map(p=>p.id)),targeters=w.pawns.filter(p=>!removedIds.has(p.id)&&[p.shooting?.order?.targetId,p.melee?.order?.targetId,p.tactics?.targetId,assist?p.melee?.strike?.targetId:undefined].some(id=>id!==undefined&&id!==null&&removedIds.has(id)));
  if(targeters.some(p=>!mutableWorldPawnOriginal256(p)))return no('Une référence de combat à libérer n’est pas mutable.');
- const tick=root.tick,rng=root.rng,nextId=root.nextId,membership=state.owners.slice(),people=w.pawns.slice(),piles=w.piles.slice(),packs=w.packed.slice(),sourceJson=JSON.stringify(source),snapshots=originals.map(p=>JSON.stringify(p)),goods=prepared.map(p=>JSON.stringify([p.items,p.packed])),targeterSnapshots=targeters.map(p=>JSON.stringify(p));let used=false;
- const current=()=>!used&&couple.current()&&root.tick===tick&&w.tick===tick&&root.rng===rng&&root.nextId===nextId&&root.worldPawns===state&&root.worldFactions===factions&&state.atCore===now&&registeredMap(root,mapId)===w&&w.raids===calendar&&raidSource261(w,group)===source&&JSON.stringify(source)===sourceJson&&state.owners.length===membership.length&&state.owners.every((r,i)=>r===membership[i])&&nativeWorldPawnOrderCurrent256(state,nativeBefore)&&w.pawns.length===people.length&&w.pawns.every((p,i)=>p===people[i])&&w.piles.length===piles.length&&w.piles.every((p,i)=>p===piles[i])&&w.packed.length===packs.length&&w.packed.every((p,i)=>p===packs[i])&&originals.every((p,i)=>JSON.stringify(p)===snapshots[i])&&prepared.every((p,i)=>JSON.stringify([p.items,p.packed])===goods[i])&&prepared.every(p=>mutableHistory261(p.history))&&targeters.every((p,i)=>JSON.stringify(p)===targeterSnapshots[i]);
+ const tick=root.tick,rng=root.rng,nextId=root.nextId,membership=state.owners.slice(),people=w.pawns.slice(),piles=w.piles.slice(),packs=w.packed.slice(),sourceJson=JSON.stringify(assist??source),snapshots=originals.map(p=>JSON.stringify(p)),goods=prepared.map(p=>JSON.stringify([p.items,p.packed])),targeterSnapshots=targeters.map(p=>JSON.stringify(p));let used=false;
+ const sameSource=()=>assist?assistGroupOf482(w,carrier)===assist&&JSON.stringify(assist)===sourceJson:w.raids===calendar&&raidSource261(w,group)===source&&JSON.stringify(source)===sourceJson;
+ const current=()=>!used&&couple.current()&&root.tick===tick&&w.tick===tick&&root.rng===rng&&root.nextId===nextId&&root.worldPawns===state&&root.worldFactions===factions&&state.atCore===now&&registeredMap(root,mapId)===w&&sameSource()&&state.owners.length===membership.length&&state.owners.every((r,i)=>r===membership[i])&&nativeWorldPawnOrderCurrent256(state,nativeBefore)&&w.pawns.length===people.length&&w.pawns.every((p,i)=>p===people[i])&&w.piles.length===piles.length&&w.piles.every((p,i)=>p===piles[i])&&w.packed.length===packs.length&&w.packed.every((p,i)=>p===packs[i])&&originals.every((p,i)=>JSON.stringify(p)===snapshots[i])&&prepared.every((p,i)=>JSON.stringify([p.items,p.packed])===goods[i])&&prepared.every(p=>mutableHistory261(p.history))&&targeters.every((p,i)=>JSON.stringify(p)===targeterSnapshots[i]);
  return {ok:true,departingIds:originals.map(p=>p.id),rows:prepared.map(p=>p.row),current,commit(){
   if(!current())throw Error('Stale actual map raider/kidnap WorldPawn transfer');couple.commit();used=true;cancelWorldPawnGC256(state);
   for(const {original,row,items,packed,history} of prepared){
@@ -91,6 +100,12 @@ export function prepareMapRaiderWorldExit261(w:World,carrier:Pawn,patient?:Pawn)
    row.actor=original;row.items=items;row.packed=packed;suspendWorldPawnGoods259(row,now);state.owners.push(row);
   }
   if(active?.tempIncident261)for(const id of removedIds)if(active.members.includes(id)&&!active.lost.includes(id))active.lost.push(id);if(active?.tempIncident261)active.lost.sort((a,b)=>a-b);
+  if(assist){
+   assist.members=assist.members.filter(id=>!removedIds.has(id));
+   const owner=w.assistColony482!;
+   if(!assist.members.length&&!assist.arrival)owner.groups=owner.groups.filter(g=>g!==assist);
+   if(!owner.groups.length)delete w.assistColony482;
+  }
   commitNativeWorldPawnOrder256(state,nativeBefore,staged.nativeOrder);root.rng=random.rng;
   const ids=new Set(originals.map(p=>p.id)),movedItems=new Set(prepared.flatMap(p=>p.items)),movedPacks=new Set(prepared.flatMap(p=>p.packed));
   if(patient)notifyColonistKidnapped336(w,patient);
@@ -98,6 +113,9 @@ export function prepareMapRaiderWorldExit261(w:World,carrier:Pawn,patient?:Pawn)
   if(patient)notifyBillWorkerUnavailable283(w,patient.id);
   // Same local combat cancellation as the existing physical exitRaider;
   // no renderer or stale target may continue to own the departed actor.
-  for(const p of targeters){cancelShooting(p);cancelMelee(p);delete p.tactics;p.path=[];if(p.raid)p.raid.goal=null;p.planCooldown=0;if((p.motion?.end??0)<=w.tick&&p.state==='moving')p.state='idle';}
+  for(const p of targeters){
+   if(assist&&p.melee?.strike?.targetId!=null&&removedIds.has(p.melee.strike.targetId))p.melee.strike.targetId=null;
+   cancelShooting(p);cancelMelee(p);delete p.tactics;p.path=[];if(p.raid)p.raid.goal=null;p.planCooldown=0;if((p.motion?.end??0)<=w.tick&&p.state==='moving')p.state='idle';
+  }
  }};
 }

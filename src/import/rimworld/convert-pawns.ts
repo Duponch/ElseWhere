@@ -40,6 +40,7 @@ import {importedAnimalId,importAnimalState,finalizeImportedAnimals} from './impo
 import {HUMAN_YEAR_TICKS} from '../../sim/human-age.ts';
 import {sourceWildHuman470,adoptImportedWildHuman470} from './import-wild-human-470.ts';
 import {prepareHumanAssaults480} from './import-human-assaults-480.ts';
+import {prepareAssistColony482} from './import-assist-colony-482.ts';
 import {equippedMedicalStatus402} from '../../sim/health-rules.ts';
 import type {ScarPain} from '../../sim/injury-rules.ts';
 
@@ -50,6 +51,7 @@ export function importPeople(ctx:ImportContext):void {
  const {map,save,notes}=ctx,player=save.playerFaction;
  const colonists:{thing:RwsThing;pawn:Pawn}[]=[];const animals:{thing:RwsThing;animal:WildAnimal}[]=[];
  const assault=prepareHumanAssaults480(ctx);
+ const assist=prepareAssistColony482(ctx,assault?.byPawn.size??0);
  for(const t of map.things){
   if(t.cls!=='Pawn'||!t.pos)continue;
   const race=t.def,kind=text(t.node,'kindDef')??race;
@@ -72,6 +74,15 @@ export function importPeople(ctx:ImportContext):void {
     if((text(t.node,'healthTracker/healthState')==='Down')!==(health==='downed'))notes.lost('health',`${t.id} : posture Core non reproduite par les affections admises.`);
     notes.countAfter('colonists');notes.def('colonists',kind,'exact','assaillant original');continue;
    }
+   if(assist?.byPawn.has(t.id)){
+    const pawn=importColonist(ctx,t,colonists.length,true);
+    assist.attach(pawn,t);
+    for(const key of Object.keys(pawn.priorities) as (keyof Pawn['priorities'])[])pawn.priorities[key]=0;
+    const health=equippedMedicalStatus402(ctx.w,pawn);
+    if(health==='downed')pawn.state='downed';
+    if((text(t.node,'healthTracker/healthState')==='Down')!==(health==='downed'))notes.lost('health',`${t.id} : posture Core du renfort non reproduite par les affections admises.`);
+    notes.countAfter('colonists');notes.def('colonists',kind,'exact','renfort allié original');continue;
+   }
    if(t.faction!==player){notes.def('colonists',kind,'dropped',undefined,host===player?NON_COLONIST_NOTE.guest:NON_COLONIST_NOTE.hostile);continue;}
    const pawn=importColonist(ctx,t,colonists.length);if(pawn){colonists.push({thing:t,pawn});notes.countAfter('colonists');}
    continue;
@@ -84,6 +95,7 @@ export function importPeople(ctx:ImportContext):void {
   if(animal){animals.push({thing:t,animal});notes.countAfter('animals');notes.def('animals',`${race}${t.faction===player?' (colonie)':' (sauvage)'}`,mappingStatus(species),species.to,'adapt' in species?species.adapt:undefined);}
  }
  assault?.publish();
+ assist?.publish();
  // Beds and their owners.
  for(const t of map.things){
   if(t.cls!=='Building_Bed')continue;const bedId=ctx.thingIds.get(t.id),bed=ctx.w.structures.find(s=>s.id===bedId);if(!bed)continue;

@@ -1,4 +1,5 @@
 import {isNeolithicTool403} from './neolithic-weapons-403.ts';
+import {assistMayFight482} from './assist-colony-state-482.ts';
 import {isBreachAxeTool402} from './breach-axe-402.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveCore297,effectiveLocal297,validationCore297} from './core-phase-297.ts';
@@ -15,7 +16,7 @@ import {freeColonistPair443,prisonerPair443} from './prisoner-social-443.ts';
 import { meleeRecoveryCore,type MeleeToolId } from './melee-statistics.ts';
 import { mentalMeleeOwnership } from './aggressive-crisis-order.ts';
 import { prisonBreakMeleeOwned } from './prison-break-state.ts';
-import { retaliationPermission } from './combat-target.ts';
+import { retaliationPermission,hostileTarget } from './combat-target.ts';
 import { footprintCells } from './definitions.ts';
 import { structureMaxHp } from './thing-damage-rules.ts';
 import type { World } from './types.ts';
@@ -51,13 +52,15 @@ export function validateMelee(world:World):string[] {
       const mental=world.schemaVersion>=192&&order.auto==='mental'&&mentalMeleeOwnership(world,p,order);
       const breakout=world.schemaVersion>=204&&order.auto==='prison-break'&&prisonBreakMeleeOwned(world,p,order)&&!!target&&!target.prisoner&&target.state!=='dead'&&target.state!=='downed'&&hostileTo(p,target,world);
       const retaliation=world.schemaVersion>=192&&order.auto==='retaliation'&&retaliationPermission(p)&&!p.draft&&p.meleeThreat?.attackerId===order.targetId;
+      const assist=world.schemaVersion>=482&&assistMayFight482(world,p);
       const owned=social?world.schemaVersion>=125&&!p.draft&&!!target&&(freeColonistPair443(p,target)||prisonerPair443(p,target,world.schemaVersion))
         &&p.social?.fight?.opponentId===target.id&&target.social?.fight?.opponentId===p.id
         :order.auto==='prison-break'?breakout:order.auto==='mental'?mental:order.auto==='retaliation'?retaliation:order.auto==='draft'||order.auto==='response'?automaticOwnership(world,p,order.targetId,order.auto):!isColonist(p)||!!p.draft;
       if((!target||target.id===p.id||!social&&!isColonist(p)&&!hostileTo(p,target,world))
         &&!(world.schemaVersion>=78&&(isColonist(p)||world.schemaVersion>=402&&mental)&&(!order.auto||mental||retaliation||world.schemaVersion>=183&&(order.auto==='draft'||order.auto==='response')&&automaticOwnership(world,p,order.targetId,order.auto))&&world.wildlife?.animals.some(a=>a.id===order.targetId))
+        &&!(assist&&!order.auto&&world.wildlife?.animals.some(a=>a.id===order.targetId&&!a.domestic&&hostileTarget(p,a,world)))
         &&!(world.schemaVersion>=194&&world.mechanoids?.some(t=>t.id===order.targetId)&&(!isColonist(p)||!order.auto||mental||retaliation||automaticOwnership(world,p,order.targetId,order.auto as 'draft'|'response')))
-        ||!owned||p.shooting?.order||(!order.auto&&p.draft?.target)||order.auto==='draft'&&!automaticPost(p)||p.draft?.queue.length)
+        ||!owned||p.assist482!==undefined&&!assist||p.shooting?.order||(!order.auto&&p.draft?.target)||order.auto==='draft'&&!automaticPost(p)||p.draft?.queue.length)
         errors.push('Invalid melee order ownership.');
     }
     if(m.order?.structure){

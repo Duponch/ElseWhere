@@ -90,6 +90,7 @@ import {isCrashedShipKind462} from '../sim/crashed-ship-state-462.ts';
 import {validCrashedShipBuilding462,validateCrashedShipState462} from '../sim/crashed-ship-save-462.ts';
 import {validateWandererJoins464} from '../sim/wanderer-join-save-464.ts';
 import {validateWildHumans470} from '../sim/wild-man-save-470.ts';
+import {validAssistColony482} from '../sim/assist-colony-save-482.ts';
 import {validCaveHiveBuilding256,validateCaveHiveOwners256} from '../sim/cave-hive-save-256.ts';
 import {validateHiveRuntimeOwners256} from '../sim/cave-hive-runtime-save-256.ts';
 import {validMaterialPermission256} from '../sim/material-permission-256.ts';
@@ -1503,6 +1504,7 @@ export class SnapshotDecoder {
       if(!validNativeHumanField256(pawn,message.world.schemaVersion))return resync('Identité humaine native invalide ou future.');
       if(!validArrivalRotation256(pawn,message.world.schemaVersion))return resync('Orientation d’arrivée invalide ou future.');
       if(!pawn||typeof pawn!=='object'||Array.isArray(pawn))return resync('Personne locale invalide pour ce snapshot.');
+      if('assist482' in pawn&&(message.world.schemaVersion<482||!message.world.assistColony482))return resync('Mandat de renfort allié invalide ou futur.');
       if(hasVisitorMedicalGuestMarker(pawn)&&!validVisitorShape(pawn as unknown as Record<string,unknown>,message.world.schemaVersion,message.world as World))
         return resync('Admission médicale de visiteur invalide ou future.');
       if(hasDraftedTendingMarker(pawn)||pawn.draft&&pawn.tend){
@@ -1858,7 +1860,7 @@ export class SnapshotDecoder {
     if(!validAnimalRestTransport(next,next.schemaVersion))return resync('Couchage, secours ou propriétaire animal incohérent ou futur.');
     if(!validArrestRescueTransport(next))return resync('Mandat d’arrestation, portage ou libération locale incohérent.');
     if(!validEmpStructureTransport(next,next.schemaVersion)||!validEmpProductionTransport(next,next.schemaVersion))return resync('État EMP ou production future invalide.');
-    for(const pawn of next.pawns)if(!validWorldAffiliationFields259(pawn as unknown as Record<string,unknown>,next.schemaVersion)||pawn.prisonerHistory259&&!validPrisonerStateRecord259(pawn.prisonerHistory259,next.schemaVersion,next,true)||!validPrisonerPawnShape(pawn as unknown as Record<string,unknown>,next.schemaVersion,next))return resync('Prisonnier, geôlier ou provenance de recrutement invalide.');
+    for(const pawn of next.pawns)if('assist482' in pawn&&(next.schemaVersion<482||!next.assistColony482)||!validWorldAffiliationFields259(pawn as unknown as Record<string,unknown>,next.schemaVersion)||pawn.prisonerHistory259&&!validPrisonerStateRecord259(pawn.prisonerHistory259,next.schemaVersion,next,true)||!validPrisonerPawnShape(pawn as unknown as Record<string,unknown>,next.schemaVersion,next))return resync('Prisonnier, geôlier ou provenance de recrutement invalide.');
     if(!validPrisonBreakBindings(next,next.schemaVersion))return resync('Révolte de prisonniers et service médical simultanés.');
     if(validateMental(next,next.schemaVersion).length||next.schemaVersion>=192&&validateMelee(next).length)return resync('Cible de crise mentale ou autorité de mêlée incohérente.');
     if(!validMechSalvageLedger(next,next.schemaVersion)||validateMechanoidRaids(next,next.schemaVersion).length)return resync('Récupération ou mandat mécanique invalide.');
@@ -1973,7 +1975,7 @@ export class SnapshotDecoder {
     const shelves=next.structures.some(s=>s.shelf!==undefined)||next.packed.some(p=>p.building.shelf!==undefined);
     const startingArrival=Object.hasOwn(next,'startingArrival'),ancientCaskets=next.structures.some(isAncientCasket256),playerCaskets=next.structures.some(s=>isPlayerCasket271(s)||isShipCasket277(s));
     const crashedShips=Object.hasOwn(next,'crashedShipIncoming462')||Object.hasOwn(next,'shipCrashHistory462');
-    if(next.infestation461?.tunnels.length||next.meteorites465||crashedShips||next.banishedDepartures378||next.jobs.some(j=>j.wallDoor296?.plan)||next.ancientShrineWarnings||mineableIds.size||next.geysers||next.wildlife?.flyers?.length||collapsedRockIds.size||next.jobs.some(j=>j.tree)||next.piles.some(p=>p.innerResource)||startingArrival||ancientCaskets||playerCaskets||shelves||relationships||Object.hasOwn(next,'orbital')||Object.hasOwn(next,'mechanoids')||next.raids?.mechActive||next.raids?.extraMechActive261?.length||mechanicalCorpseIds.size||Object.hasOwn(next,'projectiles')||Object.hasOwn(next,'bombWaves')||next.pawns.some(p=>Object.hasOwn(p,'bombRefuge')||p.shooting!==undefined)){
+    if(Object.hasOwn(next,'assistColony482')||next.infestation461?.tunnels.length||next.meteorites465||crashedShips||next.banishedDepartures378||next.jobs.some(j=>j.wallDoor296?.plan)||next.ancientShrineWarnings||mineableIds.size||next.geysers||next.wildlife?.flyers?.length||collapsedRockIds.size||next.jobs.some(j=>j.tree)||next.piles.some(p=>p.innerResource)||startingArrival||ancientCaskets||playerCaskets||shelves||relationships||Object.hasOwn(next,'orbital')||Object.hasOwn(next,'mechanoids')||next.raids?.mechActive||next.raids?.extraMechActive261?.length||mechanicalCorpseIds.size||Object.hasOwn(next,'projectiles')||Object.hasOwn(next,'bombWaves')||next.pawns.some(p=>Object.hasOwn(p,'bombRefuge')||p.shooting!==undefined)){
       // Only the closed MAIN context can reuse its resource facts. Keep RAW
       // and non-strict collection/getter evaluation on the historical path.
       const owned=validation.resourceFacts&&(next.jobs.some(j=>j.wallDoor296?.plan)||startingArrival||ancientCaskets||playerCaskets||shelves||relationships||Object.hasOwn(next,'orbital'))
@@ -2049,6 +2051,7 @@ export class SnapshotDecoder {
       if(registerOrbitalThingIds(next,ids).length)return resync('Une identité orbitale possède plusieurs propriétaires.');
       if(validateBombRefuges(next,[],ids).length)return resync('Refuge ou danger Bomb incohérent.');
       if(registerProjectedFactionOwners256(next,ids).length)return resync('Faction, chef ou propriétaire projeté incohérent.');
+      if(!validAssistColony482(next,next.schemaVersion,ids))return resync('Propriétaire de renforts alliés invalide ou futur.');
       if(registerProjectedWorldPawns256(next,ids).length)return resync('Invalid projected WorldPawns owner or namespace.');
       if(next.banishedDepartures378&&validateBanishedDepartures378(next,Number(next.schemaVersion),new Set(ids)).length)return resync('Invalid or duplicate banishment departure identity.');
       if(registerProjectedWorldSites263(next,ids).length||registerProjectedTradeRequests284(next,ids).length)return resync('Invalid projected263 Site holder or map parent.');

@@ -1,6 +1,7 @@
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {registeredMap,flushRegisteredMap} from './world-map-context.ts';
-import {prepareMapRaiderWorldExit261} from './caravan-map-exit-261.ts';
+import {prepareMapAssistWorldExit482,prepareMapRaiderWorldExit261} from './caravan-map-exit-261.ts';
+import {assistGroupOf482} from './assist-colony-state-482.ts';
 import {atMapEdge} from './raid-space.ts';
 import {raidSource261} from './temp-map-raids-261.ts';
 import {isConcurrentRaids341} from './concurrent-raids-341.ts';
@@ -9,8 +10,15 @@ const refusals=new WeakMap<object,string>();
 /** True WorldPawns pass precedes this exact physical exit frontier. */
 export function advanceCaravanMapExits261(root:CampaignState):void {
  if((Number(root.schemaVersion)!==261&&(Number(root.schemaVersion)!==262&&!isSchema263OrLater(Number(root.schemaVersion)))))return;
- for(const site of root.worldMaps?.sites??[]){const map=registeredMap(root,site.id)!;if(!map.raids?.active?.caravan261&&!map.raids?.last?.caravan261&&!map.raids?.extraActive261&&!map.raids?.extraResults261)continue;
+ for(const site of root.worldMaps?.sites??[]){const map=registeredMap(root,site.id)!;if(!map.assistColony482&&!map.raids?.active?.caravan261&&!map.raids?.last?.caravan261&&!map.raids?.extraActive261&&!map.raids?.extraResults261)continue;
   for(const actor of map.pawns.slice()){
+   if(actor.assist482!==undefined){
+    const group=assistGroupOf482(map,actor);
+    if(group?.phase==='exit'&&atMapEdge(map,actor)&&actor.moveCooldown===0){
+     const plan=prepareMapAssistWorldExit482(map,actor);if(plan.ok&&plan.current()){plan.commit();flushRegisteredMap(map);}
+    }
+    continue;
+   }
    if(!actor.raid?.exiting||!atMapEdge(map,actor)||actor.moveCooldown>0||(actor.motion?.end??0)>map.tick||actor.state==='dead'||actor.state==='downed')continue;
    // Schema 341: a home raid (several may share the multi-raid lists) leaves
    // through the ordinary map exit, not this WorldPawn frontier.
