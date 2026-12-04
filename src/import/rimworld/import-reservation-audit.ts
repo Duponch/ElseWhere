@@ -70,8 +70,15 @@ function pawnClaim(w:World,p:Pawn,def:string,target:Target):Bound|undefined {
  }
  if(def==='DoBill'&&p.surgery){
   const task=p.surgery,m=task.medicine;
+  const ingredient=task.ingredients?.find(i=>idIs(target,i.pileId));
+  if(ingredient)return {kind:'ingrédient opératoire',detail:`La vraie pile porte ${ingredient.quantity} dose(s) ${ingredient.stage==='placed'?'déjà déposée(s) sur leur case originale':ingredient.stage==='held'?'réellement portée(s)':'encore réservée(s) à la source'}.`};
   if(m&&(idIs(target,m.sourcePileId)||idIs(target,m.carryPileId)))return {kind:'médicament opératoire',detail:task.phase==='pickup'?task.bedId===undefined?'Pile source entièrement réservée pour en prélever une dose.':'Dose originale réservée à la collecte.':'Dose originale réellement portée par le médecin, sans seconde réservation de pile au sol.'};
   if(idIs(target,task.patientId)||cellIs(target,task.spot)||task.spot&&workSeat(w,target,task.spot))return {kind:'opération médicale',detail:task.spot?m?'Patient et chevet portés par la vraie tâche ; dose originale encore détenue.':'Patient et chevet portés par la vraie tâche ; dose déjà consommée sans réservation fictive.':'Patient réservé par la vraie collecte de dose ; aucun chevet futur réservé.'};
+ }
+ if(def==='DoBill'&&p.animalCare&&(p.animalCare.operation466||p.animalCare.cureScaria425)){
+  const task=p.animalCare,ingredient=task.ingredients?.find(i=>idIs(target,i.pileId));
+  if(ingredient)return {kind:'ingrédient vétérinaire',detail:`La vraie pile porte ${ingredient.quantity} dose(s) ${ingredient.stage==='placed'?'déjà déposée(s) sur leur case originale':ingredient.stage==='held'?'réellement portée(s)':'encore réservée(s) à la source'}.`};
+  if(idIs(target,task.animalId)||cellIs(target,task.spot))return {kind:'opération vétérinaire',detail:'Même animal et chevet portés par le vrai mandat vétérinaire.'};
  }
  if(def==='DoBill'&&p.cooking){
   const c=p.cooking;
@@ -124,7 +131,7 @@ const nativeTask=(p:Pawn|undefined,a:WildAnimal|undefined,def:string):boolean=>{
   case 'Hunt':return !!(p.hunting||p.haul);
   case 'Mine':case 'ConstructFinishFrame':case 'Repair':return p.jobId!==null;
   case 'Research':return !!p.research;
-  case 'DoBill':return !!(p.cooking||p.surgery);
+  case 'DoBill':return !!(p.cooking||p.surgery||p.animalCare?.operation466||p.animalCare?.cureScaria425);
   case 'LayDown':return p.need?.kind==='sleep';
   case 'Play_Chess':case 'Play_Horseshoes':case 'SocialRelax':case 'Play_Billiards':case 'Play_Poker':return !!p.recreation.task;
   case 'Harvest':case 'Sow':case 'CutPlant':return p.jobId!==null;
@@ -140,7 +147,7 @@ const nativeTask=(p:Pawn|undefined,a:WildAnimal|undefined,def:string):boolean=>{
 };
 
 export function auditImportedReservations(ctx:ImportContext):void {
- const {w,map,notes}=ctx,rows=items(map.node,'reservationManager/reservations');
+ const {w,map,notes}=ctx,rows=[...items(map.node,'reservationManager/reservations').map(r=>({r,physical:false})),...items(map.node,'physicalInteractionReservationManager/reservations').map(r=>({r,physical:true}))];
  if(!rows.length)return;
  notes.adapted('reservations','Elsewhere ne stocke pas de liste de réservations indépendante : ses vraies tâches et possessions portent les cibles et quantités. Les plafonds Core de partage (maxPawns, stackCount) ne sont pas des reçus autonomes dans ce modèle.');
  const things=new Map(map.things.map(t=>[t.id,t])),pawns=new Map(w.pawns.map(p=>[p.id,p])),animals=new Map((w.wildlife?.animals??[]).map(a=>[a.id,a]));
@@ -155,14 +162,14 @@ export function auditImportedReservations(ctx:ImportContext):void {
   }
   return sourceIds.has(id);
  };
- for(const r of rows){
+ for(const {r,physical} of rows){
   notes.countBefore('reservations');
   const claimant=text(r,'claimant'),claimantId=referencedThingId(claimant),raw=text(r,'target'),jobRef=text(r,'job');
   const source=claimantId&&things.get(claimantId),job=source?at(source.node,'jobs/curJob'):undefined,def=text(job,'def');
   // Every original receipt has an individual, stable audit label, even if
   // several actors share the same source object or one actor claims two cells.
-  const label=`${def??'Job inconnu'} : ${claimant??'acteur absent'} → ${raw??'cible absente'}`;
-  const receipt=`${jobRef??'job absent'} ; maxPawns=${text(r,'maxPawns')??'omis'} ; stackCount=${text(r,'stackCount')??'omis'}.`;
+  const label=`${physical?'Interaction physique · ':''}${def??'Job inconnu'} : ${claimant??'acteur absent'} → ${raw??'cible absente'}`;
+  const receipt=physical?`${jobRef??'job absent'} ; interaction physique.`:`${jobRef??'job absent'} ; maxPawns=${text(r,'maxPawns')??'omis'} ; stackCount=${text(r,'stackCount')??'omis'}.`;
   const miss=(reason:string,origin:GapOrigin)=>notes.def('reservations',label,'dropped',undefined,`${reason} (${receipt})`,1,origin);
   if(!claimantId||!source||!raw||!jobRef){miss('Reçu Core sans acteur, tâche ou cible identifiable.','source');continue;}
   if(!job||!def||jobIdentity(job)!==jobRef){
