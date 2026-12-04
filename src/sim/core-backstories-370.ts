@@ -2,6 +2,8 @@ import type { BackgroundDefinition,BackgroundSkillId,BackgroundWorkTag } from '.
 import type { BodyTypeId } from './pawn-appearance.ts';
 import type { CoreTraitDefName } from './traits.ts';
 import { CORE_BACKSTORY_TEXTS_370 } from './core-backstory-texts-370.ts';
+import {CORE_SOLID_BACKSTORY_FACTS_487,CORE_SOLID_BACKSTORY_FACT_LIST_487,isCoreSolidBackstoryId487,type CoreSolidBackstoryId487} from './core-solid-backstory-facts-487.ts';
+import {solidBackstoryText487} from './core-solid-backstory-texts-487.ts';
 import type { WorkType } from './types.ts';
 
 /** Schema 370: Core's 166 shuffled BackstoryDefs (Data/Core/Defs/
@@ -11,7 +13,7 @@ import type { WorkType } from './types.ts';
  * the XML gives none, as BackstoryTrait does), body types, requiresSpawnCategory
  * and the Core-only possessions (the seven that need a DLC are left out, as in
  * a Core game). The solid backstories of named people (PawnBio) are not
- * included. No Core BackstoryDef carries a gender restriction: only titles and
+ * included in the shuffled list. No Core BackstoryDef carries a gender restriction: only titles and
  * body types depend on the person's sex. Texts: core-backstory-texts-370.ts. */
 export type CoreBackstorySlot370='childhood'|'adulthood';
 export type CoreBody370=Readonly<{g?:BodyTypeId;m?:BodyTypeId;f?:BodyTypeId}>;
@@ -199,15 +201,27 @@ const RAW={
  Bully70:s('c',['Tribal'],{melee:2,shooting:3},['caring'],[],{}),
  Bookworm19:s('c',['Tribal'],{intellectual:6,artistic:2,social:-3},['manual-dumb'],[],{},{possessions:[['Novel',1]]}),
 };
-export type CoreBackstoryId370=keyof typeof RAW;
-/** The catalogue, in Core's definition order. */
-export const CORE_BACKSTORY_LIST_370:readonly CoreBackstory370[]=Object.freeze((Object.keys(RAW) as CoreBackstoryId370[]).map(id=>{
+export type CoreBackstoryId370=keyof typeof RAW|CoreSolidBackstoryId487;
+/** The shuffled catalogue, in Core's definition order. */
+export const CORE_BACKSTORY_LIST_370:readonly CoreBackstory370[]=Object.freeze((Object.keys(RAW) as (keyof typeof RAW)[]).map(id=>{
   const text=CORE_BACKSTORY_TEXTS_370[id];if(!text)throw Error(`Missing text for backstory ${id}`);
   const [label,labelShort,description,labelFemale,labelShortFemale]=text;
   return Object.freeze({...RAW[id],id,label,labelShort,description,...labelFemale?{labelFemale}:{},...labelShortFemale?{labelShortFemale}:{}});
 }));
-export const CORE_BACKSTORIES_370:Readonly<Record<CoreBackstoryId370,CoreBackstory370>>=Object.freeze(Object.fromEntries(CORE_BACKSTORY_LIST_370.map(story=>[story.id,story]))) as Readonly<Record<CoreBackstoryId370,CoreBackstory370>>;
+export const CORE_SOLID_BACKSTORY_LIST_487:readonly CoreBackstory370[]=Object.freeze(CORE_SOLID_BACKSTORY_FACT_LIST_487.map(fact=>{
+  const {id,declaredSlot,gains,disables,requires,categories,requiresSpawnCategory,forcedTraits,disallowedTraits,body,possessions}=fact;
+  const slot=fact.solidBioRoles.includes('adulthood')?'adulthood':'childhood';
+  return Object.freeze({...s(declaredSlot==='childhood'?'c':'a',categories,gains,disables,requires,body,{
+    forced:forcedTraits??[],disallowed:disallowedTraits??[],...(requiresSpawnCategory?{requiresCategory:true as const}:{}),
+    possessions:possessions.map(({def,max})=>[def,max] as const),
+  }),id,...solidBackstoryText487(id,slot,gains)});
+}));
+export const CORE_BACKSTORIES_370:Readonly<Record<CoreBackstoryId370,CoreBackstory370>>=Object.freeze(Object.fromEntries([...CORE_BACKSTORY_LIST_370,...CORE_SOLID_BACKSTORY_LIST_487].map(story=>[story.id,story]))) as Readonly<Record<CoreBackstoryId370,CoreBackstory370>>;
 export const isCoreBackstoryId370=(id:unknown):id is CoreBackstoryId370=>typeof id==='string'&&Object.hasOwn(CORE_BACKSTORIES_370,id);
+export function coreBackstoryRoleAllowed370(id:unknown,slot:CoreBackstorySlot370,version:number):id is CoreBackstoryId370 {
+  if(!isCoreBackstoryId370(id))return false;
+  return isCoreSolidBackstoryId487(id)?version>=487&&CORE_SOLID_BACKSTORY_FACTS_487[id].solidBioRoles.includes(slot):version>=370&&CORE_BACKSTORIES_370[id].slot===slot;
+}
 /** Core TitleFor / TitleShortFor: the female title when one exists. */
 export const coreBackstoryTitle370=(story:CoreBackstory370,sex?:'male'|'female'):string=>sex==='female'&&story.labelFemale?story.labelFemale:story.label;
 export const coreBackstoryShortTitle370=(story:CoreBackstory370,sex?:'male'|'female'):string=>sex==='female'&&story.labelShortFemale?story.labelShortFemale:story.labelShort||coreBackstoryTitle370(story,sex);

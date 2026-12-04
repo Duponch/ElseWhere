@@ -12,7 +12,7 @@ export function handMadeNameAssets(bank:StartingNameBank=handMadeStartingNames()
  const encoder=new TextEncoder(),parts:Uint8Array[]=[new Uint8Array([19,4,0,9])];
  for(const [key,label] of Object.entries(labels)){
   if(key===skip)continue;
-  const name=encoder.encode(label),body=encoder.encode('\uFEFF'+bank[key as keyof StartingNameBank].join('\n')+'\n');
+  const name=encoder.encode(label),body=encoder.encode('\uFEFF'+bank[key as keyof typeof labels].join('\n')+'\n');
   const padded=(name.length+3)&~3,part=new Uint8Array(8+padded+body.length),view=new DataView(part.buffer);
   view.setInt32(0,name.length,true);part.set(name,4);view.setInt32(4+padded,body.length,true);part.set(body,8+padded);parts.push(part);
  }

@@ -1,4 +1,4 @@
-import {BACKGROUND_ADULT_MIN_TICKS,backgroundSkillRefusal,backgroundTagRefusal,type ColonistBackground} from './colonist-backgrounds.ts';
+import {BACKGROUND_ADULT_MIN_TICKS,backgroundSkillRefusal,backgroundTagRefusal,type BackgroundWorkTag,type ColonistBackground} from './colonist-backgrounds.ts';
 import {backstoryFilterMatches370,workTagsOverlapOnAnyWorkType370,type BackstoryFilter370} from './core-backstory-draw-370.ts';
 import {CORE_BACKSTORY_LIST_370,type CoreBackstory370,type CoreBackstorySlot370} from './core-backstories-370.ts';
 import {coreBackstoryDisallows370,coreBackstoryForcedTraits370} from './core-backstory-traits-370.ts';
@@ -18,10 +18,10 @@ function weighted<T>(values:readonly T[],weight:(value:T)=>number,random:Startin
  for(const value of values){const w=f(weight(value));if(w<=0)continue;left=f(left-w);if(left<=0)return value;}
  return values.findLast(value=>weight(value)>0);
 }
-function storyWeight(story:CoreBackstory370):number {
+export function startingBioWorkWeight447(disables:readonly BackgroundWorkTag[]):number {
  let weight=1;
  for(const [tag,factor] of [['manual-dumb',.5],['violent',.6],['social',.7],['intellectual',.4],['firefighting',.8]] as const)
-  if(story.disables.includes(tag))weight=f(weight*f(factor));
+  if(disables.includes(tag))weight=f(weight*f(factor));
  return weight;
 }
 function fillSlot(random:StartingBirthRandom447,slot:CoreBackstorySlot370,filters:readonly BackstoryFilter370[],childhood?:CoreBackstory370,requireAdult=false):CoreBackstory370 {
@@ -36,7 +36,7 @@ function fillSlot(random:StartingBirthRandom447,slot:CoreBackstorySlot370,filter
  for(let index=0;pool.length&&index<20;index++){
   const story=pool[random.integer(0,pool.length)]!;
   if(slot==='adulthood'&&childhood&&workTagsOverlapOnAnyWorkType370(story.requires,childhood.disables))continue;
-  const weight=storyWeight(story);
+  const weight=startingBioWorkWeight447(story.disables);
   if(!selected){if(weight>0){selected=story;total=weight;}continue;}
   const next=f(total+weight);if(random.float(0,next)>=total)selected=story;total=next;
  }

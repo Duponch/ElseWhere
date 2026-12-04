@@ -69,7 +69,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * Schema 485 keeps deposited single human doses and Core claims on merged
  * deposits for rejection. Take neutral 484 fixtures before importing the task.
  * Schema 486 keeps the local external harm clock for rejection. Take neutral
- * 485 fixtures before an injury, with the original threat state intact. */
+ * 485 fixtures before an injury, with the original threat state intact.
+ * Schema 487 keeps solid backstory identifiers in a rejection fixture. A
+ * neutral 486 fixture uses its original shuffled histories before admission. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

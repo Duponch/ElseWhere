@@ -18,6 +18,8 @@ import {combineWorldSeed,type WorldGenerationRandom} from './world-generation-ra
 import type {ClassicScenarioSelection436} from './classic-start-436.ts';
 import {drawStartingShuffledName,startingNameLabel,type StartingNameContext,type StartingNameTriple} from './starting-name-bank.ts';
 import {SCHEMA_VERSION,type Pawn} from './types.ts';
+import {drawStartingSolidBio487} from './starting-solid-bio-487.ts';
+import {BACKGROUND_ADULT_MIN_TICKS} from './colonist-backgrounds.ts';
 
 /** New starts have an ACTUAL private roster counter, not a reconstruction of
  * the global Core world-generation frontier. The caller captures its boundary
@@ -26,8 +28,8 @@ import {SCHEMA_VERSION,type Pawn} from './types.ts';
  * Core order delivered here: component needs, gender, age, initial needs,
  * private identity-seeded head, shuffled childhood/adulthood, name, traits,
  * body, melanin/hair colours, skills, initial addictions, scenario modifiers. The head's nested stream does not advance
- * this birth stream. The optional installed names follow the shuffled name
- * branch. Solid names, solid biographies, the world-wide used-name registry,
+ * this birth stream. An installed catalogue enables the solid biography draw
+ * before the shuffled branch. The name-only solid pool, world-wide used names,
  * other portrait fields, age ailments, relations, complete initial health and Core gear remain adapted. In particular these omissions preclude a global Core RNG parity. */
 export function drawStartingCandidate447(random:WorldGenerationRandom,identity:number,scenario:ClassicScenarioSelection436,names:readonly string[],version:number=SCHEMA_VERSION,nameContext?:StartingNameContext,onName?:(name:StartingNameTriple)=>void):Pawn {
  const boundary=random.state;
@@ -42,10 +44,10 @@ export function drawStartingCandidate447(random:WorldGenerationRandom,identity:n
  // Core chooses the head here, before biography and name. Its seeded nested
  // state is independent of every draw before or after this exact call site.
  const headType=selectStartingHead447(identity,birth.sex);
- const background=drawStartingShuffledBackground447(random,birth.age.biologicalTicks,FACTION_BACKSTORY_FILTERS_370[scenario==='lost-tribe'?'PlayerTribe':'PlayerColony']!);
- // An installed bank enters the shuffled Core branch at its actual name
- // stage. The optional biography and solid-name branches remain adapted.
- const triple=nameContext?drawStartingShuffledName(random,birth.sex,nameContext):undefined;
+ const solid=version>=487&&nameContext?drawStartingSolidBio487(random,scenario,birth.sex,nameContext):undefined;
+ const background=solid?{childhood:solid.childhood,...birth.age.biologicalTicks>=BACKGROUND_ADULT_MIN_TICKS?{adulthood:solid.adulthood}:{}}:
+  drawStartingShuffledBackground447(random,birth.age.biologicalTicks,FACTION_BACKSTORY_FILTERS_370[scenario==='lost-tribe'?'PlayerTribe':'PlayerColony']!);
+ const triple=solid?.name??(nameContext?drawStartingShuffledName(random,birth.sex,nameContext):undefined);
  if(triple)onName?.(triple);
  const name=triple?startingNameLabel(triple):names[random.integer(0,names.length)]!;
  const birthSeed=combineWorldSeed(boundary.seed,boundary.counter)>>>0;

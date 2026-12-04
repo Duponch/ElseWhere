@@ -13,6 +13,7 @@
 import {capitalizeFirst,capitalizeSentences,dotNetTrim,languagePostProcessed,type LanguageWorkerKind} from '../sim/verse-text.ts';
 import {adulthoodDefinition,childhoodDefinition,type AdulthoodId,type BackgroundDefinition,type ChildhoodId} from '../sim/colonist-backgrounds.ts';
 import {isCoreBackstoryId370} from '../sim/core-backstories-370.ts';
+import {isCoreSolidBackstoryId487} from '../sim/core-solid-backstory-facts-487.ts';
 import {TRAITS,type TraitId} from '../sim/traits.ts';
 import {GAME_LORE_LEADER_GROUP} from './game-lore-mapping.ts';
 import type {GameLoreKeyed} from './game-lore-reader.ts';
@@ -134,7 +135,7 @@ export function resolveGamePersonText(text:string,person:LorePerson,texts:GameLo
 export type StorySlot='childhood'|'adulthood';
 /** The lore id of a story recorded on a person. */
 export function backstoryLoreId(slot:StorySlot,id:string):string {
- return `histoires/${slot==='childhood'?'enfance':'adulte'}-${isCoreBackstoryId370(id)?'base':'elsewhere'}/${id}`;
+ return `histoires/${slot==='childhood'?'enfance':'adulte'}-${isCoreSolidBackstoryId487(id)?'biographies':isCoreBackstoryId370(id)?'base':'elsewhere'}/${id}`;
 }
 const storyDefinition=(slot:StorySlot,id:string):BackgroundDefinition=>slot==='childhood'?childhoodDefinition(id as ChildhoodId):adulthoodDefinition(id as AdulthoodId);
 /** Elsewhere's title of a story for the person's sex (Core `TitleFor`). */

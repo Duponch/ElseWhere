@@ -5,9 +5,9 @@ import {TRAITS,type TraitId} from '../../sim/traits.ts';
 import {CORE_ANIMAL_IDS_256} from '../../sim/animal-core-data-v256.ts';
 import type {AnimalSpeciesId} from '../../sim/animal-species.ts';
 import {BACKGROUND_SKILL_IDS,type ChildhoodId,type AdulthoodId,type BackgroundWorkTag,type BackgroundSkillId} from '../../sim/colonist-backgrounds.ts';
-import {CORE_BACKSTORY_LIST_370,isCoreBackstoryId370,type CoreBackstory370} from '../../sim/core-backstories-370.ts';
+import {CORE_BACKSTORIES_370,CORE_BACKSTORY_LIST_370,coreBackstoryRoleAllowed370,type CoreBackstory370} from '../../sim/core-backstories-370.ts';
 import {CORE_BACKSTORY_EFFECTS,CORE_HUMAN_BODY_PARTS} from './core-tables.ts';
-import type {WorkType} from '../../sim/types.ts';
+import {SCHEMA_VERSION,type WorkType} from '../../sim/types.ts';
 import type {BodyPartId} from '../../sim/body-definition.ts';
 import type {InjuryKind} from '../../sim/injury-rules.ts';
 import type {ArtificialPartKind} from '../../sim/artificial-parts-types.ts';
@@ -74,22 +74,13 @@ function effectDistance(a:CoreBackstoryEffect,b:{gains:Readonly<Partial<Record<B
 export interface BackstoryChoice {childhood:ChildhoodId;adulthood?:AdulthoodId;childhoodDistance:number;adulthoodDistance?:number}
 const CORE_CHILDHOODS=CORE_BACKSTORY_LIST_370.filter(story=>story.slot==='childhood');
 const CORE_ADULTHOODS=CORE_BACKSTORY_LIST_370.filter(story=>story.slot==='adulthood');
-/** A save's backstory that is one of Core's shuffled ones in that slot. */
-function shuffled(def:string|undefined,slot:'childhood'|'adulthood'):CoreBackstory370|undefined {
- if(!isCoreBackstoryId370(def))return undefined;
- const story=CORE_BACKSTORY_LIST_370.find(entry=>entry.id===def);return story?.slot===slot?story:undefined;
-}
-/** Schema 370: Elsewhere holds Core's shuffled backstories under their own
- * defName, so a shuffled backstory of the save is kept as it is (distance 0).
- * A solid backstory (a named character's, not in the catalogue) becomes the
- * shuffled one of the same slot with the closest mechanical effects. A chosen
- * adulthood never requires a work tag that the childhood disables; a pair
- * kept from the save is never changed. Both sides are read through the same
- * table of the game's effects. Unknown backstories count as neutral. */
-export function closestBackgrounds(childDef:string|undefined,adultDef:string|undefined,allowAdult:boolean):BackstoryChoice {
+/** Keep admitted Core identities first. Find a mechanically close shuffled
+ * story only for an unresolved identifier, without changing a retained pair. */
+export function closestBackgrounds(childDef:string|undefined,adultDef:string|undefined,allowAdult:boolean,version:number=SCHEMA_VERSION):BackstoryChoice {
  const neutral:CoreBackstoryEffect={slot:'childhood',gains:{},disables:[]};
  const child=(childDef&&coreBackstoryEffect(childDef))||neutral,adult=adultDef?coreBackstoryEffect(adultDef)??{...neutral,slot:'adulthood' as const}:undefined;
- const keptChild=shuffled(childDef,'childhood'),keptAdult=allowAdult?shuffled(adultDef,'adulthood'):undefined;
+ const keptChild=coreBackstoryRoleAllowed370(childDef,'childhood',version)?CORE_BACKSTORIES_370[childDef]:undefined;
+ const keptAdult=allowAdult&&coreBackstoryRoleAllowed370(adultDef,'adulthood',version)?CORE_BACKSTORIES_370[adultDef]:undefined;
  const childCandidates=keptChild?[keptChild]:CORE_CHILDHOODS;
  let best:BackstoryChoice|undefined,bestScore=Infinity;
  for(const c of childCandidates){
@@ -109,7 +100,7 @@ export function closestBackgrounds(childDef:string|undefined,adultDef:string|und
 }
 /** True when the save's backstory is kept under its own defName. */
 export const keptBackstory=(def:string|undefined,chosen:string|undefined):boolean=>def!==undefined&&def===chosen;
-export const BACKSTORY_NOTE='Histoires : une histoire du jeu de base est reprise telle quelle (même identifiant, titre et récit d’Elsewhere en français) ; l’histoire d’un personnage nommé devient l’histoire du jeu de base aux effets les plus proches (compétences gagnées, travaux refusés) ; aucun titre ni texte du jeu n’est repris.';
+export const BACKSTORY_NOTE='Histoires du jeu de base reconnues : identifiant et effets conservés, avec les textes français d’Elsewhere. Pour un identifiant inconnu, transfert vers l’histoire aux effets les plus proches.';
 
 // ---- Health ---------------------------------------------------------------------
 /** Human body parts in save order → Elsewhere part. */

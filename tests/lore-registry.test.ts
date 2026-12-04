@@ -6,7 +6,8 @@ import {LORE_ENTRY_FIELDS,LORE_TEXT_FIELDS,type LoreEntry} from '../src/lore/lor
 import {buildLoreExport,filterLoreEntries,foldLoreText,loreCategoryCounts,loreExportFileName,loreTextCount,LORE_EXPORT_FORMAT} from '../src/lore/lore-view.ts';
 import {installedLoreSources,registerInstalledLoreSource} from '../src/lore/lore-installed.ts';
 import {ADULTHOODS,CHILDHOODS} from '../src/sim/colonist-backgrounds.ts';
-import {CORE_BACKSTORY_LIST_370} from '../src/sim/core-backstories-370.ts';
+import {CORE_BACKSTORIES_370,CORE_BACKSTORY_LIST_370} from '../src/sim/core-backstories-370.ts';
+import {CORE_SOLID_BACKSTORY_FACT_LIST_487,isCoreSolidBackstoryId487} from '../src/sim/core-solid-backstory-facts-487.ts';
 import {CORE_BACKSTORY_TEXTS_370} from '../src/sim/core-backstory-texts-370.ts';
 import {TRAITS} from '../src/sim/traits.ts';
 import {WORLD_FACTION_CHOICES} from '../src/ui/world-draft-controls.ts';
@@ -36,6 +37,8 @@ describe('lore registry coverage: every entry of every source',()=>{
       ['histoires','enfance-elsewhere',count(CHILDHOODS)],['histoires','adulte-elsewhere',count(ADULTHOODS)],
       ['histoires','enfance-base',CORE_BACKSTORY_LIST_370.filter(s=>s.slot==='childhood').length],
       ['histoires','adulte-base',CORE_BACKSTORY_LIST_370.filter(s=>s.slot==='adulthood').length],
+      ['histoires','enfance-biographies',CORE_SOLID_BACKSTORY_FACT_LIST_487.filter(s=>s.solidBioRoles.includes('childhood')).length],
+      ['histoires','adulte-biographies',CORE_SOLID_BACKSTORY_FACT_LIST_487.filter(s=>s.solidBioRoles.includes('adulthood')).length],
       ['traits','traits',count(TRAITS)],['factions','types',WORLD_FACTION_CHOICES.length],
       ['personnes','prenoms',2],['personnes','animaux',2],['personnes','anciens',1],
       ['personnes','roles',count(CARAVAN_TRADER_KINDS_332)+count(CARAVAN_GUARDS_332)+count(CARAVAN_TRADERS_332)],
@@ -63,6 +66,15 @@ describe('lore registry coverage: every entry of every source',()=>{
     for(const [id,text] of Object.entries(CORE_BACKSTORY_TEXTS_370)){
       const story=CORE_BACKSTORY_LIST_370.find(s=>s.id===id)!,entry=byId(`histoires/${story.slot==='childhood'?'enfance':'adulte'}-base/${id}`);
       expect([entry.title,entry.shortTitle,entry.description,entry.titleFemale,entry.shortTitleFemale]).toEqual([text[0],text[1],text[2],text[3],text[4]]);
+    }
+    for(const fact of CORE_SOLID_BACKSTORY_FACT_LIST_487){
+      expect(isCoreSolidBackstoryId487(fact.id)).toBe(true);
+      if(!isCoreSolidBackstoryId487(fact.id))throw Error(`Missing solid story ${fact.id}`);
+      const story=CORE_BACKSTORIES_370[fact.id];
+      for(const slot of fact.solidBioRoles){
+        const entry=byId(`histoires/${slot==='childhood'?'enfance':'adulte'}-biographies/${fact.id}`);
+        expect([entry.title,entry.description]).toEqual([story.label,story.description]);
+      }
     }
     for(const [key,story] of Object.entries(CHILDHOODS))expect([byId(`histoires/enfance-elsewhere/${key}`).title,byId(`histoires/enfance-elsewhere/${key}`).description]).toEqual([story.label,story.description]);
     for(const [key,trait] of Object.entries(TRAITS))expect([byId(`traits/traits/${key}`).title,byId(`traits/traits/${key}`).description]).toEqual([trait.label,trait.description]);
