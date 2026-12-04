@@ -14,6 +14,20 @@ export interface TravelFrameWitness {
   /** Confirmed presentation time and its authoritative grid edge, in ticks. */
   play:number;
   segment:{from:{x:number;z:number};to:{x:number;z:number};start:number;end:number};
+  /** Cumulative recovery time sampled from actual RAF integrations. */
+  burst?:{ms:number;speed:number;joins:number;confirmed:number};
+}
+
+export function harvestTravelTickLimit(previous:TravelFrameWitness,current:TravelFrameWitness,dt:number):number {
+  // Only wall time actually integrated in a recovery can pay for extra
+  // travel. Retain the historical limit when there is no such evidence.
+  const first=previous.burst,last=current.burst;
+  const boosted=first&&last&&Number.isFinite(first.ms)&&Number.isFinite(last.ms)?last.ms-first.ms:0;
+  return boosted>0&&boosted<=dt&&first&&last&&first.ms>=0
+    &&[1,3,6].includes(last.speed)&&first.speed===last.speed
+    &&Number.isSafeInteger(first.joins)&&first.joins>=0&&first.joins===last.joins
+    &&Number.isFinite(first.confirmed)&&Number.isFinite(last.confirmed)&&previous.play<=first.confirmed&&current.play<=last.confirmed
+      ?last.speed*.006*(dt+.2*boosted):dt*.036;
 }
 
 /** Prove a raw >13 cells/s alarm follows one unchanged confirmed edge or
@@ -65,8 +79,9 @@ export function confirmedTravelExcess(previous:TravelFrameWitness,current:Travel
         frame.position.z-(frame.from.z+(frame.to.z-frame.from.z)*alphaTime))>EPS_POSITION)return false;
   }
   const ticks=current.play-previous.play,seconds=current.time-previous.time;
+  const tickLimit=harvestTravelTickLimit(previous,current,dt);
   if(ticks<=0||seconds<=0||Math.abs(seconds-ticks/6)>EPS_SECONDS
-    ||ticks>dt*.036+EPS_TICKS||seconds>dt*.006+EPS_SECONDS)return false;
+    ||ticks>tickLimit+EPS_TICKS||seconds>tickLimit/6+EPS_SECONDS)return false;
   if(contiguous){
     // The two witnessed portions, and only those, bound the travelled arc.
     // A chord/warp beyond their timestamp-derived length cannot be continuous.

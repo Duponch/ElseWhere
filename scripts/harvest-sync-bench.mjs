@@ -1,4 +1,4 @@
-import { assertHarvestPhase,confirmedTravelExcess,presentationStarvations,presentationSubmissionStalls,tweenedRootStep,visibleSpeedResponse } from './harvest-assertions.ts';
+import { assertHarvestPhase,confirmedTravelExcess,harvestTravelTickLimit,presentationStarvations,presentationSubmissionStalls,tweenedRootStep,visibleSpeedResponse } from './harvest-assertions.ts';
 import {confirmedContactDepartureDiagnostic} from './harvest-contact-departure.ts';
 import {captureRockCellDiagnostic} from './harvest-rock-witness.ts';
 import {qualifySubmittedHarvestPhase} from './harvest-submitted-qualification.ts';
@@ -18,6 +18,7 @@ if(!/^[a-z0-9-]+$/.test(label))throw Error('Invalid report label');
 const stats=a=>{if(!a.length)return null;const s=a.slice().sort((a,b)=>a-b);return {count:s.length,p50:s[Math.ceil(s.length*.5)-1],p95:s[Math.ceil(s.length*.95)-1],p99:s[Math.ceil(s.length*.99)-1],max:s.at(-1)};};
 const probe=`
 const visibleSpeedResponse=${visibleSpeedResponse.toString()};
+const harvestTravelTickLimit=${harvestTravelTickLimit.toString()};
 const confirmedTravelExcess=${confirmedTravelExcess.toString()};
 const confirmedContactDepartureDiagnostic=${confirmedContactDepartureDiagnostic.toString()};
 const captureRockCellDiagnostic=${captureRockCellDiagnostic.toString()};
@@ -33,6 +34,25 @@ const originalSubmissionFrame=ColonyRenderer.prototype.frame;
 ColonyRenderer.prototype.frame=function(...args){window.__sync.frameSubmissionBefore=window.__sync.submissionSerial;return originalSubmissionFrame.apply(this,args);};
 const harvestTrackSources=new WeakMap();
 const harvestFullReceipts=[];
+const harvestClocks=new WeakMap();
+function observeHarvestClock(timeline){
+ let proof=harvestClocks.get(timeline);
+ if(proof)return proof;
+ proof={ms:0,joins:0};
+ harvestClocks.set(timeline,proof);
+ const adopt=timeline.adopt,advance=timeline.advance;
+ timeline.adopt=function(...args){
+  const before=this.tick,result=adopt.apply(this,args);
+  if(this.tick!==before)proof.joins++;
+  return result;
+ };
+ timeline.advance=function(now){
+  const burst=this.fineBurst297;
+  if(burst)proof.ms+=Math.max(0,Math.min(now,burst.until)-Math.max(this.previous,this.ready,burst.at));
+  return advance.call(this,now);
+ };
+ return proof;
+}
 for(const method of ['setWorld','setCorePhase297']){const original=ColonyRenderer.prototype[method];ColonyRenderer.prototype[method]=function(...args){
  const receivedAt=performance.now(),playAtReceipt=this.timeline.tick,result=original.apply(this,args),input=readNativeCorePhaseInput297(method==='setWorld'?args[5]:args[0]);
  if(input){const source={kind:input.kind,core:input.core,fullTick:input.world.tick,anchorCore:input.anchor.core,revision:input.anchor.revision,epoch:input.anchor.epoch,mapId:input.anchor.mapId,receivedAt,playAtReceipt};
@@ -55,6 +75,7 @@ if(control){control.submittedDelay??=null;control.submittedFullRateDelay??=null;
 if(submitted){if(control&&b.submittedLastPlay!==undefined&&submittedDt>0){const delta=this.timeline.tick-b.submittedLastPlay;if(control.submittedDelay===null&&visibleSpeedResponse(delta,submittedDt,control.previousSpeed,control.speed))control.submittedDelay=performance.now()-control.at;if(control.submittedFullRateDelay===null&&Math.abs(delta/submittedDt-control.speed*.006)<.00001)control.submittedFullRateDelay=performance.now()-control.at;}b.submittedLastPlay=this.timeline.tick;}
 b.frames.push({at:now,buffering:this.timeline.buffering,history:this.timeline.latest-this.timeline.tick,fineRate:this.timeline.fineFrameRate297,nominal:this.timeline.rate,compatible:this.timeline.fineNominalCompatible297,speed:this.received?.speed,dt,cpu:performance.now()-start,lag:(this.received?.world.tick??this.world.tick)-this.timeline.tick,tick:this.world.tick,play:this.timeline.tick,submitted,submissionSerial:b.submissionSerial,submissions:b.submissionSerial-b.frameSubmissionBefore});
 if(submitted)b.submittedFrames.push({...b.frames.at(-1),dt:submittedDt});
+const clock=harvestClocks.get(this.timeline),burst={ms:clock.ms,joins:clock.joins,speed:this.timeline.speed,confirmed:this.timeline.latest};
 const g=this.pawns.pawnMesh?.geometry;if(!g)return result;
 const f=g.getAttribute('aFrom'),t=g.getAttribute('aTo'),travel=g.getAttribute('aTravel'),motion=g.getAttribute('aMotion');
 // Live roots (schema 297 and later): the drawn pose is PawnTweener297's output,
@@ -68,7 +89,7 @@ const legDuration=lv.getY(i)-lv.getX(i),la=legDuration>0?Math.min(1,Math.max(0,(
 const rx=lf.getX(i)+(lt.getX(i)-lf.getX(i))*la,rz=lf.getZ(i)+(lt.getZ(i)-lf.getZ(i))*la;
 const confirmed=this.timeline.segment(p.id),segment=confirmed?{from:{x:confirmed.from.x,z:confirmed.from.z},to:{x:confirmed.to.x,z:confirmed.to.z},start:confirmed.start,end:confirmed.end}:null;
 const base=(this.pawns.travelOrigin??0)/6,stationary=lv.getX(i)===0&&lv.getY(i)===0;
-const witness={position:{x:rx,z:rz},shown:{x,z},live,speed:this.received?.speed??0,from:{x:lf.getX(i),z:lf.getZ(i)},to:{x:lt.getX(i),z:lt.getZ(i)},start:stationary?0:lv.getX(i)+base,end:stationary?0:lv.getY(i)+base,time:this.pawns.travelTime.value+base,play:this.timeline.tick,segment,submitted,submissionSerial:b.submissionSerial};
+const witness={position:{x:rx,z:rz},shown:{x,z},live,speed:this.received?.speed??0,from:{x:lf.getX(i),z:lf.getZ(i)},to:{x:lt.getX(i),z:lt.getZ(i)},start:stationary?0:lv.getX(i)+base,end:stationary?0:lv.getY(i)+base,time:this.pawns.travelTime.value+base,play:this.timeline.tick,segment,submitted,submissionSerial:b.submissionSerial,burst};
 if(this.world.tiles[Math.round(z)*this.world.width+Math.round(x)]?.terrain==='rock'&&Math.hypot(x-Math.round(x),z-Math.round(z))<.35){
  const cell=Math.round(z)*this.world.width+Math.round(x),full=this.coreFullInputs297.get(this.world),received=this.received&&this.coreFullInputs297.get(this.received.world);
  const trackSource=harvestTrackSources.get(this.timeline.tracks.get(p.id));
@@ -93,6 +114,11 @@ const track=this.timeline.tracks.get(p.id);if(track?.length&&track[0].start>this
 b.poses.set(p.id,witness);if(submitted)b.submittedPoses.set(p.id,witness);if(i===0){const last=b.frames.at(-1);if(last)last.pawn=[Math.round(x*1000)/1000,Math.round(z*1000)/1000,p.state];}});
 ${process.env.HARVEST_CONTACT_STALL==='1'?`if(!b.contactStalls.length&&this.timeline.tick>=2744.5&&this.timeline.tick<2746&&this.received?.speed===6){b.contactStalls.push({at:now,play:this.timeline.tick,milliseconds:30});const until=performance.now()+30;while(performance.now()<until){}}`:''}
 return result;};}
+const harvestFrame=ColonyRenderer.prototype.frame;
+ColonyRenderer.prototype.frame=function(...args){
+ observeHarvestClock(this.timeline);
+ return harvestFrame.apply(this,args);
+};
 `;
 const probeTail=`\nconst originalSync=receiveMainSnapshot;receiveMainSnapshot=function(...args){window.__sync.stepMs=args[1];window.__sync.receptions++;return originalSync.apply(this,args);};
 const harvestNative=typeof nativeUi!=='undefined'&&nativeUi;

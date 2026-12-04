@@ -20,6 +20,9 @@ const FINE_CORE_QUANTUM297=LOCAL_TICKS_PER_SECOND/CORE_TICKS_PER_SECOND;
 // A running speed change plays at the mean of the old and new rates until the
 // confirmed history meets the new reserve; about 70 ms for a regular producer.
 const FINE_TRANSITION_MAX_MS297=250;
+// At +20%, 100 ms of excess already takes 500 ms to drain at nominal supply.
+// 600 ms covers the observed mining burst (about 115 ms of excess).
+const FINE_BURST_MAX_MS297=600,FINE_BURST_EXTRA297=.2;
 /** Confirmed-time playout. Ordinary fine297 receipts add history without a seek.
  * Startup and a genuinely late receipt may join the bounded confirmed reserve;
  * pause joins the confirmed frontier exactly. Neither mode extrapolates. */
@@ -27,6 +30,7 @@ const FINE_TRANSITION_MAX_MS297=250;
  * until the confirmed history reaches the new reserve (`up`) or drains to it,
  * or until `until` (wall ms). No freeze, no seek, no jump. */
 type Transition297={rate:number;up:boolean;until:number};
+type Burst297={at:number;until:number};
 const immutablePlaybackHistories435=new WeakSet<readonly TravelSegment[]>();
 const noPlaybackChanges435:readonly number[]=Object.freeze([]);
 /** Closed MAIN history is own data, detached and frozen by its decoder. A
@@ -125,6 +129,16 @@ export class MotionTimeline {
   private fineNominalCompatible297=true;
   private fineOverfull297=false;
   private fineStartupProgressPending297=false;
+  private fineBurst297:Burst297|undefined;
+  private fineBurstAdvance297(burst:Burst297,start:number,now:number,ordinary:number):number{
+    const elapsed=Math.max(0,now-start);
+    const fast=Math.max(0,Math.min(now,burst.until)-Math.max(start,burst.at));
+    const travel=((elapsed-fast)*ordinary+fast*this.frameRate)/1000;
+    // Accelerate only through the excess. Ordinary playback can always use
+    // the reserve and still clamps to the confirmed frontier below.
+    return travel+Math.min(fast*this.frameRate*FINE_BURST_EXTRA297/1000,
+      Math.max(0,this.latest-this.reserve-this.tick-travel));
+  }
   /** The transition playing now; a pending one rides on its rate change. */
   private transition297:Transition297|undefined;
   private get inTransition297():boolean{return !!this.transition297||this.rateChanges.some(change=>!!change.transition);}
@@ -174,6 +188,7 @@ export class MotionTimeline {
     if(!fineCore297)this.lastFineReceipt297=undefined;
     else if(resetFine297||tick>this.latest)this.lastFineReceipt297=now;
     this.fineCore297=fineCore297;
+    if(!fineCore297||resetFine297||speed===0||lateFine297)this.fineBurst297=undefined;
     if(resetFine297){this.resetFineRate297(tick,now,speed*LOCAL_TICKS_PER_SECOND);this.fineStartupProgressPending297=true;}
     if(fineCore297&&!wasFine297)this.fineFrameRate297=this.frameRate;
     this.reserve=fineCore297 ? speed*LOCAL_TICKS_PER_SECOND*FINE_BUFFER_MS297/1000 : MOTION_BUFFER_TICKS;
@@ -237,14 +252,20 @@ export class MotionTimeline {
       }
       this.buffering=false;this.ready=now;
     }
-    // A delivery burst (stalled main thread, or a producer catching up) can leave
-    // more confirmed history than nominal playback ever consumes: the display
-    // would stay that far behind the simulation until the next pause or speed
-    // change, then jump all at once. Beyond 100 ms of excess, join the normal
-    // reserve now, exactly as after a late receipt.
-    if(fineCore297&&!this.buffering&&!this.inTransition297&&this.rate>0&&this.latest-this.tick>this.reserve+this.rate*FINE_OVERFULL_SECONDS297){
-      this.tick=this.latest-this.reserve;
-      this.chooseFineRate297();
+    // Grouped receipts add history without moving the displayed cursor.
+    // Let the next RAF play time already elapsed before testing how much
+    // excess still needs to be absorbed. Only an unpayable burst joins.
+    const burst=this.fineBurst297;
+    if(advancingFine297&&!this.buffering&&!this.inTransition297&&this.rate>0&&(burst||this.latest-this.tick>this.reserve+this.rate*FINE_OVERFULL_SECONDS297)){
+      const start=Math.max(this.previous,this.ready),ordinary=Math.min(this.frameRate,this.fineFrameRate297);
+      const due=burst?this.fineBurstAdvance297(burst,start,now,ordinary):Math.max(0,now-start)*ordinary/1000;
+      const excess=this.latest-this.reserve-this.tick-due;
+      const until=burst?.until??now+FINE_BURST_MAX_MS297;
+      if(resetFine297||excess>Math.max(0,until-now)*this.rate*FINE_BURST_EXTRA297/1000+1e-10){
+        this.fineBurst297=undefined;
+        this.tick=this.latest-this.reserve;
+        this.chooseFineRate297();
+      }else if(!burst&&excess>1e-10)this.fineBurst297={at:now,until};
     }
     this.adoptTracks435(tracks);
   }
@@ -266,9 +287,11 @@ export class MotionTimeline {
       start=Math.max(start,change.at);this.frameRate=change.rate;fineRate=change.rate;this.transition297=change.transition;consumed++;
     }
     if(consumed)this.rateChanges.splice(0,consumed);
-    delta+=Math.max(0,now-start)*playRate()/1000;
+    const burst=this.fineBurst297;
+    delta+=burst?this.fineBurstAdvance297(burst,start,now,playRate()):Math.max(0,now-start)*playRate()/1000;
     this.previous=Math.max(this.previous,now);
     this.tick=Math.min(this.latest,this.tick+delta);
+    if(burst&&(now>=burst.until||now>burst.at&&this.latest-this.tick<=this.reserve+1e-10))this.fineBurst297=undefined;
     const transition=this.transition297;
     if(transition){
       const history=this.latest-this.tick;
@@ -277,7 +300,7 @@ export class MotionTimeline {
     if(this.fineCore297){
       // Rare genuine no-progress outage: finish only acquired history, never
       // wait forever for another packet or advance a World/ACK/physical Core.
-      if(this.speed>0&&this.lastFineReceipt297!==undefined&&now-this.lastFineReceipt297>FINE_LATE_RECEIPT_MS297)this.tick=this.latest;
+      if(this.speed>0&&this.lastFineReceipt297!==undefined&&now-this.lastFineReceipt297>FINE_LATE_RECEIPT_MS297){this.fineBurst297=undefined;this.tick=this.latest;}
       // Apply observations to the NEXT RAF interval, not backwards at receipt.
       this.fineFrameRate297=fineRate;
       // A stale RAF can precede an already received semantic-speed event. Its

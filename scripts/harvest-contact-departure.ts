@@ -1,9 +1,8 @@
-import type {TravelFrameWitness} from './harvest-assertions';
+import {harvestTravelTickLimit,type TravelFrameWitness} from './harvest-assertions.ts';
 
 /** Prove a contact approach or stationary pose hands off to one confirmed edge
  * at that edge's exact start. The submitted-frame qualification uses this
- * independent proof; the historical confirmedTravelExcess stays unchanged.
- * No gameplay reader is used: both GPU curves, their observed positions,
+ * independent proof of the junction. Both GPU curves, their observed positions,
  * clocks, junction and total arc must independently agree. */
 export function confirmedContactDepartureDiagnostic(previous:TravelFrameWitness,current:TravelFrameWitness,dt:number):boolean {
  const finite=Number.isFinite,cell=(v:{x:number;z:number}|undefined)=>!!v&&finite(v.x)&&finite(v.z);
@@ -28,7 +27,8 @@ export function confirmedContactDepartureDiagnostic(previous:TravelFrameWitness,
  if(!stationary&&(p.end<=p.start||Math.abs(p.end-p.start-.24)>EPS_SECONDS)||c.end<=c.start||Math.abs(c.end-c.start-(b.end-b.start)/6)>EPS_SECONDS)return false;
  if(!stationary&&(p.time<p.start-ROUND_SECONDS||p.time>p.end+ROUND_SECONDS)||c.time<c.start-ROUND_SECONDS||c.time>c.end+ROUND_SECONDS)return false;
  const ticks=c.play-p.play,seconds=c.time-p.time;
- if(ticks<=0||seconds<=0||Math.abs(seconds-ticks/6)>EPS_SECONDS||ticks>dt*.036+EPS_TICKS||seconds>dt*.006+EPS_SECONDS)return false;
+ const tickLimit=harvestTravelTickLimit(p,c,dt);
+ if(ticks<=0||seconds<=0||Math.abs(seconds-ticks/6)>EPS_SECONDS||ticks>tickLimit+EPS_TICKS||seconds>tickLimit/6+EPS_SECONDS)return false;
  const departure=p.time+(b.start-p.play)/6;
  if(Math.abs(departure-c.start)>ROUND_SECONDS||departure<p.time||!stationary&&(departure<p.start-ROUND_SECONDS||departure>p.end+ROUND_SECONDS))return false;
  const alpha=(time:number,start:number,end:number)=>Math.min(1,Math.max(0,(time-start)/(end-start)));

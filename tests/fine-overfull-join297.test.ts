@@ -3,20 +3,19 @@ import {MotionTimeline} from '../src/render/MotionTimeline';
 import type {PawnTrack} from '../src/bridge/motion-tracks';
 
 // Confirmed-time playout after a delivery burst. A stalled main thread (or a
-// producer catching up) delivers several confirmed frontiers at once; nominal
-// playback never consumes that excess, so the display stayed that far behind
-// the simulation until the next pause or speed change. Beyond 100 ms of excess
-// history the timeline now joins its normal reserve, as after a late receipt.
+// producer catching up) delivers several confirmed frontiers at once. Above
+// 100 ms of excess, use at most +20% for at most 600 ms to recover the reserve.
 // Numeric received-frontier tests only: no Worker, World or simulation claim.
 const eps=1e-9,RATE=36,RESERVE=RATE*36/1000,EXCESS=RATE*.1;
 function fine(t:MotionTimeline,tick:number,speed:number,now:number,reset=false,tracks:PawnTrack[]=[]){t.adopt(tick,speed,tracks,now,reset,true,true);}
 const history=(t:MotionTimeline)=>(t as unknown as {latest:number}).latest-t.tick;
 /** Regular speed-6 flow: a receipt of 0.72 tick every 20 ms, a frame every 5 ms. */
-function regular(t:MotionTimeline,from:number,start:number,milliseconds:number,onFrame?:(moved:number)=>void):{latest:number;now:number}{
+function regular(t:MotionTimeline,from:number,start:number,milliseconds:number,onFrame?:(moved:number,joined:number)=>void):{latest:number;now:number}{
  let latest=from,now=start;
  for(let i=1;i*5<=milliseconds;i++){
+  const received=t.tick;
   now=start+i*5;if(i%4===0){latest+=.72;fine(t,latest,6,now);}
-  const before=t.tick;t.advance(now);onFrame?.(t.tick-before);
+  const before=t.tick;t.advance(now);onFrame?.(t.tick-before,before-received);
  }
  return{latest,now};
 }
@@ -31,27 +30,64 @@ test('a regular confirmed flow is played at its nominal rate and never joined',(
  expect(history(t)).toBeLessThanOrEqual(RESERVE+.72+eps);expect(t.tick).toBeLessThanOrEqual(end.latest+eps);
 });
 
-test('a burst delivered after a stall no longer leaves the display hundreds of milliseconds behind',()=>{
+test('a recoverable group of receipts restores the reserve without joining',()=>{
  const t=new MotionTimeline();fine(t,100,6,0,true);
  const flow=regular(t,100,0,600);
- // 250 ms without a frame or a receipt, then twelve queued receipts at once.
- const now=flow.now+250;let latest=flow.latest;
+ const now=flow.now+5,before=t.tick;let latest=flow.latest;
+ for(let i=0;i<12;i++){latest+=.35;fine(t,latest,6,now);expect(t.tick).toBeLessThanOrEqual(latest+eps);}
+ expect(t.tick).toBe(before);
+ expect(history(t)).toBeGreaterThanOrEqual(RESERVE-eps);
+ expect(history(t)).toBeGreaterThan(RESERVE+EXCESS);
+ expect(t.advance(now)-before).toBeCloseTo(RATE*5/1000,9);
+ let largest=0,recovered=false;
+ const after=regular(t,latest,now,600,(moved,joined)=>{
+  expect(joined).toBe(0);
+  largest=Math.max(largest,moved);
+  if(!recovered)expect(moved).toBeGreaterThanOrEqual(RATE*5/1000-eps);
+  if(history(t)<=RESERVE+eps)recovered=true;
+ });
+ expect(largest).toBeCloseTo(1.2*RATE*5/1000,9);
+ expect(recovered).toBe(true);
+ expect(t.tick).toBeLessThanOrEqual(after.latest+eps);
+ expect(history(t)).toBeLessThanOrEqual(RESERVE+EXCESS+eps);
+});
+
+test('an excess beyond the acceleration budget still joins at the normal reserve',()=>{
+ const t=new MotionTimeline();fine(t,100,6,0,true);
+ const flow=regular(t,100,0,600),now=flow.now+5;
+ // One receipt far ahead: more than the reserve plus 100 ms of history.
+ const latest=t.tick+RESERVE+EXCESS+2;fine(t,latest,6,now);
+ expect(history(t)).toBeCloseTo(RESERVE,9);
+});
+
+test('a late group above the budget keeps the existing bounded join',()=>{
+ const t=new MotionTimeline();fine(t,100,6,0,true);
+ const flow=regular(t,100,0,600),now=flow.now+250;let latest=flow.latest;
  for(let i=0;i<12;i++){latest+=.7;fine(t,latest,6,now);expect(t.tick).toBeLessThanOrEqual(latest+eps);}
- // At most the reserve plus 100 ms of excess remains (it was 9 ticks, a quarter of a second, before).
  expect(history(t)).toBeLessThanOrEqual(RESERVE+EXCESS+eps);
  expect(history(t)).toBeGreaterThanOrEqual(RESERVE-eps);
- // Playback then continues from there without another seek, never past the
- // frontier, and stays within the same bound while the regular flow resumes.
  let largest=0;const after=regular(t,latest,now,600,moved=>{largest=Math.max(largest,moved);});
  expect(largest).toBeLessThanOrEqual(RATE*5/1000+eps);expect(t.tick).toBeLessThanOrEqual(after.latest+eps);
  expect(history(t)).toBeLessThanOrEqual(RESERVE+EXCESS+eps);
 });
 
-test('the join lands exactly on the normal reserve',()=>{
+test('the mining excess is recoverable and a RAF dated before its receipt stays nominal',()=>{
  const t=new MotionTimeline();fine(t,100,6,0,true);
- const flow=regular(t,100,0,600),now=flow.now+5;
- // One receipt far ahead: more than the reserve plus 100 ms of history.
- const latest=t.tick+RESERVE+EXCESS+2;fine(t,latest,6,now);
+ const flow=regular(t,100,0,600),before=t.tick,now=flow.now+8;
+ fine(t,before+RESERVE+4.141,6,now);
+ expect(t.tick).toBe(before);
+ expect(t.advance(now-3)-before).toBeCloseTo(RATE*.005,9);
+ const halfway=t.tick;
+ expect(t.advance(now+2)-halfway).toBeCloseTo(RATE*(.003+1.2*.002),9);
+});
+
+test('a second excess cannot keep extending the first burst deadline',()=>{
+ const t=new MotionTimeline();fine(t,100,6,0,true);
+ const flow=regular(t,100,0,600),now=flow.now+5,latest=t.tick+RESERVE+4.141;
+ fine(t,latest,6,now);t.advance(now);
+ const later=regular(t,latest,now,200);
+ // This would fit into a new 600 ms recovery, but not the 400 ms left.
+ fine(t,t.tick+RESERVE+4,6,later.now+1);
  expect(history(t)).toBeCloseTo(RESERVE,9);
 });
 

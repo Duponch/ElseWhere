@@ -136,3 +136,18 @@ test('one-boundary proof never fills missing/nonfinite witnesses or accepts abse
  for(const change of [(f:TravelFrameWitness)=>{f.play=NaN;},(f:TravelFrameWitness)=>{f.time=Infinity;},(f:TravelFrameWitness)=>{f.segment.start=NaN;},(f:TravelFrameWitness)=>{f.from.x=Infinity;}]){const bad=structuredClone(current);change(bad);expect(confirmedTravelExcess(previous,bad,dt)).toBe(false);}
  expect(confirmedTravelExcess(undefined as unknown as TravelFrameWitness,current,dt)).toBe(false);for(const elapsed of [0,-1,100,NaN])expect(confirmedTravelExcess(previous,current,elapsed)).toBe(false);
 });
+
+test('only evidenced recovery time permits a confirmed pose beyond the nominal limit',()=>{
+ const measured=(milliseconds:number,joins=3):TravelFrameWitness=>({
+  position:{x:milliseconds*.0432,z:0},from:{x:0,z:0},to:{x:1,z:0},start:0,end:1/6,time:milliseconds*.0072,
+  play:milliseconds*.0432,segment:{from:{x:0,z:0},to:{x:1,z:0},start:0,end:1},
+  burst:{ms:milliseconds,speed:6,joins,confirmed:1},
+ });
+ const previous=measured(0),current=measured(10);
+ expect(confirmedTravelExcess(previous,current,10)).toBe(true);
+ expect(confirmedTravelExcess(previous,{...current,burst:undefined},10)).toBe(false);
+ expect(confirmedTravelExcess(previous,measured(10,4),10)).toBe(false);
+ expect(confirmedTravelExcess(previous,{...current,burst:{...current.burst!,ms:5}},10)).toBe(false);
+ expect(confirmedTravelExcess(previous,{...current,burst:{...current.burst!,confirmed:.4}},10)).toBe(false);
+ expect(confirmedTravelExcess(previous,measured(10.3),10)).toBe(false);
+});
