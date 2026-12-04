@@ -39,8 +39,13 @@ export function developerPagesForMode(mode: string): readonly DeveloperPage[] {
   return mode === 'pages' ? DEVELOPER_PAGES.filter(page => page.published) : DEVELOPER_PAGES;
 }
 
+/** Build mode of the designer asset kit (scripts/build-asset-kit.mts): the
+ * asset workshop alone, bundled into one self-contained page. */
+export const ASSET_KIT_BUILD_MODE = 'asset-kit';
+
 /** Rolldown inputs of `vite build` for a mode: the game plus its pages. */
 export function buildInputs(mode: string): string[] {
+  if (mode === ASSET_KIT_BUILD_MODE) return ['assets.html'];
   return ['index.html', ...developerPagesForMode(mode).map(page => page.file)];
 }
 
