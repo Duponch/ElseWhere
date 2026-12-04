@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 52 sont terminés et intégrés à main, qui passe au schéma 495. L'import 53 est en cours.
-- **Performances :** perf17 à perf41 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40 n'a livré que des mesures. perf41 supprime l'à-coup du minage. perf42 est en cours.
+- **Performances :** perf17 à perf41 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40 n'a livré que des mesures. perf41 supprime l'à-coup du minage ; perf42 n'a livré que des mesures. perf43 est en cours.
 - **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
@@ -342,7 +342,9 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Les deux tests `fine-overfull-join297` et le contrôle de fluidité du minage sont réécrits pour ce fonctionnement, et seulement pour lui.
   - Les paires de fluidité à ×1 n'ont pas pu être mesurées : il restait moins de 1 Gio libre une fois Yes chargé, entre ton serveur Vite, tes applications et le jeu. Comme le changement ne règle que la vitesse de lecture, sans calcul en plus, je l'ai intégré. perf42 refait ces paires en premier, et je reviendrai en arrière si elles montrent un recul.
   - Intégré après vérification sur main : typage, 91 tests de l'horloge sur 92, rejeu strict identique. Le seul échec, sur un repas végétarien, existe aussi sur main.
-- **perf42** mesure d'abord perf41 à ×1, puis s'attaque à la préparation des envois du Worker aux Forges.
+- **perf42, sans changement de code :** le contre-contrôle de perf41 à ×1 n'a de nouveau obtenu aucune paire valide, la mémoire libre tombant sous 0,7 Gio dans chaque fenêtre. Ses deux essais sur la préparation des envois n'ont pas donné de gain établi et sont retirés.
+- **Mémoire de la machine :** les mesures dans Chrome demandent environ 2,5 Go pour le jeu. Ton serveur Vite en occupe environ 2,3, et les tests du lot de jeu tournent en parallèle. Tant que la machine reste aussi chargée, les lots de performance travaillent sur la simulation, mesurable hors navigateur. Les mesures dans Chrome, dont la vérification de perf41 à ×1, se feront quand au moins 3 Gio seront libres.
+- **perf43** cherche des gains exacts dans la simulation à ×6 (faune, planification, recherche de chemin), mesurés au banc Node.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
