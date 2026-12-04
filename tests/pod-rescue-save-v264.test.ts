@@ -80,6 +80,7 @@ const archiveTimeouts=new Map([
   ['public/test-saves/v223/les-aulnes-250.json',360_000],
   ['public/test-saves/v224/les-aulnes-sieges.json',360_000],
   ['public/test-saves/v284/les-aulnes-integrees.json',360_000],
+  ['public/test-saves/v381/les-aulnes-integrees.json',360_000],
   ['public/test-saves/v419/les-eclaircies.json',360_000],
   ['public/test-saves/v432/les-forges-crash-test.json',600_000],
 ]);
