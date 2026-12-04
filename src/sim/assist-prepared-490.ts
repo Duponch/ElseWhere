@@ -8,8 +8,9 @@ import type {Cell,World} from './types.ts';
 /** Actual owner proof, also used to distinguish reserved transfers from births
  * at opening. No caller-supplied negative capacity additions are necessary. */
 export function preparedAssistPod490(w:World,arrival:RaidArrival333,pod:RaidPod333):AssistPrepared490|undefined {
- if(w.schemaVersion<490||pod.openedAtCore!==undefined||!arrival.pods?.includes(pod))return;
- const g=w.assistColony482?.groups.find(owner=>owner.arrival===arrival&&owner.members.includes(pod.pawnId));
+ const state=w.assistColony482;
+ if(!state||w.schemaVersion<490||pod.openedAtCore!==undefined||!arrival.pods?.includes(pod))return;
+ const g=state.groups.find(owner=>owner.arrival===arrival&&owner.members.includes(pod.pawnId));
  return g?.prepared490?.find(row=>row.pawn.id===pod.pawnId);
 }
 /** ActiveTransporter never ticks its contained Things. Resume the existing

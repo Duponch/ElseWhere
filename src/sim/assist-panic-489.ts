@@ -4,6 +4,7 @@ import {canStandAt} from './furniture-travel.ts';
 import {cancelMelee} from './melee-state.ts';
 import {cancelShooting} from './shooting-state.ts';
 import {markActorRecordSource297} from './actor-record-source-297.ts';
+import {humanById379} from './human-roster-379.ts';
 import {VerseRand} from './verse-rand.ts';
 import {visitorExit} from './visitor-navigation.ts';
 import type {NeedContext} from './needs.ts';
@@ -48,7 +49,7 @@ export function noteAssistLoss489(w:World,p:Pawn,condition:'incapped'|'killed'|'
     Math.fround(receipt.violentLosses)<Math.fround(receipt.everGained)*assistPanicThreshold489(receipt.lordId))return;
  g.phase='panic';g.phaseAtCore=core;delete g.exit;delete g.defense;delete g.lastHarmAtCore;delete g.breaches;
  for(const id of g.members){
-  const member=w.pawns.find(actor=>actor.id===id);
+  const member=humanById379(w.pawns,id);
   if(!member||!live(member)||member.state==='sleeping'||member.medicalSleep||member.mental?.crisis)continue;
   // An unforced start cannot wake a sleeping pawn. Existing local crises are
   // retained; interruption of a non-aggro crisis remains a declared adaptation.
@@ -62,17 +63,19 @@ export function noteAssistLoss489(w:World,p:Pawn,condition:'incapped'|'killed'|'
  * engine uses its established 30-Core hashed mental cadence and shared RNG;
  * exact Core pawn hash/global RNG stream remain import adaptations. */
 export function advanceAssistPanic489(w:World,g:AssistColonyGroup482):void {
- const receipt=g.panic489;if(w.schemaVersion<489||!receipt)return;
- receipt.mental=receipt.mental.filter(row=>g.members.includes(row.pawnId));
- for(const row of receipt.mental.slice()){
-  const p=w.pawns.find(actor=>actor.id===row.pawnId);if(!p)continue;
-  if(!live(p)){receipt.mental=receipt.mental.filter(r=>r!==row);continue;}
+ const receipt=g.panic489;if(w.schemaVersion<489||!receipt?.mental.length)return;
+ let finished:Set<number>|undefined;
+ for(const row of receipt.mental){
+  const p=humanById379(w.pawns,row.pawnId);
+  if(!p||p.assist482!==g.id||!live(p)){(finished??=new Set()).add(row.pawnId);continue;}
   if((w.tick+p.id)%3!==0)continue;
   row.age+=30;
   const recovered=row.age>=99999999||row.age>=10000&&draw(w)<30/(Math.fround(.3)*60000)||
    row.forceRecoverAfterTicks!==-1&&row.age>=row.forceRecoverAfterTicks;
-  if(recovered){receipt.mental=receipt.mental.filter(r=>r!==row);stop(p);}
+  if(recovered){(finished??=new Set()).add(row.pawnId);stop(p);}
  }
+ const removed=finished;
+ if(removed)receipt.mental=receipt.mental.filter(row=>!removed.has(row.pawnId));
 }
 
 /** Core mental panic uses ExitMapPanic (Best + canBash), then Jog wander;
