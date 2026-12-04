@@ -18,9 +18,20 @@ export function validExplorationHeader256(raw:unknown,version:number):boolean {
 export function validExplorationTile256(tile:unknown,version:number,enabled:boolean):boolean {
  if(!record(tile))return false;const fog=data(tile,'fogged');return fog.valid&&(!fog.present||isSchema256Or257(version)&&enabled&&fog.value===true);
 }
-export function validateExploration256(raw:unknown,version:number):string[] {
+export function validateExploration256(raw:unknown,version:number,decodedSave=false):string[] {
  if(!validExplorationHeader256(raw,version))return ['Invalid local exploration marker/version.'];
  if(!record(raw))return ['Invalid exploration map.'];const tiles=data(raw,'tiles');if(!tiles.valid||!Array.isArray(tiles.value))return ['Invalid exploration tiles.'];
+ if(decodedSave&&version<256){
+  // The text reader owns the decoded data. Its actual array indices already
+  // have enumerable value descriptors. Check each index and the same closed
+  // tile shape in order. Even an inherited fog marker is still prohibited.
+  const cells:unknown[]=tiles.value;
+  for(let i=0;i<cells.length;i++){
+   if(!Object.hasOwn(cells,i))return ['Invalid prospective fog cell.'];
+   const tile=cells[i];if(!record(tile)||'fogged' in tile)return ['Invalid prospective fog cell.'];
+  }
+  return [];
+ }
  const enabled=data(raw,'exploration').present;
  for(let i=0;i<tiles.value.length;i++){const item=data(tiles.value,String(i));if(!item.present||!item.valid||!validExplorationTile256(item.value,version,enabled))return ['Invalid prospective fog cell.'];}return [];
 }

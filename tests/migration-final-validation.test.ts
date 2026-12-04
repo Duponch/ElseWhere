@@ -38,3 +38,14 @@ test('a save invalid at its own schema is still refused at its own step',()=>{
   expect(final.world).toMatch(/^refused: Invalid version ?196 save/);
   expect(final.world).toBe(checked.world);
 });
+
+test('a decoded legacy grid rejects both future fog flags and invalid cell records',()=>{
+  const raw=JSON.parse(save('v101/atelier.json'));
+  const index=raw.tiles.length-1,original=raw.tiles[index];
+  for(const forged of [{...original,fogged:false},{...original,fogged:true},null,[]]){
+    raw.tiles[index]=forged;
+    const text=JSON.stringify(raw),checked=load(text,true),final=load(text,false);
+    expect(checked.world).toBe('refused: Invalid version 101 save: Invalid prospective fog cell.');
+    expect(final.world).toBe(checked.world);
+  }
+});

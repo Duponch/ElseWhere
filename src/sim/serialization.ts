@@ -570,7 +570,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   if(!validLocalRoadInfoEnvelope256(raw,version))return ['Invalid local road state.'];
   if(!validLocalGeyserEnvelope256(raw,version,Number(raw.tick),Number(raw.nextId)))return ['Invalid local geyser state.'];
   if(!validAncientShrineWarningEnvelope256(raw,version,Number(raw.tick),Number(raw.nextId)))return ['Invalid or future ancient shrine warning.'];
-  const explorationErrors=validateExploration256(raw,version);if(explorationErrors.length)return explorationErrors;
+  const explorationErrors=validateExploration256(raw,version,construction===decodedSaveConstruction379);if(explorationErrors.length)return explorationErrors;
   if(!validGroupForageHistoricalTransport256(raw,version))return ['Future local caravan foraged ownership.'];
   if(!validSecondarySiteShape(raw,version))return ['Invalid or future second-site authority.'];
   if(!validTuqueCatalogueDomains(raw,version))return ['Future tuque catalogue content.'];
@@ -596,7 +596,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   if(!validSmithingCatalogueDomains267(input,version))errors.push('Future smithing catalogue content.');
   if(!validBrewingCatalogueDomains265(input,version))errors.push('Future brewing catalogue content.');
   if(!validPemmicanCatalogueDomains(input,version))errors.push('Future pemmican catalogue content.');
-  if(!validReconCatalogueTransport(input,version))errors.push('Future armor catalogue content.');
+  if(!validReconCatalogueTransport(input,version,construction===decodedSaveConstruction379))errors.push('Future armor catalogue content.');
   if (input.schemaVersion !== version) errors.push('Unsupported schema version; migrate older saves through deserializeWorld.');
   if (!integer(input.seed, 0, 0xffffffff) || !integer(input.rng, 1, 0xffffffff)) errors.push('Invalid deterministic random state.');
   if (!integer(input.tick, 0) || !integer(input.nextId, 1)) errors.push('Invalid tick or nextId.');
