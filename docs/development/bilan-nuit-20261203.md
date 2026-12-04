@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 44 sont terminés et intégrés à main, qui passe au schéma 476. L'import 45 est terminé et en cours de vérification avant intégration.
-- **Performances :** perf17 à perf32 sont intégrés, perf23 en partie seulement. perf33 est en cours.
+- **Performances :** perf17 à perf33 sont intégrés, perf23 en partie seulement. perf34 est en cours.
 - **À décider à ton retour, l'à-coup du minage :** voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
@@ -195,7 +195,13 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Trois optimisations exactes : seules les plages de végétation touchées sont réécrites, les horloges de pourrissement ne font plus relire les piles, et les preuves déjà acquises des sections détachées sont réutilisées. Rejeu strict identique.
   - La première qualification à ×1 sur Yes montrait un recul, avec deux pics de plus de 500 ms. Je l'ai fait vérifier avant d'intégrer : deux nouvelles paires sans profileur donnent au contraire une application plus courte de 0,9 et 0,5 ms par envoi, et aucune image au-delà de 250 ms. Les deux pics de la première mesure restent inexpliqués.
   - Intégré après vérification sur main : typage, et 784 tests réussis dans 118 fichiers. Les 5 échecs étaient déjà recensés : une ancienne sauvegarde refusée et quatre migrations des Forges qui dépassent leur délai.
-- **perf33** cherche d'abord ce qui empêche d'atteindre 36 macro-ticks par seconde à ×6 (environ 32 sur Yes, 28,5 aux Forges). Le fil d'affichage n'y consacre que 10 à 20 % de son temps, donc le frein est probablement dans le calcul ou l'envoi du Worker. Chaque lot de performance mesure désormais aussi deux paires sans profileur à ×1 sur Yes.
+- **perf33** a cherché ce qui empêche d'atteindre 36 macro-ticks par seconde à ×6.
+  - Le frein est le temps de calcul du Worker : environ 29 à 30 ms par macro-tick sur Yes et 33 à 34 ms aux Forges, pour un budget de 27,8 ms. L'envoi ne coûte que 0,2 à 0,3 ms, et le Worker n'attend pas l'affichage.
+  - Deux optimisations exactes : la file de recherche de chemin garde directement sa position, et la copie des zones de stockage est réutilisée tant que leurs cellules n'ont pas changé.
+  - Sur Yes à ×6, le Worker gagne 1,3 ms par macro-tick, et le débit passe de 32,3–33,3 à 32,9–34,1 macro-ticks par seconde. Aux Forges, le gain reste dans la dispersion des mesures.
+  - À ×1 sur Yes, l'affichage reçoit plus de mises à jour complètes, chacune moins coûteuse. Les images de plus de 50 ms passent de 16 à 11 et de 18 à 14. Une image de 348 ms reste dans une paire, passée à lire les piles.
+  - Intégré après vérification sur main : typage et 239 tests dans 43 fichiers. Rejeu strict identique.
+- **perf34** vise d'abord ces longues lectures de piles à ×1 sur Yes, puis le calcul du Worker à ×6, sans changer aucune règle. Chaque lot de performance mesure désormais deux paires sans profileur à ×1 sur Yes.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
