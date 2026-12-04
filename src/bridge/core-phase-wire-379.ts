@@ -10,6 +10,8 @@ export interface CorePhaseWire379 {
  readonly phaseWire379:{readonly format:typeof CORE_PHASE_GRAPH_FORMAT379;readonly words:ArrayBuffer;readonly numbers:ArrayBuffer;readonly strings:readonly string[];readonly shapes:readonly (readonly string[])[]};
 }
 const MAX_NODES=1048576,MAX_DEPTH=24,LOW=0xfffffff;
+// One receipt stores the normalized node count (21 bits) and depth (5 bits).
+const SUBTREE_HEIGHT_SHIFT=21,SUBTREE_NODE_MASK=(1<<SUBTREE_HEIGHT_SHIFT)-1;
 const NUMBER=0,STRING=1,UNDEFINED=2,NULL=3,FALSE=4,TRUE=5,OBJECT=6,ARRAY=7,REFERENCE=8;
 const ownKeys=Reflect.ownKeys,keysOf=Object.keys,descriptor=Object.getOwnPropertyDescriptor,proto=Object.getPrototypeOf,own=Object.hasOwn,freeze=Object.freeze,define=Object.defineProperty,create=Object.create,same=Object.is;
 const ObjectPrototype=Object.prototype,ArrayPrototype=Array.prototype,BufferPrototype=ArrayBuffer.prototype;
@@ -22,7 +24,7 @@ const SetType=Set,setHas=Set.prototype.has,setAdd=Set.prototype.add;
 const unsupported=Symbol('Unsupported Core phase graph');
 const phaseType=(v:unknown):v is CorePhaseEnvelope297['type']=>v==='actor-frontier-297'||v==='actor-phase-297';
 function sameKeys(a:readonly PropertyKey[],b:readonly PropertyKey[]):boolean {if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true;}
-interface EncodeColumns {words:Int32Array;numbers:Float64Array}
+interface EncodeColumns {words:Int32Array;numbers:Float64Array;extents:Int32Array}
 let idleEncodeColumns:EncodeColumns|undefined;
 
 /** The real prepared phase already owns its detached data. The writer also
@@ -31,15 +33,15 @@ let idleEncodeColumns:EncodeColumns|undefined;
 export function encodeCorePhaseWire379(packet:CorePhaseEnvelope297):{readonly message:CorePhaseWire379;readonly transfer:ArrayBuffer[]}|undefined {
  // Only exact-size copies leave the encoder. A nested call owns its own
  // columns, and a one-off large graph must not leave a large resident buffer.
- const columns=idleEncodeColumns??{words:new IntWords(1024),numbers:new DoubleWords(512)};
+ const columns=idleEncodeColumns??{words:new IntWords(1024),numbers:new DoubleWords(512),extents:new IntWords(256)};
  idleEncodeColumns=undefined;
  try{
   const type=descriptor(packet,'type'),toCore=descriptor(packet,'toCore');
   if(!type?.enumerable||!own(type,'value')||!phaseType(type.value)||!toCore?.enumerable||!own(toCore,'value')||typeof toCore.value!=='number'||!finite(toCore.value))return;
-  let {words,numbers}=columns,wordCount=0,numberCount=0;
+  let {words,numbers,extents}=columns,wordCount=0,numberCount=0,objectCount=0;
   let wordCapacity=typedLength.call(words) as number,numberCapacity=typedLength.call(numbers) as number;
-  const strings:string[]=[],shapes:string[][]=[],stringIds=new Map<string,number>(),shapeIds=new Map<string,number>(),objects=new WeakMap<object,number>();
-  const subtreeNodes:number[]=[],subtreeHeights:number[]=[];
+  let extentCapacity=typedLength.call(extents) as number;
+  const strings:string[]=[],shapes:string[][]=[],stringIds=new Map<string,number>(),shapeIds=new Map<string,number>(),objects=new Map<object,number>();
   let left=MAX_NODES;
   const put=(tag:number,data=0)=>{
    if(data>LOW)throw unsupported;
@@ -59,13 +61,16 @@ export function encodeCorePhaseWire379(packet:CorePhaseEnvelope297):{readonly me
    if(typeof v!=='object')throw unsupported;
    const before=objects.get(v);
    if(before!==undefined){
-    const nodes=subtreeNodes[before]!,height=subtreeHeights[before]!;
+    const receipt=extents[before]!,nodes=receipt&SUBTREE_NODE_MASK,height=receipt>>>SUBTREE_HEIGHT_SHIFT;
     if(!nodes||(left-=nodes-1)<0||depth+height>MAX_DEPTH)throw unsupported;
     put(REFERENCE,before);return height;
    }
-   const objectId=subtreeNodes.length;objects.set(v,objectId);
+   const objectId=objectCount++;objects.set(v,objectId);
+   if(objectId===extentCapacity){
+    extentCapacity*=2;const grown=new IntWords(extentCapacity);copyWords.call(grown,extents);extents=columns.extents=grown;
+   }
    // Zero nodes marks an ancestor still being written, whose reference would be a cycle.
-   subtreeNodes.push(0);subtreeHeights.push(0);
+   extents[objectId]=0;
    const start=left;let height=0;
    if(isArray(v)){
     const length=v.length;if(proto(v)!==ArrayPrototype||length>left||ownKeys(v).length!==length+1)throw unsupported;put(ARRAY,length);
@@ -79,7 +84,7 @@ export function encodeCorePhaseWire379(packet:CorePhaseEnvelope297):{readonly me
     put(OBJECT,id);
     for(const key of shape){const d=descriptor(v,key);if(!d?.enumerable||!own(d,'value'))throw unsupported;height=max(height,1+walk(d.value,depth+1));}
    }
-   subtreeNodes[objectId]=1+start-left;subtreeHeights[objectId]=height;return height;
+   extents[objectId]=(height<<SUBTREE_HEIGHT_SHIFT)|(1+start-left);return height;
   }
   walk(packet,0);
   const wireWords=new IntWords(wordCount),wireNumbers=new DoubleWords(numberCount);
@@ -89,7 +94,8 @@ export function encodeCorePhaseWire379(packet:CorePhaseEnvelope297):{readonly me
   return {message:{type:type.value,toCore:toCore.value,phaseWire379:{format:CORE_PHASE_GRAPH_FORMAT379,words:packedWords,numbers:packedNumbers,strings,shapes}},transfer:[packedWords,packedNumbers]};
  }catch{return undefined;}
  finally{
-  if(typedLength.call(columns.words)<=MAX_SCRATCH_ELEMENTS&&typedLength.call(columns.numbers)<=MAX_SCRATCH_ELEMENTS)idleEncodeColumns=columns;
+  if(typedLength.call(columns.words)<=MAX_SCRATCH_ELEMENTS&&typedLength.call(columns.numbers)<=MAX_SCRATCH_ELEMENTS
+    &&typedLength.call(columns.extents)<=MAX_SCRATCH_ELEMENTS)idleEncodeColumns=columns;
  }
 }
 

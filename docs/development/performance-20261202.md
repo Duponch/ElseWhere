@@ -1,5 +1,82 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf39` · Calcul et publication du Worker à ×6
+
+Témoin `1994f5125`, schéma 490. Le Worker de production est empaqueté sous Node. Les profils échantillonnent Yes puis Les Forges pendant 25,5 et 25,0 s après cinq secondes de chauffe. Les coûts ci-dessous sont inclusifs, sauf le parcours propre de l’encodeur. Les sous-postes se recouvrent.
+
+| Poste | Yes, ms échantillonnées | Les Forges, ms échantillonnées |
+|---|---:|---:|
+| Passe faune | 4 027 | 2 728 |
+| dont promenade | 1 218 | 895 |
+| Planification | 2 298 | 1 818 |
+| Observation des acteurs | 936 | 872 |
+| Encodage binaire des phases | 495 | 839 |
+| dont parcours propre du graphe | 475 | 808 |
+
+Le banc Node déterministe recharge le même état, amorce 45 macro-tics à ×6 puis suit le même calendrier de tâches et de publications dans les deux bras. Les mesures instrumentent la simulation et l’encodage sur un chronomètre indépendant de l’horloge du scénario. Le coût d’envoi est retiré de la colonne préparation. Les premières mesures cumulées, avant isolation des essais, accélèrent presque tous les postes sur Yes et ralentissent presque tous les postes aux Forges. Elles ne départagent pas les changements.
+
+### Parcours des phases et choix de stockage
+
+L’encodeur alloue un répertoire ordinaire des objets pour la durée du paquet. Une colonne de travail réutilisable porte la taille normalisée et la profondeur de chaque sous-arbre. Son zéro signale toujours un ancêtre actif, donc un cycle, et le tampon reste borné entre deux paquets. Les contrôles de descripteurs et de prototypes, les limites normalisées et l’ordre des références restent ceux du même format. Seuls les octets du paquet courant sont transférés.
+
+Le banc `wire-only39` reprend 160 phases réelles par colonie, capturées sur le témoin. En millisecondes par phase, les trois passages donnent sur Yes 0,272 → 0,246, 0,261 → 0,243 et 0,273 → 0,365. Sur Les Forges, ils donnent 1,026 → 1,049, 1,181 → 1,009 et 1,110 → 1,008. Toutes les empreintes des paquets encodés coïncident. Dans le banc Worker `wire39`, l’encodage par macro-tic passe sur Yes de 0,963 à 0,900 ms en A/B et de 0,959 à 0,895 ms en B/A. Aux Forges, il passe de 3,523 à 3,085 puis de 3,030 à 2,925 ms. La première capture du témoin alimente aussi le banc des phases, et les passages suivants donnent l’autre lecture du coût.
+
+Dans la planification du transport, les destinations apparaissent déjà dans l’ordre de leurs indices. Le candidat résout leur zone une fois par décision, répartit les destinations acceptées directement par priorité et trie seulement les priorités. Dans les passages isolant les changements de simulation (`lean39`), le classement des destinations passe de 0,366 à 0,314 ms et de 0,396 à 0,284 ms par macro-tic sur Yes, puis de 0,057 à 0,047 ms et de 0,071 à 0,046 ms aux Forges. Les différences de simulation entière de ce banc suivent aussi des postes inchangés. Pour le stockage, l’ordre de visite des destinations de même priorité et les contrôles d’admission, de capacité et d’accès sont conservés.
+
+### Essais retirés
+
+- Un cache plus large des politiques de stockage rallongeait la simulation de Yes de 2,54 puis de 1,29 ms par macro-tic. Aux Forges, elle prenait 1,07 ms en A/B et en gagnait 4,64 en B/A, avec une dérive aussi visible sur l’encodeur inchangé. Le classement direct par priorité suffit pour le coût que l’on peut isoler.
+- Le répertoire des repas végétaux concurrents réduit le temps de simulation sur Yes de 1,01 et 1,35 ms par macro-tic. Aux Forges, les deux paires donnent −0,77 et +7,50 ms, avec +2,8 ms de préparation et +0,39 ms d’encodeur inchangé dans la seconde. La variante limitée aux rapprochements avec au moins quatre repas ne réduit pas durablement le temps de ce rapprochement. Le profil de départ n’échantillonne que 6 ms dans la recherche de repas de la faune des Forges sur 25 s. Les deux variantes sont retirées.
+
+### Banc Node des deux changements ensemble
+
+Les mêmes 252 macro-tics sur Yes et 243 aux Forges sont parcourus dans chaque bras, avec la même répartition de publications. Les valeurs sont des millisecondes par macro-tic mesuré. Les colonnes indiquent toujours témoin A → candidat B, indépendamment de l’ordre de passage.
+
+| Colonie | Ordre | Simulation | Préparation et encodage | Encodeur de phases seul | Classement du stockage seul |
+|---|---|---:|---:|---:|---:|
+| Yes | A/B | 23,531 → 22,764 | 9,726 → 9,481 | 0,815 → 0,833 | 0,403 → 0,259 |
+| Yes | B/A | 20,025 → 20,332 | 7,956 → 8,333 | 0,715 → 0,722 | 0,367 → 0,269 |
+| Les Forges | A/B | 29,040 → 28,081 | 14,830 → 15,441 | 2,332 → 2,296 | 0,083 → 0,043 |
+| Les Forges | B/A | 34,236 → 39,603 | 16,236 → 20,630 | 2,728 → 3,047 | 0,071 → 0,062 |
+
+Le classement du stockage est plus court dans les quatre comparaisons. Le coût total ne confirme pas de gain : en B/A aux Forges, même la faune, qui est identique dans les deux bras, passe de 5,06 à 6,02 ms. Les Forges restent dominées par les décisions de la faune et le champ de trajet pondéré de la planification (580 ms dans le profil, dont 300 ms propres). Sur Yes, le classement de stockage pesait 617 ms inclusifs dans la même période.
+
+### Client Chrome WebGPU
+
+Chaque bras recharge la même sauvegarde, avec le son et la musique coupés et un seul client. Les deux paires par colonie à ×6 suivent Yes puis Les Forges, sans profileur d’échantillonnage, pendant 16 s après cinq secondes de chauffe. Les mesures du Worker sont en ms par macro-tic. La colonne active couvre aussi le travail hors des sous-postes chronométrés et le débit est celui que le client confirme.
+
+| Colonie | Ordre | Simulation | Préparation et encodage | Observation | Actif | Macro-tics/s confirmés |
+|---|---|---:|---:|---:|---:|---:|
+| Yes | A/B | 22,13 → 21,49 | 7,26 → 7,09 | 1,02 → 1,02 | 32,09 → 31,25 | 30,42 → 31,08 |
+| Yes | B/A | 24,59 → 20,52 | 9,19 → 7,05 | 1,03 → 0,99 | 36,78 → 30,12 | 25,41 → 32,10 |
+| Les Forges | A/B | 27,48 → 28,59 | 7,53 → 6,83 | 1,37 → 1,31 | 38,86 → 39,11 | 25,16 → 25,96 |
+| Les Forges | B/A | 27,57 → 27,06 | 7,50 → 7,36 | 1,34 → 1,35 | 38,96 → 38,25 | 25,10 → 25,73 |
+
+La préparation gagne 0,70 puis 0,13 ms aux Forges, où l’actif varie de +0,24 et −0,70 ms. Le débit confirmé y progresse de 0,79 et 0,62 macro-tic/s sur ces quatre fenêtres. L’encodeur isolé varie de 1,372 à 1,281 puis de 1,343 à 1,397 ms par macro-tic dans le client. Sur Yes le débit monte dans les deux ordres, avec près de cinq macro-tics/s d’écart entre les deux passages du témoin. La qualification ne donne pas une taille d’effet fiable pour les gains cumulés. Le candidat reste à 30,12–31,25 ms actifs sur Yes et 38,25–39,11 ms aux Forges, au-dessus du budget de 27,8 ms. Les images d’ouverture et les états chargés ont les mêmes empreintes par paire.
+
+| Yes ×1, 50 s sans profileur | Max RAF, ms A → B | RAF > 50 ms | RAF > 100 ms | RAF > 250 ms |
+|---|---:|---:|---:|---:|
+| A/B | 116,7 → 129,2 | 21 → 18 | 2 → 1 | 0 → 0 |
+
+Le maximum augmente de 12,5 ms et les comptes diminuent de trois et d’une image. Les écarts restent dans la dispersion observée en A/A au lot précédent. Les empreintes de l’état chargé et de l’image d’ouverture coïncident aussi à ×1.
+
+### Rejeu et tests voisins
+
+Le typage et 159 tests en 17 fichiers passent avec un seul worker Vitest. Le test historique vérifie l’empreinte du nouvel encodeur et charge les mêmes références historiques. Les assertions d’admission, de transport, de conservation des phases et de l’horloge de présentation sont inchangées.
+
+| Colonie | Macro-tics avec amorce | Messages | Paquets bruts | Mondes confirmés | Événements audio | SHA-256 de sauvegarde, préfixe |
+|---|---:|---:|---:|---:|---:|---|
+| Yes | 310 | 1 221 | 1 209 | 100 | 330 | `1ec2e81783eea12c` |
+| Les Forges | 316 | 1 496 | 1 256 | 88 | 1 934 | `4546c2a15c64356b` |
+
+Le rejeu compare exactement les messages, les paquets bruts et leurs en-têtes graphiques, les mondes confirmés, les événements audio et les octets de la sauvegarde finale. Les profils et relevés sont conservés dans `tmp/perf-20261202/perf39/`.
+
+Le premier `test:presentation` s’arrête au minage sur les deux builds. Sur B, l’oracle refuse une discontinuité de 1,000 case sur 43,7 ms après une application graphique de 35 ms. Le curseur avance de 2 154,954 à 2 156,525, au rythme nominal de ×6. Le déplacement supplémentaire observé vers 2 249 satisfait l’oracle. Sur A, il refuse six discontinuités, dont la première suit un passage du curseur de 2 156,861 à 2 161,643 en 33,7 ms. Les captures sont sous `tmp/test-runs/perf39-presentation39/` et `tmp/test-runs/perf39-presentation39-baseline/`. Le premier échec existe dans les deux bras et la trace candidate ne montre pas le même saut du curseur que le témoin.
+
+La reprise du minage seul sur B retrouve six discontinuités et un saut du curseur de 2 156,749 à 2 161,960 en 29,1 ms, au même endroit que le saut du témoin. L’abattage seul sur B passe les mêmes assertions avec 10 340 soumissions, 22 changements de vitesse et cinq départs de contact prouvés. Le contrat de présentation et ses assertions restent inchangés. Les deux captures sont dans `tmp/test-runs/perf39-candidate39-reprise-mine/` et `tmp/test-runs/perf39-candidate39-reprise-chop/`.
+
+Le lot conserve la colonne des sous-arbres (`92422fdd1`) et le classement direct du stockage (`5d47c9509`). Les trajets de promenade et le champ pondéré de la planification restent les principaux postes de simulation accessibles dans les profils. Le budget ×6 n’est atteint sur aucun des deux témoins.
+
 ## `codex-perf38` · Les pointes de la barre des colons et de l’adoption
 
 Témoin `92301ecc1`. Une nouvelle trace de 50 s sur Yes à ×1 relève 19 intervalles RAF au-delà de 50 ms, un au-delà de 100 ms et un maximum de 101,8 ms. La fenêtre compte 106 collections mineures et aucune majeure. La barre prend 265,9 ms échantillonnées dans ces images, l’adoption 242,7 ms et la soumission Three.js 132,3 ms après retrait du GC et de l’application graphique.
