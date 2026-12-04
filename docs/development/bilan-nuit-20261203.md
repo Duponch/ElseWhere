@@ -4,8 +4,8 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 
 ## En bref
 
-- **Jeu :** les imports 39 à 46 sont terminés et intégrés à main, qui passe au schéma 481. L'import 47 est en cours.
-- **Performances :** perf17 à perf34 sont intégrés, perf23 en partie seulement. perf35 est en cours.
+- **Jeu :** les imports 39 à 47 sont terminés et intégrés à main, qui passe au schéma 484. L'import 48 est en cours.
+- **Performances :** perf17 à perf35 sont intégrés, perf23 en partie seulement. perf36 est en cours.
 - **À décider à ton retour, l'à-coup du minage :** voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
@@ -119,6 +119,22 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **Échecs non recensés réglés :** les deux tests de lit double, les trois d'import de sauvegardes RimWorld (le pantalon est bien en laine de mouton) et celui de la coiffe tribale attendaient d'anciennes valeurs. Codex les a mis à jour après avoir trouvé la cause de chacun.
 - **Les tests :** il reste 1 001 anciens cas de tests à revérifier, contre 1 338. Après rebasage sur main, j'ai rejoué 106 fichiers (727 réussites). Un seul échec ne venait pas d'un délai dépassé sous charge, dans `storyteller-fidelity-341`. Il se reproduit tel quel sur main, sans être recensé, et je l'ai confié à l'import 47.
 
+### Import 47 (schéma 484)
+
+- **Renforts alliés :** une faction alliée peut envoyer des combattants, soit d'elle-même quand la colonie est en grand danger, soit à la demande du négociateur par la console de communication. La demande coûte de la bonne volonté et ne peut être renouvelée qu'après un délai. Le groupe arrive à pied ou en capsules, combat, se replie après un long moment, puis rend ses membres et leurs biens à la planète. Une sauvegarde RimWorld importée garde ces groupes et leur étape.
+- **Chirurgie importée :** quand le médecin a déjà déposé toutes les fournitures au chevet, l'opération reprend à ce point, pour l'ablation d'une tumeur humaine et quatre opérations vétérinaires.
+- **Établis et sarcophages :** trente nouvelles combinaisons de bâtiment et de matière, par exemple la table de boucher en acier, le poste de recherche en or ou le sarcophage en plastacier. Leur coût, leur temps de construction et leurs points de vie suivent ceux du jeu de base.
+- **Sortie de l'eau :** un mécanoïde apparaît même si sa case d'arrivée a été bloquée entre-temps, puis il gagne la première case praticable autour de lui, dans l'ordre du jeu de base.
+- **Adaptations :**
+  - les renforts suivent la tactique d'Elsewhere, et leur panique ne reprend pas encore celle du jeu de base ;
+  - la sortie de l'eau n'a toujours ni brume ni son ;
+  - une chirurgie importée dont les fournitures sont encore en cours de collecte n'est pas encore reprise à ce point.
+- **Échec réglé :** le test du conteur attendait un incident divers encore sans effet, mais ils en ont tous un depuis le schéma 470. Il tire désormais un vrai cas sur une ancienne sauvegarde.
+- **Les tests :** il reste 898 anciens cas à revérifier, contre 1 001. Après rebasage sur main, j'ai rejoué 128 fichiers :
+  - les échecs déjà recensés sont tous des migrations de grandes parties publiques qui dépassent leur délai, plus le déplacement de meubles ;
+  - deux échecs non recensés existent aussi sur main, dans les soins vétérinaires et la cadence de tir, et je les ai confiés à l'import 48.
+- **Durée des tests :** chaque nouveau numéro de schéma ajoute une étape vérifiée une à une au chargement des anciennes sauvegardes. Les tests de migration des Forges dépassent maintenant 13 minutes, au-delà de leur délai. J'ai donc rejoué les autres tests de migration sans les grandes parties publiques.
+
 **À chaque lot :** Yes, Test et GeneratedSave jouent 600 ticks et se rechargent à l'identique. Les fichiers RimWorld d'origine restent intacts. Le coût de simulation mesuré reste dans le bruit de mesure, mais aucun lot n'a pu prouver qu'il était strictement neutre.
 
 ## Performances
@@ -231,7 +247,12 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - La recherche de chemin écarte d'avance les pas qui ne peuvent pas raccourcir le trajet, avec exactement le même chemin trouvé. Hors du navigateur, la simulation gagne 0,7 à 1,7 ms par macro-tick sur Yes et 0,5 à 0,8 ms aux Forges. Dans le navigateur, le débit à ×6 varie d'une paire à l'autre, sans gain établi.
   - Seul conflit au rebasage : l'évitement des tourelles ajouté par l'import 45. Un pillard qui évite les tourelles garde la lecture complète des coûts ; le raccourci ne s'applique qu'aux trajets ordinaires.
   - Intégré après vérification sur main : typage et 787 tests réussis dans 112 fichiers, plus deux échecs déjà connus (déplacement de meubles, et la géothermie qui dépasse son délai sous charge). Rejeu strict identique.
-- **perf35** vise ces nettoyages de mémoire à ×1, puis la passe de faune du Worker, le plus gros poste de calcul à ×6. Chaque lot de performance mesure désormais deux paires sans profileur à ×1 sur Yes.
+- **perf35** s'est attaqué à ces nettoyages de mémoire à ×1, puis à la passe de faune du Worker.
+  - Les deux contrôles résidents du fil principal (ordres personnels et interdictions de construction) allouent 19 % de mémoire en moins sur Yes à ×1. L'application d'une mise à jour passe de 18 à 13–15 ms dans les deux paires.
+  - Les longs nettoyages de mémoire restent. La mémoire ancienne du navigateur grossit d'environ 835 à 1 050 Mio en 25 s, et une collection de 575 ms passe 210 ms sur des tables de mémorisation (WeakMap). C'est la cible de perf36.
+  - Les trois essais côté Worker, dont la promenade des animaux, ont été retirés : leur gain hors du navigateur ne se retrouvait pas dans Chrome.
+  - Intégré après vérification sur main : typage et 279 tests sur 280 dans 42 fichiers. Le seul échec, le chargement des Aulnes publiques, dépasse son délai de 240 s même sans perf35. Rejoué seul avec un délai suffisant, il passe en 287 s. Rejeu strict identique.
+- **perf36** vise les tables de mémorisation et la croissance de la mémoire à ×1, puis le Worker à ×6. Chaque lot de performance mesure deux paires sans profileur à ×1 sur Yes.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
@@ -251,11 +272,11 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
 
 ## Ce qui reste ouvert
 
-- **Import 47 en cours :**
-  - d'abord `storyteller-fidelity-341`, en échec sur main sans être recensé : le test ne trouve plus de tirage d'incident dont le ticket est absent ;
-  - les renforts alliés, les opérations à plusieurs doses et vétérinaires, et les matières des autres meubles et ateliers ;
-  - la brume et le son de la sortie de l'eau, si on peut les rendre exacts ;
-  - puis la génération des candidats de départ.
+- **Import 48 en cours :**
+  - d'abord deux échecs non recensés sur main, dans `veterinary-save-v277` et `shooting.test` ;
+  - les chirurgies importées encore en cours de collecte ;
+  - la panique, les rations et l'équipement complet des renforts ;
+  - puis la génération des candidats de départ, à commencer par les 616 histoires de vie qui manquent au catalogue.
 - **Toujours en échec sur main :** plusieurs migrations des grandes parties publiques (Les Forges surtout) dépassent leur délai quand la machine est chargée. Elles figurent déjà dans la liste des échecs connus.
 - **Fins de ligne dans ton dossier principal :** 685 fichiers suivis par git y sont en fins de ligne Windows (CRLF), alors que git les enregistre en fins de ligne Unix. Cela concerne 130 fichiers de `src`, 127 de `tests`, 238 de `docs`, 142 d'`artifacts` et 44 de `scripts`. Leur contenu est le même, mais les tests qui comparent l'empreinte d'un fichier échouent à tort dans ce dossier.
   - C'était la cause de l'échec du test de vitesse nocturne : j'ai restauré son seul fichier, et les quatre tests passent.
