@@ -1,4 +1,4 @@
-import {isOrdinaryResidentOwnerArray379,residentOwnerArray379,residentOwnerArraySlice379} from './resident-owner-records-379';
+import {isOrdinaryResidentOwnerArray379,residentOwnerArray379,residentOwnerArraySlice379,copyResidentDenseArray379} from './resident-owner-records-379';
 import type {ResourceStructureCandidate} from './snapshots';
 
 type Identity={readonly id:number};
@@ -19,6 +19,7 @@ function wrapSlots(map:Map<number,number>):ReadonlyMap<number,number> {
 function lowerBound(sorted:readonly number[],value:number):number {
  let from=0,to=sorted.length;while(from<to){const middle=(from+to)>>>1;if(sorted[middle]!<value)from=middle+1;else to=middle;}return from;
 }
+export function residentOrdinalAfterRemoval379(ordinal:number,removed:readonly number[]):number {return ordinal-lowerBound(removed,ordinal);}
 /** Exact remove/append source-ordinal transformation. Old directory views
  * remain immutable, including those held by queued Worlds. An occasional
  * rebase bounds the complete predecessor chain to four real membership
@@ -47,11 +48,12 @@ export function nextResidentOrdinalSlots379(previous:ReadonlyMap<number,number>,
  * needs a single native slice, only changed original slots, and a few
  * descending contiguous splices. No per-row Map hash or copied ordinal
  * tuple for each survivor. Large/unknown arrays retain complete discovery. */
-export function nextResidentMembershipValues379<T extends Identity>(previous:readonly T[],slots:ReadonlyMap<number,number>,removed:ResourceStructureCandidate['removed'],writes:ReadonlyMap<number,T>,appended:readonly T[]):T[] {
+export function nextResidentMembershipValues379<T extends Identity>(previous:readonly T[],slots:ReadonlyMap<number,number>,removed:ResourceStructureCandidate['removed'],writes:ReadonlyMap<number,T>,appended:readonly T[],resolved?:readonly (number|undefined)[]):T[] {
  if(removed.length<=MAX_NATIVE_REMOVALS&&isOrdinaryResidentOwnerArray379(previous)&&Object.getOwnPropertyDescriptor(Array.prototype,'splice')?.value===nativeSplice&&Object.getOwnPropertyDescriptor(Array.prototype,Symbol.iterator)?.value===nativeIterator){
-  const values=residentOwnerArraySlice379(previous);
+  const values=resolved?copyResidentDenseArray379(previous):residentOwnerArraySlice379(previous);
   if(isOrdinaryResidentOwnerArray379(values)){
-   for(const [id,row]of writes){const slot=slots.get(id);if(slot!==undefined)values[slot]=row;}
+   if(resolved){let i=0;for(const row of writes.values()){const slot=resolved[i++];if(slot!==undefined)values[slot]=row;}}
+   else for(const [id,row]of writes){const slot=slots.get(id);if(slot!==undefined)values[slot]=row;}
    const ordinals=removed.map(row=>row.beforeOrdinal).sort((a,b)=>b-a);
    for(let i=0;i<ordinals.length;){const last=ordinals[i++]!;let first=last;while(i<ordinals.length&&ordinals[i]===first-1){first--;i++;}Reflect.apply(nativeSplice,values,[first,last-first+1]);}
    for(const row of appended)Object.defineProperty(values,values.length,{value:row,enumerable:true,writable:true,configurable:true});
