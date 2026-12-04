@@ -287,7 +287,8 @@ export function createEnvironmentAssetCatalog(context:GraphicsStyleContext):Cata
         const doors=new DoorLayer();previewCall(doors,doors.update,record,false,true);doors.present(0);group.add(doors.group);dispose.push(()=>doors.dispose());for(const p of previewCall(undefined,doorLeafParts,record,false))boundsReader.add(bounds,p);
       }
       if(hasTurretModel(structure.kind)){
-        const top=miniTurretTopPartsForStructure(structure);boxes.set(group,'catalog:turret-top',top);for(const p of top)boundsReader.add(bounds,p);
+        // One namespaced head per turret kind: a shared key let each head replace the previous one.
+        const top=miniTurretTopPartsForStructure(structure);boxes.set(group,`catalog:${kind}:turret-top`,top);for(const p of top)boundsReader.add(bounds,p);
       }
       if(kind==='wind-turbine'){
         const wind=new WindLayer();previewCall(wind,wind.adopt,record,true);wind.present(0);group.add(wind.group);dispose.push(()=>wind.dispose());

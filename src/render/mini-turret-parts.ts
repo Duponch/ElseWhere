@@ -46,8 +46,9 @@ export function projectileGunTurret(projectile:WorldProjectile):TurretKind|undef
   }
 }
 
-/** All cast pieces share one faceted resident mesh, including the stationary
- * foam and mortar hardware. Their construction ghosts read these same parts. */
+/** Every head piece is a plain block, like the colonists, animals and
+ * furniture: square barrels and boxy housings, no round or faceted drum.
+ * Their construction ghosts read these same parts. */
 export function miniTurretTopPartsForStructure(s:Structure,view:TurretTopView=inactive,ry=miniTurretFacing(s,view)):Placement[] {
   if(!hasTurretModel(s.kind))return [];
   const center=turretFootprintCenter(s),sin=Math.sin(ry),cos=Math.cos(ry),parts:Placement[]=[];
@@ -57,60 +58,61 @@ export function miniTurretTopPartsForStructure(s:Structure,view:TurretTopView=in
       sx:width,sy:height,sz:depth,rx,ry,color:tint,shape:'turret-cast'});
   };
   const [muzzleY,muzzleZ]=turretMuzzle[s.kind];
-  const drum=(x:number,y:number,z:number,diameter:number,length:number,tint:number)=>part(x,y,z,diameter,length,diameter,tint,horizontal);
-  const bore=(x:number,y:number,z:number,diameter:number)=>drum(x,y,z-.003,diameter,.007,graphite);
+  // A barrel is a square bar along the facing; its dark bore is a thin plate
+  // flush with the muzzle face, where the effects start.
+  const barrel=(x:number,y:number,z:number,size:number,length:number,tint:number)=>part(x,y,z,size,size,length,tint);
+  const bore=(x:number,y:number,z:number,size:number)=>barrel(x,y,z-.003,size,.006,graphite);
   switch(s.kind){
     case 'mini-turret':
-      part(0,.63,0,.39,.17,.42,graphite);
-      part(0,.81,-.115,.40,.22,.52,color);
-      part(0,.95,-.15,.31,.06,.36,steel);
-      part(-.219,.79,-.205,.18,.19,.3,iron);
-      part(-.219,.901,-.205,.142,.043,.218,brass);
-      drum(0,muzzleY,.29,.12,.76,iron);
-      drum(0,muzzleY,.21,.176,.18,steel);
-      drum(0,muzzleY,muzzleZ-.046,.154,.092,iron);
-      bore(0,muzzleY,muzzleZ,.095);
-      part(.156,.956,-.213,.094,.035,.092,0xcac097);
+      part(0,.63,0,.36,.16,.38,graphite);
+      part(0,.80,-.10,.40,.22,.50,color);
+      part(0,.95,-.14,.30,.08,.34,steel);
+      part(-.25,.80,-.18,.12,.18,.28,iron);
+      part(-.25,.905,-.18,.10,.03,.22,brass);
+      barrel(0,muzzleY,.30,.10,.72,iron);
+      barrel(0,muzzleY,.17,.17,.16,steel);
+      barrel(0,muzzleY,muzzleZ-.045,.15,.09,iron);
+      bore(0,muzzleY,muzzleZ,.08);
+      part(.15,.99,-.21,.09,.05,.09,0xcac097);
       break;
     case 'autocannon-turret':
-      part(0,.54,0,1.08,.22,1.04,graphite);
-      part(0,.82,-.094,1.19,.47,1.17,color);
-      part(0,1.055,-.20,1.04,.17,.86,0x596f70);
-      for(const x of [-.51,.51]){
-        part(x,.86,-.25,.25,.49,.59,0x657277);
-        part(x,1.126,-.25,.16,.047,.38,0xc29d5e);
+      part(0,.54,0,1.06,.22,1.02,graphite);
+      part(0,.82,-.10,1.16,.46,1.10,color);
+      part(0,1.10,-.22,.96,.14,.78,0x596f70);
+      for(const x of [-.52,.52]){
+        part(x,.86,-.26,.24,.46,.56,0x657277);
+        part(x,1.11,-.26,.16,.05,.36,0xc29d5e);
       }
-      drum(0,muzzleY,.20,.63,.40,iron);
-      for(const [x,y] of [[-.17,0],[.17,0],[0,.17],[0,-.17]] as const){
-        drum(x,muzzleY+y,.63,.137,1.02,iron);
-        bore(x,muzzleY+y,muzzleZ,.083);
+      barrel(0,muzzleY,.36,.52,.30,iron);
+      for(const x of [-.12,.12])for(const y of [-.12,.12]){
+        barrel(x,muzzleY+y,.83,.13,.64,iron);
+        bore(x,muzzleY+y,muzzleZ,.08);
       }
-      drum(0,muzzleY,.77,.50,.105,steel);
-      drum(0,muzzleY,1.061,.52,.11,iron);
+      barrel(0,muzzleY,.80,.40,.08,steel);
+      barrel(0,muzzleY,1.07,.42,.09,iron);
       break;
     case 'uranium-slug-turret':
-      part(0,.53,0,.89,.23,.90,iron);
-      part(0,.85,-.16,.65,.48,1.26,color);
-      part(0,1.06,-.34,.51,.31,.91,0x626e80);
-      part(.35,.871,-.50,.24,.31,.53,0xa48e5f);
-      part(-.36,.91,-.44,.15,.23,.72,steel);
-      drum(0,muzzleY,.37,.247,1.10,iron);
-      drum(0,muzzleY,1.04,.144,.78,steel);
-      drum(0,muzzleY,1.43,.32,.16,iron);
-      bore(0,muzzleY,muzzleZ,.13);
-      part(0,1.285,-.349,.173,.06,.37,0xc1bdab);
-      part(-.135,1.235,-.36,.065,.09,.29,0x929eab);
+      part(0,.53,0,.86,.22,.88,iron);
+      part(0,.85,-.16,.64,.46,1.22,color);
+      part(0,1.07,-.34,.50,.28,.88,0x626e80);
+      part(.35,.87,-.50,.22,.30,.50,0xa48e5f);
+      part(-.36,.91,-.44,.14,.22,.70,steel);
+      barrel(0,muzzleY,.36,.26,1.04,iron);
+      barrel(0,muzzleY,1.04,.15,.76,steel);
+      barrel(0,muzzleY,1.43,.32,.16,iron);
+      bore(0,muzzleY,muzzleZ,.12);
+      part(0,1.25,-.35,.17,.06,.36,0xc1bdab);
       break;
     case 'foam-turret':
-      part(0,.38,-.068,.69,.56,.63,ivory);
-      part(0,.55,-.068,.70,.098,.64,0xa99f78);
-      part(0,.682,-.068,.56,.116,.52,enamel);
-      part(0,.758,-.161,.361,.06,.262,iron);
-      part(-.239,.739,-.143,.106,.08,.102,view.active?0x80a990:0xb16151);
-      drum(0,muzzleY,.215,.22,.32,enamel);
-      drum(0,muzzleY,.407,.323,.142,steel);
-      bore(0,muzzleY,muzzleZ,.223);
-      part(.241,.37,.215,.13,.22,.16,0x719489);
+      part(0,.38,-.07,.68,.56,.62,ivory);
+      part(0,.55,-.07,.70,.10,.64,0xa99f78);
+      part(0,.68,-.07,.56,.12,.52,enamel);
+      part(0,.76,-.16,.36,.06,.26,iron);
+      part(-.24,.74,-.14,.10,.08,.10,view.active?0x80a990:0xb16151);
+      barrel(0,muzzleY,.22,.20,.32,enamel);
+      barrel(0,muzzleY,.41,.30,.14,steel);
+      bore(0,muzzleY,muzzleZ,.20);
+      part(.24,.37,.215,.13,.22,.16,0x719489);
       break;
     case 'mortar': {
       const pitch=.40, lowerY=muzzleY-Math.cos(pitch)*1.12,lowerZ=muzzleZ-Math.sin(pitch)*1.12;
@@ -140,11 +142,10 @@ export function miniTurretBaseParts(world:Pick<World,'structures'>):Placement[] 
     };
     switch(s.kind){
       case 'mini-turret':
-        base(0,.34,0,.205,.57,.205,iron);
-        for(const angle of [0,Math.PI*2/3,-Math.PI*2/3]){
-          base(Math.sin(angle)*.235,.133,Math.cos(angle)*.235,.142,.25,.377,iron,angle);
-          base(Math.sin(angle)*.366,.05,Math.cos(angle)*.366,.19,.10,.196,enamel,angle);
-        }
+        base(0,.06,0,.66,.12,.66,enamel);
+        base(0,.15,0,.44,.06,.44,iron);
+        base(0,.38,0,.20,.46,.20,iron);
+        for(const dx of [-.26,.26])for(const dz of [-.26,.26])base(dx,.135,dz,.10,.03,.10,steel);
         break;
       case 'autocannon-turret':
         base(0,.135,0,1.63,.27,1.42,iron);
@@ -155,9 +156,9 @@ export function miniTurretBaseParts(world:Pick<World,'structures'>):Placement[] 
         }
         break;
       case 'uranium-slug-turret':
-        base(0,.107,0,1.30,.20,1.40,0x576a75,Math.PI/4);
-        base(0,.299,0,.94,.33,.94,0x7a8990,Math.PI/4);
-        for(const dx of [-.56,.56])for(const dz of [-.56,.56])base(dx,.131,dz,.21,.24,.21,iron,Math.PI/4);
+        base(0,.10,0,1.40,.20,1.40,0x576a75);
+        base(0,.31,0,.92,.22,.92,0x7a8990);
+        for(const dx of [-.56,.56])for(const dz of [-.56,.56])base(dx,.14,dz,.22,.26,.22,iron);
         break;
       case 'foam-turret':
         base(0,.100,0,.80,.20,.73,0x586f6e);
@@ -165,7 +166,7 @@ export function miniTurretBaseParts(world:Pick<World,'structures'>):Placement[] 
         break;
       case 'mortar':
         base(0,.075,0,1.33,.15,1.28,0x666d63);
-        base(0,.18,-.09,.73,.11,.73,0x828673,Math.PI/4);
+        base(0,.18,-.09,.72,.10,.72,0x828673);
         for(const dx of [-.47,.47])base(dx,.174,.02,.22,.17,.86,0x777e70);
         break;
     }

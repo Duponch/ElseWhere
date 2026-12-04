@@ -1,17 +1,20 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three/webgpu';
 
-/** Eight flat side charts and two caps. Each chart shares its actual corners;
- * the caps need neither an interpolated centre nor an extra seam vertex. */
+/** The turret pieces are plain blocks, like the rest of the low-poly cast:
+ * four flat side charts and two caps, each chart with its own corners. The
+ * pieces keep their own batch so their pitch rotates in the same order as
+ * the built model, its construction ghost and its portrait. */
 export function createTurretCastGeometry():BufferGeometry {
-  const sides=8,step=2*Math.PI/sides;
-  const ring=Array.from({length:sides},(_,i)=>[Math.sin(i*step),Math.cos(i*step)] as const);
+  const sides=4,step=2*Math.PI/sides,half=Math.SQRT1_2;
+  // Corners sit at 45° between the axes, so every face normal is an axis.
+  const ring=Array.from({length:sides},(_,i)=>[Math.round(Math.sin((i+.5)*step)/half),Math.round(Math.cos((i+.5)*step)/half)] as const);
   const positions:number[]=[],normals:number[]=[],uv:number[]=[],indices:number[]=[];
   const vertex=(i:number,y:number,nx:number,ny:number,nz:number,u:number,v:number)=>{
     const [x,z]=ring[i%sides]!;
     positions.push(.5*x,y,.5*z);normals.push(nx,ny,nz);uv.push(u,v);
   };
   for(let i=0;i<sides;i++){
-    const start=positions.length/3,normal=(i+.5)*step,nx=Math.sin(normal),nz=Math.cos(normal);
+    const start=positions.length/3,normal=(i+1)*step,nx=Math.round(Math.sin(normal)),nz=Math.round(Math.cos(normal));
     vertex(i,-.5,nx,0,nz,i/sides,0);
     vertex(i+1,-.5,nx,0,nz,(i+1)/sides,0);
     vertex(i,.5,nx,0,nz,i/sides,1);

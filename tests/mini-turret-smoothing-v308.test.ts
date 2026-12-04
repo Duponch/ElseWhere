@@ -25,13 +25,15 @@ test('a crossing at ±pi takes the short turn in either direction',()=>{
   expect(miniTurretShortAngle(-Math.PI+.03,Math.PI-.02)).toBeCloseTo(-.05);
 });
 
-test('one indexed casting preserves every planar face, with shared corners and centreless caps',()=>{
+test('the turret pieces are plain blocks: four axis faces with shared corners and centreless caps',()=>{
   const geometry=createTurretCastGeometry(),position=geometry.getAttribute('position'),normal=geometry.getAttribute('normal');
   try{
     const sideDirections=new Set<string>();
     for(let i=0;i<normal.count;i++)if(normal.getY(i)===0)sideDirections.add(`${normal.getX(i)},${normal.getZ(i)}`);
     const sides=sideDirections.size,index=geometry.getIndex()!;
-    expect(sides).toBe(8);
+    expect(sides).toBe(4);
+    expect([...sideDirections].sort()).toEqual(['-1,0','0,-1','0,1','1,0']);
+    for(let i=0;i<position.count;i++)for(const v of [position.getX(i),position.getY(i),position.getZ(i)])expect(Math.abs(v)).toBeCloseTo(.5,6);
     expect(position.count).toBe(sides*4+sides*2);
     expect(index.count/3).toBe(sides*2+(sides-2)*2);
     const a=new Vector3(),b=new Vector3(),c=new Vector3(),facing=new Vector3();
