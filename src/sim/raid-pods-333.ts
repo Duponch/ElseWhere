@@ -1,3 +1,4 @@
+import {preparedAssistPod490} from './assist-prepared-490.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
 import {civilianAdmissionFits} from './civilian-away.ts';
 import {effectiveCore297} from './core-phase-297.ts';
@@ -25,7 +26,7 @@ export function advanceRaidPods333(w:World,group:RaidGroup):void {
   });
 }
 
-type DropBody=(pod:RaidPod333,index:number,cell:Cell)=>{pawn:Pawn;piles:MaterialPile[];nextId:number}|null;
+type DropBody=(pod:RaidPod333,index:number,cell:Cell)=>{pawn:Pawn;piles:MaterialPile[];nextId:number;commit?():boolean}|null;
 
 export function advancePersonDropPods333(w:World,arrival:RaidArrival333,body:DropBody):boolean {
   const pods=arrival.pods;if(!pods)return false;
@@ -40,7 +41,7 @@ export function advancePersonDropPods333(w:World,arrival:RaidArrival333,body:Dro
       pod.roofHit=true;
       changed=true;
     }
-    if(core>=pod.openAtCore&&openRaidPod333(w,pod,i,core,body))changed=true;
+    if(core>=pod.openAtCore&&openRaidPod333(w,arrival,pod,i,core,body))changed=true;
   }
   return changed;
 }
@@ -51,12 +52,14 @@ const actorCells=(w:World):Set<number>=>{
 };
 /** The raider is born at the opening, with the identity reserved at the
  * arrival. A pod with no free cell around it stays closed until there is one. */
-function openRaidPod333(w:World,pod:RaidPod333,index:number,core:number,body:DropBody):boolean {
-  if(!w.foodPolicies[0]||!civilianAdmissionFits(w,1,3)||!Number.isSafeInteger(w.nextId+3))return false;
+function openRaidPod333(w:World,arrival:RaidArrival333,pod:RaidPod333,index:number,core:number,body:DropBody):boolean {
+  const prepared=preparedAssistPod490(w,arrival,pod);
+  // Prepared owners already reserve their people and goods. Only slag is new.
+  if(!w.foodPolicies[0]||!(prepared?civilianAdmissionFits(w,0,1):civilianAdmissionFits(w,1,3))||!Number.isSafeInteger(w.nextId+(prepared?1:3)))return false;
   const busy=actorCells(w),free=(c:Cell)=>!busy.has(c.z*w.width+c.x)&&canStandAt(w,c);
   const cell=free(pod.cell)?pod.cell:nearbyGround(w,pod.cell).find(free);if(!cell)return false;
   const made=body(pod,index,{x:cell.x,z:cell.z});
-  if(!made)return false;
+  if(!made||made.commit&&!made.commit())return false;
   w.pawns.push(made.pawn);appendPileEntries(w.piles,...made.piles);w.nextId=made.nextId;pod.openedAtCore=core;
   busy.add(cell.z*w.width+cell.x);
   const slag=nearbyGround(w,pod.cell).find(c=>free(c)&&!groundPile(w,c));

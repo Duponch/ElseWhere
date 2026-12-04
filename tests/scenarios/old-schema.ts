@@ -76,7 +76,10 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * receipts for rejection. Take a neutral 487 checkpoint before binding the
  * imported collection, with its normal medicine stocks and patient request.
  * Schema 489 keeps the allied Lord's panic counters and fleeing state for
- * rejection. Take neutral 488 fixtures before creating the new group. */
+ * rejection. Take neutral 488 fixtures before creating the new group.
+ * Schema 490 keeps the actual pawn and possessions held in each allied pod
+ * for rejection. Take neutral 489 fixtures before the calls that prepare
+ * these originals, or use a pod prepared by the historical constructor. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

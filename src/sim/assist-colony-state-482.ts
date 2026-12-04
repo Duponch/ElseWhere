@@ -1,6 +1,6 @@
 import type {RaidArrival333} from './raid-arrival-333.ts';
 import type {RaidComposition} from './raid-state.ts';
-import type {Cell,Pawn,World} from './types.ts';
+import type {Cell,MaterialPile,Pawn,World} from './types.ts';
 import type {VisitorDig390} from './visitor-digging-390.ts';
 
 export const ASSIST_COLONY_SCHEMA_482=482;
@@ -24,7 +24,10 @@ export interface AssistColonyGroup482 {
   roster?:RaidComposition;
   /** Prospective or authoritative RWS receipt. Historical saves omit it. */
   panic489?:AssistPanic489;
+  /** Actual unpublished originals made before this prospective pod departure. */
+  prepared490?:AssistPrepared490[];
 }
+export interface AssistPrepared490 {heldAtCore:number;pawn:Pawn;items:MaterialPile[]}
 export interface AssistPanicMental489 {
   pawnId:number;
   /** MentalState.age in Core ticks, independent of ticksInToil. */

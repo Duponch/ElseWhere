@@ -1,3 +1,4 @@
+import {validAssistPrepared490} from './assist-prepared-save-490.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {assistGroupOf482,type AssistColonyGroup482} from './assist-colony-state-482.ts';
 import {isRaidArrivalMode333,raidPodOpenDelay333,RAID_POD_ROOF_CORE_333} from './raid-arrival-333.ts';
@@ -21,7 +22,7 @@ export function validAssistColony482(w:World,version:number,occupied?:{add(id:nu
     newIds.add(id);return true;
   }
   for(const entry of state.groups){
-    if(!exact(entry,['id','factionId','members','origin','phaseAtCore','phase','fallback'],['startedAtCore','lordId','exit','defense','lastHarmAtCore','arrival','roster','breaches','panic489']))return false;
+    if(!exact(entry,['id','factionId','members','origin','phaseAtCore','phase','fallback'],['startedAtCore','lordId','exit','defense','lastHarmAtCore','arrival','roster','breaches','panic489','prepared490']))return false;
     const g=entry as unknown as AssistColonyGroup482;
     if(!integer(g.id,1,w.nextId-1)||!claim(g.id)||!integer(g.factionId,1,registry.nextFactionId-1)||g.factionId===registry.playerFactionId||
        !registry.factions.some(f=>f.id===g.factionId&&!f.hidden&&!f.lifecycle259?.temporary)||!['natural','radio','rws'].includes(g.origin)||
@@ -86,6 +87,7 @@ export function validAssistColony482(w:World,version:number,occupied?:{add(id:nu
       }
       if(!waiting.size&&a.pods.every(pod=>core>=pod.openedAtCore!+30))return false;
     }
+    if(!validAssistPrepared490(w,g,waiting,claim))return false;
     for(const id of g.members){
       if(!integer(id,1,w.nextId-1)||memberIds.has(id))return false;
       memberIds.add(id);
