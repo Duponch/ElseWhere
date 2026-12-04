@@ -49,3 +49,19 @@ test('a decoded legacy grid rejects both future fog flags and invalid cell recor
     expect(final.world).toBe(checked.world);
   }
 });
+
+test('a decoded legacy grid checks the bare substrate and still rejects every prospective modifier',()=>{
+  const raw=JSON.parse(save('v101/atelier.json'));
+  const terrain='Invalid version 101 save: Invalid terrain grid.';
+  for(const [forged,expected] of [
+    [{terrain:'rock',stone:'unknown-stone'},terrain],
+    [{terrain:'rock',stone:'granite',smoothedWall367:true},'Invalid historical save: Future natural wall smoothing.'],
+    [{terrain:'rock',stone:'granite',bridge:true},terrain],
+    [{terrain:'water-shallow'},terrain],
+  ] as const){
+    raw.tiles[raw.tiles.length-1]=forged;
+    const text=JSON.stringify(raw),checked=load(text,true),final=load(text,false);
+    expect(checked.world).toBe(`refused: ${expected}`);
+    expect(final.world).toBe(checked.world);
+  }
+});

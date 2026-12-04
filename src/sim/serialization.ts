@@ -20,7 +20,7 @@ import {validHumanIngestionOwners299} from './human-ingestion-save-299.ts';
 import {validIdleWanderOwners300} from './idle-wander-save-300.ts';
 import {isSchema298OrLater} from './schema-compatibility-257.ts';
 import {validFactionCommsTransportForSnapshot298} from './faction-comms-save-298.ts';
-import {validVictoryContentHistorical298,validShipComputerSensorsBuilding298,validShipComputerSensorsField298} from './victory-content-save-298.ts';
+import {validDecodedVictoryHistory298,validVictoryContentHistorical298,validShipComputerSensorsBuilding298,validShipComputerSensorsField298} from './victory-content-save-298.ts';
 import {isFurnitureCSchema363,FURNITURE_C_KINDS_363,FURNITURE_C_JOB_KINDS_363} from './furniture-c-363.ts';
 import {isStrawCouchSchema365} from './straw-couch-365.ts';
 import {isJoyTablesSchema354,JOY_TABLE_KINDS_354} from './joy-tables-354.ts';
@@ -110,7 +110,7 @@ import {validLocalGeyserCampaignRaw256,validLocalGeyserEnvelope256} from './loca
 import {registerGeyserIdentities256} from './local-geyser-save-256.ts';
 import {animalContentsOwner256} from './animal-local-contents-256.ts';
 import {validExplorationCampaignRaw256} from './exploration-campaign-save-256.ts';
-import {validateExploration256} from './exploration-save-256.ts';
+import {validateDecodedExploration256,validateExploration256} from './exploration-save-256.ts';
 import {validLocalRoadPropsState256} from './local-road-props-save-256.ts';
 import {validGroupForageHistoricalTransport256} from './group-forage-save-256.ts';
 import {validCollapsedRock256,registerCollapsedRockIdentities256,excavatedCollapsedRock256,admittedRoofTerrain256} from './collapsed-rocks-256.ts';
@@ -128,7 +128,7 @@ import {migrateWorldRegistry,hasLoadedRoot,registeredCampaign} from './world-map
 import type {CampaignState} from './world-map-state.ts';
 import {isWetTerrain} from './shallow-water.ts';
 import {validGroupFreightHistoricalTransport} from './group-freight-save.ts';
-import {validDeteriorationHistoricalTransport,validDeteriorationTransport} from './deterioration-save.ts';
+import {validDecodedDeteriorationHistory,validDeteriorationHistoricalTransport,validDeteriorationTransport} from './deterioration-save.ts';
 import {createDeteriorationState} from './deterioration-content.ts';
 import {validBurnApparelHistoricalTransport,validBurnApparelTransport} from './burn-apparel-save.ts';
 import {validGroupProvisionsHistoricalTransport} from './group-provisions-save.ts';
@@ -144,7 +144,7 @@ import {validTuqueCatalogueTransport,validTuqueCatalogueDomains} from './tuque-c
 import {validDevilstrandTransport358} from './devilstrand-358.ts';
 import {validSpecialTextileTransport383} from './special-textiles-383.ts';
 import {validShieldImpact397} from './shield-impact-397.ts';
-import {validReconCatalogueTransport} from './recon-catalogue-save.ts';
+import {validDecodedReconCatalogueTransport,validReconCatalogueTransport} from './recon-catalogue-save.ts';
 import {isConstructionLightPlant,constructionFinalWipesPlants} from './construction-plants.ts';
 import {validateTreeTransport,registerTreeThingIds,validTreeJobShape,validPlantTargetShape} from './tree-transfer-save.ts';
 import {isPlantDesignationJob} from './tree-transfer.ts';
@@ -459,7 +459,7 @@ function validateCampaignSchema(input:unknown,version:Parameters<typeof validate
     if(!validPhaseCore297(input,version))return ['Invalid or future campaign physical phase.'];
     if(!validShipEscapeHistorical298(input,version))return ['Historical save contains future escaped-ship data.'];
     if(record(input)&&'escapedShips298' in input&&!validEscapedShipsEnvelope298(input,version,Number(input.tick),Number(input.nextId),isSchema298OrLater(Number(version))?effectiveCore297(input as unknown as World):undefined))return ['Invalid escaped-ship campaign envelope.'];
-    if(!validVictoryContentHistorical298(input,version))return ['Invalid or future victory content.'];
+    if(!(construction===decodedSaveConstruction379?validDecodedVictoryHistory298:validVictoryContentHistorical298)(input,version))return ['Invalid or future victory content.'];
     if(!validCoreMoveHistoricalTransport297(input,version))return ['Invalid or future captured Core movement.'];
     if(record(input)&&!validPopulationGain320(input.populationGainCore320,Number(version),Number(input.tick)))return ['Invalid or future population adaptation.'];
     if(record(input)&&!validSimpleWorkTab344(input,Number(version)))return ['Invalid or future Work tab mode.'];
@@ -545,9 +545,18 @@ function migrationStep(chain:{origin?:number},version:number):boolean {
   if(verifyMigrationSteps()||chain.origin===version)return true;
   reportMigrationStep(version);return false;
 }
+/** A decoded tile with none of the modifiers checked by the full terrain
+ * validator has only its historical substrate and optional stone left to test.
+ * Presence, including inherited markers, sends the cell through every guard. */
+function validBareDecodedTerrain255(tile:Record<string,unknown>,version:number):boolean|undefined {
+  if(Object.getPrototypeOf(tile)!==Object.prototype||'mineable' in tile||'collapsedRock' in tile||'smoothedWall367' in tile
+    ||'bridge' in tile||tile.floor!==undefined||tile.snowDepth!==undefined)return undefined;
+  return admittedRoofTerrain256(tile.terrain,version)&&validStoneIdentity(tile.stone,tile.terrain,version);
+}
 function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 | 61 | 62 | 63 | 64 | 65 | 66 | 67 | 68 | 69 | 70 | 71 | 72 | 73 | 74 | 75 | 76 | 77 | 78 | 79 | 80 | 81 | 82 | 83 | 84 | 85 | 86 | 87 | 88 | 89 | 90 | 91 | 101 | 103 | 104 | 105 | 106 | 109 | 119 | 120 | 121 | 122 | 123 | 124 | 125 | 127 | 134 | 135 | 138 | 139 | 141 | 143 | 144 | 148 | 150 | 152 | 154 | 155 | 156 | 157 | 159 | 160 | 161 | 162 | 163 | 164 | 165 | 166 | 167 | 168 | 169 | 170 | 171 | 172 | 173 | 174 | 175 | 176 | 177 | 178 | 179 | 180 | 181 | 182 | 183 | 184 | 185 | 186 | 187 | 188 | 189 | 190 | 191 | 192 | 193 | 194 | 195 | 196 | 197 | 198 | 199 | 200 | 201 | 202 | 203 | 204 | 205 | 206 | 207 | 208 | 209 | 210 | 211 | 212 | 213 | 214 | 215 | 216 | 217 | 218 | 219 | 220 | 221 | 222 | 223 | 224 | 225 | 226 | 227 | 228 | 229 | 230 | 231 | 232 | 233 | 234 | 235 | 236 | 237 | 238 | 239 | 240 | 241 | 242 | 243 | 244 | 245 | 246 | 247 | 248 | 249 | 250 | 251 | 252 | 253 | 254 | 255 | 256 | 257 | 258 | 259 | 260 | 261|262|263|264|265|266|267|268|269|270|271|272|273|274|275|276|277|278|279|280|281|282|283|284|285|286|287|288|289|290|291|292|293|294|295|296|297|298|299|300|301|302|303|304|305|306|307|308|309|310|311|312|313|314|315|316|317|318|319|320|321|322|323|324|325|326|327|328|329|330|331|332|333|334|335|336|337|338|339|340|341|342|343|344|345|346|347|348|349|350|351|352|353|354|355|356|357|358|359|360|361|362|363|364|365|366|367|368|369|370|371|372|373|374|375|376|377|378|379|380|381|382|383|384|385|386|387|388|389|390|391|392|393|394|395|396|397|398|399|400|401|402|403|404|405|406|407|408|409|410|411|412|413|414|415|416|417|418|419|420|421|422|423|424|425|426|427|428|429 | 430 | 431 | 432 | 433 | 434 | 435 | 436 | 437 | 438 | 439 | 440 | 441 | 442 | 443 | 444 | 445 | 446 | 447 | 448 | 449 | 450 | 451 | 452 | 453 | 454 | 455 | 456 | 457 | 458 | 459 | 460 | 461 | 462 | 463 | 464 | 465 | 466 | 467 | 468 | 469 | 470 | 471 | 472 | 473 | 474 | 475 | 476 | 477 | 478 | 479 | 480 | 481 | 482 | 483 | 484 | 485 | 486 | 487 | 488 | 489 | 490 | 491 | 492 | 493, relationshipContext = true,registeredIds?:Set<number>,generatedContext?:{readonly calendarOrigin:number;readonly settlement?:true;readonly settlementDimensions?:Readonly<{width:number;height:number}>;readonly worldTarget263?:WorldTargetGenerated263},registeredNonStartingSettlement=false,construction=publicSaveConstruction379): string[] {
   reportMigrationStep(version);
   const legacyV2 = version === 2;
+  const decoded=construction===decodedSaveConstruction379;
   const errors: string[] = [];
   if (!record(raw)) return ['World must be an object.'];
   if(!validDeveloperPlacements381(raw as unknown as World,version))return ['Invalid or future local developer placement evidence.'];
@@ -555,7 +564,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   if(!construction.transport(raw,version))return ['Invalid or future local construction permission/material provenance.'];
   if(!validPhaseCore297(raw,version))return ['Invalid or future local physical phase.'];
   if(!validCorePathBudget297(raw,version,Number(raw.tick),isCorePhysicalSchema297(version)?Number(raw.phaseCore297):0))return ['Invalid or future actual local path budget.'];
-  if(!validVictoryContentHistorical298(raw,version))return ['Invalid or future local victory content.'];
+  if(!(decoded?validDecodedVictoryHistory298:validVictoryContentHistorical298)(raw,version))return ['Invalid or future local victory content.'];
   if(!validCoreMoveHistoricalTransport297(raw,version))return ['Invalid or future local captured Core movement.'];
   if(!validWallDoorHistoricalTransport296(raw,version))return ['Invalid or future local wall-door successor data.'];
   if(!validMineVeinTransport437(raw,version))return ['Invalid or future vein designation.'];
@@ -570,7 +579,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   if(!validLocalRoadInfoEnvelope256(raw,version))return ['Invalid local road state.'];
   if(!validLocalGeyserEnvelope256(raw,version,Number(raw.tick),Number(raw.nextId)))return ['Invalid local geyser state.'];
   if(!validAncientShrineWarningEnvelope256(raw,version,Number(raw.tick),Number(raw.nextId)))return ['Invalid or future ancient shrine warning.'];
-  const explorationErrors=validateExploration256(raw,version,construction===decodedSaveConstruction379);if(explorationErrors.length)return explorationErrors;
+  const explorationErrors=(decoded?validateDecodedExploration256:validateExploration256)(raw,version);if(explorationErrors.length)return explorationErrors;
   if(!validGroupForageHistoricalTransport256(raw,version))return ['Future local caravan foraged ownership.'];
   if(!validSecondarySiteShape(raw,version))return ['Invalid or future second-site authority.'];
   if(!validTuqueCatalogueDomains(raw,version))return ['Future tuque catalogue content.'];
@@ -596,7 +605,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   if(!validSmithingCatalogueDomains267(input,version))errors.push('Future smithing catalogue content.');
   if(!validBrewingCatalogueDomains265(input,version))errors.push('Future brewing catalogue content.');
   if(!validPemmicanCatalogueDomains(input,version))errors.push('Future pemmican catalogue content.');
-  if(!validReconCatalogueTransport(input,version,construction===decodedSaveConstruction379))errors.push('Future armor catalogue content.');
+  if(!(decoded?validDecodedReconCatalogueTransport:validReconCatalogueTransport)(input,version))errors.push('Future armor catalogue content.');
   if (input.schemaVersion !== version) errors.push('Unsupported schema version; migrate older saves through deserializeWorld.');
   if (!integer(input.seed, 0, 0xffffffff) || !integer(input.rng, 1, 0xffffffff)) errors.push('Invalid deterministic random state.');
   if (!integer(input.tick, 0) || !integer(input.nextId, 1)) errors.push('Invalid tick or nextId.');
@@ -633,7 +642,15 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   const tiles = input.tiles as unknown[];
   const terrainMeta=input.developerTest381===true?{schemaVersion:version,site:input.site as World['site'],developerTest381:true as const,developerPlacements381:input.developerPlacements381 as World['developerPlacements381']}:{schemaVersion:version,site:input.site as World['site']};
   const validRoofTerrain=(value:unknown):value is import('./types.ts').Terrain=>admittedRoofTerrain256(value,version);
-  if (tiles.length !== size || tiles.some((tile,index) => !record(tile) || !validMineableTile256(tile,version,(input.site as World['site'])?.revision===3,Number(input.nextId)) ||!validSmoothFloorTile281(tile as unknown as World['tiles'][number],version)||!validSmoothWallTile367(tile as unknown as World['tiles'][number],version)|| !validCollapsedRock256(tile,version,Number(input.nextId),validRoofTerrain) || !validMarshTile(tile as unknown as import('./types.ts').Tile,version,terrainMeta,index) || !validStoneIdentity(tile.stone,tile.collapsedRock?(tile.collapsedRock as import('./collapsed-rocks-256.ts').CollapsedRock256).terrain:tile.terrain,version)||!validBridgeTile(tile,version))) errors.push('Invalid terrain grid.');
+  const bareDecoded=decoded&&version<256;
+  if(tiles.length!==size||tiles.some((tile,index)=>{
+    if(!record(tile))return true;
+    if(bareDecoded){const valid=validBareDecodedTerrain255(tile,version);if(valid!==undefined)return !valid;}
+    return !validMineableTile256(tile,version,(input.site as World['site'])?.revision===3,Number(input.nextId))
+      ||!validSmoothFloorTile281(tile as unknown as World['tiles'][number],version)||!validSmoothWallTile367(tile as unknown as World['tiles'][number],version)
+      ||!validCollapsedRock256(tile,version,Number(input.nextId),validRoofTerrain)||!validMarshTile(tile as unknown as import('./types.ts').Tile,version,terrainMeta,index)
+      ||!validStoneIdentity(tile.stone,tile.collapsedRock?(tile.collapsedRock as import('./collapsed-rocks-256.ts').CollapsedRock256).terrain:tile.terrain,version)||!validBridgeTile(tile,version);
+  }))errors.push('Invalid terrain grid.');
   if (!stock(input.stock)) errors.push('Invalid derived stock.');
   const coord = (item: Record<string, unknown>): boolean => integer(item.x, 0, (input.width as number) - 1) && integer(item.z, 0, (input.height as number) - 1);
   const ids = new Set<number>();
@@ -752,7 +769,6 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   if(!errors.length){
     // The decoded graph stays unchanged during this validation. Reuse the
     // existing strict staging reader for its repeated cooking-cell queries.
-    const decoded=construction===decodedSaveConstruction379;
     errors.push(...validateCooking(input,version,ids,decoded,decoded));
   }
   if(!errors.length&&!validDeveloperBills381(input as unknown as World))errors.push('Invalid developer bill owner or locked production.');
@@ -843,7 +859,9 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   errors.push(...validateResearch(world,version));
   if(!validBiofuelTransport(commercialWorld,version))errors.push('Invalid biofuel content, original owner or fuel transport.');
   if(!validAllowedAreaTransport(commercialWorld,version))errors.push('Invalid or future allowed area, original assignment or return.');
-  if(!validDeteriorationTransport(world,version))errors.push('Invalid or future deterioration clock or owner.');
+  const validDeterioration=decoded&&version<252
+    ?validDecodedDeteriorationHistory(world,version):validDeteriorationTransport(world,version);
+  if(!validDeterioration)errors.push('Invalid or future deterioration clock or owner.');
   if(!validBurnApparelTransport(world,version))errors.push('Invalid or future apparel-burning recipe, filter or owner.');
   if(!validSmeltingTransport(commercialWorld,version))errors.push('Invalid or future smelting content, filter or owner.');
   if(!validNutrientPasteTransport(commercialWorld,version))errors.push('Invalid nutrient paste content, source or transport.');

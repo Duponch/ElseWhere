@@ -15,7 +15,7 @@ const ownData=(v:object,key:string)=>{
 const DOMAINS=['pawns','structures','jobs','packed','piles','wildlife','startingArrival','group','groupLosses',
  'scout','commercialTrip','civilianPost','visitors','podRescues','banishedDepartures378','raids','prisonDepartures','arrivals','quests','orbital'] as const;
 const SKIP=new Set(['tiles','resources','planet']);
-function noOwnedClock(value:unknown,active=new WeakSet<object>()):boolean {
+function noOwnedClock(value:unknown,active=new WeakSet<object>(),decodedSave=false):boolean {
  if(!value||typeof value!=='object')return true;
  if(active.has(value))return false;
  active.add(value);
@@ -24,18 +24,18 @@ function noOwnedClock(value:unknown,active=new WeakSet<object>()):boolean {
   for(const key of Reflect.ownKeys(value)){
    if(typeof key!=='string')return false;
    if(SKIP.has(key))continue;
-   const d=Object.getOwnPropertyDescriptor(value,key)!;
-   if(!Object.hasOwn(d,'value'))return false;
-   const child=d.value;
-   if(child&&typeof child==='object'&&!noOwnedClock(child,active))return false;
+   const d=decodedSave?undefined:Object.getOwnPropertyDescriptor(value,key)!;
+   if(!decodedSave&&!Object.hasOwn(d!,'value'))return false;
+   const child=decodedSave?(value as Record<string,unknown>)[key]:d!.value;
+   if(child&&typeof child==='object'&&!noOwnedClock(child,active,decodedSave))return false;
   }
   return true;
  }finally{active.delete(value);}
 }
-function domainsClear(w:Record<string,unknown>,structures?:(value:unknown)=>boolean):boolean {
+function domainsClear(w:Record<string,unknown>,structures?:(value:unknown)=>boolean,decodedSave=false):boolean {
  return DOMAINS.every(key=>{
   const value=ownData(w,key).value;
-  return key==='structures'&&structures?structures(value):noOwnedClock(value);
+  return key==='structures'&&structures?structures(value):noOwnedClock(value,undefined,decodedSave);
  });
 }
 function worldRecord(value:unknown):Record<string,unknown>|undefined {
@@ -49,18 +49,25 @@ function worldRecord(value:unknown):Record<string,unknown>|undefined {
 /** Runs before any migration/reconstruction can discard a future local field.
  * Explicit undefined, inherited fields and getter domains are not absence. */
 export function validDeteriorationHistoricalTransport(value:unknown,version:number):boolean {
+ return validHistoricalTransport(value,version,false);
+}
+/** Private decoded save graph, before version 252. */
+export function validDecodedDeteriorationHistory(value:unknown,version:number):boolean {
+ return validHistoricalTransport(value,version,true);
+}
+function validHistoricalTransport(value:unknown,version:number,decodedSave:boolean):boolean {
  try{
   if(version>=252)return true;
   const w=worldRecord(value);if(!w)return false;
-  if(ownData(w,'deterioration').present||!domainsClear(w))return false;
+  if(ownData(w,'deterioration').present||!domainsClear(w,undefined,decodedSave))return false;
   const secondary=ownData(w,'secondarySite');
   if(secondary.present){
    if(!record(secondary.value))return false;
    const map=ownData(secondary.value,'map');
-   if(!record(map.value)||ownData(map.value,'deterioration').present||!domainsClear(map.value))return false;
+   if(!record(map.value)||ownData(map.value,'deterioration').present||!domainsClear(map.value,undefined,decodedSave))return false;
   }
   // Sparse records are outside packet.world until Decoder reconstruction.
-  return w===value||record(value)&&['structures','piles'].every(key=>noOwnedClock(ownData(value,key).value));
+  return w===value||record(value)&&['structures','piles'].every(key=>noOwnedClock(ownData(value,key).value,undefined,decodedSave));
  }catch{return false;}
 }
 

@@ -5,7 +5,14 @@ import {isCoreDrug395,isDrugRecipe395,isDrugResearch395,coreDrugInVersion395,dru
 
 const RECON_ITEMS=new Set(['uranium','recon-armor','unfinished-recon-armor']);
 const MARINE_ITEMS=new Set(['marine-armor','marine-helmet','unfinished-marine-armor','unfinished-marine-helmet']);
-export function validReconCatalogueTransport(value:unknown,version:number,decodedSave=false):boolean {
+export function validReconCatalogueTransport(value:unknown,version:number):boolean {
+  return validReconCatalogue(value,version,false);
+}
+/** Private graph from the text decoder and its synchronous migrations. */
+export function validDecodedReconCatalogueTransport(value:unknown,version:number):boolean {
+  return validReconCatalogue(value,version,true);
+}
+function validReconCatalogue(value:unknown,version:number,decodedSave:boolean):boolean {
   if(version>=416)return true;
   const futureUtility=(item:unknown)=>item==='skull'||isUtilityApparel416(item)||isPackWorkpiece416(item);
   const futureItem=(item:string)=>futureUtility(item)||version<397&&(version<396&&(item==='shield-belt'||item==='unfinished-shield-belt')||isCoreDrug395(item)&&!coreDrugInVersion395(item,version)||item==='smokeleaf-leaves'||item==='smokeleaf'||version<395&&(item==='psychoid-leaves'||item==='psychoid')||version<394&&(item==='chocolate'||item==='cloth-mask'||item.endsWith('-cloth-mask'))||version<393&&MARINE_ITEMS.has(item)||version<241&&RECON_ITEMS.has(item));

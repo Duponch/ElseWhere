@@ -18,7 +18,14 @@ export function validExplorationHeader256(raw:unknown,version:number):boolean {
 export function validExplorationTile256(tile:unknown,version:number,enabled:boolean):boolean {
  if(!record(tile))return false;const fog=data(tile,'fogged');return fog.valid&&(!fog.present||isSchema256Or257(version)&&enabled&&fog.value===true);
 }
-export function validateExploration256(raw:unknown,version:number,decodedSave=false):string[] {
+export function validateExploration256(raw:unknown,version:number):string[] {
+ return validateExploration(raw,version,false);
+}
+/** Private graph from the text decoder and its synchronous migrations. */
+export function validateDecodedExploration256(raw:unknown,version:number):string[] {
+ return validateExploration(raw,version,true);
+}
+function validateExploration(raw:unknown,version:number,decodedSave:boolean):string[] {
  if(!validExplorationHeader256(raw,version))return ['Invalid local exploration marker/version.'];
  if(!record(raw))return ['Invalid exploration map.'];const tiles=data(raw,'tiles');if(!tiles.valid||!Array.isArray(tiles.value))return ['Invalid exploration tiles.'];
  if(decodedSave&&version<256){
