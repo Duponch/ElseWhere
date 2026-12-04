@@ -1,4 +1,5 @@
 import {withinCrashedShipDuty462} from './crashed-ship-mechs-462.ts';
+import {recoverWaterSpawnOnPath484} from './water-spawn-recovery-484.ts';
 import {advanceMechPsychic417} from './psychic-lance-targets-417.ts';
 import {shiftActorPath297} from './actor-path-source-297.ts';
 import {markActorRecordSource297} from './actor-record-source-297.ts';
@@ -85,7 +86,7 @@ function present(w:World,m:Mechanoid,core:number):LivingTarget|undefined {
 }
 /** Acquisition uses actual populations and one supplied pair/navigation budget.
  * Null means incomplete; it never commits a target or consumes randomness. */
-function acquire(w:World,m:Mechanoid,budget:SearchBudget,batch:MechanoidCombatBatch):{target?:LivingTarget;path?:Cell[];access?:CandidateAccess}|null {
+function acquire(w:World,m:Mechanoid,budget:SearchBudget,batch:MechanoidCombatBatch):{target?:LivingTarget;path?:Cell[];access?:CandidateAccess}|{recovered484:true}|null {
   if(!budget.remaining)return null;
   const candidates:LivingTarget[]=[];
   for(const t of [...w.pawns,...(w.wildlife?.animals??[]),...m.psychicBerserk417===undefined?[]:w.mechanoids??[]]){
@@ -96,8 +97,9 @@ function acquire(w:World,m:Mechanoid,budget:SearchBudget,batch:MechanoidCombatBa
   }
   if(!candidates.length)return {};
   budget.remaining--;
-  const places=captureMeleePlaces(w,m),reach=candidateAccess(w,m,batch.blocked(),EMPTY,true);
   candidates.sort((a,b)=>distanceSquared(m,a)-distanceSquared(m,b)||a.id-b.id);
+  if(w.schemaVersion>=484&&m.waterSpawnRecovery484&&!meleeContact(w,m,candidates[0]!,batch.blocked())&&recoverWaterSpawnOnPath484(w,m,batch.blocked()))return {recovered484:true};
+  const places=captureMeleePlaces(w,m),reach=candidateAccess(w,m,batch.blocked(),EMPTY,true);
   for(const target of candidates){
     if(meleeContact(w,m,target,batch.blocked()))return {target,path:[],access:reach};
     for(const cell of places(target))if(reach.has(cell.z*w.width+cell.x)){const path=routeToCell(w,cell,reach);if(path)return {target,path,access:reach};}
@@ -105,6 +107,7 @@ function acquire(w:World,m:Mechanoid,budget:SearchBudget,batch:MechanoidCombatBa
   return {access:reach};
 }
 function travel(w:World,m:Mechanoid,next:Cell,getLight:LightReader,blocked:Uint8Array):boolean {
+  if(w.schemaVersion>=484&&m.waterSpawnRecovery484&&recoverWaterSpawnOnPath484(w,m,blocked))return false;
   if(!canStep(w,m,next,blocked,EMPTY))return false;
   const moving=mechaAssessment(m).capacities.moving;if(moving<=.15)return false;
   const speedFactor=mechanoidDefinition(m.mechKind).moveSpeed/4.6*moving*(glowAppliesToMechanoids(w)?getLight().speedAt(m):1)*weatherMoveFactor(w,m);
@@ -147,7 +150,8 @@ export function processMechanoidCombat(w:World,m:Mechanoid,getBlocked:Navigation
   if(m.melee?.order&&!target){cancelMelee(m);m.path=[];if(duty)duty.goal=null;}
   let searched=false,access:CandidateAccess|undefined;
   if(m.mechKind!=='scyther'&&!target&&!m.planCooldown&&mechanoidGunAvailable(w,m,core,q)){
-    const plan=planMechanoidRangedPost(w,m,budget,batch,q,reach=>{access=reach;});
+    const plan=planMechanoidRangedPost(w,m,budget,batch,q,reach=>{access=reach;},
+      w.schemaVersion>=484&&m.waterSpawnRecovery484?()=>recoverWaterSpawnOnPath484(w,m,batch.blocked()):undefined);
     if(plan===null)return;
     searched=true;m.planCooldown=20;
     if(plan&&admitMechanoidRangedOrder(w,m,plan,core,q)){
@@ -157,13 +161,16 @@ export function processMechanoidCombat(w:World,m:Mechanoid,getBlocked:Navigation
   }
   if(!target&&!m.planCooldown&&!searched){
     const plan=acquire(w,m,budget,batch);
+    if(plan&&'recovered484'in plan)return;
     if(plan!==null){searched=true;access=plan.access;m.planCooldown=20;if(plan.target){const draft={rng:w.rng};m.melee={order:{targetId:plan.target.id,startedDowned:false,jobUntilCore:core+360+Math.floor(healthRandom(draft)*121)},strike:null};w.rng=draft.rng;m.path=plan.path!;target=plan.target;if(duty)duty.goal=null;}}
   }
   if(target){
     if(meleeTargetContact(w,m,target,batch.blocked())){m.path=[];m.state='idle';return;}
     const end=m.path.at(-1),safe=!!m.path[0]&&canStep(w,m,m.path[0],getBlocked(),EMPTY);
     if(!safe||!end||!meleeTargetContact(w,end,target,batch.blocked())){
-      if(budget.remaining&&!m.planCooldown){budget.remaining--;m.planCooldown=20;const places=meleePlaces(w,m,target),reach=candidateAccess(w,m,getBlocked(),EMPTY,true);let path:Cell[]|null=null;
+      if(budget.remaining&&!m.planCooldown){
+        if(w.schemaVersion>=484&&m.waterSpawnRecovery484&&recoverWaterSpawnOnPath484(w,m,getBlocked()))return;
+        budget.remaining--;m.planCooldown=20;const places=meleePlaces(w,m,target),reach=candidateAccess(w,m,getBlocked(),EMPTY,true);let path:Cell[]|null=null;
         for(const cell of places)if(reach.has(cell.z*w.width+cell.x)){path=routeToCell(w,cell,reach);if(path)break;}
         if(path)m.path=path;else{cancelMelee(m);m.path=[];m.state='idle';return;}
       }else if(!safe){m.path=[];m.state='idle';return;}
@@ -171,6 +178,7 @@ export function processMechanoidCombat(w:World,m:Mechanoid,getBlocked:Navigation
   }else if(!m.path.length){
     if(!group||!duty){m.state='idle';return;}
     if(!access&&(!budget.remaining||m.planCooldown&&!searched)){m.state='idle';return;}
+    if(w.schemaVersion>=484&&m.waterSpawnRecovery484&&recoverWaterSpawnOnPath484(w,m,getBlocked()))return;
     if(!access)budget.remaining--;m.planCooldown=20;
     if(group.phase==='staging'){
       const point=group.stage.point,reach=access??candidateAccess(w,m,getBlocked(),EMPTY,true),path=reach.has(point.z*w.width+point.x)?routeToCell(w,point,reach):null;

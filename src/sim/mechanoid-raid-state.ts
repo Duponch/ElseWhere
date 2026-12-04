@@ -10,6 +10,8 @@ export interface MechanoidRaidPolicy {
 export interface MechanoidRaidComposition { budget:number;roster:MechanoidKind[] }
 /** Mechanical raids share the existing agenda, without human retreat state. */
 export interface MechanoidRaidGroup {
+  /** Actual Destroy(Vanish) after failed water-origin recovery, not a death. */
+  vanished484?:number[];
   water481?:import('./raid-water-spawn-481.ts').WaterRaidArrival481;
   shipReactor275?:import('./ship-reactor-threats-275.ts').ShipReactorRaidSource275;
   source260?:'camp-pressure';

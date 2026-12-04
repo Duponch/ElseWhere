@@ -143,13 +143,15 @@ export function advanceMechanoidRaid(w:World,core=w.tick*10):boolean {
 function advanceMechanicalGroup(w:World,g:MechanoidRaidGroup,core:number):boolean {
   const s=w.raids!;
   if(g.lost.length===g.members.length){
-    const destroyed=g.members.filter(id=>shipCasketTerminalParticipant277(w,id,'mechanical',g.id)?.destroyed).length;
+    const destroyed=g.members.filter(id=>g.vanished484?.includes(id)||shipCasketTerminalParticipant277(w,id,'mechanical',g.id)?.destroyed).length;
     s.last={id:g.id,tick:w.tick,reason:'defended',killed:g.members.length-destroyed,...destroyed?{destroyed277:destroyed}:{},downed:0,escaped:0,
       mechanoid:true,mechComposition:{budget:g.composition.budget,roster:[...g.composition.roster]},...g.shipReactor275?{shipReactor275:{...g.shipReactor275}}:{},...g.concurrent341?{concurrent341:true as const}:{}};
     retainRaidResult261(w);s.completed++;
     if(s.mechActive===g)delete s.mechActive;else s.extraMechActive261=s.extraMechActive261!.filter(row=>row!==g);
     if(!g.shipReactor275&&!tempMapModern261(w)&&!s.active&&!mechRaidGroups261(w).length&&!s.extraActive261?.length)s.nextCheck=s.profile==='camp-pressure-v1'?null:s.cassandra!.pending[0]!;
-    w.events.push({tick:w.tick,type:'command',message:g.composition.roster.every(k=>k==='scyther')?'Les Scythers sont neutralisés. Leurs carcasses peuvent être récupérées.':'Les mécanoïdes sont neutralisés. Leurs carcasses peuvent être récupérées.'});
+    w.events.push({tick:w.tick,type:'command',message:g.vanished484?.length?
+      'Le groupe de mécanoïdes est neutralisé. Les unités disparues ne laissent aucune carcasse.':
+      g.composition.roster.every(k=>k==='scyther')?'Les Scythers sont neutralisés. Leurs carcasses peuvent être récupérées.':'Les mécanoïdes sont neutralisés. Leurs carcasses peuvent être récupérées.'});
     if(w.events.length>80)w.events.splice(0,w.events.length-80);return true;
   }
   if(g.phase==='staging'&&(core>g.stage.activatedAtCore+g.stage.delayCore||g.lost.length*10>=g.members.length*3)){
