@@ -24,7 +24,7 @@ import type { Pawn,World } from './types.ts';
 import {isLocatedSurgery475} from './surgery-state.ts';
 import {validSurgeryPickup475} from './surgery-pickup-475.ts';
 import {validSurgicalCollectionShape488} from './surgical-collection-488.ts';
-import {collectionMedicine488,medicalCollectionReason488,validMedicalDeposits488} from './medical-collection-488.ts';
+import {collectionMedicine488,collectionImplant494,medicalCollectionReason488,validMedicalDeposits488} from './medical-collection-488.ts';
 import {validMixedSurgeryLedgerShape493,validMixedSurgeryLedger493} from './mixed-surgery-ledger-493.ts';
 
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -47,10 +47,12 @@ export function validSurgeryTaskShape(value:unknown,version:number,w:Bounds):boo
  if(value===undefined)return true;
  if(object(value)&&Object.hasOwn(value,'collection488')){
   const c=value.collection488;
+  const component=version>=494&&isProstheticItem273(value.implant)&&Object.hasOwn(value,'ledger493')?value.implant:undefined;
   if(!validSurgicalCollectionShape488(c,version,w.nextId)
-   ||!keys(value,['patientId','part','phase','progress','workCore','collection488','ingredients','exciseCarcinoma460',...c.toil===7?['bedId','spot']:[]])
+   ||!keys(value,['patientId','part','phase','progress','workCore','collection488','ingredients',...component?['implant','ledger493']:['exciseCarcinoma460'],...c.toil===7?['bedId','spot']:[]])
    ||!int(value.patientId,1,w.nextId-1)||!validChoice(value,version)||value.progress!==0||value.workCore!==0
-   ||!validMedicalDeposits488(value.ingredients,w))return false;
+   ||!validMedicalDeposits488(value.ingredients,w,component)
+   ||component&&(!validMixedSurgeryLedgerShape493(value.ledger493,version,w)||value.ledger493.holds.length!==0))return false;
   return c.toil===4?value.phase==='pickup':value.phase==='approach'&&int(value.bedId,1,w.nextId-1)
    &&object(value.spot)&&keys(value.spot,['x','z'])&&int(value.spot.x,0,w.width-1)&&int(value.spot.z,0,w.height-1);
  }
@@ -156,9 +158,10 @@ export function validateSurgeries(w:World,version:number,onlyBedIds?:ReadonlySet
     // The engine suspends that provider while this physical service is active.
     if(p.jobId!==null||p.haul||p.cooking||p.need||p.recreation.task||p.tend||p.feed||p.rescue||p.ward||p.research||p.animalCare||p.animalHandling||p.equipmentTask||p.hunting||p.burial||p.cleaning||p.firefighting||p.interruptedCargo)errors.push('Surgery conflicts with another doctor activity.');
     if(t.collection488){
+      const component=version>=494&&t.ledger493&&isProstheticItem273(t.implant)?t.implant:undefined;
       if(p.state!=='moving'||!patient||!t.ingredients
         ||t.collection488.toil===7&&(!isLocatedSurgery475(t)||!bedServicePlace339(w,patient,t.spot))
-        ||medicalCollectionReason488(w,p,t.collection488,t.ingredients,4,collectionMedicine488(patient,true)))
+        ||medicalCollectionReason488(w,p,t.collection488,t.ingredients,component?3:4,component?collectionImplant494(patient,component):collectionMedicine488(patient,true),false,component))
         errors.push('Invalid exclusive Core surgical collection.');
       continue;
     }

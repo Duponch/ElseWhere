@@ -87,7 +87,10 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * schema 491 control from the original role producer, keeping all items.
  * Schema 493 keeps the mixed surgery ledger for future-field rejection.
  * Take neutral 492 fixtures before importing the ledger, with the original
- * pieces and medicines still available to the doctor. */
+ * pieces and medicines still available to the doctor.
+ * Schema 494 admits the piece-and-medicine collection before the deposits are
+ * known. Take the 493 fixture before binding the imported 4/7 driver to the
+ * doctor, preserving the original prescription, cargo and source quantities. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

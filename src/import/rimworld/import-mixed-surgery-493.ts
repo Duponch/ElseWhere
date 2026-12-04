@@ -14,6 +14,7 @@ import {allowedAreaAllows} from '../../sim/allowed-area-state.ts';
 import {anestheticCivilBornAt271} from '../../sim/anesthetic.ts';
 import {surgeryReason} from '../../sim/surgery.ts';
 import {validateSurgeries} from '../../sim/surgery-save.ts';
+import {readMedicalCollection488} from './import-medical-collection-488.ts';
 import type {SurgicalIngredient,SurgeryRequest,LocatedSurgeryTask} from '../../sim/surgery-state.ts';
 import type {MixedSurgeryLedger493} from '../../sim/mixed-surgery-ledger-493.ts';
 import type {Pawn} from '../../sim/types.ts';
@@ -78,6 +79,19 @@ function readLedger(j:Context,c:ImportedMedicalBill458,implant:ProstheticItem273
 export function bindImportedMixedSurgery493(j:Context,c:ImportedMedicalBill458,request:Omit<SurgeryRequest,'requestedAt'>):Outcome {
  const {ctx,p,node,job,driver,toil}=j,w=ctx.w,patient=c.patient,implant=request.implant;
  if(w.schemaVersion<493||!isProstheticItem273(implant))return refuse('Cette reprise exige une pièce implantable représentée.','model');
+ if(w.schemaVersion>=494&&(toil===4||toil===7)){
+  const need=patient.need,bed=need?.kind==='sleep'?w.structures.find(s=>s.id===need.bedId):undefined;
+  if(j.forced||!bed||!patient.surgeryRequest||patient.health?.anesthetic||c.consumedMedicine.length)
+   return refuse('La collecte mixte manque du patient au lit et de sa prescription non administrée.','model');
+  const read=readMedicalCollection488(ctx,p,node,job,patient.id,3,item=>medicineAllowed(patient,item)&&c.allowedMedicine!.includes(item),spot=>bedServicePlace339(w,patient,spot),false,implant);
+  if(!read.ok)return refuse(read.reason,read.origin);
+  const oldDoctor={...p},base={...request,patientId:patient.id,progress:0,workCore:0,ingredients:read.ingredients,collection488:read.collection,ledger493:{holds:[]}};
+  p.surgery=read.spot?{...base,phase:'approach',bedId:bed.id,spot:read.spot}:{...base,phase:'pickup'};
+  delete p.interruptedCargo;p.planCooldown=0;applyImportedMovement(p,read.movement);
+  const reason=surgeryReason(w,p,patient,true),errors=reason?[reason]:validateSurgeries(w,w.schemaVersion);
+  if(errors.length){for(const key of Object.keys(p))if(!Object.hasOwn(oldDoctor,key))delete (p as unknown as Record<string,unknown>)[key];Object.assign(p,oldDoctor);return refuse(errors.join(' '),'model');}
+  return {ok:true,detail:'Collecte de la pièce et des deux doses reprise dans la file et les quantités d’origine, avec la cargaison réellement portée. Les prochains dépôts seront choisis au chevet. '+read.movement.detail};
+ }
  if(toil!==12&&toil!==14)return refuse('La collecte de cette recette mixte conserve encore une étape sans chevet résolu.','model');
  if(!driver||driver.attrs?.Class&&!['JobDriver_DoBill','Verse.AI.JobDriver_DoBill'].includes(driver.attrs.Class)
   ||['ended','wantBeginNextToil'].some(key=>at(driver,key)&&text(driver,key)!=='False')
