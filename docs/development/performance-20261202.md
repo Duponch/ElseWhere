@@ -1,5 +1,124 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf40` · Préparation des publications du Worker à ×6
+
+Témoin `92ddff196`. Le même Worker empaqueté est échantillonné sous Node à ×6 après cinq secondes de chauffe, d’abord aux Forges puis sur Yes. Aux Forges, le profil couvre 25,4 s et 477 macro-tics exécutés dans la fenêtre instrumentée. Le banc à horloge contrôlée rejoue quant à lui 243 macro-tics après 45 d’échauffement et impose les mêmes publications aux deux bras. Les écarts de temps entre ces outils mêlent charge de publication, envoi simulé et charge de la machine.
+
+| Poste Les Forges | Profil libre, ms par macro-tic | Banc fixe, ms par macro-tic |
+|---|---:|---:|
+| Simulation | 36,47 | 42,24 |
+| Préparation des publications hors envoi | 10,83 | 21,73 |
+| Préparation des lignes d’acteurs et du suivi dans les phases | 3,55 (échantillonné) | 6,98 |
+| Encodage binaire des phases | 1,85 | 3,51 |
+| Snapshot, dont apparence naturelle | 2,56 | 5,28 dont 2,07 |
+| Capture des auxiliaires | — | 3,71 |
+| Préparation du prédécesseur et des écarts de sections | 0,82 | 1,67 |
+| Observation des dépendances des acteurs | 1,98 | 2,48 |
+| Collecte des mouvements | 1,31 | 1,76 |
+| Collecte audio | 0,90 | 1,27 |
+
+L’observation, la collecte des mouvements et celle de l’audio se font en dehors de la préparation indiquée. Certains sous-postes s’imbriquent, notamment l’apparence naturelle dans le snapshot. Le profil de préparation des phases relève 573 ms inclusives pour la capture des lignes, 403 ms pour la copie gelée et 234 ms pour les poses. En simulation, la faune représente 2 705 ms échantillonnées, dont 932 ms de promenade. Les trajets de promenade dépensent 303 ms dans `pathTo` et 283 ms dans la progression du champ. La recherche d’une destination de promenade prend 265 ms.
+
+La planification des Forges représente 2 073 ms inclusives, dont 760 ms de progression du champ et 94 ms dans la sélection des cases d’interaction. Sur Yes le même profil relève 3 965 ms de faune, dont 1 249 ms de promenade, et 2 112 ms de planification.
+
+Le banc fixe envoie 556 phases d’acteurs et 27 publications d’état en 243 macro-tics aux Forges. Le profil libre en compte respectivement 454 et 24 en 477 macro-tics. La charge fixe exécute donc plus de deux fois autant de publications d’état et de phases d’acteurs par macro-tic. Cela explique une bonne part de l’écart entre les 21,73 ms du banc et les 10,83 ms du profil libre. Les comparaisons A/B conservent le même calendrier à l’intérieur de chaque outil.
+
+### Essais retirés
+
+- La comparaison des sections complètes au prédécesseur avant recopie garde les valeurs exactes, mais le coût de préparation des sections passe de 1,660 à 1,753 puis de 1,750 à 1,768 ms par macro-tic aux Forges. Les deux bras du témoin ont le même nombre de publications. La comparaison supplémentaire est retirée.
+- Le champ pondéré a essayé de différer le parcours des parents pour les cases d’interaction plus chères, avec les mêmes résolutions de cibles et le même ordre de départage. Le poste ciblé passe de 0,192 à 0,167 puis de 0,208 à 0,161 ms aux Forges. L’encodeur inchangé varie simultanément de 4,096 à 2,935 puis de 3,479 à 2,476 ms. Le profil et l’alternance ne justifient pas de conserver un chemin spécialisé pour ce poste. Les essais historiques de partage de colonnes de promenade n’ont pas été repris.
+- Garder le trajet déjà lu pendant le contrôle de danger a été essayé. La sonde `final40` ne compte aucune réutilisation aux Forges sur 180 macro-tics par passage, et seulement quelques-unes sur Yes. Cet essai est retiré. Le candidat suivant supprime la reprise d’une recherche déjà réglée au niveau du champ, indépendamment du contrôle de danger.
+
+### Candidat et banc à charge fixe
+
+- L’apparence naturelle retrouve la capture privée du même ID au même ordinal. Une permutation ou un nouvel ID reprend la lecture par répertoire. La visite, les doublons, les retraits, les échéances et l’ordre des écritures restent contrôlés.
+- Le producteur des phases vérifie et copie chaque cellule ordinaire d’un trajet en une passe, puis déduit la taille normalisée exacte du nombre de cellules et sa profondeur de leur forme. Une autre forme conserve le copieur complet et l’ordre littéral de ses clés.
+- La lecture des dépendances prend le repas dans les annuaires résidents déjà disponibles de ressources et de piles, pendant la capture de sa ligne. Sans annuaire, elle conserve le recensement des identifiants puis la lecture exhaustive dans l’ordre source.
+- Une question de promenade dont la case est déjà réglée reprend le champ existant. La recherche a déjà fini cette couche de coût et ne porte aucun groupe d’objectifs. Les autres questions utilisent le même parcours pondéré et les mêmes critères de départage.
+
+Le banc `qualified40` compare 180 macro-tics après 45 d’échauffement avec des calendriers de publications identiques par paire. Toutes les valeurs sont en ms par macro-tic, témoin A → candidat B.
+
+| Colonie | Ordre | Simulation | Préparation | Apparence naturelle | Copie des trajets | Observation | Promenade |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Les Forges | A/B | 35,337 → 35,051 | 17,982 → 17,166 | 2,081 → 1,754 | 0,132 → 0,067 | 2,112 → 2,004 | 1,967 → 1,947 |
+| Les Forges | B/A | 38,081 → 34,954 | 19,198 → 17,326 | 2,124 → 1,945 | 0,196 → 0,067 | 2,196 → 2,004 | 2,096 → 1,984 |
+| Yes | A/B | 28,190 → 28,138 | 11,948 → 11,311 | 0,341 → 0,329 | 0,056 → 0,035 | 1,505 → 1,460 | 2,279 → 2,142 |
+| Yes | B/A | 26,398 → 28,425 | 10,441 → 10,578 | 0,290 → 0,280 | 0,052 → 0,031 | 1,324 → 1,381 | 2,061 → 2,159 |
+
+Aux Forges, la préparation baisse de 0,82 et 1,87 ms par macro-tic. La copie des trajets et la lecture d’apparence baissent dans les deux ordres sur les deux colonies. Le coût total et celui des promenades sur Yes varient selon l’ordre.
+
+### Client Chrome WebGPU
+
+Un seul client recharge la même sauvegarde avant chaque bras, avec le son et la musique coupés. La fenêtre ×6 suit cinq secondes de chauffe et dure 16 s. Le débit est celui des derniers tics confirmés par le client. Les temps Worker sont en ms par macro-tic exécuté.
+
+| Colonie | Ordre | Simulation | Préparation et encodage | Observation | Actif | Macro-tics/s confirmés |
+|---|---|---:|---:|---:|---:|---:|
+| Les Forges | A/B | 44,30 → 45,73 | 14,04 → 16,24 | 2,12 → 2,32 | 64,81 → 68,88 | 14,98 → 14,31 |
+| Les Forges | B/A | 28,97 → 44,97 | 8,08 → 15,45 | 1,40 → 2,31 | 41,27 → 67,35 | 23,53 → 14,53 |
+| Yes | A/B | 81,76 → 42,33 | 36,73 → 17,54 | 8,74 → 1,65 | 136,44 → 64,97 | 7,16 → 15,35 |
+| Yes | B/A | 26,18 → 37,49 | 9,06 → 14,02 | 1,19 → 1,69 | 38,53 → 56,30 | 25,32 → 17,24 |
+
+Dans la session initiale, les deux fenêtres du témoin aux Forges diffèrent de 23,55 ms actifs et de 8,55 macro-tics/s. La simulation seule varie de 44,30 à 28,97 ms et l’encodeur inchangé de 2,11 à 1,41 ms. Ces fenêtres sont conservées et ne suffisent pas à attribuer au candidat le ralentissement observé dans les deux comparaisons.
+
+La session Yes présente une dispersion encore supérieure, avec 38,53 à 136,44 ms actifs sur le même témoin. Pendant cette série, la mémoire physique disponible descend entre 0,17 et 0,47 Gio sur 15,95 Gio. Elle remonte à 4,77 Gio à la fermeture de l’instance de mesure. Le relevé n’identifie pas la cause de toutes les variations de charge. Les reprises gèlent les mêmes builds et consignent aussi la mémoire disponible de chaque côté de la fenêtre.
+
+| Les Forges ×6, reprises du candidat cumulé | Actif, ms A → B | Confirmés/s A → B | Mémoire libre après la fenêtre, Gio A → B |
+|---|---:|---:|---:|
+| A/B | 57,65 → 63,90 | 16,70 → 15,39 | 2,54 → 0,71 |
+| B/A | 54,92 → 99,20 | 17,92 → 10,28 | 0,51 → 0,48 |
+
+Le débit confirmé baisse dans chacune des quatre paires des Forges du candidat cumulé. La reprise du champ de promenade réglé est retirée faute de qualification Chrome. Le profil de simulation seul ne permet pas de lui imputer les ralentissements. Les trois changements de préparation sont ensuite comparés séparément du raccourci de promenade.
+
+| Yes ×1, 50 s sans profileur | Max RAF, ms A → B | RAF > 50 / 100 / 250 ms, A → B |
+|---|---:|---:|
+| A/B initial | 91,6 → 179,2 | 20 / 0 / 0 → 96 / 4 / 0 |
+| B/A interrompu au témoin | — → 1 041,8 | — → 82 / 19 / 5 |
+
+Le premier écart de 76 images au-delà de 50 ms dépasse les trois images des anciennes paires A/A. La mémoire disponible avant le chargement est de 2,34 → 0,98 Gio. Dans l’ordre inverse, le bras témoin rencontre une faute graphique avant la première image. Le lecteur de mesures rencontre alors une vue absente et perd le message de la faute dans ce premier relevé. La reprise du banc conserve le diagnostic natif avant de lire la vue. Les fenêtres complètes concordent sur l’état initial et les pixels d’ouverture.
+
+#### Préparation seule dans Chrome
+
+Le banc `prep40` conserve seulement les trois changements du bridge et relance Chrome entre les bras pour libérer les ressources du processus. Chaque fenêtre conserve la sauvegarde, le viewport et les réglages précédents. Le code de la simulation est alors identique dans A et B.
+
+| Colonie | Ordre | Simulation, ms | Préparation, ms | Actif, ms | Confirmés/s |
+|---|---|---:|---:|---:|---:|
+| Les Forges | A/B | 33,52 → 36,99 | 9,84 → 10,43 | 48,11 → 52,51 | 20,20 → 19,34 |
+| Les Forges | B/A | 26,06 → 41,45 | 7,86 → 12,31 | 37,73 → 60,67 | 25,78 → 16,08 |
+| Yes | A/B | 107,75 → 24,78 | 44,87 → 8,38 | 164,16 → 36,28 | 5,98 → 27,03 |
+| Yes | B/A | 32,89 → 30,76 | 13,33 → 9,43 | 50,60 → 43,80 | 19,47 → 22,18 |
+
+Aux Forges la simulation inchangée ajoute 3,47 et 15,39 ms au candidat. Le temps de préparation monte aussi dans les deux ordres. Retirer le changement de promenade ne rétablit pas le débit, et la dispersion du témoin reste importante.
+
+Sur Yes, les deux fenêtres du témoin vont de 50,60 à 164,16 ms actifs. La première descend à 5,98 macro-tics/s. La reprise du navigateur entre les bras évite de garder son contexte précédent et ne rétablit pas une charge constante. Les empreintes des pixels et de l’état initial coïncident dans chaque paire complète.
+
+À ×1 sur Yes, la préparation seule donne en B/A **175,0 → 108,3 ms** de RAF maximale et **69 / 8 / 0 → 38 / 1 / 0** images au-delà de 50 / 100 / 250 ms. La mémoire disponible avant chaque lancement est de 4,85 → 4,80 Gio et descend à 0,47 → 0,37 Gio. La simulation inchangée passe de 45,63 à 32,23 ms par macro-tic. Cette reprise ne reproduit pas l’augmentation des images longues du candidat cumulé, et une seule paire ne fixe pas une taille d’effet.
+
+La reprise Node `prep-fixed40` traite les mêmes 180 macro-tics et les mêmes publications par bras. Le coût de la simulation inchangée varie jusqu’à 48,77 ms aux Forges. Elle ne permet pas de chiffrer un gain global de la préparation seule.
+
+| Colonie | Ordre | Simulation, ms A → B | Préparation, ms A → B |
+|---|---|---:|---:|
+| Les Forges | A/B | 92,20 → 62,07 | 40,78 → 26,13 |
+| Les Forges | B/A | 95,14 → 46,37 | 40,36 → 21,51 |
+| Yes | A/B | 54,38 → 36,68 | 18,31 → 12,87 |
+| Yes | B/A | 34,23 → 35,92 | 12,41 → 13,27 |
+
+### Rejeu exact
+
+| Colonie | Macro-tics avec amorce | Messages | Paquets bruts | Mondes confirmés | Événements audio | SHA-256 de sauvegarde, préfixe |
+|---|---:|---:|---:|---:|---:|---|
+| Les Forges | 316 | 1 496 | 1 256 | 88 | 1 934 | `4546c2a15c64356b` |
+| Yes | 310 | 1 221 | 1 209 | 100 | 330 | `1ec2e81783eea12c` |
+
+Messages canoniques et paquets bruts coïncident, y compris les en-têtes graphiques. Les mondes confirmés, les événements audio et les octets des sauvegardes finales sont identiques dans les deux bras. Les 129 premiers tests ciblés et le typage passent. Le groupe de promenade sur la colonie entière des Éclaircies est interrompu après environ onze minutes, sans résultat de campagne. Les tests de navigation courts sont relancés à part. Les deux assertions de `fine-overfull-join297` passent avec la preuve historique des phases.
+
+Le rejeu indépendant de la préparation seule (`strict40prep`) retrouve l’identité complète après 161 macro-tics aux Forges et 163 sur Yes. Il compare respectivement 643 et 647 paquets bruts, 47 et 53 mondes confirmés, et 712 et 125 événements audio. Les sauvegardes finales ont les préfixes SHA-256 `dd904dc007c3577a` et `d339afad79ee99fe` dans les deux bras.
+
+### Décision
+
+Le lot conserve les mesures et les preuves. Les changements de production sont retirés. Les Forges perdent du débit dans toutes les paires Chrome du candidat cumulé et dans les deux paires de la préparation seule. La dispersion de la simulation inchangée empêche d’attribuer cette perte à un des changements. Les coûts ciblés de copie et de lecture d’apparence baissent dans un banc Node, ce qui ne suffit pas pour qualifier le client.
+
+Les mesures et patches indépendants sont sous `tmp/perf-20261202/perf40/`, notamment `preparation-only.patch`, `settled-wander.patch` et `weighted-parents.patch`. Les postes encore ouverts sont la capture des lignes d’acteurs et du snapshot, puis le champ pondéré de la planification et les recherches de promenade. Les observations de collecte audio et de mouvement restent séparées de la préparation. Aucun réglage d’horloge ni assertion de présentation ne change.
+
 ## `codex-perf39` · Calcul et publication du Worker à ×6
 
 Témoin `1994f5125`, schéma 490. Le Worker de production est empaqueté sous Node. Les profils échantillonnent Yes puis Les Forges pendant 25,5 et 25,0 s après cinq secondes de chauffe. Les coûts ci-dessous sont inclusifs, sauf le parcours propre de l’encodeur. Les sous-postes se recouvrent.
