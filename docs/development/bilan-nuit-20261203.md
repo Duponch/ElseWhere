@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 48 sont terminés et intégrés à main, qui passe au schéma 487. L'import 49 est en cours.
-- **Performances :** perf17 à perf35 sont intégrés, perf23 en partie seulement ; perf36 est écarté. perf37 est en cours.
+- **Performances :** perf17 à perf37 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement. perf38 est en cours.
 - **À décider à ton retour, l'à-coup du minage :** voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
@@ -263,7 +263,11 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Intégré après vérification sur main : typage et 279 tests sur 280 dans 42 fichiers. Le seul échec, le chargement des Aulnes publiques, dépasse son délai de 240 s même sans perf35. Rejoué seul avec un délai suffisant, il passe en 287 s. Rejeu strict identique.
 - **perf36, non intégré :** il libérait d'anciens mondes gardés par erreur par l'affichage (18 → 10 mondes en mémoire), mais les quatre paires à ×1 sur Yes comptaient plus d'images longues : 56 → 84 au-delà de 50 ms. Codex a recommandé de l'écarter et j'ai suivi. Seules ses mesures sont gardées dans la note.
   - Sa trace montre que la plupart des images longues ne viennent ni de la mémoire ni de l'application graphique, mais d'un autre travail du fil principal, de 30 à 128 ms par image.
-- **perf37** cherche ce travail du fil principal à ×1, puis le Worker à ×6. Chaque lot de performance mesure deux paires sans profileur à ×1 sur Yes.
+- **perf37** a identifié ce travail du fil principal à ×1 sur Yes : surtout la soumission graphique (289 ms cumulées sur les images longues), la barre des colons (236 ms), l'adoption du monde (148 ms) et le calcul annuel de la lumière (53 ms).
+  - Deux corrections exactes : la table annuelle de lumière réutilise la géométrie de chaque jour (21 → 6,5 ms, 7,92 millions de valeurs identiques), et les maillages de cargaison des animaux sont préparés au chargement (267 ms de compilation au premier usage disparaissent).
+  - Sur deux paires, les images au-delà de 50 ms passent de 36 à 32. Une image de plus dépasse 250 ms, causée par un nettoyage mémoire dont le point de départ différait déjà entre les deux bras.
+  - Intégré après vérification sur main : typage et 309 tests sur 311 dans 46 fichiers. Les deux échecs existent aussi sur main sans être recensés : le compte des espèces animales (46 attendues, 48 présentes), confié à perf38, et le mildiou des cultures, confié au prochain lot de jeu.
+- **perf38** s'attaque à la barre des colons, aux adoptions longues et à la soumission graphique. Chaque lot de performance mesure deux paires sans profileur à ×1 sur Yes.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
