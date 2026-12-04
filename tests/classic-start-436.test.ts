@@ -2,6 +2,7 @@ import {expect,test} from 'vitest';
 import {CLASSIC_STARTS_436,type ClassicScenario436} from '../src/sim/classic-start-436.ts';
 import {createStartingCandidateRoster,previewStartingParty} from '../src/sim/starting-candidates.ts';
 import {startingOriginalRequestFromRoster256,validStartingOriginalRequest256} from '../src/sim/starting-original-request-256.ts';
+import {prepareStartingDraftPawns496} from '../src/sim/starting-draft-pawns-496.ts';
 import {captureStartingWorldNames491} from '../src/sim/starting-world-names-491.ts';
 import {createGeographicNewGame256} from '../src/sim/geographic-new-game-256.ts';
 import {defaultWorldGenerationSettings} from '../src/sim/world-generation-settings.ts';
@@ -27,8 +28,7 @@ for(const id of Object.keys(CLASSIC_STARTS_436) as ClassicScenario436[]){
   const geography=captureGeneratedGeography256(draft),start={draft,geography,tile:27029,size:200 as const,scenario:id};
   const startingNames=id==='rich-explorer'?handMadeStartingNames():undefined;
   const worldNames491=startingNames?captureStartingWorldNames491(draft.factions.leaders.map(owner=>owner.pawn)):undefined;
-  const roster=createStartingCandidateRoster(343017,{scenario:id,startingNames,worldNames491});
-  const selection=startingOriginalRequestFromRoster256(343017,roster,id);
+  const selection=prepareStartingDraftPawns496(draft,id,{seed:geography.surface.generationSeed,...startingNames?{startingNames}:{}}),roster=selection.roster;
   expect(selection.selected).toHaveLength(profile.count);
   const advertised=previewStartingParty(selection.seed,selection.selected,undefined,id);
   expect(advertised.pawns).toHaveLength(profile.count);
@@ -43,11 +43,13 @@ for(const id of Object.keys(CLASSIC_STARTS_436) as ClassicScenario436[]){
   const w=drain(createGeographicNewGame256({...start,startingParty:selection},{shrines750:ACTUAL_SHRINES_750_256}));
   expect(w.scenario?.id).toBe(id);
   expect(w.worldPawns?.owners.filter(o=>o.startingPawnLeftBehind)).toHaveLength(8-profile.count);
+  expect(w.worldPawns?.owners.filter(o=>o.startingPawnLeftBehind).map(o=>o.actor.id)).toEqual(roster.slice(profile.count).map(d=>d.birthId496));
   const json=serializeWorld(w);
   expect(serializeWorld(deserializeWorld(json))).toBe(json);
   expect(()=>deserializeWorld(asOldSchema(json,435))).toThrow();
   if(id==='lost-tribe'){
    expect(w.startingArrival).toBeUndefined();
+   expect(w.pawns.map(p=>p.id)).toEqual(selection.selected.map(d=>d.birthId496));
    expect(w.pawns.map(p=>p.hunger)).toEqual(advertised.pawns.map(p=>p.hunger));
    expect(w.wildlife?.animals.filter(a=>a.startingPet)).toHaveLength(3);
    expect(w.research?.pemmican?.completedAt).toBe(0);
@@ -59,6 +61,7 @@ for(const id of Object.keys(CLASSIC_STARTS_436) as ClassicScenario436[]){
    expect(w.pawns).toHaveLength(0);
    expect(arrival.pods).toHaveLength(1);
    const pod=arrival.pods[0]!;
+   expect(pod.pawn.id).toBe(selection.selected[0]!.birthId496);
    expect(pod.items.map(p=>[p.item,p.quantity])).toEqual(profile.supplies);
    expect(pod.animals).toHaveLength(profile.pets);
    expect(w.research?.gunTurrets?.completedAt).toBe(id==='rich-explorer'?0:undefined);

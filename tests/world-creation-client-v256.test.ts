@@ -30,6 +30,23 @@ function deliverPreview(worker:Transport,request:Extract<Request,{type:'world-dr
 }
 async function prepared(){const f=fixture(),promise=f.client.generateWorldDraft256(f.input,{signal:f.controller.signal,onProgress:f.progress}),request=f.worker.requests.at(-1)!;if(request.type!=='world-draft-generate')throw Error('No generate request');deliverPreview(f.worker,request);const preview=await promise;return {...f,preview,request};}
 
+test('candidate preparation is bound to the held draft and refuses unowned or stale reply data',async()=>{
+ const f=await prepared(),input={seed:7,preferredNames:['Mara Lierre Val']};
+ const pending=f.client.prepareWorldDraftPawns496({kind:'prepare',input}),sent=f.worker.requests.at(-1)!;
+ expect(sent).toMatchObject({type:'world-draft-pawns',generation:f.preview.generation,key:f.preview.key,command:{kind:'prepare',input}});
+ input.preferredNames[0]='Later edit';
+ if(sent.type!=='world-draft-pawns'||sent.command.kind!=='prepare')throw Error('Expected actual candidate preparation');
+ expect(sent.command.input.preferredNames).toEqual(['Mara Lierre Val']);
+ const roster=Array.from({length:8},(_,index)=>({serial:index+1,generation:0,birthCounter447:index*1000,birthId496:1007+index}));
+ const party=startingOriginalRequestFromRoster256(7,roster);
+ f.worker.deliver({type:'reply',id:mockRequestId298(sent),ok:true,data:JSON.stringify(party)});
+ expect(await pending).toEqual(party);
+ const invalid=f.client.prepareWorldDraftPawns496({kind:'reroll',roster,serial:1}),bad=f.worker.requests.at(-1)!;
+ const refused=expect(invalid).rejects.toThrow('personnes est perdue');
+ f.worker.deliver({type:'reply',id:mockRequestId298(bad),ok:true,data:JSON.stringify(actualParty())});await refused;
+ expect(decoder.adopted).toBe(0);f.client.dispose();
+});
+
 test('the prospective world captures its own typed names and refuses malformed receipts before presenting candidates',async()=>{
  const f=fixture(),promise=f.client.generateWorldDraft256(f.input,{signal:f.controller.signal,onProgress:f.progress}),request=f.worker.requests.at(-1)!;
  if(request.type!=='world-draft-generate')throw Error('No generate request');

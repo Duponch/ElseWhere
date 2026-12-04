@@ -1,3 +1,4 @@
+import {prepareStartingDraftPawns496,rerollStartingDraftPawns496} from '../sim/starting-draft-pawns-496.ts';
 import {isActualViewRequest301} from './actual-view-wire-301.ts';
 import {captureStartingWorldNames491} from '../sim/starting-world-names-491.ts';
 import {setActualView301} from '../sim/actual-view-301.ts';
@@ -389,7 +390,7 @@ function startWorldEntry263():void {
  })();
 }
 
-type DraftRequest256=Extract<Request,{type:'world-draft-generate'|'world-draft-cancel'|'world-draft-confirm'|'world-draft-start'}>;
+type DraftRequest256=Extract<Request,{type:'world-draft-generate'|'world-draft-cancel'|'world-draft-confirm'|'world-draft-pawns'|'world-draft-start'}>;
 interface HeldWorldDraft256 {
  generation:number;request:WorldCreationRequest256;key:string;creationId?:number;cancelled?:boolean;
  draft?:GeographicWorldDraft256;owner?:CampaignGeography256;geographyId?:number;ticket?:WorldCreationTicket256;
@@ -443,6 +444,15 @@ async function handleWorldDraft256(request:DraftRequest256):Promise<void> {
   }
   const d=heldWorldDraft;
   if(!d||!d.draft||!d.owner||d.geographyId===undefined)throw Error('La préparation est perdue. Générez le monde à nouveau.');
+  if(request.type==='world-draft-pawns'){
+   if(creatingDraftColony||request.generation!==d.generation||request.key!==d.key)throw Error('Les personnes appartiennent à un autre monde préparé.');
+   const scenario=isClassicScenario436(d.request.player.scenario)?d.request.player.scenario:'crashlanded';
+   const command=request.command;
+   const party=command.kind==='prepare'?prepareStartingDraftPawns496(d.draft,scenario,{...command.input,...d.request.player.scenario==='tutorial'?{capableOfViolence:true}:{}}):
+    command.kind==='reroll'?rerollStartingDraftPawns496(d.draft,command.roster,command.serial):undefined;
+   if(!party)throw Error('Commande de préparation des personnes inconnue.');
+   send({type:'reply',id:request.id,ok:true,data:JSON.stringify(party)});return;
+  }
   if(request.type==='world-draft-confirm'){
    const site=request.request;if(creatingDraftColony||!site||site.generation!==d.generation||site.key!==d.key||!validGeographicCreationSize262(site.size)||!validGeographicCreationSeason262(site.season)||request.geographyId!==d.geographyId)throw Error('Cette préparation ne correspond pas au lieu confirmé.');
    requireDraftSite256(d,site.tile);if(!Number.isSafeInteger(ticketSerial+1))throw Error('Identité de confirmation épuisée.');
@@ -450,6 +460,7 @@ async function handleWorldDraft256(request:DraftRequest256):Promise<void> {
    send({type:'reply',id:request.id,ok:true,data:JSON.stringify(d.ticket)});return;
   }
   if(creatingDraftColony||!sameTicket256(d.ticket,request.ticket)||!validStartingOriginalRequest256(request.startingParty)||!validSettlementLimit(request.maxSettlements)||!validThreatPauseMode(request.threatPauseMode))throw Error('Le départ confirmé n’est plus disponible. Générez le monde à nouveau.');
+  if(request.startingParty.roster.some(row=>row.birthId496===undefined))throw Error('Les personnages doivent être préparés dans ce monde avant le départ.');
   const startingNames=request.startingParty.roster[0]?.nameContext;
   if(startingNames&&!startingNames.worldNames491)throw Error('Le choix des colons requiert les noms du monde confirmé.');
   if(speed!==0&&world)throw Error('Mettez la partie en pause avant de créer une colonie.');
@@ -529,7 +540,7 @@ scope.onmessage = ({ data: request }: MessageEvent<Request|ShipRuntimeRequest298
   if(activeCamp256&&request.type!=='resync'){send({type:'reply',id:request.id,ok:false,outcome:'refused',reason:'La préparation de la carte locale doit se terminer ou être annulée.'});return;}
   if(request.type==='world-draft-cancel'){void handleWorldDraft256(request);return;}
   if((creatingDraftColony||preparingWorldDraft)&&request.type!=='resync'&&!(request.type==='world-draft-generate'&&!creatingDraftColony)){send({type:'reply',id:request.id,ok:false,outcome:'refused',reason:'La préparation de la nouvelle colonie attend encore sa décision.'});return;}
-  if(request.type==='world-draft-generate'||request.type==='world-draft-confirm'||request.type==='world-draft-start'){void handleWorldDraft256(request);return;}
+  if(request.type==='world-draft-generate'||request.type==='world-draft-confirm'||request.type==='world-draft-pawns'||request.type==='world-draft-start'){void handleWorldDraft256(request);return;}
   if(ordinaryRequest298?.type==='command'&&newCampCommand256(ordinaryRequest298)){void handleCamp256(ordinaryRequest298);return;}
   let mutating = false;
   let adoptedReplacement = false;

@@ -5,6 +5,10 @@ import {canPlaceWorldSettlement} from '../sim/world-settlement-placement';
 import {validStartingOriginalRequest256,type StartingOriginalRequest256} from '../sim/starting-original-request-256';
 import {freezeStartingWorldNames491,validStartingWorldNames491} from '../sim/starting-world-names-491.ts';
 import type {WorldCreationCallbacks256,WorldCreationRequest256,WorldCreationPreview256,WorldCreationTicket256,WorldCreationProgress256} from './world-creation-contract';
+import {createStartingCandidateRoster,rerollStartingCandidateForRoster,type StartingCandidateDescriptor} from '../sim/starting-candidates.ts';
+import {startingOriginalRequestFromRoster256} from '../sim/starting-original-request-256.ts';
+import type {StartingPawnsPreparation496} from '../sim/starting-draft-pawns-496.ts';
+import {isClassicScenario436} from '../sim/classic-start-436.ts';
 const copySettings=(s:WorldGenerationSettings)=>({...s,factions:[...s.factions]});
 export const copyWorldCreationRequest256=(r:WorldCreationRequest256):WorldCreationRequest256=>({seed:r.seed,settings:copySettings(r.settings),player:{...r.player}});
 const samePlayer=(a:WorldCreationRequest256['player'],b:WorldCreationRequest256['player'])=>a.scenario===b.scenario&&a.playerDef===b.playerDef&&a.playerName===b.playerName;
@@ -12,11 +16,26 @@ const aborted=()=>new DOMException('La préparation du monde a été annulée.',
 /** Small owner of this one menu operation. No world, generation, simulation,
  * clock, random stream or global cache; late callbacks cannot publish a draft. */
 export function createWorldCreationFlow256(callbacks:WorldCreationCallbacks256){
- let serial=0,controller:AbortController|undefined,preview:WorldCreationPreview256|undefined,ticket:WorldCreationTicket256|undefined;
- function cancel(){serial++;controller?.abort();controller=undefined;preview=undefined;ticket=undefined;}
+ let serial=0,controller:AbortController|undefined,preview:WorldCreationPreview256|undefined,ticket:WorldCreationTicket256|undefined,partySeed:number|undefined;
+ function cancel(){serial++;controller?.abort();controller=undefined;preview=undefined;ticket=undefined;partySeed=undefined;}
  return {
   cancel,
   get preview(){return preview;},get ticket(){return ticket;},
+  async preparePawns(input:StartingPawnsPreparation496):Promise<StartingCandidateDescriptor[]>{
+   const before=preview,mine=serial;if(!before)throw Error('Préparez le monde avant ses personnages.');
+   const scenario=isClassicScenario436(before.request.player.scenario)?before.request.player.scenario:'crashlanded';
+   const request=callbacks.pawns?await callbacks.pawns({kind:'prepare',input}):startingOriginalRequestFromRoster256(input.seed,createStartingCandidateRoster(input.seed,{...input,scenario,worldNames491:before.nameOwners491}),scenario);
+   if(mine!==serial||preview!==before)throw aborted();
+   if(!validStartingOriginalRequest256(request)||request.seed!==input.seed||('scenario436'in request?request.scenario436:'crashlanded')!==scenario)throw Error('Les personnages reçus ne correspondent pas au départ choisi.');
+   partySeed=input.seed;return request.roster;
+  },
+  async rerollPawn(roster:readonly StartingCandidateDescriptor[],person:number):Promise<StartingCandidateDescriptor[]>{
+   const before=preview,mine=serial,seed=partySeed;if(!before||seed===undefined)throw Error('La préparation des personnes est perdue.');
+   const scenario=isClassicScenario436(before.request.player.scenario)?before.request.player.scenario:'crashlanded';
+   const request=callbacks.pawns?await callbacks.pawns({kind:'reroll',roster:structuredClone([...roster]),serial:person}):startingOriginalRequestFromRoster256(seed,rerollStartingCandidateForRoster(seed,roster,person,{scenario,capableOfViolence:before.request.player.scenario==='tutorial'}),scenario);
+   if(mine!==serial||preview!==before)throw aborted();
+   if(!validStartingOriginalRequest256(request)||request.seed!==seed)throw Error('Le candidat reçu appartient à un autre départ.');return request.roster;
+  },
   async generate(input:WorldCreationRequest256,onProgress:(p:WorldCreationProgress256)=>void):Promise<WorldCreationPreview256>{
    cancel();const mine=serial,abort=new AbortController();controller=abort;const request=copyWorldCreationRequest256(input),key=worldGenerationKey(request.seed,request.settings);
    try{

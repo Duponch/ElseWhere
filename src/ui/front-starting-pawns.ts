@@ -22,6 +22,7 @@ export interface StartingPawnsConfigurationOptions {
   seed: number;
   roster: readonly StartingCandidateDescriptor[];
   onRosterChange: (roster: StartingCandidateDescriptor[]) => void;
+  onReroll?: (roster:readonly StartingCandidateDescriptor[],serial:number)=>Promise<StartingCandidateDescriptor[]>;
   onError: (message: string) => void;
 }
 export interface StartingPawnsConfiguration {
@@ -155,10 +156,14 @@ export function createStartingPawnsConfiguration(options:StartingPawnsConfigurat
     checkbox.addEventListener('change',()=>{if(unavailable())return;showClothes=checkbox.checked;renderCards();renderDossier();dossier.querySelector<HTMLInputElement>('.front-candidate-clothing input')?.focus();},dossierListeners);
     const reroll=action('Aléatoire','front-candidate-randomize');reroll.disabled=unavailable();reroll.dataset.candidateRandomize=String(pawn.id);
     setTooltip(reroll,{title:'Nouveau personnage',body:'Remplace ce candidat par un nouveau profil. Les autres candidats et leur ordre sont conservés.'});
-    reroll.addEventListener('click',()=>{
+    reroll.addEventListener('click',async()=>{
       if(unavailable())return;const previous=roster;
-      try{roster=rerollStartingCandidateForRoster(options.seed,roster,descriptor.serial);}
-      catch(cause){options.onError(cause instanceof Error?cause.message:'Ce candidat ne peut pas être renouvelé.');return;}
+      try{
+        busy=true;renderCards();
+        const next=options.onReroll?await options.onReroll(roster,descriptor.serial):rerollStartingCandidateForRoster(options.seed,roster,descriptor.serial);
+        if(disposed)return;roster=next;
+      }catch(cause){options.onError(cause instanceof Error?cause.message:'Ce candidat ne peut pas être renouvelé.');return;}
+      finally{busy=false;if(!disposed)renderCards();}
       if(!publish()){roster=previous;return;}nameDrafts.delete(descriptor.serial);dismissTooltip();render();dossier.querySelector<HTMLButtonElement>('.front-candidate-randomize')?.focus();
       live.textContent=`Nouveau candidat : ${pawns.find(candidate=>candidate.id===descriptor.serial)!.name}.`;
     },dossierListeners);

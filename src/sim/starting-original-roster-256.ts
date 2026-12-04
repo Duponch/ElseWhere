@@ -3,6 +3,7 @@ import {isSchema256Or257} from './schema-compatibility-257.ts';
 import {materializeStartingCandidate,STARTING_CANDIDATE_NAMES,type StartingCandidateDescriptor} from './starting-candidates.ts';
 import {drawStartingCandidate447} from './starting-candidate-birth-447.ts';
 import {WorldGenerationRandom} from './world-generation-random.ts';
+import {originalStartingPawn496,type CapturedStartingBirths496} from './starting-draft-pawns-496.ts';
 import {validStartingOriginalRequest256,type StartingOriginalRequest256} from './starting-original-request-256.ts';
 import {generateStartingCandidateRelationships} from './relationship-generation.ts';
 import {relationshipLinkCompare,type RelationshipState,type RelationshipPerson} from './relationship-state.ts';
@@ -28,15 +29,15 @@ const attachedWorlds=new WeakMap<World,StartingOriginalRoster256>();
 const owners=new WeakMap<StartingOriginalRoster256,RosterOwner256>();
 /** These are ACTUAL pre-map headers/owners from the world draft, not a local
  * World with fabricated cells. Caller owns the unpublished creation operation. */
-export interface StartingRosterBirthContext256 {version?:256|257|258|259|260|261|262|263|264|265|266|267|268|269|270|271|272|273|274|275|276|277|278|279|280|281|282|283|284|285|286|287|288|289|290|291|292|293|294|295|296|297|298|299|300|301|302|303|304|305|306|307|308|309|310|311|312|313|314|315|316|317|318|319|320|321|322|323|324|325|326|327|328|329|330|331|332|333|334|335|336|337|338|339|340|341|342|343|344|345|346|347|348|349|350|351|352|353|354|355|356|357|358|359|360|361|362|363|364|365|366|367|368|369|370|371|372|373|374|375|376|377|378|379|380|381|382|383|384|385|386|387|388|389|390|391|392|393|394|395|396|397|398|399|400|401|402|403|404|405|406|407|408|409|410|411|412|413|414|415|416|417|418|419|420|421|422|423|424|425|426|427|428|429 | 430 | 431 | 432 | 433 | 434 | 435 | 436 | 437 | 438 | 439 | 440 | 441 | 442 | 443 | 444 | 445 | 446 | 447 | 448 | 449 | 450 | 451 | 452 | 453 | 454 | 455 | 456 | 457 | 458 | 459 | 460 | 461 | 462 | 463 | 464 | 465 | 466 | 467 | 468 | 469 | 470 | 471 | 472 | 473 | 474 | 475 | 476 | 477 | 478 | 479 | 480 | 481 | 482 | 483 | 484 | 485 | 486 | 487 | 488 | 489 | 490 | 491 | 492 | 493;nextId:number;factions:WorldFactionRegistry256;relationships?:RelationshipState;knownPeople:ReadonlyMap<number,RelationshipPerson>;knownThingIds:ReadonlySet<number>;context:WorldGroupRecord['context'];absoluteCore:number}
-/** Adapted constructor, called ONCE per final chooser entry before terrain.
- * Hash birth channels are the existing delivered model. No Rand counter is
- * manufactured, and this is explicitly NOT the complete Core PawnGenerator. */
+export interface StartingRosterBirthContext256 {version?:256|257|258|259|260|261|262|263|264|265|266|267|268|269|270|271|272|273|274|275|276|277|278|279|280|281|282|283|284|285|286|287|288|289|290|291|292|293|294|295|296|297|298|299|300|301|302|303|304|305|306|307|308|309|310|311|312|313|314|315|316|317|318|319|320|321|322|323|324|325|326|327|328|329|330|331|332|333|334|335|336|337|338|339|340|341|342|343|344|345|346|347|348|349|350|351|352|353|354|355|356|357|358|359|360|361|362|363|364|365|366|367|368|369|370|371|372|373|374|375|376|377|378|379|380|381|382|383|384|385|386|387|388|389|390|391|392|393|394|395|396|397|398|399|400|401|402|403|404|405|406|407|408|409|410|411|412|413|414|415|416|417|418|419|420|421|422|423|424|425|426|427|428|429 | 430 | 431 | 432 | 433 | 434 | 435 | 436 | 437 | 438 | 439 | 440 | 441 | 442 | 443 | 444 | 445 | 446 | 447 | 448 | 449 | 450 | 451 | 452 | 453 | 454 | 455 | 456 | 457 | 458 | 459 | 460 | 461 | 462 | 463 | 464 | 465 | 466 | 467 | 468 | 469 | 470 | 471 | 472 | 473 | 474 | 475 | 476 | 477 | 478 | 479 | 480 | 481 | 482 | 483 | 484 | 485 | 486 | 487 | 488 | 489 | 490 | 491 | 492 | 493;nextId:number;factions:WorldFactionRegistry256;relationships?:RelationshipState;knownPeople:ReadonlyMap<number,RelationshipPerson>;knownThingIds:ReadonlySet<number>;context:WorldGroupRecord['context'];absoluteCore:number;born496?:CapturedStartingBirths496}
+/** Prepare the originals before terrain, taking the real people from the
+ * chooser. Programmatic and provisional imports still construct on demand. */
 export function constructDeliveredStartingOriginalRoster256(request:StartingOriginalRequest256,input:StartingRosterBirthContext256):StartingOriginalRoster256 {
- if(!validStartingOriginalRequest256(request)||!Number.isSafeInteger(input.nextId)||input.nextId<1||!Number.isSafeInteger(input.nextId+8)||!Number.isSafeInteger(input.absoluteCore)||input.absoluteCore<0||!plainWorldPawnData256(input.context))throw Error('Invalid actual initial roster frontier');
+ if(!validStartingOriginalRequest256(request)||!Number.isSafeInteger(input.nextId)||input.nextId<1||!Number.isSafeInteger(input.nextId+(input.born496?0:8))||!Number.isSafeInteger(input.absoluteCore)||input.absoluteCore<0||!plainWorldPawnData256(input.context))throw Error('Invalid actual initial roster frontier');
  const version=input.version??256;
+ if(!input.born496&&request.roster.some(row=>row.birthId496!==undefined))throw Error('Prepared birth identities require their actual world owner');
  const classic='scenario436'in request?request.scenario436:undefined;
- if(version>=447&&request.roster.some(d=>d.birthCounter447!==undefined)){
+ if(!input.born496&&version>=447&&request.roster.some(d=>d.birthCounter447!==undefined)){
   const intervals=request.roster.map(descriptor=>{
    const counter=descriptor.birthCounter447!,random=WorldGenerationRandom.fromState({seed:request.seed,counter});
    drawStartingCandidate447(random,descriptor.serial,classic??'crashlanded',STARTING_CANDIDATE_NAMES,version,descriptor.nameContext);
@@ -47,11 +48,12 @@ export function constructDeliveredStartingOriginalRoster256(request:StartingOrig
  const player=input.factions.factions.find(f=>f.id===input.factions.playerFactionId);
  if(!player||player.def!==(classic?CLASSIC_STARTS_436[classic].faction:'PlayerColony'))throw Error('Actual starting faction does not match the scenario');
  const bySerial=new Map<number,StartingOriginal256>();let nextId=input.nextId;
- // UI reordering cannot allocate a different identity. Earlier chooser rerolls
- // are descriptors in this adapted model, not unrecorded physical births.
+ // UI reordering changes which originals enter the map, never their identities.
  for(const d of request.roster.slice().sort((a,b)=>a.serial-b.serial)){
-  if(input.knownThingIds.has(nextId))throw Error('Initial roster allocator collides with a true existing Thing');
-  const pawn=materializeStartingCandidate(request.seed,d,nextId++,0,0,version,classic);if(!bindBornHumanFaction259({schemaVersion:version,worldFactions:input.factions},pawn,player.id))throw Error('Actual starting faction binding failed');const entry:StartingOriginal256=Object.freeze({serial:d.serial,descriptor:Object.freeze({...d}),pawn,items:[],packed:[]});
+  const pawn=input.born496?originalStartingPawn496(input.born496,d):materializeStartingCandidate(request.seed,d,nextId++,0,0,version,classic);
+  if(input.knownThingIds.has(pawn.id)||input.born496&&(d.birthId496!==pawn.id||pawn.id>=nextId))throw Error('Initial roster allocator collides with a true existing Thing');
+  const factionBound=input.born496?pawn.worldAffiliation259?.factionId===player.id&&pawn.worldAffiliation259.hostFactionId===null&&pawn.worldAffiliation259.guestStatus==='Guest':bindBornHumanFaction259({schemaVersion:version,worldFactions:input.factions},pawn,player.id);
+  if(!factionBound)throw Error('Actual starting faction binding failed');const entry:StartingOriginal256=Object.freeze({serial:d.serial,descriptor:Object.freeze({...d}),pawn,items:[],packed:[]});
   const c={...input.context,tick:0,nextId};const errors=[...validateDetachedPawnRecordShape(pawn as unknown as Record<string,unknown>,c,version,0),...validatePawnHealthRecord(pawn,{...c,schemaVersion:version})];if(errors.length)throw Error('Adapted original constructor refused: '+errors[0]);bySerial.set(d.serial,entry);
  }
  const ordered=request.roster.map(d=>bySerial.get(d.serial)!),selected=ordered.slice(0,request.selected.length),reserves=ordered.slice(request.selected.length),allocated=new Map(ordered.map(e=>[e.serial,e.pawn.id]));

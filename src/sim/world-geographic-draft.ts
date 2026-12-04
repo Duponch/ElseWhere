@@ -19,6 +19,7 @@ import {captureCoreMovementDifficulties} from './world-core-movement.ts';
 export interface GeographicWorldDraft256 {
  revision:1;key:string;surface:WorldPhysicalSurface;roads:WorldRoadLink[][];
  settings:WorldGenerationSettings;factions:WorldFactionRegistry256;nextThingId:number;mutators:number[];
+ startingPawnsRandom496?:Readonly<{seed:number;counter:number}>;
 }
 export interface GeographicDraftProgress {phase:string;completed:number;total:number}
 const f=Math.fround;
@@ -58,7 +59,8 @@ export function* generateGeographicWorldDraft256(input:{seed:string;settings:Wor
  const mutators=generateCoreWorldMutators256(tiles,rootSeed);yield {phase:'terrain-modifiers',completed:tiles.length,total:tiles.length};
  // The real player faction is a post-world hook, not the first faction of
  // step500. It consumes its own actual post-world stream after root reset.
- const completed=completeWorldFactionRegistry256({version:SCHEMA_VERSION,draft:foreign.draft,playerDef:input.playerDef,name:input.playerName,postWorldRandom:new WorldGenerationRandom(rootSeed)});
+ const postWorldRandom=new WorldGenerationRandom(rootSeed);
+ const completed=completeWorldFactionRegistry256({version:SCHEMA_VERSION,draft:foreign.draft,playerDef:input.playerDef,name:input.playerName,postWorldRandom});
  if(!completed.ok)throw Error(completed.reason);
- return {revision:1,key,surface,roads,settings,factions:completed.registry,nextThingId:foreign.nextThingId,mutators:mutators.codes};
+ return {revision:1,key,surface,roads,settings,factions:completed.registry,nextThingId:foreign.nextThingId,mutators:mutators.codes,startingPawnsRandom496:Object.freeze(postWorldRandom.state)};
 }
