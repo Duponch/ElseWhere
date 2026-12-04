@@ -1,5 +1,214 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf37` · Travail du fil principal dans les images longues
+
+Témoin `8cbe5351a`, schéma 487. Le client Chrome WebGPU recharge Yes avant chaque passage de 50 s à ×1, avec un seul client et le son et la musique coupés. La première ouverture du profileur CPU a suspendu son échantillonnage pendant 2,17 s. Ce passage de mise au point (`base37`) est écarté. La trace `cpu37` active le profileur et attend son démarrage avant de relever la première image. Elle arrête le relevé des images avant de fermer le profil.
+
+Les horodatages du profil CDP et ceux des événements du fil principal sont raccordés aux intervalles RAF par les deux repères de la trace. Les temps échantillonnés sont affectés à des fonctions avec leurs positions d’origine, grâce aux sourcemaps. Le poids d’un échantillon est plafonné à 3 ms pour borner les lacunes du profil. Le relevé par intervalle retire les durées emboîtées du GC, des piles et de l’application graphique avant de détailler la part « autre ». Les temps inclusifs décrivent un appel et ses descendants, et les familles du tableau se partagent les échantillons sans superposition.
+
+Le profil de référence contient 14 intervalles RAF de plus de 50 ms, dont quatre de plus de 100 ms et aucun de plus de 250 ms. Le maximum est de 130,8 ms. Une collection majeure de 79,3 ms domine un intervalle. Dans un autre, le GC occupe le fil par tranches d’environ 5 ms de marquage incrémental. Les douze autres intervalles ont pour première classe le travail du fil hors GC, piles et application graphique. Le tableau par image, avec trois familles et trois fonctions propres par intervalle, est conservé dans `tmp/perf-20261202/perf37/cpu37-images-longues.md`.
+
+| Famille dans la part « autre » des 14 images | Temps CPU échantillonné |
+|---|---:|
+| Soumission des objets dans `_renderObjectDirect` | 288,6 ms |
+| `NativeColonistBarRaster379.raster` | 235,9 ms |
+| Autres appels ou symboles absents | 164,9 ms |
+| Adoption du monde, dont `acceptSnapshot379` | 148,1 ms |
+| Reste du rendu de la scène | 61,3 ms |
+| `annualPrefix` | 52,7 ms |
+| `readFirstDayGuide` | 30,0 ms |
+| Autres lectures et peintures du HUD | 25,7 ms |
+| Réception et décodage | 10,6 ms |
+
+Le profil se lit avec la trace native. La soumission Three.js est chargée autour de 0,85, 4,21 et 41,05 s. La peinture de la barre domine quatre autres intervalles. Une adoption atteint 101,8 ms échantillonnées dans l’intervalle de 127,8 ms à 22,61 s. À 30,75 s, la première table annuelle de lumière occupe 52,7 ms dans un intervalle de 99,9 ms. Aucun intervalle n’a les piles pour cause dominante.
+
+| Depuis le début, s | RAF, ms | Travail dominant et fonctions |
+|---:|---:|---|
+| 0,05 | 57,3 | Adoption 13,6 ms, puis rendu 10,8 ms. `inspectTransport`, `constructionTransport379` |
+| 0,85 | 95,1 | Soumission 74,6 ms. `build`, `_getChildren` |
+| 1,41 | 69,9 | GC incrémental. Sur le reste du fil, `_updateBindings`, `updateAfter`, `_draw` |
+| 1,50 | 99,7 | GC majeur 79,3 ms. Sur le reste du fil, `updateSlot`, `_projectObject` |
+| 4,21 | 108,7 | Soumission 88,1 ms. `build` |
+| 12,43 | 50,8 | Adoption 15,5 ms, puis rendu 9,7 ms et réception 9,5 ms. `enrollFreshClone`, `copyExternalImageToTexture` |
+| 19,47 | 105,5 | Barre des colons 53,5 ms. `save`, `drawImage`, `makeSvg` |
+| 20,48 | 69,0 | Barre des colons 57,9 ms. `save`, `drawImage`, `translate` |
+| 22,61 | 127,8 | Adoption 101,8 ms. `acceptSnapshot379`, `validDomesticOwner`, `visit` |
+| 30,02 | 130,8 | Barre des colons 65,9 ms. `save`, `drawImage` |
+| 30,75 | 99,9 | Lumière annuelle 52,7 ms. `seasonalNaturalLight`, `annualPrefix` |
+| 31,04 | 73,3 | Barre des colons 58,6 ms. `save`, `drawImage`, `painterSortStable` |
+| 41,05 | 77,7 | Soumission 69,7 ms. `_getChildren`, `build` |
+| 45,06 | 59,8 | 25,9 ms sans attribution et 12,5 ms dans Conseils. `readFirstDayGuide`, `footprintCells`, `writeBuffer` |
+
+### Calcul annuel de lumière et peinture des portraits
+
+Pour la première lecture annuelle de lumière, la table réutilise le cosinus par heure et les coordonnées célestes par jour. Les additions continuent dans l’ordre exact des tics. Le banc Node a alterné A/B puis B/A, dans quatre processus neufs. Les 7 920 022 valeurs des deux tables, pour onze latitudes de −90° à +90°, ont la même empreinte SHA-256 `c3a19ff76d8cb326…` dans les quatre bras.
+
+| Ordre | Construction médiane d’une table A → B | Première table A → B |
+|---|---:|---:|
+| A/B | 20,69 → 6,54 ms | 20,22 → 11,41 ms |
+| B/A | 21,38 → 6,49 ms | 21,87 → 11,60 ms |
+
+Dans la paire instrumentée `variants37`, le calcul annuel cumule 48,6 ms échantillonnées sur toute la fenêtre du témoin et 16,6 ms chez le candidat. Cette mesure reprend le poste isolé par le banc Node.
+
+Le candidat Canvas essayait de restaurer le style de remplissage des rectangles sans un save/restore supplémentaire sous le contexte déjà protégé de la barre. L’oracle Canvas a comparé chaque octet au peintre littéral, en rasterisation logicielle et par défaut, sur trois largeurs. Les deux modes passent. Dans la paire instrumentée, la barre passe de 345 à 363 ms échantillonnées sur toute la fenêtre. La dépense passe essentiellement de `save` (209 → 1 ms) à `fill` (221 ms côté candidat). Le changement Canvas est retiré.
+
+### Mesures sans profileur
+
+Le premier essai `candidate37` réunissait le calcul annuel de lumière et le changement Canvas. Le témoin figure à gauche de chaque flèche, y compris dans le passage B/A. Les pixels d’ouverture et les états importés concordent dans les deux paires.
+
+| Ordre | Adoption ms/pub. A → B | Application ms/pub. A → B | Max RAF ms A → B | RAF > 50/100/250 ms A → B |
+|---|---:|---:|---:|---:|
+| A/B | 16,05 → 15,71 | 14,84 → 14,16 | 646,3 → 536,8 | 18/8/1 → 19/5/1 |
+| B/A | 15,81 → 16,25 | 14,89 → 15,06 | 675,6 → 554,4 | 25/8/1 → 18/6/1 |
+
+La première paire ajoute une image au-delà de 50 ms, la seconde en retire sept. Les images au-delà de 100 ms baissent de trois puis de deux. Les quatre fenêtres gardent une image au-delà de 250 ms. La qualification agrégée ne mesure pas un gain séparé pour le Canvas.
+
+Le calcul annuel seul (`retained37`) donne 22 → 24 images de plus de 50 ms en A/B et 19 → 21 en B/A. Les maxima sont 654,3 → 150,0 ms et 395,8 → 358,3 ms. Les résultats du banc de lumière quantifient le calcul optimisé. Les deux fenêtres n’établissent pas un gain de fréquence sur les images longues du client entier.
+
+### Composition des programmes de cargaison animale
+
+La paire diagnostique `variants37` associe les appels de construction à leur maillage Three.js. Le témoin reconstruit les programmes couleur de la cargaison d’acier, de calcaire et de bois, en 81,2, 93,0 et 76,5 ms. Le candidat lumière et Canvas donne 92,2, 84,7 et 80,9 ms sur les mêmes objets. Les deux bras exécutent aussi trois petites constructions d’ombre. La création des six pipelines WebGPU elle-même ne cumule que 0,4 et 0,7 ms. La compilation TSL du nouveau maillage explique les pointes.
+
+Three r186 inclut l’identifiant du maillage instancié dans la clé du programme. Une réserve de quatre maillages garde les identités préparées pendant le chargement. Elle affecte les géométries d’inventaire aux maillages dans l’ordre de création, avec une comparaison du format de vertex pris avant que le moteur WebGPU n’élargisse l’index. Un format différent ou une croissance de capacité reprend le chemin ordinaire et libère la réserve inutilisée pour conserver l’ordre de dessin. Les poses, attributs et matériaux de la vraie cargaison passent par le calcul d’origine.
+
+La restauration de la préparation respecte l’affectation du maillage et l’identité de ses membres. Si une publication réattribue un maillage ou remplace ses membres pendant la préparation, son compte et sa visibilité restent ceux de la nouvelle publication. Le test ciblé couvre l’élargissement de l’index, la publication intercalée et le retrait des réserves avant une croissance.
+
+L’oracle WebGPU local compare sept captures avant et après dans chaque style graphique, sur acquisition, changement de cargaison, retrait et croissance. Les 14 images sont identiques. Les trois premières cargaisons passent de six constructions à zéro pendant le dessin. La croissance garde deux constructions dans le candidat. Cette réserve porte les préparations du banc à huit au chargement, contre deux chez le témoin. Le premier essai de réserve gardait six constructions au jeu parce que le format d’index avait déjà été élargi au moment de la comparaison. Il est remplacé par la lecture du format source.
+
+### Qualification de la lumière et de la cargaison
+
+Ces deux paires sans profileur (`final37`) comparent le témoin au premier candidat avec la lumière et les maillages de cargaison, avant la protection de la restauration contre une publication intercalée. L’état importé et les pixels d’ouverture concordent avant chaque fenêtre.
+
+| Ordre | Lancement, s A → B | Max RAF, ms A → B | RAF > 50/100/250 ms A → B |
+|---|---:|---:|---:|
+| A/B | 52,194 → 52,373 | 450,1 → 125,0 | 17/7/1 → 19/2/0 |
+| B/A | 51,344 → 51,232 | 187,4 → 341,6 | 13/4/0 → 14/4/1 |
+
+Le candidat ajoute deux puis une image de plus de 50 ms. Il compte cinq images de moins de plus de 100 ms dans la première paire et autant dans la seconde. Les deux ordres donnent des directions opposées pour le maximum. Les temps de lancement varient de +0,179 et −0,112 s entre les bras.
+
+La paire `warm-cargo37`, avec la sonde de programmes sur les mêmes builds, confirme qu’il s’agit d’un gain sur Yes dans le client complet. Le témoin construit six programmes de cargaison après chargement et y passe 284,8 ms. Le candidat ne construit aucun programme pendant la fenêtre. La sonde relève 17 → 13 images au-delà de 50 ms sur cette paire instrumentée. Ce résultat localise les pointes supprimées. Les paires sans profileur restent la mesure de la fréquence globale.
+
+La qualification finale `verified37` inclut la protection de la restauration et reprend le même protocole. Les quatre fenêtres durent entre 50,02 et 50,03 s. Les pixels à l’ouverture concordent.
+
+| Ordre | Lancement, s A → B | Adoption, ms/pub. A → B | Application, ms/pub. A → B | Max RAF, ms A → B | RAF > 50/100/250 ms A → B |
+|---|---:|---:|---:|---:|---:|
+| A/B | 51,138 → 51,340 | 15,64 → 15,10 | 14,38 → 14,69 | 128,2 → 348,7 | 15/4/0 → 15/4/1 |
+| B/A | 50,757 → 50,732 | 15,74 → 15,62 | 14,26 → 14,65 | 679,1 → 346,2 | 21/6/1 → 17/4/1 |
+
+Dans les paires finales, le candidat compte autant puis quatre images de moins au-delà de 50 ms, autant puis deux de moins au-delà de 100 ms. Le premier passage ajoute une image au-delà de 250 ms, le second donne le même décompte. Les maxima changent en sens opposés. Les trois images de plus de 250 ms de ces quatre fenêtres ne recouvrent aucune lecture de pile instrumentée. L’application moyenne augmente de 0,31 et 0,39 ms. La qualification confirme les gains sur les postes ciblés et laisse ouverte la fréquence globale des pointes.
+
+La paire finale avec trace V8 et sonde de programmes (`verified-cargo37`) confirme six → zéro constructions TSL au jeu, soit 266,7 → 0 ms pour les trois cargaisons. La paire donne 12 → 20 images au-delà de 50 ms, 5 → 5 au-delà de 100 ms et un maximum de 134,5 → 693,4 ms. Une collection majeure de 556,5 ms domine ce maximum côté candidat. La trace en compte zéro côté témoin. Les espaces anciens diffèrent déjà au départ, 228 et 834 Mio, puis terminent à 643 et 255 Mio. Cette paire ne permet pas de relier le déclenchement de la collection au changement de cargaison. L’oracle final confirme les 14 captures identiques et le compte six → zéro pour les premières cargaisons.
+
+La peinture de la barre des colons, l’adoption coûteuse de certains mondes et les pauses V8 restent à traiter. Le Worker à ×6 reste ouvert. Profils, traces, oracles et fenêtres brutes sont sous `tmp/perf-20261202/perf37/`.
+
+### Contrôles d’exactitude
+
+Le typage et 136 tests ciblés passent dans 19 fichiers, avec un Worker de test. L’assertion voisine de `origami-animal-cargo-back.test.ts` attend 46 espèces au lieu des 48 du schéma 487. Elle échoue aussi sur le témoin et reste intacte. La longue campagne historique `habitat-apparel-natural` a été interrompue au profit des contrôles ciblés.
+
+Le rejeu `strict37-final` compare chaque message, monde confirmé et événement audio, ainsi que l’empreinte complète de la sauvegarde. Les 300 macro-tics du scénario s’ajoutent aux gestes d’amorce du banc. Le contrôle binaire compare aussi les paquets bruts et leurs en-têtes graphiques.
+
+| Colonie | Macro-tics totaux | Messages | Paquets bruts | Mondes confirmés | Événements audio | SHA-256 de sauvegarde, préfixe |
+|---|---:|---:|---:|---:|---:|---|
+| Yes | 310 | 1 221 | 1 209 | 100 | 330 | `becbadfd848d244f` |
+| Les Forges | 316 | 1 493 | 1 256 | 88 | 1 934 | `5073460b5438a1ef` |
+
+Les deux bras donnent les mêmes valeurs dans toutes ces preuves et zéro différence de paquet brut.
+
+## `codex-perf36` · Durée de vie des preuves et des mondes affichés
+
+Témoin `150fa0f2e`, schéma 481. Les fenêtres Chrome WebGPU rejouent Yes à ×1 pendant 50 s, avec rechargement avant chaque bras, un client et le son et la musique coupés. La trace V8 et le relevé des tables faibles se font dans des passages séparés de la qualification sans profileur.
+
+### Ce que garde le tas
+
+Le relevé initial passe de 843 à 1 057 Mio d’espace ancien au milieu de la fenêtre. Une collection majeure de 525 ms ramène cet espace à 282 Mio. Le marquage des éphémérons y prend 183 ms, dont 176 ms pour le parcours linéaire de V8. Le pic RAF de cette fenêtre instrumentée est de 621 ms. Les effectifs avant la collection forcée incluent les entrées que V8 n’a pas encore balayées. La dernière colonne compte les entrées encore visibles après la collection de diagnostic, hors fenêtre.
+
+| Table faible sur Yes | Départ | 84 publications | 156 publications | Après collection |
+|---|---:|---:|---:|---:|
+| Identités des objets ordinaires | 32 846 | 184 164 | 101 100 | 47 536 |
+| Preuves de scellement des acteurs | 22 824 | 123 620 | 73 888 | 38 324 |
+| Ressources validées | 25 306 | 42 875 | 62 192 | 62 188 |
+| Identités des tableaux ordinaires | 8 112 | 56 824 | 27 876 | 9 746 |
+| Preuves des compteurs végétaux | 3 264 | 19 724 | 37 818 | 37 818 |
+| Projections d’acteurs, rôles 0 et 1 | 2 162 / 2 470 | 18 182 / 18 354 | 8 856 / 9 015 | 3 428 / 3 579 |
+| Étendues de mouvement | 2 529 | 13 890 | 12 883 | 9 518 |
+| Historiques de présentation d’acteurs | 1 497 | 9 338 | 5 230 | 1 974 |
+| Préparations auxiliaires, ressources, structures | 14 / 14 / 13 | 103 / 103 / 101 | 42 / 42 / 42 | 11 / 11 / 11 |
+| Entrées de clonage natives | 20 | 105 | 45 | 12 |
+
+Le graphe pris après collection contient 18 objets de forme `World`. Des écouteurs d’image de la barre des colons retiennent sept anciens mondes via le contexte de peinture des portraits. Le rappel de sélection du moteur graphique retient aussi le monde d’ouverture par le contexte de préparation. Une publication encore référencée garde sept autres chemins vers des mondes intermédiaires via les préparations des sections auxiliaires, des ressources et des structures. Ces préparations sont à usage synchrone. La trace V8 ne ventile pas le marquage par table.
+
+Le candidat isolé crée les rappels d’image et de sélection de la barre hors de la lecture du `World`. Les premiers accèdent à la carte et à l’image, les seconds à l’identifiant du colon. La préparation du monde d’ouverture s’exécute dans sa propre portée, hors des rappels d’interaction du moteur graphique.
+
+L’essai sur le pont de publication libère les préparations du paquet après l’adoption, compacte les preuves scellées des acteurs et place le premier résultat de transport directement dans l’entrée. Cet ensemble ne passe pas la comparaison ×1. Sans le changement des rappels du HUD, les maxima RAF passent de 142 à 208 ms puis de 121 à 292 ms, dans les ordres A/B puis B/A. Avec la première isolation des rappels, les images de plus de 50 ms passent de 17 à 26 puis de 21 à 30, et l’application par publication de 14,17 à 16,64 ms puis de 15,47 à 17,38 ms. Les changements du pont restent écartés. Ces essais combinés ne départagent pas la compaction et la libération.
+
+La paire tracée de l’essai combiné relève une collection majeure de 457 ms côté témoin et zéro côté candidat. Le candidat compte pourtant 41 images de plus de 50 ms, contre 16 pour le témoin. Il atteint 1 014 Mio d’espace ancien en fin de fenêtre. L’absence de collection dans cette fenêtre ne démontre ni une allocation moindre ni un gain de fluidité.
+
+### Qualification de la correction des rappels
+
+Les mesures sans profileur donnent toujours le témoin A (`150fa0f2e`) puis le candidat B (`76ee0834b`) dans les colonnes, avec l’ordre de passage indiqué. Le client et la vue sont rechargés avant chaque bras. La contre-qualification se déroule sur les mêmes révisions du schéma 481.
+
+| Ordre | Adoption ms/pub. A → B | Application ms/pub. A → B | Max RAF ms A → B | RAF > 50/100/250 ms A → B |
+|---|---:|---:|---:|---:|
+| Initial A/B | 17,64 → 21,36 | 15,55 → 20,12 | 120,8 → 575,0 | 23/4/0 → 37/10/1 |
+| Initial B/A | 13,62 → 18,84 | 15,90 → 15,94 | 566,7 → 379,2 | 13/2/1 → 20/5/1 |
+| Confirmation A/B | 12,94 → 14,27 | 12,47 → 13,82 | 104,8 → 118,4 | 10/1/0 → 14/2/0 |
+| Confirmation B/A | 12,63 → 13,77 | 11,83 → 13,24 | 93,4 → 203,9 | 10/0/0 → 13/2/0 |
+
+Sur les quatre paires de 50 s, les images de plus de 50 ms passent de 56 à 84, celles de plus de 100 ms de 7 à 19 et celles de plus de 250 ms de 1 à 2. La hausse au seuil de 50 ms se répète dans les deux ordres, sans image au-delà de 250 ms dans les deux nouvelles paires. L’adoption et l’application moyennes sont également plus longues sur B dans chaque paire. Les quatre couples donnent les mêmes pixels d’ouverture et les mêmes états importés dans les deux bras. Les relevés des deux nouvelles paires sont préfixés `confirm36-x1-yes-`.
+
+La première trace indépendante, sans échantillonnage des allocations, donne les résultats suivants. Les tailles d’espace ancien sont relevées à 0, 25 et 50 s. Le témoin déclenche sa collection à 47,09 s, avec 217 ms de marquage des éphémérons. Les deux bras ont une croissance nette proche à mi-fenêtre, de 213 et 208 Mio. Le relevé final du témoin suit sa collection. L’absence de collection dans la fenêtre B n’établit pas une fréquence plus basse.
+
+| Bras tracé | Espace ancien à 0/25/50 s, Mio | Collections majeures | Max collection ms | Max RAF ms | RAF > 50/100/250 ms |
+|---|---:|---:|---:|---:|---:|
+| A | 842 / 1 055 / 260 | 1 | 437,1 | 579,2 | 12/2/1 |
+| B | 836 / 1 045 / 1 244 | 0 | — | 108,4 | 12/2/0 |
+
+Le relevé des tables faibles, dans un autre passage, compte 156 publications sur A et 153 sur B, à deux macro-tics d’écart. Après la collection forcée hors fenêtre, les 48 tables passent de 217 342 à 101 359 entrées, soit −53 %. Une même clé peut figurer dans plusieurs tables. À mi-fenêtre, avant le balayage, on compte encore 496 422 et 481 489 entrées. Le correctif réduit les références qui survivent à la collection.
+
+| Entrées encore présentes après collection | Témoin | Candidat |
+|---|---:|---:|
+| Identités des objets ordinaires | 47 536 | 16 246 |
+| Identités des tableaux ordinaires | 9 746 | 2 851 |
+| Preuves de scellement des acteurs | 38 324 | 10 618 |
+| Ressources validées | 62 188 | 44 060 |
+| Preuves des compteurs végétaux | 37 818 | 20 868 |
+| Préparations auxiliaires, ressources, structures | 11 / 11 / 11 | 3 / 3 / 3 |
+| Entrées de clonage natives | 12 | 4 |
+
+Le graphe pris après collection passe de 18 à 10 objets de forme `World`. Les sept chemins depuis les écouteurs d’image et le chemin depuis le rappel de sélection vers le monde d’ouverture ont disparu. Il reste sept chemins conditionnels par les préparations d’un paquet, et des références utilisées par les lecteurs du monde, des roches et des arbres. La somme des tailles propres déclarées dans les deux graphes baisse de 26,6 Mio. Dans les fenêtres plus instrumentées de ce relevé, V8 déclenche une collection naturelle par bras, de 525 à 488 ms, avec un marquage des éphémérons de 183 à 255 ms. La baisse de rétention est mesurée. La durée du marquage et des blocages ×1 reste variable, donc le correctif ne qualifie pas un gain de fluidité.
+
+### Attribution des images longues de la contre-qualification
+
+La paire tracée de confirmation recharge Yes avec les deux builds de confirmation. Les bornes de chaque intervalle proviennent des horodatages fournis par RAF, que Chrome peut livrer en retard. Deux repères alignent ces bornes sur le fil principal de la trace avec un écart inférieur à 0,1 ms entre repères. Dans chaque intervalle, les durées emboîtées sont décomptées une seule fois, d’abord le GC, puis les lectures de piles, puis le reste de l’application graphique. La plus grande part détermine la classe. Les 45 lignes conservent aussi les autres parts, les tâches du fil et les sous-phases observées dans `tmp/perf-20261202/perf36/confirm36-trace-attribution.json` et sa table Markdown.
+
+| Bras tracé | RAF > 50 / 100 / 250 ms | Max RAF | GC majeur dominant | Scavenge dominant | Application dominante | Piles dominantes | Autres |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| A | 28 / 5 / 0 | 140,4 ms | 1 | 0 | 2 | 0 | 25 |
+| B | 17 / 3 / 1 | 469,4 ms | 1 | 0 | 1 | 0 | 15 |
+
+Le témoin déclenche deux collections majeures de 60,35 et 79,48 ms. Le candidat en déclenche une de 286,3 ms dans le rappel de réception du message natif. Elle occupe 286,3 des 469,4 ms de son plus long intervalle RAF. La première collection du témoin tombe dans son intervalle de 140,4 ms, dont la plus grande part reste classée en « autres ». Le nombre de scavenges sur toute la fenêtre passe de 107 à 109, leur durée cumulée de 490 à 502 ms et leur maximum de 7,5 à 6,3 ms. Le marquage des éphémérons totalise 18,0 → 87,1 ms. L’espace ancien passe de 850 à 301 puis 492 Mio chez A, et de 627 à 831 puis 342 Mio chez B. Cette paire observe une collection majeure plus longue et moins fréquente côté candidat. Les relevés précédents et les niveaux de départ différents laissent ouverte la politique de déclenchement de V8.
+
+Pour les intervalles classés en « autres », le fil principal est occupé pendant 1 621 ms sur 1 666 chez A et 984 ms sur 1 023 chez B. La trace relève notamment la tâche différée de `SnapshotHud` comme plus long rappel de cinq de ces intervalles chez A et de trois chez B. Au même tic 1 230 754, une adoption prend 100,6 ms dans un intervalle de 127,8 ms chez A et 83,3 ms dans un intervalle de 99,8 ms chez B. Les lectures de piles prennent au plus 1,0 ms et 0,3 ms de temps exclusif dans les images longues. La trace localise le pic du candidat et plusieurs autres tâches. Elle laisse sans attribution causale le surplus du candidat dans les fenêtres sans profileur.
+
+Dans la collection de 286,3 ms du candidat, V8 passe 230,6 ms au marquage. La fermeture transitive sérielle en représente 155,0 ms, dont 86,2 ms pour le parcours linéaire des éphémérons. La vidange des tables faibles prend 14,8 ms. Les deux collections du témoin passent respectivement 4,3 et 10,9 ms au parcours linéaire. Les durées de sous-phases sont emboîtées. Pour le prochain essai, la cible de la pause reste le marquage avant la vidange.
+
+**Décision d’intégration.** Garder `76ee0834b` sur `codex-perf36` pour référence et écarter son intégration en l’état. Le gain de rétention reste mesuré. Les quatre paires sans profileur répètent la hausse des images longues, tandis que la paire instrumentée donne des comptages inversés. Le marquage et le Worker à ×6 restent à traiter.
+
+### Exactitude et suite
+
+Le typage et 223 tests dans 27 fichiers ciblés passent avec un seul worker Vitest. Les pixels de la vue initiale et le monde importé concordent dans chaque paire Chrome du correctif isolé. Les deux builds ont des paquets Worker de simulation et de présentation identiques à l’octet près.
+
+Le rejeu strict programme 300 macro-tics après les gestes d’amorce. Il compare chaque message, monde confirmé et événement audio, ainsi que l’empreinte complète de la sauvegarde finale. Les deux vérifications binaires comptent zéro différence brute.
+
+| Colonie | Macro-tics totaux | Messages | Paquets bruts | Mondes confirmés | Événements audio | SHA-256 de sauvegarde, préfixe |
+|---|---:|---:|---:|---:|---:|---|
+| Yes | 310 | 1 221 | 1 209 | 100 | 330 | `243b83fa3e3637d3` |
+| Les Forges | 316 | 1 487 | 1 256 | 88 | 1 934 | `8e417659e29d86d4` |
+
+Le lanceur de présentation atteint sa limite globale de 180 s après la qualification du minage. La reprise isolée de l’abattage utilise le même build, les mêmes 45 s, les mêmes changements de vitesse et les mêmes assertions. L’oracle des images soumises valide les 8 374 images du minage et les 7 612 de l’abattage. Les rapports sont sous `tmp/test-runs/perf36-presentation-final36/` et `tmp/test-runs/perf36-presentation-chop/`.
+
+Le correctif répond à la rétention observée. La pression transitoire avant la collection, le marquage et le Worker à ×6 restent ouverts. Les relevés bruts se trouvent sous `tmp/perf-20261202/perf36/`. Les préfixes `retained36-` et `trace-retained36-` désignent la qualification, `inventory36-` et `inventory-retained36-` le relevé des tables et les graphes, `normal36-` et `final36-` les essais écartés. Le rejeu est préfixé `strict36-`.
+
 ## `codex-perf35` · Allocations du fil principal et promenades
 
 Témoin `0beb48348`, schéma 479. Dans la voie native des raids, la preuve de coût positif appartient aux programmes capturés avant l’évitement. La couche des tourelles remplace les deux lectures par des objets ordinaires sans cette preuve. La recherche relit donc le coût complet pour ces raids. Les trois fichiers ciblés passent, avec 23 tests.

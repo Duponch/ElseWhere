@@ -25,6 +25,36 @@ function mesh(layer:AnimalCargoLayer282){const body=layer.group.children.find((o
 function matrixClose(actual:THREE.Matrix4,expected:THREE.Matrix4){for(let i=0;i<16;i++)expect(Math.abs(actual.elements[i]!-expected.elements[i]!),`matrix component${i}`).toBeLessThan(2e-6);}
 
 describe('real animal cargo batch attachment, typed record projection without simulation',()=>{
+ it('reuses the warmed draw owners in order and retires spares before allocating a larger draw',()=>{
+  const layer=new AnimalCargoLayer282(),animal=actor('cougar'),records=snapshot(animal);
+  try{
+   const warmed=layer.group.children.filter((o):o is THREE.InstancedMesh=>o instanceof THREE.InstancedMesh);
+   expect(warmed.length).toBeGreaterThan(2);
+   const placeholder=warmed[0]!.geometry,firstMatrix=warmed[0]!.instanceMatrix;
+   const restore=layer.prepareForCompile();
+   expect(warmed.every(draw=>draw.visible&&draw.count===1)).toBe(true);
+   // r186 widens the index array in place when uploading it for WebGPU.
+   placeholder.index!.array=new Uint32Array(placeholder.index!.array);
+   restore();expect(warmed.every(draw=>!draw.visible&&draw.count===0)).toBe(true);
+   const whilePreparing=layer.prepareForCompile();
+   layer.update(records);expect(warmed[0]!.visible).toBe(false);layer.present({cpuPoseForId:()=>pose});
+   whilePreparing();expect(warmed[0]!.visible).toBe(true);expect(warmed[0]!.count).toBe(1);
+   expect(warmed.slice(1).every(draw=>!draw.visible&&draw.count===0)).toBe(true);
+   const first=mesh(layer);
+   expect(first).toBe(warmed[0]);expect(first.instanceMatrix).toBe(firstMatrix);expect(first.geometry).not.toBe(placeholder);
+   const beforeAdoption=layer.prepareForCompile();layer.update(records);beforeAdoption();
+   expect(first.visible).toBe(false);expect(first.count).toBe(1);
+   records.piles[0]!.quantity=16;layer.update(records);layer.present({cpuPoseForId:()=>pose});
+   expect(warmed[1]!.count).toBe(1);expect(warmed[0]!.count).toBe(0);expect(warmed[1]!.geometry).not.toBe(placeholder);
+   const other=actor('labrador-retriever');other.id=272;other.haul={phase:'holding',carryPileId:813,sinceCore:17};
+   records.wildlife!.animals.push(other);
+   records.piles.push({...records.piles[0]!,id:813,owner:{type:'inventory',pawnId:other.id}});
+   layer.update(records);layer.present({cpuPoseForId:()=>pose});
+   const grown=layer.group.children.filter((o):o is THREE.InstancedMesh=>o instanceof THREE.InstancedMesh).find(draw=>draw.count===2);
+   expect(grown).toBeDefined();expect(warmed).not.toContain(grown);
+   expect(warmed.slice(1).every(draw=>draw.parent===null)).toBe(true);
+  }finally{layer.dispose();}
+ });
  it('skips all carrier pose sampling for an unchanged rendered token and resumes on clock, posture or LOD publication',()=>{
   const animal=actor('red-fox'),records=snapshot(animal),layer=new AnimalCargoLayer282(),token={revision:1};
   const trunk:CargoBodyPose={...pose,resting:false,roll:0,breath:0,wiggle:0,bob:.03};

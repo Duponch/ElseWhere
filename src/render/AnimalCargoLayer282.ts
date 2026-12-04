@@ -26,6 +26,7 @@ type CargoMesh=THREE.InstancedMesh<THREE.BufferGeometry,THREE.MeshLambertNodeMat
 type Member={animal:WildAnimal;scale:number;back:Back|CompiledAnimalCargoBack;shown?:boolean;last?:readonly [number,number,number,number,number];source?:AnimalCargoPresentationToken;sourceRevision?:number};
 type Batch={mesh:CargoMesh;model:OwnedStrokeModel;region:FaceStrokeBankRegion;capacity:number;members:Member[];width:number;depth:number;backs:Map<string,CompiledAnimalCargoBack>};
 type Back={y:number;z:number;width:number;depth:number;bodyCenter:number;restFloor:number};
+const WARM_CARGO_MESHES=4;
 /** Read-only presentation projection. Tests/previews can supply the actual
  * inventory/actor records without inventing an Engine or a complete World. */
 export type AnimalCargoSnapshot282=Pick<World,'schemaVersion'|'wildlife'|'piles'>;
@@ -63,6 +64,16 @@ function carriedGeometry(item:ItemId,quantity:number,tree?:MaterialPile['innerRe
  return geometry;
 }
 
+/** A warmed RenderObject can read another geometry with the same exact
+ * vertex layout. Instanced buffers and their bindings belong to the mesh. */
+function cargoLayout(geometry:THREE.BufferGeometry):string {
+ return JSON.stringify([geometry.index?.array.constructor.name,Object.keys(geometry.attributes).sort().map(name=>{
+  const a=geometry.getAttribute(name);
+  const interleaved=a instanceof THREE.InterleavedBufferAttribute?[a.data.stride,a.offset]:[];
+  return [name,a.constructor.name,a.array.constructor.name,a.itemSize,a.normalized,...interleaved];
+ })]);
+}
+
 /** Actual Haul282 inventory only, never unrelated caravan freight. Membership
  * is reconciled on snapshots, with one instanced draw per resident item variant.
  * Only active carrier matrices are considered per frame. The original animal
@@ -79,23 +90,49 @@ export class AnimalCargoLayer282 {
  private readonly object=new THREE.Object3D();
  private readonly cargoPose:CargoBodyPose={x:0,y:0,z:0,yaw:0,resting:false,roll:0,breath:0,wiggle:0,bob:0};
  private active:Batch[]=[];
- private readonly warmup:Batch;
+ private readonly warmGeometry:THREE.BufferGeometry;
+ private readonly warmLayout:string;
+ private readonly warmModel:OwnedStrokeModel;
+ private readonly warmRegion:FaceStrokeBankRegion;
+ private readonly spareMeshes:CargoMesh[]=[];
  constructor(configure?:(m:THREE.NodeMaterial)=>void){
   this.group.name='Animal cargo282 — real local inventory';
   configure?.(actorExplorationMaterial256(this.material));
   this.material.vertexColors=false;const publishStroke=()=>{this.material.colorNode=naturalStroke(this.graphicsStyle,this.strokeBank)(attribute('color','vec3'));};this.strokeBank.setPreparedRepresentationPublisher(()=>{publishStroke();this.material.needsUpdate=true;});publishStroke();
-  // Zero-size instance compiles the same attribute/material pipeline under the
-  // loading overlay even when no animal has acquired a carried item yet.
-  this.warmup=this.makeBatch(carriedGeometry('wood',1),1);this.warmup.mesh.name='Animal cargo282 — pipeline preparation';
-  this.object.scale.setScalar(0);this.object.updateMatrix();this.warmup.mesh.setMatrixAt(0,this.object.matrix);
+  // r186 includes the InstancedMesh UUID in its program key. Warm the draw
+  // owners that can receive actual cargo rather than discarding that key.
+  const warmup=this.makeBatch(carriedGeometry('wood',1),1);
+  this.warmGeometry=warmup.mesh.geometry;this.warmModel=warmup.model;this.warmRegion=warmup.region;
+  // Capture before the WebGPU backend widens the placeholder index on upload.
+  this.warmLayout=cargoLayout(this.warmGeometry);
+  this.spareMeshes.push(warmup.mesh);
+  for(let i=1;i<WARM_CARGO_MESHES;i++){
+   const mesh=this.createMesh(this.warmGeometry,1);this.group.add(mesh);this.spareMeshes.push(mesh);
+  }
+  this.object.scale.setScalar(0);this.object.updateMatrix();
+  for(const mesh of this.spareMeshes){mesh.name='Animal cargo282 — pipeline preparation';mesh.setMatrixAt(0,this.object.matrix);}
+ }
+ private createMesh(geometry:THREE.BufferGeometry,capacity:number):CargoMesh {
+  const mesh=new THREE.InstancedMesh(geometry,this.material,capacity);mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true;markShadowFamily(mesh,'items');
+  return mesh;
+ }
+ private retireSpares():void {
+  // Once a fresh mesh enters the scene, later cargo must keep its original
+  // allocation order among draws with the same material and depth.
+  for(const mesh of this.spareMeshes){mesh.removeFromParent();mesh.dispose();}
+  this.spareMeshes.length=0;
  }
  private makeBatch(source:THREE.BufferGeometry,capacity:number):Batch {
   const model=new OwnedStrokeModel(source);let region:FaceStrokeBankRegion|undefined,geometry:THREE.BufferGeometry|undefined,mesh:CargoMesh|undefined;
   try{region=this.strokeBank.publish(model.stroke);geometry=model.geometry.clone();const faces=geometry.getAttribute(SURFACE_STROKE_FACE);
    for(let vertex=0;vertex<faces.count;vertex++)faces.setX(vertex,faces.getX(vertex)+region.faceOffset);
    geometry.setAttribute('aTo',new THREE.InstancedBufferAttribute(new Float32Array(capacity*4),4).setUsage(THREE.DynamicDrawUsage));
-   mesh=new THREE.InstancedMesh(geometry,this.material,capacity);mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true; markShadowFamily(mesh, 'items');
-   this.group.add(mesh);const b=geometry.boundingBox;return {mesh,model,region,capacity,members:[],width:b?Math.max(.001,b.max.x-b.min.x):1,depth:b?Math.max(.001,b.max.z-b.min.z):1,backs:new Map()};
+   const spare=this.spareMeshes[0];
+   if(spare&&capacity===1&&cargoLayout(geometry)===this.warmLayout){
+    this.spareMeshes.shift();mesh=spare;mesh.geometry=geometry;mesh.count=0;mesh.visible=false;
+   }
+   else{this.retireSpares();mesh=this.createMesh(geometry,capacity);this.group.add(mesh);}
+   const b=geometry.boundingBox;return {mesh,model,region,capacity,members:[],width:b?Math.max(.001,b.max.x-b.min.x):1,depth:b?Math.max(.001,b.max.z-b.min.z):1,backs:new Map()};
   }catch(error){mesh?.removeFromParent();mesh?.dispose();geometry?.dispose();region?.release();model.dispose();throw error;}
  }
  private referenceBack(batch:Batch,species:string):CompiledAnimalCargoBack|undefined {
@@ -142,7 +179,7 @@ export class AnimalCargoLayer282 {
    if(batch.members.length>batch.capacity){
     const previous=batch.mesh,geometry=previous.geometry.clone(),capacity=2**Math.ceil(Math.log2(batch.members.length));
     geometry.setAttribute('aTo',new THREE.InstancedBufferAttribute(new Float32Array(capacity*4),4).setUsage(THREE.DynamicDrawUsage));
-    const mesh=new THREE.InstancedMesh(geometry,this.material,capacity);mesh.name=previous.name;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true; mesh.layers.mask=previous.layers.mask;
+    this.retireSpares();const mesh=this.createMesh(geometry,capacity);mesh.name=previous.name;mesh.layers.mask=previous.layers.mask;
     this.group.add(mesh);previous.removeFromParent();previous.dispose();previous.geometry.dispose();batch.mesh=mesh;batch.capacity=capacity;
    }
    batch.mesh.count=batch.members.length;
@@ -187,8 +224,17 @@ export class AnimalCargoLayer282 {
   return changed;
  }
  prepareForCompile():()=>void {
-  const mesh=this.warmup.mesh;mesh.count=1;mesh.visible=true;
-  return ()=>{mesh.count=0;mesh.visible=false;};
+  const record=(mesh:CargoMesh,batch?:Batch)=>({mesh,batch,members:batch?.members,count:mesh.count,visible:mesh.visible});
+  const restore=[...this.spareMeshes.map(mesh=>record(mesh)),...this.active.map(batch=>record(batch.mesh,batch))];
+  for(const {mesh,count} of restore){mesh.count=Math.max(1,count);mesh.visible=true;}
+  return ()=>{
+   for(const {mesh,batch,members,count,visible} of restore){
+    // A snapshot can assign or retire a draw while compilation is awaiting
+    // the GPU. Its live membership is now responsible for count and visibility.
+    if(batch?batch.mesh!==mesh||batch.members!==members||mesh.parent!==this.group:!this.spareMeshes.includes(mesh))continue;
+    mesh.count=count;mesh.visible=visible;
+   }
+  };
  }
- dispose():void {for(const batch of this.batches.values())this.disposeBatch(batch);this.batches.clear();this.active=[];this.disposeBatch(this.warmup);this.material.dispose();this.strokeBank.dispose();}
+ dispose():void {for(const batch of this.batches.values())this.disposeBatch(batch);this.batches.clear();this.active=[];this.retireSpares();this.warmRegion.release();this.warmGeometry.dispose();this.warmModel.dispose();this.material.dispose();this.strokeBank.dispose();}
 }
