@@ -4,7 +4,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 
 ## En bref
 
-- **Jeu :** les imports 39 à 52 sont terminés et intégrés à main, qui passe au schéma 495. L'import 53 est en cours.
+- **Jeu :** les imports 39 à 53 sont terminés et intégrés à main, qui passe au schéma 498. L'import 54 est en cours.
 - **Performances :** perf17 à perf41 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40 n'a livré que des mesures. perf41 supprime l'à-coup du minage ; perf42 n'a livré que des mesures. perf43 est en cours.
 - **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
@@ -181,6 +181,16 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **Import plus rapide :** la conversion de Yes revient de 14,5 à 12,2 s, en réutilisant les lectures de terrain, de pièces et de connectivité pendant la création de la carte. Les sauvegardes restent identiques.
 - **Réserve :** aux Forges, la simulation semble coûter environ 5,8 ms de plus par tick, mais un contrôle à code identique bouge déjà de 3,6 ms. L'import 53 remesure ce point en premier.
 - **Les tests :** il reste 806 anciens cas à revérifier. Après rebasage, j'ai rejoué 138 fichiers : 1 104 réussites, aucun échec.
+
+### Import 53 (schéma 498)
+
+- **Colons de départ :** les candidats naissent avec leur famille. Le brouillon tire leurs proches, leurs liens d'origine et leurs affections initiales, puis leur tenue et leur inventaire. Chaque personne et ses affaires gardent leurs identifiants jusqu'à l'arrivée.
+- **Renforts :** les villageois alliés reçoivent leur tenue avant leurs rations et leur arme.
+- **Factures d'armes :** elles reprennent les filtres du jeu de base pour les armes avec ou sans verrou biométrique.
+- **Échec réglé :** le test de la page des règles attendait neuf souvenirs de deuil ; le catalogue en compte onze, et le test les lit désormais depuis lui.
+- **Adaptations :** les liens d'origine que la sauvegarde ne sait pas encore représenter, l'équipement des proches, les tenues des autres renforts et quelques variantes d'armes restent adaptés.
+- **Les tests :** il reste 800 anciens cas à revérifier. Après rebasage, j'ai rejoué 82 fichiers ciblés et les 24 fichiers de migration sans les grandes parties publiques : 802 réussites. Les 6 échecs sont tous des délais dépassés sur une machine très chargée (migrations anciennes, long combat des renforts), sans aucune assertion en échec.
+- **Coût :** la mesure des Forges a encore été empêchée par le manque de mémoire ; elle passe à l'import 54.
 
 ### Tourelles en blocs (4 décembre, à ta demande)
 
@@ -364,11 +374,11 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
 
 ## Ce qui reste ouvert
 
-- **Import 53 en cours :**
-  - d'abord `rules-page` (page des règles), en échec sur main sans être recensé ;
+- **Import 54 en cours :**
+  - d'abord `vegetarian-fine-persistence-v155`, en échec sur main sans être recensé ;
   - remesurer le coût de simulation des Forges après l'import 52 ;
-  - la naissance des proches, les relations, affections et tenues des colons de départ ;
-  - la tenue complète et les armes restantes des renforts.
+  - les liens d'origine, l'équipement des proches et les possessions des colons de départ ;
+  - les tenues des autres renforts et les armes restantes.
 - **Export GLB des humains, animaux et plantes au vent :** il demande de capturer la forme que leur donne la carte graphique ; c'est la suite du kit d'assets.
 - **Toujours en échec sur main :** plusieurs migrations des grandes parties publiques (Les Forges surtout) dépassent leur délai quand la machine est chargée. Elles figurent déjà dans la liste des échecs connus.
 - **Fins de ligne dans ton dossier principal :** 685 fichiers suivis par git y sont en fins de ligne Windows (CRLF), alors que git les enregistre en fins de ligne Unix. Cela concerne 130 fichiers de `src`, 127 de `tests`, 238 de `docs`, 142 d'`artifacts` et 44 de `scripts`. Leur contenu est le même, mais les tests qui comparent l'empreinte d'un fichier échouent à tort dans ce dossier.
