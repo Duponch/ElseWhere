@@ -45,8 +45,35 @@ import {isFreeSurgeryDoctor280} from './prisoner-surgery-rules-280.ts';
 import { structureById } from './structure-navigation.ts';
 import {isLocatedSurgery475} from './surgery-state.ts';
 import {processSurgeryPickup475,validSurgeryPickup475} from './surgery-pickup-475.ts';
+import {collectionMedicine488,medicalCollectionReason488,processMedicalCollection488} from './medical-collection-488.ts';
+import {bedInteractionCells336} from './care-access.ts';
 
 const release=(world:World,doctor:Pawn):void=>{if(!releaseWork(world,doctor))interruptWork(world,doctor);};
+
+function processHumanCollection488(world:World,doctor:Pawn,patient:Pawn,task:SurgeryTask,context:NeedContext):boolean {
+  const state=task.collection488,placed=task.ingredients;
+  if(!state||!placed||!task.exciseCarcinoma460)return false;
+  const canUse=collectionMedicine488(patient,true);
+  if(medicalCollectionReason488(world,doctor,state,placed,4,canUse))return false;
+  const interaction=()=>bedInteractionCells336(world,patient)?.[0];
+  const result=processMedicalCollection488(world,doctor,state,placed,canUse,context,{
+    enterSource:()=>{
+      const {bedId:_bed,spot:_spot,...unlocated}=doctor.surgery!;
+      doctor.surgery={...unlocated,phase:'pickup',collection488:state,ingredients:placed};
+    },
+    enterPatient:()=>{
+      const bed=currentMedicalBed(world,patient,false),spot=interaction();
+      if(!bed||!spot||!allowedAreaAllows(world,doctor,spot)||reservedServiceCells(world,doctor.id).has(spot.z*world.width+spot.x))return;
+      const {touch476:_touch,...located}=doctor.surgery!;
+      doctor.surgery={...located,bedId:bed.id,spot,phase:'approach',collection488:state,ingredients:placed};
+      return spot;
+    },
+    patientSpot:()=>doctor.surgery?.spot,
+    currentInteractionCell:interaction,
+  });
+  if(result.status==='complete')delete doctor.surgery!.collection488;
+  return result.status!=='refused';
+}
 /** Sparse pending requests cost no clinical/topology query on other pawns. */
 export function surgeryReason(world:World,doctor:Pawn,patient:Pawn|undefined,accepted=false):string|undefined {
   if(!isFreeSurgeryDoctor280(doctor))return 'Seul un colon libre peut opérer.';
@@ -114,7 +141,11 @@ export function reconcileSurgery(world:World):void {
   for(const doctor of world.pawns)if(doctor.surgery){
     const patient=world.pawns.find(p=>p.id===doctor.surgery!.patientId);
     const task=doctor.surgery;
-    if(!allowedAreaServicesAllowed(world,doctor)||surgeryReason(world,doctor,patient,true)||!patient||(!isLocatedSurgery475(task)?!validSurgeryPickup475(world,doctor,patient,task):task.implant||task.cureScaria425||task.exciseCarcinoma460?!validImplantTaskRelations(world,doctor,patient,task):!task.consumedMedicine&&!(task.ingredients?placedSingleSurgicalMedicine485(world,doctor,patient,task):medicineTaskValid(world,doctor,patient,task))))release(world,doctor);
+    if(!allowedAreaServicesAllowed(world,doctor)||surgeryReason(world,doctor,patient,true)||!patient
+      ||(task.collection488?!!medicalCollectionReason488(world,doctor,task.collection488,task.ingredients!,4,collectionMedicine488(patient,true))
+        :!isLocatedSurgery475(task)?!validSurgeryPickup475(world,doctor,patient,task)
+          :task.implant||task.cureScaria425||task.exciseCarcinoma460?!validImplantTaskRelations(world,doctor,patient,task)
+            :!task.consumedMedicine&&!(task.ingredients?placedSingleSurgicalMedicine485(world,doctor,patient,task):medicineTaskValid(world,doctor,patient,task))))release(world,doctor);
   }
 }
 export function processSurgery(world:World,doctor:Pawn,context:NeedContext,doctorGlow:()=>number,patientGlow:(cell:Cell)=>number):void {
@@ -125,6 +156,10 @@ export function processSurgery(world:World,doctor:Pawn,context:NeedContext,docto
   if(doctor.health&&medicalCivilTick271(doctor.health)<world.tick)updatePawnHealth(world,doctor);
   if(patient?.health&&medicalCivilTick271(patient.health)<world.tick)updatePawnHealth(world,patient);
   if(doctor.surgery!==task)return;
+  if(task.collection488){
+    if(surgeryReason(world,doctor,patient,true)||!patient||!processHumanCollection488(world,doctor,patient,task,context))release(world,doctor);
+    return;
+  }
   if(!isLocatedSurgery475(task)){
     if(surgeryReason(world,doctor,patient,true)||!patient||!processSurgeryPickup475(world,doctor,patient,context))release(world,doctor);
     return;

@@ -30,7 +30,7 @@ export function validSurgeryPickup475(w:World,doctor:Pawn,patient:Pawn,task:Surg
 /** The resolved Core mode owns its real contact, after the paid edge ends.
  * The ordinary adjacent tend pickup cannot replace either contract. */
 export function processSurgeryPickup475(w:World,doctor:Pawn,patient:Pawn,context:NeedContext):boolean {
- const task=doctor.surgery;if(!task||isLocatedSurgery475(task)||!validSurgeryPickup475(w,doctor,patient,task))return false;
+ const task=doctor.surgery;if(!task||isLocatedSurgery475(task)||task.collection488||!validSurgeryPickup475(w,doctor,patient,task))return false;
  if(doctor.moveCooldown>0||(doctor.motion?.end??0)>w.tick)return true;
  const pile=pileById(w,task.medicine.sourcePileId)!;
  if(pile.owner.type!=='ground')return false;

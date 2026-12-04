@@ -86,12 +86,13 @@ export function validImplantTaskRelations(w:World,doctor:Pawn,patient:Pawn|WildA
   if(retained? !task.consumedMedicine||!permitted(patient,task.consumedMedicine)||cargo.length!==0:task.consumedMedicine!==undefined)return false;
   if(!task.ingredients?.length)return false;
   const first=task.ingredients[0]!;
-  if(!retained&&first.claim485==='whole'&&first.quantity===1&&operation?.common458!=='anesthetize')return false;
-  if(task.ingredients.some(i=>shelfAt(w,i.cell)))return false;
+  if(!retained&&first.claim485==='whole'&&first.quantity===1&&operation?.common458!=='anesthetize'
+    &&(!first.corePlaced488||(pileById(w,first.pileId)?.quantity??0)>1))return false;
+  if(task.ingredients.some(i=>!i.corePlaced488&&shelfAt(w,i.cell)))return false;
   let held=0,open=false;const cells=new Set<string>();let medicine:MedicineItem|undefined,component=0,doses=0;const required=task.implant?artificialPartIngredient273(task.implant):undefined;
   for(const i of task.ingredients){
     const key=`${i.cell.x}:${i.cell.z}`;
-    if(cells.has(key)||same(i.cell,task.spot)||Math.abs(i.cell.x-task.spot.x)+Math.abs(i.cell.z-task.spot.z)>2)return false;
+    if(!i.corePlaced488&&(cells.has(key)||same(i.cell,task.spot)||Math.abs(i.cell.x-task.spot.x)+Math.abs(i.cell.z-task.spot.z)>2))return false;
     cells.add(key);
     if(required&&i.item===required)component+=i.quantity;
     else if(isMedicine(i.item)&&permitted(patient,i.item)&&(!(task.cureScaria425||excise)||i.item!=='herbal-medicine')){

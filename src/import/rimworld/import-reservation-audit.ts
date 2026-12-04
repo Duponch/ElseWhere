@@ -70,6 +70,7 @@ function pawnClaim(w:World,p:Pawn,def:string,target:Target):Bound|undefined {
  }
  if(def==='DoBill'&&p.surgery){
   const task=p.surgery,m=task.medicine;
+  if(task.collection488?.reservedPileIds.some(id=>idIs(target,id)))return {kind:'ingrédient opératoire',detail:'La réservation de la pile entière est conservée pendant la collecte.'};
   const ingredient=task.ingredients?.find(i=>idIs(target,i.pileId));
   if(ingredient&&ingredient.claim485!=='none')return {kind:'ingrédient opératoire',detail:`La vraie pile porte ${ingredient.quantity} dose(s) ${ingredient.stage==='placed'?'déjà déposée(s) sur leur case originale':ingredient.stage==='held'?'réellement portée(s)':'encore réservée(s) à la source'}.${ingredient.claim485==='whole'?' La réserve physique porte sur la pile entière.':''}`};
   if(m&&(idIs(target,m.sourcePileId)||idIs(target,m.carryPileId)))return {kind:'médicament opératoire',detail:task.phase==='pickup'?task.bedId===undefined?'Pile source entièrement réservée pour en prélever une dose.':'Dose originale réservée à la collecte.':'Dose originale réellement portée par le médecin, sans seconde réservation de pile au sol.'};
@@ -77,6 +78,7 @@ function pawnClaim(w:World,p:Pawn,def:string,target:Target):Bound|undefined {
  }
  if(def==='DoBill'&&p.animalCare&&(p.animalCare.operation466||p.animalCare.cureScaria425)){
   const task=p.animalCare,ingredient=task.ingredients?.find(i=>idIs(target,i.pileId));
+  if(task.collection488?.reservedPileIds.some(id=>idIs(target,id)))return {kind:'ingrédient vétérinaire',detail:'La réservation de la pile entière est conservée pendant la collecte.'};
   if(ingredient&&ingredient.claim485!=='none')return {kind:'ingrédient vétérinaire',detail:`La vraie pile porte ${ingredient.quantity} dose(s) ${ingredient.stage==='placed'?'déjà déposée(s) sur leur case originale':ingredient.stage==='held'?'réellement portée(s)':'encore réservée(s) à la source'}.${ingredient.claim485==='whole'?' La réserve physique porte sur la pile entière.':''}`};
   if(idIs(target,task.animalId)||cellIs(target,task.spot))return {kind:'opération vétérinaire',detail:'Même animal et chevet portés par le vrai mandat vétérinaire.'};
  }

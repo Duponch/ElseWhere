@@ -58,6 +58,7 @@ export interface AnimalHandlingTask {
   drop364?:Cell;
 }
 export interface AnimalCareTask {
+  collection488?:import('./surgical-collection-488.ts').SurgicalCollection488;
   operation466?:import('./animal-surgery-466.ts').AnimalSurgeryOperation466;
   cureScaria425?:true;
   workCore425?:number;
@@ -70,6 +71,13 @@ export interface AnimalCareTask {
   duration?:number;
   medicine?:TendMedicine;
 }
+export interface UnlocatedVeterinaryCollection488 extends Omit<AnimalCareTask,'spot'|'phase'|'operation466'|'collection488'|'ingredients'> {
+  spot?:never;phase:'pickup';
+  operation466:import('./animal-surgery-466.ts').AnimalSurgeryOperation466;
+  collection488:import('./surgical-collection-488.ts').SurgicalCollection488;
+  ingredients:import('./surgery-state.ts').SurgicalIngredient[];
+}
+export type ActiveAnimalCareTask=AnimalCareTask|UnlocatedVeterinaryCollection488;
 export type DomesticCommand =
   | {type:'animal-surgery466';animalId:number;operation?:import('./animal-surgery-466.ts').AnimalSurgeryOperation466}
   | {type:'animal-cure-scaria';animalId:number;enabled:boolean}

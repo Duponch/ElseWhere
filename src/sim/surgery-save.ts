@@ -23,6 +23,8 @@ import {placedSingleSurgicalMedicine485,validImplantTaskRelations} from './surge
 import type { Pawn,World } from './types.ts';
 import {isLocatedSurgery475} from './surgery-state.ts';
 import {validSurgeryPickup475} from './surgery-pickup-475.ts';
+import {validSurgicalCollectionShape488} from './surgical-collection-488.ts';
+import {collectionMedicine488,medicalCollectionReason488,validMedicalDeposits488} from './medical-collection-488.ts';
 
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -42,6 +44,15 @@ export function validSurgeryRequestShape(value:unknown,version:number,tick:numbe
 }
 export function validSurgeryTaskShape(value:unknown,version:number,w:Bounds):boolean {
  if(value===undefined)return true;
+ if(object(value)&&Object.hasOwn(value,'collection488')){
+  const c=value.collection488;
+  if(!validSurgicalCollectionShape488(c,version,w.nextId)
+   ||!keys(value,['patientId','part','phase','progress','workCore','collection488','ingredients','exciseCarcinoma460',...c.toil===7?['bedId','spot']:[]])
+   ||!int(value.patientId,1,w.nextId-1)||!validChoice(value,version)||value.progress!==0||value.workCore!==0
+   ||!validMedicalDeposits488(value.ingredients,w))return false;
+  return c.toil===4?value.phase==='pickup':value.phase==='approach'&&int(value.bedId,1,w.nextId-1)
+   &&object(value.spot)&&keys(value.spot,['x','z'])&&int(value.spot.x,0,w.width-1)&&int(value.spot.z,0,w.height-1);
+ }
  if(object(value)&&(!Object.hasOwn(value,'bedId')||!Object.hasOwn(value,'spot'))){
   const m=value.medicine;
   return version>=475&&!Object.hasOwn(value,'bedId')&&!Object.hasOwn(value,'spot')
@@ -68,13 +79,15 @@ export function validSurgeryTaskShape(value:unknown,version:number,w:Bounds):boo
   if(!Array.isArray(value.ingredients)||value.ingredients.length<(value.cureScaria425||value.exciseCarcinoma460?1:2)||value.ingredients.length>(value.exciseCarcinoma460?4:3)||Object.keys(value.ingredients).length!==value.ingredients.length)return false;
   let component=0,doses=0,held=0,source=false,allPlaced=true,medicine:string|undefined;const ids=new Set<number>(),cells=new Set<number>(),required=implant?artificialPartIngredient273(implant):undefined;
   for(const i of value.ingredients){
-   if(!object(i)||!keys(i,['pileId','item','quantity','stage','cell'],version>=485?['claim485']:[])||Object.hasOwn(i,'claim485')&&(!['none','whole'].includes(String(i.claim485))||i.stage!=='placed'||!value.exciseCarcinoma460)
+   if(!object(i)||!keys(i,['pileId','item','quantity','stage','cell'],[...version>=485?['claim485']:[],...version>=488?['corePlaced488']:[]])
+    ||Object.hasOwn(i,'claim485')&&(!['none','whole'].includes(String(i.claim485))||i.stage!=='placed'||!value.exciseCarcinoma460)
+    ||Object.hasOwn(i,'corePlaced488')&&(i.corePlaced488!==true||i.stage!=='placed'||!value.exciseCarcinoma460||!Object.hasOwn(i,'claim485'))
     ||!int(i.pileId,1,w.nextId-1)||ids.has(i.pileId)
     ||i.item!==required&&!isMedicine(i.item as never)||!int(i.quantity,1,value.exciseCarcinoma460?4:value.cureScaria425?3:2)||!['source','held','placed'].includes(String(i.stage))
     ||!object(i.cell)||!keys(i.cell,['x','z'])||!int(i.cell.x,0,w.width-1)||!int(i.cell.z,0,w.height-1)
     ||(value.cureScaria425||value.exciseCarcinoma460)&&i.item==='herbal-medicine'
-    ||Math.abs(i.cell.x-value.spot.x)+Math.abs(i.cell.z-value.spot.z)>2||i.cell.x===value.spot.x&&i.cell.z===value.spot.z)return false;
-   const cell=i.cell.z*w.width+i.cell.x;if(cells.has(cell))return false;cells.add(cell);ids.add(i.pileId);
+    ||!i.corePlaced488&&(Math.abs(i.cell.x-value.spot.x)+Math.abs(i.cell.z-value.spot.z)>2||i.cell.x===value.spot.x&&i.cell.z===value.spot.z))return false;
+   const cell=i.cell.z*w.width+i.cell.x;if(!i.corePlaced488&&cells.has(cell))return false;cells.add(cell);ids.add(i.pileId);
    if(i.stage==='held')held++;if(i.stage==='source')source=true;if(i.stage!=='placed')allPlaced=false;
    if(i.item===required)component+=i.quantity;else{if(!value.exciseCarcinoma460&&medicine!==undefined&&medicine!==i.item)return false;medicine=String(i.item);doses+=i.quantity;}
   }
@@ -135,6 +148,13 @@ export function validateSurgeries(w:World,version:number,onlyBedIds?:ReadonlySet
     // A queued sustaining command retains its independent priority intent.
     // The engine suspends that provider while this physical service is active.
     if(p.jobId!==null||p.haul||p.cooking||p.need||p.recreation.task||p.tend||p.feed||p.rescue||p.ward||p.research||p.animalCare||p.animalHandling||p.equipmentTask||p.hunting||p.burial||p.cleaning||p.firefighting||p.interruptedCargo)errors.push('Surgery conflicts with another doctor activity.');
+    if(t.collection488){
+      if(p.state!=='moving'||!patient||!t.ingredients
+        ||t.collection488.toil===7&&(!isLocatedSurgery475(t)||!bedServicePlace339(w,patient,t.spot))
+        ||medicalCollectionReason488(w,p,t.collection488,t.ingredients,4,collectionMedicine488(patient,true)))
+        errors.push('Invalid exclusive Core surgical collection.');
+      continue;
+    }
     if(!isLocatedSurgery475(t)){
       if(p.state!=='moving'||!patient||!validSurgeryPickup475(w,p,patient,t,version))errors.push('Invalid exclusive surgical source pickup.');
       continue;
