@@ -157,7 +157,7 @@ const raiderFactionEra=(w:Pick<World,'schemaVersion'>):boolean=>Number(w.schemaV
 /** One raider with its clothes and weapon, born at `cell`: the walking
  * arrival and (schema 333) the opening of a drop pod. Null when its world
  * faction cannot be bound; nothing is written to the world. */
-export function makeRaider(w:World,o:{groupId:number;index:number;pawnId:number;nextId:number;cell:Cell;factionId:number|undefined;tribe:boolean;weapon:WeaponItem|undefined;exiting:boolean;kind?:RaidRole}):{pawn:Pawn;piles:MaterialPile[];nextId:number}|null {
+export function makeRaider(w:World,o:{groupId:number;index:number;pawnId:number;nextId:number;cell:Cell;factionId:number|undefined;tribe:boolean;weapon:WeaponItem|undefined;exiting:boolean;kind?:RaidRole;skipApparel?:boolean}):{pawn:Pawn;piles:MaterialPile[];nextId:number}|null {
   let next=o.nextId;
   const p=startingPawn(o.pawnId,`Assaillant ${o.groupId}.${o.index+1}`,o.cell.x,o.cell.z,0,55,w.seed,w.tick,w.schemaVersion);p.faction='outlaws';if(raiderFactionEra(w)&&w.worldFactions&&!bindBornHumanFaction259(w,p,o.factionId!))return null;p.raid={group:o.groupId,exiting:o.exiting,goal:null,...w.schemaVersion>=334&&o.kind?{kind334:o.kind}:{}};p.skills.shooting.level=4;p.skills.melee.level=4;p.foodPolicyId=w.foodPolicies[0]!.id;
   // Schema 370: Core's draw for the raider's kind and faction (a Combat group: violence required).
@@ -167,7 +167,7 @@ export function makeRaider(w:World,o:{groupId:number;index:number;pawnId:number;
   giveBornTraits361(w,p,true,w.seed,coreKind);
   // Schema 331: tribal raiders wear tribal wear (Core Neolithic apparel tag).
   const apparel=o.tribe?'cloth-tribalwear':'cloth-shirt',piles:MaterialPile[]=[];
-  piles.push({id:next++,kind:'apparel',item:apparel,quantity:1,owner:{type:'apparel',pawnId:p.id},apparel:newApparelState(apparel,undefined,w.schemaVersion)});
+  if(!o.skipApparel)piles.push({id:next++,kind:'apparel',item:apparel,quantity:1,owner:{type:'apparel',pawnId:p.id},apparel:newApparelState(apparel,undefined,w.schemaVersion)});
   if(o.weapon)piles.push({id:next++,kind:'weapon',item:o.weapon,quantity:1,owner:{type:'equipment',pawnId:p.id},weapon:newWeaponState(o.weapon)});
   return {pawn:p,piles,nextId:next};
 }

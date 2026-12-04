@@ -4,6 +4,12 @@ import {newWeaponState,type WeaponItem} from './equipment-rules.ts';
 import {ASSIST_OUTLANDER_WEAPONS_SCHEMA_492,drawClosedOutlanderWeapon492,hasClosedOutlanderWeaponSet492} from './assist-outlander-weapons-492.ts';
 import {drawClosedMercenaryWeapon495} from './assist-outlander-weapons-492.ts';
 import {WEAPON_BIOCODING_SCHEMA_495} from './weapon-biocoding-495.ts';
+import {ASSIST_VILLAGER_APPAREL_SCHEMA_498,drawVillagerApparel53,type VillagerApparelEnvironment53} from './assist-villager-apparel-53.ts';
+import {APPAREL} from './apparel-rules.ts';
+import {calendarTick} from './calendar.ts';
+import {initialSnowTwelfthMean256} from './initial-snow-256.ts';
+import {siteClimateDefinition,TICKS_PER_YEAR} from './site-climate.ts';
+import {roundToInt} from './verse-rand.ts';
 import {backgroundSkillRefusal,violentWorkRefusal} from './colonist-backgrounds.ts';
 import {pawnBody} from './health-rules.ts';
 import {makeAssistRation490} from './assist-rations-490.ts';
@@ -46,13 +52,15 @@ function assistMessage(w:World,message:string):void {
   if(w.events.length>80)w.events.shift();
 }
 
-function body(w:World,g:AssistColonyGroup482,cell:Cell,index:number,id:number,nextId:number,rationDraw?:()=>number){
+function body(w:World,g:AssistColonyGroup482,cell:Cell,index:number,id:number,nextId:number,rationDraw?:()=>number,villageEnvironment?:VillagerApparelEnvironment53){
   const kind=g.roster!.roster[index]!,tribe=raidFamilyOfFaction331(w,g.factionId)==='tribe';
   const mercenaryWeapon=w.schemaVersion>=WEAPON_BIOCODING_SCHEMA_495&&kind==='mercenary-gunner';
   const closedWeapon=w.schemaVersion>=ASSIST_TRIBAL_WEAPONS_SCHEMA_491&&rationDraw&&isRaidKind331(kind)
     &&(hasClosedTribalWeaponSet491(kind)||w.schemaVersion>=ASSIST_OUTLANDER_WEAPONS_SCHEMA_492&&hasClosedOutlanderWeaponSet492(kind)||mercenaryWeapon);
+  const villagerApparel=kind==='villager'&&villageEnvironment!==undefined;
+  const roleWeapon=closedWeapon?undefined:raidRoleWeapon(kind,{world:w,pawnId:id});
   const made=makeRaider(w,{groupId:g.id,index,pawnId:id,nextId,cell,factionId:g.factionId,tribe,kind,
-    weapon:closedWeapon?undefined:raidRoleWeapon(kind,{world:w,pawnId:id}),exiting:false});
+    weapon:villagerApparel?undefined:roleWeapon,skipApparel:villagerApparel,exiting:false});
   if(!made)return null;
   delete made.pawn.raid;
   made.pawn.faction='outlanders';
@@ -60,8 +68,18 @@ function body(w:World,g:AssistColonyGroup482,cell:Cell,index:number,id:number,ne
   made.pawn.name=`Renfort ${g.id}.${index+1}`;
   if(w.schemaVersion>=490&&rationDraw&&isRaidKind331(kind)){
     // GenerateGearFor gives/postprocesses apparel, then inventory, then weapon.
-    // All items selected by this adapted body have CompQuality/useHitPoints.
-    for(const item of made.piles)if(item.apparel)Object.assign(item.apparel,drawAssistGearState490(kind,item.apparel.hitPoints,rationDraw));
+    if(villagerApparel){
+      const value=()=>Math.fround(rationDraw());
+      const random={value,float:(min:number,max:number)=>min===max?min:Math.fround(Math.fround(value()*Math.fround(max-min))+min),
+        integerValue:()=>Math.trunc(value()*0x100000000)|0};
+      for(const {item,maximum,apparel,wearable} of drawVillagerApparel53(made.pawn,villageEnvironment,random,w.schemaVersion)){
+        const apparelId=made.nextId++;
+        if(!wearable)continue;
+        const localMaximum=APPAREL[item].hitPoints;
+        if(localMaximum!==maximum)apparel.hitPoints=Math.max(1,Math.min(localMaximum,roundToInt(Math.fround(apparel.hitPoints/maximum*localMaximum))));
+        made.piles.push({id:apparelId,kind:'apparel',item,quantity:1,owner:{type:'apparel',pawnId:id},apparel});
+      }
+    }else for(const item of made.piles)if(item.apparel)Object.assign(item.apparel,drawAssistGearState490(kind,item.apparel.hitPoints,rationDraw));
     const weaponIndex=made.piles.findIndex(item=>item.owner.type==='equipment');
     const rationId=weaponIndex<0?made.nextId:made.piles[weaponIndex]!.id;
     const ration=makeAssistRation490(kind,id,rationId,w.tick,rationDraw);
@@ -80,7 +98,7 @@ function body(w:World,g:AssistColonyGroup482,cell:Cell,index:number,id:number,ne
       else if(capable&&hasClosedOutlanderWeaponSet492(kind))selected=drawClosedOutlanderWeapon492(kind,rationDraw,canUseRanged);
       else if(capable&&mercenaryWeapon)selected=drawClosedMercenaryWeapon495(rationDraw,canUseRanged);
       if(selected)made.piles.push({id:made.nextId++,kind:'weapon',item:selected,quantity:1,owner:{type:'equipment',pawnId:id},weapon:newWeaponState(selected)});
-    }
+    }else if(villagerApparel&&roleWeapon)made.piles.push({id:made.nextId++,kind:'weapon',item:roleWeapon,quantity:1,owner:{type:'equipment',pawnId:id},weapon:newWeaponState(roleWeapon)});
     for(const item of made.piles)if(item.weapon){
       Object.assign(item.weapon,drawAssistGearState490(kind,item.weapon.hitPoints,rationDraw));
       // PawnWeaponGenerator tests Value even with zero chance. The closed
@@ -109,7 +127,17 @@ export function createAssistGroup482(w:World,factionId:number,points:number,draw
   const space=new RaidArrivalSpace333(w),resolved=resolveRaidArrivalCenter333(space,mode,random);
   const budget=Math.min(10000,Math.max(Math.fround(points*raidArrivalPointsFactor333(resolved.mode,points)),RAID_FAMILY_MIN_POINTS_331[family]*1.05));
   const roster=chooseRaidComposition331(budget,family,random),count=roster.roster.length;
-  if(!count||!civilianAdmissionFits(w,count,count*3)||!Number.isSafeInteger(w.nextId+count*4+1))return false;
+  const village=w.schemaVersion>=ASSIST_VILLAGER_APPAREL_SCHEMA_498&&roster.roster.includes('villager');
+  let villageEnvironment:VillagerApparelEnvironment53|undefined;
+  if(village){
+    villageEnvironment={};
+    if(w.climate?.revision===4){
+      const definition=siteClimateDefinition(w),year=((calendarTick(w)%TICKS_PER_YEAR)+TICKS_PER_YEAR)%TICKS_PER_YEAR;
+      const twelfth=Math.floor(year/(TICKS_PER_YEAR/12));
+      villageEnvironment.twelfthTemperatures=[initialSnowTwelfthMean256(definition,twelfth),initialSnowTwelfthMean256(definition,(twelfth+1)%12)];
+    }
+  }
+  if(!count||!civilianAdmissionFits(w,count,village?0:count*3)||!Number.isSafeInteger(w.nextId+count*(village?12:4)+1))return false;
   const walkSites=resolved.mode==='edge-walk-in'?raidEntries(w,random.rng,count):[];
   if(!walkSites)return false;
   const core=effectiveCore297(w);
@@ -124,9 +152,10 @@ export function createAssistGroup482(w:World,factionId:number,points:number,draw
   // weapon pools use their Core requests. Apparel still comes from makeRaider.
   const prepared=w.schemaVersion>=490?[] as NonNullable<AssistColonyGroup482['prepared490']>:undefined;
   if(prepared)for(let i=0;i<count;i++){
-    const made=body(w,group,anchor,i,next,next+1,()=>raidRandom(random));if(!made)return false;
+    const made=body(w,group,anchor,i,next,next+1,()=>raidRandom(random),villageEnvironment);if(!made)return false;
     delete made.pawn.assist482;prepared.push({heldAtCore:core,pawn:made.pawn,items:made.piles});next=made.nextId;
   }
+  if(village&&prepared&&!civilianAdmissionFits(w,count,prepared.reduce((total,row)=>total+row.items.length,0)))return false;
   const layout=layoutRaidArrival333(space,resolved,count,core,random,walkSites);if(!layout)return false;
   if(layout.sites){
     for(let i=0;i<layout.sites.length;i++){
