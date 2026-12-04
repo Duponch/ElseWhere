@@ -631,7 +631,8 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   input=scoutRegistryView(input as unknown as World) as unknown as Record<string,unknown>;
   const tiles = input.tiles as unknown[];
   const terrainMeta=input.developerTest381===true?{schemaVersion:version,site:input.site as World['site'],developerTest381:true as const,developerPlacements381:input.developerPlacements381 as World['developerPlacements381']}:{schemaVersion:version,site:input.site as World['site']};
-  if (tiles.length !== size || tiles.some((tile,index) => !record(tile) || !validMineableTile256(tile,version,(input.site as World['site'])?.revision===3,Number(input.nextId)) ||!validSmoothFloorTile281(tile as unknown as World['tiles'][number],version)||!validSmoothWallTile367(tile as unknown as World['tiles'][number],version)|| !validCollapsedRock256(tile,version,Number(input.nextId),v=>admittedRoofTerrain256(v,version)) || !validMarshTile(tile as unknown as import('./types.ts').Tile,version,terrainMeta,index) || !validStoneIdentity(tile.stone,tile.collapsedRock?(tile.collapsedRock as import('./collapsed-rocks-256.ts').CollapsedRock256).terrain:tile.terrain,version)||!validBridgeTile(tile,version))) errors.push('Invalid terrain grid.');
+  const validRoofTerrain=(value:unknown):value is import('./types.ts').Terrain=>admittedRoofTerrain256(value,version);
+  if (tiles.length !== size || tiles.some((tile,index) => !record(tile) || !validMineableTile256(tile,version,(input.site as World['site'])?.revision===3,Number(input.nextId)) ||!validSmoothFloorTile281(tile as unknown as World['tiles'][number],version)||!validSmoothWallTile367(tile as unknown as World['tiles'][number],version)|| !validCollapsedRock256(tile,version,Number(input.nextId),validRoofTerrain) || !validMarshTile(tile as unknown as import('./types.ts').Tile,version,terrainMeta,index) || !validStoneIdentity(tile.stone,tile.collapsedRock?(tile.collapsedRock as import('./collapsed-rocks-256.ts').CollapsedRock256).terrain:tile.terrain,version)||!validBridgeTile(tile,version))) errors.push('Invalid terrain grid.');
   if (!stock(input.stock)) errors.push('Invalid derived stock.');
   const coord = (item: Record<string, unknown>): boolean => integer(item.x, 0, (input.width as number) - 1) && integer(item.z, 0, (input.height as number) - 1);
   const ids = new Set<number>();
@@ -647,14 +648,23 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
     if(!validMeteorites465(input,version,header))errors.push('Invalid or future meteorite owner.');
     else for(const fall of header.meteorites465!.incoming){ids.add(fall.id);for(const rock of fall.rocks)ids.add(rock.id);}
   }
-  if(!errors.length&&!registerMineableIdentities256((tiles as import('./types.ts').Tile[]).flatMap(t=>t.mineable?[t.mineable]:[]),ids))errors.push('Duplicate Mineable identity.');
+  if(!errors.length){
+    const mineableOwners:import('./local-mineable-owner-256.ts').LocalMineableOwner256[]=[];
+    (tiles as import('./types.ts').Tile[]).forEach(tile=>{if(tile.mineable)mineableOwners.push(tile.mineable);});
+    if(!registerMineableIdentities256(mineableOwners,ids))errors.push('Duplicate Mineable identity.');
+  }
   if(input.geysers&&!registerGeyserIdentities256(input.geysers as import('./local-geyser-state-256.ts').LocalGeysers256,ids))errors.push('Duplicate geyser identity.');
   if(input.ancientShrineWarnings&&!registerAncientShrineWarningIds256(input.ancientShrineWarnings as import('./ancient-shrine-warning-state-256.ts').AncientShrineWarnings256,ids))errors.push('Duplicate ancient shrine warning Thing identity.');
   if(!errors.length&&!registerCollapsedRockIdentities256(tiles as import('./types.ts').Tile[],ids))errors.push('Duplicate collapsed rock identity.');
   errors.push(...validateCivilianPost(commercialWorld,version,commercialWorld.worldMaps?undefined:ids));
   if(errors.length)return errors;
+  const resourceKinds=['tree', 'berries', 'rock', ...(version >= 8 ? ['rice'] : []), ...(version>=71?['cotton']:[]),...(version>=84?['potato','corn']:[]),...(version>=91?['wild-plant']:[]),...(version>=182?['healroot']:[]),...(version>=227?['haygrass']:[]),...(version>=265?['hops']:[]),...(version>=358?['devilstrand']:[]),...(version>=382?['tinctoria']:[]),...(version>=395?['psychoid']:[]),...(version>=397?['smokeleaf']:[]),...(version>=441?['rose']:[]),...(version>=435?['strawberry']:[]),...(version>=455?['daylily']:[])];
+  const furnitureQualityKinds=new Set(['bed',...(version>=440?['animal-sleeping-box','animal-bed']:[]),...(version>=187?['hospital-bed']:[]),...(version>=224?['double-bed']:[]),...(version>=256?['bedroll','sarcophagus']:[]),'table','stool','dining-chair','armchair','end-table','dresser','table-square','table-long','flower-pot',...(version>=122?['chess-table']:[]),...(isJoyTablesSchema354(version)?['billiards-table','game-of-ur-board','poker-table']:[]),...(isFurnitureCSchema363(version)?['table-large','double-bedroll']:[]),...(isStrawCouchSchema365(version)?['couch']:[])]);
+  const gatheringStructureKinds=['campfire','table','table-square','table-long',...(isFurnitureCSchema363(version)?['table-large']:[])];
+  const packedGatheringKinds=[...['table','table-square','table-long'],...(isFurnitureCSchema363(version)?['table-large']:[])];
   for (const key of ['pawns', 'resources', 'structures', 'jobs', 'piles', 'stockpiles'] as const) {
     const items = input[key] as unknown[];
+    const thingKinds=key==='structures'||key==='jobs'?allowedThingKinds(key,version):undefined;
     if (items.length > (key === 'piles' ? 32768 : key==='jobs'&&version>=35?size*(version>=85?3:2):key==='structures'&&version>=85?size*2:size)) errors.push(`Too many ${key}.`);
     for (const item of items) {
       if (!record(item) || !integer(item.id, 1) || (key !== 'piles' && !coord(item))) { errors.push(`Invalid ${key} identity or cell.`); continue; }
@@ -675,7 +685,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
         if (!validDaylilyResource455(item as unknown as Resource,version))errors.push('Invalid ornamental daylily stock.');
         if (!validPlantThermalFactor(item,version)) errors.push('Invalid plant thermal factor.');
         if (!validStoneIdentity(item.stone, item.kind, version)) errors.push('Invalid resource stone identity.');
-        if (!oneOf(item.kind, ['tree', 'berries', 'rock', ...(version >= 8 ? ['rice'] : []), ...(version>=71?['cotton']:[]),...(version>=84?['potato','corn']:[]),...(version>=91?['wild-plant']:[]),...(version>=182?['healroot']:[]),...(version>=227?['haygrass']:[]),...(version>=265?['hops']:[]),...(version>=358?['devilstrand']:[]),...(version>=382?['tinctoria']:[]),...(version>=395?['psychoid']:[]),...(version>=397?['smokeleaf']:[]),...(version>=441?['rose']:[]),...(version>=435?['strawberry']:[]),...(version>=455?['daylily']:[])]) || !integer(item.amount, version>=91&&item.kind==='wild-plant'||version>=441&&item.kind==='rose'||version>=455&&item.kind==='daylily'?0:1, item.kind==='healroot'?1:1000000)) errors.push('Invalid resource.');
+        if (!oneOf(item.kind, resourceKinds) || !integer(item.amount, version>=91&&item.kind==='wild-plant'||version>=441&&item.kind==='rose'||version>=455&&item.kind==='daylily'?0:1, item.kind==='healroot'?1:1000000)) errors.push('Invalid resource.');
         if(!validPlantGrowthLight(item as unknown as Resource,version,input.tick as number))errors.push('Invalid plant light interval.');
         if (item.growth !== undefined || item.growthTick !== undefined) {
           if (version < 7 || !(item.kind === 'berries' || (version >= 8 && item.kind === 'rice') || (version>=71&&item.kind==='cotton') || (version>=84&&(item.kind==='potato'||item.kind==='corn')) || (version>=182&&item.kind==='healroot') || (version>=227&&item.kind==='haygrass') || (version>=265&&item.kind==='hops') || (version>=358&&item.kind==='devilstrand') || (version>=382&&item.kind==='tinctoria')||(version>=395&&item.kind==='psychoid')||(version>=397&&item.kind==='smokeleaf')||(version>=435&&item.kind==='strawberry'||version>=441&&item.kind==='rose'||version>=455&&item.kind==='daylily') || (version>=91&&item.species!==undefined&&(item.kind==='tree'||item.kind==='wild-plant'))) || typeof item.growth !== 'number' || !Number.isFinite(item.growth) || item.growth < 0 || item.growth > 1 || !integer(item.growthTick, 0, input.tick as number)) errors.push('Invalid plant growth checkpoint.');
@@ -692,15 +702,14 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
         if(key==='structures'&&!validFoamTurret406(input as unknown as World,item as unknown as Structure,version)||key==='jobs'&&Object.hasOwn(item,'foamTurret406'))errors.push('Invalid foam turret state.');
         if(key==='structures'&&!validLampColor434(item,version)||key==='jobs'&&Object.hasOwn(item,'lightColor'))errors.push('Invalid or future lamp color.');
         if(Object.hasOwn(item,'turret')&&(key!=='structures'||item.kind!=='mini-turret'&&item.kind!=='autocannon-turret'&&item.kind!=='uranium-slug-turret'||!validMiniTurretShape(item.turret,version,isCorePhysicalSchema297(version)?effectiveCore297(input as unknown as World):Number(input.tick)*10,Number(input.nextId),item.kind)))errors.push('Invalid turret state for schema.');
-        if(item.gatherSpot!==undefined&&(version<124||key!=='structures'||!['campfire','table','table-square','table-long',...(isFurnitureCSchema363(version)?['table-large']:[])].includes(String(item.kind))||typeof item.gatherSpot!=='boolean'))errors.push('Invalid or future gathering spot.');
+        if(item.gatherSpot!==undefined&&(version<124||key!=='structures'||!gatheringStructureKinds.includes(String(item.kind))||typeof item.gatherSpot!=='boolean'))errors.push('Invalid or future gathering spot.');
         const flowerPotId=item.flowerPotId;
         if(flowerPotId!==undefined){
           const pot=(input.structures as Record<string,unknown>[]).find(s=>s.id===flowerPotId&&s.kind==='flower-pot');
           const flower=pot&&record(pot.flower)?pot.flower:undefined,plant=flower?.plant;
           if(version<90||key!=='jobs'||!integer(flowerPotId,1)||!pot||pot.x!==item.x||pot.z!==item.z||item.kind!=='sow'&&item.kind!=='cut'||item.kind==='sow'&&(plant!==undefined||flower?.allowSow!==true)||item.kind==='cut'&&plant===undefined)errors.push('Invalid flower pot work target.');
         }
-        const qualityKinds=['bed',...(version>=440?['animal-sleeping-box','animal-bed']:[]),...(version>=187?['hospital-bed']:[]),...(version>=224?['double-bed']:[]),...(version>=256?['bedroll','sarcophagus']:[]),'table','stool','dining-chair','armchair','end-table','dresser','table-square','table-long','flower-pot',...(version>=122?['chess-table']:[]),...(isJoyTablesSchema354(version)?['billiards-table','game-of-ur-board','poker-table']:[]),...(isFurnitureCSchema363(version)?['table-large','double-bedroll']:[]),...(isStrawCouchSchema365(version)?['couch']:[])];
-        if(item.ancientBed409?item.quality!==undefined:version<90?item.quality!==undefined:key==='structures'&&(qualityKinds.includes(String(item.kind))||version>=104&&['small-sculpture','large-sculpture','grand-sculpture'].includes(String(item.kind)))?!isFurnitureQuality(item.quality):item.quality!==undefined)errors.push('Invalid furniture quality for schema.');
+        if(item.ancientBed409?item.quality!==undefined:version<90?item.quality!==undefined:key==='structures'&&(furnitureQualityKinds.has(String(item.kind))||version>=104&&['small-sculpture','large-sculpture','grand-sculpture'].includes(String(item.kind)))?!isFurnitureQuality(item.quality):item.quality!==undefined)errors.push('Invalid furniture quality for schema.');
         if(key==='jobs'&&item.kind==='megascreen-television'||key==='structures'&&!validMegascreen442(item as unknown as Structure,version))errors.push('Invalid megascreen provenance.');
         if(item.flower!==undefined&&(version<90||key!=='structures'||item.kind!=='flower-pot'||validateFlowerPotState(item.flower,input.tick as number,version).length>0))errors.push('Invalid flower pot state for schema.');
         if(version>=90&&key==='structures'&&item.kind==='flower-pot'&&item.flower===undefined)errors.push('Flower pot lacks its physical plant state.');
@@ -708,7 +717,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
         if(Object.hasOwn(item,'ancientBed409')&&(version<409||key!=='structures'||item.kind!=='bed'||item.footprint!=='standard'||item.ancientBed409!==true))errors.push('Invalid or future ancient bed.');
         if(item.medical!==undefined&&(version<46||key!=='structures'||(!isBedKind(item.kind)&&!(version>=221&&item.kind==='animal-sleeping-spot')&&!(version>=440&&isAnimalFurnitureKind440(item.kind)))||item.kind==='hospital-bed'&&version<187||item.medical!==true))errors.push('Invalid medical bed role.');
         if(item.prisoner!==undefined&&(version<86||key!=='structures'||!isBedKind(item.kind)||item.kind==='hospital-bed'&&version<187||item.prisoner!==true))errors.push('Invalid prisoner bed role.');
-        if (!oneOf(item.kind, allowedThingKinds(key,version)) || !integer(item.orientation, 0, 3)
+        if (!oneOf(item.kind, thingKinds!) || !integer(item.orientation, 0, 3)
           || !oneOf(item.footprint, ['standard', 'legacy-single']) || (item.footprint === 'legacy-single' && item.kind !== 'bed' && !(version>=24&&item.kind==='deconstruct'||version>=25&&['install','uninstall'].includes(String(item.kind))))) errors.push('Invalid structure definition or footprint.');
         if (key==='structures' && isFueledBuilding(item.kind)) {
           const f=item.fuel;
@@ -730,7 +739,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   if(!errors.length)errors.push(...validateMining(input as unknown as World,version));
   if(!errors.length)errors.push(...validateFurniture(input as unknown as World,version,ids,true));
   if(!errors.length)errors.push(...registerShelfThingIds(input as unknown as World,ids));
-  if(!errors.length)for(const pack of (input as unknown as World).packed??[])if(pack.building.gatherSpot!==undefined&&(version<124||![...['table','table-square','table-long'],...(isFurnitureCSchema363(version)?['table-large']:[])].includes(pack.building.kind)||typeof pack.building.gatherSpot!=='boolean'))errors.push('Invalid or future packed gathering spot.');
+  if(!errors.length)for(const pack of (input as unknown as World).packed??[])if(pack.building.gatherSpot!==undefined&&(version<124||!packedGatheringKinds.includes(pack.building.kind)||typeof pack.building.gatherSpot!=='boolean'))errors.push('Invalid or future packed gathering spot.');
   if(!errors.length)errors.push(...validateBarriers(input as unknown as World,version));
   if(!errors.length)errors.push(...validateBreakdowns(input as unknown as World,version));
   if(!errors.length)errors.push(...validateDeconstruction(input as unknown as World,version,true));
@@ -753,7 +762,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   if(!errors.length)errors.push(...validatePlayerOrders(input as unknown as World,version));
   if(!errors.length&&!validateWildFlora(input as unknown as World,version))errors.push('Invalid wild flora.');
   if(!errors.length&&!validTundraTransport(input as unknown as World,version,generatedContext?.calendarOrigin))errors.push('Invalid tundra provenance.');
-  if(!errors.length)errors.push(...validateV90Persistence(input as unknown as World,version));
+  if(!errors.length)errors.push(...validateV90Persistence(input as unknown as World,version,furnitureQualityKinds));
   if (errors.length) return errors;
   const groupErrors=validateGroupState(commercialWorld,version);
   if(groupErrors.length)return groupErrors;
@@ -938,6 +947,13 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   const diningCells = new Set<number>();
   const serviceCells = new Set<number>();
   const rocketOperators=rocketOperators415(world);
+  const carriedByPawn=new Map<number,World['piles']>();
+  if(world.pawns.length)for(const pile of world.piles)if(pile.owner.type==='pawn'){
+    const carried=carriedByPawn.get(pile.owner.pawnId);
+    if(carried)carried.push(pile);
+    else carriedByPawn.set(pile.owner.pawnId,[pile]);
+  }
+  const noCargo:readonly World['piles'][number][]=[];
   for (const pawn of world.pawns) {
     const key = cellKey(pawn);
     const spatial=spatialPawnSet.has(pawn);
@@ -954,7 +970,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
       if (!job || job.reservedBy !== pawn.id || job.status !== 'active') errors.push('Pawn/job reservation mismatch.');
       if (job && pawn.priorities[workType(job)] === 0 && !(version>=17&&pawn.orders.active===job.id)) errors.push('Pawn assigned to disabled work.');
     }
-    const owned = world.piles.filter(pile => pile.owner.type === 'pawn' && pile.owner.pawnId === pawn.id);
+    const owned = carriedByPawn.get(pawn.id)??noCargo;
     const readingCarry=(version===295||(version===296||isCorePhysicalSchema297(version)))&&pawn.recreation?.task?.activity==='read'&&owned.length===1&&owned[0]!.id===pawn.recreation.task.bookId&&owned[0]!.kind==='book'&&owned[0]!.quantity===1&&validNovelPile295(owned[0],version);
     const serumCarry=version>=417&&pawn.utilityApparelJob416?.kind==='resurrect-417'&&owned[0]?.id===pawn.utilityApparelJob416.itemId;
     if (owned.length > 1 || (owned.length === 1 && !readingCarry && !serumCarry && !(version>=438&&pawn.paintTask438&&owned[0]?.item==='dye') && !(version>=379&&(pawn.haul?.constructionBatch379||pawn.haul?.haulOpportunity379)&&owned[0]?.id===pawn.haul.carryPileId) && !(version>=214&&pawn.animalFeed&&pawn.animalFeed.phase!=='pickup') && !(version>=210&&(pawn.surgery?.implant||version>=425&&pawn.surgery?.cureScaria425)&&pawn.surgery.phase==='approach'&&Array.isArray(pawn.surgery.ingredients)&&pawn.surgery.ingredients.some(i=>i?.stage==='held')) && !(version>=460&&pawn.surgery?.exciseCarcinoma460&&pawn.surgery.phase==='approach'&&Array.isArray(pawn.surgery.ingredients)&&pawn.surgery.ingredients.some(i=>i?.stage==='held'&&i.pileId===owned[0]?.id)) && !(version>=179&&pawn.surgery?.medicine&&pawn.surgery.phase==='approach') && !(version>=106&&pawn.animalHandling&&pawn.animalHandling.phase!=='pickup') && !(version>=425&&pawn.animalCare?.cureScaria425&&pawn.animalCare.phase==='approach'&&pawn.animalCare.ingredients?.some(i=>i.stage==='held')) && !(version>=106&&pawn.animalCare?.medicine&&pawn.animalCare.phase!=='pickup') && !(version>=89&&pawn.burial&&pawn.burial.phase!=='pickup') && !(version>=86&&pawn.ward?.kind==='food'&&pawn.ward.phase==='deliver') && !(version>=51&&pawn.tend?.medicine&&pawn.tend.phase!=='pickup') && !(version>=48&&pawn.feed&&pawn.feed.phase!=='pickup') && !(version>=44&&pawn.interruptedCargo) && !(version >= 10 && pawn.cooking) &&!(version>=235&&world.jobs.some(j=>j.id===pawn.jobId&&j.tree?.kind==='replant'&&j.tree.phase!=='pickup'))&& pawn.haul?.phase !== 'deliver' && (legacyV2 || pawn.need?.kind !== 'eat' || pawn.need.phase === 'pickup'))) errors.push('Carried ownership mismatch.');
@@ -1089,7 +1105,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   return errors;
 }
 
-function validateV90Persistence(world:World,version:number):string[] {
+function validateV90Persistence(world:World,version:number,furnitureQualityKinds:ReadonlySet<string>):string[] {
   const errors:string[]=[],future=[world.apparelWear,world.apparelPolicies,world.nextApparelPolicyId];
   if(version<90){
     if(future.some(value=>value!==undefined))errors.push('Legacy save contains V90 apparel persistence.');
@@ -1120,11 +1136,10 @@ function validateV90Persistence(world:World,version:number):string[] {
       }
     }
   }
-  const qualityKinds=new Set(['bed',...(version>=440?['animal-sleeping-box','animal-bed']:[]),...(version>=187?['hospital-bed']:[]),...(version>=224?['double-bed']:[]),...(version>=256?['bedroll','sarcophagus']:[]),'table','stool','dining-chair','armchair','end-table','dresser','table-square','table-long','flower-pot',...(version>=122?['chess-table']:[]),...(isJoyTablesSchema354(version)?['billiards-table','game-of-ur-board','poker-table']:[]),...(isFurnitureCSchema363(version)?['table-large','double-bedroll']:[]),...(isStrawCouchSchema365(version)?['couch']:[])]);
   for(const pack of world.packed??[]){
     const building=pack.building;
     if(!validCrashedShipBuilding462(building,version,world,false))errors.push('Invalid packed crashed ship part.');
-    if(version<90?building.quality!==undefined:(qualityKinds.has(building.kind)||version>=104&&['small-sculpture','large-sculpture','grand-sculpture'].includes(building.kind))?!isFurnitureQuality(building.quality):building.quality!==undefined)errors.push('Invalid packed furniture quality for schema.');
+    if(version<90?building.quality!==undefined:(furnitureQualityKinds.has(building.kind)||version>=104&&['small-sculpture','large-sculpture','grand-sculpture'].includes(building.kind))?!isFurnitureQuality(building.quality):building.quality!==undefined)errors.push('Invalid packed furniture quality for schema.');
     if(!validMegascreen442(building as Structure,version))errors.push('Invalid packed megascreen provenance.');
     if(building.flower!==undefined&&(version<90||building.kind!=='flower-pot'||validateFlowerPotState(building.flower,world.tick,version).length>0))errors.push('Invalid packed flower pot state for schema.');
     if(version>=90&&building.kind==='flower-pot'&&building.flower===undefined)errors.push('Packed flower pot lacks its physical plant state.');
