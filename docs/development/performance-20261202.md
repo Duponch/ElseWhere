@@ -34,6 +34,21 @@ Chaque bras utilise un seul client Chrome WebGPU, une sauvegarde rechargée, le 
 
 Un Chrome déjà ouvert est passé de 571 à 1 852 Mio de mémoire résidente entre le lancement et la première fenêtre. Après les vérifications, la mémoire disponible varie encore de 0,15 à 1,02 Gio sur 50 s sans client du banc. Les relevés de processus et de mémoire sont sous `tmp/perf-20261202/perf41/`. Ces départs ne produisent aucune paire comparable au bruit A/A historique. Les intervalles RAF, la fréquence des raccords et le retard maximal en jeu libre restent à qualifier. Les deux builds de mesure sont conservés pour la reprise.
 
+#### Reprise avant intégration
+
+Les deux builds gelés sont servis avec le même banc. Le seuil demandé est de 1,5 Gio disponibles avant la fenêtre et pendant la mesure, avec un relevé des autres processus Chrome et Node. Le banc laisse d’abord le jeu en pause jusqu’à 45 ou 60 s lorsque la mémoire est insuffisante. Le serveur de Saf sur le port 5173 reste en service.
+
+| Chargement écarté | Disponible au lancement | Minimum au chargement | Disponible à la fin de l’attente en pause |
+|---|---:|---:|---:|
+| Yes ×1, A, essai 1 | 1,73 Gio | 0,15 Gio | 0,76 Gio |
+| Yes ×1, A, essai 2 | 3,02 Gio | 0,13 Gio | 0,47 Gio |
+| Yes ×1, A, essai 3 | 4,22 Gio | 0,42 Gio | 0,87 Gio |
+| Les Forges ×6, A | 4,32 Gio | 0,31 Gio | 0,53 Gio |
+
+Quatre chargements sont écartés avant la chauffe. Les deux paires à ×1 sur Yes et celle à ×6 aux Forges n’ont aucune fenêtre exploitable. Le chargement de Yes échoue au contrôle avant même le choix de vitesse, donc la paire à ×6 sur cette colonie reste en attente. Le bruit A/A de perf38b est de 0 et 3 images au-delà de 50 ms, de 2 au-delà de 100 ms et de 0 au-delà de 250 ms. Les maxima diffèrent de 124,9 à 320,7 ms. Le fichier du Worker de simulation a le même SHA-256 dans les deux builds.
+
+Le dernier relevé de 60 s hors banc varie de 0,51 à 1,59 Gio et se termine à 0,51 Gio. Les débits confirmés et le temps actif du Worker restent à mesurer. La recommandation est d’attendre les paires valides, en particulier les deux à ×1, avant l’intégration.
+
 ## `codex-perf40` · Préparation des publications du Worker à ×6
 
 Témoin `92ddff196`. Le même Worker empaqueté est échantillonné sous Node à ×6 après cinq secondes de chauffe, d’abord aux Forges puis sur Yes. Aux Forges, le profil couvre 25,4 s et 477 macro-tics exécutés dans la fenêtre instrumentée. Le banc à horloge contrôlée rejoue quant à lui 243 macro-tics après 45 d’échauffement et impose les mêmes publications aux deux bras. Les écarts de temps entre ces outils mêlent charge de publication, envoi simulé et charge de la machine.
