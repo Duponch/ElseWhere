@@ -66,6 +66,23 @@ Les deux bras donnent les mêmes graphes de messages et de Worlds confirmés, le
 
 Typage vert et 221 tests ciblés dans 28 fichiers. Les tests comparent notamment les plages, indices, positions, normales et bornes de végétation, le repos d’un arbre redimensionné, les niveaux graphiques des piles et les transactions de surface. Les traces restent sous `tmp/perf-20261202/perf32/`. Les builds de qualification et la conversion locale de Yes ont été retirés. L’empreinte du RWS d’origine est inchangée et C: dispose de 12,99 Gio libres au dernier contrôle.
 
+### Contre-épreuve non profilée sur Yes à ×1
+
+Le témoin A est `b1876f115` et le candidat B contient les trois commits de code de perf32. Chaque fenêtre dure 50 s après 5 s d’échauffement. Le client Chrome WebGPU recharge Yes avant chaque bras, avec les sons et la musique coupés. La série `client32` est la qualification initiale et `recheck32` la reprise. Dans chaque série, l’ordre est A/B puis B/A. Les maxima et les seuils utilisent les intervalles RAF bruts.
+
+| Série et paire | Bras | Application, ms par publication | Maximum RAF, ms | RAF > 50 ms | RAF > 100 ms | RAF > 250 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Initiale 1 | A | 14,56 | 227,9 | 10 | 1 | 0 |
+| Initiale 1 | B | 16,40 | 539,6 | 17 | 2 | 1 |
+| Initiale 2 | B | 18,62 | 593,5 | 19 | 6 | 1 |
+| Initiale 2 | A | 16,79 | 114,0 | 16 | 4 | 0 |
+| Reprise 1 | A | 13,36 | 126,1 | 13 | 2 | 0 |
+| Reprise 1 | B | 12,48 | 90,0 | 12 | 0 | 0 |
+| Reprise 2 | B | 14,03 | 119,0 | 13 | 3 | 0 |
+| Reprise 2 | A | 14,51 | 125,0 | 15 | 5 | 0 |
+
+La hausse de l’application et les pics au-delà de 500 ms de la qualification initiale ne se reproduisent pas. L’application baisse de 0,88 et 0,48 ms dans les deux nouvelles paires, et aucun bras ne dépasse 250 ms. Les quatre fenêtres mesurent chacune 50,02 s sans profileur CPU. Les pixels d’ouverture concordent dans chaque paire. Les sources de production sont celles de la qualification stricte ci-dessus. Les relevés sont dans `tmp/perf-20261202/perf32/recheck32-x1-yes-*.json`.
+
 ## `codex-perf31` · Reprise du minage et adoption des publications
 
 Témoin main `113173abc`, schéma 476. Le fichier `MotionTimeline.ts` est identique au témoin du lot 30, dont le minage échoue après les applications de 62 et 25 ms. Au tic 2 157, la branche d'excès d'historique ramène le curseur de 2 157,063 à 2 161,204 dès la réception. Dans la première reprise sur main, une seule injection de 25 ms atteint l'application visée et le minage passe. La sonde a ensuite été calée sur les tics des Worlds appliqués pour déclencher les deux retards.
