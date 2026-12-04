@@ -8,6 +8,9 @@ import {groundOccupancyAllows,storageOccupancyAllows} from './occupancy.ts';
 import type {StorageGeometry} from './ground-placement.ts';
 const lanes=['world','summary','map','maps','dynamic','campaign','secondarySite','worldMaps','sites','entries','worldGroups','groups','state','group','pending261','battlefield261','retained','groupLosses','animalLosses','losses','lost','abandoned','abandonedContents','abandonedPawns','contents','humans','animals','pawn','actor','human','animal','body','members','people','pawns','resources','structures','jobs','packed','building','items','piles','wildlife','animalOwners','worldPawns','owners','worldFactions','leaders','heldCaskets259','heldPlayerCaskets271','heldShipCaskets277','casket','cryptosleep','shipCryptosleep277','occupant','visitors','podRescues','departed','banishedDepartures378','startingArrival','pods','scout','commercialTrip','civilianPost','campaignMap','wallDoor296','plan','upserted','orbital','ships','deliveries','cargo','pending','departures','raids','trade','prisonDepartures','arrivals','quests','worldSites263','tradeRequests284','requests','rewards','options','haul','orders','queue','constructionBatch379','haulOpportunity379','sources','destinations'] as const;
 const relevantKeys=new Set<PropertyKey>([...lanes,'forbidden379','tailorSteel379','storage380']);
+const laneOrder=new Map<string,number>(lanes.map((key,index)=>[key,index]));
+const noLanes:readonly number[]=[];
+const laneIndexOrder=(a:number,b:number)=>a-b;
 type TransportCheck=(raw:unknown,version:number)=>boolean;
 type OrdinaryLeafRun379=(array:readonly unknown[],from:number,accept:(leaf:object)=>boolean)=>number;
 type ImmutableTransportMemo379={read:(value:object,version:number,role:number)=>number|undefined;remember:(value:object,version:number,role:number,features:number)=>void;begin:()=>void;end:()=>void;array?:(values:readonly unknown[],visit:(value:unknown)=>boolean)=>boolean|undefined};
@@ -18,13 +21,14 @@ const memoSet379=Function.call.bind(WeakMap.prototype.set) as (map:WeakMap<objec
 export function validConstructionTransport379(raw:unknown,version:number):boolean {
  return constructionTransport379(raw,version);
 }
-function constructionTransport379(raw:unknown,version:number,ordinaryLeaf?:((value:object)=>boolean),ordinaryRun?:OrdinaryLeafRun379,immutable?:ImmutableTransportMemo379):boolean {
+function constructionTransport379(raw:unknown,version:number,ordinaryLeaf?:((value:object)=>boolean),ordinaryRun?:OrdinaryLeafRun379,immutable?:ImmutableTransportMemo379,decodedSave=false):boolean {
  immutable?.begin();
  try{
   if(!Number.isSafeInteger(version)||version<1||version>SCHEMA_VERSION)return false;
   // The four traversal roles have independent results. A bit mask keeps the
   // original per-role memo without allocating a Set for every resource leaf.
   const active=-1,seen=new WeakMap<object,number>();
+  const plainLanes=decodedSave&&Object.getPrototypeOf(Object.prototype)===null&&!Reflect.ownKeys(Object.prototype).some(key=>typeof key==='string'&&laneOrder.has(key));
   const visit=(v:unknown,role?:'job'|'building'|'plan'):boolean=>{
    if(!v||typeof v!=='object')return true;const flag=role==='job'?2:role==='building'?4:role==='plan'?8:1;
    const prior=seen.get(v)??0;if(prior===active)return false;if(prior&flag)return true;
@@ -53,7 +57,23 @@ function constructionTransport379(raw:unknown,version:number,ordinaryLeaf?:((val
    }else{
     if('forbidden379'in v&&role!=='job'&&role!=='plan'||'tailorSteel379'in v&&role!=='job'&&role!=='building')return false;
     if(!validBlueprintStorageField380(v,version,role==='job')||!validConstructionMarkers379(v,version)||!validConstructionBatchShape379(v,version)||!validHaulOpportunityShape379(v,version))return false;
-    for(const k of lanes){const d=Object.getOwnPropertyDescriptor(v,k);if(!d){if(k in v)return false;continue;}const childRole=k==='jobs'?'job':k==='structures'||k==='building'?'building':k==='plan'?'plan':k==='upserted'?role:undefined;if(!d.enumerable||!Object.hasOwn(d,'value')||!visit(d.value,childRole))return false;}
+    let present:readonly number[]|undefined;
+    if(plainLanes&&Object.getPrototypeOf(v)===Object.prototype){
+     // The decoder owns the JSON graph. Own keys prove absent lanes, and
+     // its ordinary prototype has no inherited lanes. Keep the same order
+     // and inspect the same descriptors for every lane that actually exists.
+     let keys:number[]|undefined;
+     for(const key of Reflect.ownKeys(v))if(typeof key==='string'){
+      const index=laneOrder.get(key);if(index!==undefined)(keys??=[]).push(index);
+     }
+     present=keys?keys.sort(laneIndexOrder):noLanes;
+    }
+    for(let i=0;i<(present?.length??lanes.length);i++){
+     const k=lanes[present?present[i]!:i]!,d=Object.getOwnPropertyDescriptor(v,k);
+     if(!d){if(k in v)return false;continue;}
+     const childRole=k==='jobs'?'job':k==='structures'||k==='building'?'building':k==='plan'?'plan':k==='upserted'?role:undefined;
+     if(!d.enumerable||!Object.hasOwn(d,'value')||!visit(d.value,childRole))return false;
+    }
    }
    seen.set(v,prior|flag);immutable?.remember(v,version,flag,0);return true;
   };return visit(raw);
@@ -62,6 +82,12 @@ function constructionTransport379(raw:unknown,version:number,ordinaryLeaf?:((val
 export function validateConstructionForbid379(w:World,version:number):string[] {
  return constructionWorld379(w,version,validConstructionTransport379);
 }
+/** Only for the private graph made by JSON.parse and the save migrations.
+ * Public object/transport validation keeps its original descriptor walk. */
+export const decodedSaveConstruction379={
+ transport:(raw:unknown,version:number)=>constructionTransport379(raw,version,undefined,undefined,undefined,true),
+ world:(w:World,version:number):string[]=>constructionWorld379(w,version,decodedSaveConstruction379.transport),
+};
 function constructionWorld379(w:World,version:number,transport:TransportCheck,storageGeometry?:StorageGeometry):string[] {
  if(!transport(w,version))return ['Invalid or future construction permission/material provenance.'];
  // Older worlds have no construction-batch ownership. In particular, a

@@ -5,7 +5,7 @@ import {rocketOperators415,validRocketSwarm414} from './rocket-swarm-414.ts';
 import {CORE_DRUGS_395,validDrugIntake395} from './core-drugs-395.ts';
 import {isDoubleBedKind} from './bed-kinds.ts';
 import {validateOrderedQueues378} from './ordered-queue-378.ts';
-import {validConstructionTransport379,validateConstructionForbid379} from './construction-forbid-save-379.ts';
+import {decodedSaveConstruction379,validConstructionTransport379,validateConstructionForbid379} from './construction-forbid-save-379.ts';
 import {validateCarryQuantities379} from './carry-quantity-379.ts';
 import {validBanishedDeparturesHeader378,validateBanishedDepartures378} from './pawn-banish-save-378.ts';
 import {validPopulationGain320} from './population-intent-320.ts';
@@ -449,12 +449,13 @@ export function validateGeneratedLocalMap256(input:unknown,context:{readonly cal
 function validateSharedCampaign(root:CampaignState):string[] {const view=emptyCampaignOwner(root);brandCampaignContext(view,root);return validateCampaignSharedFields(view);}
 /** Validate BOTH original map namespaces before a historical schema changes.
  * The secondary view forwards the old campaign schema without migrating it. */
-function validateCampaignSchema(input:unknown,version:Parameters<typeof validateSchema>[1]):string[] {
+const publicSaveConstruction379={transport:validConstructionTransport379,world:validateConstructionForbid379};
+function validateCampaignSchema(input:unknown,version:Parameters<typeof validateSchema>[1],construction=publicSaveConstruction379):string[] {
   try{
     if(version<445&&record(input)&&'delayedRewards445'in input)return ['Future delayed reward owner.'];
     if(record(input)&&!validDeveloperPlacements381(input as unknown as World,version))return ['Invalid or future developer test provenance.'];
     if(!validBanishedDeparturesHeader378(input,version))return ['Invalid or future complete banishment departure owner.'];
-    if(!validConstructionTransport379(input,version))return ['Invalid or future construction permission/material provenance.'];
+    if(!construction.transport(input,version))return ['Invalid or future construction permission/material provenance.'];
     if(!validPhaseCore297(input,version))return ['Invalid or future campaign physical phase.'];
     if(!validShipEscapeHistorical298(input,version))return ['Historical save contains future escaped-ship data.'];
     if(record(input)&&'escapedShips298' in input&&!validEscapedShipsEnvelope298(input,version,Number(input.tick),Number(input.nextId),isSchema298OrLater(Number(version))?effectiveCore297(input as unknown as World):undefined))return ['Invalid escaped-ship campaign envelope.'];
@@ -506,12 +507,12 @@ function validateCampaignSchema(input:unknown,version:Parameters<typeof validate
     if(!validLocalRoadInfoCampaignRaw256(input,version))return ['Invalid original road namespace.'];
     if(!validLocalGeyserCampaignRaw256(input,version))return ['Invalid original geyser namespace.'];
     if(!validAncientShrineWarningCampaignRaw256(input,version))return ['Invalid original ancient shrine warning namespace.'];
-    if(version>=255){const errors=validateRegisteredCampaign(input,(local,ids,later)=>validateSchema(local,version,true,ids,undefined,later),validateSharedCampaign);if(!errors.length&&version>=256)errors.push(...validateCampaignActorBeds256(input as CampaignState));if(!errors.length&&!validPeaceTalksBindings293(input))errors.push('Invalid PeaceTalks reciprocal campaign bindings.');if(!errors.length&&!validPartyWorld292(input as World))errors.push('Invalid Party owner or membership.');if(!errors.length&&!validFirefoamWorld290(input))errors.push('Invalid firefoam world or owner.');if(!errors.length&&!validBillPauseWorld289(input))errors.push('Invalid bill reserve pause settings.');if(!errors.length&&!validBillWorkerWorld283(input as World))errors.push('Invalid bill worker reference or settings.');if(!errors.length&&!validLinkedStorageWorld286(input as CampaignState))errors.push('Invalid linked storage owner, membership or effective policy.');if(!errors.length&&!validAnimalAreaWorld287(input as CampaignState))errors.push('Invalid animal area owner, references or return.');if(!errors.length&&!validAnimalThermalRefugeWorld288(input as CampaignState))errors.push('Invalid animal thermal refuge owner or task.');return errors;}
+    if(version>=255){const errors=validateRegisteredCampaign(input,(local,ids,later)=>validateSchema(local,version,true,ids,undefined,later,construction),validateSharedCampaign);if(!errors.length&&version>=256)errors.push(...validateCampaignActorBeds256(input as CampaignState));if(!errors.length&&!validPeaceTalksBindings293(input))errors.push('Invalid PeaceTalks reciprocal campaign bindings.');if(!errors.length&&!validPartyWorld292(input as World))errors.push('Invalid Party owner or membership.');if(!errors.length&&!validFirefoamWorld290(input))errors.push('Invalid firefoam world or owner.');if(!errors.length&&!validBillPauseWorld289(input))errors.push('Invalid bill reserve pause settings.');if(!errors.length&&!validBillWorkerWorld283(input as World))errors.push('Invalid bill worker reference or settings.');if(!errors.length&&!validLinkedStorageWorld286(input as CampaignState))errors.push('Invalid linked storage owner, membership or effective policy.');if(!errors.length&&!validAnimalAreaWorld287(input as CampaignState))errors.push('Invalid animal area owner, references or return.');if(!errors.length&&!validAnimalThermalRefugeWorld288(input as CampaignState))errors.push('Invalid animal thermal refuge owner or task.');return errors;}
     if(!validSecondarySiteShape(input,version))return ['Invalid or future second-site authority.'];
-    const homeIds=new Set<number>(),errors=validateSchema(input,version,true,homeIds);
+    const homeIds=new Set<number>(),errors=validateSchema(input,version,true,homeIds,undefined,false,construction);
     if(errors.length||!record(input))return errors;
     const local=secondaryMapForValidation(input as unknown as World);if(!local)return errors;
-    const localIds=new Set<number>(),secondaryErrors=validateSchema(local,version,true,localIds);
+    const localIds=new Set<number>(),secondaryErrors=validateSchema(local,version,true,localIds,undefined,false,construction);
     if(secondaryErrors.length)return secondaryErrors.map(e=>'Second site: '+e);
     for(const id of localIds)if(homeIds.has(id))errors.push('Thing identity owned by both campaign maps.');
     return errors;
@@ -544,14 +545,14 @@ function migrationStep(chain:{origin?:number},version:number):boolean {
   if(verifyMigrationSteps()||chain.origin===version)return true;
   reportMigrationStep(version);return false;
 }
-function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 | 61 | 62 | 63 | 64 | 65 | 66 | 67 | 68 | 69 | 70 | 71 | 72 | 73 | 74 | 75 | 76 | 77 | 78 | 79 | 80 | 81 | 82 | 83 | 84 | 85 | 86 | 87 | 88 | 89 | 90 | 91 | 101 | 103 | 104 | 105 | 106 | 109 | 119 | 120 | 121 | 122 | 123 | 124 | 125 | 127 | 134 | 135 | 138 | 139 | 141 | 143 | 144 | 148 | 150 | 152 | 154 | 155 | 156 | 157 | 159 | 160 | 161 | 162 | 163 | 164 | 165 | 166 | 167 | 168 | 169 | 170 | 171 | 172 | 173 | 174 | 175 | 176 | 177 | 178 | 179 | 180 | 181 | 182 | 183 | 184 | 185 | 186 | 187 | 188 | 189 | 190 | 191 | 192 | 193 | 194 | 195 | 196 | 197 | 198 | 199 | 200 | 201 | 202 | 203 | 204 | 205 | 206 | 207 | 208 | 209 | 210 | 211 | 212 | 213 | 214 | 215 | 216 | 217 | 218 | 219 | 220 | 221 | 222 | 223 | 224 | 225 | 226 | 227 | 228 | 229 | 230 | 231 | 232 | 233 | 234 | 235 | 236 | 237 | 238 | 239 | 240 | 241 | 242 | 243 | 244 | 245 | 246 | 247 | 248 | 249 | 250 | 251 | 252 | 253 | 254 | 255 | 256 | 257 | 258 | 259 | 260 | 261|262|263|264|265|266|267|268|269|270|271|272|273|274|275|276|277|278|279|280|281|282|283|284|285|286|287|288|289|290|291|292|293|294|295|296|297|298|299|300|301|302|303|304|305|306|307|308|309|310|311|312|313|314|315|316|317|318|319|320|321|322|323|324|325|326|327|328|329|330|331|332|333|334|335|336|337|338|339|340|341|342|343|344|345|346|347|348|349|350|351|352|353|354|355|356|357|358|359|360|361|362|363|364|365|366|367|368|369|370|371|372|373|374|375|376|377|378|379|380|381|382|383|384|385|386|387|388|389|390|391|392|393|394|395|396|397|398|399|400|401|402|403|404|405|406|407|408|409|410|411|412|413|414|415|416|417|418|419|420|421|422|423|424|425|426|427|428|429 | 430 | 431 | 432 | 433 | 434 | 435 | 436 | 437 | 438 | 439 | 440 | 441 | 442 | 443 | 444 | 445 | 446 | 447 | 448 | 449 | 450 | 451 | 452 | 453 | 454 | 455 | 456 | 457 | 458 | 459 | 460 | 461 | 462 | 463 | 464 | 465 | 466 | 467 | 468 | 469 | 470 | 471 | 472 | 473 | 474 | 475 | 476 | 477 | 478 | 479 | 480 | 481 | 482 | 483 | 484 | 485 | 486 | 487 | 488 | 489 | 490, relationshipContext = true,registeredIds?:Set<number>,generatedContext?:{readonly calendarOrigin:number;readonly settlement?:true;readonly settlementDimensions?:Readonly<{width:number;height:number}>;readonly worldTarget263?:WorldTargetGenerated263},registeredNonStartingSettlement=false): string[] {
+function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 | 61 | 62 | 63 | 64 | 65 | 66 | 67 | 68 | 69 | 70 | 71 | 72 | 73 | 74 | 75 | 76 | 77 | 78 | 79 | 80 | 81 | 82 | 83 | 84 | 85 | 86 | 87 | 88 | 89 | 90 | 91 | 101 | 103 | 104 | 105 | 106 | 109 | 119 | 120 | 121 | 122 | 123 | 124 | 125 | 127 | 134 | 135 | 138 | 139 | 141 | 143 | 144 | 148 | 150 | 152 | 154 | 155 | 156 | 157 | 159 | 160 | 161 | 162 | 163 | 164 | 165 | 166 | 167 | 168 | 169 | 170 | 171 | 172 | 173 | 174 | 175 | 176 | 177 | 178 | 179 | 180 | 181 | 182 | 183 | 184 | 185 | 186 | 187 | 188 | 189 | 190 | 191 | 192 | 193 | 194 | 195 | 196 | 197 | 198 | 199 | 200 | 201 | 202 | 203 | 204 | 205 | 206 | 207 | 208 | 209 | 210 | 211 | 212 | 213 | 214 | 215 | 216 | 217 | 218 | 219 | 220 | 221 | 222 | 223 | 224 | 225 | 226 | 227 | 228 | 229 | 230 | 231 | 232 | 233 | 234 | 235 | 236 | 237 | 238 | 239 | 240 | 241 | 242 | 243 | 244 | 245 | 246 | 247 | 248 | 249 | 250 | 251 | 252 | 253 | 254 | 255 | 256 | 257 | 258 | 259 | 260 | 261|262|263|264|265|266|267|268|269|270|271|272|273|274|275|276|277|278|279|280|281|282|283|284|285|286|287|288|289|290|291|292|293|294|295|296|297|298|299|300|301|302|303|304|305|306|307|308|309|310|311|312|313|314|315|316|317|318|319|320|321|322|323|324|325|326|327|328|329|330|331|332|333|334|335|336|337|338|339|340|341|342|343|344|345|346|347|348|349|350|351|352|353|354|355|356|357|358|359|360|361|362|363|364|365|366|367|368|369|370|371|372|373|374|375|376|377|378|379|380|381|382|383|384|385|386|387|388|389|390|391|392|393|394|395|396|397|398|399|400|401|402|403|404|405|406|407|408|409|410|411|412|413|414|415|416|417|418|419|420|421|422|423|424|425|426|427|428|429 | 430 | 431 | 432 | 433 | 434 | 435 | 436 | 437 | 438 | 439 | 440 | 441 | 442 | 443 | 444 | 445 | 446 | 447 | 448 | 449 | 450 | 451 | 452 | 453 | 454 | 455 | 456 | 457 | 458 | 459 | 460 | 461 | 462 | 463 | 464 | 465 | 466 | 467 | 468 | 469 | 470 | 471 | 472 | 473 | 474 | 475 | 476 | 477 | 478 | 479 | 480 | 481 | 482 | 483 | 484 | 485 | 486 | 487 | 488 | 489 | 490, relationshipContext = true,registeredIds?:Set<number>,generatedContext?:{readonly calendarOrigin:number;readonly settlement?:true;readonly settlementDimensions?:Readonly<{width:number;height:number}>;readonly worldTarget263?:WorldTargetGenerated263},registeredNonStartingSettlement=false,construction=publicSaveConstruction379): string[] {
   reportMigrationStep(version);
   const legacyV2 = version === 2;
   const errors: string[] = [];
   if (!record(raw)) return ['World must be an object.'];
   if(!validDeveloperPlacements381(raw as unknown as World,version))return ['Invalid or future local developer placement evidence.'];
   if(!validBanishedDeparturesHeader378(raw,version))return ['Invalid or future local banishment departure owner.'];
-  if(!validConstructionTransport379(raw,version))return ['Invalid or future local construction permission/material provenance.'];
+  if(!construction.transport(raw,version))return ['Invalid or future local construction permission/material provenance.'];
   if(!validPhaseCore297(raw,version))return ['Invalid or future local physical phase.'];
   if(!validCorePathBudget297(raw,version,Number(raw.tick),isCorePhysicalSchema297(version)?Number(raw.phaseCore297):0))return ['Invalid or future actual local path budget.'];
   if(!validVictoryContentHistorical298(raw,version))return ['Invalid or future local victory content.'];
@@ -747,8 +748,13 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   if(!errors.length)errors.push(...validatePriorityWork(input as unknown as World,version));
   if(!errors.length)errors.push(...validatePlayerOrders(input as unknown as World,version,true));
   if(!errors.length)errors.push(...validateOrderedQueues378(input as unknown as World,version));
-  if(!errors.length)errors.push(...validateCarryQuantities379(input as unknown as World,version),...validateConstructionForbid379(input as unknown as World,version));
-  if(!errors.length)errors.push(...validateCooking(input,version,ids));
+  if(!errors.length)errors.push(...validateCarryQuantities379(input as unknown as World,version),...construction.world(input as unknown as World,version));
+  if(!errors.length){
+    // The decoded graph stays unchanged during this validation. Reuse the
+    // existing strict staging reader for its repeated cooking-cell queries.
+    const decoded=construction===decodedSaveConstruction379;
+    errors.push(...validateCooking(input,version,ids,decoded,decoded));
+  }
   if(!errors.length&&!validDeveloperBills381(input as unknown as World))errors.push('Invalid developer bill owner or locked production.');
   if(!errors.length)errors.push(...validateDoors(input as unknown as World,version));
   if(!errors.length)errors.push(...validateAnimalPens(input as unknown as World,version));
@@ -870,7 +876,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   if(version>=61)errors.push(...validateTactics(world));
   if(version>=58)errors.push(...validateAffiliations(world));
   errors.push(...validateFurniture(world,version,ids));
-  if(!errors.length)errors.push(...validatePodRescues(world,version,ids,createPodDepartureValidator(projection=>validateSchema(projection,version,false))));
+  if(!errors.length)errors.push(...validatePodRescues(world,version,ids,createPodDepartureValidator(projection=>validateSchema(projection,version,false,undefined,undefined,false,construction))));
   if(!errors.length)errors.push(...validateFires(world,version,ids),...validateThingDamage(world,version));
   if(!errors.length)errors.push(...registerGroupThingIds(commercialWorld,ids));
   if(!errors.length)errors.push(...registerStartingArrivalThingIds(commercialWorld,ids),...registerLocalPods409(world,version,ids));
@@ -1178,10 +1184,17 @@ export function deserializeCampaign(serialized: string,observer?:(step:CampaignL
   loadProgress={observer,first:SCHEMA_VERSION,reported:-1};
   try{return deserializeCampaignObserved(serialized);}finally{loadProgress=outer;}
 }
+type SaveSchemaVersion=Parameters<typeof validateSchema>[1];
+const validateOwnedDecodedCampaign=(raw:unknown,version:SaveSchemaVersion)=>validateCampaignSchema(raw,version,decodedSaveConstruction379);
+const validateOwnedDecodedMap=(raw:unknown,version:SaveSchemaVersion)=>validateSchema(raw,version,true,undefined,undefined,false,decodedSaveConstruction379);
 function deserializeCampaignObserved(serialized: string): CampaignState {
   if (typeof serialized !== 'string' || !withinSaveTextLimit(serialized)) throw new Error('Invalid or oversized save.');
   reportLoadProgress({stage:'read',completed:0,total:1});
   let input: unknown = JSON.parse(serialized);
+  // From here through the final validation, the graph belongs to the text
+  // decoder and the synchronous migrations. The observer sees progress only.
+  const validateCampaignSchema=validateOwnedDecodedCampaign;
+  const validateSchema=validateOwnedDecodedMap;
   if(loadProgress&&record(input)&&Number.isInteger(input.schemaVersion)&&Number(input.schemaVersion)>=1&&Number(input.schemaVersion)<SCHEMA_VERSION){loadProgress.first=Number(input.schemaVersion);reportLoadProgress({stage:'migrate',completed:0,total:SCHEMA_VERSION-loadProgress.first});}
   if(record(input)&&Number.isInteger(input.schemaVersion)&&!validShipEscapeHistorical298(input,Number(input.schemaVersion)))throw new Error('Invalid historical save: Future escaped-ship data.');
   if(record(input)&&!validWallDoorHistoricalTransport296(input,input.schemaVersion))throw new Error('Invalid historical save: Future or invalid wall-door successor data.');
@@ -2267,7 +2280,7 @@ function deserializeCampaignObserved(serialized: string): CampaignState {
   if(record(input)&&input.schemaVersion===487){const old=(migrationStep(chain,487)?validateCampaignSchema(input,487):[]);if(old.length)throw new Error('Invalid version487 save: '+old.join(' '));input.schemaVersion=488;}
   if(record(input)&&input.schemaVersion===488){const old=(migrationStep(chain,488)?validateCampaignSchema(input,488):[]);if(old.length)throw new Error('Invalid version488 save: '+old.join(' '));input.schemaVersion=489;}
   if(record(input)&&input.schemaVersion===489){const old=(migrationStep(chain,489)?validateCampaignSchema(input,489):[]);if(old.length)throw new Error('Invalid version489 save: '+old.join(' '));input.schemaVersion=490;}
-  const errors = validateWorld(input); if (errors.length) throw new Error(`Invalid save: ${errors.join(' ')}`);
+  const errors = validateCampaignSchema(input,SCHEMA_VERSION); if (errors.length) throw new Error(`Invalid save: ${errors.join(' ')}`);
   const world = input as World;
   const resources=hasLoadedRoot(world)?world.resources:undefined;
   if(hasLoadedRoot(world))consolidateLooseRocks(world);
@@ -2275,7 +2288,7 @@ function deserializeCampaignObserved(serialized: string): CampaignState {
   // The world validated above is validated again only when merging loose rocks
   // replaced its resources (or with setMigrationStepValidation).
   if(verifyMigrationSteps()||(hasLoadedRoot(world)&&world.resources!==resources)){
-    const normalizedErrors = validateWorld(world);
+    const normalizedErrors = validateCampaignSchema(world,SCHEMA_VERSION);
     if (normalizedErrors.length) throw new Error(`Invalid consolidated save: ${normalizedErrors.join(' ')}`);
   }
   reportLoadProgress({stage:'restore',completed:0,total:1});
