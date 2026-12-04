@@ -15,6 +15,7 @@ import { validateTrade } from '../src/sim/trade-save.ts';
 import type {World} from '../src/sim/types.ts';
 import { medicalCamp } from './scenarios/health.ts';
 import { foodWorkstationCamp, fixtureFoodStation } from './scenarios/food-workstations.ts';
+import { firstRareFoodTick } from './scenarios/food-rare-expiry.ts';
 import {numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema';
 
 const ITEM = 'vegetarian-fine-meal' as const;
@@ -84,6 +85,11 @@ test('V155 permits distinct meal age and contamination and rejects impossible pi
   const tooMany=structuredClone(world);tooMany.piles.find(p=>p.id===meal.id)!.quantity=11;
   expect(validateWorld(tooMany)).not.toEqual([]);
   meal.rot={progress:4*6000-1,atTick:world.tick};world.pawns=[];
+  const due=firstRareFoodTick(meal.id,world.tick+1);
+  expect(due).toBeGreaterThan(world.tick+1);
+  stepWorld(world,due-world.tick-1);
+  expect(world.piles.find(p=>p.id===meal.id)).toMatchObject({quantity:2,foodPoison:{fraction:.5,cause:'filthy-kitchen'}});
+  expect(world.spoiled[ITEM]??0).toBe(0);
   stepWorld(world);
   expect(world.piles.some(p=>p.item===ITEM)).toBe(false);
   expect(world.spoiled[ITEM]).toBe(2);
