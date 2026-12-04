@@ -22,8 +22,10 @@ function job(w:World,p:Resource,kind:Job['kind']='harvest'):Job {
 
 test('only explicitly grown cultivated crops admit blight; flora, sprouts and old schemas stay neutral',()=>{
   const w=healrootCamp(32);
-  // Core excludes devilstrand explicitly. Rose has no harvestedThingDef.
-  for(const kind of CROP_KINDS){const p=crop(w,8,w.resources.length+5,kind,.0001);expect(cropBlightable(w,p)).toBe(kind!=='devilstrand'&&kind!=='rose');}
+  // Core requires a positive harvest yield. Roses and daylilies have none.
+  // Devilstrand is excluded separately by neverBlightable.
+  const immune=new Set<CropKind>(['devilstrand','rose','daylily']);
+  for(const kind of CROP_KINDS){const p=crop(w,8,w.resources.length+5,kind,.0001);expect(cropBlightable(w,p),kind).toBe(!immune.has(kind));}
   const p=crop(w);p.growth=0;expect(cropBlightable(w,p)).toBe(false);
   delete p.growth;expect(cropBlightable(w,p)).toBe(false);
   p.growth=.4;p.species='healroot-wild';expect(cropBlightable(w,p)).toBe(false);delete p.species;
