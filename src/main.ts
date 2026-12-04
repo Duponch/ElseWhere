@@ -2525,7 +2525,7 @@ function actionLabel(pawn: Pawn, carriedPatients: ReadonlySet<number>) {
   if(pawn.orbitalTrade)return pawn.orbitalTrade.phase==='ready'?'Commerce orbital · au contact de la console':'Commerce orbital · rejoint la console';
   if(pawn.assist482!==undefined){
     const group=snapshot?.assistColony482?.groups.find(owner=>owner.id===pawn.assist482);
-    if(group)return {hunt:'Renfort allié · cherche les menaces',travel:'Renfort allié · rejoint la bordure',defend:'Renfort allié · défend le point de repli',exit:'Renfort allié · quitte la carte',dig:'Renfort allié · dégage une sortie'}[group.phase];
+    if(group)return {hunt:'Renfort allié · cherche les menaces',travel:'Renfort allié · rejoint la bordure',defend:'Renfort allié · défend le point de repli',exit:'Renfort allié · quitte la carte',dig:'Renfort allié · dégage une sortie',panic:'Renfort allié · fuit en panique'}[group.phase];
   }
   if(pawn.visitor)return pawn.visitor.phase==='leaving'?'Visiteur · quitte la carte':pawn.visitor.phase==='arriving'?'Visiteur · rejoint la colonie':pawn.visitor.role==='trader'?'Marchand · séjourne dans la colonie':'Visiteur · séjourne dans la colonie';
   if(pawn.haul?.destination.type==='fuel'||pawn.haul?.destination.type==='turret')return queryPawnStatus(snapshot!,pawn,confirmedFoodReadability()).reason;
