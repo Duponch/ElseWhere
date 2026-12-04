@@ -73,7 +73,7 @@ function ownerTransportMemo379(dependencies:ReadonlySet<PropertyKey>,negativeKey
  const structures=createResidentStructureTransport379(negativeKeys);
  return {...actors,array:structures.array,read:(value:object,version:number,role:number)=>hasOwnedResidentResourceTransport379(value,negativeKeys)||structures.read(value)?0:actors.read(value,version,role)};
 }
-const personalOrdersValidators378=createPersonalOrdersTransportValidators378(isOrdinaryResidentOwnerRecord379,ownerTransportMemo379);
+const personalOrdersValidators378=createPersonalOrdersTransportValidators378(isOrdinaryResidentOwnerRecord379,ownerTransportMemo379,createResidentOwnerLeafRun379);
 const constructionValidators379=createResidentConstructionValidators379(isOrdinaryResidentOwnerRecord379,createResidentOwnerLeafRun379,ownerTransportMemo379);
 function record(value:unknown):value is Record<string,unknown> {
  if(!value||typeof value!=='object'||Array.isArray(value)||Object.getPrototypeOf(value)!==Object.prototype)return false;
