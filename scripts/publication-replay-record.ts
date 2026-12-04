@@ -381,7 +381,8 @@ if(process.env.VERIFY_ADOPTION){
   verifyAdopt=raw=>{
     if(raw?.type==='actor-frontier-297'||raw?.type==='actor-phase-297'){const captured=Object.hasOwn(raw,'phaseWire379')?captureNativeMessageForDeferred297(raw):structuredClone(raw);owner.commit(owner.prepare(captured));adoptedPhases++;return;}
     if(raw?.type!=='resident-publication'&&raw?.type!=='resident-section-phase')return;
-    const packet=readResidentWorkerMessage(structuredClone(raw));
+    const clone=structuredClone(raw);
+    const packet=readResidentWorkerMessage(raw.type==='resident-section-phase'?captureNativeMessageForDeferred297(clone):clone);
     if(packet.type==='campaign-only'){const result=reader.adoptCampaignOnly(packet);if(result.status!=='applied')throw Error('Campaign reader: '+JSON.stringify(result));owner.clear();return;}
     if(packet.type!=='snapshot')throw Error('Expected resident snapshot');
     const result=reader.adopt(packet);if(result.status!=='applied')throw Error('Resident reader: '+JSON.stringify(result));

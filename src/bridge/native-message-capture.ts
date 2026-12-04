@@ -4,6 +4,9 @@ import {isResidentEnvelopeType} from './resident-protocol';
  * Called by the fixed lane inside its first trusted MessageEvent listener. */
 const ownKeys=Reflect.ownKeys,descriptor=Object.getOwnPropertyDescriptor,proto=Object.getPrototypeOf;
 const objectProto=Object.prototype,arrayProto=Array.prototype,freeze=Object.freeze,define=Object.defineProperty;
+const capturedResidentEdits=new WeakSet<object>();
+/** A detached own-data copy, not a phase admission or predecessor proof. */
+export function isCapturedResidentSectionEdits(value:object):boolean{return weakHas297.call(capturedResidentEdits,value);}
 type Data=Record<string,unknown>;
 function outer(value:unknown):Data {
  if(!value||typeof value!=='object'||Array.isArray(value)||proto(value)!==objectProto&&proto(value)!==null)throw Error('Native deferred envelope requires own data');
@@ -34,7 +37,11 @@ function controls(value:Data):Data {
 }
 function captureResidentEnvelope(copy:Data):void {
  copy.publication=controls(copy.publication as Data);
- if(copy.type==='resident-section-phase'&&descriptor(copy,'phase'))copy.phase=owned(copy.phase,new Set());
+ if(copy.type==='resident-section-phase'&&descriptor(copy,'phase')){
+  copy.phase=owned(copy.phase,new Set());
+  const sections=copy.phase&&typeof copy.phase==='object'?descriptor(copy.phase,'sections')?.value:undefined;
+  if(sections&&typeof sections==='object')weakAdd297.call(capturedResidentEdits,sections);
+ }
 }
 export function captureNativeMessageForDeferred(value:unknown):unknown {
  const copy=outer(value);

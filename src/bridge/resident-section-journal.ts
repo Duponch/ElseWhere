@@ -2,6 +2,7 @@
  * codec. A delta borrows from one admitted predecessor only. */
 import {CAMPAIGN_FIELDS} from '../sim/secondary-site-state';
 import {hasOwnedRetainedJobsShape379} from './resident-full-retained-379';
+import {isCapturedResidentSectionEdits} from './native-message-capture';
 
 type Data = Record<string, unknown>;
 
@@ -255,8 +256,12 @@ export function restoreSectionEdits(world: Data, edits: unknown, before: Section
   if (!record(edits) || !tree(edits, new Set())) return;
   const keys = Object.keys(edits);
   if (!keys.length || keys.some(key => !sectionNames.has(key))) return;
-  let detached: Data;
-  try { detached = structuredClone(edits); } catch { return; }
+  // The deferred native lane already copied and froze every received field.
+  // Still check the section tree budget, edit shape and predecessor here.
+  let detached = edits;
+  if (!isCapturedResidentSectionEdits(edits)) {
+    try { detached = structuredClone(edits); } catch { return; }
+  }
   const restored: SectionValues = {};
   for (const name of keys) {
     const key = name as SectionKey, previous = before[key];
