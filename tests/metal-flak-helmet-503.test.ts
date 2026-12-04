@@ -1,7 +1,7 @@
 import {expect,test} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {METAL_FLAK_HELMET_DEFINITIONS_503 as definitions,NEW_METAL_FLAK_HELMET_ITEMS_503,CORE_FLAK_HELMET_PAIRS_503,metalFlakHelmetRecipe503,METAL_FLAK_HELMET_RENDER_ALIAS_503,isNewMetalFlakHelmet503,METAL_FLAK_HELMET_SCHEMA_503} from '../src/sim/metal-flak-helmet-503';
-import {metalFlakHelmetSvg503} from '../src/ui/metal-flak-helmet-artwork-503';
+import {pictoSvg} from '../src/ui/picto-artwork';
 import {convertRwsSave} from '../src/import/rimworld/convert';
 import {readRwsSave,readThing} from '../src/import/rimworld/rws-save';
 import {parseXml} from '../src/import/rimworld/xml';
@@ -35,8 +35,12 @@ test('all five metal pairs precede a budget filter without a rare-metal derp pen
  expect(definitions['uranium-flak-helmet'].commonality).toBe(definitions['silver-flak-helmet'].commonality);
 });
 test('distinct SVG art and existing resident geometry require no new mesh identity',()=>{
- const svgs=NEW_METAL_FLAK_HELMET_ITEMS_503.map(metalFlakHelmetSvg503);expect(new Set(svgs).size).toBe(3);
- for(const item of NEW_METAL_FLAK_HELMET_ITEMS_503){expect(isNewMetalFlakHelmet503(item)).toBe(true);expect(METAL_FLAK_HELMET_RENDER_ALIAS_503[item]).toBe('flak-helmet');expect(metalFlakHelmetSvg503(item)).toContain('viewBox="0 0 64 64"');}
+ const svgs=NEW_METAL_FLAK_HELMET_ITEMS_503.map(item=>pictoSvg(`item-${item}`));expect(new Set(svgs).size).toBe(3);
+ for(const [index,item] of NEW_METAL_FLAK_HELMET_ITEMS_503.entries()){
+  expect(isNewMetalFlakHelmet503(item)).toBe(true);expect(METAL_FLAK_HELMET_RENDER_ALIAS_503[item]).toBe('flak-helmet');
+  expect(svgs[index]).toContain('viewBox="0 0 64 64"');
+  expect(readFileSync(`public/assets/ui/elsewhere/pictograms-20261107/item-${item}.svg`,'utf8')).toBe(svgs[index]+'\n');
+ }
  expect(isNewMetalFlakHelmet503('flak-helmet')).toBe(false);expect(isNewMetalFlakHelmet503('copper-flak-helmet')).toBe(false);
 });
 test('the three imported metals retain their condition, helmet shape and future-schema fence',()=>{

@@ -14,7 +14,3 @@ export function drawMetalFlakHelmetArtwork503(d:Drawing,id:string,p:PictoPalette
  const a=artwork[id];d.path(shell,a.fill);d.line([[11,37],[45,36]],3,p.paper);
  d.path(a.mark,null,1.6,p.ink);d.line([[43,39],[41,47]],1.5,p.ink);return true;
 }
-export function metalFlakHelmetSvg503(item:NewMetalFlakHelmetItem503):string {
- const a=artwork[item];
- return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="${shell}" fill="${a.fill}" stroke="#40392f" stroke-width="1.8" stroke-linejoin="round"/><path d="M 11 37 L 45 36" stroke="#eee6d4" stroke-width="3"/><path d="${a.mark}" stroke="#40392f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M 43 39 L 41 47" stroke="#40392f" stroke-width="1.5"/></svg>`;
-}
