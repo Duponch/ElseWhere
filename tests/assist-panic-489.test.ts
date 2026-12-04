@@ -1,7 +1,7 @@
 import {expect,test} from 'vitest';
 import {advanceAssistPanic489,noteAssistLoss489} from '../src/sim/assist-panic-489.ts';
 import type {AssistColonyGroup482} from '../src/sim/assist-colony-state-482.ts';
-import type {Pawn,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type Pawn,type World} from '../src/sim/types.ts';
 
 /** These tests address ownership receipts and transition ordering without a
  * generated colony, navigation, clinical RNG or historical migration work. */
@@ -9,7 +9,7 @@ function fixture(count=4,everGained=10,violentLosses=0){
  const group:AssistColonyGroup482={id:100,factionId:2,members:Array.from({length:count},(_,i)=>i+1),origin:'rws',lordId:619,
   phase:'hunt',phaseAtCore:0,fallback:{x:4,z:4},panic489:{lordId:619,everGained,violentLosses,enabled:true,mental:[]}};
  const pawns=group.members.map(id=>({id,assist482:100,worldAffiliation259:{factionId:2},state:'idle',path:[],planCooldown:0}) as unknown as Pawn);
- const w={schemaVersion:489,tick:0,rng:123,events:[],pawns,assistColony482:{groups:[group]}} as unknown as World;
+ const w={schemaVersion:SCHEMA_VERSION,tick:0,rng:123,events:[],pawns,assistColony482:{groups:[group]}} as unknown as World;
  return {w,group,pawns};
 }
 test('historical denominator survives prior peaceful removals and repeated clinical reconciliation',()=>{

@@ -16,7 +16,7 @@ import {startingOriginalRequestFromRoster256} from '../src/sim/starting-original
 import {defaultWorldGenerationSettings} from '../src/sim/world-generation-settings.ts';
 import {generateGeographicWorldDraft256} from '../src/sim/world-geographic-draft.ts';
 import {captureGeneratedGeography256} from '../src/sim/world-geography-owner-256.ts';
-import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema.ts';
+import {asNumberOnly,asOldSchema,numberOnlyWorld} from './scenarios/old-schema.ts';
 
 const drain=<T,>(iter:Generator<unknown,T,void>):T=>{let s=iter.next();while(!s.done)s=iter.next();return s.value;};
 
@@ -75,4 +75,20 @@ test('allied fighters fight with a separate Lord and preserve an original and hi
   expect(retreating.assist482).toBeUndefined();
   expect(validateWorld(w)).toEqual([]);
   expect(serializeWorld(deserializeWorld(serializeWorld(w)))).toBe(serializeWorld(w));
+
+  const beforeRadio=serializeWorld(w);
+  expect(serializeWorld(deserializeWorld(asOldSchema(beforeRadio,489)))).toBe(asNumberOnly(beforeRadio,489));
+  expect(createAssistGroup482(w,ally.id,215,()=>.25,'radio')).toBe(true);
+  const sent=w.assistColony482!.groups.find(group=>group.origin==='radio')!;
+  const prepared=sent.prepared490?.find(row=>row.items.some(item=>item.kind==='food'));
+  expect(prepared).toBeDefined();
+  const original=prepared!.pawn,food=prepared!.items.find(item=>item.kind==='food')!;
+  expect(w.pawns).not.toContain(original);expect(w.piles).not.toContain(food);
+  expect(food.owner).toEqual({type:'inventory',pawnId:original.id});
+  const held=serializeWorld(w),reloaded=deserializeWorld(held);
+  expect(serializeWorld(reloaded)).toBe(held);
+  expect(()=>deserializeWorld(asOldSchema(held,489))).toThrow(/Invalid version489 save/);
+  for(let i=0;i<60&&!w.pawns.includes(original);i++){stepWorld(w);stepWorld(reloaded);}
+  expect(w.pawns).toContain(original);expect(w.piles).toContain(food);
+  expect(serializeWorld(reloaded)).toBe(serializeWorld(w));
 },150_000);

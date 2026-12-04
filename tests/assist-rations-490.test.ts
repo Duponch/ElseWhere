@@ -4,7 +4,7 @@ import {openPreparedAssist490,preparedAssistPod490} from '../src/sim/assist-prep
 import {civilianAdmissionFits,civilianAwayCounts} from '../src/sim/civilian-away.ts';
 import {startingPawn} from '../src/sim/starting-pawns.ts';
 import type {AssistColonyGroup482} from '../src/sim/assist-colony-state-482.ts';
-import type {World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
 function stream(values:number[]){let calls=0;return {draw:()=>{const value=values[calls++];if(value===undefined)throw Error('Unexpected ration draw');return value;},get calls(){return calls;}};}
 test('penitent has no food budget and consumes no ration draw',()=>{
  const s=stream([]);expect(drawAssistRation490('tribal-penitent',s.draw)).toBeUndefined();expect(s.calls).toBe(0);
@@ -23,13 +23,13 @@ test('food is a real personal inventory stack made at the departure clock',()=>{
  const s=stream([0,0]);expect(makeAssistRation490('mercenary-gunner',8,9,123,s.draw)).toEqual({id:9,kind:'food',item:'simple-meal',quantity:3,owner:{type:'inventory',pawnId:8},rot:{progress:0,atTick:123}});
 });
 test('a prepared capsule retains and discharges the same original, goods and already reserved population slot',()=>{
- const p=startingPawn(8,'Original',2,2,0,55,7,10,490),ration=makeAssistRation490('town-guard',8,9,10,()=>0)!;
+ const p=startingPawn(8,'Original',2,2,0,55,7,10,SCHEMA_VERSION),ration=makeAssistRation490('town-guard',8,9,10,()=>0)!;
  const pod={pawnId:8,cell:{x:2,z:2},landAtCore:220,openAtCore:361,roofHit:true};
  const a={mode:'edge-drop' as const,atCore:100,centers:[pod.cell],factionId:2,pods:[pod]};
  const group:AssistColonyGroup482={id:7,factionId:2,members:[8],origin:'radio',startedAtCore:100,phase:'hunt',phaseAtCore:100,fallback:pod.cell,
   arrival:a,prepared490:[{heldAtCore:100,pawn:p,items:[ration]}]};
- const occupants=Array.from({length:8},(_,i)=>startingPawn(20+i,'Other',i%3,Math.floor(i/3),0,55,7,40,490));
- const w={schemaVersion:490,tick:40,phaseCore297:0,nextId:30,width:3,height:3,pawns:occupants,piles:[],assistColony482:{groups:[group]}} as unknown as World;
+ const occupants=Array.from({length:8},(_,i)=>startingPawn(20+i,'Other',i%3,Math.floor(i/3),0,55,7,40,SCHEMA_VERSION));
+ const w={schemaVersion:SCHEMA_VERSION,tick:40,phaseCore297:0,nextId:30,width:3,height:3,pawns:occupants,piles:[],assistColony482:{groups:[group]}} as unknown as World;
  const biological=p.age!.biologicalTicks,chronological=p.age!.chronologicalTicks;
  expect(preparedAssistPod490(w,a,pod)!.pawn).toBe(p);expect(civilianAwayCounts(w)).toEqual({people:1,piles:1});
  expect(civilianAdmissionFits(w,1,0)).toBe(false);expect(civilianAdmissionFits(w,0,1)).toBe(true);
