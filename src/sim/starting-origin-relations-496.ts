@@ -1,7 +1,7 @@
 import {COMPLETE_DIRECT_RELATIONS_SCHEMA_499,captureRelationshipIndex,relationshipLinkCompare,type RelationshipKind,type RelationshipLink,type RelationshipState} from './relationship-state.ts';
 import {WorldGenerationRandom} from './world-generation-random.ts';
 import type {StartingNameTriple} from './starting-name-bank.ts';
-import type {Pawn} from './types.ts';
+import type {MaterialPile,Pawn} from './types.ts';
 
 const f=Math.fround;
 export type OriginRelation496='parent'|'child'|'sibling'|'spouse'|'fiance'|'lover'|'ex-spouse'|'ex-lover';
@@ -15,7 +15,7 @@ const formerKinds:readonly RelationshipKind[]=['ex-spouse','ex-lover'];
  * order is the World/temporary discovery order used for generation samples. */
 export interface OriginPerson496 {
  pawn:Pawn;factionId:number|null;player:boolean;tech:number;
- name?:StartingNameTriple;birthLastName?:string;generating?:true;initialTreatments496?:number;chronologicalCore?:number;
+ name?:StartingNameTriple;birthLastName?:string;generating?:true;initialTreatments496?:number;chronologicalCore?:number;items500?:MaterialPile[];
 }
 export interface OriginRelations496 {
  people:OriginPerson496[];

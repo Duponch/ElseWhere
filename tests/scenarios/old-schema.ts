@@ -100,7 +100,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * prepared assault manifests: do not rewrite any saved wardrobe. Schema 499
  * keeps all direct relationship types. Keep their dates and endpoints intact
  * for a pre-499 rejection fixture. For neutral migration use a graph already
- * admitted by the old contract. */
+ * admitted by the old contract. Schema 500 generates additional ordinary
+ * clothes and inventory during a relative's birth. Already owned goods
+ * carry no future field and are kept in historical fixtures. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

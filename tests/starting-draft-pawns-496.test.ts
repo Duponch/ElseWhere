@@ -86,6 +86,24 @@ test('a forged, stale or foreign receipt cannot replace any prepared candidate',
  expect(()=>constructDeliveredStartingOriginalRoster256(renewed,{version:SCHEMA_VERSION,nextId:d.nextThingId,factions:d.factions,knownPeople:new Map(),knownThingIds:new Set(),context:{seed:123,width:250,height:250},absoluteCore:3600000})).toThrow(/actual world owner/);
  expect(captureStartingDraftBirths496(d,renewed)).toBeDefined();
 });
+test('a born relative transfers the same apparel objects to its actual off-map owner',()=>{
+ for(const seed of [81337,343017,...Array.from({length:24},(_,i)=>i+1)]){
+  const d=draft('crashlanded',seed),request=prepareStartingDraftPawns496(d,'crashlanded',{seed,startingNames:handMadeStartingNames()});
+  const capture=captureStartingDraftBirths496(d,request)!;
+  const origin=originalStartingRelations496(capture,SCHEMA_VERSION);
+  const clothed=origin.relatives.find(person=>person.items500?.some(p=>p.owner.type==='apparel'));
+  if(!clothed)continue;
+  const born=clothed.items500!,ids=born.map(item=>item.id);
+  const originals=constructDeliveredStartingOriginalRoster256(request,{version:SCHEMA_VERSION,nextId:d.nextThingId,factions:d.factions,knownPeople:new Map(),knownThingIds:new Set(),context:{seed:seed,width:250,height:250},absoluteCore:3600000,born496:capture});
+  const owner=originals.worldPawns.owners.find(row=>row.actor===clothed.pawn);
+  expect(owner?.items).toBe(born);
+  expect(owner?.items.map(item=>item.id)).toEqual(ids);
+  expect(ids.every(id=>id>clothed.pawn.id&&id<d.nextThingId)).toBe(true);
+  expect(originals.all.every(row=>row.items.every(item=>!ids.includes(item.id)))).toBe(true);
+  return;
+ }
+ throw Error('Aucun parent équipé dans les naissances de contrôle.');
+});
 test('preparation payloads reject fields and accessors before reading them',()=>{
  expect(validStartingPawnsPreparation496({seed:0})).toBe(true);expect(validStartingPawnsPreparation496({seed:0,births496:{}})).toBe(false);
  let reads=0;const accessor=Object.defineProperty({seed:0},'startingNames',{enumerable:true,get(){reads++;throw Error('getter');}});

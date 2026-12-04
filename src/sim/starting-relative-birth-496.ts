@@ -9,6 +9,8 @@ import {drawStartingHairColor447} from './starting-hair-color-447.ts';
 import {drawStartingStyles448} from './starting-styles-448.ts';
 import {selectStartingHead447} from './starting-head-447.ts';
 import {generateStartingInitialHealth496} from './starting-initial-health-496.ts';
+import {makeStartingRelativeGear54,STARTING_RELATIVE_GEAR_SCHEMA_500} from './starting-relative-gear-54.ts';
+import type {StartingChemical447} from './starting-addictions-447.ts';
 import {medicalStatus} from './injury-state.ts';
 import {startingPawn} from './starting-pawns.ts';
 import {createPawnAppearance} from './pawn-appearance.ts';
@@ -29,11 +31,12 @@ export interface StartingRelativeRequest496 {
 /** Fixed-age, fixed-gender NonPlayer request issued by Sibling. It owns its
  * actual counter stream and Thing identity, skips relations and scenario
  * modifiers, and has no Joy need. Its clinical producer admits dead/downed
- * results and performs the NonPlayer treatment. Initial apparel and inventory
- * remain the next generation frontier. */
-export function drawStartingRelative496(random:WorldGenerationRandom,request:StartingRelativeRequest496,input:{factions:WorldFactionRegistry256;version:number;names:readonly string[];nameContext?:StartingNameContext}):{person:OriginPerson496;nameState?:StartingNameState490} {
+ * results and performs the NonPlayer treatment. Clothes and inventory are
+ * created with the birth's own allocator after clinical state and style. */
+export function drawStartingRelative496(random:WorldGenerationRandom,request:StartingRelativeRequest496,input:{factions:WorldFactionRegistry256;version:number;names:readonly string[];nameContext?:StartingNameContext;allocate?:()=>number}):{person:OriginPerson496;nameState?:StartingNameState490} {
  const faction=input.factions.factions.find(faction=>faction.id===request.factionId);
  if(!faction||faction.id===input.factions.playerFactionId||!Number.isInteger(request.id)||request.id<1||![request.biologicalYears,request.chronologicalYears].every(age=>Number.isFinite(age)&&age>=0))throw Error('La naissance du proche ne correspond pas à sa requête.');
+ if(input.version>=STARTING_RELATIVE_GEAR_SCHEMA_500&&!input.allocate)throw Error('La naissance du proche doit posséder ses affaires.');
  const start=random.state,f=Math.fround;
  random.float(.9,1);random.float(.9,1);
  const biologicalCore=Math.trunc(f(f(request.biologicalYears)*3600000));
@@ -65,12 +68,14 @@ export function drawStartingRelative496(random:WorldGenerationRandom,request:Sta
  pawn.appearance.hairColor=drawStartingHairColor447(random,pawn.appearance.skinColor,Math.floor(biologicalCore/3600000));
  pawn.skills=coreSkillRecords372({draw:()=>random.value(),integer:(min,max)=>random.integer(min,max),ageYears:Math.floor(biologicalCore/3600000),background,traits,kind:request.kind},-1);
  bornWimpRecord362(pawn,0);
- const health=generateStartingInitialHealth496(pawn,scenario,random,{allowDeadAndDowned:true,nonPlayer:true,factionTechLevel:WORLD_FACTION_TECH_LEVEL_259[faction.def]});
+ let addictions:readonly StartingChemical447[]=[];
+ const health=generateStartingInitialHealth496(pawn,scenario,random,{allowDeadAndDowned:true,nonPlayer:true,factionTechLevel:WORLD_FACTION_TECH_LEVEL_259[faction.def],onAddictions:order=>{addictions=order;}});
  const clinical=(pawn as Pawn).health;
  if(clinical?.death)pawn.state='dead';
  else if(clinical&&medicalStatus(clinical)==='downed')pawn.state='downed';
  Object.assign(pawn.appearance,drawStartingStyles448(random,request.sex,WORLD_FACTION_TECH_LEVEL_259[faction.def]<=2));
  pawn.faction=input.factions.relations.some(relation=>relation.kind==='hostile'&&(relation.aId===request.factionId&&relation.bId===input.factions.playerFactionId||relation.bId===request.factionId&&relation.aId===input.factions.playerFactionId))?'outlaws':'outlanders';
  if(!bindBornHumanFaction259({schemaVersion:input.version,worldFactions:input.factions},pawn,request.factionId))throw Error('Le proche ne peut pas rejoindre sa faction.');
- return {person:{pawn,factionId:request.factionId,player:false,tech:WORLD_FACTION_TECH_LEVEL_259[faction.def],name,birthLastName:name.last,chronologicalCore,...health.treatments?{initialTreatments496:health.treatments}:{}},...drawn?.state?{nameState:drawn.state}:{}};
+ const gear=input.version>=STARTING_RELATIVE_GEAR_SCHEMA_500?makeStartingRelativeGear54(pawn,request.kind,faction.def,random,addictions,input.version,input.allocate!):undefined;
+ return {person:{pawn,factionId:request.factionId,player:false,tech:WORLD_FACTION_TECH_LEVEL_259[faction.def],name,birthLastName:name.last,chronologicalCore,...health.treatments?{initialTreatments496:health.treatments}:{},...gear?{items500:gear.items}:{}},...drawn?.state?{nameState:drawn.state}:{}};
 }
