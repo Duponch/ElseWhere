@@ -12,6 +12,7 @@ import {relationshipIndex,replaceRelationshipLinks} from '../src/sim/relationshi
 import {validateRelationships} from '../src/sim/relationship-save.ts';
 import {COMPLETE_DIRECT_RELATIONS_SCHEMA_499,CONCURRENT_PARTNER_VERSION,livingPartnerId,relationshipLinkCompare,type RelationshipLink} from '../src/sim/relationship-state.ts';
 import {performRomanceExchange} from '../src/sim/romance.ts';
+import {addRomanceMemory} from '../src/sim/romance-memories.ts';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import type {Pawn} from '../src/sim/types.ts';
 import {fixtureBuilding} from './scenarios/deconstruction.ts';
@@ -54,6 +55,9 @@ test('direct family, present and past couple links survive save and transport wh
  expect(deserializeWorld(old)).toEqual(numberOnlyWorld(JSON.parse(old)));
  const sibling=link('sibling',a,b,0),spouse=link('spouse',a,b,1),fiance=link('fiance',a,b,2),lover=link('lover',a,b,3),ex=link('ex-lover',a,b,4);
  expect(replaceRelationshipLinks(w,[sibling,spouse,fiance,lover,ex])).toBe(true);
+ // The accumulated ties alone reach opinion 100, at which Core cannot
+ // select a breakup. Retain the memory of the couple's earlier split.
+ addRomanceMemory(a,b.id,'breakup-opinion',w.tick);
  expect(relationshipIndex(w).kinds(a.id,b.id)).toEqual(['spouse','fiance','lover','sibling','ex-lover']);
  const encoded=serializeWorld(w);
  expect(serializeWorld(deserializeWorld(encoded))).toBe(encoded);
