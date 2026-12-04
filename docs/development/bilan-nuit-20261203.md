@@ -4,8 +4,8 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 
 ## En bref
 
-- **Jeu :** les imports 39 à 47 sont terminés et intégrés à main, qui passe au schéma 484. L'import 48 est en cours.
-- **Performances :** perf17 à perf35 sont intégrés, perf23 en partie seulement. perf36 est en cours.
+- **Jeu :** les imports 39 à 48 sont terminés et intégrés à main, qui passe au schéma 487. L'import 49 est en cours.
+- **Performances :** perf17 à perf35 sont intégrés, perf23 en partie seulement ; perf36 est écarté. perf37 est en cours.
 - **À décider à ton retour, l'à-coup du minage :** voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
@@ -135,6 +135,15 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - deux échecs non recensés existent aussi sur main, dans les soins vétérinaires et la cadence de tir, et je les ai confiés à l'import 48.
 - **Durée des tests :** chaque nouveau numéro de schéma ajoute une étape vérifiée une à une au chargement des anciennes sauvegardes. Les tests de migration des Forges dépassent maintenant 13 minutes, au-delà de leur délai. J'ai donc rejoué les autres tests de migration sans les grandes parties publiques.
 
+### Import 48 (schéma 487)
+
+- **Histoires de vie :** les 616 histoires solides du jeu de base entrent au catalogue, avec leurs effets et des textes français écrits pour Elsewhere. Si tu as indiqué le dossier de RimWorld, le choix des colons de départ tire d'abord une biographie solide, une fois sur quatre, avec les filtres de scénario et de genre du jeu de base. Les noms et les textes du jeu ne sont pas copiés dans Elsewhere.
+- **Chirurgie importée :** une opération reprend aussi quand une seule dose a déjà été déposée (anesthésie, euthanasie, ablation d'un membre), y compris si elle a fusionné avec une autre pile.
+- **Danger :** le conteur tient compte d'un coup reçu par un colon pendant 900 ticks, même absorbé par un bouclier, comme le jeu de base.
+- **Adaptations :** la collecte de plusieurs doses avant le choix du dépôt, la panique et l'équipement complet des renforts, le registre de tous les noms déjà utilisés, et les relations, affections et tenues de départ restent ouverts.
+- **Échecs réglés :** les deux échecs non recensés sur main (soins vétérinaires, cadence de tir) venaient d'oracles périmés. Après rebasage, un troisième test attendait encore le refus général des doses déposées que l'import 48 remplace. Je l'ai aligné sur la cause réelle du refus, le lit opératoire manquant ; le test continue de vérifier que la demande reste en attente.
+- **Les tests :** il reste 860 anciens cas à revérifier. Après rebasage, j'ai rejoué 134 fichiers : 1 195 réussites après cette correction, et un seul délai dépassé déjà connu (la prison inactive, 31 s pour 30).
+
 **À chaque lot :** Yes, Test et GeneratedSave jouent 600 ticks et se rechargent à l'identique. Les fichiers RimWorld d'origine restent intacts. Le coût de simulation mesuré reste dans le bruit de mesure, mais aucun lot n'a pu prouver qu'il était strictement neutre.
 
 ## Performances
@@ -252,7 +261,9 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Les longs nettoyages de mémoire restent. La mémoire ancienne du navigateur grossit d'environ 835 à 1 050 Mio en 25 s, et une collection de 575 ms passe 210 ms sur des tables de mémorisation (WeakMap). C'est la cible de perf36.
   - Les trois essais côté Worker, dont la promenade des animaux, ont été retirés : leur gain hors du navigateur ne se retrouvait pas dans Chrome.
   - Intégré après vérification sur main : typage et 279 tests sur 280 dans 42 fichiers. Le seul échec, le chargement des Aulnes publiques, dépasse son délai de 240 s même sans perf35. Rejoué seul avec un délai suffisant, il passe en 287 s. Rejeu strict identique.
-- **perf36** vise les tables de mémorisation et la croissance de la mémoire à ×1, puis le Worker à ×6. Chaque lot de performance mesure deux paires sans profileur à ×1 sur Yes.
+- **perf36, non intégré :** il libérait d'anciens mondes gardés par erreur par l'affichage (18 → 10 mondes en mémoire), mais les quatre paires à ×1 sur Yes comptaient plus d'images longues : 56 → 84 au-delà de 50 ms. Codex a recommandé de l'écarter et j'ai suivi. Seules ses mesures sont gardées dans la note.
+  - Sa trace montre que la plupart des images longues ne viennent ni de la mémoire ni de l'application graphique, mais d'un autre travail du fil principal, de 30 à 128 ms par image.
+- **perf37** cherche ce travail du fil principal à ×1, puis le Worker à ×6. Chaque lot de performance mesure deux paires sans profileur à ×1 sur Yes.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
@@ -272,11 +283,11 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
 
 ## Ce qui reste ouvert
 
-- **Import 48 en cours :**
-  - d'abord deux échecs non recensés sur main, dans `veterinary-save-v277` et `shooting.test` ;
+- **Import 49 en cours :**
+  - d'abord accélérer la vérification des migrations sans en retirer aucune étape, pour que les tests des grandes parties publiques retiennent leur délai ;
   - les chirurgies importées encore en cours de collecte ;
   - la panique, les rations et l'équipement complet des renforts ;
-  - puis la génération des candidats de départ, à commencer par les 616 histoires de vie qui manquent au catalogue.
+  - puis les noms déjà utilisés, les relations, affections et tenues des colons de départ.
 - **Toujours en échec sur main :** plusieurs migrations des grandes parties publiques (Les Forges surtout) dépassent leur délai quand la machine est chargée. Elles figurent déjà dans la liste des échecs connus.
 - **Fins de ligne dans ton dossier principal :** 685 fichiers suivis par git y sont en fins de ligne Windows (CRLF), alors que git les enregistre en fins de ligne Unix. Cela concerne 130 fichiers de `src`, 127 de `tests`, 238 de `docs`, 142 d'`artifacts` et 44 de `scripts`. Leur contenu est le même, mais les tests qui comparent l'empreinte d'un fichier échouent à tort dans ce dossier.
   - C'était la cause de l'échec du test de vitesse nocturne : j'ai restauré son seul fichier, et les quatre tests passent.
