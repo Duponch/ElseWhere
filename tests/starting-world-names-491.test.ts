@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest';
 import {captureStartingWorldNames491,freezeStartingWorldNames491,startingWorldNameUsed491,startingWorldNickUsed491,startingWorldWordUsed491,validStartingWorldNames491,type StartingWorldName491} from '../src/sim/starting-world-names-491.ts';
-import {drawStartingShuffledName,startingNameContext,validStartingNameContext} from '../src/sim/starting-name-bank.ts';
+import {drawStartingShuffledName,startingNameContext,validStartingNameContext,type StartingNameTriple} from '../src/sim/starting-name-bank.ts';
 import {createStartingCandidateRoster,previewStartingCandidate,rerollStartingCandidateForRoster} from '../src/sim/starting-candidates.ts';
 import {startingOriginalRequestFromRoster256,validStartingOriginalRequest256} from '../src/sim/starting-original-request-256.ts';
 import {drawStartingCandidate447} from '../src/sim/starting-candidate-birth-447.ts';
@@ -37,6 +37,15 @@ it('rejects a used world word before choosing a first name without treating a si
  const integers=[0,1,0];let cursor=0;
  const random={integer:()=>integers[cursor++]!,value:()=>.9};
  expect(drawStartingShuffledName(random,'male',context)).toEqual({first:'Mara',nick:'Val',last:'Val'});expect(cursor).toBe(3);
+});
+
+it('preserves the historical candidate stream when a request carries a newer world registry',()=>{
+ const seed=81337,bank=handMadeStartingNames(),plain=startingNameContext(bank,[],[]);
+ let triple:StartingNameTriple|undefined;
+ const old=drawStartingCandidate447(new WorldGenerationRandom(seed),1,'crashlanded',[],489,plain,found=>{triple=found;});
+ expect(triple?.nick).toBeTruthy();
+ const future=startingNameContext(bank,[],[],[],undefined,[],[{ownerId:400,kind:'triple',name:triple!}]);
+ expect(drawStartingCandidate447(new WorldGenerationRandom(seed),1,'crashlanded',[],489,future)).toEqual(old);
 });
 
 it.each(['crashlanded','lost-tribe','rich-explorer','naked-brutality'] as const)('captures the prior world owners for %s and retains them across reorder, rename, reroll and request cloning',scenario=>{
