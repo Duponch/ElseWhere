@@ -58,7 +58,14 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * schema is generated with `terrain: 'historical'`. Schema 377: the timers
  * and the trail of a lead task (the task itself is kept). Schema 481 keeps
  * waiting mechanical originals and their request intact for rejection.
- * Take number-only 480 fixtures before the water raid, without editing it. */
+ * Take number-only 480 fixtures before the water raid, without editing it.
+ * Schema 482 keeps active allied Lords, the fighters and faction aid times
+ * for a future-field rejection. Take neutral 481 fixtures before an arrival
+ * or a radio request, with no synthetic removal of allied ownership.
+ * Schema 483 keeps new workbench and sarcophagus material pairs for rejection.
+ * A neutral 482 checkpoint retains its original ordinary materials and bills.
+ * Schema 484 keeps unplaced water recovery and vanished identities for
+ * rejection; a neutral 483 checkpoint is taken before the blocked emergence. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

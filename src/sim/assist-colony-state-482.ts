@@ -1,0 +1,39 @@
+import type {RaidArrival333} from './raid-arrival-333.ts';
+import type {RaidComposition} from './raid-state.ts';
+import type {Cell,Pawn,World} from './types.ts';
+import type {VisitorDig390} from './visitor-digging-390.ts';
+
+export const ASSIST_COLONY_SCHEMA_482=482;
+export type AssistColonyPhase482='hunt'|'travel'|'defend'|'exit'|'dig';
+export interface AssistColonyGroup482 {
+  id:number;
+  factionId:number;
+  members:number[];
+  origin:'natural'|'radio'|'rws';
+  lordId?:number;
+  /** RWS saves beyond the first toil do not store the Lord’s birth tick. */
+  startedAtCore?:number;
+  phaseAtCore:number;
+  phase:AssistColonyPhase482;
+  fallback:Cell;
+  exit?:Cell;
+  defense?:Cell;
+  lastHarmAtCore?:number;
+  breaches?:{pawnId:number;plan:VisitorDig390}[];
+  arrival?:RaidArrival333;
+  roster?:RaidComposition;
+}
+export interface AssistColony482 {groups:AssistColonyGroup482[]}
+
+export function assistGroupOf482(w:World,p:Pawn):AssistColonyGroup482|undefined {
+  const id=p.assist482;
+  if(id===undefined)return;
+  const group=w.assistColony482?.groups.find(g=>g.id===id);
+  if(group?.members.includes(p.id)&&p.worldAffiliation259?.factionId===group.factionId)return group;
+}
+
+export function assistMayFight482(w:World,p:Pawn):boolean {
+  if(p.assist482===undefined||p.prisoner||p.mental?.crisis)return false;
+  const phase=assistGroupOf482(w,p)?.phase;
+  return phase==='hunt'||phase==='defend';
+}

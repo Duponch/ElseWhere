@@ -70,7 +70,7 @@ export interface MechanoidRangedPost {targetKey:LivingTargetKey;cell:Cell;path:C
  * supplied search serves every candidate and the subsequent duty fallback.
  * No map capture is owned by a machine, and no incomplete scan commits RNG. */
 export function planMechanoidRangedPost(w:World,m:Mechanoid,budget:SearchBudget,batch:MechanoidCombatBatch,
-  q:MechanoidRangedQueries,onAccess?:(access:CandidateAccess)=>void):MechanoidRangedPost|null|undefined {
+  q:MechanoidRangedQueries,onAccess?:(access:CandidateAccess)=>void,onPathAttempt484?:()=>boolean):MechanoidRangedPost|null|undefined {
   if(!mechanoidGunAvailable(w,m,isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):w.tick*10,q))return;
   const profile=mechanoidRangedProfile(m.mechKind)!,group=m.psychicBerserk417===undefined?mechanicalDuty256(w,m):undefined;
   const candidates:LivingTarget[]=[];
@@ -92,6 +92,7 @@ export function planMechanoidRangedPost(w:World,m:Mechanoid,budget:SearchBudget,
   // Reserve a whole bounded post scan, avoiding a query that can never finish.
   const r=Math.ceil(profile.range),maxPosts=Math.min(w.width,2*r+1)*Math.min(w.height,2*r+1);
   if(!budget.remaining||budget.pairs<maxPosts)return null;
+  if(onPathAttempt484?.())return null;
   budget.remaining--;
   const access=candidateAccess(w,m,batch.blocked(),EMPTY,true);onAccess?.(access);
   // Selection is complete before consulting a post for the chosen nearest

@@ -27,6 +27,7 @@ import {flushRegisteredMap,registeredMap} from '../src/sim/world-map-context.ts'
 import {abandonRegisteredMap} from '../src/sim/world-map-authority.ts';
 import {readArchivedTestRun} from './test-output.ts';
 import {canUseWaterArrival481,mapHashInterval481,mapHashOffset481,nextMapHashTick481,waterBodyCells481,waterSpawnIntervals481,waterStunCore481} from '../src/sim/raid-water-plan-481.ts';
+import {markWaterSpawnRecovery484,recoverWaterSpawnOnPath484} from '../src/sim/water-spawn-recovery-484.ts';
 import type {World} from '../src/sim/types.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
 
@@ -92,6 +93,28 @@ test('a water raid reserves its original machines and promotes one at each map-h
   expect(newMechs().map(m=>m.id)).toEqual(g!.members);
   const finished=serializeWorld(w);expect(serializeWorld(deserializeWorld(finished))===finished).toBe(true);
 },180000);
+
+test('geographic terminal recovery transfers the destroyed original once without a corpse',()=>{
+  const w=deserializeWorld(coastalCheckpoint());
+  const before=asOldSchema(serializeWorld(w),483);
+  expect(deserializeWorld(before)).toEqual(numberOnlyWorld(JSON.parse(before)));
+  const group=createWaterRaid481(w,{budget:450,roster:['scyther','scyther','scyther']},{rng:87363},false)!;
+  const original=w.mechanoids!.find(m=>m.id===group.members[0])!;
+  expect(original.worldFaction259).toBeDefined();
+  // Prepared all-blocked navigation verdict. The actual geographic owner,
+  // member record, clinical state and possessions are used for the transfer.
+  const closed=new Uint8Array(w.width*w.height).fill(1);
+  markWaterSpawnRecovery484(w,original,effectiveCore297(w),closed);
+  expect(()=>deserializeWorld(asOldSchema(serializeWorld(w),483))).toThrow(/Invalid version483 save/);
+  expect(recoverWaterSpawnOnPath484(w,original,closed)).toBe(true);
+  const owner=w.worldPawns!.owners.find(row=>row.actor===original);
+  expect(owner).toMatchObject({kind:'mechanical',destroyed:true,mode:'dead'});
+  expect(w.mechanoids).not.toContain(original);
+  expect(group.vanished484).toEqual([original.id]);
+  expect(w.piles.some(p=>p.mechCorpse&&p.id===original.id)).toBe(false);
+  expect(validateWorld(w)).toEqual([]);
+  const saved=serializeWorld(w);expect(serializeWorld(deserializeWorld(saved))).toBe(saved);
+},120000);
 
 test('RWS deep waiting originals keep their destination and duration without rolling new ones',()=>{
   const w=deserializeWorld(coastalCheckpoint()),core=effectiveCore297(w),raw=readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8');

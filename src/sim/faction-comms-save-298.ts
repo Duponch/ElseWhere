@@ -15,8 +15,9 @@ const own=(v:object,key:string):unknown=>{const d=Object.getOwnPropertyDescripto
 const closed=(v:Data,keys:readonly string[])=>Reflect.ownKeys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k)&&own(v,k)!==undefined);
 export function validFactionCommsCommand298(v:unknown,version:number,nextId:number):boolean {
  if(!isSchema298OrLater(version)||!object(v))return false;const type=own(v,'type');
- const keys=type==='cancel-faction-comms'?['type','pawnId']:type==='order-faction-comms'?['type','pawnId','factionId','consoleId']:type==='request-ai-core-information'?['type','pawnId','factionId','consoleId','quote']:null;
- return !!keys&&closed(v,keys)&&integer(own(v,'pawnId'),1,nextId-1)&&(type==='cancel-faction-comms'||integer(own(v,'factionId'),1)&&integer(own(v,'consoleId'),1,nextId-1)&&(type!=='request-ai-core-information'||typeof own(v,'quote')==='string'&&String(own(v,'quote')).length<=512));
+ const quoted=type==='request-ai-core-information'||type==='request-military-aid'&&version>=482;
+ const keys=type==='cancel-faction-comms'?['type','pawnId']:type==='order-faction-comms'?['type','pawnId','factionId','consoleId']:quoted?['type','pawnId','factionId','consoleId','quote']:null;
+ return !!keys&&closed(v,keys)&&integer(own(v,'pawnId'),1,nextId-1)&&(type==='cancel-faction-comms'||integer(own(v,'factionId'),1)&&integer(own(v,'consoleId'),1,nextId-1)&&(!quoted||typeof own(v,'quote')==='string'&&String(own(v,'quote')).length<=512));
 }
 /** coreNow is the actual caller/holder frontier, never another map's root phase. */
 export function validFactionCommsTaskShape298(value:unknown,version:number,tick:number,width:number,height:number,coreNow298?:number):value is FactionCommsTask298 {

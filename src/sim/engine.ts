@@ -110,6 +110,9 @@ import {pendingWorldEntry263} from './world-target-access-263.ts';
 import {isWorldTargetDefender263,processWorldTargetDefender263} from './world-target-defence-263.ts';
 import {adoptTempMapIncidents261,advanceTempMapIncidents261,tempMapModern261} from './temp-map-incidents-261.ts';
 import {advanceCaravanMapExits261} from './caravan-map-exits-261.ts';
+import {advanceAssistColony482,processAssistActor482} from './assist-colony-482.ts';
+import {advanceAssistIncidents482} from './assist-incidents-482.ts';
+import {applyMilitaryAid482} from './faction-aid-482.ts';
 import {validCaravanArrivalCommand261,applyCaravanArrivalCommand261,advanceCaravanArrivals261} from './caravan-arrival-261.ts';
 import {advanceBattlefieldVictory261} from './caravan-battlefield-rules-261.ts';
 import {validCaravanCommand261,applyCaravanCommand261} from './caravan-commands-261.ts';
@@ -1012,7 +1015,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
     return refusal('invalid-command','Ce régime est engagé pour le voyage : conservez les repas de survie jusqu’au retour ou à l’annulation.');
   // Core's Vomit job is not player-interruptible. Reject the entire group
   // before any early command handler can replace a task or mutate a stance.
-  if((typeof command.type==='string'&&command.type.startsWith('order-')||['clean-room','draft','draft-move','draft-stop','fire-at-will','clear-orders','shoot','melee','cancel-trade','trade-execute','cancel-orbital-trade','orbital-trade-execute','cancel-faction-comms','request-ai-core-information'].includes(command.type))
+  if((typeof command.type==='string'&&command.type.startsWith('order-')||['clean-room','draft','draft-move','draft-stop','fire-at-will','clear-orders','shoot','melee','cancel-trade','trade-execute','cancel-orbital-trade','orbital-trade-execute','cancel-faction-comms','request-ai-core-information','request-military-aid'].includes(command.type))
     &&actors.some(id=>{const h=world.pawns.find(p=>p.id===id)?.health;return (h?.foodPoisoning?.vomit||(h?.cryptosleepSickness?.vomit||h?.toxicBuildup?.vomit||h?.toxicBuildup?.vomitRequestedAt!==undefined))||h?.flu?.vomit||h?.immuneDiseases?.malaria?.vomit;}))return refusal('invalid-command','Ce colon vomit et ne peut pas interrompre cet épisode.');
   if(command.type==='ship-reactor-start')return applyShipReactorCommand275(world,command);
   if(command.type==='order-enter-ship-casket'||command.type==='order-carry-ship-casket'||command.type==='eject-ship-casket')return applyShipCasket277(world,command);
@@ -1042,10 +1045,11 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command.type==='cancel-unfinished')return world.piles.some(p=>p.id===command.itemId&&p.prostheticWork273)?cancelProstheticWork273(world,command.itemId):world.piles.some(p=>p.id===command.itemId&&p.smithingWork)?cancelSmithingWork267(world,command.itemId):world.piles.some(p=>p.id===command.itemId&&p.componentWork)?cancelComponentWork(world,command.itemId):world.piles.some(p=>p.id===command.itemId&&p.flakWork)?cancelFlakWork(world,command.itemId):world.piles.some(p=>p.id===command.itemId&&p.artWork)?cancelArtWork(world,command.itemId):world.piles.some(p=>p.id===command.itemId&&p.gunWork)?cancelGunWork(world,command.itemId):cancelUnfinished(world,command.itemId);
   if(command.type==='enable-wildlife'){enableWildlife(world);return {ok:true};}
   if(command.type==='enable-heatwaves'){if(world.gameProfile)return {ok:false,code:'invalid-command',reason:'Le calendrier de canicule historique n’est pas disponible avec ce narrateur.'};enableHeatwaves(world);return {ok:true};}
-  if(command.type==='order-faction-comms'||command.type==='cancel-faction-comms'||command.type==='request-ai-core-information'){
+  if(command.type==='order-faction-comms'||command.type==='cancel-faction-comms'||command.type==='request-ai-core-information'||command.type==='request-military-aid'){
     if(!validFactionCommsCommand298(command,Number(world.schemaVersion),world.nextId))return refusal('invalid-command','Communication de faction invalide.');
     if(command.type==='order-faction-comms')return orderFactionComms298(world,command.pawnId,command.factionId,command.consoleId);
     if(command.type==='request-ai-core-information')return applyAiCoreInformation298(world,command.pawnId,command.factionId,command.consoleId,command.quote);
+    if(command.type==='request-military-aid')return applyMilitaryAid482(world,command);
     const pawn=world.pawns.find(p=>p.id===command.pawnId);if(!pawn)return refusal('missing-target','Négociateur introuvable.');if(factionCommsTask298(pawn))stopFactionComms298(world,pawn);return {ok:true};
   }
   if(command.type==='order-orbital-trade'||command.type==='cancel-orbital-trade'||command.type==='orbital-trade-execute')return applyOrbitalTrade(world,command);
@@ -1526,6 +1530,8 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     sampleColonyEconomy(world);
     if(world.schemaVersion>=408)advanceHistoryGraphs408(world);
     advanceArrivals(world);if(world.wandererJoins464?.pending)advanceWandererJoin464(world);advanceHeatwaves(world);advanceMiscIncidents(world);advanceSmallIncidents(world);advanceVisitors(world);advancePodRescues(world);advanceFluIncidents(world);
+    if(world.assistColony482)advanceAssistColony482(world);
+    if(world.schemaVersion>=482&&world.tick%100===0)advanceAssistIncidents482(world);
     advanceToxicFalloutEnvironment294(world);
     const beforeWeather=world.structures;
     advanceSurfaceWeather(world,cell=>{const c={type:'designate' as const,kind:'chop' as const,...cell};if(canDesignate(world,c).ok)applyLocalCommand(world,c);});
@@ -1697,7 +1703,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       if(pawn.need?.kind==='eat' && pawn.need.dining && !validDiningPlace(world,pawn.need.dining)) {pawn.need.phase='choose-spot';pawn.need.dining=null;pawn.need.progress=0;delete pawn.need.workRemainder;pawn.path=[];pawn.state='moving';}
       if(factionCommsTask298(pawn))reconcileFactionComms298(world,pawn);if(pawn.orbitalTrade)reconcileOrbitalTrade(world,pawn);if(pawn.deepWork)reconcileDeepWork(world,pawn);
       reconcileAllowedAreaPawn(world,pawn);
-      if (pawn.moveCooldown > 0) { if(pawn.draft)pawn.draft.lastActiveTick=world.tick; pawn.state = pawn.offerHelp447 || pawn.jobId !== null || pawn.need || pawn.haul || pawn.cooking || pawn.recreation.task || pawn.draft || rocket || pawn.utilityApparelJob416 || pawn.research || Number(world.schemaVersion)>=378&&pawn.identity378?.banishedAt!==undefined&&!isColonist(pawn)&&!pawn.prisoner || groupOnMapMember(world,pawn.id) || scoutOnMapId(world)===pawn.id || commercialOnMapId(world)===pawn.id || pawn.brewing || factionCommsTask298(pawn) || pawn.orbitalTrade || pawn.deepWork || pawn.animalHandling || pawn.wildManTame470 || pawn.animalCare || pawn.animalFeed || pawn.animalRescue || pawn.burial || pawn.shipCasketTask277 || pawn.cryptosleepTask || pawn.openCasket || pawn.firefoamTask290 || pawn.strip351 || pawn.paintTask438 || pawn.serviceTask439 || pawn.cleaning || pawn.visitor || pawn.podRescue || pawn.trade || pawn.burning || pawn.firefighting || pawn.hunting || pawn.mental?.crisis || pawn.raid || pawn.tactics || pawn.melee || pawn.flee || pawn.bombRefuge || pawn.heatRefuge || pawn.allowedAreaReturn || pawn.equipmentTask || pawn.ward || pawn.feed || pawn.tend || pawn.surgery || pawn.rescue || isSchema300OrLater(Number(world.schemaVersion))&&idleWanderTask300(pawn)?.kind==='move' ? 'moving' : 'idle'; continue; }
+      if (pawn.moveCooldown > 0) { if(pawn.draft)pawn.draft.lastActiveTick=world.tick; pawn.state = pawn.offerHelp447 || pawn.jobId !== null || pawn.need || pawn.haul || pawn.cooking || pawn.recreation.task || pawn.draft || rocket || pawn.utilityApparelJob416 || pawn.research || Number(world.schemaVersion)>=378&&pawn.identity378?.banishedAt!==undefined&&!isColonist(pawn)&&!pawn.prisoner || groupOnMapMember(world,pawn.id) || scoutOnMapId(world)===pawn.id || commercialOnMapId(world)===pawn.id || pawn.brewing || factionCommsTask298(pawn) || pawn.orbitalTrade || pawn.deepWork || pawn.animalHandling || pawn.wildManTame470 || pawn.animalCare || pawn.animalFeed || pawn.animalRescue || pawn.burial || pawn.shipCasketTask277 || pawn.cryptosleepTask || pawn.openCasket || pawn.firefoamTask290 || pawn.strip351 || pawn.paintTask438 || pawn.serviceTask439 || pawn.cleaning || pawn.assist482!==undefined || pawn.visitor || pawn.podRescue || pawn.trade || pawn.burning || pawn.firefighting || pawn.hunting || pawn.mental?.crisis || pawn.raid || pawn.tactics || pawn.melee || pawn.flee || pawn.bombRefuge || pawn.heatRefuge || pawn.allowedAreaReturn || pawn.equipmentTask || pawn.ward || pawn.feed || pawn.tend || pawn.surgery || pawn.rescue || isSchema300OrLater(Number(world.schemaVersion))&&idleWanderTask300(pawn)?.kind==='move' ? 'moving' : 'idle'; continue; }
       if(processBurning(world,pawn,needsContext))continue;
       if(bombDanger(world,pawn,getBlocked,budget,getLight,bombSources))continue;
       if(pawn.coupleTask285&&processHeatRefuge(world,pawn,needsContext,thermal))continue;
@@ -1739,6 +1745,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
         continue;
       }
       if(pawn.wildMan470&&processWildHuman470(world,pawn,candidateContext))continue;
+      if(pawn.assist482!==undefined){processAssistActor482(world,pawn,needsContext,getBlocked,budget,getLight);continue;}
       if(pawn.visitor){processVisitor(world,pawn,needsContext,visitorCombat);continue;}
       if(isSiteAmbushHuman263(world,pawn)){if(!processDraftSleep(world,pawn,needsContext))processSiteAmbushHuman263(world,pawn,getBlocked,budget,getLight);continue;}
       if(isWorldTargetDefender263(world,pawn)){if(!processDraftSleep(world,pawn,needsContext))processWorldTargetDefender263(world,pawn,getBlocked,budget,getLight);continue;}

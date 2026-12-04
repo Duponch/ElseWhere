@@ -1,4 +1,6 @@
 import { hostileTo,isColonist } from './affiliation.ts';
+import {assistMayFight482} from './assist-colony-state-482.ts';
+import {combatTarget,hostileTarget} from './combat-target.ts';
 import { bombRefugeRouteTarget } from './bomb-refuge-route.ts';
 import type { World } from './types.ts';
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -14,7 +16,9 @@ export function validateTactics(world:World):string[] {
   for(const p of world.pawns)if(p.draft?.target)claims.add(p.draft.target.z*world.width+p.draft.target.x);
   for(const p of world.pawns) {
     const t=p.tactics;if(!t)continue;
-    if(isColonist(p)||t.targetId!==null&&!world.pawns.some(q=>q.id===t.targetId&&hostileTo(p,q,world)))errors.push('Invalid tactical mandate or target.');
+    const assist=world.schemaVersion>=482&&assistMayFight482(world,p);
+    const target=assist&&t.targetId!==null?combatTarget(world,t.targetId):undefined;
+    if(isColonist(p)||p.assist482!==undefined&&!assist||t.targetId!==null&&!(assist?target&&hostileTarget(p,target,world):world.pawns.some(q=>q.id===t.targetId&&hostileTo(p,q,world))))errors.push('Invalid tactical mandate or target.');
     if(t.targetId===null&&(t.reviewAtCore!==0||t.post||p.path.length&&!(world.schemaVersion>=193&&p.bombRefuge)||p.shooting?.order||p.melee?.order)||['dead','downed','sleeping'].includes(p.state)&&(t.targetId!==null||t.post))errors.push('Inactive tactical actor retains engagement.');
     if(t.post){const key=t.post.z*world.width+t.post.x;if(claims.has(key))errors.push('Duplicate tactical post.');claims.add(key);}
     const post=bombRefugeRouteTarget(p,t.post,world.schemaVersion);

@@ -12,6 +12,9 @@ import {anestheticCivilBornAt271} from '../../sim/anesthetic.ts';
 import {MEDICINES,type MedicineItem} from '../../sim/medicine-rules.ts';
 import {animalCarcinomas466,animalSurgeryRequestReason466,animalSurgeryWork466,type AnimalSurgeryOperation466} from '../../sim/animal-surgery-466.ts';
 import {validVeterinaryCareTransport} from '../../sim/domestic-save.ts';
+import {readPlacedMedicalApproach482} from './import-medical-placed-482.ts';
+import {applyImportedMovement} from './import-movement.ts';
+import {animalSurgeryDoses466,animalSurgeryPatientReady466} from '../../sim/animal-surgery-466.ts';
 import type {WildAnimal} from '../../sim/wildlife-state.ts';
 import type {AnimalCareTask} from '../../sim/domestic-state.ts';
 
@@ -117,6 +120,22 @@ export function importVeterinaryBills466(ctx:ImportContext):void {
    report(true,'Recette et partie anatomique conservées. La date de demande originale est omise par Core.');continue;
   }
   if(text(worker.job,'bill')!==facts.id){report(false,'La facture vétérinaire du pilote diffère de la prescription.');continue;}
+  if(num(worker.source.node,'jobs/curDriver/curToilIndex')===12){
+   const doctor=w.pawns.find(p=>p.id===ctx.thingIds.get(worker.source.id)),bed=animalRestingSpot(w,patient);
+   if(!doctor||doctor.animalCare||facts.consumedMedicine.length||patient.health?.anesthetic||!bed){report(false,'Retour vétérinaire sans médecin libre, couchage réel ou prescription encore non administrée.');continue;}
+   const prepared=readPlacedMedicalApproach482(ctx,doctor,worker.source.node,worker.job,patient.id,animalSurgeryDoses466(operation),item=>!!facts.allowedMedicine?.includes(item)&&(patient.domestic?.care==='best'||patient.domestic?.care==='industrial'&&MEDICINES[item].potency<=1||patient.domestic?.care==='herbal'&&item==='herbal-medicine'),spot=>Math.abs(spot.x-patient.x)+Math.abs(spot.z-patient.z)===1);
+   if(!prepared.ok){report(false,prepared.reason);continue;}
+   const prior={...doctor},oldHealth=patient.health;
+   patient.health??=record;patient.surgery466={...operation,requestedAt:w.tick};
+   doctor.animalCare={animalId:patient.id,spot:prepared.spot,phase:'approach',progress:0,workCore425:0,operation466:operation,ingredients:prepared.ingredients};
+   doctor.planCooldown=0;applyImportedMovement(doctor,prepared.movement);
+   if(!animalSurgeryPatientReady466(w,patient,doctor)||!validVeterinaryCareTransport(w,w.schemaVersion)){
+    delete patient.surgery466;if(oldHealth===undefined)delete patient.health;else patient.health=oldHealth;
+    for(const key of Object.keys(doctor))if(!Object.hasOwn(prior,key))delete (doctor as unknown as Record<string,unknown>)[key];Object.assign(doctor,prior);
+    report(false,'Le retour vétérinaire déposé ne passe pas les mandats natifs de clinique, de propriétaires et de réservations.');continue;
+   }
+   report(true,prepared.detail+' La date de demande originale, omise par Core, utilise la frontière locale d’admission.');continue;
+  }
   const task=readWorkingTask(ctx,worker.source,worker.job,patient,operation,facts.consumedMedicine);
   const doctor=w.pawns.find(p=>p.id===ctx.thingIds.get(worker.source.id));
   if(typeof task==='string'||!doctor||doctor.animalCare){report(false,typeof task==='string'?task:'Vétérinaire source inconnu ou déjà assigné.');continue;}

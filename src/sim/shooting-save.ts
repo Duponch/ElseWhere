@@ -1,4 +1,5 @@
 import {isOrdnance402} from './ordnance-402.ts';
+import {assistMayFight482} from './assist-colony-state-482.ts';
 import {isFirearm401} from './firearms-401.ts';
 import {aimedWarmup361,aimingFactorOf361} from './shooting-traits-361.ts';
 import {isGun342} from './guns-342.ts';
@@ -6,7 +7,7 @@ import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveCore297,effectiveLocal297,validationCore297} from './core-phase-297.ts';
 import type {NumericMembershipLookup} from './numeric-membership.ts';
 import { huntingPermission } from './hunting-state.ts';
-import { combatTarget } from './combat-target.ts';
+import { combatTarget,hostileTarget,isAnimalTarget } from './combat-target.ts';
 import { validAutomaticAttack,automaticPost,automaticOwnership } from './automatic-combat-save.ts';
 import { isColonist,hostileTo } from './affiliation.ts';
 import { equippedWeapon,isRangedWeaponItem } from './equipment-rules.ts';
@@ -98,15 +99,16 @@ export function validateShooting(world:World,version:number=world.schemaVersion,
     if(p.state==='dead'||p.state==='downed'||p.jobId!==null||p.haul||p.cooking||p.equipmentTask||p.tend||p.ward||p.feed||p.rescue||p.need||p.recreation.task||p.orders.active!==null||(p.priorityWork||p.orders.queue.length)&&!(version>=79&&(!order||order.hunt)))errors.push('Shooting conflicts with another activity.');
     if(order){
       const target=combatTarget(world,order.targetId);
+      const assist=version>=482&&assistMayFight482(world,p);
       const legacyOwnership=order.hunt?huntingPermission(world,p,order.targetId):order.auto?automaticOwnership(world,p,order.targetId,order.auto.kind)
-        :isColonist(p)?!!p.draft:world.pawns.some(t=>t.id===order.targetId&&hostileTo(p,t,world))||version>=194&&!p.prisoner&&!!world.mechanoids?.some(m=>m.id===order.targetId);
-      if((version>=198&&!shootingOrderAuthority(world,p,order))||(!suspended&&!legacyOwnership)||(!order.auto&&p.draft?.target)||order.auto?.kind==='draft'&&!automaticPost(p)
+        :isColonist(p)?!!p.draft:world.pawns.some(t=>t.id===order.targetId&&hostileTo(p,t,world))||version>=194&&!p.prisoner&&!!world.mechanoids?.some(m=>m.id===order.targetId)||assist&&!!target&&isAnimalTarget(target)&&!target.domestic&&hostileTarget(p,target,world);
+      if((version>=198&&!shootingOrderAuthority(world,p,order))||p.assist482!==undefined&&!assist||(!suspended&&!legacyOwnership)||(!order.auto&&p.draft?.target)||order.auto?.kind==='draft'&&!automaticPost(p)
         ||p.draft?.queue.length||p.path.length||(!suspended&&!target)||order.targetId===p.id||equippedWeapon(world,p)?.id!==order.weaponId)errors.push('Invalid shooting order ownership.');
       if(version>=198){
         if(!integer(order.targetId,1,world.nextId-1))errors.push('Invalid shooting target identity.');
         if(suspended){
           const kind=historicalTargetKind(world,order.targetId);
-          if(!target&&!registeredIds||registeredIds?.has(order.targetId)&&!kind||order.hunt&&kind!==undefined&&kind!=='animal'||!isColonist(p)&&kind==='animal')errors.push('Suspended shooting history aliases another owner.');
+          if(!target&&!registeredIds||registeredIds?.has(order.targetId)&&!kind||order.hunt&&kind!==undefined&&kind!=='animal'||!isColonist(p)&&!assist&&kind==='animal')errors.push('Suspended shooting history aliases another owner.');
         }
       }
     }

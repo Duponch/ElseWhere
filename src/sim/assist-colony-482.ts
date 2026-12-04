@@ -1,0 +1,195 @@
+import {activeThreat,distanceSquared,isColonist} from './affiliation.ts';
+import {markActorRecordSource297} from './actor-record-source-297.ts';
+import {assistPursuitTarget482,processAssistCombat482} from './assist-combat-482.ts';
+import {ASSIST_COLONY_SCHEMA_482,assistGroupOf482,type AssistColonyGroup482,type AssistColonyPhase482} from './assist-colony-state-482.ts';
+import {civilianAdmissionFits} from './civilian-away.ts';
+import {effectiveCore297} from './core-phase-297.ts';
+import {humanById379} from './human-roster-379.ts';
+import {HEAT_UNIT} from './heat-severity.ts';
+import {actors352,cell352,journalLetter352} from './letter-producers-352.ts';
+import {cancelMelee} from './melee-state.ts';
+import {cancelShooting} from './shooting-state.ts';
+import {appendPileEntries} from './pile-identity-directory.ts';
+import {RaidArrivalSpace333,drawRaidArrivalMode333,layoutRaidArrival333,raidArrivalPointsFactor333,resolveRaidArrivalCenter333} from './raid-arrival-333.ts';
+import {RAID_FAMILY_MIN_POINTS_331,chooseRaidComposition331,raidFamilyOfFaction331} from './raid-factions-331.ts';
+import {advancePersonDropPods333} from './raid-pods-333.ts';
+import {atMapEdge,raidEntries} from './raid-space.ts';
+import {makeRaider,raidRoleWeapon} from './raid-spawn.ts';
+import {processBreachContact390,visitorBreachPlan390} from './visitor-digging-390.ts';
+import {visitorExit} from './visitor-navigation.ts';
+import {registeredCampaign,registeredMapId} from './world-map-context.ts';
+import type {LightReader} from './light-environment.ts';
+import type {NeedContext} from './needs.ts';
+import type {Cell,Pawn,World} from './types.ts';
+import type {NavigationGrid,SearchBudget} from './work-planner.ts';
+
+const alive=(p:Pawn):boolean=>!p.prisoner&&!isColonist(p)&&!p.health?.death&&p.state!=='dead'&&p.state!=='downed';
+const sameCell=(a:Cell,b:Cell):boolean=>a.x===b.x&&a.z===b.z;
+const crossed=(core:number,period:number):boolean=>Math.floor(core/period)!==Math.floor((core-10)/period);
+const name=(w:World,id:number):string=>registeredCampaign(w).worldFactions?.factions.find(f=>f.id===id)?.name??'les alliés';
+
+function assistMessage(w:World,message:string):void {
+  w.events.push({tick:w.tick,type:'command',message});
+  if(w.events.length>80)w.events.shift();
+}
+
+function body(w:World,g:AssistColonyGroup482,cell:Cell,index:number,id:number,nextId:number){
+  const kind=g.roster!.roster[index]!,tribe=raidFamilyOfFaction331(w,g.factionId)==='tribe';
+  const made=makeRaider(w,{groupId:g.id,index,pawnId:id,nextId,cell,factionId:g.factionId,tribe,kind,
+    weapon:raidRoleWeapon(kind,{world:w,pawnId:id}),exiting:false});
+  if(!made)return null;
+  delete made.pawn.raid;
+  made.pawn.faction='outlanders';
+  made.pawn.assist482=g.id;
+  made.pawn.name=`Renfort ${g.id}.${index+1}`;
+  return made;
+}
+
+/** Prepare with the combat group maker and physical arrival, then publish the
+ * allies under their own owner. No hostile calendar or visitor is mutated. */
+export function createAssistGroup482(w:World,factionId:number,points:number,draw:()=>number,kind:'natural'|'radio'):boolean {
+  const root=registeredCampaign(w),factions=root.worldFactions;
+  if(w.schemaVersion<ASSIST_COLONY_SCHEMA_482||!root.worldPawns||registeredMapId(w)===undefined||!factions||!w.foodPolicies[0]||!Number.isFinite(points)||points<=0)return false;
+  const family=raidFamilyOfFaction331(w,factionId),faction=factions.factions.find(f=>f.id===factionId);
+  const relation=factions.relations.find(r=>r.aId===Math.min(factionId,factions.playerFactionId)&&r.bId===Math.max(factionId,factions.playerFactionId));
+  if(!faction||faction.hidden||faction.lifecycle259?.temporary||faction.lifecycle259?.defeated||!relation||relation.kind==='hostile'||family!=='tribe'&&family!=='outlander')return false;
+  const anchor=w.pawns.find(p=>isColonist(p)&&activeThreat(p));
+  if(!anchor)return false;
+  const random={rng:Math.floor(draw()*0x100000000)>>>0||1};
+  const mode=kind==='radio'?(draw()<.6?'edge-drop':'center-drop'):drawRaidArrivalMode333(points,family,false,draw);
+  const space=new RaidArrivalSpace333(w),resolved=resolveRaidArrivalCenter333(space,mode,random);
+  const budget=Math.min(10000,Math.max(Math.fround(points*raidArrivalPointsFactor333(resolved.mode,points)),RAID_FAMILY_MIN_POINTS_331[family]*1.05));
+  const roster=chooseRaidComposition331(budget,family,random),count=roster.roster.length;
+  if(!count||!civilianAdmissionFits(w,count,count*3)||!Number.isSafeInteger(w.nextId+count*4+1))return false;
+  const walkSites=resolved.mode==='edge-walk-in'?raidEntries(w,random.rng,count):[];
+  if(!walkSites)return false;
+  const core=effectiveCore297(w),layout=layoutRaidArrival333(space,resolved,count,core,random,walkSites);
+  if(!layout)return false;
+  // The local pathing anchor is a real reachable colonist. Core's exterior
+  // colony-region sampler is not part of the Elsewhere arrival planner.
+  const group:AssistColonyGroup482={id:w.nextId,factionId,members:[],origin:kind,startedAtCore:core,
+    phase:'hunt',phaseAtCore:core,fallback:{x:anchor.x,z:anchor.z},roster};
+  let next=w.nextId+1;
+  const people:Pawn[]=[],goods:World['piles']=[];
+  if(layout.sites){
+    for(let i=0;i<layout.sites.length;i++){
+      const made=body(w,group,layout.sites[i]!,i,next,next+1);
+      if(!made)return false;
+      people.push(made.pawn);goods.push(...made.piles);next=made.nextId;
+    }
+    group.members=people.map(p=>p.id);
+    delete group.roster;
+  }else if(layout.pods){
+    group.members=layout.pods.map(()=>next++);
+    group.arrival={mode:resolved.mode,atCore:core,factionId,centers:layout.centers,
+      ...(layout.memberGroups?{memberGroups:layout.memberGroups}:{}),...(resolved.fallbackFrom?{fallbackFrom:resolved.fallbackFrom}:{}),
+      pods:layout.pods.map((pod,i)=>({...pod,pawnId:group.members[i]!}))};
+  }else return false;
+  w.nextId=next;
+  (w.assistColony482??={groups:[]}).groups.push(group);
+  w.pawns.push(...people);appendPileEntries(w.piles,...goods);
+  const title=`Renforts de ${faction.name}`;
+  assistMessage(w,`${title} : ${count} combattant(s) ${layout.pods?'arrivent en capsule':'arrivent à pied'} pour secourir la colonie.`);
+  journalLetter352(w,'positive',title,layout.pods?layout.pods.map(pod=>cell352(pod.cell)):actors352(group.members));
+  return true;
+}
+
+function resetOrder(p:Pawn):void {
+  cancelShooting(p);cancelMelee(p);delete p.tactics;
+  p.path=[];p.planCooldown=0;
+  markActorRecordSource297('human',p);
+}
+
+function changePhase(g:AssistColonyGroup482,people:readonly Pawn[],phase:AssistColonyPhase482,core:number):void {
+  g.phase=phase;g.phaseAtCore=core;
+  if(phase!=='dig')delete g.breaches;
+  if(phase!=='defend'){delete g.defense;delete g.lastHarmAtCore;}
+  for(const p of people)resetOrder(p);
+}
+
+/** Called only by real physical injuries, and only for a travelling Lord. */
+export function noteAssistHarm482(w:World,p:Pawn,core:number):void {
+  const g=assistGroupOf482(w,p);
+  if(!g||g.phase!=='travel'&&g.phase!=='defend')return;
+  if(g.phase==='travel'){
+    const people=g.members.flatMap(id=>{const actor=humanById379(w.pawns,id);return actor&&alive(actor)?[actor]:[];});
+    changePhase(g,people,'defend',core);
+    g.defense={x:p.x,z:p.z};
+  }
+  g.lastHarmAtCore=core;
+}
+
+/** The owner is silent when absent. Transport, phase transitions and edge
+ * exits are processed only while its groups are alive on this map. */
+export function advanceAssistColony482(w:World):void {
+  const state=w.assistColony482;if(!state)return;
+  const core=effectiveCore297(w);
+  for(const g of state.groups){
+    if(g.arrival){
+      advancePersonDropPods333(w,g.arrival,(pod,i,cell)=>body(w,g,cell,i,pod.pawnId,w.nextId));
+      if(g.arrival.pods!.every(pod=>pod.openedAtCore!==undefined&&core>=pod.openedAtCore+30)){delete g.arrival;delete g.roster;}
+    }
+    const people:Pawn[]=[],pending=g.arrival&&new Set(g.arrival.pods!.filter(pod=>pod.openedAtCore===undefined).map(pod=>pod.pawnId));
+    for(const id of g.members){
+      const p=humanById379(w.pawns,id);
+      if(!p||p.assist482!==g.id)continue;
+      if(alive(p))people.push(p);
+      else {delete p.assist482;resetOrder(p);}
+    }
+    if(people.length+(pending?.size??0)!==g.members.length)g.members=g.members.filter(id=>pending?.has(id)||people.some(p=>p.id===id));
+    if(!people.length)continue;
+    if(g.breaches?.some(row=>!g.members.includes(row.pawnId)))g.breaches=g.breaches.filter(row=>g.members.includes(row.pawnId));
+    const thermal=g.phase==='hunt'&&crossed(core,197)&&people.some(p=>(p.health?.heatstroke??0)>HEAT_UNIT*.15||(p.health?.hypothermia??0)>HEAT_UNIT*.15);
+    const timeout=g.phase==='hunt'&&core>g.phaseAtCore+25000;
+    const regrouped=g.phase==='defend'&&core>(g.lastHarmAtCore??g.phaseAtCore)+1200;
+    if(thermal||timeout||regrouped){
+      const edge=visitorExit(w,people[0]!);
+      if(edge){g.exit=edge;changePhase(g,people,'travel',core);}
+      else {delete g.exit;changePhase(g,people,'dig',core);}
+      if(thermal||timeout)assistMessage(w,thermal?`${name(w,g.factionId)} se retirent à cause de la température.`:`Les renforts de ${name(w,g.factionId)} repartent.`);
+    }
+    if(g.phase==='dig'&&crossed(core,193)){
+      const edge=visitorExit(w,people[0]!);
+      if(edge&&people.every(p=>visitorExit(w,p)!==null)){g.exit=edge;changePhase(g,people,'travel',core);}
+    }
+    if(g.phase!=='dig'&&crossed(core,197)&&people.some(p=>visitorExit(w,p)===null)){
+      delete g.exit;changePhase(g,people,'dig',core);
+      assistMessage(w,`Les renforts de ${name(w,g.factionId)} dégagent une sortie.`);
+    }
+    if(g.phase==='travel'&&g.exit&&crossed(core,205)&&people.every(p=>distanceSquared(p,g.exit!)<=100&&visitorExit(w,p)!==null)){
+      changePhase(g,people,'exit',core);
+    }
+  }
+  if(state.groups.some(g=>!g.members.length&&!g.arrival))state.groups=state.groups.filter(g=>g.members.length>0||g.arrival!==undefined);
+  if(!state.groups.length)delete w.assistColony482;
+}
+
+export function processAssistActor482(w:World,p:Pawn,ctx:NeedContext,getBlocked:NavigationGrid,budget:SearchBudget,getLight:LightReader):void {
+  const g=assistGroupOf482(w,p);
+  if(!g)return;
+  if(p.melee?.strike||p.shooting?.stance?.phase==='cooldown'){p.state='idle';return;}
+  if((g.phase==='hunt'||g.phase==='defend')&&processAssistCombat482(w,p,getBlocked,budget,getLight))return;
+  if(g.phase==='dig'){
+    if(!g.breaches?.some(row=>row.pawnId===p.id)){
+      if(p.planCooldown||!budget.remaining)return;
+      budget.remaining--;
+      const plan=visitorBreachPlan390(w,p,getBlocked());
+      if(!plan){p.planCooldown=20;return;}
+      (g.breaches??=[]).push({pawnId:p.id,plan});
+      p.path=[];
+    }
+    const row=g.breaches!.find(entry=>entry.pawnId===p.id)!;
+    if(processBreachContact390(w,p,ctx,row.plan,()=>g.breaches!.some(entry=>entry.pawnId<p.id&&sameCell(entry.plan.target,row.plan.target)))){
+      g.breaches=g.breaches!.filter(entry=>entry!==row);
+    }
+    return;
+  }
+  if(g.phase==='exit'&&atMapEdge(w,p))return;
+  const planned=p.path.at(-1);
+  if(planned){ctx.move(planned,true);return;}
+  if(p.planCooldown||budget.remaining<(g.phase==='hunt'?2:1))return;
+  if(g.phase==='hunt')budget.remaining--;
+  const target=g.phase==='hunt'?assistPursuitTarget482(w,p)??g.fallback:g.phase==='defend'?g.defense:g.exit??visitorExit(w,p);
+  if(target)ctx.move(target,g.phase==='exit'||g.phase==='travel');
+  if(!p.path.length&&p.moveCooldown===0){p.planCooldown=20;p.state='idle';}
+}

@@ -11,7 +11,8 @@ export const factionCommsTask298=(pawn:Pawn):FactionCommsTask298|undefined=>(paw
 export type FactionCommsCommand298=
  |{type:'order-faction-comms';pawnId:number;factionId:number;consoleId:number}
  |{type:'cancel-faction-comms';pawnId:number}
- |{type:'request-ai-core-information';pawnId:number;factionId:number;consoleId:number;quote:string};
+ |{type:'request-ai-core-information';pawnId:number;factionId:number;consoleId:number;quote:string}
+ |{type:'request-military-aid';pawnId:number;factionId:number;consoleId:number;quote:string};
 /** Scalar history only. The actual Site/map/actor/job remains the sole Thing owner. */
 export interface AiCoreInformationReceipt298 {
  revision:1;atCore:number;mapId:number;pawnId:number;factionId:number;consoleId:number;

@@ -10,6 +10,7 @@ import { BOMB_AMOUNT,BOMB_AP } from './bomb-state.ts';
 import { createMedicalRecord } from './injury-state.ts';
 import { healthRandom,reconcilePawnHealth,updatePawnHealth } from './health.ts';
 import { notifyVisitorImpact389 } from './visitor-hostility-384.ts';
+import {noteAssistHarm482} from './assist-colony-482.ts';
 import { advanceAnimalHealth,commitAnimalImpact,delayAnimalImpact,scareAnimal } from './wildlife-health.ts';
 import { isManhunterRevengeSchema348,rollManhunterOnHarm348 } from './animal-manhunter-revenge-348.ts';
 import { applyBulletStagger } from './stagger.ts';
@@ -31,7 +32,7 @@ export function damagePawnWithBomb(w:World,p:Pawn,core:number,amount=BOMB_AMOUNT
   guard.commit();w.rng=random.rng;p.health=impact.record;
   const deathSource=p.visitor?notifyVisitorImpact389(w,p,toughDamage361(p,amount),core,instigator):undefined;
   reconcilePawnHealth(w,p,undefined,true,false,deathSource);
-  if(impact.layers.some(l=>l.severity>0)){if(!impact.record.death)applyBulletStagger(w,p,core,1);disturbanceEvents(w).damage(p,core,lying);}
+  if(impact.layers.some(l=>l.severity>0)){if(p.assist482!==undefined)noteAssistHarm482(w,p,core);if(!impact.record.death)applyBulletStagger(w,p,core,1);disturbanceEvents(w).damage(p,core,lying);}
   return impact;
 }
 export function damageAnimalWithBomb(w:World,a:WildAnimal,core:number,center:Cell,amount=BOMB_AMOUNT,instigator?:import('./mini-turret-state.ts').BombInstigatorKey):BombImpactResult|null {

@@ -97,30 +97,32 @@ export function processVisitorDig390(w:World,p:Pawn,ctx:NeedContext):boolean {
     p.path=[];
   }
   const plan=visitor.dig390;
+  if(processBreachContact390(w,p,ctx,plan,()=>w.pawns.some(other=>other.id<p.id&&other.visitor?.group===visitor.group&&other.visitor.dig390&&same(other.visitor.dig390.target,plan.target)&&active(other))))delete visitor.dig390;
+  return true;
+}
+
+/** True when the current obstruction has cleared or requires a new plan. */
+export function processBreachContact390(w:World,p:Pawn,ctx:NeedContext,plan:VisitorDig390,claimed:()=>boolean):boolean {
   const tile=w.tiles[cellIndex(w,plan.target.x,plan.target.z)]!;
   const structure=tile.terrain==='rock'?undefined:blockingStructure(w,plan.target);
-  if(tile.terrain!=='rock'&&!structure){delete visitor.dig390;p.path=[];return true;}
+  if(tile.terrain!=='rock'&&!structure){p.path=[];return true;}
   if(!same(p,plan.approach)){
     ctx.move(plan.approach,true);
-    if(!p.path.length&&p.moveCooldown===0)delete visitor.dig390;
-    return true;
+    return !p.path.length&&p.moveCooldown===0;
   }
-  if(p.motion&&p.motion.end>w.tick)return true;
+  if(p.motion&&p.motion.end>w.tick)return false;
   p.path=[];
   const speed=backgroundWorkRefusal(p,'mine')?0:miningWorkSpeed(p);
-  if(speed<=0&&violentWorkRefusal(p))return true;
-  if(w.pawns.some(other=>other.id<p.id&&other.visitor?.group===visitor.group&&other.visitor.dig390&&same(other.visitor.dig390.target,plan.target)&&active(other)))return true;
+  if(speed<=0&&violentWorkRefusal(p)||claimed())return false;
   p.state='working';
   const core=w.tick*10;
-  if(plan.hitAt===undefined){plan.hitAt=core+(speed>0?pickDuration(speed):120);return true;}
-  if(core<plan.hitAt)return true;
+  if(plan.hitAt===undefined){plan.hitAt=core+(speed>0?pickDuration(speed):120);return false;}
+  if(core<plan.hitAt)return false;
   plan.hitAt=core+(speed>0?pickDuration(speed):120);
   if(structure){
     damageStructure(w,structure,speed>0?PICK_DAMAGE:8,'melee',w.rng,{core,rawAmount:speed>0?PICK_DAMAGE:8,instigatorKey:`pawn:${p.id}`});
-  }else if(strikeMineable(w,p,plan.target,undefined,undefined,speed>0?PICK_DAMAGE:8)){
-    delete visitor.dig390;
-  }
-  return true;
+  }else return strikeMineable(w,p,plan.target,undefined,undefined,speed>0?PICK_DAMAGE:8);
+  return false;
 }
 
 /** Pack animals cannot mine. When trapped, they can attack the first

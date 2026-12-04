@@ -1,5 +1,6 @@
 import {smartAvoidance477,smartFiringFactor477} from './raid-avoidance-477.ts';
 import {smartRaid477} from './raid-smart-477.ts';
+import {isAnimalTarget,isPawnTarget,type LivingTarget} from './combat-target.ts';
 import {groundFire} from './fire-rules.ts';
 import {captureStructureNavigation} from './structure-navigation.ts';
 import {spikeTrapKnowsOf} from './spike-trap-state.ts';
@@ -30,11 +31,11 @@ export function firingPositionScore(from:Cell,target:Cell,cell:Cell,range:number
 }
 /** Ranked candidates, then visibility/connectivity, then ONE weighted route.
  * No route search for every cover cell; no snapshot survives this decision. */
-export function firingPosition(world:World,pawn:Pawn,target:Pawn,range:number,grid:ShotGrid,blocked:Uint8Array):{post:Cell;path:Cell[]}|undefined {
+export function firingPosition(world:World,pawn:Pawn,target:LivingTarget,range:number,grid:ShotGrid,blocked:Uint8Array):{post:Cell;path:Cell[]}|undefined {
   const stands=captureStandability(world),claims=tacticalClaims(world,pawn),reach=candidateAccess(world,pawn,blocked,new Set());
   const available=(c:Cell)=>stands(c)&&!blocked[c.z*world.width+c.x]&&!claims.has(c.z*world.width+c.x)&&distanceSquared(c,target)>1.421**2;
-  const hits=(c:Cell)=>findShotLine(grid,c,{cell:target,leans:!['sleeping','resting'].includes(target.state)},range).ok;
-  if(pawn.raid&&smartRaid477(world,pawn)){
+  const hits=(c:Cell)=>findShotLine(grid,c,{cell:target,leans:!isAnimalTarget(target)&&!['sleeping','resting'].includes(target.state)},range).ok;
+  if(pawn.raid&&isPawnTarget(target)&&smartRaid477(world,pawn)){
     const position=smartFiringPost477(world,pawn,target,range,grid,available,
       cell=>hits(cell)&&reach.has(cell.z*world.width+cell.x));
     const path=position?routeToCell(world,position,reach):null;

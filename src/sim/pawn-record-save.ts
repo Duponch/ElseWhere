@@ -102,7 +102,7 @@ function validMealMemoryClock271(memory:Record<string,unknown>,version:number,ti
  return integer(born,0,civilTick)&&integer(memoryExpiry271(memory,Number(memory.expiresAt)),observed+1,observed+TICKS_PER_DAY);
 }
 
-export type PawnRecordContext=Pick<World,'width'|'height'|'tick'|'nextId'>&Partial<Pick<World,'worldFactions'|'phaseCore297'>>&{schemaVersion?:number};
+export type PawnRecordContext=Pick<World,'width'|'height'|'tick'|'nextId'>&Partial<Pick<World,'worldFactions'|'phaseCore297'|'assistColony482'>>&{schemaVersion?:number};
 export function validatePawnRecordShape(item:Record<string,unknown>,world:World,version:number,validationTick=world.tick,heldPlayer271?:{casketId:number;heldAt:number},coreNow297?:number):string[] {
  if(Object.hasOwn(item,'offerHelp447')&&(!validOfferHelpPawn447(item,version,world.nextId,false)||!validOfferHelpBinding447(world,item as unknown as import('./types.ts').Pawn)))return ['Invalid or future rescue help binding.'];
  const physical=isCorePhysicalSchema297(version)?(coreNow297??(arguments.length<=3?effectiveCore297(world):validationTick*10)):undefined;
@@ -115,6 +115,7 @@ export function validateAwayPawnRecordShape(item:Record<string,unknown>,context:
 export function validateShipCasketPawnShape277(item:Record<string,unknown>,world:World,version:number,heldAt:number,casketId:number,coreNow297?:number):string[] {return pawnRecordShape(item,world,version,heldAt,false,undefined,undefined,{casketId,heldAt},isCorePhysicalSchema297(version)?coreNow297??heldAt*10:undefined);}
 export function validateRetainedShipCasketPawnShape277(item:Record<string,unknown>,context:PawnRecordContext,version:number,heldAt:number,casketId:number,coreNow297?:number):string[] {return pawnRecordShape(item,context,version,heldAt,true,undefined,undefined,{casketId,heldAt,retained:true},isCorePhysicalSchema297(version)?coreNow297??heldAt*10:undefined);}
 function pawnRecordShape(item:Record<string,unknown>,world:PawnRecordContext,version:number,validationTick:number,detached:boolean,awayAreaIds?:ReadonlySet<number>,heldPlayer271?:{casketId:number;heldAt:number;retained?:true},heldShip277?:{casketId:number;heldAt:number;retained?:true},coreNow297?:number):string[] {
+  if(Object.hasOwn(item,'assist482')&&(version<482||detached||heldPlayer271||heldShip277||!Array.isArray(world.assistColony482?.groups)||!integer(item.assist482,1,world.nextId-1)||item.faction!=='outlanders'||item.visitor||item.raid||item.podRescue||item.wildMan470))return ['Invalid or future allied fighter owner.'];
   if(!validWildHumanFields470(item,version,validationTick)||(detached||heldPlayer271||heldShip277)&&'wildManTame470'in item)return ['Invalid or future wild human owner.'];
   if(!validOfferHelpPawn447(item,version,world.nextId,detached))return ['Invalid or future rescue help task.'];
   if(Object.hasOwn(item,'animalsReleased415')&&(version<415||item.animalsReleased415!==true))return ['Invalid or future trained-animal release.'];

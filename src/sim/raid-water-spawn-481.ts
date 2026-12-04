@@ -3,6 +3,7 @@ import {captureStandability} from './furniture-travel.ts';
 import {nextMapHashTick481} from './raid-water-plan-481.ts';
 import {shipCasketMechanicalReferences277} from './ship-casket-notifications-277.ts';
 import {healthRandom} from './health.ts';
+import {markWaterSpawnRecovery484} from './water-spawn-recovery-484.ts';
 import type {Mechanoid} from './mechanoid-state.ts';
 import type {World} from './types.ts';
 
@@ -53,6 +54,7 @@ export function promoteWaterOriginal481(w:World,request:WaterSpawnRequest481,row
   else actor.temple={group:request.owner.lordId,madeAtCore:request.owner.madeAtCore,awakeAtCore:request.owner.awakeAtCore,goal:null};
   waterSpawnStun481(actor,row.stunCore,core);
   (w.mechanoids??=[]).push(actor);
+  if(w.schemaVersion>=484)markWaterSpawnRecovery484(w,actor,core);
 }
 
 export function enqueueWaterRequests481(w:World,requests:readonly WaterSpawnRequest481[]):void {
@@ -64,15 +66,16 @@ export function enqueueWaterRequests481(w:World,requests:readonly WaterSpawnRequ
 }
 
 /** No roster search between deadlines. Each admitted request promotes one
- * original at a time. Blocked prepared destinations wait for the next turn. */
+ * original at a time. Before484 blocked destinations wait; from484 actual
+ * SpawnSetup happens on the prepared cell, without erasing its obstacles. */
 export function advanceWaterSpawns481(w:World,core=effectiveCore297(w)):boolean {
   const calendar=w.raids,queue=calendar?.deferredWater481;
   if(!calendar||!queue||core<queue.nextCore)return false;
-  const stand=captureStandability(w);
+  const stand=w.schemaVersion<484?captureStandability(w):undefined;
   for(const request of queue.requests){
     if(core<request.nextCore)continue;
     const row=request.pending[0]!;
-    if(stand(row.actor)){
+    if(!stand||stand(row.actor)){
       request.pending.shift();promoteWaterOriginal481(w,request,row,core);
       w.events.push({tick:w.tick,type:'command',message:'Un mécanoïde émerge de l’eau.'});
       if(w.events.length>80)w.events.shift();

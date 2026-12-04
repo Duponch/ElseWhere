@@ -2523,6 +2523,10 @@ function actionLabel(pawn: Pawn, carriedPatients: ReadonlySet<number>) {
   if(pawn.recreation.task)return queryPawnStatus(snapshot!,pawn,confirmedFoodReadability()).reason;
   const comms298=(pawn as import('./sim/faction-comms-state-298').FactionCommsPawn298).factionComms298;if(comms298)return comms298.phase==='ready'?'Communication de faction · au contact de la console':'Communication de faction · rejoint la console';
   if(pawn.orbitalTrade)return pawn.orbitalTrade.phase==='ready'?'Commerce orbital · au contact de la console':'Commerce orbital · rejoint la console';
+  if(pawn.assist482!==undefined){
+    const group=snapshot?.assistColony482?.groups.find(owner=>owner.id===pawn.assist482);
+    if(group)return {hunt:'Renfort allié · cherche les menaces',travel:'Renfort allié · rejoint la bordure',defend:'Renfort allié · défend le point de repli',exit:'Renfort allié · quitte la carte',dig:'Renfort allié · dégage une sortie'}[group.phase];
+  }
   if(pawn.visitor)return pawn.visitor.phase==='leaving'?'Visiteur · quitte la carte':pawn.visitor.phase==='arriving'?'Visiteur · rejoint la colonie':pawn.visitor.role==='trader'?'Marchand · séjourne dans la colonie':'Visiteur · séjourne dans la colonie';
   if(pawn.haul?.destination.type==='fuel'||pawn.haul?.destination.type==='turret')return queryPawnStatus(snapshot!,pawn,confirmedFoodReadability()).reason;
   if (pawn.haul) {

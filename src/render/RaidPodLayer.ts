@@ -112,6 +112,8 @@ export class RaidPodLayer {
     const rows:RaidPod333[]=[],arrivedAt:number[]=[];
     for(const group of groups){const arrival=group.arrival333;
       for(const pod of arrival?.pods??[])if(pod.openedAtCore===undefined||world.tick<pod.openedAtCore/10+RAID_POD_OPENING_TICKS)if(rows.length<RAID_POD_CAPACITY){rows.push(pod);arrivedAt.push(arrival!.atCore);}}
+    for(const group of world.assistColony482?.groups??[]){const arrival=group.arrival;
+      for(const pod of arrival?.pods??[])if(pod.openedAtCore===undefined||world.tick<pod.openedAtCore/10+RAID_POD_OPENING_TICKS)if(rows.length<RAID_POD_CAPACITY){rows.push(pod);arrivedAt.push(arrival!.atCore);}}
     const rewardIds=new Set<number>();
     for(const pod of delayedRewardPodsForMap445(world))if(rows.length<POD_CAPACITY_445){
       rows.push({...pod,pawnId:pod.id});arrivedAt.push(pod.dispatchedAtCore);rewardIds.add(pod.id);

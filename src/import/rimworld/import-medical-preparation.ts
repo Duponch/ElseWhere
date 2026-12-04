@@ -15,10 +15,29 @@ import {surgeryReason} from '../../sim/surgery.ts';
 import {validateSurgeries} from '../../sim/surgery-save.ts';
 import type {SurgeryRequest} from '../../sim/surgery-state.ts';
 import type {Pawn} from '../../sim/types.ts';
+import {readPlacedMedicalApproach482} from './import-medical-placed-482.ts';
 
 type Preparation={ctx:ImportContext;p:Pawn;node:XmlNode;job:XmlNode;driver:XmlNode|undefined;forced:boolean};
 type Outcome={ok:true;detail:string}|{ok:false;reason:string;origin:'source'|'model'|'importer'};
 const refuse=(reason:string,origin:'source'|'model'|'importer'='source'):Outcome=>({ok:false,reason,origin});
+
+/** A native human excision already has a whole staged-dose mandate. Human
+ * single-dose recipes do not: their approach requires real carried medicine. */
+export function bindImportedMedicalPlaced482(j:Preparation,c:ImportedMedicalBill458,request:Omit<SurgeryRequest,'requestedAt'>):Outcome {
+ const {ctx,p,node,job}=j,w=ctx.w,patient=c.patient;
+ if(c.recipe!=='ExciseCarcinoma'||!request.exciseCarcinoma460)return refuse('La dose humaine déposée de cette recette exige un mandat natif distinct de la dose portée.','model');
+ if(j.forced||c.consumedMedicine.length||patient.health?.anesthetic||!patient.surgeryRequest)return refuse('La préparation ne possède pas sa demande sans dose déjà administrée.','model');
+ const need=patient.need,bed=need?.kind==='sleep'?w.structures.find(s=>s.id===need.bedId):undefined;
+ if(!bed)return refuse('Le patient ne possède pas son véritable lit opératoire.','model');
+ const read=readPlacedMedicalApproach482(ctx,p,node,job,patient.id,4,item=>item!=='herbal-medicine'&&medicineAllowed(patient,item)&&!!c.allowedMedicine?.includes(item),spot=>bedServicePlace339(w,patient,spot));
+ if(!read.ok)return read;
+ const old={...p};
+ p.surgery={...request,patientId:patient.id,bedId:bed.id,spot:read.spot,phase:'approach',progress:0,workCore:0,ingredients:read.ingredients};
+ p.planCooldown=0;applyImportedMovement(p,read.movement);
+ const reason=surgeryReason(w,p,patient,true),errors=reason?[reason]:validateSurgeries(w,w.schemaVersion);
+ if(errors.length){for(const key of Object.keys(p))if(!Object.hasOwn(old,key))delete (p as unknown as Record<string,unknown>)[key];Object.assign(p,old);return refuse(errors.join(' '),'model');}
+ return {ok:true,detail:read.detail};
+}
 
 export function bindImportedMedicalApproach(j:Preparation,c:ImportedMedicalBill458,request:Omit<SurgeryRequest,'requestedAt'>):Outcome {
  const {ctx,p,job,driver,node}=j,w=ctx.w,patient=c.patient;

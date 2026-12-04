@@ -29,6 +29,7 @@ import { mechaAssessment,commitMechanoidImpact } from './mechanoid-health.ts';
 import { isManhunterRevengeSchema348,rollManhunterOnHarm348 } from './animal-manhunter-revenge-348.ts';
 import { delayMechanoidImpact,mechanoidProtection } from './mechanoid-impact.ts';
 import {notifyVisitorHarm384} from './visitor-hostility-384.ts';
+import {noteAssistHarm482} from './assist-colony-482.ts';
 
 /** The same anatomical transaction serves both directions of interspecies
  * combat. Recovery is installed before injury can interrupt either actor. */
@@ -94,7 +95,7 @@ export function strikeLivingTarget(w:World,attacker:LivingTarget,target:LivingTa
     options.surprise&&options.surpriseStun?Math.max(45,Math.round(options.surpriseStun*30)):meleeStunCore318(w.schemaVersion));
   else if(isMechanoidTarget(target))delayMechanoidImpact(w,target,core,stun);
   else {
-    if(outcome==='hit'){reconcilePawnHealth(w,target,undefined,true,false, target.visitor&&isAnimalTarget(attacker)&&!attacker.domestic&&!attacker.manhunter&&!attacker.hive?'unaffiliated':undefined);if(injured)disturbance.damage(target,core,immobile);}
+    if(outcome==='hit'){reconcilePawnHealth(w,target,undefined,true,false, target.visitor&&isAnimalTarget(attacker)&&!attacker.domestic&&!attacker.manhunter&&!attacker.hive?'unaffiliated':undefined);if(injured){if(target.assist482!==undefined)noteAssistHarm482(w,target,core);disturbance.damage(target,core,immobile);}}
     applyBulletStagger(w,target,core,1);if(stun)applyMeleeStun(w,target,core);
     if(target.shooting?.stance?.phase==='aim'&&(w.schemaVersion<198||!isStunned(target,core)))cancelShooting(target);
   }

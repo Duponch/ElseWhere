@@ -62,6 +62,22 @@ export function importFactionSnapshot(ctx:ImportContext):void {
   if(spectrum>=0&&spectrum<=1&&Number.isFinite(spectrum))f.colorFromSpectrum=spectrum;
   if(name&&name.length<=80)f.name=name;
   else if(name)notes.lost('factions',`Nom source trop long pour le registre de faction (${load}).`);
+  if(w.schemaVersion>=482){
+   delete f.lastMilitaryAidRequestCore482;
+   const clock=at(raw,'lastMilitaryAidRequestTick'),last=num(clock);
+   // Core's omitted/default -9999999 means no prior request. Faction time
+   // belongs to the shared campaign clock, not a local map's Rare frontier.
+   // Keep the paid physical Core remainder; pastCore would lose up to9 ticks.
+   if(clock&&!(integer(last)&&last<0)){
+    if(integer(last)&&last>=0&&last<=save.ticksGame){
+     const adopted=sourceCore(ctx,last);
+     if(integer(adopted)&&adopted>=0&&adopted<=effectiveCore297(w)){
+      f.lastMilitaryAidRequestCore482=adopted;
+      notes.def('factions',`Dernière demande de renforts (${load})`,'exact','Horloge Core de campagne');
+     }else notes.def('factions',`Dernière demande de renforts (${load})`,'dropped',undefined,'Horloge Core de campagne non représentable à la frontière physique admise.',1,'model');
+    }else notes.def('factions',`Dernière demande de renforts (${load})`,'dropped',undefined,'Horloge Core source de demande de renforts incohérente.',1,'source');
+   }
+  }
   f.lifecycle259={revision:1,defeated:text(raw,'defeated')==='True',temporary:text(raw,'temporary')==='True'};factions++;
  }
  for(const r of registry.relations){

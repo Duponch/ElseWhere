@@ -1,4 +1,5 @@
 import {isCrater439} from './crater-data-439.ts';
+import {additionalWorkbenchStuff483,workbenchStuffKind483,WORKBENCH_STUFF_FACTS_483,WORKBENCH_METALS_483,WORKBENCH_STUFF_SCHEMA_483} from './workbench-stuff-483.ts';
 import {indexedDeliveredPiles} from './pile-index.ts';
 import {isAnimalFurnitureKind440} from './animal-bed-kinds-440.ts';
 import {ORNATE_DOOR_414,ornateDoorMaterials414,ornateDoorMaterial414} from './ornate-door-414.ts';
@@ -263,7 +264,20 @@ for(const kind of Object.keys(JOB_DURATION) as JobKind[]) {
     recipes.set(`${kind}:${material}`,Object.freeze({ingredients:Object.freeze(ingredients),work:Math.ceil(coreWork/10),coreWork}));
   }
 }
+// Add pairs prospectively; the historical electric steel key remains intact.
+for(const kind of Object.keys(WORKBENCH_STUFF_FACTS_483) as (keyof typeof WORKBENCH_STUFF_FACTS_483)[]){
+ const facts=WORKBENCH_STUFF_FACTS_483[kind];
+ for(const material of ['steel','jade',...WORKBENCH_METALS_483] as const)if(additionalWorkbenchStuff483(kind,material)){
+  const amounts=new Map<ItemId,number>([[material,facts.stuff]]);
+  if(facts.wood)amounts.set('wood',(amounts.get('wood')??0)+facts.wood);
+  if(facts.steel)amounts.set('steel',(amounts.get('steel')??0)+facts.steel);
+  if(facts.components)amounts.set('component',facts.components);
+  const stats=BUILDING_MATERIALS[material],coreWork=Math.round(facts.work*stats.workFactor+stats.workOffset);
+  recipes.set(`${kind}:${material}`,Object.freeze({ingredients:Object.freeze([...amounts].map(([item,quantity])=>Object.freeze({item,quantity}))),work:Math.ceil(coreWork/10),coreWork}));
+ }
+}
 export function validConstructionMaterial(kind:unknown,material:unknown,version:number=SCHEMA_VERSION):boolean {
+  if(additionalWorkbenchStuff483(kind,material))return version>=WORKBENCH_STUFF_SCHEMA_483;
   if(isFurnitureMetal474(material)){
     if(isMetalLeisureKind(kind))return version>=LEISURE_METALS_SCHEMA&&recipes.has(`${kind}:${material}`);
     if(expandedFurnitureMetal474(kind,material))return version>=474&&recipes.has(`${kind}:${material}`);
@@ -364,7 +378,7 @@ export function validConstructionMaterial(kind:unknown,material:unknown,version:
   return material===undefined||typeof kind==='string'&&typeof material==='string'&&(CONSTRUCTION_MATERIALS as readonly string[]).includes(material)&&(version>=33||!isBlockMaterial(material))&&recipes.has(`${kind}:${material}`);
 }
 const SOFT_STUFF_CHOICES383:readonly ConstructionMaterial[]=Object.freeze(['cloth',...BEDROLL_MATERIALS_256.filter(m=>m!=='cloth')]);
-export const constructionMaterials=(kind:string):readonly ConstructionMaterial[]=>kind==='ornate-door'?ornateDoorMaterials414:kind==='animal-sleeping-box'||kind==='barricade'||isBookcaseKind383(kind)?BARRICADE_MATERIALS_382:kind==='armchair'||kind==='sandbags'||kind==='animal-flap'?SOFT_STUFF_CHOICES383:kind==='animal-bed'||kind==='bedroll'||kind==='double-bedroll'||kind==='couch'?BEDROLL_MATERIALS_256:(isHabitatFurnitureKind(kind)||isMetalLeisureKind(kind)?MIXED_FURNITURE_MATERIALS:CONSTRUCTION_MATERIALS).filter(material=>validConstructionMaterial(kind,material));
+export const constructionMaterials=(kind:string):readonly ConstructionMaterial[]=>kind==='ornate-door'?ornateDoorMaterials414:kind==='animal-sleeping-box'||kind==='barricade'||isBookcaseKind383(kind)?BARRICADE_MATERIALS_382:kind==='armchair'||kind==='sandbags'||kind==='animal-flap'?SOFT_STUFF_CHOICES383:kind==='animal-bed'||kind==='bedroll'||kind==='double-bedroll'||kind==='couch'?BEDROLL_MATERIALS_256:(isHabitatFurnitureKind(kind)||isMetalLeisureKind(kind)||workbenchStuffKind483(kind)?MIXED_FURNITURE_MATERIALS:CONSTRUCTION_MATERIALS).filter(material=>validConstructionMaterial(kind,material));
 /** Schema 311: Core constructionSkillPrerequisite of the wood-fired (4) and
  * chemfuel (6) generators, which required none here before. */
 export const constructionSkillRequired=(kind:unknown,version:number=SCHEMA_VERSION):number=>kind==='rocket-swarm-turret'&&version>=414?5:kind==='ornate-door'&&version>=414?5:kind==='watermill-generator'&&version>=414?6:kind==='flatscreen-television'&&version>=413?8:kind==='moisture-pump'&&version>=413?6:isTransportBuilding409(kind)&&version>=409?6:isJoyTableKind354(kind)?JOY_TABLES_354[kind].constructionSkill:Number(version)>=311&&kind==='wood-generator'?4:Number(version)>=311&&kind==='chemfuel-generator'?6:isShipComputerSensorsKind298(kind)?SHIP_COMPUTER_SENSORS_CONTENT_298[kind].constructionSkill:kind==='tool-cabinet'&&Number(version)>=355?4:isIedTrapKind357(kind)?IED_COMMON_357.constructionSkill:kind==='firefoam-popper'?5:kind==='cryptosleep-casket'?CRYPTOSLEEP_PHYSICS_271.constructionSkill:kind==='electric-smithy'?5:kind==='fueled-smithy'?4:kind==='sarcophagus'?5:kind==='spike-trap'?3:kind==='electric-crematorium'||kind==='electric-smelter'||kind==='biofuel-refinery'?4:kind==='nutrient-paste-dispenser'?5:kind==='comms-console'?5:kind==='drug-lab'?4:kind==='autocannon-turret'||kind==='uranium-slug-turret'?6:kind==='mini-turret'||kind==='mortar'||kind==='foam-turret'?5:kind==='tube-television'?7:kind==='autodoor'?6:kind==='cooler'?5:kind==='electric-stove'||kind==='electric-tailor-bench'||kind==='machining-table'?4:kind==='fabrication-bench'||kind==='hi-tech-research-bench'?6:kind==='multi-analyzer'?8:isHabitatFurnitureKind(kind)?FURNITURE_DEFINITIONS[kind].constructionSkill:powerConstructionSkill(kind as JobKind);
@@ -375,6 +389,7 @@ export function newConstructionRecipe379(entity:ConstructionObject,version:numbe
   return constructionRecipe(Number(version)>=379&&entity.kind==='electric-tailor-bench'&&entity.material==='steel'?{...entity,tailorSteel379:true}:entity);
 }
 export function constructionRecipe(entity:ConstructionObject):ConstructionRecipe {
+  if(additionalWorkbenchStuff483(entity.kind,entity.material))return recipes.get(`${entity.kind}:${entity.material}`)!;
   if(isCrater439(entity.kind))return {ingredients:[],work:0,coreWork:0};
   if(entity.ancientBed409)return {ingredients:[],work:80,coreWork:800};
   if(entity.kind==='electric-tailor-bench'&&entity.material==='steel'&&entity.tailorSteel379===true)return TAILOR_STEEL_RECIPE_379;

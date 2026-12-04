@@ -14,6 +14,7 @@ export interface Mechanoid extends Cell { psychicBerserk417?:number; shipCryptos
   id:number;mechKind:MechanoidKind;
   /** True prospective faction instance, never synthesized for historical mechs. */
   worldFaction259?:MechanicalWorldFaction259;
+  waterSpawnRecovery484?:import('./water-spawn-recovery-484.ts').WaterSpawnRecovery484;
   state:'idle'|'moving'|'working'|'downed'|'dead';
   /** Absence is the healthy mechanical body; first impact installs the record. */
   health?:MedicalRecord;

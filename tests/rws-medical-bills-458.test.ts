@@ -64,12 +64,12 @@ it.each(['queue','filter','suspended','doctor','unknown'] as const)('declares un
  patientSource(f,rows);const before=structuredClone(f.w);importMedicalRequests458(f.ctx);expect(f.w).toEqual(before);expect([...f.ctx.notes.tallies.get('production')!.values()].every(r=>r.status==='dropped'&&r.note)).toBe(true);check(f.w);
 });
 
-it('retains the pending request while explicitly refusing an unknown active preparation stage',()=>{
+it('retains the pending request while refusing a deposited human dose without its own native mandate',()=>{
  const f=context();patientSource(f,bill('Euthanize'));
  const source=readThing(parseXml('<thing Class="Pawn"><def>Human</def><id>Doctor1</id><jobs><curJob><def>DoBill</def><bill>Bill_901</bill><targetA>Thing_Patient1</targetA></curJob><curDriver Class="JobDriver_DoBill"><curToilIndex>12</curToilIndex></curDriver></jobs></thing>'));
  f.ctx.thingIds.set(source.id,f.doctor.id);f.ctx.map.things.unshift(source);const rng=f.w.rng,next=f.w.nextId;
  importActiveJobs(f.ctx);expect(f.patient.surgeryRequest?.common458).toBe('euthanize');expect(f.doctor.surgery).toBeUndefined();expect(f.ctx.notes.after.get('active-jobs')??0).toBe(0);
- expect([...f.ctx.notes.tallies.get('active-jobs')!.values()].some(r=>r.status==='dropped'&&r.note?.includes('préparation'))).toBe(true);expect(f.w.rng).toBe(rng);expect(f.w.nextId).toBe(next);check(f.w);
+ expect([...f.ctx.notes.tallies.get('active-jobs')!.values()].some(r=>r.status==='dropped'&&r.note?.includes('mandat natif distinct de la dose portée'))).toBe(true);expect(f.w.rng).toBe(rng);expect(f.w.nextId).toBe(next);check(f.w);
 });
 
 it.each(['Euthanize','RemoveBodyPart','ExciseCarcinoma'] as const)('resumes %s work only on its real patient, bedside and ledger, regardless of Thing order',recipe=>{

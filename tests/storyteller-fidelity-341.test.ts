@@ -241,18 +241,30 @@ test('World incidents: an eclipse right after an eclipse is rare, and each one i
 
 test('fired incidents join the home record, newest first, five at most; absent tickets count, refusals do not',()=>{
   const w=createScenarioWorld(42,32,'crashlanded');adoptMiscIncidents(w);adoptWeatherIncidents(w);
-  // The ransom demand cannot fire (no kidnapped colonist): never recorded.
+  const seedFor=(id:string,pick:(rand:()=>number)=>MiscRow329|undefined)=>{
+    for(let i=1;i<=400;i++){
+      const seed=Math.imul(i,0x9e3779b9)>>>0;
+      if(pick(stream(seed))?.id===id)return seed;
+    }
+    throw Error(`The fixture cannot draw ${id}`);
+  };
+  // ClassicIntro can draw the ransom demand before CanFireNow checks it.
   const state=w.miscIncidents!,rows=miscLotteryRows329(w,state);
   expect(rows.find(r=>r.id==='ransom-demand')!.eligible!()).toBe(false);
-  for(let seed=1;seed<=400;seed++){
-    state.rng=seed;delete state.recent341;
-    consumeMiscOpportunity329(w,state,true);
-    if(state.recent341)expect(state.recent341[0]).not.toBe('ransom-demand');
-  }
-  // An absent ticket (no effect in Elsewhere) is recorded as the Core incident would be.
-  delete state.recent341;let absent:string|undefined;
-  for(let seed=1;seed<=400&&!absent;seed++){state.rng=seed;consumeMiscOpportunity329(w,state,false);const id=state.recent341?.[0];if(id&&!rows.find(r=>r.id===id)!.resolve)absent=id;}
-  expect(absent).toBeDefined();
+  state.rng=seedFor('ransom-demand',rand=>drawIntroMiscIncident329(w,rows,rand));
+  consumeMiscOpportunity329(w,state,true);
+  expect(state.recent341).toBeUndefined();
+  // Wild man was the last eligible absent ticket before its producer in 470.
+  const saved469=asOldSchema(serializeWorld(w),469);
+  expect(()=>deserializeWorld(saved469)).not.toThrow();
+  const historical=JSON.parse(saved469) as World;
+  const previous=historical.miscIncidents!,previousRows=miscLotteryRows329(historical,previous);
+  expect(rows.find(row=>row.id==='wild-man')?.resolve).toBeTypeOf('function');
+  expect(previousRows.find(row=>row.id==='wild-man')).toMatchObject({population:0,weight:1});
+  expect(previousRows.find(row=>row.id==='wild-man')!.resolve).toBeUndefined();
+  previous.rng=seedFor('wild-man',rand=>drawMiscIncident329(historical,previousRows,rand));
+  consumeMiscOpportunity329(historical,previous,false);
+  expect(previous.recent341).toEqual(['wild-man']);
   // Order and size of the record.
   delete state.recent341;
   for(const id of ['visitor-group','traveler-group','heat-wave','trader-caravan','orbital-trader','psychic-drone'] as const)recordHomeIncident341(w,id);

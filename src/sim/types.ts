@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 481 as const;
+export const SCHEMA_VERSION = 484 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -134,6 +134,7 @@ export interface Pawn extends Cell {serviceTask439?:import('./service-order-stat
   openCasket?:import('./ancient-casket-state-256.ts').AncientCasketOpening256;
   filthFeet?:import('./filth.ts').FilthFeet;
   visitor?:import('./visitor-state.ts').VisitorState;
+  assist482?:number;
   trade?:import('./trade-state.ts').TradeTask;
   firefighting?:import('./fire-rules.ts').FirefightingTask;
   burning?:import('./fire-rules.ts').BurningReaction;
@@ -325,6 +326,7 @@ export interface World {
   research?:import('./research.ts').ResearchState;
   shipReactorThreats275?:import('./ship-reactor-threats-275.ts').ShipReactorThreats275;
   raids?:import('./raid-state.ts').RaidCalendar;
+  assistColony482?:import('./assist-colony-state-482.ts').AssistColony482;
   fluIncidents?:import('./flu-incidents.ts').FluIncidentCalendar;
   miscIncidents?:import('./cassandra-misc.ts').CassandraMiscCalendar;
   smallIncidents?:import('./cassandra-small.ts').CassandraSmallCalendar;

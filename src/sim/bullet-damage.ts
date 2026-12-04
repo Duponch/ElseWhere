@@ -5,6 +5,8 @@ import { resolveUnarmoredBullet,validateUnarmoredBullet,type UnarmoredBullet,typ
 import { createMedicalRecord } from './injury-state.ts';
 import { healthRandom,reconcilePawnHealth,updatePawnHealth } from './health.ts';
 import { notifyVisitorImpact389 } from './visitor-hostility-384.ts';
+import {noteAssistHarm482} from './assist-colony-482.ts';
+import {effectiveCore297} from './core-phase-297.ts';
 import type { Cell,Pawn,World } from './types.ts';
 
 /** Damage producer only. No command, projectile emission or target acquisition.
@@ -27,6 +29,7 @@ export function damageUnarmoredPawnWithBullet(world:World,pawn:Pawn,hit:Unarmore
   const impact=resolveUnarmoredBullet(pawn.health??createMedicalRecord(world.tick),tough===hit.damage?hit:{...hit,damage:tough},()=>healthRandom(randomState),protection.protect);
   if(!impact.selected)return impact;
   protection.commit();world.rng=randomState.rng;pawn.health=impact.record;
+  if(pawn.assist482!==undefined&&impact.layers.length)noteAssistHarm482(world,pawn,source?.core??effectiveCore297(world));
   const deathSource=source&&notifyVisitorImpact389(world,pawn,tough,source.core,source.launcherKey,source.intendedKey);
   reconcilePawnHealth(world,pawn,undefined,true,false,deathSource);
   return impact;

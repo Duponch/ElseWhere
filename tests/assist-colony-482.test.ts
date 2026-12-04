@@ -1,0 +1,78 @@
+import {expect,test} from 'vitest';
+import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
+import {ACTUAL_SHRINES_750_256} from '../src/sim/ancient-temple-orchestration-256.ts';
+import {createAssistGroup482} from '../src/sim/assist-colony-482.ts';
+import {stepWorld} from '../src/sim/engine.ts';
+import {captureStandability} from '../src/sim/furniture-travel.ts';
+import {createGeographicNewGame256} from '../src/sim/geographic-new-game-256.ts';
+import {HEAT_UNIT} from '../src/sim/heat-severity.ts';
+import {createMedicalRecord} from '../src/sim/injury-state.ts';
+import {refreshStock} from '../src/sim/materials.ts';
+import {appendPileEntries} from '../src/sim/pile-identity-directory.ts';
+import {makeRaider} from '../src/sim/raid-spawn.ts';
+import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
+import {createStartingCandidateRoster} from '../src/sim/starting-candidates.ts';
+import {startingOriginalRequestFromRoster256} from '../src/sim/starting-original-request-256.ts';
+import {defaultWorldGenerationSettings} from '../src/sim/world-generation-settings.ts';
+import {generateGeographicWorldDraft256} from '../src/sim/world-geographic-draft.ts';
+import {captureGeneratedGeography256} from '../src/sim/world-geography-owner-256.ts';
+import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema.ts';
+
+const drain=<T,>(iter:Generator<unknown,T,void>):T=>{let s=iter.next();while(!s.done)s=iter.next();return s.value;};
+
+test('allied fighters fight with a separate Lord and preserve an original and his goods through actual withdrawal',()=>{
+  const settings={...defaultWorldGenerationSettings(),rainfall:4,temperature:2} as const;
+  const draft=drain(generateGeographicWorldDraft256({seed:'Camp2274 preview 256 🌲',settings,tick:0,nextThingId:1,playerDef:'PlayerColony',playerName:'Secours'}));
+  const geography=captureGeneratedGeography256(draft),scenario='naked-brutality';
+  const startingParty=startingOriginalRequestFromRoster256(343017,createStartingCandidateRoster(343017),scenario);
+  const w=drain(createGeographicNewGame256({draft,geography,tile:27029,size:200,scenario,startingParty},{shrines750:ACTUAL_SHRINES_750_256}));
+  stepWorld(w,35);
+  const registry=w.worldFactions!,ally=registry.factions.find(f=>f.def==='OutlanderCivil')!,pirate=registry.factions.find(f=>f.def==='Pirate')!;
+  const relation=registry.relations.find(r=>r.aId===Math.min(ally.id,registry.playerFactionId)&&r.bId===Math.max(ally.id,registry.playerFactionId))!;
+  relation.kind='ally';relation.goodwill=75;
+  const base=asOldSchema(serializeWorld(w),481);
+  expect(deserializeWorld(base)).toEqual(numberOnlyWorld(JSON.parse(base)));
+
+  const agenda=structuredClone(w.raids);
+  expect(createAssistGroup482(w,ally.id,215,()=>.25,'natural')).toBe(true);
+  const owner=w.assistColony482!.groups[0]!,member=w.pawns.find(p=>p.id===owner.members[0])!;
+  expect(owner.members.length).toBeGreaterThan(1);
+  expect(member).toMatchObject({assist482:owner.id,faction:'outlanders',worldAffiliation259:{factionId:ally.id}});
+  expect(w.raids).toEqual(agenda);
+  expect(member.visitor).toBeUndefined();expect(member.raid).toBeUndefined();
+  expect(()=>deserializeWorld(asOldSchema(serializeWorld(w),481))).toThrow(/Invalid version481 save/);
+  const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
+  const checkpoint=structuredClone(encoder.encode(w,0,0));
+  expect(decoder.adopt(checkpoint).status).toBe('applied');
+
+  // Prepared opponent with a real Core-style combat body. Factions, attack
+  // orders, melee contact and impact all go through the ordinary simulation.
+  const stand=captureStandability(w);
+  const spot=[{x:member.x+1,z:member.z},{x:member.x-1,z:member.z},{x:member.x,z:member.z+1},{x:member.x,z:member.z-1}]
+    .find(c=>stand(c)&&!w.pawns.some(p=>p.x===c.x&&p.z===c.z))!;
+  expect(spot).toBeDefined();
+  const born=makeRaider(w,{groupId:1,index:0,pawnId:w.nextId,nextId:w.nextId+1,cell:spot,factionId:pirate.id,tribe:false,weapon:undefined,exiting:false,kind:'drifter'})!;
+  delete born.pawn.raid;
+  w.pawns.push(born.pawn);appendPileEntries(w.piles,...born.piles);w.nextId=born.nextId;refreshStock(w);
+  const before=serializeWorld(w),copy=deserializeWorld(before);
+  let played=0;
+  while(played<150&&!born.pawn.health?.injuries.length){stepWorld(w);played++;}
+  expect(born.pawn.health?.injuries.length).toBeGreaterThan(0);
+  stepWorld(copy,played);expect(serializeWorld(copy)).toBe(serializeWorld(w));
+  expect(decoder.adopt(structuredClone(encoder.encode(w,0,0))).status).toBe('applied');
+
+  // The clinical input is prepared. The Lord chooses the departure, walks
+  // and transfers its actual member through the campaign WorldPawns pass.
+  const retreating=w.pawns.find(p=>p.assist482===owner.id&&p.state!=='dead'&&p.state!=='downed')!;
+  expect(retreating).toBeDefined();
+  retreating.health??=createMedicalRecord(w.tick);retreating.health.heatstroke=Math.round(.22*HEAT_UNIT);
+  const clothing=w.piles.find(p=>p.owner.type==='apparel'&&p.owner.pawnId===retreating.id)!;
+  expect(clothing).toBeDefined();
+  for(let i=0;i<450&&w.pawns.includes(retreating);i++)stepWorld(w);
+  const moved=w.worldPawns!.owners.find(row=>row.actor===retreating);
+  expect(moved).toMatchObject({entryKind261:'map-exit',factionId:ally.id});
+  expect(moved?.items).toContain(clothing);
+  expect(retreating.assist482).toBeUndefined();
+  expect(validateWorld(w)).toEqual([]);
+  expect(serializeWorld(deserializeWorld(serializeWorld(w)))).toBe(serializeWorld(w));
+},150_000);

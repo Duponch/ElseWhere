@@ -1,4 +1,5 @@
 import {blindSmokeOnLine402} from './blind-smoke-402.ts';
+import {assistMayFight482} from './assist-colony-state-482.ts';
 import {wornShield396} from './shield-belt-396.ts';
 import {aimedWarmup361} from './shooting-traits-361.ts';
 import {aimingDelayFactor361,shootingAccuracyOffset361} from './traits.ts';
@@ -44,6 +45,7 @@ export function shootingQueries(world:World,readGrid=()=>captureWorldShotGrid(wo
   return {body,carried:(id:number)=>(carried??=new Set(world.pawns.filter(p=>p.rescue?.phase==='carry').map(p=>p.rescue!.patientId))).has(id),grid:()=>grid??=readGrid(),targets:()=>targets??=captureWorldProjectileTargets(world),stands:()=>stand??=captureStandability(world)};
 }
 type Queries=ReturnType<typeof shootingQueries>;
+const assistHunt482=(w:World,p:Pawn)=>w.schemaVersion>=482&&assistMayFight482(w,p);
 export function shotPlan(world:World,pawn:Pawn,targetId:number,queries:Queries,automatic=pawn.shooting?.order?.auto?.kind) {
   const refusal=violentWorkRefusal(pawn);if(refusal)return {reason:refusal} as const;
   if(!pawn.draft&&isColonist(pawn)&&automatic!=='response'&&!huntingPermission(world,pawn,targetId)||automatic&&!automaticPermission(pawn,automatic)||medicallyStopped(pawn)||pawn.state==='sleeping'||pawn.need&&automatic!=='response'||pawn.collapsePending||queries.carried(pawn.id))return {reason:'Le tireur doit être mobilisé, éveillé et capable de tirer.'} as const;
@@ -128,7 +130,7 @@ export function advanceShooter(world:World,pawn:Pawn,core:number,queries:Queries
   if(!pawn.shooting)return;
   if(shot.order) {
     const target=combatTarget(world,shot.order!.targetId);
-    if(!target||target.state==='dead'||!shot.order.startedDowned&&target.state==='downed'||!isColonist(pawn)&&(!hostileTarget(pawn,target,world)||isAnimalTarget(target)||isPawnTarget(target)&&!assaultTarget(pawn,target)))cancelShooting(pawn);
+    if(!target||target.state==='dead'||!shot.order.startedDowned&&target.state==='downed'||pawn.assist482!==undefined&&!assistHunt482(world,pawn)||!isColonist(pawn)&&(!hostileTarget(pawn,target,world)||isAnimalTarget(target)&&!assistHunt482(world,pawn)||isPawnTarget(target)&&!assaultTarget(pawn,target)))cancelShooting(pawn);
     if(!pawn.shooting)return;
   }
   if(pawn.draft)pawn.draft.lastActiveTick=world.tick;
@@ -237,7 +239,7 @@ function continueBurst340(world:World,pawn:Pawn,core:number,queries:Queries):voi
 }
 
 export function startAutonomousShot(world:World,pawn:Pawn,target:LivingTarget,queries:Queries):boolean {
-  if(isColonist(pawn)||!hostileTarget(pawn,target,world)||isAnimalTarget(target)||isPawnTarget(target)&&!assaultTarget(pawn,target)||pawn.shooting)return false;
+  if(isColonist(pawn)||pawn.assist482!==undefined&&!assistHunt482(world,pawn)||!hostileTarget(pawn,target,world)||isAnimalTarget(target)&&!assistHunt482(world,pawn)||isPawnTarget(target)&&!assaultTarget(pawn,target)||pawn.shooting)return false;
   const plan=shotPlan(world,pawn,target.id,queries);if('reason' in plan)return false;
   pawn.path=[];pawn.shooting={order:{targetId:target.id,weaponId:plan.weapon.id,startedDowned:false},stance:null};
   startAim(world,pawn,isCorePhysicalSchema297(Number(world.schemaVersion))?effectiveCore297(world):world.tick*CORE_TICKS_PER_LOCAL,queries);return !!pawn.shooting;
