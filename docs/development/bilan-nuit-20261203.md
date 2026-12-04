@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 53 sont terminés et intégrés à main, qui passe au schéma 498. L'import 54 est en cours.
-- **Performances :** perf17 à perf41 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40 n'a livré que des mesures. perf41 supprime l'à-coup du minage ; perf42 n'a livré que des mesures. perf43 est en cours.
+- **Performances :** perf17 à perf43 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40 et perf42 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf44 est en cours.
 - **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
@@ -354,7 +354,10 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Intégré après vérification sur main : typage, 91 tests de l'horloge sur 92, rejeu strict identique. Le seul échec, sur un repas végétarien, existe aussi sur main.
 - **perf42, sans changement de code :** le contre-contrôle de perf41 à ×1 n'a de nouveau obtenu aucune paire valide, la mémoire libre tombant sous 0,7 Gio dans chaque fenêtre. Ses deux essais sur la préparation des envois n'ont pas donné de gain établi et sont retirés.
 - **Mémoire de la machine :** les mesures dans Chrome demandent environ 2,5 Go pour le jeu. Ton serveur Vite en occupe environ 2,3, et les tests du lot de jeu tournent en parallèle. Tant que la machine reste aussi chargée, les lots de performance travaillent sur la simulation, mesurable hors navigateur. Les mesures dans Chrome, dont la vérification de perf41 à ×1, se feront quand au moins 3 Gio seront libres.
-- **perf43** cherche des gains exacts dans la simulation à ×6 (faune, planification, recherche de chemin), mesurés au banc Node.
+- **perf43** a accéléré la recherche de la meilleure case de contact d'une tâche : le calcul s'arrête à la première couche de coût qui en contient une, avec les mêmes départages. Aux Forges, ces calculs visitent 6 381 cases au lieu de 23 142, et leur coût passe de 42 à 19 ms et de 49 à 16 ms dans les deux ordres. Le gain sur la simulation entière reste dans le bruit des contrôles à code identique.
+  - Intégré après vérification sur main : typage et 191 tests dans 39 fichiers, tous réussis. Rejeu strict identique sur Yes et Les Forges.
+  - La mesure dans Chrome reste en attente de mémoire libre.
+- **perf44** continue sur la simulation à ×6, en commençant par les promenades des animaux, la première dépense de la faune.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
