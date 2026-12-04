@@ -21,6 +21,7 @@
     "test:campaign:diagnostic": "node scripts/test-campaigns.mjs --diagnostic",
     "test:integration": "playwright test",
     "bench": "node --experimental-transform-types scripts/benchmark.ts",
+    "assets:kit": "node --experimental-transform-types scripts/build-asset-kit.mts",
     "test:presentation": "node scripts/check-presentation.mjs",
     "check:docs": "python scripts/check-docs.py",
     "validate:logged": "node scripts/run-validation.mjs",
