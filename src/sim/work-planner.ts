@@ -718,14 +718,26 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
       // and access are found on demand, once per key, and a level whose cells
       // all lack room or access is skipped from then on.
       interface StorageLevel {priority:number;cells:number[];open:number}
+      const storageRows=once(()=>storageIndexes.map(index=>{
+        const d=destinations[index]!;
+        return zonesByCell.get(cellIndex(world,d.target.x,d.target.z))!;
+      }));
       const storageFor=new Map<string,{levels:StorageLevel[];usable:Map<number,boolean>}>();
       const storageOf=(pileIndex:number)=>{
         const pile=sources[pileIndex]!,key=storageConditionKey(pile,world.tick,true);
         let entry=storageFor.get(key);if(entry)return entry;
-        const accepted=storageIndexes.filter(i=>{const d=destinations[i]!;return storageCellAccepts(world,zonesByCell.get(cellIndex(world,d.target.x,d.target.z))!,pile);})
-          .sort((a,b)=>destinations[b]!.priority-destinations[a]!.priority||a-b);
-        const levels:StorageLevel[]=[];
-        for(const i of accepted){const priority=destinations[i]!.priority,last=levels[levels.length-1];if(last&&last.priority===priority){last.cells.push(i);last.open++;}else levels.push({priority,cells:[i],open:1});}
+        const byPriority=new Map<number,StorageLevel>();
+        // The destination indexes are already ascending. Append directly to
+        // their exact level and order only the levels, once per condition.
+        const rows=storageRows();
+        for(let slot=0;slot<rows.length;slot++){
+          if(!storageCellAccepts(world,rows[slot]!,pile))continue;
+          const index=storageIndexes[slot]!,priority=destinations[index]!.priority;
+          let level=byPriority.get(priority);
+          if(!level){level={priority,cells:[],open:0};byPriority.set(priority,level);}
+          level.cells.push(index);level.open++;
+        }
+        const levels=[...byPriority.values()].sort((a,b)=>b.priority-a.priority);
         entry={levels,usable:new Map()};storageFor.set(key,entry);return entry;
       };
       const usable=(pileIndex:number,destinationIndex:number,known:Map<number,boolean>):boolean=>{
