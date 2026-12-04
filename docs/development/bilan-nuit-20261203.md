@@ -4,7 +4,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 
 ## En bref
 
-- **Jeu :** les imports 39 à 48 sont terminés et intégrés à main, qui passe au schéma 487. L'import 49 est en cours.
+- **Jeu :** les imports 39 à 49 sont terminés et intégrés à main, qui passe au schéma 490. L'import 50 est en cours.
 - **Performances :** perf17 à perf37 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement. perf38 est en cours.
 - **À décider à ton retour, l'à-coup du minage :** voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
@@ -143,6 +143,15 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **Adaptations :** la collecte de plusieurs doses avant le choix du dépôt, la panique et l'équipement complet des renforts, le registre de tous les noms déjà utilisés, et les relations, affections et tenues de départ restent ouverts.
 - **Échecs réglés :** les deux échecs non recensés sur main (soins vétérinaires, cadence de tir) venaient d'oracles périmés. Après rebasage, un troisième test attendait encore le refus général des doses déposées que l'import 48 remplace. Je l'ai aligné sur la cause réelle du refus, le lit opératoire manquant ; le test continue de vérifier que la demande reste en attente.
 - **Les tests :** il reste 860 anciens cas à revérifier. Après rebasage, j'ai rejoué 134 fichiers : 1 195 réussites après cette correction, et un seul délai dépassé déjà connu (la prison inactive, 31 s pour 30).
+
+### Import 49 (schéma 490)
+
+- **Renforts alliés :** ils paniquent quand leur groupe a subi trop de pertes (morts, blessés à terre, prisonniers), et leurs membres sont préparés avec leurs rations et leurs biens avant le départ des capsules, comme dans le jeu de base.
+- **Chirurgie importée :** une opération reprend aussi pendant la collecte des doses, avant que le médecin ait choisi où les déposer. Le prochain dépôt est alors choisi au chevet.
+- **Colons de départ :** avec le dossier de RimWorld indiqué, ils peuvent recevoir l'un des 16 136 noms seuls du jeu. Dans Options, « Textes de RimWorld », tu peux saisir jusqu'à six noms préférés.
+- **Vérification des migrations :** chaque étape construit une seule fois ses listes propres au schéma, ce qui réduit d'environ 18 % le temps de chaque validation sur Les Forges, sans retirer aucun contrôle. Les tests de migration complets ne raccourcissent pas encore sous charge, car chaque nouveau schéma ajoute des étapes.
+- **Adaptations :** la panique s'applique au groupe entier, alors que le jeu de base la décide personne par personne ; le choix des vêtements et des armes des renforts, le registre de tous les noms déjà utilisés et les relations, affections et tenues de départ restent ouverts.
+- **Les tests :** il reste 844 anciens cas à revérifier. Après rebasage, j'ai rejoué 132 fichiers : 1 036 réussites. Les deux échecs étaient déjà recensés : la prison inactive qui dépasse son délai, et une évasion de prisonnier (`prisoner-review`) qui échoue aussi sur main.
 
 **À chaque lot :** Yes, Test et GeneratedSave jouent 600 ticks et se rechargent à l'identique. Les fichiers RimWorld d'origine restent intacts. Le coût de simulation mesuré reste dans le bruit de mesure, mais aucun lot n'a pu prouver qu'il était strictement neutre.
 
@@ -287,11 +296,11 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
 
 ## Ce qui reste ouvert
 
-- **Import 49 en cours :**
-  - d'abord accélérer la vérification des migrations sans en retirer aucune étape, pour que les tests des grandes parties publiques retiennent leur délai ;
-  - les chirurgies importées encore en cours de collecte ;
-  - la panique, les rations et l'équipement complet des renforts ;
-  - puis les noms déjà utilisés, les relations, affections et tenues des colons de départ.
+- **Import 50 en cours :**
+  - d'abord `crop-blight-v270` (mildiou des cultures), en échec sur main sans être recensé ;
+  - accélérer encore la vérification de chaque étape de migration, sans en retirer aucune, pour que les tests des grandes parties publiques retiennent leur délai ;
+  - les noms déjà utilisés, les relations, affections et tenues des colons de départ ;
+  - les vêtements et armes des renforts, et les opérations qui mêlent pièces et médicaments.
 - **Toujours en échec sur main :** plusieurs migrations des grandes parties publiques (Les Forges surtout) dépassent leur délai quand la machine est chargée. Elles figurent déjà dans la liste des échecs connus.
 - **Fins de ligne dans ton dossier principal :** 685 fichiers suivis par git y sont en fins de ligne Windows (CRLF), alors que git les enregistre en fins de ligne Unix. Cela concerne 130 fichiers de `src`, 127 de `tests`, 238 de `docs`, 142 d'`artifacts` et 44 de `scripts`. Leur contenu est le même, mais les tests qui comparent l'empreinte d'un fichier échouent à tort dans ce dossier.
   - C'était la cause de l'échec du test de vitesse nocturne : j'ai restauré son seul fichier, et les quatre tests passent.
