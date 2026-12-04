@@ -21,6 +21,8 @@ export interface CandidateAccess {
   start: number;
   has(index: number): boolean;
   resolve(goals: ReadonlySet<number>): DistanceField;
+  /** Native weighted frontier can settle a complete minimum-cost goal layer. */
+  readonly resolvesGoalLayer?: true;
   costTo(index: number): number;
   readonly visited: number;
   readonly connectivityVisited: number;

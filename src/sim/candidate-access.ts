@@ -69,7 +69,7 @@ export function candidateAccess(world:World,start:Cell,blocked:Uint8Array,occupi
   };
   let weighted:WeightedSearch|undefined,weightedScratch:WeightedSearchScratch|undefined,disposed=false;
   return {
-    kind:'candidate-access',start:origin,...policy?{allowedAreaPolicy:policy}:{},get stops(){return getNavigation().stops;},
+    kind:'candidate-access',start:origin,...ownsDecisionScratch?{resolvesGoalLayer:true as const}:{},...policy?{allowedAreaPolicy:policy}:{},get stops(){return getNavigation().stops;},
     has,
     resolve:goals=>{if(disposed)throw Error('Candidate frontier read after its owner ended');const {costs,repeaters,stops,floors,coreMoveCosts297}=getNavigation();if(!weighted){if(scratch){if(!scratch.weighted){scratch.weighted=new WeightedSearchScratch(size);scratchWork379.weightedAllocations++;}if(scratch.weighted.acquire())weightedScratch=scratch.weighted;}try{weighted=new WeightedSearch(width,height,origin,unavailable,costs,repeaters,floors,getCorners(),coreMoveCosts297?coreNavigationUnits297(additive):additive,coreMoveCosts297,weightedScratch);}catch(error){weightedScratch?.release();weightedScratch=undefined;throw error;}}weighted.field.stops=stops;return weighted.advance(goals);},
     dispose(){if(disposed)return;disposed=true;try{weighted?.dispose();}finally{weightedScratch?.release();if(scratch){if(connected)scratch.connected.fill(0);scratch.busy=false;}}},
