@@ -14,7 +14,9 @@ import {plantLeafless} from '../src/sim/plant-life';
 import {newCorePathBudget297} from '../src/sim/core-path-budget-297';
 import {createWorld} from '../src/sim/index';
 import {WORLD_SCALE} from '../src/world/scale';
-import type {World,Resource} from '../src/sim/types';
+import {initializeHydroponicBasin} from '../src/sim/hydroponics';
+import {newPowerState} from '../src/sim/power-rules';
+import type {World,Resource,Structure} from '../src/sim/types';
 
 // Numerical query fixture, not a continued SAVE. Real Worker observer,
 // envelope, admission and scalar pages are supplied by the shared harness.
@@ -63,9 +65,12 @@ test('skipping admitted B/D never substitutes their scalars for played C, includ
  expect(c.value.appearance!.read(target.resources[0]!).size).toBe(targetFrame.lookup(plant.id)!.size);
 });
 
-test('a prepared resize keeps the same ranges, bounds and vertices as chunk application',()=>{
+test.each([false,true])('a prepared resize keeps the same ranges, bounds and vertices as chunk application (hydroponics %s)',withBasin=>{
  const side=WORLD_SCALE.resourceChunkSize;
  const world=fixture(createWorld(911,side*2,side));world.resources[2]!.x=side+3;
+ const basin:Structure={id:world.nextId++,kind:'hydroponics-basin',x:8,z:8,orientation:0,footprint:'standard',material:'steel',power:newPowerState('hydroponics-basin')};
+ const wall:Structure={id:world.nextId++,kind:'wall',x:10,z:8,orientation:0,footprint:'standard',material:'wood'};
+ if(withBasin){world.structures.push(basin,wall);initializeHydroponicBasin(world,basin);}
  const h=vegetationHarness(world),source=new PreparedNaturalPresentation(),index=new SceneResourceIndex();
  const material=new MeshStandardNodeMaterial();material.userData.rendererOwned=true;
  const sparse=new ResourceLayer(new Group(),material),literal=new ResourceLayer(new Group(),material);
@@ -87,7 +92,9 @@ test('a prepared resize keeps the same ranges, bounds and vertices as chunk appl
   apply(h.send(true),true);
   const tree=h.w.resources[1]!;
   tree.growth=.4;setFixtureTick(h.w,h.w.tick+1);apply(h.send());
+  if(withBasin)wall.damage=1;
   tree.growth=.7;setFixtureTick(h.w,h.w.tick+1);expect(apply(h.send())).toStrictEqual([]);
+  if(withBasin){basin.damage=1;tree.growth=.8;setFixtureTick(h.w,h.w.tick+1);expect(apply(h.send())).toStrictEqual([['0:0']]);}
   tree.growth=.9;h.w.resources.splice(2,1);setFixtureTick(h.w,h.w.tick+1);expect(apply(h.send())).toStrictEqual([['1:0']]);
   h.w.resources.splice(1,1);setFixtureTick(h.w,h.w.tick+1);expect(apply(h.send())).toStrictEqual([['0:0']]);
  }finally{sparse.dispose();literal.dispose();material.dispose();}
