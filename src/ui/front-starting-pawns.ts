@@ -4,6 +4,8 @@ import { appearanceOf } from '../sim/pawn-appearance';
 import { biologicalYears, chronologicalYears } from '../sim/human-age';
 import { BACKGROUND_SKILL_IDS, backgroundSkillRefusal, type BackgroundSkillId } from '../sim/colonist-backgrounds';
 import { APPAREL } from '../sim/apparel-rules';
+import { ITEM_DEFINITIONS } from '../sim/items';
+import { STARTING_POSSESSION_ITEMS_501 } from '../sim/starting-possession-defs-501';
 import { traitLabel, traitTooltip } from '../lore/lore-text';
 import { learningFactor, XP_SCALE, xpRequired } from '../sim/skills';
 import { BODY_PARTS } from '../sim/body-definition';
@@ -195,6 +197,13 @@ export function createStartingPawnsConfiguration(options:StartingPawnsConfigurat
     heading(biography,'Incapable de');const restrictions=backgroundRestrictionRows(pawn);
     for(const restriction of restrictions){const row=node('p','front-candidate-restriction',restriction.label);row.tabIndex=0;setTooltip(row,{title:restriction.label,body:restriction.reason});biography.append(row);}
     if(!restrictions.length)empty(biography,'Aucune incapacité');
+    if(descriptor.possessions501?.length){
+      heading(biography,'Possessions');
+      for(const row of descriptor.possessions501){
+        const item=STARTING_POSSESSION_ITEMS_501[row.def],label=item?ITEM_DEFINITIONS[item].label:'Objet du jeu de base indisponible';
+        biography.append(node('p','front-candidate-story',`${label} × ${row.count}`));
+      }
+    }
     const skills=node('section','front-candidate-skills');heading(skills,'Compétences');
     for(const skill of BACKGROUND_SKILL_IDS)skills.append(skillRow(pawn,skill));
     const social=node('section','front-candidate-social');heading(social,'Santé');

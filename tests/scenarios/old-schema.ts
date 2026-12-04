@@ -102,7 +102,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * for a pre-499 rejection fixture. For neutral migration use a graph already
  * admitted by the old contract. Schema 500 generates additional ordinary
  * clothes and inventory during a relative's birth. Already owned goods
- * carry no future field and are kept in historical fixtures. */
+ * carry no future field and are kept in historical fixtures. Schema 501
+ * keeps the loose goods and their receipt together for a pre-501 rejection.
+ * A neutral fixture is saved before the loose goods have been generated. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

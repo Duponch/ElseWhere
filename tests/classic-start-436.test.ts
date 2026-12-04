@@ -12,6 +12,8 @@ import {ACTUAL_SHRINES_750_256} from '../src/sim/ancient-temple-orchestration-25
 import {deserializeWorld,serializeWorld} from '../src/sim/serialization.ts';
 import {stepWorld} from '../src/sim/engine.ts';
 import {NATIVE_STARTING_HUMAN_SCHEMA_496} from '../src/sim/native-human-identity-256.ts';
+import {STARTING_LOOSE_POSSESSIONS_SCHEMA_501} from '../src/sim/starting-possessions-501.ts';
+import {STARTING_POSSESSION_ITEMS_501} from '../src/sim/starting-possession-defs-501.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
 import {handMadeStartingNames} from './helpers/hand-made-starting-names.ts';
 
@@ -42,6 +44,9 @@ for(const id of Object.keys(CLASSIC_STARTS_436) as ClassicScenario436[]){
    expect(()=>createGeographicNewGame256({...start,startingParty:foreign},{shrines750:ACTUAL_SHRINES_750_256}).next()).toThrow('Le registre des noms appartient à un autre monde préparé.');
   }
   const w=drain(createGeographicNewGame256({...start,startingParty:selection},{shrines750:ACTUAL_SHRINES_750_256}));
+  const receipts=selection.selected.flatMap(candidate=>(candidate.possessions501??[]).flatMap(row=>{
+   const item=STARTING_POSSESSION_ITEMS_501[row.def];return item&&row.count>0?[{row,item,pawnId:candidate.birthId496}]:[];
+  }));
   expect(w.scenario?.id).toBe(id);
   expect(w.worldPawns?.owners.filter(o=>o.startingPawnLeftBehind)).toHaveLength(8-profile.count);
   expect(w.worldPawns?.owners.filter(o=>o.startingPawnLeftBehind).map(o=>o.actor.id)).toEqual(roster.slice(profile.count).map(d=>d.birthId496));
@@ -59,7 +64,9 @@ for(const id of Object.keys(CLASSIC_STARTS_436) as ClassicScenario436[]){
    expect(w.wildlife?.animals.filter(a=>a.startingPet)).toHaveLength(3);
    expect(w.research?.pemmican?.completedAt).toBe(0);
    expect(w.research?.electricity?.completedAt).toBeUndefined();
-   for(const [item,count] of profile.supplies)expect(w.piles.filter(p=>p.item===item).reduce((n,p)=>n+p.quantity,0),item).toBe(count);
+   const totals=new Map<string,number>(profile.supplies);
+   for(const {item,row} of receipts)totals.set(item,(totals.get(item)??0)+row.count);
+   for(const [item,count] of totals)expect(w.piles.filter(p=>p.item===item&&p.owner.type==='ground').reduce((n,p)=>n+p.quantity,0),item).toBe(count);
   }else{
    const arrival=w.startingArrival;
    if(!arrival||arrival.phase==='opened'||!('animals'in arrival.pods[0]!))throw Error('Missing physical starting pod');
@@ -67,7 +74,12 @@ for(const id of Object.keys(CLASSIC_STARTS_436) as ClassicScenario436[]){
    expect(arrival.pods).toHaveLength(1);
    const pod=arrival.pods[0]!;
    expect(pod.pawn.id).toBe(selection.selected[0]!.birthId496);
-   expect(pod.items.filter(p=>p.owner.type==='starting-pod').map(p=>[p.item,p.quantity])).toEqual(profile.supplies);
+   expect(pod.items.filter(p=>p.owner.type==='starting-pod').map(p=>[p.item,p.quantity])).toEqual([...profile.supplies,...receipts.map(({item,row})=>[item,row.count])]);
+   if(receipts.length){
+    expect(pod.possessions501?.map(({id,...receipt})=>({...receipt,itemId:pod.items.find(p=>p.id===id)!.item}))).toEqual(receipts.map(({row,item,pawnId})=>({...row,pawnId,itemId:item})));
+    expect(()=>deserializeWorld(asOldSchema(json,STARTING_LOOSE_POSSESSIONS_SCHEMA_501-1))).toThrow(/Invalid version500 save/);
+   }else expect(pod.possessions501).toBeUndefined();
+   if(id==='naked-brutality')expect(selection.roster.every(candidate=>candidate.possessions501?.length===0)).toBe(true);
    expect(pod.items.filter(p=>p.owner.type!=='starting-pod')).toEqual(selection.selected[0]!.birthGear496);
    expect(pod.animals).toHaveLength(profile.pets);
    expect(w.research?.gunTurrets?.completedAt).toBe(id==='rich-explorer'?0:undefined);

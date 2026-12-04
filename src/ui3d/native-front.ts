@@ -22,6 +22,7 @@ import {SCENARIOS} from '../sim/scenario-definitions';
 import { BACKGROUND_SKILL_IDS, BACKGROUND_WORK_LABELS, backgroundSkillRefusal, backgroundWorkRefusal, violentWorkRefusal } from '../sim/colonist-backgrounds';
 import { storyTitle, storyDescription, traitLabel, traitTooltip, itemTitle, biomeTitle, factionTypeLabel } from '../lore/lore-text';
 import { startingPossessions370 } from '../sim/starting-possessions-370';
+import { STARTING_POSSESSION_ITEMS_501 } from '../sim/starting-possession-defs-501';
 import { ITEM_DEFINITIONS } from '../sim/items';
 import { biologicalYears, chronologicalYears } from '../sim/human-age';
 import { captureRelationshipIndex, relationshipKinds } from '../sim/relationship-state';
@@ -667,9 +668,8 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
 ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
       rows.push({id:'candidate-name',label:'',region:'details',input:identity.input,controls:renew,bio:{creation:true,name:'',buttons:renew,faction,description:{label:`${sex==='female'?'Femme':'Homme'}${bio!==undefined?`, ${bio} ans${chrono!==bio?` (${chrono})`:''}`:''}`,hint:bio!==undefined?`Âge biologique : ${bio} ans. Âge chronologique : ${chrono} ans.`:'Âge non renseigné.'},
         stories,traits:(pawn.traits??[]).map(id=>({id:`candidate-trait-${id}`,label:traitLabel(id,sex),hint:traitTooltip(id,{name:pawn.name,sex})})),incapable,skills}});
-      // Schema 370: Core's starting possessions of this person (adulthood story, 25 %).
-      const possessions=classicScenario==='naked-brutality'?[]:startingPossessions370(teamSeed,descriptor,pawn,SCHEMA_VERSION);
-      if(possessions.length){rows.push(heading('candidate-possessions','Possessions'));for(const own of possessions)rows.push(details({id:`candidate-possession-${own.item}`,label:itemTitle(own.item,ITEM_DEFINITIONS[own.item].label),value:`× ${own.quantity}`,hint:'Apportée par cette personne : déposée près du point d’arrivée avec les réserves.'}));}
+      const possessions=descriptor.possessions501?.map(row=>({item:STARTING_POSSESSION_ITEMS_501[row.def],quantity:row.count}))??(classicScenario==='naked-brutality'?[]:startingPossessions370(teamSeed,descriptor,pawn,SCHEMA_VERSION));
+      if(possessions.length){rows.push(heading('candidate-possessions','Possessions'));for(const [index,own] of possessions.entries())rows.push(details({id:`candidate-possession-${index}`,label:own.item?itemTitle(own.item,ITEM_DEFINITIONS[own.item].label):'Objet du jeu de base indisponible',value:`× ${own.quantity}`,hint:own.item?'Déposée avec les réserves au point d’arrivée.':undefined}));}
       if(descriptor.birthGear496?.length){rows.push(heading('candidate-gear','Équipement'));for(const item of descriptor.birthGear496)rows.push(details({id:`candidate-gear-${item.id}`,label:itemTitle(item.item,ITEM_DEFINITIONS[item.item].label),value:item.owner.type==='apparel'?'Porté au départ':`Dans le sac · × ${item.quantity}`}));}
       const health=pawn.health;
       const conditions:NativeRow[]=[...(health?.injuries??[]).map(injury=>({id:`candidate-injury-${injury.id}`,label:BODY_PARTS[injury.part].label,value:`${injury.scar?.pain!==undefined?'Cicatrice':INJURY_RULES[injury.kind].label} · −${(injury.severity/HP_UNIT).toFixed(1)} PV`})),

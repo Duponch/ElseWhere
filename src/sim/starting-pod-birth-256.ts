@@ -15,6 +15,7 @@ import {WorldGenerationRandom} from './world-generation-random.ts';
 import {localGenerationStepSeed} from './world-site-geography.ts';
 import {CORE_STARTING_SCENPARTS_SEED_PART_256} from './starting-scenparts-data-256.ts';
 import {CLASSIC_STARTS_436} from './classic-start-436.ts';
+import {materializeStartingLooseItems501} from './starting-loose-items-501.ts';
 import type {Cell,MaterialPile,World} from './types.ts';
 type MadeSupply256=Omit<MaterialPile,'owner'>;
 const scatterFrontiers=new WeakMap<CoreStartingArrivalPending256,{random:WorldGenerationRandom;seed:number;counter:number;consumed:boolean}>();
@@ -42,9 +43,11 @@ export function applyCoreStartingPodBirth256(world:World,roster:StartingOriginal
  for(const row of world.worldPawns!.owners)if(row.kind==='human')names.add(row.actor.name);
  const pet=classic?.pets===0?undefined:prepareStartingPetBirth256(world,roster,center,random,names);
  if(pet){if('blocked'in pet)throw Error('Selected875 pet blocked: '+pet.blocked);world.nextId=pet.nextId;}
- const pods:CoreStartingPod256[]=[],groups=roster.selected.map(e=>({entry:e,loose:[] as MadeSupply256[],pet:false}));
+ const owned=materializeStartingLooseItems501(world,roster,random,{type:'ground',...center});
+ const pods:CoreStartingPod256[]=[],groups=roster.selected.map(e=>({entry:e,loose:[] as MadeSupply256[],pet:false,possessions:[] as NonNullable<typeof owned[number]>[]}));
  supplies.forEach((pile,i)=>groups[i%groups.length]!.loose.push(pile));
  if(pet)groups[supplies.length%groups.length]!.pet=true;
+ owned.forEach((entry,index)=>{if(entry)groups[(supplies.length+Number(!!pet)+index)%groups.length]!.possessions.push(entry);});
  for(const group of groups){
   let destination=findStartingPodDropSpot256(world.width,world.height,center,capture.readers,random);
   if(!destination)for(let attempt=0;attempt<1000;attempt++){const candidate={x:random.integer(0,world.width),z:random.integer(0,world.height)};if(capture.fallbackAllowed(candidate)){destination=candidate;break;}}
@@ -54,11 +57,14 @@ export function applyCoreStartingPodBirth256(world:World,roster:StartingOriginal
   const items:MaterialPile[]=group.loose.map(born=>Object.assign(born,{owner:{type:'starting-pod' as const,podId:id}}));
   for(const item of items)setMaterialForbidden256(item,true);
   const animals=group.pet&&pet?[pet.animal]:[],order:CoreStartingPod256['order']=[{kind:'human',id:pawn.id},...items.map(item=>({kind:'item' as const,id:item.id})),...animals.map(animal=>({kind:'animal' as const,id:animal.id}))];
+  for(const {pile} of group.possessions){
+   pile.owner={type:'starting-pod',podId:id};items.push(pile);order.push({kind:'item',id:pile.id});
+  }
   // Birth possessions stay attached to their actual human; they are not
   // re-generated, round-robin supplies or independently placed floor stacks.
   items.push(...group.entry.items);
   const fallCore=random.integer(120,201);
-  pods.push({id,skyfallerId,cell:destination,pawn,items,animals,order,phase:'incoming',fallCore,remainingCore:fallCore,ageCore:0,roofHit:false});capture.reservePod(destination);
+  pods.push({id,skyfallerId,cell:destination,pawn,items,animals,order,...group.possessions.length?{possessions501:group.possessions.map(entry=>entry.receipt)}:{},phase:'incoming',fallCore,remainingCore:fallCore,ageCore:0,roofHit:false});capture.reservePod(destination);
  }
  pet?.commit();
  // Every drop search/ID bound succeeded before any chosen original changes

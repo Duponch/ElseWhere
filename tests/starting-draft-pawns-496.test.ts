@@ -63,7 +63,8 @@ test('reroll owns fresh real identities and reorder/name changes keep all other 
  const oldBirths=new Map(initial.roster.map(descriptor=>[descriptor.serial,observed.births.find(row=>row.id===descriptor.birthId496)!.pawn]));
  const oldFrontier=d.nextThingId,selected=initial.roster[0]!,changed=initial.roster.map(row=>row.serial===2?{...row,nameOverride:'Nom choisi'}:row);
  const last=initial.roster.reduce((a,b)=>a.birthCounter447!>b.birthCounter447!?a:b);
- const lastEnd=last.afterGearCounter496;
+ const lastEnd=last.afterPossessionsCounter501;
+ expect(lastEnd).toBeGreaterThan(last.afterGearCounter496!);
  const renewed=rerollStartingDraftPawns496(d,changed,selected.serial);
  expect(observed.births.find(row=>row.id===oldFrontier)?.start).toBe(lastEnd);
  expect(renewed.roster[0]!.birthId496).toBeGreaterThanOrEqual(oldFrontier);expect(d.nextThingId).toBeGreaterThan(oldFrontier);

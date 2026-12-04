@@ -108,6 +108,11 @@ export function prepareStartingDraftPawns496(draft:GeographicWorldDraft256,scena
  const births496={
   allocate(serial?:number){if(serial!==undefined)retireOrigin(state,serial);return allocateOrigin(state);},
   reject(id:number){for(const relative of state.pending.get(id)??[])removeOrigin(state,relative);removeOrigin(state,id);},
+  clearInitialTeam(){
+   for(const {pawn} of state.births.values())removeOrigin(state,pawn.id);
+   for(const id of state.relatives.keys())removeOrigin(state,id);
+   state.births.clear();state.origins.marriageNames?.clear();
+  },
   names(context:StartingNameContext|undefined){return namesForOrigins(state,context);},
   relations(pawn:Pawn,birthScenario:ClassicScenarioSelection436,birthRandom:WorldGenerationRandom,context?:StartingNameContext){
    state.stream.nameState=context?.nameState490;
