@@ -131,6 +131,7 @@ export class ResidentSectionPhaseReader {
 
  observe(packet:Packet,restored?:SectionValues):void {
   const next=revision(packet);
-  this.previous=packet.speed===6?{...next,sections:this.values.capture(packet.world,restored)}:next;
+  const previous=continues(this.previous,packet,next)?this.previous.sections:undefined;
+  this.previous=packet.speed===6?{...next,sections:this.values.capture(packet.world,restored,previous)}:next;
  }
 }

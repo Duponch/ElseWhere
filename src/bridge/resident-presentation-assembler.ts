@@ -65,10 +65,11 @@ import {hasOwnedResidentActorShapeInternal,createResidentActorTransportMemoInter
 import {hasOwnedResidentResourceShape379,hasOwnedResidentResourceTransport379,readPreparedResidentResources379} from './resident-resource-section-379';
 import {hasOwnedResidentStructureShape379,createResidentStructureTransport379,readPreparedResidentStructures379} from './resident-structures-section-379';
 import {validGiftHistoricalTransport274} from '../sim/diplomatic-gift-transport-274';
+import {isOwnedResidentSectionTree} from './resident-section-journal';
 
 const own=(value:object,key:PropertyKey):boolean=>Object.hasOwn(value,key);
 function ownerTransportMemo379(dependencies:ReadonlySet<PropertyKey>,negativeKeys:ReadonlySet<PropertyKey>){
- const actors=createResidentActorTransportMemoInternal(dependencies);
+ const actors=createResidentActorTransportMemoInternal(dependencies,isOwnedResidentSectionTree);
  const structures=createResidentStructureTransport379(negativeKeys);
  return {...actors,array:structures.array,read:(value:object,version:number,role:number)=>hasOwnedResidentResourceTransport379(value,negativeKeys)||structures.read(value)?0:actors.read(value,version,role)};
 }
@@ -98,7 +99,11 @@ function identified(value:unknown,nextId:number):value is {id:number}[] {
  if(!rows(value))return false;const ids=new Set<number>();
  for(const row of value){if(!integer(row.id,1,nextId-1)||ids.has(row.id))return false;ids.add(row.id);}return true;
 }
-function slots<T extends {id:number}>(values:T[]):Map<number,number> {return new Map(values.map((value,index)=>[value.id,index]));}
+function slots<T extends {id:number}>(values:T[]):Map<number,number> {
+ const result=new Map<number,number>();
+ for(let index=0;index<values.length;index++)result.set(values[index]!.id,index);
+ return result;
+}
 function projectionReferences(value:unknown,local:boolean):boolean {
  if(!record(value)||!record(value.mapSize)||!integer(value.mapSize.width,1,MAX_EXTENDED_MAP_SIZE)||!integer(value.mapSize.height,1,MAX_EXTENDED_MAP_SIZE)
   ||!integer(value.campaignSeed,0,0xffffffff)||!rows(value.maps)||!rows(value.groups))return false;
@@ -330,6 +335,7 @@ export class ResidentPresentationAssembler {
  private readonly structures=new StructureChangeJournal();
  private readonly resourceStructure=new ResourceStructureJournal();
  private readonly resourceBase=new ResidentResourceBaseJournal();
+ private readonly pileBase=new ResidentResourceBaseJournal('piles');
  private readonly resourceDirectory379=new ResidentCollectionJournal379('resources');
  private readonly pileDirectory379=new ResidentCollectionJournal379('piles');
  private readonly structureDirectory379=new ResidentCollectionJournal379('structures');
@@ -425,7 +431,7 @@ export class ResidentPresentationAssembler {
   if(!river.ok)return fail('Invalid resident river reference');if(river.inherited)dynamic={...dynamic,riverWater:river.owner!};
   let next:World,resourceSlots:ReadonlyMap<number,number>,pileSlots:ReadonlyMap<number,number>,structureSlots:ReadonlyMap<number,number>;
   let resourceIndices:number[]|undefined=[],structureIndices:number[]|undefined=[],tileIndices:number[]=[];
-  let edge:ResourceStructureCandidate|undefined,baseEdge:ResourceStructureCandidate|undefined,pileEdge:ResourceStructureCandidate|undefined,structureEdge:ResourceStructureCandidate|undefined;
+  let edge:ResourceStructureCandidate|undefined,baseEdge:ResourceStructureCandidate|undefined,pileEdge:ResourceStructureCandidate|undefined,pileBaseEdge:ResourceStructureCandidate|undefined,structureEdge:ResourceStructureCandidate|undefined;
   if(checkpoint){
    next={...dynamic} as World;resourceSlots=resourceDraft379?.state.slots??slots(next.resources);pileSlots=slots(next.piles);structureSlots=structureDraft379?.state?.slots??slots(next.structures);
   }else{
@@ -434,6 +440,7 @@ export class ResidentPresentationAssembler {
    edge={beforeCount:resources.length,afterCount:resources.length,removed:[],added:[],updated:[]};
    baseEdge=edge;
    pileEdge={beforeCount:piles.length,afterCount:piles.length,removed:[],added:[],updated:[]};
+   pileBaseEdge=pileEdge;
    if(own(packet,'tiles')){const prepared=tileChanges(tiles,packet.tiles);if(!prepared)return fail('Invalid resident tile indices');tiles=prepared.tiles;tileIndices=prepared.indices;}
    if(resourceDraft379){
     resources=resourceDraft379.state.values;resourceSlots=resourceDraft379.state.slots;resourceIndices=resourceDraft379.indices;edge=resourceDraft379.edge;baseEdge=resourceDraft379.baseEdge;
@@ -443,7 +450,7 @@ export class ResidentPresentationAssembler {
    }
    if(own(packet,'piles')){
     const prepared=patchCollection(piles,this.pileSlots,packet.piles,dynamic.nextId,undefined,undefined,dynamic.tick);if(!prepared)return fail('Invalid resident pile references');
-    piles=prepared.values;pileSlots=prepared.slots;pileEdge=prepared.edge;
+    piles=prepared.values;pileSlots=prepared.slots;pileEdge=prepared.edge;pileBaseEdge=prepared.baseEdge;
    }
    if(structureDraft379?.state){
     structures=structureDraft379.state.values;structureSlots=structureDraft379.state.slots;structureIndices=structureDraft379.indices;structureEdge=structureDraft379.edge;
@@ -489,8 +496,8 @@ export class ResidentPresentationAssembler {
   // capability; it must never overwrite the full public resource witness.
   if(checkpoint||!previous){this.changes.reset(next,packet.epoch,packet.revision);this.structures.reset(next,packet.epoch,packet.revision);this.resourceStructure.reset(next,packet.epoch,packet.revision,next.resources.length);}
   else {this.changes.append(previous,next,packet.epoch,packet.revision,resourceIndices,tileIndices);this.structures.append(previous,next,packet.epoch,packet.revision,structureIndices,tileIndices);this.resourceStructure.append(previous,next,packet.epoch,packet.revision,edge,tileIndices,next.resources.length);}
-  if(checkpoint||!previous)this.resourceBase.reset(next,packet.epoch,packet.revision,next.resources.length);
-  else this.resourceBase.append(previous,next,packet.epoch,packet.revision,baseEdge,next.resources.length);
+  if(checkpoint||!previous){this.resourceBase.reset(next,packet.epoch,packet.revision,next.resources.length);this.pileBase.reset(next,packet.epoch,packet.revision,next.piles.length);}
+  else{this.resourceBase.append(previous,next,packet.epoch,packet.revision,baseEdge,next.resources.length);this.pileBase.append(previous,next,packet.epoch,packet.revision,pileBaseEdge,next.piles.length);}
   if(checkpoint||!previous){
    this.resourceDirectory379.reset(next,packet.epoch,packet.revision,resourceSlots);this.pileDirectory379.reset(next,packet.epoch,packet.revision,pileSlots);this.structureDirectory379.reset(next,packet.epoch,packet.revision,structureSlots);
   }else{

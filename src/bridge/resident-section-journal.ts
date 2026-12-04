@@ -19,6 +19,7 @@ export type SectionEdits = Partial<Record<SectionKey, SectionChange>>;
 export type SectionValues = Partial<Record<SectionKey, object>>;
 
 const own = Object.hasOwn;
+const cloneLiteral = structuredClone;
 const finiteInteger = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
 const dataObject = (value: unknown): value is object =>
@@ -124,51 +125,66 @@ export function captureSectionValues(world: object, restored?: SectionValues): S
   return values;
 }
 
-type TreeSize = { readonly nodes: number; readonly depth: number };
+type TreeSize = { readonly nodes: number; readonly depth: number; readonly detached: boolean };
+const detachedLeaf: TreeSize = {nodes: 1, depth: 0, detached: true};
+const restoredLeaf: TreeSize = {nodes: 1, depth: 0, detached: false};
+const detachedSections = new WeakMap<object, TreeSize>();
+
+/** Representation witness only. The transport validator still has to check
+ * the first visit in each schema and traversal role. */
+export function isOwnedResidentSectionTree(value: object): boolean {
+  return detachedSections.get(value)?.detached === true;
+}
 
 /** Private copies of the admitted predecessor. Values inherited from an
  * earlier phase are already owned and checked, including the tree limits. */
 export class ResidentSectionValues {
-  private readonly sizes = new WeakMap<object, TreeSize>();
-
-  private seal(value: object): TreeSize {
-    const known = this.sizes.get(value);
+  private seal(value: object, detached: boolean): TreeSize {
+    const known = detachedSections.get(value);
     if (known) return known;
     let nodes = 1, depth = 0;
-    for (const child of Object.values(value)) {
-      if (!dataObject(child)) continue;
-      const size = this.seal(child);
+    // The literal clone owns dense ordinary arrays and records throughout.
+    // Restored nodes can inherit already certified children; keep the usual
+    // checks on the spliced graph before recording its tree size.
+    const children = detached && Array.isArray(value) ? value : Object.values(value);
+    for (let i = 0; i < children.length; i++) {
+      const child: unknown = children[i];
+      if (child === null || typeof child !== 'object') continue;
+      if (!detached && !dataObject(child)) continue;
+      const size = this.seal(child, detached);
       nodes += size.nodes;
       depth = Math.max(depth, size.depth + 1);
     }
-    const size = { nodes, depth };
+    const size = nodes === 1 ? (detached ? detachedLeaf : restoredLeaf) : { nodes, depth, detached };
     Object.freeze(value);
-    this.sizes.set(value, size);
+    detachedSections.set(value, size);
     return size;
   }
 
   restore(world: Data, edits: unknown, before: SectionValues): SectionValues | undefined {
     const restored = restoreSectionEdits(world, edits, before);
-    if (restored) for (const value of Object.values(restored)) this.seal(value);
+    if (restored) for (const value of Object.values(restored)) this.seal(value, false);
     return restored;
   }
 
-  capture(world: object, restored?: SectionValues): SectionValues {
+  capture(world: object, restored?: SectionValues, previous?: SectionValues): SectionValues {
     const source = world as Data, values: SectionValues = {};
     for (const key of sectionKeys) {
       const value = source[key];
       if (!dataObject(value)) continue;
-      if (value === restored?.[key]) {
-        const size = this.sizes.get(value)!;
+      const size = detachedSections.get(value);
+      if (size && (size.detached && value === previous?.[key] || value === restored?.[key])) {
+        // The size registry contains only our own deeply frozen copies. A
+        // literal identical to an owned section can use the same certificate.
         if (size.nodes <= MAX_NODES && size.depth <= 20) values[key] = value;
       } else if (key === 'jobs' && Array.isArray(value) && typeof source.nextId === 'number' && hasOwnedRetainedJobsShape379(value, source.nextId)) {
         // The retained jobs owner already copied, checked and froze the rows
         // and their distinct scalar escrows. Register the exact tree size.
-        this.sizes.set(value, {nodes: 1 + 2 * value.length, depth: value.length ? 2 : 0});
+        detachedSections.set(value, {nodes: 1 + 2 * value.length, depth: value.length ? 2 : 0, detached: true});
         values[key] = value;
       } else if (tree(value, new Set())) {
-        const copy = structuredClone(value);
-        this.seal(copy);
+        const copy = cloneLiteral(value);
+        this.seal(copy, true);
         values[key] = copy;
       }
     }

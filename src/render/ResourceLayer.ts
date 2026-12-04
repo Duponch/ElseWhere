@@ -20,7 +20,7 @@ import { mergedInstances,noise,resourceBrushData,type ResourceBrushData,type Res
 import type { NaturalPresentationChange } from './NaturalResourcePresentation';
 import type {NaturalAppearanceReader} from './natural-appearance-pass';
 import {readSceneResourceFrame,type SceneResourceFrame} from './scene-resource-index';
-import {readResidentCollectionDirectory379} from '../bridge/resident-collection-changes-379';
+import {readResidentCollectionChanges379,readResidentCollectionDirectory379} from '../bridge/resident-collection-changes-379';
 import {ResourceTargetTint} from './resource-target-tint';
 import {ResourceRangeBounds} from './resource-range-bounds';
 import {currentGraphicsStyle,type GraphicsStyleContext} from './graphics-style';
@@ -47,6 +47,27 @@ const resourceIdentity=(world:World,resource:World['resources'][number]):string=
   const support=hydroponicFloraHeight(world,resource);
   return `${resource.kind}:${resource.x}:${resource.z}:${resource.stone??''}:${resource.species??''}${support?`:support=${support}`:''}`;
 };
+/** Ordinary growing policies and unrelated structures cannot change the
+ * support height of a resident plant. Keep the full path if the linked zones
+ * change or the predecessor journal cannot account for the structures. */
+function sameHydroponicSupports(from:World,world:World):boolean {
+  if(from.structures===world.structures&&from.growingZones===world.growingZones)return true;
+  const before=from.growingZones.filter(zone=>zone.basinId!==undefined);
+  if(from.growingZones!==world.growingZones){
+    const after=world.growingZones.filter(zone=>zone.basinId!==undefined);
+    if(before.length!==after.length||before.some((zone,index)=>{
+      const current=after[index]!;
+      return zone.basinId!==current.basinId||zone.cells.length!==current.cells.length
+        ||zone.cells!==current.cells&&zone.cells.some((cell,i)=>cell!==current.cells[i]);
+    }))return false;
+  }
+  if(!before.length||from.structures===world.structures)return true;
+  const changes=readResidentCollectionChanges379(from,world,'structures');
+  if(!changes)return false;
+  const basins=new Set(before.map(zone=>zone.basinId));
+  return changes.edges.every(edge=>!edge.removed.some(row=>basins.has(row.id))
+    &&!edge.added.some(row=>basins.has(row.id))&&!edge.updated.some(row=>basins.has(row.id)));
+}
 const rangeResourceId=(id:number):number=>id<0?Math.floor(-id/2):id;
 /** Largest companion chunk (resources added to a chunk since its last full
  * rebuild). Beyond it, the chunk is rebuilt once with all its members. */
@@ -79,8 +100,8 @@ function changedRangeOrdinals(data:ResourceRangeData,changed:ReadonlySet<number>
   for(const id of changed){const ordinals=directory.get(id);if(ordinals)result.push(...ordinals);}
   return result.sort((a,b)=>a-b);
 }
-type TreePart = { mesh:ResourceObject; range:ResourceRange; positions:Float32Array; normals:Float32Array; expansions?:Float32Array; brush?:ResourceBrushData;upload:{start:number;count:number} };
-type MutableTreeBase={positions:Float32Array;expansions?:Float32Array;brush?:ResourceBrushData};
+type RestingTreeRange={positions:Float32Array;expansions?:Float32Array;brush?:ResourceBrushData};
+type TreePart = RestingTreeRange & { mesh:ResourceObject; range:ResourceRange; normals:Float32Array; resized?:RestingTreeRange;upload:{start:number;count:number} };
 type TreeHit = { at:number; previousAt?:number; workerId:number; jobId:number; x:number; z:number; axisX:number; axisZ:number; angle:number; sample?:AnimationSampleHandle; pendingPose?:boolean };
 export interface TreeSurfaceSource {readonly pastelTexture:THREE.DataTexture;readonly configure:(material:THREE.NodeMaterial)=>void}
 function disposeTreeResources(resources:readonly{dispose():void}[],message:string):void{const errors:unknown[]=[];for(const resource of resources)try{resource.dispose();}catch(error){errors.push(error);}if(errors.length)throw new AggregateError(errors,message);}
@@ -252,10 +273,6 @@ export class ResourceLayer {
   private readonly chunks=new Map<string,ResourceChunk>();
   private readonly resourceChunks=new Map<number,string>();
   private readonly treeParts=new Map<number,TreePart[]>();
-  /** Born on the first growth of a chunk. Immutable merged originals remain
-   * the resize reference; the private recoil base receives only actual changed
-   * ranges thereafter. Mesh retirement releases the copy with the geometry. */
-  private readonly mutableTreeBases=new WeakMap<ResourceObject,MutableTreeBase>();
   private readonly treeHits=new Map<number,TreeHit>();
   private readonly treeCells=new Map<number,number>();
   private treeCellsPending:World|undefined;
@@ -634,15 +651,17 @@ export class ResourceLayer {
   private poseTree(id:number,hit:TreeHit,angle:number):void {
     const parts=this.treeParts.get(id);if(!parts)return;
     const sine=Math.sin(angle),cosine=Math.cos(angle),complement=1-cosine;
-    for(const {mesh,range,positions,normals,expansions,brush,upload} of parts){
+    for(const part of parts){
+      const {mesh,range,normals,upload}=part,{positions,expansions,brush}=part.resized??part;
       const position=mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
       const normal=mesh.geometry.getAttribute('normal') as THREE.BufferAttribute;
       const out=position.array as Float32Array,outNormal=normal.array as Float32Array;
       const expand=mesh.geometry.getAttribute('origamiWearExpand') as THREE.BufferAttribute|undefined;
       const currentBrush=resourceBrushData(mesh.geometry);
-      for(let vertex=range.vertexStart;vertex<range.vertexStart+range.vertexCount;vertex++){
+      const baseStart=part.resized?0:range.vertexStart*3;
+      for(let vertex=range.vertexStart,base=baseStart;vertex<range.vertexStart+range.vertexCount;vertex++,base+=3){
         const i=vertex*3;
-        const x=positions[i]!-hit.x,y=positions[i+1]!,z=positions[i+2]!-hit.z;
+        const x=positions[base]!-hit.x,y=positions[base+1]!,z=positions[base+2]!-hit.z;
         const dot=hit.axisX*x+hit.axisZ*z;
         out[i]=hit.x+x*cosine-hit.axisZ*y*sine+hit.axisX*dot*complement;
         out[i+1]=y*cosine+(hit.axisZ*x-hit.axisX*z)*sine;
@@ -652,13 +671,13 @@ export class ResourceLayer {
         outNormal[i+1]=ny*cosine+(hit.axisZ*nx-hit.axisX*nz)*sine;
         outNormal[i+2]=nz*cosine+hit.axisX*ny*sine+hit.axisZ*normalDot*complement;
         if(expand&&expansions){
-          const ex=expansions[i]!,ey=expansions[i+1]!,ez=expansions[i+2]!,dot=hit.axisX*ex+hit.axisZ*ez;
+          const ex=expansions[base]!,ey=expansions[base+1]!,ez=expansions[base+2]!,dot=hit.axisX*ex+hit.axisZ*ez;
           expand.array[i]=ex*cosine-hit.axisZ*ey*sine+hit.axisX*dot*complement;
           expand.array[i+1]=ey*cosine+(hit.axisZ*ex-hit.axisX*ez)*sine;
           expand.array[i+2]=ez*cosine+hit.axisX*ey*sine+hit.axisZ*dot*complement;
         }
         if(currentBrush&&brush){
-          for(const key of ['base','width','rough'] as const){const translated=key==='base',bx=brush[key][i]!-(translated?hit.x:0),by=brush[key][i+1]!,bz=brush[key][i+2]!-(translated?hit.z:0),dot=hit.axisX*bx+hit.axisZ*bz;
+          for(const key of ['base','width','rough'] as const){const translated=key==='base',bx=brush[key][base]!-(translated?hit.x:0),by=brush[key][base+1]!,bz=brush[key][base+2]!-(translated?hit.z:0),dot=hit.axisX*bx+hit.axisZ*bz;
             currentBrush[key][i]=(translated?hit.x:0)+bx*cosine-hit.axisZ*by*sine+hit.axisX*dot*complement;currentBrush[key][i+1]=by*cosine+(hit.axisZ*bx-hit.axisX*bz)*sine;currentBrush[key][i+2]=(translated?hit.z:0)+bz*cosine+hit.axisX*by*sine+hit.axisZ*dot*complement;
           }
         }
@@ -680,21 +699,21 @@ export class ResourceLayer {
     hit.angle=angle;
   }
 
-  private refreshTreeBases(ids:readonly number[],changed:ReadonlySet<number>):void {
+  /** Keep original merged positions for untouched trees. Only a resized
+   * range owns a private resting copy for later recoil. */
+  private refreshTreeBases(ids:readonly number[]):void {
     for(const id of ids)for(const part of this.treeParts.get(id)??[]){
-      const mesh=part.mesh;let base=this.mutableTreeBases.get(mesh);
-      if(base&&part.positions===base.positions&&!changed.has(id))continue;
+      const mesh=part.mesh,base=part.resized;
       const positions=mesh.geometry.getAttribute('position').array as Float32Array,expand=mesh.geometry.getAttribute('origamiWearExpand')?.array as Float32Array|undefined,brush=resourceBrushData(mesh.geometry);
+      const start=part.range.vertexStart*3,end=start+part.range.vertexCount*3;
       if(!base){
-        base={positions:positions.slice(),expansions:expand?.slice(),brush:brush?{base:brush.base.slice(),width:brush.width.slice(),rough:brush.rough.slice()}:undefined};
-        this.mutableTreeBases.set(mesh,base);
-      }else if(changed.has(id)){
-        const start=part.range.vertexStart*3,end=start+part.range.vertexCount*3;
-        base.positions.set(positions.subarray(start,end),start);
-        if(base.expansions&&expand)base.expansions.set(expand.subarray(start,end),start);
-        if(base.brush&&brush){base.brush.base.set(brush.base.subarray(start,end),start);base.brush.width.set(brush.width.subarray(start,end),start);base.brush.rough.set(brush.rough.subarray(start,end),start);}
+        part.resized={positions:positions.slice(start,end),expansions:expand?.slice(start,end),
+          brush:brush?{base:brush.base.slice(start,end),width:brush.width.slice(start,end),rough:brush.rough.slice(start,end)}:undefined};
+      }else{
+        base.positions.set(positions.subarray(start,end));
+        if(base.expansions&&expand)base.expansions.set(expand.subarray(start,end));
+        if(base.brush&&brush){base.brush.base.set(brush.base.subarray(start,end));base.brush.width.set(brush.width.subarray(start,end));base.brush.rough.set(brush.rough.subarray(start,end));}
       }
-      part.positions=base.positions;part.expansions=base.expansions;part.brush=base.brush;
     }
   }
   update(world: World, newMap: boolean, changes?: ReadonlyMap<number,NaturalPresentationChange>,frame?:SceneResourceFrame,appearance?:NaturalAppearanceReader,predecessor?:World): void {
@@ -728,9 +747,8 @@ export class ResourceLayer {
    * still uses the original path for each chunk it touches. */
   private resizePreparedResources(world:World,frame:SceneResourceFrame|undefined,from:World,changes:ReadonlyMap<number,NaturalPresentationChange>,nextKeys:ReadonlyMap<number,string|undefined>,affected:Set<string>,appearance:NaturalAppearanceReader,identity:(r:Resource)=>string):ReadonlyMap<number,NaturalPresentationChange>|undefined {
     if(this.deferredChunks.size||from.schemaVersion!==world.schemaVersion||treeModelVariant(from)!==treeModelVariant(world))return;
-    if((from.structures!==world.structures||from.growingZones!==world.growingZones)
-      &&(from.growingZones.some(zone=>zone.basinId!==undefined)||world.growingZones.some(zone=>zone.basinId!==undefined)))return;
     const indexed=readSceneResourceFrame(frame,world,from);if(!indexed)return;
+    if(!sameHydroponicSupports(from,world))return;
     const blocked=new Set<string>(),edits=new Map<ResourceChunk,{key:string;sizes:Map<number,number>}>();
     for(const [id,{resource,size}] of changes){
       const old=this.resourceChunks.get(id),key=nextKeys.get(id);
@@ -756,7 +774,7 @@ export class ResourceLayer {
       if(blocked.has(key))continue;
       const lookup={get:(id:number)=>{const slot=chunk.visibleKeys.has(id)?indexed.resourceSource(id):undefined;return slot===undefined?undefined:world.resources[slot];}};
       resizeResources(world,chunk.group,lookup,chunk.originalSizes,chunk.currentSizes,sizes,this.rangeBounds,this.graphicsStyle);
-      const trees=chunk.treeIds.filter(id=>sizes.has(id));if(trees.length)this.refreshTreeBases(chunk.treeIds,new Set(trees));
+      this.refreshTreeBases(chunk.treeIds.filter(id=>sizes.has(id)));
       chunk.signature=RESIZED_CHUNK;this.graphicsComparisonRevision++;
     }
     for(const key of affected)if(!blocked.has(key))affected.delete(key);
@@ -912,10 +930,10 @@ export class ResourceLayer {
         const changedTrees=previous.treeIds.filter(id=>previous.currentSizes.get(id)!==sizes.get(id));
         // Resetting recoil is itself a position writer. Include those exact
         // ranges as well, before refreshing the resting base for this chunk.
-        const refreshTrees=changedTrees.length?new Set([...changedTrees,...this.treeHits.keys()]):undefined;
+        const refreshTrees=changedTrees.length?previous.treeIds.filter(id=>this.treeHits.has(id)||previous.currentSizes.get(id)!==sizes.get(id)):undefined;
         if(refreshTrees)this.clearChopRecoil();
         resizeResources(world,previous.group,chunkResourcesById(),previous.originalSizes,previous.currentSizes,sizes,this.rangeBounds,this.graphicsStyle);
-        if(refreshTrees)this.refreshTreeBases(previous.treeIds,refreshTrees);
+        if(refreshTrees)this.refreshTreeBases(refreshTrees);
         // Growth changes vertex positions, not the selected original ranges.
         // Keep their index version stable until actual membership changes;
         // otherwise the static compiler remaps/uploads the same triangles.

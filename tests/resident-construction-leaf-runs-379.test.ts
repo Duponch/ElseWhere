@@ -1,6 +1,8 @@
 import {expect,test} from 'vitest';
 import {createResidentConstructionValidators379,validConstructionTransport379} from '../src/sim/construction-forbid-save-379';
 import {createResidentOwnerLeafRun379,isOrdinaryResidentOwnerRecord379,residentOwnerArray379,residentOwnerArraySlice379,residentOwnerRecord379} from '../src/bridge/resident-owner-records-379';
+import {createResidentActorTransportMemoInternal} from '../src/bridge/resident-actors-section';
+import {isOwnedResidentSectionTree,ResidentSectionValues} from '../src/bridge/resident-section-journal';
 
 const row=()=>residentOwnerRecord379({id:1,kind:'wall',construction:'blueprint'},{});
 function list<T>(...rows:T[]):T[]{const values=residentOwnerArray379<T>();values.push(...rows);return values;}
@@ -23,6 +25,22 @@ test('unknown arrays and Proxy array wrappers never grant a prefix, even when fr
  const run=createResidentOwnerLeafRun379(new Set(['forbidden379'])),leaf=row(),unknown=[leaf],owned=list(leaf),proxy=new Proxy(owned,{});
  for(const values of [unknown,Object.freeze([leaf]),proxy])expect(run(values,0,()=>true)).toBe(0);
  expect(run(owned,0,()=>true)).toBe(1);
+});
+
+test('a detached section retains a transport result only under the same schema and prototype',()=>{
+ const sections=new ResidentSectionValues(),raw={jobs:[{id:1,kind:'wall',construction:'blueprint',forbidden379:true}]};
+ const captured=sections.capture(raw).jobs!;
+ const validator=createResidentConstructionValidators379(isOrdinaryResidentOwnerRecord379,createResidentOwnerLeafRun379,
+  keys=>createResidentActorTransportMemoInternal(keys,isOwnedResidentSectionTree));
+ expect(isOwnedResidentSectionTree(captured)).toBe(true);
+ expect(isOwnedResidentSectionTree(new Proxy(captured,{}))).toBe(false);
+ expect(validator.transport({jobs:captured},379)).toBe(true);
+ expect(validator.transport({jobs:captured},378)).toBe(false);
+ expect(validator.transport({resources:captured},379)).toBe(false);
+ Object.defineProperty(Object.prototype,'destinations',{value:undefined,configurable:true});
+ try{expect(validator.transport({jobs:captured},379)).toBe(false);}
+ finally{Reflect.deleteProperty(Object.prototype,'destinations');}
+ expect(validator.transport({jobs:captured},379)).toBe(true);
 });
 
 test('a strict Proxy between prefixes can pollute inherited lanes before the next leaf',()=>{

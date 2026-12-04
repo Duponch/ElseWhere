@@ -182,8 +182,10 @@ export class StaticSceneCompiler435 {
   for(const[key,block]of page.blocks)if(!grouped.has(key)){page.arena.release(block.allocation);page.blocks.delete(key);}
   for(const[key,rows]of grouped){const first=rows[0]!,old=page.blocks.get(key),same=old&&old.attributes.length===first.attributes.length&&old.attributes.every((attribute,i)=>attribute===first.attributes[i]);
    if(!old||!same){const mapping=this.newMapping(rows),allocation=page.arena.allocate(mapping.vertexCount,old?.allocation),block:Block={key,attributes:first.attributes,names:first.names,...mapping,versions:first.attributes.map(a=>this.retainedVersion(a)),allocation};page.blocks.set(key,block);for(let a=0;a<block.attributes.length;a++)this.copyVertices(page,block,a,0,block.vertexCount);this.stats.blockReplacements++;if(old&&old.allocation.offset!==allocation.offset)this.stats.blockRelocations++;continue;}
-   const block=old,indicesChanged=rows.some(choice=>{const cached=page.sources.get(choice.sourceKey);return!cached||cached.block!==block||cached.signature!==choice.signature||cached.stamp!==this.stamp(choice);});
-   if(indicesChanged){const before=block.vertexCount;this.appendReferences(block,rows);if(block.vertexCount>before){const prior=block.allocation,next=page.arena.allocate(block.vertexCount,prior);block.allocation=next;const relocated=next!==prior;if(relocated)this.stats.blockRelocations++;for(let a=0;a<block.attributes.length;a++)this.copyVertices(page,block,a,relocated?0:before,block.vertexCount);}}
+   const block=old,changedSources=rows.filter(choice=>{const cached=page.sources.get(choice.sourceKey);return!cached||cached.block!==block||cached.signature!==choice.signature||cached.stamp!==this.stamp(choice);});
+   // A source with the same index receipt already owns every vertex in its
+   // range. Only changed sources can add references to this retained block.
+   if(changedSources.length){const before=block.vertexCount;this.appendReferences(block,changedSources);if(block.vertexCount>before){const prior=block.allocation,next=page.arena.allocate(block.vertexCount,prior);block.allocation=next;const relocated=next!==prior;if(relocated)this.stats.blockRelocations++;for(let a=0;a<block.attributes.length;a++)this.copyVertices(page,block,a,relocated?0:before,block.vertexCount);}}
    this.completeVersions(page,block);
   }
   this.writeIndices(page,choices);page.mesh.geometry=page.arena.geometry;this.bounds(page);this.ownedProducer435?.dirty(page.mesh);
