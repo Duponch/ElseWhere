@@ -30,7 +30,7 @@ import { workPriority } from './work-types.ts';
 import { ITEM_DEFINITIONS } from './items.ts';
 import { SLAUGHTER_WORK_TICKS,slaughterContact,slaughterHandlerAvailable } from './animal-slaughter.ts';
 import { autoSlaughterTargets,slaughterIntent } from './auto-slaughter.ts';
-import type { Pawn,World } from './types.ts';
+import type { Pawn,Structure,World } from './types.ts';
 import type { WildAnimal } from './wildlife-state.ts';
 
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -49,7 +49,8 @@ const validLead377=(w:World,h:Record<string,unknown>):boolean=>{
 const productForVersion=(a:WildAnimal,version:number)=>version>=121?productKind(a):a.species==='muffalo'?'shear':a.species==='dromedary'&&a.sex==='female'?'milk':undefined;
 const productReadyForVersion=(a:WildAnimal,version:number)=>!!a.domestic&&!!productForVersion(a,version)&&(a.domestic.productFullness??0)>=1;
 
-function validDomesticOwner(w:Pick<World,'tick'|'nextId'>&Partial<Pick<World,'structures'>>,a:WildAnimal,version:number):boolean {
+type DomesticStructureReader=(id:number)=>Structure|undefined;
+function validDomesticOwner(w:Pick<World,'tick'|'nextId'>&Partial<Pick<World,'structures'>>,a:WildAnimal,version:number,readStructure?:DomesticStructureReader):boolean {
   const d:unknown=a.domestic;
   return (!isAnimalSpecies256(a.species)||version>=256)&&version>=106&&(a.species==='hare'||version>=256&&isAnimalSpecies256(a.species)||version>=119&&livestock(a))&&obj(d)&&keys(d,['since','care','tameness','nextDecay'],version>=120?['lastTraining','penMarkerId','productFullness',...(version>=220?['slaughter']:[]),...(version>=221?['bedId']:[]),...(version>=364?['release364']:[])]:version>=119?['lastTraining','penMarkerId']:['lastTraining'])
     &&int(d.since,0,w.tick)&&typeof d.care==='string'&&Object.hasOwn(MEDICAL_CARE,d.care)&&int(d.tameness,1,5)
@@ -57,8 +58,20 @@ function validDomesticOwner(w:Pick<World,'tick'|'nextId'>&Partial<Pick<World,'st
     &&(version>=120?(productForVersion(a,version)?finite(d.productFullness,0,1):d.productFullness===undefined):d.productFullness===undefined)
     &&(!Object.hasOwn(d,'slaughter')||version>=220&&d.slaughter===true)
     &&validReleaseDesignation364(d,version)
-    &&(!Object.hasOwn(d,'bedId')||version>=221&&int(d.bedId,1,w.nextId-1)&&!!w.structures?.some(s=>s.id===d.bedId&&isAnimalBedKind440(s.kind)&&!s.medical))
-    &&(d.penMarkerId===undefined||version>=119&&livestock(a)&&int(d.penMarkerId,1,w.nextId-1)&&!!w.structures?.find(s=>s.id===d.penMarkerId&&s.kind==='pen-marker'&&s.pen?.accepted.includes(a.species)));
+    &&(!Object.hasOwn(d,'bedId')||version>=221&&int(d.bedId,1,w.nextId-1)&&validDomesticBed(w.structures,d.bedId,readStructure))
+    &&(d.penMarkerId===undefined||version>=119&&livestock(a)&&int(d.penMarkerId,1,w.nextId-1)&&validDomesticPen(w.structures,d.penMarkerId,a.species,readStructure));
+}
+
+function validDomesticBed(structures:World['structures']|undefined,id:number,read?:DomesticStructureReader):boolean {
+  const matches=(s:Structure)=>s.id===id&&isAnimalBedKind440(s.kind)&&!s.medical;
+  if(!read)return !!structures?.some(matches);
+  const row=read(id);return row!==undefined&&matches(row);
+}
+
+function validDomesticPen(structures:World['structures']|undefined,id:number,species:WildAnimal['species'],read?:DomesticStructureReader):boolean {
+  const matches=(s:Structure)=>s.id===id&&s.kind==='pen-marker'&&s.pen?.accepted.includes(species);
+  if(!read)return !!structures?.find(matches);
+  const row=read(id);return row!==undefined&&!!matches(row);
 }
 
 /** New irreversible work shares the file and transport admission. Availability
@@ -201,13 +214,13 @@ export function validDomesticTasksTransport(w:World,version:number):boolean {
 
 /** Shape and ownership remain separate from transient availability: an animal
  * can be harmed between accepting an order and its next simulation step. */
-export function validateDomesticAnimals(w:World,version:number):string[] {
+export function validateDomesticAnimals(w:World,version:number,readStructure?:DomesticStructureReader):string[] {
   const errors:string[]=[],claimed=new Set<number>();
   if(!validSlaughterTransport(w,version))errors.push('Invalid or future animal slaughter ownership.');
   if(w.pawns.some(p=>Object.hasOwn(p,'animalFeed'))&&!validDomesticTasksTransport(w,version))errors.push('Invalid animal medical feeding or care ownership.');
   for(const a of w.wildlife?.animals??[]){
     const d:unknown=a.domestic,t:unknown=a.taming;
-    if(d!==undefined&&!validDomesticOwner(w,a,version))errors.push('Invalid domestic animal.');
+    if(d!==undefined&&!validDomesticOwner(w,a,version,readStructure))errors.push('Invalid domestic animal.');
     if(t!==undefined&&!(version>=106&&(a.species==='hare'||version>=119&&canTameSpecies(a.species))&&obj(t)&&keys(t,['designated'],['lastAttempt'])&&typeof t.designated==='boolean'
       &&(t.lastAttempt===undefined||int(t.lastAttempt,0,w.tick))&&(!a.domestic||!t.designated)))errors.push('Invalid taming designation.');
     if(a.domestic&&w.hunting?.targets.includes(a.id))errors.push('Domestic animal is designated for hunting.');

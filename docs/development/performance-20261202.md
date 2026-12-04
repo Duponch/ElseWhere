@@ -1,5 +1,99 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf38` · Les pointes de la barre des colons et de l’adoption
+
+Témoin `92301ecc1`. Une nouvelle trace de 50 s sur Yes à ×1 relève 19 intervalles RAF au-delà de 50 ms, un au-delà de 100 ms et un maximum de 101,8 ms. La fenêtre compte 106 collections mineures et aucune majeure. La barre prend 265,9 ms échantillonnées dans ces images, l’adoption 242,7 ms et la soumission Three.js 132,3 ms après retrait du GC et de l’application graphique.
+
+### Barre des colons
+
+Les douze cartes tiennent sur une seule planche. La trace distingue 39 peintures partielles (82,8 ms de peinture et 48,7 ms de recopie) et quatre peintures complètes déclenchées par le seuil de surface (205,4 ms de peinture). Aucune de ces quatre ne vient d’un nouveau placement. Huit à onze zones sont invalidées par passage, avec zéro ou un nouveau portrait. Le changement de disponibilité du portrait décale aussi le flux de bruit du dessin. Les feuilles Canvas échantillonnées sont `save` de `drawHandRect` (205,1 ms dans les images longues) et `drawImage` (51,6 ms). Les quatre images concernées ont des intervalles RAF de 101,8, 78,7, 99,7 et 75,6 ms, dont respectivement 48,3, 52,3, 48,4 et 56,4 ms dans la peinture.
+
+Le premier essai regroupe les rectangles alignés ou inclus et conserve les peintures partielles des longues bandes lorsqu’un portrait chargé reste en dehors. Il passe de 4 à 0 puis de 8 à 0 peintures entières dans les deux ordres, et de 69 à 51 puis de 115 à 71 portraits repeints. Les temps cumulés dans la planche passent de 371,6 à 328,2 ms puis de 559,9 à 411,6 ms. Les paires comptent 17 → 14 puis 17 → 12 images au-delà de 50 ms, avec des maxima 480,9 → 162,9 et 410,8 → 111,4 ms. L’oracle enrichi de douze cartes trouve toutefois 18 canaux différents dans un changement de portrait sur le Canvas par défaut. Cette variante est écartée.
+
+Le garde suivant limite le chemin au Canvas logiciel et aux noms qui tiennent sans ajustement. Les oracles passent. Sur Yes le garde laisse six repeints complets dans chacun des deux bras A/B, et en compte 4 → 6 en B/A. La peinture cumulée passe de 553 à 513 ms puis de 423 à 535 ms. Les deux paires comptent 54 → 31 puis 38 → 36 images de plus de 50 ms, avec des maxima de 145,9 → 137,6 et 241,7 → 175,0 ms. Le passage B/A ajoute quatre images de plus de 100 ms. Ce garde est écarté car il laisse intacte la cause visée.
+
+La version retenue conserve le mode logiciel explicite et applique, sur le support de recopie des longues bandes, le même ajustement du texte que sur la planche principale. La reprise du peintre ne touche aucune écoute d’image. Le test à douze cartes vérifie une bande après chargement de portrait, y compris avec un nom long ajusté par le véritable peintre. Les deux modes comparent tous les octets à la peinture littérale.
+
+Les fenêtres `hud38-text` isolent ce changement. Chrome WebGPU recharge Yes avant chaque fenêtre de 50 s, avec un seul client et le son et la musique coupés. A reste le témoin et B le candidat.
+
+| Ordre | Peinture cumulée, ms A → B | Plus long repeint, ms A → B | Repeints complets / portraits, A → B | Max RAF, ms A → B | RAF > 50/100/250 ms, A → B |
+|---|---:|---:|---:|---:|---:|
+| A/B | 524,9 → 400,9 | 69,0 → 65,7 | 6 / 92 → 0 / 69 | 120,8 → 133,2 | 28/4/0 → 26/2/0 |
+| B/A | 477,1 → 345,9 | 66,4 → 54,1 | 6 / 92 → 0 / 57 | 479,2 → 137,6 | 18/3/1 → 30/6/0 |
+
+La peinture ciblée baisse dans les deux ordres. En B/A, le candidat ajoute douze intervalles au-delà de 50 ms et trois au-delà de 100 ms. Le plus grand intervalle de cette paire raccourcit et le gain global de régularité reste indéterminé.
+
+### Adoption et soumission
+
+Les 118 ancrages graphiques et 24 phases de la trace coûtent respectivement 15,58 et 14,93 ms d’adoption par publication. Le plus long appel dure 81,1 ms dans une image de 93,3 ms (macro-tic précédent 1 230 753). La reconstruction et les validations prennent 75,0 ms et aucune application graphique ne recouvre ce pic. L’ancrage graphique est un delta du protocole avec validation complète, comme la pointe de 108,1 ms de perf37. Le client fait déjà cette validation par échéance de 30 s. Les piles ne dominent aucun des 19 intervalles.
+
+La validation de dressage réexamine les animaux domestiques lorsqu’un colon dresse une bête. Dans ces deux pointes, les échantillons retrouvent `validDomesticOwner` et les vérifications firefoam. Une relation de lit ou d’enclos peut parcourir toutes les structures. Le répertoire natif des structures déjà préparé donne une borne par relation si le tableau reconstitué est exactement celui de la preuve et si les identités sont uniques. On réutilise cet ordinal et on relit la vraie structure à chaque contrôle. Le répertoire a au plus quatre niveaux de corrections d’ordinal. La validation publique et les paquets sans preuve gardent leur parcours. Le reste de la validation dépend encore du monde, des tâches, de l’horloge et des propriétaires.
+
+Les fenêtres `adopt38` isolent l’usage de ce répertoire sans le changement de la barre. Chaque bras rencontre une validation complète sur un delta avec un dresseur, 150 animaux et 2 187 structures. Les quatre admissions concernent 2 279 ou 2 280 piles. Le compteur confirme que le répertoire est disponible dans les deux bras candidats.
+
+| Ordre | Garde historique et validation du dressage, ms A → B | RAF de cette adoption, ms A → B | Adoption moyenne, ms/pub. A → B | Max RAF, ms A → B | RAF > 50/100/250 ms, A → B |
+|---|---:|---:|---:|---:|---:|
+| A/B | 17,0 → 3,7 | 104,1 → 100,1 | 14,84 → 16,26 | 104,1 → 120,8 | 11/1/0 → 18/3/0 |
+| B/A | 22,8 → 4,2 | 120,9 → 95,8 | 18,09 → 18,22 | 562,5 → 120,8 | 23/5/1 → 25/2/0 |
+
+Le garde ciblé et l’image qui le contient raccourcissent dans les deux ordres. La moyenne d’adoption augmente de 1,43 et 0,13 ms. Les fenêtres du candidat comptent sept puis deux images supplémentaires au-delà de 50 ms, hors de l’image de validation elle-même. La qualification borne le coût des recherches de propriétaires et ne démontre aucun gain de fréquence sur le client entier.
+
+La sonde Three.js ne relève aucune construction TSL ni création de pipeline pendant cette fenêtre. L’ancien échantillon de 289 ms comprenait le premier usage des cargaisons, corrigé en perf37. Sur la nouvelle base, `_projectObject`, `_renderObjectDirect` et les bindings occupent encore le rendu ordinaire. Le premier témoin de la qualification suivante relève 41 245 relectures de commandes et 153 enregistrements (99,63 % de relectures), sans reprise tardive. Il reste 25 313 envois de buffers partagés dans ces relectures et des appels natifs hors du mécanisme. Le profil échantillonne environ 3,16 s inclusives de passes d’ombre sur 50 s.
+
+La trace complémentaire `binding-ranges38` compare par mots de 32 bits chaque plage écrite de `GPUQueue.writeBuffer` sur les uniformes, au même emplacement et dans le même buffer GPU. Sur 640 205 écritures déjà observées, 13 179 reprennent les mêmes octets (2,06 % des appels, 0,13 % des octets). Sur les 18 intervalles RAF de plus de 50 ms, le relevé en trouve 10 sur 1 721, pour 40 octets sur 105 852. Les deux plus longs intervalles ne contiennent aucune répétition d’uniforme. La sonde observe les écritures et ne modifie aucun envoi. Ce poste n’apporte pas de piste chiffrée pour les pointes, et aucune modification du rendu Three.js ou des ombres n’est retenue.
+
+### Oracle des cargaisons
+
+Le nombre historique 46 est remplacé par la projection du catalogue de simulation sur les rigs de présentation, après les deux alias d’oiseaux et hors onze références protégées. Les 48 modèles actuels vérifient chacun les huit nombres finis, leurs références de torse, leur plancher au repos et leur pivot réel. Les 16 tests des deux fichiers cargaison passent.
+
+### Rejeu et suites voisines
+
+Le typage, 111 tests en 17 fichiers avec un Worker de test, et les deux oracles Chromium Canvas passent. Les tests incluent la validation du véritable lit de dressage après retrait de sa structure, les sections résidentes, les acteurs, les pipelines, l’horloge de présentation et le HUD.
+
+| Témoin | Macro-tics avec amorce | Messages | Paquets bruts | Mondes confirmés | Événements audio | SHA-256 de sauvegarde, préfixe |
+|---|---:|---:|---:|---:|---:|---|
+| Yes | 310 | 1 221 | 1 209 | 100 | 330 | `becbadfd848d244f` |
+| Les Forges | 316 | 1 493 | 1 256 | 88 | 1 934 | `5073460b5438a1ef` |
+
+Le rejeu strict donne les mêmes messages, paquets bruts, mondes, événements audio et sauvegardes. Aucun en-tête graphique ne diffère. L’empreinte de Yes d’origine est inchangée. Les traces, extractions et fenêtres brutes sont conservées sous `tmp/perf-20261202/perf38/`. Le Worker à ×6 reste ouvert.
+
+### Contre-qualification du bruit à ×1
+
+La branche reste sur le schéma 487. A est le build de `92301ecc1`. B réunit la peinture de la barre et le répertoire des propriétaires domestiques au tip `9d1ec7ecd`. Les huit fenêtres sans profileur se suivent dans la même instance Chrome WebGPU, avec un seul client, le son et la musique coupés, une réimportation de Yes et cinq secondes de chauffe avant chaque fenêtre de 50 s. Les bras d’une paire rechargent le même état, avec la même image de départ. Le relevé `counter38` conserve le build servi à chaque bras.
+
+| Paires A/A, premier → second passage | Max RAF, ms | RAF > 50 / 100 / 250 ms |
+|---|---:|---:|
+| 1 | 445,9 → 766,6 | 16 / 3 / 1 → 16 / 5 / 1 |
+| 2 | 479,2 → 604,1 | 18 / 4 / 1 → 15 / 2 / 1 |
+
+Avec le même build, les écarts absolus sont de 0 et 3 images au-delà de 50 ms, de 2 dans les deux paires au-delà de 100 ms et de 0 au-delà de 250 ms. Le maximum varie de 320,7 et 124,9 ms entre bras. Deux paires mesurent une dispersion locale, sans fixer une borne générale du bruit.
+
+| Changements dans B | Ordre | Max RAF, ms A → B | RAF > 50 / 100 / 250 ms A → B |
+|---|---|---:|---:|
+| Barre, qualification initiale | A/B | 120,8 → 133,2 | 28 / 4 / 0 → 26 / 2 / 0 |
+| Barre, qualification initiale | B/A | 479,2 → 137,6 | 18 / 3 / 1 → 30 / 6 / 0 |
+| Adoption, qualification initiale | A/B | 104,1 → 120,8 | 11 / 1 / 0 → 18 / 3 / 0 |
+| Adoption, qualification initiale | B/A | 562,5 → 120,8 | 23 / 5 / 1 → 25 / 2 / 0 |
+| Barre et adoption | A/B | 320,8 → 408,4 | 13 / 4 / 1 → 13 / 4 / 1 |
+| Barre et adoption | B/A | 391,7 → 600,0 | 15 / 3 / 1 → 18 / 2 / 1 |
+
+Le cumul donne 28 → 31 images au-delà de 50 ms sur ses deux paires et 7 → 6 au-delà de 100 ms. La hausse de trois images est concentrée dans une paire et a la même amplitude que le plus grand écart à build constant. Les maxima candidats augmentent de 87,6 et 208,3 ms, en deçà de la plus grande variation A/A. Les deux bras ont un intervalle au-delà de 250 ms à chaque passage. Ainsi le passage à zéro de ces intervalles dans les essais isolés ne se reproduit pas avec le cumul.
+
+**Décision.** Conserver les deux optimisations. La baisse de peinture et la borne des recherches de propriétaires ont chacune été mesurées dans les deux ordres, avec les preuves de pixels et de rejeu ci-dessus. La nouvelle comparaison à même session ne reproduit pas de hausse du cumul au-delà de la dispersion A/A observée. La qualification ne démontre ni gain global de régularité ni attribution causale du surplus initial. Faute de surplus reproductible en dehors de cette dispersion, aucun nouveau correctif d’images longues n’est déduit de ces paires.
+
+### Relevé du Worker à ×6
+
+Une paire diagnostique de 16 s par colonie, avec les mêmes builds et rechargement avant chaque bras, actualise le partage du temps du Worker. A et B ont le même code de simulation. Le temps actif comprend aussi les coûts de préparation hors des trois colonnes détaillées.
+
+| Colonie | Simulation, ms/macro-tic A → B | Encodage et préparation, ms A → B | Observation, ms A → B | Actif, ms A → B | Macro-tics confirmés/s A → B |
+|---|---:|---:|---:|---:|---:|
+| Yes | 20,96 → 22,03 | 6,97 → 7,25 | 1,02 → 1,05 | 30,54 → 32,00 | 31,50 → 30,66 |
+| Les Forges | 27,44 → 27,07 | 7,52 → 7,28 | 1,38 → 1,31 | 38,86 → 38,11 | 25,23 → 25,71 |
+
+Le débit évolue en sens opposés selon la colonie. Le temps actif dépasse 27,8 ms dans les quatre fenêtres. Ce relevé unique par colonie sert au diagnostic du budget Worker.
+
+Le profil du Worker isolé se prend sur environ 25 s après cinq secondes de chauffe. La faune compte 4 146 ms inclusives sur Yes et 2 705 aux Forges, dont 1 129 et 882 ms de promenade. La planification compte 2 451 et 1 901 ms. L’observation des acteurs donne 699 et 952 ms. Aux Forges, l’encodeur binaire des phases donne 824 ms, dont 799 ms propres dans la marche des objets. Ce dernier parcours relit les clés et descripteurs de données déjà capturées. Supprimer cette seconde lecture demande une preuve d’appartenance des copies, qui couvre les alias et les entrées publiques. Ce relevé n’ajoute aucun changement au Worker. Données `counter38-*` et `worker38b-*` sous `tmp/perf-20261202/perf38/`.
+
 ## `codex-perf37` · Travail du fil principal dans les images longues
 
 Témoin `8cbe5351a`, schéma 487. Le client Chrome WebGPU recharge Yes avant chaque passage de 50 s à ×1, avec un seul client et le son et la musique coupés. La première ouverture du profileur CPU a suspendu son échantillonnage pendant 2,17 s. Ce passage de mise au point (`base37`) est écarté. La trace `cpu37` active le profileur et attend son démarrage avant de relever la première image. Elle arrête le relevé des images avant de fermer le profil.

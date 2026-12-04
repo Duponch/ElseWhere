@@ -469,7 +469,13 @@ export class ResidentPresentationAssembler {
   if(!validPeaceTalksBindings293(next)||!validPartyWorld292(next)||!validForestryPolicies291(next))return fail('Invalid or locked forest growing policy');
   // Both transport fences already accepted this exact packet and schema above.
   if(!this.firefoamWorld(next,packet)||!validBillPauseWorld289(next)||!validAnimalThermalRefugeHistoricalTransport288(packet,next.schemaVersion)||!validAnimalAreaHistoricalTransport287(packet,next.schemaVersion)||!validAnimalThermalRefugeWorld288(next)||!validAnimalAreaWorld287(next)||!validLinkedStorageHistorical286(packet,next.schemaVersion)||!validCoupleHistoricalTransport285(packet,next.schemaVersion)||!validTradeRequestHistorical284(packet,next.schemaVersion)||!validApparelProvenanceHistoricalTransport284(packet,next.schemaVersion)||!validResidentTradeRequests284(next)||!validBillWorkerHistoricalTransport283(packet,next.schemaVersion)||!validLinkedStorageProjection286(next)||!validBillWorkerWorld283(next)||!validCoupleProjection285(next))return fail('Invalid resident couple or bill worker settings');
-  if(!validAnimalTrainingHistoricalTransport282(packet,next.schemaVersion)||!validAnimalTrainingWorld282(next))return fail('Invalid resident animal training or hauling');
+  // Only the native draft proves that the directory covers the exact
+  // reconstructed structure list with unique identities.
+  const ownedStructures=structureDraft379?.state;
+  const readStructure=ownedStructures?.values===next.structures?(id:number)=>{
+   const ordinal=ownedStructures.slots.get(id);return ordinal===undefined?undefined:ownedStructures.values[ordinal];
+  }:undefined;
+  if(!validAnimalTrainingHistoricalTransport282(packet,next.schemaVersion)||!validAnimalTrainingWorld282(next,readStructure))return fail('Invalid resident animal training or hauling');
   if(!validSmoothFloorsHistoricalTransport281(packet,next.schemaVersion)||!validSmoothFloorWorld281(next,packet.epoch===this.epoch?previous:undefined))return fail('Invalid resident natural stone smoothing');
   if((checkpoint?next.tiles.some(t=>!validSmoothFloorTile281(t,next.schemaVersion)):tileIndices.some(i=>!validSmoothFloorTile281(next.tiles[i]!,next.schemaVersion))))return fail('Invalid resident smoothed terrain');
   if(!validSmoothWallsHistoricalTransport367(packet,next.schemaVersion)||!validSmoothWallWorld367(next,packet.epoch===this.epoch?previous:undefined))return fail('Invalid resident natural wall smoothing');

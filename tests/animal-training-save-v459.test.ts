@@ -56,6 +56,18 @@ test('real initial conversation and exact human food holder survive full reload 
  stepWorld(w,20);stepWorld(copy,20);expect(serializeWorld(copy)).toBe(serializeWorld(w));
 });
 
+test('training validates the same bed owner through the current structure directory',()=>{
+ const {world,animal}=working(),id=animal.domestic!.bedId!;
+ const byId=new Map(world.structures.map(structure=>[structure.id,structure]));
+ const read=(id:number)=>byId.get(id);
+ expect(read(id)).toBeDefined();
+ expect(validAnimalTrainingWorld282(world,read)).toBe(true);
+ world.structures=world.structures.filter(structure=>structure.id!==id);
+ byId.delete(id);
+ expect(validAnimalTrainingWorld282(world)).toBe(false);
+ expect(validAnimalTrainingWorld282(world,read)).toBe(false);
+});
+
 test('invalid skill, consumed-food counter, captured phase and missing animal relation reject atomically in RAW and both readers',()=>{
  const f=working(),w=f.world,q=publication(w),oldA=structuredClone(q.a.world),oldB=structuredClone(q.b.world);
  stepWorld(w);const packet=structuredClone(q.encoder.encode(w,0,0));expect(packet.kind).toBe('delta');
