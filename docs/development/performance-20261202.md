@@ -1,5 +1,60 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf43` · Simulation du Worker sous Node
+
+Témoin `9e7a7b096`, schéma 495. Le banc empaquette le Worker avec esbuild et recharge la sauvegarde pour chaque bras. À ×6, il chauffe pendant 45 macro-tics et en mesure 126 pour une demande de 120, avec le même calendrier de publications par colonie. Yes produit 268 phases d’acteurs et 22 publications d’état, Les Forges 279 et 13. Les mesures de simulation sont des durées murales par macro-tic. La préparation est la moyenne des captures et de la préparation des publications, hors envoi, rapportée à tous les macro-tics. La mesure CPU de fil sous Windows a une résolution d’environ 15,6 ms. Elle sert de contrôle sur une fenêtre entière.
+
+### Profil et bruit du témoin
+
+| Poste inclusif dans le profil CPU, en secondes | Yes | Les Forges |
+|---|---:|---:|
+| Passe faune | 2,66 | 2,37 |
+| Dont promenade | 0,98 | 1,01 |
+| Planification du travail | 0,21 | 1,50 |
+| Dont avancée du champ pondéré | 0,01 | 0,41 |
+
+La recherche du point de départ d’une promenade domestique coûte 223 ms sur Yes, dont 197 ms pour les demandes de joignabilité. Aux Forges, préparer les coûts de navigation paresseux coûte 325 ms et vérifier les soins et l’âge dans la passe faune compte aussi parmi les postes visibles. Les durées inclusives se recouvrent. Le profil couvre aussi la chauffe.
+
+| Colonie | Première paire A/A | Seconde paire A/A | Étendue des quatre médianes de simulation | Étendue des moyennes de préparation |
+|---|---:|---:|---:|---:|
+| Yes | 46,07 → 46,88 | 44,80 → 38,35 | 38,35–46,88 | 12,75–13,77 |
+| Les Forges | 71,76 → 66,37 | 63,65 → 65,19 | 63,65–71,76 | 19,94–23,69 |
+
+Le temps CPU moyen de simulation varie de 33,37 à 36,98 ms sur Yes et de 50,36 à 52,63 ms aux Forges dans ces mêmes bras A/A. La série A/A précède l’ajout du chronomètre du champ pondéré. Dans chaque comparaison A/B, les deux bras portent la même instrumentation.
+
+### Essais alternés
+
+Les flèches vont du témoin vers le candidat, même quand le candidat passe en premier. Les crochets donnent le minimum et le maximum par macro-tic dans chaque bras. Toutes les valeurs sont en ms.
+
+| Essai | Colonie | Ordre | Simulation, médiane [min–max] | Préparation, moyenne |
+|---|---|---|---|---:|
+| File et choix du travail | Yes | A/B | 29,66 [17,26–133,28] → 44,15 [27,81–182,34] | 11,12 → 11,77 |
+| File et choix du travail | Yes | B/A | 40,04 [23,60–165,70] → 39,48 [26,66–166,99] | 11,90 → 10,90 |
+| File et choix du travail | Les Forges | A/B | 58,32 [26,70–181,33] → 58,59 [28,54–173,77] | 23,23 → 21,92 |
+| File et choix du travail | Les Forges | B/A | 46,77 [25,98–176,33] → 64,00 [39,09–153,27] | 20,02 → 22,70 |
+| Couche de coût minimale | Yes | A/B | 37,26 [24,87–161,93] → 33,88 [24,47–132,99] | 12,40 → 10,93 |
+| Couche de coût minimale | Yes | B/A | 44,39 [23,79–181,29] → 38,66 [20,19–150,67] | 12,56 → 12,06 |
+| Couche de coût minimale | Les Forges | A/B | 49,98 [29,54–253,26] → 72,63 [32,45–389,42] | 19,86 → 22,52 |
+| Couche de coût minimale | Les Forges | B/A | 73,36 [36,65–225,60] → 48,19 [26,41–126,31] | 24,46 → 19,09 |
+
+Le premier essai lit par quatre les têtes de la file circulaire et remplace un tri stable par une sélection directe du premier travail. Le coût CPU moyen du champ pondéré augmente dans les quatre comparaisons. Les deux modifications sont retirées. La note de perf21 signalait déjà une sélection directe du premier travail dans un essai qui remaniait aussi les indices de piles.
+
+Le second essai résout ensemble les cases où le colon peut s’arrêter et termine la couche de coût minimale. Il garde le départage par longueur de chemin, puis par ordre des candidats. Sur Yes, le compteur de contrôle trouve deux lectures et zéro case pondérée visitée dans les deux bras. Les écarts de temps total sur Yes ne peuvent donc pas être attribués à une réduction du parcours pondéré.
+
+Aux Forges, les 65 appels du chemin ciblé passent de 23 142 à 6 381 cases visitées (−72,4 %) dans les deux ordres. Leur durée cumulée passe de 42,24 à 19,02 ms en A/B et de 48,99 à 15,59 ms en B/A, soit une économie locale de 0,18 à 0,27 ms par macro-tic. La simulation entière s’inverse selon l’ordre et la préparation suit la même dispersion. Le gain mesuré se limite au calcul des trajets à plusieurs cases de contact. Le champ vide la couche entière au premier coût atteint et conserve sa frontière. Les demandes ultérieures reprennent le même ordre de parcours et retrouvent les mêmes parents.
+
+### Exactitude
+
+Le typage passe, ainsi que les 13 tests ciblés de quatre fichiers lancés avec `--maxWorkers=1`. Ils couvrent le départage par nombre de pas et la reprise vers une case plus éloignée. Le rejeu strict sur le parcours de recherche de production retrouve les mêmes messages, mondes confirmés, événements audio et octets de sauvegarde finale. Sur Yes, il compare 310 macro-tics, 1 221 messages et 1 209 paquets bruts. Aux Forges, il compare 316 macro-tics, 1 501 messages et 1 256 paquets bruts. Tous les paquets bruts comparés sont identiques, en-têtes graphiques compris.
+
+Les profils, mesures, compteurs de visites, preuves de rejeu et le diff du premier essai sont sous `tmp/perf-20261202/perf43/`.
+
+### Chrome WebGPU
+
+Le contre-contrôle de perf41 reprend les builds `96cc20b43` et `11c978047`. Le premier bras sur Yes à ×1 démarre avec 3,90 Gio libres et commence sa fenêtre à 0,75 Gio. La fenêtre est interrompue à 0,69 Gio. Après fermeture du Chrome du banc, quatre relevés donnent de 1,87 à 2,21 Gio, sous le seuil de lancement de 3 Gio. Une fenêtre est écartée. Les deux paires de perf41 et la paire ×6 du candidat restent à mesurer. La trace d’interruption est `tmp/perf-20261202/perf42/perf41-repris43-x1-yes-a1-pressure.json`.
+
+La réduction des visites du champ est conservée sur la preuve Node et le rejeu strict. Le débit dans le client à ×6 et la régularité à ×1 restent à mesurer. Dans la simulation, les recherches de promenade et le reste de la planification concentrent encore les postes dominants.
+
 ## `codex-perf42` · Contre-mesure de perf41 et préparation du Worker
 
 Le contre-contrôle utilise le schéma 495. Le témoin A est `96cc20b43` et le candidat B `11c978047`. Chaque bras ouvre un Chrome WebGPU frais sur Yes, audio et musique coupés, avec cinq secondes de chauffe et une fenêtre prévue de 50 s. Le banc vérifie les processus Chrome et Node et exige 0,7 Gio disponibles avant la fenêtre et à chaque sondage. Les compteurs Windows signalent la pagination soutenue à partir de trois sondages consécutifs à au moins 32 Mio/s en lecture de pages ou 16 Mio/s en écriture. Le serveur de Saf sur le port 5173 reste en service.
