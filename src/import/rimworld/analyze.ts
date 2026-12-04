@@ -13,6 +13,7 @@ import {RWS_MECH_KIND} from './convert-mechanoids.ts';
 import {BUILDING_MAP} from './map-buildings.ts';
 import {ITEM_MAP,APPAREL_MAP,WEAPON_MAP,STUFF_MAP,FILTH_MAP,knownItemGapOrigin} from './map-items.ts';
 import {expandedFurnitureMetal474,expandedLeisureFurnitureMetal} from '../../sim/furniture-stats.ts';
+import {additionalWorkbenchStuff483} from '../../sim/workbench-stuff-483.ts';
 import {minifiable} from '../../sim/furniture-rules.ts';
 import {extractTreeDefinition} from '../../sim/tree-transfer-rules.ts';
 import {coreRecipe} from './convert-production.ts';
@@ -105,7 +106,7 @@ export function analyzeRwsSave(save:RwsSave):RwsAnalysis {
     if(t.stuff&&m&&!isDropped(m)){
       const stuff=lookup(STUFF_MAP,t.stuff);
       const metal=stuff&&!isDropped(stuff)?stuff.to.metal:undefined;
-      if(metal!==undefined&&(expandedFurnitureMetal474(m.to.kind,metal)||expandedLeisureFurnitureMetal(m.to.kind,metal)))notes.def('buildings','matière '+t.stuff,'exact',metal);
+      if(metal!==undefined&&(expandedFurnitureMetal474(m.to.kind,metal)||expandedLeisureFurnitureMetal(m.to.kind,metal)||SCHEMA_VERSION>=483&&additionalWorkbenchStuff483(m.to.kind,metal)))notes.def('buildings','matière '+t.stuff,'exact',metal);
       else tally(notes,'buildings','matière '+t.stuff,stuff,to=>to.construction??'aucune');
     }
     if(t.def==='Bookcase'||t.def==='BookcaseSmall')for(const entry of listItems(at(t.node,'innerContainer/innerList'))){const book=readThing(entry);tally(notes,'items',book.def,lookup(ITEM_MAP,book.def));}

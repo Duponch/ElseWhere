@@ -1,4 +1,6 @@
 import {CARPET_FLOORS_355,type CarpetFloor355} from './carpet-355.ts';
+import {additionalWorkbenchStuff483} from './workbench-stuff-483.ts';
+import {SCHEMA_VERSION} from './types.ts';
 import {SHELL_FACTS_357} from './ied-traps-357.ts';
 import {MORTAR_SHELLS_404} from './mortar-shells-404.ts';
 import {SHIP_COMPUTER_CONTENT_298,SHIP_SENSORS_CONTENT_298} from './ship-computer-sensors-content-298.ts';
@@ -222,7 +224,8 @@ export function structureRoomStandable(kind: StructureKind): boolean {
 export function structureRoomMarketValue(structure: Structure): number {
   if(structure.ancientBed409)return 2.88;
   if(structure.kind==='telescope')return 350;
-  const d = coreDef(structure.kind);
+  const d = Number(SCHEMA_VERSION)>=483&&structure.kind==='hi-tech-research-bench'&&additionalWorkbenchStuff483(structure.kind,structure.material)
+    ?def(150,5000,'pass-through',{steel:100,component:10}):coreDef(structure.kind);
   const material = d.stuff && structure.material ? structure.material : undefined;
   const barricade=structure.kind==='animal-sleeping-box'||structure.kind==='barricade'||isBookcaseKind383(structure.kind)?barricadeStuff382(material):undefined;
   const factors = (structure.kind==='animal-flap'||structure.kind==='foam-turret')&&material?BUILDING_MATERIALS[material]:barricade?{workFactor:barricade.work,workOffset:barricade.offset}:material ? FURNITURE_MATERIALS[material as keyof typeof FURNITURE_MATERIALS] : undefined;
