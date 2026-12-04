@@ -126,7 +126,7 @@ test('objets graphiques résidents : retrait/restauration, frontière de chunk, 
   chunks[0]!.traverse(object=>{if(object instanceof THREE.Mesh)rebuiltMeshes.add(object);});
   const geometriesRetired=new Set<THREE.BufferGeometry>();
   for(const mesh of meshes)mesh.geometry.addEventListener('dispose',()=>geometriesRetired.add(mesh.geometry));
-  for (const alive of [[2,3,4],[3,4],[4],[],[1,2,3,4]]) {
+  for (const alive of [[1,3,4],[1,2,4],[2,3,4],[3,4],[4],[],[1,2,3,4]]) {
     world.resources=saved.filter(r=>alive.includes(r.id)); layer.update(world,false);
     expect(group.children).toEqual(chunks); expect(disposed).toBe(0);
     meshes.forEach((mesh,i)=>{

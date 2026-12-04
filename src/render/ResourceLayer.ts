@@ -130,16 +130,34 @@ function writeWindBasis(windBasis:Float32Array,windRoot:Float32Array,position:Pi
     windBasis[vertex*4]=rootSin;windBasis[vertex*4+1]=rootCos;windBasis[vertex*4+2]=flutterSin[slot]!;windBasis[vertex*4+3]=flutterCos[slot]!;
   }
 }
-function retainResources(group: THREE.Group, alive: Set<number>): void {
+const resourceIndexMasks=new WeakMap<THREE.BufferAttribute,{ids:ReadonlySet<number>;version:number}>();
+function retainResources(group: THREE.Group, alive: ReadonlySet<number>, fresh=false): void {
   for (const object of group.children) {
     const mesh = object as THREE.Mesh;
     const data=mesh.userData.resourceRanges as ResourceRangeData|undefined;
     if (!data) continue;
-    const index = mesh.geometry.index!; let count = 0;
-    for (const range of data.ranges) if (alive.has(range.id)) {
-      (index.array as Uint16Array | Uint32Array).set(data.original.subarray(range.start, range.start + range.count), count); count += range.count;
+    const index=mesh.geometry.index!,previous=resourceIndexMasks.get(index);
+    const retained=previous?.version===index.version?previous.ids:undefined;
+    let count=0,start=0,end=0,written=false,keepPrefix=!!retained||fresh;
+    const copy=()=>{
+      if(end===start)return;
+      (index.array as Uint16Array|Uint32Array).set(data.original.subarray(start,end),count);
+      count+=end-start;written=true;
+    };
+    for (const range of data.ranges){
+      const visible=alive.has(range.id);
+      if(keepPrefix){
+        if(retained?visible===retained.has(range.id):visible&&range.start===count){if(visible)count+=range.count;continue;}
+        keepPrefix=false;
+      }
+      if(!visible)continue;
+      if(range.start!==end){copy();start=range.start;}
+      end=range.start+range.count;
     }
-    index.needsUpdate = true; mesh.geometry.setDrawRange(0, count);
+    copy();
+    if(written)index.needsUpdate=true;
+    mesh.geometry.setDrawRange(0,count);
+    resourceIndexMasks.set(index,{ids:alive,version:index.version});
     // The original sphere remains a conservative bound after removal.
   }
 }
@@ -410,7 +428,7 @@ export class ResourceLayer {
       if(canopy)mesh.name='tree-canopy';mesh.userData.origamiEdgeCleanup=this.graphicsStyle.trackEdgeObject(mesh,'wear');
     }
     resizeResources(world,staging,resources,initialSizes,new Map(initialSizes),targetSizes,this.rangeBounds,this.graphicsStyle);
-    const alive=new Set([...targetSizes.keys()].flatMap(id=>{const r=resources.get(id);return r?visibleResourceKeys(world,r,this.cachedTreeUpdate?.appearance):[];}));retainResources(staging,alive);
+    const alive=new Set([...targetSizes.keys()].flatMap(id=>{const r=resources.get(id);return r?visibleResourceKeys(world,r,this.cachedTreeUpdate?.appearance):[];}));retainResources(staging,alive,true);
     for(const object of [...staging.children]){
       const mesh=object as THREE.Mesh,data=mesh.userData.resourceRanges as ResourceRangeData,position=mesh.geometry.getAttribute('position'),windRoot=new Float32Array(position.count*3),windBasis=new Float32Array(position.count*4),positions=Float32Array.from(position.array),normals=new Float32Array(mesh.geometry.getAttribute('normal').array),expand=mesh.geometry.getAttribute('origamiWearExpand'),expansions=new Float32Array(expand.array);
       for(const range of data.ranges){const id=rangeResourceId(range.id),resource=resources.get(id);if(resource?.kind!=='tree')continue;
@@ -699,7 +717,7 @@ export class ResourceLayer {
   private clearResourceChunk(key:string,previous:ResourceChunk):void {
     this.graphicsComparisonRevision++;
     this.preparedResources?.forgetContribution(key);
-    retainResources(previous.group, new Set()); previous.visibleKeys.clear(); previous.signature = '';
+    previous.visibleKeys=new Set();retainResources(previous.group,previous.visibleKeys);previous.signature = '';
     for(const id of previous.treeIds){this.treeParts.delete(id);this.treeHits.delete(id);}
     previous.treeIds=[];
     previous.treeModels=[];previous.treeCount=0;previous.anonymousTreeCount=0;
@@ -1015,7 +1033,7 @@ export class ResourceLayer {
       addCasters('trees',[...treeCanopies.values()],true,true);
       this.preparedResources?.setContribution(key,preparedIds);
       this.appendOptionalWear(group,world,sizes,sizes,sizes,false,indexedChunks?chunkResourcesById:rawResourcesById);
-      retainResources(group,visibleKeys);
+      retainResources(group,visibleKeys,true);
       const trees=new Map(rows.flatMap(({resource:r})=>r.kind==='tree'?[[r.id,r] as const]:[]));
       const treeIds=[...trees.keys()],treeSet=new Set(treeIds);
       for(const object of group.children){
