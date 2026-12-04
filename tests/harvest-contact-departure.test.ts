@@ -64,3 +64,23 @@ test('stationary contact departure rejects false stillness, altered junctions, u
  ];
  for(const mutate of mutations){const {previous,current,dt}=stationaryRecorded();mutate(previous,current);expect(confirmedContactDepartureDiagnostic(previous,current,dt)).toBe(false);}
 });
+
+test('the recorded accelerated mining departure must prove both the contact and the recovery time',()=>{
+ const previous:TravelFrameWitness={
+  position:{x:148.21212768554688,z:160.21212768554688},from:{x:148.21212768554688,z:160.21212768554688},to:{x:148.21212768554688,z:160.21212768554688},
+  start:0,end:0,time:359.4887027612642,play:2156.9322165675853,
+  segment:{from:{x:147,z:159},to:{x:148,z:160},start:2064.5741260869577,end:2066.618747826088},
+  burst:{ms:20.69999998807907,joins:4,speed:6,confirmed:2161.7},
+ };
+ const current:TravelFrameWitness={
+  position:{x:148.21212768554688,z:161.13195453836016},from:{x:148.21212768554688,z:160.21212768554688},to:{x:148.21212768554688,z:161.21212768554688},
+  start:359.4999993642171,end:359.7507241566976,time:359.73062276100666,play:2158.38373656604,
+  segment:{from:{x:148,z:160},to:{x:148,z:161},start:2157,end:2158.504347826087},
+  burst:{ms:54.299999952316284,joins:4,speed:6,confirmed:2163.2},
+ };
+ const dt=33.59999996423721;
+ expect(confirmedContactDepartureDiagnostic(previous,current,dt)).toBe(true);
+ expect(confirmedContactDepartureDiagnostic(previous,{...current,burst:undefined},dt)).toBe(false);
+ expect(confirmedContactDepartureDiagnostic(previous,{...current,burst:{...current.burst!,joins:5}},dt)).toBe(false);
+ expect(confirmedContactDepartureDiagnostic(previous,{...current,segment:{...current.segment,start:2157.01}},dt)).toBe(false);
+});

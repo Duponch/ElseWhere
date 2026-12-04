@@ -1,4 +1,4 @@
-import { assertHarvestPhase,confirmedTravelExcess,presentationStarvations,presentationSubmissionStalls,tweenedRootStep,visibleSpeedResponse } from './harvest-assertions.ts';
+import { assertHarvestPhase,confirmedTravelExcess,harvestTravelTickLimit,presentationStarvations,presentationSubmissionStalls,tweenedRootStep,visibleSpeedResponse } from './harvest-assertions.ts';
 import {confirmedContactDepartureDiagnostic} from './harvest-contact-departure.ts';
 import {captureRockCellDiagnostic} from './harvest-rock-witness.ts';
 import {qualifySubmittedHarvestPhase} from './harvest-submitted-qualification.ts';
@@ -18,6 +18,7 @@ if(!/^[a-z0-9-]+$/.test(label))throw Error('Invalid report label');
 const stats=a=>{if(!a.length)return null;const s=a.slice().sort((a,b)=>a-b);return {count:s.length,p50:s[Math.ceil(s.length*.5)-1],p95:s[Math.ceil(s.length*.95)-1],p99:s[Math.ceil(s.length*.99)-1],max:s.at(-1)};};
 const probe=`
 const visibleSpeedResponse=${visibleSpeedResponse.toString()};
+const harvestTravelTickLimit=${harvestTravelTickLimit.toString()};
 const confirmedTravelExcess=${confirmedTravelExcess.toString()};
 const confirmedContactDepartureDiagnostic=${confirmedContactDepartureDiagnostic.toString()};
 const captureRockCellDiagnostic=${captureRockCellDiagnostic.toString()};
