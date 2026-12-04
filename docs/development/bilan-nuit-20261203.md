@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 45 sont terminés et intégrés à main, qui passe au schéma 479. L'import 46 est en cours.
-- **Performances :** perf17 à perf33 sont intégrés, perf23 en partie seulement. perf34 est en cours.
+- **Performances :** perf17 à perf34 sont intégrés, perf23 en partie seulement. perf35 est en cours.
 - **À décider à ton retour, l'à-coup du minage :** voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
@@ -214,7 +214,13 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Sur Yes à ×6, le Worker gagne 1,3 ms par macro-tick, et le débit passe de 32,3–33,3 à 32,9–34,1 macro-ticks par seconde. Aux Forges, le gain reste dans la dispersion des mesures.
   - À ×1 sur Yes, l'affichage reçoit plus de mises à jour complètes, chacune moins coûteuse. Les images de plus de 50 ms passent de 16 à 11 et de 18 à 14. Une image de 348 ms reste dans une paire, passée à lire les piles.
   - Intégré après vérification sur main : typage et 239 tests dans 43 fichiers. Rejeu strict identique.
-- **perf34** vise d'abord ces longues lectures de piles à ×1 sur Yes, puis le calcul du Worker à ×6, sans changer aucune règle. Chaque lot de performance mesure désormais deux paires sans profileur à ×1 sur Yes.
+- **perf34** a borné la lecture des piles aux changements visibles et allégé la recherche de chemin.
+  - À ×1 sur Yes : la lecture des piles coûte environ 62 % de moins, chaque mise à jour graphique prend 1,1 à 1,7 ms de moins, et la pire image passe de 192 à 120 ms dans une paire, de 515 à 96 ms dans l'autre.
+  - Les grosses pointes qui restent à ×1 sont des nettoyages de mémoire du navigateur, jusqu'à 465 ms. Les longues lectures de piles vues dans perf32 et perf33 en étaient aussi : une lecture de 461 ms contenait 460 ms de nettoyage.
+  - La recherche de chemin écarte d'avance les pas qui ne peuvent pas raccourcir le trajet, avec exactement le même chemin trouvé. Hors du navigateur, la simulation gagne 0,7 à 1,7 ms par macro-tick sur Yes et 0,5 à 0,8 ms aux Forges. Dans le navigateur, le débit à ×6 varie d'une paire à l'autre, sans gain établi.
+  - Seul conflit au rebasage : l'évitement des tourelles ajouté par l'import 45. Un pillard qui évite les tourelles garde la lecture complète des coûts ; le raccourci ne s'applique qu'aux trajets ordinaires.
+  - Intégré après vérification sur main : typage et 787 tests réussis dans 112 fichiers, plus deux échecs déjà connus (déplacement de meubles, et la géothermie qui dépasse son délai sous charge). Rejeu strict identique.
+- **perf35** vise ces nettoyages de mémoire à ×1, puis la passe de faune du Worker, le plus gros poste de calcul à ×6. Chaque lot de performance mesure désormais deux paires sans profileur à ×1 sur Yes.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
