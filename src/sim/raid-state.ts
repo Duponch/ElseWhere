@@ -51,6 +51,7 @@ export interface RaidGroup {shipReactor275?:import('./ship-reactor-threats-275.t
   forcedDowned347?:number }
 export interface RaidResult {rwsAssault480?:RwsAssault480Source;concurrent341?:true;destroyed277?:number;shipReactor275?:import('./ship-reactor-threats-275.ts').ShipReactorRaidSource275;tempIncident261?:import('./temp-map-raids-261.ts').TempRaidSource261; mechanoid?:true;mechComposition?:import('./mechanoid-raid-state.ts').MechanoidRaidComposition; id:number; tick:number; reason:'defended'|'withdrawn'|'colony-down'; killed:number; downed:number; escaped:number;captured?:number;composition?:RaidComposition; originQuestId?:number;caravan261?:CaravanRaidProvenance261;memberCount261?:number }
 export interface RaidCalendar {extraMechActive261?:import('./mechanoid-raid-state.ts').MechanoidRaidGroup[];extraActive261?:RaidGroup[];extraResults261?:RaidResult[]; mechanoid?:import('./mechanoid-raid-state.ts').MechanoidRaidPolicy;mechActive?:import('./mechanoid-raid-state.ts').MechanoidRaidGroup; profile:'camp-raids-v1'|'cassandra-raids-v1'|'camp-pressure-v1'|'ship-reactor-raids-v1'; rng:number; nextCheck:number|null; serial:number; completed:number; active?:RaidGroup; last?:RaidResult; departed:RaidDeparture[];cassandra?:import('./cassandra-raids.ts').CassandraRaidAgenda;
+  deferredWater481?:import('./raid-water-spawn-481.ts').DeferredWater481;
   /** Schema 331: world faction of the last Cassandra home raid (Core
    * StoryState.lastRaidFaction), whose next raid weight is multiplied by 0.4. */
   lastFaction331?:number }

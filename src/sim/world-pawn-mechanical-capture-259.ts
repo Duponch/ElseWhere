@@ -7,6 +7,7 @@ import {campaignPhysicalCaptures} from './campaign-people.ts';
 import {captureDuckFlyerOwners256} from './duck-owner-capture-256.ts';
 import {captureCoreStartingAnimals256} from './starting-pod-state-256.ts';
 import {validMechanicalWorldPawn259} from './world-pawn-mechanical-259.ts';
+import {heldWaterOriginals481} from './raid-water-spawn-481.ts';
 import type {WorldPawnGCFacts256} from './world-pawn-gc-256.ts';
 import type {WorldPawnOwner256} from './world-pawn-state-256.ts';
 import type {CampaignState} from './world-map-state.ts';
@@ -66,6 +67,7 @@ function scan(root:CampaignState,rows:readonly Mechanical[]){
  for(const captured of campaignPhysicalCaptures(root as World))for(const slot of captured.owners.slots){const source='human:'+slot.id;ref(slot.id,source+':actual-human-holder');if(slot.pawn)actor(slot.pawn,source,!!captured.world&&slot.kind==='map');for(const p of slot.items)pile(p,source);for(const p of slot.packed)packed(p,source);}
  for(const map of registeredMaps(root)){
   const source='map';for(const m of map.mechanoids??[])actor(m,source+':mech:'+m.id,true);for(const a of map.wildlife?.animals??[])actor(a,source+':animal:'+a.id,true);
+  for(const row of heldWaterOriginals481(map))actor(row.actor,'deferred-water:'+row.actor.id,false);
   for(const f of captureDuckFlyerOwners256(map)){ref(f.holderId,'duck-holder');actor(f.animal,'duck:'+f.holderId,false);}for(const a of captureCoreStartingAnimals256(map))actor(a,'initial-pod-animal',false);
   for(const p of map.piles)pile(p,source);for(const p of map.packed)packed(p,source);for(const s of map.structures)structure(s,source);
   for(const r of map.resources)ref(r.id,'resource-namespace');for(const j of map.jobs){ref(j.id,'job-namespace');ref(j.reservedBy,'job-reservation');}for(const fire of map.fires?.items??[]){ref(fire.id,'fire-namespace');ref(fire.attachedPawnId,'actual-fire-attachment');ref(fire.attachedAnimalId,'actual-animal-fire-attachment');}for(const ember of map.fires?.embers??[])ref(ember.id,'ember-namespace');

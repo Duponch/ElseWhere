@@ -56,7 +56,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * take the checkpoint before import, without deleting foreign people.
  * A geographic game meant to be relabelled as an older
  * schema is generated with `terrain: 'historical'`. Schema 377: the timers
- * and the trail of a lead task (the task itself is kept). */
+ * and the trail of a lead task (the task itself is kept). Schema 481 keeps
+ * waiting mechanical originals and their request intact for rejection.
+ * Take number-only 480 fixtures before the water raid, without editing it. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

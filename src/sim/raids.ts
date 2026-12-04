@@ -30,6 +30,7 @@ import {chooseRaidComposition331,drawRaidFaction331} from './raid-factions-331.t
 import {raidPodsPending333} from './raid-arrival-333.ts';
 import {advanceRaidPods333} from './raid-pods-333.ts';
 import {chooseMechanoidComposition} from './mechanoid-raid-composition.ts';
+import {chooseWaterRaid481,createWaterRaid481,waterRaidCenter481} from './mechanoid-raids.ts';
 import {shipReactorBeacon275} from './ship-reactor-threats-275.ts';
 import type {RaidGroup} from './raid-state.ts';
 import {rwsAssaultDeadline480,rwsAssaultRelation480} from './raid-rws-assault-480.ts';
@@ -209,8 +210,16 @@ function startFactionRaid331(w:World,points:number,random:{rng:number},mechRando
   const s=w.raids!,draw=mechRandom??random,pick=drawRaidFaction331(w,points,()=>raidRandom(draw));
   if(!pick){if(mechRandom)s.mechanoid!.rng=mechRandom.rng;return;}
   if(pick.family==='mechanoid'){
-    const composition=chooseMechanoidComposition(points,mechRandom!,w.schemaVersion>=197&&!!s.mechanoid!.ranged);
+    const water=chooseWaterRaid481(w,points,mechRandom!);
+    const waterEntry=water?waterRaidCenter481(w,mechRandom!):undefined;
+    if(water&&!waterEntry){s.mechanoid!.rng=mechRandom!.rng;return;}
+    const composition=chooseMechanoidComposition(water?Math.fround(Math.fround(points)*Math.fround(.8)):points,mechRandom!,w.schemaVersion>=197&&!!s.mechanoid!.ranged);
     if(!composition){s.mechanoid!.rng=mechRandom!.rng;return;}
+    if(water){
+      if(createWaterRaid481(w,composition,mechRandom!,beside,waterEntry??undefined))s.lastFaction331=pick.factionId;
+      else s.mechanoid!.rng=mechRandom!.rng;
+      return;
+    }
     if(createMechanoidRaid(w,composition,mechRandom!,undefined,beside))s.lastFaction331=pick.factionId;
     return;
   }

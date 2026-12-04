@@ -4,7 +4,7 @@ import {effectiveLocal297} from './core-phase-297.ts';
 import { mergeSlowIntervals,travelEnd } from './travel-timing.ts';
 import { syncPatient } from './rescue-state.ts';
 import type { Pawn,World } from './types.ts';
-export interface StunState {sinceCore:number;untilCore:number}
+export interface StunState {sinceCore:number;untilCore:number;water481?:true}
 /** Duration is a documented calibration (45 Core ticks): published sources
  * disagree. Stun pauses an edge in place; stagger only changes its pace. */
 export function applyMeleeStun(world:World,pawn:Pawn,core:number):void {
