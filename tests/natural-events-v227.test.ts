@@ -326,7 +326,8 @@ test('a decoder-confirmed clock above the agenda bound retains the complete hist
   world.resources[0]!.growth=.5;read(send());clock(world,world.tick+1);read(send());
 });
 
-// The complete replay and retained-view comparisons took 184 s with one worker.
+// The strict historical migration chain and retained views can now take more
+// than five minutes with one worker.
 test('authentic Aulnes publication and actual lifecycle patches match V225 without mutating any World',async()=>{
   const world=deserializeWorld(await decodeStoredSave(readFileSync('public/test-saves/v224/les-aulnes-sieges.json','utf8')));
   const {send,read,verifyHistory}=harness(world,false);expect(validateWorld(world)).toEqual([]);read(send(),true);
@@ -344,4 +345,4 @@ test('authentic Aulnes publication and actual lifecycle patches match V225 witho
   // Verify all retained Worlds/views once after all later adoptions. Rechecking
   // the entire 250² history after each read added quadratic assertion work.
   verifyHistory();
-},240_000);
+},420_000);

@@ -20,6 +20,8 @@ import { fixtureBuilding } from './scenarios/deconstruction';
 import { asOldSchema,numberOnlyWorld } from './scenarios/old-schema';
 import { enclosedRoom } from './scenarios/cleanliness';
 import { initializeDeclaredFixtureTick297 } from './scenarios/initial-core-clock-v492';
+import { coreNeedPulseAt, nextCoreNeedPulse } from './scenarios/needs-cadence';
+import { restRateFactor361 } from '../src/sim/traits';
 import { SCHEMA_VERSION, TICKS_PER_DAY, type Pawn, type Structure, type World } from '../src/sim/types';
 
 const SLOW=60000;
@@ -46,6 +48,21 @@ function reload(w:World):World {
   const json=serializeWorld(w),a=deserializeWorld(json),b=deserializeWorld(json);
   expect(validateWorld(a)).toEqual([]);expect(a).toEqual(w);
   stepWorld(a,30);stepWorld(b,30);expect(a).toEqual(b);return a;
+}
+
+/** Need_Rest credits a full 150-tick interval only at each pawn's own phase. */
+function expectDoubleSleepRest(w:World,bed:Structure,sleepers:readonly [Pawn,Pawn],effectiveness:number):void {
+  const end=Math.max(...sleepers.map(p=>nextCoreNeedPulse(p.id,w.tick)));
+  const rest=sleepers.map(p=>p.rest);
+  while(w.tick<end){
+    stepWorld(w);
+    for(const [slot,p] of sleepers.entries()){
+      expect(p.state).toBe('sleeping');
+      expect(p.need).toMatchObject({kind:'sleep',phase:'sleep',bedId:bed.id,target:bedSlotCell(bed,slot as 0|1)});
+      if(coreNeedPulseAt(p.id,w.tick))rest[slot]!+=100*150/26250*effectiveness*restRateFactor361(p);
+      expect(p.rest).toBeCloseTo(rest[slot]!,12);
+    }
+  }
 }
 
 describe('schema 363: Core table (3×3), double sleeping spot, double bedroll and wall lamp', () => {
@@ -143,7 +160,7 @@ describe('schema 363: Core table (3×3), double sleeping spot, double bedroll an
   for(let i=0;i<300&&![a,b].every(p=>p.need?.kind==='sleep'&&p.need.phase==='sleep'&&p.moveCooldown===0);i++){stepWorld(w);if(a.need?.kind==='sleep'&&a.need.phase==='travel')saved??=serializeWorld(w);}
   expect({x:a.x,z:a.z}).toEqual(bedSlotCell(spot,0));expect({x:b.x,z:b.z}).toEqual(bedSlotCell(spot,1));
   // Ground rest: the spot sleeps like the single sleeping spot (0.8).
-  const rest=[a.rest,b.rest];stepWorld(w,4);expect(a.rest).toBeGreaterThan(rest[0]!);expect(b.rest).toBeGreaterThan(rest[1]!);
+  expectDoubleSleepRest(w,spot,[a,b],.8);
   expect(validateWorld(w)).toEqual([]);
   expect(saved).toBeDefined();const c=deserializeWorld(saved!);expect(validateWorld(c)).toEqual([]);
   reload(w);
@@ -170,7 +187,7 @@ describe('schema 363: Core table (3×3), double sleeping spot, double bedroll an
   for(const s of [p,q]){s.rest=10;s.needCooldown=0;s.planCooldown=0;s.schedule.fill('anything');}
   for(let i=0;i<400&&![p,q].every(s=>s.need?.kind==='sleep'&&s.need.phase==='sleep'&&s.moveCooldown===0);i++)stepWorld(w);
   expect({x:p.x,z:p.z}).toEqual(bedSlotCell(bedroll,0));expect({x:q.x,z:q.z}).toEqual(bedSlotCell(bedroll,1));
-  const rest=[p.rest,q.rest];stepWorld(w,4);expect(p.rest).toBeGreaterThan(rest[0]!);expect(q.rest).toBeGreaterThan(rest[1]!);
+  expectDoubleSleepRest(w,bedroll,[p,q],bedRestEffectiveness(bedroll));
   expect(validateWorld(w)).toEqual([]);
   reload(w);
  }, SLOW);

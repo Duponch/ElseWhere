@@ -5,6 +5,8 @@ import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {heldCasketRemovalPermitted259} from './world-pawn-casket-259.ts';
 import type {CampMapRemoved256} from './world-pawn-map-removed-256.ts';
 import {cleanMapRemovedMechanical259} from './world-pawn-mechanical-259.ts';
+import {heldWaterOriginals481,waterSpawnStun481} from './raid-water-spawn-481.ts';
+import {effectiveCore297} from './core-phase-297.ts';
 import {clearActualGuest259} from './world-affiliation-259.ts';
 import {detachHiveInsect256} from './cave-hive-lifecycle-256.ts';
 import {CORE_STARTING_ARRIVAL_PROFILE_256} from './starting-pod-state-256.ts';
@@ -81,6 +83,7 @@ export function detachMapOwners(map:World,mapId:number,tile:number,removalPlan?:
  const animals:AbandonedMapContents['animals']=animalRows.map(row=>{const animal=row.animal;detachHiveInsect256(map,animal);cleanMapRemovedAnimal256(animal,map.tick);const items=map.schemaVersion>=256?map.piles.filter(i=>i.owner.type==='inventory'&&i.owner.pawnId===animal.id):[],packed=map.schemaVersion>=256?map.packed.filter(p=>p.owner.type==='inventory'&&p.owner.pawnId===animal.id):[];return {...row,animal,...animalHolders.has(animal.id)?{carriedById:animalHolders.get(animal.id)!}:{},...items.length?{items}:{},...packed.length?{packed}:{}};});
  // Real DeSpawn interrupts local jobs/Lord goals but preserves physical timers.
  if(Number(map.schemaVersion)===259||Number(map.schemaVersion)===260||(Number(map.schemaVersion)===261||(Number(map.schemaVersion)===262||isSchema263OrLater(Number(map.schemaVersion))))){for(const m of map.mechanoids??[])cleanMapRemovedMechanical259(m,map.tick);if(map.raids?.mechActive)delete map.raids.mechActive;}
+ if(map.raids?.deferredWater481)for(const {actor,stunCore} of heldWaterOriginals481(map))waterSpawnStun481(actor,stunCore,effectiveCore297(map));
  // The actual261 removal retires the additional local Lord header too. Its
  // original actors are transferred by MapRemoved; the array owns no copies.
  if((Number(map.schemaVersion)===261||(Number(map.schemaVersion)===262||isSchema263OrLater(Number(map.schemaVersion))))&&map.raids&&Object.hasOwn(map.raids,'extraMechActive261'))delete map.raids.extraMechActive261;

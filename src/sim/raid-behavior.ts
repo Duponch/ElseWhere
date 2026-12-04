@@ -25,7 +25,7 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
   if(p.melee?.strike||p.shooting?.stance?.phase==='cooldown'){p.state='idle';return;}
   processKidnapDuty261(w,p);
   if(processPhysicalKidnap261(w,p,getBlocked,budget,getLight)==='handled')return;
-  const caravan=raidGroup261(w,r.group)?.caravan261;
+  const owner=raidGroup261(w,r.group),caravan=owner?.caravan261;
   if(!r.exiting&&caravan?.kind==='defend-caravan'){
     // The original provisional non-fighters explicitly serve as carriers;
     // true trader/guard IDs came from their birth producer, never their names.
@@ -41,7 +41,7 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
     if(distanceSquared(p,caravan.defendSpot)>28**2){moveToward(w,p,caravan.defendSpot,false,getBlocked,budget,false,getLight);r.goal=p.path.at(-1)??null;}
     else{p.path=[];r.goal=null;p.state='idle';}return;
   }
-  const group=!r.exiting?raidGroup261(w,r.group):undefined,stage=raidStaging330(group)?group!.stage330:undefined;
+  const group=r.exiting?undefined:owner,stage=raidStaging330(group)?group!.stage330:undefined;
   if(stage){
     // Schema 333 groups each stage at their own arrival point (Core: a Lord a group).
     const point=raidStagePoint333(group!.arrival333,group!.members,p.id)??stage.point;
@@ -69,7 +69,7 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
   if(!p.path.length){
     if(!budget.remaining||p.planCooldown&&!searched){p.state='idle';return;}
     budget.remaining--;p.planCooldown=20;
-    const route=raidRoute(w,p,r.exiting,getBlocked());if(!route){p.state='idle';r.goal=null;return;}
+    const route=raidRoute(w,p,r.exiting,getBlocked(),undefined,!owner?.rwsAssault480);if(!route){p.state='idle';r.goal=null;return;}
     p.path=route.path;r.goal=route.goal;
     if(route.barrier){p.melee={order:{targetId:route.barrier.id,startedDowned:false,structure:true},strike:null};r.goal=null;processMelee(w,p,getBlocked,budget,getLight);return;}
   }

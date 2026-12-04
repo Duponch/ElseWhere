@@ -39,8 +39,14 @@ describe('RimWorld imported production orders',()=>{
   const bill=w.structures[w.structures.length-1]!.bills![0]!;
   expect(bill).toMatchObject({recipe,mode:'times',target:3,filters:{cloth:true}});
   expect(bill.filters['light-leather']).toBeUndefined();
-  expect(validBillSettings(bill,recipe,399)).toBe(false);
-  expect(validBillSettings(bill,recipe,400)).toBe(true);
+  expect(validBillSettings(bill,recipe,w.schemaVersion)).toBe(true);
+  expect(bill.filters['sheep-wool']).toBe(false);
+  expect(validBillSettings(bill,recipe,400)).toBe(false);
+  const historical=newCookingBill(bill.id,recipe,400);
+  configureImportedBill(historical,parseXml('<li><ingredientFilter><allowedDefs><li>Cloth</li></allowedDefs></ingredientFilter></li>'),'Make_Apparel_TribalHeaddress',new Map());
+  expect(historical.filters).not.toHaveProperty('sheep-wool');
+  expect(validBillSettings(historical,recipe,399)).toBe(false);
+  expect(validBillSettings(historical,recipe,400)).toBe(true);
   expect(PRODUCTION_RECIPES[recipe]).toMatchObject({units:50,workTicks:600});
   expect(stationAccepts({kind:'electric-tailor-bench'},recipe)).toBe(true);
   expect(stationAccepts({kind:'tailor-bench'},recipe)).toBe(true);

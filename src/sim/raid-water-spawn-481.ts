@@ -1,0 +1,86 @@
+import {effectiveCore297} from './core-phase-297.ts';
+import {captureStandability} from './furniture-travel.ts';
+import {nextMapHashTick481} from './raid-water-plan-481.ts';
+import {shipCasketMechanicalReferences277} from './ship-casket-notifications-277.ts';
+import {healthRandom} from './health.ts';
+import type {Mechanoid} from './mechanoid-state.ts';
+import type {World} from './types.ts';
+
+export const DEFERRED_WATER_SCHEMA_481=481;
+
+export interface WaterSpawnPayload481 {
+  actor:Mechanoid;
+  /** ThingIDs are original for RWS and follow the allocated ID for native births. */
+  thingId:string;
+  /** A held stance does not tick until the original spawns. */
+  stunCore:number;
+}
+
+export interface WaterSpawnRequest481 {
+  owner:{raidId:number}|{lordId:number;madeAtCore:number;awakeAtCore:number};
+  large:boolean;
+  mapUniqueId:number;
+  startedAtCore:number;
+  intervalCore:number;
+  nextCore:number;
+  pending:WaterSpawnPayload481[];
+}
+
+export interface DeferredWater481 {nextCore:number;requests:WaterSpawnRequest481[]}
+
+export interface WaterRaidArrival481 {mapUniqueId:number;startedAtCore:number}
+
+export const heldWaterOriginals481=(w:World):WaterSpawnPayload481[]=>w.raids?.deferredWater481?.requests.flatMap(r=>r.pending)??[];
+
+export function mechanoidsAndCasketIds481(w:World,registered?:Iterable<number>):Set<number> {
+  const ids=new Set(registered);
+  for(const items of [w.pawns,w.piles,w.structures,w.jobs,w.resources,w.stockpiles,w.growingZones,w.wildlife?.animals??[],w.mechanoids??[],shipCasketMechanicalReferences277(w)])for(const row of items)ids.add(row.id);
+  for(const p of w.packed)ids.add(p.building.id);
+  return ids;
+}
+
+export function waterSpawnStun481(actor:Mechanoid,stunCore:number,core:number):void {
+  if(actor.state==='dead'||stunCore<=0)return;
+  actor.stun={sinceCore:core,untilCore:core+stunCore};
+  if(stunCore>120)actor.stun.water481=true;
+}
+
+export function promoteWaterOriginal481(w:World,request:WaterSpawnRequest481,row:WaterSpawnPayload481,core:number):void {
+  const {actor}=row,dx=Math.floor(w.width/2)-actor.x,dz=Math.floor(w.height/2)-actor.z;
+  const initialHeading=Math.floor(healthRandom(w)*4)*Math.PI/2;
+  actor.heading=dx===0&&dz===0?initialHeading:Math.abs(dx)>Math.abs(dz)?Math.sign(dx)*Math.PI/2:dz<0?Math.PI:0;
+  if('raidId'in request.owner)actor.raid={group:request.owner.raidId,goal:null};
+  else actor.temple={group:request.owner.lordId,madeAtCore:request.owner.madeAtCore,awakeAtCore:request.owner.awakeAtCore,goal:null};
+  waterSpawnStun481(actor,row.stunCore,core);
+  (w.mechanoids??=[]).push(actor);
+}
+
+export function enqueueWaterRequests481(w:World,requests:readonly WaterSpawnRequest481[]):void {
+  if(!requests.length)return;
+  const pending=w.raids!.deferredWater481;
+  const nextCore=Math.min(...requests.map(r=>r.nextCore));
+  if(pending){pending.requests.push(...requests);pending.nextCore=Math.min(pending.nextCore,nextCore);}
+  else w.raids!.deferredWater481={nextCore,requests:[...requests]};
+}
+
+/** No roster search between deadlines. Each admitted request promotes one
+ * original at a time. Blocked prepared destinations wait for the next turn. */
+export function advanceWaterSpawns481(w:World,core=effectiveCore297(w)):boolean {
+  const calendar=w.raids,queue=calendar?.deferredWater481;
+  if(!calendar||!queue||core<queue.nextCore)return false;
+  const stand=captureStandability(w);
+  for(const request of queue.requests){
+    if(core<request.nextCore)continue;
+    const row=request.pending[0]!;
+    if(stand(row.actor)){
+      request.pending.shift();promoteWaterOriginal481(w,request,row,core);
+      w.events.push({tick:w.tick,type:'command',message:'Un mécanoïde émerge de l’eau.'});
+      if(w.events.length>80)w.events.shift();
+    }
+    request.nextCore=nextMapHashTick481(core+1,request.mapUniqueId,request.intervalCore);
+  }
+  queue.requests=queue.requests.filter(r=>r.pending.length);
+  if(queue.requests.length)queue.nextCore=Math.min(...queue.requests.map(r=>r.nextCore));
+  else delete calendar.deferredWater481;
+  return true;
+}

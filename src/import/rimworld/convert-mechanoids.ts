@@ -18,6 +18,7 @@ import {createMechaMedicalRecord} from '../../sim/mechanoid-health.ts';
 import {validateMechanoidMedicalRecord} from '../../sim/injury-validation.ts';
 import {actualMechanicalBirthFaction259} from '../../sim/mechanoid-world-faction-259.ts';
 import {effectiveCore297} from '../../sim/core-phase-297.ts';
+import {importDeferredWater481} from './import-deferred-water-481.ts';
 
 export const RWS_MECH_KIND:Readonly<Record<string,MechanoidKind>>={Mech_Scyther:'scyther',Mech_Lancer:'lancer',Mech_Pikeman:'pikeman',Mech_CentipedeBurner:'centipede-burner'};
 const rawBodies:Readonly<Record<MechanoidKind,string>>={scyther:'Scyther',lancer:'Lancer',pikeman:'Pikeman','centipede-burner':'MechanicalCentipede'};
@@ -33,7 +34,7 @@ export function coreMechanoidPart(kind:MechanoidKind,body:string|undefined,index
  return mechanoidBodyModel(kind).parts[kind==='centipede-burner'?index:index===5?6:index===6?5:index]?.id;
 }
 
-function importMechHealth(ctx:ImportContext,t:RwsThing,m:Mechanoid):void {
+export function importMechHealth(ctx:ImportContext,t:RwsThing,m:Mechanoid):void {
  const {w,notes}=ctx,hediffs=items(t.node,'healthTracker/hediffSet/hediffs');
  if(!hediffs.length){const state=text(t.node,'healthTracker/healthState');if(state==='Down'||state==='Dead')notes.lost('health',`${t.def} : pose clinique ${state} sans blessure mécanique représentable.`);return;}
  const model=mechanoidBodyModel(m.mechKind),partOf=(h:XmlNode)=>coreMechanoidPart(m.mechKind,text(h,'part/body'),num(h,'part/index'));
@@ -144,7 +145,7 @@ export function importRwsMechanoids(ctx:ImportContext):void {
  const {map,w,save,notes}=ctx,sources=map.things.filter(t=>t.cls==='Pawn'&&t.def.startsWith('Mech_'));
  // All ambient generated mechanical actors belong to the generated base,
  // not the authoritative source. No extra Scyther/Pikeman remains here.
- if(!sources.length&&!w.mechanoids?.length)return;
+ if(!sources.length&&!w.mechanoids?.length){importDeferredWater481(ctx,new Map());return;}
  const originals=new Map<string,{thing:RwsThing;actor:Mechanoid}>();
  for(const t of sources){
   notes.countBefore('colonists');
@@ -164,4 +165,5 @@ export function importRwsMechanoids(ctx:ImportContext):void {
  }
  w.mechanoids=[...originals.values()].map(x=>x.actor);
  importMechDuties(ctx,originals);
+ importDeferredWater481(ctx,originals);
 }

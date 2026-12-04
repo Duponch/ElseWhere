@@ -8,6 +8,9 @@ import {mechRaidGroups261,multiRaid261,beginMechanicalMulti261} from './mechanic
 import {retainRaidResult261} from './temp-map-raids-261.ts';
 import {tempMapModern261} from './temp-map-incidents-261.ts';
 import {registeredCampaign,registeredMapId} from './world-map-context.ts';
+import {effectiveCore297} from './core-phase-297.ts';
+import {DEFERRED_WATER_SCHEMA_481,enqueueWaterRequests481,heldWaterOriginals481,promoteWaterOriginal481,type WaterSpawnRequest481} from './raid-water-spawn-481.ts';
+import {canUseWaterArrival481,nextMapHashTick481,partitionWaterSpawns481,resolveWaterSpawnCenter481,WATER_SPAWN_DELAY_CORE_481,type WaterSpawnCenter481} from './raid-water-plan-481.ts';
 import { captureStandability } from './furniture-travel.ts';
 import { raidEntries,atMapEdge } from './raid-space.ts';
 import { raidRandom } from './raid-state.ts';
@@ -72,6 +75,54 @@ function adoptMechanoidRaid(w:World,composition:MechanoidRaidComposition,random:
 /** concurrent341: schema 341 raid arriving while a raid slot is taken. */
 export function createMechanoidRaid(w:World,composition:MechanoidRaidComposition,random:{rng:number},sites?:Cell[],concurrent341=false):MechanoidRaidGroup|null {
  return adoptMechanoidRaid(w,composition,random,sites,undefined,undefined,concurrent341);
+}
+
+/** Core admits the water strategy against the staged mechanical weight 1. */
+export function chooseWaterRaid481(w:World,points:number,random:{rng:number}):boolean {
+  if(w.schemaVersion<DEFERRED_WATER_SCHEMA_481||points<=500||!canUseWaterArrival481(w))return false;
+  const weight=Math.fround(Math.min(.25,(points-500)/2000));
+  return raidRandom(random)*(1+weight)>=1;
+}
+
+/** The queue keeps the original published cohort. Each member joins its
+ * combat controller when its physical spawn becomes visible. */
+export function waterRaidCenter481(w:World,random:{rng:number}):WaterSpawnCenter481|null {
+  return resolveWaterSpawnCenter481(w,waterRange481(random));
+}
+
+const waterRange481=(random:{rng:number})=>({range:(min:number,max:number)=>min+Math.floor((max-min)*raidRandom(random))});
+
+export function createWaterRaid481(w:World,composition:MechanoidRaidComposition,random:{rng:number},concurrent341:boolean,entry?:WaterSpawnCenter481):MechanoidRaidGroup|null {
+  const calendar=w.raids,stamp=actualMechanicalBirthFaction259(w.worldFactions),count=composition.roster.length;
+  const mapUniqueId=calendar?.cassandra?.nativePhoebe382?.mapUniqueId??registeredMapId(w);
+  if(w.schemaVersion<DEFERRED_WATER_SCHEMA_481||calendar?.profile!=='cassandra-raids-v1'||!calendar.mechanoid||!stamp||mapUniqueId===undefined||
+    !validMechanoidComposition(composition,!!calendar.mechanoid.ranged)||!Number.isSafeInteger(w.nextId+count)||!Number.isSafeInteger(calendar.serial+1)||
+    (w.mechanoids?.length??0)+heldWaterOriginals481(w).length+w.pawns.length+(w.wildlife?.animals.length??0)+count>w.width*w.height||
+    !concurrent341&&(calendar.active||calendar.mechActive))return null;
+  const range=waterRange481(random),water=entry??waterRaidCenter481(w,random);if(!water)return null;
+  const id=calendar.serial+1,core=effectiveCore297(w);
+  const actors=composition.roster.map((mechKind,index):Mechanoid=>({id:w.nextId+index,mechKind,...water.center,worldFaction259:{...stamp},state:'idle',path:[],heading:0,moveCooldown:0,planCooldown:0}));
+  const thingId=(actor:Mechanoid)=>`${actor.mechKind==='centipede-burner'?'Mech_CentipedeBurner':actor.mechKind==='scyther'?'Mech_Scyther':actor.mechKind==='lancer'?'Mech_Lancer':'Mech_Pikeman'}${actor.id}`;
+  const partition=partitionWaterSpawns481(actors,water.waterCells,range,thingId);if(!partition)return null;
+  const group:MechanoidRaidGroup={id,startedAt:w.tick,phase:'assault',members:actors.map(a=>a.id),lost:[],
+    stage:{point:water.center,activatedAtCore:w.tick*10,delayCore:0},composition:{budget:composition.budget,roster:[...composition.roster]},
+    water481:{mapUniqueId,startedAtCore:core},...concurrent341?{concurrent341:true as const}:{}};
+  if(concurrent341){beginMechanicalMulti261(w);calendar.extraMechActive261!.push(group);}else calendar.mechActive=group;
+  w.nextId+=count;calendar.serial=id;calendar.nextCheck=null;calendar.mechanoid.rng=random.rng;calendar.mechanoid.lastFaction='mechanoid';
+  const requests:WaterSpawnRequest481[]=[];
+  for(const [large,rows,intervalCore] of [[false,partition.small,partition.smallIntervalCore],[true,partition.large,partition.largeIntervalCore]] as const){
+    const pending=rows.map(({actor,cell,stunCore})=>({actor:Object.assign(actor,cell),thingId:thingId(actor),stunCore}));
+    const first=pending.shift();if(!first)continue;
+    const request:WaterSpawnRequest481={owner:{raidId:id},large,mapUniqueId,startedAtCore:core,intervalCore,
+      nextCore:nextMapHashTick481(core+WATER_SPAWN_DELAY_CORE_481,mapUniqueId,intervalCore),pending};
+    promoteWaterOriginal481(w,request,first,core);
+    if(pending.length)requests.push(request);
+  }
+  enqueueWaterRequests481(w,requests);
+  w.events.push({tick:w.tick,type:'command',message:'Des mécanoïdes émergent de l’eau et passent à l’assaut.'});
+  if(w.events.length>80)w.events.shift();
+  journalLetter352(w,'threat-big','Assaut mécanique depuis l’eau',actors352(group.members));
+  return group;
 }
 export function createShipReactorMechanoidRaid275(w:World,points:number,random:{rng:number},source:ShipReactorRaidSource275):MechanoidRaidGroup|null {
  if(!isSchema275OrLater(w.schemaVersion)||!w.raids?.mechanoid)return null;

@@ -10,6 +10,7 @@ export interface MechanoidRaidPolicy {
 export interface MechanoidRaidComposition { budget:number;roster:MechanoidKind[] }
 /** Mechanical raids share the existing agenda, without human retreat state. */
 export interface MechanoidRaidGroup {
+  water481?:import('./raid-water-spawn-481.ts').WaterRaidArrival481;
   shipReactor275?:import('./ship-reactor-threats-275.ts').ShipReactorRaidSource275;
   source260?:'camp-pressure';
   /** Schema 341: a Cassandra mechanoid raid born beside another raid group. */

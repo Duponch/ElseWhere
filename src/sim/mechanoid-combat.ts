@@ -3,6 +3,7 @@ import {advanceMechPsychic417} from './psychic-lance-targets-417.ts';
 import {shiftActorPath297} from './actor-path-source-297.ts';
 import {markActorRecordSource297} from './actor-record-source-297.ts';
 import {markActorMotionSource297} from './actor-motion-source-297.ts';
+import {effectiveLocal297} from './core-phase-297.ts';
 import {recordShipCasketFilthMovement277} from './filth.ts';
 import {shipCasketCarrierOf277,syncShipCasketPassenger277} from './ship-casket-carry-277.ts';
 import {mechanicalDuty256,mechanicalOrder256,sleepingTempleMech256} from './temple-mech-duty-256.ts';
@@ -184,6 +185,7 @@ export function processMechanoidCombat(w:World,m:Mechanoid,getBlocked:Navigation
 }
 /** Called exactly once/Core by the common owner scheduler; no second clock. */
 export function advanceMechanoidCombat(w:World,m:Mechanoid,core:number,batch=mechanoidCombatBatch(w)):boolean {
+  if(m.motion&&w.phaseCore297!==undefined)m.moveCooldown=Math.max(0,m.motion.end-effectiveLocal297(w));
   if(m.psychicBerserk417!==undefined||m.health?.psychicShockUntil416!==undefined)advanceMechPsychic417(w,m,core);
   if(sleepingTempleMech256(m))return false;
   if(m.stun&&core>=m.stun.untilCore)delete m.stun;if(m.stagger&&core>=m.stagger.untilCore)delete m.stagger;

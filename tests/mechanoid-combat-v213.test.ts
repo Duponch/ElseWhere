@@ -1,5 +1,6 @@
 import { expect,test } from 'vitest';
-import { stepWorld } from '../src/sim/engine.ts';
+import { advanceWorldCore297,stepWorld } from '../src/sim/engine.ts';
+import { effectiveLocal297 } from '../src/sim/core-phase-297.ts';
 import { serializeWorld,deserializeWorld,validateWorld } from '../src/sim/serialization.ts';
 import { advanceMechanoidCombat,processMechanoidCombat,mechanoidCombatBatch,mechanoidMeleeTools } from '../src/sim/mechanoid-combat.ts';
 import { mechaMeleeHitChance } from '../src/sim/melee-statistics.ts';
@@ -48,6 +49,18 @@ test('one navigation budget handles an inaccessible LOS candidate and the real r
   expect(budget.remaining).toBe(0);expect(w.rng).toBe(rng);expect(m.melee).toBeUndefined();
   expect(m.raid?.goal).toEqual({x:8,z:48});expect(m.motion?.from).toEqual({x:10,z:48});expect(m.x).toBe(9);
   expect(validateWorld(w)).toEqual([]);
+});
+
+test('a moving Scyther can be saved between two local-tick boundaries',()=>{
+  const {w,m}=mechanoidCombatCamp(),light=new LightEnvironmentCache();
+  processMechanoidCombat(w,m,()=>blockedCells(w),{remaining:1,pairs:32768},()=>light.read(w));
+  const edge=structuredClone(m.motion);
+  expect(edge).toBeDefined();
+  for(let i=0;i<3;i++)advanceWorldCore297(w);
+  expect(m.motion).toEqual(edge);
+  expect(m.moveCooldown).toBeCloseTo(edge!.end-effectiveLocal297(w),12);
+  const saved=serializeWorld(w);
+  expect(serializeWorld(deserializeWorld(saved))===saved).toBe(true);
 });
 
 test('expiring a mechanical chase clears its intention during an edge or recovery while preserving physical owners',()=>{
