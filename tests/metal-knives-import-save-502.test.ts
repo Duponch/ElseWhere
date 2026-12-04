@@ -12,7 +12,7 @@ import {addMaterial} from '../src/sim/materials.ts';
 import {medicalCamp} from './scenarios/health.ts';
 import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema.ts';
 
-const knife=(stuff:string,health=40)=>readThing(parseXml(`<thing Class="ThingWithComps"><def>MeleeWeapon_Knife</def><id>MeleeWeapon_Knife${stuff}9999</id><map>0</map><pos>(10, 0, 9)</pos><stackCount>1</stackCount><stuff>${stuff}</stuff><health>${health}</health><quality>Good</quality></thing>`));
+const knife=(stuff:string,health=40)=>readThing(parseXml(`<thing Class="ThingWithComps"><def>MeleeWeapon_Knife</def><id>MeleeWeapon_Knife${stuff}9999</id><map>0</map><pos>(10, 0, 10)</pos><stackCount>1</stackCount><stuff>${stuff}</stuff><health>${health}</health><quality>Good</quality></thing>`));
 
 test('RWS preserves the exact five metallic knife identities and the separate historical jade object',()=>{
  for(const [stuff,item] of [['Steel','steel-knife'],['Uranium','uranium-knife'],['Silver','silver-knife'],['Gold','gold-knife'],['Plasteel','plasteel-knife'],['Jade','jade-knife']] as const)
@@ -21,7 +21,7 @@ test('RWS preserves the exact five metallic knife identities and the separate hi
  const save=readRwsSave(readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8'));
  const source=knife('Uranium',137);save.maps[0]!.things.push(source);
  const converted=convertRwsSave(save,{planet:false}),pile=converted.world.piles.find(row=>row.item==='uranium-knife')!;
- expect(pile).toMatchObject({quantity:1,owner:{type:'ground',x:10,z:9},weapon:{quality:'good',hitPoints:137}});
+ expect(pile).toMatchObject({quantity:1,owner:{type:'ground',x:10,z:10},weapon:{quality:'good',hitPoints:137}});
  expect(source.stuff).toBe('Uranium');expect(validateWorld(converted.world)).toEqual([]);
  expect(deserializeWorld(serializeWorld(converted.world))).toEqual(converted.world);
 });
