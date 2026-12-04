@@ -39,7 +39,7 @@ test.each(['crashlanded','lost-tribe','rich-explorer','naked-brutality'] as cons
  const actualBirths=request.roster.map(descriptor=>observed.births.find(row=>row.id===descriptor.birthId496)!);
  expect(actualBirths.every(Boolean)).toBe(true);
  const capture=captureStartingDraftBirths496(d,request)!;
- const origin=originalStartingRelations496(capture);
+ const origin=originalStartingRelations496(capture,SCHEMA_VERSION);
  const beforeTransfer=observed.births.length;
  const originals=constructDeliveredStartingOriginalRoster256(request,{version:SCHEMA_VERSION,nextId:d.nextThingId,factions:d.factions,knownPeople:new Map(),knownThingIds:new Set(),context:{seed:123,width:250,height:250},absoluteCore:3600000,born496:capture});
  expect(observed.births).toHaveLength(beforeTransfer);

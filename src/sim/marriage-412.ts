@@ -10,13 +10,13 @@ import {perceivedWeather} from './weather.ts';
 import {outdoorTemperature} from './temperature.ts';
 import {captureStandability} from './furniture-travel.ts';
 import {hourOfDay} from './schedule.ts';
-import {replaceRelationshipLinks} from './relationship-runtime.ts';
+import {replaceRelationshipLinks,transitionDirectPartners499} from './relationship-runtime.ts';
 import {addRomanceMemory} from './romance-memories.ts';
 import {partyArea292,partyCells292} from './party-space-292.ts';
 import {partyBusy292,partyCapable292,partyCivil292,partyDanger292,partyRoll292} from './party-rules-292.ts';
 import type {PartyActive292,PartyState292} from './party-state-292.ts';
 import type {RoomTopology} from './room-topology.ts';
-import type {RelationshipLink} from './relationship-state.ts';
+import {COMPLETE_DIRECT_RELATIONS_SCHEMA_499,type RelationshipLink} from './relationship-state.ts';
 import type {Cell,Pawn,World} from './types.ts';
 
 export const WEDDING_WAIT_CORE_412=5000, WEDDING_VOWS_CORE_412=2500, WEDDING_RECEPTION_CORE_412=7500, WEDDING_TIMEOUT_CORE_412=120000;
@@ -99,8 +99,12 @@ export function weddingPosition412(party:PartyActive292,pawnId:number):Cell|unde
 export function completeWedding412(world:World,party:PartyActive292,people:ReadonlyMap<number,Pawn>,present:ReadonlySet<number>):void {
  const wedding=party.wedding412!,first=people.get(party.organizerId)!,second=people.get(wedding.partnerId)!;
  const a=Math.min(first.id,second.id),b=Math.max(first.id,second.id);
- const links=(world.relationships?.links??[]).filter(l=>!(l.aId===a&&l.bId===b&&(l.kind==='fiance'||l.kind==='ex-spouse')));
- if(!replaceRelationshipLinks(world,[...links,{kind:'spouse',aId:a,bId:b,recordedAt:world.tick}]))return;
+ if(world.schemaVersion>=COMPLETE_DIRECT_RELATIONS_SCHEMA_499){
+  if(!transitionDirectPartners499(world,a,b,['fiance','ex-spouse'],'spouse'))return;
+ }else{
+  const links=(world.relationships?.links??[]).filter(l=>!(l.aId===a&&l.bId===b&&(l.kind==='fiance'||l.kind==='ex-spouse')));
+  if(!replaceRelationshipLinks(world,[...links,{kind:'spouse',aId:a,bId:b,recordedAt:world.tick}]))return;
+ }
  wedding.marriedAtCore=world.tick*10;
  addRomanceMemory(first,second.id,'newlywed',world.tick);
  addRomanceMemory(second,first.id,'newlywed',world.tick);

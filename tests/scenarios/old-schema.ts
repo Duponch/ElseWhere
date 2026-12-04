@@ -97,7 +97,10 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * family and goods together for rejection. Neutral 495 fixtures use the
  * historical birth constructor. Schema 497 removes the extra biometric
  * bill filter when projecting a fixture. Schema 498 uses the existing
- * prepared assault manifests: do not rewrite any saved wardrobe. */
+ * prepared assault manifests: do not rewrite any saved wardrobe. Schema 499
+ * keeps all direct relationship types. Keep their dates and endpoints intact
+ * for a pre-499 rejection fixture. For neutral migration use a graph already
+ * admitted by the old contract. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

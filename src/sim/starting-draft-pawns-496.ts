@@ -181,7 +181,7 @@ export function originalStartingGear496(capture:CapturedStartingBirths496,descri
  originalStartingPawn496(capture,descriptor);
  return captures.get(capture)!.state.births.get(descriptor.serial)!.gear;
 }
-export function originalStartingRelations496(capture:CapturedStartingBirths496):ReturnType<typeof captureRepresentedOriginRelationships496>&{relatives:readonly OriginPerson496[]} {
+export function originalStartingRelations496(capture:CapturedStartingBirths496,version:number):ReturnType<typeof captureRepresentedOriginRelationships496>&{relatives:readonly OriginPerson496[]} {
  const proof=captures.get(capture);if(!proof)throw Error('Le registre des proches ne correspond pas au départ choisi.');
- return {...captureRepresentedOriginRelationships496(proof.state.origins),relatives:[...proof.state.relatives.values()]};
+ return {...captureRepresentedOriginRelationships496(proof.state.origins,version),relatives:[...proof.state.relatives.values()]};
 }

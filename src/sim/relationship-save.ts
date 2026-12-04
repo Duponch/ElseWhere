@@ -1,4 +1,4 @@
-import { CONCURRENT_PARTNER_VERSION, MAX_RELATIONSHIP_LINKS, RELATIONSHIP_KINDS, RELATIONSHIP_VERSION, captureRelationshipIndex,
+import { COMPLETE_DIRECT_RELATIONS_SCHEMA_499, CONCURRENT_PARTNER_VERSION, MAX_RELATIONSHIP_LINKS, RELATIONSHIP_KINDS, RELATIONSHIP_VERSION, captureRelationshipIndex,
   isLivingRelationshipPerson, relationshipLinkCompare, type OfferedRelationship,
   type RelationshipPeople, type RelationshipState } from './relationship-state.ts';
 import { validHumanAge } from './human-age.ts';
@@ -82,14 +82,16 @@ export function validateRelationships(state: unknown, context: RelationshipConte
     if (parents.size > 2) { errors.push('Sibling component has more than two known parents.'); return false; }
   }
   const index = captureRelationshipIndex(state);
-  const pairLinks = new Map<string, Set<string>>();
+  const pairLinks = version < COMPLETE_DIRECT_RELATIONS_SCHEMA_499 ? new Map<string, Set<string>>() : undefined;
   const legacyLivingPartners = version < CONCURRENT_PARTNER_VERSION ? new Set<number>() : undefined;
   const components = new Set<number>();
   for (const link of state.links) {
     components.add(index.component(link.aId)); components.add(index.component(link.bId));
-    const key = `${Math.min(link.aId, link.bId)}:${Math.max(link.aId, link.bId)}`;
-    const kinds = pairLinks.get(key) ?? new Set<string>();
-    kinds.add(link.kind); pairLinks.set(key, kinds);
+    if (pairLinks) {
+      const key = `${Math.min(link.aId, link.bId)}:${Math.max(link.aId, link.bId)}`;
+      const kinds = pairLinks.get(key) ?? new Set<string>();
+      kinds.add(link.kind); pairLinks.set(key, kinds);
+    }
     // Core stores direct relations per pair. A spouse and another living
     // lover are valid concurrent facts, even without an Ideology expansion.
     // Pair history, endpoints and ancestry still have their own invariants.
@@ -101,7 +103,7 @@ export function validateRelationships(state: unknown, context: RelationshipConte
       }
     }
   }
-  for (const [key, kinds] of pairLinks) {
+  for (const [key, kinds] of pairLinks ?? []) {
     const [aId, bId] = key.split(':').map(Number);
     const kin = index.kinds(aId, bId).some(kind => kind === 'parent' || kind === 'child' || kind === 'sibling');
     if (kin && [...kinds].some(kind => kind !== 'parent' && kind !== 'sibling')) errors.push('Close family has a contradictory couple link.');
