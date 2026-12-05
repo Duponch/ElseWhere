@@ -4,8 +4,8 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 
 ## En bref
 
-- **Jeu :** les imports 39 à 57 sont terminés et intégrés à main, qui passe au schéma 520. L'import 58 est en cours.
-- **Performances :** perf17 à perf57 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42 et perf50 à perf52 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf58 est en cours.
+- **Jeu :** les imports 39 à 60 sont terminés et intégrés à main, qui passe au schéma 535. L'import 61 est en cours.
+- **Performances :** perf17 à perf57 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42 et perf50 à perf52 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf58 n'a pu que préparer sa mesure, faute de mémoire ; perf59 est en cours.
 - **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
@@ -269,6 +269,13 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **Contrôles :** typage et 74 fichiers liés verts ; Yes, Test et GeneratedSave à 600 ticks, recharges exactes.
 - **Reste :** le réemploi d'une personne existante comme auteur, les effets des liens de naissance, la naissance des chefs, d'autres cas cliniques et la durabilité de certains vêtements.
 
+### Imports 58 à 60 (schémas 521 à 535, intégrés ensemble)
+
+- **Naissance des proches et des chefs (58) :** le livre de départ et les proches des colons naissent comme dans Core ; les chefs des villes naissent sur le flux du monde et gardent leur nom affiché. Parkas et blousons neufs ont la durabilité de Core, le lit simple compte sa qualité au repos, et un auteur refusé par la clinique est retiré au sort.
+- **Repos et lits (59) :** la capacité clinique au repos des humains et des animaux, les affections et les drogues comptent dans la fatigue éveillée ; le premier assaillant pirate porte l'équipement de Core ; lits et recherches de survie sont raccordés à leurs prérequis ; coups du pic, rendement et tirages des gisements suivent Core.
+- **Dressage, froid des insectes, dépeçage (60) :** le dressage réserve une vraie nourriture (533) ; le froid ralentit les insectes (534) ; après un gros dépeçage, la réserve de dépôt reste bornée (535).
+- **Contrôles :** 26 fichiers, 157 cas verts à l'intégration. Un seul échec, `raid-drifter-529` : il dépasse le délai par défaut de 30 s sous charge (34 s), sans assertion en échec. L'import 61 lui donne un délai adapté.
+
 ### Tourelles en blocs (4 décembre, à ta demande)
 
 - Les cinq tourelles (mini-tourelle, autocanon, uranium, mousse et mortier) reprennent le style du reste du jeu : blocs droits, canons carrés, socles alignés. Leurs pièces octogonales arrondies et leurs pieds en étoile ont disparu.
@@ -475,7 +482,7 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **perf56 :** pourquoi Yes s'affichait moins vite en pause qu'à ×1. À la première pause après le chargement, le préchauffage des panneaux remesurait les mêmes textes à chaque tranche. Leurs largeurs sont maintenant gardées pendant la préparation de chaque panneau (le cache est invalidé à tout changement de police). Le préchauffage coûte 1,04 ms par image au lieu de 1,84 ; la première pause passe de 234,7 à 256,8 et de 223,2 à 235,0 images/s selon l'ordre de passage, et le p95 baisse de 3,0 à 3,6 ms. Les images en pause sont identiques au pixel près. À ×1, ce code n'est pas appelé ; l'écart mesuré après reprise reste dans la dispersion et sera vérifié.
 - **perf57 :** les tranches du préchauffage en pause réutilisent la mise en page tant que la page, la fenêtre et les polices ne changent pas. Le préchauffage coûte 0,64 ms par image au lieu de 1,16 (5 mises en page au lieu de 922). Première pause sur Yes : 273–284 → 315 images/s, p95 15,6 → 8,0 ms ; une seule fenêtre valide pour cette version, la mémoire en a écarté quatre. La carte en pause et sept panneaux sont identiques au pixel près. Ma première demande de mesure a échoué faute de mémoire, en partie à cause de deux lancements de tests qui se chevauchaient par erreur ; c'est corrigé.
 - **Point à trancher :** la vitesse à ×1 juste après la reprise a baissé trois fois dans les mesures de perf56 et perf57 (par exemple 249 → 212 images/s), toujours sur peu de fenêtres ou avec une mémoire limite.
-- **perf58 :** comparer la version d'avant perf56, perf56 et perf57 à ×1 après reprise sur Yes, dans les deux ordres, puis corriger ou retirer le changement en cause si la baisse est réelle.
+- **perf58 :** comparer la version d'avant perf56, perf56 et perf57 à ×1 après reprise sur Yes, dans les deux ordres, puis corriger ou retirer le changement en cause si la baisse est réelle. Les trois versions sont prêtes, mais aucune fenêtre n'a pu être mesurée faute de mémoire libre (0,39 à 2,23 Gio pour 4,25 requis) : perf59 reprend cette mesure en alternant selon la mémoire, puis cherche la prochaine économie exacte du Worker.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
@@ -500,7 +507,7 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
   - oracles ramenés à leur catalogue historique (biocodification, retrait des renforts alliés, textiles avec la laine de mouton, témoin du schéma 409) ; le test des assauts RWS vérifie séparément les couteaux futurs et le propriétaire multi-raid ;
   - contrôles : typage et 23 fichiers ; deux échecs connus (délai du joueur ordinaire sous charge, déjà sur main ; test des tuques recensé).
   - Le kit d'assets est à régénérer (nouveaux pictogrammes) ; je le ferai avec l'intégration des nouveaux modèles.
-- **Import 58 lancé :** les écarts restants des candidats et de l'auteur des livres (réemploi d'une personne existante, effets des liens, chefs, cas cliniques, durabilité des vêtements), puis les écarts de fidélité au jeu de base les plus visibles.
+- **Import 61 lancé :** gelures puis brûlures de l'air chez les animaux (avec les décès et les explosions), évasion des prisonniers, menaces mécanoïdes rares, couchage au sol et réveils, autres profils du premier raid.
 - **Détail de l'import 54 :**
   - `vegetarian-fine-persistence-v155` : le test attendait encore l'ancienne échéance ; le repas contaminé disparaît bien au tick rare de Core ;
   - Les Forges : la nouvelle mesure ne confirme aucun surcoût de l'import 52, l'écart de 5,8 ms reste dans la dispersion des contrôles à code identique ;
