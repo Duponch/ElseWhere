@@ -1,6 +1,8 @@
 import {expect,test} from 'vitest';
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
-import {BED_REST_PER_TICK,humanRestGain398} from '../src/sim/human-need-rates.ts';
+import {BED_REST_PER_TICK,CLINICAL_REST_RATE_SCHEMA_527,humanRestGain398} from '../src/sim/human-need-rates.ts';
+import {installArtificialPart} from '../src/sim/artificial-parts.ts';
+import {pawnBody} from '../src/sim/health-rules.ts';
 import {SIMPLE_BED_QUALITY_REST_SCHEMA_526,updateRest} from '../src/sim/rest.ts';
 import {continueSleeping300} from '../src/sim/sleeping.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
@@ -17,11 +19,12 @@ const qualities=[
  ['awful',.86],['poor',.92],['normal',1],['good',1.08],['excellent',1.14],['masterwork',1.25],['legendary',1.6],
 ] as const;
 
-function admittedSleeper(quality:FurnitureQuality,medical=false){
+function admittedSleeper(quality:FurnitureQuality,medical=false,lungsInjured=false){
  const world=medicalCamp(),pawn=world.pawns[0]!,bed=fixtureBuilding(world,'bed',10,10);
  Object.assign(bed,{material:'wood',quality,...medical?{medical:true}:{}});
  Object.assign(pawn,{x:5,z:10,rest:30,hunger:100});delete pawn.traits;
  pawn.schedule.fill('sleep');
+ if(lungsInjured)controlledInjury(world,pawn,'left-lung',4000);
  if(medical){
   controlledInjury(world,pawn,'left-arm',5000,'bruise');
   pawn.priorities.patient=1;pawn.priorities.bedrest=1;
@@ -36,6 +39,28 @@ function admittedSleeper(quality:FurnitureQuality,medical=false){
  expect(validateWorld(world)).toEqual([]);
  return {world,pawn,bed};
 }
+
+test.each([false,true])('composes the three independent clinical capacities at an occupied bed (medical=%s)',medical=>{
+ const {world,pawn}=admittedSleeper('excellent',medical,true);
+ expect(installArtificialPart(pawn.health!,'heart','bionic-heart')).toBe(true);
+ expect(installArtificialPart(pawn.health!,'stomach','bionic-stomach')).toBe(true);
+ pawn.traits=['quick-sleeper'];
+ const before=pawn.rest,pulse=nextCoreNeedPulse(pawn.id,world.tick);
+ const old=asOldSchema(serializeWorld(world),CLINICAL_REST_RATE_SCHEMA_527-1);
+ const migrated=deserializeWorld(old);
+ expect(serializeWorld(migrated)).toBe(asNumberOnly(serializeWorld(world),CLINICAL_REST_RATE_SCHEMA_527-1));
+ while(world.tick<pulse){
+  stepWorld(world);stepWorld(migrated);
+  if(world.tick<pulse)expect(pawn.rest).toBe(before);
+ }
+ const {bloodPumping,digestion,breathing}=pawnBody(pawn).capacities;
+ expect(bloodPumping).toBe(1.25);
+ expect(digestion).toBe(1.12);
+ expect(breathing).toBeLessThan(1);
+ const factor=1.5*1.075*1.036*(1-.3*(1-breathing));
+ expect(pawn.rest-before).toBeCloseTo(BED_REST_PER_TICK*1.14*factor*15,12);
+ expect(serializeWorld(migrated)).toBe(serializeWorld(world));
+});
 
 test.each(qualities)('a %s simple bed applies its Core quality only at the real need pulse',(quality,factor)=>{
  const {world,pawn}=admittedSleeper(quality),before=pawn.rest,pulse=nextCoreNeedPulse(pawn.id,world.tick);

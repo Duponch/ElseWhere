@@ -141,7 +141,7 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * The births of leaders in 523 and author retries in 524 keep existing
  * people and books. A projected pre-525 garment loses the new maximum
  * receipt and uses the historical bounds. Real old saves skip projection.
- * Schema 526 retains every bed and rest value, and changes their next pulse. */
+ * Schemas 526 and 527 retain every bed, clinical and rest value, and change their next pulse. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

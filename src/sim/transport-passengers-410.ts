@@ -42,6 +42,6 @@ export function advancePodPassengers410(root:CampaignState,flight:PodFlight409):
  for(const a of animals){
   if(!advanceTrackedAnimalAge256(a,{atCore:root.tick*10,deltaCore:10,hungerMultiplier:animalGrowthFactor(a),suspended:false}))
    a.ageTicks++;
-  for(const core of coreTicks)advanceCaravanAnimalNeed150256(a,core,undefined);
+  for(const core of coreTicks)advanceCaravanAnimalNeed150256(a,core,undefined,root.schemaVersion);
  }
 }

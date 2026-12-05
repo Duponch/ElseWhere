@@ -19,7 +19,8 @@ import {animalCore256,isAnimalSpecies256,animalLifeStageData256} from './animal-
 import {drawAnimalLitter256} from './animal-reproduction-v256.ts';
 import {createAnimalMedicalRecord256} from './animal-clinical-age-v256.ts';
 import {advanceMedical} from './injury-evolution.ts';
-import {medicalStatus} from './injury-state.ts';
+import {assessMedical,medicalStatus} from './injury-state.ts';
+import {CLINICAL_REST_RATE_SCHEMA_527,clinicalRestRate527} from './human-need-rates.ts';
 import {malnutritionRate,malnutritionModifiers} from './malnutrition.ts';
 import {animalProductDefinition} from './animal-products.ts';
 import {ANIMAL_EGG_CONTENT_256,eggSpeciesForItem256,isEggSpecies256} from './animal-egg-content-v256.ts';
@@ -85,11 +86,17 @@ export function advanceCaravanAnimalBiology256(w:World,g:Group,c:AnimalBiologica
   }else markPileContentWrite379(p).egg=result.state;
  }
 }
-export function advanceCaravanAnimalNeed150256(a:WildAnimal,coreTick:number,restEffectiveness:number|undefined):void {
+export function advanceCaravanAnimalNeed150256(a:WildAnimal,coreTick:number,restEffectiveness:number|undefined,schemaVersion:number):void {
  if(a.state==='dead'||a.health?.death)return;
  if(groupPawnInterval256(a.id,coreTick,150,1)){const max=animalNutritionMax(a),ratio=a.food/max,want=caravanAnimalWantFood256(a),category=ratio<=0?0:ratio<want*.4?.25:ratio<want*.8?.5:1;
   a.food=Math.max(0,Math.fround(a.food-Math.fround(animalFoodPerDay(a)/60000*150*category*malnutritionModifiers(a.health?.malnutrition).hungerFactor)));
-  const factor=a.rest>=.28?1:a.rest>=.14?.7:a.rest>=.01?.3:.6;a.rest=restEffectiveness===undefined?Math.max(0,Math.fround(a.rest-Math.fround(1.5833333e-5*150*factor))):Math.min(1,Math.fround(a.rest+Math.fround(.005714286*restEffectiveness)));
+  if(restEffectiveness===undefined){
+    const factor=a.rest>=.28?1:a.rest>=.14?.7:a.rest>=.01?.3:.6;
+    a.rest=Math.max(0,Math.fround(a.rest-Math.fround(1.5833333e-5*150*factor)));
+  }else{
+    const clinical=schemaVersion>=CLINICAL_REST_RATE_SCHEMA_527&&a.health?clinicalRestRate527(assessMedical(a.health).capacities):1;
+    a.rest=Math.min(1,Math.fround(a.rest+Math.fround(.005714286*(restEffectiveness*clinical))));
+  }
  }
  if(isEggSpecies256(a.species)&&a.eggLayer&&groupPawnInterval256(a.id,coreTick,2500,1)){const def=ANIMAL_EGG_CONTENT_256[a.species];if((!def.femaleOnly||a.sex==='female')&&animalLifeStageData256(a.species,a.ageTicks,a.growthTracker?.value).milkable){const inc=Math.fround(Math.fround(2500/Math.fround(def.intervalDays*60000))*animalGrowthFactor(a));a.eggLayer.progress=Math.min(a.eggLayer.fertilizations?1:def.unfertilizedProgressMaximum,Math.fround(a.eggLayer.progress+inc));}}
 }

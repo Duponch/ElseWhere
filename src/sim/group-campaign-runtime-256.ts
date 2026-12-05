@@ -96,10 +96,10 @@ export class GroupCampaignRuntime256 {
    withWorldGroup(root,g.id,w=>{const personalDue=g.lastPersonalTick!==w.tick;if(g.travel)advanceGroupPersonalFrontier(w,{resting:g.phase!=='travelling'||g.paused||g.stop!==null,clinicalRestFor256:p=>this.physical.clinicalRestFor(g as GroupForageOwner256,p)});else advanceGroup(w);const current=w.group;if(personalDue&&current&&'members'in current){const moving=current.phase==='travelling'&&!current.paused&&current.stop===null,carried=recalculateGroupCarried256(current,moving);advanceGroupAnimalPersonal256(w,current,a=>({resting:!moving||carried.has(a.id),carried:carried.has(a.id)}));}});
   }
   for(const coreTick of groupCoreTicks256(root.tick)){
-   for(const row of root.worldGroups!.groups)if(row.localMapId===null&&'members'in row.state&&row.state.departedAt<root.tick)advanceGroupAnimalMeters256(row.state,coreTick,this.restMarks);
+   for(const row of root.worldGroups!.groups)if(row.localMapId===null&&'members'in row.state&&row.state.departedAt<root.tick)advanceGroupAnimalMeters256(row.state,coreTick,this.restMarks,root.schemaVersion);
    for(const row of root.worldGroups!.groups.slice())if(row.localMapId===null&&'members'in row.state&&row.state.travel&&row.state.departedAt<root.tick)withWorldGroup(root,row.state.id,w=>{
     const g=w.group as AwayGroup,expectation=colonyExpectation(w,g.members[0]!);
-    advanceGroupNeedMeters256(g,{coreTick,legacyFood:w.foodRules==='legacy',legacyRest:w.restRules==='legacy',joyToleranceFall:(expectation?.joyToleranceDropPerDay??.18)*100/6000,restMarks:this.restMarks,...isOutdoors359(w.schemaVersion)?{outdoors359:true}:{},...isTraitLinks362(w.schemaVersion)?{indoors362:true}:{},...w.schemaVersion>=392?{coreMoodNeeds392:true}:{}});
+    advanceGroupNeedMeters256(g,{coreTick,schemaVersion:w.schemaVersion,legacyFood:w.foodRules==='legacy',legacyRest:w.restRules==='legacy',joyToleranceFall:(expectation?.joyToleranceDropPerDay??.18)*100/6000,restMarks:this.restMarks,...isOutdoors359(w.schemaVersion)?{outdoors359:true}:{},...isTraitLinks362(w.schemaVersion)?{indoors362:true}:{},...w.schemaVersion>=392?{coreMoodNeeds392:true}:{}});
    });
    this.motion.stepCore(coreTick,{owners:()=>this.owners(root,coreTick),beforeTween:(id,deltaCore)=>{
     const row=root.worldGroups!.groups.find(r=>r.state.id===id);if(!row||!('members'in row.state)||!row.state.travel)return;

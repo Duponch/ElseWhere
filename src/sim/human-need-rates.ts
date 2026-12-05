@@ -1,6 +1,7 @@
 import {coreDrugModifiers395} from './drug-clinical-395.ts';
 import {hungerRateFactor361,restRateFactor361} from './traits.ts';
 import {pawnBody} from './health-rules.ts';
+import type { BodyAssessment } from './body-capacities.ts';
 /** Shared numerical rates; local needs/rest retain their original wrappers. */
 import { adultHungerFactor } from './items.ts';
 import { malnutritionModifiers } from './malnutrition.ts';
@@ -10,6 +11,7 @@ export const HUNGER_PER_TICK=160/TICKS_PER_DAY;
 export const REST_PER_TICK=95/TICKS_PER_DAY,LEGACY_REST_PER_TICK=.008;
 export const BED_REST_PER_TICK=100/(TICKS_PER_DAY*10.5/24);
 export const GROUND_REST_PER_TICK=BED_REST_PER_TICK*.8;
+export const CLINICAL_REST_RATE_SCHEMA_527=527;
 export const restFallFactor=(rest:number):number=>rest>=28?1:rest>=14?.7:rest>=1?.3:.6;
 export function depletedHumanHunger(p:Pawn,legacy:boolean,elapsedLocal=1):number {
   const fall=(legacy?.015:HUNGER_PER_TICK*adultHungerFactor(p.hunger))*malnutritionModifiers(p.health?.malnutrition).hungerFactor*parasiteHungerFactor306(p.health)*hungerRateFactor361(p)*(p.health?.drugs395?coreDrugModifiers395(p.health.drugs395).hunger:1);
@@ -30,6 +32,18 @@ export function humanRestGain398(p:Pawn):number {
   const {bloodPumping,breathing,digestion}=pawnBody(p).capacities;
   return Math.max(.05,innate*(.7+.3*bloodPumping)*(.7+.3*digestion)*(.7+.3*breathing));
 }
-export function groupRestAfterInterval(p:Pawn,resting:boolean,legacy:boolean):number {
-  return resting?Math.min(100,p.rest+GROUND_REST_PER_TICK*humanRestGain398(p)):depletedHumanRest(p.rest,legacy,humanRestFall395(p));
+
+/** Core RestRateMultiplier applies a 30% weight to each capacity in def order.
+ * The existing digestion capacity is Core's Metabolism. */
+export function clinicalRestRate527(capacities:BodyAssessment['capacities'],base=1):number {
+  return Math.max(.05,base*(.7+.3*capacities.bloodPumping)*(.7+.3*capacities.digestion)*(.7+.3*capacities.breathing));
+}
+
+export function humanRestGain(p:Pawn,schemaVersion:number,body?:BodyAssessment):number {
+  if(schemaVersion<CLINICAL_REST_RATE_SCHEMA_527)return humanRestGain398(p);
+  return clinicalRestRate527((body??pawnBody(p)).capacities,restRateFactor361(p));
+}
+
+export function groupRestAfterInterval(p:Pawn,resting:boolean,legacy:boolean,schemaVersion:number):number {
+  return resting?Math.min(100,p.rest+GROUND_REST_PER_TICK*humanRestGain(p,schemaVersion)):depletedHumanRest(p.rest,legacy,humanRestFall395(p));
 }

@@ -1,5 +1,5 @@
 import {isDoubleBedKind,isGroundSleepingSpotKind} from './bed-kinds.ts';
-import {humanRestGain398} from './human-need-rates.ts';
+import {humanRestGain} from './human-need-rates.ts';
 import {targetBuildingPlayerUse263} from './world-target-building-263.ts';
 import {claimLocalActorBed256,captureActorBeds256,actualBedOwners256,localBedClaimAvailable256,globalCivilBedShare256} from './actor-bed-local-256.ts';
 import { allowedAreaServicesAllowed } from './allowed-area-services.ts';
@@ -129,7 +129,7 @@ function continueSleepingAfterServices300(world:World,pawn:Pawn,context:NeedCont
     task.phase = 'sleep'; pawn.path = []; pawn.state = 'sleeping'; pawn.collapsePending = false; pawn.restZeroTicks = 0;
     advanceRoomRest(world,pawn);
     const elapsed=mapNeedLocalTicks467(world.schemaVersion,pawn.id,world.tick);
-    if(elapsed)pawn.rest=Math.min(100,pawn.rest+(bed&&!isGroundSleepingSpotKind(bed.kind)?BED_REST_PER_TICK*(world.schemaVersion>=SIMPLE_BED_QUALITY_REST_SCHEMA_526||bed.ancientBed409||bed.kind==='bedroll'||bed.kind==='hospital-bed'||isDoubleBedKind(bed.kind)?bedRestEffectiveness(bed):BUILDING_MATERIALS[bed.material??'wood'].restFactor):GROUND_REST_PER_TICK)*humanRestGain398(pawn)*elapsed);
+    if(elapsed)pawn.rest=Math.min(100,pawn.rest+(bed&&!isGroundSleepingSpotKind(bed.kind)?BED_REST_PER_TICK*(world.schemaVersion>=SIMPLE_BED_QUALITY_REST_SCHEMA_526||bed.ancientBed409||bed.kind==='bedroll'||bed.kind==='hospital-bed'||isDoubleBedKind(bed.kind)?bedRestEffectiveness(bed):BUILDING_MATERIALS[bed.material??'wood'].restFactor):GROUND_REST_PER_TICK)*humanRestGain(pawn,world.schemaVersion)*elapsed);
     if (pawn.rest >= 100) {
       if(bed&&world.schemaVersion>=447){
         pawn.state='resting';
