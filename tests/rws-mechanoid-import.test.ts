@@ -1,7 +1,8 @@
 import {readFileSync} from 'node:fs';
 import {describe,expect,it} from 'vitest';
 import {createWorld} from '../src/sim/engine.ts';
-import type {World} from '../src/sim/types.ts';
+import type {Structure,World} from '../src/sim/types.ts';
+import {sleepingCrashedShipMech462,wakeCrashedShipMechs462} from '../src/sim/crashed-ship-mechs-462.ts';
 import {validateMechanoids} from '../src/sim/mechanoid-save.ts';
 import {mechanicalDuty256,sleepingTempleMech256,validTempleMechField256} from '../src/sim/temple-mech-duty-256.ts';
 import {finishExplorationReveal256} from '../src/sim/exploration-runtime-256.ts';
@@ -10,12 +11,13 @@ import {readRwsSave,readThing} from '../src/import/rimworld/rws-save.ts';
 import {ImportNotes} from '../src/import/rimworld/notes.ts';
 import {parseXml} from '../src/import/rimworld/xml.ts';
 import {coreMechanoidPart,importRwsMechanoids} from '../src/import/rimworld/convert-mechanoids.ts';
+import {admitRwsCrashedShip462} from '../src/import/rimworld/import-crashed-ships-462.ts';
 
 const fixture=readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8');
-const context=(sourceClock?:number)=>{
+const context=(sourceClock?:number,factionIds?:ReadonlyMap<string,number>)=>{
  const original=readRwsSave(fixture),save=sourceClock===undefined?original:{...original,ticksGame:sourceClock},w=createWorld(17,20,20);
  w.pawns=[];w.structures=[];w.worldMaps={nextLordId:9} as World['worldMaps'];
- return new ImportContext(save,save.maps[0]!,w,new ImportNotes(),true);
+ return new ImportContext(save,save.maps[0]!,w,new ImportNotes(),true,factionIds);
 };
 const mech=(def:string,id:string,extra='',pos='(10, 0, 10)')=>readThing(parseXml(`<thing Class="Pawn"><def>${def}</def><id>${id}</id><pos>${pos}</pos>${extra}</thing>`));
 
@@ -79,5 +81,34 @@ describe('RWS original mechanical actors',()=>{
   expect(body.temple?.awakeAtCore).toBe(103);expect(body.temple?.sleepThenAssault446?.layDownAtCore).toBeUndefined();
   expect(mechanicalDuty256(w,body)?.phase).toBe('assault');expect(validateMechanoids(w)).toEqual([]);
   expect(w.events.at(-1)?.message).toContain('s’éveillent');
+ });
+ it.each([0,1] as const)('retains the single-hull ship Lord in source toil %i and wakes its original cohort',phase=>{
+  const ctx=context(103,new Map([['Faction_2',2]])),w=ctx.w;
+  w.tick=10;w.phaseCore297=3;
+  w.worldFactions={revision:1,contentModel:'original-faction-content-v1',generatedAt:0,playerFactionId:1,nextFactionId:3,nextSettlementId:1,
+   factions:[{id:2,def:'Mechanoid',hidden:true,name:'Machines en attente',randomKey:0,colorFromSpectrum:0,leaderOwnerId:null}],relations:[],settlements:[],leaders:[]};
+  ctx.save.factions.push({loadId:'Faction_2',def:'Mechanoid',hidden:true,relations:[],defeated:false});
+  const source=readThing(parseXml('<thing><def>DefoliatorShipPart</def><id>Fragment1</id><faction>Faction_2</faction><pos>(9, 0, 8)</pos><plantHarmAge>20</plantHarmAge></thing>'));
+  const hull:Structure={id:w.nextId++,kind:'defoliator-ship-part',x:10,z:11,orientation:0,footprint:'standard'};
+  expect(admitRwsCrashedShip462(ctx,source,hull)).toBe(true);
+  ctx.thingIds.set(source.id,hull.id);w.structures.push(hull);
+  for(const [kind,id,position] of [['Mech_Scyther','Scyther1','(5, 0, 10)'],['Mech_Pikeman','Pikeman1','(6, 0, 10)']] as const){
+   ctx.map.things.push(mech(kind,id,`<faction>Faction_2</faction>${phase?'<wokeUpTick>95</wokeUpTick>':''}<mindState><duty><def>${phase?'Defend':'SleepForever'}</def></duty></mindState>`,position));
+  }
+  ctx.map.node.children.push(parseXml(`<lordManager><lords><li><faction>Faction_2</faction><ownedPawns><li>Thing_Scyther1</li><li>Thing_Pikeman1</li></ownedPawns>
+   <lordJob Class="LordJob_SleepThenMechanoidsDefend"><faction>Faction_2</faction><things><li>Thing_Fragment1</li></things><defSpot>(9, 0, 8)</defSpot><defendRadius>28</defendRadius></lordJob>
+   <curLordToilIdx>${phase}</curLordToilIdx><ticksInToil>${phase?8:28}</ticksInToil></li></lords></lordManager>`));
+  for(const x of [5,6])w.tiles[9*20+x]={terrain:'soil-natural'};
+  importRwsMechanoids(ctx);
+  expect(w.mechanoids).toHaveLength(2);expect(w.worldMaps?.nextLordId).toBe(10);
+  for(const actor of w.mechanoids!){
+   expect(actor.crashedShip462).toEqual({revision:1,group:9,partId:hull.id,point:{x:9,z:11},goal:null,phase:'defend',
+    bornAtCore:phase?83:75,awakeAtCore:phase?95:null});
+   expect(sleepingCrashedShipMech462(actor)).toBe(phase===0);
+   expect(actor.temple).toBeUndefined();
+  }
+  expect(ctx.notes.messages.filter(n=>n.kind==='lost')).toEqual([]);expect(validateMechanoids(w)).toEqual([]);
+  wakeCrashedShipMechs462(w,hull.id,103,true);
+  expect(w.mechanoids!.map(m=>mechanicalDuty256(w,m)?.phase)).toEqual(['assault','assault']);
  });
 });
