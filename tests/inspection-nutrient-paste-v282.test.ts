@@ -25,7 +25,10 @@ test('Architecte, existing research graph and food permissions expose the comple
     expect(buildingLabels[kind]).toBeTruthy();expect(ARCHITECT_ICON_ORDER).toContain(kind);expect(ARCHITECT_ICON_MAPPING[kind]).toBeDefined();
   }
   expect(toolDefinitions.find(t=>t.id==='nutrient-paste-dispenser')!.hint).toContain('125 acier + 3 composants');expect(toolDefinitions.find(t=>t.id==='hopper')!.hint).toContain('15 acier');
-  expect(researchProjects.find(p=>p.id==='nutrient-paste')!.cost).toBe(400);expect(researchLinks.some(([from,to])=>from==='nutrient-paste'&&to==='packaged-survival-meals')).toBe(false);
+  expect(researchProjects.find(p=>p.id==='nutrient-paste')!.cost).toBe(400);
+  // Core PackagedSurvivalMeal prerequisites contains NutrientPaste. The
+  // current research tree now exposes that delivered prerequisite.
+  expect(researchLinks.filter(([,to])=>to==='packaged-survival-meals')).toEqual([['nutrient-paste','packaged-survival-meals']]);
   expect(foodPolicyLayout()).toContain('data-allowed-food="nutrient-paste-meal"');
 });
 

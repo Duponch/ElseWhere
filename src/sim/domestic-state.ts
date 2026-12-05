@@ -25,7 +25,7 @@ export interface AnimalHandlingTask {
   animalId:number;
   /** Schema 378: a direct Prioritise order, on this actual service only. */
   forced378?:true;
-  kind:'tame'|'maintain'|'train'|'lead'|'milk'|'shear'|'slaughter'|'release';
+  kind:'tame'|'maintain'|'train'|'gather-training-food'|'lead'|'milk'|'shear'|'slaughter'|'release';
   sourcePileId:number;
   carryPileId:number|null;
   quantity:number;
@@ -35,6 +35,8 @@ export interface AnimalHandlingTask {
   /** V282 only: the two admitted physical feed portions and actual skill. */
   trainable?:AnimalTrainingSkill282;
   feedUnits?:number;
+  /** Nutrition still needed in this distribution, after the stack in hand. */
+  feedNutritionLeft533?:number;
   /** The actual feed duration captured before its first worked tick. */
   feedDuration?:number;
   /** Attempt/XP already committed at the beginning of the final delay. */

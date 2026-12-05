@@ -43,6 +43,7 @@ export function reconcileDomesticWork(world:World):void {
   for(const pawn of world.pawns){
     const task=pawn.animalHandling??pawn.animalCare;if(!task)continue;
     if(!allowedAreaServicesAllowed(world,pawn)){interruptWork(world,pawn);continue;}
+    if(pawn.animalHandling?.kind==='gather-training-food')continue;
     const animal=animalById379(world,task.animalId);
     const h=pawn.animalHandling;
     if(h?.kind==='slaughter'&&(!animal||!slaughterIntent(world,animal,world.schemaVersion,slaughterTargets)||!slaughterHandlerAvailable(pawn))){interruptWork(world,pawn);continue;}

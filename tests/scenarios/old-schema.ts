@@ -22,6 +22,9 @@ import {medicalStatus} from '../../src/sim/injury-state.ts';
 import {SCHEMA_VERSION,type World} from '../../src/sim/types.ts';
 import {captureHumanOwners} from '../../src/sim/human-owners.ts';
 import {CONCURRENT_PARTNER_VERSION,isLivingRelationshipPerson} from '../../src/sim/relationship-state.ts';
+import {APPAREL,type ApparelItem} from '../../src/sim/apparel-rules.ts';
+import {NATIVE_APPAREL_DURABILITY_SCHEMA_525} from '../../src/sim/apparel-durability-525.ts';
+import {NATIVE_STARTING_HUMAN_SCHEMA_496,nativeHumanNameLabel256,type NativeHumanIdentity256} from '../../src/sim/native-human-identity-256.ts';
 const FIRST_DAYS_KINDS_343=['slept-in-cold','slept-in-heat','slept-outside','slept-on-ground','soaking-wet','darkness'];
 const TRAIT_LINK_IDS_362:readonly string[]=['undergrounder','tortured-artist','wimp'];
 const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bonded-animal-died','bonded-animal-lost'];
@@ -132,12 +135,45 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * book subjects and Thing identities verbatim in historical fixtures.
  * Schema 519 changes the pregame discovery order. Preserve existing people,
  * their clothes and the graph already generated. Schema 520 changes the
- * birth lottery. Every existing scar and prosthesis remains legal. */
+ * birth lottery. Every existing scar and prosthesis remains legal. Schema
+ * 521 changes which owner writes a new book at map birth. Existing books
+ * and the current set of WorldPawn owners stay as saved. In 522 the story
+ * can generate actual relatives. Keep previously saved people and links.
+ * The births of leaders in 523 and author retries in 524 keep existing
+ * people and books. A projected pre-525 garment loses the new maximum
+ * receipt and uses the historical bounds. Real old saves skip projection.
+ * Schemas 526 through 528 retain every bed, clinical and rest value, and change their next pulse.
+ * Schema 529 admits a wider actual raid export. A renumbered newer export keeps
+ * its real objects so older rejection checks can exercise the original limit.
+ * Schemas 530 through 532 retain research, buildings and mining contributions.
+ * Schema 533 keeps the training pickup and the current feeding phase for
+ * rejection; prepare a neutral fixture before either job is offered.
+ * Schema 534 keeps the Insectoid cold hediff for historical rejection.
+ * A neutral fixture is saved before the first exposure. Schema 535 preserves
+ * the held butcher product and any valid existing storage reservation. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;
   stripFutureContent(raw,version);
+  if(version<NATIVE_APPAREL_DURABILITY_SCHEMA_525&&json.includes('"maximum525"'))stripApparelMaximum525(raw);
   return JSON.stringify(raw);
+}
+
+/** A manufactured object built as a historical fixture owns the historical
+ * maximum in every holder, including nested groups, pods and trade offers. */
+function stripApparelMaximum525(raw:Record<string,unknown>):void {
+  const pending:unknown[]=[raw];
+  while(pending.length){
+    const value=pending.pop();
+    if(!value||typeof value!=='object')continue;
+    const row=value as Record<string,unknown>;
+    const apparel=row.apparel as Record<string,unknown>|undefined;
+    if(typeof row.item==='string'&&Object.hasOwn(APPAREL,row.item)&&apparel&&Object.hasOwn(apparel,'maximum525')){
+      delete apparel.maximum525;
+      if(typeof apparel.hitPoints==='number')apparel.hitPoints=Math.min(apparel.hitPoints,APPAREL[row.item as ApparelItem].hitPoints);
+    }
+    for(const child of Object.values(row))if(child&&typeof child==='object')pending.push(child);
+  }
 }
 
 /** Ordinary trade at its introduction: five families, seven original
@@ -208,6 +244,14 @@ function strip(value:unknown,version:number):void {
     delete filters.silver;delete filters.gold;delete filters.uranium;
   }
   if(version<506){delete o.birthLastName506;delete o.marriageName506;}
+  if(version<NATIVE_STARTING_HUMAN_SCHEMA_496&&typeof o.name==='string'&&typeof o.nativeHuman==='object'&&o.nativeHuman!==null){
+    const identity=o.nativeHuman as NativeHumanIdentity256;
+    if(identity.startingName496===true){
+      const {startingName496:_future,birthLastName506:_futureSurname,...historical}=identity;
+      o.nativeHuman=historical;
+      o.name=nativeHumanNameLabel256(historical);
+    }
+  }
   if(version<METAL_KNIFE_SCHEMA_502)for(const key of ['filters','items']){
     const filter=o[key];if(filter&&typeof filter==='object'&&!Array.isArray(filter))for(const item of Object.keys(filter))if(isNewMetalKnife502(item))delete (filter as Record<string,unknown>)[item];
   }

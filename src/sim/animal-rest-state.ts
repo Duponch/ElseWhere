@@ -14,7 +14,7 @@ export interface AnimalRestTask {spotId:number;phase:'travel'|'sleep'}
 /** Pure ownership queries shared by runtime and transport guards. */
 export function animalServiceIds(p:Pawn):readonly number[] {
   const h=p.animalHandling;
-  return [...(h?h.kind==='lead'?[h.animalId,...(h.ropees??[]),...(h.gatherId===undefined?[]:[h.gatherId])]:[h.animalId]:[]),
+  return [...(h&&h.kind!=='gather-training-food'?h.kind==='lead'?[h.animalId,...(h.ropees??[]),...(h.gatherId===undefined?[]:[h.gatherId])]:[h.animalId]:[]),
     ...(p.animalCare?[p.animalCare.animalId]:[]),...(p.animalFeed?[p.animalFeed.animalId]:[]),...(p.animalRescue?[p.animalRescue.animalId]:[]),...(p.shipCasketTask277?.action==='carry'&&p.shipCasketTask277.patient?.kind==='animal'?[p.shipCasketTask277.patient.id]:[])];
 }
 /** Same as `animalServiceIds(p).includes(id)` (SameValueZero), without
@@ -22,7 +22,7 @@ export function animalServiceIds(p:Pawn):readonly number[] {
 const sameServiceId=(value:number|undefined,id:number)=>value===id||value!==value&&id!==id;
 export function pawnServesAnimal(p:Pawn,id:number):boolean {
   const h=p.animalHandling;
-  if(h){
+  if(h&&h.kind!=='gather-training-food'){
     if(sameServiceId(h.animalId,id))return true;
     if(h.kind==='lead'&&(!!h.ropees?.includes(id)||h.gatherId!==undefined&&sameServiceId(h.gatherId,id)))return true;
   }

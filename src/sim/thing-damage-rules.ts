@@ -32,7 +32,7 @@ import {isMetalLeisureKind,LEISURE_METALS_SCHEMA} from './joy-tables-354.ts';
 import {ANIMAL_ITEM_HP_256,ANIMAL_ITEM_FLAMMABILITY_256,isAnimalItem256} from './animal-items-v256.ts';
 import {BEDROLL_TEXTILES_256,isBedrollTextile256,textileStructureMaxHp383} from './bedroll-textiles-256.ts';
 import {isSpecialTextileMaterial383,isSpecialApparel383,SPECIAL_TEXTILE_FACTS_383} from './special-textiles-383.ts';
-import { APPAREL } from './apparel-rules.ts';
+import { APPAREL,apparelHitPointsMaximum525 } from './apparel-rules.ts';
 import {isSmithingApparel267,smithingApparelStuff267,ARMOR_STUFF_DEFINITIONS267} from './smithing-apparel-267.ts';
 import { weaponMaxHitPoints } from './equipment-rules.ts';
 import type { ItemId } from './items.ts';
@@ -108,7 +108,7 @@ export const structureFlammability=(s:Pick<Structure,'kind'|'material'|'ancientB
 export const structureLeavesResources=(s:Pick<Structure,'kind'>)=>isAncientMonumentKind256(s.kind)|| (BUILDINGS[s.kind]?.[2]??false);
 export const resourceMaxHp=(r:Pick<Resource,'kind'|'species'>)=>floraDefinition(r)?.hitPoints??(r.kind==='healroot'?60:r.kind==='tree'?200:r.kind==='berries'?120:r.kind==='corn'?150:r.kind==='tinctoria'?100:r.kind==='rock'?0:85);
 export const resourceFlammability=(r:Pick<Resource,'kind'|'species'>)=>floraDefinition(r)?.flammability??(r.kind==='rock'?0:r.kind==='tree'?.8:r.kind==='haygrass'?1.3:1);
-export function pileMaxHp(p:Pick<MaterialPile,'kind'|'item'>,version=p.item==='death-acidifier'?418:p.item===RESURRECTION_SERUM_417?417:isUltratechArtifact411(p.item)||isArchotechPart411(p.item)?411:isPsychicPulser405(p.item)?405:isSpecializedShell404(p.item)||p.item==='reinforced-barrel'?404:p.kind==='neurotrainer'?400:p.item==='chocolate'?394:p.item==='thrumbofur'?382:isSpecialTextileMaterial383(p.item)||isSpecialApparel383(p.item)?383:isShellItem357(p.item)?357:p.item==='devilstrand'?358:p.item==='ai-core'?298:p.item==='novel'?295:p.item==='textbook'||p.item==='schematic'?391:isMedicalPart405(p.item)?405:isBionicItem383(p.item)?383:isProstheticItem273(p.item)?273:isSmithingApparel267(p.item)?267:193):number {
+export function pileMaxHp(p:Pick<MaterialPile,'kind'|'item'>&Partial<Pick<MaterialPile,'apparel'>>,version=p.item==='death-acidifier'?418:p.item===RESURRECTION_SERUM_417?417:isUltratechArtifact411(p.item)||isArchotechPart411(p.item)?411:isPsychicPulser405(p.item)?405:isSpecializedShell404(p.item)||p.item==='reinforced-barrel'?404:p.kind==='neurotrainer'?400:p.item==='chocolate'?394:p.item==='thrumbofur'?382:isSpecialTextileMaterial383(p.item)||isSpecialApparel383(p.item)?383:isShellItem357(p.item)?357:p.item==='devilstrand'?358:p.item==='ai-core'?298:p.item==='novel'?295:p.item==='textbook'||p.item==='schematic'?391:isMedicalPart405(p.item)?405:isBionicItem383(p.item)?383:isProstheticItem273(p.item)?273:isSmithingApparel267(p.item)?267:193):number {
   if(p.item==='chocolate')return version>=394&&p.kind==='food'?60:0;
   if(isSpecialTextileMaterial383(p.item))return (version>=(p.item==='thrumbofur'?382:383))&&p.kind==='textile'?SPECIAL_TEXTILE_FACTS_383[p.item].maxHitPoints:0;
   if(isSpecialApparel383(p.item))return (version>=383)&&p.kind==='apparel'?APPAREL[p.item].hitPoints:0;
@@ -135,7 +135,7 @@ export function pileMaxHp(p:Pick<MaterialPile,'kind'|'item'>,version=p.item==='d
   if(isAnimalItem256(p.item))return version>=256?(ANIMAL_ITEM_HP_256 as Readonly<Record<string,number>>)[p.item]??(p.kind==='corpse'?100:0):0;
   if(version>=256&&p.item==='steel')return 100;
   if(p.kind==='plant')return version>=235?100:0;
-  if(p.kind==='apparel')return APPAREL[p.item as keyof typeof APPAREL]?.hitPoints??0;
+  if(p.kind==='apparel')return Object.hasOwn(APPAREL,p.item)?apparelHitPointsMaximum525(p):0;
   if(p.kind==='weapon')return weaponMaxHitPoints(p.item);if(p.kind==='corpse'||p.kind==='mech-corpse')return 100;
   if(p.kind==='food')return ['nutrient-paste-meal','simple-meal','fine-meal','vegetarian-fine-meal','carnivore-fine-meal','lavish-meal','vegetarian-lavish-meal','carnivore-lavish-meal','survival-meal','legacy-portion'].includes(p.item)?50:60;
   if(p.kind==='chemfuel')return 50;if(p.kind==='medicine')return 60;if(p.kind==='neutroamine')return 50;if(p.kind==='drug')return 50;if(p.kind==='unfinished')return 50;

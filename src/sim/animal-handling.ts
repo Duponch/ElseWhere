@@ -43,6 +43,7 @@ import { animalClaimed } from './animal-rest-state.ts';
 import {advanceAnimalTraining282} from './animal-training-282.ts';
 import {interruptAnimalHaul282} from './animal-hauling-282.ts';
 import {animalTrainingLesson282,animalTrainingFood282,animalTrainingFeedUnits282,processAnimalTraining282,type AnimalTrainingTask282} from './animal-training-service-282.ts';
+import {TRAINING_RESERVE_SCHEMA_533,hasTrainingFood533,processTrainingFoodPickup533,proposeTrainingFood533} from './animal-training-reserve-533.ts';
 
 /** Core's 60,000-tick day is represented by 6,000 local ticks. */
 export const TAME_COOLDOWN = TICKS_PER_DAY / 2;
@@ -105,24 +106,36 @@ export function animalHandlingHolding(w:World,id:number):boolean {
 }
 export function handlingWanted(w:World,p:Pawn,animalId?:number):boolean {
   if(!handlerAvailable(p))return false;
+  const reserve=w.schemaVersion>=TRAINING_RESERVE_SCHEMA_533;
   return !!w.wildlife?.animals.some(a=>(animalId===undefined||a.id===animalId)&&allowedAreaAllows(w,p,a)&&animalAvailable(a)&&!animalClaimed(w,a.id,animalId===undefined?undefined:p.id)
-    &&(animalTrainingLesson282(w,p,a)!==undefined||trainableAt(w,a)||tameableAt(w,a,p)));
+    &&(animalTrainingLesson282(w,p,a,reserve)!==undefined||trainableAt(w,a)||tameableAt(w,a,p)));
 }
 export interface HandlingProposal { task:AnimalHandlingTask; path:Cell[]; target:Cell }
 export function handlingProposal(w:World,p:Pawn,reach:Reachability,animalId?:number):HandlingProposal|undefined {
   if(!handlingWanted(w,p,animalId))return;
+  const reserve=w.schemaVersion>=TRAINING_RESERVE_SCHEMA_533;
   const animals=w.wildlife!.animals.filter(a=>(animalId===undefined||a.id===animalId)&&allowedAreaAllows(w,p,a)&&animalAvailable(a)&&!animalClaimed(w,a.id,animalId===undefined?undefined:p.id)
-    &&(animalTrainingLesson282(w,p,a)!==undefined||trainableAt(w,a)||tameableAt(w,a,p)))
+    &&(animalTrainingLesson282(w,p,a,reserve)!==undefined||trainableAt(w,a)||tameableAt(w,a,p)))
     .sort((a,b)=>(a.x-p.x)**2+(a.z-p.z)**2-((b.x-p.x)**2+(b.z-p.z)**2)||a.id-b.id);
-  const sources=w.piles.filter(i=>i.kind==='food'&&eggAllowedForPlayer256(i)&&(w.schemaVersion>=256||handlingFoodCollectable(w,i.item))&&i.owner.type==='ground'&&allowedAreaAllows(w,p,i.owner))
+  const sources=()=>w.piles.filter(i=>i.kind==='food'&&eggAllowedForPlayer256(i)&&(w.schemaVersion>=256||handlingFoodCollectable(w,i.item))&&i.owner.type==='ground'&&allowedAreaAllows(w,p,i.owner))
     .sort((a,b)=>(a.owner.type==='ground'?(a.owner.x-p.x)**2+(a.owner.z-p.z)**2:Infinity)
       -(b.owner.type==='ground'?(b.owner.x-p.x)**2+(b.owner.z-p.z)**2:Infinity)||a.id-b.id);
+  let legacySources:ReturnType<typeof sources>|undefined;
   for(const a of animals) {
-    const trainable=animalTrainingLesson282(w,p,a);
+    const trainable=animalTrainingLesson282(w,p,a,reserve);
 
     // An inaccessible animal must not reserve food, a worker or its attempt.
-    if(!routeToJob(w,a,reach,false))continue;
-    for(const pile of sources) {
+    const approach=routeToJob(w,a,reach,false);if(!approach)continue;
+    if(reserve&&trainable){
+      if(!hasTrainingFood533(w,p,a)){
+        const pickup=proposeTrainingFood533(w,p,a,reach);if(pickup)return pickup;
+      }else if(animalTrainingLesson282(w,p,a)===trainable){
+        return {task:{animalId:a.id,kind:'train',trainable,feedNutritionLeft533:0,sourcePileId:0,carryPileId:null,
+          quantity:0,phase:'approach',step:0,progress:0},path:approach,target:a};
+      }
+      continue;
+    }
+    for(const pile of legacySources??=sources()) {
     if(pile.owner.type!=='ground'||Number(w.schemaVersion)>=378&&pile.forbidden||!(trainable?!pile.forbidden&&animalTrainingFood282(a,pile.item):handlingFoodCollectable(w,pile.item,a)))continue;
     const feedUnits=trainable?animalTrainingFeedUnits282(a,pile.item):handlingFeedUnits(a.species,pile.item),feeds=feedUnits*2;
     if(pile.quantity-reservedSource(w,pile.id)<feeds)continue;
@@ -238,6 +251,11 @@ interface HandlingContext extends NeedContext { candidates():Reachability|null; 
 export function processHandling(w:World,p:Pawn,ctx:HandlingContext):void {
   if(!allowedAreaServicesAllowed(w,p)){interruptWork(w,p);return;}
   const task=p.animalHandling;if(!task)return;
+  if(task.kind==='gather-training-food'){
+    const finish=()=>{if(!releaseWork(w,p))interruptWork(w,p);};
+    if(!handlerAvailable(p)){finish();return;}
+    processTrainingFoodPickup533(w,p,task,ctx,finish);return;
+  }
   if(task.kind==='train'){processAnimalTraining282(w,p,task as AnimalTrainingTask282,ctx);return;}
   if(task.kind==='slaughter'){processSlaughter(w,p,task as SlaughterTask,ctx);return;}
   if(task.kind==='release'){processReleaseWild364(w,p,task as ReleaseWildTask364,ctx);return;}

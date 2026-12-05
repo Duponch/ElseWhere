@@ -9,6 +9,7 @@ import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {cancelAlcoholSpatial265} from './alcohol-state-265.ts';
 import {advanceScariaRecord261,commitScariaDeath261} from './animal-scaria-261.ts';
 import {advanceOffmapThermal259,offmapThermalRange259,WORLD_PAWN_NO_HOLDER_TEMPERATURE_259} from './offmap-thermal-259.ts';
+import {INSECT_COLD_SCHEMA_534,isInsectColdSpecies534} from './insect-cold-534.ts';
 import {createAnimalMedicalRecord256} from './animal-clinical-age-v256.ts';
 import {advanceMechanicalWorldPawn259} from './world-pawn-mechanical-259.ts';
 import {validSuspendedWorldPawnGoods259} from './world-pawn-held-259.ts';
@@ -65,7 +66,7 @@ export function worldPawnMothballReadiness256(row:WorldPawnOwner256,version=256)
  if(row.kind!=='animal'||row.actor.pregnancy)return 'blocked';
  const h=row.actor.health;if(!h)return 'yes';
  if(h.bloodLoss||h.injuries.some(i=>i.scar?.pain===undefined)||h.missing.some(m=>freshMissing(h,m)))return 'blocked';
- const allowed=new Set(['tick','nextInjuryId','injuries','missing','bloodLoss','body','animalBirthTick','animalGrowth','death']);
+ const allowed=new Set(['tick','nextInjuryId','injuries','missing','bloodLoss','body','animalBirthTick','animalGrowth','death',...(version>=INSECT_COLD_SCHEMA_534&&isInsectColdSpecies534(row.actor.species)?['insectCold534']:[])]);
  return Object.keys(h).some(k=>!allowed.has(k))?'blocked':'yes';
 }
 function animalAge(row:Extract<WorldPawnOwner256,{kind:'animal'}>,toCore:number,mothball:boolean,random:()=>number,provisionalMothball263=false):WorldPawnLifeResult256 {
@@ -90,10 +91,10 @@ export function worldPawnActiveBoundary256(row:WorldPawnOwner256,version=256,atC
  if(row.kind==='mechanical')return (version===259||version===260||(version===261||(Number(version)===262||isSchema263OrLater(Number(version)))))&&row.items.length===0&&row.packed.length===0?null:'Mechanical WorldPawn owner is not admitted';
  if(row.kind==='animal'){
   if(row.actor.pregnancy)return 'Actual off-map pregnancy requires miscarriage and newborn WorldPawn-owner adapters';
-  const egg=worldPawnEggBoundary256(row.actor,worldPawnMothballReadiness256(row)==='yes');if(egg)return egg;
+  const egg=worldPawnEggBoundary256(row.actor,worldPawnMothballReadiness256(row,version)==='yes');if(egg)return egg;
  }
- if((version===259||version===260||(version===261||(Number(version)===262||isSchema263OrLater(Number(version)))))){const range=offmapThermalRange259(row.actor,row.items);if(typeof range==='string')return range;}
- else if(row.actor.health?.heatstroke||row.actor.health?.hypothermia)return 'Actual off-map thermal hediff owner is not bound';
+ if((version===259||version===260||(version===261||(Number(version)===262||isSchema263OrLater(Number(version)))))){const range=offmapThermalRange259(row.actor,row.items,version);if(typeof range==='string')return range;}
+ else if(row.actor.health?.heatstroke||row.actor.health?.hypothermia||row.actor.health?.insectCold534)return 'Actual off-map thermal hediff owner is not bound';
  return null;
 }
 /** Pure preparation on an ACTUAL row projection; caller commits originals only
@@ -136,7 +137,7 @@ function advancePreparedWorldPawnRow256(row:WorldPawnOwner256,toCore:number,rand
   if((version===261||(Number(version)===262||isSchema263OrLater(Number(version))))&&row.kind==='animal')advanceScariaRecord261(h,toCore,row.actor.manhunter?.permanent261===true);
   advanceMedical(h,medicalElapsedTicks271(h,toCore/10),medicalContext,random,frontier);frontier?.commit();
  }
- if(!mothball&&(version===259||version===260||(version===261||(Number(version)===262||isSchema263OrLater(Number(version))))))advanceOffmapThermal259(a,row.items,toCore,WORLD_PAWN_NO_HOLDER_TEMPERATURE_259,()=>row.kind==='animal'?createAnimalMedicalRecord256({schemaVersion:version,tick:toCore/10},row.actor,toCore/10):createMedicalRecord(toCore/10));
+ if(!mothball&&(version===259||version===260||(version===261||(Number(version)===262||isSchema263OrLater(Number(version))))))advanceOffmapThermal259(a,row.items,toCore,WORLD_PAWN_NO_HOLDER_TEMPERATURE_259,()=>row.kind==='animal'?createAnimalMedicalRecord256({schemaVersion:version,tick:toCore/10},row.actor,toCore/10):createMedicalRecord(toCore/10),version);
  h=a.health;
  if(!mothball&&h){const status=medicalStatus(h);if(status==='dead'){commitToxicDeath256(h,random);if(row.kind==='animal'){commitScariaDeath261(h,scariaRotChance,random);delete row.actor.manhunter;}a.state='dead';if(row.kind==='human'){row.items=retireAcidifierOffMap418(row.actor,row.items,version,random);markCorpseWornApparel284(row.items,row.actor,version);}row.mode='dead';delete row.free;row.clockCore=h.death!.tick*10;return {ok:true};}a.state=status==='downed'?'downed':'idle';
  }
@@ -147,7 +148,7 @@ function advancePreparedWorldPawnRow256(row:WorldPawnOwner256,toCore:number,rand
 /** Same declared current263 animal adaptation at campaign life and the
  * existing removal remainder. Neither a save flag nor a new animal cohort. */
 function provisionalAnimalMothball263(row:WorldPawnOwner256,version:number,nativeOrder:WorldPawnsState256['nativeOrder']):boolean {
- return isSchema263OrLater(version)&&!nativeOrder&&row.kind==='animal'&&row.mode==='mothballed'&&row.actor.wander?.revision===1&&row.actor.growthTracker?.revision===1&&worldPawnMothballReadiness256(row)==='yes';
+ return isSchema263OrLater(version)&&!nativeOrder&&row.kind==='animal'&&row.mode==='mothballed'&&row.actor.wander?.revision===1&&row.actor.growthTracker?.revision===1&&worldPawnMothballReadiness256(row,version)==='yes';
 }
 /** The redress caller has already checked its actual Free neutral owner and
  * clinical frontier. Only its existing Food/Rest reset may precede removal;

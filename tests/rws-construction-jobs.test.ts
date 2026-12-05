@@ -54,7 +54,8 @@ it('retains the real Mine target, reservation, diagonal contact and remaining pi
  expect(j).toMatchObject({status:'active',reservedBy:p.id,pickTicks:37,progress:0});expect(p).toMatchObject({jobId:j.id,state:'working'});
  expect({next:w.nextId,rng:w.rng,tile:w.tiles[ctx.index(j)],xp:p.skills.mining?.xp}).toEqual(before);check(ctx);
  for(let i=0;i<3;i++)advanceMining(w,p,j);expect(w.tiles[ctx.index(j)]!.miningDamage).toBe(80);
- advanceMining(w,p,j);expect(w.tiles[ctx.index(j)]!.miningDamage).toBe(160);expect(j.pickTicks).not.toBe(37);check(ctx);
+ // CollapsedRocks lacks isNaturalRock. Its first resumed stroke adds 40 damage.
+ advanceMining(w,p,j);expect(w.tiles[ctx.index(j)]!.miningDamage).toBe(120);expect(j.pickTicks).not.toBe(37);check(ctx);
 });
 
 it('resumes Mine travel with the paid Core edge and no earned pick progress',()=>{

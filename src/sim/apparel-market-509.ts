@@ -1,4 +1,4 @@
-import {APPAREL,type ApparelItem} from './apparel-definitions.ts';
+import type {ApparelItem} from './apparel-definitions.ts';
 import {APPAREL_TRADE_ITEMS_279,ordinaryApparelBaseValue509} from './apparel-trade-279.ts';
 import {WEAPON_QUALITIES} from './equipment-rules.ts';
 import {CORE_FLAK_HELMET_PAIRS_503} from './metal-flak-helmet-503.ts';
@@ -6,6 +6,7 @@ import {ARMOR_STUFF_DEFINITIONS267,SMITHING_APPAREL_ITEMS267,smithingApparelStuf
 import {UTILITY_APPAREL_416,UTILITY_ITEMS_416,isPackApparel416,isUtilityApparel416} from './utility-apparel-content-416.ts';
 import {roundToInt} from './verse-rand.ts';
 import type {ApparelState} from './apparel-rules.ts';
+import {apparelMaximum525,validApparelMaximum525} from './apparel-durability-525.ts';
 
 export const APPAREL_MARKET_SCHEMA_509=509;
 const f=Math.fround;
@@ -47,7 +48,7 @@ const maxGain=[Infinity,Infinity,Infinity,500,1000,2000,3000] as const;
 
 /** MarketValueBase's parts precede the MarketValue health curve and rounding. */
 export function apparelMarketValue509(item:ApparelItem,state:ApparelState|undefined,baseValue:number):number|undefined {
- if(!state||!Number.isFinite(state.hitPoints))return undefined;
+ if(!state||!validApparelMaximum525(item,state,Number.MAX_SAFE_INTEGER)||!Number.isFinite(state.hitPoints))return undefined;
  const quality=WEAPON_QUALITIES.indexOf(isUtilityApparel416(item)?'normal':state.quality);
  if(quality<0)return undefined;
  let value=f(baseValue+Math.min(f(f(baseValue*qualityFactor[quality]!)-baseValue),maxGain[quality]!));
@@ -57,7 +58,7 @@ export function apparelMarketValue509(item:ApparelItem,state:ApparelState|undefi
   if(state.charges416===undefined)return undefined;
   if(state.charges416<charges)value=Math.max(0,f(value-f(chemfuel*f(2.3))));
  }
- const fraction=Math.min(1,Math.max(0,f(state.hitPoints/APPAREL[item].hitPoints)));
+ const fraction=Math.min(1,Math.max(0,f(state.hitPoints/apparelMaximum525(item,state))));
  value=f(value*healthFactor(fraction));
  return value>200?f(roundToInt(f(value/5))*5):value;
 }

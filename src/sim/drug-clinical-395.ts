@@ -156,8 +156,8 @@ export function coreDrugThoughts395(state:DrugClinical395|undefined):readonly Mo
   }
   return thoughts;
 }
-export function coreDrugModifiers395(state:DrugClinical395|undefined) {
-  if(!hasActiveCoreDrugs395(state))return base;
+export function coreDrugModifiers395(state:DrugClinical395|undefined,restFallBase=1) {
+  if(!hasActiveCoreDrugs395(state))return restFallBase===1?base:{...base,rest:restFallBase};
   const go=!!state!.highs?.['go-juice'],yayo=!!state!.highs?.yayo,flake=!!state!.highs?.flake;
   const goWithdrawal=withdrawal(state!.addictions?.['go-juice']),psychiteWithdrawal=withdrawal(state!.addictions?.psychite);
   const smoke=!!state!.highs?.['smokeleaf-joint'],tea=!!state!.highs?.['psychite-tea'],smokeWithdrawal=withdrawal(state!.addictions?.smokeleaf);
@@ -176,7 +176,7 @@ export function coreDrugModifiers395(state:DrugClinical395|undefined) {
     bloodFiltration:luciferium?.7:0,
     metabolism:luciferium?.2:0,
     breathing:luciferium?.1:0,
-    rest:(1+(goWithdrawal?.3:0)+(psychiteWithdrawal?.3:0)+(wakeWithdrawal?.3:0))*(yayo?.33:1)*(flake?.33:1)*(tea?.8:1)*(wake?.8:1),
+    rest:(restFallBase+(goWithdrawal?.3:0)+(psychiteWithdrawal?.3:0)+(wakeWithdrawal?.3:0))*(yayo?.33:1)*(flake?.33:1)*(tea?.8:1)*(wake?.8:1),
     hunger:1+(goWithdrawal?.5:0)+(smoke?.3:0),
     mood:(go?5:0)+(yayo?35:0)+(flake?35:0)+(smoke?13:0)+(tea?12:0)-(goWithdrawal?22:0)-(psychiteWithdrawal?35:0)-(smokeWithdrawal?20:0)-(wakeWithdrawal?22:0),
   };

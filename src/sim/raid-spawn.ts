@@ -23,6 +23,7 @@ import {effectiveCore297} from './core-phase-297.ts';
 import type {WeaponItem} from './equipment-rules.ts';
 import {isBlowbackSchema340,type GunKind340} from './blowback-340.ts';
 import {gunKindWeapon342} from './guns-342.ts';
+import {makeRaidDrifterGear529,RAID_DRIFTER_GEAR_SCHEMA_529} from './raid-drifter-529.ts';
 
 export const RAID_ROLE_OPTIONS:readonly {role:PirateRaidRole;weight:number;weapon:'plasteel-knife'|'revolver'|'bolt-action-rifle'}[]=[
   {role:'drifter',weight:10,weapon:'plasteel-knife'},
@@ -77,11 +78,12 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
   const s=w.raids,{count,sites,composition}=options;
   const scout=w.scout?.phase==='travelling'||w.scout?.phase==='awaiting-entry'?w.scout:w.commercialTrip&&'pawn' in w.commercialTrip?w.commercialTrip:undefined;
   const independent=options.shipReactor275!==undefined,concurrent=options.concurrent341===true;
+  const nativeGear=w.schemaVersion>=RAID_DRIFTER_GEAR_SCHEMA_529&&!independent;
   if(independent&&!validShipReactorRaidSource275(options.shipReactor275,w,w.tick,'human'))return null;
   if(concurrent&&(independent||!isConcurrentRaids341(w.schemaVersion)||s?.profile!=='cassandra-raids-v1'||options.preserveCalendarRng))return null;
   if(!s||!independent&&!concurrent&&(!!s.active||!!s.mechActive)||!Number.isSafeInteger(count)||count<1||sites.length!==count
-    ||s.serial>=Number.MAX_SAFE_INTEGER||w.nextId>Number.MAX_SAFE_INTEGER-count*3
-    ||!civilianAdmissionFits(w,count,count*2)
+    ||s.serial>=Number.MAX_SAFE_INTEGER||w.nextId>Number.MAX_SAFE_INTEGER-count*(nativeGear?1:3)
+    ||!civilianAdmissionFits(w,count,nativeGear?0:count*2)
     ||s.departed.length+count>w.width*w.height||!w.foodPolicies[0]
     ||!Number.isSafeInteger(options.random.rng)||options.random.rng<0||options.random.rng>0xffffffff
     ||composition&&(composition.roster.length!==count||composition.roster.some(role=>!rosterRoleFits(composition,role))))return null;
@@ -99,19 +101,33 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
     used.add(key);
   }
   const id=s.serial+1,era=raiderFactionEra(w);
+  const random={rng:options.random.rng};
+  const birthRandom={
+    value:()=>Math.fround(raidRandom(random)),
+    float(min:number,max:number){min=Math.fround(min);max=Math.fround(max);return max<=min?min:Math.fround(Math.fround(this.value()*Math.fround(max-min))+min);},
+    integerValue(){raidRandom(random);return random.rng|0;},
+    integer(min:number,max:number){return max<=min?min:min+Math.abs(this.integerValue()%(max-min));},
+  };
   // Every raider of the roster, at its site; nothing enters the world yet.
   const generate=(at:readonly Cell[],roster:readonly RaidRole[]|undefined):{generated:Pawn[];piles:MaterialPile[];next:number}|null=>{
     const generated:Pawn[]=[],piles:MaterialPile[]=[];let next=w.nextId;
     for(let i=0;i<at.length;i++){
       const factionId=era&&w.worldFactions?chosen?.factionId??bornFactionForDef259(w,'Pirate'):undefined;if(era&&w.worldFactions&&factionId===undefined)return null;
-      const weapon=roster?raidRoleWeapon(roster[i]!,{world:w,pawnId:next}):id>1&&i===0?'revolver':undefined;
-      const made=makeRaider(w,{groupId:id,index:i,pawnId:next,nextId:next+1,cell:at[i]!,factionId,tribe:chosen?.family==='tribe',weapon,exiting:false,...roster?{kind:roster[i]!}:{}});if(!made)return null;
+      // The fixed 40-point pirate introduction has no budgeted composition
+      // receipt. Its single admissible Core pawn kind is still Drifter.
+      const role=roster?.[i]??(nativeGear&&s.profile==='cassandra-raids-v1'&&chosen?.family==='pirate'&&at.length===1?'drifter':undefined);
+      const drifter=nativeGear&&role==='drifter';
+      const weapon=drifter?undefined:role?raidRoleWeapon(role,{world:w,pawnId:next}):id>1&&i===0?'revolver':undefined;
+      const made=makeRaider(w,{groupId:id,index:i,pawnId:next,nextId:next+1,cell:at[i]!,factionId,tribe:chosen?.family==='tribe',weapon,exiting:false,...drifter?{skipApparel:true}:{},...role?{kind:role}:{}});if(!made)return null;
+      if(drifter)made.piles.push(...makeRaidDrifterGear529(w,made.pawn,birthRandom,()=>made.nextId++));
       next=made.nextId;generated.push(made.pawn);piles.push(...made.piles);
     }
     return {generated,piles,next};
   };
-  let made=generate(sites,composition?.roster);if(!made)return null;
-  const random={rng:options.random.rng};
+  // Resolve the final roster and physical destinations before the new gear
+  // consumes its incident stream. Rejected layouts never generate people.
+  const deferred=()=>({generated:[] as Pawn[],piles:[] as MaterialPile[],next:w.nextId});
+  let made=nativeGear?deferred():generate(sites,composition?.roster);if(!made)return null;
   const deadline=w.tick+2600+Math.floor(raidRandom(random)*1201),lossPermille=400+Math.floor(raidRandom(random)*301);
   const group:RaidGroup={id,startedAt:w.tick,deadline,lossPermille,members:made.generated.map(p=>p.id),lost:[],phase:'assault'};
   // Core ResolveRaidStrategy (schema 330): ImmediateAttack 1, ImmediateAttackSmart
@@ -130,14 +146,20 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
     }
   }
   // Schema 333: the Core arrival mode, drawn after every earlier draw.
-  let final=composition,arrival:RaidArrival333|undefined;
+  let final=composition,arrival:RaidArrival333|undefined,finalSites=sites;
   if(options.walkInNow347)arrival={mode:'edge-walk-in',atCore:effectiveCore297(w),centers:[{x:sites[0]!.x,z:sites[0]!.z}]};
   else if(!independent&&w.schemaVersion>=333&&s.profile==='cassandra-raids-v1'){
-    const planned=planArrival333(w,{count,sites,composition,chosen,staged:!!group.stage330,smart:!!group.smart477,recompose:options.recompose333,random,initial:made,generate});
+    const planned=planArrival333(w,{count,sites,composition,chosen,staged:!!group.stage330,smart:!!group.smart477,recompose:options.recompose333,random,initial:made,generate:nativeGear?deferred:generate});
     if(!planned)return null;
     ({arrival,made,composition:final}=planned);
+    if(planned.walkSites)finalSites=planned.walkSites;
     group.members=planned.members;
     if(group.stage330)group.stage330.point={...arrival.centers[0]!};
+  }
+  if(nativeGear&&!arrival?.pods){
+    made=generate(finalSites,final?.roster);if(!made)return null;
+    if(!Number.isSafeInteger(made.next)||!civilianAdmissionFits(w,made.generated.length,made.piles.length))return null;
+    group.members=made.generated.map(pawn=>pawn.id);
   }
   if(final)group.composition=final;
   if(options.forceOneDowned347&&group.members.length)group.forcedDowned347=group.members[0]!;
@@ -178,7 +200,7 @@ export function makeRaider(w:World,o:{groupId:number;index:number;pawnId:number;
  * reserves the members' IDs, the pods give them birth when they open. */
 function planArrival333(w:World,o:{count:number;sites:readonly Cell[];composition:RaidComposition|undefined;chosen:RaidSpawnOptions['faction331'];staged:boolean;smart:boolean;
   recompose:RaidSpawnOptions['recompose333'];random:{rng:number};initial:{generated:Pawn[];piles:MaterialPile[];next:number};generate:(at:readonly Cell[],roster:readonly RaidRole[]|undefined)=>{generated:Pawn[];piles:MaterialPile[];next:number}|null}):
-  {arrival:RaidArrival333;made:{generated:Pawn[];piles:MaterialPile[];next:number};composition:RaidComposition|undefined;members:number[]}|null {
+  {arrival:RaidArrival333;made:{generated:Pawn[];piles:MaterialPile[];next:number};composition:RaidComposition|undefined;members:number[];walkSites?:readonly Cell[]}|null {
   const s=w.raids!,{random}=o,family:RaidFamily331=o.chosen?.family??(o.composition?.group331?RAID_MAKERS_331[o.composition.group331].family:'pirate');
   const points=o.composition?.budget??0,space=new RaidArrivalSpace333(w),atCore=effectiveCore297(w);
   const resolved=resolveRaidArrivalCenter333(space,drawRaidArrivalMode333(points,family,o.staged,()=>raidRandom(random)),random);
@@ -187,7 +209,8 @@ function planArrival333(w:World,o:{count:number;sites:readonly Cell[];compositio
   if((factor!==1||o.smart)&&composition&&o.recompose){
     const adjusted=o.smart?Math.fround(Math.fround(points*factor)*Math.fround(.95)):points*factor;
     composition=o.recompose(Math.min(10000,Math.max(adjusted,RAID_FAMILY_MIN_POINTS_331[family]*1.05)),random);count=composition.roster.length;
-    if(count<1||w.nextId>Number.MAX_SAFE_INTEGER-count*3||!civilianAdmissionFits(w,count,count*2)||s.departed.length+count>w.width*w.height
+    const nativeGear=w.schemaVersion>=RAID_DRIFTER_GEAR_SCHEMA_529;
+    if(count<1||w.nextId>Number.MAX_SAFE_INTEGER-count*(nativeGear?1:3)||!civilianAdmissionFits(w,count,nativeGear?0:count*2)||s.departed.length+count>w.width*w.height
       ||composition.roster.some(role=>!rosterRoleFits(composition!,role)))return null;
   }
   let walkSites=count===o.count?o.sites:[];
@@ -203,7 +226,7 @@ function planArrival333(w:World,o:{count:number;sites:readonly Cell[];compositio
   if(layout.sites){
     const same=composition===o.composition&&layout.sites.length===o.sites.length&&layout.sites.every((c,i)=>c.x===o.sites[i]!.x&&c.z===o.sites[i]!.z);
     const made=same?o.initial:o.generate(layout.sites,composition?.roster);
-    return made?{arrival,made,composition,members:made.generated.map(p=>p.id)}:null;
+    return made?{arrival,made,composition,members:made.generated.map(p=>p.id),walkSites:layout.sites}:null;
   }
   // Drop: the world faction is fixed now, the people at the opening.
   if(raiderFactionEra(w)&&w.worldFactions){const factionId=o.chosen?.factionId??bornFactionForDef259(w,'Pirate');if(factionId===undefined)return null;arrival.factionId=factionId;}

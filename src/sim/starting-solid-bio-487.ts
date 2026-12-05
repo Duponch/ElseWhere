@@ -4,18 +4,24 @@ import {startingBioWorkWeight447,type StartingBirthRandom447} from './starting-b
 import type {ClassicScenarioSelection436} from './classic-start-436.ts';
 import type {StartingNameContext,StartingSolidBio487} from './starting-name-bank.ts';
 import type {BackstoryFilter370} from './core-backstory-draw-370.ts';
+import type {BackgroundWorkTag} from './colonist-backgrounds.ts';
+
+export interface SolidBioRequest523 {readonly factionLeader?:true;readonly requiredWorkTags?:readonly BackgroundWorkTag[]}
 
 /** The two Core player kinds each have one category filter, no required
  * surname/work tags and no faction-leader flag. New scopes capture explicit
  * preferences; historical contexts keep their empty-list chance draw. */
-export function drawStartingSolidBio487(random:StartingBirthRandom447,scenario:ClassicScenarioSelection436,sex:'male'|'female',context:StartingNameContext,fixedLastName?:string,filters?:readonly BackstoryFilter370[]):StartingSolidBio487|undefined {
+export function drawStartingSolidBio487(random:StartingBirthRandom447,scenario:ClassicScenarioSelection436,sex:'male'|'female',context:StartingNameContext,fixedLastName?:string,filters?:readonly BackstoryFilter370[],request?:SolidBioRequest523):StartingSolidBio487|undefined {
  const pool=context.bank.solidBios487;
- if(!pool?.length||random.value()>=.25)return;
+ if(!pool?.length){if(request?.factionLeader)random.value();return;}
+ if(random.value()>=.25&&!request?.factionLeader)return;
  const defaultCategory=scenario==='lost-tribe'?'Tribal':'Offworld';
  const useable=(bio:StartingSolidBio487,categories:readonly string[])=>{
   if(bio.gender!=='either'&&bio.gender!==sex||fixedLastName!==undefined&&fixedLastName.length>0&&bio.name.last!==fixedLastName)return false;
+  if(request?.factionLeader&&!bio.pirateKing)return false;
   const child=CORE_SOLID_BACKSTORY_FACTS_487[bio.childhood],adult=CORE_SOLID_BACKSTORY_FACTS_487[bio.adulthood];
   if(!categories.some(category=>child.categories.includes(category)||adult.categories.includes(category)))return false;
+  if(request?.requiredWorkTags?.some(tag=>child.disables.includes(tag)||adult.disables.includes(tag)))return false;
   return !startingSolidNameUsed490(bio.name,context);
  };
  const choose=()=>{
@@ -34,10 +40,8 @@ export function drawStartingSolidBio487(random:StartingBirthRandom447,scenario:C
   let chosen:StartingSolidBio487|undefined,total=0;
   for(let i=0;i<20;i++){
    const bio=pool[random.integer(0,pool.length)]!;
-   if(bio.gender!=='either'&&bio.gender!==sex||fixedLastName!==undefined&&fixedLastName.length>0&&bio.name.last!==fixedLastName)continue;
+   if(!useable(bio,categories))continue;
    const child=CORE_SOLID_BACKSTORY_FACTS_487[bio.childhood],adult=CORE_SOLID_BACKSTORY_FACTS_487[bio.adulthood];
-   if(!categories.some(category=>child.categories.includes(category)||adult.categories.includes(category)))continue;
-   if(startingSolidNameUsed490(bio.name,context))continue;
    const weight=startingBioWorkWeight447([...child.disables,...adult.disables]);
    const next=Math.fround(total+weight);
    if(!chosen||random.float(0,next)>=total)chosen=bio;

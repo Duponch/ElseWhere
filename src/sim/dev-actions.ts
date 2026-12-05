@@ -106,7 +106,7 @@ const needsRecreation=(p:Pawn):boolean=>!p.prisoner&&p.faction!=='outlaws';
 
 function healRecord(record:NonNullable<Pawn['health']>):void {
   record.injuries=[];record.bloodLoss=0;
-  delete record.infections;delete record.heatstroke;delete record.hypothermia;delete record.malnutrition;delete record.flu;delete record.immuneDiseases;
+  delete record.infections;delete record.heatstroke;delete record.hypothermia;delete record.insectCold534;delete record.malnutrition;delete record.flu;delete record.immuneDiseases;
   delete record.foodPoisoning;delete record.parasites306;delete record.mechanites307;delete record.penoxycyline337;delete record.toxicBuildup;
 }
 function healAll(c:DevContext):DevOutcome {

@@ -5,6 +5,7 @@ import {pileIndex,pileIndexMismatch,verifyPileIndex} from './pile-index.ts';
 import {APPAREL,APPAREL_MATERIALS,APPAREL_FAMILIES,HAT_FAMILIES353,CLOTH_MASK_MATERIALS,type ClothMaskItem,type ApparelMaterial,type ApparelFamily,type ApparelItem,type ApparelDefinition} from './apparel-definitions.ts';
 import {FABRIC_TEXTILES308,type FabricTextile308} from './textile-apparel-308.ts';
 import {isSpacerFabric383} from './special-textiles-383.ts';
+import {apparelBirthDurability525,apparelMaximum525} from './apparel-durability-525.ts';
 export * from './apparel-definitions.ts';
 import {apparelCompatible,type ArmorPiece} from './armor.ts';
 import {QUALITY_LABELS,WEAPON_QUALITIES,type WeaponQuality} from './equipment-rules.ts';
@@ -13,6 +14,8 @@ import type {ItemId} from './items.ts';
 import {SCHEMA_VERSION,type MaterialPile,type Pawn,type World} from './types.ts';
 
 export interface ApparelState {
+  /** MaxHitPoints captured by prospective525 manufacture/import only. */
+  maximum525?:number;
   charges416?:number;
   shield396?:import('./shield-belt-content-396.ts').ShieldBeltState396;
   /** False is a documented new birth; true is corpse wear; absence stays unknown. */
@@ -64,6 +67,7 @@ export const isApparelMaterial=(value:unknown):value is ApparelMaterial=>typeof 
 export const isApparelFamily=(value:unknown):value is ApparelFamily=>value==='robe'||value==='war-veil'||value==='tribal-headdress'||value==='cloth-mask'||value==='tuque'||APPAREL_FAMILIES.some(family=>family===value)||HAT_FAMILIES353.some(family=>family===value);
 export const isApparelItem=(item:ItemId):item is ApparelItem=>Object.hasOwn(APPAREL,item);
 export const apparelDefinition=(pile:MaterialPile):ApparelDefinition=>APPAREL[pile.item as ApparelItem];
+export const apparelHitPointsMaximum525=(pile:Pick<MaterialPile,'item'|'apparel'>):number=>apparelMaximum525(pile.item as ApparelItem,pile.apparel);
 export const apparelMaterial=(pile:Pick<MaterialPile,'item'|'apparel'>):ApparelMaterial|undefined=>pile.apparel?.material??APPAREL[pile.item as ApparelItem]?.material;
 export const apparelFamily=(item:ApparelItem):ApparelFamily|undefined=>APPAREL[item].family;
 export const wornApparel=(world:World,pawn:Pawn):MaterialPile[]=>world.piles.filter(p=>p.owner.type==='apparel'&&p.owner.pawnId===pawn.id);
@@ -72,7 +76,7 @@ export const apparelLabel=(pile:MaterialPile):string=>{
   return isUtilityApparel416(pile.item)&&!isPackApparel416(pile.item)?label:`${label} (${QUALITY_LABELS[pile.apparel!.quality]})`;
 };
 export const newApparelState=(item:ApparelItem,material:ApparelMaterial|undefined=APPAREL[item].material,version:number=SCHEMA_VERSION,atCore?:number):ApparelState=>({
-  quality:'normal',hitPoints:APPAREL[item].hitPoints,
+  quality:'normal',...apparelBirthDurability525(item,version),
   ...version>=416&&isUtilityApparel416(item)?{charges416:UTILITY_APPAREL_416[item].charges}:{},
   ...item==='shield-belt'&&version>=396?{shield396:{energy:0,resetTicks:0,...atCore===undefined?{}:{atCore}}}:{},...material===undefined?{}:{material},...isSchema284OrLater(version)?{corpseWear284:false}:{},
 });

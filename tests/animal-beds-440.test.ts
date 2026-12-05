@@ -6,7 +6,9 @@ import {animalRescueCamp} from './helpers/animal-rescue-v310';
 import {applyCommand,stepWorld} from '../src/sim/engine';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization';
 import {animalSpotAvailable,animalRestingSpot,releaseAnimalSpotBindings} from '../src/sim/animal-rest';
-import {advanceAnimalHealth} from '../src/sim/wildlife-health';
+import {advanceAnimalHealth,animalBody} from '../src/sim/wildlife-health';
+import {createAnimalMedicalRecord256} from '../src/sim/animal-clinical-age-v256';
+import {addResolvedInjury} from '../src/sim/injury-state';
 import {animalBodySize,animalNutritionMax,adultAgeTicks} from '../src/sim/animal-life';
 import {animalBedFits440,validateAnimalBeds440} from '../src/sim/animal-beds-440';
 import {constructionRecipe,constructionMaterials,validConstructionMaterial} from '../src/sim/construction-materials';
@@ -72,6 +74,20 @@ it.each(['animal-sleeping-box','animal-bed'] as const)('walks onto %s to sleep w
  const other=structuredClone(a);other.id=w.nextId++;other.x=18;delete other.animalRest;delete other.domestic!.bedId;delete other.mapBed;w.wildlife!.animals.push(other);
  expect(animalSpotAvailable(w,bed,other)).toBe(false);expect(validateWorld(w)).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
  const pos={x:a.x,z:a.z};releaseAnimalSpotBindings(w,bed.id);expect(a.domestic!.bedId).toBeUndefined();expect(a.animalRest).toBeUndefined();expect({x:a.x,z:a.z}).toEqual(pos);
+});
+
+it('a sick animal recovers at its own clinical rate while occupying the bed',()=>{
+ const {w,a,bed}=camp();
+ until(w,()=>a.animalRest?.phase==='sleep');
+ a.health=createAnimalMedicalRecord256(w,a);
+ addResolvedInjury(a.health,'heart','bruise',5000,()=>.999999);
+ const before=a.rest;
+ until(w,()=>coreNeedPulseAt(a.id,w.tick)&&a.rest!==before,16);
+ expect(animalRestingSpot(w,a)).toBe(bed);
+ const {bloodPumping}=animalBody(a).capacities;
+ expect(bloodPumping).toBeLessThan(1);
+ expect(a.rest-before).toBeCloseTo(.0003809524*15*(1-.3*(1-bloodPumping)),12);
+ const saved=serializeWorld(w);expect(serializeWorld(deserializeWorld(saved))).toBe(saved);
 });
 
 it('admits a fox at the exact float .55 limit, rejects a large animal and allows the padded bed for every size',()=>{

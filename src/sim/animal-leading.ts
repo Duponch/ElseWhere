@@ -25,7 +25,7 @@ export const MAX_ROPEES=10, ROPE_SCAN_RADIUS=10, ROPE_LENGTH=8;
 export const leadRopees=(task:Pick<LeadingTask,'animalId'|'ropees'>):readonly number[]=>task.ropees??[task.animalId];
 export const leadingClaimIds=(task:AnimalHandlingTask):readonly number[]=>task.kind==='lead'
   ?[task.animalId,...(task.ropees??[]),...(task.gatherId===undefined?[]:[task.gatherId])]
-  :[task.animalId];
+  :task.kind==='gather-training-food'?[]:[task.animalId];
 const key=(world:World,cell:Cell)=>cell.z*world.width+cell.x;
 export const livestock=(a:WildAnimal):boolean=>PEN_ANIMALS.includes(a.species);
 const usable=(world:World,a:WildAnimal,markerId:number)=>{

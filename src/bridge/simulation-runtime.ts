@@ -1,4 +1,5 @@
-import {prepareStartingDraftPawns496,rerollStartingDraftPawns496,observeStartingDraftOrigins519} from '../sim/starting-draft-pawns-496.ts';
+import {prepareStartingDraftPawns496,rerollStartingDraftPawns496,observeStartingDraftOrigins519,validStartingPreferredNames} from '../sim/starting-draft-pawns-496.ts';
+import {validStartingNameBank} from '../sim/starting-name-bank.ts';
 import {startingSocialPreview} from '../sim/starting-social-preview.ts';
 import {isActualViewRequest301} from './actual-view-wire-301.ts';
 import {captureStartingWorldNames491} from '../sim/starting-world-names-491.ts';
@@ -429,9 +430,12 @@ async function handleWorldDraft256(request:DraftRequest256):Promise<void> {
    if(creatingDraftColony)throw Error('La création d’une colonie attend encore sa décision.');
    if(world&&speed!==0)throw Error('Mettez la partie en pause avant de préparer un monde.');
    if(!Number.isSafeInteger(request.generation)||request.generation<=lastDraftGeneration||!validDraftRequest256(request.request))throw Error('Paramètres de création invalides.');
+   const {leaderNames523,leaderPreferredNames523}=request;
+   if(Object.hasOwn(request,'leaderNames523')&&!validStartingNameBank(leaderNames523)||
+      Object.hasOwn(request,'leaderPreferredNames523')&&(!leaderNames523||!validStartingPreferredNames(leaderPreferredNames523)))throw Error('Les noms des chefs du départ sont invalides.');
    discardWorldDraft256();lastDraftGeneration=request.generation;
    const input:WorldCreationRequest256={seed:request.request.seed,settings:{...request.request.settings,factions:[...request.request.settings.factions]},player:{...request.request.player}},d:HeldWorldDraft256={generation:request.generation,key:worldGenerationKey(input.seed,input.settings),request:input};heldWorldDraft=d;preparingWorldDraft=d;
-   const iterator=generateGeographicWorldDraft256({seed:input.seed,settings:input.settings,tick:0,nextThingId:1,playerDef:input.player.playerDef,playerName:input.player.playerName});
+   const iterator=generateGeographicWorldDraft256({seed:input.seed,settings:input.settings,tick:0,nextThingId:1,playerDef:input.player.playerDef,playerName:input.player.playerName,leaderNames523,leaderPreferredNames523});
    let completed=false;
    try{
     for(;;){{const actualFault=readSimulationFault256();if(actualFault)throw Error(actualFault.reason);}if(heldWorldDraft!==d)throw Error('La préparation du monde a été annulée.');const result=iterator.next();if(result.done){d.draft=result.value;completed=true;break;}send({type:'world-draft-progress',id:request.id,generation:d.generation,progress:result.value});await nextDraftTurn();}

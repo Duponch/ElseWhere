@@ -8,11 +8,17 @@ import {startingPawn} from './starting-pawns.ts';
 import {WORLD_FACTION_DEFINITIONS_256,initialWorldGoodwill256,worldRelationKind256,type WorldFactionDef256} from './world-faction-catalog.ts';
 import type {WorldFactionRegistry256,WorldForeignFactionDraft256,WorldFactionInstance256,WorldFactionLeader256} from './world-faction-state.ts';
 import {coreFactionName,coreSettlementName,type CoreFactionNames} from './world-faction-core-names.ts';
+import {generateCouncilmanLeader523,WORLD_COUNCILMAN_BIRTH_SCHEMA_523} from './world-faction-leader-birth-523.ts';
+import {freezeStartingNameBank,startingNameContext,type StartingNameBank} from './starting-name-bank.ts';
+import {initialStartingNameState490,type StartingNameState490} from './starting-solid-name-490.ts';
+import {captureStartingWorldNames491} from './starting-world-names-491.ts';
+import {WORLD_FACTION_TECH_LEVEL_259} from './world-faction-catalog.ts';
 const f=Math.fround;
 const int=(n:number,min=0)=>Number.isSafeInteger(n)&&n>=min;
 const roots=['Aube','Cime','Brume','Rive','Sillon','Orbe','Roseau','Argile'] as const;
 const forms=['Cercle','Union','Veille','Ligue','Pacte','Maison','Accord','Alliance'] as const;
 const people=['Lina','Éloi','Nora','Sacha','Iris','Maël','Yanis','Noé'] as const;
+const leaderFallbackNames523=freezeStartingNameBank({firstMale:['Éloi','Sacha','Maël','Yanis','Noé'],firstFemale:['Lina','Nora','Iris','Sacha'],nickMale:['Guetteur','Marin'],nickFemale:['Alouette','Brume'],nickUnisex:['Cime','Roseau','Orbe'],last:roots});
 /** Original lexical choices. Their actual variable draws are consumed, never
  * padded/skipped to pretend to reproduce Core proprietary grammar. */
 function originalName(r:WorldGenerationRandom,used:ReadonlySet<string>,settlement:boolean,id:number):string {
@@ -38,10 +44,10 @@ function placementFaction(a:WorldFactionInstance256):InitializedSettlementFactio
  const def=WORLD_FACTION_DEFINITIONS_256[a.def];if(def.player)return;
  return {id:a.id,def:a.def as ConfigurableWorldFaction,player:false,hidden:a.hidden,temporary:false,layerCompatible:true};
 }
-function originalLeader(faction:WorldFactionInstance256,id:number,tick:number,r:WorldGenerationRandom,version:number):WorldFactionLeader256|undefined {
+function originalLeader(faction:WorldFactionInstance256,id:number,tick:number,r:WorldGenerationRandom,version:number,selectedRole?:string):WorldFactionLeader256|undefined {
  const d=WORLD_FACTION_DEFINITIONS_256[faction.def];if(!d.leaderKinds.length)return;
  // This draw selects the actual referenced role, including duplicate entries.
- const role=d.leaderKinds[r.integer(0,d.leaderKinds.length)]!;
+ const role=selectedRole??d.leaderKinds[r.integer(0,d.leaderKinds.length)]!;
  const name=people[r.integer(0,people.length)]+' '+roots[r.integer(0,roots.length)];
  const seed=r.integerValue(),index=r.integer(0,3),pawn=startingPawn(id,name,0,0,index,.65,seed>>>0,tick,version);
  pawn.faction=d.permanentEnemy||d.naturalEnemy?'outlaws':'outlanders';
@@ -59,11 +65,17 @@ export interface WorldForeignFactionGenerationInput256 {
   * and settlement names drawn as the game draws them. Absent: Elsewhere's
   * names and draws, unchanged. */
  names?:CoreFactionNames;
+ /** Optional installation-owned HumanStandard/SolidBio data for the real
+  * leader producer. Without it the name pool is authored in French. */
+ leaderNames523?:StartingNameBank;
+ leaderPreferredNames523?:readonly string[];
+ /** Inspection of unresolved birth branches by tools; never saved content. */
+ onLeaderAdaptation523?:(faction:Readonly<WorldFactionInstance256>,role:string,reasons:readonly string[])=>void;
  /** Observer of the stream (tools): called right before a faction's leader
   * is drawn, with the step's generator state at that point. */
  onLeaderStart?:(faction:Readonly<WorldFactionInstance256>,index:number,state:Readonly<{seed:number;counter:number}>)=>void;
 }
-export type WorldForeignFactionGenerationResult256={ok:true;draft:WorldForeignFactionDraft256;nextThingId:number}|{ok:false;reason:string};
+export type WorldForeignFactionGenerationResult256={ok:true;draft:WorldForeignFactionDraft256;nextThingId:number;leaderNames523?:StartingNameBank;leaderNameState523?:StartingNameState490}|{ok:false;reason:string};
 export type WorldFactionCompletionResult256={ok:true;registry:WorldFactionRegistry256}|{ok:false;reason:string};
 /** One synchronous draft. No existing World/registry is mutated; the supplied
  * step-local RNG really advances, so the caller discards that draft on refusal.
@@ -74,6 +86,8 @@ export function generateForeignWorldFactions256(input:WorldForeignFactionGenerat
  const r=input.random,registry:WorldForeignFactionDraft256={revision:1,contentModel:'original-faction-content-v1',generatedAt:input.tick,
   noExpansionIdeoIds:constructCoreNoExpansionIdeoIds256(),nextFactionId:input.nextFactionId,nextSettlementId:input.nextSettlementId,factions:[],relations:[],settlements:[],leaders:[]};
  let nextThingId=input.nextThingId;
+ const leaderNames=input.leaderNames523?freezeStartingNameBank(input.leaderNames523):leaderFallbackNames523;
+ let leaderNameState=initialStartingNameState490(leaderNames,input.leaderPreferredNames523);
  const occupied=new Set(input.admission?.settlementTiles),admission:SettlementAdmission={...input.admission,settlementTiles:occupied};
  const addSettlement=(faction:WorldFactionInstance256,tile:number)=>{
   if(!int(registry.nextSettlementId+1,1))return false;
@@ -93,8 +107,23 @@ export function generateForeignWorldFactions256(input:WorldForeignFactionGenerat
    if(!choice.found||!addSettlement(faction,choice.tile))return {ok:false,reason:'No admissible initial settlement'};}
   if(d.leaderKinds.length){if(!int(nextThingId+1,1))return {ok:false,reason:'Person identity exhausted'};
    input.onLeaderStart?.(faction,registry.factions.length,r.state);
-   const owner=originalLeader(faction,nextThingId,input.tick,r,input.version);if(!owner)return {ok:false,reason:'Leader producer missing'};
-   nextThingId++;faction.leaderOwnerId=owner.pawn.id;registry.leaders.push(owner);}
+   const role=input.version>=WORLD_COUNCILMAN_BIRTH_SCHEMA_523?d.leaderKinds[r.integer(0,d.leaderKinds.length)]!:undefined;
+   let owner:WorldFactionLeader256|undefined;
+   if(role==='Town_Councilman'){
+    const names=startingNameContext(leaderNames,[],[],[],leaderNameState,[],captureStartingWorldNames491(registry.leaders.map(row=>row.pawn)));
+    const born=generateCouncilmanLeader523({faction,nextId:nextThingId,tick:input.tick,random:r,names,version:input.version,
+     people:registry.leaders.map(row=>({pawn:row.pawn,factionId:row.factionId,player:false,tech:WORLD_FACTION_TECH_LEVEL_259[registry.factions.find(f=>f.id===row.factionId)!.def]})),
+     hostile:id=>registry.relations.some(row=>row.kind==='hostile'&&(row.aId===id&&row.bId===faction.id||row.bId===id&&row.aId===faction.id))});
+    owner=born.owner;nextThingId=born.nextId;
+    if(born.nameState)leaderNameState=born.nameState;
+    const reasons=input.leaderNames523?born.adaptations:['Les noms du chef utilisent le catalogue français de secours.',...born.adaptations];
+    if(reasons.length)input.onLeaderAdaptation523?.(faction,role,reasons);
+   }else{
+    owner=originalLeader(faction,nextThingId,input.tick,r,input.version,role);nextThingId++;
+    if(role)input.onLeaderAdaptation523?.(faction,role,['Le producteur de naissance de ce PawnKind reste adapté.']);
+   }
+   if(!owner)return {ok:false,reason:'Leader producer missing'};
+   faction.leaderOwnerId=owner.pawn.id;registry.leaders.push(owner);}
   registry.factions.push(faction);
  }
  const factions=registry.factions.flatMap(a=>{const p=placementFaction(a);return p?[p]:[];}),eligible=factions.filter(a=>settlementFactionWeight(a)>0).length;
@@ -103,7 +132,7 @@ export function generateForeignWorldFactions256(input:WorldForeignFactionGenerat
   const choice=nextWorldSettlement(input.tiles,factions,r,admission),faction=choice&&registry.factions.find(f=>f.id===choice.factionId);
   if(!choice?.found||!faction||!addSettlement(faction,choice.tile))return {ok:false,reason:'No admissible density settlement'};
  }
- return {ok:true,draft:registry,nextThingId};
+ return {ok:true,draft:registry,nextThingId,...input.version>=WORLD_COUNCILMAN_BIRTH_SCHEMA_523&&input.leaderNames523?{leaderNames523:leaderNames,leaderNameState523:leaderNameState}:{}};
 }
 
 /** Post-world hook, AFTER foreign factions and roads. The caller owns a distinct

@@ -23,6 +23,11 @@ import type {WorldGroupRecord} from './world-map-state.ts';
 import type {PackedFurniture} from './furniture-rules.ts';
 import type {Pawn,MaterialPile,World} from './types.ts';
 import {CLASSIC_STARTS_436,type ClassicScenario436} from './classic-start-436.ts';
+import {STARTING_BOOK_REDRESS_SCHEMA_521,type FreeBookHuman521} from './starting-book-redress-521.ts';
+import {STARTING_BOOK_RELATIONS_SCHEMA_522,type BookOriginEffects522} from './starting-book-relations-522.ts';
+import {validNativeBirthSurname506} from './native-human-identity-256.ts';
+import {marriageNameChoice506} from './marriage-name-506.ts';
+import type {StartingBookOwnerChanges522} from './starting-book-birth-518.ts';
 export interface StartingOriginal256 {readonly serial:number;readonly descriptor:StartingCandidateDescriptor;readonly pawn:Pawn;readonly items:MaterialPile[];readonly packed:PackedFurniture[]}
 export interface StartingOriginalRoster256 {
  readonly birthModel:'delivered-starting-candidate-birth-v1';readonly seed:number;readonly nextId:number;readonly selected:readonly StartingOriginal256[];readonly reserves:readonly StartingOriginal256[];readonly all:readonly StartingOriginal256[];
@@ -32,7 +37,7 @@ export interface StartingOriginalRoster256 {
  readonly landingPeople519?:readonly import('./starting-origin-relations-496.ts').OriginPerson496[];
  readonly classic?:ClassicScenario436;
 }
-interface RosterOwner256 {stage:'prepared'|'consumed';source:readonly string[];relativeSource:readonly string[];context:WorldGroupRecord['context'];request:string}
+interface RosterOwner256 {stage:'prepared'|'consumed';source:readonly string[];relativeSource:readonly string[];context:WorldGroupRecord['context'];absoluteCore:number;request:string;bookDepartures?:Set<FreeBookHuman521>;bookParents?:FreeBookHuman521[]}
 const attachedWorlds=new WeakMap<World,StartingOriginalRoster256>();
 const owners=new WeakMap<StartingOriginalRoster256,RosterOwner256>();
 /** These are ACTUAL pre-map headers/owners from the world draft, not a local
@@ -100,13 +105,77 @@ export function constructDeliveredStartingOriginalRoster256(request:StartingOrig
  const bookNameState518=version>=518&&input.born496?originalStartingBookNames518(input.born496):undefined;
  const landingPeople519=version>=519&&input.born496?originalStartingLandingPeople519(input.born496):undefined;
  const roster:StartingOriginalRoster256=Object.freeze({birthModel:'delivered-starting-candidate-birth-v1',seed:request.seed,nextId,selected:Object.freeze(selected),reserves:Object.freeze(reserves),all:Object.freeze(ordered),factions:input.factions,relationships,worldPawns,relatives:Object.freeze(relatives),...classic?{classic}:{},...bookNameState518?{bookNameState518}:{},...landingPeople519?{landingPeople519}:{}});
- owners.set(roster,{stage:'prepared',source:ordered.map(e=>JSON.stringify({pawn:e.pawn,items:e.items,packed:e.packed})),relativeSource:relatives.map(row=>JSON.stringify(row)),context:structuredClone(input.context),request:JSON.stringify(request)});return roster;
+ owners.set(roster,{stage:'prepared',source:ordered.map(e=>JSON.stringify({pawn:e.pawn,items:e.items,packed:e.packed})),relativeSource:relatives.map(row=>JSON.stringify(row)),context:structuredClone(input.context),absoluteCore:input.absoluteCore,request:JSON.stringify(request)});return roster;
 }
-function intactOriginalWorldPawns256(roster:StartingOriginalRoster256):boolean {
+function intactOriginalWorldPawns256(roster:StartingOriginalRoster256,owner: RosterOwner256):boolean {
  const rows=roster.worldPawns.owners;
- return rows.length===roster.reserves.length+roster.relatives.length
+ const originals=owner.bookParents?[...roster.relatives,...owner.bookParents]:roster.relatives;
+ const relatives=owner.bookDepartures?originals.filter(relative=>relative.kind!=='human'||!owner.bookDepartures!.has(relative)):originals;
+ return rows.length===roster.reserves.length+relatives.length
   &&roster.reserves.every((entry,index)=>rows[index]?.actor===entry.pawn&&rows[index]?.items===entry.items&&rows[index]?.keepForever&&rows[index]?.startingPawnLeftBehind)
-  &&roster.relatives.every((relative,index)=>rows[roster.reserves.length+index]===relative);
+  &&relatives.every((relative,index)=>rows[roster.reserves.length+index]===relative);
+}
+
+function requireStartingBookWorld(world:World,roster:StartingOriginalRoster256,schema:number):RosterOwner256 {
+ const owner=owners.get(roster),state=roster.worldPawns;
+ if(!owner||owner.stage!=='prepared'||attachedWorlds.get(world)!==roster||world.schemaVersion<schema
+   ||world.tick!==0||world.worldPawns!==state||world.relationships!==roster.relationships||state.nativeOrder!==undefined
+   ||!intactOriginalWorldPawns256(roster,owner))throw Error('Le livre ne peut pas reprendre une personne de ce registre.');
+ return owner;
+}
+
+/** Book.GenerateBook borrows the actual person through RedressPawn. Core
+ * then removes it from WorldPawns and the book stores prose. An unowned pawn
+ * reference is dropped by Pawn_RelationsTracker on load. */
+export function retireStartingBookAuthor521(world:World,roster:StartingOriginalRoster256,row:FreeBookHuman521):void {
+ const owner=requireStartingBookWorld(world,roster,STARTING_BOOK_REDRESS_SCHEMA_521),state=roster.worldPawns;
+ if(row.free!==true||row.mode!=='active'||!state.owners.includes(row)||
+   !(roster.relatives.includes(row)||owner.bookParents?.includes(row)))throw Error('Le livre ne peut reprendre qu’une personne libre de ce départ.');
+ (owner.bookDepartures??=new Set()).add(row);
+ state.owners=state.owners.filter(candidate=>candidate!==row);
+ const id=row.actor.id;
+ roster.relationships.links=roster.relationships.links.filter(link=>link.aId!==id&&link.bId!==id);
+}
+
+/** Only newly generated parents passed to WorldPawns can survive outside
+ * the book. Validate the persistent graph over actual human owners, never
+ * over the temporary author referenced by TaleData. */
+export function adoptStartingBookRelations522(world:World,roster:StartingOriginalRoster256,effects:BookOriginEffects522):void {
+ const owner=requireStartingBookWorld(world,roster,STARTING_BOOK_RELATIONS_SCHEMA_522);
+ const known=new Map<number,Pawn>();
+ for(const {pawn} of [...roster.all,...roster.factions.leaders])known.set(pawn.id,pawn);
+ for(const row of roster.worldPawns.owners)if(row.kind==='human')known.set(row.actor.id,row.actor);
+ for(const {pawn,items500} of effects.parents){
+  if(pawn.id>=world.nextId||known.has(pawn.id)||!items500||items500.some(item=>item.id<=pawn.id||item.id>=world.nextId))throw Error('Le parent du livre a perdu son identité de naissance.');
+  known.set(pawn.id,pawn);
+ }
+ const people=new Map([...known].map(([id,pawn])=>[id,{id,name:pawn.name,status:pawn.state==='dead'||pawn.health?.death?'dead' as const:'away' as const}]));
+ const graph={links:effects.links.filter(link=>known.has(link.aId)&&known.has(link.bId)).sort(relationshipLinkCompare)};
+ if(!validateRelationships(graph,{tick:0,nextId:world.nextId,people},world.schemaVersion))throw Error('Les relations nées pendant le livre sont contradictoires.');
+ for(const {pawn,factionId,items500} of effects.parents){
+  const dead=pawn.state==='dead'||!!pawn.health?.death;
+  constructHumanConditionMind256(pawn,world.schemaVersion);
+  const row:FreeBookHuman521={kind:'human',actor:pawn,items:items500!,packed:[],factionId,originMapId:null,originUnrecorded391:true,
+   context:structuredClone(owner.context),clockCore:0,enteredAtAbsCore:owner.absoluteCore,mode:dead?'dead':'active'};
+  suspendWorldPawnGoods259(row,0,world.schemaVersion);
+  const plan=preparePassedToWorld256(roster.worldPawns,row,roster.factions,{float:()=>{throw Error('Le parent du livre était déjà soigné à la naissance.');}},{situation:'Free',extraHomeFactionId:factionId,version:world.schemaVersion});
+  if(!plan.ok||plan.row.kind!=='human')throw Error(plan.ok?'Le parent a perdu sa race.':plan.reason);
+  plan.commit();(owner.bookParents??=[]).push(plan.row);
+ }
+ for(const {pawn,birthLastName} of effects.people)if(known.get(pawn.id)===pawn&&pawn.nativeHuman&&validNativeBirthSurname506(birthLastName)&&pawn.nativeHuman.birthLastName506!==birthLastName){
+  pawn.nativeHuman={...pawn.nativeHuman,birthLastName506:birthLastName};
+ }
+ for(const [key,roll] of effects.marriageNames){
+  const [a,b]=key.split(':').map(Number);
+  if(!graph.links.some(link=>link.kind==='fiance'&&link.aId===a&&link.bId===b))continue;
+  const first=known.get(a!),second=known.get(b!);
+  if(first&&second)first.marriageName506=second.marriageName506=marriageNameChoice506(roll);
+ }
+ roster.relationships.links=graph.links;
+}
+
+export function startingBookOwnerChanges522(world:World,roster:StartingOriginalRoster256):StartingBookOwnerChanges522 {
+ return {depart:row=>retireStartingBookAuthor521(world,roster,row),adopt:effects=>adoptStartingBookRelations522(world,roster,effects)};
 }
 /** Validate actual reference binding before the first875 write. Never accepts
  * a UI-provided token, a same-looking owner copy, or an old World replacement. */
@@ -114,7 +183,7 @@ export function requireOriginalStartingRoster256(world:World,roster:StartingOrig
  const owner=owners.get(roster);if(!owner||owner.stage!=='prepared'||world.tick!==0||!isSchema256Or257(world.schemaVersion)||world.worldFactions!==roster.factions||world.worldPawns!==roster.worldPawns||world.relationships!==roster.relationships||world.nextId<roster.nextId)throw Error('Actual pre-map original roster binding is missing or consumed');
  if(world.seed!==owner.context.seed||world.width!==owner.context.width||world.height!==owner.context.height)throw Error('Roster birth header does not match the actual generated map');
  for(let i=0;i<roster.all.length;i++){const e=roster.all[i]!;if(JSON.stringify({pawn:e.pawn,items:e.items,packed:e.packed})!==owner.source[i])throw Error('A starting original changed during map generation');}
- if(!intactOriginalWorldPawns256(roster)||roster.relatives.some((row,index)=>JSON.stringify(row)!==owner.relativeSource[index]))throw Error('Initial originals have contradictory owners');
+ if(!intactOriginalWorldPawns256(roster,owner)||roster.relatives.some((row,index)=>JSON.stringify(row)!==owner.relativeSource[index]))throw Error('Initial originals have contradictory owners');
  if(roster.selected.some(e=>e.packed.length||!validStartingGear496(e.items,e.pawn.id,world.schemaVersion,roster.classic??'crashlanded')))throw Error('Actual starting possessions need their complete capsule owner representation');
 }
 /** Called only after true Pawn/item transfer into actual starting capsules. */
@@ -132,7 +201,7 @@ export function consumeOriginalStartingRoster256(world:World,roster:StartingOrig
 /** Final factory/worker guard: no same-looking replacement of any original. */
 export function requireConsumedStartingOriginalRoster256(world:World,roster:StartingOriginalRoster256):void {
  const owner=owners.get(roster);
- if(!owner||owner.stage!=='consumed'||world.worldFactions!==roster.factions||world.worldPawns!==roster.worldPawns||world.relationships!==roster.relationships||!actualStartingPawns256(world,roster)||world.nextId<roster.nextId||!intactOriginalWorldPawns256(roster))throw Error('Initial creation replaced an original or its true owner');
+ if(!owner||owner.stage!=='consumed'||world.worldFactions!==roster.factions||world.worldPawns!==roster.worldPawns||world.relationships!==roster.relationships||!actualStartingPawns256(world,roster)||world.nextId<roster.nextId||!intactOriginalWorldPawns256(roster,owner))throw Error('Initial creation replaced an original or its true owner');
 }
 
 /** Factory insertion immediately AFTER physical terrain has allocated its own
@@ -142,7 +211,7 @@ export function attachStartingOriginalRoster256(world:World,roster:StartingOrigi
  const owner=owners.get(roster);
  if(!owner||owner.stage!=='prepared'||!isSchema256Or257(world.schemaVersion)||world.tick!==0||world.site?.revision!==3||world.planet?.revision!==3||world.worldFactions!==roster.factions||world.nextId<roster.nextId||world.seed!==owner.context.seed||world.width!==owner.context.width||world.height!==owner.context.height||Object.hasOwn(world,'worldPawns')||Object.hasOwn(world,'relationships')||Object.hasOwn(world,'startingArrival')||world.pawns.some(p=>roster.all.some(e=>e.pawn.id===p.id)))throw Error('Cannot attach initial originals to an existing owner or mismatched generated map');
  for(let i=0;i<roster.all.length;i++){const e=roster.all[i]!;if(JSON.stringify({pawn:e.pawn,items:e.items,packed:e.packed})!==owner.source[i])throw Error('Starting original changed before actual map adoption');}
- if(!intactOriginalWorldPawns256(roster)||roster.selected.some(e=>e.packed.length||!validStartingGear496(e.items,e.pawn.id,world.schemaVersion,roster.classic??'crashlanded')))throw Error('Original roster owners changed before adoption');
+ if(!intactOriginalWorldPawns256(roster,owner)||roster.selected.some(e=>e.packed.length||!validStartingGear496(e.items,e.pawn.id,world.schemaVersion,roster.classic??'crashlanded')))throw Error('Original roster owners changed before adoption');
  world.worldPawns=roster.worldPawns;world.relationships=roster.relationships;
  requireOriginalStartingRoster256(world,roster);attachedWorlds.set(world,roster);
 }

@@ -7,7 +7,7 @@ import {ASSIST_OUTLANDER_WEAPONS_SCHEMA_492,drawClosedOutlanderWeapon492,hasClos
 import {drawClosedMercenaryWeapon495} from './assist-outlander-weapons-492.ts';
 import {WEAPON_BIOCODING_SCHEMA_495} from './weapon-biocoding-495.ts';
 import {ASSIST_TOWN_APPAREL_SCHEMA_504,ASSIST_TRIBAL_APPAREL_SCHEMA_505,ASSIST_VILLAGER_APPAREL_SCHEMA_498,drawClosedTribalApparel55,drawCouncilmanApparel54,drawMercenaryGunnerApparel54,drawTownGuardApparel54,drawVillagerApparel53,hasClosedTribalApparel55,type VillagerApparelEnvironment53} from './assist-villager-apparel-53.ts';
-import {APPAREL} from './apparel-rules.ts';
+import {apparelMaximum525} from './apparel-durability-525.ts';
 import {calendarTick} from './calendar.ts';
 import {initialSnowTwelfthMean256} from './initial-snow-256.ts';
 import {siteClimateDefinition,TICKS_PER_YEAR} from './site-climate.ts';
@@ -86,7 +86,7 @@ function body(w:World,g:AssistColonyGroup482,cell:Cell,index:number,id:number,ne
       for(const {item,maximum,apparel,wearable} of wearing){
         const apparelId=made.nextId++;
         if(!wearable)continue;
-        const localMaximum=APPAREL[item].hitPoints;
+        const localMaximum=apparelMaximum525(item,apparel);
         if(localMaximum!==maximum)apparel.hitPoints=Math.max(1,Math.min(localMaximum,roundToInt(Math.fround(apparel.hitPoints/maximum*localMaximum))));
         made.piles.push({id:apparelId,kind:'apparel',item,quantity:1,owner:{type:'apparel',pawnId:id},apparel});
       }

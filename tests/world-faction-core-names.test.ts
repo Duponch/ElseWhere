@@ -14,19 +14,34 @@ import {GrammarDatabase,parseGrammarRuleString,grammarFileRule} from '../src/sim
 import {generateFactionName,generateSettlementName} from '../src/sim/verse-name-generator';
 import {VerseRand} from '../src/sim/verse-rand';
 import {SCHEMA_VERSION} from '../src/sim/types';
+import {WORLD_COUNCILMAN_BIRTH_SCHEMA_523} from '../src/sim/world-faction-leader-birth-523.ts';
+import {validHumanAgeForPawn256,validNativeHumanField256} from '../src/sim/native-human-identity-256.ts';
 
 const tiles:SettlementTile[]=Array.from({length:400},(_,i)=>({biome:i%7===0?'ocean':i%5===0?'desert':'temperate-forest',hilliness:i%11===0?'impassable':'flat',neighbours:[(i+1)%400,(i+399)%400]}));
 const input=(random:WorldGenerationRandom)=>({version:SCHEMA_VERSION,tick:0,tiles,selection:defaultWorldGenerationSettings().factions,population:3 as const,nextFactionId:1,nextSettlementId:1,nextThingId:1,random});
 
 describe('step 500 without the game\'s data',()=>{
- it('keeps Elsewhere\'s names, tiles and draws exactly',()=>{
-  // Values of the generator before lot 3 (origin/main 33bcebfd), same inputs.
+ it('keeps the historical names, tiles and draws before native councilman births',()=>{
+  // The lexical fallback model used before lot 3 remains exact through the
+  // last schema before the real leader births changed the step-500 stream.
   for(const extra of [{},{names:undefined}]){
-   const random=new WorldGenerationRandom(4242),r=generateForeignWorldFactions256({...input(random),...extra});
+   const random=new WorldGenerationRandom(4242),r=generateForeignWorldFactions256({...input(random),...extra,version:WORLD_COUNCILMAN_BIRTH_SCHEMA_523-1});
    if(!r.ok)throw Error(r.reason);
    expect(r.draft.factions.map(f=>f.name)).toEqual(['Alliance de Roseau','Pacte de Brume','Union de Brume','Veille de Sillon','Ligue de Sillon','Alliance de Sillon','Ligue de Rive','Présence 8','Présence 9','Présence 10']);
    expect(r.draft.settlements.map(s=>[s.tile,s.name])).toEqual([[32,'Sillon-Brume'],[159,'Cime-Cime'],[41,'Rive-Sillon'],[309,'Orbe-Orbe'],[193,'Orbe-Cime'],[3,'Sillon-Argile']]);
    expect(random.state.counter).toBe(1686);
+  }
+ });
+ it('replays the same native leaders and settlements without installed names',()=>{
+  const first=new WorldGenerationRandom(4242),second=new WorldGenerationRandom(4242);
+  const a=generateForeignWorldFactions256(input(first)),b=generateForeignWorldFactions256(input(second));
+  if(!a.ok||!b.ok)throw Error('Missing world factions');
+  expect(a).toEqual(b);expect(first.state).toEqual(second.state);
+  const leaders=a.draft.leaders.filter(row=>row.pawn.nativeHuman&&row.items.length);
+  expect(leaders).toHaveLength(2);
+  for(const {pawn} of leaders){
+   expect(validNativeHumanField256(pawn,SCHEMA_VERSION)).toBe(true);
+   expect(validHumanAgeForPawn256(pawn,SCHEMA_VERSION)).toBe(true);
   }
  });
 });

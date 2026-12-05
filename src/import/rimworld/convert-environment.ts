@@ -6,7 +6,7 @@ import {type RwsThing,ushortGrid} from './rws-save.ts';
 import {child,items,num,text,type XmlNode} from './xml.ts';
 import {shortHashTable} from './short-hash.ts';
 import type {Resource,Tile} from '../../sim/types.ts';
-import {rockMaxHP} from '../../sim/mining-rules.ts';
+import {CORE_MINING_YIELD_SCHEMA_532,rockMaxHP,validMiningYield} from '../../sim/mining-rules.ts';
 import {resourceMaxHp} from '../../sim/thing-damage-rules.ts';
 import {validInitialPlantAge256} from '../../sim/initial-plant-age-256.ts';
 import {validPlantLife} from '../../sim/plant-life-save.ts';
@@ -33,8 +33,15 @@ export function importMineableCondition(ctx:ImportContext,tile:Tile,thing:RwsThi
  const max=rockMaxHP(tile);
  if(hp<max){
   tile.miningDamage=max-hp;
-  // RimWorld's contribution from previous strokes is not saved in this
-  // corresponding owner; leave the existing neutral-yield convention.
+  if(tile.ore&&ctx.w.schemaVersion>=CORE_MINING_YIELD_SCHEMA_532){
+   // Mineable.ExposeData omits yieldPct when the existing contribution is zero.
+   const source=text(thing.node,'yieldPct');
+   const contribution=Math.fround(source===undefined?0:Number(source));
+   if(validMiningYield({...tile,miningYield:contribution},ctx.w.schemaVersion)){
+    tile.miningYield=contribution;
+    ctx.notes.def('mineable-state',`${thing.def} (rendement)`,'exact');
+   }else ctx.notes.def('mineable-state',`${thing.def} (rendement)`,'adapted',undefined,'La contribution source est hors du domaine du gisement local.');
+  }
  }
  if(tile.mineable)ctx.thingIds.set(thing.id,tile.mineable.id);
  ctx.notes.def('mineable-state',`${thing.def} (points de vie)`,hp<=max?'exact':'adapted',undefined,

@@ -67,6 +67,7 @@ import { isPlant } from './plants.ts';
 import { calendarTick } from './calendar.ts';
 import type { Cell,Resource,World } from './types.ts';
 import { animalSpecies,faunaBiome,selectBiomeSpecies,type AnimalSpeciesId,type FaunaBiomeId } from './animal-species.ts';
+import {CLINICAL_REST_FALL_SCHEMA_528,CLINICAL_REST_RATE_SCHEMA_527,clinicalRestFall,clinicalRestRate527} from './human-need-rates.ts';
 import { animalHandlingHolding } from './animal-handling.ts';
 import { animalCareInProgress,animalCareTargets } from './animal-care.ts';
 import { animalCarrier,animalServiceIds,createAnimalServiceReadPass379 } from './animal-rest-state.ts';
@@ -292,7 +293,10 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     if(elapsedNeeds){
       const foodFall=animalFoodPerDay(a)/6000*malnutritionModifiers(a.health?.malnutrition).hungerFactor*(a.food<nutrition*urgent?.25:a.food<nutrition*hungry?.5:1);
       a.food=Math.max(0,a.food-foodFall*elapsedNeeds);
-      const restChange=a.state==='sleeping'?.0003809524*(world.schemaVersion>=440&&a.animalRest?bedRestEffectiveness(animalRestingSpot(world,a)??{kind:'sleeping-spot'}):.8):-.00015833333*(a.rest<.01?.6:a.rest<.14?.3:a.rest<.28?.7:1);
+      const clinicalRest=world.schemaVersion>=CLINICAL_REST_RATE_SCHEMA_527&&a.state==='sleeping'&&clinicalBody?clinicalRestRate527(clinicalBody.capacities):1;
+      const restChange=a.state==='sleeping'
+        ?.0003809524*(world.schemaVersion>=440&&a.animalRest?bedRestEffectiveness(animalRestingSpot(world,a)??{kind:'sleeping-spot'}):.8)*clinicalRest
+        :-.00015833333*(a.rest<.01?.6:a.rest<.14?.3:a.rest<.28?.7:1)*(world.schemaVersion>=CLINICAL_REST_FALL_SCHEMA_528&&a.health?clinicalRestFall(a.health,world.schemaVersion):1);
       a.rest=Math.max(0,Math.min(1,a.rest+restChange*elapsedNeeds));
     }
     if(isSchema287OrLater(Number(world.schemaVersion))&&a.animalAreaReturn287)reconcileAnimalAreaTasks287(world,a,readArea(a));

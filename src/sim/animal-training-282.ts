@@ -78,17 +78,17 @@ export function setAnimalTrainingWanted282(w:World,animalId:number,skill:AnimalT
  a.training=next;return {ok:true,affected:1};
 }
 
-function lessonAvailable(w:World,a:WildAnimal):boolean {
+function lessonAvailable(w:World,a:WildAnimal,ignoreCooldown:boolean):boolean {
  return isSchema282OrLater(w.schemaVersion)&&!!a.training&&!!a.domestic&&!['dead','downed','sleeping','eating'].includes(a.state)
   &&a.shipCryptosleepHeldAt277===undefined&&!a.manhunter&&!a.confusion&&!a.stun&&!a.burning&&!a.flee&&!a.exiting
   &&!(a.health?.foodPoisoning?.vomit||a.health?.cryptosleepSickness?.vomit||a.health?.toxicBuildup?.vomit||a.health?.toxicBuildup?.vomitRequestedAt!==undefined)
-  &&(a.training.lastAttemptCore===undefined||w.tick*10>=a.training.lastAttemptCore+ANIMAL_TRAINING_INTERVAL_CORE_282)
+  &&(ignoreCooldown||a.training.lastAttemptCore===undefined||w.tick*10>=a.training.lastAttemptCore+ANIMAL_TRAINING_INTERVAL_CORE_282)
   &&animalBody(a).canBeAwake;
 }
 /** Wanted priority follows Tameness -> Obedience -> Haul. A prerequisite must
  * still be learned AND maintained to its full steps before a new lesson. */
-export function nextTrainable282(w:World,a:WildAnimal):AnimalTrainingSkill282|undefined {
- if(!lessonAvailable(w,a))return;
+export function nextTrainable282(w:World,a:WildAnimal,ignoreCooldown=false):AnimalTrainingSkill282|undefined {
+ if(!lessonAvailable(w,a,ignoreCooldown))return;
  for(const skill of w.schemaVersion>=414?ANIMAL_TRAINING_SKILLS_414:ANIMAL_TRAINING_SKILLS_282){
   const state=readAnimalTraining282(a,skill);if(!state.wanted||state.steps>=state.maxSteps||trainingRefusal282(w,a,skill))continue;
   if(skill==='obedience'&&!full(a,'tameness')||skill!=='tameness'&&skill!=='obedience'&&(!full(a,'tameness')||!full(a,'obedience')))continue;

@@ -1,5 +1,6 @@
 import {isBlowbackSchema340} from './blowback-340.ts';
 import type {ResearchProject} from './research.ts';
+import {CORE_TRIBAL_PROGRESSION_SCHEMA_530} from './core-progression-530.ts';
 
 /** One source for the research prerequisites: the simulation refuses a
  * project from this table (`researchPrerequisite`), and the research view
@@ -15,10 +16,9 @@ import type {ResearchProject} from './research.ts';
  *  - `electricity` stands for Core's Electricity project, which every
  *    Elsewhere colony knows from the start: never missing, never drawn.
  *
- * Declared adaptations, kept from earlier lots (not rule changes here):
- *  - PackagedSurvivalMeal needs NutrientPaste in Core; Elsewhere keeps the
- *    historical project open without it.
- *  - HospitalBed hides SterileMaterials in Core; Elsewhere does not ask for it.
+ * Historical adaptations are preserved by researchPrerequisitesAt:
+ *  - Before 530, PackagedSurvivalMeal opens without NutrientPaste and
+ *    HospitalBed omits the hidden SterileMaterials prerequisite.
  *  - GunTurrets needs BlowbackOperation as in Core from schema 340 only;
  *    before, the delivered adaptation kept Gunsmithing. */
 export type ResearchParent=ResearchProject;
@@ -34,8 +34,7 @@ export const RESEARCH_PREREQUISITES:Readonly<Record<ResearchProject,ResearchPrer
   'advanced-lights':of(['electricity']),electricity:none,'passive-cooler':none,
   'complex-furniture':none,stonecutting:none,'complex-clothing':none,smithing:none,'drug-production':none,brewing:none,pemmican:none,
   cocoa:of(['tree-sowing']),'tree-sowing':none,'recurve-bow':none,devilstrand:none,'carpet-making':none,
-  // Core PackagedSurvivalMeal: NutrientPaste (declared adaptation above).
-  'packaged-survival-meals':none,
+  'packaged-survival-meals':of(['nutrient-paste']),
   greatbow:of(['recurve-bow']),
   'long-blades':of(['smithing']),
   'plate-armor':of(['smithing','complex-clothing']),
@@ -57,8 +56,7 @@ export const RESEARCH_PREREQUISITES:Readonly<Record<ResearchProject,ResearchPrer
   'blowback-operation':of(['gunsmithing']),
   'gas-operation':of(['blowback-operation']),
   'gun-turrets':of(['blowback-operation']),
-  // Core HospitalBed also hides SterileMaterials (declared adaptation above).
-  'hospital-bed':of(['microelectronics'],['complex-furniture']),
+  'hospital-bed':of(['microelectronics'],['sterile-materials','complex-furniture']),
   'deep-drilling':of(['microelectronics']),
   'ground-scanner':of(['deep-drilling']),
   'medicine-production':of(['drug-production','microelectronics']),
@@ -89,9 +87,14 @@ export const RESEARCH_PREREQUISITES:Readonly<Record<ResearchProject,ResearchPrer
 });
 /** Before schema 340, Gun turrets kept the delivered Gunsmithing parent. */
 const GUN_TURRETS_BEFORE_340:ResearchPrerequisites=of(['gunsmithing']);
+const HOSPITAL_BED_BEFORE_530:ResearchPrerequisites=of(['microelectronics'],['complex-furniture']);
 
 /** The prerequisites the simulation enforces for this schema. */
 export function researchPrerequisitesAt(project:ResearchProject,schemaVersion:number):ResearchPrerequisites {
+  if(schemaVersion<CORE_TRIBAL_PROGRESSION_SCHEMA_530){
+    if(project==='packaged-survival-meals')return none;
+    if(project==='hospital-bed')return HOSPITAL_BED_BEFORE_530;
+  }
   return project==='gun-turrets'&&!isBlowbackSchema340(schemaVersion)?GUN_TURRETS_BEFORE_340:RESEARCH_PREREQUISITES[project];
 }
 /** Projects to complete first, in the order they are checked: the visible

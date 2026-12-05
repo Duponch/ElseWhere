@@ -88,7 +88,7 @@ export function allowedAreaServicesAllowed(world:World,pawn:Pawn):boolean {
   if(animalRescue&&(!building(animalRescue.spotId)||animalRescue.phase==='approach'&&!animalRescue.forced&&!animal(animalRescue.animalId)))return false;
   const handling=pawn.animalHandling;
   if(handling){
-    if(handling.kind!=='lead'||handling.phase==='approach'){if(!animal(handling.animalId))return false;}
+    if(handling.kind!=='gather-training-food'&&(handling.kind!=='lead'||handling.phase==='approach')&&!animal(handling.animalId))return false;
     if(handling.kind==='lead'&&handling.phase==='gather'&&handling.gatherId!==undefined&&!animal(handling.gatherId))return false;
     if(handling.kind!=='lead'&&handling.phase==='pickup'&&!source(handling.sourcePileId))return false;
     if(handling.kind==='lead'&&handling.markerId!==undefined&&!building(handling.markerId))return false;

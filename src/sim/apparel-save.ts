@@ -22,6 +22,7 @@ import {isCoreStartingApparel256} from './starting-gear-256.ts';
 import { V120_ANIMAL_PRODUCT_ITEMS } from './animal-product-items.ts';
 import { adjacent } from './pathfinding.ts';
 import { APPAREL,apparelDefinition,conflictsWith,isApparelItem,newApparelState,type ApparelItem } from './apparel-rules.ts';
+import {apparelMaximum525,validApparelMaximum525} from './apparel-durability-525.ts';
 import { WEAPON_QUALITIES } from './equipment-rules.ts';
 import {isSmithingApparel267} from './smithing-apparel-267.ts';
 import type { MaterialPile,World } from './types.ts';
@@ -66,9 +67,9 @@ export function validApparelShape(p:Record<string,unknown>,version:number):boole
   if(version<256&&isCoreStartingApparel256(item))return false;
   const historical=item==='flak-vest'||item==='cloth-shirt'||version>=72&&item==='cloth-tribalwear';
   if(version<90&&!historical||version<91&&V91_ITEM_IDS.includes(item)||version<120&&V120_ANIMAL_PRODUCT_ITEMS.includes(item)||version<141&&item==='flak-helmet'||version<148&&item==='recon-helmet'||version<241&&item==='recon-armor'||version<245&&item.endsWith('-tuque')||version<178&&item.startsWith('foxfur-')||version<308&&isTextileApparelItem308(item)||version<312&&isGarmentItem312(item)||version<353&&isHatItem353(item)||version<358&&isDevilstrandApparel358(item))return false;
-  return Object.keys(a).every(k=>['quality','hitPoints','forbidden',...(isUtilityApparel416(item)?['charges416']:[]),...(item==='shield-belt'?['shield396']:[]),...(version>=90?['material','forced']:[]),...(isSchema256Or257(version)?['birthColor']:[]),...(isSchema284OrLater(version)?['corpseWear284']:[]),...(version>=383?['activeColor383']:[])].includes(k))
+  return validApparelMaximum525(item,a,version)&&Object.keys(a).every(k=>['quality','hitPoints','forbidden','maximum525',...(isUtilityApparel416(item)?['charges416']:[]),...(item==='shield-belt'?['shield396']:[]),...(version>=90?['material','forced']:[]),...(isSchema256Or257(version)?['birthColor']:[]),...(isSchema284OrLater(version)?['corpseWear284']:[]),...(version>=383?['activeColor383']:[])].includes(k))
     &&typeof a.quality==='string'&&(WEAPON_QUALITIES as readonly string[]).includes(a.quality)
-    &&typeof a.hitPoints==='number'&&Number.isInteger(a.hitPoints)&&a.hitPoints>0&&a.hitPoints<=definition.hitPoints
+    &&typeof a.hitPoints==='number'&&Number.isInteger(a.hitPoints)&&a.hitPoints>0&&a.hitPoints<=apparelMaximum525(item,a)
     &&(version<90?a.material===undefined:definition.material===undefined?a.material===undefined:a.material===definition.material)
     &&(a.forbidden===undefined||a.forbidden===true)&&(a.forced===undefined||a.forced===true)
     // Ordinary garments gain inventory custody only in279; the three remaining

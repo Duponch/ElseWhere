@@ -8,7 +8,7 @@ import { validPackagedSurvivalState } from '../src/sim/packaged-survival-save.ts
 import {asOldSchema,numberOnlyWorld,readHistoricalSave} from './scenarios/old-schema.ts';
 import { planCookingOrder } from '../src/sim/player-cooking.ts';
 import { productionWorkTotal } from '../src/sim/production-recipes.ts';
-import { MICROELECTRONICS_RESEARCH_COST,PACKAGED_SURVIVAL_MEALS_RESEARCH_COST,packagedSurvivalMealsUnlocked,processResearch,researchCost,researchPrerequisite,researchStationUsable } from '../src/sim/research.ts';
+import { MICROELECTRONICS_RESEARCH_COST,NUTRIENT_PASTE_RESEARCH_COST,PACKAGED_SURVIVAL_MEALS_RESEARCH_COST,packagedSurvivalMealsUnlocked,processResearch,researchCost,researchPrerequisite,researchStationUsable } from '../src/sim/research.ts';
 import { validateResearch } from '../src/sim/research-save.ts';
 import { registeredMapPresentation } from '../src/sim/world-map-presentation.ts';
 import type { World } from '../src/sim/types.ts';
@@ -17,7 +17,12 @@ import { packagedSurvivalCamp } from './scenarios/packaged-survival-v206.ts';
 const packet=(encoder:SnapshotEncoder,w:World,checkpoint=false)=>structuredClone(encoder.encode(w,0,1,checkpoint));
 const progress=(w:World)=>w.research!.packagedSurvivalMeals!;
 const demo=new URL('../public/test-saves/v206/repas-survie.json',import.meta.url);
-const preparePackagedSurvivalDemo=()=>deserializeWorld(readHistoricalSave(demo));
+function preparePackagedSurvivalDemo():World {
+  const world=deserializeWorld(readHistoricalSave(demo));
+  // The immutable historical demo predates the Core Nutrient Paste gate.
+  world.research!.nutrientPaste={points:NUTRIENT_PASTE_RESEARCH_COST,completedAt:0};
+  return world;
+}
 function exactProjection(actual:World,world:World){
   const expected=registeredMapPresentation(world);expect(expected).toBeDefined();expect(actual).toEqual(expected);
 }
@@ -106,6 +111,8 @@ test('strict 187 migration preserves existing acquired rations and rejects every
   const oldWorld=structuredClone(old) as World,retained=JSON.stringify(oldWorld);
   expect(applyCommand(oldWorld,{type:'research-project',project:'packaged-survival-meals'})).toMatchObject({ok:false});
   expect(JSON.stringify(oldWorld)).toBe(retained);
+  expect(applyCommand(loaded,{type:'research-project',project:'packaged-survival-meals'})).toMatchObject({ok:false,reason:'Recherchez Pâte nutritive d’abord.'});
+  loaded.research!.nutrientPaste={points:NUTRIENT_PASTE_RESEARCH_COST,completedAt:0};
   expect(applyCommand(loaded,{type:'research-project',project:'packaged-survival-meals'})).toMatchObject({ok:true});
   expect(progress(loaded)).toEqual({points:0});
 });

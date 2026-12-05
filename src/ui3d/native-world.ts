@@ -12,7 +12,7 @@ import type {RetainedArrival261} from '../sim/caravan-encounter-state-261';
 import type {CommercialBuyLine,CommercialStockPile} from '../sim/commercial-state';
 import {ITEM_DEFINITIONS} from '../sim/items';
 import {QUALITY_LABELS,weaponLabel} from '../sim/equipment-rules';
-import {apparelLabel,apparelDefinition} from '../sim/apparel-rules';
+import {apparelLabel,apparelHitPointsMaximum525} from '../sim/apparel-rules';
 import {isColonist} from '../sim/affiliation';
 import {campaignUIFacts,mapDisplayName,groupDisplayLabel,readMapRegistryState,readJumpToEntries,type CampaignUIState} from '../ui/map-registry-adapter';
 import {groupWorld,groupEntryActions} from '../sim/world-map-authority';
@@ -166,7 +166,7 @@ const postCash=(piles:readonly CommercialStockPile[])=>piles.reduce((sum,pile)=>
 function worldTradeGood(pile:MaterialPile|CommercialStockPile,side:WorldTradeGood['side'],available:number,unitPrice:number|null,refusal?:string):WorldTradeGood {
  const quality=pile.book?.quality??pile.weapon?.quality??pile.apparel?.quality;
  const label=pile.book?pile.book.title:'owner'in pile&&pile.weapon?weaponLabel(pile):'owner'in pile&&pile.apparel?apparelLabel(pile):ITEM_DEFINITIONS[pile.item].label;
- const detail=[quality?QUALITY_LABELS[quality]:undefined,'owner'in pile&&pile.owner.type==='inventory'?`Porteur n° ${pile.owner.pawnId}`:undefined,'owner'in pile&&pile.apparel?`${pile.apparel.hitPoints}/${apparelDefinition(pile).hitPoints} PV`:pile.damage!==undefined?`Usure ${pile.damage}`:undefined].filter(Boolean).join(' · ');
+ const detail=[quality?QUALITY_LABELS[quality]:undefined,'owner'in pile&&pile.owner.type==='inventory'?`Porteur n° ${pile.owner.pawnId}`:undefined,'owner'in pile&&pile.apparel?`${pile.apparel.hitPoints}/${apparelHitPointsMaximum525(pile)} PV`:pile.damage!==undefined?`Usure ${pile.damage}`:undefined].filter(Boolean).join(' · ');
  return {id:pile.id,label,side,available,unitPrice,refusal,icon:`item-${pile.item}`,detail:detail||undefined};
 }
 function returnToGroupTrade(id:number,openedScope:string):void {

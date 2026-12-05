@@ -1,5 +1,5 @@
-import {humanRestFall395} from './human-need-rates.ts';
-import {humanRestGain398} from './human-need-rates.ts';
+import {clinicalRestFall} from './human-need-rates.ts';
+import {humanRestGain} from './human-need-rates.ts';
 import type {Pawn} from './types.ts';
 import type {AwayGroup} from './group-capture.ts';
 import {groupPawnInterval256} from './group-core-cadence-256.ts';
@@ -43,7 +43,7 @@ export class GroupRestMarks256 {
  }
 }
 export interface GroupNeedMetersContext256 {
- coreTick:number;legacyFood:boolean;legacyRest:boolean;joyToleranceFall:number;restMarks:GroupRestMarks256;
+ coreTick:number;schemaVersion:number;legacyFood:boolean;legacyRest:boolean;joyToleranceFall:number;restMarks:GroupRestMarks256;
  /** Schema 359: Need_Outdoors runs in the same interval, after Joy (NeedDef order). */
  outdoors359?:boolean;
  /** Schema 362: Need_Indoors (an undergrounder's), after Outdoors (NeedDef order). */
@@ -59,8 +59,8 @@ export function advanceGroupNeedMeters256(group:AwayGroup,c:GroupNeedMetersConte
   const nextHunger=depletedHumanHunger(p,c.legacyFood);
   p.hunger=Math.max(0,p.hunger-(p.hunger-nextHunger)*15);
   const effectiveness=c.restMarks.effectiveness(p.id,c.coreTick,p);
-  p.rest=effectiveness===undefined?Math.max(0,p.rest-(p.rest-depletedHumanRest(p.rest,c.legacyRest,humanRestFall395(p)))*15):Math.min(100,p.rest+BED_REST_PER_TICK*effectiveness*15*humanRestGain398(p));
   const body=pawnBody(p);
+  p.rest=effectiveness===undefined?Math.max(0,p.rest-(p.rest-depletedHumanRest(p.rest,c.legacyRest,clinicalRestFall(p.health,c.schemaVersion)))*15):Math.min(100,p.rest+BED_REST_PER_TICK*effectiveness*15*humanRestGain(p,c.schemaVersion,body));
   updateRecreation(p,body,c.joyToleranceFall*15,15);
   if(c.outdoors359)advanceCaravanOutdoors359(p);
   if(c.indoors362)advanceCaravanIndoors362(p);

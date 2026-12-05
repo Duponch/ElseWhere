@@ -25,6 +25,7 @@ import { veterinaryCareSpeciesAllowed } from './veterinary-rules.ts';
 import { ANIMAL_FEED_TICKS,animalFeedPlaceValid } from './animal-feeding-rules.ts';
 import { animalPileFood } from './wildlife-food.ts';
 import {validAnimalTrainingService282} from './animal-training-service-282.ts';
+import {TRAINING_RESERVE_SCHEMA_533,validTrainingFoodSource533} from './animal-training-reserve-533.ts';
 import { medicalWorkRefusal } from './health-rules.ts';
 import { workPriority } from './work-types.ts';
 import { ITEM_DEFINITIONS } from './items.ts';
@@ -208,6 +209,19 @@ function validAnimalFeedTask(w:World,p:Pawn,version:number):boolean {
 
 /** Both clinical animal services share their real patient and cargo claims.
  * No full-world, pen or navigation census is added to snapshot admission. */
+function validTrainingFoodPickup533(w:World,p:Pawn,version:number):boolean {
+  const task=p.animalHandling;
+  if(task?.kind!=='gather-training-food')return true;
+  const fields=['animalId','kind','phase','sourcePileId','carryPileId','quantity','step','progress'];
+  return version>=TRAINING_RESERVE_SCHEMA_533&&w.schemaVersion>=TRAINING_RESERVE_SCHEMA_533&&Object.getPrototypeOf(task)===Object.prototype
+    &&Reflect.ownKeys(task).length===fields.length&&fields.every(key=>{
+      const field=Object.getOwnPropertyDescriptor(task,key);return field?.enumerable&&Object.hasOwn(field,'value');
+    })
+    &&task.animalId===0&&task.phase==='pickup'&&task.carryPileId===null&&task.step===0&&task.progress===0
+    &&int(task.sourcePileId,1,w.nextId-1)&&int(task.quantity,1)&&!!validTrainingFoodSource533(w,task)
+    &&!w.piles.some(pile=>pile.owner.type==='pawn'&&pile.owner.pawnId===p.id);
+}
+
 export function validDomesticTasksTransport(w:World,version:number):boolean {
   try{return validSlaughterTransport(w,version)&&w.pawns.every(p=>validVeterinaryTask(w,p,version)&&validAnimalFeedTask(w,p,version));}catch{return false;}
 }
@@ -236,7 +250,8 @@ export function validateDomesticAnimals(w:World,version:number,readStructure?:Do
     const release=obj(h)&&h.kind==='release';
     const product=obj(h)&&(h.kind==='milk'||h.kind==='shear');
     const training=obj(h)&&h.kind==='train';
-    if(h!==undefined&&!(training?validAnimalTrainingService282(w,p,version):slaughter?validSlaughterTask(w,p,version):release?validReleaseWildTask364(w,p,version):lead
+    const trainingFood=obj(h)&&h.kind==='gather-training-food';
+    if(h!==undefined&&!(trainingFood?validTrainingFoodPickup533(w,p,version):training?validAnimalTrainingService282(w,p,version):slaughter?validSlaughterTask(w,p,version):release?validReleaseWildTask364(w,p,version):lead
       ?version>=119&&keys(h,['animalId','kind','markerId','phase','sourcePileId','carryPileId','quantity','step','progress'],version>=135?['ropees','gatherId',...(version>=377?['ropeUntil377','ropeWait377','trail377']:[])]:[])&&base(h)
         &&validLead377(w,h)&&int(h.markerId,1,w.nextId-1)&&['approach','lead',...(version>=135?['gather']:[])].includes(String(h.phase))
         &&h.sourcePileId===0&&h.carryPileId===null&&h.quantity===0&&h.step===0&&h.progress===0
@@ -262,6 +277,7 @@ export function validateDomesticAnimals(w:World,version:number,readStructure?:Do
     }
     if(!isColonist(p)||p.prisoner||p.visitor||p.draft||p.mental?.crisis||p.interruptedCargo||p.need||p.haul||p.cooking||p.hunting||p.research||p.ward||p.feed||p.tend||p.rescue||p.animalRescue||p.equipmentTask||p.burial||p.cleaning||p.firefighting||p.jobId!==null||p.melee||p.flee||p.recreation.task||p.orders.active!==null||!['moving','working','idle'].includes(p.state)
       ||p.animalFeed||h&&c||h&&p.priorities.handle===0&&!(version>=378&&p.animalHandling?.forced378===true)||c&&p.priorities.doctor===0)errors.push('Animal work conflicts with another activity.');
+    if(trainingFood)continue;
     const a=w.wildlife!.animals.find(a=>a.id===task.animalId)!;
     if(p.animalHandling){
       const t=p.animalHandling;

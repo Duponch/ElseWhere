@@ -6,6 +6,7 @@ import {WORLD_FACTION_DEFINITIONS_256} from '../src/sim/world-faction-catalog';
 import type {Request,Response} from '../src/bridge/protocol';
 import {startingOriginalRequestFromRoster256} from '../src/sim/starting-original-request-256';
 import type {WorldCreationRequest256,WorldCreationTicket256} from '../src/ui/world-creation-contract';
+import {handMadeStartingNames} from './helpers/hand-made-starting-names.ts';
 // Authority/decoder are transport mocks here. These unit witnesses do not
 // generate a local World or claim to validate geometry, owners or native UI.
 const decoder=vi.hoisted(()=>({prepared:0,authorized:0,discarded:0,adopted:0,owner:undefined as unknown,receipt:undefined as unknown}));
@@ -29,6 +30,17 @@ function deliverPreview(worker:Transport,request:Extract<Request,{type:'world-dr
  worker.deliver({type:'reply',id:request.id,ok:true});
 }
 async function prepared(){const f=fixture(),promise=f.client.generateWorldDraft256(f.input,{signal:f.controller.signal,onProgress:f.progress}),request=f.worker.requests.at(-1)!;if(request.type!=='world-draft-generate')throw Error('No generate request');deliverPreview(f.worker,request);const preview=await promise;return {...f,preview,request};}
+
+test('installed name data enters the leader birth request without becoming part of the confirmed geography',async()=>{
+ const f=fixture(),leaderNames523=handMadeStartingNames(),leaderPreferredNames523=['Alma Rivage'];
+ const pending=f.client.generateWorldDraft256(f.input,{signal:f.controller.signal,onProgress:f.progress,leaderNames523,leaderPreferredNames523});
+ const sent=f.worker.requests.at(-1)!;if(sent.type!=='world-draft-generate')throw Error('No generate request');
+ expect(sent).toMatchObject({leaderNames523,leaderPreferredNames523});
+ leaderPreferredNames523[0]='Later edit';expect(sent.leaderPreferredNames523).toEqual(['Alma Rivage']);
+ expect(sent.request).toEqual(f.input);
+ deliverPreview(f.worker,sent);expect((await pending).request).toEqual(f.input);
+ f.client.dispose();
+});
 
 test('candidate preparation is bound to the held draft and refuses unowned or stale reply data',async()=>{
  const f=await prepared(),input={seed:7,preferredNames:['Mara Lierre Val']};

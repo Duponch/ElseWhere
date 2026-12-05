@@ -1,4 +1,4 @@
-import {APPAREL,apparelInsulation,type ApparelItem} from '../sim/apparel-rules';
+import {APPAREL,apparelHitPointsMaximum525,apparelInsulation,type ApparelItem} from '../sim/apparel-rules';
 import {isMedicine} from '../sim/medicine-rules';
 import {storageCells} from '../sim/shelf-storage';
 import {targetBuildingPlayerUse263} from '../sim/world-target-building-263';
@@ -59,7 +59,7 @@ export class AlertCensus {
       const id=pile.owner.pawnId;let entry=out.get(id);
       if(!entry){entry={condition:1,comfyMin:16};out.set(id,entry);}
       const definition=APPAREL[pile.item as ApparelItem];
-      if(definition&&pile.apparel)entry.condition=Math.min(entry.condition,pile.apparel.hitPoints/definition.hitPoints);
+      if(definition&&pile.apparel)entry.condition=Math.min(entry.condition,pile.apparel.hitPoints/apparelHitPointsMaximum525(pile));
       entry.comfyMin-=apparelInsulation(pile).cold;
     }
     return this.worn=out;

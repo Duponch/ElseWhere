@@ -80,7 +80,7 @@ export function advanceGroupPersonal(group:ActiveGroup,c:GroupPersonalContext):G
         ageImmunityFactor:humanAgeImmunityFactor(p.age),...superImmune361(p),...c.deferNeedMeters256?c.clinicalRestFor256?.(p):{}},c.random,conditionFrontier);conditionFrontier?.commit();
       for(const infection of p.health.infections?.cases??[])if(infection.id>=firstInfection)c.notice(p,`${p.name} souffre d’une infection.`);
     }
-    if(c.schemaVersion===259||c.schemaVersion===260||(c.schemaVersion===261||(Number(c.schemaVersion)===262||isSchema263OrLater(Number(c.schemaVersion)))))advanceOffmapThermal259(p,group.items,c.tick*10,c.ambientTemperature259!,()=>createMedicalRecord(c.tick));
+    if(c.schemaVersion===259||c.schemaVersion===260||(c.schemaVersion===261||(Number(c.schemaVersion)===262||isSchema263OrLater(Number(c.schemaVersion)))))advanceOffmapThermal259(p,group.items,c.tick*10,c.ambientTemperature259!,()=>createMedicalRecord(c.tick),c.schemaVersion);
     if(p.health?.death){commitToxicDeath256(p.health,c.random);
         // Terminal validation uses the death tick, including expirations that
         // were still valid at the previous living frontier. No age or XP now.
@@ -113,7 +113,7 @@ export function advanceGroupPersonal(group:ActiveGroup,c:GroupPersonalContext):G
     else if(!hasMentalBreak(p))p.state=c.resting?'resting':'idle';
     // This bounded owner does not admit new spatial crisis jobs or accumulate
     // map exposure for replay on return. Existing personal thoughts still act.
-    if(!c.deferNeedMeters256){p.hunger=depletedHumanHunger(p,c.legacyFood);p.rest=groupRestAfterInterval(p,c.resting,c.legacyRest);}
+    if(!c.deferNeedMeters256){p.hunger=depletedHumanHunger(p,c.legacyFood);p.rest=groupRestAfterInterval(p,c.resting,c.legacyRest,c.schemaVersion);}
     if(p.mental?.cooldown&&!c.resting&&p.state!=='downed'&&!moodFrozen(p,body))p.mental.cooldown--;
     if(!c.deferNeedMeters256)updateRecreation(p,body,c.joyToleranceFall);
     updateMoodFromThoughts(p,personalMoodThoughts(p,{...c.mood,...isSchema282OrLater(c.schemaVersion)?{ambientTemperature460:c.ambientTemperature259}:{},lost:c.lostThoughts?.(p),tick:c.tick,items:group.items}),body);

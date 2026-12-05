@@ -4,11 +4,12 @@ import { HEALTHY_BODY } from '../src/sim/body-capacities.ts';
 import { createMedicalRecord } from '../src/sim/injury-state.ts';
 import { advanceMining } from '../src/sim/mining.ts';
 import { miningSkill, miningWorkSpeed, miningYield } from '../src/sim/mining-skills.ts';
-import { pickDuration, validMiningYield } from '../src/sim/mining-rules.ts';
+import { CORE_MINING_YIELD_SCHEMA_532,pickDuration,validMiningYield } from '../src/sim/mining-rules.ts';
 import { tickSkills, xpRequired } from '../src/sim/skills.ts';
 import { workProgress } from '../src/sim/work-progress.ts';
-import type { Tile } from '../src/sim/types.ts';
+import type { Tile,World } from '../src/sim/types.ts';
 import { miningCamp } from './scenarios/mining.ts';
+import { asNumberOnly,asOldSchema } from './scenarios/old-schema.ts';
 
 /** Explicit short prepared rock, with its ordinary designation and contact. */
 function fixture(ore:Tile['ore']='steel',miners=1) {
@@ -97,7 +98,7 @@ test('the first stroke captures before level-up; later captures use the learned 
   expect(f.world.tiles[f.index]!.miningDamage).toBeUndefined();
   advanceMining(f.world,f.pawn,f.job);
   expect(f.world.tiles[f.index]!.miningDamage).toBe(80);
-  expect(f.world.tiles[f.index]!.miningYield).toBeCloseTo(.04,12);
+  expect(f.world.tiles[f.index]!.miningYield).toBe(Math.fround(.04));
   expect(f.job.pickTicks).toBe(100);expect(workProgress(f.job)).toBeCloseTo(.6,12);
   const fractional=fixture('machinery');fractional.pawn.skills.mining!.level=9;
   for(let i=0;i<8;i++)advanceMining(fractional.world,fractional.pawn,fractional.job);
@@ -115,26 +116,27 @@ test('damage-weighted yield preserves earlier miners and clips the overkilling p
   const f=fixture('steel',2),expert=f.world.pawns[1]!;
   f.pawn.skills.mining!.level=0;expert.skills.mining!.level=20;
   expect(hit(f)).toBe(false);
-  expect(f.world.tiles[f.index]!.miningYield).toBeCloseTo(.6*80/1500,12);
+  expect(f.world.tiles[f.index]!.miningYield).toBe(Math.fround(Math.fround(.6)*Math.fround(80/1500)));
   const beginnerXP=f.pawn.skills.mining!.xp;
   f.world.rng=123456789;excavate(f,expert);
   // .6*80/1500 + 1.13*1420/1500 => 44.069333... units;
-  // the prepared xorshift draw .632127... rounds downward, not expert-only45.
+  // 17 intermediate damage draws, then the drop and rounding draws. The
+  // nineteenth draw .646325... rounds downward.
   expect(f.world.piles).toHaveLength(1);expect(f.world.piles[0]!.quantity).toBe(44);
-  expect(f.world.rng).toBe(2714967881);expect(f.pawn.skills.mining!.xp).toBe(beginnerXP);
+  expect(f.world.rng).toBe(2775945118);expect(f.pawn.skills.mining!.xp).toBe(beginnerXP);
   expect(f.world.tiles[f.index]).toEqual({terrain:'rough-stone',stone:'granite'});
   const old=fixture();old.world.tiles[old.index]!.miningDamage=1440;old.pawn.skills.mining!.level=20;
   old.world.rng=123456789;excavate(old);
   // Historical 1440 damage contributes .96; remaining60 contributes .0452.
   // Using an entire80 here would wrongly round to41 with the same draw.
-  expect(old.world.piles[0]!.quantity).toBe(40);expect(old.world.rng).toBe(2714967881);
+  expect(old.world.piles[0]!.quantity).toBe(40);expect(old.world.rng).toBe(2238813396);
 });
 
-test('every neutral ore yields its exact existing quantity and commits its draw even at an integral product',()=>{
-  for(const [ore,quantity] of [['steel',40],['machinery',2],['gold',40],['plasteel',40]] as const){
+test('every neutral ore produces the expected stack and both terminal draws even at an integral product',()=>{
+  for(const [ore,quantity,rng] of [['steel',40,4283899417],['machinery',2,1562130985],['gold',40,4283899417],['plasteel',40,3715001020]] as const){
     const f=fixture(ore);f.world.rng=1;excavate(f);
     expect(f.world.piles[0]).toMatchObject({item:ore==='machinery'?'component':ore,quantity,owner:{type:'ground',x:11,z:12}});
-    expect(f.world.rng).toBe(270369);
+    expect(f.world.rng).toBe(rng);
     expect(f.world.tiles[f.index]).toEqual({terrain:'rough-stone',stone:'granite'});
   }
   const minimal=fixture('machinery');minimal.pawn.skills.mining!.level=0;
@@ -155,6 +157,7 @@ test('natural chunks keep their drop chance and single quantity at both extremes
 
 test('a refused final hit keeps ore, contribution, IDs and PRNG while actual work still teaches Mining',()=>{
   const f=fixture();
+  expect(applyCommand(f.world,{type:'order-job',pawnId:f.pawn.id,jobId:f.job.id,queue:false}).ok).toBe(true);
   f.world.tiles[f.index]={terrain:'rock',stone:'granite',ore:'steel',miningDamage:1440,miningYield:.9};
   f.world.rng=123456789;const nextId=f.world.nextId;f.world.nextId=Number.MAX_SAFE_INTEGER;
   const tile=structuredClone(f.world.tiles[f.index]),xp=f.pawn.skills.mining!.xp;
@@ -163,9 +166,15 @@ test('a refused final hit keeps ore, contribution, IDs and PRNG while actual wor
   expect(f.world.nextId).toBe(Number.MAX_SAFE_INTEGER);expect(f.world.piles).toEqual([]);
   expect(f.pawn.skills.mining!.xp).toBeGreaterThan(xp);
   expect(workProgress(f.job)).toBeLessThan(f.job.pickTicks!/10);
-  f.world.nextId=nextId;expect(hit(f)).toBe(true);
-  expect(f.world.piles).toHaveLength(1);expect(f.world.piles[0]!.quantity).toBe(37);
-  expect(f.world.rng).toBe(2714967881);expect(f.world.nextId).toBe(nextId+1);
+  f.world.nextId=nextId;
+  const current=serializeWorld(f.world),historical=asOldSchema(current,CORE_MINING_YIELD_SCHEMA_532-1);
+  const old=JSON.parse(historical) as World;
+  expect(serializeWorld(deserializeWorld(historical))).toBe(asNumberOnly(current,CORE_MINING_YIELD_SCHEMA_532-1));
+  expect(hit({...f,world:old,job:old.jobs[0]!,pawn:old.pawns[0]!})).toBe(true);
+  expect(old.piles[0]!.quantity).toBe(37);expect(old.rng).toBe(2714967881);
+  expect(hit(f)).toBe(true);
+  expect(f.world.piles).toHaveLength(1);expect(f.world.piles[0]!.quantity).toBe(38);
+  expect(f.world.rng).toBe(2238813396);expect(f.world.nextId).toBe(nextId+1);
 });
 
 test('real order, travel, cancellation and saved continuation conserve contact XP and partial ore contribution',()=>{
@@ -181,7 +190,7 @@ test('real order, travel, cancellation and saved continuation conserve contact X
   }
   expect(travelled).toBe(true);
   expect(f.world.tiles[f.index]!.miningDamage).toBe(80);
-  expect(f.world.tiles[f.index]!.miningYield).toBeCloseTo(80/1500,12);
+  expect(f.world.tiles[f.index]!.miningYield).toBe(Math.fround(80/1500));
   const copy=deserializeWorld(serializeWorld(f.world));stepWorld(f.world,17);stepWorld(copy,17);
   expect(copy).toEqual(f.world);
   const xp=f.pawn.skills.mining!.xp,tile=structuredClone(f.world.tiles[f.index]);

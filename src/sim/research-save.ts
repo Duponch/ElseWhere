@@ -247,7 +247,9 @@ export function validateResearch(world:World,version:number):string[]{
       ||state.marineArmor!==undefined&&(version<393||!progress(state.marineArmor,MARINE_ARMOR_RESEARCH_COST,state.project==='marine-armor')||!!researchPrerequisite(world,'marine-armor'))
       ||state.project==='marine-armor'&&!state.marineArmor
       ||state.reconArmor!==undefined&&(version<148||!progress(state.reconArmor,RECON_ARMOR_RESEARCH_COST,state.project==='recon-armor')||!!researchPrerequisite(world,'recon-armor'))
-      ||state.hospitalBed!==undefined&&(version<187||!progress(state.hospitalBed,HOSPITAL_BED_RESEARCH_COST,state.project==='hospital-bed')||!!researchPrerequisite(world,'hospital-bed'))
+      // Sterile Materials controls prospective research. Existing hospital
+      // progress still requires both of its historical parents after migration.
+      ||state.hospitalBed!==undefined&&(version<187||!progress(state.hospitalBed,HOSPITAL_BED_RESEARCH_COST,state.project==='hospital-bed')||!microelectronicsUnlocked(world)||!complexFurnitureUnlocked(world))
       ||state.project==='hospital-bed'&&!state.hospitalBed
       ||state.packagedSurvivalMeals!==undefined&&(version<188||!progress(state.packagedSurvivalMeals,PACKAGED_SURVIVAL_MEALS_RESEARCH_COST,state.project==='packaged-survival-meals'))
       ||state.project==='packaged-survival-meals'&&!state.packagedSurvivalMeals

@@ -38,6 +38,6 @@ test('a single downed passenger does not stop all capable owners; all downed do'
 
 test('needs150 owns meter changes; runtime rest marks expire and reset without saved gain',()=>{
  const g=prepared();g.members=[g.members[0]!];const p=g.members[0]!,marks=new GroupRestMarks256();p.hunger=100;p.rest=50;const expectedFood=100-(100-depletedHumanHunger(p,false))*15;
- marks.mark(p,168,.8);const c={coreTick:169,legacyFood:false,legacyRest:false,joyToleranceFall:.003,restMarks:marks};advanceGroupNeedMeters256(g,{...c,coreTick:168});expect(p.hunger).toBe(100);expect(p.rest).toBe(50);
+ marks.mark(p,168,.8);const c={coreTick:169,schemaVersion:256,legacyFood:false,legacyRest:false,joyToleranceFall:.003,restMarks:marks};advanceGroupNeedMeters256(g,{...c,coreTick:168});expect(p.hunger).toBe(100);expect(p.rest).toBe(50);
  advanceGroupNeedMeters256(g,c);expect(p.hunger).toBeCloseTo(expectedFood,12);expect(p.rest).toBeCloseTo(50+BED_REST_PER_TICK*.8*15,12);expect(marks.effectiveness(p.id,183)).toBeUndefined();marks.clear();expect(marks.effectiveness(p.id,169)).toBeUndefined();
 });

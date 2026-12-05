@@ -1,4 +1,5 @@
 import {APPAREL,newApparelState,type ApparelItem} from './apparel-rules.ts';
+import {apparelMaximum525} from './apparel-durability-525.ts';
 import {apparelCompatible} from './armor.ts';
 import {drawManufacturedApparelColor383} from './apparel-active-color-383.ts';
 import {partMissing} from './injury-state.ts';
@@ -86,7 +87,7 @@ export function drawStartingRelativeApparel54(pawn:Pick<Pawn,'appearance'|'healt
 export function makeStartingRelativeGear54(pawn:Pawn,kind:StartingRelativeKind54,faction:WorldFactionDef256,random:RelativeGearRandom54,addictions:readonly StartingChemical447[],version:number,allocate:()=>number):{items:MaterialPile[];adaptations:RelativeGearProjection54[]} {
  const items:MaterialPile[]=[],adaptations:RelativeGearProjection54[]=[];
  for(const birth of drawStartingRelativeApparel54(pawn,kind,faction,random,version)){
-  const id=allocate(),catalogueMaximum=APPAREL[birth.item].hitPoints;
+  const id=allocate(),catalogueMaximum=apparelMaximum525(birth.item,birth.apparel);
   if(birth.maximum!==catalogueMaximum)adaptations.push({item:birth.item,coreMaximum:birth.maximum,catalogueMaximum});
   if(birth.wearable)items.push({id,item:birth.item,kind:'apparel',quantity:1,owner:{type:'apparel',pawnId:pawn.id},apparel:birth.apparel});
  }

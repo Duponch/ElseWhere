@@ -5,6 +5,7 @@ import { ITEM_DEFINITIONS, type ItemId } from './items.ts';
 import { WEAPON_QUALITIES, type WeaponQuality } from './equipment-rules.ts';
 import { tradeCatalogueEntry } from './trade-catalogue.ts';
 import {APPAREL} from './apparel-definitions.ts';
+import {apparelBirthDurability525} from './apparel-durability-525.ts';
 import {isSchema279OrLater} from './schema-compatibility-257.ts';
 import { SCHEMA_VERSION,type MaterialPile } from './types.ts';
 import {exoticHyperweaveStock383} from './textile-stock-383.ts';
@@ -104,7 +105,7 @@ export function generateVisitorStock(seed:number,pawnId:number,nextId:number,tic
     if(quantity<=0)return;
     if(!Number.isSafeInteger(nextId+1))throw new RangeError('Visitor stock identity overflow.');
     const kind=ITEM_DEFINITIONS[item].kind,pile:MaterialPile={id:nextId++,kind,item,quantity,owner:{type:'inventory',pawnId},...freshRot(item,tick)};
-    if(quality){const condition={quality,hitPoints:tradeCatalogueEntry(item)!.maxHitPoints};if(kind==='weapon')markPileContentWrite379(pile).weapon=condition;else markPileContentWrite379(pile).apparel={...condition,...isSchema279OrLater(version)?{material:APPAREL[item as keyof typeof APPAREL].material}:{},...isSchema284OrLater(version)?{corpseWear284:false}:{}};}
+    if(quality){const condition={quality,hitPoints:tradeCatalogueEntry(item)!.maxHitPoints};if(kind==='weapon')markPileContentWrite379(pile).weapon=condition;else markPileContentWrite379(pile).apparel={...condition,...apparelBirthDurability525(item as keyof typeof APPAREL,version),...isSchema279OrLater(version)?{material:APPAREL[item as keyof typeof APPAREL].material}:{},...isSchema284OrLater(version)?{corpseWear284:false}:{}};}
     piles.push(pile);
   };
   add('silver',integer(state,50,250));

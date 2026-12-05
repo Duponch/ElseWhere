@@ -8,6 +8,7 @@ import { tradeCatalogueEntry } from './trade-catalogue.ts';
 import {drugStockCategory398} from './drug-stock-398.ts';
 import {APPAREL_MARKET_SCHEMA_509,apparelBaseValue509,apparelMarketValue509} from './apparel-market-509.ts';
 import type {ApparelItem} from './apparel-definitions.ts';
+import {apparelMaximum525} from './apparel-durability-525.ts';
 import type { MaterialPile } from './types.ts';
 
 /** Directions are always from the player's point of view. */
@@ -48,7 +49,7 @@ export function pileMarketValue(pile:Pick<MaterialPile,'item'|'weapon'|'apparel'
     const index=WEAPON_QUALITIES.indexOf(quality);if(index<0)return undefined;
     value+=Math.min(value*(qualityFactors[index]!-1),qualityGains[index]!);
     if(tainted327(pile,version))value*=TAINTED_VALUE_FACTOR_327;
-    if(entry.healthAffectsPrice)value*=tradeHealthFactor(hitPoints/entry.maxHitPoints);
+    if(entry.healthAffectsPrice)value*=tradeHealthFactor(hitPoints/(pile.apparel?apparelMaximum525(pile.item as ApparelItem,pile.apparel):entry.maxHitPoints));
   }
   if(pile.item==='ai-core'||isNeurotrainer400(pile.item)){const damage=pile.damage??0;if(!Number.isInteger(damage)||damage<0||damage>=entry.maxHitPoints)return undefined;if(entry.healthAffectsPrice)value*=tradeHealthFactor((entry.maxHitPoints-damage)/entry.maxHitPoints);}
   if(isProstheticItem273(pile.item)&&entry.healthAffectsPrice)value*=tradeHealthFactor((entry.maxHitPoints-(pile.damage??0))/entry.maxHitPoints);

@@ -274,7 +274,8 @@ import { coolerFaces,coolerFaceBlocked,newCoolerState,setCoolerTarget,adjustCool
 import { airConditioningUnlocked, selectResearch,processResearch,researchRate,clothingUnlocked } from './research.ts';
 import { craftingQuality,tailoringTemperatureFactor } from './crafting-quality.ts';
 import { healthRandom } from './health.ts';
-import { FURNITURE_DEFINITIONS,isHabitatFurnitureKind } from './furniture-stats.ts';
+import { FURNITURE_DEFINITIONS,furnitureResearchAt,isHabitatFurnitureKind } from './furniture-stats.ts';
+import {CORE_TRIBAL_PROGRESSION_SCHEMA_530} from './core-progression-530.ts';
 import { cancelGunWork,detachMissingGunBills } from './gun-work.ts';
 import { cancelComponentWork,detachMissingComponentBills } from './component-work.ts';
 import { detachMissingBills,cancelUnfinished } from './unfinished.ts';
@@ -761,7 +762,8 @@ export function canDesignate(world: World, command: DesignateCommand|import('./c
   if(command?.kind==='tool-cabinet'&&(world.schemaVersion<355||!complexFurnitureUnlocked(world)))return refusal('invalid-command','Recherchez Mobilier complexe pour construire une armoire à outils.');
   if(command&&(command.kind==='stele-large'||command.kind==='stele-grand')&&!complexFurnitureUnlocked(world))return refusal('invalid-command','Recherchez Mobilier complexe pour construire cette stèle.');
   if(command&&isAncientMonumentKind256(command.kind)&&command.kind!=='sarcophagus'&&command.orientation!==undefined&&command.orientation!==0)return refusal('invalid-command','Cet ouvrage ne se tourne pas.');
-  if(command&&isHabitatFurnitureKind(command.kind)&&FURNITURE_DEFINITIONS[command.kind].research==='complex-furniture'&&!complexFurnitureUnlocked(world))return refusal('invalid-command','Recherchez Mobilier complexe pour construire ce meuble.');
+  if(command&&isHabitatFurnitureKind(command.kind)&&furnitureResearchAt(command.kind,world)==='complex-furniture'&&!complexFurnitureUnlocked(world)
+    &&(world.schemaVersion<CORE_TRIBAL_PROGRESSION_SCHEMA_530||!installing))return refusal('invalid-command','Recherchez Mobilier complexe pour construire ce meuble.');
   if(command?.kind==='sleeping-spot'||command?.kind==='double-sleeping-spot')return installing?refusal('invalid-command','Cet emplacement ne se transporte pas.'):canPlaceHumanSleepingSpot(world,command);
   if(command&&isFurnitureCKind363(command.kind)&&!isFurnitureCSchema363(world.schemaVersion))return refusal('invalid-command','Ce meuble n’existe pas dans cette ancienne sauvegarde.');
   if(command?.kind==='couch'&&!isStrawCouchSchema365(world.schemaVersion))return refusal('invalid-command','Ce meuble n’existe pas dans cette ancienne sauvegarde.');
