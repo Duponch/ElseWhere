@@ -42,6 +42,8 @@ import {ITEM_MAP,STUFF_MAP,APPAREL_MAP,WEAPON_MAP,QUALITY_MAP} from './map-items
 import {RESEARCH_MAP,STORAGE_PRIORITY,ZONE_MAP,AREA_MAP} from './map-colony.ts';
 import {createBaseWorld} from './base-world.ts';
 import {RwsLocalCoordinates,placeRwsFootprint,orientGeneratedImportBase} from './local-coordinates.ts';
+import {ABSENT_ROTATION_FRONT_NOTE,FREE_FRONT_KINDS,faceAbsentRotationToRoom} from './absent-rotation-front.ts';
+import {RoomFront} from '../../sim/room-front.ts';
 import {importNaturalGeysers,admitImportedStructureOwner,importBuildingSnapshot,restoreImportedPowerState,importDeferredBuildingState} from './convert-building-state.ts';
 import {importPeople} from './convert-pawns.ts';
 import {importNullActivePod424} from './import-active-pods-424.ts';
@@ -398,6 +400,7 @@ function describeTerrain(spec:TerrainSpec|undefined):string|undefined {
 const BLOCKING=new Set<StructureKind>(['watermill-generator','wall','door','ornate-door','autodoor','fence','fence-gate','sandbags','barricade']);
 function importBuildings(ctx:ImportContext):void {
  const {map,w,notes}=ctx,occupied=new Map<number,Structure>(),attachments=new Map<number,Structure[]>();
+ const absentFronts:{def:string;s:Structure;adaptNote:string}[]=[];
  importNaturalGeysers(ctx);
  const structures:{thing:RwsThing;spec:BuildingSpec}[]=[];
  for(const t of map.things){
@@ -439,7 +442,16 @@ function importBuildings(ctx:ImportContext):void {
   if(spec.kind==='firefoam-popper')initializeFirefoamPopper290(w,s);
   ctx.thingIds.set(t.id,s.id);notes.countAfter('buildings');
   const adaptNote=['adapt' in m?m.adapt:undefined,placed.exact?undefined:'Orientation adaptée pour garder la même emprise.'].filter(Boolean).join(' ');
+  // Walls, rock and every room barrier must be placed before reading a side.
+  if(FREE_FRONT_KINDS.has(spec.kind)&&text(t.node,'rot')===undefined){absentFronts.push({def:t.def,s,adaptNote});continue;}
   notes.def('buildings',t.def,adaptNote?'adapted':'exact',spec.kind,adaptNote||undefined);
+ }
+ if(absentFronts.length){
+  const front=new RoomFront(w);
+  for(const {def,s,adaptNote} of absentFronts){
+   const note=[adaptNote,faceAbsentRotationToRoom(front,s)?ABSENT_ROTATION_FRONT_NOTE:undefined].filter(Boolean).join(' ');
+   notes.def('buildings',def,note?'adapted':'exact',s.kind,note||undefined);
+  }
  }
  if(w.structures.some(s=>s.kind==='wind-turbine'))adoptWind(w);
 }

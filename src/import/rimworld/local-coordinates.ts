@@ -1,5 +1,6 @@
 import type {Cell,Orientation,StructureKind,World} from '../../sim/types.ts';
 import {footprintCells} from '../../sim/definitions.ts';
+import {MODEL_FRONT_TURN} from '../../sim/room-front.ts';
 import {packRiverWater256,unpackRiverWater256} from '../../sim/river-water-owner-256.ts';
 
 /** RimWorld uses a Unity ground plane: increasing Z is north (up in its
@@ -54,7 +55,9 @@ const cellKey=(c:Cell)=>`${c.x},${c.z}`;
 /** Match the exact reflected Core footprint, not an approximate transformed
  * anchor. Try the reflected facing first for a directional building. */
 export function placeRwsFootprint(coordinates:RwsLocalCoordinates,kind:StructureKind,sourcePos:Cell,rot:number,size:readonly [number,number]):(Cell&{orientation:Orientation;exact:boolean})|undefined {
- const pos=coordinates.cell(sourcePos),fixed=FIXED_IMPORT_ORIENTATION.has(kind),preferred=fixed?0:coordinates.rotation(rot);
+ // Core faces its Rot4; an Elsewhere model whose front is turned from its
+ // orientation (the dresser) takes the orientation that shows the same face.
+ const pos=coordinates.cell(sourcePos),fixed=FIXED_IMPORT_ORIENTATION.has(kind),preferred=fixed?0:((coordinates.rotation(rot)-(MODEL_FRONT_TURN[kind]??0)+4)&3) as Orientation;
  const target=new Set(coreOccupiedCells(sourcePos,rot,size).map(c=>cellKey(coordinates.cell(c))));
  const orientations:Orientation[]=fixed?[0]:[preferred,...([0,1,2,3] as const).filter(o=>o!==preferred)];
  const candidates=[...target].map(k=>{const [x,z]=k.split(',').map(Number);return {x:x!,z:z!};});

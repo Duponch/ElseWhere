@@ -43,3 +43,34 @@ Limite : miner une roche voisine ne réécrit pas le mobilier. L'objet se retour
 | Grandes sculptures | 10 | 3 | 6 | 0 |
 | Petites sculptures | 4 | 0 | 4 | 0 |
 | Projecteur | 1 | 0 | 0 | 0 |
+
+## Deuxième retour : les objets orientables
+
+Saf a ensuite vu dans Yes une commode en uranium tournée vers le mur. Sa consigne : la face principale de chaque objet doit regarder du bon côté quand la sauvegarde ne donne pas d'orientation ; une rotation écrite dans la sauvegarde, même peu heureuse, est gardée.
+
+### Ce que dit la sauvegarde
+
+RimWorld n'écrit `<rot>` que lorsqu'il ne vaut pas le nord (valeur par défaut de l'enregistrement). Dans Yes, les 456 rotations écrites valent 1, 2 ou 3, jamais 0. Une rotation absente vaut donc nord par omission.
+
+### La commode : rotation écrite mais mal lue
+
+La commode de Yes porte `<rot>2</rot>` (sud) contre un mur au nord : dans RimWorld, ses tiroirs regardent la pièce. Notre commode est posée dans le sens de son orientation et ses tiroirs s'ouvrent sur son grand côté, à l'orientation + 1. L'import prenait l'orientation 0, dont l'empreinte ne tombe pas sur les cases de RimWorld, puis la première autre orientation de même empreinte : 1, tiroirs vers le mur. L'autre orientation de même empreinte, 3, montre les tiroirs au sud.
+
+`MODEL_FRONT_TURN` (`src/sim/room-front.ts`) déclare ce décalage pour la commode, et `placeRwsFootprint` vise l'orientation qui montre la face indiquée par RimWorld. Pour les quatre rotations, l'empreinte est exacte et la face suit la rotation (`tests/rws-furniture-front.test.ts`). Les autres meubles relus (chaises, fauteuils, canapés, tables de chevet, étagères, bibliothèques, armoire à outils, télévision, lits) ont déjà leur face dans le sens de leur orientation.
+
+### Rotation absente
+
+Pour les meubles dont la rotation ne change que l'image, dans Core comme ici (table de chevet, commode, petite et grande étagère, petite et grande bibliothèque, armoire à outils), l'import garde le nord par omission sauf si cette face touche un mur, de la roche ou le bord de la carte. Il choisit alors le meilleur côté libre qui garde exactement les mêmes cases, avec la même règle que l'affichage des objets non orientables. Le rapport d'import le signale. Une rotation écrite n'est jamais changée. Sièges, télévisions, lits et établis restent exclus : leur orientation compte pour le jeu.
+
+### Sur Yes
+
+| Objet | Rotation dans la sauvegarde | Avant | Après |
+| --- | --- | --- | --- |
+| Commode en uranium | sud, écrite | face au mur | face à la pièce |
+| Armoire à outils | absente (nord) | face au mur | face à la pièce |
+| Une table de chevet | sud, écrite | face au mur | inchangée |
+| Une étagère | sud, écrite | face au mur | inchangée |
+
+Ces deux derniers objets regardent un mur dans RimWorld aussi ; ils restent ainsi. Les 147 autres meubles orientables vérifiés ne touchent pas de mur par leur face.
+
+Ces corrections s'appliquent à l'import : une partie déjà importée garde l'orientation enregistrée à son import. Il faut réimporter Yes pour voir la commode et l'armoire à outils retournées.
