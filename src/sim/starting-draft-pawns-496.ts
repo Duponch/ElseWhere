@@ -8,7 +8,8 @@ import {bindBornHumanFaction259} from './world-affiliation-259.ts';
 import {constructHumanConditionMind256} from './human-condition-mind-256.ts';
 import type {StartingNameState490} from './starting-solid-name-490.ts';
 import {SCHEMA_VERSION,type Pawn,type MaterialPile} from './types.ts';
-import {renameStartingHuman496} from './native-human-identity-256.ts';
+import {renameStartingHuman496,validNativeBirthSurname506} from './native-human-identity-256.ts';
+import {marriageNameChoice506} from './marriage-name-506.ts';
 import {generateOriginRelations496,captureRepresentedOriginRelationships496,originRelatedIds496,type OriginPerson496,type OriginRelations496,type OriginRandom496} from './starting-origin-relations-496.ts';
 import {drawStartingRelative496} from './starting-relative-birth-496.ts';
 import {drawStartingHumanName490} from './starting-solid-name-490.ts';
@@ -174,6 +175,16 @@ export function captureStartingDraftBirths496(draft:GeographicWorldDraft256,requ
  }
  const state=current(draft);
  if(!validStartingOriginalRequest256(request)||request.seed!==state.seed||JSON.stringify(actualRoster(state,request.roster))!==JSON.stringify(request))throw Error('Le départ ne correspond pas au choix des personnes préparées.');
+ const people=new Map(state.origins.people.map(person=>[person.pawn.id,person.pawn]));
+ for(const {pawn,birthLastName} of state.origins.people){
+  if(pawn.nativeHuman&&birthLastName&&validNativeBirthSurname506(birthLastName))pawn.nativeHuman={...pawn.nativeHuman,birthLastName506:birthLastName};
+ }
+ for(const [key,roll] of state.origins.marriageNames??[]){
+  const [a,b]=key.split(':').map(Number);
+  if(!state.origins.links.some(link=>link.kind==='fiance'&&link.aId===a&&link.bId===b))continue;
+  const first=people.get(a),second=people.get(b);
+  if(first&&second)first.marriageName506=second.marriageName506=marriageNameChoice506(roll);
+ }
  state.sealed=true;const proof=Object.freeze({nextId:state.nextId}) as CapturedStartingBirths496;captures.set(proof,{state,request:structuredClone(request)});return proof;
 }
 export function originalStartingPawn496(capture:CapturedStartingBirths496,descriptor:StartingCandidateDescriptor):Pawn {

@@ -15,6 +15,8 @@ export interface NativeHumanIdentity256 {
  readonly sourceThingId382?:number;
  /** Display convention of an original born in the starting draft. */
  readonly startingName496?:true;
+ /** The story's surname at birth, which can differ from the current name. */
+ readonly birthLastName506?:string;
 }
 export const NATIVE_STARTING_HUMAN_SCHEMA_496=496;
 export function nativeHumanNameLabel256(human:NativeHumanIdentity256):string {
@@ -27,11 +29,13 @@ export function renameStartingHuman496(pawn:{name:string;nativeHuman?:NativeHuma
  if(pawn.nativeHuman?.startingName496)pawn.nativeHuman={...pawn.nativeHuman,name:{first:name,nick:name,last:'',nickSet:true}};
  pawn.name=name;
 }
-function data(v:unknown,keys:readonly string[]):v is Record<string,unknown>{
+function data(v:unknown,keys:readonly string[],extra?:string):v is Record<string,unknown>{
  if(!v||typeof v!=='object'||Object.getPrototypeOf(v)!==Object.prototype)return false;
- return Reflect.ownKeys(v).length===keys.length&&keys.every(k=>{const d=Object.getOwnPropertyDescriptor(v,k);return !!d&&d.enumerable===true&&Object.hasOwn(d,'value');});
+ const dataKey=(k:string)=>{const d=Object.getOwnPropertyDescriptor(v,k);return !!d&&d.enumerable===true&&Object.hasOwn(d,'value');};
+ return Reflect.ownKeys(v).length===keys.length+(extra?1:0)&&keys.every(dataKey)&&(!extra||dataKey(extra));
 }
 const word=(v:unknown):v is string=>typeof v==='string'&&v.length<=80&&!/[\u0000-\u001f\u007f]/.test(v);
+export const validNativeBirthSurname506=word;
 const HUMAN_IDENTITY_FIELDS_256=['revision','gender','name','biologicalCoreRemainder'] as const;
 const HUMAN_IDENTITY_FIELDS_382=[...HUMAN_IDENTITY_FIELDS_256,'sourceThingId382'] as const;
 const STARTING_IDENTITY_FIELDS_496=[...HUMAN_IDENTITY_FIELDS_256,'startingName496'] as const;
@@ -39,7 +43,8 @@ const HUMAN_NAME_FIELDS_256=['first','nick','last','nickSet'] as const;
 export function validNativeHumanIdentity256(value:unknown):value is NativeHumanIdentity256 {
  const source=!!value&&typeof value==='object'&&Object.hasOwn(value,'sourceThingId382');
  const starting=!!value&&typeof value==='object'&&Object.hasOwn(value,'startingName496');
- if(!data(value,source?HUMAN_IDENTITY_FIELDS_382:starting?STARTING_IDENTITY_FIELDS_496:HUMAN_IDENTITY_FIELDS_256)||value.revision!==1||value.gender!=='None'&&value.gender!=='Male'&&value.gender!=='Female'||typeof value.biologicalCoreRemainder!=='number'||!Number.isInteger(value.biologicalCoreRemainder)||value.biologicalCoreRemainder<0||value.biologicalCoreRemainder>9)return false;
+ const birth=!!value&&typeof value==='object'&&Object.hasOwn(value,'birthLastName506');
+ if(!data(value,source?HUMAN_IDENTITY_FIELDS_382:starting?STARTING_IDENTITY_FIELDS_496:HUMAN_IDENTITY_FIELDS_256,birth?'birthLastName506':undefined)||birth&&!word(value.birthLastName506)||value.revision!==1||value.gender!=='None'&&value.gender!=='Male'&&value.gender!=='Female'||typeof value.biologicalCoreRemainder!=='number'||!Number.isInteger(value.biologicalCoreRemainder)||value.biologicalCoreRemainder<0||value.biologicalCoreRemainder>9)return false;
  if(source&&(!Number.isInteger(value.sourceThingId382)||Number(value.sourceThingId382)<1||Number(value.sourceThingId382)>2147483647))return false;
  if(starting&&(value.startingName496!==true||value.gender==='None'))return false;
  const n=value.name;return data(n,HUMAN_NAME_FIELDS_256)&&word(n.first)&&word(n.nick)&&word(n.last)&&typeof n.nickSet==='boolean'&&!!(n.first||n.nick||n.last);
@@ -57,6 +62,7 @@ export function validNativeHumanField256(raw:unknown,version:number):boolean {
  const d=Object.getOwnPropertyDescriptor(raw,'nativeHuman');if(!d)return !('nativeHuman'in raw);
  if(!isSchema256Or257(version)||!d.enumerable||!Object.hasOwn(d,'value')||!validNativeHumanIdentity256(d.value)||version<382&&Object.hasOwn(d.value,'sourceThingId382')||'mechKind'in raw)return false;
  if(version<NATIVE_STARTING_HUMAN_SCHEMA_496&&d.value.startingName496)return false;
+ if(version<506&&Object.hasOwn(d.value,'birthLastName506'))return false;
  const label=Object.getOwnPropertyDescriptor(raw,'name');return !!label&&label.enumerable===true&&Object.hasOwn(label,'value')&&typeof label.value==='string'&&label.value.length>0&&label.value.length<=80&&label.value===nativeHumanNameLabel256(d.value);
 }
 /** Contextual gate; the third argument is accepted by River's coordinated

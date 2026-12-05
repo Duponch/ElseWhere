@@ -17,6 +17,7 @@ import {partyBusy292,partyCapable292,partyCivil292,partyDanger292,partyRoll292} 
 import type {PartyActive292,PartyState292} from './party-state-292.ts';
 import type {RoomTopology} from './room-topology.ts';
 import {COMPLETE_DIRECT_RELATIONS_SCHEMA_499,type RelationshipLink} from './relationship-state.ts';
+import {MARRIAGE_NAME_SCHEMA_506,applyWeddingSurname506} from './marriage-name-506.ts';
 import type {Cell,Pawn,World} from './types.ts';
 
 export const WEDDING_WAIT_CORE_412=5000, WEDDING_VOWS_CORE_412=2500, WEDDING_RECEPTION_CORE_412=7500, WEDDING_TIMEOUT_CORE_412=120000;
@@ -106,6 +107,7 @@ export function completeWedding412(world:World,party:PartyActive292,people:Reado
   if(!replaceRelationshipLinks(world,[...links,{kind:'spouse',aId:a,bId:b,recordedAt:world.tick}]))return;
  }
  wedding.marriedAtCore=world.tick*10;
+ if(world.schemaVersion>=MARRIAGE_NAME_SCHEMA_506)applyWeddingSurname506(first,second);
  addRomanceMemory(first,second.id,'newlywed',world.tick);
  addRomanceMemory(second,first.id,'newlywed',world.tick);
  for(const id of present){

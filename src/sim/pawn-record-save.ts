@@ -22,6 +22,7 @@ import {validWorldAffiliationFields259,validWorldAffiliationForeignKeys259} from
 import {validCaravanRestField266} from './caravan-rest-state-266.ts';
 import {validPrisonerStateRecord259} from './prisoner-save.ts';
 import {validNativeHumanField256,validHumanAgeForPawn256} from './native-human-identity-256.ts';
+import {validMarriageNameField506} from './marriage-name-506.ts';
 import {validHiveDefeatMemory256} from './cave-hive-memories-256.ts';
 import {validAncientOpeningField256} from './ancient-casket-state-256.ts';
 import {validArrivalRotation256} from './arrival-rotation-256.ts';
@@ -155,6 +156,7 @@ function pawnRecordShape(item:Record<string,unknown>,world:PawnRecordContext,ver
   const coord=(value:Record<string,unknown>)=>integer(value.x,0,world.width-1)&&integer(value.z,0,world.height-1);
   if(!validPawnPodRescue(item,version,input as unknown as World))errors.push('Invalid or future pod rescue mandate for schema.');
   if(!validHumanAgeForPawn256(item,version))errors.push('Invalid or future human age.');
+  if(!validMarriageNameField506(item,version))errors.push('Invalid or future marriage surname choice.');
   if(!validDeathThoughtsPawnShape(item,version,validationTick,memoryCivil))errors.push('Invalid or future perceived death memory.');
   if(version<195&&(Object.hasOwn(item,'familyBereavement')||Object.hasOwn(item,'romanceMemories'))
     ||!validFamilyBereavementShape(item.familyBereavement,version,validationTick,memoryCivil)||!validRomanceMemoryShape(item.romanceMemories,version,validationTick,memoryCivil))errors.push('Invalid or future family/romance memory shape.');

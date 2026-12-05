@@ -4,7 +4,8 @@ import type {XmlNode} from './xml.ts';
 import {at,items,text,num} from './xml.ts';
 import type {ImportContext} from './convert.ts';
 import {LEGACY_HAIR_STYLES,LEGACY_BEARD_STYLES,SKIN_COLORS,HAIR_COLORS} from '../../sim/pawn-appearance.ts';
-import {validNativeHumanIdentity256,validHumanAgeForPawn256,type NativeHumanIdentity256} from '../../sim/native-human-identity-256.ts';
+import {validNativeBirthSurname506,validNativeHumanIdentity256,validHumanAgeForPawn256,type NativeHumanIdentity256} from '../../sim/native-human-identity-256.ts';
+import {MARRIAGE_NAME_SCHEMA_506,type MarriageName506} from '../../sim/marriage-name-506.ts';
 import {nativeHumanHealthScaleForCore256} from '../../sim/native-human-clinical-scale-256.ts';
 import {ancientHumanNameLabel256} from '../../sim/ancient-human-name-256.ts';
 import {validPawnNameInput378} from '../../sim/pawn-identity-state-378.ts';
@@ -21,6 +22,7 @@ import {RoomTopologyCache,type RoomTopology} from '../../sim/room-topology.ts';
 const careMap:Readonly<Record<string,MedicalCare>>={NoCare:'none',NoMeds:'dry',HerbalOrWorse:'herbal',NormalOrWorse:'industrial',Best:'best'};
 const scheduleMap:Readonly<Record<string,ScheduleAssignment>>={Anything:'anything',Work:'work',Sleep:'sleep',Joy:'recreation'};
 const meter=(n:number)=>Math.max(0,Math.min(1,n));
+const marriageChoices:Readonly<Partial<Record<string,MarriageName506>>>=Object.freeze({MansName:'mans',WomansName:'womans',NoChange:'keep'});
 const topologies=new WeakMap<ImportContext,RoomTopology>();
 const color=(v:string|undefined):number|undefined=>{
  const m=v&&/RGBA\(\s*([\d.]+),\s*([\d.]+),\s*([\d.]+)/.exec(v);
@@ -36,6 +38,11 @@ export function importHumanName(ctx:ImportContext,p:Pawn,node:XmlNode):void {
  const {w,notes}=ctx,source=text(node,'ageTracker/ageBiologicalTicks'),core=Number(source);
  const first=text(node,'name/first'),last=text(node,'name/last'),nick=text(node,'name/nick');
  const title=text(node,'story/title');
+ if(w.schemaVersion>=MARRIAGE_NAME_SCHEMA_506){
+  const savedChoice=text(node,'social/nextMarriageNameChange');
+  if(savedChoice&&Object.hasOwn(marriageChoices,savedChoice))p.marriageName506=marriageChoices[savedChoice]!;
+  else if(savedChoice)notes.def('social','Patronyme de mariage','dropped',undefined,'Choix de patronyme Core inconnu.');
+ }
  if(title){
   if(validPawnNameInput378(title)){p.identity378={revision:1,title};notes.def('pawn-state','Titre personnalisé','exact','titre');}
   else notes.def('pawn-state','Titre personnalisé','dropped',undefined,'Titre non admis par les règles actuelles (16 caractères et alphabet des noms).');
@@ -43,7 +50,9 @@ export function importHumanName(ctx:ImportContext,p:Pawn,node:XmlNode):void {
  if(!first||!last||!nick||!Number.isSafeInteger(core)||core<13*HUMAN_YEAR_TICKS*10||!p.health||p.health.ageAilments?.length)return;
  const gender=text(node,'gender')==='Female'?'Female':text(node,'gender')==='None'?'None':'Male';
  const sourceId=Number(/^Human(\d+)$/.exec(text(node,'id')??'')?.[1]);
- const native:NativeHumanIdentity256={revision:1,gender,name:{first,last,nick,nickSet:!!nick},biologicalCoreRemainder:core%10,...w.schemaVersion>=382&&Number.isInteger(sourceId)&&sourceId>0&&sourceId<=2147483647?{sourceThingId382:sourceId}:{}};
+ const birthLastName=text(node,'story/birthLastName')??last;
+ const native:NativeHumanIdentity256={revision:1,gender,name:{first,last,nick,nickSet:!!nick},biologicalCoreRemainder:core%10,...w.schemaVersion>=382&&Number.isInteger(sourceId)&&sourceId>0&&sourceId<=2147483647?{sourceThingId382:sourceId}:{},
+  ...w.schemaVersion>=MARRIAGE_NAME_SCHEMA_506&&validNativeBirthSurname506(birthLastName)?{birthLastName506:birthLastName}:{}};
  const name=ancientHumanNameLabel256(native.name);
  if(!validNativeHumanIdentity256(native)||name.length>80)return;
  const oldName=p.name,oldAge=p.age;
