@@ -1,5 +1,26 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf57` · Mise en page détachée et reprise à ×1 sur Yes
+
+Le témoin intégré est `b0d09fcff`. Le bras historique reprend uniquement `NativeStage.ts` de `f72f0d3f0`, avant le cache de largeurs de perf56. Le candidat ajoute la conservation de la géométrie des panneaux détachés. Les trois builds sont figés, sur le reste des mêmes sources. Yes est converti en lecture seule avec `--ticks 0 --no-planet`. Le banc emploie Chrome WebGPU avec le cadrage d’ouverture, en 1 440 × 1 000, son et musique coupés. Il sert les fichiers locaux sans serveur.
+
+Le plan de la page détachée est réutilisé tant que son objet, sa signature de tracé et l’état des polices correspondent. La signature tient compte de la taille, de l’échelle et du défilement. Les ancres de palette, dont la coordonnée verticale est recalée après la mise en page, passent par le calcul habituel. La peinture, les contrôles et les limites des tranches conservent le même parcours. La fin et l’annulation de la préparation retirent la référence au plan.
+
+Les nouveaux tests reconnaissent la même géométrie entre deux tranches et forcent son recalcul quand le contenu, le viewport ou la disponibilité des polices change. Ils vérifient aussi le chemin de composition visible. Les 27 tests de huit fichiers passent avec `--maxWorkers=1`, dont `shallow-water-v403`. Les trois builds contiennent le même Worker, empreinte SHA-256 `72580fbb6894aaab…`.
+
+### Témoin et qualification en attente
+
+| Première pause, 14 s instrumentées | Témoin intégré |
+|---|---:|
+| Cadence / p95 | 224,6 i/s / 12,9 ms |
+| Préchauffage par image | 1,163 ms |
+| Mise en page par image | 0,545 ms |
+| Calculs de mise en page par tranche | 2,00 |
+
+Les sept captures du témoin sont acquises. La tentative candidate a commencé avec 4,73 Gio avant Chrome et 1,41 Gio une fois Yes chargé. Sa fenêtre est écartée après une chute à 0,63 Gio libres. Les reprises ont été bloquées avant lancement par la marge mémoire. Le montage léger de comparaison des panneaux a également été bloqué avant lancement, à 0,60 Gio libres. Le dernier contrôle est tombé à 0,14 Gio. Les mesures candidat, la comparaison pixel, les fenêtres alternées de 50 s après reprise à ×1 et le typage restent à faire.
+
+Le code suspend les appels de préparation à ×1. Le minuteur reste en attente et la fenêtre inachevée garde ses pièces détachées ainsi que les textures déjà chargées. Le banc relève les appels de préparation, le nombre de pièces, les pixels de toile conservés et les compteurs WebGPU au début et à la fin de chaque fenêtre de reprise. Ces relevés permettront de distinguer la rétention du travail pendant les images. Les builds figés, les mesures et la reprise du banc sont dans `tmp/perf-20261202/perf57/`.
+
 ## `codex-perf56` · Première pause après le chargement de Yes
 
 Témoin `f72f0d3f0`. Yes est converti en lecture seule avec `--ticks 0 --no-planet`. Chrome 158.0.8127.89 utilise WebGPU natif sur AMD RDNA 1, en 1 440 × 1 000, son et musique coupés. Le client minifié et figé est servi par le routeur de fichiers du banc. Le cadrage orthographique du chargement est vérifié à chaque fenêtre. Les relevés RAF sans profileur et les traces CPU sont séparés. Les requêtes GPU échantillonnent un seul cadre à la fois après les mesures CPU.
