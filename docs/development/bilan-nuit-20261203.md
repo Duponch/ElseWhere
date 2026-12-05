@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 57 sont terminés et intégrés à main, qui passe au schéma 520. L'import 58 est en cours.
-- **Performances :** perf17 à perf54 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42 et perf50 à perf52 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf55 est en cours.
+- **Performances :** perf17 à perf55 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42 et perf50 à perf52 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf56 est en cours.
 - **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
@@ -467,7 +467,8 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - retirés : un tableau réemployé dont le résultat dépendait de l'ordre, et le pré-dimensionnement de l'index des piles, sans bénéfice global ;
   - rejeu strict identique (790 paquets sur Yes, 753 aux Forges), 70 tests ciblés verts.
 - **perf54 :** la faune réemploie les cases de contact et le tableau d'objectifs de ses recherches de nourriture (ordre, doublons et ex æquo identiques ; les chemins restent faits de cases neuves). Aux Forges : 23 % d'allocations en moins sur ces contacts, ramasse-miettes de 1,2 à 1,0 ms et passe de faune 0,2 à 0,6 ms plus courte par macro-tick ; effet sur le CPU total dans la dispersion. Rejeu strict identique, 70 fichiers de tests de faune verts. Quatre essais retirés (codec des phases, sections auxiliaires de Yes), car ils faisaient monter le CPU.
-- **perf55 :** compléter le classement des allocations (les postes connus couvrent environ 5 des 18 à 20 Mio par macro-tick aux Forges) et ce qui survit au ramasse-miettes mineur, puis réduire le plus gros poste non encore essayé.
+- **perf55 :** classement des allocations complété (88 % attribués aux Forges, 92 % sur Yes) : elles sont très réparties, aucun poste ne dépasse 1,9 Mio par macro-tick (encodage des phases, faune, captures d'acteurs en tête aux Forges ; comparaison au prédécesseur sur Yes). Le ramasse-miettes promeut 0,8 Mio par macro-tick aux Forges, surtout des captures d'acteurs, l'index des piles et les pistes de mouvement. Changement retenu : chaque ligne de saleté résidente est comparée en une passe (vérifiée contre l'ancien lecteur en mode contrôle) ; allocations de cette capture −10 à −14 % aux Forges et −16 à −17 % sur Yes, temps de capture en baisse, CPU total dans l'intervalle de mesure. Rejeu strict identique, 12 fichiers de tests verts.
+- **perf56 :** la voie des allocations a peu de marge, car le ramasse-miettes ne coûte qu'environ 1,5 ms par macro-tick aux Forges. perf56 cherche pourquoi Yes tourne à 175–185 images/s en pause contre environ 209 à ×1 dans Chrome, puis corrige la cause si elle est exacte.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
