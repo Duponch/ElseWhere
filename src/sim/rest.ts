@@ -16,6 +16,7 @@ import { BED_REST_PER_TICK,GROUND_REST_PER_TICK,depletedHumanRest } from './huma
 import { parasiteRestFactor306 } from './parasites-306.ts';
 export { REST_PER_TICK,LEGACY_REST_PER_TICK,BED_REST_PER_TICK,GROUND_REST_PER_TICK,restFallFactor } from './human-need-rates.ts';
 const COLLAPSE_INTERVAL = TICKS_PER_DAY / 400;
+export const SIMPLE_BED_QUALITY_REST_SCHEMA_526=526;
 
 
 /** Reference MTB is in game days; our tick/day is one tenth of RimWorld's. */
@@ -50,7 +51,7 @@ export function updateRest(world: World, pawn: Pawn,elapsedLocal=1): void {
       if(s.kind==='sleeping-spot')return (pawn.motion?.end??0)<=world.tick&&s.x===pawn.x&&s.z===pawn.z&&need.target.x===s.x&&need.target.z===s.z;
       return s.kind!=='hospital-bed'||s.x===pawn.x&&s.z===pawn.z&&need.target.x===s.x&&need.target.z===s.z;
     }):undefined;
-    if(pawn.medicalSleep)pawn.rest=Math.min(100,pawn.rest+(bed&&!isGroundSleepingSpotKind(bed.kind)?BED_REST_PER_TICK*(bed.ancientBed409||bed.kind==='bedroll'||bed.kind==='hospital-bed'||isDoubleBedKind(bed.kind)?bedRestEffectiveness(bed):(bed.material?BUILDING_MATERIALS[bed.material].restFactor:1)):GROUND_REST_PER_TICK)*humanRestGain398(pawn)*elapsedLocal);
+    if(pawn.medicalSleep)pawn.rest=Math.min(100,pawn.rest+(bed&&!isGroundSleepingSpotKind(bed.kind)?BED_REST_PER_TICK*(world.schemaVersion>=SIMPLE_BED_QUALITY_REST_SCHEMA_526||bed.ancientBed409||bed.kind==='bedroll'||bed.kind==='hospital-bed'||isDoubleBedKind(bed.kind)?bedRestEffectiveness(bed):(bed.material?BUILDING_MATERIALS[bed.material].restFactor:1)):GROUND_REST_PER_TICK)*humanRestGain398(pawn)*elapsedLocal);
     else pawn.rest=depletedHumanRest(pawn.rest,world.restRules==='legacy',humanRestFall395(pawn),elapsedLocal);
     return;
   }

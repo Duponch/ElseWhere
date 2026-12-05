@@ -15,7 +15,7 @@ import { bedRestEffectiveness } from './furniture-stats.ts';
 import { canStandAt } from './furniture-travel.ts';
 import { routeCost, routeToCell, type Reachability } from './pathfinding.ts';
 import { footprintCells } from './definitions.ts';
-import { BED_REST_PER_TICK, GROUND_REST_PER_TICK } from './rest.ts';
+import { BED_REST_PER_TICK, GROUND_REST_PER_TICK,SIMPLE_BED_QUALITY_REST_SCHEMA_526 } from './rest.ts';
 import { scheduleWakes, wantsSleep } from './schedule.ts';
 import { reservedServiceCells } from './service-reservations.ts';
 import type { NeedContext } from './needs.ts';
@@ -129,7 +129,7 @@ function continueSleepingAfterServices300(world:World,pawn:Pawn,context:NeedCont
     task.phase = 'sleep'; pawn.path = []; pawn.state = 'sleeping'; pawn.collapsePending = false; pawn.restZeroTicks = 0;
     advanceRoomRest(world,pawn);
     const elapsed=mapNeedLocalTicks467(world.schemaVersion,pawn.id,world.tick);
-    if(elapsed)pawn.rest=Math.min(100,pawn.rest+(bed&&!isGroundSleepingSpotKind(bed.kind)?BED_REST_PER_TICK*(bed.ancientBed409||bed.kind==='bedroll'||bed.kind==='hospital-bed'||isDoubleBedKind(bed.kind)?bedRestEffectiveness(bed):BUILDING_MATERIALS[bed.material??'wood'].restFactor):GROUND_REST_PER_TICK)*humanRestGain398(pawn)*elapsed);
+    if(elapsed)pawn.rest=Math.min(100,pawn.rest+(bed&&!isGroundSleepingSpotKind(bed.kind)?BED_REST_PER_TICK*(world.schemaVersion>=SIMPLE_BED_QUALITY_REST_SCHEMA_526||bed.ancientBed409||bed.kind==='bedroll'||bed.kind==='hospital-bed'||isDoubleBedKind(bed.kind)?bedRestEffectiveness(bed):BUILDING_MATERIALS[bed.material??'wood'].restFactor):GROUND_REST_PER_TICK)*humanRestGain398(pawn)*elapsed);
     if (pawn.rest >= 100) {
       if(bed&&world.schemaVersion>=447){
         pawn.state='resting';
