@@ -17,6 +17,7 @@ import {WORLD_SCALE} from '../../world/scale';
 import {isPowerActive} from '../../sim/power-rules';
 import {sunLampActive} from '../../sim/sun-lamp';
 import {lampColor434,lampDisplayColor434} from '../../sim/advanced-lights-434';
+import {NEW_MODEL_FRONT,type RoomFacing} from '../room-facing';
 
 /** A new model for an existing structure kind. Models face +z in their own
  * space; `turn` adds quarter turns so the model's footprint matches the
@@ -229,7 +230,7 @@ export function drawsNewModel(s:Pick<Structure,'kind'>):boolean {
 
 /** Boxes (furniture batch) and other primitives (shape batch) of every
  * structure drawn with a new model. */
-export function newModelParts(world:Pick<World,'structures'>,cutaway=false):{boxes:Placement[];shapes:Placement[]} {
+export function newModelParts(world:Pick<World,'structures'>,cutaway=false,facing?:RoomFacing):{boxes:Placement[];shapes:Placement[]} {
   const boxes:Placement[]=[],shapes:Placement[]=[];
   if(currentAssetSet()!=='new')return {boxes,shapes};
   for(const s of world.structures){
@@ -238,7 +239,8 @@ export function newModelParts(world:Pick<World,'structures'>,cutaway=false):{box
     const start=boxes.length,startShapes=shapes.length;
     const lit=s.kind==='sun-lamp'?'tick' in world&&sunLampActive(world as World,s):!s.power||isPowerActive(s);
     const state={stuff:model.dye?model.dye(s):buildingMaterialColor(s.material),stuffColors:stuffSets.get(model),lit};
-    placeModel(parts(s,model),x,0,z,((s.orientation??0)+(model.turn??0))*Math.PI/2,s.id,state,boxes,shapes);
+    // A heater, sculpture, pump or flood light turns its front towards the room.
+    placeModel(parts(s,model),x,0,z,((s.orientation??0)+(model.turn??0)+(facing?.turn(s,NEW_MODEL_FRONT)??0))*Math.PI/2,s.id,state,boxes,shapes);
     if(model.recolor)for(const list of [boxes.slice(start),shapes.slice(startShapes)])for(const p of list){
       const recolor=p.color!==undefined?model.recolor[authoredColor(p)]:undefined;if(recolor)p.color=recolor(s);
     }
