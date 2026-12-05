@@ -11,8 +11,27 @@ import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots';
 import { deconstructionCamp,fixtureBuilding } from './scenarios/deconstruction';
 import { woodAccount } from './scenarios/colony-player';
 import type { World } from '../src/sim/types';
+import {materializeStartingPackedPossession514,STARTING_PACKED_SCHEMA_514} from '../src/sim/starting-packed-content-514';
+import {asOldSchema} from './scenarios/old-schema';
 
 function until(w:World,done:()=>boolean,limit=1000){for(let i=0;i<limit&&!done();i++){stepWorld(w);expect(validateWorld(w),JSON.stringify({tick:w.tick,jobs:w.jobs,pawns:w.pawns,packed:w.packed})).toEqual([]);}expect(done(),JSON.stringify({jobs:w.jobs,pawns:w.pawns,packed:w.packed})).toBe(true);}
+test('a starting gold urn can be allowed and carried to installation while preserving its inner identity',()=>{
+ const w=deconstructionCamp(),pawn=w.pawns[0]!;
+ const {packed,receipt}=materializeStartingPackedPossession514(w,{def:'Urn',count:1},pawn.id,{integer:()=>1})!;
+ const urn=packed.building;
+ w.packed.push({...packed,owner:{type:'ground',x:14,z:16}});
+ expect(urn.material).toBe('gold');
+ const before=serializeWorld(w);
+ expect(()=>deserializeWorld(asOldSchema(before,STARTING_PACKED_SCHEMA_514-1))).toThrow(/Invalid version513 save/);
+ expect(applyCommand(w,{type:'material-forbid',pileId:receipt.id,forbidden:false}).ok).toBe(true);
+ expect(applyCommand(w,{type:'install',structureId:urn.id,x:20,z:18,orientation:0}).ok).toBe(true);
+ until(w,()=>w.packed[0]?.owner.type==='pawn');
+ const copy=deserializeWorld(serializeWorld(w));
+ expect(copy.packed[0]).toMatchObject({minifiedId514:receipt.id,building:{id:urn.id,material:'gold'}});
+ until(w,()=>w.structures.includes(urn));
+ expect(w.packed).toEqual([]);expect(urn).toMatchObject({x:20,z:18,material:'gold'});
+ expect(serializeWorld(deserializeWorld(serializeWorld(w)))).toBe(serializeWorld(w));
+});
 test('a bed keeps its identity, ownership and resources through uninstall, ground storage, pickup, interruption, rotation and exact resume',()=>{
  const w=deconstructionCamp(),pawn=w.pawns[0]!,bed=fixtureBuilding(w,'bed',14,16,1);pawn.bedId=bed.id;const initial=woodAccount(w);
  expect(applyCommand(w,{type:'designate',kind:'uninstall',x:15,z:16}).ok).toBe(true);
