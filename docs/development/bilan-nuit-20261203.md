@@ -4,7 +4,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 
 ## En bref
 
-- **Jeu :** les imports 39 à 54 sont terminés et intégrés à main, qui passe au schéma 505. L'import 55 est en cours.
+- **Jeu :** les imports 39 à 55 sont terminés et intégrés à main, qui passe au schéma 512. L'import 56 est en cours.
 - **Performances :** perf17 à perf50 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42 et perf50 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf51 est en cours.
 - **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
@@ -235,6 +235,17 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **Les tests :** il reste 800 anciens cas à revérifier. Après rebasage, j'ai rejoué 82 fichiers ciblés et les 24 fichiers de migration sans les grandes parties publiques : 802 réussites. Les 6 échecs sont tous des délais dépassés sur une machine très chargée (migrations anciennes, long combat des renforts), sans aucune assertion en échec.
 - **Coût :** la mesure des Forges a encore été empêchée par le manque de mémoire ; elle passe à l'import 54.
 
+### Import 55 (schémas 506 à 512)
+
+- **Mariage :** le choix du patronyme est fait dès les fiançailles et appliqué pendant la cérémonie ; un divorce peut rétablir le nom de naissance. L'import reprend les deux.
+- **Objets de départ :** les capsules et les départs au sol déposent aussi les œufs fécondés (dix types), les armes (cinq familles) et 160 variantes de vêtements, avec la matière et le pigment tirés. La cape, réservée aux extensions, sort de la loterie Core.
+- **Casques pare-balles :** la table d'usinage les fabrique dans les cinq métaux, avec les quantités et temps propres à chacun ; l'import reprend les ouvrages entamés.
+- **Valeur des vêtements :** selon leurs coûts réels, leur qualité, leur usure et leur recharge. Le pantalon pare-balles et le casque en plastacier entrent dans la richesse de la colonie.
+- **Renforts :** composition, tenues, rations, armes et arrivée tirent sur le flux aléatoire de leur incident, comme le jeu de base.
+- **Arrivée par l'eau :** remous et émergence suivent les échéances de Core, avec les particules existantes ; le son d'émergence manque encore, faute d'échantillon adapté.
+- **Contrôles :** typage et 162 fichiers liés verts (seuls les tests optionnels sont sautés) ; Yes, Test et GeneratedSave jouent 600 ticks et se rechargent à l'identique. L'oracle des pigments couvre de nouveau les 48 espèces (vache et mouton ajoutés au lot 41).
+- **Reste :** les livres et le mobilier emballé au départ, le son d'émergence ; la génération des personnes et la disposition locale des renforts restent adaptées. C'est le programme de l'import 56.
+
 ### Tourelles en blocs (4 décembre, à ta demande)
 
 - Les cinq tourelles (mini-tourelle, autocanon, uranium, mousse et mortier) reprennent le style du reste du jeu : blocs droits, canons carrés, socles alignés. Leurs pièces octogonales arrondies et leurs pieds en étoile ont disparu.
@@ -448,7 +459,7 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
   - oracles ramenés à leur catalogue historique (biocodification, retrait des renforts alliés, textiles avec la laine de mouton, témoin du schéma 409) ; le test des assauts RWS vérifie séparément les couteaux futurs et le propriétaire multi-raid ;
   - contrôles : typage et 23 fichiers ; deux échecs connus (délai du joueur ordinaire sous charge, déjà sur main ; test des tuques recensé).
   - Le kit d'assets est à régénérer (nouveaux pictogrammes) ; je le ferai avec l'intégration des nouveaux modèles.
-- **Import 55 lancé :** patronymes de mariage, objets de départ impossibles à déposer, fabrication des casques métalliques, valeurs des tenues, flux aléatoire des renforts, brume et son de l'arrivée par l'eau, rejeu du registre, et l'oracle périmé du décompte des peintures d'animaux (48 espèces au lieu de 46), constaté sur main.
+- **Import 56 lancé :** livres et mobilier emballé parmi les objets de départ, son d'émergence de l'arrivée par l'eau s'il existe un son adapté au catalogue, puis génération des candidats de départ (noms, relations, blessures, équipement) au plus près du jeu de base.
 - **Détail de l'import 54 :**
   - `vegetarian-fine-persistence-v155` : le test attendait encore l'ancienne échéance ; le repas contaminé disparaît bien au tick rare de Core ;
   - Les Forges : la nouvelle mesure ne confirme aucun surcoût de l'import 52, l'écart de 5,8 ms reste dans la dispersion des contrôles à code identique ;
