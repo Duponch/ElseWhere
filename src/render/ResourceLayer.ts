@@ -43,6 +43,7 @@ import {LEGACY_TREE_PAINT_TABLE} from './origami/baked/trees/palette';
 import {ResourcePreparedAtlas} from './surfaces/ResourcePreparedAtlas';
 import {worldCoordinateChild} from './WorldCoordinateGroup';
 import { currentAssetSet } from './asset-set';
+import {markRestPosition} from './rest-pose';
 
 const resourceIdentity=(world:World,resource:World['resources'][number]):string=>{
   const support=hydroponicFloraHeight(world,resource);
@@ -372,7 +373,8 @@ export class ResourceLayer {
       return position;
     })();
     this.makeWindPosition=makeWindPosition;
-    const windPosition=makeWindPosition(positionLocal);
+    // Zero wind leaves the stored shape: the designer export reads it as is.
+    const windPosition=markRestPosition(makeWindPosition(positionLocal));
     // Generic resources carry zero-weight wind records so their ordinary
     // attribute layout can share the exact tree material and435 pages.
     // Texture ownership is separate from the model library and from materials.

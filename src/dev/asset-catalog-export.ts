@@ -4,14 +4,15 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {BoxMesh} from '../render/BoxMesh';
 import type {CatalogItem,CatalogSection} from './asset-catalog-types';
 import {animalRestMeshes} from './asset-catalog-animal-rest';
+import {isRestPosition} from '../render/rest-pose';
 
 /** Designer export of the development catalog. Each asset becomes one plain
  * mesh with flat vertex colours, in metres, standing on the origin. The
  * painted Gouache/Pastel surfaces and outlines are shader effects and are not
  * part of the exported shapes. Meshes posed by the GPU are exported in their
- * rest pose when their source is known (animals); the others (humans, corpses,
- * swaying plants) are reported as skipped rather than exported in a wrong
- * pose. */
+ * rest pose when it is known: animals from their source model, plants with
+ * the wind at zero. The others (humans, corpses) are reported as skipped
+ * rather than exported in a wrong pose. */
 export interface CatalogExportEntry {
   id:string;
   label:string;
@@ -53,6 +54,42 @@ function colouredPiece(source:THREE.BufferGeometry,matrix:THREE.Matrix4,color:TH
   return plain;
 }
 
+/** A baked mesh may hold many plants. It is cut by the cell under each
+ * triangle's centre (generic plants carry a zero wind anchor, so the anchor
+ * cannot tell them apart); the pieces of one plant are joined again by their
+ * owner item. Flat colours, in the given frame; collapsed triangles (hidden
+ * slots) are left out. */
+function cellPieces(source:THREE.BufferGeometry,matrix:THREE.Matrix4,color:THREE.Color|undefined):THREE.BufferGeometry[] {
+  const position=source.getAttribute('position'),normal=source.getAttribute('normal'),own=source.getAttribute('color'),index=source.index;
+  const total=index?index.count:position.count,start=source.drawRange.start,end=Math.min(total,start+source.drawRange.count);
+  const groups=new Map<string,number[]>(),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
+  const vertex=(corner:number)=>index?index.getX(corner):corner;
+  for(let t=start;t+2<end;t+=3){
+    a.fromBufferAttribute(position,vertex(t));b.fromBufferAttribute(position,vertex(t+1));c.fromBufferAttribute(position,vertex(t+2));
+    const key=`${Math.round((a.x+b.x+c.x)/3)},${Math.round((a.z+b.z+c.z)/3)}`;
+    if(b.sub(a).cross(c.sub(a)).lengthSq()<1e-12)continue;
+    let list=groups.get(key);if(!list)groups.set(key,list=[]);list.push(t);
+  }
+  const pieces:THREE.BufferGeometry[]=[];
+  for(const triangles of groups.values()){
+    const n=triangles.length*3,positions=new Float32Array(n*3),colors=new Float32Array(n*3),normals=normal&&normal.itemSize===3?new Float32Array(n*3):undefined;
+    let k=0;
+    for(const t of triangles)for(let corner=0;corner<3;corner++,k++){
+      const v=vertex(t+corner);
+      positions[k*3]=position.getX(v);positions[k*3+1]=position.getY(v);positions[k*3+2]=position.getZ(v);
+      if(normals){normals[k*3]=normal!.getX(v);normals[k*3+1]=normal!.getY(v);normals[k*3+2]=normal!.getZ(v);}
+      colors[k*3]=color?color.r:own&&own.itemSize>=3?own.getX(v):1;colors[k*3+1]=color?color.g:own&&own.itemSize>=3?own.getY(v):1;colors[k*3+2]=color?color.b:own&&own.itemSize>=3?own.getZ(v):1;
+    }
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    if(normals)geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+    geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+    geometry.applyMatrix4(matrix);if(!normals)geometry.computeVertexNormals();
+    pieces.push(geometry);
+  }
+  return pieces;
+}
+
 function centerOf(geometry:THREE.BufferGeometry):THREE.Vector3 {
   geometry.computeBoundingBox();return geometry.boundingBox!.getCenter(new THREE.Vector3());
 }
@@ -80,7 +117,10 @@ function sectionPieces(section:CatalogSection):{pieces:Piece[];gpuPosed:THREE.Bo
       return;
     }
     const material=mesh.material as THREE.Material&{positionNode?:unknown};
-    if(Array.isArray(mesh.material)||material.positionNode){
+    // Painted edges are a shader effect, never part of the shape.
+    if(!Array.isArray(mesh.material)&&material.userData.origamiContour)return;
+    // Wind is zero at rest: those meshes are read as their stored shape.
+    if(Array.isArray(mesh.material)||material.positionNode&&!isRestPosition(material.positionNode)){
       // Placed by the shader: remember where it stands so its item reports a skip.
       mesh.geometry.computeBoundingBox?.();
       const box=mesh.geometry.boundingBox;if(box&&!box.isEmpty())gpuPosed.push(box.clone().applyMatrix4(local));
@@ -95,7 +135,9 @@ function sectionPieces(section:CatalogSection):{pieces:Piece[];gpuPosed:THREE.Bo
       }
       return;
     }
-    const geometry=colouredPiece(mesh.geometry,local,mesh.geometry.getAttribute('color')?undefined:materialColor(mesh.material));
+    const tint=mesh.geometry.getAttribute('color')?undefined:materialColor(mesh.material);
+    if(mesh.geometry.getAttribute('windRoot')){for(const geometry of cellPieces(mesh.geometry,local,tint))pieces.push({geometry,center:centerOf(geometry)});return;}
+    const geometry=colouredPiece(mesh.geometry,local,tint);
     if(geometry)pieces.push({geometry,center:centerOf(geometry)});
   });
   return {pieces,gpuPosed};

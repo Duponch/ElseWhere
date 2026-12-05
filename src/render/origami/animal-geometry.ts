@@ -10,12 +10,12 @@ import {bodyBloodRegion} from '../body-blood-word-297';
 import {buildOrigamiAnimalReference,type OrigamiAnimalReference} from './animal-reference';
 import {buildOrigamiAnimalPresentation} from './animal-presentation';
 import {createReferenceEdgeGeometry} from './reference-edges';
-import {appendagePivot} from './bestiary-geometry';
+import {appendagePivot,describeBestiaryAnimal} from './bestiary-geometry';
 import {applySpeciesCoat} from './species-coats';
 import {extendAnimalNeck,isAnimalNeckBase} from './animal-silhouette-neck';
 import {ANIMAL_APPENDAGE} from '../actor-idle-gestures';
 import {deriveAnimalCargoBack,cargoBackMetadata,type CompiledAnimalCargoBack} from './animal-cargo-back';
-import {bestiaryAnimalCargoBack,bestiaryAnimalCargoTorso} from './bestiary-registry';
+import {bestiaryAnimalCargoBack,bestiaryAnimalCargoTorso,buildBestiaryAnimal} from './bestiary-registry';
 import {BESTIARY_ANIMAL_SPECIES,bestiaryAnimalGeometry,bestiaryAnimalBodyCenter,bestiaryAnimalReferenceInfo,bestiaryAnimalCachedWearBytes,type OrigamiAnimalReferenceInfo} from './bestiary-registry';
 import {currentAssetSet} from '../asset-set';
 import {KIT_ANIMAL_SPECIES,buildKitAnimal,hasKitRecipe} from '../new-assets/animal-kit';
@@ -184,6 +184,29 @@ function referenceOwner(mesh:RefMesh,root:THREE.Group,world:THREE.Vector3,leg:TH
   return belongsTo(mesh,root.userData.headGroup)?'head':'torso';
 }
 
+/** Trunk length of each original drawing, in its own units. */
+const REFERENCE_LENGTH:Readonly<Record<OrigamiAnimalReference,number>>={fox:1.32,camel:1.42,hare:.68,dog:1.26,buffalo:1.735,gazelle:1.06,deer:1.32,elephant:1.78};
+
+/** The source group of a resident animal model before compilation, with the
+ * scale and floor its compiler applies: the rest pose of the designer export.
+ * Same model choice as the game (alias, asset set, kit, drawing, bestiary).
+ * A fresh group on each call; the caller owns and disposes its geometry. */
+export function animalRestSource(species:string):{root:THREE.Object3D;scale:number;floor:number}|undefined {
+  species=animalPresentationSpecies403(species);
+  const reference=historicalReference(species),trunk=animalParts(species)[0];
+  if(reference){
+    const kit=currentAssetSet()==='new'?buildKitAnimal(species):undefined,root=kit??buildOrigamiAnimalPresentation(reference);
+    if(!kit){applySpeciesCoat(species,root);extendAnimalNeck(species,root);}
+    root.updateMatrixWorld(true);
+    if(!trunk)return;
+    return {root,scale:trunk.size[2]/(kit?1:REFERENCE_LENGTH[reference]),floor:new THREE.Box3().setFromObject(root).min.y};
+  }
+  const root=buildBestiaryAnimal(species,true);if(!root)return;
+  root.updateMatrixWorld(true);
+  const plan=describeBestiaryAnimal(species,root);
+  return {root,scale:plan.scale,floor:plan.floor};
+}
+
 function compileAnimal(species:string,presentation=false,includeWear=true):CompiledAnimal|undefined {
   const reference=ORIGAMI_ANIMAL_REFERENCES[species];if(!reference)return;
   const kit=currentAssetSet()==='new'?buildKitAnimal(species):undefined,cacheKey=originKey(species,presentation),other=compiledAnimals.get(cacheKey);
@@ -203,7 +226,7 @@ function compileAnimal(species:string,presentation=false,includeWear=true):Compi
     extendAnimalNeck(species,root);
   }
   root.updateMatrixWorld(true);
-  const original=animalParts(species),trunk=original[0],referenceLength={fox:1.32,camel:1.42,hare:.68,dog:1.26,buffalo:1.735,gazelle:1.06,deer:1.32,elephant:1.78}[reference];
+  const original=animalParts(species),trunk=original[0],referenceLength=REFERENCE_LENGTH[reference];
   // Scale from the existing adult trunk length, independently of age/health;
   // the resident aBiology.x continues to own growth and body size effects.
   const scale=trunk.size[2]/(kit?1:referenceLength),bounds=new THREE.Box3().setFromObject(root),floor=bounds.min.y;
