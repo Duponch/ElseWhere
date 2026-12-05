@@ -294,7 +294,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
         graphicsPreferenceGeneration++;
         return run(()=>preference(options.onAssetSetChange!(set)),'Application des modèles…');
       },set=>set==='new'?'Nouveaux':'Anciens'),
-        hint:'Nouveaux : les modèles refaits remplacent les anciens là où ils existent déjà ; les autres gardent leur ancien modèle. Même peinture et mêmes contours dans les deux cas. Bâtiments et objets au sol changent aussitôt ; cultures et objets portés au prochain démarrage du jeu.'});
+        hint:'Nouveaux : les modèles refaits remplacent les anciens là où ils existent déjà ; les autres gardent leur ancien modèle. Même peinture et mêmes contours dans les deux cas. Bâtiments, objets au sol et plantes sauvages changent aussitôt ; cultures, arbres et objets portés au prochain démarrage du jeu.'});
       // Two independent paint layers: the base paint of the chosen style and
       // the custom drawings above it. All four combinations are valid.
       rows.push(texturesRow());texturesShown=true;

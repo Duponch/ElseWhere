@@ -75,3 +75,47 @@ export function appendNewTree(parts:Parts,add:Add,r:Resource,turn:number,height:
     default:body(1.2,.50);roots(1);masses(.64,1.0,.70,.22,.50);return true;
   }
 }
+
+interface PlantParts extends Parts {bushes:Placement[];blades:Placement[];cacti:Placement[];fruit:Placement[]}
+/** Wild plants of the new asset set, from the same primitives as their
+ * historical forms (bush masses, blades, berries, cactus). False keeps the
+ * historical composition (flowers, mushrooms, crops of the zones). */
+export function appendNewPlant(parts:PlantParts,add:Add,r:Resource,turn:number,color:number,medicinal:boolean,blighted:boolean):boolean {
+  const key=r.id,fruit=-r.id*2-1,dark=shade(color,.84),light=shade(color,1.14);
+  const masses=(height:number,width:number)=>{
+    add(parts.bushes,{y:height*.55,sx:width,sy:height,sz:width*.95,ry:turn,key});
+    for(const [i,a] of [turn+1.1,turn+3.4].entries())add(parts.bushes,{dx:Math.sin(a)*width*.45,dz:Math.cos(a)*width*.45,y:height*.42,sx:width*.62,sy:height*.72,sz:width*.6,ry:a,color:i?dark:light});
+  };
+  if(medicinal){
+    // The reference healroot: a rosette of six leaves around a green bud.
+    for(let i=0;i<6;i++){const a=turn+i*Math.PI/3;add(parts.bushes,{dx:Math.sin(a)*.20,dz:Math.cos(a)*.20,y:.16,sx:.12,sy:.07,sz:.28,ry:a,color:blighted?0xa26b32:0x2f7d4e});}
+    add(parts.bushes,{y:.30,sx:.16,sy:.18,sz:.16,ry:turn,color:blighted?0x68513a:0x45e088});
+    add(parts.fruit,{y:.42,sx:.9,sy:.9,sz:.9,color:blighted?0x68513a:0x6effb5,key:fruit});
+    return true;
+  }
+  switch(r.species){
+    case 'agave':for(let i=0;i<8;i++){const a=turn+i*Math.PI/4;add(parts.blades,{dx:Math.sin(a)*.12,dz:Math.cos(a)*.12,y:.22,sx:.14,sy:.44-(i%2)*.08,sz:.62,ry:a,color:i%2?dark:color});}return true;
+    case 'pincushion-cactus':
+      add(parts.cacti,{y:.20,sx:.36,sy:.40,sz:.36,key});
+      for(const a of [turn+.8,turn+3.6])add(parts.cacti,{dx:Math.sin(a)*.24,dz:Math.cos(a)*.24,y:.11,sx:.20,sy:.22,sz:.20,key});
+      return true;
+    case 'dandelion':
+      for(const a of [turn,turn+2.1,turn+4.2])add(parts.blades,{dx:Math.sin(a)*.08,dz:Math.cos(a)*.08,y:.05,sx:.06,sy:.04,sz:.22,ry:a,color:0x5c8053,key});
+      add(parts.blades,{y:.09,sx:.03,sy:.16,sz:.03,color:0x5c8053,key});
+      add(parts.bushes,{y:.18,sx:.13,sy:.08,sz:.13,ry:turn});
+      return true;
+    case 'moss':for(const [i,a] of [turn,turn+2.2,turn+4.1].entries())add(parts.bushes,{dx:Math.sin(a)*.16,dz:Math.cos(a)*.16,y:.03,sx:.34-i*.06,sy:.05,sz:.30-i*.05,ry:a,color:i===1?light:color});return true;
+    case 'brambles':case 'chokevine':case 'astragalus':case 'low-shrub':masses(.20,.46);return true;
+    case 'ambrosia':
+      masses(.46,.34);
+      for(let i=0;i<5;i++){const a=turn+i*1.257;add(parts.fruit,{dx:Math.sin(a)*.16,dz:Math.cos(a)*.16,y:.40+(i%2)*.06,sx:1.2,sy:1.2,sz:1.2,color:0xe87aa6,key:fruit});}
+      return true;
+  }
+  if(r.kind==='berries'){
+    masses(.40,.44);
+    for(let i=0;i<8;i++){const a=turn+i*2.4;add(parts.fruit,{dx:Math.sin(a)*(.18+(i%3)*.04),dz:Math.cos(a)*(.18+(i%3)*.04),y:.30+(i%3)*.08,sx:1,sy:1,sz:1,color:blighted?0x68513a:0xb96f63,key:fruit});}
+    return true;
+  }
+  if(r.kind==='wild-plant'){masses(.40,.44);return true;}
+  return false;
+}

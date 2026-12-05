@@ -228,3 +228,13 @@ test('new trees fit the fixed tree atlas for every species and keep their slots 
   expect(fresh.get('oak','broadleaf').parts.length).toBeGreaterThan(classic.get('oak','broadleaf').parts.length);
   classic.dispose();fresh.dispose();
 });
+
+test('wild plants take their new composition from the same primitives',async()=>{
+  const {appendFlora}=await import('../src/render/flora-presentation');
+  const world=createWorld(3,24,24);
+  const count=(set:'classic'|'new',resource:object)=>withAssetSet(set,()=>{const p={trunks:[],crowns:[],cones:[],bushes:[],blades:[],cacti:[],fruit:[]};appendFlora(p,world,resource as never,0,1);return Object.values(p).reduce((n,a)=>n+a.length,0);});
+  const berry={id:9,kind:'berries',x:2,z:2,amount:1,growth:1};
+  const heal={id:10,kind:'healroot',x:3,z:2,amount:1,growth:1};
+  expect(count('new',berry)).toBeGreaterThan(count('classic',berry));
+  expect(count('new',heal)).toBeGreaterThan(count('classic',heal));
+});
