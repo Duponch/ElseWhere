@@ -70,6 +70,8 @@ export interface MedicalRecord {
   /** Whole-body heat exposure, billionths of severity; absent means none. */
   heatstroke?:number;
   hypothermia?:number;
+  /** Core HypothermicSlowdown, positive Single severity on insect flesh. */
+  insectCold534?:number;
   /** V84: hunger damage independent of wounds, billionths of severity. */
   malnutrition?:number;
   infections?:InfectionState;

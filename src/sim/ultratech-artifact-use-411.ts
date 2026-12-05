@@ -5,6 +5,7 @@ import {medicalModel} from './body-model.ts';
 import {reconcilePawnHealth} from './health.ts';
 import {BLOOD_UNIT} from './injury-rules.ts';
 import {injuryBleed,medicalBleedUnits} from './injury-state.ts';
+import {insectColdStage534} from './insect-cold-534.ts';
 import type {MedicalRecord} from './injury-types.ts';
 import {addSchematicResearch391,researchCost,researchPrerequisite,RESEARCH_SCALE} from './research.ts';
 import type {Pawn,World} from './types.ts';
@@ -76,6 +77,7 @@ export function worstSerumCondition411(health:MedicalRecord):Cure411|undefined {
  }
  if(health.toxicBuildup?.severity)offer(health.toxicBuildup.severity>=800_000_000?0:6,999,()=>{delete health.toxicBuildup;});
  for(const entry of health.organDecay457??[])offer(entry.part==='heart'&&entry.severity>=.6?0:6,coverage(entry.part),()=>clearOrganDecayWithin457(health,entry.part));
+ if(insectColdStage534(health.insectCold534)>0)offer(7,999,()=>{delete health.insectCold534;});
  for(const entry of health.animalAgeConditions?.cases??[]){
   const lethal=entry.kind==='HeartAttack',dangerous=lethal||entry.kind==='Carcinoma';
   offer(lethal?0:dangerous?6:7,coverage(entry.part??undefined),()=>{

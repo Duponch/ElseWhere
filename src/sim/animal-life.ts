@@ -1,4 +1,5 @@
 import {checkAnimalMiscarriage407} from './animal-miscarriage-407.ts';
+import {insectColdModifiers534} from './insect-cold-534.ts';
 import {keepCoreGestation399} from './animal-gestation-399.ts';
 import {addFilth} from './filth.ts';
 import {animalDietFlags256} from './animal-diet-v256.ts';
@@ -28,7 +29,10 @@ export const bodySizeAtAge=(species:AnimalSpeciesId,ageTicks:number,growth?:numb
   (ageTicks>=adultAgeTicks(species)?1:ageTicks>=juvenileAgeTicks(species)?.5:.2);
 export const animalBodySize=(a:WildAnimal):number=>bodySizeAtAge(a.species,a.ageTicks,a.growthTracker?.value);
 export const animalNutritionMax=(a:WildAnimal):number=>a.growthTracker?trackedAnimalNutritionMaximum256(a.species,a.growthTracker):isAnimalSpecies256(a.species)?animalNutritionMax256(a.species,a.ageTicks):animalSpecies(a.species).nutrition*({baby:.6,juvenile:.75,adult:1} as const)[animalLifeStage(a)];
-export const animalFoodPerDay=(a:WildAnimal):number=>isAnimalSpecies256(a.species)?animalFoodPerDay256(a.species,a.ageTicks,a.growthTracker?.value):a.growthTracker?actualAnimalProfile256(a).foodPerDay*trackedAnimalLifeStage256(a.species,a.growthTracker).hungerRateFactor:animalSpecies(a.species).foodPerDay*({baby:.4,juvenile:.75,adult:1} as const)[animalLifeStage(a)];
+export function animalFoodPerDay(a:WildAnimal):number {
+ const base=isAnimalSpecies256(a.species)?animalFoodPerDay256(a.species,a.ageTicks,a.growthTracker?.value):a.growthTracker?actualAnimalProfile256(a).foodPerDay*trackedAnimalLifeStage256(a.species,a.growthTracker).hungerRateFactor:animalSpecies(a.species).foodPerDay*({baby:.4,juvenile:.75,adult:1} as const)[animalLifeStage(a)];
+ return a.health?.insectCold534?Math.fround(Math.fround(base)*insectColdModifiers534(a.health.insectCold534).hungerFactor):base;
+}
 
 /** The same four hunger bands used by Core body-resource and gestation growth. */
 export function animalFoodWantEat256(a:WildAnimal):number {const d=animalDietFlags256(a.species);return d===undefined?animalSpecies(a.species).predator?.3:.45:(d&0x80)!==0?.45:(d&2)!==0?.3:(d&0x20)!==0?.4:.45;}

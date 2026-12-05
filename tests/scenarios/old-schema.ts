@@ -147,7 +147,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * its real objects so older rejection checks can exercise the original limit.
  * Schemas 530 through 532 retain research, buildings and mining contributions.
  * Schema 533 keeps the training pickup and the current feeding phase for
- * rejection; prepare a neutral fixture before either job is offered. */
+ * rejection; prepare a neutral fixture before either job is offered.
+ * Schema 534 keeps the Insectoid cold hediff for historical rejection.
+ * A neutral fixture is saved before the first exposure. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

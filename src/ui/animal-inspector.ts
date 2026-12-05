@@ -1,4 +1,5 @@
 import {firefoamProtectionText290} from './firefoam-inspection-290.ts';
+import {INSECT_COLD_LABELS_534,insectColdStage534} from '../sim/insect-cold-534.ts';
 import {isSchema287OrLater} from '../sim/schema-compatibility-257.ts';
 import {actualAnimalName256} from '../sim/starting-pet-state-256';
 import { animalSpecies } from '../sim/animal-species';
@@ -158,6 +159,8 @@ export function animalInspectorView(world: World, animalId: number): AnimalInspe
   if (health?.malnutrition) condition.push(`Malnutrition ${MALNUTRITION_LABELS[malnutritionStage(health.malnutrition)]} : ${(health.malnutrition * 100 / MALNUTRITION_UNIT).toFixed(1)} %`);
   if (health?.heatstroke) condition.push(`Coup de chaleur ${HEAT_LABELS[heatStage(health.heatstroke)]} · ${(health.heatstroke * 100 / HEAT_UNIT).toFixed(1)} %`);
   if (health?.hypothermia) condition.push(`Hypothermie ${HEAT_LABELS[heatStage(health.hypothermia)]} · ${(health.hypothermia * 100 / HEAT_UNIT).toFixed(1)} %`);
+  const insectCold=insectColdStage534(health?.insectCold534);
+  if(insectCold>0)condition.push(`Ralentissement par le froid ${INSECT_COLD_LABELS_534[insectCold]}`);
   if (animal.animalThermalRefuge288) condition.push(`Refuge thermique : ${animal.animalThermalRefuge288.phase==='travel'?'rejoint l’abri choisi':'attend éveillé dans l’abri choisi'}`);
   if (health?.cryptosleepSickness) condition.push(`Mal de cryptosommeil · ${(health.cryptosleepSickness.remainingCore/2500).toFixed(1)} h restantes${health.cryptosleepSickness.vomit?' · Vomit':''}`);
   if (health?.foodPoisoning) condition.push(`Intoxication alimentaire · ${poisonStage[foodPoisoningStage(health.foodPoisoning)]} · ${(health.foodPoisoning.severity * 100 / FOOD_POISON_UNIT).toFixed(1)} %${health.foodPoisoning.vomit ? ' · Vomit' : ''}`);

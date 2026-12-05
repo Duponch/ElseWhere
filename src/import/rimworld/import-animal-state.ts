@@ -41,6 +41,7 @@ import {effectiveCore297} from '../../sim/core-phase-297.ts';
 import {ANIMAL_AGE_CONDITION_DEFINITIONS_256,type AnimalAgeConditionKind256} from '../../sim/animal-age-condition-data-256.ts';
 import type {AnimalAgeConditionCase256} from '../../sim/animal-age-condition-state-256.ts';
 import {HEAT_UNIT} from '../../sim/heat-severity.ts';
+import {INSECT_COLD_SCHEMA_534,isInsectColdSpecies534,validInsectColdSeverity534} from '../../sim/insect-cold-534.ts';
 import {MALNUTRITION_UNIT} from '../../sim/malnutrition.ts';
 import {validCryptosleepSicknessState256} from '../../sim/cryptosleep-sickness-256.ts';
 import {importActorFilthFeet} from './convert-environment.ts';
@@ -173,11 +174,14 @@ export function importAnimalHealth(ctx:ImportContext,t:RwsThing,a:WildAnimal,opt
    }
    ctx.notes.def('health',`${t.def}: ${def}`,'dropped',undefined,'Durée ou stade de l’anesthésie vétérinaire source illisible.');continue;
   }
-  if(['Heatstroke','Hypothermia','Malnutrition','CryptosleepSickness'].includes(def)||Object.hasOwn(ANIMAL_AGE_CONDITION_DEFINITIONS_256,def)){
+  if(['Heatstroke','Hypothermia','HypothermicSlowdown','Malnutrition','CryptosleepSickness'].includes(def)||Object.hasOwn(ANIMAL_AGE_CONDITION_DEFINITIONS_256,def)){
    const prior=structuredClone(record);
    let represented=false,exact=true;
    const raw=num(h,'severity');
-   if(def==='CryptosleepSickness'){
+   if(def==='HypothermicSlowdown'){
+    const severity=raw===undefined?undefined:Math.fround(raw);
+    if(ctx.w.schemaVersion>=INSECT_COLD_SCHEMA_534&&isInsectColdSpecies534(a.species)&&validInsectColdSeverity534(severity)){record.insectCold534=severity;represented=true;}
+   }else if(def==='CryptosleepSickness'){
     const receipt={remainingCore:num(h,'ticksToDisappear'),initialCore:num(h,'disappearsAfterTicks'),noiseSeed:num(h,'seed')};
     if(validCryptosleepSicknessState256(receipt)){record.cryptosleepSickness=receipt;represented=true;}
    }else if(raw!==undefined&&raw>0){
@@ -240,7 +244,7 @@ export function importAnimalHealth(ctx:ImportContext,t:RwsThing,a:WildAnimal,opt
    else {record.injuries.pop();record.nextInjuryId--;delete record.death;ctx.notes.def('health',t.def+': ExecutionCut','dropped',undefined,'Preuve d’exécution non conforme au modèle clinique.');}
   }
  }
- if(!record.injuries.length&&!record.missing.length&&!record.bloodLoss&&!record.death&&!record.heatstroke&&!record.hypothermia&&!record.malnutrition&&!record.cryptosleepSickness&&!record.animalAgeConditions?.cases.length)delete a.health;
+ if(!record.injuries.length&&!record.missing.length&&!record.bloodLoss&&!record.death&&!record.heatstroke&&!record.hypothermia&&!record.insectCold534&&!record.malnutrition&&!record.cryptosleepSickness&&!record.animalAgeConditions?.cases.length)delete a.health;
  else if(record.death)a.state='dead';
  else if(medicalStatus(record)==='downed')a.state='downed';
 }
