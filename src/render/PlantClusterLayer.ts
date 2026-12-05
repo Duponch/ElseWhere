@@ -17,6 +17,7 @@ import {compileNaturalSurfaceModels,interleaveNaturalSurfaceFields,naturalStroke
 import {createStylizedSurfaceTexture} from './stylized-surfaces';
 import {SpatialInstanceRanges379} from './SpatialInstanceRanges379';
 import {PlantClusterSpatial379,comparePlantClusterPages379} from './PlantClusterSpatial379';
+import {markRestPosition} from './rest-pose';
 
 const BASE_STEMS = [
   { x: 0, z: 0, height: 1, leanX: .04, leanZ: -.025 },
@@ -141,7 +142,7 @@ export class PlantClusterLayer {
     })();
     this.windPlain=plainMaterial.clone();
     this.windTextured=this.graphicsStyle?new THREE.MeshLambertNodeMaterial({flatShading:true}):texturedMaterial.clone();
-    this.windPlain.positionNode=this.windTextured.positionNode=windPosition;
+    this.windPlain.positionNode=this.windTextured.positionNode=markRestPosition(windPosition);
     if(this.graphicsStyle){
       const borrowed=pastelSource??Reflect.get(texturedMaterial,'map') as THREE.Texture|undefined,pastel=borrowed??(this.ownedPastel=createStylizedSurfaceTexture('vegetation')),stroke=naturalStroke(this.graphicsStyle,this.surfaceModels!.stroke);
       // Every live natural tint is strictly positive (bounded plant palette,

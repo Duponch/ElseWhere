@@ -291,8 +291,10 @@ test('construction ghosts of new models preview their round pieces as blocks',as
   }
 });
 
-test('the designer kit gets every animal in its rest pose, adult size, facing +Z',async()=>{
+test('the designer kit gets every animal in its rest pose, as the game compiles it',async()=>{
   const {animalRestMeshes}=await import('../src/dev/asset-catalog-animal-rest');
+  const {commonAnimalPresentationGeometry}=await import('../src/render/origami/animal-geometry');
+  const {animalPresentationSpecies403}=await import('../src/render/wildlife-presentation-groups');
   const {animalParts}=await import('../src/render/animal-shape');
   const {ANIMAL_SPECIES_IDS}=await import('../src/sim/animal-species');
   const wrong:string[]=[];
@@ -300,10 +302,15 @@ test('the designer kit gets every animal in its rest pose, adult size, facing +Z
     const meshes=withAssetSet(set,()=>animalRestMeshes(species));
     if(!meshes?.length){wrong.push(`${set} ${species}: aucun maillage`);continue;}
     const box=new THREE.Box3();
-    for(const {mesh,matrix} of meshes){mesh.geometry.computeBoundingBox();box.union(mesh.geometry.boundingBox!.clone().applyMatrix4(matrix));mesh.geometry.dispose();}
-    const size=box.getSize(new THREE.Vector3()),adult=animalParts(species)[0]!.size[2];
-    // Longer along Z (facing +Z) than across, within a sane multiple of the adult torso.
-    if(!(size.z>adult*.8&&size.z<adult*4))wrong.push(`${set} ${species}: longueur ${size.z.toFixed(2)} pour ${adult}`);
+    for(const {mesh,matrix} of meshes){const placed=mesh.geometry.clone().applyMatrix4(matrix);placed.computeBoundingBox();box.union(placed.boundingBox!);placed.dispose();mesh.geometry.dispose();}
+    // The resident rig's compiled triangles hold the same rest pose (the
+    // species drawn with another's model keeps its own adult size).
+    const shown=animalPresentationSpecies403(species),compiled=withAssetSet(set,()=>commonAnimalPresentationGeometry(1,shown,false));
+    if(!compiled){wrong.push(`${set} ${species}: pas de géométrie du jeu`);continue;}
+    compiled.computeBoundingBox();
+    const ratio=animalParts(species)[0]!.size[2]/animalParts(shown)[0]!.size[2];
+    const game=compiled.boundingBox!.getSize(new THREE.Vector3()).multiplyScalar(ratio),size=box.getSize(new THREE.Vector3());
+    if(size.distanceTo(game)>.01*game.length())wrong.push(`${set} ${species}: ${size.toArray().map(v=>v.toFixed(2))} contre ${game.toArray().map(v=>v.toFixed(2))}`);
   }
   expect(wrong).toEqual([]);
 });
