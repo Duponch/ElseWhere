@@ -24,6 +24,7 @@ import {captureHumanOwners} from '../../src/sim/human-owners.ts';
 import {CONCURRENT_PARTNER_VERSION,isLivingRelationshipPerson} from '../../src/sim/relationship-state.ts';
 import {APPAREL,type ApparelItem} from '../../src/sim/apparel-rules.ts';
 import {NATIVE_APPAREL_DURABILITY_SCHEMA_525} from '../../src/sim/apparel-durability-525.ts';
+import {NATIVE_STARTING_HUMAN_SCHEMA_496,nativeHumanNameLabel256,type NativeHumanIdentity256} from '../../src/sim/native-human-identity-256.ts';
 const FIRST_DAYS_KINDS_343=['slept-in-cold','slept-in-heat','slept-outside','slept-on-ground','soaking-wet','darkness'];
 const TRAIT_LINK_IDS_362:readonly string[]=['undergrounder','tortured-artist','wimp'];
 const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bonded-animal-died','bonded-animal-lost'];
@@ -235,6 +236,14 @@ function strip(value:unknown,version:number):void {
     delete filters.silver;delete filters.gold;delete filters.uranium;
   }
   if(version<506){delete o.birthLastName506;delete o.marriageName506;}
+  if(version<NATIVE_STARTING_HUMAN_SCHEMA_496&&typeof o.name==='string'&&typeof o.nativeHuman==='object'&&o.nativeHuman!==null){
+    const identity=o.nativeHuman as NativeHumanIdentity256;
+    if(identity.startingName496===true){
+      const {startingName496:_future,birthLastName506:_futureSurname,...historical}=identity;
+      o.nativeHuman=historical;
+      o.name=nativeHumanNameLabel256(historical);
+    }
+  }
   if(version<METAL_KNIFE_SCHEMA_502)for(const key of ['filters','items']){
     const filter=o[key];if(filter&&typeof filter==='object'&&!Array.isArray(filter))for(const item of Object.keys(filter))if(isNewMetalKnife502(item))delete (filter as Record<string,unknown>)[item];
   }
