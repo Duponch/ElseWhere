@@ -210,3 +210,21 @@ test('crops take the new plants in the new set, painted or plain; the old ones a
     classic.dispose();again.dispose();
   }
 });
+
+test('new trees fit the fixed tree atlas for every species and keep their slots after a later change',async()=>{
+  const {TreeModels,TREE_MODEL_SPECIES}=await import('../src/render/models/TreeModels');
+  const tree=(species:string)=>({id:7,kind:'tree',species,x:3,z:4,amount:1,growth:1}) as never;
+  for(const set of ['classic','new'] as const){
+    const library=withAssetSet(set,()=>new TreeModels());
+    for(const species of TREE_MODEL_SPECIES)for(const variant of ['broadleaf','conical'] as const){
+      const model=library.get(species,variant);
+      // Placing after the option changed keeps the library's own composition.
+      const placed=withAssetSet(set==='new'?'classic':'new',()=>model.place(tree(species),.3,1.1));
+      expect(placed?.length).toBe(model.parts.length);
+    }
+    library.dispose();
+  }
+  const classic=withAssetSet('classic',()=>new TreeModels()),fresh=withAssetSet('new',()=>new TreeModels());
+  expect(fresh.get('oak','broadleaf').parts.length).toBeGreaterThan(classic.get('oak','broadleaf').parts.length);
+  classic.dispose();fresh.dispose();
+});
