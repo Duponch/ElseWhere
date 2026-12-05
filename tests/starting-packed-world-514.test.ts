@@ -11,6 +11,7 @@ import {handMadeStartingNames} from './helpers/hand-made-starting-names.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
 import {mapObjectActions,mapSelectionShortcut} from '../src/ui/map-object-actions.ts';
 import {applyMaterialPermission256} from '../src/sim/material-permission-256.ts';
+import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
 
 /** A fixture controls only the advertised possession draw after the true
  * native human exists. The original constructor and its RNG work still run;
@@ -40,7 +41,11 @@ test('a native selected owner carries a real book and minified furniture through
  const json=serializeWorld(world),restored=deserializeWorld(json);expect(serializeWorld(restored)).toBe(json);
  expect(()=>deserializeWorld(asOldSchema(json,513))).toThrow(/Invalid version513 save/);
  const old=JSON.parse(json);old.startingArrival.pods[0].packed514[0].building.id=book.id;expect(()=>deserializeWorld(JSON.stringify(old))).toThrow();
+ const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
+ expect(decoder.adopt(structuredClone(encoder.encode(restored,0,0,true))).status).toBe('applied');
  stepWorld(restored,35);expect(restored.startingArrival?.phase).toBe('opened');
+ const openedFrame=decoder.adopt(structuredClone(encoder.encode(restored,0,1)));
+ expect(openedFrame.status,openedFrame.status==='resync'?openedFrame.reason:undefined).toBe('applied');
  const opened=restored.packed.find(p=>p.minifiedId514===receipt.id)!;
  expect(opened).toMatchObject({building:pack.building,minifiedId514:receipt.id,forbidden514:true,owner:{type:'ground'}});
  expect(restored.piles.find(p=>p.id===book.id)?.book).toEqual(book.book);expect(restored.pawns.some(p=>p.id===originalId)).toBe(true);
