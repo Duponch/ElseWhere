@@ -8,7 +8,8 @@ import {nextHeatSeverity} from './heat-severity.ts';
 import {reconcileMedicalDeath} from './injury-state.ts';
 import {medicalCivilTick271} from './suspended-human-clock-271.ts';
 import {INSECT_COLD_SCHEMA_534,isInsectColdSpecies534,nextInsectColdSeverity534} from './insect-cold-534.ts';
-import type {MedicalRecord} from './injury-types.ts';
+import {ANIMAL_FROSTBITE_SCHEMA_536,frostbiteOpportunity536,resolveAnimalFrostbite536} from './animal-frostbite-536.ts';
+import type {MedicalRandom,MedicalRecord} from './injury-types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 import type {World} from './types.ts';
 
@@ -39,7 +40,7 @@ export interface AnimalThermalOpportunity466 {temperature:number;mapHeld:boolean
 /** One current opportunity on the caller's real/private clinical outcome.
  * Fixed-point heat and ordinary cold remain the existing local adaptation.
  * Insect slowdown owns its separate Single severity from schema 534. */
-export function applyAnimalThermal466(w:Pick<World,'tick'|'schemaVersion'>,a:WildAnimal,record:MedicalRecord|undefined,input:AnimalThermalOpportunity466):MedicalRecord|undefined {
+export function applyAnimalThermal466(w:Pick<World,'tick'|'schemaVersion'>,a:WildAnimal,record:MedicalRecord|undefined,input:AnimalThermalOpportunity466,random?:MedicalRandom):MedicalRecord|undefined {
  if(!isSchema287OrLater(Number(w.schemaVersion))||record?.death||a.state==='dead')return record;
  const range=animalThermalProfile466(a);if(!range)return record;
  if(!Number.isFinite(input.temperature)||typeof input.mapHeld!=='boolean')throw Error('Invalid actual local animal thermal opportunity');
@@ -48,12 +49,15 @@ export function applyAnimalThermal466(w:Pick<World,'tick'|'schemaVersion'>,a:Wil
  const nextSlow=insect?nextInsectColdSeverity534(slow,input.temperature,range.min,!input.mapHeld):slow;
  const nextCold=range.cold?nextColdSeverity(cold,input.temperature,range.min,!input.mapHeld):cold;
  const nextHeat=nextHeatSeverity(heat,input.temperature,range.max);
- if(nextCold===cold&&nextHeat===heat&&nextSlow===slow)return record;
+ const frostbite=w.schemaVersion>=ANIMAL_FROSTBITE_SCHEMA_536&&range.cold
+  &&frostbiteOpportunity536(cold,nextCold,input.temperature,range.min,input.mapHeld);
+ if(!frostbite&&nextCold===cold&&nextHeat===heat&&nextSlow===slow)return record;
  const h=record??createAnimalMedicalRecord256(w,a,w.tick);
  if(medicalCivilTick271(h)!==w.tick)throw Error('Local animal thermal clinical frontier differs from its owner');
  // Core's OrganicStandard orders Hypothermia before Heat. Its death barrier
  // prevents Heat recovery from reviving the same animal killed by cold.
  if(range.cold){if(nextCold)h.hypothermia=nextCold;else delete h.hypothermia;reconcileMedicalDeath(h);if(h.death)return h;}
+ if(frostbite&&random){resolveAnimalFrostbite536(h,random);if(h.death)return h;}
  if(insect){if(nextSlow)h.insectCold534=nextSlow;else delete h.insectCold534;}
  if(nextHeat)h.heatstroke=nextHeat;else delete h.heatstroke;
  reconcileMedicalDeath(h);return h;

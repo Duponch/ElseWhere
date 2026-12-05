@@ -19,6 +19,7 @@ import {validateMechanoidMedicalRecord} from '../../sim/injury-validation.ts';
 import {actualMechanicalBirthFaction259} from '../../sim/mechanoid-world-faction-259.ts';
 import {effectiveCore297} from '../../sim/core-phase-297.ts';
 import {importDeferredWater481} from './import-deferred-water-481.ts';
+import {importCrashedShipLord462,isCrashedShipLordJob462} from './import-crashed-ship-lords-462.ts';
 
 export const RWS_MECH_KIND:Readonly<Record<string,MechanoidKind>>={Mech_Scyther:'scyther',Mech_Lancer:'lancer',Mech_Pikeman:'pikeman',Mech_CentipedeBurner:'centipede-burner'};
 const rawBodies:Readonly<Record<MechanoidKind,string>>={scyther:'Scyther',lancer:'Lancer',pikeman:'Pikeman','centipede-burner':'MechanicalCentipede'};
@@ -93,11 +94,17 @@ function savedForcedSleep446(thing:RwsThing,ticksGame:number,core:number,madeAtC
 function importMechDuties(ctx:ImportContext,mechs:Map<string,{thing:RwsThing;actor:Mechanoid}>):void {
  const {w,map,notes}=ctx,allocator=w.worldMaps??(w.campaignMap?.revision===2?w.campaignMap:undefined),core=effectiveCore297(w);
  const resumedJobs=new Set<Mechanoid>();
- for(const lord of items(map.node,'lordManager/lords')){
+ const lords=items(map.node,'lordManager/lords');
+ const references=new Map<string,number>();
+ if(lords.some(lord=>isCrashedShipLordJob462(at(lord,'lordJob')?.attrs?.Class)))for(const lord of lords)for(const member of items(lord,'ownedPawns')){
+  const id=ref(text(member));if(id)references.set(id,(references.get(id)??0)+1);
+ }
+ for(const lord of lords){
   const sourceMembers=items(lord,'ownedPawns');
   const members=sourceMembers.map(n=>ref(text(n))).flatMap(id=>id&&mechs.has(id)?[mechs.get(id)!]:[]);
   if(!members.length)continue;
   const data=at(lord,'lordJob'),job=data?.attrs?.Class,phase=num(lord,'curLordToilIdx')??0;
+  if(isCrashedShipLordJob462(job)&&importCrashedShipLord462(ctx,lord,members,references))continue;
   const sourceFaction=text(lord,'faction'),reveal=text(data,'wakeOnPawnUnfogged'),announce=text(data,'sendWokenUpMessage'),clamor=text(data,'awakeOnClamor');
   const bool=(value:string|undefined)=>value===undefined||value==='True'||value==='False';
   const sleeper=w.schemaVersion>=446&&job==='LordJob_SleepThenAssaultColony'&&(phase===0||phase===1)&&members.length===sourceMembers.length
@@ -136,7 +143,9 @@ function importMechDuties(ctx:ImportContext,mechs:Map<string,{thing:RwsThing;act
   notes.adapted('colonists',`Groupe mécanique d’assaut original : ${members.length} membre(s) repris, ${awake?'en éveil':'dormant(s)'} ; horloges anciennes rebasées et aucun nouveau raid généré.`);
  }
  for(const {thing,actor} of mechs.values()){
-  if(!actor.temple&&text(thing.node,'mindState/duty/def'))notes.lost('colonists',`${thing.def} : mission ${text(thing.node,'mindState/duty/def')} sans groupe représentable.`);
+  const duty=text(thing.node,'mindState/duty/def');
+  const matchedShipDuty=actor.crashedShip462&&(actor.crashedShip462.awakeAtCore===null?duty==='SleepForever':duty==='Defend');
+  if(!actor.temple&&duty&&!matchedShipDuty)notes.lost('colonists',`${thing.def} : mission ${duty} sans groupe représentable.`);
   if(!resumedJobs.has(actor)&&(text(thing.node,'pather/moving')==='True'||!isNull(at(thing.node,'jobs/curJob'))))notes.lost('colonists',`${thing.def} : tâche ou trajet mécanique actif non repris.`);
  }
 }

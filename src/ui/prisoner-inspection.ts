@@ -1,5 +1,6 @@
 import type { Command,Pawn,World } from '../sim/types';
 import { prisonBreakActive } from '../sim/prison-break-state.ts';
+import {prisonBreakLordFor538} from '../sim/prison-break-lord-538.ts';
 import { prisonBreakMtbDays } from '../sim/prison-break.ts';
 import { isColonist } from '../sim/affiliation';
 
@@ -64,8 +65,10 @@ export function updatePrisonerInspection(panel:HTMLElement,world:World,pawn:Pawn
   const bed=world.structures.find(s=>s.id===bedId&&s.prisoner);
   const release=prisonerReleaseInspection(world,pawn);
   const local=detainedColonist(world,pawn),rebelling=prisonBreakActive(pawn),mtb=local?0:prisonBreakMtbDays(world,pawn,true);
+  const lord=prisonBreakLordFor538(world,pawn);
   const carrier=local?world.pawns.find(a=>a.rescue?.arrest&&a.rescue.patientId===pawn.id&&a.rescue.phase==='carry'):undefined;
-  box.querySelector('#prisoner-status')!.textContent=pawn.state==='dead'?'Prisonnier décédé':rebelling?'Révolte : force le passage et cherche à quitter la carte.':release?.status??(local?`Colon détenu · ${carrier?`${carrier.name} le porte vers la cellule`:bed?`lit${bed.medical?' médical':''} en ${bed.x}, ${bed.z}`:'attend un lit de prison'}`:p.escape?'Évasion : cherche à quitter la carte par une ouverture.':`Prisonnier de la colonie · ${bed?`lit${bed.medical?' médical':''} en ${bed.x}, ${bed.z}`:'aucun lit de prison attribué'}`);
+  const revoltStatus=lord?.phase==='gather'?'Révolte : rejoint le point de rassemblement.':lord?.phase==='escape'?'Révolte : progresse avec le groupe vers la sortie.':'Révolte : force le passage et cherche à quitter la carte.';
+  box.querySelector('#prisoner-status')!.textContent=pawn.state==='dead'?'Prisonnier décédé':rebelling?revoltStatus:release?.status??(local?`Colon détenu · ${carrier?`${carrier.name} le porte vers la cellule`:bed?`lit${bed.medical?' médical':''} en ${bed.x}, ${bed.z}`:'attend un lit de prison'}`:p.escape?'Évasion : cherche à quitter la carte par une ouverture.':`Prisonnier de la colonie · ${bed?`lit${bed.medical?' médical':''} en ${bed.x}, ${bed.z}`:'aucun lit de prison attribué'}`);
   box.querySelector('#prisoner-break-risk')!.textContent=local?'Détention locale · Le colon attend sa libération par un geôlier.':rebelling?'Les révoltés peuvent ouvrir les portes et combattent les défenseurs proches. La mise à terre met fin à leur participation.':mtb>0?`Révolte : intervalle moyen individuel ${mtb.toFixed(1)} jours. Le sommeil suspend le déclenchement ; une participation récente réduit le risque.`:'Aucun déclenchement de révolte possible dans cet état ou hors cellule fermée.';
   box.querySelector('#prisoner-resistance')!.textContent=`Résistance : ${p.resistance.toFixed(1)} / ${p.initialResistance.toFixed(1)}`;
   const progress=box.querySelector<HTMLProgressElement>('#prisoner-resistance-progress')!;progress.max=Math.max(1,p.initialResistance);progress.value=p.resistance;progress.hidden=local;box.querySelector<HTMLElement>('#prisoner-resistance')!.hidden=local;

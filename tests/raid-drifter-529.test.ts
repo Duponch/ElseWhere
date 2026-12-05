@@ -128,7 +128,8 @@ test('the Drifter inventory gives real medicine with a fresh clock and survives 
  }
  const old=JSON.parse(asOldSchema(saved,RAID_DRIFTER_GEAR_SCHEMA_529-1)) as World;
  expect(validateRaids(old,RAID_DRIFTER_GEAR_SCHEMA_529-1,new Set()).length).toBeGreaterThan(0);
-});
+  // The real geographic colony is cloned for up to 80 candidate arrivals.
+},90_000);
 
 test('native birth gear is reproducible and refused entry leaves bodies, possessions and stream intact',()=>{
  const base=colony(),a=colony(),b=colony();

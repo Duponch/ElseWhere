@@ -13,6 +13,8 @@ import { PRISON_BREAK_BASE_MTB_DAYS,PRISON_BREAK_CHECK_INTERVAL,PRISON_BREAK_JOI
 import type { RoomSpace,RoomTopology } from './room-topology.ts';
 import { planCommandDrops,releaseWork,type DropPlan } from './work-release.ts';
 import { TICKS_PER_DAY,type Pawn,type World } from './types.ts';
+import {PRISON_BREAK_LORD_SCHEMA_538,advancePrisonBreakLords538,preparePrisonBreakLord538,prisonPlanningReach538,removePrisonBreakMember538} from './prison-break-lord-538.ts';
+import {routeToCell} from './pathfinding.ts';
 
 const safeClock=(w:World)=>Number.isSafeInteger(w.tick)&&w.tick>=0&&Number.isSafeInteger(w.tick*10+2500);
 function participantReady(world:World,p:Pawn,ignoreAsleep:boolean):boolean {
@@ -53,6 +55,7 @@ export function prisonBreakMtbDays(world:World,p:Pawn,ignoreAsleep=false):number
 export function endPrisonBreak(world:World,p:Pawn):void {
   const state=p.prisoner?.breakout,owned=!!state?.active||p.melee?.order?.auto==='prison-break';
   if(!owned)return;
+  removePrisonBreakMember538(world,p);
   if(state)delete state.active;
   if(p.melee?.order?.auto==='prison-break')cancelMelee(p);
   for(const actor of world.pawns)if(actor!==p){
@@ -74,10 +77,7 @@ export function reconcilePrisonBreaks(world:World):void {
   }else if(p.melee?.order?.auto==='prison-break')endPrisonBreak(world,p);
 }
 
-/** Core samples nearby rooms, then makes Lord groups through its region/path
- * graph. Our rooms have no Lord or region traversal: retain nearby enclosed
- * prison rooms independently in cell-index order and share the initiator ID.
- * Each participant's ordinary escape/navigation owns its actual route. */
+/** Select participants and all physical drop sites before starting a revolt. */
 export function startPrisonBreak(world:World,initiator:Pawn):boolean {
   if(prisonBreakMtbDays(world,initiator)<0)return false;
   const map=capturePrisonTopology(world),initialRoom=prisonRoom(world,initiator,map)!;
@@ -106,9 +106,24 @@ export function startPrisonBreak(world:World,initiator:Pawn):boolean {
     }
   const rooms=new Set([initialRoom.id]);
   for(const id of [...nearby].sort((a,b)=>a-b))if(id!==initialRoom.id&&random()<.5)rooms.add(id);
+  const grouped=world.schemaVersion>=PRISON_BREAK_LORD_SCHEMA_538;
+  const sapperId=grouped&&random()<.5?initiator.id:null;
+  const firstRoomReach=grouped&&rooms.size>1?prisonPlanningReach538(world)(initiator):undefined;
   const participants=[initiator];
   for(const p of [...world.pawns].sort((a,b)=>a.id-b.id))if(p!==initiator&&participantReady(world,p,true)) {
-    const room=map.at(p.x,p.z);if(room?.kind==='space'&&rooms.has(room.id)&&prepare(p))participants.push(p);
+    const room=map.at(p.x,p.z);
+    if(room?.kind!=='space'||!rooms.has(room.id))continue;
+    if(firstRoomReach&&room!==initialRoom){
+      const path=routeToCell(world,p,firstRoomReach);
+      if(!path||path.length+1>=24)continue;
+    }
+    if(prepare(p))participants.push(p);
+  }
+  const lord=grouped?preparePrisonBreakLord538(world,map,initiator,participants,sapperId,random):undefined;
+  if(grouped&&!lord)return false;
+  if(lord){
+    world.nextId++;
+    (world.prisonBreakLords538??=[]).push(lord);
   }
   // Release participants first using their jointly reserved cells. Staff
   // interruptions then see these deposits and can retain cargo if necessary.
@@ -117,7 +132,7 @@ export function startPrisonBreak(world:World,initiator:Pawn):boolean {
     clearQueuedOrders(world,p);delete p.priorityWork;delete p.medicalSleep;
     p.prisoner!.breakout??={rng:seedPrisonBreak(world.seed,p.id,p.prisoner!.capturedAt)};
     const state=p.prisoner!.breakout!;
-    state.lastAt=world.tick;state.active={startedAt:world.tick,initiatorId:initiator.id};
+    state.lastAt=world.tick;state.active={startedAt:world.tick,initiatorId:initiator.id,...lord?{lordId538:lord.id}:{}};
     delete p.prisoner!.escape;p.path=[];p.planCooldown=0;p.needCooldown=0;
     p.state=p.moveCooldown>0?'moving':'idle';
   }
@@ -135,6 +150,7 @@ export function startPrisonBreak(world:World,initiator:Pawn):boolean {
 export function advancePrisonBreaks(world:World):void {
   if(world.schemaVersion<204||!safeClock(world))return;
   adoptPrisonBreaks(world);reconcilePrisonBreaks(world);
+  if(world.prisonBreakLords538)advancePrisonBreakLords538(world);
   for(const p of world.pawns)if(p.prisoner?.breakout&&!prisonBreakActive(p)&&world.tick%PRISON_BREAK_CHECK_INTERVAL===p.id%PRISON_BREAK_CHECK_INTERVAL) {
     const mtb=prisonBreakMtbDays(world,p);if(mtb<0)continue;
     const state=p.prisoner.breakout,next=nextPrisonBreakRandom(state.rng);state.rng=next.rng;

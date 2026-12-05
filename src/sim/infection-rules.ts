@@ -31,6 +31,7 @@ export function baseInjuryInfectionChance(kind:InjuryKind):number {
   switch(kind){
     case 'shredded':return .2;
     case 'bite':case 'burn':return .3;
+    case 'frostbite':return .25;
     case 'stab':case 'cut':case 'scratch':case 'crush':case 'gunshot':return .15;
     default:return 0;
   }

@@ -11,9 +11,12 @@ import type { Pawn,Structure,World } from '../src/sim/types.ts';
 import { fixtureBuilding } from './scenarios/deconstruction.ts';
 import { recruitmentUiFixture } from './scenarios/prison-camp.ts';
 import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492.ts';
+import { PRISON_BREAK_LORD_SCHEMA_538 } from '../src/sim/prison-break-lord-538.ts';
+import { asOldSchema } from './scenarios/old-schema.ts';
 
-function fixture() {
-  const {world:w,actorId,patientId,bedId}=recruitmentUiFixture();
+function fixture(historical=false) {
+  const {world,actorId,patientId,bedId}=recruitmentUiFixture();
+  const w:World=historical?JSON.parse(asOldSchema(JSON.stringify(world),PRISON_BREAK_LORD_SCHEMA_538-1)):world;
   const p=w.pawns.find(p=>p.id===patientId)!,actor=w.pawns.find(p=>p.id===actorId)!,bed=w.structures.find(b=>b.id===bedId)!;
   p.prisoner!.mode='maintain';adoptPrisonBreaks(w);return {w,p,actor,bed};
 }
@@ -80,12 +83,13 @@ test('a start wakes and interrupts all admissible residents of the initiating ce
   expect(sleeper.prisoner).toBe(prisonerState);expect(sleeper.skills).toBe(skills);expect(w.pawns).toContain(sleeper);
   expect(sleeper.need).toBeNull();expect(sleeper.state).toBe('idle');expect(sleeper.path).toEqual([]);
   for(const pawn of [p,sleeper])expect(pawn.prisoner!.breakout).toMatchObject({lastAt:w.tick,active:{startedAt:w.tick,initiatorId:p.id}});
-  expect(w.rng).toBe(rng);expect(p.prisoner!.rng).toBe(prisonerRng);expect(w.nextId).toBe(next);expect(w.events).toHaveLength(1);
+  expect(w.rng).toBe(rng);expect(p.prisoner!.rng).toBe(prisonerRng);expect(w.nextId).toBe(next+1);
+  expect(w.prisonBreakLords538).toMatchObject([{id:next,memberIds:[p.id,sleeper.id]}]);expect(w.events).toHaveLength(1);
 });
 
-test('a nearby separate prison room is retained by the initiator private 50 percent draw',()=>{
+test('a nearby separate prison room is retained by the historical private 50 percent draw and no Lord draws',()=>{
   for(const [rng,joins] of [[1,true],[8192,false]] as const) {
-    const {w,p}=fixture();extraRoom(w,18,8);const neighbour=prisoner(w,p,20,10);p.prisoner!.breakout!.rng=rng;
+    const {w,p}=fixture(true);extraRoom(w,18,8);const neighbour=prisoner(w,p,20,10);p.prisoner!.breakout!.rng=rng;
     expect(nextPrisonBreakRandom(rng).value<.5).toBe(joins);expect(startPrisonBreak(w,p)).toBe(true);
     expect(prisonBreakActive(neighbour)).toBe(joins);expect(p.prisoner!.breakout!.rng).toBe(nextPrisonBreakRandom(rng).rng);
   }
@@ -147,8 +151,8 @@ test('only a live active escape mandate owns prison-break melee, and reconciliat
   }
 });
 
-test('the stable hash phase samples its private lottery once on a played check and starts the selected episode',()=>{
-  const {w,p}=fixture(),rng=w.rng,prisonerRng=p.prisoner!.rng;
+test('the historical stable hash phase samples its private lottery once on a played check and starts the selected episode',()=>{
+  const {w,p}=fixture(true),rng=w.rng,prisonerRng=p.prisoner!.rng;
   p.prisoner!.breakout!.rng=1;w.tick+=((p.id-w.tick%PRISON_BREAK_CHECK_INTERVAL+PRISON_BREAK_CHECK_INTERVAL)%PRISON_BREAK_CHECK_INTERVAL)-1;
   advancePrisonBreaks(w);expect(p.prisoner!.breakout!.rng).toBe(1);expect(prisonBreakActive(p)).toBe(false);
   w.tick++;advancePrisonBreaks(w);expect(prisonBreakActive(p)).toBe(true);expect(p.prisoner!.breakout!.rng).toBe(nextPrisonBreakRandom(1).rng);
