@@ -38,6 +38,7 @@ import { cancelAnimalPredation } from './wildlife-predation.ts';
 import { recoverAnimalManhunter } from './animal-manhunter.ts';
 import { animalCarrier } from './animal-rest-state.ts';
 import {applyAnimalThermal466,type AnimalThermalOpportunity466} from './animal-thermal-v466.ts';
+import {ANIMAL_AIR_BURN_SCHEMA_537,animalAirBurnOverage537,resolveAnimalAirBurn537} from './animal-air-burn-537.ts';
 import {isManhunterRevengeSchema348,rollManhunterOnHarm348} from './animal-manhunter-revenge-348.ts';
 
 const HEALTHY_ANIMALS=new Map<ReturnType<typeof animalBodyModel>,ReturnType<typeof assessBody>>();
@@ -79,6 +80,8 @@ export function reconcileAnimalHealth(w:World,a:WildAnimal):BodyAssessment|undef
 export function advanceAnimalHealth(w:World,a:WildAnimal,thermal?:AnimalThermalOpportunity466,readCarrier:(id:number)=>ReturnType<typeof animalCarrier>=id=>animalCarrier(w,id)):BodyAssessment|undefined {
   advanceAnimalScaria261(w,a);if(a.health?.scaria261&&a.health.death){reconcileAnimalHealth(w,a);return;}
   const fallout=toxicFalloutDue294(w)?toxicFalloutExposure294(w,a,!readCarrier(a.id),a.health?medicalCivilTick271(a.health):Math.max(0,w.tick-1)):undefined;
+  const airOverage=w.schemaVersion>=ANIMAL_AIR_BURN_SCHEMA_537&&thermal&&thermal.temperature>150?animalAirBurnOverage537(a,w.tick*10,thermal.temperature):0;
+  if(airOverage>0){advanceExplosiveAnimalHealth256(w,a,!!(a.health?.toxicBuildup||fallout),thermal,fallout,readCarrier,airOverage);return;}
   if(w.schemaVersion>=256&&(a.health?.toxicBuildup||fallout)&&!a.health?.death&&a.state!=='dead'){advanceExplosiveAnimalHealth256(w,a,true,thermal,fallout,readCarrier);return;}
   if(w.schemaVersion>=256&&isExplosiveAnimal256(a.species)){advanceExplosiveAnimalHealth256(w,a,false,thermal,undefined,readCarrier);return;}
   if(w.schemaVersion>=84&&a.food<=0&&a.state!=='dead')a.health??=createAnimalMedicalRecord256(w,a,Math.max(0,w.tick-1));
@@ -155,7 +158,7 @@ export function delayAnimalImpact(a:WildAnimal,core:number,stun=false,stunDurati
 
 /** Explosive health evolves a private record/stream so a capacity refusal
  * cannot leave clinical death or RNG committed without its required wave. */
-function advanceExplosiveAnimalHealth256(w:World,a:WildAnimal,privateActor:boolean,thermal:AnimalThermalOpportunity466|undefined,fallout:ToxicFalloutExposure294|undefined,readCarrier:(id:number)=>ReturnType<typeof animalCarrier>):void {
+function advanceExplosiveAnimalHealth256(w:World,a:WildAnimal,privateActor:boolean,thermal:AnimalThermalOpportunity466|undefined,fallout:ToxicFalloutExposure294|undefined,readCarrier:(id:number)=>ReturnType<typeof animalCarrier>,airOverage=0):void {
  const staged=privateActor||thermal!==undefined;
  const originalHealth=a.health,actualRng=w.rng,actualTick=w.tick,actualActors=w.wildlife?.animals,actorBefore=staged?JSON.stringify(a):undefined;
  if(privateActor&&(!actualActors?.includes(a)||!Object.isExtensible(a)||Reflect.ownKeys(a).some(k=>{const d=Object.getOwnPropertyDescriptor(a,k)!;return !('value'in d)||!d.writable||!d.configurable;})))throw Error('Toxic animal lacks its mutable actual original');
@@ -172,10 +175,14 @@ function advanceExplosiveAnimalHealth256(w:World,a:WildAnimal,privateActor:boole
  if(record)advanceMedical(record,medicalElapsedTicks271(record,w.tick),{phase:a.id%60,toxicOwner:{id:a.id,spawned:!readCarrier(a.id),awake:a.state!=='sleeping'&&!a.stun},...(fallout?{toxicFallout294:fallout}:{}),cryptosleepSicknessSpawned:!readCarrier(a.id),posture:bedFurniture?'bed':lying?'ground':'standing',...(bedFurniture?{bedHealPerDay:4 as const,bedImmunityFactor:bedFurniture.kind==='animal-bed'?1.07 as const:1.05 as const}:{}),starving:a.food<=0,malnutritionRate:malnutritionRate(a.id),hunger:a.food/animalNutritionMax(a)*100,rest:a.rest*100,restingBonus:lying&&a.state==='sleeping',schemaVersion:w.schemaVersion,infectionSeed:(w.seed^Math.imul(a.id,0x9e3779b1))>>>0},()=>healthRandom(random),conditionFrontier);
  if(thermal)record=applyAnimalThermal466(w,a,record,thermal,()=>healthRandom(random));
  if(!record){if(staged&&!privateActor)expire();return;}
- const death=planAnimalDeathExplosion256(w,a,record,isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):w.tick*10,thermal!==undefined);
+ const airBurned=airOverage>0&&!record.death,lordId=airBurned?a.hive?.lordId:undefined;
+ if(airBurned)resolveAnimalAirBurn537(a,record,airOverage,()=>healthRandom(random));
+ const core=isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):w.tick*10;
+ const death=planAnimalDeathExplosion256(w,a,record,core,thermal!==undefined);
  if(staged&&(w.tick!==actualTick||w.rng!==actualRng||w.wildlife?.animals!==actualActors||!actualActors?.includes(a)||a.health!==originalHealth||JSON.stringify(a)!==actorBefore))throw Error('Stale actual toxic animal outcome');
  commitToxicDeath256(record,()=>healthRandom(random));death.commit();
  if(privateActor){outcome.health=record;for(const key of Object.keys(a))if(!Object.hasOwn(outcome,key))delete (a as unknown as Record<string,unknown>)[key];Object.assign(a,outcome);}else a.health=record;
  if(staged&&!privateActor)expire();
  w.rng=random.rng;conditionFrontier?.commit();reconcileAnimalHealth(w,a);
+ if(lordId!==null&&lordId!==undefined)receiveHiveMemo256(w,record.death?'pawn-lost':'heat-burn',core,lordId);
 }

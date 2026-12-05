@@ -152,7 +152,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * A neutral fixture is saved before the first exposure. Schema 535 preserves
  * the held butcher product and any valid existing storage reservation.
  * Schema 536 preserves actual animal frostbite for strict historical refusal.
- * Save the animal before the first wound to build a neutral fixture. */
+ * Save the animal before the first wound to build a neutral fixture.
+ * Schema 537 changes the next thermal opportunity. Existing burns were
+ * already valid in historical saves and remain part of the fixture. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

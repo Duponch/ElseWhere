@@ -17,6 +17,8 @@ import {advanceCorpses} from '../src/sim/corpses.ts';
 import {validAnimalDeathExplosionOwner256} from '../src/sim/animal-death-provenance-v256.ts';
 import {startAnimalManhunter} from '../src/sim/animal-manhunter.ts';
 import type {World} from '../src/sim/types.ts';
+import {ANIMAL_AIR_BURN_SCHEMA_537} from '../src/sim/animal-air-burn-537.ts';
+import {asOldSchema} from './scenarios/old-schema.ts';
 
 // Controlled kernel/health fixtures, not played acquisition or a native test.
 // The existing actual fresh Labrador/boom constructors own each species;
@@ -108,8 +110,9 @@ test('historical287 predecessors and a dead dossier receive no new local thermal
  expect(applyAnimalThermal466(w,a,h,{temperature:range.min-100,mapHeld:true})).toBe(h);expect(h).toEqual(dead);
 });
 
-test('unrepresented extreme-air burn remains a declared omission rather than a general refusal or extra damage',()=>{
- const {w,a}=ordinary(),range=animalThermalProfile466(a)!,rng=w.rng;
+test('the earlier schema keeps only heatstroke at the extreme-air burn frontier',()=>{
+ const f=ordinary(),w=JSON.parse(asOldSchema(JSON.stringify(f.w),ANIMAL_AIR_BURN_SCHEMA_537-1)) as World;
+ const a=w.wildlife!.animals.find(animal=>animal.id===f.a.id)!,range=animalThermalProfile466(a)!,rng=w.rng;
  expect(()=>advanceAnimalHealth(w,a,{temperature:range.max+200,mapHeld:true})).not.toThrow();
  expect(a.health!.heatstroke).toBe(nextHeatSeverity(0,range.max+200,range.max));expect(a.health!.injuries).toEqual([]);expect(w.rng).toBe(rng);
 });
