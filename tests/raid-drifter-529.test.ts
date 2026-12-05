@@ -25,6 +25,9 @@ import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serializ
 import {validateRaids} from '../src/sim/raid-save.ts';
 import {roundToInt} from '../src/sim/verse-rand.ts';
 import {RAID_INTRODUCTION_SCHEMA_542} from '../src/sim/raid-introduction-542.ts';
+import {drawIntroFaction546,drawIntroStrategy546,RAID_INTRO_TACTICS_SCHEMA_546} from '../src/sim/raid-intro-tactics-546.ts';
+import {smartRaid477} from '../src/sim/raid-smart-477.ts';
+import {raidRandom} from '../src/sim/raid-state.ts';
 import {advanceRaids} from '../src/sim/raids.ts';
 import type {World} from '../src/sim/types.ts';
 
@@ -109,6 +112,7 @@ test('the ordinary tribal introduction brings one actual Penitent and designates
    world.schemaVersion=version as World['schemaVersion'];
    world.tick=INTRO_RAID_TICK;
    world.raids!.rng=world.raids!.mechanoid!.rng=Math.imul(seed,0x9e3779b9)>>>0;
+   world.rng=world.raids!.rng;
    advanceRaids(world);
    const group=world.raids!.active;
    const pawn=group&&world.pawns.find(person=>person.id===group.members[0]);
@@ -137,6 +141,32 @@ test('the ordinary tribal introduction brings one actual Penitent and designates
  expect(historical.world.piles.filter(item=>'pawnId' in item.owner&&item.owner.pawnId===historical.pawn.id).map(item=>item.item)).toEqual(['cloth-tribalwear']);
  const unopened=serializeWorld(deconstructionCamp());
  expect(serializeWorld(deserializeWorld(asOldSchema(unopened,RAID_INTRODUCTION_SCHEMA_542-1)))).toBe(asNumberOnly(unopened,RAID_INTRODUCTION_SCHEMA_542-1));
+});
+
+test('ClassicIntro draws its strategy before its Lord and permits a single Smart attacker to draw from the gameplay stream',()=>{
+ const choose=(values:number[])=>drawIntroStrategy546(()=>values.shift()!);
+ expect(choose([.2,.2])).toBe('immediate');
+ expect(choose([.999,.2])).toBe('smart');
+ expect(choose([.1,.9])).toBe('staged');
+ const world=calendarFixture();
+ world.tick=INTRO_RAID_TICK;
+ let seed:number|undefined;
+ for(let candidate=1;candidate<=1024;candidate++){
+  const random={rng:Math.imul(candidate,0x9e3779b9)>>>0},initial=random.rng,draw=()=>raidRandom(random);
+  if(drawIntroFaction546(world,draw)?.family==='tribe'&&drawIntroStrategy546(draw)==='smart'){seed=initial;break;}
+ }
+ expect(seed).toBeDefined();
+ world.rng=seed!;
+ advanceRaids(world);
+ const group=world.raids!.active!,pawn=world.pawns.find(person=>person.id===group.members[0])!;
+ expect(group).toMatchObject({smart477:true,forcedDowned347:pawn.id,members:[pawn.id]});
+ expect(group.stage330).toBeUndefined();
+ expect(group.composition).toBeUndefined();
+ expect(group.arrival333?.mode).toBe('edge-walk-in');
+ expect(smartRaid477(world,pawn)).toBe(group);
+ expect(world.rng).not.toBe(seed);
+ expect(validateRaids(world,world.schemaVersion,new Set())).toEqual([]);
+ expect(validateRaids(world,RAID_INTRO_TACTICS_SCHEMA_546-1,new Set())).toContain('Invalid smart assault Lord.');
 });
 
 test('the Drifter inventory gives real medicine with a fresh clock and survives physical withdrawal',()=>{

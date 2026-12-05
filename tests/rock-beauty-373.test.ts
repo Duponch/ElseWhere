@@ -127,7 +127,10 @@ describe('V373 beauty of rough rock walls and of the walls bordering the perceiv
     // Target 40 + 10 x perceived: 16.4 at 373 (above 13), 10 at 372 (below).
     w.tick=BEAUTY_NEED_INTERVAL*50;p.beauty=13;advanceBeautyNeeds(w,topology);expect(p.beauty).toBeGreaterThan(13);
     const old=at372(w);old.pawns=[{...p,beauty:13}];advanceBeautyNeeds(old,topology);expect(old.pawns[0]!.beauty).toBeLessThan(13);
-    for(let n=0;n<400;n++){w.tick+=BEAUTY_NEED_INTERVAL;advanceBeautyNeeds(w,topology);}expect(p.beauty).toBeCloseTo(40-59/25*10,10);
+    // Since 548 the target follows Need_Beauty's float arithmetic,
+    // Clamp01(0.4f + beauty * 0.1f), instead of 40 + 10 x perceived in doubles.
+    const f=Math.fround;
+    for(let n=0;n<400;n++){w.tick+=BEAUTY_NEED_INTERVAL;advanceBeautyNeeds(w,topology);}expect(p.beauty).toBeCloseTo(100*f(f(.4)+f(f(-59/25)*f(.1))),10);
   });
 
   test('from a doorway a colonist sees the door, both sides and their walls, as Core',()=>{

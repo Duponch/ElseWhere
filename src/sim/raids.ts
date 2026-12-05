@@ -1,6 +1,7 @@
 import {filterPileEntries} from './pile-identity-directory.ts';
 import {RAID_DRIFTER_GEAR_SCHEMA_529} from './raid-drifter-529.ts';
 import {RAID_INTRODUCTION_SCHEMA_542} from './raid-introduction-542.ts';
+import {drawIntroArrival546,drawIntroFaction546,drawIntroStrategy546,RAID_INTRO_TACTICS_SCHEMA_546} from './raid-intro-tactics-546.ts';
 import {homeAnimalThreatPoints329} from './animal-threat-points-329.ts';
 import {drawBigThreat328,type BigThreat328} from './big-threats-328.ts';
 import {effectiveCore297} from './core-phase-297.ts';
@@ -209,6 +210,7 @@ export function advanceRaids(w:World):void {
  * as the historical mechanoid-or-pirate choice did; failures commit nothing
  * more than that choice did. */
 function startFactionRaid331(w:World,points:number,random:{rng:number},mechRandom:{rng:number}|undefined,intro:boolean,beside=false):void {
+  if(intro&&w.schemaVersion>=RAID_INTRO_TACTICS_SCHEMA_546){startClassicIntro546(w,beside);return;}
   const classicIntro=intro&&w.schemaVersion>=RAID_INTRODUCTION_SCHEMA_542;
   const s=w.raids!,draw=classicIntro?random:mechRandom??random,pick=drawRaidFaction331(w,points,()=>raidRandom(draw));
   if(!pick){if(mechRandom)s.mechanoid!.rng=mechRandom.rng;return;}
@@ -236,6 +238,23 @@ function startFactionRaid331(w:World,points:number,random:{rng:number},mechRando
   if(!sites||!createRaidGroup(w,{count,sites,random,faction331:{factionId:pick.factionId,family},...(composition?{composition,recompose333}:{}),...beside?{concurrent341:true}:{},...classicIntro?{classicIntro542:true}:{},...afterTutorial?{forceOneDowned347:true}:{}}))return;
   if(mechRandom){s.mechanoid!.rng=mechRandom.rng;s.mechanoid!.lastFaction='outlaws';}
   s.lastFaction331=pick.factionId;
+}
+
+/** Classical introduction draws from the campaign's shared gameplay stream.
+ * A refused opportunity still consumed all draws made before its refusal. */
+function startClassicIntro546(w:World,beside:boolean):void {
+  const random={rng:w.rng},draw=()=>raidRandom(random);
+  const pick=drawIntroFaction546(w,draw);
+  if(pick&&(pick.family==='pirate'||pick.family==='tribe')){
+    const strategy=drawIntroStrategy546(draw),mode=drawIntroArrival546(pick.family,strategy==='staged',draw);
+    draw();const sites=raidEntries(w,random.rng,1);
+    const faction331={factionId:pick.factionId,family:pick.family};
+    if(sites&&createRaidGroup(w,{count:1,sites,random,faction331,classicIntro542:true,introTactics546:{strategy,mode},...beside?{concurrent341:true}:{}})){
+      w.raids!.lastFaction331=pick.factionId;
+      if(w.raids!.mechanoid)w.raids!.mechanoid!.lastFaction='outlaws';
+    }
+  }
+  w.rng=random.rng;
 }
 /** Remove only an actor physically at the boundary, after travel/recovery.
  * Export carried equipment with identity/quality/HP; ground loot stays here. */

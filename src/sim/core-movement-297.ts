@@ -10,6 +10,8 @@ import {createAnimalCoreMovement297} from './animal-core-movement-297.ts';
 import {captureCorePassengers297} from './core-passengers-297.ts';
 import {advancePhysicalDoors297,invalidatePhysicalDoors297} from './doors.ts';
 import {recordFilthMovement297} from './filth.ts';
+import {captureFootstepSound545,footstepArrival545} from './sleep-clamor-545.ts';
+import {SLEEP_CLAMOR_SCHEMA_545} from './sleep-clamor-state-545.ts';
 import {finishSnowStep} from './snow-surface.ts';
 import {isForcedConsuming} from './consuming.ts';
 import {isDraftedTending} from './drafted-tending.ts';
@@ -68,6 +70,9 @@ export function createCoreMovement297(world:World){
   advance():{actorsChanged:number[];changedCells:boolean;requiresFull:boolean;topologyChanged:boolean;deferredChange297:boolean;doorsMoved297:readonly number[]}{
    lightPass=undefined;lightKey=undefined;
    const now=effectiveLocal297(world),core=effectiveCore297(world),changed:number[]=[];let changedCells=false,requiresFull=false,deferredChange297=false;
+   const stepsSound=world.schemaVersion>=SLEEP_CLAMOR_SCHEMA_545;
+   let acoustic:ReturnType<typeof captureFootstepSound545>|undefined;
+   const sound=()=>acoustic??=captureFootstepSound545(world);
    const closedMotion=!!terrainJournalReadOwner();let motionCandidates:number[]|undefined,pureCooldown=false;
    const keepMotion=(id:number)=>{if(closedMotion)(motionCandidates??=[]).push(id);};
    // This physical pass moves existing owners and may release them; it never
@@ -99,6 +104,7 @@ export function createCoreMovement297(world:World){
     if(before>0&&pawn.moveCooldown===0)changedCells=true;
     if(before>0&&pawn.moveCooldown===0&&!readCarrier(pawn.id)){
       const m=pawn.motion,index=m?m.to.z*world.width+m.to.x:-1,depth=index<0?undefined:world.tiles[index]?.snowDepth;
+      if(stepsSound&&m&&(m.from.x!==m.to.x||m.from.z!==m.to.z)&&footstepArrival545(world,pawn,core,sound))deferredChange297=true;
       finishSnowStep(world,pawn);const snowChanged=index>=0&&world.tiles[index]?.snowDepth!==depth;
       // Footprint filth and trodden snow are ground presentation, and a released
       // idle wander changes no physical field: the next calm Full (or the macro

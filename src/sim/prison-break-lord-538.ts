@@ -2,18 +2,20 @@ import {isRoomDoor} from './door-rules.ts';
 import {blockedCells,canStep,canStopAt,interactionGoals,reachableCells,routeToCell} from './pathfinding.ts';
 import {prisonRoom} from './prison-space.ts';
 import type {RoomTopology} from './room-topology.ts';
+import type {PrisonBreakSource547} from './prison-break-rws-547.ts';
 import type {Cell,Pawn,World} from './types.ts';
 
 export const PRISON_BREAK_LORD_SCHEMA_538=538;
 export interface PrisonBreakLord538 {
  id:number;
  startedAt:number;
- initiatorId:number;
+ initiatorId:number|null;
  memberIds:number[];
  sapperId:number|null;
  phase:'gather'|'escape'|'exit';
  gathering:Cell;
  exit:Cell;
+ rwsSource547?:PrisonBreakSource547;
 }
 
 const EMPTY:ReadonlySet<number>=new Set();

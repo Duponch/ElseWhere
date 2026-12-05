@@ -2,6 +2,7 @@ import {roperSpeedFactor377} from './animal-leading-377.ts';
 import {markActorMotionSource297} from './actor-motion-source-297.ts';
 import {crisisWalks350} from './mood-pool-memories-350.ts';
 import {movementClamor350} from './sleep-disturbed-350.ts';
+import {SLEEP_CLAMOR_SCHEMA_545} from './sleep-clamor-state-545.ts';
 import {doorToDoorSurcharge303,isDoorToDoorSchema303,withDoorToDoorDelay303} from './door-to-door-303.ts';
 import {isSchema300OrLater} from './schema-compatibility-257.ts';
 import {idleWanderTask300} from './idle-wander-300.ts';
@@ -62,7 +63,7 @@ export function startTravel(world:World,pawn:Pawn,next:Cell,getLight?:LightReade
   }
   if(world.snow)motion.snowEntryPending=true;
   // Schema 350: a humanlike entering a cell may disturb nearby sleepers (SleepDisturbed).
-  if(next.x!==pawn.x||next.z!==pawn.z)movementClamor350(world,pawn,Math.round(start*10));
+  if(world.schemaVersion<SLEEP_CLAMOR_SCHEMA_545&&(next.x!==pawn.x||next.z!==pawn.z))movementClamor350(world,pawn,Math.round(start*10));
   if(next.x!==pawn.x||next.z!==pawn.z)delete pawn.arrivalRotation;
   pawn.motion=motion;
   pawn.x=next.x; pawn.z=next.z; pawn.moveCooldown=Math.max(0,pawn.motion.end-now);

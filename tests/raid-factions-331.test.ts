@@ -155,7 +155,9 @@ test('a tribal or outlander raid arrives with its real gear, clothes and world f
 test('Cassandra draws the faction of her intro and later raids; the roster follows it',()=>{
   const seen=new Set<string>();
   for(let seed=1;seed<=60&&seen.size<5;seed++){
-    const w=colony();w.raids!.rng=seed*977+1;w.raids!.mechanoid!.rng=seed*7919+3;
+    // Since 546 the ClassicIntro draws its faction from the shared gameplay
+    // stream, like Core's ResolveRaidFaction; vary it with the raid streams.
+    const w=colony();w.rng=seed*104729+11;w.raids!.rng=seed*977+1;w.raids!.mechanoid!.rng=seed*7919+3;
     clock(w,INTRO_RAID_TICK);advanceRaids(w);
     const intro=w.raids!.active!,raider=w.pawns.find(p=>p.id===intro.members[0])!;
     const introDef=defOf(w,raider.worldAffiliation259!.factionId!);

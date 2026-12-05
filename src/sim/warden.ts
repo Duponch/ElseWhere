@@ -125,7 +125,7 @@ function finishConversation(world:World,actor:Pawn,p:Pawn,context:NeedContext):b
     const reduction=Math.min(prisoner.resistance,prisonerResistanceReduction(world,actor,p));prisoner.resistance=Math.max(0,prisoner.resistance-reduction);
     context.event(`${actor.name} réduit la résistance de ${p.name} de ${reduction.toFixed(2)} (${prisoner.resistance.toFixed(2)} restante).`);
   }else if(prisoner.mode==='recruit'){
-    const raidGroup=p.raid?.group;p.recruitment={capturedAt:prisoner.capturedAt,recruitedAt:world.tick,fromFaction:world.schemaVersion>=384&&p.faction==='outlanders'?'outlanders':'outlaws',...(raidGroup===undefined?{}:{raidGroup})};
+    const raidGroup=p.raid?.group;p.recruitment={capturedAt:prisoner.capturedAt,recruitedAt:world.tick,fromFaction:world.schemaVersion>=384&&p.faction==='outlanders'?'outlanders':'outlaws',...(raidGroup===undefined?{}:{raidGroup}),...prisoner.rwsCapture547?{rwsCapture547:true}:{}};
     commitJoinedPlayer259(world,p);notePopulationGain320(world);delete p.prisoner;delete p.raid;p.faction='colony';p.bedId=null;delete p.bedSlot;
     discardBanishMemoriesOnRejoin378(world,p);
     // Core SetGuestStatus releases the prison bed: the global claim goes too,

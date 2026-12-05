@@ -31,7 +31,7 @@ test('ordinary player builds, welcomes, faces a naturally scheduled raid, demobi
   expect(began).toBeGreaterThanOrEqual(21000);expect(began).toBeLessThan(24000);expect(ended).toBeGreaterThan(began);expect(w.raids!.active).toBeUndefined();expect(w.arrivals!.accepted).toBe(1);
   const founders=w.pawns.filter(p=>isColonist(p)&&founderIds.has(p.id)),arrivals=w.pawns.filter(p=>isColonist(p)&&!founderIds.has(p.id));
   expect(w.pawns.filter(isColonist)).toHaveLength(4);expect(founders).toHaveLength(3);expect(founders.every(p=>p.traits?.length===2)).toBe(true);expect(arrivals).toHaveLength(1);expect(arrivals[0]!.traits).toHaveLength(3);
-  expect(w.pawns.filter(p=>p.traits?.includes('nervous')).every(p=>p.schedule[20]==='recreation')).toBe(true);expect(w.pawns.filter(isColonist).every(p=>p.state!=='dead'&&p.state!=='downed'&&!p.draft)).toBe(true);
+  expect(w.pawns.filter(p=>isColonist(p)&&p.traits?.includes('nervous')).every(p=>p.schedule[20]==='recreation')).toBe(true);expect(w.pawns.filter(isColonist).every(p=>p.state!=='dead'&&p.state!=='downed'&&!p.draft)).toBe(true);
   expect(w.pawns.filter(isColonist).some(p=>p.social?.memories.length)).toBe(true);expect(w.pawns.filter(isColonist).some(p=>(p.skills.social?.xp??0)>0)).toBe(true);
   expect(summary.textile.fields).toBe(1);expect(summary.textile.plants).toBe(6);
   expect(postMeal&&postWork).toBe(true);if(injured)expect(treated).toBe(true);expect(w.structures.filter(s=>s.kind==='bed')).toHaveLength(4);expect(w.stock.food).toBeGreaterThan(0);
