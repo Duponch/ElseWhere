@@ -41,7 +41,7 @@ test('placement keeps the authored transform of every part in the world',()=>{
   b.box(.4,.2,.6,0x123456,{pos:[.3,.5,-.2],rot:[.3,-.4,.5]});
   b.cyl(.1,.2,.5,8,0x654321,{pos:[-.3,.25,.1],rot:[Math.PI/2,0,.2],mat:'metal'});
   const boxes:Placement[]=[],shapes:Placement[]=[];
-  placeModel(b.parts,10,0,20,Math.PI/2,7,undefined,boxes,shapes);
+  placeModel(b.parts,10,0,20,Math.PI/2,7,{stuff:undefined,lit:true},boxes,shapes);
   expect(boxes).toHaveLength(1);expect(shapes).toHaveLength(1);expect(shapes[0]!.shape).toBe('prop-cyl8-50');
   const world=new THREE.Matrix4().makeTranslation(10,0,20).multiply(new THREE.Matrix4().makeRotationY(Math.PI/2));
   for(const [p,part] of [[boxes[0]!,b.parts[0]!],[shapes[0]!,b.parts[1]!]] as const){
@@ -50,6 +50,17 @@ test('placement keeps the authored transform of every part in the world',()=>{
     for(let i=0;i<16;i++)expect(object.matrix.elements[i]).toBeCloseTo(expected.elements[i]!,9);
     expect(p.targetId).toBe(7);
   }
+});
+
+test('unpowered machines darken their lights and screens; stone parts take the stuff colour',()=>{
+  const b=new ModelBuilder();
+  b.box(.5,.1,.5,0x52ff9b,{mat:'emissive'});b.box(.5,.5,.5,0xebe8df);b.box(.5,.5,.5,0x8c5e3a,{mat:'wood'});
+  const lit:Placement[]=[],off:Placement[]=[],shapes:Placement[]=[];
+  placeModel(b.parts,0,0,0,0,1,{stuff:0x777777,stuffColors:new Set([0xebe8df]),lit:true},lit,shapes);
+  placeModel(b.parts,0,0,0,0,1,{stuff:0x777777,stuffColors:new Set([0xebe8df]),lit:false},off,shapes);
+  expect(lit[0]!.color).toBe(0x52ff9b);expect(off[0]!.color).not.toBe(0x52ff9b);
+  expect(lit[1]!.color).toBe(0x777777);expect(lit[2]!.color).not.toBe(0x8c5e3a);
+  expect(off.slice(1)).toEqual(lit.slice(1));
 });
 
 test('the preference is a display choice that defaults to the historical models',()=>{
