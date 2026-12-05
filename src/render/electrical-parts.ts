@@ -13,15 +13,18 @@ import type { Structure, World } from '../sim/types';
 import { WORLD_SCALE } from '../world/scale';
 import type { Placement } from './primitives';
 import {WALL_APPLIANCE_BOTTOM,WALL_APPLIANCE_TOP} from './wall-appliance';
+import {CLASSIC_FRONT,turnPlacements,type RoomFacing} from './room-facing';
 
 /** Parts share the prepared furniture batch. Light is a shared field, never
  * a PointLight or shadow map per appliance. */
-export function electricalParts(world:World,cutaway=false,subjects:readonly Structure[]=world.structures,showHidden=false):Placement[] {
+export function electricalParts(world:World,cutaway=false,subjects:readonly Structure[]=world.structures,showHidden=false,facing?:RoomFacing):Placement[] {
   const out:Placement[]=[];
   const byId=new Map(world.structures.map(s=>[s.id,s]));
   const transmitters=new Set<number>();
   for(const s of world.structures)if(isPowerTransmitter(s.kind))for(const c of footprintCells(s))transmitters.add(c.z*world.width+c.x);
   for(const s of subjects) {
+    // Heaters, pumps and flood lights turn their front towards the room.
+    const from=out.length,turn=facing?.turn(s,CLASSIC_FRONT)??0;
     const on=s.kind==='sun-lamp'?sunLampActive(world,s):isPowerActive(s);
     if(s.kind==='power-conduit'||s.kind==='waterproof-conduit'||showHidden&&s.kind==='hidden-conduit') {
       const hidden=s.kind==='hidden-conduit',waterproof=s.kind==='waterproof-conduit';out.push({targetId:s.id,x:s.x,z:s.z,y:.055,sx:.18,sy:.07,sz:.18,color:hidden?0x79b4b4:waterproof?0x709aab:0xac8258});
@@ -155,6 +158,7 @@ export function electricalParts(world:World,cutaway=false,subjects:readonly Stru
       // Align all three light slats with the top of the smaller front housing.
       for(const dz of [-.25,.05,.35])out.push({targetId:s.id,x:x+.45,z:z+dz,y:1.06,sx:.48,sy:.055,sz:.095,color:0x9eab97});
     }
+    turnPlacements(out,from,s.x,s.z,turn);
   }
   powerLeadParts(world,subjects,out,byId);
   return out;

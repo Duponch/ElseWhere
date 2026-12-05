@@ -39,6 +39,7 @@ import { habitatParts } from './habitat-parts';
 import { sunLampActive } from '../sim/sun-lamp';
 import { ColorManagement } from 'three/webgpu';
 import { artParts } from './art-parts';
+import { RoomFacing } from './room-facing';
 import { drugLabParts } from './drug-lab-parts';
 import { vitalsMonitorParts } from './vitals-monitor-parts';
 import { toolCabinetParts355 } from './tool-cabinet-parts-355';
@@ -68,7 +69,9 @@ import {newConduitParts} from './new-assets/conduit-models';
 export function buildFurniture(source: World, group: THREE.Group, cutaway: boolean, batches: BoxBatches, contextWorld:World=source,showHiddenConduits=false): void {
     // Structures with a model of the new asset set leave the historical
     // producers; their boxes join this batch, other primitives their own.
-    const fresh=newAssetParts(source,contextWorld,showHiddenConduits,cutaway),world=currentAssetSet()==='new'?{...source,structures:source.structures.filter(s=>!drawsNewModel(s))}:source;
+    // Fronts of non-rotating buildings turn towards the room of the complete World.
+    const facing=new RoomFacing(contextWorld);
+    const fresh=newAssetParts(source,contextWorld,showHiddenConduits,cutaway,facing),world=currentAssetSet()==='new'?{...source,structures:source.structures.filter(s=>!drawsNewModel(s))}:source;
     // Walls of every material are drawn linked by WallLayer, never here.
     const bedFrames: Placement[] = [], bedding: Placement[] = [], pillows: Placement[] = [], headboards: Placement[] = [], woodParts: Placement[] = [];
     for (const structure of world.structures) {
@@ -118,7 +121,7 @@ export function buildFurniture(source: World, group: THREE.Group, cutaway: boole
         {targetId:p.building.id,x,z,y:y+.49*scale,sx:.13*scale,sy:.03*scale,sz:.67*scale,color:buildingMaterialColor(p.building.material,0x6f634e)});
     }
     batches.set(group, 'furniture', decorateFurniturePlacements(source, [
-      ...smithyParts267(world), ...brewingParts265(world), ...ventParts(world,cutaway), ...graveParts(world), ...foodWorkstationParts(world), ...electricalParts(contextWorld,cutaway,world.structures,showHiddenConduits), ...passiveCoolerParts(world), ...doorParts(contextWorld,cutaway,world.structures), ...penParts(contextWorld,world.structures), ...campfireParts(world), ...torchLampParts(world), ...recreationParts(world), ...stonecutterParts(world), ...craftingSpotParts(world), ...animalSleepingSpotParts(world), ...researchTailorParts(world), ...industryParts(world), ...habitatParts(world), ...artParts(world), ...drugLabParts(world),
+      ...smithyParts267(world), ...brewingParts265(world), ...ventParts(world,cutaway), ...graveParts(world), ...foodWorkstationParts(world), ...electricalParts(contextWorld,cutaway,world.structures,showHiddenConduits,facing), ...passiveCoolerParts(world), ...doorParts(contextWorld,cutaway,world.structures), ...penParts(contextWorld,world.structures), ...campfireParts(world), ...torchLampParts(world), ...recreationParts(world), ...stonecutterParts(world), ...craftingSpotParts(world), ...animalSleepingSpotParts(world), ...researchTailorParts(world), ...industryParts(world), ...habitatParts(world), ...artParts(world,facing), ...drugLabParts(world),
       ...craterParts439(world), ...shipChunkParts256(world), ...crashedShipParts462(world), ...ancientCasketParts256(world), ...cryptosleepParts271(world), ...ancientMonumentParts256(world), ...localRoadPropParts256(world), ...bedrollParts(world), ...hospitalBedParts(world), ...doubleBedParts(world), ...sleepingSpotParts(world), ...vitalsMonitorParts(world), ...toolCabinetParts355(world), ...eggBoxParts374(world), ...deepDrillingParts(world), ...orbitalParts(world), ...nutrientPasteParts(world), ...biofuelParts(world), ...smeltingParts(world), ...crematoriumParts(world), ...firefoamParts290(world), ...spikeTrapParts(world), ...iedTrapParts357(world), ...hydroponicsParts(world), ...miniTurretBaseParts(world), ...parcels,
       ...woodParts.map(p => ({ ...p, color: p.color ?? 0xa38559 })),
       ...bedFrames.map(p => ({ ...p, color: p.color ?? 0x795d41 })), ...bedding.map(p => ({ ...p, color: p.color??0xc7a977 })),
@@ -133,8 +136,8 @@ export function buildFurniture(source: World, group: THREE.Group, cutaway: boole
 
 /** Every part of the structures drawn with a new model. Fences and conduits
  * link to their neighbours in the complete World, like their old producers. */
-function newAssetParts(source:World,contextWorld:World,showHiddenConduits:boolean,cutaway:boolean):{boxes:Placement[];shapes:Placement[]} {
-  const fresh=newModelParts(source,cutaway);
+function newAssetParts(source:World,contextWorld:World,showHiddenConduits:boolean,cutaway:boolean,facing=new RoomFacing(contextWorld)):{boxes:Placement[];shapes:Placement[]} {
+  const fresh=newModelParts(source,cutaway,facing);
   if(currentAssetSet()==='new'){
     newPenParts(contextWorld,source.structures,fresh.boxes,fresh.shapes);
     newConduitParts(contextWorld,source.structures,showHiddenConduits,fresh.boxes,fresh.shapes);

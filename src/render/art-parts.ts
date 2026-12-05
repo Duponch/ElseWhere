@@ -2,15 +2,17 @@ import type { World } from '../sim/types';
 import { buildingMaterialColor } from './building-material-color';
 import type { Placement } from './primitives';
 import { WORLD_SCALE } from '../world/scale';
+import { CLASSIC_FRONT, type RoomFacing } from './room-facing';
 
 /** Static carved forms and a manual sculpting table in the resident box batch.
  * Shapes are expanded only when structure content changes. */
-export function artParts(world:World):Placement[] {
+export function artParts(world:World,facing?:RoomFacing):Placement[] {
   const parts:Placement[]=[];
   for(const structure of world.structures){
     const kind=structure.kind;
     if(kind!=='art-bench'&&kind!=='small-sculpture'&&kind!=='large-sculpture'&&kind!=='grand-sculpture')continue;
-    const {x,z,id}=structure,ry=structure.orientation*Math.PI/2,cos=Math.cos(ry),sin=Math.sin(ry);
+    // A sculpture turns its face towards the room (room-facing.ts).
+    const {x,z,id}=structure,ry=(structure.orientation+(facing?.turn(structure,CLASSIC_FRONT)??0))*Math.PI/2,cos=Math.cos(ry),sin=Math.sin(ry);
     const stone=buildingMaterialColor(structure.material,0x9b7e58)??0x9b7e58;
     const trim=shade(stone,.7);
     const scale=kind==='grand-sculpture'?1.65:1,offset=kind==='grand-sculpture'?.5:0;
