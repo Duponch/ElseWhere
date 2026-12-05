@@ -18,6 +18,7 @@ import type { AnimationDetail } from './AnimationDetail';
 import { NaturalAnimationCache, NaturalPhasePalette } from './natural-animation-cache';
 import {GrassCoverDraw379} from './GrassCoverDraw379';
 import type {GroundFilthTint} from './GroundFilthTint';
+import { currentAssetSet } from './asset-set';
 
 /** AntSystem-inspired GPU blades, indexed by stable world cell and slot.
  * This is scenery: no Resource, job, save or simulation RNG. Four vertices/two
@@ -174,6 +175,18 @@ export function groundGrassPixels(world: GroundWorld): Uint8Array<ArrayBuffer> {
 
 function bladeGeometry(): THREE.InstancedBufferGeometry {
   const geometry = new THREE.InstancedBufferGeometry();
+  if (currentAssetSet() === 'new') {
+    // New asset set: a faceted blade folded along its midrib with a pointed
+    // tip, still two triangles, so it keeps a silhouette seen edge-on.
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute([
+      -.033, 0, 0, .033, 0, 0, 0, 0, .014, 0, 1, .029,
+    ], 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, .5, 0, .5, 1], 2));
+    geometry.setIndex([0, 3, 2, 2, 3, 1]);
+    geometry.instanceCount = 0;
+    return geometry;
+  }
   geometry.setAttribute('position', new THREE.Float32BufferAttribute([
     -.033, 0, 0, .033, 0, 0, -.00375, 1, .029, .00375, 1, .029,
   ], 3));

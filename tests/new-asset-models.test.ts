@@ -255,3 +255,26 @@ test('every animal species compiles from the kit in the new set, with its native
   }
   expect(failures).toEqual([]);
 });
+
+test('mechanoids keep their parts, bones and the resident box limit in the new set',async()=>{
+  const {SCYTHER_VISUAL_PARTS,SCYTHER_MAX_VISUAL_BOXES}=await import('../src/render/scyther-geometry');
+  const {LANCER_VISUAL_PARTS,PIKEMAN_VISUAL_PARTS}=await import('../src/render/ranged-mech-geometry');
+  const {newMechParts}=await import('../src/render/new-assets/mech-models');
+  for(const parts of [SCYTHER_VISUAL_PARTS,LANCER_VISUAL_PARTS,PIKEMAN_VISUAL_PARTS]){
+    const fresh=newMechParts(parts);
+    expect(fresh.length).toBeLessThanOrEqual(SCYTHER_MAX_VISUAL_BOXES);
+    expect(new Set(fresh.map(p=>`${p.part}:${p.bone}`))).toEqual(new Set(parts.map(p=>`${p.part}:${p.bone}`)));
+    expect(fresh.some(p=>p.color===0xff3b30||p.color===0xff4c42)).toBe(true);
+  }
+});
+
+test('held weapons take the reference palette only in the new set',async()=>{
+  const {newHeldWeaponColor}=await import('../src/render/new-assets/held-weapons');
+  expect(newHeldWeaponColor(0x5596bf)).toBe(0x52f2ff);
+  expect(newHeldWeaponColor(0x725740)).toBe(0x6b472b);
+  expect(newHeldWeaponColor(0x667277)).toBe(0x454e59);
+  const {origamiHumanParts}=await import('../src/render/origami/human-geometry');
+  const classic=origamiHumanParts().filter(p=>p.id.startsWith('weapon-')).map(p=>p.color);
+  const fresh=withAssetSet('new',()=>origamiHumanParts().filter(p=>p.id.startsWith('weapon-')).map(p=>p.color));
+  expect(fresh.length).toBe(classic.length);expect(fresh).not.toEqual(classic);
+});
