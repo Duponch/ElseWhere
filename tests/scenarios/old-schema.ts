@@ -117,7 +117,8 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * Schema 507's actual loose eggs and weapons keep their manifests and stuff
  * receipts for rejection. For a neutral fixture, prepare the older arrival.
  * From 511 keep the water effects and marked deadline lane for rejection.
- * Neutral water fixtures use the original spawn-only queue. */
+ * Neutral water fixtures use the original spawn-only queue. From 512 the
+ * actual loose apparel receipts keep their stuff and pigment for rejection. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;
