@@ -58,7 +58,9 @@ for(const id of Object.keys(CLASSIC_STARTS_436) as ClassicScenario436[]){
   // The projection removes the future convention for valid historic fixtures.
   // Reinsert the actual future identity to exercise this strict refusal.
   const historical=JSON.parse(asOldSchema(json,NATIVE_STARTING_HUMAN_SCHEMA_496-1)) as World;
-  const original=w.worldPawns!.owners.find(o=>o.startingPawnLeftBehind&&o.actor.nativeHuman?.startingName496)!.actor;
+  const owner=w.worldPawns!.owners.find(o=>o.kind==='human'&&o.startingPawnLeftBehind&&o.actor.nativeHuman?.startingName496);
+  if(owner?.kind!=='human')throw Error('Missing native starting identity');
+  const original=owner.actor;
   const future=historical.worldPawns!.owners.find(o=>o.actor.id===original.id)!.actor;
   Object.assign(future,{nativeHuman:original.nativeHuman,name:original.name});
   expect(()=>deserializeWorld(JSON.stringify(historical))).toThrow('Invalid version495 save');

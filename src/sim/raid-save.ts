@@ -145,7 +145,9 @@ export function validateRaids(w:World,version:number,ids:Set<number>):string[] {
       if(version>=RAID_DRIFTER_GEAR_SCHEMA_529){
         // A departing body retains every actual equipped, worn and inventory
         // Thing. Check the pile fields and its ordinary ownership and shape.
-        if(!object(i)||!keys(i,departurePileKeys)||!integer(i.id,1,w.nextId-1)||ids.has(i.id)||!object(i.owner)||!keys(i.owner,['type','pawnId'])||i.owner.pawnId!==d.pawnId||!['apparel','equipment','inventory'].includes(String(i.owner.type))||validatePileRecordShape(i,w,version,Number(d.tick)).length){valid=false;continue;}
+        if(!object(i)||!keys(i,departurePileKeys)||!integer(i.id,1,w.nextId-1)||ids.has(i.id)||!object(i.owner)||!keys(i.owner,['type','pawnId'])
+          ||i.owner.type!=='apparel'&&i.owner.type!=='equipment'&&i.owner.type!=='inventory'||i.owner.pawnId!==d.pawnId
+          ||validatePileRecordShape(i,w,version,Number(d.tick)).length){valid=false;continue;}
         ids.add(i.id);
         if(object(i.innerResource)){
           const innerId=Number(i.innerResource.id);
