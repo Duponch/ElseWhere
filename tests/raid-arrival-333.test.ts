@@ -80,7 +80,12 @@ function find(base:World,points:number,want:(g:RaidGroup,originalCount:number)=>
 const roundTrip=(w:World)=>{const saved=serializeWorld(w);expect(serializeWorld(deserializeWorld(saved))).toBe(saved);};
 
 test('a born Smart Lord spends 95 percent, retains its authority across a reload and is future content at 476',()=>{
- const points=700,{w,group}=find(colony(false),points,(g,originalCount)=>g.smart477===true&&g.arrival333?.mode==='edge-walk-in'&&g.members.length!==originalCount);
+ // Generate this historical boundary under its actual gear rules. Drifters
+ // born since 529 can carry knives that 476 must independently refuse.
+ const baseline=colony(false),points=700;
+ const beforeGear=deserializeWorld(asOldSchema(serializeWorld(baseline),477));setVersion(beforeGear,477);
+ const {w,group}=find(beforeGear,points,(g,originalCount)=>g.smart477===true&&g.arrival333?.mode==='edge-walk-in'&&g.members.length!==originalCount);
+ setVersion(w,SCHEMA_VERSION);
  expect(group.composition?.budget).toBe(665);
  expect(group.stage330).toBeUndefined();
  expect(w.pawns.filter(p=>p.raid?.group===group.id).every(p=>smartRaid477(w,p)===group)).toBe(true);
