@@ -76,7 +76,7 @@ import { veterinaryCareSpeciesAllowed,veterinaryNeedsRest } from './veterinary-r
 import { adultAgeTicks, advanceAnimalLife, animalFoodPerDay, animalLifeStage, animalNutritionMax } from './animal-life.ts';
 import { atMapEdge,cancelAnimalExit,exitSuppressed,finishAnimalExits,stopExitTargeting,timedWildAnimalExit,WILDLIFE_EXIT_FOOD_CHECK } from './wildlife-exit.ts';
 import { animalPreyCandidates,animalPredationTarget,reconcileAnimalPredation,cancelAnimalPredation } from './wildlife-predation.ts';
-import {foodRouting379 as foodRouting} from './animal-food-routing-379.ts';
+import {foodRouting379 as foodRouting,type AnimalFoodContactScratch379} from './animal-food-routing-379.ts';
 import {closedResourceIdentityLookup} from './resource-mutation-journal.ts';
 import {terrainJournalReadOwner} from './terrain-read-scope.ts';
 import {withWildlifeServiceReservationCandidates379} from './service-reservations.ts';
@@ -199,10 +199,20 @@ export function reconcileWildlife(world:World,resourcesById?:ReadonlyMap<number,
     }
   }
 }
+const MAX_IDLE_FOOD_CONTACTS379=8192;
+let idleFoodContacts379:AnimalFoodContactScratch379|undefined;
 export function advanceWildlife(world:World,duckFlyerServices:DuckFlyerServices256={hitRoof:hitSkyfallerRoof256}):void {
-  withWildlifeServiceReservationCandidates379(world,()=>advanceWildlifePass379(world,duckFlyerServices));
+  // The goal buffers contain coordinates only. The synchronous route reader
+  // reconstructs fresh path cells and never installs a contact in the World.
+  const foodContacts=idleFoodContacts379??{points:[],goals:[]};idleFoodContacts379=undefined;
+  try{withWildlifeServiceReservationCandidates379(world,()=>advanceWildlifePass379(world,duckFlyerServices,foodContacts));}
+  finally{
+    if(foodContacts.points.length>MAX_IDLE_FOOD_CONTACTS379)foodContacts.points.length=MAX_IDLE_FOOD_CONTACTS379;
+    if(foodContacts.goals.length>MAX_IDLE_FOOD_CONTACTS379)foodContacts.goals.length=MAX_IDLE_FOOD_CONTACTS379;
+    idleFoodContacts379=foodContacts;
+  }
 }
-function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices256):void {
+function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices256,foodContacts:AnimalFoodContactScratch379):void {
   // Schema 377: roped animals follow their handler whatever its own turn.
   if(isLeadSchema377(world.schemaVersion))advanceRopes377(world);
   const s=world.wildlife;if(!s)return;advanceGeographicRenewal262(world,(species,cell,nextDecision,flyIn)=>addAnimal(world,s,species,cell,nextDecision,flyIn));advancePopulation(world,s);advanceAnimalLife(world);advanceEggLayers256(world);if(!s.animals.length){advanceDuckFlyers256(world,duckFlyerServices);return;}
@@ -434,7 +444,7 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
       const timed=timedWildAnimalExit(a,world.tick);let checked=timed&&arrived;
       if((arrived||!a.path.length||world.tick>=a.exiting.nextFoodCheck)&&a.nextDecision<=world.tick&&searches<1){
         searches++;
-        const food=timed?[]:animalFoods(world,a,readArea),routing=foodRouting(world,a,food),route=species.predator
+        const food=timed?[]:animalFoods(world,a,readArea),routing=foodRouting(world,a,food,foodContacts),route=species.predator
           ?getNav(a).foodPreyOrExitRoute(a,routing.goals,animalPreyCandidates(world,a),true,routing.rank)
           :getNav(a).foodOrExitRoute(a,routing.goals,routing.rank);
         if(route?.kind==='prey'){
@@ -470,7 +480,7 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     const n=getNav(a);
     if(a.food<nutrition*wantFood&&searches<1) {
       searches++;
-      const food=animalFoods(world,a,readArea),routing=foodRouting(world,a,food),goals=routing.goals;
+      const food=animalFoods(world,a,readArea),routing=foodRouting(world,a,food,foodContacts),goals=routing.goals;
       const choice=species.predator?n.foodPreyOrExitRoute(a,goals,animalPreyCandidates(world,a),a.food<=0&&!a.domestic&&!a.confusion,routing.rank):a.food<=0&&!a.domestic&&!a.confusion?n.foodOrExitRoute(a,goals,routing.rank):undefined;
       if(choice?.kind==='prey'){
         a.predation={targetId:choice.targetId!,startedAtCore:world.tick*10,firstHit:true};a.path=choice.path;a.state='moving';a.nextDecision=world.tick;continue;
