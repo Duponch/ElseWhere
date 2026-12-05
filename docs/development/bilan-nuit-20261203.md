@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 55 sont terminés et intégrés à main, qui passe au schéma 512. L'import 56 est en cours.
-- **Performances :** perf17 à perf51 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42, perf50 et perf51 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf52 est en cours.
+- **Performances :** perf17 à perf52 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42 et perf50 à perf52 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf53 est en cours.
 - **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
@@ -440,7 +440,8 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - essai retiré : dédupliquer les contacts alimentaires de la faune divise leur nombre par 2,5 et gagne 0,6 à 0,9 ms sur les recherches, mais le CPU total des Forges monte de 4,8 à 6,5 ms (même la préparation, au code inchangé, monte de 2,5 à 3 ms) ;
   - le champ pondéré isolé coûte 2,9 à 3,6 ms aux Forges, dont 1,4 ms dans sa boucle et 0,9 ms de lecture des colonnes de coût.
   - La garde mémoire a refusé trois départs (0,37, 1,86 et 1,65 Gio libres) : la machine manque de mémoire quand plusieurs contrôles tournent ensemble.
-- **perf52 :** économies exactes dans la boucle du champ pondéré et ses lectures de coût, avec des blocs plus longs pour resserrer les intervalles de mesure.
+- **perf52 (mesures seules) :** le banc des Forges est resserré (huit paires de 144 macro-ticks, tas stabilisé avant le chronomètre) : l'intervalle du CPU moyen passe de [−4,5 ; +2,4] à [−2,3 ; −0,2] ms par macro-tick, soit environ ±1 ms. La hausse de la préparation vue dans perf51 ne se reproduit pas ; le ramasse-miettes explique une partie des fluctuations. Deux essais sur le champ pondéré (lecture des colonnes de coût, borne des couches additives) sont retirés : ils ne baissent pas le temps local.
+- **perf53 :** mesurer le temps passé dans le ramasse-miettes et les allocations par système aux Forges, puis réduire les plus grosses allocations sans changer le résultat.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
