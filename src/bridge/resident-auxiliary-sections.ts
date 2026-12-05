@@ -112,12 +112,12 @@ export class ResidentAuxiliaryEncoder {
  private epoch=0;private revision=0;private tick=-1;
  private previous:Partial<Record<ResidentAuxiliaryKey,Presence>>={};
  private previousStockpileRevision?:object;
- private readonly filth=new ResidentFilthEncoder();
+ private readonly filth:ResidentFilthEncoder;
  private readonly motion=new ResidentMotionEncoder();
  private readonly actors=new ResidentActorsEncoder();
  private readonly resources=new ResidentResourceRowsEncoder379();
  private readonly retained:ResidentFullRetainedEncoder379|undefined;
- constructor(private readonly compactActors=false,private readonly compactResources=false,private readonly ownedStructures=false,private readonly sourceOwner?:object){if(sourceOwner)this.retained=new ResidentFullRetainedEncoder379(sourceOwner);}
+ constructor(private readonly compactActors=false,private readonly compactResources=false,private readonly ownedStructures=false,private readonly sourceOwner?:object){this.filth=new ResidentFilthEncoder(sourceOwner);if(sourceOwner)this.retained=new ResidentFullRetainedEncoder379(sourceOwner);}
  clear():void {this.epoch=this.revision=0;this.tick=-1;this.previous={};this.previousStockpileRevision=undefined;this.filth.clear();this.motion.clear();this.actors.clear();this.resources.clear();this.retained?.clear();}
  capture(packet:SnapshotMessage<true>,actualSource?:World):{publication:ResidentAuxiliaryPublication;auxiliary:ResidentAuxiliaryDelta} {
   const checkpoint=packet.kind==='checkpoint';
@@ -149,7 +149,7 @@ export class ResidentAuxiliaryEncoder {
   const actors=this.compactActors?this.actors.prepare(resources?.packet??source):undefined;
   const motion=this.motion.prepare(actors?.packet??resources?.packet??source);
   const retained=this.retained?.prepare(motion.publication,actualSource);
-  const captured=this.filth.capture(retained?.publication??motion.publication);
+  const captured=this.filth.capture(retained?.publication??motion.publication,actualSource);
   this.motion.commit(motion);
   if(actors)this.actors.commit(actors);
   if(retained)this.retained!.commit(retained);

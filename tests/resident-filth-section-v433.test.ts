@@ -4,6 +4,7 @@ import {fixture} from './resident-presentation-fixtures-v427';
 import {addFilth,advanceFilth,removeFilth} from '../src/sim/filth';
 import type {World} from '../src/sim/types';
 import {newCorePathBudget297} from '../src/sim/core-path-budget-297';
+import {withJournalTerrainReadScope} from '../src/sim/terrain-read-scope';
 import {ResidentFilthEncoder,ResidentFilthFrameOwner,readResidentFilthFrame,type ResidentFilthDelta,type ResidentFilthPublication} from '../src/bridge/resident-filth-section';
 import {FilthPresentationPieces} from '../src/render/filth-presentation-pieces';
 
@@ -56,6 +57,35 @@ test('same-tick row edits and exact physical nextCheckCore changes keep the orde
  expect(readResidentFilthFrame(c.world)!.itemsToken).not.toBe(readResidentFilthFrame(b.world)!.itemsToken);
  expect(readResidentFilthFrame(b.world)!.visualToken).not.toBe(readResidentFilthFrame(a.world)!.visualToken);
  expect(b.world.filth!.items[0]!.nextCheckCore).toBe(before.tick*10+5);
+});
+
+test('owned rows emit the same clock column and full edits as exhaustive capture',()=>{
+ const h=harness(),scope={},owned=new ResidentFilthEncoder(scope),exhaustive=new ResidentFilthEncoder();
+ const capture=()=>{
+  const packet=h.encoder.encode(h.world,0,1);
+  const result=withJournalTerrainReadScope(scope,()=>owned.capture(packet,h.world));
+  expect(result).toStrictEqual(exhaustive.capture(packet));
+  return result.filth.section;
+ };
+ const row=h.world.filth!.items[0]!;
+ row.nextCheckCore=0;
+ capture();
+ const unchanged=capture();
+ expect(unchanged).toMatchObject({mode:'items',upserted:[]});
+ expect(unchanged).not.toHaveProperty('clocks');
+ row.nextCheckCore=10;
+ expect(capture()).toMatchObject({mode:'items',upserted:[],clocks:[row.id,10]});
+ row.nextCheckCore=0;
+ capture();
+ row.nextCheckCore=-0;
+ const signedZero=capture();
+ expect(signedZero).toMatchObject({mode:'items',upserted:[row]});
+ expect(signedZero).not.toHaveProperty('clocks');
+ row.nextCheckCore=15;
+ row.thickness++;
+ const changed=capture();
+ expect(changed).toMatchObject({mode:'items',upserted:[row]});
+ expect(changed).not.toHaveProperty('clocks');
 });
 
 test('replacement clones, key order, insertion, removal, reorder, empty and reactivation reconstruct the same public projection',()=>{
