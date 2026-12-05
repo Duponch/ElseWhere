@@ -1,7 +1,7 @@
 import {expect,test} from 'vitest';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots';
 import {ResidentSectionPhaseEncoder,type ResidentGraphicRetention} from '../src/bridge/resident-section-phase';
-import {captureSectionValues,prepareSectionEdits,ResidentSectionValues,restoreSectionEdits} from '../src/bridge/resident-section-journal';
+import {captureSectionValues,prepareSectionEdits,ResidentSectionValues,restorePreparedSectionValue,restoreSectionEdits} from '../src/bridge/resident-section-journal';
 import {ResidentAuxiliaryEncoder} from '../src/bridge/resident-auxiliary-sections';
 import {captureNativeMessageForDeferred297} from '../src/bridge/native-message-capture';
 import {ResidentMotionRecorder} from '../src/bridge/resident-motion';
@@ -113,6 +113,20 @@ test('the resident predecessor retains sealed rows and owns only the changed dat
  const malformed={jobs:0,flora:0};
  expect(values.restore(malformed,{jobs:changes.jobs,flora:{fields:[['other',1]]}},second)).toBeUndefined();
  expect(malformed).toEqual({jobs:0,flora:0});
+});
+
+test('empty producer edits reuse the predecessor but still go through ordinary admission on receipt',()=>{
+ const owned=new ResidentSectionValues();
+ const world={jobs:[{id:2}],flora:{scan:4},worldPawns:{owners:[{actor:{id:5}}]}};
+ const before=owned.capture(world),edits=prepareSectionEdits({world},world,before)!;
+ expect(edits).toStrictEqual({jobs:{length:1,rows:[]},flora:{fields:[]},worldPawns:{fields:[],owners:{length:1,rows:[]}}});
+ expect(restorePreparedSectionValue('jobs',edits.jobs!,before)).toBe(before.jobs);
+ expect(restorePreparedSectionValue('flora',edits.flora!,before)).toBe(before.flora);
+ expect(restorePreparedSectionValue('worldPawns',edits.worldPawns!,before)).toBe(before.worldPawns);
+ const destination={jobs:0,flora:0,worldPawns:0};
+ expect(owned.restore(destination,edits,before)).toStrictEqual(world);
+ const shortened=restorePreparedSectionValue('jobs',{length:0,rows:[]},before);
+ expect(shortened).toStrictEqual([]);expect(shortened).not.toBe(before.jobs);
 });
 
 test('a deferred section reuses only its own detached rows and still validates ordered edits',()=>{

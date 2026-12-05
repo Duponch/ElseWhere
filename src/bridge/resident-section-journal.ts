@@ -212,6 +212,22 @@ export function prepareSectionEdits(packet: object, world: Data, before: Section
   return selected.size>shared.size?changes:undefined;
 }
 
+/** Fixed producer only: the edit was just built by prepareSectionEdits from
+ * this predecessor. An empty edit has no incoming data to clone or splice.
+ * It still travels on the wire and the receiver validates it as usual. */
+export function restorePreparedSectionValue(key: SectionKey, edit: SectionChange, before: SectionValues): object | undefined {
+  const prior = before[key];
+  if ('rows' in edit) {
+    if (Array.isArray(prior) && !edit.rows.length && edit.length === prior.length) return prior;
+  } else if (record(prior) && !edit.fields.length && !edit.history) {
+    const owners = edit.owners;
+    if (!owners || key === 'worldPawns' && Array.isArray(prior.owners) && !owners.rows.length && owners.length === prior.owners.length) {
+      return prior;
+    }
+  }
+  return restoreSectionEdits({[key]: 0}, {[key]: edit}, before)?.[key];
+}
+
 function ordinaryFields(value: unknown, keys: readonly string[]): value is Data {
   return record(value) && Reflect.ownKeys(value).length === keys.length && keys.every(key => {
     const field = Object.getOwnPropertyDescriptor(value, key);

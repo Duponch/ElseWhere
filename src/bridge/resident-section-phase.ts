@@ -1,5 +1,5 @@
 import type {SnapshotMessage} from './snapshots';
-import {captureSectionValues,prepareSectionEdits,ResidentSectionValues,restoreSectionEdits,type SectionEdits,type SectionValues} from './resident-section-journal';
+import {captureSectionValues,prepareSectionEdits,ResidentSectionValues,restorePreparedSectionValue,type SectionEdits,type SectionValues} from './resident-section-journal';
 import {capturedResidentJobRows379} from './resident-auxiliary-sections';
 
 type Packet=SnapshotMessage<true>;
@@ -59,8 +59,8 @@ export class ResidentSectionPhaseEncoder {
    // may have replaced a section; its canonical version still needs a copy.
    if(sections&&before&&encodedWorld)for(const key of Object.keys(sections) as (keyof SectionEdits)[]){
     if(encodedWorld[key]!==(packet.world as unknown as Record<string,unknown>)[key])continue;
-    const kept=restoreSectionEdits({[key]:0},{[key]:sections[key]},before);
-    if(kept)Object.assign(restored??={},kept);else if(shared.some(name=>name===key))delete sections[key];
+    const kept=restorePreparedSectionValue(key,sections[key]!,before);
+    if(kept)(restored??={})[key]=kept;else if(shared.some(name=>name===key))delete sections[key];
    }
    const carriesSections=sections&&Object.keys(sections).length>0;
    if(calm||carriesSections||retainGraphics==='actors')phase={epoch:next.epoch,baseRevision:previous.revision,revision:next.revision,fromCore:previous.core,toCore:next.core,
