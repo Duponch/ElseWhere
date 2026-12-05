@@ -137,7 +137,7 @@ test('wall relief follows the material, the cut and only real wall changes',()=>
 test('furniture builds route the new models and leave the historical set untouched',()=>{
   const world=createWorld(3,24,24);
   world.structures=[{id:900,kind:'research-bench',x:8,z:8,orientation:0,footprint:'standard',material:'wood'} as Structure,
-    {id:901,kind:'game-of-ur-board',x:14,z:14,orientation:0,footprint:'standard',material:'wood'} as Structure];
+    {id:901,kind:'stool',x:14,z:14,orientation:0,footprint:'standard',material:'wood'} as Structure];
   const capture=()=>{const out=new Map<string,Placement[]>();buildFurniture(world,new THREE.Group(),false,{set:(_g:THREE.Group,key:string,items:Placement[])=>out.set(key,items)} as unknown as BoxBatches);return out;};
   const classic=capture();
   expect(classic.has('furniture-shapes')).toBe(false);
@@ -146,10 +146,12 @@ test('furniture builds route the new models and leave the historical set untouch
   const fresh=withAssetSet('new',capture);
   const newResearch=fresh.get('furniture')!.filter(p=>p.targetId===900);
   expect(newResearch).not.toEqual(classicResearch);
-  expect(fresh.get('furniture-shapes')!.every(p=>p.targetId===900&&p.shape)).toBe(true);
-  // A kind without a new model keeps exactly its historical parts.
+  expect(fresh.get('furniture-shapes')!.every(p=>(p.targetId===900||p.targetId===901)&&p.shape)).toBe(true);
+  // Every structure now has a new model; the historical set is drawn again
+  // unchanged once the preference returns to it.
   expect(classic.get('furniture')!.filter(p=>p.targetId===901).length).toBeGreaterThan(0);
-  expect(fresh.get('furniture')!.filter(p=>p.targetId===901)).toEqual(classic.get('furniture')!.filter(p=>p.targetId===901));
+  expect(fresh.get('furniture-shapes')!.some(p=>p.targetId===901)).toBe(true);
+  expect(capture()).toEqual(classic);
 });
 
 test('created models show the real fuel, switch and sheet state of their structure',()=>{

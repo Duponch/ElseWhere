@@ -107,9 +107,10 @@ export function buildFurniture(source: World, group: THREE.Group, cutaway: boole
         woodParts.push({ targetId:structure.id, color, x: x + lx * Math.cos(ry) + lz * Math.sin(ry), z: z + lz * Math.cos(ry) - lx * Math.sin(ry), y: (height - 0.09) / 2, sx: 0.09, sy: height - 0.09, sz: 0.09, ry });
       }
     }
-    const surfaces=pileSurfaces(world);
+    // Packed furniture rests on every surface, new models included.
+    const surfaces=pileSurfaces(source);
     const parcels:Placement[]=[];
-    for(const p of world.packed)if(p.owner.type==='ground') {
+    for(const p of source.packed)if(p.owner.type==='ground') {
       const s=surfaces.get(p.owner.z*world.width+p.owner.x),scale=s?.scale??1;
       const x=p.owner.x+(s?.x??0),z=p.owner.z+(s?.z??0),y=s?.y??0;
       if(p.building.kind==='bedroll'){parcels.push(...packedBedrollParts(p.building,x,z,y,scale));continue;}

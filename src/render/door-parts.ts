@@ -81,6 +81,20 @@ export function doorParts(world:World,cutaway:boolean,subjects:readonly World['s
   for(const s of subjects)if(isRoomDoor(s.kind)) {
     const axis=axes.get(s.z*world.width+s.x)??0;
     const ry=axis*Math.PI/2;
+    if(s.kind==='ornate-door'&&currentAssetSet()==='new'){
+      // Reference style: square dark posts with gold bands, a lintel block
+      // capped in gold and a low pediment; the leaves stay the door layer's.
+      const other=ornateDoorSecondCell414(s),x=(s.x+other.x)/2,z=(s.z+other.z)/2,post=shade(doorLeafColor(s.material),.56);
+      for(const side of [-1,1]){
+        const px=x+side*.97*Math.cos(ry),pz=z-side*.97*Math.sin(ry);
+        parts.push({targetId:s.id,x:px,z:pz,y:openingTop/2,sx:.18,sy:openingTop,sz:.44,ry,color:post},
+          {targetId:s.id,x:px,z:pz,y:openingTop*.72,sx:.21,sy:.07,sz:.47,ry,color:0xe3b448},
+          {targetId:s.id,x:px,z:pz,y:.06,sx:.24,sy:.12,sz:.50,ry,color:0x3b3530});
+      }
+      if(!cutaway)parts.push({targetId:s.id,x,z,y:(openingTop+lintelTop)/2,sx:2.12,sy:lintelTop-openingTop,sz:.46,ry,color:post},
+        {targetId:s.id,x,z,y:lintelTop-.02,sx:2.16,sy:.05,sz:.50,ry,color:0xe3b448});
+      continue;
+    }
     if(s.kind==='ornate-door'){
       const other=ornateDoorSecondCell414(s),x=(s.x+other.x)/2,z=(s.z+other.z)/2,color=shade(doorLeafColor(s.material),.68);
       if(!cutaway)parts.push({targetId:s.id,x,z,y:(openingTop+lintelTop)/2,sx:1.98,sy:lintelTop-openingTop,sz:.42,ry,color});

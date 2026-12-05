@@ -173,6 +173,36 @@ const MODELS:Readonly<Partial<Record<Structure['kind'],NewModel>>>={
   'electric-crematorium':{build:C.buildCrematorium,turn:2,stuff:[C.CREMATORIUM_BODY,0x9a958f],anchors:{hatch:[0,0.68,0.88],smoke:[0.92,2.18,-0.40]}},
   'wall-torch':{build:C.buildWallTorch(WORLD_SCALE.lampHeight+.35,true),variant:s=>s.fuel?.ticks?undefined:{key:'out',build:C.buildWallTorch(WORLD_SCALE.lampHeight+.35,false)}},
   'moisture-pump':{build:C.buildMoisturePump},
+  // Ship parts in the reference ship's palette; the reactor core shows the
+  // reactor's real phase, the engine keeps no flame before launch.
+  'ship-reactor':{build:A.buildShipReactor6x7('idle'),variant:s=>{const phase=s.shipReactor275?.state;return phase?{key:phase,build:A.buildShipReactor6x7(phase)}:undefined;}},
+  'ship-engine':{build:R.buildShipEngine,turn:2,animated:false},
+  'ship-beam':{build:C.buildShipBeam},
+  'ship-computer':{build:R.buildShipComputerCore},
+  'ship-sensors':{build:C.buildShipSensors},
+  'ship-cryptosleep-casket':{build:R.buildCryptosleepCasket},
+  // Ruins and impacts found on the map.
+  'crater-small':{build:C.buildCrater(2)},
+  'crater-medium':{build:C.buildCrater(3)},
+  'crater-large':{build:C.buildCrater(5)},
+  'ship-chunk':{build:C.buildShipChunk},
+  'ancient-cryptosleep-casket':{build:C.buildAncientCasket},
+  'ancient-road-barrier':{build:C.buildRoadBarrier},
+  'ancient-road-lamp':{build:C.buildRoadLamp},
+  'watermill-generator':{build:C.buildWatermill},
+  'rocket-swarm-turret':{build:C.buildRocketSwarmLauncher},
+  'hoopstone-ring':{build:C.buildHoopstoneRing},
+  'game-of-ur-board':{build:C.buildGameOfUr},
+  // Spots: markers on the ground, the sleeping ropes in the owner's colour.
+  'sleeping-spot':{build:C.buildSleepingSpot(1,false),recolor:{[C.SPOT_ROPE]:bedSheet},variant:s=>s.medical?{key:'medical',build:C.buildSleepingSpot(1,true)}:undefined},
+  'double-sleeping-spot':{build:C.buildSleepingSpot(2,false),recolor:{[C.SPOT_ROPE]:bedSheet}},
+  'crafting-spot':{build:C.buildWorkSpot(false)},
+  'butcher-spot':{build:C.buildWorkSpot(true)},
+  'party-spot':{build:C.buildPartySpot},
+  'marriage-spot':{build:C.buildMarriageSpot},
+  'caravan-packing-spot':{build:C.buildCaravanPackingSpot},
+  // A mechanoid drop pod: the transport capsule in dark steel, red lights.
+  'active-mech-drop-pod':{build:A.buildTransportPodCapsule,recolor:{0xdce4eb:()=>0x5c6370,0xc94238:()=>0x3a3f47,0x62f2ff:()=>0xff4c42}},
 };
 
 const compiled=new Map<string,readonly ModelPart[]>();

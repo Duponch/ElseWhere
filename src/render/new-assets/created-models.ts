@@ -341,3 +341,206 @@ export function buildAnimalSleepingBox(b:ModelBuilder):void {
   b.box(0.80, 0.14, 0.06, WOOD, { pos: [0, 0.11, 0.40], mat: 'wood' });
   b.cyl(0.32, 0.34, 0.06, 8, 0xc9a85c, { pos: [0, 0.11, 0] });
 }
+
+/** Ship structural beam (2×6): a white plasteel spine on a dark keel, gold
+ * edge strips and cross ribs, in the reference ship's palette. */
+export function buildShipBeam(b:ModelBuilder):void {
+  b.box(1.86, 0.20, 5.86, 0x303842, { pos: [0, 0.10, 0], mat: 'metal' });
+  b.taper(1.24, 5.60, 1.52, 5.72, 0.86, 0xdce5ec, { pos: [0, 0.63, 0], mat: 'metal' });
+  for (const sx of [-0.70, 0.70]) b.box(0.10, 0.12, 5.70, GOLD, { pos: [sx, 0.38, 0], mat: 'metal' });
+  b.box(0.52, 0.18, 5.64, 0x45505c, { pos: [0, 1.15, 0], mat: 'metal' });
+  for (const sz of [-2.25, -0.75, 0.75, 2.25]) {
+    b.box(1.66, 0.22, 0.22, 0xe2eaf0, { pos: [0, 0.98, sz], mat: 'metal' });
+    b.box(0.60, 0.04, 0.12, GOLD, { pos: [0, 1.26, sz], mat: 'metal' });
+  }
+  for (const sz of [-2.78, 2.78]) b.box(1.72, 1.10, 0.18, 0x5c6773, { pos: [0, 0.65, sz], mat: 'metal' });
+}
+/** Ship sensor cluster (2×2): a plasteel pedestal, a raised dish and a mast
+ * light, in the reference ship's palette. */
+export function buildShipSensors(b:ModelBuilder):void {
+  b.box(1.86, 0.20, 1.86, 0x2b333c, { pos: [0, 0.10, 0], mat: 'metal' });
+  b.taper(1.30, 1.30, 1.62, 1.62, 0.56, 0xe2eaf0, { pos: [0, 0.48, 0], mat: 'metal' });
+  b.cyl(0.58, 0.64, 0.14, 8, GOLD, { pos: [0, 0.83, 0], mat: 'metal' });
+  b.cyl(0.12, 0.16, 0.86, 8, 0x5c6773, { pos: [0, 1.32, 0], mat: 'metal' });
+  b.cone(0.82, 0.34, 12, 0xdce5ec, { pos: [0, 1.88, 0.06], rot: [Math.PI - 0.5, 0, 0], mat: 'metal' });
+  b.cyl(0.03, 0.03, 0.56, 6, 0x9aa8b5, { pos: [0, 2.02, 0.22], rot: [-0.5, 0, 0], mat: 'metal' });
+  b.oct(0.07, 0x5ef7ff, { pos: [0, 2.30, 0.36], mat: 'emissive' });
+  for (const sx of [-0.62, 0.62]) b.box(0.06, 0.30, 0.04, 0x5ef7ff, { pos: [sx, 0.48, 0.80], mat: 'emissive' });
+}
+
+/** Impact crater (size × size cells): scorched floor, a darker pit, a ring
+ * of thrown-up rocks and a few fragments. Deterministic, no RNG. */
+export function buildCrater(size:number):(b:ModelBuilder)=>void {
+  return b=>{
+    b.cyl(size * 0.36, size * 0.42, 0.03, 12, 0x5a4f42, { pos: [0, 0.015, 0] });
+    b.cyl(size * 0.20, size * 0.26, 0.02, 10, 0x3d362e, { pos: [0, 0.035, 0] });
+    const rocks = 8 + size * 2;
+    for (let i = 0; i < rocks; i++) {
+      const a = (i / rocks) * Math.PI * 2 + (i % 3) * 0.12, r = size * (0.40 + (i % 2) * 0.05), s = size * 0.06 + (i % 3) * 0.04;
+      const color = [0x8c7b63, 0x75695a, 0x9c8b70][i % 3]!, opts = { pos: [Math.cos(a) * r, s * 0.45, Math.sin(a) * r], rot: [i * 0.7, i * 1.3, 0] };
+      if (i % 2) b.dod(s, color, opts); else b.ico(s, 0, color, opts);
+    }
+    for (let i = 0; i < 2 + size; i++) {
+      const a = i * 2.39, r = size * (0.12 + (i % 3) * 0.05);
+      b.oct(0.06 + (i % 2) * 0.04, 0x4a4239, { pos: [Math.cos(a) * r, 0.06, Math.sin(a) * r], rot: [i, i * 0.5, 0] });
+    }
+  };
+}
+/** Ship chunk (2×2): torn plasteel plates of the reference ship, a broken
+ * gold-edged beam and loose cable. */
+export function buildShipChunk(b:ModelBuilder):void {
+  b.box(1.66, 0.18, 1.58, 0x3a424c, { pos: [0, 0.09, 0], rot: [0, 0.11, 0], mat: 'metal' });
+  b.taper(0.70, 1.20, 0.86, 1.36, 0.58, 0xd8e2ea, { pos: [-0.28, 0.46, 0.12], rot: [0.08, -0.18, 0.10], mat: 'metal' });
+  b.box(0.62, 0.34, 0.86, 0xb8c4cf, { pos: [0.46, 0.34, -0.30], rot: [0, 0.42, -0.12], mat: 'metal' });
+  b.box(0.12, 0.08, 1.20, GOLD, { pos: [-0.62, 0.70, 0.10], rot: [0.08, -0.18, 0.10], mat: 'metal' });
+  b.box(0.90, 0.10, 0.50, 0xe2eaf0, { pos: [-0.10, 0.82, 0.30], rot: [0, -0.18, 0.18], mat: 'metal' });
+  b.cyl(0.04, 0.04, 0.80, 6, 0x2a2f35, { pos: [0.34, 0.30, 0.50], rot: [1.2, 0.3, 0.4], mat: 'metal' });
+  b.box(0.30, 0.22, 0.06, 0x245c4b, { pos: [0.40, 0.42, 0.10], rot: [0, 0.42, 0], mat: 'metal' });
+  b.dod(0.14, 0x6b6560, { pos: [-0.72, 0.16, -0.48] });
+}
+/** Ancient cryptosleep casket (1×2): the reference casket aged and dark, its
+ * pane opaque so it never reveals whether someone sleeps inside. */
+export function buildAncientCasket(b:ModelBuilder):void {
+  b.taper(0.86, 1.80, 0.94, 1.90, 0.36, 0x4a4f4c, { pos: [0, 0.18, 0], mat: 'metal' });
+  b.taper(0.80, 1.72, 0.86, 1.80, 0.24, 0xa9aea2, { pos: [0, 0.48, 0], mat: 'metal' });
+  b.taper(0.56, 1.28, 0.72, 1.54, 0.20, 0x3a4a4c, { pos: [0, 0.69, 0.04], mat: 'metal' });
+  b.box(0.84, 0.50, 0.36, 0x5a5f58, { pos: [0, 0.64, -0.76], mat: 'metal' });
+  b.box(0.44, 0.10, 0.05, 0x2a3132, { pos: [0, 0.76, -0.57], mat: 'metal' });
+  for (const sx of [-0.40, 0.40]) b.box(0.04, 0.20, 0.60, 0x7a5a3a, { pos: [sx, 0.42, 0.30], mat: 'metal' });
+}
+/** Ancient road barrier: a weathered concrete block with faded stripes. */
+export function buildRoadBarrier(b:ModelBuilder):void {
+  b.taper(0.86, 0.40, 0.94, 0.66, 0.24, 0x8f8c82, { pos: [0, 0.12, 0] });
+  b.taper(0.80, 0.26, 0.86, 0.40, 0.40, 0xb9b6a7, { pos: [0, 0.44, 0] });
+  for (const sx of [-0.25, 0.25]) b.box(0.14, 0.22, 0.02, sx < 0 ? 0xc9b47a : 0x5c6568, { pos: [sx, 0.42, -0.20] });
+  b.box(0.30, 0.06, 0.08, 0x7d6a52, { pos: [0.18, 0.66, 0.02] });
+}
+/** Ancient road lamp: a corroded pole and an arm whose lamp is long dead. */
+export function buildRoadLamp(b:ModelBuilder):void {
+  b.cyl(0.18, 0.22, 0.20, 8, 0x8c9189, { pos: [0, 0.10, 0] });
+  b.cyl(0.05, 0.07, 2.06, 7, 0x6e7774, { pos: [0, 1.20, 0], mat: 'metal' });
+  b.box(0.40, 0.07, 0.08, 0x7d6a52, { pos: [0.18, 2.20, 0], mat: 'metal' });
+  b.taper(0.12, 0.10, 0.30, 0.22, 0.16, 0x5c6366, { pos: [0.34, 2.10, 0], mat: 'metal' });
+  b.box(0.20, 0.02, 0.14, 0x3f4748, { pos: [0.34, 2.01, 0], mat: 'metal' });
+}
+
+/** Watermill generator (5 across × 6 along): the generator house on a
+ * timber deck at the back, the paddle wheel over the water at the front. */
+export function buildWatermill(b:ModelBuilder):void {
+  b.box(4.50, 0.22, 2.70, WOOD_DARK, { pos: [0, 0.11, -1.20], mat: 'wood' });
+  b.box(2.45, 1.20, 1.55, 0x8b7d6b, { pos: [0, 0.82, -1.25] });
+  b.taper(2.40, 1.50, 2.80, 1.86, 0.36, 0x5a4636, { pos: [0, 1.60, -1.25], mat: 'wood' });
+  b.cyl(0.32, 0.36, 0.40, 8, METAL, { pos: [0.95, 0.62, -0.30], rot: [0, 0, Math.PI / 2], mat: 'metal' });
+  b.box(0.50, 0.30, 0.06, 0x3a70a8, { pos: [-0.60, 1.00, -0.46], mat: 'metal' });
+  for (const sx of [-2.0, 2.0]) {
+    b.box(0.26, 1.30, 0.26, WOOD_DARK, { pos: [sx, 0.65, 1.90], mat: 'wood' });
+    b.box(0.30, 0.10, 2.20, WOOD_TRIM, { pos: [sx, 0.12, 1.30], mat: 'wood' });
+  }
+  b.cyl(0.08, 0.08, 4.10, 8, METAL_DARK, { pos: [0, 1.08, 1.90], rot: [0, 0, Math.PI / 2], mat: 'metal' });
+  for (const sx of [-1.40, 1.40]) b.tor(0.96, 0.06, 6, 16, WOOD_TRIM, { pos: [sx, 1.08, 1.90], rot: [0, Math.PI / 2, 0], mat: 'wood' });
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    b.box(2.86, 0.06, 0.34, WOOD, { pos: [0, 1.08 + Math.sin(a) * 0.92, 1.90 + Math.cos(a) * 0.92], rot: [-a, 0, 0], mat: 'wood' });
+  }
+}
+
+/** Rocket swarm turret (2×2): the reference heavy turret base under a fixed
+ * twelve-tube launcher facing +z (the historical model's front). */
+export function buildRocketSwarmLauncher(b:ModelBuilder):void {
+  b.box(1.82, 0.24, 1.82, 0x353c45, { pos: [0, 0.12, 0], mat: 'metal' });
+  b.box(1.84, 0.08, 0.04, 0xffffff, { pos: [0, 0.12, 0.92], mat: 'hazard' });
+  b.cyl(0.66, 0.78, 0.36, 8, 0x525d69, { pos: [0, 0.42, 0], mat: 'metal' });
+  b.taper(1.28, 1.00, 1.36, 1.10, 0.66, 0x5c6975, { pos: [0, 0.93, -0.02], rot: [-0.12, 0, 0], mat: 'metal' });
+  for (let row = 0; row < 3; row++) for (let col = 0; col < 4; col++) {
+    b.cyl(0.11, 0.11, 0.22, 8, 0x262c33, { pos: [(col - 1.5) * 0.28, 0.76 + row * 0.19, 0.50 + row * 0.02], rot: [Math.PI / 2 - 0.12, 0, 0], mat: 'metal' });
+  }
+  b.box(0.30, 0.34, 0.40, 0x8a6d38, { pos: [0.76, 0.84, -0.20], mat: 'metal' });
+  b.box(0.20, 0.10, 0.08, 0xff9a2e, { pos: [-0.46, 1.30, 0.30], mat: 'emissive' });
+}
+
+/** Hoopstone ring: a stone pad, a post of the structure's stuff and a ring
+ * at its top, with the throwing stones lying around. */
+export function buildHoopstoneRing(b:ModelBuilder):void {
+  b.cyl(0.34, 0.38, 0.05, 8, STONE_DARK, { pos: [0, 0.025, 0] });
+  b.cyl(0.05, 0.06, 0.80, 7, WOOD_DARK, { pos: [0, 0.45, 0], mat: 'wood' });
+  b.tor(0.20, 0.035, 6, 12, WOOD, { pos: [0, 0.86, 0], rot: [Math.PI / 2, 0, 0], mat: 'wood' });
+  for (const [x, z] of [[0.24, 0.26], [-0.27, 0.18], [0.21, -0.28]] as const) b.dod(0.05, STONE, { pos: [x, 0.05, z] });
+}
+/** Royal game of Ur: a low board of twenty inlaid squares, long side across
+ * the structure's facing, two pieces in play. */
+export function buildGameOfUr(b:ModelBuilder):void {
+  b.box(0.88, 0.08, 0.52, WOOD_DARK, { pos: [0, 0.04, 0], mat: 'wood' });
+  b.box(0.84, 0.04, 0.48, WOOD_TOP, { pos: [0, 0.10, 0], mat: 'wood' });
+  const step = 0.095;
+  for (let col = 0; col < 8; col++) for (let row = -1; row <= 1; row++) {
+    if (row !== 0 && (col === 4 || col === 5)) continue;
+    const rosette = (col === 0 || col === 6) && row !== 0 || col === 3 && row === 0;
+    b.box(step * 0.84, 0.012, step * 0.84, rosette ? 0xb83c38 : (col + row) % 2 ? 0xebe3cf : 0xc9a35a, { pos: [(col - 3.5) * step, 0.126, row * step * 1.05] });
+  }
+  b.cyl(0.022, 0.026, 0.03, 7, 0x2a2622, { pos: [-0.36, 0.145, 0.10] });
+  b.cyl(0.022, 0.026, 0.03, 7, 0xf2ecdc, { pos: [0.30, 0.145, -0.10] });
+}
+
+/** Rope colour of the sleeping spots: replaced by the owner's sheet colour. */
+export const SPOT_ROPE=0x3e6f7a;
+function ropeOutline(b:ModelBuilder,width:number,depth:number,color:number):void {
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.cyl(0.035, 0.045, 0.12, 6, WOOD_DARK, { pos: [sx * width / 2, 0.06, sz * depth / 2], mat: 'wood' });
+  for (const sz of [-1, 1]) b.box(width, 0.025, 0.035, color, { pos: [0, 0.03, sz * depth / 2] });
+  for (const sx of [-1, 1]) b.box(0.035, 0.025, depth, color, { pos: [sx * width / 2, 0.03, 0] });
+}
+/** Sleeping spot (one or two places, head at −z): a rope outline on pegs
+ * and a flat stone at each head; a red cross marks a medical spot. */
+export function buildSleepingSpot(places:number,medical:boolean):(b:ModelBuilder)=>void {
+  return b=>{
+    ropeOutline(b, places > 1 ? 1.80 : 0.80, 1.76, SPOT_ROPE);
+    for (const px of places > 1 ? [-0.5, 0.5] : [0]) b.taper(0.30, 0.16, 0.36, 0.22, 0.05, STONE, { pos: [px, 0.025, -0.68] });
+    if (medical) {
+      b.box(0.30, 0.02, 0.08, 0xc94238, { pos: [0, 0.02, 0] });
+      b.box(0.08, 0.02, 0.30, 0xc94238, { pos: [0, 0.02, 0] });
+    }
+  };
+}
+/** Crafting and butcher spots: a pegged rope square and the working tools
+ * laid at the back (−z); the butcher's cleaver beside a dark stain. */
+export function buildWorkSpot(butcher:boolean):(b:ModelBuilder)=>void {
+  return b=>{
+    ropeOutline(b, 0.84, 0.84, butcher ? 0x8a5a48 : 0xb59c6e);
+    b.cyl(0.14, 0.16, 0.12, 8, WOOD_DARK, { pos: [0.24, 0.06, -0.30], mat: 'wood' });
+    if (butcher) {
+      b.cyl(0.20, 0.22, 0.01, 8, 0x5a2a24, { pos: [-0.05, 0.006, 0.05] });
+      b.box(0.20, 0.025, 0.10, METAL_LIGHT, { pos: [-0.12, 0.02, -0.32], rot: [0, 0.3, 0], mat: 'metal' });
+      b.box(0.12, 0.03, 0.035, WOOD_DARK, { pos: [0.02, 0.02, -0.37], rot: [0, 0.3, 0], mat: 'wood' });
+    } else {
+      b.box(0.22, 0.03, 0.04, WOOD_DARK, { pos: [-0.14, 0.02, -0.32], rot: [0, -0.2, 0], mat: 'wood' });
+      b.box(0.08, 0.05, 0.12, METAL, { pos: [-0.25, 0.03, -0.30], rot: [0, -0.2, 0], mat: 'metal' });
+      b.box(0.14, 0.02, 0.03, METAL_LIGHT, { pos: [0.24, 0.13, -0.30], rot: [0, 0.4, 0], mat: 'metal' });
+    }
+  };
+}
+/** Party spot: a short post with bunting and a ring of painted stones. */
+export function buildPartySpot(b:ModelBuilder):void {
+  b.cyl(0.05, 0.06, 1.00, 7, WOOD_DARK, { pos: [0, 0.50, 0], mat: 'wood' });
+  [0xe64c42, 0xf2c94c, 0x4ec978, 0x4aa8ff].forEach((color, i) => {
+    const a = (i / 4) * Math.PI * 2;
+    b.cone(0.07, 0.18, 3, color, { pos: [Math.cos(a) * 0.10, 0.88, Math.sin(a) * 0.10], rot: [Math.PI, a, 0] });
+    b.dod(0.05, color, { pos: [Math.cos(a + 0.6) * 0.36, 0.04, Math.sin(a + 0.6) * 0.36] });
+  });
+}
+/** Marriage spot (two cells across): two flower rings side by side. */
+export function buildMarriageSpot(b:ModelBuilder):void {
+  for (const sx of [-0.5, 0.5]) {
+    b.cyl(0.32, 0.34, 0.02, 10, 0xe3c4b8, { pos: [sx, 0.01, 0] });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      b.ico(0.05, 0, i % 2 ? 0xf4f1e8 : 0xd46a7e, { pos: [sx + Math.cos(a) * 0.30, 0.05, Math.sin(a) * 0.30] });
+    }
+  }
+}
+/** Caravan packing spot: two posts with a pennant over crossed ropes. */
+export function buildCaravanPackingSpot(b:ModelBuilder):void {
+  b.box(0.70, 0.025, 0.05, 0xc0ad76, { pos: [0, 0.015, 0] });
+  b.box(0.05, 0.025, 0.70, 0xc0ad76, { pos: [0, 0.015, 0] });
+  for (const sx of [-0.28, 0.28]) b.cyl(0.04, 0.05, 0.70, 6, WOOD_DARK, { pos: [sx, 0.35, 0], mat: 'wood' });
+  b.box(0.58, 0.03, 0.03, WOOD, { pos: [0, 0.66, 0], mat: 'wood' });
+  b.box(0.30, 0.20, 0.02, 0xc9592c, { pos: [0.10, 0.54, 0] });
+}

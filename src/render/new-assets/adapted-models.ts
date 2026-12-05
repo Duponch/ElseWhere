@@ -72,3 +72,33 @@ export function buildDiningTableWithoutChairs(b:ModelBuilder):void {
   for (const px of [-0.85, 0.85]) for (const pz of [-0.42, 0.42]) b.cyl(0.16, 0.13, 0.03, 8, 0xebe8e0, { pos: [px, 0.855, pz] });
   b.cyl(0.24, 0.20, 0.05, 8, 0xd4a448, { pos: [0, 0.865, 0], mat: 'metal' });
 }
+
+/** The reference stellar reactor stretched to the game's 6×7 reactor: the
+ * same pillars, glass chamber and gold ring on a longer plinth. The fusion
+ * core shows the reactor's real phase (dark until started, amber while it
+ * starts, blue once running). */
+export type ShipReactorPhase='idle'|'starting'|'running';
+export function buildShipReactor6x7(phase:ShipReactorPhase):(b:ModelBuilder)=>void {
+  return b=>{
+    b.box(5.86, 0.28, 6.86, 0x303842, { pos: [0, 0.14, 0], mat: 'metal' });
+    for (const sz of [-3.02, 3.02]) {
+      b.box(4.80, 0.52, 0.66, 0xd8e2ea, { pos: [0, 0.52, sz], mat: 'metal' });
+      b.box(4.84, 0.08, 0.20, 0xe3b448, { pos: [0, 0.80, sz], mat: 'metal' });
+    }
+    b.cyl(2.50, 2.72, 0.46, 12, 0xd8e2ea, { pos: [0, 0.50, 0], mat: 'metal' });
+    for (const sx of [-1.98, 1.98]) for (const sz of [-1.98, 1.98]) {
+      b.taper(0.66, 0.66, 0.96, 0.96, 2.40, 0xe2eaf0, { pos: [sx, 1.48, sz], mat: 'metal' });
+      b.box(0.24, 1.98, 0.70, 0xe3b448, { pos: [sx * 0.92, 1.48, sz * 0.92], rot: [0, Math.atan2(sx, sz), 0], mat: 'metal' });
+    }
+    b.cyl(1.70, 1.86, 0.36, 12, 0x45505c, { pos: [0, 2.72, 0], mat: 'metal' });
+    b.cyl(1.40, 1.40, 1.86, 12, 0x7ef2ff, { pos: [0, 1.68, 0], mat: 'glass' });
+    b.tor(1.92, 0.15, 6, 16, 0xe3b448, { pos: [0, 1.68, 0], rot: [Math.PI / 2, 0, 0], mat: 'metal' });
+    if (phase === 'idle') b.ico(0.80, 1, 0x4f5e68, { pos: [0, 1.68, 0], mat: 'metal' });
+    else {
+      b.ico(0.80, 1, phase === 'running' ? 0x4ef4ff : 0xffc45e, { pos: [0, 1.68, 0], mat: 'emissive' });
+      if (phase === 'running') b.tor(1.12, 0.09, 6, 14, 0xffffff, { pos: [0, 1.68, 0], rot: [0.6, 0.4, 0], mat: 'emissive' });
+    }
+    b.box(1.12, 0.40, 0.14, 0x334c58, { pos: [0, 1.04, 3.40], mat: 'metal' });
+    b.box(0.74, 0.14, 0.03, phase === 'running' ? 0x9bf5c9 : phase === 'starting' ? 0xffc45e : 0x5b6f78, { pos: [0, 1.07, 3.48], mat: phase === 'idle' ? 'metal' : 'emissive' });
+  };
+}
