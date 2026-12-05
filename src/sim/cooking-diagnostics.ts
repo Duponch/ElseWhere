@@ -116,7 +116,8 @@ export function queryCookingBillStatus(world:World,station:Structure,bill:Cookin
   }else if(isFlakRecipe(bill.recipe)){
     const required:Partial<Record<string,number>>=flakRequirements(bill.recipe);
     const materials=flakMaterials(bill.recipe);
-    if(materials.some(item=>metals[item]<required[item]!))return {code:'missing-ingredients',reason:'Dans le rayon et les filtres : '+materials.map(item=>`${metals[item]}/${required[item]} ${ITEM_DEFINITIONS[item].label.toLowerCase()}`).join(' · ')+'.'};
+    const units=(item:string)=>byMaterial.get(item)??0;
+    if(materials.some(item=>units(item)<required[item]!))return {code:'missing-ingredients',reason:'Dans le rayon et les filtres : '+materials.map(item=>`${units(item)}/${required[item]} ${ITEM_DEFINITIONS[item].label.toLowerCase()}`).join(' · ')+'.'};
   }
   if(isSmithingRecipe267(bill.recipe)){const recipe=bill.recipe,materials=smithingMaterials267(recipe).filter(m=>bill.filters[m]);if(!materials.some(m=>(byMaterial.get(m)??0)>=smithingUnits267(recipe,m)))return {code:'missing-ingredients',reason:'Une seule matière autorisée est nécessaire : '+materials.map(m=>`${byMaterial.get(m)??0}/${smithingUnits267(recipe,m)} ${m}`).join(' · ')};}
   if(isArtRecipe(bill.recipe))available=Math.max(0,...byMaterial.values());
