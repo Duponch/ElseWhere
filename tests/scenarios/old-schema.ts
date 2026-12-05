@@ -165,7 +165,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * the ordinary ClassicIntro the fixture migrates without inventing a raider.
  * Schema 543 retains a revolt's disjoint owners for strict historical refusal.
  * A fixture saved before that revolt migrates without inventing a group.
- * Schema 544 derives the Lord's avoidance from the existing map and mandate. */
+ * Schema 544 derives the Lord's avoidance from the existing map and mandate.
+ * Schema 545 keeps the step counter and the exact noise timestamp for
+ * historical refusal. Before any step, migration leaves the pawn intact. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

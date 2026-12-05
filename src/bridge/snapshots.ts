@@ -245,6 +245,7 @@ import { validStartingArrivalShape,validateStartingArrivalOwners,registerStartin
 import { validHumanSleepingSpotProvenance,validHumanSleepingSpotStructureEntry,validHumanSleepingSpotTransport } from '../sim/human-sleeping-spot-save.ts';
 import {hasGroundRestClaim539,validGroundRestClaim539,validPublishedGroundRest539} from '../sim/ground-rest-539.ts';
 import {validAwakeLayDown541} from '../sim/lay-down-541.ts';
+import {validSleepClamor545} from '../sim/sleep-clamor-state-545.ts';
 import { captureHumanOwners,everyHumanPawnOwner,type HumanOwnershipCapture } from '../sim/human-owners.ts';
 import { validateSocial } from '../sim/social-save.ts';
 import { validPawnSurgeryShape,validateSurgeries } from '../sim/surgery-save.ts';
@@ -1499,7 +1500,9 @@ export class SnapshotDecoder {
     if(Object.hasOwn(message.world,'bombWaves')&&(!Array.isArray(message.world.bombWaves)||message.world.bombWaves.some(w=>!validBombWaveShape(w,message.world.schemaVersion,isCorePhysicalSchema297(Number(message.world.schemaVersion))?effectiveCore297(message.world):undefined))))return resync('Forme de vague Bomb invalide.');
     let hasDraftedTend=false,groundRestClaims:Pawn[]|undefined;const forcedConsumers:Pawn[]=[];
     let billCargoPickups:Pawn[]|undefined,readBillPile:((id:number)=>MaterialPile|undefined)|undefined;
+    const soundCore=message.world.tick*10+(message.world.phaseCore297??0);
     for(const pawn of message.world.pawns){
+      if(!validSleepClamor545(pawn,message.world.schemaVersion,soundCore))return resync('Horloge du bruit des pas invalide ou future.');
       if(pawn?.state==='resting'&&pawn.need?.kind==='sleep'&&!pawn.need.medical&&!validAwakeLayDown541(pawn,message.world.schemaVersion,message.world.tick))return resync('Posture éveillée de repos invalide ou future.');
       if(hasGroundRestClaim539(pawn?.need)){
         if(!validGroundRestClaim539(pawn.need,message.world.schemaVersion))return resync('Réservation de repos au sol invalide ou future.');

@@ -42,6 +42,7 @@ import {sourceWildHuman470,adoptImportedWildHuman470} from './import-wild-human-
 import {prepareHumanAssaults480} from './import-human-assaults-480.ts';
 import {prepareAssistColony482} from './import-assist-colony-482.ts';
 import {equippedMedicalStatus402} from '../../sim/health-rules.ts';
+import {SLEEP_CLAMOR_SCHEMA_545} from '../../sim/sleep-clamor-state-545.ts';
 import type {ScarPain} from '../../sim/injury-rules.ts';
 
 const MIN_ADULT_TICKS=18*HUMAN_YEAR_TICKS;
@@ -171,6 +172,11 @@ function importColonist(ctx:ImportContext,t:RwsThing,index:number,foreign=false)
  for(const work of Object.keys(p.priorities) as (keyof Pawn['priorities'])[])if(backgroundWorkRefusal(p,work as never))(p.priorities as Record<string,number>)[work]=0;
  importHumanNeeds(ctx,p,node);
  importActorFilthFeet(ctx,p,node,'pawn-state');
+ if(w.schemaVersion>=SLEEP_CLAMOR_SCHEMA_545){
+  const steps=num(node,'pather/cellsUntilClamor'),last=num(node,'lastSleepDisturbedTick');
+  if(steps!==undefined&&Number.isSafeInteger(steps)&&steps>0&&steps<=12)p.stepsUntilClamor545=steps;
+  if(last!==undefined&&Number.isSafeInteger(last)&&last>0&&last<=ctx.save.ticksGame)p.lastSleepClamorCore545=last;
+ }
  importHealth(ctx,p,node,traits.includes('wimp' as TraitId));
  importHumanName(ctx,p,node);
  importStoredHumanMedicalState(ctx,p,node);

@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 544 as const;
+export const SCHEMA_VERSION = 545 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -95,6 +95,8 @@ export interface Job extends Cell {mineVein?:true;  forbidden379?:true; tailorSt
 }
 export interface Pawn extends Cell {serviceTask439?:import('./service-order-state-439.ts').ServiceTask439; paintTask438?:import('./surface-paint-state-438.ts').PaintTask438;  animalsReleased415?:true; /** Schema 351: the Strip job (strip-state-351.ts). */ strip351?:import('./strip-state-351.ts').StripTask351; /** Shared fixed catalogue: 1 novels allowed, 2 none; absent is the neutral default 1. */ readingPolicy295?:1|2; firefoamTask290?:import('./firefoam-manual-290.ts').FirefoamManualTask290; shipCasketTask277?:import('./ship-casket-state-277.ts').ShipCasketTask277; shipCryptosleepHeldAt277?:number; hiveDefeatSuspendedTicks271?:number[]; cryptosleepHeldAt271?:number; cryptosleepTask?:import('./cryptosleep-state-271.ts').CryptosleepTask271; caravanRest?:import('./caravan-rest-state-266.ts').CaravanRestMark266; worldAffiliation259?:import("./world-affiliation-259.ts").WorldAffiliation259; prisonerHistory259?:import("./prisoner-state.ts").PrisonerState; nativeHuman?:import('./native-human-identity-256.ts').NativeHumanIdentity256; hiveDefeats?:number[];
   marriageName506?:import('./marriage-name-506.ts').MarriageName506;
+  stepsUntilClamor545?:number;
+  lastSleepClamorCore545?:number;
   /** Prospective custom title and banishment receipt. */
   identity378?:import('./pawn-identity-state-378.ts').PawnIdentity378;
   /** FIFO tail of personal orders, revalidated when its head starts. */
