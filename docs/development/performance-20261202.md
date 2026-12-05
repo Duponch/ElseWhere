@@ -1,5 +1,62 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf47` · Préparation des publications à ×6
+
+Le témoin est `2f3ac639b`, à sources identiques à la fusion `2667a2bcb`. Le banc par blocs de perf46 pilote ici le vrai Worker empaqueté de `publication-replay-record.ts` sous la même horloge virtuelle dans les deux bras. Les blocages mémoire ont imposé un Worker chargé à la fois. Les quatre passages repartent de la même sauvegarde et du même échauffement, dans les ordres A/B puis B/A. Chaque bloc apparié vérifie ses bornes Core, ses nombres de publications par type et l’empreinte finale de sauvegarde. Les fenêtres du profil couvrent 54 macro-tics réels par bloc. Aux Forges six blocs appariés sont retenus, sur Yes cinq. Le dernier bloc de Yes est écarté après un relevé de 1,16 Gio libres à sa sortie.
+
+Le CPU total est relevé au compteur du fil. Les sous-postes indiquent les médianes de temps mural attribué aux fonctions, sans double comptage, en ms par macro-tic. Le clonage simule `postMessage` dans Node avec les mêmes tableaux transférés. Il ne fait pas partie du total de préparation.
+
+| Poste | Les Forges | Yes |
+|---|---:|---:|
+| Préparation hors clonage et observation | 12,73 | 9,84 |
+| Lignes d’acteurs des phases | 2,51 | 1,22 |
+| Autres captures d’acteurs, Fulls compris | 1,84 | 1,47 |
+| Encodage binaire des phases | 2,16 | 0,81 |
+| Ressources, plantes et apparence | 1,99 | 0,36 |
+| Piles et leurs journaux | 0,49 | 0,61 |
+| Structures | 0,60 | 1,66 |
+| Journal des cases de terrain | < 0,01 | < 0,01 |
+| Comparaison et reprise du prédécesseur | 1,12 | 2,62 |
+| Mouvement résident et saleté | 1,22 | 0,78 |
+| Autre préparation | 0,76 | 0,26 |
+| Clonage et transfert simulé | 0,80 | 0,92 |
+| Observation des acteurs, hors préparation | 1,48 | 1,38 |
+| Simulation, temps mural | 25,65 | 25,61 |
+| CPU total du fil | 42,54 | 36,61 |
+
+Aux Forges, l’apparence seule représente 1,46 ms et la lecture du journal des ressources 0,07 ms. Sur Yes le différentiel des sections représente environ 2,4 ms, dont environ 0,6 ms consacré aux références partagées. Le total de préparation varie en A/A de −3,45 à +1,21 ms aux Forges et de −4,42 à +4,17 ms sur Yes. Pour le binaire seul, les plages sont de −0,56 à +0,22 et de −0,37 à +0,40 ms.
+
+### Essais sur les acteurs
+
+Deux versions reprennent les conteneurs privés du producteur d’acteurs au lieu de les recréer. Le microbanc vérifie les lignes et l’ordre des clés pour 325 acteurs des Forges et 165 de Yes. Les sauvegardes finales concordent aussi dans le rejeu apparié du Worker aux Forges. Les temps des lignes passent à +0,26 ms en A/B et −0,11 ms en B/A. La préparation totale passe à +0,51 et −0,62 ms. Cette dispersion et l’absence de baisse reproductible dans le microbanc conduisent à retirer les deux versions.
+
+### Essai d’encodage binaire
+
+L’essai réserve la récursion aux conteneurs et encode les feuilles scalaires avec les mêmes contrôles de descripteur dans le parent, le même budget et le même ordre de parcours. Le corpus contient 96 phases réelles des Forges, où les deux encodeurs produisent les mêmes graphes et octets, dont 2 625 572 octets transférés. Le microbanc donne un écart médian de +0,048 et −0,022 ms par paquet, dans la dispersion de son A/A [−0,087 à +0,235 ms]. Le Worker aux Forges donne +0,14 ms d’encodage par macro-tic en A/B et +0,20 ms en B/A, et −0,03 puis −0,29 ms de préparation totale. La sauvegarde finale concorde. Le départ de Yes est refusé avec 0,29 Gio libres. L’essai est retiré faute de gain.
+
+### Recherche pondérée
+
+La file n’a besoin des liens précédent et suivant qu’à partir de l’inscription d’une case. L’inscription écrit déjà les deux liens avant toute lecture. La remise à zéro conserve les sentinelles des coûts, des parents, des cases finalisées et de l’appartenance aux seaux. Elle évite deux écritures de lien par case touchée, ainsi que l’initialisation explicite des deux colonnes à la création de l’espace de travail.
+
+Les mêmes destinations que dans perf46 exercent la fin des recherches partielles. Les parents, coûts et cases finalisées correspondent sur 80 418 visites aux Forges et 19 061 sur Yes. Les flèches vont du témoin au candidat, même en ordre B/A. Les médianes de remise à zéro sont en µs par recherche.
+
+| Colonie | A/A | A/B | B/A |
+|---|---:|---:|---:|
+| Les Forges | 91,24 → 89,64 | 93,65 → 66,97 | 92,66 → 71,95 |
+| Yes | 25,24 → 27,34 | 26,56 → 17,77 | 28,57 → 20,19 |
+
+Les médianes des écarts appariés sont de −31,27 et −27,03 µs aux Forges, contre un A/A de −9,59 à +24,19 µs. Sur Yes elles valent −7,64 et −11,42 µs, contre un A/A de −0,55 à +12,91 µs. Le gain mesuré porte sur la remise à zéro.
+
+Sur Yes, quatre blocs appariés de 48 macro-tics de simulation seule donnent +0,66 ms CPU par macro-tic en A/B et +0,49 en B/A. L’étendue [−0,65 à +1,63 ms] reste dans le bruit A/A de perf46. L’empreinte de la sauvegarde finale concorde entre les deux bras.
+
+Aux Forges le banc de simulation seule à deux fils a été interrompu sous 2 Gio. La reprise à un seul Worker est restée à 0,12 Gio au précontrôle après attente. La comparaison du CPU de simulation globale y reste donc à faire. Le coût local et le rejeu strict sont qualifiés.
+
+Les 41 tests de cinq fichiers passent avec `--maxWorkers=1`, dont `shallow-water-v403` et la garde `native-phase-capture297`. Cette dernière a refusé la source du prototype binaire et repasse après son retrait. Le rejeu strict conserve les mondes confirmés, les sons, les messages et tous les octets de sauvegarde sur Yes (134 macro-tics, 554 messages) et aux Forges (135 macro-tics, 795 messages). Les 542 et 547 paquets bruts comparés sont identiques, en-têtes compris. Les relevés et les patches écartés sont sous `tmp/perf-20261202/perf47/`.
+
+### Chrome WebGPU
+
+Le contrôle de fin de lot donne 1,74, 4,12, 4,80, 3,63 et 3,57 Gio libres à cinq secondes d’intervalle. La marge fluctue déjà sous les 3 Gio avant de charger Yes. Le lot n’ouvre pas Chrome. Les deux paires ×1 de `96cc20b43` / `11c978047` sur Yes et la paire ×6 de `27ce8620d` / `2f3ac639b` restent en attente.
+
 ## `codex-perf46` · Mesure appariée de la simulation
 
 Le banc `scripts/perf-save-compare.mjs` empaquette le moteur des deux révisions avec la même entrée. Chaque bras charge et valide le même témoin dans son propre fil Node. Après 64 macro-tics d’échauffement, il joue huit blocs appariés de 64 macro-tics en alternant A/B et B/A. Un seul bras avance à la fois. Les deux bras jouent exactement les mêmes bornes Core. Le compteur CPU du fil est relevé une fois par bloc. La mesure murale et la mémoire libre aux bornes sont aussi gardées. Les publications, le rendu et l’écriture finale de la sauvegarde restent hors de ce chronomètre.

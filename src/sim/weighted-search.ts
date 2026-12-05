@@ -9,11 +9,10 @@ import {ownedNavigationGrid379,type OwnedNavigationGrid379} from './owned-naviga
  * [1,1],[-1,1],[-1,-1]]: four cardinal steps, then the four diagonals. */
 const DX=Int8Array.of(0,1,0,-1,1,1,-1,-1),DZ=Int8Array.of(-1,0,1,0,-1,1,1,-1);
 
-/** The map-sized arrays of one search at a time, at the constructor's
- * sentinels between searches. A search given this scratch records every cell
- * it touches (a cost leaving Infinity) and release() resets only those: a
- * short search on a large map then costs its own area, not the map's. The
- * results are those of fresh arrays. */
+/** The map-sized arrays of one search at a time. A search given this scratch
+ * records every cell it touches (a cost leaving Infinity) so release() can
+ * reset its field and queue membership by visiting only those cells. Links
+ * have no live value outside the queue and are overwritten on insertion. */
 export class WeightedSearchScratch {
   readonly parents:Int32Array;readonly costs:Float64Array;readonly settled:Uint8Array;
   readonly next:Int32Array;readonly previous:Int32Array;readonly buckets:Int32Array;
@@ -22,7 +21,7 @@ export class WeightedSearchScratch {
   private bucketHeads?:Int32Array;
   constructor(readonly size:number){
     this.parents=new Int32Array(size).fill(-2);this.costs=new Float64Array(size).fill(Infinity);this.settled=new Uint8Array(size);
-    this.next=new Int32Array(size).fill(-1);this.previous=new Int32Array(size).fill(-1);this.buckets=new Int32Array(size).fill(-1);
+    this.next=new Int32Array(size);this.previous=new Int32Array(size);this.buckets=new Int32Array(size).fill(-1);
     this.touched=new Int32Array(Math.min(size,4096));
   }
   heads(length:number):Int32Array{if(this.bucketHeads?.length!==length)this.bucketHeads=new Int32Array(length).fill(-1);return this.bucketHeads;}
@@ -34,14 +33,14 @@ export class WeightedSearchScratch {
   }
   /** Ends the search that held the scratch: its field must not be read again. */
   release():void{
-    const {parents,costs,settled,next,previous,buckets,touched}=this;
+    const {parents,costs,settled,buckets,touched}=this;
     const heads=this.bucketHeads;
     for(let k=0;k<this.count;k++){
       const i=touched[k]!,bucket=buckets[i]!;
       // Every queued node was touched. Retire its bucket and reset the cell
       // in the same pass, including when a partial field left nodes queued.
       if(heads&&bucket>=0)heads[bucket]=-1;
-      parents[i]=-2;costs[i]=Infinity;settled[i]=0;next[i]=-1;previous[i]=-1;buckets[i]=-1;
+      parents[i]=-2;costs[i]=Infinity;settled[i]=0;buckets[i]=-1;
     }
     this.count=0;this.busy=false;
   }

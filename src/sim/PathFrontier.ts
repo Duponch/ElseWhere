@@ -22,8 +22,8 @@ export class PathFrontier {
   private readonly occupancy?:Uint32Array[];
   private readonly poolOwner?:object;
   private released=false;
-  /** `arrays`: map-sized next/previous/buckets already at -1 (a reused search
-   * scratch, see WeightedSearchScratch); else fresh ones. */
+  /** `arrays`: map-sized links with bucket membership at -1 between searches
+   * (see WeightedSearchScratch). Links are initialized when a node is queued. */
   constructor(costs:Float64Array,maxEdgeCost=1414,indexOccupied=false,arrays?:{readonly next:Int32Array;readonly previous:Int32Array;readonly buckets:Int32Array;heads?(length:number):Int32Array}) {
     this.poolOwner=arrays?undefined:terrainJournalReadOwner();const pooled=this.poolOwner?takeFrontierArrays(this.poolOwner,costs.length):undefined;
     this.heads=arrays?.heads?arrays.heads(maxEdgeCost+1):pooled?.heads.length===maxEdgeCost+1?pooled.heads:new Int32Array(maxEdgeCost+1).fill(-1);this.costs=costs;
