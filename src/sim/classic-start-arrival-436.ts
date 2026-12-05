@@ -1,5 +1,5 @@
 import {CLASSIC_STARTS_436} from './classic-start-436.ts';
-import {consumeOriginalStartingRoster256,type StartingOriginalRoster256} from './starting-original-roster-256.ts';
+import {consumeOriginalStartingRoster256,retireStartingBookAuthor521,type StartingOriginalRoster256} from './starting-original-roster-256.ts';
 import {captureStartingGeneratedPlacement256} from './starting-generated-placement-256.ts';
 import {captureStartingDropPhysics256} from './starting-drop-physics-256.ts';
 import {captureStartingPlacePhysics256} from './starting-place-physics-256.ts';
@@ -38,7 +38,8 @@ export function arriveStanding436(world:World,roster:StartingOriginalRoster256,s
  }
  world.wildlife??={profile:GEOGRAPHIC_FAUNA_PROFILE_256,rng:world.seed,animals:[],eatenPlants:0,eatenNutrition:0,eatenItems:0};
  const capture=captureStartingDropPhysics256(world,center),groups=roster.selected.map(({pawn})=>[pawn] as (typeof pawn|typeof pets[number]|MaterialPile|StartingPackedFurniture514)[]);
- [...supply,...pets,...materializeStartingLooseItems501(world,roster,random,{type:'ground',...center}).map(entry=>entry&&('pile'in entry?entry.pile:entry.packed))].forEach((thing,index)=>{if(thing)groups[index%groups.length]!.push(thing);});
+ const possessions=materializeStartingLooseItems501(world,roster,random,{type:'ground',...center},row=>retireStartingBookAuthor521(world,roster,row));
+ [...supply,...pets,...possessions.map(entry=>entry&&('pile'in entry?entry.pile:entry.packed))].forEach((thing,index)=>{if(thing)groups[index%groups.length]!.push(thing);});
  for(const group of groups){
   let destination=findStartingPodDropSpot256(world.width,world.height,center,capture.readers,random);
   if(!destination)for(let attempt=0;attempt<1000;attempt++){

@@ -15,6 +15,7 @@ import {STARTING_BOOK_SCHEMA_513,startingBookItem513,generateStartingBook513,val
 import {materializeStartingPackedPossession514,type StartingPackedFurniture514,type StartingPackedReceipt514} from './starting-packed-content-514.ts';
 import {startingBookBirth518,type BookBirthRoster518} from './starting-book-birth-518.ts';
 import type {BookState} from './book-state-295.ts';
+import type {FreeBookHuman521} from './starting-book-redress-521.ts';
 
 export interface StartingLooseItemReceipt501 extends StartingPossession501 {readonly id:number;readonly pawnId:number;readonly stuff507?:StartingWeaponStuff507;readonly stuff512?:StartingApparelStuff512;readonly color512?:ActiveApparelColor383;readonly book513?:BookState}
 
@@ -49,7 +50,7 @@ export function newStartingLoosePile501(row:StartingLooseItemReceipt501,owner:Ma
 export type StartingLooseBirth501={receipt:StartingLooseItemReceipt501;pile:MaterialPile}|{receipt:StartingPackedReceipt514;packed:StartingPackedFurniture514};
 type LoosePossessionWorld=Partial<Pick<World,'research'|'tick'|'gameProfile'|'climate'>>&{readonly schemaVersion:number;nextId:number};
 type LoosePossessionRoster=Partial<BookBirthRoster518>&Pick<BookBirthRoster518,'selected'>;
-export function materializeStartingLooseItems501(world:LoosePossessionWorld,roster:LoosePossessionRoster,random:Pick<WorldGenerationRandom,'integer'>&Partial<Pick<WorldGenerationRandom,'value'>>,owner:MaterialPile['owner']):Array<StartingLooseBirth501|undefined> {
+export function materializeStartingLooseItems501(world:LoosePossessionWorld,roster:LoosePossessionRoster,random:Pick<WorldGenerationRandom,'integer'>&Partial<Pick<WorldGenerationRandom,'value'>>,owner:MaterialPile['owner'],departBookAuthor?:(row:FreeBookHuman521)=>void):Array<StartingLooseBirth501|undefined> {
  let bookBirth:ReturnType<typeof startingBookBirth518>|undefined;
  return roster.selected.flatMap(({descriptor,pawn})=>(descriptor.possessions501??[]).map(receipt=>{
   const packed=materializeStartingPackedPossession514(world,receipt,pawn.id,random);
@@ -71,7 +72,7 @@ export function materializeStartingLooseItems501(world:LoosePossessionWorld,rost
   const quality=qualityForPossession(row.def)?WEAPON_QUALITIES[random.integer(0,WEAPON_QUALITIES.length)]!:'normal';
   if(book&&world.schemaVersion>=518&&roster.factions&&roster.reserves&&roster.relatives&&roster.relationships&&roster.worldPawns){
    bookBirth??=startingBookBirth518(world,{...roster,factions:roster.factions,reserves:roster.reserves,relatives:roster.relatives,
-    relationships:roster.relationships,worldPawns:roster.worldPawns});
+    relationships:roster.relationships,worldPawns:roster.worldPawns},departBookAuthor);
   }
   const born:StartingLooseItemReceipt501=book?{...colored,book513:generateStartingBook513(book,row.id,quality,world,
    bookBirth?bookBirth.names(descriptor.nameContext):descriptor.nameContext,bookBirth?.context)}:colored;

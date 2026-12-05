@@ -132,7 +132,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * book subjects and Thing identities verbatim in historical fixtures.
  * Schema 519 changes the pregame discovery order. Preserve existing people,
  * their clothes and the graph already generated. Schema 520 changes the
- * birth lottery. Every existing scar and prosthesis remains legal. */
+ * birth lottery. Every existing scar and prosthesis remains legal. Schema
+ * 521 changes which owner writes a new book at map birth. Existing books
+ * and the current set of WorldPawn owners stay as saved. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

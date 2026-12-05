@@ -19,6 +19,13 @@ const drugs:readonly DrugTicket496[]=[
  {item:'smokeleaf-joint',chemical:'smokeleaf',tech:2},
  {item:'wake-up',chemical:'wake-up',tech:4},
 ];
+/** A born relative's original inventory preserves GiveDrugsIfAddicted order. */
+export function startingInventoryAddictionOrder521(items:readonly import('./types.ts').MaterialPile[]):StartingChemical447[] {
+ return items.flatMap(pile=>{
+  const chemical=pile.owner.type==='inventory'?drugs.find(drug=>drug.item===pile.item)?.chemical:undefined;
+  return chemical?[chemical]:[];
+ });
+}
 function actualAddictions(pawn:Pick<Pawn,'health'>,chemicals:readonly StartingChemical447[]):StartingChemical447[] {
  const health=pawn.health;
  return chemicals.filter(chemical=>chemical==='alcohol'?!!health?.alcohol?.addiction:chemical==='ambrosia'?!!health?.ambrosia382?.addiction:!!health?.drugs395?.addictions?.[chemical]);

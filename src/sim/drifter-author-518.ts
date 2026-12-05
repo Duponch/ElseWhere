@@ -16,6 +16,8 @@ import {startingPawn} from './starting-pawns.ts';
 import {createPawnAppearance} from './pawn-appearance.ts';
 import {drawDrifterGear518,type DrifterThing518} from './drifter-gear-518.ts';
 import {isWorldFactionDef256,WORLD_FACTION_DEFINITIONS_256} from './world-faction-catalog.ts';
+import {redressStartingBookAuthor521,STARTING_BOOK_REDRESS_SCHEMA_521} from './starting-book-redress-521.ts';
+import {biologicalYears} from './human-age.ts';
 import type {StartingChemical447} from './starting-addictions-447.ts';
 import type {BookAuthorContext518} from './book-author-context-518.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
@@ -50,6 +52,16 @@ export interface DrifterAuthor518 {
  readonly adaptations:readonly string[];
 }
 
+function depictAuthor(pawn:Pawn,factionId:number|null,things:readonly DrifterThing518[],adaptations:readonly string[],random:WorldGenerationRandom):DrifterAuthor518 {
+ if(!pawn.age||!pawn.background)throw Error('L’auteur a perdu son âge ou son histoire.');
+ random.value(); // SetupRecruitable always has 0<chance<1 on Core's curve.
+ const worn=things.filter(thing=>thing.slot==='apparel'&&thing.worn);
+ // TaleData_Pawn.GenerateFrom's TryRandomElement consumes Range for singleton.
+ const notableApparel=worn.length?worn[random.integer(0,worn.length)]!.item:undefined;
+ const {childhood,adulthood}=pawn.background;
+ return {credit:{name:pawn.name,years:biologicalYears(pawn.age),childhood,...adulthood?{adulthood}:{}},pawn,factionId,things,...notableApparel?{notableApparel}:{},adaptations};
+}
+
 function relationLotteries(pawn:Pawn,factionId:number|null,tech:number,context:BookAuthorContext518|undefined,random:WorldGenerationRandom,adaptations:string[]):void {
  const discovery=context?.discovery;
  if(!discovery){adaptations.push('Relations : registre de découverte absent.');return;}
@@ -76,13 +88,22 @@ export function generateDrifterAuthor518(bookIdentity:number,random:WorldGenerat
  if(!context)adaptations.push('Faction et identités temporaires : contexte de naissance absent.');
  const faction=pirates.length?pirates[random.integer(0,pirates.length)]!:undefined;
  const factionId=faction&&faction.id>0?faction.id:null;
- // This gate precedes MakeThing and all component initializations, even
- // when no eligible pawn can be reused. World count and kind compatibility
- // are separate facts; the latter still lacks a retained generic NPC owner.
- const free=context?.freeWorldPawnCount??0;
- if(random.value()<f(Math.min(f(f(.02)+f(f(.01)*f(free/10))),f(.8)))&&context&&
-    (context.freeHumanFactions?.has(factionId)??free>0))adaptations.push('Réutilisation : branche tirée, sélection et rééquipement des personnes du monde différés.');
- let next=bookIdentity+1;const allocate=context?.allocate??(()=>next++),identity=allocate();
+ let next=bookIdentity+1;const allocate=context?.allocate??(()=>next++);
+ const redress=version>=STARTING_BOOK_REDRESS_SCHEMA_521?context?.redress521:undefined;
+ if(redress){
+  const row=redress.select(factionId,random);
+  if(row){
+   const {things,rest}=redressStartingBookAuthor521(row,random,allocate,faction?.tech??null,context?.twelfthTemperatures);
+   redress.depart(row);
+   const pawn=row.actor;pawn.hunger=80;pawn.rest=rest;
+   return depictAuthor(pawn,factionId,things,adaptations,random);
+  }
+ }else{
+  const free=context?.freeWorldPawnCount??0;
+  if(random.value()<f(Math.min(f(f(.02)+f(f(.01)*f(free/10))),f(.8)))&&context&&
+     (context.freeHumanFactions?.has(factionId)??free>0))adaptations.push('Réutilisation : branche tirée, registre libre ou retrait indisponible.');
+ }
+ const identity=allocate();
  random.float(.9,1);random.float(.9,1);
  const sex=random.value()<.5?'male':'female',yearsFloat=drawStartingBiologicalYears446(random),biologicalCore=Math.trunc(f(yearsFloat*3600000));
  let extraYears=0;
@@ -118,9 +139,5 @@ export function generateDrifterAuthor518(bookIdentity:number,random:WorldGenerat
  generateStartingInitialHealth496(pawn,'crashlanded',random,{version,pawnKind:'Drifter',factionTechLevel:faction?.tech??null,nonPlayer:true,onAddictions:value=>{addictions=value;}});
  Object.assign(pawn.appearance,drawStartingStyles448(random,sex,false));
  const things=drawDrifterGear518(pawn,random,addictions,allocate,faction?.tech??null,{twelfthTemperatures:context?.twelfthTemperatures});
- random.value(); // SetupRecruitable always has 0<chance<1 on Core's curve.
- const worn=things.filter(thing=>thing.slot==='apparel'&&thing.worn);
- // TaleData_Pawn.GenerateFrom's TryRandomElement consumes Range for singleton.
- const notableApparel=worn.length?worn[random.integer(0,worn.length)]!.item:undefined;
- return {credit:{name,years,childhood:background.childhood,...background.adulthood?{adulthood:background.adulthood}:{}},pawn,factionId,things,...notableApparel?{notableApparel}:{},adaptations};
+ return depictAuthor(pawn,factionId,things,adaptations,random);
 }

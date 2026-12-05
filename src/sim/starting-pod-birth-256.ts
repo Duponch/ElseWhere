@@ -1,5 +1,5 @@
 import {isSchema256Or257} from './schema-compatibility-257.ts';
-import {requireOriginalStartingRoster256,consumeOriginalStartingRoster256,type StartingOriginalRoster256} from './starting-original-roster-256.ts';
+import {requireOriginalStartingRoster256,consumeOriginalStartingRoster256,retireStartingBookAuthor521,type StartingOriginalRoster256} from './starting-original-roster-256.ts';
 import {prepareStartingPetBirth256} from './starting-pet-birth-256.ts';
 import {captureStartingDropPhysics256} from './starting-drop-physics-256.ts';
 import {findStartingPodDropSpot256} from './starting-cell-finder-256.ts';
@@ -16,6 +16,7 @@ import {localGenerationStepSeed} from './world-site-geography.ts';
 import {CORE_STARTING_SCENPARTS_SEED_PART_256} from './starting-scenparts-data-256.ts';
 import {CLASSIC_STARTS_436} from './classic-start-436.ts';
 import {materializeStartingLooseItems501} from './starting-loose-items-501.ts';
+import {STARTING_BOOK_REDRESS_SCHEMA_521} from './starting-book-redress-521.ts';
 import type {Cell,MaterialPile,World} from './types.ts';
 type MadeSupply256=Omit<MaterialPile,'owner'>;
 const scatterFrontiers=new WeakMap<CoreStartingArrivalPending256,{random:WorldGenerationRandom;seed:number;counter:number;consumed:boolean}>();
@@ -43,7 +44,10 @@ export function applyCoreStartingPodBirth256(world:World,roster:StartingOriginal
  for(const row of world.worldPawns!.owners)if(row.kind==='human')names.add(row.actor.name);
  const pet=classic?.pets===0?undefined:prepareStartingPetBirth256(world,roster,center,random,names);
  if(pet){if('blocked'in pet)throw Error('Selected875 pet blocked: '+pet.blocked);world.nextId=pet.nextId;}
- const owned=materializeStartingLooseItems501(world,roster,random,{type:'ground',...center});
+ // This producer admits only a fresh pet, so its commit moves no WorldPawn.
+ // Close its registry observation before a book can change that registry.
+ if(world.schemaVersion>=STARTING_BOOK_REDRESS_SCHEMA_521)pet?.commit();
+ const owned=materializeStartingLooseItems501(world,roster,random,{type:'ground',...center},row=>retireStartingBookAuthor521(world,roster,row));
  const pods:CoreStartingPod256[]=[],groups=roster.selected.map(e=>({entry:e,loose:[] as MadeSupply256[],pet:false,possessions:[] as NonNullable<typeof owned[number]>[]}));
  supplies.forEach((pile,i)=>groups[i%groups.length]!.loose.push(pile));
  if(pet)groups[supplies.length%groups.length]!.pet=true;
@@ -68,7 +72,7 @@ export function applyCoreStartingPodBirth256(world:World,roster:StartingOriginal
   const loose=group.possessions.flatMap(entry=>'pile'in entry?[entry.receipt]:[]),packed=group.possessions.flatMap(entry=>'packed'in entry?[entry]:[]);
   pods.push({id,skyfallerId,cell:destination,pawn,items,animals,order,...loose.length?{possessions501:loose}:{},...packed.length?{packed514:packed.map(e=>e.packed),receiptsPacked514:packed.map(e=>e.receipt)}:{},phase:'incoming',fallCore,remainingCore:fallCore,ageCore:0,roofHit:false});capture.reservePod(destination);
  }
- pet?.commit();
+ if(world.schemaVersion<STARTING_BOOK_REDRESS_SCHEMA_521)pet?.commit();
  // Every drop search/ID bound succeeded before any chosen original changes
  // its position. No failed second/third capsule leaves the first human moved.
  for(const pod of pods)for(const actor of [pod.pawn,...pod.animals]){actor.x=pod.cell.x;actor.z=pod.cell.z;}

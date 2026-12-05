@@ -1,5 +1,7 @@
 import type {OriginPerson496,OriginRelations496} from './starting-origin-relations-496.ts';
 import type {StartingNameState490} from './starting-solid-name-490.ts';
+import type {WorldGenerationRandom} from './world-generation-random.ts';
+import type {FreeBookHuman521} from './starting-book-redress-521.ts';
 
 /** Observations at Book.GenerateBook, never reconstructed from displayed names.
  * The caller may allocate the transient Pawn/gear Things from the real birth
@@ -16,4 +18,8 @@ export interface BookAuthorContext518 {
  readonly discovery?:{readonly people:readonly OriginPerson496[];readonly links:Readonly<OriginRelations496['links']>};
  /** Actual faction hostility, when a discovery graph is available. */
  readonly hostile?:(factionId:number|null,generatedFactionId?:number|null)=>boolean;
+ readonly redress521?:{
+  select(factionId:number|null,random:WorldGenerationRandom):FreeBookHuman521|undefined;
+  depart(row:FreeBookHuman521):void;
+ };
 }

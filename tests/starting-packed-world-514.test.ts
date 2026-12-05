@@ -9,6 +9,7 @@ import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serializ
 import {stepWorld} from '../src/sim/engine.ts';
 import {handMadeStartingNames} from './helpers/hand-made-starting-names.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
+import {STARTING_BOOK_REDRESS_SCHEMA_521} from '../src/sim/starting-book-redress-521.ts';
 import {mapObjectActions,mapSelectionShortcut} from '../src/ui/map-object-actions.ts';
 import {applyMaterialPermission256} from '../src/sim/material-permission-256.ts';
 import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
@@ -43,6 +44,7 @@ test('a native selected owner carries a real book and minified furniture through
  expect(serializeWorld(deserializeWorld(asOldSchema(json,517)))).toBe(json);
  expect(serializeWorld(deserializeWorld(asOldSchema(json,518)))).toBe(json);
  expect(serializeWorld(deserializeWorld(asOldSchema(json,519)))).toBe(json);
+ expect(serializeWorld(deserializeWorld(asOldSchema(json,STARTING_BOOK_REDRESS_SCHEMA_521-1)))).toBe(json);
  expect(()=>deserializeWorld(asOldSchema(json,513))).toThrow(/Invalid version513 save/);
  const old=JSON.parse(json);old.startingArrival.pods[0].packed514[0].building.id=book.id;expect(()=>deserializeWorld(JSON.stringify(old))).toThrow();
  const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
