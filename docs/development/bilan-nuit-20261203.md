@@ -10,7 +10,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
-- **Nouveaux assets (5 décembre, par moi et non par Codex) :** option « Modèles : Anciens / Nouveaux », intégrée à main. Tout ce qui avait un ancien modèle en a un nouveau (bâtiments, objets, plantes, rochers, herbe, animaux, mécanoïdes, armes tenues ; le colon de la page est déjà le nôtre). Mesure sur Yes (seconde série, au calme) : pas de coût mesurable (−0,6 % à ×1, dans le bruit). Voir la section « Nouveaux assets ».
+- **Nouveaux assets (5 décembre, par moi et non par Codex) :** option « Modèles : Anciens / Nouveaux », intégrée à main. Tout ce qui avait un ancien modèle en a un nouveau (bâtiments, objets, plantes, rochers, herbe, animaux, mécanoïdes, armes tenues ; le colon de la page est déjà le nôtre). Mesure sur Yes (seconde série, au calme) : pas de coût mesurable (−0,6 % à ×1, dans le bruit). Depuis, la poule et l'oie ont leurs propres modèles, et le kit du designer exporte aussi les animaux et les plantes au vent. Le remplacement est complet ; les anciens modèles restent le réglage par défaut, et c'est à toi de décider quand passer aux nouveaux. Voir la section « Nouveaux assets ».
 
 ## Nouveaux assets
 
