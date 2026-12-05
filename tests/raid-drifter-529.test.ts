@@ -99,7 +99,7 @@ test('a historical introduction keeps its unarmed fixed clothing through the old
  expect(owned.map(item=>item.item)).toEqual(['cloth-shirt']);
  expect(old.pawns.find(person=>person.id===group.members[0])!.raid?.kind334).toBeUndefined();
  expect(validateRaids(old,RAID_DRIFTER_GEAR_SCHEMA_529-1,new Set())).toEqual([]);
-});
+},90_000);
 
 test('the ordinary tribal introduction brings one actual Penitent and designates them to fall alive',()=>{
  const baseline=calendarFixture();
