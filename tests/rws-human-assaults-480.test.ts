@@ -19,6 +19,7 @@ import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serializ
 import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema.ts';
 import {rwsAssaultTimeout480} from '../src/sim/raid-rws-assault-480.ts';
 import {smartRaid477} from '../src/sim/raid-smart-477.ts';
+import {validateTempRaidCollections261} from '../src/sim/temp-map-raids-save-261.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import type {World} from '../src/sim/types.ts';
 
@@ -84,9 +85,23 @@ test('continues independent RWS human Lords and transfers an original with his p
   expect(raider).toMatchObject({...close[0],name:'Raoul Témoin',skills:{melee:{level:10,passion:2}},nativeHuman:{sourceThingId382:9001}});
   expect(smartRaid477(w,raider)).toBe(a);
   expect(w.piles.find(p=>p.id===ctx.thingIds.get('Apparel_Pants9001'))).toMatchObject({item:'sheep-wool-pants',owner:{type:'apparel',pawnId:recruit},apparel:{quality:'good',hitPoints:50}});
+  for(const id of [9001,9002,9003,9004]){
+    expect(w.piles.find(p=>p.id===ctx.thingIds.get(`MeleeWeapon_Knife${id}`))).toMatchObject({item:'steel-knife',owner:{type:'equipment',pawnId:ctx.thingIds.get(`Human${id}`)}});
+  }
   expect(validateWorld(w)).toEqual([]);
   const saved=serializeWorld(w);
-  expect(()=>deserializeWorld(asOldSchema(saved,479))).toThrow(/Invalid version479 save: .*multi-raid owner/);
+  const historical=asOldSchema(saved,479);
+  // The original Steel knives are now exact. Their earlier pile-shape
+  // refusal prevents whole-save validation from reaching the Lord guard.
+  expect(()=>deserializeWorld(historical)).toThrow(/^Invalid version479 save: (Future metallic knife\. ){3}Future metallic knife\.$/);
+  expect(validateTempRaidCollections261(JSON.parse(historical),479)).toEqual(['Invalid prospective multi-raid owner.']);
+  // Prepare a second old-schema input without the four synthetic future
+  // weapons, preserving the original people, Lords and apparel owners.
+  const historicalOwner=JSON.parse(historical) as World;
+  const importedKnives=new Set([9001,9002,9003,9004].map(id=>ctx.thingIds.get(`MeleeWeapon_Knife${id}`)));
+  historicalOwner.piles=historicalOwner.piles.filter(p=>!importedKnives.has(p.id));
+  expect(historicalOwner.piles.length).toBe(w.piles.length-4);
+  expect(()=>deserializeWorld(JSON.stringify(historicalOwner))).toThrow(/Invalid version479 save: .*multi-raid owner/);
   const copy=deserializeWorld(saved);expect(serializeWorld(copy)).toBe(saved);
   const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
   expect(decoder.adopt(structuredClone(encoder.encode(w,0,0))).status).toBe('applied');
