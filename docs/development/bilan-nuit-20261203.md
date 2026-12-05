@@ -4,7 +4,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 
 ## En bref
 
-- **Jeu :** les imports 39 à 53 sont terminés et intégrés à main, qui passe au schéma 498. L'import 54 est en cours.
+- **Jeu :** les imports 39 à 54 sont terminés et intégrés à main, qui passe au schéma 505. L'import 55 est en cours.
 - **Performances :** perf17 à perf47 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40 et perf42 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf48 est en cours.
 - **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
@@ -424,7 +424,13 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
 
 ## Ce qui reste ouvert
 
-- **Import 54 terminé, en vérification sur main** (schémas 499 à 505) :
+- **Import 54 intégré à main** (schémas 499 à 505), après une série de corrections demandées à la revue :
+  - la sauvegarde, la recharge et l'ajout en jeu refusent de nouveau les statuts conjugaux contradictoires d'une même paire (contrôle perdu au schéma 499) ;
+  - oracles ramenés à leur catalogue historique (biocodification, retrait des renforts alliés, textiles avec la laine de mouton, témoin du schéma 409) ; le test des assauts RWS vérifie séparément les couteaux futurs et le propriétaire multi-raid ;
+  - contrôles : typage et 23 fichiers ; deux échecs connus (délai du joueur ordinaire sous charge, déjà sur main ; test des tuques recensé).
+  - Le kit d'assets est à régénérer (nouveaux pictogrammes) ; je le ferai avec l'intégration des nouveaux modèles.
+- **Import 55 lancé :** patronymes de mariage, objets de départ impossibles à déposer, fabrication des casques métalliques, valeurs des tenues, flux aléatoire des renforts, brume et son de l'arrivée par l'eau, rejeu du registre, et l'oracle périmé du décompte des peintures d'animaux (48 espèces au lieu de 46), constaté sur main.
+- **Détail de l'import 54 :**
   - `vegetarian-fine-persistence-v155` : le test attendait encore l'ancienne échéance ; le repas contaminé disparaît bien au tick rare de Core ;
   - Les Forges : la nouvelle mesure ne confirme aucun surcoût de l'import 52, l'écart de 5,8 ms reste dans la dispersion des contrôles à code identique ;
   - liens de parenté et de couple qui se cumulent, équipement des proches, possessions des colons de départ déposées avec les réserves ;
