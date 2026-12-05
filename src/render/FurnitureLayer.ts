@@ -62,14 +62,13 @@ import {FurnitureSpatialRanges379,type FurnitureSpatialBatches379} from './Furni
 import {currentAssetSet} from './asset-set';
 import {NEW_MODEL_KINDS,drawsNewModel,newModelParts} from './new-assets/catalog';
 import {newPenParts} from './new-assets/fence-models';
+import {newConduitParts} from './new-assets/conduit-models';
 
 /** Procedural furniture batches rebuilt only when structure content changes. */
 export function buildFurniture(source: World, group: THREE.Group, cutaway: boolean, batches: BoxBatches, contextWorld:World=source,showHiddenConduits=false): void {
     // Structures with a model of the new asset set leave the historical
     // producers; their boxes join this batch, other primitives their own.
-    const fresh=newModelParts(source),world=currentAssetSet()==='new'?{...source,structures:source.structures.filter(s=>!drawsNewModel(s))}:source;
-    // Fences link to their neighbours in the complete World, like penParts.
-    if(currentAssetSet()==='new')newPenParts(contextWorld,source.structures,fresh.boxes,fresh.shapes);
+    const fresh=newAssetParts(source,contextWorld,showHiddenConduits,cutaway),world=currentAssetSet()==='new'?{...source,structures:source.structures.filter(s=>!drawsNewModel(s))}:source;
     // Walls of every material are drawn linked by WallLayer, never here.
     const bedFrames: Placement[] = [], bedding: Placement[] = [], pillows: Placement[] = [], headboards: Placement[] = [], woodParts: Placement[] = [];
     for (const structure of world.structures) {
@@ -129,6 +128,17 @@ export function buildFurniture(source: World, group: THREE.Group, cutaway: boole
     ]));
     batches.set(group,'sandbags',sandbagParts(world));
     setFurnitureShapes(source,group,batches,fresh.shapes);
+}
+
+/** Every part of the structures drawn with a new model. Fences and conduits
+ * link to their neighbours in the complete World, like their old producers. */
+function newAssetParts(source:World,contextWorld:World,showHiddenConduits:boolean,cutaway:boolean):{boxes:Placement[];shapes:Placement[]} {
+  const fresh=newModelParts(source,cutaway);
+  if(currentAssetSet()==='new'){
+    newPenParts(contextWorld,source.structures,fresh.boxes,fresh.shapes);
+    newConduitParts(contextWorld,source.structures,showHiddenConduits,fresh.boxes,fresh.shapes);
+  }
+  return fresh;
 }
 
 /** The new asset set's non-box primitives; an empty classic set never
@@ -333,7 +343,7 @@ export class FurniturePresentation {
     // The sandbag batch is its own; a change of one of them rebuilds it too.
     if([...changed].some(id=>FURNITURE_INDEPENDENT_KINDS.has((structures.get(id)??state.structures.get(id))?.values[1])))batches.set(group,'sandbags',sandbagParts(world));
     // So is the shape batch of the new models: rebuilt from the whole World.
-    if(changed.size&&(currentAssetSet()==='new'||batches.hasBatch?.(FURNITURE_SHAPES_KEY)))setFurnitureShapes(world,group,batches,newModelParts(world).shapes);
+    if(changed.size&&(currentAssetSet()==='new'||batches.hasBatch?.(FURNITURE_SHAPES_KEY)))setFurnitureShapes(world,group,batches,newAssetParts(world,world,false,cutaway).shapes);
     return {...state,stamp:batches.furnitureStamp()??state.stamp,segments,structures,packed};
   }
 }

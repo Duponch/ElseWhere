@@ -11,6 +11,9 @@ import * as A from './adapted-models';
 import * as C from './created-models';
 import * as T from './turret-heads';
 import {NEW_PEN_KINDS} from './fence-models';
+import {NEW_CONDUIT_KINDS} from './conduit-models';
+import {WALL_APPLIANCE_BOTTOM,WALL_APPLIANCE_TOP} from '../wall-appliance';
+import {WORLD_SCALE} from '../../world/scale';
 import {isPowerActive} from '../../sim/power-rules';
 import {lampColor434,lampDisplayColor434} from '../../sim/advanced-lights-434';
 
@@ -34,11 +37,14 @@ interface NewModel {
   /** Colour of the structure's stuff, when it differs from the default
    * material colour (sandbag cloth keeps the authored bags). */
   readonly dye?:(s:Structure)=>number|undefined;
+  /** Not drawn while the walls are cut away (wall appliances). */
+  readonly hiddenInCutaway?:true;
   /** Model-space points where the machine effects attach (work glow, smoke). */
   readonly anchors?:Readonly<Record<string,readonly [number,number,number]>>;
 }
 
 const bedSheet=(s:Structure)=>bedSheetColor(s);
+const WALL=C.wallApplianceModels(WALL_APPLIANCE_BOTTOM,WALL_APPLIANCE_TOP);
 /** Marble of the reference sculptures: the actual stuff in the game. */
 const LARGE_SCULPTURE_STONE=[0xebe8df,0xf4f1e8] as const;
 const GRAND_SCULPTURE_STONE=[0xedeae1,0xf2efe6] as const;
@@ -125,6 +131,10 @@ const MODELS:Readonly<Partial<Record<Structure['kind'],NewModel>>>={
   'stele-grand':{build:C.buildSteleGrand,stuff:C.MONUMENT_STONE},
   'small-sculpture':{build:C.buildSmallSculpture,stuff:C.MONUMENT_STONE},
   'barricade':{build:C.buildBarricade},
+  // Wall appliances fill the wall's window and leave with the cut walls.
+  'cooler':{build:WALL.cooler,hiddenInCutaway:true},
+  'vent':{build:WALL.vent(true),hiddenInCutaway:true,variant:s=>s.vent?.open===false?{key:'closed',build:WALL.vent(false)}:undefined},
+  'wall-lamp':{build:C.wallLampModel(WORLD_SCALE.lampHeight+.35),recolor:{[C.WALL_LAMP_BULB]:lampLight}},
   // Cloth is the default; another stuff dyes the bags like the old model.
   'sandbags':{build:C.buildSandbagCell,stuff:C.SANDBAG_CLOTH,dye:s=>s.material&&s.material!=='cloth'?buildingMaterialColor(s.material):undefined},
   'animal-sleeping-spot':{build:C.buildAnimalSleepingSpot},
@@ -147,7 +157,7 @@ function parts(s:Structure,model:NewModel):readonly ModelPart[] {
 const stuffSets=new Map<NewModel,ReadonlySet<number>>(Object.values(MODELS).filter(m=>m.stuff).map(m=>[m,new Set(m.stuff)]));
 /** Every kind with a new model: static ones here, fences linked to their
  * neighbours in fence-models.ts. */
-export const NEW_MODEL_KINDS:ReadonlySet<Structure['kind']>=new Set([...Object.keys(MODELS) as Structure['kind'][],...NEW_PEN_KINDS]);
+export const NEW_MODEL_KINDS:ReadonlySet<Structure['kind']>=new Set([...Object.keys(MODELS) as Structure['kind'][],...NEW_PEN_KINDS,...NEW_CONDUIT_KINDS]);
 /** True when the current asset set draws this structure with a new model. */
 export function drawsNewModel(s:Pick<Structure,'kind'>):boolean {
   return currentAssetSet()==='new'&&NEW_MODEL_KINDS.has(s.kind);
@@ -155,11 +165,11 @@ export function drawsNewModel(s:Pick<Structure,'kind'>):boolean {
 
 /** Boxes (furniture batch) and other primitives (shape batch) of every
  * structure drawn with a new model. */
-export function newModelParts(world:Pick<World,'structures'>):{boxes:Placement[];shapes:Placement[]} {
+export function newModelParts(world:Pick<World,'structures'>,cutaway=false):{boxes:Placement[];shapes:Placement[]} {
   const boxes:Placement[]=[],shapes:Placement[]=[];
   if(currentAssetSet()!=='new')return {boxes,shapes};
   for(const s of world.structures){
-    const model=MODELS[s.kind];if(!model)continue;
+    const model=MODELS[s.kind];if(!model||cutaway&&model.hiddenInCutaway)continue;
     const cells=footprintCells(s);let x=0,z=0;for(const c of cells){x+=c.x;z+=c.z;}x/=cells.length;z/=cells.length;
     const start=boxes.length,startShapes=shapes.length;
     const state={stuff:model.dye?model.dye(s):buildingMaterialColor(s.material),stuffColors:stuffSets.get(model),lit:!s.power||(s.kind==='sun-lamp'?true:isPowerActive(s))};

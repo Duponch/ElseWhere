@@ -169,6 +169,43 @@ export function buildSandbagCell(b:ModelBuilder):void {
   course(0.56, [[-0.25, 0.50], [0.25, 0.50]], 2);
 }
 
+/** Wall appliances sit in the wall's window between these heights. */
+export function wallApplianceModels(bottom:number,top:number){
+  const h=top-bottom,mid=bottom+h/2;
+  /** The reference cooler fitted to the wall window: cold blue grille on
+   * the +z side (as before), red exhaust with its fan cross on −z. */
+  const cooler=(b:ModelBuilder):void=>{
+    b.box(1.00, h, 0.88, 0xb8c4ce, { pos: [0, mid, 0], mat: 'metal' });
+    b.box(0.84, h - 0.08, 0.05, 0x2e75b5, { pos: [0, mid, 0.45] });
+    for (const dy of [-0.12, 0, 0.12]) b.box(0.68, 0.05, 0.05, 0x74d4ff, { pos: [0, mid + dy * h / 0.48, 0.48], mat: 'emissive' });
+    b.box(0.84, h - 0.08, 0.05, 0xb83c32, { pos: [0, mid, -0.45] });
+    b.box(0.34, 0.06, 0.03, 0xd8e0e8, { pos: [0, mid, -0.49], rot: [0, 0, 0.6], mat: 'metal' });
+    b.box(0.06, 0.34, 0.03, 0xd8e0e8, { pos: [0, mid, -0.49], rot: [0, 0, 0.6], mat: 'metal' });
+    b.cyl(0.05, 0.05, 0.04, 8, 0x3b424a, { pos: [0, mid, -0.50], rot: [Math.PI / 2, 0, 0], mat: 'metal' });
+  };
+  /** Vent: frame and louvers, open (slats) or closed (shutter). */
+  const vent=(open:boolean)=>(b:ModelBuilder):void=>{
+    for (const sx of [-0.45, 0.45]) b.box(0.10, h, 0.96, 0x5c6873, { pos: [sx, mid, 0], mat: 'metal' });
+    for (const y of [bottom + 0.05, top - 0.05]) b.box(0.80, 0.10, 0.96, 0x7a8794, { pos: [0, y, 0], mat: 'metal' });
+    if (open) for (let i = 1; i <= 4; i++) b.box(0.80, 0.035, 0.18, 0xa8b4be, { pos: [0, bottom + 0.06 + (h - 0.12) * i / 5, 0], rot: [0.5, 0, 0], mat: 'metal' });
+    else b.box(0.80, h - 0.20, 0.70, 0x8c988f, { pos: [0, mid, 0], mat: 'metal' });
+    for (const sign of [-1, 1]) b.box(0.80, 0.04, 0.04, 0xbac1ad, { pos: [0, mid, sign * 0.48], mat: 'metal' });
+  };
+  return {cooler,vent};
+}
+
+/** Wall lamp: plate on the supporting wall (+z), arm, shade and glowing
+ * bulb, which takes the lamp's light colour. */
+export const WALL_LAMP_BULB=0xfff0b8;
+export function wallLampModel(height:number):(b:ModelBuilder)=>void {
+  return b=>{
+    b.box(0.26, 0.34, 0.05, 0x3b444e, { pos: [0, height, 0.47], mat: 'metal' });
+    b.cyl(0.025, 0.025, 0.22, 6, 0x9aa8b5, { pos: [0, height + 0.02, 0.36], rot: [Math.PI / 2, 0, 0], mat: 'metal' });
+    b.cyl(0.10, 0.17, 0.14, 8, 0x454f59, { pos: [0, height + 0.06, 0.24], mat: 'metal' });
+    b.ico(0.10, 0, WALL_LAMP_BULB, { pos: [0, height - 0.04, 0.24], mat: 'emissive' });
+  };
+}
+
 /** Animal sleeping spot: a flattened ring of straw, three pieces. */
 export function buildAnimalSleepingSpot(b:ModelBuilder):void {
   b.cyl(0.40, 0.42, 0.03, 8, 0xc9a85c, { pos: [0, 0.015, 0] });

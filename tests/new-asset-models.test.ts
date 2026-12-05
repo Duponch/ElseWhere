@@ -97,6 +97,24 @@ test('new fences link to the same neighbours and sandbags leave their historical
   expect(classic.get('furniture')!.some(p=>p.targetId===910)).toBe(true);
 });
 
+test('new conduits reach the same transmitters; wall appliances leave with the cut walls',()=>{
+  const world=createWorld(3,24,24);
+  world.structures=[{id:920,kind:'power-conduit',x:5,z:5,orientation:0,footprint:'standard'} as Structure,
+    {id:921,kind:'power-conduit',x:5,z:6,orientation:0,footprint:'standard'} as Structure,
+    {id:922,kind:'hidden-conduit',x:9,z:9,orientation:0,footprint:'standard'} as Structure,
+    {id:923,kind:'cooler',x:14,z:14,orientation:0,footprint:'standard',material:'steel'} as Structure];
+  const capture=(cutaway:boolean)=>{const out=new Map<string,Placement[]>();buildFurniture(world,new THREE.Group(),cutaway,{set:(_g:THREE.Group,key:string,items:Placement[])=>out.set(key,items)} as unknown as BoxBatches);return out;};
+  const all=(m:Map<string,Placement[]>,id:number)=>[...m.get('furniture')??[],...m.get('furniture-shapes')??[]].filter(p=>p.targetId===id);
+  const fresh=withAssetSet('new',()=>capture(false));
+  // One cable towards the other conduit, along z, on each side.
+  const cables=(id:number)=>all(fresh,id).filter(p=>p.shape==='prop-cyl6');
+  expect(cables(920)).toHaveLength(1);expect(cables(920)[0]!.z).toBeGreaterThan(5);
+  expect(cables(921)).toHaveLength(1);expect(cables(921)[0]!.z).toBeLessThan(6);
+  expect(all(fresh,922)).toEqual([]);
+  expect(all(fresh,923).length).toBeGreaterThan(4);
+  expect(all(withAssetSet('new',()=>capture(true)),923)).toEqual([]);
+});
+
 test('furniture builds route the new models and leave the historical set untouched',()=>{
   const world=createWorld(3,24,24);
   world.structures=[{id:900,kind:'research-bench',x:8,z:8,orientation:0,footprint:'standard',material:'wood'} as Structure,
