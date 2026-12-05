@@ -10,6 +10,25 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
+- **Nouveaux assets (5 décembre, en cours, par moi et non par Codex) :** option « Modèles : Anciens / Nouveaux », 70 types de bâtiments déjà refaits, mesure de performances sur Yes en cours. Voir la section « Nouveaux assets ».
+
+## Nouveaux assets
+
+Demande de Saf du 5 décembre : remplacer tous les assets par les nouveaux modèles de la page qu'il a fournie (132 assets refaits par une autre IA), en commençant par les plus basiques et ceux de Yes, puis créer les manquants dans le même style. Je ne reprends que les formes : chaque pièce est peinte par nos surfaces Pastel et Gouache, avec nos contours et nos dessins, comme les anciens assets. Seuls les types qui avaient déjà un ancien modèle reçoivent un nouveau. La page complète reste rangée dans `docs/assets/nouveaux-assets/`, y compris ses assets d'extensions, pour plus tard. Le travail est sur la branche `claude-new-assets`, pas encore intégré à main.
+
+- **Option de jeu :** Options → Graphismes → « Modèles : Anciens / Nouveaux ». C'est une préférence d'affichage du navigateur, jamais enregistrée dans une partie. Le changement redessine la partie en cours, sans la recharger. L'atelier des assets a le même choix. Les anciens restent le réglage par défaut tant que le remplacement n'est pas complet.
+- **Moteur :** vingt et une formes basses (cylindres à 6, 8 ou 12 faces, troncs de cône, cônes, volumes effilés, icosaèdre, octaèdre, dodécaèdre) rejoignent le vocabulaire commun des objets, sans agrandir ses cases. Les boîtes vont dans le lot des meubles, les autres formes dans un lot à part, qui n'existe pas avec les anciens modèles.
+- **Fidélité aux états du jeu :**
+  - orientation des anciens modèles (établis et fourneaux retournés, commode ouverte sur son grand côté) ;
+  - draps des lits, tombe vide ou occupée, plante du pot de fleurs ;
+  - écrans et voyants éteints sans courant, couleur de lumière des lampes ;
+  - couleur du matériau réel, y compris pour la pierre des colonnes et sculptures ;
+  - câbles électriques conservés ;
+  - lueurs et fumées de travail accrochées aux nouveaux fourneaux, établis et à la fonderie ;
+  - flammes des feux et torches laissées à la couche du feu.
+- **Repris de la page :** 53 types (établis, fourneaux, lits, tables, rangements, mobilier médical, loisirs, sculptures, tombe, lampes, panneau solaire, radiateur, feu de camp…).
+- **Créés dans le même style :** 17 types absents de la page mais présents dans Yes : chaises, tables 1×2, 2×2 et 3×3, canapé, petites étagère et bibliothèque, armoire à outils, pot de fleurs, urne, sarcophage, stèles, petite sculpture, barricade, couchages d'animaux.
+- **Reste à faire, dans cet ordre :** portes, tourelles (têtes animées), sacs de sable, clôtures, conduits, lampes murales, aérations et climatiseurs, batterie et éolienne (jauge et rotor), puis les murs (système de pans reliés), puis les objets, armes, vêtements, plantes, animaux et colons.
 
 ## Jeu
 
