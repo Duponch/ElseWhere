@@ -56,6 +56,14 @@ describe('RWS environmental and historical state',()=>{
   expect(pot.flower.plant).toMatchObject({growth:.75,ageCore:54321,unlitCore:3,hitPoints:45});
   expect(importPottedDaylily(ctx,t,new Map([[ctx.index(pot),pot]]))).toBe(false);
  });
+ it('recovers the mining contribution of a damaged ore, including the omitted Scribe zero',()=>{
+  const ctx=context(),tile:Tile={terrain:'rock',ore:'steel'},unmined:Tile={terrain:'rock',ore:'gold'};
+  importMineableCondition(ctx,tile,thing('<def>MineableSteel</def><health>1420</health><yieldPct>0.04266667</yieldPct>'));
+  importMineableCondition(ctx,unmined,thing('<def>MineableGold</def><health>1420</health>'));
+  expect(tile).toMatchObject({miningDamage:80,miningYield:Math.fround(.04266667)});
+  expect(unmined).toMatchObject({miningDamage:80,miningYield:0});
+  expect(ctx.notes.summary('mineable-state')).toMatchObject({exact:4,adapted:0});
+ });
  it('keeps the actual wild age in its admitted offset, not the elapsed local tick',()=>{
   const ctx=context(),{w}=ctx,plant=createWildPlantResource256(w,w.nextId++,5,5,'oak',.8,false)!;
   // Cold creation context is sufficient for initial age; use ordinary

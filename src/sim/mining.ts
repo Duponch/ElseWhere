@@ -5,7 +5,7 @@ import {collapsedRockAt256,excavatedCollapsedRock256} from './collapsed-rocks-25
 import {prepareRemovedFogMineable256,commitRemovedFogBlocker256} from './exploration-runtime-256.ts';
 import { ITEM_DEFINITIONS } from './items.ts';
 import { ORE_DEFINITIONS, minedFloor } from './ore.ts';
-import { PICK_DAMAGE, pickDuration, CHUNK_CHANCE, rockMaxHP, chunkItem } from './mining-rules.ts';
+import { CORE_MINING_YIELD_SCHEMA_532, miningPickDamage, pickDuration, CHUNK_CHANCE, rockMaxHP, chunkItem } from './mining-rules.ts';
 import { addMaterial } from './materials.ts';
 import { groundCapacity } from './ground-placement.ts';
 import type { Job, Pawn, World } from './types.ts';
@@ -15,6 +15,13 @@ import { learnMining, miningWorkSpeed, miningYield } from './mining-skills.ts';
 import type { BodyAssessment } from './body-capacities.ts';
 import { medicallyStopped } from './health-rules.ts';
 import { revertEnclosedSmoothedWalls367 } from './smooth-wall-367.ts';
+
+function nextMiningDraw(rng:number):number {
+  rng^=rng<<13;
+  rng^=rng>>>17;
+  rng^=rng<<5;
+  return rng>>>0;
+}
 
 /** Returns true after excavation. Rock damage belongs to the tile, pick cadence
  * to the reserved job. Preview the RNG/drop before committing the final hit. */
@@ -40,29 +47,43 @@ export function advanceMining(world:World,pawn:Pawn,job:Job,lightFactor:()=>numb
 }
 
 /** A physical mining stroke shared by designated work and an escaping visitor. */
-export function strikeMineable(world:World,pawn:Pawn|undefined,cell:import('./types.ts').Cell,body?:BodyAssessment,jobId?:number,amount=PICK_DAMAGE):boolean {
+export function strikeMineable(world:World,pawn:Pawn|undefined,cell:import('./types.ts').Cell,body?:BodyAssessment,jobId?:number,impact?:number):boolean {
   const i=cell.z*world.width+cell.x,tile=world.tiles[i]!;
   if(tile.terrain!=='rock')return false;
+  const amount=impact??miningPickDamage(tile,world.schemaVersion);
   const priorDamage=tile.miningDamage??0,maxHP=rockMaxHP(tile),damage=priorDamage+amount;
   const ore=tile.ore?ORE_DEFINITIONS[tile.ore]:undefined;
-  // A double-precision local accumulator, normalized to fifteen decimals,
-  // adapts Core's float accumulator. The overkilling part of the final 80 damage
-  // contributes nothing. An old damaged ore has neutral prior contribution.
-  const contribution=ore?Math.min(1.25,Math.round(((tile.miningYield??priorDamage/maxHP)
-    +Math.min(amount,maxHP-priorDamage)/maxHP*(pawn?miningYield(pawn,body):1))*1e15)/1e15):undefined;
-  if(damage<maxHP){world.tiles[i]={...tile,miningDamage:damage,...contribution!==undefined?{miningYield:contribution}:{}};markTerrainCellChanged(world.tiles,i);return false;}
+  const coreYield=world.schemaVersion>=CORE_MINING_YIELD_SCHEMA_532;
+  let rng=world.rng,contribution:number|undefined;
+  if(ore){
+    const previous=tile.miningYield??priorDamage/maxHP;
+    const fraction=Math.min(amount,maxHP-priorDamage)/maxHP;
+    if(coreYield){
+      // Core rolls the amount of nonterminal Mining damage, even for an
+      // integral pick. The final hit uses the exact remaining HP instead.
+      if(pawn&&damage<maxHP)rng=nextMiningDraw(rng);
+      const gained=pawn?Math.fround(Math.fround(fraction)*Math.fround(miningYield(pawn,body))):0;
+      contribution=Math.min(1.25*Math.min(1,damage/maxHP),Math.fround(Math.fround(previous)+gained));
+    }else{
+      contribution=Math.min(1.25,Math.round((previous+fraction*(pawn?miningYield(pawn,body):1))*1e15)/1e15);
+    }
+  }
+  if(damage<maxHP){world.tiles[i]={...tile,miningDamage:damage,...contribution!==undefined?{miningYield:contribution}:{}};world.rng=rng;markTerrainCellChanged(world.tiles,i);return false;}
   if(collapsedRockAt256(tile)){const removed=prepareRemovedFogMineable256(world,i);world.tiles[i]=excavatedCollapsedRock256(tile);markTerrainCellChanged(world.tiles,i);invalidateAnimalPens(world);commitRemovedFogBlocker256(world,removed,jobId);return true;}
   const vein=world.schemaVersion>=437&&jobId!==undefined&&(cell as Job).mineVein===true;
   if(vein&&!Number.isSafeInteger(world.nextId+world.width*world.height+1))return false;
-  let rng=world.rng;rng^=rng<<13;rng^=rng>>>17;rng^=rng<<5;rng>>>=0;
-  // Preserve one local global draw per extraction, including integral yields.
-  // Core's separate drop and rounding draws are explicitly adapted here.
+  rng=nextMiningDraw(rng);
   const roll=rng/0x100000000;
   // Core EffectiveMineableYield: RoundToInt(yield x mineYieldFactor) (Easy 1.2).
   const rawQuantity=ore?effectiveMineableYield347(world,ore.yield)*contribution!:0;
-  const nearest=Math.round(rawQuantity),roundedQuantity=Math.abs(rawQuantity-nearest)<=1e-12?nearest:rawQuantity;
+  const nearest=Math.round(rawQuantity),roundedQuantity=coreYield?Math.fround(rawQuantity):Math.abs(rawQuantity-nearest)<=1e-12?nearest:rawQuantity;
   const baseQuantity=Math.floor(roundedQuantity);
-  const quantity=ore?Math.max(1,baseQuantity+(roll<roundedQuantity-baseQuantity?1:0)):roll<CHUNK_CHANCE?1:0;
+  // Every Core ore has drop chance 1. Its rounding consumes a separate
+  // value, including when there is no fractional part.
+  if(coreYield&&ore)rng=nextMiningDraw(rng);
+  const roundingRoll=rng/0x100000000;
+  const quantity=ore?Math.max(1,baseQuantity+(roundingRoll<roundedQuantity-baseQuantity?1:0))
+    :(coreYield?roll<=CHUNK_CHANCE:roll<CHUNK_CHANCE)?1:0;
   const item=ore?.item??chunkItem(tile),kind=ITEM_DEFINITIONS[item].kind;
   // A solid cell cannot contain an item. Validate the future floor in an isolated
   // one-cell view, retaining all live destination/service reservations.

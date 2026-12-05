@@ -14,6 +14,11 @@ export function pickDuration(rate:number):number {
   return ticks-lower===.5 ? lower+(lower%2) : Math.round(ticks);
 }
 export const PICK_DAMAGE = 80;
+export const CORE_PICK_DAMAGE_SCHEMA_531=531;
+export const CORE_MINING_YIELD_SCHEMA_532=532;
+export function miningPickDamage(tile:Tile,schemaVersion:number):number {
+  return schemaVersion>=CORE_PICK_DAMAGE_SCHEMA_531&&(collapsedRockAt256(tile)||tile.smoothedWall367)?40:PICK_DAMAGE;
+}
 export const CHUNK_CHANCE = .25;
 export const rockMaxHP = (tile: Tile): number => collapsedRockAt256(tile)?500:tile.ore ? ORE_DEFINITIONS[tile.ore]?.hp ?? 500 : tile.stone ? ROCK_HP[tile.stone] : 500;
 export const chunkItem = (tile: Tile): ItemId => tile.stone ? `${tile.stone}-chunk` : 'legacy-chunk';

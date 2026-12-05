@@ -7,7 +7,7 @@ import { START_STRUCTURE_PHYSICS_256 } from './player-start-physics-256.ts';
 import { animalNavigation,moveAnimal,type AnimalNavigationReader } from './wildlife-navigation.ts';
 import { footprintCells } from './definitions.ts';
 import { strikeMineable } from './mining.ts';
-import { PICK_DAMAGE, pickDuration, rockMaxHP } from './mining-rules.ts';
+import { CORE_MINING_YIELD_SCHEMA_532, PICK_DAMAGE, pickDuration, rockMaxHP } from './mining-rules.ts';
 import { miningWorkSpeed } from './mining-skills.ts';
 import { blockedCells, cellIndex, routeToCell } from './pathfinding.ts';
 import { regionComponents, regionMapFor } from './regions.ts';
@@ -121,7 +121,7 @@ export function processBreachContact390(w:World,p:Pawn,ctx:NeedContext,plan:Visi
   plan.hitAt=core+(speed>0?pickDuration(speed):120);
   if(structure){
     damageStructure(w,structure,speed>0?PICK_DAMAGE:8,'melee',w.rng,{core,rawAmount:speed>0?PICK_DAMAGE:8,instigatorKey:`pawn:${p.id}`});
-  }else return strikeMineable(w,p,plan.target,undefined,undefined,speed>0?PICK_DAMAGE:8);
+  }else return strikeMineable(w,speed>0||w.schemaVersion<CORE_MINING_YIELD_SCHEMA_532?p:undefined,plan.target,undefined,undefined,speed>0?undefined:8);
   return false;
 }
 
