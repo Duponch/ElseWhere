@@ -1,4 +1,5 @@
 import { numberOnlyWorld,readHistoricalSave } from './scenarios/old-schema';
+import {NEED_INTERVAL_CORE_467} from '../src/sim/map-need-cadence-467.ts';
 import { expect,test } from 'vitest';
 import { applyCommand,stepWorld } from '../src/sim/engine';
 import { deserializeWorld,serializeWorld,validateWorld } from '../src/sim/serialization';
@@ -80,7 +81,9 @@ test('capacities scale future edges, real work and ingestion; captured edges and
 test('blood loss, recovery, true sleep and irreversible death respect world time, cognition and bed use',()=>{
   const w=medicalCamp(),p=w.pawns[0]!;p.health=createMedicalRecord(w.tick);p.health.bloodLoss=.61*BLOOD_UNIT;updatePawnHealth(w,p);expect(p.state).toBe('downed');const joy=structuredClone(p.recreation),rest=p.rest;
   stepWorld(w,10);expect(p.recreation).toEqual(joy);expect(p.rest).toBeLessThan(rest);expect(p.medicalSleep).toBeUndefined();
-  p.rest=50;stepWorld(w);expect(p.medicalSleep).toBe(true);expect(p.rest).toBeGreaterThan(50);continueExactly(w,180);until(w,()=>p.state!=='downed',1500);expect(p.medicalSleep).toBeUndefined();
+  p.rest=50;stepWorld(w);expect(p.medicalSleep).toBe(true);
+  // Rest moves only at the pawn's Core need interval (150 Core ticks, schema 467): wait for that boundary.
+  until(w,()=>p.rest!==50,NEED_INTERVAL_CORE_467/10);expect(p.medicalSleep).toBe(true);expect(p.rest).toBeGreaterThan(50);continueExactly(w,180);until(w,()=>p.state!=='downed',1500);expect(p.medicalSleep).toBeUndefined();
   const bedWorld=medicalCamp(),sleeper=bedWorld.pawns[0]!,bed=fixtureBuilding(bedWorld,'bed',sleeper.x,sleeper.z);sleeper.bedId=bed.id;sleeper.need={kind:'sleep',phase:'sleep',bedId:bed.id,target:{x:bed.x,z:bed.z}};sleeper.state='sleeping';sleeper.rest=50;
   controlledInjury(bedWorld,sleeper,'left-leg',30000);controlledInjury(bedWorld,sleeper,'right-leg',30000);expect(sleeper.need).toMatchObject({bedId:bed.id});continueExactly(bedWorld,20);
   expect(applyCommand(bedWorld,{type:'assign-bed',bedId:bed.id,pawnId:null}).ok).toBe(true);expect(sleeper.state).toBe('downed');valid(bedWorld);
