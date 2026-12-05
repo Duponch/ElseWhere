@@ -183,8 +183,8 @@ function nextStreamCandidate447(random:WorldGenerationRandom,serial:number,gener
    if(gear&&version>=STARTING_LOOSE_POSSESSIONS_SCHEMA_501){
     // AddNewPawn regenerates the receipt after inserting the original. A
     // replacement in an existing slot keeps NewGeneratedStartingPawn's pass.
-    if(added)drawPawnStartingPossessions501(pawn,scenario,addictions,random);
-    possessions501=drawPawnStartingPossessions501(pawn,scenario,addictions,random).possessions;
+    if(added)drawPawnStartingPossessions501(pawn,scenario,addictions,random,version);
+    possessions501=drawPawnStartingPossessions501(pawn,scenario,addictions,random,version).possessions;
    }
    const descriptor={serial,generation,birthCounter447,...birthId496!==undefined?{birthId496}:{},...relationsCounter496!==undefined?{relationsCounter496}:{},...gear?{birthGear496:gear,afterGearCounter496}:{},...possessions501?{possessions501,afterPossessionsCounter501:random.state.counter}:{},...actualContext?{nameContext:actualContext}:{}};
    owner?.retain(descriptor,pawn,random.state.counter,nextState,gear??[]);return descriptor;

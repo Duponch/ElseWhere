@@ -1,4 +1,5 @@
 import {APPAREL} from './apparel-definitions.ts';
+import {FLAK_HELMET_CRAFTING_SCHEMA_508} from './flak-helmet-crafting-508.ts';
 import {WEAPON_QUALITIES} from './equipment-rules.ts';
 import {isRecipeProduct,type ProductionRecipe} from './production-recipes.ts';
 import {foggedCell256} from './exploration-state-256.ts';
@@ -53,6 +54,7 @@ export function countedApparelProducts278(world:World,bill:Pick<CookingBill,'rec
  // Schema 374: RecipeWorkerCounter.CountValidThing skips apparel worn by a corpse unless the bill includes it.
  const skipTainted=filter.includeTainted374===false;
  for(const p of world.piles){
+  if(bill.recipe==='make-flak-helmet'&&world.schemaVersion<FLAK_HELMET_CRAFTING_SCHEMA_508&&p.item!=='flak-helmet')continue;
   if(p.kind!=='apparel'||!products.has(p.item)||!p.apparel||skipTainted&&p.apparel.corpseWear284===true)continue;
   const definition=APPAREL[p.item as keyof typeof APPAREL],ratio=f(p.apparel.hitPoints/definition.hitPoints),quality=WEAPON_QUALITIES.indexOf(p.apparel.quality);
   if(!Number.isFinite(ratio)||ratio<hpMin||ratio>hpMax||quality<qualityMin||quality>qualityMax)continue;

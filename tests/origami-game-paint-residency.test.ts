@@ -44,8 +44,10 @@ describe('gamewide paint residency',()=>{
   expect(BASE_REFERENCE_PAINT_DESCRIPTORS.slice(0,43)).toEqual(PROTECTED_REFERENCE_PAINT_DESCRIPTORS);
   BESTIARY_PAINT_DESCRIPTORS.forEach((descriptor,index)=>expect(bestiaryPaintProfile(descriptor.sourceKey)).toBe(43+index));
  });
- it('matches the exact independent material union of all36+10 corrected presentation factories',()=>{
-  expect(usage().size).toBe(46);
+ it('matches the exact independent material union of all 48 presentation factories',()=>{
+  // Import 41 admitted the cow and sheep as their own species using resident paints.
+  expect(usage().size).toBe(48);
+  expect([...usage().keys()]).toEqual(expect.arrayContaining(['cow','sheep']));
   const union=[...new Set([...usage().values()].flat())].sort((a,b)=>a-b);
   expect(union).toEqual([...GAME_REQUIRED_VIRTUAL_IDS78.slice(43)].sort((a,b)=>a-b));
  });

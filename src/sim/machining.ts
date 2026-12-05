@@ -1,4 +1,5 @@
 import {isPackRecipe416} from './utility-apparel-content-416.ts';
+import {validFlakHelmetParts508} from './flak-helmet-crafting-508.ts';
 import {isNeolithicWeaponRecipe403} from './neolithic-weapons-403.ts';
 import {isShellRecipe401,shellRecipeAvailable401,SHELL_PRODUCTION_401,SHELL_RECIPE_SKILL_401} from './shell-production-401.ts';
 import {ORDNANCE_402,ordnanceProduct402,isOrdnanceRecipe402} from './ordnance-402.ts';
@@ -56,8 +57,9 @@ export function validGunIngredients(recipe:ProductionRecipe,parts:readonly {item
   if(!isGunRecipe(recipe))return true;
   return parts.every(p=>gunQuota(recipe,p.item)>0)&&GUN_MATERIALS.every(item=>parts.reduce((n,p)=>n+(p.item===item?p.quantity:0),0)===gunQuota(recipe,item));
 }
-export function validFlakIngredients(recipe:ProductionRecipe,parts:readonly {item:string;quantity:number}[]):boolean {
+export function validFlakIngredients(recipe:ProductionRecipe,parts:readonly {item:string;quantity:number}[],version=Number.MAX_SAFE_INTEGER):boolean {
   if(!isFlakRecipe(recipe))return true;
+  if(recipe==='make-flak-helmet')return validFlakHelmetParts508(parts,version);
   const materials=flakMaterials(recipe),required:Partial<Record<string,number>>=flakRequirements(recipe);
   return parts.every(part=>materials.some(item=>part.item===item))
     &&materials.every(item=>parts.reduce((sum,part)=>sum+(part.item===item?part.quantity:0),0)===required[item]);

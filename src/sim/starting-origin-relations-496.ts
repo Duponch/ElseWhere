@@ -175,7 +175,7 @@ export function captureRepresentedOriginRelationships496(state:OriginRelations49
   if(!reason)return true;
   adaptations.push({kind:link.kind,aId:link.aId,bId:link.bId,reason});return false;
  }):state.links).map(link=>({...link})).sort(relationshipLinkCompare);
- for(const [key] of state.marriageNames??[]){
+ for(const [key] of version<506?state.marriageNames??[]:[]){
   const [aId,bId]=key.split(':').map(Number);
   if(links.some(link=>link.kind==='fiance'&&link.aId===aId&&link.bId===bId))adaptations.push({kind:'fiance',aId,bId,reason:'Le choix de patronyme de la future cérémonie est tiré dans le brouillon et reste adapté à la reprise de son pilote.'});
  }

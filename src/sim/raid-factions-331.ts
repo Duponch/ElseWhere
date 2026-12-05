@@ -78,20 +78,20 @@ export function cheapestRaidOption331(maker:RaidMaker331,leaderChosen:boolean,ma
  * cost within the points left and the maximum pawn cost, one faction
  * leader kind at most). The cost-fraction weight curve is not applied: it
  * stays at 0.91 or more for the kept kinds (costs 40 to 85). */
-export function chooseRaidComposition331(budget:number,family:Exclude<RaidFamily331,'pirate'>,random:{rng:number}):RaidComposition {
+export function chooseRaidComposition331(budget:number,family:Exclude<RaidFamily331,'pirate'>,random:{rng:number},draw:()=>number=()=>raidRandom(random)):RaidComposition {
   if(!Number.isFinite(budget)||budget<RAID_FAMILY_MIN_POINTS_331[family]||budget>10000)throw new RangeError('Invalid raid budget.');
   const makers=(Object.keys(RAID_MAKERS_331) as RaidMaker331[]).filter(m=>RAID_MAKERS_331[m].family===family&&RAID_MAKERS_331[m].options.some(o=>RAID_KINDS_331[o.kind].cost<=budget));
   let maker=makers.at(-1)!;
   if(makers.length>1){
-    const total=makers.reduce((sum,m)=>sum+RAID_MAKERS_331[m].commonality,0);let draw=raidRandom(random)*total;
-    for(const m of makers){draw-=RAID_MAKERS_331[m].commonality;if(draw<0){maker=m;break;}}
+    const total=makers.reduce((sum,m)=>sum+RAID_MAKERS_331[m].commonality,0);let pick=draw()*total;
+    for(const m of makers){pick-=RAID_MAKERS_331[m].commonality;if(pick<0){maker=m;break;}}
   }
   const roster:RaidKind331[]=[],maxCost=raidMaxPawnCost331(family,budget);let remaining=budget,leader=false;
   for(;;){
     const eligible=RAID_MAKERS_331[maker].options.filter(o=>{const k=RAID_KINDS_331[o.kind];return k.cost<=remaining&&k.cost<=maxCost&&!(leader&&k.leader);});
     if(!eligible.length)break;
-    const total=eligible.reduce((sum,o)=>sum+o.weight,0);let draw=raidRandom(random)*total,selected=eligible.at(-1)!;
-    for(const o of eligible){draw-=o.weight;if(draw<0){selected=o;break;}}
+    const total=eligible.reduce((sum,o)=>sum+o.weight,0);let pick=draw()*total,selected=eligible.at(-1)!;
+    for(const o of eligible){pick-=o.weight;if(pick<0){selected=o;break;}}
     roster.push(selected.kind);remaining-=RAID_KINDS_331[selected.kind].cost;if(RAID_KINDS_331[selected.kind].leader)leader=true;
   }
   return {budget,roster,group331:maker};

@@ -7,6 +7,8 @@ import type {StartingBirthRandom447} from './starting-bio-traits-447.ts';
 import type {ClassicScenarioSelection436} from './classic-start-436.ts';
 import type {ItemId} from './items.ts';
 import type {Pawn} from './types.ts';
+import {isExtraStartingPossession507} from './starting-loose-content-507.ts';
+import {STARTING_LOOSE_APPAREL_SCHEMA_512,isStartingLooseApparel512} from './starting-loose-apparel-512.ts';
 
 /** Existing, fixed-definition items only. A mapping does not perform MakeThing,
  * quality, food ingredients or owner transfer. Stuff, books, fertilized eggs
@@ -64,10 +66,13 @@ const rows:readonly (readonly [def:string,stackLimit:number,possessionCount?:num
  ['Meat_Human',75,5],['Meat_Bison',75],['Meat_Pig',75],['Meat_Thrumbo',75],
 ];
 export const CORE_STARTING_POSSESSION_DEFS_501:readonly StartingPossessionDef501[]=Object.freeze(rows.map(([def,stackLimit,possessionCount,chemical])=>Object.freeze({
- def,stackLimit,...possessionCount?{possessionCount}:{},represented:Object.hasOwn(STARTING_POSSESSION_ITEMS_501,def),
+ def,stackLimit,...possessionCount?{possessionCount}:{},represented:Object.hasOwn(STARTING_POSSESSION_ITEMS_501,def)||isExtraStartingPossession507(def)||isStartingLooseApparel512(def),
  ...chemical?{drug:Object.freeze({chemical,generateCommonality:1,needLevelOffset:.9})}:{},
 })));
 export const CORE_RANDOM_POSSESSION_DEFS_501=Object.freeze(CORE_STARTING_POSSESSION_DEFS_501.filter(definition=>(definition.possessionCount??0)>0));
+/** Cape and its backstory possession require Royalty or Biotech in Core's
+ * installed XML. Historical pools stay readable, prospective Core omits it. */
+export const CORE_STARTING_POSSESSION_DEFS_512=Object.freeze(CORE_STARTING_POSSESSION_DEFS_501.filter(definition=>definition.def!=='Apparel_Cape'));
 const byDef=new Map(CORE_STARTING_POSSESSION_DEFS_501.map(definition=>[definition.def,definition]));
 
 const range=(def:string,min=1,max=min):StartingPossessionRange501=>Object.freeze({def,min,max});
@@ -115,16 +120,17 @@ function addictionRecord(pawn:Pick<Pawn,'health'>,chemical:StartingPossessionChe
 /** A new receipt from the original pawn and its caller-owned accepted hediff
  * order. Core-only births have no suppressed traits. NoPossessions is the
  * Naked Brutality scenario part, and does not erase the separate inventory. */
-export function drawPawnStartingPossessions501(pawn:Pick<Pawn,'health'|'background'|'traits'>,scenario:ClassicScenarioSelection436,addictions:readonly StartingPossessionChemical501[],random:StartingBirthRandom447):StartingPossessionResult501 {
- if(scenario==='naked-brutality')return drawStartingPossessions501({noPossessions:true,addictions:[],adulthood:[],traits:[]},CORE_STARTING_POSSESSION_DEFS_501,random);
+export function drawPawnStartingPossessions501(pawn:Pick<Pawn,'health'|'background'|'traits'>,scenario:ClassicScenarioSelection436,addictions:readonly StartingPossessionChemical501[],random:StartingBirthRandom447,version=501):StartingPossessionResult501 {
+ const catalogue=version>=STARTING_LOOSE_APPAREL_SCHEMA_512?CORE_STARTING_POSSESSION_DEFS_512:CORE_STARTING_POSSESSION_DEFS_501;
+ if(scenario==='naked-brutality')return drawStartingPossessions501({noPossessions:true,addictions:[],adulthood:[],traits:[]},catalogue,random);
  const present=(Object.keys(STARTING_POSSESSION_NEEDS_501) as StartingPossessionChemical501[]).filter(chemical=>!!addictionRecord(pawn,chemical));
  if(new Set(addictions).size!==addictions.length||present.length!==addictions.length||addictions.some(chemical=>!present.includes(chemical)))throw Error('Starting possessions lost their accepted addiction order');
  const input:StartingPossessionInput501={
   addictions:addictions.map(chemical=>{const need=STARTING_POSSESSION_NEEDS_501[chemical];return {chemical:need.chemical,fallPerDay:addictionRecord(pawn,chemical)?.need===undefined?null:need.fallPerDay};}),
-  adulthood:storyPossessions(pawn.background?.adulthood),
+  adulthood:storyPossessions(pawn.background?.adulthood).filter(row=>version<STARTING_LOOSE_APPAREL_SCHEMA_512||row.def!=='Apparel_Cape'),
   traits:(pawn.traits??[]).map(id=>{const trait=TRAITS[id];if(!trait)throw Error('Missing starting possession trait metadata');return {possessions:CORE_TRAIT_POSSESSIONS_501.find(row=>row.def===trait.def&&row.degree===trait.degree)?.possessions??[]};}),
  };
- return drawStartingPossessions501(input,CORE_STARTING_POSSESSION_DEFS_501,random);
+ return drawStartingPossessions501(input,catalogue,random);
 }
 
 /** Possible Core count intervals, kept separate so fixed counts are never

@@ -52,7 +52,7 @@ export function quoteOwnerTrade(c:CommercialOwnerContext,direction:CommercialDir
   const inventory=memberInventory(c),source=direction==='buy'?c.post.stock:inventory;
   const improvement=tradeImprovement(c.negotiator),goods:OwnerGood[]=[],selected:Extract<OwnerQuote,{ok:true}>['selected']=[];
   for(const pile of source)if(direction==='buy'?isCommercialProduct(pile.item,c.version):isCommercialTextile(pile.item)){
-    const unitPrice=settlementTradeUnitPrice(pile,direction,improvement);
+    const unitPrice=settlementTradeUnitPrice(pile,direction,improvement,0,c.version);
     if(unitPrice===undefined)return reject(direction==='buy'?'Prix du comptoir indisponible.':'Prix de vente indisponible.');
     goods.push({pileId:pile.id,item:pile.item as OwnerGood['item'],available:pile.quantity,unitPrice});
   }

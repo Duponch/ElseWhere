@@ -33,7 +33,11 @@ test('a file declared V139 cannot pre-own the V141 helmet, recipe, workpiece or 
     w.research!.points=CLOTHING_RESEARCH_COST;w.research!.completedAt=1000;
     w.research!.plateArmor={points:PLATE_ARMOR_RESEARCH_COST,completedAt:2000};
     w.research!.flakArmor={points:FLAK_ARMOR_RESEARCH_COST,completedAt:2000};
-    const bench:Structure={id:w.nextId++,kind:'machining-table',x:20,z:8,orientation:0,footprint:'standard',material:'steel',power:newPowerState('machining-table'),bills:[newCookingBill(w.nextId++,'make-flak-helmet')]};
+    // Test the introduced recipe with its own V141 filters. Future uranium
+    // in the current bill would stop the reader at the armor-catalogue guard.
+    const bill=newCookingBill(w.nextId++,'make-flak-helmet',141);
+    expect(bill.filters).toEqual({steel:true,component:true,plasteel:true});
+    const bench:Structure={id:w.nextId++,kind:'machining-table',x:20,z:8,orientation:0,footprint:'standard',material:'steel',power:newPowerState('machining-table'),bills:[bill]};
     w.structures.push(bench);return w;
   };
   const recipe=withRecipe(historical());

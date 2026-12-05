@@ -11,6 +11,11 @@ import {isWetTerrain} from './shallow-water.ts';
 import type {RaidFamily331} from './raid-factions-331.ts';
 import type {Cell,World} from './types.ts';
 
+/** A producer may own the ongoing draw across generation and arrival.
+ * Historical raids retain their serialized xorshift stream. */
+interface RaidArrivalRandom333 {rng:number;draw?:()=>number}
+const arrivalDraw333=(random:RaidArrivalRandom333):number=>random.draw?random.draw():raidRandom(random);
+
 /* Schema 333: Core raid arrival modes for Cassandra's home raids. Facts read
  * from Core 1.6 PawnsArrivalModes.xml, RaidStrategies_Basic.xml,
  * Ethereal_Skyfallers.xml and the decompiled PawnsArrivalModeWorker_*,
@@ -167,16 +172,16 @@ const at=(w:World,i:number):Cell=>({x:i%w.width,z:Math.floor(i/w.width)});
  * unroofed, outdoors and five cells from the edge; the first one beyond a
  * radius from every colonist and colony building (65, minus 0.2 a tried
  * cell) and connected to the colony; the 301st tried cell otherwise. */
-export function raidDropCenterDistant333(space:RaidArrivalSpace333,random:{rng:number}):Cell {
+export function raidDropCenterDistant333(space:RaidArrivalSpace333,random:RaidArrivalRandom333):Cell {
   const w=space.w,reach=space.colonyReach(),points=space.colonyPoints(),cells=space.distantCandidates().slice();
   let radius=65;
   for(let k=0;k<cells.length;k++){
-    const j=k+Math.floor(raidRandom(random)*(cells.length-k)),i=cells[j]!;cells[j]=cells[k]!;cells[k]=i;
+    const j=k+Math.floor(arrivalDraw333(random)*(cells.length-k)),i=cells[j]!;cells[j]=cells[k]!;cells[k]=i;
     const c=at(w,i);if(k+1>300)return c;
     radius-=.2;
     if(!points.some(p=>distanceSquared(c,p)<radius*radius)&&!!reach?.[i])return c;
   }
-  return at(w,Math.floor(raidRandom(random)*w.width*w.height));
+  return at(w,Math.floor(arrivalDraw333(random)*w.width*w.height));
 }
 /** Cells reachable on foot within a radius, closed doors not crossed
  * (CellFinder.RandomClosewalkCellNear). */
@@ -193,13 +198,13 @@ function closewalk(space:RaidArrivalSpace333,root:Cell,radius:number):number[] {
  * raid: a random free colonist, then a random cell within a 10-cell walk of
  * them where a pod may drop (roof punched, indoors allowed), unfogged; 301
  * tries at most. */
-export function raidDropCenterClose333(space:RaidArrivalSpace333,random:{rng:number}):Cell|null {
+export function raidDropCenterClose333(space:RaidArrivalSpace333,random:RaidArrivalRandom333):Cell|null {
   const w=space.w,colonists=w.pawns.filter(p=>isColonist(p)&&p.state!=='dead'&&!p.prisoner),near=new Map<number,number[]>();
   if(!colonists.length)return null;
   for(let attempt=0;attempt<=300;attempt++){
-    const c=colonists[Math.floor(raidRandom(random)*colonists.length)]!;
+    const c=colonists[Math.floor(arrivalDraw333(random)*colonists.length)]!;
     let cells=near.get(c.id);if(!cells){cells=closewalk(space,c,10);near.set(c.id,cells);}
-    const i=cells[Math.floor(raidRandom(random)*cells.length)]!;
+    const i=cells[Math.floor(arrivalDraw333(random)*cells.length)]!;
     if(space.canDrop(i,true,true)&&!space.fogged(i))return at(w,i);
   }
   return null;
@@ -208,7 +213,7 @@ export function raidDropCenterClose333(space:RaidArrivalSpace333,random:{rng:num
  * has a powered orbital trade beacon: near the first unroofed beacon, a good
  * unroofed, unfogged drop spot. (Core's further search around powered
  * beacons and comms consoles is not taken: the close search follows.) */
-function tradeDropSpot333(space:RaidArrivalSpace333,random:{rng:number}):Cell|null {
+function tradeDropSpot333(space:RaidArrivalSpace333,random:RaidArrivalRandom333):Cell|null {
   const w=space.w;
   for(const b of w.structures){if(b.kind!=='orbital-beacon'||roofKindAt(w,b.z*w.width+b.x))continue;
     const spot=dropSpotNear333(space,b,random,new Set(),false,false);if(spot)return spot;}
@@ -216,10 +221,10 @@ function tradeDropSpot333(space:RaidArrivalSpace333,random:{rng:number}):Cell|nu
 }
 /** Resolve the drop center of EdgeDrop and CenterDrop (TryResolveRaidSpawnCenter);
  * a CenterDrop without a close spot becomes an EdgeDrop. */
-export function resolveRaidArrivalCenter333(space:RaidArrivalSpace333,mode:RaidArrivalMode333,random:{rng:number}):{mode:RaidArrivalMode333;center?:Cell;fallbackFrom?:'center-drop'} {
+export function resolveRaidArrivalCenter333(space:RaidArrivalSpace333,mode:RaidArrivalMode333,random:RaidArrivalRandom333):{mode:RaidArrivalMode333;center?:Cell;fallbackFrom?:'center-drop'} {
   if(mode==='edge-drop')return {mode,center:raidDropCenterDistant333(space,random)};
   if(mode!=='center-drop')return {mode};
-  const beacon=raidRandom(random)<.4;
+  const beacon=arrivalDraw333(random)<.4;
   const traded=beacon&&space.w.structures.some(s=>s.kind==='orbital-beacon'&&s.power?.on)?tradeDropSpot333(space,random):null;
   if(traded)return {mode,center:traded};
   const close=raidDropCenterClose333(space,random);
@@ -230,7 +235,7 @@ export function resolveRaidArrivalCenter333(space:RaidArrivalSpace333,mode:RaidA
  * drop spot reachable from the center, in the center's room first, then in
  * any room, then anywhere, when the center is indoors. Cells another pod of
  * this raid uses are refused (IsGoodDropSpot refuses a pod on the cell). */
-export function dropSpotNear333(space:RaidArrivalSpace333,center:Cell,random:{rng:number},used:ReadonlySet<number>,roofPunch=true,fog=true):Cell|null {
+export function dropSpotNear333(space:RaidArrivalSpace333,center:Cell,random:RaidArrivalRandom333,used:ReadonlySet<number>,roofPunch=true,fog=true):Cell|null {
   const w=space.w;if(center.x<0||center.z<0||center.x>=w.width||center.z>=w.height)return null;
   const start=center.z*w.width+center.x,seen=new Set<number>([start]),queue=[start];
   for(let head=0;head<queue.length;head++){const i=queue[head]!,x=i%w.width,z=Math.floor(i/w.width);
@@ -244,30 +249,30 @@ export function dropSpotNear333(space:RaidArrivalSpace333,center:Cell,random:{rn
     if(!tier.length)continue;
     const dist=(i:number)=>Math.max(Math.abs(i%w.width-center.x),Math.abs(Math.floor(i/w.width)-center.z));
     const radius=Math.max(5,Math.min(...tier.map(dist))),pool=tier.filter(i=>dist(i)<=radius).sort((a,b)=>a-b);
-    return at(w,pool[Math.floor(raidRandom(random)*pool.length)]!);
+    return at(w,pool[Math.floor(arrivalDraw333(random)*pool.length)]!);
   }
   return null;
 }
 /** DropThingGroupsNear's last resort: a random walkable cell without a thick
  * roof (here also standable, free and not used by another pod). */
-function anyDropCell(space:RaidArrivalSpace333,random:{rng:number},used:ReadonlySet<number>):Cell|null {
+function anyDropCell(space:RaidArrivalSpace333,random:RaidArrivalRandom333,used:ReadonlySet<number>):Cell|null {
   const w=space.w,cells:number[]=[];
   for(let i=0;i<w.width*w.height;i++)if(!used.has(i)&&space.goodDropSpot(i,true))cells.push(i);
-  return cells.length?at(w,cells[Math.floor(raidRandom(random)*cells.length)]!):null;
+  return cells.length?at(w,cells[Math.floor(arrivalDraw333(random)*cells.length)]!):null;
 }
 /** DropCellFinder.RandomDropSpot: standable, dry, unroofed, unfogged; a roof
  * is allowed when no such cell exists. */
-function randomDropSpot(space:RaidArrivalSpace333,random:{rng:number}):Cell|null {
+function randomDropSpot(space:RaidArrivalSpace333,random:RaidArrivalRandom333):Cell|null {
   const w=space.w,{open,roofed}=space.scatterCandidates(),cells=open.length?open:roofed;
-  return cells.length?at(w,cells[Math.floor(raidRandom(random)*cells.length)]!):null;
+  return cells.length?at(w,cells[Math.floor(arrivalDraw333(random)*cells.length)]!):null;
 }
 
 export interface RaidArrivalLayout333 {centers:Cell[];memberGroups?:number[];sites?:Cell[];pods?:Omit<RaidPod333,'pawnId'>[]}
 /** Core SplitIntoRandomGroupsNearMapEdge: 2 to GetMaxGroupsCount groups, the
  * first pawns found one each, the others join a random group. Each new
  * center is the farthest of four tries from the earlier ones. */
-function splitGroups(count:number,random:{rng:number},findCenter:()=>Cell|null):{centers:Cell[];memberGroups:number[]}|null {
-  const max=raidMaxGroups333(count),groups=max===1?1:2+Math.floor(raidRandom(random)*(max-1)),centers:Cell[]=[],memberGroups:number[]=[];
+function splitGroups(count:number,random:RaidArrivalRandom333,findCenter:()=>Cell|null):{centers:Cell[];memberGroups:number[]}|null {
+  const max=raidMaxGroups333(count),groups=max===1?1:2+Math.floor(arrivalDraw333(random)*(max-1)),centers:Cell[]=[],memberGroups:number[]=[];
   for(let g=0;g<groups;g++){
     let best:Cell|null=null,bestDistance=0;
     for(let t=0;t<4;t++){
@@ -278,18 +283,18 @@ function splitGroups(count:number,random:{rng:number},findCenter:()=>Cell|null):
     }
     centers.push(best!);memberGroups.push(g);
   }
-  for(let i=groups;i<count;i++)memberGroups.push(Math.floor(raidRandom(random)*groups));
+  for(let i=groups;i<count;i++)memberGroups.push(Math.floor(arrivalDraw333(random)*groups));
   return {centers,memberGroups};
 }
 /** Lay the raiders out for the resolved mode: walk-in groups at edge cells,
  * one pod a raider for drops. Pods fall 120-200 Core ticks, then open after
  * the mode's delay. Null when the map has no room for them. */
-export function layoutRaidArrival333(space:RaidArrivalSpace333,resolved:{mode:RaidArrivalMode333;center?:Cell;fallbackFrom?:'center-drop'},count:number,atCore:number,random:{rng:number},walkSites:readonly Cell[]):RaidArrivalLayout333|null {
+export function layoutRaidArrival333(space:RaidArrivalSpace333,resolved:{mode:RaidArrivalMode333;center?:Cell;fallbackFrom?:'center-drop'},count:number,atCore:number,random:RaidArrivalRandom333,walkSites:readonly Cell[]):RaidArrivalLayout333|null {
   const w=space.w,mode=resolved.mode,delay=raidPodOpenDelay333(resolved);
   if(mode==='edge-walk-in')return walkSites.length===count?{centers:[{...walkSites[0]!}],sites:walkSites.map(c=>({...c}))}:null;
   if(mode==='edge-walk-in-groups'){
     const edges=raidEdgeCandidates(w);if(!edges||edges.length<count)return null;
-    const split=splitGroups(count,random,()=>edges.length?{...edges[Math.floor(raidRandom(random)*edges.length)]!}:null);if(!split)return null;
+    const split=splitGroups(count,random,()=>edges.length?{...edges[Math.floor(arrivalDraw333(random)*edges.length)]!}:null);if(!split)return null;
     // Each raider at the nearest free edge cell to its group's entry point
     // (Core spawns within 8 cells of it; Elsewhere raiders enter at the edge).
     const used=new Set<number>(),sites:Cell[]=new Array(count);
@@ -303,7 +308,7 @@ export function layoutRaidArrival333(space:RaidArrivalSpace333,resolved:{mode:Ra
   const pod=(near:Cell|null):boolean=>{
     const cell=(near?dropSpotNear333(space,near,random,used):null)??anyDropCell(space,random,used);if(!cell)return false;
     used.add(cell.z*w.width+cell.x);
-    const landAtCore=atCore+RAID_POD_FALL_CORE_333[0]+Math.floor(raidRandom(random)*(RAID_POD_FALL_CORE_333[1]-RAID_POD_FALL_CORE_333[0]+1));
+    const landAtCore=atCore+RAID_POD_FALL_CORE_333[0]+Math.floor(arrivalDraw333(random)*(RAID_POD_FALL_CORE_333[1]-RAID_POD_FALL_CORE_333[0]+1));
     pods.push({cell,landAtCore,openAtCore:landAtCore+delay+1,roofHit:false});return true;
   };
   if(mode==='edge-drop'||mode==='center-drop'){

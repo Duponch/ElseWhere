@@ -6,6 +6,8 @@ import { BACKGROUND_SKILL_IDS, backgroundSkillRefusal, type BackgroundSkillId } 
 import { APPAREL } from '../sim/apparel-rules';
 import { ITEM_DEFINITIONS } from '../sim/items';
 import { STARTING_POSSESSION_ITEMS_501 } from '../sim/starting-possession-defs-501';
+import { startingExtraPossessionLabel507 } from '../sim/starting-loose-content-507';
+import { startingLooseApparelLabel512 } from '../sim/starting-loose-apparel-512';
 import { traitLabel, traitTooltip } from '../lore/lore-text';
 import { learningFactor, XP_SCALE, xpRequired } from '../sim/skills';
 import { BODY_PARTS } from '../sim/body-definition';
@@ -200,7 +202,7 @@ export function createStartingPawnsConfiguration(options:StartingPawnsConfigurat
     if(descriptor.possessions501?.length){
       heading(biography,'Possessions');
       for(const row of descriptor.possessions501){
-        const item=STARTING_POSSESSION_ITEMS_501[row.def],label=item?ITEM_DEFINITIONS[item].label:'Objet du jeu de base indisponible';
+        const item=STARTING_POSSESSION_ITEMS_501[row.def],label=item?ITEM_DEFINITIONS[item].label:startingExtraPossessionLabel507(row.def)??startingLooseApparelLabel512(row.def)??'Objet du jeu de base indisponible';
         biography.append(node('p','front-candidate-story',`${label} × ${row.count}`));
       }
     }

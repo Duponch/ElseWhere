@@ -112,7 +112,13 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * Schema 503 projects the new helmet choices out of historical filters.
  * A fixture keeps any actual new helmet so its older schema can refuse it.
  * At schemas 504 and 505 the generated allied wardrobes still use the same
- * prepared manifests. Historical neutral fixtures keep the goods as saved. */
+ * prepared manifests. Historical neutral fixtures keep the goods as saved.
+ * The choices and birth surnames from 506 can be removed from a fixture.
+ * Schema 507's actual loose eggs and weapons keep their manifests and stuff
+ * receipts for rejection. For a neutral fixture, prepare the older arrival.
+ * From 511 keep the water effects and marked deadline lane for rejection.
+ * Neutral water fixtures use the original spawn-only queue. From 512 the
+ * actual loose apparel receipts keep their stuff and pigment for rejection. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;
@@ -183,6 +189,11 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<508&&o.recipe==='make-flak-helmet'&&o.filters&&typeof o.filters==='object'){
+    const filters=o.filters as Record<string,unknown>;
+    delete filters.silver;delete filters.gold;delete filters.uranium;
+  }
+  if(version<506){delete o.birthLastName506;delete o.marriageName506;}
   if(version<METAL_KNIFE_SCHEMA_502)for(const key of ['filters','items']){
     const filter=o[key];if(filter&&typeof filter==='object'&&!Array.isArray(filter))for(const item of Object.keys(filter))if(isNewMetalKnife502(item))delete (filter as Record<string,unknown>)[item];
   }

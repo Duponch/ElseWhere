@@ -6,8 +6,9 @@ import {validMechanicalWorldFaction259} from './mechanoid-world-faction-259.ts';
 import {mechanoidDefinition} from './mechanoid-definition.ts';
 import {nextMapHashTick481,waterSpawnIntervals481,waterStunCore481,WATER_SPAWN_DELAY_CORE_481} from './raid-water-plan-481.ts';
 import {registeredCampaign} from './world-map-context.ts';
+import {nextWaterPresentationFrontier511,WATER_ARRIVAL_PRESENTATION_SCHEMA_511} from './water-arrival-presentation-511.ts';
 import type {World} from './types.ts';
-import type {WaterRaidArrival481} from './raid-water-spawn-481.ts';
+import type {WaterRaidArrival481,WaterSpawnRequest481} from './raid-water-spawn-481.ts';
 
 const plain=(o:unknown):o is Record<string,unknown>=>!!o&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype;
 const fields=(o:Record<string,unknown>,expected:readonly string[])=>Reflect.ownKeys(o).length===expected.length&&expected.every(key=>{
@@ -26,7 +27,9 @@ export function validWaterRaidArrival481(value:unknown,version:number,w:World,st
 export function validateWaterSpawns481(w:World,version:number,registered?:Iterable<number>):string[] {
   const s=w.raids;if(!s||!Object.hasOwn(s,'deferredWater481'))return [];
   const value:unknown=s.deferredWater481,core=effectiveCore297(w),root=registeredCampaign(w);
-  if(version<481||!root.worldFactions||!plain(value)||!fields(value,['nextCore','requests'])||!dense(value.requests,w.width*w.height))return ['Invalid deferred water owner.'];
+  if(version<481||!root.worldFactions||!plain(value)||
+    !fields(value,version>=WATER_ARRIVAL_PRESENTATION_SCHEMA_511&&value.presentation511===true?['nextCore','requests','presentation511']:['nextCore','requests'])||
+    !dense(value.requests,w.width*w.height))return ['Invalid deferred water owner.'];
   const occupied=mechanoidsAndCasketIds481(w,registered),lanes=new Set<string>();
   const nextLord=root.worldMaps?.nextLordId??(w.campaignMap?.revision===2?w.campaignMap.nextLordId:undefined)??0;
   let next=Infinity;
@@ -57,5 +60,6 @@ export function validateWaterSpawns481(w:World,version:number,registered?:Iterab
     }
     next=Math.min(next,entry.nextCore);
   }
+  if(value.presentation511)next=nextWaterPresentationFrontier511(value.requests as unknown as WaterSpawnRequest481[],core+1);
   return value.nextCore===next?[]:['Invalid deferred water frontier.'];
 }

@@ -1,6 +1,6 @@
 import { allowedAreaAllows,captureAllowedArea } from './allowed-area-state.ts';
 import { workPriority } from './work-types.ts';
-import { flakWorkpiece,isFlakRecipe } from './production-recipes.ts';
+import { admittedIngredient,flakWorkpiece,isFlakRecipe } from './production-recipes.ts';
 import { cookingSpot,ingredientPlaceFree } from './cooking-bills.ts';
 import { groundCapacity } from './ground-placement.ts';
 import { reservedSource } from './materials.ts';
@@ -16,7 +16,7 @@ export function planFlakWork(world:World,pawn:Pawn,station:Structure,bill:Cookin
   if(!allows(station))return {handled:false};
   if(!isFlakRecipe(bill.recipe))return {handled:false};
   const bound=world.piles.find(p=>p.flakWork?.billId===bill.id),spot=cookingSpot(station);
-  const candidates=bound?[bound]:world.piles.filter(p=>p.flakWork?.recipe===bill.recipe&&!p.flakWork.billId&&p.flakWork.parts.every(part=>bill.filters[part.item])&&p.owner.type==='ground'&&allows(p.owner)&&(p.owner.x-station.x)**2+(p.owner.z-station.z)**2<=bill.radius**2)
+  const candidates=bound?[bound]:world.piles.filter(p=>p.flakWork?.recipe===bill.recipe&&!p.flakWork.billId&&p.flakWork.parts.every(part=>admittedIngredient(bill,part.item,world.schemaVersion))&&p.owner.type==='ground'&&allows(p.owner)&&(p.owner.x-station.x)**2+(p.owner.z-station.z)**2<=bill.radius**2)
     .sort((a,b)=>((a.owner as Cell).x-pawn.x)**2+((a.owner as Cell).z-pawn.z)**2-(((b.owner as Cell).x-pawn.x)**2+((b.owner as Cell).z-pawn.z)**2)||a.id-b.id);
   for(const pile of candidates){
     if(pile.flakWork!.authorId!==pawn.id||pile.owner.type!=='ground'||!allows(pile.owner)||reservedSource(world,pile.id)>0)continue;

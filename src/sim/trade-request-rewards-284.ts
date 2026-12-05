@@ -39,12 +39,13 @@ export function draftTradeRequestRewards284(input:{requestId:number;family:Trade
  if(input.allowGoodwill&&input.goodwill<=92){options.push({id:1,goodwill:tradeRequestGoodwill284(budget,input.goodwill,draw()),original:[],items:[]});used.add('goodwill');}
  const banned=tradeRequestContent284(input.family)!.items;
  const version=input.schemaVersion??284;
+ const rewardValue=(pile:MaterialPile)=>pileMarketValue(pile,pile.apparel?version:0);
  const rewardItems=version>=421?REWARD_ITEMS_421:version>=393?REWARD_ITEMS_393:TRADE_REQUEST_REWARD_ITEMS_284;
  for(let attempt=0;options.length<3&&attempt<30;attempt++){
   const optionId=options.length+1,candidates=rewardItems.filter(item=>!banned.includes(item)&&
-   (pileMarketValue(make(item,1,nextId,input.requestId,optionId,input.tick,version))??Infinity)<=budget*1.3);
+   (rewardValue(make(item,1,nextId,input.requestId,optionId,input.tick,version))??Infinity)<=budget*1.3);
   if(!candidates.length)break;
-  const item=candidates[Math.floor(draw()*candidates.length)]!,probe=make(item,1,nextId,input.requestId,optionId,input.tick,version),unit=pileMarketValue(probe)!;
+  const item=candidates[Math.floor(draw()*candidates.length)]!,probe=make(item,1,nextId,input.requestId,optionId,input.tick,version),unit=rewardValue(probe)!;
   const count=probe.weapon||probe.apparel?1:Math.max(1,Math.floor(budget*(.7+.6*draw())/unit));
   const lines:{item:ItemId;quantity:number}[]=[{item,quantity:count}];let value=unit*count;
   const remaining=budget-value;
