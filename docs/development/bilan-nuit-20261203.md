@@ -4,7 +4,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 
 ## En bref
 
-- **Jeu :** les imports 39 à 56 sont terminés et intégrés à main, qui passe au schéma 517. L'import 57 est en cours.
+- **Jeu :** les imports 39 à 57 sont terminés et intégrés à main, qui passe au schéma 520. L'import 58 est en cours.
 - **Performances :** perf17 à perf54 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42 et perf50 à perf52 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf55 est en cours.
 - **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
@@ -256,6 +256,15 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **Régression trouvée :** `ship-parts-engine-v452` échoue sur main : la poutre du vaisseau reste en attente au tick 24 200. Une bissection la fait remonter à l'intégration des imports 43 et 44 (nouvelles cadences du Core, schéma 476). L'import 57 la corrige en premier, par sa cause.
 - **Reste :** la naissance complète de l'auteur des livres et la parité des candidats à graine égale ; le son d'émergence reste absent faute d'échantillon adapté.
 
+### Import 57 (schémas 518 à 520)
+
+- **Régression des pièces de vaisseau, résolue :** ce n'était pas un défaut du jeu. Avec les cadences du Core, la colonne finit deux moteurs, mange et se repose avant de commencer la poutre au tick 25 370 ; le test arrêtait d'observer à 24 200. Son délai de garde passe de 12 000 à 16 000 ticks, avec les mêmes assertions de livraison, réservation, contact, conservation et coupure du pont.
+- **Auteur des livres :** le vagabond qui a écrit les livres de départ naît avec une biographie, une santé et des affaires tirées selon sa faction et la saison (vêtements selon le froid et le budget, doses, arme).
+- **Candidats :** les tirages suivent l'ordre du jeu de base pour les personnes du monde, les candidats et les morts ; l'écran de choix montre les relations déjà connues, y compris avec les chefs de faction, sans révéler les proches inconnus.
+- **Santé à la naissance :** blessures anciennes et prothèses tirées comme dans Core.
+- **Contrôles :** typage et 74 fichiers liés verts ; Yes, Test et GeneratedSave à 600 ticks, recharges exactes.
+- **Reste :** le réemploi d'une personne existante comme auteur, les effets des liens de naissance, la naissance des chefs, d'autres cas cliniques et la durabilité de certains vêtements.
+
 ### Tourelles en blocs (4 décembre, à ta demande)
 
 - Les cinq tourelles (mini-tourelle, autocanon, uranium, mousse et mortier) reprennent le style du reste du jeu : blocs droits, canons carrés, socles alignés. Leurs pièces octogonales arrondies et leurs pieds en étoile ont disparu.
@@ -483,7 +492,7 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
   - oracles ramenés à leur catalogue historique (biocodification, retrait des renforts alliés, textiles avec la laine de mouton, témoin du schéma 409) ; le test des assauts RWS vérifie séparément les couteaux futurs et le propriétaire multi-raid ;
   - contrôles : typage et 23 fichiers ; deux échecs connus (délai du joueur ordinaire sous charge, déjà sur main ; test des tuques recensé).
   - Le kit d'assets est à régénérer (nouveaux pictogrammes) ; je le ferai avec l'intégration des nouveaux modèles.
-- **Import 57 lancé :** d'abord la régression des pièces de vaisseau, puis l'auteur des livres et la parité des candidats de départ à graine égale.
+- **Import 58 lancé :** les écarts restants des candidats et de l'auteur des livres (réemploi d'une personne existante, effets des liens, chefs, cas cliniques, durabilité des vêtements), puis les écarts de fidélité au jeu de base les plus visibles.
 - **Détail de l'import 54 :**
   - `vegetarian-fine-persistence-v155` : le test attendait encore l'ancienne échéance ; le repas contaminé disparaît bien au tick rare de Core ;
   - Les Forges : la nouvelle mesure ne confirme aucun surcoût de l'import 52, l'écart de 5,8 ms reste dans la dispersion des contrôles à code identique ;
