@@ -153,7 +153,7 @@ export class ResidentAuxiliaryEncoder {
   this.motion.commit(motion);
   if(actors)this.actors.commit(actors);
   if(retained)this.retained!.commit(retained);
-  if(packet.speed===6&&retained?.next.jobs)capturedJobRows.set(captured.publication,{source:packet.world.jobs,rows:retained.next.jobs.rows});
+  if(retained?.next.jobs)capturedJobRows.set(captured.publication,{source:packet.world.jobs,rows:retained.next.jobs.rows});
   this.epoch=packet.epoch;this.revision=packet.revision;this.tick=packet.world.tick;this.previous=next;this.previousStockpileRevision=stockpileRevision;
   return {publication:captured.publication as unknown as ResidentAuxiliaryPublication,auxiliary:{epoch:packet.epoch,revision:packet.revision,tick:packet.world.tick,checkpoint,
    ...checkpoint?{}:{baseRevision:packet.baseRevision},sections,filth:captured.filth,motion:motion.motion,...actors?{actors:actors.actors}:{},...resources?.resources?{resources:resources.resources}:{},...this.ownedStructures?{structures:{epoch:packet.epoch,revision:packet.revision,checkpoint,...checkpoint?{}:{baseRevision:packet.baseRevision}}}:{},...retained?{retained379:retained.delta}:{}}};

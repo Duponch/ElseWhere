@@ -80,6 +80,54 @@ L'effet est à ×6, comme attendu (le flux par sections n'existe qu'à cette vit
 
 Tests : 137 verts sur 14 fichiers du pont, dont `resident-section-phase` 13 sur 13 avec le nouveau cas ; typage vert.
 
+### Troisième lot, dans la nuit : tenue, loisir et cargaison d'animal par le flux léger
+
+À ×6, trois publications complètes sur quatre étaient « dures » (immédiates, sans attendre le rythme calme). Relevé de leurs causes sur 40 s : une cargaison d'animal de bât qui change (15), un vêtement mis ou retiré (≈ 18), un loisir qui commence à un meuble (10), contre 13 pour tout le reste.
+
+Ces trois cas n'arrêtent plus le flux léger des acteurs dans la voie résidente (`observeMacroActors297`) :
+
+- la retouche de pose transporte déjà le colon complet avec sa tâche, et l'affichage retrouve le meuble ou le patient dans le monde qu'il présente : le geste de loisir part tout de suite ;
+- le vêtement et la charge de l'animal apparaissent à la publication calme suivante, que chaque macro-tick achevé programme déjà. Ils peuvent donc se voir jusqu'à un intervalle calme plus tard qu'avant (250 ms à 1 s).
+
+La voie ordinaire (tests, autres appelants) demande toujours une publication dure. Il reste 13 demandes dures en 40 s à ×6 : 11 dépendances qu'aucune retouche ne sait porter, 2 changements de disposition.
+
+Seconde moitié du lot : **les retouches de sections voyagent à toutes les vitesses**. Les sections stables du monde n'étaient omises des publications calmes qu'à ×6 ; l'encodeur et le lecteur les omettent maintenant à ×1 et ×3 aussi (la retenue des graphismes, elle, reste propre à ×6).
+
+Worker sous Node à ×6, deux paires alternées de 20 s (une première paire écartée, la machine était chargée) : 45,5 → 43,0 puis 46,3 → 38,0 ms de calcul par macro-tick ; publications complètes 1,9 → 1,0 par seconde.
+
+Vrai client, 15 s par vitesse, deux lots → trois lots (première moitié, builds mesurés l'un après l'autre) :
+
+| | ×1 | ×3 | ×6 |
+|---|---|---|---|
+| Publications complètes par seconde | 2,0 → 1,9 | 2,5 → 1,7 | 2,4 → 1,3 |
+| Images/s | 132 → 144 | 105 → 122 | 94 → 123 |
+| Macro-ticks/s | 6,1 → 5,9 | 18,0 → 17,8 | 27,3 → 32,9 |
+| Coût d'une publication au fil d'affichage (ms) | 35,0 → 33,5 | 43,2 → 51,6 | 48,5 → 58,1 |
+| Ce coût par seconde (ms) | 70 → 64 | 108 → 88 | 116 → 76 |
+| Images de plus de 50 ms en 15 s | 7 → 6 | 13 → 16 | 25 → 21 |
+| Images de plus de 100 ms en 15 s | 0 → 1 | 3 → 3 | 9 → 6 |
+| 95e centile de l'intervalle d'image (ms) | 16,6 → 12,6 | 29,1 → 16,6 | 29,1 → 12,6 |
+
+Les publications sont moins nombreuses, donc chacune porte plus de changements et coûte plus cher : le nombre d'images longues ne baisse presque pas, c'est le rythme entre elles qui s'améliore. Avec la seconde moitié (un passage, machine plus calme, à comparer au passage voisin de la première moitié) : ×1 28,1 → 28,1 ms par publication et 162 → 167 images/s ; ×3 42,3 → 41,4 ms et 134 → 135 images/s ; ×6 55,1 ms, 129 images/s, 32,0 macro-ticks/s. Son effet propre est dans le bruit.
+
+Aucune erreur de page. ×6 n'est toujours pas tenu (32 à 33 macro-ticks/s pour 36) et chaque publication complète donne encore une image de 40 à 60 ms.
+
+Tests : typage vert ; 334 verts sur 40 fichiers du pont et de la publication, avec deux nouveaux cas (`actor-frontier-publisher-v492` : une tenue en voie résidente garde le flux d'acteurs et attend la publication calme, la voie ordinaire demande toujours une publication dure ; `resident-section-phase` : aux vitesses 0, 1 et 3 une publication calme omet ses sections inchangées et le lecteur retrouve exactement le même monde). Contrôle de présentation : minage qualifié (10 408 images, intervalle maximal 48,4 ms, 3 départs de contact prouvés) et abattage qualifié (10 160 images, 47 ms, 2 départs), sans erreur, image affamée ni colon dans la roche. Les deux moitiés ont été lancées séparément avec les mêmes vérifications (`HARVEST_ACTIONS=mine` puis `chop`) : enchaînées par `npm run test:presentation`, elles dépassent le minuteur de 180 s du lanceur pendant l'abattage, comme déjà relevé le 2 décembre.
+
+### Ce que disent les gels à ×6
+
+Trois passages sur huit à ×6 montrent une tâche de 0,2 à 0,9 s, avant comme après ce lot. Mesure du ramasse-miettes du fil d'affichage (`PERF_GC=1`) :
+
+- le fil d'affichage alloue 56 Mo par seconde à ×6. La mémoire vivante est de 290 à 380 Mo ; le tas monte de 5 à 7 Mo par seconde entre deux grands ramassages et atteint 1,0 à 1,6 Go ;
+- petits ramassages : 130 en 75 s, 0,9 s au total, jusqu'à 18 ms chacun (deux images perdues à 120 images/s) ;
+- grands ramassages : 62 ms de finalisation dans le passage détaillé, 286 et 328 ms dans deux autres. Le plus long gel (0,9 s) n'a pas été repris avec le détail des phases : sa cause exacte reste à établir.
+
+D'où viennent ces allocations (82 s à ×6) : mise à jour des liaisons de Three.js objet par objet (≈ 330 Mo), retouches d'acteurs (`patchActors` 105 Mo), sphère englobante de la végétation recalculée sur tout le lot à chaque publication (`OverviewBatch.computeBoundingSphere`, 77 Mo), adoption des ressources (`prepareChecked` 68 Mo), clé de cache des objets de rendu (59 Mo plus ≈ 90 Mo de `getCacheKey`), enregistrement des objets reçus (`enrollFreshClone` et ses tables, ≈ 110 Mo), lecture défensive des paquets d'acteurs (`readShapes`, `walk`, `owned`, `seal` : ≈ 190 Mo). Ce qui survit assez longtemps pour vieillir est surtout le monde de chaque publication complète.
+
+Dans le profil du fil d'affichage à ×6 après ce lot, le rendu de Three.js pèse 63 à 67 %, l'application des publications 5 %, l'adoption des phases d'acteurs 1,6 %, la réception 1,3 %, le ramasse-miettes 2,3 % (concentré en rafales).
+
+Outil : `PERF_GC=1` donne maintenant, par vitesse, le temps par phase du ramasse-miettes, les quatre ramassages les plus longs avec le tas avant et après, et les piles d'allocation ; `PERF_GC_LIVE=1` n'échantillonne que les objets encore vivants à la fin (ce que le tas retient).
+
 ### En passant
 
 `tests/terrain-journal-v429.test.ts` (« real historical/public inputs keep strict SAVE… ») recharge toutes les sauvegardes publiques en revalidant chaque étape de migration : 453 s seul sur HEAD au schéma 548, pour une limite de 480 s. Limite portée à 900 s ; le test passe en 479 s avec ce lot.
@@ -91,10 +139,10 @@ Trois axes, dans l'ordre du ressenti. Chaque étape se mesure sur Yes aux trois 
 **Axe A — publier ce qui change, à qui le regarde** (à-coups, puis débit du Worker)
 
 1. Fait : ne plus revalider côté affichage ce que notre propre Worker a écrit.
-2. Publications proportionnelles aux changements : sections stables non renvoyées à toutes les vitesses (fait à ×6 pour toutes les publications, second lot ; à ×1 et ×3 le flux par sections n'est pas encore actif) ; dossiers des colons et animaux envoyés quand un champ visible change, le reste à la demande (sélection, panneau ouvert) ou en rotation lente.
-3. Application graphique par couche et par budget d'image (aucun bloc de 20 à 30 ms).
-4. Côté Worker : journaux d'écriture à la place des comparaisons profondes (structures 2,2 %, apparence naturelle 3,5 %, copie des sections qui reste après le second lot) et arrêt des contrôles défensifs de nos propres données (fait pour les sections).
-5. Publications « dures » restantes (loisir, tenue, cargaison d'animal : 1,7 par seconde à ×6) portées par le flux léger des acteurs.
+2. Publications proportionnelles aux changements : sections stables non renvoyées (fait à toutes les vitesses, second et troisième lots) ; dossiers des colons et animaux envoyés quand un champ visible change, le reste à la demande (sélection, panneau ouvert) ou en rotation lente.
+3. Application graphique par couche et par budget d'image (aucun bloc de 20 à 30 ms) : **prochain lot proposé**, c'est ce qui reste des images longues. Adoption et application d'une publication complète tiennent aujourd'hui dans une seule tâche de 40 à 60 ms.
+4. Côté Worker : journaux d'écriture à la place des comparaisons profondes (structures 2,2 %, apparence naturelle 3,5 %, copie des sections qui reste après le second lot) et arrêt des contrôles défensifs de nos propres données (fait pour les sections). Côté affichage, le même arrêt pour les paquets d'acteurs et les objets reçus (≈ 300 Mo d'allocations en 82 s à ×6, voir « Ce que disent les gels »).
+5. Fait (troisième lot) : loisir, tenue et cargaison d'animal portés par le flux léger des acteurs ; il reste 0,3 publication dure par seconde à ×6.
 
 Cible : aucune image de plus de 16 ms due à une publication ; publication ≤ 8 % du Worker à ×6.
 
@@ -117,7 +165,7 @@ Cible : ≥ 200 images/s à ×1 sur Yes.
 ### Repères relevés le 5 décembre pour les prochains lots
 
 - **Le rythme des publications calmes suit leur coût** (`calmFullIntervalMs` : dix fois le coût côté Worker, entre 250 et 1 000 ms, 1 000 ms quand le Worker est saturé), et chaque macro-tick en demande une. À ×1 sur Yes il y en a donc 2,1 à 2,4 par seconde : les rendre moins chères les rend plus fréquentes, le coût par seconde au fil d'affichage ne baisse que si la publication devient proportionnelle aux changements.
-- **À ×6, trois publications sur quatre sont « dures »** et viennent de `residentActorSection` (tenue, loisir avec siège ou patient, cargaison d'animal : 42 sur 53 en 25 s). Les retouches de pose transportent déjà le colon complet et les retouches de tas les tas modifiés : vérifier côté affichage si ces trois cas peuvent voyager ainsi, ce qui ramènerait ×6 à environ une publication par seconde.
+- **À ×6, trois publications sur quatre étaient « dures »** et venaient de `residentActorSection` (tenue, loisir avec siège ou patient, cargaison d'animal : 42 sur 53 en 25 s). Traité par le troisième lot : ×6 est à 1,3 publication complète par seconde.
 - **Chaque publication donne une image de 40 à 60 ms** (adoption puis application dans la même tâche, plus le rendu). L'application (25 à 28 ms à ×3) est plate elle aussi : une vingtaine de couches de 1 à 4 ms (faune 4,4 ms, colons 4 ms, ressources 3,6 ms, tas 2,3 ms, intentions 2 ms, structures 1,9 ms). Il faut la répartir sur plusieurs images, pas optimiser couche par couche.
 - **Rendu à ×1** (64 % du fil d'affichage) : 40 % dans `_renderObjectDirect` pour les objets non rejoués, dont 14,4 % de mise à jour des liaisons (comparaison uniforme par uniforme), 5 % de nœuds, 4,4 % de recherche de l'objet de rendu ; 10 % pour la passe d'ombres, lancée depuis le rejeu. Le rejeu (`SourceCommandBundles`) n'accepte que les familles déclarées à `OwnedOpaqueRevisions435` (`box`, `timber`, `static-page`) ; il sait déjà rejouer un objet dont les uniformes restent vivants (`liveObjectInputs`). Compteurs utiles : `opaque.rejectedPlans`, `commandDiagnostics.rejects` (28 refus `program:resource-not-declared` en 15 s à ×6).
 - Outil : `tmp/perf-radical/exp/subtree.mjs <profil> <fonction[:ligne]> <profondeur> <seuil %>` donne l'arbre d'appels sous une fonction d'un profil.
@@ -134,6 +182,11 @@ node scripts/perf-client-publication-config.mjs tmp/perf/vite.perfbuild.config.m
 PERF_ROOT=E:/Code/RimWorld PERF_OUT=E:/Code/RimWorld/tmp/perf-radical/build npx vite build --config tmp/perf-radical/vite.c2.config.mjs
 PERF_LOCAL_BUILD=E:/Code/RimWorld/tmp/perf-radical/build node scripts/perf-client-publication.mjs 5391 /yes.json 15 1,3,6 tmp/perf-radical/client.json   # PROFILE=1 pour un profil
 node scripts/perf-client-publication-summary.mjs tmp/perf-radical/client.json
+# Ramasse-miettes du fil d'affichage : PERF_GC=1 (phases, plus longs ramassages, piles d'allocation), PERF_GC_LIVE=1 (objets encore vivants)
+PERF_GC=1 PERF_LOCAL_BUILD=E:/Code/RimWorld/tmp/perf-radical/build node scripts/perf-client-publication.mjs 5391 /yes.json 75 6 tmp/perf-radical/client-gc.json
+
+# Contrôle de présentation, une moitié à la fois (le serveur de développement doit tourner sur 5173)
+HARVEST_BROWSER=chrome HARVEST_VERIFY=1 HARVEST_VERIFY_SPEED=1 HARVEST_SWITCHES=1 HARVEST_INITIAL_SPEED=1 HARVEST_SPEEDS=6,1,3 HARVEST_SECONDS=45 HARVEST_ACTIONS=mine node --experimental-transform-types scripts/harvest-sync-bench.mjs verification   # puis HARVEST_ACTIONS=chop
 ```
 
 La sauvegarde convertie (`tmp/perf-radical/yes.json`, copiée à la racine du build de mesure) et les rapports restent sous `tmp/`, jamais dans le dépôt.

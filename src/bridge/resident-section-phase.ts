@@ -48,7 +48,7 @@ export class ResidentSectionPhaseEncoder {
   const previous=this.previous,next=revision(packet);
   let phase:ResidentSectionPhase|undefined;
   let restored:SectionValues|undefined;
-  if(continues(previous,packet,next)&&next.nextId>=previous.nextId&&(retainGraphics==='actors'?runningAfter(previous,next):packet.speed===6)){
+  if(continues(previous,packet,next)&&next.nextId>=previous.nextId&&(retainGraphics==='actors'?runningAfter(previous,next):retainGraphics!==true||packet.speed===6)){
    const encoded=transport?.publication as Packet|undefined;
    const encodedWorld=encoded?.world as unknown as Record<string,unknown>|undefined;
    const shared=encoded?anchorJournals.filter(key=>encoded.world[key]===packet.world[key]):[];
@@ -71,11 +71,11 @@ export class ResidentSectionPhaseEncoder {
     ...next.nextId===previous.nextId?{}:{allocator:next.nextId},...carriesSections?{sections}:{},...retainGraphics?{retainGraphics}:{}};
   }
   if(retainGraphics&&!phase)throw Error('A retained graphic anchor requires a resident phase');
-  if(packet.speed===6&&transport){
+  if(transport){
    const jobs=capturedResidentJobRows379(transport.publication,packet.world.jobs);
    if(jobs)(restored??={}).jobs=jobs;
   }
-  const sections=packet.speed===6&&transport?captureSectionValues(packet.world,restored):undefined;
+  const sections=transport?captureSectionValues(packet.world,restored):undefined;
   return {phase,commit:()=>{
    if(this.previous!==previous)throw Error('Lost resident section phase producer predecessor');
    this.previous=sections?{...next,sections}:next;
@@ -116,7 +116,7 @@ export class ResidentSectionPhaseReader {
    ||fields.fromCore!.value!==previous.core||fields.toCore!.value!==next.core)return;
   if(graphics?.value==='actors'){
    if(!runningAfter(previous,next))return;
-  }else if(packet.speed!==6||graphics&&graphics.value!==true)return;
+  }else if(graphics&&(graphics.value!==true||packet.speed!==6))return;
   const nextId=allocator?allocator.value:previous.nextId;
   if(!integer(nextId,previous.nextId)||allocator&&nextId===previous.nextId)return;
   const world={...packet.world,nextId};
@@ -136,6 +136,6 @@ export class ResidentSectionPhaseReader {
  observe(packet:Packet,restored?:SectionValues):void {
   const next=revision(packet);
   const previous=continues(this.previous,packet,next)?this.previous.sections:undefined;
-  this.previous=packet.speed===6?{...next,sections:this.values.capture(packet.world,restored,previous)}:next;
+  this.previous={...next,sections:this.values.capture(packet.world,restored,previous)};
  }
 }

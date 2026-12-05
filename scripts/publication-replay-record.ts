@@ -116,7 +116,7 @@ function expandSectionPhase(message:any):any {
     const phase=message.phase;
     const permittedSpeed=phase.retainGraphics==='actors'
       ?sectionWorld?.speed===publication.speed&&[1,3,6].includes(publication.speed)&&core>sectionWorld.core
-      :publication.speed===6&&(phase.retainGraphics===undefined||phase.retainGraphics===true);
+      :phase.retainGraphics===undefined||phase.retainGraphics===true&&publication.speed===6;
     if(!sectionWorld||world.nextId!==0||publication.kind!=='delta'||!permittedSpeed||phase.epoch!==sectionWorld.epoch
        ||phase.epoch!==publication.epoch||phase.baseRevision!==sectionWorld.revision||phase.baseRevision!==publication.baseRevision
        ||phase.revision!==sectionWorld.revision+1||phase.revision!==publication.revision||phase.fromCore!==sectionWorld.core||phase.toCore!==core||core<sectionWorld.core)throw Error('Broken resident section phase predecessor');

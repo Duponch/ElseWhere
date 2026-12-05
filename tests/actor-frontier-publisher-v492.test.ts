@@ -59,6 +59,24 @@ test('a meal frontier keeps the current target, including relocation, disappeara
  advance();delete animal.meal;animal.state='idle';
  assert.equal(publish(),null);
 });
+test('an outfit change in the resident lane keeps the actor stream and waits for the calm Full; the ordinary lane still asks for a hard Full',()=>{
+ const wear=(world:World)=>{const pawn=world.pawns[0]!;world.piles.push({id:world.nextId++,kind:'apparel',item:'cloth-pants',quantity:1,owner:{type:'apparel',pawnId:pawn.id}});return pawn;};
+ // Resident lane (the game Worker): no hard Full, a pose patch with the complete human.
+ const h=setup();for(let i=0;i<10;i++)h.step(false);
+ const pawn=wear(h.local());h.p.observeMacroActors297(h.local(),true);
+ assert.equal(h.p.canPublishActors297,true,'The outfit no longer stops the actor stream');
+ assert.equal(h.p.needsFull,true);assert.equal(h.p.canDeferFull,true,'The outfit travels with the calm Full of this macro');
+ const tx=h.p.preparePhase(h.local(),h.motion.snapshot(),6);
+ assert.deepEqual(tx.packet.poses297?.map(row=>row.id),[pawn.id]);
+ h.owner.commit(h.owner.prepare(tx.packet));h.p.commitPhase(tx,1100+tx.packet.toCore);
+ // The baseline now holds the outfit: the next macro does not send the pose again.
+ for(let i=0;i<10;i++)h.step(false);h.p.observeMacroActors297(h.local(),true);
+ assert.equal(h.p.canPublishActors297,true);assert.equal(h.p.preparePhase(h.local(),h.motion.snapshot(),6).packet.poses297,undefined);
+ // Ordinary lane: unchanged, the same change is a hard barrier.
+ const o=setup();for(let i=0;i<10;i++)o.step(false);
+ wear(o.local());o.p.observeMacroActors297(o.local());
+ assert.equal(o.p.canPublishActors297,false);assert.equal(o.p.canDeferFull,false);
+});
 test('a real macro needs an explicit post-suffix membership/dependency proof before any frontier can be prepared',()=>{
  const h=setup();for(let i=0;i<10;i++)h.step(false);assert.equal(effectiveCore297(h.root),10);assert.equal(h.p.canPublishActors297,false);assert.throws(()=>h.p.preparePhase(h.local(),h.motion.snapshot(),6),'Unproved postmacro capture cannot leak actors');
  const second=h.local().pawns[1]!,before=second.planCooldown;second.planCooldown=before===7?8:7;assert.deepEqual(validateWorld(h.root),[],'Controlled publisher-input mutation remains a genuine valid297 World');

@@ -169,7 +169,6 @@ function resumeNeutralEncounter261(previous:object|undefined):void {
 let lastPublishedTick=-1;
 /** Wall time of the last complete publication; see publishDuePhysical297. */
 let lastFullPublishedAt=-Infinity;
-let lastPublishedSpeed=0;
 let lastCompleteGraphicAnchorAt=-Infinity;
 const CALM_FULL_INTERVAL_MS=250;
 /** Frontier: oldest age of the published World when changes are pending. A
@@ -227,7 +226,7 @@ function visibleOwner297():World|undefined {
 }
 const audioCues=new AudioCueRecorder();
 // Tick publications use this only after the presentation observers captured that tick.
-const publishCapturedTick = (checkpoint = false,calm=false,actorSection=false) => {
+const publishCapturedTick = (checkpoint = false,calm=false) => {
   let published: { epoch: number; revision: number } | undefined;
   if (world) {
     const publicationStarted=performance.now();
@@ -240,10 +239,7 @@ const publishCapturedTick = (checkpoint = false,calm=false,actorSection=false) =
     const physicalFull297=isCorePhysicalSchema297(Number(visible.schemaVersion))?phasePublisher297.prepareFull(visible,packet.epoch,packet.revision,recordedMotion,coreMapId297(physicalVisibleWorld297()!),'frontier'):undefined;
     const withinGraphicDeadline=!!publishLocal&&physicalFull297?.canRetainGraphics===true&&publicationStarted-lastCompleteGraphicAnchorAt<calmGraphicAnchorIntervalMs;
     let retainGraphics:ResidentGraphicRetention=false;
-    if(withinGraphicDeadline){
-     if(calm&&speed===6)retainGraphics=true;
-     else if(actorSection&&speed>0&&speed===lastPublishedSpeed&&physicalFull297?.continuesCore)retainGraphics='actors';
-    }
+    if(withinGraphicDeadline&&calm&&speed===6)retainGraphics=true;
     const publication={...packet,urgentThreats:urgentThreats.snapshot(),motion:recordedMotion,...physicalFull297?{corePhase297:physicalFull297.metadata}:{},...cues.length?{audioCues:cues}:{}};
     // The fixed resident entry observes this exact confirmed World synchronously.
     // Commands, ACK, public snapshots and SAVE retain their existing path.
@@ -252,7 +248,6 @@ const publishCapturedTick = (checkpoint = false,calm=false,actorSection=false) =
     audioCues.commitPublication297(audioPublication297);
     published = { epoch: packet.epoch, revision: packet.revision };
     lastFullPublishedAt=performance.now();
-    lastPublishedSpeed=speed;
     if(!retainGraphics)lastCompleteGraphicAnchorAt=lastFullPublishedAt;
     if(!checkpoint){const cost=lastFullPublishedAt-publicationStarted;fullPublicationCostMs=fullPublicationCostMs>0?fullPublicationCostMs*.7+cost*.3:cost;}
   }
@@ -684,12 +679,12 @@ function physicalVisibleWorld297():World|undefined {
  if(presentationScope297&&physicalMemo297?.owner===world)return physicalMemo297.value;
  const value=physicalVisibleCoreMap297(world as World);if(presentationScope297)physicalMemo297={owner:world,value};return value;
 }
-function publishActualFull297(calm=false,actorSection=false):void {
+function publishActualFull297(calm=false):void {
  // Observers were already captured at the actual Core boundary. Calling
  // publish() here would scan Audio again even for silent terrain changes.
  const previous=observedWorld,current=visibleWorld();
  if(current&&current!==previous){presentationChanges.capture(current);motion.capture(current);ownedTerrain(()=>audioCues.capture(current));}
- publishCapturedTick(false,calm,actorSection);
+ publishCapturedTick(false,calm);
 }
 function publishDuePhysical297(force=false,batchTail=false):void {
  if(!world)return;const visible=physicalVisibleWorld297();if(!visible)return;
@@ -715,7 +710,7 @@ function publishDuePhysical297(force=false,batchTail=false):void {
   const interval=calmFullIntervalMs(now);
   const tail=batchTail&&(!phasePublisher297.frontierMode297||now-lastFullPublishedAt>=interval);
   const stale=phasePublisher297.frontierMode297&&now-lastFullPublishedAt>=Math.max(CALM_FULL_MAX_AGE_MS,interval);
-  if(force||!quiet||tail||stale||!phasePublisher297.frontierMode297&&phasePublisher297.quietBudgetExpired(now)){publishActualFull297(quiet&&!force&&phasePublisher297.frontierMode297,!force&&phasePublisher297.canRetainActorGraphics297);return;}
+  if(force||!quiet||tail||stale||!phasePublisher297.frontierMode297&&phasePublisher297.quietBudgetExpired(now)){publishActualFull297(quiet&&!force&&phasePublisher297.frontierMode297);return;}
   if(!phasePublisher297.frontierMode297)return;
  }
  if(!phasePublisher297.canPublishActors297)return;

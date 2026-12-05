@@ -94,7 +94,6 @@ export class CorePhasePublisher297 {
  private readonly fxRemoved=new Set<number>();
  private pendingCore:number|undefined;
  private fullPending=false;
- private residentActorSectionPending=false;
  private quietFullPending=false;
  private macroActorProofPending297=false;
  private quietObservedAt:number|undefined;
@@ -120,12 +119,11 @@ export class CorePhasePublisher297 {
   * every actor as a capture candidate; an actor whose captured fields equal
   * the ones the renderer already holds is not sent again. */
  private readonly sentActors297=new Map<number,SentActor297>();
- reset():void{this.pileBaseline297=undefined;this.pileDirty297=false;this.sentActors297.clear();this.doorDirty297.clear();this.poseDirty297.clear();this.mealTargets297.clear();this.pendingDependencies297=undefined;this.state=undefined;this.committedTracks=new Map();this.committedTrackSource=undefined;this.dirtyActors.clear();this.retained.clear();this.fxUpserted.clear();this.fxRemoved.clear();this.pendingCore=undefined;this.fullPending=false;this.residentActorSectionPending=false;this.quietFullPending=false;this.macroActorProofPending297=false;this.quietObservedAt=undefined;this.lastSentAt=-Infinity;this.sourceGeneration++;this.slots.clear();}
+ reset():void{this.pileBaseline297=undefined;this.pileDirty297=false;this.sentActors297.clear();this.doorDirty297.clear();this.poseDirty297.clear();this.mealTargets297.clear();this.pendingDependencies297=undefined;this.state=undefined;this.committedTracks=new Map();this.committedTrackSource=undefined;this.dirtyActors.clear();this.retained.clear();this.fxUpserted.clear();this.fxRemoved.clear();this.pendingCore=undefined;this.fullPending=false;this.quietFullPending=false;this.macroActorProofPending297=false;this.quietObservedAt=undefined;this.lastSentAt=-Infinity;this.sourceGeneration++;this.slots.clear();}
  get needsFull():boolean{return this.fullPending||this.quietFullPending||!this.state;}
  /** Quiet needs a new complete anchor at the logical tail. Only an explicitly
   * committed frontier anchor permits confirmed actors to cross a calm macro. */
  get canDeferFull():boolean{return !!this.state&&this.quietFullPending&&!this.fullPending;}
- get canRetainActorGraphics297():boolean{return this.residentActorSectionPending;}
  get frontierMode297():boolean{return this.state?.actorMode297==='frontier';}
  get canPublishActors297():boolean{return !!this.state&&!this.fullPending&&!this.macroActorProofPending297&&(!this.quietFullPending||this.frontierMode297);}
  /** Read-only O(1) proof against the last committed genuine Full codec.
@@ -168,15 +166,18 @@ export class CorePhasePublisher297 {
   // as frontier patches. Other changes still require a genuine Full.
   const changes=patchableDependencyChanges297(this.pendingDependencies297??before.dependencies,dependencies,residentActors);
   if(!changes||changes.cargo&&!this.pileBaseline297){this.requestFull();return;}
-  // Publish the exact resident World at the same frontier. Only the graphic
-  // anchor can be retained; the narrower pose packet cannot own the outfit,
-  // carrier inventory or the external references of a new leisure task.
-  if(changes.residentActorSection){this.requestFull();this.residentActorSectionPending=true;return;}
+  // An outfit, a leisure task at a piece of furniture or a pack animal's load
+  // no longer stops the actor stream with a hard Full (5 December 2026: three
+  // publications out of four at speed 6 on a large colony came from them).
+  // The pose patch carries the complete human, and the renderer resolves the
+  // furniture or the patient in the Full it presents. The outfit and the load
+  // themselves appear with the calm Full every completed macro schedules.
+  if(changes.residentActorSection)this.quietFullPending=true;
   for(const meal of changes.animalMeals??[]){
    if(this.slots.get(meal.id)?.kind!=='animal'){this.requestFull();return;}
    this.mealTargets297.set(meal.id,meal.target);
   }
-  if(changes.humans.length||changes.animalMeals)this.pendingDependencies297=dependencies;
+  if(changes.humans.length||changes.animalMeals||changes.residentActorSection)this.pendingDependencies297=dependencies;
   for(const id of changes.humans)this.poseDirty297.add(id);
   if(changes.cargo)this.pileDirty297=true;
   for(const id of this.slots.keys())this.dirtyActors.add(id);
@@ -195,7 +196,7 @@ export class CorePhasePublisher297 {
   const born=[...this.fxUpserted.keys()].filter(id=>id>=old.nextId).sort((a,b)=>a-b);
   return born.length!==world.nextId-old.nextId||born.some((id,i)=>id!==old.nextId+i);
  }
- requestFull():void{this.fullPending=true;this.residentActorSectionPending=false;this.sourceGeneration++;}
+ requestFull():void{this.fullPending=true;this.sourceGeneration++;}
  /** A calm (coalesced) Full, as after a completed macro; frontier actors keep
   * streaming until it is published. */
  /** Frontier only: the next actor packet carries these doors' presentation
@@ -213,7 +214,6 @@ export class CorePhasePublisher297 {
   const quiet=macro||!!value.deferredFull297;
   if(quiet&&this.quietObservedAt===undefined)this.quietObservedAt=observedAt;
   this.pendingCore=value.core;this.quietFullPending||=quiet;this.fullPending||=value.requiresFull;
-  if(value.requiresFull)this.residentActorSectionPending=false;
   if(macro&&this.frontierMode297)this.macroActorProofPending297=true;
   this.sourceGeneration++;
  }
@@ -373,7 +373,7 @@ export class CorePhasePublisher297 {
   this.state={anchor:prepared.anchor,core:prepared.core,seq:0,nextId:prepared.anchor.nextId,...prepared.actorMode297?{actorMode297:prepared.actorMode297,dependencies:prepared.dependencies,terrainCursor:prepared.terrainCursor}:{}};this.committedTracks=prepared.tracks;this.committedTrackSource=prepared.trackSource;this.lastSentAt=sentAt;
   this.retained.clear();for(const[id,t]of prepared.retained)this.retained.set(id,t);
   this.slots.clear();for(const kind of ['human','animal','mechanical'] as const)prepared.anchor.layout[kind].forEach((id,index)=>this.slots.set(id,{kind,index}));
-  this.dirtyActors.clear();this.fxUpserted.clear();this.fxRemoved.clear();this.pendingCore=undefined;this.fullPending=false;this.residentActorSectionPending=false;this.quietFullPending=false;this.macroActorProofPending297=false;this.quietObservedAt=undefined;this.sourceGeneration++;
+  this.dirtyActors.clear();this.fxUpserted.clear();this.fxRemoved.clear();this.pendingCore=undefined;this.fullPending=false;this.quietFullPending=false;this.macroActorProofPending297=false;this.quietObservedAt=undefined;this.sourceGeneration++;
   this.poseDirty297.clear();this.mealTargets297.clear();this.pendingDependencies297=undefined;this.doorDirty297.clear();this.sentActors297.clear();
   this.pileBaseline297=prepared.piles;
   if(this.pileBaseline297&&prepared.pilePreparation?.updates)applyPileUpdates297(this.pileBaseline297,prepared.pilePreparation.updates);

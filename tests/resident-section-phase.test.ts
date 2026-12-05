@@ -232,3 +232,21 @@ test('a trusted source sends every section of a hard publication as edits and th
  expect(trusted.length).toBeGreaterThan(cautious.length);
  for(const key of cautious)expect(trusted).toContain(key);
 });
+
+test.each([0,1,3])('section edits travel at speed %s too: a calm publication omits its unchanged sections and the reader keeps the exact World',speed=>{
+ trustResidentSectionSource(true);
+ try{
+  const h=harness();h.expectSame(h.capture(false,speed));
+  stepWorld(h.world,1);h.world.pawns[0]!.hunger-=.025;
+  const next=h.capture(true,speed);
+  if(next.wire.type!=='resident-section-phase')throw Error('Missing section phase');
+  expect(next.wire.phase.retainGraphics).toBeUndefined();
+  const keys=Object.keys(next.wire.phase.sections??{}),sent=next.wire.publication.world as unknown as Record<string,unknown>;
+  expect(keys.length).toBeGreaterThan(0);for(const key of keys)expect(sent[key]).toBe(0);
+  h.expectSame(next);
+  // The next one continues from the reader's restored values, at another speed as well.
+  stepWorld(h.world,1);h.expectSame(h.capture(true,speed===3?1:3));
+  // A complete graphic anchor is still a speed 6 contract.
+  stepWorld(h.world,1);expect(()=>h.capture(true,speed,true)).toThrow('retained graphic anchor');
+ }finally{trustResidentSectionSource(false);}
+});
