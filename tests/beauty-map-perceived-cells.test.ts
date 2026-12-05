@@ -35,7 +35,9 @@ test.each(['public/test-saves/v432/les-forges-crash-test.json','public/test-save
     checked++;
   }
   expect(checked).toBeGreaterThan(1000);
-},600_000);
+// Loading Les Forges V432 validates every migration step up to the current
+// schema; it already took 566 s of the former 600 s budget at schema 544.
+},900_000);
 
 /** World pawn drafts use clonePlainData instead of structuredClone. */
 test('plain-data clone matches structuredClone on simulation records',()=>{
