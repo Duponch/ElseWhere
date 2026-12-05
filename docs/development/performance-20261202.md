@@ -1,5 +1,46 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf48` · Prédécesseur des sections et lignes d’acteurs
+
+Le témoin est `4fb0c3eca`, avec les deux commits de perf47. Le banc empaquette le Worker de `publication-replay-record.ts` et recharge le même état avant chaque bras à ×6. Pour limiter la mémoire, un seul Worker est chargé à la fois et l’échauffement ainsi que les deux blocs demandent chacun 32 macro-tics. La boucle du Worker termine son lot courant, ce qui donne 36 macro-tics réels par bloc. Le banc contrôle les bornes Core, les types de publication et l’empreinte de la sauvegarde. Le CPU total vient du compteur du fil. Les sous-postes sont chronométrés en temps mural, sans double comptage.
+
+Le banc de simulation seule de perf47, à deux fils, s’est interrompu aux Forges sous 2 Gio pendant les blocs. La reprise n’a pas franchi le contrôle de départ de 3,25 Gio et a fini l’attente à 0,12 Gio. Avec les blocs courts, le témoin des Forges a terminé ses deux blocs après un départ à 4,08 Gio. Son bras candidat a été refusé à 2,72 Gio. La fenêtre courte compare bien les mêmes bornes lorsqu’elle aboutit. Elle ne supprime pas le coût de charger le témoin.
+
+### Reprise du prédécesseur
+
+Sur le premier ordre témoin/témoin de Yes, construire les différentiels de sections prend 1,59 ms par macro-tic. La recherche de références partagées en prend 0,69, la copie du prédécesseur 0,23 et la reprise par les edits 0,08. La fusion des parcours de validation et de comparaison donne −0,01 ms par macro-tic en A/B [−0,10 à +0,07] pour la construction du différentiel. Le microbanc des sections inchangées de Yes donne +0,39 et +0,74 ms par appel dans les deux ordres. Cet essai est retiré. Le parcours des références partagées garde son contrôle sur tout le paquet.
+
+Après la construction du différentiel, le Worker clonait et rouvrait même les edits qui ne contiennent aucune ligne ni aucun champ modifié. Il reprend directement la rubrique du prédécesseur pour ces edits. Une longueur modifiée, une ligne, un champ ou une liste historique repassent par la restauration ordinaire. Les marqueurs d’edit vide restent dans le paquet. Le lecteur les contrôle toujours avec les mêmes bornes, le même prédécesseur et la même validation.
+
+Le microbanc reprend les edits vides des sections des deux témoins et vérifie que chaque restauration rend exactement la référence précédente. Il répète les mêmes cas en séries assez longues pour le compteur CPU de Windows. Écarts appariés en µs par edit, avec huit paires par ordre.
+
+| Colonie | A/A, étendue | A/B, médiane et étendue | B/A, médiane et étendue |
+|---|---:|---:|---:|
+| Yes, 8 sections | −1,45 à +0,49 | −5,37 [−7,16 à −5,02] | −5,48 [−7,16 à −5,25] |
+| Les Forges, 11 sections | −1,55 à +0,36 | −5,71 [−7,28 à −5,03] | −6,07 [−7,99 à −5,22] |
+
+Sur Yes, les quatre blocs de la reprise seule donnent +0,01 ms par macro-tic [0,00 à +0,02] en A/B et −0,03 [−0,03 à −0,02] en B/A pour la reprise du prédécesseur. La préparation totale varie de +3,53 puis −2,88 ms et le CPU total de +5,22 puis −8,25 ms. Cette alternance ne montre aucune baisse stable de la préparation complète.
+
+Aux Forges, le banc du changement seul a été refusé à 1,00 Gio avant chargement, puis interrompu à 1,97 Gio en fin de bloc. Le dernier essai, réduit à 18 macro-tics par bras, a été refusé à 0,63 Gio avant chargement. Le gain de la restauration vide y est mesuré dans le microbanc. L’alternance du Worker du changement seul reste à compléter.
+
+### Captures d’acteurs
+
+Le producteur compare déjà les champs physiques à la dernière ligne envoyée et passe les acteurs inchangés. Après une ancre, il doit quand même émettre de nouveau les lignes attendues par le destinataire. Sur les 96 phases du corpus des Forges de perf47, 434 des 1 625 premières lignes ont les mêmes champs que leur précédente première ligne. Les autres captures de perf47 totalisent 1,84 ms par macro-tic aux Forges et 1,47 sur Yes. La capture des acteurs dans le paquet auxiliaire en représente respectivement 0,67 et 0,81 ms inclusifs.
+
+Le prototype conserve une capture immuable par acteur et réutilise la ligne complète après une ancre si les champs, les sources possédées et les références partagées concordent. Les lignes restent envoyées au même moment. Aux Forges, 734 reprises sur 2 275 premières captures sont confirmées dans chaque ordre. Sur quatre blocs appariés de 36 macro-tics, avec au moins 3,30 Gio aux points de contrôle, le poste coûte cependant davantage. Les écarts appariés ci-dessous sont en ms par macro-tic.
+
+| Les Forges, prototype acteurs et prédécesseur | A/B | B/A |
+|---|---:|---:|
+| Lignes d’acteurs | +0,59 [+0,51 à +0,68] | +0,51 [+0,27 à +0,76] |
+| Autres captures d’acteurs | −0,07 [−0,11 à −0,03] | +0,21 [+0,08 à +0,34] |
+| Préparation totale | +0,43 [+0,23 à +0,63] | +1,34 [+0,34 à +2,34] |
+
+La comparaison des sources et la gestion du cache sont payées aussi quand la première ligne doit être reconstruite. Le gain de copies ne compense pas ces coûts dans le Worker. Le cache est retiré. Le rejeu strict du prototype combiné avait donné les mêmes mondes confirmés, messages, sons et sauvegardes, avec 542 paquets bruts identiques sur Yes et 547 aux Forges.
+
+Les mesures du lot sont faites dans Node. Les relevés et les patches écartés sont sous `tmp/perf-20261202/perf48/`. La comparaison et la recherche d’alias restent le plus gros coût du différentiel sur Yes. Aux Forges, la capture des lignes modifiées reste le premier poste des phases d’acteurs.
+
+Le rejeu strict du changement conservé compare 134 macro-tics sur Yes et 135 aux Forges sur le scénario de vitesses mixtes. Les mondes confirmés, les 554 et 795 messages, les événements audio et les octets de sauvegarde sont identiques. Les 542 et 547 paquets bruts sont identiques, en-têtes compris. Les 50 tests des quatre fichiers `shallow-water-v403`, `resident-section-phase`, `resident-structures-section-379` et `native-phase-capture297` passent avec `--maxWorkers=1`.
+
 ## `codex-perf47` · Préparation des publications à ×6
 
 Le témoin est `2f3ac639b`, à sources identiques à la fusion `2667a2bcb`. Le banc par blocs de perf46 pilote ici le vrai Worker empaqueté de `publication-replay-record.ts` sous la même horloge virtuelle dans les deux bras. Les blocages mémoire ont imposé un Worker chargé à la fois. Les quatre passages repartent de la même sauvegarde et du même échauffement, dans les ordres A/B puis B/A. Chaque bloc apparié vérifie ses bornes Core, ses nombres de publications par type et l’empreinte finale de sauvegarde. Les fenêtres du profil couvrent 54 macro-tics réels par bloc. Aux Forges six blocs appariés sont retenus, sur Yes cinq. Le dernier bloc de Yes est écarté après un relevé de 1,16 Gio libres à sa sortie.
