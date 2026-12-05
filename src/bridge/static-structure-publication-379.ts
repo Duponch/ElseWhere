@@ -41,15 +41,22 @@ interface State {
 export class StaticStructurePublication379 {
  private current:State|undefined;
  private world:World|undefined;
+ private retained:State|undefined;
  private rebuild=false;
  constructor(private readonly sourceOwner:object){}
- clear():void {this.current=this.world=undefined;this.rebuild=false;}
- reset(world:World):void {this.world=world;this.rebuild=true;}
+ clear():void {this.current=this.world=this.retained=undefined;this.rebuild=false;}
+ reset(world:World):void {this.world=world;this.retained=undefined;this.rebuild=true;}
  prepare(world:World):readonly number[]|undefined {
-  this.world=world;this.rebuild=true;
+  this.reset(world);
   if(Number(world.schemaVersion)<379)return;
   const held=this.current;
-  if(!held||held.generation!==generation||held.owner!==world||held.source!==world.structures||held.membership!==structureMembershipToken(world))return;
+  if(!held||held.generation!==generation||held.owner!==world)return;
+  if(held.source!==world.structures||held.membership!==structureMembershipToken(world)){
+   // A membership edit rebuilds the ordinals, but a surviving cold row
+   // still has its checked layout in this closed generation. Its only
+   // running mutation is damage, which we read again in commit.
+   this.retained=held;return;
+  }
   const damaged=withJournalTerrainReadScope(this.sourceOwner,()=>damagedStructures379(world));
   if(damaged===world.structures)return;
   let changed=false;
@@ -63,7 +70,12 @@ export class StaticStructurePublication379 {
    if(Number(world.schemaVersion)<379){this.current=undefined;}
    else {
     const source=world.structures,slots=new WeakMap<Structure,number>(),hot=new Set<number>();
-    for(let i=0;i<source.length;i++){const row=source[i]!;slots.set(row,i);if(!coldStructure(row))hot.add(i);}
+    const retained=this.retained?.generation===generation?this.retained:undefined;
+    for(let i=0;i<source.length;i++){
+     const row=source[i]!,oldSlot=retained?.slots.get(row);slots.set(row,i);
+     if(oldSlot!==undefined&&!retained!.hot.has(oldSlot)&&!row.damage)continue;
+     if(!coldStructure(row))hot.add(i);
+    }
     // Seed the genuine installed damage directory while the complete source
     // capture is held. Future real writer hooks update its membership.
     const membership=structureMembershipToken(world);
@@ -72,6 +84,6 @@ export class StaticStructurePublication379 {
     this.current={generation,owner:world,source,membership,slots,hot,indices:[...hot]};
    }
   }
-  this.world=undefined;this.rebuild=false;
+  this.world=this.retained=undefined;this.rebuild=false;
  }
 }
