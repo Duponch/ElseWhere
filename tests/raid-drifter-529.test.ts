@@ -103,7 +103,7 @@ test('a historical introduction keeps its unarmed fixed clothing through the old
 
 test('the ordinary tribal introduction brings one actual Penitent and designates them to fall alive',()=>{
  const baseline=calendarFixture();
- const spawn=(version:number)=>{
+ const spawn=(version:number,withTribalwear=false)=>{
   for(let seed=1;seed<=24;seed++){
    const world=structuredClone(baseline);
    world.schemaVersion=version as World['schemaVersion'];
@@ -113,11 +113,14 @@ test('the ordinary tribal introduction brings one actual Penitent and designates
    const group=world.raids!.active;
    const pawn=group&&world.pawns.find(person=>person.id===group.members[0]);
    const def=world.worldFactions!.factions.find(faction=>faction.id===pawn?.worldAffiliation259?.factionId)?.def;
-   if(pawn&&(def==='TribeRough'||def==='TribeSavage'))return {world,group:group!,pawn};
+   // The Core budget can legitimately leave the Penitent without tribalwear.
+   // This scenario selects an affordable draw to exercise the worn garment.
+   const dressed=pawn&&world.piles.some(item=>item.owner.type==='apparel'&&item.owner.pawnId===pawn.id&&item.item.endsWith('-tribalwear'));
+   if(pawn&&(def==='TribeRough'||def==='TribeSavage')&&(!withTribalwear||dressed))return {world,group:group!,pawn};
   }
   throw Error('Aucun groupe tribal ne s’est présenté.');
  };
- const {world,group,pawn}=spawn(baseline.schemaVersion);
+ const {world,group,pawn}=spawn(baseline.schemaVersion,true);
  expect(group.members).toEqual([pawn.id]);
  expect(group.forcedDowned347).toBe(pawn.id);
  expect(group.composition).toBeUndefined();
