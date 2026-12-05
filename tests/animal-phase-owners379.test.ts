@@ -111,3 +111,19 @@ test('preferred-target minimum retains source identity, including negative score
  const none={x:15,z:15};expect(route.rank!(none)).toBeUndefined();expect(route.target(none)).toBeUndefined();
  const empty=foodRouting379(world,a,[]);expect(empty.rank).toBeUndefined();expect(empty.goals).toEqual([]);expect(empty.target(goal)).toBeUndefined();
 });
+
+test('a shorter food decision rewrites the borrowed goals and keeps duplicate-source ties',()=>{
+ const world={width:16,height:16},a={x:4,z:4},food:AnimalFood[]=[
+  {id:1,kind:'plant',x:0,z:0,quantity:1},
+  {id:2,kind:'pile',x:5,z:5,quantity:2,preference:7},
+  {id:3,kind:'pile',x:5,z:5,quantity:3,preference:7},
+ ];
+ const scratch={points:[],goals:[]};
+ const first=foodRouting379(world,a,food,scratch),held=first.goals[0];
+ const ordered=[food[2]!,food[1]!],next=foodRouting379(world,a,ordered,scratch),literal=foodRouting379(world,a,ordered);
+ expect(next.goals[0]).toBe(held);
+ expect(next.goals).toStrictEqual(literal.goals);
+ for(const goal of literal.goals)expect(next.rank!(goal)).toBe(literal.rank!(goal));
+ expect(next.target({x:5,z:5})).toBe(food[2]);
+ expect(foodRouting379(world,a,[],scratch).goals).toStrictEqual([]);
+});

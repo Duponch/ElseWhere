@@ -1,5 +1,101 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf54` · Allocations des phases, de la faune et des sections auxiliaires
+
+Témoin `8f15fe52b`, Worker empaqueté à ×6 sous Node 24.22.1. Un Worker est rechargé pour chaque bras et chaque comparaison isole le code de l’essai. Les profils V8 échantillonnent le tas JavaScript à 64 Kio en moyenne, y compris les objets récupérés. Ils sont séparés des blocs de chronométrage. La collecte qui stabilise le tas après l’échauffement est hors chronomètre. Le CPU mesure le fil Worker et le GC mesure la durée des pauses pendant les blocs. Les bornes de tic, les types de publication et les empreintes des sauvegardes sont comparés dans chaque banc.
+
+### Codec de phases aux Forges
+
+Un comptage séparé relève 525 689 puis 496 285 lectures de descripteurs sur deux blocs de 72 macro-tics. Les coordonnées au niveau des segments représentent environ 92 000 à 98 000 lectures par bloc. Viennent ensuite les champs des acteurs, les segments eux-mêmes et les éléments de tableaux.
+
+Le premier essai lit les déplacements et leurs points à partir de la preuve d’identité des objets gelés du journal de mouvement. Le second reprend aussi la preuve des champs d’acteurs dont le producteur a construit et gelé chaque propriété propre. Les chemins génériques conservent leurs contrôles de descripteurs.
+
+| Les Forges, moyenne par bloc ou paire | A/B, témoin → candidat | B/A, témoin → candidat |
+|---|---:|---:|
+| Segments seuls, allocations du codec (Mio/macro-tic, deux blocs successifs) | 1,85 et 1,72 → 1,85 et 1,73 | 1,91 et 1,78 → 1,84 et 1,77 |
+| Segments et champs d’acteurs, allocations du codec (Mio/macro-tic) | 1,76 → 1,71 | 1,79 → 1,64 |
+| Segments et champs d’acteurs, allocations des descripteurs du codec seules (Mio/macro-tic) | 0,65 → 0,54 | 0,69 → 0,53 |
+
+| Les Forges, écarts candidat − témoin sur 144 macro-tics | A/B | B/A |
+|---|---:|---:|
+| Segments seuls, encodage (ms/macro-tic) | −0,15 | +0,12 |
+| Segments seuls, GC total | +0,27 | −0,04 |
+| Segments seuls, CPU du Worker | −2,83 | +0,97 |
+| Segments et champs d’acteurs, encodage | +0,04 | +0,11 |
+| Segments et champs d’acteurs, GC total | +0,02 | +0,13 |
+| Segments et champs d’acteurs, CPU du Worker | 0,00 | +2,17 |
+
+Le GC du premier essai passe de 1,37 à 1,65 ms en A/B et de 1,57 à 1,52 ms en B/A. Celui du second passe de 1,56 à 1,58 et de 1,50 à 1,63 ms. Les A/A contemporains donnent −3,36 et −0,12 ms de CPU, −0,15 et −0,003 ms d’encodage, et −0,25 et +0,66 ms de GC. La baisse d’allocation des segments seuls reste incertaine. Le second essai alloue moins de descripteurs. Son chronomètre d’encodage monte dans les deux ordres et le CPU total monte en B/A. Les deux essais sont retirés.
+
+### Contacts alimentaires de la faune aux Forges
+
+Le bloc ciblé de 72 macro-tics commence au tic Core 5 101 après 168 macro-tics d’échauffement. Il construit 103 705 occurrences de contacts par bras. Le premier essai réutilise les cellules de contact entre les passes de faune. Le second réutilise aussi le tableau des objectifs et parcourt les cinq offsets par indice. La même cellule peut figurer plusieurs fois dans la recherche à des ordinaux distincts. Les deux essais conservent cet ordre, les coordonnées, le classement des sources et le chemin reconstruit.
+
+| Cellules seules, par macro-tic | A/B, témoin → candidat | B/A, témoin → candidat |
+|---|---:|---:|
+| Allocation des contacts (Mio) | 0,341 → 0,373 | 0,318 → 0,412 |
+| Allocation de la passe de faune (Mio) | 2,006 → 2,055 | 2,059 → 2,069 |
+| Compilation des contacts (ms) | 0,174 → 0,203 | 0,293 → 0,286 |
+| Passe de faune (ms) | 5,04 → 4,94 | 4,75 → 4,55 |
+| GC total (ms) | 1,185 → 1,160 | 1,024 → 1,015 |
+| CPU du Worker (ms) | 44,28 → 44,50 | 41,89 → 41,88 |
+
+Les A/A du même bloc bougent de −1,72 à +2,38 ms de CPU, de −0,25 à +0,003 ms de GC et de −0,010 à +0,090 ms sur la compilation des contacts. Le réemploi des seules cellules est retiré. Le poste ciblé alloue davantage dans les deux ordres.
+
+| Cellules et tableau des objectifs, Mio par macro-tic | A/B, témoin → candidat | B/A, témoin → candidat |
+|---|---:|---:|
+| Allocation des contacts | 0,329 → 0,252 | 0,331 → 0,256 |
+| Allocation de la passe de faune | 2,076 → 1,942 | 2,064 → 1,942 |
+| Allocation du Worker entier | 19,609 → 18,867 | 19,385 → 19,407 |
+
+Le tampon appartient à la passe synchrone. Une réentrée emprunte un autre tampon. Les cellules ne contiennent que des coordonnées. La passe réécrit celles qu’elle utilise avant chaque recherche. La reconstruction du trajet crée ses cellules à partir des indices du champ et le repas ne conserve que l’identité et les données de l’aliment. Les deux tableaux de travail sont limités à 8 192 cellules au repos.
+
+| Cellules et tableau des objectifs, ms par macro-tic | A/B, témoin → candidat | B/A, témoin → candidat |
+|---|---:|---:|
+| Compilation des contacts | 0,183 → 0,237 | 0,178 → 0,187 |
+| Passe de faune | 5,026 → 4,825 | 5,262 → 4,662 |
+| GC total | 1,207 → 1,020 | 1,259 → 1,004 |
+| CPU du Worker | 43,83 → 44,49 | 44,92 → 42,96 |
+
+Le réemploi des deux tableaux réduit les allocations de compilation de 23 % dans chaque ordre. Le chronomètre de la compilation reste dans la variation A/A. La passe de faune et le GC baissent dans les deux paires. Sur cette fenêtre, toutes les pauses GC observées sont mineures. Le CPU total présente des signes opposés, avec des écarts de l’ordre de la variation A/A. Le lot conserve ce changement pour la baisse locale d’allocation.
+
+### Prédécesseur et sections auxiliaires sur Yes
+
+Le premier essai remplace l’ensemble des objets de chaque section par le répertoire commun des alias et un tableau d’objets visités. Il marque les nœuds provisoires le temps de valider la section puis leur attribue leur propriétaire. Le second écrit directement le propriétaire, identifié par l’ordinal de la tentative. Il conserve l’ancien propriétaire uniquement en cas de partage. Dans les deux essais, une section refusée restaure le répertoire avant la vérification des références extérieures.
+
+| Yes, allocations des sections auxiliaires, Mio par macro-tic | A/B, témoin → candidat | B/A, témoin → candidat |
+|---|---:|---:|
+| Répertoire commun à deux écritures, 72 macro-tics | 1,746 → 1,728 | 1,820 → 1,712 |
+| Répertoire par ordinal, 144 macro-tics | 1,802 → 1,761 | 1,820 → 1,783 |
+
+| Yes, chronomètre et GC par macro-tic, blocs de 144 macro-tics | A/B, témoin → candidat | B/A, témoin → candidat |
+|---|---:|---:|
+| Deux écritures, préparation des édits (ms) | 1,422 → 1,326 | 1,348 → 1,334 |
+| Deux écritures, recherche des alias (ms, incluse) | 0,401 → 0,375 | 0,375 → 0,371 |
+| Deux écritures, GC total (ms) | 0,407 → 0,360 | 0,356 → 0,359 |
+| Deux écritures, CPU Worker (ms) | 29,08 → 25,83 | 25,93 → 26,15 |
+| Par ordinal, préparation des édits (ms) | 1,322 → 1,352 | 1,336 → 1,424 |
+| Par ordinal, recherche des alias (ms, incluse) | 0,378 → 0,388 | 0,375 → 0,406 |
+| Par ordinal, GC total (ms) | 0,369 → 0,366 | 0,376 → 0,383 |
+| Par ordinal, CPU Worker (ms) | 26,15 → 26,58 | 26,58 → 29,19 |
+
+Les écarts A/A de CPU sont de −0,76 et −0,22 ms, ceux de GC de −0,21 et −0,01 ms et ceux de préparation des édits de −0,010 et −0,033 ms par macro-tic. La baisse de préparation du premier essai dépasse la variation A/A dans un seul ordre. Les gains échantillonnés d’allocation sont faibles. Le second essai allonge la préparation dans les deux ordres et le CPU total monte jusqu’à +2,61 ms. Les deux répertoires sont retirés. Sur la base, les descripteurs des vérifications d’arbres et des parcours d’alias continuent de représenter autour de 0,7 Mio par macro-tic sur Yes.
+
+La garde du banc reste à 3,25 Gio libres avant chargement et 2 Gio pendant les blocs. Les 61 bras enregistrés sans refus gardent au minimum 2,30 Gio. Les données, profils, cartes de sources et patches retirés restent dans `tmp/perf-20261202/perf54/`.
+
+Le groupe qui incluait les longues continuations de `animal-idle-wander-304` a été interrompu avec 1,17 Gio de RAM libre, avant le rejeu strict. La reprise privilégie les tests de l’alimentation et les vérifications ciblées du fichier de promenade, avec les mêmes assertions et `--maxWorkers=1`.
+
+### Exactitude du changement retenu
+
+Le rejeu strict du tampon de contacts passe avec les oracles complets d’adoption, de flore, de terrain, de ressources, de piles et de porteurs humains. Les mondes confirmés, les messages, les sons et les octets de sauvegarde sont identiques. La comparaison brute inclut les en-têtes et les octets des colonnes du protocole.
+
+| Colonie | Macro-tics | Messages | Événements audio | Paquets bruts identiques |
+|---|---:|---:|---:|---:|
+| Yes | 204 | 802 | 155 | 790 |
+| Les Forges | 193 | 1 015 | 895 | 753 |
+
+Le typage et 82 tests ciblés passent dans neuf fichiers, dont `shallow-water-v403`, les tests d’alimentation et le contrôle de réemploi avec une liste plus courte et des ex æquo. Quatre tests de `animal-idle-wander-304` restent hors de la reprise ciblée après l’interruption. Le rejeu a chargé ses quatre bras au seuil inchangé de 3,5 Gio. Les prochains postes restent la création de descripteurs dans le codec de phases et la double visite des graphes de sections sur Yes.
+
 ## `codex-perf53` · Allocations et ramasse-miettes du Worker à ×6
 
 Témoin `6f58c2244`, Node 24.22.1, Worker empaqueté à ×6 sous horloge virtuelle. Un seul Worker chargé à la fois, même état initial par bras, sens A/B puis B/A. La collecte qui stabilise le tas après les 96 macro-tics d’échauffement est hors chronomètre. Le CPU est celui du fil Worker. Les durées de GC proviennent des événements V8 pendant les blocs, en temps mural.
