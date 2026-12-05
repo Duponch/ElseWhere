@@ -12,6 +12,7 @@ import {applySharedPaintSurface} from './surfaces/SharedPaintSurface';
 import {continuousPaintMaskUvNode} from './surfaces/PhysicalFaceMask';
 import {SpatialInstanceRanges379,type SpatialInstanceRange379} from './SpatialInstanceRanges379';
 import {retainFixedLocalMatrix} from './scene-matrix-pass';
+import {createPastelSurfaceTexture,pastelSurfaceNode} from './pastel-surface-texture';
 
 export type FloorSurfaceKind=FloorKind|'bridge';
 /** Partition the ink by real joints. This never partitions the paint fill. */
@@ -110,6 +111,7 @@ export class FloorSurfaceLayer {
  private readonly context=currentGraphicsStyle();
  private readonly painted=createSurfaceMaterial('diffuse',0xffffff);
  private readonly plain=createSurfaceMaterial('diffuse',0xffffff);
+ private readonly pastel=createPastelSurfaceTexture(this.context);
  private spatial:SpatialInstanceRanges379|undefined;
  private paintLayout:FloorSurfaceSoup['paintLayout']|undefined;
  private warm:THREE.BufferGeometry|undefined;
@@ -119,10 +121,10 @@ export class FloorSurfaceLayer {
   const context=this.context,base=attribute('color','vec3'),address=attribute(SURFACE_STROKE_UV,'vec3');
   // The contour address already carries these exact world-plane coordinates.
   // Reuse them for pigment: no position/normal selection in the fragment.
-  // Pastel paints a floor in its own colour, like walls and furniture: no
-  // mottled stone wash across the cells (Saf, 5 December).
+  // Pastel paints a floor with the generic Pastel texture of objects and
+  // walls, not the mottled stone wash of rock masses (Saf, 5 December).
   const planar=address.xy;
-  const publish=()=>applySharedPaintSurface(this.painted,{context,base,pastel:base,faceUv:planar,faceMaskUv:continuousPaintMaskUvNode,pigmentUv:planar,stroke:naturalStroke(context,this.surface.bank,address.z,planar,true)});
+  const publish=()=>applySharedPaintSurface(this.painted,{context,base,pastel:base.mul(pastelSurfaceNode(this.pastel.map,planar)),faceUv:planar,faceMaskUv:continuousPaintMaskUvNode,pigmentUv:planar,stroke:naturalStroke(context,this.surface.bank,address.z,planar,true)});
   this.surface.bank.setPreparedRepresentationPublisher(()=>{publish();this.painted.needsUpdate=true;});publish();this.plain.vertexColors=false;this.plain.colorNode=base;
   this.mesh=retainFixedLocalMatrix(new THREE.Mesh(this.surface.geometry,this.painted));
   this.mesh.name='continuous-floor-surface';this.mesh.receiveShadow=true;this.mesh.visible=false;
@@ -176,5 +178,5 @@ export class FloorSurfaceLayer {
   geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(),2);this.warm=geometry;this.mesh.geometry=geometry;this.mesh.visible=true;
   return()=>{if(this.warm!==geometry)return;this.warm=undefined;geometry.dispose();this.mesh.geometry=this.surface.geometry;this.mesh.visible=this.surface.triangles>0;};
  }
- dispose():void{this.spatial?.dispose();this.surface.dispose();this.warm?.dispose();this.painted.dispose();this.plain.dispose();}
+ dispose():void{this.spatial?.dispose();this.surface.dispose();this.warm?.dispose();this.painted.dispose();this.plain.dispose();this.pastel.release();this.pastel.map.dispose();}
 }

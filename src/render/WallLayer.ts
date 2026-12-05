@@ -10,8 +10,7 @@ import {naturalStroke,SURFACE_STROKE_UV} from './surfaces/NaturalSurfaceModels';
 import {applySharedPaintSurface} from './surfaces/SharedPaintSurface';
 import {readWallGrid,wallChunkFaces,wallChunksForEdits,WALL_CHUNK_SIZE,WALL_PAPER_REFERENCE,type WallFaces,type WallGrid} from './wall-network';
 import {physicalFaceMaskAxisNode} from './surfaces/PhysicalFaceMask';
-import {wallPaintTexture} from './wall-paint';
-export {wallPaintTexture} from './wall-paint';
+import {createPastelSurfaceTexture,pastelSurfaceNode} from './pastel-surface-texture';
 
 const FIELDS={normal:3,color:3,wallFamily:1,wallPaper:4} as const;
 const tint=new THREE.Color(0x84baff);
@@ -25,8 +24,7 @@ export const wallSoup=(faces:WallFaces):SurfaceSoup=>({triangles:faces.triangles
 export class WallLayer {
   readonly group=new THREE.Group();
   readonly mesh:THREE.Mesh;
-  readonly timberPaint=wallPaintTexture('timber');
-  readonly stonePaint=wallPaintTexture('stone');
+  private readonly pastel=createPastelSurfaceTexture(currentGraphicsStyle());
   readonly textured=createSurfaceMaterial('diffuse',0xffffff);
   readonly plain=createSurfaceMaterial('diffuse',0xffffff);
   private readonly surface=new ChunkedSurfaceMesh(FIELDS);
@@ -44,8 +42,8 @@ export class WallLayer {
   constructor(configure?:(material:THREE.NodeMaterial)=>void){
     this.targetMap.magFilter=this.targetMap.minFilter=THREE.NearestFilter;this.targetMap.generateMipmaps=false;this.targetMap.needsUpdate=true;
     for(const material of [this.textured,this.plain]){solidExplorationMaterial256(material);configure?.(material);material.userData.rendererOwned=true;}
-    const context=currentGraphicsStyle(),position=positionWorld,normal=attribute('normal','vec3'),family=attribute('wallFamily','float');
-    const timber=family.mod(2).greaterThan(.5),vertical=normal.y.abs().lessThan(.5);
+    const context=currentGraphicsStyle(),position=positionWorld,normal=attribute('normal','vec3');
+    const vertical=normal.y.abs().lessThan(.5);
     const along=normal.x.abs().greaterThan(.5).select(position.z,position.x);
     // Order-target preview: one data texel per cell, read just inside the face.
     const cell=positionWorld.xz.sub(normalWorldGeometry.xz.mul(.025)).add(.5).floor();
@@ -64,7 +62,8 @@ export class WallLayer {
     // face of one cell spanned 1/sqrt(height) per unit, a cell top one unit.
     const pigmentUv=vertical.select(vec2(along,position.y).mul(.6),position.xz);
     const planar=vertical.select(vec2(along,position.y),position.xz);
-    const paint=timber.select(texture(this.timberPaint,planar.div(vec2(3.1,1.9))).rgb,texture(this.stonePaint,planar.div(2.2)).rgb);
+    // Pastel: the generic texture of objects and floors, in world units.
+    const paint=pastelSurfaceNode(this.pastel.map,planar);
     const address=attribute(SURFACE_STROKE_UV,'vec3'),bank=this.surface.bank;
     const publish=()=>applySharedPaintSurface(this.textured,{context,base,pastel:base.mul(paint),faceUv:paper.xz,faceMaskUv:paperUv,pigmentUv,stroke:naturalStroke(context,bank,address.z,address.xy)});
     bank.setPreparedRepresentationPublisher(()=>{publish();this.textured.needsUpdate=true;});publish();
@@ -150,6 +149,6 @@ export class WallLayer {
 
   dispose():void {
     this.group.remove(this.mesh);this.surface.dispose();this.warm?.dispose();
-    this.textured.dispose();this.plain.dispose();this.timberPaint.dispose();this.stonePaint.dispose();this.targetMap.dispose();
+    this.textured.dispose();this.plain.dispose();this.pastel.release();this.pastel.map.dispose();this.targetMap.dispose();
   }
 }
