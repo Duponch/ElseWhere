@@ -1,3 +1,4 @@
+import {ANIMAL_FROSTBITE_SCHEMA_536,animalFrostbitePart536} from './animal-frostbite-536.ts';
 import {validAnimalCarcinomaFatal466} from './animal-surgery-466.ts';
 import {INSECT_COLD_SCHEMA_534,isInsectColdSpecies534,validInsectColdSeverity534} from './insect-cold-534.ts';
 import {validCarcinomaFatalReceipt460} from './excise-carcinoma-460.ts';
@@ -96,7 +97,7 @@ export function validateMedicalRecord(value:unknown,allowGunshot=true,allowBite=
   const ids=new Set<number>();let total=0;
   for(const i of value.injuries) {
     if(!object(i)||!keys(i,['id','part','kind','severity','bornAt','scar','tended',...(allowInfection?['infection']:[])])||!integer(i.id,1,value.nextInjuryId-1)||ids.has(i.id)||
-      !bodyPartExists(i.part)||BODY_PARTS[i.part].conceptual||typeof i.kind!=='string'||!Object.hasOwn(INJURY_RULES,i.kind)||version<412&&i.kind==='beam-wound'||version<382&&(i.kind==='scratch'||i.kind==='surgical-cut')||version<193&&i.kind==='shredded'||i.kind==='frostbite'&&(!isSchema256Or257(version)||animal||!!mechanical||!Object.hasOwn(value,'humanHealthScale')||!object(i.scar)||i.scar.pain===undefined)||!allowGunshot&&i.kind==='gunshot'||!allowBite&&i.kind==='bite'||!allowBurn&&i.kind==='burn'||!allowStab&&i.kind==='stab'||i.kind==='execution-cut'&&(!(animal&&allowExecution)&&!humanExecution364||Number(i.severity)>1000||i.scar!==undefined)||!integer(i.severity,1)||!integer(i.bornAt,0,value.tick)||
+      !bodyPartExists(i.part)||BODY_PARTS[i.part].conceptual||typeof i.kind!=='string'||!Object.hasOwn(INJURY_RULES,i.kind)||version<412&&i.kind==='beam-wound'||version<382&&(i.kind==='scratch'||i.kind==='surgical-cut')||version<193&&i.kind==='shredded'||i.kind==='frostbite'&&(animal?(!clinicalAnimal||version<ANIMAL_FROSTBITE_SCHEMA_536||!animalFrostbitePart536(species,i.part)):(!isSchema256Or257(version)||!!mechanical||!Object.hasOwn(value,'humanHealthScale')||!object(i.scar)||i.scar.pain===undefined))||!allowGunshot&&i.kind==='gunshot'||!allowBite&&i.kind==='bite'||!allowBurn&&i.kind==='burn'||!allowStab&&i.kind==='stab'||i.kind==='execution-cut'&&(!(animal&&allowExecution)&&!humanExecution364||Number(i.severity)>1000||i.scar!==undefined)||!integer(i.severity,1)||!integer(i.bornAt,0,value.tick)||
       i.tended!==undefined&&!integer(i.tended,0,1300))return fail;
     if(mechanical&&(i.tended!==undefined||i.scar!==undefined||i.infection!==undefined||i.kind==='execution-cut'))return fail;
     ids.add(i.id);total+=i.severity;if(!Number.isSafeInteger(total*100))return fail;

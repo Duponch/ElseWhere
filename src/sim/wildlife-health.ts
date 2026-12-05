@@ -90,7 +90,7 @@ export function advanceAnimalHealth(w:World,a:WildAnimal,thermal?:AnimalThermalO
   const conditionFrontier=a.health?localAnimalConditionFrontier256(w,a,a.health,()=>healthRandom(w)):undefined;
   if(a.health)advanceMedical(a.health,medicalElapsedTicks271(a.health,w.tick),{phase:a.id%60,toxicOwner:{id:a.id,spawned:!readCarrier(a.id),awake:a.state!=='sleeping'&&!a.stun},cryptosleepSicknessSpawned:!readCarrier(a.id),posture:bedFurniture?'bed':lying?'ground':'standing',...(bedFurniture?{bedHealPerDay:4 as const,bedImmunityFactor:bedFurniture.kind==='animal-bed'?1.07 as const:1.05 as const}:{}),starving:a.food<=0,malnutritionRate:w.schemaVersion>=84?malnutritionRate(a.id):undefined,
     hunger:a.food/animalNutritionMax(a)*100,rest:a.rest*100,restingBonus:lying&&a.state==='sleeping',schemaVersion:w.schemaVersion,infectionSeed:(w.seed^Math.imul(a.id,0x9e3779b1))>>>0},()=>healthRandom(w),conditionFrontier);
-  if(thermal){const record=applyAnimalThermal466(w,a,a.health,thermal);if(record)a.health=record;}
+  if(thermal){const record=applyAnimalThermal466(w,a,a.health,thermal,()=>healthRandom(w));if(record)a.health=record;}
   conditionFrontier?.commit();return reconcileAnimalHealth(w,a);
 }
 export function scareAnimal(w:World,a:WildAnimal,danger:Cell,core:number):void {
@@ -170,7 +170,7 @@ function advanceExplosiveAnimalHealth256(w:World,a:WildAnimal,privateActor:boole
  const bed=lying&&w.schemaVersion>=440?animalRestingSpot(w,a):undefined,bedFurniture=bed&&isAnimalFurnitureKind440(bed.kind)?bed:undefined;
  const conditionFrontier=record?localAnimalConditionFrontier256(w,a,record,()=>healthRandom(random)):undefined;
  if(record)advanceMedical(record,medicalElapsedTicks271(record,w.tick),{phase:a.id%60,toxicOwner:{id:a.id,spawned:!readCarrier(a.id),awake:a.state!=='sleeping'&&!a.stun},...(fallout?{toxicFallout294:fallout}:{}),cryptosleepSicknessSpawned:!readCarrier(a.id),posture:bedFurniture?'bed':lying?'ground':'standing',...(bedFurniture?{bedHealPerDay:4 as const,bedImmunityFactor:bedFurniture.kind==='animal-bed'?1.07 as const:1.05 as const}:{}),starving:a.food<=0,malnutritionRate:malnutritionRate(a.id),hunger:a.food/animalNutritionMax(a)*100,rest:a.rest*100,restingBonus:lying&&a.state==='sleeping',schemaVersion:w.schemaVersion,infectionSeed:(w.seed^Math.imul(a.id,0x9e3779b1))>>>0},()=>healthRandom(random),conditionFrontier);
- if(thermal)record=applyAnimalThermal466(w,a,record,thermal);
+ if(thermal)record=applyAnimalThermal466(w,a,record,thermal,()=>healthRandom(random));
  if(!record){if(staged&&!privateActor)expire();return;}
  const death=planAnimalDeathExplosion256(w,a,record,isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):w.tick*10,thermal!==undefined);
  if(staged&&(w.tick!==actualTick||w.rng!==actualRng||w.wildlife?.animals!==actualActors||!actualActors?.includes(a)||a.health!==originalHealth||JSON.stringify(a)!==actorBefore))throw Error('Stale actual toxic animal outcome');

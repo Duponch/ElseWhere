@@ -150,7 +150,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * rejection; prepare a neutral fixture before either job is offered.
  * Schema 534 keeps the Insectoid cold hediff for historical rejection.
  * A neutral fixture is saved before the first exposure. Schema 535 preserves
- * the held butcher product and any valid existing storage reservation. */
+ * the held butcher product and any valid existing storage reservation.
+ * Schema 536 preserves actual animal frostbite for strict historical refusal.
+ * Save the animal before the first wound to build a neutral fixture. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

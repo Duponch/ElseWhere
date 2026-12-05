@@ -29,6 +29,7 @@ import { INFECTION_DELAY_MAX_CORE,INFECTION_UNIT,infectionModifiers,injuryInfect
 import { initializeInfectionRisk,removeInfectionsWithin } from './infection-state.ts';
 import { isMechanoidKind } from './mechanoid-definition.ts';
 import {medicalCivilTick271} from './suspended-human-clock-271.ts';
+import {animalFrostbitePart536} from './animal-frostbite-536.ts';
 
 export function createMedicalRecord(tick=0):MedicalRecord {
   if(!Number.isSafeInteger(tick)||tick<0)throw new Error('Invalid medical tick');
@@ -110,7 +111,13 @@ export function rollScarPain(random:MedicalRandom):ScarPain {const n=random();re
  * resolve hit selection, outside-part preservation and instant-kill protection.
  * It must NOT feed raw weapon damage into this lower layer. */
 export function addResolvedInjury(record:MedicalRecord,part:BodyPartId,kind:InjuryKind,severity:number,random:MedicalRandom):Injury|null {
-  validateResolvedInjury(record,part,kind,severity);
+  return addSingleResolvedInjury(record,part,kind,severity,random,false);
+}
+export function addAnimalFrostbiteInjury536(record:MedicalRecord,part:BodyPartId,severity:number,random:MedicalRandom):Injury|null {
+  return addSingleResolvedInjury(record,part,'frostbite',severity,random,animalFrostbitePart536(record.body,part));
+}
+function addSingleResolvedInjury(record:MedicalRecord,part:BodyPartId,kind:InjuryKind,severity:number,random:MedicalRandom,allowFrostbite:boolean):Injury|null {
+  validateResolvedInjury(record,part,kind,severity,allowFrostbite);
   if(record.death||severity===0||partMissing(record,part))return null;
   if(!Number.isSafeInteger((record.injuries.reduce((n,i)=>n+i.severity,0)+severity)*100))throw new Error('Medical severity overflow');
   if(!Number.isSafeInteger(record.nextInjuryId+1))throw new Error('Medical identity exhausted');
@@ -130,8 +137,8 @@ export function addResolvedInjuryBatch(record:MedicalRecord,hits:readonly Resolv
   for(const hit of hits)if(hit.severity>0&&!partMissing(record,hit.part))applyResolvedInjury(record,hit.part,hit.kind,hit.severity,random);
   reconcileMedicalDeath(record);
 }
-function validateResolvedInjury(record:MedicalRecord,part:BodyPartId,kind:InjuryKind,severity:number):void {
-  if(kind==='frostbite')throw Error('Fresh Frostbite exposure is not bound; only actual initial permanent Frostbite is represented');
+function validateResolvedInjury(record:MedicalRecord,part:BodyPartId,kind:InjuryKind,severity:number,allowFrostbite=false):void {
+  if(kind==='frostbite'&&!allowFrostbite)throw Error('Fresh Frostbite requires a vulnerable native animal part');
   if(!modelHasPart(medicalModel(record),part)||medicalModel(record).byId[part].conceptual||!Object.hasOwn(INJURY_RULES,kind)||!Number.isSafeInteger(severity)||severity<0)throw new Error('Invalid localized injury');
   if(!record.death&&severity>0&&injuryInfectionChance(record,{part,kind})>0&&!Number.isSafeInteger(record.tick*10+INFECTION_DELAY_MAX_CORE))throw new Error('Infection exposure clock exhausted');
 }

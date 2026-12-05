@@ -15,10 +15,11 @@ import type {RwsThing} from './rws-save.ts';
 import {referencedThingId} from './rws-save.ts';
 import {at,items as listItems,num,text,type XmlNode} from './xml.ts';
 import {ANIMAL_MAP,INJURY_MAP} from './map-pawns.ts';
-import {isDropped,lookup,mappingStatus} from './mapping.ts';
+import {adapt,exact,isDropped,lookup,mappingStatus} from './mapping.ts';
 import type {WildAnimal} from '../../sim/wildlife-state.ts';
 import type {BodyPartId} from '../../sim/body-definition.ts';
 import type {ScarPain} from '../../sim/injury-rules.ts';
+import {ANIMAL_FROSTBITE_SCHEMA_536,animalFrostbitePart536} from '../../sim/animal-frostbite-536.ts';
 import {animalNutritionMax,adultAgeTicks,gestationTicks} from '../../sim/animal-life.ts';
 import {productKind} from '../../sim/animal-products.ts';
 import {createAnimalMedicalRecord256} from '../../sim/animal-clinical-age-v256.ts';
@@ -219,7 +220,10 @@ export function importAnimalHealth(ctx:ImportContext,t:RwsThing,a:WildAnimal,opt
    continue;
   }
   if(cls!=='Hediff_Injury'){ctx.notes.def('health',t.def+': '+def,'dropped',undefined,'État clinique animal sans correspondance directe dans cette étape.');continue;}
-  const part=partOf(h),mapped=lookup(INJURY_MAP,def),severity=num(h,'severity');
+  const part=partOf(h),severity=num(h,'severity');
+  const frostbite=def==='Frostbite'&&ctx.w.schemaVersion>=ANIMAL_FROSTBITE_SCHEMA_536&&part&&animalFrostbitePart536(a.species,part);
+  const pendingFrostbite=frostbite&&((num(h,'ticksUntilInfect')??-2)>0||(!bool(text(h,'isPermanent'))&&(num(h,'permanentDamageThreshold')??9999)<9999));
+  const mapped=frostbite?(pendingFrostbite?adapt('frostbite' as const,'Risque résiduel de cicatrice ou d’infection non repris.'):exact('frostbite' as const)):lookup(INJURY_MAP,def);
   if(!part||!mapped||isDropped(mapped)||severity===undefined||severity<=0||partMissing(record,part)){
    ctx.notes.def('health',t.def+': '+def,'dropped',undefined,'Blessure ou anatomie non représentable.',1,!mapped?'unresolved':isDropped(mapped)||!part?'model':severity===undefined?'source':'both');continue;
   }
