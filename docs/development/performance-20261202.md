@@ -1,5 +1,17 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf58` · Reprise à ×1 après la première pause de Yes
+
+Trois builds figés à partir des états `a76f1529c` (A, avant perf56), `b0d09fcff` (B, perf56) et `296d7e179` (C, perf57 intégré). Les sources de `NativeStage.ts` incluses dans les cartes de source ont été comparées à chaque commit avant de copier les builds. Le reste de l’arbre produit est commun, y compris le Worker compilé (`72580fbb6894aaab…`). Le manifeste des empreintes est dans `tmp/perf-20261202/perf58/manifest.json`.
+
+Le banc recharge le même Yes pour chaque bras, avec WebGPU natif, son et musique coupés, viewport 1 440 × 1 000 et cadrage d’ouverture vérifié au début et à la fin. Chaque bras mesure 14 s de première pause puis 50 s après la reprise à ×1. Les ordres prévus sont A/B/C, B/C/A et C/B/A. Le garde attend 4,25 Gio libres avant de lancer Chrome. Les chargements précédents ont parfois réduit la mémoire libre de plus de 3 Gio. Chaque fenêtre exige au moins 1 Gio libre, mesuré au début, à la fin et toutes les 750 ms. Les refus gardent leur motif et leurs relevés mémoire dans les JSON du banc.
+
+La paire historique de 50 s donne 249,3 → 211,9 i/s et un p95 de 7,9 → 10,3 ms. Sa marge mémoire minimale passe de 2,67 à 0,70 Gio. Les compteurs de préchauffage restent stables après la reprise dans ces deux bras. Cette paire seule laisse ouverte la cause de l’écart. Le banc relève aussi les surfaces préparées, les tailles des caches, le tas JavaScript et les textures aux bornes des fenêtres pour vérifier une éventuelle rétention.
+
+**État de la qualification.** Les 16 précontrôles ont expiré avec 0,39 à 2,23 Gio libres. Aucun navigateur de mesure n’a été lancé et aucune fenêtre chronométrée n’a été écartée. Les neuf reprises de 50 s restent en attente. Le résultat historique ne permet ni de retenir ni d’écarter un ralentissement. Le code produit est inchangé. Les sept tests de `native-prewarm-layout` et `shallow-water-v403` passent avec `--maxWorkers=1`.
+
+Le lanceur `tmp/perf-20261202/perf58/run-rates.ps1` reprend au premier bras incomplet. `report.mjs`, dans le même dossier, affiche chaque refus et, pour les bras complets, la cadence, le p95, la marge mémoire et les compteurs relevés aux bornes des fenêtres.
+
 ## `codex-perf57` · Mise en page détachée et reprise à ×1 sur Yes
 
 Le témoin intégré est `b0d09fcff`. Le bras historique reprend uniquement `NativeStage.ts` de `f72f0d3f0`, avant le cache de largeurs de perf56. Le candidat ajoute la conservation de la géométrie des panneaux détachés. Les trois builds sont figés, sur le reste des mêmes sources. Yes est converti en lecture seule avec `--ticks 0 --no-planet`. Le banc emploie Chrome WebGPU avec le cadrage d’ouverture, en 1 440 × 1 000, son et musique coupés. Il sert les fichiers locaux sans serveur.
