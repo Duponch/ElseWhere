@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 53 sont terminés et intégrés à main, qui passe au schéma 498. L'import 54 est en cours.
-- **Performances :** perf17 à perf46 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40 et perf42 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf47 est en cours.
+- **Performances :** perf17 à perf47 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40 et perf42 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf48 est en cours.
 - **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
@@ -31,7 +31,11 @@ Demande de Saf du 5 décembre : remplacer tous les assets par les nouveaux modè
 - **Systèmes reliés :** clôtures et conduits reliés à leurs voisins comme avant, têtes de tourelles qui pivotent et reculent, climatiseurs et aérations dans la fenêtre du mur (retirés quand les murs sont coupés), cadres des portes et de la porte ornée, relief des murs (charpente du bois, assises de la pierre, nervures du métal) au-dessus du réseau de murs reliés.
 - **États visibles :** combustible (braises de la forge, flammes de la torche), courant (écrans, voyants, trappe du crématorium), phase du réacteur (cœur éteint, ambre, bleu), interrupteur ouvert ou fermé, drap du propriétaire sur les couchages, emplacement de couchage médical.
 - **Non repris :** la ruche d'insectes et la capsule lumineuse n'avaient pas d'ancien modèle ; la page garde leur modèle pour plus tard.
-- **Reste à faire, dans cet ordre :** objets, armes, vêtements, plantes, animaux et colons ; puis la comparaison des performances sur Yes et l'intégration à main.
+- **Objets (5 décembre) :** les 719 objets du jeu (hors cadavres) ont une nouvelle forme, au sol, dans les vignettes et portés. Repris de la page : composants, médicaments, cœur d'IA, acier, plastacier, uranium, prothèse bionique, ceinture bouclier, repas raffiné. Créés dans le même style : tout le reste, dont les vêtements pliés par coupe (dans la couleur réelle de leur matière ou de leur teinture), les armes posées à plat par famille, la nourriture, les textiles, les drogues, les organes, les ouvrages en cours, les éclats de roche et les blocs. La cargaison portée passe de 29 676 à 33 388 triangles (plafond 100 000).
+- **Cultures et arbres :** les sept cultures prennent une plante par case tirée des champs de la page ; les douze espèces d'arbres une composition à la manière du chêne de référence (tronc robuste, racines, couronne en plusieurs masses), avec les primitives, le vent et l'atlas des arbres du jeu. Les plantes sauvages (buissons, baies, racine médicinale, agave…) suivent.
+- **Défaut corrigé en passant :** le relief des pièces « matière » était calculé en espace linéaire, si bien que presque toutes tombaient au plancher (plus sombres, sans relief) ; il se calcule maintenant sur les couleurs sRGB.
+- **Quand l'option s'applique :** bâtiments et objets au sol changent aussitôt ; cultures, arbres et objets portés, préparés une fois, au prochain démarrage du jeu.
+- **Reste à faire :** animaux et colons (avec les armes et vêtements portés), herbe au sol ; puis la comparaison des performances sur Yes et l'intégration à main.
 
 ## Jeu
 
@@ -392,7 +396,10 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - **Champs pondérés partiels libérés en une passe :** aux Forges, 168,85 → 107,85 µs et 140,94 → 120,87 µs par libération selon l'ordre ; sur Yes, 28,40 → 21,29 et 27,38 → 22,09 µs. Gain sur la simulation entière dans le bruit ; rejeu strict identique.
   - Intégré après vérification sur main : typage et 144 fichiers de tests. Trois échecs, tous des délais dépassés sous charge : deux déjà recensés, et la taille de pierre repasse seule en 28,6 s.
   - Le cumul perf43 à perf45 mesuré par ce banc : −2,45 ms par macro-tick sur Yes, +0,01 ms aux Forges, dans la dispersion. La mesure dans Chrome sur Yes a de nouveau été interrompue faute de mémoire libre.
-- **perf47** est lancé ensuite.
+- **perf47** a ventilé la préparation des publications du Worker à ×6 : 12,73 ms par macro-tick aux Forges, 9,84 ms sur Yes. Les plus gros postes sont la comparaison et la reprise de la publication précédente (2,62 ms sur Yes), les lignes d'acteurs des phases (2,51 ms aux Forges), l'encodage binaire et les autres captures d'acteurs. Deux essais sans gain établi sont retirés.
+  - Changement retenu : le champ pondéré ne remet plus à zéro les liens de sa file, qui ne sont lus que pour un nœud en file et sont réécrits à son insertion. Remise à zéro par recherche aux Forges 93,65 → 66,97 µs et 92,66 → 71,95 µs selon l'ordre, sur Yes 26,56 → 17,77 et 28,57 → 20,19 µs ; rejeu strict identique.
+  - Intégré après vérification sur main : typage, 16 fichiers et 154 tests de la recherche de chemin, tous réussis. La mesure dans Chrome reste en attente (mémoire libre entre 1,74 et 4,80 Gio).
+- **perf48** s'attaque aux plus gros postes trouvés par perf47 : comparaison avec la publication précédente, puis lignes d'acteurs.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
