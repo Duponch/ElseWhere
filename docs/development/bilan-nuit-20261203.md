@@ -4,14 +4,14 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 
 ## En bref
 
-- **Jeu :** les imports 39 à 62 sont terminés et intégrés à main, qui passe au schéma 544. L'import 63 est en cours.
-- **Performances :** perf17 à perf57 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42 et perf50 à perf52 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf58 n'a pu que préparer sa mesure, faute de mémoire ; perf59 et perf60 sont intégrés ; perf61 est en cours.
+- **Jeu :** les imports 39 à 62 sont terminés et intégrés à main. L'import 63, interrompu, est intégré pour ce qui était fait : main passe au schéma 548.
+- **Performances :** perf17 à perf57 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42 et perf50 à perf52 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf58 n'a pu que préparer sa mesure, faute de mémoire ; perf59 et perf60 sont intégrés ; perf61, interrompu avec Codex, n'est pas intégré.
 - **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication (5 décembre, à ta demande) :** main `fa28a2649` (schéma 544) est en production sur Cloudflare Pages, déploiement `9b14217a` (projet elsewhere, branche main), à la place de `1e958e99` (schéma 421). Construit depuis une copie propre de main (`git archive`) : typage complet (231 s) et build Pages (28 s) verts, 2 619 fichiers et 205 Mo, 114 fichiers envoyés et 2 503 déjà présents. La page d'accueil et le code principal servis sur https://elsewhere-cq7.pages.dev/ sont identiques octet pour octet au build. Rien n'est poussé sur GitHub.
 - **Nouveaux assets (5 décembre, par moi et non par Codex) :** option « Modèles : Anciens / Nouveaux », intégrée à main. Tout ce qui avait un ancien modèle en a un nouveau (bâtiments, objets, plantes, rochers, herbe, animaux, mécanoïdes, armes tenues ; le colon de la page est déjà le nôtre). Mesure sur Yes (seconde série, au calme) : pas de coût mesurable (−0,6 % à ×1, dans le bruit). Depuis, la poule et l'oie ont leurs propres modèles, et le kit du designer exporte aussi les animaux et les plantes au vent. Le remplacement est complet ; les anciens modèles restent le réglage par défaut. Le 5 décembre à ton retour, tu as choisi de ne pas encore passer aux nouveaux. Voir la section « Nouveaux assets ».
-- **Codex arrêté (5 décembre, vers 17 h 40) :** les trois lots en cours (import 63, perf61 et le ménage des disques C: et E:) se sont arrêtés sur la même erreur : « le modèle gpt-6.2-sol n'est pas pris en charge avec un compte ChatGPT ». La connexion actuelle ne propose plus que Luna, Terra et « reserve » ; les modèles Sol ont disparu de la liste. Il faut sans doute te reconnecter dans Codex avec le compte qui a l'abonnement adéquat. L'import 63 a laissé huit commits cohérents (schémas 545 à 548) que j'intègre moi-même ; perf61 a laissé une mesure inachevée et des modifications non enregistrées ; le ménage n'a pas commencé.
+- **Codex arrêté (5 décembre, vers 17 h 40) :** les trois lots en cours (import 63, perf61 et le ménage des disques C: et E:) se sont arrêtés sur la même erreur : « le modèle gpt-6.2-sol n'est pas pris en charge avec un compte ChatGPT ». La connexion actuelle ne propose plus que Luna, Terra et « reserve » ; les modèles Sol ont disparu de la liste. Ton abonnement a expiré et tu as décidé d'arrêter Codex : je continue seul. L'import 63 a laissé huit commits cohérents (schémas 545 à 548), que j'ai intégrés ; perf61 a laissé une mesure inachevée et des modifications non enregistrées, laissées de côté dans son dossier de travail. Le ménage de C: s'est limité, à ta demande, au cache de Codex et à l'ancienne version 2.1.330 de Claude Code : 0,82 Go libérés, 20,2 Go libres.
 - **Gemini :** l'outil en ligne de commande est installé (version 0.66.0). Il pourrait servir comme Codex, en tâche de fond, une fois que tu te seras connecté : taper `gemini` dans un terminal et suivre la connexion dans le navigateur. Sa connexion actuelle a expiré.
 
 ## Nouveaux assets
@@ -296,6 +296,17 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **Premier raid tribal (542) :** un vrai Pénitent, équipé selon son profil Core, protégé de la mort quand il tombe.
 - **Révoltes (543–544) :** plusieurs groupes disjoints selon les régions, chacun avec son rassemblement et sa sortie ; les groupes hostiles évitent les tourelles.
 - **Contrôles :** 35 fichiers, 311 cas verts. Quatre échecs de raid, identiques sur main avant ce lot. Une bissection en place trois sur le commit de l'import 59 qui équipe le premier assaillant pirate (855ee7837) ; l'import 63 les traite en premier, avec `raid-colony`.
+
+### Import 63, interrompu (schémas 545 à 548)
+
+Codex s'est arrêté en cours de lot ; j'ai intégré ses huit commits. Voir [son rapport](codex-import63-20261205.md).
+
+- **Bruit des pas (545) :** un colon qui marche fait du bruit, à la première case puis une case sur douze, comme dans Core ; un dormeur proche peut recevoir « Sommeil perturbé ». Le partenaire et l'animal lié sont épargnés.
+- **Premier raid (546) :** sa faction, sa tactique (assaut immédiat, intelligent ou rassemblement) et son arrivée sont tirées comme dans Core, dans le hasard partagé de la partie.
+- **Révoltes importées (547) :** une révolte de prisonniers en cours dans une sauvegarde RimWorld reprend avec ses membres, sa phase et sa sortie ; les évadés quittent la carte avec leurs biens. Les trois parties témoins n'en contiennent pas : vérifié sur une sauvegarde de test dédiée.
+- **Beauté (548) :** seuls les colons et détenus éveillés lisent le décor ; une personne aveugle ou portée tend vers le niveau neutre, une personne inconsciente garde sa valeur.
+- **Contrôles :** typage complet ; 51 fichiers liés (raids, prisonniers, beauté, sommeil, import RimWorld). J'ai corrigé deux tests par leur cause (le hasard du premier raid, le calcul en flottants de la beauté) et donné 900 s au chargement des Forges, qui prenait déjà 566 s des 600 permises sur main. Trois échecs restants, identiques sur main avant ce lot : le repas avant une évasion (déjà recensé), le nom d'un chef importé, et les délais du raid mécanoïde dans l'eau. Les tests plus larges du déplacement n'ont pas été rejoués : le lot n'y ajoute qu'un compteur de pas.
+- **Pas fait :** le reste du programme de l'import 63 (identités hors carte, cadavres et relations, besoins et drogues, quêtes, livres, mobilier et recherches, cartes multiples et caravanes).
 
 ### Tourelles en blocs (4 décembre, à ta demande)
 
