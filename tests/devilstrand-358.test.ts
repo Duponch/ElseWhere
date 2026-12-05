@@ -168,7 +168,9 @@ test('a real tailor makes a devilstrand parka from 80 devilstrand and wears it; 
   const resumed=deserializeWorld(serializeWorld(w)),start=w.tick;
   until(w,()=>w.piles.some(p=>p.item==='devilstrand-parka'&&p.owner.type==='ground'));stepWorld(resumed,w.tick-start);
   expect(serializeWorld(resumed)).toBe(serializeWorld(w));
-  const product=w.piles.find(p=>p.item==='devilstrand-parka')!;expect(product.apparel).toMatchObject({material:'devilstrand',hitPoints:234});
+  // Core arrondit les 180 × 1,3 PV au multiple de cinq au-dessus de 200.
+  const product=w.piles.find(p=>p.item==='devilstrand-parka')!;
+  expect(product.apparel).toMatchObject({material:'devilstrand',hitPoints:235,maximum525:235});
   expect(quantity(w,'devilstrand')).toBe(0);
   accept(w,{type:'order-equipment',pawnId:pawn.id,itemId:product.id,action:'wear',queue:false});until(w,()=>product.owner.type==='apparel');
   // Cold 20 x 2 against cloth 18 x 2, at the same crafted quality.
