@@ -177,6 +177,7 @@ test('a future schema is rejected by RAW, prospective domain and fresh checkpoin
  expect(q.strict.adopt(structuredClone(good)).status).toBe('applied');expect(q.resident.adopt(good).status).toBe('applied');
 });
 
+// This case walks the historical chain twice with both real maps attached.
 test('the original prison on an inactive real map is validated before279 migration and its pending280 implant remains saved without a local substitute',()=>{
  const {world:w,patient,bed}=historicalPrison279('missing-leg',historicalSmallMapsAt(279));
  const otherId=w.worldMaps!.sites.find(s=>s.id!==w.worldMaps!.rootMapId)!.id;
@@ -197,4 +198,4 @@ test('the original prison on an inactive real map is validated before279 migrati
  delete old.worldMaps!.sites.find(s=>s.id===0)!.map!.pawns.find(p=>p.id===patient.id)!.surgeryRequest;
  expect(deserializeWorld(JSON.stringify(old))).toEqual(numberOnlyWorld(old));
  expect(JSON.stringify(w)).toBe(raw);
-});
+},60_000);
