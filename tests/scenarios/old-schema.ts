@@ -170,7 +170,8 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * historical refusal. Before any step, migration leaves the pawn intact.
  * Schema 546 keeps the actual Smart introduction for historical refusal.
  * Schema 547 keeps the RWS prison record and its source Lord for strict
- * historical refusal. Native prisoners do not gain any field on migration. */
+ * historical refusal. Native prisoners do not gain any field on migration.
+ * Schema 548 keeps every saved beauty level, and changes its next reading. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

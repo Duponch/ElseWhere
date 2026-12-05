@@ -9,6 +9,9 @@ import { naturalWallBeauty373 } from './rock-beauty-373.ts';
 import { explorationEnabled256 } from './exploration-state-256.ts';
 import {isBookcaseKind383} from './bookcase-383.ts';
 import {coreBeauty311,furnitureQuality,QUALITY_BEAUTY} from './furniture-stats.ts';
+import {isColonist} from './affiliation.ts';
+import {pawnBody} from './health-rules.ts';
+import {carrierOf} from './rescue-state.ts';
 import type {MaterialPile,Structure} from './types.ts';
 
 /** Stored book Beauty belongs to the bookcase's anchor, unlike ordinary
@@ -16,6 +19,7 @@ import type {MaterialPile,Structure} from './types.ts';
 const bookBeauty383=(p:MaterialPile)=>p.book?coreBeauty311(1,1,0,QUALITY_BEAUTY[furnitureQuality(p.book.quality)]):0;
 
 export const BEAUTY_NEED_INTERVAL=20;
+export const BEAUTY_PERCEPTION_SCHEMA_548=548;
 const RISE_PER_HOUR=32,FALL_PER_HOUR=8;
 
 /** Build the beauty input from physical world entities. Keeping this adapter
@@ -89,9 +93,33 @@ export function beautyMapAt(world:World,perceivers:readonly BeautyCell[]):Beauty
 export function advanceBeautyNeeds(world:World,topology:RoomTopology):void {
   if(world.schemaVersion<90||world.tick%BEAUTY_NEED_INTERVAL)return;
   const pawns=world.pawns.filter(pawn=>!(pawn.state==='dead'||pawn.state==='sleeping'||pawn.medicalSleep));
-  const view=new RoomBeautyCapture(beautyMapAt(world,pawns),topology,worldFog(world)),step=BEAUTY_NEED_INTERVAL*24/TICKS_PER_DAY;
+  if(world.schemaVersion>=BEAUTY_PERCEPTION_SCHEMA_548){
+    const sighted:typeof pawns=[],neutral:typeof pawns=[];
+    for(const pawn of pawns){
+      if(!isColonist(pawn)&&!pawn.prisoner||pawn.health?.death||pawn.cryptosleepHeldAt271!==undefined||pawn.shipCryptosleepHeldAt277!==undefined)continue;
+      const body=pawnBody(pawn);
+      if(!body.canBeAwake)continue;
+      (body.capacities.sight<=0||carrierOf(world,pawn.id)?neutral:sighted).push(pawn);
+    }
+    const view=sighted.length?new RoomBeautyCapture(beautyMapAt(world,sighted),topology,worldFog(world)):undefined;
+    for(const pawn of sighted){
+      const beauty=Math.fround(view!.perceived(pawn));
+      const target=100*Math.max(0,Math.min(1,Math.fround(Math.fround(.4)+Math.fround(beauty*Math.fround(.1)))));
+      advanceBeautyLevel(pawn,target);
+    }
+    for(const pawn of neutral)advanceBeautyLevel(pawn,50);
+    return;
+  }
+  const view=new RoomBeautyCapture(beautyMapAt(world,pawns),topology,worldFog(world));
   for(const pawn of pawns){
     const perceived=view.perceived(pawn),target=Math.max(0,Math.min(100,40+perceived*10));
-    pawn.beauty=target>pawn.beauty?Math.min(target,pawn.beauty+RISE_PER_HOUR*step):Math.max(target,pawn.beauty-FALL_PER_HOUR*step);
+    advanceBeautyLevel(pawn,target);
   }
+}
+
+/** Local beauty still shares its map sample. Use the same elapsed time per
+ * pulse when applying the Core Seeker rise/fall rates to its new target. */
+function advanceBeautyLevel(pawn:World['pawns'][number],target:number):void {
+  const step=BEAUTY_NEED_INTERVAL*24/TICKS_PER_DAY;
+  pawn.beauty=target>pawn.beauty?Math.min(target,pawn.beauty+RISE_PER_HOUR*step):Math.max(target,pawn.beauty-FALL_PER_HOUR*step);
 }
