@@ -7,11 +7,12 @@ const human=(p:Pawn)=>!!(p.recreation.task?.activity==='read'||p.paintTask438||p
 const animalService=(p:Pawn)=>!!(p.animalHandling||p.animalCare||p.animalFeed||p.animalRescue||p.shipCasketTask277||p.hunting);
 const animal=(a:WildAnimal)=>!!(a.meal?.kind==='pile'||a.haul);
 const tree=(j:Job)=>j.tree?.kind==='replant';
-interface Roster<T> {source:readonly T[];count:number;first:T|undefined;last:T|undefined;ordinals:Map<T,number>;members:Set<T>;rows:T[]}
-interface Scope {world:World;owner:object;human?:Roster<Pawn>;animalService?:Roster<Pawn>;animal?:Roster<WildAnimal>;job?:Roster<Job>;activeHuman?:Pawn;activeAnimal?:WildAnimal}
+interface CandidateRows<T> {source:readonly T[];count:number;first:T|undefined;last:T|undefined;rows:T[]}
+interface Roster<T> extends CandidateRows<T> {ordinals:Map<T,number>;members:Set<T>}
+interface Scope {world:World;owner:object;human?:Roster<Pawn>;animalService?:Roster<Pawn>;animal?:Roster<WildAnimal>;job?:CandidateRows<Job>;activeHuman?:Pawn;activeAnimal?:WildAnimal}
 let scope:Scope|undefined;
 const noAnimals:readonly WildAnimal[]=[];
-const isCurrent=<T>(r:Roster<T>|undefined,source:readonly T[]):r is Roster<T>=>!!r&&r.source===source&&r.count===source.length&&r.first===source[0]&&r.last===source[source.length-1];
+const isCurrent=<T,R extends CandidateRows<T>>(r:R|undefined,source:readonly T[]):r is R=>!!r&&r.source===source&&r.count===source.length&&r.first===source[0]&&r.last===source[source.length-1];
 function capture<T>(source:readonly T[],possible:(actor:T)=>boolean,active?:T):Roster<T> {
  const ordinals=new Map<T,number>(),members=new Set<T>(),rows:T[]=[];
  for(let i=0;i<source.length;i++){const row=source[i]!;ordinals.set(row,i);if(row===active||possible(row)){rows.push(row);members.add(row);}}
@@ -22,7 +23,7 @@ function change<T>(r:Roster<T>,actor:T,include:boolean):void {
  if(include){let low=0,high=r.rows.length;while(low<high){const mid=(low+high)>>>1;if(r.ordinals.get(r.rows[mid]!)!<slot)low=mid+1;else high=mid;}r.rows.splice(low,0,actor);r.members.add(actor);}
  else{r.rows.splice(r.rows.indexOf(actor),1);r.members.delete(actor);}
 }
-function verify<T>(r:Roster<T>,possible:(actor:T)=>boolean):void {
+function verify<T>(r:CandidateRows<T>,possible:(actor:T)=>boolean):void {
  const expected=r.source.filter(possible),actual=r.rows.filter(possible);
  if(actual.length!==expected.length||actual.some((a,i)=>a!==expected[i]))throw Error('Source reservation ownership changed outside its actor decision boundary');
 }
@@ -55,7 +56,13 @@ export function sourceReservationCandidates379(world:World):SourceReservationCan
  const people=world.pawns,animals=world.wildlife?.animals??noAnimals,jobs=world.jobs;
  if(!isCurrent(current.human,people))current.human=capture(people,human,current.activeHuman);
  if(!isCurrent(current.animal,animals))current.animal=capture(animals,animal,current.activeAnimal);
- if(!isCurrent(current.job,jobs))current.job=capture(jobs,tree);
+ // Jobs have no active turn in this scope. The ordered filter is the only
+ // retained result: no caller adds or removes a row via the actor index.
+ if(!isCurrent(current.job,jobs)){
+  const rows:Job[]=[];
+  for(const job of jobs)if(tree(job))rows.push(job);
+  current.job={source:jobs,count:jobs.length,first:jobs[0],last:jobs[jobs.length-1],rows};
+ }
  if(verifyTerrainWriteCaches){verify(current.human,human);verify(current.animal,animal);verify(current.job,tree);}
  return {people:current.human.rows,animals:current.animal.rows,trees:current.job.rows};
 }
