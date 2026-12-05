@@ -53,6 +53,12 @@ export function resumeImportedJobMovement446(ctx:ImportContext,p:Pawn,node:XmlNo
   if(p.haul.phase==='pickup'){target=haulOrderCell(ctx.w,p.haul);thingId=p.haul.sourcePileId;}
   else target=destinationCell(ctx.w,p.haul.destination)??undefined;
  }
+ else if(def==='TakeInventory'&&toil===0&&p.animalHandling?.kind==='gather-training-food'){
+  if(sourceMode!=='Touch'&&sourceMode!=='OnCell')return;
+  const pile=ctx.w.piles.find(q=>q.id===p.animalHandling!.sourcePileId);
+  if(pile?.owner.type!=='ground')return;
+  mode=sourceMode;target=pile.owner;thingId=pile.id;
+ }
  else if(def==='HaulToContainer'&&p.haul?.phase==='pickup'&&toil===1){
   if(sourceMode!=='Touch'&&sourceMode!=='OnCell')return;
   mode=sourceMode;target=haulOrderCell(ctx.w,p.haul);thingId=p.haul.sourcePileId;

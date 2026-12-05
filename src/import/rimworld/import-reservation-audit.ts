@@ -64,6 +64,8 @@ function pawnClaim(w:World,p:Pawn,def:string,target:Target):Bound|undefined {
   if(service&&(idIs(target,patient)||idIs(target,service.medicine?.sourcePileId)||idIs(target,service.medicine?.carryPileId)||cellIs(target,service.spot)))return {kind:'soin'};
  }
  if(def==='Hunt'&&p.hunting&&idIs(target,p.hunting.animalId))return {kind:'chasse'};
+ if(def==='TakeInventory'&&p.animalHandling?.kind==='gather-training-food'&&idIs(target,p.animalHandling.sourcePileId))
+  return {kind:'réserve de dressage',detail:`La collecte réserve ${p.animalHandling.quantity} unités de la pile source, sans réservation d’animal.`};
  if(def==='Research'&&p.research){
   if(idIs(target,p.research.stationId)||idIs(target,p.research.facilityId))return {kind:'recherche'};
   if(cellIs(target,p.research.spot)||workSeat(w,target,p.research.spot))return {kind:'place de recherche',detail:'Case de service du poste, sans réservation séparée du siège.'};
@@ -132,6 +134,7 @@ const nativeTask=(p:Pawn|undefined,a:WildAnimal|undefined,def:string):boolean=>{
   case 'HaulToContainer':return !!(p.haul||p.burial);
   case 'TendPatient':return !!(p.tend||p.animalCare);
   case 'Hunt':return !!(p.hunting||p.haul);
+  case 'TakeInventory':return p.animalHandling?.kind==='gather-training-food';
   case 'Mine':case 'ConstructFinishFrame':case 'Repair':return p.jobId!==null;
   case 'Research':return !!p.research;
   case 'DoBill':return !!(p.cooking||p.surgery||p.animalCare?.operation466||p.animalCare?.cureScaria425);

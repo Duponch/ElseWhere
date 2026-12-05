@@ -145,7 +145,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * Schemas 526 through 528 retain every bed, clinical and rest value, and change their next pulse.
  * Schema 529 admits a wider actual raid export. A renumbered newer export keeps
  * its real objects so older rejection checks can exercise the original limit.
- * Schemas 530 through 532 retain research, buildings and mining contributions. */
+ * Schemas 530 through 532 retain research, buildings and mining contributions.
+ * Schema 533 keeps the training pickup and the current feeding phase for
+ * rejection; prepare a neutral fixture before either job is offered. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

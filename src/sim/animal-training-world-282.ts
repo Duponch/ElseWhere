@@ -7,6 +7,6 @@ import type {Structure,World} from './types.ts';
 export function validAnimalTrainingWorld282(w:World,readStructure?:(id:number)=>Structure|undefined):boolean {
  try{
   if(!validAnimalTrainingTransport282(w))return false;
-  return !w.pawns.some(p=>p.animalHandling?.kind==='train')||validateDomesticAnimals(w,w.schemaVersion,readStructure).length===0;
+  return !w.pawns.some(p=>p.animalHandling?.kind==='train'||p.animalHandling?.kind==='gather-training-food')||validateDomesticAnimals(w,w.schemaVersion,readStructure).length===0;
  }catch{return false;}
 }

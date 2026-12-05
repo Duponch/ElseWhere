@@ -56,6 +56,9 @@ import {carryStackLimit379} from '../../sim/carry-quantity-379.ts';
 import {validHaulOpportunity379} from '../../sim/haul-opportunity-379.ts';
 import {divisibleStorageStack431,PARTIAL_STORAGE_HAUL_VERSION} from '../../sim/storage-haul-431.ts';
 import {bindImportedRescue418} from './import-rescue-418.ts';
+import {TRAINING_RESERVE_SCHEMA_533,validTrainingFoodSource533} from '../../sim/animal-training-reserve-533.ts';
+import {animalTrainingHandlerAvailable282} from '../../sim/animal-training-service-282.ts';
+import {validateDomesticAnimals} from '../../sim/domestic-save.ts';
 import type {MaterialPile} from '../../sim/types.ts';
 
 const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
@@ -80,6 +83,25 @@ function guarded(p:Pawn,apply:()=>void,check:()=>string[]):Outcome {
  apply();const errors=check();if(!errors.length)return accept();
  for(const key of Object.keys(p) as (keyof Pawn)[])if(!Object.hasOwn(old,key))delete (p as unknown as Record<string,unknown>)[key];
  Object.assign(p,old);return reject(errors.join(' '));
+}
+
+/** TakeInventory carries no animal reservation. Only the work giver and the
+ * actual ground target identify a reserve issued for an animal lesson. */
+function trainingReserve(j:JobContext):Outcome {
+ const {ctx,p,job,driver,toil}=j,w=ctx.w;
+ if(w.schemaVersion<TRAINING_RESERVE_SCHEMA_533||text(job,'workGiverDef')!=='Train')return reject('Origine de la prise en inventaire différente du dressage ou indéterminable.');
+ if(driver?.attrs?.Class!=='JobDriver_TakeInventory'||(toil??-1)!==0&&(toil??-1)!==-1
+   ||toil===undefined&&text(driver,'curToilIndex')!==undefined
+   ||text(job,'checkEncumbrance')==='True'||(num(job,'takeInventoryDelay')??0)!==0)return reject('Étape de collecte de la réserve animale non reprenable.');
+ const source=ownerId(ctx,text(job,'targetA')),quantity=num(job,'count');
+ if(source===undefined||quantity===undefined||!Number.isSafeInteger(quantity)||quantity<1)return reject('Pile ou quantité de la réserve de dressage absente.');
+ const task={animalId:0,kind:'gather-training-food',phase:'pickup',sourcePileId:source,carryPileId:null,quantity,step:0,progress:0} as const;
+ const pile=validTrainingFoodSource533(w,task,p.id);
+ if(pile?.owner.type!=='ground'||!allowedAreaAllows(w,p,pile.owner)||!animalTrainingHandlerAvailable282(p)||p.animalHandling)return reject('Pile, réserve ou dresseur indisponible sur la carte chargée.','model');
+ const path=routeToJob(w,pile.owner,reachableCells(w,p,blockedCells(w),new Set()),true);
+ if(!path)return reject('La réserve de dressage est inaccessible sur la carte chargée.','model');
+ const result=guarded(p,()=>{moving(p);p.path=path;p.animalHandling=task;},()=>validateDomesticAnimals(w,w.schemaVersion));
+ return result.ok?accept('Collecte de dressage reprise avant la prise de la pile, sans réserver un animal.'):result;
 }
 
 /** A carried stack may no longer fit after conversion of its slot group.
@@ -360,6 +382,8 @@ function importActiveJob(ctx:ImportContext,t:RwsThing,job:XmlNode,def:string):vo
    case 'HaulToContainer': result=bindImportedContainerHaul452(j);break;
    case 'Mine':case 'ConstructFinishFrame':case 'Repair':result=bindImportedConstruction452(j);break;
    case 'TendPatient':case 'Hunt':result=bindImportedCareHunt452(j);break;
+   case 'TakeInventory':result=trainingReserve(j);break;
+   case 'Train':result=reject('Les étapes de contact, les distributions de nourriture et leur durée ne peuvent pas encore être raccordées.');break;
    case 'SocialRelax':case 'Play_Billiards':case 'Play_Poker':result=bindImportedRecreation452(j);break;
    case 'Refuel':{
     // Keep original job and swap only the field names to our haul helper.

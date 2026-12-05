@@ -32,6 +32,7 @@ import type {NeedContext} from './needs.ts';
 import type {AnimalHandlingTask} from './domestic-state.ts';
 import {SCHEMA_VERSION,type Pawn,type World} from './types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
+import {TRAINING_RESERVE_SCHEMA_533,animalTrainingRation533,firstTrainingFood533,nutritionPerTrainingFeed533,returnTrainingFood533,takeTrainingFoodInHand533,trainingFoodCount533,trainingFoodNutrition533} from './animal-training-reserve-533.ts';
 
 export type AnimalTrainingTask282=AnimalHandlingTask&{kind:'train';trainable:AnimalTrainingSkill282;feedUnits:number};
 export const ANIMAL_TRAINING_CHAT_TICKS_282=ANIMAL_TRAINING_CONVERSATION_CORE_282/10;
@@ -52,10 +53,10 @@ function available(a:WildAnimal,allowHaul=false):boolean {
 }
 /** The tracker selects and gates a real lesson. Assignment of wanted itself
  * does not require these prerequisites, a ready trainer, food or cooldown. */
-export function animalTrainingLesson282(w:World,p:Pawn,a:WildAnimal):AnimalTrainingSkill282|undefined {
+export function animalTrainingLesson282(w:World,p:Pawn,a:WildAnimal,ignoreCooldown=false):AnimalTrainingSkill282|undefined {
  if(!isSchema282OrLater(w.schemaVersion)||!a.training||!available(a,true)||!animalTrainingHandlerAvailable282(p)
   ||(p.skills.animals?.level??0)<(animalHandlingSkill256(a.species)??Infinity)||!allowedAreaAllows(w,p,a)||animalClaimed(w,a.id,p.id))return;
- return nextTrainable282(w,a);
+ return nextTrainable282(w,a,ignoreCooldown);
 }
 export function animalTrainingFood282(a:WildAnimal,item:ItemId):boolean {
  return ITEM_DEFINITIONS[item].kind==='food'&&ITEM_DEFINITIONS[item].nutrition>0&&animalHandlingFood256(a,item)===true;
@@ -95,8 +96,8 @@ export function animalTrainingChance282(p:Pawn,a:WildAnimal,version:number=SCHEM
  return Math.max(0,Math.min(1,chance));
 }
 
-/** Current local adaptation carries precisely two feed portions. Core can
- * preload four sessions in inventory; no such extra stock is invented here. */
+/** Old tasks finish with their original two portions in hand. A new task
+ * puts one physical stack at a time into the hand from the inventory. */
 export function processAnimalTraining282(w:World,p:Pawn,task:AnimalTrainingTask282,ctx:NeedContext):void {
  const a=w.wildlife?.animals.find(a=>a.id===task.animalId),stop=()=>{if(!releaseWork(w,p))interruptWork(w,p);};
  if(!a||!a.training||!available(a)||!animalTrainingHandlerAvailable282(p)||!allowedAreaServicesAllowed(w,p)
@@ -116,17 +117,36 @@ export function processAnimalTraining282(w:World,p:Pawn,task:AnimalTrainingTask2
   }
   task.phase='approach';p.path=[];p.state='moving';return;
  }
- const food=task.quantity>0?w.piles.find(i=>i.id===task.carryPileId&&i.owner.type==='pawn'&&i.owner.pawnId===p.id&&i.quantity===task.quantity&&eggAllowedForPlayer256(i)&&animalTrainingFood282(a,i.item)):undefined;
- if(task.quantity>0&&!food||task.quantity===0&&task.step!==5){stop();return;}
+ const inventory=task.feedNutritionLeft533!==undefined;
+ let food=task.carryPileId===null?undefined:pileById(w,task.carryPileId);
+ if(food&&(food.owner.type!=='pawn'||food.owner.pawnId!==p.id||food.quantity!==task.quantity||!eggAllowedForPlayer256(food)
+   ||!(inventory?animalTrainingRation533(a,food.item):animalTrainingFood282(a,food.item))))food=undefined;
+ if(task.quantity>0&&!food||!inventory&&task.quantity===0&&task.step!==5){stop();return;}
  if(!adjacent(p,a)||(a.motion?.end??0)>w.tick||(p.motion?.end??0)>w.tick||p.moveCooldown>0||a.meal){
   if(task.phase==='interact'){stop();return;}
   if(!adjacent(p,a))ctx.move(a,false);else{p.path=[];p.state='idle';}return;
  }
  releaseAnimalThermalRefuge288(w,a);task.phase='interact';p.path=[];p.state='working';
  const feeding=task.step===2||task.step===4;
+ if(feeding&&inventory&&task.progress===0){
+  const source=firstTrainingFood533(w,p,a);
+  if(!source){stop();return;}
+  const f=Math.fround,required=nutritionPerTrainingFeed533(a),left=task.feedNutritionLeft533||required;
+  const count=trainingFoodCount533(left,source.item),units=Math.min(count,source.quantity);
+  if(!units){stop();return;}
+  food=takeTrainingFoodInHand533(w,p,source,units);
+  if(!food){stop();return;}
+  const nutrition=f(units*trainingFoodNutrition533(food.item));
+  const remaining=count<=units?0:f(left-nutrition);
+  task.feedNutritionLeft533=remaining<.001?0:remaining;
+  task.quantity=units;task.carryPileId=food.id;
+  task.feedDuration=Math.max(1,Math.ceil(f(270*f(nutrition/required))/10));
+ }
  if(feeding&&task.progress===0&&food){
-  if(task.feedUnits<animalTrainingFeedUnits282(a,food.item)){stop();return;}
-  task.feedDuration=animalTrainingStepTicks282(task,a,food.item);
+  if(!inventory){
+   if(task.feedUnits<animalTrainingFeedUnits282(a,food.item)){stop();return;}
+   task.feedDuration=animalTrainingStepTicks282(task,a,food.item);
+  }
  }
  if(task.progress===0&&(task.step===0||task.step===1||task.step===3)&&p.skills.animals)learnSkill(p.skills.animals,70_000,p);
  if(task.step===5&&task.finalStartedCore===undefined){
@@ -142,12 +162,19 @@ export function processAnimalTraining282(w:World,p:Pawn,task:AnimalTrainingTask2
  task.progress=0;
  if(feeding){
   const consumed=food!,risk={item:consumed.item,...consumed.foodPoison?{foodPoison:{...consumed.foodPoison}}:{}} as const;
-  markPileContentWrite379(consumed).quantity-=task.feedUnits;markPileContentWrite379(task).quantity-=task.feedUnits;
-  if(!consumed.quantity){splicePileEntries(w.piles,w.piles.indexOf(consumed),1);task.carryPileId=null;}
-  a.food=Math.min(animalNutritionMax(a),a.food+task.feedUnits*ITEM_DEFINITIONS[consumed.item].nutrition/100);
+  const definition=ITEM_DEFINITIONS[consumed.item],maximum=animalNutritionMax(a);
+  const units=inventory?Math.max(1,Math.min(consumed.quantity,definition.maxIngest||Infinity,
+   Math.ceil(Math.fround(Math.fround(maximum-a.food)/trainingFoodNutrition533(consumed.item))))):task.feedUnits;
+  markPileContentWrite379(consumed).quantity-=units;
+  if(!consumed.quantity)splicePileEntries(w.piles,w.piles.indexOf(consumed),1);
+  else if(inventory)returnTrainingFood533(w,p,consumed);
+  markPileContentWrite379(task).quantity=inventory?0:task.quantity-units;
+  if(!task.quantity)task.carryPileId=null;
+  a.food=Math.min(maximum,a.food+units*definition.nutrition/100);
   ingestFoodRisk(w,a,risk,false);
   delete task.feedDuration;
   if(a.state==='dead'||a.state==='downed'){stop();return;}
+  if(inventory&&task.feedNutritionLeft533)return;
  }
  if(++task.step===6)stop();
 }
@@ -158,20 +185,34 @@ const ownData=(v:object,k:string)=>{const d=Object.getOwnPropertyDescriptor(v,k)
 export function validAnimalTrainingService282(w:World,p:Pawn,version:number):boolean {
  const raw=p.animalHandling;if(!raw||raw.kind!=='train')return true;
  if(!isSchema282OrLater(version)||!isSchema282OrLater(w.schemaVersion)||Object.getPrototypeOf(raw)!==Object.prototype)return false;
- const required=['animalId','kind','sourcePileId','carryPileId','quantity','phase','step','progress','trainable','feedUnits'],allowed=[...required,'finalStartedCore','feedDuration'];
+ const inventory=Object.hasOwn(raw,'feedNutritionLeft533');
+ if(inventory&&(version<TRAINING_RESERVE_SCHEMA_533||w.schemaVersion<TRAINING_RESERVE_SCHEMA_533))return false;
+ const required=['animalId','kind','sourcePileId','carryPileId','quantity','phase','step','progress','trainable',inventory?'feedNutritionLeft533':'feedUnits'],allowed=[...required,'finalStartedCore','feedDuration'];
  if(required.some(k=>!ownData(raw,k))||Reflect.ownKeys(raw).some(k=>typeof k!=='string'||!allowed.includes(k)||!ownData(raw,k)))return false;
  const t=raw as AnimalTrainingTask282,a=w.wildlife?.animals.find(a=>a.id===t.animalId),int=(x:unknown,lo:number,hi=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&Number(x)>=lo&&Number(x)<=hi;
  const feedCeiling=maxFeedUnits282();
  if(p.surgery||p.trade||p.orbitalTrade||p.deepWork||p.brewing||p.cryptosleepTask||p.shipCasketTask277||p.allowedAreaReturn||p.raid||p.podRescue)return false;
  if(!a?.domestic||!a.training||!int(t.animalId,1,w.nextId-1)||!isAnimalTrainingSkill282(t.trainable)||version<414&&isNewAnimalTrainable414(t.trainable)
-  ||!['pickup','approach','interact'].includes(t.phase)||!int(t.sourcePileId,1,w.nextId-1)||!int(t.feedUnits,1,feedCeiling)
-  ||!int(t.step,0,5)||!int(t.progress,0)||!int(t.quantity,0,feedCeiling*2)||t.quantity!==t.feedUnits*(t.step<3?2:t.step<5?1:0)
+  ||!['pickup','approach','interact'].includes(t.phase)||!int(t.step,0,5)||!int(t.progress,0)
+  ||(inventory?t.sourcePileId!==0||t.phase==='pickup':!int(t.sourcePileId,1,w.nextId-1)||!int(t.feedUnits,1,feedCeiling)
+  ||!int(t.quantity,0,feedCeiling*2)||t.quantity!==t.feedUnits*(t.step<3?2:t.step<5?1:0))
   ||t.phase==='pickup'&&(t.step!==0||t.progress!==0||t.carryPileId!==null)||t.phase==='approach'&&t.progress!==0)return false;
  if(Object.hasOwn(t,'finalStartedCore')){
   if(!int(t.finalStartedCore,a.training.sinceCore,w.tick*10)||Number(t.finalStartedCore)%10!==0||t.step!==5||t.phase!=='interact'||!int(t.progress,1,ANIMAL_TRAINING_FINAL_TICKS_282-1)||a.training.lastAttemptCore!==t.finalStartedCore)return false;
  }else if(t.step===5&&t.progress!==0)return false;
  const feeding=t.step===2||t.step===4;
  if(Object.hasOwn(t,'feedDuration')? !feeding||t.phase!=='interact'||t.progress===0||!int(t.feedDuration,1)||t.progress>=Number(t.feedDuration):feeding&&t.progress>0)return false;
+ if(inventory){
+  const left=t.feedNutritionLeft533;
+  if(typeof left!=='number'||Math.fround(left)!==left||!Number.isFinite(left)||left<0||left>=Math.fround(.3)
+    ||left!==0&&(!feeding||t.phase!=='interact')||t.phase==='approach'&&t.step!==0)return false;
+  const hands=w.piles.filter(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id);
+  if(!feeding||t.progress===0)return t.carryPileId===null&&t.quantity===0&&!hands.length
+    &&(t.step===5||t.progress<ANIMAL_TRAINING_CHAT_TICKS_282);
+  const food=hands[0];
+  return hands.length===1&&!!food&&food.id===t.carryPileId&&food.quantity===t.quantity&&animalTrainingRation533(a,food.item)&&eggAllowedForPlayer256(food)
+    &&int(t.quantity,1,trainingFoodCount533(Math.fround(.3),food.item))&&Number(t.feedDuration)<=maxFeedTicks282(a,t.quantity,food.item);
+ }
  if(t.quantity===0)return t.step===5&&t.carryPileId===null&&!w.piles.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id);
  const food=w.piles.find(i=>i.id===(t.phase==='pickup'?t.sourcePileId:t.carryPileId));
  if(!food||!animalTrainingFood282(a,food.item)||t.feedUnits>Math.ceil(.3/(ITEM_DEFINITIONS[food.item].nutrition/100)))return false;
