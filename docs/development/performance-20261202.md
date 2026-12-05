@@ -1,5 +1,78 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf50` · Classement du Worker à ×6
+
+Le témoin est `68aac1d86`. Le banc Node recharge un seul Worker à la fois et compare les mêmes bornes Core, quantités de paquets par type et empreintes de sauvegarde. Le classement utilise quatre paires témoin/témoin de 36 macro-tics réels par bras et par colonie, après le même échauffement. Les premiers départs ont été refusés à 3,12 Gio aux Forges et 0,35 Gio sur Yes, sous le seuil de 3,25 Gio. Les blocs conservés respectent le seuil de 2 Gio pendant la mesure. La mémoire relevée aux bornes est descendue à 2,33 Gio aux Forges et 4,63 sur Yes.
+
+Les médianes sont en ms par macro-tic. Le total est le CPU du fil. Les sous-postes mesurent du temps mural. Les lignes « dont » se recouvrent avec leur parent. Le champ pondéré traverse plusieurs systèmes et ne s’ajoute pas à leur somme. Le clonage simule le `postMessage` avec les mêmes transferts et reste hors préparation.
+
+| Poste | Les Forges | Yes |
+|---|---:|---:|
+| CPU total du fil | 57,07 | 43,64 |
+| Simulation | 37,07 | 29,17 |
+| Faune | 6,99 | 6,89 |
+| dont promenades | 2,16 | 1,85 |
+| Planification du travail | 5,43 | 0,00 |
+| Avancée physique, mouvement et contacts | 5,11 | 4,63 |
+| Champ pondéré, transversal | 3,12 | 1,35 |
+| Thermique, plantes et pourriture | 2,96 | 1,62 |
+| Besoins | 1,23 | 1,14 |
+| Vie sociale | 0,74 | 0,09 |
+| Exécution cuisine | 0,68 | 0,41 |
+| Énergie | 0,52 | 0,30 |
+| Transport des piles et occasions | 0,38 | 0,23 |
+| Préparation des publications | 17,16 | 11,50 |
+| Lignes d’acteurs | 3,08 | 1,28 |
+| Ressources, plantes et apparence | 2,66 | 0,32 |
+| dont apparence naturelle | 2,11 | 0,31 |
+| Encodage binaire | 2,57 | 0,86 |
+| Autres captures d’acteurs | 2,41 | 1,86 |
+| Mouvement résident et saleté | 1,52 | 0,87 |
+| Comparaison et reprise du prédécesseur | 1,51 | 2,99 |
+| Structures | 1,05 | 2,03 |
+| Piles | 0,54 | 0,87 |
+| Journal des cases de terrain | < 0,01 | < 0,01 |
+| Observation des dépendances d’acteurs | 2,11 | 1,64 |
+| Clonage et transfert simulé | 1,03 | 1,06 |
+
+Les fenêtres de Yes n’appellent pas `planWork`. Le chiffre de planification décrit ces fenêtres, avec des travaux déjà engagés. Le reste de la simulation regroupe notamment la boucle humaine, les réconciliations de fin de macro-tic et les incidents. L’échantillonnage V8 aux Forges couvre deux blocs de 36 macro-tics, échauffement compris. Dans les 3 194 ms échantillonnées sous l’avance du moteur, 671 ms passent sous la faune, dont 329 sous les promenades. Le champ pondéré est le poste transversal retenu pour l’essai structurel, à 3,12 ms aux Forges. L’A/A du CPU total va de −6,53 à +3,44 ms aux Forges et de −6,50 à +8,72 sur Yes, ce qui oblige à vérifier aussi le travail retiré localement.
+
+### Index des seaux occupés, essai retiré
+
+La file pondérée possédait déjà un index de seaux pour les coûts additifs. L’essai l’étend aux recherches ordinaires du Worker. La recherche saute des seaux vides tout en gardant la position circulaire et la tête de chaque seau, donc le même ordre de départage. Le microbanc retrouve les mêmes parents, coûts et cases finalisées sur 80 418 visites aux Forges et 19 061 sur Yes. Les blocs du Worker conservent les mêmes échéances, publications et empreintes de sauvegarde.
+
+| Écart candidat − témoin, champ pondéré | A/B | B/A |
+|---|---:|---:|
+| Les Forges, ms/macro-tic | +0,16 [−0,35 à +0,66] | +0,27 [+0,11 à +0,42] |
+| Yes, ms/macro-tic | +0,01 [−0,04 à +0,07] | −0,13 [−0,29 à +0,03] |
+| Les Forges, µs/recherche isolée | +175,57 | +68,42 |
+| Yes, µs/recherche isolée | −7,98 | +147,59 |
+
+Le coût de tenir l’index s’ajoute aux insertions. Les deux ordres des Forges donnent un champ plus lent. L’index étendu est retiré. Le poste garde une taille suffisante pour une refonte qui réduirait le coût des relaxations elles-mêmes.
+
+### Répertoires d’acteurs et comparaison d’historique, essais retirés
+
+La capture des poses et des dépendances refaisait des répertoires pour retrouver un colon ou une tâche lors d’un contact. Le prototype diffère la construction dans le producteur à sources possédées. Il garde le même ordre de lecture des contacts et les mêmes entrées du répertoire au premier accès. Les quatre paires par colonie couvrent 18 macro-tics par bras, avec au moins 2,47 Gio libres aux Forges et 3,72 sur Yes. Les bornes Core, types de publication et empreintes finales coïncident.
+
+| Écart candidat − témoin, ms/macro-tic | A/B | B/A |
+|---|---:|---:|
+| Les Forges, capture des dépendances | +0,29 [+0,12 à +0,46] | +0,17 [−0,07 à +0,40] |
+| Les Forges, préparation | +4,20 [+3,99 à +4,40] | +1,24 [−1,86 à +4,34] |
+| Les Forges, CPU total | +15,19 [+13,06 à +17,33] | −0,92 [−8,67 à +6,83] |
+| Yes, capture des dépendances | −0,18 [−0,19 à −0,16] | +0,79 [−0,17 à +1,75] |
+| Yes, préparation | −0,15 [−0,51 à +0,21] | +0,77 [−0,30 à +1,84] |
+| Yes, CPU total | −2,17 [−3,50 à −0,83] | +3,03 [−1,78 à +7,83] |
+
+Le décalage du CPU total ne se reproduit pas en ordre inverse. Le poste visé ne baisse dans aucun des deux ordres aux Forges. L’essai est retiré.
+
+Sur Yes, un second essai compare les valeurs égales d’un tableau ou d’un objet dans la boucle parente avant de descendre récursivement. La validation de la forme, la recherche d’alias et la distinction entre `−0` et `0` restent les mêmes. Les différentiels des huit publications réelles de perf49 concordent au niveau des valeurs et des octets. En six paires par ordre, le coût de produire un différentiel varie de +0,51 ms [−2,94 à +1,18] en A/B et +0,03 ms [−4,69 à +6,54] en B/A. La dispersion témoin/témoin va de −1,29 à +1,92 ms. Aucun gain mesuré, essai retiré.
+
+Les mesures et les essais retirés sont conservés dans `tmp/perf-20261202/perf50/`. Ce lot livre le classement et les mesures dans Node. Aux Forges, il reste à décomposer les relaxations du champ pondéré entre lecture des coûts, admission des voisins et file. Sur Yes, une preuve de révision fournie par les auteurs de l’historique permettrait de viser le parcours de validation et de comparaison. Le contrôle des références externes demeure nécessaire tant que le paquet auxiliaire transporte des références vivantes.
+
+Le code produit et les tests reviennent au témoin. Les 75 tests ciblés de dix fichiers passent avec `--maxWorkers=1`, dont `shallow-water-v403`, les phases de sections, les dépendances d’acteurs et les deux assertions de `fine-overfull-join297`. La campagne des promenades sur Les Éclaircies puis son essai abrégé sont interrompus à 1,33 et 0,58 Gio libres. Les données de ces deux lancements ne servent pas à conclure.
+
+Le rejeu strict sur le code livré confirme les mondes, les messages, les sons et les octets de sauvegarde sur 81 macro-tics sur Yes et 80 aux Forges. Il compare respectivement 316 et 559 messages, ainsi que 304 paquets bruts par colonie, en-têtes compris. La remontée au-dessus de 3,5 Gio a permis de démarrer le dernier bras du rejeu après l’attente mémoire. Les mesures se limitent à Node.
+
 ## `codex-perf49` · Comparaison des sections et lignes d’acteurs modifiées
 
 Le témoin est `9076bd6a2`. Le banc Node rejoue le Worker empaqueté à ×6 depuis les mêmes sauvegardes. Les bras sont chargés un à un, avec les mêmes bornes Core et un comptage par type de publication. Les blocs demandent 18 macro-tics après 32 d’échauffement. Le contrôle exige toujours 3,25 Gio libres avant de charger un bras et 2 Gio pendant les blocs. Les résultats valides et les traces sont conservés dans `tmp/perf-20261202/perf49/`.
