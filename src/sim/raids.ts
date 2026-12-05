@@ -248,7 +248,8 @@ function startClassicIntro546(w:World,beside:boolean):void {
   if(pick&&(pick.family==='pirate'||pick.family==='tribe')){
     const strategy=drawIntroStrategy546(draw),mode=drawIntroArrival546(pick.family,strategy==='staged',draw);
     draw();const sites=raidEntries(w,random.rng,1);
-    if(sites&&createRaidGroup(w,{count:1,sites,random,faction331:pick,classicIntro542:true,introTactics546:{strategy,mode},...beside?{concurrent341:true}:{}})){
+    const faction331={factionId:pick.factionId,family:pick.family};
+    if(sites&&createRaidGroup(w,{count:1,sites,random,faction331,classicIntro542:true,introTactics546:{strategy,mode},...beside?{concurrent341:true}:{}})){
       w.raids!.lastFaction331=pick.factionId;
       if(w.raids!.mechanoid)w.raids!.mechanoid!.lastFaction='outlaws';
     }
