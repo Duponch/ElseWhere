@@ -9,8 +9,11 @@ import {asOldSchema} from './scenarios/old-schema';
 
 it('retains the Core beam burn and its attached body part through a strict reload',()=>{
   const base=readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8');
-  const source=base.replace('<def>Cut</def><severity>2</severity>','<def>BeamWound</def><severity>2</severity>');
+  // The beam fixture predates sheep wool (454); use an already admitted wool.
+  const source=base.replace('<stuff>WoolSheep</stuff>','<stuff>WoolMuffalo</stuff>')
+    .replace('<def>Cut</def><severity>2</severity>','<def>BeamWound</def><severity>2</severity>');
   const w=convertRwsSave(readRwsSave(source),{planet:false}).world;
+  expect(w.piles.filter(p=>p.item==='muffalo-wool-pants')).toHaveLength(1);
   const wounds=(world:typeof w)=>world.pawns.flatMap(p=>p.health?.injuries??[]).filter(i=>i.kind==='beam-wound');
   expect(wounds(w)).toEqual([expect.objectContaining({part:expect.any(String),severity:2000})]);
   const save=serializeWorld(w);
