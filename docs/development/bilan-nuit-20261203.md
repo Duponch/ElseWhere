@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 61 sont terminés et intégrés à main, qui passe au schéma 538. L'import 62 est en cours.
-- **Performances :** perf17 à perf57 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42 et perf50 à perf52 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf58 n'a pu que préparer sa mesure, faute de mémoire ; perf59 est en cours.
+- **Performances :** perf17 à perf57 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42 et perf50 à perf52 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf58 n'a pu que préparer sa mesure, faute de mémoire ; perf59 est intégré ; perf60 est en cours.
 - **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
@@ -493,6 +493,8 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **perf57 :** les tranches du préchauffage en pause réutilisent la mise en page tant que la page, la fenêtre et les polices ne changent pas. Le préchauffage coûte 0,64 ms par image au lieu de 1,16 (5 mises en page au lieu de 922). Première pause sur Yes : 273–284 → 315 images/s, p95 15,6 → 8,0 ms ; une seule fenêtre valide pour cette version, la mémoire en a écarté quatre. La carte en pause et sept panneaux sont identiques au pixel près. Ma première demande de mesure a échoué faute de mémoire, en partie à cause de deux lancements de tests qui se chevauchaient par erreur ; c'est corrigé.
 - **Point à trancher :** la vitesse à ×1 juste après la reprise a baissé trois fois dans les mesures de perf56 et perf57 (par exemple 249 → 212 images/s), toujours sur peu de fenêtres ou avec une mémoire limite.
 - **perf58 :** comparer la version d'avant perf56, perf56 et perf57 à ×1 après reprise sur Yes, dans les deux ordres, puis corriger ou retirer le changement en cause si la baisse est réelle. Les trois versions sont prêtes, mais aucune fenêtre n'a pu être mesurée faute de mémoire libre (0,39 à 2,23 Gio pour 4,25 requis) : perf59 reprend cette mesure en alternant selon la mémoire, puis cherche la prochaine économie exacte du Worker.
+- **perf59 :** la reprise à ×1 reste indéterminée : une seule fenêtre valide en deux heures (perf56 : 192,4 images/s, p95 10,3 ms), le garde mémoire a refusé les autres. Le code de perf56 et perf57 ne sert qu'au préchauffage en pause, pas à ×1. Changement retenu : la liste des tâches de replantation ne construit plus deux index jamais utilisés (−10 à −12 µs par reconstruction aux Forges, indétectable à l'échelle du Worker). Rejeu strict identique sur Yes et Les Forges, 13 fichiers de tests verts.
+- **perf60 :** une seule tentative pour la reprise à ×1, puis retour au débit des Forges à ×6 (environ 20 macro-ticks par seconde pour 36 visés), au banc Node : profiler, puis réduire les plus gros postes restants du Worker.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
