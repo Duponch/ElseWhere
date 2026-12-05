@@ -1,3 +1,4 @@
+import {validGroundRestClaim539} from './ground-rest-539.ts';
 import {validOfferHelpPawn447,validOfferHelpBinding447} from './offer-help-447.ts';
 import {mirroredHumanPetMotion415} from './animal-rescue-ledger-415.ts';
 import {validPartialStorageHaulShape431} from './storage-haul-431.ts';
@@ -207,6 +208,7 @@ function pawnRecordShape(item:Record<string,unknown>,world:PawnRecordContext,ver
   if(item.medicalCare!==undefined&&(version<51||!oneOf(item.medicalCare,['none','dry','herbal','industrial','best'])||item.careDisabled!==undefined))errors.push('Invalid medical care ceiling for schema.');
   if(item.careDisabled!==undefined&&(version<47||item.careDisabled!==true))errors.push('Invalid medical policy for schema.');
   if(record(item.need)&&item.need.medical!==undefined&&(version<47||item.need.kind!=='sleep'||!oneOf(item.need.medical,['patient','bedrest'])))errors.push('Invalid medical rest purpose for schema.');
+  if(!validGroundRestClaim539(item.need,detached||heldPlayer271||heldShip277?0:version))errors.push('Invalid or future ground rest reservation.');
   if(item.rescue!==undefined&&!validRescueShape(item.rescue,version))errors.push('Invalid rescue shape for schema.');
   if(item.medicalSleep!==undefined&&(version<45||item.medicalSleep!==true))errors.push('Invalid medical sleep marker for schema.');
   if(item.health!==undefined&&(version<45||validateMedicalRecord(item.health,version>=54,version>=59,version>=74,version>=75,false,false,version>=81,version>=84,version>=87,version>=88,version>=89,version,version>=127)))errors.push('Invalid medical record for schema.');

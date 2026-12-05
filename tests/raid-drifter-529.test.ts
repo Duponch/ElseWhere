@@ -1,6 +1,6 @@
 import {expect,test} from 'vitest';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
-import {asOldSchema} from './scenarios/old-schema.ts';
+import {asNumberOnly,asOldSchema} from './scenarios/old-schema.ts';
 import {RAID_DRIFTER_GEAR_SCHEMA_529,makeRaidDrifterGear529} from '../src/sim/raid-drifter-529.ts';
 import {createRaidGroup} from '../src/sim/raid-spawn.ts';
 import {enableCassandraRaids,consumeCassandraOpportunity,INTRO_RAID_TICK} from '../src/sim/cassandra-raids.ts';
@@ -24,6 +24,8 @@ import {coreDrifterWeaponCatalogue518} from '../src/sim/drifter-gear-518.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {validateRaids} from '../src/sim/raid-save.ts';
 import {roundToInt} from '../src/sim/verse-rand.ts';
+import {RAID_INTRODUCTION_SCHEMA_542} from '../src/sim/raid-introduction-542.ts';
+import {advanceRaids} from '../src/sim/raids.ts';
 import type {World} from '../src/sim/types.ts';
 
 function calendarFixture():World {
@@ -97,6 +99,44 @@ test('a historical introduction keeps its unarmed fixed clothing through the old
  expect(owned.map(item=>item.item)).toEqual(['cloth-shirt']);
  expect(old.pawns.find(person=>person.id===group.members[0])!.raid?.kind334).toBeUndefined();
  expect(validateRaids(old,RAID_DRIFTER_GEAR_SCHEMA_529-1,new Set())).toEqual([]);
+},90_000);
+
+test('the ordinary tribal introduction brings one actual Penitent and designates them to fall alive',()=>{
+ const baseline=calendarFixture();
+ const spawn=(version:number,withTribalwear=false)=>{
+  for(let seed=1;seed<=24;seed++){
+   const world=structuredClone(baseline);
+   world.schemaVersion=version as World['schemaVersion'];
+   world.tick=INTRO_RAID_TICK;
+   world.raids!.rng=world.raids!.mechanoid!.rng=Math.imul(seed,0x9e3779b9)>>>0;
+   advanceRaids(world);
+   const group=world.raids!.active;
+   const pawn=group&&world.pawns.find(person=>person.id===group.members[0]);
+   const def=world.worldFactions!.factions.find(faction=>faction.id===pawn?.worldAffiliation259?.factionId)?.def;
+   // The Core budget can legitimately leave the Penitent without tribalwear.
+   // This scenario selects an affordable draw to exercise the worn garment.
+   const dressed=pawn&&world.piles.some(item=>item.owner.type==='apparel'&&item.owner.pawnId===pawn.id&&item.item.endsWith('-tribalwear'));
+   if(pawn&&(def==='TribeRough'||def==='TribeSavage')&&(!withTribalwear||dressed))return {world,group:group!,pawn};
+  }
+  throw Error('Aucun groupe tribal ne s’est présenté.');
+ };
+ const {world,group,pawn}=spawn(baseline.schemaVersion,true);
+ expect(group.members).toEqual([pawn.id]);
+ expect(group.forcedDowned347).toBe(pawn.id);
+ expect(group.composition).toBeUndefined();
+ expect(pawn.raid?.kind334).toBe('tribal-penitent');
+ const goods=world.piles.filter(item=>'pawnId' in item.owner&&item.owner.pawnId===pawn.id);
+ expect(goods.find(item=>item.owner.type==='equipment')?.item).toMatch(/-(knife|club)$/);
+ expect(goods.some(item=>item.owner.type==='apparel'&&item.item.endsWith('-tribalwear'))).toBe(true);
+ expect(goods.filter(item=>item.owner.type==='inventory')).toEqual([]);
+ expect(validateRaids(world,world.schemaVersion,new Set())).toEqual([]);
+ expect(validateRaids(world,RAID_INTRODUCTION_SCHEMA_542-1,new Set())).toContain('Invalid forced-downed raider.');
+ const historical=spawn(RAID_INTRODUCTION_SCHEMA_542-1);
+ expect(historical.group.forcedDowned347).toBeUndefined();
+ expect(historical.pawn.raid?.kind334).toBeUndefined();
+ expect(historical.world.piles.filter(item=>'pawnId' in item.owner&&item.owner.pawnId===historical.pawn.id).map(item=>item.item)).toEqual(['cloth-tribalwear']);
+ const unopened=serializeWorld(deconstructionCamp());
+ expect(serializeWorld(deserializeWorld(asOldSchema(unopened,RAID_INTRODUCTION_SCHEMA_542-1)))).toBe(asNumberOnly(unopened,RAID_INTRODUCTION_SCHEMA_542-1));
 });
 
 test('the Drifter inventory gives real medicine with a fresh clock and survives physical withdrawal',()=>{

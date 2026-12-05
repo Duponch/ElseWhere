@@ -23,6 +23,8 @@ import type { Cell, Pawn, World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
 import {offerBedTelevision447} from './bed-joy-447.ts';
 import {mapNeedLocalTicks467} from './map-need-cadence-467.ts';
+import {GROUND_REST_SCHEMA_539,chooseGroundRest539} from './ground-rest-539.ts';
+import {LAY_DOWN_WAKE_SCHEMA_541,canFallAsleep541,layDownReviewDue541} from './lay-down-541.ts';
 
 const same = (a: Cell, b: Cell): boolean => a.x === b.x && a.z === b.z;
 const NEED_INTERVAL = 20;
@@ -82,15 +84,22 @@ function offerSleepingAfterServices300(world:World,pawn:Pawn,context:NeedContext
       pawn.path = best.path; pawn.state = 'moving'; pawn.planCooldown = 0;
     } else {
       let target: Cell = { x: pawn.x, z: pawn.z }, path: Cell[] = [];
-      const bedCells = new Set(world.structures.filter(item => isBedKind(item.kind)).flatMap(item => footprintCells(item).map(cell => cell.z * world.width + cell.x)));
-      if (!allows(pawn)||bedCells.has(pawn.z * world.width + pawn.x)||world.schemaVersion>=22&&!canStandAt(world,pawn)) {
-        const candidates = [ { x: pawn.x, z: pawn.z - 1 }, { x: pawn.x + 1, z: pawn.z }, { x: pawn.x, z: pawn.z + 1 }, { x: pawn.x - 1, z: pawn.z } ];
-        const groundTopology=pawn.prisoner?capturePrisonTopology(world):undefined;
-        const free = candidates.find(cell => allows(cell)&&prisonerAllowedCell(world,pawn,cell,groundTopology) && !bedCells.has(cell.z * world.width + cell.x) && canStandAt(world,cell) && !world.pawns.some(other => same(other, cell)) && routeToCell(world, cell, reach!) !== null);
-        if (!free) { pawn.needCooldown = NEED_INTERVAL; return allows(pawn)?'unavailable-handled':'unavailable-unhandled'; }
-        target = free; path = routeToCell(world, target, reach)!;
+      const reservedGround=world.schemaVersion>=GROUND_REST_SCHEMA_539;
+      if(reservedGround){
+        const spot=chooseGroundRest539(world,pawn,reach,services,allows,topology);
+        if(!spot){pawn.needCooldown=NEED_INTERVAL;return allows(pawn)?'unavailable-handled':'unavailable-unhandled';}
+        ({target,path}=spot);
+      }else{
+        const bedCells = new Set(world.structures.filter(item => isBedKind(item.kind)).flatMap(item => footprintCells(item).map(cell => cell.z * world.width + cell.x)));
+        if (!allows(pawn)||bedCells.has(pawn.z * world.width + pawn.x)||world.schemaVersion>=22&&!canStandAt(world,pawn)) {
+          const candidates = [ { x: pawn.x, z: pawn.z - 1 }, { x: pawn.x + 1, z: pawn.z }, { x: pawn.x, z: pawn.z + 1 }, { x: pawn.x - 1, z: pawn.z } ];
+          const groundTopology=pawn.prisoner?capturePrisonTopology(world):undefined;
+          const free = candidates.find(cell => allows(cell)&&prisonerAllowedCell(world,pawn,cell,groundTopology) && !bedCells.has(cell.z * world.width + cell.x) && canStandAt(world,cell) && !world.pawns.some(other => same(other, cell)) && routeToCell(world, cell, reach!) !== null);
+          if (!free) { pawn.needCooldown = NEED_INTERVAL; return allows(pawn)?'unavailable-handled':'unavailable-unhandled'; }
+          target = free; path = routeToCell(world, target, reach)!;
+        }
       }
-      pawn.need = { kind: 'sleep', phase: path.length ? 'travel' : 'sleep', bedId: null, target };
+      pawn.need = { kind: 'sleep', phase: path.length ? 'travel' : 'sleep', bedId: null, target,...reservedGround?{groundReserved539:true as const}:{} };
       pawn.path = path; pawn.planCooldown = 0; pawn.state = path.length ? 'moving' : 'sleeping';
       context.event(`${pawn.name} dort au sol : aucun lit disponible et accessible.`);
     }
@@ -111,26 +120,40 @@ export function offerSleeping300(world:World,pawn:Pawn,context:NeedContext,canPl
 function continueSleepingAfterServices300(world:World,pawn:Pawn,context:NeedContext):boolean {
   if (pawn.need?.kind === 'sleep') {
     const task = pawn.need;
-    if (scheduleWakes(world, pawn) || (world.restRules === 'adult' && task.phase === 'travel' && pawn.hunger <= 0)) {
+    const bed = task.bedId === null ? null : world.structures.find(item => item.id === task.bedId && isBedKind(item.kind));
+    const nativeLayDown=world.schemaVersion>=LAY_DOWN_WAKE_SCHEMA_541&&!task.medical&&!bed?.medical;
+    const review=nativeLayDown&&task.phase==='sleep'&&layDownReviewDue541(world,pawn);
+    if ((!nativeLayDown||review)&&scheduleWakes(world, pawn) || !nativeLayDown&&world.restRules === 'adult' && task.phase === 'travel' && pawn.hunger <= 0) {
       // Passive emergency cargo is independent of sleep. A full floor must not
       // prevent waking or reset the bounded drop retry on every awake tick.
       if(pawn.interruptedCargo){finishRoomRest(world,pawn);pawn.need=null;pawn.state='idle';pawn.needCooldown=0;}
       else {if(!context.release())return true;pawn.needCooldown=0;pawn.planCooldown=0;}
       return false;
     }
-    const bed = task.bedId === null ? null : world.structures.find(item => item.id === task.bedId && isBedKind(item.kind));
     const retained=bed&&pawn.bedId!==bed.id&&pawn.state==='sleeping'&&task.phase==='sleep'&&occupiedMedicalBed401(world.schemaVersion,pawn,bed);
     const slot=bed?pawnBedSlot(pawn,bed):undefined;
     const head=bed&&(retained||slot!==undefined)?bedSlotCell(bed,slot??0):undefined;
     if (task.bedId !== null && (!bed || !targetBuildingPlayerUse263(world,bed)|| pawn.bedId !== bed.id&&!retained || !head || !same(head, task.target)||isDoubleBedKind(bed.kind)&&(bedAssignmentReason(world,bed,pawn,slot!)!==undefined||bedSlotClaimed(world,bed,slot!,pawn.id)))) { if (!context.release()) return true; return true; }
-    if (!same(pawn, task.target)) { context.move(task.target, true); return true; }
-    if((bed?.kind==='bedroll'||isDoubleBedKind(bed?.kind)||bed?.kind==='sleeping-spot')&&(pawn.moveCooldown>0||pawn.motion&&pawn.motion.end>world.tick))return true;
+    if (!same(pawn, task.target)) {
+      if(task.groundReserved539&&!canStandAt(world,task.target)){context.release();return true;}
+      context.move(task.target, true); return true;
+    }
+    if((nativeLayDown||task.groundReserved539||bed?.kind==='bedroll'||isDoubleBedKind(bed?.kind)||bed?.kind==='sleeping-spot')&&(pawn.moveCooldown>0||pawn.motion&&pawn.motion.end>world.tick))return true;
     if (task.phase === 'travel') context.event(`${pawn.name} s’allonge ${bed ? 'dans son lit' : 'au sol'}.`);
-    task.phase = 'sleep'; pawn.path = []; pawn.state = 'sleeping'; pawn.collapsePending = false; pawn.restZeroTicks = 0;
+    const awake=nativeLayDown&&(pawn.state==='sleeping'?pawn.rest>=100:!canFallAsleep541(world,pawn));
+    task.phase = 'sleep'; pawn.path = []; pawn.state = awake?'resting':'sleeping'; pawn.collapsePending = false; pawn.restZeroTicks = 0;
     advanceRoomRest(world,pawn);
+    if(awake){
+      if(!review)return true;
+      if(bed&&offerBedTelevision447(world,pawn,bed,context))return true;
+      if(!context.release())return true;
+      pawn.needCooldown=0;pawn.planCooldown=0;
+      return false;
+    }
     const elapsed=mapNeedLocalTicks467(world.schemaVersion,pawn.id,world.tick);
     if(elapsed)pawn.rest=Math.min(100,pawn.rest+(bed&&!isGroundSleepingSpotKind(bed.kind)?BED_REST_PER_TICK*(world.schemaVersion>=SIMPLE_BED_QUALITY_REST_SCHEMA_526||bed.ancientBed409||bed.kind==='bedroll'||bed.kind==='hospital-bed'||isDoubleBedKind(bed.kind)?bedRestEffectiveness(bed):BUILDING_MATERIALS[bed.material??'wood'].restFactor):GROUND_REST_PER_TICK)*humanRestGain(pawn,world.schemaVersion)*elapsed);
     if (pawn.rest >= 100) {
+      if(nativeLayDown){pawn.state='resting';return true;}
       if(bed&&world.schemaVersion>=447){
         pawn.state='resting';
         if(offerBedTelevision447(world,pawn,bed,context))return true;

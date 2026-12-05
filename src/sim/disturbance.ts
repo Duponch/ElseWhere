@@ -5,7 +5,9 @@ import { impactSoundSpace } from './impact-sound.ts';
 import { carrierOf } from './rescue-state.ts';
 import type { Cell,Pawn,World } from './types.ts';
 import {televisionBedRest446} from './television-bed-state-446.ts';
+import {finishRoomRest} from './room-experience.ts';
 
+export const REST_DISTURBANCE_SCHEMA_540=540;
 export const isLying=(p:Pawn):boolean=>p.state==='sleeping'||p.state==='resting'||p.state==='downed'||!!televisionBedRest446(p);
 const asleep=(p:Pawn):boolean=>p.state==='sleeping'||!!p.medicalSleep;
 /** Only a resting service is released. A pending player queue, bed ownership,
@@ -17,6 +19,7 @@ function wake(world:World,p:Pawn):boolean {
   // Anchoring health can itself cause a fall/death: that also invalidates
   // projectile posture/ownership captures, even though no wake is possible.
   if(medicallyStopped(p))return true;
+  if(world.schemaVersion>=REST_DISTURBANCE_SCHEMA_540)finishRoomRest(world,p);
   p.need=null;if(viewing)p.recreation.task=null;delete p.medicalSleep;p.state='idle';p.path=[];p.planCooldown=0;p.needCooldown=0;
   world.events.push({tick:world.tick,type:'need',message:`${p.name} interrompt son repos après un impact.`});
   if(world.events.length>80)world.events.splice(0,world.events.length-80);
@@ -33,7 +36,8 @@ export function disturbanceEvents(world:World) {
     if(structures!==world.structures){structures=world.structures;audible=undefined;}
     let changed=false;
     for(const p of world.pawns){
-      if(medicallyStopped(p)||carrierOf(world,p.id)||harmed&&(isColonist(p)||factionOf(p)!==factionOf(harmed)||!asleep(p)))continue;
+      if(medicallyStopped(p)||carrierOf(world,p.id)||harmed&&(isColonist(p)||factionOf(p)!==factionOf(harmed)||!asleep(p)
+        ||world.schemaVersion>=REST_DISTURBANCE_SCHEMA_540&&(p.prisoner||p.worldAffiliation259?.hostFactionId!=null)))continue;
       const d=(p.x-source.x)**2+(p.z-source.z)**2;
       if(d>=radius*radius)continue;
       const hearing=Math.min(1,pawnBody(p).capacities.hearing);

@@ -9,6 +9,7 @@ import {WILD_PLANT_GENERATION_FACTS_256} from './wild-plant-generation-data-256.
 import type {WorldGenerationRandom} from './world-generation-random.ts';
 type Rectangle=Readonly<{minX:number;maxX:number;minZ:number;maxZ:number}>;
 export type RandomClosewalkCapture256=ReturnType<typeof captureRandomClosewalk256>;
+type ClosewalkSearch256=Omit<RandomClosewalkCapture256,'physical'>&{readonly physical:{standable(cell:number):boolean}};
 /** No ordering of distinct ThingGrid owners is invented. Equal rectangles give
  * the same adjustment regardless of their registration order; distinct ones
  * explicitly refuse if this exceptional non-Standable root is requested. */
@@ -42,7 +43,7 @@ export function captureRandomClosewalk256(map:ActualStartMap256,reachability=cap
  });
 }
 function boundsDistanceSquared(box:Rectangle,x:number,z:number):number {const dx=x<box.minX?box.minX-x:x>box.maxX?x-box.maxX:0,dz=z<box.minZ?box.minZ-z:z>box.maxZ?z-box.maxZ:0;return Math.fround(dx*dx+dz*dz);}
-function regionRandomCell(capture:RandomClosewalkCapture256,region:ActualGenerationRegion256,random:Pick<WorldGenerationRandom,'value'|'integer'|'float'>):number {
+function regionRandomCell(capture:ClosewalkSearch256,region:ActualGenerationRegion256,random:Pick<WorldGenerationRandom,'value'|'integer'|'float'>):number {
  const b=region.bounds;for(let attempt=0;attempt<1000;attempt++){const x=b.minX===b.maxX?b.minX:random.integer(b.minX,b.maxX+1),z=b.minZ===b.maxZ?b.minZ:random.integer(b.minZ,b.maxZ+1),cell=z*capture.width+x;if(capture.regionAt(cell)===region)return cell;}
  // Cells enumerates actual ownership in z-then-x order; no extra random draw.
  return region.cells[0]!;
@@ -53,7 +54,7 @@ function weighted(regions:readonly ActualGenerationRegion256[],random:Pick<World
 }
 /** Nullable Try boundary; the convenience wrapper below returns the ORIGINAL
  * root on failure, even if its local search origin was adjusted to a Thing edge. */
-export function tryRandomClosewalkCellNear256(capture:RandomClosewalkCapture256,rootCell:number,radius:number,random:Pick<WorldGenerationRandom,'value'|'integer'|'float'>,extraValidator?:(cell:number)=>boolean,actualRegionAllows?:(region:ActualGenerationRegion256)=>boolean):number|null {
+export function tryRandomClosewalkCellNear256(capture:ClosewalkSearch256,rootCell:number,radius:number,random:Pick<WorldGenerationRandom,'value'|'integer'|'float'>,extraValidator?:(cell:number)=>boolean,actualRegionAllows?:(region:ActualGenerationRegion256)=>boolean):number|null {
  if(!Number.isSafeInteger(rootCell)||rootCell<0||rootCell>=capture.width*capture.height||!Number.isInteger(radius)||radius<0||radius>2147483647)throw Error('Invalid closewalk root or radius');
  const root=capture.physical.standable(rootCell)?rootCell:capture.adjustNonStandableRoot(rootCell),first=capture.regionAt(root);
  if(!first||!['normal','portal','fence'].includes(first.type))return null;

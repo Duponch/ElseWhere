@@ -1,5 +1,6 @@
 import {filterPileEntries} from './pile-identity-directory.ts';
 import {RAID_DRIFTER_GEAR_SCHEMA_529} from './raid-drifter-529.ts';
+import {RAID_INTRODUCTION_SCHEMA_542} from './raid-introduction-542.ts';
 import {homeAnimalThreatPoints329} from './animal-threat-points-329.ts';
 import {drawBigThreat328,type BigThreat328} from './big-threats-328.ts';
 import {effectiveCore297} from './core-phase-297.ts';
@@ -208,7 +209,8 @@ export function advanceRaids(w:World):void {
  * as the historical mechanoid-or-pirate choice did; failures commit nothing
  * more than that choice did. */
 function startFactionRaid331(w:World,points:number,random:{rng:number},mechRandom:{rng:number}|undefined,intro:boolean,beside=false):void {
-  const s=w.raids!,draw=mechRandom??random,pick=drawRaidFaction331(w,points,()=>raidRandom(draw));
+  const classicIntro=intro&&w.schemaVersion>=RAID_INTRODUCTION_SCHEMA_542;
+  const s=w.raids!,draw=classicIntro?random:mechRandom??random,pick=drawRaidFaction331(w,points,()=>raidRandom(draw));
   if(!pick){if(mechRandom)s.mechanoid!.rng=mechRandom.rng;return;}
   if(pick.family==='mechanoid'){
     const water=chooseWaterRaid481(w,points,mechRandom!);
@@ -228,10 +230,10 @@ function startFactionRaid331(w:World,points:number,random:{rng:number},mechRando
   // Schema 347: after a tutorial (whose raid took the first serial) the
   // introductory raid is still Core's one forced-downed raider.
   const afterTutorial=intro&&tutorialOrigin347(w);
-  const count=composition?.roster.length??(s.serial===0||afterTutorial?1:2),sites=raidEntries(w,s.rng,count);
+  const count=composition?.roster.length??(s.serial===0||afterTutorial||classicIntro?1:2),sites=raidEntries(w,s.rng,count);
   const family=pick.family;
   const recompose333=(budget:number,r:{rng:number})=>family==='pirate'?chooseRaidComposition(budget,r):chooseRaidComposition331(budget,family,r);
-  if(!sites||!createRaidGroup(w,{count,sites,random,faction331:{factionId:pick.factionId,family},...(composition?{composition,recompose333}:{}),...beside?{concurrent341:true}:{},...afterTutorial?{forceOneDowned347:true as const}:{}}))return;
+  if(!sites||!createRaidGroup(w,{count,sites,random,faction331:{factionId:pick.factionId,family},...(composition?{composition,recompose333}:{}),...beside?{concurrent341:true}:{},...classicIntro?{classicIntro542:true}:{},...afterTutorial?{forceOneDowned347:true}:{}}))return;
   if(mechRandom){s.mechanoid!.rng=mechRandom.rng;s.mechanoid!.lastFaction='outlaws';}
   s.lastFaction331=pick.factionId;
 }

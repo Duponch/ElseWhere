@@ -156,7 +156,16 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * Schema 537 changes the next thermal opportunity. Existing burns were
  * already valid in historical saves and remain part of the fixture.
  * Schema 538 keeps a prison-break Lord and its member links for historical
- * rejection. Fixtures exercising historical starts save before the revolt. */
+ * rejection. Fixtures exercising historical starts save before the revolt.
+ * Schema 539 keeps an actual floor reservation for historical rejection.
+ * A fixture saved before admission migrates without inventing a reservation.
+ * Schema 540 retains the original bed observation and disturbance clocks.
+ * The awake ordinary LayDown posture in 541 is refused historically.
+ * Schema 542 retains the actual introductory raider and its goods. Before
+ * the ordinary ClassicIntro the fixture migrates without inventing a raider.
+ * Schema 543 retains a revolt's disjoint owners for strict historical refusal.
+ * A fixture saved before that revolt migrates without inventing a group.
+ * Schema 544 derives the Lord's avoidance from the existing map and mandate. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

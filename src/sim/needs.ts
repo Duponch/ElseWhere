@@ -30,6 +30,7 @@ import { capturePrisonTopology,hasPrisonBedMark379 } from './prison-space.ts';
 import type { Cell, Pawn, World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
 import {hasPersonalCivilTask,LAY_DOWN_OVERRIDE_CORE_467,MAP_NEED_CADENCE_SCHEMA_467,mapActorIntervalDue467,mapNeedLocalTicks467} from './map-need-cadence-467.ts';
+import {LAY_DOWN_WAKE_SCHEMA_541,hungerOverridesSleeping541,layDownReviewDue541} from './lay-down-541.ts';
 /** A bed structure with this id, found through the shared id index. */
 const bedById=(world:World,id:number):boolean=>{const bed=structureById(world,id);return !!bed&&bed.id===id&&isBedKind(bed.kind);};
 
@@ -129,7 +130,9 @@ function offerFoodNeedResult300(world:World,pawn:Pawn,context:NeedContext,canPla
   // Core's ordinary provider precedes compulsive eating. A resolved false
   // source permits fallback; an exhausted search budget is still pending.
   const binge299=isSchema299OrLater(Number(world.schemaVersion))&&pawn.mental?.crisis?.kind==='food-binge';
-  const ordinaryFood=binge299?pawn.hunger<30:pawn.mental?.crisis?.kind==='food-binge'||pawn.hunger<=(pawn.mental?.crisis?5:pawn.need?.kind==='sleep'?12.5:30);
+  const nativeSleep=world.schemaVersion>=LAY_DOWN_WAKE_SCHEMA_541&&pawn.need?.kind==='sleep'&&!pawn.need.medical&&!pawn.mental?.crisis;
+  const ordinaryFood=nativeSleep?(pawn.state==='sleeping'&&pawn.rest<100?hungerOverridesSleeping541(pawn):pawn.hunger<30)
+    :binge299?pawn.hunger<30:pawn.mental?.crisis?.kind==='food-binge'||pawn.hunger<=(pawn.mental?.crisis?5:pawn.need?.kind==='sleep'?12.5:30);
   if(pawn.need?.kind!=='eat'&&(binge299||ordinaryFood)&&canPlan&&(world.restRules==='adult'||pawn.rest>(pawn.need?.kind==='sleep'?5:0))){
    let attempted=false,result:'admitted'|'unavailable'|'pending'='unavailable';
    if(ordinaryFood){attempted=true;result=tryFoodNeed(world,pawn,context);if(result==='pending')return 'pending';}
@@ -169,7 +172,8 @@ function processNeedsResult300(world:World,pawn:Pawn,context:NeedContext,allowPe
   const sleep=pawn.need?.kind==='sleep'?pawn.need:undefined;
   // LayDown only asks the main tree from its active lying toil. Explicit wake
   // and medical continuation still run whenever their owning task is visited.
-  const canOfferFood=canPlan&&(!nativeCadence||!sleep||sleep.phase==='sleep'&&!sleep.medical&&mapActorIntervalDue467(pawn.id,world.tick,LAY_DOWN_OVERRIDE_CORE_467));
+  const canOfferFood=canPlan&&(!nativeCadence||!sleep||sleep.phase==='sleep'&&!sleep.medical
+    &&(world.schemaVersion>=LAY_DOWN_WAKE_SCHEMA_541?layDownReviewDue541(world,pawn):mapActorIntervalDue467(pawn.id,world.tick,LAY_DOWN_OVERRIDE_CORE_467)));
   const foodOffer=offerFoodNeedResult300(world,pawn,context,canOfferFood);
   if(foodOffer==='pending')return allowPendingCurrent300&&isSchema300OrLater(Number(world.schemaVersion))&&ownsCurrentCivilWork300(world,pawn)?'pending-current':true;
 

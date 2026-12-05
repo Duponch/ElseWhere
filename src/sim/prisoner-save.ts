@@ -1,4 +1,5 @@
 import {isNewMetalKnife502} from './metal-knife-content-502.ts';
+import {PRISON_BREAK_REGIONS_SCHEMA_543} from './prison-break-regions-543.ts';
 import {validExecutionWardShape364} from './execute-release-364.ts';
 import {isResistanceKind334,resistanceBounds334} from './prisoner-resistance-334.ts';
 import {isSchema272OrLater} from './schema-compatibility-257.ts';
@@ -47,6 +48,7 @@ export function validPrisonBreakLords538(w:Pick<World,'prisonBreakLords538'|'paw
     ||!field.value.length||field.value.length>w.pawns.length||w.pawns.some(p=>!object(p)))return false;
   const lords:unknown[]=field.value;
   const byId=new Map(w.pawns.map(p=>[p.id,p])),registered=new Set<number>(),members=new Set<number>();
+  const historicalStarts=version<PRISON_BREAK_REGIONS_SCHEMA_543?new Set<string>():undefined;
   const positiveId=(id:unknown):id is number=>integer(id,1,w.nextId-1);
   for(const lord of lords){
     if(!object(lord)||Object.keys(lord).length!==8||!keys(lord,['id','startedAt','initiatorId','memberIds','sapperId','phase','gathering','exit'])
@@ -54,6 +56,11 @@ export function validPrisonBreakLords538(w:Pick<World,'prisonBreakLords538'|'paw
       ||!positiveId(lord.initiatorId)||lord.sapperId!==null&&lord.sapperId!==lord.initiatorId||typeof lord.phase!=='string'||!['gather','escape','exit'].includes(lord.phase)
       ||!cell(lord.gathering,w)||!cell(lord.exit,w)||!edge(lord.exit,w)
       ||!Array.isArray(lord.memberIds)||!lord.memberIds.length||lord.memberIds.length>w.pawns.length)return false;
+    if(historicalStarts){
+      const start=`${lord.initiatorId}:${lord.startedAt}`;
+      if(historicalStarts.has(start))return false;
+      historicalStarts.add(start);
+    }
     for(const id of lord.memberIds){
       if(!positiveId(id)||members.has(id))return false;
       const prisoner=byId.get(id)?.prisoner,active=prisoner?.breakout?.active;

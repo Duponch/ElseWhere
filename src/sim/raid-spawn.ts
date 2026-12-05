@@ -24,6 +24,8 @@ import type {WeaponItem} from './equipment-rules.ts';
 import {isBlowbackSchema340,type GunKind340} from './blowback-340.ts';
 import {gunKindWeapon342} from './guns-342.ts';
 import {makeRaidDrifterGear529,RAID_DRIFTER_GEAR_SCHEMA_529} from './raid-drifter-529.ts';
+import {makeIntroPenitentGear542,RAID_INTRODUCTION_SCHEMA_542} from './raid-introduction-542.ts';
+import {INTRO_RAID_TICK} from './cassandra-raids.ts';
 
 export const RAID_ROLE_OPTIONS:readonly {role:PirateRaidRole;weight:number;weapon:'plasteel-knife'|'revolver'|'bolt-action-rifle'}[]=[
   {role:'drifter',weight:10,weapon:'plasteel-knife'},
@@ -52,6 +54,8 @@ export interface RaidSpawnOptions {
   walkInNow347?:true;
   /** Schema 347 raidForceOneDowned in a game begun as the tutorial. */
   forceOneDowned347?:true;
+  /** Core ClassicIntro at 40 points, outside the tutorial. */
+  classicIntro542?:true;
 }
 /** Core kinds of the roles whose weapon tags are exactly Gun (schema 340). */
 const GUN_KIND_OF_ROLE340:Readonly<Partial<Record<RaidRole,GunKind340>>>=Object.freeze({scavenger:'Scavenger',pirate:'Pirate','town-guard':'Town_Guard','town-councilman':'Town_Councilman','mercenary-gunner':'Mercenary_Gunner'});
@@ -90,6 +94,8 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
   // Schema 331: only a Cassandra home raid names its faction; a tribal or
   // outlander roster needs that faction, a pirate roster a pirate one.
   const chosen=options.faction331;
+  const classicIntro=options.classicIntro542===true;
+  if(classicIntro&&(w.schemaVersion<RAID_INTRODUCTION_SCHEMA_542||w.tick!==INTRO_RAID_TICK||s.cassandra?.cycle!==0||count!==1||composition||!chosen||chosen.family==='outlander'))return null;
   if(chosen&&(independent||w.schemaVersion<331||s.profile!=='cassandra-raids-v1'||raidFamilyOfFaction331(w,chosen.factionId)!==chosen.family)
     ||composition&&(composition.group331===undefined?!!chosen&&chosen.family!=='pirate':!chosen||RAID_MAKERS_331[composition.group331].family!==chosen.family))return null;
   const stands=captureStandability(w),occupied=new Set(w.pawns.flatMap(p=>[p.z*w.width+p.x,...p.motion&&p.motion.end>w.tick?[p.motion.from.z*w.width+p.motion.from.x]:[]]));
@@ -115,11 +121,13 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
       const factionId=era&&w.worldFactions?chosen?.factionId??bornFactionForDef259(w,'Pirate'):undefined;if(era&&w.worldFactions&&factionId===undefined)return null;
       // The fixed 40-point pirate introduction has no budgeted composition
       // receipt. Its single admissible Core pawn kind is still Drifter.
-      const role=roster?.[i]??(nativeGear&&s.profile==='cassandra-raids-v1'&&chosen?.family==='pirate'&&at.length===1?'drifter':undefined);
+      const penitent=classicIntro&&chosen?.family==='tribe';
+      const role=roster?.[i]??(penitent?'tribal-penitent':nativeGear&&s.profile==='cassandra-raids-v1'&&chosen?.family==='pirate'&&at.length===1?'drifter':undefined);
       const drifter=nativeGear&&role==='drifter';
-      const weapon=drifter?undefined:role?raidRoleWeapon(role,{world:w,pawnId:next}):id>1&&i===0?'revolver':undefined;
-      const made=makeRaider(w,{groupId:id,index:i,pawnId:next,nextId:next+1,cell:at[i]!,factionId,tribe:chosen?.family==='tribe',weapon,exiting:false,...drifter?{skipApparel:true}:{},...role?{kind:role}:{}});if(!made)return null;
+      const weapon=drifter||penitent?undefined:role?raidRoleWeapon(role,{world:w,pawnId:next}):id>1&&i===0?'revolver':undefined;
+      const made=makeRaider(w,{groupId:id,index:i,pawnId:next,nextId:next+1,cell:at[i]!,factionId,tribe:chosen?.family==='tribe',weapon,exiting:false,...drifter||penitent?{skipApparel:true}:{},...role?{kind:role}:{}});if(!made)return null;
       if(drifter)made.piles.push(...makeRaidDrifterGear529(w,made.pawn,birthRandom,()=>made.nextId++));
+      if(penitent)made.piles.push(...makeIntroPenitentGear542(w,made.pawn,birthRandom,()=>made.nextId++));
       next=made.nextId;generated.push(made.pawn);piles.push(...made.piles);
     }
     return {generated,piles,next};
@@ -128,7 +136,10 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
   // consumes its incident stream. Rejected layouts never generate people.
   const deferred=()=>({generated:[] as Pawn[],piles:[] as MaterialPile[],next:w.nextId});
   let made=nativeGear?deferred():generate(sites,composition?.roster);if(!made)return null;
-  const deadline=w.tick+2600+Math.floor(raidRandom(random)*1201),lossPermille=400+Math.floor(raidRandom(random)*301);
+  const drawDeadline=()=>w.tick+2600+Math.floor(raidRandom(random)*1201);
+  const drawLoss=()=>400+Math.floor(raidRandom(random)*301);
+  const drawStageDelay=()=>5000+Math.floor(raidRandom(random)*10001);
+  const deadline=classicIntro?null:drawDeadline(),lossPermille=classicIntro?null:drawLoss();
   const group:RaidGroup={id,startedAt:w.tick,deadline,lossPermille,members:made.generated.map(p=>p.id),lost:[],phase:'assault'};
   // Core ResolveRaidStrategy (schema 330): ImmediateAttack 1, ImmediateAttackSmart
   // (0,0)-(1000,0.5) on points, StageThenAttack 1; siege, sappers and breach are
@@ -138,9 +149,9 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
     const smart=smartRaidWeight477(composition?.budget??0);
     const strategy=raidRandom(random)*(2+smart);
     if(strategy<1){
-      const delayCore=5000+Math.floor(raidRandom(random)*10001);
+      const delayCore=classicIntro?0:drawStageDelay();
       group.stage330={point:{x:sites[0]!.x,z:sites[0]!.z},untilCore:w.tick*10+delayCore};
-      group.deadline=deadline+Math.ceil(delayCore/10);
+      if(deadline!==null)group.deadline=deadline+Math.ceil(delayCore/10);
     }else if(w.schemaVersion>=477&&strategy>=2&&options.recompose333&&!options.forceOneDowned347){
       group.smart477=true;
     }
@@ -161,8 +172,14 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
     if(!Number.isSafeInteger(made.next)||!civilianAdmissionFits(w,made.generated.length,made.piles.length))return null;
     group.members=made.generated.map(pawn=>pawn.id);
   }
+  // ClassicIntro uses one raid stream from faction through arrival and gear.
+  // The Lord takes its timer draws after birth, as in IncidentWorker_Raid.
+  if(classicIntro){
+    group.deadline=drawDeadline();group.lossPermille=drawLoss();
+    if(group.stage330){const delay=drawStageDelay();group.stage330.untilCore+=delay;group.deadline+=Math.ceil(delay/10);}
+  }
   if(final)group.composition=final;
-  if(options.forceOneDowned347&&group.members.length)group.forcedDowned347=group.members[0]!;
+  if((classicIntro||options.forceOneDowned347)&&group.members.length)group.forcedDowned347=group.members[0]!;
   if(arrival)group.arrival333=arrival;
   if(independent)group.shipReactor275={...options.shipReactor275!};
   w.nextId=made.next;w.pawns.push(...made.generated);appendPileEntries(w.piles,...made.piles);if(!options.preserveCalendarRng&&!independent)s.rng=random.rng;options.random.rng=random.rng;s.serial=id;

@@ -49,7 +49,7 @@ function wildlifeCandidates379(world:World):WildlifeCandidates379|undefined {
 
 /** Exclusive use of a workstation, dining place or bed. This is not physical
  * occupancy: a passer-by can cross any of these cells without claiming its use.
- * Sleeping/collapsing on the floor does not acquire furniture or a work spot. */
+ * Voluntary ground sleep uses its own cell. A collapse claims no service. */
 export function serviceCell(pawn: Pawn,world?:Pick<World,'structures'>): Cell | null {
   if(pawn.serviceTask439)return pawn.serviceTask439.spot;
   if(pawn.coupleTask285&&world){const bed=world.structures.find(s=>s.id===pawn.coupleTask285!.bedId&&isDoubleBedKind(s.kind));if(bed)return bedSlotCell(bed,pawn.coupleTask285.slot)??null;}
@@ -74,7 +74,7 @@ export function serviceCell(pawn: Pawn,world?:Pick<World,'structures'>): Cell | 
   if (pawn.recreation?.task && pawn.recreation.task.activity !== 'skygaze') return pawn.recreation.task.target;
   if (pawn.cooking) return pawn.cooking.spot;
   if (pawn.need?.kind === 'eat') return pawn.need.dining?.target ?? null;
-  if (pawn.need?.kind === 'sleep' && pawn.need.bedId !== null) return pawn.need.target;
+  if (pawn.need?.kind === 'sleep' && (pawn.need.bedId !== null || pawn.need.groundReserved539)) return pawn.need.target;
   return null;
 }
 export function reservedServiceCells(world: World, exceptPawn?: number): Set<number> {
