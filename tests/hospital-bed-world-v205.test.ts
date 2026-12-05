@@ -5,14 +5,14 @@ import { cookingSpot } from '../src/sim/cooking-bills.ts';
 import { fuelLimit,newBuildingFuel } from '../src/sim/fuel.ts';
 import { advancePower } from '../src/sim/power.ts';
 import { newPowerState,isPowerActive } from '../src/sim/power-rules.ts';
-import { COMPLEX_FURNITURE_RESEARCH_COST,HOSPITAL_BED_RESEARCH_COST,MICROELECTRONICS_RESEARCH_COST,hospitalBedUnlocked,processResearch,researchStationUsable } from '../src/sim/research.ts';
+import { COMPLEX_FURNITURE_RESEARCH_COST,HOSPITAL_BED_RESEARCH_COST,MICROELECTRONICS_RESEARCH_COST,STERILE_MATERIALS_RESEARCH_COST,hospitalBedUnlocked,processResearch,researchStationUsable } from '../src/sim/research.ts';
 import { structureMaxHp } from '../src/sim/thing-damage-rules.ts';
 import type { Structure,World } from '../src/sim/types.ts';
 import { deconstructionCamp } from './scenarios/deconstruction.ts';
 import { medicalCamp } from './scenarios/health.ts';
 
 function parents(w:World):void {
-  w.research={project:null,points:0,microelectronics:{points:MICROELECTRONICS_RESEARCH_COST,completedAt:0},complexFurniture:{points:COMPLEX_FURNITURE_RESEARCH_COST,completedAt:0}};
+  w.research={project:null,points:0,microelectronics:{points:MICROELECTRONICS_RESEARCH_COST,completedAt:0},sterileMaterials:{points:STERILE_MATERIALS_RESEARCH_COST,completedAt:0},complexFurniture:{points:COMPLEX_FURNITURE_RESEARCH_COST,completedAt:0}};
 }
 function unlocked(w:World):void {parents(w);w.research!.hospitalBed={points:HOSPITAL_BED_RESEARCH_COST,completedAt:0};}
 function until(w:World,done:()=>boolean,limit=2500):void {
@@ -36,6 +36,10 @@ test('hospital research refuses each missing parent without creating progress or
   const oneParent=serializeWorld(w);expect(applyCommand(w,{type:'research-project',project:'hospital-bed'}).ok).toBe(false);expect(serializeWorld(w)).toBe(oneParent);
   parents(w);delete w.research!.microelectronics;
   expect(applyCommand(w,{type:'research-project',project:'hospital-bed'}).ok).toBe(false);
+  parents(w);delete w.research!.sterileMaterials;
+  const missingSterile=serializeWorld(w);
+  expect(applyCommand(w,{type:'research-project',project:'hospital-bed'})).toMatchObject({ok:false,reason:'Recherchez Matériaux stériles d’abord.'});
+  expect(serializeWorld(w)).toBe(missingSterile);
   parents(w);expect(applyCommand(w,{type:'research-project',project:'hospital-bed'}).ok).toBe(true);
   expect(w.research!.hospitalBed).toEqual({points:0});expect(HOSPITAL_BED_RESEARCH_COST).toBe(1_200_000_000);
 });

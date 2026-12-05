@@ -1,5 +1,5 @@
 import { FLOOR_DEFINITIONS,isBuildableFloor,isFloorKind,floorAvailable } from '../sim/flooring';
-import { FURNITURE_DEFINITIONS,isHabitatFurnitureKind } from '../sim/furniture-stats';
+import { FURNITURE_DEFINITIONS,furnitureResearchAt,isHabitatFurnitureKind } from '../sim/furniture-stats';
 import { researchUnlocked,type ResearchProject } from '../sim/research';
 import {isSchema276OrLater,isSchema277OrLater,isSchema281OrLater} from '../sim/schema-compatibility-257';
 import {isShipAddedKind276} from '../sim/ship-part-content-276';
@@ -79,7 +79,7 @@ export function architectToolAvailable(world:World,tool:Tool):boolean {
   if(world.schemaVersion<(MIN_SCHEMA[tool]??(isBuildableFloor(tool)?89:0)))return false;
   const foundation=foundationalBuildProject382(tool);if(foundation&&!researchUnlocked(world,foundation))return false;
   const project=isBuildableFloor(tool)?FLOOR_DEFINITIONS[tool].research
-    :isHabitatFurnitureKind(tool)?FURNITURE_DEFINITIONS[tool].research
+    :isHabitatFurnitureKind(tool)?furnitureResearchAt(tool,world)
     :BUILD_RESEARCH[tool];
   return !project||researchUnlocked(world,project);
 }

@@ -6,6 +6,9 @@ import { WEAPON_QUALITIES,type WeaponQuality } from './equipment-rules.ts';
 import {isBookcaseKind383} from './bookcase-383.ts';
 import {barricadeStuff382} from './barricade-382.ts';
 import {isMetalLeisureKind} from './joy-tables-354.ts';
+import {CORE_TRIBAL_PROGRESSION_SCHEMA_530} from './core-progression-530.ts';
+import {isClassicScenario436} from './classic-start-436.ts';
+import type {World} from './types.ts';
 
 /** Core 1.6.4871 names adapted to the stable ids proposed for V90. */
 export const HABITAT_FURNITURE_KINDS=['animal-sleeping-box','animal-bed','shelf','small-shelf','bookcase','small-bookcase','double-bed','bedroll','bed','hospital-bed','table','stool','dining-chair','armchair','end-table','dresser','table-square','table-long','flower-pot','chess-table','table-large','double-bedroll','couch'] as const;
@@ -44,8 +47,7 @@ export const FURNITURE_DEFINITIONS:Readonly<Record<HabitatFurnitureKind,Furnitur
   'small-shelf':definition({label:'Petite étagère',width:1,depth:1,stuff:10,categories:hard,coreWork:250,constructionSkill:0,research:'complex-furniture',maxHitPoints:50,beauty:0,quality:false}),
   bookcase:definition({label:'Bibliothèque',width:2,depth:1,stuff:20,categories:hard,coreWork:500,constructionSkill:0,research:'complex-furniture',maxHitPoints:100,beauty:.5,quality:false}),
   'small-bookcase':definition({label:'Petite bibliothèque',width:1,depth:1,stuff:10,categories:hard,coreWork:250,constructionSkill:0,research:'complex-furniture',maxHitPoints:50,beauty:.5,quality:false}),
-  // Core gates the bed behind Complex furniture. Lisière already shipped it;
-  // V90 keeps it unlocked while retaining the reference prerequisite here.
+  // The historical catalogue keeps its pre-530 construction prerequisite.
   bedroll:definition({label:'Sac de couchage',width:1,depth:2,stuff:40,categories:['fabric','leathery'],coreWork:600,constructionSkill:0,research:null,maxHitPoints:75,beauty:0,comfort:.68,restEffectiveness:.95,quality:true}),
   bed:definition({label:'Lit',width:1,depth:2,stuff:45,categories:hard,coreWork:800,constructionSkill:0,research:null,coreResearch:'complex-furniture',maxHitPoints:140,beauty:1,comfort:.75,restEffectiveness:1,quality:true}),
   'double-bed':definition({label:'Lit double',width:2,depth:2,stuff:85,categories:hard,coreWork:1500,constructionSkill:0,research:'complex-furniture',coreResearch:'complex-furniture',maxHitPoints:200,beauty:2,comfort:.75,restEffectiveness:1,quality:true}),
@@ -66,6 +68,16 @@ export const FURNITURE_DEFINITIONS:Readonly<Record<HabitatFurnitureKind,Furnitur
   couch:definition({label:'Canapé',width:2,depth:1,stuff:200,categories:['fabric','leathery'],coreWork:20000,constructionSkill:5,research:'complex-furniture',maxHitPoints:160,beauty:8,comfort:.85,seats:2,quality:true}),
   'chess-table':definition({label:'Table d’échecs',width:1,depth:1,stuff:70,categories:hard,coreWork:8000,constructionSkill:0,research:'complex-furniture',maxHitPoints:100,beauty:4,quality:true}),
 });
+
+/** Core colonies follow the inherited Bed research. Prototype scenarios
+ * without a Core faction keep the construction catalogue they teach. */
+export function furnitureResearchAt(kind:HabitatFurnitureKind,world:Pick<World,'schemaVersion'|'scenario'|'worldFactions'>):FurnitureDefinition['research'] {
+  if(kind==='bed'&&world.schemaVersion>=CORE_TRIBAL_PROGRESSION_SCHEMA_530){
+    const scenario=world.scenario?.id;
+    if(world.worldFactions||scenario==='crashlanded'||isClassicScenario436(scenario))return 'complex-furniture';
+  }
+  return FURNITURE_DEFINITIONS[kind].research;
+}
 
 export interface FurnitureMaterialFactors {
   readonly category:FurnitureStuffCategory;

@@ -16,6 +16,8 @@ import {STARTING_LOOSE_POSSESSIONS_SCHEMA_501} from '../src/sim/starting-possess
 import {STARTING_POSSESSION_ITEMS_501} from '../src/sim/starting-possession-defs-501.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
 import {handMadeStartingNames} from './helpers/hand-made-starting-names.ts';
+import {architectToolAvailable} from '../src/ui/architect-availability.ts';
+import type {World} from '../src/sim/types.ts';
 
 function drain<T>(iterator:Generator<unknown,T,void>):T {
  let next=iterator.next();
@@ -53,7 +55,13 @@ for(const id of Object.keys(CLASSIC_STARTS_436) as ClassicScenario436[]){
   const json=serializeWorld(w);
   expect(serializeWorld(deserializeWorld(json))).toBe(json);
   expect(()=>deserializeWorld(asOldSchema(json,435))).toThrow();
-  expect(()=>deserializeWorld(asOldSchema(json,NATIVE_STARTING_HUMAN_SCHEMA_496-1))).toThrow('Invalid version495 save');
+  // The projection removes the future convention for valid historic fixtures.
+  // Reinsert the actual future identity to exercise this strict refusal.
+  const historical=JSON.parse(asOldSchema(json,NATIVE_STARTING_HUMAN_SCHEMA_496-1)) as World;
+  const original=w.worldPawns!.owners.find(o=>o.startingPawnLeftBehind&&o.actor.nativeHuman?.startingName496)!.actor;
+  const future=historical.worldPawns!.owners.find(o=>o.actor.id===original.id)!.actor;
+  Object.assign(future,{nativeHuman:original.nativeHuman,name:original.name});
+  expect(()=>deserializeWorld(JSON.stringify(historical))).toThrow('Invalid version495 save');
   if(id==='lost-tribe'){
    expect(w.startingArrival).toBeUndefined();
    expect(w.pawns.map(p=>p.id)).toEqual(selection.selected.map(d=>d.birthId496));
@@ -64,6 +72,8 @@ for(const id of Object.keys(CLASSIC_STARTS_436) as ClassicScenario436[]){
    expect(w.wildlife?.animals.filter(a=>a.startingPet)).toHaveLength(3);
    expect(w.research?.pemmican?.completedAt).toBe(0);
    expect(w.research?.electricity?.completedAt).toBeUndefined();
+   expect(architectToolAvailable(w,'bed')).toBe(false);
+   expect(architectToolAvailable(w,'bedroll')).toBe(true);
    const totals=new Map<string,number>(profile.supplies);
    for(const {item,row} of receipts)totals.set(item,(totals.get(item)??0)+row.count);
    for(const [item,count] of totals)expect(w.piles.filter(p=>p.item===item&&p.owner.type==='ground').reduce((n,p)=>n+p.quantity,0),item).toBe(count);
