@@ -62,7 +62,7 @@ test('historical fixtures strip only the future lock while strict historical val
  const expected=JSON.parse(serializeWorld(w));delete expected.piles.find((p:{id:number})=>p.id===gun.id).weapon.biocode495;
  // Schema 503's default helmet choices did not belong to the historical policy.
  for(const policy of expected.apparelPolicies){
-  expect(policy.allowedItems).toEqual(expect.arrayContaining(NEW_METAL_FLAK_HELMET_ITEMS_503));
+  expect(policy.allowedItems).toEqual(expect.arrayContaining([...NEW_METAL_FLAK_HELMET_ITEMS_503]));
   policy.allowedItems=policy.allowedItems.filter((item:string)=>!(NEW_METAL_FLAK_HELMET_ITEMS_503 as readonly string[]).includes(item));
  }
  expect(deserializeWorld(JSON.stringify(old))).toEqual(expected);
