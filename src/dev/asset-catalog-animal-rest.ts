@@ -1,18 +1,19 @@
 import * as THREE from 'three/webgpu';
 import {animalRestSource} from '../render/origami/animal-geometry';
 import {animalParts} from '../render/animal-shape';
-import {animalPresentationSpecies403} from '../render/wildlife-presentation-groups';
+import {animalPresentationSpecies} from '../render/animal-presentation-species';
 
 /** Designer export of an animal in its rest pose. The game poses animals on
  * the GPU from a source group compiled once; the same group, before
  * compilation, holds the rest pose. It is placed exactly as the compiler
  * places it (scale, floor, facing +Z). A species drawn with another one's
- * model (chickens as turkeys, geese as ducks) keeps its own adult size. Its
+ * model (chickens as turkeys, geese as ducks, in the historical set) keeps
+ * its own adult size. Its
  * meshes are returned with their final matrix and flat colour; the caller
  * merges them. */
 export function animalRestMeshes(species:string):{mesh:THREE.Mesh;matrix:THREE.Matrix4;color:THREE.Color|undefined}[]|undefined {
   const source=animalRestSource(species);
-  const own=animalParts(species)[0]?.size[2],shown=animalParts(animalPresentationSpecies403(species))[0]?.size[2];
+  const own=animalParts(species)[0]?.size[2],shown=animalParts(animalPresentationSpecies(species))[0]?.size[2];
   if(!source||!own||!shown)return;
   const scale=source.scale*own/shown;
   // Compiler frame: (x, y, z) → (−z, y − floor, x), times the scale.
