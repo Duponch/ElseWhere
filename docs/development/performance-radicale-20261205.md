@@ -114,6 +114,14 @@ Cible : ×6 tenu sur Yes avec 30 % de marge (≤ 19 ms par macro-tick).
 
 Cible : ≥ 200 images/s à ×1 sur Yes.
 
+### Repères relevés le 5 décembre pour les prochains lots
+
+- **Le rythme des publications calmes suit leur coût** (`calmFullIntervalMs` : dix fois le coût côté Worker, entre 250 et 1 000 ms, 1 000 ms quand le Worker est saturé), et chaque macro-tick en demande une. À ×1 sur Yes il y en a donc 2,1 à 2,4 par seconde : les rendre moins chères les rend plus fréquentes, le coût par seconde au fil d'affichage ne baisse que si la publication devient proportionnelle aux changements.
+- **À ×6, trois publications sur quatre sont « dures »** et viennent de `residentActorSection` (tenue, loisir avec siège ou patient, cargaison d'animal : 42 sur 53 en 25 s). Les retouches de pose transportent déjà le colon complet et les retouches de tas les tas modifiés : vérifier côté affichage si ces trois cas peuvent voyager ainsi, ce qui ramènerait ×6 à environ une publication par seconde.
+- **Chaque publication donne une image de 40 à 60 ms** (adoption puis application dans la même tâche, plus le rendu). L'application (25 à 28 ms à ×3) est plate elle aussi : une vingtaine de couches de 1 à 4 ms (faune 4,4 ms, colons 4 ms, ressources 3,6 ms, tas 2,3 ms, intentions 2 ms, structures 1,9 ms). Il faut la répartir sur plusieurs images, pas optimiser couche par couche.
+- **Rendu à ×1** (64 % du fil d'affichage) : 40 % dans `_renderObjectDirect` pour les objets non rejoués, dont 14,4 % de mise à jour des liaisons (comparaison uniforme par uniforme), 5 % de nœuds, 4,4 % de recherche de l'objet de rendu ; 10 % pour la passe d'ombres, lancée depuis le rejeu. Le rejeu (`SourceCommandBundles`) n'accepte que les familles déclarées à `OwnedOpaqueRevisions435` (`box`, `timber`, `static-page`) ; il sait déjà rejouer un objet dont les uniformes restent vivants (`liveObjectInputs`). Compteurs utiles : `opaque.rejectedPlans`, `commandDiagnostics.rejects` (28 refus `program:resource-not-declared` en 15 s à ×6).
+- Outil : `tmp/perf-radical/exp/subtree.mjs <profil> <fonction[:ligne]> <profondeur> <seuil %>` donne l'arbre d'appels sous une fonction d'un profil.
+
 Plus tard, seulement si les mesures le demandent : colonnes partagées en mémoire (`SharedArrayBuffer`) pour l'état chaud des acteurs, rendu dans un Worker, noyaux Rust/WASM pour un calcul devenu dominant (aucun ne l'est aujourd'hui).
 
 ## 5. Refaire les mesures
