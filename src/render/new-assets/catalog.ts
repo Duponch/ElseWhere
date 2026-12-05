@@ -15,6 +15,7 @@ import {NEW_CONDUIT_KINDS} from './conduit-models';
 import {WALL_APPLIANCE_BOTTOM,WALL_APPLIANCE_TOP} from '../wall-appliance';
 import {WORLD_SCALE} from '../../world/scale';
 import {isPowerActive} from '../../sim/power-rules';
+import {sunLampActive} from '../../sim/sun-lamp';
 import {lampColor434,lampDisplayColor434} from '../../sim/advanced-lights-434';
 
 /** A new model for an existing structure kind. Models face +z in their own
@@ -45,6 +46,8 @@ interface NewModel {
 
 const bedSheet=(s:Structure)=>bedSheetColor(s);
 const WALL=C.wallApplianceModels(WALL_APPLIANCE_BOTTOM,WALL_APPLIANCE_TOP);
+/** The reference IED shell, coloured by its charge. */
+const IED_SHELL={'ied-high-explosive':0x5c6b48,'ied-incendiary':0xc9592c,'ied-emp':0x3a70a8,'ied-smoke':0x8a9099,'ied-firefoam':0xd9e0e6,'ied-antigrain':0x3b2f52} as const;
 /** Marble of the reference sculptures: the actual stuff in the game. */
 const LARGE_SCULPTURE_STONE=[0xebe8df,0xf4f1e8] as const;
 const GRAND_SCULPTURE_STONE=[0xedeae1,0xf2efe6] as const;
@@ -138,6 +141,15 @@ const MODELS:Readonly<Partial<Record<Structure['kind'],NewModel>>>={
   'wood-generator':{build:R.buildWoodGenerator,animated:false,anchors:{smoke:[-0.30,2.20,-0.46]}},
   'chemfuel-generator':{build:R.buildChemfuelGenerator,anchors:{smoke:[0.68,1.72,-0.58]}},
   'geothermal-generator':{build:R.buildGeothermalGenerator},
+  // Reference models fitted to the game's own footprints.
+  'animal-bed':{build:R.buildAnimalBed,scale:.52},
+  'sun-lamp':{build:R.buildSunLamp},
+  'pod-launcher':{build:A.buildPodLauncher},
+  'transport-pod':{build:A.buildTransportPodCapsule},
+  'psychic-droner-ship-part':{build:R.buildPsychicShipPart,scale:1.9},
+  'defoliator-ship-part':{build:R.buildPsychicShipPart,scale:1.9,recolor:{0xc93bff:()=>0x4fd16a,0xff4582:()=>0x9be05a}},
+  'spike-trap':{build:A.buildSpikeTrap},
+  ...Object.fromEntries((['ied-high-explosive','ied-incendiary','ied-emp','ied-smoke','ied-firefoam','ied-antigrain'] as const).map(kind=>[kind,{build:R.buildIEDTrap,recolor:{0x5c6b48:()=>IED_SHELL[kind]}}])),
   // Wall appliances fill the wall's window and leave with the cut walls.
   'cooler':{build:WALL.cooler,hiddenInCutaway:true},
   'vent':{build:WALL.vent(true),hiddenInCutaway:true,variant:s=>s.vent?.open===false?{key:'closed',build:WALL.vent(false)}:undefined},
@@ -179,7 +191,8 @@ export function newModelParts(world:Pick<World,'structures'>,cutaway=false):{box
     const model=MODELS[s.kind];if(!model||cutaway&&model.hiddenInCutaway)continue;
     const cells=footprintCells(s);let x=0,z=0;for(const c of cells){x+=c.x;z+=c.z;}x/=cells.length;z/=cells.length;
     const start=boxes.length,startShapes=shapes.length;
-    const state={stuff:model.dye?model.dye(s):buildingMaterialColor(s.material),stuffColors:stuffSets.get(model),lit:!s.power||(s.kind==='sun-lamp'?true:isPowerActive(s))};
+    const lit=s.kind==='sun-lamp'?'tick' in world&&sunLampActive(world as World,s):!s.power||isPowerActive(s);
+    const state={stuff:model.dye?model.dye(s):buildingMaterialColor(s.material),stuffColors:stuffSets.get(model),lit};
     placeModel(parts(s,model),x,0,z,((s.orientation??0)+(model.turn??0))*Math.PI/2,s.id,state,boxes,shapes);
     if(model.recolor)for(const list of [boxes.slice(start),shapes.slice(startShapes)])for(const p of list){
       const recolor=p.color!==undefined?model.recolor[authoredColor(p)]:undefined;if(recolor)p.color=recolor(s);

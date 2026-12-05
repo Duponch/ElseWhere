@@ -36,6 +36,32 @@ export function buildWindTurbineMast(b:ModelBuilder):void {
   b.cone(0.20, 0.38, 8, 0x3b444d, { pos: [0, 3.56 + lift, 0.66], rot: [Math.PI / 2, 0, 0], mat: 'metal' });
 }
 
+/** The reference launch pad split as the game builds it: the fuelled launcher
+ * (1×2, tanks at the back) and the pod on its own cell. */
+export function buildPodLauncher(b:ModelBuilder):void {
+  b.box(0.92, 0.20, 1.86, 0x3b444e, { pos: [0, 0.10, 0], mat: 'metal' });
+  b.box(0.94, 0.08, 0.04, 0xffffff, { pos: [0, 0.10, 0.94], mat: 'hazard' });
+  b.box(0.78, 0.56, 1.10, 0x5c6875, { pos: [0, 0.48, -0.30], mat: 'metal' });
+  for (const sx of [-0.20, 0.20]) b.cyl(0.17, 0.17, 0.96, 8, 0xd66a24, { pos: [sx, 0.90, -0.30], rot: [Math.PI / 2, 0, 0] });
+  b.box(0.10, 0.10, 0.70, 0x2c3238, { pos: [0, 0.30, 0.58], mat: 'metal' });
+}
+export function buildTransportPodCapsule(b:ModelBuilder):void {
+  b.cyl(0.40, 0.46, 0.20, 10, 0x454f59, { pos: [0, 0.10, 0], mat: 'metal' });
+  b.cyl(0.34, 0.40, 0.74, 10, 0xdce4eb, { pos: [0, 0.57, 0], mat: 'metal' });
+  b.cone(0.34, 0.40, 10, 0xc94238, { pos: [0, 1.14, 0] });
+  b.box(0.20, 0.16, 0.06, 0x62f2ff, { pos: [0, 0.70, 0.37], mat: 'emissive' });
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    b.box(0.05, 0.34, 0.20, 0x525d69, { pos: [Math.cos(a) * 0.42, 0.30, Math.sin(a) * 0.42], rot: [0, -a, 0], mat: 'metal' });
+  }
+}
+
+/** Spike trap: a frame of sharpened wooden stakes. */
+export function buildSpikeTrap(b:ModelBuilder):void {
+  b.box(0.84, 0.06, 0.84, 0x5c3e26, { pos: [0, 0.03, 0], mat: 'wood' });
+  for (const sx of [-0.27, 0, 0.27]) for (const sz of [-0.27, 0, 0.27]) b.cone(0.07, 0.42, 4, 0x996b42, { pos: [sx, 0.27, sz], rot: [(sz) * 0.5, 0, -(sx) * 0.5], mat: 'wood' });
+}
+
 /** Reference dining table (4×2) without its four chairs: chairs are their
  * own structures in the game. */
 export function buildDiningTableWithoutChairs(b:ModelBuilder):void {

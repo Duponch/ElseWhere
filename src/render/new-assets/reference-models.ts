@@ -999,3 +999,35 @@ export function buildCampfire(b:ModelBuilder):void {
         sub.cone(0.11, 0.32, 5, 0xffe67a, { pos: [-0.04, -0.05, 0.02], mat: 'emissive' });
       }, (grp, t) => { grp.scale.set(0.92 + Math.sin(t * 16) * 0.10, 0.86 + Math.cos(t * 20) * 0.20, 0.92 + Math.sin(t * 14) * 0.10); });
     }
+
+export function buildInsectHive(b:ModelBuilder):void {
+      const wax = 0x7c6342, darkWax = 0x523f28, jelly = 0xe8b838;
+      // Base organique étalée + cône alvéolé suintant
+      b.cyl(0.84, 0.96, 0.24, 9, darkWax, { pos: [0, 0.12, 0] });
+      b.taper(0.54, 0.54, 0.82, 0.82, 0.82, wax, { pos: [0, 0.58, 0] });
+      b.taper(0.32, 0.32, 0.52, 0.52, 0.56, darkWax, { pos: [0, 1.24, 0] });
+      // Protubérances d'œufs & alvéoles lumineuses de gelée d'insecte
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        b.ico(0.22, 0, i % 2 ? wax : darkWax, { pos: [Math.cos(a) * 0.54, 0.36 + (i % 2) * 0.24, Math.sin(a) * 0.54] });
+        b.ico(0.11, 0, jelly, { pos: [Math.cos(a + 0.3) * 0.72, 0.22, Math.sin(a + 0.3) * 0.72], mat: 'emissive' });
+      }
+      b.ico(0.18, 0, jelly, { pos: [0, 1.54, 0], mat: 'emissive' });
+    }
+
+export function buildPsychicShipPart(b:ModelBuilder):void {
+      // Cratère de terre retournée + morceau de coque spatiale écrasé en biais
+      b.cyl(1.36, 1.48, 0.14, 10, 0x4f4438, { pos: [0, 0.07, 0] });
+      b.taper(2.24, 1.26, 2.58, 1.54, 0.94, 0xd4dde6, { pos: [0, 0.54, 0], rot: [0.10, 0.08, -0.14], mat: 'metal' });
+      b.box(2.10, 0.28, 1.16, 0x353d47, { pos: [-0.08, 0.98, 0], rot: [0.10, 0.08, -0.14], mat: 'metal' });
+      // Émetteur psychique central pulsant rouge-violet
+      b.cyl(0.32, 0.42, 0.62, 8, 0x262c34, { pos: [0.16, 1.22, 0], rot: [0, 0, -0.14], mat: 'metal' });
+      b.anim([0.22, 1.62, 0], (sub) => {
+        sub.oct(0.24, 0xc93bff, { mat: 'emissive' });
+        sub.tor(0.46, 0.04, 5, 12, 0xff4582, { rot: [Math.PI / 2, 0, 0], mat: 'emissive' });
+      }, (grp, t, bx, by) => {
+        grp.rotation.y = t * 1.8;
+        grp.scale.setScalar(0.92 + Math.sin(t * 4.5) * 0.14);
+        grp.position.y = by + Math.sin(t * 3.0) * 0.05;
+      });
+    }
