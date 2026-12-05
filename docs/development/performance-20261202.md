@@ -1,5 +1,109 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf55` · Ventilation des allocations et survie dans le Worker
+
+Témoin `066530569`, Worker empaqueté à ×6 sous Node 24.22.1. Deux blocs successifs de 72 macro-tics après 96 d’échauffement par colonie, allocation du tas JavaScript échantillonnée à 64 Kio en moyenne, objets récupérés inclus. La source et la pile d’appel attribuent chaque octet échantillonné à une seule ligne. Les chemins de simulation ont priorité sur les producteurs d’affichage qu’ils appellent. Le clonage du canal simulé est séparé du produit. Les tampons externes sont hors de ce total.
+
+### Classement des allocations
+
+Les postes nommés couvrent **87,6 à 87,9 % aux Forges et 91,3 à 91,9 % sur Yes**, même en excluant les lignes « Autres », le coût du banc non attribué et la frontière macro résiduelle. Les étendues des deux blocs sont en Mio par macro-tic.
+
+| Système ou section | Les Forges | Yes |
+|---|---:|---:|
+| **Total échantillonné** | **17,07–19,31** | **11,63–11,73** |
+| Encodage des phases | 1,79–1,85 | 0,58–0,62 |
+| Faune | 1,13–1,90 | 1,49–1,55 |
+| Captures et colonnes des acteurs | 1,37–1,44 | 0,51–0,57 |
+| Mouvement et contacts physiques Core | 1,13–1,19 | 0,63–0,70 |
+| Index de piles, ressources et stock | 0,98–1,02 | 0,37–0,46 |
+| Prédécesseur et vérification des sections | 0,87–1,06 | 1,69–1,73 |
+| Chantiers, toits, factures et cultures | 0,77–1,11 | 0,45–0,49 |
+| Planification | 0,87–0,96 | 0,31–0,82 |
+| Section de saleté | 0,69–0,89 | 0,37–0,38 |
+| Dépendances des acteurs | 0,77–0,80 | 0,53–0,60 |
+| Projection de campagne et propriétaires | 0,69–0,88 | 0,30–0,33 |
+| Besoins, pensées, vêtements et entretien | 0,57–0,62 | 0,63–0,79 |
+| Âge, repos et réconciliation animale | 0,45–0,57 | 0,67 |
+| Propriétaires, social et prisonniers en simulation | 0,37–0,51 | 0,09–0,11 |
+| Température, énergie et lumière | 0,41–0,45 | 0,47–0,52 |
+| Pistes et section de mouvement | 0,41–0,43 | 0,18–0,19 |
+| Champ et files de navigation | 0,20–0,28 | 0,12–0,14 |
+| Collecte audio | 0,18–0,26 | 0,07 |
+| Capture d’apparence naturelle | 0,17–0,22 | 0,04–0,07 |
+| Clonage du canal simulé | 0,18–0,19 | 0,13–0,14 |
+| Entretien des ressources et transport | 0,12–0,15 | 0,01–0,03 |
+| Publication des structures | 0,10–0,16 | 0,05–0,06 |
+| Cartes et campagne en simulation | 0,12–0,14 | 0,10 |
+| Santé humaine | 0,08–0,09 | 0,19–0,23 |
+| Sections ressources et piles | 0,07–0,09 | 0,03 |
+| Travaux et températures des Fulls | 0,07 | 0,01 |
+| Météo, incidents et raids | 0,01 | 0,01 |
+| Frontières macro et réconciliations résiduelles | 1,51–1,53 | 0,45–0,56 |
+| Autres lignes du snapshot | 0,37–0,57 | 0,20–0,21 |
+| Autres sections du Full | 0,00 | 0,12–0,16 |
+| Autres coûts du Worker | 0,21–0,23 | 0,10–0,12 |
+| Banc, V8 et attribution absente | 0,00–0,02 | 0,00–0,02 |
+
+### Promotions et objets retenus
+
+Deux relevés séparés par colonie couvrent 144 macro-tics à partir du même tic d’échauffement. Le premier trace les collections V8 dans l’isolate du Worker et échantillonne les allocations en excluant les objets récupérés par une mineure. Une mineure forcée après la fenêtre écarte les temporaires qui n’avaient encore rencontré aucune mineure. Ce profil peut garder des objets récupérés par une majeure et des allocations directement placées en ancien espace. Le second commence avant le chargement, mesure le stock encore vivant après collecte complète au début et à la fin de la fenêtre, puis isole les nouveaux échantillons par leur ordinal. Les volumes échantillonnés donnent une attribution par lieu de création. La trace V8 mesure les promotions sans distinguer leur source objet par objet.
+
+| Par macro-tic sur la fenêtre | Les Forges | Yes |
+|---|---:|---:|
+| Octets promus par les mineures, trace V8 | 0,80 Mio | 0,20 Mio |
+| Octets recopiés dans la jeune génération par les mineures | 0,72 Mio | 0,29 Mio |
+| Allocations du profil qui passent le filtre des mineures | 1,91 Mio | 0,61 Mio |
+| Nouvelles allocations encore vivantes après la majeure forcée finale | 0,164 Mio | 0,066 Mio |
+
+Aux Forges, les plus gros sites du profil de survie sont les captures d’acteurs (0,23 Mio par macro-tic), l’index des piles et les ressources (0,20), la faune (0,16) et les pistes de mouvement (0,12). Sur Yes, les captures d’acteurs (0,09), la faune (0,07), la planification (0,05) et les pistes (0,05) arrivent en tête. L’encodage des phases représente 1,79–1,85 Mio d’allocations aux Forges, dont environ 0,06 Mio passe le filtre des mineures. La majeure observée dans la trace profilée des Forges récupère environ 255 Mio d’objets en 93,6 ms. Elle est distincte du relevé A/A sans profileur.
+
+Après collecte complète, le stock échantillonné des Forges passe de 271,5 à 276,3 Mio. Environ 181 Mio proviennent du chargement, dont 145 Mio des arbres et de la surface géographique hydratés. S’y ajoutent les copies du dernier snapshot (13 Mio), l’historique des mouvements (9 Mio) et les captures d’acteurs (6,5 Mio). Sur Yes, le stock passe de 63,7 à 68,4 Mio. Le chargement représente 16 Mio et l’historique des mouvements 9,6 Mio. La mesure directe de l’espace ancien V8 passe de 249,8 à 252,9 Mio aux Forges et de 51,8 à 53,9 Mio sur Yes. Les propriétaires principaux sont les données du monde chargé, les copies privées des encodeurs et les historiques bornés du mouvement. La comparaison de deux stocks sous horloge contrôlée ne caractérise pas leur croissance en partie longue.
+
+Sur les premiers blocs A/A de 144 macro-tics hors profileur, les mineures coûtent 0,89–0,98 ms par macro-tic aux Forges et 0,34–0,38 ms sur Yes. Les majeures coûtent 0,47–0,59 ms aux Forges. Aucune majeure ne tombe dans les blocs chronométrés de Yes.
+
+Le profil désigne la comparaison des lignes de saleté comme le plus gros site individuel encore éligible sur ces fenêtres. Le comparateur y alloue 0,28 à 0,37 Mio par macro-tic en descripteurs, au sein d’une section à 0,69–0,89 Mio. Les postes plus hauts sont soit déjà travaillés, soit répartis sur plusieurs producteurs physiques. L’essai ci-dessous vise les doubles lectures dans cette capture.
+
+### Comparaison des lignes de saleté
+
+Sur le World dont le Worker détient l’accès, la capture vérifie ensemble les champs stables et l’horloge de la ligne. Le premier passage a déjà validé la forme de la ligne et son identifiant. Le second examine la liste des clés dans leur ordre, relit chaque descripteur restant une fois et choisit entre ligne inchangée, horloge seule et copie intégrale. Le contrôle exhaustif sous `VERIFY_TERRAIN_CACHES` compare les deux décisions. L’encodeur ne garde que ses copies détachées.
+
+Blocs de 144 macro-tics après 96 d’échauffement. Les flèches vont du témoin au candidat dans les deux ordres. Les allocations sont échantillonnées dans des passes séparées des mesures CPU et GC. Les valeurs sont par macro-tic.
+
+| Témoin et ordre | Saleté (Mio) | Tas JS total (Mio) | Capture (ms) | GC mineures / majeures (ms) | CPU Worker (ms) |
+|---|---:|---:|---:|---:|---:|
+| Les Forges A/B | 0,833 → 0,719 | 18,19 → 17,70 | 1,195 → 0,980 | 1,038 / 0,497 → 1,023 / 0,624 | 46,549 → 44,590 |
+| Les Forges B/A | 0,828 → 0,744 | 17,83 → 18,02 | 0,934 → 0,914 | 0,917 / 0,650 → 1,043 / 0,586 | 42,861 → 46,438 |
+| Yes A/B | 0,392 → 0,331 | 11,47 → 11,34 | 0,439 → 0,355 | 0,375 / 0 → 0,360 / 0 | 27,563 → 26,361 |
+| Yes B/A | 0,391 → 0,326 | 11,48 → 11,32 | 0,435 → 0,363 | 0,396 / 0 → 0,394 / 0 | 27,889 → 28,208 |
+
+Aux Forges, la section alloue **0,084–0,114 Mio de moins** par macro-tic dans les deux ordres. Le total du tas évolue dans les deux sens. Les GC totaux passent de 1,540 à 1,652 ms et de 1,572 à 1,634 ms. Les écarts de CPU des premières passes A/A s’étendent de −6,069 à +3,257 ms et ceux de GC de −0,641 à +0,235 ms. Sur Yes la section alloue **0,061–0,065 Mio de moins**. Le CPU A/A varie de −0,667 à +2,604 ms et les GC de 0 à +0,045 ms.
+
+Le garde à 2 Gio en cours de bloc a interrompu le B/A de la première confirmation aux Forges à 1,97 Gio libres. L’A/B terminé sur 72 macro-tics est passé de 1,032 à 0,834 ms de capture, de 0,969 à 0,938 ms de GC mineure et de 47,097 à 44,056 ms de CPU. Il est resté au-dessus de 4,8 Gio libres. L’A/A de même longueur réalisé juste avant donne des écarts CPU de −4,986 et +1,097 ms.
+
+La reprise mesure deux blocs de 72 macro-tics successifs par bras, avec une seule charge et 96 macro-tics d’échauffement au début de chaque bras. Les valeurs sont en ms par macro-tic. Seules des mineures sont tombées dans ces blocs.
+
+| Les Forges, reprise | Capture A → B | GC A → B | CPU Worker A → B |
+|---|---:|---:|---:|
+| A/B, bloc 1 | 0,959 → 0,808 | 1,029 → 0,978 | 48,181 → 50,333 |
+| B/A, bloc 1 | 0,991 → 0,816 | 0,944 → 0,804 | 42,750 → 38,847 |
+| A/B, bloc 2 | 1,172 → 0,985 | 0,975 → 1,057 | 47,958 → 48,181 |
+| B/A, bloc 2 | 1,050 → 0,992 | 0,900 → 0,976 | 42,111 → 44,931 |
+
+Le dernier A/A au même format donne −5,000 à +1,944 ms d’écart CPU en brut. Moyennés à poids égal entre A/B et B/A, les écarts CPU du candidat donnent +0,809 ms sur 144 macro-tics, puis −0,875 et +1,521 ms dans les deux blocs de confirmation. Les A/A ont une étendue de −2,438 à +1,625 ms avec le même calcul. Le premier B/A de 144 macro-tics a atteint +3,576 ms seul, au-dessus du plus grand écart brut positif A/A (+3,257 ms). Le signal ne se confirme pas dans les deux ordres. La comparaison est retenue pour la baisse reproduite de ses allocations et de son chronomètre sur les deux témoins. Les mesures globales restent trop dispersées pour attribuer un gain CPU ou GC au Worker entier.
+
+Le bloc B/A interrompu est écarté et la confirmation a repris avec les mêmes gardes. Les passes concernent le Worker Node. Les descripteurs du codec de phase et les sections auxiliaires de Yes restent hors de l’essai. Les observations des dépendances des acteurs allouent encore 0,77–0,80 Mio par macro-tic aux Forges. Les captures d’acteurs restent le premier poste nommé du profil des objets qui survivent aux mineures.
+
+### Exactitude
+
+Rejeu strict mixte de 180 macro-tics demandés avec les contrôles exhaustifs actifs. Les révisions confirmées, les messages, les sons, les paquets bruts et les sauvegardes finales sont identiques octet pour octet.
+
+| Témoin | Macro-tics exécutés | Mondes confirmés | Messages | Sons | Paquets bruts | SHA-256 de la sauvegarde, préfixe |
+|---|---:|---:|---:|---:|---:|---|
+| Yes | 204 | 65 | 802 | 155 | 790 | `dd953d4bc25d198c` |
+| Les Forges | 193 | 54 | 1 020 | 895 | 753 | `410c61096ab99e51` |
+
+Le typage passe. Les 64 tests ciblés passent avec `--maxWorkers=1` dans sept fichiers, dont `shallow-water-v403`, la capture et le transport de la saleté, les sections résidentes, le clonage natif et `fine-overfull-join297`. Le nouveau cas compare l’encodage du World détenu par le Worker à la lecture exhaustive pour une ligne stable, une horloge seule, le signe de zéro et une modification physique. Les mesures et les sorties de rejeu sont dans `tmp/perf-20261202/perf55/`.
+
 ## `codex-perf54` · Allocations des phases, de la faune et des sections auxiliaires
 
 Témoin `8f15fe52b`, Worker empaqueté à ×6 sous Node 24.22.1. Un Worker est rechargé pour chaque bras et chaque comparaison isole le code de l’essai. Les profils V8 échantillonnent le tas JavaScript à 64 Kio en moyenne, y compris les objets récupérés. Ils sont séparés des blocs de chronométrage. La collecte qui stabilise le tas après l’échauffement est hors chronomètre. Le CPU mesure le fil Worker et le GC mesure la durée des pauses pendant les blocs. Les bornes de tic, les types de publication et les empreintes des sauvegardes sont comparés dans chaque banc.

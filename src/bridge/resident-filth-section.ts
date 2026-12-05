@@ -1,5 +1,7 @@
 import type {World} from '../sim/types';
 import type {SnapshotMessage} from './snapshots';
+import {terrainJournalReadOwner} from '../sim/terrain-read-scope';
+import {verifyTerrainWriteCaches} from '../sim/terrain-mutation-journal';
 
 /** Fixed-Worker adaptation only; no public codec,
  * gameplay cadence, authoritative object or save field is changed here. */
@@ -108,14 +110,37 @@ function clockChange(before:Row,row:Row):number|undefined {
  }
  return next.value;
 }
+/** Synchronous comparison of a split row from the actual Worker World.
+ * split already checked the ID. Read the other descriptors once, including
+ * the clock, then choose the same unchanged, clock-only or full-row path. */
+function compareOwnedItem(before:Row,row:Row):boolean|number {
+ const keys=keysFor.get(before),current=Reflect.ownKeys(row);
+ if(!keys||current.length!==keys.length)return false;
+ let clock:number|undefined,scalar=true;
+ for(let i=0;i<keys.length;i++){
+  const key=keys[i]!;if(current[i]!==key)return false;
+  if(key==='id'){if(before.id!==row.id)return false;continue;}
+  const field=Object.getOwnPropertyDescriptor(row,key);
+  if(field?.enumerable!==true||!own(field,'value'))return false;
+  const value=field.value,held=before[key];
+  if(value!==null&&typeof value==='object')scalar=false;
+  if(same(held,value))continue;
+  // The column uses the original numeric equality, including its refusal
+  // when the only difference is the sign of zero.
+  if(key!=='nextCheckCore'||!integer(value)||!integer(held)||value===held)return false;
+  clock=value;
+ }
+ return clock===undefined?true:scalar?clock:false;
+}
 function clockRow(before:Row,value:number):Row {
  const row={...before,nextCheckCore:value};keysFor.set(row,keysFor.get(before)!);return Object.freeze(row);
 }
 
 export class ResidentFilthEncoder {
  private epoch=0;private revision=0;private tick=-1;private previous:Held|undefined;
+ constructor(private readonly sourceOwner?:object){}
  clear():void {this.epoch=this.revision=0;this.tick=-1;this.previous=undefined;}
- capture(packet:SnapshotMessage<true>):{publication:ResidentFilthPublication;filth:ResidentFilthDelta} {
+ capture(packet:SnapshotMessage<true>,actualSource?:World):{publication:ResidentFilthPublication;filth:ResidentFilthDelta} {
   const checkpoint=packet.kind==='checkpoint';
   if(!integer(packet.epoch,1)||!integer(packet.revision,1)||!integer(packet.world.tick)||!integer(packet.world.nextId,1)
    ||!checkpoint&&(packet.epoch!==this.epoch||packet.baseRevision!==this.revision||packet.revision!==this.revision+1||packet.world.tick<this.tick))throw Error('Missing filth producer predecessor');
@@ -128,14 +153,22 @@ export class ResidentFilthEncoder {
    section={mode:'literal',value};next=old?.presence.present&&Object.is(old.presence.value,value)?old:{presence:{present:true,value},rootToken:{},itemsToken:{}};
   }else{
    const filth=list.value,previous=old?.items,reset=!previous;
+   const owned=this.sourceOwner!==undefined&&terrainJournalReadOwner()===this.sourceOwner&&Object.is(filth,actualSource?.filth);
    const header=copy({...filth,items:0}) as Data,removed:number[]=[],upserted:Row[]=[],clocks:number[]=[],seen=list.ids;
    let unchangedOrder=!!previous&&previous.values.length===filth.items.length,values:Row[]|undefined;
    for(let ordinal=0;ordinal<filth.items.length;ordinal++){
     const row=filth.items[ordinal]!,ordered=previous?.values[ordinal],sameSlot=ordered?.id===row.id,
      before=sameSlot?ordered:previous?.values[previous.slots.get(row.id)??-1];
     if(!sameSlot)unchangedOrder=false;
-    const clock=before&&clockChange(before,row);
-    const value=clock!==undefined?clockRow(before!,clock):before&&same(before,row)?before:copy(row) as Row;
+    let comparison: boolean|number=false;
+    if(before){
+     if(owned){
+      comparison=compareOwnedItem(before,row);
+      if(verifyTerrainWriteCaches&&!Object.is(comparison,clockChange(before,row)??same(before,row)))throw Error('Owned filth comparison differs from its exhaustive reader');
+     }else comparison=clockChange(before,row)??same(before,row);
+    }
+    const clock=typeof comparison==='number'?comparison:undefined;
+    const value=clock!==undefined?clockRow(before!,clock):comparison?before!:copy(row) as Row;
     if(clock!==undefined)clocks.push(row.id,clock);else if(value!==before)upserted.push(value);
     if(values)values.push(value);
     else if(value!==previous?.values[ordinal])values=[...(previous?.values.slice(0,ordinal)??[]),value];
