@@ -72,7 +72,7 @@ function relationTrials(pawn:Pawn,faction:WorldFactionInstance256,people:readonl
 /** Old wounds and the five-percent addiction request use the shared native
  * producers. The chosen Simple/Advanced implant branch remains explicit.
  * It must not be replaced with a Colonist's different budget and tag pool. */
-function clinicalBirth(pawn:Pawn,biologicalCore:number,random:WorldGenerationRandom,adaptations:string[]):readonly StartingChemical447[] {
+function clinicalBirth(pawn:Pawn,biologicalCore:number,random:WorldGenerationRandom,adaptations:string[]){
  for(let attempt=0;attempt<=80;attempt++){
   const record=pawn.health=Object.assign(createMedicalRecord(0),{humanHealthScale:nativeHumanHealthScaleForCore256(biologicalCore)},pawn.traits?.includes('wimp')?{wimp362:true as const}:{});
   generateStartingOldAge496(record,biologicalCore,random,true,WORLD_COUNCILMAN_BIRTH_SCHEMA_523);
@@ -84,12 +84,11 @@ function clinicalBirth(pawn:Pawn,biologicalCore:number,random:WorldGenerationRan
   generateStartingAddictions447(pawn,'lost-tribe',random,4,chemical=>addictions.push(chemical));
   reconcileMedicalDeath(record);
   if(!record.death&&medicalStatus(record)==='downed')continue;
-  if(record.death)return addictions;
-  tendBornNonPlayer496(record,random);
-  return addictions;
+  if(!record.death)tendBornNonPlayer496(record,random);
+  return {record,addictions};
  }
- pawn.health=Object.assign(createMedicalRecord(0),{humanHealthScale:nativeHumanHealthScaleForCore256(biologicalCore)});
- return [];
+ const record=pawn.health=Object.assign(createMedicalRecord(0),{humanHealthScale:nativeHumanHealthScaleForCore256(biologicalCore)});
+ return {record,addictions:[]};
 }
 
 /** First native world-leader kind. The incoming stream is the real step500
@@ -125,11 +124,11 @@ export function generateCouncilmanLeader523(input:{faction:WorldFactionInstance2
  pawn.appearance.hairColor=drawStartingHairColor447(random,pawn.appearance.skinColor,years);
  pawn.skills=coreSkillRecords372({draw:()=>random.value(),integer:(min,max)=>random.integer(min,max),ageYears:years,background,traits,kind:'Town_Councilman'},-1);
  relationTrials(pawn,faction,input.people,random,adaptations,input.hostile);
- const addictions=clinicalBirth(pawn,age.biologicalCore,random,adaptations);
+ const {record,addictions}=clinicalBirth(pawn,age.biologicalCore,random,adaptations);
  Object.assign(pawn.appearance,drawStartingStyles448(random,sex,false));
  // Core rejects the entire original after styles and before gear. Councilman
  // has no requiredWorkTags, skill ranges, minBestSkillLevel or minTotalSkills.
- if(pawn.health?.death||medicalStatus(pawn.health!)==='downed')continue;
+ if(medicalStatus(record)!=='mobile')continue;
  const items:MaterialPile[]=[];
  for(const {item,maximum,apparel,wearable} of drawCouncilmanApparel54(pawn,{},random,input.version??WORLD_COUNCILMAN_BIRTH_SCHEMA_523)){
   const itemId=allocate(),localMaximum=apparelMaximum525(item,apparel);
@@ -142,7 +141,7 @@ export function generateCouncilmanLeader523(input:{faction:WorldFactionInstance2
  const ration=makeAssistRation490('town-councilman',id,nextId,input.tick,()=>random.value());
  if(ration){allocate();if(ration.rot)ration.rot.rate=0;items.push(ration);}
  for(const {item,quantity} of drawStartingInventory496(pawn,'crashlanded',random,addictions,4))items.push({id:allocate(),item,quantity,kind:ITEM_DEFINITIONS[item].kind,owner:{type:'inventory',pawnId:id},...freshRot(item,input.tick)});
- if(violentWorkRefusal(pawn)===undefined&&assessMedical(pawn.health!).capacities.manipulation>0){
+ if(violentWorkRefusal(pawn)===undefined&&assessMedical(record).capacities.manipulation>0){
   const selected=drawClosedOutlanderWeapon492('town-councilman',()=>random.value(),backgroundSkillRefusal(pawn,'shooting')===undefined);
   if(selected){
    const weapon=newWeaponState(selected);Object.assign(weapon,drawAssistGearState490('town-councilman',weapon.hitPoints,()=>random.value()));

@@ -22,7 +22,7 @@ import {medicalStatus} from '../../src/sim/injury-state.ts';
 import {SCHEMA_VERSION,type World} from '../../src/sim/types.ts';
 import {captureHumanOwners} from '../../src/sim/human-owners.ts';
 import {CONCURRENT_PARTNER_VERSION,isLivingRelationshipPerson} from '../../src/sim/relationship-state.ts';
-import {APPAREL,isApparelItem} from '../../src/sim/apparel-rules.ts';
+import {APPAREL,type ApparelItem} from '../../src/sim/apparel-rules.ts';
 import {NATIVE_APPAREL_DURABILITY_SCHEMA_525} from '../../src/sim/apparel-durability-525.ts';
 const FIRST_DAYS_KINDS_343=['slept-in-cold','slept-in-heat','slept-outside','slept-on-ground','soaking-wet','darkness'];
 const TRAIT_LINK_IDS_362:readonly string[]=['undergrounder','tortured-artist','wimp'];
@@ -159,9 +159,9 @@ function stripApparelMaximum525(raw:Record<string,unknown>):void {
     if(!value||typeof value!=='object')continue;
     const row=value as Record<string,unknown>;
     const apparel=row.apparel as Record<string,unknown>|undefined;
-    if(typeof row.item==='string'&&isApparelItem(row.item)&&apparel&&Object.hasOwn(apparel,'maximum525')){
+    if(typeof row.item==='string'&&Object.hasOwn(APPAREL,row.item)&&apparel&&Object.hasOwn(apparel,'maximum525')){
       delete apparel.maximum525;
-      if(typeof apparel.hitPoints==='number')apparel.hitPoints=Math.min(apparel.hitPoints,APPAREL[row.item].hitPoints);
+      if(typeof apparel.hitPoints==='number')apparel.hitPoints=Math.min(apparel.hitPoints,APPAREL[row.item as ApparelItem].hitPoints);
     }
     for(const child of Object.values(row))if(child&&typeof child==='object')pending.push(child);
   }
