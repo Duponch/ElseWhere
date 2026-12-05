@@ -6,7 +6,7 @@ Le défaut reproduit au schéma 498 était dans l’oracle V155. Le repas végé
 
 ## Liens directs · schéma 499
 
-Le brouillon et l’import gardent les différents types de liens directs d’une même paire, y compris un ancien lien amoureux qui coexiste avec le lien actuel. Les rares couples entre proches tirés par Core gardent leur parenté. Les contrôles d’identité humaine, d’horloge, d’ordre, de doublon et d’ascendance continuent de s’appliquer. Les anciens schémas gardent leurs propres refus. Dans les nouveaux états, une rupture retire le mariage en priorité, ou ensemble le lien amoureux et les fiançailles. Une proposition qui met fin au couple retire uniquement le lien amoureux. La cérémonie et la proposition conservent la date d’un lien identique déjà présent. Le patronyme de cérémonie demeure une adaptation.
+Le brouillon et l’import gardent les liens directs compatibles d’une même paire, y compris un ancien lien amoureux qui coexiste avec le lien actuel. Les rares couples entre proches tirés par Core gardent leur parenté. Les contrôles d’identité humaine, d’horloge, d’ordre, de doublon et d’ascendance continuent de s’appliquer. La consolidation du 5 décembre rétablit le refus de deux statuts conjugaux actuels pour la même paire, quelle que soit leur date. Les anciens schémas gardent leurs propres refus. Une rupture transforme le lien actuel en ancien lien. La date d’un ancien lien déjà enregistré est préservée. La cérémonie et la proposition remplacent le statut actuel. Le patronyme de cérémonie demeure une adaptation.
 
 ## Affaires des proches · schéma 500
 
@@ -72,3 +72,25 @@ Sur Yes, quatre paires de lecture XML et de conversion ont été retenues, avec 
 ## Rejeu historique
 
 Les suites `apparel-policy-copy-v404`, `apparel-policy-edit-v392`, `apparel-trade-save-v456`, `smithing-apparel-presentation-v443`, `starting-arrival-save` et `traits` passent leurs 67 cas avec un seul worker. Douze entrées correspondantes ont été retirées de `tmp/perf/known-failures.json`, dont trois renommées dans les lots précédents. Le registre conserve 788 entrées à rejouer. La brume et le son de l’arrivée aquatique restent ouverts.
+
+## Consolidation d’intégration · 5 décembre
+
+- `family-persistence-v214` retrouve le refus atomique d’un doublon de statut de couple actuel. Les trois combinaisons sont aussi vérifiées à des dates distinctes dans `concurrent-partners-432`. Core vérifie les trois statuts dans `LovePartnerRelationExists`. La demande en mariage remplace le lien amoureux et la cérémonie remplace les fiançailles. Le rapprochement avec une relation passée et la parenté restent admis au schéma 499.
+- `weapon-biocoding-495` gardait les trois casques du schéma 503 dans son attendu issu du catalogue courant. La fixture 494 les écarte de ses politiques. L’oracle compare le dossier complet après avoir retiré exactement ces choix et le verrou biométrique. Le refus d’un verrou dans un enregistrement 494 est toujours vérifié.
+- `rws-human-assaults-480` fournit quatre couteaux en acier. Leur reprise exacte déclenche quatre refus d’arme future au schéma 479. Une seconde fixture retire ces quatre objets et conserve les mêmes personnes et Lords pour éprouver le refus du propriétaire multi-raid par la recharge complète.
+- `assist-colony-482` comparait la branche historique 490 à l’état courant après retrait des alliés. Le champ qui différait est `apparelPolicies[].allowedItems`, où la fixture 490 retire les trois casques du schéma 503. Le dossier historique reste vérifié à l’octet près, avec ses biens et son propriétaire.
+- `garments-312` et `textile-apparel-308` comptent aussi la laine de mouton, introduite par le lot 41 au schéma 454 (`09cb412eb`). Le catalogue courant compte 24 matières ordinaires, 48 T-shirts et blousons, et 84 produits dans le groupe textile. La migration 307 reste vérifiée avec son catalogue historique, dont la laine de mouton est absente.
+- `beam-wound-412` prépare son vêtement en laine de muffalo dans la source de test en mémoire. La source sur disque contient de la laine de mouton, désormais reprise exactement et refusée par le schéma 409. Le test vérifie la présence du pantalon conservé et les mêmes blessures.
+
+Les suites longues ont tourné isolément avec `--maxWorkers=1`.
+
+| Suite | Résultat | Durée murale | Temps par cas |
+| --- | ---: | ---: | --- |
+| `colony-player` | 3/3 | 1 342,705 s | 42 : 575,355 s · 93 : 390,454 s · 2048 : 366,339 s |
+| `escape-ship-419` | 6/6 | 101,103 s | 2,336 à 24,510 s |
+
+Les plafonds par cas restent de 600 s pour la colonie et de 30 s pour le vaisseau.
+
+Le cas principal de `assist-colony-482` a pris 222,798 s dans le groupe et 264,614 s en exécution isolée. Les deux passages ont été classés en délai dépassé avec le plafond de 150 s. Ce seul cas passe à 330 s. Le rejeu isolé réussit en 252,717 s dans le cas, 267,526 s au total. Le parcours et la validation de chaque schéma intermédiaire restent exercés.
+
+Le typage passe. Les neuf suites ciblées totalisent 50 cas validés après le rejeu isolé. Les deux suites longues portent le bilan à 59 cas validés sur onze fichiers.
