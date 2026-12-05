@@ -1,0 +1,173 @@
+import type {ModelBuilder} from './model-builder';
+
+/** New models of the asset set, created for kinds the reference page does
+ * not cover, in its style: low-poly boxes, frustums and polyhedra, the same
+ * wood, metal and stone palettes, thin gold accents. Models face +z, x across
+ * the footprint, 1 unit per cell. Parts tagged wood (or listed as the kind's
+ * stuff colours) take the structure's own material. */
+
+const WOOD_DARK=0x5c3e26,WOOD=0x855936,WOOD_TOP=0x996b42,WOOD_TRIM=0x70492b;
+const METAL_DARK=0x323940,METAL=0x5c6770,METAL_LIGHT=0xa8b4be;
+const GOLD=0xe3b448;
+/** Stone bodies of the monuments: replaced by the actual stuff. */
+export const MONUMENT_STONE=[0xd8d2c4,0xe9e4d8,0xbdb6a8] as const;
+const [STONE,STONE_LIGHT,STONE_DARK]=MONUMENT_STONE;
+
+/** Dining chair: the reference table's chair, backrest behind (−z). */
+export function buildDiningChair(b:ModelBuilder):void {
+  b.box(0.40, 0.42, 0.38, WOOD_DARK, { pos: [0, 0.22, 0.02], mat: 'wood' });
+  b.box(0.46, 0.06, 0.44, WOOD, { pos: [0, 0.45, 0.02], mat: 'wood' });
+  b.box(0.46, 0.48, 0.06, WOOD_TRIM, { pos: [0, 0.72, -0.20], mat: 'wood' });
+  b.box(0.34, 0.05, 0.03, WOOD_TOP, { pos: [0, 0.90, -0.17], mat: 'wood' });
+}
+
+function tableTop(b:ModelBuilder,width:number,depth:number):void {
+  const legX=width/2-0.16,legZ=depth/2-0.16;
+  for (const sx of [-legX, legX]) for (const sz of [-legZ, legZ]) b.box(0.12, 0.74, 0.12, WOOD_DARK, { pos: [sx, 0.37, sz], mat: 'wood' });
+  b.box(width-0.24, 0.08, 0.06, WOOD_TRIM, { pos: [0, 0.70, -legZ], mat: 'wood' });
+  b.box(width-0.24, 0.08, 0.06, WOOD_TRIM, { pos: [0, 0.70, legZ], mat: 'wood' });
+  b.box(width, 0.10, depth, WOOD_TOP, { pos: [0, 0.79, 0], mat: 'wood' });
+}
+/** Square 2×2 table: four places and a centre dish, like the long table. */
+export function buildTableSquare(b:ModelBuilder):void {
+  tableTop(b,1.76,1.76);
+  for (const px of [-0.44, 0.44]) for (const pz of [-0.44, 0.44]) b.cyl(0.16, 0.13, 0.03, 8, 0xebe8e0, { pos: [px, 0.855, pz] });
+  b.cyl(0.20, 0.17, 0.05, 8, 0xd4a448, { pos: [0, 0.865, 0], mat: 'metal' });
+}
+/** Historical 1×2 table. */
+export function buildTable(b:ModelBuilder):void {
+  tableTop(b,0.94,1.92);
+  for (const pz of [-0.46, 0.46]) b.cyl(0.15, 0.12, 0.03, 8, 0xebe8e0, { pos: [0, 0.855, pz] });
+}
+/** Large 3×3 table with its fifth central leg. */
+export function buildTableLarge(b:ModelBuilder):void {
+  tableTop(b,2.86,2.86);
+  b.box(0.16, 0.70, 0.16, WOOD_DARK, { pos: [0, 0.37, 0], mat: 'wood' });
+  for (const [px, pz] of [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9], [0, -1.02], [0, 1.02]] as const) b.cyl(0.15, 0.12, 0.03, 8, 0xebe8e0, { pos: [px, 0.855, pz] });
+  b.cyl(0.26, 0.22, 0.05, 8, 0xd4a448, { pos: [0, 0.865, 0], mat: 'metal' });
+}
+
+/** Two-seat couch in the reference armchair's cushions. */
+export function buildCouch(b:ModelBuilder):void {
+  for (const sx of [-0.84, 0.84]) for (const sz of [-0.34, 0.34]) b.box(0.08, 0.16, 0.08, 0x4f321e, { pos: [sx, 0.08, sz], mat: 'wood' });
+  b.taper(1.80, 0.80, 1.74, 0.76, 0.30, 0x9c5534, { pos: [0, 0.29, 0] });
+  for (const sx of [-0.43, 0.43]) b.box(0.80, 0.14, 0.64, 0xb56741, { pos: [sx, 0.48, 0.04] });
+  b.taper(1.78, 0.24, 1.80, 0.30, 0.64, 0x9c5534, { pos: [0, 0.74, -0.28], rot: [-0.14, 0, 0] });
+  for (const sx of [-0.86, 0.86]) b.taper(0.20, 0.74, 0.16, 0.76, 0.32, 0x8a482a, { pos: [sx, 0.56, 0] });
+}
+
+/** One-cell storage shelf with a crate, like the reference shelf. */
+export function buildSmallShelf(b:ModelBuilder):void {
+  for (const sx of [-0.40, 0.40]) for (const sz of [-0.36, 0.36]) b.box(0.07, 1.48, 0.07, 0x573b24, { pos: [sx, 0.74, sz], mat: 'wood' });
+  for (const sy of [0.16, 0.74, 1.32]) b.box(0.88, 0.06, 0.80, 0x8c613e, { pos: [0, sy, 0], mat: 'wood' });
+  b.box(0.50, 0.36, 0.52, 0xa87c4e, { pos: [-0.08, 0.37, 0], mat: 'wood' });
+  b.box(0.40, 0.24, 0.34, 0xe8edf2, { pos: [0.10, 0.89, 0] });
+}
+/** One-cell bookcase: the reference bookcase, four books a row. */
+export function buildSmallBookcase(b:ModelBuilder):void {
+  b.box(0.88, 1.72, 0.10, 0x5c3c24, { pos: [0, 0.86, -0.34], mat: 'wood' });
+  for (const sx of [-0.40, 0.40]) b.box(0.08, 1.72, 0.72, 0x784e2e, { pos: [sx, 0.86, -0.02], mat: 'wood' });
+  for (const sy of [0.10, 0.62, 1.14, 1.68]) b.box(0.88, 0.07, 0.76, 0x8f613c, { pos: [0, sy, 0], mat: 'wood' });
+  const cols = [0x9e3630, 0x2f5a8c, 0x3b734e, 0xe0b243, 0x6b4587, 0xc76b2c];
+  [0.14, 0.66, 1.18].forEach((shelfY, row) => {
+    for (let i = 0; i < 5; i++) {
+      if (row === 1 && i === 3) continue;
+      const h = 0.30 + ((i + row) % 3) * 0.04;
+      b.box(0.11, h, 0.36, cols[(i + row * 2) % cols.length]!, { pos: [-0.28 + i * 0.14, shelfY + h / 2, 0.04] });
+    }
+  });
+}
+/** Tool cabinet across two cells: steel case, pegboard, drawers. */
+export function buildToolCabinet(b:ModelBuilder):void {
+  b.box(1.84, 0.10, 0.74, METAL_DARK, { pos: [0, 0.05, 0], mat: 'metal' });
+  b.box(1.78, 0.86, 0.70, 0xb83c32, { pos: [0, 0.53, 0], mat: 'metal' });
+  for (const dx of [-0.45, 0.45]) for (const dy of [0.32, 0.58, 0.84]) b.box(0.80, 0.20, 0.04, 0xc9473c, { pos: [dx, dy, 0.36], mat: 'metal' });
+  for (const dx of [-0.45, 0.45]) for (const dy of [0.32, 0.58, 0.84]) b.box(0.24, 0.03, 0.03, METAL_LIGHT, { pos: [dx, dy, 0.39], mat: 'metal' });
+  b.box(1.80, 0.06, 0.72, METAL, { pos: [0, 0.99, 0], mat: 'metal' });
+  b.box(1.80, 0.80, 0.06, METAL_DARK, { pos: [0, 1.42, -0.33], mat: 'metal' });
+  b.box(1.70, 0.70, 0.03, METAL, { pos: [0, 1.42, -0.29], mat: 'metal' });
+  b.box(0.05, 0.36, 0.03, METAL_LIGHT, { pos: [-0.60, 1.44, -0.26], mat: 'metal' });
+  b.box(0.30, 0.05, 0.03, 0xb83c32, { pos: [-0.20, 1.56, -0.26] });
+  b.cyl(0.07, 0.07, 0.03, 8, METAL_LIGHT, { pos: [0.30, 1.40, -0.26], rot: [Math.PI / 2, 0, 0], mat: 'metal' });
+  b.box(0.04, 0.30, 0.03, 0x3a6482, { pos: [0.62, 1.40, -0.26], rot: [0, 0, 0.3], mat: 'metal' });
+}
+
+/** Terracotta flower pot; the plant is added from the pot's actual state. */
+export function buildFlowerPot(b:ModelBuilder):void {
+  b.cyl(0.24, 0.18, 0.36, 8, 0xb5653d, { pos: [0, 0.18, 0] });
+  b.cyl(0.27, 0.27, 0.06, 8, 0xc4744a, { pos: [0, 0.36, 0] });
+  b.cyl(0.21, 0.21, 0.03, 8, 0x3b3023, { pos: [0, 0.38, 0] });
+}
+/** Flower pot with a plant grown to `growth` (0..1), alive or wilted. */
+export function flowerPotWithPlant(growth:number,alive:boolean,rose:boolean):(b:ModelBuilder)=>void {
+  return b => {
+    buildFlowerPot(b);
+    const h=0.16+0.30*growth,leaf=alive?0x54733d:0x796641,light=alive?0x6c8d48:0x8a7650;
+    b.cone(0.12, h, 6, leaf, { pos: [0, 0.39 + h / 2, 0] });
+    for (const [dx, dz, s] of [[-0.12, 0.06, 0.8], [0.12, 0.05, 0.75], [0, -0.12, 0.7]] as const) b.ico(0.08 * s + 0.05 * growth, 0, light, { pos: [dx, 0.42 + h * 0.45, dz] });
+    if (rose && alive) for (const [dx, dz] of [[-0.06, 0.04], [0.07, -0.02], [0, 0.08]] as const) b.ico(0.05, 0, 0xb45461, { pos: [dx, 0.42 + h, dz] });
+  };
+}
+
+/** Funerary urn: an amphora on a plinth, in the actual stone. */
+export function buildUrn(b:ModelBuilder):void {
+  b.box(0.50, 0.10, 0.50, STONE_DARK, { pos: [0, 0.05, 0] });
+  b.cyl(0.14, 0.18, 0.10, 8, STONE, { pos: [0, 0.15, 0] });
+  b.cyl(0.28, 0.16, 0.26, 8, STONE, { pos: [0, 0.33, 0] });
+  b.cyl(0.16, 0.28, 0.20, 8, STONE, { pos: [0, 0.56, 0] });
+  b.cyl(0.13, 0.13, 0.10, 8, STONE_LIGHT, { pos: [0, 0.71, 0] });
+  b.cyl(0.18, 0.15, 0.04, 8, STONE_LIGHT, { pos: [0, 0.78, 0] });
+  b.tor(0.27, 0.02, 5, 10, GOLD, { pos: [0, 0.40, 0], rot: [Math.PI / 2, 0, 0], mat: 'metal' });
+}
+/** Sarcophagus (1×2): carved stone chest with a ridged lid, head at −z. */
+export function buildSarcophagus(b:ModelBuilder):void {
+  b.box(0.92, 0.14, 1.90, STONE_DARK, { pos: [0, 0.07, 0] });
+  b.taper(0.80, 1.72, 0.86, 1.80, 0.36, STONE, { pos: [0, 0.32, 0] });
+  for (const dz of [-0.55, 0, 0.55]) b.box(0.84, 0.18, 0.05, STONE_DARK, { pos: [0, 0.32, dz] });
+  b.box(0.96, 0.08, 1.94, STONE_LIGHT, { pos: [0, 0.54, 0] });
+  b.taper(0.40, 1.50, 0.80, 1.80, 0.16, STONE, { pos: [0, 0.66, 0] });
+  b.box(0.30, 0.06, 0.30, GOLD, { pos: [0, 0.76, -0.56], mat: 'metal' });
+  b.box(0.10, 0.04, 0.70, STONE_DARK, { pos: [0, 0.75, 0.18] });
+}
+/** Commemorative stele on two steps; the grand one is 1.48 larger. */
+function buildStele(b:ModelBuilder,f:number):void {
+  b.box(1.86 * f, 0.22, 1.86 * f, STONE_DARK, { pos: [0, 0.11, 0] });
+  b.box(1.60 * f, 0.14, 1.60 * f, STONE_LIGHT, { pos: [0, 0.29, 0] });
+  b.taper(1.06 * f, 0.50 * f, 1.24 * f, 0.62 * f, 1.30 * f, STONE, { pos: [0, 0.36 + 0.65 * f, 0] });
+  b.taper(0.60 * f, 0.30 * f, 1.16 * f, 0.56 * f, 0.22 * f, STONE_LIGHT, { pos: [0, 0.36 + 1.41 * f, 0] });
+  b.box(0.62 * f, 0.10 * f, 0.04, GOLD, { pos: [0, 0.36 + 0.98 * f, 0.30 * f], mat: 'metal' });
+  b.box(0.16 * f, 0.56 * f, 0.04, STONE_DARK, { pos: [0, 0.36 + 0.62 * f, 0.30 * f] });
+  for (const dx of [-0.34, 0.34]) b.oct(0.08 * f, GOLD, { pos: [dx * f, 0.36 + 0.40 * f, 0.31 * f], mat: 'metal' });
+}
+export function buildSteleLarge(b:ModelBuilder):void {buildStele(b,1);}
+export function buildSteleGrand(b:ModelBuilder):void {buildStele(b,1.48);}
+/** Small sculpture: a carved form on a short plinth, in the actual stuff. */
+export function buildSmallSculpture(b:ModelBuilder):void {
+  b.box(0.56, 0.18, 0.56, 0x4f565e, { pos: [0, 0.09, 0] });
+  b.box(0.44, 0.08, 0.44, 0x6b747e, { pos: [0, 0.22, 0] });
+  b.taper(0.22, 0.18, 0.32, 0.28, 0.40, STONE, { pos: [0, 0.46, 0], rot: [0, 0.4, 0] });
+  b.ico(0.17, 0, STONE_LIGHT, { pos: [0.03, 0.76, 0], rot: [0.3, 0.5, 0] });
+}
+
+/** Barricade: stacked blocks of the actual stuff, waist high. */
+export function buildBarricade(b:ModelBuilder):void {
+  b.box(0.92, 0.12, 0.78, WOOD_DARK, { pos: [0, 0.06, 0], mat: 'wood' });
+  for (const [dx, y, w] of [[-0.22, 0.24, 0.44], [0.24, 0.24, 0.42], [0, 0.44, 0.50], [-0.30, 0.44, 0.26], [0.32, 0.44, 0.24]] as const) b.taper(w * 0.94, 0.64, w, 0.70, 0.20, WOOD, { pos: [dx, y, 0], mat: 'wood' });
+  b.box(0.98, 0.08, 0.80, WOOD_TOP, { pos: [0, 0.58, 0], mat: 'wood' });
+  for (const sx of [-0.42, 0.42]) b.box(0.10, 0.60, 0.84, WOOD_TRIM, { pos: [sx, 0.30, 0], mat: 'wood' });
+}
+
+/** Animal sleeping spot: a flattened ring of straw, three pieces. */
+export function buildAnimalSleepingSpot(b:ModelBuilder):void {
+  b.cyl(0.40, 0.42, 0.03, 8, 0xc9a85c, { pos: [0, 0.015, 0] });
+  b.cyl(0.26, 0.30, 0.02, 8, 0xb08d48, { pos: [0, 0.035, 0] });
+  b.tor(0.36, 0.035, 4, 8, 0xd8b968, { pos: [0, 0.04, 0], rot: [Math.PI / 2, 0, 0] });
+}
+/** Animal sleeping box: a low wooden crate with a straw bed. */
+export function buildAnimalSleepingBox(b:ModelBuilder):void {
+  b.box(0.86, 0.08, 0.86, WOOD_DARK, { pos: [0, 0.04, 0], mat: 'wood' });
+  for (const sx of [-0.40, 0.40]) b.box(0.06, 0.26, 0.86, WOOD, { pos: [sx, 0.17, 0], mat: 'wood' });
+  b.box(0.80, 0.26, 0.06, WOOD, { pos: [0, 0.17, -0.40], mat: 'wood' });
+  b.box(0.80, 0.14, 0.06, WOOD, { pos: [0, 0.11, 0.40], mat: 'wood' });
+  b.cyl(0.32, 0.34, 0.06, 8, 0xc9a85c, { pos: [0, 0.11, 0] });
+}

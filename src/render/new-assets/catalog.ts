@@ -8,6 +8,8 @@ import {currentAssetSet} from '../asset-set';
 import {ModelBuilder,placeModel,type ModelPart} from './model-builder';
 import * as R from './reference-models';
 import * as A from './adapted-models';
+import * as C from './created-models';
+import * as T from './turret-heads';
 import {isPowerActive} from '../../sim/power-rules';
 import {lampColor434,lampDisplayColor434} from '../../sim/advanced-lights-434';
 
@@ -28,6 +30,8 @@ interface NewModel {
   readonly stuff?:readonly number[];
   /** False when the game draws the reference's animated group itself. */
   readonly animated?:false;
+  /** Model-space points where the machine effects attach (work glow, smoke). */
+  readonly anchors?:Readonly<Record<string,readonly [number,number,number]>>;
 }
 
 const bedSheet=(s:Structure)=>bedSheetColor(s);
@@ -41,12 +45,12 @@ const MODELS:Readonly<Partial<Record<Structure['kind'],NewModel>>>={
   'hi-tech-research-bench':{build:R.buildHiTechResearchBench,turn:2},
   'multi-analyzer':{build:R.buildMultiAnalyzer},
   'comms-console':{build:R.buildCommsConsole,turn:2},
-  'fabrication-bench':{build:R.buildFabricationBench,turn:2},
+  'fabrication-bench':{build:R.buildFabricationBench,turn:2,anchors:{work:[0,1.08,0.02]}},
   'drug-lab':{build:R.buildDrugLab,turn:2},
   'stonecutter':{build:R.buildStonecutterTable,turn:2},
   'butcher-table':{build:R.buildButcherTable,turn:2},
-  'electric-stove':{build:R.buildElectricStove,turn:2},
-  'fueled-stove':{build:R.buildFueledStove,turn:2},
+  'electric-stove':{build:R.buildElectricStove,turn:2,anchors:{work:[-0.95,1.10,-0.14]}},
+  'fueled-stove':{build:R.buildFueledStove,turn:2,animated:false,anchors:{work:[-0.46,1.14,0.04],fire:[-0.62,0.38,0.45]}},
   'electric-smithy':{build:R.buildElectricSmithy,turn:2},
   'tailor-bench':{build:R.buildTailoringBench,turn:2},
   'electric-tailor-bench':{build:R.buildTailoringBench,turn:2},
@@ -67,9 +71,9 @@ const MODELS:Readonly<Partial<Record<Structure['kind'],NewModel>>>={
   'hydroponics-basin':{build:R.buildHydroponicsBasin},
   'deep-drill':{build:R.buildDeepDrill},
   'long-range-scanner':{build:R.buildMineralScanner},
-  'electric-smelter':{build:R.buildElectricSmelter,turn:2},
+  'electric-smelter':{build:R.buildElectricSmelter,turn:2,anchors:{work:[-0.36,1.42,0]}},
   'orbital-beacon':{build:R.buildTradeBeacon},
-  'machining-table':{build:R.buildMachiningTable,turn:2},
+  'machining-table':{build:R.buildMachiningTable,turn:2,anchors:{work:[-1.02,1.02,0.20]}},
   'ground-scanner':{build:R.buildGroundPenetratingScanner},
   'biofuel-refinery':{build:R.buildBiofuelRefinery,turn:2},
   'billiards-table':{build:R.buildBilliardsTable},
@@ -86,11 +90,39 @@ const MODELS:Readonly<Partial<Record<Structure['kind'],NewModel>>>={
   'egg-box':{build:R.buildEggBox},
   'column':{build:R.buildColumn,stuff:[0xf2efe6,0xebe8df,0xd8d4ca]},
   // Flames are the fire layer's, animated from the actual fuel.
-  'torch-lamp':{build:R.buildTorchLamp,animated:false},
-  'campfire':{build:R.buildCampfire,animated:false},
+  'torch-lamp':{build:R.buildTorchLamp,animated:false,anchors:{smoke:[0,1.72,0]}},
+  'campfire':{build:R.buildCampfire,animated:false,anchors:{smoke:[0,0.50,0]}},
   'solar-generator':{build:R.buildSolarGenerator},
   'heater':{build:R.buildHeater},
   'standing-lamp':{build:R.buildStandingLamp,recolor:{0xfff0b8:lampLight}},
+  // Turret bases; the heads turn in the turret layer (turret-heads.ts).
+  'mini-turret':{build:R.buildMiniTurret,animated:false},
+  'autocannon-turret':{build:R.buildAutocannonTurret,animated:false},
+  'uranium-slug-turret':{build:R.buildUraniumSlugTurret,animated:false},
+  'foam-turret':{build:R.buildFoamTurret,animated:false},
+  'mortar':{build:T.buildMortarBase},
+  // Created in the reference style for kinds the page does not cover.
+  'dining-chair':{build:C.buildDiningChair},
+  'table':{build:C.buildTable},
+  'table-square':{build:C.buildTableSquare},
+  'table-large':{build:C.buildTableLarge},
+  'couch':{build:C.buildCouch},
+  'small-shelf':{build:C.buildSmallShelf},
+  'small-bookcase':{build:C.buildSmallBookcase},
+  'tool-cabinet':{build:C.buildToolCabinet},
+  'flower-pot':{build:C.buildFlowerPot,variant:s=>{
+    const plant=s.flower?.plant;if(!plant)return;
+    const growth=Math.floor(plant.growth*4)/4,alive=plant.hitPoints>0,rose=plant.species==='rose';
+    return {key:`${growth}:${alive}:${rose}`,build:C.flowerPotWithPlant(growth,alive,rose)};
+  }},
+  'urn':{build:C.buildUrn,stuff:C.MONUMENT_STONE},
+  'sarcophagus':{build:C.buildSarcophagus,stuff:C.MONUMENT_STONE},
+  'stele-large':{build:C.buildSteleLarge,stuff:C.MONUMENT_STONE},
+  'stele-grand':{build:C.buildSteleGrand,stuff:C.MONUMENT_STONE},
+  'small-sculpture':{build:C.buildSmallSculpture,stuff:C.MONUMENT_STONE},
+  'barricade':{build:C.buildBarricade},
+  'animal-sleeping-spot':{build:C.buildAnimalSleepingSpot},
+  'animal-sleeping-box':{build:C.buildAnimalSleepingBox},
 };
 
 const compiled=new Map<string,readonly ModelPart[]>();
@@ -129,6 +161,17 @@ export function newModelParts(world:Pick<World,'structures'>):{boxes:Placement[]
     }
   }
   return {boxes,shapes};
+}
+/** World position of a named effect anchor of the structure's new model, or
+ * undefined when the structure keeps its historical model (or the model has
+ * no such anchor): the effect then keeps its historical position. */
+export function newModelAnchor(s:Structure,name:string):{x:number;y:number;z:number;ry:number}|undefined {
+  if(!drawsNewModel(s))return;
+  const model=MODELS[s.kind],anchor=model?.anchors?.[name];if(!model||!anchor)return;
+  const cells=footprintCells(s);let x=0,z=0;for(const c of cells){x+=c.x;z+=c.z;}x/=cells.length;z/=cells.length;
+  const ry=((s.orientation??0)+(model.turn??0))*Math.PI/2,c=Math.cos(ry),n=Math.sin(ry),[ax,ay,az]=anchor;
+  // Same rotation as the model (Three's Y rotation of the local point).
+  return {x:x+ax*c+az*n,y:ay,z:z-ax*n+az*c,ry};
 }
 /** The authored colour survives placement for parts that are not stuff. */
 function authoredColor(p:Placement):number {return p.color??0xffffff;}

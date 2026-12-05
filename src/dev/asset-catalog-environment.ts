@@ -26,7 +26,9 @@ import {WindLayer} from '../render/WindLayer';
 import {TimberCladdingLayer,timberCladdingParts} from '../render/TimberCladdingLayer';
 import {isWallAppliance} from '../render/wall-appliance';
 import {doorLeafParts} from '../render/door-parts';
-import {hasTurretModel,miniTurretTopPartsForStructure} from '../render/mini-turret-parts';
+import {hasTurretModel,miniTurretTopPartsForStructure,turretFootprintCenter} from '../render/mini-turret-parts';
+import {drawsNewModel} from '../render/new-assets/catalog';
+import {newTurretHeadParts} from '../render/new-assets/turret-heads';
 import {createTurretCastGeometry} from '../render/turret-cast-geometry';
 import {windBladeParts} from '../render/wind-blade-parts';
 import {floorPartsForKind} from '../render/HygieneLayer';
@@ -288,7 +290,10 @@ export function createEnvironmentAssetCatalog(context:GraphicsStyleContext):Cata
       }
       if(hasTurretModel(structure.kind)){
         // One namespaced head per turret kind: a shared key let each head replace the previous one.
-        const top=miniTurretTopPartsForStructure(structure);boxes.set(group,`catalog:${kind}:turret-top`,top);for(const p of top)boundsReader.add(bounds,p);
+        // The new asset set's heads keep their primitives and full rotation.
+        const fresh=drawsNewModel(structure);
+        const top=fresh?newTurretHeadParts(structure,turretFootprintCenter(structure),true):miniTurretTopPartsForStructure(structure);
+        boxes.set(group,`catalog:${kind}:${fresh?'turret-top-new':'turret-top'}`,top);for(const p of top)boundsReader.add(bounds,p);
       }
       if(kind==='wind-turbine'){
         const wind=new WindLayer();previewCall(wind,wind.adopt,record,true);wind.present(0);group.add(wind.group);dispose.push(()=>wind.dispose());

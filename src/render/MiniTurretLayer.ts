@@ -1,4 +1,4 @@
-import { Sphere, Vector3, type Group } from 'three/webgpu';
+import { Euler, Matrix4, Quaternion, Sphere, Vector3, type Group } from 'three/webgpu';
 import type { Structure, World } from '../sim/types';
 import { miniTurretTargets, miniTurretView } from '../sim/mini-turret-presentation';
 import { isPowerActive } from '../sim/power-rules';
@@ -7,8 +7,25 @@ import type { BoxBatches } from './BoxBatches';
 import { hasAimingTurretModel, hasTurretModel, miniTurretFacing, miniTurretTopColor, miniTurretTopPartsForStructure, turretFootprintCenter, projectileGunTurret, type TurretTopView } from './mini-turret-parts';
 import type { Placement } from './primitives';
 import type { AnimationDetail,AnimationSampleHandle } from './AnimationDetail';
+import { drawsNewModel } from './new-assets/catalog';
+import { isNewTurretKind, newTurretHeadParts } from './new-assets/turret-heads';
 
-type LocalPart = { x:number;y:number;z:number;sx:number;sy:number;sz:number;ry:number;cos:number;sin:number;pitchCos:number;pitchSin:number };
+/** Where a turret layer reads its heads. The historical heads turn by yaw and
+ * pitch; the new asset set's heads keep their full authored rotation. */
+export interface TurretHeadSource {
+  readonly key:string;
+  includes(s:Structure):boolean;
+  /** Head parts at rest (facing +z) for this view. */
+  parts(s:Structure,view:TurretTopView):Placement[];
+  readonly fullRotation:boolean;
+}
+export const CLASSIC_TURRET_HEADS:TurretHeadSource={key:'turret-top',fullRotation:false,
+  includes:s=>hasTurretModel(s.kind)&&!drawsNewModel(s),parts:(s,view)=>miniTurretTopPartsForStructure(s,view,0)};
+export const NEW_TURRET_HEADS:TurretHeadSource={key:'turret-top-new',fullRotation:true,
+  includes:s=>isNewTurretKind(s.kind)&&drawsNewModel(s),parts:(s,view)=>newTurretHeadParts(s,turretFootprintCenter(s),view.active)};
+
+type LocalPart = { x:number;y:number;z:number;sx:number;sy:number;sz:number;ry:number;cos:number;sin:number;pitchCos:number;pitchSin:number;local?:Matrix4 };
+const headMatrix=new Matrix4(),headStep=new Matrix4(),headOut=new Matrix4(),headQuaternion=new Quaternion(),headEuler=new Euler(),headPosition=new Vector3(),headScale=new Vector3();
 type Pose = {
   id:number;x:number;z:number;color:number;angle:number;target:number;seen:number;moving:boolean;
   parts:LocalPart[];placed:Placement[];start:number;queued:number;range:{start:number;count:number};radius:number;
@@ -31,7 +48,7 @@ export class MiniTurretLayer {
   private mesh:BoxMesh|undefined;
   private readonly fullRange={start:0,count:0};
   private readonly bound=new Sphere(new Vector3(),0);
-  constructor(private readonly detail?:AnimationDetail){}
+  constructor(private readonly detail?:AnimationDetail,private readonly source:TurretHeadSource=CLASSIC_TURRET_HEADS){}
 
   update(world:World,group:Group,batches:BoxBatches,reset=false):boolean {
     if(reset){this.byId.clear();this.poses=[];this.moving.length=0;this.resident=false;this.mesh=undefined;}
@@ -44,7 +61,7 @@ export class MiniTurretLayer {
       if(owner.startsWith('structure:'))shots.set(Number(owner.slice(10)),projectile.id);
     }
     for(const structure of world.structures){
-      if(!hasTurretModel(structure.kind))continue;
+      if(!this.source.includes(structure))continue;
       if(hasAimingTurretModel(structure.kind))targets??=miniTurretTargets(world);
       const view=(targets&&miniTurretView(world,structure,targets))??{
         active:structure.kind==='mortar'||isPowerActive(structure),holdFire:false,shots:1,aim:null,
@@ -85,9 +102,11 @@ export class MiniTurretLayer {
       pose.start=parts.length;pose.range.start=pose.start*16;pose.range.count=pose.parts.length*16;
       this.placeParts(pose);parts.push(...pose.placed);
     }
-    batches.set(group,'turret-top',parts);this.resident=true;
-    const mesh=group.getObjectByName('turret-top');
+    batches.set(group,this.source.key,parts);this.resident=true;
+    const mesh=group.getObjectByName(this.source.key);
     this.mesh=mesh instanceof BoxMesh?mesh:undefined;
+    // Full authored rotations are written as matrices, not decomposed.
+    if(this.mesh&&this.source.fullRotation)for(const pose of order)this.writePose(pose,this.mesh);
     if(this.mesh){
       // An all-angle sphere is established once; aiming cannot move the batch
       // outside its culling bound or require an O(all instances) sphere fold.
@@ -145,12 +164,13 @@ export class MiniTurretLayer {
   }
   private captureParts(pose:Pose,structure:Structure,view:TurretTopView):void {
     pose.color=miniTurretTopColor(view);pose.radius=0;
-    const parts=miniTurretTopPartsForStructure(structure,view,0);
+    const parts=this.source.parts(structure,view),full=this.source.fullRotation;
     pose.parts=parts.map(part=>{
       const x=part.x-pose.x,z=part.z-pose.z,sx=part.sx??1,sy=part.sy??1,sz=part.sz??1;
       pose.radius=Math.max(pose.radius,Math.hypot(x,part.y-1.04,z)+Math.hypot(sx,sy,sz)/2);
       const ry=part.ry??0,pitch=part.rx??0;
-      return {x,y:part.y,z,sx,sy,sz,ry,cos:Math.cos(ry),sin:Math.sin(ry),pitchCos:Math.cos(pitch),pitchSin:Math.sin(pitch)};
+      const local=full?new Matrix4().compose(headPosition.set(x,part.y,z),headQuaternion.setFromEuler(headEuler.set(part.rx??0,ry,part.rz??0,'YXZ')),headScale.set(sx,sy,sz)):undefined;
+      return {x,y:part.y,z,sx,sy,sz,ry,cos:Math.cos(ry),sin:Math.sin(ry),pitchCos:Math.cos(pitch),pitchSin:Math.sin(pitch),...local?{local}:{}};
     });
     pose.placed=parts;
   }
@@ -163,6 +183,15 @@ export class MiniTurretLayer {
   }
   private writePose(pose:Pose,mesh:BoxMesh):void {
     const sin=Math.sin(pose.angle),cos=Math.cos(pose.angle),array=mesh.instanceMatrix.array;
+    if(this.source.fullRotation){
+      // Head frame: footprint centre, current aim, recoil along the barrel.
+      headMatrix.makeRotationY(pose.angle).setPosition(pose.x-sin*pose.recoil,0,pose.z-cos*pose.recoil);
+      for(let i=0;i<pose.parts.length;i++){
+        const local=pose.parts[i]!.local;if(!local)continue;
+        headOut.multiplyMatrices(headMatrix,local).toArray(array,(pose.start+i)*16);
+      }
+      return;
+    }
     for(let i=0;i<pose.parts.length;i++){
       const part=pose.parts[i]!,offset=(pose.start+i)*16,c=cos*part.cos-sin*part.sin,s=sin*part.cos+cos*part.sin;
       array[offset]=c*part.sx;array[offset+1]=0;array[offset+2]=-s*part.sx;array[offset+3]=0;

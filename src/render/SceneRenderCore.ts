@@ -148,7 +148,7 @@ import { LandscapeBatch } from './LandscapeBatch';
 import { ActionFeedbackLayer } from './ActionFeedbackLayer';
 import { ActionParticleLayer } from './ActionParticleLayer';
 import { StructureVfxLayer } from './StructureVfxLayer';
-import { MiniTurretLayer } from './MiniTurretLayer';
+import { MiniTurretLayer,NEW_TURRET_HEADS } from './MiniTurretLayer';
 import { miniTurretRadiusCells, MINI_TURRET_DISPLAY_RANGE, MINI_TURRET_DISPLAY_BOMB_RADIUS } from '../sim/mini-turret-presentation';
 
 import { createStylizedSurfaceTexture } from './stylized-surfaces';
@@ -742,6 +742,8 @@ export class SceneRenderCore {
   protected readonly actionParticles = new ActionParticleLayer(this.pawns);
   protected readonly structureVfx = new StructureVfxLayer(this.animationDetail);
   protected readonly turretTops=new MiniTurretLayer(this.animationDetail);
+  /** Heads of the new asset set's turrets, aimed by the same rules. */
+  protected readonly newTurretTops=new MiniTurretLayer(this.animationDetail,NEW_TURRET_HEADS);
   protected turretPreviewSignature='';
   protected turretPreviewVisible=false;
   protected readonly orbitalDelivery = new OrbitalDeliveryLayer(this.environmentLighting.configure,this.animationDetail);
@@ -1299,7 +1301,7 @@ export class SceneRenderCore {
       : this.structureSignature.read(world.structures,[...doorOrientations(world)].join(':'),packageKey,resetPoses));
     if (structureKey !== this.structureKey || newMap) { this.structureKey = structureKey; this.buildStructures(world); }
     if(this.geysers.adopt(world,newMap))this.invalidatePausedShadow();
-    this.turretTops.update(world,this.structureGroup,this.boxes,resetPoses);
+    this.turretTops.update(world,this.structureGroup,this.boxes,resetPoses);this.newTurretTops.update(world,this.structureGroup,this.boxes,resetPoses);
     // The displayed count, not a generic 5% work bucket, owns frame tiles.
     // Non-frame work doesn't change this batch at all.
     const jobKey = this.jobSignature.read(world,this.immutableWorlds.has(world));
@@ -1715,7 +1717,7 @@ export class SceneRenderCore {
   refreshAssetSet(): void {
     this.invalidatePausedShadow();
     this.furniturePresentation.clear();
-    if (this.world) this.buildStructures(this.world);
+    if (this.world) { this.buildStructures(this.world); this.structureVfx.adopt(this.world, true); this.turretTops.update(this.world,this.structureGroup,this.boxes,true); this.newTurretTops.update(this.world,this.structureGroup,this.boxes,true); }
   }
   setWallCutaway(enabled: boolean): void {
     if (this.wallCutaway === enabled) return;
@@ -2416,6 +2418,7 @@ export class SceneRenderCore {
     const skyTick=confirmedPresentationTick;
     this.animationDetail.beginFrame(now,this.camera,this.viewportHeight,skyTick);
     if(this.turretTops.present(dt,this.received?.speed===0))this.invalidatePausedShadow(false);
+    if(this.newTurretTops.present(dt,this.received?.speed===0))this.invalidatePausedShadow(false);
     const cargoWorld=this.pileView297??this.world;
     if(cargoWorld&&this.pawns.presentCargo(skyTick,cargoWorld)){
       this.invalidatePausedShadow(false);this.updatePiles(cargoWorld,false);
