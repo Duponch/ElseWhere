@@ -118,7 +118,7 @@ export function createWaterRaid481(w:World,composition:MechanoidRaidComposition,
     promoteWaterOriginal481(w,request,first,core);
     if(pending.length)requests.push(request);
   }
-  enqueueWaterRequests481(w,requests);
+  enqueueWaterRequests481(w,requests,true);
   w.events.push({tick:w.tick,type:'command',message:'Des mécanoïdes émergent de l’eau et passent à l’assaut.'});
   if(w.events.length>80)w.events.shift();
   journalLetter352(w,'threat-big','Assaut mécanique depuis l’eau',actors352(group.members));

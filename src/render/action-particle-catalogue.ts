@@ -374,6 +374,12 @@ export const ACTION_PARTICLES = Object.freeze([
     channels:[ch('glint',1,1,ONCE,{size:[.50,.60],speed:[0,0],life:.40,fadeIn:.01}),ch('spark',5,5,ONCE,{speed:[.8,1.6],life:.42})]}),
   spec({id:'shield-break',label:'Rupture du bouclier',group:'Combat',placement:'shield-contact',once:true,source:'décharge complète ou EMP',
     channels:[ch('glint',1,1,ONCE,{size:[.92,1.06],speed:[0,0],life:.55,fadeIn:.01}),ch('spark',7,7,ONCE,{speed:[1.1,2],life:.55}),ch('dust',3,3,ONCE,{size:[.20,.32],life:.62,fadeOut:.40})]}),
+  spec({id:'water-arrival-mist',label:'Remous avant une arrivée',group:'Combat',placement:'ground-target',once:true,core:'WaterMist',source:'pré-effet confirmé de la file d’arrivée aquatique',
+    channels:[ch('smoke',8,8,ONCE,{size:[.42,.70],speed:[.05,.18],spread:Math.PI,elevation:[0,.12],gravity:0,drag:.5,life:40/60,fadeIn:.06,fadeOut:.32,tint:true})]}),
+  spec({id:'water-arrival-small',label:'Émergence aquatique',group:'Combat',placement:'ground-target',once:true,core:'PawnEmergeFromWater',source:'apparition physique confirmée du mécanoïde',
+    channels:[ch('droplet',6,6,ONCE,{size:[.10,.18],speed:[.8,1.5],spread:Math.PI,elevation:[.25,.65],life:1,fadeIn:.02,fadeOut:.32,tint:true}),ch('smoke',6,6,ONCE,{size:[.40,.64],speed:[.08,.22],spread:Math.PI,elevation:[0,.1],gravity:0,life:1,fadeIn:.06,fadeOut:.45,tint:true})]}),
+  spec({id:'water-arrival-large',label:'Grande émergence aquatique',group:'Combat',placement:'ground-target',once:true,core:'PawnEmergeFromWaterLarge',source:'apparition physique confirmée d’un grand mécanoïde',
+    channels:[ch('droplet',6,6,ONCE,{size:[.22,.36],speed:[1.1,2],spread:Math.PI,elevation:[.25,.65],life:1,fadeIn:.02,fadeOut:.32,tint:true}),ch('smoke',6,6,ONCE,{size:[.55,.84],speed:[.12,.34],spread:Math.PI,elevation:[0,.1],gravity:0,life:1,fadeIn:.06,fadeOut:.45,tint:true})]}),
 ] as const satisfies readonly ActionParticleSpec[]);
 export type ActionParticleId = typeof ACTION_PARTICLES[number]['id'];
 const ACTION_INDEX = new Map<string, number>(ACTION_PARTICLES.map((action, index) => [action.id, index + 1]));

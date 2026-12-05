@@ -1,6 +1,7 @@
 import {effectiveCore297} from './core-phase-297.ts';
 import {captureStandability} from './furniture-travel.ts';
-import {nextMapHashTick481} from './raid-water-plan-481.ts';
+import {mapHashInterval481,nextMapHashTick481} from './raid-water-plan-481.ts';
+import {emitWaterArrival511,nextWaterPresentationFrontier511,WATER_ARRIVAL_PRESENTATION_SCHEMA_511} from './water-arrival-presentation-511.ts';
 import {shipCasketMechanicalReferences277} from './ship-casket-notifications-277.ts';
 import {healthRandom} from './health.ts';
 import {markWaterSpawnRecovery484} from './water-spawn-recovery-484.ts';
@@ -27,7 +28,7 @@ export interface WaterSpawnRequest481 {
   pending:WaterSpawnPayload481[];
 }
 
-export interface DeferredWater481 {nextCore:number;requests:WaterSpawnRequest481[]}
+export interface DeferredWater481 {nextCore:number;requests:WaterSpawnRequest481[];presentation511?:true}
 
 export interface WaterRaidArrival481 {mapUniqueId:number;startedAtCore:number}
 
@@ -55,14 +56,26 @@ export function promoteWaterOriginal481(w:World,request:WaterSpawnRequest481,row
   waterSpawnStun481(actor,row.stunCore,core);
   (w.mechanoids??=[]).push(actor);
   if(w.schemaVersion>=484)markWaterSpawnRecovery484(w,actor,core);
+  emitWaterArrival511(w,{pawnId:actor.id,x:actor.x,z:actor.z,core,kind:'emerge',large:request.large});
 }
 
-export function enqueueWaterRequests481(w:World,requests:readonly WaterSpawnRequest481[]):void {
+export function enqueueWaterRequests481(w:World,requests:readonly WaterSpawnRequest481[],tickNewRequests=false):void {
   if(!requests.length)return;
   const pending=w.raids!.deferredWater481;
   const nextCore=Math.min(...requests.map(r=>r.nextCore));
   if(pending){pending.requests.push(...requests);pending.nextCore=Math.min(pending.nextCore,nextCore);}
   else w.raids!.deferredWater481={nextCore,requests:[...requests]};
+  if(w.schemaVersion>=WATER_ARRIVAL_PRESENTATION_SCHEMA_511){
+    const queue=w.raids!.deferredWater481!;queue.presentation511=true;
+    const core=effectiveCore297(w);
+    // Native incidents precede MapPostTick's DeferredSpawner pass. An imported
+    // request has already crossed that source frontier and replays no effect.
+    if(tickNewRequests)for(const request of requests)if(mapHashInterval481(core,request.mapUniqueId,request.intervalCore,-40)){
+      const {actor}=request.pending[0]!;
+      emitWaterArrival511(w,{pawnId:actor.id,x:actor.x,z:actor.z,core,kind:'mist',large:request.large});
+    }
+    queue.nextCore=nextWaterPresentationFrontier511(queue.requests,core+1);
+  }
 }
 
 /** No roster search between deadlines. Each admitted request promotes one
@@ -71,19 +84,30 @@ export function enqueueWaterRequests481(w:World,requests:readonly WaterSpawnRequ
 export function advanceWaterSpawns481(w:World,core=effectiveCore297(w)):boolean {
   const calendar=w.raids,queue=calendar?.deferredWater481;
   if(!calendar||!queue||core<queue.nextCore)return false;
+  let spawned=false;
   const stand=w.schemaVersion<484?captureStandability(w):undefined;
   for(const request of queue.requests){
+    if(queue.presentation511&&core>=request.startedAtCore&&mapHashInterval481(core,request.mapUniqueId,request.intervalCore,-40)){
+      const {actor}=request.pending[0]!;
+      emitWaterArrival511(w,{pawnId:actor.id,x:actor.x,z:actor.z,core,kind:'mist',large:request.large});
+    }
     if(core<request.nextCore)continue;
     const row=request.pending[0]!;
     if(!stand||stand(row.actor)){
+      spawned=true;
       request.pending.shift();promoteWaterOriginal481(w,request,row,core);
-      w.events.push({tick:w.tick,type:'command',message:'Un mécanoïde émerge de l’eau.'});
-      if(w.events.length>80)w.events.shift();
+      if(w.schemaVersion<WATER_ARRIVAL_PRESENTATION_SCHEMA_511){
+        w.events.push({tick:w.tick,type:'command',message:'Un mécanoïde émerge de l’eau.'});
+        if(w.events.length>80)w.events.shift();
+      }
     }
     request.nextCore=nextMapHashTick481(core+1,request.mapUniqueId,request.intervalCore);
   }
   queue.requests=queue.requests.filter(r=>r.pending.length);
-  if(queue.requests.length)queue.nextCore=Math.min(...queue.requests.map(r=>r.nextCore));
+  if(queue.requests.length){
+    if(w.schemaVersion>=WATER_ARRIVAL_PRESENTATION_SCHEMA_511)queue.presentation511=true;
+    queue.nextCore=queue.presentation511?nextWaterPresentationFrontier511(queue.requests,core+1):Math.min(...queue.requests.map(r=>r.nextCore));
+  }
   else delete calendar.deferredWater481;
-  return true;
+  return w.schemaVersion>=WATER_ARRIVAL_PRESENTATION_SCHEMA_511?spawned:true;
 }

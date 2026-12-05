@@ -146,6 +146,9 @@ export class ActionParticleLayer {
   private resourceIndex: { source?: readonly World['resources'][number][]; map: Map<number, World['resources'][number]> } = { map: new Map() };
   private phaseSubjects297:{base:World;rows:ParticleSubject297[]}|undefined;
   private shieldEventTail397:WorldEvent|undefined;
+  private waterEventTail511:WorldEvent|undefined;
+  private waterEventCore511=-1;
+  private waterEventReady511=false;
   private shieldEventCore397=-1;
   private shieldEventReady397=false;
   readonly phaseMetrics297={rows:0,skipped:0};
@@ -224,6 +227,7 @@ export class ActionParticleLayer {
     this.source = source;
     const lookup = this.lookup(world,phase), tick = world.tick;
     this.adoptShieldEvents397(world.events);
+    this.adoptWaterEvents511(world.events);
     const previous = this.emitters;this.emitters = [];
     const base=phase?.base,held=this.phaseSubjects297;
     const sparse=!!(base&&held?.base===base&&readSnapshotChanges(base,base)!==undefined&&isActorPlaybackWorld435(base)&&isActorPlaybackWorld435(world)&&Object.isFrozen(world.pawns)&&world.pawns.length===held.rows.length&&world.pawns.every((p,i)=>p.id===held.rows[i]!.pawn.id)&&world.structures===base.structures&&world.wildlife===base.wildlife&&world.fires===base.fires&&world.tiles===base.tiles&&world.width===base.width&&world.height===base.height&&phase?.piles&&phase.jobs);
@@ -312,6 +316,7 @@ export class ActionParticleLayer {
     this.events.length = 0;
     this.phaseSubjects297 = undefined;
     this.shieldEventTail397=undefined;this.shieldEventCore397=-1;this.shieldEventReady397=false;
+    this.waterEventTail511=undefined;this.waterEventCore511=-1;this.waterEventReady511=false;
     this.dirty = true;
   }
   prepareForCompile(): () => void {
@@ -336,6 +341,22 @@ export class ActionParticleLayer {
         {x:event.x,y:0,z:event.z,yaw:Math.atan2(event.dx,event.dz)});
     }
     this.shieldEventTail397=tail;this.shieldEventReady397=true;
+  }
+
+  private adoptWaterEvents511(rows:readonly WorldEvent[]):void {
+    const tail=rows.at(-1);
+    if(this.waterEventReady511&&tail===this.waterEventTail511)return;
+    const anchor=this.waterEventTail511?rows.lastIndexOf(this.waterEventTail511):-1,previous=this.waterEventCore511;
+    for(let i=anchor+1;i<rows.length;i++){
+      const event=rows[i]!.waterArrival511;
+      if(!event||anchor<0&&event.core<=previous)continue;
+      this.waterEventCore511=Math.max(this.waterEventCore511,event.core);
+      if(!this.waterEventReady511)continue;
+      this.addEvent({action:event.kind==='mist'?'water-arrival-mist':event.large?'water-arrival-large':'water-arrival-small',
+        tick:event.core/10,tx:event.x,tz:event.z,ty:.03,tint:0xb8d8d6},event.pawnId,-1,
+        {x:event.x,y:.03,z:event.z,yaw:0});
+    }
+    this.waterEventTail511=tail;this.waterEventReady511=true;
   }
 
   private addEvent(event: ActionParticleEvent, pawnId:number, row: number, pose?:CachedActorPose): void {

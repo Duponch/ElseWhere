@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 510 as const;
+export const SCHEMA_VERSION = 511 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -247,7 +247,7 @@ export interface Pawn extends Cell {serviceTask439?:import('./service-order-stat
   motion?: import('./movement.ts').TravelSegment | null;
   planCooldown: number;
 }
-export interface WorldEvent { tick: number; type: 'job' | 'need' | 'command'; message: string; shieldImpact397?:import('./shield-impact-397.ts').ShieldImpact397 }
+export interface WorldEvent { tick: number; type: 'job' | 'need' | 'command'; message: string; shieldImpact397?:import('./shield-impact-397.ts').ShieldImpact397; waterArrival511?:import('./water-arrival-presentation-511.ts').WaterArrivalEvent511 }
 export interface World {
   /** Latest external injury to a player human on this map, in committed Core ticks. */
   lastColonistHarmCore486?:number;
