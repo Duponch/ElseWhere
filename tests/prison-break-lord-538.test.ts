@@ -12,7 +12,7 @@ import {fixtureBuilding} from './scenarios/deconstruction.ts';
 import {newDoorState} from '../src/sim/door-rules.ts';
 import {PRISON_BREAK_REGIONS_SCHEMA_543} from '../src/sim/prison-break-regions-543.ts';
 import {nextPrisonBreakRandom} from '../src/sim/prison-break-state.ts';
-import type {World} from '../src/sim/types.ts';
+import type {Structure,World} from '../src/sim/types.ts';
 
 function fixture(){
  const {world:w,patientId}=recruitmentUiFixture(),a=w.pawns.find(p=>p.id===patientId)!;
@@ -76,9 +76,11 @@ test('loss before arrival breaks formation immediately, preserving the captured 
 
 test('a selected cell on the far side of a sealed barrier forms a separate Lord and keeps the original initiator',()=>{
  const {w,a,b}=fixture();
- for(let z=0;z<w.height;z++)fixtureBuilding(w,'wall',15,z).material='wood';
+ for(let z=0;z<w.height;z++){
+  const wall:Structure=fixtureBuilding(w,'wall',15,z);wall.material='wood';
+ }
  for(let z=8;z<=12;z++)for(let x=20;x<=24;x++)if(x===20||x===24||z===8||z===12){
-  const door=x===20&&z===10,structure=fixtureBuilding(w,door?'door':'wall',x,z);
+  const door=x===20&&z===10,structure:Structure=fixtureBuilding(w,door?'door':'wall',x,z);
   structure.material='wood';if(door)structure.door=newDoorState(w.tick);
  }
  b.x=22;b.z=10;
@@ -98,7 +100,11 @@ test('a selected cell on the far side of a sealed barrier forms a separate Lord 
  expect(left).toMatchObject({initiatorId:a.id,memberIds:[a.id]});
  expect(right).toMatchObject({initiatorId:a.id,memberIds:[b.id]});
  expect(left.exit.x).toBeLessThan(15);expect(right.exit.x).toBeGreaterThan(15);
- const saved=serializeWorld(w);
- expect(serializeWorld(deserializeWorld(saved))).toBe(saved);
+ const saved=serializeWorld(w),resumed=deserializeWorld(saved);
+ expect(serializeWorld(resumed)).toBe(saved);
  expect(()=>deserializeWorld(asOldSchema(saved,PRISON_BREAK_REGIONS_SCHEMA_543-1))).toThrow(/Invalid or future prison-break Lord/);
+ for(let ticks=0;ticks<600&&w.prisonBreakLords538;ticks++){stepWorld(w);stepWorld(resumed);}
+ expect(w.prisonBreakLords538).toBeUndefined();
+ expect(w.prisonDepartures?.map(p=>p.pawnId).sort((a,b)=>a-b)).toEqual([a.id,b.id].sort((a,b)=>a-b));
+ expect(serializeWorld(resumed)).toBe(serializeWorld(w));
 });

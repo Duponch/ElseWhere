@@ -4,14 +4,14 @@ import {newMiniTurretState} from '../src/sim/mini-turret-state.ts';
 import {PRISON_BREAK_AVOIDANCE_SCHEMA_544} from '../src/sim/prison-break-avoidance-544.ts';
 import {startPrisonBreak} from '../src/sim/prison-break.ts';
 import {deserializeWorld,serializeWorld} from '../src/sim/serialization.ts';
-import type {World} from '../src/sim/types.ts';
+import type {Structure,World} from '../src/sim/types.ts';
 import {fixtureBuilding} from './scenarios/deconstruction.ts';
 import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema.ts';
 import {recruitmentUiFixture} from './scenarios/prison-camp.ts';
 
 test('the hostile escape Lord charges the live turret grid only during its mandate',()=>{
  const {world,patientId}=recruitmentUiFixture(),prisoner=world.pawns.find(p=>p.id===patientId)!;
- const turret=fixtureBuilding(world,'mini-turret',18,22);
+ const turret:Structure=fixtureBuilding(world,'mini-turret',18,22);
  turret.material='steel';turret.power={on:false,parentId:null};turret.turret=newMiniTurretState();
  const exposed=22*world.width+19;
  const base=serializeWorld(world),historical=asOldSchema(base,PRISON_BREAK_AVOIDANCE_SCHEMA_544-1);
