@@ -47,7 +47,7 @@ export class FixedTreeTextureSurface {
   validateTextureSurfaceAssets(pastel);this.surface=createTextureSurface(pastel,options);
   this.releaseSettings=context.trackSharedPaintSettingsRefresh(()=>this.synchronize());
  }
- private compatible():boolean{return!this.context.reliefEnabled&&!this.context.wearEnabled&&!this.context.pastelInk;}
+ private compatible():boolean{return!this.context.reliefEnabled&&!this.context.wearEnabled&&!this.context.pastelEffects;}
  private assets(state:State):TextureSurfaceAssets{
   const catalog=state.catalog;if(!catalog)throw Error('Named Gouache bank absent');
   return{texture:catalog.texture,uvAddress:'chart',slots:catalog.slots,assertCurrent:()=>catalog.assertCurrent()};

@@ -93,8 +93,8 @@ export function activeStyleControls(preferences:GraphicsStylePreferences):Pastel
  if(preferences.style==='origami'){const {impasto,blackEdges,edges,edgeWidth,strokeImperfection,wear,contourImperfection}=preferences;return {impasto,blackEdges,edges,edgeWidth,strokeImperfection,wear,contourImperfection};}
  return preferences.pastel??DEFAULT_PASTEL_STYLE_CONTROLS;
 }
-/** The controls a Pastel picture supports so far: the ink contours. */
-export const PASTEL_STYLE_CONTROL_KEYS:readonly OrigamiControlKey[]=['blackEdges','edges','edgeWidth','strokeImperfection'];
+/** Pastel offers the same seven controls as Gouache, each with its own value. */
+export const PASTEL_STYLE_CONTROL_KEYS:readonly OrigamiControlKey[]=ORIGAMI_STYLE_CONTROLS.map(control=>control.key);
 /** Ink opacity of a set of controls, composed as the renderer's
  * referenceEdgeVisuals does: the carton lines (thinned by the wear span) or the
  * black ink, whichever is stronger. Zero draws no stroke at all. */
@@ -105,6 +105,25 @@ export function styleLineAlpha(controls:Pick<PastelStyleControls,'edges'|'wear'|
 /** Pastel draws ink only once the player raises one of its own contours. */
 export function pastelInkActive(preferences:GraphicsStylePreferences):boolean{
  return preferences.style!=='origami'&&styleLineAlpha(activeStyleControls(preferences))>0;
+}
+/** Pastel's own relief: a bump from the generic Gouache paper and paint. */
+export function pastelReliefActive(preferences:GraphicsStylePreferences):boolean{
+ return preferences.style!=='origami'&&activeStyleControls(preferences).impasto>0;
+}
+/** Pastel needs the generic paper (colour, fill coverage, heights) once its
+ * fill imperfection or its relief is raised. */
+export function pastelPaperActive(preferences:GraphicsStylePreferences):boolean{
+ const controls=activeStyleControls(preferences);
+ return preferences.style!=='origami'&&(controls.impasto>0||controls.contourImperfection>0);
+}
+/** Pastel's own edge wear: the same wear shells as Gouache, shown in Pastel. */
+export function pastelWearActive(preferences:GraphicsStylePreferences):boolean{
+ return preferences.style!=='origami'&&activeStyleControls(preferences).wear>0;
+}
+/** Any raised Pastel effect: the opaque Pastel copies, which carry none of
+ * them, give way to the Source graphs. */
+export function pastelEffectsActive(preferences:GraphicsStylePreferences):boolean{
+ return pastelInkActive(preferences)||pastelPaperActive(preferences)||pastelWearActive(preferences);
 }
 /** Width and irregularity baked into the prepared stroke tables. Pastel's own
  * values apply only while its ink shows: otherwise a style switch would
@@ -126,14 +145,17 @@ export function parseGraphicsStylePreferences(raw:string|null):GraphicsStylePref
  try{return normalizeGraphicsStylePreferences(raw===null?undefined:JSON.parse(raw));}catch{return normalizeGraphicsStylePreferences(undefined);}
 }
 
-export type GraphicsStylePipelineKey=`surface:${'relief'|'flat'}:${'wear'|'no-wear'}${''|':pastel-ink'}`;
+export type GraphicsStylePipelineKey=`surface:${'relief'|'flat'}:${'wear'|'no-wear'}${''|':pastel-ink'}${''|':pastel-paper'}${''|':pastel-relief'}`;
 /** Material features alone determine shader structure. Choosing another set
  * of texture images never selects a renderer or a different model pipeline.
- * Pastel ink is a feature boundary too: the opaque Pastel copies, which carry
- * no stroke, give way to the Source graphs that draw it. */
+ * Raised Pastel effects are feature boundaries too: the opaque Pastel copies,
+ * which carry none of them, give way to the Source graphs that draw them.
+ * The relief segment stays Gouache's (it owns the Gouache height graph); the
+ * wear segment covers both styles, since both draw the same wear shells. */
 export function graphicsStylePipelineKey(value:unknown):GraphicsStylePipelineKey {
  const settings=normalizeGraphicsStylePreferences(value);
- return `surface:${settings.impasto===0?'flat':'relief'}:${settings.wear===0?'no-wear':'wear'}${pastelInkActive(settings)?':pastel-ink':''}`;
+ const wear=settings.wear>0||pastelWearActive(settings);
+ return `surface:${settings.impasto===0?'flat':'relief'}:${wear?'wear':'no-wear'}${pastelInkActive(settings)?':pastel-ink':''}${pastelPaperActive(settings)?':pastel-paper':''}${pastelReliefActive(settings)?':pastel-relief':''}`;
 }
 export function requiresGraphicsStyleRebuild(previous:unknown,next:unknown):boolean {
  return graphicsStylePipelineKey(previous)!==graphicsStylePipelineKey(next);

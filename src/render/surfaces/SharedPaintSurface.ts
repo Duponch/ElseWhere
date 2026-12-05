@@ -83,11 +83,21 @@ function inkedColor(context:GraphicsStyleContext,options:SharedPaintSurfaceOptio
  return Fn(()=>{const result=vec3(0).toVar();result.assign(selected);If(context.strokeEncoding.greaterThan(0),()=>{result.assign(stroke(result));});return result;})();
 }
 
+/** Pastel's colour, over its own generic paper once its fill imperfection or
+ * relief is raised (a feature boundary). At zero it is the untouched value.
+ * The paper reads its own metric and mask: a fragment variable initialized in
+ * the Gouache branch must not be shared with the Pastel branch. */
+function pastelColor(context:GraphicsStyleContext,options:SharedPaintSurfaceOptions,raw:THREE.Node<'vec2'>):THREE.Node<'vec3'>{
+ if(!context.pastelPaperEnabled)return options.pastel;
+ return context.pastelPaper.colorNode(options.pastel,options.base,faceMaskAt(options,raw,physicalPaintMetric(raw,options.surfacePosition)));
+}
+
 /** Actor callers can use the expression without changing their material class.
  * The uniform branch selects data encoding, not a renderer or model factory. */
 export function sharedPaintColorNode(options:SharedPaintSurfaceOptions):THREE.Node<'vec3'>{
  if(!options.context)return options.pastel;
- return inkedColor(options.context,options,paintColorForEncoding(options.context,options.pastel,surfaceColor(options,paintInputs(options))));
+ const inputs=paintInputs(options);
+ return inkedColor(options.context,options,paintColorForEncoding(options.context,pastelColor(options.context,options,inputs.raw),surfaceColor(options,inputs)));
 }
 
 /** One live style selector, also used by opaque surfaces without a paper face. */
@@ -102,17 +112,29 @@ function configureSharedPaintSurface(material:THREE.NodeMaterial,options:SharedP
  material.vertexColors=false;
  if(!options.context){material.colorNode=options.pastel;if(options.surfaceNormal)material.normalNode=options.surfaceNormal;return;}
  const context=options.context,inputs=paintInputs(options),painted=surfaceColor(options,inputs);
- material.colorNode=inkedColor(context,options,paintColorForEncoding(context,options.pastel,painted));
- if(context.reliefEnabled){
+ material.colorNode=inkedColor(context,options,paintColorForEncoding(context,pastelColor(context,options,inputs.raw),painted));
+ if(context.reliefEnabled||context.pastelReliefEnabled){
   // Color and normal are independently built/gated graphs. Share their vertex
   // inputs, but not a lazily initialized fragment variable owned by the other
   // graph's branch. Each positive-relief probe shares this local metric.
   const metric=physicalPaintMetric(inputs.raw,options.surfacePosition).toVar(),density=metric.x.mul(metric.z).max(1e-20).sqrt().reciprocal(),pigment=options.pigmentUv??applyPhysicalPaintMetric(inputs.raw,metric,density);
   const mask=faceMaskAt(options,inputs.raw,metric),maskX=faceMaskAt(options,inputs.raw.add(inputs.raw.dFdx()),metric),maskY=faceMaskAt(options,inputs.raw.add(inputs.raw.dFdy()),metric);
-  const sample=context.facePaintNode(pigment,mask,inputs.ids.x,inputs.ids.y,true,true,inputs.genericOnly,inputs.gameStaticBank0,options.coverage?.(mask,inputs.ids.y)),dx=applyPhysicalPaintMetric(inputs.raw.dFdx(),metric,density),dy=applyPhysicalPaintMetric(inputs.raw.dFdy(),metric,density),
-   hx=context.faceHeightNode(pigment.add(dx),maskX,inputs.ids.x,inputs.ids.y,inputs.genericOnly,inputs.gameStaticBank0,options.coverage?.(maskX,inputs.ids.y,'x')),hy=context.faceHeightNode(pigment.add(dy),maskY,inputs.ids.x,inputs.ids.y,inputs.genericOnly,inputs.gameStaticBank0,options.coverage?.(maskY,inputs.ids.y,'y'));
-  const normal=options.surfaceNormal??normalView,bumped=referencePaintBumpNormal(sample.a,hx,hy,context.impasto.mul(.035),normal);
-  material.normalNode=Fn(()=>{const result=vec3(normal).toVar();If(context.surfaceEncoding.greaterThan(float(0)),()=>{result.assign(bumped);});return result;})();
+  const dx=applyPhysicalPaintMetric(inputs.raw.dFdx(),metric,density),dy=applyPhysicalPaintMetric(inputs.raw.dFdy(),metric,density),normal=options.surfaceNormal??normalView;
+  // Gouache relief: its paint and paper heights. Pastel relief: the same
+  // probes over Pastel's own generic paper. Each style shows only its own.
+  const gouache=context.reliefEnabled?(()=>{
+   const sample=context.facePaintNode(pigment,mask,inputs.ids.x,inputs.ids.y,true,true,inputs.genericOnly,inputs.gameStaticBank0,options.coverage?.(mask,inputs.ids.y)),
+    hx=context.faceHeightNode(pigment.add(dx),maskX,inputs.ids.x,inputs.ids.y,inputs.genericOnly,inputs.gameStaticBank0,options.coverage?.(maskX,inputs.ids.y,'x')),hy=context.faceHeightNode(pigment.add(dy),maskY,inputs.ids.x,inputs.ids.y,inputs.genericOnly,inputs.gameStaticBank0,options.coverage?.(maskY,inputs.ids.y,'y'));
+   return referencePaintBumpNormal(sample.a,hx,hy,context.impasto.mul(.035),normal);
+  })():undefined;
+  // Pastel builds its own metric: the variables above are initialized inside
+  // the Gouache branch that reads them first.
+  const pastel=context.pastelReliefEnabled?(()=>{
+   const own=physicalPaintMetric(inputs.raw,options.surfacePosition),ownDensity=own.x.mul(own.z).max(1e-20).sqrt().reciprocal(),paint=options.pigmentUv??applyPhysicalPaintMetric(inputs.raw,own,ownDensity);
+   const ownDx=applyPhysicalPaintMetric(inputs.raw.dFdx(),own,ownDensity),ownDy=applyPhysicalPaintMetric(inputs.raw.dFdy(),own,ownDensity),paper=context.pastelPaper;
+   return referencePaintBumpNormal(paper.heightNode(faceMaskAt(options,inputs.raw,own),paint),paper.heightNode(faceMaskAt(options,inputs.raw.add(inputs.raw.dFdx()),own),paint.add(ownDx)),paper.heightNode(faceMaskAt(options,inputs.raw.add(inputs.raw.dFdy()),own),paint.add(ownDy)),context.impasto.mul(.035),normal);
+  })():undefined;
+  material.normalNode=Fn(()=>{const result=vec3(normal).toVar(),gate=If(context.surfaceEncoding.greaterThan(float(0)),()=>{if(gouache)result.assign(gouache);});if(pastel)gate.Else(()=>{result.assign(pastel);});return result;})();
   installGlobalReliefLod(material,context.reliefLod!);
  }else{material.normalNode=options.surfaceNormal??null;Reflect.set(material,'normalMap',null);Reflect.set(material,'bumpMap',null);}
 }

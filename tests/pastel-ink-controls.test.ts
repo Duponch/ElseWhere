@@ -7,8 +7,8 @@ import * as THREE from 'three/webgpu';
 import {GraphicsStyleContext} from '../src/render/graphics-style';
 import {referenceEdgeVisuals} from '../src/render/origami/reference-edges';
 import {
- DEFAULT_GRAPHICS_STYLE_PREFERENCES as defaults,DEFAULT_PASTEL_STYLE_CONTROLS,activeStyleControls,effectiveGraphicsStylePreferences,graphicsStylePipelineKey,normalizeGraphicsStylePreferences,
- pastelInkActive,requiresGraphicsStyleRebuild,strokeTableControls,styleLineAlpha,type GraphicsStylePreferences,
+ DEFAULT_GRAPHICS_STYLE_PREFERENCES as defaults,DEFAULT_PASTEL_STYLE_CONTROLS,ORIGAMI_STYLE_CONTROLS,PASTEL_STYLE_CONTROL_KEYS,activeStyleControls,effectiveGraphicsStylePreferences,graphicsStylePipelineKey,normalizeGraphicsStylePreferences,
+ pastelEffectsActive,pastelInkActive,pastelPaperActive,pastelReliefActive,pastelWearActive,requiresGraphicsStyleRebuild,strokeTableControls,styleLineAlpha,type GraphicsStylePreferences,
 } from '../src/ui3d/native-preferences';
 
 const pastel=(controls:Partial<typeof DEFAULT_PASTEL_STYLE_CONTROLS>={}):GraphicsStylePreferences=>normalizeGraphicsStylePreferences({...defaults,style:'default',pastel:{...DEFAULT_PASTEL_STYLE_CONTROLS,...controls}});
@@ -75,4 +75,72 @@ test('the shared ink uniforms follow the active style and leave Gouache unchange
  // Back to Gouache: its own values are intact.
  context.update(gouache());
  expect(read()).toEqual(original);
+});
+
+test('Pastel offers all seven controls, and its relief, fill and wear are its own features',()=>{
+ expect(PASTEL_STYLE_CONTROL_KEYS).toEqual(ORIGAMI_STYLE_CONTROLS.map(control=>control.key));
+ // At zero (and in Gouache, whatever Pastel stores) nothing is raised.
+ for(const preferences of [pastel(),gouache(),{...pastel({impasto:1,wear:1,contourImperfection:1}),style:'origami'} as GraphicsStylePreferences]){
+  expect(pastelEffectsActive(preferences)).toBe(false);expect(pastelPaperActive(preferences)).toBe(false);expect(pastelReliefActive(preferences)).toBe(false);expect(pastelWearActive(preferences)).toBe(false);
+ }
+ expect(pastelPaperActive(pastel({contourImperfection:.4}))).toBe(true);expect(pastelReliefActive(pastel({contourImperfection:.4}))).toBe(false);
+ expect(pastelPaperActive(pastel({impasto:.8}))).toBe(true);expect(pastelReliefActive(pastel({impasto:.8}))).toBe(true);
+ expect(pastelWearActive(pastel({wear:.5}))).toBe(true);expect(pastelEffectsActive(pastel({wear:.5}))).toBe(true);
+ // Pipeline: Pastel's fill and relief are boundaries; its wear joins the shared wear segment.
+ expect(graphicsStylePipelineKey(pastel({contourImperfection:.4}))).toBe('surface:relief:wear:pastel-paper');
+ expect(graphicsStylePipelineKey(pastel({impasto:.8}))).toBe('surface:relief:wear:pastel-paper:pastel-relief');
+ expect(graphicsStylePipelineKey(pastel({wear:.5}))).toBe('surface:relief:wear');
+ const flatGouache=normalizeGraphicsStylePreferences({...defaults,style:'default',impasto:0,wear:0,pastel:{...DEFAULT_PASTEL_STYLE_CONTROLS}});
+ expect(graphicsStylePipelineKey(flatGouache)).toBe('surface:flat:no-wear');
+ expect(graphicsStylePipelineKey({...flatGouache,pastel:{...DEFAULT_PASTEL_STYLE_CONTROLS,wear:.5}})).toBe('surface:flat:wear');
+ expect(graphicsStylePipelineKey({...flatGouache,style:'origami',pastel:{...DEFAULT_PASTEL_STYLE_CONTROLS,wear:.5,impasto:1}})).toBe('surface:flat:no-wear');
+ // Moving a raised value is not a boundary; raising or lowering one is.
+ expect(requiresGraphicsStyleRebuild(pastel({contourImperfection:.4}),pastel({contourImperfection:.9}))).toBe(false);
+ expect(requiresGraphicsStyleRebuild(pastel(),pastel({contourImperfection:.4}))).toBe(true);
+});
+
+test('Pastel wear and relief drive the shared wear shells and bump, Gouache keeps its own',()=>{
+ const context=new GraphicsStyleContext(gouache());
+ const read=()=>({impasto:context.impasto.value,span:context.contourSpan.value,wear:context.wearOpacity.value,relief:context.reliefEnabled,wearOn:context.wearEnabled});
+ const original=read(),shell=new THREE.Object3D(),release=context.trackEdgeObject(shell,'wear');
+ const gouacheShows=referenceEdgeVisuals(defaults.edges,defaults.wear,defaults.contourImperfection).showWear;
+ expect(shell.visible).toBe(gouacheShows);
+ // Pastel at zero: the hidden shells keep Gouache's span, nothing re-expands.
+ context.update(pastel());
+ expect(read()).toEqual({...original,impasto:0});expect(shell.visible).toBe(false);expect(context.pastelEffects).toBe(false);
+ // Pastel's own wear, shown on the carton edges it reveals.
+ context.update(pastel({edges:.5,wear:.6,contourImperfection:.5}));
+ const visuals=referenceEdgeVisuals(.5,.6,.5);
+ expect(context.wearEnabled).toBe(true);expect(context.pastelWearEnabled).toBe(true);expect(context.pastelEffects).toBe(true);
+ expect(context.contourSpan.value).toBeCloseTo(visuals.contourSpan,6);expect(context.wearOpacity.value).toBeCloseTo(visuals.wearOpacity,6);
+ expect(shell.visible).toBe(visuals.showWear);expect(visuals.showWear).toBe(true);
+ // Pastel relief: its own strength and a relief LOD, Gouache's height graph untouched.
+ context.update(pastel({impasto:.8}));
+ expect(context.impasto.value).toBe(.8);expect(context.pastelReliefEnabled).toBe(true);expect(context.reliefLod).toBeDefined();expect(shell.visible).toBe(false);
+ // Back to Gouache: its own values are intact.
+ context.update(gouache());
+ expect(read()).toEqual(original);expect(shell.visible).toBe(gouacheShows);expect(context.pastelPaperEnabled).toBe(false);
+ release();context.dispose();
+});
+
+test('Pastel paper is baked only while its fill or relief is raised, and a fill change replays the mask',()=>{
+ vi.useFakeTimers();
+ try{
+  const context=new GraphicsStyleContext(pastel());
+  expect(context.pastelPaper.state).toBeUndefined();
+  context.update(pastel({contourImperfection:.4}));
+  expect(context.pastelPaperEnabled).toBe(true);expect(context.pastelPaper.state).toEqual({fill:.4,relief:false});
+  // The fill slider waits for a short pause, like Gouache's.
+  context.update(pastel({contourImperfection:.7}));
+  expect(context.pastelPaper.state).toEqual({fill:.4,relief:false});
+  vi.advanceTimersByTime(80);
+  expect(context.pastelPaper.state).toEqual({fill:.7,relief:false});
+  // Relief needs the heights: a fresh bake.
+  context.update(pastel({contourImperfection:.7,impasto:.5}));
+  expect(context.pastelPaper.state).toEqual({fill:.7,relief:true});
+  // Gouache and Pastel at zero own no paper.
+  context.update(gouache());expect(context.pastelPaper.state).toBeUndefined();
+  context.update(pastel());expect(context.pastelPaper.state).toBeUndefined();
+  context.dispose();
+ }finally{vi.useRealTimers();}
 });

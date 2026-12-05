@@ -39,7 +39,7 @@ previewPreferences.personalizedTextures=drawingsControl.checked;
 const paintSettings=document.createElement('details');paintSettings.className='catalog-paint-settings';
 const paintSummary=document.createElement('summary');paintSummary.textContent='Réglages Gouache';paintSettings.append(paintSummary);
 const paintInputs:HTMLInputElement[]=[],paintLabels:HTMLLabelElement[]=[];let paintRefreshTimer:ReturnType<typeof setTimeout>|undefined;
-/** Each style has its own values: Pastel shows only its contour controls. */
+/** Each style has its own values of the same controls. */
 function syncPaintInputs(preferences:GraphicsStylePreferences):void{
   const values=activeStyleControls(preferences),origami=preferences.style==='origami';paintSummary.textContent=origami?'Réglages Gouache':'Réglages Pastel';
   for(const[i,input]of paintInputs.entries()){const control=ORIGAMI_STYLE_CONTROLS[i]!;paintLabels[i]!.hidden=!origami&&!PASTEL_STYLE_CONTROL_KEYS.includes(control.key);input.value=String(values[control.key]);(input.nextElementSibling as HTMLOutputElement).value=formatOrigamiStyleValue(control,values[control.key]);}

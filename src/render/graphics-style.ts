@@ -5,7 +5,8 @@ import {metadataTexel} from './surfaces/MetadataTexel';
 import {SharedSurfacePreparationRegistry,SurfacePreparationSuperseded} from './surfaces/SharedSurfacePreparation';
 import {PreparedFaceStrokes} from './surfaces/PreparedFaceStrokes';
 import {REFERENCE_PAINTER_SOURCE_SHA256} from './origami/reference-painter';
-import {DEFAULT_GRAPHICS_STYLE_PREFERENCES,normalizeGraphicsStylePreferences,graphicsStylePipelineKey,activeStyleControls,type GraphicsStylePreferences,type GraphicsStylePipelineKey} from '../ui3d/native-preferences';
+import {DEFAULT_GRAPHICS_STYLE_PREFERENCES,normalizeGraphicsStylePreferences,graphicsStylePipelineKey,activeStyleControls,pastelReliefActive,pastelPaperActive,pastelWearActive,type GraphicsStylePreferences,type GraphicsStylePipelineKey} from '../ui3d/native-preferences';
+import {PastelPaper} from './surfaces/PastelPaper';
 import {packReferencePaintPixels,type ReferenceEdgePixels,type ReferencePaintDescriptor} from './origami/reference-paint-library';
 import {referenceEdgeVisuals,type ReferenceEdgeVisuals} from './origami/reference-edges';
 import {BASE_REFERENCE_PAINT_DESCRIPTORS,PROTECTED_REFERENCE_PAINT_DESCRIPTORS,humanBaseProfileIds,humanVariantDescriptor,GENERIC_REFERENCE_PROFILE} from './origami/reference-profiles';
@@ -56,7 +57,12 @@ export class GraphicsStyleContext {
  readonly preparedStrokes:PreparedFaceStrokes;
  preferences:GraphicsStylePreferences;
  pipelineKey:GraphicsStylePipelineKey;
+ /** Gouache relief: its height graphs and paper height bake. */
  reliefEnabled:boolean;
+ /** Pastel's own effects, built only while Pastel is shown and raised. */
+ pastelReliefEnabled=false;pastelPaperEnabled=false;pastelWearEnabled=false;
+ /** Generic paper (colour, fill coverage, heights) for Pastel's fill and relief. */
+ readonly pastelPaper=new PastelPaper(()=>{this.surfacePreparation.invalidate();for(const refresh of this.sharedPaintSettingsRefreshers)refresh();});
  reliefLod:GlobalReliefLod|undefined;
  // All these settings have one renderer-wide owner, written before the real
  // draw/preparation transaction. The same native render-group buffer can be
@@ -81,6 +87,8 @@ export class GraphicsStyleContext {
  readonly strokeImperfection=uniform(.45).setGroup(renderGroup);
  readonly brushColor=uniform(new THREE.Color(0x241c18)).setGroup(renderGroup);
  edgeVisuals:ReferenceEdgeVisuals=referenceEdgeVisuals();
+ /** Wear look of the shown style: Gouache's, or Pastel's own once raised. */
+ wearVisuals:ReferenceEdgeVisuals=this.edgeVisuals;
  private colorArray?:THREE.DataArrayTexture;private readonly banks:THREE.DataArrayTexture[]=[];
  private paperArray?:THREE.DataArrayTexture;private coverageArray?:THREE.DataArrayTexture;
  private paperHeightArray?:THREE.DataArrayTexture;
@@ -203,7 +211,11 @@ export class GraphicsStyleContext {
  }
  get treeContourImperfection():number{return this.preferences.treeFillImperfection?this.preferences.contourImperfection:0;}
  get personalizedPaintCpuBytes():number{let bytes=0;for(const original of this.animalPigmentOriginals.values())bytes+=original.rgb.byteLength+(original.authoredRgb?.byteLength??0);return bytes;}
- get wearEnabled():boolean{return this.preferences.wear>0;}
+ get wearEnabled():boolean{return this.preferences.wear>0||this.pastelWearEnabled;}
+ /** Relief of the wear shells: Gouache's, or Pastel's own. */
+ get wearRelief():boolean{return this.reliefEnabled||this.pastelReliefEnabled;}
+ /** Raised Pastel effects that the opaque Pastel copies do not carry. */
+ get pastelEffects():boolean{return this.pastelInk||this.pastelPaperEnabled||this.pastelWearEnabled;}
  /** Feature changes rebuild nodes on the same material; image changes do not.
   * Callers release their registration when that material is disposed. */
  trackSharedSurfaceRefresh(refresh:()=>void):()=>void{this.sharedSurfaceRefreshers.add(refresh);return()=>{this.sharedSurfaceRefreshers.delete(refresh);};}
@@ -220,20 +232,26 @@ export class GraphicsStyleContext {
   const previousPaintSettings=JSON.stringify(this.preferences),next=normalizeGraphicsStylePreferences(settings);
   const personalizedChanged=next.personalizedTextures!==this.preferences.personalizedTextures;
   const previousContourSpan=this.contourSpan.value;
-  const key=graphicsStylePipelineKey(next),featuresChanged=key!==this.pipelineKey,reliefChanged=this.reliefEnabled!==(next.impasto>0);
-  this.pipelineKey=key;this.reliefEnabled=next.impasto>0;
-  if(reliefChanged){this.reliefLod=createGlobalReliefLod(this.reliefEnabled);this.repaintRequested=true;if(!this.reliefEnabled){this.paperHeightArray?.dispose();this.paperHeightArray=undefined;}}
-  if(featuresChanged){this.edgePixelsPrepared=false;if(next.wear===0&&this.edgeMaps){this.edgeMaps.color?.dispose();this.edgeMaps.bump?.dispose();delete this.edgeMaps.color;delete this.edgeMaps.bump;}}
-  this.preferences=next;this.impasto.value=this.preferences.impasto;this.edges.value=this.preferences.edges;this.wear.value=this.preferences.wear;this.contour.value=this.preferences.contourImperfection;this.treeContour.value=this.treeContourImperfection;
+  const key=graphicsStylePipelineKey(next),featuresChanged=key!==this.pipelineKey,reliefChanged=this.reliefEnabled!==(next.impasto>0),pastelRelief=pastelReliefActive(next),lodChanged=this.wearRelief!==(next.impasto>0||pastelRelief);
+  this.pipelineKey=key;this.reliefEnabled=next.impasto>0;this.pastelReliefEnabled=pastelRelief;this.pastelPaperEnabled=pastelPaperActive(next);this.pastelWearEnabled=pastelWearActive(next);
+  // One relief LOD serves Gouache's relief and Pastel's own.
+  if(lodChanged)this.reliefLod=createGlobalReliefLod(this.wearRelief);
+  if(reliefChanged){this.repaintRequested=true;if(!this.reliefEnabled){this.paperHeightArray?.dispose();this.paperHeightArray=undefined;}}
+  if(featuresChanged){this.edgePixelsPrepared=false;if(!(next.wear>0||this.pastelWearEnabled)&&this.edgeMaps){this.edgeMaps.color?.dispose();this.edgeMaps.bump?.dispose();delete this.edgeMaps.color;delete this.edgeMaps.bump;}}
+  this.preferences=next;this.impasto.value=activeStyleControls(this.preferences).impasto;this.edges.value=this.preferences.edges;this.wear.value=this.preferences.wear;this.contour.value=this.preferences.contourImperfection;this.treeContour.value=this.treeContourImperfection;
   this.surfaceEncoding.value=this.origami?1:0;
   // Prepare all game pigments before play; an arriving species never starts a Canvas bake.
   if(this.origami&&!this.protectedDemandDeclared){this.paintPool.requireProfiles('protected-core43',Array.from({length:PROTECTED_REFERENCE_PAINT_DESCRIPTORS.length},(_,id)=>id));this.protectedDemandDeclared=true;}
   if(this.origami)this.requirePaint('all-game-best35',GAME_USED_BESTIARY_VIRTUAL_IDS);
   this.edgeVisuals=referenceEdgeVisuals(this.preferences.edges,this.preferences.wear,this.preferences.contourImperfection);
-  this.contourSpan.value=this.edgeVisuals.contourSpan;this.wearOpacity.value=this.edgeVisuals.wearOpacity;
+  // Pastel's wear follows its own controls once raised; otherwise the hidden
+  // shells keep Gouache's span, so showing Pastel never re-expands them.
+  const active=activeStyleControls(this.preferences),pastelVisuals=this.origami?undefined:referenceEdgeVisuals(active.edges,active.wear,active.contourImperfection);
+  this.wearVisuals=this.pastelWearEnabled&&pastelVisuals?pastelVisuals:this.edgeVisuals;
+  this.contourSpan.value=this.wearVisuals.contourSpan;this.wearOpacity.value=this.wearVisuals.wearOpacity;
   // Ink follows the active style's own controls: Gouache reads the flat
   // fields as before, Pastel its separate set (no ink until raised).
-  const active=activeStyleControls(this.preferences),lines=this.origami?this.edgeVisuals:referenceEdgeVisuals(active.edges,active.wear,active.contourImperfection);
+  const lines=pastelVisuals??this.edgeVisuals;
   this.blackEdges.value=active.blackEdges;
   this.edgeWidth.value=active.edgeWidth;
   this.strokeImperfection.value=active.strokeImperfection;
@@ -242,7 +260,8 @@ export class GraphicsStyleContext {
   this.lineOpacity.value=alpha;this.lineColor.value.set(0xd7b384).multiplyScalar(1-ink);
   this.brushColor.value.set(0xd7b384).lerp(new THREE.Color(0x241c18),ink);
   this.strokeEncoding.value=this.origami||alpha>0?1:0;
-  if(this.edgeMaps&&(this.origami||this.pastelInk))this.ensureEdgeMaps();
+  if(this.edgeMaps&&(this.origami||this.pastelInk||this.pastelWearEnabled))this.ensureEdgeMaps();
+  this.pastelPaper.update(this.pastelPaperEnabled,active.contourImperfection,this.pastelReliefEnabled);
   for(const entry of this.brushGeometries.values())if(entry.width!==this.preferences.edgeWidth||entry.roughness!==this.preferences.strokeImperfection){this.refreshBrushGeometry(entry.geometry);entry.width=this.preferences.edgeWidth;entry.roughness=this.preferences.strokeImperfection;}
   if(this.wearEnabled&&this.contourSpan.value!==previousContourSpan)for(const geometry of this.wearGeometries)this.expandWear(geometry);for(const [object,kind]of this.edgeObjects)this.refreshEdgeObject(object,kind);
   if(this.bakedFill>=0&&this.bakedFill!==this.preferences.contourImperfection){if(this.fillTimer)clearTimeout(this.fillTimer);this.fillTimer=setTimeout(()=>{this.fillTimer=undefined;this.repaintRequested=true;this.flushPaint();},60);}
@@ -271,7 +290,12 @@ export class GraphicsStyleContext {
  refreshBrushGeometry(geometry:THREE.BufferGeometry,startVertex=0,vertexCount=Infinity):void {const sphere=geometry.userData.referenceBrushConservativeSphere as THREE.Sphere|undefined;updateOrigamiBrushGeometry(geometry,this.preferences.edgeWidth,this.preferences.strokeImperfection,startVertex,vertexCount);if(sphere)geometry.boundingSphere=(geometry.boundingSphere??new THREE.Sphere()).copy(sphere);}
  trackEdgeObject(object:THREE.Object3D,kind:'line'|'wear'):()=>void{this.edgeObjects.set(object,kind);this.refreshEdgeObject(object,kind);return()=>this.untrackEdgeObject(object);}
  untrackEdgeObject(object:THREE.Object3D):void{this.edgeObjects.delete(object);}
- refreshEdgeObject(object:THREE.Object3D,kind=this.edgeObjects.get(object)):void{if(kind)object.visible=this.surfaceEncoding.value>0&&object.userData.origamiOwnerVisible!==false&&(kind==='line'?this.lineOpacity.value>0:this.edgeVisuals.showWear&&object.userData.origamiTexturesEnabled!==false);}
+ refreshEdgeObject(object:THREE.Object3D,kind=this.edgeObjects.get(object)):void{if(!kind)return;
+  // Ink lines follow the stroke switch; wear shows in Gouache, or in Pastel
+  // once its own wear is raised.
+  const shown=kind==='line'?this.strokeEncoding.value>0&&this.lineOpacity.value>0:(this.origami?this.surfaceEncoding.value>0&&this.edgeVisuals.showWear:this.pastelWearEnabled&&this.wearVisuals.showWear)&&object.userData.origamiTexturesEnabled!==false;
+  object.visible=shown&&object.userData.origamiOwnerVisible!==false;
+ }
  /** Flush pending palette work before returning material texture bindings. */
  flushPaint():void {
   if(!this.origami)return;if(this.admissionDepth)throw Error('Raster requested during paint discovery; discover all IDs before preparing.');
@@ -375,18 +399,18 @@ export class GraphicsStyleContext {
   if(!this.edgeMaps){const map=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1,THREE.RGBAFormat);map.flipY=false;map.colorSpace=THREE.NoColorSpace;map.wrapS=THREE.RepeatWrapping;map.wrapT=THREE.ClampToEdgeWrapping;map.magFilter=THREE.LinearFilter;map.minFilter=THREE.LinearMipmapLinearFilter;map.generateMipmaps=true;map.needsUpdate=true;this.edgeMaps={alpha:map};}
   const placeholder=(color:boolean)=>{const map=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1,THREE.RGBAFormat);map.flipY=false;map.colorSpace=color?THREE.SRGBColorSpace:THREE.NoColorSpace;map.wrapS=THREE.RepeatWrapping;map.wrapT=THREE.ClampToEdgeWrapping;map.magFilter=THREE.LinearFilter;map.minFilter=THREE.LinearMipmapLinearFilter;map.generateMipmaps=true;map.needsUpdate=true;return map;};
   if(this.wearEnabled&&!this.edgeMaps.color)this.edgeMaps.color=placeholder(true);
-  if(this.wearEnabled&&this.reliefEnabled&&!this.edgeMaps.bump)this.edgeMaps.bump=placeholder(false);
+  if(this.wearEnabled&&this.wearRelief&&!this.edgeMaps.bump)this.edgeMaps.bump=placeholder(false);
  }
  private ensureEdgeMaps():void{
-  this.ensureEdgeBindings();if(!(this.origami||this.pastelInk)||this.edgePixelsPrepared)return;
-  const {edge}=bakeResidentPaintToSink([],{includeEdge:true,includeHeight:this.reliefEnabled,edgeChannels:{color:this.wearEnabled,height:this.wearEnabled&&this.reliefEnabled},edgeSeed:1337,fillImperfection:this.preferences.contourImperfection},()=>{});
+  this.ensureEdgeBindings();if(!(this.origami||this.pastelInk||this.pastelWearEnabled)||this.edgePixelsPrepared)return;
+  const {edge}=bakeResidentPaintToSink([],{includeEdge:true,includeHeight:this.wearRelief,edgeChannels:{color:this.wearEnabled,height:this.wearEnabled&&this.wearRelief},edgeSeed:1337,fillImperfection:activeStyleControls(this.preferences).contourImperfection},()=>{});
   if(!edge)throw Error('Edge painter did not return source maps');this.setEdgeMaps(edge);
  }
  private setEdgeMaps(edge:ReferenceEdgePixels):void{
   if(this.wearEnabled&&!edge.colorRgba)throw Error('Enabled edge wear requires its source color pixels');
-  if(this.wearEnabled&&this.reliefEnabled&&!edge.bumpRgba)throw Error('Enabled relief requires its source edge height pixels');
+  if(this.wearEnabled&&this.wearRelief&&!edge.bumpRgba)throw Error('Enabled relief requires its source edge height pixels');
   this.ensureEdgeBindings();const publish=(key:'alpha'|'color'|'bump',pixels:Uint8Array,color=false)=>{const next=edgeTexture(pixels,color),live=this.edgeMaps![key];if(live){live.dispose();live.image=next.image;live.needsUpdate=true;next.dispose();}else this.edgeMaps![key]=next;};
-  publish('alpha',edge.alphaRgba);if(this.wearEnabled)publish('color',edge.colorRgba!,true);if(this.wearEnabled&&this.reliefEnabled)publish('bump',edge.bumpRgba!);this.edgePixelsPrepared=true;
+  publish('alpha',edge.alphaRgba);if(this.wearEnabled)publish('color',edge.colorRgba!,true);if(this.wearEnabled&&this.wearRelief)publish('bump',edge.bumpRgba!);this.edgePixelsPrepared=true;
  }
  /** Explicit gradients permit sampling inside the bounded opaque-edge branch.
   * No derivative or implicit sample is evaluated in nonuniform control flow. */
@@ -478,7 +502,7 @@ export class GraphicsStyleContext {
   const metric=physicalPaintMetric(coordinates).toVar(),density=metric.x.mul(metric.z).max(1e-20).sqrt().reciprocal();
   const paintUv=applyPhysicalPaintMetric(coordinates,metric,density).mul(vec2(1,4)).toVar();
   material.positionNode=positionNode;material.colorNode=texture(edge.color!,paintUv).rgb;material.opacityNode=texture(edge.alpha,coordinates).g.mul(this.wearOpacity);
-  if(this.reliefEnabled){
+  if(this.wearRelief){
    const dx=applyPhysicalPaintMetric(coordinates.dFdx(),metric,density).mul(vec2(1,4)),dy=applyPhysicalPaintMetric(coordinates.dFdy(),metric,density).mul(vec2(1,4)),height=texture(edge.bump!,paintUv).r;
    material.normalNode=referencePaintBumpNormal(height,texture(edge.bump!,paintUv.add(dx)).r,texture(edge.bump!,paintUv.add(dy)).r,this.impasto.mul(.045));
    installGlobalReliefLod(material,this.reliefLod);
@@ -532,7 +556,7 @@ export class GraphicsStyleContext {
  }
  debugPaintStorage(){if(!this.colorArray)throw Error('Paint is not prepared');return{banks:this.banks.map(texture=>({texture,data:texture.image.data as Uint8Array})),paper:{texture:this.paperArray!,data:this.paperArray!.image.data as Uint8Array},coverage:{texture:this.coverageArray!,data:this.coverageArray!.image.data as Uint8Array},lookup:{texture:this.faceProfilesTexture!,data:this.faceProfilesTexture!.image.data as Float32Array},rows:this.rowsData};}
  paintReplayState(){return{mode:this.lastReplayMode,refreshed:this.bakedRefreshed,checkpointCount:this.coverageCheckpoints.size,bakedFill:this.bakedFill};}
-dispose():void{this.stone?.dispose();this.stone=undefined;this.surfacePreparation.dispose();this.preparedStrokes.dispose();this.sharedSurfaceRefreshers.clear();this.sharedPaintSettingsRefreshers.clear();this.personalizedTextureRefreshers.clear();this.animalPigmentOriginals.clear();this.paperHeightArray?.dispose();this.paperHeightArray=undefined;this.coverageCheckpoints.clear();if(this.fillTimer)clearTimeout(this.fillTimer);for(const release of [...this.brushOwners.values()])release();this.brushGeometries.clear();for(const bank of this.banks)bank.dispose();this.banks.length=0;for(const map of Object.values(this.edgeMaps??{}))map?.dispose();this.paperArray?.dispose();this.coverageArray?.dispose();this.faceProfilesTexture?.dispose();this.rowsTexture?.dispose();this.paintPool.dispose();this.appearanceRows.clear();this.wearGeometries.clear();this.edgeObjects.clear();this.colorArray=undefined;this.edgeMaps=undefined;this.rowsTexture=undefined;this.rowsData=undefined;this.paperArray=undefined;this.coverageArray=undefined;this.faceProfilesTexture=undefined;}
+dispose():void{this.pastelPaper.dispose();this.stone?.dispose();this.stone=undefined;this.surfacePreparation.dispose();this.preparedStrokes.dispose();this.sharedSurfaceRefreshers.clear();this.sharedPaintSettingsRefreshers.clear();this.personalizedTextureRefreshers.clear();this.animalPigmentOriginals.clear();this.paperHeightArray?.dispose();this.paperHeightArray=undefined;this.coverageCheckpoints.clear();if(this.fillTimer)clearTimeout(this.fillTimer);for(const release of [...this.brushOwners.values()])release();this.brushGeometries.clear();for(const bank of this.banks)bank.dispose();this.banks.length=0;for(const map of Object.values(this.edgeMaps??{}))map?.dispose();this.paperArray?.dispose();this.coverageArray?.dispose();this.faceProfilesTexture?.dispose();this.rowsTexture?.dispose();this.paintPool.dispose();this.appearanceRows.clear();this.wearGeometries.clear();this.edgeObjects.clear();this.colorArray=undefined;this.edgeMaps=undefined;this.rowsTexture=undefined;this.rowsData=undefined;this.paperArray=undefined;this.coverageArray=undefined;this.faceProfilesTexture=undefined;}
 }
 
 /** Only textured pipelines call this. Exact profiles contain authored color;
