@@ -8,6 +8,7 @@ import {createGeographicNewGame256} from '../src/sim/geographic-new-game-256.ts'
 import {HEAT_UNIT} from '../src/sim/heat-severity.ts';
 import {createMedicalRecord} from '../src/sim/injury-state.ts';
 import {refreshStock} from '../src/sim/materials.ts';
+import {validHumanAgeForPawn256,validNativeHumanField256} from '../src/sim/native-human-identity-256.ts';
 import {appendPileEntries} from '../src/sim/pile-identity-directory.ts';
 import {makeRaider,raidRoleWeapon} from '../src/sim/raid-spawn.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
@@ -16,9 +17,18 @@ import {startingOriginalRequestFromRoster256} from '../src/sim/starting-original
 import {defaultWorldGenerationSettings} from '../src/sim/world-generation-settings.ts';
 import {generateGeographicWorldDraft256} from '../src/sim/world-geographic-draft.ts';
 import {captureGeneratedGeography256} from '../src/sim/world-geography-owner-256.ts';
-import {asNumberOnly,asOldSchema,numberOnlyWorld} from './scenarios/old-schema.ts';
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
+import {asOldSchema,withHistoricalVersion} from './scenarios/old-schema.ts';
 
 const drain=<T,>(iter:Generator<unknown,T,void>):T=>{let s=iter.next();while(!s.done)s=iter.next();return s.value;};
+
+/** These late schemas change only the number. Compare with the input bytes
+ * under the new header so the expected value doesn't replay the whole chain. */
+function fromHistorical(json:string){
+  const world=deserializeWorld(json);
+  expect(serializeWorld(world)).toBe(withHistoricalVersion(JSON.parse(json),SCHEMA_VERSION));
+  return world;
+}
 
 test('allied fighters fight with a separate Lord and preserve an original and his goods through actual withdrawal',()=>{
   const settings={...defaultWorldGenerationSettings(),rainfall:4,temperature:2} as const;
@@ -31,7 +41,16 @@ test('allied fighters fight with a separate Lord and preserve an original and hi
   const relation=registry.relations.find(r=>r.aId===Math.min(ally.id,registry.playerFactionId)&&r.bId===Math.max(ally.id,registry.playerFactionId))!;
   relation.kind='ally';relation.goodwill=75;
   const base=asOldSchema(serializeWorld(w),481);
-  expect(deserializeWorld(base)).toEqual(numberOnlyWorld(JSON.parse(base)));
+  const historical=JSON.parse(base) as typeof w;
+  const bornLeader=registry.leaders.find(l=>l.pawn.nativeHuman?.startingName496)?.pawn;
+  expect(bornLeader).toBeDefined();
+  const historicalLeader=historical.worldFactions!.leaders.find(l=>l.pawn.id===bornLeader!.id)!.pawn;
+  expect(validNativeHumanField256(bornLeader,481)).toBe(false);
+  expect(validHumanAgeForPawn256(bornLeader,481)).toBe(false);
+  expect(validNativeHumanField256(historicalLeader,481)).toBe(true);
+  expect(validHumanAgeForPawn256(historicalLeader,481)).toBe(true);
+  expect(historicalLeader.age).toEqual(bornLeader!.age);
+  fromHistorical(base);
 
   const agenda=structuredClone(w.raids);
   expect(createAssistGroup482(w,ally.id,215,()=>.25,'natural')).toBe(true);
@@ -81,7 +100,7 @@ test('allied fighters fight with a separate Lord and preserve an original and hi
   expect(applyCommand(w,{type:'food-policy-create',name:'Régime provisoire des renforts'})).toEqual({ok:true});
   w.foodPolicies.unshift(w.foodPolicies.pop()!);
   const beforeRadio=serializeWorld(w);
-  expect(serializeWorld(deserializeWorld(asOldSchema(beforeRadio,489)))).toBe(asNumberOnly(beforeRadio,489));
+  fromHistorical(asOldSchema(beforeRadio,489));
   const oldOutlander=deserializeWorld(asOldSchema(beforeRadio,491));
   Object.assign(oldOutlander,{schemaVersion:491});
   expect(createAssistGroup482(oldOutlander,ally.id,215,()=>.25,'radio')).toBe(true);
@@ -91,7 +110,7 @@ test('allied fighters fight with a separate Lord and preserve an original and hi
     expect(row.items.find(item=>item.kind==='weapon')?.item).toBe(raidRoleWeapon(oldOutlanderPods.roster!.roster[index]!,{world:oldOutlander,pawnId:row.pawn.id}));
   }
   const historicalRadio=asOldSchema(JSON.stringify(oldOutlander),491);
-  expect(serializeWorld(deserializeWorld(historicalRadio))).toBe(asNumberOnly(historicalRadio,491));
+  fromHistorical(historicalRadio);
   expect(createAssistGroup482(w,ally.id,215,()=>.25,'radio')).toBe(true);
   const sent=w.assistColony482!.groups.find(group=>group.origin==='radio')!;
   let gunRequests=0;
@@ -123,10 +142,9 @@ test('allied fighters fight with a separate Lord and preserve an original and hi
   const tribe=registry.factions.find(f=>f.def==='TribeCivil')!;
   const tribalRelation=registry.relations.find(r=>r.aId===Math.min(tribe.id,registry.playerFactionId)&&r.bId===Math.max(tribe.id,registry.playerFactionId))!;
   tribalRelation.kind='ally';tribalRelation.goodwill=75;
-  const preTribal=serializeWorld(w),oldTribal=deserializeWorld(asOldSchema(preTribal,490));
   // The historical policy keeps its original catalogue. New metallic
   // helmet filter choices are projected out before the number-only migration.
-  expect(serializeWorld(oldTribal)).toBe(asNumberOnly(preTribal,490));
+  const preTribal=serializeWorld(w),oldTribal=fromHistorical(asOldSchema(preTribal,490));
   Object.assign(oldTribal,{schemaVersion:490});
   expect(createAssistGroup482(oldTribal,tribe.id,350,()=>.25,'radio')).toBe(true);
   const oldGroup=oldTribal.assistColony482!.groups.find(g=>g.factionId===tribe.id)!;
@@ -135,8 +153,8 @@ test('allied fighters fight with a separate Lord and preserve an original and hi
     const expected=raidRoleWeapon(oldGroup.roster!.roster[index]!,{world:oldTribal,pawnId:row.pawn.id});
     expect(row.items.find(item=>item.kind==='weapon')?.item).toBe(expected);
   }
-  const historical=asOldSchema(JSON.stringify(oldTribal),490);
-  expect(serializeWorld(deserializeWorld(historical))).toBe(asNumberOnly(historical,490));
+  const historicalTribal=asOldSchema(JSON.stringify(oldTribal),490);
+  fromHistorical(historicalTribal);
   const oldEquipment=oldGroup.prepared490!.flatMap(row=>row.items).find(item=>item.kind==='weapon')!;
   expect(oldEquipment).toBeDefined();oldEquipment.quantity=2;
   expect(()=>deserializeWorld(asOldSchema(JSON.stringify(oldTribal),490))).toThrow(/Invalid version490 save/);
