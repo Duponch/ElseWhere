@@ -10,6 +10,7 @@ import {captureStructureNavigation,structuresOfKind,type StructureNavigationGeom
 import {terrainJournalReadOwner,terrainReadScope} from './terrain-read-scope.ts';
 import {terrainWriteCount,verifyTerrainWriteCaches} from './terrain-mutation-journal.ts';
 import {smartRaid477} from './raid-smart-477.ts';
+import {prisonBreakAvoidsTurrets544} from './prison-break-avoidance-544.ts';
 import type {NavigationCostLookup} from './navigation-costs.ts';
 import type {Cell,Pawn,Structure,World} from './types.ts';
 
@@ -113,9 +114,9 @@ export function smartFiringFactor477(avoidance:number):number {
 
 /** The grid's eightfold cost is additive in Core ticks, including consecutive
  * repeatable furniture. The physical walking delay is handled by local traps. */
-export function smartNavigationLayer477(world:World,pawn:Pawn,costs:NavigationCostLookup|undefined,floors:NavigationCostLookup):
+export function lordNavigationAvoidance(world:World,pawn:Pawn,costs:NavigationCostLookup|undefined,floors:NavigationCostLookup):
  {costs:NavigationCostLookup|undefined;floors:NavigationCostLookup}|undefined {
- if(!smartRaid477(world,pawn))return;
+ if(!smartRaid477(world,pawn)&&!prisonBreakAvoidsTurrets544(world,pawn))return;
  const grid=smartAvoidance477(world);
  if(!grid.length)return;
  const add=(base:NavigationCostLookup|undefined):NavigationCostLookup=>({

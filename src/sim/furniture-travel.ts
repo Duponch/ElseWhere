@@ -15,7 +15,7 @@ import { footprintCells, footprintContains } from './definitions.ts';
 import { frameAt, frameCosts, FRAME_TRAVEL_DELAY } from './construction-costs.ts';
 import { LayeredMap,LayeredSet,overlayNavigationCosts,captureNavigationCostLayers,captureNavigationCostProgram379,transformNavigationCosts,type NavigationCostLookup } from './navigation-costs.ts';
 import { FLOOR_DEFINITIONS } from './flooring.ts';
-import {smartNavigationLayer477} from './raid-avoidance-477.ts';
+import {lordNavigationAvoidance} from './raid-avoidance-477.ts';
 import {smartRaid477} from './raid-smart-477.ts';
 import { isTrapKind357 } from './ied-traps-357.ts';
 import { spikeTrapKnowsOf,spikeTrapNavigationActor,SPIKE_TRAP_SEARCH_COST,SPIKE_TRAP_WALK_DELAY } from './spike-trap-state.ts';
@@ -461,7 +461,7 @@ function computeNavigationCosts(world:World,origin?:Cell,terrainOverride?:DuckTe
   const human=isCorePhysicalSchema297(Number(version))&&origin&&'id'in origin?humanById379(world.pawns,origin.id):undefined;
   if(!human)return result;
   const costsCore=coreNavigationUnits297(result.costs),floorsCore=coreNavigationUnits297(result.floors)!;
-  const layer=human.raid?smartNavigationLayer477(world,human,costsCore,floorsCore):undefined;
+  const layer=human.raid||human.prisoner?.breakout?.active?.lordId538?lordNavigationAvoidance(world,human,costsCore,floorsCore):undefined;
   return {...result,costs:costsCore,floors:floorsCore,...layer,coreMoveCosts297:humanMovementCost(world,human)};
 }
 
@@ -558,9 +558,9 @@ function captureLazyNavigation379(world:World,terrainOverride:DuckTerrainOverrid
   const capturedCosts=captureNavigationCostProgram379(costs,size,nonnegative),capturedFloors=captureNavigationCostProgram379(floors,size,nonnegative)!;
   if(!human)return {costs:capturedCosts,repeaters,stops,floors:capturedFloors};
   const costsCore=coreNavigationUnits297(capturedCosts),floorsCore=coreNavigationUnits297(capturedFloors)!;
-  // The smart raid avoidance layer is an unowned lookup: the search then keeps
+  // The Lord avoidance layer is an unowned lookup: the search then keeps
   // reading every step's full cost, without the nonnegative shortcut.
-  const avoidance=human.raid?smartNavigationLayer477(world,human,costsCore,floorsCore):undefined;
+  const avoidance=human.raid||human.prisoner?.breakout?.active?.lordId538?lordNavigationAvoidance(world,human,costsCore,floorsCore):undefined;
   return {costs:costsCore,repeaters,stops,floors:floorsCore,...avoidance,coreMoveCosts297:humanMovementCost(world,human)};
 }
 /** navigationCosts(world, origin, terrainOverride, geometry) for an animal
