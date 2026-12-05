@@ -18,6 +18,8 @@ import {WORLD_FACTION_DEFINITIONS_256,WORLD_FACTION_TECH_LEVEL_259} from './worl
 import {WorldGenerationRandom} from './world-generation-random.ts';
 import {STARTING_CANDIDATE_NAMES} from './starting-candidates.ts';
 import {applyStartingNameEdit515,equalStartingNameEdit515,type StartingNameEdit515} from './starting-name-edit-515.ts';
+import {constructStartingPawnFinder519,cloneStartingPawnFinder519,captureStartingPawnFinder519,captureStartingLandingFinder519,passStartingWorldPawn519,removeStartingFinderPawn519,retainStartingTemporaryPawn519,reorderStartingTemporaryPawns519,STARTING_PAWN_FINDER_SCHEMA_519} from './starting-pawn-finder-519.ts';
+import type {RelationshipLink} from './relationship-state.ts';
 
 export interface StartingPawnsPreparation496 {seed:number;capableOfViolence?:boolean;startingNames?:StartingNameBank;preferredNames?:readonly string[]}
 export type StartingDraftPawnsCommand496={kind:'prepare';input:StartingPawnsPreparation496}|{kind:'reroll';roster:StartingCandidateDescriptor[];serial:number};
@@ -43,6 +45,13 @@ export function validStartingPawnsPreparation496(value:unknown):value is Startin
 function current(draft:GeographicWorldDraft256):DraftBirths496 {
  const state=drafts.get(draft);if(!state||state.sealed||state.nextId!==draft.nextThingId)throw Error('La préparation des personnes est perdue. Préparez le monde à nouveau.');return state;
 }
+/** Trusted worker observation only: the people remain owned by this draft.
+ * Discovery/graph rows are copied; original Pawn references are read-only by
+ * contract and must never cross the worker's compact presentation boundary. */
+export function observeStartingDraftOrigins519(draft:GeographicWorldDraft256):{people:readonly OriginPerson496[];links:readonly RelationshipLink[]} {
+ const state=current(draft),people=state.origins.finder519?captureStartingPawnFinder519(state.origins.finder519):state.origins.people.filter(row=>!row.generating);
+ return {people:Object.freeze(people.map(row=>Object.freeze({...row}))),links:Object.freeze(state.origins.links.map(link=>Object.freeze({...link})))};
+}
 function applyOriginalName(birth:Birth496,nameOverride:string|undefined,nameParts?:StartingNameEdit515):void {
  if(nameParts){applyStartingNameEdit515(birth.pawn,nameParts);return;}
  if(nameOverride!==undefined){renameStartingHuman496(birth.pawn,nameOverride);return;}
@@ -52,6 +61,7 @@ function applyOriginalName(birth:Birth496,nameOverride:string|undefined,namePart
 function actualRoster(state:DraftBirths496,roster:readonly StartingCandidateDescriptor[]):StartingOriginalRequest256 {
  const request=startingOriginalRequestFromRoster256(state.seed,roster,state.scenario);
  if(request.roster.some(d=>{const birth=state.births.get(d.serial);return !birth||!sameStartingCandidate496(d,birth.descriptor);}))throw Error('Le choix ne désigne plus les personnes de ce monde.');
+ if(state.origins.finder519)reorderStartingTemporaryPawns519(state.origins.finder519,request.roster.map(row=>row.serial));
  for(const descriptor of request.roster)applyOriginalName(state.births.get(descriptor.serial)!,descriptor.nameOverride,descriptor.nameParts515);
  return request;
 }
@@ -64,6 +74,7 @@ function relatedOriginIds(state:DraftBirths496,id:number):Set<number> {
  return originRelatedIds496(state.origins,id);
 }
 function removeOrigin(state:DraftBirths496,id:number):void {
+ if(state.origins.finder519)removeStartingFinderPawn519(state.origins.finder519,id);
  state.origins.people=state.origins.people.filter(row=>row.pawn.id!==id);
  state.origins.links=state.origins.links.filter(link=>link.aId!==id&&link.bId!==id);
  state.relatives.delete(id);state.pending.delete(id);
@@ -85,7 +96,8 @@ function allocateOrigin(state:DraftBirths496):number {
 }
 function namesForOrigins(state:DraftBirths496,context:StartingNameContext|undefined):StartingNameContext|undefined {
  if(!context)return;
- const worldNames=captureStartingWorldNames491(state.origins.people.filter(person=>!person.generating).map(person=>person.pawn));
+ const people=state.origins.finder519?captureStartingPawnFinder519(state.origins.finder519):state.origins.people.filter(person=>!person.generating);
+ const worldNames=captureStartingWorldNames491(people.map(person=>person.pawn));
  return startingNameContext(context.bank,context.usedWords,context.usedNicknames,context.usedFullNames487,state.stream.nameState??context.nameState490,context.usedSingleNames490,worldNames);
 }
 function relativeFaction(draft:GeographicWorldDraft256,existing:OriginPerson496,random:OriginRandom496):number {
@@ -108,6 +120,7 @@ export function prepareStartingDraftPawns496(draft:GeographicWorldDraft256,scena
   ||!random||random.seed!==input.seed
   ||draft.factions.factions.find(f=>f.id===draft.factions.playerFactionId)?.def!==(scenario==='crashlanded'?'PlayerColony':CLASSIC_STARTS_436[scenario].faction))throw Error('Les paramètres des personnes ne correspondent pas au monde préparé.');
  const state:DraftBirths496={seed:input.seed,scenario,rules:{},births:new Map(),nextId:draft.nextThingId,sealed:false,stream:{end:random.counter,nameState:undefined},origins:{people:draft.factions.leaders.map(row=>originPerson(draft,row.pawn)),links:[]},relatives:new Map(),pending:new Map()};
+ if(SCHEMA_VERSION>=STARTING_PAWN_FINDER_SCHEMA_519)state.origins.finder519=constructStartingPawnFinder519(state.origins.people);
  const births496={
   allocate(serial?:number){if(serial!==undefined)retireOrigin(state,serial);return allocateOrigin(state);},
   reject(id:number){for(const relative of state.pending.get(id)??[])removeOrigin(state,relative);removeOrigin(state,id);},
@@ -115,6 +128,7 @@ export function prepareStartingDraftPawns496(draft:GeographicWorldDraft256,scena
    for(const {pawn} of state.births.values())removeOrigin(state,pawn.id);
    for(const id of state.relatives.keys())removeOrigin(state,id);
    state.births.clear();state.origins.marriageNames?.clear();
+   if(state.origins.finder519)reorderStartingTemporaryPawns519(state.origins.finder519,[]);
   },
   names(context:StartingNameContext|undefined){return namesForOrigins(state,context);},
   relations(pawn:Pawn,birthScenario:ClassicScenarioSelection436,birthRandom:WorldGenerationRandom,context?:StartingNameContext){
@@ -126,7 +140,9 @@ export function prepareStartingDraftPawns496(draft:GeographicWorldDraft256,scena
      const factionId=relativeFaction(draft,parent.existingChild,birthRandom),id=allocateOrigin(state);
      const born=drawStartingRelative496(birthRandom,{id,sex:parent.sex,biologicalYears:parent.biologicalYears,chronologicalYears:parent.chronologicalYears,...parent.lastName!==undefined?{lastName:parent.lastName}:{},kind:birthScenario==='lost-tribe'?'Tribesperson':'Colonist',factionId},{factions:draft.factions,version:SCHEMA_VERSION,names:STARTING_CANDIDATE_NAMES,nameContext:namesForOrigins(state,context),allocate:()=>allocateOrigin(state)});
      if(born.nameState)state.stream.nameState=born.nameState;
-     state.relatives.set(id,born.person);created.push(id);return born.person;
+     state.relatives.set(id,born.person);created.push(id);
+     if(state.origins.finder519)passStartingWorldPawn519(state.origins.finder519,born.person);
+     return born.person;
     },
     birthName(person:OriginPerson496){
      const current=namesForOrigins(state,context);if(!current)return;
@@ -142,6 +158,7 @@ export function prepareStartingDraftPawns496(draft:GeographicWorldDraft256,scena
    if(!bindBornHumanFaction259({schemaVersion:SCHEMA_VERSION,worldFactions:draft.factions},pawn,draft.factions.playerFactionId))throw Error('La personne ne peut pas rejoindre la faction du départ.');
    constructHumanConditionMind256(pawn,SCHEMA_VERSION);
    const origin=state.origins.people.find(row=>row.pawn===pawn);if(origin)delete origin.generating;
+   if(origin&&state.origins.finder519)retainStartingTemporaryPawn519(state.origins.finder519,descriptor.serial,origin);
    // The chooser receipt is a birth snapshot. The original items will later
    // acquire a held clock or be delivered on the map by their actual owner.
    const receipt=descriptor.birthGear496?{...descriptor,birthGear496:structuredClone(gear)}:descriptor;
@@ -157,7 +174,7 @@ export function prepareStartingDraftPawns496(draft:GeographicWorldDraft256,scena
 export function rerollStartingDraftPawns496(draft:GeographicWorldDraft256,roster:readonly StartingCandidateDescriptor[],serial:number):StartingOriginalRequest256 {
  const state=current(draft),request=actualRoster(state,roster);
  const nextId=state.nextId,births=new Map(state.births),stream={...state.stream};
- const origins={people:state.origins.people.slice(),links:state.origins.links.map(link=>({...link})),...state.origins.marriageNames?{marriageNames:new Map(state.origins.marriageNames)}:{}};
+ const origins={people:state.origins.people.slice(),links:state.origins.links.map(link=>({...link})),...state.origins.marriageNames?{marriageNames:new Map(state.origins.marriageNames)}:{},...state.origins.finder519?{finder519:cloneStartingPawnFinder519(state.origins.finder519)}:{}};
  const originalMetadata=origins.people.map(person=>({person,value:{...person}})),relatives=new Map(state.relatives),pending=new Map([...state.pending].map(([id,rows])=>[id,[...rows]]));
  try{
   const renewed=actualRoster(state,rerollStartingCandidateForRoster(state.seed,request.roster,serial,state.rules));
@@ -208,4 +225,11 @@ export function originalStartingBookNames518(capture:CapturedStartingBirths496):
  const proof=captures.get(capture);
  if(!proof)throw Error('Le registre des noms ne correspond pas au départ choisi.');
  return proof.state.stream.nameState;
+}
+
+export function originalStartingLandingPeople519(capture:CapturedStartingBirths496):readonly OriginPerson496[]|undefined {
+ const proof=captures.get(capture);
+ if(!proof)throw Error('Le registre des proches ne correspond pas au départ choisi.');
+ const finder=proof.state.origins.finder519;
+ return finder?Object.freeze(captureStartingLandingFinder519(finder,proof.request.selected.length)):undefined;
 }

@@ -2,6 +2,7 @@ import {COMPLETE_DIRECT_RELATIONS_SCHEMA_499,captureRelationshipIndex,relationsh
 import {WorldGenerationRandom} from './world-generation-random.ts';
 import type {StartingNameTriple} from './starting-name-bank.ts';
 import type {MaterialPile,Pawn} from './types.ts';
+import {captureStartingPawnFinder519,STARTING_PAWN_FINDER_SCHEMA_519,type StartingPawnFinder519} from './starting-pawn-finder-519.ts';
 
 const f=Math.fround;
 export const STARTING_RETAINED_PARTNER_SCHEMA_517=517;
@@ -24,6 +25,8 @@ export interface OriginRelations496 {
   * receives its ordinary canonical graph only when the draft is admitted. */
  links:RelationshipLink[];
  marriageNames?:Map<string,number>;
+ /** Actual world membership and chooser slots of newly prepared drafts. */
+ finder519?:StartingPawnFinder519;
 }
 export interface OriginRelationRequest496 {
  factionId:number|null;player:boolean;tech:number;colonistFactor:number;
@@ -323,8 +326,9 @@ export function createOriginRelation496(state:OriginRelations496,generated:Origi
  * snapshot, exactly as GeneratePawnRelations' local array does. */
 export function generateOriginRelations496(state:OriginRelations496,generated:OriginPerson496,request:OriginRelationRequest496,random:OriginRandom496,create:OriginCreation496):void {
  const owned=state.people.filter(person=>!person.generating);
- const people=[...owned.filter(person=>!person.player&&!dead(person)),...owned.filter(person=>person.player&&!dead(person)),
-  ...owned.filter(person=>!person.player&&dead(person)),...owned.filter(person=>person.player&&dead(person))];
+ const people=(request.version??496)>=STARTING_PAWN_FINDER_SCHEMA_519&&state.finder519?captureStartingPawnFinder519(state.finder519):
+  [...owned.filter(person=>!person.player&&!dead(person)),...owned.filter(person=>person.player&&!dead(person)),
+   ...owned.filter(person=>!person.player&&dead(person)),...owned.filter(person=>person.player&&dead(person))];
  generated.generating=true;state.people.push(generated);
  const blood=drawOriginRelation496(state,generated,people,ORIGIN_BLOOD_RELATIONS_496,request,random);
  if(blood)createOriginRelation496(state,generated,blood,random,create,request.version);

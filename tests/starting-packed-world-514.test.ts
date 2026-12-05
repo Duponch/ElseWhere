@@ -41,6 +41,7 @@ test('a native selected owner carries a real book and minified furniture through
  expect(validateWorld(world)).toEqual([]);
  const json=serializeWorld(world),restored=deserializeWorld(json);expect(serializeWorld(restored)).toBe(json);
  expect(serializeWorld(deserializeWorld(asOldSchema(json,517)))).toBe(json);
+ expect(serializeWorld(deserializeWorld(asOldSchema(json,518)))).toBe(json);
  expect(()=>deserializeWorld(asOldSchema(json,513))).toThrow(/Invalid version513 save/);
  const old=JSON.parse(json);old.startingArrival.pods[0].packed514[0].building.id=book.id;expect(()=>deserializeWorld(JSON.stringify(old))).toThrow();
  const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();

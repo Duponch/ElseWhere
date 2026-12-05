@@ -10,7 +10,7 @@ import type {StartingNameContext} from './starting-name-bank.ts';
 import type {Pawn,World} from './types.ts';
 
 type BookBirthWorld=Partial<Pick<World,'tick'|'gameProfile'|'climate'>>&{nextId:number};
-export type BookBirthRoster518=Pick<StartingOriginalRoster256,'reserves'|'relatives'|'worldPawns'|'relationships'|'factions'|'bookNameState518'>
+export type BookBirthRoster518=Pick<StartingOriginalRoster256,'reserves'|'relatives'|'worldPawns'|'relationships'|'factions'|'bookNameState518'|'landingPeople519'>
  &{selected:readonly Pick<StartingOriginalRoster256['selected'][number],'pawn'|'descriptor'>[]};
 
 /** GameInitData has passed the reserves to WorldPawns by the map step.
@@ -29,7 +29,7 @@ export function startingBookBirth518(world:BookBirthWorld,roster:BookBirthRoster
   ...roster.reserves.map(({pawn})=>person(pawn,playerId)),
  ];
  const alive=(row:OriginPerson496)=>row.pawn.state!=='dead'&&!row.pawn.health?.death;
- const people=[...worldPeople.filter(alive),...roster.selected.map(({pawn})=>person(pawn,playerId)),...worldPeople.filter(row=>!alive(row))];
+ const people=roster.landingPeople519??[...worldPeople.filter(alive),...roster.selected.map(({pawn})=>person(pawn,playerId)),...worldPeople.filter(row=>!alive(row))];
  let twelfthTemperatures:readonly [number,number]|undefined;
  if(world.climate?.revision===4){
   const definition=siteClimateDefinition(world);
