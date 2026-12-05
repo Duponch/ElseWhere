@@ -162,7 +162,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * Schema 540 retains the original bed observation and disturbance clocks.
  * The awake ordinary LayDown posture in 541 is refused historically.
  * Schema 542 retains the actual introductory raider and its goods. Before
- * the ordinary ClassicIntro the fixture migrates without inventing a raider. */
+ * the ordinary ClassicIntro the fixture migrates without inventing a raider.
+ * Schema 543 retains a revolt's disjoint owners for strict historical refusal.
+ * A fixture saved before that revolt migrates without inventing a group. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;
