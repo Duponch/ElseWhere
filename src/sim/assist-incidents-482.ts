@@ -128,8 +128,9 @@ export function assistIncidentEligible482(w:World):boolean {
 const calendars=new WeakMap<World,{key:string;hits:Set<number>}>();
 /** No new calendar/save owner. Reconstruct only at the actual 1000-Core
  * storyteller checks and reuse immutable hits while their inputs agree.
- * Source fallback and combat composition retain the existing local RNG
- * adaptation; the native Phoebe source preserves the Core calendar seed. */
+ * Source fallback retains the existing calendar adaptation; native Phoebe
+ * preserves the Core calendar seed. Generation consumes the caller's
+ * ongoing draws from schema 510. */
 export function advanceAssistIncidents482(w:World):void {
  if(w.schemaVersion<482||w.tick===0||w.tick%100||!storytellerIncidents347(w)||homeIncidentsBlocked261(w)&&!tempMapTarget261(w)||!registeredCampaign(w).worldFactions)return;
  const share=fraction(w);if(share<=0)return;

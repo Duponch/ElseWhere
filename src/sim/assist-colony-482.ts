@@ -52,6 +52,8 @@ const outlanderApparel={villager:drawVillagerApparel53,'town-guard':drawTownGuar
 const usesNativeApparel=(version:number,kind:string):boolean=>kind==='villager'?version>=ASSIST_VILLAGER_APPAREL_SCHEMA_498:
   version>=ASSIST_TOWN_APPAREL_SCHEMA_504&&Object.hasOwn(outlanderApparel,kind)||version>=ASSIST_TRIBAL_APPAREL_SCHEMA_505&&hasClosedTribalApparel55(kind);
 
+export const ASSIST_SHARED_STREAM_SCHEMA_510=510;
+
 function assistMessage(w:World,message:string):void {
   w.events.push({tick:w.tick,type:'command',message});
   if(w.events.length>80)w.events.shift();
@@ -133,11 +135,15 @@ export function createAssistGroup482(w:World,factionId:number,points:number,draw
   if(!faction||faction.hidden||faction.lifecycle259?.temporary||faction.lifecycle259?.defeated||!relation||relation.kind==='hostile'||family!=='tribe'&&family!=='outlander')return false;
   const anchor=w.pawns.find(p=>isColonist(p)&&activeThreat(p));
   if(!anchor)return false;
-  const random={rng:Math.floor(draw()*0x100000000)>>>0||1};
+  // RaidFriendly runs inside the incident's random state. PawnGroupMaker only
+  // pushes a private state when an explicit maker seed is supplied.
+  const shared=w.schemaVersion>=ASSIST_SHARED_STREAM_SCHEMA_510;
+  const random=shared?{rng:0,draw}:{rng:Math.floor(draw()*0x100000000)>>>0||1};
+  const nextDraw=shared?draw:()=>raidRandom(random);
   const mode=kind==='radio'?(draw()<.6?'edge-drop':'center-drop'):drawRaidArrivalMode333(points,family,false,draw);
   const space=new RaidArrivalSpace333(w),resolved=resolveRaidArrivalCenter333(space,mode,random);
   const budget=Math.min(10000,Math.max(Math.fround(points*raidArrivalPointsFactor333(resolved.mode,points)),RAID_FAMILY_MIN_POINTS_331[family]*1.05));
-  const roster=chooseRaidComposition331(budget,family,random),count=roster.roster.length;
+  const roster=chooseRaidComposition331(budget,family,random,nextDraw),count=roster.roster.length;
   const nativeApparel=roster.roster.some(member=>usesNativeApparel(w.schemaVersion,member));
   let apparelEnvironment:VillagerApparelEnvironment53|undefined;
   if(nativeApparel){
@@ -149,7 +155,7 @@ export function createAssistGroup482(w:World,factionId:number,points:number,draw
     }
   }
   if(!count||!civilianAdmissionFits(w,count,nativeApparel?0:count*3)||!Number.isSafeInteger(w.nextId+count*(nativeApparel?12:4)+1))return false;
-  const walkSites=resolved.mode==='edge-walk-in'?raidEntries(w,random.rng,count):[];
+  const walkSites=resolved.mode==='edge-walk-in'?raidEntries(w,shared?Math.floor(draw()*0x100000000)>>>0:random.rng,count):[];
   if(!walkSites)return false;
   const core=effectiveCore297(w);
   // The local pathing anchor is a real reachable colonist. Core's exterior
@@ -163,7 +169,7 @@ export function createAssistGroup482(w:World,factionId:number,points:number,draw
   // weapon and apparel pools use their Core requests.
   const prepared=w.schemaVersion>=490?[] as NonNullable<AssistColonyGroup482['prepared490']>:undefined;
   if(prepared)for(let i=0;i<count;i++){
-    const made=body(w,group,anchor,i,next,next+1,()=>raidRandom(random),apparelEnvironment);if(!made)return false;
+    const made=body(w,group,anchor,i,next,next+1,nextDraw,apparelEnvironment);if(!made)return false;
     delete made.pawn.assist482;prepared.push({heldAtCore:core,pawn:made.pawn,items:made.piles});next=made.nextId;
   }
   if(nativeApparel&&prepared&&!civilianAdmissionFits(w,count,prepared.reduce((total,row)=>total+row.items.length,0)))return false;
