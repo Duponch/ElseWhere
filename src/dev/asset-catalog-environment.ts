@@ -29,6 +29,8 @@ import {doorLeafParts} from '../render/door-parts';
 import {hasTurretModel,miniTurretTopPartsForStructure,turretFootprintCenter} from '../render/mini-turret-parts';
 import {drawsNewModel} from '../render/new-assets/catalog';
 import {newTurretHeadParts} from '../render/new-assets/turret-heads';
+import {newWallTrimParts} from '../render/new-assets/wall-trims';
+import {currentAssetSet} from '../render/asset-set';
 import {createTurretCastGeometry} from '../render/turret-cast-geometry';
 import {windBladeParts} from '../render/wind-blade-parts';
 import {floorPartsForKind} from '../render/HygieneLayer';
@@ -287,6 +289,10 @@ export function createEnvironmentAssetCatalog(context:GraphicsStyleContext):Cata
       }
       if(kind==='door'||kind==='autodoor'||kind==='fence-gate'){
         const doors=new DoorLayer();previewCall(doors,doors.update,record,false,true);doors.present(0);group.add(doors.group);dispose.push(()=>doors.dispose());for(const p of previewCall(undefined,doorLeafParts,record,false))boundsReader.add(bounds,p);
+      }
+      if(kind==='wall'&&currentAssetSet()==='new'){
+        // The new walls' relief over the same linked wall body.
+        const trims=newWallTrimParts(record,false);boxes.set(group,`catalog:${kind}:wall-trims`,trims);for(const p of trims)boundsReader.add(bounds,p);
       }
       if(hasTurretModel(structure.kind)){
         // One namespaced head per turret kind: a shared key let each head replace the previous one.

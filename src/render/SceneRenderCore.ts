@@ -122,6 +122,8 @@ import {SnowSurfaceLayer} from './SnowSurfaceLayer';
 import { ResourceLayer } from './ResourceLayer';
 import { clearGroup, material } from './primitives';
 import type { Placement } from './primitives';
+import { currentAssetSet } from './asset-set';
+import { WALL_TRIMS_KEY, newWallTrimParts } from './new-assets/wall-trims';
 
 import type { World, Orientation, AreaAction, Cell, JobKind } from '../sim/types';
 import { TICKS_PER_SECOND } from '../sim/types';
@@ -2225,7 +2227,18 @@ export class SceneRenderCore {
     if(kinds&&this.immutableWorlds.has(world)&&this.furniturePresentation.updateIndependent(world,this.structureGroup,this.wallCutaway,this.boxes,kinds)){this.structureSignature.ackFurnitureBuild();return;}
     const prepared=this.preparedStructures;
     if(prepared?.world===world)this.doors.updateNative(world,this.wallCutaway,false,prepared.doors,prepared.axes,prepared.gateAxes);
-    else this.doors.update(world,this.wallCutaway);this.walls.update(world,this.wallCutaway);this.furniturePresentation.update(world,this.structureGroup,this.wallCutaway,this.boxes,this.structureSignature.flowerChanges(),this.immutableWorlds.has(world),kinds);this.structureSignature.ackFurnitureBuild(); }
+    else this.doors.update(world,this.wallCutaway);this.walls.update(world,this.wallCutaway);this.furniturePresentation.update(world,this.structureGroup,this.wallCutaway,this.boxes,this.structureSignature.flowerChanges(),this.immutableWorlds.has(world),kinds);this.structureSignature.ackFurnitureBuild();
+    this.updateWallTrims(world); }
+
+  private wallTrims:Placement[]|undefined;
+  /** Relief of the new asset set's walls over the linked wall network; the
+   * batch is written again only when the walls or the cut change. */
+  private updateWallTrims(world:World):void {
+    const parts=currentAssetSet()==='new'?newWallTrimParts(world,this.wallCutaway):undefined;
+    if(parts===this.wallTrims)return;
+    if(parts||this.boxes.hasBatch(WALL_TRIMS_KEY))this.boxes.set(this.structureGroup,WALL_TRIMS_KEY,parts??[]);
+    this.wallTrims=parts;
+  }
 
   protected buildJobs(world: World): void {
     if(!this.confirmedIntents){buildJobMarkers(world,this.jobGroup,this.wallCutaway,this.boxes,this.constructionGhosts);return;}

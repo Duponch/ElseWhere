@@ -9,6 +9,7 @@ import {ModelBuilder,placeModel} from '../src/render/new-assets/model-builder';
 import {NEW_MODEL_KINDS,newModelParts} from '../src/render/new-assets/catalog';
 import {setCurrentAssetSet,parseAssetSet,withAssetSet} from '../src/render/asset-set';
 import {buildFurniture} from '../src/render/FurnitureLayer';
+import {newWallTrimParts} from '../src/render/new-assets/wall-trims';
 import type {BoxBatches} from '../src/render/BoxBatches';
 import type {Placement} from '../src/render/primitives';
 
@@ -113,6 +114,24 @@ test('new conduits reach the same transmitters; wall appliances leave with the c
   expect(all(fresh,922)).toEqual([]);
   expect(all(fresh,923).length).toBeGreaterThan(4);
   expect(all(withAssetSet('new',()=>capture(true)),923)).toEqual([]);
+});
+
+test('wall relief follows the material, the cut and only real wall changes',()=>{
+  const world=createWorld(3,24,24);
+  const wall=(id:number,x:number,z:number,material:string)=>({id,kind:'wall',x,z,orientation:0,footprint:'standard',material}) as Structure;
+  world.structures=[wall(930,4,4,'wood'),wall(931,5,4,'wood'),wall(932,8,8,'granite-blocks'),wall(933,12,12,'plasteel')];
+  const full=newWallTrimParts(world,false);
+  expect(newWallTrimParts(world,false)).toBe(full);
+  const by=(parts:Placement[],id:number)=>parts.filter(p=>p.targetId===id);
+  // The joint between the two timber cells is framed once (two face posts).
+  const posts=(id:number)=>by(full,id).filter(p=>(p.sy??1)>2);
+  expect(posts(930)).toHaveLength(2);expect(posts(931)).toHaveLength(4);
+  expect(by(full,932).length).toBeGreaterThanOrEqual(15);
+  expect(by(full,933).some(p=>p.color===0x52e8ff)).toBe(true);
+  const cut=newWallTrimParts(world,true);
+  expect(Math.max(...cut.map(p=>p.y+(p.sy??1)/2))).toBeLessThanOrEqual(0.72+1e-9);
+  world.structures=[...world.structures,wall(934,13,12,'plasteel')];
+  expect(newWallTrimParts(world,false)).not.toBe(full);
 });
 
 test('furniture builds route the new models and leave the historical set untouched',()=>{
