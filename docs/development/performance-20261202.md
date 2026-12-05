@@ -1,5 +1,66 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf52` · Précision du banc et champ pondéré
+
+Témoin `bd40dd33c`, Node 24.22.1 sur Ryzen 5 3600, Worker à ×6 sous horloge virtuelle. Le banc apparié recharge la même sauvegarde pour chaque bras, avec un seul Worker résident. Il vérifie les bornes Core, les types de publication et l’empreinte de sauvegarde. Le total est le CPU du fil. Les sous-postes mesurent du temps mural. Chaque cycle combine une paire A/B et une paire B/A. L’intervalle à 95 % porte sur la moyenne des écarts de ces cycles, avec un cycle pour unité statistique. L’étendue des paires brutes est donnée séparément.
+
+### Première série A/A, GC naturel
+
+Douze paires de 72 macro-tics aux Forges après 72 d’échauffement. Le CPU total médian est de 42,97 ms par macro-tic. Les paires s’étendent de −10,42 à +10,00 ms et l’intervalle à 95 % de la moyenne des cycles est [−4,54 à +2,40] ms. La marge mémoire minimale pendant les blocs est de 2,11 Gio. Le champ pondéré est plus stable. Ses écarts bruts vont de −0,17 à +0,37 ms par macro-tic.
+
+La préparation, avec le même code dans tous les bras, varie de 10,90 à 14,25 ms et de −2,93 à +1,80 ms entre bras appariés. Les pauses GC pendant les blocs représentent 0,89 à 2,48 ms par macro-tic, dont 0,13 à 1,56 ms chevauchent la préparation hors clonage. Le tas ancien passe de 304–333 Mio au début à 262–387 Mio à la fin selon le bloc. Le temps GC est plus corrélé à l’écart de CPU total (r = 0,84) qu’à l’écart de préparation (r = 0,40 pour le chevauchement). L’écart de préparation reste compris entre −2,89 et +2,11 ms après déduction descriptive des pauses qui la chevauchent. Cette déduction murale ne corrige pas le compteur CPU du fil.
+
+### A/A avec tas stabilisé avant le chronomètre
+
+Huit paires de 144 macro-tics après 96 d’échauffement. L’ordre des cycles alterne A/B puis B/A et B/A puis A/B. Une collecte explicite hors chronomètre cale le tas ancien à 250,50–250,81 Mio au début. Les GC naturels restent dans le coût mesuré pendant les blocs. La garde refuse un départ à 2,26 Gio avant chargement. La reprise conserve les seuils de 3,25 Gio au chargement et 2 Gio pendant les blocs. Le service d’empaquetage du banc est désormais arrêté avant de charger le premier bras, ce qui libère ses allocations sans changer le Worker mesuré.
+
+| Mesure A/A aux Forges, ms par macro-tic | Étendue des écarts bruts | Moyenne des cycles et intervalle à 95 % |
+|---|---:|---:|
+| CPU total | −3,15 à +0,65 | −1,25 [−2,27 à −0,23] |
+| Préparation | −1,66 à +0,58 | −0,37 [−1,52 à +0,77] |
+| Champ pondéré | −0,078 à +0,088 | −0,017 [−0,060 à +0,025] |
+
+La demi-largeur de l’intervalle CPU descend de 3,47 à 1,02 ms. Cette précision concerne la moyenne des cycles dans les conditions contrôlées. Le biais empirique de −1,25 ms subsiste avec deux bras identiques. Une paire isolée peut encore varier de plus de 1 ms. Les pauses GC pendant les blocs contrôlés varient de 0,98 à 1,76 ms/macro-tic et leur chevauchement avec la préparation de 0,29 à 1,09 ms.
+
+### Contrôle de la hausse de préparation de perf51
+
+La variante alimentaire retirée est chargée depuis son patch archivé, dans le banc seul. Quatre paires de 18 macro-tics, après 32 d’échauffement, reprennent les petites fenêtres avec GC naturel. Un bras est interrompu en fin de bloc à 1,68 Gio, puis rejoué après remontée de la marge. Les paires complètes gardent au moins 3,81 Gio pendant les blocs. Le bras repris est espacé de 45 s du précédent.
+
+| Écart candidat − témoin, ms par macro-tic | A/B | B/A |
+|---|---:|---:|
+| Préparation | +0,46 [−0,69 à +1,61] | −0,76 [−1,20 à −0,32] |
+| GC pendant la préparation | −0,17 [−0,33 à 0,00] | −0,25 [−0,44 à −0,05] |
+| Préparation hors pauses GC observées | +0,63 [−0,36 à +1,61] | −0,52 [−0,75 à −0,28] |
+| CPU total | +1,75 [−0,83 à +4,33] | −1,72 [−4,33 à +0,89] |
+
+La hausse de +2,45 à +2,96 ms de préparation de perf51 ne se reproduit pas. Les A/A montrent déjà de tels écarts avec le même code. Le GC explique une part des fluctuations, sans permettre d’attribuer l’écart historique à une collecte précise. Dans la reprise de l’ordre inverse, le candidat dispose en moyenne de 1,03 Gio libres de plus pendant le bloc. Cette différence de conditions empêche d’isoler un effet de la mémoire disponible.
+
+### Lectures de colonnes et boucle du champ pondéré, essai retiré
+
+L’essai réutilise la page et l’offset déjà lus quand la case de coût est froide. L’index, le coût calculé et son état restent les mêmes. Une case sans groupe de destinations évite aussi de construire le tableau vide de repli. La relaxation, l’ordre des directions et les lecteurs de vérification gardent leur fonctionnement initial. Le test de reprise compare en plus la séquence des visites au lecteur indépendant.
+
+| Écart médian candidat − témoin, ms par macro-tic aux Forges | A/B | B/A |
+|---|---:|---:|
+| Champ pondéré | +0,022 [+0,003 à +0,041] | +0,011 [−0,068 à +0,049] |
+| CPU total | +0,98 [−1,51 à +2,72] | +0,87 [−3,35 à +2,82] |
+
+Six paires de 144 macro-tics avec tas stabilisé. Les types de publication, les bornes et les empreintes finales coïncident. Le premier départ du candidat est refusé à 2,69 Gio. La première paire aboutit avec 118 s entre ses deux bras. Les écarts ne montrent aucune baisse locale dans les deux ordres, même en lisant séparément cette paire. L’essai est retiré. Les 29 tests ciblés passent avec `--maxWorkers=1` sur cet essai, dont `shallow-water-v403`, la navigation possédée et les assertions de `fine-overfull-join297`.
+
+### Borne de coût pour les couches additives, essai retiré
+
+Le second essai conserve le signe des couches additives pendant le calcul existant de leur maximum. Le maximum de l’obstacle et du terrain non signé ne peut pas abaisser le coût. Si une couche peut donner un nombre négatif, le champ garde la lecture complète. La vérification de navigation conserve ses lectures et vérifie la borne. Les quatre paires des Forges rejouent 144 macro-tics par bras, avec le même tas initial contrôlé et au moins 2,52 Gio libres pendant les blocs. Les bornes, types de paquet et empreintes de sauvegarde coïncident.
+
+| Écart médian candidat − témoin, ms par macro-tic aux Forges | A/B | B/A |
+|---|---:|---:|
+| Champ pondéré | +0,009 [−0,045 à +0,064] | +0,017 [+0,004 à +0,029] |
+| CPU total | −0,76 [−3,04 à +1,52] | −0,11 [−0,33 à +0,11] |
+
+Les huit bras comptent chacun 314 avances admises avec la borne et 687 avances ordinaires. La preuve supplémentaire n’ouvre aucun chemin rapide dans ces fenêtres. Le chronomètre local ne baisse dans aucun ordre et l’essai est retiré.
+
+Les mêmes 29 tests ciblés passent avec `--maxWorkers=1` sur le second essai. Son rejeu strict retrouve les mêmes mondes confirmés, messages, sons et octets de sauvegarde sur 81 macro-tics de Yes (316 messages) et 80 aux Forges (566 messages). Les 304 paquets bruts par colonie concordent, en-têtes compris. Le lot livre la note de mesure. Le code produit est revenu au témoin.
+
+Les résultats bruts, le banc et les deux patches retirés restent dans `tmp/perf-20261202/perf52/`. Il reste à qualifier les lectures de coût des 687 avances qui restent hors de la borne. Les lignes d’acteurs des phases restent le prochain poste de publication.
+
 ## `codex-perf51` · Répartition exclusive du Worker à ×6
 
 Témoin `9c38cfc23`. Quatre paires A/A de 18 macro-tics par bras et par colonie, après 32 macro-tics d’échauffement demandés. Un seul Worker chargé à la fois. Les bornes Core, les types de paquets et l’empreinte de sauvegarde sont comparés entre bras. Les moyennes des temps muraux exclusifs par bloc s’additionnent. Les parents inclusifs sont indiqués séparément. Le compteur CPU du fil n’est utilisé que pour les totaux et les écarts appariés.
