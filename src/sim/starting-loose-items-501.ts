@@ -13,6 +13,7 @@ import type {StartingOriginalRoster256} from './starting-original-roster-256.ts'
 import type {MaterialPile} from './types.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
 import {STARTING_BOOK_SCHEMA_513,startingBookItem513,generateStartingBook513,validStartingBook513,copyStartingBook513} from './starting-books-513.ts';
+import {materializeStartingPackedPossession514,type StartingPackedFurniture514,type StartingPackedReceipt514} from './starting-packed-content-514.ts';
 import type {BookState} from './book-state-295.ts';
 import type {World} from './types.ts';
 
@@ -46,8 +47,11 @@ export function newStartingLoosePile501(row:StartingLooseItemReceipt501,owner:Ma
 
 /** Consume receipts only for the actual selected group, after its animals.
  * The ordinal is retained for a definition whose Thing cannot be created. */
-export function materializeStartingLooseItems501(world:{readonly schemaVersion:number;nextId:number;research?:World['research']},roster:{selected:readonly Pick<StartingOriginalRoster256['selected'][number],'descriptor'|'pawn'>[]},random:Pick<WorldGenerationRandom,'integer'>&Partial<Pick<WorldGenerationRandom,'value'>>,owner:MaterialPile['owner']):Array<{receipt:StartingLooseItemReceipt501;pile:MaterialPile}|undefined> {
+export type StartingLooseBirth501={receipt:StartingLooseItemReceipt501;pile:MaterialPile}|{receipt:StartingPackedReceipt514;packed:StartingPackedFurniture514};
+export function materializeStartingLooseItems501(world:{readonly schemaVersion:number;nextId:number;research?:World['research']},roster:{selected:readonly Pick<StartingOriginalRoster256['selected'][number],'descriptor'|'pawn'>[]},random:Pick<WorldGenerationRandom,'integer'>&Partial<Pick<WorldGenerationRandom,'value'>>,owner:MaterialPile['owner']):Array<StartingLooseBirth501|undefined> {
  return roster.selected.flatMap(({descriptor,pawn})=>(descriptor.possessions501??[]).map(receipt=>{
+  const packed=materializeStartingPackedPossession514(world,receipt,pawn.id,random);
+  if(packed)return packed;
   const future=world.schemaVersion>=STARTING_EXTRA_LOOSE_ITEMS_SCHEMA_507&&isExtraStartingPossession507(receipt.def);
   const apparel=world.schemaVersion>=STARTING_LOOSE_APPAREL_SCHEMA_512&&isStartingLooseApparel512(receipt.def);
   const book=world.schemaVersion>=STARTING_BOOK_SCHEMA_513?startingBookItem513(receipt.def):undefined;

@@ -49,7 +49,7 @@ export function dropAnimalInventory256(w:World,a:WildAnimal):void {
 export function animalContentsMassGrams256(w:World,id:number):number|undefined {
  if(!animalContentsOwner256(w,id))return;let grams=0;const ids=new Set<number>();
  for(const p of w.piles)if(p.owner.type==='inventory'&&p.owner.pawnId===id){const unit=groupCaravanPileMass256(p,true,w.schemaVersion);if(unit===undefined||ids.has(p.id)||!Number.isSafeInteger(p.quantity)||p.quantity<1)return;ids.add(p.id);grams+=unit*p.quantity;if(!Number.isSafeInteger(grams))return;}
- for(const p of w.packed)if(p.owner.type==='inventory'&&p.owner.pawnId===id){const unit=groupPackedMassGrams258(p,w.schemaVersion);if(unit===undefined||ids.has(p.building.id))return;ids.add(p.building.id);grams+=unit;if(!Number.isSafeInteger(grams))return;}return grams;
+ for(const p of w.packed)if(p.owner.type==='inventory'&&p.owner.pawnId===id){const unit=groupPackedMassGrams258(p,w.schemaVersion);if(unit===undefined||ids.has(p.building.id))return;ids.add(p.building.id);if(p.minifiedId514!==undefined){if(ids.has(p.minifiedId514))return;ids.add(p.minifiedId514);}grams+=unit;if(!Number.isSafeInteger(grams))return;}return grams;
 }
 
 /** Retire only the local intention whose actual referenced animal died.

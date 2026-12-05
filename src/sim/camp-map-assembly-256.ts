@@ -239,7 +239,7 @@ function* assembleArrivalMap257(input:ArrivalMapInputs257,settlement:boolean,tar
   w.worldPawns=worldTarget263?.recalled?worldTarget263.recalled.candidate(worldAnimalGeneration.candidateState):worldAnimalGeneration.candidateState;
   for(const tile of w.tiles)if(tile.mineable)add(tile.mineable.id);
   for(const rows of [w.pawns,w.structures,w.resources,w.piles,w.geysers?.items??[],w.filth?.items??[],w.wildlife?.animals??[],w.mechanoids??[]])for(const owner of rows)add(owner.id);
-  for(const p of w.packed)add(p.building.id);
+  for(const p of w.packed){add(p.building.id);if(p.minifiedId514!==undefined)add(p.minifiedId514);}
   if(w.packed.length&&!worldTarget263?.recalled||w.wildlife?.flyers?.length)throw Error('Unrepresented generated Camp holder');
   phase='local-schema';const admission=validateGeneratedLocalMap256(w,{calendarOrigin:input.calendarOrigin,...worldTarget263?{worldTarget263}:{},...settlement?{settlement:true as const,settlementDimensions:'settlement'in input?input.settlement.dimensions:undefined}:{}});
   if(admission.length)throw Error(`Generated Camp local schema refused: ${admission.join(' ')}`);

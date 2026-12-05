@@ -189,7 +189,7 @@ export function registerStartingArrivalThingIds(w:World,ids:NumericMembershipSin
     // Tombstone IDs forbid namespace reuse; these scalars are not live owners.
     for(const receipt of a.destroyedPods??[]){if(!integer(receipt.id,1,w.nextId-1)||ids.has(receipt.id))errors.push('Destroyed capsule identity reused.');else ids.add(receipt.id);}
     if(a.phase==='opened')return errors;
-    for(const pod of a.pods){const owned=[pod.id,pod.pawn.id,...pod.items.map(p=>p.id),...pod.animals.map(p=>p.id),...(pod.phase==='incoming'?[pod.skyfallerId]:[])];for(const id of owned){if(!integer(id,1,w.nextId-1)||ids.has(id))errors.push('Duplicate or invalid Core starting Thing owner.');else ids.add(id);}}
+    for(const pod of a.pods){const owned=[pod.id,pod.pawn.id,...pod.items.map(p=>p.id),...pod.animals.map(p=>p.id),...(pod.packed514??[]).flatMap(p=>[p.minifiedId514,p.building.id]),...(pod.phase==='incoming'?[pod.skyfallerId]:[])];for(const id of owned){if(!integer(id,1,w.nextId-1)||ids.has(id))errors.push('Duplicate or invalid Core starting Thing owner.');else ids.add(id);}}
     return errors;
   }
   if(a.phase==='opened')return errors;

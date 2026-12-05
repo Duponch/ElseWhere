@@ -141,7 +141,7 @@ export function validateCryptosleepOwners271(w:World,version:number=w.schemaVers
    if(cryptosleepCells271(s,s.orientation).some(c=>{const t=w.tiles[c.z*w.width+c.x];return !t||['rock','water'].includes(t.terrain)||!terrainSupportsAffordance256(t,'Medium',w);}))errors.push('Player casket lacks actual Medium support.');
    const h=s.cryptosleep,p=h.human;
    if(!p)continue; // The field guard requires both possession lists empty.
-   if(!identitiesLoaded){for(const list of [w.pawns,w.piles,w.packed.map(p=>p.building),w.structures,w.resources,w.jobs,w.stockpiles])for(const t of list)collectedIds!.add(t.id);identitiesLoaded=true;}
+   if(!identitiesLoaded){for(const list of [w.pawns,w.piles,w.packed.flatMap(p=>p.minifiedId514===undefined?[p.building]:[p.building,{id:p.minifiedId514}]),w.structures,w.resources,w.jobs,w.stockpiles])for(const t of list)collectedIds!.add(t.id);identitiesLoaded=true;}
    humanIds??=new Set(captureHumanOwners(w).people.keys());
    errors.push(...validateCryptosleepContents271(s,w,humanIds,w));
    for(const pile of h.items){

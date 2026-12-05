@@ -73,7 +73,7 @@ export function validatePendingEncounterRecords261(root:Pick<CampaignState,'sche
   if(!('pawnId'in item.owner)||!holders.has(item.owner.pawnId)||!['inventory','equipment','apparel'].includes(item.owner.type))errors.push('Pending item has no exclusive actual holder');
  }
  errors.push(...validatePackedFurnitureRecords(p.packed,context,root.schemaVersion,new Set()));
- for(const pack of p.packed){add(pack.building.id);if(pack.owner.type!=='inventory'||!holders.has(pack.owner.pawnId))errors.push('Pending furniture has no actual foreign carrier');}
+ for(const pack of p.packed){add(pack.building.id);if(pack.minifiedId514!==undefined)add(pack.minifiedId514);if(pack.owner.type!=='inventory'||!holders.has(pack.owner.pawnId))errors.push('Pending furniture has no actual foreign carrier');}
  if(p.kind==='demand')for(const line of p.demands){
   if(line.kind==='human'){if(!g.members.some(a=>a.id===line.id))errors.push('Demanded human has left this caravan');}
   else if(line.kind==='animal'){if(!g.animalOwners?.members.some(a=>a.id===line.id))errors.push('Demanded animal has left this caravan');}

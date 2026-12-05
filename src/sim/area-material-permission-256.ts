@@ -3,8 +3,9 @@ import {foggedCell256} from './exploration-state-256.ts';
 import {materialAllowedForPlayer256,materialPermissionRefusal256,setMaterialForbidden256} from './material-permission-256.ts';
 import type {AreaQuery} from './designation.ts';
 import type {AreaCommand,CommandResult,MaterialPile,World} from './types.ts';
+import type {PackedFurniture} from './furniture-rules.ts';
 
-type PermissionPlan=Extract<AreaQuery,{ok:false}>|(Extract<AreaQuery,{ok:true}>&{piles:MaterialPile[]});
+type PermissionPlan=Extract<AreaQuery,{ok:false}>|(Extract<AreaQuery,{ok:true}>&{piles:MaterialPile[];packed:PackedFurniture[]});
 function ownData(value:unknown,keys:readonly string[]):value is Record<string,unknown>{
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  const own=Reflect.ownKeys(value);return own.length===keys.length&&own.every(key=>typeof key==='string'&&keys.includes(key)&&Object.hasOwn(Object.getOwnPropertyDescriptor(value,key)!,'value')&&Object.getOwnPropertyDescriptor(value,key)!.enumerable);
@@ -26,18 +27,20 @@ function plan(world:World,command:AreaCommand):PermissionPlan {
   cells.add(cell);piles.push(pile);
  }
  const selected=(bounds.maxX-bounds.minX+1)*(bounds.maxZ-bounds.minZ+1);
- return{ok:true,bounds,cells:[...cells].sort((a,b)=>a-b),selected,skipped:selected-cells.size,piles};
+ const packed:PackedFurniture[]=[];if(world.schemaVersion>=514)for(const pack of world.packed){const o=pack.owner;if(pack.minifiedId514===undefined||o.type!=='ground'||!Number.isSafeInteger(o.x)||!Number.isSafeInteger(o.z)||o.x<bounds.minX||o.x>bounds.maxX||o.z<bounds.minZ||o.z>bounds.maxZ||foggedCell256(world,o.z*world.width+o.x)||!!pack.forbidden514===forbidden)continue;cells.add(o.z*world.width+o.x);packed.push(pack);}
+ return{ok:true,bounds,cells:[...cells].sort((a,b)=>a-b),selected,skipped:selected-cells.size,piles,packed};
 }
 /** Same eligibility as commit; no area index or mutation while previewing. */
 export function queryAreaMaterialPermission256(world:World,command:AreaCommand):AreaQuery {
- const value=plan(world,command);if(!value.ok)return value;const{piles,...selection}=value;return selection;
+ const value=plan(world,command);if(!value.ok)return value;const{piles,packed,...selection}=value;return selection;
 }
 /** One command, all eligible Items in each known cell. The existing permission
  * owner/forced checks are shared before any write; existing canonical fields
  * are committed synchronously with the same setter as the single-item path. */
 export function applyAreaMaterialPermission256(world:World,command:AreaCommand):CommandResult {
  const value=plan(world,command);if(!value.ok)return value;
- if(!value.piles.length)return{ok:false,code:'missing-target',reason:'Aucune case compatible dans ce rectangle.'};
+ if(!value.piles.length&&!value.packed.length)return{ok:false,code:'missing-target',reason:'Aucune case compatible dans ce rectangle.'};
  const forbidden=command.action==='forbid';for(const pile of value.piles)setMaterialForbidden256(pile,forbidden);
- return{ok:true,affected:value.piles.length,skipped:value.skipped};
+ for(const pack of value.packed){if(forbidden)pack.forbidden514=true;else delete pack.forbidden514;}
+ return{ok:true,affected:value.piles.length+value.packed.length,skipped:value.skipped};
 }

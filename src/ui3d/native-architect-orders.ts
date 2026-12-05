@@ -15,13 +15,16 @@ export function hasBulkOrder(tool:Tool):tool is NativeBulkOrder{
 /** Read only, on opening/accepting the menu. The Worker still validates each
  * actual owner and physical restitution through its existing commands. */
 export function nativeBulkOrderCommands(world:World,tool:NativeBulkOrder):Command[] {
- if(tool==='allow'||tool==='forbid')return world.piles.filter(pile=>{
+ if(tool==='allow'||tool==='forbid')return [...world.piles.filter(pile=>{
   const owner=pile.owner,forbidden=tool==='forbid';
   return owner.type==='ground'&&Number.isSafeInteger(owner.x)&&Number.isSafeInteger(owner.z)
    &&owner.x>=0&&owner.z>=0&&owner.x<world.width&&owner.z<world.height
    &&!foggedCell256(world,owner.z*world.width+owner.x)
    &&materialAllowedForPlayer256(pile)===forbidden&&!materialPermissionRefusal256(world,pile,forbidden);
- }).map(pile=>({type:'material-forbid',pileId:pile.id,forbidden:tool==='forbid'}));
+ }).map(pile=>({type:'material-forbid' as const,pileId:pile.id,forbidden:tool==='forbid'})),...world.schemaVersion>=514?world.packed.flatMap(pack=>{
+  const o=pack.owner;if(pack.minifiedId514===undefined||o.type!=='ground'||!Number.isSafeInteger(o.x)||!Number.isSafeInteger(o.z)||o.x<0||o.z<0||o.x>=world.width||o.z>=world.height||foggedCell256(world,o.z*world.width+o.x)||!!pack.forbidden514===(tool==='forbid'))return [];
+  return [{type:'material-forbid' as const,pileId:pack.minifiedId514,forbidden:tool==='forbid'}];
+ }):[]];
  if(tool==='open-container'||tool==='fill-in')return (world.service439??[]).filter(d=>d.kind===(tool==='fill-in'?'fill-in':'open')).map(d=>({type:'service-order',...d,enabled:false}));
  const commands:Command[]=[],scheduled=new Set<number>();
  if(tool!=='strip'&&tool!=='haul-chunks'){

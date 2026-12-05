@@ -3,7 +3,7 @@ import { NumericMembership } from './numeric-membership.ts';
 import type {OwnedValidationResourceReader} from './owned-validation-resources.ts';
 
 export interface ValidationIdentityMembership { has(id:number):boolean }
-type PackedIdentity={readonly building:{readonly id:number;readonly shelf?:{readonly cells:readonly number[]}}};
+type PackedIdentity={readonly minifiedId514?:number;readonly building:{readonly id:number;readonly shelf?:{readonly cells:readonly number[]}}};
 
 function captureMapIds(world:World,resources?:OwnedValidationResourceReader):ValidationIdentityMembership {
   const ids=new NumericMembership();
@@ -50,7 +50,7 @@ export class ValidationIdentityContext {
     for(const zone of world.growingZones)extraIds.add(zone.id);
     // The caller's packs include real foreign human possessions as well as
     // map packs. They are deliberately not replaced with world.packed.
-    for(const pack of packs){extraIds.add(pack.building.id);for(const id of pack.building.shelf?.cells??[])extraIds.add(id);}
+    for(const pack of packs){extraIds.add(pack.building.id);if(pack.minifiedId514!==undefined)extraIds.add(pack.minifiedId514);for(const id of pack.building.shelf?.cells??[])extraIds.add(id);}
     return {has:(id:number)=>mapIds.has(id)||extraIds.has(id)};
   }
 }

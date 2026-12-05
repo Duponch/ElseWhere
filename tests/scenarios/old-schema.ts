@@ -120,7 +120,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * Neutral water fixtures use the original spawn-only queue. From 512 the
  * actual loose apparel receipts keep their stuff and pigment for rejection.
  * Schema 513 creates physical books with their generation receipts. Keep both
- * records for historical rejection. Prepare an older arrival for neutrality. */
+ * records for historical rejection. Prepare an older arrival for neutrality.
+ * Schema 514 keeps packed furniture, its receipt and both actual identities
+ * for historical rejection, including after the pod has opened. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

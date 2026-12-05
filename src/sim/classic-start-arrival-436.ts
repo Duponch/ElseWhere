@@ -17,6 +17,9 @@ import {materializeStartingLooseItems501} from './starting-loose-items-501.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
 import type {MaterialPile,World} from './types.ts';
 import type {ActualStartingPet256} from './starting-pet-state-256.ts';
+import {shelfAt} from './shelf-storage.ts';
+import type {StartingPackedFurniture514} from './starting-packed-content-514.ts';
+import type {PackedFurniture} from './furniture-rules.ts';
 
 /** Pawn arrival with no transporter. Each original is placed on the actual map. */
 export function arriveStanding436(world:World,roster:StartingOriginalRoster256,start:number,random:WorldGenerationRandom):void {
@@ -34,8 +37,8 @@ export function arriveStanding436(world:World,roster:StartingOriginalRoster256,s
   const animal=birth.commit();names.add(animal.startingPet.name);pets.push(animal);
  }
  world.wildlife??={profile:GEOGRAPHIC_FAUNA_PROFILE_256,rng:world.seed,animals:[],eatenPlants:0,eatenNutrition:0,eatenItems:0};
- const capture=captureStartingDropPhysics256(world,center),groups=roster.selected.map(({pawn})=>[pawn] as (typeof pawn|typeof pets[number]|MaterialPile)[]);
- [...supply,...pets,...materializeStartingLooseItems501(world,roster,random,{type:'ground',...center}).map(entry=>entry?.pile)].forEach((thing,index)=>{if(thing)groups[index%groups.length]!.push(thing);});
+ const capture=captureStartingDropPhysics256(world,center),groups=roster.selected.map(({pawn})=>[pawn] as (typeof pawn|typeof pets[number]|MaterialPile|StartingPackedFurniture514)[]);
+ [...supply,...pets,...materializeStartingLooseItems501(world,roster,random,{type:'ground',...center}).map(entry=>entry&&('pile'in entry?entry.pile:entry.packed))].forEach((thing,index)=>{if(thing)groups[index%groups.length]!.push(thing);});
  for(const group of groups){
   let destination=findStartingPodDropSpot256(world.width,world.height,center,capture.readers,random);
   if(!destination)for(let attempt=0;attempt<1000;attempt++){
@@ -44,7 +47,12 @@ export function arriveStanding436(world:World,roster:StartingOriginalRoster256,s
   }
   if(!destination)throw Error('Standing arrival exhausted the drop search');
   for(const thing of group){
-   if('owner'in thing){
+   if('building'in thing){
+    const read=captureStartingPlacePhysics256(world,undefined,destination,new Map(world.piles.filter(p=>p.owner.type==='ground').map(p=>{const o=p.owner as {x:number;z:number};return [o.z*world.width+o.x,[p]];})),[]);
+    const loc=findStartingPlaceNear256(destination,{id:thing.minifiedId514,category:'item',quantity:1,stackLimit:1,downed:false,saveCompressible:false},(c,t)=>{const facts=read(c,t);return {...facts,canSpawn:facts.canSpawn&&!shelfAt(world,c),maxItems:1};});
+    if(!loc)throw Error('Le mobilier du départ n’a pas de case libre.');
+    Object.assign(thing,{owner:{type:'ground',...loc}});world.packed.push(thing as unknown as PackedFurniture);
+   }else if('owner'in thing){
     setMaterialForbidden256(thing,true);captureStartingGeneratedPlacement256(world,undefined,destination)(thing);
    }else{
     const loc=findStartingPlaceNear256(destination,{id:thing.id,category:'pawn',quantity:1,stackLimit:1,downed:false,saveCompressible:false},captureStartingPlacePhysics256(world,undefined,destination,new Map(),[]));

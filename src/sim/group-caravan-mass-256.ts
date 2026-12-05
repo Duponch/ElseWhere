@@ -53,7 +53,7 @@ export function captureProspectiveGroupMass256(g:GroupWithTravelPacked256,versio
   if(!Number.isSafeInteger(pile.id)||pile.id<1||ids.has(pile.id)||!Number.isSafeInteger(pile.quantity)||pile.quantity<1||!['inventory','equipment','apparel'].includes(pile.owner.type)||!('pawnId' in pile.owner)||pile.owner.type!=='inventory'&&pile.quantity!==1)return;
   ids.add(pile.id);const carrier=carriers.get(pile.owner.pawnId),mass=groupCaravanPileMass256(pile,freightGroup(g),version);if(!carrier||mass===undefined)return;carrier.grams+=pile.quantity*mass;if(!Number.isSafeInteger(carrier.grams))return;
  }
- for(const pack of g.packed??[]){const id=pack.building.id;const unit=groupPackedMassGrams258(pack,version);if(ids.has(id)||unit===undefined||pack.owner.type!=='inventory')return;ids.add(id);const carrier=carriers.get(pack.owner.pawnId);if(!carrier)return;carrier.grams+=unit;if(!Number.isSafeInteger(carrier.grams))return;}
+ for(const pack of g.packed??[]){const id=pack.building.id;const unit=groupPackedMassGrams258(pack,version);if(ids.has(id)||unit===undefined||pack.owner.type!=='inventory')return;ids.add(id);if(pack.minifiedId514!==undefined){if(ids.has(pack.minifiedId514))return;ids.add(pack.minifiedId514);}const carrier=carriers.get(pack.owner.pawnId);if(!carrier)return;carrier.grams+=unit;if(!Number.isSafeInteger(carrier.grams))return;}
  const values=[...carriers.values()],grams=values.reduce((n,p)=>n+p.grams,0),capacityGrams=values.reduce((n,p)=>n+p.capacityGrams,0);if(!Number.isSafeInteger(grams)||!Number.isSafeInteger(capacityGrams))return;
  return {grams,capacityGrams,...animals.length?{ridingFactor:caravanRidingFactor256(g.members.length,animals)}:{},carriers:values};
 }

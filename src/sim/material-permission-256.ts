@@ -37,7 +37,12 @@ export function materialPermissionRefusal256(world:World,pile:MaterialPile,forbi
 export function applyMaterialPermission256(world:World,command:MaterialPermissionCommand256):{ok:true}|{ok:false;reason:string} {
  if(!command||typeof command!=='object'||Reflect.ownKeys(command).length!==3||Reflect.ownKeys(command).some(k=>typeof k!=='string'||!['type','pileId','forbidden'].includes(k)||!Object.hasOwn(Object.getOwnPropertyDescriptor(command,k)!,'value')||!Object.getOwnPropertyDescriptor(command,k)!.enumerable))return {ok:false,reason:'Réglage de bien invalide.'};
  if(command.type!=='material-forbid'||!isSchema256Or257(world.schemaVersion)||!Number.isSafeInteger(command.pileId)||typeof command.forbidden!=='boolean')return {ok:false,reason:'Réglage de bien invalide.'};
- const pile=world.piles.find(p=>p.id===command.pileId);if(!pile)return {ok:false,reason:'Bien indisponible.'};
+ const pile=world.piles.find(p=>p.id===command.pileId);if(!pile){
+  const pack=world.schemaVersion>=514?world.packed.find(p=>p.minifiedId514===command.pileId||p.minifiedId514!==undefined&&p.building.id===command.pileId):undefined;
+  if(!pack)return {ok:false,reason:'Bien indisponible.'};
+  const o=pack.owner;if(o.type!=='ground'&&!world.pawns.some(p=>p.id===o.pawnId&&isColonist(p)))return {ok:false,reason:'Bien hors de portée de la colonie.'};
+  if(command.forbidden)pack.forbidden514=true;else delete pack.forbidden514;return {ok:true};
+ }
  const reason=materialPermissionRefusal256(world,pile,command.forbidden);if(reason)return {ok:false,reason};
  setMaterialForbidden256(pile,command.forbidden);return {ok:true};
 }

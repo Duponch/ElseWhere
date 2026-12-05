@@ -79,7 +79,7 @@ export function captureGroupMass(members:readonly Pawn[],items:readonly Material
     const count=(counts.get(owner.pawnId)??0)+1;if(version<256&&count>256)return undefined;counts.set(owner.pawnId,count);
     owner.grams+=unit*pile.quantity;if(!Number.isSafeInteger(owner.grams))return undefined;
   }
-  if(packed.length&&!validCaravanBedrollPacks256(packed,all,Number.MAX_SAFE_INTEGER,version))return;for(const pack of packed){const id=pack.building.id;if(pileIds.has(id)||byId.has(id)||pack.owner.type!=='inventory')return;pileIds.add(id);const owner=byId.get(pack.owner.pawnId);if(!owner)return;const packMass=groupPackedMassGrams258(pack,version);if(packMass===undefined)return;owner.grams+=packMass;if(!Number.isSafeInteger(owner.grams))return;}
+  if(packed.length&&!validCaravanBedrollPacks256(packed,all,Number.MAX_SAFE_INTEGER,version))return;for(const pack of packed){const id=pack.building.id;if(pileIds.has(id)||byId.has(id)||pack.owner.type!=='inventory')return;pileIds.add(id);if(pack.minifiedId514!==undefined){if(pileIds.has(pack.minifiedId514)||byId.has(pack.minifiedId514))return;pileIds.add(pack.minifiedId514);}const owner=byId.get(pack.owner.pawnId);if(!owner)return;const packMass=groupPackedMassGrams258(pack,version);if(packMass===undefined)return;owner.grams+=packMass;if(!Number.isSafeInteger(owner.grams))return;}
   const carriers=[...byId.values()],grams=carriers.reduce((n,c)=>n+c.grams,0),capacityGrams=carriers.reduce((n,c)=>n+c.capacityGrams,0);
   if(!Number.isSafeInteger(grams)||!Number.isSafeInteger(capacityGrams))return undefined;
   return Object.freeze({grams,capacityGrams,...animals.length?{ridingFactor:caravanRidingFactor256(members.length,animals)}:{},carriers:Object.freeze(carriers.map(c=>Object.freeze(c)))});

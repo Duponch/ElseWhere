@@ -14,7 +14,8 @@ function birth(def:string,quality=2){
  const world={schemaVersion:schema,nextId:23},calls:number[][]=[];
  const selected=[{pawn,descriptor:{serial:1,generation:0,possessions501:[{def,count:1}]}}];
  const [entry]=materializeStartingLooseItems501(world,{selected},{integer(min,max){calls.push([min,max]);return quality;}},{type:'starting-pod',podId:31});
- return {world,entry:entry!,calls,selected};
+ if(!entry||!('pile'in entry))throw Error('La possession doit être un livre physique.');
+ return {world,entry,calls,selected};
 }
 
 test('all Core starting books become individual real books with equal-chance quality, author and retained subjects',()=>{
@@ -31,7 +32,7 @@ test('all Core starting books become individual real books with equal-chance qua
    expect(newStartingLoosePile501(loaded,entry.pile.owner,schema)).toEqual(entry.pile);
    expect(entry.pile.book).not.toBe(entry.receipt.book513);
    if(entry.pile.book?.revision===2){
-    const subjects=entry.pile.book.lessons?.map(row=>row.skill)??entry.pile.book.topics.map(row=>row.coreDef);
+    const subjects=(entry.pile.book.lessons?.map(row=>row.skill)??entry.pile.book.topics?.map(row=>row.coreDef))!;
     expect([1,2]).toContain(subjects.length);expect(new Set(subjects).size).toBe(subjects.length);
     expect(subjects.every(subject=>typeof subject==='string'&&subject.length>0)).toBe(true);
     const restored=newStartingLoosePile501(loaded,entry.pile.owner,schema)!.book!;

@@ -59,7 +59,7 @@ export function validateAllowedAreas(w:World,version:number):string[] {
       ...(w.projectiles??[]),...(w.bombWaves??[]),...(w.orbital?.ships??[]),...(w.orbital?.pending??[]),...(w.civilianPost?.stock??[]),...(w.packed??[]).map(p=>p.building),
       ...w.structures.flatMap(s=>s.bills??[]),...(w.packed??[]).flatMap(p=>p.building.bills??[])];
     for(const slot of owners.slots){
-      if(areaIds.has(slot.id)||slot.pawn?.body?.lostAt!==undefined&&typeof slot.pawn.body.pileId==='number'&&areaIds.has(slot.pawn.body.pileId)||slot.items.some(i=>areaIds.has(i.id))||slot.packed.some(p=>areaIds.has(p.building.id)||p.building.bills?.some(b=>areaIds.has(b.id))))errors.push('Allowed area collides with an original owner or possession.');
+      if(areaIds.has(slot.id)||slot.pawn?.body?.lostAt!==undefined&&typeof slot.pawn.body.pileId==='number'&&areaIds.has(slot.pawn.body.pileId)||slot.items.some(i=>areaIds.has(i.id))||slot.packed.some(p=>areaIds.has(p.building.id)||p.minifiedId514!==undefined&&areaIds.has(p.minifiedId514)||p.building.bills?.some(b=>areaIds.has(b.id))))errors.push('Allowed area collides with an original owner or possession.');
     }
     if(things.some(t=>areaIds.has(t.id)))errors.push('Allowed area collides with a map identity.');
   }

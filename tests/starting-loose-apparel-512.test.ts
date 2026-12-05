@@ -12,7 +12,8 @@ function birth(def:string,index=0,values:readonly number[]=[]){
  const random={integer(min:number,max:number){calls.push(['integer',min,max]);return integers++===0?index:4;},value(){calls.push(['value']);return values[at++]??0;}};
  const selected=[{pawn,descriptor:{serial:1,generation:0,possessions501:[{def,count:1}]}}];
  const [entry]=materializeStartingLooseItems501(world,{selected},random,{type:'starting-pod',podId:31});
- return {entry:entry!,calls,world,selected,random};
+ if(!entry||!('pile'in entry))throw Error('La possession doit être un vêtement physique.');
+ return {entry,calls,world,selected,random};
 }
 
 test('ordinary apparel chooses from the exact complete Core stuff sets without a faction or price filter',()=>{

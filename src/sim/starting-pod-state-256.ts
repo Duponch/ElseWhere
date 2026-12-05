@@ -1,6 +1,7 @@
 import type {Cell,MaterialPile,Pawn,World} from './types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 import type {StartingLooseItemReceipt501} from './starting-loose-items-501.ts';
+import type {StartingPackedFurniture514,StartingPackedReceipt514} from './starting-packed-content-514.ts';
 export const CORE_STARTING_ARRIVAL_PROFILE_256='crashlanded-pods-core256-v1' as const;
 /** Only this creation holder may own the actual unsplit Silver800 and Meal50. Each
  * other contained item still has its normal real condition/owner record.
@@ -9,8 +10,10 @@ export interface CoreStartingPod256 {
  id:number;skyfallerId:number;cell:Cell;
  pawn:Pawn;items:MaterialPile[];animals:WildAnimal[];
  /** Same physical records above; this list contains references only. */
- order:{kind:'human'|'animal'|'item';id:number}[];
+ order:{kind:'human'|'animal'|'item'|'packed';id:number}[];
  possessions501?:StartingLooseItemReceipt501[];
+ packed514?:StartingPackedFurniture514[];
+ receiptsPacked514?:StartingPackedReceipt514[];
  damage?:number;
  phase:'incoming'|'landed';fallCore:number;remainingCore:number;ageCore:number;roofHit:boolean;
 }

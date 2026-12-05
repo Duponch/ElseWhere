@@ -9,7 +9,7 @@ import type { Cell, Job, Pawn, Structure, World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
 
 export interface FurnitureTarget { structureId: number; kind: Structure['kind'] }
-export interface PackedFurniture { building: Structure; owner: ({type:'ground'} & Cell) | {type:'pawn';pawnId:number} | {type:'inventory';pawnId:number} }
+export interface PackedFurniture { building: Structure; /** Actual prospective MinifiedThing identity, distinct from its inner building. */ minifiedId514?:number; forbidden514?:true; owner: ({type:'ground'} & Cell) | {type:'pawn';pawnId:number} | {type:'inventory';pawnId:number} }
 export const minifiable = (kind: string): kind is Exclude<Structure['kind'],import('./crater-439.ts').CraterKind439|'active-mech-drop-pod'|import('./local-road-data-256.ts').LocalRoadProp256|'ship-chunk'|'ancient-cryptosleep-casket'|'cryptosleep-casket'|'insect-hive'|import('./crashed-ship-state-462.ts').CrashedShipKind462> => ['megascreen-television','animal-sleeping-box','animal-bed','flood-light','flatscreen-television','telescope','hoopstone-ring','billiards-table','game-of-ur-board','poker-table','egg-box','tool-cabinet','ied-high-explosive','ied-incendiary','ied-emp','ied-smoke','ied-firefoam','ied-antigrain','firefoam-popper','fueled-smithy','electric-smithy','brewery','fermenting-barrel','glow-pod','urn','shelf','small-shelf','bookcase','small-bookcase','spike-trap','electric-smelter','orbital-beacon','deep-drill','vitals-monitor','drug-lab','tube-television','art-bench','hi-tech-research-bench','multi-analyzer','fabrication-bench','small-sculpture','large-sculpture','grand-sculpture','machining-table','heater','battery','fueled-stove','electric-stove','butcher-table','research-bench','tailor-bench','electric-tailor-bench','bedroll','bed','double-bed','hospital-bed','table','table-square','table-long','table-large','double-bedroll','wall-lamp','stool','dining-chair','armchair','couch','end-table','dresser','flower-pot','horseshoes','chess-table','stonecutter','standing-lamp','sun-lamp'].includes(kind);
 export const packedAt = (world:World, cell:Cell) => world.packed?.find(p=>p.owner.type==='ground'&&p.owner.x===cell.x&&p.owner.z===cell.z);
 export const furnitureObject = (world:World,id:number) => structureById(world,id)??world.packed?.find(p=>p.building.id===id)?.building;
@@ -30,7 +30,7 @@ export function furnitureReady(world:World,job:Job,pawn:Pawn):boolean {
   const source=structureById(world,id),pack=world.packed?.find(p=>p.building.id===id);
   if((source??pack?.building)&&!targetBuildingPlayerUse263(world,(source??pack!.building)))return false;
   if(source&&world.jobs.some(j=>j.fixBreakdown?.structureId===id))return false;
-  if(!source&&!pack||pack?.owner.type==='inventory'||pack?.owner.type==='pawn'&&pack.owner.pawnId!==pawn.id||reservedSource(world,id,pawn.id)>0)return false;
+  if(!source&&!pack||pack?.forbidden514||pack?.owner.type==='inventory'||pack?.owner.type==='pawn'&&pack.owner.pawnId!==pawn.id||reservedSource(world,id,pawn.id)>0)return false;
   if(source&&!deconstructionAvailable(world,{...job,deconstruction:{structureId:id,kind:source.kind}},pawn.id))return false;
   if(job.kind==='install') {
     const obstruction=constructionObstruction(world,job);
