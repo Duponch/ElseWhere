@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 55 sont terminés et intégrés à main, qui passe au schéma 512. L'import 56 est en cours.
-- **Performances :** perf17 à perf52 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42 et perf50 à perf52 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf53 est en cours.
+- **Performances :** perf17 à perf53 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42 et perf50 à perf52 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf54 est en cours.
 - **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
@@ -441,7 +441,13 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - le champ pondéré isolé coûte 2,9 à 3,6 ms aux Forges, dont 1,4 ms dans sa boucle et 0,9 ms de lecture des colonnes de coût.
   - La garde mémoire a refusé trois départs (0,37, 1,86 et 1,65 Gio libres) : la machine manque de mémoire quand plusieurs contrôles tournent ensemble.
 - **perf52 (mesures seules) :** le banc des Forges est resserré (huit paires de 144 macro-ticks, tas stabilisé avant le chronomètre) : l'intervalle du CPU moyen passe de [−4,5 ; +2,4] à [−2,3 ; −0,2] ms par macro-tick, soit environ ±1 ms. La hausse de la préparation vue dans perf51 ne se reproduit pas ; le ramasse-miettes explique une partie des fluctuations. Deux essais sur le champ pondéré (lecture des colonnes de coût, borne des couches additives) sont retirés : ils ne baissent pas le temps local.
-- **perf53 :** mesurer le temps passé dans le ramasse-miettes et les allocations par système aux Forges, puis réduire les plus grosses allocations sans changer le résultat.
+- **perf53 :** mesure des allocations et du ramasse-miettes à ×6 :
+  - par macro-tick, 17,8 à 20,4 Mio alloués aux Forges et 11,7 à 11,8 Mio sur Yes ; le ramasse-miettes y prend 0,97 ms (mineur) et 0,60 ms (majeur) aux Forges, 0,39 ms sur Yes ;
+  - plus gros postes : l'encodage des phases (1,8 à 1,9 Mio) et la faune (1,2 à 2,0 Mio) aux Forges, la comparaison au prédécesseur et les sections auxiliaires (1,8 à 1,9 Mio) sur Yes ;
+  - changement retenu : quand la liste des structures change, les murs, clôtures et conduites déjà contrôlés gardent leur classement (seuls leurs dégâts sont relus). Les allocations de cette section passent de 1,4 à 0,4 Mio, la préparation gagne 0,9 à 1,1 ms sur la fenêtre ciblée ; le CPU total reste dans la dispersion ;
+  - retirés : un tableau réemployé dont le résultat dépendait de l'ordre, et le pré-dimensionnement de l'index des piles, sans bénéfice global ;
+  - rejeu strict identique (790 paquets sur Yes, 753 aux Forges), 70 tests ciblés verts.
+- **perf54 :** allocations de l'encodage des phases et de la faune aux Forges, graphes auxiliaires sur Yes.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
