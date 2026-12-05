@@ -48,7 +48,7 @@ export function quoteGroupGift274(w:World,lines:readonly CommercialBuyLine[]):Gr
   // The real post format preserves these properties. Never erase an unknown
   // property or nested object merely to make a carried original admissible.
   if(Reflect.ownKeys(pile).some(k=>typeof k!=='string'||!['id','kind','item','quantity','owner','damage'].includes(k)))continue;
-  const unitPrice=settlementTradeUnitPrice(pile,'sell',improvement);if(unitPrice===undefined)return no('La valeur de ce fret est inconnue.');
+  const unitPrice=settlementTradeUnitPrice(pile,'sell',improvement,0,w.schemaVersion);if(unitPrice===undefined)return no('La valeur de ce fret est inconnue.');
   goods.push({pile,available:pile.quantity,unitPrice});
  }
  const selected:Extract<GroupGiftQuote274,{ok:true}>['selected']=[],quantities=new Map<number,number>();let recognizedValue=0,baseGoodwill=0;

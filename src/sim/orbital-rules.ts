@@ -80,7 +80,7 @@ export function orbitalTradeGoods(w:World,p:Pawn,ship:OrbitalShip):{goods:TradeG
   for(const pile of w.piles){const o=pile.owner,held=o.type==='orbital-ship'&&o.shipId===ship.id,ground=o.type==='ground'&&covered.has(o.z*w.width+o.x);if(!held&&!ground)continue;
     const available=held?pile.quantity:Math.max(0,pile.quantity-reservedSource(w,pile.id));if(!available)continue;
     if(pile.item==='silver'){(held?merchantSilver:silver).push({...pile,quantity:available});continue;}
-    const side=held?'buy':'sell',unitPrice=tradeUnitPrice(pile,side,improvement),refusal=orbitalItemRefusal(pile,side,w,ship)??(unitPrice===undefined?'Objet non négociable.':undefined);
+    const side=held?'buy':'sell',unitPrice=tradeUnitPrice(pile,side,improvement,0,w.schemaVersion),refusal=orbitalItemRefusal(pile,side,w,ship)??(unitPrice===undefined?'Objet non négociable.':undefined);
     goods.push({pile,side,available,unitPrice:unitPrice??0,...refusal?{refusal}:{}});
   }
   return {goods,silver,merchantSilver};

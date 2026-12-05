@@ -31,7 +31,7 @@ function giftPlan409(root:CampaignState,arrival:Gift409,contents:PodContents409)
   if(!relation||natural===undefined)return;
   let base=0;
   for(const pile of contents.piles){
-    const unit=settlementTradeUnitPrice(pile,'sell',0);
+    const unit=settlementTradeUnitPrice(pile,'sell',0,0,root.schemaVersion);
     if(unit===undefined||pile.owner.type!=='ground')return;
     base=Math.fround(base+Math.fround(Math.fround(unit*pile.quantity)/40));
   }

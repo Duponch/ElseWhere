@@ -84,7 +84,7 @@ function knownPileValue(pile: MaterialPile, version: number): number | undefined
   if (pile.kind === 'chunk') return 0; // Core ChunkRockBase has no cost, work or MarketValue.
   if (pile.kind === 'unfinished') return unfinishedIngredientValue(pile);
   // A known market value is independent of whether the visitor trades it.
-  if (!tradeCatalogueEntry(pile.item)) return undefined;
+  if (!tradeCatalogueEntry(pile.item, version)) return undefined;
   const unit = pileMarketValue(pile, version);
   return unit === undefined ? undefined : unit * pile.quantity;
 }

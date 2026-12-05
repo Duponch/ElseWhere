@@ -22,6 +22,8 @@ import {SPEAR_ITEMS_272,spearBaseValue272,spearMaxHitPoints272} from './spear-co
 import type { ItemId } from './items.ts';
 import {SMITHING_APPAREL_ITEMS267,SMITHING_APPAREL_DEFINITIONS267,smithingApparelBaseValue267} from './smithing-apparel-267.ts';
 import {APPAREL_TRADE_ITEMS_279,APPAREL_TRADE_279,APPAREL_TRADE_MATERIAL_VALUES_279,isNewApparelTrade279} from './apparel-trade-279.ts';
+import {APPAREL} from './apparel-definitions.ts';
+import {APPAREL_MARKET_SCHEMA_509,apparelBaseValue509} from './apparel-market-509.ts';
 
 /** Core 1.6.4871 normal-quality values before quality, condition and rounding.
  * Fixed material is part of each existing ItemId; there is no generic price by kind. */
@@ -132,5 +134,9 @@ export const TRADE_CATALOGUE:Readonly<Partial<Record<ItemId,TradeCatalogueEntry>
   ...Object.fromEntries(NEW_METAL_FLAK_HELMET_ITEMS_503.map(item=>{const facts=METAL_FLAK_HELMET_DEFINITIONS_503[item];return [item,gear(facts.rawBaseValue,facts.hitPoints,true)];})),
   ambrosia:value(15,false,{playerCanBuy:false}),penoxycyline:value(18,false,{maxHitPoints:50}),dye:value(2.65,false),
 });
-export const tradeCatalogueEntry=(item:ItemId):TradeCatalogueEntry|undefined=>TRADE_CATALOGUE[item];
+const supplementalApparel509=Object.freeze({
+ 'flak-pants':gear(apparelBaseValue509('flak-pants')!,APPAREL['flak-pants'].hitPoints,false),
+ 'plasteel-flak-helmet':gear(apparelBaseValue509('plasteel-flak-helmet')!,APPAREL['plasteel-flak-helmet'].hitPoints,false),
+});
+export const tradeCatalogueEntry=(item:ItemId,version:number=0):TradeCatalogueEntry|undefined=>TRADE_CATALOGUE[item]??(version>=APPAREL_MARKET_SCHEMA_509&&Object.hasOwn(supplementalApparel509,item)?supplementalApparel509[item as keyof typeof supplementalApparel509]:undefined);
 import {MACE_ITEMS_269,maceBaseValue269,maceMaxHitPoints269} from './mace-content-269.ts';

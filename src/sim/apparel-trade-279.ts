@@ -50,6 +50,10 @@ export const APPAREL_TRADE_279:Readonly<Record<OrdinaryApparelItem279,ApparelTra
  }),
 )) as Readonly<Record<OrdinaryApparelItem279,ApparelTradeProfile279>>;
 export const isOrdinaryApparel279=(value:unknown):value is OrdinaryApparelItem279=>typeof value==='string'&&Object.hasOwn(APPAREL_TRADE_279,value);
+export function ordinaryApparelBaseValue509(item:OrdinaryApparelItem279):number {
+ const {material,family}=APPAREL_TRADE_279[item],recipe=recipes[family],f=Math.fround;
+ return f(f(recipe.units*f(APPAREL_TRADE_MATERIAL_VALUES_279[material]))+f(recipe.workCore*f(.0036)));
+}
 /** Only these35 permissions are new. The two older cloth permissions retain
  * their exact historical behavior, including the existing caravan channel. */
 export const isNewApparelTrade279=(value:unknown):value is Exclude<OrdinaryApparelItem279,'cloth-shirt'|'cloth-tribalwear'>=>

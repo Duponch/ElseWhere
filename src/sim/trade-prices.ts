@@ -6,6 +6,8 @@ import { WEAPON_QUALITIES } from './equipment-rules.ts';
 import { ticksUntilRot } from './food-preservation.ts';
 import { tradeCatalogueEntry } from './trade-catalogue.ts';
 import {drugStockCategory398} from './drug-stock-398.ts';
+import {APPAREL_MARKET_SCHEMA_509,apparelBaseValue509,apparelMarketValue509} from './apparel-market-509.ts';
+import type {ApparelItem} from './apparel-definitions.ts';
 import type { MaterialPile } from './types.ts';
 
 /** Directions are always from the player's point of view. */
@@ -30,7 +32,11 @@ export function tradeHealthFactor(fraction:number):number {
 export const TAINTED_VALUE_FACTOR_327=.1;
 const tainted327=(pile:Pick<MaterialPile,'apparel'>,version:number):boolean=>version>=327&&pile.apparel?.corpseWear284===true;
 export function pileMarketValue(pile:Pick<MaterialPile,'item'|'weapon'|'apparel'|'damage'|'book'>,version:number=0):number|undefined {
-  const entry=tradeCatalogueEntry(pile.item);if(!entry)return undefined;
+  if(pile.apparel&&version>=APPAREL_MARKET_SCHEMA_509){
+    const base=apparelBaseValue509(pile.item);
+    if(base!==undefined)return apparelMarketValue509(pile.item as ApparelItem,pile.apparel,base);
+  }
+  const entry=tradeCatalogueEntry(pile.item,version);if(!entry)return undefined;
   let value=entry.baseMarketValue;
   if(!entry.hasQuality&&tainted327(pile,version))value*=TAINTED_VALUE_FACTOR_327;
   if(entry.hasQuality){
@@ -52,18 +58,19 @@ export function pileMarketValue(pile:Pick<MaterialPile,'item'|'weapon'|'apparel'
 }
 /** Pricing is separate from permission, source reachability and the atomic transfer.
  * The caller must also check tradeRefusal and current physical availability. */
-export function tradeUnitPrice(pile:MaterialPile,direction:TradeDirection,improvement:number,priceLoss=0):number|undefined {
+export function tradeUnitPrice(pile:MaterialPile,direction:TradeDirection,improvement:number,priceLoss=0,version=0):number|undefined {
   if(!Number.isFinite(improvement)||improvement<0||improvement>.395)return undefined;
-  return priceWithImprovement(pile,direction,improvement,priceLoss);
+  return priceWithImprovement(pile,direction,improvement,priceLoss,version);
 }
 /** Settlement's two percentage points follow the Pawn stat clamp. This does
  * not broaden the historical visitor's admissible improvement range. */
-export function settlementTradeUnitPrice(pile:Pick<MaterialPile,'item'|'weapon'|'apparel'|'damage'|'book'>,direction:TradeDirection,negotiatorImprovement:number,priceLoss=0):number|undefined {
+export function settlementTradeUnitPrice(pile:Pick<MaterialPile,'item'|'weapon'|'apparel'|'damage'|'book'>,direction:TradeDirection,negotiatorImprovement:number,priceLoss=0,version=0):number|undefined {
   if(!Number.isFinite(negotiatorImprovement)||negotiatorImprovement<0||negotiatorImprovement>.395)return undefined;
-  return priceWithImprovement(pile,direction,negotiatorImprovement+.02,priceLoss);
+  return priceWithImprovement(pile,direction,negotiatorImprovement+.02,priceLoss,version);
 }
-function priceWithImprovement(pile:Pick<MaterialPile,'item'|'weapon'|'apparel'|'damage'|'book'>,direction:TradeDirection,improvement:number,priceLoss:number):number|undefined {
-  const marketValue=pileMarketValue(pile),entry=tradeCatalogueEntry(pile.item);
+function priceWithImprovement(pile:Pick<MaterialPile,'item'|'weapon'|'apparel'|'damage'|'book'>,direction:TradeDirection,improvement:number,priceLoss:number,version:number):number|undefined {
+  // The historical quote path repriced taint only in the refusal, not here.
+  const marketValue=pileMarketValue(pile,pile.apparel&&version>=APPAREL_MARKET_SCHEMA_509?version:0),entry=tradeCatalogueEntry(pile.item,version);
   if(marketValue===undefined||!entry||!Number.isFinite(priceLoss)||priceLoss<0||priceLoss>1)return undefined;
   if(pile.item==='silver')return 1;
   const roundUnit=(n:number)=>n>99.5?roundTradeSilver(n):n;
@@ -89,7 +96,7 @@ export const VISITOR_EXPENSIVE_BUYS_327:ReadonlySet<string>=new Set(['gold','adv
 /** `caravanDeals` (schema 332): the items a Core trader caravan's stock
  * generators handle; it sells them and buys them back. */
 export function tradeRefusal(pile:MaterialPile,direction:TradeDirection,tick:number,merchantKind?:'exotic',channel:TradeChannel279='visitor',version:number=0,caravanDeals?:ReadonlySet<string>):string|undefined {
-  const entry=tradeCatalogueEntry(pile.item);
+  const entry=tradeCatalogueEntry(pile.item,version);
   if(direction==='sell'&&pile.weapon?.biocode495)return 'Personne n’achète une arme biométrique.';
   if(!entry)return 'Cet objet n’a pas de profil commercial disponible.';
   if(pile.quantity<=0||ticksUntilRot(pile,tick)<=0)return 'Cet objet n’est plus disponible.';
@@ -101,6 +108,6 @@ export function tradeRefusal(pile:MaterialPile,direction:TradeDirection,tick:num
   if(isNewApparelTrade279(pile.item)&&(merchantKind==='exotic'||channel!=='visitor'))return 'Ces vêtements se négocient avec un visiteur ordinaire présent sur la carte.';
   if(version>=383&&merchantKind==='exotic'&&pile.item==='hyperweave'&&pileMarketValue(pile)!==undefined)return;
   if(!entry.visitorHandles&&!caravanDeals?.has(pile.item)&&!(merchantKind==='exotic'&&['gold','plasteel','uranium','advanced-component','neutroamine','recon-armor'].includes(pile.item))&&!(version>=327&&direction==='sell'&&VISITOR_EXPENSIVE_BUYS_327.has(pile.item)))return 'Ce visiteur ne commerce pas cette catégorie d’objets.';
-  if(pileMarketValue(pile)===undefined)return 'L’état de cet objet ne permet pas de calculer son prix.';
+  if(pileMarketValue(pile,pile.apparel&&version>=APPAREL_MARKET_SCHEMA_509?version:0)===undefined)return 'L’état de cet objet ne permet pas de calculer son prix.';
   return undefined;
 }
