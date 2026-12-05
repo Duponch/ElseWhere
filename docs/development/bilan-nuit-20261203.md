@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 56 sont terminés et intégrés à main, qui passe au schéma 517. L'import 57 est en cours.
-- **Performances :** perf17 à perf53 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42 et perf50 à perf52 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf54 est en cours.
+- **Performances :** perf17 à perf54 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42 et perf50 à perf52 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf55 est en cours.
 - **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
@@ -457,7 +457,8 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - changement retenu : quand la liste des structures change, les murs, clôtures et conduites déjà contrôlés gardent leur classement (seuls leurs dégâts sont relus). Les allocations de cette section passent de 1,4 à 0,4 Mio, la préparation gagne 0,9 à 1,1 ms sur la fenêtre ciblée ; le CPU total reste dans la dispersion ;
   - retirés : un tableau réemployé dont le résultat dépendait de l'ordre, et le pré-dimensionnement de l'index des piles, sans bénéfice global ;
   - rejeu strict identique (790 paquets sur Yes, 753 aux Forges), 70 tests ciblés verts.
-- **perf54 :** allocations de l'encodage des phases et de la faune aux Forges, graphes auxiliaires sur Yes.
+- **perf54 :** la faune réemploie les cases de contact et le tableau d'objectifs de ses recherches de nourriture (ordre, doublons et ex æquo identiques ; les chemins restent faits de cases neuves). Aux Forges : 23 % d'allocations en moins sur ces contacts, ramasse-miettes de 1,2 à 1,0 ms et passe de faune 0,2 à 0,6 ms plus courte par macro-tick ; effet sur le CPU total dans la dispersion. Rejeu strict identique, 70 fichiers de tests de faune verts. Quatre essais retirés (codec des phases, sections auxiliaires de Yes), car ils faisaient monter le CPU.
+- **perf55 :** compléter le classement des allocations (les postes connus couvrent environ 5 des 18 à 20 Mio par macro-tick aux Forges) et ce qui survit au ramasse-miettes mineur, puis réduire le plus gros poste non encore essayé.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
