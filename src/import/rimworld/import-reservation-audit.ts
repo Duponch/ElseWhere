@@ -5,11 +5,13 @@ import type {ImportContext} from './convert.ts';
 import type {Cell,HaulTask,Pawn,World} from '../../sim/types.ts';
 import type {WildAnimal} from '../../sim/wildlife-state.ts';
 import type {GapOrigin} from './gap-origin.ts';
-import {at,items,text,type XmlNode} from './xml.ts';
+import {at,items,num,text,type XmlNode} from './xml.ts';
 import {referencedThingId} from './rws-save.ts';
 import {storageCellById} from '../../sim/shelf-storage.ts';
 import {isDiningSeat,seatAt} from '../../sim/dining.ts';
 import {harvestResourcesById429} from '../../sim/harvest-queue-429.ts';
+import {GROUND_REST_SCHEMA_539} from '../../sim/ground-rest-539.ts';
+import {reservedServiceCells} from '../../sim/service-reservations.ts';
 
 type Target={id:number}|{cell:Cell};
 type Bound={kind:string;detail?:string};
@@ -196,6 +198,15 @@ export function auditImportedReservations(ctx:ImportContext):void {
     continue;
    }
    target={id};
+  }
+  if(w.schemaVersion>=GROUND_REST_SCHEMA_539&&p?.need?.kind==='sleep'&&p.need.bedId===null&&!p.need.medical
+    &&def==='LayDown'&&!physical&&cellIs(target,p.need.target)&&text(job,'forceSleep')!=='True'&&p.state!=='downed'
+    &&num(r,'maxPawns')===1&&num(r,'stackCount')===-1&&!text(r,'layer')){
+   const {x,z}=p.need.target;
+   if(reservedServiceCells(w,p.id).has(ctx.index({x,z}))){
+    miss('La case de repos au sol est déjà occupée par une autre réservation locale.','model');continue;
+   }
+   p.need.groundReserved539=true;
   }
   const bound=p?pawnClaim(w,p,def,target):animalClaim(w,a!,def,target);
   if(!bound){
