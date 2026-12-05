@@ -10,6 +10,7 @@ import {validStartingPetHeader256,validateStartingPetLinks256} from './starting-
 import {ITEM_DEFINITIONS,type ItemId} from './items.ts';
 import {CLASSIC_STARTS_436,isClassicScenario436} from './classic-start-436.ts';
 import {isApparelItem,newApparelState} from './apparel-rules.ts';
+import {nativeApparelMaximum525,NATIVE_APPAREL_DURABILITY_SCHEMA_525} from './apparel-durability-525.ts';
 import {isWeaponItem,newWeaponState} from './equipment-rules.ts';
 import {setMaterialForbidden256} from './material-permission-256.ts';
 import {validStartingApparelColor256} from './starting-apparel-color-256.ts';
@@ -115,7 +116,10 @@ export function validateCoreStartingArrivalContents256(w:World,a:CoreStartingArr
    const count=(looseCounts.get(row.pawnId)??0)+1;looseCounts.set(row.pawnId,count);
    const item=loose[supplies.length+index];
    if(!item||item.id!==row.id||row.id<=row.pawnId||count>2||!initialOwners.has(row.pawnId)
-    ||!equalData(item,newStartingLoosePile501(row,{type:'starting-pod',podId:pod.id},w.schemaVersion,item.weapon?.quality??item.apparel?.quality)))errors.push('Invalid loose starting possession');
+    ||!equalData(item,newStartingLoosePile501(row,{type:'starting-pod',podId:pod.id},
+     item.apparel&&isApparelItem(item.item)&&nativeApparelMaximum525(item.item)!==undefined&&!Object.hasOwn(item.apparel,'maximum525')
+      ?Math.min(w.schemaVersion,NATIVE_APPAREL_DURABILITY_SCHEMA_525-1):w.schemaVersion,
+     item.weapon?.quality??item.apparel?.quality)))errors.push('Invalid loose starting possession');
   }
   for(const [index,row]of (pod.receiptsPacked514??[]).entries()){
    const count=(looseCounts.get(row.pawnId)??0)+1;looseCounts.set(row.pawnId,count);

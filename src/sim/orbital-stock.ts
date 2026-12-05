@@ -1,4 +1,5 @@
 import {newApparelState} from './apparel-rules.ts';
+import {apparelBirthDurability525} from './apparel-durability-525.ts';
 import {isUtilityApparel416} from './utility-apparel-content-416.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {generateNovelBook295,generateStudyBook391} from './book-state-295.ts';
@@ -67,7 +68,7 @@ export function orbitalStock(w:World,ship:OrbitalShip,state:Pick<OrbitalState,'r
   // garments, exotic TechHediff parts (unrepresented defs keep their weight).
   if(w.schemaVersion>=338){
     for(const {item,quality} of ship.kind==='bulk'?orbitalClothing338(state,w.schemaVersion):[])
-      result.push({id:w.nextId++,item,kind:'apparel',quantity:1,owner:{type:'orbital-ship',shipId:ship.id},apparel:{quality,hitPoints:tradeCatalogueEntry(item)!.maxHitPoints,material:APPAREL[item as ApparelItem].material,corpseWear284:false}});
+      result.push({id:w.nextId++,item,kind:'apparel',quantity:1,owner:{type:'orbital-ship',shipId:ship.id},apparel:{quality,...apparelBirthDurability525(item as ApparelItem,w.schemaVersion),material:APPAREL[item as ApparelItem].material,corpseWear284:false}});
     for(const item of ship.kind==='exotic'?orbitalTechHediff338(state,w.schemaVersion):[])
       result.push({id:w.nextId++,item,kind:ITEM_DEFINITIONS[item].kind,quantity:1,owner:{type:'orbital-ship',shipId:ship.id}});
   }

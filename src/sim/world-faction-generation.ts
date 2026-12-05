@@ -111,7 +111,7 @@ export function generateForeignWorldFactions256(input:WorldForeignFactionGenerat
    let owner:WorldFactionLeader256|undefined;
    if(role==='Town_Councilman'){
     const names=startingNameContext(leaderNames,[],[],[],leaderNameState,[],captureStartingWorldNames491(registry.leaders.map(row=>row.pawn)));
-    const born=generateCouncilmanLeader523({faction,nextId:nextThingId,tick:input.tick,random:r,names,
+    const born=generateCouncilmanLeader523({faction,nextId:nextThingId,tick:input.tick,random:r,names,version:input.version,
      people:registry.leaders.map(row=>({pawn:row.pawn,factionId:row.factionId,player:false,tech:WORLD_FACTION_TECH_LEVEL_259[registry.factions.find(f=>f.id===row.factionId)!.def]})),
      hostile:id=>registry.relations.some(row=>row.kind==='hostile'&&(row.aId===id&&row.bId===faction.id||row.bId===id&&row.aId===faction.id))});
     owner=born.owner;nextThingId=born.nextId;

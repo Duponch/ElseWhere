@@ -1,4 +1,4 @@
-import {APPAREL} from './apparel-rules.ts';
+import {apparelMaximum525} from './apparel-durability-525.ts';
 import {drawCouncilmanApparel54} from './assist-villager-apparel-53.ts';
 import {drawClosedOutlanderWeapon492} from './assist-outlander-weapons-492.ts';
 import {drawAssistGearState490} from './assist-gear-490.ts';
@@ -95,7 +95,7 @@ function clinicalBirth(pawn:Pawn,biologicalCore:number,random:WorldGenerationRan
 /** First native world-leader kind. The incoming stream is the real step500
  * state after faction/settlement/role selection. No private birth seed resets
  * that counter. Remaining chosen relations/Advanced implants are reported. */
-export function generateCouncilmanLeader523(input:{faction:WorldFactionInstance256;nextId:number;tick:number;random:WorldGenerationRandom;names:StartingNameContext;people:readonly OriginPerson496[];hostile:(id:number|null)=>boolean}):CouncilmanBirth523 {
+export function generateCouncilmanLeader523(input:{faction:WorldFactionInstance256;nextId:number;tick:number;random:WorldGenerationRandom;names:StartingNameContext;people:readonly OriginPerson496[];hostile:(id:number|null)=>boolean;version?:number}):CouncilmanBirth523 {
  const {faction,random}=input,adaptations:string[]=[];
  let names=input.names;
  let nextId=input.nextId;
@@ -131,8 +131,8 @@ export function generateCouncilmanLeader523(input:{faction:WorldFactionInstance2
  // has no requiredWorkTags, skill ranges, minBestSkillLevel or minTotalSkills.
  if(pawn.health?.death||medicalStatus(pawn.health!)==='downed')continue;
  const items:MaterialPile[]=[];
- for(const {item,maximum,apparel,wearable} of drawCouncilmanApparel54(pawn,{},random,WORLD_COUNCILMAN_BIRTH_SCHEMA_523)){
-  const itemId=allocate(),localMaximum=APPAREL[item].hitPoints;
+ for(const {item,maximum,apparel,wearable} of drawCouncilmanApparel54(pawn,{},random,input.version??WORLD_COUNCILMAN_BIRTH_SCHEMA_523)){
+  const itemId=allocate(),localMaximum=apparelMaximum525(item,apparel);
   if(maximum!==localMaximum){
    adaptations.push(`Le chef porte ${item} avec un maximum Core de ${maximum}, projeté sur ${localMaximum}.`);
    apparel.hitPoints=Math.max(1,Math.min(localMaximum,roundToInt(f(f(apparel.hitPoints/maximum)*localMaximum))));

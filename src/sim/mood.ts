@@ -25,7 +25,7 @@ import { expireRoomMemoriesAt,roomMoodThoughtsAt } from './room-experience.ts';
 import { TRAITS,holdsCoreTrait361,isTraitsSchema361 } from './traits.ts';
 import { traitMapThoughts361,traitMoodThoughts361,type TraitMapThoughts361 } from './trait-thoughts-361.ts';
 import { colonistMoodOffset } from './game-profile.ts';
-import { APPAREL,apparelInsulation,type ApparelItem } from './apparel-rules.ts';
+import { apparelHitPointsMaximum525,apparelInsulation,type ApparelItem } from './apparel-rules.ts';
 import { deadMansApparelThought351,isStrip351 } from './strip-state-351.ts';
 import { pawnBody } from './health-rules.ts';
 import {hasMedicalImplant405} from './artificial-parts-rules.ts';
@@ -193,7 +193,7 @@ export function personalMoodThoughts(pawn:Pawn,c:PersonalMoodContext):readonly M
   for(const pile of c.items)if(pile.owner.type==='apparel'&&pile.owner.pawnId===pawn.id){
     if(pile.apparel?.corpseWear284===true){tainted351++;taintedItem351??=pile.item as ApparelItem;}
     if(pile.apparel?.material==='humanleather')humanLeather++;
-    condition=Math.min(condition,pile.apparel!.hitPoints/APPAREL[pile.item as keyof typeof APPAREL].hitPoints);
+    condition=Math.min(condition,pile.apparel!.hitPoints/apparelHitPointsMaximum525(pile));
     if(ambientTemperature460!==undefined){const insulation=apparelInsulation(pile);minComfortable460-=insulation.cold;maxComfortable460+=insulation.heat;}
   }
   if(condition<.5)thoughts.push(apparel[condition<.2?1:0]!);

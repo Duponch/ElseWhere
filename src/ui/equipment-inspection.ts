@@ -1,6 +1,6 @@
 import {personalOrderCommands378} from './order-queue-378';
 import { comfortableTemperature,apparelInsulation } from '../sim/heat-rules';
-import { wornApparel,apparelLabel,apparelDefinition,armorPiece } from '../sim/apparel-rules';
+import { wornApparel,apparelLabel,apparelHitPointsMaximum525,armorPiece } from '../sim/apparel-rules';
 import { isColonist } from '../sim/affiliation';
 import { equipmentProjection,equipmentDescription } from '../render/character-equipment';
 import { ITEM_DEFINITIONS } from '../sim/items';
@@ -23,12 +23,12 @@ export interface EquipmentInspectionView {
 export function equipmentInspectionView(world:World,pawn:Pawn):EquipmentInspectionView {
   const range=comfortableTemperature(world,pawn),primary=equipmentProjection(world).get(pawn.id);
   const apparel=wornApparel(world,pawn).map(piece=>{
-    const definition=apparelDefinition(piece),rating=armorPiece(piece).ratings,insulation=apparelInsulation(piece);
+    const rating=armorPiece(piece).ratings,insulation=apparelInsulation(piece);
     return {
       id:piece.id,
       name:apparelLabel(piece),
       forced:piece.apparel!.forced===true,
-      condition:`${piece.apparel!.hitPoints}/${definition.hitPoints} PV`,
+      condition:`${piece.apparel!.hitPoints}/${apparelHitPointsMaximum525(piece)} PV`,
       protection:`Tranchant ${Math.round(rating.sharp*100)} % · Contondant ${Math.round(rating.blunt*100)} % · Chaleur ${Math.round(rating.heat*100)} %`,
       insulation:`Isolation froid ${insulation.cold.toFixed(1)} °C · chaleur ${insulation.heat.toFixed(1)} °C`,
     };

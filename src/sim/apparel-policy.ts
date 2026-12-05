@@ -1,5 +1,6 @@
 import {isOrbitalTargeter421,isUtilityApparel416} from './utility-apparel-content-416.ts';
 import {maxShieldEnergy396} from './shield-belt-content-396.ts';
+import {apparelMaximum525,validApparelMaximum525} from './apparel-durability-525.ts';
 import { apparelCompatible } from './armor.ts';
 import {GARMENT_ITEMS312,isGarmentItem312,HAT_ITEMS353,isHatItem353,HOOD_ITEMS_399,isHood399,TRIBAL_HEADDRESS_ITEMS_400,isTribalHeaddress400,isNewGarment402} from './apparel-definitions.ts';
 import {CORE_STARTING_APPAREL_256,isCoreStartingApparel256} from './starting-gear-256.ts';
@@ -77,8 +78,8 @@ export function validApparelPolicy(policy:ApparelPolicy,version=Number.MAX_SAFE_
     &&(!Object.hasOwn(policy,'taintedAllowed374')||version>=374&&policy.taintedAllowed374===false);
 }
 export function apparelPolicyAllows(policy:ApparelPolicy,garment:ApparelPolicyGarment):boolean {
-  if(!validApparelPolicy(policy)||!garment||!Object.hasOwn(APPAREL,garment.item))return false;
-  const definition=APPAREL[garment.item],quality=qualities.indexOf(garment.apparel.quality),percent=garment.apparel.hitPoints/definition.hitPoints;
+  if(!validApparelPolicy(policy)||!garment||!Object.hasOwn(APPAREL,garment.item)||!validApparelMaximum525(garment.item,garment.apparel,Number.MAX_SAFE_INTEGER))return false;
+  const definition=APPAREL[garment.item],quality=qualities.indexOf(garment.apparel.quality),percent=garment.apparel.hitPoints/apparelMaximum525(garment.item,garment.apparel);
   const material=definition.stuff??garment.apparel.material??definition.material;
   // Schema 374: SpecialThingFilterWorker_DeadmansApparel matches apparel WornByCorpse.
   if(policy.taintedAllowed374===false&&garment.apparel.corpseWear284===true)return false;
@@ -98,7 +99,7 @@ const qualityUtility=(quality:WeaponQuality)=>[.55,.75,1,1.16,1.32,1.5,1.8][qual
  * JobGiver_OptimizeApparel then scores worn-by-corpse apparel score − 0.5,
  * times 0.1 when still positive. */
 export function apparelPolicyScore(garment:ApparelPolicyGarment,need:ApparelTemperatureNeed='neutral',tainted351=false):number {
-  const d=APPAREL[garment.item],hp=apparelHitPointsUtility(garment.apparel.hitPoints/d.hitPoints),protection=d.ratings.sharp*.45+d.ratings.blunt*.25+d.ratings.heat*.1;
+  const d=APPAREL[garment.item],hp=apparelHitPointsUtility(garment.apparel.hitPoints/apparelMaximum525(garment.item,garment.apparel)),protection=d.ratings.sharp*.45+d.ratings.blunt*.25+d.ratings.heat*.1;
   const thermal=need==='cold'?d.coldInsulation*.02:need==='heat'?d.heatInsulation*.02:0;
   const score=(1+protection+thermal+(garment.item==='shield-belt'?.25*maxShieldEnergy396(garment.apparel.quality):0))*qualityUtility(garment.apparel.quality)*hp;
   if(!tainted351||garment.apparel.corpseWear284!==true)return score;
@@ -111,7 +112,7 @@ export function chooseApparelReplacement(policy:ApparelPolicy,worn:readonly Appa
   if(!validApparelPolicy(policy)||!Number.isFinite(minimumGain)||minimumGain<0)throw new RangeError('Invalid apparel replacement request');
   const all=[...worn,...candidates],ids=new Set<number>();for(const g of all){
     const definition=APPAREL[g.item],material=g.apparel.material??definition?.material;
-    if(!Number.isSafeInteger(g.id)||g.id<=0||ids.has(g.id)||!definition||!Number.isSafeInteger(g.apparel.hitPoints)||g.apparel.hitPoints<=0||g.apparel.hitPoints>definition.hitPoints||!qualities.includes(g.apparel.quality)||material!==definition.material)throw new RangeError('Invalid apparel garment');
+    if(!Number.isSafeInteger(g.id)||g.id<=0||ids.has(g.id)||!definition||!validApparelMaximum525(g.item,g.apparel,Number.MAX_SAFE_INTEGER)||!Number.isSafeInteger(g.apparel.hitPoints)||g.apparel.hitPoints<=0||g.apparel.hitPoints>apparelMaximum525(g.item,g.apparel)||!qualities.includes(g.apparel.quality)||material!==definition.material)throw new RangeError('Invalid apparel garment');
     ids.add(g.id);
   }
   const remove=[...worn].filter(g=>!g.apparel.forced&&!apparelPolicyAllows(policy,g)).sort((a,b)=>a.id-b.id)[0];

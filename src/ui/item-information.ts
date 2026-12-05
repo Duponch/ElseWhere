@@ -6,7 +6,7 @@ import {UNDISCOVERED_CELL_LABEL_256} from '../sim/exploration-visibility-256';
 import {eggSpeciesForItem256} from '../sim/animal-egg-content-v256';
 import { ITEM_DEFINITIONS } from '../sim/items';
 import { itemDescription, itemTitle } from '../lore/lore-text';
-import { isApparelItem, apparelDefinition, apparelLabel, armorPiece, apparelQualityFactor, apparelInsulation } from '../sim/apparel-rules';
+import { isApparelItem, apparelDefinition, apparelLabel, apparelHitPointsMaximum525, armorPiece, apparelQualityFactor, apparelInsulation } from '../sim/apparel-rules';
 import { QUALITY_LABELS, isWeaponItem, weaponMaxHitPoints,weaponMeleeQualityFactor } from '../sim/equipment-rules';
 import {isMaceItem269,maceMaterial269,MACE_DEFINITIONS_269} from '../sim/mace-content-269';
 import {maceTool269} from '../sim/mace-combat-269';
@@ -158,7 +158,7 @@ export function itemInformation(pile:MaterialPile,world?:World):ObjectInformatio
   }
   if(isApparelItem(pile.item)&&pile.apparel){
     const apparel=apparelDefinition(pile),armor=armorPiece(pile).ratings,insulation=apparelInsulation(pile);
-    add('Général','Points de vie',`${pile.apparel.hitPoints} / ${apparel.hitPoints}`,'État réel du vêtement. Les vêtements abîmés peuvent affecter l’humeur.');
+    add('Général','Points de vie',`${pile.apparel.hitPoints} / ${apparelHitPointsMaximum525(pile)}`,'État réel du vêtement. Les vêtements abîmés peuvent affecter l’humeur.');
     for(const [type,label] of [['sharp','Tranchant'],['blunt','Contondant'],['heat','Chaleur']] as const)add('Protection',label,`${Math.round(armor[type]*100)} %`,`Protection de cette pièce : base ${Math.round(apparel.ratings[type]*100)} % × qualité ${apparelQualityFactor(pile.apparel.quality)} ; plafond 200 %. Ne représente pas une protection uniforme de tout le corps.`);
     add('Isolation','Froid',`${insulation.cold.toFixed(1)} °C`,'Isolation de cette pièce après facteur de qualité.');
     add('Isolation','Chaleur',`${insulation.heat.toFixed(1)} °C`,'Isolation de cette pièce après facteur de qualité.');

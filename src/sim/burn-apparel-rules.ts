@@ -1,4 +1,5 @@
 import {APPAREL,isApparelItem} from './apparel-rules.ts';
+import {apparelMaximum525,validApparelMaximum525} from './apparel-durability-525.ts';
 import {validApparelProvenance284} from './apparel-provenance-284.ts';
 import {validStartingApparelColor256} from './starting-apparel-color-256.ts';
 import {validActiveApparelColor383} from './apparel-active-color-383.ts';
@@ -24,7 +25,7 @@ function burnApparelIngredientAllowed(bill:CookingBill,pile:MaterialPile):boolea
   const item=pile.item,state=pile.apparel,definition=APPAREL[item],quality=WEAPON_QUALITIES.indexOf(state.quality);
   const utility=isUtilityApparel416(item);
   if(utility&&!validUtilityApparelCharges416(item,state.quality,state.charges416))return false;
-  if(!Number.isInteger(state.hitPoints)||state.hitPoints<=0||state.hitPoints>definition.hitPoints||quality<0
+  if(!validApparelMaximum525(item,state,SCHEMA_VERSION)||!Number.isInteger(state.hitPoints)||state.hitPoints<=0||state.hitPoints>apparelMaximum525(item,state)||quality<0
     ||state.material!==undefined&&state.material!==definition.material||state.forced!==undefined&&state.forced!==true)return false;
   for(const key of Object.keys(state)){
     if(ORDINARY_BURN_FIELDS.has(key))continue;
@@ -32,10 +33,10 @@ function burnApparelIngredientAllowed(bill:CookingBill,pile:MaterialPile):boolea
       ||key==='birthColor'&&validStartingApparelColor256(state,pile.item,SCHEMA_VERSION)
       ||key==='activeColor383'&&validActiveApparelColor383(state,SCHEMA_VERSION)
       ||key==='shield396'&&pile.item==='shield-belt'&&validShieldState396(state.shield396,state.quality)
-      ||key==='charges416'&&utility)continue;
+      ||key==='charges416'&&utility||key==='maximum525'&&validApparelMaximum525(item,state,SCHEMA_VERSION))continue;
     return false;
   }
-  const hp=smeltingHitPointsPercent(state.hitPoints,definition.hitPoints),filter=bill.smeltFilter;
+  const hp=smeltingHitPointsPercent(state.hitPoints,apparelMaximum525(item,state)),filter=bill.smeltFilter;
   return hp>=filter.hpMin&&hp<=filter.hpMax&&quality>=WEAPON_QUALITIES.indexOf(filter.qualityMin)&&quality<=WEAPON_QUALITIES.indexOf(filter.qualityMax);
 }
 const WEAPONS=(Object.keys(WEAPON_LABELS) as WeaponItem[]).filter(item=>item!=='thrumbo-horn');
@@ -62,7 +63,8 @@ export function disposalIngredientAllowed(bill:CookingBill,pile:MaterialPile):bo
   const item=pile.item;
   const state=pile.kind==='apparel'&&isApparelItem(item)?pile.apparel:pile.kind==='weapon'&&isWeaponItem(item)?pile.weapon:undefined;
   if(!state||state.forbidden||pile.quantity!==1||!billAllowsWeaponBiocode497(bill.biocodeFilter497,pile))return false;
-  const max=isApparelItem(item)?APPAREL[item].hitPoints:isWeaponItem(item)?weaponMaxHitPoints(item):0;
+  if(isApparelItem(item)&&!validApparelMaximum525(item,state,SCHEMA_VERSION))return false;
+  const max=isApparelItem(item)?apparelMaximum525(item,pile.apparel):isWeaponItem(item)?weaponMaxHitPoints(item):0;
   const quality=WEAPON_QUALITIES.indexOf(state.quality),filter=bill.smeltFilter;
   const hp=smeltingHitPointsPercent(state.hitPoints,max);
   return hp>=filter.hpMin&&hp<=filter.hpMax&&quality>=WEAPON_QUALITIES.indexOf(filter.qualityMin)&&quality<=WEAPON_QUALITIES.indexOf(filter.qualityMax);

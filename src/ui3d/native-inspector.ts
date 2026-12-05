@@ -108,7 +108,7 @@ import { physicalTravelUnitMass } from '../sim/tree-transfer-mass';
 import { BODY_COVERAGE } from '../sim/body-definition';
 import { HEAT_UNIT, comfortableTemperature, apparelInsulation } from '../sim/heat-rules';
 import { INFECTION_UNIT } from '../sim/infection-rules';
-import { wornApparel, apparelLabel, apparelDefinition, armorPiece } from '../sim/apparel-rules';
+import { wornApparel, apparelLabel, apparelHitPointsMaximum525, armorPiece } from '../sim/apparel-rules';
 import { QUALITY_LABELS, WEAPON_QUALITIES, equippedWeapon,isRangedWeaponItem, weaponLabel, type WeaponQuality } from '../sim/equipment-rules';
 import { minifiable } from '../sim/furniture-rules';
 import { targetBuildingPlayerUse263 } from '../sim/world-target-building-263';
@@ -565,9 +565,9 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
     const equipment: GearRowSpec[] = primary ? [{ id: `weapon-${primary.id}`, icon:`item-${primary.item}`, label: weaponLabel(primary), grams: massOf(primary), hint: `Arme principale : ${weaponLabel(primary)}`, info: info(primary.id), drop: canOrder ? command('drop-primary', 'Déposer', { type: 'order-equipment', pawnId: pawn.id, itemId: primary.id, action: 'drop', queue: false }, false, false, 'Déposer cette arme') : undefined }] : [];
     const pieces = wornApparel(world, pawn);
     const apparel: GearRowSpec[] = pieces.map(piece => {
-      const definition = apparelDefinition(piece), rating = armorPiece(piece).ratings, insulation = apparelInsulation(piece), label = apparelLabel(piece);
+      const rating = armorPiece(piece).ratings, insulation = apparelInsulation(piece), label = apparelLabel(piece);
       return { id: `apparel-${piece.id}`, icon:`item-${piece.item}`, label: `${label}${piece.apparel!.forced ? ', imposé' : ''}`, grams: massOf(piece), info: info(piece.id),
-        hint: `${label}\n\n${piece.apparel!.hitPoints}/${definition.hitPoints} PV${piece.apparel!.forced ? ' · Port imposé' : ''}\nTranchant ${pct(rating.sharp)} · Contondant ${pct(rating.blunt)} · Chaleur ${pct(rating.heat)}\nIsolation froid ${insulation.cold.toFixed(1)} °C / chaleur ${insulation.heat.toFixed(1)} °C`,
+        hint: `${label}\n\n${piece.apparel!.hitPoints}/${apparelHitPointsMaximum525(piece)} PV${piece.apparel!.forced ? ' · Port imposé' : ''}\nTranchant ${pct(rating.sharp)} · Contondant ${pct(rating.blunt)} · Chaleur ${pct(rating.heat)}\nIsolation froid ${insulation.cold.toFixed(1)} °C / chaleur ${insulation.heat.toFixed(1)} °C`,
         drop: canOrder ? command(`remove-apparel-${piece.id}`, 'Retirer', { type: 'order-equipment', pawnId: pawn.id, itemId: piece.id, action: 'remove', queue: false }, false, false, 'Retirer ce vêtement') : undefined };
     });
     const inventory: GearRowSpec[] = world.piles.filter(pile => ['pawn', 'inventory'].includes(pile.owner.type) && 'pawnId' in pile.owner && pile.owner.pawnId === pawn.id).map(pile => ({ id: `inventory-${pile.id}`, icon:`item-${pile.item}`, label: `${pile.book?.title ?? ITEM_DEFINITIONS[pile.item].label}${pile.quantity > 1 ? ` ×${pile.quantity}` : ''}`, grams: massOf(pile), hint: `${pile.book?.title ?? ITEM_DEFINITIONS[pile.item].label} × ${pile.quantity}`, info: info(pile.id) }));

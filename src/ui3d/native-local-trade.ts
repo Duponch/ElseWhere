@@ -13,7 +13,7 @@ import { tradeImprovement } from '../sim/trade-negotiator';
 import { tradePriceInspirationOffset360 } from '../sim/inspirations-360';
 import { ITEM_DEFINITIONS } from '../sim/items';
 import { weaponLabel,QUALITY_LABELS } from '../sim/equipment-rules';
-import { apparelDefinition, apparelLabel } from '../sim/apparel-rules';
+import { apparelHitPointsMaximum525, apparelLabel } from '../sim/apparel-rules';
 import { isSculptureMaterial, sculptureMaxHitPoints } from '../sim/furniture-stats';
 import {NATIVE_MESSAGE,NATIVE_TRADE} from './native-dialog-metrics';
 
@@ -49,7 +49,7 @@ const filterLabels={all:'Tous les biens',buy:'Achats',sell:'Ventes',negotiable:'
 type TradeSort=keyof typeof sortLabels;
 type TradeFilter=keyof typeof filterLabels;
 function pileLabel(pile: MaterialPile): string {
-  return pile.book ? `${pile.book.title} · ${QUALITY_LABELS[pile.book.quality]} · ${60-(pile.damage??0)}/60 PV` : pile.weapon ? weaponLabel(pile) : pile.apparel ? `${apparelLabel(pile)} · ${pile.apparel.hitPoints}/${apparelDefinition(pile).hitPoints} PV` : ITEM_DEFINITIONS[pile.item].label;
+  return pile.book ? `${pile.book.title} · ${QUALITY_LABELS[pile.book.quality]} · ${60-(pile.damage??0)}/60 PV` : pile.weapon ? weaponLabel(pile) : pile.apparel ? `${apparelLabel(pile)} · ${pile.apparel.hitPoints}/${apparelHitPointsMaximum525(pile)} PV` : ITEM_DEFINITIONS[pile.item].label;
 }
 
 /** Local contact and orbital trading retain their original real owners,

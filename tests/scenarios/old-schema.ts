@@ -22,6 +22,8 @@ import {medicalStatus} from '../../src/sim/injury-state.ts';
 import {SCHEMA_VERSION,type World} from '../../src/sim/types.ts';
 import {captureHumanOwners} from '../../src/sim/human-owners.ts';
 import {CONCURRENT_PARTNER_VERSION,isLivingRelationshipPerson} from '../../src/sim/relationship-state.ts';
+import {APPAREL,isApparelItem} from '../../src/sim/apparel-rules.ts';
+import {NATIVE_APPAREL_DURABILITY_SCHEMA_525} from '../../src/sim/apparel-durability-525.ts';
 const FIRST_DAYS_KINDS_343=['slept-in-cold','slept-in-heat','slept-outside','slept-on-ground','soaking-wet','darkness'];
 const TRAIT_LINK_IDS_362:readonly string[]=['undergrounder','tortured-artist','wimp'];
 const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bonded-animal-died','bonded-animal-lost'];
@@ -135,12 +137,33 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * birth lottery. Every existing scar and prosthesis remains legal. Schema
  * 521 changes which owner writes a new book at map birth. Existing books
  * and the current set of WorldPawn owners stay as saved. In 522 the story
- * can generate actual relatives. Keep previously saved people and links. */
+ * can generate actual relatives. Keep previously saved people and links.
+ * The births of leaders in 523 and author retries in 524 keep existing
+ * people and books. A projected pre-525 garment loses the new maximum
+ * receipt and uses the historical bounds. Real old saves skip projection. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;
   stripFutureContent(raw,version);
+  if(version<NATIVE_APPAREL_DURABILITY_SCHEMA_525&&json.includes('"maximum525"'))stripApparelMaximum525(raw);
   return JSON.stringify(raw);
+}
+
+/** A manufactured object built as a historical fixture owns the historical
+ * maximum in every holder, including nested groups, pods and trade offers. */
+function stripApparelMaximum525(raw:Record<string,unknown>):void {
+  const pending:unknown[]=[raw];
+  while(pending.length){
+    const value=pending.pop();
+    if(!value||typeof value!=='object')continue;
+    const row=value as Record<string,unknown>;
+    const apparel=row.apparel as Record<string,unknown>|undefined;
+    if(typeof row.item==='string'&&isApparelItem(row.item)&&apparel&&Object.hasOwn(apparel,'maximum525')){
+      delete apparel.maximum525;
+      if(typeof apparel.hitPoints==='number')apparel.hitPoints=Math.min(apparel.hitPoints,APPAREL[row.item].hitPoints);
+    }
+    for(const child of Object.values(row))if(child&&typeof child==='object')pending.push(child);
+  }
 }
 
 /** Ordinary trade at its introduction: five families, seven original
