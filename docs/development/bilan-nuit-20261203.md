@@ -4,7 +4,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 
 ## En bref
 
-- **Jeu :** les imports 39 à 55 sont terminés et intégrés à main, qui passe au schéma 512. L'import 56 est en cours.
+- **Jeu :** les imports 39 à 56 sont terminés et intégrés à main, qui passe au schéma 517. L'import 57 est en cours.
 - **Performances :** perf17 à perf53 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42 et perf50 à perf52 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf54 est en cours.
 - **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
@@ -246,6 +246,16 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **Contrôles :** typage et 162 fichiers liés verts (seuls les tests optionnels sont sautés) ; Yes, Test et GeneratedSave jouent 600 ticks et se rechargent à l'identique. L'oracle des pigments couvre de nouveau les 48 espèces (vache et mouton ajoutés au lot 41).
 - **Reste :** les livres et le mobilier emballé au départ, le son d'émergence ; la génération des personnes et la disposition locale des renforts restent adaptées. C'est le programme de l'import 56.
 
+### Import 56 (schémas 513 à 517)
+
+- **Livres de départ :** les romans, manuels et schémas annoncés à la création arrivent avec leur qualité, leur auteur et leurs sujets, identiques à la recharge.
+- **Meubles emballés :** l'urne, le pot de fleurs, la lampe solaire, le plateau d'Ur et le télescope arrivent emballés dans leur capsule ; après l'ouverture, on peut les autoriser puis les installer.
+- **Candidats :** prénom, surnom et nom de famille se modifient séparément ; les cicatrices anciennes ne touchent que les parties externes ; un partenaire décédé compte encore dans les relations de départ, comme dans Core.
+- **Correctif :** un départ en solitaire n'exigeait pas moins de trois capsules à l'ouverture ; le nombre réellement admis est maintenant vérifié.
+- **Contrôles :** typage et 352 fichiers liés (un par un, pour ménager la mémoire). Deux échecs, tous deux déjà sur main : un délai dépassé déjà recensé (`cryptosleep-mapremoved-v447`), et une régression non recensée, ci-dessous.
+- **Régression trouvée :** `ship-parts-engine-v452` échoue sur main : la poutre du vaisseau reste en attente au tick 24 200. Une bissection la fait remonter à l'intégration des imports 43 et 44 (nouvelles cadences du Core, schéma 476). L'import 57 la corrige en premier, par sa cause.
+- **Reste :** la naissance complète de l'auteur des livres et la parité des candidats à graine égale ; le son d'émergence reste absent faute d'échantillon adapté.
+
 ### Tourelles en blocs (4 décembre, à ta demande)
 
 - Les cinq tourelles (mini-tourelle, autocanon, uranium, mousse et mortier) reprennent le style du reste du jeu : blocs droits, canons carrés, socles alignés. Leurs pièces octogonales arrondies et leurs pieds en étoile ont disparu.
@@ -472,7 +482,7 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
   - oracles ramenés à leur catalogue historique (biocodification, retrait des renforts alliés, textiles avec la laine de mouton, témoin du schéma 409) ; le test des assauts RWS vérifie séparément les couteaux futurs et le propriétaire multi-raid ;
   - contrôles : typage et 23 fichiers ; deux échecs connus (délai du joueur ordinaire sous charge, déjà sur main ; test des tuques recensé).
   - Le kit d'assets est à régénérer (nouveaux pictogrammes) ; je le ferai avec l'intégration des nouveaux modèles.
-- **Import 56 lancé :** livres et mobilier emballé parmi les objets de départ, son d'émergence de l'arrivée par l'eau s'il existe un son adapté au catalogue, puis génération des candidats de départ (noms, relations, blessures, équipement) au plus près du jeu de base.
+- **Import 57 lancé :** d'abord la régression des pièces de vaisseau, puis l'auteur des livres et la parité des candidats de départ à graine égale.
 - **Détail de l'import 54 :**
   - `vegetarian-fine-persistence-v155` : le test attendait encore l'ancienne échéance ; le repas contaminé disparaît bien au tick rare de Core ;
   - Les Forges : la nouvelle mesure ne confirme aucun surcoût de l'import 52, l'écart de 5,8 ms reste dans la dispersion des contrôles à code identique ;
