@@ -14,6 +14,8 @@ import { revolverProfile } from '../src/sim/ranged-statistics';
 import { HP_UNIT } from '../src/sim/injury-rules';
 import { registerWorldProjectile } from '../src/sim/projectile-system';
 import { createBulletFlight } from '../src/sim/bullet-flight';
+import {mapActorIntervalDue467,NEED_INTERVAL_CORE_467} from '../src/sim/map-need-cadence-467.ts';
+import {GROUND_REST_PER_TICK,humanRestGain} from '../src/sim/human-need-rates.ts';
 import type { Pawn,World } from '../src/sim/types';
 
 function sleep(p:Pawn){p.need={kind:'sleep',phase:'sleep',bedId:null,target:{x:p.x,z:p.z}};p.state='sleeping';p.rest=10;p.schedule.fill('sleep');}
@@ -33,7 +35,12 @@ test('real ground impact wakes a sleeper, retains rest and resumes the exact dea
   expect(sleepBlocked(w,p)).toBe(true);expect(p.state).not.toBe('sleeping');
   run(w,1);expect(sleepBlocked(w,p)).toBe(false);
   for(let i=0;i<60&&p.state!=='sleeping';i++)run(w,1);
-  expect(p.state).toBe('sleeping');const resumed=p.rest;run(w,10);expect(p.rest).toBeGreaterThan(resumed);
+  expect(p.state).toBe('sleeping');
+  const resumed=p.rest;
+  let pulse=w.tick+1;
+  while(!mapActorIntervalDue467(p.id,pulse,NEED_INTERVAL_CORE_467))pulse++;
+  run(w,pulse-w.tick-1);expect(p.rest).toBe(resumed);
+  run(w,1);expect(p.rest).toBeCloseTo(resumed+GROUND_REST_PER_TICK*humanRestGain(p,w.schemaVersion)*NEED_INTERVAL_CORE_467/10,12);
 });
 
 test('noise uses hearing, strict radius, connected air and current doors, not a wall-crossing circle or line of sight',()=>{
