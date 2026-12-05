@@ -1,5 +1,61 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf46` · Mesure appariée de la simulation
+
+Le banc `scripts/perf-save-compare.mjs` empaquette le moteur des deux révisions avec la même entrée. Chaque bras charge et valide le même témoin dans son propre fil Node. Après 64 macro-tics d’échauffement, il joue huit blocs appariés de 64 macro-tics en alternant A/B et B/A. Un seul bras avance à la fois. Les deux bras jouent exactement les mêmes bornes Core. Le compteur CPU du fil est relevé une fois par bloc. La mesure murale et la mémoire libre aux bornes sont aussi gardées. Les publications, le rendu et l’écriture finale de la sauvegarde restent hors de ce chronomètre.
+
+Les mesures ci-dessous sont en ms CPU par macro-tic. Les écarts appariés valent toujours B − A. La médiane de ces écarts peut différer de la différence des deux médianes de bras.
+
+| Colonie | A/A, médianes des bras [min ; max] | Écart CPU médian [min ; max] | Écart mural médian [min ; max] |
+|---|---|---|---|
+| Les Forges | 46,75 [40,53 ; 53,23] / 46,13 [40,52 ; 53,72] | −0,62 [−4,41 ; +3,91] | +1,67 [−7,51 ; +15,76] |
+| Yes | 27,84 [24,42 ; 37,13] / 28,07 [22,95 ; 41,02] | −0,36 [−2,69 ; +3,89] | +0,81 [−6,10 ; +12,06] |
+
+Dans le précédent banc du Worker, les quatre médianes murales de simulation des Forges s’étendaient de 58,55 à 81,56 ms. Le nouveau contrôle compare le même bloc du jeu dans les deux bras et réduit l’étendue des écarts. La précision reste de l’ordre de quelques ms par macro-tic dans cette session. La mémoire libre minimale relevée aux bornes A/A était de 0,52 Gio aux Forges et 0,35 Gio sur Yes.
+
+Le rejeu empaqueté mesure aussi deux passages du Worker complet à ×6 sous horloge virtuelle, sur 126 macro-tics réels par bras après 49 d’échauffement. Le total est le CPU du fil. Les sous-postes sont des temps muraux mesurés dans les fonctions, en ms par macro-tic. La préparation couvre les Fulls et les phases, hors envoi et hors observation. Le tas Node est plafonné à 1 200 Mio pour ce contrôle sous surveillance mémoire.
+
+| Colonie | CPU total du fil | Simulation | Préparation | Observation | Envoi |
+|---|---:|---:|---:|---:|---:|
+| Les Forges | 52,58 / 51,10 | 33,82 / 32,80 | 14,88 / 14,57 | 2,00 / 1,79 | 0,98 / 0,95 |
+| Yes | 33,48 / 32,12 | 21,73 / 21,83 | 8,95 / 8,66 | 1,17 / 1,14 | 0,85 / 0,85 |
+
+Les deux passages plus calmes reproduisent bien le coût de préparation aux Forges. Leur écart de 0,31 ms est inférieur à l’écart mural de simulation de 1,02 ms. La forte dispersion du banc précédent ne peut donc pas être attribuée à la préparation seule. Sur ces passages, le champ pondéré prend 2,50 à 2,55 ms aux Forges et 1,08 à 1,13 ms sur Yes. Les durées de ce rejeu Node ne donnent pas un débit Chrome.
+
+### Effet des lots perf43 à perf45
+
+`9ebe73eea` contient déjà l’intégration de perf43. La comparaison demandée avec `275190a13` couvre donc perf44 et perf45. `27ce8620d`, le parent d’intégration de perf43, donne la comparaison cumulée des trois lots. Ces trois révisions utilisent le schéma 498.
+
+| Colonie | Témoin A | Médianes des bras A → B | Δ médian A/B | Δ médian B/A | Δ combiné [min ; max] |
+|---|---|---|---:|---:|---|
+| Les Forges | `9ebe73eea` | 46,26 → 47,35 | −0,86 | −2,93 | −0,86 [−7,59 ; +6,38] |
+| Les Forges | `27ce8620d` | 41,50 → 42,11 | +2,45 | −0,73 | +0,01 [−3,89 ; +7,81] |
+| Yes | `9ebe73eea` | 28,08 → 27,84 | −0,48 | −2,08 | −1,84 [−3,64 ; +1,22] |
+| Yes | `27ce8620d` | 31,13 → 28,69 | −2,45 | −1,71 | −2,45 [−5,84 ; +1,23] |
+
+Sur Yes, les deux ordres penchent en faveur des trois lots cumulés. Cinq blocs sur huit vont dans ce sens et l’écart médian reste dans l’étendue A/A. Aux Forges, les ordres divergent pour le cumul et la médiane se situe à +0,01 ms. Ces données ne suffisent pas à établir un gain global. Dans chaque comparaison, les octets de la sauvegarde finale donnent la même empreinte SHA-256 dans les deux bras, après 576 macro-tics joués. L’empreinte du fichier RimWorld privé de Yes est identique avant et après conversion. Les JSON bruts sont sous `tmp/perf-20261202/perf46/`.
+
+### Libération des champs pondérés partiels
+
+Le profil des Forges attribuait 406 ms à l’avancée du champ pondéré sous `planWork`. À la fin d’une décision, une recherche partielle avec espace de travail réutilisable libérait d’abord sa file, puis parcourait de nouveau toutes les cases touchées en deux passes. La remise à zéro consomme désormais une seule passe, qui vide aussi les seaux de la file. Les champs indépendants et la finalisation des résultats publics suivent leur chemin habituel.
+
+Le microbanc reprend les destinations de 12 trajets actifs aux Forges et de 8 sur Yes après échauffement. Les tableaux de parents, de coûts et de cases finalisées sont identiques, avec 80 418 et 19 061 visites. Les valeurs sont des médianes en µs par libération. Les flèches vont toujours de A vers B.
+
+| Colonie | A/A | A/B | B/A | Simulation entière, Δ médian A/B ; B/A | Δ combiné [min ; max], ms CPU/macro-tic |
+|---|---:|---:|---:|---:|---|
+| Les Forges | 137,22 → 155,38 | 168,85 → 107,85 | 140,94 → 120,87 | −0,74 ; +0,36 | +0,24 [−4,39 ; +2,47] |
+| Yes | 26,29 → 27,47 | 28,40 → 21,29 | 27,38 → 22,09 | +0,62 ; −1,09 | −0,50 [−2,45 ; +1,50] |
+
+Le gain local justifie la suppression du parcours. Les deux ordres ne dégagent aucun gain global au-dessus du bruit A/A. Les deux bras produisent les mêmes sauvegardes après les blocs de simulation. Les mémoires libres minimales aux bornes étaient de 1,71 Gio aux Forges et 2,08 Gio sur Yes.
+
+Le typage et les 30 tests de six fichiers passent avec `--maxWorkers=1`, dont `shallow-water-v403`, `owned-navigation-kernel-379`, `candidate-decision-scratch-379` et `fine-overfull-join297`. Le rejeu strict conserve les mondes confirmés, événements audio, messages et octets de sauvegarde sur 204 macro-tics sur Yes et 193 aux Forges. Les 790 et 753 paquets bruts sont identiques, en-têtes compris.
+
+### Chrome WebGPU
+
+La première tentative sur Yes à ×1 reprend le témoin `96cc20b43` des builds conservés de perf41. Le départ dépasse le seuil de 3 Gio, avec un précontrôle à 3,62 Gio. Le chargement atteint un minimum de 0,01 Gio. La fenêtre est refusée avant le chronomètre à 0,46 Gio, sous le seuil de 0,7 Gio. Le banc ferme son Chrome. Les six mesures suivantes hors banc varient de 0,32 à 4,51 Gio en 45 secondes, lors des travaux d’assets. La trace du refus est dans `tmp/perf-20261202/perf42/perf41-repris46-p1-x1-yes-a1-pressure.json`.
+
+Une tentative est écartée, sans fenêtre mesurée. Les deux paires de perf41 sur Yes à ×1 et la paire `9ebe73eea` / `275190a13` aux Forges à ×6 restent en attente d’une marge stable. Les Vite sur 5173 et 5191 sont restés en service.
+
 ## `codex-perf45` · Calcul du champ pondéré à ×6
 
 Témoin `1981430ba`, schéma 498. Les deux builds du banc A/A ont la même empreinte. Le Worker est empaqueté avec esbuild et recharge la sauvegarde à chaque bras. Les relevés couvrent 126 macro-tics à ×6 après 45 d’échauffement. Le contrôle SHA-256 du fichier RimWorld de Yes est identique avant et après conversion. Le profil de référence des Forges attribuait 406 ms à l’avancée du champ sous `planWork`, dont 190 ms dans la lecture des coûts.
