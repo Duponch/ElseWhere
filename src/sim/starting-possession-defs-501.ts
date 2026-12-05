@@ -7,6 +7,7 @@ import type {StartingBirthRandom447} from './starting-bio-traits-447.ts';
 import type {ClassicScenarioSelection436} from './classic-start-436.ts';
 import type {ItemId} from './items.ts';
 import type {Pawn} from './types.ts';
+import {isExtraStartingPossession507} from './starting-loose-content-507.ts';
 
 /** Existing, fixed-definition items only. A mapping does not perform MakeThing,
  * quality, food ingredients or owner transfer. Stuff, books, fertilized eggs
@@ -64,7 +65,7 @@ const rows:readonly (readonly [def:string,stackLimit:number,possessionCount?:num
  ['Meat_Human',75,5],['Meat_Bison',75],['Meat_Pig',75],['Meat_Thrumbo',75],
 ];
 export const CORE_STARTING_POSSESSION_DEFS_501:readonly StartingPossessionDef501[]=Object.freeze(rows.map(([def,stackLimit,possessionCount,chemical])=>Object.freeze({
- def,stackLimit,...possessionCount?{possessionCount}:{},represented:Object.hasOwn(STARTING_POSSESSION_ITEMS_501,def),
+ def,stackLimit,...possessionCount?{possessionCount}:{},represented:Object.hasOwn(STARTING_POSSESSION_ITEMS_501,def)||isExtraStartingPossession507(def),
  ...chemical?{drug:Object.freeze({chemical,generateCommonality:1,needLevelOffset:.9})}:{},
 })));
 export const CORE_RANDOM_POSSESSION_DEFS_501=Object.freeze(CORE_STARTING_POSSESSION_DEFS_501.filter(definition=>(definition.possessionCount??0)>0));

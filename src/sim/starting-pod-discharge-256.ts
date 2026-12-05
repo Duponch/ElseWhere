@@ -42,6 +42,7 @@ export function prepareStartingPodDischarge256(world:World,arrival:CoreStartingA
  };
  const placeItem=(source:MaterialPile):boolean=>{
   const working=structuredClone(source),limit=ITEM_DEFINITIONS[working.item].stackLimit;
+  if(working.egg)working.egg={...working.egg,atTick:world.tick};
   for(;;){
    const thing:StartingPlaceThing256={id:working.id,category:'item',quantity:working.quantity,stackLimit:limit,downed:false,saveCompressible:false},cell=findStartingPlaceNear256(pod.cell,thing,c=>read(c,thing,working));if(!cell)return false;
    const facts=read(cell,thing,working),key=cell.z*world.width+cell.x,targets=(ground.get(key)??[]).slice().sort((a,b)=>b.quantity-a.quantity),
