@@ -160,13 +160,6 @@ export function captureCoreActorSharedSource297(kind:CoreActorProjection297['kin
  return captureActor(kind,index,actor,heldPath,shared,secondShared,shape);
 }
 const capturedActorFieldKeys297=new WeakMap<object,readonly string[]>();
-/** Owned row construction: replacing the already-present canonical path does
- * not change its key order. Preserve only keys established by this module's
- * successful capture; arbitrary input rows receive no memoized evidence. */
-export function withCapturedCoreActorPath297(row:CoreActorProjection297,path:readonly {readonly x:number;readonly z:number}[]):CoreActorProjection297 {
- const fields=Object.freeze({...row.fields,path}),keys=capturedActorFieldKeys297.get(row.fields);if(keys)capturedActorFieldKeys297.set(fields,keys);
- return Object.freeze({...row,fields}) as CoreActorProjection297;
-}
 function captureActor(kind:CoreActorProjection297['kind'],index:number,actor:Pawn|WildAnimal|Mechanoid,heldPath:boolean,shared?:OwnedCoreSourceData297,secondShared?:OwnedCoreSourceData297,shape?:ActorRecordSourceShape297):CoreActorProjection297 {
  const required:readonly string[]=kind==='human'?CORE_HUMAN_REQUIRED297:kind==='animal'?CORE_ANIMAL_REQUIRED297:CORE_MECH_REQUIRED297;
  const optional:readonly string[]=kind==='human'?CORE_HUMAN_OPTIONAL297:kind==='animal'?CORE_ANIMAL_OPTIONAL297:CORE_MECH_OPTIONAL297;
@@ -215,10 +208,11 @@ function sameLiveData297(sent:unknown,live:unknown,depth:number):boolean {
  * captureCoreActorHeldPath297 keeping the whole sent path (heldPath true) would
  * succeed and give fields equal to `sentFields` (sameCoreValue297), with no
  * copy made: the same fields in the same order, each own data, each value
- * equal. A held path is the sent path itself and is not compared. The phase
- * publisher marks every actor changed after a macro tick and keeps an
+ * equal. A held path has its own proof. Otherwise sentPath can supply the
+ * logical path behind an empty wire placeholder. The phase publisher
+ * marks every actor changed after a macro tick and keeps an
  * unchanged row unsent; this answers that before paying the copy. */
-export function sameCapturedActor297(kind:CoreActorProjection297['kind'],actor:Pawn|WildAnimal|Mechanoid,sentFields:Readonly<Record<string,unknown>>,heldPath:boolean,shared?:OwnedCoreSourceData297,secondShared?:OwnedCoreSourceData297,shape?:ActorRecordSourceShape297):boolean {
+export function sameCapturedActor297(kind:CoreActorProjection297['kind'],actor:Pawn|WildAnimal|Mechanoid,sentFields:Readonly<Record<string,unknown>>,heldPath:boolean,shared?:OwnedCoreSourceData297,secondShared?:OwnedCoreSourceData297,shape?:ActorRecordSourceShape297,sentPath?:Readonly<CoreActorProjection297['fields']['path']>):boolean {
  const sharedData=shared&&ownedSourceData297.get(shared),secondData=secondShared&&ownedSourceData297.get(secondShared);
  const required:readonly string[]=kind==='human'?CORE_HUMAN_REQUIRED297:kind==='animal'?CORE_ANIMAL_REQUIRED297:CORE_MECH_REQUIRED297;
  const optional:readonly string[]=kind==='human'?CORE_HUMAN_OPTIONAL297:kind==='animal'?CORE_ANIMAL_OPTIONAL297:CORE_MECH_OPTIONAL297;
@@ -228,8 +222,10 @@ export function sameCapturedActor297(kind:CoreActorProjection297['kind'],actor:P
   if(ownedShape){if(!Object.hasOwn(source,key))return !isRequired;value=source[key];}
   else {const d=Object.getOwnPropertyDescriptor(source,key);if(!d)return !isRequired;if(!d.enumerable||!Object.hasOwn(d,'value'))return false;value=d.value;}
   if(sentKeys[at++]!==key)return false;
-  return heldPath&&key==='path'||sharedData&&value===sharedData.source&&sentFields[key]===sharedData.value
-   ||secondData&&value===secondData.source&&sentFields[key]===secondData.value?true:sameLiveData297(sentFields[key],value,1);
+  if(heldPath&&key==='path')return true;
+  const expected=sentPath!==undefined&&key==='path'?sentPath:sentFields[key];
+  return sharedData&&value===sharedData.source&&expected===sharedData.value
+   ||secondData&&value===secondData.source&&expected===secondData.value?true:sameLiveData297(expected,value,1);
  };
  for(const key of required)if(!take(key,true))return false;
  for(const key of optional)if(!take(key,false))return false;

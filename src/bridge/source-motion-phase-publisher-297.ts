@@ -61,7 +61,7 @@ export class SourceMotionPhasePublisher297 extends CorePhasePublisher297 {
   const shape=this.shape(kind,actor),motion=this.motion(actor,shape),path=heldPath?undefined:this.pathData(actor,shape);
   return motion||path||shape?captureCoreActorSharedSource297(kind,index,actor,heldPath,motion,path,shape):super.captureActor297(kind,index,actor,heldPath);
  }
- protected override sameActor297(kind:CoreActorProjection297['kind'],actor:Pawn|WildAnimal|Mechanoid,fields:Readonly<Record<string,unknown>>,heldPath:boolean):boolean {
+ protected override sameActor297(kind:CoreActorProjection297['kind'],actor:Pawn|WildAnimal|Mechanoid,fields:Readonly<Record<string,unknown>>,heldPath:boolean,sentPath?:Readonly<CoreActorProjection297['fields']['path']>):boolean {
   const shape=this.shape(kind,actor);
   // A known scalar difference already proves that a new row is needed. Do
   // not capture/extend owned motion and path suffixes merely to fail this
@@ -71,7 +71,7 @@ export class SourceMotionPhasePublisher297 extends CorePhasePublisher297 {
    if(kind==='animal'){if(!Object.is((actor as WildAnimal).nextDecision,fields.nextDecision))return false;}
    else {const moving=actor as Pawn|Mechanoid;if(!Object.is(moving.moveCooldown,fields.moveCooldown)||!Object.is(moving.planCooldown,fields.planCooldown)||kind==='mechanical'&&!Object.is((moving as Mechanoid).heading,fields.heading))return false;}
   }
-  return sameCapturedActor297(kind,actor,fields,heldPath,this.motion(actor,shape),heldPath?undefined:this.pathData(actor,shape),shape);
+  return sameCapturedActor297(kind,actor,fields,heldPath,this.motion(actor,shape),heldPath?undefined:this.pathData(actor,shape),shape,sentPath);
  }
  protected override captureDependencies297(world:World,held?:ActorPhaseDependencies297):ActorPhaseDependencies297 {
   return captureActorPhaseDependenciesWithResourceJoin297(world,held,closedResourceIdentityLookup(world.resources,this.sourceOwner),this.actorPiles.capture(world));

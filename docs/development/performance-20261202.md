@@ -1,5 +1,45 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf49` · Comparaison des sections et lignes d’acteurs modifiées
+
+Le témoin est `9076bd6a2`. Le banc Node rejoue le Worker empaqueté à ×6 depuis les mêmes sauvegardes. Les bras sont chargés un à un, avec les mêmes bornes Core et un comptage par type de publication. Les blocs demandent 18 macro-tics après 32 d’échauffement. Le contrôle exige toujours 3,25 Gio libres avant de charger un bras et 2 Gio pendant les blocs. Les résultats valides et les traces sont conservés dans `tmp/perf-20261202/perf49/`.
+
+### Comparaison et recherche de références partagées sur Yes
+
+Les huit entrées de publication capturées sur Yes montrent 2 171 objets sous l’historique et 672 sous les lettres dans le premier paquet. Le paquet auxiliaire des acteurs compte à lui seul 2 661 objets dans cette capture. La validation d’un candidat à la phase recensait chaque objet dans un ensemble local, puis parcourait de nouveau cet ensemble pour attribuer ses propriétaires au répertoire de recherche d’alias. Les graphes du paquet auxiliaire contiennent aussi des valeurs vivantes, ce qui impose de conserver le contrôle des références qui sortent des sections.
+
+Les deux variantes inscrivent directement les candidats dans le répertoire d’alias pendant la validation. En cas de refus, elles rétablissent les propriétaires précédents. La première conserve une liste des nouveaux objets, la seconde parcourt le répertoire pour les retirer uniquement en cas de refus. Sur les huit entrées réelles, les deux variantes produisent les mêmes différentiels. Les écarts appariés par entrée valent −0,20 ms en A/B et +0,06 en B/A pour la première. La seconde donne +0,02 et +0,48 ms sur les cinq paires complètes de chaque ordre, avec un A/A de −0,23 à +2,54 ms avant l’arrêt sous 2 Gio. Le banc du Worker a refusé les bras de départ de Yes à 1,34 puis 2,54 Gio. Les deux variantes sont retirées faute de baisse reproductible.
+
+Après reprise, quatre blocs Worker de 18 macro-tics sur la seconde variante ont terminé avec au moins 5,33 Gio aux points de contrôle. La construction du différentiel augmente de +0,06 ms par macro-tic en A/B [+0,05 à +0,06] et de +0,03 en B/A [+0,02 à +0,04]. La recherche d’alias varie de 0,00 [−0,01 à +0,01] et de +0,05 [−0,09 à +0,20]. Le retour au répertoire initial est confirmé par cette alternance.
+
+### Lignes d’acteurs modifiées aux Forges
+
+Sur les 96 phases enregistrées aux Forges par perf47, 6 289 des 8 094 lignes d’acteurs transportent un chemin que le lecteur conserve. Le producteur fabriquait la ligne compacte du paquet, puis reconstruisait une seconde ligne avec les mêmes champs pour y remettre le chemin confirmé avant la comparaison suivante. Il conserve désormais la ligne compacte et son chemin logique dans une entrée privée commune, avec la référence servant à prouver le suffixe. Les champs et leurs positions dans le paquet proviennent de la capture ordinaire. Une pose imposée ou un chemin de longueur différente ne nécessite aucune comparaison profonde après la capture.
+
+Le microbanc réapplique les 96 phases au répertoire du producteur et vérifie que les lignes avec leur chemin logique concordent à chaque phase. Il isole la tenue du répertoire et la construction du second objet, hors capture des champs et encodage. En µs CPU par ligne, deux paires par ordre terminent avant le seuil mémoire à 1,95 Gio. L’écart médian est de −1,39 µs en A/B [−1,77 à −1,01] et de −1,14 en B/A [−1,21 à −1,08]. L’A/A va de +0,04 à +0,44 µs.
+
+Les quatre blocs appariés par colonie ont joué 18 macro-tics chacun, avec au moins 5,13 Gio aux points de contrôle aux Forges et 5,33 sur Yes. Les bornes, types de paquet et empreintes finales concordent. Les écarts appariés ci-dessous sont en ms par macro-tic. Les sous-postes mesurent le temps mural et le total CPU provient du compteur du fil.
+
+| Colonie et poste | A/B | B/A |
+|---|---:|---:|
+| Les Forges, lignes d’acteurs | −0,66 [−0,99 à −0,33] | −0,01 [−0,02 à −0,01] |
+| Les Forges, préparation | −2,96 [−4,43 à −1,50] | +0,76 [+0,30 à +1,22] |
+| Les Forges, CPU total | −10,00 [−16,50 à −3,50] | +5,22 [+0,89 à +9,56] |
+| Yes, lignes d’acteurs | −0,14 [−0,25 à −0,03] | −0,12 [−0,19 à −0,05] |
+| Yes, préparation | +0,28 [−0,34 à +0,90] | −0,15 [−0,34 à +0,04] |
+| Yes, CPU total | +1,75 [0,00 à +3,50] | −0,47 [−2,61 à +1,67] |
+
+Aux Forges, le poste des lignes passe de 3,35 à 2,69 ms par macro-tic en A/B et de 2,63 à 2,61 en B/A. La simulation seule varie de −7,06 puis +3,56 ms. L’A/A du même banc va de −3,49 à +0,46 ms pour les lignes d’acteurs, de −4,80 à −0,05 pour la préparation et de −6,94 à −0,83 pour le CPU total, avec au moins 3,63 Gio aux points de contrôle. Le microbanc isole le gain de répertoire. Les blocs du Worker ne donnent aucune baisse globale reproductible.
+
+Le contrôle TypeScript ciblé et 67 tests des huit fichiers voisins passent. Les groupes Vitest utilisent `--maxWorkers=1` et couvrent notamment `shallow-water-v403`, les sources de chemins et de mouvements, la copie figée, la capture native et le transport. Le nouveau cas vérifie qu’un chemin retenu puis recréé à contenu égal reste comparé au chemin logique complet. Un changement de destination est ensuite publié.
+
+Le banc complet des Forges a d’abord été refusé avant chargement à 1,45 puis 2,16 Gio. Deux attentes pour le rejeu strict se sont terminées à 0,48 et 0,61 Gio avant empaquetage. Après reprise, le bras Yes témoin a abouti, puis le candidat a été refusé à 1,14 Gio. Une nouvelle remontée de la marge a permis de terminer les bras manquants avec les mêmes seuils.
+
+Le rejeu strict mixte compare 134 macro-tics sur Yes et 135 aux Forges. Les mondes confirmés, les 554 et 802 messages, les sons et les octets de sauvegarde sont identiques. Les 542 et 547 paquets bruts concordent, en-têtes compris. Toutes les mesures de ce lot sont faites dans Node.
+
+Les parcours de l’historique et du graphe auxiliaire restent les postes à réduire dans la comparaison de sections sur Yes. Aux Forges, la capture et la validation des champs physiques effectivement modifiés restent à mesurer séparément des copies de chemin supprimées ici.
+
+
 ## `codex-perf48` · Prédécesseur des sections et lignes d’acteurs
 
 Le témoin est `4fb0c3eca`, avec les deux commits de perf47. Le banc empaquette le Worker de `publication-replay-record.ts` et recharge le même état avant chaque bras à ×6. Pour limiter la mémoire, un seul Worker est chargé à la fois et l’échauffement ainsi que les deux blocs demandent chacun 32 macro-tics. La boucle du Worker termine son lot courant, ce qui donne 36 macro-tics réels par bloc. Le banc contrôle les bornes Core, les types de publication et l’empreinte de la sauvegarde. Le CPU total vient du compteur du fil. Les sous-postes sont chronométrés en temps mural, sans double comptage.
