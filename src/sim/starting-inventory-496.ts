@@ -1,4 +1,4 @@
-import {STARTING_ADDICTION_CHEMICALS_447,type StartingChemical447} from './starting-addictions-447.ts';
+import {FACTIONLESS_BIRTH_CHEMICALS_518,STARTING_ADDICTION_CHEMICALS_447,type StartingChemical447} from './starting-addictions-447.ts';
 import type {StartingBirthRandom447} from './starting-bio-traits-447.ts';
 import type {ClassicScenarioSelection436} from './classic-start-436.ts';
 import type {Pawn} from './types.ts';
@@ -19,9 +19,9 @@ const drugs:readonly DrugTicket496[]=[
  {item:'smokeleaf-joint',chemical:'smokeleaf',tech:2},
  {item:'wake-up',chemical:'wake-up',tech:4},
 ];
-function actualAddictions(pawn:Pick<Pawn,'health'>):StartingChemical447[] {
+function actualAddictions(pawn:Pick<Pawn,'health'>,chemicals:readonly StartingChemical447[]):StartingChemical447[] {
  const health=pawn.health;
- return STARTING_ADDICTION_CHEMICALS_447.filter(chemical=>chemical==='alcohol'?!!health?.alcohol?.addiction:chemical==='ambrosia'?!!health?.ambrosia382?.addiction:!!health?.drugs395?.addictions?.[chemical]);
+ return chemicals.filter(chemical=>chemical==='alcohol'?!!health?.alcohol?.addiction:chemical==='ambrosia'?!!health?.ambrosia382?.addiction:!!health?.drugs395?.addictions?.[chemical]);
 }
 /** PawnInventoryGenerator for the real Colonist/Tribesperson requests, after
  * apparel and before any weapon request. Their fixed inventory is empty,
@@ -32,7 +32,7 @@ function actualAddictions(pawn:Pick<Pawn,'health'>):StartingChemical447[] {
  * NoPossessions controls the later loose StartingPossessions pass separately. */
 export function drawStartingInventory496(pawn:Pick<Pawn,'health'>,scenario:ClassicScenarioSelection436,random:StartingBirthRandom447,addictions:readonly StartingChemical447[],factionTechLevel:number|null=scenario==='lost-tribe'?2:4):StartingInventoryStack496[] {
  if(factionTechLevel!==null&&(!Number.isInteger(factionTechLevel)||factionTechLevel<2||factionTechLevel>5))throw Error('Initial inventory faction technology is outside the represented Core factions');
- const present=actualAddictions(pawn);
+ const present=actualAddictions(pawn,factionTechLevel===null?FACTIONLESS_BIRTH_CHEMICALS_518:STARTING_ADDICTION_CHEMICALS_447);
  if(addictions.length>3||new Set(addictions).size!==addictions.length||present.length!==addictions.length||addictions.some(chemical=>!present.includes(chemical)))throw Error('Initial inventory lost its accepted addiction order');
  const stacks:StartingInventoryStack496[]=[];
  for(const chemical of addictions){
