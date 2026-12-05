@@ -245,7 +245,7 @@ test('every animal species compiles from the kit in the new set, with its native
   const {ANIMAL_SPECIES}=await import('../src/sim/animal-species');
   const failures:string[]=[];
   for(const species of Object.keys(ANIMAL_SPECIES)){
-    if(!KIT_ANIMAL_SPECIES.has(species)){if(!['hare','snow-hare','deer','muffalo','gazelle','dromedary','red-fox'].includes(species))failures.push(`${species}: no recipe`);continue;}
+    if(!KIT_ANIMAL_SPECIES.has(species)&&!['hare','snow-hare','deer','muffalo','gazelle','dromedary','red-fox'].includes(species)){failures.push(`${species}: no recipe`);continue;}
     try{
       const geometry=withAssetSet('new',()=>commonAnimalPresentationGeometry(2,species));
       if(!geometry||!(geometry.index?.count??geometry.getAttribute('position').count))failures.push(`${species}: empty`);

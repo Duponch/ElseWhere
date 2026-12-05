@@ -89,10 +89,10 @@ const R:Readonly<Record<string,Recipe>>={
   monkey:{plan:'monkey',coat:0x7a5a3a,muzzle:0xd8b898,tail:'long'},
   tortoise:{plan:'turtle',coat:0x6b5a3a,leg:0x8a8a6a,head:0x8a8a6a,spots:0x4a3a2a},
 };
-/** Species drawn from the kit: those with a recipe and the native anatomy
- * the bestiary compiler reads. The seven oldest species (hares, deer,
- * muffalo, gazelle, dromedary, red fox) use an older anatomy and keep their
- * historical model for now. */
+/** Species compiled by the bestiary from the kit: those with a recipe and
+ * the native anatomy it reads. The seven oldest species (hares, deer,
+ * muffalo, gazelle, dromedary, red fox) keep their original compiler, which
+ * reads the same kit through its piece names. */
 export const KIT_ANIMAL_SPECIES:ReadonlySet<string>=new Set(Object.keys(R).filter(species=>isAnimalSpecies256(species)));
 
 const LEG_DEFS=new Set(['Leg','InsectLeg','BirdLeg','TurtleLeg']);
@@ -113,11 +113,16 @@ function material(color:number):BestiaryMaterial {
   found.userData.referencePaintIndex=bestiaryPaintProfile(paint.key);found.userData.referencePaintProfileKey=`best46:${paint.key}`;
   materials.set(color,found);return found;
 }
+/** Names read by the original animal compiler (the bestiary reads roles). */
+const NAMES:Readonly<Record<string,string>>={hoof:'hoofMesh',paw:'hoofMesh',foot:'hoofMesh',hand:'hoofMesh','left-eye':'eye','right-eye':'eye','left-ear':'ear','right-ear':'ear',
+  jaw:'snout',nose:'nose',neck:'neck',hump:'hump','left-tusk':'tusk','right-tusk':'tusk',leg:'leg',arm:'leg'};
 function mesh(geometry:THREE.BufferGeometry,color:number,at:readonly number[],role?:string,rot?:readonly number[]):BestiaryMesh {
   const flat=geometry.index?geometry.toNonIndexed():geometry;if(flat!==geometry)geometry.dispose();
   const m=new THREE.Mesh(flat,material(color)) as unknown as BestiaryMesh;m.position.set(at[0]!,at[1]!,at[2]!);
-  if(rot)m.rotation.set(rot[0]!,rot[1]!,rot[2]!);if(role)m.userData.referenceAnatomyRole=role;return m;
+  if(rot)m.rotation.set(rot[0]!,rot[1]!,rot[2]!);if(role){m.userData.referenceAnatomyRole=role;m.name=NAMES[role]??role;}return m;
 }
+/** True when the kit has a recipe for the species, whichever compiler reads it. */
+export const hasKitRecipe=(species:string):boolean=>Object.hasOwn(R,species);
 const box=(w:number,h:number,d:number)=>new THREE.BoxGeometry(w,h,d);
 const taper=(top:number,bottom:number,h:number,seg=4)=>new THREE.CylinderGeometry(top,bottom,h,seg).rotateY(Math.PI/4);
 const shade=(color:number,f:number)=>{const c=(s:number)=>Math.min(255,Math.round((color>>s&255)*f));return c(16)<<16|c(8)<<8|c(0);};
