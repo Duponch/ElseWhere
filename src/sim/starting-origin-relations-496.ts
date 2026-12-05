@@ -4,6 +4,7 @@ import type {StartingNameTriple} from './starting-name-bank.ts';
 import type {MaterialPile,Pawn} from './types.ts';
 
 const f=Math.fround;
+export const STARTING_RETAINED_PARTNER_SCHEMA_517=517;
 export type OriginRelation496='parent'|'child'|'sibling'|'spouse'|'fiance'|'lover'|'ex-spouse'|'ex-lover';
 export const ORIGIN_BLOOD_RELATIONS_496=['parent','child','sibling'] as const;
 export const ORIGIN_PARTNER_RELATIONS_496=['spouse','fiance','lover','ex-spouse','ex-lover'] as const;
@@ -28,6 +29,7 @@ export interface OriginRelationRequest496 {
  factionId:number|null;player:boolean;tech:number;colonistFactor:number;
  allowGay:boolean;generateNonFamily:boolean;
  hostile:(factionId:number|null)=>boolean;
+ version?:number;
 }
 export interface OriginRelationChoice496 {person:OriginPerson496;kind:OriginRelation496}
 export interface OriginRelationAdaptation496 {kind:RelationshipKind;aId:number;bId:number;reason:string}
@@ -51,7 +53,14 @@ const oppositeSpouse=(state:OriginRelations496,person:OriginPerson496)=>{
  const link=state.links.find(link=>link.kind==='spouse'&&otherId(link,person.pawn.id)!==undefined&&sex(findPerson(state,otherId(link,person.pawn.id)!)!)!==sex(person));
  return link?findPerson(state,otherId(link,person.pawn.id)!):undefined;
 };
-const hasLivingPartner=(state:OriginRelations496,person:OriginPerson496)=>partners(state,person).some(link=>{const mate=findPerson(state,otherId(link,person.pawn.id)!);return mate&&!dead(mate);});
+function hasCurrentPartner(state:OriginRelations496,person:OriginPerson496,version=496):boolean {
+ // The default Core call includes deceased partners while their direct
+ // relation exists. It does not change the separate past-partner lottery.
+ const current=partners(state,person);
+ return version>=STARTING_RETAINED_PARTNER_SCHEMA_517?current.length>0:current.some(link=>{
+  const mate=findPerson(state,otherId(link,person.pawn.id)!);return mate&&!dead(mate);
+ });
+}
 const children=(state:OriginRelations496,person:OriginPerson496)=>state.links.filter(link=>link.kind==='parent'&&link.bId===person.pawn.id).map(link=>findPerson(state,link.aId)!).filter(Boolean);
 const hasPair=(state:OriginRelations496,a:OriginPerson496,b:OriginPerson496,kinds:readonly RelationshipKind[])=>state.links.some(link=>kinds.includes(link.kind)&&otherId(link,a.pawn.id)===b.pawn.id);
 /** RelatedPawns filters its direct-graph discovery through the real blood,
@@ -117,7 +126,7 @@ function partnerChance(state:OriginRelations496,generated:OriginPerson496,other:
  if(a<14||b<14||same&&(!other.pawn.traits?.includes('gay')||!request.allowGay)||!same&&other.pawn.traits?.includes('gay'))return 0;
  let previous=1;
  if(former)previous=f(Math.pow(f(.2),partners(state,other,formerKinds).length));
- else if(hasLivingPartner(state,other))return 0;
+ else if(hasCurrentPartner(state,other,request.version))return 0;
  let gap=Math.abs(f(a-b));
  if(former){for(const candidate of [exAgeGap(generated,other),exAgeGap(other,generated)])if(candidate>=0)gap=Math.min(gap,candidate);}
  if(gap>40)return 0;
@@ -261,7 +270,7 @@ function parentParameters(state:OriginRelations496,generated:OriginPerson496,oth
  }
  return {sex:gender,biologicalYears,chronologicalYears,...lastName!==undefined?{lastName}:{},existingChild:other};
 }
-export function createOriginRelation496(state:OriginRelations496,generated:OriginPerson496,choice:OriginRelationChoice496,random:OriginRandom496,create:OriginCreation496):void {
+export function createOriginRelation496(state:OriginRelations496,generated:OriginPerson496,choice:OriginRelationChoice496,random:OriginRandom496,create:OriginCreation496,version=496):void {
  const {person:other,kind}=choice,request:MutableRequest496={};
  if(kind==='parent'){
   setParent(state,generated,other,random);
@@ -279,7 +288,7 @@ export function createOriginRelation496(state:OriginRelations496,generated:Origi
   resolveChildName(state,other,remaining,request,random);
   if(remaining){
    if(remaining.pawn.traits?.includes('gay'))addDirect(state,'ex-lover',generated,remaining,random);
-   else if(random.value()<f(.85)&&!hasLivingPartner(state,remaining)){addDirect(state,'spouse',generated,remaining,random);resolveSpouseName(state,generated,request,random,create);}
+   else if(random.value()<f(.85)&&!hasCurrentPartner(state,remaining,version)){addDirect(state,'spouse',generated,remaining,random);resolveSpouseName(state,generated,request,random,create);}
    else exPartner(state,generated,remaining,random);
   }
   return;
@@ -287,7 +296,7 @@ export function createOriginRelation496(state:OriginRelations496,generated:Origi
  if(kind==='sibling'){
   const hadMother=!!parent(state,other,'female'),hadFather=!!parent(state,other,'male');
   let married=random.value()<f(.85);
-  for(const gender of ['female','male'] as const){const existing=parent(state,other,gender);if(existing&&hasLivingPartner(state,existing))married=false;}
+  for(const gender of ['female','male'] as const){const existing=parent(state,other,gender);if(existing&&hasCurrentPartner(state,existing,version))married=false;}
   for(const gender of ['female','male'] as const){
    let ancestor=parent(state,other,gender);
    if(!ancestor){ancestor=create.generateParent(parentParameters(state,generated,other,gender,random),random);if(!state.people.includes(ancestor))state.people.push(ancestor);setParent(state,other,ancestor,random);}
@@ -318,6 +327,6 @@ export function generateOriginRelations496(state:OriginRelations496,generated:Or
   ...owned.filter(person=>!person.player&&dead(person)),...owned.filter(person=>person.player&&dead(person))];
  generated.generating=true;state.people.push(generated);
  const blood=drawOriginRelation496(state,generated,people,ORIGIN_BLOOD_RELATIONS_496,request,random);
- if(blood)createOriginRelation496(state,generated,blood,random,create);
- if(request.generateNonFamily){const partner=drawOriginRelation496(state,generated,people,ORIGIN_PARTNER_RELATIONS_496,request,random);if(partner)createOriginRelation496(state,generated,partner,random,create);}
+ if(blood)createOriginRelation496(state,generated,blood,random,create,request.version);
+ if(request.generateNonFamily){const partner=drawOriginRelation496(state,generated,people,ORIGIN_PARTNER_RELATIONS_496,request,random);if(partner)createOriginRelation496(state,generated,partner,random,create,request.version);}
 }

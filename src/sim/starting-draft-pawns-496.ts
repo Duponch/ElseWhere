@@ -135,7 +135,7 @@ export function prepareStartingDraftPawns496(draft:GeographicWorldDraft256,scena
      return drawStartingShuffledName(birthRandom,gender,current).last;
     },
    };
-   generateOriginRelations496(state.origins,generated,{factionId:generated.factionId,player:true,tech:generated.tech,colonistFactor:20,allowGay:true,generateNonFamily:true,hostile},birthRandom,create);
+   generateOriginRelations496(state.origins,generated,{factionId:generated.factionId,player:true,tech:generated.tech,colonistFactor:20,allowGay:true,generateNonFamily:true,hostile,version:SCHEMA_VERSION},birthRandom,create);
    return state.stream.nameState;
   },
   retain(descriptor:StartingCandidateDescriptor,pawn:Pawn,end:number,nameState:StartingNameState490|undefined,gear:MaterialPile[]=[]){

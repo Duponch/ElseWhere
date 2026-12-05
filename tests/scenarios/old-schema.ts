@@ -126,7 +126,8 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * changes prospective native names. The chooser receipt is transient and
  * the saved person's existing typed name survives historical renumbering.
  * The schema 516 scar lottery only affects births. Keep saved clinical
- * records, including any scars that existed before this rule. */
+ * records, including any scars that existed before this rule. Schema 517
+ * changes prospective origin weights without rewriting any existing link. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;
