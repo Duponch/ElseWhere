@@ -191,6 +191,7 @@ export class NativeStage {
   private readonly parkedPagePieces=new Map<string,PagePiece>();
   private prewarmSurface:NativeWindowSurface|undefined;
   private prewarmSlice:{deadline:number;painted:boolean}|undefined;
+  private prewarmTextWidths:{ready:Promise<FontFaceSet>;fontRevision:number;bySize:Map<number,Map<string,number>>;boldBySize:Map<number,Map<string,number>>}|undefined;
   private readonly prewarmedTextures=new WeakMap<THREE.Texture,number>();
   private parkedPagePixels=0;
   private readonly hits=new Map<THREE.Mesh,Hit>();
@@ -493,6 +494,10 @@ export class NativeStage {
     if(this.closed||this.surface.page||this.floatMenu||this.frontVisible||!this.worldVisible||this.shipCurtainOwner298!==undefined)return false;
     if(this.prewarmSurface&&this.prewarmSurface.page?.id!==page.id)this.cancelPrewarmPage();
     const live=this.surface,composing=this.composingStack,surface=this.prewarmSurface??=new NativeWindowSurface();
+    const fonts=document.fonts,ready=fonts?.status==='loaded'?fonts.ready:undefined;
+    if(surface.page!==page||this.prewarmTextWidths?.ready!==ready||this.prewarmTextWidths?.fontRevision!==this.textFontRevision){
+      this.prewarmTextWidths=ready?{ready,fontRevision:this.textFontRevision,bySize:new Map(),boldBySize:new Map()}:undefined;
+    }
     surface.pageGroup.visible=false;
     this.surface=surface;this.composingStack=true;surface.page=page;
     this.prewarmSlice={deadline:performance.now()+4,painted:false};
@@ -510,6 +515,7 @@ export class NativeStage {
     }
   }
   cancelPrewarmPage():void{
+    this.prewarmTextWidths=undefined;
     const warm=this.prewarmSurface;if(!warm)return;
     const live=this.surface;this.prewarmSurface=undefined;this.surface=warm;
     try{warm.pagePieceIds.clear();this.retirePagePieces();}
@@ -1961,7 +1967,19 @@ export class NativeStage {
       if(next!==this.surface.scroll){this.surface.scroll=next;this.hover(null);this.rebuildPage(true);this.invalidate();}
     }
   }
-  private measure=(text:string,size:number,bold=false):number=>{this.measureContext.font=this.fontPx(size,bold);return this.measureContext.measureText(text).width;};
+  private measure=(text:string,size:number,bold=false):number=>{
+    const memo=this.prewarmSlice?this.prewarmTextWidths:undefined;
+    let widths:Map<string,number>|undefined;
+    // Slices replay the same labels. FontFaceSet.ready changes when another
+    // load starts, including loads requested while painting the current slice.
+    if(memo&&document.fonts.status==='loaded'&&document.fonts.ready===memo.ready&&Number.isFinite(size)&&size>0){
+      const bySize=bold?memo.boldBySize:memo.bySize;
+      widths=bySize.get(size);if(!widths){widths=new Map();bySize.set(size,widths);}
+      const previous=widths.get(text);if(previous!==undefined)return previous;
+    }
+    this.measureContext.font=this.fontPx(size,bold);
+    const width=this.measureContext.measureText(text).width;widths?.set(text,width);return width;
+  };
   private primaryRegion():NativeRegion|undefined{if(this.surface.pageBox?.layout==='menu')return 'navigation';if(this.surface.pageBox?.layout==='setup'||this.surface.pageBox?.layout==='options'||this.surface.pageBox?.layout==='home'||this.surface.pageBox?.layout==='files'||this.surface.pageBox?.layout==='trade'||this.surface.pageBox?.layout==='info'||this.surface.pageBox?.layout==='map-search')return this.surface.pageBox.regions.catalogue?'catalogue':this.surface.pageBox.regions.details?'details':this.surface.pageBox.regions.graph?'graph':'navigation';return this.surface.pageBox?.layout==='storage'||this.surface.pageBox?.layout==='architect'||this.surface.pageBox?.layout==='world'||this.surface.pageBox?.layout==='table'&&this.surface.pageBox.regions.catalogue?'catalogue':this.surface.pageBox?.layout==='research'||this.surface.pageBox?.layout==='quests'||this.surface.pageBox?.layout==='history'?'details':undefined;}
   private horizontalOffset(region?:NativeRegion):number{return region==='graph'?this.surface.graphX:region==='details'&&(this.surface.page?.setupProfile==='pawns'||this.surface.pageBox?.layout==='info')?this.surface.setupDetailsX:region==='catalogue'&&(this.surface.pageBox?.layout==='palette'||this.surface.pageBox?.layout==='table')?this.surface.paletteX:0;}
   private setHorizontalOffset(region:NativeRegion|undefined,value:number):void{const rect=region?this.surface.pageBox?.regions[region]:undefined,next=THREE.MathUtils.clamp(value,0,Math.max(0,(rect?.contentWidth??rect?.width??0)-(rect?.width??0)));if(region==='graph')this.surface.graphX=next;else if(region==='details'&&(this.surface.page?.setupProfile==='pawns'||this.surface.pageBox?.layout==='info'))this.surface.setupDetailsX=next;else if(region==='catalogue'&&(this.surface.pageBox?.layout==='palette'||this.surface.pageBox?.layout==='table'))this.surface.paletteX=next;}
