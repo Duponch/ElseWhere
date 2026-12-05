@@ -39,7 +39,7 @@ import {itemSurfaceTile} from './item-surface-design';
 const object = new THREE.Object3D(), color = new THREE.Color();
 type Style = 'solid' | 'overlay' | 'wire' | 'storage' | 'storage-home' | 'border' | 'marker';
 interface PileBatchState {readonly geometry:THREE.BufferGeometry;readonly matrix:THREE.InstancedInterleavedBuffer;matrixVersion:number;readonly items:Placement[]}
-const sameTransform=(a:Placement,b:Placement):boolean=>Object.is(a.x,b.x)&&Object.is(a.y,b.y)&&Object.is(a.z,b.z)&&Object.is(a.ry??0,b.ry??0)&&Object.is(a.sx??1,b.sx??1)&&Object.is(a.sy??1,b.sy??1)&&Object.is(a.sz??1,b.sz??1);
+const sameTransform=(a:Placement,b:Placement):boolean=>Object.is(a.x,b.x)&&Object.is(a.y,b.y)&&Object.is(a.z,b.z)&&Object.is(a.ry??0,b.ry??0)&&Object.is(a.rx??0,b.rx??0)&&Object.is(a.rz??0,b.rz??0)&&Object.is(a.sx??1,b.sx??1)&&Object.is(a.sy??1,b.sy??1)&&Object.is(a.sz??1,b.sz??1);
 const sameScale=(a:Placement,b:Placement):boolean=>Object.is(a.sx??1,b.sx??1)&&Object.is(a.sy??1,b.sy??1)&&Object.is(a.sz??1,b.sz??1);
 
 /** Shared pipelines and authored shape; changing quantity never creates a material.
@@ -419,7 +419,9 @@ export class BoxBatches {
     for(let i=0;i<items.length;i++){
       const item=items[i]!,old=previous[i],same=old===item;let changed=!old;
       if(!same&&(!old||!sameTransform(old,item))){
-        object.position.set(item.x,item.y,item.z);object.rotation.set(0,item.ry??0,0);
+        object.position.set(item.x,item.y,item.z);
+        // Historical pile parts only turn around Y; new models may tilt.
+        if(item.rx||item.rz)object.rotation.set(item.rx??0,item.ry??0,item.rz??0,'YXZ');else object.rotation.set(0,item.ry??0,0);
         object.scale.set(item.sx??1,item.sy??1,item.sz??1);object.updateMatrix();
         mesh.setMatrixAt(i,object.matrix);matrices=changed=true;matrixFirst=Math.min(matrixFirst,i);matrixLast=i;
       }

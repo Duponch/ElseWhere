@@ -176,3 +176,21 @@ test('created models show the real fuel, switch and sheet state of their structu
   expect(of(946).some(p=>p.color===0x3e6f7a)).toBe(false);
   for(const kind of ['stool','bedroll','double-bedroll','flood-light','power-switch','hopper','flatscreen-television','megascreen-television','telescope','fueled-smithy','electric-crematorium','wall-torch','moisture-pump'] as const)expect(NEW_MODEL_KINDS.has(kind)).toBe(true);
 });
+
+test('every item has a new model in the new set; the historical geometry is unchanged',async()=>{
+  const {ITEM_DEFINITIONS}=await import('../src/sim/items');
+  const {itemGeometry}=await import('../src/render/item-presentation');
+  const {NEW_ITEM_MODEL_IDS}=await import('../src/render/new-assets/item-models');
+  const ids=(Object.keys(ITEM_DEFINITIONS) as (keyof typeof ITEM_DEFINITIONS)[]).filter(id=>!id.endsWith('-corpse')&&id!=='minified-tree');
+  expect(ids.filter(id=>!NEW_ITEM_MODEL_IDS.has(id))).toEqual([]);
+  const classic=itemGeometry('steel');
+  const fresh=withAssetSet('new',()=>itemGeometry('steel'));
+  expect(fresh).not.toEqual(classic);expect(fresh.length).toBeGreaterThan(0);
+  expect(itemGeometry('steel')).toEqual(classic);
+  // A dyed garment shows its own colour on the cloth, buttons stay gold.
+  const red=withAssetSet('new',()=>itemGeometry('cloth-duster',1,undefined,undefined,0xb83c38));
+  const near=(c:number|undefined,t:number)=>c!==undefined&&[16,8,0].every(s=>Math.abs((c>>s&255)-(t>>s&255))<=12);
+  expect(red.some(p=>near(p.color,0xb83c38))).toBe(true);expect(red.some(p=>p.color===0xe3b448)).toBe(true);
+  // Tilted parts carry their rotation order for offline portraits.
+  expect(fresh.every(p=>p.rx===undefined&&p.rz===undefined||p.yxz===true)).toBe(true);
+});

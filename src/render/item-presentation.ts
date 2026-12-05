@@ -14,6 +14,7 @@ import {chunkParts} from './chunk-presentation';
 import {weaponVisual} from './weapon-shape';
 import {isSpacerFabric383,isSpecialApparel383} from '../sim/special-textiles-383';
 import type {Placement} from './primitives';
+import {newItemParts} from './new-assets/item-models';
 
 /** Schema 353: a carried cowboy or bowler hat (or its workpiece) shows the
  * cloth tuque's cargo model; on the ground it keeps its own shape and colour.
@@ -134,6 +135,8 @@ export function itemGeometry(item:ItemId,quantity:number=ITEM_DEFINITIONS[item].
   const definition=ITEM_DEFINITIONS[item],color=activeColor??definition.color,parts:Placement[]=[],art=itemArtById.get(item);
   if(item.endsWith('-corpse'))return parts;
   if(item==='minified-tree')return centreItemParts(treeVisualParts(tree));
+  // The new asset set's model, when this item has one (ground, cargo, portrait).
+  const fresh=newItemParts(item,color);if(fresh)return fresh;
   const add=(shape:Placement['shape'],x:number,y:number,z:number,sx:number,sy:number,sz:number,tint:number=color,ry=0)=>{
     const part:Placement={shape,x,y,z,sx,sy,sz,color:tint,ry},design=itemPartDesign(art,shape,sx,sy,sz,tint);
     if(design!==undefined)part.surfaceDesign=design;

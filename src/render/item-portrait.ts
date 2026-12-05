@@ -6,6 +6,7 @@ import {itemGeometry} from './item-presentation';
 import {createSandbagGeometry} from './sandbag-parts';
 import {createTurretCastGeometry} from './turret-cast-geometry';
 import type {Placement} from './primitives';
+import {currentAssetSet} from './asset-set';
 
 export interface GeometryPortraitEntry {geometry:THREE.BufferGeometry;placement:Placement&{rx?:number;rz?:number}}
 const escape=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]!));
@@ -23,7 +24,7 @@ export function geometryPortraitSvg(entries:readonly GeometryPortraitEntry[],sou
   const point=new THREE.Vector3(),normal=new THREE.Vector3(),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),matrix=new THREE.Matrix4(),rotation=new THREE.Quaternion();
   for(const {geometry,placement:p} of entries){
     const positions=geometry.getAttribute('position'),colors=geometry.getAttribute('color'),index=geometry.getIndex();if(!positions)continue;
-    rotation.setFromEuler(new THREE.Euler(p.rx??0,p.ry??0,p.rz??0,p.shape==='turret-cast'?'YXZ':'XYZ'));matrix.compose(new THREE.Vector3(p.x,p.y,p.z),rotation,new THREE.Vector3(p.sx??1,p.sy??1,p.sz??1));
+    rotation.setFromEuler(new THREE.Euler(p.rx??0,p.ry??0,p.rz??0,p.shape==='turret-cast'||p.yxz?'YXZ':'XYZ'));matrix.compose(new THREE.Vector3(p.x,p.y,p.z),rotation,new THREE.Vector3(p.sx??1,p.sy??1,p.sz??1));
     const read=(i:number,target:THREE.Vector3)=>target.fromBufferAttribute(positions,i).applyMatrix4(matrix);
     for(let i=0;i<(index?.count??positions.count);i+=3){
       if(i+2>=(index?.count??positions.count))break;
@@ -59,5 +60,8 @@ export function placementGeometry(p:Placement):THREE.BufferGeometry {
 }
 export const placementsPortraitSvg=(parts:readonly Placement[],source=''):string=>geometryPortraitSvg(parts.map(placement=>({geometry:placementGeometry(placement),placement})),source);
 export const placementsPortraitDataUrl=(parts:readonly Placement[],source=''):string=>dataUrl(placementsPortraitSvg(parts,source));
-export function itemPortraitSvg(item:ItemId):string {let svg=portraits.get(item);if(svg===undefined){svg=placementsPortraitSvg(itemGeometry(item),item);portraits.set(item,svg);}return svg;}
-export function itemPortraitDataUrl(item:ItemId):string {let url=urls.get(item);if(url===undefined){url=dataUrl(itemPortraitSvg(item));urls.set(item,url);}return url;}
+// A portrait follows the shown model set: changing it forgets the old ones.
+let portraitSet=currentAssetSet();
+const followAssetSet=()=>{if(portraitSet!==currentAssetSet()){portraitSet=currentAssetSet();portraits.clear();urls.clear();}};
+export function itemPortraitSvg(item:ItemId):string {followAssetSet();let svg=portraits.get(item);if(svg===undefined){svg=placementsPortraitSvg(itemGeometry(item),item);portraits.set(item,svg);}return svg;}
+export function itemPortraitDataUrl(item:ItemId):string {followAssetSet();let url=urls.get(item);if(url===undefined){url=dataUrl(itemPortraitSvg(item));urls.set(item,url);}return url;}

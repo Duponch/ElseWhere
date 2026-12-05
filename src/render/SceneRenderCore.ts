@@ -1719,7 +1719,10 @@ export class SceneRenderCore {
   refreshAssetSet(): void {
     this.invalidatePausedShadow();
     this.furniturePresentation.clear();
-    if (this.world) { this.buildStructures(this.world); this.structureVfx.adopt(this.world, true); this.turretTops.update(this.world,this.structureGroup,this.boxes,true); this.newTurretTops.update(this.world,this.structureGroup,this.boxes,true); }
+    if (this.world) { this.buildStructures(this.world); this.structureVfx.adopt(this.world, true); this.turretTops.update(this.world,this.structureGroup,this.boxes,true); this.newTurretTops.update(this.world,this.structureGroup,this.boxes,true);
+      // Item piles are rebuilt like on a new map; carried items keep the set
+      // of the game's start until the next load (their model is prepared once).
+      this.updatePiles(this.world,true); }
   }
   setWallCutaway(enabled: boolean): void {
     if (this.wallCutaway === enabled) return;

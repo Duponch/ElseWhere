@@ -91,15 +91,19 @@ function partColor(part:ModelPart,state:PartState):number {
   if(!state.lit&&GLOWING.has(part.mat))return new THREE.Color(color).multiplyScalar(.3).lerp(new THREE.Color(0x3a4046),.5).getHex();
   const stuff=state.stuff;
   if((part.stuff||state.stuffColors?.has(part.color))&&stuff!==undefined){
-    // Same light/dark relief as the authored wood, in the actual stuff.
-    const shade=new THREE.Color(part.color),base=new THREE.Color(stuff),luminance=(c:THREE.Color)=>.299*c.r+.587*c.g+.114*c.b;
-    // Wood references are mid-dark; stone ones light. Keep each part's
-    // relief around its own reference brightness.
-    const reference=part.stuff?.38:luminance(new THREE.Color([...state.stuffColors!][0]!));
-    const factor=Math.max(.45,Math.min(1.35,luminance(shade)/reference));
-    return base.multiplyScalar(factor).getHex();
+    // Same light/dark relief as the authored part, in the actual stuff. The
+    // relief is read on the authored sRGB values: wood references are
+    // mid-dark, stone ones light; each part keeps its own brightness ratio.
+    const reference=part.stuff?.38:srgbLuminance([...state.stuffColors!][0]!);
+    const factor=Math.max(.45,Math.min(1.35,srgbLuminance(part.color)/reference));
+    return scaleSrgb(stuff,factor);
   }
   return color;
+}
+function srgbLuminance(hex:number):number {return (.299*(hex>>16&255)+.587*(hex>>8&255)+.114*(hex&255))/255;}
+function scaleSrgb(hex:number,factor:number):number {
+  const channel=(shift:number)=>Math.min(255,Math.round((hex>>shift&255)*factor));
+  return channel(16)<<16|channel(8)<<8|channel(0);
 }
 function litColor(part:ModelPart):number {
   const fixed=SCREEN_COLORS[part.mat];
@@ -120,6 +124,8 @@ export function placeModel(parts:readonly ModelPart[],x:number,y:number,z:number
     if(Math.abs(order.x)>1e-6)p.rx=order.x;
     if(Math.abs(order.y)>1e-6)p.ry=order.y;
     if(Math.abs(order.z)>1e-6)p.rz=order.z;
+    // Batches turn in YXZ order; offline portraits need to know it.
+    if(p.rx!==undefined||p.rz!==undefined)p.yxz=true;
     if(part.shape){p.shape=part.shape;shapes.push(p);}else boxes.push(p);
   }
 }
