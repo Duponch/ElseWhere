@@ -39,7 +39,10 @@ test('finite stock and every construction tick make one beam and three engines b
   if(p.haul?.destination.type==='job'&&jobIds.includes(p.haul.destination.jobId)&&p.haul.phase==='deliver'){const q=w.piles.find(q=>q.owner.type==='pawn'&&q.owner.pawnId===p.id);if(q)carried.add(q.item);}
   const j=w.jobs.find(j=>j.id===p.jobId);if(j&&jobIds.includes(j.id)&&p.state==='working'&&j.progress>0){const cells=footprintCells(j);expect(cells.some(c=>c.x===p.x&&c.z===p.z)).toBe(false);expect(cells.some(c=>Math.abs(c.x-p.x)+Math.abs(c.z-p.z)===1)).toBe(true);contact.add(j.id);}
  };
- until(w,()=>{const j=w.jobs.find(j=>j.id===beamJobId);return !!j&&j.construction==='frame'&&constructionSupplied(w,j)&&j.progress>0;},12000,observe);
+ // With the Core need and work-offer cadences, Ada starts two engine frames
+ // and takes her meals and rest before the beam is first supplied and worked.
+ // This is a watchdog for the workshop, whose contact milestone is unchanged.
+ until(w,()=>{const j=w.jobs.find(j=>j.id===beamJobId);return !!j&&j.construction==='frame'&&constructionSupplied(w,j)&&j.progress>0;},16000,observe);
  const frame=w.jobs.find(j=>j.id===beamJobId)!;for(const i of SHIP_ADDED_CONTENT_276['ship-beam'].ingredients)expect(deliveredMaterial(w,frame,i.item)).toBe(i.quantity);
  writeTestFileSync('tmp/ship-reactor-v452/native-paid-frame.json',serializeWorld(w));
  writeTestFileSync('tmp/ship-reactor-v452/native-paid-frame.meta.json',JSON.stringify({prepared:SHIP_PART_PREPARATION276,sourceSha256:EARNED_REACTOR_SHA275,tick:w.tick,jobId:beamJobId,builderId,reactorId,lampId,actualFourIngredientsDelivered:true,actualWorkAtExteriorContact:true,terminalPartsPrepared:false,jobIds},null,2));
