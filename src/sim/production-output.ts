@@ -4,7 +4,7 @@ import {isMechSalvageRecipe} from './mechanoid-salvage.ts';
 import { isKibbleRecipe } from './fodder-recipes.ts';
 import { allowedAreaAllows,captureAllowedArea } from './allowed-area-state.ts';
 import { isSmeltingRecipe } from './smelting-rules.ts';
-import { isBiofuelRecipe,recipeHasProducts,taskRecipe } from './production-recipes.ts';
+import { isBiofuelRecipe,PRODUCTION_RECIPES,recipeHasProducts,taskRecipe } from './production-recipes.ts';
 import { createGroundCapacityReader,groundCapacity, nearbyGround, storageCapacity } from './ground-placement.ts';
 import { furnitureAsideAllowed, furnitureSlot } from './furniture-haul-rules.ts';
 import { storageOccupancyAllows } from './occupancy.ts';
@@ -17,6 +17,7 @@ import type { Cell, MaterialPile, Pawn, Structure, World } from './types.ts';
 import { isArtRecipe } from './art-rules.ts';
 
 const near=(a:Cell,b:Cell)=>Math.abs(a.x-b.x)+Math.abs(a.z-b.z)<=1;
+export const BUTCHERY_STORAGE_CLAIM_SCHEMA_535=535;
 export interface ProductionContext extends NeedContext { candidates?():Reachability|null; workRate(station:Structure,worker:Pawn):number }
 function finish(pawn:Pawn):void {pawn.cooking=null;if(pawn.orders.active==='cook')pawn.orders.active=null;pawn.path=[];pawn.state='idle';pawn.planCooldown=0;}
 /** A partial output keeps the held ID; only its deposited fraction can merge. */
@@ -74,13 +75,17 @@ export function processProductionOutput(world:World,pawn:Pawn,context:Production
   if(isArtRecipe(pawn.cooking?.recipe)){processArtOutput(world,pawn,context,destination);return;}
   const task=pawn.cooking!,product=world.piles.find(p=>p.id===task.productId);
   if(!product){context.release();return;}
+  const boundedButchery=world.schemaVersion>=BUTCHERY_STORAGE_CLAIM_SCHEMA_535&&task.recipe==='butcher-creature';
   const facts=world.structures.some(s=>s.shelf)?createGroundCapacityReader(world):undefined;
   if(destination==='stockpile') {
     const target=storageCellById(world,task.storageId!),quantity=task.storageQuantity??product.quantity;
-    if(target&&allows(target)&&storageCapacity(world,target,product,pawn.id,undefined,facts)>=quantity) {
+    const available=target&&allows(target)?storageCapacity(world,target,product,pawn.id,undefined,facts):0;
+    if(target&&available>=quantity) {
       task.actionCell={x:target.x,z:target.z};
       if(!near(pawn,target)){context.move(target,false);return;}
-      depositAndContinue(world,pawn,product,target,quantity);return;
+      // The saved claim covers a batch. At physical contact we can place
+      // extra meat if the same destination still has unclaimed space.
+      depositAndContinue(world,pawn,product,target,boundedButchery?Math.min(product.quantity,available):quantity);return;
     }
     task.storageId=null;delete task.storageQuantity;
     if(pawn.planCooldown>0)return;
@@ -94,7 +99,8 @@ export function processProductionOutput(world:World,pawn:Pawn,context:Production
         task.storageId=zone.id;
         // A bulk meal may fill a partly free stack; its remainder stays with
         // the worker until another physical delivery succeeds.
-        if(task.recipe==='make-patchleather'||task.recipe==='brew-wort'||isPemmicanRecipe(task.recipe)||isKibbleRecipe(task.recipe)||isSmeltingRecipe(task.recipe)||isBiofuelRecipe(task.recipe)||isMechSalvageRecipe(task.recipe)||task.recipe==='stone-blocks'||task.recipe==='butcher-creature'||task.recipe==='cook-simple-meal-bulk'||task.recipe==='cook-fine-meal-bulk'||task.recipe==='cook-lavish-meal-bulk'||task.recipe==='cook-vegetarian-lavish-meal-bulk'||task.recipe==='cook-carnivore-lavish-meal-bulk'||task.recipe==='cook-vegetarian-fine-meal-bulk'||task.recipe==='cook-carnivore-fine-meal-bulk')task.storageQuantity=Math.min(product.quantity,capacity);
+        if(boundedButchery)task.storageQuantity=Math.min(product.quantity,capacity,PRODUCTION_RECIPES['butcher-creature'].outputUnits);
+        else if(task.recipe==='make-patchleather'||task.recipe==='brew-wort'||isPemmicanRecipe(task.recipe)||isKibbleRecipe(task.recipe)||isSmeltingRecipe(task.recipe)||isBiofuelRecipe(task.recipe)||isMechSalvageRecipe(task.recipe)||task.recipe==='stone-blocks'||task.recipe==='butcher-creature'||task.recipe==='cook-simple-meal-bulk'||task.recipe==='cook-fine-meal-bulk'||task.recipe==='cook-lavish-meal-bulk'||task.recipe==='cook-vegetarian-lavish-meal-bulk'||task.recipe==='cook-carnivore-lavish-meal-bulk'||task.recipe==='cook-vegetarian-fine-meal-bulk'||task.recipe==='cook-carnivore-fine-meal-bulk')task.storageQuantity=Math.min(product.quantity,capacity);
         pawn.path=path;pawn.state='moving';pawn.planCooldown=0;return;
       }
     }

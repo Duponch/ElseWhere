@@ -149,7 +149,8 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * Schema 533 keeps the training pickup and the current feeding phase for
  * rejection; prepare a neutral fixture before either job is offered.
  * Schema 534 keeps the Insectoid cold hediff for historical rejection.
- * A neutral fixture is saved before the first exposure. */
+ * A neutral fixture is saved before the first exposure. Schema 535 preserves
+ * the held butcher product and any valid existing storage reservation. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;
