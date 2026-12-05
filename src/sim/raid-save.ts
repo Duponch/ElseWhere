@@ -1,4 +1,7 @@
 import {isNewMetalKnife502} from './metal-knife-content-502.ts';
+import {RAID_DRIFTER_GEAR_SCHEMA_529} from './raid-drifter-529.ts';
+import {validatePileRecordShape} from './material-record-save.ts';
+import {validatePreservation} from './food-preservation-save.ts';
 import {isResistanceKind334} from './prisoner-resistance-334.ts';
 import {isSchema277OrLater} from './schema-compatibility-257.ts';
 import {concurrentHumanGroups341,isConcurrentRaids341} from './concurrent-raids-341.ts';
@@ -28,13 +31,16 @@ import { validWeaponShape,validateEquipment } from './equipment-save.ts';
 import { RAID_ROLE_COST,pirateMaxPawnCost } from './raid-state.ts';
 import {RAID_FAMILY_MIN_POINTS_331,RAID_KINDS_331,RAID_MAKERS_331,cheapestRaidOption331,isRaidMaker331,raidFamilyOfFaction331,raidMaxPawnCost331,type RaidKind331} from './raid-factions-331.ts';
 import {inClosedRaidPod333,raidArrivalErrors333} from './raid-arrival-save-333.ts';
-import { TICKS_PER_DAY,type World } from './types.ts';
+import { TICKS_PER_DAY,type MaterialPile,type World } from './types.ts';
 
 /** Local ticks the schema 330 planned staging added to the give-up deadline. */
 const stageTicks330=(a:Record<string,unknown>):number=>{const st=a.stage330;if(!st||typeof st!=='object')return 0;const until=Number((st as Record<string,unknown>).untilCore),start=Number(a.startedAt);return Number.isSafeInteger(until)&&Number.isSafeInteger(start)?Math.max(0,Math.ceil((until-start*10)/10)):0;};
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const integer=(v:unknown,min:number,max=Number.MAX_SAFE_INTEGER):v is number=>Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max;
 const keys=(v:Record<string,unknown>,allowed:string[])=>Object.keys(v).every(k=>allowed.includes(k));
+const departurePileKeys=['id','kind','item','quantity','owner','apparel','weapon','rot','book','forbidden','egg','eggForbidden',
+  'humanIngredient422','insectIngredient456','prostheticWork273','smithingWork','innerResource','plantPack','mechCorpse',
+  'componentWork','flakWork','artWork','gunWork','humanCorpse','foodPoison','damage','corpse','unfinished','haulRequested'] satisfies (keyof MaterialPile)[];
 /** Schema 347: the tutorial raid (Instruction_DownRaider, Drifter points) is
  * the one priced home raid before Cassandra's cycle; it started at the tick
  * the tutorial recorded and forces its member downed. */
@@ -130,12 +136,24 @@ export function validateRaids(w:World,version:number,ids:Set<number>):string[] {
   if(object(last)&&!importedLast&&last.tempIncident261===undefined&&(last.caravan261!==undefined||last.memberCount261!==undefined)&&(!integer(last.memberCount261,1,w.nextId-1)||!object(last.caravan261)||!integer(last.caravan261.bornAtCore,0,w.tick*10)||!validCaravanRaidProvenance261(last.caravan261,w,Number(last.caravan261.bornAtCore)/10,undefined,Number(last.tick))))errors.push('Invalid actual caravan raid result provenance.');
   if(pressureLast&&object(last)&&!validComposition(last.composition,lastCount,version,true,true))errors.push('Invalid forced human pressure composition.');
   for(const d of s.departed){
-    if(!object(d)||!keys(d,['group','pawnId','name','cell','tick','items',...(version>=202?['reason','capturedAt','releasedAt']:[])])||!integer(d.group,1,s.serial)||!integer(d.pawnId,1,w.nextId-1)||ids.has(d.pawnId)||typeof d.name!=='string'||!d.name.trim()||d.name.length>48||!integer(d.tick,0,w.tick)||!cell(d.cell)||!(d.cell.x===0||d.cell.z===0||d.cell.x===w.width-1||d.cell.z===w.height-1)||!Array.isArray(d.items)||d.items.length>3){errors.push('Invalid raid departure.');continue;}
+    if(!object(d)||!keys(d,['group','pawnId','name','cell','tick','items',...(version>=202?['reason','capturedAt','releasedAt']:[])])||!integer(d.group,1,s.serial)||!integer(d.pawnId,1,w.nextId-1)||ids.has(d.pawnId)||typeof d.name!=='string'||!d.name.trim()||d.name.length>48||!integer(d.tick,0,w.tick)||!cell(d.cell)||!(d.cell.x===0||d.cell.z===0||d.cell.x===w.width-1||d.cell.z===w.height-1)||!Array.isArray(d.items)||d.items.length>(version>=RAID_DRIFTER_GEAR_SCHEMA_529?Math.min(w.nextId-1,32768):3)){errors.push('Invalid raid departure.');continue;}
     if(d.reason===undefined?d.capturedAt!==undefined||d.releasedAt!==undefined:
       version<202||d.reason!=='released'||!integer(d.capturedAt,0,d.tick)||!integer(d.releasedAt,Number(d.capturedAt),d.tick))errors.push('Invalid released raider departure.');
     ids.add(d.pawnId);
     let valid=true;
     for(const i of d.items){
+      if(version>=RAID_DRIFTER_GEAR_SCHEMA_529){
+        // A departing body retains every actual equipped, worn and inventory
+        // Thing. Check the pile fields and its ordinary ownership and shape.
+        if(!object(i)||!keys(i,departurePileKeys)||!integer(i.id,1,w.nextId-1)||ids.has(i.id)||!object(i.owner)||!keys(i.owner,['type','pawnId'])||i.owner.pawnId!==d.pawnId||!['apparel','equipment','inventory'].includes(String(i.owner.type))||validatePileRecordShape(i,w,version,Number(d.tick)).length){valid=false;continue;}
+        ids.add(i.id);
+        if(object(i.innerResource)){
+          const innerId=Number(i.innerResource.id);
+          if(ids.has(innerId)){valid=false;continue;}
+          ids.add(innerId);
+        }
+        continue;
+      }
       if(!object(i)||!keys(i,['id','kind','item','quantity','owner','apparel','weapon'])||!integer(i.id,1,w.nextId-1)||ids.has(i.id)||!object(i.owner)||!keys(i.owner,['type','pawnId'])||!('pawnId' in i.owner)||i.owner.pawnId!==d.pawnId||!(i.kind==='weapon'&&(['revolver',...(version>=88?['bolt-action-rifle','plasteel-knife']:[]),...(version>=208?['emp-launcher']:[]),...(version>=316?['short-bow']:[]),...(version>=322?['pump-shotgun']:[]),...(version>=326?['recurve-bow','greatbow']:[]),...(version>=340?['autopistol','machine-pistol']:[]),...(version>=342?['chain-shotgun','heavy-smg','lmg','assault-rifle','sniper-rifle']:[])].includes(String(i.item))||version>=502&&isNewMetalKnife502(i.item)||version>=269&&isMaceItem269(i.item)||isSchema272OrLater(version)&&isSpearItem272(i.item)||version>=270&&isLongswordItem270(i.item))&&i.owner.type==='equipment'||i.kind==='apparel'&&i.owner.type==='apparel')||!validWeaponShape(i,version>=86?version:68,w.nextId)||!validApparelShape(i,version>=86?version:68)){valid=false;continue;}
       ids.add(i.id);
     }
@@ -144,6 +162,7 @@ export function validateRaids(w:World,version:number,ids:Set<number>):string[] {
     // weaker interpretation of the same apparel and primary-equipment data.
     const owner={...w.pawns[0]!,id:d.pawnId,state:'idle' as const,health:undefined,need:null,equipmentTask:undefined,equipmentDropPending:undefined,droppedWeaponId:undefined};
     const exported={...w,pawns:[owner],piles:d.items};
+    if(version>=RAID_DRIFTER_GEAR_SCHEMA_529)errors.push(...validatePreservation({...exported,tick:Number(d.tick),phaseCore297:0},version));
     errors.push(...validateApparel(exported),...validateEquipment(exported));
   }
   // One home raid group: the primary `active` one or (schema 341) a

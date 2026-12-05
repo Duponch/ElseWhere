@@ -1,4 +1,5 @@
 import {filterPileEntries} from './pile-identity-directory.ts';
+import {RAID_DRIFTER_GEAR_SCHEMA_529} from './raid-drifter-529.ts';
 import {homeAnimalThreatPoints329} from './animal-threat-points-329.ts';
 import {drawBigThreat328,type BigThreat328} from './big-threats-328.ts';
 import {effectiveCore297} from './core-phase-297.ts';
@@ -242,7 +243,7 @@ export function exitRaider(w:World,p:Pawn):boolean {
   if(source?.tempIncident261||source?.caravan261||source?.rwsAssault480)return false; // True WorldPawn exit follows the global pass.
   if(isColonist(p)||p.prisoner&&!p.prisoner.escape||carrierOf(w,p.id))return false;
   if(!p.raid?.exiting||!atMapEdge(w,p)||p.moveCooldown>0||(p.motion?.end??0)>w.tick||p.melee?.strike||p.shooting?.stance||p.need||p.state==='sleeping'||(p.stun?.untilCore??0)>w.tick*10||p.state==='dead'||p.state==='downed')return false;
-  const items=w.piles.filter(i=>(i.owner.type==='apparel'||i.owner.type==='equipment')&&i.owner.pawnId===p.id);
+  const items=w.piles.filter(i=>(i.owner.type==='apparel'||i.owner.type==='equipment'||w.schemaVersion>=RAID_DRIFTER_GEAR_SCHEMA_529&&i.owner.type==='inventory')&&i.owner.pawnId===p.id);
   if(w.piles.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id)||p.interruptedCargo||p.equipmentDropPending)return false;
   const released=p.prisoner?.releasedAt!==undefined?{reason:'released' as const,capturedAt:p.prisoner.capturedAt,releasedAt:p.prisoner.releasedAt}:{};
   w.raids!.departed.push({group:p.raid.group,pawnId:p.id,name:p.name,cell:{x:p.x,z:p.z},tick:w.tick,items,...released});w.piles=filterPileEntries(w.piles,i=>!items.includes(i));w.pawns=w.pawns.filter(q=>q!==p);
