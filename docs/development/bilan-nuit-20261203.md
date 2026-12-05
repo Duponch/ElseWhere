@@ -5,12 +5,12 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 53 sont terminés et intégrés à main, qui passe au schéma 498. L'import 54 est en cours.
-- **Performances :** perf17 à perf44 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40 et perf42 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf45 est en cours.
+- **Performances :** perf17 à perf46 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40 et perf42 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf47 est en cours.
 - **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
-- **Nouveaux assets (5 décembre, en cours, par moi et non par Codex) :** option « Modèles : Anciens / Nouveaux », 70 types de bâtiments déjà refaits, mesure de performances sur Yes en cours. Voir la section « Nouveaux assets ».
+- **Nouveaux assets (5 décembre, en cours, par moi et non par Codex) :** option « Modèles : Anciens / Nouveaux » ; tous les bâtiments du jeu ont maintenant un nouveau modèle (les murs et portes reçoivent un relief et des cadres). Restent les objets, armes, vêtements, plantes, animaux et colons, puis la mesure de performances sur Yes. Voir la section « Nouveaux assets ».
 
 ## Nouveaux assets
 
@@ -26,9 +26,12 @@ Demande de Saf du 5 décembre : remplacer tous les assets par les nouveaux modè
   - câbles électriques conservés ;
   - lueurs et fumées de travail accrochées aux nouveaux fourneaux, établis et à la fonderie ;
   - flammes des feux et torches laissées à la couche du feu.
-- **Repris de la page :** 53 types (établis, fourneaux, lits, tables, rangements, mobilier médical, loisirs, sculptures, tombe, lampes, panneau solaire, radiateur, feu de camp…).
-- **Créés dans le même style :** 17 types absents de la page mais présents dans Yes : chaises, tables 1×2, 2×2 et 3×3, canapé, petites étagère et bibliothèque, armoire à outils, pot de fleurs, urne, sarcophage, stèles, petite sculpture, barricade, couchages d'animaux.
-- **Reste à faire, dans cet ordre :** portes, tourelles (têtes animées), sacs de sable, clôtures, conduits, lampes murales, aérations et climatiseurs, batterie et éolienne (jauge et rotor), puis les murs (système de pans reliés), puis les objets, armes, vêtements, plantes, animaux et colons.
+- **Repris de la page :** environ 60 types (établis, fourneaux, lits, tables, rangements, mobilier médical, loisirs, sculptures, tombe, lampes, panneau solaire, radiateur, feu de camp, générateurs, tourelles, lampe solaire, pièces de vaisseau, ordinateur de bord, moteur…), certains ajustés à l'emprise du jeu (réacteur 6×7, éolienne dont la couche du vent fait tourner les pales, batterie dont la vraie charge allume la jauge, rampe de lancement séparée de sa capsule).
+- **Créés dans le même style :** tous les autres bâtiments qui avaient un ancien modèle, dont chaises, tables, canapé, étagères, armoire à outils, pot de fleurs, monuments, barricade, sacs de sable, couchages d'animaux et de colons, tabouret, téléviseurs, télescope, projecteur, interrupteur, trémie, pompe à humidité, forge à combustible, crématorium, torche murale, poutre et capteurs de vaisseau, moulin à eau, lanceur de roquettes, jeux, emplacements (couchage, artisanat, boucherie, fête, mariage, caravane), cratères, épave, caisson ancien, mobilier de route en ruine, capsule mécanoïde.
+- **Systèmes reliés :** clôtures et conduits reliés à leurs voisins comme avant, têtes de tourelles qui pivotent et reculent, climatiseurs et aérations dans la fenêtre du mur (retirés quand les murs sont coupés), cadres des portes et de la porte ornée, relief des murs (charpente du bois, assises de la pierre, nervures du métal) au-dessus du réseau de murs reliés.
+- **États visibles :** combustible (braises de la forge, flammes de la torche), courant (écrans, voyants, trappe du crématorium), phase du réacteur (cœur éteint, ambre, bleu), interrupteur ouvert ou fermé, drap du propriétaire sur les couchages, emplacement de couchage médical.
+- **Non repris :** la ruche d'insectes et la capsule lumineuse n'avaient pas d'ancien modèle ; la page garde leur modèle pour plus tard.
+- **Reste à faire, dans cet ordre :** objets, armes, vêtements, plantes, animaux et colons ; puis la comparaison des performances sur Yes et l'intégration à main.
 
 ## Jeu
 
@@ -382,7 +385,14 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Le gain sur la simulation entière reste dans le bruit des contrôles à code identique. Rejeu strict identique sur Yes et Les Forges.
   - Intégré après vérification sur main : typage et 75 fichiers de tests. Un seul échec, `animal-combat` (délai dépassé), échoue de la même façon sur main et figure déjà parmi les échecs connus.
   - La mesure dans Chrome reste en attente : il restait au mieux 2,93 Gio libres, sous le seuil de 3 Gio.
-- **perf45** continue sur la simulation à ×6 : calcul des chemins aux Forges et reste de la planification.
+- **perf45** réutilise le contrôle de signe de chaque couche de coûts de terrain (les perceptions de marais sont-elles toutes positives ou nulles ?). La couche n'est jamais modifiée en place : une écriture de terrain en crée une neuve, qui refait le contrôle. Cela évite 60 048 lectures sur Yes et 128 428 aux Forges, où ce contrôle passe de 5,97 à 0,35 ms et de 3,15 à 0,81 ms sur 126 macro-ticks selon l'ordre. Gain sur la simulation entière dans le bruit.
+  - Il corrige aussi un défaut de perf44 : la liste des types de travail des familles était calculée au chargement du module, avant que ses données ne soient prêtes, et un test (`shallow-water-v403`) plantait au chargement. Elle est maintenant calculée au premier appel. Rejeu strict identique.
+- **perf46** a deux apports.
+  - **Banc plus fiable :** la simulation se mesure par blocs de 64 macro-ticks en temps CPU, les deux versions gardant leur monde chargé et alternant l'ordre. Le contrôle à code identique varie de −4,41 à +3,91 ms CPU par macro-tick aux Forges, contre −7,51 à +15,76 ms en temps mural.
+  - **Champs pondérés partiels libérés en une passe :** aux Forges, 168,85 → 107,85 µs et 140,94 → 120,87 µs par libération selon l'ordre ; sur Yes, 28,40 → 21,29 et 27,38 → 22,09 µs. Gain sur la simulation entière dans le bruit ; rejeu strict identique.
+  - Intégré après vérification sur main : typage et 144 fichiers de tests. Trois échecs, tous des délais dépassés sous charge : deux déjà recensés, et la taille de pierre repasse seule en 28,6 s.
+  - Le cumul perf43 à perf45 mesuré par ce banc : −2,45 ms par macro-tick sur Yes, +0,01 ms aux Forges, dans la dispersion. La mesure dans Chrome sur Yes a de nouveau été interrompue faute de mémoire libre.
+- **perf47** est lancé ensuite.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
