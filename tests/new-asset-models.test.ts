@@ -237,6 +237,8 @@ test('wild plants take their new composition from the same primitives',async()=>
   const heal={id:10,kind:'healroot',x:3,z:2,amount:1,growth:1};
   expect(count('new',berry)).toBeGreaterThan(count('classic',berry));
   expect(count('new',heal)).toBeGreaterThan(count('classic',heal));
+  for(const resource of [{id:11,kind:'rose',x:4,z:2,amount:1,growth:1},{id:12,kind:'tree',species:'chopped-stump',x:5,z:2,amount:1,growth:1},{id:13,kind:'wild-plant',species:'glowstool',x:6,z:2,amount:1,growth:1}])
+    expect(count('new',resource)).toBeGreaterThan(count('classic',resource));
 });
 
 test('every animal species compiles from the kit in the new set, with its native limbs',async()=>{

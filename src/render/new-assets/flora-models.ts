@@ -111,6 +111,37 @@ export function appendNewPlant(parts:PlantParts,add:Add,r:Resource,turn:number,c
       for(let i=0;i<5;i++){const a=turn+i*1.257;add(parts.fruit,{dx:Math.sin(a)*.16,dz:Math.cos(a)*.16,y:.40+(i%2)*.06,sx:1.2,sy:1.2,sz:1.2,color:0xe87aa6,key:fruit});}
       return true;
   }
+  switch(r.kind){
+    case 'daylily':
+      for(let i=0;i<5;i++){const a=turn+i*1.257;add(parts.blades,{dx:.07*Math.sin(a),dz:.07*Math.cos(a),y:.18,sx:.07,sy:.32,sz:.36,ry:a,color:0x5ca848,key});}
+      for(let i=0;i<6;i++){const a=turn+i*Math.PI/3;add(parts.bushes,{dx:.10*Math.sin(a),dz:.10*Math.cos(a),y:.50,sx:.12,sy:.05,sz:.24,ry:a,color:i%2?0xe8bd42:0xf2c94c});}
+      add(parts.bushes,{y:.53,sx:.08,sy:.06,sz:.08,color:0xc9592c});
+      return true;
+    case 'rose':
+      add(parts.blades,{y:.22,sx:.05,sy:.40,sz:.05,color:0x458c3c,key});
+      for(let i=0;i<4;i++){const a=turn+i*1.57;add(parts.bushes,{dx:.14*Math.sin(a),dz:.14*Math.cos(a),y:.18,sx:.18,sy:.06,sz:.10,ry:a,color:0x5ca848});}
+      for(let i=0;i<6;i++){const a=turn+i*1.047;add(parts.bushes,{dx:.06*Math.sin(a),dz:.06*Math.cos(a),y:.43+(i%2)*.03,sx:.12,sy:.07,sz:.12,ry:a,color:blighted?0x68513a:i%2?0xc93b4a:0xa82a3a});}
+      return true;
+    case 'strawberry':
+      masses(.12,.32);
+      for(let i=0;i<5;i++){const a=turn+i*2.4;add(parts.fruit,{dx:.18*Math.sin(a),dz:.18*Math.cos(a),y:.16+(i%2)*.04,sx:.95,sy:1.2,sz:.95,color:blighted?0x68513a:0xd63c38,key:fruit});}
+      return true;
+    case 'tinctoria':case 'psychoid':case 'smokeleaf':{
+      const flower=r.kind==='tinctoria'?0xb885be:r.kind==='psychoid'?0x9cc85a:0x7fb054;
+      for(let i=0;i<4;i++){const a=turn+i*1.57,dx=.16*Math.sin(a),dz=.16*Math.cos(a);
+        add(parts.blades,{dx,dz,y:.20,sx:.08,sy:.40,sz:.18,color:i%2?dark:color,ry:a});
+        add(parts.fruit,{dx:dx*.8,dz:dz*.8,y:.40,sx:1.2,sy:1,sz:1.2,color:blighted?0x68513a:flower,key:fruit});}
+      return true;
+    }
+  }
+  if(r.species==='glowstool'||r.species==='agarilux'||r.species==='bryolux'){
+    const h=r.species==='agarilux'?.62:r.species==='bryolux'?.3:.42;
+    for(const [i,[dx,dz,f]] of ([[0,0,1],[.16,.10,.6],[-.12,.14,.5]] as const).entries()){
+      add(parts.trunks,{dx,dz,y:h*f*.42,sx:.12*f+.04,sy:h*f*.8,sz:.12*f+.04,color:0xe8dfd0,key});
+      add(parts.crowns,{dx,dz,y:h*f*.86,sx:h*f*.9,sy:h*f*.24,sz:h*f*.9,ry:turn+i,color:i?light:color});
+    }
+    return true;
+  }
   if(r.kind==='berries'){
     masses(.40,.44);
     for(let i=0;i<8;i++){const a=turn+i*2.4;add(parts.fruit,{dx:Math.sin(a)*(.18+(i%3)*.04),dz:Math.cos(a)*(.18+(i%3)*.04),y:.30+(i%3)*.08,sx:1,sy:1,sz:1,color:blighted?0x68513a:0xb96f63,key:fruit});}
@@ -118,4 +149,13 @@ export function appendNewPlant(parts:PlantParts,add:Add,r:Resource,turn:number,c
   }
   if(r.kind==='wild-plant'){masses(.40,.44);return true;}
   return false;
+}
+
+/** Stumps of the new asset set: a cut trunk with spreading roots and, when
+ * felled, its pale ringed top; burned stumps stay dark and taller. */
+export function appendNewStump(parts:Parts&{bushes:Placement[]},add:Add,r:Resource,turn:number):void {
+  const burned=r.species==='burned-stump',h=burned?.5:.28,key=r.id;
+  add(parts.trunks,{y:h/2,sx:1.5,sy:h,sz:1.5,ry:turn,color:burned?0x2c2420:0x6b472b,key});
+  for(let i=0;i<4;i++){const a=turn+i*1.57+.3;add(parts.trunks,{dx:.18*Math.sin(a),dz:.18*Math.cos(a),y:.05,sx:.6,sy:.1,sz:1.7,ry:a,color:burned?0x2c2420:0x5c3c24,key});}
+  if(r.species==='chopped-stump'){add(parts.bushes,{y:h,sx:.25,sy:.03,sz:.25,color:0xd8bf8a,key});add(parts.bushes,{y:h+.012,sx:.12,sy:.02,sz:.12,color:0xb59c6e,key});}
 }
