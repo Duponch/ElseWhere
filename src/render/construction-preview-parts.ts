@@ -6,7 +6,7 @@ import { isFloorKind, type FloorKind } from '../sim/flooring';
 import type { Orientation, Structure, StructureKind, World } from '../sim/types';
 import { WORLD_SCALE } from '../world/scale';
 import type { BoxBatches } from './BoxBatches';
-import { buildFurniture } from './FurnitureLayer';
+import { buildFurniture,FURNITURE_SHAPES_KEY } from './FurnitureLayer';
 import { floorPartsForKind } from './HygieneLayer';
 import { bridgePartsForCell } from './bridge-parts';
 import { roofSlabCellBounds, roofSurfaceCells } from './RoofLayer';
@@ -35,6 +35,11 @@ export interface ConstructionPreviewSpec {
 }
 
 export type ConstructionPreviewPlacement = Placement & { rx?: number; rz?: number; tint?: number };
+/** The new asset set's non-box pieces (cylinders, cones…) are previewed by
+ * the translucent block of the same placement and volume. */
+function ghostBoxes(parts:readonly Placement[]|undefined):Placement[] {
+  return (parts??[]).map(({shape:_shape,...part})=>part);
+}
 export interface ConstructionPreviewParts {
   boxes: ConstructionPreviewPlacement[];
   timberWalls: ConstructionPreviewPlacement[];
@@ -97,12 +102,12 @@ export function constructionPreviewParts(world: World, specs: readonly Construct
     const subjectWorld: World = { ...contextWorld, structures: renderSubjects, packed: [] };
     const authored=new Map<string,Placement[]>();
     const sink: Pick<BoxBatches, 'set'> = { set(_group, name, parts) {
-      if ((name !== 'furniture'&&name!=='sandbags')||authored.has(name)) throw new Error('Unexpected construction furniture batch');
+      if ((name !== 'furniture'&&name!=='sandbags'&&name!==FURNITURE_SHAPES_KEY)||authored.has(name)) throw new Error('Unexpected construction furniture batch');
       authored.set(name,parts);
     } };
     buildFurniture(subjectWorld, group, cutaway, sink as BoxBatches, contextWorld,true);
     if (!authored.has('furniture')||!authored.has('sandbags')) throw new Error('Construction builder produced no furniture batch');
-    return [...authored.get('furniture')!,...authored.get('sandbags')!];
+    return [...authored.get('furniture')!,...authored.get('sandbags')!,...ghostBoxes(authored.get(FURNITURE_SHAPES_KEY))];
   };
   // Lines contain mono-cellular objects. Their authored pieces remain within
   // the owning cell, so one capture can retain the preview key by its anchor.
@@ -197,11 +202,11 @@ export function constructionGhostParts(world: World, specs: readonly Constructio
   result.timberEaves = timber.eaves.map(part => ({ ...part, key: owner(part) }));
   const authored = new Map<string, Placement[]>();
   const sink: Pick<BoxBatches, 'set'> = { set(_group, name, parts) {
-    if ((name !== 'furniture' && name !== 'sandbags') || authored.has(name)) throw new Error('Unexpected construction furniture batch');
+    if ((name !== 'furniture' && name !== 'sandbags' && name !== FURNITURE_SHAPES_KEY) || authored.has(name)) throw new Error('Unexpected construction furniture batch');
     authored.set(name, parts);
   } };
   buildFurniture({ ...contextWorld, structures: subjects, packed: [] }, new THREE.Group(), cutaway, sink as BoxBatches, contextWorld);
-  const parts = [...authored.get('furniture') ?? [], ...authored.get('sandbags') ?? [], ...doorLeafParts(contextWorld, cutaway, subjects), ...subjects.flatMap(s => masonryWallParts(s, cutaway,contextWorld))];
+  const parts = [...authored.get('furniture') ?? [], ...authored.get('sandbags') ?? [], ...ghostBoxes(authored.get(FURNITURE_SHAPES_KEY)), ...doorLeafParts(contextWorld, cutaway, subjects), ...subjects.flatMap(s => masonryWallParts(s, cutaway,contextWorld))];
   for (const structure of subjects) if (hasTurretModel(structure.kind)) parts.push(...miniTurretTopPartsForStructure(structure));
   result.boxes.push(...parts.map(part => ({ ...part, key: owner(part) })));
   for (const structure of subjects) if (structure.kind === 'wind-turbine')
