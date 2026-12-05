@@ -283,7 +283,7 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **Brûlures de l'air extrême (537) :** à la cadence de Core, avec l'armure thermique et le signal à la ruche. Un animal explosif qui en meurt détone sur sa case.
 - **Révoltes de prison (538) :** les détenus forment un groupe, se retrouvent à un point de rassemblement puis gagnent une sortie. La fiche du prisonnier indique la phase.
 - **Import :** les mécanoïdes qui gardent une épave de vaisseau sont repris, endormis ou éveillés.
-- **Contrôles :** 41 fichiers, 344 cas verts. Deux échecs, identiques sur main avant ce lot : `health-world` (« blood loss, recovery… ») et `prisoner-surgery-save-v457` (délai de 30 s dépassé sous charge). Je cherche l'origine du premier ; l'import 62 règle le délai du second.
+- **Contrôles :** 41 fichiers, 344 cas verts. Deux échecs, identiques sur main avant ce lot : `health-world` (« blood loss, recovery… ») et `prisoner-surgery-save-v457` (délai de 30 s dépassé sous charge). Le premier venait d'un oracle périmé depuis les imports 43 et 44 (bissection : c7c9840d2, le repos ne bouge qu'à l'intervalle des besoins de Core) ; le test attend maintenant cette échéance, avec les mêmes assertions, et ses cinq cas passent. L'import 62 règle le délai du second.
 - **Reste :** couchage au sol et réveils, autres profils du premier raid, régions et reprise RWS des révoltes, retour forcé à la vitesse normale lors des brûlures, groupes mécanoïdes sans coque connue.
 
 ### Tourelles en blocs (4 décembre, à ta demande)
