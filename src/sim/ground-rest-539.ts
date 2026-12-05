@@ -4,6 +4,7 @@ import {isPassageDoor} from './door-rules.ts';
 import {captureStandability} from './furniture-travel.ts';
 import type {ActualGenerationRegion256} from './geographic-generation-reachability-256.ts';
 import {healthRandom} from './health.ts';
+import {validAwakeLayDown541} from './lay-down-541.ts';
 import {terrainIsWater256} from './natural-terrain-runtime-256.ts';
 import {blockedCells,hasReachableCell,routeToCell,type Reachability} from './pathfinding.ts';
 import {prisonerAllowedCell} from './prison-space.ts';
@@ -40,7 +41,7 @@ export function validPublishedGroundRest539(w:World,claimants:readonly Pawn[]):b
   if(task?.kind!=='sleep'||!task.groundReserved539||!task.target||!stand(task.target))return false;
   if(counts.get(task.target.z*w.width+task.target.x)!==1)return false;
   if(task.phase==='sleep'){
-   if(p.state!=='sleeping'&&p.state!=='downed'||p.x!==task.target.x||p.z!==task.target.z||p.path.length)return false;
+   if(p.state!=='sleeping'&&p.state!=='downed'&&!validAwakeLayDown541(p,w.schemaVersion,w.tick)||p.x!==task.target.x||p.z!==task.target.z||p.path.length)return false;
   }else if(task.phase!=='travel'||p.state!=='moving')return false;
  }
  return true;

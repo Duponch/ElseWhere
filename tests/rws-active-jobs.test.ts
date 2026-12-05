@@ -370,6 +370,16 @@ it('restores a real awake medical rest in its original bed without creating a fi
  importActiveJobs(ctx);expect(p.need).toMatchObject({kind:'sleep',phase:'sleep',bedId:bed.id,medical:'patient'});expect(p.state).toBe('resting');check(ctx);
 });
 
+it('retains an awake ordinary LayDown at its ground spot, without medical rest or sleep gain',()=>{
+ const ctx=context(),w=ctx.w,p=w.pawns[0]!;
+ p.rest=100;
+ sourceJob(ctx,p,`<def>LayDown</def><targetA>${raw(ctx,p)}</targetA>`,'<curToilIndex>1</curToilIndex>');
+ importActiveJobs(ctx);
+ expect(p.need).toMatchObject({kind:'sleep',phase:'sleep',bedId:null,target:{x:p.x,z:p.z}});
+ expect(p.state).toBe('resting');expect(p.medicalSleep).toBeUndefined();expect(p.rest).toBe(100);
+ check(ctx);
+});
+
 it('resumes both a sleeping medical patient in bed and a ground sleeper on the shorter driver',()=>{
  const ctx=context(2),w=ctx.w,[patient,sleeper]=w.pawns;
  const bed:Structure=fixtureBuilding(w,'hospital-bed',17,16);bed.material='steel';bed.medical=true;

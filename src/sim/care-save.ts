@@ -3,6 +3,7 @@ import {medicalCivilTick271} from './suspended-human-clock-271.ts';
 import { tendingReason,tendingPlaceValid } from './tending.ts';
 import { draftedTendingReason,draftedTendingPlaceValid } from './drafted-tending.ts';
 import { serviceCell } from './service-reservations.ts';
+import {validAwakeLayDown541} from './lay-down-541.ts';
 import { bedSlotCell } from './bed-slots.ts';
 import { validateMedicalRecord } from './injury-validation.ts';
 import { medicalStatus } from './injury-state.ts';
@@ -51,7 +52,7 @@ export function validateCare(world:World,onlyBedIds?:ReadonlySet<number>,onlyPat
     if(hasDraftedTendingMarker(d)||d.draft&&d.tend)field=true;
     if(onlyBedIds&&!(d.need?.kind==='sleep'&&onlyBedIds.has(d.need.bedId??0))
       &&!(d.tend&&world.pawns.some(p=>p.id===d.tend!.patientId&&p.need?.kind==='sleep'&&onlyBedIds.has(p.need.bedId??0))))continue;
-    if(d.state==='resting'&&!(d.need?.kind==='sleep'&&d.need.medical&&d.need.phase==='sleep'))errors.push('Medical rest without a physical bed service.');
+    if(d.state==='resting'&&!(d.need?.kind==='sleep'&&d.need.medical&&d.need.phase==='sleep')&&!validAwakeLayDown541(d,world.schemaVersion,world.tick))errors.push('Resting without a physical medical or awake LayDown service.');
     if(d.need?.kind==='sleep'&&d.need.medical&&(d.need.bedId===null||!d.prisoner&&!isAdmittedGuest(d)&&d.priorities[d.need.medical]===0))errors.push('Invalid medical bed intent.');
     if(d.need?.kind==='sleep'&&d.need.medical&&!d.surgeryRequest&&!treatmentTarget(d)&&!(d.need.medical==='bedrest'&&medicalRestNeeded(d)))errors.push('Medical rest without an eligible condition.');
     if(!d.tend)continue;

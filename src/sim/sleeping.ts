@@ -24,6 +24,7 @@ import { structureById } from './structure-navigation.ts';
 import {offerBedTelevision447} from './bed-joy-447.ts';
 import {mapNeedLocalTicks467} from './map-need-cadence-467.ts';
 import {GROUND_REST_SCHEMA_539,chooseGroundRest539} from './ground-rest-539.ts';
+import {LAY_DOWN_WAKE_SCHEMA_541,canFallAsleep541,layDownReviewDue541} from './lay-down-541.ts';
 
 const same = (a: Cell, b: Cell): boolean => a.x === b.x && a.z === b.z;
 const NEED_INTERVAL = 20;
@@ -119,14 +120,16 @@ export function offerSleeping300(world:World,pawn:Pawn,context:NeedContext,canPl
 function continueSleepingAfterServices300(world:World,pawn:Pawn,context:NeedContext):boolean {
   if (pawn.need?.kind === 'sleep') {
     const task = pawn.need;
-    if (scheduleWakes(world, pawn) || (world.restRules === 'adult' && task.phase === 'travel' && pawn.hunger <= 0)) {
+    const bed = task.bedId === null ? null : world.structures.find(item => item.id === task.bedId && isBedKind(item.kind));
+    const nativeLayDown=world.schemaVersion>=LAY_DOWN_WAKE_SCHEMA_541&&!task.medical&&!bed?.medical;
+    const review=nativeLayDown&&task.phase==='sleep'&&layDownReviewDue541(world,pawn);
+    if ((!nativeLayDown||review)&&scheduleWakes(world, pawn) || !nativeLayDown&&world.restRules === 'adult' && task.phase === 'travel' && pawn.hunger <= 0) {
       // Passive emergency cargo is independent of sleep. A full floor must not
       // prevent waking or reset the bounded drop retry on every awake tick.
       if(pawn.interruptedCargo){finishRoomRest(world,pawn);pawn.need=null;pawn.state='idle';pawn.needCooldown=0;}
       else {if(!context.release())return true;pawn.needCooldown=0;pawn.planCooldown=0;}
       return false;
     }
-    const bed = task.bedId === null ? null : world.structures.find(item => item.id === task.bedId && isBedKind(item.kind));
     const retained=bed&&pawn.bedId!==bed.id&&pawn.state==='sleeping'&&task.phase==='sleep'&&occupiedMedicalBed401(world.schemaVersion,pawn,bed);
     const slot=bed?pawnBedSlot(pawn,bed):undefined;
     const head=bed&&(retained||slot!==undefined)?bedSlotCell(bed,slot??0):undefined;
@@ -135,13 +138,22 @@ function continueSleepingAfterServices300(world:World,pawn:Pawn,context:NeedCont
       if(task.groundReserved539&&!canStandAt(world,task.target)){context.release();return true;}
       context.move(task.target, true); return true;
     }
-    if((task.groundReserved539||bed?.kind==='bedroll'||isDoubleBedKind(bed?.kind)||bed?.kind==='sleeping-spot')&&(pawn.moveCooldown>0||pawn.motion&&pawn.motion.end>world.tick))return true;
+    if((nativeLayDown||task.groundReserved539||bed?.kind==='bedroll'||isDoubleBedKind(bed?.kind)||bed?.kind==='sleeping-spot')&&(pawn.moveCooldown>0||pawn.motion&&pawn.motion.end>world.tick))return true;
     if (task.phase === 'travel') context.event(`${pawn.name} s’allonge ${bed ? 'dans son lit' : 'au sol'}.`);
-    task.phase = 'sleep'; pawn.path = []; pawn.state = 'sleeping'; pawn.collapsePending = false; pawn.restZeroTicks = 0;
+    const awake=nativeLayDown&&(pawn.state==='sleeping'?pawn.rest>=100:!canFallAsleep541(world,pawn));
+    task.phase = 'sleep'; pawn.path = []; pawn.state = awake?'resting':'sleeping'; pawn.collapsePending = false; pawn.restZeroTicks = 0;
     advanceRoomRest(world,pawn);
+    if(awake){
+      if(!review)return true;
+      if(bed&&offerBedTelevision447(world,pawn,bed,context))return true;
+      if(!context.release())return true;
+      pawn.needCooldown=0;pawn.planCooldown=0;
+      return false;
+    }
     const elapsed=mapNeedLocalTicks467(world.schemaVersion,pawn.id,world.tick);
     if(elapsed)pawn.rest=Math.min(100,pawn.rest+(bed&&!isGroundSleepingSpotKind(bed.kind)?BED_REST_PER_TICK*(world.schemaVersion>=SIMPLE_BED_QUALITY_REST_SCHEMA_526||bed.ancientBed409||bed.kind==='bedroll'||bed.kind==='hospital-bed'||isDoubleBedKind(bed.kind)?bedRestEffectiveness(bed):BUILDING_MATERIALS[bed.material??'wood'].restFactor):GROUND_REST_PER_TICK)*humanRestGain(pawn,world.schemaVersion)*elapsed);
     if (pawn.rest >= 100) {
+      if(nativeLayDown){pawn.state='resting';return true;}
       if(bed&&world.schemaVersion>=447){
         pawn.state='resting';
         if(offerBedTelevision447(world,pawn,bed,context))return true;

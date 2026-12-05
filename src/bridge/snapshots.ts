@@ -244,6 +244,7 @@ import { registerGroupThingIds } from '../sim/group-namespace-save.ts';
 import { validStartingArrivalShape,validateStartingArrivalOwners,registerStartingArrivalThingIds,validStartingArrivalTransition } from '../sim/starting-arrival-save.ts';
 import { validHumanSleepingSpotProvenance,validHumanSleepingSpotStructureEntry,validHumanSleepingSpotTransport } from '../sim/human-sleeping-spot-save.ts';
 import {hasGroundRestClaim539,validGroundRestClaim539,validPublishedGroundRest539} from '../sim/ground-rest-539.ts';
+import {validAwakeLayDown541} from '../sim/lay-down-541.ts';
 import { captureHumanOwners,everyHumanPawnOwner,type HumanOwnershipCapture } from '../sim/human-owners.ts';
 import { validateSocial } from '../sim/social-save.ts';
 import { validPawnSurgeryShape,validateSurgeries } from '../sim/surgery-save.ts';
@@ -1499,6 +1500,7 @@ export class SnapshotDecoder {
     let hasDraftedTend=false,groundRestClaims:Pawn[]|undefined;const forcedConsumers:Pawn[]=[];
     let billCargoPickups:Pawn[]|undefined,readBillPile:((id:number)=>MaterialPile|undefined)|undefined;
     for(const pawn of message.world.pawns){
+      if(pawn?.state==='resting'&&pawn.need?.kind==='sleep'&&!pawn.need.medical&&!validAwakeLayDown541(pawn,message.world.schemaVersion,message.world.tick))return resync('Posture éveillée de repos invalide ou future.');
       if(hasGroundRestClaim539(pawn?.need)){
         if(!validGroundRestClaim539(pawn.need,message.world.schemaVersion))return resync('Réservation de repos au sol invalide ou future.');
         (groundRestClaims??=[]).push(pawn);

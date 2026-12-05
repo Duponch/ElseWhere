@@ -46,6 +46,7 @@ import {validateFilth} from '../../sim/filth-save.ts';
 import {effectiveCore297} from '../../sim/core-phase-297.ts';
 import {patientWork} from '../../sim/patient-rest.ts';
 import {validateCare} from '../../sim/care-save.ts';
+import {LAY_DOWN_WAKE_SCHEMA_541} from '../../sim/lay-down-541.ts';
 import {isDoubleBedKind} from '../../sim/bed-kinds.ts';
 import {deepWorkReason,deepWorkSpot} from '../../sim/deep-drilling-rules.ts';
 import {isDrugRecipe395} from '../../sim/core-drugs-395.ts';
@@ -243,12 +244,13 @@ function sleeping(j:JobContext):Outcome {
  const lying=toil===layToil;
  if(!lying&&toil!==layToil-1)return reject('Stade de sommeil inconnu.');
  if(medicalTag&&!medical&&!downed&&!lying)return reject('Déplacement vers un soin dont la condition est absente du modèle.');
- if(lying&&!asleep&&!medical&&!downed)return reject('Acteur étendu et éveillé sans raison de repos médical représentée.');
+ const awakeLayDown=lying&&!asleep&&!medical&&!downed;
+ if(awakeLayDown&&(w.schemaVersion<LAY_DOWN_WAKE_SCHEMA_541||bed?.medical||text(job,'forceSleep')==='True'))return reject('Acteur étendu et éveillé sans mandat de repos représentable.');
  if(lying&&!same(p,target))return reject('Dormeur hors de sa vraie place dans le modèle Elsewhere.');
  if(!bed&&!canStandAt(w,target))return reject('Case de sommeil libre inaccessible.');
  if(downed&&!lying)return reject('Patient au sol incapable de poursuivre le déplacement.');
  return guarded(p,()=>{p.need={kind:'sleep',phase:lying?'sleep':'travel',bedId:bed?.id??null,target,...medical?{medical}:{}};
-  if(lying){working(p);p.state=downed?'downed':medical?'resting':'sleeping';if(asleep&&(downed||medical))p.medicalSleep=true;}else moving(p);},()=>validateCare(w));
+  if(lying){working(p);p.state=downed?'downed':medical||awakeLayDown?'resting':'sleeping';if(asleep&&(downed||medical))p.medicalSleep=true;}else moving(p);},()=>validateCare(w));
 }
 
 function cleaning(j:JobContext):Outcome {

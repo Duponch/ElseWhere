@@ -14,6 +14,7 @@ import { releaseIdleWander300 } from './idle-wander-300.ts';
 
 import { BED_REST_PER_TICK,GROUND_REST_PER_TICK,depletedHumanRest } from './human-need-rates.ts';
 import { parasiteRestFactor306 } from './parasites-306.ts';
+import {awakeLayDown541} from './lay-down-541.ts';
 export { REST_PER_TICK,LEGACY_REST_PER_TICK,BED_REST_PER_TICK,GROUND_REST_PER_TICK,restFallFactor } from './human-need-rates.ts';
 const COLLAPSE_INTERVAL = TICKS_PER_DAY / 400;
 export const SIMPLE_BED_QUALITY_REST_SCHEMA_526=526;
@@ -36,7 +37,7 @@ export function updateRest(world: World, pawn: Pawn,elapsedLocal=1): void {
   }
   const coupleAwake285=isSchema285OrLater(world.schemaVersion)&&pawn.coupleTask285!==undefined;
   if(coupleAwake285)delete pawn.medicalSleep;
-  if(!coupleAwake285&&(pawn.state==='downed'||pawn.state==='resting')) {
+  if(!coupleAwake285&&(pawn.state==='downed'||pawn.state==='resting'&&!awakeLayDown541(pawn,world.schemaVersion))) {
     pawn.restZeroTicks=0;pawn.collapsePending=false;
     if(pawn.moveCooldown>0){delete pawn.medicalSleep;return;}
     if(pawn.medicalSleep&&pawn.rest>=100)delete pawn.medicalSleep;
