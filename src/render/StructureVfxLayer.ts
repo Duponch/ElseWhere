@@ -349,7 +349,9 @@ export class StructureVfxLayer {
         const cells=footprintCells(s),last=cells[cells.length-1]!,x=(s.x+last.x)/2,z=(s.z+last.z)/2;
         const level=s.breakdown?0:Math.min(4,Math.max(0,Math.ceil((s.battery?.stored??0)/BATTERY_CAPACITY*4)));
         tokens.push(`${s.id}:battery:${x}:${z}:${s.orientation}:${level}`);
-        for(let i=0;i<level;i++){
+        // The new battery's display holds the same four segments.
+        if(drawsNewModel(s))for(let i=0;i<level;i++){const a=newModelAnchor(s,`gauge${i}`);if(a)glow.push({x:a.x,y:a.y,z:a.z,sx:.22,sy:.03,sz:.14,ry:a.ry,color:i===3?0x87dcc7:i===2?0xa7d792:0xe4af67});}
+        else for(let i=0;i<level;i++){
           const ry=s.orientation*Math.PI/2,dx=(i-1.5)*.15,cs=Math.cos(ry),sn=Math.sin(ry);
           glow.push({x:x+dx*cs,y:1.012,z:z-dx*sn,sx:.105,sy:.026,sz:.24,ry,color:i===3?0x87dcc7:i===2?0xa7d792:0xe4af67});
         }
@@ -364,8 +366,12 @@ export class StructureVfxLayer {
         }
       }else if(s.kind==='geothermal-generator'){
         tokens.push(`${s.id}:geothermal-generator:${s.x}:${s.z}:${on}:${geothermalSteam264(s)}`);
-        if(on)glow.push({x:s.x+2.5,y:1.12,z:s.z+3.928,sx:.42,sy:.085,sz:.027,ry:0,color:0xb5d992});
+        if(on&&!drawsNewModel(s))glow.push({x:s.x+2.5,y:1.12,z:s.z+3.928,sx:.42,sy:.085,sz:.027,ry:0,color:0xb5d992});
         if(geothermalSteam264(s))puff(s.x+GEOTHERMAL_VENT_264.x,GEOTHERMAL_VENT_264.y,s.z+GEOTHERMAL_VENT_264.z,s.id,.72,0,1.8,12);
+      }else if((s.kind==='chemfuel-generator'||s.kind==='wood-generator')&&drawsNewModel(s)){
+        // The new generators' lights follow the power; smoke leaves the stack.
+        tokens.push(`${s.id}:${s.kind}:${s.x}:${s.z}:${on}`);
+        const stack=on?newModelAnchor(s,'smoke'):undefined;if(stack)puff(stack.x,stack.y,stack.z,s.id,s.kind==='wood-generator'?.68:.56,s.kind==='wood-generator'?.9:.68,s.kind==='wood-generator'?1.32:1.12,10);
       }else if(s.kind==='chemfuel-generator'){
         tokens.push(`${s.id}:chemfuel-generator:${s.x}:${s.z}:${on}`);
         if(on){

@@ -6,6 +6,8 @@ import type { Placement } from './primitives';
 import { buildingMaterialColor } from './building-material-color';
 import { WORLD_SCALE } from '../world/scale';
 import { penBoundaryAxes } from './pen-parts';
+import { currentAssetSet } from './asset-set';
+import { isPowerActive } from '../sim/power-rules';
 
 /** The lintel meets the wall above a human-height opening. Cutaway retains
  * short leaves/jambs and removes every horizontal piece spanning the opening. */
@@ -55,6 +57,21 @@ function shade(color:number,amount:number):number {
   return (channel(16)<<16)|(channel(8)<<8)|channel(0);
 }
 
+/** Frame of the new asset set's doors, after the reference door: square dark
+ * posts and a lintel block (masonry); a timber wall keeps its own timber above
+ * the leaves, so only the posts frame the opening there. An autodoor has steel
+ * posts and a header with its sensor light, dark without power. The sliding
+ * leaves stay the door layer's. */
+function newDoorFrame(parts:Placement[],s:World['structures'][number],ry:number,timber:boolean,cutaway:boolean,openingTop:number,lintelTop:number):void {
+  const auto=s.kind==='autodoor',cos=Math.cos(ry),sin=Math.sin(ry);
+  const post=auto?0x4b5661:s.material==='wood'?0x5c3c24:shade(doorLeafColor(s.material),.62);
+  const depth=timber?.20:.36;
+  for(const side of [-1,1])parts.push({targetId:s.id,x:s.x+side*.45*cos,z:s.z-side*.45*sin,y:openingTop/2,sx:auto?.12:.14,sy:openingTop,sz:depth,ry,color:post});
+  if(cutaway||timber)return;
+  parts.push({targetId:s.id,x:s.x,z:s.z,y:(openingTop+lintelTop)/2,sx:1.02,sy:lintelTop-openingTop,sz:.38,ry,color:auto?0x353d45:post});
+  if(auto)parts.push({targetId:s.id,x:s.x,z:s.z,y:lintelTop-.03,sx:.28,sy:.05,sz:.40,ry,color:isPowerActive(s)?0x52ff9b:0x2f3a36});
+}
+
 export function doorParts(world:World,cutaway:boolean,subjects:readonly World['structures'][number][]=world.structures):Placement[] {
   const parts:Placement[]=[],height=cutaway?WORLD_SCALE.wallCutawayHeight:WORLD_SCALE.wallHeight;
   const openingTop=doorLeafTop(cutaway),lintelTop=cutaway?height:openingTop+.11;
@@ -75,6 +92,7 @@ export function doorParts(world:World,cutaway:boolean,subjects:readonly World['s
       continue;
     }
     const timber=doorHasTimberSpan(world,s.x,s.z,woodWalls);
+    if(currentAssetSet()==='new'){newDoorFrame(parts,s,ry,timber,cutaway,openingTop,lintelTop);continue;}
     const frameColor=s.material==='wood'?0x9e9e94:shade(doorLeafColor(s.material),.76);
     // The wall above the opening (timber from the leaf top, masonry above
     // this frame lintel) is the linked wall network's lintel, see WallLayer.

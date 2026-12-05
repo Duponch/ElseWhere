@@ -12,6 +12,30 @@ export function buildGraveEmpty(b:ModelBuilder):void {
   b.taper(0.46, 0.14, 0.56, 0.18, 0.86, 0x9ca2a8, { pos: [0, 0.68, -0.70] });
 }
 
+/** Reference battery without its fixed gauge: a dark display where the real
+ * stored charge lights its four segments (effect anchors gauge0..3). */
+export function buildBatteryWithDisplay(b:ModelBuilder):void {
+  b.box(0.86, 0.12, 1.82, 0x2f363e, { pos: [0, 0.06, 0], mat: 'metal' });
+  b.box(0.78, 0.62, 1.68, 0x5c6773, { pos: [0, 0.42, 0], mat: 'metal' });
+  b.taper(0.68, 1.54, 0.78, 1.68, 0.12, 0x7f8c99, { pos: [0, 0.79, 0], mat: 'metal' });
+  b.cyl(0.09, 0.10, 0.16, 7, 0xc94238, { pos: [-0.20, 0.91, -0.54] });
+  b.cyl(0.09, 0.10, 0.16, 7, 0x3a70a8, { pos: [0.20, 0.91, -0.54] });
+  b.box(0.28, 0.02, 0.80, 0x1f262c, { pos: [0, 0.86, 0.235], mat: 'metal' });
+}
+
+/** Reference wind turbine raised to the hub of the game's turning blades
+ * (the wind layer draws and turns them): mast, nacelle and tail fin. */
+export function buildWindTurbineMast(b:ModelBuilder):void {
+  const lift = 0.17;
+  b.cyl(0.86, 0.96, 0.24, 8, 0x464e57, { pos: [0, 0.12, 0], mat: 'metal' });
+  b.cyl(0.18, 0.36, 3.2 + lift, 8, 0xd8dfe6, { pos: [0, 1.84 + lift / 2, 0] });
+  b.cyl(0.21, 0.23, 0.26, 8, 0xc94238, { pos: [0, 2.95 + lift, 0] });
+  b.taper(0.42, 0.98, 0.48, 1.12, 0.44, 0xd8dfe6, { pos: [0, 3.56 + lift, -0.08] });
+  b.box(0.06, 0.56, 0.62, 0xc94238, { pos: [0, 3.64 + lift, -0.92] });
+  b.oct(0.07, 0xff4c42, { pos: [0, 3.86 + lift, -0.25], mat: 'emissive' });
+  b.cone(0.20, 0.38, 8, 0x3b444d, { pos: [0, 3.56 + lift, 0.66], rot: [Math.PI / 2, 0, 0], mat: 'metal' });
+}
+
 /** Reference dining table (4×2) without its four chairs: chairs are their
  * own structures in the game. */
 export function buildDiningTableWithoutChairs(b:ModelBuilder):void {

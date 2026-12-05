@@ -131,6 +131,13 @@ const MODELS:Readonly<Partial<Record<Structure['kind'],NewModel>>>={
   'stele-grand':{build:C.buildSteleGrand,stuff:C.MONUMENT_STONE},
   'small-sculpture':{build:C.buildSmallSculpture,stuff:C.MONUMENT_STONE},
   'barricade':{build:C.buildBarricade},
+  // Power: the battery's real charge lights its display, the wind layer
+  // turns the blades on the raised hub, generators smoke from their stacks.
+  'battery':{build:A.buildBatteryWithDisplay,anchors:{gauge0:[0,0.875,0.52],gauge1:[0,0.875,0.33],gauge2:[0,0.875,0.14],gauge3:[0,0.875,-0.05]}},
+  'wind-turbine':{build:A.buildWindTurbineMast},
+  'wood-generator':{build:R.buildWoodGenerator,animated:false,anchors:{smoke:[-0.30,2.20,-0.46]}},
+  'chemfuel-generator':{build:R.buildChemfuelGenerator,anchors:{smoke:[0.68,1.72,-0.58]}},
+  'geothermal-generator':{build:R.buildGeothermalGenerator},
   // Wall appliances fill the wall's window and leave with the cut walls.
   'cooler':{build:WALL.cooler,hiddenInCutaway:true},
   'vent':{build:WALL.vent(true),hiddenInCutaway:true,variant:s=>s.vent?.open===false?{key:'closed',build:WALL.vent(false)}:undefined},
