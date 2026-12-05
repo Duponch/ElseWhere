@@ -4,7 +4,10 @@ import {medicineCamp} from './scenarios/medicine.ts';
 import {medicalCamp} from './scenarios/health.ts';
 import {createMedicalRecord,medicalPain} from '../src/sim/injury-state.ts';
 import {pawnBody} from '../src/sim/health-rules.ts';
-import {depletedHumanHunger,depletedHumanRest} from '../src/sim/human-need-rates.ts';
+import {CLINICAL_REST_FALL_SCHEMA_528,REST_PER_TICK,depletedHumanHunger,depletedHumanRest} from '../src/sim/human-need-rates.ts';
+import {updateRest} from '../src/sim/rest.ts';
+import {nextCoreNeedPulse} from './scenarios/needs-cadence.ts';
+import type {World} from '../src/sim/types.ts';
 import {medicalRestNeeded,treatmentTarget,treatmentTargets} from '../src/sim/care-rules.ts';
 import {resolveHumanTendBatch} from '../src/sim/care-resolution.ts';
 import {moodThoughts} from '../src/sim/mood.ts';
@@ -37,6 +40,28 @@ test('muscle parasites: manipulation and moving -30 points, rest falls twice as 
   const fall=(factor:number)=>60-depletedHumanRest(60,false,factor);
   expect(fall(parasiteRestFactor306(p.health))).toBeCloseTo(fall(1)*2,9);
   expect(p.hunger-depletedHumanHunger(p,false)).toBeGreaterThan(0);
+});
+
+test('parasites and drug withdrawal add before the stimulant factor at the next awake pulse',()=>{
+  const world=medicalCamp(),pawn=world.pawns[0]!;
+  pawn.health=createMedicalRecord(world.tick);
+  expect(acquireParasite306(pawn.health,'muscle-parasites')).toBe(true);
+  pawn.health.drugs395={addictions:{psychite:{severity:.5,need:0}},highs:{'wake-up':.5}};
+  pawn.rest=60;
+  expect(world.restRules).toBe('adult');
+  const saved=serializeWorld(world),historical=asOldSchema(saved,CLINICAL_REST_FALL_SCHEMA_528-1);
+  const migrated=deserializeWorld(historical);
+  expect(serializeWorld(migrated)).toBe(asNumberOnly(saved,CLINICAL_REST_FALL_SCHEMA_528-1));
+  const old=JSON.parse(historical) as World;
+  updateRest(old,old.pawns[0]!,15);
+  expect(60-old.pawns[0]!.rest).toBeCloseTo(REST_PER_TICK*15*(2*1.3)*.8,12);
+  const pulse=nextCoreNeedPulse(pawn.id,world.tick);
+  while(world.tick<pulse){
+    stepWorld(world);stepWorld(migrated);
+    if(world.tick<pulse)expect(pawn.rest).toBe(60);
+  }
+  expect(60-pawn.rest).toBeCloseTo(REST_PER_TICK*15*(1+1+.3)*.8,12);
+  expect(serializeWorld(migrated)).toBe(serializeWorld(world));
 });
 
 test('a tend lasts 48 hours plus a 3 hour overlap and the ailment ends once the tends add up to 3',()=>{

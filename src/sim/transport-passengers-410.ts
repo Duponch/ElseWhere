@@ -4,7 +4,7 @@ import {advanceCaravanAnimalNeed150256} from './group-animal-biological-256.ts';
 import {groupCoreTicks256,groupPawnInterval256} from './group-core-cadence-256.ts';
 import {healthRandom} from './health.ts';
 import {advanceHumanAgeAt} from './human-age.ts';
-import {depletedHumanHunger,depletedHumanRest,humanRestFall395} from './human-need-rates.ts';
+import {depletedHumanHunger,depletedHumanRest,clinicalRestFall} from './human-need-rates.ts';
 import {expireMealMemoriesAt} from './mood.ts';
 import {expireSocialMemories} from './social-state.ts';
 import {expireMentalCatharsisAt} from './mental-state.ts';
@@ -36,7 +36,7 @@ export function advancePodPassengers410(root:CampaignState,flight:PodFlight409):
   expireMentalCatharsisAt(p,root.tick);
   if(coreTicks.some(core=>groupPawnInterval256(p.id,core,150,1))){
    p.hunger=Math.max(0,p.hunger-(p.hunger-depletedHumanHunger(p,false))*15);
-   p.rest=Math.max(0,p.rest-(p.rest-depletedHumanRest(p.rest,false,humanRestFall395(p)))*15);
+   p.rest=Math.max(0,p.rest-(p.rest-depletedHumanRest(p.rest,false,clinicalRestFall(p.health,root.schemaVersion)))*15);
   }
  }
  for(const a of animals){

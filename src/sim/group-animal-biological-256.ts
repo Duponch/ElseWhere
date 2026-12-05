@@ -20,7 +20,7 @@ import {drawAnimalLitter256} from './animal-reproduction-v256.ts';
 import {createAnimalMedicalRecord256} from './animal-clinical-age-v256.ts';
 import {advanceMedical} from './injury-evolution.ts';
 import {assessMedical,medicalStatus} from './injury-state.ts';
-import {CLINICAL_REST_RATE_SCHEMA_527,clinicalRestRate527} from './human-need-rates.ts';
+import {CLINICAL_REST_FALL_SCHEMA_528,CLINICAL_REST_RATE_SCHEMA_527,clinicalRestFall,clinicalRestRate527} from './human-need-rates.ts';
 import {malnutritionRate,malnutritionModifiers} from './malnutrition.ts';
 import {animalProductDefinition} from './animal-products.ts';
 import {ANIMAL_EGG_CONTENT_256,eggSpeciesForItem256,isEggSpecies256} from './animal-egg-content-v256.ts';
@@ -92,7 +92,8 @@ export function advanceCaravanAnimalNeed150256(a:WildAnimal,coreTick:number,rest
   a.food=Math.max(0,Math.fround(a.food-Math.fround(animalFoodPerDay(a)/60000*150*category*malnutritionModifiers(a.health?.malnutrition).hungerFactor)));
   if(restEffectiveness===undefined){
     const factor=a.rest>=.28?1:a.rest>=.14?.7:a.rest>=.01?.3:.6;
-    a.rest=Math.max(0,Math.fround(a.rest-Math.fround(1.5833333e-5*150*factor)));
+    const clinical=schemaVersion>=CLINICAL_REST_FALL_SCHEMA_528&&a.health?clinicalRestFall(a.health,schemaVersion):1;
+    a.rest=Math.max(0,Math.fround(a.rest-Math.fround(1.5833333e-5*150*factor*clinical)));
   }else{
     const clinical=schemaVersion>=CLINICAL_REST_RATE_SCHEMA_527&&a.health?clinicalRestRate527(assessMedical(a.health).capacities):1;
     a.rest=Math.min(1,Math.fround(a.rest+Math.fround(.005714286*(restEffectiveness*clinical))));

@@ -1,4 +1,4 @@
-import {humanRestFall395} from './human-need-rates.ts';
+import {clinicalRestFall} from './human-need-rates.ts';
 import {humanRestGain} from './human-need-rates.ts';
 import type {Pawn} from './types.ts';
 import type {AwayGroup} from './group-capture.ts';
@@ -60,7 +60,7 @@ export function advanceGroupNeedMeters256(group:AwayGroup,c:GroupNeedMetersConte
   p.hunger=Math.max(0,p.hunger-(p.hunger-nextHunger)*15);
   const effectiveness=c.restMarks.effectiveness(p.id,c.coreTick,p);
   const body=pawnBody(p);
-  p.rest=effectiveness===undefined?Math.max(0,p.rest-(p.rest-depletedHumanRest(p.rest,c.legacyRest,humanRestFall395(p)))*15):Math.min(100,p.rest+BED_REST_PER_TICK*effectiveness*15*humanRestGain(p,c.schemaVersion,body));
+  p.rest=effectiveness===undefined?Math.max(0,p.rest-(p.rest-depletedHumanRest(p.rest,c.legacyRest,clinicalRestFall(p.health,c.schemaVersion)))*15):Math.min(100,p.rest+BED_REST_PER_TICK*effectiveness*15*humanRestGain(p,c.schemaVersion,body));
   updateRecreation(p,body,c.joyToleranceFall*15,15);
   if(c.outdoors359)advanceCaravanOutdoors359(p);
   if(c.indoors362)advanceCaravanIndoors362(p);
