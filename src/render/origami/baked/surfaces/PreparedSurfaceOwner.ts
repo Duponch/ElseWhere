@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu';
 import {attribute} from 'three/tsl';
 import type {GraphicsStyleContext} from '../../../graphics-style';
+import {pastelInkActive} from '../../../../ui3d/native-preferences';
 import type {SurfaceBudgetInventory} from '../../../surfaces/SurfaceBudgetInventory';
 import type {SharedSurfacePreparationOwner,SharedSurfacePreparationSnapshot,SharedSurfacePreparationStage} from '../../../surfaces/SharedSurfacePreparation';
 import {PreparedTextureSurface,type PreparedTextureSurfaceOptions} from '../../../surfaces/PreparedTextureSurface';
@@ -18,7 +19,7 @@ type Shared={readonly owned:Set<Asset>;readonly families:Set<PreparedSurfaceOwne
 const familyState=(c:GraphicsStyleContext)=>{let s=shared.get(c);if(!s){s={owned:new Set(),families:new Set()};shared.set(c,s);}return s;};
 /** Read-only context query: no familyState() lazy creation or Source factory. */
 export function rigidSurfaceBudget(context:GraphicsStyleContext):SurfaceBudgetInventory{const s=shared.get(context),textures=new Set<THREE.Texture>();let gpuBufferBytes=0,cpuBytes=0,complete=true;for(const family of s?.families??[]){const value=family.surfaceBudget();for(const t of value.textures)textures.add(t);gpuBufferBytes+=value.gpuBufferBytes;cpuBytes+=value.cpuBytes;complete&&=value.complete;}for(const asset of s?.owned??[])textures.add(asset.gpu.texture);return{textures:[...textures],gpuBufferBytes,cpuBytes,complete,scope:'All shared rigid owners/candidates/retirement texture refs and metadata; context state is not created by inventory. No hidden Source geometry/paint allocation.'};}
-const paintKey=(c:GraphicsStyleContext,personalized=false)=>{const p=c.preferences;return JSON.stringify(['prepared-rigid-source-v1',c.genericPaintSemanticKey(),p.impasto,p.wear,p.edges,p.blackEdges,p.edgeWidth,p.strokeImperfection,p.contourImperfection,c.paintReplayState().refreshed,...personalized?[p.personalizedTextures]:[]]);};
+const paintKey=(c:GraphicsStyleContext,personalized=false)=>{const p=c.preferences;return JSON.stringify(['prepared-rigid-source-v1',c.genericPaintSemanticKey(),p.impasto,p.wear,p.edges,p.blackEdges,p.edgeWidth,p.strokeImperfection,p.contourImperfection,c.paintReplayState().refreshed,...personalized?[p.personalizedTextures]:[],...pastelInkActive(p)?['pastel-ink']:[]]);};
 /** Validate only newly returned metadata, after owning the GPU result. A cached
  * bank always keeps its own basis and never reinterprets old alpha from prefs. */
 function assertScalarInkResult(gpu:PreparedSurfaceGpuResult,snapshot:SharedSurfacePreparationSnapshot,plan:PreparedSurfacePlan):void{
@@ -101,7 +102,7 @@ export class PreparedSurfaceOwner implements SharedSurfacePreparationOwner {
   if(this.closed||this.pending)throw Error('Prepared canonical family unavailable');assertCurrent();
   const context=this.options.context,semantic=paintKey(context,this.options.personalized),source=this.options.source(),identity=this.options.cacheIdentity?.()??'',sourceKey=JSON.stringify([source.key,identity]),ids=this.active,previous=this.current,
    old={quality:this.qualityPublished,fallback:this.fallback,eligible:this.eligible,publishedStyle:this.publishedStyle,publishedTier:this.publishedTier,desiredTier:this.desiredTier,surfaces:[...this.surfaces.values()].map(s=>({s,assets:s.assets,representation:s.snapshot().representation}))},
-   gouache=snapshot.preferences.style==='origami',positive=snapshot.preferences.impasto>0||snapshot.preferences.wear>0,density=snapshot.density,max=this.options.maxCellPixels??128,low=this.options.returnCellPixels??112,initial=this.publishedStyle!==snapshot.preferences.style,
+   gouache=snapshot.preferences.style==='origami',pastelInk=pastelInkActive(snapshot.preferences),positive=snapshot.preferences.impasto>0||snapshot.preferences.wear>0||pastelInk,density=snapshot.density,max=this.options.maxCellPixels??128,low=this.options.returnCellPixels??112,initial=this.publishedStyle!==snapshot.preferences.style,
    tier=density?.mode==='orthographic'&&density.physicalCellPixels>0&&(initial||this.desiredTier==='screen'?density.physicalCellPixels<=max:density.physicalCellPixels<=low)?'screen':'source';
   this.pending=true;
   let next=previous,candidate:Asset|undefined,lookup:ReturnType<PreparedSurfaceAddressBook['stage']>|undefined,presentation:SharedSurfacePreparationStage|undefined,
@@ -122,7 +123,7 @@ export class PreparedSurfaceOwner implements SharedSurfacePreparationOwner {
   };
   try{
    if(!ids.length&&!this.options.hasExternalDemand?.()){reason='no-active-canonical-variants';next=undefined;}
-   else if(!gouache)reason=positive?'positive-effects-Source':'Pastel-original';
+   else if(!gouache)reason=pastelInk?'Pastel-ink-Source':positive?'positive-effects-Source':'Pastel-original';
    else if(positive)reason='positive-effects-Source';
    else if(!snapshot.world||!density)reason='catalog-or-unknown-density-Source-no-bake';
    else{

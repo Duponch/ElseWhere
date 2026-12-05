@@ -148,7 +148,7 @@ export class PlantClusterLayer {
       // Every live natural tint is strictly positive (bounded plant palette,
       // blight and target mix). Undo Three's implicit instance tint only after
       // composing the independently colored brush; inactive slots are clamped.
-      applySharedPaintSurface(this.windTextured,{context:this.graphicsStyle,base:attribute('color','vec3'),pastel:attribute('color','vec3').mul(texture(pastel,uv()).rgb),gouacheTransform:body=>body.mul(instanceColor),stroke:body=>stroke(body).div(instanceColor.max(vec3(.000001)))});
+      applySharedPaintSurface(this.windTextured,{context:this.graphicsStyle,base:attribute('color','vec3'),pastel:attribute('color','vec3').mul(texture(pastel,uv()).rgb),stroke:body=>stroke(body.mul(instanceColor)).div(instanceColor.max(vec3(.000001)))});
       try{if(!(pastel instanceof THREE.DataTexture))throw new PlantAtlasAdmissionRefusal('Exact Source64 pastel texture required');this.plantAtlas=new PlantAtlasSurface(this.graphicsStyle,this.geometry,this.surfaceModels!.stroke,this.windTextured,pastel,()=>{if(this.mesh)this.selectMaterial();});}
       catch(error){if(!(error instanceof PlantAtlasAdmissionRefusal))throw error;console.warn('Plant atlas model refused; retaining exact direct Source',error);}
     }

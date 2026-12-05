@@ -2,7 +2,7 @@
  * records stay borrowed. No ordinary frame scans tables, copies rows or stages
  * settings. The shared presentation transaction publishes all coefficients. */
 import type * as THREE from 'three/webgpu';
-import type {GraphicsStylePreferences} from '../../ui3d/native-preferences';
+import {strokeTableControls,type GraphicsStylePreferences} from '../../ui3d/native-preferences';
 import type {FaceStrokeData} from './FaceStrokeTable';
 import type {SurfaceBudgetInventory} from './SurfaceBudgetInventory';
 import {AffineAdmissionRefusal,AffineStrokeOwner,linearCanonicalStencil,normalizedStrokeSettings,type AffineStage,type StrokeSettings} from './AffineStrokeOwner';
@@ -30,7 +30,8 @@ export function refreshPreparedFaceStrokes(table:FaceStrokeData,faces?:readonly 
 export function retirePreparedStrokeFaces(table:FaceStrokeData,faces:readonly number[]):void{for(const manager of consumers.get(table)??[])manager.retireFaces(table,faces);}
 export function releasePreparedFaceStrokes(table:FaceStrokeData,geometries:Iterable<THREE.BufferGeometry>):void{const actual=[...new Set(geometries)];for(const manager of [...(consumers.get(table)??[])])manager.release(table,actual);}
 export interface PreparedStrokeCanonical extends FaceStrokeData {preparedStrokeDescriptor?():PreparedStrokeDescriptor}
-const settings=(preferences:Readonly<GraphicsStylePreferences>):StrokeSettings=>normalizedStrokeSettings({width:preferences.edgeWidth,irregularity:preferences.strokeImperfection});
+// Pastel's own width/irregularity only while its ink shows (strokeTableControls).
+const settings=(preferences:Readonly<GraphicsStylePreferences>):StrokeSettings=>{const controls=strokeTableControls(preferences);return normalizedStrokeSettings({width:controls.edgeWidth,irregularity:controls.strokeImperfection});};
 const settingsKey=(value:StrokeSettings)=>JSON.stringify([value.width,value.irregularity]);
 export type PreparedStrokeSettingsSnapshot=Pick<SharedSurfacePreparationSnapshot,'preferences'>;
 

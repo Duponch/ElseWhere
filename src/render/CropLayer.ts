@@ -404,7 +404,7 @@ export class CropLayer {
       // The prepared Gouache atlas incorporates these drawn stems and veins
       // before ink. Its rare close-up Source route uses the same artwork.
       const drawnPigment=(body:THREE.Node<'vec3'>)=>body.mul(texture(pastel,uv()).rgb.mul(.62).add(.38));
-      const options={context:this.graphicsStyle,base:attribute('color','vec3'),pastel:attribute('color','vec3').mul(texture(pastel,uv()).rgb),faceUv:attribute(SURFACE_STROKE_UV,'vec2'),personalizedGouacheTransform:drawnPigment,gouacheTransform:(body:THREE.Node<'vec3'>)=>body.mul(instanceColor),stroke:(body:THREE.Node<'vec3'>)=>stroke(body).div(instanceColor.max(vec3(.000001)))};applySharedPaintSurface(this.sharedTextured,options);
+      const options={context:this.graphicsStyle,base:attribute('color','vec3'),pastel:attribute('color','vec3').mul(texture(pastel,uv()).rgb),faceUv:attribute(SURFACE_STROKE_UV,'vec2'),personalizedGouacheTransform:drawnPigment,stroke:(body:THREE.Node<'vec3'>)=>stroke(body.mul(instanceColor)).div(instanceColor.max(vec3(.000001)))};applySharedPaintSurface(this.sharedTextured,options);
       if(pastel instanceof THREE.DataTexture){
         const models=this.surfaceModels,context=this.graphicsStyle;
         const source=canonicalPreparedSurfaceSource({key:'resident-crop-vocabulary-v2',context,stroke:models.stroke,bodyOptions:()=>options,unitBodyProven:true,unitPersonalizedGouacheTransform:drawnPigment,assertCurrent:()=>models.stroke.assertCurrent()});

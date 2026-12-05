@@ -29,7 +29,7 @@ import {FRONT_MENU_BACKGROUND_URL} from './front-menu-background';
 import { renderPerformanceLayout, bindRenderPerformanceControls } from './render-performance-controls';
 import { DEFAULT_SHADOW_SETTINGS, type ShadowSettings } from '../render/shadow-settings';
 import { DEFAULT_ANIMATION_SETTINGS, type AnimationSettings } from '../render/animation-settings';
-import {normalizeGraphicsStylePreferences,ORIGAMI_STYLE_CONTROLS,origamiStyleDisplayScale,formatOrigamiStyleValue,type OrigamiStyleControl,type GraphicsStylePreferences} from '../ui3d/native-preferences';
+import {normalizeGraphicsStylePreferences,ORIGAMI_STYLE_CONTROLS,PASTEL_STYLE_CONTROL_KEYS,DEFAULT_PASTEL_STYLE_CONTROLS,activeStyleControls,origamiStyleDisplayScale,formatOrigamiStyleValue,type OrigamiStyleControl,type GraphicsStylePreferences} from '../ui3d/native-preferences';
 import {developerPageUrl,type DeveloperPage} from './developer-pages';
 
 export interface FrontMenuDraft {
@@ -400,13 +400,19 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
       drawingsText.append(element('strong','','Dessins personnalisés'),element('span','','Pelages, coutures et illustrations propres aux modèles, par-dessus la peinture de base ou sur des couleurs unies.'));
       drawingsSetting.append(drawings,drawingsText);card.append(drawingsSetting);
       const controls=element('div','front-origami-settings');controls.setAttribute('role','group');controls.setAttribute('aria-label','Réglages Origami');card.append(controls);
-      const sliders:{control:OrigamiStyleControl;slider:HTMLInputElement;output:HTMLOutputElement}[]=[];
+      const sliders:{control:OrigamiStyleControl;slider:HTMLInputElement;output:HTMLOutputElement;setting:HTMLElement}[]=[];let treeRow:HTMLElement|undefined;
       const treeFill=element('input');treeFill.type='checkbox';treeFill.id='front-origami-tree-fill';treeFill.setAttribute('aria-label','Imperfection du remplissage sur les arbres');
-      const refresh=()=>{const settings=current();style.value=settings.style;drawings.checked=settings.personalizedTextures;treeFill.checked=settings.treeFillImperfection;controls.hidden=settings.style!=='origami';for(const {control,slider,output} of sliders){slider.value=String(settings[control.key]*origamiStyleDisplayScale(control));output.textContent=formatOrigamiStyleValue(control,settings[control.key]);}};
+      const refresh=()=>{const settings=current();style.value=settings.style;drawings.checked=settings.personalizedTextures;treeFill.checked=settings.treeFillImperfection;const origami=settings.style==='origami',values=activeStyleControls(settings);for(const {control,slider,output,setting} of sliders){setting.hidden=!origami&&!PASTEL_STYLE_CONTROL_KEYS.includes(control.key);slider.value=String(values[control.key]*origamiStyleDisplayScale(control));output.textContent=formatOrigamiStyleValue(control,values[control.key]);}if(treeRow)treeRow.hidden=!origami;};
       const apply=(patch:Partial<GraphicsStylePreferences>,origamiOnly=false)=>{
         if(root.hidden||page!=='options'||busy||operationPending||!card.isConnected)return;
         const settings=current();if(origamiOnly&&settings.style!=='origami')return;
         void run(async()=>{if(!await options.onGraphicsStylePreferencesChange!(normalizeGraphicsStylePreferences({...settings,...patch})))showError('Le choix s’applique maintenant, mais ce navigateur ne peut pas le conserver pour la prochaine visite.');},'Application du style graphique…').finally(refresh);
+      };
+      // Pastel keeps its own values of the same controls (Gouache's are untouched).
+      const applyControl=(key:OrigamiStyleControl['key'],value:number)=>{
+        const settings=current();
+        if(settings.style==='origami')apply({[key]:value},true);
+        else apply({pastel:{...(settings.pastel??DEFAULT_PASTEL_STYLE_CONTROLS),[key]:value}});
       };
       style.addEventListener('change',()=>{if(style.value==='default'||style.value==='origami')apply({style:style.value});else refresh();});
       drawings.addEventListener('change',()=>apply({personalizedTextures:drawings.checked}));
@@ -414,12 +420,12 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
         const {key,label,min,max,step}=control,scale=origamiStyleDisplayScale(control);
         const setting=element('label','front-relief front-texture-setting front-volume-setting'),text=element('span'),slider=element('input'),output=element('output');
         slider.id=`front-origami-${key}`;slider.type='range';slider.min=String(min*scale);slider.max=String(max*scale);slider.step=String(step*scale);slider.setAttribute('aria-label',label);output.setAttribute('for',slider.id);
-        text.append(element('strong','',label),output);setting.append(text,slider);controls.append(setting);sliders.push({control,slider,output});
-        slider.addEventListener('input',()=>{const value=Number(slider.value);if(Number.isFinite(value))apply({[key]:value/scale},true);else refresh();});
+        text.append(element('strong','',label),output);setting.append(text,slider);controls.append(setting);sliders.push({control,slider,output,setting});
+        slider.addEventListener('input',()=>{const value=Number(slider.value);if(Number.isFinite(value))applyControl(key,value/scale);else refresh();});
         if(key==='contourImperfection'){
           const treeSetting=element('label','front-relief front-texture-setting'),treeText=element('span');
           treeText.append(element('strong','','Imperfection du remplissage sur les arbres'),element('span','','Désactivée : toutes les essences d’arbres restent entièrement peintes.'));
-          treeSetting.append(treeFill,treeText);controls.append(treeSetting);
+          treeSetting.append(treeFill,treeText);controls.append(treeSetting);treeRow=treeSetting;
           treeFill.addEventListener('change',()=>apply({treeFillImperfection:treeFill.checked},true));
         }
       }

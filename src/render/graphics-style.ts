@@ -5,7 +5,7 @@ import {metadataTexel} from './surfaces/MetadataTexel';
 import {SharedSurfacePreparationRegistry,SurfacePreparationSuperseded} from './surfaces/SharedSurfacePreparation';
 import {PreparedFaceStrokes} from './surfaces/PreparedFaceStrokes';
 import {REFERENCE_PAINTER_SOURCE_SHA256} from './origami/reference-painter';
-import {DEFAULT_GRAPHICS_STYLE_PREFERENCES,normalizeGraphicsStylePreferences,graphicsStylePipelineKey,type GraphicsStylePreferences,type GraphicsStylePipelineKey} from '../ui3d/native-preferences';
+import {DEFAULT_GRAPHICS_STYLE_PREFERENCES,normalizeGraphicsStylePreferences,graphicsStylePipelineKey,activeStyleControls,type GraphicsStylePreferences,type GraphicsStylePipelineKey} from '../ui3d/native-preferences';
 import {packReferencePaintPixels,type ReferenceEdgePixels,type ReferencePaintDescriptor} from './origami/reference-paint-library';
 import {referenceEdgeVisuals,type ReferenceEdgeVisuals} from './origami/reference-edges';
 import {BASE_REFERENCE_PAINT_DESCRIPTORS,PROTECTED_REFERENCE_PAINT_DESCRIPTORS,humanBaseProfileIds,humanVariantDescriptor,GENERIC_REFERENCE_PROFILE} from './origami/reference-profiles';
@@ -69,6 +69,10 @@ export class GraphicsStyleContext {
  /** Image encoding is data shared by every surface. It never selects models,
   * renderer instances or a second family of material/lighting programs. */
  readonly surfaceEncoding=uniform(0).setGroup(renderGroup);
+ /** Stroke switch shared by every ink producer: always on in Gouache, on in
+  * Pastel only while its own contours are raised. Zero executes no stroke
+  * derivative, storage read or texture sample. */
+ readonly strokeEncoding=uniform(0).setGroup(renderGroup);
  readonly contourSpan=uniform(.6675).setGroup(renderGroup);readonly lineOpacity=uniform(.45475625).setGroup(renderGroup);readonly wearOpacity=uniform(.560625).setGroup(renderGroup);
  /** Both edge looks share one geometry and draw. Black takes precedence at
   * equal intensity; reducing it progressively reveals the original kraft. */
@@ -181,6 +185,9 @@ export class GraphicsStyleContext {
   this.lastPaintVersion=this.paintPool.version;
  }
  get origami():boolean{return this.preferences.style==='origami';}
+ /** Pastel with its own contours raised: opaque Pastel copies carry no ink,
+  * so their owners choose the Source graphs that draw it. */
+ get pastelInk():boolean{return !this.origami&&this.strokeEncoding.value>0;}
  get personalizedTextures():boolean{return this.preferences.personalizedTextures;}
  /** Base paint layer (Options → Graphismes): off keeps only the custom
   * drawings over flat colours. Owned by the renderer's texture switch. */
@@ -222,16 +229,20 @@ export class GraphicsStyleContext {
   // Prepare all game pigments before play; an arriving species never starts a Canvas bake.
   if(this.origami&&!this.protectedDemandDeclared){this.paintPool.requireProfiles('protected-core43',Array.from({length:PROTECTED_REFERENCE_PAINT_DESCRIPTORS.length},(_,id)=>id));this.protectedDemandDeclared=true;}
   if(this.origami)this.requirePaint('all-game-best35',GAME_USED_BESTIARY_VIRTUAL_IDS);
-  if(this.edgeMaps&&this.origami)this.ensureEdgeMaps();
   this.edgeVisuals=referenceEdgeVisuals(this.preferences.edges,this.preferences.wear,this.preferences.contourImperfection);
   this.contourSpan.value=this.edgeVisuals.contourSpan;this.wearOpacity.value=this.edgeVisuals.wearOpacity;
-  this.blackEdges.value=this.preferences.blackEdges;
-  this.edgeWidth.value=this.preferences.edgeWidth;
-  this.strokeImperfection.value=this.preferences.strokeImperfection;
-  const legacy=this.edgeVisuals.showLines?this.edgeVisuals.lineOpacity:0,black=this.preferences.blackEdges,alpha=Math.max(legacy,black);
+  // Ink follows the active style's own controls: Gouache reads the flat
+  // fields as before, Pastel its separate set (no ink until raised).
+  const active=activeStyleControls(this.preferences),lines=this.origami?this.edgeVisuals:referenceEdgeVisuals(active.edges,active.wear,active.contourImperfection);
+  this.blackEdges.value=active.blackEdges;
+  this.edgeWidth.value=active.edgeWidth;
+  this.strokeImperfection.value=active.strokeImperfection;
+  const legacy=lines.showLines?lines.lineOpacity:0,black=active.blackEdges,alpha=Math.max(legacy,black);
   const ink=alpha>0?black/alpha:0;
   this.lineOpacity.value=alpha;this.lineColor.value.set(0xd7b384).multiplyScalar(1-ink);
   this.brushColor.value.set(0xd7b384).lerp(new THREE.Color(0x241c18),ink);
+  this.strokeEncoding.value=this.origami||alpha>0?1:0;
+  if(this.edgeMaps&&(this.origami||this.pastelInk))this.ensureEdgeMaps();
   for(const entry of this.brushGeometries.values())if(entry.width!==this.preferences.edgeWidth||entry.roughness!==this.preferences.strokeImperfection){this.refreshBrushGeometry(entry.geometry);entry.width=this.preferences.edgeWidth;entry.roughness=this.preferences.strokeImperfection;}
   if(this.wearEnabled&&this.contourSpan.value!==previousContourSpan)for(const geometry of this.wearGeometries)this.expandWear(geometry);for(const [object,kind]of this.edgeObjects)this.refreshEdgeObject(object,kind);
   if(this.bakedFill>=0&&this.bakedFill!==this.preferences.contourImperfection){if(this.fillTimer)clearTimeout(this.fillTimer);this.fillTimer=setTimeout(()=>{this.fillTimer=undefined;this.repaintRequested=true;this.flushPaint();},60);}
@@ -367,7 +378,7 @@ export class GraphicsStyleContext {
   if(this.wearEnabled&&this.reliefEnabled&&!this.edgeMaps.bump)this.edgeMaps.bump=placeholder(false);
  }
  private ensureEdgeMaps():void{
-  this.ensureEdgeBindings();if(!this.origami||this.edgePixelsPrepared)return;
+  this.ensureEdgeBindings();if(!(this.origami||this.pastelInk)||this.edgePixelsPrepared)return;
   const {edge}=bakeResidentPaintToSink([],{includeEdge:true,includeHeight:this.reliefEnabled,edgeChannels:{color:this.wearEnabled,height:this.wearEnabled&&this.reliefEnabled},edgeSeed:1337,fillImperfection:this.preferences.contourImperfection},()=>{});
   if(!edge)throw Error('Edge painter did not return source maps');this.setEdgeMaps(edge);
  }
@@ -380,7 +391,8 @@ export class GraphicsStyleContext {
  /** Explicit gradients permit sampling inside the bounded opaque-edge branch.
   * No derivative or implicit sample is evaluated in nonuniform control flow. */
  sampleStrokePigment(coordinates:THREE.Node<'vec2'>,dx:THREE.Node<'vec2'>,dy:THREE.Node<'vec2'>):THREE.Node<'vec3'>{
-  this.flushPaint();this.ensurePaintBindings();return texture(this.banks[0]!,coordinates).depth(float(0)).grad(dx,dy).rgb;
+  // Pastel ink is the flat brush colour: its pigment banks are never baked.
+  this.flushPaint();this.ensurePaintBindings();return this.surfaceEncoding.greaterThan(0).select(texture(this.banks[0]!,coordinates).depth(float(0)).grad(dx,dy).rgb,vec3(1));
  }
  sampleStrokeDry(coordinates:THREE.Node<'vec2'>,dx:THREE.Node<'vec2'>,dy:THREE.Node<'vec2'>):THREE.Node<'float'>{this.ensureEdgeMaps();return texture(this.edgeMaps!.alpha,coordinates).grad(dx,dy).g;}
  get paint():THREE.DataArrayTexture{this.flushPaint();this.ensurePaintBindings();return this.colorArray!;}

@@ -71,14 +71,23 @@ function surfaceColor(options:SharedPaintSurfaceOptions,inputs:ReturnType<typeof
  let body:THREE.Node<'vec3'>=options.profile&&options.includeGeneric===false?sample.rgb:sample.rgb.mul(inputs.ids.x.equal(GENERIC_REFERENCE_PROFILE).select(options.base,vec3(1)));
  if(context.personalizedTextures&&options.personalizedGouacheTransform)body=options.personalizedGouacheTransform(body);
  if(options.gouacheTransform)body=options.gouacheTransform(body);
- return options.stroke?options.stroke(body):body;
+ return body;
+}
+
+/** The stroke follows the style select, behind its own uniform switch:
+ * Gouache keeps exactly the same arithmetic (its switch is always on), and
+ * Pastel draws ink only once its own contours are raised. At zero the Pastel
+ * colour is the untouched selected value. */
+function inkedColor(context:GraphicsStyleContext,options:SharedPaintSurfaceOptions,selected:THREE.Node<'vec3'>):THREE.Node<'vec3'>{
+ const stroke=options.stroke;if(!stroke)return selected;
+ return Fn(()=>{const result=vec3(0).toVar();result.assign(selected);If(context.strokeEncoding.greaterThan(0),()=>{result.assign(stroke(result));});return result;})();
 }
 
 /** Actor callers can use the expression without changing their material class.
  * The uniform branch selects data encoding, not a renderer or model factory. */
 export function sharedPaintColorNode(options:SharedPaintSurfaceOptions):THREE.Node<'vec3'>{
  if(!options.context)return options.pastel;
- return paintColorForEncoding(options.context,options.pastel,surfaceColor(options,paintInputs(options)));
+ return inkedColor(options.context,options,paintColorForEncoding(options.context,options.pastel,surfaceColor(options,paintInputs(options))));
 }
 
 /** One live style selector, also used by opaque surfaces without a paper face. */
@@ -93,7 +102,7 @@ function configureSharedPaintSurface(material:THREE.NodeMaterial,options:SharedP
  material.vertexColors=false;
  if(!options.context){material.colorNode=options.pastel;if(options.surfaceNormal)material.normalNode=options.surfaceNormal;return;}
  const context=options.context,inputs=paintInputs(options),painted=surfaceColor(options,inputs);
- material.colorNode=paintColorForEncoding(context,options.pastel,painted);
+ material.colorNode=inkedColor(context,options,paintColorForEncoding(context,options.pastel,painted));
  if(context.reliefEnabled){
   // Color and normal are independently built/gated graphs. Share their vertex
   // inputs, but not a lazily initialized fragment variable owned by the other
