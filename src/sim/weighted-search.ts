@@ -35,11 +35,14 @@ export class WeightedSearchScratch {
   /** Ends the search that held the scratch: its field must not be read again. */
   release():void{
     const {parents,costs,settled,next,previous,buckets,touched}=this;
-    // A node still queued heads or follows in its bucket: clearing the heads
-    // of the touched nodes' buckets empties every bucket.
     const heads=this.bucketHeads;
-    if(heads)for(let k=0;k<this.count;k++){const b=buckets[touched[k]!]!;if(b>=0)heads[b]=-1;}
-    for(let k=0;k<this.count;k++){const i=touched[k]!;parents[i]=-2;costs[i]=Infinity;settled[i]=0;next[i]=-1;previous[i]=-1;buckets[i]=-1;}
+    for(let k=0;k<this.count;k++){
+      const i=touched[k]!,bucket=buckets[i]!;
+      // Every queued node was touched. Retire its bucket and reset the cell
+      // in the same pass, including when a partial field left nodes queued.
+      if(heads&&bucket>=0)heads[bucket]=-1;
+      parents[i]=-2;costs[i]=Infinity;settled[i]=0;next[i]=-1;previous[i]=-1;buckets[i]=-1;
+    }
     this.count=0;this.busy=false;
   }
 }
@@ -192,7 +195,8 @@ export class WeightedSearch {
     delete field.settled;this.finished=true;return field;
   }
   /** An internal read-only candidate pass has ended. Keep its numeric field
-   * intact, but retire the queue so its exclusive owner may reuse the links.
+   * intact until its owner releases the scratch, including its queued cells.
+   * An independent field retires its own frontier here.
    * No future resolve/advance is permitted on a disposed candidate frontier. */
-  dispose():void {if(!this.finished){this.frontier.release();this.finished=true;}}
+  dispose():void {if(!this.finished){if(!this.scratch)this.frontier.release();this.finished=true;}}
 }
