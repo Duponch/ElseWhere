@@ -261,7 +261,7 @@ export function furnitureDelay(world:World,from:Cell,to:Cell,terrainOverride?:Du
   return Math.max(repeats&&previousRepeats?0:objectDelay,materialDelay,plantPathCosts441(world).has(to.z*world.width+to.x)?1.4:0,(overrideCost===undefined?terrainTravelDelay(world,to.z*world.width+to.x):overrideCost/10),world.snow?snowTravelDelay(world.tiles[to.z*world.width+to.x]!.snowDepth??0):0)
     +(actor&&spikeTrapKnowsOf(world,actor,trap)?SPIKE_TRAP_WALK_DELAY:0);
 }
-interface TerrainCostLayer {terrain:Uint8Array|Uint16Array;maximum:number;marsh:ReadonlyMap<number,number>}
+interface TerrainCostLayer {terrain:Uint8Array|Uint16Array;maximum:number;marsh:ReadonlyMap<number,number>;marshNonnegative?:boolean}
 /** Per-cell terrain search costs, a pure function of the tiles (terrain, floor,
  * bridge, snow), the schema, site/snow flags and the drafted marsh perception.
  * A closed simulation call validates Tile identities on its first read and
@@ -547,9 +547,14 @@ function captureLazyNavigation379(world:World,terrainOverride:DuckTerrainOverrid
   const stops=lazySet(i=>{const flags=columns.pages[Math.floor(i/256)]?.flags[i%256];return (flags===undefined?(!Number.isInteger(i)||i<0||i>=size)&&base.stops.has(i):!!(flags&2))||frameStops.has(i)||!!(facts[i]!&PILE_CHUNK);},chunks?()=>{const result=new Set(base.stops);for(const i of frameStops)result.add(i);for(const i of chunks)result.add(i);return result;}:undefined);
   // The overlay clamps object costs at the unsigned terrain floor. Fire
   // and known traps only add positive costs; perception overrides can
-  // supply a signed addition, so check the actual captured layer.
-  let nonnegative=true;
-  for(const cost of layer.marsh.values())if(!(cost>=0)){nonnegative=false;break;}
+  // supply a signed addition. The captured layer owns its immutable map
+  // and a terrain write that invalidates it creates a fresh layer.
+  let nonnegative=layer.marshNonnegative;
+  if(nonnegative===undefined){
+    nonnegative=true;
+    for(const cost of layer.marsh.values())if(!(cost>=0)){nonnegative=false;break;}
+    layer.marshNonnegative=nonnegative;
+  }
   const capturedCosts=captureNavigationCostProgram379(costs,size,nonnegative),capturedFloors=captureNavigationCostProgram379(floors,size,nonnegative)!;
   if(!human)return {costs:capturedCosts,repeaters,stops,floors:capturedFloors};
   const costsCore=coreNavigationUnits297(capturedCosts),floorsCore=coreNavigationUnits297(capturedFloors)!;

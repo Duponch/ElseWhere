@@ -2,6 +2,8 @@ import {expect,test} from 'vitest';
 import {withJournalTerrainReadScope} from '../src/sim/terrain-read-scope.ts';
 import {withPileIndexScope,pileIndex,capturePileGroundFacts379,assignPileOwner} from '../src/sim/pile-index.ts';
 import {lazyAnimalNavigationCosts,navigationCosts} from '../src/sim/furniture-travel.ts';
+import {searchNavigationCostColumns} from '../src/sim/navigation-costs.ts';
+import {markTerrainCellChanged} from '../src/sim/terrain-mutation-journal.ts';
 import {constructionObstructions} from '../src/sim/construction-rules.ts';
 import {footprintCells} from '../src/sim/definitions.ts';
 import type {Job,Resource,World} from '../src/sim/types.ts';
@@ -30,6 +32,23 @@ test('owned lazy animal admission equals full source capture before and after co
  withJournalTerrainReadScope({},()=>withPileIndexScope(()=>{
   const compare=()=>{const full=navigationCosts(w),lazy=lazyAnimalNavigationCosts(w);for(const key of ['costs','floors'] as const){expect(lazy[key]?.maximum).toBe(full[key]?.maximum);for(let i=0;i<w.tiles.length;i++){expect(lazy[key]?.get(i)).toBe(full[key]?.get(i));expect(lazy[key]?.has(i)).toBe(full[key]?.has(i));}}for(let i=0;i<w.tiles.length;i++){expect(lazy.repeaters.has(i)).toBe(full.repeaters.has(i));expect(lazy.stops.has(i)).toBe(full.stops.has(i));}};
   compare();assignPileOwner(w.piles[0]!,{type:'ground',x:10,z:9});w.jobs=w.jobs.slice(0,0);compare();
+ }));
+});
+
+test('the terrain sign proof follows marked writes and retains the old capture',()=>{
+ const w=fixture(),cell=7;
+ const override={layerKey:'sign-test',coreCost:()=>undefined,perceivedCore:(tile:World['tiles'][number])=>tile.terrain==='gravel'?-3:3};
+ withJournalTerrainReadScope({},()=>withPileIndexScope(()=>{
+  const capture=()=>searchNavigationCostColumns(lazyAnimalNavigationCosts(w,override).floors)!;
+  const original=capture();expect(original.nonnegative).toBe(true);
+  expect(capture().nonnegative).toBe(true);
+  w.tiles[cell]={terrain:'gravel'};markTerrainCellChanged(w.tiles,cell);
+  const signed=capture();expect(signed.nonnegative).toBe(false);
+  expect(signed.read(cell)).toBeLessThan(0);
+  expect(capture().nonnegative).toBe(false);
+  expect(original.nonnegative).toBe(true);
+  w.tiles[cell]={terrain:'grass'};markTerrainCellChanged(w.tiles,cell);
+  expect(capture().nonnegative).toBe(true);
  }));
 });
 

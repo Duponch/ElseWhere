@@ -227,14 +227,17 @@ function orderWorkFamilies(families:readonly WorkFamily[],priorityOf:(type:WorkT
   });
   return entries.sort((a,b)=>compareRimWorkGivers(a.bound.giver,a.bound.priority,b.bound.giver,b.bound.priority)||a.index-b.index);
 }
-const familyWorkTypes=[...new Set(WORK_FAMILIES.flatMap(family=>family.givers.map(([id,work])=>work??rimWorkGiver(id).work)))];
+// Built on first use: reading the work givers while this module is still
+// loading (an import cycle) would meet their table uninitialised.
+let familyWorkTypesCache:readonly WorkType[]|undefined;
+const familyWorkTypes=():readonly WorkType[]=>familyWorkTypesCache??=[...new Set(WORK_FAMILIES.flatMap(family=>family.givers.map(([id,work])=>work??rimWorkGiver(id).work)))];
 const familyOrderByPawn=new WeakMap<Pawn,{priorities:ReadonlyMap<WorkType,number>;order:ReturnType<typeof orderWorkFamilies>}>();
 function residentWorkFamilyOrder(pawn:Pawn):ReturnType<typeof orderWorkFamilies>{
   const previous=familyOrderByPawn.get(pawn);
   // Read every effective priority, including the current simple-work mode
   // and background restrictions. Eligibility of a family stays a live check.
-  if(previous&&familyWorkTypes.every(type=>workPriority(pawn,type)===previous.priorities.get(type)))return previous.order;
-  const priorities=new Map(familyWorkTypes.map(type=>[type,workPriority(pawn,type)]));
+  if(previous&&familyWorkTypes().every(type=>workPriority(pawn,type)===previous.priorities.get(type)))return previous.order;
+  const priorities=new Map(familyWorkTypes().map(type=>[type,workPriority(pawn,type)]));
   const order=orderWorkFamilies(WORK_FAMILIES,type=>priorities.get(type)!);
   familyOrderByPawn.set(pawn,{priorities,order});
   return order;
