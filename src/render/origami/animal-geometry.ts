@@ -1,4 +1,4 @@
-import {animalPresentationSpecies403} from '../wildlife-presentation-groups';
+import {animalPresentationSpecies} from '../animal-presentation-species';
 import * as THREE from 'three/webgpu';
 import {animalParts} from '../animal-shape';
 import {animalCore256,isAnimalSpecies256} from '../../sim/animal-core-v256';
@@ -62,7 +62,7 @@ export function origamiAnimalPresentationGeometry(capacity:number,species:string
  * paint/companions only; anatomical owners and authored corrections stay equal.
  * Default omits physical wear unless its caller explicitly requests it. */
 export function commonAnimalPresentationGeometry(capacity:number,species:string,includeWear=false):THREE.InstancedBufferGeometry|undefined {
-  const geometry=origamiAnimalPresentationGeometry(capacity,animalPresentationSpecies403(species),includeWear);
+  const geometry=origamiAnimalPresentationGeometry(capacity,animalPresentationSpecies(species),includeWear);
   const wear=geometry?.userData.origamiWear as THREE.BufferGeometry|undefined;
   if(wear){
     // Each physical wear strip emits two triangles. Their repeated diagonal
@@ -120,10 +120,10 @@ export function origamiAnimalBodyCenter(species:string):number|undefined {return
 /** Same immutable presentation triangles as the resident animal, including the
  * original fox/dog references. Never infer their back from legacy body rings. */
 export function commonAnimalCargoBack(species:string):CompiledAnimalCargoBack|undefined {
- species=animalPresentationSpecies403(species);return historicalReference(species)?(compiledAnimals.get(originKey(species,true))??compileAnimal(species,true,false))?.cargo?.back:bestiaryAnimalCargoBack(species);
+ species=animalPresentationSpecies(species);return historicalReference(species)?(compiledAnimals.get(originKey(species,true))??compileAnimal(species,true,false))?.cargo?.back:bestiaryAnimalCargoBack(species);
 }
 export function commonAnimalCargoTorso(species:string):Float32Array|undefined {
- species=animalPresentationSpecies403(species);return historicalReference(species)?(compiledAnimals.get(originKey(species,true))??compileAnimal(species,true,false))?.cargo?.torso:bestiaryAnimalCargoTorso(species);
+ species=animalPresentationSpecies(species);return historicalReference(species)?(compiledAnimals.get(originKey(species,true))??compileAnimal(species,true,false))?.cargo?.torso:bestiaryAnimalCargoTorso(species);
 }
 
 /** Read-only qualification of dedicated cached wear storage, not total app RAM
@@ -192,7 +192,7 @@ const REFERENCE_LENGTH:Readonly<Record<OrigamiAnimalReference,number>>={fox:1.32
  * Same model choice as the game (alias, asset set, kit, drawing, bestiary).
  * A fresh group on each call; the caller owns and disposes its geometry. */
 export function animalRestSource(species:string):{root:THREE.Object3D;scale:number;floor:number}|undefined {
-  species=animalPresentationSpecies403(species);
+  species=animalPresentationSpecies(species);
   const reference=historicalReference(species),trunk=animalParts(species)[0];
   if(reference){
     const kit=currentAssetSet()==='new'?buildKitAnimal(species):undefined,root=kit??buildOrigamiAnimalPresentation(reference);

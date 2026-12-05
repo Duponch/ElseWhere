@@ -9,14 +9,14 @@ export type VisualAnimal=Pick<WildAnimal,'id'|'species'|'state'|'x'|'z'|'sex'|'a
 /** Snapshot membership only. Preserve source order within each species: live
  * actors first, then physical corpses, including ground handoffs. No World
  * object or owner is changed to prepare the resident presentation batches. */
-export function wildlifePresentationGroups(world:World,transferCarrier?:(pileId:number)=>number|undefined,corpses:readonly MaterialPile[]=world.piles):Map<string,VisualAnimal[]> {
+export function wildlifePresentationGroups(world:World,transferCarrier?:(pileId:number)=>number|undefined,corpses:readonly MaterialPile[]=world.piles,present:(species:string)=>string=animalPresentationSpecies403):Map<string,VisualAnimal[]> {
   const groups=new Map<string,VisualAnimal[]>(),rescues=new Map<number,number>();
   for(const pawn of world.pawns){
     const rescue=pawn.animalRescue;
     if(rescue?.phase==='carry'&&!rescues.has(rescue.animalId))rescues.set(rescue.animalId,pawn.id);
   }
   const append=(animal:VisualAnimal)=>{
-    const species=animalPresentationSpecies403(animal.species);
+    const species=present(animal.species);
     let group=groups.get(species);
     if(!group){group=[];groups.set(species,group);}
     group.push(animal);

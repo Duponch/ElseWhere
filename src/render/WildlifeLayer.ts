@@ -46,7 +46,9 @@ import { bodyBloodPigment,bodyBloodWord } from './body-blood';
 import { corpseVisualMask } from './corpse-presentation';
 import { corpsePartAbsent } from '../sim/corpse-anatomy';
 import { autoSlaughterTargets } from '../sim/auto-slaughter';
-import {animalPresentationSpecies403,wildlifePresentationGroups,type VisualAnimal} from './wildlife-presentation-groups';
+import {wildlifePresentationGroups,type VisualAnimal} from './wildlife-presentation-groups';
+import {animalPresentationSpecies} from './animal-presentation-species';
+import {currentAssetSet} from './asset-set';
 import type { PawnLayer } from './PawnLayer';
 import {animalSlaughterMarker,animalSlaughterMarkerMaterial,AnimalSlaughterMarkerStyle} from './AnimalSlaughterMarker';
 import {animalDesignationHeadAnchor} from './AnimalDesignationAnchor';
@@ -845,6 +847,9 @@ export class WildlifeLayer {
   private selected:ReadonlySet<number>=new Set();
   private readonly meleeRecoil=new MeleeRecoilTracker();
   private readonly rigById=new Map<number,SpeciesRig>();
+  // Which species model draws an animal, for the asset set this layer was
+  // built with: its rigs are built once, so later groups must match them.
+  private readonly present=(set=>(species:string)=>animalPresentationSpecies(species,set))(currentAssetSet());
   constructor(configure?:(m:THREE.MeshStandardNodeMaterial)=>void,loadTexture?:SceneTextureLoader,animationDetail=new AnimationDetail(),private readonly ownedGpuMatrices435=false){
     this.mesh=ownedGpuMatrices435?new WorldCoordinateGroup():new THREE.Group();this.flames=ownedGpuMatrices435?new WorldCoordinateGroup():new THREE.Group();
     const graphics=currentGraphicsStyle();this.graphicsContext=graphics??new GraphicsStyleContext();this.ownsGraphicsContext=!graphics;
@@ -854,7 +859,7 @@ export class WildlifeLayer {
     }
     this.markerStyle=new AnimalSlaughterMarkerStyle(loadTexture);
     this.bodyPrograms=new WildlifeBodyPrograms(this.travelTime,animationDetail,configure,this.markerStyle);
-    this.rigs=withGraphicsStyle(this.graphicsContext,()=>ANIMAL_SPECIES_IDS.filter(species=>animalPresentationSpecies403(species)===species).map(species=>new SpeciesRig(this.travelTime,species,this.surfaceTextures[animalCoat(species)],this.markerStyle,animationDetail,configure,this.models,this.bodyPrograms)));
+    this.rigs=withGraphicsStyle(this.graphicsContext,()=>ANIMAL_SPECIES_IDS.filter(species=>this.present(species)===species).map(species=>new SpeciesRig(this.travelTime,species,this.surfaceTextures[animalCoat(species)],this.markerStyle,animationDetail,configure,this.models,this.bodyPrograms)));
     for(const [index,rig] of this.rigs.entries()){
       this.childOrder.set(rig.mesh,index*3);this.childOrder.set(rig.selection,index*3+1);this.childOrder.set(rig.slaughter,index*3+2);
       this.childOrder.set(rig.flames,index);rig.meleeRecoil=this.meleeRecoil;
@@ -924,7 +929,7 @@ export class WildlifeLayer {
   presentedPose(id:number){return this.cpuPoseForId(id);}
   update(world:World,timeline:MotionTimeline|undefined,reset=false,pawns?:PawnLayer,actorScene?:CoreActorScene297,dt297=0,speed297=0,strikeRosters?:ConfirmedStrikeRosters):void {
     if(this.source!==world){
-      this.source=world;this.groups=wildlifePresentationGroups(world,pawns?pileId=>pawns.animalCorpseTransferCarrier(pileId):undefined);
+      this.source=world;this.groups=wildlifePresentationGroups(world,pawns?pileId=>pawns.animalCorpseTransferCarrier(pileId):undefined,world.piles,this.present);
       // Retain canonical species order for pointer iteration and submission.
       const active=this.rigs.filter(rig=>this.groups.has(rig.species));
       const rosterChanged=active.length!==this.activeRigs.length||active.some((rig,i)=>rig!==this.activeRigs[i]);
