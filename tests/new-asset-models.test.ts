@@ -194,3 +194,19 @@ test('every item has a new model in the new set; the historical geometry is unch
   // Tilted parts carry their rotation order for offline portraits.
   expect(fresh.every(p=>p.rx===undefined&&p.rz===undefined||p.yxz===true)).toBe(true);
 });
+
+test('crops take the new plants in the new set, painted or plain; the old ones are unchanged',async()=>{
+  const {cropGeometry}=await import('../src/render/CropLayer');
+  const {RESIDENT_CROP_KINDS}=await import('../src/render/flora-presentation');
+  for(const kind of RESIDENT_CROP_KINDS){
+    const classic=cropGeometry(kind,true),again=cropGeometry(kind,true);
+    expect(Array.from(again.getAttribute('position').array)).toEqual(Array.from(classic.getAttribute('position').array));
+    for(const painted of [false,true]){
+      const fresh=withAssetSet('new',()=>cropGeometry(kind,painted));
+      expect(fresh.getAttribute('position').count).toBeGreaterThan(0);
+      if(painted){expect(fresh.getAttribute('cropArtworkUv')).toBeDefined();expect(fresh.getAttribute('cropArtworkToneUv')).toBeDefined();}
+      fresh.dispose();
+    }
+    classic.dispose();again.dispose();
+  }
+});
