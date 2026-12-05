@@ -31,6 +31,17 @@ const historyLists = new Set(['tales', 'playLog', 'series', 'pawnRecords', 'ques
 const letterLists = new Set(['stack', 'archive', 'pinned']);
 const journaledLists = (key: string) => key === 'history407' ? historyLists : key === 'letters352' ? letterLists : undefined;
 
+/** Set by the fixed presentation Worker only. Its sections are this build's own
+ * plain World data, the values a save writes as JSON: no accessor, cycle or
+ * alias to protect. The two defensive walks of every section (own-data tree,
+ * aliases with the rest of the packet) cost about 3 % of the Worker on a large
+ * colony at speed 6 and are skipped for that source; the comparison with the
+ * predecessor, the edits and the reader's checks are unchanged. Tests and
+ * public callers keep the walks. */
+let trustedSource = false;
+export function trustResidentSectionSource(on: boolean): void { trustedSource = on; }
+export const residentSectionSourceTrusted = (): boolean => trustedSource;
+
 /** Leave aliases, accessors and unusual representations on the existing
  * literal path. Only an exact own-data tree can borrow individual records. */
 function tree(value: unknown, seen: Set<object>, depth = 0): boolean {
@@ -120,7 +131,7 @@ export function captureSectionValues(world: object, restored?: SectionValues): S
   for (const key of sectionKeys) {
     const value = source[key];
     if (restored?.[key]) values[key] = restored[key];
-    else if (dataObject(value) && tree(value, new Set())) values[key] = structuredClone(value);
+    else if (dataObject(value) && (trustedSource || tree(value, new Set()))) values[key] = structuredClone(value);
   }
   return values;
 }
@@ -195,11 +206,11 @@ export class ResidentSectionValues {
 export function prepareSectionEdits(packet: object, world: Data, before: SectionValues, keys: readonly SectionKey[] = sectionKeys): SectionEdits | undefined {
   const changes: SectionEdits = {}, selected = new Set<string>(), roots = new Map<object, SectionKey|null>(), shared=new Set<SectionKey>();
   for (const key of keys) {
-    const prior = before[key], next = world[key], nodes = new Set<object>();
-    if (!prior || !dataObject(next) || !tree(next, nodes)) continue;
+    const prior = before[key], next = world[key], nodes = trustedSource ? undefined : new Set<object>();
+    if (!prior || !dataObject(next) || nodes && !tree(next, nodes)) continue;
     const change = edits(key, prior, next);
     if (!change) continue;
-    for (const node of nodes) {
+    if (nodes) for (const node of nodes) {
       const owner=roots.get(node);
       if(owner!==undefined&&owner!==null){shared.add(owner);shared.add(key);}
       roots.set(node,key);
@@ -207,7 +218,9 @@ export function prepareSectionEdits(packet: object, world: Data, before: Section
     changes[key] = change;
     selected.add(key);
   }
-  if(!selected.size||!findSharedSections(packet,world,selected,roots,shared))return;
+  if(!selected.size)return;
+  if(trustedSource)return changes;
+  if(!findSharedSections(packet,world,selected,roots,shared))return;
   for(const key of shared)delete changes[key];
   return selected.size>shared.size?changes:undefined;
 }

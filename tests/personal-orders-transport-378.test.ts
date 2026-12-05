@@ -95,10 +95,14 @@ test('raw transport guards refuse hidden/accessor fields and future fields in pr
  const future={...p,identity378:{revision:1,title:'Cheffe'}};
  for(const raw of [{worldPawns:{owners:[{actor:future}]}},{worldFactions:{leaders:[{pawn:future}]}},{structures:[{cryptosleep:{human:future}}]},{campaignMap:{groups:[{state:{members:[future]}}]}}])expect(validPersonalOrdersTransport378(raw,377)).toBe(false);
 });
-test('resident intermediate deltas enforce personal fields while deep validation is throttled',()=>{
- setResidentDeltaValidationInterval(100000);
- const h=harness(readers[1][1]);try{
-  expect(h.reader.adopt(h.packet()).status).toBe('applied');expect(h.reader.adopt(h.packet()).status).toBe('applied');
-  const packet=h.packet();packet.world.pawns[0]!.identity378={revision:1,banishedAt:packet.world.tick+1};expect(h.reader.adopt(packet).status).toBe('resync');
- }finally{setResidentDeltaValidationInterval(0);h.close();}
+test('resident deltas check personal fields with the sampled deep validation',()=>{
+ // Since 5 December 2026 the personal-order walk is part of the deep
+ // validation: every delta by default, sampled when production throttles it.
+ for(const [interval,status] of [[100000,'applied'],[0,'resync']] as const){
+  setResidentDeltaValidationInterval(interval);
+  const h=harness(readers[1][1]);try{
+   expect(h.reader.adopt(h.packet()).status).toBe('applied');expect(h.reader.adopt(h.packet()).status).toBe('applied');
+   const packet=h.packet();packet.world.pawns[0]!.identity378={revision:1,banishedAt:packet.world.tick+1};expect(h.reader.adopt(packet).status).toBe(status);
+  }finally{setResidentDeltaValidationInterval(0);h.close();}
+ }
 });

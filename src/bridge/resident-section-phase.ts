@@ -1,5 +1,5 @@
 import type {SnapshotMessage} from './snapshots';
-import {captureSectionValues,prepareSectionEdits,ResidentSectionValues,restorePreparedSectionValue,type SectionEdits,type SectionValues} from './resident-section-journal';
+import {captureSectionValues,prepareSectionEdits,residentSectionSourceTrusted,ResidentSectionValues,restorePreparedSectionValue,type SectionEdits,type SectionValues} from './resident-section-journal';
 import {capturedResidentJobRows379} from './resident-auxiliary-sections';
 
 type Packet=SnapshotMessage<true>;
@@ -53,7 +53,11 @@ export class ResidentSectionPhaseEncoder {
    const encodedWorld=encoded?.world as unknown as Record<string,unknown>|undefined;
    const shared=encoded?anchorJournals.filter(key=>encoded.world[key]===packet.world[key]):[];
    const before=previous.sections;
-   const sections=encodedWorld&&before&&(calm||shared.length)?prepareSectionEdits(transport!,encodedWorld,before,calm?undefined:shared):undefined;
+   // A trusted source compares every section cheaply: a hard publication then
+   // carries edits too, instead of the whole unchanged sections (people off
+   // the map, factions, policies: most of its bytes on a large colony).
+   const every=calm||residentSectionSourceTrusted();
+   const sections=encodedWorld&&before&&(every||shared.length)?prepareSectionEdits(transport!,encodedWorld,before,every?undefined:shared):undefined;
    // Keep the new Worker predecessor from the same checked edits whenever
    // the transport carried the exact original section. An auxiliary codec
    // may have replaced a section; its canonical version still needs a copy.

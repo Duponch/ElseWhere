@@ -1,0 +1,131 @@
+# Chantier « performances radicales » — diagnostic et premiers lots (5 décembre 2026)
+
+Demande de Saf, le 5 décembre au soir : les lots d'optimisation précédents n'ont apporté que des gains marginaux ; il veut une approche nouvelle, sans tabou (refontes profondes, migrations, réécritures, changement de technologie ou de langage si nécessaire), mesurée sur la sauvegarde importée **Yes** à ×1, ×3 et ×6. Cette note donne le diagnostic mesuré, le plan du chantier et les deux premiers lots livrés. L'« état identique » bit à bit n'est plus une contrainte de ce chantier ; les règles restent celles de RimWorld.
+
+## 1. Mesures de départ (Yes, schéma 548, tick 1 230 575)
+
+Yes converti : 28 colons, 150 animaux, 2 187 bâtiments, 21 815 plantes, 2 279 tas. Machine : Ryzen 5 3600, RX 5700 XT, 16 Go. Deux bancs, lancés l'un après l'autre :
+
+- Worker réel sous Node (`scripts/perf-worker-run.ts`, empaqueté par esbuild) ; il donne maintenant aussi le temps de calcul du seul fil du Worker par macro-tick (`threadCpuMsPerMacroTick`), plus stable que l'horloge quand la machine est occupée ;
+- vrai client dans Chromium sans écran, WebGPU sur la carte AMD (`scripts/perf-client-publication.mjs`, build de profilage, 1 440 × 1 000).
+
+| | ×1 | ×3 | ×6 |
+|---|---|---|---|
+| Worker sous Node, rythme tenu | 100 % | 88 à 100 % | ≈ 74 % (36,5 ms de calcul par macro-tick, budget 27,8) |
+| Client réel, macro-ticks/s (cible 6 / 18 / 36) | 5,3 | 18,4 | 24,5 |
+| Client réel, images/s | 92 | 96 | 90 |
+| Coût d'une publication complète sur le fil d'affichage | 69 ms | 60 ms | 67 ms |
+| Publications complètes par seconde | 1,1 | 2,4 | 2,3 |
+| Images de plus de 50 ms en 15 s | 20 | 34 | 45 |
+
+Machine occupée (une partie d'un autre jeu en cours), le Worker tombe à 43–54 % du rythme à ×6 : toujours comparer en alternance.
+
+## 2. Diagnostic : trois causes de structure, aucun point chaud
+
+**Le profil du Worker est plat.** À ×6 : simulation 70,5 %, publication 22,6 %, ramasse-miettes 2,5 %. 628 modules se partagent le temps, la fonction la plus chère pèse 3 %, il faut 93 modules pour atteindre 80 %. `stepLocalWorld` (56,7 %) appelle environ 150 systèmes à chaque macro-tick, puis une centaine de fonctions par colon : faune 16,5 %, planification du travail 7,9 %, température 3,7 %, loisirs 2,75 %, besoins 2,3 %, puis une longue traîne sous 1,5 %. C'est pourquoi soixante lots d'optimisation locale n'ont gagné que quelques pour cent chacun, et pourquoi changer de langage ne changerait rien : l'étude WebAssembly du 2 décembre mesurait 4 à 7 %.
+
+Les trois causes :
+
+1. **Le monde existe en deux exemplaires synchronisés par comparaison.** Le Worker compare, copie et envoie ; le fil d'affichage désérialise, revalide, gèle, reconstruit puis réapplique aux couches graphiques. Une publication complète coûte ≈ 60–90 ms au Worker et 60–70 ms au fil d'affichage, une à deux fois par seconde : ce sont les à-coups visibles. Elle renvoie ≈ 414 Ko dont l'essentiel n'a pas changé (personnes hors carte 96 Ko, factions 42 Ko, politiques de tenue 29 Ko, dossiers complets de tous les colons et animaux 96 Ko parce qu'un besoin a bougé…), et le fil d'affichage relançait dessus des contrôles de format de sauvegarde.
+2. **La simulation interroge tout, pour tous, tous les 10 ticks.** RimWorld fait l'inverse : presque tout est rare (250 ou 2 000 ticks), étalé par individu, ou déclenché par un événement (fin de tâche). D'où le profil plat.
+3. **Le rendu resoumet chaque objet à Three.js à chaque image.** À ×1 le fil d'affichage est saturé : 64 % du temps dans `renderScene`, dont 40 % dans la tenue de livres de Three.js par objet (liaisons, attributs, clés de cache) pour 77 appels de dessin, et 10 % pour la passe d'ombres. Les commandes GPU elles-mêmes ne pèsent que 6,5 %. La couche de rejeu de commandes existante ne couvre que 14 des 77 dessins.
+
+## 3. Premier lot livré le 5 décembre
+
+- **Contrôles de format sortis du chemin courant.** `ResidentPresentationAssembler.adopt` relançait à chaque publication deux parcours de tout le monde (ordres personnels, permissions de construction) pour refuser des champs que le Worker du même build ne peut pas écrire. Ils rejoignent la validation profonde échantillonnée (toujours faite à chaque point de contrôle et sur le premier delta), dont l'intervalle en jeu passe de 30 s à 5 min : une passe profonde est un gel de ≈ 100 ms. Sans réglage (tests), tout reste contrôlé à chaque publication.
+- **Neige.** Une case de neige modifiée forçait une publication complète immédiate ; les écritures de neige sont maintenant marquées « cosmétiques » dans le journal du terrain et attendent la prochaine publication calme (`markTerrainCellChanged(…, true)`, `terrainNeedsCalmFull297`). Effet mesuré faible (1 à 3 % à ×6 en hiver).
+- **Serveur de développement.** Vite surveillait toutes les copies de travail sous `.claude/` (des centaines de milliers de fichiers, 2,5 Go de mémoire et des pointes de processeur à côté du jeu) : dossier ignoré, avec `livrables/`, `artifacts/`, `bugs/`, `references_UI/`.
+
+Mesure dans le vrai client, un passage de 15 s par vitesse avant et après :
+
+| | ×1 | ×3 | ×6 |
+|---|---|---|---|
+| Adoption d'une publication (ms) | 33,0 → 10,0 | 27,0 → 12,5 | 37,4 → 24,4 |
+| Coût total d'une publication au fil d'affichage (ms) | 69,4 → 32,8 | 60,2 → 44,7 | 67,4 → 55,2 |
+| Images/s | 92 → 124 | 96 → 103 | 90 → 88 |
+| Images de plus de 50 ms en 15 s | 20 → 4 | 34 → 15 | 45 → 27 |
+| Macro-ticks/s | 5,3 → 6,2 | 18,4 → 17,8 | 24,5 → 23,0 |
+
+Limites : un seul passage par version, Chromium sans écran ; le débit à ×6 ne change pas (ce lot ne touche pas le Worker) ; une publication coûte encore 33 à 55 ms au fil d'affichage, dont 18 à 29 ms d'application aux couches graphiques.
+
+Tests : 139 verts sur les 14 fichiers du pont, du journal de terrain et de la neige ; le contrat du test « deltas intermédiaires » de `personal-orders-transport-378` est réécrit (contrôle échantillonné).
+
+### Second lot, le même soir : le Worker fait confiance à ses propres sections
+
+Les sections stables du monde (personnes hors carte, factions, politiques…) n'étaient envoyées en « retouches » que dans les publications calmes ; une publication dure (loisir, tenue, cargaison d'animal : la majorité à ×6) les renvoyait entières. Et avant chaque envoi, le Worker reparcourait ces arbres pour vérifier qu'ils ne contenaient que des données simples et qu'aucun objet n'était partagé entre deux sections (`tree`, `findSharedSections`) : 5,1 % du Worker à ×6.
+
+`trustResidentSectionSource(true)`, posé par le seul Worker de jeu (`presentation.worker.ts`), déclare que le monde vient de notre simulation : toutes les sections passent en retouches dans toutes les publications à ×6, et les deux parcours défensifs sont sautés. Sans ce réglage (tests, autres appelants), rien ne change. Un test compare les deux modes et vérifie que le lecteur reconstruit exactement le même monde.
+
+Worker sous Node à ×6, trois paires alternées de 20 s (machine pas tout à fait calme) :
+
+| Paire | Sans : rythme tenu, calcul par macro-tick | Avec |
+|---|---|---|
+| 1 | 70,0 %, 38,6 ms | 70,9 %, 38,1 ms |
+| 2 | 68,5 %, 39,2 ms | 79,6 %, 34,5 ms |
+| 3 | 57,1 %, 46,1 ms | 63,0 %, 42,3 ms |
+
+Mieux dans chaque paire (−1 %, −12 %, −8 % de calcul), mais l'écart entre paires est aussi grand que le gain.
+
+Vrai client, les deux builds mesurés l'un après l'autre (15 s par vitesse, premier lot seul → deux lots) :
+
+| | ×1 | ×3 | ×6 |
+|---|---|---|---|
+| Adoption d'une publication (ms) | 9,2 → 9,0 | 14,2 → 12,2 | 23,1 → 14,8 |
+| Coût total d'une publication au fil d'affichage (ms) | 31,3 → 31,0 | 46,2 → 42,0 | 53,5 → 44,1 |
+| Images/s | 143 → 142 | 103 → 116 | 100 → 108 |
+| Images de plus de 50 ms en 15 s | 4 → 5 | 18 → 18 | 30 → 20 |
+| Macro-ticks/s | 6,1 → 5,9 | 17,8 → 18,5 | 27,3 → 28,8 |
+
+L'effet est à ×6, comme attendu (le flux par sections n'existe qu'à cette vitesse) : le fil d'affichage ne redésérialise plus les sections inchangées. Aucune erreur de page ni resynchronisation. Un seul passage par build ; ×6 n'est toujours pas tenu (28,8 macro-ticks/s pour 36), et les à-coups de plus de 100 ms restent (5 en 15 s).
+
+Tests : 137 verts sur 14 fichiers du pont, dont `resident-section-phase` 13 sur 13 avec le nouveau cas ; typage vert.
+
+### En passant
+
+`tests/terrain-journal-v429.test.ts` (« real historical/public inputs keep strict SAVE… ») recharge toutes les sauvegardes publiques en revalidant chaque étape de migration : 453 s seul sur HEAD au schéma 548, pour une limite de 480 s. Limite portée à 900 s ; le test passe en 479 s avec ce lot.
+
+## 4. Plan du chantier
+
+Trois axes, dans l'ordre du ressenti. Chaque étape se mesure sur Yes aux trois vitesses avec les deux bancs.
+
+**Axe A — publier ce qui change, à qui le regarde** (à-coups, puis débit du Worker)
+
+1. Fait : ne plus revalider côté affichage ce que notre propre Worker a écrit.
+2. Publications proportionnelles aux changements : sections stables non renvoyées à toutes les vitesses (fait à ×6 pour toutes les publications, second lot ; à ×1 et ×3 le flux par sections n'est pas encore actif) ; dossiers des colons et animaux envoyés quand un champ visible change, le reste à la demande (sélection, panneau ouvert) ou en rotation lente.
+3. Application graphique par couche et par budget d'image (aucun bloc de 20 à 30 ms).
+4. Côté Worker : journaux d'écriture à la place des comparaisons profondes (structures 2,2 %, apparence naturelle 3,5 %, copie des sections qui reste après le second lot) et arrêt des contrôles défensifs de nos propres données (fait pour les sections).
+5. Publications « dures » restantes (loisir, tenue, cargaison d'animal : 1,7 par seconde à ×6) portées par le flux léger des acteurs.
+
+Cible : aucune image de plus de 16 ms due à une publication ; publication ≤ 8 % du Worker à ×6.
+
+**Axe B — simuler au rythme de RimWorld** (débit à ×3 et ×6)
+
+1. Faune : promenade (5,5 %), recherche de nourriture, santé ; individus endormis ou en attente non parcourus.
+2. Travail : planification déclenchée par les événements (fin de tâche, nouveau travail) au lieu d'un parcours par macro-tick.
+3. Cadences de Core système par système, les plus lourds d'abord : rare (250), long (2 000), intervalle par individu (besoins 150), comme le code de Ludeon. C'est plus fidèle et divise le coût de dizaines de systèmes.
+
+Cible : ×6 tenu sur Yes avec 30 % de marge (≤ 19 ms par macro-tick).
+
+**Axe C — soumettre moins au GPU** (images par seconde)
+
+1. Étendre le rejeu de commandes aux 63 dessins qui passent encore par le chemin objet de Three.js (passe d'ombres comprise).
+2. Ombres : carte statique conservée, acteurs redessinés seuls.
+3. Si nécessaire : passes instanciées soumises directement en WebGPU.
+
+Cible : ≥ 200 images/s à ×1 sur Yes.
+
+Plus tard, seulement si les mesures le demandent : colonnes partagées en mémoire (`SharedArrayBuffer`) pour l'état chaud des acteurs, rendu dans un Worker, noyaux Rust/WASM pour un calcul devenu dominant (aucun ne l'est aujourd'hui).
+
+## 5. Refaire les mesures
+
+```
+node_modules/.bin/esbuild scripts/perf-worker-run.ts --bundle --platform=node --format=esm --outfile=tmp/perf-radical/worker-run.mjs
+node tmp/perf-radical/worker-run.mjs tmp/perf-radical/yes.json 6 20 5        # vitesse, secondes, chauffe ; PROFILE=fichier.cpuprofile
+
+node scripts/perf-client-publication-config.mjs tmp/perf/vite.perfbuild.config.mjs tmp/perf-radical/vite.c2.config.mjs
+PERF_ROOT=E:/Code/RimWorld PERF_OUT=E:/Code/RimWorld/tmp/perf-radical/build npx vite build --config tmp/perf-radical/vite.c2.config.mjs
+PERF_LOCAL_BUILD=E:/Code/RimWorld/tmp/perf-radical/build node scripts/perf-client-publication.mjs 5391 /yes.json 15 1,3,6 tmp/perf-radical/client.json   # PROFILE=1 pour un profil
+node scripts/perf-client-publication-summary.mjs tmp/perf-radical/client.json
+```
+
+La sauvegarde convertie (`tmp/perf-radical/yes.json`, copiée à la racine du build de mesure) et les rapports restent sous `tmp/`, jamais dans le dépôt.

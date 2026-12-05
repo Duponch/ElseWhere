@@ -696,6 +696,8 @@ function publishDuePhysical297(force=false,batchTail=false):void {
  if(!force&&!phasePublisher297.hasPending)return;
  const now=performance.now();if(!force&&!phasePublisher297.due(now))return;
  if(phasePublisher297.terrainNeedsFull297(visible))phasePublisher297.requestFull();
+ // Snow depth alone: the cells wait for the next calm Full, actors keep streaming.
+ else if(phasePublisher297.terrainNeedsCalmFull297(visible))phasePublisher297.deferFull297(now);
  // Unexplained (non-projectile) allocations: a frontier anchor publishes them
  // with the next calm Full; a same-civil anchor keeps the hard barrier.
  if(phasePublisher297.allocatorNeedsFull(visible)){if(phasePublisher297.frontierMode297)phasePublisher297.deferFull297(now);else phasePublisher297.requestFull();}

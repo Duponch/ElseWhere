@@ -134,7 +134,16 @@ export class CorePhasePublisher297 {
  terrainNeedsFull297(world:World):boolean {
   const before=this.state;if(!before||before.actorMode297!=='frontier')return false;
   const current=peekTerrainJournalCursor(world.tiles),prior=before.terrainCursor;
-  return !prior||!current||prior.journal!==current.journal||prior.version!==current.version;
+  // Cosmetic marks (snow depth) are not a barrier: see terrainNeedsCalmFull297.
+  return !prior||!current||prior.journal!==current.journal||prior.version-prior.cosmetic!==current.version-current.cosmetic;
+ }
+ /** Only cosmetic cell writes (snow depth) since the anchor: no cell became
+  * blocked or free and no actor row depends on them, so actors keep streaming
+  * and the next calm Full carries the cells. */
+ terrainNeedsCalmFull297(world:World):boolean {
+  const before=this.state;if(!before||before.actorMode297!=='frontier')return false;
+  const current=peekTerrainJournalCursor(world.tiles),prior=before.terrainCursor;
+  return !!prior&&!!current&&prior.journal===current.journal&&prior.version!==current.version&&prior.version-prior.cosmetic===current.version-current.cosmetic;
  }
  /** A failed eligibility check requests the existing genuine Full path; it
   * never consumes the recorder prefix or relaxes the representation reader. */

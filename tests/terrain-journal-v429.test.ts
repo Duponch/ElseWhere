@@ -115,4 +115,4 @@ test('real historical/public inputs keep strict SAVE and shared physical campaig
    expect(()=>plan.commit()).toThrow('stale');expect(world).toStrictEqual(changed);h.send();
   }
  }
-},480_000); // The two public maps took 332 s with parallel performance work.
+},900_000); // The two public maps took 332 s with parallel performance work on 3 December, then 453 s alone at schema 548 on 5 December (every migration step is revalidated).

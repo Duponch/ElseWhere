@@ -106,13 +106,13 @@ if (process.env.PROFILE) {
   await post('Profiler.enable'); await post('Profiler.setSamplingInterval', { interval: 250 }); await post('Profiler.start');
 }
 const startTick = lastTick,startCore=lastCore; measuring = true;
-const cpuStart = process.cpuUsage(); t = performance.now();
+const cpuStart = process.cpuUsage(), threadCpuStart = (process as any).threadCpuUsage?.(); t = performance.now();
 // Event-loop lag probe: a 10 ms timer; its lateness shows long synchronous tasks.
 const lags: number[] = []; let expected = performance.now() + 10;
 const probe = setInterval(() => { const now = performance.now(); lags.push(now - expected); expected = now + 10; }, 10);
 await new Promise(r => setTimeout(r, seconds * 1000));
 clearInterval(probe); measuring = false;
-const wall = performance.now() - t, cpu = process.cpuUsage(cpuStart), endTick = lastTick,endCore=lastCore;
+const wall = performance.now() - t, cpu = process.cpuUsage(cpuStart), threadCpu = threadCpuStart ? (process as any).threadCpuUsage(threadCpuStart) : undefined, endTick = lastTick,endCore=lastCore;
 if (session) {
   const { profile } = await new Promise<any>((ok, ko) => session!.post('Profiler.stop', (e, r) => e ? ko(e) : ok(r)));
   writeFileSync(process.env.PROFILE!, JSON.stringify(profile));
@@ -127,6 +127,8 @@ console.log(JSON.stringify({
   // most recent slow Full publication. Retain the historical metric too.
   ...(startCore>=0&&endCore>=startCore?{confirmedCoreTicks:endCore-startCore,confirmedCivilTicksPerSecond:+((endCore-startCore)/10/(wall/1000)).toFixed(3),confirmedPctOfTarget:+(100*(endCore-startCore)/10/target).toFixed(2)}:{}),
   workerCpuPct: +(100 * (cpu.user + cpu.system) / 1000 / wall).toFixed(1),
+  // CPU of this thread only (no GC/JIT helper threads), per confirmed macro tick: steadier than wall time on a busy machine.
+  ...(threadCpu&&endCore>startCore?{threadCpuMsPerMacroTick:+((threadCpu.user+threadCpu.system)/1000/((endCore-startCore)/10)).toFixed(2),threadCpuPct:+(100*(threadCpu.user+threadCpu.system)/1000/wall).toFixed(1)}:{}),
   taskLagMs: { p50: pct(.5), p95: pct(.95), p99: pct(.99), max: +(sorted.at(-1) ?? 0).toFixed(1) },
   fullRequests: Object.fromEntries([...fullReasons].sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, +(v / (wall / 1000)).toFixed(2)])),
   ...(phaseSizes.count ? { phaseKB: Object.fromEntries([...phaseSizes.parts].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, v]) => [k, +(v / phaseSizes.count / 1024).toFixed(2)])) } : {}),

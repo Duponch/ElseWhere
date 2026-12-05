@@ -1,7 +1,7 @@
 import {expect,test} from 'vitest';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots';
 import {ResidentSectionPhaseEncoder,type ResidentGraphicRetention} from '../src/bridge/resident-section-phase';
-import {captureSectionValues,prepareSectionEdits,ResidentSectionValues,restorePreparedSectionValue,restoreSectionEdits} from '../src/bridge/resident-section-journal';
+import {captureSectionValues,prepareSectionEdits,ResidentSectionValues,restorePreparedSectionValue,restoreSectionEdits,trustResidentSectionSource} from '../src/bridge/resident-section-journal';
 import {ResidentAuxiliaryEncoder} from '../src/bridge/resident-auxiliary-sections';
 import {captureNativeMessageForDeferred297} from '../src/bridge/native-message-capture';
 import {ResidentMotionRecorder} from '../src/bridge/resident-motion';
@@ -210,4 +210,25 @@ test('a bad family or a late refusal never advances the common predecessor; retr
  h.expectSame(next);
  expect(h.adopt(structuredClone(next.wire)).status).toBe('stale');
  h.expectSame(h.capture(true));
+});
+
+test('a trusted source sends every section of a hard publication as edits and the reader keeps the exact World',()=>{
+ const sectionsOf=(trusted:boolean)=>{
+  trustResidentSectionSource(trusted);
+  try{
+   const h=harness();h.expectSame(h.capture());
+   stepWorld(h.world,1);h.world.pawns[0]!.hunger-=.025;
+   const next=h.capture(false,6);
+   const keys=next.wire.type==='resident-section-phase'?Object.keys(next.wire.phase.sections??{}):[];
+   const sent=next.wire.publication.world as unknown as Record<string,unknown>;
+   for(const key of keys)expect(sent[key]).toBe(0);
+   h.expectSame(next);
+   // A second hard publication borrows from the first one's restored values.
+   stepWorld(h.world,1);h.expectSame(h.capture(false,6));
+   return keys;
+  }finally{trustResidentSectionSource(false);}
+ };
+ const cautious=sectionsOf(false),trusted=sectionsOf(true);
+ expect(trusted.length).toBeGreaterThan(cautious.length);
+ for(const key of cautious)expect(trusted).toContain(key);
 });

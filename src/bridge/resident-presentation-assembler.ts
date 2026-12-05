@@ -399,12 +399,16 @@ export class ResidentPresentationAssembler {
   if(own(packet,'corePhase297')&&!isCorePhysicalSchema297(Number(packet.world?.schemaVersion)))return fail('Future physical header on historical resident World');
   const checkpoint=packet.kind==='checkpoint',sparseStructures=!checkpoint&&own(packet,'structures');
   const malformed=localShape(packet.world,checkpoint,sparseStructures,!checkpoint&&canReuseResidentAuxiliaryStockpiles(packet,this.current));if(malformed)return fail('Invalid resident shape: '+malformed);
-  if(!personalOrdersValidators378.transport(packet,Number(packet.world.schemaVersion)))return fail('Invalid or future personal orders transport');
-  if(!constructionValidators379.transport(packet,Number(packet.world.schemaVersion)))return fail('Invalid or future construction permission/material provenance');
   // Deep save-grade validation: every checkpoint, the first delta after it,
   // and then at most once per residentDeltaValidationIntervalMs (0 = always).
+  // The personal-order and construction walks belong to it since 5 December
+  // 2026: they visited every owner of the World on each delta (about 10 ms of
+  // a 27 ms adoption on a large colony) to refuse fields this build's own
+  // Worker cannot write.
   const deep=packet.kind==='checkpoint'||!this.current||this.deepValidationDue();
   if(deep){
+  if(!personalOrdersValidators378.transport(packet,Number(packet.world.schemaVersion)))return fail('Invalid or future personal orders transport');
+  if(!constructionValidators379.transport(packet,Number(packet.world.schemaVersion)))return fail('Invalid or future construction permission/material provenance');
   if(!validNovelHistoricalTransport295(packet,packet.world.schemaVersion))return fail('Invalid or future resident Novel/reading data');
   if(!validWallDoorHistoricalTransport296(packet,packet.world.schemaVersion))return fail('Invalid or future resident wall-door successor data');
   if(!validToxicFalloutTransport294(packet,packet.world.schemaVersion))return fail('Invalid or future resident ToxicFallout condition or corpse rot credit');
@@ -463,9 +467,10 @@ export class ResidentPresentationAssembler {
    next={...previous,...dynamic,structures,tiles,resources,piles} as World;
    for(const key of Object.keys(previous!)as (keyof World)[])if(key!=='tiles'&&key!=='resources'&&key!=='piles'&&key!=='structures'&&!own(dynamic,key))delete (next as Partial<World>)[key];
   }
-  if(!personalOrdersValidators378.projection(next))return fail('Invalid personal identity, ordered queue, animal work or banishment owner');
-  if(constructionValidators379.world(next,Number(next.schemaVersion)).length||validateCarryQuantities379(next,Number(next.schemaVersion),pileSlots).length)return fail('Invalid construction permission/material provenance or carried quantity');
+  if(validateCarryQuantities379(next,Number(next.schemaVersion),pileSlots).length)return fail('Invalid construction permission/material provenance or carried quantity');
   if(deep){
+  if(!personalOrdersValidators378.projection(next))return fail('Invalid personal identity, ordered queue, animal work or banishment owner');
+  if(constructionValidators379.world(next,Number(next.schemaVersion)).length)return fail('Invalid construction permission/material provenance or carried quantity');
   if(!validPeaceTalksBindings293(next)||!validPartyWorld292(next)||!validForestryPolicies291(next))return fail('Invalid or locked forest growing policy');
   // Both transport fences already accepted this exact packet and schema above.
   if(!this.firefoamWorld(next,packet)||!validBillPauseWorld289(next)||!validAnimalThermalRefugeHistoricalTransport288(packet,next.schemaVersion)||!validAnimalAreaHistoricalTransport287(packet,next.schemaVersion)||!validAnimalThermalRefugeWorld288(next)||!validAnimalAreaWorld287(next)||!validLinkedStorageHistorical286(packet,next.schemaVersion)||!validCoupleHistoricalTransport285(packet,next.schemaVersion)||!validTradeRequestHistorical284(packet,next.schemaVersion)||!validApparelProvenanceHistoricalTransport284(packet,next.schemaVersion)||!validResidentTradeRequests284(next)||!validBillWorkerHistoricalTransport283(packet,next.schemaVersion)||!validLinkedStorageProjection286(next)||!validBillWorkerWorld283(next)||!validCoupleProjection285(next))return fail('Invalid resident couple or bill worker settings');

@@ -9,7 +9,10 @@ const bindingKeyPlugins=()=>process.env.LISIERE_THREE_BINDING_KEY==='0'?[]:[thre
 export default defineConfig(({ mode }) => ({
   // Temporary test output and the relocated host cache contain tens of thousands
   // of files. None is a client dependency, so do not traverse them for HMR.
-  server: { port: 5173, strictPort: true, watch: { ignored: ['**/tmp/**', '**/test-results/**', '**/dist/**'] } },
+  // The agent worktrees under .claude/ are complete copies of the repository
+  // (dozens of them, hundreds of thousands of files): watching them cost the
+  // dev server gigabytes of memory and CPU bursts beside the running game.
+  server: { port: 5173, strictPort: true, watch: { ignored: ['**/tmp/**', '**/test-results/**', '**/test-results-*/**', '**/dist/**', '**/.claude/**', '**/livrables/**', '**/artifacts/**', '**/bugs/**', '**/references_UI/**'] } },
   // The game and its developer pages (src/ui/developer-pages.ts decides which are published).
   build: { target: 'es2023', rolldownOptions: { input: buildInputs(mode) } },
   // Dev server only: « Enregistrer » of the sounds page writes the gain offsets file.

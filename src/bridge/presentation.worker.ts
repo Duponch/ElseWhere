@@ -7,6 +7,7 @@ import {encodeCorePhaseWire379} from './core-phase-wire-379';
 import {startSimulationWorker} from './simulation-runtime';
 import {residentPublication,residentSectionPhase} from './resident-protocol';
 import {ResidentSectionPhaseEncoder} from './resident-section-phase';
+import {trustResidentSectionSource} from './resident-section-journal';
 import {TerrainJournalSnapshotEncoder} from './terrain-journal-encoder';
 import {ResidentAuxiliaryEncoder} from './resident-auxiliary-sections';
 import {withJournalTerrainReadScope} from '../sim/terrain-read-scope';
@@ -135,6 +136,8 @@ const postOutput379=(message:unknown,transfer?:Transferable[]):void=>{
  const target=privateOutput379??scope;
  if(transfer?.length)target.postMessage(message,transfer);else target.postMessage(message);
 };
+// This Worker publishes the World its own simulation owns.
+trustResidentSectionSource(true);
 const publicationSourceOwner={};
 const snapshots=new FixedPresentationEncoder(publicationSourceOwner);
 const auxiliary=new ResidentAuxiliaryEncoder(true,true,true,publicationSourceOwner);

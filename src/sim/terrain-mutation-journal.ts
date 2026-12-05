@@ -5,12 +5,15 @@ import type {Tile} from './types.ts';
  * enrolls transport after a complete codec capture; a checked navigation reader
  * may also retain the marked-cell history without enrolling transport. */
 export const TERRAIN_JOURNAL_CAPACITY=8192;
-interface Journal {readonly length:number;readonly cells:Uint32Array;version:number;fullVersion:number;poisoned:boolean;transport:boolean}
+interface Journal {readonly length:number;readonly cells:Uint32Array;version:number;fullVersion:number;cosmetic:number;poisoned:boolean;transport:boolean}
 const journals=new WeakMap<readonly Tile[],Journal>();
 declare const cursorBrand:unique symbol;
-export interface TerrainJournalCursor {readonly [cursorBrand]:true;readonly journal:Journal;readonly version:number}
+/** `cosmetic` counts the marks, among `version`, that only changed how a cell
+ * looks (snow depth). They are transported like any other mark; a publisher may
+ * let them wait for its next calm publication (see terrainNeedsFull297). */
+export interface TerrainJournalCursor {readonly [cursorBrand]:true;readonly journal:Journal;readonly version:number;readonly cosmetic:number}
 export interface TerrainJournalRead {readonly cursor:TerrainJournalCursor;readonly indices:readonly number[]}
-const cursor=(journal:Journal):TerrainJournalCursor=>({journal,version:journal.version}) as TerrainJournalCursor;
+const cursor=(journal:Journal):TerrainJournalCursor=>({journal,version:journal.version,cosmetic:journal.cosmetic}) as TerrainJournalCursor;
 function advance(journal:Journal):boolean {
  if(journal.version===Number.MAX_SAFE_INTEGER){journal.poisoned=true;return false;}
  journal.version++;return true;
@@ -31,11 +34,14 @@ export let verifyTerrainWriteCaches=false;
 export function setTerrainWriteCacheVerification(on:boolean):void {verifyTerrainWriteCaches=on;}
 /** History writers do nothing until a closed reader owns an initial capture.
  * A mark is independent of tick and never consumes another reader's changes. */
-export function markTerrainCellChanged(tiles:readonly Tile[],index:number):void {
+export function markTerrainCellChanged(tiles:readonly Tile[],index:number,cosmetic=false):void {
  countWrite(tiles);
  const journal=journals.get(tiles);if(!journal||!advance(journal))return;
  if(tiles.length!==journal.length||!Number.isSafeInteger(index)||index<0||index>=journal.length){journal.fullVersion=journal.version;return;}
  journal.cells[journal.version%TERRAIN_JOURNAL_CAPACITY]=index;
+ // A cosmetic write (snow depth) blocks no cell and moves no actor: it is
+ // journaled and transported like the others, without the urgency.
+ if(cosmetic)journal.cosmetic++;
 }
 /** Bulk transactions cannot claim coverage of their internal speculative writes.
  * Call only at the actual commit; the next capture uses the complete codec. */
@@ -45,7 +51,7 @@ export function invalidateTerrainJournal(tiles:readonly Tile[]):void {
 }
 function captureCursor(tiles:readonly Tile[],transport:boolean):TerrainJournalCursor {
  let journal=journals.get(tiles);
- if(!journal||journal.length!==tiles.length||journal.poisoned){journal={length:tiles.length,cells:new Uint32Array(TERRAIN_JOURNAL_CAPACITY),version:0,fullVersion:0,poisoned:false,transport};journals.set(tiles,journal);}
+ if(!journal||journal.length!==tiles.length||journal.poisoned){journal={length:tiles.length,cells:new Uint32Array(TERRAIN_JOURNAL_CAPACITY),version:0,fullVersion:0,cosmetic:0,poisoned:false,transport};journals.set(tiles,journal);}
  if(transport)journal.transport=true;
  return cursor(journal);
 }
