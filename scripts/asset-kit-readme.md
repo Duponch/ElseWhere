@@ -9,6 +9,7 @@ Ce dossier rassemble les modèles 3D du jeu pour un avis ou un travail de design
 - Le premier affichage prend environ une minute : la page construit les modèles depuis le code du jeu.
 - Glisser pour tourner, molette pour zoomer, clic droit pour se déplacer. La recherche à gauche rejoint un asset par son nom.
 - « Texture » choisit le rendu Gouache ou Pastel du jeu ; « Réglages Gouache » ajuste le trait et la peinture.
+- « Modèles » bascule entre les anciens modèles et les nouveaux (d'après la page de référence du 5 décembre). Le dossier voisin `kit-assets-nouveaux` contient les mêmes fichiers exportés avec les nouveaux modèles (`npm run assets:kit -- --models=new`).
 
 ## `glb/` : les modèles à modifier
 

@@ -14,7 +14,9 @@ const root=resolve(import.meta.dirname,'..');
 const git=(...args:string[])=>execFileSync('git',['-C',root,...args],{encoding:'utf8'}).trim();
 // Worktrees share the main checkout's kit folder and Playwright browsers.
 const mainRoot=dirname(git('rev-parse','--path-format=absolute','--git-common-dir'));
-const kit=resolve(process.env.ASSET_KIT_DIR??join(mainRoot,'livrables','kit-assets'));
+// `--models=new`: the same kit with the new asset set, in its own folder.
+const newModels=process.argv.includes('--models=new');
+const kit=resolve(process.env.ASSET_KIT_DIR??join(mainRoot,'livrables',newModels?'kit-assets-nouveaux':'kit-assets'));
 const work=join(mainRoot,'tmp','host-cache','asset-kit-build');
 const pageName='atelier-assets.html';
 const skipGlb=process.argv.includes('--page-only');
@@ -75,7 +77,7 @@ async function exportGlb(page:string):Promise<void> {
   try{
     const tab=await browser.newPage({viewport:{width:1280,height:800}});
     const errors:string[]=[];tab.on('pageerror',error=>errors.push(String(error)));
-    await tab.goto(pathToFileURL(page).href);
+    await tab.goto(pathToFileURL(page).href+(newModels?'?models=new':''));
     await tab.waitForFunction(()=>document.body.dataset.ready==='ready'||document.body.dataset.ready==='error',undefined,{timeout:15*60_000,polling:1000});
     const state=await tab.evaluate(()=>({ready:document.body.dataset.ready,error:document.getElementById('catalog-error')?.textContent??''}));
     if(state.ready!=='ready')throw Error(`L’atelier a échoué dans la page autonome :\n${state.error}\n${errors.join('\n')}`);
