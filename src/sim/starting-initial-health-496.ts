@@ -41,6 +41,7 @@ const scars:readonly ScarTicket496[]=(()=>{
  });
 })();
 export const STARTING_OUTSIDE_SCARS_SCHEMA_516=516;
+export const STARTING_CLINICAL_RESERVOIR_SCHEMA_520=520;
 // BodyDef Human overrides Tongue to Inside. The historical medical model
 // inherits its depth from the jaw and must keep that value for old births.
 const outsideScars516=scars.filter(row=>row.defId!=='Tongue');
@@ -57,6 +58,20 @@ function pickWeighted<T>(pool:readonly T[],weight:(value:T)=>number,random:Start
  const roll=f(random.value()*total);let cumulative=0;
  for(const value of pool){const amount=f(weight(value));if(amount>0){cumulative=f(cumulative+amount);if(cumulative>=roll)return value;}}
  throw Error('Starting health weighted draw exceeded its actual pool');
+}
+
+/** Anatomy and tech hediffs both use Where, so Core's weighted selection
+ * walks an enumerable. The initial positive ticket owns no random draw. */
+function pickClinicalTicket<T>(pool:readonly T[],weight:(value:T)=>number,random:StartingBirthRandom447,version:number):T|undefined {
+ if(version<STARTING_CLINICAL_RESERVOIR_SCHEMA_520)return pickWeighted(pool,weight,random);
+ let selected:T|undefined,total=0;
+ for(const ticket of pool){
+  const amount=f(weight(ticket)),combined=f(total+amount);
+  if(total===0){if(amount>0)selected=ticket;}
+  else if(random.float(0,combined)>=total)selected=ticket;
+  total=combined;
+ }
+ return selected;
 }
 function pain(random:StartingBirthRandom447):ScarPain {
  const rows=[{value:0 as const,weight:.5},{value:1 as const,weight:.2},{value:3 as const,weight:.2},{value:6 as const,weight:.1}];
@@ -99,7 +114,7 @@ export function generateStartingOldAge496(record:MedicalRecord,biologicalCore:nu
  const mayAmputate=chance(random,Math.max(0,Math.min(1,f(f(floatYears-13)/12))));
  const candidates=startingHumanScarTickets496(version);
  for(let index=0;index<count;index++){
-  const selected=pickWeighted(candidates.filter(row=>!partMissing(record,row.part)&&!artificialPartCovering(record,row.part)),row=>row.coverage,random);
+  const selected=pickClinicalTicket(candidates.filter(row=>!partMissing(record,row.part)&&!artificialPartCovering(record,row.part)),row=>row.coverage,random,version);
   if(!selected)continue;
   const damage=random.integer(0,frostable.has(selected.defId)?5:4);
   const injuryKind:InjuryKind=medicalPartInjuryRule(record,selected.part).solid&&damage!==0?'crack':(['gunshot','scratch','bite','stab','frostbite'] as const)[damage]!;
@@ -165,10 +180,10 @@ function installBornPart(record:MedicalRecord,part:ArtificialPartSite,kind:Artif
  record.artificialParts.sort((a,b)=>BODY_INDEX[a.part]-BODY_INDEX[b.part]);
  initialHealthChanged(record,random);
 }
-export function generateStartingTechHealth496(record:MedicalRecord,scenario:ClassicScenarioSelection436,random:StartingBirthRandom447,pawnKind?:'Drifter'):void {
+export function generateStartingTechHealth496(record:MedicalRecord,scenario:ClassicScenarioSelection436,random:StartingBirthRandom447,pawnKind?:'Drifter',version=496):void {
  const tribe=scenario==='lost-tribe',poorOnly=tribe||pawnKind==='Drifter',money=random.float(50,poorOnly?50:800);
  if(random.value()>f(pawnKind==='Drifter'?.15:tribe?.02:.03))return;
- const selected=pickWeighted(techParts.filter(row=>row.price<=money&&(!poorOnly||!row.simple)),row=>row.price,random);
+ const selected=pickClinicalTicket(techParts.filter(row=>row.price<=money&&(!poorOnly||!row.simple)),row=>row.price,random,version);
  if(!selected)return;
  const recipe=selected.recipes[random.integer(0,selected.recipes.length)]!;
  const model=medicalModel(record),sites=recipe.sites.filter(part=>{
@@ -206,7 +221,7 @@ export function generateStartingInitialHealth496(pawn:Pawn,scenario:ClassicScena
   const record=pawn.health=fresh();
   const addictions:StartingChemical447[]=[];
   generateStartingOldAge496(record,age,random,!options.allowDeadAndDowned,options.version);
-  generateStartingTechHealth496(record,scenario,random,options.pawnKind);
+  generateStartingTechHealth496(record,scenario,random,options.pawnKind,options.version);
   generateStartingAddictions447(pawn,scenario,random,options.factionTechLevel,chemical=>addictions.push(chemical),options.pawnKind);
   initialHealthChanged(record,random);
   if(record.death||options.allowDeadAndDowned||medicalStatus(record)!=='downed'){

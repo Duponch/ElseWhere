@@ -71,7 +71,7 @@ function relationLotteries(pawn:Pawn,factionId:number|null,tech:number,context:B
 /** Book's Core-only NonPlayer request. It does not impose PlayerStarter
  * scenario effects, Joy needs, violence, forced cryosleep or starter gear.
  * The stream is already inside the book's Rand.Block, after its date draw. */
-export function generateDrifterAuthor518(bookIdentity:number,random:WorldGenerationRandom,nameContext?:StartingNameContext,context?:BookAuthorContext518):DrifterAuthor518 {
+export function generateDrifterAuthor518(bookIdentity:number,random:WorldGenerationRandom,nameContext?:StartingNameContext,context?:BookAuthorContext518,version:number=DRIFTER_BOOK_AUTHOR_SCHEMA_518):DrifterAuthor518 {
  const adaptations:string[]=[],factions=context?.factions??[{id:0,def:'Pirate',tech:4}],pirates=factions.filter(faction=>faction.def==='Pirate');
  if(!context)adaptations.push('Faction et identités temporaires : contexte de naissance absent.');
  const faction=pirates.length?pirates[random.integer(0,pirates.length)]!:undefined;
@@ -103,7 +103,7 @@ export function generateDrifterAuthor518(bookIdentity:number,random:WorldGenerat
  const triple=solid?.name??drawn?.name??(nameContext?drawStartingShuffledName(random,sex,nameContext):undefined);
  const name=triple?startingNameLabel(triple):`${FIRST[random.integer(0,FIRST.length)]} ${LAST[random.integer(0,LAST.length)]}`;
  const years=Math.floor(age.biologicalTicks/360000),pawn=startingPawn(identity,name,0,0,0,50,identity);
- pawn.age=age;pawn.background=background;pawn.rest=rest;delete pawn.health;
+ pawn.age=age;pawn.background=background;pawn.hunger=80;pawn.rest=rest;delete pawn.health;
  pawn.nativeHuman={revision:1,gender:sex==='male'?'Male':'Female',biologicalCoreRemainder:biologicalCore%10,
   name:{first:triple?.first??name,nick:triple?.nick??name,last:triple?.last??'',nickSet:triple?.nickSet515??true}};
  pawn.appearance=createPawnAppearance(identity,identity,name,sex);pawn.appearance.headType=selectStartingHead447(identity,sex);
@@ -115,7 +115,7 @@ export function generateDrifterAuthor518(bookIdentity:number,random:WorldGenerat
  pawn.skills=coreSkillRecords372({draw:()=>random.value(),integer:(min,max)=>random.integer(min,max),ageYears:years,background,traits,kind:'Drifter'},-1);
  relationLotteries(pawn,factionId,faction?.tech??4,context,random,adaptations);
  let addictions:readonly StartingChemical447[]=[];
- generateStartingInitialHealth496(pawn,'crashlanded',random,{version:DRIFTER_BOOK_AUTHOR_SCHEMA_518,pawnKind:'Drifter',factionTechLevel:faction?.tech??null,nonPlayer:true,onAddictions:value=>{addictions=value;}});
+ generateStartingInitialHealth496(pawn,'crashlanded',random,{version,pawnKind:'Drifter',factionTechLevel:faction?.tech??null,nonPlayer:true,onAddictions:value=>{addictions=value;}});
  Object.assign(pawn.appearance,drawStartingStyles448(random,sex,false));
  const things=drawDrifterGear518(pawn,random,addictions,allocate,faction?.tech??null,{twelfthTemperatures:context?.twelfthTemperatures});
  random.value(); // SetupRecruitable always has 0<chance<1 on Core's curve.

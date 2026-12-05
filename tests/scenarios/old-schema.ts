@@ -131,7 +131,8 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * The birth of a new book author changes in 518. Keep all existing authors,
  * book subjects and Thing identities verbatim in historical fixtures.
  * Schema 519 changes the pregame discovery order. Preserve existing people,
- * their clothes and the graph already generated. */
+ * their clothes and the graph already generated. Schema 520 changes the
+ * birth lottery. Every existing scar and prosthesis remains legal. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

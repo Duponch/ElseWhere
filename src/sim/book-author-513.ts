@@ -37,7 +37,7 @@ export interface GeneratedBookAuthor513 {name:string;years:number;childhood:stri
  * allocations are not represented. Thus subsequent subject RESULTS are not
  * asserted identical to Core, even though their draw rules are exact. */
 export function drawBookAuthor513(identity:number,random:WorldGenerationRandom,nameContext?:StartingNameContext,version=513,context?:BookAuthorContext518):GeneratedBookAuthor513 {
- if(version>=DRIFTER_BOOK_AUTHOR_SCHEMA_518)return generateDrifterAuthor518(identity,random,nameContext,context).credit;
+ if(version>=DRIFTER_BOOK_AUTHOR_SCHEMA_518)return generateDrifterAuthor518(identity,random,nameContext,context,version).credit;
  random.float(.9,1);random.float(.9,1); // Rest constructor and AddNeed.
  const sex=random.value()<.5?'male':'female';
  const age=drawStartingHumanAge446(random,'crashlanded',5500,CORE_BOOK_AUTHOR_FACTS_513.cryptosleepCommonality);
