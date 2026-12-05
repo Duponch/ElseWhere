@@ -10,6 +10,7 @@ import * as R from './reference-models';
 import * as A from './adapted-models';
 import * as C from './created-models';
 import * as T from './turret-heads';
+import {NEW_PEN_KINDS} from './fence-models';
 import {isPowerActive} from '../../sim/power-rules';
 import {lampColor434,lampDisplayColor434} from '../../sim/advanced-lights-434';
 
@@ -30,6 +31,9 @@ interface NewModel {
   readonly stuff?:readonly number[];
   /** False when the game draws the reference's animated group itself. */
   readonly animated?:false;
+  /** Colour of the structure's stuff, when it differs from the default
+   * material colour (sandbag cloth keeps the authored bags). */
+  readonly dye?:(s:Structure)=>number|undefined;
   /** Model-space points where the machine effects attach (work glow, smoke). */
   readonly anchors?:Readonly<Record<string,readonly [number,number,number]>>;
 }
@@ -121,6 +125,8 @@ const MODELS:Readonly<Partial<Record<Structure['kind'],NewModel>>>={
   'stele-grand':{build:C.buildSteleGrand,stuff:C.MONUMENT_STONE},
   'small-sculpture':{build:C.buildSmallSculpture,stuff:C.MONUMENT_STONE},
   'barricade':{build:C.buildBarricade},
+  // Cloth is the default; another stuff dyes the bags like the old model.
+  'sandbags':{build:C.buildSandbagCell,stuff:C.SANDBAG_CLOTH,dye:s=>s.material&&s.material!=='cloth'?buildingMaterialColor(s.material):undefined},
   'animal-sleeping-spot':{build:C.buildAnimalSleepingSpot},
   'animal-sleeping-box':{build:C.buildAnimalSleepingBox},
 };
@@ -139,7 +145,9 @@ function parts(s:Structure,model:NewModel):readonly ModelPart[] {
 }
 
 const stuffSets=new Map<NewModel,ReadonlySet<number>>(Object.values(MODELS).filter(m=>m.stuff).map(m=>[m,new Set(m.stuff)]));
-export const NEW_MODEL_KINDS:ReadonlySet<Structure['kind']>=new Set(Object.keys(MODELS) as Structure['kind'][]);
+/** Every kind with a new model: static ones here, fences linked to their
+ * neighbours in fence-models.ts. */
+export const NEW_MODEL_KINDS:ReadonlySet<Structure['kind']>=new Set([...Object.keys(MODELS) as Structure['kind'][],...NEW_PEN_KINDS]);
 /** True when the current asset set draws this structure with a new model. */
 export function drawsNewModel(s:Pick<Structure,'kind'>):boolean {
   return currentAssetSet()==='new'&&NEW_MODEL_KINDS.has(s.kind);
@@ -154,7 +162,7 @@ export function newModelParts(world:Pick<World,'structures'>):{boxes:Placement[]
     const model=MODELS[s.kind];if(!model)continue;
     const cells=footprintCells(s);let x=0,z=0;for(const c of cells){x+=c.x;z+=c.z;}x/=cells.length;z/=cells.length;
     const start=boxes.length,startShapes=shapes.length;
-    const state={stuff:buildingMaterialColor(s.material),stuffColors:stuffSets.get(model),lit:!s.power||(s.kind==='sun-lamp'?true:isPowerActive(s))};
+    const state={stuff:model.dye?model.dye(s):buildingMaterialColor(s.material),stuffColors:stuffSets.get(model),lit:!s.power||(s.kind==='sun-lamp'?true:isPowerActive(s))};
     placeModel(parts(s,model),x,0,z,((s.orientation??0)+(model.turn??0))*Math.PI/2,s.id,state,boxes,shapes);
     if(model.recolor)for(const list of [boxes.slice(start),shapes.slice(startShapes)])for(const p of list){
       const recolor=p.color!==undefined?model.recolor[authoredColor(p)]:undefined;if(recolor)p.color=recolor(s);

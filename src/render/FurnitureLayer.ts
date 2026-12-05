@@ -60,13 +60,16 @@ import {decorateFurniturePlacements} from './furniture-surface-design';
 import { furniturePlacementZone, hiddenFurnitureSlot, furnitureZoneSlack, furnitureStructureValues, sameFurnitureValues, structureCells, zonesNear, zoneSubjects, samePlacement } from './furniture-zones';
 import {FurnitureSpatialRanges379,type FurnitureSpatialBatches379} from './FurnitureSpatialRanges379';
 import {currentAssetSet} from './asset-set';
-import {drawsNewModel,newModelParts} from './new-assets/catalog';
+import {NEW_MODEL_KINDS,drawsNewModel,newModelParts} from './new-assets/catalog';
+import {newPenParts} from './new-assets/fence-models';
 
 /** Procedural furniture batches rebuilt only when structure content changes. */
 export function buildFurniture(source: World, group: THREE.Group, cutaway: boolean, batches: BoxBatches, contextWorld:World=source,showHiddenConduits=false): void {
     // Structures with a model of the new asset set leave the historical
     // producers; their boxes join this batch, other primitives their own.
     const fresh=newModelParts(source),world=currentAssetSet()==='new'?{...source,structures:source.structures.filter(s=>!drawsNewModel(s))}:source;
+    // Fences link to their neighbours in the complete World, like penParts.
+    if(currentAssetSet()==='new')newPenParts(contextWorld,source.structures,fresh.boxes,fresh.shapes);
     // Walls of every material are drawn linked by WallLayer, never here.
     const bedFrames: Placement[] = [], bedding: Placement[] = [], pillows: Placement[] = [], headboards: Placement[] = [], woodParts: Placement[] = [];
     for (const structure of world.structures) {
@@ -209,6 +212,8 @@ export class FurniturePresentation {
     const state=this.state;
     if(!this.owns(state,world,group,cutaway,batches)||kinds.size===0)return false;
     for(const kind of kinds)if(!FURNITURE_INDEPENDENT_KINDS.has(kind))return false;
+    // With a new model, sandbags are drawn in the furniture batches themselves.
+    if(currentAssetSet()==='new')for(const kind of kinds)if(NEW_MODEL_KINDS.has(kind as never))return false;
     if(!this.sunLampsUnchanged(state,world))return false;
     // Captures of the independent structures follow the World, so a later zone
     // diff does not see them as new. Prepared before the write, applied after.

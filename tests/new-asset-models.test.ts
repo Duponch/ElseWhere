@@ -74,6 +74,29 @@ test('the preference is a display choice that defaults to the historical models'
   expect(NEW_MODEL_KINDS.has('research-bench')).toBe(true);
 });
 
+test('new fences link to the same neighbours and sandbags leave their historical batch',()=>{
+  const world=createWorld(3,24,24);
+  world.structures=[{id:910,kind:'fence',x:5,z:5,orientation:0,footprint:'standard',material:'wood'} as Structure,
+    {id:911,kind:'fence',x:6,z:5,orientation:0,footprint:'standard',material:'wood'} as Structure,
+    {id:912,kind:'fence',x:12,z:12,orientation:1,footprint:'standard',material:'wood'} as Structure,
+    {id:913,kind:'sandbags',x:3,z:18,orientation:0,footprint:'standard',material:'cloth'} as Structure];
+  const capture=()=>{const out=new Map<string,Placement[]>();buildFurniture(world,new THREE.Group(),false,{set:(_g:THREE.Group,key:string,items:Placement[])=>out.set(key,items)} as unknown as BoxBatches);return out;};
+  const classic=capture();
+  expect(classic.get('sandbags')!.length).toBeGreaterThan(0);
+  const fresh=withAssetSet('new',capture);
+  expect(fresh.get('sandbags')).toEqual([]);
+  // The tapered bags are primitives of the shape batch.
+  expect([...fresh.get('furniture')!,...fresh.get('furniture-shapes')!].filter(p=>p.targetId===913).length).toBeGreaterThan(6);
+  // Linked pair: rails only towards each other (one side each, two heights).
+  const rails=(id:number)=>fresh.get('furniture')!.filter(p=>p.targetId===id&&(p.sy??1)<.1&&Math.max(p.sx??1,p.sz??1)>.3);
+  expect(rails(910).every(p=>p.x>5)).toBe(true);expect(rails(911).every(p=>p.x<6)).toBe(true);
+  expect(rails(910)).toHaveLength(2);expect(rails(911)).toHaveLength(2);
+  // Isolated post: short rails on both sides of the axis the historical
+  // fences compute (x without any neighbour).
+  expect(rails(912)).toHaveLength(4);expect(rails(912).every(p=>Math.abs(p.z-12)<1e-9)).toBe(true);
+  expect(classic.get('furniture')!.some(p=>p.targetId===910)).toBe(true);
+});
+
 test('furniture builds route the new models and leave the historical set untouched',()=>{
   const world=createWorld(3,24,24);
   world.structures=[{id:900,kind:'research-bench',x:8,z:8,orientation:0,footprint:'standard',material:'wood'} as Structure,

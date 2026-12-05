@@ -157,6 +157,18 @@ export function buildBarricade(b:ModelBuilder):void {
   for (const sx of [-0.42, 0.42]) b.box(0.10, 0.60, 0.84, WOOD_TRIM, { pos: [sx, 0.30, 0], mat: 'wood' });
 }
 
+/** One cell of sandbags in the reference's courses: tapered bags in three
+ * staggered rows, waist high, continuous with the neighbouring cells. */
+export const SANDBAG_CLOTH=[0xc2aa7c,0xb59c6e,0xcbb588] as const;
+export function buildSandbagCell(b:ModelBuilder):void {
+  const cols = SANDBAG_CLOTH;
+  const course = (y:number, xs:readonly (readonly [number, number])[], row:number) => xs.forEach(([x, w], i) =>
+    b.taper(w * 0.86, 0.80, w, 0.90, 0.24, cols[(i + row) % 3]!, { pos: [x, y, row === 1 ? 0.03 : -0.02], rot: [0, (i % 2 ? 0.06 : -0.06), 0] }));
+  course(0.12, [[-0.25, 0.50], [0.25, 0.50]], 0);
+  course(0.34, [[-0.375, 0.25], [0, 0.50], [0.375, 0.25]], 1);
+  course(0.56, [[-0.25, 0.50], [0.25, 0.50]], 2);
+}
+
 /** Animal sleeping spot: a flattened ring of straw, three pieces. */
 export function buildAnimalSleepingSpot(b:ModelBuilder):void {
   b.cyl(0.40, 0.42, 0.03, 8, 0xc9a85c, { pos: [0, 0.015, 0] });

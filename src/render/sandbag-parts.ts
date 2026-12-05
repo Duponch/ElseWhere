@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { World } from '../sim/types';
 import type { Placement } from './primitives';
 import {buildingMaterialColor} from './building-material-color';
+import {drawsNewModel} from './new-assets/catalog';
 
 export const SANDBAG_HEIGHT=.66;
 
@@ -40,7 +41,8 @@ export function createSandbagGeometry():THREE.BufferGeometry {
 export function sandbagParts(world:World):Placement[] {
   const parts:Placement[]=[];
   for(const bag of world.structures){
-    if(bag.kind!=='sandbags')continue;
+    // A new model draws the bags in the furniture batches instead.
+    if(bag.kind!=='sandbags'||drawsNewModel(bag))continue;
     const pigment=bag.material&&bag.material!=='cloth'?buildingMaterialColor(bag.material):undefined;
     const dye=(historical:number)=>pigment===undefined?historical:pigment;
     const add=(dx:number,y:number,dz:number,sx:number,sy:number,sz:number,color:number)=>
