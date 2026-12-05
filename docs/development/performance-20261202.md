@@ -1,5 +1,103 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf53` · Allocations et ramasse-miettes du Worker à ×6
+
+Témoin `6f58c2244`, Node 24.22.1, Worker empaqueté à ×6 sous horloge virtuelle. Un seul Worker chargé à la fois, même état initial par bras, sens A/B puis B/A. La collecte qui stabilise le tas après les 96 macro-tics d’échauffement est hors chronomètre. Le CPU est celui du fil Worker. Les durées de GC proviennent des événements V8 pendant les blocs, en temps mural.
+
+### GC du témoin
+
+Aux Forges, les huit paires A/A de perf52 de 144 macro-tics s’appliquent au même code produit et au même banc CPU. Sur Yes, deux nouvelles paires A/A ont la même longueur. La table donne les médianes et les étendues par bras, en ms par macro-tic.
+
+| Colonie | GC mineur | GC majeur | GC total | Écarts GC appariés A/A |
+|---|---:|---:|---:|---:|
+| Les Forges | 0,973 [0,925–1,036] | 0,604 [0–0,812] | 1,584 [0,981–1,756] | −0,361 à +0,359 |
+| Yes | 0,393 [0,374–0,419] | 0 | 0,393 [0,374–0,419] | −0,017 à −0,010 |
+
+Aux Forges, un bloc compte 40 à 41 collectes mineures et zéro ou une majeure, avec 250,5 Mio de tas ancien au départ. Sur Yes, chaque bloc compte 25 mineures et aucune majeure, avec 51,6 Mio au départ. Les mineures et majeures sont des familles d’événements. Le temps de GC ne se soustrait pas directement au CPU du fil. Le total CPU A/A vaut 44,43 [42,21–45,47] ms aux Forges et 27,29 [26,58–30,17] sur Yes. Aux Forges, les différences brutes A/A vont de −3,15 à +0,65 ms et l’intervalle à 95 % sur la moyenne des cycles est [−2,27 à −0,23] ms.
+
+### Allocations par système et section
+
+Deux blocs successifs de 72 macro-tics par colonie, profilés séparément des blocs CPU. V8 échantillonne le tas tous les 64 Kio alloués en moyenne et inclut les objets récupérés par les GC mineurs et majeurs. Les piles d’appels du bundle sont ramenées aux sources par leurs cartes. Chaque allocation est attribuée une seule fois. Les intervalles en Mio par macro-tic couvrent les deux blocs. Les valeurs sont des estimations du tas JavaScript. Les réservations externes des tampons et la mémoire hors tas n’y figurent pas.
+
+| Système ou section de publication | Les Forges | Yes |
+|---|---:|---:|
+| **Total échantillonné** | **17,75–20,43** | **11,67–11,83** |
+| Simulation, frontières macro et autres réconciliations | 1,96–2,06 | 0,77–0,98 |
+| Encodage des phases | 1,79–1,87 | 0,60–0,66 |
+| Simulation, faune | 1,16–1,98 | 1,41–1,57 |
+| Captures des acteurs et des pistes | 1,37–1,52 | 0,52–0,65 |
+| Mouvement et saleté résidents | 1,16–1,32 | 0,55–0,59 |
+| Prédécesseur et sections auxiliaires | 0,96–1,21 | 1,82–1,94 |
+| Simulation, mouvement physique et contacts | 1,12–1,17 | 0,69 |
+| Simulation, index des piles, ressources et stock | 1,04–1,05 | 0,34–0,46 |
+| Simulation, chantiers, toits, factures et cultures | 0,75–1,11 | 0,48–0,53 |
+| Apparence naturelle et structures | 0,63–1,39 | 0,09–0,11 |
+| Simulation, planification | 0,85–0,97 | 0,26–0,78 |
+| Dépendances d’acteurs | 0,72–0,81 | 0,50–0,58 |
+| Simulation, besoins, pensées, vêtements et entretien | 0,60–0,68 | 0,71–0,86 |
+| Snapshot des ressources et piles | 0,45–0,65 | 0,26 |
+| Simulation, âge, repos et réconciliation animale | 0,46–0,55 | 0,63–0,68 |
+| Simulation, propriétaires, social et prisonniers | 0,42–0,48 | 0,09–0,10 |
+| Simulation, température, énergie et lumière | 0,29–0,35 | 0,39 |
+| Simulation, champ et files de navigation | 0,23–0,27 | 0,11–0,12 |
+| Clonage du canal simulé | 0,18–0,19 | 0,12 |
+| Collecte audio | 0,17–0,27 | 0,07 |
+| Autres allocations du Worker et du banc | 0,90–1,09 | 0,45–0,49 |
+
+Aux Forges, les seuls descripteurs du parcours d’encodage pèsent 0,67–0,69 Mio. La comparaison de la saleté en alloue 0,30–0,40 Mio. Les murs, clôtures et conduites déjà classés reviennent en masse dans le second bloc de préparation des structures. Les recherches de propriétaires enfermés représentent 0,56–0,69 Mio dans les autres allocations du Worker, principalement lors de la projection de la carte. Sur Yes, les descripteurs des deux parcours qui vérifient les arbres auxiliaires et repèrent leurs alias pèsent ensemble 0,70–0,75 Mio. Le champ pondéré alloue peu sur ces fenêtres.
+
+### Classement des structures après un changement de liste
+
+Le Worker reprend la preuve des structures statiques déjà contrôlées quand le même objet subsiste dans le même monde et la même génération de publication. Les positions dans la liste sont recalculées dans son nouvel ordre. La valeur de dégâts est relue. Les nouvelles structures, les structures déjà suivies comme dynamiques et les transactions qui invalident le journal repassent par le classement complet. Chaque point de reprise refait le classement complet. L’oracle indépendant compare la publication à l’encodeur exhaustif.
+
+| Allocations estimées aux Forges, Mio par macro-tic | A/B, témoin → candidat | B/A, témoin → candidat |
+|---|---:|---:|
+| Apparence et structures | 1,351 → 0,339 | 1,424 → 0,395 |
+| Worker entier | 20,544 → 18,976 | 20,474 → 19,588 |
+
+Les quatre bras sont alignés sur les mêmes 72 macro-tics à partir du tic Core 5 101. Le classement redondant des lignes résidentes explique l’essentiel du recul local. Les comparaisons CPU sans profileur couvrent cette fenêtre et, séparément, les 144 macro-tics qui l’incluent.
+
+| Les Forges, écarts candidat − témoin, ms par macro-tic | A/B, médiane [étendue] | B/A, médiane [étendue] |
+|---|---:|---:|
+| 72 macro-tics ciblés, CPU total | −0,65 [−0,67 à −0,64] | −2,27 [−3,25 à −1,29] |
+| 72 macro-tics ciblés, préparation | −0,90 [−1,04 à −0,76] | −1,07 [−1,43 à −0,71] |
+| 72 macro-tics ciblés, GC | −0,15 [−0,18 à −0,12] | −0,12 [−0,34 à +0,11] |
+| 144 macro-tics, CPU total | +1,03 [−0,11 à +2,17] | +0,76 [+0,22 à +1,30] |
+| 144 macro-tics, préparation | −0,23 [−0,49 à +0,03] | +0,06 [−0,12 à +0,24] |
+| 144 macro-tics, GC | +0,28 [+0,01 à +0,54] | −0,33 [−0,55 à −0,11] |
+
+Quatre paires A/A sur la fenêtre ciblée encadrent les paires A/B et B/A. Les écarts bruts vont de −5,43 à +6,08 ms de CPU, de −0,86 à +1,42 ms de préparation et de −0,25 à +0,19 ms de GC. Les blocs ne contiennent que des collectes mineures sur cette fenêtre. Sur 144 macro-tics, les médianes de GC mineur et majeur passent respectivement de 0,967 à 0,968 et de 0,561 à 0,520 ms par macro-tic. La variation de GC majeur dépend de l’ordre.
+
+Deux paires A/A contemporaines sur 144 macro-tics donnent −1,30 et +1,84 ms de CPU, −0,10 et +1,15 ms de préparation, et −0,47 et +0,08 ms de GC. Elles décrivent une variation à code constant plus large que celle de l’étalonnage perf52 pour l’ordre B/A.
+
+La reprise sur 144 macro-tics inverse le signe du CPU dans les deux ordres (−1,95 et −0,43 ms), avec +0,02 et +0,05 ms de GC. Sur les six paires, l’écart CPU médian vaut +0,06 ms, avec une étendue de −1,95 à +2,17 ms. Le GC médian apparié varie de +0,01 ms. Le gain d’allocation de ce changement est reproductible et concentré sur les reconstructions de la liste des structures. Le banc n’établit ni hausse du CPU global ni baisse du GC global.
+
+| Yes, écarts candidat − témoin sur 144 macro-tics | A/B, ms par macro-tic | B/A, ms par macro-tic |
+|---|---:|---:|
+| CPU total | −0,54 | +0,87 |
+| Préparation | −0,19 | +0,11 |
+| GC total | −0,17 | +0,01 |
+
+Sur Yes, les deux paires se partagent sur le CPU. L’écart de GC en A/B correspond à une collecte majeure dans le témoin. Le CPU de simulation est presque au même niveau dans les deux bras, avec des écarts de −0,32 et +0,31 ms.
+
+### Essais retirés
+
+- La copie des champs d’acteurs dans un tableau local réutilisé à chaque profondeur change le volume de capture de 1,476 à 1,500 Mio en A/B et de 1,483 à 1,386 Mio en B/A. La baisse locale dépend de l’ordre.
+- Le pré-dimensionnement du tableau témoin de l’index des piles réduit les allocations rattachées à sa reconstruction de 0,218 à 0,143 Mio en A/B et de 0,208 à 0,152 Mio en B/A. Les deux bras candidats allouent davantage au total dans le profil, de 0,09 et 0,30 Mio par macro-tic. Ces écarts de tas total sont petits et n’établissent pas une hausse causale. Le profil établit la baisse du seul index, sans bénéfice de GC ou de CPU qualifié pour cet essai.
+
+Les mesures du lot gardent les seuils de 3,25 Gio au chargement et 2 Gio pendant les blocs. Les 54 bras capturés ont conservé au moins 2,34 Gio. Le rejeu strict a une garde distincte de 3,5 Gio avant chaque bras. Elle a refusé deux départs du témoin des Forges à 2,40 et 2,16 Gio. Les données brutes, les cartes de sources et les patches retirés restent sous `tmp/perf-20261202/perf53/`. Les prochains postes sont les descripteurs du codec de phases aux Forges et les parcours des graphes auxiliaires sur Yes.
+
+### Exactitude
+
+Le rejeu strict passe avec les oracles complets d’adoption, de flore, de terrain, de ressources, de piles et de porteurs humains. Les mondes confirmés, les messages, les sons et les octets de sauvegarde coïncident. Le contrôle brut compare aussi les en-têtes et les octets des colonnes du protocole.
+
+| Colonie | Macro-tics | Messages | Événements audio | Paquets bruts identiques |
+|---|---:|---:|---:|---:|
+| Yes | 204 | 802 | 155 | 790 |
+| Les Forges | 193 | 1 015 | 895 | 753 |
+
+Le typage et les 70 tests ciblés passent. Les huit fichiers sont exécutés par groupes à `--maxWorkers=1`. Ils incluent `shallow-water-v403`, le chemin indépendant d’encodage des structures et les preuves des phases natives. La qualification s’est déroulée sous Node.
+
 ## `codex-perf52` · Précision du banc et champ pondéré
 
 Témoin `bd40dd33c`, Node 24.22.1 sur Ryzen 5 3600, Worker à ×6 sous horloge virtuelle. Le banc apparié recharge la même sauvegarde pour chaque bras, avec un seul Worker résident. Il vérifie les bornes Core, les types de publication et l’empreinte de sauvegarde. Le total est le CPU du fil. Les sous-postes mesurent du temps mural. Chaque cycle combine une paire A/B et une paire B/A. L’intervalle à 95 % porte sur la moyenne des écarts de ces cycles, avec un cycle pour unité statistique. L’étendue des paires brutes est donnée séparément.
