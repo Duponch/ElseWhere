@@ -8,6 +8,7 @@ import {hashCombineInt} from './verse-rand.ts';
 import {WorldGenerationRandom} from './world-generation-random.ts';
 import type {StartingNameContext} from './starting-name-bank.ts';
 import type {World} from './types.ts';
+import type {BookAuthorContext518} from './book-author-context-518.ts';
 
 export const STARTING_BOOK_SCHEMA_513=513;
 const ITEMS={TextBook:'textbook',Schematic:'schematic',Novel:'novel'} as const;
@@ -44,11 +45,11 @@ export function drawCoreTextbookLessons513(quality:WeaponQuality,random:BookSubj
  * PostQualitySet invokes Book.GenerateBook in HashCombineInt(ThingID,0).
  * It reads age before a generated author and subjects. Original French prose
  * uses the same local stream; copying/loading never repeats these draws. */
-export function generateStartingBook513(item:'textbook'|'schematic'|'novel',identity:number,quality:WeaponQuality,world:{readonly schemaVersion:number;readonly research?:World['research']},nameContext?:StartingNameContext):BookState {
+export function generateStartingBook513(item:'textbook'|'schematic'|'novel',identity:number,quality:WeaponQuality,world:{readonly schemaVersion:number;readonly research?:World['research']},nameContext?:StartingNameContext,authorContext?:BookAuthorContext518):BookState {
  if(world.schemaVersion<STARTING_BOOK_SCHEMA_513||!Number.isSafeInteger(identity)||identity<1||identity>2147483647||!WEAPON_QUALITIES.includes(quality))throw Error('La naissance du livre ne correspond pas à sa version ou à son identité.');
  const random=new BookRandom513(hashCombineInt(identity,0));
  random.float(100,200); // CompProperties_Book.ageYearsRange, before author.
- const author=drawBookAuthor513(identity,random,nameContext);
+ const author=drawBookAuthor513(identity,random,nameContext,world.schemaVersion,authorContext);
  // Installed names are user data and can be longer than the saved book's
  // text contract. Preserve their full credit when it fits; bound the same
  // author string in both saved author and prose when it does not.

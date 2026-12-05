@@ -12,10 +12,12 @@ import {coreSkillRecords372} from './skill-generation-372.ts';
 import {startingPawn} from './starting-pawns.ts';
 import {createPawnAppearance} from './pawn-appearance.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
+import {DRIFTER_BOOK_AUTHOR_SCHEMA_518,generateDrifterAuthor518} from './drifter-author-518.ts';
+import type {BookAuthorContext518} from './book-author-context-518.ts';
 
 /** Book.GenerateBook calls TaleData_Pawn.GenerateRandom(true), whose kind is
- * Drifter and whose default faction is Pirate. Its authors are unrelated to
- * the owner of the book. These facts are independent of player scenario. */
+ * Drifter and whose default faction is Pirate. The book's owner is not its
+ * forced author. These facts are independent of player scenario. */
 export const CORE_BOOK_AUTHOR_FACTS_513=Object.freeze({kind:'Drifter',faction:'Pirate',cryptosleepCommonality:.05,
  chemicalAddictionChance:.12,techHediffsChance:.15,apparelMoney:[90,280] as const,weaponMoney:[60,200] as const});
 
@@ -28,11 +30,14 @@ export interface GeneratedBookAuthor513 {name:string;years:number;childhood:stri
  * colour, skills and style producers. The caller owns Book's private Rand
  * block. No author is inserted into the colony or made into its owner.
  *
- * Explicit remaining adaptation: this is not the complete NPC PawnGenerator.
+ * The body below preserves the historical 513–517 producer. From 518 the
+ * separate Drifter producer owns clinical state, gear and actual context.
+ * Historical adaptation: this is not the complete NPC PawnGenerator.
  * Reuse/relations, the Drifter clinical/gear producers and their Thing-ID
  * allocations are not represented. Thus subsequent subject RESULTS are not
  * asserted identical to Core, even though their draw rules are exact. */
-export function drawBookAuthor513(identity:number,random:WorldGenerationRandom,nameContext?:StartingNameContext):GeneratedBookAuthor513 {
+export function drawBookAuthor513(identity:number,random:WorldGenerationRandom,nameContext?:StartingNameContext,version=513,context?:BookAuthorContext518):GeneratedBookAuthor513 {
+ if(version>=DRIFTER_BOOK_AUTHOR_SCHEMA_518)return generateDrifterAuthor518(identity,random,nameContext,context).credit;
  random.float(.9,1);random.float(.9,1); // Rest constructor and AddNeed.
  const sex=random.value()<.5?'male':'female';
  const age=drawStartingHumanAge446(random,'crashlanded',5500,CORE_BOOK_AUTHOR_FACTS_513.cryptosleepCommonality);

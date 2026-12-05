@@ -14,7 +14,7 @@ import type {ClassicScenarioSelection436} from './classic-start-436.ts';
  * randomly generate that addiction. Psychite remains eligible for a tribe
  * because its tea is Neolithic, regardless of yayo/flake's higher tech.
  * Neither starter PawnKind has forcedAddictions. */
-export const STARTING_ADDICTION_CHEMICALS_447=['alcohol','ambrosia','go-juice','psychite','smokeleaf','wake-up'] as const;
+export const STARTING_ADDICTION_CHEMICALS_447=['alcohol','ambrosia','go-juice','luciferium','psychite','smokeleaf','wake-up'] as const;
 export type StartingChemical447=typeof STARTING_ADDICTION_CHEMICALS_447[number];
 const toleranceChemicals:ReadonlySet<StartingChemical447>=new Set(['alcohol','ambrosia','psychite','smokeleaf']);
 const f=Math.fround;
@@ -60,13 +60,14 @@ function generatedComplication(record:MedicalRecord,chemical:StartingChemical447
  * The only Core doToGeneratedPawnIfAddicted outcome is LuciferiumHigh, which
  * cannot be selected by these factions' random pool.
  */
-export function generateStartingAddictions447(pawn:Pawn,scenario:ClassicScenarioSelection436,random:StartingBirthRandom447,factionTechLevel?:number,onAddiction?:(chemical:StartingChemical447)=>void):void {
- if(factionTechLevel!==undefined&&(!Number.isInteger(factionTechLevel)||factionTechLevel<2||factionTechLevel>5))throw Error('Initial addiction faction technology is outside the represented Core factions');
+export function generateStartingAddictions447(pawn:Pawn,scenario:ClassicScenarioSelection436,random:StartingBirthRandom447,factionTechLevel?:number|null,onAddiction?:(chemical:StartingChemical447)=>void,pawnKind?:'Drifter'):void {
+ if(factionTechLevel===null&&pawnKind!=='Drifter'||typeof factionTechLevel==='number'&&(!Number.isInteger(factionTechLevel)||factionTechLevel<2||factionTechLevel>5))throw Error('Initial addiction faction technology is outside the represented Core factions');
  if(pawn.traits?.includes('teetotaler'))return;
- const tribe=scenario==='lost-tribe',chance=f(tribe ? .05 : .06),industrial=(factionTechLevel??(tribe?2:4))>=4;
+ const tribe=scenario==='lost-tribe',chance=f(pawnKind==='Drifter'?.12:tribe ? .05 : .06),industrial=(factionTechLevel??(tribe?2:4))>=4;
  for(let index=0;index<3;index++){
   if(random.value()>=chance)break;
-  const pool=STARTING_ADDICTION_CHEMICALS_447.filter(chemical=>(industrial||chemical!=='go-juice'&&chemical!=='wake-up')&&!alreadyAddicted(pawn.health,chemical));
+  const pool=STARTING_ADDICTION_CHEMICALS_447.filter(chemical=>!alreadyAddicted(pawn.health,chemical)&&
+   (factionTechLevel===null||chemical!=='luciferium'&&(industrial||chemical!=='go-juice'&&chemical!=='wake-up')));
   if(!pool.length)break;
   const chemical=pool[random.integer(0,pool.length)]!;
   const record=pawn.health??=createMedicalRecord(0);
@@ -82,5 +83,12 @@ export function generateStartingAddictions447(pawn:Pawn,scenario:ClassicScenario
    makeTolerance(record,chemical,random.float(.1,.9));
   }
   generatedComplication(record,chemical,random);
+  if(chemical==='luciferium'){
+   // The generated-addict outcome gives the high directly. PostMake sets
+   // the healing clock. There is no physical dose or consumption receipt.
+   random.value();
+   (record.drugs395!.highs??={}).luciferium=1;
+   record.drugs395!.luciferiumHealLeft397=random.integer(15,30)*60000;
+  }
  }
 }

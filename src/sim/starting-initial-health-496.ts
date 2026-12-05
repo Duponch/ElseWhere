@@ -165,10 +165,10 @@ function installBornPart(record:MedicalRecord,part:ArtificialPartSite,kind:Artif
  record.artificialParts.sort((a,b)=>BODY_INDEX[a.part]-BODY_INDEX[b.part]);
  initialHealthChanged(record,random);
 }
-export function generateStartingTechHealth496(record:MedicalRecord,scenario:ClassicScenarioSelection436,random:StartingBirthRandom447):void {
- const tribe=scenario==='lost-tribe',money=random.float(50,tribe?50:800);
- if(random.value()>f(tribe?.02:.03))return;
- const selected=pickWeighted(techParts.filter(row=>row.price<=money&&(!tribe||!row.simple)),row=>row.price,random);
+export function generateStartingTechHealth496(record:MedicalRecord,scenario:ClassicScenarioSelection436,random:StartingBirthRandom447,pawnKind?:'Drifter'):void {
+ const tribe=scenario==='lost-tribe',poorOnly=tribe||pawnKind==='Drifter',money=random.float(50,poorOnly?50:800);
+ if(random.value()>f(pawnKind==='Drifter'?.15:tribe?.02:.03))return;
+ const selected=pickWeighted(techParts.filter(row=>row.price<=money&&(!poorOnly||!row.simple)),row=>row.price,random);
  if(!selected)return;
  const recipe=selected.recipes[random.integer(0,selected.recipes.length)]!;
  const model=medicalModel(record),sites=recipe.sites.filter(part=>{
@@ -190,8 +190,10 @@ export interface StartingInitialHealthOptions496 {
  version?:number;
  allowDeadAndDowned?:true;
  /** The PawnKind remains Colonist/Tribesperson for a generated parent. */
- factionTechLevel?:number;
+ factionTechLevel?:number|null;
  nonPlayer?:true;
+ /** The book's real NonPlayer PawnKind; not the owning player's scenario. */
+ pawnKind?:'Drifter';
  /** Transient hediff order of the accepted attempt, before gear generation. */
  onAddictions?:(chemicals:readonly StartingChemical447[])=>void;
 }
@@ -204,8 +206,8 @@ export function generateStartingInitialHealth496(pawn:Pawn,scenario:ClassicScena
   const record=pawn.health=fresh();
   const addictions:StartingChemical447[]=[];
   generateStartingOldAge496(record,age,random,!options.allowDeadAndDowned,options.version);
-  generateStartingTechHealth496(record,scenario,random);
-  generateStartingAddictions447(pawn,scenario,random,options.factionTechLevel,chemical=>addictions.push(chemical));
+  generateStartingTechHealth496(record,scenario,random,options.pawnKind);
+  generateStartingAddictions447(pawn,scenario,random,options.factionTechLevel,chemical=>addictions.push(chemical),options.pawnKind);
   initialHealthChanged(record,random);
   if(record.death||options.allowDeadAndDowned||medicalStatus(record)!=='downed'){
    const treatments=options.nonPlayer&&!record.death?tendBornNonPlayer496(record,random):0;

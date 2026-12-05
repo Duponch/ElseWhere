@@ -9,13 +9,12 @@ import {eggSpeciesForItem256} from './animal-egg-content-v256.ts';
 import {STARTING_LOOSE_APPAREL_SCHEMA_512,drawStartingLooseApparelColor512,isStartingLooseApparel512,startingLooseApparelColorRequired512,startingLooseApparelItem512,startingLooseApparelStuffs512,validStartingLooseApparelColor512,type StartingApparelStuff512} from './starting-loose-apparel-512.ts';
 import type {ActiveApparelColor383} from './apparel-active-color-383.ts';
 import type {StartingPossession501} from './starting-possessions-501.ts';
-import type {StartingOriginalRoster256} from './starting-original-roster-256.ts';
-import type {MaterialPile} from './types.ts';
+import type {MaterialPile,World} from './types.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
 import {STARTING_BOOK_SCHEMA_513,startingBookItem513,generateStartingBook513,validStartingBook513,copyStartingBook513} from './starting-books-513.ts';
 import {materializeStartingPackedPossession514,type StartingPackedFurniture514,type StartingPackedReceipt514} from './starting-packed-content-514.ts';
+import {startingBookBirth518,type BookBirthRoster518} from './starting-book-birth-518.ts';
 import type {BookState} from './book-state-295.ts';
-import type {World} from './types.ts';
 
 export interface StartingLooseItemReceipt501 extends StartingPossession501 {readonly id:number;readonly pawnId:number;readonly stuff507?:StartingWeaponStuff507;readonly stuff512?:StartingApparelStuff512;readonly color512?:ActiveApparelColor383;readonly book513?:BookState}
 
@@ -48,7 +47,10 @@ export function newStartingLoosePile501(row:StartingLooseItemReceipt501,owner:Ma
 /** Consume receipts only for the actual selected group, after its animals.
  * The ordinal is retained for a definition whose Thing cannot be created. */
 export type StartingLooseBirth501={receipt:StartingLooseItemReceipt501;pile:MaterialPile}|{receipt:StartingPackedReceipt514;packed:StartingPackedFurniture514};
-export function materializeStartingLooseItems501(world:{readonly schemaVersion:number;nextId:number;research?:World['research']},roster:{selected:readonly Pick<StartingOriginalRoster256['selected'][number],'descriptor'|'pawn'>[]},random:Pick<WorldGenerationRandom,'integer'>&Partial<Pick<WorldGenerationRandom,'value'>>,owner:MaterialPile['owner']):Array<StartingLooseBirth501|undefined> {
+type LoosePossessionWorld=Partial<Pick<World,'research'|'tick'|'gameProfile'|'climate'>>&{readonly schemaVersion:number;nextId:number};
+type LoosePossessionRoster=Partial<BookBirthRoster518>&Pick<BookBirthRoster518,'selected'>;
+export function materializeStartingLooseItems501(world:LoosePossessionWorld,roster:LoosePossessionRoster,random:Pick<WorldGenerationRandom,'integer'>&Partial<Pick<WorldGenerationRandom,'value'>>,owner:MaterialPile['owner']):Array<StartingLooseBirth501|undefined> {
+ let bookBirth:ReturnType<typeof startingBookBirth518>|undefined;
  return roster.selected.flatMap(({descriptor,pawn})=>(descriptor.possessions501??[]).map(receipt=>{
   const packed=materializeStartingPackedPossession514(world,receipt,pawn.id,random);
   if(packed)return packed;
@@ -67,7 +69,12 @@ export function materializeStartingLooseItems501(world:{readonly schemaVersion:n
   }):undefined;
   const colored:StartingLooseItemReceipt501=color512?{...row,color512}:row;
   const quality=qualityForPossession(row.def)?WEAPON_QUALITIES[random.integer(0,WEAPON_QUALITIES.length)]!:'normal';
-  const born:StartingLooseItemReceipt501=book?{...colored,book513:generateStartingBook513(book,row.id,quality,world,descriptor.nameContext)}:colored;
+  if(book&&world.schemaVersion>=518&&roster.factions&&roster.reserves&&roster.relatives&&roster.relationships&&roster.worldPawns){
+   bookBirth??=startingBookBirth518(world,{...roster,factions:roster.factions,reserves:roster.reserves,relatives:roster.relatives,
+    relationships:roster.relationships,worldPawns:roster.worldPawns});
+  }
+  const born:StartingLooseItemReceipt501=book?{...colored,book513:generateStartingBook513(book,row.id,quality,world,
+   bookBirth?bookBirth.names(descriptor.nameContext):descriptor.nameContext,bookBirth?.context)}:colored;
   const pile=newStartingLoosePile501(born,owner,world.schemaVersion,quality);
   if(!pile)throw Error('La possession choisie ne correspond pas à sa pile de naissance.');
   return {receipt:born,pile};

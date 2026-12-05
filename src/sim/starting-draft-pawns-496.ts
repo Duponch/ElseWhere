@@ -203,3 +203,9 @@ export function originalStartingRelations496(capture:CapturedStartingBirths496,v
  const proof=captures.get(capture);if(!proof)throw Error('Le registre des proches ne correspond pas au départ choisi.');
  return {...captureRepresentedOriginRelationships496(proof.state.origins,version),relatives:[...proof.state.relatives.values()]};
 }
+
+export function originalStartingBookNames518(capture:CapturedStartingBirths496):StartingNameState490|undefined {
+ const proof=captures.get(capture);
+ if(!proof)throw Error('Le registre des noms ne correspond pas au départ choisi.');
+ return proof.state.stream.nameState;
+}

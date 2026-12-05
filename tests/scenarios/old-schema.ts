@@ -127,7 +127,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * the saved person's existing typed name survives historical renumbering.
  * The schema 516 scar lottery only affects births. Keep saved clinical
  * records, including any scars that existed before this rule. Schema 517
- * changes prospective origin weights without rewriting any existing link. */
+ * changes prospective origin weights without rewriting any existing link.
+ * The birth of a new book author changes in 518. Keep all existing authors,
+ * book subjects and Thing identities verbatim in historical fixtures. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;
