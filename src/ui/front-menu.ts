@@ -826,7 +826,7 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
 
   function renderPawns():void {
     if(!worldCreation?.preview||!worldCreation.ticket){navigate('world');return;}
-    const configuration=createStartingPawnsConfiguration({seed:teamSeed,roster,onReroll:async(rows,serial)=>{
+    const configuration=createStartingPawnsConfiguration({seed:teamSeed,roster,readRelations:()=>worldCreation.startingRelations,onReroll:async(rows,serial)=>{
       const mine=worldGenerationRun;setBusy(true,'Préparation du personnage…');
       try{return await worldCreation.rerollPawn(rows,serial);}
       finally{if(mine===worldGenerationRun&&!root.hidden)setBusy(false);}

@@ -4,6 +4,7 @@ import {UI_THEME_PRESETS,uiThemeHex,readableUiInk,uiContrast,type UiTheme} from 
 import type { NativeControl, NativePage, NativeRow } from './native-contract';
 import {MAX_PREFERRED_STARTING_NAMES,PREFERRED_STARTING_INPUT_LENGTH} from '../lore/rimworld-texts.ts';
 import { createWorldCreationFlow256 } from '../ui/world-creation-flow';
+import {startingSocialRows,STARTING_RELATION_LABELS} from '../ui/starting-social-rows.ts';
 import type { WorldCreationProgress256 } from '../ui/world-creation-contract';
 import { planetGenerationStep } from '../ui/launch-progress';
 import { loadingTips, nativeTipRow } from './native-tips';
@@ -707,11 +708,15 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
         ...nativeClinicalConditionRows(health)];
       rows.push(heading('candidate-health-heading','Santé',2),...conditions.map(row=>details(row,2)));
       if(!conditions.length)rows.push(details({id:'candidate-health-none',label:'Aucun problème de santé enregistré'},2));
-      if(descriptor.relationsCounter496===undefined){
-      rows.push(heading('candidate-relations-heading','Relations',2));
-      const relationships=captureRelationshipIndex(party.relationships);let related=0;
-      for(const other of party.pawns){if(other.id===pawn.id)continue;const kinds=relationshipKinds(relationships,pawn.id,other.id);if(kinds.length){related++;rows.push(details({id:`relationship-${other.id}`,label:other.name,value:kinds.map(kind=>({parent:'Parent',child:'Enfant',sibling:'Fratrie',lover:'Partenaire',fiance:'Fiancé·e',spouse:'Conjoint','ex-lover':'Ancien partenaire','ex-spouse':'Ancien conjoint'})[kind]).join(', ')},2));}}
-      if(!related)rows.push(details({id:'candidate-relations-none',label:'Aucun lien connu dans l’équipe choisie'},2));
+      if(descriptor.birthId496!==undefined){
+        const known=startingSocialRows(flow?.startingRelations??[],roster,descriptor.birthId496);
+        if(known.length)rows.push(heading('candidate-relations-heading','Relations',2),...known.map(row=>
+          details({id:`relationship-${row.id}`,label:row.name,value:row.relation},2)));
+      }else{
+        rows.push(heading('candidate-relations-heading','Relations',2));
+        const relationships=captureRelationshipIndex(party.relationships);let related=0;
+        for(const other of party.pawns){const kinds=relationshipKinds(relationships,pawn.id,other.id);if(kinds.length){related++;rows.push(details({id:`relationship-${other.id}`,label:other.name,value:kinds.map(kind=>STARTING_RELATION_LABELS[kind]).join(', ')},2));}}
+        if(!related)rows.push(details({id:'candidate-relations-none',label:'Aucun lien connu dans l’équipe choisie'},2));
       }
       BACKGROUND_SKILL_IDS.forEach(skill=>{
         const usable=party.pawns.filter(person=>!backgroundSkillRefusal(person,skill));

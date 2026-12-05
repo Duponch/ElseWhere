@@ -39,11 +39,15 @@ test('candidate preparation is bound to the held draft and refuses unowned or st
  expect(sent.command.input.preferredNames).toEqual(['Mara Lierre Val']);
  const roster=Array.from({length:8},(_,index)=>({serial:index+1,generation:0,birthCounter447:index*1000,birthId496:1007+index}));
  const party=startingOriginalRequestFromRoster256(7,roster);
- f.worker.deliver({type:'reply',id:mockRequestId298(sent),ok:true,data:JSON.stringify(party)});
- expect(await pending).toEqual(party);
+ const reply={party,relations:[{candidateId:1007,otherId:1008,name:'Aline',kinds:['sibling']}]};
+ f.worker.deliver({type:'reply',id:mockRequestId298(sent),ok:true,data:JSON.stringify(reply)});
+ expect(await pending).toEqual(reply);
  const invalid=f.client.prepareWorldDraftPawns496({kind:'reroll',roster,serial:1}),bad=f.worker.requests.at(-1)!;
  const refused=expect(invalid).rejects.toThrow('personnes est perdue');
- f.worker.deliver({type:'reply',id:mockRequestId298(bad),ok:true,data:JSON.stringify(actualParty())});await refused;
+ f.worker.deliver({type:'reply',id:mockRequestId298(bad),ok:true,data:JSON.stringify({party:actualParty(),relations:[]})});await refused;
+ const forged=f.client.prepareWorldDraftPawns496({kind:'reroll',roster,serial:1}),badSocial=f.worker.requests.at(-1)!;
+ const refusesUnknown=expect(forged).rejects.toThrow('personnes est perdue');
+ f.worker.deliver({type:'reply',id:mockRequestId298(badSocial),ok:true,data:JSON.stringify({...reply,relations:[{...reply.relations[0],candidateId:999}]})});await refusesUnknown;
  expect(decoder.adopted).toBe(0);f.client.dispose();
 });
 

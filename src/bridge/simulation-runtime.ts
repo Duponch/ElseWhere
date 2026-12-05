@@ -1,4 +1,5 @@
-import {prepareStartingDraftPawns496,rerollStartingDraftPawns496} from '../sim/starting-draft-pawns-496.ts';
+import {prepareStartingDraftPawns496,rerollStartingDraftPawns496,observeStartingDraftOrigins519} from '../sim/starting-draft-pawns-496.ts';
+import {startingSocialPreview} from '../sim/starting-social-preview.ts';
 import {isActualViewRequest301} from './actual-view-wire-301.ts';
 import {captureStartingWorldNames491} from '../sim/starting-world-names-491.ts';
 import {setActualView301} from '../sim/actual-view-301.ts';
@@ -451,7 +452,9 @@ async function handleWorldDraft256(request:DraftRequest256):Promise<void> {
    const party=command.kind==='prepare'?prepareStartingDraftPawns496(d.draft,scenario,{...command.input,...d.request.player.scenario==='tutorial'?{capableOfViolence:true}:{}}):
     command.kind==='reroll'?rerollStartingDraftPawns496(d.draft,command.roster,command.serial):undefined;
    if(!party)throw Error('Commande de préparation des personnes inconnue.');
-   send({type:'reply',id:request.id,ok:true,data:JSON.stringify(party)});return;
+   const {people,links}=observeStartingDraftOrigins519(d.draft);
+   const preview=startingSocialPreview(party,people,links,d.draft.factions.leaders.map(owner=>owner.pawn.id));
+   send({type:'reply',id:request.id,ok:true,data:JSON.stringify(preview)});return;
   }
   if(request.type==='world-draft-confirm'){
    const site=request.request;if(creatingDraftColony||!site||site.generation!==d.generation||site.key!==d.key||!validGeographicCreationSize262(site.size)||!validGeographicCreationSeason262(site.season)||request.geographyId!==d.geographyId)throw Error('Cette préparation ne correspond pas au lieu confirmé.');

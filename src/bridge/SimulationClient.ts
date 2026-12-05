@@ -9,6 +9,7 @@ import {WORLD_FACTION_DEFINITIONS_256,isWorldFactionDef256} from '../sim/world-f
 import type {DraftGeographyPreview256} from '../sim/world-geography-owner-256';
 import type {WorldCreationRequest256,WorldCreationPreview256,WorldCreationProgress256,WorldCreationSiteRequest256,WorldCreationTicket256} from '../ui/world-creation-contract';
 import {validStartingOriginalRequest256,type StartingOriginalRequest256} from '../sim/starting-original-request-256';
+import {validStartingPawnsPreview,type StartingPawnsPreview} from '../sim/starting-social-preview.ts';
 import {planetTileCount} from '../sim/planet-geography-256';
 import type {CampaignSummary,SettlementLimit} from '../sim/world-map-state';
 import {validSettlementLimit} from '../sim/world-map-options';
@@ -461,13 +462,13 @@ export class SimulationClient {
     if(this.worldDraft!==before||!validDraftTicket256(ticket)||ticket.generation!==request.generation||ticket.key!==request.key||ticket.tile!==request.tile||ticket.size!==request.size||ticket.season!==request.season||!sameDraftPlayer256(ticket.player,before.preview.request.player))throw Error('Confirmation de lieu périmée. Générez le monde à nouveau.');
     const confirmed={...ticket,player:{...ticket.player}};Object.freeze(confirmed.player);Object.freeze(confirmed);before.ticket=confirmed;return {...confirmed,player:{...confirmed.player}};
   }
-  async prepareWorldDraftPawns496(command:import('../sim/starting-draft-pawns-496').StartingDraftPawnsCommand496):Promise<StartingOriginalRequest256> {
+  async prepareWorldDraftPawns496(command:import('../sim/starting-draft-pawns-496').StartingDraftPawnsCommand496):Promise<StartingPawnsPreview> {
     const before=this.worldDraft;
     if(!before||before.starting)throw Error('La préparation du monde est perdue.');
     const raw=await this.request({type:'world-draft-pawns',generation:before.preview.generation,key:before.preview.key,command:structuredClone(command)});
-    const request:unknown=JSON.parse(raw??'null');
-    if(this.worldDraft!==before||before.starting||!validStartingOriginalRequest256(request)||request.roster.some(row=>row.birthId496===undefined))throw Error('La préparation des personnes est perdue.');
-    return request;
+    const preview:unknown=JSON.parse(raw??'null');
+    if(this.worldDraft!==before||before.starting||!validStartingPawnsPreview(preview)||preview.party.roster.some(row=>row.birthId496===undefined))throw Error('La préparation des personnes est perdue.');
+    return preview;
   }
   hasConfirmedWorldDraft256(ticket:WorldCreationTicket256):boolean {const d=this.worldDraft,t=d?.ticket;return !this.stopped&&!this.fault&&!d?.starting&&!!t&&validDraftTicket256(ticket)&&t.ticket===ticket.ticket&&t.generation===ticket.generation&&t.key===ticket.key&&t.tile===ticket.tile&&t.size===ticket.size&&t.season===ticket.season&&sameDraftPlayer256(t.player,ticket.player);}
   async startWorldDraft256(ticket:WorldCreationTicket256,startingParty:StartingOriginalRequest256,context:{signal:AbortSignal;onProgress:(progress:WorldCreationProgress256)=>void}):Promise<void> {
