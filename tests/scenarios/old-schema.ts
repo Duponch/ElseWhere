@@ -154,7 +154,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * Schema 536 preserves actual animal frostbite for strict historical refusal.
  * Save the animal before the first wound to build a neutral fixture.
  * Schema 537 changes the next thermal opportunity. Existing burns were
- * already valid in historical saves and remain part of the fixture. */
+ * already valid in historical saves and remain part of the fixture.
+ * Schema 538 keeps a prison-break Lord and its member links for historical
+ * rejection. Fixtures exercising historical starts save before the revolt. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

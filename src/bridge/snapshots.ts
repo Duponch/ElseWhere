@@ -267,7 +267,7 @@ import { validCorpseShape } from '../sim/corpse-save.ts';
 import { validGunWorkShape } from '../sim/gun-work.ts';
 import { validUnfinishedShape } from '../sim/unfinished.ts';
 import { validApparelShape } from '../sim/apparel-save.ts';
-import { validPrisonerPawnShape,validPrisonBreakBindings } from '../sim/prisoner-save.ts';
+import { validPrisonerPawnShape,validPrisonBreakBindings,validPrisonBreakLords538 } from '../sim/prisoner-save.ts';
 import { validWeaponShape } from '../sim/equipment-save.ts';
 import { pileMaxHp } from '../sim/thing-damage-rules.ts';
 import {validateSnowTransport} from '../sim/snow-save.ts';
@@ -1493,6 +1493,7 @@ export class SnapshotDecoder {
       if((isCrashedShipKind462(s.kind)||Object.hasOwn(s,'crashedShip462'))&&!validCrashedShipBuilding462(s,message.world.schemaVersion,message.world))return resync('Fragment écrasé invalide ou futur.');
     }
     if(!validBlindSmoke402(message.world,message.world.schemaVersion))return resync('Grille de fumée invalide.');
+    if(!validPrisonBreakLords538(message.world,message.world.schemaVersion))return resync('Groupe de révolte invalide ou futur.');
     if(Object.hasOwn(message.world,'bombWaves')&&(!Array.isArray(message.world.bombWaves)||message.world.bombWaves.some(w=>!validBombWaveShape(w,message.world.schemaVersion,isCorePhysicalSchema297(Number(message.world.schemaVersion))?effectiveCore297(message.world):undefined))))return resync('Forme de vague Bomb invalide.');
     let hasDraftedTend=false;const forcedConsumers:Pawn[]=[];
     let billCargoPickups:Pawn[]|undefined,readBillPile:((id:number)=>MaterialPile|undefined)|undefined;
@@ -1862,6 +1863,7 @@ export class SnapshotDecoder {
     if(!validEmpStructureTransport(next,next.schemaVersion)||!validEmpProductionTransport(next,next.schemaVersion))return resync('État EMP ou production future invalide.');
     for(const pawn of next.pawns)if('assist482' in pawn&&(next.schemaVersion<482||!next.assistColony482)||!validWorldAffiliationFields259(pawn as unknown as Record<string,unknown>,next.schemaVersion)||pawn.prisonerHistory259&&!validPrisonerStateRecord259(pawn.prisonerHistory259,next.schemaVersion,next,true)||!validPrisonerPawnShape(pawn as unknown as Record<string,unknown>,next.schemaVersion,next))return resync('Prisonnier, geôlier ou provenance de recrutement invalide.');
     if(!validPrisonBreakBindings(next,next.schemaVersion))return resync('Révolte de prisonniers et service médical simultanés.');
+    if(!validPrisonBreakLords538(next,next.schemaVersion))return resync('Groupe de révolte invalide ou futur.');
     if(validateMental(next,next.schemaVersion).length||next.schemaVersion>=192&&validateMelee(next).length)return resync('Cible de crise mentale ou autorité de mêlée incohérente.');
     if(!validMechSalvageLedger(next,next.schemaVersion)||validateMechanoidRaids(next,next.schemaVersion).length)return resync('Récupération ou mandat mécanique invalide.');
     const mechanicalCorpseIds=new Set<number>();
