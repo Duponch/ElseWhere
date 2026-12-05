@@ -1,5 +1,6 @@
 import {isNewMetalKnife502} from './metal-knife-content-502.ts';
 import {PRISON_BREAK_REGIONS_SCHEMA_543} from './prison-break-regions-543.ts';
+import {PRISON_BREAK_RWS_SCHEMA_547} from './prison-break-rws-547.ts';
 import {validExecutionWardShape364} from './execute-release-364.ts';
 import {isResistanceKind334,resistanceBounds334} from './prisoner-resistance-334.ts';
 import {isSchema272OrLater} from './schema-compatibility-257.ts';
@@ -30,18 +31,19 @@ const cell=(v:unknown,w:Pick<World,'width'|'height'>):v is Cell=>object(v)&&Obje
 const edge=(v:Cell,w:Pick<World,'width'|'height'>)=>v.x===0||v.z===0||v.x===w.width-1||v.z===w.height-1;
 const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
 
-function validBreakout(value:unknown,version:number,capturedAt:number,w:World):boolean {
+function validBreakout(value:unknown,version:number,capturedAt:number,w:World,source:boolean):boolean {
   if(value===undefined)return true;
   if(version<204||!object(value)||!keys(value,['rng','lastAt','active'])||!integer(value.rng,1,0xffffffff)
     ||value.lastAt!==undefined&&!integer(value.lastAt,capturedAt,w.tick))return false;
   const active=value.active;
   if(active===undefined)return true;
-  if(!object(active)||!integer(active.startedAt,capturedAt,w.tick)||active.startedAt!==value.lastAt||!integer(active.initiatorId,1,w.nextId-1))return false;
+  if(!object(active)||!integer(active.startedAt,Math.max(0,capturedAt),w.tick)||active.startedAt!==value.lastAt||
+    !(integer(active.initiatorId,1,w.nextId-1)||source&&active.initiatorId===null&&Object.hasOwn(active,'lordId538')))return false;
   if(!Object.hasOwn(active,'lordId538'))return Object.keys(active).length===2&&keys(active,['startedAt','initiatorId']);
   return version>=PRISON_BREAK_LORD_SCHEMA_538&&Object.keys(active).length===3&&keys(active,['startedAt','initiatorId','lordId538'])&&integer(active.lordId538,1,w.nextId-1);
 }
 
-export function validPrisonBreakLords538(w:Pick<World,'prisonBreakLords538'|'pawns'|'nextId'|'tick'|'width'|'height'>,version:number,occupied?:Set<number>):boolean {
+export function validPrisonBreakLords538(w:Pick<World,'prisonBreakLords538'|'pawns'|'nextId'|'tick'|'width'|'height'|'phaseCore297'>,version:number,occupied?:Set<number>):boolean {
   const field=Object.getOwnPropertyDescriptor(w,'prisonBreakLords538');
   if(!field)return !('prisonBreakLords538' in w);
   if(version<PRISON_BREAK_LORD_SCHEMA_538||!field.enumerable||!Object.hasOwn(field,'value')||!Array.isArray(field.value)
@@ -49,13 +51,22 @@ export function validPrisonBreakLords538(w:Pick<World,'prisonBreakLords538'|'paw
   const lords:unknown[]=field.value;
   const byId=new Map(w.pawns.map(p=>[p.id,p])),registered=new Set<number>(),members=new Set<number>();
   const historicalStarts=version<PRISON_BREAK_REGIONS_SCHEMA_543?new Set<string>():undefined;
+  const sourceIds=new Set<number>();
   const positiveId=(id:unknown):id is number=>integer(id,1,w.nextId-1);
   for(const lord of lords){
-    if(!object(lord)||Object.keys(lord).length!==8||!keys(lord,['id','startedAt','initiatorId','memberIds','sapperId','phase','gathering','exit'])
+    if(!object(lord))return false;
+    const source=Object.hasOwn(lord,'rwsSource547');
+    if(Object.keys(lord).length!==(source?9:8)||!keys(lord,['id','startedAt','initiatorId','memberIds','sapperId','phase','gathering','exit',...(version>=PRISON_BREAK_RWS_SCHEMA_547?['rwsSource547']:[])])
       ||!positiveId(lord.id)||byId.has(lord.id)||registered.has(lord.id)||occupied?.has(lord.id)||!integer(lord.startedAt,0,w.tick)
-      ||!positiveId(lord.initiatorId)||lord.sapperId!==null&&lord.sapperId!==lord.initiatorId||typeof lord.phase!=='string'||!['gather','escape','exit'].includes(lord.phase)
+      ||!(positiveId(lord.initiatorId)||source&&lord.initiatorId===null)||lord.sapperId!==null&&lord.sapperId!==lord.initiatorId||typeof lord.phase!=='string'||!['gather','escape','exit'].includes(lord.phase)
       ||!cell(lord.gathering,w)||!cell(lord.exit,w)||!edge(lord.exit,w)
       ||!Array.isArray(lord.memberIds)||!lord.memberIds.length||lord.memberIds.length>w.pawns.length)return false;
+    if(source){
+      const r=lord.rwsSource547,now=w.tick*10+(w.phaseCore297??0);
+      if(!object(r)||Object.keys(r).length!==3||!keys(r,['lordId','startedAtCore','phaseAtCore'])||!integer(r.lordId,0,2147483647)||sourceIds.has(r.lordId)||
+        !integer(r.startedAtCore,0,now)||!integer(r.phaseAtCore,r.startedAtCore,now)||Math.floor(r.startedAtCore/10)!==lord.startedAt||lord.initiatorId!==lord.sapperId)return false;
+      sourceIds.add(r.lordId);
+    }
     if(historicalStarts){
       const start=`${lord.initiatorId}:${lord.startedAt}`;
       if(historicalStarts.has(start))return false;
@@ -64,7 +75,7 @@ export function validPrisonBreakLords538(w:Pick<World,'prisonBreakLords538'|'paw
     for(const id of lord.memberIds){
       if(!positiveId(id)||members.has(id))return false;
       const prisoner=byId.get(id)?.prisoner,active=prisoner?.breakout?.active;
-      if(!active||active.lordId538!==lord.id||active.startedAt!==lord.startedAt||active.initiatorId!==lord.initiatorId
+      if(!active||active.lordId538!==lord.id||active.startedAt!==lord.startedAt||active.initiatorId!==lord.initiatorId||source&&prisoner?.rwsCapture547!==true
         ||lord.phase!=='exit'&&prisoner?.escape!==undefined)return false;
       members.add(id);
     }
@@ -104,13 +115,17 @@ export function validPrisonBreakBindings(w:World,version:number):boolean {
 /** Same dossier shape, also used for the real dormant former-prisoner record.
  * Detached conversation history may predate today; no chat is replayed. */
 export function validPrisonerStateRecord259(s:unknown,version:number,w:World,detached=false):boolean {
-  if(!object(s)||!keys(s,['capturedAt','initialResistance','resistance','mode','lastChatTick','chatDay','chatCount','rng','escape',...(version>=202?['releasedAt']:[]),...(version>=204?['breakout']:[]),...(version>=334?['kind334']:[])])
-    ||!integer(s.capturedAt,0,w.tick)||s.kind334!==undefined&&!isResistanceKind334(s.kind334)||!integer(s.initialResistance,...resistanceBounds334(s.kind334))||typeof s.resistance!=='number'||!Number.isFinite(s.resistance)||s.resistance<0||s.resistance>s.initialResistance
+  if(!object(s))return false;
+  const source=Object.hasOwn(s,'rwsCapture547');
+  if(!keys(s,['capturedAt','initialResistance','resistance','mode','lastChatTick','chatDay','chatCount','rng','escape',...(version>=202?['releasedAt']:[]),...(version>=204?['breakout']:[]),...(version>=334?['kind334']:[]),...(version>=PRISON_BREAK_RWS_SCHEMA_547?['rwsCapture547']:[])])
+    ||!(source?s.rwsCapture547===true&&s.capturedAt===-1&&s.initialResistance===-1&&s.kind334===undefined:integer(s.capturedAt,0,w.tick)&&
+      (s.kind334===undefined||isResistanceKind334(s.kind334))&&integer(s.initialResistance,...resistanceBounds334(s.kind334)))
+    ||typeof s.resistance!=='number'||!Number.isFinite(s.resistance)||s.resistance<0||s.resistance>(source?Number.MAX_SAFE_INTEGER:Number(s.initialResistance))
     ||typeof s.mode!=='string'||!['maintain','reduce','recruit',...(version>=202?['release']:[]),...(version>=364?['execute']:[])].includes(s.mode)||!integer(s.rng,1,0xffffffff)||!integer(s.chatDay,0,prisonDay(w))||(!detached&&s.chatDay!==prisonDay(w))||!integer(s.chatCount,0,2)
-    ||s.lastChatTick!==undefined&&!integer(s.lastChatTick,s.capturedAt,w.tick)||s.chatCount>0&&s.lastChatTick===undefined
+    ||s.lastChatTick!==undefined&&!integer(s.lastChatTick,Math.max(0,Number(s.capturedAt)),w.tick)||s.chatCount>0&&s.lastChatTick===undefined
     ||s.escape!==undefined&&(!cell(s.escape,w)||!edge(s.escape,w))
-    ||s.releasedAt!==undefined&&(!integer(s.releasedAt,s.capturedAt,w.tick)||s.mode!=='release'||s.lastChatTick!==undefined&&Number(s.lastChatTick)>s.releasedAt)
-    ||!validBreakout(s.breakout,version,s.capturedAt,w))return false;
+    ||s.releasedAt!==undefined&&(!integer(s.releasedAt,Math.max(0,Number(s.capturedAt)),w.tick)||s.mode!=='release'||s.lastChatTick!==undefined&&Number(s.lastChatTick)>s.releasedAt)
+    ||!validBreakout(s.breakout,version,Number(s.capturedAt),w,source))return false;
   return !detached||!object(s)||s.escape===undefined&&(!object(s.breakout)||s.breakout.active===undefined);
 }
 
@@ -129,7 +144,9 @@ export function validPrisonerPawnShape(p:Record<string,unknown>,version:number,w
   if(active&&!validActiveBreakoutPawn(p as unknown as Pawn))return false;
   if(object(p.melee)&&object(p.melee.order)&&p.melee.order.auto==='prison-break'&&!active)return false;
   const r=p.recruitment;
-  if(r!==undefined&&(!object(r)||!keys(r,['capturedAt','recruitedAt','fromFaction','raidGroup'])||!integer(r.capturedAt,0,w.tick)||!integer(r.recruitedAt,r.capturedAt,w.tick)||r.fromFaction!=='outlaws'&&!(version>=384&&r.fromFaction==='outlanders'&&r.raidGroup===undefined)||r.raidGroup!==undefined&&!integer(r.raidGroup,1)))return false;
+  if(r!==undefined&&(!object(r)||!keys(r,['capturedAt','recruitedAt','fromFaction','raidGroup',...(version>=PRISON_BREAK_RWS_SCHEMA_547?['rwsCapture547']:[])])||
+    !(Object.hasOwn(r,'rwsCapture547')?r.rwsCapture547===true&&r.capturedAt===-1&&r.raidGroup===undefined:integer(r.capturedAt,0,w.tick))||
+    !integer(r.recruitedAt,Math.max(0,Number(r.capturedAt)),w.tick)||r.fromFaction!=='outlaws'&&!(version>=384&&r.fromFaction==='outlanders'&&r.raidGroup===undefined)||r.raidGroup!==undefined&&!integer(r.raidGroup,1)))return false;
   if(colony&&object(r)&&(Number(r.recruitedAt)>Number(s.capturedAt)||r.raidGroup!==undefined&&(!w.raids||Number(r.raidGroup)>w.raids.serial)))return false;
   const t=p.ward;if(t===undefined)return true;
   if(!object(t)||!integer(t.patientId,1,w.nextId-1)||!cell(t.spot,w))return false;
@@ -146,9 +163,10 @@ function validateDepartures(w:World,version:number,ids:Set<number>):string[] {
   if(!Array.isArray(departures)||departures.length>w.width*w.height)return ['Invalid prisoner departures.'];
   const errors:string[]=[];
   for(const d of departures){
-    if(!object(d)||!keys(d,['pawnId','name','capturedAt','tick','cell','items',...(version>=202?['reason','releasedAt']:[])])||!integer(d.pawnId,1,w.nextId-1)||ids.has(d.pawnId)||typeof d.name!=='string'||!d.name.trim()||d.name.length>80
-      ||!integer(d.capturedAt,0,w.tick)||!integer(d.tick,d.capturedAt,w.tick)||!cell(d.cell,w)||!edge(d.cell,w)||!Array.isArray(d.items)||d.items.length>32768
-      ||(d.reason===undefined?d.releasedAt!==undefined:d.reason!=='released'||!integer(d.releasedAt,d.capturedAt,d.tick))){errors.push('Invalid prisoner departure.');continue;}
+    if(!object(d)||!keys(d,['pawnId','name','capturedAt','tick','cell','items',...(version>=202?['reason','releasedAt']:[]),...(version>=PRISON_BREAK_RWS_SCHEMA_547?['rwsCapture547']:[])])||!integer(d.pawnId,1,w.nextId-1)||ids.has(d.pawnId)||typeof d.name!=='string'||!d.name.trim()||d.name.length>80
+      ||!(Object.hasOwn(d,'rwsCapture547')?d.rwsCapture547===true&&d.capturedAt===-1:integer(d.capturedAt,0,w.tick))||
+      !integer(d.tick,Math.max(0,Number(d.capturedAt)),w.tick)||!cell(d.cell,w)||!edge(d.cell,w)||!Array.isArray(d.items)||d.items.length>32768
+      ||(d.reason===undefined?d.releasedAt!==undefined:d.reason!=='released'||!integer(d.releasedAt,Math.max(0,Number(d.capturedAt)),d.tick))){errors.push('Invalid prisoner departure.');continue;}
     ids.add(d.pawnId);let valid=true;
     for(const item of d.items){
       if(!object(item)||!keys(item,['id','kind','item','quantity','owner','apparel','weapon'])||!integer(item.id,1,w.nextId-1)||ids.has(item.id)||!object(item.owner)||!keys(item.owner,['type','pawnId'])||item.owner.pawnId!==d.pawnId

@@ -9,6 +9,8 @@ import { isResistanceKind334,resistanceBounds334 } from './prisoner-resistance-3
 export type PrisonerMode='maintain'|'reduce'|'recruit'|'release'|'execute';
 export interface PrisonerState {
   capturedAt:number;initialResistance:number;resistance:number;mode:PrisonerMode;
+  /** RWS supplies neither capture date nor original resistance. Both are -1. */
+  rwsCapture547?:true;
   lastChatTick?:number;chatDay:number;chatCount:number;rng:number;escape?:Cell;releasedAt?:number;breakout?:PrisonBreakState;
   /** Schema 334: the captured raider's kind, whose Core range bounded the draw. */
   kind334?:import('./raid-state.ts').RaidRole;

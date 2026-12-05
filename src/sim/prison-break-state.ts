@@ -4,7 +4,7 @@ import type { Pawn,World } from './types.ts';
 export interface PrisonBreakState {
   rng:number;
   lastAt?:number;
-  active?:{startedAt:number;initiatorId:number;lordId538?:number};
+  active?:{startedAt:number;initiatorId:number|null;lordId538?:number};
 }
 
 export const PRISON_BREAK_CHECK_INTERVAL=250;

@@ -168,7 +168,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * Schema 544 derives the Lord's avoidance from the existing map and mandate.
  * Schema 545 keeps the step counter and the exact noise timestamp for
  * historical refusal. Before any step, migration leaves the pawn intact.
- * Schema 546 keeps the actual Smart introduction for historical refusal. */
+ * Schema 546 keeps the actual Smart introduction for historical refusal.
+ * Schema 547 keeps the RWS prison record and its source Lord for strict
+ * historical refusal. Native prisoners do not gain any field on migration. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

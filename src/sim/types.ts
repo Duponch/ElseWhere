@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 546 as const;
+export const SCHEMA_VERSION = 547 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -142,7 +142,7 @@ export interface Pawn extends Cell {serviceTask439?:import('./service-order-stat
   firefighting?:import('./fire-rules.ts').FirefightingTask;
   burning?:import('./fire-rules.ts').BurningReaction;
   prisoner?:import('./prisoner-state.ts').PrisonerState;
-  recruitment?:{capturedAt:number;recruitedAt:number;fromFaction:'outlaws'|'outlanders';raidGroup?:number};
+  recruitment?:{capturedAt:number;recruitedAt:number;fromFaction:'outlaws'|'outlanders';raidGroup?:number;rwsCapture547?:true};
   ward?:import('./prisoner-state.ts').WardTask;
   hunting?:import('./hunting-state.ts').HuntingTask;
   heatRefuge?:import('./heat-refuge.ts').HeatRefuge;

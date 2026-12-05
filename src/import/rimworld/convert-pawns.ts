@@ -41,6 +41,7 @@ import {HUMAN_YEAR_TICKS} from '../../sim/human-age.ts';
 import {sourceWildHuman470,adoptImportedWildHuman470} from './import-wild-human-470.ts';
 import {prepareHumanAssaults480} from './import-human-assaults-480.ts';
 import {prepareAssistColony482} from './import-assist-colony-482.ts';
+import {preparePrisonBreaks547} from './import-prison-breaks-547.ts';
 import {equippedMedicalStatus402} from '../../sim/health-rules.ts';
 import {SLEEP_CLAMOR_SCHEMA_545} from '../../sim/sleep-clamor-state-545.ts';
 import type {ScarPain} from '../../sim/injury-rules.ts';
@@ -53,6 +54,7 @@ export function importPeople(ctx:ImportContext):void {
  const colonists:{thing:RwsThing;pawn:Pawn}[]=[];const animals:{thing:RwsThing;animal:WildAnimal}[]=[];
  const assault=prepareHumanAssaults480(ctx);
  const assist=prepareAssistColony482(ctx,assault?.byPawn.size??0);
+ const escape=preparePrisonBreaks547(ctx,(assault?.byPawn.size??0)+(assist?.byPawn.size??0));
  for(const t of map.things){
   if(t.cls!=='Pawn'||!t.pos)continue;
   const race=t.def,kind=text(t.node,'kindDef')??race;
@@ -65,6 +67,10 @@ export function importPeople(ctx:ImportContext):void {
     continue;
    }
    const guest=child(t.node,'guest'),host=text(guest,'hostFaction'),prisoner=text(guest,'guestStatus')==='Prisoner'||!!host&&host===player&&t.faction!==player;
+   if(prisoner&&escape?.has(t)){
+    const pawn=importColonist(ctx,t,colonists.length,true);
+    escape.attach(pawn,t);notes.countAfter('colonists');notes.def('colonists',kind,'adapted','détenu en révolte');continue;
+   }
    if(prisoner){notes.def('colonists',kind,'dropped',undefined,NON_COLONIST_NOTE.prisoner);continue;}
    if(assault?.byPawn.has(t.id)){
     const pawn=importColonist(ctx,t,colonists.length,true);
@@ -97,6 +103,7 @@ export function importPeople(ctx:ImportContext):void {
  }
  assault?.publish();
  assist?.publish();
+ escape?.publish();
  // Beds and their owners.
  for(const t of map.things){
   if(t.cls!=='Building_Bed')continue;const bedId=ctx.thingIds.get(t.id),bed=ctx.w.structures.find(s=>s.id===bedId);if(!bed)continue;
