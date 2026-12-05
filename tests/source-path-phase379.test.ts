@@ -80,6 +80,31 @@ test('canonical phase messages stay exact across consumed paths, Full resets and
  }
 });
 
+test('a retained path stays in the confirmed comparison when the next live path has a new identity',()=>{
+ const world=fixture(),pawn=world.pawns[0]!,owner={},publisher=new SourceMotionPhasePublisher297(owner);
+ const setPath=(path:Cell[])=>{pawn.path=withJournalTerrainReadScope(owner,()=>markActorPathCreated297(path));};
+ setPath(points());
+ new TerrainJournalSnapshotEncoder().encode(world,0,6,true);
+ publisher.commitFull(publisher.prepareFull(world,1,1,[],coreMapId297(world),'frontier'),1000);
+ const publish=(core:number)=>{
+  world.phaseCore297=core;
+  publisher.observe({core,actorsChanged:[pawn.id],projectileEvents:{upserted:[],removed:[]},requiresFull:false},false,2000+core);
+  const prepared=publisher.preparePhase(world,[],6);
+  publisher.commitPhase(prepared,3000+core);
+  return prepared.packet;
+ };
+ expect(publish(1).actors.find(row=>row.id===pawn.id)?.fields.path).toStrictEqual(points());
+ pawn.planCooldown++;
+ const compact=publish(2);
+ expect(compact.actors.find(row=>row.id===pawn.id)?.fields.path).toStrictEqual([]);
+ expect(compact.paths297).toContainEqual({id:pawn.id,keep:10});
+ setPath(structuredClone(pawn.path));
+ expect(publish(3).actors.some(row=>row.id===pawn.id)).toBe(false);
+ const changed=structuredClone(pawn.path);changed.at(-1)!.x++;
+ setPath(changed);
+ expect(publish(4).actors.find(row=>row.id===pawn.id)?.fields.path).toStrictEqual(changed);
+});
+
 test('uniform finite path suffix extents and heterogeneous fallbacks retain the complete Core copy contract',()=>{
  const world=fixture(),pawn=world.pawns[0]!;
  for(const source of [points(128),[{x:1,z:2,extra:{nested:1}},...points(127)]]){

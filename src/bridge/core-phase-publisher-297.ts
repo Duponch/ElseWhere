@@ -10,9 +10,16 @@ import {effectiveCore297} from '../sim/core-phase-297';
 import {coreAnchor297,coreMapId297,sameCoreLayout297,validCoreAudioCues297} from './core-phase-data-297';
 import type {CoreActorProjection297,CorePhaseAnchor297,CorePhaseEnvelope297,CoreFullPhaseMetadata297,CoreProjectileEvents297,CoreProjectileTrace297,CoreMotionPatch297,CoreHumanPose297,CoreDoorPatch297,CorePilePatch297,CorePathKeep297,CoreAnimalMeal297} from './core-phase-projection-297';
 import {structureById} from '../sim/structure-navigation';
-import {captureCoreActorFast297,captureCoreActorHeldPath297,frozenDataCopy297,sameCapturedActor297,withCapturedCoreActorPath297} from './core-frozen-copy-297';
+import {captureCoreActorFast297,captureCoreActorHeldPath297,frozenDataCopy297,sameCapturedActor297} from './core-frozen-copy-297';
 
 type PriorTrack={sources:readonly PresentationSegment[];values:readonly PresentationSegment[]};
+type ActorPath297=Readonly<CoreActorProjection297['fields']['path']>;
+interface SentActor297 {
+ readonly row:CoreActorProjection297;
+ readonly path:ActorPath297;
+ /** Reference to the source cells used to prove a retained path suffix. */
+ readonly cells:unknown;
+}
 const own=Object.hasOwn;
 type PileBaseline297=Map<number,Readonly<MaterialPile>>;
 interface FullPilePreparation297 {readonly baseline:PileBaseline297;readonly updates?:readonly CorePilePatch297[];readonly commit?:()=>void}
@@ -24,6 +31,12 @@ function sameCoreValue297(a:unknown,b:unknown):boolean {
  if(Object.is(a,b))return true;if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;
  if(Array.isArray(a))return Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>sameCoreValue297(v,b[i]));
  if(Array.isArray(b))return false;const x=Object.keys(a),y=Object.keys(b);return x.length===y.length&&x.every((k,i)=>k===y[i]&&sameCoreValue297((a as Record<string,unknown>)[k],(b as Record<string,unknown>)[k]));
+}
+function sameSentActor297(before:SentActor297,row:CoreActorProjection297,path:ActorPath297):boolean {
+ const a=before.row.fields as unknown as Readonly<Record<string,unknown>>,b=row.fields as unknown as Readonly<Record<string,unknown>>;
+ const keys=Object.keys(a),next=Object.keys(b);
+ return keys.length===next.length&&keys.every((key,index)=>key===next[index]&&
+  (key==='path'?sameCoreValue297(before.path,path):sameCoreValue297(a[key],b[key])));
 }
 /** How many cells of the path the renderer holds remain, when the live path is
  * exactly its tail; -1 otherwise. `path` is the owned copy the renderer holds
@@ -52,8 +65,8 @@ export class CorePhasePublisher297 {
   if(heldPath)return captureCoreActorHeldPath297(kind,index,actor);
   return kind==='human'?captureCoreActorFast297('human',index,actor as Pawn):kind==='animal'?captureCoreActorFast297('animal',index,actor as WildAnimal):captureCoreActorFast297('mechanical',index,actor as Mechanoid);
  }
- protected sameActor297(kind:CoreActorProjection297['kind'],actor:Pawn|WildAnimal|Mechanoid,fields:Readonly<Record<string,unknown>>,heldPath:boolean):boolean {
-  return sameCapturedActor297(kind,actor,fields,heldPath);
+ protected sameActor297(kind:CoreActorProjection297['kind'],actor:Pawn|WildAnimal|Mechanoid,fields:Readonly<Record<string,unknown>>,heldPath:boolean,sentPath?:ActorPath297):boolean {
+  return sameCapturedActor297(kind,actor,fields,heldPath,undefined,undefined,undefined,sentPath);
  }
  protected captureDependencies297(world:World,held?:ActorPhaseDependencies297):ActorPhaseDependencies297 {return captureActorPhaseDependencies297(world,held);}
  protected samePilePresentation297(pile:MaterialPile,previous:Readonly<MaterialPile>):boolean {return samePilePresentation297(pile,previous);}
@@ -106,11 +119,8 @@ export class CorePhasePublisher297 {
  /** Last physical row sent per actor since the anchoring Full. A macro marks
   * every actor as a capture candidate; an actor whose captured fields equal
   * the ones the renderer already holds is not sent again. */
- private readonly sentRows297=new Map<number,CoreActorProjection297>();
- /** For each sent row, the live path cell objects its path was copied from,
-  * in the same order (see heldPathTail297). */
- private readonly sentPathCells297=new Map<number,unknown>();
- reset():void{this.pileBaseline297=undefined;this.pileDirty297=false;this.sentRows297.clear();this.sentPathCells297.clear();this.doorDirty297.clear();this.poseDirty297.clear();this.mealTargets297.clear();this.pendingDependencies297=undefined;this.state=undefined;this.committedTracks=new Map();this.committedTrackSource=undefined;this.dirtyActors.clear();this.retained.clear();this.fxUpserted.clear();this.fxRemoved.clear();this.pendingCore=undefined;this.fullPending=false;this.residentActorSectionPending=false;this.quietFullPending=false;this.macroActorProofPending297=false;this.quietObservedAt=undefined;this.lastSentAt=-Infinity;this.sourceGeneration++;this.slots.clear();}
+ private readonly sentActors297=new Map<number,SentActor297>();
+ reset():void{this.pileBaseline297=undefined;this.pileDirty297=false;this.sentActors297.clear();this.doorDirty297.clear();this.poseDirty297.clear();this.mealTargets297.clear();this.pendingDependencies297=undefined;this.state=undefined;this.committedTracks=new Map();this.committedTrackSource=undefined;this.dirtyActors.clear();this.retained.clear();this.fxUpserted.clear();this.fxRemoved.clear();this.pendingCore=undefined;this.fullPending=false;this.residentActorSectionPending=false;this.quietFullPending=false;this.macroActorProofPending297=false;this.quietObservedAt=undefined;this.lastSentAt=-Infinity;this.sourceGeneration++;this.slots.clear();}
  get needsFull():boolean{return this.fullPending||this.quietFullPending||!this.state;}
  /** Quiet needs a new complete anchor at the logical tail. Only an explicitly
   * committed frontier anchor permits confirmed actors to cross a calm macro. */
@@ -222,30 +232,34 @@ export class CorePhasePublisher297 {
   if(this.terrainNeedsFull297(world))this.requestFull();
   const before=this.state,generation=this.sourceGeneration;if(!before||!this.canPublishActors297)throw Error('Full publication must precede actor watermark');
   const core=effectiveCore297(world);if(this.pendingCore!==core||coreMapId297(world)!==before.anchor.mapId||before.actorMode297!=='frontier'&&Math.floor(core/10)!==Math.floor(before.anchor.core/10))throw Error('Actor watermark escaped its actual World anchor');
-  const rows:CoreActorProjection297[]=[],held=new Map<number,{row:CoreActorProjection297;cells:unknown}>(),keeps:CorePathKeep297[]=[],frontier=before.actorMode297==='frontier';
+  const rows:CoreActorProjection297[]=[],held=new Map<number,SentActor297>(),keeps:CorePathKeep297[]=[],frontier=before.actorMode297==='frontier';
   for(const id of this.dirtyActors){const slot=this.slots.get(id);if(!slot)throw Error('New actor requires a full membership anchor');const source=slot.kind==='human'?world.pawns[slot.index]:slot.kind==='animal'?world.wildlife?.animals[slot.index]:world.mechanoids?.[slot.index];if(!source||source.id!==id)throw Error('Changed actor escaped its full layout');
-   const sent=this.sentRows297.get(id),sentCells=this.sentPathCells297.get(id),live:unknown=(source as {path?:unknown}).path;
+   const sent=this.sentActors297.get(id),live:unknown=(source as {path?:unknown}).path;
    // Frontier: the renderer holds the path of this actor's last row. When the
    // live path is its tail (the actor advanced along its route), the row
    // carries no cells and the packet says how many to keep.
-   const keep=frontier&&sent&&sentCells&&sent.kind===slot.kind&&sent.index===slot.index?this.heldActorPathTail297(sent.fields.path,sentCells,live):-1;
+   const keep=frontier&&sent?.cells&&sent.row.kind===slot.kind&&sent.row.index===slot.index?this.heldActorPathTail297(sent.path,sent.cells,live):-1;
    // An unchanged actor (most of them after a macro tick marks all dirty)
    // is kept unsent without first copying its row: the same answer as the
    // comparison of the copy below (sameCapturedActor297).
-   if(sent&&sent.kind===slot.kind&&sent.index===slot.index&&!this.poseDirty297.has(id)&&(keep<0||keep===sent.fields.path.length)
-    &&this.sameActor297(slot.kind,source,sent.fields as unknown as Readonly<Record<string,unknown>>,keep>=0))continue;
-   let row:CoreActorProjection297,actual:CoreActorProjection297,cells:unknown;
+   if(sent&&sent.row.kind===slot.kind&&sent.row.index===slot.index&&!this.poseDirty297.has(id)&&(keep<0||keep===sent.path.length)
+    &&this.sameActor297(slot.kind,source,sent.row.fields as unknown as Readonly<Record<string,unknown>>,keep>=0,
+     keep<0&&sent.path!==sent.row.fields.path?sent.path:undefined))continue;
+   let row:CoreActorProjection297,path:ActorPath297,cells:unknown;
    if(keep>=0){
-    const path=sent!.fields.path,from=path.length-keep;
+    const prior=sent!,from=prior.path.length-keep;
     row=this.captureActor297(slot.kind,slot.index,source,true);
-    actual=withCapturedCoreActorPath297(row,from===0?path:Object.freeze(path.slice(from)));
-    cells=from===0?sentCells!:this.retainActorPathReference297(sentCells!,from);
+    // Keep the receiver's logical path beside the compact row. Rebuilding an
+    // entire second row merely to replace its empty path is unnecessary.
+    path=from===0?prior.path:Object.freeze(prior.path.slice(from));
+    cells=from===0?prior.cells:this.retainActorPathReference297(prior.cells,from);
    }else{
-    row=actual=this.captureActor297(slot.kind,slot.index,source,false);
+    row=this.captureActor297(slot.kind,slot.index,source,false);
+    path=row.fields.path;
     cells=this.captureActorPathReference297(live);
    }
-   if(sent&&sent.kind===actual.kind&&sent.index===actual.index&&sameCoreValue297(sent.fields,actual.fields)&&!this.poseDirty297.has(id))continue;
-   rows.push(row);held.set(id,{row:actual,cells});if(keep>=0)keeps.push(Object.freeze({id,keep}));}
+   if(sent&&sent.row.kind===row.kind&&sent.row.index===row.index&&path.length===sent.path.length&&!this.poseDirty297.has(id)&&sameSentActor297(sent,row,path))continue;
+   rows.push(row);held.set(id,{row,path,cells});if(keep>=0)keeps.push(Object.freeze({id,keep}));}
   rows.sort((a,b)=>a.id-b.id);keeps.sort((a,b)=>a.id-b.id);
   const poses=before.actorMode297==='frontier'&&this.poseDirty297.size?this.capturePoses297(world):[];
   const doors:CoreDoorPatch297[]=[];
@@ -272,10 +286,10 @@ export class CorePhasePublisher297 {
   else for(const [id,track] of prepared.trackRecords)this.committedTracks.set(id,track);
   this.state=prepared.next;this.committedTrackSource=prepared.trackSource;this.lastSentAt=sentAt;this.dirtyActors.clear();this.fxUpserted.clear();this.fxRemoved.clear();this.pendingCore=undefined;
   // The row as the renderer now holds it (with its rebuilt path), not as sent.
-  for(const[id,value]of prepared.held){this.sentRows297.set(id,value.row);this.sentPathCells297.set(id,value.cells);}
+  for(const[id,value]of prepared.held)this.sentActors297.set(id,value);
   // A pose patch replaces the renderer's whole record: without a row of the
   // same packet, nothing here matches the path it now holds.
-  for(const pose of prepared.packet.poses297??[])if(!prepared.held.has(pose.id)){this.sentRows297.delete(pose.id);this.sentPathCells297.delete(pose.id);}
+  for(const pose of prepared.packet.poses297??[])if(!prepared.held.has(pose.id))this.sentActors297.delete(pose.id);
   this.poseDirty297.clear();this.mealTargets297.clear();this.pendingDependencies297=undefined;this.doorDirty297.clear();
   const piles=prepared.packet.piles297;
   if(piles)applyPileUpdates297(this.pileBaseline297!,piles);
@@ -351,7 +365,7 @@ export class CorePhasePublisher297 {
   this.retained.clear();for(const[id,t]of prepared.retained)this.retained.set(id,t);
   this.slots.clear();for(const kind of ['human','animal','mechanical'] as const)prepared.anchor.layout[kind].forEach((id,index)=>this.slots.set(id,{kind,index}));
   this.dirtyActors.clear();this.fxUpserted.clear();this.fxRemoved.clear();this.pendingCore=undefined;this.fullPending=false;this.residentActorSectionPending=false;this.quietFullPending=false;this.macroActorProofPending297=false;this.quietObservedAt=undefined;this.sourceGeneration++;
-  this.poseDirty297.clear();this.mealTargets297.clear();this.pendingDependencies297=undefined;this.doorDirty297.clear();this.sentRows297.clear();this.sentPathCells297.clear();
+  this.poseDirty297.clear();this.mealTargets297.clear();this.pendingDependencies297=undefined;this.doorDirty297.clear();this.sentActors297.clear();
   this.pileBaseline297=prepared.piles;
   if(this.pileBaseline297&&prepared.pilePreparation?.updates)applyPileUpdates297(this.pileBaseline297,prepared.pilePreparation.updates);
   prepared.pilePreparation?.commit?.();this.pileDirty297=false;
