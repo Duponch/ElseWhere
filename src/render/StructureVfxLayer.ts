@@ -285,6 +285,12 @@ export class StructureVfxLayer {
           // Two tiny face indicators share the existing resident status batch.
           for(const face of [-1,1])glow.push({x:s.x+.455*cs+face*.19*sn,y:.46,z:s.z-.455*sn+face*.19*cs,sx:.055,sy:.045,sz:.018,ry,color:0x7fd9bd});
         }
+      }else if(s.kind==='electric-crematorium'&&drawsNewModel(s)){
+        // The new hatch already glows while powered; cremating brightens it and smokes.
+        tokens.push(`${s.id}:electric-crematorium:${s.x}:${s.z}:${s.orientation}:${on}:${work}`);
+        const hatch=on&&work?newModelAnchor(s,'hatch'):undefined;
+        if(hatch)glow.push({x:hatch.x,y:hatch.y,z:hatch.z,sx:1.24,sy:.50,sz:.02,ry:hatch.ry,color:0xffaa43});
+        const stack=on&&work?newModelAnchor(s,'smoke'):undefined;if(stack)puff(stack.x,stack.y,stack.z,s.id,.62,.55,1.1,10);
       }else if(s.kind==='electric-crematorium'){
         tokens.push(`${s.id}:electric-crematorium:${s.x}:${s.z}:${s.orientation}:${on}:${work}`);
         if(on){

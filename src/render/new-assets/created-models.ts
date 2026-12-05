@@ -206,6 +206,127 @@ export function wallLampModel(height:number):(b:ModelBuilder)=>void {
   };
 }
 
+/** Stool: round seat on a tapered post and a ring foot. */
+export function buildStool(b:ModelBuilder):void {
+  b.cyl(0.20, 0.24, 0.06, 8, WOOD_DARK, { pos: [0, 0.03, 0], mat: 'wood' });
+  b.taper(0.08, 0.08, 0.12, 0.12, 0.34, WOOD_DARK, { pos: [0, 0.23, 0], mat: 'wood' });
+  b.cyl(0.22, 0.20, 0.06, 8, WOOD, { pos: [0, 0.42, 0], mat: 'wood' });
+}
+/** Bedroll on the ground, head at −z; the border takes the owner colour. */
+export const BEDROLL_BORDER=0x3e6f7a,BEDROLL_CLOTH=0xb5a384,BEDROLL_ROLL=0xa08a66;
+export function buildBedroll(width:number):(b:ModelBuilder)=>void {
+  return b=>{
+    b.box(width - 0.02, 0.06, 1.86, BEDROLL_BORDER, { pos: [0, 0.03, 0] });
+    b.taper(width - 0.14, 1.52, width - 0.10, 1.60, 0.07, BEDROLL_CLOTH, { pos: [0, 0.095, 0.12], stuff: true });
+    for (const px of width > 1 ? [-0.5, 0.5] : [0]) b.taper(0.54, 0.26, 0.62, 0.34, 0.10, 0xe0d4b6, { pos: [px, 0.15, -0.66] });
+    b.cyl(0.07, 0.07, width - 0.16, 8, BEDROLL_ROLL, { pos: [0, 0.13, 0.82], rot: [0, 0, Math.PI / 2], stuff: true });
+  };
+}
+/** Flood light: braced mast and two angled lamp heads. */
+export const FLOOD_LIGHT_GLASS=0xfff6d8;
+export function buildFloodLight(b:ModelBuilder):void {
+  b.cyl(0.28, 0.34, 0.12, 8, METAL_DARK, { pos: [0, 0.06, 0], mat: 'metal' });
+  b.cyl(0.05, 0.07, 1.80, 7, 0x8c9aa6, { pos: [0, 1.00, 0], mat: 'metal' });
+  b.box(0.80, 0.06, 0.08, METAL, { pos: [0, 1.90, 0], mat: 'metal' });
+  for (const sx of [-0.30, 0.30]) {
+    b.box(0.30, 0.24, 0.22, 0x454f59, { pos: [sx, 1.96, 0.06], rot: [-0.45, 0, 0], mat: 'metal' });
+    b.box(0.24, 0.18, 0.03, FLOOD_LIGHT_GLASS, { pos: [sx, 1.92, 0.18], rot: [-0.45, 0, 0], mat: 'emissive' });
+  }
+}
+/** Power switch: a breaker box whose lever and light show the state. */
+export function buildPowerSwitch(closed:boolean):(b:ModelBuilder)=>void {
+  return b=>{
+    b.box(0.64, 0.24, 0.64, 0x5c6873, { pos: [0, 0.12, 0], mat: 'metal' });
+    b.box(0.52, 0.04, 0.52, 0x2c343d, { pos: [0, 0.26, 0], mat: 'metal' });
+    b.box(0.10, 0.10, 0.30, closed ? 0x52c96b : 0xd98a45, { pos: [0, 0.34, closed ? 0.10 : -0.10], rot: [closed ? 0.5 : -0.5, 0, 0], mat: 'metal' });
+    b.oct(0.05, closed ? 0x52ff9b : 0xff8c45, { pos: [0.20, 0.32, 0.20], mat: 'emissive' });
+  };
+}
+/** Hopper: an open steel bin (its contents stay real piles). */
+export function buildHopper(b:ModelBuilder):void {
+  b.box(0.90, 0.12, 0.90, METAL_DARK, { pos: [0, 0.06, 0], mat: 'metal' });
+  for (const s of [-0.43, 0.43]) {
+    b.taper(0.10, 0.90, 0.08, 0.86, 0.58, 0x8da6a0, { pos: [s, 0.41, 0], mat: 'metal' });
+    b.taper(0.80, 0.10, 0.76, 0.08, 0.58, 0x8da6a0, { pos: [0, 0.41, s], mat: 'metal' });
+  }
+  b.box(0.92, 0.05, 0.12, 0xd9a126, { pos: [0, 0.72, -0.43], mat: 'metal' });
+}
+/** Flat-screen television (2 cells) on a low stand. */
+export function buildFlatscreenTV(b:ModelBuilder):void {
+  b.box(1.60, 0.36, 0.48, 0x5c3e26, { pos: [0, 0.18, -0.02], mat: 'wood' });
+  b.box(0.20, 0.30, 0.12, 0x2c343d, { pos: [0, 0.50, -0.06], mat: 'metal' });
+  b.box(1.70, 0.92, 0.08, 0x262b30, { pos: [0, 1.10, -0.06], mat: 'metal' });
+  b.box(1.58, 0.80, 0.02, 0xffffff, { pos: [0, 1.10, -0.015], mat: 'tv' });
+}
+/** Megascreen television (3 cells): wide panel on two legs. */
+export function buildMegascreenTV(b:ModelBuilder):void {
+  b.box(2.38, 0.18, 0.54, 0x3b444e, { pos: [0, 0.09, 0], mat: 'metal' });
+  for (const sx of [-0.75, 0.75]) b.box(0.14, 0.64, 0.18, 0x5c6873, { pos: [sx, 0.42, -0.02], mat: 'metal' });
+  b.box(2.86, 1.14, 0.16, 0x262b30, { pos: [0, 1.02, 0], mat: 'metal' });
+  b.box(2.66, 0.94, 0.02, 0xffffff, { pos: [0, 1.02, 0.09], mat: 'tv' });
+}
+/** Telescope on its tripod, the objective raised towards −z (the old
+ * model's lens side), the eyepiece low at the back. */
+export function buildTelescope(b:ModelBuilder):void {
+  for (const a of [0, 2.09, 4.19]) b.box(0.05, 0.98, 0.05, 0x5c3e26, { pos: [Math.sin(a) * 0.20, 0.47, Math.cos(a) * 0.20], rot: [-Math.cos(a) * 0.30, 0, Math.sin(a) * 0.30], mat: 'wood' });
+  b.box(0.14, 0.12, 0.14, METAL_DARK, { pos: [0, 0.98, 0], mat: 'metal' });
+  b.cyl(0.11, 0.08, 1.02, 8, 0x3a6482, { pos: [0, 1.12, 0], rot: [-0.85, 0, 0], mat: 'metal' });
+  b.cyl(0.125, 0.125, 0.10, 8, GOLD, { pos: [0, 1.44, -0.36], rot: [-0.85, 0, 0], mat: 'metal' });
+  b.cyl(0.035, 0.035, 0.16, 6, METAL_DARK, { pos: [0, 0.74, 0.44], rot: [-0.85, 0, 0], mat: 'metal' });
+}
+/** Fuelled smithy: the reference smithy with a stone hearth, a chimney and
+ * a coal bin; embers show only while the smithy holds fuel (its real fuel
+ * level, never a fire it does not have). */
+export function buildFueledSmithy(fuelled:boolean):(b:ModelBuilder)=>void {
+  return b=>{
+    for (const sx of [-1.32, 1.32]) for (const sz of [-0.36, 0.36]) b.box(0.12, 0.78, 0.12, 0x2f363e, { pos: [sx, 0.39, sz], mat: 'metal' });
+    b.box(2.86, 0.10, 0.90, 0x4b545e, { pos: [0, 0.82, 0], mat: 'metal' });
+    b.taper(0.80, 0.70, 0.92, 0.80, 0.56, 0x6b6560, { pos: [-0.94, 1.15, -0.04] });
+    b.box(0.46, 0.20, 0.05, 0x2b2724, { pos: [-0.94, 1.08, 0.38] });
+    if (fuelled) b.box(0.38, 0.12, 0.04, 0xc2461c, { pos: [-0.94, 1.06, 0.40] });
+    b.cyl(0.12, 0.14, 1.10, 8, 0x2a2f35, { pos: [-1.12, 1.98, -0.28], mat: 'metal' });
+    b.box(0.56, 0.16, 0.24, 0x626e7a, { pos: [0.16, 1.16, 0.06], mat: 'metal' });
+    b.box(0.26, 0.24, 0.20, 0x2b3138, { pos: [0.18, 0.98, 0.06], mat: 'metal' });
+    b.cone(0.11, 0.34, 6, 0x626e7a, { pos: [-0.26, 1.18, 0.06], rot: [0, 0, Math.PI / 2], mat: 'metal' });
+    b.cyl(0.28, 0.24, 0.56, 8, 0x6e4c30, { pos: [1.06, 0.56, 0.02], mat: 'wood' });
+    b.cyl(0.24, 0.24, 0.04, 8, 0x3a82b5, { pos: [1.06, 0.82, 0.02] });
+    b.box(0.40, 0.18, 0.30, 0x3b3530, { pos: [-0.40, 0.96, 0.24], mat: 'metal' });
+    if (fuelled) for (let i = 0; i < 3; i++) b.dod(0.07, 0x262626, { pos: [-0.52 + i * 0.12, 1.07, 0.24] });
+  };
+}
+/** Electric crematorium (3×2): chamber of its stuff with a glowing hatch at
+ * the front. */
+export const CREMATORIUM_BODY=0x8b8580;
+export function buildCrematorium(b:ModelBuilder):void {
+  b.box(2.84, 0.18, 1.82, 0x2e343b, { pos: [0, 0.09, 0], mat: 'metal' });
+  b.taper(2.60, 1.50, 2.76, 1.70, 1.10, CREMATORIUM_BODY, { pos: [0, 0.73, -0.04] });
+  b.box(2.80, 0.12, 1.74, 0x9a958f, { pos: [0, 1.34, -0.04] });
+  b.box(1.40, 0.62, 0.05, 0x2b3138, { pos: [0, 0.68, 0.82], mat: 'metal' });
+  b.box(1.20, 0.46, 0.04, 0xff7a24, { pos: [0, 0.68, 0.85], mat: 'emissive' });
+  b.cyl(0.24, 0.30, 0.90, 8, 0x30363d, { pos: [0.92, 1.70, -0.40], mat: 'metal' });
+  b.box(0.22, 0.14, 0.04, 0x52ff9b, { pos: [1.10, 0.96, 0.84], mat: 'emissive' });
+}
+/** Wall torch on its bracket (+z is the wall); flames are drawn while lit. */
+export function buildWallTorch(height:number,lit:boolean):(b:ModelBuilder)=>void {
+  return b=>{
+    b.box(0.30, 0.44, 0.06, 0x5c3c24, { pos: [0, height - 0.16, 0.47], mat: 'wood' });
+    b.cyl(0.05, 0.06, 0.50, 7, 0x7c5434, { pos: [0, height - 0.14, 0.32], rot: [0.30, 0, 0], mat: 'wood' });
+    b.cyl(0.13, 0.08, 0.16, 7, 0x3b424a, { pos: [0, height + 0.08, 0.26], mat: 'metal' });
+    if (lit) {
+      b.cone(0.10, 0.26, 6, 0xff841c, { pos: [0, height + 0.28, 0.26], mat: 'emissive' });
+      b.cone(0.05, 0.16, 5, 0xffe67a, { pos: [0, height + 0.24, 0.26], mat: 'emissive' });
+    }
+  };
+}
+/** Moisture pump: a squat pump with a pipe into the ground. */
+export function buildMoisturePump(b:ModelBuilder):void {
+  b.box(0.80, 0.12, 0.80, METAL_DARK, { pos: [0, 0.06, 0], mat: 'metal' });
+  b.cyl(0.26, 0.30, 0.52, 8, 0x5c6873, { pos: [0, 0.38, 0], mat: 'metal' });
+  b.cyl(0.30, 0.26, 0.10, 8, 0x3a70a8, { pos: [0, 0.69, 0], mat: 'metal' });
+  b.cyl(0.05, 0.05, 0.40, 6, 0x9aa8b5, { pos: [0.24, 0.84, 0], rot: [0, 0, 0.6], mat: 'metal' });
+  b.oct(0.05, 0x52ff9b, { pos: [-0.18, 0.62, 0.22], mat: 'emissive' });
+}
+
 /** Animal sleeping spot: a flattened ring of straw, three pieces. */
 export function buildAnimalSleepingSpot(b:ModelBuilder):void {
   b.cyl(0.40, 0.42, 0.03, 8, 0xc9a85c, { pos: [0, 0.015, 0] });

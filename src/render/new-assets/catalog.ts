@@ -158,6 +158,21 @@ const MODELS:Readonly<Partial<Record<Structure['kind'],NewModel>>>={
   'sandbags':{build:C.buildSandbagCell,stuff:C.SANDBAG_CLOTH,dye:s=>s.material&&s.material!=='cloth'?buildingMaterialColor(s.material):undefined},
   'animal-sleeping-spot':{build:C.buildAnimalSleepingSpot},
   'animal-sleeping-box':{build:C.buildAnimalSleepingBox},
+  // Second created batch: seats, bedrolls, screens, light, fuel and pumps.
+  'stool':{build:C.buildStool},
+  'bedroll':{build:C.buildBedroll(1),recolor:{[C.BEDROLL_BORDER]:bedSheet}},
+  'double-bedroll':{build:C.buildBedroll(2),recolor:{[C.BEDROLL_BORDER]:bedSheet}},
+  'flood-light':{build:C.buildFloodLight,recolor:{[C.FLOOD_LIGHT_GLASS]:lampLight}},
+  'power-switch':{build:C.buildPowerSwitch(true),variant:s=>s.power?.switchOn===false?{key:'open',build:C.buildPowerSwitch(false)}:undefined},
+  'hopper':{build:C.buildHopper},
+  'flatscreen-television':{build:C.buildFlatscreenTV},
+  'megascreen-television':{build:C.buildMegascreenTV},
+  'telescope':{build:C.buildTelescope},
+  // Embers follow the smithy's real fuel; the hatch glows while powered.
+  'fueled-smithy':{build:C.buildFueledSmithy(true),turn:2,variant:s=>s.fuel?.ticks?undefined:{key:'empty',build:C.buildFueledSmithy(false)}},
+  'electric-crematorium':{build:C.buildCrematorium,turn:2,stuff:[C.CREMATORIUM_BODY,0x9a958f],anchors:{hatch:[0,0.68,0.88],smoke:[0.92,2.18,-0.40]}},
+  'wall-torch':{build:C.buildWallTorch(WORLD_SCALE.lampHeight+.35,true),variant:s=>s.fuel?.ticks?undefined:{key:'out',build:C.buildWallTorch(WORLD_SCALE.lampHeight+.35,false)}},
+  'moisture-pump':{build:C.buildMoisturePump},
 };
 
 const compiled=new Map<string,readonly ModelPart[]>();

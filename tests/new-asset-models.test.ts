@@ -137,7 +137,7 @@ test('wall relief follows the material, the cut and only real wall changes',()=>
 test('furniture builds route the new models and leave the historical set untouched',()=>{
   const world=createWorld(3,24,24);
   world.structures=[{id:900,kind:'research-bench',x:8,z:8,orientation:0,footprint:'standard',material:'wood'} as Structure,
-    {id:901,kind:'stool',x:14,z:14,orientation:0,footprint:'standard',material:'wood'} as Structure];
+    {id:901,kind:'game-of-ur-board',x:14,z:14,orientation:0,footprint:'standard',material:'wood'} as Structure];
   const capture=()=>{const out=new Map<string,Placement[]>();buildFurniture(world,new THREE.Group(),false,{set:(_g:THREE.Group,key:string,items:Placement[])=>out.set(key,items)} as unknown as BoxBatches);return out;};
   const classic=capture();
   expect(classic.has('furniture-shapes')).toBe(false);
@@ -148,5 +148,29 @@ test('furniture builds route the new models and leave the historical set untouch
   expect(newResearch).not.toEqual(classicResearch);
   expect(fresh.get('furniture-shapes')!.every(p=>p.targetId===900&&p.shape)).toBe(true);
   // A kind without a new model keeps exactly its historical parts.
+  expect(classic.get('furniture')!.filter(p=>p.targetId===901).length).toBeGreaterThan(0);
   expect(fresh.get('furniture')!.filter(p=>p.targetId===901)).toEqual(classic.get('furniture')!.filter(p=>p.targetId===901));
+});
+
+test('created models show the real fuel, switch and sheet state of their structure',()=>{
+  const base={orientation:0,footprint:'standard'} as const;
+  const world={structures:[
+    {...base,id:940,kind:'wall-torch',x:3,z:3,fuel:{ticks:200}} as unknown as Structure,
+    {...base,id:941,kind:'wall-torch',x:6,z:3,fuel:{ticks:0}} as unknown as Structure,
+    {...base,id:942,kind:'fueled-smithy',x:10,z:3,material:'steel',fuel:{ticks:300}} as unknown as Structure,
+    {...base,id:943,kind:'fueled-smithy',x:10,z:8,material:'steel',fuel:{ticks:0}} as unknown as Structure,
+    {...base,id:944,kind:'power-switch',x:3,z:8,power:{switchOn:true}} as unknown as Structure,
+    {...base,id:945,kind:'power-switch',x:6,z:8,power:{switchOn:false}} as unknown as Structure,
+    {...base,id:946,kind:'bedroll',x:3,z:12,material:'cloth'} as unknown as Structure]};
+  const {boxes,shapes}=withAssetSet('new',()=>newModelParts(world));
+  const of=(id:number)=>[...boxes,...shapes].filter(p=>p.targetId===id);
+  // Flames only on the fuelled torch, embers and coal only in the fuelled smithy.
+  expect(of(940).length).toBeGreaterThan(of(941).length);
+  expect(of(942).length).toBeGreaterThan(of(943).length);
+  // The switch lever leans the other way once open.
+  const lever=(id:number)=>of(id).find(p=>Math.abs((p.sx??0)-.10)<1e-6&&Math.abs((p.sz??0)-.30)<1e-6)!;
+  expect(lever(944).z).not.toBeCloseTo(lever(945).z,3);
+  // The bedroll border takes the owner's sheet colour like the historical model.
+  expect(of(946).some(p=>p.color===0x3e6f7a)).toBe(false);
+  for(const kind of ['stool','bedroll','double-bedroll','flood-light','power-switch','hopper','flatscreen-television','megascreen-television','telescope','fueled-smithy','electric-crematorium','wall-torch','moisture-pump'] as const)expect(NEW_MODEL_KINDS.has(kind)).toBe(true);
 });
