@@ -75,8 +75,10 @@ if(cadenceProbe){
   });
   await tab.close();
 }
-await ctx.addInitScript(measureGc => {
+// PERF_ASSET_SET=classic|new chooses the models (display preference).
+await ctx.addInitScript(({measureGc,assetSet}) => {
   for (const [k, v] of Object.entries({ 'lisiere.audio.effects.enabled.v1': 'false', 'lisiere.audio.music.enabled.v1': 'false', 'lisiere.autosave-minutes.v1': '0', 'lisiere.presentation.threat-pause.v1': 'never' })) localStorage.setItem(k, v);
+  if (assetSet) localStorage.setItem('elsewhere.asset-set.v1', assetSet);
   const zero = () => ({ cb: 0, frame: 0, apply: 0, applyN: 0, setWorld: 0, render: 0, draws: 0, phases: 0, phaseSet: 0, phaseN: 0, deserFull: 0, deserPhase: 0, listenFull: 0, listenPhase: 0, onmsgFull: 0, onmsgPhase: 0, nFull: 0, nPhase: 0 });
   const st = window.__fa = { on: false, frames: [], cur: zero(), zero, last: 0, tasks: [], types: new WeakMap(), publishedCore: -1 };
   // Chromium deserializes a message at the first `data` read.
@@ -116,7 +118,7 @@ await ctx.addInitScript(measureGc => {
   } st.last = ts; st.cur = zero(); if (c2) c2.cur = c2.z(); raf(tick); };
   raf(tick);
   try { new PerformanceObserver(l => { if (st.on) for (const e of l.getEntries()) st.tasks.push(e.duration); }).observe({ type: 'longtask', buffered: false }); } catch { }
-}, measureGc);
+}, {measureGc,assetSet:process.env.PERF_ASSET_SET});
 const page = await ctx.newPage(); page.setDefaultTimeout(process.env.PERF_LOCAL_BUILD?120000:900000);
 const errors = []; const reportError=e=>{errors.push(String(e).slice(0,300));if(process.env.PERF_LOCAL_BUILD)console.log('[local build error]',String(e).slice(0,300));};
 page.on('pageerror', reportError); page.on('console', m => { if (m.type() === 'error') reportError(m.text()); });
@@ -142,7 +144,7 @@ const rendererInfo=await page.evaluate(()=>{
   const native=view.renderer.backend?.isWebGPUBackend===true;
   return {backend:native?'webgpu':'webgl',rendererBackend:view.backend,...device?.adapterInfo?{adapter:{vendor:device.adapterInfo.vendor,architecture:device.adapterInfo.architecture}}:{}};
 });
-const result = { loadS,...rendererInfo,compositor:uncapped?'uncapped':'standard',...cadence?{cadence}:{},...orbit?{cameraMotion:'right-button-orbit'}:{} };
+const result = { loadS,assetSet:process.env.PERF_ASSET_SET??'classic',...rendererInfo,compositor:uncapped?'uncapped':'standard',...cadence?{cadence}:{},...orbit?{cameraMotion:'right-button-orbit'}:{} };
 const graphicsCounters=()=>{const view=window.__perf.view,opaque=view.ownedOpaqueRevisionMetrics435?.();return {calls:view.stats?.drawCalls,triangles:view.stats?.triangles,matrix:view.worldCoordinateMatrixMetrics?.(),commands:opaque?.drawCommands,opaque,boxes:view.boxes?.spatialMetrics379?.(),plants:view.plants?.spatialMetrics?.(),grass:view.grass?.coverDrawMetrics?.()};};
 // Diagnostic outside the timed window. Count the actual element/instance
 // ranges of visible meshes in each real pass, including shadows. The renderer

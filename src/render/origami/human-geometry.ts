@@ -9,6 +9,9 @@ import {createReferenceEdgeGeometry,createPhysicalEdgeWearGeometry} from './refe
 import {WORK_TOOL} from './work-tools';
 import {HUMAN_CHEST_LOWER_Y,HUMAN_CHEST_PEAK_X,HUMAN_CHEST_UPPER_Y,HUMAN_CHEST_Y,humanChestRise,humanTorsoFraction} from '../human-bind-fit';
 import {HUMAN_HEADGEAR_CLEARANCE,HUMAN_OPEN_HEADGEAR_RIMS,HUMAN_HAIR_BOXES,HUMAN_HAIR_SWEEP_SLOPE,humanHairFitTag} from '../human-headgear-fit';
+import {currentAssetSet} from '../asset-set';
+import {newHeldWeaponColor} from '../new-assets/held-weapons';
+const heldColor=(color:number)=>currentAssetSet()==='new'?newHeldWeaponColor(color):color;
 
 /** A uniform change of model units, never a remapping of the old anatomy. */
 export const HUMAN_REFERENCE_SCALE=1.04/1.22;
@@ -149,7 +152,7 @@ export function origamiHumanParts(includeSmithing=false,includeMace=false,includ
   for(const variant of RESIDENT_WEAPON_VISUALS269)if((variant.item!=='mace-family'||includeMace)&&(variant.item!=='longsword-family'||includeLongsword)&&(variant.item!=='spear-family'||includeSpear))for(const [i,part]of variant.parts.entries()){
     const inv=1/HUMAN_REFERENCE_SCALE;
     const long=variant.item==='bolt-action-rifle'||variant.item==='emp-launcher'||variant.item==='short-bow'||variant.item==='recurve-bow'||variant.item==='greatbow'||variant.item==='pump-shotgun'||(LONG_GUNS_342 as readonly string[]).includes(variant.item)||variant.item==='mace-family'||variant.item==='longsword-family'||variant.item==='spear-family';
-    box(`weapon-${variant.item}-${i}`,[part.size[2]*inv/PAWN_MODEL_SCALE,part.size[0]*inv/PAWN_MODEL_SCALE,part.size[1]*inv/PAWN_MODEL_SCALE],[(.205+part.center[2]/PAWN_MODEL_SCALE)*inv,(.68+(long?1:-1)*part.center[0]/PAWN_MODEL_SCALE)*inv,part.center[1]*inv/PAWN_MODEL_SCALE],0,[0,.61*inv,0],variant.dye,P.steel,part.color);
+    box(`weapon-${variant.item}-${i}`,[part.size[2]*inv/PAWN_MODEL_SCALE,part.size[0]*inv/PAWN_MODEL_SCALE,part.size[1]*inv/PAWN_MODEL_SCALE],[(.205+part.center[2]/PAWN_MODEL_SCALE)*inv,(.68+(long?1:-1)*part.center[0]/PAWN_MODEL_SCALE)*inv,part.center[1]*inv/PAWN_MODEL_SCALE],0,[0,.61*inv,0],variant.dye,P.steel,heldColor(part.color));
   }
   const hand:HumanPoint=[HUMAN_REFERENCE_BIND.shoulderX,HUMAN_REFERENCE_BIND.handY,HUMAN_REFERENCE_BIND.handZ];
   const shoulder:HumanPoint=[hand[0],HUMAN_REFERENCE_BIND.shoulderY,0];

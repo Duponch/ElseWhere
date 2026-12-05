@@ -7,6 +7,8 @@ import type { NaturalObservation } from './natural-presentation-events';
 import { hydroponicBasinAt } from '../sim/hydroponics';
 import { HYDROPONIC_SUPPORT_HEIGHT } from './hydroponics-parts';
 import {isDeadStump382} from '../sim/native-special-plants-382';
+import {currentAssetSet} from './asset-set';
+import {appendNewTree,appendNewPlant,appendNewStump} from './new-assets/flora-models';
 
 const FLORA_COLORS={timbershroom:0x9b785e,cocoa:0x63824d,'burned-stump':0x302b26,'chopped-stump':0x8b6d47,'smashed-stump':0x6a4f36,ambrosia:0x77934d,glowstool:0xa79583,agarilux:0xb6a1bc,bryolux:0x7b8eaa,pine:0x47684c,birch:0x8fa467,oak:0x57754d,poplar:0x849752,drago:0x728966,saguaro:0x698661,agave:0x839c89,moss:0x718356,grass:0x929357,'tall-grass':0x7d8a4f,brambles:0x556648,'berry-bush':0x677b55,'healroot-wild':0x829b74,'alocasia':0x789c80,'astragalus':0xb2a6bd,'bush':0x687c58,'chokevine':0x69745a,'clivia':0x9c9a72,'dandelion':0xc6b567,'pincushion-cactus':0x88a381,'rafflesia':0xb67874,'low-shrub':0x879573,'bamboo':0x899c66,'cecropia':0x729977,'cypress':0x678c76,'maple':0xaa986b,'palm':0x8da170,'teak':0x65816b,'willow':0x8fa58a};
 export const BLIGHT_COLOR=0xa26b32;
@@ -29,6 +31,9 @@ export function appendFlora(parts:FloraParts,world:World,r:Resource,turn:number,
     const {dx=0,dz=0,...shape}=p;
     items.push({...shape,x:x+dx*s,z:z+dz*s,y:support?p.y*s+support:p.y*s,sx:(p.sx??1)*s,sy:(p.sy??1)*s,sz:(p.sz??1)*s,color:p.color??color,key:p.key??leaves});
   };
+  // The new asset set's wild plants (trees below, in their own branch).
+  if(currentAssetSet()==='new'&&r.kind!=='tree'&&!isDeadStump382(r.species)&&appendNewPlant(parts,add,r,turn,color,isMedicinalPlant(r),!!r.blight))return;
+  if(currentAssetSet()==='new'&&isDeadStump382(r.species)){appendNewStump(parts,add,r,turn);return;}
   if(isDeadStump382(r.species)) {
     const h=r.species==='burned-stump'?.48:.25;
     add(parts.trunks,{y:h/2,sx:1.45,sy:h,sz:1.45,ry:turn,key:r.id});
@@ -40,6 +45,8 @@ export function appendFlora(parts:FloraParts,world:World,r:Resource,turn:number,
     add(parts.crowns,{y:1.47,sx:.46,sy:.18,sz:.43,color:0xa88466,ry:turn+.52});
   } else if(r.kind==='tree') {
     const height=floraTreeHeight(r);
+    // The new asset set's tree, from the same primitives (see flora-models).
+    if(currentAssetSet()==='new'&&appendNewTree(parts,add,r,turn,height,color))return;
     if(r.species==='saguaro') {
       add(parts.cacti,{y:height/2,sx:.32,sy:height,sz:.32,key:r.id});
       for(const side of [-1,1]){add(parts.cacti,{dx:side*.35,y:1,sy:.22,sx:.65,sz:.22,key:r.id});add(parts.cacti,{dx:side*.6,y:1.4,sy:1,sx:.22,sz:.22,key:r.id});}

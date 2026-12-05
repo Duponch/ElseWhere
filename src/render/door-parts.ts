@@ -6,6 +6,8 @@ import type { Placement } from './primitives';
 import { buildingMaterialColor } from './building-material-color';
 import { WORLD_SCALE } from '../world/scale';
 import { penBoundaryAxes } from './pen-parts';
+import { currentAssetSet } from './asset-set';
+import { isPowerActive } from '../sim/power-rules';
 
 /** The lintel meets the wall above a human-height opening. Cutaway retains
  * short leaves/jambs and removes every horizontal piece spanning the opening. */
@@ -55,6 +57,21 @@ function shade(color:number,amount:number):number {
   return (channel(16)<<16)|(channel(8)<<8)|channel(0);
 }
 
+/** Frame of the new asset set's doors, after the reference door: square dark
+ * posts and a lintel block (masonry); a timber wall keeps its own timber above
+ * the leaves, so only the posts frame the opening there. An autodoor has steel
+ * posts and a header with its sensor light, dark without power. The sliding
+ * leaves stay the door layer's. */
+function newDoorFrame(parts:Placement[],s:World['structures'][number],ry:number,timber:boolean,cutaway:boolean,openingTop:number,lintelTop:number):void {
+  const auto=s.kind==='autodoor',cos=Math.cos(ry),sin=Math.sin(ry);
+  const post=auto?0x4b5661:s.material==='wood'?0x5c3c24:shade(doorLeafColor(s.material),.62);
+  const depth=timber?.20:.36;
+  for(const side of [-1,1])parts.push({targetId:s.id,x:s.x+side*.45*cos,z:s.z-side*.45*sin,y:openingTop/2,sx:auto?.12:.14,sy:openingTop,sz:depth,ry,color:post});
+  if(cutaway||timber)return;
+  parts.push({targetId:s.id,x:s.x,z:s.z,y:(openingTop+lintelTop)/2,sx:1.02,sy:lintelTop-openingTop,sz:.38,ry,color:auto?0x353d45:post});
+  if(auto)parts.push({targetId:s.id,x:s.x,z:s.z,y:lintelTop-.03,sx:.28,sy:.05,sz:.40,ry,color:isPowerActive(s)?0x52ff9b:0x2f3a36});
+}
+
 export function doorParts(world:World,cutaway:boolean,subjects:readonly World['structures'][number][]=world.structures):Placement[] {
   const parts:Placement[]=[],height=cutaway?WORLD_SCALE.wallCutawayHeight:WORLD_SCALE.wallHeight;
   const openingTop=doorLeafTop(cutaway),lintelTop=cutaway?height:openingTop+.11;
@@ -64,6 +81,20 @@ export function doorParts(world:World,cutaway:boolean,subjects:readonly World['s
   for(const s of subjects)if(isRoomDoor(s.kind)) {
     const axis=axes.get(s.z*world.width+s.x)??0;
     const ry=axis*Math.PI/2;
+    if(s.kind==='ornate-door'&&currentAssetSet()==='new'){
+      // Reference style: square dark posts with gold bands, a lintel block
+      // capped in gold and a low pediment; the leaves stay the door layer's.
+      const other=ornateDoorSecondCell414(s),x=(s.x+other.x)/2,z=(s.z+other.z)/2,post=shade(doorLeafColor(s.material),.56);
+      for(const side of [-1,1]){
+        const px=x+side*.97*Math.cos(ry),pz=z-side*.97*Math.sin(ry);
+        parts.push({targetId:s.id,x:px,z:pz,y:openingTop/2,sx:.18,sy:openingTop,sz:.44,ry,color:post},
+          {targetId:s.id,x:px,z:pz,y:openingTop*.72,sx:.21,sy:.07,sz:.47,ry,color:0xe3b448},
+          {targetId:s.id,x:px,z:pz,y:.06,sx:.24,sy:.12,sz:.50,ry,color:0x3b3530});
+      }
+      if(!cutaway)parts.push({targetId:s.id,x,z,y:(openingTop+lintelTop)/2,sx:2.12,sy:lintelTop-openingTop,sz:.46,ry,color:post},
+        {targetId:s.id,x,z,y:lintelTop-.02,sx:2.16,sy:.05,sz:.50,ry,color:0xe3b448});
+      continue;
+    }
     if(s.kind==='ornate-door'){
       const other=ornateDoorSecondCell414(s),x=(s.x+other.x)/2,z=(s.z+other.z)/2,color=shade(doorLeafColor(s.material),.68);
       if(!cutaway)parts.push({targetId:s.id,x,z,y:(openingTop+lintelTop)/2,sx:1.98,sy:lintelTop-openingTop,sz:.42,ry,color});
@@ -75,6 +106,7 @@ export function doorParts(world:World,cutaway:boolean,subjects:readonly World['s
       continue;
     }
     const timber=doorHasTimberSpan(world,s.x,s.z,woodWalls);
+    if(currentAssetSet()==='new'){newDoorFrame(parts,s,ry,timber,cutaway,openingTop,lintelTop);continue;}
     const frameColor=s.material==='wood'?0x9e9e94:shade(doorLeafColor(s.material),.76);
     // The wall above the opening (timber from the leaf top, masonry above
     // this frame lintel) is the linked wall network's lintel, see WallLayer.

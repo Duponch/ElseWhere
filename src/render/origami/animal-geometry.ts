@@ -17,6 +17,8 @@ import {ANIMAL_APPENDAGE} from '../actor-idle-gestures';
 import {deriveAnimalCargoBack,cargoBackMetadata,type CompiledAnimalCargoBack} from './animal-cargo-back';
 import {bestiaryAnimalCargoBack,bestiaryAnimalCargoTorso} from './bestiary-registry';
 import {BESTIARY_ANIMAL_SPECIES,bestiaryAnimalGeometry,bestiaryAnimalBodyCenter,bestiaryAnimalReferenceInfo,bestiaryAnimalCachedWearBytes,type OrigamiAnimalReferenceInfo} from './bestiary-registry';
+import {currentAssetSet} from '../asset-set';
+import {KIT_ANIMAL_SPECIES,buildKitAnimal,hasKitRecipe} from '../new-assets/animal-kit';
 
 /** Existing clinical and gameplay identities select exact reference artwork.
  * All three real dog breeds use the source shepherd; muffalo uses the source
@@ -28,7 +30,7 @@ export const ORIGAMI_ANIMAL_REFERENCES:Readonly<Record<string,OrigamiAnimalRefer
 });
 export const ORIGAMI_ANIMAL_SPECIES=Object.freeze([...Object.keys(ORIGAMI_ANIMAL_REFERENCES),...BESTIARY_ANIMAL_SPECIES]);
 export function origamiAnimalReferenceInfo(species:string):OrigamiAnimalReferenceInfo|undefined {
- const reference=ORIGAMI_ANIMAL_REFERENCES[species];
+ const reference=historicalReference(species);
  return reference?{kind:'existing-reference',status:'reference',referenceId:reference,sourceKey:`original:${reference}`,changes:[]}:bestiaryAnimalReferenceInfo(species);
 }
 
@@ -36,6 +38,10 @@ type RefMesh=THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
 interface CompiledStream {vertices:Float32Array;paintUV:Float32Array}
 interface CompiledAnimal extends CompiledStream {bodyCenter:number;reference:OrigamiAnimalReference;parts:number;referenceScale:number;referenceFloor:number;lines:CompiledStream;wear?:CompiledStream;wearBase?:Float32Array;wearDirections?:Float32Array;cargo?:{back:CompiledAnimalCargoBack;torso:Float32Array}}
 const compiledAnimals=new Map<string,CompiledAnimal>();
+const originKey=(species:string,presentation:boolean)=>`${currentAssetSet()==='new'&&hasKitRecipe(species)?'kit:':''}${species}:${presentation?'presentation':'canonical'}`;
+/** The original references draw their species only in the historical set;
+ * the new set compiles every species from its kit through the bestiary path. */
+const historicalReference=(species:string)=>currentAssetSet()==='new'&&KIT_ANIMAL_SPECIES.has(species)?undefined:ORIGAMI_ANIMAL_REFERENCES[species];
 const ORIGIN=new THREE.Vector3();
 
 /** The resident species rig is unchanged: one draw for the body, the same
@@ -77,7 +83,7 @@ export function commonAnimalPresentationGeometry(capacity:number,species:string,
   return geometry;
 }
 function createAnimalGeometry(capacity:number,species:string,presentation:boolean,includeWear:boolean):THREE.InstancedBufferGeometry|undefined {
-  if(!ORIGAMI_ANIMAL_REFERENCES[species])return bestiaryAnimalGeometry(capacity,species,presentation,includeWear);
+  if(!historicalReference(species))return bestiaryAnimalGeometry(capacity,species,presentation,includeWear);
   const compiled=compileAnimal(species,presentation,includeWear);if(!compiled)return;
   const g=streamGeometry(compiled);
   const instances=new THREE.InstancedInterleavedBuffer(new Float32Array(capacity*33),33).setUsage(THREE.StaticDrawUsage);
@@ -109,22 +115,22 @@ function streamGeometry(stream:CompiledStream,mutable=false):THREE.InstancedBuff
   return g;
 }
 
-export function origamiAnimalBodyCenter(species:string):number|undefined {return ORIGAMI_ANIMAL_REFERENCES[species]?(compiledAnimals.get(`${species}:canonical`)??compileAnimal(species,false,false))?.bodyCenter:bestiaryAnimalBodyCenter(species);}
+export function origamiAnimalBodyCenter(species:string):number|undefined {return historicalReference(species)?(compiledAnimals.get(originKey(species,false))??compileAnimal(species,false,false))?.bodyCenter:bestiaryAnimalBodyCenter(species);}
 
 /** Same immutable presentation triangles as the resident animal, including the
  * original fox/dog references. Never infer their back from legacy body rings. */
 export function commonAnimalCargoBack(species:string):CompiledAnimalCargoBack|undefined {
- species=animalPresentationSpecies403(species);return ORIGAMI_ANIMAL_REFERENCES[species]?(compiledAnimals.get(`${species}:presentation`)??compileAnimal(species,true,false))?.cargo?.back:bestiaryAnimalCargoBack(species);
+ species=animalPresentationSpecies403(species);return historicalReference(species)?(compiledAnimals.get(originKey(species,true))??compileAnimal(species,true,false))?.cargo?.back:bestiaryAnimalCargoBack(species);
 }
 export function commonAnimalCargoTorso(species:string):Float32Array|undefined {
- species=animalPresentationSpecies403(species);return ORIGAMI_ANIMAL_REFERENCES[species]?(compiledAnimals.get(`${species}:presentation`)??compileAnimal(species,true,false))?.cargo?.torso:bestiaryAnimalCargoTorso(species);
+ species=animalPresentationSpecies403(species);return historicalReference(species)?(compiledAnimals.get(originKey(species,true))??compileAnimal(species,true,false))?.cargo?.torso:bestiaryAnimalCargoTorso(species);
 }
 
 /** Read-only qualification of dedicated cached wear storage, not total app RAM
  * or a driver allocation. Runtime owners may still hold an earlier live rig. */
 export function origamiAnimalCachedWearBytes(species:string,presentation=true):number {
- if(!ORIGAMI_ANIMAL_REFERENCES[species])return bestiaryAnimalCachedWearBytes(species,presentation);
- const entry=compiledAnimals.get(`${species}:${presentation?'presentation':'canonical'}`),buffers=new Set<ArrayBufferLike>();
+ if(!historicalReference(species))return bestiaryAnimalCachedWearBytes(species,presentation);
+ const entry=compiledAnimals.get(originKey(species,presentation)),buffers=new Set<ArrayBufferLike>();
  if(entry?.wear)for(const array of [entry.wear.vertices,entry.wear.paintUV,entry.wearBase,entry.wearDirections])if(array)buffers.add(array.buffer);
  return [...buffers].reduce((sum,buffer)=>sum+buffer.byteLength,0);
 }
@@ -180,7 +186,7 @@ function referenceOwner(mesh:RefMesh,root:THREE.Group,world:THREE.Vector3,leg:TH
 
 function compileAnimal(species:string,presentation=false,includeWear=true):CompiledAnimal|undefined {
   const reference=ORIGAMI_ANIMAL_REFERENCES[species];if(!reference)return;
-  const cacheKey=`${species}:${presentation?'presentation':'canonical'}`,other=compiledAnimals.get(cacheKey);
+  const kit=currentAssetSet()==='new'?buildKitAnimal(species):undefined,cacheKey=originKey(species,presentation),other=compiledAnimals.get(cacheKey);
   if(other&&(!includeWear||other.wear)){
     if(!includeWear&&other.wear){
       // Drop cache ownership only. Old runtime wear owns its copied positions
@@ -190,8 +196,9 @@ function compileAnimal(species:string,presentation=false,includeWear=true):Compi
     }
     return other;
   }
-  const root=presentation?buildOrigamiAnimalPresentation(reference):buildOrigamiAnimalReference(reference);
-  if(presentation){
+  // The new set's kit animal replaces the original reference (named pieces).
+  const root=kit??(presentation?buildOrigamiAnimalPresentation(reference):buildOrigamiAnimalReference(reference));
+  if(presentation&&!kit){
     applySpeciesCoat(species,root);
     extendAnimalNeck(species,root);
   }
@@ -199,7 +206,7 @@ function compileAnimal(species:string,presentation=false,includeWear=true):Compi
   const original=animalParts(species),trunk=original[0],referenceLength={fox:1.32,camel:1.42,hare:.68,dog:1.26,buffalo:1.735,gazelle:1.06,deer:1.32,elephant:1.78}[reference];
   // Scale from the existing adult trunk length, independently of age/health;
   // the resident aBiology.x continues to own growth and body size effects.
-  const scale=trunk.size[2]/referenceLength,bounds=new THREE.Box3().setFromObject(root),floor=bounds.min.y;
+  const scale=trunk.size[2]/(kit?1:referenceLength),bounds=new THREE.Box3().setFromObject(root),floor=bounds.min.y;
   const convert=(p:THREE.Vector3)=>p.set(-p.z*scale,(p.y-floor)*scale,p.x*scale);
   const data:number[]=[],cargoTorso:number[]=[],paintUV:number[]=[],lineData:number[]=[],lineUV:number[]=[],wearData:number[]=[],wearUV:number[]=[],wearBase:number[]=[],wearDirections:number[]=[],point=new THREE.Vector3(),normal=new THREE.Vector3(),center=new THREE.Vector3(),matrix=new THREE.Matrix3();
   const legs=root.userData.legs as THREE.Object3D[],head=root.userData.headGroup as THREE.Object3D;
@@ -221,7 +228,7 @@ function compileAnimal(species:string,presentation=false,includeWear=true):Compi
     let owner=referenceOwner(mesh,root,center,leg);
     const limb=owner.includes('-front-')||owner.includes('-rear-');
     const refPivot=leg?leg.getWorldPosition(new THREE.Vector3()):new THREE.Vector3(center.x,.32,center.z);
-    if(reference==='hare'&&limb)refPivot.set(owner.includes('front')?.22:-.16,owner.includes('front')?.35:.27,Math.sign(center.z)*(owner.includes('front')?.13:.19));
+    if(reference==='hare'&&limb&&!kit)refPivot.set(owner.includes('front')?.22:-.16,owner.includes('front')?.35:.27,Math.sign(center.z)*(owner.includes('front')?.13:.19));
     let bone=belongsTo(mesh,head)?3:0,pivot=bone===3?headPivot:ORIGIN;
     if(limb){
       const front=center.x>0?1:-1,side=center.z>0?-1:1;

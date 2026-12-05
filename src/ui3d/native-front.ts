@@ -289,6 +289,12 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
         return run(()=>preference(options.onGraphicsStylePreferencesChange!(normalizeGraphicsStylePreferences({...current,...patch}))),'Application du style graphique…');
       };
       rows.push(choice('graphics-style','Texture des modèles',settings.style,['default','origami'] as const,style=>apply({style}),style=>style==='origami'?'Gouache':'Pastel'));
+      if(options.getAssetSet&&options.onAssetSetChange)rows.push({...choice('asset-set','Modèles',options.getAssetSet(),['classic','new'] as const,set=>{
+        if(!open||externalPage||page!=='options'||optionSection!=='graphics'||mine!==graphicsPreferenceGeneration||busy||pending)return false;
+        graphicsPreferenceGeneration++;
+        return run(()=>preference(options.onAssetSetChange!(set)),'Application des modèles…');
+      },set=>set==='new'?'Nouveaux':'Anciens'),
+        hint:'Nouveaux : les modèles refaits remplacent les anciens là où ils existent déjà ; les autres gardent leur ancien modèle. Même peinture et mêmes contours dans les deux cas. Bâtiments, objets au sol et plantes sauvages changent aussitôt ; le reste (cultures, arbres, herbe, animaux, mécanoïdes, objets et armes portés) au prochain démarrage du jeu.'});
       // Two independent paint layers: the base paint of the chosen style and
       // the custom drawings above it. All four combinations are valid.
       rows.push(texturesRow());texturesShown=true;

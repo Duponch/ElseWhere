@@ -1,5 +1,7 @@
 import { mechanicalGeometry,type ScytherVisualPart } from './scyther-geometry';
 import type { MechanoidKind } from '../sim/mechanoid-definition';
+import {currentAssetSet} from './asset-set';
+import {newMechParts} from './new-assets/mech-models';
 
 type Point=readonly [number,number,number];
 const shell=0xb5bdad,joint=0x617777,sensor=0xb99675,cannon=0x77888a;
@@ -49,5 +51,6 @@ export const PIKEMAN_VISUAL_PARTS:readonly ScytherVisualPart[]=Object.freeze([
 ]);
 
 export function rangedMechGeometry(kind:Exclude<MechanoidKind,'scyther'>,capacity:number,partIndex:(id:string)=>number) {
-  return mechanicalGeometry(kind==='lancer'?LANCER_VISUAL_PARTS:PIKEMAN_VISUAL_PARTS,capacity,partIndex);
+  const parts=kind==='lancer'?LANCER_VISUAL_PARTS:PIKEMAN_VISUAL_PARTS;
+  return mechanicalGeometry(currentAssetSet()==='new'?newMechParts(parts):parts,capacity,partIndex);
 }

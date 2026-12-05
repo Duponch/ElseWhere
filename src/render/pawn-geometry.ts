@@ -66,7 +66,8 @@ export function cargoGeometry(): THREE.InstancedBufferGeometry {
     const range=begin(kind);
     for(const p of centreItemParts(itemGeometry(item,undefined,undefined,traits),true)){
       const source=placementGeometry(p),positions=source.getAttribute('position'),normals=source.getAttribute('normal'),uv=source.getAttribute('uv'),index=source.getIndex(),tint=new THREE.Color(p.color??0xb8ac96);
-      rotation.setFromAxisAngle(new THREE.Vector3(0,1,0),p.ry??0);
+      // Historical cargo parts only turn around Y; new item models may tilt.
+      if(p.rx||p.rz)rotation.setFromEuler(new THREE.Euler(p.rx??0,p.ry??0,p.rz??0,'YXZ'));else rotation.setFromAxisAngle(new THREE.Vector3(0,1,0),p.ry??0);
       transform.compose(new THREE.Vector3(p.x,p.y,p.z),rotation,new THREE.Vector3(p.sx??1,p.sy??1,p.sz??1));normalMatrix.getNormalMatrix(transform);
       for(let i=0;i<(index?.count??positions.count);i++){
         const vertex=index?index.getX(i):i;

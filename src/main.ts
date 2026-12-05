@@ -47,6 +47,7 @@ import {NativeEnvironmentStatsReader,type NativeEnvironmentModes} from './ui3d/n
 import {NATIVE_DOCK_PREFERENCE_KEY,parseNativeDockPreferences,NATIVE_UI_SCALE_PREFERENCE_KEY,parseNativeUiScale,normalizeNativeUiScale,type NativeDockPreferences} from './ui3d/native-preferences';
 import {GRAPHICS_STYLE_PREFERENCE_KEY,effectiveGraphicsStylePreferences,normalizeGraphicsStylePreferences,type GraphicsStylePreferences} from './ui3d/native-preferences';
 import {GROUND_GRASS_PREFERENCE_KEY,TEXTURE_PREFERENCE_KEY,readColonyGraphicsPreferences} from './render/colony-graphics-preferences';
+import {ASSET_SET_PREFERENCE_KEY,currentAssetSet,setCurrentAssetSet,type AssetSet} from './render/asset-set';
 import {graphicsStyleComparisonsShareScene,type GraphicsStyleComparisonResult} from './render/graphics-style-comparison';
 import {installNativeCardboardCursors} from './ui/native-cardboard-cursors';
 import type {NativeUiState,NativeUiActions,NativePage,NativeControl} from './ui3d/native-contract';
@@ -794,9 +795,10 @@ const MUSIC_ENABLED_PREFERENCE_KEY = 'lisiere.audio.music.enabled.v1';
 const MUSIC_VOLUME_PREFERENCE_KEY = 'lisiere.audio.music.volume.v1';
 let {texturesEnabled,groundGrassEnabled,dioramaEnabled,roomEnabled,decorOcclusion:decorOcclusionPreference,
   lighting:lightingSettings,shadows:shadowSettings,animation:animationSettings,style:graphicsStylePreferences,
-  designationMinCellPixels:designationIconThreshold,itemLabelMinCellPixels:itemLabelThreshold}
+  designationMinCellPixels:designationIconThreshold,itemLabelMinCellPixels:itemLabelThreshold,assetSet:initialAssetSet}
   = readColonyGraphicsPreferences(key=>localStorage.getItem(key));
 setPortraitPersonalizedTextures(graphicsStylePreferences.personalizedTextures);
+setCurrentAssetSet(initialAssetSet);
 let graphicsStyleChanging=false;
 const graphicsMeasurements=new Map<string,GraphicsStyleComparisonResult>();
 const graphicsSceneIds=new WeakMap<object,number>();let nextGraphicsSceneId=0;
@@ -1052,6 +1054,11 @@ async function setGraphicsStylePreferences(settings:GraphicsStylePreferences):Pr
  try{if(active)await active.setGraphicsStyleParameters(effectiveGraphicsStylePreferences(next,texturesEnabled));const changed=next.personalizedTextures!==graphicsStylePreferences.personalizedTextures;graphicsStylePreferences=next;if(changed){setPortraitPersonalizedTextures(next.personalizedTextures);nativeHud?.refreshPortraitTexturePreference();if(snapshot)renderState();}}
  finally{graphicsStyleChanging=false;syncStorageButtons();updateIncident();}
  try{localStorage.setItem(GRAPHICS_STYLE_PREFERENCE_KEY,JSON.stringify(graphicsStylePreferences));return true;}catch{return false;}
+}
+/** Display preference only: the same World is redrawn with the other models. */
+function setAssetSetPreference(next:AssetSet):boolean{
+ if(setCurrentAssetSet(next)){renderer?.refreshAssetSet();if(snapshot)renderState();}
+ try{localStorage.setItem(ASSET_SET_PREFERENCE_KEY,next);return true;}catch{return false;}
 }
 function graphicsMeasurementText():string{
  const label=(result:GraphicsStyleComparisonResult)=>`${result.context.preferences.style==='origami'?'Gouache':'Pastel'} · dessins ${result.context.preferences.personalizedTextures?'activés':'désactivés'}`;
@@ -1366,6 +1373,7 @@ const frontOptions:FrontMenuOptions = {
   getShadowSettings:()=>({...shadowSettings}),onShadowSettingsChange:setShadowSettings,
   getAnimationSettings:()=>({...animationSettings}),onAnimationSettingsChange:setAnimationSettings,
   getGraphicsStylePreferences:()=>({...graphicsStylePreferences}),onGraphicsStylePreferencesChange:setGraphicsStylePreferences,
+  getAssetSet:currentAssetSet,onAssetSetChange:setAssetSetPreference,
   getGraphicsStyleMeasurement:graphicsMeasurementText,onMeasureGraphicsStyle:measureGraphicsStyle,canMeasureGraphicsStyle:()=>!!renderer&&!!snapshot&&currentSpeed===0&&!graphicsRecovering&&!graphicsStyleChanging&&!presentationPreparation,
   getSaves: () => session.saves(),
   getTexturesEnabled: () => texturesEnabled,

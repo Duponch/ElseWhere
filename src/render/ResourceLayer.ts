@@ -42,6 +42,7 @@ import {naturalStroke} from './surfaces/NaturalSurfaceModels';
 import {LEGACY_TREE_PAINT_TABLE} from './origami/baked/trees/palette';
 import {ResourcePreparedAtlas} from './surfaces/ResourcePreparedAtlas';
 import {worldCoordinateChild} from './WorldCoordinateGroup';
+import { currentAssetSet } from './asset-set';
 
 const resourceIdentity=(world:World,resource:World['resources'][number]):string=>{
   const support=hydroponicFloraHeight(world,resource);
@@ -994,7 +995,12 @@ export class ResourceLayer {
         }
         if(resource.kind==='rose'||resource.kind==='daylily'||resource.kind==='strawberry'||resource.species||isMedicinalPlant(resource)){appendFlora({trunks,crowns,cones,blades,cacti,bushes,fruit:berries},world,resource,turn,row.size);continue;}
         if (resource.kind === 'rock') {
-          rocks.push({ x, y: 0.3, z, sx: 0.46 + n * 0.14, sy: 0.35 + n * 0.15, sz: 0.43, ry: turn, color: resource.stone ? stoneColor(resource.stone) : 0x92998d, pigment:'stone' });
+          const color = resource.stone ? stoneColor(resource.stone) : 0x92998d;
+          if (currentAssetSet() === 'new') {
+            // New asset set: a boulder with two fallen pieces, same rock batch.
+            rocks.push({ x, y: 0.27, z, sx: 0.42 + n * 0.12, sy: 0.33 + n * 0.14, sz: 0.40, ry: turn, color, pigment:'stone' });
+            for (const [i, a] of [turn + 1.2, turn + 3.9].entries()) rocks.push({ x: x + Math.sin(a) * .26, y: 0.1, z: z + Math.cos(a) * .26, sx: .2 - i * .04, sy: .14 - i * .03, sz: .18 - i * .03, ry: a, color, pigment:'stone' });
+          } else rocks.push({ x, y: 0.3, z, sx: 0.46 + n * 0.14, sy: 0.35 + n * 0.15, sz: 0.43, ry: turn, color, pigment:'stone' });
         } else {
           trunks.push({x,y:.13,z,sx:.6,sy:.28,sz:.6,ry:turn});
           bushes.push({ x, y: 0.3, z, sx: 0.44, sy: 0.39, sz: 0.4, ry: turn, color: 0x697b55 });

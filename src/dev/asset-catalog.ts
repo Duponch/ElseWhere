@@ -3,6 +3,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {ReentrantRenderer} from '../render/ReentrantRenderer';
 import {GraphicsStyleContext,withGraphicsStyle} from '../render/graphics-style';
 import {DEFAULT_GRAPHICS_STYLE_PREFERENCES,ORIGAMI_STYLE_CONTROLS,formatOrigamiStyleValue,type GraphicsStyle,type GraphicsStylePreferences} from '../ui3d/native-preferences';
+import {ASSET_SET_PREFERENCE_KEY,parseAssetSet,setCurrentAssetSet} from '../render/asset-set';
 import {createActorCatalog} from './asset-catalog-actors';
 import {createEnvironmentAssetCatalog} from './asset-catalog-environment';
 import {createTransportAssetCatalog} from './asset-catalog-transports';
@@ -21,6 +22,18 @@ const styleControl=$<HTMLSelectElement>('catalog-style'),search=$<HTMLInputEleme
 const drawingsLabel=document.createElement('label'),drawingsControl=document.createElement('input');
 drawingsControl.id='catalog-personalized-textures';drawingsControl.type='checkbox';drawingsControl.checked=new URLSearchParams(location.search).get('drawings')!=='0';
 drawingsLabel.append(drawingsControl,document.createTextNode('Dessins personnalisés'));styleControl.parentElement!.after(drawingsLabel);
+// The same choice as the game's Options (display preference of this browser).
+// The page is rebuilt with the chosen set; ?models=new|classic overrides it.
+const modelsLabel=document.createElement('label'),modelsControl=document.createElement('select');
+modelsControl.id='catalog-models';modelsControl.innerHTML='<option value="classic">Anciens</option><option value="new">Nouveaux</option>';
+const requestedModels=new URLSearchParams(location.search).get('models');
+let storedModels:string|null=null;try{storedModels=localStorage.getItem(ASSET_SET_PREFERENCE_KEY);}catch{/* Storage may be unavailable. */}
+modelsControl.value=parseAssetSet(requestedModels??storedModels);setCurrentAssetSet(parseAssetSet(modelsControl.value));
+modelsControl.onchange=()=>{
+  try{localStorage.setItem(ASSET_SET_PREFERENCE_KEY,modelsControl.value);}catch{/* The URL still carries the choice. */}
+  const url=new URL(location.href);url.searchParams.set('models',modelsControl.value);location.href=url.toString();
+};
+modelsLabel.append(document.createTextNode('Modèles '),modelsControl);drawingsLabel.after(modelsLabel);
 const previewPreferences:GraphicsStylePreferences={...DEFAULT_GRAPHICS_STYLE_PREFERENCES};
 previewPreferences.personalizedTextures=drawingsControl.checked;
 const paintSettings=document.createElement('details');paintSettings.className='catalog-paint-settings';

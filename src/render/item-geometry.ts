@@ -1,8 +1,10 @@
 import * as THREE from 'three/webgpu';
+import {PROP_SHAPES,createPropGeometry,isPropShape} from './new-assets/prop-shapes';
 
 /** Finite resident meshes. Every authored part uses the same mesh in the world
- * and in its portrait; outlines are geometry, not a texture decoration. */
-export const ITEM_SHAPES=['item-log','item-round','item-nugget','item-disc','item-leaf','item-shirt','item-pants','item-coat','item-vest','item-helmet','item-ingot','trap-spike'] as const;
+ * and in its portrait; outlines are geometry, not a texture decoration.
+ * The prop primitives of the new asset set share this resident vocabulary. */
+export const ITEM_SHAPES=['item-log','item-round','item-nugget','item-disc','item-leaf','item-shirt','item-pants','item-coat','item-vest','item-helmet','item-ingot','trap-spike',...PROP_SHAPES] as const;
 export type ItemShape=typeof ITEM_SHAPES[number];
 
 const outlines:Partial<Record<ItemShape,readonly (readonly [number,number])[]>>={
@@ -26,6 +28,7 @@ function outlineGeometry(outline:readonly (readonly [number,number])[]):THREE.Bu
 }
 
 export function createItemGeometry(shape:ItemShape):THREE.BufferGeometry {
+  if(isPropShape(shape))return createPropGeometry(shape);
   let geometry:THREE.BufferGeometry;
   const outline=outlines[shape];
   if(outline)geometry=outlineGeometry(outline);

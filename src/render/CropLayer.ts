@@ -24,11 +24,15 @@ import {createNaturalSurfaceArtwork,naturalSurfaceArtworkPixels,naturalArtUv,nat
 import {bindPersonalizedTexture} from './texture-personalization';
 import {physicalSurfaceArtworkUv} from './surface-art-uv';
 import {CropInstanceViews} from './crop-instance-views';
+import {currentAssetSet} from './asset-set';
+import {newCropParts} from './new-assets/created-crops';
 
 /** Dedicated resident instancing: sowing never rebuilds forest/rock geometry. */
 export function cropGeometry(kind:ResidentCropKind,painted=false):THREE.BufferGeometry {
-  let parts:THREE.BufferGeometry[];
-  if(kind==='corn') {
+  let parts:THREE.BufferGeometry[];let motifs:NaturalPaintMotif[]|undefined;
+  // The new asset set's plant (chosen when the crop layer is prepared).
+  if(currentAssetSet()==='new'){const fresh=newCropParts(kind);parts=fresh.geometries;motifs=fresh.motifs;}
+  else if(kind==='corn') {
     const stalk=new THREE.CylinderGeometry(.045,.065,1.5,5).translate(0,.75,0);
     const leaves=[-.25,.25].map((x,i)=>new THREE.ConeGeometry(.16,.7,3).rotateZ(x<0?-.7:.7).translate(x,.68+i*.34,0));
     const tassel=new THREE.ConeGeometry(.1,.28,4).translate(0,1.64,0);
@@ -86,9 +90,9 @@ export function cropGeometry(kind:ResidentCropKind,painted=false):THREE.BufferGe
     // Paint coordinates for the visible surface; the ordinary UVs stay
     // available to the independent Gouache chart/brush compiler until setup.
     for(let i=0;i<parts.length;i++){
-      const geometry=parts[i]!,raw=geometry.getAttribute('uv'),motif=cropPartMotif(kind,i);
+      const geometry=parts[i]!,raw=geometry.getAttribute('uv'),motif=motifs?.[i]??cropPartMotif(kind,i);
       const art=new Float32Array(raw.count*2),tones=new Float32Array(raw.count);
-      const scale=kind==='devilstrand'&&i%2===1?.78:kind==='corn'&&i===0?.84:kind==='hops'&&motif==='hop-cone'?1:kind==='rice'&&motif==='grass'?.77:.96;
+      const scale=motifs?.96:kind==='devilstrand'&&i%2===1?.78:kind==='corn'&&i===0?.84:kind==='hops'&&motif==='hop-cone'?1:kind==='rice'&&motif==='grass'?.77:.96;
       for(let v=0;v<raw.count;v++){
         const u=raw.getX(v),t=raw.getY(v),coordinate=naturalArtUv(motif,u,t);
         art.set(coordinate,v*2);

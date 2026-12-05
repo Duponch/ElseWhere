@@ -46,7 +46,7 @@ export function convertBestiaryPoint(point:THREE.Vector3,plan:Pick<BestiaryCompi
 }
 
 export function describeBestiaryAnimal(species:string,root:BestiaryGroup):BestiaryCompilationPlan {
- if(!Object.hasOwn(BESTIARY_NEW_SPECIES,species)&&!Object.hasOwn(BESTIARY_ADAPTATION_MANIFEST.species,species))throw Error('Protected or unbound species cannot enter new compilation: '+species);
+ if(!root.userData.newAssetKit&&!Object.hasOwn(BESTIARY_NEW_SPECIES,species)&&!Object.hasOwn(BESTIARY_ADAPTATION_MANIFEST.species,species))throw Error('Protected or unbound species cannot enter new compilation: '+species);
  if(!isAnimalSpecies256(species))throw Error('No native game anatomy: '+species);
  const body=animalCore256(species).race.body,rows:readonly AnimalBodyFact256[]=CORE_ANIMAL_BODIES_256[body],nativeShape=animalParts(species);
  const nativeRoot=rows.find(row=>row.parent===null);if(!nativeRoot)throw Error('No native body root');

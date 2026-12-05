@@ -20,6 +20,9 @@ import { BoxMesh, configureBoxMaterial } from './BoxMesh.ts';
 import { groundFireSmokeProfile } from './fire-paper.ts';
 import type { AnimationDetail } from './AnimationDetail';
 import { projectileGunTurret,turretMuzzle } from './mini-turret-parts';
+import { currentAssetSet } from './asset-set';
+import { drawsNewModel,newModelAnchor } from './new-assets/catalog';
+import { newTurretMuzzle } from './new-assets/turret-heads';
 
 type Glow = { x:number; y:number; z:number; sx:number; sy:number; sz:number; ry:number; color:number };
 type Smoke = { x:number; y:number; z:number; seed:number; size:number; opacityBias:number; rise:number };
@@ -171,7 +174,7 @@ export class StructureVfxLayer {
     if(reset){this.applyEffects(world,true,subjects,preparedDoorAxes);return;}
     const working=new Set<number>();
     for(const pawn of world.pawns)if(pawn.state==='working'&&pawn.cooking?.phase==='work')working.add(pawn.cooking.stationId);
-    const tokens:string[]=[],harvested=harvestedGeyserIds264(world);
+    const tokens:string[]=[`assets:${currentAssetSet()}`],harvested=harvestedGeyserIds264(world);
     for(const t of world.fires?.tornadoes421??[])tokens.push(`tornado:${t.id}:${t.x}:${t.z}:${world.tick}`);
     for(const g of world.geysers?.items??[])tokens.push(`geyser:${g.id}:${g.x}:${g.z}:${g.sprayTicksLeft>0&&!harvested.has(g.id)}:${knownSpawnedThing256(world,geyserCells256(world.width,g))}`);
     let doorAxes=preparedDoorAxes;
@@ -245,7 +248,7 @@ export class StructureVfxLayer {
     if(reset)this.key=null;
     const working=new Set<number>();
     for(const pawn of world.pawns)if(pawn.state==='working'&&pawn.cooking?.phase==='work')working.add(pawn.cooking.stationId);
-    const glow:Glow[]=[],smoke:Smoke[]=[],groundFires:GroundFire[]=[],tokens:string[]=[];
+    const glow:Glow[]=[],smoke:Smoke[]=[],groundFires:GroundFire[]=[],tokens:string[]=[`assets:${currentAssetSet()}`];
     const puff=(x:number,y:number,z:number,id:number,size:number,opacityBias:number,rise:number,count=9)=>{
       for(let i=0;i<count;i++){
         const spread=phase(id,i+23),shape=phase(id,i+61);
@@ -282,18 +285,35 @@ export class StructureVfxLayer {
           // Two tiny face indicators share the existing resident status batch.
           for(const face of [-1,1])glow.push({x:s.x+.455*cs+face*.19*sn,y:.46,z:s.z-.455*sn+face*.19*cs,sx:.055,sy:.045,sz:.018,ry,color:0x7fd9bd});
         }
+      }else if(s.kind==='electric-crematorium'&&drawsNewModel(s)){
+        // The new hatch already glows while powered; cremating brightens it and smokes.
+        tokens.push(`${s.id}:electric-crematorium:${s.x}:${s.z}:${s.orientation}:${on}:${work}`);
+        const hatch=on&&work?newModelAnchor(s,'hatch'):undefined;
+        if(hatch)glow.push({x:hatch.x,y:hatch.y,z:hatch.z,sx:1.24,sy:.50,sz:.02,ry:hatch.ry,color:0xffaa43});
+        const stack=on&&work?newModelAnchor(s,'smoke'):undefined;if(stack)puff(stack.x,stack.y,stack.z,s.id,.62,.55,1.1,10);
       }else if(s.kind==='electric-crematorium'){
         tokens.push(`${s.id}:electric-crematorium:${s.x}:${s.z}:${s.orientation}:${on}:${work}`);
         if(on){
           glow.push(local(s,0,.68,-.21,1.44,.68,.02,work?0xffaa43:0xc96f31));
           glow.push(local(s,1.24,.90,-.30,.19,.15,.02,0xa6dab8));
         }
+      }else if(s.kind==='electric-smelter'&&drawsNewModel(s)){
+        // The new model's crucible already glows while powered; work adds smoke.
+        tokens.push(`${s.id}:electric-smelter:${s.x}:${s.z}:${s.orientation}:${on}:${work}`);
+        const anchor=on&&work?newModelAnchor(s,'work'):undefined;if(anchor)puff(anchor.x,anchor.y,anchor.z,s.id,.38,.35,.72,10);
       }else if(s.kind==='electric-smelter'){
         tokens.push(`${s.id}:electric-smelter:${s.x}:${s.z}:${s.orientation}:${on}:${work}`);
         if(on){
           glow.push(local(s,-.65,.68,-.414,.82,.65,.025,work?0xffaa43:0xc96f31));
           glow.push(local(s,.57,.55,-.449,.13,.09,.02,0xa6dab8));
           if(work){const emitter=local(s,-.25,1.24,.29,.1,.1,.1,0xffffff);puff(emitter.x,emitter.y,emitter.z,s.id,.38,.35,.72,10);}
+        }
+      }else if((s.kind==='machining-table'||s.kind==='fabrication-bench')&&drawsNewModel(s)){
+        tokens.push(`${s.id}:${s.kind}:${s.x}:${s.z}:${s.orientation}:${on}:${work}`);
+        const anchor=on&&work?newModelAnchor(s,'work'):undefined;
+        if(anchor){
+          glow.push({x:anchor.x,y:anchor.y,z:anchor.z,sx:.30,sy:.06,sz:.16,ry:anchor.ry,color:0xff7132},{x:anchor.x,y:anchor.y+.05,z:anchor.z,sx:.16,sy:.025,sz:.09,ry:anchor.ry,color:0xffda78});
+          puff(anchor.x,anchor.y+.12,anchor.z,s.id,.48,.42,.76);
         }
       }else if(s.kind==='machining-table'||s.kind==='fabrication-bench'){
         tokens.push(`${s.id}:${s.kind}:${s.x}:${s.z}:${s.orientation}:${on}:${work}`);
@@ -307,6 +327,14 @@ export class StructureVfxLayer {
             puff(emitter.x,emitter.y,emitter.z,s.id,.48,.42,.76);
           }
         }
+      }else if((s.kind==='electric-stove'||s.kind==='fueled-stove')&&drawsNewModel(s)){
+        // Burners and the oven glow on the model while powered; cooking adds
+        // steam over the pot and, on a wood stove, the firebox flame.
+        const active=work&&(s.kind==='electric-stove'?on:!!s.fuel?.ticks);
+        tokens.push(`${s.id}:${s.kind}:${s.x}:${s.z}:${s.orientation}:${on}:${active}`);
+        const pot=active?newModelAnchor(s,'work'):undefined;if(pot)puff(pot.x,pot.y,pot.z,s.id,.52,s.kind==='fueled-stove'?.25:0,.82,10);
+        const fire=active?newModelAnchor(s,'fire'):undefined;
+        if(fire)glow.push({x:fire.x,y:fire.y,z:fire.z,sx:.26,sy:.20,sz:.04,ry:fire.ry,color:0xff8c26},{x:fire.x,y:fire.y-.02,z:fire.z,sx:.13,sy:.10,sz:.05,ry:fire.ry,color:0xffda78});
       }else if(s.kind==='electric-stove'||s.kind==='fueled-stove'){
         const active=work&&(s.kind==='electric-stove'?on:!!s.fuel?.ticks);
         tokens.push(`${s.id}:${s.kind}:${s.x}:${s.z}:${s.orientation}:${on}:${active}`);
@@ -318,7 +346,8 @@ export class StructureVfxLayer {
         }
       }else if(s.kind==='hi-tech-research-bench'||s.kind==='multi-analyzer'){
         tokens.push(`${s.id}:${s.kind}:${s.x}:${s.z}:${s.orientation}:${on}`);
-        if(on){
+        // The new models' screens and core light up with the power state.
+        if(on&&!drawsNewModel(s)){
           if(s.kind==='multi-analyzer')glow.push(local(s,.5,1.68,.5,.38,.04,.38,0x79cfce));
           else glow.push(local(s,-1.55,h+.31,.84,.52,.045,.055,0x8acfd4),local(s,1.55,h+.31,.84,.52,.045,.055,0x8acfd4));
         }
@@ -326,7 +355,9 @@ export class StructureVfxLayer {
         const cells=footprintCells(s),last=cells[cells.length-1]!,x=(s.x+last.x)/2,z=(s.z+last.z)/2;
         const level=s.breakdown?0:Math.min(4,Math.max(0,Math.ceil((s.battery?.stored??0)/BATTERY_CAPACITY*4)));
         tokens.push(`${s.id}:battery:${x}:${z}:${s.orientation}:${level}`);
-        for(let i=0;i<level;i++){
+        // The new battery's display holds the same four segments.
+        if(drawsNewModel(s))for(let i=0;i<level;i++){const a=newModelAnchor(s,`gauge${i}`);if(a)glow.push({x:a.x,y:a.y,z:a.z,sx:.22,sy:.03,sz:.14,ry:a.ry,color:i===3?0x87dcc7:i===2?0xa7d792:0xe4af67});}
+        else for(let i=0;i<level;i++){
           const ry=s.orientation*Math.PI/2,dx=(i-1.5)*.15,cs=Math.cos(ry),sn=Math.sin(ry);
           glow.push({x:x+dx*cs,y:1.012,z:z-dx*sn,sx:.105,sy:.026,sz:.24,ry,color:i===3?0x87dcc7:i===2?0xa7d792:0xe4af67});
         }
@@ -335,14 +366,18 @@ export class StructureVfxLayer {
         for(const part of fermentationStatusParts265(s))glow.push({x:part.x,y:part.y,z:part.z,sx:part.sx!,sy:part.sy!,sz:part.sz!,ry:part.ry??0,color:part.color!});
       }else if(s.kind==='biofuel-refinery'){
         tokens.push(`${s.id}:biofuel-refinery:${s.x}:${s.z}:${s.orientation}:${on}`);
-        if(on){
+        if(on&&!drawsNewModel(s)){
           const ry=s.orientation*Math.PI/2,c=Math.cos(ry),n=Math.sin(ry);
           glow.push({x:s.x+.64*c-.38*n,y:.74,z:s.z-.38*c-.64*n,sx:.15,sy:.10,sz:.05,ry,color:0xb7dca0});
         }
       }else if(s.kind==='geothermal-generator'){
         tokens.push(`${s.id}:geothermal-generator:${s.x}:${s.z}:${on}:${geothermalSteam264(s)}`);
-        if(on)glow.push({x:s.x+2.5,y:1.12,z:s.z+3.928,sx:.42,sy:.085,sz:.027,ry:0,color:0xb5d992});
+        if(on&&!drawsNewModel(s))glow.push({x:s.x+2.5,y:1.12,z:s.z+3.928,sx:.42,sy:.085,sz:.027,ry:0,color:0xb5d992});
         if(geothermalSteam264(s))puff(s.x+GEOTHERMAL_VENT_264.x,GEOTHERMAL_VENT_264.y,s.z+GEOTHERMAL_VENT_264.z,s.id,.72,0,1.8,12);
+      }else if((s.kind==='chemfuel-generator'||s.kind==='wood-generator')&&drawsNewModel(s)){
+        // The new generators' lights follow the power; smoke leaves the stack.
+        tokens.push(`${s.id}:${s.kind}:${s.x}:${s.z}:${on}`);
+        const stack=on?newModelAnchor(s,'smoke'):undefined;if(stack)puff(stack.x,stack.y,stack.z,s.id,s.kind==='wood-generator'?.68:.56,s.kind==='wood-generator'?.9:.68,s.kind==='wood-generator'?1.32:1.12,10);
       }else if(s.kind==='chemfuel-generator'){
         tokens.push(`${s.id}:chemfuel-generator:${s.x}:${s.z}:${on}`);
         if(on){
@@ -354,10 +389,10 @@ export class StructureVfxLayer {
         if(on){glow.push({x:s.x+.13,y:.58,z:s.z+1.23,sx:.42,sy:.07,sz:.025,ry:0,color:0xffa456});puff(s.x+.13,WORLD_SCALE.generatorHeight+.73,s.z-.04,s.id,.68,.9,1.32,10);}
       }else if(s.kind==='campfire'){
         const lit=!!s.fuel?.ticks;tokens.push(`${s.id}:campfire:${s.x}:${s.z}:${lit}`);
-        if(lit)puff(s.x,.47,s.z,s.id,.58,.76,1.06,9);
+        if(lit)puff(s.x,newModelAnchor(s,'smoke')?.y??.47,s.z,s.id,.58,.76,1.06,9);
       }else if(s.kind==='torch-lamp'){
         const lit=!!s.fuel?.ticks;tokens.push(`${s.id}:torch-lamp:${s.x}:${s.z}:${lit}`);
-        if(lit)puff(s.x,1.04,s.z,s.id,.17,.1,.35,5);
+        if(lit)puff(s.x,newModelAnchor(s,'smoke')?.y??1.04,s.z,s.id,.17,.1,.35,5);
       }
       if(s.breakdown){
         // A flat, two-piece amber exclamation remains legible from the normal
@@ -392,7 +427,8 @@ export class StructureVfxLayer {
       const kind=projectileGunTurret(p);
       if(!kind||Math.ceil(p.emittedAtCore/10)!==world.tick)continue;
       const from=p.flight.origin,to=p.flight.destination,ry=Math.atan2(to.x-from.x,to.z-from.z);
-      const [y,reach]=turretMuzzle[kind],size=kind==='mini-turret'?1:1.65;
+      // The new asset set's longer barrels move the muzzle flash with them.
+      const [y,reach]=currentAssetSet()==='new'?newTurretMuzzle(kind):turretMuzzle[kind],size=kind==='mini-turret'?1:1.65;
       tokens.push(`turret-shot:${p.id}`);glow.push({x:from.x-.5+Math.sin(ry)*reach,y,z:from.z-.5+Math.cos(ry)*reach,sx:.16*size,sy:.17*size,sz:.22*size,ry,color:0xffd599});
     }
     if(world.blindSmoke402)for(const [cell,density] of Object.entries(world.blindSmoke402)){

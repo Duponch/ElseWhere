@@ -122,6 +122,8 @@ import {SnowSurfaceLayer} from './SnowSurfaceLayer';
 import { ResourceLayer } from './ResourceLayer';
 import { clearGroup, material } from './primitives';
 import type { Placement } from './primitives';
+import { currentAssetSet } from './asset-set';
+import { WALL_TRIMS_KEY, newWallTrimParts } from './new-assets/wall-trims';
 
 import type { World, Orientation, AreaAction, Cell, JobKind } from '../sim/types';
 import { TICKS_PER_SECOND } from '../sim/types';
@@ -148,7 +150,7 @@ import { LandscapeBatch } from './LandscapeBatch';
 import { ActionFeedbackLayer } from './ActionFeedbackLayer';
 import { ActionParticleLayer } from './ActionParticleLayer';
 import { StructureVfxLayer } from './StructureVfxLayer';
-import { MiniTurretLayer } from './MiniTurretLayer';
+import { MiniTurretLayer,NEW_TURRET_HEADS } from './MiniTurretLayer';
 import { miniTurretRadiusCells, MINI_TURRET_DISPLAY_RANGE, MINI_TURRET_DISPLAY_BOMB_RADIUS } from '../sim/mini-turret-presentation';
 
 import { createStylizedSurfaceTexture } from './stylized-surfaces';
@@ -742,6 +744,8 @@ export class SceneRenderCore {
   protected readonly actionParticles = new ActionParticleLayer(this.pawns);
   protected readonly structureVfx = new StructureVfxLayer(this.animationDetail);
   protected readonly turretTops=new MiniTurretLayer(this.animationDetail);
+  /** Heads of the new asset set's turrets, aimed by the same rules. */
+  protected readonly newTurretTops=new MiniTurretLayer(this.animationDetail,NEW_TURRET_HEADS);
   protected turretPreviewSignature='';
   protected turretPreviewVisible=false;
   protected readonly orbitalDelivery = new OrbitalDeliveryLayer(this.environmentLighting.configure,this.animationDetail);
@@ -1299,7 +1303,7 @@ export class SceneRenderCore {
       : this.structureSignature.read(world.structures,[...doorOrientations(world)].join(':'),packageKey,resetPoses));
     if (structureKey !== this.structureKey || newMap) { this.structureKey = structureKey; this.buildStructures(world); }
     if(this.geysers.adopt(world,newMap))this.invalidatePausedShadow();
-    this.turretTops.update(world,this.structureGroup,this.boxes,resetPoses);
+    this.turretTops.update(world,this.structureGroup,this.boxes,resetPoses);this.newTurretTops.update(world,this.structureGroup,this.boxes,resetPoses);
     // The displayed count, not a generic 5% work bucket, owns frame tiles.
     // Non-frame work doesn't change this batch at all.
     const jobKey = this.jobSignature.read(world,this.immutableWorlds.has(world));
@@ -1709,6 +1713,16 @@ export class SceneRenderCore {
       {placements:this.growing.surfaces,opacity:ZONE_FILL_OPACITY},{placements:this.allowedAreaLayer.surfaces,opacity:ZONE_FILL_OPACITY,always:true},{placements:this.homeTintPlacements,opacity:.28,always:true},
       {placements:this.planTintPlacements369,opacity:PLAN_TINT_OPACITY_369,always:true}],this.ordinaryZonesVisible());
     this.refreshGroundOverlays();
+  }
+  /** The models of the current asset set changed (display preference):
+   * the furniture batches are laid out again from the same World. */
+  refreshAssetSet(): void {
+    this.invalidatePausedShadow();
+    this.furniturePresentation.clear();
+    if (this.world) { this.buildStructures(this.world); this.structureVfx.adopt(this.world, true); this.turretTops.update(this.world,this.structureGroup,this.boxes,true); this.newTurretTops.update(this.world,this.structureGroup,this.boxes,true);
+      // Item piles are rebuilt like on a new map; carried items keep the set
+      // of the game's start until the next load (their model is prepared once).
+      this.updatePiles(this.world,true); }
   }
   setWallCutaway(enabled: boolean): void {
     if (this.wallCutaway === enabled) return;
@@ -2216,7 +2230,18 @@ export class SceneRenderCore {
     if(kinds&&this.immutableWorlds.has(world)&&this.furniturePresentation.updateIndependent(world,this.structureGroup,this.wallCutaway,this.boxes,kinds)){this.structureSignature.ackFurnitureBuild();return;}
     const prepared=this.preparedStructures;
     if(prepared?.world===world)this.doors.updateNative(world,this.wallCutaway,false,prepared.doors,prepared.axes,prepared.gateAxes);
-    else this.doors.update(world,this.wallCutaway);this.walls.update(world,this.wallCutaway);this.furniturePresentation.update(world,this.structureGroup,this.wallCutaway,this.boxes,this.structureSignature.flowerChanges(),this.immutableWorlds.has(world),kinds);this.structureSignature.ackFurnitureBuild(); }
+    else this.doors.update(world,this.wallCutaway);this.walls.update(world,this.wallCutaway);this.furniturePresentation.update(world,this.structureGroup,this.wallCutaway,this.boxes,this.structureSignature.flowerChanges(),this.immutableWorlds.has(world),kinds);this.structureSignature.ackFurnitureBuild();
+    this.updateWallTrims(world); }
+
+  private wallTrims:Placement[]|undefined;
+  /** Relief of the new asset set's walls over the linked wall network; the
+   * batch is written again only when the walls or the cut change. */
+  private updateWallTrims(world:World):void {
+    const parts=currentAssetSet()==='new'?newWallTrimParts(world,this.wallCutaway):undefined;
+    if(parts===this.wallTrims)return;
+    if(parts||this.boxes.hasBatch(WALL_TRIMS_KEY))this.boxes.set(this.structureGroup,WALL_TRIMS_KEY,parts??[]);
+    this.wallTrims=parts;
+  }
 
   protected buildJobs(world: World): void {
     if(!this.confirmedIntents){buildJobMarkers(world,this.jobGroup,this.wallCutaway,this.boxes,this.constructionGhosts);return;}
@@ -2409,6 +2434,7 @@ export class SceneRenderCore {
     const skyTick=confirmedPresentationTick;
     this.animationDetail.beginFrame(now,this.camera,this.viewportHeight,skyTick);
     if(this.turretTops.present(dt,this.received?.speed===0))this.invalidatePausedShadow(false);
+    if(this.newTurretTops.present(dt,this.received?.speed===0))this.invalidatePausedShadow(false);
     const cargoWorld=this.pileView297??this.world;
     if(cargoWorld&&this.pawns.presentCargo(skyTick,cargoWorld)){
       this.invalidatePausedShadow(false);this.updatePiles(cargoWorld,false);

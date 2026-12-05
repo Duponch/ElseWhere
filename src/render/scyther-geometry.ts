@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {mechanicalPaint,mechanicalFacePaintUv,type MechanicalPaintChart} from './mechanical-surface-art';
+import {currentAssetSet} from './asset-set';
+import {newMechParts} from './new-assets/mech-models';
 
 type Point=readonly [number,number,number];
 export interface ScytherVisualPart {readonly part:string;readonly bone:number;readonly size:Point;readonly center:Point;readonly pivot:Point;readonly color:number;readonly roll?:number}
@@ -31,7 +33,7 @@ export const SCYTHER_MAX_VISUAL_BOXES=20;
 /** Anatomical indices are provided by the immutable clinical model. Two exact
  * 16-bit portions avoid storing an unsigned 32-bit mask in a float. */
 export function scytherGeometry(capacity:number,partIndex:(id:string)=>number):THREE.InstancedBufferGeometry {
-  return mechanicalGeometry(SCYTHER_VISUAL_PARTS,capacity,partIndex);
+  return mechanicalGeometry(currentAssetSet()==='new'?newMechParts(SCYTHER_VISUAL_PARTS):SCYTHER_VISUAL_PARTS,capacity,partIndex);
 }
 
 /** Front faces have a visor or panel, backs have ventilation. Narrow pieces
