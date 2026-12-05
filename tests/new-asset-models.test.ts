@@ -280,3 +280,13 @@ test('held weapons take the reference palette only in the new set',async()=>{
   const fresh=withAssetSet('new',()=>origamiHumanParts().filter(p=>p.id.startsWith('weapon-')).map(p=>p.color));
   expect(fresh.length).toBe(classic.length);expect(fresh).not.toEqual(classic);
 });
+
+test('construction ghosts of new models preview their round pieces as blocks',async()=>{
+  const {constructionGhostParts}=await import('../src/render/construction-preview-parts');
+  const world=createWorld(3,24,24);
+  for(const kind of ['stool','research-bench','mini-turret','electric-crematorium'] as const){
+    const parts=withAssetSet('new',()=>constructionGhostParts(world,[{kind,x:8,z:8,orientation:0,material:'steel'} as never]));
+    expect(parts.boxes.length).toBeGreaterThan(0);
+    expect(parts.boxes.some(p=>String((p as {shape?:unknown}).shape??'').startsWith('prop-'))).toBe(false);
+  }
+});
