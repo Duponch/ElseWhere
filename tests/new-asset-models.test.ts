@@ -238,3 +238,20 @@ test('wild plants take their new composition from the same primitives',async()=>
   expect(count('new',berry)).toBeGreaterThan(count('classic',berry));
   expect(count('new',heal)).toBeGreaterThan(count('classic',heal));
 });
+
+test('every animal species compiles from the kit in the new set, with its native limbs',async()=>{
+  const {commonAnimalPresentationGeometry,origamiAnimalBodyCenter}=await import('../src/render/origami/animal-geometry');
+  const {KIT_ANIMAL_SPECIES}=await import('../src/render/new-assets/animal-kit');
+  const {ANIMAL_SPECIES}=await import('../src/sim/animal-species');
+  const failures:string[]=[];
+  for(const species of Object.keys(ANIMAL_SPECIES)){
+    if(!KIT_ANIMAL_SPECIES.has(species)){if(!['hare','snow-hare','deer','muffalo','gazelle','dromedary','red-fox'].includes(species))failures.push(`${species}: no recipe`);continue;}
+    try{
+      const geometry=withAssetSet('new',()=>commonAnimalPresentationGeometry(2,species));
+      if(!geometry||!(geometry.index?.count??geometry.getAttribute('position').count))failures.push(`${species}: empty`);
+      geometry?.dispose();
+      const center=withAssetSet('new',()=>origamiAnimalBodyCenter(species));if(!(center!>0))failures.push(`${species}: centre ${center}`);
+    }catch(error){failures.push(`${species}: ${(error as Error).message}`);}
+  }
+  expect(failures).toEqual([]);
+});

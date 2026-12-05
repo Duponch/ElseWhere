@@ -17,6 +17,8 @@ import {ANIMAL_APPENDAGE} from '../actor-idle-gestures';
 import {deriveAnimalCargoBack,cargoBackMetadata,type CompiledAnimalCargoBack} from './animal-cargo-back';
 import {bestiaryAnimalCargoBack,bestiaryAnimalCargoTorso} from './bestiary-registry';
 import {BESTIARY_ANIMAL_SPECIES,bestiaryAnimalGeometry,bestiaryAnimalBodyCenter,bestiaryAnimalReferenceInfo,bestiaryAnimalCachedWearBytes,type OrigamiAnimalReferenceInfo} from './bestiary-registry';
+import {currentAssetSet} from '../asset-set';
+import {KIT_ANIMAL_SPECIES} from '../new-assets/animal-kit';
 
 /** Existing clinical and gameplay identities select exact reference artwork.
  * All three real dog breeds use the source shepherd; muffalo uses the source
@@ -28,7 +30,7 @@ export const ORIGAMI_ANIMAL_REFERENCES:Readonly<Record<string,OrigamiAnimalRefer
 });
 export const ORIGAMI_ANIMAL_SPECIES=Object.freeze([...Object.keys(ORIGAMI_ANIMAL_REFERENCES),...BESTIARY_ANIMAL_SPECIES]);
 export function origamiAnimalReferenceInfo(species:string):OrigamiAnimalReferenceInfo|undefined {
- const reference=ORIGAMI_ANIMAL_REFERENCES[species];
+ const reference=historicalReference(species);
  return reference?{kind:'existing-reference',status:'reference',referenceId:reference,sourceKey:`original:${reference}`,changes:[]}:bestiaryAnimalReferenceInfo(species);
 }
 
@@ -36,6 +38,9 @@ type RefMesh=THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
 interface CompiledStream {vertices:Float32Array;paintUV:Float32Array}
 interface CompiledAnimal extends CompiledStream {bodyCenter:number;reference:OrigamiAnimalReference;parts:number;referenceScale:number;referenceFloor:number;lines:CompiledStream;wear?:CompiledStream;wearBase?:Float32Array;wearDirections?:Float32Array;cargo?:{back:CompiledAnimalCargoBack;torso:Float32Array}}
 const compiledAnimals=new Map<string,CompiledAnimal>();
+/** The original references draw their species only in the historical set;
+ * the new set compiles every species from its kit through the bestiary path. */
+const historicalReference=(species:string)=>currentAssetSet()==='new'&&KIT_ANIMAL_SPECIES.has(species)?undefined:ORIGAMI_ANIMAL_REFERENCES[species];
 const ORIGIN=new THREE.Vector3();
 
 /** The resident species rig is unchanged: one draw for the body, the same
@@ -77,7 +82,7 @@ export function commonAnimalPresentationGeometry(capacity:number,species:string,
   return geometry;
 }
 function createAnimalGeometry(capacity:number,species:string,presentation:boolean,includeWear:boolean):THREE.InstancedBufferGeometry|undefined {
-  if(!ORIGAMI_ANIMAL_REFERENCES[species])return bestiaryAnimalGeometry(capacity,species,presentation,includeWear);
+  if(!historicalReference(species))return bestiaryAnimalGeometry(capacity,species,presentation,includeWear);
   const compiled=compileAnimal(species,presentation,includeWear);if(!compiled)return;
   const g=streamGeometry(compiled);
   const instances=new THREE.InstancedInterleavedBuffer(new Float32Array(capacity*33),33).setUsage(THREE.StaticDrawUsage);
@@ -109,21 +114,21 @@ function streamGeometry(stream:CompiledStream,mutable=false):THREE.InstancedBuff
   return g;
 }
 
-export function origamiAnimalBodyCenter(species:string):number|undefined {return ORIGAMI_ANIMAL_REFERENCES[species]?(compiledAnimals.get(`${species}:canonical`)??compileAnimal(species,false,false))?.bodyCenter:bestiaryAnimalBodyCenter(species);}
+export function origamiAnimalBodyCenter(species:string):number|undefined {return historicalReference(species)?(compiledAnimals.get(`${species}:canonical`)??compileAnimal(species,false,false))?.bodyCenter:bestiaryAnimalBodyCenter(species);}
 
 /** Same immutable presentation triangles as the resident animal, including the
  * original fox/dog references. Never infer their back from legacy body rings. */
 export function commonAnimalCargoBack(species:string):CompiledAnimalCargoBack|undefined {
- species=animalPresentationSpecies403(species);return ORIGAMI_ANIMAL_REFERENCES[species]?(compiledAnimals.get(`${species}:presentation`)??compileAnimal(species,true,false))?.cargo?.back:bestiaryAnimalCargoBack(species);
+ species=animalPresentationSpecies403(species);return historicalReference(species)?(compiledAnimals.get(`${species}:presentation`)??compileAnimal(species,true,false))?.cargo?.back:bestiaryAnimalCargoBack(species);
 }
 export function commonAnimalCargoTorso(species:string):Float32Array|undefined {
- species=animalPresentationSpecies403(species);return ORIGAMI_ANIMAL_REFERENCES[species]?(compiledAnimals.get(`${species}:presentation`)??compileAnimal(species,true,false))?.cargo?.torso:bestiaryAnimalCargoTorso(species);
+ species=animalPresentationSpecies403(species);return historicalReference(species)?(compiledAnimals.get(`${species}:presentation`)??compileAnimal(species,true,false))?.cargo?.torso:bestiaryAnimalCargoTorso(species);
 }
 
 /** Read-only qualification of dedicated cached wear storage, not total app RAM
  * or a driver allocation. Runtime owners may still hold an earlier live rig. */
 export function origamiAnimalCachedWearBytes(species:string,presentation=true):number {
- if(!ORIGAMI_ANIMAL_REFERENCES[species])return bestiaryAnimalCachedWearBytes(species,presentation);
+ if(!historicalReference(species))return bestiaryAnimalCachedWearBytes(species,presentation);
  const entry=compiledAnimals.get(`${species}:${presentation?'presentation':'canonical'}`),buffers=new Set<ArrayBufferLike>();
  if(entry?.wear)for(const array of [entry.wear.vertices,entry.wear.paintUV,entry.wearBase,entry.wearDirections])if(array)buffers.add(array.buffer);
  return [...buffers].reduce((sum,buffer)=>sum+buffer.byteLength,0);

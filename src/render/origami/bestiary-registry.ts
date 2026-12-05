@@ -9,6 +9,8 @@ import type {CompiledAnimalCargoBack} from './animal-cargo-back';
 import {applySpeciesCoat} from './species-coats';
 import {hasInsectoidSilhouette,refineInsectoidSilhouette} from './animal-silhouette';
 import {extendAnimalNeck} from './animal-silhouette-neck';
+import {currentAssetSet} from '../asset-set';
+import {buildKitAnimal,KIT_ANIMAL_SPECIES} from '../new-assets/animal-kit';
 
 export interface OrigamiAnimalReferenceInfo {
  readonly kind:'existing-reference'|'new-reference'|'explicit-adaptation';
@@ -22,7 +24,8 @@ const information=new Map<string,OrigamiAnimalReferenceInfo>();
 for(const [species,referenceId]of Object.entries(BESTIARY_NEW_SPECIES))information.set(species,Object.freeze({kind:'new-reference',status:'reference',referenceId,sourceKey:`best46:${referenceId}`,sourceSha256:SOURCE_SHA,
  changes:Object.freeze(['Présentation adaptée : yeux sur les faces, joints et détails autorisés ; recette canonique conservée.'])}));
 for(const species of adaptationIds){const descriptor=BESTIARY_ADAPTATION_MANIFEST.species[species];information.set(species,Object.freeze({kind:'explicit-adaptation',status:'origami',referenceId:species,sourceKey:`best46:${descriptor.parent}`,parent:descriptor.parent,variant:species,sourceSha256:SOURCE_SHA,changes:descriptor.changes}));}
-export function bestiaryAnimalReferenceInfo(species:string):OrigamiAnimalReferenceInfo|undefined{return information.get(species);}
+const KIT_INFO:OrigamiAnimalReferenceInfo=Object.freeze({kind:'new-reference',status:'origami',referenceId:'new-assets-kit',sourceKey:'new-assets:animal-kit',changes:Object.freeze(['Nouveau modèle : kit d’animaux d’après la page de référence du 5 décembre.'])});
+export function bestiaryAnimalReferenceInfo(species:string):OrigamiAnimalReferenceInfo|undefined{return currentAssetSet()==='new'&&KIT_ANIMAL_SPECIES.has(species)?KIT_INFO:information.get(species);}
 
 let factories:{canonical:BestiaryFactory;presentation:BestiaryFactory;adapted:BestiaryFactory}|undefined;
 function sourceFactories():NonNullable<typeof factories>{
@@ -36,6 +39,8 @@ function sourceFactories():NonNullable<typeof factories>{
  factories={canonical,presentation,adapted:createBestiaryAdaptations(THREE,undefined,undefined,presentation)};return factories;
 }
 export function buildBestiaryAnimal(species:string,presentation=true):BestiaryGroup|undefined {
+ // The new asset set's animal, from the kit, for every species it knows.
+ if(currentAssetSet()==='new'){const kit=buildKitAnimal(species);if(kit)return kit;}
  if(!information.has(species))return;
  const sources=sourceFactories(),reference=BESTIARY_NEW_SPECIES[species];
  const root=reference?(presentation?sources.presentation:sources.canonical).build(reference):sources.adapted.build(species);
@@ -48,6 +53,8 @@ export function buildBestiaryAnimal(species:string,presentation=true):BestiaryGr
 }
 
 type CompiledBody=CompiledBestiaryBody;
+/** The two model sets keep separate compiled templates. */
+const cacheKey=(species:string,presentation:boolean)=>`${currentAssetSet()==='new'&&KIT_ANIMAL_SPECIES.has(species)?'kit:':''}${species}:${presentation?'presentation':'canonical'}`;
 const compiled=new Map<string,CompiledBody>();
 /** A metadata view only: all immutable body/index attributes keep their source
  * identities. Remove a template-only backlink without touching any older body
@@ -62,7 +69,7 @@ function detachedBodyView(source:THREE.InstancedBufferGeometry):THREE.InstancedB
  return body;
 }
 function cached(species:string,presentation:boolean,includeWear=true):CompiledBody|undefined {
- const key=`${species}:${presentation?'presentation':'canonical'}`,other=compiled.get(key);
+ const key=cacheKey(species,presentation),other=compiled.get(key);
  if(other&&(!includeWear||other.wear)){
   if(!includeWear&&other.wear){const bodyOnly={body:other.body,receipt:other.receipt};compiled.set(key,bodyOnly);return bodyOnly;}
   return other;
@@ -103,13 +110,13 @@ export function bestiaryAnimalGeometry(capacity:number,species:string,presentati
  for(const [name,size,offset]of [['aFrom',4,0],['aTo',4,4],['aTravel',4,8],['aAnimal',4,12],['aScale',1,16],['aBodyBlood',1,17],['aAbsent',1,18],['aCarrier',4,19],['aCorpseHandoff',2,23],['aCorpseFrom',4,25],['aCorpseTo',4,29],['aBiology',3,16]] as const){
   const attribute=new THREE.InterleavedBufferAttribute(instances,size,offset);geometry.setAttribute(name,attribute);wear?.setAttribute(name,attribute);
  }
- if(wear)geometry.userData.origamiWear=wear;geometry.userData.origamiReferenceInfo=information.get(species);return geometry;
+ if(wear)geometry.userData.origamiWear=wear;geometry.userData.origamiReferenceInfo=bestiaryAnimalReferenceInfo(species);return geometry;
 }
-function metadataTemplate(species:string):CompiledBody|undefined{return compiled.get(`${species}:presentation`)??cached(species,true,false);}
+function metadataTemplate(species:string):CompiledBody|undefined{return compiled.get(cacheKey(species,true))??cached(species,true,false);}
 /** Nominal dedicated cache buffers only; live runtimes retain their own aliases
  * until their ordinary disposal. This read never creates a source template. */
 export function bestiaryAnimalCachedWearBytes(species:string,presentation=true):number {
- const entry=compiled.get(`${species}:${presentation?'presentation':'canonical'}`),buffers=new Set<ArrayBufferLike>();
+ const entry=compiled.get(cacheKey(species,presentation)),buffers=new Set<ArrayBufferLike>();
  for(const geometry of [entry?.wear,entry?.body.userData.origamiWear as THREE.InstancedBufferGeometry|undefined])if(geometry){
   for(const attribute of Object.values(geometry.attributes))buffers.add((attribute instanceof THREE.InterleavedBufferAttribute?attribute.data.array:attribute.array).buffer);
   for(const key of ['referenceWearBasePositions','referenceWearExpandDirections']){const array=geometry.userData[key] as Float32Array|undefined;if(array)buffers.add(array.buffer);}
