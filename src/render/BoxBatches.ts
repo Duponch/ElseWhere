@@ -206,6 +206,9 @@ export class BoxBatches {
     }
   }
 
+  /** Whether a logical batch already owns a resident mesh. */
+  hasBatch(key:string):boolean {return this.batches.has(key)||this.batches.has(`${key}:complex`);}
+
   set(group: THREE.Group, key: string, items: Placement[], style: Style = 'solid', shadows = true): void {
     if(key==='turret-top'||key==='catalog:turret-top'){
       this.setGeometry(group,key,items,this.turretCastGeometry,style,shadows);return;
@@ -293,7 +296,7 @@ export class BoxBatches {
     targets?.tint.restore();
     for(const patch of patches)for(let offset=0;offset<patch.items.length;offset++){
       const item=patch.items[offset]!,i=patch.start+offset;
-      object.position.set(item.x,item.y,item.z);object.rotation.set(0,item.ry??0,0);
+      object.position.set(item.x,item.y,item.z);object.rotation.set(item.rx??0,item.ry??0,item.rz??0,'YXZ');
       object.scale.set(item.sx??1,item.sy??1,item.sz??1);object.updateMatrix();
       mesh.setMatrixAt(i,object.matrix);mesh.setColorAt(i,color.setHex(item.color??0xffffff));
       this.writePreparedVariant(mesh,i,item,this.geometry,false);if(targets)targets.ids[i]=item.targetId;
@@ -373,7 +376,7 @@ export class BoxBatches {
     const patternIndices=atlas?new Map<number,number>():undefined;
     for (let i = 0; i < items.length; i++) {
       const item = items[i]!;
-      object.position.set(item.x, item.y, item.z); object.rotation.set(item.rx ?? 0, item.ry ?? 0, 0, 'YXZ');
+      object.position.set(item.x, item.y, item.z); object.rotation.set(item.rx ?? 0, item.ry ?? 0, item.rz ?? 0, 'YXZ');
       object.scale.set(item.sx ?? 1, item.sy ?? 1, item.sz ?? 1); object.updateMatrix();
       mesh.setMatrixAt(i, object.matrix); mesh.setColorAt(i, color.setHex(item.color ?? 0xffffff));
       if(style==='solid'&&!rock)this.writePreparedVariant(mesh,i,item,geometry,atlas,!resident);ids.push(item.targetId);

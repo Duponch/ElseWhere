@@ -1,0 +1,81 @@
+import {afterEach,expect,test} from 'vitest';
+import * as THREE from 'three/webgpu';
+import {createWorld} from '../src/sim/engine';
+import type {Structure} from '../src/sim/types';
+import {ITEM_SHAPES,createItemGeometry} from '../src/render/item-geometry';
+import {ItemMeshAtlas} from '../src/render/item-mesh-atlas';
+import {PROP_SHAPES,cylinderShape,taperShape} from '../src/render/new-assets/prop-shapes';
+import {ModelBuilder,placeModel} from '../src/render/new-assets/model-builder';
+import {NEW_MODEL_KINDS,newModelParts} from '../src/render/new-assets/catalog';
+import {setCurrentAssetSet,parseAssetSet,withAssetSet} from '../src/render/asset-set';
+import {buildFurniture} from '../src/render/FurnitureLayer';
+import type {BoxBatches} from '../src/render/BoxBatches';
+import type {Placement} from '../src/render/primitives';
+
+afterEach(()=>setCurrentAssetSet('classic'));
+
+test('the new primitives join the shared item vocabulary without raising its slot size',()=>{
+  for(const shape of PROP_SHAPES)expect(ITEM_SHAPES).toContain(shape);
+  const counts=ITEM_SHAPES.map(shape=>{const g=createItemGeometry(shape),n=g.index?.count??g.getAttribute('position').count;
+    expect(g.getAttribute('normal').count).toBe(g.getAttribute('position').count);expect(g.getAttribute('uv')).toBeDefined();g.dispose();return [shape,n] as const;});
+  const historical=Math.max(...counts.filter(([shape])=>!(PROP_SHAPES as readonly string[]).includes(shape)).map(([,n])=>n));
+  for(const [shape,n] of counts)if((PROP_SHAPES as readonly string[]).includes(shape))expect(n,shape).toBeLessThanOrEqual(historical);
+  expect(new ItemMeshAtlas().verticesPerSlot).toBe(historical);
+});
+
+test('authored cylinders and tapers pick the nearest resident primitive',()=>{
+  expect(cylinderShape(8,1)).toBe('prop-cyl8');
+  expect(cylinderShape(7,1)).toBe('prop-cyl8');
+  expect(cylinderShape(6,.98)).toBe('prop-cyl6');
+  expect(cylinderShape(12,1)).toBe('prop-cyl12');
+  expect(cylinderShape(10,.8)).toBe('prop-cyl8-75');
+  expect(cylinderShape(8,0)).toBe('prop-cone8');
+  expect(cylinderShape(5,1.2)).toBe('prop-cyl6-133');
+  expect(taperShape(1.02)).toBeUndefined();
+  expect(taperShape(1.27)).toBe('prop-taper-125');
+  expect(taperShape(.62)).toBe('prop-taper-60');
+});
+
+test('placement keeps the authored transform of every part in the world',()=>{
+  const b=new ModelBuilder();
+  b.box(.4,.2,.6,0x123456,{pos:[.3,.5,-.2],rot:[.3,-.4,.5]});
+  b.cyl(.1,.2,.5,8,0x654321,{pos:[-.3,.25,.1],rot:[Math.PI/2,0,.2],mat:'metal'});
+  const boxes:Placement[]=[],shapes:Placement[]=[];
+  placeModel(b.parts,10,0,20,Math.PI/2,7,undefined,boxes,shapes);
+  expect(boxes).toHaveLength(1);expect(shapes).toHaveLength(1);expect(shapes[0]!.shape).toBe('prop-cyl8-50');
+  const world=new THREE.Matrix4().makeTranslation(10,0,20).multiply(new THREE.Matrix4().makeRotationY(Math.PI/2));
+  for(const [p,part] of [[boxes[0]!,b.parts[0]!],[shapes[0]!,b.parts[1]!]] as const){
+    const expected=world.clone().multiply(part.matrix);
+    const object=new THREE.Object3D();object.position.set(p.x,p.y,p.z);object.rotation.set(p.rx??0,p.ry??0,p.rz??0,'YXZ');object.scale.set(p.sx??1,p.sy??1,p.sz??1);object.updateMatrix();
+    for(let i=0;i<16;i++)expect(object.matrix.elements[i]).toBeCloseTo(expected.elements[i]!,9);
+    expect(p.targetId).toBe(7);
+  }
+});
+
+test('the preference is a display choice that defaults to the historical models',()=>{
+  expect(parseAssetSet(null)).toBe('classic');expect(parseAssetSet('new')).toBe('new');expect(parseAssetSet('bogus')).toBe('classic');
+  const world=createWorld(3,24,24);
+  world.structures=[{id:900,kind:'research-bench',x:8,z:8,orientation:0,footprint:'standard',material:'wood'} as Structure];
+  expect(newModelParts(world).boxes).toHaveLength(0);
+  const fresh=withAssetSet('new',()=>newModelParts(world));
+  expect(fresh.boxes.length+fresh.shapes.length).toBeGreaterThan(20);
+  for(const p of [...fresh.boxes,...fresh.shapes])expect(p.targetId).toBe(900);
+  expect(NEW_MODEL_KINDS.has('research-bench')).toBe(true);
+});
+
+test('furniture builds route the new models and leave the historical set untouched',()=>{
+  const world=createWorld(3,24,24);
+  world.structures=[{id:900,kind:'research-bench',x:8,z:8,orientation:0,footprint:'standard',material:'wood'} as Structure,
+    {id:901,kind:'stool',x:14,z:14,orientation:0,footprint:'standard',material:'wood'} as Structure];
+  const capture=()=>{const out=new Map<string,Placement[]>();buildFurniture(world,new THREE.Group(),false,{set:(_g:THREE.Group,key:string,items:Placement[])=>out.set(key,items)} as unknown as BoxBatches);return out;};
+  const classic=capture();
+  expect(classic.has('furniture-shapes')).toBe(false);
+  const classicResearch=classic.get('furniture')!.filter(p=>p.targetId===900);
+  expect(classicResearch.length).toBeGreaterThan(0);
+  const fresh=withAssetSet('new',capture);
+  const newResearch=fresh.get('furniture')!.filter(p=>p.targetId===900);
+  expect(newResearch).not.toEqual(classicResearch);
+  expect(fresh.get('furniture-shapes')!.every(p=>p.targetId===900&&p.shape)).toBe(true);
+  // A kind without a new model keeps exactly its historical parts.
+  expect(fresh.get('furniture')!.filter(p=>p.targetId===901)).toEqual(classic.get('furniture')!.filter(p=>p.targetId===901));
+});

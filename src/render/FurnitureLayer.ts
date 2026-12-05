@@ -59,9 +59,14 @@ import type { Placement } from './primitives';
 import {decorateFurniturePlacements} from './furniture-surface-design';
 import { furniturePlacementZone, hiddenFurnitureSlot, furnitureZoneSlack, furnitureStructureValues, sameFurnitureValues, structureCells, zonesNear, zoneSubjects, samePlacement } from './furniture-zones';
 import {FurnitureSpatialRanges379,type FurnitureSpatialBatches379} from './FurnitureSpatialRanges379';
+import {currentAssetSet} from './asset-set';
+import {drawsNewModel,newModelParts} from './new-assets/catalog';
 
 /** Procedural furniture batches rebuilt only when structure content changes. */
-export function buildFurniture(world: World, group: THREE.Group, cutaway: boolean, batches: BoxBatches, contextWorld:World=world,showHiddenConduits=false): void {
+export function buildFurniture(source: World, group: THREE.Group, cutaway: boolean, batches: BoxBatches, contextWorld:World=source,showHiddenConduits=false): void {
+    // Structures with a model of the new asset set leave the historical
+    // producers; their boxes join this batch, other primitives their own.
+    const fresh=newModelParts(source),world=currentAssetSet()==='new'?{...source,structures:source.structures.filter(s=>!drawsNewModel(s))}:source;
     // Walls of every material are drawn linked by WallLayer, never here.
     const bedFrames: Placement[] = [], bedding: Placement[] = [], pillows: Placement[] = [], headboards: Placement[] = [], woodParts: Placement[] = [];
     for (const structure of world.structures) {
@@ -109,14 +114,23 @@ export function buildFurniture(world: World, group: THREE.Group, cutaway: boolea
       parcels.push({targetId:p.building.id,x,z,y:y+.24*scale,sx:.64*scale,sy:.48*scale,sz:.64*scale,color:0xb6996c},
         {targetId:p.building.id,x,z,y:y+.49*scale,sx:.13*scale,sy:.03*scale,sz:.67*scale,color:buildingMaterialColor(p.building.material,0x6f634e)});
     }
-    batches.set(group, 'furniture', decorateFurniturePlacements(world, [
+    batches.set(group, 'furniture', decorateFurniturePlacements(source, [
       ...smithyParts267(world), ...brewingParts265(world), ...ventParts(world,cutaway), ...graveParts(world), ...foodWorkstationParts(world), ...electricalParts(contextWorld,cutaway,world.structures,showHiddenConduits), ...passiveCoolerParts(world), ...doorParts(contextWorld,cutaway,world.structures), ...penParts(contextWorld,world.structures), ...campfireParts(world), ...torchLampParts(world), ...recreationParts(world), ...stonecutterParts(world), ...craftingSpotParts(world), ...animalSleepingSpotParts(world), ...researchTailorParts(world), ...industryParts(world), ...habitatParts(world), ...artParts(world), ...drugLabParts(world),
       ...craterParts439(world), ...shipChunkParts256(world), ...crashedShipParts462(world), ...ancientCasketParts256(world), ...cryptosleepParts271(world), ...ancientMonumentParts256(world), ...localRoadPropParts256(world), ...bedrollParts(world), ...hospitalBedParts(world), ...doubleBedParts(world), ...sleepingSpotParts(world), ...vitalsMonitorParts(world), ...toolCabinetParts355(world), ...eggBoxParts374(world), ...deepDrillingParts(world), ...orbitalParts(world), ...nutrientPasteParts(world), ...biofuelParts(world), ...smeltingParts(world), ...crematoriumParts(world), ...firefoamParts290(world), ...spikeTrapParts(world), ...iedTrapParts357(world), ...hydroponicsParts(world), ...miniTurretBaseParts(world), ...parcels,
       ...woodParts.map(p => ({ ...p, color: p.color ?? 0xa38559 })),
       ...bedFrames.map(p => ({ ...p, color: p.color ?? 0x795d41 })), ...bedding.map(p => ({ ...p, color: p.color??0xc7a977 })),
       ...pillows.map(p => ({ ...p, color: 0xe5d8b7 })), ...headboards.map(p => ({ ...p, color: p.color ?? 0x795d41 })),
+      ...fresh.boxes,
     ]));
     batches.set(group,'sandbags',sandbagParts(world));
+    setFurnitureShapes(source,group,batches,fresh.shapes);
+}
+
+/** The new asset set's non-box primitives; an empty classic set never
+ * creates the batch. */
+export const FURNITURE_SHAPES_KEY='furniture-shapes';
+function setFurnitureShapes(world:Pick<World,'structures'|'packed'>,group:THREE.Group,batches:Pick<BoxBatches,'set'>&{hasBatch?:(key:string)=>boolean},shapes:Placement[]):void {
+  if(shapes.length||batches.hasBatch?.(FURNITURE_SHAPES_KEY))batches.set(group,FURNITURE_SHAPES_KEY,decorateFurniturePlacements(world,shapes));
 }
 
 
@@ -126,7 +140,7 @@ export function buildFurniture(world: World, group: THREE.Group, cutaway: boolea
  * unchanged (tests/furniture-independent-kinds.test.ts). */
 export const FURNITURE_INDEPENDENT_KINDS:ReadonlySet<unknown>=new Set(['sandbags']);
 
-type FurnitureBatches=Pick<BoxBatches,'set'|'furnitureStamp'|'patchFurniture'|'patchFurnitureBatch'>&FurnitureSpatialBatches379;
+type FurnitureBatches=Pick<BoxBatches,'set'|'furnitureStamp'|'patchFurniture'|'patchFurnitureBatch'>&FurnitureSpatialBatches379&{hasBatch?:(key:string)=>boolean};
 type SunLampCapture={id:number;active:boolean};
 /** One zone of the resident furniture batch: its live placements (historical
  * producer order, restricted to the zone) from `start`, then reserved slots
@@ -139,9 +153,9 @@ type FurnitureState={group:THREE.Group;batches:FurnitureBatches;cutaway:boolean;
   structures:Map<number,StructureCapture>;packed:Map<number,{key:string;x:number;z:number}>;sunLamps:SunLampCapture[]};
 
 /** Placements of the historical build, without writing them. */
-function captureFurniture(world:World,cutaway:boolean,contextWorld:World=world):{furniture:Placement[];sandbags:Placement[]} {
-  const out={furniture:[] as Placement[],sandbags:[] as Placement[]};
-  const sink={set(_group:THREE.Group,key:string,items:Placement[]):void{if(key==='furniture')out.furniture=items;else if(key==='sandbags')out.sandbags=items;}};
+function captureFurniture(world:World,cutaway:boolean,contextWorld:World=world):{furniture:Placement[];sandbags:Placement[];shapes:Placement[]} {
+  const out={furniture:[] as Placement[],sandbags:[] as Placement[],shapes:[] as Placement[]};
+  const sink={set(_group:THREE.Group,key:string,items:Placement[]):void{if(key==='furniture')out.furniture=items;else if(key==='sandbags')out.sandbags=items;else if(key===FURNITURE_SHAPES_KEY)out.shapes=items;}};
   // The public body uses only set; this capture sink certifies no batch.
   buildFurniture(world,undefined as unknown as THREE.Group,cutaway,sink as unknown as BoxBatches,contextWorld);
   return out;
@@ -245,7 +259,7 @@ export class FurniturePresentation {
 
   private layOut(world:World,group:THREE.Group,cutaway:boolean,batches:FurnitureBatches):void {
     const structures=this.capture(world);
-    const {furniture,sandbags}=captureFurniture(world,cutaway);
+    const {furniture,sandbags,shapes}=captureFurniture(world,cutaway);
     const byId=new Map(world.structures.map(s=>[s.id,s] as const)),zones=new Map<string,Placement[]>();
     for(const p of furniture){const key=furniturePlacementZone(p,byId);let list=zones.get(key);if(!list){list=[];zones.set(key,list);}list.push(p);}
     const laid:Placement[]=[],segments=new Map<string,FurnitureSegment>();
@@ -257,6 +271,7 @@ export class FurniturePresentation {
     }
     batches.set(group,'furniture',laid);
     batches.set(group,'sandbags',sandbags);
+    if(shapes.length||batches.hasBatch?.(FURNITURE_SHAPES_KEY))batches.set(group,FURNITURE_SHAPES_KEY,shapes);
     if(batches.furnitureStamp()===undefined||!structures){this.spatialRanges.clear();return;}
     this.spatialRanges.update(group,batches,segments.values(),laid.length);
     const stamp=batches.furnitureStamp();if(stamp===undefined){this.spatialRanges.clear();return;}
@@ -310,6 +325,8 @@ export class FurniturePresentation {
     if(patches.length)this.spatialRanges.update(group,batches,segments.values(),state.total,spatialDirty);
     // The sandbag batch is its own; a change of one of them rebuilds it too.
     if([...changed].some(id=>FURNITURE_INDEPENDENT_KINDS.has((structures.get(id)??state.structures.get(id))?.values[1])))batches.set(group,'sandbags',sandbagParts(world));
+    // So is the shape batch of the new models: rebuilt from the whole World.
+    if(changed.size&&(currentAssetSet()==='new'||batches.hasBatch?.(FURNITURE_SHAPES_KEY)))setFurnitureShapes(world,group,batches,newModelParts(world).shapes);
     return {...state,stamp:batches.furnitureStamp()??state.stamp,segments,structures,packed};
   }
 }

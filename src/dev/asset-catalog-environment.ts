@@ -111,7 +111,7 @@ class PlacementBounds {
       if(!shape){shape=key==='box'?new THREE.BoxGeometry(1,1,1):key==='sandbag'?createSandbagGeometry():key==='turret-cast'?createTurretCastGeometry():key==='rounded-rock'||key==='small-rock'?createChunkGeometry(key==='small-rock'):(ITEM_SHAPES as readonly string[]).includes(key)?createItemGeometry(key as ItemShape):new THREE.BoxGeometry(1,1,1);shape.computeBoundingBox();this.shapes.set(key,shape);}
     }
     shape.computeBoundingBox();
-    this.object.position.set(p.x,p.y,p.z);this.object.rotation.set(p.rx??0,p.ry??0,0,'YXZ');this.object.scale.set(p.sx??1,p.sy??1,p.sz??1);this.object.updateMatrix();
+    this.object.position.set(p.x,p.y,p.z);this.object.rotation.set(p.rx??0,p.ry??0,p.rz??0,'YXZ');this.object.scale.set(p.sx??1,p.sy??1,p.sz??1);this.object.updateMatrix();
     bounds.union(shape.boundingBox!.clone().applyMatrix4(this.object.matrix));
   }
   parts(parts:readonly Placement[]):THREE.Box3{const bounds=new THREE.Box3();for(const p of parts)this.add(bounds,p);return bounds;}

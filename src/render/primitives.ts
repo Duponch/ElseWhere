@@ -1,7 +1,7 @@
 import{createSurfaceMaterial}from'./SurfaceMaterials';
 import * as THREE from 'three/webgpu';
 import type {ItemShape} from './item-geometry';
-export type Placement = { x: number; y: number; z: number; sx?: number; sy?: number; sz?: number; rx?: number; ry?: number; color?: number; key?: number; targetId?: number; pigment?: 'stone'; shape?: 'rounded-rock'|'sandbag'|'turret-cast'|ItemShape; profile?: number; referenceColor?: number; rawGeometry?: boolean; surfaceDesign?: number };
+export type Placement = { x: number; y: number; z: number; sx?: number; sy?: number; sz?: number; rx?: number; ry?: number; rz?: number; color?: number; key?: number; targetId?: number; pigment?: 'stone'; shape?: 'rounded-rock'|'sandbag'|'turret-cast'|ItemShape; profile?: number; referenceColor?: number; rawGeometry?: boolean; surfaceDesign?: number };
 /** Presentation ownership only; key remains the existing pigment/shape seed. */
 export function tagPlacementTargets(parts: Placement[], start: number, targetId: number): void {
   for (let i = start; i < parts.length; i++) parts[i]!.targetId = targetId;

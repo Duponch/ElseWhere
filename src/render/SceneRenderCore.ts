@@ -1710,6 +1710,13 @@ export class SceneRenderCore {
       {placements:this.planTintPlacements369,opacity:PLAN_TINT_OPACITY_369,always:true}],this.ordinaryZonesVisible());
     this.refreshGroundOverlays();
   }
+  /** The models of the current asset set changed (display preference):
+   * the furniture batches are laid out again from the same World. */
+  refreshAssetSet(): void {
+    this.invalidatePausedShadow();
+    this.furniturePresentation.clear();
+    if (this.world) this.buildStructures(this.world);
+  }
   setWallCutaway(enabled: boolean): void {
     if (this.wallCutaway === enabled) return;
     this.invalidatePausedShadow();

@@ -61,6 +61,9 @@ export interface FrontMenuOptions {
   onCameraControlsChange?:(value:import('./camera-controls-preference').CameraControlsPreference)=>boolean;
   onJournalBubblesEnabledChange?:(enabled:boolean)=>boolean;
   getGraphicsStylePreferences?:()=>GraphicsStylePreferences;
+  /** Historical or new models; a display preference, never saved in a World. */
+  getAssetSet?:()=>import('../render/asset-set').AssetSet;
+  onAssetSetChange?:(value:import('../render/asset-set').AssetSet)=>boolean|Promise<boolean>;
   onGraphicsStylePreferencesChange?:(value:GraphicsStylePreferences)=>boolean|Promise<boolean>;
   getGraphicsStyleMeasurement?:()=>string;
   onMeasureGraphicsStyle?:()=>Promise<void>;

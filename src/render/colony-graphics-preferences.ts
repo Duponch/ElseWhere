@@ -9,6 +9,7 @@ import {SHADOW_PREFERENCE_KEY,parseShadowSettings} from './shadow-settings';
 import {DESIGNATION_VISIBILITY_KEY,designationMinCellPixels} from '../ui/designation-visibility';
 import {ITEM_LABEL_VISIBILITY_KEY,itemLabelMinCellPixels} from '../ui/item-label-visibility';
 import {GRAPHICS_STYLE_PREFERENCE_KEY,parseGraphicsStylePreferences} from '../ui3d/native-preferences';
+import {ASSET_SET_PREFERENCE_KEY,parseAssetSet} from './asset-set';
 
 export const TEXTURE_PREFERENCE_KEY='lisiere.presentation.textures.v1';
 export const GROUND_GRASS_PREFERENCE_KEY='lisiere.presentation.ground-grass.v1';
@@ -27,6 +28,7 @@ export function readColonyGraphicsPreferences(get:(key:string)=>string|null) {
     shadows:parseShadowSettings(read(SHADOW_PREFERENCE_KEY)),
     animation:parseAnimationSettings(read(ANIMATION_PREFERENCE_KEY)),
     style:parseGraphicsStylePreferences(read(GRAPHICS_STYLE_PREFERENCE_KEY)),
+    assetSet:parseAssetSet(read(ASSET_SET_PREFERENCE_KEY)),
     designationMinCellPixels:designationMinCellPixels(read(DESIGNATION_VISIBILITY_KEY)),
     itemLabelMinCellPixels:itemLabelMinCellPixels(read(ITEM_LABEL_VISIBILITY_KEY)),
   };
