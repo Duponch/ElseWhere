@@ -21,7 +21,7 @@ export interface StartingNameContext {
  readonly nameState490?:StartingNameState490;
  readonly worldNames491?:readonly StartingWorldName491[];
 }
-export interface StartingNameTriple {readonly first:string;readonly nick:string;readonly last:string}
+export interface StartingNameTriple {readonly first:string;readonly nick:string;readonly last:string;readonly nickSet515?:boolean}
 export interface StartingSolidBio487 {
  readonly childhood:CoreSolidBackstoryId487;readonly adulthood:CoreSolidBackstoryId487;
  readonly gender:'male'|'female'|'either';readonly rare:boolean;readonly pirateKing:boolean;
@@ -39,7 +39,7 @@ function record(value:unknown,keys:readonly string[],optional:readonly string[]=
 const word=(value:unknown):value is string=>typeof value==='string'&&value.length>0&&value.length<=80&&value.trim()===value&&!/[\u0000-\u001f\u007f-\u009f]/u.test(value);
 const namePart=(value:unknown):value is string=>value===''||word(value);
 function solidName(value:unknown):value is StartingNameTriple {
- return record(value,['first','nick','last'])&&namePart(value.first)&&word(value.nick)&&namePart(value.last)
+ return record(value,['first','nick','last'],['nickSet515'])&&(!Object.hasOwn(value,'nickSet515')||typeof value.nickSet515==='boolean')&&namePart(value.first)&&word(value.nick)&&namePart(value.last)
   &&word(startingNameLabel({first:value.first,nick:value.nick,last:value.last}));
 }
 function dense(value:unknown,min:number,max:number,entry:(row:unknown)=>boolean):boolean {
@@ -93,10 +93,10 @@ export function equalStartingNameBank(a:StartingNameBank,b:StartingNameBank):boo
   &&a.solidBios487?.length===b.solidBios487?.length&&(!a.solidBios487||a.solidBios487.every((bio,index)=>{
    const other=b.solidBios487![index]!;
    return bio.childhood===other.childhood&&bio.adulthood===other.adulthood&&bio.gender===other.gender&&bio.rare===other.rare&&bio.pirateKing===other.pirateKing
-    &&bio.name.first===other.name.first&&bio.name.nick===other.name.nick&&bio.name.last===other.name.last;
+    &&bio.name.first===other.name.first&&bio.name.nick===other.name.nick&&bio.name.last===other.name.last&&bio.name.nickSet515===other.name.nickSet515;
   }))&&(a.solidNames490===undefined)===(b.solidNames490===undefined)
   &&(!a.solidNames490||STARTING_NAME_GENDERS_490.every(gender=>a.solidNames490![gender].length===b.solidNames490![gender].length&&a.solidNames490![gender].every((name,index)=>{
-   const other=b.solidNames490![gender][index]!;return name.first===other.first&&name.nick===other.nick&&name.last===other.last;
+   const other=b.solidNames490![gender][index]!;return name.first===other.first&&name.nick===other.nick&&name.last===other.last&&name.nickSet515===other.nickSet515;
   })));
 }
 export function validStartingNameContext(value:unknown):value is StartingNameContext {

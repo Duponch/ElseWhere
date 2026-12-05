@@ -56,11 +56,15 @@ export function validCoreStartingArrivalTransition256(previous:World,next:World)
   const humans=next.pawns.filter(p=>p.id===pod.pawn.id);
   if(humans.length!==1||humans[0]!.name!==pod.pawn.name)return false;
   for(const animal of pod.animals){const owners=next.wildlife?.animals.filter(p=>p.id===animal.id)??[];if(owners.length!==1||owners[0]!.species!==animal.species)return false;}
+  for(const packed of pod.packed514??[]){const owners=next.packed.filter(p=>p.minifiedId514===packed.minifiedId514);if(owners.length!==1||owners[0]!.owner.type!=='ground'||owners[0]!.forbidden514!==packed.forbidden514||!equal(owners[0]!.building,packed.building))return false;}
  }
- if(b.phase==='opened')return next.tick>=b.openedAt&&b.openedAt>=previous.tick&&(b.openedAt-previous.tick)*10>=minimumDelay&&b.cells.length+afterLost.length===3;
+ const originalPodCount=a.pods.length+a.openedCells.length+beforeLost.length;
+ if(b.phase==='opened')return next.tick>=b.openedAt&&b.openedAt>=previous.tick&&(b.openedAt-previous.tick)*10>=minimumDelay&&b.cells.length+afterLost.length===originalPodCount;
  if(b.atCore<a.atCore||b.pods.length>a.pods.length)return false;
  for(const pod of b.pods){
-  const old=a.pods.find(p=>p.id===pod.id);if(!old||old.skyfallerId!==pod.skyfallerId||!equal(old.cell,pod.cell)||old.fallCore!==pod.fallCore||!equal(old.pawn,pod.pawn)||!equal(old.items,pod.items)||!equal(old.animals.map(animal=>{const p=animal.startingPet;if(p?.masterId!==undefined&&newLost.some(l=>l.humanId===p.masterId)){const next={...p};delete next.masterId;return {...animal,startingPet:next};}return animal;}),pod.animals)||!equal(old.order,pod.order))return false;
+  const old=a.pods.find(p=>p.id===pod.id);
+  if(!old||!equal(old.packed514,pod.packed514)||!equal(old.receiptsPacked514,pod.receiptsPacked514)||!equal(old.possessions501,pod.possessions501))return false;
+  if(old.skyfallerId!==pod.skyfallerId||!equal(old.cell,pod.cell)||old.fallCore!==pod.fallCore||!equal(old.pawn,pod.pawn)||!equal(old.items,pod.items)||!equal(old.animals.map(animal=>{const p=animal.startingPet;if(p?.masterId!==undefined&&newLost.some(l=>l.humanId===p.masterId)){const next={...p};delete next.masterId;return {...animal,startingPet:next};}return animal;}),pod.animals)||!equal(old.order,pod.order))return false;
   if((pod.damage??0)<(old.damage??0)||old.phase==='landed'&&pod.phase!=='landed'||pod.remainingCore>old.remainingCore||pod.ageCore<old.ageCore||old.roofHit&&!pod.roofHit)return false;
  }
  return true;

@@ -21,6 +21,7 @@ test('all ten Core fertilized egg possessions are new wild hatchers without inve
  for(const def of eggDefs){
   const world={schemaVersion:schema,nextId:23},draw={integer(){throw Error('An egg has neither stuff nor quality draw');}};
   const [made]=materializeStartingLooseItems501(world,roster(def),draw,{type:'starting-pod',podId:31});
+  if(!made||!('pile'in made))throw Error('La possession doit être un œuf physique.');
   expect(made?.receipt).toEqual({id:23,pawnId:8,def,count:1});
   expect(made?.pile).toMatchObject({id:23,quantity:1,owner:{type:'starting-pod',podId:31},eggForbidden:true,egg:{progress:0,temperatureDamage:0,faction:'wild',atTick:0}});
   expect(made?.pile.egg).not.toHaveProperty('motherId');expect(made?.pile.egg).not.toHaveProperty('fatherId');
@@ -42,6 +43,7 @@ test('each loose melee definition draws uniform stuff in Core order before its i
   for(const [selected,stuff] of allowed.entries()){
    const calls:number[][]=[],world={schemaVersion:schema,nextId:23};
    const [made]=materializeStartingLooseItems501(world,roster(def),{integer(min,max){calls.push([min,max]);return calls.length===1?selected:4;}},{type:'starting-pod',podId:31});
+   if(!made||!('pile'in made))throw Error('La possession doit être une arme physique.');
    expect(calls).toEqual([[0,allowed.length],[0,7]]);
    expect(made?.receipt).toEqual({id:23,pawnId:8,def,count:1,stuff507:stuff});
    expect(made?.pile.item).toBe(`${stuff}-${family}`);

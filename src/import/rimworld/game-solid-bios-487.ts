@@ -47,7 +47,7 @@ function name487(firstValue:string|undefined,nickValue:string|undefined,lastValu
  // second hash. The generic int overload and HashCombineInt are identical.
  const nick=given||(last===''?first:first===''?last:
   (hashCombineInt(monoThingIdHash481(first),monoThingIdHash481(last))&1)===1?first:last);
- return Object.freeze({first,nick,last});
+ return Object.freeze({first,nick,last,...given?{}:{nickSet515:false}});
 }
 /** Complete Core 1.6.4871 SolidBio bank, read only from the chosen installation.
  * Incomplete assets, unresolved roles or a different pool return undefined so

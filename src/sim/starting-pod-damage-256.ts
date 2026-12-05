@@ -79,7 +79,7 @@ export function prepareStartingPodDamage256(w:World,pod:CoreStartingPod256,amoun
  const ledger=neutralLossPlan(w,{items:losses});if(!ledger)return no('Actual held-item loss ledger refused');
  // ClearAndDestroyContents traverses ThingOwner in reverse. Items disappear;
  // every Pawn original survives only as a Destroyed WorldPawn, with NO gear.
- try{for(let i=pod.order.length-1;i>=0;i--){const ref=pod.order[i]!;if(ref.kind==='item')continue;
+ try{for(let i=pod.order.length-1;i>=0;i--){const ref=pod.order[i]!;if(ref.kind==='item'||ref.kind==='packed')continue;
   const original=ref.kind==='human'?pod.pawn:pod.animals.find(p=>p.id===ref.id);if(!original||original.id!==ref.id||!actors.has(original)||!ownMutable(original))return no('Lost actual mutable contained Pawn');
   if(original.state!=='idle'||original.path.length||original.motion||original.health?.death||original.health&&original.health.tick!==0)return no('Only the actual frozen newborn holder frontier is represented');
   const actor=structuredClone(original);unclaimDetachedActorBed256(actor);

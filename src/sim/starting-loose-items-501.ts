@@ -12,18 +12,25 @@ import type {StartingPossession501} from './starting-possessions-501.ts';
 import type {StartingOriginalRoster256} from './starting-original-roster-256.ts';
 import type {MaterialPile} from './types.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
+import {STARTING_BOOK_SCHEMA_513,startingBookItem513,generateStartingBook513,validStartingBook513,copyStartingBook513} from './starting-books-513.ts';
+import {materializeStartingPackedPossession514,type StartingPackedFurniture514,type StartingPackedReceipt514} from './starting-packed-content-514.ts';
+import type {BookState} from './book-state-295.ts';
+import type {World} from './types.ts';
 
-export interface StartingLooseItemReceipt501 extends StartingPossession501 {readonly id:number;readonly pawnId:number;readonly stuff507?:StartingWeaponStuff507;readonly stuff512?:StartingApparelStuff512;readonly color512?:ActiveApparelColor383}
+export interface StartingLooseItemReceipt501 extends StartingPossession501 {readonly id:number;readonly pawnId:number;readonly stuff507?:StartingWeaponStuff507;readonly stuff512?:StartingApparelStuff512;readonly color512?:ActiveApparelColor383;readonly book513?:BookState}
 
 function qualityForPossession(def:string):boolean {
- return def==='Apparel_PsychicFoilHelmet'||def==='Bow_Short'||def==='Pila'||def.startsWith('Gun_')||def==='Weapon_GrenadeMolotov'||startingPossessionWeaponStuffs507(def)!==undefined||isStartingLooseApparel512(def);
+ return def==='Apparel_PsychicFoilHelmet'||def==='Bow_Short'||def==='Pila'||def.startsWith('Gun_')||def==='Weapon_GrenadeMolotov'||startingPossessionWeaponStuffs507(def)!==undefined||isStartingLooseApparel512(def)||startingBookItem513(def)!==undefined;
 }
 
 /** The actual newborn stack, before it joins a pod or cell. The receipt
  * records a selected stuff from 507, never a later reconstruction draw. */
-export function newStartingLoosePile501(row:StartingLooseItemReceipt501,owner:MaterialPile['owner'],version:number,quality:WeaponQuality='normal'):MaterialPile|undefined {
+export function newStartingLoosePile501(row:StartingLooseItemReceipt501,owner:MaterialPile['owner'],version:number,quality:WeaponQuality=row.book513?.quality??'normal'):MaterialPile|undefined {
  const item=STARTING_POSSESSION_ITEMS_501[row.def]??(version>=STARTING_EXTRA_LOOSE_ITEMS_SCHEMA_507?startingPossessionExtraItem507(row.def,row.stuff507):undefined)
-  ??(version>=STARTING_LOOSE_APPAREL_SCHEMA_512?startingLooseApparelItem512(row.def,row.stuff512):undefined);
+  ??(version>=STARTING_LOOSE_APPAREL_SCHEMA_512?startingLooseApparelItem512(row.def,row.stuff512):undefined)
+  ??(version>=STARTING_BOOK_SCHEMA_513?startingBookItem513(row.def):undefined);
+ const book=startingBookItem513(row.def);
+ if(book&&(!validStartingBook513(row.book513,row.def,version)||quality!==row.book513.quality||row.count!==1||Object.hasOwn(row,'stuff507')||Object.hasOwn(row,'stuff512')||Object.hasOwn(row,'color512'))||!book&&Object.hasOwn(row,'book513'))return;
  if(row.stuff507!==undefined&&(version<STARTING_EXTRA_LOOSE_ITEMS_SCHEMA_507||!startingPossessionWeaponStuffs507(row.def)?.includes(row.stuff507)))return;
  if(Object.hasOwn(row,'stuff512')&&(version<STARTING_LOOSE_APPAREL_SCHEMA_512||!startingLooseApparelItem512(row.def,row.stuff512)||Object.hasOwn(row,'stuff507')))return;
  if(Object.hasOwn(row,'color512')&&(version<STARTING_LOOSE_APPAREL_SCHEMA_512||!validStartingLooseApparelColor512(row.def,row.stuff512,row.color512)))return;
@@ -32,6 +39,7 @@ export function newStartingLoosePile501(row:StartingLooseItemReceipt501,owner:Ma
  const pile:MaterialPile={id:row.id,item,kind:ITEM_DEFINITIONS[item].kind,quantity:row.count,owner,...freshRot(item,0)};
  if(isApparelItem(item))pile.apparel={...newApparelState(item,undefined,version),quality,...row.color512?{activeColor383:{...row.color512}}:{}};
  else if(isWeaponItem(item))pile.weapon={...newWeaponState(item),quality};
+ if(book)pile.book=copyStartingBook513(row.book513!);
  if(eggSpeciesForItem256(item))pile.egg={progress:0,temperatureDamage:0,faction:'wild',atTick:0};
  setMaterialForbidden256(pile,true);
  return pile;
@@ -39,11 +47,15 @@ export function newStartingLoosePile501(row:StartingLooseItemReceipt501,owner:Ma
 
 /** Consume receipts only for the actual selected group, after its animals.
  * The ordinal is retained for a definition whose Thing cannot be created. */
-export function materializeStartingLooseItems501(world:{readonly schemaVersion:number;nextId:number},roster:{selected:readonly Pick<StartingOriginalRoster256['selected'][number],'descriptor'|'pawn'>[]},random:Pick<WorldGenerationRandom,'integer'>&Partial<Pick<WorldGenerationRandom,'value'>>,owner:MaterialPile['owner']):Array<{receipt:StartingLooseItemReceipt501;pile:MaterialPile}|undefined> {
+export type StartingLooseBirth501={receipt:StartingLooseItemReceipt501;pile:MaterialPile}|{receipt:StartingPackedReceipt514;packed:StartingPackedFurniture514};
+export function materializeStartingLooseItems501(world:{readonly schemaVersion:number;nextId:number;research?:World['research']},roster:{selected:readonly Pick<StartingOriginalRoster256['selected'][number],'descriptor'|'pawn'>[]},random:Pick<WorldGenerationRandom,'integer'>&Partial<Pick<WorldGenerationRandom,'value'>>,owner:MaterialPile['owner']):Array<StartingLooseBirth501|undefined> {
  return roster.selected.flatMap(({descriptor,pawn})=>(descriptor.possessions501??[]).map(receipt=>{
+  const packed=materializeStartingPackedPossession514(world,receipt,pawn.id,random);
+  if(packed)return packed;
   const future=world.schemaVersion>=STARTING_EXTRA_LOOSE_ITEMS_SCHEMA_507&&isExtraStartingPossession507(receipt.def);
   const apparel=world.schemaVersion>=STARTING_LOOSE_APPAREL_SCHEMA_512&&isStartingLooseApparel512(receipt.def);
-  if(!STARTING_POSSESSION_ITEMS_501[receipt.def]&&!future&&!apparel||receipt.count===0)return undefined;
+  const book=world.schemaVersion>=STARTING_BOOK_SCHEMA_513?startingBookItem513(receipt.def):undefined;
+  if(!STARTING_POSSESSION_ITEMS_501[receipt.def]&&!future&&!apparel&&!book||receipt.count===0)return undefined;
   if(!Number.isSafeInteger(world.nextId+1))throw Error('Les affaires du départ dépassent leur réserve d’identifiants.');
   const stuffs=future?startingPossessionWeaponStuffs507(receipt.def):undefined;
   const stuff507=stuffs?.[random.integer(0,stuffs.length)];
@@ -55,9 +67,10 @@ export function materializeStartingLooseItems501(world:{readonly schemaVersion:n
   }):undefined;
   const colored:StartingLooseItemReceipt501=color512?{...row,color512}:row;
   const quality=qualityForPossession(row.def)?WEAPON_QUALITIES[random.integer(0,WEAPON_QUALITIES.length)]!:'normal';
-  const pile=newStartingLoosePile501(colored,owner,world.schemaVersion,quality);
+  const born:StartingLooseItemReceipt501=book?{...colored,book513:generateStartingBook513(book,row.id,quality,world,descriptor.nameContext)}:colored;
+  const pile=newStartingLoosePile501(born,owner,world.schemaVersion,quality);
   if(!pile)throw Error('La possession choisie ne correspond pas à sa pile de naissance.');
-  return {receipt:colored,pile};
+  return {receipt:born,pile};
  }));
 }
 
@@ -69,15 +82,17 @@ export function validStartingLooseItemReceipts501(value:unknown,maximum:number,v
   if(!field?.enumerable||!Object.hasOwn(field,'value')||!field.value||Object.getPrototypeOf(field.value)!==Object.prototype)return false;
   const obj=field.value;
   const stuffed=Object.hasOwn(obj,'stuff507');
-  const apparel=Object.hasOwn(obj,'stuff512'),colored=Object.hasOwn(obj,'color512');
-  if(Reflect.ownKeys(obj).length!==4+Number(stuffed)+Number(apparel)+Number(colored)||stuffed&&apparel
+  const apparel=Object.hasOwn(obj,'stuff512'),colored=Object.hasOwn(obj,'color512'),book=Object.hasOwn(obj,'book513');
+  if(Reflect.ownKeys(obj).length!==4+Number(stuffed)+Number(apparel)+Number(colored)+Number(book)||stuffed&&apparel||book&&(stuffed||apparel||colored)
    ||stuffed&&version<STARTING_EXTRA_LOOSE_ITEMS_SCHEMA_507||(apparel||colored)&&version<STARTING_LOOSE_APPAREL_SCHEMA_512
-   ||!['stuff507','stuff512','color512'].filter(key=>Object.hasOwn(obj,key)).every(key=>{const d=Object.getOwnPropertyDescriptor(obj,key)!;return d.enumerable&&Object.hasOwn(d,'value');}))return false;
+   ||book&&version<STARTING_BOOK_SCHEMA_513
+   ||!['stuff507','stuff512','color512','book513'].filter(key=>Object.hasOwn(obj,key)).every(key=>{const d=Object.getOwnPropertyDescriptor(obj,key)!;return d.enumerable&&Object.hasOwn(d,'value');}))return false;
   if(!['id','pawnId','def','count'].every(key=>{const d=Object.getOwnPropertyDescriptor(obj,key);return d?.enumerable&&Object.hasOwn(d,'value');}))return false;
   const {id,pawnId,def,count}=obj;
   if(!Number.isSafeInteger(id)||!Number.isSafeInteger(pawnId)||pawnId<1||id<=pawnId||ids.has(id)||!validStartingPossessionsReceipt501([{def,count}])||count<1
-   ||!(STARTING_POSSESSION_ITEMS_501[def]&&!stuffed&&!apparel||version>=STARTING_EXTRA_LOOSE_ITEMS_SCHEMA_507&&!apparel&&startingPossessionExtraItem507(def,obj.stuff507)
-    ||version>=STARTING_LOOSE_APPAREL_SCHEMA_512&&!stuffed&&startingLooseApparelItem512(def,obj.stuff512))
+   ||!(STARTING_POSSESSION_ITEMS_501[def]&&!stuffed&&!apparel&&!book||version>=STARTING_EXTRA_LOOSE_ITEMS_SCHEMA_507&&!apparel&&!book&&startingPossessionExtraItem507(def,obj.stuff507)
+    ||version>=STARTING_LOOSE_APPAREL_SCHEMA_512&&!stuffed&&!book&&startingLooseApparelItem512(def,obj.stuff512)
+    ||book&&count===1&&validStartingBook513(obj.book513,def,version))
    ||colored&&!validStartingLooseApparelColor512(def,obj.stuff512,obj.color512)
    ||startingLooseApparelColorRequired512(def,obj.stuff512)&&!colored)return false;
   ids.add(id);

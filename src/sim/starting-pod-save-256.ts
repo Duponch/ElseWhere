@@ -16,6 +16,7 @@ import {validStartingApparelColor256} from './starting-apparel-color-256.ts';
 import {validStartingGear496} from './starting-owned-apparel-496.ts';
 import {STARTING_LOOSE_POSSESSIONS_SCHEMA_501} from './starting-possessions-501.ts';
 import {newStartingLoosePile501,validStartingLooseItemReceipts501} from './starting-loose-items-501.ts';
+import {STARTING_PACKED_SCHEMA_514,newStartingPackedFurniture514,validStartingPackedReceipts514} from './starting-packed-content-514.ts';
 import {duckPhysicalOwnerCount256} from './duck-flyer-runtime-256.ts';
 import {MAX_WILDLIFE} from './wildlife-state.ts';
 import type {World,MaterialPile} from './types.ts';
@@ -23,7 +24,13 @@ const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&
 const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 const keys=(v:object,expected:readonly string[],optional:readonly string[]=[])=>expected.every(k=>Object.hasOwn(v,k))&&Reflect.ownKeys(v).every(k=>typeof k==='string'&&(expected.includes(k)||optional.includes(k)));
 function equalData(a:unknown,b:unknown):boolean {
- if(a===b)return true;if(!object(a)||!object(b)||Array.isArray(a)!==Array.isArray(b))return false;
+ if(a===b)return true;
+ if(Array.isArray(a)||Array.isArray(b)){
+  if(!Array.isArray(a)||!Array.isArray(b)||a.length!==b.length||Object.keys(a).length!==a.length)return false;
+  for(let i=0;i<b.length;i++)if(!Object.hasOwn(a,i)||!equalData(a[i],b[i]))return false;
+  return true;
+ }
+ if(!object(a)||!object(b))return false;
  const aa=Object.keys(a),bb=Object.keys(b);return aa.length===bb.length&&aa.every(k=>Object.hasOwn(b,k)&&equalData(a[k],b[k]));
 }
 const cell=(c:unknown,w:Pick<World,'width'|'height'>)=>object(c)&&keys(c,['x','z'])&&int(c.x,0,w.width-1)&&int(c.z,0,w.height-1);
@@ -45,8 +52,9 @@ export function validCoreStartingArrivalShape256(value:unknown,version:number,w:
  }
  if(value.phase==='opened')return keys(value,['profile','phase','start','landAt','openAt','openedAt','cells'],['destroyedPods'])&&int(value.openedAt,lost.length?value.landAt:value.openAt,w.tick)&&Array.isArray(value.cells)&&value.cells.length+lost.length===podCount&&value.cells.every(c=>cell(c,w))&&(!value.cells.length||Number(value.openedAt)>=24)&&(!Array.isArray(destroyed)||destroyed.every(p=>p.atTick<=Number(value.openedAt)));
  if(!keys(value,['profile','phase','start','landAt','openAt','personalTick','atCore','pods','openedCells'],['destroyedPods'])||!['incoming','landed'].includes(String(value.phase))||value.personalTick!==0||!int(value.atCore)||value.atCore!==w.tick*10||!Array.isArray(value.pods)||value.pods.length<1||value.pods.length>podCount||!Array.isArray(value.openedCells)||value.pods.length+value.openedCells.length+lost.length!==podCount||!value.openedCells.every(c=>cell(c,w)))return false;
- for(const pod of value.pods){if(!object(pod)||!keys(pod,['id','skyfallerId','cell','pawn','items','animals','order','phase','fallCore','remainingCore','ageCore','roofHit'],['damage','possessions501'])||!int(pod.id,1)||!int(pod.skyfallerId,1)||!cell(pod.cell,w)||!object(pod.pawn)||!Array.isArray(pod.items)||!pod.items.every(object)||!Array.isArray(pod.animals)||pod.animals.length>1||!pod.animals.every(object)||!Array.isArray(pod.order)||!int(pod.fallCore,120,200)||!int(pod.remainingCore,0,pod.fallCore)||!int(pod.ageCore,0,111)||typeof pod.roofHit!=='boolean')return false;
+ for(const pod of value.pods){if(!object(pod)||!keys(pod,['id','skyfallerId','cell','pawn','items','animals','order','phase','fallCore','remainingCore','ageCore','roofHit'],['damage','possessions501','packed514','receiptsPacked514'])||!int(pod.id,1)||!int(pod.skyfallerId,1)||!cell(pod.cell,w)||!object(pod.pawn)||!Array.isArray(pod.items)||!pod.items.every(object)||!Array.isArray(pod.animals)||pod.animals.length>1||!pod.animals.every(object)||!Array.isArray(pod.order)||!int(pod.fallCore,120,200)||!int(pod.remainingCore,0,pod.fallCore)||!int(pod.ageCore,0,111)||typeof pod.roofHit!=='boolean')return false;
   if(Object.hasOwn(pod,'possessions501')&&(version<STARTING_LOOSE_POSSESSIONS_SCHEMA_501||scenario==='naked-brutality'||!validStartingLooseItemReceipts501(pod.possessions501,2,version)))return false;
+  if(Object.hasOwn(pod,'packed514')!==Object.hasOwn(pod,'receiptsPacked514')||Object.hasOwn(pod,'packed514')&&(version<STARTING_PACKED_SCHEMA_514||scenario==='naked-brutality'||!Array.isArray(pod.packed514)||!pod.packed514.every(object)||!validStartingPackedReceipts514(pod.receiptsPacked514,version)||pod.packed514.length!==pod.receiptsPacked514.length))return false;
   if(Object.hasOwn(pod,'damage')&&(pod.phase!=='landed'||!int(pod.damage,1,499))||[pod.id,pod.skyfallerId,pod.pawn.id,...pod.items.map(p=>p.id),...pod.animals.map(p=>p.id)].some(id=>typeof id==='number'&&lostIds.has(id)))return false;
   if(pod.phase==='incoming'?(pod.ageCore!==0||pod.remainingCore>15&&pod.roofHit!==false||pod.remainingCore===0&&pod.roofHit!==false):(pod.phase!=='landed'||pod.remainingCore!==0||pod.roofHit!==true))return false;
   const elapsed=w.tick*10;
@@ -55,7 +63,7 @@ export function validCoreStartingArrivalShape256(value:unknown,version:number,w:
    // boundary. Positive remaining never stalls or resets in this runtime.
    if(pod.remainingCore===0?elapsed<pod.fallCore-15:pod.remainingCore!==pod.fallCore-elapsed||pod.roofHit!==(pod.remainingCore<=15))return false;
   }else if(elapsed<pod.fallCore||pod.ageCore>Math.min(111,elapsed-pod.fallCore))return false;
-  const refs=new Set<number>();for(const r of pod.order)if(!object(r)||!keys(r,['kind','id'])||!['human','animal','item'].includes(String(r.kind))||!int(r.id,1)||refs.has(r.id))return false;else refs.add(r.id);
+  const refs=new Set<number>();for(const r of pod.order)if(!object(r)||!keys(r,['kind','id'])||!['human','animal','item',...(version>=STARTING_PACKED_SCHEMA_514?['packed']:[])].includes(String(r.kind))||!int(r.id,1)||refs.has(r.id))return false;else refs.add(r.id);
  }
  if(value.openAt<value.landAt+11||value.openAt>value.landAt+12||value.openedCells.length>0&&w.tick<24)return false;
  if(value.openedCells.length===0&&!lost.length){const maxFall=Math.max(...value.pods.map(p=>p.fallCore));if(value.landAt!==Math.ceil(maxFall/10)||value.openAt!==Math.ceil((maxFall+111)/10))return false;}
@@ -109,10 +117,21 @@ export function validateCoreStartingArrivalContents256(w:World,a:CoreStartingArr
    if(!item||item.id!==row.id||row.id<=row.pawnId||count>2||!initialOwners.has(row.pawnId)
     ||!equalData(item,newStartingLoosePile501(row,{type:'starting-pod',podId:pod.id},w.schemaVersion,item.weapon?.quality??item.apparel?.quality)))errors.push('Invalid loose starting possession');
   }
+  for(const [index,row]of (pod.receiptsPacked514??[]).entries()){
+   const count=(looseCounts.get(row.pawnId)??0)+1;looseCounts.set(row.pawnId,count);
+   const pack=pod.packed514?.[index];
+   if(!pack||count>2||!initialOwners.has(row.pawnId)||!equalData(pack,newStartingPackedFurniture514(row,pod.id,w.schemaVersion)))errors.push('Invalid packed starting possession');
+   if(pack){add(pack.minifiedId514);add(pack.building.id);}
+  }
   if(pod.items.length!==loose.length&&(!pod.pawn.nativeHuman?.startingName496
     ||!validStartingGear496(pod.items.filter(p=>p.owner.type!=='starting-pod'),pod.pawn.id,w.schemaVersion,isClassicScenario436(scenario)?scenario:'crashlanded')))
     errors.push('Initial original retained an invalid personal item');
-  const expectedOrder=[{kind:'human',id:pod.pawn.id},...supplies.map(p=>({kind:'item',id:p.id})),...pod.animals.map(p=>({kind:'animal',id:p.id})),...deposits.map(p=>({kind:'item',id:p.id}))];
+  const deposited=deposits.map(p=>({kind:'item',id:p.id}));
+  if(pod.receiptsPacked514){
+   deposited.push(...pod.receiptsPacked514.map(p=>({kind:'packed',id:p.id})));
+   deposited.sort((a,b)=>a.id-b.id);
+  }
+  const expectedOrder=[{kind:'human',id:pod.pawn.id},...supplies.map(p=>({kind:'item',id:p.id})),...pod.animals.map(p=>({kind:'animal',id:p.id})),...deposited];
   if(pod.order.length!==expectedOrder.length||pod.order.some((r,i)=>r.kind!==expectedOrder[i]!.kind||r.id!==expectedOrder[i]!.id))errors.push('Mixed contained Thing order is not physical');
   for(const pile of pod.items)add(pile.id);
   if(pod.animals.length!==(classic?.pets??(groupIndex===1?1:0)))errors.push('Initial pet does not belong to its actual round-robin group');

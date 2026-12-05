@@ -12,6 +12,8 @@ import {mergeRot,rotAge} from './food-preservation.ts';
 import {refreshStock} from './materials.ts';
 import {duckPhysicalOwnerCount256} from './duck-flyer-runtime-256.ts';
 import {MAX_WILDLIFE} from './wildlife-state.ts';
+import {shelfAt} from './shelf-storage.ts';
+import type {PackedFurniture} from './furniture-rules.ts';
 import type {CoreStartingArrivalPending256,CoreStartingPod256} from './starting-pod-state-256.ts';
 import type {World,MaterialPile,Pawn,Cell} from './types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
@@ -26,14 +28,15 @@ export function prepareStartingPodDischarge256(world:World,arrival:CoreStartingA
  if(world.startingArrival!==arrival||!arrival.pods.includes(pod)||pod.phase!=='landed'||pod.ageCore<=110)return fail('Actual active transporter is not opening');
  if(pod.animals.length&&(!world.wildlife||world.wildlife.profile!=='geographic-fauna-v3'||duckPhysicalOwnerCount256(world)+pod.animals.length>MAX_WILDLIFE))return fail('Actual initial wildlife owner/capacity is missing');
  if(!Object.hasOwn(ITEM_DEFINITIONS,'slag-steel-chunk'))return fail('Actual starting slag definition is missing');
- const beforeId=world.nextId,beforeRng=world.rng,pilesBefore=world.piles,pawnsBefore=world.pawns,animalsBefore=world.wildlife?.animals,
+ const beforeId=world.nextId,beforeRng=world.rng,pilesBefore=world.piles,pawnsBefore=world.pawns,animalsBefore=world.wildlife?.animals,packedBefore=world.packed,packedMembers=world.packed.slice(),packedSignature=JSON.stringify(world.packed),
   pileMembers=world.piles.slice(),pawnMembers=world.pawns.slice(),animalMembers=world.wildlife?.animals.slice(),
   originals=new Map(pod.items.map(p=>[p.id,p])),ground=new Map<number,MaterialPile[]>(),changed=new Map<MaterialPile,MaterialPile>(),privateTargets=new Set<MaterialPile>(),spawnedItems:MaterialPile[]=[],
   entrants:{actor:Pawn|WildAnimal;cell:Cell;health:ReturnType<typeof prepareStartingHeldClinicalResume256>}[]=[],spawned:{cell:Cell;downed:boolean}[]=[];
+ const packedCells:Cell[]=[],spawnedPacked:{original:NonNullable<CoreStartingPod256['packed514']>[number];cell:Cell}[]=[];
  let nextId=beforeId;
  for(const pile of pilesBefore)if(pile.owner.type==='ground'){const key=pile.owner.z*world.width+pile.owner.x,list=ground.get(key)??[];list.push(pile);ground.set(key,list);}
  let read:ReturnType<typeof captureStartingPlacePhysics256>;
- try{read=captureStartingPlacePhysics256(world,arrival,pod.cell,ground,spawned);}catch(error){return fail(error instanceof Error?error.message:'Actual pod placement capture refused');}
+ try{read=captureStartingPlacePhysics256(world,arrival,pod.cell,ground,spawned,undefined,packedCells);}catch(error){return fail(error instanceof Error?error.message:'Actual pod placement capture refused');}
  const writable=(target:MaterialPile):MaterialPile=>{
   if(spawnedItems.includes(target)||privateTargets.has(target))return target;const old=changed.get(target);if(old)return old;
   const copy=structuredClone(target);changed.set(target,copy);privateTargets.add(copy);
@@ -60,7 +63,13 @@ export function prepareStartingPodDischarge256(world:World,arrival:CoreStartingA
  try {
   for(let i=pod.order.length-1;i>=0;i--){const ref=pod.order[i]!;
    if(ref.kind==='item'){const source=originals.get(ref.id);if(!source||source.owner.type!=='starting-pod'||source.owner.podId!==pod.id)return fail('Initial item lost its actual holder');if(!placeItem(source))return fail('Actual GenPlace.Near exhausted for a held starting Thing');}
-   else {const actor=ref.kind==='human'?pod.pawn:pod.animals.find(a=>a.id===ref.id);if(!actor||actor.id!==ref.id)return fail('Initial actor lost its actual holder');
+   else if(ref.kind==='packed'){
+    const original=pod.packed514?.find(p=>p.minifiedId514===ref.id);if(!original||original.owner.type!=='starting-pod'||original.owner.podId!==pod.id)return fail('Le meuble emballé a perdu sa capsule.');
+    const thing:StartingPlaceThing256={id:ref.id,category:'item',quantity:1,stackLimit:1,downed:false,saveCompressible:false};
+    const cell=findStartingPlaceNear256(pod.cell,thing,c=>{const facts=read(c,thing);return {...facts,canSpawn:facts.canSpawn&&!shelfAt(world,c),maxItems:1};});
+    if(!cell)return fail('Aucune case libre pour le meuble emballé.');
+    packedCells.push(cell);spawnedPacked.push({original,cell});
+   }else {const actor=ref.kind==='human'?pod.pawn:pod.animals.find(a=>a.id===ref.id);if(!actor||actor.id!==ref.id)return fail('Initial actor lost its actual holder');
     const thing:StartingPlaceThing256={id:actor.id,category:'pawn',quantity:1,stackLimit:1,downed:actor.state==='downed',saveCompressible:false},cell=findStartingPlaceNear256(pod.cell,thing,c=>read(c,thing));if(!cell)return fail('Actual GenPlace.Near exhausted for an original starting actor');
     const health=prepareStartingHeldClinicalResume256(actor.health,world.tick,ref.kind==='human'&&pod.pawn.nativeHuman?.startingName496===true);
     entrants.push({actor,cell,health});spawned.push({cell,downed:actor.state==='downed'});
@@ -72,15 +81,17 @@ export function prepareStartingPodDischarge256(world:World,arrival:CoreStartingA
  }catch(error){return fail(error instanceof Error?error.message:'Starting discharge refused');}
  const gear=pod.items.filter(p=>p.owner.type!=='starting-pod');
  if(pilesBefore.length+spawnedItems.length+gear.length>32768)return fail('Actual material owner capacity exhausted');
- const affected=[...changed.keys(),...pod.items,...entrants.map(p=>p.actor)];if(affected.some(o=>!mutable(o)))return fail('Starting originals are not mutable owners');
+ if(world.packed.length+spawnedPacked.length>32768)return fail('La réserve de mobilier emballé est pleine.');
+ const affected=[...changed.keys(),...pod.items,...spawnedPacked.map(p=>p.original),...entrants.map(p=>p.actor)];if(affected.some(o=>!mutable(o)))return fail('Starting originals are not mutable owners');
  const signatures=affected.map(o=>JSON.stringify(o)),podBefore=JSON.stringify(pod);
  let fog:ReturnType<typeof prepareStartingSpawnFog256>;try{fog=prepareStartingSpawnFog256(world,entrants);}catch(error){return fail(error instanceof Error?error.message:'Actual initial reveal refused');}
  let done=false;
- const current=()=>!done&&world.startingArrival===arrival&&arrival.pods.includes(pod)&&JSON.stringify(pod)===podBefore&&world.nextId===beforeId&&world.rng===beforeRng&&world.piles===pilesBefore&&world.pawns===pawnsBefore&&world.wildlife?.animals===animalsBefore&&pilesBefore.length===pileMembers.length&&pilesBefore.every((p,i)=>p===pileMembers[i])&&pawnsBefore.length===pawnMembers.length&&pawnsBefore.every((p,i)=>p===pawnMembers[i])&&(!animalsBefore||animalsBefore.length===animalMembers!.length&&animalsBefore.every((a,i)=>a===animalMembers![i]))&&affected.every((o,i)=>JSON.stringify(o)===signatures[i])&&fog.current();
+ const current=()=>!done&&world.packed===packedBefore&&world.packed.length===packedMembers.length&&world.packed.every((p,i)=>p===packedMembers[i])&&JSON.stringify(world.packed)===packedSignature&&world.startingArrival===arrival&&arrival.pods.includes(pod)&&JSON.stringify(pod)===podBefore&&world.nextId===beforeId&&world.rng===beforeRng&&world.piles===pilesBefore&&world.pawns===pawnsBefore&&world.wildlife?.animals===animalsBefore&&pilesBefore.length===pileMembers.length&&pilesBefore.every((p,i)=>p===pileMembers[i])&&pawnsBefore.length===pawnMembers.length&&pawnsBefore.every((p,i)=>p===pawnMembers[i])&&(!animalsBefore||animalsBefore.length===animalMembers!.length&&animalsBefore.every((a,i)=>a===animalMembers![i]))&&affected.every((o,i)=>JSON.stringify(o)===signatures[i])&&fog.current();
  return {status:'ready',nextId,current,commit(){if(!current())throw Error('Starting discharge preflight is stale');done=true;
   for(const [original,next] of changed)adopt(original,next);
   if(pod.pawn.nativeHuman?.startingName496)for(const item of gear)if(item.rot)item.rot={...item.rot,atTick:world.tick};
   const actualItems=spawnedItems.map(next=>{const original=originals.get(next.id);return original?adopt(original,next):next;});world.piles=[...pilesBefore,...actualItems,...gear];world.nextId=nextId;
+  for(const {original,cell}of spawnedPacked){Object.assign(original,{owner:{type:'ground',...cell}});world.packed.push(original as unknown as PackedFurniture);}
   for(const {actor,cell,health}of entrants){actor.x=cell.x;actor.z=cell.z;actor.path=[];delete actor.motion;actor.arrivalRotation=0;if(health)actor.health=health;
    if('species'in actor){actor.nextDecision=world.tick;world.wildlife!.animals.push(actor);}else world.pawns.push(actor);
   }

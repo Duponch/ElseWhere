@@ -23,7 +23,7 @@ export function mayImproveFurnitureStorage(world:World):boolean {
   const highestByCondition=new Map<string,number>();
   const assigned=new Set(world.jobs.flatMap(j=>j.furniture?[j.furniture.structureId]:[]));
   return world.packed.some(p=>{
-    if(p.owner.type!=='ground'||assigned.has(p.building.id)||reservedSource(world,p.building.id)!==0)return false;
+    if(p.forbidden514||p.owner.type!=='ground'||assigned.has(p.building.id)||reservedSource(world,p.building.id)!==0)return false;
     const key=storageConditionKey(p.building);let highest=highestByCondition.get(key);
     if(highest===undefined){highest=0;for(const z of zones)if(storageConditionAccepts(z,p.building))highest=Math.max(highest,z.priority);highestByCondition.set(key,highest);}
     const source=byCell.get(p.owner.z*world.width+p.owner.x),priority=source&&storageConditionAccepts(source,p.building)?source.priority:0;
@@ -33,7 +33,7 @@ export function mayImproveFurnitureStorage(world:World):boolean {
 
 export function planFurnitureTransport(world:World,pawn:Pawn,pack:PackedFurniture,blocked:Uint8Array,reach:Reachability,budget:{pairs:number},parent?:Job,storageAccess=new Map<number,boolean>(),claims:OrderedWorkClaims378=captureOrderedWorkClaims378(world,pawn.id)):FurnitureHaulCandidate|undefined {
   const policy=captureAllowedArea(world,pawn),allows=(cell:Cell)=>!policy||allowedAreaAllows(world,pawn,cell,policy);
-  if(pack.owner.type!=='ground'||!allows(pack.owner)||parent&&(!allows(parent)||orderedJobClaimed378(claims,parent))||claims.structures?.has(pack.building.id)||reservedSource(world,pack.building.id)>0||world.jobs.some(j=>j.furniture?.structureId===pack.building.id))return;
+  if(pack.forbidden514||pack.owner.type!=='ground'||!allows(pack.owner)||parent&&(!allows(parent)||orderedJobClaimed378(claims,parent))||claims.structures?.has(pack.building.id)||reservedSource(world,pack.building.id)>0||world.jobs.some(j=>j.furniture?.structureId===pack.building.id))return;
   const work=parent?parent.kind==='sow'?workPriority(pawn,'grow')||Infinity:constructionHaulPriority(pawn):workPriority(pawn,'haul')||Infinity;
   if(!Number.isFinite(work)||parent?.reservedBy!==undefined&&parent.reservedBy!==null||!canReach(world,pack.owner,reach,true))return;
   const origin=pack.owner,current=world.stockpiles.find(z=>z.x===origin.x&&z.z===origin.z),priority=parent?0:current?.filters.furniture&&storageConditionAccepts(current,pack.building)?current.priority:0;

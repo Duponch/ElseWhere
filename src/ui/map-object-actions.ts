@@ -46,6 +46,7 @@ export function requestedPowerToggle(world:World,structure:Structure,lookups?:Gr
   return {active:pending??actualDeviceSwitch(structure),command:on=>({type:'power-flick',structureId:structure.id,on})};
 }
 function permissionToggle(world:World,object:MapObjectSelection,lookups:GroupLookups):ToggleFact|undefined {
+  if(object.kind==='packed'&&world.schemaVersion>=514){const pack=world.packed.find(p=>p.building.id===object.id);if(pack?.minifiedId514!==undefined&&pack.owner.type==='ground')return {active:!pack.forbidden514,command:active=>({type:'material-forbid',pileId:pack.minifiedId514!,forbidden:!active})};return;}
   if(object.kind==='job'&&Number(world.schemaVersion)>=379){
     const job=constructionForbidTarget379(world,object.id);if(!job)return;
     return {active:!job.forbidden379,command:active=>({type:'construction-forbid-379',jobId:object.id,forbidden:!active})};
@@ -122,7 +123,10 @@ function actionsFor(world: World, selected: MapObjectSelection, cells: readonly 
         command: { type: 'designate', kind: 'deconstruct', targetId: structure.id, x: structure.x, z: structure.z } });
     }
     ownsJob = job => job.deconstruction?.structureId === selected.id&&job.wallDoor296?.manual!==false || job.furniture?.structureId === selected.id || job.flick?.structureId === selected.id;
-  } else if (selected.kind === 'packed') ownsJob = job => job.furniture?.structureId === selected.id;
+  } else if (selected.kind === 'packed') {
+    ownsJob = job => job.furniture?.structureId === selected.id;
+    const permission=permissionToggle(world,selected,lookups??{});if(permission)actions.push({id:'material-permission',label:permission.active?'Interdire':'Autoriser',command:permission.command(!permission.active)});
+  }
   else if (selected.kind === 'job') {
     const permission=permissionToggle(world,selected,lookups??{});
     if(permission)actions.push({id:'material-permission',label:permission.active?'Interdire':'Autoriser',command:permission.command(!permission.active)});

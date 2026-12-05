@@ -21,7 +21,7 @@ it('extracts the complete name-only pool in gender/source order without putting 
  const adults=CORE_SOLID_BACKSTORY_FACT_LIST_487.filter(row=>row.solidBioRoles.includes('adulthood'));
  expect(children).toHaveLength(308);expect(adults).toHaveLength(308);
  const bio=(index:number)=>`<PawnBio><First>First${index}</First><Nick>Nick${index}</Nick><Last>Last${index}</Last><Childhood>${children[index]!.id}</Childhood><Adulthood>${adults[index]!.id}</Adulthood></PawnBio>`;
- const onlyName=(index:number)=>`<PawnBio><First>OnlyFirst${index===3?0:index}</First><Nick>OnlyNick${index===3?0:index}</Nick><Last>OnlyLast${index===3?0:index}</Last><Gender>${index%3}</Gender></PawnBio>`;
+ const onlyName=(index:number)=>`<PawnBio><First>OnlyFirst${index===3?0:index}</First>${index===0||index===3?'':`<Nick>OnlyNick${index}</Nick>`}<Last>OnlyLast${index===3?0:index}</Last><Gender>${index%3}</Gender></PawnBio>`;
  const assets={backstories:Array.from({length:299},(_,i)=>bio(i)).join(''),names:Array.from({length:16135},(_,i)=>onlyName(i)).join(''),Rare:Array.from({length:9},(_,i)=>bio(299+i)).join(''),Requested:onlyName(16135)};
  const encoder=new TextEncoder(),parts=[handMadeNameAssets()];
  for(const [label,body] of Object.entries(assets)){
@@ -35,6 +35,7 @@ it('extracts the complete name-only pool in gender/source order without putting 
  expect(content.solidBios487).toHaveLength(308);
  expect(Object.values(content.solidNames490).map(rows=>rows.length)).toEqual([5379,5379,5378]);
  expect(content.solidNames490.male[0]).toEqual(content.solidNames490.male[1]);
+ expect(content.solidNames490.male[0]!.nickSet515).toBe(false);
  expect(content.solidNames490.male[2]!.first).toBe('OnlyFirst6');
  expect(content.solidNames490.female.at(-1)!.first).toBe('OnlyFirst16135');
  const installed=readGameStartingNames(resources)!;

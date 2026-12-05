@@ -30,7 +30,7 @@ export function captureOwnedStrictNamespace(world:World,resourceFacts:OwnedValid
   const suffix=[
     ...world.piles,...world.stockpiles,...world.growingZones,
     ...(world.wildlife?.animals??[]),...(world.filth?.items??[]),...(world.fires?.items??[]),...(world.fires?.embers??[]),
-    ...world.packed.map(p=>p.building),...shelfIdentityOwners(world),...world.structures.flatMap(s=>s.bills??[]),...world.packed.flatMap(p=>p.building.bills??[]),
+    ...world.packed.flatMap(p=>p.minifiedId514===undefined?[p.building]:[p.building,{id:p.minifiedId514}]),...shelfIdentityOwners(world),...world.structures.flatMap(s=>s.bills??[]),...world.packed.flatMap(p=>p.building.bills??[]),
   ];
   const extras=new NumericMembership();let resourcesActive=false,prefixSize=0;
   const ids:ValidationNamespaceWriter={

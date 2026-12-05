@@ -13,7 +13,7 @@ import type {World,MaterialPile,Cell} from './types.ts';
  * planned stack outcomes, never another World or an alternate terrain grid.
  * The caller discards this capture immediately after any physical edit. */
 export function captureStartingPlacePhysics256(world:World,arrival:CoreStartingArrivalPending256|undefined,center:Readonly<Cell>,
- ground:ReadonlyMap<number,readonly MaterialPile[]>,spawned:readonly {cell:Readonly<Cell>;downed:boolean}[],prepared?:ReturnType<typeof prepareStartingDropPhysics256>) {
+ ground:ReadonlyMap<number,readonly MaterialPile[]>,spawned:readonly {cell:Readonly<Cell>;downed:boolean}[],prepared?:ReturnType<typeof prepareStartingDropPhysics256>,additionalPacked:readonly Cell[]=[]) {
  const capture=prepared?prepared(center):captureStartingDropPhysics256(world,center),w=world.width,h=world.height,n=w*h;
  const inBounds=(c:Readonly<Cell>)=>Number.isInteger(c.x)&&Number.isInteger(c.z)&&c.x>=0&&c.z>=0&&c.x<w&&c.z<h;
  const full=new Uint8Array(n),doors=new Uint8Array(n),work=new Uint8Array(n),prevent=new Uint8Array(n),plants=new Uint8Array(n);
@@ -34,7 +34,7 @@ export function captureStartingPlacePhysics256(world:World,arrival:CoreStartingA
   const i=cell.z*w+cell.x,piles=ground.get(i)??[],actors=[...(occupied.get(i)??[]),...spawned.filter(a=>a.cell.x===cell.x&&a.cell.z===cell.z)],shelf=shelfAt(world,cell),storage=shelf?shelfStorageCells(shelf).find(c=>c.x===cell.x&&c.z===cell.z):undefined;
   let matchingStackSpace=0;if(source)for(const target of piles)if(target.item===source.item&&canMergeEggPile256(target,source))matchingStackSpace+=Math.max(0,ITEM_DEFINITIONS[target.item].stackLimit-target.quantity);
   return {canSpawn:capture.physical.normalWalkable(i),sameRoom:capture.readers.roomAt(cell)?.id===capture.readers.roomAt(center)?.id,
-   passDoorsReachable:capture.readers.passDoorsReachable(center,cell),itemCount:piles.length+(itemPods.get(i)??0)+(packed.get(i)??0),maxItems:groundMaxStacks(world,cell),
+   passDoorsReachable:capture.readers.passDoorsReachable(center,cell),itemCount:piles.length+(itemPods.get(i)??0)+(packed.get(i)??0)+additionalPacked.filter(c=>c.x===cell.x&&c.z===cell.z).length,maxItems:groundMaxStacks(world,cell),
    haulDestinationAccepts:!storage||!source||storageCellAccepts(world,storage,source),saveCompressiblePresent:false,matchingStackSpace,
    fullFill:!!full[i],preventDropping:!!prevent[i],door:!!doors[i],workTable:!!work[i],downedPawn:actors.some(a=>a.downed),anyPawn:actors.length>0,selectablePlant:!!plants[i]};
  };

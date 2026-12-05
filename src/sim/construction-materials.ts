@@ -397,7 +397,7 @@ export function constructionRecipe(entity:ConstructionObject):ConstructionRecipe
   // Schema 367 JobDriver_SmoothWall: BaseWorkAmount 6500, no ingredient.
   if(entity.kind==='smooth-wall')return {ingredients:[],work:650,coreWork:6500};
   if(entity.kind==='ancient-cryptosleep-casket')return {ingredients:[{item:'steel',quantity:180},{item:'uranium',quantity:5}],work:.1,coreWork:1};
-  if(isAncientMonumentKind256(entity.kind)){if(!ancientMonumentMaterial256(entity.kind,entity.material,256))throw Error('Missing actual ancient Stuff');return ancientMonumentRecipe256(entity.kind,entity.material);}
+  if(isAncientMonumentKind256(entity.kind)){if(!ancientMonumentMaterial256(entity.kind,entity.material,SCHEMA_VERSION))throw Error('Missing actual ancient Stuff');return ancientMonumentRecipe256(entity.kind,entity.material);}
   // Fixed ingredients are for recovery/wealth, never Architecte jobs.
   if(entity.kind==='active-mech-drop-pod')return {ingredients:[],work:0,coreWork:0};
   if(entity.kind==='ship-chunk')return shipChunkRecipe256();

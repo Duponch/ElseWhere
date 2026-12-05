@@ -53,12 +53,12 @@ export function validGroupAnimalLossRecord256(loss:unknown,w:Pick<World,'tick'|'
   }else if(p.rot!==undefined)return false;
   ids.add(p.id);if(p.item==='minified-tree'){if(!object(p.innerResource)||!integer(p.innerResource.id,1,w.nextId-1)||ids.has(p.innerResource.id))return false;ids.add(p.innerResource.id);}}
  if(!validCaravanBedrollPacks256(loss.packed,[a as unknown as import('./wildlife-state.ts').WildAnimal],w.nextId,version,Number(loss.tick)))return false;
- for(const p of loss.packed??[]){if(ids.has(p.building.id))return false;ids.add(p.building.id);}return true;
+ for(const p of loss.packed??[]){if(ids.has(p.building.id))return false;ids.add(p.building.id);if(p.minifiedId514!==undefined){if(ids.has(p.minifiedId514))return false;ids.add(p.minifiedId514);}}return true;
 }
 /** Shared Thing namespace for actual terminal records; references never enter. */
 export function registerGroupAnimalLossRows256(losses:readonly import('./group-animal-state-256.ts').GroupAnimalLoss256[],nextId:number,ids:import('./numeric-membership.ts').NumericMembershipSink):string[] {
  const errors:string[]=[],add=(id:number)=>{if(!integer(id,1,nextId-1)||ids.has(id))errors.push('Duplicate or invalid animal terminal Thing owner.');else ids.add(id);};
- for(const loss of losses){add(loss.animal.id);for(const p of loss.items){add(p.id);if(isMinifiedTree(p)){if(!p.innerResource)errors.push('Missing animal-contained tree original.');else add(p.innerResource.id);}}for(const p of loss.packed??[]){add(p.building.id);for(const b of p.building.bills??[])add(b.id);for(const id of p.building.shelf?.cells??[])add(id);}}return errors;
+ for(const loss of losses){add(loss.animal.id);for(const p of loss.items){add(p.id);if(isMinifiedTree(p)){if(!p.innerResource)errors.push('Missing animal-contained tree original.');else add(p.innerResource.id);}}for(const p of loss.packed??[]){add(p.building.id);if(p.minifiedId514!==undefined)add(p.minifiedId514);for(const b of p.building.bills??[])add(b.id);for(const id of p.building.shelf?.cells??[])add(id);}}return errors;
 }
 /** Invoke ONCE on the campaign, not once per local map/projection. */
 export function validateGroupAnimalLosses256(w:World,version:number):string[] {

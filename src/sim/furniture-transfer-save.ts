@@ -144,7 +144,13 @@ export function validatePackedFurnitureRecords(packed:readonly import('./furnitu
     if(b.kind==='fueled-smithy'&&!validBuildingFuelShape(b.fuel,b.kind,version,world.tick))errors.push('Invalid packed smithy fuel.');
     if(b.kind==='fueled-stove'){const f=b.fuel;if(version<84||!record(f)||!integer(f.ticks)||f.ticks>fuelLimit(b.kind)||!integer(f.burned)||f.burned>world.tick*16||typeof f.autoRefuel!=='boolean'||Object.keys(f).some(k=>!['ticks','burned','autoRefuel'].includes(k)))errors.push('Invalid packed stove fuel.');}
     if(shapesOnly){if(ids.has(b.id))errors.push('Duplicate furniture identity.');ids.add(b.id);}
-    if(Object.keys(pack).some(k=>!['building','owner'].includes(k))||Object.keys(o).some(k=>!(o.type==='ground'?['type','x','z']:['type','pawnId']).includes(k))||(o.type==='ground'?!cell(o):o.type==='pawn'||version>=105&&o.type==='inventory'?!integer(o.pawnId,1):true))errors.push('Invalid furniture owner.');
+    if(Object.hasOwn(pack,'minifiedId514')){
+      const d=Object.getOwnPropertyDescriptor(pack,'minifiedId514')!;
+      if(version<514||!d.enumerable||!Object.hasOwn(d,'value')||!integer(d.value,1)||d.value>=world.nextId||d.value!==b.id+1||shapesOnly&&ids.has(d.value))errors.push('Invalid minified furniture identity.');
+      else if(shapesOnly)ids.add(d.value);
+    }
+    if(Object.hasOwn(pack,'forbidden514')){const d=Object.getOwnPropertyDescriptor(pack,'forbidden514')!;if(version<514||!d.enumerable||!Object.hasOwn(d,'value')||d.value!==true||!Object.hasOwn(pack,'minifiedId514'))errors.push('Invalid minified furniture permission.');}
+    if(Object.keys(pack).some(k=>k!=='building'&&k!=='owner'&&(version<514||k!=='minifiedId514'&&k!=='forbidden514'))||Object.keys(o).some(k=>!(o.type==='ground'?['type','x','z']:['type','pawnId']).includes(k))||(o.type==='ground'?!cell(o):o.type==='pawn'||version>=105&&o.type==='inventory'?!integer(o.pawnId,1):true))errors.push('Invalid furniture owner.');
   }
 
  return errors;

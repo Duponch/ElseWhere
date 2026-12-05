@@ -9,6 +9,8 @@ import type {ItemId} from './items.ts';
 import type {Pawn} from './types.ts';
 import {isExtraStartingPossession507} from './starting-loose-content-507.ts';
 import {STARTING_LOOSE_APPAREL_SCHEMA_512,isStartingLooseApparel512} from './starting-loose-apparel-512.ts';
+import {STARTING_BOOK_SCHEMA_513,startingBookItem513} from './starting-books-513.ts';
+import {STARTING_PACKED_SCHEMA_514,isStartingPackedPossession514} from './starting-packed-content-514.ts';
 
 /** Existing, fixed-definition items only. A mapping does not perform MakeThing,
  * quality, food ingredients or owner transfer. Stuff, books, fertilized eggs
@@ -73,6 +75,8 @@ export const CORE_RANDOM_POSSESSION_DEFS_501=Object.freeze(CORE_STARTING_POSSESS
 /** Cape and its backstory possession require Royalty or Biotech in Core's
  * installed XML. Historical pools stay readable, prospective Core omits it. */
 export const CORE_STARTING_POSSESSION_DEFS_512=Object.freeze(CORE_STARTING_POSSESSION_DEFS_501.filter(definition=>definition.def!=='Apparel_Cape'));
+export const CORE_STARTING_POSSESSION_DEFS_513=Object.freeze(CORE_STARTING_POSSESSION_DEFS_512.map(definition=>startingBookItem513(definition.def)?Object.freeze({...definition,represented:true}):definition));
+export const CORE_STARTING_POSSESSION_DEFS_514=Object.freeze(CORE_STARTING_POSSESSION_DEFS_513.map(definition=>isStartingPackedPossession514(definition.def)?Object.freeze({...definition,represented:true}):definition));
 const byDef=new Map(CORE_STARTING_POSSESSION_DEFS_501.map(definition=>[definition.def,definition]));
 
 const range=(def:string,min=1,max=min):StartingPossessionRange501=>Object.freeze({def,min,max});
@@ -121,7 +125,7 @@ function addictionRecord(pawn:Pick<Pawn,'health'>,chemical:StartingPossessionChe
  * order. Core-only births have no suppressed traits. NoPossessions is the
  * Naked Brutality scenario part, and does not erase the separate inventory. */
 export function drawPawnStartingPossessions501(pawn:Pick<Pawn,'health'|'background'|'traits'>,scenario:ClassicScenarioSelection436,addictions:readonly StartingPossessionChemical501[],random:StartingBirthRandom447,version=501):StartingPossessionResult501 {
- const catalogue=version>=STARTING_LOOSE_APPAREL_SCHEMA_512?CORE_STARTING_POSSESSION_DEFS_512:CORE_STARTING_POSSESSION_DEFS_501;
+ const catalogue=version>=STARTING_PACKED_SCHEMA_514?CORE_STARTING_POSSESSION_DEFS_514:version>=STARTING_BOOK_SCHEMA_513?CORE_STARTING_POSSESSION_DEFS_513:version>=STARTING_LOOSE_APPAREL_SCHEMA_512?CORE_STARTING_POSSESSION_DEFS_512:CORE_STARTING_POSSESSION_DEFS_501;
  if(scenario==='naked-brutality')return drawStartingPossessions501({noPossessions:true,addictions:[],adulthood:[],traits:[]},catalogue,random);
  const present=(Object.keys(STARTING_POSSESSION_NEEDS_501) as StartingPossessionChemical501[]).filter(chemical=>!!addictionRecord(pawn,chemical));
  if(new Set(addictions).size!==addictions.length||present.length!==addictions.length||addictions.some(chemical=>!present.includes(chemical)))throw Error('Starting possessions lost their accepted addiction order');

@@ -1,5 +1,5 @@
 import {expect,test,vi} from 'vitest';
-import {drawOriginRelation496,originRelationWeight496,createOriginRelation496,generateOriginRelations496,captureRepresentedOriginRelationships496,originRelatedIds496,ORIGIN_BLOOD_RELATIONS_496,type OriginPerson496,type OriginRelations496,type OriginRandom496} from '../src/sim/starting-origin-relations-496.ts';
+import {drawOriginRelation496,originRelationWeight496,createOriginRelation496,generateOriginRelations496,captureRepresentedOriginRelationships496,originRelatedIds496,ORIGIN_BLOOD_RELATIONS_496,STARTING_RETAINED_PARTNER_SCHEMA_517,type OriginPerson496,type OriginRelations496,type OriginRandom496} from '../src/sim/starting-origin-relations-496.ts';
 import {startingPawn} from '../src/sim/starting-pawns.ts';
 import {HUMAN_YEAR_TICKS} from '../src/sim/human-age.ts';
 import {WorldGenerationRandom} from '../src/sim/world-generation-random.ts';
@@ -7,6 +7,10 @@ import {drawStartingShuffledName} from '../src/sim/starting-name-bank.ts';
 import {COMPLETE_DIRECT_RELATIONS_SCHEMA_499,relationshipLinkCompare} from '../src/sim/relationship-state.ts';
 import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {handMadeStartingNames} from './helpers/hand-made-starting-names.ts';
+import {generateWorld} from '../src/sim/generation.ts';
+import {deserializeWorld,serializeWorld} from '../src/sim/serialization.ts';
+import {asOldSchema,asNumberOnly} from './scenarios/old-schema.ts';
+import {STARTING_BOOK_SCHEMA_513} from '../src/sim/starting-books-513.ts';
 
 const person=(id:number,years:number,sex:'male'|'female'='male',player=true):OriginPerson496=>{
  const pawn=startingPawn(id,'Personne '+id,0,0,0,50,123);
@@ -15,6 +19,28 @@ const person=(id:number,years:number,sex:'male'|'female'='male',player=true):Ori
 };
 const request={factionId:1,player:true,tech:4,colonistFactor:20,allowGay:true,generateNonFamily:true,hostile:()=>false};
 const noCreate={generateParent:()=>{throw Error('Une parenté existante suffit dans cet essai.');},birthName:()=>undefined};
+test('Core considers a retained deceased partner before drawing a starting relationship',()=>{
+ const existing=person(10,30,'female'),deceased=person(11,30),born=person(12,30);
+ deceased.pawn.state='dead';
+ const current={...request,version:STARTING_RETAINED_PARTNER_SCHEMA_517};
+ const historical={...current,version:current.version-1};
+ for(const kind of ['lover','fiance','spouse'] as const){
+  const state:OriginRelations496={people:[existing,deceased],links:[{aId:10,bId:11,kind,recordedAt:0}]};
+  expect(originRelationWeight496(state,born,existing,kind,historical)).toBeGreaterThan(0);
+  expect(originRelationWeight496(state,born,existing,kind,current)).toBe(0);
+  expect(originRelationWeight496(state,born,existing,'ex-lover',current)).toBe(originRelationWeight496(state,born,existing,'ex-lover',historical));
+  const draw=recordedRandom([.99]);
+  expect(drawOriginRelation496(state,born,[existing],[kind],current,draw)).toBeUndefined();
+  expect(draw.integer).toHaveBeenCalledTimes(80);
+  expect(draw.value).toHaveBeenCalledOnce();
+ }
+});
+test('all starting-content schema steps migrate a neutral colony by number alone',()=>{
+ const source=serializeWorld(generateWorld(224,24,24));
+ for(let version=STARTING_BOOK_SCHEMA_513-1;version<STARTING_RETAINED_PARTNER_SCHEMA_517;version++){
+  expect(serializeWorld(deserializeWorld(asOldSchema(source,version)))).toBe(asNumberOnly(source,version));
+ }
+});
 function recordedRandom(values:number[],integerResult=0):OriginRandom496&{value:ReturnType<typeof vi.fn>;integer:ReturnType<typeof vi.fn>} {
  let index=0;
  return {value:vi.fn(()=>{if(index>=values.length)throw Error('Tirage inattendu');return values[index++]!;}),integer:vi.fn((min:number,max:number)=>Math.max(min,Math.min(max-1,integerResult))),float:()=>{throw Error('Tirage flottant inattendu');}};

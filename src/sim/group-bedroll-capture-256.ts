@@ -15,8 +15,9 @@ export function validCaravanBedrollPacks256(value:unknown,members:readonly Carav
  if(version<256||!Array.isArray(value)||Object.getPrototypeOf(value)!==Array.prototype||value.length>nextId-1||Reflect.ownKeys(value).length!==value.length+1)return false;
  const owners=new Set(members.map(p=>p.id)),ids=new Set<number>();
  for(let i=0;i<value.length;i++){const d=Object.getOwnPropertyDescriptor(value,String(i));if(!d||!Object.hasOwn(d,'value')||!object(d.value))return false;const pack=d.value;
-  if(Reflect.ownKeys(pack).length!==2||!Object.hasOwn(pack,'building')||!Object.hasOwn(pack,'owner')||!object(pack.building)||!object(pack.owner))return false;
+  if(Reflect.ownKeys(pack).some(k=>typeof k!=='string'||!['building','owner',...(version>=514?['minifiedId514','forbidden514']:[])].includes(k))||!Object.hasOwn(pack,'building')||!Object.hasOwn(pack,'owner')||!object(pack.building)||!object(pack.owner))return false;
   const b=pack.building,o=pack.owner;if((version<258?b.kind!=='bedroll'||!validBedrollBuilding256(b,version):groupPackedMassGrams258(pack as unknown as PackedFurniture,version)===undefined||validatePackedFurnitureRecords([pack as unknown as PackedFurniture],{width:1,height:1,tick,nextId},version,new Set()).length>0)||!integer(b.id,1)||Number(b.id)>=nextId||ids.has(Number(b.id))||!integer(b.x)||!integer(b.z)||Reflect.ownKeys(o).length!==2||o.type!=='inventory'||!integer(o.pawnId,1)||!owners.has(Number(o.pawnId)))return false;ids.add(Number(b.id));
+  if(pack.minifiedId514!==undefined){if(!integer(pack.minifiedId514,1)||ids.has(Number(pack.minifiedId514)))return false;ids.add(Number(pack.minifiedId514));}
  }
  return true;
 }

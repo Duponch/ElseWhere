@@ -42,7 +42,7 @@ export function resolveStartingName490(firstValue:string|undefined,nickValue:str
 }
 /** Preferred names are explicit chooser inputs. Keep their raw spelling for
  * the biography comparison; this parser is only the name-only branch. */
-export function parseStartingPreferredName490(raw:string):StartingNameTriple|undefined {
+export function parseStartingPreferredName490(raw:string,preserveNickSet=false):StartingNameTriple|undefined {
  if(dotNetTrim(raw).length===0)return;
  let opening=-1,closing=-1;
  for(let index=0;index<raw.length-1;index++){
@@ -57,10 +57,11 @@ export function parseStartingPreferredName490(raw:string):StartingNameTriple|und
   const first=dotNetTrim(parts[0]!),last=parts.length===2?dotNetTrim(parts[1]!):parts.slice(1).join(' ');
   if(!first&&!last)return;
   const nick=last===''?first:first===''?last:(hashCombineInt(monoThingIdHash481(first),monoThingIdHash481(last))&1)===1?first:last;
-  return Object.freeze({first,nick,last});
+  return Object.freeze({first,nick,last,...preserveNickSet?{nickSet515:false}:{}});
  }
  if(closing<opening+2)return;
- return resolveStartingName490(raw.slice(0,opening),raw.slice(opening+2,closing),closing<raw.length-2?raw.slice(closing+2):'');
+ const name=resolveStartingName490(raw.slice(0,opening),raw.slice(opening+2,closing),closing<raw.length-2?raw.slice(closing+2):'');
+ return name&&preserveNickSet&&!dotNetTrim(raw.slice(opening+2,closing))?Object.freeze({...name,nickSet515:false}):name;
 }
 export function shuffleStartingNames490<T>(rows:T[],random:Pick<StartingBirthRandom447,'integer'>):void {
  for(let last=rows.length-1;last>0;last--){const at=random.integer(0,last+1),value=rows[last]!;rows[last]=rows[at]!;rows[at]=value;}
@@ -76,7 +77,7 @@ export function drawStartingHumanName490(random:StartingBirthRandom447,sex:'male
    if(random.value()<.5){
     const preferred=[...state.preferredNames];shuffleStartingNames490(preferred,random);
     for(const raw of preferred){
-     const name=parseStartingPreferredName490(raw);
+     const name=parseStartingPreferredName490(raw,true);
      if(name&&(fixedLastName===undefined||name.last===fixedLastName)&&pool.some(row=>row.first===name.first&&row.nick===name.nick&&row.last===name.last)&&!startingSolidNameUsed490(name,context))return {name,state};
     }
    }

@@ -80,7 +80,7 @@ export function drawStartingCandidate447(random:WorldGenerationRandom,identity:n
  const pawn=startingPawn(identity,name,0,0,0,joy,birthSeed);
  pawn.age=birth.age;pawn.background=background;
  if(options.native&&version>=NATIVE_STARTING_HUMAN_SCHEMA_496)pawn.nativeHuman={revision:1,startingName496:true,
-  gender:birth.sex==='female'?'Female':'Male',name:{...(triple??{first:name,nick:name,last:''}),nickSet:true},biologicalCoreRemainder:birth.biologicalCore%10};
+  gender:birth.sex==='female'?'Female':'Male',name:{first:triple?.first??name,nick:triple?.nick??name,last:triple?.last??'',nickSet:version>=515?(triple?.nickSet515??true):true},biologicalCoreRemainder:birth.biologicalCore%10};
  pawn.appearance=createPawnAppearance(birthSeed,identity,name,birth.sex);
  pawn.appearance.headType=headType;
  delete pawn.health;
@@ -108,7 +108,7 @@ export function drawStartingCandidate447(random:WorldGenerationRandom,identity:n
    if(options.resumeHealthAt<state.counter)throw Error('Le flux des relations précède les compétences du candidat.');
    random=WorldGenerationRandom.fromState({seed:state.seed,counter:options.resumeHealthAt});
   }
-  generateStartingInitialHealth496(pawn,scenario,random,{onAddictions:options.onAddictions});
+  generateStartingInitialHealth496(pawn,scenario,random,{version,onAddictions:options.onAddictions});
  }
  else {
   const ailments=initialHumanAilments(birthSeed,identity,birth.age);

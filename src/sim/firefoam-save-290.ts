@@ -224,7 +224,7 @@ function validatePrevalidatedFirefoamLocal290(w:World,ids?:{has(value:number):bo
    const occupied=ids??new Set([
     ...w.pawns,...w.resources,...w.structures,...w.jobs,...w.piles,...w.stockpiles,...w.growingZones,
     ...w.wildlife?.animals??[],...w.wildlife?.flyers??[],...w.mechanoids??[],...w.filth?.items??[],...w.fires?.items??[],...w.fires?.embers??[],...w.projectiles??[],...w.bombWaves??[],
-    ...w.packed.map(p=>p.building),...w.structures.flatMap(s=>s.bills??[]),...w.packed.flatMap(p=>p.building.bills??[]),
+    ...w.packed.flatMap(p=>p.minifiedId514===undefined?[p.building]:[p.building,{id:p.minifiedId514}]),...w.structures.flatMap(s=>s.bills??[]),...w.packed.flatMap(p=>p.building.bills??[]),
    ].map(v=>v.id));
    for(const wave of w.firefoam290.waves){
     if(wave.id>=w.nextId||wave.id<=previous||seen.has(wave.id)||occupied.has(wave.id))errors.push('Duplicate or invalid firefoam wave identity.');

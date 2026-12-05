@@ -57,14 +57,16 @@ export function applyCoreStartingPodBirth256(world:World,roster:StartingOriginal
   const items:MaterialPile[]=group.loose.map(born=>Object.assign(born,{owner:{type:'starting-pod' as const,podId:id}}));
   for(const item of items)setMaterialForbidden256(item,true);
   const animals=group.pet&&pet?[pet.animal]:[],order:CoreStartingPod256['order']=[{kind:'human',id:pawn.id},...items.map(item=>({kind:'item' as const,id:item.id})),...animals.map(animal=>({kind:'animal' as const,id:animal.id}))];
-  for(const {pile} of group.possessions){
-   pile.owner={type:'starting-pod',podId:id};items.push(pile);order.push({kind:'item',id:pile.id});
+  for(const entry of group.possessions){
+   if('pile'in entry){const {pile}=entry;pile.owner={type:'starting-pod',podId:id};items.push(pile);order.push({kind:'item',id:pile.id});}
+   else {entry.packed.owner={type:'starting-pod',podId:id};order.push({kind:'packed',id:entry.packed.minifiedId514});}
   }
   // Birth possessions stay attached to their actual human; they are not
   // re-generated, round-robin supplies or independently placed floor stacks.
   items.push(...group.entry.items);
   const fallCore=random.integer(120,201);
-  pods.push({id,skyfallerId,cell:destination,pawn,items,animals,order,...group.possessions.length?{possessions501:group.possessions.map(entry=>entry.receipt)}:{},phase:'incoming',fallCore,remainingCore:fallCore,ageCore:0,roofHit:false});capture.reservePod(destination);
+  const loose=group.possessions.flatMap(entry=>'pile'in entry?[entry.receipt]:[]),packed=group.possessions.flatMap(entry=>'packed'in entry?[entry]:[]);
+  pods.push({id,skyfallerId,cell:destination,pawn,items,animals,order,...loose.length?{possessions501:loose}:{},...packed.length?{packed514:packed.map(e=>e.packed),receiptsPacked514:packed.map(e=>e.receipt)}:{},phase:'incoming',fallCore,remainingCore:fallCore,ageCore:0,roofHit:false});capture.reservePod(destination);
  }
  pet?.commit();
  // Every drop search/ID bound succeeded before any chosen original changes

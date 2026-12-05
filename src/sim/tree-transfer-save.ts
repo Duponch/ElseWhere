@@ -150,8 +150,8 @@ export function validateTreeTransport(w:World,version:number=w.schemaVersion,col
     const people=captureHumanOwners(w),occurrences=captureTreeOccurrences(w,people);if(!occurrences)return false;
     const ids=new Set<number>();
     for(const collection of [w.pawns,w.resources,w.structures,w.jobs,w.piles,w.stockpiles,w.growingZones,w.wildlife?.animals??[],w.mechanoids??[],w.filth?.items??[],w.fires?.items??[],w.fires?.embers??[],w.projectiles??[],w.bombWaves??[]])for(const value of collection)ids.add(value.id);
-    for(const held of captureShipCasketAnimals277(w)){ids.add(held.animal.id);for(const p of held.items)ids.add(p.id);for(const p of held.packed){ids.add(p.building.id);for(const bill of p.building.bills??[])ids.add(bill.id);}}
-    for(const p of people.slots){ids.add(p.id);for(const i of p.items)ids.add(i.id);for(const pack of p.packed){ids.add(pack.building.id);for(const b of pack.building.bills??[])ids.add(b.id);}}
+    for(const held of captureShipCasketAnimals277(w)){ids.add(held.animal.id);for(const p of held.items)ids.add(p.id);for(const p of held.packed){ids.add(p.building.id);if(p.minifiedId514!==undefined)ids.add(p.minifiedId514);for(const bill of p.building.bills??[])ids.add(bill.id);}}
+    for(const p of people.slots){ids.add(p.id);for(const i of p.items)ids.add(i.id);for(const pack of p.packed){ids.add(pack.building.id);if(pack.minifiedId514!==undefined)ids.add(pack.minifiedId514);for(const b of pack.building.bills??[])ids.add(b.id);}}
     for(const s of [...w.structures,...w.packed.map(p=>p.building)]){ids.add(s.id);for(const id of s.shelf?.cells??[])ids.add(id);for(const b of s.bills??[])ids.add(b.id);}
     for(const p of w.civilianPost?.stock??[])ids.add(p.id);for(const s of w.orbital?.ships??[])ids.add(s.id);for(const d of w.orbital?.pending??[])ids.add(d.id);
     const jobs=w.jobs.filter(j=>Object.hasOwn(j,'tree')||j.kind==='extract-tree'||j.kind==='replant-tree');

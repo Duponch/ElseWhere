@@ -118,7 +118,16 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * receipts for rejection. For a neutral fixture, prepare the older arrival.
  * From 511 keep the water effects and marked deadline lane for rejection.
  * Neutral water fixtures use the original spawn-only queue. From 512 the
- * actual loose apparel receipts keep their stuff and pigment for rejection. */
+ * actual loose apparel receipts keep their stuff and pigment for rejection.
+ * Schema 513 creates physical books with their generation receipts. Keep both
+ * records for historical rejection. Prepare an older arrival for neutrality.
+ * Schema 514 keeps packed furniture, its receipt and both actual identities
+ * for historical rejection, including after the pod has opened. Schema 515
+ * changes prospective native names. The chooser receipt is transient and
+ * the saved person's existing typed name survives historical renumbering.
+ * The schema 516 scar lottery only affects births. Keep saved clinical
+ * records, including any scars that existed before this rule. Schema 517
+ * changes prospective origin weights without rewriting any existing link. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

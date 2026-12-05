@@ -4,7 +4,7 @@ import type {StartingBirthRandom447} from '../src/sim/starting-bio-traits-447';
 import {CORE_RANDOM_POSSESSION_DEFS_501,validStartingPossessionsReceipt501} from '../src/sim/starting-possession-defs-501';
 import {materializeStartingLooseItems501,validStartingLooseItemReceipts501} from '../src/sim/starting-loose-items-501';
 import {startingPawn} from '../src/sim/starting-pawns';
-import {SCHEMA_VERSION} from '../src/sim/types';
+import {STARTING_BOOK_SCHEMA_513} from '../src/sim/starting-books-513';
 
 const empty:StartingPossessionInput501={addictions:[],adulthood:[],traits:[]};
 const definition=(def:string,extra:Partial<StartingPossessionDef501>={}):StartingPossessionDef501=>({def,stackLimit:75,represented:true,...extra});
@@ -70,9 +70,9 @@ test('only possible Core definition and quantity receipts are admitted',()=>{
  const field=Object.defineProperty({def:'Beer'},'count',{enumerable:true,get(){reads++;return 13;}});
  expect(validStartingPossessionsReceipt501([field])).toBe(false);expect(reads).toBe(0);
 });
-test('map birth allocates selected loose things in order, and draws quality only for the weapon',()=>{
+test('before book admission map birth retains the omitted ordinal and draws quality only for the weapon',()=>{
  const first=startingPawn(8,'Camille',0,0,0,0),second=startingPawn(9,'Rémis',0,0,0,0);
- const world={schemaVersion:SCHEMA_VERSION,nextId:23},draw=random([],[4]);
+ const world={schemaVersion:STARTING_BOOK_SCHEMA_513-1,nextId:23},draw=random([],[4]);
  const roster={selected:[
   {pawn:first,descriptor:{serial:1,generation:0,possessions501:[{def:'TextBook',count:1},{def:'MealFine',count:1}]}},
   {pawn:second,descriptor:{serial:2,generation:0,possessions501:[{def:'Gun_Revolver',count:1}]}},

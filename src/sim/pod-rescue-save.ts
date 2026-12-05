@@ -133,6 +133,7 @@ export function validatePodRescues(w:World,version:number,ids:Set<number>,valida
     for(const pack of d.packed??[]){
       if(!object(pack.building)||!int(pack.building.id,1,w.nextId-1)||ids.has(pack.building.id)||!object(pack.owner)||pack.owner.type!=='inventory'||pack.owner.pawnId!==p.id)errors.push('Invalid exported pod rescue furniture ownership.');
       ids.add(pack.building?.id);
+      if(pack.minifiedId514!==undefined){if(!int(pack.minifiedId514,1,w.nextId-1)||ids.has(pack.minifiedId514))errors.push('Invalid exported minified furniture identity.');ids.add(pack.minifiedId514);}
     }
     if(validateDeparture)errors.push(...validateDeparture(d,version,w));else errors.push('Pod rescue departure requires common schema validation.');
   }

@@ -58,7 +58,7 @@ export function drawStartingRelative496(random:WorldGenerationRandom,request:Sta
  const birthSeed=combineWorldSeed(start.seed,start.counter)>>>0;
  const pawn:Pawn=startingPawn(request.id,name.nick,0,0,0,50,birthSeed);
  pawn.age=age;pawn.background=background;pawn.appearance=createPawnAppearance(birthSeed,request.id,name.nick,request.sex);pawn.appearance.headType=head;
- pawn.nativeHuman={revision:1,gender:request.sex==='male'?'Male':'Female',name:{...name,nickSet:true},biologicalCoreRemainder:biologicalCore%10,startingName496:true};
+ pawn.nativeHuman={revision:1,gender:request.sex==='male'?'Male':'Female',name:{first:name.first,nick:name.nick,last:name.last,nickSet:input.version>=515?(name.nickSet515??true):true},biologicalCoreRemainder:biologicalCore%10,startingName496:true};
  pawn.name=nativeHumanNameLabel256(pawn.nativeHuman);
  delete pawn.health;pawn.hunger=80;pawn.rest=rest;pawn.mood=50;pawn.comfort=50;pawn.beauty=50;
  const traits=drawStartingTraits447(random,request.sex,Math.floor(biologicalCore/3600000),background);if(traits.length)pawn.traits=traits;
@@ -69,7 +69,7 @@ export function drawStartingRelative496(random:WorldGenerationRandom,request:Sta
  pawn.skills=coreSkillRecords372({draw:()=>random.value(),integer:(min,max)=>random.integer(min,max),ageYears:Math.floor(biologicalCore/3600000),background,traits,kind:request.kind},-1);
  bornWimpRecord362(pawn,0);
  let addictions:readonly StartingChemical447[]=[];
- const health=generateStartingInitialHealth496(pawn,scenario,random,{allowDeadAndDowned:true,nonPlayer:true,factionTechLevel:WORLD_FACTION_TECH_LEVEL_259[faction.def],onAddictions:order=>{addictions=order;}});
+ const health=generateStartingInitialHealth496(pawn,scenario,random,{version:input.version,allowDeadAndDowned:true,nonPlayer:true,factionTechLevel:WORLD_FACTION_TECH_LEVEL_259[faction.def],onAddictions:order=>{addictions=order;}});
  const clinical=(pawn as Pawn).health;
  if(clinical?.death)pawn.state='dead';
  else if(clinical&&medicalStatus(clinical)==='downed')pawn.state='downed';
