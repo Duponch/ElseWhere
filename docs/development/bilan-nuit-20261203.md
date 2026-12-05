@@ -10,7 +10,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
 - **Publication :** rien n'est publié ni poussé. La production reste au schéma 421.
-- **Nouveaux assets (5 décembre, en cours, par moi et non par Codex) :** option « Modèles : Anciens / Nouveaux » ; tous les bâtiments du jeu ont maintenant un nouveau modèle (les murs et portes reçoivent un relief et des cadres). Restent les objets, armes, vêtements, plantes, animaux et colons, puis la mesure de performances sur Yes. Voir la section « Nouveaux assets ».
+- **Nouveaux assets (5 décembre, par moi et non par Codex) :** option « Modèles : Anciens / Nouveaux », intégrée à main. Tout ce qui avait un ancien modèle en a un nouveau (bâtiments, objets, plantes, rochers, herbe, animaux, mécanoïdes, armes tenues ; le colon de la page est déjà le nôtre). Première mesure sur Yes : environ −5 à −6 % d'images par seconde, à confirmer au calme. Voir la section « Nouveaux assets ».
 
 ## Nouveaux assets
 
@@ -40,7 +40,10 @@ Demande de Saf du 5 décembre : remplacer tous les assets par les nouveaux modè
 - **Colons :** la page de référence contient bien un colon (`buildColonist`), construit exactement comme le nôtre : même lignée, mêmes pièces et proportions à quelques centimètres près. Son corps et ses vêtements portés ne changent donc pas. Les armes tenues gardent leurs blocs et leurs poses, avec la palette des armes de la page.
 - **Fin de la végétation et du décor naturel :** fleurs (lis, rose, fraisier, tinctoria, psychoïde, herbe à fumer), champignons lumineux, souches, rochers (un bloc et deux éclats) et herbe au sol (brin plié à pointe, toujours deux triangles) ont leur nouvelle forme.
 - **Non repris :** la ruche d'insectes et la capsule lumineuse n'avaient pas d'ancien modèle.
-- **Reste à faire :** la comparaison des performances sur Yes et l'intégration à main, puis les retouches de proportions que la comparaison visuelle demandera.
+- **Intégré à main** (5 décembre, commit `09d2ba1e`) : typage, 235 fichiers liés à la branche (deux tests de cadavres d'animaux au-delà de 240 s sous charge, aussi en échec ou à la limite sur main), 68 fichiers animaux/arbres/mécanoïdes, 39 des ressources, 39 des objets. Anciens modèles inchangés et toujours par défaut.
+- **Défaut trouvé par la mesure et corrigé :** avec les nouveaux modèles, le rendu s'arrêtait dès qu'un plan de construction était affiché (les aperçus refusaient le lot de formes rondes). Les formes rondes y sont maintenant prévisualisées par des blocs translucides de même volume ; corrigé dans main.
+- **Performances sur Yes (première mesure, Chrome, version figée, 15 s en pause puis à ×1, passages alternés) :** la machine était chargée par les deux lots Codex, et la seconde paire est inexploitable (l'ancien jeu est tombé sur un pic de charge, 105 images/s en pause). La paire la plus calme donne, ancien → nouveau, **179,5 → 170,1 images/s en pause** et **205,1 → 192,5 images/s à ×1** (−5 à −6 %), application des publications 7,6 → 8,3 ms. La simulation tient 6 ticks par seconde dans les deux cas. Une seconde série plus longue est à faire dans une fenêtre calme avant de conclure.
+- **Reste à faire :** cette seconde mesure, puis les retouches de proportions que la comparaison visuelle demandera.
 
 ## Jeu
 
