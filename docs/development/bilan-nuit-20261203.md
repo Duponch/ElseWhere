@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 55 sont terminés et intégrés à main, qui passe au schéma 512. L'import 56 est en cours.
-- **Performances :** perf17 à perf50 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42 et perf50 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf51 est en cours.
+- **Performances :** perf17 à perf51 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42, perf50 et perf51 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf52 est en cours.
 - **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
@@ -434,7 +434,13 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - préparation des publications 17,2 et 11,5 ms, dont lignes d'acteurs 3,1 et 1,3, encodage 2,6 et 0,9, comparaison au prédécesseur 1,5 et 3,0, clonage et transfert 1,0 et 1,1 ms.
   - Trois essais retirés : l'index des seaux occupés du champ pondéré (+0,16 à +0,27 ms), les répertoires d'acteurs différés (+0,17 à +0,29 ms) et la comparaison d'historique sur Yes, restée dans la dispersion. Le CPU total varie déjà de −6,5 à +8,7 ms entre deux passages identiques.
   - Rejeu strict identique, 75 tests ciblés verts. La garde mémoire a refusé deux départs du banc (3,12 et 0,35 Gio libres) pendant que d'autres contrôles tournaient.
-- **perf51 :** ventiler le reste de la préparation des publications aux Forges (près de 9 ms non attribués) et de la simulation, puis attaquer le plus gros poste par un changement de structure exact.
+- **perf51 (mesures seules) :** le classement couvre désormais 95,7 % de la simulation et 98,7 % de la préparation aux Forges (97,3 et 97,6 % sur Yes). Aucun poste exclusif n'atteint 2 ms qu'un changement exact pourrait retirer d'un bloc :
+  - simulation aux Forges, 40,5 ms : faune 7,3 ; boucle humaine 5,9 ; mouvement 4,0 ; thermique, plantes, météo et énergie 3,9 ; champ pondéré 3,3 ; planification du travail 3,0 ms ;
+  - préparation aux Forges, 18,4 ms : lignes d'acteurs 3,5 ; encodage 2,8 ; apparence naturelle 2,0 ; capture des acteurs 1,9 ms ;
+  - essai retiré : dédupliquer les contacts alimentaires de la faune divise leur nombre par 2,5 et gagne 0,6 à 0,9 ms sur les recherches, mais le CPU total des Forges monte de 4,8 à 6,5 ms (même la préparation, au code inchangé, monte de 2,5 à 3 ms) ;
+  - le champ pondéré isolé coûte 2,9 à 3,6 ms aux Forges, dont 1,4 ms dans sa boucle et 0,9 ms de lecture des colonnes de coût.
+  - La garde mémoire a refusé trois départs (0,37, 1,86 et 1,65 Gio libres) : la machine manque de mémoire quand plusieurs contrôles tournent ensemble.
+- **perf52 :** économies exactes dans la boucle du champ pondéré et ses lectures de coût, avec des blocs plus longs pour resserrer les intervalles de mesure.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
