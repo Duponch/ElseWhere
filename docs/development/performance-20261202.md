@@ -1,5 +1,56 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf59` · Reprise sur Yes et boucle humaine du Worker
+
+La machine a redémarré vers 12 h 57 pendant la première surveillance. La reprise utilise le tip `ef87e90d1`. Les deux intégrations de rendu entre les deux départs ne modifient pas les sources du Worker. La question historique à ×1 reste mesurée sur les trois builds gelés de perf58, avec 14 s de première pause, 50 s après la reprise et les mêmes alternances. Le garde vérifie 4,25 Gio libres avant Chrome et 1 Gio pendant chacune des deux fenêtres. La file lance un seul banc lourd à la fois et donne priorité à Chrome lorsque sa marge est atteinte.
+
+### Reprise à ×1 sur Yes
+
+La surveillance se termine à 16 h 01. Les 183 relevés hors fenêtre vont de 0,29 à 6,07 Gio libres. Sur huit lancements Chrome, trois chargements et quatre reprises ont été refusés par le garde mémoire. Cinq fenêtres de pause se sont terminées. Les quatre reprises interrompues avaient entre 0,62 et 0,99 Gio libres au moment de l’arrêt. À la suite des refus du premier bloc, le banc a commencé le bloc B/C/A. Il en a qualifié le premier bras, sans modifier la durée des fenêtres.
+
+| Build | Reprises valides | Cadence ×1 | p95 ×1 | Marge minimale ×1 |
+|---|---:|---:|---:|---:|
+| Avant perf56, `a76f1529c` | 0/3 | — | — | — |
+| Perf56, `b0d09fcff` | 1/3 | 192,4 i/s | 10,3 ms | 1,09 Gio |
+| Perf57 intégré, `296d7e179` | 0/3 | — | — | — |
+
+La fenêtre valide fait avancer 301 macro-tics. La pause de ce même bras donne 201,6 i/s et un p95 de 14,1 ms. Les états au début et à la fin de la reprise donnent le même nombre de pièces préparées et de largeurs mémorisées, sans appel de préchauffage pendant la reprise. Il manque toujours les témoins contemporains pour mesurer une dispersion par build ou attribuer la baisse historique. Les refus, durées et relevés mémoire sont dans `tmp/perf-20261202/perf58/` et `tmp/perf-20261202/perf59/memory.log`.
+
+### Profil initial du Worker sous Node
+
+Deux blocs de 36 macro-tics aux Forges, après 96 demandés pour l’échauffement, attribuent 47,02 ms par macro-tic à la simulation instrumentée et 19,63 à la préparation. La boucle humaine représente 18,90 ms inclusives et 7,88 ms hors fonctions chronométrées. Dans ce total, cuisine 1,72 ms (1,37 exclusive), transport 1,42 (0,72), niveaux des besoins 1,38 (1,30) et recherche 0,91 (0,49). Le bloc météo, énergie et végétation représente 2,98 ms inclusives, dont la température et les surfaces 1,82 et l’énergie 0,66. L’échantillonnage V8 attribue à la flore spontanée 69 ms sur 72 macro-tics et à la capture des candidats de réservation sous la cuisine 22 ms sur la même durée.
+
+Sur Yes, les deux blocs homologues donnent 37,09 ms de simulation instrumentée et 11,47 de préparation. La boucle humaine prend 9,59 ms inclusives et 2,56 hors fonctions chronométrées. Les niveaux des besoins prennent 1,13 ms, le transport 1,11, la cuisine 0,55 et la recherche 0,20. Le bloc météo, énergie et végétation prend 1,32 ms, dont la température et les surfaces 0,76 et l’énergie 0,30. Le premier profil de Yes a été écarté à 0,91 Gio libres en fin de bloc. Le contrôle avant la première tentative de profil des Forges avait expiré à 1,24 Gio avant le redémarrage.
+
+Le calcul des régions de pièce déclenche une visite complète lors de sa première lecture. Un essai exploite les bornes exactes de 1 à 144 cases par région pour répondre sans visite lorsque le nombre de cases départage le seuil de 60 régions. Les 26 tests ciblés passent. Le profil n’attribue que 0,008 ms par macro-tic à ce calcul, cas déjà en mémoire compris. L’essai est retiré avant l’A/B et sa preuve locale est conservée dans `room-count-trial.patch`.
+
+### Capture des candidats de réservation
+
+Les tâches de replantation fournissent des lignes ordonnées. Le lecteur ne fait aucune insertion ou suppression dans cette liste lorsque l’acteur courant change. Le candidat conserve la capture dans le même ordre et les mêmes contrôles de source, de bornes et de vérification exhaustive. Il omet la `Map` d’ordinaux et le `Set` de présence dont seuls les acteurs ont besoin.
+
+L’isolat Node utilise les listes des deux sauvegardes, 256 tâches aux Forges et 116 sur Yes. Les trois listes de candidats ont les mêmes identifiants dans le même ordre. En µs par reconstruction isolée, les écarts médians candidat moins témoin aux Forges sont de −10,2 en A/B et −12,5 en B/A, contre une étendue A/A de −4,8 à +10,9. Sur Yes, ils sont de −4,7 et −3,9, contre −4,7 à +4,7. Les résultats décrivent la reconstruction seule. Les 13 tests ciblés de réservation et cuisine passent avec un seul worker, y compris `shallow-water-v403`.
+
+Le banc empaqueté aux Forges compare quatre blocs de 36 macro-tics dans chaque ordre, avec les mêmes fronts confirmés, types de paquet et empreinte de sauvegarde. Les écarts appariés par macro-tic sont présentés en médiane et en étendue.
+
+| Les Forges, ms par macro-tic | A/A | A/B pour le candidat | B/A pour le candidat |
+|---|---:|---:|---:|
+| Capture des candidats | +0,019 [−0,032 à +0,166] | −0,008 [−0,041 à +0,024] | −0,015 [−0,027 à +0,146] |
+| CPU total du Worker | +2,38 [−8,69 à +10,83] | +5,22 [−2,17 à +8,64] | −0,19 [−12,58 à +4,36] |
+| Préparation des publications | +0,36 [−2,93 à +7,94] | +2,16 [−1,07 à +3,31] | −0,02 [−2,42 à +1,33] |
+
+Le CPU montre le même écart médian de +5,21 ms dans l’ordre A/B entre deux bras du témoin qu’entre témoin et candidat (+5,22 ms). Le signal de l’isolat reste trop petit pour être séparé du bruit dans le Worker complet. La marge pendant les blocs valides n’est jamais descendue sous 2,26 Gio.
+
+| Yes, ms par macro-tic | A/A | A/B pour le candidat | B/A pour le candidat |
+|---|---:|---:|---:|
+| Capture des candidats, premier passage | −0,005 [−0,039 à +0,012] | −0,053 [−0,084 à +0,010] | +0,022 [−0,001 à +0,099] |
+| Capture des candidats, ordre de départ inversé | +0,018 [−0,009 à +0,055] | +0,014 [−0,020 à +0,032] | −0,013 [−0,136 à +0,009] |
+| CPU total, premier passage | −1,06 [−4,78 à +2,58] | −7,38 [−19,97 à +0,42] | +1,75 [−4,36 à +5,19] |
+| CPU total, ordre de départ inversé | +3,89 [−3,03 à +6,92] | +3,25 [−4,36 à +10,44] | −0,68 [−2,61 à +3,03] |
+
+Sur Yes les deltas s’inversent, y compris dans la préparation des publications, qui suit les mêmes chemins. La médiane du CPU total ne montre pas de hausse reproductible dans les deux ordres. Les 32 paires de blocs de Yes ont gardé au moins 2,74 Gio libres. Les deux colonies ont donné les mêmes sauvegardes pour tous les bras du banc.
+
+Le changement est retenu pour le coût retiré à la reconstruction aux Forges. L’effet reste indétectable à l’échelle du Worker. La version finale passe 11 tests ciblés avec `--maxWorkers=1`. Le rejeu strict compare les mondes confirmés, les messages, les sons, les paquets bruts et tous les octets de sauvegarde. Tout correspond sur Yes (204 macro-tics, 802 messages, 155 événements audio et 790 paquets bruts) et aux Forges (111 macro-tics, 689 messages, 457 événements audio et 419 paquets bruts). Aux Forges, les deux bras demandent 90 macro-tics pour profiter des créneaux mémoire courts. Le garde de 3,50 Gio et les vérifications exhaustives sont les mêmes dans chaque bras. Les relevés Node et les essais sont dans `tmp/perf-20261202/perf59/`.
+
 ## `codex-perf58` · Reprise à ×1 après la première pause de Yes
 
 Trois builds figés à partir des états `a76f1529c` (A, avant perf56), `b0d09fcff` (B, perf56) et `296d7e179` (C, perf57 intégré). Les sources de `NativeStage.ts` incluses dans les cartes de source ont été comparées à chaque commit avant de copier les builds. Le reste de l’arbre produit est commun, y compris le Worker compilé (`72580fbb6894aaab…`). Le manifeste des empreintes est dans `tmp/perf-20261202/perf58/manifest.json`.
