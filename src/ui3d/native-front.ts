@@ -17,12 +17,17 @@ import {BIOME_LABELS,HILLINESS_LABELS} from '../sim/site';
 import {STONE_LABELS} from '../sim/geology';
 import { previewStartingCandidate, previewStartingParty, validStartingCandidateName, startingPartyMissingWork, type StartingCandidateDescriptor } from '../sim/starting-candidates';
 import { startingOriginalRequestFromRoster256 } from '../sim/starting-original-request-256';
+import {startingNameEdit515} from '../sim/starting-name-edit-515.ts';
 import {CLASSIC_STARTS_436,classicStartCount436,type ClassicScenario436,type ClassicScenarioSelection436} from '../sim/classic-start-436';
 import {SCENARIOS} from '../sim/scenario-definitions';
 import { BACKGROUND_SKILL_IDS, BACKGROUND_WORK_LABELS, backgroundSkillRefusal, backgroundWorkRefusal, violentWorkRefusal } from '../sim/colonist-backgrounds';
 import { storyTitle, storyDescription, traitLabel, traitTooltip, itemTitle, biomeTitle, factionTypeLabel } from '../lore/lore-text';
 import { startingPossessions370 } from '../sim/starting-possessions-370';
 import { STARTING_POSSESSION_ITEMS_501 } from '../sim/starting-possession-defs-501';
+import {startingBookItem513} from '../sim/starting-books-513.ts';
+import {startingPackedPossessionLabel514} from '../sim/starting-packed-content-514.ts';
+import {startingExtraPossessionLabel507} from '../sim/starting-loose-content-507.ts';
+import {startingLooseApparelLabel512} from '../sim/starting-loose-apparel-512.ts';
 import { ITEM_DEFINITIONS,type ItemId } from '../sim/items';
 import { biologicalYears, chronologicalYears } from '../sim/human-age';
 import { captureRelationshipIndex, relationshipKinds } from '../sim/relationship-state';
@@ -672,12 +677,27 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
       const colonyName=options.getWorldCreationPlayer?.().playerName,faction=colonyName?{id:'candidate-faction',label:colonyName,hint:`Faction
 
 ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
-      rows.push({id:'candidate-name',label:'',region:'details',input:identity.input,controls:renew,bio:{creation:true,name:'',buttons:renew,faction,description:{label:`${sex==='female'?'Femme':'Homme'}${bio!==undefined?`, ${bio} ans${chrono!==bio?` (${chrono})`:''}`:''}`,hint:bio!==undefined?`Âge biologique : ${bio} ans. Âge chronologique : ${chrono} ans.`:'Âge non renseigné.'},
+      rows.push({id:'candidate-name',label:'',region:'details',input:pawn.nativeHuman?undefined:identity.input,controls:renew,bio:{creation:true,name:pawn.nativeHuman?pawn.name:'',buttons:renew,faction,description:{label:`${sex==='female'?'Femme':'Homme'}${bio!==undefined?`, ${bio} ans${chrono!==bio?` (${chrono})`:''}`:''}`,hint:bio!==undefined?`Âge biologique : ${bio} ans. Âge chronologique : ${chrono} ans.`:'Âge non renseigné.'},
         stories,traits:(pawn.traits??[]).map(id=>({id:`candidate-trait-${id}`,label:traitLabel(id,sex),hint:traitTooltip(id,{name:pawn.name,sex})})),incapable,skills}});
-      const possessions=descriptor.possessions501?.map(row=>({item:STARTING_POSSESSION_ITEMS_501[row.def],quantity:row.count}))??(classicScenario==='naked-brutality'?[]:startingPossessions370(teamSeed,descriptor,pawn,SCHEMA_VERSION));
+      if(pawn.nativeHuman){
+        const name=pawn.nativeHuman.name;
+        for(const [part,label,maxLength] of [['first','Prénom',12],['nick','Surnom',16],['last','Nom de famille',12]] as const){
+          rows.push(details(input(`candidate-name-${part}`,label,name[part],value=>{
+            if(!live(descriptor.serial,descriptor.generation))return false;
+            const edited={first:name.first,nick:name.nick,last:name.last,[part]:value};
+            const nameParts515=startingNameEdit515(edited.first,edited.nick,edited.last);
+            roster=roster.map(candidate=>{if(candidate.serial!==descriptor.serial)return candidate;const {nameOverride:_,...original}=candidate;return {...original,nameParts515};});
+          },'text',maxLength)));
+        }
+      }
+      const possessions=descriptor.possessions501?.map(row=>({
+        item:STARTING_POSSESSION_ITEMS_501[row.def]??startingBookItem513(row.def),quantity:row.count,
+        label:startingPackedPossessionLabel514(row.def)??startingExtraPossessionLabel507(row.def)??startingLooseApparelLabel512(row.def),
+      }))??(classicScenario==='naked-brutality'?[]:startingPossessions370(teamSeed,descriptor,pawn,SCHEMA_VERSION));
       if(possessions.length){rows.push(heading('candidate-possessions','Possessions'));for(const [index,own] of possessions.entries()){
         const item=own.item as ItemId|undefined;
-        rows.push(details({id:`candidate-possession-${index}`,label:item?itemTitle(item,ITEM_DEFINITIONS[item].label):'Objet du jeu de base indisponible',value:`× ${own.quantity}`,hint:item?'Déposée avec les réserves au point d’arrivée.':undefined}));
+        const label=item?itemTitle(item,ITEM_DEFINITIONS[item].label):'label'in own?own.label:undefined;
+        rows.push(details({id:`candidate-possession-${index}`,label:label??'Objet du jeu de base indisponible',value:`× ${own.quantity}`,hint:label?'Déposée avec les réserves au point d’arrivée.':undefined}));
       }}
       if(descriptor.birthGear496?.length){rows.push(heading('candidate-gear','Équipement'));for(const item of descriptor.birthGear496)rows.push(details({id:`candidate-gear-${item.id}`,label:itemTitle(item.item,ITEM_DEFINITIONS[item.item].label),value:item.owner.type==='apparel'?'Porté au départ':`Dans le sac · × ${item.quantity}`}));}
       const health=pawn.health;

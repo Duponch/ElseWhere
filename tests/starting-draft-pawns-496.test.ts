@@ -9,6 +9,7 @@ import type {WorldFactionRegistry256} from '../src/sim/world-faction-state.ts';
 import type {GeographicWorldDraft256} from '../src/sim/world-geographic-draft.ts';
 import type {ClassicScenarioSelection436} from '../src/sim/classic-start-436.ts';
 import {handMadeStartingNames} from './helpers/hand-made-starting-names.ts';
+import {startingNameEdit515} from '../src/sim/starting-name-edit-515.ts';
 
 const observed=vi.hoisted(()=>({births:[] as {id:number;start:number;end:number;pawn:unknown}[],gear:new Map<number,unknown>()}));
 vi.mock('../src/sim/starting-candidate-birth-447.ts',async original=>{
@@ -86,6 +87,26 @@ test('a forged, stale or foreign receipt cannot replace any prepared candidate',
  expect(()=>captureStartingDraftBirths496(draft(),renewed)).toThrow(/possédées/);
  expect(()=>constructDeliveredStartingOriginalRoster256(renewed,{version:SCHEMA_VERSION,nextId:d.nextThingId,factions:d.factions,knownPeople:new Map(),knownThingIds:new Set(),context:{seed:123,width:250,height:250},absoluteCore:3600000})).toThrow(/actual world owner/);
  expect(captureStartingDraftBirths496(d,renewed)).toBeDefined();
+});
+
+test('three-part creation names retain their actual person and exclude their typed words during the next birth',()=>{
+ const seed=343017,d=draft('crashlanded',seed);
+ const startingNames={...handMadeStartingNames(),solidNames490:{male:[{first:'Louis',nick:'Loup',last:'Rosier'}],female:[],either:[]}};
+ const initial=prepareStartingDraftPawns496(d,'crashlanded',{seed,startingNames});
+ const descriptor=initial.roster[1]!,edit=startingNameEdit515('Aline','Lune','Rivage');
+ const renamed=initial.roster.map(row=>row.serial===descriptor.serial?{...row,nameParts515:edit}:row);
+ const preview=previewStartingCandidate(seed,renamed[1]!);
+ expect(preview.nativeHuman!.name).toEqual(edit);expect(preview.name).toBe('Aline « Lune » Rivage');
+ const renewed=rerollStartingDraftPawns496(d,renamed,initial.roster[0]!.serial);
+ const next=renewed.roster[0]!;
+ expect(next.nameContext!.usedWords).toEqual(expect.arrayContaining(['Aline','Lune','Rivage']));
+ expect(next.nameContext!.usedFullNames487).toContainEqual(['Aline','Rivage']);
+ expect(next.nameContext!.worldNames491).toContainEqual({ownerId:descriptor.birthId496,kind:'triple',name:{first:'Aline',nick:'Lune',last:'Rivage'}});
+ const capture=captureStartingDraftBirths496(d,renewed)!,original=originalStartingPawn496(capture,renewed.roster[1]!);
+ expect(original.id).toBe(descriptor.birthId496);expect(original.nativeHuman!.name).toEqual(edit);
+ expect(original.appearance).toEqual(preview.appearance);expect(original.skills).toEqual(preview.skills);
+ const forged={...renewed.roster[1]!,nameParts515:startingNameEdit515('Aline','Autre','Rivage')};
+ expect(()=>originalStartingPawn496(capture,forged)).toThrow(/remplacée/);
 });
 test('a born relative transfers the same apparel objects to its actual off-map owner',()=>{
  for(const seed of [81337,343017,...Array.from({length:24},(_,i)=>i+1)]){

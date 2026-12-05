@@ -25,6 +25,7 @@ import {initialStartingNameState490,STARTING_SOLID_NAMES_VERSION,type StartingNa
 import {freezeStartingWorldNames491,type StartingWorldName491} from './starting-world-names-491.ts';
 import { SCHEMA_VERSION,type MaterialPile,type Pawn,type WorkType } from './types.ts';
 import {NATIVE_STARTING_HUMAN_SCHEMA_496,renameStartingHuman496} from './native-human-identity-256.ts';
+import {applyStartingNameEdit515,validStartingNameEdit515,type StartingNameEdit515} from './starting-name-edit-515.ts';
 import {makeStartingApparel496,makeStartingInventory496,validStartingGear496} from './starting-owned-apparel-496.ts';
 import type {StartingChemical447} from './starting-addictions-447.ts';
 import {STARTING_LOOSE_POSSESSIONS_SCHEMA_501,type StartingPossession501} from './starting-possessions-501.ts';
@@ -44,6 +45,7 @@ export interface StartingCandidateDescriptor {
   serial:number;
   generation:number;
   nameOverride?:string;
+  nameParts515?:StartingNameEdit515;
   /** Actual private roster boundary, transient chooser/request data only. */
   birthCounter447?:number;
   /** Real Thing identity allocated by the prepared world before the birth. */
@@ -89,7 +91,7 @@ function validDescriptors(value:unknown,count:number):value is StartingCandidate
 }
 export const validStartingCandidateName=(value:unknown):value is string=>typeof value==='string'&&value.length>0&&value.length<=STARTING_CANDIDATE_NAME_MAX&&value.trim()===value&&!/[\u0000-\u001f\u007f-\u009f]/u.test(value);
 export function validStartingCandidateDescriptor(value:unknown):value is StartingCandidateDescriptor {
-  if(!object(value)||!exactKeys(value,['serial','generation'],['nameOverride','birthCounter447','birthId496','relationsCounter496','afterGearCounter496','birthGear496','possessions501','afterPossessionsCounter501','nameContext'])
+  if(!object(value)||!exactKeys(value,['serial','generation'],['nameOverride','nameParts515','birthCounter447','birthId496','relationsCounter496','afterGearCounter496','birthGear496','possessions501','afterPossessionsCounter501','nameContext'])
     ||!Number.isInteger(value.serial)||Number(value.serial)<1||Number(value.serial)>STARTING_CANDIDATE_COUNT||!uint32(value.generation))return false;
   if(Object.hasOwn(value,'birthCounter447')&&!uint32(value.birthCounter447))return false;
   if(Object.hasOwn(value,'birthId496')&&(!Number.isSafeInteger(value.birthId496)||Number(value.birthId496)<1||!Object.hasOwn(value,'birthCounter447')))return false;
@@ -99,6 +101,7 @@ export function validStartingCandidateDescriptor(value:unknown):value is Startin
   if(Object.hasOwn(value,'possessions501')!==Object.hasOwn(value,'afterPossessionsCounter501'))return false;
   if(Object.hasOwn(value,'possessions501')&&(!uint32(value.afterGearCounter496)||!uint32(value.afterPossessionsCounter501)||value.afterPossessionsCounter501<value.afterGearCounter496||!validStartingPossessionsReceipt501(value.possessions501)))return false;
   if(Object.hasOwn(value,'nameContext')&&(!Object.hasOwn(value,'birthCounter447')||!validStartingNameContext(value.nameContext)))return false;
+  if(Object.hasOwn(value,'nameParts515')&&(!Object.hasOwn(value,'birthId496')||Object.hasOwn(value,'nameOverride')||!validStartingNameEdit515(value.nameParts515)))return false;
   return !Object.hasOwn(value,'nameOverride')||validStartingCandidateName(value.nameOverride);
 }
 function validSelection(value:unknown):value is StartingParty['selected'] {
@@ -223,6 +226,11 @@ function nameContextForRoster(seed:number,roster:readonly StartingCandidateDescr
  const usedWords:string[]=[],usedNicknames:string[]=[],usedFullNames:[string,string][]=[],usedSingleNames:string[]=[];
  for(const descriptor of roster){
   if(descriptor.serial===exceptSerial)continue;
+  if(descriptor.nameParts515){
+   const name=descriptor.nameParts515;
+   usedWords.push(...[name.first,name.nick,name.last].filter(Boolean));if(name.nick)usedNicknames.push(name.nick);
+   usedFullNames.push([name.first,name.last]);continue;
+  }
   if(descriptor.nameOverride!==undefined){
    usedWords.push(descriptor.nameOverride);
    if(nameState)usedSingleNames.push(descriptor.nameOverride);
@@ -322,7 +330,8 @@ function generateStartingCandidate(seed:number,descriptor:StartingCandidateDescr
     // The chooser addresses slots. The prepared world retains the real birth
     // identity, including its identity-seeded head, for final transfer.
     pawn.id=identity;
-    if(descriptor.nameOverride!==undefined)renameStartingHuman496(pawn,descriptor.nameOverride);
+    if(descriptor.nameParts515){if(version<515)throw Error('Le nom complet du départ est incompatible avec cet ancien modèle.');applyStartingNameEdit515(pawn,descriptor.nameParts515);}
+    else if(descriptor.nameOverride!==undefined)renameStartingHuman496(pawn,descriptor.nameOverride);
     return pawn;
   }
   const originalName=NAMES[Math.floor(draw(0x333a11)*NAMES.length)]!;

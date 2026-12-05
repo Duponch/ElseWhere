@@ -122,7 +122,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * Schema 513 creates physical books with their generation receipts. Keep both
  * records for historical rejection. Prepare an older arrival for neutrality.
  * Schema 514 keeps packed furniture, its receipt and both actual identities
- * for historical rejection, including after the pod has opened. */
+ * for historical rejection, including after the pod has opened. Schema 515
+ * changes prospective native names. The chooser receipt is transient and
+ * the saved person's existing typed name survives historical renumbering. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

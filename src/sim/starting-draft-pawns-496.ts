@@ -17,6 +17,7 @@ import {drawStartingShuffledName,startingNameContext,type StartingNameContext} f
 import {WORLD_FACTION_DEFINITIONS_256,WORLD_FACTION_TECH_LEVEL_259} from './world-faction-catalog.ts';
 import {WorldGenerationRandom} from './world-generation-random.ts';
 import {STARTING_CANDIDATE_NAMES} from './starting-candidates.ts';
+import {applyStartingNameEdit515,equalStartingNameEdit515,type StartingNameEdit515} from './starting-name-edit-515.ts';
 
 export interface StartingPawnsPreparation496 {seed:number;capableOfViolence?:boolean;startingNames?:StartingNameBank;preferredNames?:readonly string[]}
 export type StartingDraftPawnsCommand496={kind:'prepare';input:StartingPawnsPreparation496}|{kind:'reroll';roster:StartingCandidateDescriptor[];serial:number};
@@ -42,7 +43,8 @@ export function validStartingPawnsPreparation496(value:unknown):value is Startin
 function current(draft:GeographicWorldDraft256):DraftBirths496 {
  const state=drafts.get(draft);if(!state||state.sealed||state.nextId!==draft.nextThingId)throw Error('La préparation des personnes est perdue. Préparez le monde à nouveau.');return state;
 }
-function applyOriginalName(birth:Birth496,nameOverride:string|undefined):void {
+function applyOriginalName(birth:Birth496,nameOverride:string|undefined,nameParts?:StartingNameEdit515):void {
+ if(nameParts){applyStartingNameEdit515(birth.pawn,nameParts);return;}
  if(nameOverride!==undefined){renameStartingHuman496(birth.pawn,nameOverride);return;}
  birth.pawn.name=birth.originalName;
  if(birth.pawn.nativeHuman&&birth.originalNativeName)birth.pawn.nativeHuman={...birth.pawn.nativeHuman,name:birth.originalNativeName};
@@ -50,7 +52,7 @@ function applyOriginalName(birth:Birth496,nameOverride:string|undefined):void {
 function actualRoster(state:DraftBirths496,roster:readonly StartingCandidateDescriptor[]):StartingOriginalRequest256 {
  const request=startingOriginalRequestFromRoster256(state.seed,roster,state.scenario);
  if(request.roster.some(d=>{const birth=state.births.get(d.serial);return !birth||!sameStartingCandidate496(d,birth.descriptor);}))throw Error('Le choix ne désigne plus les personnes de ce monde.');
- for(const descriptor of request.roster)applyOriginalName(state.births.get(descriptor.serial)!,descriptor.nameOverride);
+ for(const descriptor of request.roster)applyOriginalName(state.births.get(descriptor.serial)!,descriptor.nameOverride,descriptor.nameParts515);
  return request;
 }
 function originPerson(draft:GeographicWorldDraft256,pawn:Pawn):OriginPerson496 {
@@ -189,8 +191,8 @@ export function captureStartingDraftBirths496(draft:GeographicWorldDraft256,requ
 }
 export function originalStartingPawn496(capture:CapturedStartingBirths496,descriptor:StartingCandidateDescriptor):Pawn {
  const proof=captures.get(capture),birth=proof?.state.births.get(descriptor.serial);
- if(!proof||!birth||!sameStartingCandidate496(birth.descriptor,descriptor)||!proof.request.roster.some(row=>row.serial===descriptor.serial&&sameStartingCandidate496(row,descriptor)&&row.nameOverride===descriptor.nameOverride))throw Error('Une personne préparée a été remplacée.');
- applyOriginalName(birth,descriptor.nameOverride);
+ if(!proof||!birth||!sameStartingCandidate496(birth.descriptor,descriptor)||!proof.request.roster.some(row=>row.serial===descriptor.serial&&sameStartingCandidate496(row,descriptor)&&row.nameOverride===descriptor.nameOverride&&equalStartingNameEdit515(row.nameParts515,descriptor.nameParts515)))throw Error('Une personne préparée a été remplacée.');
+ applyOriginalName(birth,descriptor.nameOverride,descriptor.nameParts515);
  return birth.pawn;
 }
 export function originalStartingGear496(capture:CapturedStartingBirths496,descriptor:StartingCandidateDescriptor):MaterialPile[] {
