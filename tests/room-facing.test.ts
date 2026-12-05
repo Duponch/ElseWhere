@@ -47,7 +47,7 @@ test('a two-cell sculpture reads its whole side, and other kinds never turn',()=
 test('the heater grille and the bust nose are drawn on the room side',()=>{
   const world=room(),heater=add(world,'heater',5,5,{power:{on:true,parentId:null}}),bust=add(world,'small-sculpture',12,5);
   add(world,'wall',5,4);add(world,'wall',12,4);
-  const grille=(parts:ReturnType<typeof electricalParts>)=>parts.filter(p=>p.targetId===heater.id&&p.sx<.05);
+  const grille=(parts:ReturnType<typeof electricalParts>)=>parts.filter(p=>p.targetId===heater.id&&(p.sx??1)<.05);
   // Historical view, no context: the grille looks north, into the wall.
   expect(grille(electricalParts(world)).every(p=>p.z<heater.z)).toBe(true);
   const facing=new RoomFacing(world),turned=grille(electricalParts(world,false,world.structures,false,facing));

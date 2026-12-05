@@ -1,6 +1,5 @@
-import { footprintCells } from '../sim/definitions';
-import { roomBarrierCells, roomBarrierValue } from '../sim/room-barriers';
-import type { Orientation, Structure, World } from '../sim/types';
+import { RoomFront, type RoomFrontWorld } from '../sim/room-front';
+import type { Orientation, Structure } from '../sim/types';
 import type { Placement } from './primitives';
 
 /** Buildings that never turn in RimWorld (their saved orientation is always
@@ -19,45 +18,13 @@ export const ROOM_FACING_KINDS: ReadonlySet<Structure['kind']> = new Set<Structu
 export const CLASSIC_FRONT: Orientation = 2;
 export const NEW_MODEL_FRONT: Orientation = 0;
 
-/** Ties keep the viewer first, then the two sides, then the back. */
-const PREFERENCE: readonly Orientation[] = [0, 1, 3, 2];
-
-export type RoomFacingWorld = Pick<World, 'width' | 'height' | 'tiles' | 'structures'>;
+export type RoomFacingWorld = RoomFrontWorld;
 
 /** Reads the complete World once per furniture production; the barrier set
  * is built only if a facing structure is actually produced. */
-export class RoomFacing {
-  private barriers: Set<number> | undefined;
-  constructor(private readonly world: RoomFacingWorld) {}
-
-  private blocked(x: number, z: number): boolean {
-    const w = this.world;
-    if (x < 0 || z < 0 || x >= w.width || z >= w.height) return true;
-    const index = z * w.width + x;
-    if (w.tiles[index]?.terrain === 'rock') return true;
-    if (!this.barriers) {
-      this.barriers = new Set();
-      for (const s of w.structures) if (roomBarrierValue(s.kind) === 1) for (const c of roomBarrierCells(s)) this.barriers.add(c.z * w.width + c.x);
-    }
-    return this.barriers.has(index);
-  }
-
+export class RoomFacing extends RoomFront {
   /** Direction the front of this structure should face. */
-  front(s: Structure): Orientation {
-    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-    for (const c of footprintCells(s)) { minX = Math.min(minX, c.x); maxX = Math.max(maxX, c.x); minZ = Math.min(minZ, c.z); maxZ = Math.max(maxZ, c.z); }
-    const side = (k: Orientation): boolean => {
-      if (k === 0 || k === 2) { const z = k === 0 ? maxZ + 1 : minZ - 1; for (let x = minX; x <= maxX; x++) if (this.blocked(x, z)) return true; return false; }
-      const x = k === 1 ? maxX + 1 : minX - 1; for (let z = minZ; z <= maxZ; z++) if (this.blocked(x, z)) return true; return false;
-    };
-    const walled = [side(0), side(1), side(2), side(3)];
-    let best: Orientation = 0, score = -1;
-    for (const k of PREFERENCE) {
-      const value = (walled[k] ? 0 : 2) + (walled[(k + 2) & 3] ? 1 : 0);
-      if (value > score) { best = k; score = value; }
-    }
-    return best;
-  }
+  front(s: Structure): Orientation { return this.best(s); }
 
   /** Quarter turns to add to a model whose front faces `authored` at
    * orientation 0; 0 for every other kind or without a context. */
