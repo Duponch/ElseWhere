@@ -8,6 +8,8 @@ import {advanceRaids,chooseRaidComposition} from '../src/sim/raids.ts';
 import {validateRaids} from '../src/sim/raid-save.ts';
 import {RAID_ROLE_COST,pirateMaxPawnCost,type PirateRaidRole} from '../src/sim/raid-state.ts';
 import {raidRoleWeapon} from '../src/sim/raid-spawn.ts';
+import {coreDrifterWeaponCatalogue518} from '../src/sim/drifter-gear-518.ts';
+import {roundToInt} from '../src/sim/verse-rand.ts';
 import {injurePawn} from '../src/sim/health.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492.ts';
@@ -105,7 +107,15 @@ test('intro is fixed; an adopted Cassandra occasion has priced physical raiders 
     const role=composition.roster[index]!;
     expect(raidRoleWeapon(role)).toBe(({drifter:'plasteel-knife',thrasher:'plasteel-knife',
       scavenger:'revolver',pirate:'bolt-action-rifle'} as const)[role as PirateRaidRole]);
-    expect(gear[0]!.item).toBe(raidRoleWeapon(role,{world,pawnId:id}));
+    if(role==='drifter'){
+      // PawnKinds_Pirate gives Drifter both melee tags and a 60–200 budget.
+      // The generated object is damaged to 20–60 percent before arrival.
+      const pair=coreDrifterWeaponCatalogue518().find(pair=>pair.item===gear[0]!.item);
+      expect(pair).toBeDefined();expect(pair!.price).toBeLessThanOrEqual(200);
+      expect(gear[0]!.weapon!.hitPoints).toBeGreaterThanOrEqual(roundToInt(Math.fround(Math.fround(.2)*pair!.maximum)));
+      expect(gear[0]!.weapon!.hitPoints).toBeLessThanOrEqual(roundToInt(Math.fround(Math.fround(.6)*pair!.maximum)));
+      expect(pair!.quality?['awful','poor','normal']:['normal']).toContain(gear[0]!.weapon!.quality);
+    }else expect(gear[0]!.item).toBe(raidRoleWeapon(role,{world,pawnId:id}));
   }
   const invalid=structuredClone(world);invalid.raids!.active!.composition!.budget=0;
   expect(validateRaids(invalid,invalid.schemaVersion,new Set())).toContain('Invalid active raid group.');
@@ -141,7 +151,7 @@ test('blocked adopted occasion consumes calendar without identities or raid RNG'
   expect(world.raids!.nextCheck).toBeGreaterThan(due);
 });
 
-test('minimum ordinary budget makes one physical melee drifter with knife durability',()=>{
+test('minimum ordinary budget makes one physical melee drifter with its drawn club durability',()=>{
   const world=fixture();afterIntro(world);
   const due=world.raids!.cassandra!.pending[0]!,e=world.economy!;
   raidClock(world,due);e.wealth={...e.wealth,items:0,structures:0,floors:0,pawnsKnown:0,
@@ -153,8 +163,10 @@ test('minimum ordinary budget makes one physical melee drifter with knife durabi
   expect(world.raids!.active!.composition!.budget).toBeLessThan(50);
   expect(world.raids!.active!.composition!.roster).toEqual(['drifter']);
   const id=world.raids!.active!.members[0]!;
+  // The same ordinary incident now gives its Drifter a real Core weapon,
+  // including its drawn initial condition, instead of a fixed pristine knife.
   expect(world.piles.find(p=>p.owner.type==='equipment'&&p.owner.pawnId===id)).toMatchObject({
-    item:'plasteel-knife',weapon:{hitPoints:280}});
+    item:'wood-club',weapon:{quality:'normal',hitPoints:31}});
   expect(validateWorld(world)).toEqual([]);
   expect(deserializeWorld(serializeWorld(world))).toEqual(world);
 });
