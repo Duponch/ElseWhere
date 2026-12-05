@@ -160,7 +160,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * Schema 539 keeps an actual floor reservation for historical rejection.
  * A fixture saved before admission migrates without inventing a reservation.
  * Schema 540 retains the original bed observation and disturbance clocks.
- * The awake ordinary LayDown posture in 541 is refused historically. */
+ * The awake ordinary LayDown posture in 541 is refused historically.
+ * Schema 542 retains the actual introductory raider and its goods. Before
+ * the ordinary ClassicIntro the fixture migrates without inventing a raider. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

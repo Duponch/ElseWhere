@@ -9,20 +9,23 @@ import {siteClimateDefinition,TICKS_PER_YEAR} from './site-climate.ts';
 import {initialSnowTwelfthMean256} from './initial-snow-256.ts';
 import type {MaterialPile,Pawn,World} from './types.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
+import type {VillagerApparelEnvironment53} from './assist-villager-apparel-53.ts';
 
 export const RAID_DRIFTER_GEAR_SCHEMA_529=529;
 type BirthRandom529=Pick<WorldGenerationRandom,'value'|'float'|'integer'|'integerValue'>;
+
+export function raidBirthApparelEnvironment(world:World):VillagerApparelEnvironment53 {
+ if(world.climate?.revision!==4)return {};
+ const definition=siteClimateDefinition(world),year=((calendarTick(world)%TICKS_PER_YEAR)+TICKS_PER_YEAR)%TICKS_PER_YEAR;
+ const twelfth=Math.floor(year/(TICKS_PER_YEAR/12));
+ return {twelfthTemperatures:[initialSnowTwelfthMean256(definition,twelfth),initialSnowTwelfthMean256(definition,(twelfth+1)%12)]};
+}
 
 /** Ordinary Drifter gear uses the same complete Core item pools as the
  * starting author's Drifter request. The raid owns its existing incident
  * stream. Birth of the surrounding body remains its historical producer. */
 export function makeRaidDrifterGear529(world:World,pawn:Pawn,random:BirthRandom529,allocate:()=>number):MaterialPile[] {
- const environment:{twelfthTemperatures?:readonly [number,number]}={};
- if(world.climate?.revision===4){
-  const definition=siteClimateDefinition(world),year=((calendarTick(world)%TICKS_PER_YEAR)+TICKS_PER_YEAR)%TICKS_PER_YEAR;
-  const twelfth=Math.floor(year/(TICKS_PER_YEAR/12));
-  environment.twelfthTemperatures=[initialSnowTwelfthMean256(definition,twelfth),initialSnowTwelfthMean256(definition,(twelfth+1)%12)];
- }
+ const environment=raidBirthApparelEnvironment(world);
  // The existing ordinary raider birth produces no addiction. Its broader
  // health lottery remains open, so this frontier has an empty accepted order.
  const things=drawDrifterGear518(pawn,random,[],allocate,4,environment),items:MaterialPile[]=[];

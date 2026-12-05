@@ -44,7 +44,7 @@ export interface RaidGroup {shipReactor275?:import('./ship-reactor-threats-275.t
   /** Schema 341: a Cassandra home raid that arrived while another raid group
    * held the map; it lives in extraActive261 (concurrent-raids-341.ts). */
   concurrent341?:true;
-  /** Schema 347, a game begun as the tutorial: the member Core forces downed
+  /** Schema 347 tutorial or schema 542 ClassicIntro: the member Core forces downed
    * (PawnGroupMakerParms.forceOneDowned, the first generated pawn): never
    * killed by the downing roll. The tutorial raid and, after the handover,
    * Cassandra's introductory raid. */

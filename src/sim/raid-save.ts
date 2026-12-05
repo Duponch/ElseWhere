@@ -25,7 +25,8 @@ import {validateShipReactorThreats275,validShipReactorRaidSource275} from './shi
 import { validateMechanoidRaids } from './mechanoid-raid-save.ts';
 import { validApparelShape,validateApparel } from './apparel-save.ts';
 import { bombRefugeRouteTarget } from './bomb-refuge-route.ts';
-import {validCassandraAgenda} from './cassandra-raids.ts';
+import {INTRO_RAID_TICK,validCassandraAgenda} from './cassandra-raids.ts';
+import {RAID_INTRODUCTION_SCHEMA_542} from './raid-introduction-542.ts';
 import {homeThreatCycle382} from './game-profile.ts';
 import { validWeaponShape,validateEquipment } from './equipment-save.ts';
 import { RAID_ROLE_COST,pirateMaxPawnCost } from './raid-state.ts';
@@ -186,9 +187,10 @@ export function validateRaids(w:World,version:number,ids:Set<number>):string[] {
     // Schema 330 staging: a real point, before the assault, at most Core 15000 ticks after the start.
     if(group.stage330!==undefined){const st:unknown=group.stage330;if(!object(st)||!keys(st,['point','untilCore','endedAtCore'])||!cell(st.point)||!integer(st.untilCore,group.startedAt*10+5000,group.startedAt*10+15000)
       ||st.endedAtCore!==undefined&&!integer(st.endedAtCore,group.startedAt*10,Math.min(Number(st.untilCore)+10,w.tick*10))||st.endedAtCore===undefined&&group.phase!=='assault')errors.push('Invalid raid staging.');}
-    // Schema 347: only a game begun as the tutorial forces a raider downed,
-    // the group's first member (PawnGroupKindWorker_Normal).
-    if(group.forcedDowned347!==undefined&&(version<347||!w.gameProfile?.tutorial347||!cassandra||!integer(group.forcedDowned347,1)||group.members[0]!==group.forcedDowned347))errors.push('Invalid forced-downed raider.');
+    const classicIntro=version>=RAID_INTRODUCTION_SCHEMA_542&&group.startedAt===INTRO_RAID_TICK&&!!w.worldFactions&&
+      !group.composition&&group.originQuestId===undefined&&group.caravan261===undefined;
+    // The tutorial and the 40-point ClassicIntro designate their first raider.
+    if(group.forcedDowned347!==undefined&&(version<347||!w.gameProfile?.tutorial347&&!classicIntro||!cassandra||!integer(group.forcedDowned347,1)||group.members[0]!==group.forcedDowned347))errors.push('Invalid forced-downed raider.');
     errors.push(...raidArrivalErrors333(w,group,version,cassandra,ids));
     if(group.phase==='withdraw'&&(group.reason==='timeout'&&group.deadline!==null&&w.tick<group.deadline||group.reason==='losses'&&group.lossPermille!==null&&group.lost.length*1000<group.members.length*group.lossPermille))errors.push('Premature raid withdrawal.');
     for(const id of a.members)if(![...w.pawns,...shipCasketHumanReferences277(w)].some(p=>p.id===id&&(p.raid?.group===a.id||version>=86&&p.recruitment?.raidGroup===a.id))&&!shipCasketTerminalParticipant277(w,Number(id),'human',Number(a.id))&&!s.departed.some(d=>d.pawnId===id&&d.group===a.id)&&!(a.caravan261!==undefined&&registeredCampaign(w).worldPawns?.owners.some(r=>r.actor.id===id))&&!inClosedRaidPod333(group,Number(id)))errors.push('Missing raid participant.');
