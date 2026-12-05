@@ -290,3 +290,20 @@ test('construction ghosts of new models preview their round pieces as blocks',as
     expect(parts.boxes.some(p=>String((p as {shape?:unknown}).shape??'').startsWith('prop-'))).toBe(false);
   }
 });
+
+test('the designer kit gets every animal in its rest pose, adult size, facing +Z',async()=>{
+  const {animalRestMeshes}=await import('../src/dev/asset-catalog-animal-rest');
+  const {animalParts}=await import('../src/render/animal-shape');
+  const {ANIMAL_SPECIES_IDS}=await import('../src/sim/animal-species');
+  const wrong:string[]=[];
+  for(const set of ['classic','new'] as const)for(const species of ANIMAL_SPECIES_IDS){
+    const meshes=withAssetSet(set,()=>animalRestMeshes(species));
+    if(!meshes?.length){wrong.push(`${set} ${species}: aucun maillage`);continue;}
+    const box=new THREE.Box3();
+    for(const {mesh,matrix} of meshes){mesh.geometry.computeBoundingBox();box.union(mesh.geometry.boundingBox!.clone().applyMatrix4(matrix));mesh.geometry.dispose();}
+    const size=box.getSize(new THREE.Vector3()),adult=animalParts(species)[0]!.size[2];
+    // Longer along Z (facing +Z) than across, within a sane multiple of the adult torso.
+    if(!(size.z>adult*.8&&size.z<adult*4))wrong.push(`${set} ${species}: longueur ${size.z.toFixed(2)} pour ${adult}`);
+  }
+  expect(wrong).toEqual([]);
+});

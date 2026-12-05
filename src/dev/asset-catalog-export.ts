@@ -3,12 +3,15 @@ import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {BoxMesh} from '../render/BoxMesh';
 import type {CatalogItem,CatalogSection} from './asset-catalog-types';
+import {animalRestMeshes} from './asset-catalog-animal-rest';
 
 /** Designer export of the development catalog. Each asset becomes one plain
  * mesh with flat vertex colours, in metres, standing on the origin. The
  * painted Gouache/Pastel surfaces and outlines are shader effects and are not
- * part of the exported shapes. Meshes posed by the GPU (actor rigs, swaying
- * plants) are reported as skipped rather than exported in a wrong pose. */
+ * part of the exported shapes. Meshes posed by the GPU are exported in their
+ * rest pose when their source is known (animals); the others (humans, corpses,
+ * swaying plants) are reported as skipped rather than exported in a wrong
+ * pose. */
 export interface CatalogExportEntry {
   id:string;
   label:string;
@@ -108,6 +111,14 @@ function owner(items:readonly CatalogItem[],point:THREE.Vector3):CatalogItem|und
   return best;
 }
 
+/** An animal's rest-pose pieces, or undefined when its source is unknown. */
+function animalRestParts(species:string):THREE.BufferGeometry[]|undefined {
+  const meshes=animalRestMeshes(species);if(!meshes)return;
+  const parts:THREE.BufferGeometry[]=[];
+  for(const {mesh,matrix,color} of meshes){const piece=colouredPiece(mesh.geometry,matrix,color);if(piece)parts.push(piece);mesh.geometry.dispose();}
+  return parts;
+}
+
 const exporter=new GLTFExporter();
 function toBase64(buffer:ArrayBuffer):string {
   const bytes=new Uint8Array(buffer);let binary='';
@@ -125,7 +136,9 @@ export async function exportCatalogSections(sections:readonly CatalogSection[]):
       for(const piece of pieces){const item=owner(section.items,piece.center);if(!item){piece.geometry.dispose();continue;}const list=byItem.get(item)??[];list.push(piece.geometry);byItem.set(item,list);}
       for(const item of section.items){
         const base={id:item.id,label:item.label,section:section.id,sectionLabel:section.label};
-        const parts=byItem.get(item);
+        let parts=byItem.get(item);
+        // Animals are posed by the GPU: export the rest pose of their source.
+        if(!parts?.length&&item.id.startsWith('animal:'))parts=animalRestParts(item.id.slice(7));
         if(!parts?.length){
           const posed=gpuPosed.some(box=>box.intersectsBox(item.bounds));
           results.push({...base,status:'skipped',reason:posed?GPU_POSED:EMPTY});continue;
