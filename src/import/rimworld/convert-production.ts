@@ -126,7 +126,7 @@ export function configureImportedBill(bill:CookingBill,node:XmlNode,sourceName:s
   if(bill.mode==='until')changes.push('Le compteur de blocs est global dans Elsewhere.');
  }else if(bill.recipe==='make-patchleather'||isDisposalRecipe(bill.recipe)||isNeolithicWeaponRecipe403(bill.recipe)||isTailoring(bill.recipe)||variableRecipes.has(bill.recipe)){
   if(allowed){
-   for(const key of Object.keys(bill.filters) as (keyof CookingBill['filters'])[])bill.filters[key]=mapped.has(key)||fixedExtras[bill.recipe]?.includes(key)===true;
+   for(const key of Object.keys(bill.filters) as (keyof CookingBill['filters'])[])bill.filters[key]=mapped.has(key)||(bill.recipe!=='make-flak-helmet'||version<FLAK_HELMET_CRAFTING_SCHEMA_508)&&fixedExtras[bill.recipe]?.includes(key)===true;
   }
  }else{
   // No selectable material: Core fixedIngredient definitions can be absent
@@ -235,7 +235,7 @@ export function importUnfinishedWorks(ctx:ImportContext):void{
   for(const ingredient of listItems(t.node,'ingredients')){
    const im=lookup(ITEM_MAP,text(ingredient,'def'));const quantity=num(ingredient,'stackCount')??1;
    if(!im||isDropped(im)||quantity<1||!Number.isSafeInteger(quantity)){valid=false;break;}
-   ingredientAdapted||=!!im.adapt;const limit=Math.min(75,ITEM_DEFINITIONS[im.to].stackLimit);
+   ingredientAdapted||=!!im.adapt;const limit=recipe==='make-flak-helmet'&&w.schemaVersion>=FLAK_HELMET_CRAFTING_SCHEMA_508?ITEM_DEFINITIONS[im.to].stackLimit:Math.min(75,ITEM_DEFINITIONS[im.to].stackLimit);
    if(quantity>limit)split=true;
    let left=quantity;while(left>0){parts.push({item:im.to,quantity:Math.min(limit,left)});left-=Math.min(limit,left);}
   }
@@ -264,8 +264,9 @@ export function importUnfinishedWorks(ctx:ImportContext):void{
    const progress=progressAt(productionWorkTotal(recipe));if(progress!==undefined)candidate('unfinished-prosthetic',{prostheticWork273:{recipe,...bound,parts:parts as import('../../sim/prosthetic-work-273.ts').ProstheticWork273['parts'],progress}},validProstheticWorkShape273);
   }else if(isGunRecipe(recipe)&&parts.every(p=>gunQuota(recipe,p.item)>0)){
    const progress=progressAt(productionWorkTotal(recipe));if(progress!==undefined)candidate('unfinished-gun',{gunWork:{recipe,...bound,parts:parts as import('../../sim/gun-work.ts').GunWork['parts'],progress}},validGunWorkShape);
-  }else if(isFlakRecipe(recipe)&&parts.every(p=>['cloth','steel','component','plasteel','advanced-component','uranium'].includes(p.item))){
-   const progress=progressAt(productionWorkTotal(recipe));if(progress!==undefined)candidate(flakWorkpiece(recipe),{flakWork:{recipe,...bound,parts:parts as import('../../sim/flak-work.ts').FlakWork['parts'],progress}},validFlakWorkShape);
+  }else if(isFlakRecipe(recipe)&&parts.every(p=>['cloth','steel','component','plasteel','advanced-component','uranium',...recipe==='make-flak-helmet'&&w.schemaVersion>=FLAK_HELMET_CRAFTING_SCHEMA_508?['silver','gold']:[]].includes(p.item))){
+   const material=recipe==='make-flak-helmet'&&w.schemaVersion>=FLAK_HELMET_CRAFTING_SCHEMA_508?flakHelmetMaterial508(parts):undefined;
+   const progress=progressAt(material?flakHelmetWork508(material):productionWorkTotal(recipe));if(progress!==undefined)candidate(flakWorkpiece(recipe),{flakWork:{recipe,...bound,parts:parts as import('../../sim/flak-work.ts').FlakWork['parts'],progress}},validFlakWorkShape);
   }else if(isComponentRecipe(recipe)){
    const progress=progressAt(productionWorkTotal(recipe));if(progress!==undefined){
     if(recipe==='make-component'&&homogeneous('steel'))candidate('unfinished-component',{componentWork:{recipe,...bound,parts:itemParts,progress}},validComponentWorkShape);
@@ -289,3 +290,4 @@ export function importUnfinishedWorks(ctx:ImportContext):void{
   notes.mapped('production',`Ouvrage ${t.def} : ${parts.reduce((n,p)=>n+p.quantity,0)} matériaux incorporés et progression conservés.`);
  }
 }
+import {FLAK_HELMET_CRAFTING_SCHEMA_508,flakHelmetMaterial508,flakHelmetWork508} from '../../sim/flak-helmet-crafting-508.ts';

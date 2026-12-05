@@ -308,7 +308,8 @@ function production(j:JobContext):Outcome {
  let phase:'gather'|'work'='gather',progress=0,workTicks:number|undefined;
  if(resumingWork){
   const remaining=num(j.driver,'workLeft')??0;
-  const total=recipe==='smelt-or-destroy'?smeltOrDestroyTotal433(ingredients[0]?.item??''):productionWorkTotal(recipe);
+  const helmetStuff=recipe==='make-flak-helmet'&&w.schemaVersion>=FLAK_HELMET_CRAFTING_SCHEMA_508?flakHelmetMaterial508(targetB?.flakWork?.parts??ingredients):undefined;
+  const total=helmetStuff?flakHelmetWork508(helmetStuff):recipe==='smelt-or-destroy'?smeltOrDestroyTotal433(ingredients[0]?.item??''):productionWorkTotal(recipe);
   const done=boundPiece?workpiece.progress:Math.round(total-remaining*1000);
   if(done<0||!boundPiece&&done>total)return reject('Progression source au-delà du total local.');
   if(same(p,spot)&&ingredients.every(i=>i.stage==='placed'))phase='work';
@@ -382,3 +383,4 @@ function importActiveJob(ctx:ImportContext,t:RwsThing,job:XmlNode,def:string):vo
   else {notes.def('active-jobs',def,'dropped',undefined,result.reason,1,result.origin);notes.lost('active-jobs',`${p.name} — ${def}: ${result.reason}`);}
   const queued=items(t.node,'jobs/jobQueue/jobs');if(queued.length)notes.lost('active-jobs',`${p.name} — ${queued.length} jobs en file Core, non transformés en ordres forcés.`);
 }
+import {FLAK_HELMET_CRAFTING_SCHEMA_508,flakHelmetMaterial508,flakHelmetWork508} from '../../sim/flak-helmet-crafting-508.ts';

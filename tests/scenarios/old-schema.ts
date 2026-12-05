@@ -186,6 +186,10 @@ function strip(value:unknown,version:number):void {
   if(Array.isArray(value)){for(const v of value)strip(v,version);return;}
   if(!value||typeof value!=='object')return;
   const o=value as Record<string,unknown>;
+  if(version<508&&o.recipe==='make-flak-helmet'&&o.filters&&typeof o.filters==='object'){
+    const filters=o.filters as Record<string,unknown>;
+    delete filters.silver;delete filters.gold;delete filters.uranium;
+  }
   if(version<506){delete o.birthLastName506;delete o.marriageName506;}
   if(version<METAL_KNIFE_SCHEMA_502)for(const key of ['filters','items']){
     const filter=o[key];if(filter&&typeof filter==='object'&&!Array.isArray(filter))for(const item of Object.keys(filter))if(isNewMetalKnife502(item))delete (filter as Record<string,unknown>)[item];

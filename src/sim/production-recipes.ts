@@ -1,4 +1,5 @@
 import {smeltOrDestroyTotal433} from './smelt-or-destroy-content-433.ts';
+import {FLAK_HELMET_CRAFTING_SCHEMA_508,FLAK_HELMET_STUFFS_508,flakHelmetMaterial508,flakHelmetProduct508,flakHelmetWork508} from './flak-helmet-crafting-508.ts';
 import {PACK_FOAM_REQUIREMENTS_416,PACK_SMOKE_REQUIREMENTS_416,PACK_WORK_CORE_416} from './utility-apparel-content-416.ts';
 import {SHELL_PRODUCTION_401,SHELL_RECIPE_MATERIALS_401,SHELL_RECIPE_WORK_401,isShellRecipe401,type ShellRecipe401} from './shell-production-401.ts';
 import {ORDNANCE_402,ordnanceProduct402,isOrdnanceRecipe402,type MadeOrdnance402,type OrdnanceRecipe402} from './ordnance-402.ts';
@@ -61,7 +62,7 @@ const ARMOR_CRAFT = {
   'make-marine-armor':{product:'marine-armor',workpiece:'unfinished-marine-armor',requirements:MARINE_ARMOR_REQUIREMENTS,materials:['plasteel','advanced-component','uranium']},
 } as const;
 export type FlakRecipe=keyof typeof ARMOR_CRAFT;
-export type ArmorCraftMaterial=typeof ARMOR_CRAFT[FlakRecipe]['materials'][number];
+export type ArmorCraftMaterial=typeof ARMOR_CRAFT[FlakRecipe]['materials'][number]|'silver'|'gold';
 const ARMOR_WORKPIECES=new Set<unknown>(Object.values(ARMOR_CRAFT).map(entry=>entry.workpiece));
 export const isFlakRecipe=(v:unknown):v is FlakRecipe=>typeof v==='string'&&Object.hasOwn(ARMOR_CRAFT,v);
 export const isShieldRecipe=(v:unknown)=>v==='make-shield-belt';
@@ -321,7 +322,7 @@ export const PRODUCTION_RECIPES = Object.freeze({
   // Schema 375: Core Apparel_FlakPants, WorkToMake 9000.
   'make-flak-jacket':Object.freeze({label:'Veste pare-éclats',station:'machining-table',work:'craft',inputs:['cloth','steel','component'] as readonly ProductionIngredient[],units:121,workTicks:1400,outputUnits:1}),
   'make-flak-pants':Object.freeze({label:'Pantalon pare-balles',station:'machining-table',work:'craft',inputs:['cloth','steel','component'] as readonly ProductionIngredient[],units:91,workTicks:900,outputUnits:1}),
-  'make-flak-helmet':Object.freeze({label:'Casque pare-balles',station:'machining-table',work:'craft',inputs:['steel','component','plasteel'] as readonly ProductionIngredient[],units:52,workTicks:800,outputUnits:1}),
+  'make-flak-helmet':Object.freeze({label:'Casque pare-balles',station:'machining-table',work:'craft',inputs:['steel','component','plasteel','silver','gold','uranium'] as readonly ProductionIngredient[],units:52,workTicks:800,outputUnits:1}),
   'make-firefoam-pack':Object.freeze({label:'Sac de mousse anti-incendie',station:'machining-table',work:'craft',inputs:flakMaterials('make-firefoam-pack') as readonly ProductionIngredient[],units:51,workTicks:PACK_WORK_CORE_416/10,outputUnits:1}),
   'make-smokepop-belt':Object.freeze({label:'Ceinture fumigène',station:'machining-table',work:'craft',inputs:flakMaterials('make-smokepop-belt') as readonly ProductionIngredient[],units:61,workTicks:PACK_WORK_CORE_416/10,outputUnits:1}),
   'make-shield-belt':Object.freeze({label:'Ceinture bouclier',station:'machining-table',work:'craft',inputs:flakMaterials('make-shield-belt') as readonly ProductionIngredient[],units:72,workTicks:SHIELD_BELT_396.workTicks,outputUnits:1}),
@@ -395,8 +396,8 @@ const craftingWork=(kind:Structure['kind']):'craft'|'smith'|'tailor'=>smithingSt
 export const stationWork=(station:Pick<Structure,'kind'>):'cook'|'craft'|'smith'|'tailor'|'art'|'haul'=>station.kind==='brewery'?'cook':station.kind==='electric-crematorium'?'haul':station.kind==='art-bench'?'art':station.kind==='campfire'||isStove(station.kind)||isButcherStation(station.kind)?'cook':craftingWork(station.kind);
 /** A shared recipe takes its bill giver's work type at the actual station. */
 export const billWork=(bill:Pick<CookingBill,'recipe'>,station?:Pick<Structure,'kind'>):'cook'|'craft'|'smith'|'tailor'|'art'|'haul'=>{const recipe=PRODUCTION_RECIPES[bill.recipe];return recipe.work==='craft'?craftingWork(station?.kind??recipe.station):recipe.work;};
-export function admittedIngredient(bill:CookingBill,item:ItemId):item is ProductionIngredient {
-  return PRODUCTION_RECIPES[bill.recipe].inputs.includes(item as ProductionIngredient)&&bill.filters[item as ProductionIngredient]===true;
+export function admittedIngredient(bill:CookingBill,item:ItemId,version=Number.MAX_SAFE_INTEGER):item is ProductionIngredient {
+  return PRODUCTION_RECIPES[bill.recipe].inputs.includes(item as ProductionIngredient)&&(bill.filters[item as ProductionIngredient]===true||bill.recipe==='make-flak-helmet'&&version>=FLAK_HELMET_CRAFTING_SCHEMA_508&&(item==='component'||item==='plasteel'));
 }
 export const blockFor=(chunk:StoneIngredient):ItemId=>chunk.replace('-chunk','-blocks') as ItemId;
 /** Zero output is a real recipe result, with no sentinel item or allocation. */
@@ -423,6 +424,10 @@ export function recipeProduct(recipe:ProductionRecipe,ingredients:readonly {item
   if(isDrugRecipe395(recipe))return DRUG_RECIPES_395[recipe].product;
   if(isArtRecipe(recipe))throw new RangeError('Sculptures are whole furniture products');
   if(isGunRecipe(recipe))return gunItem322(recipe);
+  if(recipe==='make-flak-helmet'){
+    const stuff=flakHelmetMaterial508(ingredients);
+    if(stuff)return flakHelmetProduct508(stuff);
+  }
   if(isFlakRecipe(recipe))return ARMOR_CRAFT[recipe].product;
   if(recipe==='smash-mechanoid'||recipe==='shred-mechanoid')return 'steel';
   if(recipe==='make-component')return 'component';
@@ -447,6 +452,7 @@ export function isRecipeProduct(recipe:ProductionRecipe,item:ItemId):boolean {
   if(isDrugRecipe395(recipe))return item===DRUG_RECIPES_395[recipe].product;
   if(isArtRecipe(recipe))return false;
   if(isGunRecipe(recipe))return item===gunItem322(recipe);
+  if(recipe==='make-flak-helmet')return FLAK_HELMET_STUFFS_508.some(stuff=>item===flakHelmetProduct508(stuff));
   if(isFlakRecipe(recipe))return item===(ARMOR_CRAFT[recipe].product);
   if(recipe==='smash-mechanoid'||recipe==='shred-mechanoid')return item==='steel';
   if(recipe==='make-component')return item==='component';
@@ -463,6 +469,7 @@ export const stationAccepts=(station:Pick<Structure,'kind'>,recipe:ProductionRec
 /** Snapshot-only display total; the authoritative workpiece owns its material. */
 export function productionTaskTotal(world:World,task:CookingTask):number {
   if(task.recipe==='smelt-or-destroy')return smeltOrDestroyTotal433(task.ingredients[0]?.item??'');
+  if(task.recipe==='make-flak-helmet'&&world.schemaVersion>=FLAK_HELMET_CRAFTING_SCHEMA_508){const parts=world.piles.find(p=>p.id===task.ingredients[0]?.pileId)?.flakWork?.parts??task.ingredients,material=flakHelmetMaterial508(parts);if(material)return flakHelmetWork508(material);}
   if(isSmithingRecipe267(task.recipe)){const u=world.piles.find(p=>p.id===task.ingredients[0]?.pileId)?.smithingWork,m=u?.material??smithingMaterialFromIngredients267(task.recipe,task.ingredients);if(m)return smithingWorkTotal267(task.recipe,m);}
   if(isArtRecipe(task.recipe)){const work=world.piles.find(p=>p.id===task.ingredients[0]?.pileId)?.artWork;if(work)return artWorkTotal(work.recipe,work.material);}
   return productionWorkTotal(taskRecipe(task));

@@ -17,8 +17,9 @@ import {groundCapacity} from '../src/sim/ground-placement.ts';
 import {validateWorld} from '../src/sim/serialization.ts';
 import {storageAccepts} from '../src/sim/storage-filters.ts';
 import {smithingWorkTotal267} from '../src/sim/smithing-content-267.ts';
-import {productionResearchUnlocked,productionWorkerQualified} from '../src/sim/machining.ts';
-import {PRODUCTION_RECIPES,stationAccepts} from '../src/sim/production-recipes.ts';
+import {productionResearchUnlocked,productionWorkerQualified,validFlakIngredients} from '../src/sim/machining.ts';
+import {admittedIngredient,PRODUCTION_RECIPES,stationAccepts} from '../src/sim/production-recipes.ts';
+import {FLAK_HELMET_CRAFTING_SCHEMA_508} from '../src/sim/flak-helmet-crafting-508.ts';
 import type {WorldFactionRegistry256} from '../src/sim/world-faction-state.ts';
 import {applyCommand,stepWorld} from '../src/sim/index.ts';
 import {deconstructionCamp,fixtureBuilding} from './scenarios/deconstruction.ts';
@@ -104,7 +105,11 @@ describe('RimWorld imported production orders',()=>{
  it('retains fixed inputs omitted from Core variable-Stuff whitelist',()=>{
   const b=newCookingBill(1,'make-flak-helmet');
   configureImportedBill(b,parseXml('<li><repeatCount>3</repeatCount><ingredientFilter><allowedDefs><li>Steel</li></allowedDefs></ingredientFilter></li>'),'Make_Apparel_AdvancedHelmet',new Map());
-  expect(b.filters).toMatchObject({steel:true,plasteel:true,component:true});
+  expect(b.filters).toMatchObject({steel:true,plasteel:false,component:false});
+  expect(admittedIngredient(b,'plasteel',FLAK_HELMET_CRAFTING_SCHEMA_508)).toBe(true);
+  expect(admittedIngredient(b,'component',FLAK_HELMET_CRAFTING_SCHEMA_508)).toBe(true);
+  expect(validFlakIngredients(b.recipe,[{item:'steel',quantity:40},{item:'plasteel',quantity:10},{item:'component',quantity:2}],FLAK_HELMET_CRAFTING_SCHEMA_508)).toBe(true);
+  expect(validFlakIngredients(b.recipe,[{item:'steel',quantity:40},{item:'plasteel',quantity:11},{item:'component',quantity:1}],FLAK_HELMET_CRAFTING_SCHEMA_508)).toBe(false);
   expect(validBillSettings(b,b.recipe)).toBe(true);
  });
  it('does not add new material choices when a source stone type was selected',()=>{
