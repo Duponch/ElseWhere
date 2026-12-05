@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {ReentrantRenderer} from '../render/ReentrantRenderer';
 import {GraphicsStyleContext,withGraphicsStyle} from '../render/graphics-style';
-import {DEFAULT_GRAPHICS_STYLE_PREFERENCES,ORIGAMI_STYLE_CONTROLS,formatOrigamiStyleValue,type GraphicsStyle,type GraphicsStylePreferences} from '../ui3d/native-preferences';
+import {DEFAULT_GRAPHICS_STYLE_PREFERENCES,DEFAULT_PASTEL_STYLE_CONTROLS,ORIGAMI_STYLE_CONTROLS,PASTEL_STYLE_CONTROL_KEYS,activeStyleControls,formatOrigamiStyleValue,type GraphicsStyle,type GraphicsStylePreferences} from '../ui3d/native-preferences';
 import {ASSET_SET_PREFERENCE_KEY,parseAssetSet,setCurrentAssetSet} from '../render/asset-set';
 import {createActorCatalog} from './asset-catalog-actors';
 import {createEnvironmentAssetCatalog} from './asset-catalog-environment';
@@ -38,20 +38,26 @@ const previewPreferences:GraphicsStylePreferences={...DEFAULT_GRAPHICS_STYLE_PRE
 previewPreferences.personalizedTextures=drawingsControl.checked;
 const paintSettings=document.createElement('details');paintSettings.className='catalog-paint-settings';
 const paintSummary=document.createElement('summary');paintSummary.textContent='Réglages Gouache';paintSettings.append(paintSummary);
-const paintInputs:HTMLInputElement[]=[];let paintRefreshTimer:ReturnType<typeof setTimeout>|undefined;
+const paintInputs:HTMLInputElement[]=[],paintLabels:HTMLLabelElement[]=[];let paintRefreshTimer:ReturnType<typeof setTimeout>|undefined;
+/** Each style has its own values: Pastel shows only its contour controls. */
+function syncPaintInputs(preferences:GraphicsStylePreferences):void{
+  const values=activeStyleControls(preferences),origami=preferences.style==='origami';paintSummary.textContent=origami?'Réglages Gouache':'Réglages Pastel';
+  for(const[i,input]of paintInputs.entries()){const control=ORIGAMI_STYLE_CONTROLS[i]!;paintLabels[i]!.hidden=!origami&&!PASTEL_STYLE_CONTROL_KEYS.includes(control.key);input.value=String(values[control.key]);(input.nextElementSibling as HTMLOutputElement).value=formatOrigamiStyleValue(control,values[control.key]);}
+}
 for(const control of ORIGAMI_STYLE_CONTROLS){
   const label=document.createElement('label'),text=document.createElement('span');text.textContent=control.label;
   const input=document.createElement('input');input.type='range';input.id=`catalog-${control.key}`;input.min=String(control.min);input.max=String(control.max);input.step=String(control.step);input.value=String(previewPreferences[control.key]);input.setAttribute('aria-label',control.label);
   const output=document.createElement('output');output.setAttribute('for',input.id);const show=()=>{output.value=formatOrigamiStyleValue(control,Number(input.value));};show();
   input.oninput=()=>{
     if(busy||closed)return;
-    previewPreferences[control.key]=Number(input.value);show();
+    const style=context?.preferences.style??previewPreferences.style;
+    if(style==='origami')previewPreferences[control.key]=Number(input.value);else previewPreferences.pastel={...(previewPreferences.pastel??DEFAULT_PASTEL_STYLE_CONTROLS),[control.key]:Number(input.value)};show();
     if(paintRefreshTimer){clearTimeout(paintRefreshTimer);paintRefreshTimer=undefined;}
     if(context){const next={...previewPreferences,style:context.preferences.style};paintRefreshTimer=setTimeout(()=>{paintRefreshTimer=undefined;void refreshPaint(next);},80);}
   };
-  label.append(text,input,output);paintSettings.append(label);paintInputs.push(input);
+  label.append(text,input,output);paintSettings.append(label);paintInputs.push(input);paintLabels.push(label);
 }
-$('catalog-nav').before(paintSettings);
+$('catalog-nav').before(paintSettings);syncPaintInputs({...previewPreferences,style:styleControl.value==='origami'?'origami':'default'});
 const scopeNote=document.createElement('p');scopeNote.className='catalog-subtle';scopeNote.textContent='Modèles et objets disponibles ; effets animés transitoires exclus.';$('catalog-count').parentElement!.append(scopeNote);
 const statusNames:Record<CatalogStatus,string>={reference:'Référence',origami:'Modèle commun',default:'Recette existante'};
 const renderer=new ReentrantRenderer({antialias:true,powerPreference:'high-performance'});
@@ -196,7 +202,7 @@ function refreshPaint(next:GraphicsStylePreferences):Promise<void>{
     try{await changeCatalogSurface(graphics,next,collections,{renderer,scene,camera,epoch:jobEpoch,assertCurrent});}
     finally{
       Object.assign(previewPreferences,graphics.preferences);styleControl.value=graphics.preferences.style;drawingsControl.checked=graphics.preferences.personalizedTextures;
-      for(const[i,input]of paintInputs.entries()){const control=ORIGAMI_STYLE_CONTROLS[i]!;input.value=String(graphics.preferences[control.key]);(input.nextElementSibling as HTMLOutputElement).value=formatOrigamiStyleValue(control,graphics.preferences[control.key]);}
+      syncPaintInputs(graphics.preferences);
     }
     diagnostics.style=graphics.preferences.style;diagnostics.trees=collections.flatMap(collection=>collection.treeStatus?[collection.treeStatus()]:[]);
     const currentItems=new Map(sections.flatMap(section=>section.items.map(item=>[item.id,item] as const)));

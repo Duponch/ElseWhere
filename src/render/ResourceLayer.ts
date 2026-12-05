@@ -249,7 +249,7 @@ function visibleResourceKeys(world:World,r:World['resources'][number],appearance
 
 export class ResourceLayer {
   private readonly graphicsStyle=currentGraphicsStyle();
-  private get treeTextureCompatible():boolean{return !this.graphicsStyle?.reliefEnabled&&!this.graphicsStyle?.wearEnabled;}
+  private get treeTextureCompatible():boolean{return !this.graphicsStyle?.reliefEnabled&&!this.graphicsStyle?.wearEnabled&&!this.graphicsStyle?.pastelInk;}
   private readonly treeModels=new TreeModels();
   private readonly treeCohorts=new FixedTreeCohorts(this.treeModels);
   private readonly referenceFlora=new ReferenceFloraLibrary(false,false);

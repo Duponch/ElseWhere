@@ -31,7 +31,15 @@ export interface GraphicsStylePreferences {
  edges:number;
  wear:number;
  contourImperfection:number;
+ /** Pastel's own values of the same controls. Absent until one of them is
+  * changed: Pastel then keeps its historical look (no contours, no effect)
+  * and its cost. The flat fields above are Gouache's. */
+ pastel?:PastelStyleControls;
 }
+export type OrigamiControlKey='impasto'|'blackEdges'|'edges'|'edgeWidth'|'strokeImperfection'|'wear'|'contourImperfection';
+export type PastelStyleControls=Record<OrigamiControlKey,number>;
+/** Pastel starts with every effect at zero: the historical Pastel picture. */
+export const DEFAULT_PASTEL_STYLE_CONTROLS:Readonly<PastelStyleControls>=Object.freeze({impasto:0,blackEdges:0,edges:0,edgeWidth:1.7,strokeImperfection:.15,wear:0,contourImperfection:0});
 /** Browser display preference, deliberately separate from World and save data. */
 export const GRAPHICS_STYLE_PREFERENCE_KEY='elsewhere.graphics-style.v1';
 export const DEFAULT_GRAPHICS_STYLE_PREFERENCES:Readonly<GraphicsStylePreferences>=Object.freeze({style:'default',personalizedTextures:true,treeFillImperfection:true,impasto:1,blackEdges:.79,edgeWidth:1.7,strokeImperfection:.15,edges:0,wear:.75,contourImperfection:.60});
@@ -71,24 +79,61 @@ export function normalizeGraphicsStylePreferences(value:unknown):GraphicsStylePr
   result.blackEdges=edges===LEGACY_PAPER_DEFAULTS.edges&&wear===LEGACY_PAPER_DEFAULTS.wear&&fill===LEGACY_PAPER_DEFAULTS.contourImperfection?LEGACY_PAPER_DEFAULTS.blackEdges:
    edges*(1-Math.min(1,wear*(.2+fill*1.15))*.45);
  }
+ const pastel=data.pastel;
+ if(pastel&&typeof pastel==='object'&&!Array.isArray(pastel)){
+  const values={...DEFAULT_PASTEL_STYLE_CONTROLS};
+  for(const {key,min,max} of ORIGAMI_STYLE_CONTROLS){const number=(pastel as Record<string,unknown>)[key];if(typeof number==='number'&&Number.isFinite(number))values[key]=Math.max(min,Math.min(max,number));}
+  result.pastel=values;
+ }
  return result;
+}
+/** Values of the controls for the active style: Gouache reads the flat
+ * fields, Pastel its own set (zero effects unless the player raised them). */
+export function activeStyleControls(preferences:GraphicsStylePreferences):PastelStyleControls {
+ if(preferences.style==='origami'){const {impasto,blackEdges,edges,edgeWidth,strokeImperfection,wear,contourImperfection}=preferences;return {impasto,blackEdges,edges,edgeWidth,strokeImperfection,wear,contourImperfection};}
+ return preferences.pastel??DEFAULT_PASTEL_STYLE_CONTROLS;
+}
+/** The controls a Pastel picture supports so far: the ink contours. */
+export const PASTEL_STYLE_CONTROL_KEYS:readonly OrigamiControlKey[]=['blackEdges','edges','edgeWidth','strokeImperfection'];
+/** Ink opacity of a set of controls, composed as the renderer's
+ * referenceEdgeVisuals does: the carton lines (thinned by the wear span) or the
+ * black ink, whichever is stronger. Zero draws no stroke at all. */
+export function styleLineAlpha(controls:Pick<PastelStyleControls,'edges'|'wear'|'contourImperfection'|'blackEdges'>):number{
+ const span=controls.wear*(.2+controls.contourImperfection*1.15),line=controls.edges*(1-Math.min(1,span)*.45);
+ return Math.max(controls.edges*100>1&&line>.02?line:0,controls.blackEdges);
+}
+/** Pastel draws ink only once the player raises one of its own contours. */
+export function pastelInkActive(preferences:GraphicsStylePreferences):boolean{
+ return preferences.style!=='origami'&&styleLineAlpha(activeStyleControls(preferences))>0;
+}
+/** Width and irregularity baked into the prepared stroke tables. Pastel's own
+ * values apply only while its ink shows: otherwise a style switch would
+ * restage every table for strokes that are not drawn. */
+export function strokeTableControls(preferences:GraphicsStylePreferences):Pick<PastelStyleControls,'edgeWidth'|'strokeImperfection'>{
+ const controls=pastelInkActive(preferences)?activeStyleControls(preferences):preferences;
+ return {edgeWidth:controls.edgeWidth,strokeImperfection:controls.strokeImperfection};
 }
 /** Without base paint, the Pastel graph can render the remaining drawings
  * over flat colours without preparing Gouache pigments. The saved style is
  * restored when the base paint comes back. */
 export function effectiveGraphicsStylePreferences(preferences:GraphicsStylePreferences,basePaint:boolean):GraphicsStylePreferences {
- return basePaint||preferences.style==='default'?preferences:{...preferences,style:'default'};
+ if(basePaint||preferences.style==='default')return preferences;
+ // Gouache borrows the Pastel graph here, not Pastel's own ink: as before,
+ // its flat colours carry no contour.
+ const {pastel:_pastel,...gouache}=preferences;return {...gouache,style:'default'};
 }
 export function parseGraphicsStylePreferences(raw:string|null):GraphicsStylePreferences {
  try{return normalizeGraphicsStylePreferences(raw===null?undefined:JSON.parse(raw));}catch{return normalizeGraphicsStylePreferences(undefined);}
 }
 
-export type GraphicsStylePipelineKey=`surface:${'relief'|'flat'}:${'wear'|'no-wear'}`;
+export type GraphicsStylePipelineKey=`surface:${'relief'|'flat'}:${'wear'|'no-wear'}${''|':pastel-ink'}`;
 /** Material features alone determine shader structure. Choosing another set
- * of texture images never selects a renderer or a different model pipeline. */
+ * of texture images never selects a renderer or a different model pipeline.
+ * Pastel ink is a feature boundary too: the opaque Pastel copies, which carry
+ * no stroke, give way to the Source graphs that draw it. */
 export function graphicsStylePipelineKey(value:unknown):GraphicsStylePipelineKey {
  const settings=normalizeGraphicsStylePreferences(value);
- return `surface:${settings.impasto===0?'flat':'relief'}:${settings.wear===0?'no-wear':'wear'}`;
+ return `surface:${settings.impasto===0?'flat':'relief'}:${settings.wear===0?'no-wear':'wear'}${pastelInkActive(settings)?':pastel-ink':''}`;
 }
 export function requiresGraphicsStyleRebuild(previous:unknown,next:unknown):boolean {
  return graphicsStylePipelineKey(previous)!==graphicsStylePipelineKey(next);

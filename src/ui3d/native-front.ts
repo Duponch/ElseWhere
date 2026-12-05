@@ -50,7 +50,7 @@ import { apparelAppearance } from '../render/character-apparel';
 import { humanLimbVisualMask } from '../render/human-anatomy-presentation';
 import { portraitDataUrl, portraitExpressionOf } from '../ui/pawn-portrait';
 import { nativeClinicalConditionRows } from './native-special-inspection';
-import { NATIVE_UI_SCALE_LIMITS,normalizeGraphicsStylePreferences,ORIGAMI_STYLE_CONTROLS,origamiStyleDisplayScale,formatOrigamiStyleValue,type GraphicsStylePreferences } from './native-preferences';
+import { NATIVE_UI_SCALE_LIMITS,normalizeGraphicsStylePreferences,ORIGAMI_STYLE_CONTROLS,PASTEL_STYLE_CONTROL_KEYS,DEFAULT_PASTEL_STYLE_CONTROLS,activeStyleControls,origamiStyleDisplayScale,formatOrigamiStyleValue,type GraphicsStylePreferences,type OrigamiControlKey } from './native-preferences';
 import {presentNativeFront} from './native-front-presentation';
 import {NATIVE_MESSAGE,NATIVE_OPTIONS} from './native-dialog-metrics';
 import {NATIVE_CREATION,NATIVE_FILE_LIST} from './native-front-metrics';
@@ -306,10 +306,19 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
       rows.push(texturesRow());texturesShown=true;
       rows.push({...toggle('graphics-personalized-textures','Dessins personnalisés',settings.personalizedTextures,personalizedTextures=>apply({personalizedTextures})),
         hint:'Pelages, coutures et illustrations propres aux modèles, par-dessus la peinture de base ou, si elle est désactivée, sur des couleurs unies.'});
-      if(settings.style==='origami')for(const control of ORIGAMI_STYLE_CONTROLS){
-        const {key,label,min,max,step,unit}=control,scale=origamiStyleDisplayScale(control),value=unit==='%'?Math.round(settings[key]*scale):settings[key];
-        rows.push({...range(`origami-${key}`,label,value,min*scale,max*scale,step*scale,next=>apply({[key]:next/scale},true),false,` ${unit}`),value:formatOrigamiStyleValue(control,settings[key]),compact:true,dense:true});
-        if(key==='contourImperfection')rows.push({...toggle('origami-tree-fill','Imperfection du remplissage sur les arbres',settings.treeFillImperfection,treeFillImperfection=>apply({treeFillImperfection},true)),
+      // Pastel keeps its own values of the contour controls; Gouache's flat
+      // fields stay untouched while the player adjusts Pastel.
+      const applyPastel=(key:OrigamiControlKey,value:number)=>{
+        const current=normalizeGraphicsStylePreferences(options.getGraphicsStylePreferences!());
+        if(current.style!=='default')return false;
+        return apply({pastel:{...(current.pastel??DEFAULT_PASTEL_STYLE_CONTROLS),[key]:value}});
+      };
+      const origami=settings.style==='origami',values=activeStyleControls(settings);
+      for(const control of ORIGAMI_STYLE_CONTROLS){
+        if(!origami&&!PASTEL_STYLE_CONTROL_KEYS.includes(control.key))continue;
+        const {key,label,min,max,step,unit}=control,scale=origamiStyleDisplayScale(control),value=unit==='%'?Math.round(values[key]*scale):values[key];
+        rows.push({...range(`${origami?'origami':'pastel'}-${key}`,label,value,min*scale,max*scale,step*scale,next=>origami?apply({[key]:next/scale},true):applyPastel(key,next/scale),false,` ${unit}`),value:formatOrigamiStyleValue(control,values[key]),compact:true,dense:true});
+        if(origami&&key==='contourImperfection')rows.push({...toggle('origami-tree-fill','Imperfection du remplissage sur les arbres',settings.treeFillImperfection,treeFillImperfection=>apply({treeFillImperfection},true)),
           hint:'Désactivée : les arbres de toutes les essences restent entièrement peints, les autres modèles gardent l’imperfection réglée ci-dessus.',compact:true,dense:true});
       }
     }

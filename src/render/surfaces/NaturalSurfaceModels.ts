@@ -71,8 +71,8 @@ export function compileNaturalSurfaceModels(sources:readonly THREE.BufferGeometr
 /** Original brush pigments/dryness with no companion surface draw. */
 export function naturalStroke(context:GraphicsStyleContext|undefined,table:FaceStrokeData|undefined,faceId:THREE.Node<'float'>=attribute(SURFACE_STROKE_FACE,'float'),coordinates:THREE.Node<'vec2'>=attribute(SURFACE_STROKE_UV,'vec2'),vertexHeaders=false):(body:THREE.Node<'vec3'>)=>THREE.Node<'vec3'>{
  if(!context||!table)return body=>body;
- const owner=context.preparedStrokes.acquire(table),headerTable=owner?.headerTable()??table,headers=vertexHeaders?faceStrokeVertexHeaders({table:headerTable,faceId,enabled:context.surfaceEncoding,opacity:context.lineOpacity},'v_naturalStrokeHeader'):undefined;
- const common={faceId,headers,faceUv:coordinates,enabled:context.surfaceEncoding,opacity:context.lineOpacity,brushColor:context.brushColor.rgb,samplePigment:(p:THREE.Node<'vec2'>,dx:THREE.Node<'vec2'>,dy:THREE.Node<'vec2'>)=>context.sampleStrokePigment(p,dx,dy),sampleDry:(p:THREE.Node<'vec2'>,dx:THREE.Node<'vec2'>,dy:THREE.Node<'vec2'>)=>context.sampleStrokeDry(p,dx,dy)};
+ const owner=context.preparedStrokes.acquire(table),headerTable=owner?.headerTable()??table,headers=vertexHeaders?faceStrokeVertexHeaders({table:headerTable,faceId,enabled:context.strokeEncoding,opacity:context.lineOpacity},'v_naturalStrokeHeader'):undefined;
+ const common={faceId,headers,faceUv:coordinates,enabled:context.strokeEncoding,opacity:context.lineOpacity,brushColor:context.brushColor.rgb,samplePigment:(p:THREE.Node<'vec2'>,dx:THREE.Node<'vec2'>,dy:THREE.Node<'vec2'>)=>context.sampleStrokePigment(p,dx,dy),sampleDry:(p:THREE.Node<'vec2'>,dx:THREE.Node<'vec2'>,dy:THREE.Node<'vec2'>)=>context.sampleStrokeDry(p,dx,dy)};
  // A refused immutable admission retains a distinct Source graph. No style
  // branch contains both kernels; P/G share whichever representation was admitted.
  return owner?body=>createPreparedAffineStrokeNode(body,{...common,owner}):body=>createFaceStrokeNode(body,{...common,table,width:context.edgeWidth,irregularity:context.strokeImperfection});
