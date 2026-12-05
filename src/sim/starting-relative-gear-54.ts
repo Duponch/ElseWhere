@@ -1,11 +1,11 @@
-import {APPAREL,newApparelState,type ApparelItem,type ApparelMaterial} from './apparel-rules.ts';
+import {APPAREL,newApparelState,type ApparelItem} from './apparel-rules.ts';
 import {apparelCompatible} from './armor.ts';
 import {drawManufacturedApparelColor383} from './apparel-active-color-383.ts';
 import {partMissing} from './injury-state.ts';
 import {drawStartingInventory496} from './starting-inventory-496.ts';
 import {freshRot} from './food-preservation.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
-import {roundToInt} from './verse-rand.ts';
+import {makeStartingApparelCatalogue518,type StartingApparelPair518,type StartingApparelFamily518} from './starting-apparel-catalogue-518.ts';
 import {WORLD_FACTION_DEFINITIONS_256,WORLD_FACTION_TECH_LEVEL_259,type WorldFactionDef256} from './world-faction-catalog.ts';
 import type {StartingChemical447} from './starting-addictions-447.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
@@ -14,29 +14,16 @@ import type {MaterialPile,Pawn} from './types.ts';
 export const STARTING_RELATIVE_GEAR_SCHEMA_500=500;
 export type StartingRelativeKind54='Colonist'|'Tribesperson';
 type RelativeGearRandom54=Pick<WorldGenerationRandom,'value'|'float'|'integerValue'|'integer'>;
-interface Pair54 {item:ApparelItem;price:number;commonality:number;maximum:number;torso:boolean;legs:boolean;shirt:boolean;coat:boolean;material:ApparelMaterial}
+type Pair54=StartingApparelPair518;
 export interface RelativeGearProjection54 {item:ApparelItem;coreMaximum:number;catalogueMaximum:number}
 export interface RelativeApparelBirth54 {item:ApparelItem;apparel:ReturnType<typeof newApparelState>;maximum:number;wearable:boolean}
 const f=Math.fround;
-// Mechanical facts in installed Core definition order. All five clothing
-// definitions accept the same 29 Fabric/Leathery stuffs, before faction filters.
-const stuffs:readonly (readonly [ApparelMaterial,number,number,number])[]=[
- ['cloth',1.5,1.4,1],['synthread',4,.15,1.3],['devilstrand',5.5,.2,1.3],['hyperweave',9,.1,2.4],
- ['sheep-wool',2.7,.24,1],['alpaca-wool',3.8,.12,1],['megasloth-wool',2.7,.12,1],['muffalo-wool',2.7,.12,1],['bison-wool',2.7,.12,1],
- ['plainleather',2.1,.2,1.3],['dog-leather',2,.075,1.3],['wolf-leather',3,.075,1.3],['panthera-fur',3,.075,1.3],['camelhide',2.3,.05,1.3],['bluefur',2.3,.025,1.3],['bear-leather',3.4,.05,1.3],['guinea-pig-fur',5,.025,.6],['humanleather',4.2,.0025,1.3],['pig-leather',1.9,.05,1.3],['light-leather',1.9,.25,1],['bird-leather',1.8,.1,1],['chinchilla-fur',6.5,.025,1],['foxfur',3.5,.075,1],['lizard-leather',2.1,.075,1],['elephant-leather',3,.025,1.5],['heavy-fur',3.3,.025,1.5],['rhinoceros-leather',4.2,.025,1.5],['thrumbofur',14,.0025,2],['patchleather',1.5,.075,1],
-];
-const average=f(stuffs.reduce((sum,row)=>sum+f(row[2]),0)/stuffs.length),multiplier=f(f(1/stuffs.length)/average);
-const roundedStat=(value:number)=>roundToInt(value>200?f(roundToInt(f(value/5))*5):value);
 // Stable definition order breaks equal-price ties, including Pants/T-shirt.
-const families:readonly (readonly ['tribalwear'|'parka'|'pants'|'tshirt'|'shirt',number,number,number,boolean,boolean,boolean,boolean])[]=[
+const families:readonly StartingApparelFamily518[]=[
  ['tribalwear',60,1800,100,true,true,true,false],['parka',80,8000,180,true,false,false,true],
  ['pants',40,1600,100,false,true,false,false],['tshirt',40,1600,100,true,false,true,false],['shirt',45,2700,100,true,false,true,false],
 ];
-const catalogue:readonly Pair54[]=families.flatMap(([family,units,work,hp,torso,legs,shirt,coat])=>stuffs.map(([material,value,commonality,hpFactor])=>{
- const price=f(f(units*f(value))+f(work*f(.0036)));
- return {item:`${material}-${family}` as ApparelItem,material,price:price>200?f(roundToInt(f(price/5))*5):price,
-  commonality:f(multiplier*f(commonality)),maximum:roundedStat(f(hp*f(hpFactor))),torso,legs,shirt,coat};
-})).sort((a,b)=>b.price-a.price);
+const catalogue:readonly Pair54[]=makeStartingApparelCatalogue518(families);
 function requireFaction(faction:WorldFactionDef256):void {
  const definition=WORLD_FACTION_DEFINITIONS_256[faction];
  if(!definition||definition.player||!definition.humanlike)throw Error('Relative gear requires its actual nonplayer human faction');

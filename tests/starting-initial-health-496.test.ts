@@ -3,7 +3,7 @@ import {ANIMAL_BIRTHDAY_KINDS_256} from '../src/sim/animal-age-condition-data-25
 import {HUMAN_YEAR_TICKS} from '../src/sim/human-age';
 import {createMedicalRecord,medicalPain,medicalStatus} from '../src/sim/injury-state';
 import {nativeHumanHealthScaleForCore256} from '../src/sim/native-human-clinical-scale-256';
-import {generateStartingInitialHealth496,generateStartingOldAge496,generateStartingTechHealth496,startingHumanScarTickets496,tendBornNonPlayer496,STARTING_OUTSIDE_SCARS_SCHEMA_516} from '../src/sim/starting-initial-health-496';
+import {generateStartingInitialHealth496,generateStartingOldAge496,generateStartingTechHealth496,startingHumanScarTickets496,tendBornNonPlayer496,STARTING_CLINICAL_RESERVOIR_SCHEMA_520,STARTING_OUTSIDE_SCARS_SCHEMA_516} from '../src/sim/starting-initial-health-496';
 import {generateStartingAddictions447} from '../src/sim/starting-addictions-447';
 import {startingPawn} from '../src/sim/starting-pawns';
 import type {StartingBirthRandom447} from '../src/sim/starting-bio-traits-447';
@@ -68,6 +68,19 @@ test('a frostbite-vulnerable digit can become an old missing part without a live
  expect(r.integerCalls).toEqual([[0,5]]);
 });
 
+test('Core old wounds select from a weighted enumeration, consuming each successor draw',()=>{
+ const version=STARTING_CLINICAL_RESERVOIR_SCHEMA_520,rows=startingHumanScarTickets496(version),index=rows.findIndex(row=>row.part==='left-pinky');
+ const rolls=rows.slice(1).map((_,offset)=>offset+1===index?1:0);
+ const record=health(20),r=random([0,0,...rolls,0],[4]);
+ generateStartingOldAge496(record,20*3600000,r.rng,true,version);
+ let weight=rows[0]!.coverage;
+ expect(r.floatCalls).toEqual(rows.slice(1).map(row=>[0,weight=Math.fround(weight+row.coverage)]));
+ expect(record.missing).toEqual([{part:'left-pinky',bornAt:0,nonFresh:true}]);
+ expect(record.injuries).toEqual([]);
+ expect(r.integerCalls).toEqual([[0,5]]);
+ expect(r.draws).toBe(4+rolls.length+19*ANIMAL_BIRTHDAY_KINDS_256.length);
+});
+
 test('a birthday giver records its true organ, then keeps its condition clock at generation time',()=>{
  const kind=ANIMAL_BIRTHDAY_KINDS_256.indexOf('BadBack'),values=Array<number>(4+40*ANIMAL_BIRTHDAY_KINDS_256.length+kind+1).fill(.99);
  values[values.length-1]=0;
@@ -95,6 +108,16 @@ test('the industrial tech budget includes the complete affordable Simple pool in
  expect(r.integerCalls).toEqual([[0,1],[0,2]]);
  expect(record.artificialParts).toEqual([{part:'left-ear',kind:'cochlear-implant',installedAt:0}]);
  expect(record.missing).toEqual([]);expect(r.draws).toBe(4);
+});
+
+test('Core clinical budget applies a separate reservoir draw to each further affordable prosthesis',()=>{
+ const version=STARTING_CLINICAL_RESERVOIR_SCHEMA_520,record=health(25),r=random([.99,0,1,0,0,0],[0,1]);
+ generateStartingTechHealth496(record,'crashlanded',r.rng,undefined,version);
+ expect(r.floatCalls[0]).toEqual([50,800]);
+ expect(r.floatCalls.slice(1)).toHaveLength(4);
+ expect(r.floatCalls.slice(1).every(([min,max],index,bounds)=>min===0&&max!>(index?bounds[index-1]![1]!:0))).toBe(true);
+ expect(r.integerCalls).toEqual([[0,1],[0,2]]);
+ expect(record.artificialParts).toEqual([{part:'right-leg',kind:'prosthetic-leg',installedAt:0}]);
 });
 
 test('the initial-health loop discards a downing attempt, preserves the real trait and continues its stream',()=>{

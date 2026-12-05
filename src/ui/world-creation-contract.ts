@@ -2,6 +2,7 @@ import type {GeographicCreationOptions262} from '../sim/geographic-creation-opti
 import type {CampaignGeography256} from '../sim/world-geography-owner-256';
 import type {WorldGenerationSettings} from '../sim/world-generation-settings';
 import type {StartingOriginalRequest256} from '../sim/starting-original-request-256';
+import type {StartingPawnsPreview} from '../sim/starting-social-preview.ts';
 /** A UI boundary, not a persisted shape or a replacement simulation protocol. */
 export interface WorldCreationPlayer256 {scenario:string;playerDef:'PlayerColony'|'PlayerTribe';playerName:string}
 export interface WorldCreationRequest256 {seed:string;settings:WorldGenerationSettings;player:WorldCreationPlayer256}
@@ -16,7 +17,7 @@ export interface WorldCreationSiteRequest256 extends GeographicCreationOptions26
 export interface WorldCreationTicket256 extends WorldCreationSiteRequest256 {ticket:string;player:WorldCreationPlayer256}
 export interface WorldCreationCallbacks256 {
  /** The Worker retains the generated people until actual map admission. */
- pawns?(command:import('../sim/starting-draft-pawns-496').StartingDraftPawnsCommand496):Promise<StartingOriginalRequest256>;
+ pawns?(command:import('../sim/starting-draft-pawns-496').StartingDraftPawnsCommand496):Promise<StartingPawnsPreview>;
  generate(request:WorldCreationRequest256,context:{signal:AbortSignal;onProgress:(progress:WorldCreationProgress256)=>void}):Promise<WorldCreationPreview256>;
  confirmSite(request:WorldCreationSiteRequest256):Promise<WorldCreationTicket256>;
  /** Resolves after the actual new colony snapshot is accepted, not merely a command sent. */

@@ -34,11 +34,15 @@ test('a native selected owner carries a real book and minified furniture through
  const arrival=world.startingArrival;if(!arrival||arrival.phase==='opened'||!('packed514'in arrival.pods[0]!))throw Error('Missing actual packed capsule');
  const pod=arrival.pods[0]!,pack=pod.packed514![0]!,receipt=pod.receiptsPacked514![0]!,book=pod.items.find(p=>p.book)!;
  expect(pod.pawn.id).toBe(originalId);expect(receipt.pawnId).toBe(originalId);expect(pod.possessions501![0]!.pawnId).toBe(originalId);
- expect(book.id).toBeLessThan(pack.building.id);expect(pack.minifiedId514).toBe(pack.building.id+1);
+ // The transient author and its gear are born between these real objects.
+ expect(pack.building.id).toBeGreaterThan(book.id+1);expect(pack.minifiedId514).toBe(pack.building.id+1);
  expect(pod.order.slice(-2)).toEqual([{kind:'item',id:book.id},{kind:'packed',id:pack.minifiedId514}]);
  expect(world.packed).not.toContain(pack);expect(world.structures).not.toContain(pack.building);expect(world.piles).not.toContain(book);
  expect(validateWorld(world)).toEqual([]);
  const json=serializeWorld(world),restored=deserializeWorld(json);expect(serializeWorld(restored)).toBe(json);
+ expect(serializeWorld(deserializeWorld(asOldSchema(json,517)))).toBe(json);
+ expect(serializeWorld(deserializeWorld(asOldSchema(json,518)))).toBe(json);
+ expect(serializeWorld(deserializeWorld(asOldSchema(json,519)))).toBe(json);
  expect(()=>deserializeWorld(asOldSchema(json,513))).toThrow(/Invalid version513 save/);
  const old=JSON.parse(json);old.startingArrival.pods[0].packed514[0].building.id=book.id;expect(()=>deserializeWorld(JSON.stringify(old))).toThrow();
  const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();

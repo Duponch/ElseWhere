@@ -4,7 +4,7 @@ import type {SchemaAtLeast} from './schema-range.ts';
 import {materializeStartingCandidate,STARTING_CANDIDATE_NAMES,type StartingCandidateDescriptor} from './starting-candidates.ts';
 import {drawStartingCandidate447} from './starting-candidate-birth-447.ts';
 import {WorldGenerationRandom} from './world-generation-random.ts';
-import {originalStartingGear496,originalStartingPawn496,originalStartingRelations496,type CapturedStartingBirths496} from './starting-draft-pawns-496.ts';
+import {originalStartingGear496,originalStartingPawn496,originalStartingRelations496,originalStartingBookNames518,originalStartingLandingPeople519,type CapturedStartingBirths496} from './starting-draft-pawns-496.ts';
 import {validStartingGear496} from './starting-owned-apparel-496.ts';
 import {STARTING_RELATIVE_GEAR_SCHEMA_500} from './starting-relative-gear-54.ts';
 import {validStartingOriginalRequest256,type StartingOriginalRequest256} from './starting-original-request-256.ts';
@@ -28,6 +28,8 @@ export interface StartingOriginalRoster256 {
  readonly birthModel:'delivered-starting-candidate-birth-v1';readonly seed:number;readonly nextId:number;readonly selected:readonly StartingOriginal256[];readonly reserves:readonly StartingOriginal256[];readonly all:readonly StartingOriginal256[];
  readonly factions:WorldFactionRegistry256;readonly relationships:RelationshipState;readonly worldPawns:WorldPawnsState256;
  readonly relatives:readonly WorldPawnOwner256[];
+ readonly bookNameState518?:import('./starting-solid-name-490.ts').StartingNameState490;
+ readonly landingPeople519?:readonly import('./starting-origin-relations-496.ts').OriginPerson496[];
  readonly classic?:ClassicScenario436;
 }
 interface RosterOwner256 {stage:'prepared'|'consumed';source:readonly string[];relativeSource:readonly string[];context:WorldGroupRecord['context'];request:string}
@@ -95,7 +97,9 @@ export function constructDeliveredStartingOriginalRoster256(request:StartingOrig
   if(!plan.ok)throw Error(plan.reason);plan.commit();relatives.push(plan.row);
  }
  const graphErrors:string[]=[];if(!validateRelationships(relationships,{tick:0,nextId,people},origin?version:256,graphErrors))throw Error('Actual initial relationship graph refused: '+graphErrors[0]);
- const roster:StartingOriginalRoster256=Object.freeze({birthModel:'delivered-starting-candidate-birth-v1',seed:request.seed,nextId,selected:Object.freeze(selected),reserves:Object.freeze(reserves),all:Object.freeze(ordered),factions:input.factions,relationships,worldPawns,relatives:Object.freeze(relatives),...classic?{classic}:{}});
+ const bookNameState518=version>=518&&input.born496?originalStartingBookNames518(input.born496):undefined;
+ const landingPeople519=version>=519&&input.born496?originalStartingLandingPeople519(input.born496):undefined;
+ const roster:StartingOriginalRoster256=Object.freeze({birthModel:'delivered-starting-candidate-birth-v1',seed:request.seed,nextId,selected:Object.freeze(selected),reserves:Object.freeze(reserves),all:Object.freeze(ordered),factions:input.factions,relationships,worldPawns,relatives:Object.freeze(relatives),...classic?{classic}:{},...bookNameState518?{bookNameState518}:{},...landingPeople519?{landingPeople519}:{}});
  owners.set(roster,{stage:'prepared',source:ordered.map(e=>JSON.stringify({pawn:e.pawn,items:e.items,packed:e.packed})),relativeSource:relatives.map(row=>JSON.stringify(row)),context:structuredClone(input.context),request:JSON.stringify(request)});return roster;
 }
 function intactOriginalWorldPawns256(roster:StartingOriginalRoster256):boolean {

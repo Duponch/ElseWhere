@@ -14,7 +14,9 @@ import { traitLabel, traitTooltip } from '../lore/lore-text';
 import { learningFactor, XP_SCALE, xpRequired } from '../sim/skills';
 import { BODY_PARTS } from '../sim/body-definition';
 import { HP_UNIT, INJURY_RULES } from '../sim/injury-rules';
-import { captureRelationshipIndex, type RelationshipViewKind } from '../sim/relationship-state';
+import { captureRelationshipIndex } from '../sim/relationship-state';
+import type {StartingSocialRelation} from '../sim/starting-social-preview.ts';
+import {STARTING_RELATION_LABELS,startingSocialRows} from './starting-social-rows.ts';
 import { apparelAppearance } from '../render/character-apparel';
 import { humanLimbVisualMask } from '../render/human-anatomy-presentation';
 import { factionOf } from '../sim/affiliation';
@@ -29,6 +31,7 @@ export interface StartingPawnsConfigurationOptions {
   roster: readonly StartingCandidateDescriptor[];
   onRosterChange: (roster: StartingCandidateDescriptor[]) => void;
   onReroll?: (roster:readonly StartingCandidateDescriptor[],serial:number)=>Promise<StartingCandidateDescriptor[]>;
+  readRelations?:()=>readonly StartingSocialRelation[];
   onError: (message: string) => void;
 }
 export interface StartingPawnsConfiguration {
@@ -39,10 +42,6 @@ export interface StartingPawnsConfiguration {
 }
 
 const TEAM_SKILLS: readonly BackgroundSkillId[] = ['shooting','melee','construction','mining','cooking','plants','medicine','intellectual'];
-const RELATION_LABELS: Readonly<Record<RelationshipViewKind,string>> = {
-  parent:'Parent',child:'Enfant',sibling:'Fratrie',lover:'Partenaire', fiance:'Fianc??e',spouse:'Conjoint',
-  'ex-lover':'Ancien partenaire','ex-spouse':'Ancien conjoint',
-};
 const SKILL_DESCRIPTIONS: Readonly<Record<BackgroundSkillId,string>> = {
   shooting:'Précision avec les armes à distance.',melee:'Combat au contact.',construction:'Construction et réparations.',
   mining:'Travail et rendement des gisements.',cooking:'Cuisine et boucherie.',plants:'Culture, récolte et travail des plantes.',
@@ -221,12 +220,19 @@ export function createStartingPawnsConfiguration(options:StartingPawnsConfigurat
   }
   function renderRelations(parent:HTMLElement,pawn:Pawn):void {
     parent.querySelector('.front-candidate-relations')?.remove();
-    if(roster.find(candidate=>candidate.serial===pawn.id)?.relationsCounter496!==undefined)return;
+    const owner=roster.find(candidate=>candidate.serial===pawn.id)?.birthId496;
+    if(owner!==undefined){
+      const known=startingSocialRows(options.readRelations?.()??[],roster,owner);
+      if(!known.length)return;
+      const section=node('section','front-candidate-relations');heading(section,'Relations');
+      for(const {name,relation} of known)section.append(node('p','front-candidate-relation',`${name} · ${relation}`));
+      parent.append(section);return;
+    }
     const section=node('section','front-candidate-relations');heading(section,'Relations');
     const index=captureRelationshipIndex(relationships);let count=0;
     for(const other of pawns){const kinds=index.kinds(pawn.id,other.id);if(!kinds.length)continue;count++;
-      const row=node('p','front-candidate-relation',`${other.name} : ${kinds.map(kind=>RELATION_LABELS[kind]).join(', ')}`);row.tabIndex=0;
-      setTooltip(row,{title:other.name,body:'Lien prévu pour les personnes sélectionnées. Il sera conservé lors de leur arrivée réelle.',rows:[{label:'Relation',value:kinds.map(kind=>RELATION_LABELS[kind]).join(', ')}]});section.append(row);
+      const row=node('p','front-candidate-relation',`${other.name} · ${kinds.map(kind=>STARTING_RELATION_LABELS[kind]).join(', ')}`);row.tabIndex=0;
+      setTooltip(row,{title:other.name,body:'Lien prévu pour les personnes sélectionnées. Il sera conservé lors de leur arrivée réelle.',rows:[{label:'Relation',value:kinds.map(kind=>STARTING_RELATION_LABELS[kind]).join(', ')}]});section.append(row);
     }
     if(!count)empty(section,'Aucun lien connu');parent.append(section);
   }

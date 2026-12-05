@@ -139,6 +139,25 @@ export function drawVillagerApparel53(pawn:Pick<Pawn,'appearance'|'health'|'trai
 }
 export const ASSIST_VILLAGER_APPAREL_SCHEMA_498=498;
 
+/** Book authors use Drifter's IndustrialBasic tags and small budget. Keep
+ * the ordinary full catalogue for Core's separate free-warmth pass, which
+ * does not restrict its additions to the kind's apparel tags. This returns
+ * the selected plan; its caller owns Drifter's distinct quality/wear draws. */
+export function drawDrifterApparelPlan518(pawn:Pick<Pawn,'appearance'|'health'|'traits'>,environment:VillagerApparelEnvironment53,random:ApparelRandom53):readonly Pair53[] {
+ const money=random.float(90,280),headgear=random.value()<f(.2);random.integerValue();
+ const temperatures=environment.twelfthTemperatures?.map(t=>f(t)),temperature=temperatures?.[0]??21;
+ const warmth:Warmth53=temperatures?temperatures.map(t=>t<12?'warm' as const:t>20?'cool' as const:'any' as const).find(t=>t!=='any')??'any':'any';
+ const candidates=catalogue.filter(pair=>pair.price<=money&&(headgear||!pair.head)
+  &&!pair.item.endsWith('-duster')&&!pair.item.endsWith('-jacket')&&pair.item!=='flak-jacket');
+ let selected:Pair53[]=[];
+ for(let attempt=0;;attempt++){
+  selected=assemble(candidates,money,!!pawn.traits?.includes('nudist'),random);
+  if(acceptable(selected,money,pawn.appearance?.sex==='female',warmth,temperature,attempt,random))break;
+ }
+ if(!satisfies(selected,warmth,temperature,true))addFreeWarmth(selected,warmth,temperature,random);
+ return selected;
+}
+
 export const ASSIST_TOWN_APPAREL_SCHEMA_504=504;
 /** Core-only fixed-seed availability. The two short hashes have no collision
  * in the installed Core ThingDef database. Each definition gate is isolated

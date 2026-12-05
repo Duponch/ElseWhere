@@ -1,5 +1,5 @@
 import {expect,test,vi} from 'vitest';
-import {prepareStartingDraftPawns496,rerollStartingDraftPawns496,captureStartingDraftBirths496,originalStartingPawn496,originalStartingRelations496,validStartingPawnsPreparation496} from '../src/sim/starting-draft-pawns-496.ts';
+import {prepareStartingDraftPawns496,rerollStartingDraftPawns496,captureStartingDraftBirths496,originalStartingPawn496,originalStartingRelations496,validStartingPawnsPreparation496,observeStartingDraftOrigins519} from '../src/sim/starting-draft-pawns-496.ts';
 import {previewStartingCandidate} from '../src/sim/starting-candidates.ts';
 import {startingOriginalRequestFromRoster256,validStartingOriginalRequest256} from '../src/sim/starting-original-request-256.ts';
 import {constructDeliveredStartingOriginalRoster256} from '../src/sim/starting-original-roster-256.ts';
@@ -10,6 +10,7 @@ import type {GeographicWorldDraft256} from '../src/sim/world-geographic-draft.ts
 import type {ClassicScenarioSelection436} from '../src/sim/classic-start-436.ts';
 import {handMadeStartingNames} from './helpers/hand-made-starting-names.ts';
 import {startingNameEdit515} from '../src/sim/starting-name-edit-515.ts';
+import {startingPawn} from '../src/sim/starting-pawns.ts';
 
 const observed=vi.hoisted(()=>({births:[] as {id:number;start:number;end:number;pawn:unknown}[],gear:new Map<number,unknown>()}));
 vi.mock('../src/sim/starting-candidate-birth-447.ts',async original=>{
@@ -87,6 +88,28 @@ test('a forged, stale or foreign receipt cannot replace any prepared candidate',
  expect(()=>captureStartingDraftBirths496(draft(),renewed)).toThrow(/possédées/);
  expect(()=>constructDeliveredStartingOriginalRoster256(renewed,{version:SCHEMA_VERSION,nextId:d.nextThingId,factions:d.factions,knownPeople:new Map(),knownThingIds:new Set(),context:{seed:123,width:250,height:250},absoluteCore:3600000})).toThrow(/actual world owner/);
  expect(captureStartingDraftBirths496(d,renewed)).toBeDefined();
+});
+
+test('the actual draft keeps replaced chooser slots and moves its dead world owner after living candidates',()=>{
+ observed.births=[];
+ const seed=343017,d=draft('crashlanded',seed),deceased=startingPawn(999,'Ancien dirigeant',0,0,0,50,123);
+ deceased.state='dead';d.factions.factions.find(row=>row.id===12)!.leaderOwnerId=deceased.id;
+ d.factions.leaders.push({factionId:12,clock:0,pawn:deceased,items:[],packed:[]});
+ let request=prepareStartingDraftPawns496(d,'crashlanded',{seed,startingNames:handMadeStartingNames()});
+ const check=()=>{
+  const observation=observeStartingDraftOrigins519(d),candidateIds=new Set(request.roster.map(row=>row.birthId496!));
+  expect(observation.people.filter(row=>candidateIds.has(row.pawn.id)).map(row=>row.pawn.id)).toEqual(request.roster.map(row=>row.birthId496));
+  const deadIndex=observation.people.findIndex(row=>row.pawn===deceased);
+  expect(deadIndex).toBeGreaterThan(Math.max(...observation.people.flatMap((row,index)=>candidateIds.has(row.pawn.id)?[index]:[])));
+  expect(Object.isFrozen(observation.people)).toBe(true);expect(Object.isFrozen(observation.links)).toBe(true);
+ };
+ check();
+ request=rerollStartingDraftPawns496(d,request.roster,request.roster[0]!.serial);check();
+ const reordered=[request.roster[6]!,...request.roster.filter((_,index)=>index!==6)];
+ request=rerollStartingDraftPawns496(d,reordered,request.roster[0]!.serial);check();
+ const capture=captureStartingDraftBirths496(d,request)!;
+ expect(originalStartingPawn496(capture,request.roster[0]!)).toBe(observed.births.find(row=>row.id===request.roster[0]!.birthId496)!.pawn);
+ expect(()=>observeStartingDraftOrigins519(d)).toThrow(/perdue/);
 });
 
 test('three-part creation names retain their actual person and exclude their typed words during the next birth',()=>{
