@@ -5,9 +5,9 @@ import {MACE_DYE269} from './mace-parts269';
 import {SNIPER_RIFLE_DYE342} from './weapon-shape';
 import {WORK_TOOL} from './origami/work-tools';
 import {HUMAN_LIMB_VISUALS} from './human-anatomy-presentation';
-import {ORIGAMI_HUMAN_BIND,HUMAN_REFERENCE_SCALE} from './origami/human-geometry';
+import {ORIGAMI_HUMAN_BIND,HUMAN_REFERENCE_SCALE,ORIGAMI_DUSTER_DYE} from './origami/human-geometry';
 import {ORIGAMI_NOSE_DYE} from './origami/human-reference';
-import {HUMAN_CHEST_RISE,HUMAN_CHEST_STEPS} from './human-bind-fit';
+import {HUMAN_CHEST_RISE,HUMAN_CHEST_STEPS,COAT_BODY_HALF_DEPTH} from './human-bind-fit';
 import {HUMAN_HAIR_SIDE_FIT,HUMAN_HAIR_LONG_SIDE_FIT,HUMAN_HAIR_MIN_BAND_HEIGHT,HUMAN_HAIR_SIDE_HEM_WIDTH,HUMAN_HAIR_SIDE_HEM_DEPTH} from './human-headgear-fit';
 import {humanHeadgearFitNodes} from './human-headgear-fit-nodes';
 
@@ -42,7 +42,10 @@ export function pawnMorph(point:Node<'vec3'>,origami=false,traits?:{bone:Node<'f
   const lower=point.y.lessThan(origami?sourceJawCut*HUMAN_REFERENCE_SCALE:1.18);
   const upperHeadWidth=narrow.select(float(.87),float(1)).mul(shape.y.greaterThanEqual(6).select(float(.97),float(1)));
   const headWidth=upperHeadWidth.mul(lower.select(jaw.equal(1).select(float(.84),jaw.equal(2).select(float(1.12),float(1))),float(1)));
-  const body=vec3(point.x.mul(legs.select(hip,arms.select(shoulder,torso))),point.y,point.z.mul(depth));
+  // Same as coatDepth(): the open coat is carried by a deeper body, not stretched.
+  const half=float(COAT_BODY_HALF_DEPTH*HUMAN_REFERENCE_SCALE);
+  const bodyZ=origami?dye.equal(ORIGAMI_DUSTER_DYE).and(depth.greaterThan(1)).select(point.z.add(point.z.clamp(half.negate(),half).mul(depth.sub(1))),point.z.mul(depth)):point.z.mul(depth);
+  const body=vec3(point.x.mul(legs.select(hip,arms.select(shoulder,torso))),point.y,bodyZ);
   const shaped=head.select(vec3(point.x.mul(headWidth),point.y,point.z),body);
   // Weapons preserve their dimensions. The tags from mace (-13) through
   // sniper rifle (-26) are contiguous and share the holster offset.

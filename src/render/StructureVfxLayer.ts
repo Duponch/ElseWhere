@@ -23,6 +23,8 @@ import { projectileGunTurret,turretMuzzle } from './mini-turret-parts';
 import { currentAssetSet } from './asset-set';
 import { drawsNewModel,newModelAnchor } from './new-assets/catalog';
 import { newTurretMuzzle } from './new-assets/turret-heads';
+import { LAMP_GLOW_KINDS,lampGlowLit,lampGlows,type LampGlow } from './lamp-glow';
+import { RoomFacing } from './room-facing';
 
 type Glow = { x:number; y:number; z:number; sx:number; sy:number; sz:number; ry:number; color:number };
 type Smoke = { x:number; y:number; z:number; seed:number; size:number; opacityBias:number; rise:number };
@@ -62,12 +64,21 @@ function phase(id:number,index:number):number {
   return ((n^(n>>>15))>>>0)/4294967296;
 }
 
+/** Everything a lamp's glow reads: place, turn, light state and colour. */
+function lampToken(s:Structure,lit:boolean,facing:RoomFacing|undefined):string {
+  const turn=lit&&s.kind==='flood-light'&&facing?facing.front(s):'';
+  return `${s.id}:lamp:${s.x}:${s.z}:${s.orientation}:${lit}:${s.lightColor?JSON.stringify(s.lightColor):''}:${turn}`;
+}
+
 /** Two resident draws: unlit metal/status pieces and shader-animated smoke.
  * Work/power/charge state is sampled only when a confirmed snapshot arrives;
  * there are no per-appliance meshes, lights or CPU-stepped particles. */
 export class StructureVfxLayer {
   readonly group=new THREE.Group();
   readonly glow:BoxMesh;
+  /** Lit lamp surfaces: steady unlit boxes and icosahedron bulbs. */
+  readonly lampBoxes:BoxMesh;
+  readonly lampBalls:BoxMesh;
   readonly smoke:THREE.Mesh<THREE.InstancedBufferGeometry>;
   private readonly tick=uniform(0);
   private readonly windStrength=uniform(0);
@@ -75,6 +86,8 @@ export class StructureVfxLayer {
   private readonly boxBase=new THREE.BoxGeometry(1,1,1);
   private readonly smokeBase=new THREE.PlaneGeometry(1,1);
   private readonly glowMaterial=new THREE.MeshBasicNodeMaterial({color:0xffffff,toneMapped:false});
+  private readonly lampMaterial=new THREE.MeshBasicNodeMaterial({color:0xffffff,toneMapped:false});
+  private readonly ballBase=new THREE.IcosahedronGeometry(.5,0);
   private readonly smokeMaterial=new THREE.MeshBasicNodeMaterial({color:0xffffff,transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,toneMapped:false});
   private smokeCapacity=64;
   private key:string|null=null;
@@ -107,6 +120,11 @@ export class StructureVfxLayer {
     this.glow.geometry.setAttribute('fxSlot',new THREE.InstancedBufferAttribute(new Float32Array(128),1));
     this.glow.name='Hot workpieces, powered indicators and breakdown marks — resident GPU batch';
     this.glow.castShadow=false;this.glow.receiveShadow=false;
+    // Electric light does not flutter: the lamp batches keep their colour.
+    configureBoxMaterial(this.lampMaterial);
+    this.lampBoxes=new BoxMesh(this.boxBase,this.lampMaterial,16);this.lampBalls=new BoxMesh(this.ballBase,this.lampMaterial,16);
+    this.lampBoxes.name='Lit lamp surfaces — resident GPU batch';this.lampBalls.name='Lit round bulbs and flames — resident GPU batch';
+    for(const mesh of [this.lampBoxes,this.lampBalls]){mesh.castShadow=false;mesh.receiveShadow=false;}
 
     const smokePosition=attribute('smokePosition','vec4'),smokeShape=attribute('smokeShape','vec4');
     const phase=this.tick.div(30).add(smokePosition.w).fract();
@@ -152,7 +170,7 @@ export class StructureVfxLayer {
     this.smoke=new THREE.Mesh(this.smokeGeometry(),this.smokeMaterial);
     this.smoke.name='Steam and smoke — resident GPU billboards';
     this.smoke.castShadow=false;this.smoke.receiveShadow=false;this.smoke.frustumCulled=false;this.smoke.renderOrder=3;
-    this.group.add(this.glow,this.smoke);
+    this.group.add(this.glow,this.lampBoxes,this.lampBalls,this.smoke);
   }
 
   private smokeGeometry():THREE.InstancedBufferGeometry {
@@ -177,8 +195,9 @@ export class StructureVfxLayer {
     const tokens:string[]=[`assets:${currentAssetSet()}`],harvested=harvestedGeyserIds264(world);
     for(const t of world.fires?.tornadoes421??[])tokens.push(`tornado:${t.id}:${t.x}:${t.z}:${world.tick}`);
     for(const g of world.geysers?.items??[])tokens.push(`geyser:${g.id}:${g.x}:${g.z}:${g.sprayTicksLeft>0&&!harvested.has(g.id)}:${knownSpawnedThing256(world,geyserCells256(world.width,g))}`);
-    let doorAxes=preparedDoorAxes;
+    let doorAxes=preparedDoorAxes,facing:RoomFacing|undefined;
     for(const s of subjects){
+      if(LAMP_GLOW_KINDS.has(s.kind)){const lit=lampGlowLit(world,s);if(lit&&s.kind==='flood-light')facing??=new RoomFacing(world as World);tokens.push(lampToken(s,lit,facing));}
       const on=s.kind==='geothermal-generator'?powerWatts(s,world)>0:isPowerActive(s),work=working.has(s.id);
       const wick=actualBombWick256(s)??(isIedTrapKind357(s.kind)?s.iedWick357:undefined);if(wick)tokens.push(`${s.id}:turret-wick:${wick.startedAtCore}`);
       if(s.kind==='autodoor'){
@@ -267,8 +286,12 @@ export class StructureVfxLayer {
     }
     const harvested=harvestedGeyserIds264(world);
     for(const g of world.geysers?.items??[]){const spraying=g.sprayTicksLeft>0&&!harvested.has(g.id);tokens.push(`geyser:${g.id}:${g.x}:${g.z}:${spraying}:${knownSpawnedThing256(world,geyserCells256(world.width,g))}`);if(spraying&&knownSpawnedThing256(world,geyserCells256(world.width,g)))puff(g.x+.5,.16,g.z+.5,g.id,.48,0,1.32,10);}
-    const h=WORLD_SCALE.stonecutterHeight;
+    const h=WORLD_SCALE.stonecutterHeight,lamps:LampGlow[]=[];let facing:RoomFacing|undefined;
     for(const s of subjects){
+      if(LAMP_GLOW_KINDS.has(s.kind)){
+        const lit=lampGlowLit(world,s);if(lit&&s.kind==='flood-light')facing??=new RoomFacing(world as World);
+        tokens.push(lampToken(s,lit,facing));if(lit)lamps.push(...lampGlows(s,facing));
+      }
       const on=s.kind==='geothermal-generator'?powerWatts(s,world)>0:isPowerActive(s),work=working.has(s.id);
       const wick=actualBombWick256(s)??(isIedTrapKind357(s.kind)?s.iedWick357:undefined);if(wick){
         tokens.push(`${s.id}:turret-wick:${wick.startedAtCore}`);
@@ -465,6 +488,8 @@ export class StructureVfxLayer {
       this.glow.setMatrixAt(i,object.matrix);this.glow.setColorAt(i,color.setHex(item.color));
     }
     if(glow.length){this.glow.instanceMatrix.needsUpdate=true;this.glow.colorBuffer.needsUpdate=true;this.glow.computeBoundingSphere();}
+    this.writeLamps(this.lampBoxes,this.boxBase,lamps.filter(item=>!item.ball));
+    this.writeLamps(this.lampBalls,this.ballBase,lamps.filter(item=>item.ball));
     // Structure smoke is independent of the capped ground-fire selection. The
     // camera refreshes that selection before the next render after adoption.
     this.uploadSmoke([]);
@@ -540,6 +565,19 @@ export class StructureVfxLayer {
     this.uploadSmoke(nearest.map(item=>item.fire));
   }
 
+  /** Static between adoptions: written once per changed lamp set, drawn
+   * whole (a few hundred instances at most), never per frame. */
+  private writeLamps(mesh:BoxMesh,base:THREE.BufferGeometry,items:readonly LampGlow[]):void {
+    if(items.length>mesh.instanceMatrix.count)mesh.allocate(base,2**Math.ceil(Math.log2(items.length)));
+    mesh.activeCount=items.length;
+    for(const [i,item] of items.entries()){
+      object.position.set(item.x,item.y,item.z);object.rotation.set(item.rx??0,item.ry,0,'YXZ');object.scale.set(item.sx,item.sy,item.sz);object.updateMatrix();
+      mesh.setMatrixAt(i,object.matrix);mesh.setColorAt(i,color.setHex(item.color));
+    }
+    object.rotation.order='XYZ';
+    if(items.length){mesh.instanceMatrix.needsUpdate=true;mesh.colorBuffer.needsUpdate=true;mesh.computeBoundingSphere();}
+  }
+
   /** All three shader periods divide 7200, so wrap is invisible on long saves
    * and GPU float precision stays stable after millions of simulation ticks. */
   present(tick:number):void {
@@ -589,10 +627,12 @@ export class StructureVfxLayer {
   setDistant(distant:boolean):void {this.group.visible=!distant;}
   prepareForCompile():()=>void {
     const before={group:this.group.visible,glow:this.glow.activeCount,glowCull:this.glow.frustumCulled,smoke:this.smoke.geometry.instanceCount,smokeVisible:this.smoke.visible};
+    const lamps=[this.lampBoxes,this.lampBalls].map(mesh=>({mesh,count:mesh.activeCount,cull:mesh.frustumCulled}));
     this.group.visible=true;
+    for(const {mesh,count} of lamps)if(!count){object.position.set(0,-100,0);object.rotation.set(0,0,0);object.scale.set(.001,.001,.001);object.updateMatrix();mesh.setMatrixAt(0,object.matrix);mesh.setColorAt(0,color.setHex(0xffffff));mesh.instanceMatrix.needsUpdate=true;mesh.colorBuffer.needsUpdate=true;mesh.activeCount=1;mesh.frustumCulled=false;}
     if(!before.glow){object.position.set(0,-100,0);object.rotation.set(0,0,0);object.scale.set(.001,.001,.001);object.updateMatrix();this.glow.setMatrixAt(0,object.matrix);this.glow.setColorAt(0,color.setHex(0xffffff));this.glow.instanceMatrix.needsUpdate=true;this.glow.colorBuffer.needsUpdate=true;this.glow.activeCount=1;this.glow.frustumCulled=false;}
     if(!before.smoke){const position=this.smoke.geometry.getAttribute('smokePosition') as THREE.InstancedBufferAttribute,shape=this.smoke.geometry.getAttribute('smokeShape') as THREE.InstancedBufferAttribute;position.setXYZW(0,0,-100,0,0);shape.setXYZW(0,.001,0,0,1);position.needsUpdate=shape.needsUpdate=true;this.smoke.geometry.instanceCount=1;this.smoke.visible=true;}
-    return ()=>{this.group.visible=before.group;this.glow.activeCount=before.glow;this.glow.frustumCulled=before.glowCull;this.smoke.geometry.instanceCount=before.smoke;this.smoke.visible=before.smokeVisible;};
+    return ()=>{for(const {mesh,count,cull} of lamps){mesh.activeCount=count;mesh.frustumCulled=cull;}this.group.visible=before.group;this.glow.activeCount=before.glow;this.glow.frustumCulled=before.glowCull;this.smoke.geometry.instanceCount=before.smoke;this.smoke.visible=before.smokeVisible;};
   }
-  dispose():void {this.glowRecords=[];this.smokeRecords=[];this.group.clear();this.glow.dispose();this.smoke.geometry.dispose();this.boxBase.dispose();this.smokeBase.dispose();this.glowMaterial.dispose();this.smokeMaterial.dispose();}
+  dispose():void {this.glowRecords=[];this.smokeRecords=[];this.group.clear();this.glow.dispose();this.lampBoxes.dispose();this.lampBalls.dispose();this.ballBase.dispose();this.lampMaterial.dispose();this.smoke.geometry.dispose();this.boxBase.dispose();this.smokeBase.dispose();this.glowMaterial.dispose();this.smokeMaterial.dispose();}
 }

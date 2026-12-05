@@ -26,10 +26,12 @@ test('portraits project true common-rig triangles with Source nose/jaw/torso, di
  expect(Array.isArray(ranges)).toBe(true);
  // Independent scalar oracle for this explicit Hulk / average-wide identity.
  // Jaw affects only Source lower-head region; each eye remains a rigid block.
- const shape=(p:V,bone:number):V=>{if(bone===1)return[p[0]*(p[1]<(1.23+(1.18-1.04)/.30*.38)*HUMAN_REFERENCE_SCALE?1.12:1),p[1],p[2]];const t=Math.max(0,Math.min(1,(p[1]-.76*HUMAN_REFERENCE_SCALE)/(.44*HUMAN_REFERENCE_SCALE))),width=bone>=4?1.12:bone>=2?1.38:1.15+(1.38-1.15)*t;return[p[0]*width,p[1],p[2]*1.22];};
+ // An open coat keeps its own thickness on a deeper body: its panels follow
+ // the depth only within .19 of the axis (atelier units), then are carried.
+ const shape=(p:V,bone:number,coat=false):V=>{if(bone===1)return[p[0]*(p[1]<(1.23+(1.18-1.04)/.30*.38)*HUMAN_REFERENCE_SCALE?1.12:1),p[1],p[2]];const t=Math.max(0,Math.min(1,(p[1]-.76*HUMAN_REFERENCE_SCALE)/(.44*HUMAN_REFERENCE_SCALE))),width=bone>=4?1.12:bone>=2?1.38:1.15+(1.38-1.15)*t;const half=.19*HUMAN_REFERENCE_SCALE;return[p[0]*width,p[1],coat?p[2]+Math.max(-half,Math.min(half,p[2]))*.22:p[2]*1.22];};
  const yaw=.24,pitch=.18,eye=new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)),project=(p:V)=>[48+(p[0]*Math.cos(yaw)-p[2]*Math.sin(yaw))*91,9+(1.52-(p[1]*Math.cos(pitch)-(p[0]*Math.sin(yaw)+p[2]*Math.cos(yaw))*Math.sin(pitch)))*89].map(n=>Number(n.toFixed(2))).join(',');
  const triangles=(name:string,bone:number,place:(p:V,v:number)=>V=(p,v)=>{
-   const [x,y,z]=shape(p,bone),fitWeight=fit.getW(v);
+   const [x,y,z]=shape(p,bone,name.startsWith('apparel-duster-')),fitWeight=fit.getW(v);
    // The high part of a positive fit word stores the chest rise. This male
    // Hulk uses only the low diagonal correction, based on shoulder minus waist.
    return [x+(fitWeight>0?(fitWeight%2-1)*(1.38-1.15):0),y,z];

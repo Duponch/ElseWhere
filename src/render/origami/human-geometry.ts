@@ -91,7 +91,12 @@ export function origamiHumanParts(includeSmithing=false,includeMace=false,includ
     for(const [index,roll]of [-Math.PI/4,Math.PI/4].entries())box(`identity-${name}-dead-eye-${index}`,[.07,.015,.03],[side*.09,1.44,.182+index*.001],1,head,62,P.charcoal,0x1a1917,roll);
     // Leave the centre and collar open. The shell's faces sit beyond the
     // middle layer in depth and above the shirt shoulder, including its cap.
-    prism(`apparel-duster-${name}`,[.126,.35,.16,.40,.724],[side*.19,.841,.095],0,hip,ORIGAMI_DUSTER_DYE,P.outerwear);
+    // The front stands at the most forward point of the historical slanted
+    // front over the chest (z .281): on a slim body it must clear a female
+    // chest crest over a flak vest. Equal top and bottom depths keep it
+    // exactly vertical, so its chest cuts merge back into one face. The back
+    // edge (z -.159) runs into the back panel, so no slit shows in profile.
+    prism(`apparel-duster-${name}`,[.126,.44,.16,.44,.724],[side*.19,.841,.061],0,hip,ORIGAMI_DUSTER_DYE,P.outerwear);
   }
   if(includeUtility417){
     box('apparel-utility-shell',[.29,.34,.15],[0,1.00,-.272],0,hip,WORN_UTILITY_DYE_417,P.steel,0xae7a62);
@@ -120,9 +125,14 @@ export function origamiHumanParts(includeSmithing=false,includeMace=false,includ
     prism(`apparel-recon-thigh-${side}`,[.22,.25,.205,.235,.206],[side*.13,.455,0],leg,legPivot,ORIGAMI_RECON_ARMOR_DYE,P.outerwear,APPAREL['recon-armor'].color);
     prism(`apparel-recon-calf-${side}`,[.205,.235,.19,.22,.208],[side*.13,.244,0],calf,legPivot,ORIGAMI_RECON_ARMOR_DYE,P.steel,0x657c84);
   }
-  // Hood wraps the back and sides, leaving the source eyes/nose unobscured.
+  // Hood wraps the back, sides and crown, leaving the source eyes/nose
+  // unobscured. Hair is hidden under it, so the crown must be closed or the
+  // bare scalp shows through the top.
   box('apparel-parka-hood-back',[.44,.40,.12],[0,1.46,-.19],1,head,-6,P.outerwear);
   for(const side of [-1,1])box(`apparel-parka-hood-${side}`,[.07,.40,.28],[side*.225,1.46,-.015],1,head,-6,P.outerwear);
+  // Its sides and back end inside the side and back panels (no coplanar face
+  // with them); only its top and a short front lip show.
+  box('apparel-parka-hood-crown',[.50,.07,.385],[0,1.655,-.0525],1,head,-6,P.outerwear);
   if(includeSmithing){
     prism('apparel-plate-breast',[.56,.41,.55,.40,.559],[0,.923,0],0,hip,-11,P.steel);
     box('apparel-plate-plackart',[.14,.30,.045],[0,.96,.24],0,hip,-11,P.steel);

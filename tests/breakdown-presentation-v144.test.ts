@@ -24,7 +24,8 @@ test('a breakdown reads as a mechanical fault and switches off resident work eff
   expect(layer.glow.activeCount).toBe(2);
   expect(layer.smoke.geometry.instanceCount).toBe(0);
   expect(layer.smoke.geometry).toBe(smokeGeometry);expect(layer.smoke.material).toBe(smokeMaterial);
-  expect(layer.group.children).toHaveLength(2); // Shared status and smoke draws only.
+  // Shared status and smoke draws, plus the two lit-lamp batches (5 December).
+  expect(layer.group.children).toHaveLength(4);
   expect(powerInspection(world,generator)).toContain('Panne mécanique');
   expect(powerInspection(world,generator)).toContain('1 composant ordinaire');
   expect(powerInspection(world,generator,true)).toBe(' · Panne mécanique.');
@@ -61,6 +62,6 @@ test('all eleven breakdownable buildings share one resident status draw',()=>{
   world.structures=kinds.map((kind,i)=>({...structure(kind,1000+i,7+i*6),breakdown:{brokenAt:world.tick}}));
   const layer=new StructureVfxLayer();layer.adopt(world,true);
   expect(layer.glow.activeCount).toBe(kinds.length*2);
-  expect(layer.group.children).toHaveLength(2);
+  expect(layer.group.children).toHaveLength(4); // Status, smoke and the two lit-lamp batches.
   layer.dispose();
 });

@@ -26,8 +26,9 @@ test('rigid monitor model shares placements and rotates its front display while 
   const w=createWorld(276,16,16);w.structures=[];
   const monitor:Structure=fixtureBuilding(w,'vitals-monitor',6,6);Object.assign(monitor,{power:{...newPowerState('vitals-monitor'),on:true}});
   const on=vitalsMonitorParts(w);expect(on.length).toBeGreaterThan(8);expect(on.every(p=>p.key===monitor.id)).toBe(true);
-  expect(on[3]!.z).toBeLessThan(monitor.z);
-  monitor.orientation=1;expect(vitalsMonitorParts(w)[3]!.x).toBeLessThan(monitor.x);
+  // Orientation 0 is RimWorld's South: the screen faces the viewer (+Z).
+  expect(on[3]!.z).toBeGreaterThan(monitor.z);
+  monitor.orientation=1;expect(vitalsMonitorParts(w)[3]!.x).toBeGreaterThan(monitor.x);
   monitor.orientation=0;monitor.power!.on=false;
   const off=vitalsMonitorParts(w);expect(off.map(({color,...p})=>p)).toEqual(on.map(({color,...p})=>p));
   expect(off.filter((p,i)=>p.color!==on[i]!.color)).toHaveLength(5);

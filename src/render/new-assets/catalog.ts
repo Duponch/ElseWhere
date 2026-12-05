@@ -80,7 +80,7 @@ const MODELS:Readonly<Partial<Record<Structure['kind'],NewModel>>>={
   'tube-television':{build:R.buildTubeTV},
   'horseshoes':{build:R.buildHorseshoesPin},
   'hospital-bed':{build:R.buildHospitalBed},
-  'vitals-monitor':{build:R.buildVitalsMonitor,turn:2},
+  'vitals-monitor':{build:R.buildVitalsMonitor},
   'cryptosleep-casket':{build:R.buildCryptosleepCasket},
   'hydroponics-basin':{build:R.buildHydroponicsBasin},
   'deep-drill':{build:R.buildDeepDrill},

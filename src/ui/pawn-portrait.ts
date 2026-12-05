@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { pawnGeometry,FLAK_HELMET_DYE,PLATE_ARMOR_DYE,SIMPLE_HELMET_DYE,TUQUE_DYE,RECON_HELMET_DYE,PAWN_EYE_OPEN,PAWN_EYE_CLOSED,PAWN_EYE_CROSS } from '../render/pawn-geometry';
 import { wornBodyProportions, appearanceShape } from '../render/pawn-appearance-shape';
 import { apparelHeadgearCode,visibleHairMask,type apparelAppearance } from '../render/character-apparel';
-import {fitHumanBindPoint} from '../render/human-bind-fit';
+import {coatDepth,fitHumanBindPoint} from '../render/human-bind-fit';
 import {humanUpperHeadWidth} from '../render/human-headgear-fit';
 import type { PawnAppearance } from '../sim/pawn-appearance';
 import type { Pawn } from '../sim/types';
@@ -116,7 +116,7 @@ function colorOf(face: Face, appearance: PawnAppearance, look: ApparelLook): num
 
 /** Same common-rig dimensions and jaw/torso regions as pawnMorph(...,true).
  * A still portrait keeps its neutral pose and has no cosmetic clock. */
-function morph(point: Vertex, bone: number, variant: readonly [number, number, number, number]): Vertex {
+function morph(point: Vertex, bone: number, variant: readonly [number, number, number, number], dye = 0): Vertex {
   const [x, y, z] = point;
   if (bone === 1) {
     const head = variant[1], jaw = head % 3;
@@ -127,7 +127,7 @@ function morph(point: Vertex, bone: number, variant: readonly [number, number, n
   const [shoulder, waist, hip, depth] = wornBodyProportions(variant[0])!;
   const torso = waist + (shoulder - waist) * Math.max(0, Math.min(1, (y - .76*HUMAN_REFERENCE_SCALE) / (.44*HUMAN_REFERENCE_SCALE)));
   const factor = bone >= 4 ? hip : bone >= 2 ? shoulder : torso;
-  return [x * factor, y, z * depth];
+  return [x * factor, y, dye === ORIGAMI_DUSTER_DYE ? coatDepth(z, depth, HUMAN_REFERENCE_SCALE) : z * depth];
 }
 
 /** The portrait projects the same weapon parts at the shader's resting pose.
@@ -135,7 +135,7 @@ function morph(point: Vertex, bone: number, variant: readonly [number, number, n
 function posedPoint(point: Vertex, bone: number, variant: readonly [number, number, number, number], dye: number): Vertex {
   const weapon=RESIDENT_WEAPON_VISUALS269.find(weapon=>weapon.dye===dye);
   if(weapon){const bind=ORIGAMI_WEAPON_BIND[weapon.item],hand=morph(ORIGAMI_EQUIPMENT_HAND,3,variant),stowed=morph(bind.sling?ORIGAMI_EQUIPMENT_SLING:ORIGAMI_EQUIPMENT_BELT,0,variant);return origamiEquipmentPoint(weapon.item,point,hand,stowed,{pose:0,activity:0,equipment:weapon.equipment,cargo:0,reach:0,recoil:0});}
-  return morph(point, bone, variant);
+  return morph(point, bone, variant, dye);
 }
 
 function triangleNormal(points:readonly Vertex[]):Vertex {

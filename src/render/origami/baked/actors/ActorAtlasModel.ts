@@ -5,9 +5,9 @@ import type {GraphicsStyleContext} from '../../../graphics-style';
 import type {SharedPaintSurfaceOptions} from '../../../surfaces/SharedPaintSurface';
 import type {FaceStrokeData} from '../../../surfaces/FaceStrokeTable';
 import {wornBodyProportions} from '../../../pawn-appearance-shape';
-import {fitHumanBindPoint} from '../../../human-bind-fit';
+import {coatDepth,fitHumanBindPoint} from '../../../human-bind-fit';
 import {humanUpperHeadWidth} from '../../../human-headgear-fit';
-import {HUMAN_REFERENCE_SCALE,ORIGAMI_HUMAN_BIND} from '../../human-geometry';
+import {HUMAN_REFERENCE_SCALE,ORIGAMI_DUSTER_DYE,ORIGAMI_HUMAN_BIND} from '../../human-geometry';
 import {PAWN_MODEL_SCALE} from '../../../../world/scale';
 import {WORK_TOOL} from '../../work-tools';
 import {MACE_DYE269} from '../../../mace-parts269';
@@ -55,7 +55,7 @@ export function actorMorphPoint(source:ActorBakeSource,vertex:number,slot:number
  if([-1,-4,-5,MACE_DYE269,LONGSWORD_DYE270,SPEAR_DYE272].includes(dye))value=[x+(shoulder-1)*.205,y,z];
  else if(dye<=WORK_TOOL.axe&&dye>=WORK_TOOL.hammer)value=[x+(shoulder-1)*ORIGAMI_HUMAN_BIND.shoulderX,y,z];
  else if(bone===1){const lower=y<(1.23+(1.18-1.04)/.30*.38)*S,jaw=head%3,width=(head%6>=3?.87:1)*(head>=6?.97:1)*(lower?(jaw===1?.84:jaw===2?1.12:1):1);value=[x*width,y,z];}
- else{const t=THREE.MathUtils.clamp((y-.76*S)/(.44*S),0,1),torso=waist+(shoulder-waist)*t;value=[x*(bone>=4?hip:bone>=2&&bone<=3?shoulder:torso),y,z*depth];}
+ else{const t=THREE.MathUtils.clamp((y-.76*S)/(.44*S),0,1),torso=waist+(shoulder-waist)*t;value=[x*(bone>=4?hip:bone>=2&&bone<=3?shoulder:torso),y,dye===ORIGAMI_DUSTER_DYE?coatDepth(z,depth,S):z*depth];}
  const pivot=source.geometry.getAttribute('bindPivot'),worn=source.geometry.getAttribute('aEquipment')?.getZ(slot)??0;
  value=fitHumanBindPoint(value,pivot?.itemSize===4?pivot.getW(vertex):0,shoulder-waist,head>=6,worn&14,S,humanUpperHeadWidth(head));
  return[value[0]*PAWN_MODEL_SCALE,value[1]*PAWN_MODEL_SCALE,value[2]*PAWN_MODEL_SCALE];

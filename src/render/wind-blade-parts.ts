@@ -2,8 +2,10 @@ import type { Structure } from '../sim/types';
 import type { Placement } from './primitives';
 
 /** The retained turbine shader and the construction preview share this
- * local blade shape and hub transform. */
-export const WIND_BLADE_SHAPE = { sx: .24, sy: 2.55, sz: .1, offsetY: 1.56 } as const;
+ * local blade shape and hub transform. Each blade root sits .05 from the
+ * axis, inside the hub of both model sets (half-size .225, nose radius .20),
+ * so no gap shows between the blades and the hub; tips stay at 2.835. */
+export const WIND_BLADE_SHAPE = { sx: .24, sy: 2.785, sz: .1, offsetY: 1.4425 } as const;
 export const WIND_BLADE_COLOR = 0xc4cbb6;
 
 export function windBladeInitialPhase(id: number): number {

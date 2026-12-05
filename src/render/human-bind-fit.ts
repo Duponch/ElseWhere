@@ -25,6 +25,17 @@ export function humanChestRise(x:number,y:number):number {
   return Math.round(across*height*HUMAN_CHEST_STEPS);
 }
 
+/** An open coat keeps its own thickness on a large body. Its panels follow
+ * the body depth only within this half-depth (atelier units, before the rig
+ * scale, just inside the vest front); beyond it they are carried, not
+ * stretched. Bodies at or below unit depth keep the plain proportional morph. */
+export const COAT_BODY_HALF_DEPTH = .19;
+export function coatDepth(z: number, depth: number, scale: number): number {
+  if (depth <= 1) return z * depth;
+  const half = COAT_BODY_HALF_DEPTH * scale;
+  return z + Math.max(-half, Math.min(half, z)) * (depth - 1);
+}
+
 export function humanTorsoFraction(y: number): number {
   return Math.max(0, Math.min(1, (y - .76) / .44));
 }

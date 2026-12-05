@@ -314,6 +314,14 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - `npm run assets:kit -- --check` indique si le kit est en retard sur le code des assets. Je le régénère après chaque intégration qui touche aux assets ; la consigne est dans AGENTS.md.
 - Pendant la génération, une fenêtre Chromium s'ouvre quelques minutes : elle calcule les modèles et se ferme seule.
 
+### Retouches visuelles (5 décembre, à ta demande)
+
+- **Cache-poussière (la « veste rouge ») :** oui, c'était la corpulence. Un corps « gros » est 1,5 fois plus épais, et tout le manteau était étiré d'autant, y compris l'espace laissé devant le torse. Le cache-poussière est le seul manteau ouvert dont les pans passent devant le gilet pare-balles, donc le seul à dépasser autant ; la parka est fermée et plus près du corps. Sur un corps plus épais que la moyenne, le manteau garde maintenant sa propre épaisseur : le corps le porte au lieu de l'étirer. Sur un corps moyen, l'avant reste au même endroit (il doit passer devant une poitrine féminine sur le gilet), mais il est désormais vertical. En bas, un vide de 3 cm séparait les pans latéraux du dos, visible de profil : les pans s'enfoncent dans le dos, plus de fente. Les autres vêtements n'avaient pas de couture ouverte.
+- **Capuche de la parka :** elle n'avait pas de dessus. Comme les cheveux sont masqués sous la capuche, on voyait un crâne chauve. Elle est fermée par une calotte. Le colon n'était pas chauve.
+- **Moniteur vital :** dans Yes, il est tourné vers le Sud, ce qui dans RimWorld montre l'écran au joueur. Nos deux modèles montraient l'écran au Nord à cette orientation, donc vers le mur. Ils sont retournés, ce qui corrige aussi les parties déjà importées.
+- **Éolienne :** le pied des pales s'arrêtait 6 cm au-delà du bord du moyeu, d'où les trois interstices. Les pales s'enfoncent dans le moyeu, avec la même envergure.
+- **Lampes allumées :** lampadaire, applique, projecteur, lampe solaire et torches murales reçoivent une lueur non éclairée, de leur couleur éclaircie, posée sur leur ampoule ou leur flamme, dans les deux jeux de modèles. Avec les anciens modèles, la torche sur pied garde la flamme déjà allumée de la couche du feu ; avec les nouveaux, elle reçoit aussi la lueur. C'est la couche des effets existante (deux lots de plus, écrits seulement quand une lampe change), sans coût par image.
+
 **À chaque lot :** Yes, Test et GeneratedSave jouent 600 ticks et se rechargent à l'identique. Les fichiers RimWorld d'origine restent intacts. Le coût de simulation mesuré reste dans le bruit de mesure, mais aucun lot n'a pu prouver qu'il était strictement neutre.
 
 ## Performances
