@@ -60,7 +60,7 @@ export function startingBookBirth518(world:BookBirthWorld,roster:BookBirthRoster
  };
  const context:BookAuthorContext518={
   factions,freeWorldPawnCount:free.length,freeHumanFactions:new Set(free.flatMap(row=>row.kind==='human'?[row.factionId]:[])),
-  twelfthTemperatures,onNameState:state=>{nameState=state;},
+  twelfthTemperatures,onNameState:state=>{nameState=state;},currentNameState524:()=>nameState,
   discovery:{people,get links(){return links;}},hostile,allocate,
   ...owners?{redress521:{
    select(factionId,random){

@@ -19,6 +19,8 @@ import {isWorldFactionDef256,WORLD_FACTION_DEFINITIONS_256} from './world-factio
 import {redressStartingBookAuthor521,STARTING_BOOK_REDRESS_SCHEMA_521} from './starting-book-redress-521.ts';
 import {biologicalYears} from './human-age.ts';
 import {STARTING_BOOK_RELATIONS_SCHEMA_522} from './starting-book-relations-522.ts';
+import {medicalStatus} from './injury-state.ts';
+import type {StartingNameState490} from './starting-solid-name-490.ts';
 import type {StartingChemical447} from './starting-addictions-447.ts';
 import type {BookAuthorContext518} from './book-author-context-518.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
@@ -26,6 +28,7 @@ import type {GeneratedBookAuthor513} from './book-author-513.ts';
 import type {Pawn} from './types.ts';
 
 export const DRIFTER_BOOK_AUTHOR_SCHEMA_518=518;
+export const DRIFTER_MOBILE_AUTHOR_SCHEMA_524=524;
 const f=Math.fround;
 const FIRST=['Ada','Noé','Mina','Iris','Sacha','Léonie','Tao','Émile','Alma','Nils','Salomé','Basile','Rose','Marin','Lou','Camille'] as const;
 const LAST=['Aubier','Rivage','Deschamps','Clairbois','Vallon','Laforge','Dupré','Roche'] as const;
@@ -104,7 +107,20 @@ export function generateDrifterAuthor518(bookIdentity:number,random:WorldGenerat
   if(random.value()<f(Math.min(f(f(.02)+f(f(.01)*f(free/10))),f(.8)))&&context&&
      (context.freeHumanFactions?.has(factionId)??free>0))adaptations.push('Réutilisation : branche tirée, registre libre ou retrait indisponible.');
  }
- const identity=allocate();
+ let nameState=nameContext?.nameState490;
+ const tryCount=version>=DRIFTER_MOBILE_AUTHOR_SCHEMA_524?120:1;
+ for(let attempt=0;attempt<tryCount;attempt++){
+  const names=nameContext&&attempt>0?{...nameContext,nameState490:context?.currentNameState524?.()??nameState}:nameContext;
+  const author=tryNewDrifterAuthor(allocate,random,faction,factionId,factions,names,context,version,adaptations,state=>{nameState=state;});
+  if(author)return author;
+ }
+ throw Error('Aucun vagabond en état d’écrire n’a pu naître après les 120 essais.');
+}
+
+function tryNewDrifterAuthor(allocate:()=>number,random:WorldGenerationRandom,faction:BookAuthorContext518['factions'][number]|undefined,factionId:number|null,
+ factions:BookAuthorContext518['factions'],nameContext:StartingNameContext|undefined,context:BookAuthorContext518|undefined,version:number,
+ originAdaptations:readonly string[],onNameState:(state:StartingNameState490)=>void):DrifterAuthor518|undefined {
+ const identity=allocate(),adaptations=[...originAdaptations];
  random.float(.9,1);random.float(.9,1);
  const sex=random.value()<.5?'male':'female',yearsFloat=drawStartingBiologicalYears446(random),biologicalCore=Math.trunc(f(yearsFloat*3600000));
  let extraYears=0;
@@ -121,7 +137,7 @@ export function generateDrifterAuthor518(bookIdentity:number,random:WorldGenerat
  const background=solid?{childhood:solid.childhood,...age.biologicalTicks>=BACKGROUND_ADULT_MIN_TICKS?{adulthood:solid.adulthood}:{}}:
   drawStartingShuffledBackground447(random,age.biologicalTicks,filters);
  const drawn=!solid&&nameContext?.bank.solidNames490&&nameContext.nameState490?drawStartingHumanName490(random,sex,nameContext):undefined;
- if(drawn)context?.onNameState?.(drawn.state);
+ if(drawn){onNameState(drawn.state);context?.onNameState?.(drawn.state);}
  const triple=solid?.name??drawn?.name??(nameContext?drawStartingShuffledName(random,sex,nameContext):undefined);
  const name=triple?startingNameLabel(triple):`${FIRST[random.integer(0,FIRST.length)]} ${LAST[random.integer(0,LAST.length)]}`;
  const years=Math.floor(age.biologicalTicks/360000),pawn=startingPawn(identity,name,0,0,0,50,identity);
@@ -142,6 +158,9 @@ export function generateDrifterAuthor518(bookIdentity:number,random:WorldGenerat
  let addictions:readonly StartingChemical447[]=[];
  generateStartingInitialHealth496(pawn,'crashlanded',random,{version,pawnKind:'Drifter',factionTechLevel:faction?.tech??null,nonPlayer:true,onAddictions:value=>{addictions=value;}});
  Object.assign(pawn.appearance,drawStartingStyles448(random,sex,false));
+ // The health and style of a rejected Pawn have already consumed their
+ // draws. PawnGenerator discards that birth before gear and recruitability.
+ if(version>=DRIFTER_MOBILE_AUTHOR_SCHEMA_524&&pawn.health&&medicalStatus(pawn.health)!=='mobile')return;
  const things=drawDrifterGear518(pawn,random,addictions,allocate,faction?.tech??null,{twelfthTemperatures:context?.twelfthTemperatures});
  relation?.commit();
  return depictAuthor(pawn,factionId,things,adaptations,random);

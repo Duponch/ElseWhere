@@ -15,6 +15,7 @@ export interface BookAuthorContext518 {
  readonly allocate?:()=>number;
  readonly twelfthTemperatures?:readonly [number,number];
  readonly onNameState?:(state:StartingNameState490)=>void;
+ readonly currentNameState524?:()=>StartingNameState490|undefined;
  /** Finder order supplied by the actual draft, including the chooser slots. */
  readonly discovery?:{readonly people:readonly OriginPerson496[];readonly links:Readonly<OriginRelations496['links']>};
  /** Actual faction hostility, when a discovery graph is available. */
