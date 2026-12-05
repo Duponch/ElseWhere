@@ -1,3 +1,4 @@
+import {METAL_FLAK_HELMET_ITEMS_503} from '../../sim/metal-flak-helmet-503.ts';
 /** Reconstruct actual policy registries and their assignments. Core source
  * IDs are retained: labels may be translated or contain underscores, and are
  * not a reliable reference key by themselves. */
@@ -53,7 +54,7 @@ function sourceFood(ctx:ImportContext):FoodPolicy[] {
 const allApparel=Object.keys(APPAREL) as ApparelItem[];
 function apparelForDef(def:string):ApparelItem[] {
  const m=APPAREL_MAP[def];if(!m||isDropped(m))return [];
- if('item'in m.to)return def==='Apparel_AdvancedHelmet'?['flak-helmet','plasteel-flak-helmet']:[m.to.item];
+ if('item'in m.to)return def==='Apparel_AdvancedHelmet'?[...METAL_FLAK_HELMET_ITEMS_503]:[m.to.item];
  if('family'in m.to){const family=m.to.family;return allApparel.filter(i=>APPAREL[i].family===family);}
  const armor=m.to.armor;return allApparel.filter(i=>i.endsWith('-'+armor));
 }

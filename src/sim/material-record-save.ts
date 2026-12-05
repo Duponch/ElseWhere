@@ -1,3 +1,4 @@
+import {isNewMetalKnife502} from './metal-knife-content-502.ts';
 import {validHumanMealIngredient422} from './human-food-422.ts';
 import {validInsectMealIngredient456} from './insect-food-456.ts';
 import {isNeolithicWeapon403} from './neolithic-weapons-403.ts';
@@ -68,6 +69,7 @@ export function validatePileRecordShape(item:Record<string,unknown>,world:Pick<W
  const input={width:world.width,height:world.height,tick:validationTick};
  const coord=(v:Record<string,unknown>)=>integer(v.x,0,world.width-1)&&integer(v.z,0,world.height-1);
  const errors:string[]=[];
+ if(version<502&&isNewMetalKnife502(item.item))return ['Future metallic knife.'];
  if(!validAiCorePile298(item,version))return ['Invalid or future physical AI core.'];
  if(isCoreDrug395(item.item)&&!coreDrugInVersion395(item.item,version)||item.item==='psychoid-leaves'&&version<395||item.item==='smokeleaf-leaves'&&version<397)return ['Future Core drug or ingredient.'];
  if(version<382&&(item.item==='ambrosia'||item.item==='dye'||item.kind==='dye'))return ['Future special plant product.'];

@@ -1,3 +1,4 @@
+import {NEW_METAL_KNIFE_ITEMS_502,metalKnifeFacts502} from '../sim/metal-knife-content-502';
 import { markShadowFamily } from './shadow-casters';
 import {WorldCoordinateGroup} from './WorldCoordinateGroup';
 import {isDoubleBedKind} from '../sim/bed-kinds.ts';
@@ -1007,6 +1008,10 @@ export class PawnLayer {
       If(fragmentDye.equal(LONGSWORD_DYE270),()=>{
         const material=attribute('aEquipment','vec4').x.fract().mul(8).round();
         for(const [index,item]of LONGSWORD_ITEMS_270.entries()){const c=new THREE.Color(longswordColor270(item));If(material.equal(index+1),()=>{tint.mulAssign(vec3(c.r,c.g,c.b));});}
+      });
+      If(fragmentDye.equal(-5),()=>{
+        const material=attribute('aEquipment','vec4').x.fract().mul(8).round();
+        for(const [index,item]of NEW_METAL_KNIFE_ITEMS_502.entries()){const c=new THREE.Color(metalKnifeFacts502(item).color);If(material.equal(index+1),()=>{tint.mulAssign(vec3(c.r,c.g,c.b));});}
       });
       If(fragmentDye.equal(MACE_DYE269),()=>{
         const material=attribute('aEquipment','vec4').x.fract().mul(8).round();

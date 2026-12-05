@@ -124,7 +124,9 @@ test('allied fighters fight with a separate Lord and preserve an original and hi
   const tribalRelation=registry.relations.find(r=>r.aId===Math.min(tribe.id,registry.playerFactionId)&&r.bId===Math.max(tribe.id,registry.playerFactionId))!;
   tribalRelation.kind='ally';tribalRelation.goodwill=75;
   const preTribal=serializeWorld(w),oldTribal=deserializeWorld(asOldSchema(preTribal,490));
-  expect(serializeWorld(oldTribal)).toBe(preTribal);
+  // The historical policy keeps its original catalogue. New metallic
+  // helmet filter choices are projected out before the number-only migration.
+  expect(serializeWorld(oldTribal)).toBe(asNumberOnly(preTribal,490));
   Object.assign(oldTribal,{schemaVersion:490});
   expect(createAssistGroup482(oldTribal,tribe.id,350,()=>.25,'radio')).toBe(true);
   const oldGroup=oldTribal.assistColony482!.groups.find(g=>g.factionId===tribe.id)!;
@@ -154,4 +156,5 @@ test('allied fighters fight with a separate Lord and preserve an original and hi
   }
   expect(equipped).toBeGreaterThan(0);
   expect(serializeWorld(deserializeWorld(serializeWorld(w)))).toBe(serializeWorld(w));
-},150_000);
+  // This journey validates every intermediate schema of several full-map saves.
+},330_000);

@@ -1,6 +1,7 @@
 // Pure relationship graph: no imports from World, social, health or presentation.
 export const RELATIONSHIP_VERSION = 195;
 export const CONCURRENT_PARTNER_VERSION = 432;
+export const COMPLETE_DIRECT_RELATIONS_SCHEMA_499 = 499;
 export const MAX_RELATIONSHIP_LINKS = 32768; // Local safety cap, not a Core population rule.
 export const RELATIONSHIP_KINDS = ['parent', 'sibling', 'lover', 'fiance', 'spouse', 'ex-lover', 'ex-spouse'] as const;
 export type RelationshipKind = typeof RELATIONSHIP_KINDS[number];

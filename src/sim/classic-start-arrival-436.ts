@@ -13,6 +13,7 @@ import {GEOGRAPHIC_FAUNA_PROFILE_256} from './initial-animals-256.ts';
 import {refreshStock} from './materials.ts';
 import {freshRot} from './food-preservation.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
+import {materializeStartingLooseItems501} from './starting-loose-items-501.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
 import type {MaterialPile,World} from './types.ts';
 import type {ActualStartingPet256} from './starting-pet-state-256.ts';
@@ -34,7 +35,7 @@ export function arriveStanding436(world:World,roster:StartingOriginalRoster256,s
  }
  world.wildlife??={profile:GEOGRAPHIC_FAUNA_PROFILE_256,rng:world.seed,animals:[],eatenPlants:0,eatenNutrition:0,eatenItems:0};
  const capture=captureStartingDropPhysics256(world,center),groups=roster.selected.map(({pawn})=>[pawn] as (typeof pawn|typeof pets[number]|MaterialPile)[]);
- [...supply,...pets].forEach((thing,index)=>groups[index%groups.length]!.push(thing));
+ [...supply,...pets,...materializeStartingLooseItems501(world,roster,random,{type:'ground',...center}).map(entry=>entry?.pile)].forEach((thing,index)=>{if(thing)groups[index%groups.length]!.push(thing);});
  for(const group of groups){
   let destination=findStartingPodDropSpot256(world.width,world.height,center,capture.readers,random);
   if(!destination)for(let attempt=0;attempt<1000;attempt++){

@@ -1,6 +1,6 @@
 import type { World } from './types.ts';
 import { captureRelationshipIndex, relationshipLinkCompare,
-  type RelationshipIndex, type RelationshipLink } from './relationship-state.ts';
+  type RelationshipIndex, type RelationshipKind, type RelationshipLink } from './relationship-state.ts';
 import { captureRelationshipPeople } from './relationship-namespace.ts';
 import { validateRelationships } from './relationship-save.ts';
 
@@ -28,4 +28,13 @@ export function replaceRelationshipLinks(world: World, links: readonly Relations
 }
 export function tryAddRelationship(world: World, link: RelationshipLink): boolean {
   return replaceRelationshipLinks(world, [...(world.relationships?.links ?? []), link]);
+}
+
+/** A Core transition removes only the named direct facts. Adding a fact that
+ * already exists is a no-op, preserving its original registration time. */
+export function transitionDirectPartners499(world:World,aId:number,bId:number,removed:readonly RelationshipKind[],added:RelationshipKind):boolean {
+  const pair=(link:RelationshipLink)=>link.aId===aId&&link.bId===bId;
+  const links=(world.relationships?.links??[]).filter(link=>!pair(link)||!removed.includes(link.kind));
+  if(!links.some(link=>pair(link)&&link.kind===added))links.push({kind:added,aId,bId,recordedAt:world.tick});
+  return replaceRelationshipLinks(world,links);
 }

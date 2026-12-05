@@ -11,6 +11,7 @@ import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serializ
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 import {campaignPresentation} from '../src/sim/secondary-site-presentation.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
+import {NEW_METAL_FLAK_HELMET_ITEMS_503} from '../src/sim/metal-flak-helmet-503.ts';
 import {ImportContext,placeGear} from '../src/import/rimworld/convert.ts';
 import {readRwsSave,readThing} from '../src/import/rimworld/rws-save.ts';
 import {parseXml} from '../src/import/rimworld/xml.ts';
@@ -59,6 +60,11 @@ test('historical fixtures strip only the future lock while strict historical val
  const old=JSON.parse(asOldSchema(serializeWorld(w),494));
  expect(old.piles.find((p:{id:number})=>p.id===gun.id).weapon.biocode495).toBeUndefined();
  const expected=JSON.parse(serializeWorld(w));delete expected.piles.find((p:{id:number})=>p.id===gun.id).weapon.biocode495;
+ // Schema 503's default helmet choices did not belong to the historical policy.
+ for(const policy of expected.apparelPolicies){
+  expect(policy.allowedItems).toEqual(expect.arrayContaining([...NEW_METAL_FLAK_HELMET_ITEMS_503]));
+  policy.allowedItems=policy.allowedItems.filter((item:string)=>!(NEW_METAL_FLAK_HELMET_ITEMS_503 as readonly string[]).includes(item));
+ }
  expect(deserializeWorld(JSON.stringify(old))).toEqual(expected);
  old.piles.find((p:{id:number})=>p.id===gun.id).weapon.biocode495=lock(w.pawns[0]!.id);
  expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/Invalid.*494/i);

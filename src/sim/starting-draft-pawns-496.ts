@@ -108,6 +108,11 @@ export function prepareStartingDraftPawns496(draft:GeographicWorldDraft256,scena
  const births496={
   allocate(serial?:number){if(serial!==undefined)retireOrigin(state,serial);return allocateOrigin(state);},
   reject(id:number){for(const relative of state.pending.get(id)??[])removeOrigin(state,relative);removeOrigin(state,id);},
+  clearInitialTeam(){
+   for(const {pawn} of state.births.values())removeOrigin(state,pawn.id);
+   for(const id of state.relatives.keys())removeOrigin(state,id);
+   state.births.clear();state.origins.marriageNames?.clear();
+  },
   names(context:StartingNameContext|undefined){return namesForOrigins(state,context);},
   relations(pawn:Pawn,birthScenario:ClassicScenarioSelection436,birthRandom:WorldGenerationRandom,context?:StartingNameContext){
    state.stream.nameState=context?.nameState490;
@@ -116,7 +121,7 @@ export function prepareStartingDraftPawns496(draft:GeographicWorldDraft256,scena
    const create={
     generateParent(parent:Parameters<Parameters<typeof generateOriginRelations496>[4]['generateParent']>[0]){
      const factionId=relativeFaction(draft,parent.existingChild,birthRandom),id=allocateOrigin(state);
-     const born=drawStartingRelative496(birthRandom,{id,sex:parent.sex,biologicalYears:parent.biologicalYears,chronologicalYears:parent.chronologicalYears,...parent.lastName!==undefined?{lastName:parent.lastName}:{},kind:birthScenario==='lost-tribe'?'Tribesperson':'Colonist',factionId},{factions:draft.factions,version:SCHEMA_VERSION,names:STARTING_CANDIDATE_NAMES,nameContext:namesForOrigins(state,context)});
+     const born=drawStartingRelative496(birthRandom,{id,sex:parent.sex,biologicalYears:parent.biologicalYears,chronologicalYears:parent.chronologicalYears,...parent.lastName!==undefined?{lastName:parent.lastName}:{},kind:birthScenario==='lost-tribe'?'Tribesperson':'Colonist',factionId},{factions:draft.factions,version:SCHEMA_VERSION,names:STARTING_CANDIDATE_NAMES,nameContext:namesForOrigins(state,context),allocate:()=>allocateOrigin(state)});
      if(born.nameState)state.stream.nameState=born.nameState;
      state.relatives.set(id,born.person);created.push(id);return born.person;
     },
@@ -181,7 +186,7 @@ export function originalStartingGear496(capture:CapturedStartingBirths496,descri
  originalStartingPawn496(capture,descriptor);
  return captures.get(capture)!.state.births.get(descriptor.serial)!.gear;
 }
-export function originalStartingRelations496(capture:CapturedStartingBirths496):ReturnType<typeof captureRepresentedOriginRelationships496>&{relatives:readonly OriginPerson496[]} {
+export function originalStartingRelations496(capture:CapturedStartingBirths496,version:number):ReturnType<typeof captureRepresentedOriginRelationships496>&{relatives:readonly OriginPerson496[]} {
  const proof=captures.get(capture);if(!proof)throw Error('Le registre des proches ne correspond pas au départ choisi.');
- return {...captureRepresentedOriginRelationships496(proof.state.origins),relatives:[...proof.state.relatives.values()]};
+ return {...captureRepresentedOriginRelationships496(proof.state.origins,version),relatives:[...proof.state.relatives.values()]};
 }

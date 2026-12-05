@@ -1,3 +1,5 @@
+import {METAL_FLAK_HELMET_RENDER_ALIAS_503} from '../sim/metal-flak-helmet-503';
+import {isNewMetalKnife502} from '../sim/metal-knife-content-502';
 import {isUtilityApparel416} from '../sim/utility-apparel-content-416.ts';
 import {isMortarShell404,MORTAR_BARREL_404} from '../sim/mortar-shells-404';
 import {isNeolithicWeapon403,neolithicWeapon403} from '../sim/neolithic-weapons-403';
@@ -17,6 +19,7 @@ import type {Placement} from './primitives';
  * cloth tuque's cargo model; on the ground it keeps its own shape and colour.
  * Sharing the template avoids allocating additional resident vertices. */
 const MARINE_CARGO:Readonly<Partial<Record<ItemId,ItemId>>>=Object.freeze({
+ ...METAL_FLAK_HELMET_RENDER_ALIAS_503,
  'shield-belt':'flak-vest','unfinished-shield-belt':'flak-vest',
  'marine-armor':'recon-armor','marine-helmet':'recon-helmet',
  'unfinished-marine-armor':'recon-armor','unfinished-marine-helmet':'recon-helmet',
@@ -30,7 +33,7 @@ const plainLeatherCargo403=(item:ItemId):ItemId=>{
   const plain=item.replace('patchleather-','plainleather-') as ItemId;
   return sharedHatCargo353(plain)??plain;
 };
-const sharedHatCargo353=(id:ItemId):ItemId|undefined=>FIREARM_CARGO_401[id]??((id==='orbital-power-beam-targeter'||id==='orbital-bombardment-targeter'||id==='tornado-generator')?'psychic-shock-lance':id==='flak-jacket'||id==='unfinished-flak-jacket'?'cloth-jacket':id==='psychic-foil-helmet'?'flak-helmet':id==='patchleather'?'plainleather':id.startsWith('patchleather-')?plainLeatherCargo403(id):id==='wood-war-mask'||id==='unfinished-war-mask'?'cloth-tuque':id==='unfinished-neolithic-weapon'?'unfinished-mace':isNeolithicWeapon403(id)?neolithicWeapon403(id).family==='club'?'wood-mace':neolithicWeapon403(id).family==='gladius'?'steel-longsword':'steel-spear':isBreachAxe402(id)?`${breachAxeMaterial402(id)}-mace`:id==='unfinished-breach-axe'?'unfinished-mace':(id.startsWith('psychic-')&&!isUtilityApparel416(id))||id.startsWith('neurotrainer-')?'glitterworld-medicine':id==='pila'?'wood-spear':(id.endsWith('-war-veil')||id==='unfinished-war-veil')?'cloth-tuque':(id.endsWith('-robe')||id==='unfinished-robe')?'cloth-duster':(id.endsWith('-hood')||id.endsWith('-tribal-headdress'))?'cloth-tuque':isCoreDrug395(id)?'penoxycyline':(id==='psychoid-leaves'||id==='smokeleaf-leaves')?'hops':MARINE_CARGO[id]??(id.endsWith('-cowboy-hat')||id.endsWith('-bowler-hat')||id.endsWith('-cloth-mask')?'cloth-tuque':isMortarShell404(id)&&id!=='shell-high-explosive'?'shell-high-explosive':id===MORTAR_BARREL_404?'steel':id==='bionic-leg'?'prosthetic-leg':id.startsWith('bionic-')?'prosthetic-arm':sharedDevilstrandCargo358(id)));
+const sharedHatCargo353=(id:ItemId):ItemId|undefined=>isNewMetalKnife502(id)?'plasteel-knife':FIREARM_CARGO_401[id]??((id==='orbital-power-beam-targeter'||id==='orbital-bombardment-targeter'||id==='tornado-generator')?'psychic-shock-lance':id==='flak-jacket'||id==='unfinished-flak-jacket'?'cloth-jacket':id==='psychic-foil-helmet'?'flak-helmet':id==='patchleather'?'plainleather':id.startsWith('patchleather-')?plainLeatherCargo403(id):id==='wood-war-mask'||id==='unfinished-war-mask'?'cloth-tuque':id==='unfinished-neolithic-weapon'?'unfinished-mace':isNeolithicWeapon403(id)?neolithicWeapon403(id).family==='club'?'wood-mace':neolithicWeapon403(id).family==='gladius'?'steel-longsword':'steel-spear':isBreachAxe402(id)?`${breachAxeMaterial402(id)}-mace`:id==='unfinished-breach-axe'?'unfinished-mace':(id.startsWith('psychic-')&&!isUtilityApparel416(id))||id.startsWith('neurotrainer-')?'glitterworld-medicine':id==='pila'?'wood-spear':(id.endsWith('-war-veil')||id==='unfinished-war-veil')?'cloth-tuque':(id.endsWith('-robe')||id==='unfinished-robe')?'cloth-duster':(id.endsWith('-hood')||id.endsWith('-tribal-headdress'))?'cloth-tuque':isCoreDrug395(id)?'penoxycyline':(id==='psychoid-leaves'||id==='smokeleaf-leaves')?'hops':MARINE_CARGO[id]??(id.endsWith('-cowboy-hat')||id.endsWith('-bowler-hat')||id.endsWith('-cloth-mask')?'cloth-tuque':isMortarShell404(id)&&id!=='shell-high-explosive'?'shell-high-explosive':id===MORTAR_BARREL_404?'steel':id==='bionic-leg'?'prosthetic-leg':id.startsWith('bionic-')?'prosthetic-arm':sharedDevilstrandCargo358(id)));
 /** Schema 358: carried devilstrand and its garments show the cloth bolt and the
  * cloth garment of the same family (hats above: the cloth tuque). The resident
  * cargo geometry has 72 vertices of headroom, too few for new models, and every

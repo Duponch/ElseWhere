@@ -3,6 +3,7 @@ import {packStartingApparelTint256,startingApparelTintHex256} from '../sim/start
 import {activeApparelColorHex383} from '../sim/apparel-active-color-383';
 import { APPAREL,apparelLabel,type ApparelItem } from '../sim/apparel-rules';
 import {isSmithingApparel267} from '../sim/smithing-apparel-267';
+import {isMetalFlakHelmet503} from '../sim/metal-flak-helmet-503';
 import {itemCargoKind} from './item-presentation';
 import type { World,MaterialPile } from '../sim/types';
 import {TSHIRT_PAINT_OUTFIT} from './human-tailoring';
@@ -47,7 +48,7 @@ export function apparelAppearance(pieces:readonly MaterialPile[]=[]) {
   const plate=pieces.find(p=>isSmithingApparel267(p.item)&&p.item.endsWith('-plate-armor'));
   const simple=pieces.find(p=>isSmithingApparel267(p.item)&&p.item.endsWith('-simple-helmet'));
   const recon=pieces.find(p=>p.item==='recon-armor'||p.item==='marine-armor'),top=plate??recon??outer??tribal??shirt,definition=top?APPAREL[top.item as ApparelItem]:undefined;
-  const topColor=garmentColor(top),shirtColor=garmentColor(shirt??tribal),outerColor=garmentColor(outer),hatColor=garmentColor(simple??hat??tuque??pieces.find(p=>p.item==='psychic-foil-helmet'||p.item==='marine-helmet'||p.item==='recon-helmet'||p.item==='flak-helmet'||p.item==='plasteel-flak-helmet'));
+  const topColor=garmentColor(top),shirtColor=garmentColor(shirt??tribal),outerColor=garmentColor(outer),hatColor=garmentColor(simple??hat??tuque??pieces.find(p=>p.item==='psychic-foil-helmet'||p.item==='marine-helmet'||p.item==='recon-helmet'||isMetalFlakHelmet503(p.item)));
   const vestActive=vest?.apparel?.activeColor383,vestTint=vestActive??vest?.apparel?.birthColor;
   const pantsTint=pants?.apparel?.activeColor383??pants?.apparel?.birthColor;
   const pantsColor=pantsTint?activeColor383(pants)??startingApparelTintHex256(pantsTint):garmentColor(pants);
@@ -55,7 +56,7 @@ export function apparelAppearance(pieces:readonly MaterialPile[]=[]) {
   const vestVisible=!!vest&&(!outer||APPAREL[outer.item as ApparelItem].family==='duster')&&!plate&&!recon;
   return {...utility417===undefined?{}:{utility417},marine:top?.item==='marine-armor',...(mask?{maskColor:garmentColor(mask)}:{}),shirt:!!shirt,tribal:!!tribal,jacket,tshirt:!!shirt&&APPAREL[shirt.item as ApparelItem].family==='tshirt',
     vest:vestVisible,
-    helmet:!!simple||pieces.some(p=>p.item==='psychic-foil-helmet'||p.item==='flak-helmet'||p.item==='plasteel-flak-helmet'||p.item==='recon-helmet'||p.item==='marine-helmet'),
+    helmet:!!simple||pieces.some(p=>p.item==='psychic-foil-helmet'||isMetalFlakHelmet503(p.item)||p.item==='recon-helmet'||p.item==='marine-helmet'),
     plateArmor:!!plate,simpleHelmet:!!simple,simpleHelmetColor:simple?hatColor??APPAREL[simple.item as ApparelItem].color:undefined,
     simpleHelmetMaterial:simple?SIMPLE_HELMET_ITEMS267.indexOf(simple.item as typeof SIMPLE_HELMET_ITEMS267[number])+1:0,
     plasteelHelmet:pieces.some(p=>p.item==='plasteel-flak-helmet'),
@@ -111,7 +112,7 @@ export function foldedApparel(item:ApparelItem) {
   // Schema 353: a creased crown on a wide brim, or a round crown on a narrow one.
   if(item.endsWith('-cowboy-hat'))return [{size:[.28,.16,.26],center:[0,.06,0],color},{size:[.60,.03,.52],center:[0,-.035,0],color}];
   if(item.endsWith('-bowler-hat'))return [{size:[.30,.19,.30],center:[0,.07,0],color},{size:[.42,.03,.40],center:[0,-.035,0],color}];
-  if(item==='flak-helmet'||item==='plasteel-flak-helmet')return [{size:[.34,.14,.33],center:[0,.04,0],color},
+  if(isMetalFlakHelmet503(item))return [{size:[.34,.14,.33],center:[0,.04,0],color},
     {size:[.42,.035,.36],center:[0,-.01,.03],color:0x424e51}];
   if(item==='recon-armor'||item==='marine-armor')return [{size:[.46,.16,.58],center:[0,0,0],color},{size:[.30,.04,.32],center:[0,.1,0],color:0x536a74}];
   if(item==='recon-helmet'||item==='marine-helmet')return [{size:[.36,.19,.35],center:[0,.025,0],color},

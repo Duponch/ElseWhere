@@ -5,6 +5,7 @@ import {drawStartingCandidate447} from './starting-candidate-birth-447.ts';
 import {WorldGenerationRandom} from './world-generation-random.ts';
 import {originalStartingGear496,originalStartingPawn496,originalStartingRelations496,type CapturedStartingBirths496} from './starting-draft-pawns-496.ts';
 import {validStartingGear496} from './starting-owned-apparel-496.ts';
+import {STARTING_RELATIVE_GEAR_SCHEMA_500} from './starting-relative-gear-54.ts';
 import {validStartingOriginalRequest256,type StartingOriginalRequest256} from './starting-original-request-256.ts';
 import {generateStartingCandidateRelationships} from './relationship-generation.ts';
 import {relationshipLinkCompare,type RelationshipState,type RelationshipPerson} from './relationship-state.ts';
@@ -33,7 +34,7 @@ const attachedWorlds=new WeakMap<World,StartingOriginalRoster256>();
 const owners=new WeakMap<StartingOriginalRoster256,RosterOwner256>();
 /** These are ACTUAL pre-map headers/owners from the world draft, not a local
  * World with fabricated cells. Caller owns the unpublished creation operation. */
-export interface StartingRosterBirthContext256 {version?:256|257|258|259|260|261|262|263|264|265|266|267|268|269|270|271|272|273|274|275|276|277|278|279|280|281|282|283|284|285|286|287|288|289|290|291|292|293|294|295|296|297|298|299|300|301|302|303|304|305|306|307|308|309|310|311|312|313|314|315|316|317|318|319|320|321|322|323|324|325|326|327|328|329|330|331|332|333|334|335|336|337|338|339|340|341|342|343|344|345|346|347|348|349|350|351|352|353|354|355|356|357|358|359|360|361|362|363|364|365|366|367|368|369|370|371|372|373|374|375|376|377|378|379|380|381|382|383|384|385|386|387|388|389|390|391|392|393|394|395|396|397|398|399|400|401|402|403|404|405|406|407|408|409|410|411|412|413|414|415|416|417|418|419|420|421|422|423|424|425|426|427|428|429 | 430 | 431 | 432 | 433 | 434 | 435 | 436 | 437 | 438 | 439 | 440 | 441 | 442 | 443 | 444 | 445 | 446 | 447 | 448 | 449 | 450 | 451 | 452 | 453 | 454 | 455 | 456 | 457 | 458 | 459 | 460 | 461 | 462 | 463 | 464 | 465 | 466 | 467 | 468 | 469 | 470 | 471 | 472 | 473 | 474 | 475 | 476 | 477 | 478 | 479 | 480 | 481 | 482 | 483 | 484 | 485 | 486 | 487 | 488 | 489 | 490 | 491 | 492 | 493 | 494 | 495 | 496 | 497 | 498;nextId:number;factions:WorldFactionRegistry256;relationships?:RelationshipState;knownPeople:ReadonlyMap<number,RelationshipPerson>;knownThingIds:ReadonlySet<number>;context:WorldGroupRecord['context'];absoluteCore:number;born496?:CapturedStartingBirths496}
+export interface StartingRosterBirthContext256 {version?:256|257|258|259|260|261|262|263|264|265|266|267|268|269|270|271|272|273|274|275|276|277|278|279|280|281|282|283|284|285|286|287|288|289|290|291|292|293|294|295|296|297|298|299|300|301|302|303|304|305|306|307|308|309|310|311|312|313|314|315|316|317|318|319|320|321|322|323|324|325|326|327|328|329|330|331|332|333|334|335|336|337|338|339|340|341|342|343|344|345|346|347|348|349|350|351|352|353|354|355|356|357|358|359|360|361|362|363|364|365|366|367|368|369|370|371|372|373|374|375|376|377|378|379|380|381|382|383|384|385|386|387|388|389|390|391|392|393|394|395|396|397|398|399|400|401|402|403|404|405|406|407|408|409|410|411|412|413|414|415|416|417|418|419|420|421|422|423|424|425|426|427|428|429 | 430 | 431 | 432 | 433 | 434 | 435 | 436 | 437 | 438 | 439 | 440 | 441 | 442 | 443 | 444 | 445 | 446 | 447 | 448 | 449 | 450 | 451 | 452 | 453 | 454 | 455 | 456 | 457 | 458 | 459 | 460 | 461 | 462 | 463 | 464 | 465 | 466 | 467 | 468 | 469 | 470 | 471 | 472 | 473 | 474 | 475 | 476 | 477 | 478 | 479 | 480 | 481 | 482 | 483 | 484 | 485 | 486 | 487 | 488 | 489 | 490 | 491 | 492 | 493 | 494 | 495 | 496 | 497 | 498 | 499 | 500 | 501 | 502 | 503 | 504 | 505;nextId:number;factions:WorldFactionRegistry256;relationships?:RelationshipState;knownPeople:ReadonlyMap<number,RelationshipPerson>;knownThingIds:ReadonlySet<number>;context:WorldGroupRecord['context'];absoluteCore:number;born496?:CapturedStartingBirths496}
 /** Prepare the originals before terrain, taking the real people from the
  * chooser. Programmatic and provisional imports still construct on demand. */
 export function constructDeliveredStartingOriginalRoster256(request:StartingOriginalRequest256,input:StartingRosterBirthContext256):StartingOriginalRoster256 {
@@ -65,7 +66,7 @@ export function constructDeliveredStartingOriginalRoster256(request:StartingOrig
   const c={...input.context,tick:0,nextId};const errors=[...validateDetachedPawnRecordShape(pawn as unknown as Record<string,unknown>,c,version,0),...validatePawnHealthRecord(pawn,{...c,schemaVersion:version})];if(errors.length)throw Error('Adapted original constructor refused: '+errors[0]);bySerial.set(d.serial,entry);
  }
  const ordered=request.roster.map(d=>bySerial.get(d.serial)!),selected=ordered.slice(0,request.selected.length),reserves=ordered.slice(request.selected.length),allocated=new Map(ordered.map(e=>[e.serial,e.pawn.id]));
- const origin=input.born496?originalStartingRelations496(input.born496):undefined;
+ const origin=input.born496?originalStartingRelations496(input.born496,version):undefined;
  const additions=origin?.relationships.links??generateStartingCandidateRelationships(request.seed,selected.map(e=>({id:e.serial,age:e.pawn.age,...e.pawn.traits?{traits:e.pawn.traits}:{},...e.pawn.appearance?{appearance:e.pawn.appearance}:{}})),version).links.map(link=>{
   const a=allocated.get(link.aId)!,b=allocated.get(link.bId)!;return {...link,aId:Math.min(a,b),bId:Math.max(a,b)};
  });
@@ -78,14 +79,17 @@ export function constructDeliveredStartingOriginalRoster256(request:StartingOrig
   suspendWorldPawnGoods259(row,0,version);
   const plan=preparePassedToWorld256(worldPawns,row,input.factions,{float:()=>{throw Error('StartingPawnLeftBehind must not consume faction RNG');}});if(!plan.ok)throw Error(plan.reason);plan.commit();
  }
- for(const {pawn,factionId} of origin?.relatives??[]){
+ for(const {pawn,factionId,items500} of origin?.relatives??[]){
   if(pawn.id>=nextId||ids.has(pawn.id)||people.has(pawn.id))throw Error('A born relative already has a human owner');
   ids.add(pawn.id);
   const dead=pawn.state==='dead'||!!pawn.health?.death;
   people.set(pawn.id,{id:pawn.id,name:pawn.name,status:dead?'dead':'away'});
   constructHumanConditionMind256(pawn,version);
-  const row:WorldPawnOwner256={kind:'human',actor:pawn,items:[],packed:[],factionId,originMapId:null,originUnrecorded391:true,
+  if(items500&&version<STARTING_RELATIVE_GEAR_SCHEMA_500)throw Error('Les affaires du proche sont postérieures à la naissance de ce monde.');
+  for(const item of items500??[]){if(item.id>=nextId||ids.has(item.id))throw Error('Une affaire du proche a déjà un propriétaire.');ids.add(item.id);}
+  const row:WorldPawnOwner256={kind:'human',actor:pawn,items:items500??[],packed:[],factionId,originMapId:null,originUnrecorded391:true,
    context:structuredClone(input.context),clockCore:0,enteredAtAbsCore:input.absoluteCore,mode:dead?'dead':'active'};
+  suspendWorldPawnGoods259(row,0,version);
   const plan=preparePassedToWorld256(worldPawns,row,input.factions,{float:()=>{throw Error('Le proche devait déjà être soigné à la naissance.');}},{situation:'Free',extraHomeFactionId:factionId,version});
   if(!plan.ok)throw Error(plan.reason);plan.commit();relatives.push(plan.row);
  }

@@ -2,6 +2,7 @@ import {UTILITY_ITEMS_416,UTILITY_APPAREL_416,type UtilityApparel416} from './ut
 /** Pure item/coverage/stat definitions. Keep catalogue initialization independent of medical, work and production runtime cycles. */
 import {apparelCoverage,type ApparelCoverage,type ArmorRatings} from './armor.ts';
 import {SMITHING_APPAREL_DEFINITIONS267,type SmithingApparel267,type ArmorStuff267} from './smithing-apparel-267.ts';
+import {METAL_FLAK_HELMET_DEFINITIONS_503,type NewMetalFlakHelmetItem503} from './metal-flak-helmet-503.ts';
 import {FABRIC_TEXTILES308,TEXTILE_MATERIALS308,TEXTILE_MATERIAL_FACTS308,TEXTILE_APPAREL_ITEMS308,type TextileApparelItem308,type TextileMaterial308} from './textile-apparel-308.ts';
 import {DEVILSTRAND_FABRIC_358} from './devilstrand-358.ts';
 import {SPACER_FABRICS_383,SPECIAL_TEXTILE_MATERIALS_383,SPECIAL_TEXTILE_FACTS_383,SPECIAL_APPAREL_ITEMS_383,isSpecialTextileMaterial383,type SpecialApparelItem383,type SpecialTextileMaterial383} from './special-textiles-383.ts';
@@ -135,10 +136,11 @@ const HAT_SET353=new Set<unknown>(HAT_ITEMS353);
 export const isHatItem353=(value:unknown):value is HatItem353=>HAT_SET353.has(value);
 /** Core SocialImpact offsets while worn: cowboy +0.10, bowler +0.15. */
 export const HAT_SOCIAL_IMPACT353:Readonly<Record<HatFamily353,number>>=Object.freeze({'cowboy-hat':.1,'bowler-hat':.15,hood:.2});
-export type ApparelItem=`${ApparelMaterial}-${Exclude<ApparelFamily,'tuque'|'cloth-mask'|'tribal-headdress'|'war-veil'>}`|'cloth-tuque'|'muffalo-wool-tuque'|TextileApparelItem308|DevilstrandBaseApparel358|SpecialApparelItem383|'flak-vest'|'flak-helmet'|'recon-helmet'|'shield-belt'|'marine-armor'|'marine-helmet'|'psychic-foil-helmet'|'recon-armor'|'flak-pants'|'flak-jacket'|'plasteel-flak-helmet'|SmithingApparel267|ClothMaskItem|TribalHeaddressItem400|WarVeil402|UtilityApparel416;
+export type ApparelItem=`${ApparelMaterial}-${Exclude<ApparelFamily,'tuque'|'cloth-mask'|'tribal-headdress'|'war-veil'>}`|'cloth-tuque'|'muffalo-wool-tuque'|TextileApparelItem308|DevilstrandBaseApparel358|SpecialApparelItem383|'flak-vest'|'flak-helmet'|'recon-helmet'|'shield-belt'|'marine-armor'|'marine-helmet'|'psychic-foil-helmet'|'recon-armor'|'flak-pants'|'flak-jacket'|'plasteel-flak-helmet'|NewMetalFlakHelmetItem503|SmithingApparel267|ClothMaskItem|TribalHeaddressItem400|WarVeil402|UtilityApparel416;
 /** Existing cloth ids stay canonical so old saves and reservations retain identity. */
 export const APPAREL:Readonly<Record<ApparelItem,ApparelDefinition>> = Object.freeze({
   ...SMITHING_APPAREL_DEFINITIONS267,
+  ...METAL_FLAK_HELMET_DEFINITIONS_503,
   ...Object.fromEntries(APPAREL_MATERIALS.map(m=>[`${m}-robe`,textileDefinition('robe',m)])) as Record<Robe402,ApparelDefinition>,
   ...Object.fromEntries(CLOTH_MASK_MATERIALS.map(m=>[`${m}-war-veil`,textileDefinition('war-veil',m)])) as Record<WarVeil402,ApparelDefinition>,
   'foxfur-tribalwear': textileDefinition('tribalwear','foxfur'),

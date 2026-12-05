@@ -27,6 +27,8 @@ import { SCHEMA_VERSION,type MaterialPile,type Pawn,type WorkType } from './type
 import {NATIVE_STARTING_HUMAN_SCHEMA_496,renameStartingHuman496} from './native-human-identity-256.ts';
 import {makeStartingApparel496,makeStartingInventory496,validStartingGear496} from './starting-owned-apparel-496.ts';
 import type {StartingChemical447} from './starting-addictions-447.ts';
+import {STARTING_LOOSE_POSSESSIONS_SCHEMA_501,type StartingPossession501} from './starting-possessions-501.ts';
+import {drawPawnStartingPossessions501,validStartingPossessionsReceipt501} from './starting-possession-defs-501.ts';
 
 export const STARTING_CANDIDATE_COUNT=8;
 export const STARTING_PARTY_COUNT=3;
@@ -52,6 +54,9 @@ export interface StartingCandidateDescriptor {
   afterGearCounter496?:number;
   /** Transient view of the draft's real apparel owners. */
   birthGear496?:MaterialPile[];
+  /** Def/count receipts surviving the final GeneratePossessions pass. */
+  possessions501?:readonly StartingPossession501[];
+  afterPossessionsCounter501?:number;
   /** Same immutable external bank and past-name inputs for every replay. */
   nameContext?:StartingNameContext;
 }
@@ -84,13 +89,15 @@ function validDescriptors(value:unknown,count:number):value is StartingCandidate
 }
 export const validStartingCandidateName=(value:unknown):value is string=>typeof value==='string'&&value.length>0&&value.length<=STARTING_CANDIDATE_NAME_MAX&&value.trim()===value&&!/[\u0000-\u001f\u007f-\u009f]/u.test(value);
 export function validStartingCandidateDescriptor(value:unknown):value is StartingCandidateDescriptor {
-  if(!object(value)||!exactKeys(value,['serial','generation'],['nameOverride','birthCounter447','birthId496','relationsCounter496','afterGearCounter496','birthGear496','nameContext'])
+  if(!object(value)||!exactKeys(value,['serial','generation'],['nameOverride','birthCounter447','birthId496','relationsCounter496','afterGearCounter496','birthGear496','possessions501','afterPossessionsCounter501','nameContext'])
     ||!Number.isInteger(value.serial)||Number(value.serial)<1||Number(value.serial)>STARTING_CANDIDATE_COUNT||!uint32(value.generation))return false;
   if(Object.hasOwn(value,'birthCounter447')&&!uint32(value.birthCounter447))return false;
   if(Object.hasOwn(value,'birthId496')&&(!Number.isSafeInteger(value.birthId496)||Number(value.birthId496)<1||!Object.hasOwn(value,'birthCounter447')))return false;
   if(Object.hasOwn(value,'relationsCounter496')&&(!Object.hasOwn(value,'birthId496')||!uint32(value.relationsCounter496)||value.relationsCounter496<=Number(value.birthCounter447)))return false;
   if(Object.hasOwn(value,'afterGearCounter496')&&(!Object.hasOwn(value,'birthGear496')||!uint32(value.afterGearCounter496)||value.afterGearCounter496<=Number(value.relationsCounter496??value.birthCounter447)))return false;
   if(Object.hasOwn(value,'birthGear496')&&(!Object.hasOwn(value,'birthId496')||!validStartingGear496(value.birthGear496,Number(value.birthId496),SCHEMA_VERSION)))return false;
+  if(Object.hasOwn(value,'possessions501')!==Object.hasOwn(value,'afterPossessionsCounter501'))return false;
+  if(Object.hasOwn(value,'possessions501')&&(!uint32(value.afterGearCounter496)||!uint32(value.afterPossessionsCounter501)||value.afterPossessionsCounter501<value.afterGearCounter496||!validStartingPossessionsReceipt501(value.possessions501)))return false;
   if(Object.hasOwn(value,'nameContext')&&(!Object.hasOwn(value,'birthCounter447')||!validStartingNameContext(value.nameContext)))return false;
   return !Object.hasOwn(value,'nameOverride')||validStartingCandidateName(value.nameOverride);
 }
@@ -112,6 +119,7 @@ export interface StartingCandidateBirthOwner496 {
  names?(context:StartingNameContext|undefined):StartingNameContext|undefined;
  relations?(pawn:Pawn,scenario:ClassicScenarioSelection436,random:WorldGenerationRandom,context?:StartingNameContext):StartingNameState490|undefined;
  reject?(id:number):void;
+ clearInitialTeam?():void;
  retain(descriptor:StartingCandidateDescriptor,pawn:Pawn,end:number,nameState:StartingNameState490|undefined,gear:MaterialPile[]):void;
  frontier():{end:number;nameState:StartingNameState490|undefined};
 }
@@ -149,7 +157,7 @@ export function createStartingCandidateRoster(seed:number,rules:StartingCandidat
 }
 /** One actual stream generates the chosen team, whole-team renewals, then
  * reserves. Each descriptor captures the boundary of its own admitted birth. */
-function nextStreamCandidate447(random:WorldGenerationRandom,serial:number,generation:number,rules:StartingCandidateRules,version:number=SCHEMA_VERSION,nameContext?:StartingNameContext,onNameState490?:(state:StartingNameState490)=>void):StartingCandidateDescriptor {
+function nextStreamCandidate447(random:WorldGenerationRandom,serial:number,generation:number,rules:StartingCandidateRules,version:number=SCHEMA_VERSION,nameContext?:StartingNameContext,onNameState490?:(state:StartingNameState490)=>void,added=false):StartingCandidateDescriptor {
  const scenario=rules.scenario??'crashlanded';
  let currentContext=nameContext;
  for(let attempt=0;attempt<120;attempt++){
@@ -171,7 +179,14 @@ function nextStreamCandidate447(random:WorldGenerationRandom,serial:number,gener
    if(gear)gear.push(...makeStartingInventory496(pawn,scenario,random,addictions,()=>owner!.allocate()));
    const afterGearCounter496=gear?random.state.counter:undefined;
    if(gear)finishStartingBirthScenario496(pawn,scenario,random);
-   const descriptor={serial,generation,birthCounter447,...birthId496!==undefined?{birthId496}:{},...relationsCounter496!==undefined?{relationsCounter496}:{},...gear?{birthGear496:gear,afterGearCounter496}:{},...actualContext?{nameContext:actualContext}:{}};
+   let possessions501:StartingPossession501[]|undefined;
+   if(gear&&version>=STARTING_LOOSE_POSSESSIONS_SCHEMA_501){
+    // AddNewPawn regenerates the receipt after inserting the original. A
+    // replacement in an existing slot keeps NewGeneratedStartingPawn's pass.
+    if(added)drawPawnStartingPossessions501(pawn,scenario,addictions,random);
+    possessions501=drawPawnStartingPossessions501(pawn,scenario,addictions,random).possessions;
+   }
+   const descriptor={serial,generation,birthCounter447,...birthId496!==undefined?{birthId496}:{},...relationsCounter496!==undefined?{relationsCounter496}:{},...gear?{birthGear496:gear,afterGearCounter496}:{},...possessions501?{possessions501,afterPossessionsCounter501:random.state.counter}:{},...actualContext?{nameContext:actualContext}:{}};
    owner?.retain(descriptor,pawn,random.state.counter,nextState,gear??[]);return descriptor;
   }
   owner?.reject?.(pawn.id);
@@ -190,10 +205,15 @@ function createStreamRoster447(seed:number,rules:StartingCandidateRules,version:
  const captureState=(state:StartingNameState490)=>{nameState=state;};
  const worldNames=rules.worldNames491?freezeStartingWorldNames491(rules.worldNames491):undefined;
  const context=(serial?:number)=>bank?nameContextForRoster(seed,roster,bank,version,scenario,serial,nameState,worldNames):undefined;
- for(let index=0;index<count;index++)roster.push(nextStreamCandidate447(random,index+1,0,rules,version,context(),captureState));
- for(let attempt=0;attempt<20&&startingPartyMissingWork(seed,roster,scenario,version).length;attempt++)
-  for(let index=0;index<count;index++)roster[index]=nextStreamCandidate447(random,index+1,roster[index]!.generation+1,rules,version,context(index+1),captureState);
- for(let index=count;index<STARTING_CANDIDATE_COUNT;index++)roster.push(nextStreamCandidate447(random,index+1,0,rules,version,context(),captureState));
+ for(let index=0;index<count;index++)roster.push(nextStreamCandidate447(random,index+1,0,rules,version,context(),captureState,true));
+ for(let attempt=0;attempt<20&&startingPartyMissingWork(seed,roster,scenario,version).length;attempt++){
+  if(version>=STARTING_LOOSE_POSSESSIONS_SCHEMA_501&&rules.births496?.clearInitialTeam){
+   const generations=roster.map(row=>row.generation);
+   rules.births496.clearInitialTeam();roster.length=0;
+   for(let index=0;index<count;index++)roster.push(nextStreamCandidate447(random,index+1,generations[index]!+1,rules,version,context(),captureState,true));
+  }else for(let index=0;index<count;index++)roster[index]=nextStreamCandidate447(random,index+1,roster[index]!.generation+1,rules,version,context(index+1),captureState);
+ }
+ for(let index=count;index<STARTING_CANDIDATE_COUNT;index++)roster.push(nextStreamCandidate447(random,index+1,0,rules,version,context(),captureState,true));
  return roster;
 }
 /** Snapshot exactly the current chooser's other names. Every birth stores

@@ -29,9 +29,10 @@ function workshop(){
 const garment=(item:keyof typeof APPAREL,id=1):MaterialPile=>({id,kind:'apparel',item,quantity:1,owner:{type:'ground',x:1,z:1},apparel:newApparelState(item)});
 
 test('every Core leather and wool is a tailoring material with its Core stuff powers',()=>{
-  // 7 historical + 15 from 308, then devilstrand (schema 358).
-  expect(APPAREL_MATERIALS.filter(m=>!isSpecialTextileMaterial383(m))).toHaveLength(23);
-  expect(TEXTILE_APPAREL_ITEMS308).toHaveLength(15*5+3);
+  // 7 historical + 15 from 308, devilstrand (358), then sheep wool (454).
+  expect(APPAREL_MATERIALS.filter(m=>!isSpecialTextileMaterial383(m))).toHaveLength(24);
+  expect(TEXTILE_APPAREL_ITEMS308).toHaveLength(16*5+4);
+  expect(TEXTILE_APPAREL_ITEMS308).toEqual(expect.arrayContaining(['sheep-wool-shirt','sheep-wool-tuque']));
   for(const item of TEXTILE_APPAREL_ITEMS308){expect(APPAREL[item]).toBeDefined();expect(ITEM_DEFINITIONS[item].kind).toBe('apparel');}
   // Bear leather parka: cold 20 x 2, sharp 1.12 x 0.2, 180 HP x 1.3.
   expect(APPAREL['bear-leather-parka']).toMatchObject({hitPoints:234,coldInsulation:40,heatInsulation:0,material:'bear-leather',family:'parka'});
@@ -45,7 +46,7 @@ test('every Core leather and wool is a tailoring material with its Core stuff po
   // The tuque takes fabric only.
   for(const m of FABRIC_TEXTILES308)expect(tailoringMaterialAllowed('tuque',m)).toBe(true);
   expect(tailoringMaterialAllowed('tuque','wolf-leather')).toBe(false);expect(()=>apparelItemFor('tuque','wolf-leather')).toThrow(RangeError);
-  expect(PRODUCTION_RECIPES.tuque.inputs.filter(m=>!isSpecialTextileMaterial383(m))).toEqual(['cloth','muffalo-wool','alpaca-wool','bison-wool','megasloth-wool','devilstrand']);
+  expect(PRODUCTION_RECIPES.tuque.inputs.filter(m=>!isSpecialTextileMaterial383(m))).toEqual(['cloth','muffalo-wool','alpaca-wool','bison-wool','megasloth-wool','sheep-wool','devilstrand']);
 });
 
 test('market value follows the Core cost: stuff count times stuff value plus work',()=>{
@@ -92,7 +93,10 @@ test('migration 307 -> 308: policies that allowed plain leather or muffalo wool 
   const migrated=deserializeWorld(old);
   const all=migrated.apparelPolicies![0]!,clothOnly=migrated.apparelPolicies![2]!;
   expect(all.allowedItems).toEqual(expect.arrayContaining(['dog-leather-shirt','wolf-leather-parka','alpaca-wool-tuque','megasloth-wool-pants']));
-  expect(all.allowedMaterials).toEqual(expect.arrayContaining([...TEXTILE_MATERIALS308]));
+  expect(all.allowedMaterials).toEqual(expect.arrayContaining(TEXTILE_MATERIALS308.filter(material=>material!=='sheep-wool')));
+  // Schema 308 added its own textiles. The later number-only step to 454 does not add sheep wool to old policies.
+  expect(all.allowedMaterials).not.toContain('sheep-wool');
+  expect(all.allowedItems.some(item=>item.startsWith('sheep-wool-'))).toBe(false);
   // Then migration 311 -> 312 adds the T-shirt of an allowed shirt.
   expect(clothOnly.allowedItems).toEqual(['cloth-shirt','cloth-tshirt']);expect(clothOnly.allowedMaterials).toEqual(['cloth']);
   expect(validateWorld(migrated)).toEqual([]);

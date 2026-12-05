@@ -3,6 +3,7 @@ import {isCarpetFloor355,carpetColor355} from '../sim/carpet-355';
 import {drawCatalogueArtwork} from './picto-catalogue-artwork';
 import {drawStrawberry435} from './strawberry-artwork-435';
 import {drawDaylily455} from './daylily-artwork-455';
+import {drawMetalFlakHelmetArtwork503} from './metal-flak-helmet-artwork-503.ts';
 
 /** One original drawing per semantic symbol, shared by Canvas, SVG and atlases.
  * Coordinates are authored, not randomly displaced at paint time. Slightly
@@ -120,7 +121,8 @@ export function pictoArtwork(input:string):PictoArtwork|undefined {
   if(!definition){cache.set(original,null);return;}
   item=true;color='#'+definition.color.toString(16).padStart(6,'0');id=key;
   unfinished=id.startsWith('unfinished-');if(unfinished){id=id.slice(11);if(id==='gun')id='revolver';if(id==='prosthetic')id='prosthetic-arm';if(id==='component')id='component';if(id==='bow')id='unfinished-bow';}
-  if(/-meat$/.test(id))id='meat';else if(/-corpse$/.test(id)){animal(d,id,color);d.line([[44,6],[55,17]],2.2,P.red);d.line([[44,17],[55,6]],2.2,P.red);id='drawn';}
+  if(drawMetalFlakHelmetArtwork503(d,id,P))id='drawn';
+  else if(/-meat$/.test(id))id='meat';else if(/-corpse$/.test(id)){animal(d,id,color);d.line([[44,6],[55,17]],2.2,P.red);d.line([[44,17],[55,6]],2.2,P.red);id='drawn';}
   else if(/^(chicken|goose)-egg-/.test(id))id=id.slice(0,id.indexOf('-egg-')+4);
   else if(/-egg(?:-(?:un)?fertilized)?$/.test(id)||id==='egg')id='egg';
   else if(/-(tshirt|shirt|jacket|tribalwear|parka|pants|duster|tuque|cowboy-hat|bowler-hat|plate-armor|simple-helmet|flak-helmet|hood|tribal-headdress|cloth-mask|robe|war-veil|war-mask)$/.test(id))id=id.match(/-(tshirt|shirt|jacket|tribalwear|parka|pants|duster|tuque|cowboy-hat|bowler-hat|plate-armor|simple-helmet|flak-helmet|hood|tribal-headdress|cloth-mask|robe|war-veil|war-mask)$/)![1]!;

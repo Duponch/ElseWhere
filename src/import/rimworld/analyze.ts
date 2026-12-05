@@ -1,6 +1,8 @@
+import {metalFlakHelmetFromCoreStuff503} from '../../sim/metal-flak-helmet-503.ts';
 /** Step 1: reads a RimWorld save and says, family by family, what Elsewhere
  * can represent (exact), what it adapts (and how), and what it leaves out.
  * No Elsewhere world is built; this runs in a browser worker or in Node. */
+import {metalKnifeFromCoreStuff502} from '../../sim/metal-knife-content-502.ts';
 import {importedBackground426} from './import-background-426.ts';
 import {SCHEMA_VERSION} from '../../sim/types.ts';
 import {readRwsSave,saveCompatibility,decodeDefGrid,readThing,type RwsSave,type RwsThing} from './rws-save.ts';
@@ -38,12 +40,13 @@ function tally<T>(notes:ImportNotes,family:Family,def:string,m:DefMapping<T>|und
 function analyzeGear(notes:ImportNotes,t:RwsThing):boolean {
  const label=t.stuff?`${t.def} (${t.stuff})`:t.def;
  if(Object.hasOwn(APPAREL_MAP,t.def)){
-  if(t.def==='Apparel_AdvancedHelmet'&&t.stuff==='Plasteel')tally(notes,'apparel',label,{to:'plasteel-flak-helmet'});
+  const flak=t.def==='Apparel_AdvancedHelmet'?metalFlakHelmetFromCoreStuff503(t.stuff):undefined;
+  if(flak)tally(notes,'apparel',label,{to:flak});
   else{const m=lookup(APPAREL_MAP,t.def)!;tally(notes,'apparel',label,m,to=>'family' in to?to.family:'armor' in to?to.armor:to.item,1,mappingStatus(m)==='exact'?undefined:'model');}
   return true;
  }
  if(Object.hasOwn(WEAPON_MAP,t.def)){
-  if(t.def==='MeleeWeapon_Knife'&&t.stuff==='Plasteel')tally(notes,'weapons',label,{to:'plasteel-knife'});
+  if(t.def==='MeleeWeapon_Knife'&&metalKnifeFromCoreStuff502(t.stuff))tally(notes,'weapons',label,{to:metalKnifeFromCoreStuff502(t.stuff)!});
   else if(t.def==='MeleeWeapon_Knife'&&t.stuff==='Jade')tally(notes,'weapons',label,{to:'jade-knife'});
   else{const m=lookup(WEAPON_MAP,t.def)!;tally(notes,'weapons',label,m,to=>'family' in to?to.family:to.item,1,mappingStatus(m)==='exact'?undefined:'model');}
   return true;

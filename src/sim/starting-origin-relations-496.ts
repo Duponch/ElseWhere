@@ -1,7 +1,7 @@
-import {captureRelationshipIndex,relationshipLinkCompare,type RelationshipKind,type RelationshipLink,type RelationshipState} from './relationship-state.ts';
+import {COMPLETE_DIRECT_RELATIONS_SCHEMA_499,captureRelationshipIndex,relationshipLinkCompare,type RelationshipKind,type RelationshipLink,type RelationshipState} from './relationship-state.ts';
 import {WorldGenerationRandom} from './world-generation-random.ts';
 import type {StartingNameTriple} from './starting-name-bank.ts';
-import type {Pawn} from './types.ts';
+import type {MaterialPile,Pawn} from './types.ts';
 
 const f=Math.fround;
 export type OriginRelation496='parent'|'child'|'sibling'|'spouse'|'fiance'|'lover'|'ex-spouse'|'ex-lover';
@@ -15,7 +15,7 @@ const formerKinds:readonly RelationshipKind[]=['ex-spouse','ex-lover'];
  * order is the World/temporary discovery order used for generation samples. */
 export interface OriginPerson496 {
  pawn:Pawn;factionId:number|null;player:boolean;tech:number;
- name?:StartingNameTriple;birthLastName?:string;generating?:true;initialTreatments496?:number;chronologicalCore?:number;
+ name?:StartingNameTriple;birthLastName?:string;generating?:true;initialTreatments496?:number;chronologicalCore?:number;items500?:MaterialPile[];
 }
 export interface OriginRelations496 {
  people:OriginPerson496[];
@@ -160,11 +160,12 @@ export function drawOriginRelation496(state:OriginRelations496,generated:OriginP
  for(const {choice,weight} of weighted){if(weight<=0)continue;cumulative=f(cumulative+weight);if(cumulative>=roll)return choice;}
  return weighted.findLast(row=>row.weight>0)?.choice;
 }
-/** Preserve every generated ticket in the transient graph. Its closest
- * consanguine couples remain an explicit local representation frontier. */
-export function captureRepresentedOriginRelationships496(state:OriginRelations496):{relationships:RelationshipState;adaptations:OriginRelationAdaptation496[]} {
- const index=captureRelationshipIndex({links:state.links}),adaptations:OriginRelationAdaptation496[]=[];
- const links=state.links.filter(link=>{
+/** Preserve every direct Core fact, including when a pair has more than one
+ * type. Historical schemas keep the admission rules of their own graph. */
+export function captureRepresentedOriginRelationships496(state:OriginRelations496,version:number):{relationships:RelationshipState;adaptations:OriginRelationAdaptation496[]} {
+ const index=version<COMPLETE_DIRECT_RELATIONS_SCHEMA_499?captureRelationshipIndex({links:state.links}):undefined;
+ const adaptations:OriginRelationAdaptation496[]=[];
+ const links=(index?state.links.filter(link=>{
   if(link.kind==='parent'||link.kind==='sibling')return true;
   let reason:string|undefined;
   if(index.kinds(link.aId,link.bId).some(kind=>kind==='parent'||kind==='child'||kind==='sibling'))reason='Le couple consanguin tiré par Core dépasse les parentés proches admises par le graphe persistant.';
@@ -173,7 +174,7 @@ export function captureRepresentedOriginRelationships496(state:OriginRelations49
   if(!reason&&link.kind==='ex-lover'&&(pair.includes('lover')||pair.includes('fiance')))reason='Le lien amoureux repris conserve son présent et son ancien lien direct reste adapté.';
   if(!reason)return true;
   adaptations.push({kind:link.kind,aId:link.aId,bId:link.bId,reason});return false;
- }).map(link=>({...link})).sort(relationshipLinkCompare);
+ }):state.links).map(link=>({...link})).sort(relationshipLinkCompare);
  for(const [key] of state.marriageNames??[]){
   const [aId,bId]=key.split(':').map(Number);
   if(links.some(link=>link.kind==='fiance'&&link.aId===aId&&link.bId===bId))adaptations.push({kind:'fiance',aId,bId,reason:'Le choix de patronyme de la future cérémonie est tiré dans le brouillon et reste adapté à la reprise de son pilote.'});

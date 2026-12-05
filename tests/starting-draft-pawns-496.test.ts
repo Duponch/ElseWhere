@@ -39,7 +39,7 @@ test.each(['crashlanded','lost-tribe','rich-explorer','naked-brutality'] as cons
  const actualBirths=request.roster.map(descriptor=>observed.births.find(row=>row.id===descriptor.birthId496)!);
  expect(actualBirths.every(Boolean)).toBe(true);
  const capture=captureStartingDraftBirths496(d,request)!;
- const origin=originalStartingRelations496(capture);
+ const origin=originalStartingRelations496(capture,SCHEMA_VERSION);
  const beforeTransfer=observed.births.length;
  const originals=constructDeliveredStartingOriginalRoster256(request,{version:SCHEMA_VERSION,nextId:d.nextThingId,factions:d.factions,knownPeople:new Map(),knownThingIds:new Set(),context:{seed:123,width:250,height:250},absoluteCore:3600000,born496:capture});
  expect(observed.births).toHaveLength(beforeTransfer);
@@ -63,7 +63,8 @@ test('reroll owns fresh real identities and reorder/name changes keep all other 
  const oldBirths=new Map(initial.roster.map(descriptor=>[descriptor.serial,observed.births.find(row=>row.id===descriptor.birthId496)!.pawn]));
  const oldFrontier=d.nextThingId,selected=initial.roster[0]!,changed=initial.roster.map(row=>row.serial===2?{...row,nameOverride:'Nom choisi'}:row);
  const last=initial.roster.reduce((a,b)=>a.birthCounter447!>b.birthCounter447!?a:b);
- const lastEnd=last.afterGearCounter496;
+ const lastEnd=last.afterPossessionsCounter501;
+ expect(lastEnd).toBeGreaterThan(last.afterGearCounter496!);
  const renewed=rerollStartingDraftPawns496(d,changed,selected.serial);
  expect(observed.births.find(row=>row.id===oldFrontier)?.start).toBe(lastEnd);
  expect(renewed.roster[0]!.birthId496).toBeGreaterThanOrEqual(oldFrontier);expect(d.nextThingId).toBeGreaterThan(oldFrontier);
@@ -85,6 +86,24 @@ test('a forged, stale or foreign receipt cannot replace any prepared candidate',
  expect(()=>captureStartingDraftBirths496(draft(),renewed)).toThrow(/possédées/);
  expect(()=>constructDeliveredStartingOriginalRoster256(renewed,{version:SCHEMA_VERSION,nextId:d.nextThingId,factions:d.factions,knownPeople:new Map(),knownThingIds:new Set(),context:{seed:123,width:250,height:250},absoluteCore:3600000})).toThrow(/actual world owner/);
  expect(captureStartingDraftBirths496(d,renewed)).toBeDefined();
+});
+test('a born relative transfers the same apparel objects to its actual off-map owner',()=>{
+ for(const seed of [81337,343017,...Array.from({length:24},(_,i)=>i+1)]){
+  const d=draft('crashlanded',seed),request=prepareStartingDraftPawns496(d,'crashlanded',{seed,startingNames:handMadeStartingNames()});
+  const capture=captureStartingDraftBirths496(d,request)!;
+  const origin=originalStartingRelations496(capture,SCHEMA_VERSION);
+  const clothed=origin.relatives.find(person=>person.items500?.some(p=>p.owner.type==='apparel'));
+  if(!clothed)continue;
+  const born=clothed.items500!,ids=born.map(item=>item.id);
+  const originals=constructDeliveredStartingOriginalRoster256(request,{version:SCHEMA_VERSION,nextId:d.nextThingId,factions:d.factions,knownPeople:new Map(),knownThingIds:new Set(),context:{seed:seed,width:250,height:250},absoluteCore:3600000,born496:capture});
+  const owner=originals.worldPawns.owners.find(row=>row.actor===clothed.pawn);
+  expect(owner?.items).toBe(born);
+  expect(owner?.items.map(item=>item.id)).toEqual(ids);
+  expect(ids.every(id=>id>clothed.pawn.id&&id<d.nextThingId)).toBe(true);
+  expect(originals.all.every(row=>row.items.every(item=>!ids.includes(item.id)))).toBe(true);
+  return;
+ }
+ throw Error('Aucun parent équipé dans les naissances de contrôle.');
 });
 test('preparation payloads reject fields and accessors before reading them',()=>{
  expect(validStartingPawnsPreparation496({seed:0})).toBe(true);expect(validStartingPawnsPreparation496({seed:0,births496:{}})).toBe(false);

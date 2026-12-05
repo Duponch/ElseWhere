@@ -4,6 +4,8 @@ import {startingPawn} from '../src/sim/starting-pawns.ts';
 import {HUMAN_YEAR_TICKS} from '../src/sim/human-age.ts';
 import {WorldGenerationRandom} from '../src/sim/world-generation-random.ts';
 import {drawStartingShuffledName} from '../src/sim/starting-name-bank.ts';
+import {COMPLETE_DIRECT_RELATIONS_SCHEMA_499,relationshipLinkCompare} from '../src/sim/relationship-state.ts';
+import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {handMadeStartingNames} from './helpers/hand-made-starting-names.ts';
 
 const person=(id:number,years:number,sex:'male'|'female'='male',player=true):OriginPerson496=>{
@@ -69,19 +71,21 @@ test('a new spouse inherits eligible children by actual parent links, while a sa
  createOriginRelation496(state,second,{person:mother,kind:'spouse'},same,noCreate);
  expect(same.value).not.toHaveBeenCalled();expect(same.integer).toHaveBeenCalledOnce();
 });
-test('a drawn consanguine couple stays in the transient Core graph and is declared at the persistent representation frontier',()=>{
+test('a drawn consanguine couple is retained from the exact direct-relations schema only',()=>{
  const father=person(10,48),child=person(11,18),state:OriginRelations496={people:[father,child],links:[{kind:'parent',aId:11,bId:10,recordedAt:0},{kind:'ex-lover',aId:10,bId:11,recordedAt:0}]};
- const captured=captureRepresentedOriginRelationships496(state);
+ const captured=captureRepresentedOriginRelationships496(state,COMPLETE_DIRECT_RELATIONS_SCHEMA_499-1);
  expect(captured.relationships.links).toEqual([{kind:'parent',aId:11,bId:10,recordedAt:0}]);
  expect(captured.adaptations).toEqual([{kind:'ex-lover',aId:10,bId:11,reason:expect.stringMatching(/consanguin/)}]);
  expect(state.links).toHaveLength(2);
+ expect(captureRepresentedOriginRelationships496(state,SCHEMA_VERSION)).toEqual({relationships:{links:state.links},adaptations:[]});
 });
-test('a renewed Core lover keeps the present link and declares the older direct ex-lover entry',()=>{
+test('a renewed Core lover keeps the current and historical links at the persistent boundary',()=>{
  const first=person(10,48),second=person(11,45,'female'),state:OriginRelations496={people:[first,second],links:[{kind:'ex-lover',aId:10,bId:11,recordedAt:0},{kind:'lover',aId:10,bId:11,recordedAt:0}]};
- const captured=captureRepresentedOriginRelationships496(state);
+ const captured=captureRepresentedOriginRelationships496(state,COMPLETE_DIRECT_RELATIONS_SCHEMA_499-1);
  expect(captured.relationships.links).toEqual([{kind:'lover',aId:10,bId:11,recordedAt:0}]);
  expect(captured.adaptations).toEqual([{kind:'ex-lover',aId:10,bId:11,reason:expect.stringMatching(/ancien lien/)}]);
  expect(state.links).toHaveLength(2);
+ expect(captureRepresentedOriginRelationships496(state,SCHEMA_VERSION)).toEqual({relationships:{links:[...state.links].sort(relationshipLinkCompare)},adaptations:[]});
 });
 test('family discovery excludes an unrelated partner of a partner and includes a real parent-in-law',()=>{
  const one=person(10,48),two=person(11,45,'female'),third=person(12,44),parent=person(13,72);

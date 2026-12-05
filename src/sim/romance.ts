@@ -5,8 +5,8 @@ import {freeColonistPair443,prisonerSocialPeers443} from './prisoner-social-443.
 import {tutorialMode347} from './game-profile.ts';
 import { HUMAN_YEAR_TICKS } from './human-age.ts';
 import { captureRelationshipPeople } from './relationship-namespace.ts';
-import { relationshipIndex,replaceRelationshipLinks } from './relationship-runtime.ts';
-import { knownRomanceChanceFactor,livingPartnerId,romanceAgeFactor,type RelationshipPeople } from './relationship-state.ts';
+import { relationshipIndex,replaceRelationshipLinks,transitionDirectPartners499 } from './relationship-runtime.ts';
+import { COMPLETE_DIRECT_RELATIONS_SCHEMA_499,knownRomanceChanceFactor,livingPartnerId,romanceAgeFactor,type RelationshipPeople } from './relationship-state.ts';
 import { addRomanceMemory,removeSuccessfulRomanceMemories } from './romance-memories.ts';
 import { opinionOf,socialRandom,socialSeed } from './social-state.ts';
 import type { Pawn,World } from './types.ts';
@@ -50,13 +50,20 @@ export function breakupSelectionWeight(world:World,a:Pawn,b:Pawn):number {
  * graph admission commits no random draw, memory, relationship or last event. */
 export function performRomanceExchange(world:World,a:Pawn,b:Pawn,kind:RomanticInteraction):'formed'|'rebuffed'|'broken-up'|'engaged'|'declined'|undefined {
   const links=world.relationships?.links??[],low=Math.min(a.id,b.id),high=Math.max(a.id,b.id);
+  const complete=world.schemaVersion>=COMPLETE_DIRECT_RELATIONS_SCHEMA_499;
   if(kind==='breakup'){
     if(breakupSelectionWeight(world,a,b)<=0)return;
-    const current=links.find(link=>(link.kind==='lover'||link.kind==='fiance'||link.kind==='spouse')&&link.aId===low&&link.bId===high);if(!current)return;
-    const former=current.kind==='spouse'?'ex-spouse':'ex-lover';
-    const next=links.filter(link=>link!==current&&!(link.kind===former&&link.aId===low&&link.bId===high));
-    if(!replaceRelationshipLinks(world,[...next,{kind:former,aId:low,bId:high,recordedAt:world.tick}]))return;
-    if(current.kind!=='spouse'){addRomanceMemory(b,a.id,'breakup-opinion',world.tick);addRomanceMemory(b,a.id,'breakup-mood',world.tick);}
+    const pair=links.filter(link=>link.aId===low&&link.bId===high);
+    const current=(complete?pair.find(link=>link.kind==='spouse'):undefined)??pair.find(link=>link.kind==='lover'||link.kind==='fiance'||link.kind==='spouse');
+    if(!current)return;
+    const spouse=current.kind==='spouse',former=spouse?'ex-spouse':'ex-lover';
+    if(complete){
+      if(!transitionDirectPartners499(world,low,high,spouse?['spouse']:['lover','fiance'],former))return;
+    }else{
+      const next=links.filter(link=>link!==current&&!(link.kind===former&&link.aId===low&&link.bId===high));
+      if(!replaceRelationshipLinks(world,[...next,{kind:former,aId:low,bId:high,recordedAt:world.tick}]))return;
+    }
+    if(!spouse){addRomanceMemory(b,a.id,'breakup-opinion',world.tick);addRomanceMemory(b,a.id,'breakup-mood',world.tick);}
     return 'broken-up';
   }
   if(kind==='marriage-proposal'){
@@ -64,11 +71,17 @@ export function performRomanceExchange(world:World,a:Pawn,b:Pawn,kind:RomanticIn
     const stream={rng:a.social?.rng??socialSeed(world.seed,a.id)};
     const accepted=socialRandom(stream)<.9*inverseLerp(-20,60,opinionOf(b,a.id,world.tick,world));
     if(accepted){
-      const next=links.map(link=>link.kind==='lover'&&link.aId===low&&link.bId===high
-        ?{...link,kind:'fiance' as const,recordedAt:world.tick}:link);
-      if(!replaceRelationshipLinks(world,next))return;
+      if(complete){
+        if(!transitionDirectPartners499(world,low,high,['lover'],'fiance'))return;
+      }else{
+        const next=links.map(link=>link.kind==='lover'&&link.aId===low&&link.bId===high
+          ?{...link,kind:'fiance' as const,recordedAt:world.tick}:link);
+        if(!replaceRelationshipLinks(world,next))return;
+      }
     }else if(socialRandom(stream)<.4){
-      performRomanceExchange(world,a,b,'breakup');
+      if(complete){
+        if(!transitionDirectPartners499(world,low,high,['lover'],'ex-lover'))return;
+      }else performRomanceExchange(world,a,b,'breakup');
     }
     (a.social??={rng:socialSeed(world.seed,a.id),memories:[]}).rng=stream.rng;
     return accepted?'engaged':'declined';
