@@ -4,8 +4,8 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 
 ## En bref
 
-- **Jeu :** les imports 39 à 61 sont terminés et intégrés à main, qui passe au schéma 538. L'import 62 est en cours.
-- **Performances :** perf17 à perf57 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42 et perf50 à perf52 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf58 n'a pu que préparer sa mesure, faute de mémoire ; perf59 est intégré ; perf60 est en cours.
+- **Jeu :** les imports 39 à 62 sont terminés et intégrés à main, qui passe au schéma 544. L'import 63 est en cours.
+- **Performances :** perf17 à perf57 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42 et perf50 à perf52 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf58 n'a pu que préparer sa mesure, faute de mémoire ; perf59 et perf60 sont intégrés ; perf61 est en cours.
 - **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
@@ -287,6 +287,14 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **Contrôles :** 41 fichiers, 344 cas verts. Deux échecs, identiques sur main avant ce lot : `health-world` (« blood loss, recovery… ») et `prisoner-surgery-save-v457` (délai de 30 s dépassé sous charge). Le premier venait d'un oracle périmé depuis les imports 43 et 44 (bissection : c7c9840d2, le repos ne bouge qu'à l'intervalle des besoins de Core) ; le test attend maintenant cette échéance, avec les mêmes assertions, et ses cinq cas passent. L'import 62 règle le délai du second.
 - **Reste :** couchage au sol et réveils, autres profils du premier raid, régions et reprise RWS des révoltes, retour forcé à la vitesse normale lors des brûlures, groupes mécanoïdes sans coque connue.
 
+### Import 62 (schémas 539 à 544)
+
+- **Couchage au sol (539) :** le colon réserve d'abord sa propre case, puis cherche à 4 et 12 cases, comme dans Core ; l'import reprend les réservations lisibles.
+- **Réveils (540–541) :** un réveil forcé conserve le repos gagné et termine les pensées du lit ; après un réveil naturel, le colon reste allongé jusqu'à sa décision suivante et garde sa place.
+- **Premier raid tribal (542) :** un vrai Pénitent, équipé selon son profil Core, protégé de la mort quand il tombe.
+- **Révoltes (543–544) :** plusieurs groupes disjoints selon les régions, chacun avec son rassemblement et sa sortie ; les groupes hostiles évitent les tourelles.
+- **Contrôles :** 35 fichiers, 311 cas verts. Quatre échecs de raid, identiques sur main avant ce lot. Une bissection en place trois sur le commit de l'import 59 qui équipe le premier assaillant pirate (855ee7837) ; l'import 63 les traite en premier, avec `raid-colony`.
+
 ### Tourelles en blocs (4 décembre, à ta demande)
 
 - Les cinq tourelles (mini-tourelle, autocanon, uranium, mousse et mortier) reprennent le style du reste du jeu : blocs droits, canons carrés, socles alignés. Leurs pièces octogonales arrondies et leurs pieds en étoile ont disparu.
@@ -495,7 +503,8 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **Point à trancher :** la vitesse à ×1 juste après la reprise a baissé trois fois dans les mesures de perf56 et perf57 (par exemple 249 → 212 images/s), toujours sur peu de fenêtres ou avec une mémoire limite.
 - **perf58 :** comparer la version d'avant perf56, perf56 et perf57 à ×1 après reprise sur Yes, dans les deux ordres, puis corriger ou retirer le changement en cause si la baisse est réelle. Les trois versions sont prêtes, mais aucune fenêtre n'a pu être mesurée faute de mémoire libre (0,39 à 2,23 Gio pour 4,25 requis) : perf59 reprend cette mesure en alternant selon la mémoire, puis cherche la prochaine économie exacte du Worker.
 - **perf59 :** la reprise à ×1 reste indéterminée : une seule fenêtre valide en deux heures (perf56 : 192,4 images/s, p95 10,3 ms), le garde mémoire a refusé les autres. Le code de perf56 et perf57 ne sert qu'au préchauffage en pause, pas à ×1. Changement retenu : la liste des tâches de replantation ne construit plus deux index jamais utilisés (−10 à −12 µs par reconstruction aux Forges, indétectable à l'échelle du Worker). Rejeu strict identique sur Yes et Les Forges, 13 fichiers de tests verts.
-- **perf60 :** une seule tentative pour la reprise à ×1, puis retour au débit des Forges à ×6 (environ 20 macro-ticks par seconde pour 36 visés), au banc Node : profiler, puis réduire les plus gros postes restants du Worker.
+- **perf60 (mesures seules) :** profil du Worker Node à ×6 : 64,2 ms de CPU par macro-tick aux Forges et 49,5 ms sur Yes ; plus gros postes : faune et promenades (6,5 et 8,6 ms), lignes d'acteurs et encodage des phases (environ 3,4 ms chacun aux Forges), sections auxiliaires, prédécesseur. Deux essais retirés : la copie des acteurs ne baisse pas le CPU au-delà du bruit ; le réemploi des formes dans l'encodeur gagne 0,18 à 0,28 ms par phase isolément, mais le garde mémoire a interrompu la mesure du Worker complet. La reprise à ×1 reste indéterminée (0,52 Gio libres pour 4,25 requis).
+- **perf61 :** trancher le réemploi des formes dans l'encodeur sur le Worker complet, en attendant la mémoire au lieu d'abandonner ; puis la faune si le temps le permet.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
@@ -520,7 +529,7 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
   - oracles ramenés à leur catalogue historique (biocodification, retrait des renforts alliés, textiles avec la laine de mouton, témoin du schéma 409) ; le test des assauts RWS vérifie séparément les couteaux futurs et le propriétaire multi-raid ;
   - contrôles : typage et 23 fichiers ; deux échecs connus (délai du joueur ordinaire sous charge, déjà sur main ; test des tuques recensé).
   - Le kit d'assets est à régénérer (nouveaux pictogrammes) ; je le ferai avec l'intégration des nouveaux modèles.
-- **Import 62 lancé :** délai du test de chirurgie des prisonniers, couchage au sol et réveils, autres profils du premier raid, suite des révoltes (régions, reprise depuis une sauvegarde RimWorld), retour à la vitesse normale lors des brûlures, groupes mécanoïdes encore déclarés.
+- **Import 63 lancé :** les quatre tests de raid cassés depuis l'import 59, bruit des pas pendant le sommeil, tirages du premier raid, reprise d'une révolte active depuis une sauvegarde RimWorld, puis les manques les plus visibles des trois témoins (identités hors carte, cadavres et relations, besoins et drogues, quêtes, livres, mobilier et recherches, cartes multiples et caravanes).
 - **Détail de l'import 54 :**
   - `vegetarian-fine-persistence-v155` : le test attendait encore l'ancienne échéance ; le repas contaminé disparaît bien au tick rare de Core ;
   - Les Forges : la nouvelle mesure ne confirme aucun surcoût de l'import 52, l'écart de 5,8 ms reste dans la dispersion des contrôles à code identique ;
