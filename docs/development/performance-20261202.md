@@ -1,5 +1,44 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf60` · Coût du Worker à ×6 aux Forges
+
+Témoin `d529dcd78`, qui intègre les deux commits rebasés de perf59. Le seul contrôle préalable à l’alternance Chrome sur les trois builds gelés de Yes a trouvé 0,52 Gio libres pour un seuil de 4,25 Gio. Aucun navigateur de mesure n’a été ouvert. L’écart à ×1 après la reprise reste indéterminé.
+
+Le profil préliminaire aux Forges à ×6 couvre deux blocs de 36 macro-tics après 96 demandés pour l’échauffement. Le Worker est empaqueté par esbuild sans `--keep-names`. Le CPU instrumenté donne 64,22 ms par macro-tic, dont 42,79 ms murales de simulation et 17,13 ms de préparation de publication hors clonage. Les temps de sous-systèmes s’imbriquent et ces mesures sous Node ne donnent pas un débit du client.
+
+| Poste profilé, ms par macro-tic | Les Forges | Yes |
+|---|---:|---:|
+| Faune, promenades comprises | 6,45 | 8,58 |
+| Planification | 4,04 | 1,91 |
+| Champs pondérés, tous appelants | 2,49 | 2,07 |
+| Lignes d’acteurs des phases | 3,41 | 1,49 |
+| Encodage binaire des phases | 3,34 | 1,45 |
+| Sections auxiliaires | 2,73 | 2,11 |
+| Capture des dépendances des acteurs | 2,23 | 1,75 |
+| Apparence naturelle | 1,99 | 0,45 |
+| Préparation différentielle du prédécesseur | 1,32 | 2,39 |
+| Clonage de transport | 1,14 | 1,08 |
+| Acteurs des sections résidentes | 1,01 | 0,88 |
+
+Les parcours d’alias et la reprise du prédécesseur prennent 0,52 et 0,42 ms. Dans le profil V8, la copie récursive `copyFrozenData297` occupe 104 ms sous la préparation des phases sur les 72 macro-tics. L’essai remplace l’ensemble des objets en cours par les ancêtres indexés selon la profondeur. Chaque appel ne consulte que les parents actifs. Les occurrences partagées entre branches sont copiées séparément, comme auparavant.
+
+Sur Yes, les blocs homologues donnent 49,49 ms de CPU, 34,90 de simulation et 11,70 de préparation hors clonage. La recherche d’alias prend 0,65 ms dans la préparation du prédécesseur. Les promenades représentent 2,26 ms aux Forges et 1,83 sur Yes.
+
+Le témoin A/A aux Forges compare huit paires de blocs de 36 macro-tics. Le CPU par macro-tic varie entre 57,72 et 71,61 ms selon le bloc. Son écart apparié va de −2,61 à +3,06 ms, avec une médiane à −0,64 ms. Les différences des moyennes des quatre blocs de chaque ordre sont de −0,32 et −0,53 ms. Le banc tient la même charge logique et compare les fronts, les types de paquet et les empreintes des sauvegardes. La garde exige 3,25 Gio libres avant chargement et 2 Gio pendant les blocs. Deux départs du profil ont été refusés à 2,39 et 0,65 Gio libres. Le troisième a abouti. L’A/A a repris avec les bras valides après un refus entre les deux ordres.
+
+L’essai sur les copies d’acteurs passe 22 tests ciblés, dont `shallow-water-v403`, avec un seul worker. Les empreintes de sauvegarde correspondent dans le banc. La préparation change de +0,17 ms en A/B et de −0,41 en B/A, dans la variation de mesure. Le CPU total augmente dans les deux ordres. L’essai est retiré.
+
+| Les Forges, écarts de CPU appariés en ms par macro-tic | A/B, médiane [étendue] | B/A, médiane [étendue] |
+|---|---:|---:|
+| Deux témoins A/A | 0,00 [−2,58 à +1,31] | −1,28 [−2,61 à +3,06] |
+| Copie avec la pile d’ancêtres | +1,07 [−3,06 à +4,36] | +0,01 [−5,67 à +6,94] |
+
+Dans l’encodeur, l’échantillonnage V8 relève 37 échantillons sur la construction des signatures textuelles et la recherche du numéro de forme. Le second essai essaie d’abord la dernière forme du même nombre de clés dans le paquet. Il compare toutes les clés dans l’ordre et repasse par le dictionnaire ordinaire lors d’un écart. La représentation et les contrôles des valeurs restent intacts, y compris le refus de deux signatures identiques contenant des clés distinctes à cause du séparateur NUL. Les 44 tests ciblés passent avec un seul worker, dont la preuve historique de capture et le nouveau cas de collision.
+
+L’isolat reprend 96 phases déjà capturées aux Forges au lot 47, avec 2 625 572 octets dans les colonnes transférées. Les dictionnaires, le message et les buffers correspondent pour chaque phase. Sur huit paires par ordre, le CPU médian de l’encodage passe de 1,141 à 0,977 ms par phase en A/B et de 1,283 à 0,956 en B/A. Les écarts appariés donnent −0,184 [−0,242 à 0,000] et −0,284 [−0,490 à −0,078] ms. L’A/A donne +0,061 [−0,125 à +1,016] ms, et le B/B −0,040 [−0,125 à +0,083] ms. Cette mesure isole l’encodeur sur un corpus historique.
+
+Le bras candidat du Worker complet est interrompu à 1,85 Gio libres après un bloc. Seul le bras témoin a abouti. Les sept contrôles de la confirmation fraîche trouvent 1,72 à 2,97 Gio libres pour un seuil de 3,25. Le gain de l’isolat reste donc à qualifier à l’échelle du Worker. L’essai est retiré, y compris le test et l’empreinte de sa version de l’encodeur. Les deux essais étant retirés, cet arbre de production est identique au témoin et aucun nouveau rejeu strict sur les deux colonies n’a été exécuté. Les profils, mesures, journaux de garde et patches sont conservés dans `tmp/perf-20261202/perf60/`. Les promenades et les lignes d’acteurs restent les premiers sous-postes mesurés dans la faune et la préparation de phases.
+
 ## `codex-perf59` · Reprise sur Yes et boucle humaine du Worker
 
 La machine a redémarré vers 12 h 57 pendant la première surveillance. La reprise utilise le tip `ef87e90d1`. Les deux intégrations de rendu entre les deux départs ne modifient pas les sources du Worker. La question historique à ×1 reste mesurée sur les trois builds gelés de perf58, avec 14 s de première pause, 50 s après la reprise et les mêmes alternances. Le garde vérifie 4,25 Gio libres avant Chrome et 1 Gio pendant chacune des deux fenêtres. La file lance un seul banc lourd à la fois et donne priorité à Chrome lorsque sa marge est atteinte.
