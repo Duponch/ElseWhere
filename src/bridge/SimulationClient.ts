@@ -441,7 +441,7 @@ export class SimulationClient {
   }
 
   private clearWorldDraft256():void {const held=!!this.draftAbortCleanup||!!this.worldDraft;this.draftAbortCleanup?.();this.draftAbortCleanup=undefined;this.worldDraft=undefined;if(held)this.snapshots.discardDraftPreview();}
-  async generateWorldDraft256(input:WorldCreationRequest256,context:{signal:AbortSignal;onProgress:(progress:WorldCreationProgress256)=>void}):Promise<WorldCreationPreview256> {
+  async generateWorldDraft256(input:WorldCreationRequest256,context:{signal:AbortSignal;onProgress:(progress:WorldCreationProgress256)=>void;leaderNames523?:import('../sim/starting-name-bank.ts').StartingNameBank;leaderPreferredNames523?:readonly string[]}):Promise<WorldCreationPreview256> {
     if(context.signal.aborted)throw new DOMException('Préparation annulée.','AbortError');
     if(this.hasCampPreparation)throw new SimulationRequestError('La préparation de la carte locale attend encore sa décision.','refused');
     if(!input||!validWorldGenerationSettings(input.settings)||typeof input.seed!=='string'||!sameDraftPlayer256(input.player,input.player)||input.player.scenario!=='crashlanded'&&input.player.scenario!=='tutorial'&&!isClassicScenario436(input.player.scenario)||input.player.playerDef!==(input.player.scenario==='lost-tribe'?CLASSIC_STARTS_436['lost-tribe'].faction:'PlayerColony'))throw Error('Paramètres de création invalides.');
@@ -453,7 +453,14 @@ export class SimulationClient {
     this.clearWorldDraft256();if(!Number.isSafeInteger(this.draftGeneration+1))throw Error('Identité de préparation épuisée.');const generation=++this.draftGeneration,request=copyDraftRequest256(input),draft:PendingWorldDraft256={generation,request,onProgress:context.onProgress};
     const cancel=()=>{draft.aborted=true;if(this.draftGeneration===generation)this.clearWorldDraft256();void this.request({type:'world-draft-cancel',generation}).catch(()=>{});};
     context.signal.addEventListener('abort',cancel,{once:true});this.draftAbortCleanup=()=>context.signal.removeEventListener('abort',cancel);
-    try{await this.request({type:'world-draft-generate',generation,request},draft);if(context.signal.aborted||generation!==this.draftGeneration)throw new DOMException('Préparation annulée.','AbortError');if(!draft.preview||!draft.geography)throw Error('La préparation est perdue. Générez le monde à nouveau.');this.worldDraft={preview:draft.preview,geography:draft.geography};return draft.preview;}
+    try{
+      const {leaderNames523,leaderPreferredNames523}=context;
+      await this.request({type:'world-draft-generate',generation,request,...leaderNames523?{leaderNames523}:{},
+        ...leaderPreferredNames523?{leaderPreferredNames523}:{}},draft);
+      if(context.signal.aborted||generation!==this.draftGeneration)throw new DOMException('Préparation annulée.','AbortError');
+      if(!draft.preview||!draft.geography)throw Error('La préparation est perdue. Générez le monde à nouveau.');
+      this.worldDraft={preview:draft.preview,geography:draft.geography};return draft.preview;
+    }
     catch(error){if(generation===this.draftGeneration){this.clearWorldDraft256();void this.request({type:'world-draft-cancel',generation}).catch(()=>{});}throw error;}
   }
   async confirmWorldDraftSite256(request:WorldCreationSiteRequest256):Promise<WorldCreationTicket256> {

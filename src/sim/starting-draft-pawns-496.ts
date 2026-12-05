@@ -1,6 +1,6 @@
 import {createStartingCandidateRoster,rerollStartingCandidateForRoster,type StartingCandidateDescriptor,type StartingCandidateRules} from './starting-candidates.ts';
 import {sameStartingCandidate496,startingOriginalRequestFromRoster256,validStartingOriginalRequest256,type StartingOriginalRequest256} from './starting-original-request-256.ts';
-import {freezeStartingNameBank,validStartingNameBank,type StartingNameBank} from './starting-name-bank.ts';
+import {equalStartingNameBank,freezeStartingNameBank,validStartingNameBank,type StartingNameBank} from './starting-name-bank.ts';
 import {captureStartingWorldNames491} from './starting-world-names-491.ts';
 import {CLASSIC_STARTS_436,type ClassicScenarioSelection436} from './classic-start-436.ts';
 import type {GeographicWorldDraft256} from './world-geographic-draft.ts';
@@ -20,8 +20,17 @@ import {STARTING_CANDIDATE_NAMES} from './starting-candidates.ts';
 import {applyStartingNameEdit515,equalStartingNameEdit515,type StartingNameEdit515} from './starting-name-edit-515.ts';
 import {constructStartingPawnFinder519,cloneStartingPawnFinder519,captureStartingPawnFinder519,captureStartingLandingFinder519,passStartingWorldPawn519,removeStartingFinderPawn519,retainStartingTemporaryPawn519,reorderStartingTemporaryPawns519,STARTING_PAWN_FINDER_SCHEMA_519} from './starting-pawn-finder-519.ts';
 import type {RelationshipLink} from './relationship-state.ts';
+import {WORLD_COUNCILMAN_BIRTH_SCHEMA_523} from './world-faction-leader-birth-523.ts';
 
 export interface StartingPawnsPreparation496 {seed:number;capableOfViolence?:boolean;startingNames?:StartingNameBank;preferredNames?:readonly string[]}
+export function validStartingPreferredNames(value:unknown):value is readonly string[] {
+ if(!Array.isArray(value)||Object.getPrototypeOf(value)!==Array.prototype||value.length>256||Reflect.ownKeys(value).length!==value.length+1)return false;
+ for(let i=0;i<value.length;i++){
+  const field=Object.getOwnPropertyDescriptor(value,String(i));
+  if(!field?.enumerable||!Object.hasOwn(field,'value')||typeof field.value!=='string'||field.value.length>240||/[\u0000-\u001f\u007f-\u009f]/u.test(field.value))return false;
+ }
+ return true;
+}
 export type StartingDraftPawnsCommand496={kind:'prepare';input:StartingPawnsPreparation496}|{kind:'reroll';roster:StartingCandidateDescriptor[];serial:number};
 interface Birth496 {descriptor:StartingCandidateDescriptor;pawn:Pawn;gear:MaterialPile[];originalName:string;originalNativeName?:NonNullable<Pawn['nativeHuman']>['name']}
 interface DraftBirths496 {seed:number;scenario:ClassicScenarioSelection436;rules:StartingCandidateRules;births:Map<number,Birth496>;nextId:number;sealed:boolean;stream:{end:number;nameState:StartingNameState490|undefined};origins:OriginRelations496;relatives:Map<number,OriginPerson496>;pending:Map<number,number[]>}
@@ -36,10 +45,7 @@ function exact(value:Record<string,unknown>,required:readonly string[],optional:
 export function validStartingPawnsPreparation496(value:unknown):value is StartingPawnsPreparation496 {
  if(!object(value)||!exact(value,['seed'],['capableOfViolence','startingNames','preferredNames'])||!Number.isInteger(value.seed)||Number(value.seed)<0||Number(value.seed)>0xffffffff)return false;
  if(Object.hasOwn(value,'capableOfViolence')&&typeof value.capableOfViolence!=='boolean'||Object.hasOwn(value,'startingNames')&&!validStartingNameBank(value.startingNames))return false;
- if(Object.hasOwn(value,'preferredNames')){
-  if(!Array.isArray(value.preferredNames)||Object.getPrototypeOf(value.preferredNames)!==Array.prototype||value.preferredNames.length>256||Reflect.ownKeys(value.preferredNames).length!==value.preferredNames.length+1)return false;
-  for(let i=0;i<value.preferredNames.length;i++){const field=Object.getOwnPropertyDescriptor(value.preferredNames,String(i));if(!field?.enumerable||!Object.hasOwn(field,'value')||typeof field.value!=='string'||field.value.length>240||/[\u0000-\u001f\u007f-\u009f]/u.test(field.value))return false;}
- }
+ if(Object.hasOwn(value,'preferredNames')&&!validStartingPreferredNames(value.preferredNames))return false;
  return true;
 }
 function current(draft:GeographicWorldDraft256):DraftBirths496 {
@@ -119,7 +125,11 @@ export function prepareStartingDraftPawns496(draft:GeographicWorldDraft256,scena
  if(drafts.has(draft)||!validStartingPawnsPreparation496(input)||!Number.isSafeInteger(draft.nextThingId)||draft.nextThingId<1
   ||!random||random.seed!==input.seed
   ||draft.factions.factions.find(f=>f.id===draft.factions.playerFactionId)?.def!==(scenario==='crashlanded'?'PlayerColony':CLASSIC_STARTS_436[scenario].faction))throw Error('Les paramètres des personnes ne correspondent pas au monde préparé.');
- const state:DraftBirths496={seed:input.seed,scenario,rules:{},births:new Map(),nextId:draft.nextThingId,sealed:false,stream:{end:random.counter,nameState:undefined},origins:{people:draft.factions.leaders.map(row=>originPerson(draft,row.pawn)),links:[]},relatives:new Map(),pending:new Map()};
+ const leaderState=draft.leaderNameState523,preferred=input.preferredNames??[];
+ const nameState=SCHEMA_VERSION>=WORLD_COUNCILMAN_BIRTH_SCHEMA_523&&leaderState&&input.startingNames&&draft.leaderNames523&&
+   leaderState.preferredNames.length===preferred.length&&leaderState.preferredNames.every((name,index)=>name===preferred[index])&&
+   equalStartingNameBank(draft.leaderNames523,input.startingNames)?leaderState:undefined;
+ const state:DraftBirths496={seed:input.seed,scenario,rules:{},births:new Map(),nextId:draft.nextThingId,sealed:false,stream:{end:random.counter,nameState},origins:{people:draft.factions.leaders.map(row=>originPerson(draft,row.pawn)),links:[]},relatives:new Map(),pending:new Map()};
  if(SCHEMA_VERSION>=STARTING_PAWN_FINDER_SCHEMA_519)state.origins.finder519=constructStartingPawnFinder519(state.origins.people);
  const births496={
   allocate(serial?:number){if(serial!==undefined)retireOrigin(state,serial);return allocateOrigin(state);},

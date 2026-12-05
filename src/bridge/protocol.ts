@@ -16,7 +16,7 @@ export interface WorldDraftPreviewMessage256 {
 export type Request =
   | import('./actual-view-wire-301.ts').ActualViewRequest301
   | ShipRuntimeRequest298
-  | {id:number;type:'world-draft-generate';generation:number;request:import('../ui/world-creation-contract').WorldCreationRequest256}
+  | {id:number;type:'world-draft-generate';generation:number;request:import('../ui/world-creation-contract').WorldCreationRequest256;leaderNames523?:import('../sim/starting-name-bank.ts').StartingNameBank;leaderPreferredNames523?:readonly string[]}
   | {id:number;type:'world-draft-cancel';generation:number;operationId?:number}
   | {id:number;type:'world-draft-confirm';request:import('../ui/world-creation-contract').WorldCreationSiteRequest256;geographyId:number}
   | {id:number;type:'world-draft-pawns';generation:number;key:string;command:import('../sim/starting-draft-pawns-496').StartingDraftPawnsCommand496}

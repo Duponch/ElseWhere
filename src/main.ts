@@ -1293,7 +1293,11 @@ helpDialog.addEventListener('close',()=>{
 document.querySelector('#app')!.append(el('fps-counter'));
 const worldCreationPlayer256=Object.freeze({scenario:'crashlanded',playerDef:'PlayerColony' as const,playerName:'Nouvelle colonie'});
 const worldCreationBackend256:WorldCreationCallbacks256={
- generate:async(request,context)=>{await initialRuntimeOptions;await Promise.all([threatPausePreference.whenSettled(),settlementPreference.whenSettled()]);return client.generateWorldDraft256(request,context);},
+ generate:async(request,context)=>{
+  await initialRuntimeOptions;await Promise.all([threatPausePreference.whenSettled(),settlementPreference.whenSettled()]);
+  const leaderNames523=rimWorldTexts.startingNames?.();
+  return client.generateWorldDraft256(request,{...context,...leaderNames523?{leaderNames523,leaderPreferredNames523:rimWorldTexts.preferredStartingNames?.()}:{}});
+ },
  confirmSite:request=>client.confirmWorldDraftSite256(request),
  pawns:command=>client.prepareWorldDraftPawns496(command),
  start:(ticket,party,context)=>session.createConfirmedDraft(()=>client.startWorldDraft256(ticket,party,context)),
