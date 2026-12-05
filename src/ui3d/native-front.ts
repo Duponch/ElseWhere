@@ -306,7 +306,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
       rows.push(texturesRow());texturesShown=true;
       rows.push({...toggle('graphics-personalized-textures','Dessins personnalisés',settings.personalizedTextures,personalizedTextures=>apply({personalizedTextures})),
         hint:'Pelages, coutures et illustrations propres aux modèles, par-dessus la peinture de base ou, si elle est désactivée, sur des couleurs unies.'});
-      // Pastel keeps its own values of the contour controls; Gouache's flat
+      // Pastel keeps its own values of the same controls; Gouache's flat
       // fields stay untouched while the player adjusts Pastel.
       const applyPastel=(key:OrigamiControlKey,value:number)=>{
         const current=normalizeGraphicsStylePreferences(options.getGraphicsStylePreferences!());

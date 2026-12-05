@@ -26,7 +26,7 @@ export class PlantAtlasSurface {
  private fingerprint():string{const p=this.context.preferences;return JSON.stringify(['plant-BI16-source512-scalar-ink-v3',this.context.genericPaintSemanticKey(),p.edges,p.blackEdges,p.edgeWidth,p.strokeImperfection,p.contourImperfection]);}
  /** Opaque atlas copies carry no live Pastel ink: raised Pastel contours
   * keep the Source graph, like relief and wear. */
- private eligible():boolean{return!this.context.reliefEnabled&&!this.context.wearEnabled&&!this.context.pastelInk;}
+ private eligible():boolean{return!this.context.reliefEnabled&&!this.context.wearEnabled&&!this.context.pastelEffects;}
  constructor(private readonly context:GraphicsStyleContext,geometry:THREE.BufferGeometry,private readonly stroke:FaceStrokeData,private readonly sourceMaterial:THREE.NodeMaterial,pastel:THREE.DataTexture,private readonly changed:()=>void){
   this.plan=planPlantAtlas(geometry,{maxCpuBytes:32*1024*1024,maxPeakGpuBytes:416*1024*1024,existingLiveGpuBytes:43688});this.pastel=copyPastelTextureToArray(pastel);
   const rows=buffer(this.plan.addressRows,'vec4',this.plan.addressRows.length/4).setGroup(this.assets),lookup=rows as typeof rows&{element(index:THREE.Node<'int'>):THREE.Node<'vec4'>},face=attribute(SURFACE_STROKE_FACE,'float').toInt(),packed=attribute('plantAtlasBins','uvec2'),word=face.lessThan(8).select(packed.x,packed.y),bin=word.shiftRight(face.mod(8).toUint().mul(uint(4))).bitAnd(uint(15)).toInt(),base=lookup.element(face),row=int(this.plan.faces.length).add(face.mul(16).add(bin).mul(2)),tile=lookup.element(row),layer=lookup.element(row.add(1)).x,raw=attribute(SURFACE_STROKE_UV,'vec2');
