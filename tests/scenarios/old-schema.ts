@@ -124,7 +124,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * Schema 514 keeps packed furniture, its receipt and both actual identities
  * for historical rejection, including after the pod has opened. Schema 515
  * changes prospective native names. The chooser receipt is transient and
- * the saved person's existing typed name survives historical renumbering. */
+ * the saved person's existing typed name survives historical renumbering.
+ * The schema 516 scar lottery only affects births. Keep saved clinical
+ * records, including any scars that existed before this rule. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

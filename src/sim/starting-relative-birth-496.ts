@@ -69,7 +69,7 @@ export function drawStartingRelative496(random:WorldGenerationRandom,request:Sta
  pawn.skills=coreSkillRecords372({draw:()=>random.value(),integer:(min,max)=>random.integer(min,max),ageYears:Math.floor(biologicalCore/3600000),background,traits,kind:request.kind},-1);
  bornWimpRecord362(pawn,0);
  let addictions:readonly StartingChemical447[]=[];
- const health=generateStartingInitialHealth496(pawn,scenario,random,{allowDeadAndDowned:true,nonPlayer:true,factionTechLevel:WORLD_FACTION_TECH_LEVEL_259[faction.def],onAddictions:order=>{addictions=order;}});
+ const health=generateStartingInitialHealth496(pawn,scenario,random,{version:input.version,allowDeadAndDowned:true,nonPlayer:true,factionTechLevel:WORLD_FACTION_TECH_LEVEL_259[faction.def],onAddictions:order=>{addictions=order;}});
  const clinical=(pawn as Pawn).health;
  if(clinical?.death)pawn.state='dead';
  else if(clinical&&medicalStatus(clinical)==='downed')pawn.state='downed';

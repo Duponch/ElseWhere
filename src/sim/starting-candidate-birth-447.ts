@@ -108,7 +108,7 @@ export function drawStartingCandidate447(random:WorldGenerationRandom,identity:n
    if(options.resumeHealthAt<state.counter)throw Error('Le flux des relations précède les compétences du candidat.');
    random=WorldGenerationRandom.fromState({seed:state.seed,counter:options.resumeHealthAt});
   }
-  generateStartingInitialHealth496(pawn,scenario,random,{onAddictions:options.onAddictions});
+  generateStartingInitialHealth496(pawn,scenario,random,{version,onAddictions:options.onAddictions});
  }
  else {
   const ailments=initialHumanAilments(birthSeed,identity,birth.age);

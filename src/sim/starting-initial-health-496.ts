@@ -40,7 +40,11 @@ const scars:readonly ScarTicket496[]=(()=>{
    ?[{part:row.id,defId:row.defId,coverage:f(subtree*rest)}]:[];
  });
 })();
-export const startingHumanScarTickets496=()=>scars;
+export const STARTING_OUTSIDE_SCARS_SCHEMA_516=516;
+// BodyDef Human overrides Tongue to Inside. The historical medical model
+// inherits its depth from the jaw and must keep that value for old births.
+const outsideScars516=scars.filter(row=>row.defId!=='Tongue');
+export const startingHumanScarTickets496=(version=496)=>version>=STARTING_OUTSIDE_SCARS_SCHEMA_516?outsideScars516:scars;
 
 function chance(random:StartingBirthRandom447,probability:number):boolean {
  return probability>=1||probability>0&&random.value()<f(probability);
@@ -87,14 +91,15 @@ function initialHealthChanged(record:MedicalRecord,random:StartingBirthRandom447
 /** Original AgeInjuryUtility order. Every birthday trial runs even when its
  * probability is zero. Rand.Chance for an age-25 amputation gate consumes
  * no draw, including when no old injury was selected. */
-export function generateStartingOldAge496(record:MedicalRecord,biologicalCore:number,random:StartingBirthRandom447,tryNotToKill=true):void {
+export function generateStartingOldAge496(record:MedicalRecord,biologicalCore:number,random:StartingBirthRandom447,tryNotToKill=true,version=496):void {
  if(record.body!==undefined||record.humanHealthScale!==nativeHumanHealthScaleForCore256(biologicalCore)||record.ageAilments)throw Error('Initial Human health requires its actual native age and anatomy');
  const years=Math.floor(biologicalCore/3600000),floatYears=f(f(biologicalCore)/3600000);
  let count=0;
  for(let boundary=10;boundary<Math.min(years,120);boundary+=10)if(chance(random,.15))count++;
  const mayAmputate=chance(random,Math.max(0,Math.min(1,f(f(floatYears-13)/12))));
+ const candidates=startingHumanScarTickets496(version);
  for(let index=0;index<count;index++){
-  const selected=pickWeighted(scars.filter(row=>!partMissing(record,row.part)&&!artificialPartCovering(record,row.part)),row=>row.coverage,random);
+  const selected=pickWeighted(candidates.filter(row=>!partMissing(record,row.part)&&!artificialPartCovering(record,row.part)),row=>row.coverage,random);
   if(!selected)continue;
   const damage=random.integer(0,frostable.has(selected.defId)?5:4);
   const injuryKind:InjuryKind=medicalPartInjuryRule(record,selected.part).solid&&damage!==0?'crack':(['gunshot','scratch','bite','stab','frostbite'] as const)[damage]!;
@@ -182,6 +187,7 @@ export function generateStartingTechHealth496(record:MedicalRecord,scenario:Clas
  * rejected clinical attempt, retains the actual traits and consumes the same
  * ongoing stream for the next attempt. No birthday elapsed time is invented. */
 export interface StartingInitialHealthOptions496 {
+ version?:number;
  allowDeadAndDowned?:true;
  /** The PawnKind remains Colonist/Tribesperson for a generated parent. */
  factionTechLevel?:number;
@@ -197,7 +203,7 @@ export function generateStartingInitialHealth496(pawn:Pawn,scenario:ClassicScena
  for(let attempt=0;attempt<=80;attempt++){
   const record=pawn.health=fresh();
   const addictions:StartingChemical447[]=[];
-  generateStartingOldAge496(record,age,random,!options.allowDeadAndDowned);
+  generateStartingOldAge496(record,age,random,!options.allowDeadAndDowned,options.version);
   generateStartingTechHealth496(record,scenario,random);
   generateStartingAddictions447(pawn,scenario,random,options.factionTechLevel,chemical=>addictions.push(chemical));
   initialHealthChanged(record,random);

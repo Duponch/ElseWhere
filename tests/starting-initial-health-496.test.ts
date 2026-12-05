@@ -3,7 +3,7 @@ import {ANIMAL_BIRTHDAY_KINDS_256} from '../src/sim/animal-age-condition-data-25
 import {HUMAN_YEAR_TICKS} from '../src/sim/human-age';
 import {createMedicalRecord,medicalPain,medicalStatus} from '../src/sim/injury-state';
 import {nativeHumanHealthScaleForCore256} from '../src/sim/native-human-clinical-scale-256';
-import {generateStartingInitialHealth496,generateStartingOldAge496,generateStartingTechHealth496,startingHumanScarTickets496,tendBornNonPlayer496} from '../src/sim/starting-initial-health-496';
+import {generateStartingInitialHealth496,generateStartingOldAge496,generateStartingTechHealth496,startingHumanScarTickets496,tendBornNonPlayer496,STARTING_OUTSIDE_SCARS_SCHEMA_516} from '../src/sim/starting-initial-health-496';
 import {generateStartingAddictions447} from '../src/sim/starting-addictions-447';
 import {startingPawn} from '../src/sim/starting-pawns';
 import type {StartingBirthRandom447} from '../src/sim/starting-bio-traits-447';
@@ -36,6 +36,24 @@ test('the first selected trauma is a true permanent injury before the birthday r
  expect(record.nextInjuryId).toBe(2);expect(record.missing).toEqual([]);
  expect(r.integerCalls).toEqual([[0,4],[2,7]]);
  expect(r.draws).toBe(5+19*ANIMAL_BIRTHDAY_KINDS_256.length);
+});
+
+test('Core old injuries sample outside parts exclusively, including at the former tongue ticket',()=>{
+ const previous=STARTING_OUTSIDE_SCARS_SCHEMA_516-1,oldTickets=startingHumanScarTickets496(previous);
+ const sum=(rows:typeof oldTickets)=>rows.reduce((total,row)=>Math.fround(total+row.coverage),0);
+ const tongue=oldTickets.findIndex(row=>row.part==='tongue');
+ expect(tongue).toBeGreaterThan(0);
+ const roll=(sum(oldTickets.slice(0,tongue))+oldTickets[tongue]!.coverage/2)/sum(oldTickets);
+ const current=startingHumanScarTickets496(STARTING_OUTSIDE_SCARS_SCHEMA_516);
+ expect(current).toEqual(oldTickets.filter(row=>row.part!=='tongue'));
+ const historical=health(20),oldRandom=random([0,.99,roll,.99,0],[0,4]);
+ const prospective=health(20),newRandom=random([0,.99,roll,.99,0],[0,4]);
+ generateStartingOldAge496(historical,20*3600000,oldRandom.rng,true,previous);
+ generateStartingOldAge496(prospective,20*3600000,newRandom.rng,true,STARTING_OUTSIDE_SCARS_SCHEMA_516);
+ expect(historical.injuries.map(wound=>wound.part)).toEqual(['tongue']);
+ expect(prospective.injuries.map(wound=>wound.part)).toEqual(['left-shoulder']);
+ expect(newRandom.draws).toBe(oldRandom.draws);
+ expect(newRandom.integerCalls).toEqual(oldRandom.integerCalls);
 });
 
 test('a frostbite-vulnerable digit can become an old missing part without a live surgery or injury',()=>{
