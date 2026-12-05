@@ -25,8 +25,8 @@ import type { Cell,MaterialPile,Pawn,World } from './types.ts';
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const integer=(v:unknown,min:number,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 const keys=(v:Record<string,unknown>,allowed:readonly string[])=>Object.keys(v).every(k=>allowed.includes(k));
-const cell=(v:unknown,w:World):v is Cell=>object(v)&&Object.keys(v).length===2&&integer(v.x,0,w.width-1)&&integer(v.z,0,w.height-1);
-const edge=(v:Cell,w:World)=>v.x===0||v.z===0||v.x===w.width-1||v.z===w.height-1;
+const cell=(v:unknown,w:Pick<World,'width'|'height'>):v is Cell=>object(v)&&Object.keys(v).length===2&&integer(v.x,0,w.width-1)&&integer(v.z,0,w.height-1);
+const edge=(v:Cell,w:Pick<World,'width'|'height'>)=>v.x===0||v.z===0||v.x===w.width-1||v.z===w.height-1;
 const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
 
 function validBreakout(value:unknown,version:number,capturedAt:number,w:World):boolean {
@@ -40,9 +40,9 @@ function validBreakout(value:unknown,version:number,capturedAt:number,w:World):b
   return version>=PRISON_BREAK_LORD_SCHEMA_538&&Object.keys(active).length===3&&keys(active,['startedAt','initiatorId','lordId538'])&&integer(active.lordId538,1,w.nextId-1);
 }
 
-export function validPrisonBreakLords538(w:World,version:number,occupied?:Set<number>):boolean {
+export function validPrisonBreakLords538(w:Pick<World,'prisonBreakLords538'|'pawns'|'nextId'|'tick'|'width'|'height'>,version:number,occupied?:Set<number>):boolean {
   const field=Object.getOwnPropertyDescriptor(w,'prisonBreakLords538');
-  if(!field)return w.pawns.every(p=>!Object.hasOwn(p?.prisoner?.breakout?.active??{},'lordId538'));
+  if(!field)return !('prisonBreakLords538' in w);
   if(version<PRISON_BREAK_LORD_SCHEMA_538||!field.enumerable||!Object.hasOwn(field,'value')||!Array.isArray(field.value)
     ||!field.value.length||field.value.length>w.pawns.length||w.pawns.some(p=>!object(p)))return false;
   const lords:unknown[]=field.value;
@@ -66,6 +66,11 @@ export function validPrisonBreakLords538(w:World,version:number,occupied?:Set<nu
   if(!w.pawns.every(p=>p.prisoner?.breakout?.active?.lordId538===undefined||members.has(p.id)))return false;
   for(const id of registered)occupied?.add(id);
   return true;
+}
+
+export function validPrisonBreakLocalLink538(p:Pick<Pawn,'prisoner'>,w:Pick<World,'prisonBreakLords538'>):boolean {
+  const active=p.prisoner?.breakout?.active;
+  return !active||Object.hasOwn(w,'prisonBreakLords538')||!Object.hasOwn(active,'lordId538');
 }
 
 /** The breakout owns travel and its automatic melee, never a colony or care
@@ -162,6 +167,7 @@ export function validatePrisoners(w:World,version:number,ids:Set<number>):string
   if(!validPrisonBreakBindings(w,version))errors.push('Active prison break conflicts with a care claim.');
   for(const p of w.pawns){
     if(p.prisoner){
+      if(!validPrisonBreakLocalLink538(p,w))errors.push('Invalid or future prison-break Lord.');
       const active=version>=204&&prisonBreakActive(p);
       if(active&&!validActiveBreakoutPawn(p))errors.push('Invalid active prison break ownership.');
       const colony=version>=213&&isColonist(p);

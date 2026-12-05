@@ -38,6 +38,9 @@ test('one committed Lord takes the original prisoners through rendezvous and phy
  expect(decoder.adopt(structuredClone(encoder.encode(w,0,0))).status).toBe('applied');
  const corrupt=structuredClone(w);corrupt.prisonBreakLords538![0]!.memberIds.push(a.id);
  expect(validateWorld(corrupt)).toContain('Invalid or future prison-break Lord.');
+ const orphan=structuredClone(w);delete orphan.prisonBreakLords538;
+ expect(validateWorld(orphan)).toContain('Invalid or future prison-break Lord.');
+ expect(new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(orphan,0,0))).status).toBe('resync');
  let ticks=0,opened=false;
  while(lord.phase==='gather'&&ticks++<250){stepWorld(w);opened||=door.door!.open;}
  expect(lord.phase).toBe('escape');
