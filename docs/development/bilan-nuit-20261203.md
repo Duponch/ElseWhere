@@ -50,8 +50,8 @@ Demande de Saf du 5 décembre : remplacer tous les assets par les nouveaux modè
   - chaque espèce animale est exportée en GLB dans sa pose de repos, depuis la source du compilateur du jeu (même choix de modèle, même échelle, même sol, tournée vers +Z) ; un test compare chaque export à la géométrie compilée par le jeu : les 59 espèces concordent à 1 % près, dans les deux jeux d'assets ;
   - les 38 plantes sauvages et arbres sont exportés vent nul, qui est leur forme stockée ; les contours peints restent exclus ;
   - les assets déjà exportés du kit classique sont restés identiques octet pour octet ;
-  - kits régénérés depuis main : 715 GLB (11,4 Mo) pour les anciens modèles, 718 (19,4 Mo) pour les nouveaux ; humains et restes restent signalés comme non exportés.
-- **Poule et oie :** le jeu les dessine depuis toujours avec les modèles de la dinde et du canard, dans les deux jeux d'assets, et le kit fait de même. Leurs propres modèles existent dans le kit d'animaux, mais ces deux espèces n'ont ni anatomie native ni dessin d'origine : les brancher demande de les compiler sur l'anatomie de la dinde et du canard. C'est noté comme suite possible, sans urgence.
+  - kits régénérés depuis main : 715 GLB (11,4 Mo) pour les anciens modèles, 718 (19,4 Mo) pour les nouveaux, puis 720 avec la poule et l'oie ; humains et restes restent signalés comme non exportés.
+- **Poule et oie (5 décembre) :** les anciens modèles les dessinent avec ceux de la dinde et du canard. Avec les nouveaux modèles, elles ont maintenant les leurs, à leur propre taille adulte (la dinde agrandissait la poule). C'est un choix d'affichage seulement : la partie, la classification lue par le Worker et l'identité clinique de chaque animal ne changent pas, et les anciens modèles restent identiques. Contrôle dans l'atelier : 61 animaux dans le nouveau jeu, sans erreur, poule et oie dans le même plan « oiseau » que le canard. Les kits sont régénérés : 715 GLB (anciens modèles) et 720 (nouveaux).
 - **Reste à faire :** les retouches de proportions que tu demanderas, et l'export GLB des humains et des restes.
 
 ## Jeu
