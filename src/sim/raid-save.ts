@@ -27,6 +27,7 @@ import { validApparelShape,validateApparel } from './apparel-save.ts';
 import { bombRefugeRouteTarget } from './bomb-refuge-route.ts';
 import {INTRO_RAID_TICK,validCassandraAgenda} from './cassandra-raids.ts';
 import {RAID_INTRODUCTION_SCHEMA_542} from './raid-introduction-542.ts';
+import {RAID_INTRO_TACTICS_SCHEMA_546} from './raid-intro-tactics-546.ts';
 import {homeThreatCycle382} from './game-profile.ts';
 import { validWeaponShape,validateEquipment } from './equipment-save.ts';
 import { RAID_ROLE_COST,pirateMaxPawnCost } from './raid-state.ts';
@@ -178,8 +179,11 @@ export function validateRaids(w:World,version:number,ids:Set<number>):string[] {
     if(!object(a)||!keys(a,['id','startedAt','deadline','lossPermille','members','lost','phase','reason',...(version>=105?['composition']:[]),...(version>=172?['originQuestId']:[]),...(version>=330?['stage330']:[]),...(version>=333?['arrival333']:[]),...(version===261||(Number(version)===262||isSchema263OrLater(Number(version))))?['caravan261']:[],...(concurrent?['concurrent341']:[]),...(version>=347?['forcedDowned347']:[]),...(version>=477?['smart477']:[])])||concurrent&&(a.concurrent341!==true||!isConcurrentRaids341(version)||!cassandra||!multi||a.caravan261!==undefined||a.originQuestId!==undefined)||(multi?!integer(a.id,1,s.serial):a.id!==s.serial)||!integer(a.startedAt,0,w.tick)||!(caravan?a.deadline===null&&a.lossPermille===null&&validCaravanRaidProvenance261(a.caravan261,w,a.startedAt,Array.isArray(a.members)?a.members as number[]:undefined):integer(a.deadline,a.startedAt+2600+stageTicks330(a),a.startedAt+3800+stageTicks330(a))&&integer(a.lossPermille,400,700))||!['assault','withdraw'].includes(String(a.phase))||!Array.isArray(a.members)||a.members.length!==expectedCount||questGroup&&(!integer(a.originQuestId,1,w.quests?.serial??0)||!validQuestRaid444(w,version,a))||a.composition===undefined&&version>=105&&cassandra&&!questGroup&&a.startedAt>=homeThreatCycle382(w).start&&!!w.economy&&a.startedAt>w.economy.adoptedAt||a.composition!==undefined&&!pressureHuman&&(questGroup?!validQuestRaid444(w,version,a):a.startedAt<homeThreatCycle382(w).start&&!tutorialRaid347(w,a,version)||!w.economy||a.startedAt<w.economy.adoptedAt||!validComposition(a.composition,expectedCount,version,cassandra,true,cassandra&&a.caravan261===undefined))||new Set(a.members).size!==a.members.length||!a.members.every(id=>integer(id,1,w.nextId-1))||!Array.isArray(a.lost)||!a.lost.every((id,i)=>a.members instanceof Array&&a.members.includes(id)&&(i===0||Number(id)>Number((a.lost as unknown[])[i-1])))||!(a.phase==='assault'?a.reason===undefined:(caravan?['trader-lost','non-hostile']:['losses','timeout','colony-down']).includes(String(a.reason))))return concurrent?'Invalid concurrent raid group.':'Invalid active raid group.';
     if(object(a)&&a.caravan261!==undefined&&(!validCaravanRaidProvenance261(a.caravan261,w,Number(a.startedAt),Array.isArray(a.members)?a.members as number[]:undefined)||pressureHuman&&!validComposition(a.composition,expectedCount,version,true,true)))return 'Invalid actual incident raid provenance.';
     const group=a as unknown as RaidGroup;
-    if(Object.hasOwn(a,'smart477')&&(a.smart477!==true||!cassandra||!group.composition||!group.arrival333||group.stage330!==undefined
-      ||group.caravan261!==undefined||group.originQuestId!==undefined||group.forcedDowned347!==undefined
+    const classicIntro=version>=RAID_INTRODUCTION_SCHEMA_542&&group.startedAt===INTRO_RAID_TICK&&!!w.worldFactions&&
+      !group.composition&&group.originQuestId===undefined&&group.caravan261===undefined;
+    const smartIntro=version>=RAID_INTRO_TACTICS_SCHEMA_546&&classicIntro&&group.members.length===1&&group.forcedDowned347===group.members[0];
+    if(Object.hasOwn(a,'smart477')&&(a.smart477!==true||!cassandra||!smartIntro&&(!group.composition||group.forcedDowned347!==undefined)||!group.arrival333||group.stage330!==undefined
+      ||group.caravan261!==undefined||group.originQuestId!==undefined
       ||group.shipReactor275!==undefined||group.tempIncident261!==undefined))return 'Invalid smart assault Lord.';
     // Schema 331: present raiders belong to a world faction of the roster's family.
     const family=group.composition?.group331?RAID_MAKERS_331[group.composition.group331].family:'pirate',registry=w.worldFactions;
@@ -187,8 +191,6 @@ export function validateRaids(w:World,version:number,ids:Set<number>):string[] {
     // Schema 330 staging: a real point, before the assault, at most Core 15000 ticks after the start.
     if(group.stage330!==undefined){const st:unknown=group.stage330;if(!object(st)||!keys(st,['point','untilCore','endedAtCore'])||!cell(st.point)||!integer(st.untilCore,group.startedAt*10+5000,group.startedAt*10+15000)
       ||st.endedAtCore!==undefined&&!integer(st.endedAtCore,group.startedAt*10,Math.min(Number(st.untilCore)+10,w.tick*10))||st.endedAtCore===undefined&&group.phase!=='assault')errors.push('Invalid raid staging.');}
-    const classicIntro=version>=RAID_INTRODUCTION_SCHEMA_542&&group.startedAt===INTRO_RAID_TICK&&!!w.worldFactions&&
-      !group.composition&&group.originQuestId===undefined&&group.caravan261===undefined;
     // The tutorial and the 40-point ClassicIntro designate their first raider.
     if(group.forcedDowned347!==undefined&&(version<347||!w.gameProfile?.tutorial347&&!classicIntro||!cassandra||!integer(group.forcedDowned347,1)||group.members[0]!==group.forcedDowned347))errors.push('Invalid forced-downed raider.');
     errors.push(...raidArrivalErrors333(w,group,version,cassandra,ids));
