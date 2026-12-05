@@ -10,6 +10,7 @@ import {freshRot} from './food-preservation.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
 import {assessMedical,createMedicalRecord,medicalStatus,reconcileMedicalDeath} from './injury-state.ts';
 import {nativeHumanHealthScaleForCore256} from './native-human-clinical-scale-256.ts';
+import {nativeHumanNameLabel256} from './native-human-identity-256.ts';
 import {createPawnAppearance} from './pawn-appearance.ts';
 import {generateStartingAddictions447,type StartingChemical447} from './starting-addictions-447.ts';
 import {drawStartingBiologicalYears446} from './starting-candidate-age-446.ts';
@@ -116,7 +117,9 @@ export function generateCouncilmanLeader523(input:{faction:WorldFactionInstance2
  const triple=solid?.name??drawn?.name??drawStartingShuffledName(random,sex,names),name=startingNameLabel(triple);
  const pawn=startingPawn(id,name,0,0,0,50,id,input.tick,WORLD_COUNCILMAN_BIRTH_SCHEMA_523);
  pawn.age=localAge;pawn.background=background;pawn.hunger=80;pawn.rest=rest;pawn.mood=50;pawn.comfort=50;pawn.beauty=50;delete pawn.health;
- pawn.nativeHuman={revision:1,gender:sex==='male'?'Male':'Female',biologicalCoreRemainder:age.biologicalCore%10,name:{first:triple.first,nick:triple.nick,last:triple.last,nickSet:triple.nickSet515??true}};
+ pawn.nativeHuman={revision:1,startingName496:true,gender:sex==='male'?'Male':'Female',biologicalCoreRemainder:age.biologicalCore%10,
+  name:{first:triple.first,nick:triple.nick,last:triple.last,nickSet:triple.nickSet515??true}};
+ pawn.name=nativeHumanNameLabel256(pawn.nativeHuman);
  pawn.appearance=createPawnAppearance(id,id,name,sex);pawn.appearance.headType=selectStartingHead447(id,sex);
  const years=Math.floor(age.biologicalCore/3600000),traits=drawStartingTraits447(random,sex,years,background);
  if(traits.length)pawn.traits=traits;

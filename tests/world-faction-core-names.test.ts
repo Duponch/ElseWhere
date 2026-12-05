@@ -15,6 +15,7 @@ import {generateFactionName,generateSettlementName} from '../src/sim/verse-name-
 import {VerseRand} from '../src/sim/verse-rand';
 import {SCHEMA_VERSION} from '../src/sim/types';
 import {WORLD_COUNCILMAN_BIRTH_SCHEMA_523} from '../src/sim/world-faction-leader-birth-523.ts';
+import {validHumanAgeForPawn256,validNativeHumanField256} from '../src/sim/native-human-identity-256.ts';
 
 const tiles:SettlementTile[]=Array.from({length:400},(_,i)=>({biome:i%7===0?'ocean':i%5===0?'desert':'temperate-forest',hilliness:i%11===0?'impassable':'flat',neighbours:[(i+1)%400,(i+399)%400]}));
 const input=(random:WorldGenerationRandom)=>({version:SCHEMA_VERSION,tick:0,tiles,selection:defaultWorldGenerationSettings().factions,population:3 as const,nextFactionId:1,nextSettlementId:1,nextThingId:1,random});
@@ -36,7 +37,12 @@ describe('step 500 without the game\'s data',()=>{
   const a=generateForeignWorldFactions256(input(first)),b=generateForeignWorldFactions256(input(second));
   if(!a.ok||!b.ok)throw Error('Missing world factions');
   expect(a).toEqual(b);expect(first.state).toEqual(second.state);
-  expect(a.draft.leaders.filter(row=>row.pawn.nativeHuman&&row.items.length)).toHaveLength(2);
+  const leaders=a.draft.leaders.filter(row=>row.pawn.nativeHuman&&row.items.length);
+  expect(leaders).toHaveLength(2);
+  for(const {pawn} of leaders){
+   expect(validNativeHumanField256(pawn,SCHEMA_VERSION)).toBe(true);
+   expect(validHumanAgeForPawn256(pawn,SCHEMA_VERSION)).toBe(true);
+  }
  });
 });
 
