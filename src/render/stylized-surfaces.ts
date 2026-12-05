@@ -111,8 +111,26 @@ function paintedStone(u: number, v: number): [number, number, number] {
  * The vegetation variant has larger, stronger tonal planes so its patches
  * remain legible across the narrow UV wedges of low-poly trees. The caller
  * owns and disposes the returned texture. */
-export function createStylizedSurfaceTexture(style: 'surface' | 'vegetation' | 'stone' | 'fragment' = 'surface'): THREE.DataTexture {
-  const size = style === 'stone' ? STONE_SIZE : SIZE;
+export function createStylizedSurfaceTexture(style: StylizedSurfaceStyle = 'surface'): THREE.DataTexture {
+  const size = stylizedSurfaceSize(style);
+  const map = new THREE.DataTexture(stylizedSurfacePixels(style), size, size, THREE.RGBAFormat);
+  map.wrapS = map.wrapT = style === 'stone' ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.needsUpdate = true;
+  return map;
+}
+
+export type StylizedSurfaceStyle = 'surface' | 'vegetation' | 'stone' | 'fragment';
+export function stylizedSurfaceSize(style: StylizedSurfaceStyle): number {
+  return style === 'stone' ? STONE_SIZE : SIZE;
+}
+
+/** Linear RGBA8 pixels of createStylizedSurfaceTexture, for producers that
+ * bake the same paint into an atlas of their own at construction time. */
+export function stylizedSurfacePixels(style: StylizedSurfaceStyle = 'surface'): Uint8Array {
+  const size = stylizedSurfaceSize(style);
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const u = (x + 0.5) / size, v = (y + 0.5) / size;
@@ -162,11 +180,5 @@ export function createStylizedSurfaceTexture(style: 'surface' | 'vegetation' | '
       data[first] = data[last] = Math.round((data[first]! + data[last]!) / 2);
     }
   }
-  const map = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
-  map.wrapS = map.wrapT = style === 'stone' ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-  map.magFilter = THREE.LinearFilter;
-  map.minFilter = THREE.LinearMipmapLinearFilter;
-  map.generateMipmaps = true;
-  map.needsUpdate = true;
-  return map;
+  return data;
 }

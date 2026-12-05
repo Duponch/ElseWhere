@@ -2,6 +2,8 @@ import * as THREE from 'three/webgpu';
 import { attribute, texture } from 'three/tsl';
 import { referencePaintProfiles } from './origami/reference-profiles';
 import { corpseVisualPartBit } from './corpse-presentation';
+import { stylizedSurfacePixels, stylizedSurfaceSize } from './stylized-surfaces';
+import { PATTERN_SPAN } from './texture-variation';
 
 export type AnimalCoat = 'soft' | 'short' | 'shaggy';
 const SIZE = 256;
@@ -30,39 +32,6 @@ function hash(index: number, salt: number): number {
 function smooth(value: number): number {
   const t = Math.max(0, Math.min(1, value));
   return t * t * (3 - 2 * t);
-}
-
-function wash(x: number, y: number, cells: number, salt: number): number {
-  const px = x / SIZE * cells, py = y / SIZE * cells;
-  const ix = Math.floor(px), iy = Math.floor(py), tx = smooth(px - ix), ty = smooth(py - iy);
-  const sample = (a: number, b: number): number => hash(((a + cells) % cells) + ((b + cells) % cells) * cells, salt);
-  return (sample(ix, iy) * (1 - tx) + sample(ix + 1, iy) * tx) * (1 - ty)
-    + (sample(ix, iy + 1) * (1 - tx) + sample(ix + 1, iy + 1) * tx) * ty;
-}
-
-/** Paint a tapered curved mark into the existing colour sample. Rasterisation
- * wraps at tile edges, so neither a repeated border nor a square patch appears.
- * This is construction-time work; there is no stroke node in the shader. */
-function curve(field: Float32Array, x: number, y: number, length: number, bend: number, angle: number, width: number, pigment: number, salt: number): void {
-  const c = Math.cos(angle), s = Math.sin(angle), steps = Math.ceil(length * 1.5);
-  for (let step = 0; step <= steps; step++) {
-    const t = step / steps, across = bend * 4 * t * (1 - t), along = (t - .5) * length;
-    const cx = x + along * c - across * s, cy = y + along * s + across * c;
-    const taper = .28 + .72 * Math.sin(Math.PI * t);
-    const radius = width * taper, bound = Math.ceil(radius + 1);
-    for (let iy = Math.floor(cy) - bound; iy <= Math.floor(cy) + bound; iy++) {
-      for (let ix = Math.floor(cx) - bound; ix <= Math.floor(cx) + bound; ix++) {
-        const coverage = 1 - smooth((Math.hypot(ix + .5 - cx, iy + .5 - cy) - radius * .35) / Math.max(.7, radius * .8));
-        if (coverage <= 0) continue;
-        const wrappedX = (ix % SIZE + SIZE) % SIZE, wrappedY = (iy % SIZE + SIZE) % SIZE;
-        const at = wrappedY * SIZE + wrappedX;
-        // Dry pastel leaves broken edges and small gaps within the stroke.
-        const chalk = .55 + hash(wrappedX + wrappedY * SIZE, salt) * .45;
-        const target = pigment + (hash(wrappedX + wrappedY * SIZE, salt + 19) - .5) * 12;
-        field[at] = field[at]! + (target - field[at]!) * coverage * chalk * .42;
-      }
-    }
-  }
 }
 
 interface PastelInk { weight: number; pigment: THREE.Color }
@@ -139,44 +108,39 @@ function panelInk(panel: AnimalPastelPanel, u: number, v: number, grain: number)
   }
 }
 
-/** Three shared coats, now with dry-pastel anatomical panels. Atlas dimensions,
- * format, mip count and number of textures are unchanged. Gutters repeat the
- * nearest panel pixels so bilinear/trilinear filtering stays inside the paint
- * at normal zoom; very distant mips blend only subpixel detail. */
+/** Grey level (0–255) of the common Pastel paint that objects, furniture,
+ * floors and walls multiply their colour by, read like the GPU sampler
+ * (bilinear, clamped) at a texture coordinate. */
+let commonSurface: Uint8Array | undefined;
+function commonPastelValue(u: number, v: number): number {
+  const data = commonSurface ??= stylizedSurfacePixels('surface'), size = stylizedSurfaceSize('surface');
+  const x = Math.min(size - 1, Math.max(0, u * size - .5)), y = Math.min(size - 1, Math.max(0, v * size - .5));
+  const ix = Math.floor(x), iy = Math.floor(y), jx = Math.min(size - 1, ix + 1), jy = Math.min(size - 1, iy + 1), dx = x - ix, dy = y - iy;
+  const at = (px: number, py: number) => data[(py * size + px) * 4]!;
+  return (at(ix, iy) * (1 - dx) + at(jx, iy) * dx) * (1 - dy) + (at(ix, jy) * (1 - dx) + at(jx, jy) * dx) * dy;
+}
+
+/** Three shared coats: the common Pastel paint of the other game elements
+ * plus the dry-pastel anatomical panels. Each part of a body addresses its
+ * whole panel, so a panel takes the same PATTERN_SPAN crop of the common
+ * paint that one face of an object takes, with its own phase as objects
+ * have per instance. Atlas dimensions, format, mip count and number of
+ * textures are unchanged, and the shader still reads it once. Gutters
+ * repeat the nearest panel pixels so bilinear/trilinear filtering stays
+ * inside the paint at normal zoom; very distant mips blend only subpixel
+ * detail. */
 export function createAnimalCoatPixels(coat: AnimalCoat, personalized = true, flat = false): Uint8Array {
-  const field = new Float32Array(SIZE * SIZE), salt = coat === 'soft' ? 41 : coat === 'short' ? 89 : 137;
-  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
-    field[y * SIZE + x] = 233 + (wash(x, y, 3, salt) - .5) * 23
-      + (wash(x, y, 7, salt + 13) - .5) * 11 + (hash(x + y * SIZE, salt) - .5) * 9;
-  }
-  const count = coat === 'shaggy' ? 190 : coat === 'soft' ? 260 : 330;
-  for (let i = 0; i < count; i++) {
-    const x = hash(i, salt + 1) * SIZE, y = hash(i, salt + 2) * SIZE;
-    const length = coat === 'shaggy' ? 24 + hash(i, salt + 3) * 28
-      : coat === 'soft' ? 13 + hash(i, salt + 3) * 17 : 9 + hash(i, salt + 3) * 14;
-    const angle = coat === 'short' ? -.5 + hash(i, salt + 4) * .8
-      : coat === 'soft' ? -.85 + hash(i, salt + 4) * 1.45 : -1.85 + hash(i, salt + 4) * .9;
-    const bend = (coat === 'shaggy' ? 4 + hash(i, salt + 5) * 9 : 1.3 + hash(i, salt + 5) * 3.2)
-      * (hash(i, salt + 6) > .5 ? 1 : -1);
-    const width = coat === 'shaggy' ? 1.8 + hash(i, salt + 7) * 1.2 : 1.1 + hash(i, salt + 7) * .7;
-    // A bright rubbed edge beside the shadow makes individual tufts legible,
-    // while the grayscale pigment preserves blue, cream and ochre identities.
-    curve(field, x - Math.sin(angle) * 1.8, y + Math.cos(angle) * 1.8,
-      length * .92, bend, angle, width * 1.1, 254, salt + 11);
-    curve(field, x, y, length, bend, angle, width, 137 + hash(i, salt + 8) * 32, salt + 17);
-    if (coat === 'shaggy' && i % 3 === 0) {
-      curve(field, x + 3, y - 2, length * .53, -bend * .7, angle - .38, width * .7, 167, salt + 23);
-    }
-  }
+  const salt = coat === 'soft' ? 41 : coat === 'short' ? 89 : 137, rest = 1 - PATTERN_SPAN;
   const bytes = new Uint8Array(SIZE * SIZE * 4);
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
     const panel = ANIMAL_PASTEL_PANELS[Math.floor(x / TILE) + 4 * Math.floor(y / TILE)]!;
     const tx = Math.max(GUTTER, Math.min(TILE - GUTTER - 1, x % TILE));
     const ty = Math.max(GUTTER, Math.min(TILE - GUTTER - 1, y % TILE));
     const u = (tx - GUTTER + .5) / INTERIOR, v = (ty - GUTTER + .5) / INTERIOR;
-    const pattern = field[(y - y % TILE + ty) * SIZE + (x - x % TILE + tx)]!;
+    const slot = Math.floor(x / TILE) + 4 * Math.floor(y / TILE);
+    const phaseU = ((slot + salt) * .61803398875 % 1) * rest, phaseV = ((slot + salt) * .41421356237 % 1) * rest;
     // Flat: the anatomical panels alone over an even coat (base paint off).
-    const shade = flat ? 1 : .28 + .8 * clamp(pattern / 255);
+    const shade = flat ? 1 : commonPastelValue(phaseU + u * PATTERN_SPAN, phaseV + v * PATTERN_SPAN) / 255;
     const ink = personalized ? panelInk(panel, u, v, hash(tx + ty * TILE, salt + 31) - .5) : {weight:0,pigment:PIGMENTS.dark};
     const weight = clamp(ink.weight), at = (y * SIZE + x) * 4;
     // Linear RGBA8 stores a tinted overlay plus residual base. Adjacent
