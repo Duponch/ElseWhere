@@ -53,30 +53,39 @@ test('direct family, present and past couple links survive save and transport wh
  const w=medicalCamp(2),[a,b]=w.pawns as [Pawn,Pawn];
  const old=asOldSchema(serializeWorld(w),COMPLETE_DIRECT_RELATIONS_SCHEMA_499-1);
  expect(deserializeWorld(old)).toEqual(numberOnlyWorld(JSON.parse(old)));
- const sibling=link('sibling',a,b,0),spouse=link('spouse',a,b,1),fiance=link('fiance',a,b,2),lover=link('lover',a,b,3),ex=link('ex-lover',a,b,4);
- expect(replaceRelationshipLinks(w,[sibling,spouse,fiance,lover,ex])).toBe(true);
- // The accumulated ties alone reach opinion 100, at which Core cannot
- // select a breakup. Retain the memory of the couple's earlier split.
+ const sibling=link('sibling',a,b,0),spouse=link('spouse',a,b,4),ex=link('ex-lover',a,b,1);
+ expect(replaceRelationshipLinks(w,[sibling,spouse,ex])).toBe(true);
  addRomanceMemory(a,b.id,'breakup-opinion',w.tick);
- expect(relationshipIndex(w).kinds(a.id,b.id)).toEqual(['spouse','fiance','lover','sibling','ex-lover']);
+ expect(relationshipIndex(w).kinds(a.id,b.id)).toEqual(['spouse','sibling','ex-lover']);
  const encoded=serializeWorld(w);
  expect(serializeWorld(deserializeWorld(encoded))).toBe(encoded);
  const decoder=new SnapshotDecoder();
  expect(decoder.adopt(structuredClone(new SnapshotEncoder().encode(w,0,0))).status).toBe('applied');
  expect(()=>deserializeWorld(asOldSchema(encoded,COMPLETE_DIRECT_RELATIONS_SCHEMA_499-1))).toThrow(/Close family has a contradictory couple link/);
  expect(performRomanceExchange(w,a,b,'breakup')).toBe('broken-up');
- expect(w.relationships!.links).toEqual([sibling,lover,fiance,ex,link('ex-spouse',a,b,w.tick)].sort(relationshipLinkCompare));
- expect(performRomanceExchange(w,a,b,'breakup')).toBe('broken-up');
  expect(w.relationships!.links).toEqual([sibling,ex,link('ex-spouse',a,b,w.tick)].sort(relationshipLinkCompare));
 });
 
-test.each([[1,'engaged'],[15400,'declined']] as const)('a proposal preserves an existing engagement and both historical dates (%s)',(rng,result)=>{
+test.each([['lover','spouse'],['lover','fiance'],['fiance','spouse']] as const)(
+ 'the same pair cannot have both %s and %s even with different dates',(first,second)=>{
+  const w=medicalCamp(2),[a,b]=w.pawns as [Pawn,Pawn];
+  const current=link(first,a,b,1),conflict=link(second,a,b,2);
+  expect(replaceRelationshipLinks(w,[current])).toBe(true);
+  const before=serializeWorld(w);
+  expect(replaceRelationshipLinks(w,[current,conflict])).toBe(false);
+  expect(serializeWorld(w)).toBe(before);
+  const corrupt={...w,relationships:{links:[current,conflict].sort(relationshipLinkCompare)}};
+  expect(()=>serializeWorld(corrupt)).toThrow(/Contradictory couple history/);
+  expect(()=>deserializeWorld(JSON.stringify(corrupt))).toThrow(/Contradictory couple history/);
+ });
+
+test.each([[1,'engaged'],[15400,'declined']] as const)('a proposal replaces the current relation and preserves the earlier split date (%s)',(rng,result)=>{
  const w=medicalCamp(2),[a,b]=w.pawns as [Pawn,Pawn];
- const lover=link('lover',a,b,0),fiance=link('fiance',a,b,10),ex=link('ex-lover',a,b,20);
- expect(replaceRelationshipLinks(w,[lover,fiance,ex])).toBe(true);
+ const lover=link('lover',a,b,20),ex=link('ex-lover',a,b,0);
+ expect(replaceRelationshipLinks(w,[lover,ex])).toBe(true);
  a.social={rng,memories:[]};
  expect(performRomanceExchange(w,a,b,'marriage-proposal')).toBe(result);
- expect(w.relationships!.links).toEqual([fiance,ex]);
+ expect(w.relationships!.links).toEqual(result==='engaged'?[link('fiance',a,b,w.tick),ex]:[ex]);
  expect(serializeWorld(deserializeWorld(serializeWorld(w)))).toBe(serializeWorld(w));
 });
 
@@ -133,13 +142,13 @@ test('RWS import retains different direct facts on one pair and a concurrent lov
  const nodes=[humans[0]!.node,humans[1]!.node,third];
  for(const node of nodes)node.children.splice(0,node.children.length,...node.children.filter(c=>c.name!=='social'));
  const rows=(kind:string,id:number,start:number)=>`<li><def>${kind}</def><otherPawn>Thing_Human${id}</otherPawn><startTicks>${start}</startTicks></li>`;
- nodes[0]!.children.push(parseXml(`<social><directRelations>${rows('Spouse',2,0)}${rows('Lover',2,2000)}${rows('Lover',3,2000)}</directRelations></social>`));
- nodes[1]!.children.push(parseXml(`<social><directRelations>${rows('Spouse',1,0)}${rows('Lover',1,2000)}</directRelations></social>`));
+ nodes[0]!.children.push(parseXml(`<social><directRelations>${rows('Spouse',2,2000)}${rows('ExLover',2,0)}${rows('Lover',3,2000)}</directRelations></social>`));
+ nodes[1]!.children.push(parseXml(`<social><directRelations>${rows('Spouse',1,2000)}${rows('ExLover',1,0)}</directRelations></social>`));
  third.children.push(parseXml(`<social><directRelations>${rows('Lover',1,2000)}</directRelations></social>`));
  map.things.push(readThing(third,'Pawn'));
  const conversion=convertRwsSave(save,{planet:false}),w=conversion.world;
- expect(w.relationships?.links.map(l=>l.kind).sort()).toEqual(['lover','lover','spouse']);
+ expect(w.relationships?.links.map(l=>l.kind).sort()).toEqual(['ex-lover','lover','spouse']);
  const tallies=[...conversion.notes.tallies.get('social')!.values()];
- for(const [kind,count] of [['Spouse',1],['Lover',2]] as const)expect(tallies).toContainEqual(expect.objectContaining({def:`Relation : ${kind}`,status:'exact',count}));
+ for(const kind of ['Spouse','ExLover','Lover'])expect(tallies).toContainEqual(expect.objectContaining({def:`Relation : ${kind}`,status:'exact',count:1}));
  expect(validateWorld(w)).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
 });
