@@ -1,5 +1,78 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf51` · Répartition exclusive du Worker à ×6
+
+Témoin `9c38cfc23`. Quatre paires A/A de 18 macro-tics par bras et par colonie, après 32 macro-tics d’échauffement demandés. Un seul Worker chargé à la fois. Les bornes Core, les types de paquets et l’empreinte de sauvegarde sont comparés entre bras. Les moyennes des temps muraux exclusifs par bloc s’additionnent. Les parents inclusifs sont indiqués séparément. Le compteur CPU du fil n’est utilisé que pour les totaux et les écarts appariés.
+
+### Simulation
+
+| Poste exclusif, ms par macro-tic | Les Forges | Yes |
+|---|---:|---:|
+| Faune hors promenades et champ pondéré | 7,25 | 4,18 |
+| Boucle humaine hors fonctions isolées | 5,88 | 1,73 |
+| Mouvement physique | 3,95 | 2,32 |
+| Champ pondéré, tous appelants | 3,31 | 0,66 |
+| Planification du travail hors champ pondéré | 2,96 | 0,00 |
+| Promenades animales hors champ pondéré | 1,73 | 0,98 |
+| Combat physique, contacts, toils, expirations et reçus Core | 1,54 | 1,80 |
+| Thermique, plantes, météo, énergie, pourriture et saleté | 3,88 | 2,04 |
+| Réconciliations de carte, métiers, soins et stocks | 2,40 | 5,96 |
+| Besoins, beauté, santé humaine et loisirs | 2,67 | 2,79 |
+| Préambule de faune, âges, incidents et production animale | 1,35 | 1,58 |
+| Cuisine, transport, navigation et services de décision | 1,04 | 0,71 |
+| Admission de carte, départs, raids, quêtes et vie sociale | 0,82 | 0,19 |
+| Reste des parents moteur et campagne | 1,73 | 0,70 |
+| **Total chronométré** | **40,51** | **25,62** |
+| **Attribué hors résidu** | **95,7 %** | **97,3 %** |
+
+Les réconciliations sur Yes comprennent notamment la reprise des tâches et soins après la faune (1,66 ms), les réparations (1,38 ms), la réconciliation construction et transport (0,83 ms) et le passage stocks, confort et soins (0,76 ms). Les fenêtres de Yes ne déclenchent pas `planWork`. Les parents inclusifs Forges / Yes donnent 9,54 / 5,82 ms pour la faune, 14,44 / 4,99 pour la boucle humaine, 5,64 / 4,21 pour l’avance physique, 4,58 / 0,00 pour la planification et 2,20 / 1,37 pour la promenade. Le champ pondéré est extrait de ces parents dans le tableau exclusif.
+
+### Préparation de publications
+
+| Poste exclusif, ms par macro-tic | Les Forges | Yes |
+|---|---:|---:|
+| Lignes d’acteurs des phases | 3,48 | 1,14 |
+| Encodage binaire | 2,75 | 0,69 |
+| Apparence naturelle | 1,96 | 0,42 |
+| Capture d’acteurs résidents, poses et dépendances des ancrages | 1,86 | 0,87 |
+| Différentiels, alias, prédécesseur, tâches, thermique et auxiliaires comparés | 1,67 | 2,16 |
+| Saleté résidente | 1,41 | 0,47 |
+| En-têtes, géographie, exploration, assemblage du snapshot et mise à jour des journaux | 1,23 | 0,08 |
+| Structures | 1,20 | 1,29 |
+| Tri, autres captures, assemblage et validation d’envoi | 0,79 | 0,32 |
+| Ressources, journal et lignes | 0,74 | 0,01 |
+| Piles | 0,62 | 0,45 |
+| Mouvement résident | 0,42 | 0,13 |
+| Cases de terrain | < 0,01 | < 0,01 |
+| Reste des parents de publication | 0,23 | 0,20 |
+| **Total hors clonage** | **18,36** | **8,23** |
+| **Attribué hors résidu** | **98,7 %** | **97,6 %** |
+
+Les inclusifs Forges / Yes donnent 5,26 / 1,98 ms pour le snapshot, 4,93 / 1,45 pour la capture des phases d’acteurs et 3,39 / 1,49 pour le paquet auxiliaire. En dehors de la préparation, le clonage simulant `postMessage` coûte 1,18 / 0,75 ms et l’observation des dépendances 2,02 / 1,34 ms. Les collectes de mouvement coûtent 1,42 / 0,74 ms et celles du son 0,93 / 0,38 ms. Les totaux CPU sont 62,94 ms aux Forges [51,22 à 72,94] et 35,64 ms sur Yes [25,17 à 47,72]. Le bruit A/A apparié va de −7,83 à −0,89 ms aux Forges et de −0,89 à +2,56 ms sur Yes. Les bras des Forges ont été terminés après reprise. Ces mesures Node ne constituent pas une mesure de cadence dans le client.
+
+### Recherche animale et isolat du champ pondéré
+
+La faune est le premier poste individuel exclusif sur les deux colonies. Deux nouveaux blocs de 18 macro-tics des Forges reprennent exactement les mêmes bornes. Les recherches alimentaires ordinaires et leur préparation contrastent entre les deux blocs. Les recherches elles-mêmes prennent 3,41 ms/macro-tic dans le premier, aucune n’est appelée dans le second. La sélection des aliments et la construction des contacts ajoutent respectivement 2,15 et 1,06 ms au premier bloc. Les soins animaux exclusifs varient de 0,50 à 0,58 ms. L’initialisation de **tous** les champs pondérés coûte 0,16 à 0,23 ms et leur finalisation hors relaxation 0,03 à 0,05 ms. Réutiliser leurs allocations ne peut à lui seul dégager 2 ms.
+
+Le champ pondéré coûte 2,87 puis 3,57 ms par macro-tic sur ces deux blocs. L’échantillonnage V8 au sein de `WeightedSearch.advance` retrouve 106,4 ms sur les 36 macro-tics. En moyenne par macro-tic, 1,40 ms restent dans la boucle et ses appels intégrés, 0,94 ms sont attribuées au lecteur de colonnes de coûts, 0,20 ms à la file et 0,15 ms à l’admission ou à la lecture des masques de voisins. Les autres accesseurs et les sondes représentent 0,26 ms. Le profil échantillonné ne sépare pas les instructions intégrées par V8 du reste de la boucle.
+
+### Contacts alimentaires dédupliqués, essai retiré
+
+À partir de 32 aliments dans une décision du Worker, l’essai construit une seule destination par cellule de contact. Il garde l’ordre de première apparition, le meilleur score de toutes les sources qui touchent cette cellule et le même ordre de priorité entre aliments. Le champ pondéré reçoit le même ensemble de destinations. Les lecteurs ordinaires conservent leurs listes littérales. Dans chaque ordre, le premier bloc des Forges passe de 96 040 à 38 016 contacts construits (−60,4 %). Le second bloc et les fenêtres de Yes ne construisent aucun contact alimentaire. Les quatre paires par colonie conservent les mêmes bornes, types de paquet et empreintes de sauvegarde.
+
+| Écart candidat − témoin, ms par macro-tic | A/B | B/A |
+|---|---:|---:|
+| Les Forges, recherches alimentaires dans le bloc actif | −0,57 | −0,94 |
+| Les Forges, compilation des contacts dans le bloc actif | −0,83 | +0,55 |
+| Les Forges, CPU total sur les deux blocs | +6,47 [−2,67 à +15,61] | +4,75 [+2,61 à +6,89] |
+| Yes, CPU total | −0,86 [−2,61 à +0,89] | −1,28 [−7,72 à +5,17] |
+
+Le travail évité lors des recherches actives ne représente pas les 2 ms visées sur le Worker entier. Aux Forges, la préparation des publications, qui utilise le même code dans les deux bras, monte elle aussi de +2,45 puis +2,96 ms. Les chiffres du CPU total ne permettent donc pas d’attribuer cette hausse à l’essai. Il est retiré. La garde mémoire refuse deux démarrages du classement à 0,37 et 1,86 Gio puis un bras de l’ordre inverse à 1,65 Gio. Les blocs repris respectent les seuils de 3,25 Gio au chargement et 2 Gio pendant la mesure. La marge la plus basse aux bornes des blocs valides est de 2,24 Gio aux Forges et 2,65 sur Yes.
+
+Les 27 tests de cinq fichiers passent avec `--maxWorkers=1` sur l’essai, dont `shallow-water-v403`, les propriétaires animaux, les zones animales et les assertions de `fine-overfull-join297`. Le rejeu strict retrouve les mêmes mondes confirmés, messages, sons et octets de sauvegarde sur 81 macro-tics de Yes (316 messages) et 80 aux Forges (559 messages). Les 304 paquets bruts par colonie concordent, en-têtes compris. Toutes les mesures sont sous Node. Le code livré est celui du témoin.
+
+Les mesures et relevés sont conservés dans `tmp/perf-20261202/perf51/`. Il reste à séparer les opérations intégrées de relaxation dans la boucle et à isoler les lectures de coût redondantes. Les appels visibles de la file et l’initialisation des champs pèsent chacun moins de 0,25 ms par macro-tic sur ces fenêtres.
+
 ## `codex-perf50` · Classement du Worker à ×6
 
 Le témoin est `68aac1d86`. Le banc Node recharge un seul Worker à la fois et compare les mêmes bornes Core, quantités de paquets par type et empreintes de sauvegarde. Le classement utilise quatre paires témoin/témoin de 36 macro-tics réels par bras et par colonie, après le même échauffement. Les premiers départs ont été refusés à 3,12 Gio aux Forges et 0,35 Gio sur Yes, sous le seuil de 3,25 Gio. Les blocs conservés respectent le seuil de 2 Gio pendant la mesure. La mémoire relevée aux bornes est descendue à 2,33 Gio aux Forges et 4,63 sur Yes.
