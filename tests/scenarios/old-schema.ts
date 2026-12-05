@@ -118,7 +118,9 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * receipts for rejection. For a neutral fixture, prepare the older arrival.
  * From 511 keep the water effects and marked deadline lane for rejection.
  * Neutral water fixtures use the original spawn-only queue. From 512 the
- * actual loose apparel receipts keep their stuff and pigment for rejection. */
+ * actual loose apparel receipts keep their stuff and pigment for rejection.
+ * Schema 513 creates physical books with their generation receipts. Keep both
+ * records for historical rejection. Prepare an older arrival for neutrality. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;
