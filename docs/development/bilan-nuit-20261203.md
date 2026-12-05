@@ -5,7 +5,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 ## En bref
 
 - **Jeu :** les imports 39 à 54 sont terminés et intégrés à main, qui passe au schéma 505. L'import 55 est en cours.
-- **Performances :** perf17 à perf48 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40 et perf42 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf49 est en cours.
+- **Performances :** perf17 à perf49 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40 et perf42 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf50 est en cours.
 - **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
 - **Décision sur les ticks :** ton choix « Oui, abandonner » est consigné en haut de [l'étude](etude-tic-par-tic-20261202.md).
@@ -411,7 +411,8 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
   - Changement retenu : le champ pondéré ne remet plus à zéro les liens de sa file, qui ne sont lus que pour un nœud en file et sont réécrits à son insertion. Remise à zéro par recherche aux Forges 93,65 → 66,97 µs et 92,66 → 71,95 µs selon l'ordre, sur Yes 26,56 → 17,77 et 28,57 → 20,19 µs ; rejeu strict identique.
   - Intégré après vérification sur main : typage, 16 fichiers et 154 tests de la recherche de chemin, tous réussis. La mesure dans Chrome reste en attente (mémoire libre entre 1,74 et 4,80 Gio).
 - **perf48 :** quand une section des publications n'a pas changé, le Worker reprend directement la valeur précédente au lieu de la recopier. Gain local de 5 à 6 µs par section inchangée ; la préparation complète reste dans le bruit. Deux essais plus coûteux ou sans baisse reproductible sont retirés. Rejeu strict identique ; intégré après typage et tests des sections résidentes.
-- **perf49** continue sur la comparaison et la recherche d'alias sur Yes, puis la capture des lignes d'acteurs modifiées aux Forges.
+- **perf49 :** le chemin confirmé d'un acteur est gardé à côté de sa ligne compacte, ce qui évite d'en reconstruire une seconde. Gain local de 1,1 à 1,4 µs par ligne ; lignes d'acteurs aux Forges −0,66 puis −0,01 ms par macro-tick selon l'ordre. Le total du Worker reste dans le bruit. Rejeu strict identique ; intégré après typage et 16 fichiers de tests.
+- **perf50 :** plusieurs lots trouvent des gains exacts trop petits pour la mesure d'ensemble ; perf50 refait d'abord le classement des postes du Worker à ×6 pour viser un changement de structure visible (au moins 2 ms par macro-tick), sinon il poursuit les parcours restants.
 
 Toutes ces optimisations sont exactes : mêmes sauvegardes octet pour octet, mêmes messages, mêmes sons et mêmes images dans les rejeux. Le détail est dans [la note des performances](performance-20261202.md).
 
