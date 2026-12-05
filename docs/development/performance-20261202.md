@@ -1,5 +1,70 @@
 # Performance du client et de la simulation — 2 décembre 2026
 
+## `codex-perf56` · Première pause après le chargement de Yes
+
+Témoin `f72f0d3f0`. Yes est converti en lecture seule avec `--ticks 0 --no-planet`. Chrome 158.0.8127.89 utilise WebGPU natif sur AMD RDNA 1, en 1 440 × 1 000, son et musique coupés. Le client minifié et figé est servi par le routeur de fichiers du banc. Le cadrage orthographique du chargement est vérifié à chaque fenêtre. Les relevés RAF sans profileur et les traces CPU sont séparés. Les requêtes GPU échantillonnent un seul cadre à la fois après les mesures CPU.
+
+| Témoin, quatre paires de 14 s sans profileur | Pause, images/s | ×1, images/s |
+|---|---:|---:|
+| Pause puis ×1, à l’ouverture | 243,5 | 255,6 |
+| ×1 puis pause | 384,4 | 275,8 |
+| ×1 puis pause | 302,3 | 225,9 |
+| Pause puis ×1 | 421,1 | 236,6 |
+
+Le rapport est inversé pendant la première fenêtre. Une fois la partie lancée et remise en pause, la pause tient un débit supérieur dans les trois autres paires. Le profil de 12 s reproduit cette distinction sous l’instrumentation (151,3 i/s en première pause, 195,1–222,1 à ×1, 282,5 en dernière pause).
+
+| Diagnostic, coût moyen par image sauf GPU médian | Première pause | ×1 (deux fenêtres) | Dernière pause |
+|---|---:|---:|---:|
+| Vidage des admissions, dont adoption (ms) | 0,003 (0) | 0,291–0,327 (0,177–0,197) | 0,003 (0) |
+| Corps de la scène, dont soumission (ms) | 3,35 (2,84) | 3,43–4,02 (2,79–3,20) | 2,52 (2,10) |
+| Rafraîchissement du HUD par `renderState` (ms) | 0 | 0,093–0,094 | 0 |
+| Acteurs hors soumission (ms) | 0,327 | 0,333–0,409 | 0,282 |
+| Surfaces / effets / étiquettes (ms) | 0,015 / 0,027 / 0,002 | 0,015–0,017 / 0,030–0,041 / 0,003 | 0,013 / 0,018 / 0,003 |
+| Préchauffage des panneaux, profil CPU (ms) | 2,63 | 0 | 0,60 |
+| Dessins | 71,1 | 82,0–83,4 | 72,1 |
+| Soumissions d’ombre | 0 | 0,255–0,293 | 0 |
+| Écritures de tampons | 2,01 | 97,3–101,7 | 0,007 |
+| Écritures de texture / copies d’image externe | 0 / 0,184 | 0,070–0,095 / 0,023 | 0 / 0,185 |
+| GPU passage principal / autres (ms) | 2,38 / 0,35 | 1,36–1,72 / 0,26–0,29 | 1,13 / 0,21 |
+
+Onze passages d’ombre sont mesurés par requête GPU à ×1. Leurs durées s’étendent de 0,165 à 0,380 ms. Le profil de soumission CPU et les compteurs d’upload ci-dessus couvrent les images hors requêtes GPU.
+
+Les appels du préchauffage occupent 4,77 s dans le premier profil de 12 s. La mesure Canvas des textes et la préparation de ses arguments cumulent environ 1,42 ms par image en temps propre échantillonné. Chaque tranche rejoue la mise en page depuis le début et peut remesurer les mêmes textes avant le premier contrôle de délai. La reprise de la simulation suspend ce travail de la fenêtre détachée. Le cache d’ombres réutilise la carte dans toutes les images de pause mesurées.
+
+### Réemploi des mesures de texte
+
+Chaque fenêtre détachée réemploie les largeurs exactes déjà mesurées pour le même texte, le même corps et la même graisse. Le cache suit l’objet page, la révision de la police et la promesse de disponibilité des polices du navigateur. Une police en cours de chargement repasse par la mesure Canvas. Fin et annulation de la préparation libèrent le cache. Les fenêtres visibles suivent leur mise en page ordinaire.
+
+| Première pause instrumentée, 14 s | Témoin → candidat |
+|---|---:|
+| Coût du préchauffage par image | 1,835 → 1,041 ms |
+| Coût moyen d’une tranche de préchauffage | 13,55 → 7,24 ms |
+| Appels Canvas à `measureText` dans le préchauffage, par image | 632,36 → 0,11 |
+| Temps dans ces appels Canvas, par image | 0,493 → 0,001 ms |
+| Fenêtres détachées terminées dans la fenêtre | 2 → 2 |
+| Dessins visibles par image | 71,09 → 71,11 |
+| Soumissions d’ombre par image | 0 → 0 |
+| Cadence instrumentée | 206,2 → 234,5 i/s |
+
+Au tic 1 230 575, deux captures à 1 440 × 1 000 ont les mêmes octets PNG entre bras. Le compteur FPS affiche 200 dans les deux bras pendant les captures de contrôle. Carte en pause `43b05e882c44a9f3…`, panneau Faune ouvert `b24f98f443119d85…`. Le paquet Worker compilé a la même empreinte SHA-256 `72580fbb6894aaab…`. Le typage et 25 tests sur sept fichiers passent, avec `--maxWorkers=1`, dont `shallow-water-v403`, les panneaux, les entrées et l’échelle de l’interface.
+
+### Qualification sans profileur
+
+Chaque bras recharge Yes, attend environ cinq secondes après l’admission puis mesure 14 s en pause et 14 s à ×1. Les flèches vont du témoin au candidat dans les deux ordres.
+
+| Ordre | Pause, i/s | Pause, p95 / max (ms) | ×1, i/s | ×1, p95 / max (ms) |
+|---|---:|---:|---:|---:|
+| A/B | 234,7 → 256,8 | 15,5 / 54,6 → 11,9 / 58,1 | 272,9 → 231,7 | 6,6 / 25,5 → 8,0 / 41,7 |
+| B/A | 223,2 → 235,0 | 16,1 / 41,0 → 13,1 / 55,4 | 225,8 → 215,5 | 9,3 / 31,0 → 9,0 / 41,6 |
+
+En première pause, le candidat gagne **11,8 à 22,1 i/s** et le p95 baisse de **3,0 à 3,6 ms**. Les intervalles dépassant 50 ms évoluent de 2 à 1 et de 0 à 1 en pause. Aucun ne dépasse 100 ms. Les quatre fenêtres à ×1 après pause restent sous 50 ms et confirment 84 ou 85 macro-tics chacune. À ×1 après pause, le candidat a un débit inférieur dans ces deux paires.
+
+Le contrôle complémentaire part directement à ×1. Dans le même chargement, le banc alterne la fonction de mesure du texte du témoin et celle du candidat, quatre fois 8 s. Il donne **244,4 → 265,1 i/s en A/B**, **266,7 → 255,6 en B/A**, avec **zéro appel aux deux fonctions** dans les quatre fenêtres. L’écart à ×1 après reprise reste à vérifier sur des fenêtres plus longues et aussi calmes. Le contrôle direct écarte un coût par image de la mesure de texte à ×1 avec la carte seule.
+
+Un profil a été refusé avant ouverture de Chrome à 1,59 Gio libres. La première paire B/A a été reprise après la descente du témoin à 0,45 Gio pendant la fenêtre en pause. Le contrôle instrumenté à ×1 a été écarté à 0,51 Gio. Les compteurs et les captures de sa fenêtre en pause, encore à 1,53 Gio ou plus, restent valides. Un essai directement à ×1 a aussi été interrompu à 0,37 Gio et une reprise n’a pas atteint le seuil de lancement relevé à 6 Gio. Une marge accrue a permis la reprise B/A complète et le contrôle direct dans un seul chargement.
+
+La trace écarte l’hypothèse des ombres redessinées à chaque image. La mise en page et les pièces de la fenêtre détachée sont encore parcourues à chaque tranche. Le coût restant du préchauffage dans le contrôle candidat est de 1,04 ms par image de première pause. Les profils et données brutes sont dans `tmp/perf-20261202/perf56/`.
+
 ## `codex-perf55` · Ventilation des allocations et survie dans le Worker
 
 Témoin `066530569`, Worker empaqueté à ×6 sous Node 24.22.1. Deux blocs successifs de 72 macro-tics après 96 d’échauffement par colonie, allocation du tas JavaScript échantillonnée à 64 Kio en moyenne, objets récupérés inclus. La source et la pile d’appel attribuent chaque octet échantillonné à une seule ligne. Les chemins de simulation ont priorité sur les producteurs d’affichage qu’ils appellent. Le clonage du canal simulé est séparé du produit. Les tampons externes sont hors de ce total.
