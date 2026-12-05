@@ -4,7 +4,7 @@ Bilan rédigé pendant l'absence de Saf, qui avait demandé de continuer en auto
 
 ## En bref
 
-- **Jeu :** les imports 39 à 60 sont terminés et intégrés à main, qui passe au schéma 535. L'import 61 est en cours.
+- **Jeu :** les imports 39 à 61 sont terminés et intégrés à main, qui passe au schéma 538. L'import 62 est en cours.
 - **Performances :** perf17 à perf57 sont intégrés, sauf perf36, écarté, et perf23, intégré en partie seulement ; perf40, perf42 et perf50 à perf52 n'ont livré que des mesures. perf41 supprime l'à-coup du minage. perf58 n'a pu que préparer sa mesure, faute de mémoire ; perf59 est en cours.
 - **Graphismes et outils :** les tourelles sont revenues au style en blocs, et un kit d'assets autonome (page HTML et fichiers GLB) est prêt pour ton designer.
 - **À-coup du minage :** tu m'as laissé la décision. Je remplace le saut par un rattrapage progressif borné, prévu pour perf41 : voir « Ce qui reste ouvert ».
@@ -277,6 +277,15 @@ Codex a d'abord comparé tout le jeu de base à Elsewhere, au-delà de ce que co
 - **Dressage, froid des insectes, dépeçage (60) :** le dressage réserve une vraie nourriture (533) ; le froid ralentit les insectes (534) ; après un gros dépeçage, la réserve de dépôt reste bornée (535).
 - **Contrôles :** 26 fichiers, 157 cas verts à l'intégration. Un seul échec, `raid-drifter-529` : il dépasse le délai par défaut de 30 s sous charge (34 s), sans assertion en échec. L'import 61 lui donne un délai adapté.
 
+### Import 61 (schémas 536 à 538)
+
+- **Gelures des animaux (536) :** un froid sévère peut geler une partie encore intacte, choisie selon sa vulnérabilité. La blessure suit les soins, les infections, les cicatrices et la mort comme les autres. L'import reprend les gelures lisibles des sauvegardes.
+- **Brûlures de l'air extrême (537) :** à la cadence de Core, avec l'armure thermique et le signal à la ruche. Un animal explosif qui en meurt détone sur sa case.
+- **Révoltes de prison (538) :** les détenus forment un groupe, se retrouvent à un point de rassemblement puis gagnent une sortie. La fiche du prisonnier indique la phase.
+- **Import :** les mécanoïdes qui gardent une épave de vaisseau sont repris, endormis ou éveillés.
+- **Contrôles :** 41 fichiers, 344 cas verts. Deux échecs, identiques sur main avant ce lot : `health-world` (« blood loss, recovery… ») et `prisoner-surgery-save-v457` (délai de 30 s dépassé sous charge). Je cherche l'origine du premier ; l'import 62 règle le délai du second.
+- **Reste :** couchage au sol et réveils, autres profils du premier raid, régions et reprise RWS des révoltes, retour forcé à la vitesse normale lors des brûlures, groupes mécanoïdes sans coque connue.
+
 ### Tourelles en blocs (4 décembre, à ta demande)
 
 - Les cinq tourelles (mini-tourelle, autocanon, uranium, mousse et mortier) reprennent le style du reste du jeu : blocs droits, canons carrés, socles alignés. Leurs pièces octogonales arrondies et leurs pieds en étoile ont disparu.
@@ -508,7 +517,7 @@ Après chaque intégration, j'ai lancé le typage et les tests concernés, près
   - oracles ramenés à leur catalogue historique (biocodification, retrait des renforts alliés, textiles avec la laine de mouton, témoin du schéma 409) ; le test des assauts RWS vérifie séparément les couteaux futurs et le propriétaire multi-raid ;
   - contrôles : typage et 23 fichiers ; deux échecs connus (délai du joueur ordinaire sous charge, déjà sur main ; test des tuques recensé).
   - Le kit d'assets est à régénérer (nouveaux pictogrammes) ; je le ferai avec l'intégration des nouveaux modèles.
-- **Import 61 lancé :** gelures puis brûlures de l'air chez les animaux (avec les décès et les explosions), évasion des prisonniers, menaces mécanoïdes rares, couchage au sol et réveils, autres profils du premier raid.
+- **Import 62 lancé :** délai du test de chirurgie des prisonniers, couchage au sol et réveils, autres profils du premier raid, suite des révoltes (régions, reprise depuis une sauvegarde RimWorld), retour à la vitesse normale lors des brûlures, groupes mécanoïdes encore déclarés.
 - **Détail de l'import 54 :**
   - `vegetarian-fine-persistence-v155` : le test attendait encore l'ancienne échéance ; le repas contaminé disparaît bien au tick rare de Core ;
   - Les Forges : la nouvelle mesure ne confirme aucun surcoût de l'import 52, l'écart de 5,8 ms reste dans la dispersion des contrôles à code identique ;
