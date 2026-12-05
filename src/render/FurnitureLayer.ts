@@ -12,7 +12,7 @@ import {bedrollParts,packedBedrollParts} from './bedroll-parts';
 import {ventParts} from './vent-parts';
 import { foodWorkstationParts } from './food-workstation-parts';
 import { graveParts } from './grave-parts';
-import { electricalParts } from './electrical-parts';
+import { electricalParts,powerLeadParts } from './electrical-parts';
 import { passiveCoolerParts } from './passive-cooler-parts';
 import { doorParts } from './door-parts';
 import { pileSurfaces } from './pile-surfaces';
@@ -121,6 +121,8 @@ export function buildFurniture(source: World, group: THREE.Group, cutaway: boole
       ...bedFrames.map(p => ({ ...p, color: p.color ?? 0x795d41 })), ...bedding.map(p => ({ ...p, color: p.color??0xc7a977 })),
       ...pillows.map(p => ({ ...p, color: 0xe5d8b7 })), ...headboards.map(p => ({ ...p, color: p.color ?? 0x795d41 })),
       ...fresh.boxes,
+      // A new model keeps its power lead, drawn from the same saved connection.
+      ...(fresh.boxes.length||fresh.shapes.length?powerLeadParts(contextWorld,source.structures.filter(drawsNewModel)):[]),
     ]));
     batches.set(group,'sandbags',sandbagParts(world));
     setFurnitureShapes(source,group,batches,fresh.shapes);

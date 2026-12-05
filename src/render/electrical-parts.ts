@@ -156,8 +156,14 @@ export function electricalParts(world:World,cutaway=false,subjects:readonly Stru
       for(const dz of [-.25,.05,.35])out.push({targetId:s.id,x:x+.45,z:z+dz,y:1.06,sx:.48,sy:.055,sz:.095,color:0x9eab97});
     }
   }
-  // Consumer leads are visual links to the saved connection, not guessed by
-  // proximity. Reconnection changes only this resident furniture batch.
+  powerLeadParts(world,subjects,out,byId);
+  return out;
+}
+
+/** Consumer leads are visual links to the saved connection, not guessed by
+ * proximity. Reconnection changes only this resident furniture batch. They
+ * belong to the connection, whichever model draws the consumer. */
+export function powerLeadParts(world:Pick<World,'structures'|'schemaVersion'>,subjects:readonly Structure[],out:Placement[]=[],byId=new Map(world.structures.map(s=>[s.id,s]))):Placement[] {
   for(const s of subjects)if(s.power?.parentId!=null) {
     const parent=byId.get(s.power.parentId);if(!parent)continue;
     const origin=connectorCell382(s,world.schemaVersion),nearest=footprintCells(parent).reduce((a,b)=>(a.x-origin.x)**2+(a.z-origin.z)**2<=(b.x-origin.x)**2+(b.z-origin.z)**2?a:b);

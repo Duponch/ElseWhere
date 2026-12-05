@@ -19,46 +19,48 @@ interface NewModel {
   readonly scale?:number;
   /** Authored colours replaced from the structure's own state. */
   readonly recolor?:Readonly<Record<number,(s:Structure)=>number>>;
+  /** A visible state of the historical model drawn by another model. */
+  readonly variant?:(s:Structure)=>{key:string;build:(b:ModelBuilder)=>void}|undefined;
 }
 
 const bedSheet=(s:Structure)=>bedSheetColor(s);
 /** Only kinds that already had a historical model receive a new one. */
 const MODELS:Readonly<Partial<Record<Structure['kind'],NewModel>>>={
-  'research-bench':{build:R.buildSimpleResearchBench},
-  'hi-tech-research-bench':{build:R.buildHiTechResearchBench},
+  'research-bench':{build:R.buildSimpleResearchBench,turn:2},
+  'hi-tech-research-bench':{build:R.buildHiTechResearchBench,turn:2},
   'multi-analyzer':{build:R.buildMultiAnalyzer},
-  'comms-console':{build:R.buildCommsConsole},
-  'fabrication-bench':{build:R.buildFabricationBench},
-  'drug-lab':{build:R.buildDrugLab},
-  'stonecutter':{build:R.buildStonecutterTable},
-  'butcher-table':{build:R.buildButcherTable},
-  'electric-stove':{build:R.buildElectricStove},
-  'fueled-stove':{build:R.buildFueledStove},
-  'electric-smithy':{build:R.buildElectricSmithy},
-  'tailor-bench':{build:R.buildTailoringBench},
-  'electric-tailor-bench':{build:R.buildTailoringBench},
-  'art-bench':{build:R.buildSculptingTable},
-  'brewery':{build:R.buildBrewery},
+  'comms-console':{build:R.buildCommsConsole,turn:2},
+  'fabrication-bench':{build:R.buildFabricationBench,turn:2},
+  'drug-lab':{build:R.buildDrugLab,turn:2},
+  'stonecutter':{build:R.buildStonecutterTable,turn:2},
+  'butcher-table':{build:R.buildButcherTable,turn:2},
+  'electric-stove':{build:R.buildElectricStove,turn:2},
+  'fueled-stove':{build:R.buildFueledStove,turn:2},
+  'electric-smithy':{build:R.buildElectricSmithy,turn:2},
+  'tailor-bench':{build:R.buildTailoringBench,turn:2},
+  'electric-tailor-bench':{build:R.buildTailoringBench,turn:2},
+  'art-bench':{build:R.buildSculptingTable,turn:2},
+  'brewery':{build:R.buildBrewery,turn:2},
   'fermenting-barrel':{build:R.buildFermentingBarrel},
   'nutrient-paste-dispenser':{build:R.buildNutrientPasteDispenser},
   'bed':{build:R.buildBed,recolor:{0x457096:bedSheet}},
   'table-long':{build:A.buildDiningTableWithoutChairs,turn:1},
   'end-table':{build:R.buildEndTable},
-  'dresser':{build:R.buildDresser},
+  'dresser':{build:R.buildDresser,turn:1},
   'shelf':{build:R.buildShelf},
   'tube-television':{build:R.buildTubeTV},
   'horseshoes':{build:R.buildHorseshoesPin},
   'hospital-bed':{build:R.buildHospitalBed},
-  'vitals-monitor':{build:R.buildVitalsMonitor},
+  'vitals-monitor':{build:R.buildVitalsMonitor,turn:2},
   'cryptosleep-casket':{build:R.buildCryptosleepCasket},
   'hydroponics-basin':{build:R.buildHydroponicsBasin},
   'deep-drill':{build:R.buildDeepDrill},
   'long-range-scanner':{build:R.buildMineralScanner},
-  'electric-smelter':{build:R.buildElectricSmelter},
+  'electric-smelter':{build:R.buildElectricSmelter,turn:2},
   'orbital-beacon':{build:R.buildTradeBeacon},
-  'machining-table':{build:R.buildMachiningTable},
+  'machining-table':{build:R.buildMachiningTable,turn:2},
   'ground-scanner':{build:R.buildGroundPenetratingScanner},
-  'biofuel-refinery':{build:R.buildBiofuelRefinery},
+  'biofuel-refinery':{build:R.buildBiofuelRefinery,turn:2},
   'billiards-table':{build:R.buildBilliardsTable},
   'poker-table':{build:R.buildPokerTable},
   'chess-table':{build:R.buildChessTable},
@@ -67,7 +69,7 @@ const MODELS:Readonly<Partial<Record<Structure['kind'],NewModel>>>={
   'armchair':{build:R.buildArmchair},
   'large-sculpture':{build:R.buildSculptureLarge},
   'grand-sculpture':{build:R.buildSculptureGrand},
-  'grave':{build:R.buildGrave},
+  'grave':{build:R.buildGrave,variant:s=>s.grave?.corpseId===undefined?{key:'empty',build:A.buildGraveEmpty}:undefined},
   'firefoam-popper':{build:R.buildFirefoamPopper},
   'passive-cooler':{build:R.buildPassiveCooler},
   'egg-box':{build:R.buildEggBox},
@@ -75,14 +77,15 @@ const MODELS:Readonly<Partial<Record<Structure['kind'],NewModel>>>={
   'torch-lamp':{build:R.buildTorchLamp},
 };
 
-const compiled=new Map<Structure['kind'],readonly ModelPart[]>();
-function parts(kind:Structure['kind'],model:NewModel):readonly ModelPart[] {
-  let result=compiled.get(kind);
+const compiled=new Map<string,readonly ModelPart[]>();
+function parts(s:Structure,model:NewModel):readonly ModelPart[] {
+  const variant=model.variant?.(s),key=variant?`${s.kind}:${variant.key}`:s.kind;
+  let result=compiled.get(key);
   if(!result){
-    const b=new ModelBuilder();model.build(b);
+    const b=new ModelBuilder();(variant?.build??model.build)(b);
     const s=model.scale??1;
     result=s!==1?b.parts.map(p=>({...p,matrix:p.matrix.clone().premultiply(new THREE.Matrix4().makeScale(s,s,s))})):b.parts;
-    compiled.set(kind,result);
+    compiled.set(key,result);
   }
   return result;
 }
@@ -102,7 +105,7 @@ export function newModelParts(world:Pick<World,'structures'>):{boxes:Placement[]
     const model=MODELS[s.kind];if(!model)continue;
     const cells=footprintCells(s);let x=0,z=0;for(const c of cells){x+=c.x;z+=c.z;}x/=cells.length;z/=cells.length;
     const start=boxes.length,startShapes=shapes.length;
-    placeModel(parts(s.kind,model),x,0,z,((s.orientation??0)+(model.turn??0))*Math.PI/2,s.id,buildingMaterialColor(s.material),boxes,shapes);
+    placeModel(parts(s,model),x,0,z,((s.orientation??0)+(model.turn??0))*Math.PI/2,s.id,buildingMaterialColor(s.material),boxes,shapes);
     if(model.recolor)for(const list of [boxes.slice(start),shapes.slice(startShapes)])for(const p of list){
       const recolor=p.color!==undefined?model.recolor[authoredColor(p)]:undefined;if(recolor)p.color=recolor(s);
     }
