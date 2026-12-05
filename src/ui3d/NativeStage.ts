@@ -191,7 +191,13 @@ export class NativeStage {
   private readonly parkedPagePieces=new Map<string,PagePiece>();
   private prewarmSurface:NativeWindowSurface|undefined;
   private prewarmSlice:{deadline:number;painted:boolean}|undefined;
-  private prewarmTextWidths:{ready:Promise<FontFaceSet>;fontRevision:number;bySize:Map<number,Map<string,number>>;boldBySize:Map<number,Map<string,number>>}|undefined;
+  private prewarmPageMemo:{
+    ready:Promise<FontFaceSet>;
+    fontRevision:number;
+    bySize:Map<number,Map<string,number>>;
+    boldBySize:Map<number,Map<string,number>>;
+    layout?:{signature:string;box:NativePageBox};
+  }|undefined;
   private readonly prewarmedTextures=new WeakMap<THREE.Texture,number>();
   private parkedPagePixels=0;
   private readonly hits=new Map<THREE.Mesh,Hit>();
@@ -495,8 +501,8 @@ export class NativeStage {
     if(this.prewarmSurface&&this.prewarmSurface.page?.id!==page.id)this.cancelPrewarmPage();
     const live=this.surface,composing=this.composingStack,surface=this.prewarmSurface??=new NativeWindowSurface();
     const fonts=document.fonts,ready=fonts?.status==='loaded'?fonts.ready:undefined;
-    if(surface.page!==page||this.prewarmTextWidths?.ready!==ready||this.prewarmTextWidths?.fontRevision!==this.textFontRevision){
-      this.prewarmTextWidths=ready?{ready,fontRevision:this.textFontRevision,bySize:new Map(),boldBySize:new Map()}:undefined;
+    if(surface.page!==page||this.prewarmPageMemo?.ready!==ready||this.prewarmPageMemo?.fontRevision!==this.textFontRevision){
+      this.prewarmPageMemo=ready?{ready,fontRevision:this.textFontRevision,bySize:new Map(),boldBySize:new Map()}:undefined;
     }
     surface.pageGroup.visible=false;
     this.surface=surface;this.composingStack=true;surface.page=page;
@@ -515,7 +521,7 @@ export class NativeStage {
     }
   }
   cancelPrewarmPage():void{
-    this.prewarmTextWidths=undefined;
+    this.prewarmPageMemo=undefined;
     const warm=this.prewarmSurface;if(!warm)return;
     const live=this.surface;this.prewarmSurface=undefined;this.surface=warm;
     try{warm.pagePieceIds.clear();this.retirePagePieces();}
@@ -1967,12 +1973,16 @@ export class NativeStage {
       if(next!==this.surface.scroll){this.surface.scroll=next;this.hover(null);this.rebuildPage(true);this.invalidate();}
     }
   }
-  private measure=(text:string,size:number,bold=false):number=>{
-    const memo=this.prewarmSlice?this.prewarmTextWidths:undefined;
-    let widths:Map<string,number>|undefined;
+  private currentPrewarmMemo(){
+    const memo=this.prewarmSlice?this.prewarmPageMemo:undefined;
     // Slices replay the same labels. FontFaceSet.ready changes when another
     // load starts, including loads requested while painting the current slice.
-    if(memo&&document.fonts.status==='loaded'&&document.fonts.ready===memo.ready&&Number.isFinite(size)&&size>0){
+    if(memo&&memo.fontRevision===this.textFontRevision&&document.fonts.status==='loaded'&&document.fonts.ready===memo.ready)return memo;
+  }
+  private measure=(text:string,size:number,bold=false):number=>{
+    const memo=this.currentPrewarmMemo();
+    let widths:Map<string,number>|undefined;
+    if(memo&&Number.isFinite(size)&&size>0){
       const bySize=bold?memo.boldBySize:memo.bySize;
       widths=bySize.get(size);if(!widths){widths=new Map();bySize.set(size,widths);}
       const previous=widths.get(text);if(previous!==undefined)return previous;
@@ -2118,6 +2128,21 @@ export class NativeStage {
     this.surface=focused;this.composingStack=false;
     this.syncWindowPresentation();
   }
+  private layoutPage(page:NativePage):NativePageBox{
+    const viewport={width:this.width,height:this.height-(this.frontVisible?0:Math.max(0,this.bottomDockHeight-NATIVE_UI.bottom))};
+    const measure=(text:string,size:number,bold?:boolean)=>this.measure(text,size,bold??true);
+    // A float menu's anchor is the click in CSS pixels; the layout works in stage units.
+    const laid=page.floatMenu?{...page,floatMenu:{x:page.floatMenu.x/this.displayScale,y:page.floatMenu.y/this.displayScale}}:page;
+    const box=layoutNativePage(laid,viewport,this.frontVisible,measure,page.layout==='map-search'?this.surface.scroll:0);
+    // Preserve the direct time/view controls beside near-fullscreen windows.
+    // Shorter windows can keep their requested width and move the entire dock
+    // above them. At very large scales the HUD owner handles lack of room as
+    // one whole group, never as fragments of individual cards.
+    // A float menu stays at the mouse (Core FloatMenu, WindowLayer.Super).
+    if(!this.frontVisible&&!page.floatMenu&&this.options.onWindowLayout&&box.layout!=='palette'&&box.layout!=='menu'&&box.layout!=='message'&&box.layout!=='trade'&&box.layout!=='info'&&box.layout!=='map-search'&&this.width>=720&&box.x+box.width>this.width-NATIVE_RIGHT_DOCK_WIDTH&&box.y<118+197+10)
+      return layoutNativePage(laid,{...viewport,width:this.width-NATIVE_RIGHT_DOCK_WIDTH},false,measure);
+    return box;
+  }
   private rebuildPage(force=false):void{
     const page=this.surface.page;
     // Page controls are rebound or rebuilt: highlighted ones are looked up again.
@@ -2133,18 +2158,14 @@ export class NativeStage {
     if(this.surface.globe&&this.surface.globe.visible!==!!page?.visual){this.surface.globe.visible=!!page?.visual;this.sceneRevision++;}
     if(!page){this.surface.pageBox=undefined;this.retirePagePieces();this.surface.focusIndex=-1;if(!this.composingStack&&this.options.onWindowLayout?.(null))this.sceneRevision++;return;}
     this.stats.rebuilds++;
-    const viewport={width:this.width,height:this.height-(this.frontVisible?0:Math.max(0,this.bottomDockHeight-NATIVE_UI.bottom))};
-    const measure=(text:string,size:number,bold?:boolean)=>this.measure(text,size,bold??true);
-    // A float menu's anchor is the click in CSS pixels; the layout works in stage units.
-    const laid=page.floatMenu?{...page,floatMenu:{x:page.floatMenu.x/this.displayScale,y:page.floatMenu.y/this.displayScale}}:page;
-    let box=layoutNativePage(laid,viewport,this.frontVisible,measure,page.layout==='map-search'?this.surface.scroll:0);
-    // Preserve the direct time/view controls beside near-fullscreen windows.
-    // Shorter windows can keep their requested width and move the entire dock
-    // above them. At very large scales the HUD owner handles lack of room as
-    // one whole group, never as fragments of individual cards.
-    // A float menu stays at the mouse (Core FloatMenu, WindowLayer.Super).
-    if(!this.frontVisible&&!page.floatMenu&&this.options.onWindowLayout&&box.layout!=='palette'&&box.layout!=='menu'&&box.layout!=='message'&&box.layout!=='trade'&&box.layout!=='info'&&box.layout!=='map-search'&&this.width>=720&&box.x+box.width>this.width-NATIVE_RIGHT_DOCK_WIDTH&&box.y<118+197+10)
-      box=layoutNativePage(laid,{...viewport,width:this.width-NATIVE_RIGHT_DOCK_WIDTH},false,measure);
+    const memo=this.currentPrewarmMemo(),saved=memo?.layout;
+    let box=saved?.signature===signature?saved.box:undefined;
+    if(!box){
+      box=this.layoutPage(page);
+      // The detached page keeps its row and control objects. Its signature
+      // also covers viewport, scale and scroll. Palette placement mutates y.
+      if(memo&&box.layout!=='palette'&&memo===this.currentPrewarmMemo())memo.layout={signature,box};
+    }
     this.surface.pageBox=box;if(!this.composingStack&&this.options.onWindowLayout?.(this.frontVisible||box.layout==='palette'||page.floatMenu?null:box))this.sceneRevision++;
     if(box.layout==='palette'){const index=page.palette==='orders'?0:1,piece=this.toolsDock.children[index] as CardboardPiece;box.y=this.height-8-piece.userData.basePos.y*100-box.height/2;}
     const k=.01,w=box.width*k,h=box.height*k,margin=12;
