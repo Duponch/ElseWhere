@@ -2,6 +2,7 @@ import type {OriginPerson496,OriginRelations496} from './starting-origin-relatio
 import type {StartingNameState490} from './starting-solid-name-490.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
 import type {FreeBookHuman521} from './starting-book-redress-521.ts';
+import type {StartingNameContext} from './starting-name-bank.ts';
 
 /** Observations at Book.GenerateBook, never reconstructed from displayed names.
  * The caller may allocate the transient Pawn/gear Things from the real birth
@@ -22,4 +23,5 @@ export interface BookAuthorContext518 {
   select(factionId:number|null,random:WorldGenerationRandom):FreeBookHuman521|undefined;
   depart(row:FreeBookHuman521):void;
  };
+ readonly relate522?:(author:OriginPerson496,random:WorldGenerationRandom,names?:StartingNameContext)=>{commit():void;adaptations:readonly string[]};
 }

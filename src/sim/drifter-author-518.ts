@@ -18,6 +18,7 @@ import {drawDrifterGear518,type DrifterThing518} from './drifter-gear-518.ts';
 import {isWorldFactionDef256,WORLD_FACTION_DEFINITIONS_256} from './world-faction-catalog.ts';
 import {redressStartingBookAuthor521,STARTING_BOOK_REDRESS_SCHEMA_521} from './starting-book-redress-521.ts';
 import {biologicalYears} from './human-age.ts';
+import {STARTING_BOOK_RELATIONS_SCHEMA_522} from './starting-book-relations-522.ts';
 import type {StartingChemical447} from './starting-addictions-447.ts';
 import type {BookAuthorContext518} from './book-author-context-518.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
@@ -134,10 +135,14 @@ export function generateDrifterAuthor518(bookIdentity:number,random:WorldGenerat
  pawn.appearance.skinColor=drawStartingSkinColor447(random);
  pawn.appearance.hairColor=drawStartingHairColor447(random,pawn.appearance.skinColor,years);
  pawn.skills=coreSkillRecords372({draw:()=>random.value(),integer:(min,max)=>random.integer(min,max),ageYears:years,background,traits,kind:'Drifter'},-1);
- relationLotteries(pawn,factionId,faction?.tech??4,context,random,adaptations);
+ const origin:OriginPerson496={pawn,factionId,player:false,tech:faction?.tech??4,...triple?{name:triple,birthLastName:triple.last}:{}};
+ const relation=version>=STARTING_BOOK_RELATIONS_SCHEMA_522?context?.relate522?.(origin,random,drawn&&nameContext?{...nameContext,nameState490:drawn.state}:nameContext):undefined;
+ if(relation)adaptations.push(...relation.adaptations);
+ else relationLotteries(pawn,factionId,faction?.tech??4,context,random,adaptations);
  let addictions:readonly StartingChemical447[]=[];
  generateStartingInitialHealth496(pawn,'crashlanded',random,{version,pawnKind:'Drifter',factionTechLevel:faction?.tech??null,nonPlayer:true,onAddictions:value=>{addictions=value;}});
  Object.assign(pawn.appearance,drawStartingStyles448(random,sex,false));
  const things=drawDrifterGear518(pawn,random,addictions,allocate,faction?.tech??null,{twelfthTemperatures:context?.twelfthTemperatures});
+ relation?.commit();
  return depictAuthor(pawn,factionId,things,adaptations,random);
 }

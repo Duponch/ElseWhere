@@ -1,5 +1,5 @@
 import {isSchema256Or257} from './schema-compatibility-257.ts';
-import {requireOriginalStartingRoster256,consumeOriginalStartingRoster256,retireStartingBookAuthor521,type StartingOriginalRoster256} from './starting-original-roster-256.ts';
+import {requireOriginalStartingRoster256,consumeOriginalStartingRoster256,startingBookOwnerChanges522,type StartingOriginalRoster256} from './starting-original-roster-256.ts';
 import {prepareStartingPetBirth256} from './starting-pet-birth-256.ts';
 import {captureStartingDropPhysics256} from './starting-drop-physics-256.ts';
 import {findStartingPodDropSpot256} from './starting-cell-finder-256.ts';
@@ -47,7 +47,7 @@ export function applyCoreStartingPodBirth256(world:World,roster:StartingOriginal
  // This producer admits only a fresh pet, so its commit moves no WorldPawn.
  // Close its registry observation before a book can change that registry.
  if(world.schemaVersion>=STARTING_BOOK_REDRESS_SCHEMA_521)pet?.commit();
- const owned=materializeStartingLooseItems501(world,roster,random,{type:'ground',...center},row=>retireStartingBookAuthor521(world,roster,row));
+ const owned=materializeStartingLooseItems501(world,roster,random,{type:'ground',...center},startingBookOwnerChanges522(world,roster));
  const pods:CoreStartingPod256[]=[],groups=roster.selected.map(e=>({entry:e,loose:[] as MadeSupply256[],pet:false,possessions:[] as NonNullable<typeof owned[number]>[]}));
  supplies.forEach((pile,i)=>groups[i%groups.length]!.loose.push(pile));
  if(pet)groups[supplies.length%groups.length]!.pet=true;

@@ -134,7 +134,8 @@ const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bond
  * their clothes and the graph already generated. Schema 520 changes the
  * birth lottery. Every existing scar and prosthesis remains legal. Schema
  * 521 changes which owner writes a new book at map birth. Existing books
- * and the current set of WorldPawn owners stay as saved. */
+ * and the current set of WorldPawn owners stay as saved. In 522 the story
+ * can generate actual relatives. Keep previously saved people and links. */
 export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;

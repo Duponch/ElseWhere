@@ -100,17 +100,17 @@ function namesForOrigins(state:DraftBirths496,context:StartingNameContext|undefi
  const worldNames=captureStartingWorldNames491(people.map(person=>person.pawn));
  return startingNameContext(context.bank,context.usedWords,context.usedNicknames,context.usedFullNames487,state.stream.nameState??context.nameState490,context.usedSingleNames490,worldNames);
 }
-function relativeFaction(draft:GeographicWorldDraft256,existing:OriginPerson496,random:OriginRandom496):number {
- const current=draft.factions.factions.find(row=>row.id===existing.factionId);
+export function startingRelativeFaction496(registry:GeographicWorldDraft256['factions'],existing:OriginPerson496,random:OriginRandom496):number {
+ const current=registry.factions.find(row=>row.id===existing.factionId);
  if(current&&!WORLD_FACTION_DEFINITIONS_256[current.def].player&&WORLD_FACTION_DEFINITIONS_256[current.def].humanlike)return current.id;
  const medieval=!!current&&WORLD_FACTION_TECH_LEVEL_259[current.def]>=3;
- const choices=draft.factions.factions.filter(row=>!row.hidden&&!WORLD_FACTION_DEFINITIONS_256[row.def].player&&WORLD_FACTION_DEFINITIONS_256[row.def].humanlike&&!row.lifecycle259?.temporary);
+ const choices=registry.factions.filter(row=>!row.hidden&&!WORLD_FACTION_DEFINITIONS_256[row.def].player&&WORLD_FACTION_DEFINITIONS_256[row.def].humanlike&&!row.lifecycle259?.temporary);
  let selected:typeof choices[number]|undefined,total=0;
  for(const faction of choices){
   const weight=Math.fround(medieval&&WORLD_FACTION_TECH_LEVEL_259[faction.def]<3?.1:1),next=Math.fround(total+weight);
   if(!selected||random.float(0,next)>=total)selected=faction;total=next;
  }
- const fallback=draft.factions.factions.find(row=>row.def==='Ancients');
+ const fallback=registry.factions.find(row=>row.def==='Ancients');
  if(!selected&&!fallback)throw Error('La faction ancienne du proche manque au monde préparé.');
  return (selected??fallback)!.id;
 }
@@ -137,7 +137,7 @@ export function prepareStartingDraftPawns496(draft:GeographicWorldDraft256,scena
    const hostile=(factionId:number|null)=>factionId!==null&&draft.factions.relations.some(row=>row.kind==='hostile'&&(row.aId===factionId&&row.bId===draft.factions.playerFactionId||row.bId===factionId&&row.aId===draft.factions.playerFactionId));
    const create={
     generateParent(parent:Parameters<Parameters<typeof generateOriginRelations496>[4]['generateParent']>[0]){
-     const factionId=relativeFaction(draft,parent.existingChild,birthRandom),id=allocateOrigin(state);
+     const factionId=startingRelativeFaction496(draft.factions,parent.existingChild,birthRandom),id=allocateOrigin(state);
      const born=drawStartingRelative496(birthRandom,{id,sex:parent.sex,biologicalYears:parent.biologicalYears,chronologicalYears:parent.chronologicalYears,...parent.lastName!==undefined?{lastName:parent.lastName}:{},kind:birthScenario==='lost-tribe'?'Tribesperson':'Colonist',factionId},{factions:draft.factions,version:SCHEMA_VERSION,names:STARTING_CANDIDATE_NAMES,nameContext:namesForOrigins(state,context),allocate:()=>allocateOrigin(state)});
      if(born.nameState)state.stream.nameState=born.nameState;
      state.relatives.set(id,born.person);created.push(id);
