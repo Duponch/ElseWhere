@@ -203,6 +203,8 @@ const endGc = measureGc ? await (await import('./perf-client-gc.mjs')).startClie
 for (const speed of speeds.split(',').map(Number)) {
   await page.evaluate(s => window.__perf.speedTo(s), speed);
   await page.waitForTimeout(5000);
+  // A probe may drop what it recorded during loading and the warm-up.
+  if(process.env.PERF_PAGE_PROBE)await page.evaluate(()=>{if(typeof window.__probeReset==='function')window.__probeReset();});
   const cdp = process.env.PROFILE ? await ctx.newCDPSession(page) : undefined;
   if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); }
   let drag;

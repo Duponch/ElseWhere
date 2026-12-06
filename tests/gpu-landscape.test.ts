@@ -89,6 +89,9 @@ describe('V94 resident 3D plant presentation contracts', () => {
     expect(mesh.instanceMatrix.version).toBe(matrixVersion);
     expect(mesh.instanceColor!.version).toBe(colorVersion);
 
+    // The first complete write was uploaded: the backend clears its ranges.
+    // (Ranges that were not uploaded yet are retained, see resident-attribute-ranges.test.ts.)
+    mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceColor!.clearUpdateRanges();
     world.resources[0]!.growth = .2;
     layer.update(state.read(world)!, false, state.changes);
     expect(mesh.instanceMatrix.version).toBe(matrixVersion + 1);

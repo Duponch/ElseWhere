@@ -99,8 +99,10 @@ describe('private435 genuine static world geometry pages',()=>{
    f.a.geometry.setDrawRange(0,3);f.owner.reconcile([f.root],[f.material]);expect(page.geometry).toBe(geometry);expect(triangles(page)).toEqual([...triangles(f.a),...triangles(f.b)]);
    f.a.geometry.setDrawRange(0,Infinity);f.owner.reconcile([f.root],[f.material]);expect(page.geometry).toBe(geometry);
    const replacement=new THREE.BoxGeometry(2,2,2);replacement.translate(4,0,0);replacement.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(replacement.getAttribute('position').count*3).fill(.4),3));replacement.computeBoundingSphere();f.a.geometry.dispose();f.a.geometry=replacement;
-   const before=f.owner.snapshot();f.owner.reconcile([f.root],[f.material]);expect(f.owner.meshes()[0]).toBe(page);expect(page.geometry).toBe(geometry);expect(disposals).toBe(0);expect(triangles(page)).toEqual([...triangles(f.a),...triangles(f.b)]);
-   const sourceBytes=Object.values(replacement.attributes).reduce((n,a)=>n+a.array.byteLength,0),indexBytes=(f.a.geometry.drawRange.count===Infinity?f.a.geometry.index!.count:f.a.geometry.drawRange.count)+f.b.geometry.index!.count;
+   page.geometry.index!.clearUpdateRanges();const before=f.owner.snapshot();f.owner.reconcile([f.root],[f.material]);expect(f.owner.meshes()[0]).toBe(page);expect(page.geometry).toBe(geometry);expect(disposals).toBe(0);expect(triangles(page)).toEqual([...triangles(f.a),...triangles(f.b)]);
+   // The second source keeps its place in the index buffer: only the replaced source is written and sent.
+   const sourceBytes=Object.values(replacement.attributes).reduce((n,a)=>n+a.array.byteLength,0),indexBytes=f.a.geometry.drawRange.count===Infinity?f.a.geometry.index!.count:f.a.geometry.drawRange.count;
+   expect(page.geometry.index!.updateRanges).toEqual([{start:0,count:indexBytes}]);
    expect(f.owner.snapshot().copiedBytes-before.copiedBytes).toBe(sourceBytes+indexBytes*4);expect(f.owner.snapshot().rebuilds).toBe(before.rebuilds);expect(f.owner.snapshot().indexSourceRemaps-before.indexSourceRemaps).toBe(1);
   }finally{dispose(f);}
  });

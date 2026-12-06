@@ -773,7 +773,9 @@ class MainColonyRenderer extends ColonyRenderer {
   protected override cameraOnlyInput():boolean{return nativeUi?.hasOpenGamePage(true)??false;}
   protected override createSelectionRectanglePort(){return nativeUi?(bounds:{left:number;top:number;width:number;height:number}|null)=>nativeUi!.setSelectionRectangle(bounds):undefined;}
   get admissionFrameReady():boolean {return !this.disposed&&!this.preparing&&!this.fatalError&&!this.presentationStopped;}
-  protected override frame(now:number):void {this.resumeAfterFrameStarvation();this.beginPresentationFrame297();drainMainAdmissionsBeforeFrame();const frameNow=Math.max(now,this.hostPort.now());let ready=false;try{super.frame(frameNow);ready=this.admissionFrameReady;}finally{try{if(renderer===this){nativeUi?.gameCountdownFrame298(now,ready);client.setActualView301(ready&&mainAdmissionCanFrame()?this.readActualView301(frameNow):null,frameNow);}}finally{notifyMainAdmissionAvailability();}}}
+  // A frame held for surfaces in its own task is drawn right after its callback (resumeHeldFrame):
+  // it keeps the view already announced; a hold that lasts announces the headless game at the next frame.
+  protected override frame(now:number):void {this.resumeAfterFrameStarvation();this.beginPresentationFrame297();drainMainAdmissionsBeforeFrame();const frameNow=Math.max(now,this.hostPort.now());let ready=false;try{super.frame(frameNow);ready=this.admissionFrameReady;}finally{try{if(renderer===this){nativeUi?.gameCountdownFrame298(now,ready);if(ready||!this.frameHeldForSurfaces)client.setActualView301(ready&&mainAdmissionCanFrame()?this.readActualView301(frameNow):null,frameNow);}}finally{notifyMainAdmissionAvailability();}}}
   protected override createApplicationContext():SceneApplicationContext{return new SceneApplicationContext();}
   protected override createEnvironmentLighting():EnvironmentLighting {const context=this.applicationContext!;return new EnvironmentLighting(new EnvironmentLightField(context.topology,world=>context.read(world)?.lighting));}
   protected override createIntentReader(){return createClosedMainMapIntentReader();}

@@ -3,7 +3,7 @@ import type {OwnedOpaqueProducer435} from './OwnedOpaqueRevisionRegistry435';
 import {createSourceOwnedRenderHook435} from './SourceOwnedRenderHooks435';
 import {StaticGeometryArena435,staticArenaBlockReserve435} from './StaticGeometryArena435';
 import type {StaticArenaAllocation435} from './StaticGeometryArena435';
-import {markResidentAttributeRange} from './resident-attribute-range';
+import {addResidentAttributeRange,markResidentAttributeRange} from './resident-attribute-range';
 import {SpatialInstanceRanges379,type SpatialInstanceRange379} from './SpatialInstanceRanges379';
 import { SHADOW_FAMILY_BITS } from './shadow-casters';
 
@@ -22,7 +22,8 @@ type Choice={source:THREE.Mesh;root:THREE.Object3D;material:THREE.NodeMaterial;m
 type CopyRun={sourceStart:number;count:number;slotStart:number};
 type Mapping={remap:Int32Array;vertexCount:number;sourceRuns:CopyRun[];slotRuns:CopyRun[]};
 type Block=Mapping&{key:string;attributes:THREE.BufferAttribute[];names:string[];versions:number[];allocation:StaticArenaAllocation435};
-type CachedSource={signature:string;stamp:string;block:Block;offset:number;indices:Uint32Array};
+/** `at`: where these indices stand in the page index buffer, -1 until written. */
+type CachedSource={signature:string;stamp:string;block:Block;offset:number;indices:Uint32Array;at:number};
 type Page={key:string;root:THREE.Object3D;mesh:THREE.Mesh;arena:StaticGeometryArena435;choices:Choice[];blocks:Map<string,Block>;sources:Map<string,CachedSource>;indices:number;indexOrder:string;quadrant:number|undefined;spatial?:SpatialInstanceRanges379;boundsDirty?:boolean};
 const identity=new THREE.Matrix4();
 function identityChain(object:THREE.Object3D):boolean{for(let at:THREE.Object3D|null=object;at;at=at.parent)if(!at.matrix.equals(identity)||!at.matrixWorld.equals(identity))return false;return true;}
@@ -110,7 +111,7 @@ export class StaticSceneCompiler435 {
   const page:Page={key,root:first.root,mesh,arena,choices,blocks:new Map(),sources:new Map(),indices:0,indexOrder:'',quadrant};
   for(const[blockKey,rows]of grouped){const source=rows[0]!,mapping=planned.get(blockKey)!,block:Block={key:blockKey,attributes:source.attributes,names:source.names,...mapping,versions:source.attributes.map(a=>this.retainedVersion(a)),allocation:arena.allocate(mapping.vertexCount)};page.blocks.set(blockKey,block);for(let a=0;a<block.attributes.length;a++)this.copyVertices(page,block,a,0,block.vertexCount);}
   mesh.onBeforeRender=createSourceOwnedRenderHook435<THREE.Mesh,Parameters<THREE.Mesh['onBeforeRender']>,void>((_renderer,_scene,camera)=>{const previous=this.offered.get(camera)??{entries:0,triangles:0};previous.entries++;previous.triangles+=page.indices/3;this.offered.set(camera,previous);});
-  this.container(first.root).add(mesh);this.writeIndices(page,choices);this.bounds(page);this.ownedProducer435?.register(mesh,[first.material],[],{beforeRender:mesh.onBeforeRender});this.stats.rebuilds++;return page;
+  this.container(first.root).add(mesh);this.writeIndices(page,choices);this.bounds(page);this.settleNewBuffers(page.arena.geometry);this.ownedProducer435?.register(mesh,[first.material],[],{beforeRender:mesh.onBeforeRender});this.stats.rebuilds++;return page;
  }
  private bounds(page:Page):void{
   const sphere=new THREE.Sphere();
@@ -128,7 +129,14 @@ export class StaticSceneCompiler435 {
   if(spatial){page.spatial??=new SpatialInstanceRanges379(page.mesh,'indices',this.ownedProducer435);page.spatial.setRanges(ranges);}
   else if(page.spatial){page.spatial.dispose();page.spatial=undefined;}
  }
- private mark(attribute:THREE.BufferAttribute,start:number,end:number):void{const previous=attribute.updateRanges[0];if(previous){const priorEnd=previous.start+previous.count;previous.start=Math.min(previous.start,start);previous.count=Math.max(priorEnd,end)-previous.start;attribute.updateRanges.splice(1);}else attribute.addUpdateRange(start,end-start);attribute.needsUpdate=true;}
+ /** Disjoint ranges: retouched blocks far apart in the arena upload their own
+  * vertices, not everything between them. */
+ private mark(attribute:THREE.BufferAttribute,start:number,end:number):void{addResidentAttributeRange(attribute,start,end-start);}
+ /** Buffers created in this call do not exist on the graphics card yet: their
+  * first draw sends them whole. The ranges of their initial filling would only
+  * be sent a second time with the next retouch (measured: 19 Mo in one render,
+  * once per vegetation page after a load or a growth). */
+ private settleNewBuffers(geometry:THREE.BufferGeometry):void{for(const name in geometry.attributes)(geometry.attributes[name] as THREE.BufferAttribute).clearUpdateRanges();geometry.index?.clearUpdateRanges();}
  /** Locate only intersecting runs. Source and slot directories have the same
   * immutable run records, ordered independently for their lookup coordinate. */
  private firstRun(runs:readonly CopyRun[],first:number,bySource:boolean):number{
@@ -189,7 +197,7 @@ export class StaticSceneCompiler435 {
    this.completeVersions(page,block);
   }
   this.writeIndices(page,choices);page.mesh.geometry=page.arena.geometry;this.bounds(page);this.ownedProducer435?.dirty(page.mesh);
-  if(oldGeometry!==page.arena.geometry)this.stats.rebuilds++;this.stats.copiedBytes+=page.arena.stats.growthCopiedBytes-growthBytes;
+  if(oldGeometry!==page.arena.geometry){this.stats.rebuilds++;this.settleNewBuffers(page.arena.geometry);}this.stats.copiedBytes+=page.arena.stats.growthCopiedBytes-growthBytes;
  }
  /** Recompute only changed source sequences; assemble active page indices with
   * native TypedArray.set, without walking/copying every forest vertex. */
@@ -197,13 +205,16 @@ export class StaticSceneCompiler435 {
   const next=new Map<string,CachedSource>();let changed=false,total=0;
   for(const choice of choices){if(next.has(choice.sourceKey))throw new Error('Duplicate static arena producer source key.');const block=page.blocks.get(this.blockKey(choice))!,stamp=this.stamp(choice),cached=page.sources.get(choice.sourceKey);
    if(cached&&cached.signature===choice.signature&&cached.stamp===stamp&&cached.block===block&&cached.offset===block.allocation.offset)next.set(choice.sourceKey,cached);
-   else{const indices=new Uint32Array(choice.count);for(let i=0;i<choice.count;i++){const local=block.remap[choice.index.getX(choice.start+i)]!;if(local<0)throw new Error('Static arena index lacks an allocated vertex.');indices[i]=block.allocation.offset+local;}next.set(choice.sourceKey,{signature:choice.signature,stamp,block,offset:block.allocation.offset,indices});changed=true;this.stats.indexSourceRemaps++;}
+   else{const indices=new Uint32Array(choice.count);for(let i=0;i<choice.count;i++){const local=block.remap[choice.index.getX(choice.start+i)]!;if(local<0)throw new Error('Static arena index lacks an allocated vertex.');indices[i]=block.allocation.offset+local;}next.set(choice.sourceKey,{signature:choice.signature,stamp,block,offset:block.allocation.offset,indices,at:-1});changed=true;this.stats.indexSourceRemaps++;}
    total+=choice.count;
   }
   const order=choices.map(choice=>choice.sourceKey).join('|');if(order!==page.indexOrder||next.size!==page.sources.size||total!==page.indices)changed=true;
   page.sources=next;page.indexOrder=order;if(!changed)return;
-  page.arena.ensureIndices(total);const index=page.arena.geometry.index!,out=index.array as Uint32Array;let at=0;for(const choice of choices){const indices=next.get(choice.sourceKey)!.indices;out.set(indices,at);at+=indices.length;}
-  page.indices=at;page.arena.geometry.setDrawRange(0,at);page.mesh.geometry=page.arena.geometry;page.mesh.visible=at>0;if(at)this.mark(index,0,at);this.stats.indexPatches++;this.stats.copiedBytes+=at*4;
+  // A source whose indices already stand at this place keeps them: growing
+  // the arena copies the buffer, and an unchanged prefix is not sent again.
+  page.arena.ensureIndices(total);const index=page.arena.geometry.index!,out=index.array as Uint32Array;let at=0,written=0;
+  for(const choice of choices){const source=next.get(choice.sourceKey)!,indices=source.indices;if(source.at!==at){out.set(indices,at);this.mark(index,at,at+indices.length);source.at=at;written+=indices.length;}at+=indices.length;}
+  page.indices=at;page.arena.geometry.setDrawRange(0,at);page.mesh.geometry=page.arena.geometry;page.mesh.visible=at>0;this.stats.indexPatches++;this.stats.copiedBytes+=written*4;
  }
  /** Spatial buckets come from producer chunk keys. Resource families may use
   * their four quadrants while pages remain; at most one terrain family uses

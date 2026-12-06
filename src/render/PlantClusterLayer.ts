@@ -1,3 +1,4 @@
+import {addResidentAttributeRange} from './resident-attribute-range';
 import * as THREE from 'three/webgpu';
 import { Fn, If, attribute, instanceColor, positionLocal, sin, texture, uniform, uv, vec3 } from 'three/tsl';
 import type { AnimationDetail } from './AnimationDetail';
@@ -259,8 +260,11 @@ export class PlantClusterLayer {
     if(changes&&!reset&&!plants.length&&![...changes.keys()].some(id=>this.slots.has(id)))return;
     this.targetTint.restore();
     let firstMatrix = Infinity, lastMatrix = -1;
-    let firstColor = Infinity, lastColor = -1;
+    let lastColor = -1;
     let firstBins=Infinity,lastBins=-1;
+    // Slots written by this update: uploaded as their own runs, not as
+    // everything between the first and the last of them.
+    const written:number[]=[];
     const removed = alive
       ? [...this.slots].filter(([id])=>!alive.has(id))
       : [...changes!].filter(([id,{resource}])=>this.slots.has(id)&&(!resource||!isClusterPlantSpecies(resource.species)))
@@ -272,6 +276,7 @@ export class PlantClusterLayer {
       this.includeTransformBounds();
       firstMatrix = Math.min(firstMatrix, slot.index);
       lastMatrix = Math.max(lastMatrix, slot.index);
+      written.push(slot.index);
       this.slots.delete(id);
       this.spatialMembership.remove(slot.index);
       this.free.push(slot.index);
@@ -311,32 +316,30 @@ export class PlantClusterLayer {
       this.mesh.setColorAt(slot.index, this.color.setHex(presentation.color));
       firstMatrix = Math.min(firstMatrix, slot.index);
       lastMatrix = Math.max(lastMatrix, slot.index);
-      firstColor = Math.min(firstColor, slot.index);
       lastColor = Math.max(lastColor, slot.index);
+      written.push(slot.index);
     }
     if(removed.length)for(const slot of this.slots.values())visibleCount=Math.max(visibleCount,slot.index+1);
     this.mesh.count = visibleCount;
+    // Ranges still waiting for an upload (hidden or culled clusters) are kept.
+    const color=lastColor>=0&&visibleCount?this.mesh.instanceColor!:undefined;
     if (lastMatrix >= 0 && visibleCount) {
-      this.mesh.instanceMatrix.clearUpdateRanges();
-      this.mesh.instanceMatrix.addUpdateRange(firstMatrix * 16, (lastMatrix - firstMatrix + 1) * 16);
-      this.mesh.instanceMatrix.needsUpdate = true;
-      this.windYaw.clearUpdateRanges();
-      this.windYaw.addUpdateRange(firstMatrix,lastMatrix-firstMatrix+1);
-      this.windYaw.needsUpdate=true;
-      this.windBasis.clearUpdateRanges();
-      this.windBasis.addUpdateRange(firstMatrix*4,(lastMatrix-firstMatrix+1)*4);
-      this.windBasis.needsUpdate=true;
+      written.sort((a,b)=>a-b);
+      for(let i=0;i<written.length;){
+        const first=written[i]!;let last=first;
+        for(i++;i<written.length&&written[i]!<=last+1;i++)last=written[i]!;
+        const count=last-first+1;
+        addResidentAttributeRange(this.mesh.instanceMatrix,first*16,count*16);
+        addResidentAttributeRange(this.windYaw,first,count);
+        addResidentAttributeRange(this.windBasis,first*4,count*4);
+        if(color)addResidentAttributeRange(color,first*3,count*3);
+      }
     }
     if (lastMatrix >= 0 || reset) {
       this.bounds.getBoundingSphere(this.mesh.boundingSphere ??= new THREE.Sphere());
       this.mesh.boundingSphere.radius+=.3;
     }
-    if (lastColor >= 0 && visibleCount) {
-      this.mesh.instanceColor!.clearUpdateRanges();
-      this.mesh.instanceColor!.addUpdateRange(firstColor * 3, (lastColor - firstColor + 1) * 3);
-      this.mesh.instanceColor!.needsUpdate = true;
-    }
-    if(lastBins>=0){this.plantAtlasBins.clearUpdateRanges();this.plantAtlasBins.addUpdateRange(firstBins*2,(lastBins-firstBins+1)*2);this.plantAtlasBins.needsUpdate=true;}
+    if(lastBins>=0)addResidentAttributeRange(this.plantAtlasBins,firstBins*2,(lastBins-firstBins+1)*2);
     this.tintTargets();
     const ranges=this.spatialMembership.capture(this.mesh.count);if(ranges!==this.spatialRanges){this.spatialRanges=ranges;this.spatialDraw.setRanges(ranges);}
   }

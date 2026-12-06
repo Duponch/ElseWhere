@@ -356,7 +356,10 @@ export class SceneRenderCore {
     this.cancelGraphicsMeasurement('fixed-tree-cohort-admission');this.sharedSurfaceEpoch++;
     // Leave the current Source callback before issuing any GPU preparation.
     // frame() observes preparing immediately after applyWorld and exits.
-    let job:Promise<void>;job=Promise.resolve().then(async()=>{try{await this.finishSurfacePreparation();}catch(error){if(!this.closingPresentation&&!this.fatalError)this.reportFailure('Admission des arbres interrompue : '+(error instanceof Error?error.message:String(error)));throw error;}}).finally(()=>{if(this.sharedSurfacePreparation===job)this.sharedSurfacePreparation=undefined;if(this.fixedTreeWorldPreparation===job)this.fixedTreeWorldPreparation=undefined;this.queuePausedTreeTextures();});
+    // Once the preparation has settled AND released its exclusive slot, the frame
+    // it interrupted is presented (same frame only): the image may itself start
+    // the next preparation, which needs the slot.
+    let job:Promise<void>,settled=false;job=Promise.resolve().then(async()=>{try{await this.finishSurfacePreparation();settled=true;}catch(error){if(!this.closingPresentation&&!this.fatalError)this.reportFailure('Admission des arbres interrompue : '+(error instanceof Error?error.message:String(error)));throw error;}}).finally(()=>{if(this.sharedSurfacePreparation===job)this.sharedSurfacePreparation=undefined;if(this.fixedTreeWorldPreparation===job)this.fixedTreeWorldPreparation=undefined;this.queuePausedTreeTextures();if(settled)try{this.resumeHeldFrame();}catch(error){this.reportFailure(error instanceof Error?error.message:String(error));}});
     this.fixedTreeWorldPreparation=this.sharedSurfacePreparation=job;void job.catch(()=>{});
   }
   /** Program keys of the visible scene at its last compilation check (see
@@ -2413,11 +2416,44 @@ export class SceneRenderCore {
     }}
   }
 
+  /** The frame whose image waits for a shared-surface preparation started in
+   * that very frame. A preparation that needs no GPU work settles in the
+   * microtasks of the same task (measured on Yes: all of them); its image is
+   * then drawn at once instead of being skipped (see resumeHeldFrame). */
+  private frameSerial=0;
+  private heldFrame:{serial:number;now:number;lastFrame:number;draw:boolean;cellPixels:number;refreshShadow:boolean;cacheEligible:boolean;skyTick:number;distant:boolean}|undefined;
+  /** True between the return of a frame held for surfaces and the next frame. */
+  protected get frameHeldForSurfaces():boolean{return this.heldFrame?.serial===this.frameSerial;}
+  private holdFrame(now:number):void{this.holdDraw(now,0,false,false,0,false).draw=false;}
+  /** The frame is already presented; only its draw waits for the surfaces. */
+  private holdDraw(now:number,cellPixels:number,refreshShadow:boolean,cacheEligible:boolean,skyTick:number,distant:boolean){
+    const held=this.heldFrame??={serial:-1,now:0,lastFrame:0,draw:false,cellPixels:0,refreshShadow:false,cacheEligible:false,skyTick:0,distant:false};
+    held.serial=this.frameSerial;held.now=now;held.lastFrame=this.lastFrame;held.draw=true;
+    held.cellPixels=cellPixels;held.refreshShadow=refreshShadow;held.cacheEligible=cacheEligible;held.skyTick=skyTick;held.distant=distant;
+    return held;
+  }
+  /** Called when a preparation has settled and released its slot. Same frame
+   * only: once another frame has started, the ordinary loop presents the next image. */
+  private resumeHeldFrame():void{
+    const held=this.heldFrame;if(!held||held.serial!==this.frameSerial)return;
+    held.serial=-1;
+    if(this.disposed||this.fatalError||this.preparing||this.holdSurfaceWorld||this.admittingStartupWorld||this.presentationStopped||this.graphicsStyle.surfacePreparation?.dirty)return;
+    // The preparation cleared the frame clock for long holds; this image
+    // continues the frame it interrupted.
+    this.lastFrame=held.lastFrame;
+    if(held.draw)this.drawFrame(held.now,held.cellPixels,held.refreshShadow,held.cacheEligible,held.skyTick,held.distant);
+    else this.presentFrame(held.now);
+  }
   protected frame(now: number): void {
+    this.frameSerial++;
     if (this.disposed || this.fatalError || this.preparing || this.admittingStartupWorld) return;
     if(this.presentationStopped){if(this.deferDirtySharedSurfaces())return;this.renderer.info.reset();this.renderScene();return;}
     if(this.hasTracks){this.timeline.advance(now);const due=this.presentation.take(this.timeline.tick,this.received?.coreInput297?undefined:now,this.presentationFrame297);if(due)this.applyWorld(due);this.presentCorePhases297();}
-    if(this.preparing||this.holdSurfaceWorld||this.deferDirtySharedSurfaces())return;
+    if(this.preparing||this.holdSurfaceWorld||this.deferDirtySharedSurfaces()){this.holdFrame(now);return;}
+    this.presentFrame(now);
+  }
+  /** Everything a frame does once its World is applied and its surfaces are ready. */
+  private presentFrame(now:number):void{
     this.flushDeferredResourceChunks();
     this.presentConfirmedIntents();
     const dtTweener297=this.lastFrame?Math.max(0,(now-this.lastFrame)/1000):0;
@@ -2553,7 +2589,11 @@ export class SceneRenderCore {
     // Suppress pending continuous caster changes on skipped frames as well as
     // autoUpdate. The projection is kept with the atlas, not the live sun.
     shadow.autoUpdate=false;shadow.needsUpdate=refreshShadow;
-    if(this.deferDirtySharedSurfaces())return;
+    if(this.deferDirtySharedSurfaces()){this.holdDraw(now,cellPixels,refreshShadow,cacheEligible,skyTick,distant);return;}
+    this.drawFrame(now,cellPixels,refreshShadow,cacheEligible,skyTick,distant);
+  }
+  private drawFrame(now:number,cellPixels:number,refreshShadow:boolean,cacheEligible:boolean,skyTick:number,distant:boolean):void{
+    const shadowLight=this.room?.lighting.shadowLight ?? this.daylight.light,shadow=shadowLight.shadow;
     this.ownedOpaqueRevisions435?.preflight(this.camera,shadow);
     this.renderer.info.reset();
     this.hostPort.drawLabels(this.world, this.camera, cellPixels, this.viewportWidth, this.viewportHeight,this.environmentLighting.exploration.field.revision);
