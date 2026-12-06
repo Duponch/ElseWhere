@@ -3,6 +3,12 @@ import { AlwaysDepth, Color, DepthTexture, HalfFloatType, LinearFilter, Matrix4,
   type WebGPURenderer } from 'three/webgpu';
 import { texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 
+/** Daylight alone moves the two lanterns and their glow by a fraction of a
+ * backdrop pixel per image. A new version is therefore drawn at most this
+ * often, the cadence of the shadow map; the camera, the size of the surface
+ * and `invalidate()` still draw the room in the same image. */
+export const ROOM_VERSION_REFRESH_MS = 16;
+
 /** Room-only depth of field. The colony never enters this reduced-resolution
  * target: its normal full-resolution draw follows the background composite.
  * Copying the original depth keeps the suspended installation spatially real. */
@@ -19,6 +25,7 @@ export class RoomBackdrop {
   private readonly lastView = new Matrix4();
   private readonly lastProjection = new Matrix4();
   private version = -1;
+  private renderedAt = -Infinity;
   private ready = false;
   private readonly clear = new Color();
   private readonly material = new MeshBasicNodeMaterial({ depthWrite: true, depthTest: true, depthFunc: AlwaysDepth });
@@ -55,7 +62,7 @@ export class RoomBackdrop {
 
   /** Renderer state is restored even if a backend throws while creating a pass. */
   render(renderer: WebGPURenderer, scene: Scene, camera: Camera, version: number,
-    focusDistance: number, span: number, compose = true): void {
+    focusDistance: number, span: number, compose = true, now = performance.now()): void {
     camera.updateMatrixWorld();
     renderer.getDrawingBufferSize(this.size);
     const width = Math.max(1, Math.ceil(this.size.x * .5)), height = Math.max(1, Math.ceil(this.size.y * .5));
@@ -65,8 +72,9 @@ export class RoomBackdrop {
     const view = camera as PerspectiveCamera;
     this.optics.value.set(view.near, view.far, view.isPerspectiveCamera ? 1 : 0, focusDistance);
     this.blur.value.set(1 / this.size.x, 1 / this.size.y, span * .07, span * .38);
-    const refresh = !this.ready || this.version !== version || !this.lastView.equals(camera.matrixWorld)
-      || !this.lastProjection.equals(camera.projectionMatrix);
+    const refresh = !this.ready || !this.lastView.equals(camera.matrixWorld)
+      || !this.lastProjection.equals(camera.projectionMatrix)
+      || this.version !== version && !(now - this.renderedAt < ROOM_VERSION_REFRESH_MS);
     // A cached prepare-only call changes no renderer state. Keep optics/size
     // updates above, then leave the foreground's active target untouched.
     if (!refresh && !compose) return;
@@ -82,7 +90,7 @@ export class RoomBackdrop {
         renderer.setRenderTarget(this.blurred);
         this.blurQuad.render(renderer);
         this.lastView.copy(camera.matrixWorld); this.lastProjection.copy(camera.projectionMatrix);
-        this.version = version; this.ready = true; this.stats.roomRenders++;
+        this.version = version; this.renderedAt = now; this.ready = true; this.stats.roomRenders++;
       }
       if (compose) {
         renderer.setRenderTarget(previousTarget);

@@ -10,6 +10,7 @@ import {readResidentCollectionChanges379,readResidentCollectionDirectory379} fro
 import {coreResidentRevision297} from '../bridge/core-phase-projection-297';
 import type {CorePhaseTypedProjection297,CorePhaseAnchor297,CoreActorScene297,CoreHumanPose297,CoreDoorPatch297,CorePilePatch297} from '../bridge/core-phase-projection-297';
 import {canRetainOpaqueWorld435,OwnedOpaqueRevisions435} from './OwnedOpaqueRevisions435';
+import {DrawPreparationShortcut} from './DrawPreparationShortcut';
 import {createOwnedMaterialResources435} from './OwnedMaterialResources435';
 import {ownActorPlaybackWorld435,isActorPlaybackWorld435} from './ActorPlayback435';
 import {ConfirmedStrikeRosters} from './actor-motion-accents';
@@ -763,6 +764,9 @@ export class SceneRenderCore {
   protected readonly staticSceneCompiler435=this.applicationContext?new StaticSceneCompiler435(this.scene,8,this.ownedOpaqueRevisions435?.producer('static-page')):undefined;
   staticSceneCompilerMetrics435(){return this.staticSceneCompiler435?.snapshot();}
   ownedOpaqueRevisionMetrics435(){return this.ownedOpaqueRevisions435?.metrics();}
+  /** Draws that stay on Three's object path skip the native checks whose answer is unchanged. */
+  protected drawPreparationShortcut:DrawPreparationShortcut|null=null;
+  drawPreparationMetrics(){return this.drawPreparationShortcut?.metrics();}
   /** Bounded vegetation chunk rebuilds while the application runs; paused
    * views and non-application hosts (tests) keep complete synchronous updates. */
   private chunkRebuildBudget():number{return this.applicationContext&&this.received?.speed!==0?6:Infinity;}
@@ -939,7 +943,7 @@ export class SceneRenderCore {
   protected pointerDown: { x: number; y: number; button: number; pointerId: number } | null = null;
 
   constructor(renderer: THREE.WebGPURenderer, groundGrassEnabled: boolean, protected readonly rendererLifetime: RendererLifetime, protected readonly hostPort:SceneRenderHostPort) {
-    this.renderer = renderer; this.ownedOpaqueRevisions435?.attach(renderer,this.scene,this.environmentLighting.exploration.ownedObjectUniforms435(),[this.environmentLighting.map,this.environmentLighting.exploration.map,this.staticPaint]); this.designations=new DesignationIconLayer(hostPort.loadTexture);
+    this.renderer = renderer; if(this.applicationContext)this.drawPreparationShortcut=DrawPreparationShortcut.install(renderer); this.ownedOpaqueRevisions435?.attach(renderer,this.scene,this.environmentLighting.exploration.ownedObjectUniforms435(),[this.environmentLighting.map,this.environmentLighting.exploration.map,this.staticPaint]); this.designations=new DesignationIconLayer(hostPort.loadTexture);
     this.wildlife=new WildlifeLayer(this.environmentLighting.configure,hostPort.loadTexture,this.animationDetail,!!this.applicationContext);
     try {
     const lost = renderer.onDeviceLost.bind(renderer);
@@ -2953,7 +2957,7 @@ export class SceneRenderCore {
     this.rig?.dispose();
     this.hostPort.removeInputListeners();
     this.resources.attachPreparedResourceGpuRetirement(this.staticSceneCompiler435?.meshes().map(mesh=>mesh.geometry)??[]);
-    this.ownedOpaqueRevisions435?.dispose();this.staticSceneCompiler435?.dispose();
+    this.ownedOpaqueRevisions435?.dispose();this.drawPreparationShortcut?.dispose();this.staticSceneCompiler435?.dispose();
     this.geysers.dispose();this.boxes.dispose();this.snowSurface.dispose();
     this.roofs.dispose();
     this.walls.dispose();
