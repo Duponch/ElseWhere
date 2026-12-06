@@ -21,6 +21,7 @@ import {appearanceOf} from '../sim/pawn-appearance';
 import {apparelAppearance} from '../render/character-apparel';
 import {humanLimbVisualMask} from '../render/human-anatomy-presentation';
 import {portraitDataUrl, portraitExpressionOf,portraitPersonalizedTexturesEnabled} from '../ui/pawn-portrait';
+import {preparePortraitBitmap,preparedPortraitBitmap} from './native-portrait-bitmaps';
 import {colonistBarState346, type ColonistBarState346} from '../ui/colonist-bar-state-346';
 import {pawnShortName} from '../ui/pawn-short-name';
 import {colonistBarStateLabel346} from './native-colonist-bar-346';
@@ -115,13 +116,22 @@ interface PortraitCard {
   shirt: string;
   sleeping: boolean;
   selected: boolean;
-  image?: HTMLImageElement;
+  /** Photo drawn on the card: a bitmap prepared once per appearance and size
+   * (native-portrait-bitmaps), or the SVG image where none can be prepared. */
+  image?: CanvasImageSource;
   loaded: boolean;
+  /** Appearance the colonist has now, and the one the drawn photo shows. While
+   * the new photo loads, the previous one stays on the card. */
   appearanceKey: string;
+  shownKey: string;
+  loading?: HTMLImageElement;
   signature: string;
   /** Core colonist bar mood-risk tint and activity icons. */
   bar?: ColonistBarState346;
 }
+/** What a card shows: a change repaints it. The photo counts once it is the
+ * one drawn, not while it loads. */
+const portraitSignature=(entry:PortraitCard):string=>JSON.stringify([entry.name,entry.mood,entry.selected,entry.shownKey,entry.bar]);
 const ROW_ICON = 22;
 /** The painted card around a 48 × 48 bar cell, at scale 1 (70 × 96 art ratio). */
 const BAR_CARD_W = 57, BAR_CARD_H = 78;
@@ -242,6 +252,7 @@ export class NativeHudCards {
   private barDirty=false;
   private barSelection='';
   private barScanAt=-Infinity;
+  private barSheetScale=1;
   private barDrawnAt=-Infinity;
   private readonly barRaster379=new NativeColonistBarRaster379();
   private barTimer?: ReturnType<typeof setTimeout>;
@@ -587,13 +598,13 @@ export class NativeHudCards {
     if (changed) {
       this.barRaster379.clear();
       const bar = this.barLayout = colonistBarLayout(shown.map(() => 0), this.viewportWidth), scale = bar.scale;
-      for (const entry of this.portraits) { if (entry.image) { entry.image.onload = null; entry.image.onerror = null; } this.dropPiece(entry.piece); }
+      for (const entry of this.portraits) { this.cancelPortraitLoad(entry); this.dropPiece(entry.piece); }
       if (this.barPiece) { this.dropPiece(this.barPiece); this.barPiece = undefined; }
       this.portraits = []; this.portraitIds = ids; this.barDirty = true; this.barDrawnAt = -Infinity;
       const cardW = BAR_CARD_W * scale, cardH = BAR_CARD_H * scale;
       shown.forEach((pawn, idx) => {
         const loc = bar.locs[idx]!;
-        const entry = {pawnId: pawn.id, index: idx, name: pawnShortName(pawn.name), mood: rounded(pawn.mood), skin: '#f2cfb1', shirt: PALETTE.sageMountain, sleeping: false, selected: this.selectedIds.has(pawn.id), loaded: false, appearanceKey: '', signature: ''} as PortraitCard;
+        const entry = {pawnId: pawn.id, index: idx, name: pawnShortName(pawn.name), mood: rounded(pawn.mood), skin: '#f2cfb1', shirt: PALETTE.sageMountain, sleeping: false, selected: this.selectedIds.has(pawn.id), loaded: false, appearanceKey: '', shownKey: '', signature: ''} as PortraitCard;
         // One hit-only plane per card (click, tooltip, highlight); the cards are
         // painted together on the bar's single sheet below.
         entry.piece = this.makePiece({w: cardW / 100, h: cardH / 100, hitOnly: true, interactive: true, drawFn: () => {}});
@@ -612,7 +623,7 @@ export class NativeHudCards {
       if (shown.length) {
         const pad = 8, left = bar.left - pad, top = BAR_MARGIN_TOP - 3 * scale - 2, width = bar.right - bar.left + 2 * pad, height = Math.max(...bar.locs.map(loc => loc.y)) + (BAR_CARD_H - 3) * scale + 2 - top;
         const k = Math.min(1.25, 4096 / Math.max(width, 1));
-        this.barBox = {left, top, width, height};
+        this.barBox = {left, top, width, height}; this.barSheetScale = k;
         this.barPiece = this.makePiece({w: width / 100, h: height / 100, depth: .001, paper: false, retainPaint: true, hasBorder: false, seed: 4401, textureWidth: Math.round(width * k), textureHeight: Math.round(height * k),
           drawFn: (ctx, w, h, rng) => this.drawBar(ctx, w, h, rng)});
         this.barPiece.setBaseTransform((left + width / 2 - this.viewportWidth / 2) / 100, -(top + height / 2) / 100, 0, 0);
@@ -634,16 +645,24 @@ export class NativeHudCards {
       entry.name = pawnShortName(pawn.name); entry.mood = rounded(pawn.mood); entry.selected = this.selectedIds.has(pawn.id); entry.sleeping = expression !== 'awake'; entry.skin = hex(appearance.skinColor); entry.shirt = look.color === undefined ? PALETTE.sageMountain : hex(look.color);
       const appearanceKey = JSON.stringify([appearance, look.signature, expression, limbMask, weapons.get(pawn.id),portraitPersonalizedTexturesEnabled()]);
       if (entry.appearanceKey !== appearanceKey) {
-        entry.appearanceKey = appearanceKey; entry.loaded = false;
-        if (entry.image) { entry.image.onload = null; entry.image.onerror = null; }
-        const image = new Image(); entry.image = image;
-        image.onload = () => { if (!this.disposed && entry.image === image && this.ownedPieces.has(entry.piece)) { entry.loaded = true; this.barDirty = true; this.flushBar(); } };
-        image.onerror = () => { if (entry.image === image) entry.loaded = false; };
-        image.src = portraitDataUrl(appearance, look, weapons.get(pawn.id), expression, limbMask);
+        entry.appearanceKey = appearanceKey; this.cancelPortraitLoad(entry);
+        const pixels = this.portraitPixels(), bitmapKey = `${pixels.width}x${pixels.height}|${appearanceKey}`, prepared = preparedPortraitBitmap(bitmapKey);
+        if (prepared) { entry.image = prepared; entry.loaded = true; entry.shownKey = appearanceKey; }
+        else {
+          const image = new Image(); entry.loading = image;
+          image.onload = () => {
+            if (this.disposed || entry.loading !== image || !this.ownedPieces.has(entry.piece)) return;
+            this.cancelPortraitLoad(entry);
+            entry.image = preparePortraitBitmap(image, pixels.width, pixels.height, bitmapKey) ?? image; entry.loaded = true; entry.shownKey = appearanceKey;
+            entry.signature = portraitSignature(entry); this.barDirty = true; this.flushBar();
+          };
+          image.onerror = () => { if (entry.loading === image) this.cancelPortraitLoad(entry); };
+          image.src = portraitDataUrl(appearance, look, weapons.get(pawn.id), expression, limbMask);
+        }
       }
       entry.bar = colonistBarState346(world, pawn,structure);
       entry.piece.userData.tooltip = `${pawn.name} · ${pawn.state} · Moral ${entry.mood}% · Nourriture ${rounded(pawn.hunger)}% · Repos ${rounded(pawn.rest)}%${colonistBarStateLabel346(entry.bar)}`;
-      const signature = JSON.stringify([entry.name, entry.mood, entry.selected, appearanceKey, entry.bar]);
+      const signature = portraitSignature(entry);
       if (entry.signature !== signature) { entry.signature = signature; this.barDirty = true; }
     });
     }
@@ -653,6 +672,15 @@ export class NativeHudCards {
     this.rosterButton.visible = shown.length > 1 && !!bar;
     if (bar) this.placePiece(this.rosterButton,(bar.right + 24 - this.viewportWidth / 2) / 100, -(BAR_MARGIN_TOP + 14) / 100, .02);
     this.setVisible(this.shown);
+  }
+  private cancelPortraitLoad(entry:PortraitCard):void {
+    if(entry.loading){entry.loading.onload=null;entry.loading.onerror=null;entry.loading=undefined;}
+  }
+  /** Pixels of a card's photo on the bar sheet, doubled: the bitmap is drawn
+   * reduced, never enlarged. */
+  private portraitPixels():{width:number;height:number} {
+    const scale=this.barLayout?.scale??1,side=(units:number,card:number,base:number)=>Math.max(8,Math.min(512,Math.ceil(units*scale*card/base*this.barSheetScale*2)));
+    return {width:side(58,BAR_CARD_W,70),height:side(54,BAR_CARD_H,96)};
   }
   private sortColonists():void{
     const rank=this.portraitRank;
@@ -970,7 +998,7 @@ export class NativeHudCards {
     if (this.disposed) return;
     this.disposed = true;if(this.barTimer!==undefined)clearTimeout(this.barTimer);
     this.clockRaster.dispose();this.barRaster379.dispose();this.blightReader379.reset();
-    for (const entry of this.portraits) if (entry.image) { entry.image.onload = null; entry.image.onerror = null; }
+    for (const entry of this.portraits) this.cancelPortraitLoad(entry);
     for(const image of this.resourceImages.values()){image.onload=null;image.onerror=null;}this.resourceImages.clear();
     for (const piece of this.ownedPieces) this.art.disposePiece(piece);
     this.ownedPieces.clear();

@@ -177,8 +177,9 @@ function scratchCapacity(required:number):number {
  * copy for each occurrence of a shared raw object. The native Event receipt
  * and the downstream core-phase-data predecessor/content validator are
  * deliberately NOT part of this representation function. */
-export function decodeOwnedCorePhaseWire379(raw:unknown):object {
+export function decodeOwnedCorePhaseWire379(raw:unknown,nativeClone=false):object {
  if(!ordinaryPlatform())return fail('platform changed');
+ if(nativeClone)return decodeNativeClone(raw as CorePhaseWire379);
  const envelope=fields(raw,['type','toCore','phaseWire379']);
  if(!phaseType(envelope.type)||typeof envelope.toCore!=='number'||!finite(envelope.toCore))return fail('header');
  const section=fields(envelope.phaseWire379,['format','words','numbers','strings','shapes']);
@@ -200,11 +201,29 @@ export function decodeOwnedCorePhaseWire379(raw:unknown):object {
  }finally{if(useResident)scratchInUse=false;}
 }
 
+/** `raw` is the structured clone that the fixed lane's first listener read,
+ * through the native getters of a trusted MessageEvent, from the Worker it
+ * created: fresh ordinary records, arrays and buffers holding own data only,
+ * which no other code has seen yet. The encoder wrote its tables (one string
+ * per value, one key list per layout, canonical key order), so they are read
+ * in place: no copy, no descriptor per entry, no uniqueness set. The words
+ * go through the same checked walk and give the same frozen tree. */
+function decodeNativeClone(raw:CorePhaseWire379):object {
+ const section=raw.phaseWire379;
+ if(!phaseType(raw.type)||typeof raw.toCore!=='number'||!finite(raw.toCore)||!section||section.format!==CORE_PHASE_GRAPH_FORMAT379)return fail('header');
+ const words=new IntWords(section.words),numbers=new DoubleWords(section.numbers);
+ if(!words.length)return fail('empty packet');
+ return walkOwnedTree(raw.type,raw.toCore,section.strings as string[],section.shapes as string[][],words,words.length,numbers,numbers.length);
+}
+
 function readOwnedTree(envelope:Record<string,unknown>,section:Record<string,unknown>,words:Int32Array,wordCount:number,numbers:Float64Array,numberCount:number):object {
  const strings=dense(section.strings,wordCount),seenStrings=new SetType<string>();
  for(let i=0;i<strings.length;i++){const value=strings[i];if(typeof value!=='string'||setHas.call(seenStrings,value))return fail('string table');setAdd.call(seenStrings,value);}
  const shapes=readShapes(section.shapes,wordCount);
  if(!ordinaryPlatform())return fail('platform changed during extraction');
+ return walkOwnedTree(envelope.type,envelope.toCore,strings as string[],shapes,words,wordCount,numbers,numberCount);
+}
+function walkOwnedTree(type:unknown,toCore:unknown,strings:readonly string[],shapes:readonly (readonly string[])[],words:Int32Array,wordCount:number,numbers:Float64Array,numberCount:number):object {
  // The public graph format permits aliases. In normal simulation the
  // prepared phases are already distinct occurrence trees. Index only the
  // prefix actually named by references in this packet. Never retain decoded
@@ -254,6 +273,6 @@ function readOwnedTree(envelope:Record<string,unknown>,section:Record<string,unk
  }
  const result=walk(0);
  if(at!==wordCount||numberAt!==numberCount||stringExtent!==strings.length||shapeExtent!==shapes.length)return fail('trailing data');
- if(!result||typeof result!=='object'||isArray(result)||!own(result,'type')||!own(result,'toCore')||(result as Record<string,unknown>).type!==envelope.type||!same((result as Record<string,unknown>).toCore,envelope.toCore))return fail('header mismatch');
+ if(!result||typeof result!=='object'||isArray(result)||!own(result,'type')||!own(result,'toCore')||(result as Record<string,unknown>).type!==type||!same((result as Record<string,unknown>).toCore,toCore))return fail('header mismatch');
  return result;
 }

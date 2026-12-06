@@ -8,6 +8,7 @@ import {addMaterial} from '../src/sim/materials';
 import {refreshNativePage} from '../src/ui3d/native-page-refresh';
 import type {NativePage,NativeUiState,NativeUiActions} from '../src/ui3d/native-contract';
 import {PALETTE, PrototypeCardboardArt, type CardboardPiece} from '../src/ui3d/prototype-art';
+import {clearPortraitBitmaps,portraitBitmapCount} from '../src/ui3d/native-portrait-bitmaps';
 
 type Command=unknown[];
 const surfaces=new WeakMap<HTMLCanvasElement,Command[]>();
@@ -288,17 +289,84 @@ describe('retained native HUD alerts',()=>{
 describe('responsive retained HUD reservations · V485',()=>{
   it('preserves existing portrait sheets, images and hit planes across guidance reservations and height changes',()=>{
     const f=fixture(),world=createWorld(8_530_107,16,16);
-    const access=f.hud as unknown as {clock:()=>number;barPiece:CardboardPiece;portraits:Array<{image:unknown;piece:CardboardPiece}>};
+    const access=f.hud as unknown as {clock:()=>number;barPiece:CardboardPiece;portraits:Array<{image:unknown;loading:unknown;piece:CardboardPiece}>};
     access.clock=()=>1000;
     try{
       f.hud.update(world,0,60);expect(access.portraits.length).toBeGreaterThan(0);
-      const sheet=access.barPiece,original=access.portraits.map(entry=>({image:entry.image,piece:entry.piece}));
+      for(const entry of access.portraits)expect(entry.loading).toBeInstanceOf(ImageFixture);
+      const sheet=access.barPiece,original=access.portraits.map(entry=>({image:entry.image,loading:entry.loading,piece:entry.piece}));
       const version=sheet.userData.texture.version;
       f.hud.setViewport(1440,900,.01,110,330);f.hud.setViewport(1440,850,.01,120,250);
       expect(access.barPiece).toBe(sheet);expect(access.barPiece.userData.texture.version).toBe(version);
-      for(let i=0;i<original.length;i++){expect(access.portraits[i]!.piece).toBe(original[i]!.piece);expect(access.portraits[i]!.image).toBe(original[i]!.image);}
+      for(let i=0;i<original.length;i++){expect(access.portraits[i]!.piece).toBe(original[i]!.piece);expect(access.portraits[i]!.image).toBe(original[i]!.image);expect(access.portraits[i]!.loading).toBe(original[i]!.loading);}
       f.hud.setViewport(1400,850,.01,120,250);expect(access.barPiece).not.toBe(sheet);
     }finally{f.close();}
+  });
+
+  // A portrait is an SVG of thousands of polygons. The card keeps the photo it
+  // shows until the next one is loaded (no blank card, no repaint of the cards
+  // after it), and where the platform can, the bar draws a bitmap prepared once.
+  type Portrait={pawnId:number;image?:unknown;loading?:ImageFixture;loaded:boolean;appearanceKey:string;shownKey:string;signature:string};
+  const portraitHud=()=>{
+    const f=fixture(),world=createWorld(8_530_108,16,16),clock={now:1000};
+    const access=f.hud as unknown as {clock:()=>number;barPiece:CardboardPiece;portraits:Portrait[]};
+    access.clock=()=>clock.now;clearPortraitBitmaps();
+    f.hud.update(world,0,60);
+    const entry=access.portraits[0]!;
+    /** The same colony a second later, the first colonist in this state. */
+    const publish=(state:string)=>{clock.now+=1001;f.hud.update({...world,pawns:world.pawns.map(p=>p.id===entry.pawnId?{...p,state}:p)} as typeof world,0,60);};
+    const load=(image:ImageFixture)=>{image.complete=true;image.naturalWidth=64;image.onload!();};
+    return {f,access,entry,publish,load,awake:world.pawns.find(p=>p.id===entry.pawnId)!.state};
+  };
+  it('keeps the photo on a card while the next one loads, and ignores a superseded load',()=>{
+    const h=portraitHud(),{entry}=h;
+    try{
+      const first=entry.loading!;
+      expect(entry.image).toBeUndefined();expect(entry.loaded).toBe(false);expect(entry.shownKey).toBe('');
+      h.load(first);
+      expect(entry.image).toBe(first);expect(entry.loaded).toBe(true);expect(entry.loading).toBeUndefined();expect(entry.shownKey).toBe(entry.appearanceKey);
+      const awakeKey=entry.shownKey,painted=entry.signature,version=h.access.barPiece.userData.texture.version;
+      h.publish('sleeping');
+      // Asleep: the new face is loading, the card still shows and declares the old one.
+      const second=entry.loading!;
+      expect(second).toBeInstanceOf(ImageFixture);expect(second).not.toBe(first);expect(second.src).not.toBe(first.src);
+      expect(entry.appearanceKey).not.toBe(awakeKey);expect(entry.shownKey).toBe(awakeKey);expect(entry.image).toBe(first);expect(entry.loaded).toBe(true);
+      const late=second.onload!;
+      h.publish(h.awake);
+      // Awake again before that load ended: it is cancelled and a late call changes nothing.
+      const third=entry.loading!;
+      expect(third).not.toBe(second);expect(second.onload).toBeNull();expect(entry.appearanceKey).toBe(awakeKey);
+      late();expect(entry.image).toBe(first);expect(entry.loading).toBe(third);
+      h.publish('sleeping');
+      const fourth=entry.loading!;h.load(fourth);
+      expect(entry.image).toBe(fourth);expect(entry.shownKey).toBe(entry.appearanceKey);expect(entry.shownKey).not.toBe(awakeKey);
+      expect(entry.signature).not.toBe(painted);expect(h.access.barPiece.userData.texture.version).toBeGreaterThan(version);
+      expect(portraitBitmapCount()).toBe(0);
+    }finally{h.f.close();}
+  });
+  it('draws a bitmap prepared once per appearance and size, and reuses it without loading',()=>{
+    class Bitmap {constructor(readonly width:number,readonly height:number){}}
+    const draws:unknown[][]=[];
+    vi.stubGlobal('ImageBitmap',Bitmap);
+    vi.stubGlobal('OffscreenCanvas',class {constructor(readonly width:number,readonly height:number){}
+      getContext(){return {drawImage:(...args:unknown[])=>{draws.push(args);}};}
+      transferToImageBitmap(){return new Bitmap(this.width,this.height);}});
+    const h=portraitHud(),{entry}=h;
+    try{
+      const first=entry.loading!;h.load(first);
+      const awake=entry.image as Bitmap;
+      expect(awake).toBeInstanceOf(Bitmap);expect(draws).toEqual([[first,0,0,awake.width,awake.height]]);
+      // Twice the pixels the card shows on the sheet: drawn reduced, never enlarged.
+      expect(awake.width).toBeGreaterThanOrEqual(58);expect(awake.width).toBeLessThanOrEqual(512);expect(awake.height).toBeGreaterThanOrEqual(54);
+      h.publish('sleeping');h.load(entry.loading!);
+      const asleep=entry.image as Bitmap;expect(asleep).toBeInstanceOf(Bitmap);expect(asleep).not.toBe(awake);expect(draws).toHaveLength(2);
+      // Awake again: the prepared bitmap is shown at once, nothing is loaded or rasterized.
+      h.publish(h.awake);
+      expect(entry.image).toBe(awake);expect(entry.loading).toBeUndefined();expect(entry.shownKey).toBe(entry.appearanceKey);expect(draws).toHaveLength(2);
+      h.publish('sleeping');expect(entry.image).toBe(asleep);expect(entry.loading).toBeUndefined();
+      // One bitmap per appearance of each colonist on the bar; the others never loaded here.
+      expect(portraitBitmapCount()).toBe(2);
+    }finally{h.f.close();clearPortraitBitmaps();}
   });
 
   it('uses one compact Stocks control in a short left lane and opens every unchanged resource record',()=>{

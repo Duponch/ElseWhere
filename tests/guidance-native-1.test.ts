@@ -2,7 +2,7 @@ import {afterEach,describe,expect,it,vi} from 'vitest';
 import {readFileSync} from 'node:fs';
 import * as THREE from 'three/webgpu';
 import {PALETTE,PrototypeCardboardArt,type CardboardPiece} from '../src/ui3d/prototype-art';
-import {createNativeGuidance,GUIDANCE_READ_INTERVAL_MS} from '../src/ui3d/native-guidance-card';
+import {createNativeGuidance,guidanceReadInterval,GUIDANCE_READ_INTERVAL_MS,GUIDANCE_READ_MAX_INTERVAL_MS} from '../src/ui3d/native-guidance-card';
 import {createGuidanceCardSession,readGuidanceCard,startingArrivalPending} from '../src/ui/guidance-card';
 import {createFirstGesturesLearning,FIRST_GESTURES_STORAGE_KEY,LESSONS} from '../src/ui/first-gestures-learning';
 import {readFirstDayGuide} from '../src/ui/first-day-guide';
@@ -109,6 +109,28 @@ describe('native advice card · Aide en partie (interface)',()=>{
       f.card.setViewport(1440,1000,.01,full+167);f.sync(true);expect(f.card.shownVariant).toBe('compact');
       expect(f.card.reservedHeight-12).toBeLessThan(full);expect(f.shown('hud:guidance:check:food')).toBe(true);expect(f.shown('hud:guidance:check:cultivation')).toBe(false);
       f.card.setViewport(1440,480,.01,260);f.sync(true);expect(f.card.shownVariant).toBe('tab');
+    }finally{f.close();}
+  });
+
+  it('spaces the readings of a colony by what a reading costs, up to eight seconds',()=>{
+    expect([0,1,2.5,5,10,20,500,NaN,-3].map(guidanceReadInterval)).toEqual([1000,1000,1000,2000,4000,8000,8000,1000,1000]);
+    expect(GUIDANCE_READ_MAX_INTERVAL_MS).toBe(8000);
+    const f=fixture();try{
+      const world=deconstructionCamp(3);world.stockpiles=[];world.growingZones=[];
+      // A reading that takes 10 ms of real time: at most 0.25 % of the display thread.
+      let cost=10;f.sections.mockImplementation((w:World)=>{f.state.now+=cost;return readFirstDayGuide(w);});
+      f.session.newColony();f.state.world=world;f.sync();
+      const reads=()=>f.sections.mock.calls.length,publish=(at:number)=>{f.state.now=at;f.state.world=structuredClone(f.state.world);f.sync();return reads();};
+      const first=reads(),start=f.state.now-cost;expect(first).toBeGreaterThan(0);
+      expect(publish(start+1000)).toBe(first);expect(publish(start+3999)).toBe(first);
+      expect(publish(start+4000)).toBe(first+1);
+      // The same snapshot is never read twice, whatever the time.
+      f.state.now=start+20000;f.sync();expect(reads()).toBe(first+1);
+      // A reading that became cheap returns to once a second.
+      cost=1;expect(publish(start+20001)).toBe(first+2);
+      expect(publish(start+21000)).toBe(first+2);expect(publish(start+21001)).toBe(first+3);
+      // An action of the player reads at once.
+      cost=10;f.sync(true);expect(reads()).toBe(first+4);
     }finally{f.close();}
   });
 

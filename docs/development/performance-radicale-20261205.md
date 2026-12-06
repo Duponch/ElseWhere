@@ -180,6 +180,80 @@ Tests : typage vert ; 343 verts et 1 ignoré sur 50 fichiers (pont, publication,
 - `OverviewBatch.computeBoundingSphere` : ≈ 1,1 ms par publication et 51 à 77 Mo d'allocations ;
 - les gels de 0,2 à 0,4 s à ×6 viennent toujours du ramasse-miettes. Premières piles d'allocation du passage du lot 4 (4,5 Go en 82 s, les trente premières piles en couvrent ≈ 1,6) : liaisons et nœuds de Three.js objet par objet ≈ 355 Mo, mise à jour par image des poses d'acteurs ≈ 220 Mo (la fonction `update` qui appelle `springPose297`, avec des clés de texte reconstruites à chaque image), lectures défensives ≈ 250 Mo, clé de cache des objets de rendu ≈ 130 Mo, `patchActors` 84 Mo, tri des objets à dessiner 66 Mo, sphère englobante 51 Mo, annuaire des tas (`pileDirectory`) 49 Mo.
 
+### Cinquième lot, le 6 décembre : barre des colons, guide, lectures défensives des acteurs, poses d'animaux
+
+Les trois postes nommés à la fin du quatrième lot, tous au fil d'affichage.
+
+**1. Barre des colons : un portrait est préparé une fois.** Une sonde des opérations de canevas (`PERF_PAGE_PROBE`, 30 s à ×6) a montré d'où venaient les tâches de 57 à 96 ms :
+
+- chaque portrait est une image SVG de quelques milliers de polygones (un masque par face peinte). Chromium la retrace entièrement à chaque dessin sur la feuille de la barre : 4 ms en moyenne, jusqu'à 21 ms, plus des vidages différés de 25 à 30 ms ;
+- à chaque changement d'expression (endormi, réveillé), la carte repassait par « photo absente » : silhouette de secours, puis photo. Comme la forme tracée d'une carte change alors, toutes les cartes suivantes étaient redessinées, deux fois.
+
+Désormais (`src/ui3d/native-portrait-bitmaps.ts`, `native-hud.ts`) le portrait est tracé une fois par apparence et par taille dans un bitmap (le double des pixels de la carte, 128 bitmaps gardés, le moins récemment utilisé sort le premier), et la barre dessine ce bitmap : un redessin de carte devient une copie. La carte garde la photo qu'elle montre tant que la suivante n'est pas chargée ; un chargement dépassé par une apparence plus récente est annulé.
+
+Un piège trouvé par l'essai de pixels : la feuille de la barre est un canevas logiciel tant qu'elle fait moins de 262 144 pixels (1 070 × 103 sur Yes). Un bitmap préparé sur un canevas accéléré n'y donne pas les mêmes pixels au premier dessin et aux suivants, alors que la barre repeint les cartes une à une. Le bitmap est donc préparé sur un canevas logiciel. `tests/integration/native-colonist-raster-379.spec.ts` compare maintenant la barre retenue à un dessin complet, octet par octet, dans quatre variantes (canevas logiciel ou non, images SVG ou bitmaps préparés).
+
+| Opérations de canevas, 30 s à ×6 | lot 4 | lot 5 |
+|---|---|---|
+| Dessins de portraits SVG sur la feuille | 72, 296 ms | 0 |
+| Vidages différés (`save`) | 8, 197 ms | 0 |
+| Copies de bandes de la feuille | 166, 201 ms | 170, 25 ms |
+| Dessins de bitmaps sur la feuille | — | 29, 0,9 ms |
+| Préparation d'un bitmap (tracé + transfert) | — | 26, 407 ms |
+| Total | 718 ms | 447 ms |
+
+La préparation coûte ≈ 15,6 ms par nouvelle apparence (9,3 ms de tracé, 6,3 ms de transfert), une fois : 12 au chargement, puis une par colon à son premier sommeil. Un visage déjà vu ne coûte plus rien, là où chaque réveil et chaque coucher repayaient tout avant. Les rafales passent de 66, 57, 51, 50 ms à 44, 36, 36, 32 ms (hors chargement).
+
+**2. Guide des premiers jours : relu au rythme de son coût.** Le guide était relu une fois par seconde, 9 à 14 ms sur Yes. `guidanceReadInterval` espace maintenant les lectures de 400 fois leur coût, entre 1 et 8 s : une lecture de 10 ms revient toutes les 4 s (0,25 % du fil d'affichage au plus), une lecture de 2,5 ms ou moins reste à une par seconde. Un geste du joueur relit toujours tout de suite. Les lecteurs eux-mêmes ne sont pas touchés.
+
+**3. Paquets d'acteurs : fin de deux lectures défensives de nos propres données.**
+
+- *Paquets de phase.* Le premier écouteur de la voie fixe lit le message par les accesseurs natifs d'un événement de confiance de son propre Worker : c'est un clone structuré tout neuf. `decodeOwnedCorePhaseWire379(message, true)` y lit alors les tables de chaînes et de formes en place, sans les copier, sans un descripteur par entrée ni ensemble d'unicité. Les mots du paquet passent par le même parcours vérifié et donnent le même arbre gelé (prototypes, ordre des clés, zéro négatif, valeurs absentes, clés piégées : `tests/core-phase-wire-native-clone.test.ts`). Tout autre appelant garde la lecture stricte ; les empreintes épinglées dans `vitest.config.ts` sont mises à jour et la preuve `native-phase-capture297` passe.
+- *Scellement des acteurs.* Dans le vrai client seulement (`trustResidentActorClones(true)` dans `main.ts`), un enregistrement ou un tableau qui porte le témoin d'identité de `resident-owner-records-379` (nœud du clone natif, ou copie de ce module) est lu directement au lieu d'un descripteur par propriété. Un trou dans un tableau est toujours refusé ; une valeur sans témoin garde le parcours par descripteurs (`tests/resident-actor-witnessed-seal.test.ts`).
+- Non touchés : `enrollFreshClone` (c'est lui qui donne le témoin), les contrôles de forme du décodeur de listes (`dense`, 0,07 %) et `validData` (0,15 %).
+
+**4. Poses d'animaux : plus de texte par image.** Quand un animal bouge, `WildlifeLayer` repassait à chaque image sur tous ses animaux en reconstruisant pour chacun une clé de texte (huit valeurs jointes) et la table des emplacements. `ActorAnimationCache.reconcileNumbers` compare maintenant huit nombres en place, et la table des emplacements n'est refaite que lorsque la liste change. `springPose297` n'est pas touché.
+
+Sur 90 s à ×6 après le chargement, les opérations de canevas de la barre passent de 416 à 127 ms (312 / 103 / 1 ms par tranche de 30 s → 111 / 14 / 2 ms, dont 95 ms de préparation dans la première tranche) ; le chargement lui-même coûte autant qu'avant (211 → 206 ms pour les 12 premiers portraits).
+
+**Mesures, vrai client, lot 4 → lot 5**, machine au calme vers 3 h 30. Deux paires alternées, 15 s par vitesse :
+
+| | ×1 | ×3 | ×6 |
+|---|---|---|---|
+| Interface (ms par seconde) | 16,6 → 12,1 ; 16,6 → 12,9 | 20,8 → 15,0 ; 23,4 → 16,4 | 21,7 → 16,3 ; 24,4 → 16,4 |
+| Adoption d'une publication (ms) | 5,0 → 4,5 ; 5,4 → 5,2 | 7,7 → 7,0 ; 8,2 → 8,4 | 9,3 → 9,7 ; 9,6 → 9,1 |
+| Coût total d'une publication (ms) | 16,7 → 16,3 ; 18,0 → 18,9 | 26,1 → 25,1 ; 27,3 → 29,2 | 29,6 → 33,6 ; 31,9 → 33,4 |
+| Temps en tâches longues (ms) | 0 → 0 ; 0 → 0 | 173 → 66 ; 207 → 89 | 126 → 53 ; 198 → 58 |
+| Images de plus de 50 ms | 0 → 0 ; 0 → 2 | 3 → 2 ; 3 → 4 | 3 → 3 ; 4 → 5 |
+| Images de plus de 100 ms | 0 → 0 ; 0 → 0 | 0 → 0 ; 2 → 0 | 1 → 0 ; 1 → 0 |
+| Pire image (ms) | 42 → 38 ; 38 → 54 | 88 → 71 ; 113 → 92 | 121 → 96 ; 104 → 67 |
+| Images/s | 219 → 221 ; 203 → 199 | 203 → 206 ; 192 → 182 | 196 → 179 ; 187 → 181 |
+| Macro-ticks/s | 6,1 → 6,0 ; 6,0 → 6,0 | 18,5 → 18,3 ; 18,0 → 18,3 | 34,4 → 32,9 ; 35,7 → 36,2 |
+
+Trois paires de plus à ×6 seul (15 s, fenêtre qui suit le chargement) : images/s 150 → 151, 169 → 165, 168 → 183 ; interface 25,5 → 18,1, 26,1 → 15,2, 20,9 → 16,6 ms par seconde ; application d'une publication 25,1 → 25,0, 22,4 → 25,1, 23,3 → 21,9 ms ; macro-ticks/s 35,8 → 37,0, 35,3 → 36,0, 36,6 → 35,9.
+
+- **L'interface baisse de 21 à 42 % dans les neuf comparaisons.** Cette mesure ne compte pas la préparation des bitmaps, faite dans la tâche de chargement de l'image : 3 à 7 ms par seconde de plus pendant les 30 s qui suivent le chargement à ×6 (premier sommeil de chaque colon), rien ensuite.
+- Le temps en tâches longues baisse dans six comparaisons sur sept à ×3 et ×6 (186 → 180 et 141 → 73 ms à ×6 seul ; une monte : 344 → 439 ms), et il n'y a plus d'image de plus de 100 ms dans les passages à trois vitesses du lot 5.
+- **Aucun gain d'images par seconde, d'adoption ni de débit n'est établi** : les écarts vont dans les deux sens. L'application d'une publication à ×6 est en moyenne 1,3 ms plus haute pour le lot 5 sur cinq paires (22,3 → 23,6 ms, de 19 à 25 ms dans les deux builds) ; le profil ne montre pas de différence (`applyWorld` 5,17 → 5,05 % du fil), je le tiens pour du bruit sans l'avoir prouvé.
+- Profil, 30 s à ×6 après le chargement, part du fil d'affichage : interface 2,63 → 2,01 % (redessin de la barre 1,05 → 0,11 %, guide 1,04 → 0,47 %), plus 0,68 % de préparation de bitmaps dans cette première fenêtre ; capture des paquets de phase 1,49 → 0,89 % ; scellement des acteurs 0,47 → 0,32 %. Au total ≈ 0,7 % du fil dans cette fenêtre, ≈ 1,3 % une fois les portraits préparés : ces postes étaient petits, le lot en retire un tiers.
+- Ramasse-miettes (`PERF_GC=1`, 75 s à ×6) : allocations 5,49 → 5,04 Go (−8 %, avec 15 079 → 15 523 images), petits ramassages 158 → 147, 601 → 554 ms au fil d'affichage, le plus long 5,8 → 5,2 ms, aucun grand ramassage dans les deux passages (tas à ≈ 0,9 Go). Pires images 121, 100, 83 ms → 79, 75, 63 ms. Dans les premières piles : scellement 62 → 18 Mo, mise à jour des animaux 117 → 82 Mo.
+
+Tests : typage vert. Nouveaux : `tests/core-phase-wire-native-clone.test.ts` (4 cas), `tests/resident-actor-witnessed-seal.test.ts` (3 cas), `tests/native-portrait-bitmaps.test.ts` (3 cas), deux cas de portraits dans `tests/native-hud-retention-v478.test.ts`, le rythme du guide dans `tests/guidance-native-1.test.ts`, la signature numérique dans `tests/actor-animation-cache-v331.test.ts`. Suite des fichiers touchés : 137 fichiers verts sur 144. Les sept autres existaient avant le lot : trois fichiers de comptes de sommets (masses, épées, lances : 10 cas, mêmes écarts sur l'état d'avant le lot) et quatre essais de déplacement d'animaux qui dépassent leur minuteur de 240 s sur cette machine (276 à 296 s ; deux d'entre eux rejoués au calme sur l'état d'avant le lot le dépassent aussi, les deux autres sont leurs variantes 298). Contrôle de présentation : minage qualifié (10 774 images, intervalle maximal 34,1 ms), abattage qualifié (10 778 images, 22,8 ms).
+
+**Repères de ce lot :**
+
+- **Machine au calme, le lot 4 lui-même donne 219 / 203 / 196 images/s et 34 à 37 macro-ticks/s à ×6 sur 15 s.** Les chiffres des lots précédents (121 à 185 images/s, 32 à 33 macro-ticks/s) avaient été pris avec d'autres applications actives : **×6 est tenu sur Yes machine au calme** (≈ 36 macro-ticks/s sur 60 s dans les deux builds), pas machine chargée. Comparer toujours par paires alternées, jamais d'un jour à l'autre.
+- **À ×6, Yes se met en pause seule ≈ 61 s après le chargement** (≈ 2 190 macro-ticks, dans les deux builds et à chaque passage ; ensuite plus aucune phase ni publication, 240 images/s). Une fenêtre plus longue contient donc du temps en pause : 14 s sur les 75 s des passages ramasse-miettes, 29 s sur les 90 s de la sonde. Ce qui déclenche la pause n'a pas été regardé.
+- **Le client de mesure perd son périphérique graphique quand une vidéo est décodée par la carte graphique dans un autre navigateur** (`DXGI_ERROR_DEVICE_HUNG`, 20 lancements sur 22 entre 3 h et 3 h 25, les deux builds ; 20 lancements sur 20 réussis une fois le décodage arrêté). C'est une corrélation, pas une cause prouvée. `tmp/perf-radical/exp/wait-gpu-video-idle.ps1` attend sans rien lancer que les moteurs vidéo soient au repos ; `tmp/perf-radical/exp/measure.sh` relance un passage qui a perdu son périphérique.
+- **Un bitmap dessiné sur un canevas logiciel doit venir d'un canevas logiciel** (voir le point 1), sinon le premier dessin et les suivants diffèrent.
+
+**Ce qui reste, mesuré pendant ce lot :**
+
+- la préparation d'un portrait coûte ≈ 15 ms au fil d'affichage, dont 6 ms de transfert pour 119 × 110 pixels. Elle ne peut pas partir dans un Worker tant que le portrait est une image SVG ; un tracé direct des polygones sur un canevas hors écran le permettrait ;
+- le rendu de Three.js reste le premier poste (58 à 60 % du fil à ×6) et la première source d'allocations (liaisons objet par objet 416 à 419 Mo, clé de cache des objets 95 Mo, tri 71 à 75 Mo en 75 s) : c'est l'axe C ;
+- `patchActors` 92 à 116 Mo, sphère englobante de `OverviewBatch` 69 à 91 Mo, `springPose297` et `sampleActorRoot` ≈ 100 Mo, annuaire des tas 31 à 38 Mo ;
+- l'application d'une publication n'est pas touchée : 11 à 13 ms à ×1, 17 à 20 ms à ×3, 19 à 25 ms à ×6, machine au calme.
+
 ## 4. Plan du chantier
 
 Trois axes, dans l'ordre du ressenti. Chaque étape se mesure sur Yes aux trois vitesses avec les deux bancs.
@@ -189,7 +263,7 @@ Trois axes, dans l'ordre du ressenti. Chaque étape se mesure sur Yes aux trois 
 1. Fait : ne plus revalider côté affichage ce que notre propre Worker a écrit.
 2. Publications proportionnelles aux changements : sections stables non renvoyées (fait à toutes les vitesses, second et troisième lots) ; dossiers des colons et animaux envoyés quand un champ visible change, le reste à la demande (sélection, panneau ouvert) ou en rotation lente.
 3. Application graphique proportionnelle aux changements, couche par couche, puis par budget d'image (aucun bloc de 20 à 30 ms). Adoption et application sont déjà dans deux images différentes (quatrième lot) ; l'adoption est passée à 6 à 16 ms, l'application reste à 15 à 35 ms.
-4. Côté Worker : journaux d'écriture à la place des comparaisons profondes (structures 2,2 %, apparence naturelle 3,5 %, copie des sections qui reste après le second lot) et arrêt des contrôles défensifs de nos propres données (fait pour les sections). Côté affichage, le même arrêt pour les paquets d'acteurs et les objets reçus : **prochain lot proposé**, avec l'interface (lecture du guide des premiers jours à chaque tâche, redessin de la barre des colons) et les allocations par image des poses d'acteurs ; mesures dans « Ce qui reste » du quatrième lot. Fait au quatrième lot : l'horloge ordinaire des plantes n'est plus publiée.
+4. Côté Worker : journaux d'écriture à la place des comparaisons profondes (structures 2,2 %, apparence naturelle 3,5 %, copie des sections qui reste après le second lot) et arrêt des contrôles défensifs de nos propres données (fait pour les sections). Côté affichage, le même arrêt pour les paquets d'acteurs : fait au cinquième lot pour les tables des paquets de phase et le scellement des acteurs, avec la barre des colons, le rythme du guide des premiers jours et les clés de texte des poses d'animaux ; il reste `enrollFreshClone`, `validData` et les objets reçus hors acteurs. Fait au quatrième lot : l'horloge ordinaire des plantes n'est plus publiée.
 5. Fait (troisième lot) : loisir, tenue et cargaison d'animal portés par le flux léger des acteurs ; il reste 0,3 publication dure par seconde à ×6.
 
 Cible : aucune image de plus de 16 ms due à une publication ; publication ≤ 8 % du Worker à ×6.
@@ -231,8 +305,12 @@ node scripts/perf-client-publication-config.mjs tmp/perf/vite.perfbuild.config.m
 PERF_ROOT=E:/Code/RimWorld PERF_OUT=E:/Code/RimWorld/tmp/perf-radical/build npx vite build --config tmp/perf-radical/vite.c2.config.mjs
 PERF_LOCAL_BUILD=E:/Code/RimWorld/tmp/perf-radical/build node scripts/perf-client-publication.mjs 5391 /yes.json 15 1,3,6 tmp/perf-radical/client.json   # PROFILE=1 pour un profil
 node scripts/perf-client-publication-summary.mjs tmp/perf-radical/client.json
+# Sonde de page : PERF_PAGE_PROBE=<fichier.js> (script injecté ; le résultat de window.__probe() est rangé par vitesse dans le rapport) ; PERF_SCREENSHOT=<fichier.png> (capture après chaque vitesse)
 # Ramasse-miettes du fil d'affichage : PERF_GC=1 (phases, plus longs ramassages, piles d'allocation), PERF_GC_LIVE=1 (objets encore vivants)
 PERF_GC=1 PERF_LOCAL_BUILD=E:/Code/RimWorld/tmp/perf-radical/build node scripts/perf-client-publication.mjs 5391 /yes.json 75 6 tmp/perf-radical/client-gc.json
+
+# Barre des colons, pixels retenus contre dessin complet (quatre variantes)
+npx playwright test tests/integration/native-colonist-raster-379.spec.ts
 
 # Contrôle de présentation, une moitié à la fois (le serveur de développement doit tourner sur 5173)
 HARVEST_BROWSER=chrome HARVEST_VERIFY=1 HARVEST_VERIFY_SPEED=1 HARVEST_SWITCHES=1 HARVEST_INITIAL_SPEED=1 HARVEST_SPEEDS=6,1,3 HARVEST_SECONDS=45 HARVEST_ACTIONS=mine node --experimental-transform-types scripts/harvest-sync-bench.mjs verification   # puis HARVEST_ACTIONS=chop

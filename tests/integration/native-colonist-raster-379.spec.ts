@@ -3,7 +3,9 @@ import {build} from 'esbuild';
 
 /** Actual Canvas2D byte oracle. This loads source modules, without starting a
  * colony, a worker or WebGPU. The reference is the pre-retention literal paint. */
-for(const software of [true,false])test(`native colonist bar retains exact pixels through overlaps, shared jitter, image loads and layout resets (${software?'software':'default'} canvas)`,async({playwright})=>{
+// `bitmap`: the portraits are the bitmaps the HUD prepares once per appearance
+// (native-portrait-bitmaps), as in the game; otherwise the SVG images themselves.
+for(const software of [true,false])for(const bitmap of [false,true])test(`native colonist bar retains exact pixels through overlaps, shared jitter, image loads and layout resets (${software?'software':'default'} canvas, ${bitmap?'prepared bitmaps':'SVG images'})`,async({playwright})=>{
  const browser=await playwright.chromium.launch({channel:'chromium',headless:true});
  try{
   const page=await browser.newPage();
@@ -16,14 +18,15 @@ for(const software of [true,false])test(`native colonist bar retains exact pixel
    export {paintHandGauge} from './src/ui3d/native-tab-card';
    export {NATIVE_TEXT} from './src/ui3d/native-ui-scale';
    export {installReadableText} from './src/ui3d/native-readable-text';
-   export {colonistBarLayout,BAR_MARGIN_TOP} from './src/ui3d/native-hud-rimworld';`,resolveDir:process.cwd(),loader:'ts'},bundle:true,format:'esm',platform:'browser',target:'es2023',write:false});
+   export {colonistBarLayout,BAR_MARGIN_TOP} from './src/ui3d/native-hud-rimworld';
+   export {preparePortraitBitmap} from './src/ui3d/native-portrait-bitmaps';`,resolveDir:process.cwd(),loader:'ts'},bundle:true,format:'esm',platform:'browser',target:'es2023',write:false});
   const url='https://native-hud-oracle.invalid';
   await page.route(`${url}/**`,route=>route.fulfill(route.request().url().endsWith('/modules.js')?{contentType:'text/javascript',body:outputFiles[0]!.text}:{contentType:'text/html',body:'<!doctype html><title>Canvas pixel oracle</title>'}));
   await page.goto(url);
-  const result=await page.evaluate(async(software)=>{
+  const result=await page.evaluate(async({software,bitmap})=>{
    const load=(path:string)=>import(/* @vite-ignore */path);
-   const {NativeColonistBarRaster379,seededRandom,drawHandRect,drawHandBlob,PALETTE,drawColonistBarState346,paintHandGauge,NATIVE_TEXT,installReadableText,colonistBarLayout,BAR_MARGIN_TOP}=await load('/modules.js');
-   const portrait=async(color:string)=>{const image=new Image();image.src='data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="58" height="54" viewBox="0 0 58 54"><rect width="58" height="54" fill="${color}"/><circle cx="16" cy="19" r="15" fill="rgb(220,50,100)" opacity=".35"/></svg>`);await image.decode();return image;};
+   const {NativeColonistBarRaster379,seededRandom,drawHandRect,drawHandBlob,PALETTE,drawColonistBarState346,paintHandGauge,NATIVE_TEXT,installReadableText,colonistBarLayout,BAR_MARGIN_TOP,preparePortraitBitmap}=await load('/modules.js');
+   const portrait=async(color:string)=>{const image=new Image();image.src='data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="58" height="54" viewBox="0 0 58 54"><rect width="58" height="54" fill="${color}"/><circle cx="16" cy="19" r="15" fill="rgb(220,50,100)" opacity=".35"/></svg>`);await image.decode();return bitmap?preparePortraitBitmap(image,116,108,color) as ImageBitmap:image;};
    const firstImage=await portrait('#bfc'),secondImage=await portrait('#cc7');
    const cards=Array.from({length:80},(_,i)=>({name:`Pawn ${i}`,mood:55+i%22,selected:false,skin:'#f2cfb1',shirt:'#47684b',loaded:true,image:firstImage,bar:{threshold:'none',tint:false,icons:[] as {kind:string;label:string}[]}}));
    const reference=document.createElement('canvas'),retained=document.createElement('canvas'),readback=document.createElement('canvas');
@@ -81,8 +84,9 @@ for(const software of [true,false])test(`native colonist bar retains exact pixel
    cards[7]!.name='Very long name requiring the original text fitter';
    cache.clear();configure(1440);check('long name');
    cards[3]!.loaded=false;check('long dirty stripe with fitted name');
-   const stats={...cache.stats};cache.dispose();return{checks,stats};
-  },software);
+   const stats={...cache.stats};cache.dispose();return{checks,stats,portraitKind:[firstImage,secondImage].map(image=>image instanceof ImageBitmap?`bitmap ${image.width}x${image.height}`:'image')};
+  },{software,bitmap});
+  expect(result.portraitKind).toEqual(bitmap?['bitmap 116x108','bitmap 116x108']:['image','image']);
   console.log('retained paint counts',JSON.stringify(result.checks.filter(row=>row.label.startsWith('single mood')||row.label.startsWith('all moods')).map(({label,painted,bands,portraits,names})=>({label,painted,bands,portraits,names}))));
   expect(result.checks.filter(row=>row.repeat>0)).toEqual([]);
   expect(result.checks.filter(row=>row.differences>0)).toEqual([]);

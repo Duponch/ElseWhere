@@ -119,6 +119,9 @@ await ctx.addInitScript(({measureGc,assetSet}) => {
   raf(tick);
   try { new PerformanceObserver(l => { if (st.on) for (const e of l.getEntries()) st.tasks.push(e.duration); }).observe({ type: 'longtask', buffered: false }); } catch { }
 }, {measureGc,assetSet:process.env.PERF_ASSET_SET});
+// PERF_PAGE_PROBE=<file.js>: an extra init script; if it defines window.__probe(),
+// its result is stored per speed window as `probe` (ad hoc diagnostics).
+if(process.env.PERF_PAGE_PROBE)await ctx.addInitScript({path:process.env.PERF_PAGE_PROBE});
 const page = await ctx.newPage(); page.setDefaultTimeout(process.env.PERF_LOCAL_BUILD?120000:900000);
 const errors = []; const reportError=e=>{errors.push(String(e).slice(0,300));if(process.env.PERF_LOCAL_BUILD)console.log('[local build error]',String(e).slice(0,300));};
 page.on('pageerror', reportError); page.on('console', m => { if (m.type() === 'error') reportError(m.text()); });
@@ -238,6 +241,9 @@ for (const speed of speeds.split(',').map(Number)) {
   result['x' + speed] = {...raw,graphicsStart,graphicsEnd:await page.evaluate(graphicsCounters)};
   if(process.env.PERF_SCENE_CENSUS==='1')result['x'+speed].sceneGeometry=await page.evaluate(captureSceneGeometry);
   if(process.env.PERF_SCENE_CPU==='1')result['x'+speed].sceneCpu=await page.evaluate(captureSceneCpu);
+  if(process.env.PERF_PAGE_PROBE)result['x'+speed].probe=await page.evaluate(()=>typeof window.__probe==='function'?window.__probe():undefined);
+  // PERF_SCREENSHOT=<file.png>: the page after each speed window, as <file>.x<speed>.png.
+  if(process.env.PERF_SCREENSHOT)await page.screenshot({path:`${process.env.PERF_SCREENSHOT.replace(/\.png$/i,'')}.x${speed}.png`});
   console.log('speed', speed, 'frames', raw.frames.length, 'ticks', raw.ticks);
 }
 result.errors = errors.slice(0, 5);

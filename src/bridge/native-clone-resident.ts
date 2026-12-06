@@ -268,7 +268,9 @@ function createNativeLane379(privateStream:boolean):PrivateNativeCloneResidentLa
     const native=readNative?.(event,target);if(!native)return;
     const arrivalAt=ownerChannel?.arrivalAt(event)??performance.now();
     try{
-     const captured=captureNativeMessageForDeferred(native.value);
+     // `native.value` came from the native getters of a trusted event of this
+     // lane's own Worker or private port: a fresh structured clone.
+     const captured=captureNativeMessageForDeferred(native.value,true);
      const phaseType297=(captured as {type?:unknown})?.type;
      if(phaseType297==='actor-phase-297'||phaseType297==='actor-frontier-297'){
       const phaseReceipt297:PhaseReceipt297={raw:native.value,captured,consumed:false};phaseReceipts297.set(event,phaseReceipt297);

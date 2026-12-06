@@ -196,6 +196,15 @@ function inheritActorListTransport(rows:Data[],before:readonly Data[]|undefined)
   if(same)projection.entries.set(rows,held);
  }
 }
+/** The fixed client's display thread adopts only what its own Worker
+ * published. There, a record or array carrying the identity witness of
+ * resident-owner-records-379 (a node of the native structured clone, or one of
+ * this module's own copies of it) holds own data only and no other code
+ * rewrites it: seal reads it directly instead of one descriptor per property.
+ * Off by default: every other caller keeps the descriptor walk, and a value
+ * without the witness always does. */
+let readWitnessedDirectly=false;
+export function trustResidentActorClones(on:boolean):void {readWitnessedDirectly=on;}
 /** Keep the existing in-place actor seal and descriptor order. A graph earns
  * transport ownership only if every node was already known to be ordinary.
  * A frozen caller Proxy never acquires that representation fact. */
@@ -208,7 +217,13 @@ function seal(v:unknown,active:Set<object>,depth=0):Facts {
  try{
   let nodes=1,maxDepth=0,owned=Array.isArray(v)?isOrdinaryResidentOwnerArray379(v):isOrdinaryResidentOwnerRecord379(v);
   const add=(value:unknown)=>{const child=seal(value,active,depth+1);nodes+=child.nodes;maxDepth=Math.max(maxDepth,child.depth+1);if(nodes>MAX_NODES)throw UNSUPPORTED;if(!child.owned)owned=false;};
-  if(Array.isArray(v)){
+  if(owned&&readWitnessedDirectly){
+   if(Array.isArray(v)){
+    if(v.length>=MAX_NODES)throw UNSUPPORTED;
+    // A structured clone keeps holes: still refused.
+    for(let i=0;i<v.length;i++){const value:unknown=v[i];if(value===undefined&&!own(v,i))throw UNSUPPORTED;add(value);}
+   }else for(const key in v)add((v as Data)[key]);
+  }else if(Array.isArray(v)){
    if(Object.getPrototypeOf(v)!==Array.prototype||v.length>=MAX_NODES||Reflect.ownKeys(v).length!==v.length+1)throw UNSUPPORTED;
    for(let i=0;i<v.length;i++){const d=Object.getOwnPropertyDescriptor(v,i);if(!d?.enumerable||!own(d,'value'))throw UNSUPPORTED;add(d.value);}
   }else{

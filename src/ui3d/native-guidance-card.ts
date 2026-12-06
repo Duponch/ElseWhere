@@ -334,13 +334,23 @@ export interface NativeGuidanceOptions {
 }
 /** Minimum real time between two readings of the colony by the card. */
 export const GUIDANCE_READ_INTERVAL_MS=1000;
+/** A reading of a large colony costs several milliseconds (beds, storage,
+ * crops, research benches). The next one waits long enough to keep the card
+ * near a four-hundredth of the display thread, at most eight seconds: advice
+ * is not read every second at the price of a long frame every second. A
+ * gesture, an expansion or new knowledge still reads at once. */
+export const GUIDANCE_READ_COST_FACTOR=400,GUIDANCE_READ_MAX_INTERVAL_MS=8000;
+export function guidanceReadInterval(costMs:number):number {
+  return Math.min(GUIDANCE_READ_MAX_INTERVAL_MS,Math.max(GUIDANCE_READ_INTERVAL_MS,(Number.isFinite(costMs)?costMs:0)*GUIDANCE_READ_COST_FACTOR));
+}
 
 /** Wires the card to its session and to the first-gestures memory. The card
  * reads the colony only while expanded, at most once per second of real time
- * (or at once after a gesture or an expansion); collapsed or closed, it reads
+ * and less often when a reading is costly (guidanceReadInterval), or at once
+ * after a gesture or an expansion; collapsed or closed, it reads
  * the browser knowledge only. Collapse, close and reopen never write it. */
 export function createNativeGuidance(art:PrototypeCardboardArt,anchors:NativeGuidanceAnchors,options:NativeGuidanceOptions):{card:NativeGuidanceCard;sync:(force?:boolean)=>void} {
-  let cached:{model:GuidanceCardModel;world:World;at:number;learning:string}|undefined;
+  let cached:{model:GuidanceCardModel;world:World;at:number;wait:number;learning:string}|undefined;
   const sync=(force=false):void=>{
     const world=options.world(),session=options.session;
     const visible=session.sync({world:!!world,arrivalPending:startingArrivalPending(world),blocked:options.blocked()});
@@ -352,8 +362,8 @@ export function createNativeGuidance(art:PrototypeCardboardArt,anchors:NativeGui
     let model:GuidanceCardModel;
     if(visible&&session.mode==='expanded'&&world){
       const now=options.now();
-      if(force||!cached||cached.learning!==key||cached.world!==world&&now-cached.at>=GUIDANCE_READ_INTERVAL_MS){
-        model=readGuidanceCard({learning:view,sections:options.sections(world),concepts});cached={model,world,at:now,learning:key};
+      if(force||!cached||cached.learning!==key||cached.world!==world&&now-cached.at>=cached.wait){
+        model=readGuidanceCard({learning:view,sections:options.sections(world),concepts});cached={model,world,at:now,wait:guidanceReadInterval(options.now()-now),learning:key};
       }else model=cached.model;
     }else{model={concepts,gesture:readGuidanceGesture(view),checks:[],ready:0};cached=undefined;}
     card.update({visible,mode:session.mode,model});

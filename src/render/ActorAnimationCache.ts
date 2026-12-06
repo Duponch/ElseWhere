@@ -6,7 +6,10 @@ import {TICKS_PER_SECOND} from '../sim/types';
 
 export type CachedActorPose={x:number;y:number;z:number;yaw:number};
 export type CachedActorClock='time'|'travelTime'|'cargoTime'|'blend';
-type Entry={id:number;signature:string;handle:ReturnType<AnimationDetail['createHandle']>;publication:number;linkedPublication:number};
+/** `signature` is undefined when the slot's signature is the eight numbers of `numbers`. */
+type Entry={id:number;signature:string|undefined;handle:ReturnType<AnimationDetail['createHandle']>;publication:number;linkedPublication:number};
+const SIGNATURE_NUMBERS=8;
+const sameNumber=(a:number,b:number)=>a===b||a!==a&&b!==b;
 type Stream=BufferAttribute|InterleavedBufferAttribute;
 const CLOCK_COMPONENT={time:'x',travelTime:'y',cargoTime:'z',blend:'w'} as const;
 const CLOCK_OFFSET={time:0,travelTime:1,cargoTime:2,blend:3} as const;
@@ -24,6 +27,7 @@ export class ActorAnimationCache {
   private image=this.makeTexture();
   private readonly node=texture(this.image);
   private readonly entries:(Entry|undefined)[]=[];
+  private numbers=new Float64Array(SIGNATURE_NUMBERS);
   private dirty=false;
   private publication=0;
   private originalOnly=false;
@@ -47,6 +51,7 @@ export class ActorAnimationCache {
     this.capacity=2**Math.ceil(Math.log2(Math.max(1,count)));
     const values=new Float32Array(this.capacity*ActorAnimationCache.ROW_TEXELS*4);values.set(this.values);
     this.values=values;const old=this.image;this.image=this.makeTexture();this.node.value=this.image;old.dispose();
+    const numbers=new Float64Array(this.capacity*SIGNATURE_NUMBERS);numbers.set(this.numbers);this.numbers=numbers;
   }
   /** Uniform early bypass is safe only if even the smallest instance in this
    * batch is near. Held children can still share a more detailed carrier. */
@@ -73,6 +78,18 @@ export class ActorAnimationCache {
     if(entry?.id===id&&entry.signature===signature)return;
     const handle=this.detail.createHandle();if(this.originalOnly)handle.level=0;
     this.entries[slot]={id,signature,handle,publication:0,linkedPublication:-1};
+    this.set(slot,1,1,0,0,0);
+  }
+  /** reconcile() for a signature of eight numbers (NaN for an absent value).
+   * A layer whose actors move every frame calls this for all its slots at
+   * every frame: it compares numbers in place and builds no string. */
+  reconcileNumbers(slot:number,id:number,a:number,b:number,c:number,d:number,e:number,f:number,g:number,h:number):void {
+    this.ensureCapacity(slot+1);const entry=this.entries[slot],n=this.numbers,at=slot*SIGNATURE_NUMBERS;
+    if(entry?.id===id&&entry.signature===undefined&&sameNumber(n[at]!,a)&&sameNumber(n[at+1]!,b)&&sameNumber(n[at+2]!,c)&&sameNumber(n[at+3]!,d)
+      &&sameNumber(n[at+4]!,e)&&sameNumber(n[at+5]!,f)&&sameNumber(n[at+6]!,g)&&sameNumber(n[at+7]!,h))return;
+    n[at]=a;n[at+1]=b;n[at+2]=c;n[at+3]=d;n[at+4]=e;n[at+5]=f;n[at+6]=g;n[at+7]=h;
+    const handle=this.detail.createHandle();if(this.originalOnly)handle.level=0;
+    this.entries[slot]={id,signature:undefined,handle,publication:0,linkedPublication:-1};
     this.set(slot,1,1,0,0,0);
   }
   reset():void {this.entries.length=0;this.values.fill(0);this.dirty=true;this.originalOnly=false;}

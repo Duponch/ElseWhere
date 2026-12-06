@@ -59,6 +59,9 @@ import {WildlifeBodyScale,WildlifeFrameState} from './wildlife-frame-state';
 import { pileSurfaces,pileIdentitySurfaces,type PileSurface } from './pile-surfaces';
 import { PAWN_MODEL_SCALE,WORLD_SCALE } from '../world/scale';
 
+/** A stable small integer per pile owner kind, for numeric signatures. */
+const ownerCodes=new Map<string,number>();
+function ownerCode(kind:string):number {let code=ownerCodes.get(kind);if(code===undefined){code=ownerCodes.size+1;ownerCodes.set(kind,code);}return code;}
 export type AnimalGraphicsComparisonState=readonly[species:string,geometry:string,material:string,flags:number];
 /** Measurement identity only. Layouts/byte counts remain in bakedStatus, outside
  * the per-submission comparator. UUIDs distinguish an equally shaped new owner. */
@@ -760,9 +763,18 @@ class SpeciesRig {
     if(dirty)for(const a of [from,to,times,state,scale,g.getAttribute('aBodyBlood'),g.getAttribute('aAbsent'),g.getAttribute('aCarrier'),g.getAttribute('aCorpseHandoff'),g.getAttribute('aCorpseFrom'),g.getAttribute('aCorpseTo')])a.needsUpdate=true;
     else if(springDirty)for(const a of [from,to,times,state])a.needsUpdate=true;
     if(changed||reset||dirty){
-      this.actorSlots.clear();let minScale=1;
-      let atlasChanged=this.atlasPublishedCount!==animals.length;
-      animals.forEach((a,i)=>{this.actorSlots.set(a.id,i);minScale=Math.min(minScale,scale.getX(i));atlasChanged=this.observeAtlasRow(a.id,i,g)||atlasChanged;const carrier=g.getAttribute('aCarrier');this.animationCache.reconcile(i,a.id,[state.getZ(i),scale.getX(i),g.getAttribute('aAbsent').getX(i),carrier.getX(i),carrier.getY(i),this.carrierSlots.get(i),a.carrierId,a.corpsePile?.owner.type].join(':'));});
+      // With moving animals this block runs at nearly every frame: no string,
+      // closure or Map rebuild per animal. The slot of an identity changes
+      // only with the list (changed) or a reset.
+      const slots=changed||reset;if(slots)this.actorSlots.clear();
+      let minScale=1,atlasChanged=this.atlasPublishedCount!==animals.length;
+      const carrier=g.getAttribute('aCarrier'),absent=g.getAttribute('aAbsent');
+      for(let i=0;i<animals.length;i++){
+        const a=animals[i]!,owner=a.corpsePile?.owner.type;
+        if(slots)this.actorSlots.set(a.id,i);
+        minScale=Math.min(minScale,scale.getX(i));atlasChanged=this.observeAtlasRow(a.id,i,g)||atlasChanged;
+        this.animationCache.reconcileNumbers(i,a.id,state.getZ(i),scale.getX(i),absent.getX(i),carrier.getX(i),carrier.getY(i),this.carrierSlots.get(i)??NaN,a.carrierId??NaN,owner===undefined?NaN:ownerCode(owner));
+      }
       if(changed||reset){const present=new Set(animals.map(animal=>animal.id));for(const id of this.atlasRows.keys())if(!present.has(id))this.atlasRows.delete(id);}
       this.atlasPublishedCount=animals.length;if(atlasChanged)this.bodyAtlas?.invalidate();
       this.animationCache.setMinimumScale(minScale);this.refreshOrigamiPartUnion();

@@ -290,6 +290,7 @@ import { foodFreshnessLabel } from './ui/food-freshness';
 import { SimulationClient } from './bridge/SimulationClient';
 import type {SnapshotReader} from './bridge/SimulationClient';
 import {readNativeCorePhaseInput297,createPrivateNativeCloneResidentLane379,type PrivateNativeCloneResidentLane379} from './bridge/native-clone-resident';
+import {trustResidentActorClones} from './bridge/resident-actors-section';
 import {MainFrameAdmissionFIFO} from './bridge/main-frame-admission-fifo';
 import {readResidentWorkerMessage} from './bridge/resident-protocol';
 import type { AudioCue } from './bridge/audio-cues';
@@ -427,6 +428,8 @@ const client = (() => {
   // subclass field initializer overwriting the freshly created lane afterward.
   const lanes=new WeakMap<SimulationClient,PrivateNativeCloneResidentLane379>();
   const queues=new WeakMap<SimulationClient,MainFrameAdmissionFIFO>();
+  // This display thread adopts only what the Worker created below publishes.
+  trustResidentActorClones(true);
   class MainSimulationClient extends SimulationClient {
     protected override createDecoder():SnapshotReader {
       queues.get(this)?.close();lanes.get(this)?.close();const lane=createPrivateNativeCloneResidentLane379();lanes.set(this,lane);

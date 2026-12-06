@@ -10,6 +10,10 @@ const finiteRect=(r:Rect)=>[r.x,r.y,r.width,r.height].every(Number.isFinite)&&r.
 const sameRect=(a:Rect,b:Rect)=>a.x===b.x&&a.y===b.y&&a.width===b.width&&a.height===b.height;
 const unionRect=(a:Rect,b:Rect):Rect=>{const x=Math.min(a.x,b.x),y=Math.min(a.y,b.y);return{x,y,width:Math.max(a.x+a.width,b.x+b.width)-x,height:Math.max(a.y+a.height,b.y+b.height)-y};};
 const containsRect=(a:Rect,b:Rect)=>a.x<=b.x&&a.y<=b.y&&a.x+a.width>=b.x+b.width&&a.y+a.height>=b.y+b.height;
+/** A loaded photo the sheet may retain: an open prepared bitmap, or a
+ * complete SVG data image. Neither changes after it is drawn. */
+const immutablePortrait=(image:CanvasImageSource):boolean=>typeof ImageBitmap!=='undefined'&&image instanceof ImageBitmap&&image.width>0
+ ||typeof HTMLImageElement!=='undefined'&&image instanceof HTMLImageElement&&image.complete&&image.currentSrc.startsWith('data:image/svg+xml');
 
 /** Unite aligned stripes without adding any pixels to the copy region. */
 function addDirtyRect(rects:Rect[],rect:Rect):void {
@@ -82,7 +86,7 @@ export class NativeColonistBarRaster379 {
   const direct=()=>{this.clear();ctx.clearRect(0,0,w,h);for(const slot of slots)this.paint(ctx,k,slot,originalRng);};
   if(!this.supported(ctx)||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<=0||h<=0||!Number.isFinite(k)||k<=0){direct();return;}
   // Only immutable, already loaded portrait images participate in retention.
-  if(slots.some(({card,x,y,sx,sy})=>![x,y,sx,sy,card.mood].every(Number.isFinite)||sx<=0||sy<=0||card.mood<0||card.mood>100||card.loaded&&card.image&&!(typeof HTMLImageElement!=='undefined'&&card.image instanceof HTMLImageElement&&card.image.complete&&card.image.currentSrc.startsWith('data:image/svg+xml')))){direct();return;}
+  if(slots.some(({card,x,y,sx,sy})=>![x,y,sx,sy,card.mood].every(Number.isFinite)||sx<=0||sy<=0||card.mood<0||card.mood>100||card.loaded&&card.image&&!immutablePortrait(card.image))){direct();return;}
   const full=this.layout!==layout||this.context!==ctx||this.width!==w||this.height!==h||this.scale!==k||this.captures.length!==slots.length||slots.some((slot,i)=>this.captures[i]?.id!==slot.id);
   const previous=this.captures,next:CardCapture[]=[],dirty:Rect[]=[];
   const software=ctx.getContextAttributes().willReadFrequently===true;

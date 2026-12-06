@@ -46,6 +46,35 @@ test('far freezes a resident pose while current physical time advances, then res
   detail.beginFrame(5002,camera(30),720,502);expect(capture(cache,detail,32)).toBe(false);expect(cache.cpuPose(0)).toBeUndefined();cache.dispose();
 });
 
+test('a signature of eight numbers keeps the retained pose until one of them, or the actor, changes',()=>{
+  const detail=new AnimationDetail(),cache=new ActorAnimationCache(detail),c=camera(16);
+  const numbers=[2,1,0,-1,NaN,NaN,7,NaN] as const;
+  const reconcile=(slot:number,id:number,values:readonly number[]=numbers)=>cache.reconcileNumbers(slot,id,values[0]!,values[1]!,values[2]!,values[3]!,values[4]!,values[5]!,values[6]!,values[7]!);
+  const held=()=>cache.cpuPose(0)?.x;
+  let tick=0,x=0;const pose=()=>{detail.beginFrame(tick+=100,c,720,100+tick);expect(capture(cache,detail,++x)).toBe(true);return x;};
+  reconcile(0,1);expect(held()).toBeUndefined();
+  const first=pose();expect(held()).toBe(first);
+  // Called at every frame with the same numbers (absent values included): nothing is reset.
+  for(let frame=0;frame<3;frame++)reconcile(0,1);
+  expect(held()).toBe(first);expect(cache.cpuPublication(0)).toBe(1);
+  // Any one number, an absent value appearing or disappearing, or another actor in the slot: a fresh entry.
+  for(let at=0;at<numbers.length;at++){
+    const changed=[...numbers];changed[at]=Number.isNaN(changed[at]!)?0:changed[at]!+1;
+    reconcile(0,1,changed);expect(held(),`number ${at}`).toBeUndefined();expect(cache.cpuPublication(0)).toBe(0);
+    reconcile(0,1,changed);const again=pose();reconcile(0,1,changed);expect(held()).toBe(again);
+    reconcile(0,1);expect(held(),`number ${at} back`).toBeUndefined();pose();
+  }
+  reconcile(0,2);expect(held()).toBeUndefined();const second=pose();
+  // The text form and the number form of a slot never pass for one another.
+  cache.reconcile(0,2,'2:1:0:-1:NaN:NaN:7:NaN');expect(held()).toBeUndefined();pose();
+  cache.reconcile(0,2,'2:1:0:-1:NaN:NaN:7:NaN');expect(held()).toBeDefined();
+  reconcile(0,2);expect(held()).toBeUndefined();const third=pose();expect(third).toBeGreaterThan(second);
+  // Growing the cache for later slots keeps the numbers of the earlier ones.
+  reconcile(40,9,[1,2,3,4,5,6,7,8]);reconcile(0,2);expect(held()).toBe(third);
+  reconcile(40,9,[1,2,3,4,5,6,7,8]);reconcile(41,9,[1,2,3,4,5,6,7,8]);expect(cache.cpuPublication(40)).toBe(0);
+  cache.dispose();
+});
+
 test('near and disabled modes bypass CPU rig evaluation',()=>{
   const detail=new AnimationDetail(),cache=new ActorAnimationCache(detail);cache.reconcile(0,1,'alive');let writes=0;
   detail.beginFrame(0,camera(30),720,100);cache.sample(0,0,0,0,1,()=>writes++);

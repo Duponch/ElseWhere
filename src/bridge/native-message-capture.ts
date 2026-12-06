@@ -92,13 +92,15 @@ function ownedCore297(value:unknown,active:Set<object>,budget:{left:number},dept
 }
 /** Fixed first-listener capture. Historical Full/control capture stays literal;
  * only Core phase data gets the stricter bounds already required by its codec. */
-export function captureNativeMessageForDeferred297(value:unknown):unknown {
+export function captureNativeMessageForDeferred297(value:unknown,nativeClone=false):unknown {
  // The compact lane extracts its own outer descriptors and detached tables.
  // Never enter the historical generic iterator on a packed wrapper first.
+ // `nativeClone`: the caller read `value` through the native getters of a
+ // trusted MessageEvent of its own Worker (a fresh structured clone).
  if(value!==null&&typeof value==='object'&&descriptor(value,'phaseWire379')){
   const type=descriptor(value,'type'),kind=type&&descriptor(type,'value')?.value;
   if(type?.enumerable&&(kind==='actor-phase-297'||kind==='actor-frontier-297')){
-   const captured=decodeOwnedCorePhaseWire379(value);
+   const captured=decodeOwnedCorePhaseWire379(value,nativeClone);
    weakAdd297.call(capturedCoreRoots297,captured);return captured;
   }
  }
