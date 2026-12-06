@@ -18,8 +18,10 @@ const zoneIndex = (cell: number) => Math.floor(cell / FURNITURE_ZONE_SIZE);
  * rounded position (packed furniture parcels target their packed building). */
 export function furniturePlacementZone(p: Placement, byId: ReadonlyMap<number, Structure>): string {
   const s = p.targetId === undefined ? undefined : byId.get(p.targetId);
-  return s ? furnitureZoneKey(zoneIndex(s.x), zoneIndex(s.z)) : furnitureZoneKey(zoneIndex(Math.floor(p.x + .5)), zoneIndex(Math.floor(p.z + .5)));
+  return s ? furnitureStructureZone(s) : furnitureZoneKey(zoneIndex(Math.floor(p.x + .5)), zoneIndex(Math.floor(p.z + .5)));
 }
+/** Owner zone of every part that targets this structure: the zone of its anchor. */
+export const furnitureStructureZone = (s: Structure): string => furnitureZoneKey(zoneIndex(s.x), zoneIndex(s.z));
 
 /** Reserved slot of a zone segment: a 0.1 mm box one metre below the ground at
  * the zone centre. It draws nothing and carries no target. */
@@ -48,6 +50,17 @@ export function furnitureStructureValues(s: Structure): readonly unknown[] | und
 export function sameFurnitureValues(a: readonly unknown[], b: readonly unknown[]): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) if (!Object.is(a[i], b[i])) return false;
+  return true;
+}
+/** Components of `furnitureStructureValues` that describe the plant of a
+ * flower pot: species, presence, alive, drawn stage. */
+const PLANT_VALUES = { from: 10, to: 14 };
+/** Two captures of one flower pot that differ at most by its plant. The pot is
+ * drawn from its own structure alone and no other producer reads a plant, so
+ * only the parts that target this pot can differ (tests/furniture-zones.test.ts). */
+export function plantOnlyFurnitureChange(a: readonly unknown[], b: readonly unknown[]): boolean {
+  if (a.length !== b.length || a[1] !== 'flower-pot' || b[1] !== 'flower-pot') return false;
+  for (let i = 0; i < a.length; i++) if ((i < PLANT_VALUES.from || i >= PLANT_VALUES.to) && !Object.is(a[i], b[i])) return false;
   return true;
 }
 export const structureCells = (s: Structure): readonly { x: number; z: number }[] => footprintCells(s);

@@ -23,8 +23,23 @@ export class OverviewBatch extends THREE.Mesh<THREE.InstancedBufferGeometry> {
   // Three NodeMaterial treats a property named instanceColor as its implicit
   // InstancedMesh varying. This Mesh supplies its own named color attribute.
   colorBuffer!:THREE.InstancedBufferAttribute;
-  readonly boundingSphere=new THREE.Sphere();
+  private readonly sphere=new THREE.Sphere();
+  private sphereStale=false;
   private readonly baseSphere=new THREE.Sphere();
+  /** Culling and warm-up read this. After deferBoundingSphere() the sphere of
+   * all instances is computed here, at the first read: a hidden overview pays
+   * nothing when plants change. */
+  get boundingSphere():THREE.Sphere {
+    if(this.sphereStale){
+      this.sphereStale=false;this.sphere.makeEmpty();
+      for(let i=0;i<this.activeCount;i++) {
+        this.getMatrixAt(i,matrix);
+        transformedSphere.copy(this.baseSphere).applyMatrix4(matrix);
+        this.sphere.union(transformedSphere);
+      }
+    }
+    return this.sphere;
+  }
 
   constructor(base:THREE.BufferGeometry,material:THREE.Material,capacity:number) {
     super(new THREE.InstancedBufferGeometry(),material);
@@ -55,7 +70,7 @@ export class OverviewBatch extends THREE.Mesh<THREE.InstancedBufferGeometry> {
     const colors=new THREE.InstancedBufferAttribute(new Float32Array(capacity*3).fill(1),3).setUsage(THREE.StaticDrawUsage);
     geometry.setAttribute('overviewColor',colors);geometry.instanceCount=0;
     const previous=this.geometry;
-    this.baseSphere.copy(base.boundingSphere!);this.boundingSphere.makeEmpty();
+    this.baseSphere.copy(base.boundingSphere!);this.sphereStale=false;this.sphere.makeEmpty();
     this.geometry=geometry;this.instanceMatrix=matrices;this.colorBuffer=colors;
     this.visible=false;
     previous.dispose();
@@ -70,13 +85,10 @@ export class OverviewBatch extends THREE.Mesh<THREE.InstancedBufferGeometry> {
   getMatrixAt(index:number,target:THREE.Matrix4):void {target.fromArray(this.instanceMatrix.array,index*16);}
   setColorAt(index:number,value:THREE.Color):void {value.toArray(this.colorBuffer.array,index*3);}
   getColorAt(index:number,target:THREE.Color):void {target.fromArray(this.colorBuffer.array,index*3);}
-  computeBoundingSphere():void {
-    this.boundingSphere.makeEmpty();
-    for(let i=0;i<this.activeCount;i++) {
-      this.getMatrixAt(i,matrix);
-      transformedSphere.copy(this.baseSphere).applyMatrix4(matrix);
-      this.boundingSphere.union(transformedSphere);
-    }
-  }
+  computeBoundingSphere():void {this.sphereStale=true;void this.boundingSphere;}
+  /** The same sphere, computed at its first read. For a writer that calls this
+   * after every change of matrices or of the active count, as the distant
+   * overview does: nothing else may write between this call and that read. */
+  deferBoundingSphere():void {this.sphereStale=true;}
   dispose():void {this.geometry.dispose();}
 }

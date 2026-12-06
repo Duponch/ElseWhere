@@ -1519,7 +1519,10 @@ export class PawnLayer {
       if(prepared&&Object.is(attribute.getX(index),Math.fround(x))&&Object.is(attribute.getY(index),Math.fround(y))&&Object.is(attribute.getZ(index),Math.fround(z))&&Object.is(attribute.getW(index),Math.fround(w)))return false;
       attribute.setXYZW(index,x,y,z,w);return true;
     };
-    const findStructure=(id:number)=>prepared?structureById(world,id):world.structures.find(s=>s.id===id);
+    // A frozen array (a published World) keeps its members: the id index
+    // answers as the linear search does, without reading every structure.
+    const indexedStructures=!!prepared||Object.isFrozen(world.structures);
+    const findStructure=(id:number)=>indexedStructures?structureById(world,id):world.structures.find(s=>s.id===id);
     world.pawns.forEach((pawn, index) => {
       if(!prepared)present.add(pawn.id);
       const previous = newMap ? undefined : this.visuals.get(pawn.id);

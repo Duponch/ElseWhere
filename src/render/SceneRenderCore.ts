@@ -83,7 +83,7 @@ import { prepareShadowPipelines } from './shadow-preparation';
 import { ReentrantRenderer } from './ReentrantRenderer';
 import { PausedShadowCache } from './PausedShadowCache';
 import { installCommand } from '../sim/furniture-commands';
-import type { Structure } from '../sim/types';
+import type { Resource, Structure } from '../sim/types';
 import { buildJobMarkers, ConfirmedJobMarkers,PhysicalJobSignature } from './JobLayer';
 import type { ClosedMainMapIntentReader } from './closed-main-map-intents';
 import {confirmedZoneSelectionCells,isIntentZoneSelection,type ConfirmedIntentFields} from './confirmed-intent-fields';
@@ -145,7 +145,8 @@ import { DayNightLayer } from './DayNightLayer';
 import { RecreationHints } from './RecreationHints';
 import { PlantClusterLayer } from './PlantClusterLayer';
 import { isClusterPlantSpecies,isResidentCrop } from './flora-presentation';
-import { DesignationIconLayer } from './DesignationIconLayer';
+import { DesignationIconLayer, type DesignationTreeLookup } from './DesignationIconLayer';
+import { HoverHintStructures, NO_HINT_STRUCTURES } from './hover-hint-structures';
 import { LandscapeBatch } from './LandscapeBatch';
 import { ActionFeedbackLayer } from './ActionFeedbackLayer';
 import { ActionParticleLayer } from './ActionParticleLayer';
@@ -1225,6 +1226,7 @@ export class SceneRenderCore {
     if(!resourceFrame)this.sceneResources.clear();
     const application=this.immutableWorlds.has(world)?this.applicationContext?.prepare(world,resetPoses,changedTiles,resourceFrame):undefined;
     this.world = world;
+    this.appliedResourceFrame=resourceFrame;this.designations.adoptTrees(world,this.designationTreeAt(world));
     this.paintedWater.adoptRiverWater(world);
     if(this.environmentLighting.exploration.adopt(world,newMap||resetPoses,previousWorld&&this.immutableWorlds.has(previousWorld)&&this.immutableWorlds.has(world)?changedTiles:null))this.invalidatePausedShadow();
     if (newMap) { this.configureDiorama(); this.configureRoom(); }
@@ -1314,7 +1316,7 @@ export class SceneRenderCore {
     const designationKey=`fog:${this.environmentLighting.exploration.field.revision};`+world.piles.filter(p=>p.kind==='chunk'&&p.haulRequested&&p.owner.type==='ground')
       .map(p=>p.owner.type==='ground'?`${p.id}:${p.owner.x}:${p.owner.z}`:'').join('|')
       +';'+this.roofDesignationSignature.read(world,this.immutableWorlds.has(world),application?.roofs.roofKey);
-    if(jobsChanged||designationKey!==this.designationKey){this.designationKey=designationKey;if(this.confirmedIntents)this.confirmedDesignationsDirty=true;else this.designations.update(world);}
+    if(jobsChanged||designationKey!==this.designationKey){this.designationKey=designationKey;if(this.confirmedIntents)this.confirmedDesignationsDirty=true;else this.designations.update(world,undefined,this.designationTreeAt(world));}
     if(resetPoses)this.homeSignature.clear();
     // Closed MAIN owns every designation fill through presentConfirmedIntents.
     // An older played World must not restore stale plans, or consume a zone
@@ -2251,6 +2253,24 @@ export class SceneRenderCore {
     this.confirmedJobMarkers.present(this.jobGroup,this.boxes,this.constructionGhosts);
   }
 
+  private appliedResourceFrame:SceneResourceFrame|undefined;
+  /** The tree of a cell through the resource index of the World being
+   * applied: no listing of every resource. Defined only during that
+   * application (the index frame closes with it); the designation layer keeps
+   * its answers for later calls on the same World. */
+  private designationTreeAt(world:World):DesignationTreeLookup|undefined {
+    const indexed=readSceneResourceFrame(this.appliedResourceFrame,world);if(!indexed)return;
+    let listed:Map<number,Resource>|undefined;
+    return cell=>{
+      if(!listed){
+        const id=indexed.treeAt(cell);if(id===undefined)return;
+        const source=indexed.resourceSource(id),tree=source===undefined?undefined:world.resources[source];
+        if(tree&&tree.id===id&&tree.kind==='tree'&&tree.z*world.width+tree.x===cell)return tree;
+      }
+      // The index and the World disagree: answer as a plain listing would.
+      return (listed??=new Map(world.resources.filter(r=>r.kind==='tree').map(r=>[r.z*world.width+r.x,r]))).get(cell);
+    };
+  }
   /** Runs in the existing RAF, never gated by the actor playhead or 200 ms.
    * Producers share the original resident batches; only intentions are newer. */
   private presentConfirmedIntents():void {
@@ -2275,7 +2295,7 @@ export class SceneRenderCore {
     if(plansChanged){this.planTintPlacements369=planOverlayPlacements369({width:world.width,height:world.height,plans369:intents.plans369});zonesChanged=true;}
     if(this.selectedObjects?.some(selected=>selected.kind==='stockpile'?stockpileChanged:selected.kind==='growing'?growingChanged:selected.kind==='plan'&&(plansChanged||surface)))this.updateSelectedObject();
     if(first||surface||this.confirmedDesignationsDirty||previous.jobs!==intents.jobs||previous.paint438!==intents.paint438||previous.roofBuild!==intents.roofBuild||previous.roofRemove!==intents.roofRemove)
-      this.designations.update(world,intents);
+      this.designations.update(world,intents,this.designationTreeAt(world));
     if(this.pawns.feedbackSource&&(first||this.confirmedPathDirty||previous.routes!==intents.routes))
       this.actionFeedback.updateConfirmedPath(intents.routes,world,this.selectedPawns,this.pawns.feedbackSource,this.actorScene297?.humans);
     this.presentedIntentFields=intents;
@@ -2762,6 +2782,7 @@ export class SceneRenderCore {
     this.onAreaPreview({ width, height, eligible: cells.length, skipped, line:style==='line' });
     } finally {this.refreshGroundOverlays();}
   }
+  private readonly hoverHints=new HoverHintStructures();
   protected updateHover(): void {
     if(this.preparing)return;
     try {
@@ -2780,16 +2801,19 @@ export class SceneRenderCore {
     }
     this.updateTurretPreview();this.updateFacilityLinks();
     const cell = this.hoverCell;
-    this.recreationHints.update(this.world, cell && (this.tool==='horseshoes'||this.tool==='install'&&this.furniturePlacement?.kind==='horseshoes'||this.tool==='select'&&this.world?.structures.some(s=>s.kind==='horseshoes'&&s.x===cell.x&&s.z===cell.z)) ? cell : undefined,this.tool==='select');
-    const television=this.tool==='select'?this.world?.structures.find(s=>s.kind==='tube-television'&&cell&&footprintCells(s).some(c=>c.x===cell.x&&c.z===cell.z)):undefined;
+    // The select tool shows a hint for six kinds only: read them from their
+    // short list (World order kept), not from six passes over every structure.
+    const hinted=this.tool==='select'&&this.world&&cell?this.hoverHints.read(this.world.structures):NO_HINT_STRUCTURES;
+    this.recreationHints.update(this.world, cell && (this.tool==='horseshoes'||this.tool==='install'&&this.furniturePlacement?.kind==='horseshoes'||this.tool==='select'&&hinted.some(s=>s.kind==='horseshoes'&&s.x===cell.x&&s.z===cell.z)) ? cell : undefined,this.tool==='select');
+    const television=this.tool==='select'?hinted.find(s=>s.kind==='tube-television'&&cell&&footprintCells(s).some(c=>c.x===cell.x&&c.z===cell.z)):undefined;
     if(this.world&&cell&&(this.tool==='tube-television'||television||this.tool==='install'&&this.furniturePlacement?.kind==='tube-television'))this.recreationHints.television(this.world,{...(television??cell),orientation:television?.orientation??this.placementRotation},this.tool==='select');
-    const turbine=(this.tool==='wind-turbine'||this.tool==='install'&&this.furniturePlacement?.kind==='wind-turbine')&&cell?{...cell,orientation:this.placementRotation}:this.tool==='select'?this.world?.structures.find(s=>s.kind==='wind-turbine'&&cell&&footprintCells(s).some(c=>c.x===cell.x&&c.z===cell.z)):undefined;
+    const turbine=(this.tool==='wind-turbine'||this.tool==='install'&&this.furniturePlacement?.kind==='wind-turbine')&&cell?{...cell,orientation:this.placementRotation}:this.tool==='select'?hinted.find(s=>s.kind==='wind-turbine'&&cell&&footprintCells(s).some(c=>c.x===cell.x&&c.z===cell.z)):undefined;
     if(this.world&&turbine)this.recreationHints.wind(this.world,turbine,this.tool==='select');
-    const vent=this.tool==='select'&&cell?this.world?.structures.find(s=>s.kind==='vent'&&s.x===cell?.x&&s.z===cell?.z):undefined;
+    const vent=this.tool==='select'&&cell?hinted.find(s=>s.kind==='vent'&&s.x===cell?.x&&s.z===cell?.z):undefined;
     if(cell&&(this.tool==='vent'||vent))this.recreationHints.vent(cell,vent?.orientation??this.placementRotation,this.tool==='select'?this.world??undefined:undefined);
-    const cooler=this.tool==='select'?this.world?.structures.find(s=>s.kind==='cooler'&&s.x===cell?.x&&s.z===cell?.z):undefined;
+    const cooler=this.tool==='select'?hinted.find(s=>s.kind==='cooler'&&s.x===cell?.x&&s.z===cell?.z):undefined;
     if(cell&&(this.tool==='cooler'||cooler||this.tool==='install'&&this.furniturePlacement?.kind==='cooler'))this.recreationHints.cooler(cell,cooler?.orientation??this.placementRotation,this.tool==='select'?this.world??undefined:undefined);
-    const sunLamp=this.tool==='select'?this.world?.structures.find(s=>s.kind==='sun-lamp'&&s.x===cell?.x&&s.z===cell?.z):undefined;
+    const sunLamp=this.tool==='select'?hinted.find(s=>s.kind==='sun-lamp'&&s.x===cell?.x&&s.z===cell?.z):undefined;
     if(this.world&&cell&&(this.tool==='sun-lamp'||sunLamp||this.tool==='install'&&this.furniturePlacement?.kind==='sun-lamp'))this.recreationHints.sunLamp(this.world,cell,this.tool==='select');
     this.hover.visible = !!cell&&this.tool!=='select';
     if(this.tool==='select'){this.constructionPreview.hide();this.hostPort.title('');return;}

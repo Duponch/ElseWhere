@@ -132,7 +132,7 @@ export class OverviewLayer {
       mesh.setMatrixAt(slot,this.transform.matrix);this.tint.setHex((r.species||medicinal||r.kind==='rose'||r.kind==='daylily'||r.kind==='tinctoria'||(r.kind==='psychoid'||r.kind==='smokeleaf'))&&r.kind!=='tree'?floraColor(r):r.kind==='tree'?0xffffff:r.kind==='rock'?(r.stone?stoneColor(r.stone):0x92998d):0x697b55);mesh.setColorAt(slot,this.tint);
       this.slots.set(r.id,{kind,slot,signature});
     }
-    for(const kind of dirty) {const mesh=this.batches.get(kind)!;mesh.instanceMatrix.needsUpdate=true;mesh.colorBuffer.needsUpdate=true;mesh.computeBoundingSphere();}
+    for(const kind of dirty) {const mesh=this.batches.get(kind)!;mesh.instanceMatrix.needsUpdate=true;mesh.colorBuffer.needsUpdate=true;mesh.deferBoundingSphere();}
     this.setFoliageVisible(this.foliage);
   }
   prepareForCompile():()=>void {

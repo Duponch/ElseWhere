@@ -40,8 +40,9 @@ export class ResidentStructureSignature379 {
   const wasValid=this.valid,wasFlower=this.flowerValid;this.valid=false;this.world=undefined;
   let changed=!wasValid||this.axes===undefined||this.packages===undefined||this.axes+this.packages!==axes+packages;
   let flowerOnly=!reset&&!changed&&wasFlower;
-  if(reset||!wasValid||this.axes!==axes||this.packages!==packages)this.pendingOther=true;
+  if(!wasValid||this.axes!==axes||this.packages!==packages)this.pendingOther=true;
   let rows:number[]|undefined,removed:number[]=[];
+  let complete=false,unmoved=false;
   if(proof&&proof.before.count===this.slots.size){
    const gone=new Set<number>(),added=new Set<number>(),updated=new Set<number>();let count=this.slots.size,valid=true;
    for(const edge of proof.edges){
@@ -61,23 +62,32 @@ export class ResidentStructureSignature379 {
    }
   }
   if(rows===undefined){
-   // Checkpoint, explicit reorder, same object and missing history are complete
-   // reads. Their order can change even when each per-ID scalar text is equal.
-   rows=Array.from({length:world.structures.length},(_,i)=>i);changed=changed||this.slots.size!==world.structures.length;flowerOnly=false;this.pendingOther=true;
+   // Reset, checkpoint, explicit reorder, same object and missing history are
+   // complete reads. Their order can change even when each per-ID scalar text
+   // is equal: such a read leaves the kinds alone as a receipt, unless it finds
+   // every structure where it was (`unmoved`) with the values it had.
+   rows=Array.from({length:world.structures.length},(_,i)=>i);changed=changed||this.slots.size!==world.structures.length;flowerOnly=false;complete=true;
    const present=new Set(world.structures.map(s=>s.id));removed=[...this.slots.keys()].filter(id=>!present.has(id));
+   unmoved=!!oldDirectory&&removed.length===0&&this.slots.size===world.structures.length;
   }
   const next:{id:number;slot:Slot;old:Slot|undefined;source:number}[]=[];
-  for(const source of rows){const s=world.structures[source]!,slot=capture(s);this.visits++;if(!slot||directory.source(s.id)!==source){this.clear();return;}if(!proof&&oldDirectory?.capturedSource(s.id)!==source)changed=true;next.push({id:s.id,slot,old:this.slots.get(s.id),source});}
+  for(const source of rows){const s=world.structures[source]!,slot=capture(s);this.visits++;if(!slot||directory.source(s.id)!==source){this.clear();return;}if(!proof&&oldDirectory?.capturedSource(s.id)!==source)changed=true;if(unmoved&&oldDirectory!.capturedSource(s.id)!==source)unmoved=false;next.push({id:s.id,slot,old:this.slots.get(s.id),source});}
   const gone=new Set(removed);
   for(const id of removed){const old=this.slots.get(id);if(old)this.pendingKinds.add(old.values[1]);this.slots.delete(id);this.pendingFlowers.delete(id);}
   for(const {id,slot,old,source}of next){
    if(old&&equal(old.values,slot.values)&&!gone.has(id))continue;
+   unmoved=false;
    if(flowerOnly){if(!old||old.values[1]!=='flower-pot'||slot.values[1]!=='flower-pot'||old.values[9]!==true||slot.values[9]!==true)flowerOnly=false;
     else for(let field=0;field<slot.values.length;field++)if(field!==10&&field!==11&&!Object.is(old.values[field],slot.values[field])){flowerOnly=false;break;}
     if(flowerOnly)this.pendingFlowers.add(id);
    }
    if(old)this.pendingKinds.add(old.values[1]);this.pendingKinds.add(slot.values[1]);if(old?.text!==slot.text)changed=true;this.slots.set(id,slot);
   }
+  // The same structures, in the same order, with the same values: a complete
+  // read that changed nothing (the re-application of a world after a load, or
+  // when the page is shown again) keeps the receipts of the last furniture
+  // build. Without this the next change would lay the whole batch out again.
+  if(complete&&!unmoved)this.pendingOther=true;
   if(changed)this.revision++;
   this.axes=axes;this.packages=packages;this.valid=true;this.flowerValid=flowerOnly;this.world=world;this.directory=directory;
   return`resident-structure:${this.revision}`;

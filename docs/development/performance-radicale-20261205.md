@@ -254,6 +254,87 @@ Tests : typage vert. Nouveaux : `tests/core-phase-wire-native-clone.test.ts` (4 
 - `patchActors` 92 à 116 Mo, sphère englobante de `OverviewBatch` 69 à 91 Mo, `springPose297` et `sampleActorRoot` ≈ 100 Mo, annuaire des tas 31 à 38 Mo ;
 - l'application d'une publication n'est pas touchée : 11 à 13 ms à ×1, 17 à 20 ms à ×3, 19 à 25 ms à ×6, machine au calme.
 
+### Sixième lot, le 6 décembre : application d'une publication, couche par couche
+
+Le point 3 de l'axe A : ce que coûte, au fil d'affichage, l'application d'une publication complète (`SceneRenderCore.applyWorldWithinSurfaceReads`, dans une image sans rendu).
+
+**Ce que les sondes ont montré.** Une sonde de page (`tmp/perf-radical/exp/apply-probe.js`) chronomètre la soixantaine d'étapes de l'application ; une autre compte ce qui change entre deux mondes appliqués ; une troisième (`furn-probe.js`) détaille chaque reconstruction du mobilier.
+
+- Yes applique 46 à 50 publications en 15 s à ×1, 33 à ×3, 29 à 30 à ×6 machine au calme (36 à 37, 30 à 33, 23 à 24 machine chargée).
+- Entre deux mondes appliqués, **les 28 dossiers de colons et les 150 dossiers d'animaux sont tous de nouveaux objets** (l'âge change à chaque tick) : on ne peut pas sauter un acteur parce que son dossier est le même. Ce qui change à l'image est bien plus rare : 33 animaux en mouvement à ×1, 107 à ×6.
+- Les ressources changent peu : 4, 11 puis 23 lignes sur 21 800 ; les structures 36 à 40 sur 2 187 (carburant 17, fleurs 13, portes 3 à 6, courant 3 à 5) ; les tas 5 à 76 sur 2 282.
+- **Le profil de l'application est plat** : la première fonction pèse 4,2 % de l'application, et la plupart des couches suivent déjà les changements (plantes par bloc, cultures par image préparée, mobilier par zone de 32 cases, portes). Il n'y a pas une couche à refaire, mais des parcours entiers répétés à chaque application, et deux reconstructions du mobilier plus larges que le changement.
+
+**Quatre parcours retirés, résultat identique.**
+
+1. *Icônes d'ordres.* Pour connaître la hauteur de l'arbre sous une marque d'abattage, la couche relisait les 21 800 ressources à chaque mise à jour, pendant l'application et hors d'elle. Pendant l'application, l'index des ressources de la scène répond case par case ; la couche garde ces réponses pour le même monde, et une marque posée sur une case jamais demandée relit les arbres une fois (`DesignationIconLayer.adoptTrees`, `SceneRenderCore.designationTreeAt`).
+2. *Vue d'ensemble lointaine.* La sphère englobante de toutes les instances était recalculée à chaque plante modifiée, même vue cachée. Elle est calculée à sa première lecture (`OverviewBatch.deferBoundingSphere`) ; `computeBoundingSphere` reste immédiat pour les autres couches.
+3. *Survol.* Six recherches dans toutes les structures (fer à cheval, télévision, éolienne, évent, climatiseur, lampe solaire) deviennent une liste des structures de ces six sortes, gardée pour le tableau gelé d'un monde publié (`hover-hint-structures.ts`).
+4. *Colons.* Le lit, le siège et le meuble de loisir d'un colon étaient cherchés par un parcours des structures ; pour un tableau gelé, `structureById` répond par son index. Dans le profil du lot 5 ce parcours pesait 24 % de `PawnLayer.update`, dans l'application comme dans le flux léger des acteurs.
+
+**Deux reconstructions du mobilier ramenées à leur changement.**
+
+5. *Fleurs en pot.* Sur Yes, chaque reconstruction partielle du mobilier vient d'une fleur en pot qui change de stade de dessin : toutes les structures des zones voisines étaient produites à nouveau pour ne réécrire, à la fin, que les quatre tiges. Quand les seuls changements sont des plantes de pots, les pièces de ces pots sont produites seules et remplacent les anciennes une pour une (`FurniturePresentation.ownPartPatches`). Un pot qui gagne ou perd des pièces (plante semée ou retirée, fleurs d'un rosier mort), tout autre changement dans la même publication, le jeu de nouveaux modèles : le chemin par zones, comme avant.
+6. *Le premier changement après une remise à zéro.* **La pire application des passages à ×3 (70 à 91 ms) était une reconstruction complète du mobilier, 2 187 structures et 7 294 pièces, pour une seule fleur.** La signature des structures tient un reçu de ce qui a changé depuis la dernière construction du mobilier ; toute relecture complète le refusait (`pendingOther`), y compris quand elle retrouvait chaque structure à sa place avec ses valeurs. Or un monde est appliqué une seconde fois « avec remise à zéro » après chaque chargement (`main.ts`) et à chaque retour de la page au premier plan (`visibilityChanged`) : la relecture ne trouvait rien, ne reconstruisait rien, mais laissait le refus levé, et le premier vrai changement suivant refaisait tout le lot au lieu de ses zones. Une relecture complète qui ne trouve ni valeur changée, ni structure déplacée, ajoutée ou retirée garde désormais le reçu (`ResidentStructureSignature379.read`) ; toute autre garde le refus, comme les changements d'axes de portes et de colis. Dans le vrai client, ce premier changement après le chargement (macro-tick 1 230 839 à 1 230 869 selon le passage) passe de 42 à 71 ms de reconstruction complète (huit passages, les deux builds) à 21,5 et 23,7 ms de réécriture par zones (deux passages).
+
+Un colon ou un animal n'est toujours pas sauté quand rien de visible n'a changé pour lui : voir « Ce qui reste ».
+
+**Vérification dans le vrai client.** Une sonde (`tmp/perf-radical/exp/verify-probe.js`) refait, après chaque mise à jour des icônes d'ordres et du mobilier, le calcul complet avec une seconde instance de la même classe et compare. Sur Yes, 15 s à chaque vitesse, machine au calme côté carte graphique : 125 mises à jour d'icônes (dont une marque d'abattage) et 6 du mobilier — le premier changement après le chargement, par zones, puis 5 par les pièces des pots à ×6 —, toutes identiques au calcul complet (6 390 pièces de mobilier), sans erreur.
+
+**Mesures, vrai client, lot 5 → lot 6 (points 1 à 5).** Paires alternées, 15 s par vitesse, **machine chargée** (une autre application active : 115 à 180 images/s au lieu des 196 à 219 de la nuit, donc des durées plus longues que celles du cinquième lot dans les deux builds). Deux paires aux trois vitesses :
+
+| | ×1 | ×3 | ×6 |
+|---|---|---|---|
+| Application d'une publication, moyenne (ms) | 15,2 → 13,8 ; 15,4 → 14,2 | 23,0 → 17,3 ; 24,0 → 20,8 | 30,4 → 25,4 ; 30,6 → 26,3 |
+| Application, médiane (ms) | 14,8 → 12,5 ; 14,9 → 14,0 | 19,9 → 15,2 ; 21,6 → 17,5 | 28,6 → 24,2 ; 30,2 → 23,4 |
+| Application par seconde (ms) | 37,4 → 33,2 ; 36,9 → 35,1 | 45,9 → 37,9 ; 47,9 → 44,2 | 46,5 → 38,8 ; 48,9 → 40,3 |
+| Applications de plus de 25 ms | 1 → 2 ; 0 → 0 | 5 → 2 ; 8 → 5 | 15 → 11 ; 14 → 11 |
+| Coût total d'une publication (ms) | 23,1 → 21,9 ; 23,0 → 21,6 | 34,8 → 26,8 ; 35,1 → 31,9 | 43,2 → 39,1 ; 44,9 → 39,1 |
+| Images de plus de 33 ms | 5 → 7 ; 8 → 9 | 22 → 13 ; 20 → 16 | 24 → 22 ; 24 → 24 |
+| Image au 99ᵉ centile (ms) | 24,9 → 20,9 ; 25,0 → 20,9 | 33,5 → 25,0 ; 33,3 → 29,2 | 37,4 → 33,4 ; 37,4 → 37,5 |
+| Images/s | 171 → 175 ; 168 → 182 | 144 → 176 ; 150 → 162 | 149 → 150 ; 151 → 151 |
+| Macro-ticks publiés par seconde | 6,0 → 6,0 ; 6,0 → 6,0 | 18,0 → 18,1 ; 17,9 → 18,0 | 34,9 → 35,6 ; 36,2 → 34,1 |
+
+Trois paires de plus à ×6 seul : application 36,7 → 33,8, 33,7 → 30,4, 38,9 → 34,9 ms (médiane 31,7 → 29,4, 31,2 → 28,2, 36,1 → 29,8) ; images de plus de 33 ms 38 → 26, 34 → 28, 40 → 39 ; images/s 127 → 127, 145 → 150, 116 → 123 ; macro-ticks publiés 31,4 → 31,1, 33,6 → 34,3, 27,8 → 28,9 par seconde.
+
+- **L'application d'une publication baisse dans les neuf comparaisons** : −8 à −9 % à ×1, −13 à −25 % à ×3, −8 à −16 % à ×6.
+- Les images par seconde montent à ×1 et ×3 dans les quatre comparaisons (+2 à +22 %) ; à ×6 elles ne bougent pas dans trois paires sur cinq. Je ne tiens pas ce gain pour établi sur une machine aussi bruitée.
+- **Le débit de simulation ne change pas** (32,8 macro-ticks publiés par seconde en moyenne sur les cinq paires à ×6, dans les deux builds). Le résumé du banc affiche le tick du dernier monde appliqué, qui avance par publication complète : sur 15 s il s'écarte de ±4 % du débit réel du Worker. Pour le débit, lire `publishedCoreTicks` dans le rapport.
+- **La cible de l'axe A n'est pas atteinte** : une application reste au-dessus de 16 ms dans presque toutes les publications à ×3 et ×6.
+- Ces paires sont à refaire machine au calme (les 11–13 / 17–20 / 19–25 ms du cinquième lot ne se comparent pas aux chiffres ci-dessus). Deux passages sur seize ont dû être relancés : une vidéo était de nouveau décodée par la carte graphique ; les mesures ont attendu.
+
+**Lot 5 → lot 6 complet (points 1 à 6).** Deux paires alternées de plus, 15 s par vitesse, machine encore chargée (131 à 180 images/s) :
+
+| | ×1 | ×3 | ×6 |
+|---|---|---|---|
+| Application d'une publication, moyenne (ms) | 16,1 → 15,6 ; 16,7 → 15,9 | 24,1 → 20,1 ; 25,4 → 20,7 | 32,8 → 26,4 ; 30,8 → 28,0 |
+| Pire application (ms) | 28,2 → 22,7 ; 29,3 → 31,7 | 89,9 → 48,4 ; 91,3 → 46,1 | 70,3 → 41,5 ; 68,7 → 50,1 |
+| Application par seconde (ms) | 38,5 → 35,2 ; 40,0 → 38,1 | 48,2 → 41,4 ; 49,0 → 40,0 | 41,5 → 36,8 ; 43,0 → 39,1 |
+| Pire image (ms) | 54,2 → 54,1 ; 54,1 → 66,7 | 137,4 → 83,2 ; 200,1 → 75,1 | 108,4 → 79,1 ; 87,6 → 75,0 |
+| Images de plus de 100 ms | 0 → 0 ; 0 → 0 | 1 → 0 ; 3 → 0 | 1 → 0 ; 0 → 0 |
+| Images de plus de 33 ms | 14 → 6 ; 11 → 10 | 30 → 23 ; 33 → 29 | 29 → 32 ; 33 → 30 |
+| Images/s | 180 → 163 ; 164 → 162 | 155 → 145 ; 131 → 141 | 136 → 141 ; 133 → 137 |
+| Macro-ticks publiés par seconde | 6,0 → 6,0 ; 6,1 → 6,0 | 17,9 → 18,0 ; 17,9 → 17,9 | 32,6 → 34,9 ; 31,0 → 33,7 |
+
+- Avec les neuf comparaisons du tableau précédent, **l'application baisse dans quinze comparaisons sur quinze** : −3 à −9 % à ×1, −13 à −25 % à ×3, −8 à −20 % à ×6.
+- **La pire application à ×3 passe de 90 à 47 ms** (le premier changement du mobilier après le chargement) et celle de ×6 de 70 à 41–50 ms (les fleurs en pot) ; il n'y a plus d'image de plus de 100 ms dans ces deux passages du lot 6, contre cinq dans ceux du lot 5.
+- **Toujours aucun gain d'images par seconde établi** (elles baissent dans une paire à ×1 et une à ×3), ni de débit : les 2 à 3 macro-ticks/s de plus à ×6 dans ces deux paires ne se retrouvent pas dans les cinq précédentes.
+
+**Reconstruction partielle du mobilier (point 5), sonde `furn-probe.js`.** Trois paires alternées de 30 s à ×6, la même sonde sur les deux builds, les mêmes changements de stade aux mêmes ticks (4 à 6 par passage) : 9,9 à 35,6 ms par zones (13 reconstructions, médiane 16,9, moyenne 19,5) contre 6,2 à 16,9 ms par les pièces des pots (14 reconstructions, médiane 7,8, moyenne 9,8). Ce qui reste dans une reconstruction par les pièces : relevé des valeurs des 2 187 structures 1,2 à 2,7 ms, production des pots 0,4 à 0,7 ms (2 ms la première fois), écriture dans le lot 2 à 4 ms dont 1,7 à 3,4 ms pour la sphère englobante, repliée sur les 7 294 pièces à chaque écriture, plages de dessin 0,5 à 2,3 ms ; et hors du mobilier, dans la même étape, la mise à jour des murs 1 à 6 ms. Un premier passage de la sonde, plus bruité (une écriture à 13 ms), m'avait fait croire à tort que ce chemin ne gagnait rien.
+
+Tests : typage vert. Nouveaux : `tests/furniture-own-parts.test.ts` (5 cas : pièces du pot seules, repli quand le nombre de pièces change, changement mêlé à un autre, écriture refusée, ce qui compte comme changement de plante), `tests/resident-structure-signature-unmoved.test.ts` (3 cas, sur de vraies publications résidentes : reçu gardé par une relecture sans changement, refusé par une valeur changée, un échange, un ajout, un retrait, des axes ou des colis changés ; le changement qui suit une remise à zéro réécrit ses zones), `tests/designation-tree-lookup.test.ts` (3 cas : index pendant l'application, réponses gardées ensuite, monde suivant), `tests/overview-deferred-sphere.test.ts` (2 cas), `tests/hover-hint-structures.test.ts` (2 cas), `tests/pawn-layer-frozen-structures.test.ts` (1 cas). Suite des couches touchées et de la signature des structures : 151 fichiers verts sur 156 (939 cas, 926 verts). Les cinq autres échouent de la même façon sur l'état d'avant le lot : comptes de sommets des masses, épées et lances (10 cas, déjà notés au cinquième lot), des armures de forge et de la ceinture utilitaire (3 cas, rejoués sur l'état d'avant le lot). Sept de ces fichiers ont dépassé leur minuteur dans le passage groupé, lancé pendant qu'une vidéo et un passage du banc occupaient la machine (30 min au lieu de 14) ; rejoués seuls, ils passent (39 cas). Contrôle de présentation, avant le point 6 qui ne touche ni les acteurs ni l'horloge : minage qualifié (9 937 images, intervalle maximal 60,7 ms), abattage qualifié (8 192 images, 85,9 ms), machine chargée.
+
+**Ce qui reste, mesuré pendant ce lot** (ms par application à ×1 / ×3 / ×6, sonde de nuit, avant les points 5 et 6) :
+
+- plantes et rochers 0,6 / 1,3 / 3,0 : le coût suit les blocs réellement modifiés (≈ 115 µs par plante changée) ;
+- faune 2,0 / 2,5 / 2,1 et colons 1,7 / 1,8 / 1,7 : tous les acteurs sont recalculés à chaque monde, 8 µs par animal et 60 µs par colon. Sauter un acteur demande une clé de tout ce que sa pose lit (position, santé, hauteur des surfaces, cibles du regard), dans des couches qui portent aussi le rejeu et les ressorts de pose : non tenté pour ≈ 1 ms. Le chemin par image de la faune pèse huit fois plus (3,9 % du fil d'affichage à ×6 contre 0,5 % dans l'application) : c'est là qu'est le gain ;
+- réconciliation du compilateur statique 0,5 / 0,8 / 1,2 : tous les blocs sont reparcourus dès qu'un bloc de plantes change, donc à chaque application ;
+- cultures ≈ 1,0, tas 0,4 / 0,9 / 0,9, saleté 0,3 / 0,5 / 0,5, portes 0,3 / 0,4 / 0,4 ;
+- parcours fixes de toutes les structures : feux 0,27 (les 17 structures à carburant changent à chaque publication), tourelles 0,35, éoliennes 0,2 ; liaison du brouillard à la scène 0,26 ;
+- dans une reconstruction partielle du mobilier : la sphère englobante du lot (1,7 à 3,4 ms ; `BoxMesh` sait reprendre le repli au premier emplacement écrit, mais seulement pour les tas) et la mise à jour des murs (1 à 6 ms) qui l'accompagne ;
+- le chemin historique de la signature (`ConfirmedStructurePresentationSignature.read`, hors du vrai client) vide encore tout son relevé à une remise à zéro ;
+- le nombre de publications complètes reste le premier levier : 2,4 par seconde à ×1, 2,1 à ×3, 1,5 à ×6 dans ces passages, chacune coûtant une adoption (6 à 13 ms) et une application.
+
 ## 4. Plan du chantier
 
 Trois axes, dans l'ordre du ressenti. Chaque étape se mesure sur Yes aux trois vitesses avec les deux bancs.
@@ -262,7 +343,7 @@ Trois axes, dans l'ordre du ressenti. Chaque étape se mesure sur Yes aux trois 
 
 1. Fait : ne plus revalider côté affichage ce que notre propre Worker a écrit.
 2. Publications proportionnelles aux changements : sections stables non renvoyées (fait à toutes les vitesses, second et troisième lots) ; dossiers des colons et animaux envoyés quand un champ visible change, le reste à la demande (sélection, panneau ouvert) ou en rotation lente.
-3. Application graphique proportionnelle aux changements, couche par couche, puis par budget d'image (aucun bloc de 20 à 30 ms). Adoption et application sont déjà dans deux images différentes (quatrième lot) ; l'adoption est passée à 6 à 16 ms, l'application reste à 15 à 35 ms.
+3. Application graphique proportionnelle aux changements, couche par couche, puis par budget d'image (aucun bloc de 20 à 30 ms). Adoption et application sont déjà dans deux images différentes (quatrième lot) ; l'adoption est passée à 6 à 16 ms, l'application reste à 15 à 35 ms. Sixième lot : quatre parcours entiers retirés et deux reconstructions du mobilier ramenées à leur changement (application −3 à −9 % à ×1, −13 à −25 % à ×3, −8 à −20 % à ×6, pire application à ×3 90 → 47 ms, machine chargée) ; il reste les acteurs recalculés à chaque monde, la réconciliation du compilateur statique à chaque application et le découpage par budget d'image.
 4. Côté Worker : journaux d'écriture à la place des comparaisons profondes (structures 2,2 %, apparence naturelle 3,5 %, copie des sections qui reste après le second lot) et arrêt des contrôles défensifs de nos propres données (fait pour les sections). Côté affichage, le même arrêt pour les paquets d'acteurs : fait au cinquième lot pour les tables des paquets de phase et le scellement des acteurs, avec la barre des colons, le rythme du guide des premiers jours et les clés de texte des poses d'animaux ; il reste `enrollFreshClone`, `validData` et les objets reçus hors acteurs. Fait au quatrième lot : l'horloge ordinaire des plantes n'est plus publiée.
 5. Fait (troisième lot) : loisir, tenue et cargaison d'animal portés par le flux léger des acteurs ; il reste 0,3 publication dure par seconde à ×6.
 
@@ -306,6 +387,7 @@ PERF_ROOT=E:/Code/RimWorld PERF_OUT=E:/Code/RimWorld/tmp/perf-radical/build npx 
 PERF_LOCAL_BUILD=E:/Code/RimWorld/tmp/perf-radical/build node scripts/perf-client-publication.mjs 5391 /yes.json 15 1,3,6 tmp/perf-radical/client.json   # PROFILE=1 pour un profil
 node scripts/perf-client-publication-summary.mjs tmp/perf-radical/client.json
 # Sonde de page : PERF_PAGE_PROBE=<fichier.js> (script injecté ; le résultat de window.__probe() est rangé par vitesse dans le rapport) ; PERF_SCREENSHOT=<fichier.png> (capture après chaque vitesse)
+# Sondes du sixième lot, sous tmp/perf-radical/exp/ : apply-probe.js (étapes de l'application), furn-probe.js (reconstructions du mobilier, lues par furnpairs.cjs), verify-probe.js (recalcul complet après chaque mise à jour) ; applydist.cjs donne la distribution des applications d'un rapport
 # Ramasse-miettes du fil d'affichage : PERF_GC=1 (phases, plus longs ramassages, piles d'allocation), PERF_GC_LIVE=1 (objets encore vivants)
 PERF_GC=1 PERF_LOCAL_BUILD=E:/Code/RimWorld/tmp/perf-radical/build node scripts/perf-client-publication.mjs 5391 /yes.json 75 6 tmp/perf-radical/client-gc.json
 

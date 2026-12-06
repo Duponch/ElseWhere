@@ -4,7 +4,7 @@ import {roofCells as actualRoofCells,roofKindAt} from '../sim/roof-rules';
 import type {SceneTextureLoader} from './scene-render-ports';
 import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, cameraViewMatrix, texture, uniform, uv, vec2, vec4 } from 'three/tsl';
-import type { AreaAction, World } from '../sim/types';
+import type { AreaAction, Resource, World } from '../sim/types';
 import type { ConfirmedIntentFields } from './confirmed-intent-fields';
 import { footprintCells } from '../sim/definitions';
 import { ARCHITECT_ICON_ATLASES, ARCHITECT_ICON_MAPPING } from '../ui/architect-icons';
@@ -81,15 +81,22 @@ export function forbiddenPileIconInstances(bundles:readonly PileBundle[]):Forbid
   }
   return icons;
 }
-function instancesForTargets(world: World, targets: readonly MarkerTarget[]): DesignationIconInstance[] {
+/** The tree standing on a cell, as `world.resources` lists it (the last one wins). */
+export type DesignationTreeLookup=(cell:number)=>Resource|undefined;
+const isTreeTarget=(kind:MarkerKind):boolean=>kind==='chop'||kind==='extract-tree';
+const treeRowsByCell=(world:World):Map<number,Resource>=>new Map(world.resources.filter(r=>r.kind==='tree').map(r=>[r.z*world.width+r.x,r]));
+/** Only a felling or extraction mark reads its tree. Without `treeAt` the
+ * trees of the World are listed once for the call, as before. */
+function instancesForTargets(world: World, targets: readonly MarkerTarget[], treeAt?: DesignationTreeLookup): DesignationIconInstance[] {
   const visibleTargets=targets.filter(job=>job.kind==='mine'||knownPosition256(world,job));
-  const trees=visibleTargets.some(j=>j.kind==='chop'||j.kind==='extract-tree')?new Map(world.resources.filter(r=>r.kind==='tree').map(r=>[r.z*world.width+r.x,r])):undefined;
+  let listed:Map<number,Resource>|undefined;
   return visibleTargets.map(job => {
-    const tree=trees?.get(job.z*world.width+job.x);
+    const felled=isTreeTarget(job.kind),cell=job.z*world.width+job.x;
+    const tree=!felled?undefined:treeAt?treeAt(cell):(listed??=treeRowsByCell(world)).get(cell);
     const treeHeight=tree?.species?floraTreeHeight(tree)*floraSize(world,tree)
       :tree?WORLD_SCALE.treeMinHeight+noise(tree.x,tree.z,77)*(WORLD_SCALE.treeMaxHeight-WORLD_SCALE.treeMinHeight)
       :(WORLD_SCALE.treeMinHeight+WORLD_SCALE.treeMaxHeight)/2;
-    const y=job.kind==='chop'||job.kind==='extract-tree'?treeHeight*CHOP_ICON_HEIGHT_FRACTION:job.kind==='mine'||job.kind==='smooth-wall'?3.2
+    const y=felled?treeHeight*CHOP_ICON_HEIGHT_FRACTION:job.kind==='mine'||job.kind==='smooth-wall'?3.2
       :job.kind==='build-roof'||job.kind==='remove-roof'?WORLD_SCALE.wallHeight+.12:1.08;
     return { x: job.x, y, z: job.z, icon: iconIndex(job.kind) };
   });
@@ -303,9 +310,31 @@ export class DesignationIconLayer {
     loadAtlas(TREE_DESIGNATION_ATLAS_URL,this.treeNode);
   }
 
-  update(world: World,intents?:ConfirmedIntentFields): void {
+  /** Trees under the felling and extraction marks of one immutable World.
+   * While that World is applied, `treeAt` (the scene's resource index) answers
+   * without listing every resource; the answers then serve the later calls for
+   * the same World. A cell never asked before lists the trees once. */
+  private trees:{resources:World['resources'];width:number;rows:Map<number,Resource|undefined>;listed?:Map<number,Resource>}|undefined;
+  private treeCells:number[]=[];
+  adoptTrees(world:World,treeAt:DesignationTreeLookup|undefined):void {
+    if(!treeAt||!Object.isFrozen(world.resources)){this.trees=undefined;return;}
+    const rows=new Map<number,Resource|undefined>();
+    for(const cell of this.treeCells)rows.set(cell,treeAt(cell));
+    this.trees={resources:world.resources,width:world.width,rows};
+  }
+  private treeLookup(world:World,treeAt?:DesignationTreeLookup):DesignationTreeLookup|undefined {
+    const memo=this.trees;
+    if(!memo||memo.resources!==world.resources||memo.width!==world.width)return;
+    return cell=>{
+      if(memo.rows.has(cell))return memo.rows.get(cell);
+      const tree=treeAt?treeAt(cell):(memo.listed??=treeRowsByCell(world)).get(cell);
+      memo.rows.set(cell,tree);return tree;
+    };
+  }
+
+  update(world: World,intents?:ConfirmedIntentFields,treeAt?:DesignationTreeLookup): void {
     this.intentions=intents;
-    this.adoptCommitted(world,committedTargets(world,intents));
+    this.adoptCommitted(world,committedTargets(world,intents),treeAt);
     // Compatibility belongs to the snapshot used by queryArea. A new update
     // must be followed by a fresh query while a drag remains active.
     this.preview = [];
@@ -319,8 +348,9 @@ export class DesignationIconLayer {
     this.publish();
   }
 
-  private adoptCommitted(world: World, targets: readonly MarkerTarget[]): void {
-    this.committed = instancesForTargets(world,targets.filter(target => !isRoofMarker(target.kind)));
+  private adoptCommitted(world: World, targets: readonly MarkerTarget[], treeAt?: DesignationTreeLookup): void {
+    this.treeCells = targets.filter(target => isTreeTarget(target.kind)).map(target => target.z*world.width+target.x);
+    this.committed = instancesForTargets(world,targets.filter(target => !isRoofMarker(target.kind)),this.treeLookup(world,treeAt));
     this.roofCommitted = instancesForTargets(world,targets.filter(target => isRoofMarker(target.kind)));
   }
 
@@ -339,7 +369,7 @@ export class DesignationIconLayer {
   updatePreview(world: World, action: AreaAction, cells: readonly number[]): void {
     const targets = committedTargets(world,this.intentions);
     this.adoptCommitted(world,targets);
-    this.preview = instancesForTargets(world,previewTargets(world,action,cells,targets));
+    this.preview = instancesForTargets(world,previewTargets(world,action,cells,targets),this.treeLookup(world));
     this.publish();
   }
 

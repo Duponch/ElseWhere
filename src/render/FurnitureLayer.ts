@@ -58,7 +58,7 @@ import { penParts } from './pen-parts';
 import { WORLD_SCALE } from '../world/scale';
 import type { Placement } from './primitives';
 import {decorateFurniturePlacements} from './furniture-surface-design';
-import { furniturePlacementZone, hiddenFurnitureSlot, furnitureZoneSlack, furnitureStructureValues, sameFurnitureValues, structureCells, zonesNear, zoneSubjects, samePlacement } from './furniture-zones';
+import { furniturePlacementZone, furnitureStructureZone, hiddenFurnitureSlot, furnitureZoneSlack, furnitureStructureValues, plantOnlyFurnitureChange, sameFurnitureValues, structureCells, zonesNear, zoneSubjects, samePlacement } from './furniture-zones';
 import {FurnitureSpatialRanges379,type FurnitureSpatialBatches379} from './FurnitureSpatialRanges379';
 import {currentAssetSet} from './asset-set';
 import {NEW_MODEL_KINDS,drawsNewModel,newModelParts} from './new-assets/catalog';
@@ -302,23 +302,70 @@ export class FurniturePresentation {
       stamp,total:laid.length,segments,structures,packed:groundPacked(world),sunLamps};
   }
 
+  /** Slots to rewrite when the only changes are plants of flower pots. Every
+   * part of such a pot is drawn from its own structure, whatever stands around
+   * it: its parts are produced alone and replace the former ones where they
+   * lie, one for one. Undefined, nothing decided, when a pot gains or loses
+   * parts (a plant sown or removed, the flowers of a dead rose): its zones are
+   * then rewritten as for any other change. */
+  private ownPartPatches(state:FurnitureState,world:World,cutaway:boolean,ids:ReadonlySet<number>):{segments:Map<string,FurnitureSegment>;patches:{start:number;items:Placement[]}[];dirty:Set<string>}|undefined {
+    const subjects=world.structures.filter(s=>ids.has(s.id));
+    if(subjects.length!==ids.size)return;
+    const fresh=new Map<number,Placement[]>();
+    for(const p of captureFurniture({...world,structures:subjects,packed:[]},cutaway).furniture){
+      if(p.targetId===undefined||!ids.has(p.targetId))return;
+      const list=fresh.get(p.targetId);if(list)list.push(p);else fresh.set(p.targetId,[p]);
+    }
+    const zones=new Set<string>();for(const s of subjects)zones.add(furnitureStructureZone(s));
+    const segments=new Map(state.segments),patches:{start:number;items:Placement[]}[]=[],dirty=new Set<string>(),used=new Map<number,number>();
+    for(const key of zones){
+      const segment=state.segments.get(key);if(!segment)continue;
+      let items:Placement[]|undefined,run:{start:number;items:Placement[]}|undefined;
+      for(let i=0;i<segment.items.length;i++){
+        const old=segment.items[i]!,id=old.targetId;
+        if(id===undefined||!ids.has(id)){run=undefined;continue;}
+        const at=used.get(id)??0,next=fresh.get(id)?.[at];
+        if(!next)return;
+        used.set(id,at+1);
+        if(samePlacement(next,old)){run=undefined;continue;}
+        (items??=segment.items.slice())[i]=next;
+        if(run)run.items.push(next);else{run={start:segment.start+i,items:[next]};patches.push(run);}
+      }
+      if(items){segments.set(key,{...segment,items});dirty.add(key);}
+    }
+    for(const id of ids)if((used.get(id)??0)!==(fresh.get(id)?.length??0))return;
+    patches.sort((a,b)=>a.start-b.start);
+    return {segments,patches,dirty};
+  }
+
   /** Rewrite the zones within reach of every changed structure or packed
    * parcel; undefined (nothing written) when the whole batch must be laid out. */
   private patchZones(state:FurnitureState,world:World,group:THREE.Group,cutaway:boolean,batches:FurnitureBatches):FurnitureState|undefined {
     const structures=this.capture(world,state.structures);if(!structures)return;
     const dirty=new Set<string>(),changed=new Set<number>();
+    // True while every change is the plant of a flower pot (see ownPartPatches).
+    let plantsOnly=true;
     for(const [id,now] of structures){
       const old=state.structures.get(id);
       if(old&&sameFurnitureValues(old.values,now.values))continue;
       changed.add(id);if(old)zonesNear(old.cells,dirty);zonesNear(now.cells,dirty);
+      if(!old||!plantOnlyFurnitureChange(old.values,now.values))plantsOnly=false;
     }
-    for(const [id,old] of state.structures)if(!structures.has(id)){changed.add(id);zonesNear(old.cells,dirty);}
+    for(const [id,old] of state.structures)if(!structures.has(id)){changed.add(id);zonesNear(old.cells,dirty);plantsOnly=false;}
     // A power lead is drawn by the consumer towards its saved parent.
-    if(changed.size)for(const capture of structures.values())if(capture.parentId!=null&&changed.has(capture.parentId))zonesNear(capture.cells,dirty);
+    if(changed.size)for(const capture of structures.values())if(capture.parentId!=null&&changed.has(capture.parentId)){zonesNear(capture.cells,dirty);plantsOnly=false;}
     const packed=groundPacked(world);
-    for(const [id,now] of packed){const old=state.packed.get(id);if(old?.key===now.key)continue;zonesNear([now],dirty);if(old)zonesNear([old],dirty);}
-    for(const [id,old] of state.packed)if(!packed.has(id))zonesNear([old],dirty);
+    for(const [id,now] of packed){const old=state.packed.get(id);if(old?.key===now.key)continue;zonesNear([now],dirty);if(old)zonesNear([old],dirty);plantsOnly=false;}
+    for(const [id,old] of state.packed)if(!packed.has(id)){zonesNear([old],dirty);plantsOnly=false;}
     if(!dirty.size)return {...state,structures,packed};
+    // The shape batch of the new models is rebuilt from the whole World below.
+    const own=plantsOnly&&currentAssetSet()!=='new'&&!batches.hasBatch?.(FURNITURE_SHAPES_KEY)?this.ownPartPatches(state,world,cutaway,changed):undefined;
+    if(own){
+      if(!own.patches.length)return {...state,structures,packed};
+      if(!batches.patchFurnitureBatch(group,'furniture',own.patches,state.total,state.stamp))return;
+      this.spatialRanges.update(group,batches,own.segments.values(),state.total,own.dirty);
+      return {...state,stamp:batches.furnitureStamp()??state.stamp,segments:own.segments,structures,packed};
+    }
     // Every dirty zone in one partial build: its subjects are the structures
     // within reach; the complete World stays the context of every producer.
     const subjects=zoneSubjects(world,dirty,s=>structures.get(s.id)?.cells??structureCells(s));
