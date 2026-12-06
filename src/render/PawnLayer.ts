@@ -335,7 +335,10 @@ export class PawnLayer {
     this.selected=ids;
     if(!this.selectionMesh)return;
     const flags=this.selectionMesh.geometry.getAttribute('aSelected') as THREE.InstancedBufferAttribute;
-    this.pawnIds.forEach((id,i)=>flags.setX(i,ids.has(id)?1:0));flags.needsUpdate=true;
+    let any=false;
+    this.pawnIds.forEach((id,i)=>{const on=ids.has(id);if(on)any=true;flags.setX(i,on?1:0);});flags.needsUpdate=true;
+    // Rings scaled to nothing still cost one whole object submission per image.
+    this.selectionMesh.visible=any;
   }
   readonly group:THREE.Group;
   readonly time = uniform(0).setGroup(renderGroup);
@@ -611,6 +614,8 @@ export class PawnLayer {
       mesh.visible = true;
       geometry.instanceCount = Math.max(1, savedCount);
       if(effect){effect.visible=true;effect.geometry.instanceCount=Math.max(1,effect.geometry.instanceCount);}
+      // Hidden while nothing is selected: its program is still prepared here.
+      if(this.selectionMesh)this.selectionMesh.visible=true;
       mesh.parent?.add(stands);
       await prepare();
     } finally {
@@ -619,6 +624,7 @@ export class PawnLayer {
       geometry.instanceCount = savedCount;
       if(effect&&savedWear){effect.visible=savedWear.visible;effect.geometry.instanceCount=savedWear.count;}
       for(const restore of restoreUnions)restore();
+      this.setSelected(this.selected);
     }
   }
   private readonly travelKeys = new Map<number,string>();

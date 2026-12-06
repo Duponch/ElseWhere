@@ -325,3 +325,23 @@ test('Pawn shadow stamps follow override identity across scenes and restart for 
     expect(JSON.stringify(replacement.world)).toBe(replacement.exact);
   }finally{if(!oldDisposed)layer.dispose();replacement?.layer.dispose();a.dispose();b.dispose();}
 });
+test('the selection rings are submitted only while a colonist of the map is selected, and their program stays prepared',async()=>{
+  const {world,pawn,exact,layer}=setup();
+  try{
+    const rings=selection(layer);
+    expect(rings.visible).toBe(true); // setup selected the colonist
+    layer.setSelected(new Set());expect(rings.visible).toBe(false);
+    layer.setSelected(new Set([-7]));expect(rings.visible).toBe(false); // an id that is no colonist of this map
+    // The scene preparation compiles every program behind the loading screen: the hidden rings are part of it.
+    let prepared:boolean|undefined;
+    await layer.withBodyPipelineVariants(async()=>{prepared=rings.visible;});
+    expect(prepared).toBe(true);expect(rings.visible).toBe(false);
+    layer.setSelected(new Set([pawn.id]));expect(rings.visible).toBe(true);
+    await layer.withBodyPipelineVariants(async()=>{});expect(rings.visible).toBe(true);
+    // A selection made while the programs were being prepared is the one kept afterwards.
+    await layer.withBodyPipelineVariants(async()=>{layer.setSelected(new Set());});expect(rings.visible).toBe(false);
+    // A map update rewrites the batch for the selection it holds.
+    layer.setSelected(new Set([pawn.id]));layer.update(world,1,true);expect(rings.visible).toBe(true);
+    expect(JSON.stringify(world)).toBe(exact);
+  }finally{layer.dispose();}
+});

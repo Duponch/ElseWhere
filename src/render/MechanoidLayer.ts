@@ -1,4 +1,5 @@
 import { markShadowFamily } from './shadow-casters';
+import {actorEdgeBounds,bindRadius,cullByInstanceBounds} from './instance-view-culling';
 import type {CoreActorScene297} from '../bridge/core-phase-projection-297';
 import {ActorPlayback435} from './ActorPlayback435';
 import {WorldCoordinateGroup} from './WorldCoordinateGroup';
@@ -120,7 +121,7 @@ class MechanicalRaceBatch {
       If(absent,()=>{result.assign(pose.xyz);});
       return result;
     })();
-    const body=new THREE.Mesh(geometry,mat);body.name=`${this.kind} bodies and carcasses — original GPU rig`;body.frustumCulled=false;body.castShadow=true; markShadowFamily(body, 'animals');body.receiveShadow=true;
+    const body=new THREE.Mesh(geometry,mat);body.name=`${this.kind} bodies and carcasses — original GPU rig`;cullByInstanceBounds(body,actorEdgeBounds(()=>body.geometry as THREE.InstancedBufferGeometry,bindRadius(geometry.getAttribute('position') as THREE.BufferAttribute),3));body.castShadow=true; markShadowFamily(body, 'animals');body.receiveShadow=true;
     body.userData.mechKind=this.kind;
     const selection=pawnSelectionMesh(geometry,this);selection.name='Selected mechanical owners — shared trajectories';selection.visible=false;
     this.body=body;this.selection=selection;this.group.add(body,selection);

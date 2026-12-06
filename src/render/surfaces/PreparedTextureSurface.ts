@@ -116,7 +116,9 @@ export class PreparedTextureSurface {
   catch(error){const failures=[error];try{ownedJournal?.dispose();}catch(cleanup){failures.push(cleanup);}for(const resource of[ownedMaterial,ownedPastel])if(resource)try{resource.dispose();}catch(cleanup){failures.push(cleanup);}throw failures.length===1?error:new AggregateError(failures,'Prepared final surface construction cleanup');}
  }
  private resources(map:THREE.Texture):OwnedMaterialResourceSnapshot435{
-  const extra=this.options.resources;return{textures:[map,...(extra?.textures??[])],arrayTextures:[map,...(extra?.arrayTextures??[])],sharedGroups:extra?.sharedGroups??[],storage:extra?.storage??[],objectUniforms:[this.options.context.surfaceEncoding,this.scalarInkEnabled,this.scalarInkColor,...(extra?.objectUniforms??[])]};
+  // The Source representation samples the borrowed Pastel map itself: declared with the bank, or the
+  // command replay refuses every page drawn in that representation (the four vegetation pages on Yes).
+  const extra=this.options.resources;return{textures:[map,this.options.pastelTexture,...(extra?.textures??[])],arrayTextures:[map,...(extra?.arrayTextures??[])],sharedGroups:extra?.sharedGroups??[],storage:extra?.storage??[],objectUniforms:[this.options.context.surfaceEncoding,this.scalarInkEnabled,this.scalarInkColor,...(extra?.objectUniforms??[])]};
  }
  private refresh():void{
   if(this.closed)return;

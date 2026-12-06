@@ -58,6 +58,7 @@ import { growPawnBuffers } from './pawn-buffers';
 import {WildlifeBodyScale,WildlifeFrameState} from './wildlife-frame-state';
 import { pileSurfaces,pileIdentitySurfaces,type PileSurface } from './pile-surfaces';
 import { PAWN_MODEL_SCALE,WORLD_SCALE } from '../world/scale';
+import {actorEdgeBounds,bindRadius,cullByInstanceBounds,type InstanceViewReader} from './instance-view-culling';
 
 /** A stable small integer per pile owner kind, for numeric signatures. */
 const ownerCodes=new Map<string,number>();
@@ -360,6 +361,8 @@ class SpeciesRig {
   get presentationTime():number {return this.time.value;}
   get strokeBuffer():THREE.StorageBufferAttribute {return this.strokeOwner?.buffer??this.sharedModel.strokes.buffer;}
   get strokeIrregularity():number {return this.strokeOwner?.irregularity.value??0;}
+  /** What each animal of this species can draw, for the view test of the body and of its wear overlay. */
+  private readonly viewBounds:InstanceViewReader;
   private readonly restingHeight:number;
   private readonly restingRadius:number;
   private animals:VisualAnimal[]=[];
@@ -404,7 +407,7 @@ class SpeciesRig {
     const pastelFromSample=(sample:THREE.Node<'vec4'>)=>withBlood(baseColor.mul(sample.a.mul(1.08)).add(sample.rgb));
     this.pastelSourceTexture=surfaceTexture;this.pastelFromSample=pastelFromSample;
     this.bodyBakeOptions=surfacePosition=>({context:graphics,base:baseColor,pastel:pastelFromSample(texture(surfaceTexture,surfaceUv.zw)),faceUv:surfaceUv.xy,profile,pigmentDomain:'game-static78',includeGeneric:true,gouacheTransform:withBlood,surfacePosition,stroke:canonicalStroke(surfacePosition)});
-    this.mesh=new THREE.Mesh(geometry,this.texturedMaterial);program.binder.attach(this.mesh,this);this.bodyAtlas=new ActorAtlasOwner({key:'animal-full-body:'+this.species+':'+this.mesh.uuid,kind:'animal',context:graphics,readPort:()=>this.bodySurfaceBakeSource(),ownerCount:()=>(this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount,changed:()=>this.selectSurfaceMaterial(),configure:material=>{configure?.(actorExplorationMaterial256(material));}});this.selectSurfaceMaterial();this.mesh.name=`Wild ${this.species} — GPU rig`;this.mesh.frustumCulled=false;this.mesh.castShadow=true; markShadowFamily(this.mesh, 'animals');this.mesh.receiveShadow=true;this.flames=attachedFireMesh(this.mesh.geometry,this,.6,this.animationDetail,program.fire);program.binder.attach(this.flames,this);
+    this.mesh=new THREE.Mesh(geometry,this.texturedMaterial);program.binder.attach(this.mesh,this);this.bodyAtlas=new ActorAtlasOwner({key:'animal-full-body:'+this.species+':'+this.mesh.uuid,kind:'animal',context:graphics,readPort:()=>this.bodySurfaceBakeSource(),ownerCount:()=>(this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount,changed:()=>this.selectSurfaceMaterial(),configure:material=>{configure?.(actorExplorationMaterial256(material));}});this.selectSurfaceMaterial();this.mesh.name=`Wild ${this.species} — GPU rig`;this.viewBounds=actorEdgeBounds(()=>this.mesh.geometry as THREE.InstancedBufferGeometry,bindRadius(position));cullByInstanceBounds(this.mesh,this.viewBounds);this.mesh.castShadow=true; markShadowFamily(this.mesh, 'animals');this.mesh.receiveShadow=true;this.flames=attachedFireMesh(this.mesh.geometry,this,.6,this.animationDetail,program.fire);program.binder.attach(this.flames,this);
     this.selection=pawnSelectionMesh(this.mesh.geometry as THREE.InstancedBufferGeometry,this);this.selection.visible=false;
     (this.selection.geometry as THREE.InstancedBufferGeometry).instanceCount=0;
     this.slaughter=animalSlaughterMarker(this.mesh.geometry as THREE.InstancedBufferGeometry,this,style,this.slaughterHeight,this.bodyProgram.slaughter);this.bodyProgram.binder.attach(this.slaughter,this);
@@ -432,7 +435,7 @@ class SpeciesRig {
       const wear=temporary.userData.origamiWear;if(!(wear instanceof THREE.InstancedBufferGeometry))throw Error('Actual animal physical-wear geometry missing');geometry=wear;
       for(const[name,a]of Object.entries(this.mesh.geometry.attributes))if(a instanceof THREE.InstancedBufferAttribute||a instanceof THREE.InterleavedBufferAttribute&&a.data instanceof THREE.InstancedInterleavedBuffer)geometry.setAttribute(name,a);geometry.instanceCount=(this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount;geometry.userData.animationCache=this.animationCache;
       const wearProgram=this.bodyProgram.acquireWear(graphics);releaseProgram=wearProgram.release;
-      effect=new THREE.Mesh(geometry,wearProgram.material);this.bodyProgram.binder.attach(effect,this);effect.name=`Wild ${this.species} — optional physical paint wear`;effect.frustumCulled=false;effect.castShadow=false;effect.receiveShadow=true;effect.userData.origamiTexturesEnabled=this.texturesEnabled;
+      effect=new THREE.Mesh(geometry,wearProgram.material);this.bodyProgram.binder.attach(effect,this);effect.name=`Wild ${this.species} — optional physical paint wear`;cullByInstanceBounds(effect,this.viewBounds);effect.castShadow=false;effect.receiveShadow=true;effect.userData.origamiTexturesEnabled=this.texturesEnabled;
       releaseGeometry=graphics.trackWearGeometry(geometry);releaseObject=graphics.trackEdgeObject(effect,'wear');this.origamiWear=effect;this.mesh.add(effect);
       // This optional real producer adds a nested child after the fixed
       // world-coordinate rig was admitted. Settle that child without reopening

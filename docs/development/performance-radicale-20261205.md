@@ -393,6 +393,64 @@ Tests : typage vert. Nouveaux : `tests/held-frame-resume.test.ts` (6 cas : repri
 
 **Contrôle de présentation.** Il a d'abord refusé le minage (« soumission sans image », « acteur discontinu ») : il observait chaque image au retour du rappel d'animation, alors que l'image reprise est dessinée juste après ce retour, dans la même tâche. Son point d'observation suit maintenant l'image réellement dessinée (`scripts/harvest-sync-bench.mjs` : une image retenue est observée à sa reprise, ou au début de l'image suivante si rien ne l'a reprise) ; les règles de qualification ne changent pas (une soumission par image, continuité prouvée sur les poses soumises). Minage qualifié (10 043 images, intervalle maximal 54,8 ms), abattage qualifié (9 983 images, 47,6 ms), machine chargée.
 
+### Huitième lot, le 6 décembre : le rendu à ×1, ce qui est soumis pour rien
+
+Après le septième lot, Saf constate que les à-coups des publications sont « plus ou moins réglés » et demande d'optimiser le rendu. C'est aussi ce que dit la mesure : à ×1, la vitesse où le joueur passe presque tout son temps, **le rendu occupe 79 % du temps de travail du fil d'affichage** (686 à 698 ms par seconde sur ≈ 870), la préparation de chaque image hors rendu ≈ 11 %, les publications ≈ 6 % (application 33 ms/s, adoption 16 ms/s), l'interface 2,5 %. Rendre les publications encore moins chères ne peut donc plus jouer que sur ces 6 %.
+
+**Où part le rendu** (profil du fil d'affichage à ×1, build du lot 7, parts du temps de travail) : 42,6 % dans `_renderObjectDirect`, le chemin « objet » de Three.js, payé pour chaque dessin qui ne passe pas par le rejeu de commandes (liaisons 15,1 %, envoi du dessin 7,1 %, nœuds 5,3 %, géométries 4,3 %, recherche de l'objet de rendu 4,1 %, pipelines 1,7 %) ; passe d'ombres 9,9 % ; fond de la pièce 5,1 % ; tri des objets 4,3 % ; interface 4,0 % ; matrices 3,3 % ; sortie couleur 3,2 %. Hors rendu : poses de la faune 4,05 %, trajets des colons 1,57 %.
+
+**Recensement des dessins** (sonde `draw-census-probe.js`, vue du banc) : 81,5 dessins par image passent par le chemin objet (passe principale, plus la passe d'ombres à 60 Hz), à ≈ 55 µs pièce ; le rejeu n'en rejoue que ≈ 14, à un coût par dessin ≈ 3,4 fois plus bas. Dans ces 81,5 :
+
+- **les 24 lots d'espèces animales et les 2 lots de mécanoïdes étaient soumis aux deux passes à chaque image**, alors que 7 espèces seulement ont un animal dans la vue. Leurs corps sont placés par leur programme de sommets (arête de marche confirmée, pose) : Three.js ne sait pas les borner, ils étaient donc marqués « jamais triés » (`frustumCulled=false`) ;
+- les quatre pages compilées de végétation (274 716 sommets) étaient refusées par le rejeu à chaque image (`program:resource-not-declared`, détail `texture-binding-value`) : leur matière lit la carte Pastel empruntée à la couche des ressources, que la surface préparée ne déclarait pas ;
+- l'anneau de sélection des colons était soumis à chaque image, réduit à rien par son programme quand aucun colon n'est sélectionné (les anneaux de la faune et des mécanoïdes se masquent déjà).
+
+**Les trois coupes.**
+
+1. **Un lot d'acteurs n'est soumis à une passe que si l'un de ses individus peut la toucher** (`src/render/instance-view-culling.ts`). Three.js r186 demande `intersectsFrustum` à chaque maillage, une fois par passe, avec le volume de cette passe (la vue, puis la carte d'ombres) : `cullByInstanceBounds` y répond en lisant les flux d'instances que le programme lit lui-même. Pour un acteur (`actorEdgeBounds`), la sphère couvre le corps aux deux bouts de son arête (`aFrom`, `aTo`), aux deux ancres d'un corps porté quand `aCorpseHandoff` est posé, grossi de sa croissance (`aScale`) : deux fois le rayon du modèle au repos (une partie tournée autour d'un pivot intérieur au corps : tête baissée, corps couché ou porté sur l'épaule) plus 2 m de marge pour les gestes ajoutés par le programme (3 m pour les mécanoïdes). La géométrie est relue à chaque question (un lot agrandi la remplace), et une passe qui coupe le tri (compilation des programmes, préparation des ombres) soumet toujours tout : chaque espèce garde ses pipelines prêts. Le voile d'usure d'une espèce suit la même réponse. La passe d'ombres garde son propre volume, plus large que la vue : une bête hors champ dont l'ombre peut entrer dans l'image est encore dessinée dans la carte d'ombres.
+2. **La carte Pastel empruntée est déclarée avec la banque de la surface préparée** (`PreparedTextureSurface.resources`). Les quatre pages de végétation sont acceptées par le rejeu, avec leurs uniformes d'objet restés vivants (`liveObjectInputs`). À ×1 seulement pour un dessin isolé dans la liste : le rejeu des dessins isolés est limité à ×1 depuis le 3 décembre.
+3. **L'anneau de sélection des colons n'est soumis que si un colon de la carte est sélectionné** ; son programme reste préparé derrière l'écran de chargement (`withBodyPipelineVariants`).
+
+**Ce que cela retire** (vue du banc, ×1) : 81,5 → 54,4 dessins par image sur le chemin objet avec la coupe 1 (espèces dans la passe principale 24 → 7, plus le raton laveur par moments ; 8 espèces ne passent plus que par la carte d'ombres ; 8 espèces et les deux lots de mécanoïdes ne sont plus soumis du tout) ; 49,8 avec les coupes 2 et 3 (les pages de végétation n'y passent plus que pour la carte d'ombres, l'anneau n'y est plus), et ≈ 14 → 17,9 dessins rejoués par image.
+
+**Mesures.** Machine chargée pendant toute la séance (un jeu tournait à côté) : seules les paires alternées comptent, et les images par seconde d'un moment à l'autre ne se comparent pas. Trois paires de 20 s par vitesse, lot 7 → coupe 1.
+
+| Lot 7 → coupe 1 | ×1 | ×3 | ×6 |
+|---|---|---|---|
+| Images/s | 125 → 163 ; 136 → 141 ; 134 → 159 | 105 → 114 ; 115 → 130 ; 111 → 138 | 113 → 121 ; 116 → 135 ; 117 → 146 |
+| Rendu par image, moyenne (ms) | 5,58 → 4,02 ; 5,03 → 4,68 ; 5,13 → 4,09 | 6,25 → 5,56 ; 5,66 → 4,76 ; 5,61 → 4,54 | 5,90 → 5,30 ; 5,76 → 4,71 ; 5,63 → 4,31 |
+| Travail par image, moyenne (ms) | 7,02 → 5,25 ; 6,43 → 6,13 ; 6,55 → 5,37 | 8,09 → 7,39 ; 7,37 → 6,42 ; 7,63 → 6,10 | 7,62 → 7,01 ; 7,44 → 6,26 ; 7,29 → 5,78 |
+| Images ordinaires tenues en un rafraîchissement (240 Hz) | 37 → 73 % ; 50 → 55 % ; 48 → 69 % | 29 → 35 % ; 36 → 52 % ; 37 → 57 % | 30 → 37 % ; 30 → 48 % ; 34 → 59 % |
+| Trou d'image médian d'une application (ms) | 37,6 → 33,3 ; 37,5 → 37,6 ; 37,4 → 29,3 | 45,8 → 45,9 ; 41,8 → 41,7 ; 41,7 → 41,7 | 50,0 → 58,3 ; 58,5 → 50,1 ; 70,9 → 66,5 |
+| Macro-ticks publiés par seconde | 6,0 → 6,0 (trois fois) | 16,7 → 17,5 ; 17,8 → 18,0 ; 18,0 → 17,9 | 26,6 → 22,9 ; 26,9 → 24,8 ; 27,8 → 29,3 |
+
+Puis trois paires coupe 1 → lot complet (coupes 2 et 3 ajoutées) :
+
+| Coupe 1 → lot complet | ×1 | ×3 | ×6 |
+|---|---|---|---|
+| Images/s | 157 → 138 ; 141 → 150 ; 146 → 152 | 139 → 125 ; 109 → 125 ; 129 → 126 | 142 → 132 ; 130 → 133 ; 135 → 133 |
+| Rendu par image, moyenne (ms) | 4,19 → 4,83 ; 4,67 → 4,34 ; 4,52 → 4,33 | 4,49 → 4,84 ; 5,76 → 5,00 ; 4,84 → 4,94 | 4,46 → 4,76 ; 4,89 → 4,71 ; 4,70 → 4,74 |
+| Travail par image, moyenne (ms) | 5,48 → 6,30 ; 6,11 → 5,72 ; 5,91 → 5,66 | 6,04 → 6,62 ; 7,76 → 6,72 ; 6,55 → 6,68 | 5,98 → 6,38 ; 6,50 → 6,32 ; 6,27 → 6,36 |
+| Macro-ticks publiés par seconde | 6,0 → 6,0 ; 6,0 → 6,0 ; 6,0 → 6,1 | 17,6 → 18,0 ; 17,3 → 17,8 ; 17,8 → 18,1 | 27,5 → 26,3 ; 26,3 → 26,4 ; 26,2 → 25,5 |
+
+- **Coupe 1, à ×1 : le rendu d'une image coûte 7 à 28 % de moins** (les trois paires dans le même sens) et les images par seconde montent dans les trois paires (+4 %, +19 %, +30 %). Le fil d'affichage reste occupé à 86–88 % : le temps rendu sert à dessiner plus d'images, l'écran étant à 240 Hz.
+- Coupe 1, même sens à ×3 (rendu −11 à −19 %) et à ×6 (−10 à −23 %).
+- **Coupes 2 et 3 : aucun gain établi.** À ×1 deux paires sur trois vont dans le bon sens (rendu −4 et −7 %) et une dans l'autre (+15 %) ; le gain attendu (cinq dessins par image de moins sur le chemin objet, ≈ 0,2 ms) est sous le bruit de cette machine chargée. Elles sont gardées pour ce qu'elles retirent de façon certaine (compteurs ci-dessus), l'image étant identique.
+- Les publications ne changent pas : le trou d'image d'une application reste de 29 à 38 ms à ×1.
+- **Débit de simulation à ×6 : −14 %, −8 %, +5 % dans les paires de la coupe 1**, puis 26,2 à 27,5 macro-ticks/s pour ce même build une demi-heure plus tard (26,6 à 27,8 pour le lot 7). Le Worker de jeu est le même fichier, à l'octet près, dans les deux builds (`simulation.worker-CohSO6NR.js`) : l'écart vient de la machine (le Worker est saturé à ×6 et partage les cœurs avec le jeu qui tournait). Rien d'établi dans un sens ni dans l'autre ; à refaire machine au calme, comme l'écart du septième lot.
+- **Le gain dépend de la vue.** Il vient des espèces qui ne sont pas à l'écran : une vue très éloignée qui montre toute la carte ne gagne rien, et la passe d'ombres dessine encore les espèces proches de la vue.
+
+**Rien ne disparaît de l'image.**
+
+- Tri par individu (`cull-verify-probe.js`, coupe 1, 12 s par vitesse) : à chaque « non » rendu à Three.js, les poses que la couche annonce elle-même pour cette espèce (les mêmes arêtes que le programme) sont testées contre les plans du volume de cette passe. 120 159 « non », 365 039 poses vérifiées, **aucune pose dans un volume refusé**. En pause, image de 1 440 × 1 000 lue avec le tri puis sans (`frustumCulled=false` sur chaque lot, ombres redessinées) : aucun pixel différent.
+- Pages rejouées (`replay-verify-probe.js`, build final) : en pause, image lue rejeu actif, rejeu coupé, puis réactivé (les compteurs du rejeu prouvent le chemin de chaque capture : 16 dessins rejoués, puis 0, puis 16) : aucun pixel du monde ne diffère ; le seul écart est le compteur d'images en haut à droite (110 pixels dans un rectangle de 9 × 13). Une page retouchée (croissance, arbre abattu) est réenregistrée par le chemin objet, qui envoie ses tampons (`ownedProducer435.dirty`) : `gpu-verify-probe.js` relit les tampons des pages et des touffes aux trois vitesses, 45 relectures, 2 101 tampons, 2,1 milliards de mots, **aucun mot périmé**, mot faussé exprès retrouvé 44 fois sur 44.
+
+**Ce qui reste sur le chemin objet** (≈ 50 dessins par image à ×1, vue du banc) : les espèces à l'écran (deux passes), les colons et leurs charges, les cultures (3), murs, portes, pales d'éolienne, une page statique non texturée, une vingtaine de dessins uniques de la passe principale (sol, nuages, herbe, touffes, saleté, zones, bordures de culture, fumée, particules, barres d'action, flammes, composite de l'interface), et la passe d'ombres (≈ 31 dessins par passe, 0,4 passe par image). Le rejeu ne sert que la passe principale et les trois familles déclarées.
+
+Tests : typage vert. Nouveaux : `tests/instance-view-culling.test.ts` (5 cas : un lot n'est soumis qu'aux passes qu'un de ses individus peut toucher ; la sphère d'un acteur couvre les deux bouts de son arête, sa croissance, les ancres d'un corps porté seulement quand elles sont posées, et relit une géométrie remplacée ; rayon du modèle au repos ; tirage déterministe de 400 vues, tout ce qu'un corps peut dessiner dans une vue garde son lot ; vraie `WildlifeLayer` avec lièvres, cerfs, canard et écureuil : lots triés, gardés pour une vue sur chaque animal, écartés pour une vue dégagée de 25 m, poses annoncées par la couche à l'intérieur de ce que le lot demande, un animal en marche porte la demande), et un cas dans `tests/pawn-native-pipeline-v331.test.ts` (l'anneau n'est soumis que si un colon de la carte est sélectionné, son programme reste préparé, une sélection faite pendant la préparation est celle qui reste). Suite des couches de rendu, des acteurs, des surfaces préparées, du rejeu et du compilateur statique : 258 fichiers verts sur 266 (1 445 cas, 1 429 verts). Les huit autres : les mêmes 13 cas de comptes de sommets qu'aux lots précédents (masses, épées, lances, armures de forge, ceinture utilitaire, cinq fichiers) et trois dépassements du minuteur de 240 s sur la machine chargée (`furniture-resident-presentation`, déjà à la limite au septième lot ; `wildlife-root-tweener297` et `wildlife-root-body-boundary297`, hors minuteur sur cette machine depuis avant le cinquième lot, leurs portages 298 passent).
+
+**Contrôle de présentation.** Abattage qualifié (10 012 images, intervalle maximal 34,6 ms). **Minage refusé, deux fois avec le lot et deux fois sans** (les quatre fichiers source du lot mis de côté le temps de deux passages sur le code du lot 7, puis remis), dans le même quart d'heure, machine chargée. Trois des quatre refus sont le même fait, au même instant du jeu (tick ≈ 2156, ≈ 0,9 s après le premier passage à ×6) : deux applications s'enchaînent (32 à 48 ms puis 21 à 28 ms) et l'horloge d'affichage rejoint son avance d'un coup, 5,0 à 6,5 ticks en une image, un colon se déplaçant alors de 0,6 à 1,3 m ; le quatrième est une image de 39 ms au même instant. C'est la règle de `MotionTimeline` : un excès est joué 20 % plus vite pendant au plus 600 ms (`FINE_BURST_MAX_MS297`), soit 4,3 ticks à ×6 (≈ 120 ms de retard) ; au-delà, l'affichage saute. Le passage refusé du quatrième lot montre le même saut (2156,0 → 2161,0), et les passages qualifiés un écart d'un tick au même endroit. Hypothèse, non vérifiée : depuis le septième lot, l'image qui porte une application contient aussi son rendu, donc une tâche plus longue pendant laquelle les messages du Worker s'accumulent ; la charge de la machine ferait le reste. Le lot n'entre pas dans ce chemin (ni le tri des lots d'acteurs ni le rejeu ne touchent l'horloge ou l'application). À refaire machine au calme ; si le saut y reste, la suite est du côté de ces deux applications enchaînées ou de la borne de 600 ms, pas du rendu.
+
 ## 4. Plan du chantier
 
 Trois axes, dans l'ordre du ressenti. Chaque étape se mesure sur Yes aux trois vitesses avec les deux bancs.
@@ -415,11 +473,12 @@ Cible : aucune image de plus de 16 ms due à une publication ; publication ≤ 8
 
 Cible : ×6 tenu sur Yes avec 30 % de marge (≤ 19 ms par macro-tick).
 
-**Axe C — soumettre moins au GPU** (images par seconde)
+**Axe C — soumettre moins au GPU** (images par seconde ; à ×1 le rendu fait 79 % du travail du fil d'affichage)
 
-1. Étendre le rejeu de commandes aux 63 dessins qui passent encore par le chemin objet de Three.js (passe d'ombres comprise).
-2. Ombres : carte statique conservée, acteurs redessinés seuls.
-3. Si nécessaire : passes instanciées soumises directement en WebGPU.
+1. Ne pas soumettre ce qui ne se voit pas. Huitième lot : les lots d'acteurs (faune, mécanoïdes) ne sont soumis à une passe que si un individu peut la toucher, l'anneau de sélection des colons se masque sans sélection ; 81,5 → 49,8 dessins par image sur le chemin objet à ×1 dans la vue du banc, rendu d'une image −7 à −28 % à ×1 (trois paires, machine chargée). Il reste le test de la passe d'ombres (une bête hors champ n'y sert que si son ombre atteint la vue : ≈ 3 dessins par image) et les poses de la faune recalculées à chaque image pour des espèces hors champ (4 % du fil d'affichage).
+2. Étendre le rejeu de commandes aux ≈ 50 dessins qui passent encore par le chemin objet de Three.js. Fait au huitième lot pour les quatre pages de végétation (à ×1). Restent, par poids : la passe d'ombres (≈ 31 dessins par passe, 0,4 passe par image ; le rejeu ne sert que la passe principale), les lots vivants (espèces à l'écran, colons, charges, cultures : il faut que le rejeu envoie lui-même leurs flux d'instances modifiés, ce que fait aujourd'hui le chemin objet), et la vingtaine de dessins uniques de la passe principale.
+3. Ombres : carte statique conservée, acteurs redessinés seuls.
+4. Si nécessaire : passes instanciées soumises directement en WebGPU.
 
 Cible : ≥ 200 images/s à ×1 sur Yes.
 
@@ -447,6 +506,7 @@ node scripts/perf-client-publication-summary.mjs tmp/perf-radical/client.json
 # Sonde de page : PERF_PAGE_PROBE=<fichier.js> (script injecté ; le résultat de window.__probe() est rangé par vitesse dans le rapport) ; PERF_SCREENSHOT=<fichier.png> (capture après chaque vitesse)
 # Sondes du sixième lot, sous tmp/perf-radical/exp/ : apply-probe.js (étapes de l'application), furn-probe.js (reconstructions du mobilier, lues par furnpairs.cjs), verify-probe.js (recalcul complet après chaque mise à jour) ; applydist.cjs donne la distribution des applications d'un rapport
 # Septième lot : imagegaps.cjs <passages> (intervalles entre images dessinées et trou d'image par application, depuis un rapport ordinaire) ; image-probe.js lu par imageprobe.cjs (préparations des surfaces) ; render-probe.js lu par renderprobe.cjs et uploads.cjs (premier rendu après une application : envois par tampon, textures, dessins) ; gpu-verify-probe.js (relit les tampons de la carte graphique et les compare à la mémoire) ; source-change-probe.js (ce qui change dans les sources de végétation et les plages en attente des pages)
+# Huitième lot : rendercost.cjs <passages> (images/s, travail et rendu par image, part des images ordinaires tenues en un rafraîchissement) ; draw-census-probe.js (dessins du chemin objet par passe, espèces dans la vue) ; cull-verify-probe.js (chaque refus d'un lot d'acteurs vérifié contre les poses de la couche, pixels avec et sans tri) ; replay-verify-probe.js (dessins restants du chemin objet, compteurs du rejeu, pixels rejeu actif / coupé) ; opaque-probe.js (refus du rejeu et leur motif)
 # Ramasse-miettes du fil d'affichage : PERF_GC=1 (phases, plus longs ramassages, piles d'allocation), PERF_GC_LIVE=1 (objets encore vivants)
 PERF_GC=1 PERF_LOCAL_BUILD=E:/Code/RimWorld/tmp/perf-radical/build node scripts/perf-client-publication.mjs 5391 /yes.json 75 6 tmp/perf-radical/client-gc.json
 
