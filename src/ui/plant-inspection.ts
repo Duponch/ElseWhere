@@ -1,6 +1,7 @@
 import {plantCompletelyIgnoresFertility256} from '../sim/plant-substrate-256';
 import {isCavePlant256} from '../sim/cave-flora-256';
 import {effectivePlantAgeCore256} from '../sim/initial-plant-age-256';
+import {plantAgeAt} from '../sim/plant-life-clock';
 import { floraDefinition } from '../sim/biome-flora';
 import {FLORA_DEFINITIONS} from '../sim/biome-flora';
 import {isForestrySpecies291,type GrowingPlant291} from '../sim/forestry-content-291';
@@ -33,7 +34,7 @@ export function plantInspection(world:World,plant:Resource):string {
   if(plantResting(calendarTick(world)))constraints.push('Repos nocturne');
   const cave=isCavePlant256(plant.species,world.schemaVersion)||plant.species==='timbershroom';
   if(cave){let cache=lightCaches.get(world);if(!cache){cache=new LightEnvironmentCache();lightCaches.set(world,cache);}const exposure=cache.read(world).lightAtIgnoringCavePlants(plant);constraints.push(exposure>0?'Plante de grotte · dépérit au soleil ou à la lumière artificielle':'Plante de grotte · pousse dans l’obscurité');}
-  if(plant.plantLife?.initialAgeCore!==undefined)constraints.push(`Âge : ${(effectivePlantAgeCore256(plant.plantLife)/60000).toFixed(1)} jours`);
+  if(plant.plantLife?.initialAgeCore!==undefined)constraints.push(`Âge : ${(effectivePlantAgeCore256({initialAgeCore:plant.plantLife.initialAgeCore,age:plantAgeAt(plant.plantLife,world.tick)})/60000).toFixed(1)} jours`);
   const light=plantLight(world,plant),minGlow=plant.kind==='daylily'?.3:.51;if(!cave&&light<=minGlow)constraints.push('Lumière insuffisante');else if(plant.growthLight==='artificial-full')constraints.push('Lumière horticole 100 %');
   if(factor<1)constraints.push(`Température ${temperature.toFixed(1)} °C · Croissance thermique ${Math.round(factor*100)} %`);
   if(isPlant(plant)) {

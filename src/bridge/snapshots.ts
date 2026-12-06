@@ -203,6 +203,7 @@ import { validComponentWorkShape } from '../sim/component-work.ts';
 import { floorAvailable } from '../sim/flooring.ts';
 import { sterileMaterialsUnlocked } from '../sim/research.ts';
 import { validPlantLife } from '../sim/plant-life-save.ts';
+import { ordinaryPlantClock } from '../sim/plant-life-clock.ts';
 import { validCropBlight } from '../sim/plant-blight-save.ts';
 import { validDeepResearchTransport,validHospitalSupportTransport,validateResearch,validMedicineResearchTransport,validPenoxycylineResearchDomain337 } from '../sim/research-save.ts';
 import {DRUG_RECIPES_395,isDrugRecipe395,drugRecipeInVersion395,validDrugIngredients395} from '../sim/core-drugs-395.ts';
@@ -1043,6 +1044,14 @@ export class SnapshotEncoder<SparseStructures extends boolean = false> {
   /** Public default always performs complete value discovery. A fixed Worker
    * may own a separate subclass; no packet/boolean changes this authority. */
   protected trackNaturalInputs=false;
+  /** Fixed game Worker only. An ordinary plant whose clock alone advanced
+   * (age, darkTicks, nextCheck) is not published: on a large map that was
+   * thousands of rows per publication that no display reader uses. The
+   * receiver keeps the record of the row's last complete publication and
+   * reads the age with `plantAgeAt`; this cache still follows every clock,
+   * so growth tuples and later comparisons are unchanged. Replanted trees
+   * with a paused clock keep their `life` tuples. */
+  protected elidesOrdinaryPlantClock=false;
   protected naturalInputsUnchanged=false;
   protected createTileCache():TileSnapshotCache {return new TileSnapshotCache();}
   /** Closed Worker hook only. Public encoders always discover every value. */
@@ -1123,6 +1132,7 @@ export class SnapshotEncoder<SparseStructures extends boolean = false> {
     const upserted: Resource[] = [];
     const growthValues:number[]=[],growthUpdates:Resource[]=[];
     const lifeValues:number[]=[],lifeUpdates:Resource[]=[];
+    let silentLife:Resource[]|undefined;
     const resourceCandidates=this.resourceCandidates(world);
     const residentMembership=resourceCandidates?.membership;
     let nextOrder: Resource[] | undefined = !residentMembership&&world.resources.length !== this.orderedResources.length ? [] : undefined;
@@ -1157,7 +1167,9 @@ export class SnapshotEncoder<SparseStructures extends boolean = false> {
         }else if(this.plantLifeDelta&&!sameBase&&previous!==undefined&&plantLifeOnlyChange(previous,resource)){
           // The age record advances for every plant at its own long tick: three
           // numbers instead of the complete identity, and no base change.
-          const life=resource.plantLife!;lifeValues.push(resource.id,life.age,life.darkTicks,life.nextCheck);lifeUpdates.push(copy);
+          const life=resource.plantLife!;
+          if(this.elidesOrdinaryPlantClock&&ordinaryPlantClock(life))(silentLife??=[]).push(copy);
+          else{lifeValues.push(resource.id,life.age,life.darkTicks,life.nextCheck);lifeUpdates.push(copy);}
         }else upserted.push(copy);
         if (sameSlot&&!residentMembership) this.orderedResources[index] = copy;
         cached = copy;
@@ -1189,6 +1201,7 @@ export class SnapshotEncoder<SparseStructures extends boolean = false> {
       for (const resource of lifeUpdates) this.resources.set(resource.id, resource);
       if (nextOrder) this.orderedResources = nextOrder;
     }
+    if(silentLife)for(const resource of silentLife)this.resources.set(resource.id,resource);
     const pileUpserts:MaterialPile[]=[];
     const rotValues:number[]=[],rotUpdates:MaterialPile[]=[];
     const pileCandidates=this.pileCandidates(world),pileMembership=pileCandidates?.membership,pileRows=pileCandidates?.rows??world.piles;

@@ -25,10 +25,11 @@ function mesh(layer:AnimalCargoLayer282){const body=layer.group.children.find((o
 function matrixClose(actual:THREE.Matrix4,expected:THREE.Matrix4){for(let i=0;i<16;i++)expect(Math.abs(actual.elements[i]!-expected.elements[i]!),`matrix component${i}`).toBeLessThan(2e-6);}
 
 describe('real animal cargo batch attachment, typed record projection without simulation',()=>{
- it('reuses the warmed draw owners in order and retires spares before allocating a larger draw',()=>{
+ it('reuses the warmed draw owners in order and holds several carriers of one variant in the same draw',()=>{
   const layer=new AnimalCargoLayer282(),animal=actor('cougar'),records=snapshot(animal);
   try{
-   const warmed=layer.group.children.filter((o):o is THREE.InstancedMesh=>o instanceof THREE.InstancedMesh);
+   const draws=()=>layer.group.children.filter((o):o is THREE.InstancedMesh=>o instanceof THREE.InstancedMesh);
+   const warmed=draws();
    expect(warmed.length).toBeGreaterThan(2);
    const placeholder=warmed[0]!.geometry,firstMatrix=warmed[0]!.instanceMatrix;
    const restore=layer.prepareForCompile();
@@ -46,13 +47,41 @@ describe('real animal cargo batch attachment, typed record projection without si
    expect(first.visible).toBe(false);expect(first.count).toBe(1);
    records.piles[0]!.quantity=16;layer.update(records);layer.present({cpuPoseForId:()=>pose});
    expect(warmed[1]!.count).toBe(1);expect(warmed[0]!.count).toBe(0);expect(warmed[1]!.geometry).not.toBe(placeholder);
+   // A second carrier of the same variant joins the warmed draw: r186 would
+   // build the painted material again for a new InstancedMesh.
    const other=actor('labrador-retriever');other.id=272;other.haul={phase:'holding',carryPileId:813,sinceCore:17};
    records.wildlife!.animals.push(other);
    records.piles.push({...records.piles[0]!,id:813,owner:{type:'inventory',pawnId:other.id}});
    layer.update(records);layer.present({cpuPoseForId:()=>pose});
-   const grown=layer.group.children.filter((o):o is THREE.InstancedMesh=>o instanceof THREE.InstancedMesh).find(draw=>draw.count===2);
-   expect(grown).toBeDefined();expect(warmed).not.toContain(grown);
-   expect(warmed.slice(1).every(draw=>draw.parent===null)).toBe(true);
+   expect(warmed[1]!.count).toBe(2);expect(draws()).toEqual(warmed);expect(layer.stats.drawBuilds).toBe(0);
+   expect(warmed.slice(2).every(draw=>draw.parent===layer.group&&!draw.visible&&draw.count===0)).toBe(true);
+  }finally{layer.dispose();}
+ });
+ it('gives the draw of a variant no animal carries to a new variant, and builds a draw only when every owner is busy',()=>{
+  const layer=new AnimalCargoLayer282(),animal=actor('cougar'),records=snapshot(animal);
+  try{
+   const draws=()=>layer.group.children.filter((o):o is THREE.InstancedMesh=>o instanceof THREE.InstancedMesh);
+   const warmed=draws(),carry=(quantity:number)=>{records.piles[0]!.quantity=quantity;layer.update(records);layer.present({cpuPoseForId:()=>pose});return draws().find(draw=>draw.count===1)!;};
+   // One variant after another: each spare, in order.
+   const used=warmed.map((_,i)=>carry(1+i));
+   expect(used).toEqual(warmed);expect(layer.stats.drawBuilds).toBe(0);expect(layer.stats.drawReuses).toBe(0);
+   // The pool is spent: the next variant takes the oldest idle variant's owner,
+   // with its own body, and the scene keeps the same draws.
+   const bodies=warmed.map(draw=>draw.geometry),reused=carry(40);
+   expect(reused).toBe(warmed[0]);expect(reused.geometry).not.toBe(bodies[0]);expect(reused.name).toBe('Animal cargo282 — wood');
+   expect(draws()).toEqual(warmed);expect(layer.stats.drawBuilds).toBe(0);expect(layer.stats.drawReuses).toBe(1);
+   expect(warmed.slice(1).every((draw,i)=>draw.geometry===bodies[i+1]&&draw.count===0&&!draw.visible)).toBe(true);
+   // A variant seen again after losing its owner is simply another new variant.
+   expect(carry(1)).toBe(warmed[1]);expect(layer.stats.drawReuses).toBe(2);expect(layer.stats.drawBuilds).toBe(0);
+   // Every owner busy at once: only then is a draw built.
+   records.wildlife!.animals=[];records.piles=[];
+   for(let i=0;i<=warmed.length;i++){
+    const carrier=actor('cougar');carrier.id=300+i;carrier.haul={phase:'holding',carryPileId:900+i,sinceCore:17};records.wildlife!.animals.push(carrier);
+    records.piles.push({id:900+i,kind:'wood',item:'wood',quantity:50+i,owner:{type:'inventory',pawnId:carrier.id}});
+   }
+   layer.update(records);layer.present({cpuPoseForId:()=>pose});
+   expect(layer.stats.activeBatches).toBe(warmed.length+1);expect(layer.stats.drawBuilds).toBe(1);
+   expect(draws().filter(draw=>draw.count===1)).toHaveLength(warmed.length+1);expect(warmed.every(draw=>draw.count===1&&draw.parent===layer.group)).toBe(true);
   }finally{layer.dispose();}
  });
  it('skips all carrier pose sampling for an unchanged rendered token and resumes on clock, posture or LOD publication',()=>{

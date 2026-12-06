@@ -95,6 +95,8 @@ type NaturalCommit={world:World;epoch:number;revision:number;tick:number;schema:
 /** Fixed entry only. A sidecar is computed before encode exposes its packet. */
 class FixedPresentationEncoder extends TerrainJournalSnapshotEncoder {
  protected override usesClosedResourceJournal=true;
+ // The display reads a plant's age from the tick (plantAgeAt); see SnapshotEncoder.
+ protected override elidesOrdinaryPlantClock=true;
  private readonly natural=new EncoderNatural();
  private committed:NaturalCommit|undefined;
  private pending:{packet:SnapshotMessage<true>;appearance:ReturnType<WorkerNaturalAppearance['capture']>}|undefined;

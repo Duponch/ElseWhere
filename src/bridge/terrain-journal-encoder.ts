@@ -28,6 +28,8 @@ class JournalTileSnapshotCache extends TileSnapshotCache {
   try{const delta=this.diffAt(tiles,changes?.indices);this.cursor=next;return delta;}catch(error){this.cursor=undefined;throw error;}
  }
 }
+/** Exhaustive oracle of a producer that does not publish ordinary plant clocks. */
+class ClockElidingOracle extends SnapshotEncoder<true> {protected override elidesOrdinaryPlantClock=true;}
 export class TerrainJournalSnapshotEncoder extends SnapshotEncoder<true> {
  /** Only the fixed production entry owns resources between publications.
   * Public/direct terrain encoders retain exhaustive resource discovery. */
@@ -88,7 +90,7 @@ export class TerrainJournalSnapshotEncoder extends SnapshotEncoder<true> {
   try{
    // Enabling verification starts an independent complete cache at a common
    // checkpoint. It compares exact packets, including order and optional fields.
-   if(this.usesClosedResourceJournal&&verifyResourceJournal&&!this.resourceOracle){this.resourceOracle=new SnapshotEncoder({structureDelta:true,minimumStructures:0,plantLifeDelta:true,pileRotDelta:true});this.requireCheckpoint=true;}
+   if(this.usesClosedResourceJournal&&verifyResourceJournal&&!this.resourceOracle){this.resourceOracle=new(this.elidesOrdinaryPlantClock?ClockElidingOracle:SnapshotEncoder)({structureDelta:true,minimumStructures:0,plantLifeDelta:true,pileRotDelta:true});this.requireCheckpoint=true;}
    if(!this.usesClosedResourceJournal||!verifyResourceJournal)this.resourceOracle=undefined;
    const force=checkpoint||this.requireCheckpoint,packet=super.encode(world,stepMs,speed,force);
    if(this.resourceOracle){

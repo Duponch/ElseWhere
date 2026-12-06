@@ -132,6 +132,54 @@ Outil : `PERF_GC=1` donne maintenant, par vitesse, le temps par phase du ramasse
 
 `tests/terrain-journal-v429.test.ts` (« real historical/public inputs keep strict SAVE… ») recharge toutes les sauvegardes publiques en revalidant chaque étape de migration : 453 s seul sur HEAD au schéma 548, pour une limite de 480 s. Limite portée à 900 s ; le test passe en 479 s avec ce lot.
 
+### Quatrième lot, le 6 décembre : horloge des plantes non publiée, dessins de cargaison réutilisés
+
+Le lot annoncé était « répartir une publication complète sur plusieurs images et arrêter les contrôles défensifs du fil d'affichage ». Le profil du vrai client a d'abord corrigé deux idées de cette note :
+
+- **adoption et application ne sont pas dans la même tâche.** Une publication complète fait déjà trois blocs séparés au fil d'affichage : l'adoption dans une image, une tâche d'interface, puis l'application dans une image suivante, sans rendu. Il n'y avait donc rien à séparer ; ce qui reste long, c'est chaque bloc ;
+- **les images de 96 à 134 ms n'étaient pas des publications** mais des images de rendu : la construction d'un programme de dessin à chaque nouvelle variante de cargaison d'animal.
+
+Le lot traite donc ces deux postes mesurés. La répartition de l'application sur plusieurs images n'est pas faite (voir « Ce qui reste »).
+
+**1. L'horloge ordinaire des plantes n'est plus publiée.** Chaque plante passe un contrôle tous les 200 ticks, qui avance son âge et la date du contrôle suivant. Sur Yes à ×6, cela faisait 2 551 lignes par publication complète, copiées par le Worker puis relues et vérifiées par l'affichage, pour deux nombres que personne n'y lit en dehors de la fiche de la plante. Or pour une plante ordinaire ces deux nombres se déduisent du tick (`âge = max(0, prochain contrôle − 200 − départ)`, la relation qu'impose déjà la validation des sauvegardes).
+
+- Le Worker de jeu ne publie plus une plante dont seule l'horloge a avancé (`SnapshotEncoder.elidesOrdinaryPlantClock`, activé par le seul encodeur du Worker de jeu). Sa propre mémoire suit toujours chaque horloge : croissance, dégâts, feuillage et tout autre changement voyagent comme avant, et un enregistrement complet porte l'horloge du moment.
+- L'affichage garde l'enregistrement de la dernière publication complète de la ligne ; la fiche de la plante calcule l'âge à partir du tick (`plantAgeAt`, `src/sim/plant-life-clock.ts`).
+- Restent publiés en entier : l'horloge en pause d'un arbre replanté, et toute plante qui change autrement. Le compteur d'obscurité (`darkTicks`) n'est plus tenu à jour côté affichage tant que la plante ne change pas ; rien ne l'y lit.
+- L'encodeur public (sauvegardes, tests, lecteur littéral) est inchangé et envoie toujours les trois nombres.
+
+Preuve : rejeu de 422 macro-ticks de Yes à travers le vrai lecteur (115 publications complètes et 1 561 phases adoptées), sauvegarde finale identique avec et sans la règle.
+
+**2. Les dessins de cargaison d'animal sont réutilisés.** Three.js r186 met l'identifiant de chaque `InstancedMesh` dans la clé de son programme (`RenderObject.getMaterialCacheKey`) : un nouveau maillage, même de matière identique, reconstruit son programme, soit 90 à 100 ms pour la matière peinte. `AnimalCargoLayer282` créait un maillage par nouvelle variante de charge. Il prépare maintenant six dessins de huit places au chargement ; une nouvelle variante prend un dessin libre, sinon celui d'une variante qu'aucun animal ne porte plus, et n'en construit un que si tous servent (compteurs `drawBuilds` et `drawReuses`).
+
+**Mesures, vrai client, 15 s par vitesse, lot 3 → lot 4**, deux paires alternées (machine chargée par d'autres applications, première paire bruitée à ×1 pour le lot 3) :
+
+| | ×1 | ×3 | ×6 |
+|---|---|---|---|
+| Adoption d'une publication (ms) | 10,0 → 7,2 ; 8,1 → 6,4 | 14,4 → 11,0 ; 15,5 → 10,0 | 22,0 → 16,3 ; 18,5 → 15,6 |
+| Coût total d'une publication (ms) | 29,0 → 23,7 ; 24,9 → 22,4 | 39,5 → 34,7 ; 42,0 → 35,2 | 65,6 → 49,6 ; 52,1 → 51,6 |
+| Images de plus de 50 ms | 7 → 2 ; 2 → 0 | 10 → 7 ; 13 → 12 | 21 → 15 ; 21 → 14 |
+| Images de plus de 100 ms | 0 → 0 ; 0 → 0 | 3 → 1 ; 4 → 0 | 6 → 4 ; 6 → 5 |
+| Temps en tâches longues (ms) | 0 → 0 ; 0 → 0 | 449 → 225 ; 667 → 136 | 1 026 → 632 ; 1 005 → 817 |
+| Images/s | 133 → 183 ; 185 → 185 | 131 → 150 ; 140 → 141 | 108 → 134 ; 133 → 121 |
+| Macro-ticks/s | 6,0 → 6,1 ; 6,1 → 6,0 | 17,5 → 18,2 ; 18,2 → 18,0 | 25,7 → 32,7 ; 33,1 → 31,8 |
+
+- L'adoption baisse de 20 à 35 % aux trois vitesses, dans les deux paires. L'horloge seule, sur une paire antérieure : 21,5 → 12,7 ms à ×6.
+- Les images de rendu de plus de 60 ms ont disparu des passages du lot 4 (0, contre 1 à 2 par vitesse et par passage avant).
+- **Aucun gain d'images par seconde n'est établi** : la seconde paire donne 185 → 185, 140 → 141 et 133 → 121. ×6 n'est toujours pas tenu (32 à 33 macro-ticks/s pour 36).
+- Worker sous Node à ×6 : pas de changement mesurable (27,9 à 28,8 → 27,9 à 28,1 ms par macro-tick).
+- Ramasse-miettes (`PERF_GC=1`, 75 s à ×6) : **pas d'amélioration**. Allocations 4,59 → 4,53 Go sur la même durée (56 → 55 Mo/s) ; petits ramassages 130 → 127, 900 → 776 ms au total, le plus long 17,8 → 15,0 ms ; mais un grand ramassage de 261 ms à 1 870 Mo de tas (marquage 179 ms), contre 62 ms à 1 596 Mo dans le passage du lot 3 ; temps total de ramassage au fil d'affichage 1 087 → 1 201 ms. `prepareChecked` (68 Mo) a quitté les premières piles d'allocation, `patchActors` passe de 105 à 84 Mo. Sous charge de la machine, un petit ramassage de 219 ms (balayage parallèle 201 ms) a donné une image de 351 ms.
+
+Tests : typage vert ; 343 verts et 1 ignoré sur 50 fichiers (pont, publication, couches de rendu touchées), avec `tests/resident-plant-clock-elision.test.ts` (6 cas : âge lu au tick égal à celui de la simulation à chaque tick ; horloge seule non publiée et monde d'affichage inchangé ; croissance toujours en nombres ; tout autre changement en enregistrement complet ; horloge en pause publiée ; fiche de la plante identique des deux côtés) et deux cas de `tests/origami-animal-cargo-layer.test.ts` (dessins préparés pris dans l'ordre, plusieurs porteurs dans un même dessin, dessin d'une variante inutilisée repris, construction seulement quand tout sert). Contrôle de présentation : abattage qualifié (10 123 images, intervalle maximal 46,4 ms) ; minage **qualifié deux fois sur trois** (10 626 et 10 617 images, 55,3 et 53,3 ms). Le premier passage de minage a échoué sur trois « acteur discontinu » au même instant, la tête de lecture quatre ticks devant le tick confirmé, machine chargée ; aucun des deux changements ne touche les acteurs ni la ligne de temps, mais la cause de cet échec n'est pas établie.
+
+**Ce qui reste, mesuré pendant ce lot :**
+
+- l'application d'une publication : 15 ms à ×1, 22 à 24 ms à ×3, 32 à 35 ms à ×6, dans une image sans rendu. La découper telle quelle montrerait un monde à moitié appliqué (un colon à sa nouvelle pose devant un tas à l'ancien état) : il faut d'abord rendre les couches les plus lourdes proportionnelles aux changements ;
+- les contrôles défensifs du fil d'affichage sur les paquets d'acteurs et les objets reçus ne sont pas touchés (`seal` ≈ 2,8 ms par publication, `enrollFreshClone`, `capture`, `walk`, `readShapes`, `owned`, `validData` : ≈ 250 Mo d'allocations dans les premières piles) ;
+- l'interface : 22 à 37 ms par seconde aux trois vitesses, du même ordre que l'application des publications (35 à 48 ms par seconde). Le redessin de la barre des colons fait une tâche de 57 à 96 ms toutes les 7 s environ à ×6 (`drawHandRect`, `drawImage`, `refreshPortraits`) ; `readFirstDayGuide` prend 9 à 14 ms dans la plupart des autres tâches d'interface ;
+- `OverviewBatch.computeBoundingSphere` : ≈ 1,1 ms par publication et 51 à 77 Mo d'allocations ;
+- les gels de 0,2 à 0,4 s à ×6 viennent toujours du ramasse-miettes. Premières piles d'allocation du passage du lot 4 (4,5 Go en 82 s, les trente premières piles en couvrent ≈ 1,6) : liaisons et nœuds de Three.js objet par objet ≈ 355 Mo, mise à jour par image des poses d'acteurs ≈ 220 Mo (la fonction `update` qui appelle `springPose297`, avec des clés de texte reconstruites à chaque image), lectures défensives ≈ 250 Mo, clé de cache des objets de rendu ≈ 130 Mo, `patchActors` 84 Mo, tri des objets à dessiner 66 Mo, sphère englobante 51 Mo, annuaire des tas (`pileDirectory`) 49 Mo.
+
 ## 4. Plan du chantier
 
 Trois axes, dans l'ordre du ressenti. Chaque étape se mesure sur Yes aux trois vitesses avec les deux bancs.
@@ -140,8 +188,8 @@ Trois axes, dans l'ordre du ressenti. Chaque étape se mesure sur Yes aux trois 
 
 1. Fait : ne plus revalider côté affichage ce que notre propre Worker a écrit.
 2. Publications proportionnelles aux changements : sections stables non renvoyées (fait à toutes les vitesses, second et troisième lots) ; dossiers des colons et animaux envoyés quand un champ visible change, le reste à la demande (sélection, panneau ouvert) ou en rotation lente.
-3. Application graphique par couche et par budget d'image (aucun bloc de 20 à 30 ms) : **prochain lot proposé**, c'est ce qui reste des images longues. Adoption et application d'une publication complète tiennent aujourd'hui dans une seule tâche de 40 à 60 ms.
-4. Côté Worker : journaux d'écriture à la place des comparaisons profondes (structures 2,2 %, apparence naturelle 3,5 %, copie des sections qui reste après le second lot) et arrêt des contrôles défensifs de nos propres données (fait pour les sections). Côté affichage, le même arrêt pour les paquets d'acteurs et les objets reçus (≈ 300 Mo d'allocations en 82 s à ×6, voir « Ce que disent les gels »).
+3. Application graphique proportionnelle aux changements, couche par couche, puis par budget d'image (aucun bloc de 20 à 30 ms). Adoption et application sont déjà dans deux images différentes (quatrième lot) ; l'adoption est passée à 6 à 16 ms, l'application reste à 15 à 35 ms.
+4. Côté Worker : journaux d'écriture à la place des comparaisons profondes (structures 2,2 %, apparence naturelle 3,5 %, copie des sections qui reste après le second lot) et arrêt des contrôles défensifs de nos propres données (fait pour les sections). Côté affichage, le même arrêt pour les paquets d'acteurs et les objets reçus : **prochain lot proposé**, avec l'interface (lecture du guide des premiers jours à chaque tâche, redessin de la barre des colons) et les allocations par image des poses d'acteurs ; mesures dans « Ce qui reste » du quatrième lot. Fait au quatrième lot : l'horloge ordinaire des plantes n'est plus publiée.
 5. Fait (troisième lot) : loisir, tenue et cargaison d'animal portés par le flux léger des acteurs ; il reste 0,3 publication dure par seconde à ×6.
 
 Cible : aucune image de plus de 16 ms due à une publication ; publication ≤ 8 % du Worker à ×6.
@@ -166,7 +214,8 @@ Cible : ≥ 200 images/s à ×1 sur Yes.
 
 - **Le rythme des publications calmes suit leur coût** (`calmFullIntervalMs` : dix fois le coût côté Worker, entre 250 et 1 000 ms, 1 000 ms quand le Worker est saturé), et chaque macro-tick en demande une. À ×1 sur Yes il y en a donc 2,1 à 2,4 par seconde : les rendre moins chères les rend plus fréquentes, le coût par seconde au fil d'affichage ne baisse que si la publication devient proportionnelle aux changements.
 - **À ×6, trois publications sur quatre étaient « dures »** et venaient de `residentActorSection` (tenue, loisir avec siège ou patient, cargaison d'animal : 42 sur 53 en 25 s). Traité par le troisième lot : ×6 est à 1,3 publication complète par seconde.
-- **Chaque publication donne une image de 40 à 60 ms** (adoption puis application dans la même tâche, plus le rendu). L'application (25 à 28 ms à ×3) est plate elle aussi : une vingtaine de couches de 1 à 4 ms (faune 4,4 ms, colons 4 ms, ressources 3,6 ms, tas 2,3 ms, intentions 2 ms, structures 1,9 ms). Il faut la répartir sur plusieurs images, pas optimiser couche par couche.
+- **Chaque publication coûte 40 à 60 ms au fil d'affichage, en trois blocs** (corrigé le 6 décembre : l'adoption dans une image, une tâche d'interface, puis l'application dans une image suivante sans rendu ; ce n'est pas une seule tâche). L'application (25 à 28 ms à ×3) est plate : une vingtaine de couches de 1 à 4 ms (faune 4,4 ms, colons 4 ms, ressources 3,6 ms, tas 2,3 ms, intentions 2 ms, structures 1,9 ms). La découper sans autre précaution montrerait un monde à moitié appliqué.
+- **Un nouveau `InstancedMesh` reconstruit son programme** dans Three.js r186, même avec une matière déjà compilée (identifiant du maillage dans la clé, `RenderObject.getMaterialCacheKey`) : 90 à 100 ms pour la matière peinte. Toute couche qui crée des maillages en cours de partie doit réutiliser des dessins préparés, comme `AnimalCargoLayer282` depuis le quatrième lot.
 - **Rendu à ×1** (64 % du fil d'affichage) : 40 % dans `_renderObjectDirect` pour les objets non rejoués, dont 14,4 % de mise à jour des liaisons (comparaison uniforme par uniforme), 5 % de nœuds, 4,4 % de recherche de l'objet de rendu ; 10 % pour la passe d'ombres, lancée depuis le rejeu. Le rejeu (`SourceCommandBundles`) n'accepte que les familles déclarées à `OwnedOpaqueRevisions435` (`box`, `timber`, `static-page`) ; il sait déjà rejouer un objet dont les uniformes restent vivants (`liveObjectInputs`). Compteurs utiles : `opaque.rejectedPlans`, `commandDiagnostics.rejects` (28 refus `program:resource-not-declared` en 15 s à ×6).
 - Outil : `tmp/perf-radical/exp/subtree.mjs <profil> <fonction[:ligne]> <profondeur> <seuil %>` donne l'arbre d'appels sous une fonction d'un profil.
 

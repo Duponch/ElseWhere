@@ -26,7 +26,12 @@ type CargoMesh=THREE.InstancedMesh<THREE.BufferGeometry,THREE.MeshLambertNodeMat
 type Member={animal:WildAnimal;scale:number;back:Back|CompiledAnimalCargoBack;shown?:boolean;last?:readonly [number,number,number,number,number];source?:AnimalCargoPresentationToken;sourceRevision?:number};
 type Batch={mesh:CargoMesh;model:OwnedStrokeModel;region:FaceStrokeBankRegion;capacity:number;members:Member[];width:number;depth:number;backs:Map<string,CompiledAnimalCargoBack>};
 type Back={y:number;z:number;width:number;depth:number;bodyCenter:number;restFloor:number};
-const WARM_CARGO_MESHES=4;
+/** Warmed draw owners. r186 keys the node build of an InstancedMesh by its
+ * UUID, and building this painted material takes about 100 ms: a draw created
+ * during play is one frozen frame. The pool is therefore reused: a new item
+ * variant takes a spare, then the draw of a variant no animal carries, and
+ * each draw holds several carriers of the same variant. */
+const WARM_CARGO_MESHES=6,CARGO_DRAW_CAPACITY=8;
 /** Read-only presentation projection. Tests/previews can supply the actual
  * inventory/actor records without inventing an Engine or a complete World. */
 export type AnimalCargoSnapshot282=Pick<World,'schemaVersion'|'wildlife'|'piles'>;
@@ -81,7 +86,7 @@ function cargoLayout(geometry:THREE.BufferGeometry):string {
  * with no independent clock, shader, quantity label or simulation mutation. */
 export class AnimalCargoLayer282 {
  readonly group=new THREE.Group();
- readonly stats={activeCargo:0,activeBatches:0,geometryBuilds:0,matrixUploads:0,attachmentBuilds:0};
+ readonly stats={activeCargo:0,activeBatches:0,geometryBuilds:0,matrixUploads:0,attachmentBuilds:0,drawBuilds:0,drawReuses:0};
  private readonly graphicsStyle=currentGraphicsStyle();
  private readonly material=createSurfaceMaterial('diffuse',0xffffff,{vertexColors:true});
  private readonly strokeBank=new MutableFaceStrokeBank();
@@ -91,7 +96,6 @@ export class AnimalCargoLayer282 {
  private readonly cargoPose:CargoBodyPose={x:0,y:0,z:0,yaw:0,resting:false,roll:0,breath:0,wiggle:0,bob:0};
  private active:Batch[]=[];
  private readonly warmGeometry:THREE.BufferGeometry;
- private readonly warmLayout:string;
  private readonly warmModel:OwnedStrokeModel;
  private readonly warmRegion:FaceStrokeBankRegion;
  private readonly spareMeshes:CargoMesh[]=[];
@@ -101,19 +105,20 @@ export class AnimalCargoLayer282 {
   this.material.vertexColors=false;const publishStroke=()=>{this.material.colorNode=naturalStroke(this.graphicsStyle,this.strokeBank)(attribute('color','vec3'));};this.strokeBank.setPreparedRepresentationPublisher(()=>{publishStroke();this.material.needsUpdate=true;});publishStroke();
   // r186 includes the InstancedMesh UUID in its program key. Warm the draw
   // owners that can receive actual cargo rather than discarding that key.
-  const warmup=this.makeBatch(carriedGeometry('wood',1),1);
+  const warmup=this.makeBatch(carriedGeometry('wood',1),1,[]);
   this.warmGeometry=warmup.mesh.geometry;this.warmModel=warmup.model;this.warmRegion=warmup.region;
-  // Capture before the WebGPU backend widens the placeholder index on upload.
-  this.warmLayout=cargoLayout(this.warmGeometry);
   this.spareMeshes.push(warmup.mesh);
   for(let i=1;i<WARM_CARGO_MESHES;i++){
-   const mesh=this.createMesh(this.warmGeometry,1);this.group.add(mesh);this.spareMeshes.push(mesh);
+   const mesh=this.createMesh(this.warmGeometry,CARGO_DRAW_CAPACITY);this.group.add(mesh);this.spareMeshes.push(mesh);
   }
   this.object.scale.setScalar(0);this.object.updateMatrix();
   for(const mesh of this.spareMeshes){mesh.name='Animal cargo282 — pipeline preparation';mesh.setMatrixAt(0,this.object.matrix);}
+  this.stats.drawBuilds=0;
  }
  private createMesh(geometry:THREE.BufferGeometry,capacity:number):CargoMesh {
-  const mesh=new THREE.InstancedMesh(geometry,this.material,capacity);mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true;markShadowFamily(mesh,'items');
+  const mesh=new THREE.InstancedMesh(geometry,this.material,capacity);
+  // Captured before the WebGPU backend widens the index on upload.
+  mesh.userData.cargoLayout=cargoLayout(geometry);mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true;markShadowFamily(mesh,'items');
   return mesh;
  }
  private retireSpares():void {
@@ -122,18 +127,33 @@ export class AnimalCargoLayer282 {
   for(const mesh of this.spareMeshes){mesh.removeFromParent();mesh.dispose();}
   this.spareMeshes.length=0;
  }
- private makeBatch(source:THREE.BufferGeometry,capacity:number):Batch {
-  const model=new OwnedStrokeModel(source);let region:FaceStrokeBankRegion|undefined,geometry:THREE.BufferGeometry|undefined,mesh:CargoMesh|undefined;
+ /** `idle` lists resident variants no animal carries in this snapshot: their
+  * draws can serve another variant (same vertex layout) without a new build. */
+ private makeBatch(source:THREE.BufferGeometry,needed:number,idle:readonly string[]):Batch {
+  const model=new OwnedStrokeModel(source);let region:FaceStrokeBankRegion|undefined,geometry:THREE.BufferGeometry|undefined,mesh:CargoMesh|undefined,fresh=false;
   try{region=this.strokeBank.publish(model.stroke);geometry=model.geometry.clone();const faces=geometry.getAttribute(SURFACE_STROKE_FACE);
    for(let vertex=0;vertex<faces.count;vertex++)faces.setX(vertex,faces.getX(vertex)+region.faceOffset);
-   geometry.setAttribute('aTo',new THREE.InstancedBufferAttribute(new Float32Array(capacity*4),4).setUsage(THREE.DynamicDrawUsage));
+   // Before the instanced attribute: the layout of a warmed draw is the body's.
+   geometry.setAttribute('aTo',new THREE.InstancedBufferAttribute(new Float32Array(4),4));const layout=cargoLayout(geometry);
+   const fits=(draw:CargoMesh)=>draw.instanceMatrix.count>=needed&&draw.userData.cargoLayout===layout;
    const spare=this.spareMeshes[0];
-   if(spare&&capacity===1&&cargoLayout(geometry)===this.warmLayout){
-    this.spareMeshes.shift();mesh=spare;mesh.geometry=geometry;mesh.count=0;mesh.visible=false;
+   if(spare&&fits(spare)){this.spareMeshes.shift();mesh=spare;}
+   else for(const key of idle){
+    const old=this.batches.get(key);if(!old||old.members.length||!fits(old.mesh))continue;
+    // The warmed owner keeps its place among the draws; only the body changes.
+    this.batches.delete(key);mesh=old.mesh;old.region.release();old.mesh.geometry.dispose();old.model.dispose();this.stats.drawReuses++;break;
    }
-   else{this.retireSpares();mesh=this.createMesh(geometry,capacity);this.group.add(mesh);}
+   const capacity=mesh?mesh.instanceMatrix.count:Math.max(needed,CARGO_DRAW_CAPACITY);
+   geometry.setAttribute('aTo',new THREE.InstancedBufferAttribute(new Float32Array(capacity*4),4).setUsage(THREE.DynamicDrawUsage));
+   if(mesh){mesh.geometry=geometry;mesh.count=0;mesh.visible=false;}
+   else{fresh=true;this.retireSpares();mesh=this.createMesh(geometry,capacity);this.group.add(mesh);this.stats.drawBuilds++;}
    const b=geometry.boundingBox;return {mesh,model,region,capacity,members:[],width:b?Math.max(.001,b.max.x-b.min.x):1,depth:b?Math.max(.001,b.max.z-b.min.z):1,backs:new Map()};
-  }catch(error){mesh?.removeFromParent();mesh?.dispose();geometry?.dispose();region?.release();model.dispose();throw error;}
+  }catch(error){
+   if(fresh){mesh?.removeFromParent();mesh?.dispose();}
+   // A reused owner returns to the spares on its placeholder body.
+   else if(mesh){mesh.geometry=this.warmGeometry;mesh.count=0;mesh.visible=false;this.spareMeshes.unshift(mesh);}
+   geometry?.dispose();region?.release();model.dispose();throw error;
+  }
  }
  private referenceBack(batch:Batch,species:string):CompiledAnimalCargoBack|undefined {
   const cached=batch.backs.get(species);if(cached)return cached;
@@ -163,12 +183,15 @@ export class AnimalCargoLayer282 {
     const previous=cargo.get(animal.id);
     if(!previous||pile.id<previous.id)cargo.set(animal.id,pile);
    }
+   const keyOf=(pile:MaterialPile)=>`${pile.item}:${pile.quantity}:${pile.item==='minified-tree'?treeCargoKind(pile.innerResource):0}`;
+   let idle:string[]|undefined;
    for(const [id,pile] of cargo){
     const animal=carriers.get(id)!;
-    const key=`${pile.item}:${pile.quantity}:${pile.item==='minified-tree'?treeCargoKind(pile.innerResource):0}`;
+    const key=keyOf(pile);
     let batch=this.batches.get(key);
     if(!batch){const geometry=carriedGeometry(pile.item,pile.quantity,pile.innerResource);if(!geometry.getAttribute('position').count){geometry.dispose();continue;}
-     batch=this.makeBatch(geometry,1);batch.mesh.name=`Animal cargo282 — ${pile.item}`;this.batches.set(key,batch);this.stats.geometryBuilds++;}
+     if(!idle){const wanted=new Set<string>();for(const other of cargo.values())wanted.add(keyOf(other));idle=[...this.batches.keys()].filter(resident=>!wanted.has(resident));}
+     batch=this.makeBatch(geometry,1,idle);batch.mesh.name=`Animal cargo282 — ${pile.item}`;this.batches.set(key,batch);this.stats.geometryBuilds++;}
     if(!batch.members.length)this.active.push(batch);
     const back=this.referenceBack(batch,animal.species)??backFor(animal.species),width=isCompiledBack(back)?back[3]:back.width,depth=isCompiledBack(back)?back[4]:back.depth;
     const scale=this.bodyScale.read(animal)*Math.min(1,width/batch.width,depth/batch.depth);
@@ -179,7 +202,7 @@ export class AnimalCargoLayer282 {
    if(batch.members.length>batch.capacity){
     const previous=batch.mesh,geometry=previous.geometry.clone(),capacity=2**Math.ceil(Math.log2(batch.members.length));
     geometry.setAttribute('aTo',new THREE.InstancedBufferAttribute(new Float32Array(capacity*4),4).setUsage(THREE.DynamicDrawUsage));
-    this.retireSpares();const mesh=this.createMesh(geometry,capacity);mesh.name=previous.name;mesh.layers.mask=previous.layers.mask;
+    this.retireSpares();const mesh=this.createMesh(geometry,capacity);this.stats.drawBuilds++;mesh.name=previous.name;mesh.layers.mask=previous.layers.mask;
     this.group.add(mesh);previous.removeFromParent();previous.dispose();previous.geometry.dispose();batch.mesh=mesh;batch.capacity=capacity;
    }
    batch.mesh.count=batch.members.length;
