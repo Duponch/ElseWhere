@@ -101,6 +101,7 @@ export function admitImportedStructureOwner(ctx:ImportContext,t:RwsThing,s:Struc
  return true;
 }
 
+const RETIRED_LAMP_COLORS:Readonly<Record<string,Readonly<{red:number;green:number;blue:number}>>>=Object.freeze({StandingLamp_Red:Object.freeze({red:217,green:80,blue:80}),StandingLamp_Green:Object.freeze({red:80,green:217,blue:80}),StandingLamp_Blue:Object.freeze({red:80,green:80,blue:217})});
 /** Existing runtime states with bounded numerical formats. No forced change
  * to research, network wiring or operational availability is necessary. */
 export function importBuildingSnapshot(ctx:ImportContext,t:RwsThing,s:Structure):void {
@@ -111,6 +112,9 @@ export function importBuildingSnapshot(ctx:ImportContext,t:RwsThing,s:Structure)
  }
  if(ctx.w.schemaVersion>=434&&isColorLamp434(s.kind)){
   const raw=text(t.node,'glowColorOverride');
+  // BackCompatibilityConverter_Universal.SaveLampColor: the three retired colored lamps.
+  const retired=Object.hasOwn(RETIRED_LAMP_COLORS,t.def)?RETIRED_LAMP_COLORS[t.def]:undefined;
+  if(!raw&&retired&&validLampColor434({kind:s.kind,lightColor:{...retired}},ctx.w.schemaVersion)){s.lightColor={...retired};ctx.notes.def('building-state','Couleur de lumière','exact','Couleur de l’ancienne lampe colorée');}
   if(raw){
    // ColorInt serializes four comma-separated integers without parentheses.
    const channels=raw.match(/^(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*0$/);

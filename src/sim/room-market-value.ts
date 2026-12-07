@@ -60,7 +60,7 @@ const def = (stuff: number, work: number, passability: Passability,
   quality = false): BuildingValueDef => Object.freeze({
     stuff, work, passability, quality,
     wood: fixed.wood ?? 0, steel: fixed.steel ?? 0, plasteel: fixed.plasteel ?? 0, gold: fixed.gold ?? 0,
-    uranium:fixed.uranium??0,component: fixed.component ?? 0, advancedComponent: fixed['advanced-component'] ?? 0,...fixed['ai-core']?{aiCore:fixed['ai-core']}:{},...fixed.cloth?{cloth:fixed.cloth}:{},...fixed.shells?{shells:fixed.shells}:{},...fixed.chemfuel?{chemfuel:fixed.chemfuel}:{},
+    uranium:fixed.uranium??0,component: fixed.component ?? 0, advancedComponent: fixed['advanced-component'] ?? 0,...fixed['ai-core']?{aiCore:fixed['ai-core']}:{},...fixed.cloth?{cloth:fixed.cloth}:{},...fixed.shells?{shells:fixed.shells}:{},...fixed.chemfuel?{chemfuel:fixed.chemfuel}:{},...fixed.barrel?{barrel:fixed.barrel}:{},
   });
 
 /** Resolved Core building Defs. An explicit zero prevents a new kind from
@@ -120,8 +120,9 @@ const BUILDINGS: Readonly<Record<StructureKind, BuildingValueDef>> = Object.free
   'pod-launcher':def(0,3000,'impassable',{steel:50,component:1}),
   'transport-pod':def(0,1600,'pass-through',{steel:60,component:1}),
   'foam-turret': def(30,1800,'pass-through',{steel:70,component:3,chemfuel:140}),
-  mortar: def(-20,2000,'pass-through',{steel:50,component:6,barrel:1}),
-  'mini-turret': def(0, 1800, 'pass-through', {steel:100,component:3}),
+  // Schema 553: 50 Stuff (Metallic), not a negative count; the barrel was dropped by def.
+  mortar: def(50,2000,'pass-through',{component:6,barrel:1}),
+  'mini-turret': def(30, 1800, 'pass-through', {steel:70,component:3}),
   'moisture-pump':def(-8,1500,'pass-through',{steel:75,component:4}),
   'wall-torch': def(0, 100, 'standable', {wood:15}),
   'ornate-door':def(30,15000,'impassable',{gold:50}),

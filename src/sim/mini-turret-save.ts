@@ -1,3 +1,4 @@
+import {additionalStuff553,STUFF_BUILDINGS_SCHEMA_553} from './stuff-buildings-553.ts';
 import {effectiveCore297,effectiveLocal297,validationCore297} from './core-phase-297.ts';
 import {isGunTurret406,turretReserveQ406} from './autocannon-406.ts';
 import type { MiniTurretState } from './mini-turret-state.ts';
@@ -47,7 +48,7 @@ export function validateMiniTurrets(w:World,errors:string[]=[]):string[] {
       if(Object.hasOwn(s,'turret'))errors.push('Unexpected intrinsic turret owner.');
       continue;
     }
-    if(version<193||s.orientation!==0||s.footprint!=='standard'||s.material!=='steel'||s.quality!==undefined||!validMiniTurretShape(s.turret,version,core,w.nextId,s.kind)){
+    if(version<193||s.orientation!==0||s.footprint!=='standard'||s.material!=='steel'&&!(version>=STUFF_BUILDINGS_SCHEMA_553&&additionalStuff553(s.kind,s.material))||s.quality!==undefined||!validMiniTurretShape(s.turret,version,core,w.nextId,s.kind)){
       errors.push('Invalid intrinsic turret state.');continue;
     }
     if([s.turret.targetKey,s.turret.burst?.targetKey].some(k=>k!==null&&k!==undefined&&!liveKeyHasCorrectType(w,k)))errors.push('Invalid intrinsic turret target identity.');

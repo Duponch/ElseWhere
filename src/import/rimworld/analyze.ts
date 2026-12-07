@@ -1,3 +1,4 @@
+import {additionalStuff553} from '../../sim/stuff-buildings-553.ts';
 import {metalFlakHelmetFromCoreStuff503} from '../../sim/metal-flak-helmet-503.ts';
 /** Step 1: reads a RimWorld save and says, family by family, what Elsewhere
  * can represent (exact), what it adapts (and how), and what it leaves out.
@@ -109,7 +110,7 @@ export function analyzeRwsSave(save:RwsSave):RwsAnalysis {
     if(t.stuff&&m&&!isDropped(m)){
       const stuff=lookup(STUFF_MAP,t.stuff);
       const metal=stuff&&!isDropped(stuff)?stuff.to.metal:undefined;
-      if(metal!==undefined&&(expandedFurnitureMetal474(m.to.kind,metal)||expandedLeisureFurnitureMetal(m.to.kind,metal)||SCHEMA_VERSION>=483&&additionalWorkbenchStuff483(m.to.kind,metal)))notes.def('buildings','matière '+t.stuff,'exact',metal);
+      if(metal!==undefined&&(expandedFurnitureMetal474(m.to.kind,metal)||expandedLeisureFurnitureMetal(m.to.kind,metal)||SCHEMA_VERSION>=483&&additionalWorkbenchStuff483(m.to.kind,metal)||SCHEMA_VERSION>=553&&additionalStuff553(m.to.kind,metal)))notes.def('buildings','matière '+t.stuff,'exact',metal);
       else tally(notes,'buildings','matière '+t.stuff,stuff,to=>to.construction??'aucune');
     }
     if(t.def==='Bookcase'||t.def==='BookcaseSmall')for(const entry of listItems(at(t.node,'innerContainer/innerList'))){const book=readThing(entry);tally(notes,'items',book.def,lookup(ITEM_MAP,book.def));}

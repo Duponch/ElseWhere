@@ -61,7 +61,8 @@ test('all seven stuff recipes retain 40 fixed steel and two components; steel to
     ['wood',770],['steel',1100],['granite-blocks',6740],['limestone-blocks',6740],
     ['marble-blocks',6190],['sandstone-blocks',5640],['slate-blocks',6740],
   ];
-  expect(constructionMaterials('autodoor')).toEqual(expected.map(([material])=>material));
+  // Schema 553 adds jade and the four other metals of the Core Stony and Metallic categories.
+  expect(constructionMaterials('autodoor')).toEqual(['wood','steel','jade',...expected.slice(2).map(([material])=>material),'silver','gold','plasteel','uranium']);
   expect(constructionSkillRequired('autodoor')).toBe(6);
   for(const [material,coreWork] of expected){
     const recipe=constructionRecipe({kind:'autodoor',material});

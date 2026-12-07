@@ -22,7 +22,8 @@ import {prepareColonistExternalHarm486} from './colonist-harm-486.ts';
 import type { World } from './types.ts';
 import { advanceAnimalHealth,commitAnimalImpact } from './wildlife-health.ts';
 
-const SHARP:Partial<Record<ConstructionMaterial,number>>={wood:.4,steel:1,'sandstone-blocks':.5,'granite-blocks':.65,'limestone-blocks':.6,'slate-blocks':.6,'marble-blocks':.6};
+// Core SharpDamageMultiplier of the stuff (jade has none: the stat default 1).
+const SHARP:Partial<Record<ConstructionMaterial,number>>={wood:.4,steel:1,silver:.85,gold:.75,plasteel:1.1,uranium:1.1,jade:1,'sandstone-blocks':.5,'granite-blocks':.65,'limestone-blocks':.6,'slate-blocks':.6,'marble-blocks':.6};
 export interface SpikeTrapImpactPlan {
   readonly key:LivingTargetKey;readonly atCore:number;readonly rngBefore:number;readonly rngAfter:number;
   readonly factor:number;readonly damage:number;readonly penetration:number;

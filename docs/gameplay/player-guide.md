@@ -830,6 +830,10 @@ Désinstaller et réinstaller conserve les affectations et leurs places. Ce mod�
 
 **V463 publiée :** deux partenaires amoureux ou conjoints de 18 ans biologiques réels peuvent partager un moment intime lorsqu’ils sont réellement couchés dans leurs deux places du même lit double. L’occasion reste spontanée ; la fiche montre l’activité confirmée, puis les souvenirs gardent leur partenaire réel. [Règles, interruptions et état des contrôles](couple-v463.md).
 
+## Construire en or, en argent, en plastacier, en uranium ou en jade
+
+Murs, portes, portes automatiques, clôtures, portillons, colonnes, repères d’enclos et pièges à pointes acceptent l’argent, l’or, le plastacier, l’uranium et le jade ; mini-tourelles, mortiers, établis d’art, laboratoires de drogues et boîtes à œufs acceptent les quatre métaux. Choisissez la matière sous l’outil de construction. L’or et l’argent embellissent mais résistent moins ; le plastacier et l’uranium résistent beaucoup plus et ne brûlent pas ; le jade embellit, ne brûle pas, demande un sol solide et se travaille très lentement. Détails : [note du schéma 553](../development/metaux-lampes-553-20261208.md).
+
 ## Le lit royal
 
 Après **Mobilier complexe**, le **lit royal** demande 100 unités de bois, de métal ou de blocs, **50 or** et **Construction 8** ; sa construction est très longue. C’est un lit à deux places, utilisé comme le lit double, mais beaucoup plus beau (une œuvre en soi pour la pièce), plus confortable et plus reposant. Un lit royal ou double obtenu sans la recherche reste utilisable et déplaçable.

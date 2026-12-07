@@ -87,7 +87,7 @@ test('all eight neighbours of an installed trap, blueprint or supplied frame ref
 
 test('rotation and unavailable materials refuse both preview and command without mutating a plan or existing object',()=>{
   const w=camp();for(const orientation of [1,2,3] as const){const before=serializeWorld(w),c={type:'designate' as const,kind:'spike-trap' as const,material:'wood' as const,...site,orientation};expect(canDesignate(w,c).ok).toBe(false);expect(applyCommand(w,c).ok).toBe(false);expect(serializeWorld(w)).toBe(before);}
-  for(const material of ['cloth','light-leather','plasteel','future']){const before=serializeWorld(w),c={type:'designate',kind:'spike-trap',material,...site,orientation:0} as never;expect(canDesignate(w,c).ok).toBe(false);expect(applyCommand(w,c).ok).toBe(false);expect(serializeWorld(w)).toBe(before);}
+  for(const material of ['cloth','light-leather','future']){const before=serializeWorld(w),c={type:'designate',kind:'spike-trap',material,...site,orientation:0} as never;expect(canDesignate(w,c).ok).toBe(false);expect(applyCommand(w,c).ok).toBe(false);expect(serializeWorld(w)).toBe(before);}
   const trap=installed(w);for(const orientation of [1,2,3] as const){const before=serializeWorld(w);expect(applyCommand(w,{type:'install',structureId:trap.id,x:23,z:21,orientation}).ok).toBe(false);expect(serializeWorld(w)).toBe(before);}
 });
 

@@ -2,6 +2,7 @@
  * These are structures, never item/sculpture aliases. All work is Core work. */
 import {BUILDING_MATERIALS,type ConstructionMaterial} from './building-materials.ts';
 import {additionalWorkbenchStuff483} from './workbench-stuff-483.ts';
+import {additionalStuff553,STUFF_BUILDINGS_SCHEMA_553} from './stuff-buildings-553.ts';
 import {furnitureMetalMaxHp474,isFurnitureMetal474} from './furniture-stats.ts';
 import {STARTING_PACKED_SCHEMA_514} from './starting-packed-content-514.ts';
 import type {Cell} from './types.ts';
@@ -20,11 +21,13 @@ export function ancientMonumentMaterial256(kind:unknown,material:unknown,version
  if(version<256||!isAncientMonumentKind256(kind))return false;
  if(kind==='urn'&&isFurnitureMetal474(material))return version>=STARTING_PACKED_SCHEMA_514;
  if(additionalWorkbenchStuff483(kind,material))return version>=483;
+ if(additionalStuff553(kind,material))return version>=STUFF_BUILDINGS_SCHEMA_553;
  return stony(material)||!kind.startsWith('stele-')&&(material==='steel'||kind!=='urn'&&material==='wood');
 }
 export function ancientMonumentMaxHp256(kind:AncientMonumentKind256,material:ConstructionMaterial):number {
  if(kind==='urn'&&isFurnitureMetal474(material))return furnitureMetalMaxHp474(40,material);
  if(kind==='sarcophagus'&&isFurnitureMetal474(material))return furnitureMetalMaxHp474(250,material);
+ if(kind==='column'&&isFurnitureMetal474(material))return furnitureMetalMaxHp474(160,material);
  if(!ancientMonumentMaterial256(kind,material,256))throw Error('Invalid actual ancient Stuff');
  return ancientNeutralMaxHp256(kind,material);
 }
@@ -37,7 +40,7 @@ export function ancientNeutralMaxHp256(kind:AncientMonumentKind256|'wall'|'door'
  return hp>200?round(hp/5)*5:round(hp);
 }
 export function ancientMonumentRecipe256(kind:AncientMonumentKind256,material:ConstructionMaterial) {
- if(!ancientMonumentMaterial256(kind,material,STARTING_PACKED_SCHEMA_514)&&!additionalWorkbenchStuff483(kind,material))throw Error('Invalid actual ancient recipe');
+ if(!ancientMonumentMaterial256(kind,material,STARTING_PACKED_SCHEMA_514)&&!additionalWorkbenchStuff483(kind,material)&&!additionalStuff553(kind,material))throw Error('Invalid actual ancient recipe');
  const d=ANCIENT_MONUMENT_DEFS_256[kind],s=BUILDING_MATERIALS[material],coreWork=Math.round(d.coreWork*s.workFactor+s.workOffset);
  return {ingredients:[{item:material,quantity:d.cost}],work:Math.ceil(coreWork/10),coreWork};
 }

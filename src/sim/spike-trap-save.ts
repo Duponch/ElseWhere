@@ -1,3 +1,4 @@
+import {additionalStuff553,STUFF_BUILDINGS_SCHEMA_553} from './stuff-buildings-553.ts';
 import {effectiveCore297,effectiveLocal297,validationCore297} from './core-phase-297.ts';
 import { isBlockMaterial } from './building-materials.ts';
 import { combatTargetByKey,isAnimalTarget,isPawnTarget,type LivingTargetKey } from './combat-target.ts';
@@ -13,7 +14,7 @@ const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&
 const integer=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max;
 const prospective=(v:unknown)=>object(v)&&(isTrapKind357(v.kind)||Object.hasOwn(v,'spikeTrap')||Object.hasOwn(v,'iedWick357'));
 /** Schema 357 IED traps: a fixed 'steel' recipe key (two shells, no stuff). */
-const trapMaterial=(kind:unknown,material:unknown)=>isIedTrapKind357(kind)?material==='steel':material==='wood'||material==='steel'||isBlockMaterial(material);
+const trapMaterial=(kind:unknown,material:unknown,version:number)=>isIedTrapKind357(kind)?material==='steel':material==='wood'||material==='steel'||isBlockMaterial(material)||version>=STUFF_BUILDINGS_SCHEMA_553&&additionalStuff553(kind,material);
 const key=(v:unknown):v is LivingTargetKey=>typeof v==='string'&&/^(pawn|animal|mech):[1-9][0-9]*$/.test(v)&&integer(Number(v.slice(v.indexOf(':')+1)),1);
 
 /** Durable presence only: no role, pathfinding, probability or damage check. */
@@ -31,7 +32,7 @@ export function validSpikeTrapBuildingShape(value:unknown,version:number,packed=
   if(!object(value))return false;
   if(!isTrapKind357(value.kind))return !Object.hasOwn(value,'spikeTrap');
   if(version<226||isIedTrapKind357(value.kind)&&!isIedSchema357(version)||!Object.hasOwn(value,'spikeTrap')||!validSpikeTrapStateShape(value.spikeTrap,version,packed)
-    ||value.orientation!==0||value.footprint!=='standard'||!trapMaterial(value.kind,value.material)||packed&&Object.hasOwn(value,'iedWick357')
+    ||value.orientation!==0||value.footprint!=='standard'||!trapMaterial(value.kind,value.material,version)||packed&&Object.hasOwn(value,'iedWick357')
     ||['quality','art','fuel','bills','power','medical','prisoner'].some(k=>Object.hasOwn(value,k)))return false;
   return !Object.hasOwn(value,'damage')||integer(value.damage,1,structureMaxHp(value as unknown as Structure)-1);
 }
@@ -71,7 +72,7 @@ export function validateSpikeTraps(w:World,version:number):string[] {
     if(Object.hasOwn(j,'spikeTrap'))errors.push('A construction site cannot own spike trap state.');
     if(Object.hasOwn(j,'iedWick357'))errors.push('A construction site cannot own an IED wick.');
     if(isTrapKind357(j.kind)&&(!integer(j.id,1,w.nextId-1)||!integer(j.x,0,w.width-1)||!integer(j.z,0,w.height-1)||j.orientation!==0||j.footprint!=='standard'
-      ||!trapMaterial(j.kind,j.material)||['quality','art','fuel','bills','power','medical','prisoner','damage'].some(k=>Object.hasOwn(j,k))))errors.push('Invalid spike trap construction shape.');
+      ||!trapMaterial(j.kind,j.material,version)||['quality','art','fuel','bills','power','medical','prisoner','damage'].some(k=>Object.hasOwn(j,k))))errors.push('Invalid spike trap construction shape.');
   }
   if(descriptors.some(d=>Object.hasOwn(d!,'spikeTrap')))errors.push('A building reference cannot own spike trap state.');
   for(const pack of packs)if(!validSpikeTrapBuildingShape(pack.building,version,true))errors.push('Invalid packed spike trap or unexpected state.');

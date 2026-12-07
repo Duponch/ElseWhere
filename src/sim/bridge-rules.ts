@@ -126,8 +126,8 @@ export const BUILDING_SUPPORT:Readonly<Record<StructureKind,'Light'|'Medium'|'He
 export function buildingSupportNeed256(entity:{kind:string;material?:unknown}):'Light'|'Medium'|'Heavy'|'Diggable'|'WaterproofConduitable'|undefined {
  if(entity.kind==='barricade')return barricadeStuff382(entity.material)?.support;
  const need=BUILDING_SUPPORT[entity.kind as StructureKind];if(need==='None')return undefined;if(need!=='Stuff')return need;
- if(entity.material==='wood'||entity.kind==='wall'&&entity.material===undefined)return 'Light';if(entity.material==='steel')return 'Medium';
- return typeof entity.material==='string'&&['granite-blocks','limestone-blocks','marble-blocks','sandstone-blocks','slate-blocks'].includes(entity.material)?'Heavy':undefined;
+ if(entity.material==='wood'||entity.kind==='wall'&&entity.material===undefined)return 'Light';if(entity.material==='steel'||entity.material==='silver'||entity.material==='gold'||entity.material==='plasteel'||entity.material==='uranium')return 'Medium';
+ return typeof entity.material==='string'&&['jade','granite-blocks','limestone-blocks','marble-blocks','sandstone-blocks','slate-blocks'].includes(entity.material)?'Heavy':undefined;
 }
 export function bridgeSupportsBuilding(entity:{kind:string;material?:unknown}):boolean {return buildingSupportNeed256(entity)==='Light';}
 

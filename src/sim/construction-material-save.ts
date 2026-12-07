@@ -1,3 +1,4 @@
+import {additionalStuff553,STUFF_BUILDINGS_SCHEMA_553} from './stuff-buildings-553.ts';
 import {validMegascreen442} from './megascreen-442.ts';
 import {isSchema277OrLater} from './schema-compatibility-257.ts';
 import {validConstructionMarkers379} from './construction-state-379.ts';
@@ -25,12 +26,12 @@ export function validateConstructionMaterials(world:World|Pick<World,'tick'>,ver
     if(entity.kind==='moisture-pump'&&(version<413||entity.material!=='steel'||entity.footprint!=='standard'))errors.push('Invalid moisture pump material or schema.');
     if(entity.kind==='wall-torch'&&(version<413||entity.material!=='wood'||entity.footprint!=='standard'))errors.push('Invalid wall torch material or schema.');
     if(entity.kind==='torch-lamp'&&(version<249||entity.material!=='wood'||entity.orientation!==0||entity.footprint!=='standard'))errors.push('Torch lamp requires V249, wood and fixed orientation.');
-    if(entity.kind==='egg-box'&&(version<374||entity.material!=='wood'&&entity.material!=='steel'||entity.footprint!=='standard'))errors.push('Egg box requires V374, wood or steel and its standard footprint.');
+    if(entity.kind==='egg-box'&&(version<374||entity.material!=='wood'&&entity.material!=='steel'&&!(version>=STUFF_BUILDINGS_SCHEMA_553&&additionalStuff553(entity.kind,entity.material))||entity.footprint!=='standard'))errors.push('Egg box requires V374, wood or steel and its standard footprint.');
     if(entity.kind==='tool-cabinet'&&(version<355||entity.material!=='steel'||entity.footprint!=='standard'))errors.push('Tool cabinet requires V355, steel and its standard footprint.');
     if(entity.kind==='vitals-monitor'&&(version<211||entity.material!=='steel'||entity.footprint!=='standard'))errors.push('Vitals monitor requires V211 and steel.');
     if(entity.kind==='drug-lab'&&(version<206||!validConstructionMaterial(entity.kind,entity.material,version)||entity.footprint!=='standard'))errors.push('Drug lab requires V206, wood or steel and its standard footprint.');
     if(entity.kind==='hydroponics-basin'&&(version<203||entity.material!=='steel'||entity.footprint!=='standard'))errors.push('Hydroponics basin requires V203 and steel.');
-    if(entity.kind==='mini-turret'&&(version<193||entity.material!=='steel'||entity.orientation!==0||entity.footprint!=='standard'))errors.push('Mini turret requires V193, steel and fixed orientation.');
+    if(entity.kind==='mini-turret'&&(version<193||entity.material!=='steel'&&!(version>=STUFF_BUILDINGS_SCHEMA_553&&additionalStuff553(entity.kind,entity.material))||entity.orientation!==0||entity.footprint!=='standard'))errors.push('Mini turret requires V193, steel and fixed orientation.');
     if(isShipCasketKind277(entity.kind)&&(!isSchema277OrLater(version)||entity.material!=='steel'||entity.footprint!=='standard'))errors.push('Ship cryptosleep casket requires V277, steel and its standard footprint.');
     if(isShipAddedKind276(entity.kind)&&(!isSchema276OrLater(version)||entity.material!=='steel'||entity.footprint!=='standard'))errors.push('Ship beam/engine requires V276, steel and its standard footprint.');
     if(entity.kind==='ship-reactor'&&(!isSchema275OrLater(version)||entity.material!=='steel'||entity.footprint!=='standard'))errors.push('Ship reactor requires V275, steel and its standard footprint.');
@@ -47,7 +48,7 @@ export function validateConstructionMaterials(world:World|Pick<World,'tick'>,ver
     if((entity.kind==='door'||entity.kind==='autodoor')&&(version<(entity.kind==='autodoor'?143:34)||entity.material===undefined))errors.push('Door requires its schema and an explicit material.');
     if((entity.kind==='research-bench'||entity.kind==='tailor-bench')&&(version<73||entity.material===undefined))errors.push('Research and tailoring benches require V73 and explicit materials.');
     if(entity.kind==='machining-table'&&(version<101||entity.material!=='steel'))errors.push('Machining table requires V101 and steel.');
-    if(entity.kind==='art-bench'&&(version<104||entity.material!=='wood'&&entity.material!=='steel'))errors.push('Art bench requires V104 and wood or steel.');
+    if(entity.kind==='art-bench'&&(version<104||entity.material!=='wood'&&entity.material!=='steel'&&!(version>=STUFF_BUILDINGS_SCHEMA_553&&additionalStuff553(entity.kind,entity.material))))errors.push('Art bench requires V104 and wood or steel.');
     if(entity.kind==='chess-table'&&(version<122||!validConstructionMaterial(entity.kind,entity.material,version)))errors.push('Chess table requires V122, complex furniture and a hard material.');
     if((entity.kind==='small-sculpture'||entity.kind==='large-sculpture'||entity.kind==='grand-sculpture')&&(version<104||!validConstructionMaterial(entity.kind,entity.material,version)||entity.orientation!==0||entity.footprint!=='standard'))errors.push('Sculpture requires V104, its material and fixed orientation.');
     if(entity.kind==='electric-tailor-bench'&&(version<90||entity.material===undefined))errors.push('Electric tailoring bench requires V90 and explicit materials.');

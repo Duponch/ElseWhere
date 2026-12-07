@@ -3,6 +3,7 @@ import { footprintCells } from '../sim/definitions';
 import type { Cell, Structure, World } from '../sim/types';
 import type { WorldProjectile } from '../sim/projectile-state';
 import type { Placement } from './primitives';
+import { buildingMaterialColor } from './building-material-color';
 
 export type TurretKind = 'mini-turret' | 'autocannon-turret' | 'uranium-slug-turret' | 'foam-turret' | 'mortar';
 export type TurretTopView = {active:boolean;holdFire:boolean;shots:number;aim:{cell:Cell|null}|null};
@@ -136,13 +137,15 @@ export function miniTurretBaseParts(world:Pick<World,'structures'>):Placement[] 
   for(const s of world.structures){
     if(!hasTurretModel(s.kind))continue;
     const {x,z}=turretFootprintCenter(s),orientation=hasAimingTurretModel(s.kind)?0:s.orientation*horizontal;
+    // Core draws the base in its Stuff color; steel keeps the authored plate.
+    const stuff=s.material&&s.material!=='steel'&&(s.kind==='mini-turret'||s.kind==='mortar')?buildingMaterialColor(s.material):undefined;
     const base=(dx:number,y:number,dz:number,sx:number,sy:number,sz:number,color:number,ry=0)=>{
       parts.push({targetId:s.id,x:x+Math.cos(orientation)*dx+Math.sin(orientation)*dz,y,
         z:z-Math.sin(orientation)*dx+Math.cos(orientation)*dz,sx,sy,sz,ry:ry+orientation,color});
     };
     switch(s.kind){
       case 'mini-turret':
-        base(0,.06,0,.66,.12,.66,enamel);
+        base(0,.06,0,.66,.12,.66,stuff??enamel);
         base(0,.15,0,.44,.06,.44,iron);
         base(0,.38,0,.20,.46,.20,iron);
         for(const dx of [-.26,.26])for(const dz of [-.26,.26])base(dx,.135,dz,.10,.03,.10,steel);
@@ -165,7 +168,7 @@ export function miniTurretBaseParts(world:Pick<World,'structures'>):Placement[] 
         for(const dx of [-.344,.344])for(const dz of [-.294,.294])base(dx,.202,dz,.10,.056,.10,steel);
         break;
       case 'mortar':
-        base(0,.075,0,1.33,.15,1.28,0x666d63);
+        base(0,.075,0,1.33,.15,1.28,stuff??0x666d63);
         base(0,.18,-.09,.72,.10,.72,0x828673);
         for(const dx of [-.47,.47])base(dx,.174,.02,.22,.17,.86,0x777e70);
         break;

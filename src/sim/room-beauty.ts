@@ -1,3 +1,4 @@
+import {STUFF_BUILDING_FACTS_553,STUFF_BUILDINGS_SCHEMA_553} from './stuff-buildings-553.ts';
 import {isCrater439} from './crater-data-439.ts';
 import {isJoyTableKind354,JOY_TABLES_354} from './joy-tables-354.ts';import {STRAW_MATTING_365,BURNED_STRAW_MATTING_365} from './straw-couch-365.ts';import {CARPET_FLOORS_355,CARPET_FACTS_355,BURNED_CARPET_FACTS_355,type CarpetFloor355} from './carpet-355.ts';
 import {isShipCasketKind277,SHIP_CASKET_CONTENT_277} from './ship-casket-content-277.ts';
@@ -78,6 +79,8 @@ export function structureBeauty(structure:BeautyStructure,version:number=SCHEMA_
   if(structure.kind==='deep-drill')return -25;
   if((structure.kind==='ground-scanner'||structure.kind==='long-range-scanner'))return -8;
   // Fixed electronics are not stuffed furniture; steel is ingredient provenance.
+  // Schema 553: Core Beauty base, the stuff offset added (a negative base is never multiplied).
+  if(Number(version)>=STUFF_BUILDINGS_SCHEMA_553&&(structure.kind==='spike-trap'||structure.kind==='mini-turret'||structure.kind==='mortar')){const m=isFurnitureMaterial(structure.material)?FURNITURE_MATERIALS[structure.material]:undefined;return coreBeauty311(STUFF_BUILDING_FACTS_553[structure.kind].beauty,furnitureBeautyFactor311(structure.material,version),m?.beautyOffset??0,1);}
   if(structure.kind==='spike-trap')return -18;
   if(isIedTrapKind357(structure.kind))return IED_COMMON_357.beauty;
   if(structure.kind==='mini-turret')return -20;

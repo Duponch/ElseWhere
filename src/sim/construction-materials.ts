@@ -37,6 +37,7 @@ import type { ItemId } from './items.ts';
 import type { Job, JobKind, StructureKind, World } from './types.ts';
 import { flooringRecipe,type FloorKind } from './flooring.ts';
 import { ROYAL_BED_GOLD_552,ROYAL_BED_SCHEMA_552 } from './royal-bed-552.ts';
+import {additionalStuff553,stuffBuildingKind553,stuffBuilding553CoreWork,stuffBuilding553Ingredients,STUFF_BUILDING_FACTS_553,STUFF_BUILDING_MATERIALS_553,STUFF_BUILDINGS_SCHEMA_553} from './stuff-buildings-553.ts';
 import { FURNITURE_DEFINITIONS,FURNITURE_METALS_474,expandedFurnitureMetal474,isFurnitureMetal474,furnitureWorkToBuildCore,isHabitatFurnitureKind,isSculptureMaterial,materialAllowed } from './furniture-stats.ts';
 import { ART_MATERIALS } from './art-rules.ts';
 import { powerConstructionSkill } from './power-construction.ts';
@@ -278,8 +279,14 @@ for(const kind of Object.keys(WORKBENCH_STUFF_FACTS_483) as (keyof typeof WORKBE
   recipes.set(`${kind}:${material}`,Object.freeze({ingredients:Object.freeze([...amounts].map(([item,quantity])=>Object.freeze({item,quantity}))),work:Math.ceil(coreWork/10),coreWork}));
  }
 }
+// Schema 553: metals and jade of the thirteen stuffable buildings, prospectively.
+for(const kind of Object.keys(STUFF_BUILDING_FACTS_553) as (keyof typeof STUFF_BUILDING_FACTS_553)[])for(const material of STUFF_BUILDING_MATERIALS_553)if(additionalStuff553(kind,material)){
+ const coreWork=stuffBuilding553CoreWork(kind,material);
+ recipes.set(`${kind}:${material}`,Object.freeze({ingredients:stuffBuilding553Ingredients(kind,material),work:Math.ceil(coreWork/10),coreWork}));
+}
 export function validConstructionMaterial(kind:unknown,material:unknown,version:number=SCHEMA_VERSION):boolean {
   if(additionalWorkbenchStuff483(kind,material))return version>=WORKBENCH_STUFF_SCHEMA_483;
+  if(additionalStuff553(kind,material))return version>=STUFF_BUILDINGS_SCHEMA_553;
   if(isFurnitureMetal474(material)){
     if(isMetalLeisureKind(kind))return version>=LEISURE_METALS_SCHEMA&&recipes.has(`${kind}:${material}`);
     if(expandedFurnitureMetal474(kind,material))return version>=474&&recipes.has(`${kind}:${material}`);
@@ -381,7 +388,7 @@ export function validConstructionMaterial(kind:unknown,material:unknown,version:
   return material===undefined||typeof kind==='string'&&typeof material==='string'&&(CONSTRUCTION_MATERIALS as readonly string[]).includes(material)&&(version>=33||!isBlockMaterial(material))&&recipes.has(`${kind}:${material}`);
 }
 const SOFT_STUFF_CHOICES383:readonly ConstructionMaterial[]=Object.freeze(['cloth',...BEDROLL_MATERIALS_256.filter(m=>m!=='cloth')]);
-export const constructionMaterials=(kind:string):readonly ConstructionMaterial[]=>kind==='ornate-door'?ornateDoorMaterials414:kind==='animal-sleeping-box'||kind==='barricade'||isBookcaseKind383(kind)?BARRICADE_MATERIALS_382:kind==='armchair'||kind==='sandbags'||kind==='animal-flap'?SOFT_STUFF_CHOICES383:kind==='animal-bed'||kind==='bedroll'||kind==='double-bedroll'||kind==='couch'?BEDROLL_MATERIALS_256:(isHabitatFurnitureKind(kind)||isMetalLeisureKind(kind)||workbenchStuffKind483(kind)?MIXED_FURNITURE_MATERIALS:CONSTRUCTION_MATERIALS).filter(material=>validConstructionMaterial(kind,material));
+export const constructionMaterials=(kind:string):readonly ConstructionMaterial[]=>kind==='ornate-door'?ornateDoorMaterials414:kind==='animal-sleeping-box'||kind==='barricade'||isBookcaseKind383(kind)?BARRICADE_MATERIALS_382:kind==='armchair'||kind==='sandbags'||kind==='animal-flap'?SOFT_STUFF_CHOICES383:kind==='animal-bed'||kind==='bedroll'||kind==='double-bedroll'||kind==='couch'?BEDROLL_MATERIALS_256:(isHabitatFurnitureKind(kind)||isMetalLeisureKind(kind)||workbenchStuffKind483(kind)||stuffBuildingKind553(kind)?MIXED_FURNITURE_MATERIALS:CONSTRUCTION_MATERIALS).filter(material=>validConstructionMaterial(kind,material));
 /** Schema 311: Core constructionSkillPrerequisite of the wood-fired (4) and
  * chemfuel (6) generators, which required none here before. */
 export const constructionSkillRequired=(kind:unknown,version:number=SCHEMA_VERSION):number=>kind==='rocket-swarm-turret'&&version>=414?5:kind==='ornate-door'&&version>=414?5:kind==='watermill-generator'&&version>=414?6:kind==='flatscreen-television'&&version>=413?8:kind==='moisture-pump'&&version>=413?6:isTransportBuilding409(kind)&&version>=409?6:isJoyTableKind354(kind)?JOY_TABLES_354[kind].constructionSkill:Number(version)>=311&&kind==='wood-generator'?4:Number(version)>=311&&kind==='chemfuel-generator'?6:isShipComputerSensorsKind298(kind)?SHIP_COMPUTER_SENSORS_CONTENT_298[kind].constructionSkill:kind==='tool-cabinet'&&Number(version)>=355?4:isIedTrapKind357(kind)?IED_COMMON_357.constructionSkill:kind==='firefoam-popper'?5:kind==='cryptosleep-casket'?CRYPTOSLEEP_PHYSICS_271.constructionSkill:kind==='electric-smithy'?5:kind==='fueled-smithy'?4:kind==='sarcophagus'?5:kind==='spike-trap'?3:kind==='electric-crematorium'||kind==='electric-smelter'||kind==='biofuel-refinery'?4:kind==='nutrient-paste-dispenser'?5:kind==='comms-console'?5:kind==='drug-lab'?4:kind==='autocannon-turret'||kind==='uranium-slug-turret'?6:kind==='mini-turret'||kind==='mortar'||kind==='foam-turret'?5:kind==='tube-television'?7:kind==='autodoor'?6:kind==='cooler'?5:kind==='electric-stove'||kind==='electric-tailor-bench'||kind==='machining-table'?4:kind==='fabrication-bench'||kind==='hi-tech-research-bench'?6:kind==='multi-analyzer'?8:isHabitatFurnitureKind(kind)?FURNITURE_DEFINITIONS[kind].constructionSkill:powerConstructionSkill(kind as JobKind);
@@ -392,7 +399,7 @@ export function newConstructionRecipe379(entity:ConstructionObject,version:numbe
   return constructionRecipe(Number(version)>=379&&entity.kind==='electric-tailor-bench'&&entity.material==='steel'?{...entity,tailorSteel379:true}:entity);
 }
 export function constructionRecipe(entity:ConstructionObject):ConstructionRecipe {
-  if(additionalWorkbenchStuff483(entity.kind,entity.material))return recipes.get(`${entity.kind}:${entity.material}`)!;
+  if(additionalWorkbenchStuff483(entity.kind,entity.material)||additionalStuff553(entity.kind,entity.material))return recipes.get(`${entity.kind}:${entity.material}`)!;
   if(isCrater439(entity.kind))return {ingredients:[],work:0,coreWork:0};
   if(entity.ancientBed409)return {ingredients:[],work:80,coreWork:800};
   if(entity.kind==='electric-tailor-bench'&&entity.material==='steel'&&entity.tailorSteel379===true)return TAILOR_STEEL_RECIPE_379;

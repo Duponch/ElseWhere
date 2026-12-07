@@ -43,8 +43,8 @@ export const BUILDING_MAP:Readonly<Record<string,DefMapping<BuildingSpec>>>={
  WatermillGenerator:b('watermill-generator',5,6),
  StandingLamp:b('standing-lamp'),SunLamp:b('sun-lamp'),TorchLamp:b('torch-lamp'),WallLamp:b('wall-lamp'),
  FloodLight:b('flood-light'),
- StandingLamp_Red:a('standing-lamp','Lampe colorée : devient une lampe ordinaire.'),StandingLamp_Green:a('standing-lamp','Lampe colorée : devient une lampe ordinaire.'),
- StandingLamp_Blue:a('standing-lamp','Lampe colorée : devient une lampe ordinaire.'),
+ // Retired defs: Core BackCompatibility turns them into a StandingLamp of their color.
+ StandingLamp_Red:b('standing-lamp'),StandingLamp_Green:b('standing-lamp'),StandingLamp_Blue:b('standing-lamp'),
  Heater:b('heater'),Cooler:b('cooler'),PassiveCooler:b('passive-cooler'),Vent:b('vent'),FirefoamPopper:b('firefoam-popper'),
  Turret_MiniTurret:b('mini-turret'),Turret_Autocannon:b('autocannon-turret',2,2),Turret_Sniper:b('uranium-slug-turret',2,2),
  Turret_Mortar:b('mortar',2,2),Turret_FoamTurret:b('foam-turret'),TrapSpike:b('spike-trap'),
