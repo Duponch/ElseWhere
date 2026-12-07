@@ -89,6 +89,7 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   {id:'double-bedroll',title:'Sac de couchage double',hint:'2 × 2 · deux places civiles · déplaçable après minification · Q / E pour tourner',key:'',category:'furniture'},
   { id: 'bed', title: 'Lit', hint: 'empreinte 1 × 2 · Q / E pour tourner', key: '', category: 'furniture' },
   { id:'double-bed',title:'Lit double',hint:'2 × 2 · deux places civiles · recherche Mobilier complexe · Q / E pour tourner',key:'',category:'furniture' },
+  { id:'royal-bed',title:'Lit royal',hint:'2 × 2 · deux places · 100 matière + 50 or · Construction 8 · Mobilier complexe · Q / E pour tourner',key:'',category:'furniture' },
   { id: 'hospital-bed', title: 'Lit d’hôpital', hint: '1 × 2 · Construction 8 · recherche Lit d’hôpital · usage médical initial · Q / E pour tourner', key: '', category: 'furniture' },
   {id:'egg-box',title:'Boîte à œufs',hint:'1 × 1 · travail 2 000 (bois ×0,7) · 50 PV · sans recherche · les animaux de la colonie y pondent jusqu’à 25 œufs ; les porteurs la vident à partir de 20 vers une réserve · protège les œufs de l’usure, pas de la température',key:'',category:'furniture'},
   {id:'vitals-monitor',title:'Moniteur vital',hint:'1 × 1 · 50 acier + 3 composants · Construction 8 · recherche Moniteur vital · 80 W · à côté d’un lit d’hôpital : soins +7 points, immunité +2 points, chirurgie +0,05 · plusieurs lits possibles, sans cumul',key:'',category:'furniture'},

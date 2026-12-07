@@ -528,7 +528,7 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
  importArt391(ctx,t,s);
  return s;
 }
-const QUALITY_KINDS=new Set<StructureKind>(['animal-sleeping-box','animal-bed','bed','hospital-bed','double-bed','bedroll','sarcophagus','table','stool','dining-chair','armchair','end-table','dresser','table-square','table-long','flower-pot','chess-table','billiards-table','game-of-ur-board','poker-table','table-large','double-bedroll','couch']);
+const QUALITY_KINDS=new Set<StructureKind>(['animal-sleeping-box','animal-bed','bed','hospital-bed','double-bed','royal-bed','bedroll','sarcophagus','table','stool','dining-chair','armchair','end-table','dresser','table-square','table-long','flower-pot','chess-table','billiards-table','game-of-ur-board','poker-table','table-large','double-bedroll','couch']);
 
 // ---- Plants -----------------------------------------------------------------------------
 function importPlants(ctx:ImportContext):void {

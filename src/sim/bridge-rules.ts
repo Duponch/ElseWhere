@@ -43,6 +43,7 @@ export const BUILDING_SUPPORT:Readonly<Record<StructureKind,'Light'|'Medium'|'He
   'bedroll':'Light',
   'bed':'Light',
   'double-bed':'Light',
+  'royal-bed':'Light',
   'hospital-bed':'Light',
   'table':'Light',
   'table-square':'Light',

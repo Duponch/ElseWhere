@@ -796,6 +796,21 @@ export function buildDoubleBed(b:ModelBuilder):void {
       for (const px of [-0.44, 0.44]) b.taper(0.58, 0.30, 0.66, 0.36, 0.13, 0xf7f4ed, { pos: [px, 0.64, -0.62] });
     }
 
+/** Lit royal : le cadre du lit double, haut dossier et incrustations d’or. */
+export function buildRoyalBed(b:ModelBuilder):void {
+      buildDoubleBed(b);
+      b.box(1.94, 0.34, 0.12, 0x6b4128, { pos: [0, 1.15, -0.885], mat: 'wood' }); // Dossier surélevé
+      b.box(1.96, 0.07, 0.14, 0xe3b448, { pos: [0, 1.35, -0.885], mat: 'metal' });
+      b.oct(0.14, 0xe8bc4a, { pos: [0, 1.12, -0.80], mat: 'metal' });
+      for (const sx of [-0.91, 0.91]) {
+        b.box(0.12, 1.34, 0.15, 0x5c3c24, { pos: [sx, 0.69, -0.885], mat: 'wood' });
+        b.ico(0.10, 0, 0xe8bc4a, { pos: [sx, 1.44, -0.885], mat: 'metal' });
+        b.box(0.04, 0.05, 1.88, 0xe3b448, { pos: [sx, 0.37, 0], mat: 'metal' });
+      }
+      b.box(1.90, 0.05, 0.04, 0xe3b448, { pos: [0, 0.37, 0.945], mat: 'metal' });
+      b.box(1.80, 0.025, 0.12, 0xe3b448, { pos: [0, 0.622, 0.64], mat: 'metal' });
+    }
+
 export function buildArmchair(b:ModelBuilder):void {
       for (const sx of [-0.34, 0.34]) for (const sz of [-0.34, 0.34]) b.box(0.08, 0.16, 0.08, 0x4f321e, { pos: [sx, 0.08, sz], mat: 'wood' });
       b.taper(0.84, 0.80, 0.78, 0.76, 0.30, 0x9c5534, { pos: [0, 0.29, 0] });

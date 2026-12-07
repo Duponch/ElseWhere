@@ -61,7 +61,8 @@ describe('valeur physique des pièces Core 1.6.4871', () => {
     for (const floor of Object.keys(FLOOR_DEFINITIONS) as NonNullable<Tile['floor']>[]) {
       const value = floorRoomMarketValue(tile(floor));
       expect(Number.isFinite(value), floor).toBe(true);
-      if (floor.endsWith('-tile') && floor !== 'steel-tile' && floor !== 'sterile-tile' && floor !== 'ancient-tile') expect(value, floor).toBeCloseTo(7.56, 8);
+      // Stone tiles only: metal, paved and ancient tiles have their own values.
+      if (floor.endsWith('-tile') && !['steel-tile','sterile-tile','ancient-tile','paved-tile','silver-tile','gold-tile'].includes(floor)) expect(value, floor).toBeCloseTo(7.56, 8);
     }
   });
 

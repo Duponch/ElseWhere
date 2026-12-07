@@ -1,3 +1,4 @@
+import {isDoubleBedKind} from './bed-kinds.ts';
 import {hasPersonalCivilTask,MAP_NEED_CADENCE_SCHEMA_467} from './map-need-cadence-467.ts';
 import {stopUtilityApparel416} from './utility-apparel-416.ts';
 import {stopOperatingRockets415} from './rocket-swarm-414.ts';
@@ -118,7 +119,7 @@ export function planCommandDrops(world:World,command:Command|import('./cave-glow
     for(const pawn of world.pawns)if(pawn.haul?.destination.type==='fuel'&&!pawn.haul.destination.forced&&pawn.haul.destination.structureId===command.structureId)pawns.add(pawn.id);
   } else if(command.type==='assign-bed') {
     const bed=structureById(world,command.bedId),owner=world.pawns.find(p=>p.id===command.pawnId);
-    if(bed?.kind==='double-bed'){
+    if(isDoubleBedKind(bed?.kind)){
       if((command.slot===0||command.slot===1)&&!(owner?.bedId===bed.id&&owner.bedSlot===command.slot)){
         const affected=new Set(world.pawns.filter(p=>p.bedId===bed.id&&p.bedSlot===command.slot||p.id===command.pawnId).map(p=>p.id));
         for(const pawn of world.pawns)if((pawn.need?.kind==='sleep'||pawn.coupleTask285!==undefined)&&affected.has(pawn.id)||pawn.rescue&&(affected.has(pawn.rescue.patientId)||pawn.rescue.bedId===bed.id&&pawn.rescue.bedSlot===command.slot))pawns.add(pawn.id);

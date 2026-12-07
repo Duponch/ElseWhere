@@ -36,6 +36,7 @@ export const buildingLabels: Readonly<Record<StructureKind, string>> = {
   'tube-television':'Télévision cathodique',
   sandbags:'Sacs de sable',barricade:'Barricade',
   'double-bed':'Lit double',
+  'royal-bed':'Lit royal',
   'hospital-bed':'Lit d’hôpital',
   grave:'Tombe',
   'power-conduit': 'Câble électrique', 'hidden-conduit': 'Câble électrique dissimulé', 'waterproof-conduit':'Câble électrique étanche', 'power-switch': 'Interrupteur électrique',

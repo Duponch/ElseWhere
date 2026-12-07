@@ -97,6 +97,7 @@ const BUILDINGS: Readonly<Record<StructureKind, BuildingValueDef>> = Object.free
   'electric-crematorium':def(150,4500,'impassable',{steel:20,component:2}),
   bedroll:def(40,600,'standable',{},true),
   'double-bed':def(85,1500,'pass-through',{},true),
+  'royal-bed':def(100,50000,'pass-through',{gold:50},true),
   'sleeping-spot':def(0,0,'standable'),
   'animal-sleeping-spot':def(0,0,'standable'),
   'animal-sleeping-box':def(25,180,'pass-through',{},true),'animal-bed':def(40,400,'pass-through',{},true),

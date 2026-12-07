@@ -67,6 +67,7 @@ export const FURNITURE_TRAVEL:Readonly<Record<StructureKind,Readonly<{delay:numb
   'spike-trap':{delay:0,stand:true,repeat:false},
   'ied-high-explosive':{delay:0,stand:true,repeat:false},'ied-incendiary':{delay:0,stand:true,repeat:false},'ied-emp':{delay:0,stand:true,repeat:false},'ied-smoke':{delay:0,stand:true,repeat:false},'ied-firefoam':{delay:0,stand:true,repeat:false},'ied-antigrain':{delay:0,stand:true,repeat:false},
   'double-bed':{delay:4.2,stand:false,repeat:true},
+  'royal-bed':{delay:4.2,stand:false,repeat:true},
   'electric-crematorium':{delay:0,stand:false,repeat:false},
   'electric-smelter':{delay:5,stand:false,repeat:true},
   'biofuel-refinery':{delay:5,stand:false,repeat:true},

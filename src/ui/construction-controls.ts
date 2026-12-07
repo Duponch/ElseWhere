@@ -29,7 +29,7 @@ export function constructionControls(onChange:()=>void) {
       }
       const material = placementMaterial(tool, select.value as ConstructionMaterial);
       if (!material&&tool!=='build-bridge') return hint;
-      const rest=(tool==='bed'||tool==='double-bed')&&material&&BUILDING_MATERIALS[material].restFactor<1?' · Efficacité du repos : 90 %':'';
+      const rest=(tool==='bed'||tool==='double-bed'||tool==='royal-bed')&&material&&BUILDING_MATERIALS[material].restFactor<1?' · Efficacité du repos : 90 %':'';
       return `${constructionCostText({kind:tool as JobKind,material},true)} à livrer${rest} · ${hint}`;
     },
   };

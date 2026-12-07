@@ -37,7 +37,7 @@ const MIN_SCHEMA:Readonly<Partial<Record<Tool,number>>>=Object.freeze({
   'ship-computer':298,'ship-sensors':298,
   'ship-cryptosleep-casket':277,'ship-beam':276,'ship-engine':276,
   'ship-reactor':275,'cryptosleep-casket':271,'fueled-smithy':267,'electric-smithy':267,brewery:265,'fermenting-barrel':265,'geothermal-generator':264,bedroll:256,'torch-lamp':249,'wall-torch':413,'moisture-pump':413,'rocket-swarm-turret':414,'watermill-generator':414,'ornate-door':414,'flatscreen-television':413,'build-bridge':247,'remove-bridge':247,vent:244,'sleeping-spot':232,shelf:229,'small-shelf':229,bookcase:383,'small-bookcase':383,'spike-trap':226,
-  'electric-crematorium':225,'double-bed':224,'electric-smelter':222,
+  'electric-crematorium':225,'double-bed':224,'royal-bed':552,'electric-smelter':222,
   'animal-sleeping-box':440,'animal-bed':440,'animal-sleeping-spot':221,'biofuel-refinery':218,'chemfuel-generator':218,
   'nutrient-paste-dispenser':217,hopper:217,'orbital-beacon':216,
   'comms-console':216,'deep-drill':215,'ground-scanner':215,'long-range-scanner':412,'marriage-spot':412,'party-spot':412,

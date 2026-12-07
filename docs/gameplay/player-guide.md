@@ -830,6 +830,10 @@ Désinstaller et réinstaller conserve les affectations et leurs places. Ce mod�
 
 **V463 publiée :** deux partenaires amoureux ou conjoints de 18 ans biologiques réels peuvent partager un moment intime lorsqu’ils sont réellement couchés dans leurs deux places du même lit double. L’occasion reste spontanée ; la fiche montre l’activité confirmée, puis les souvenirs gardent leur partenaire réel. [Règles, interruptions et état des contrôles](couple-v463.md).
 
+## Le lit royal
+
+Après **Mobilier complexe**, le **lit royal** demande 100 unités de bois, de métal ou de blocs, **50 or** et **Construction 8** ; sa construction est très longue. C’est un lit à deux places, utilisé comme le lit double, mais beaucoup plus beau (une œuvre en soi pour la pièce), plus confortable et plus reposant. Un lit royal ou double obtenu sans la recherche reste utilisable et déplaçable.
+
 **Schéma 223 — V312 : [zones autorisées humaines](allowed-areas-v312.md).** Utilisation et exceptions décrites ci-dessous ; preuves et limites dans la note unique. Les résultats datés suivants demeurent historiques.
 
 ## Affecter une zone autorisée — V312
@@ -1777,7 +1781,7 @@ Le **pot de fleurs** ne fournit pas une décoration instantanée. Après constru
 
 ## Cuisiner par quatre
 
-Aux cuisinières, **repas de survie ×4** ; aux cuisinières et au feu de camp, **pemmican ×4**. Mêmes recherches et compétences que les recettes simples : un seul aller-retour d’ingrédients et un peu moins de travail pour la même production (repas de survie).
+Aux cuisinières, **repas de survie ×4** ; aux cuisinières et au feu de camp, **pemmican ×4**. Mêmes recherches et compétences que les recettes simples : un seul aller-retour d’ingrédients et, pour les repas de survie, un peu moins de travail.
 
 ## Poser et retirer un revêtement — V89
 

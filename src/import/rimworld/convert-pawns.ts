@@ -1,4 +1,5 @@
 import {isAnimalBedKind440} from '../../sim/animal-bed-kinds-440.ts';
+import {isDoubleBedKind} from '../../sim/bed-kinds.ts';
 /** Colonists and animals: identity, age, appearance, traits, backstories,
  * skills, passions, work priorities, health, apparel, equipment, inventory,
  * beds; colony and wild animals with names, masters and bonds. */
@@ -111,7 +112,7 @@ export function importPeople(ctx:ImportContext):void {
   const human=!isAnimalBedKind440(bed.kind);
   owners.forEach((owner,slot)=>{
    const id=ctx.thingIds.get(owner);if(id===undefined)return;
-   if(human){const p=colonists.find(c=>c.pawn.id===id)?.pawn;if(!p||p.bedId!==null)return;const two=bed.kind==='double-bed'||bed.kind==='double-bedroll'||bed.kind==='double-sleeping-spot';
+   if(human){const p=colonists.find(c=>c.pawn.id===id)?.pawn;if(!p||p.bedId!==null)return;const two=isDoubleBedKind(bed.kind);
     if(!two&&slot>0)return;p.bedId=bed.id;if(two)p.bedSlot=slot as BedSlot;notes.mapped('colonists',`Lit attribué à ${p.name}.`);}
   });
  }

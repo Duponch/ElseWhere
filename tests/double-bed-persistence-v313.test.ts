@@ -114,11 +114,12 @@ test('double rescue shares patient exclusivity with simple beds and requires a f
     (f:ReturnType<typeof prepared>)=>{const other=structuredClone(f.first);other.id=f.w.nextId++;other.rescue!.bedId=fixtureBuilding(f.w,'bed',24,24).id;delete other.rescue!.bedSlot;f.w.pawns.push(other);},
   ]){const f=rescue();change(f);refused(f.w);}
 });
-test('civil roles, standard footprint, material, quality, damage and research are strict in file and Decoder',()=>{
+test('civil roles, standard footprint, material, quality and damage are strict in file and Decoder',()=>{
   const changes:((f:ReturnType<typeof prepared>)=>void)[]=[
     f=>{f.bed.footprint='legacy-single' as typeof f.bed.footprint;},f=>Object.assign(f.bed,{medical:false}),f=>Object.assign(f.bed,{prisoner:true}),
     f=>Object.assign(f.bed,{material:'cloth'}),f=>Object.assign(f.bed,{quality:'future'}),f=>Object.assign(f.bed,{damage:1e9}),
-    f=>{f.w.research!.complexFurniture={points:0};},f=>{f.bed.x=f.w.width-1;},
+    // Research stopped gating existing buildings at 388 (core-royal-bed-552).
+    f=>{f.bed.x=f.w.width-1;},
   ];
   for(const change of changes){const f=prepared();change(f);refused(f.w);}
   for(const flag of ['medical','prisoner']){const f=prepared();Object.assign(f.bed,{[flag]:undefined});refused(f.w,false);}

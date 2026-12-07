@@ -95,6 +95,7 @@ const MODELS:Readonly<Partial<Record<Structure['kind'],NewModel>>>={
   'chess-table':{build:R.buildChessTable},
   'bookcase':{build:R.buildBookcase},
   'double-bed':{build:R.buildDoubleBed},
+  'royal-bed':{build:R.buildRoyalBed},
   'armchair':{build:R.buildArmchair},
   'large-sculpture':{build:R.buildSculptureLarge,stuff:LARGE_SCULPTURE_STONE},
   'grand-sculpture':{build:R.buildSculptureGrand,stuff:GRAND_SCULPTURE_STONE},

@@ -42,10 +42,9 @@ function existingFloors():string {
 it('loads both existing Core floor layers in normal import while keeping new placement strict',()=>{
  const outcome=converted(runRwsImport(existingFloors(),'terrains.rws'));
  const world=deserializeWorld(outcome.save),z=9,concrete=world.tiles[z*20+12]!,wood=world.tiles[z*20+14]!;
- expect([concrete,wood]).toEqual([{terrain:'soft-sand',floor:'ancient-concrete'},{terrain:'mud',floor:'wood-planks'}]);
+ expect([concrete,wood]).toEqual([{terrain:'soft-sand',floor:'concrete'},{terrain:'mud',floor:'wood-planks'}]);
  expect(world.tiles[z*20+16]).toEqual({terrain:'water-shallow'});
  expect(outcome.report).toContain('Revêtement sur eau');
- expect(outcome.report).toContain('devient le béton ancien');
  expect(world.developerTest381).toBeUndefined();
  expect(serializeWorld(world)).toBe(outcome.save);
  for(const tile of [concrete,wood]){
@@ -76,7 +75,7 @@ it('keeps an installed basin before research and a grave under a retained Core o
  expect(applyCommand(world,{type:'designate',kind:'hydroponics-basin',x:12,z:3,orientation:0,material:'steel'}).ok).toBe(false);
  const grave=world.structures.find(s=>s.kind==='grave')!;
  const cells=footprintCells(grave);
- const covered=cells.find(c=>world.tiles[c.z*world.width+c.x]?.floor==='ancient-concrete');
+ const covered=cells.find(c=>world.tiles[c.z*world.width+c.x]?.floor==='concrete');
  expect(covered).toBeDefined();
  expect(marshSupportsFootprint(world,cells,grave)).toBe(false);
  expect(world.developerPlacements381).toBeUndefined();

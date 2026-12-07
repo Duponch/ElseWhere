@@ -46,7 +46,7 @@ export const START_STRUCTURE_PHYSICS_256={
  "ied-antigrain":{"defId":"TrapIED_AntigrainWarhead","passability":0,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "ied-incendiary":{"defId":"TrapIED_Incendiary","passability":0,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "electric-crematorium":{"defId":"ElectricCrematorium","passability":2,"edifice":true,"door":false,"fence":false,"fullFill":true},
- "double-bed":{"defId":"DoubleBed","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
+ "double-bed":{"defId":"DoubleBed","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},"royal-bed":{"defId":"RoyalBed","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "electric-smelter":{"defId":"ElectricSmelter","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "sleeping-spot":{"defId":"SleepingSpot","passability":0,"edifice":true,"door":false,"fence":false,"fullFill":false},
  "animal-sleeping-box":{"defId":"AnimalSleepingBox","passability":1,"edifice":true,"door":false,"fence":false,"fullFill":false},

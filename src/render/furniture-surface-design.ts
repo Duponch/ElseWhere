@@ -164,7 +164,7 @@ export function paintFurnitureSurfaceDesign(tile:number,u:number,v:number,refere
 }
 
 const tables=new Set(['table','stool','table-square','table-long','table-large','end-table','dining-chair','chess-table','billiards-table','poker-table','horseshoes','game-of-ur-board']);
-const beds=new Set(['bed','double-bed','hospital-bed','bedroll','double-bedroll']);
+const beds=new Set(['bed','double-bed','royal-bed','hospital-bed','bedroll','double-bedroll']);
 const workshops=new Set(['butcher-table','machining-table','research-bench','tailor-bench','electric-tailor-bench','stonecutter','art-bench','drug-lab','hi-tech-research-bench','fabrication-bench','brewery','electric-smithy','fueled-smithy']);
 const machines=new Set(['power-switch','heater','cooler','battery','wind-turbine','geothermal-generator','wood-generator','chemfuel-generator','electric-smelter','biofuel-refinery','nutrient-paste-dispenser','multi-analyzer','deep-drill','ground-scanner','comms-console','orbital-beacon','vitals-monitor','electric-crematorium','firefoam-popper','mini-turret','foam-turret','autocannon-turret','uranium-slug-turret','mortar','ship-computer','ship-sensors','ship-reactor','ship-engine','ship-beam','ship-chunk']);
 

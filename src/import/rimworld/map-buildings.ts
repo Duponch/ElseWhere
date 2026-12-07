@@ -16,7 +16,7 @@ export const BUILDING_MAP:Readonly<Record<string,DefMapping<BuildingSpec>>>={
  CraterSmall:b('crater-small',2,2),CraterMedium:b('crater-medium',3,3),CraterLarge:b('crater-large',5,5),
  Wall:b('wall'),Door:b('door'),Autodoor:b('autodoor'),Fence:b('fence'),FenceGate:b('fence-gate'),PenMarker:b('pen-marker'),Sandbags:b('sandbags'),
  Barricade:b('barricade'),AnimalFlap:b('animal-flap'),
- Bed:b('bed',1,2),DoubleBed:b('double-bed',2,2),HospitalBed:b('hospital-bed',1,2),RoyalBed:a('double-bed','Lit royal : devient un lit double.',2,2),
+ Bed:b('bed',1,2),DoubleBed:b('double-bed',2,2),HospitalBed:b('hospital-bed',1,2),RoyalBed:b('royal-bed',2,2),
  Bedroll:b('bedroll',1,2),BedrollDouble:b('double-bedroll',2,2),SleepingSpot:b('sleeping-spot',1,2),DoubleSleepingSpot:b('double-sleeping-spot',2,2),
  AnimalSleepingSpot:b('animal-sleeping-spot'),AnimalSleepingBox:b('animal-sleeping-box'),
  AnimalBed:b('animal-bed'),

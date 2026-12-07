@@ -68,6 +68,7 @@ const BUILDINGS:Readonly<Record<string,readonly [number,number,boolean]>>={
   'animal-sleeping-box':[75,1,true],'animal-bed':[140,1,true],
   bedroll:[75,1,true],
   'double-bed':[200,1,true],
+  'royal-bed':[200,1,true],
   'electric-smelter':[180,1,true],
   'biofuel-refinery':[200,1,true],
   'chemfuel-generator':[300,1,true],
@@ -96,7 +97,7 @@ const BUILDINGS:Readonly<Record<string,readonly [number,number,boolean]>>={
   'power-conduit':[80,.7,false],'waterproof-conduit':[80,.7,false],'hidden-conduit':[100,0,false],'power-switch':[120,.5,false],'solar-generator':[300,.7,true],heater:[100,.5,true],'wind-turbine':[150,.5,true],
 };
 const STUFF_HP:Readonly<Record<string,number>>={wood:.65,steel:1,jade:.5,'granite-blocks':1.7,'limestone-blocks':1.55,'marble-blocks':1.2,'sandstone-blocks':1.4,'slate-blocks':1.3};
-const STUFF_BUILDINGS=new Set(['egg-box','shelf','small-shelf','bookcase','small-bookcase','spike-trap','electric-crematorium','double-bed','drug-lab','fence','fence-gate','pen-marker','wall','door','autodoor','bedroll','bed','hospital-bed','table','table-square','table-long','table-large','double-bedroll','stool','dining-chair','end-table','dresser','flower-pot','horseshoes','chess-table','hoopstone-ring','billiards-table','game-of-ur-board','poker-table','stonecutter','butcher-table','fueled-stove','electric-stove','tailor-bench','electric-tailor-bench','research-bench','art-bench','small-sculpture','large-sculpture','grand-sculpture']);
+const STUFF_BUILDINGS=new Set(['egg-box','shelf','small-shelf','bookcase','small-bookcase','spike-trap','electric-crematorium','double-bed','royal-bed','drug-lab','fence','fence-gate','pen-marker','wall','door','autodoor','bedroll','bed','hospital-bed','table','table-square','table-long','table-large','double-bedroll','stool','dining-chair','end-table','dresser','flower-pot','horseshoes','chess-table','hoopstone-ring','billiards-table','game-of-ur-board','poker-table','stonecutter','butcher-table','fueled-stove','electric-stove','tailor-bench','electric-tailor-bench','research-bench','art-bench','small-sculpture','large-sculpture','grand-sculpture']);
 /** Schema 311: Core MaxHitPoints of eight buildings whose table value was
  * wrong before (Fence, FenceGate, PenMarker, Table2x4c, DiningChair,
  * EndTable, Dresser, PlantPot). Older schemas keep validating with theirs. */

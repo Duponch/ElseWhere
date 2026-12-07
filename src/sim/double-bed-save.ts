@@ -41,6 +41,7 @@ export function validateDoubleBeds(w:World,version:number):string[] {
   const content=[...physical,...w.jobs.flatMap(j=>[j.furniture,j.deconstruction,j.flick,j.repair,j.fixBreakdown].filter(Boolean))];
   if(!content.some(b=>b&&'kind' in b&&isDoubleBedKind(b.kind))&&everyHumanPawnOwner(w,p=>!prospectivePawn(p)))return [];
   if(version<224)return ['Future double bed or bed slot.'];
+  if(version<552&&content.some(b=>b&&'kind' in b&&b.kind==='royal-bed'))return ['Future royal bed.'];
   // Schema 363: the double bedroll and the double sleeping spot share these two slots.
   if(!isFurnitureCSchema363(version)&&content.some(b=>b&&'kind' in b&&(b.kind==='double-bedroll'||b.kind==='double-sleeping-spot')))return ['Future double bedroll or double sleeping spot.'];
   if([...w.jobs,...(w.packed??[]).map(p=>p.building),...archivedPacks.map(p=>p.building),...w.jobs.flatMap(j=>[j.furniture,j.deconstruction,j.flick,j.repair,j.fixBreakdown])].some(b=>b&&'kind' in b&&b.kind==='double-sleeping-spot'))return ['A double sleeping spot is never built, packed or worked on.'];
@@ -49,7 +50,8 @@ export function validateDoubleBeds(w:World,version:number):string[] {
   const packedBuildings=version>=258?new Set<object>([...(w.packed??[]),...archivedPacks].map(p=>p.building)):undefined;
   const spatialBuildings=version>=258?new Set<object>([...w.structures,...w.jobs]):undefined;
   const errors:string[]=[],owners=captureHumanOwners(w),beds=normalBeds(w);
-  if(content.some(b=>b&&'kind' in b&&b.kind==='double-bed')&&w.research?.complexFurniture?.completedAt===undefined)errors.push('Locked double bed.');
+  // Since 388 research only gates new designs: a bed obtained otherwise stays valid.
+  if(version<388&&content.some(b=>b&&'kind' in b&&b.kind==='double-bed')&&w.research?.complexFurniture?.completedAt===undefined)errors.push('Locked double bed.');
   for(const bed of physical)if(isDoubleBedKind(bed.kind)){
     const material=bed.material,kind=bed.kind,geometry={id:bed.id,kind,x:bed.x,z:bed.z,orientation:bed.orientation,footprint:bed.footprint},head0=bedSlotCell(geometry,0),head1=bedSlotCell(geometry,1),d=[{x:0,z:1},{x:1,z:0},{x:0,z:-1},{x:-1,z:0}][bed.orientation];
     const literalInnerPose=!!packedBuildings?.has(bed)&&!spatialBuildings?.has(bed);
