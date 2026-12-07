@@ -1,3 +1,4 @@
+import {BULK_FOOD_SCHEMA_551,isBulkFoodRecipe551,isSurvivalMealRecipe} from './core-bulk-recipes-551.ts';
 import {isNewMetalFlakHelmet503} from './metal-flak-helmet-503.ts';
 import {FLAK_HELMET_CRAFTING_SCHEMA_508,FLAK_HELMET_NEW_FILTERS_508} from './flak-helmet-crafting-508.ts';
 import {isNewMetalKnife502} from './metal-knife-content-502.ts';
@@ -74,7 +75,7 @@ export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-
   if(recipe==='brew-wort'&&version<265)return false;
   if(recipe==='smelt-slag'&&version<256)return false;
   if(isDisposalRecipe(recipe)&&!disposalAvailable(recipe,version))return false;
-  if(isPemmicanRecipe(recipe)&&version<248)return false;
+  if(isPemmicanRecipe(recipe)&&version<248||isBulkFoodRecipe551(recipe)&&version<BULK_FOOD_SCHEMA_551)return false;
   if(isKibbleRecipe(recipe)&&version<227)return false;
   if(isSmeltingRecipe(recipe)&&version<222)return false;
   if(isCremationRecipe(recipe)&&version<225)return false;
@@ -139,7 +140,7 @@ export function countedProducts(world:World,bill?:CookingBill):number {
   let products=COUNTED_PRODUCTS.get(recipe);
   if(!products){products=new Set(Object.keys(ITEM_DEFINITIONS).filter(item=>recipe==='butcher-creature'?isAnimalMeat(item):isRecipeProduct(recipe,item as keyof typeof ITEM_DEFINITIONS)));COUNTED_PRODUCTS.set(recipe,products);}
   const stored=new Map(storageCells(world).map(z=>[z.z*world.width+z.x,z] as const));
-  const meal=isPemmicanRecipe(recipe)||isKibbleRecipe(recipe)||recipe==='cook-survival-meal'||recipe==='fine-meal'||recipe==='cook-fine-meal-bulk'||recipe==='vegetarian-fine-meal'||recipe==='cook-vegetarian-fine-meal-bulk'||recipe==='carnivore-fine-meal'||recipe==='cook-carnivore-fine-meal-bulk'||recipe==='lavish-meal'||recipe==='cook-lavish-meal-bulk'||recipe==='vegetarian-lavish-meal'||recipe==='cook-vegetarian-lavish-meal-bulk'||recipe==='cook-carnivore-lavish-meal'||recipe==='cook-carnivore-lavish-meal-bulk';
+  const meal=isPemmicanRecipe(recipe)||isKibbleRecipe(recipe)||isSurvivalMealRecipe(recipe)||recipe==='fine-meal'||recipe==='cook-fine-meal-bulk'||recipe==='vegetarian-fine-meal'||recipe==='cook-vegetarian-fine-meal-bulk'||recipe==='carnivore-fine-meal'||recipe==='cook-carnivore-fine-meal-bulk'||recipe==='lavish-meal'||recipe==='cook-lavish-meal-bulk'||recipe==='vegetarian-lavish-meal'||recipe==='cook-vegetarian-lavish-meal-bulk'||recipe==='cook-carnivore-lavish-meal'||recipe==='cook-carnivore-lavish-meal-bulk';
   return world.piles.reduce((n,p)=>{
     if(!products.has(p.item))return n;
     if(recipe==='make-flak-helmet'&&world.schemaVersion<FLAK_HELMET_CRAFTING_SCHEMA_508&&p.item!=='flak-helmet')return n;
@@ -188,7 +189,7 @@ export function ingredientPlaceFree(world:World,cell:Cell,spot:Cell,recipe:Produ
     &&cell.x>=0&&cell.z>=0&&cell.x<world.width&&cell.z<world.height
     &&!['water','rock'].includes(world.tiles[cell.z*world.width+cell.x]!.terrain)
     &&!(geometry?geometry.hasResource(cell):world.resources.some(r=>r.x===cell.x&&r.z===cell.z))&&(geometry?geometry.groundAllows(cell):groundOccupancyAllows(world,cell));
-  if(isPemmicanRecipe(recipe)||recipe==='cook-survival-meal'||recipe==='simple-meal'||recipe==='cook-simple-meal-bulk'||recipe==='fine-meal'||recipe==='cook-fine-meal-bulk'||recipe==='vegetarian-fine-meal'||recipe==='cook-vegetarian-fine-meal-bulk'||recipe==='carnivore-fine-meal'||recipe==='cook-carnivore-fine-meal-bulk'||recipe==='lavish-meal'||recipe==='cook-lavish-meal-bulk'||recipe==='vegetarian-lavish-meal'||recipe==='cook-vegetarian-lavish-meal-bulk'||recipe==='cook-carnivore-lavish-meal'||recipe==='cook-carnivore-lavish-meal-bulk')return cookingPlaceFree(world,cell,geometry);
+  if(isPemmicanRecipe(recipe)||isSurvivalMealRecipe(recipe)||recipe==='simple-meal'||recipe==='cook-simple-meal-bulk'||recipe==='fine-meal'||recipe==='cook-fine-meal-bulk'||recipe==='vegetarian-fine-meal'||recipe==='cook-vegetarian-fine-meal-bulk'||recipe==='carnivore-fine-meal'||recipe==='cook-carnivore-fine-meal-bulk'||recipe==='lavish-meal'||recipe==='cook-lavish-meal-bulk'||recipe==='vegetarian-lavish-meal'||recipe==='cook-vegetarian-lavish-meal-bulk'||recipe==='cook-carnivore-lavish-meal'||recipe==='cook-carnivore-lavish-meal-bulk')return cookingPlaceFree(world,cell,geometry);
   return (cell.x!==spot.x||cell.z!==spot.z)&&Math.abs(cell.x-spot.x)+Math.abs(cell.z-spot.z)<=1
     &&cell.x>=0&&cell.z>=0&&cell.x<world.width&&cell.z<world.height
     &&!['water','rock'].includes(world.tiles[cell.z*world.width+cell.x]!.terrain)

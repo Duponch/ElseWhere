@@ -1,3 +1,4 @@
+import {isSurvivalMealRecipe} from '../sim/core-bulk-recipes-551';
 import {bombDetonationCore} from '../sim/bomb-state';
 import {isCorePhysicalSchema297} from '../sim/physical-schema-297.ts';
 import {effectiveCore297} from '../sim/core-phase-297';
@@ -507,7 +508,7 @@ export class AudioCueRecorder {
       } else if (pawn.cooking) {
         const task = pawn.cooking, station = stationFor(task.stationId), recipe = taskRecipe(task);
         if (station && stationAccepts(station, recipe)) {
-          const kind: AudioCueKind = recipe === 'cook-survival-meal' || recipe === 'simple-meal' || recipe === 'cook-simple-meal-bulk' || recipe === 'fine-meal' || recipe === 'cook-fine-meal-bulk' || recipe === 'vegetarian-fine-meal' || recipe === 'cook-vegetarian-fine-meal-bulk' || recipe === 'carnivore-fine-meal' || recipe === 'cook-carnivore-fine-meal-bulk' || recipe === 'lavish-meal' || recipe === 'cook-lavish-meal-bulk' || recipe === 'vegetarian-lavish-meal' || recipe === 'cook-vegetarian-lavish-meal-bulk' || recipe === 'cook-carnivore-lavish-meal' || recipe === 'cook-carnivore-lavish-meal-bulk' ? 'cooking.work'
+          const kind: AudioCueKind = isSurvivalMealRecipe(recipe) || recipe === 'simple-meal' || recipe === 'cook-simple-meal-bulk' || recipe === 'fine-meal' || recipe === 'cook-fine-meal-bulk' || recipe === 'vegetarian-fine-meal' || recipe === 'cook-vegetarian-fine-meal-bulk' || recipe === 'carnivore-fine-meal' || recipe === 'cook-carnivore-fine-meal-bulk' || recipe === 'lavish-meal' || recipe === 'cook-lavish-meal-bulk' || recipe === 'vegetarian-lavish-meal' || recipe === 'cook-vegetarian-lavish-meal-bulk' || recipe === 'cook-carnivore-lavish-meal' || recipe === 'cook-carnivore-lavish-meal-bulk' ? 'cooking.work'
             : recipe === 'butcher-creature' ? 'butchering.work'
               : isTailoring(recipe) ? 'tailoring.work'
                 // Core RecipeDef.soundWorking of the bench (smithing, stonecutting…).

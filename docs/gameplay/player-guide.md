@@ -1775,6 +1775,10 @@ La beauté visible fait maintenant évoluer un besoin personnel et l'humeur. Meu
 
 Le **pot de fleurs** ne fournit pas une décoration instantanée. Après construction, un colon affecté aux Cultures sème une hémérocalle. Elle exige lumière et température admissibles, grandit en environ 1,5 jour biologique et vieillit ; lorsqu'elle meurt, elle doit être coupée avant le prochain semis. Un pot planté ne peut pas être désinstallé avant cette coupe.
 
+## Cuisiner par quatre
+
+Aux cuisinières, **repas de survie ×4** ; aux cuisinières et au feu de camp, **pemmican ×4**. Mêmes recherches et compétences que les recettes simples : un seul aller-retour d’ingrédients et un peu moins de travail pour la même production (repas de survie).
+
 ## Poser et retirer un revêtement — V89
 
 Dans **Architecte → Sols**, choisissez un revêtement, puis cliquez ou tracez un rectangle. Les matériaux sont livrés avant le travail de Construction. Les planches demandent **3 bois par case**, sans recherche ; les dalles de granite, calcaire, marbre, grès ou ardoise demandent **4 blocs de la pierre choisie**, **Taille de pierre** et Construction 3 ; les dalles en acier demandent **7 acier**, **Forge** et Construction 3. Le **béton** (1 acier, rapide, un peu laid) et les **dalles pavées** (2 acier) demandent seulement Taille de pierre. Les **dalles d’argent** et **d’or** (70 unités par case, Forge, Construction 3) embellissent fortement la pièce et gardent un sol propre ; leur retrait rend la moitié du métal. Dans Recherche, Taille de pierre coûte 300 points et Forge 700. Les nouveaux Atterrissages forcés connaissent déjà Taille de pierre depuis la révision 4 V89 ; les anciennes colonies doivent la rechercher. Cette connaissance ouvre les dalles, sans compléter tout l'arbre technologique.

@@ -117,10 +117,11 @@ describe('RimWorld imported production orders',()=>{
   configureImportedBill(b,parseXml('<li><repeatMode>Forever</repeatMode><ingredientFilter><allowedDefs><li>ChunkGranite</li></allowedDefs></ingredientFilter></li>'),'Make_StoneBlocksGranite',new Map());
   expect(b.filters).toEqual({'granite-chunk':true,'limestone-chunk':false,'marble-chunk':false,'sandstone-chunk':false,'slate-chunk':false});
  });
- it('accounts for a substituted bulk recipe only in repeat-count mode',()=>{
-  const b=newCookingBill(1,'make-pemmican');
-  expect(configureImportedBill(b,parseXml('<li><repeatMode>RepeatCount</repeatMode><repeatCount>2</repeatCount></li>'),'Make_PemmicanBulk',new Map())).not.toHaveLength(0);
-  expect(b.target).toBe(8);
+ it('keeps a Core x4 bill as itself, with its own repeat count',()=>{
+  // Schema 551: the x4 recipe exists, so nothing is substituted or multiplied.
+  const b=newCookingBill(1,'make-pemmican-bulk');
+  expect(configureImportedBill(b,parseXml('<li><repeatMode>RepeatCount</repeatMode><repeatCount>2</repeatCount></li>'),'Make_PemmicanBulk',new Map())).toHaveLength(0);
+  expect(b.target).toBe(2);
   configureImportedBill(b,parseXml('<li><repeatMode>TargetCount</repeatMode><targetCount>250</targetCount></li>'),'Make_PemmicanBulk',new Map());
   expect(b.target).toBe(250);
   // Bionic legs are a supported Core recipe since schema 383; an unknown def still maps to nothing.

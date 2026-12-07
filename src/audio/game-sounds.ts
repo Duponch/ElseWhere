@@ -175,7 +175,7 @@ const PRODUCTION: Readonly<Record<string, string>> = {
   'make-pump-shotgun': 'crafting.smith', 'make-autopistol': 'crafting.smith', 'make-machine-pistol': 'crafting.smith',
   'make-chain-shotgun': 'crafting.smith', 'make-heavy-smg': 'crafting.smith', 'make-lmg': 'crafting.smith',
   'make-assault-rifle': 'crafting.smith', 'make-sniper-rifle': 'crafting.smith', 'make-emp-launcher': 'crafting.smith',
-  'make-kibble': 'cooking.work', 'make-pemmican': 'cooking.work', tribalwear: 'tailoring.work',
+  'make-kibble': 'cooking.work', 'make-pemmican': 'cooking.work', 'make-pemmican-bulk': 'cooking.work', tribalwear: 'tailoring.work',
 };
 export const productionCue = (recipe: string): string | undefined => PRODUCTION[recipe];
 

@@ -23,7 +23,7 @@ export const isCookingAnimalProduct353=(value:unknown):value is CookingAnimalPro
  * the player allows them; unfertilized eggs are allowed. */
 export const cookingDefaultAllowed353=(item:unknown):boolean=>!FERTILIZED.has(item)&&item!=='insect-jelly';
 /** The meal and kibble recipes whose Core filters include AnimalProductRaw. */
-export const COOKING_ANIMAL_PRODUCT_RECIPES_353=Object.freeze(['simple-meal','cook-simple-meal-bulk','fine-meal','cook-fine-meal-bulk','lavish-meal','cook-lavish-meal-bulk','cook-survival-meal','vegetarian-fine-meal','cook-vegetarian-fine-meal-bulk','vegetarian-lavish-meal','cook-vegetarian-lavish-meal-bulk','make-kibble'] as const);
+export const COOKING_ANIMAL_PRODUCT_RECIPES_353=Object.freeze(['simple-meal','cook-simple-meal-bulk','fine-meal','cook-fine-meal-bulk','lavish-meal','cook-lavish-meal-bulk','cook-survival-meal','cook-survival-meal-bulk','vegetarian-fine-meal','cook-vegetarian-fine-meal-bulk','vegetarian-lavish-meal','cook-vegetarian-lavish-meal-bulk','make-kibble'] as const);
 const RECIPES=new Set<unknown>(COOKING_ANIMAL_PRODUCT_RECIPES_353);
 export const cooksAnimalProducts353=(recipe:unknown):boolean=>RECIPES.has(recipe);
 /** Recipe quotas count units of 0.05 nutrition (Core IngredientValueGetter_

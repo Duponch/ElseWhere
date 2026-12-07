@@ -1,3 +1,4 @@
+import {isPemmicanRecipe} from './pemmican-content.ts';
 import {filterPileEntries} from './pile-identity-directory.ts';
 import {interruptWork} from './interrupted-cargo.ts';
 import { ANIMAL_MEAT_ITEMS } from './biome-items.ts';
@@ -86,7 +87,7 @@ function retireFood(world:World,piles:Iterable<MaterialPile>):FoodRetirement469|
       || pawn.ward?.kind==='food' && expired.has(pawn.ward.phase==='pickup'?pawn.ward.sourcePileId:pawn.ward.carryPileId!)
       || n?.kind === 'eat' && expired.has((n.phase === 'pickup' ? n.sourcePileId : n.carryPileId)??-1);
     requiresHardProjection||=!!affected;
-    if(affected&&c?.recipe==='make-pemmican'){interruptWork(world,pawn,true);continue;}
+    if(affected&&isPemmicanRecipe(c?.recipe)){interruptWork(world,pawn,true);continue;}
     if (!affected || releaseWork(world, pawn)) continue;
     // Another ingredient may still be carried when a remote reservation rots.
     // Retain that cargo until a physical drop is possible, without dangling IDs

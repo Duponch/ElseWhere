@@ -47,8 +47,8 @@ const RECIPE_MAP:Readonly<Record<string,ProductionRecipe>>={
  CookMealLavish:'lavish-meal',CookMealLavishBulk:'cook-lavish-meal-bulk',
  CookMealLavish_Veg:'vegetarian-lavish-meal',CookMealLavishBulk_Veg:'cook-vegetarian-lavish-meal-bulk',
  CookMealLavish_Meat:'cook-carnivore-lavish-meal',CookMealLavishBulk_Meat:'cook-carnivore-lavish-meal-bulk',
- CookMealSurvival:'cook-survival-meal',CookMealSurvivalBulk:'cook-survival-meal',
- Make_Pemmican:'make-pemmican',Make_PemmicanBulk:'make-pemmican',
+ CookMealSurvival:'cook-survival-meal',CookMealSurvivalBulk:'cook-survival-meal-bulk',
+ Make_Pemmican:'make-pemmican',Make_PemmicanBulk:'make-pemmican-bulk',
  Make_StoneBlocksAny:'stone-blocks',Make_StoneBlocksGranite:'stone-blocks',Make_StoneBlocksLimestone:'stone-blocks',
  Make_StoneBlocksMarble:'stone-blocks',Make_StoneBlocksSandstone:'stone-blocks',Make_StoneBlocksSlate:'stone-blocks',
  Make_Apparel_TribalA:'tribalwear',Make_Apparel_BasicShirt:'tshirt',Make_Apparel_CollarShirt:'shirt',Make_Apparel_Pants:'pants',
@@ -76,21 +76,20 @@ const RECIPE_MAP:Readonly<Record<string,ProductionRecipe>>={
  Make_GoJuiceBulk:'make-go-juice-bulk',Make_YayoBulk:'make-yayo-bulk',Make_FlakeBulk:'make-flake-bulk',
  Make_Penoxycyline:'make-penoxycyline',Make_PenoxycylineBulk:'make-penoxycyline-bulk',
  Make_ComponentIndustrial:'make-component',Make_ComponentSpacer:'make-advanced-component',
- Make_MedicineIndustrial:'make-medicine',Make_MedicineIndustrialBulk:'make-medicine',
+ Make_MedicineIndustrial:'make-medicine',
  Make_SculptureGrand:'grand-sculpture',Make_SculptureSmall:'small-sculpture',Make_SculptureLarge:'large-sculpture',
  Make_Wort:'brew-wort',Make_ChemfuelFromWood:'chemfuel-from-wood',Make_ChemfuelFromOrganics:'chemfuel-from-organics',
  SmeltOrDestroyThing:'smelt-or-destroy',ExtractMetalFromSlag:'smelt-slag',SmeltWeapon:'smelt-weapon',SmeltApparel:'smelt-apparel',
  CremateCorpse:'cremate-corpse',BurnApparel:'burn-apparel',DestroyApparel:'destroy-apparel',DestroyWeapon:'destroy-weapon',BurnWeapon:'burn-weapon',BurnDrugs:'burn-drugs',
 };
 export const coreRecipe=(name:string|undefined):ProductionRecipe|undefined=>name&&Object.hasOwn(RECIPE_MAP,name)?RECIPE_MAP[name]:undefined;
-const bulkMultiplier:Record<string,number>={CookMealSurvivalBulk:4,Make_PemmicanBulk:4,Make_MedicineIndustrialBulk:4};
 /** Named fixed ingredient quotas are always available in Core independent
  * of the bill's ThingFilter (the source list may omit them entirely). */
 const variableRecipes=new Set<ProductionRecipe>([
- 'make-kibble','butcher-creature','smash-mechanoid','shred-mechanoid','make-pemmican','simple-meal','cook-simple-meal-bulk',
+ 'make-kibble','butcher-creature','smash-mechanoid','shred-mechanoid','make-pemmican','make-pemmican-bulk','simple-meal','cook-simple-meal-bulk',
  'fine-meal','cook-fine-meal-bulk','vegetarian-fine-meal','cook-vegetarian-fine-meal-bulk','carnivore-fine-meal',
  'cook-carnivore-fine-meal-bulk','lavish-meal','cook-lavish-meal-bulk','vegetarian-lavish-meal','cook-vegetarian-lavish-meal-bulk',
- 'cook-carnivore-lavish-meal','cook-carnivore-lavish-meal-bulk','cook-survival-meal','stone-blocks',
+ 'cook-carnivore-lavish-meal','cook-carnivore-lavish-meal-bulk','cook-survival-meal','cook-survival-meal-bulk','stone-blocks',
  'small-sculpture','large-sculpture','grand-sculpture','chemfuel-from-organics','smelt-or-destroy','smelt-slag','smelt-weapon','smelt-apparel','cremate-corpse','burn-apparel',
  'make-flak-helmet','make-plate-armor','make-simple-helmet','make-plasteel-knife','make-mace','make-longsword','make-spear','make-short-bow','make-recurve-bow','make-greatbow','make-pila'
 ]);
@@ -102,9 +101,7 @@ export function configureImportedBill(bill:CookingBill,node:XmlNode,sourceName:s
  const mode=text(node,'repeatMode')??'RepeatCount';
  bill.mode=mode==='Forever'?'forever':mode==='TargetCount'?'until':'times';
  if(mode!=='Forever'&&mode!=='TargetCount'&&mode!=='RepeatCount')changes.push('Mode de répétition non reconnu.');
- const multiplier=bulkMultiplier[sourceName]??1;
- if(multiplier!==1)changes.push('Recette multiple remplacée par la recette individuelle : répétitions multipliées si nécessaire.');
- const rawTarget=bill.mode==='until'?num(node,'targetCount')??0:(num(node,'repeatCount')??0)*(bill.mode==='times'?multiplier:1);
+ const rawTarget=bill.mode==='until'?num(node,'targetCount')??0:(num(node,'repeatCount')??0);
  bill.target=Math.max(0,Math.min(9999,Math.round(rawTarget)));
  if(bill.target!==rawTarget)changes.push('Nombre de répétitions/cible borné.');
  bill.suspended=text(node,'suspended')==='True';

@@ -1,3 +1,4 @@
+import {isSurvivalMealRecipe} from './core-bulk-recipes-551.ts';
 import {DRUG_RESEARCH_395,isDrugResearch395} from './core-drugs-395.ts';
 import {isSchema298OrLater} from './schema-compatibility-257.ts';
 import {isFoundationalProject382,ELECTRICITY_COST382,PASSIVE_COOLER_COST382,electricityUnlocked382,foundationalBuildProject382,passiveCoolerUnlocked382} from './foundational-research-382.ts';
@@ -351,7 +352,7 @@ export function validateResearch(world:World,version:number):string[]{
     if(version>=193&&!gunTurretsUnlocked(world)&&placedContent.some(s=>s.kind==='mini-turret'||'deconstruction' in s&&(s.deconstruction as {kind?:string}|undefined)?.kind==='mini-turret'))errors.push('Locked gun turrets.');
     if(version>=190&&!tubeTelevisionUnlocked(world)&&placedContent.some(s=>s.kind==='tube-television'||'furniture' in s&&(s.furniture as {kind?:string}|undefined)?.kind==='tube-television'||'deconstruction' in s&&(s.deconstruction as {kind?:string}|undefined)?.kind==='tube-television'))errors.push('Locked television.');
     if(version>=187&&!hospitalBedUnlocked(world)&&placedContent.some(s=>s.kind==='hospital-bed'||'furniture' in s&&(s.furniture as {kind?:string}|undefined)?.kind==='hospital-bed'||'deconstruction' in s&&(s.deconstruction as {kind?:string}|undefined)?.kind==='hospital-bed'))errors.push('Locked hospital bed.');
-    if(version>=188&&!packagedSurvivalMealsUnlocked(world)&&(electricalContent.some(s=>'bills' in s&&unadmittedRecipeBill381(world,s,b=>b.recipe==='cook-survival-meal'))||world.pawns.some(p=>p.cooking?.recipe==='cook-survival-meal'||(p.orders?.queue??[]).some(o=>typeof o==='object'&&o!==null&&'cooking' in o&&o.cooking.recipe==='cook-survival-meal'))))errors.push('Locked packaged survival production.');
+    if(version>=188&&!packagedSurvivalMealsUnlocked(world)&&(electricalContent.some(s=>'bills' in s&&unadmittedRecipeBill381(world,s,b=>isSurvivalMealRecipe(b.recipe)))||world.pawns.some(p=>isSurvivalMealRecipe(p.cooking?.recipe)||(p.orders?.queue??[]).some(o=>typeof o==='object'&&o!==null&&'cooking' in o&&isSurvivalMealRecipe(o.cooking.recipe)))))errors.push('Locked packaged survival production.');
     // Tuque (245), T-shirt and jacket (312) are Complex clothing recipes.
     // Cowboy and bowler hats (353) too.
     const complexClothing=(recipe:unknown)=>recipe==='tuque'||recipe==='tshirt'||recipe==='jacket'||recipe==='cowboy-hat'||recipe==='bowler-hat'||recipe==='hood';
