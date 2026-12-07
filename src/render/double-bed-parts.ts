@@ -6,6 +6,8 @@ import type { Structure,World } from '../sim/types';
 import type { Placement } from './primitives';
 
 const GOLD=0xe3b448;
+/** The single bed's wood tint (FurnitureLayer). */
+const WOOD=0x795d41;
 /** The royal bed's gold inlays and raised headboard, over the same frame. */
 function royalTrim(x:number,z:number,ry:number,length:number,width:number,color:Placement['color']):Placement[] {
   const sin=Math.sin(ry),cos=Math.cos(ry),head=length/2-.05;
@@ -28,7 +30,7 @@ export function doubleBedPartsForStructure(bed:Structure):Placement[] {
   if(bed.kind!=='double-bed'&&bed.kind!=='royal-bed')return [];
   const a=bedSlotBodyCenter(bed,0)!,b=bedSlotBodyCenter(bed,1)!;
   const x=(a.x+b.x)/2,z=(a.z+b.z)/2,ry=bed.orientation*Math.PI/2;
-  const length=WORLD_SCALE.bedLength,width=1.84,color=buildingMaterialColor(bed.material);
+  const length=WORLD_SCALE.bedLength,width=1.84,color=buildingMaterialColor(bed.material,WOOD)??WOOD;
   const parts:Placement[]=[
     {x,z,y:WORLD_SCALE.bedFrameHeight/2+.04,sx:width,sy:WORLD_SCALE.bedFrameHeight,sz:length,color,ry},
     {x,z,y:WORLD_SCALE.bedSurfaceHeight-.045,sx:width-.06,sy:.14,sz:length-.10,color:0xe5d8b7,ry},
