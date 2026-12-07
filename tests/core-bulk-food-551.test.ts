@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { applyCommand, deserializeWorld, serializeWorld, stepWorld, validateWorld } from '../src/sim/index';
 import { addGroundMaterial, addMaterial, refreshStock } from '../src/sim/materials';
 import { PRODUCTION_RECIPES, stationAccepts } from '../src/sim/production-recipes';
-import { PACKAGED_SURVIVAL_MEALS_RESEARCH_COST, PEMMICAN_RESEARCH_COST } from '../src/sim/research';
+import { DRUG_PRODUCTION_RESEARCH_COST, MEDICINE_PRODUCTION_RESEARCH_COST, MICROELECTRONICS_RESEARCH_COST, PACKAGED_SURVIVAL_MEALS_RESEARCH_COST, PEMMICAN_RESEARCH_COST } from '../src/sim/research';
+import { ITEM_DEFINITIONS } from '../src/sim/items';
+import { healrootCamp } from './helpers/healroot-domestic-v195';
 import { coreRecipe } from '../src/import/rimworld/convert-production';
 import { SCHEMA_VERSION, type World } from '../src/sim/types';
 import { asNumberOnly } from './scenarios/old-schema';
@@ -34,7 +36,20 @@ function survivalScene():World {
   return w;
 }
 
-describe('schema 551: the Core x4 pemmican and survival meal recipes', () => {
+function medicineScene():World {
+  const w=healrootCamp(32),p=w.pawns[0]!;
+  for(const key of Object.keys(p.priorities) as (keyof typeof p.priorities)[])p.priorities[key]=0;
+  p.priorities.craft=1;delete p.traits;
+  p.skills.crafting={level:8,xp:0,dailyXp:0,passion:1};p.skills.intellectual={level:8,xp:0,dailyXp:0,passion:1};
+  w.research={points:0,project:null,microelectronics:{points:MICROELECTRONICS_RESEARCH_COST,completedAt:1000},drugProduction:{points:DRUG_PRODUCTION_RESEARCH_COST,completedAt:1500},medicineProduction:{points:MEDICINE_PRODUCTION_RESEARCH_COST,completedAt:2000}};
+  w.structures.push({id:w.nextId++,kind:'drug-lab',x:8,z:8,orientation:0,footprint:'standard',material:'steel',bills:[]});
+  for(const [item,quantity,x] of [['herbal-medicine',4,4],['neutroamine',4,5],['cloth',12,6]] as const)addGroundMaterial(w,ITEM_DEFINITIONS[item].kind,quantity,{x,z:6},item);
+  refreshStock(w);
+  accept(w,{type:'bill-add',structureId:w.structures[0]!.id,recipe:'make-medicine-bulk'});
+  w.structures[0]!.bills![0]!.destination='drop';return w;
+}
+
+describe('schema 551: the Core x4 pemmican, survival meal and medicine recipes', () => {
   it('takes the numbers of RecipeDefs', () => {
     expect(PRODUCTION_RECIPES['make-pemmican-bulk']).toMatchObject({units:40,workTicks:280,outputUnits:64,work:'cook'});
     expect(PRODUCTION_RECIPES['cook-survival-meal-bulk']).toMatchObject({units:48,workTicks:144,outputUnits:4,work:'cook'});
@@ -43,7 +58,8 @@ describe('schema 551: the Core x4 pemmican and survival meal recipes', () => {
     for(const kind of ['fueled-stove','electric-stove'] as const)expect(stationAccepts({kind},'cook-survival-meal-bulk')).toBe(true);
   });
 
-  it('imports both Core defs as themselves', () => {
+  it('imports the three Core defs as themselves', () => {
+    expect(coreRecipe('Make_MedicineIndustrialBulk')).toBe('make-medicine-bulk');
     expect(coreRecipe('Make_PemmicanBulk')).toBe('make-pemmican-bulk');
     expect(coreRecipe('CookMealSurvivalBulk')).toBe('cook-survival-meal-bulk');
   });
@@ -63,6 +79,15 @@ describe('schema 551: the Core x4 pemmican and survival meal recipes', () => {
     accept(w,{type:'bill-add',structureId:f.stationId,recipe:'make-pemmican-bulk'});
     cook(w,'pemmican',64,40);
     expect(count(w,'hare-meat')).toBe(0);expect(count(w,'rice')).toBe(0);
+  }, 60000);
+
+  it('makes 4 medicine from 4 herbal medicine, 4 neutroamine and 12 cloth', () => {
+    expect(PRODUCTION_RECIPES['make-medicine-bulk']).toMatchObject({units:20,workTicks:280,outputUnits:4,work:'craft',station:'drug-lab'});
+    const w=medicineScene();
+    cook(w,'medicine',4,20);
+    expect(count(w,'herbal-medicine')+count(w,'neutroamine')+count(w,'cloth')).toBe(0);
+    const old=JSON.parse(serializeWorld(medicineScene())) as {schemaVersion:number};old.schemaVersion=550;
+    expect(()=>deserializeWorld(JSON.stringify(old))).toThrow();
   }, 60000);
 
   it('migrates 550 by the number only and refuses the x4 recipes there', () => {

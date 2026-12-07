@@ -1,5 +1,5 @@
 import {PEMMICAN_SCHEMA_VERSION} from './pemmican-content.ts';
-import {BULK_FOOD_RECIPES_551,BULK_FOOD_SCHEMA_551} from './core-bulk-recipes-551.ts';
+import {BULK_RECIPES_551,BULK_SCHEMA_551} from './core-bulk-recipes-551.ts';
 
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 /** Only domains that own food, permissions, recipes or historical food facts.
@@ -27,8 +27,8 @@ function domainAllowed(value:unknown,tokens:ReadonlySet<string>):boolean {
 export function validPemmicanCatalogueDomains(value:unknown,version:number):boolean {
   try{
     // The same walk also refuses the x4 recipes of schema 551 in older files.
-    if(version>=BULK_FOOD_SCHEMA_551||!record(value))return true;
-    if(!DOMAINS.every(key=>domainAllowed(value[key],BULK_FOOD_RECIPES_551)))return false;
+    if(version>=BULK_SCHEMA_551||!record(value))return true;
+    if(!DOMAINS.every(key=>domainAllowed(value[key],BULK_RECIPES_551)))return false;
     return version>=PEMMICAN_SCHEMA_VERSION||DOMAINS.every(key=>domainAllowed(value[key],TOKENS));
   }catch{return false;}
 }
@@ -36,7 +36,7 @@ export function validPemmicanCatalogueDomains(value:unknown,version:number):bool
  * migration or adoption. Secondary maps retain the original campaign version. */
 export function validPemmicanHistoricalTransport(value:unknown,version:number):boolean {
   try{
-    if(version>=BULK_FOOD_SCHEMA_551||!record(value))return true;
+    if(version>=BULK_SCHEMA_551||!record(value))return true;
     const world=record(value.world)?value.world:value;
     if(!validPemmicanCatalogueDomains(world,version))return false;
     if(record(world.secondarySite)&&!validPemmicanCatalogueDomains(world.secondarySite.map,version))return false;

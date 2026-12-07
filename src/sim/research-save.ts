@@ -1,3 +1,4 @@
+import {isMedicineRecipe} from './core-bulk-recipes-551.ts';
 import {isSurvivalMealRecipe} from './core-bulk-recipes-551.ts';
 import {DRUG_RESEARCH_395,isDrugResearch395} from './core-drugs-395.ts';
 import {isSchema298OrLater} from './schema-compatibility-257.ts';
@@ -198,7 +199,7 @@ export function validMedicineResearchTransport(world:World,version:number):boole
   const content=[...world.structures,...world.jobs,...(world.packed??[]).map(p=>p.building)];
   if(project==='medicine-production'&&world.pawns.some(p=>p.research&&!world.structures.some(s=>s.id===p.research!.stationId&&s.kind==='hi-tech-research-bench')))return false;
   if(!drugProductionUnlocked(world)&&content.some(s=>(s.kind==='drug-lab'||'deconstruction' in s&&(s.deconstruction as {kind?:string}|undefined)?.kind==='drug-lab')&&!(world.developerTest381===true&&developerResearchPlacement381(world,s))))return false;
-  if(!medicineProductionUnlocked(world)&&(content.some(s=>'bills' in s&&unadmittedRecipeBill381(world,s,b=>b.recipe==='make-medicine'))||world.pawns.some(p=>p.cooking?.recipe==='make-medicine'||(p.orders?.queue??[]).some(o=>typeof o==='object'&&o!==null&&'cooking' in o&&o.cooking.recipe==='make-medicine'))))return false;
+  if(!medicineProductionUnlocked(world)&&(content.some(s=>'bills' in s&&unadmittedRecipeBill381(world,s,b=>isMedicineRecipe(b.recipe)))||world.pawns.some(p=>isMedicineRecipe(p.cooking?.recipe)||(p.orders?.queue??[]).some(o=>typeof o==='object'&&o!==null&&'cooking' in o&&isMedicineRecipe(o.cooking.recipe)))))return false;
   return true;
 }
 export function validateResearch(world:World,version:number):string[]{
@@ -339,7 +340,7 @@ export function validateResearch(world:World,version:number):string[]{
     const placedContent=world.developerTest381===true?electricalContent.filter(s=>!developerResearchPlacement381(world,s)):electricalContent;
     if(!biofuelRefiningUnlocked(world)&&placedContent.some(s=>s.kind==='biofuel-refinery'||'deconstruction' in s&&(s.deconstruction as {kind?:string}|undefined)?.kind==='biofuel-refinery'))errors.push('Locked biofuel refinery.');
     if(!drugProductionUnlocked(world)&&placedContent.some(s=>s.kind==='drug-lab'||'deconstruction' in s&&(s.deconstruction as {kind?:string}|undefined)?.kind==='drug-lab'))errors.push('Locked drug lab.');
-    if(!medicineProductionUnlocked(world)&&(electricalContent.some(s=>'bills' in s&&unadmittedRecipeBill381(world,s,b=>b.recipe==='make-medicine'))||world.pawns.some(p=>p.cooking?.recipe==='make-medicine'||(p.orders?.queue??[]).some(o=>typeof o==='object'&&o!==null&&'cooking' in o&&o.cooking.recipe==='make-medicine'))))errors.push('Locked medicine production.');
+    if(!medicineProductionUnlocked(world)&&(electricalContent.some(s=>'bills' in s&&unadmittedRecipeBill381(world,s,b=>isMedicineRecipe(b.recipe)))||world.pawns.some(p=>isMedicineRecipe(p.cooking?.recipe)||(p.orders?.queue??[]).some(o=>typeof o==='object'&&o!==null&&'cooking' in o&&isMedicineRecipe(o.cooking.recipe)))))errors.push('Locked medicine production.');
     if(!hydroponicsUnlocked(world)&&placedContent.some(s=>s.kind==='hydroponics-basin'||'deconstruction' in s&&(s.deconstruction as {kind?:string}|undefined)?.kind==='hydroponics-basin'))errors.push('Locked hydroponics basin.');
     if(!batteriesUnlocked(world)&&placedContent.some(s=>s.kind==='battery'))errors.push('Locked battery.');
     if(!solarPowerUnlocked(world)&&placedContent.some(s=>s.kind==='solar-generator'))errors.push('Locked solar generator.');

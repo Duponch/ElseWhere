@@ -1,3 +1,4 @@
+import {isMedicineRecipe} from './core-bulk-recipes-551.ts';
 import {isSurvivalMealRecipe} from './core-bulk-recipes-551.ts';
 import {FLAK_HELMET_CRAFTING_SCHEMA_508,FLAK_HELMET_NEW_FILTERS_508,flakHelmetIngredientUnits508} from './flak-helmet-crafting-508.ts';
 import {INSECT_FOOD_SCHEMA,INSECT_MEAT_ITEM} from './insect-food-456.ts';
@@ -43,7 +44,7 @@ export function validCookingOrder(value:unknown,world:World):boolean {
   if(isSmeltingRecipe(c.recipe)&&(world.schemaVersion<222||!existingProductionAllowed(world,c.recipe)))return false;
   if(isBiofuelRecipe(c.recipe)&&(world.schemaVersion<218||!existingProductionAllowed(world,c.recipe)))return false;
   if(c.recipe==='make-emp-launcher'&&(world.schemaVersion<208||!existingProductionAllowed(world,c.recipe)))return false;
-  if(c.recipe==='make-medicine')return world.schemaVersion>=206&&existingProductionAllowed(world,c.recipe)
+  if(isMedicineRecipe(c.recipe))return world.schemaVersion>=206&&existingProductionAllowed(world,c.recipe)
     &&Object.keys(c).every(k=>['recipe','stationId','billId','spot','actionCell','phase','ingredients','progress','productId','storageId'].includes(k))
     &&integer(c.stationId,1)&&integer(c.billId,1)&&cell(c.spot)&&cell(c.actionCell)&&c.phase==='gather'&&c.progress===0&&c.productId===null&&c.storageId===null
     &&Array.isArray(c.ingredients)&&c.ingredients.length>=3&&c.ingredients.length<=5

@@ -1,4 +1,5 @@
-import {BULK_FOOD_SCHEMA_551,isBulkFoodRecipe551,isSurvivalMealRecipe} from './core-bulk-recipes-551.ts';
+import {isMedicineRecipe} from './core-bulk-recipes-551.ts';
+import {BULK_SCHEMA_551,isBulkRecipe551,isSurvivalMealRecipe} from './core-bulk-recipes-551.ts';
 import {isNewMetalFlakHelmet503} from './metal-flak-helmet-503.ts';
 import {FLAK_HELMET_CRAFTING_SCHEMA_508,FLAK_HELMET_NEW_FILTERS_508} from './flak-helmet-crafting-508.ts';
 import {isNewMetalKnife502} from './metal-knife-content-502.ts';
@@ -75,12 +76,12 @@ export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-
   if(recipe==='brew-wort'&&version<265)return false;
   if(recipe==='smelt-slag'&&version<256)return false;
   if(isDisposalRecipe(recipe)&&!disposalAvailable(recipe,version))return false;
-  if(isPemmicanRecipe(recipe)&&version<248||isBulkFoodRecipe551(recipe)&&version<BULK_FOOD_SCHEMA_551)return false;
+  if(isPemmicanRecipe(recipe)&&version<248||isBulkRecipe551(recipe)&&version<BULK_SCHEMA_551)return false;
   if(isKibbleRecipe(recipe)&&version<227)return false;
   if(isSmeltingRecipe(recipe)&&version<222)return false;
   if(isCremationRecipe(recipe)&&version<225)return false;
   if(isBiofuelRecipe(recipe)&&version<218)return false;
-  if(recipe==='make-medicine'&&version<206)return false;
+  if(isMedicineRecipe(recipe)&&version<206)return false;
   if(isPenoxycylineRecipe337(recipe)&&!isPenoxycyline337(version))return false;
   if(recipe==='make-recon-armor'&&version<241)return false;
   if(isDrugRecipe395(recipe)&&!drugRecipeInVersion395(recipe,version))return false;

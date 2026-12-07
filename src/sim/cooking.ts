@@ -1,3 +1,4 @@
+import {isMedicineRecipe} from './core-bulk-recipes-551.ts';
 import {isSurvivalMealRecipe} from './core-bulk-recipes-551.ts';
 import {smeltOrDestroyTotal433} from './smelt-or-destroy-content-433.ts';
 import {finishSmeltOrDestroy433} from './smelt-or-destroy-433.ts';
@@ -104,7 +105,7 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   const brewing=task.recipe==='brew-wort';
   if(brewing&&(world.schemaVersion<265||task.phase!=='output'&&task.phase!=='interrupted'&&!validWortIngredients265(task.ingredients))){context.release();return;}
   const patchleather=task.recipe==='make-patchleather';
-  const medicine=task.recipe==='make-medicine',coreDrug=isDrugRecipe395(task.recipe),shell=isShellRecipe401(task.recipe);
+  const medicine=isMedicineRecipe(task.recipe),coreDrug=isDrugRecipe395(task.recipe),shell=isShellRecipe401(task.recipe);
   if(coreDrug&&(!drugRecipeInVersion395(task.recipe,world.schemaVersion)||task.phase!=='output'&&task.phase!=='interrupted'&&!validDrugIngredients395(task.recipe,task.ingredients))){context.release();return;}
   const kibble=isKibbleRecipe(task.recipe),pemmican=isPemmicanRecipe(task.recipe);
   if(pemmican&&world.schemaVersion<248){context.release();return;}

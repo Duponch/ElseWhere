@@ -38,7 +38,7 @@ test('one non-electric laboratory recipe has exact medical, chemical and textile
   expect(PRODUCTION_RECIPES['make-medicine']).toMatchObject({station:'drug-lab',work:'craft',units:5,workTicks:70,outputUnits:1});
   const w=medicineProductionCamp(),lab=w.structures[0]!;
   expect(stationRecipes(lab)).toEqual([
-    'make-medicine','make-penoxycyline','make-penoxycyline-bulk',
+    'make-medicine','make-medicine-bulk','make-penoxycyline','make-penoxycyline-bulk',
     'make-go-juice','make-yayo','make-flake','make-wake-up','make-smokeleaf-joint',
     'make-go-juice-bulk','make-yayo-bulk','make-flake-bulk','make-wake-up-bulk','make-smokeleaf-joint-bulk',
   ]);

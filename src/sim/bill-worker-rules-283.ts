@@ -51,7 +51,7 @@ const recipeSkills:Readonly<Record<ProductionRecipe,ProductionRecipeSkill283|nul
  'smelt-weapon':null,
  'chemfuel-from-wood':null,
  'chemfuel-from-organics':null,
- 'make-medicine':'intellectual',
+ 'make-medicine':'intellectual','make-medicine-bulk':'intellectual',
  'small-sculpture':'artistic',
  'large-sculpture':'artistic','grand-sculpture':'artistic',
  'make-revolver':'crafting',

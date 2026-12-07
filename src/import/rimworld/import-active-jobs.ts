@@ -1,3 +1,4 @@
+import {isMedicineRecipe} from '../../sim/core-bulk-recipes-551.ts';
 import {importMedicalRequests458,isImportedMedicalDoBill458,bindImportedMedicalWork458} from './import-medical-bills-458.ts';
 import {isVeterinaryDoBill466} from './import-veterinary-bills-466.ts';
 import {smeltOrDestroyTotal433} from '../../sim/smelt-or-destroy-content-433.ts';
@@ -339,7 +340,7 @@ function production(j:JobContext):Outcome {
   if(same(p,spot)&&ingredients.every(i=>i.stage==='placed'))phase='work';
   progress=phase==='work'||!boundPiece?done:0;
   const work=num(j.driver,'ticksSpentDoingRecipeWork');
-  if((phase==='work'||progress>0)&&(billWork(bill)==='cook'||recipe==='make-medicine'||recipe==='smash-mechanoid'||recipe==='shred-mechanoid'||isDrugRecipe395(recipe)))workTicks=work!==undefined&&work>=10?Math.floor(work/10):undefined;
+  if((phase==='work'||progress>0)&&(billWork(bill)==='cook'||isMedicineRecipe(recipe)||recipe==='smash-mechanoid'||recipe==='shred-mechanoid'||isDrugRecipe395(recipe)))workTicks=work!==undefined&&work>=10?Math.floor(work/10):undefined;
  }
  const task:CookingTask={...recipe==='simple-meal'?{}:{recipe},stationId:s.id,billId:bill.id,spot,actionCell:actionCell??spot,phase,ingredients,progress,productId:null,storageId:null,...workTicks!==undefined?{workTicks}:{}};
  if(w.schemaVersion>=449&&previousPickup&&targetB){

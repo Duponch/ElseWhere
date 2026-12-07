@@ -1,3 +1,4 @@
+import {isMedicineRecipe} from './core-bulk-recipes-551.ts';
 import {isSurvivalMealRecipe} from './core-bulk-recipes-551.ts';
 import {pileById} from './pile-identity-directory.ts';
 import {isProstheticRecipe273} from './prosthetic-content-273.ts';
@@ -96,7 +97,7 @@ export function queuedCookingReason(world:World,order:CookingOrder,pawn?:Pawn):s
   if(spot.x!==c.spot.x||spot.z!==c.spot.z||!cookingPlaceFree(view,spot)||fuelStationReserved(view,station.id)||reservedServiceCells(view).has(cellIndex(view,spot.x,spot.z)))return 'Poste ou place de cuisine indisponible.';
   const incoming=new Map<number,{item:ProductionIngredient;quantity:number}>(),sources=new Map<number,number>();
   const author=world.pawns.find(p=>p.orders.queue.includes(order));
-  if(author&&bill.recipe==='make-medicine'&&!productionWorkerQualified(author,bill.recipe))return 'Artisanat 4 et Intellectuel 4 nécessaires.';
+  if(author&&isMedicineRecipe(bill.recipe)&&!productionWorkerQualified(author,bill.recipe))return 'Artisanat 4 et Intellectuel 4 nécessaires.';
   if(author&&!productionWorkerQualified(author,bill.recipe))return bill.recipe==='fine-meal'||bill.recipe==='cook-fine-meal-bulk'||bill.recipe==='vegetarian-fine-meal'||bill.recipe==='cook-vegetarian-fine-meal-bulk'||bill.recipe==='carnivore-fine-meal'||bill.recipe==='cook-carnivore-fine-meal-bulk'?'Cuisine 6 nécessaire.':isSurvivalMealRecipe(bill.recipe)||bill.recipe==='lavish-meal'||bill.recipe==='cook-lavish-meal-bulk'||bill.recipe==='vegetarian-lavish-meal'||bill.recipe==='cook-vegetarian-lavish-meal-bulk'||bill.recipe==='cook-carnivore-lavish-meal'||bill.recipe==='cook-carnivore-lavish-meal-bulk'?'Cuisine 8 nécessaire.':'Compétence Artisanat insuffisante.';
   if(isProstheticRecipe273(bill.recipe)&&!(c.ingredients.length===1&&c.ingredients[0]!.item==='unfinished-prosthetic')&&!validProstheticIngredients273(bill.recipe,c.ingredients))return 'Les matériaux réservés ne correspondent pas à la recette de prothèse.';
   if(!validMedicineIngredients(bill.recipe,c.ingredients))return 'Le médicament exige un remède à base de plantes, une neutroamine et trois tissus.';

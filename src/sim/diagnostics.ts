@@ -1,3 +1,4 @@
+import {isMedicineRecipe} from './core-bulk-recipes-551.ts';
 import {cookingUnitValue353} from './cooking-ingredients-353.ts';
 import {isSchema300OrLater} from './schema-compatibility-257.ts';
 import {idleWanderTask300} from './idle-wander-300.ts';
@@ -141,7 +142,7 @@ export function queryPawnStatus(world: World, pawn: Pawn, foodReadability?:FoodR
   if(pawn.cooking) {
     const task=pawn.cooking,recipe=PRODUCTION_RECIPES[taskRecipe(task)];
     if(task.phase==='interrupted')return {code:'cooking-interrupted',reason:'Ingrédient perdu ; attend une case libre pour déposer la cargaison restante.'};
-    if(task.phase==='work')return {code:'cooking',reason:`${task.recipe==='cremate-corpse'?'Incinère une dépouille':task.recipe==='smelt-weapon'?'Fond une arme':task.recipe==='make-medicine'?'Fabrique un médicament':task.recipe==='small-sculpture'||task.recipe==='large-sculpture'||task.recipe==='grand-sculpture'?'Sculpte une œuvre':task.recipe==='butcher-creature'?'Dépèce une créature':task.recipe==='shirt'?'Confectionne une chemise':task.recipe==='tribalwear'?'Confectionne une tenue tribale':task.recipe==='stone-blocks'?'Taille des blocs de pierre':taskRecipe(task)==='simple-meal'?'Prépare un repas simple':`Production : ${recipe.label.toLowerCase()}`} (${Math.floor(task.progress/productionTaskTotal(world,task)*100)} %).`};
+    if(task.phase==='work')return {code:'cooking',reason:`${task.recipe==='cremate-corpse'?'Incinère une dépouille':task.recipe==='smelt-weapon'?'Fond une arme':isMedicineRecipe(task.recipe)?'Fabrique un médicament':task.recipe==='small-sculpture'||task.recipe==='large-sculpture'||task.recipe==='grand-sculpture'?'Sculpte une œuvre':task.recipe==='butcher-creature'?'Dépèce une créature':task.recipe==='shirt'?'Confectionne une chemise':task.recipe==='tribalwear'?'Confectionne une tenue tribale':task.recipe==='stone-blocks'?'Taille des blocs de pierre':taskRecipe(task)==='simple-meal'?'Prépare un repas simple':`Production : ${recipe.label.toLowerCase()}`} (${Math.floor(task.progress/productionTaskTotal(world,task)*100)} %).`};
     if(task.phase==='output')return {code:'cooking-output',reason:task.storageId===null?'Porte le produit fabriqué vers un dépôt au sol.':'Porte le produit fabriqué vers sa réserve.'};
     if(task.ingredients.some(i=>i.item==='unfinished-tribalwear'||i.item==='unfinished-shirt'))return {code:'gathering-ingredients',reason:'Reprend son ouvrage inachevé au poste.'};
     const placed=task.ingredients.filter(i=>i.stage==='placed').reduce((n,i)=>n+i.quantity*cookingUnitValue353(i.item),0);

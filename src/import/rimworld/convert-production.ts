@@ -76,7 +76,7 @@ const RECIPE_MAP:Readonly<Record<string,ProductionRecipe>>={
  Make_GoJuiceBulk:'make-go-juice-bulk',Make_YayoBulk:'make-yayo-bulk',Make_FlakeBulk:'make-flake-bulk',
  Make_Penoxycyline:'make-penoxycyline',Make_PenoxycylineBulk:'make-penoxycyline-bulk',
  Make_ComponentIndustrial:'make-component',Make_ComponentSpacer:'make-advanced-component',
- Make_MedicineIndustrial:'make-medicine',
+ Make_MedicineIndustrial:'make-medicine',Make_MedicineIndustrialBulk:'make-medicine-bulk',
  Make_SculptureGrand:'grand-sculpture',Make_SculptureSmall:'small-sculpture',Make_SculptureLarge:'large-sculpture',
  Make_Wort:'brew-wort',Make_ChemfuelFromWood:'chemfuel-from-wood',Make_ChemfuelFromOrganics:'chemfuel-from-organics',
  SmeltOrDestroyThing:'smelt-or-destroy',ExtractMetalFromSlag:'smelt-slag',SmeltWeapon:'smelt-weapon',SmeltApparel:'smelt-apparel',

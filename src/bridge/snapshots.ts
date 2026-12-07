@@ -1,3 +1,4 @@
+import {isMedicineRecipe} from '../sim/core-bulk-recipes-551.ts';
 import {validServiceTransport439} from '../sim/service-order-state-439.ts';
 import {validDaylilyResource455} from '../sim/daylily-455.ts';
 import {captureResidentEdits379,orderedResourceOrdinals379,residentResourceEditCount379,type CapturedResidentEdits379} from './resident-resource-edit-rows-379';
@@ -961,13 +962,13 @@ function validMedicineTransport(world:World):boolean {
       if(!drugRecipeInVersion395(bill.recipe,world.schemaVersion)||!stationAccepts(station,bill.recipe)||!int(bill.id,1,world.nextId-1)||!validBillSettings(bill,bill.recipe,world.schemaVersion))return false;
       continue;
     }
-    if(station.kind==='drug-lab'&&bill.recipe!=='make-medicine'&&!(isPenoxycyline337(world.schemaVersion)&&isPenoxycylineRecipe337(bill.recipe)))return false;
-    if(bill.recipe==='make-medicine'&&(world.schemaVersion<206||station.kind!=='drug-lab'||!int(bill.id,1,world.nextId-1)||!validBillSettings(bill,'make-medicine',world.schemaVersion)))return false;
+    if(station.kind==='drug-lab'&&!isMedicineRecipe(bill.recipe)&&!(isPenoxycyline337(world.schemaVersion)&&isPenoxycylineRecipe337(bill.recipe)))return false;
+    if(isMedicineRecipe(bill.recipe)&&(world.schemaVersion<206||station.kind!=='drug-lab'||!int(bill.id,1,world.nextId-1)||!validBillSettings(bill,bill.recipe,world.schemaVersion)))return false;
     if(isPenoxycylineRecipe337(bill.recipe)&&(!isPenoxycyline337(world.schemaVersion)||station.kind!=='drug-lab'||!int(bill.id,1,world.nextId-1)||!validBillSettings(bill,bill.recipe,world.schemaVersion)||
       !penoxyUnlocked&&!(world.developerTest381===true&&developerBillPlacement381(world,station,bill))))return false;
   }
   const taskValid=(value:unknown,pawn:Pawn,queued:boolean):boolean=>{
-    if(!record(value)||value.recipe!=='make-medicine'&&!isDrugRecipe395(value.recipe))return true;
+    if(!record(value)||!isMedicineRecipe(value.recipe)&&!isDrugRecipe395(value.recipe))return true;
     const recipe=value.recipe,drug=isDrugRecipe395(recipe),units=PRODUCTION_RECIPES[recipe].units;
     const product=drug?DRUG_RECIPES_395[recipe].product:'medicine';
     const returningToWork=!queued&&world.schemaVersion>=400&&value.phase==='gather'&&typeof value.progress==='number'&&value.progress>0;
@@ -1012,7 +1013,7 @@ function validMedicineTransport(world:World):boolean {
     if(!taskValid(pawn.cooking,pawn,false))return false;
     for(const order of pawn.orders.queue)if(typeof order==='object'&&order!==null&&'cooking' in order){
       if(!penoxyUnlocked&&isPenoxycylineRecipe337(order.cooking.recipe))return false;
-      if(order.cooking.recipe==='make-medicine'&&(!validCookingOrder(order,world)||!taskValid(order.cooking,pawn,true)))return false;
+      if(isMedicineRecipe(order.cooking.recipe)&&(!validCookingOrder(order,world)||!taskValid(order.cooking,pawn,true)))return false;
     }
   }
   return true;
@@ -1977,7 +1978,7 @@ export class SnapshotDecoder {
       for(const departure of records){
         if(Object.hasOwn(departure.pawn,'emp'))return resync('Effet EMP mécanique archivé sur une personne.');
         if(departure.items.some(p=>(p.item==='neutroamine'||p.kind==='neutroamine')&&validatePileRecordShape(p as unknown as Record<string,unknown>,next,next.schemaVersion,departure.tick).length))return resync('Neutroamine archivée invalide.');
-        if(next.schemaVersion<206&&(departure.packed??[]).some(p=>p.building.kind==='drug-lab'||p.building.bills?.some(b=>b.recipe==='make-medicine')))return resync('Laboratoire pharmaceutique archivé futur.');
+        if(next.schemaVersion<206&&(departure.packed??[]).some(p=>p.building.kind==='drug-lab'||p.building.bills?.some(b=>isMedicineRecipe(b.recipe))))return resync('Laboratoire pharmaceutique archivé futur.');
         if(isMechanoidKind(departure.pawn.health?.body)||departure.items.some(p=>!validMechCorpseShape(p,next.schemaVersion,departure.tick)||next.schemaVersion<194&&Object.hasOwn(p,'mechCorpse')))return resync('Dossier mécanique archivé invalide.');
         if(!validMiningTransport(departure.pawn,next.schemaVersion))return resync('Profil de minage archivé invalide.');
         if(!validImmuneDiseaseTransport(departure.pawn,{...next,tick:departure.tick},true))return resync('Maladie immunitaire archivée invalide.');
