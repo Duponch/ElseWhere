@@ -54,13 +54,24 @@ export const LEGACY_HAIR_STYLES = [
   { id: 'Shaved', shape: 'shaved' }, { id: 'Mohawk', shape: 'mohawk' },
 ] as const;
 /** Additional Corunan choices. Both renderers use the shared original shapes. */
-export const HAIR_STYLES = [...LEGACY_HAIR_STYLES,
+export const HAIR_STYLES_448 = [...LEGACY_HAIR_STYLES,
   {id:'ShaveTopBraid',shape:'bun'}, {id:'BraidedKnot',shape:'bun'},
   {id:'Keeper',shape:'swept'}, {id:'Primal',shape:'messy'},
   {id:'Warden',shape:'short'}, {id:'Elder',shape:'fringe'},
   {id:'Locks',shape:'long'}, {id:'Savage',shape:'wavy'},
   {id:'Sticky',shape:'long'}, {id:'Tuft',shape:'mohawk'},
   {id:'ScorpionTail',shape:'tails'},
+] as const;
+/** Schema 550: the remaining Core hair defs (Rural, Soldier, Punk and Bald tags).
+ * The player faction never draws them; a RimWorld save can carry any of them. */
+export const HAIR_STYLES = [...HAIR_STYLES_448,
+  {id:'BriefPonytail',shape:'bun'}, {id:'Princess',shape:'long'},
+  {id:'Scatman',shape:'balding'}, {id:'Bob',shape:'bowl'},
+  {id:'Cleopatra',shape:'long'}, {id:'Recruit',shape:'shaved'},
+  {id:'Firestarter',shape:'messy'}, {id:'Junkie',shape:'messy'},
+  {id:'Scrapper',shape:'swept'}, {id:'Randy',shape:'messy'},
+  {id:'Rookie',shape:'short'}, {id:'Spikes',shape:'mohawk'},
+  {id:'Bald',shape:'none'}, {id:'Topdog',shape:'short'},
 ] as const;
 export type HairId = typeof HAIR_STYLES[number]['id'];
 export type HairShape = typeof HAIR_STYLES[number]['shape'];
@@ -87,11 +98,16 @@ export const LEGACY_BEARD_STYLES = [
   { id: 'VanDyke', shape: 'goatee', weight: .2 },
   { id: 'Wizard', shape: 'long', weight: .1 },
 ] as const;
-export const BEARD_STYLES = [...LEGACY_BEARD_STYLES,
+export const BEARD_STYLES_448 = [...LEGACY_BEARD_STYLES,
   {id:'Bushy',shape:'full',weight:.3}, {id:'Norse',shape:'long',weight:.3},
   {id:'BeardCurly',shape:'full',weight:.3}, {id:'StacheAndChops',shape:'chops',weight:.3},
   {id:'Braided',shape:'long',weight:.3}, {id:'TriBraid',shape:'long',weight:.3},
   {id:'Seer',shape:'long',weight:.3}, {id:'Urist',shape:'long',weight:.3},
+] as const;
+/** Schema 550: the four Core BeardPunk defs left out; weight 0, never drawn here. */
+export const BEARD_STYLES = [...BEARD_STYLES_448,
+  {id:'Anchor',shape:'goatee',weight:0}, {id:'Fork',shape:'long',weight:0},
+  {id:'Machete',shape:'moustache',weight:0}, {id:'SoulPatch',shape:'patch',weight:0},
 ] as const;
 export type BeardId = typeof BEARD_STYLES[number]['id'];
 export type BeardShape = typeof BEARD_STYLES[number]['shape'];
@@ -213,8 +229,8 @@ export function validatePawnAppearance(value: unknown,version:number=SCHEMA_VERS
   if (a.sex !== 'male' && a.sex !== 'female') errors.push('appearance.sex: invalid');
   if (!BODY_TYPES.some(body => body.id === a.bodyType)) errors.push('appearance.bodyType: invalid');
   if (!HEAD_TYPES.some(head => head.id === a.headType)) errors.push('appearance.headType: invalid');
-  const hairStyles=version>=448?HAIR_STYLES:LEGACY_HAIR_STYLES;
-  const beardStyles=version>=448?BEARD_STYLES:LEGACY_BEARD_STYLES;
+  const hairStyles=version>=550?HAIR_STYLES:version>=448?HAIR_STYLES_448:LEGACY_HAIR_STYLES;
+  const beardStyles=version>=550?BEARD_STYLES:version>=448?BEARD_STYLES_448:LEGACY_BEARD_STYLES;
   if (!hairStyles.some(hair => hair.id === a.hair)) errors.push('appearance.hair: invalid');
   if (!beardStyles.some(beard => beard.id === a.beard)) errors.push('appearance.beard: invalid');
   if (!validColor(a.skinColor)) errors.push('appearance.skinColor: invalid');

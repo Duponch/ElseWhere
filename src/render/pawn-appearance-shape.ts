@@ -31,9 +31,9 @@ export const HAIR_MASKS:Record<HairShape,number>={
   short:bits(0,1,4,5),swept:bits(0,1,3,4,5),tails:bits(0,1,2,6,8,9),afro:bits(0,1,4,5,11,12,13),
   long:bits(0,1,2,6,8,9),bun:bits(0,1,7,4,5),messy:bits(0,1,2,4,5,12,13),
   wavy:bits(0,1,2,6,8,9,11),curly:bits(0,1,4,5,11,12,13),fringe:bits(0,1,2,4,5),
-  bowl:bits(0,1,2,4,5),shaved:bits(14),mohawk:bits(10,14),
+  bowl:bits(0,1,2,4,5),shaved:bits(14),mohawk:bits(10,14),balding:bits(1,4,5),none:0,
 };
-export const BEARD_MASKS:Record<BeardShape,number>={none:0,full:bits(0,1,3,4),goatee:bits(1,2),long:bits(0,1,2,3,4),moustache:bits(1),chops:bits(3,4),stubble:bits(0)};
+export const BEARD_MASKS:Record<BeardShape,number>={none:0,full:bits(0,1,3,4),goatee:bits(1,2),long:bits(0,1,2,3,4),moustache:bits(1),chops:bits(3,4),stubble:bits(0),patch:bits(2)};
 /** The existing Float32 instance word keeps its 15 hair bits. The remaining
  * 9 bits carry an sRGB swatch only while the face is covered. */
 export function hairAndClothMask396(hair:number,color:number|undefined):number {

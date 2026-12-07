@@ -95,6 +95,7 @@ test('all hair identities have mirrored outlines except the intentional side swe
         for(let i=0;i<positions.count;i++)vertices.push(new THREE.Vector3().fromBufferAttribute(positions,i).add(offset));
       }
       const corners=new Set(vertices.map(({x,y,z})=>key(x,y,z)));
+      if(shape==='none'){expect(vertices.length,id).toBe(0);continue;}
       expect(vertices.length,id).toBeGreaterThan(0);
       expect(vertices.every(({x,y,z})=>corners.has(key(-x,y,z))),id).toBe(shape!=='swept');
     }
