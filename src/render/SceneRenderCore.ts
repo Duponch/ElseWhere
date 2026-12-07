@@ -889,7 +889,7 @@ export class SceneRenderCore {
   protected readonly precipitation=new WeatherPrecipitationLayer(this.animationDetail);
   protected readonly boxes = new BoxBatches(this.environmentLighting.configure,this.ownedOpaqueRevisions435?.producer('box'));
   protected readonly geysers=new GeyserLayer256(this.boxes);
-  protected readonly snowSurface=new SnowSurfaceLayer(this.environmentLighting.configure);
+  protected readonly snowSurface=new SnowSurfaceLayer(this.environmentLighting.configure,!!this.applicationContext);
   protected readonly recreationHints = new RecreationHints(this.boxes);
   protected readonly resources = new ResourceLayer(this.resourceGroup, this.staticMaterial,this.texturedStaticMaterial,this.animationDetail,{pastelTexture:this.staticPaint,configure:this.environmentLighting.configure});
   protected readonly naturalPresentation = new NaturalResourcePresentation();
