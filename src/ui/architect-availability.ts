@@ -41,7 +41,7 @@ const MIN_SCHEMA:Readonly<Partial<Record<Tool,number>>>=Object.freeze({
   'animal-sleeping-box':440,'animal-bed':440,'animal-sleeping-spot':221,'biofuel-refinery':218,'chemfuel-generator':218,
   'nutrient-paste-dispenser':217,hopper:217,'orbital-beacon':216,
   'comms-console':216,'deep-drill':215,'ground-scanner':215,'long-range-scanner':412,'marriage-spot':412,'party-spot':412,
-  'vitals-monitor':211,'sterile-tile':211,'drug-lab':206,
+  'vitals-monitor':211,'sterile-tile':211,'concrete':549,'paved-tile':549,'silver-tile':549,'gold-tile':549,'drug-lab':206,
   'hydroponics-basin':203,'mini-turret':193,mortar:404,'caravan-packing-spot':409,'pod-launcher':409,'transport-pod':409,'foam-turret':406,'autocannon-turret':406,'uranium-slug-turret':410,'animal-flap':406,'tube-television':190,
   sandbags:189,barricade:382,'hospital-bed':187,'sun-lamp':177,autodoor:143,
   'fabrication-bench':123,'hi-tech-research-bench':123,'multi-analyzer':123,

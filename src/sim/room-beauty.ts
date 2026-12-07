@@ -29,6 +29,7 @@ export interface BeautyInput {
 
 export const FLOOR_BEAUTY=Object.freeze({
   'ancient-tile':0,'ancient-concrete':-1,
+  'concrete':-1,'paved-tile':0,'silver-tile':4,'gold-tile':11,
   'broken-asphalt':-1,'granite-flagstone':0,'limestone-flagstone':0,'marble-flagstone':0,'sandstone-flagstone':0,'slate-flagstone':0,
   'wood-planks':0,'granite-tile':1,'limestone-tile':1,'marble-tile':1,'sandstone-tile':1,'slate-tile':1,'steel-tile':0,'sterile-tile':-1,'burned-wood':-6,
   // Schema 355: every Core carpet colour Beauty 2, BurnedCarpet -6.

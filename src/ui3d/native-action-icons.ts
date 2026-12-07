@@ -54,7 +54,7 @@ export function nativeActionIconKind(id:string):NativeActionIconKind {
   const exact=Object.hasOwn(families,id)?families[id]:undefined;if(exact)return exact;
   const key=semanticId(id),known=Object.hasOwn(families,key)?families[key]:undefined;
   if(known)return known;
-  if(key.endsWith('-tile')||key.endsWith('-flagstone')||key.startsWith('carpet-')||key==='straw-matting')return 'floor';
+  if(key.endsWith('-tile')||key.endsWith('-flagstone')||key.startsWith('carpet-')||key==='straw-matting'||key==='concrete')return 'floor';
   return 'fallback';
 }
 

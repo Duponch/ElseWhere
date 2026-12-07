@@ -175,10 +175,10 @@ export function pictoArtwork(input:string):PictoArtwork|undefined {
   }
   id='drawn';
  }
- if(/-(tile|flagstone)$/.test(id)||id==='floor'||id==='planks'||id==='smooth'){
-  const fill=material?stoneColors[material]!:id==='planks'?P.wood:P.stone;
+ if(/-(tile|flagstone)$/.test(id)||id==='concrete'||id==='floor'||id==='planks'||id==='smooth'){
+  const fill=material?stoneColors[material]!:id==='planks'?P.wood:id==='silver-tile'?'#c7c9cc':id==='gold-tile'?'#d8b85d':P.stone;
   d.shape([[7,29],[31,14],[57,28],[33,45]],fill);d.shape([[7,29],[33,45],[57,28],[57,35],[33,52],[7,36]],fill);d.line([[33,45],[33,52]],1.3);
-  if(id==='planks'){d.line([[15,25],[41,40]],1.3);d.line([[23,20],[49,35]],1.3);}else if(id.endsWith('flagstone')){d.line([[18,23],[22,32],[13,33]],1.2);d.line([[22,32],[37,26],[41,38]],1.2);d.line([[37,26],[39,19]],1.2);}else if(id==='smooth'){d.rect(30,9,21,7,P.blue);d.line([[40,9],[47,3]],3,P.wood);}else{d.line([[19,21],[45,36]],1.2);d.line([[19,37],[44,20]],1.2);if(id==='sterile-tile'){d.line([[29,28],[36,28]],2,P.paper);d.line([[32,24],[32,32]],2,P.paper);}}
+  if(id==='planks'){d.line([[15,25],[41,40]],1.3);d.line([[23,20],[49,35]],1.3);}else if(id.endsWith('flagstone')){d.line([[18,23],[22,32],[13,33]],1.2);d.line([[22,32],[37,26],[41,38]],1.2);d.line([[37,26],[39,19]],1.2);}else if(id==='smooth'){d.rect(30,9,21,7,P.blue);d.line([[40,9],[47,3]],3,P.wood);}else if(id!=='concrete'){d.line([[19,21],[45,36]],1.2);d.line([[19,37],[44,20]],1.2);if(id==='sterile-tile'){d.line([[29,28],[36,28]],2,P.paper);d.line([[32,24],[32,32]],2,P.paper);}}
   id='drawn';
  }
  if(id.startsWith('mountain-')){const ore=id.slice(9);rock(d,stoneColors[ore]??P.stone);d.shape([[24,31],[31,23],[39,30],[34,40],[25,40]],stoneColors[ore]??P.ochre);id='drawn';}

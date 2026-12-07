@@ -16,7 +16,7 @@ import {createPastelSurfaceTexture,pastelSurfaceNode} from './pastel-surface-tex
 
 export type FloorSurfaceKind=FloorKind|'bridge';
 /** Partition the ink by real joints. This never partitions the paint fill. */
-const seamlessFloor=(floor:FloorSurfaceKind):boolean=>floor.startsWith('carpet-')||floor==='burned-carpet'||floor==='ancient-concrete'||floor==='broken-asphalt';
+const seamlessFloor=(floor:FloorSurfaceKind):boolean=>floor.startsWith('carpet-')||floor==='burned-carpet'||floor==='ancient-concrete'||floor==='concrete'||floor==='broken-asphalt';
 const FIELDS={normal:3,color:3} as const;
 type P=readonly[number,number,number];
 export interface FloorSurfaceSoup extends SurfaceSoup {

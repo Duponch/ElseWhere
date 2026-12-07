@@ -17,11 +17,12 @@ import { researchUnlocked } from './research.ts';
 import {CARPET_FLOORS_355,CARPET_FACTS_355,isCarpetFloor355,carpetLabel355,isCarpetSchema355,type CarpetFloor355} from './carpet-355.ts';
 import {STRAW_MATTING_365,isStrawCouchSchema365} from './straw-couch-365.ts';
 import { removeFilth } from './filth.ts';
+import {CORE_FLOORS_549,CORE_FLOOR_FACTS_549,isCoreFloor549,isCoreFloorSchema549} from './core-floors-549.ts';
 import { isFloorLightPlant } from './construction-plants.ts';
 import {planConstructionPlantRetirement,commitConstructionPlantRetirement} from './plant-retirement.ts';
 import type { Cell,CommandResult,DesignateCommand,Job,World } from './types.ts';
 
-export const FLOOR_KINDS=['wood-planks','granite-tile','limestone-tile','marble-tile','sandstone-tile','slate-tile','steel-tile','sterile-tile',...ROAD_FLAGSTONES_256,...CARPET_FLOORS_355,'straw-matting'] as const;
+export const FLOOR_KINDS=['wood-planks','granite-tile','limestone-tile','marble-tile','sandstone-tile','slate-tile','steel-tile','sterile-tile',...CORE_FLOORS_549,...ROAD_FLAGSTONES_256,...CARPET_FLOORS_355,'straw-matting'] as const;
 export type BuildableFloorKind=typeof FLOOR_KINDS[number];
 export type FloorKind=BuildableFloorKind|'burned-wood'|'burned-carpet'|'burned-straw-matting'|RoadFloor256|AncientGeneratedFloor256;
 export interface FloorDefinition {label:string;item:ItemId|null;quantity:number;salvage?:number;ingredients?:ConstructionRecipe['ingredients'];coreWork:number;cleanliness:number;cleaningTime:number;flammability:number;pathCost:number;skill:number;research:'stonecutting'|'smithing'|'sterile-materials'|'carpet-making'|null}
@@ -38,6 +39,8 @@ export const FLOOR_DEFINITIONS:Readonly<Record<FloorKind,FloorDefinition>>=Objec
   'marble-tile':stone('Dalles de marbre','marble-blocks'), 'sandstone-tile':stone('Dalles de grès','sandstone-blocks'), 'slate-tile':stone("Dalles d’ardoise",'slate-blocks'),
   'steel-tile':{label:'Dalles en acier',item:'steel',quantity:7,coreWork:800,cleanliness:.2,cleaningTime:.6,flammability:0,pathCost:0,skill:3,research:'smithing'},
   'sterile-tile':{label:'Dalles stériles',item:'steel',quantity:3,ingredients:[{item:'steel',quantity:3},{item:'silver',quantity:12}],coreWork:1600,cleanliness:.6,cleaningTime:.6,flammability:0,pathCost:0,skill:6,research:'sterile-materials'},
+  // Schema 549 Core Concrete, PavedTile, SilverTile and GoldTile.
+  ...Object.fromEntries(CORE_FLOORS_549.map(id=>{const f=CORE_FLOOR_FACTS_549[id];return [id,{label:f.label,item:f.item,quantity:f.quantity,coreWork:f.coreWork,cleanliness:f.cleanliness,cleaningTime:f.cleaningTime,flammability:0,pathCost:0,skill:f.skill,research:f.research}];})) as Record<typeof CORE_FLOORS_549[number],FloorDefinition>,
   'burned-wood':{label:'Plancher brûlé',item:null,quantity:0,coreWork:0,cleanliness:0,cleaningTime:1,flammability:0,pathCost:1,skill:0,research:null},
   // Schema 355 Core carpets (one TerrainDef per Structure colour) and their burned floor.
   ...Object.fromEntries(CARPET_FLOORS_355.map(id=>[id,{label:carpetLabel355(id),item:'cloth',quantity:CARPET_FACTS_355.cloth,coreWork:CARPET_FACTS_355.coreWork,cleanliness:CARPET_FACTS_355.cleanliness,cleaningTime:CARPET_FACTS_355.cleaningTime,flammability:CARPET_FACTS_355.flammability,pathCost:0,skill:CARPET_FACTS_355.skill,research:'carpet-making'} satisfies FloorDefinition])) as Record<CarpetFloor355,FloorDefinition>,
@@ -48,7 +51,7 @@ export const FLOOR_DEFINITIONS:Readonly<Record<FloorKind,FloorDefinition>>=Objec
 });
 export const isFloorKind=(v:unknown):v is FloorKind=>typeof v==='string'&&Object.hasOwn(FLOOR_DEFINITIONS,v);
 export const isBuildableFloor=(v:unknown):v is BuildableFloorKind=>isFloorKind(v)&&v!=='burned-wood'&&v!=='burned-carpet'&&v!=='burned-straw-matting'&&v!=='broken-asphalt'&&!isAncientGeneratedFloor256(v);
-export const floorAvailable=(v:unknown,version:number):v is FloorKind=>isFloorKind(v)&&(!(isRoadFloor256(v)||isAncientGeneratedFloor256(v))||version>=256)&&(!(isCarpetFloor355(v)||v==='burned-carpet')||isCarpetSchema355(version))&&(!(v==='straw-matting'||v==='burned-straw-matting')||isStrawCouchSchema365(version));
+export const floorAvailable=(v:unknown,version:number):v is FloorKind=>isFloorKind(v)&&(!isCoreFloor549(v)||isCoreFloorSchema549(version))&&(!(isRoadFloor256(v)||isAncientGeneratedFloor256(v))||version>=256)&&(!(isCarpetFloor355(v)||v==='burned-carpet')||isCarpetSchema355(version))&&(!(v==='straw-matting'||v==='burned-straw-matting')||isStrawCouchSchema365(version));
 export function flooringRecipe(floor:FloorKind|undefined,remove=false):ConstructionRecipe {
   const d=floor&&FLOOR_DEFINITIONS[floor];return {ingredients:!remove&&d?.item?d.ingredients??[{item:d.item,quantity:d.quantity}]:[],work:remove?200/10:(d?.coreWork??0)/10,coreWork:remove?200:d?.coreWork??0};
 }
@@ -81,7 +84,7 @@ export function canDesignateFloor(w:World,c:DesignateCommand):CommandResult {
  * not remove the job: the central finish transaction owns activity cleanup. */
 export function finishFloor(w:World,job:Job):boolean {
   if(geyserBlocksPlantOrFloor256(w,job))return false;
-  if(job.kind!=='lay-floor'||!isBuildableFloor(job.floor)||job.floor==='sterile-tile'&&w.schemaVersion<211||isCarpetFloor355(job.floor)&&!isCarpetSchema355(w.schemaVersion)||job.floor==='straw-matting'&&!isStrawCouchSchema365(w.schemaVersion))return false;
+  if(job.kind!=='lay-floor'||!isBuildableFloor(job.floor)||isCoreFloor549(job.floor)&&!isCoreFloorSchema549(w.schemaVersion)||job.floor==='sterile-tile'&&w.schemaVersion<211||isCarpetFloor355(job.floor)&&!isCarpetSchema355(w.schemaVersion)||job.floor==='straw-matting'&&!isStrawCouchSchema365(w.schemaVersion))return false;
   const tile=w.tiles[job.z*w.width+job.x];if(!tile||tile.floor||!terrainSupportsFloor256(tile,w)||w.resources.some(r=>r.x===job.x&&r.z===job.z&&!isFloorLightPlant(r)))return false;
   const recipe=flooringRecipe(job.floor),piles=w.piles.filter(p=>p.owner.type==='job'&&p.owner.jobId===job.id);
   if(piles.some(p=>!recipe.ingredients.some(c=>c.item===p.item))||recipe.ingredients.some(c=>piles.filter(p=>p.item===c.item).reduce((n,p)=>n+p.quantity,0)!==c.quantity))return false;
@@ -107,7 +110,7 @@ export function removeFloor(w:World,job:Job):boolean {
   if(!drops)return false;
   for(const drop of drops)if(d.item){const owner={type:'ground' as const,...drop.cell},kind=ITEM_DEFINITIONS[d.item].kind;if(!materialCanFit(view,kind,drop.quantity,owner,d.item))return false;addMaterial(view,kind,drop.quantity,owner,d.item);}
   const lost=d.quantity-quantity,ledger=w.deconstructed;
-  const previous=d.item==='wood'?ledger.lostWood:d.item==='steel'?ledger.lostSteel??0:d.item&&isBlockMaterial(d.item)?ledger.lostBlocks?.[d.item]??0:d.item==='cloth'?ledger.lostTextiles?.cloth??0:d.item==='hay'?ledger.lostHay365??0:0;
+  const previous=d.item==='wood'?ledger.lostWood:d.item==='steel'?ledger.lostSteel??0:d.item&&isBlockMaterial(d.item)?ledger.lostBlocks?.[d.item]??0:d.item==='cloth'?ledger.lostTextiles?.cloth??0:d.item==='hay'?ledger.lostHay365??0:d.item==='silver'?ledger.lostSilver??0:d.item==='gold'?ledger.lostGold298??0:0;
   if(!Number.isSafeInteger(ledger.count+1)||!Number.isSafeInteger(previous+lost))return false;
   for(const drop of drops)if(d.item)addMaterial(w,ITEM_DEFINITIONS[d.item].kind,drop.quantity,{type:'ground',...drop.cell},d.item);
   w.rng=rng;delete tile.floor;delete tile.paint438;markTerrainCellChanged(w.tiles,job.z*w.width+job.x);refreshDuckWaterCell256(w,job);ledger.count++;
@@ -115,6 +118,8 @@ export function removeFloor(w:World,job:Job):boolean {
   else if(d.item&&isBlockMaterial(d.item)){ledger.lostBlocks??={};ledger.lostBlocks[d.item]=(ledger.lostBlocks[d.item]??0)+lost;}
   else if(d.item==='cloth'&&lost>0){ledger.lostTextiles??={};ledger.lostTextiles.cloth=(ledger.lostTextiles.cloth??0)+lost;}
   else if(d.item==='hay'&&lost>0)ledger.lostHay365=(ledger.lostHay365??0)+lost;
+  else if(d.item==='silver'&&lost>0)ledger.lostSilver=(ledger.lostSilver??0)+lost;
+  else if(d.item==='gold'&&lost>0)ledger.lostGold298=(ledger.lostGold298??0)+lost;
   for(const f of [...w.filth?.items??[]])if(f.x===job.x&&f.z===job.z)removeFilth(w,f);
   refreshStock(w);return true;
 }

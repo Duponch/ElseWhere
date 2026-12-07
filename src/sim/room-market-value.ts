@@ -273,6 +273,11 @@ const FLOOR_VALUE: Readonly<Record<FloorKind, number>> = Object.freeze({
   'slate-tile': 4 * MATERIAL_VALUE['slate-blocks'] + 1100 * VALUE_PER_WORK,
   'steel-tile': 7 * MATERIAL_VALUE.steel + 800 * VALUE_PER_WORK,
   'sterile-tile': 3 * MATERIAL_VALUE.steel + 12 + 1600 * VALUE_PER_WORK,
+  // Schema 549.
+  'concrete': MATERIAL_VALUE.steel + 100 * VALUE_PER_WORK,
+  'paved-tile': 2 * MATERIAL_VALUE.steel + 300 * VALUE_PER_WORK,
+  'silver-tile': 70 * MATERIAL_VALUE.silver + 800 * VALUE_PER_WORK,
+  'gold-tile': 70 * MATERIAL_VALUE.gold + 800 * VALUE_PER_WORK,
   'burned-wood': 0,
   // Schema 355 carpets: 7 cloth + WorkToBuild 800; the burned carpet has no value.
   ...Object.fromEntries(CARPET_FLOORS_355.map(id=>[id,7*MATERIAL_VALUE.cloth+800*VALUE_PER_WORK])) as Record<CarpetFloor355,number>,
