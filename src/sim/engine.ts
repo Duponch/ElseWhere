@@ -1,3 +1,4 @@
+import {grantFurnitureArt558} from './furniture-art-558.ts';
 import {isMedicineRecipe} from './core-bulk-recipes-551.ts';
 import {applyOfferHelp447,processOfferHelp447} from './offer-help-447.ts';
 import {applyServiceArea439,cancelServiceArea439} from './service-order-area-439.ts';
@@ -1414,6 +1415,7 @@ function completeJob(world: World, pawn: Pawn, job: Job): void {
     if(job.kind==='fermenting-barrel')world.structures.at(-1)!.fermentation=newFermentationState265();
     if(job.kind==='geothermal-generator'){const built=world.structures.at(-1)!;built.geothermal=createGeothermalState264(world,built);}
     clearSnowForStructure(world,world.structures.at(-1)!);
+    grantFurnitureArt558(world,pawn,world.structures.at(-1)!);
     if(job.kind==='hydroponics-basin')initializeHydroponicBasin(world,world.structures.at(-1)!);
     if(isShipComputerSensorsKind298(job.kind)||isShipPartKind276(job.kind)||job.kind==='geothermal-generator'||job.kind==='watermill-generator'||job.kind==='vent'||job.kind==='fence'||job.kind==='fence-gate'||job.kind==='pen-marker'||job.kind==='wall'||isRoomDoor(job.kind)||job.kind==='cooler')invalidateAnimalPens(world);
   }

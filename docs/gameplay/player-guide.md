@@ -840,6 +840,10 @@ Comme dans RimWorld, l’argent et l’or occupent peu de place : il en faut **d
 
 Le **couteau** se fabrique à l’emplacement d’artisanat ou à la forge dans n’importe quel métal : 30 acier, plastacier ou uranium, ou 300 argent ou or. Une nouvelle facture coche l’acier, le plastacier et l’uranium. Les **sculptures** acceptent aussi l’argent, l’or, le plastacier et l’uranium : une petite sculpture en or demande 500 or et vaut 220 de beauté. Une nouvelle facture de sculpture laisse décochés l’or, l’argent, le plastacier, l’uranium et le jade, comme dans RimWorld : cochez-les pour les employer. Détails : [note du schéma 554](../development/couteau-sculptures-metal-554-20261208.md).
 
+## Les meubles d’art
+
+Comme dans RimWorld, un **lit** (simple, double ou royal), une **chaise de salle à manger** ou une **commode** construit en qualité **excellente** ou meilleure devient une œuvre : il reçoit un titre, souvent tiré d’un événement de la colonie, et la signature de son bâtisseur. L’onglet « Art » de sa fiche les affiche. En dessous de l’excellent, le meuble reste ordinaire. L’œuvre suit le meuble quand il est démonté et réinstallé. Les meubles construits avant cette version ne reçoivent pas d’œuvre après coup.
+
 ## Le sol rocheux dégrossi
 
 Miner une roche de pierre (granit, calcaire, marbre, grès, ardoise) laisse maintenant, comme dans RimWorld, un **sol dégrossi** de cette pierre au lieu de la roche brute : il se traverse plus vite (coût de passage 1 contre 2) et se lisse de la même façon. Une veine de minerai laisse le sol qui était dessous. Les cases minées dans une partie antérieure restent en roche brute.

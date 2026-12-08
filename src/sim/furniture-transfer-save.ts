@@ -1,3 +1,4 @@
+import {furnitureBecomesArt558} from './furniture-art-558.ts';
 import {validSurfacePaintField438,paintableBuilding438} from './surface-paint-state-438.ts';
 import {isAnimalFurnitureKind440} from './animal-bed-kinds-440.ts';
 import {validLampColor434} from './advanced-lights-434.ts';
@@ -136,7 +137,7 @@ export function validatePackedFurnitureRecords(packed:readonly import('./furnitu
       if(version<104||!isArtMaterial(b.material,version)||!isFurnitureQuality(b.quality)
         ||!validArtProvenance(art,version,world.tick,world.nextId)
         ||b.damage!==undefined&&(!integer(b.damage,0)||b.damage>=sculptureMaxHitPoints(b.kind,b.material,version)))errors.push('Invalid packed sculpture.');
-    }else if(b.art!==undefined&&(!isFurnitureQuality(b.quality)||!validArtProvenance(b.art,version,world.tick,world.nextId)||b.art.authorId!==undefined))errors.push('Unexpected packed artwork.');
+    }else if(b.art!==undefined&&(!isFurnitureQuality(b.quality)||!validArtProvenance(b.art,version,world.tick,world.nextId)||b.art.authorId!==undefined&&!furnitureBecomesArt558(version,b.kind,b.quality)))errors.push('Unexpected packed artwork.');
     if(b.medical!==undefined&&(version<46||!isBedKind(b.kind)&&!(version>=440&&isAnimalFurnitureKind440(b.kind))||version<187&&b.kind==='hospital-bed'||b.medical!==true))errors.push('Invalid packed medical bed role.');
     if(b.prisoner!==undefined&&(version<86||!isBedKind(b.kind)||version<187&&b.kind==='hospital-bed'||b.prisoner!==true))errors.push('Invalid packed prisoner bed role.');
     if(isAnimalFurnitureKind440(b.kind)&&(version<440||b.orientation!==0||b.footprint!=='standard'))errors.push('Invalid or future packed animal bed.');
