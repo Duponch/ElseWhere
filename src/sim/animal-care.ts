@@ -63,7 +63,7 @@ export function animalScariaCureReady425(w:World,a:WildAnimal,doctor?:Pawn):bool
 function patientReady(w:World,a:WildAnimal,doctor?:Pawn):boolean {
   const cure=a.state==='downed'&&a.health?.scaria261?.cureRequested425===true&&animalScariaCureReady425(w,a,doctor);
   const operation=!!a.surgery466&&animalSurgeryPatientReady466(w,a,doctor);
-  return (!doctor||allowedAreaAllows(w,doctor,a))&&(!a.manhunter||cure)&&veterinaryCareSpeciesAllowed(a.species,w.schemaVersion,a)&&!!a.domestic&&a.domestic.care!=='none'&&
+  return (!doctor||allowedAreaAllows(w,doctor,a))&&(!a.manhunter||cure)&&veterinaryCareSpeciesAllowed(a.species,w.schemaVersion,a)&&!!a.domestic&&(a.domestic.care!=='none'||operation&&a.surgery466!.sterilize556===true)&&
     (a.state==='downed'||a.state==='sleeping')&&(!a.motion||a.motion.end<=w.tick)&&
     (w.schemaVersion<212||!a.burning&&!a.flee&&!a.threat&&!a.retaliation&&!a.strike&&!a.stun&&!(a.health?.foodPoisoning?.vomit||a.health?.cryptosleepSickness?.vomit||a.health?.toxicBuildup?.vomit||a.health?.toxicBuildup?.vomitRequestedAt!==undefined))&&
     !!a.health&&!a.health.death&&(operation||cure||animalCareTargets(a).length>0)&&
@@ -120,6 +120,7 @@ export function animalCareProposal(w:World,doctor:Pawn,reach:Reachability):Anima
   if(!best)return;
   const task:AnimalCareTask={animalId:best.target.id,spot:best.spot,phase:'approach',progress:0};
   if(best.target.surgery466&&animalSurgeryPatientReady466(w,best.target,doctor)){
+    if(best.target.surgery466.sterilize556){task.operation466=animalSurgeryOperation466(best.target.surgery466);task.workCore425=0;return {task,path:best.path,target:best.target};}
     const planned=planImplantIngredients(w,doctor,best.target,task.spot,reach);if(!planned)return;
     task.operation466=animalSurgeryOperation466(best.target.surgery466);task.workCore425=0;task.ingredients=planned.ingredients;task.phase='pickup';return {task,path:planned.path,target:best.target};
   }
@@ -134,7 +135,7 @@ export function startAnimalCare(doctor:Pawn,proposal:AnimalCareProposal):void {
 }
 export function animalCareInProgress(w:World,a:WildAnimal):boolean {
   if(a.manhunter&&!animalScariaCureReady425(w,a)||!veterinaryCareSpeciesAllowed(a.species,w.schemaVersion,a)||!a.domestic||a.state!=='downed'&&a.state!=='sleeping'||a.burning||a.flee||a.threat||a.retaliation)return false;
-  if(w.schemaVersion>=212&&(a.strike||a.stun||(a.health?.foodPoisoning?.vomit||a.health?.cryptosleepSickness?.vomit||a.health?.toxicBuildup?.vomit||a.health?.toxicBuildup?.vomitRequestedAt!==undefined)||a.health?.death||a.domestic.care==='none'||a.motion&&a.motion.end>w.tick))return false;
+  if(w.schemaVersion>=212&&(a.strike||a.stun||(a.health?.foodPoisoning?.vomit||a.health?.cryptosleepSickness?.vomit||a.health?.toxicBuildup?.vomit||a.health?.toxicBuildup?.vomitRequestedAt!==undefined)||a.health?.death||a.domestic.care==='none'&&!a.surgery466?.sterilize556||a.motion&&a.motion.end>w.tick))return false;
   return w.pawns.some(p=>p.animalCare?.animalId===a.id&&p.animalCare.phase==='treat'&&doctorReady(p)&&
     p.moveCooldown===0&&(!p.motion||p.motion.end<=w.tick)&&!p.path.length&&
     p.x===p.animalCare.spot.x&&p.z===p.animalCare.spot.z

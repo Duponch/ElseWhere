@@ -94,6 +94,8 @@ export function medicalSurgeryDoctorChance(doctor:Pawn):number {
 const BED_QUALITY:Readonly<Record<WeaponQuality,number>>={awful:.9,poor:.95,normal:1,good:1.05,excellent:1.1,masterwork:1.15,legendary:1.3};
 export interface SurgeryChanceInput {
   doctor:Pawn;medicine:MedicineItem;medicinePotency?:number;bedQuality?:WeaponQuality;
+  /** Core surgeryIgnoreEnvironment: SurgeryOutcomeComp_BedAndRoomQuality does not apply. */
+  ignoreEnvironment?:true;
   patientGlow:number;roomCleanliness:number|null;outdoors:boolean;
   /** Definition of the physically used bed, before quality and environment. */
   bedSurgeryFactor?:number;
@@ -105,8 +107,8 @@ export interface SurgeryChanceInput {
 /** Caller supplies the physically used bed and current captures. No topology
  * search, ownership mutation, chance draw or XP in this statistic. */
 export function surgerySuccessChance(input:SurgeryChanceInput):number {
-  const bed=(input.bedSurgeryFactor??1)*BED_QUALITY[input.bedQuality??'normal']*curve(input.patientGlow,[[0,.75],[.5,1]])*(input.outdoors?.85:1);
-  const room=input.roomCleanliness===null?.6:curve(input.roomCleanliness,[[-5,.6],[0,1],[1,1.1],[5,1.15]]);
+  const bed=input.ignoreEnvironment?1:(input.bedSurgeryFactor??1)*BED_QUALITY[input.bedQuality??'normal']*curve(input.patientGlow,[[0,.75],[.5,1]])*(input.outdoors?.85:1);
+  const room=input.ignoreEnvironment?1:input.roomCleanliness===null?.6:curve(input.roomCleanliness,[[-5,.6],[0,1],[1,1.1],[5,1.15]]);
   const potency=input.medicinePotency??MEDICINES[input.medicine].potency;
   if(!Number.isFinite(potency)||potency<0||potency>Math.fround(1.6))throw RangeError('Invalid actual surgery medicine potency');
   const medicine=curve(potency,[[0,.7],[1,1],[2,1.3]]);

@@ -1,3 +1,4 @@
+import {STERILIZE_MEDICINE_SKILL_556} from './animal-sterilize-556.ts';
 import {isAnimalBedKind440} from './animal-bed-kinds-440.ts';
 import {validSurgeryTaskShape} from './surgery-save.ts';
 import {animalSurgeryWork466,animalSurgeryRequestReason466,sameAnimalSurgery466,validAnimalSurgeryOperation466} from './animal-surgery-466.ts';
@@ -140,7 +141,8 @@ function validVeterinaryTask(w:World,p:Pawn,version:number):boolean {
     const operation=c.operation466,task=p.animalCare!,bed=animalRestingSpot(w,a);
     if(!validAnimalSurgeryOperation466(operation,version)||!a.surgery466||!sameAnimalSurgery466(operation,a.surgery466)||!bed
       ||Object.hasOwn(c,'cureScaria425')||Object.hasOwn(c,'medicine')||operation.exciseCarcinoma460&&p.skills.medicine.level<10
-      ||!int(c.workCore425,0)||Number(c.workCore425)%10!==0||animalSurgeryRequestReason466(w,a,operation,!!task.consumedMedicine))return false;
+      ||operation.sterilize556&&(p.skills.medicine.level<STERILIZE_MEDICINE_SKILL_556||Object.hasOwn(c,'ingredients'))
+      ||!int(c.workCore425,0)||Number(c.workCore425)%10!==0||animalSurgeryRequestReason466(w,a,operation,!!task.consumedMedicine||!!operation.sterilize556&&c.phase==='treat'))return false;
     if(Object.hasOwn(c,'ingredients')){
       if(!Array.isArray(c.ingredients)||c.ingredients.length>4||Object.keys(c.ingredients).length!==c.ingredients.length)return false;
       const ids=new Set<number>();
@@ -155,7 +157,7 @@ function validVeterinaryTask(w:World,p:Pawn,version:number):boolean {
     }
     const work=animalSurgeryWork466(operation),done=Number(c.workCore425);
     if(c.phase==='treat'?(work===0||c.duration!==work||done<10||done>work*10-10||Number(c.progress)+1e-7<done*.1||Number(c.progress)>done*1.6+1e-7
-      ||!isMedicine(c.consumedMedicine as never)||!a.health?.anesthetic||a.state!=='downed'||!task.spot||p.x!==task.spot.x||p.z!==task.spot.z)
+      ||(operation.sterilize556?Object.hasOwn(c,'consumedMedicine'):!isMedicine(c.consumedMedicine as never))||!a.health?.anesthetic||a.state!=='downed'||!task.spot||p.x!==task.spot.x||p.z!==task.spot.z)
       :done!==0||Object.hasOwn(c,'consumedMedicine'))return false;
     return validImplantTaskRelations(w,p,a,task);
   }

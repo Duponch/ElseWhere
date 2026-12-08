@@ -1,3 +1,4 @@
+import {STERILIZE_SCHEMA_556} from './animal-sterilize-556.ts';
 import {animalBedFits440} from './animal-beds-440.ts';
 import {isAnimalBedKind440} from './animal-bed-kinds-440.ts';
 import {isConduitKind} from './conduit-kinds-382.ts';
@@ -26,6 +27,10 @@ const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&
 const id=(v:unknown,max=Number.MAX_SAFE_INTEGER):v is number=>Number.isSafeInteger(v)&&Number(v)>=1&&Number(v)<=max;
 const keys=(v:Record<string,unknown>,required:readonly string[],optional:readonly string[]=[])=>required.every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>required.includes(k)||optional.includes(k));
 const same=(a:{x:number;z:number},b:{x:number;z:number})=>a.x===b.x&&a.z===b.z;
+/** Schema 556: an animal under « no care » takes a medical bed for its
+ * ingredient-free sterilization (Core allowMedBedEvenIfSetToNoCare); once
+ * sterilized, the next rest reconciliation makes it leave that bed. */
+const sterilizeMedicalRest556=(a:{surgery466?:{sterilize556?:true};health?:{sterilized556?:true}},version:number)=>version>=STERILIZE_SCHEMA_556&&(a.surgery466?.sterilize556===true||a.health?.sterilized556===true);
 export function sameAnimalCarrierEdge(a:TravelSegment|undefined,b:TravelSegment|null|undefined):boolean {
   return !a||!b?!a&&!b:a.start===b.start&&a.end===b.end&&a.terrainDelay===b.terrainDelay&&a.speedFactor===b.speedFactor&&a.coreMove297===b.coreMove297&&a.coreMoveWalk297===b.coreMoveWalk297
     &&same(a.from,b.from)&&same(a.to,b.to)
@@ -99,7 +104,7 @@ export function validateAnimalRest(w:World,version:number):string[] {
     if(version<221||!object(t)||!keys(t,['spotId','phase'])||!id(t.spotId,w.nextId-1)||!['travel','sleep'].includes(String(t.phase))){errors.push('Invalid or future animal rest task.');continue;}
     const spot=w.structures.find(s=>s.id===t.spotId);
     if(!aliveOwned(a,version)||slaughterIntent(w,a,version,slaughterTargets)||!spot||!isAnimalBedKind440(spot.kind)||!animalBedFits440(spot,a)
-      ||a.meal||a.mating||a.exiting||(spot.medical?a.domestic?.care==='none':a.domestic?.bedId!==t.spotId))errors.push('Invalid animal rest ownership.');
+      ||a.meal||a.mating||a.exiting||(spot.medical?a.domestic?.care==='none'&&!sterilizeMedicalRest556(a,version):a.domestic?.bedId!==t.spotId))errors.push('Invalid animal rest ownership.');
     if(!spot)continue;
     if(spots.has(spot.id))errors.push('Animal sleeping place occupied twice.');spots.add(spot.id);
     if(t.phase==='sleep'?!same(a,spot)||a.path.length||(a.motion?.end??0)>w.tick||!['sleeping','downed'].includes(a.state)
@@ -124,7 +129,7 @@ export function validateAnimalRest(w:World,version:number):string[] {
       continue;
     }
     if(!actorExclusive(w,p)||!a||!aliveOwned(a,version)||a.state!=='downed'||a.domestic!.slaughter||a.animalRest||!spot||!isAnimalBedKind440(spot.kind)||!animalBedFits440(spot,a)
-      ||spot.medical&&a.domestic!.care==='none'||!spot.medical&&a.domestic!.bedId!==spot.id
+      ||spot.medical&&a.domestic!.care==='none'&&!sterilizeMedicalRest556(a,version)||!spot.medical&&a.domestic!.bedId!==spot.id
       ||patients.has(t!.animalId)||spots.has(t!.spotId)||animalClaimed(w,t!.animalId,p.id)||animalSpotClaimed(w,t!.spotId,a?.id,p.id))errors.push('Invalid or duplicate animal rescue owner.');
     patients.add(t!.animalId);spots.add(t!.spotId);
     if(t!.phase==='carry'&&a){

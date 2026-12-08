@@ -31,14 +31,14 @@ export function initializeAnimalEggLayer256(a:WildAnimal):void {if(isEggSpecies2
 export function advanceEggLayers256(world:World):void {
  if(world.schemaVersion<256)return;
  for(const a of world.wildlife?.animals??[]){
-  if(!isEggSpecies256(a.species)||a.state==='dead'||!a.eggLayer||world.tick%250!==a.id%250)continue;
+  if(!isEggSpecies256(a.species)||a.state==='dead'||!a.eggLayer||world.tick%250!==a.id%250||a.health?.sterilized556===true)continue;
   const def=ANIMAL_EGG_CONTENT_256[a.species];
   if(def.femaleOnly&&a.sex!=='female'||!animalLifeStageData256(a.species,a.ageTicks,a.growthTracker?.value).milkable)continue;
   const increment=Math.fround(Math.fround(2500/Math.fround(def.intervalDays*60000))*animalGrowthFactor(a));
   a.eggLayer.progress=Math.min(a.eggLayer.fertilizations?1:def.unfertilizedProgressMaximum,Math.fround(a.eggLayer.progress+increment));
  }
 }
-export const canLayAnimalEgg256=(world:World,a:WildAnimal):boolean=>world.schemaVersion>=256&&isEggSpecies256(a.species)&&animalMechanicalReadiness256(a.species).ok&&!!a.eggLayer&&a.eggLayer.progress>=1&&active(a)&&!animalCarrier(world,a.id);
+export const canLayAnimalEgg256=(world:World,a:WildAnimal):boolean=>world.schemaVersion>=256&&isEggSpecies256(a.species)&&animalMechanicalReadiness256(a.species).ok&&!!a.eggLayer&&a.eggLayer.progress>=1&&a.health?.sterilized556!==true&&active(a)&&!animalCarrier(world,a.id);
 /** Select once when this real job starts; one existing frontier and room cache.
  * From schema 374 an animal of the player first looks for an egg box
  * (JobGiver_LayEgg.GetBestEggBox, egg-box-374.ts) with its own ranked route.

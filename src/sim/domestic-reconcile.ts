@@ -46,6 +46,8 @@ export function reconcileDomesticWork(world:World):void {
     if(pawn.animalHandling?.kind==='gather-training-food')continue;
     const animal=animalById379(world,task.animalId);
     const h=pawn.animalHandling;
+    // Schema 556: medical care filters medicine only, so a « no care » animal
+    // keeps its doctor for the ingredient-free Sterilize (WorkGiver_DoBill).
     if(h?.kind==='slaughter'&&(!animal||!slaughterIntent(world,animal,world.schemaVersion,slaughterTargets)||!slaughterHandlerAvailable(pawn))){interruptWork(world,pawn);continue;}
     // A later actor can close a diagonal flank or start a physical segment
     // after the handler's turn. Keep the intent, but never publish stale work.
@@ -55,6 +57,6 @@ export function reconcileDomesticWork(world:World):void {
     }
     if(!animal||animal.state==='dead'||(h?h.kind==='tame'?!animal.taming?.designated||!!animal.domestic:h.kind==='lead'?!animal.domestic||h.markerId===undefined||animal.domestic.penMarkerId!==h.markerId||!penRegion(world,h.markerId)?.closed
       ||leadRopees(h).some(id=>!validRopee(id,h.markerId))
-      :h.kind==='milk'||h.kind==='shear'?!productReady(animal)||productKind(animal)!==h.kind||animal.state==='downed':!animal.domestic:!animal.domestic||animal.domestic.care==='none'))interruptWork(world,pawn);
+      :h.kind==='milk'||h.kind==='shear'?!productReady(animal)||productKind(animal)!==h.kind||animal.state==='downed':!animal.domestic:!animal.domestic||animal.domestic.care==='none'&&!(pawn.animalCare?.operation466?.sterilize556&&animal.surgery466?.sterilize556)))interruptWork(world,pawn);
   }
 }

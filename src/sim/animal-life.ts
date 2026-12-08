@@ -45,7 +45,7 @@ export function animalGrowthFactor(a:WildAnimal):number {
 const touching=(a:Cell,b:Cell)=>Math.abs(a.x-b.x)+Math.abs(a.z-b.z)<=1;
 const navigation=(world:World,a:WildAnimal)=>animalNavigation(world,false,isAnimalSpecies256(a.species)?animalCore256(a.species).race.roamMtbDays===null:a.species==='hare'||a.species==='snow-hare');
 const fertile=(a:WildAnimal):boolean=>(!isAnimalSpecies256(a.species)||!animalCore256(a.species).race.disableMating)&&!!a.domestic&&animalLifeStage(a)==='adult'&&a.state!=='dead'&&a.state!=='downed'
-  &&a.state!=='sleeping'&&!a.confusion&&!a.stun&&!a.burning&&!a.flee&&!a.threat&&!a.retaliation&&!a.strike;
+  &&a.state!=='sleeping'&&!a.confusion&&!a.stun&&!a.burning&&!a.flee&&!a.threat&&!a.retaliation&&!a.strike&&a.health?.sterilized556!==true;
 const femaleAvailable=(a:WildAnimal):boolean=>a.sex==='female'&&fertile(a)&&!a.pregnancy&&(isEggSpecies256(a.species)?!!a.eggLayer&&a.eggLayer.fertilizations<ANIMAL_EGG_CONTENT_256[a.species].fertilizationMaximum:gestationTicks(a.species)>0);
 const hash=(a:number,b:number,c:number):number=>{
   let n=(a^Math.imul(b,0x9e3779b1)^Math.imul(c,0x85ebca6b))>>>0;

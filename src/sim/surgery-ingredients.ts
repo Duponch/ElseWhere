@@ -82,6 +82,8 @@ export function validImplantTaskRelations(w:World,doctor:Pawn,patient:Pawn|WildA
   const excise=operation?.exciseCarcinoma460??task.exciseCarcinoma460;
   if(excise&&(!validExciseCarcinomaChoice460(excise,w.schemaVersion)||'species'in patient&&!operation||task.implant||task.removeArtificial273||task.cureScaria425||excision(patient)?.conditionId!==excise.conditionId))return false;
   const cargo=w.piles.filter(p=>p.owner.type==='pawn'&&p.owner.pawnId===doctor.id);
+  // Ingredient-free Sterilize: no dose staged, held nor consumed at any phase.
+  if(operation?.sterilize556)return !task.ingredients?.length&&task.consumedMedicine===undefined&&cargo.length===0&&(task.phase==='approach'||task.phase==='treat');
   const retained=(task.phase==='work'||task.phase==='treat')&&(isProstheticItem273(task.implant)||task.cureScaria425===true||!!excise||!!operation);
   if(operation&&!excise&&task.phase==='treat')return !!task.consumedMedicine&&permitted(patient,task.consumedMedicine)&&cargo.length===0&&!task.ingredients?.length;
   if((task.phase==='work'||task.phase==='treat')&&!retained)return task.ingredients===undefined&&!!task.consumedMedicine&&permitted(patient,task.consumedMedicine)&&cargo.length===0;

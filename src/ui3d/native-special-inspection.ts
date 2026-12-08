@@ -167,6 +167,7 @@ export function nativeClinicalConditionRows(health: MedicalRecord | undefined, s
     if (alcohol.brainDamage) rows.push(row('alcohol-brain', 'Lésion cérébrale liée à l’alcool'));
     if (alcohol.vomit) rows.push(row('alcohol-vomit', 'Vomissement lié à l’alcool'));
   }
+  if (health.sterilized556) rows.push(row('sterilized', 'Stérilisé', 'Corps entier', 'Ne peut plus se reproduire : ni accouplement, ni gestation, ni ponte.'));
   if (health.coveredInFirefoam290) rows.push(row('firefoam-protection', 'Couvert de mousse', `${(health.coveredInFirefoam290.remainingCore / 60).toFixed(1)} s restantes`, suspended ? 'Dossier suspendu' : 'Nouvel allumage empêché'));
   if (health.scaria261) rows.push(row('scaria', 'Scaria', 'Rage pathologique', health.scaria261.manhunterCore > 0 ? `Rage persistante depuis ${((clock - health.scaria261.manhunterCore) / 60000).toFixed(2)} jours cliniques` : 'Aucun début de rage persistante enregistré'));
   for(const c of health.organDecay457??[])rows.push(row('organ-decay-'+c.part,'Dégénérescence · '+BODY_PARTS[c.part].label,percent(c.severity),'Non soignable · Remplacement de l’organe'));

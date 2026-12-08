@@ -1,3 +1,4 @@
+import {STERILIZE_SCHEMA_556} from '../../sim/animal-sterilize-556.ts';
 import type {ImportContext} from './convert.ts';
 import {readMedicalBillFacts458} from './import-medical-bills-458.ts';
 import {readPlacedExcisionDoses460} from './import-operative-removals-460.ts';
@@ -20,7 +21,7 @@ import {animalSurgeryDoses466,animalSurgeryPatientReady466} from '../../sim/anim
 import type {WildAnimal} from '../../sim/wildlife-state.ts';
 import type {AnimalCareTask} from '../../sim/domestic-state.ts';
 
-const veterinaryRecipes=new Set(['Anesthetize','Euthanize','RemoveBodyPart','ExciseCarcinoma']);
+const veterinaryRecipes=new Set(['Anesthetize','Euthanize','RemoveBodyPart','ExciseCarcinoma','Sterilize']);
 const targetId=(ctx:ImportContext,job:XmlNode)=>ctx.thingIds.get(referencedThingId(text(job,'targetA'))??'');
 
 export function isVeterinaryDoBill466(ctx:ImportContext,job:XmlNode):boolean {
@@ -43,6 +44,12 @@ function readOperation(ctx:ImportContext,source:RwsThing,animal:WildAnimal){
  if(!read.ok)return {reason:read.reason};
  const facts=read.candidate;
  if(facts.policyReason)return {reason:facts.policyReason};
+ if(facts.recipe==='Sterilize'){
+  // No ingredient: the empty source filter is the Core one.
+  const root=model.parts.find(part=>part.parent===null);
+  if(ctx.w.schemaVersion<STERILIZE_SCHEMA_556||facts.part!==null||!root)return {reason:'Stérilisation sans cible du corps entier.'};
+  return {record,facts,operation:{part:root.id,sterilize556:true as const}};
+ }
  const excise=facts.recipe==='ExciseCarcinoma',whole=facts.recipe==='Anesthetize'||facts.recipe==='Euthanize';
  const allowed=facts.allowedMedicine;
  if(!allowed||allowed.length!==(excise?2:3)||excise&&allowed.includes('herbal-medicine'))return {reason:'Filtre vétérinaire source sans équivalent dans la prescription native.'};
@@ -116,6 +123,7 @@ export function importVeterinaryBills466(ctx:ImportContext):void {
   const {record,facts,operation}=read;
   const refusal=animalSurgeryRequestReason466(w,patient,operation,!!worker);
   if(refusal||patient.surgery466){report(false,refusal??'Une prescription existe déjà.');continue;}
+  if(operation.sterilize556&&worker){report(false,'Stérilisation déjà engagée par un médecin : travail en cours non repris.');continue;}
   if(!worker){
    if(facts.consumedMedicine.length||patient.health?.anesthetic){report(false,'Dose consommée ou anesthésie sans pilote source identifiable.');continue;}
    patient.health??=record;patient.surgery466={...operation,requestedAt:w.tick};

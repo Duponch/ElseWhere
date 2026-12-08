@@ -1,3 +1,4 @@
+import {STERILIZE_SCHEMA_556} from '../../sim/animal-sterilize-556.ts';
 import {animalBedFits440} from '../../sim/animal-beds-440.ts';
 import {HOME_PACK_SCHEMA,isHomePackSpecies452} from '../../sim/home-pack-facts.ts';
 import {isAnimalBedKind440} from '../../sim/animal-bed-kinds-440.ts';
@@ -218,6 +219,11 @@ export function importAnimalHealth(ctx:ImportContext,t:RwsThing,a:WildAnimal,opt
     Object.assign(record,prior);ctx.notes.def('health',t.def+': '+def,'dropped',undefined,'État ou paramètres cliniques d’origine non admis.');
    }
    continue;
+  }
+  if(def==='Sterilized'&&ctx.w.schemaVersion>=STERILIZE_SCHEMA_556){
+   record.sterilized556=true;
+   if(admittedHealth(ctx,a,allowDeath)){ctx.notes.def('health',t.def+': '+def,'exact','stérilisé');continue;}
+   delete record.sterilized556;delete record.death;if(allowDeath)reconcileMedicalDeath(record);ctx.notes.def('health',t.def+': '+def,'dropped',undefined,'Stérilisation refusée par la simulation.');continue;
   }
   if(cls!=='Hediff_Injury'){ctx.notes.def('health',t.def+': '+def,'dropped',undefined,'État clinique animal sans correspondance directe dans cette étape.');continue;}
   const part=partOf(h),severity=num(h,'severity');

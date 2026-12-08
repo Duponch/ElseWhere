@@ -72,6 +72,8 @@ export interface MedicalRecord {
   hypothermia?:number;
   /** Core HypothermicSlowdown, positive Single severity on insect flesh. */
   insectCold534?:number;
+  /** Schema 556: Core Sterilized (animals only, whole body, permanent). */
+  sterilized556?:true;
   /** V84: hunger damage independent of wounds, billionths of severity. */
   malnutrition?:number;
   infections?:InfectionState;

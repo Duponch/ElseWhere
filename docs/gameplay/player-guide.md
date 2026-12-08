@@ -840,6 +840,10 @@ Comme dans RimWorld, l’argent et l’or occupent peu de place : il en faut **d
 
 Le **couteau** se fabrique à l’emplacement d’artisanat ou à la forge dans n’importe quel métal : 30 acier, plastacier ou uranium, ou 300 argent ou or. Une nouvelle facture coche l’acier, le plastacier et l’uranium. Les **sculptures** acceptent aussi l’argent, l’or, le plastacier et l’uranium : une petite sculpture en or demande 500 or et vaut 220 de beauté. Une nouvelle facture de sculpture laisse décochés l’or, l’argent, le plastacier, l’uranium et le jade, comme dans RimWorld : cochez-les pour les employer. Détails : [note du schéma 554](../development/couteau-sculptures-metal-554-20261208.md).
 
+## Stériliser un animal
+
+Dans l’onglet **Animaux**, la colonne **Stériliser** demande l’opération (un second clic l’annule) et affiche **Stérile** une fois faite ; la même opération figure dans la fiche Santé de l’animal. Comme dans RimWorld, elle ne demande aucun médicament ni objet : un médecin de **Médecine 3** au moins, affecté aux soins, endort l’animal sur son lit (un emplacement médical convient, même si l’animal est réglé « sans soins ») et l’opère. Les chances de réussite ne dépendent ni du lit ni de la pièce. Un animal stérile ne s’accouple plus et ne pond plus ; une gestation déjà commencée va à son terme. Un animal stérilisé dans une partie RimWorld importée le reste.
+
 ## Le dentier et les points de vie
 
 Un colon qui a perdu sa mâchoire peut recevoir un **dentier** : dans l’onglet Santé, choisissez l’opération sur la mâchoire manquante. Comme dans RimWorld, il ne faut aucun objet, seulement **deux médicaments du même type**, un médecin de **Médecine 3** au moins et un lit. Le dentier rend 80 % d’une mâchoire saine (le colon mange et parle presque normalement) ; retiré, il ne rend rien. Il ne remplace pas une mâchoire présente.
