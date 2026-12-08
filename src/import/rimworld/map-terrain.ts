@@ -32,7 +32,7 @@ const table:Record<string,DefMapping<TerrainSpec>>={
 for(const stone of STONES){
  const id=stoneId(stone);
  table[`${stone}_Rough`]=exact(ground('rough-stone',id));
- table[`${stone}_RoughHewn`]=adapt(ground('rough-stone',id),'Roche dégrossie : devient de la roche brute.');
+ table[`${stone}_RoughHewn`]=exact(ground('rough-hewn-stone',id));
  table[`${stone}_Smooth`]=exact(ground('smoothed-stone',id));
  table[`Tile${stone}`]=exact(floor(`${id}-tile` as FloorKind));
  table[`Flagstone${stone}`]=exact(floor(`${id}-flagstone` as FloorKind));

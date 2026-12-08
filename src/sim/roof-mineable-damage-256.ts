@@ -29,7 +29,7 @@ export function damageRoofMineable256(world:World,index:number,original:Tile,amo
  if(marker){world.tiles[index]=excavatedCollapsedRock256(original);markTerrainCellChanged(world.tiles,index);}
  else{
   revertEnclosedSmoothedWalls367(world,index);
-  const floor:Tile=original.mineable?minedFloor(original):{...original,...minedFloor(original)};delete floor.ore;delete floor.miningDamage;delete floor.miningYield;delete floor.mineable;delete floor.smoothedWall367;
+  const floor:Tile=original.mineable?minedFloor(original,world.schemaVersion):{...original,...minedFloor(original,world.schemaVersion)};delete floor.ore;delete floor.miningDamage;delete floor.miningYield;delete floor.mineable;delete floor.smoothedWall367;
   world.tiles[index]=floor;markTerrainCellChanged(world.tiles,index);
   const chance=ore?1:CHUNK_CHANCE,roll=healthRandom(world);
   if(roll<=chance){

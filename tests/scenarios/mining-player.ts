@@ -5,6 +5,10 @@ import { footprintCells } from '../../src/sim/definitions.ts';
 import type { MaterialPile, World } from '../../src/sim/types.ts';
 import type { Decision } from './colony-player.ts';
 
+/** Floors left by mining: rough stone under an ore or without a known stone,
+ * rough-hewn stone under a natural stone rock (schema 557). */
+const MINED_FLOORS:ReadonlySet<unknown>=new Set(['rough-stone','rough-hewn-stone']);
+
 /** Chunks relevant to the occupied camp or produced by its mining orders.
  * Natural chunks elsewhere on the map remain available for later player orders.
  * A one-cell contact around buildings leaves the ordinary work/haul route open. */
@@ -26,7 +30,7 @@ export function campChunks(world:World):MaterialPile[] {
   }
   return world.piles.filter(p=>p.kind==='chunk'&&(p.owner.type==='ground'&&(
     contact.has(p.owner.z*world.width+p.owner.x)
-    ||world.tiles[p.owner.z*world.width+p.owner.x]?.terrain==='rough-stone'
+    ||MINED_FLOORS.has(world.tiles[p.owner.z*world.width+p.owner.x]?.terrain)
   )||p.owner.type==='pawn'&&carried.has(p.id)));
 }
 
@@ -40,7 +44,7 @@ export function campChunkNeedsHaul(world:World,p:MaterialPile):boolean {
 export function miningDecisions(world:World):Decision[] {
   if(world.tick<6000||world.structures.filter(s=>s.kind==='bed').length<3)return [];
   const out:Decision[]=[],cx=Math.floor(world.width/2),cz=Math.floor(world.height/2);
-  const mined=world.tiles.filter(t=>t.terrain==='rough-stone').length;
+  const mined=world.tiles.filter(t=>MINED_FLOORS.has(t.terrain)).length;
   const pending=world.jobs.filter(j=>j.kind==='mine').length;
   const chunks=campChunks(world);
   const missingChunk=world.structures.some(s=>s.kind==='stonecutter')&&world.piles.reduce((n,p)=>n+(p.kind==='blocks'?p.quantity:0),0)<20&&!chunks.some(p=>p.item!=='legacy-chunk');
@@ -53,7 +57,7 @@ export function miningDecisions(world:World):Decision[] {
     for(const target of targets) {
       if(out.length>=targetCount-mined-pending)break;
       const command={type:'designate' as const,kind:'mine' as const,...target};
-      const exposed=[[-1,0],[1,0],[0,-1],[0,1]].some(([dx,dz])=>{const x=target.x+dx!,z=target.z+dz!;return x>=0&&z>=0&&x<world.width&&z<world.height&&['grass','soil','rough-stone'].includes(world.tiles[z*world.width+x]!.terrain);});
+      const exposed=[[-1,0],[1,0],[0,-1],[0,1]].some(([dx,dz])=>{const x=target.x+dx!,z=target.z+dz!;return x>=0&&z>=0&&x<world.width&&z<world.height&&['grass','soil','rough-stone','rough-hewn-stone'].includes(world.tiles[z*world.width+x]!.terrain);});
       if(exposed&&canDesignate(world,command).ok)out.push({reason:'Ouvrir quelques cases du massif proche pour préparer la pierre.',command});
     }
   }
@@ -67,7 +71,7 @@ export function miningDecisions(world:World):Decision[] {
     for(const target of targets) {
       if(!missing)break;
       const command={type:'designate' as const,kind:'mine' as const,...target};
-      const exposed=[[-1,0],[1,0],[0,-1],[0,1]].some(([dx,dz])=>{const x=target.x+dx!,z=target.z+dz!;return x>=0&&z>=0&&x<world.width&&z<world.height&&['grass','soil','rough-stone'].includes(world.tiles[z*world.width+x]!.terrain);});
+      const exposed=[[-1,0],[1,0],[0,-1],[0,1]].some(([dx,dz])=>{const x=target.x+dx!,z=target.z+dz!;return x>=0&&z>=0&&x<world.width&&z<world.height&&['grass','soil','rough-stone','rough-hewn-stone'].includes(world.tiles[z*world.width+x]!.terrain);});
       if(exposed&&canDesignate(world,command).ok){out.push({reason:'Extraire une réserve d’acier pour les futurs ateliers.',command});missing--;}
     }
     let places=2-world.stockpiles.filter(s=>s.filters.steel).length;

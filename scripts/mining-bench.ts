@@ -15,7 +15,7 @@ for(const count of [3,30,100]) {
     const w=miningLoad(count,steel),encoder=new SnapshotEncoder();encoder.encode(w,0,1);
     for(let t=0;t<limit;t++){let start=performance.now();stepWorld(w);ticks.push(performance.now()-start);if(t%5===0){start=performance.now();encoder.encode(w,0,1);snapshots.push(performance.now()-start);}}
     const errors=validateWorld(w);if(errors.length)throw new Error(errors.join(' '));
-    const mined=w.tiles.filter(t=>t.terrain==='rough-stone').length;
+    const mined=w.tiles.filter(t=>(t.terrain==='rough-stone'||t.terrain==='rough-hewn-stone')).length;
     if(mined<count*4)throw new Error(`Only ${mined}/${count*4} mined`);
     const steelUnits=w.piles.reduce((n,p)=>n+(p.item==='steel'?p.quantity:0),0);if(steel&&steelUnits!==count*160)throw new Error('Steel conservation failure');
     outcomes.push({steelUnits,tick:w.tick,mined,chunks:w.piles.filter(p=>p.kind==='chunk').length,remaining:w.jobs.length});

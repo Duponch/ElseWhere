@@ -10,7 +10,7 @@ for(const count of [3,30,100]){
   for(let i=0;i<650;i++){let t=performance.now();stepWorld(w);ticks.push(performance.now()-t);if(i%5===0){t=performance.now();enc.encode(w,0,6);snapshots.push(performance.now()-t);}if(performance.now()-started>60000)throw Error('Tailoring measurement exceeded 60s');}
   const errors=validateWorld(w);if(errors.length)throw Error(errors.join('; '));
   if(w.tailoring?.completed!==Math.ceil(count/2))throw Error(`Incomplete garments ${count}: ${w.tailoring?.completed}`);
-  rows.push({actors:count,tickMs:stats(ticks),steadyTickMs:stats(ticks.slice(20)),snapshotMs:stats(snapshots),completed:w.tailoring.completed,mined:w.tiles.filter(t=>t.terrain==='rough-stone').length});
+  rows.push({actors:count,tickMs:stats(ticks),steadyTickMs:stats(ticks.slice(20)),snapshotMs:stats(snapshots),completed:w.tailoring.completed,mined:w.tiles.filter(t=>(t.terrain==='rough-stone'||t.terrain==='rough-hewn-stone')).length});
 }
 const report={date:new Date().toISOString(),cpu:cpus()[0]!.model,os:platform()+' '+release(),node:process.version,protocol:'Natural 250² map, 3/30/100 actors wearing tribalwear. Half gather 60 cloth and craft one garment, others mine/chop. 650 ticks, 100 separate warmup ticks, encoding every five ticks. Single pass, CPU only; no 6× guarantee.',rows};
 writeFileSync('artifacts/tailoring-cpu-v72.json',JSON.stringify(report,null,2));console.log(JSON.stringify(rows));

@@ -1,3 +1,4 @@
+import {isRoughHewnStone557,roughHewnStoneLabel557} from '../sim/rough-hewn-stone-557';
 import { ORE_DEFINITIONS } from '../sim/ore';
 import { ITEM_DEFINITIONS } from '../sim/items';
 import { rockMaxHP } from '../sim/mining-rules';
@@ -26,6 +27,7 @@ export function rockInspection(tile: Tile, resource?: Resource, version?: number
     description: 'Pierres au sol encore non transportables. La quantité de matériau exploitable n’est pas encore définie.',
   };
   if(!resource&&isSmoothedStone281(tile.terrain)&&!tile.floor)return {title:smoothedStoneLabel281(tile.stone),description:'Sol non fertile lissé dans la roche. Supporte les constructions ; peut être recouvert, sans retrait direct de la roche lissée.'};
+  if(!resource&&isRoughHewnStone557(tile.terrain)&&!tile.floor)return {title:roughHewnStoneLabel557(tile.stone),description:'Sol non fertile laissé par le minage de la roche. Se traverse plus vite que la roche brute ; supporte les constructions et peut être lissé.'};
   if (resource || tile.terrain !== 'rock' && tile.terrain !== 'rough-stone') return null;
   if(tile.terrain==='rough-stone')return {title:`Sol rocheux brut${tile.stone?' · '+STONE_LABELS[tile.stone]:''}`,description:'Sol non fertile. Supporte les constructions ; une roche connue et découverte peut être lissée.'};
   if(tile.smoothedWall367){const description=smoothedWallDescription367(tile,rockMaxHP(tile));return {title:smoothedWallLabel367(tile.stone),description:v373&&tile.stone?`${description} Avant lissage, la roche brute comptait ${signedBeauty373(ROUGH_ROCK_BEAUTY_373[tile.stone])}.`:description};}

@@ -328,7 +328,7 @@ function importTerrain(ctx:ImportContext):void {
  const natural=(name:string|undefined,cell:number):{tile:Tile;status:ReturnType<typeof mappingStatus>;note?:string}=>{
   const m=lookup(TERRAIN_MAP,name);
   if(!m||isDropped(m)||m.to.kind!=='ground')return {tile:{terrain:ctx.geographic?'soil-natural':'soil-natural'},status:m?mappingStatus(m):'unknown'};
-  const spec=m.to;return {tile:{terrain:spec.terrain,...spec.stone?{stone:spec.stone}:spec.terrain==='rough-stone'||spec.terrain==='smoothed-stone'?{stone:dominantStone}:{}},status:mappingStatus(m),...m.adapt?{note:m.adapt}:{}};
+  const spec=m.to;return {tile:{terrain:spec.terrain,...spec.stone?{stone:spec.stone}:spec.terrain==='rough-stone'||spec.terrain==='smoothed-stone'||spec.terrain==='rough-hewn-stone'?{stone:dominantStone}:{}},status:mappingStatus(m),...m.adapt?{note:m.adapt}:{}};
  };
  let floors=0,rocks=0,ores=0,bridges=0;
  for(let i=0;i<cells;i++){
@@ -354,7 +354,7 @@ function importTerrain(ctx:ImportContext):void {
    const localAdapt=!isDropped(rm)&&!ctx.geographic&&(rm.to.collapsed||rm.to.smoothed);
    notes.def('terrain',rockName,localAdapt?'adapted':mappingStatus(rm),isDropped(rm)?undefined:rm.to.collapsed?'éboulis':rm.to.ore?`minerai ${rm.to.ore}`:`roche ${rm.to.stone}`,isDropped(rm)?rm.drop:localAdapt?'Propriétaire de roche géographique absent : roche ordinaire.':undefined);
    if(!isDropped(rm)){
-    const stone=rm.to.stone??tile.stone??dominantStone,revealed=tile.terrain==='rough-stone'||tile.terrain==='smoothed-stone'?'rough-stone':isNaturalGround(tile.terrain)?tile.terrain:'rough-stone';
+    const stone=rm.to.stone??tile.stone??dominantStone,revealed=tile.terrain==='rough-stone'||tile.terrain==='smoothed-stone'||tile.terrain==='rough-hewn-stone'?'rough-stone':isNaturalGround(tile.terrain)?tile.terrain:'rough-stone';
     if(rm.to.collapsed&&ctx.geographic){tile=importCollapsedRock(ctx,tile,rockThing);}
     else{
      tile={terrain:'rock',stone,...rm.to.ore?{ore:rm.to.ore}:{}};
@@ -388,7 +388,7 @@ function importTerrain(ctx:ImportContext):void {
 }
 const WATER=new Set(['water','water-shallow','water-deep','ocean-shallow','ocean-deep','river-shallow','river-chest-deep','marsh']);
 const isWaterTerrain=(t:string)=>WATER.has(t);
-const isNaturalGround=(t:string)=>t!=='rock'&&t!=='smoothed-stone'&&t!=='packed-dirt'&&!['grass','soil','water'].includes(t);
+const isNaturalGround=(t:string)=>t!=='rock'&&t!=='smoothed-stone'&&t!=='rough-hewn-stone'&&t!=='packed-dirt'&&!['grass','soil','water'].includes(t);
 function mineableDef(spec:RockSpec,stone:string):never {
  const ore=spec.ore;const def=ore==='steel'?'MineableSteel':ore==='silver'?'MineableSilver':ore==='gold'?'MineableGold':ore==='uranium'?'MineableUranium':ore==='plasteel'?'MineablePlasteel':ore==='jade'?'MineableJade':ore==='machinery'?'MineableComponentsIndustrial':stone[0]!.toUpperCase()+stone.slice(1);
  return def as never;

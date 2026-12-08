@@ -24,6 +24,6 @@ export const smoothedStoneCoreDef281=(stone:unknown):string|undefined=>isStoneKi
 /** Live source identity only. Admission owns version, fog, edge, edifices and
  * reservations; no history of mining or geological identity is manufactured. */
 export function smoothFloorSourceStone281(tile:Pick<Tile,'terrain'|'stone'>&Partial<Tile>):StoneKind|undefined {
-  return tile.terrain==='rough-stone'&&isStoneKind(tile.stone)&&!tile.floor&&!tile.bridge&&!tile.collapsedRock
+  return (tile.terrain==='rough-stone'||tile.terrain==='rough-hewn-stone')&&isStoneKind(tile.stone)&&!tile.floor&&!tile.bridge&&!tile.collapsedRock
     &&tile.mineable===undefined&&tile.ore===undefined&&tile.miningDamage===undefined&&tile.miningYield===undefined?tile.stone:undefined;
 }

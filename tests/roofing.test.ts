@@ -188,7 +188,7 @@ test('support destruction collapses coverage; voluntary removal preserves connec
   const mined=deconstructionCamp();mined.tiles[16*32+16]={terrain:'rock',stone:'granite'};
   area(mined,'build-roof',15,15,17,17);until(mined,()=>mined.roofing!.constructed.length===9);
   expect(applyCommand(mined,{type:'designate',kind:'mine',x:16,z:16}).ok).toBe(true);
-  until(mined,()=>mined.tiles[16*32+16]!.terrain==='rough-stone');
+  until(mined,()=>mined.tiles[16*32+16]!.terrain==='rough-hewn-stone');
   expect(mined.roofing!.constructed).toEqual([]);expect(validateWorld(mined)).toEqual([]);
 
   const detour=deconstructionCamp();fixtureBuilding(detour,'wall',10,16);fixtureBuilding(detour,'wall',10,23);

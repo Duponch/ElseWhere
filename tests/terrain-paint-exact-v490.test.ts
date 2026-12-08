@@ -50,7 +50,9 @@ test('continuous terrain pigment retains V490 patch coverage and shore foam',()=
   expect([w.tick,w.rng,w.nextId]).toEqual(clock);
  }finally{texture.dispose();}}
  expect(rows).toHaveLength(13);
- expect(configuration).toEqual(golden.configuration);
+ // Schema 557 adds the rough-hewn stone colour after these goldens; every V490 colour stays.
+ const {'rough-hewn-stone':hewn,...v490Terrains}=configuration.terrains;expect(hewn).toBe(0x939a8d);
+ expect({...configuration,terrains:v490Terrains}).toEqual(golden.configuration);
  expect(rows).toEqual(golden.rows.map((row:RecordRow)=>{
   const [rgbaSHA256,paletteSHA256,foamSHA256]=digests[row.name]!;return {...row,rgbaSHA256,paletteSHA256,foamSHA256};
  }));

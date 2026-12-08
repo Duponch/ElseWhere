@@ -840,6 +840,10 @@ Comme dans RimWorld, l’argent et l’or occupent peu de place : il en faut **d
 
 Le **couteau** se fabrique à l’emplacement d’artisanat ou à la forge dans n’importe quel métal : 30 acier, plastacier ou uranium, ou 300 argent ou or. Une nouvelle facture coche l’acier, le plastacier et l’uranium. Les **sculptures** acceptent aussi l’argent, l’or, le plastacier et l’uranium : une petite sculpture en or demande 500 or et vaut 220 de beauté. Une nouvelle facture de sculpture laisse décochés l’or, l’argent, le plastacier, l’uranium et le jade, comme dans RimWorld : cochez-les pour les employer. Détails : [note du schéma 554](../development/couteau-sculptures-metal-554-20261208.md).
 
+## Le sol rocheux dégrossi
+
+Miner une roche de pierre (granit, calcaire, marbre, grès, ardoise) laisse maintenant, comme dans RimWorld, un **sol dégrossi** de cette pierre au lieu de la roche brute : il se traverse plus vite (coût de passage 1 contre 2) et se lisse de la même façon. Une veine de minerai laisse le sol qui était dessous. Les cases minées dans une partie antérieure restent en roche brute.
+
 ## Stériliser un animal
 
 Dans l’onglet **Animaux**, la colonne **Stériliser** demande l’opération (un second clic l’annule) et affiche **Stérile** une fois faite ; la même opération figure dans la fiche Santé de l’animal. Comme dans RimWorld, elle ne demande aucun médicament ni objet : un médecin de **Médecine 3** au moins, affecté aux soins, endort l’animal sur son lit (un emplacement médical convient, même si l’animal est réglé « sans soins ») et l’opère. Les chances de réussite ne dépendent ni du lit ni de la pièce. Un animal stérile ne s’accouple plus et ne pond plus ; une gestation déjà commencée va à son terme. Un animal stérilisé dans une partie RimWorld importée le reste.

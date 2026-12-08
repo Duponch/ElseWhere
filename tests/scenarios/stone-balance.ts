@@ -37,7 +37,8 @@ export function pendingStoneOpenings(world:World):StoneOpening[] {
   return pending;
 }
 
-/** A new rough floor proves that a real excavation completed this step. */
+/** A new rough floor (rough-hewn from schema 557, Core leaveTerrain) proves
+ * that a real excavation completed this step. */
 export function completedStoneOpenings(world:World,pending:readonly StoneOpening[]):StoneKind[] {
-  return pending.filter(({index})=>world.tiles[index]?.terrain==='rough-stone').map(({stone})=>stone);
+  return pending.filter(({index})=>{const t=world.tiles[index]?.terrain;return t==='rough-stone'||t==='rough-hewn-stone';}).map(({stone})=>stone);
 }

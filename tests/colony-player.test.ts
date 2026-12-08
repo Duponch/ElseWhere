@@ -190,7 +190,7 @@ test.each([42,93,2048])('joueur ordinaire : cinq à huit jours, graine %i, camp 
     expect(cookingLedger.totals.bulkOperations>=1||bulkFeasibleAt===null,`${context}; bulk possible at ${bulkFeasibleAt}`).toBe(true);
     expect(rationAssignments,context).toBeGreaterThanOrEqual(3);
     expect(stoneOpenings.length,context).toBeGreaterThanOrEqual(4);
-    expect(world.tiles.filter(t=>t.terrain==='rough-stone').length,context).toBeGreaterThanOrEqual(6);
+    expect(world.tiles.filter(t=>t.terrain==='rough-stone'||t.terrain==='rough-hewn-stone').length,context).toBeGreaterThanOrEqual(6);
     expect(colonySummary(world).mining.blocks,context).toBe(35);expect(colonySummary(world).mining.blocksStored,context).toBe(35);
     expect(colonySummary(world).mining.components,context).toBe(4);expect(colonySummary(world).mining.componentsStored,context).toBe(4);
     const mining=colonySummary(world).mining;

@@ -1,3 +1,4 @@
+import {isRoughHewnStone557} from './rough-hewn-stone-557.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {structureAnchors} from './structure-navigation.ts';
 import {effectiveCore297} from './core-phase-297.ts';
@@ -29,7 +30,7 @@ function filthWalkable(w:World,c:Cell):boolean {
   return !structureAnchors(w).anchoredAt(c.x,c.z).some(s=>s.kind==='vent'||s.kind==='wall'||s.kind==='cooler');
 }
 /** Literal terrain mask, *before* the separate Core roof/room exception. */
-export const animalFilthPawnTerrain383=(tile:Pick<Tile,'terrain'|'floor'|'bridge'>):boolean=>!!tile.bridge||(tile.floor?tile.floor!=='broken-asphalt':isSmoothedStone281(tile.terrain));
+export const animalFilthPawnTerrain383=(tile:Pick<Tile,'terrain'|'floor'|'bridge'>):boolean=>!!tile.bridge||(tile.floor?tile.floor!=='broken-asphalt':isSmoothedStone281(tile.terrain)||isRoughHewnStone557(tile.terrain));
 function accepted(w:World,c:Cell,kind:FilthKind,spontaneous=false):boolean {
   const tile=w.tiles[c.z*w.width+c.x]!;
   if(kind==='animal-filth'||w.schemaVersion>=383&&spontaneous&&kind==='slime'){
@@ -40,7 +41,7 @@ function accepted(w:World,c:Cell,kind:FilthKind,spontaneous=false):boolean {
     return shelteredPawnFilth383(w,c);
   }
   if(tile.floor||tile.bridge)return true;
-  if(!spontaneous)return tile.terrain==='rough-stone'||isSmoothedStone281(tile.terrain)||kind!=='dirt'&&kind!=='sand'&&kind!=='trash';
+  if(!spontaneous)return tile.terrain==='rough-stone'||isSmoothedStone281(tile.terrain)||isRoughHewnStone557(tile.terrain)||kind!=='dirt'&&kind!=='sand'&&kind!=='trash';
   if(isRoofed(w,c.z*w.width+c.x))return true;
   const room=captureCleanliness(w).room(c);return !!room&&room.cells.size-room.covered<Math.ceil(room.cells.size*.25);
 }

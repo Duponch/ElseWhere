@@ -1,3 +1,4 @@
+import {leavesRoughHewn557,ROUGH_HEWN_STONE_557} from './rough-hewn-stone-557.ts';
 import {removedMineableTile256} from './local-mineable-owner-256.ts';
 import {collapsedRockAt256,excavatedCollapsedRock256,isNaturalRockTile256} from './collapsed-rocks-256.ts';
 import {retainExplorationCell256} from './exploration-state-256.ts';
@@ -60,7 +61,14 @@ function generateDeposit(world:GenerationWorld,ore:NonNullable<Tile['ore']>,min:
   }
 }
 
-export function minedFloor(tile:Tile):Tile {
- if(tile.mineable){const actual=removedMineableTile256(tile,tile.mineable.id);if(!actual)throw Error('Invalid actual Mineable original');return actual;}
- return retainExplorationCell256(tile,collapsedRockAt256(tile)?excavatedCollapsedRock256(tile):({terrain:'rough-stone',...tile.stone?{stone:tile.stone}:{}}));
+/** Building.DeSpawn while playing: a natural stone rock leaves its Core
+ * leaveTerrain (schema 557, rough-hewn); ores and collapsed rocks keep the
+ * substrate. Generation-time Vanish uses removedMineableTile256 directly. */
+export function minedFloor(tile:Tile,version:number):Tile {
+ if(tile.mineable){
+  const actual=removedMineableTile256(tile,tile.mineable.id);if(!actual)throw Error('Invalid actual Mineable original');
+  return leavesRoughHewn557(version,tile)?{...actual,terrain:ROUGH_HEWN_STONE_557,stone:tile.stone!}:actual;
+ }
+ if(collapsedRockAt256(tile))return retainExplorationCell256(tile,excavatedCollapsedRock256(tile));
+ return retainExplorationCell256(tile,{terrain:leavesRoughHewn557(version,tile)?ROUGH_HEWN_STONE_557:'rough-stone',...tile.stone?{stone:tile.stone}:{}});
 }

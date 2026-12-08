@@ -17,7 +17,7 @@ export function componentDecisions(world:World):Decision[] {
   for(const target of targets) {
     if(!missing)break;
     const command={type:'designate' as const,kind:'mine' as const,...target};
-    const exposed=[[-1,0],[1,0],[0,-1],[0,1]].some(([dx,dz])=>{const x=target.x+dx!,z=target.z+dz!;return x>=0&&z>=0&&x<world.width&&z<world.height&&['grass','soil','rough-stone'].includes(world.tiles[z*world.width+x]!.terrain);});
+    const exposed=[[-1,0],[1,0],[0,-1],[0,1]].some(([dx,dz])=>{const x=target.x+dx!,z=target.z+dz!;return x>=0&&z>=0&&x<world.width&&z<world.height&&['grass','soil','rough-stone','rough-hewn-stone'].includes(world.tiles[z*world.width+x]!.terrain);});
     if(exposed&&canDesignate(world,command).ok){out.push({reason:'Extraire six composants pour préparer les appareils électriques.',command});missing--;}
   }
   if(!world.stockpiles.some(s=>s.filters.component)) {

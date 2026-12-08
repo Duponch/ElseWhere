@@ -1,3 +1,4 @@
+import {isRoughHewnStone557,ROUGH_HEWN_STONE_FACTS_557} from './rough-hewn-stone-557.ts';
 import {STUFF_BUILDING_FACTS_553,STUFF_BUILDINGS_SCHEMA_553} from './stuff-buildings-553.ts';
 import {isCrater439} from './crater-data-439.ts';
 import {isJoyTableKind354,JOY_TABLES_354} from './joy-tables-354.ts';import {STRAW_MATTING_365,BURNED_STRAW_MATTING_365} from './straw-couch-365.ts';import {CARPET_FLOORS_355,CARPET_FACTS_355,BURNED_CARPET_FACTS_355,type CarpetFloor355} from './carpet-355.ts';
@@ -52,6 +53,7 @@ export function floorBeauty(tile:BeautyTile,outdoors=false):number {
   if(hasSmoothedStoneSubstrate281(tile))return SMOOTHED_STONE_FACTS_281.beauty;
   if(tile.terrain==='grass'||tile.terrain==='soil'||tile.terrain==='rich-soil'||tile.terrain==='gravel')return outdoors?0:-3;
   if(tile.terrain==='rough-stone')return -1;
+  if(isRoughHewnStone557(tile.terrain))return ROUGH_HEWN_STONE_FACTS_557.beauty;
   return 0;
 }
 export function filthBeauty(filth:Pick<BeautyFilth,'kind'>,outdoors=false):number {

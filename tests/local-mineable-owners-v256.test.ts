@@ -55,8 +55,10 @@ test('namespace collisions are atomic, JSON persistence retains IDs and same-tic
 });
 test('ordinary paid mining uses the same exact substrate owner; historical minedFloor remains literal',()=>{
  const t=tile();t.mineable={id:17,def:'MineableSteel',terrain:'soil-natural'};
- expect(minedFloor(t)).toEqual({terrain:'soil-natural',fogged:true,snowDepth:.4,bridge:true,floor:'wood-planks'});
- expect(minedFloor({terrain:'rock',stone:'granite'})).toEqual({terrain:'rough-stone',stone:'granite'});
+ expect(minedFloor(t,557)).toEqual({terrain:'soil-natural',fogged:true,snowDepth:.4,bridge:true,floor:'wood-planks'});
+ expect(minedFloor({terrain:'rock',stone:'granite'},556)).toEqual({terrain:'rough-stone',stone:'granite'});
+ // Schema 557: a natural stone rock leaves its Core RoughHewn (Building.DeSpawn leaveTerrain).
+ expect(minedFloor({terrain:'rock',stone:'granite'},557)).toEqual({terrain:'rough-hewn-stone',stone:'granite'});
 });
 
 test('real rock/ore/Terrain hooks allocate in true emitted order and add zero generation RNG draws',()=>{

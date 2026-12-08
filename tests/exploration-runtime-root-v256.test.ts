@@ -62,7 +62,7 @@ test('true final mining removes the blocker then reveals, leaving current comple
  const {w,p}=fixture(),index=16*32+16,tile=w.tiles[index]!;tile.miningDamage=rockMaxHP(tile)-PICK_DAMAGE;
  const job=pending(w,16,16);job.status='active';job.reservedBy=p.id;p.jobId=job.id;w.jobs.push(job);const empty=pending(w,20,16);w.jobs.push(empty);
  let finished=false;for(let i=0;i<100&&!finished;i++){w.tick++;finished=advanceMining(w,p,job);}
- expect(finished).toBe(true);expect(w.tiles[index]!.terrain).toBe('rough-stone');expect(w.tiles[16*32+20]!.fogged).toBeUndefined();expect(w.jobs.includes(job)).toBe(true);expect(w.jobs.includes(empty)).toBe(false);
+ expect(finished).toBe(true);expect(w.tiles[index]!.terrain).toBe('rough-hewn-stone');expect(w.tiles[16*32+20]!.fogged).toBeUndefined();expect(w.jobs.includes(job)).toBe(true);expect(w.jobs.includes(empty)).toBe(false);
 });
 test('installed full destruction reveals only after its successful actual removal',()=>{
  const {w}=fixture();w.tiles[16*32+16]={terrain:'soil-natural',fogged:true};const wall={id:w.nextId++,kind:'wall' as const,x:16,z:16,orientation:0 as const,footprint:'standard' as const,material:'wood' as const};w.structures.push(wall);

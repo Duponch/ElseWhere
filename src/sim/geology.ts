@@ -48,5 +48,6 @@ export function geologicalField(seed: number, stones: readonly StoneKind[] = sit
 /** Optional identity preserves untyped historic maps without assigning invented deposits. */
 export function validStoneIdentity(value: unknown, kind: unknown, version: number): boolean {
   if(kind==='smoothed-stone')return isSchema281OrLater(version)&&isStoneKind(value);
+  if(kind==='rough-hewn-stone')return version>=557&&isStoneKind(value);
   return value === undefined || version >= 27 && (kind === 'rock' || version >= 28 && kind === 'rough-stone') && isStoneKind(value);
 }

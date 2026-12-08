@@ -1,3 +1,4 @@
+import {isRoughHewnStone557} from '../sim/rough-hewn-stone-557';
 import type { World, Tile } from '../sim/types';
 import {readSnapshotTileChanges} from '../bridge/snapshot-changes';
 import {explorationEnabled256,foggedCell256} from '../sim/exploration-state-256';
@@ -24,7 +25,7 @@ export function terrainSurfaceChanges(a:World|null|undefined,b:World,tiles=terra
     const old=a.tiles[i]!,next=b.tiles[i]!;
     if(foggedCell256(a,i)!==foggedCell256(b,i)){(changed??=[]).push(i);continue;}
     if(foggedCell256(b,i))continue;
-    if(isSmoothedStone281(old.terrain)||isSmoothedStone281(next.terrain)){
+    if(isSmoothedStone281(old.terrain)||isSmoothedStone281(next.terrain)||isRoughHewnStone557(old.terrain)||isRoughHewnStone557(next.terrain)){
       if(old.terrain!==next.terrain||old.stone!==next.stone||old.bridge!==next.bridge)(changed??=[]).push(i);
       continue;
     }

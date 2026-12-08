@@ -107,8 +107,8 @@ test('physical mining conserves wall damage across cancellation, diagonal contac
     expect(applyCommand(w,{type:'cancel',x,z}).ok).toBe(true);expect(w.tiles[i]!.miningDamage).toBe(80);
     expect(applyCommand(w,{type:'designate',kind:'mine',x,z}).ok).toBe(true);expect(w.jobs[0]!.progress).toBe(0);
     expect(applyCommand(w,{type:'order-job',pawnId:p.id,jobId:w.jobs[0]!.id,queue:false}).ok).toBe(true);
-    w.rng=1;until(w,()=>w.tiles[i]!.terrain==='rough-stone');
-    expect(w.tiles[i]).toEqual({terrain:'rough-stone',stone});expect(w.piles).toHaveLength(1);
+    w.rng=1;until(w,()=>w.tiles[i]!.terrain==='rough-hewn-stone');
+    expect(w.tiles[i]).toEqual({terrain:'rough-hewn-stone',stone});expect(w.piles).toHaveLength(1);
     expect(p.orders.active).toBeNull();
     expect(w.piles[0]).toMatchObject({item:`${stone}-chunk`,kind:'chunk',quantity:1,owner:{type:'ground',x,z}});
     const final=decoder.adopt(structuredClone(encoder.encode(w,0,1)));expect(final.status==='applied'&&final.world.tiles[i]).toEqual(w.tiles[i]);
@@ -133,7 +133,7 @@ test('natural chunks use one committed roll, expose the interior and require hau
   const w=miningCamp(2);const p=w.pawns[0]!;w.pawns[1]!.priorities.mine=0;
   for(let z=10;z<=11;z++)for(let x=11;x<=13;x++)w.tiles[z*w.width+x]={terrain:'rock',stone:'sandstone'};
   expect(applyCommand(w,{type:'area',action:'mine',from:{x:11,z:10},to:{x:13,z:11}})).toMatchObject({ok:true,affected:6});
-  until(w,()=>!w.jobs.length,1100);expect(w.tiles.filter(t=>t.terrain==='rough-stone')).toHaveLength(6);
+  until(w,()=>!w.jobs.length,1100);expect(w.tiles.filter(t=>t.terrain==='rough-hewn-stone')).toHaveLength(6);
   if(!w.piles.length)addGroundMaterial(w,'chunk',1,{x:11,z:10},'sandstone-chunk');
   const chunks=w.piles.filter(p=>p.kind==='chunk').length,positions=structuredClone(w.piles);
   for(let z=15;z<15+chunks;z++)expect(applyCommand(w,{type:'stockpile',x:20,z,enabled:true,filters:{wood:false,food:false,chunk:true},capacity:1}).ok).toBe(true);

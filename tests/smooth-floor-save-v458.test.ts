@@ -25,7 +25,7 @@ function excavated():Camp {
  expect(w.tiles[index(c)]).toMatchObject({terrain:'rock',stone:c.stone});
  expect(applyCommand(w,{type:'designate',kind:'mine',...c.cell})).toEqual({ok:true});
  for(let n=0;n<900&&w.tiles[index(c)]!.terrain==='rock';n++)stepWorld(w);
- expect(w.tiles[index(c)]).toMatchObject({terrain:'rough-stone',stone:c.stone});expect(validateWorld(w)).toEqual([]);return c;
+ expect(w.tiles[index(c)]).toMatchObject({terrain:'rough-hewn-stone',stone:c.stone});expect(validateWorld(w)).toEqual([]);return c;
 }
 function ordered(c:Camp):Job {
  expect(applyCommand(c.world,{type:'designate',kind:'smooth-floor',...c.cell})).toEqual({ok:true});

@@ -87,7 +87,7 @@ export function strikeMineable(world:World,pawn:Pawn|undefined,cell:import('./ty
   const item=ore?.item??chunkItem(tile),kind=ITEM_DEFINITIONS[item].kind;
   // A solid cell cannot contain an item. Validate the future floor in an isolated
   // one-cell view, retaining all live destination/service reservations.
-  const floor=minedFloor(tile);
+  const floor=minedFloor(tile,world.schemaVersion);
   if(quantity) {
     if(world.piles.length>=32768||!Number.isSafeInteger(world.nextId+1))return false;
     const tiles=world.tiles.slice();tiles[i]=floor;
