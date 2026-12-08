@@ -35,8 +35,9 @@ test('industrial replacement removes only the displaced subtree and leaves the w
  expect(isWoodenPartKind('prosthetic-arm')).toBe(false);expect(Object.keys(WOODEN_PARTS)).toHaveLength(3);
  // Schema 405 adds the Core simple prosthetic heart, cochlear implant, power claw, joywire, painstopper and the four transplantable natural organs.
  // Core Hediffs_BodyParts_Archotech adds separate eye, arm and leg replacements.
+ // Schema 555 adds the Core denture (a primitive jaw part).
  // Core Hediffs_BodyParts_Bionic adds the death acidifier as a non-replacing torso implant.
- expect(Object.keys(ARTIFICIAL_PARTS).filter(kind=>!kind.startsWith('bionic-'))).toEqual(['peg-leg','wooden-hand','wooden-foot','simple-prosthetic-heart','cochlear-implant','power-claw','joywire','painstopper','death-acidifier','heart','lung','kidney','liver','archotech-arm','archotech-eye','archotech-leg','prosthetic-arm','prosthetic-leg']);expect(Object.keys(ARTIFICIAL_PARTS)).toHaveLength(27);
+ expect(Object.keys(ARTIFICIAL_PARTS).filter(kind=>!kind.startsWith('bionic-'))).toEqual(['peg-leg','wooden-hand','wooden-foot','denture','simple-prosthetic-heart','cochlear-implant','power-claw','joywire','painstopper','death-acidifier','heart','lung','kidney','liver','archotech-arm','archotech-eye','archotech-leg','prosthetic-arm','prosthetic-leg']);expect(Object.keys(ARTIFICIAL_PARTS)).toHaveLength(28);
  expect(installWoodenPart(h,'left-hand','wooden-hand')).toBe(false);expect(validArtificialParts(h,273)).toBe(true);
 });
 

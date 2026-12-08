@@ -20,11 +20,12 @@ export function woodenPartInstallReason(record:MedicalRecord|undefined,part:unkn
   if(!record||record.body!==undefined)return 'Cette prothèse est réservée à un corps humain.';
   if(record.death)return 'Cette personne est décédée.';
   if(!Number.isSafeInteger(record.tick)||record.tick<0)return 'Horloge médicale invalide.';
-  if(!isWoodenPartKind(kind)||!isWoodenPartSite(part)||!WOODEN_PARTS[kind].sites.includes(part))return 'Cette prothèse ne correspond pas à cette partie du corps.';
-  if(!record.missing.some(m=>m.part===part))return 'Cette partie doit être manquante pour recevoir une prothèse.';
-  const parent=BODY_PARTS[part].parent;
+  const site=isWoodenPartKind(kind)&&isWoodenPartSite(part)&&WOODEN_PARTS[kind].sites.includes(part)?part:kind==='denture'&&part==='jaw'?part:undefined;
+  if(!site)return 'Cette prothèse ne correspond pas à cette partie du corps.';
+  if(!record.missing.some(m=>m.part===site))return 'Cette partie doit être manquante pour recevoir une prothèse.';
+  const parent=BODY_PARTS[site].parent;
   if(!parent||partMissing(record,parent)||artificialPartCovering(record,parent))return 'Le parent naturel de cette partie doit être présent.';
-  if(record.artificialParts?.some(p=>isWithinPart(p.part,part)||isWithinPart(part,p.part)))return 'Une prothèse occupe déjà cette partie ou son parent.';
+  if(record.artificialParts?.some(p=>isWithinPart(p.part,site)||isWithinPart(site,p.part)))return 'Une prothèse occupe déjà cette partie ou son parent.';
   const checked={...record};reconcileMedicalDeath(checked);
   if(checked.death)return 'Cette personne est décédée.';
   return undefined;
@@ -46,7 +47,8 @@ export function organHasAilment405(record:MedicalRecord,part:import('./body-defi
 /** Industrial parts may replace a present root or its real missing marker.
  * The world transaction owns restitution of every displaced added root. */
 export function artificialPartInstallReason(record:MedicalRecord|undefined,part:unknown,kind:unknown):string|undefined {
-  if(isWoodenPartKind(kind))return woodenPartInstallReason(record,part,kind);
+  // Primitive parts (wooden limbs, denture) restore a missing site only (V210).
+  if(isWoodenPartKind(kind)||kind==='denture')return woodenPartInstallReason(record,part,kind);
   if(!record||record.body!==undefined)return 'Cette prothèse est réservée à un corps humain.';
   if(record.death)return 'Cette personne est décédée.';
   if(!Number.isSafeInteger(record.tick)||record.tick<0)return 'Horloge médicale invalide.';

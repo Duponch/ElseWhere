@@ -840,6 +840,12 @@ Comme dans RimWorld, l’argent et l’or occupent peu de place : il en faut **d
 
 Le **couteau** se fabrique à l’emplacement d’artisanat ou à la forge dans n’importe quel métal : 30 acier, plastacier ou uranium, ou 300 argent ou or. Une nouvelle facture coche l’acier, le plastacier et l’uranium. Les **sculptures** acceptent aussi l’argent, l’or, le plastacier et l’uranium : une petite sculpture en or demande 500 or et vaut 220 de beauté. Une nouvelle facture de sculpture laisse décochés l’or, l’argent, le plastacier, l’uranium et le jade, comme dans RimWorld : cochez-les pour les employer. Détails : [note du schéma 554](../development/couteau-sculptures-metal-554-20261208.md).
 
+## Le dentier et les points de vie
+
+Un colon qui a perdu sa mâchoire peut recevoir un **dentier** : dans l’onglet Santé, choisissez l’opération sur la mâchoire manquante. Comme dans RimWorld, il ne faut aucun objet, seulement **deux médicaments du même type**, un médecin de **Médecine 3** au moins et un lit. Le dentier rend 80 % d’une mâchoire saine (le colon mange et parle presque normalement) ; retiré, il ne rend rien. Il ne remplace pas une mâchoire présente.
+
+Les points de vie des bâtiments et meubles au-delà de 200 suivent maintenant l’arrondi de RimWorld, par multiples de 5 : une porte en granit a 270 points de vie, un lit en calcaire 215. Les murs et portes en jade ou en métal et la plupart des sacs de sable en textile ne sont plus détruits par le premier coup reçu, et former une caravane ou laisser repartir des visiteurs ne rend plus la sauvegarde invalide. Détails : [note du schéma 555](../development/dentier-points-de-vie-555-20261208.md).
+
 ## Le lit royal
 
 Après **Mobilier complexe**, le **lit royal** demande 100 unités de bois, de métal ou de blocs, **50 or** et **Construction 8** ; sa construction est très longue. C’est un lit à deux places, utilisé comme le lit double, mais beaucoup plus beau (une œuvre en soi pour la pièce), plus confortable et plus reposant. Un lit royal ou double obtenu sans la recherche reste utilisable et déplaçable.

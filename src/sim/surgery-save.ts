@@ -84,7 +84,7 @@ export function validSurgeryTaskShape(value:unknown,version:number,w:Bounds):boo
   const retained=value.phase==='work'&&(isProstheticItem273(implant)||value.cureScaria425===true||!!value.exciseCarcinoma460);
   if(value.phase==='work'&&!retained)return !Object.hasOwn(value,'ingredients')&&worked();
   if(retained?!worked():Object.hasOwn(value,'consumedMedicine')||value.progress!==0||value.workCore!==0)return false;
-  if(!Array.isArray(value.ingredients)||value.ingredients.length<(value.cureScaria425||value.exciseCarcinoma460?1:2)||value.ingredients.length>(value.exciseCarcinoma460?4:3)||Object.keys(value.ingredients).length!==value.ingredients.length)return false;
+  if(!Array.isArray(value.ingredients)||value.ingredients.length<(value.cureScaria425||value.exciseCarcinoma460||implant==='denture'?1:2)||value.ingredients.length>(value.exciseCarcinoma460?4:3)||Object.keys(value.ingredients).length!==value.ingredients.length)return false;
   let component=0,doses=0,held=0,source=false,allPlaced=true,medicine:string|undefined;const ids=new Set<number>(),cells=new Set<number>(),required=implant?artificialPartIngredient273(implant):undefined;
   for(const i of value.ingredients){
    if(!object(i)||!keys(i,['pileId','item','quantity','stage','cell'],[...version>=485?['claim485']:[],...version>=488?['corePlaced488']:[]])
@@ -99,7 +99,7 @@ export function validSurgeryTaskShape(value:unknown,version:number,w:Bounds):boo
    if(i.stage==='held')held++;if(i.stage==='source')source=true;if(i.stage!=='placed')allPlaced=false;
    if(i.item===required)component+=i.quantity;else{if(!value.exciseCarcinoma460&&medicine!==undefined&&medicine!==i.item)return false;medicine=String(i.item);doses+=i.quantity;}
   }
-  return component===(implant?1:0)&&doses===(value.exciseCarcinoma460?retained?3:4:value.cureScaria425?retained?2:3:retained?1:2)&&(retained?allPlaced&&held===0&&(value.exciseCarcinoma460?value.consumedMedicine!=='herbal-medicine':medicine===value.consumedMedicine):value.phase==='approach'?held===1||allPlaced:held===0&&source);
+  return component===(required?1:0)&&doses===(value.exciseCarcinoma460?retained?3:4:value.cureScaria425?retained?2:3:retained?1:2)&&(retained?allPlaced&&held===0&&(value.exciseCarcinoma460?value.consumedMedicine!=='herbal-medicine':medicine===value.consumedMedicine):value.phase==='approach'?held===1||allPlaced:held===0&&source);
  }
  if(Object.hasOwn(value,'ingredients')){
   if(version<485||value.phase!=='approach'||!value.common458&&!value.removePart459

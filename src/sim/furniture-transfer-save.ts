@@ -135,7 +135,7 @@ export function validatePackedFurnitureRecords(packed:readonly import('./furnitu
       const art=b.art;
       if(version<104||!isArtMaterial(b.material,version)||!isFurnitureQuality(b.quality)
         ||!validArtProvenance(art,version,world.tick,world.nextId)
-        ||b.damage!==undefined&&(!integer(b.damage,0)||b.damage>=sculptureMaxHitPoints(b.kind,b.material)))errors.push('Invalid packed sculpture.');
+        ||b.damage!==undefined&&(!integer(b.damage,0)||b.damage>=sculptureMaxHitPoints(b.kind,b.material,version)))errors.push('Invalid packed sculpture.');
     }else if(b.art!==undefined&&(!isFurnitureQuality(b.quality)||!validArtProvenance(b.art,version,world.tick,world.nextId)||b.art.authorId!==undefined))errors.push('Unexpected packed artwork.');
     if(b.medical!==undefined&&(version<46||!isBedKind(b.kind)&&!(version>=440&&isAnimalFurnitureKind440(b.kind))||version<187&&b.kind==='hospital-bed'||b.medical!==true))errors.push('Invalid packed medical bed role.');
     if(b.prisoner!==undefined&&(version<86||!isBedKind(b.kind)||version<187&&b.kind==='hospital-bed'||b.prisoner!==true))errors.push('Invalid packed prisoner bed role.');

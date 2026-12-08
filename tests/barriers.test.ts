@@ -20,8 +20,9 @@ const attack=(w:World,s:Structure)=>{const p=w.pawns[0]!;expect(applyCommand(w,{
 function until(w:World,predicate:()=>boolean,limit=2000){for(let i=0;i<limit&&!predicate();i++)stepWorld(w);expect(predicate()).toBe(true);expect(validateWorld(w)).toEqual([]);}
 function replay(w:World,ticks=35){const restored=deserializeWorld(serializeWorld(w));for(let i=0;i<ticks;i++){stepWorld(w);stepWorld(restored);expect(validateWorld(w)).toEqual([]);expect(serializeWorld(restored)).toBe(serializeWorld(w));}}
 
+// Schema 555: wood, steel, jade, five stones, silver, gold, plasteel, uranium; Core rounds MaxHitPoints over 200 to a multiple of 5.
 test('material HP, physical attack, recovery/save and construction repair preserve real materials and skill domains',()=>{
-  for(const kind of ['wall','door'] as const){const hp=constructionMaterials(kind).map(material=>barrierMaxHp({kind,material}));expect(hp).toEqual(kind==='wall'?[195,300,510,465,360,420,390]:[104,160,272,248,192,224,208]);}
+  for(const kind of ['wall','door'] as const){const hp=constructionMaterials(kind).map(material=>barrierMaxHp({kind,material}));expect(hp).toEqual(kind==='wall'?[195,300,150,510,465,360,420,390,210,180,840,750]:[104,160,80,270,250,192,225,210,112,96,450,400]);}
   const w=deconstructionCamp(),p=w.pawns[0]!,s:Structure=fixtureBuilding(w,'wall',p.x+4,p.z);s.material='granite-blocks';
   expect(attack(w,s).ok).toBe(true);const xp=p.skills.melee.dailyXp;
   stepWorld(w);expect(s.damage).toBeUndefined();until(w,()=>!!p.melee?.strike);

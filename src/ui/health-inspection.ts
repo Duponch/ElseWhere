@@ -4,7 +4,7 @@ import {COMMON_SURGERIES_458,commonSurgeryLabel458,type CommonSurgery458} from '
 import { painShockThreshold362 } from '../sim/trait-links-362';
 import {firefoamProtectionText290} from './firefoam-inspection-290.ts';
 import {isSchema273OrLater,isSchema280OrLater} from '../sim/schema-compatibility-257.ts';
-import {artificialPartAvailable273,artificialPartIngredient273} from '../sim/artificial-parts-rules';
+import {artificialPartAvailable273,artificialPartPreparation555} from '../sim/artificial-parts-rules';
 import {isProstheticItem273} from '../sim/prosthetic-content-273';
 import {ITEM_DEFINITIONS} from '../sim/items';
 import {alcoholInspection265} from '../sim/alcohol-rules-265';
@@ -65,7 +65,7 @@ export function healthSurgeryActionsAvailable280(pawn:Pawn,version:number):boole
 
 const artificialOperationChoices=()=>Object.entries(ARTIFICIAL_PARTS).flatMap(([kind,rule])=>rule.sites.map(part=>({
   implant:kind as ArtificialPartKind,part,label:`${rule.label} · ${BODY_PARTS[part].label.toLocaleLowerCase('fr-FR')}`,
-  guidance:`1 ${ITEM_DEFINITIONS[artificialPartIngredient273(kind as ArtificialPartKind)].label.toLocaleLowerCase('fr-FR')} + 2 médicaments du même type autorisé · Médecine ${rule.medicineSkill} · efficacité ${Math.round(rule.efficiency*100)} % de la partie.`,
+  guidance:`${artificialPartPreparation555(kind as ArtificialPartKind,item=>ITEM_DEFINITIONS[item].label)} · Médecine ${rule.medicineSkill} · efficacité ${Math.round(rule.efficiency*100)} % de la partie.`,
 })));
 
 /** Request projection only: the clinical command owns admission, cancellation,

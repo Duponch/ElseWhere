@@ -999,3 +999,17 @@ export function withoutSurgeryTouch476(json:string):string {
  };
  visit(raw);return JSON.stringify(raw);
 }
+
+/** A fixture played at the current schema, aged before 545: no pawn had
+ * walked under the clamor rule yet, so its two step fields did not exist. */
+export function withoutSleepClamor545(json:string):string {
+ const raw=JSON.parse(json) as unknown;
+ function visit(value:unknown):void {
+  if(!value||typeof value!=='object')return;
+  if(Array.isArray(value)){for(const entry of value)visit(entry);return;}
+  const row=value as Record<string,unknown>;
+  delete row.stepsUntilClamor545;delete row.lastSleepClamorCore545;
+  for(const entry of Object.values(row))visit(entry);
+ }
+ visit(raw);return JSON.stringify(raw);
+}

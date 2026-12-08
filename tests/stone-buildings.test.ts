@@ -8,6 +8,7 @@ import { deconstructionDuration } from '../src/sim/deconstruction-rules';
 import { finishDeconstruction } from '../src/sim/deconstruction';
 import { deconstructionCamp } from './scenarios/deconstruction';
 import { BED_REST_PER_TICK } from '../src/sim/rest';
+import { QUALITY_REST, furnitureQuality } from '../src/sim/furniture-stats';
 import type { World, StructureKind } from '../src/sim/types';
 
 function until(w:World,done:()=>boolean,limit=2200) {
@@ -44,12 +45,14 @@ test('a stone bed keeps its identity and reduced rest through use, packing and r
   until(w,()=>w.structures.length===1);const bed=w.structures[0]!;p.bedId=bed.id;p.rest=10;
   until(w,()=>p.state==='sleeping');const sleeping=serializeWorld(w);
   const normal=deserializeWorld(sleeping),copy=deserializeWorld(sleeping);normal.structures[0]!.material='wood';
+  // The built bed rolled its own quality (Core StatPart_Quality on BedRestEffectiveness).
+  const quality=QUALITY_REST[furnitureQuality(bed.quality)];
   for(let n=0;n<15;n++){
     const stoneRest=p.rest,woodRest=normal.pawns[0]!.rest;
     stepWorld(w);stepWorld(normal);stepWorld(copy);
     const elapsed=coreNeedPulseAt(p.id,w.tick)?15:0;
-    expect(p.rest-stoneRest).toBeCloseTo(BED_REST_PER_TICK*.9*elapsed,9);
-    expect(normal.pawns[0]!.rest-woodRest).toBeCloseTo(BED_REST_PER_TICK*elapsed,9);
+    expect(p.rest-stoneRest).toBeCloseTo(BED_REST_PER_TICK*.9*quality*elapsed,9);
+    expect(normal.pawns[0]!.rest-woodRest).toBeCloseTo(BED_REST_PER_TICK*quality*elapsed,9);
   }
   expect(copy).toEqual(w);
   p.rest=100;stepWorld(w);expect(applyCommand(w,{type:'install',structureId:bed.id,x:20,z:20,orientation:1}).ok).toBe(true);

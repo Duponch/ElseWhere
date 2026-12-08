@@ -1,4 +1,5 @@
 import {ornateDoorHitPoints414} from './ornate-door-414.ts';
+import {structureMaxHp} from './thing-damage-rules.ts';
 import {structureDamageChanged379} from './structure-family-379.ts';
 import {BARRICADE_382,barricadeStuff382} from './barricade-382.ts';
 import {filterPileEntries} from './pile-identity-directory.ts';
@@ -21,7 +22,13 @@ import type { ItemId } from './items.ts';
 export const isBarrier=(s:Pick<Structure,'kind'>):boolean=>s.kind==='wall'||isRoomDoor(s.kind)||(s.kind==='cooler'||s.kind==='vent')||s.kind==='sandbags'||s.kind==='barricade';
 export const isBreachableBarrier=(s:Pick<Structure,'kind'>):boolean=>s.kind==='wall'||isRoomDoor(s.kind)||(s.kind==='cooler'||s.kind==='vent');
 const FACTORS:Readonly<Partial<Record<ConstructionMaterial,number>>>={wood:.65,steel:1,'granite-blocks':1.7,'limestone-blocks':1.55,'marble-blocks':1.2,'sandstone-blocks':1.4,'slate-blocks':1.3,cloth:1,'light-leather':1};
-export const barrierMaxHp=(s:Pick<Structure,'kind'|'material'>):number=>s.kind==='ornate-door'?ornateDoorHitPoints414(s.material):s.kind==='barricade'?Math.round(BARRICADE_382.maxHp*(barricadeStuff382(s.material)?.hp??NaN)):(s.kind==='cooler'||s.kind==='vent')?100:Math.round((isRoomDoor(s.kind)?160:300)*(FACTORS[s.material??'wood']??NaN));
+/** V67–V86 barrier table, kept only to validate those saves. */
+export const historicalBarrierMaxHp=(s:Pick<Structure,'kind'|'material'>):number=>s.kind==='ornate-door'?ornateDoorHitPoints414(s.material):s.kind==='barricade'?Math.round(BARRICADE_382.maxHp*(barricadeStuff382(s.material)?.hp??NaN)):(s.kind==='cooler'||s.kind==='vent')?100:Math.round((isRoomDoor(s.kind)?160:300)*(FACTORS[s.material??'wood']??NaN));
+/** The one Core maximum (Stuff, rounding) shared with damage, repair, inspection and
+ * validation. The former local table knew neither jade nor metal walls and doors
+ * (schema 553) nor most textile sandbags (schema 383): their maximum was NaN and
+ * the first projectile or blow destroyed them. */
+export const barrierMaxHp=(s:Pick<Structure,'kind'|'material'>):number=>structureMaxHp(s);
 export const barrierHp=(s:Structure):number=>barrierMaxHp(s)-(s.damage??0);
 export interface DestructionLedger { natural?:import('./cave-hive-loss-256.ts').HiveNaturalLoss256; count:number; lost:Partial<Record<ConstructionMaterial|'gold'|'ai-core'|'plasteel'|'component'|'advanced-component'|'uranium'|'wort'|'beer',number>>;fuelTicksLost?:number;fuelTicksBurned?:number;batteryEnergyLost?:number;items?:Partial<Record<ItemId,number>>;resources?:Partial<Record<ResourceKind,number>>;woodPotentialLost?:number }
 

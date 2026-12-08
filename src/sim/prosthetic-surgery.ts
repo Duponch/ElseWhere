@@ -127,7 +127,8 @@ export function processImplantSurgery(w:World,d:Pawn,context:NeedContext,doctorG
  * Existing connected Near placement is retained; no teleport through walls. */
 export function planArtificialRestitution273(w:World,p:Pawn,part:import('./body-definition.ts').BodyPartId,ingredients:readonly import('./surgery-state.ts').SurgicalIngredient[]=[],includeNatural=false,onlyKind?:import('./artificial-parts-types.ts').ArtificialPartKind):MaterialPile[]|null {
  const removed=p.health?.artificialParts?.filter(old=>isWithinPart(old.part,part)&&(!onlyKind||old.kind===onlyKind))??[];
- const items=removed.map(old=>isProstheticItem273(old.kind)?old.kind:'wood' as const);
+ // Core Denture has no spawnThingOnRemoved; wooden parts return their log.
+ const items=removed.flatMap(old=>isProstheticItem273(old.kind)?[old.kind]:old.kind==='denture'?[]:['wood' as const]);
  const organ=includeNatural&&organForSite405(part);
  if(organ&&p.health&&cleanNaturalOrgan405(p.health,part))items.push(organ);
  return planSurgeryReturns459(w,p,items,ingredients);

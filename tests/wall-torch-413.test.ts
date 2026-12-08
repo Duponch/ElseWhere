@@ -11,7 +11,7 @@ import {structureMaxHp} from '../src/sim/thing-damage-rules.ts';
 import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {mapObjectsAt} from '../src/ui/map-object-selection.ts';
 import {torchWorkshopV390} from './scenarios/torch-v390.ts';
-import {asOldSchema} from './scenarios/old-schema.ts';
+import {asOldSchema,withoutSleepClamor545} from './scenarios/old-schema.ts';
 
 test('builds a working wood torch only on a supported face, with its own Core cost',()=>{
  const f=torchWorkshopV390(),w=f.world,at=f.torchCell;
@@ -40,7 +40,7 @@ test('builds a working wood torch only on a supported face, with its own Core co
  const actual=serializeWorld(w);
  expect(serializeWorld(deserializeWorld(actual))).toBe(actual);
  for(const old of [410,411,412]){
-  const previous=asOldSchema(actual,old);
+  const previous=asOldSchema(withoutSleepClamor545(actual),old);
   expect(serializeWorld(deserializeWorld(previous))).toBe(previous.replace(`"schemaVersion":${old}`,`"schemaVersion":${SCHEMA_VERSION}`));
  }
 });

@@ -1,6 +1,7 @@
 import {isAnimalFurnitureKind440,isAnimalBedKind440} from './animal-bed-kinds-440.ts';
 import {BEDROLL_TEXTILES_256,type BedrollTextile256} from './bedroll-textiles-256.ts';
 import {SCHEMA_VERSION} from './types.ts';
+import {stuffedHitPoints555} from './core-hit-points-555.ts';
 import { isBedKind } from './bed-kinds.ts';
 import { WEAPON_QUALITIES,type WeaponQuality } from './equipment-rules.ts';
 import {isBookcaseKind383} from './bookcase-383.ts';
@@ -146,9 +147,9 @@ export const isSculptureMaterial=(value:unknown):value is SculptureMaterial=>typ
 export function sculptureWorkToMakeCore(kind:SculptureKind,materialName:SculptureMaterial):number {
   return SCULPTURE_DEFINITIONS[kind].coreWorkToMake*SCULPTURE_MATERIALS[materialName].makeFactor;
 }
-export function sculptureMaxHitPoints(kind:SculptureKind,materialName:SculptureMaterial):number {
+export function sculptureMaxHitPoints(kind:SculptureKind,materialName:SculptureMaterial,version:number=SCHEMA_VERSION):number {
   const base=SCULPTURE_DEFINITIONS[kind].maxHitPoints;
-  return isFurnitureMetal474(materialName)?furnitureMetalMaxHp474(base,materialName):Math.round(base*FURNITURE_MATERIALS[materialName].hitPointsFactor);
+  return isFurnitureMetal474(materialName)?furnitureMetalMaxHp474(base,materialName):stuffedHitPoints555(base,FURNITURE_MATERIALS[materialName].hitPointsFactor,version);
 }
 /** StatWorker applies stuff offset before quality. Above 100 Beauty it rounds
  * to the nearest multiple of five using Core's midpoint-to-even rule. */
