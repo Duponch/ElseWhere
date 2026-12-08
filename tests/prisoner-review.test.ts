@@ -76,7 +76,10 @@ test('an escape blocked by a full floor preserves and finishes the engaged meal 
   stepWorld(world);valid(world);
   expect(patient.need).toMatchObject({kind:'eat',phase:'ingest',carryPileId:mealId});
   expect(patient.need?.kind==='eat'&&patient.need.progress).toBeGreaterThan(initialProgress);
-  expect(patient.prisoner?.escape).toBeUndefined();expect(patient.hunger).toBeLessThan(hungerBefore);
+  expect(patient.prisoner?.escape).toBeUndefined();
+  // Needs advance on the Core 150-tick interval (schema 467): no nutrition
+  // before the ingestion finishes, the level may not have fallen yet.
+  expect(patient.hunger).toBeLessThanOrEqual(hungerBefore);
   expect(world.piles.find(p=>p.id===mealId)?.owner).toEqual({type:'pawn',pawnId:patient.id});
   const copy=deserializeWorld(serializeWorld(world));
   stepWorld(world,8);stepWorld(copy,8);valid(world);expect(serializeWorld(copy)).toBe(serializeWorld(world));

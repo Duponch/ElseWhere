@@ -10,6 +10,7 @@ import {reconcilePower} from '../src/sim/power.ts';
 import {processRecreation} from '../src/sim/recreation.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {continueSleeping300} from '../src/sim/sleeping.ts';
+import {layDownReviewDue541} from '../src/sim/lay-down-541.ts';
 import {thingHashOffset301} from '../src/sim/thing-interval-301.ts';
 import type {Pawn,Structure,World} from '../src/sim/types.ts';
 import {releaseWork} from '../src/sim/work-release.ts';
@@ -99,7 +100,13 @@ it('gives a fully rested colonist seated in their own bed the same native job',(
   expect(pawn.rest).toBe(99.99);expect(pawn.recreation.task).toBeNull();
   setDeclaredSubsystemTick297(world,world.tick+1);
   expect(continueSleeping300(world,pawn,driver(world,pawn))).toBe(true);
-  expect(pawn.rest).toBe(100);expect(pawn.need).toBeNull();
+  // Schema 541 (Toils_LayDown): rested, the colonist stays awake in bed until
+  // the job's 211-tick review, which then gives the bed's television job.
+  expect(pawn.rest).toBe(100);expect(pawn.state).toBe('resting');expect(pawn.need).toMatchObject({kind:'sleep',phase:'sleep'});expect(pawn.recreation.task).toBeNull();
+  for(let n=0;n<300&&!layDownReviewDue541(world,pawn);n++){setDeclaredSubsystemTick297(world,world.tick+1);expect(continueSleeping300(world,pawn,driver(world,pawn))).toBe(true);expect(pawn.recreation.task).toBeNull();}
+  expect(layDownReviewDue541(world,pawn)).toBe(true);
+  expect(continueSleeping300(world,pawn,driver(world,pawn))).toBe(true);
+  expect(pawn.need).toBeNull();
   expect(pawn.recreation.task).toMatchObject({activity:'watch-television',buildingId:television.id,televisionBedId446:bed.id,phase:'active'});
   expect(validateWorld(world)).toEqual([]);
 });

@@ -1,4 +1,4 @@
-import {expect,test} from 'vitest';
+import {beforeAll,expect,test} from 'vitest';
 import {readArchivedTestRun} from './test-output.ts';
 import {createHash} from 'node:crypto';
 import {deserializeCampaign,serializeCampaign,validateWorld} from '../src/sim/serialization.ts';
@@ -60,6 +60,10 @@ function prepared(){
  const root=deserializeCampaign(preparedText);if(!('pawns'in root))throw Error('Actual settlement required');const map=registeredMap(root,0)!,c=map.structures.find(isPlayerCasket271)!;
  return {root,map,c,p:c.cryptosleep.human!};
 }
+// The archived schema 259 save migrates through every later schema, each step
+// revalidated by the test suite (tests/setup-migration-steps.ts): minutes of
+// loading, paid once here instead of inside the first case's 30 s budget.
+beforeAll(()=>{prepared();},600_000);
 function abandon(){const result=prepared(),r=abandonRegisteredMap(result.root,0,true);expect(r.ok,r.reason).toBe(true);return result;}
 
 /** Declared boxing/holder preparation over one actual acquired tree. Its

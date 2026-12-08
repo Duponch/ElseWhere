@@ -21,7 +21,7 @@ import {pileMarketValue} from '../src/sim/trade-prices.ts';
 import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import {weaponVisual} from '../src/render/weapon-shape.ts';
 import {equipmentCamp} from './scenarios/equipment';
-import {asOldSchema} from './scenarios/old-schema';
+import {asOldSchema,withoutSleepClamor545} from './scenarios/old-schema';
 
 it('butchers only intact tusks from an adult elephant',()=>{
   const ageTicks=adultAgeTicks('elephant')+1;
@@ -50,7 +50,7 @@ it('equips a single tusk, retains the rest of the damaged stack, and replays',()
     expect.objectContaining({id:'tusk-base',damage:9,penetration:.135,cooldownCore:120}),
   ]));
   expect(deserializeWorld(serializeWorld(w)).piles).toEqual(w.piles);
-  for(const old of [409,410,411])expect(deserializeWorld(asOldSchema(serializeWorld(w),old)).piles.some(p=>p.item==='elephant-tusk')).toBe(false);
+  for(const old of [409,410,411])expect(deserializeWorld(asOldSchema(withoutSleepClamor545(serializeWorld(w)),old)).piles.some(p=>p.item==='elephant-tusk')).toBe(false);
   expect(weaponVisual('elephant-tusk')?.parts).not.toEqual(weaponVisual('thrumbo-horn')?.parts);
 });
 

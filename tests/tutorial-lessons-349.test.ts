@@ -12,7 +12,8 @@ import {violentWorkRefusal} from '../src/sim/colonist-backgrounds';
 import {isColonist} from '../src/sim/affiliation';
 import {medicalStatus} from '../src/sim/injury-state';
 import {damageUnarmoredPawnWithBullet} from '../src/sim/bullet-damage';
-import {tutorialMode347} from '../src/sim/game-profile';
+import {tutorialMode347,tutorialProfile347} from '../src/sim/game-profile';
+import {createScenarioWorld} from '../src/sim/new-game';
 import {TUTORIAL_LESSONS_349,contractRect349,coverCells349,doorCells349,rectEdgeCells349,sandbagCells349,tutorialLessons349,type TutorialLessonId349} from '../src/sim/tutorial-lessons-349';
 import {createTutorialEngine349} from '../src/ui/tutorial-engine-349';
 import {tutorialCommandActions349,tutorialMainTabTag349,tutorialToolTag349,tutorialInspectorTag349,tutorialBiomeTag349} from '../src/ui/tutorial-actions-349';
@@ -381,6 +382,17 @@ describe('forced content and the raid lesson',()=>{
  },300000);
 });
 
+/** A small crashlanded camp. The geographic games carry faction leaders born
+ * with Core gear (schema 523: bowler hat, autopistol) that no save older than
+ * those items could hold: an older-schema fixture starts from a camp instead.
+ * The Tutor tells no story, so its camp has no incident calendar (as the
+ * tutorial new game). */
+function oldSchemaCamp(tutorial:boolean):World {
+ const w=createScenarioWorld(347,64,'crashlanded');
+ if(tutorial){w.gameProfile=tutorialProfile347();for(const k of ['fluIncidents','miscIncidents','smallIncidents','visitors','quests','podRescues'] as const)delete w[k];}
+ return w;
+}
+
 describe('saves',()=>{
  it('reloads mid-tutorial on the same lesson, with its data and without resetting the concept',async()=>{
   const {w,d}=await reach('Pause');
@@ -424,7 +436,7 @@ describe('saves',()=>{
   ])expect(()=>deserializeWorld(mutate(bad))).toThrow();
  },300000);
  it('migrates a 348 save by its number only: no lessons, nothing offered',()=>{
-  for(const game of [tutorialGame,normalGame]){
+  for(const game of [oldSchemaCamp(true),oldSchemaCamp(false)]){
    const old=asOldSchema(serializeWorld(game),348),loaded=deserializeWorld(old);
    expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);expect(tutorialLessons349(loaded)).toBeUndefined();
    expect(JSON.parse(serializeWorld(loaded)).gameProfile).toEqual(JSON.parse(old).gameProfile);

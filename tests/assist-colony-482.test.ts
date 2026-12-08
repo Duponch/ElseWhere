@@ -18,7 +18,7 @@ import {defaultWorldGenerationSettings} from '../src/sim/world-generation-settin
 import {generateGeographicWorldDraft256} from '../src/sim/world-geographic-draft.ts';
 import {captureGeneratedGeography256} from '../src/sim/world-geography-owner-256.ts';
 import {SCHEMA_VERSION} from '../src/sim/types.ts';
-import {asOldSchema,withHistoricalVersion} from './scenarios/old-schema.ts';
+import {asOldSchema,withHistoricalVersion,withoutSleepClamor545} from './scenarios/old-schema.ts';
 
 const drain=<T,>(iter:Generator<unknown,T,void>):T=>{let s=iter.next();while(!s.done)s=iter.next();return s.value;};
 
@@ -40,7 +40,7 @@ test('allied fighters fight with a separate Lord and preserve an original and hi
   const registry=w.worldFactions!,ally=registry.factions.find(f=>f.def==='OutlanderCivil')!,pirate=registry.factions.find(f=>f.def==='Pirate')!;
   const relation=registry.relations.find(r=>r.aId===Math.min(ally.id,registry.playerFactionId)&&r.bId===Math.max(ally.id,registry.playerFactionId))!;
   relation.kind='ally';relation.goodwill=75;
-  const base=asOldSchema(serializeWorld(w),481);
+  const base=asOldSchema(withoutSleepClamor545(serializeWorld(w)),481);
   const historical=JSON.parse(base) as typeof w;
   const bornLeader=registry.leaders.find(l=>l.pawn.nativeHuman?.startingName496)?.pawn;
   expect(bornLeader).toBeDefined();
@@ -59,7 +59,7 @@ test('allied fighters fight with a separate Lord and preserve an original and hi
   expect(member).toMatchObject({assist482:owner.id,faction:'outlanders',worldAffiliation259:{factionId:ally.id}});
   expect(w.raids).toEqual(agenda);
   expect(member.visitor).toBeUndefined();expect(member.raid).toBeUndefined();
-  expect(()=>deserializeWorld(asOldSchema(serializeWorld(w),481))).toThrow(/Invalid version481 save/);
+  expect(()=>deserializeWorld(asOldSchema(withoutSleepClamor545(serializeWorld(w)),481))).toThrow(/Invalid version481 save/);
   const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();
   const checkpoint=structuredClone(encoder.encode(w,0,0));
   expect(decoder.adopt(checkpoint).status).toBe('applied');
@@ -100,8 +100,8 @@ test('allied fighters fight with a separate Lord and preserve an original and hi
   expect(applyCommand(w,{type:'food-policy-create',name:'Régime provisoire des renforts'})).toEqual({ok:true});
   w.foodPolicies.unshift(w.foodPolicies.pop()!);
   const beforeRadio=serializeWorld(w);
-  fromHistorical(asOldSchema(beforeRadio,489));
-  const oldOutlander=deserializeWorld(asOldSchema(beforeRadio,491));
+  fromHistorical(asOldSchema(withoutSleepClamor545(beforeRadio),489));
+  const oldOutlander=deserializeWorld(asOldSchema(withoutSleepClamor545(beforeRadio),491));
   Object.assign(oldOutlander,{schemaVersion:491});
   expect(createAssistGroup482(oldOutlander,ally.id,215,()=>.25,'radio')).toBe(true);
   const oldOutlanderPods=oldOutlander.assistColony482!.groups.find(group=>group.origin==='radio')!;
@@ -144,7 +144,7 @@ test('allied fighters fight with a separate Lord and preserve an original and hi
   tribalRelation.kind='ally';tribalRelation.goodwill=75;
   // The historical policy keeps its original catalogue. New metallic
   // helmet filter choices are projected out before the number-only migration.
-  const preTribal=serializeWorld(w),oldTribal=fromHistorical(asOldSchema(preTribal,490));
+  const preTribal=serializeWorld(w),oldTribal=fromHistorical(asOldSchema(withoutSleepClamor545(preTribal),490));
   Object.assign(oldTribal,{schemaVersion:490});
   expect(createAssistGroup482(oldTribal,tribe.id,350,()=>.25,'radio')).toBe(true);
   const oldGroup=oldTribal.assistColony482!.groups.find(g=>g.factionId===tribe.id)!;

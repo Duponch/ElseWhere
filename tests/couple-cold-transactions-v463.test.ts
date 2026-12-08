@@ -18,6 +18,7 @@ import {terrainSupportsAffordance256} from '../src/sim/natural-terrain-runtime-2
 import {releaseWork} from '../src/sim/work-release.ts';
 import {clearQueuedOrders} from '../src/sim/player-orders.ts';
 import {isAncientCasket256} from '../src/sim/ancient-casket-state-256.ts';
+import {isColonist} from '../src/sim/affiliation.ts';
 import type {Pawn,Structure,World} from '../src/sim/types.ts';
 import {SCHEMA_VERSION} from '../src/sim/types.ts';
 
@@ -131,10 +132,14 @@ test('actual occupied caskets require their permit and the existing unsupported 
  expect(()=>detachMapOwners(home,0,tile)).toThrow(/casket/);expect(serializeCampaign(f.root)).toBe(before);expect(f.a.coupleTask285).toBe(tasks[0]);expect(f.b.coupleTask285).toBe(tasks[1]);
  // This source's existing holders are on map0, the real pair on map1. Do not
  // invent a casket transfer or another person merely to merge the two fixtures.
- // This acquired home also owns real insects. The existing prospective
- // off-map thermal frontier refuses them; never remove animals to force green.
- const result=abandonRegisteredMap(f.root,0,true);expect(result.ok).toBe(false);expect(result.reason).toBe('Actual off-map Insectoid HypothermicSlowdown is not represented');
- expect(serializeCampaign(f.root)).toBe(before);expect(home.structures).toContain(holder);
- for(const [i,p]of people.entries())expect(holder.casket.humans[i]).toBe(p);for(const [i,p]of items.entries())expect(holder.casket.items[i]).toBe(p);
- expect(f.a.coupleTask285).toBe(tasks[0]);expect(f.b.coupleTask285).toBe(tasks[1]);expect(f.a.coupleClock285).toBe(clocks[0]);expect(f.b.coupleClock285).toBe(clocks[1]);expect(f.a.coupleMemories285).toBeUndefined();expect(f.b.coupleMemories285).toBeUndefined();reload(f.root);
+ // This acquired home also owns real insects. Since schema 534 their off-map
+ // cold slowdown is represented: the actual abandonment now really happens.
+ const left=home.pawns.filter(p=>isColonist(p)&&p.state!=='dead'&&!p.prisoner&&!p.visitor);expect(left.length).toBeGreaterThan(0);
+ const result=abandonRegisteredMap(f.root,0,true);expect(result).toEqual({ok:true});
+ expect(f.root.worldMaps!.sites.some(s=>s.id===0)).toBe(false);
+ expect(f.a.coupleTask285).toBe(tasks[0]);expect(f.b.coupleTask285).toBe(tasks[1]);expect(f.a.coupleClock285).toBe(clocks[0]);expect(f.b.coupleClock285).toBe(clocks[1]);expect(f.a.coupleMemories285).toBeUndefined();expect(f.b.coupleMemories285).toBeUndefined();
+ // Core MapParent.Abandon (last home): every living free colonist renews
+ // NewColonyOptimism before the map goes, those left behind included.
+ for(const p of [f.a,f.b,...left])expect(p.colonyOptimism392).toEqual({stage:'optimism',ageCore:0});
+ expect(validateWorld(f.root)).toEqual([]);reload(f.root);
 },120_000);

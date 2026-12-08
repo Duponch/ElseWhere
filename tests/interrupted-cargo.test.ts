@@ -31,7 +31,9 @@ test('exhaustion stops a crowded hauler, frees its queue, and preserves the carr
   const before=serializeWorld(w);
   expect(applyCommand(w,{type:'order-job',pawnId:p.id,jobId:w.jobs[0]!.id,queue:true}).ok).toBe(false);expect(serializeWorld(w)).toBe(before);
   // Waking follows the schedule even though the carried object cannot drop.
-  p.rest=20.1;checked(w);expect(p.need).toBeNull();expect(p.state).toBe('idle');expect(p.interruptedCargo).toBe(true);
+  // Core LayDown wakes a sleeper only when rested (ShouldWakeUp); the schedule
+  // acts at its CheckForJobOverride review, every 211 Core ticks per pawn.
+  p.rest=20.1;let review=0;do{checked(w);review++;}while(p.need&&review<22);expect(p.need).toBeNull();expect(p.state).toBe('idle');expect(p.interruptedCargo).toBe(true);
   const retry=p.planCooldown;checked(w);expect(p.planCooldown).toBe(retry-1);expect(p.jobId).toBeNull();
 });
 

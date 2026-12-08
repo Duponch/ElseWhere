@@ -1,6 +1,7 @@
 import { backgroundWorkRefusal } from '../../src/sim/colonist-backgrounds.ts';
 import { isColonist } from '../../src/sim/affiliation.ts';
 import { canDesignate } from '../../src/sim/engine.ts';
+import { complexFurnitureUnlocked } from '../../src/sim/research.ts';
 import { footprintCells,STRUCTURE_DEFINITIONS } from '../../src/sim/definitions.ts';
 import { deliveredMaterial,requiredMaterial } from '../../src/sim/construction-materials.ts';
 import { medicalWorkRefusal } from '../../src/sim/health-rules.ts';
@@ -19,6 +20,11 @@ import { survivorPlan } from './survivor-player.ts';
 import { canInterruptForOrders,crashlandedDecisions } from './crashlanded-player.ts';
 import type { Decision } from './colony-player.ts';
 import type { Cell,DesignateCommand,Pawn,World,WorkType } from '../../src/sim/types.ts';
+
+/** Core Bed needs Complex Furniture (SansComfortBedBase). A colony without it,
+ * such as the V85 fixture, gives its captive a sleeping spot (no research). */
+export const prisonBedKind=(w:World):'bed'|'sleeping-spot'=>complexFurnitureUnlocked(w)?'bed':'sleeping-spot';
+const isPrisonBedKind=(kind:unknown):boolean=>kind==='bed'||kind==='sleeping-spot';
 
 export interface CaptureObservation {id:number;name:string;downedAt:number;injuries:number;bloodLoss:number;capturedAt?:number;recruitedAt?:number;lostAt?:number;outcome?:'dead'|'departed'}
 /** A player's notebook, never fields injected into World. */
@@ -88,7 +94,7 @@ export function newPrisonPlayer(w:World,energy:EnergyPlayerState):PrisonPlayerSt
   return {startTick:w.tick,origin,campAnchor:{...a},initialColonists:living(w).map(p=>p.id),initialPeople:w.pawns.map(p=>p.id),energy:structuredClone(energy),milestones:{},attempts:[],conversations:0,fedCaptive:0,recruitMeals:0,recruitWorkTicks:0,recruitSleepTicks:0};
 }
 export function observePrison(w:World,s:PrisonPlayerState):void {
-  const plan=prisonPlan(s),bed=w.structures.find(b=>b.kind==='bed'&&same(b,plan.bed));
+  const plan=prisonPlan(s),bed=w.structures.find(b=>isPrisonBedKind(b.kind)&&same(b,plan.bed));
   const mark=(key:string,yes:boolean)=>{if(yes&&s.milestones[key]===undefined)s.milestones[key]=w.tick;};
   if(s.milestones.prisonReady===undefined)mark('prisonReady',!!bed?.prisoner&&prisonBedValid(w,bed));
   for(const p of w.pawns)if(!s.initialPeople.includes(p.id)&&!isColonist(p)&&p.state==='downed'&&!p.prisoner&&!s.attempts.some(a=>a.id===p.id))s.attempts.push({id:p.id,name:p.name,downedAt:w.tick,injuries:p.health?.injuries.length??0,bloodLoss:p.health?.bloodLoss??0});
@@ -193,12 +199,12 @@ export function prisonDecisions(w:World,s:PrisonPlayerState):Decision[] {
   const warden=[...people].filter(p=>p!==cook).sort((a,b)=>(b.skills.social?.level??0)-(a.skills.social?.level??0)||a.id-b.id)[0]??cook;
   priority(warden,'warden',1,'Confier les repas et conversations au geôlier, en conservant un cuisinier distinct.');
   for(const p of people)priority(p,'doctor',1,'Garder les soins actifs pendant les constructions et la captivité.');
-  const designate=(kind:DesignateCommand['kind'],c:Cell,orientation:0|2=0)=>{const footprint=kind==='bed'?[c,at(c,0,-1)]:[c];if(out.some(d=>d.command.type==='designate'&&footprint.some(cell=>same(cell,d.command as Cell))))return;const command:DesignateCommand={type:'designate',kind,...c,material:'wood',orientation};if(canDesignate(w,command).ok)out.push({reason:'Construire et dégager une vraie prison avec les matériaux du camp.',command});};
+  const designate=(kind:DesignateCommand['kind'],c:Cell,orientation:0|2=0)=>{const footprint=isPrisonBedKind(kind)?[c,at(c,0,-1)]:[c];if(out.some(d=>d.command.type==='designate'&&footprint.some(cell=>same(cell,d.command as Cell))))return;const command:DesignateCommand={type:'designate',kind,...c,...kind==='sleeping-spot'?{}:{material:'wood' as const},orientation};if(canDesignate(w,command).ok)out.push({reason:'Construire et dégager une vraie prison avec les matériaux du camp.',command});};
   for(let dz=0;dz<5;dz++)for(let dx=0;dx<5;dx++)if(dx===0||dx===4||dz===0||dz===4)designate(dx===2&&dz===4?'door':'wall',at(plan.origin,dx,dz));
-  designate('bed',plan.bed,2);
+  designate(prisonBedKind(w),plan.bed,2);
   for(const tree of w.resources.filter(r=>r.kind==='tree'&&r.x>plan.origin.x&&r.x<plan.to.x&&r.z>plan.origin.z&&r.z<plan.to.z&&!same(r,plan.bed)&&!same(r,at(plan.bed,0,-1))))designate('chop',tree);
   const boundaries=w.structures.filter(q=>['wall','door'].includes(q.kind)&&q.x>=plan.origin.x&&q.x<=plan.to.x&&q.z>=plan.origin.z&&q.z<=plan.to.z).length;
-  const bed=w.structures.find(q=>q.kind==='bed'&&same(q,plan.bed));
+  const bed=w.structures.find(q=>isPrisonBedKind(q.kind)&&same(q,plan.bed));
   if(boundaries===16){
     const indices=Array.from({length:25},(_,i)=>(plan.origin.z+Math.floor(i/5))*w.width+plan.origin.x+i%5),roof=new Set(w.roofing?.build),home=new Set(w.home);
     if(indices.some(i=>!roof.has(i)))out.push({reason:'Couvrir la cellule après construction de ses supports.',command:{type:'area',action:'build-roof',from:plan.from,to:plan.to}});
@@ -244,7 +250,7 @@ export function prisonStaffingDecisions(w:Pick<World,'pawns'>,decisions:Decision
   return [...keys.values(),...plain];
 }
 export function prisonSummary(w:World,s:PrisonPlayerState){
-  const target=w.pawns.find(p=>p.id===s.targetId),plan=prisonPlan(s),bed=w.structures.find(q=>q.kind==='bed'&&same(q,plan.bed));
+  const target=w.pawns.find(p=>p.id===s.targetId),plan=prisonPlan(s),bed=w.structures.find(q=>isPrisonBedKind(q.kind)&&same(q,plan.bed));
   const trees=w.resources.filter(r=>r.kind==='tree'),cuts=new Set(w.jobs.filter(j=>j.kind==='chop').map(j=>j.z*w.width+j.x)),pending=trees.filter(r=>cuts.has(r.z*w.width+r.x));
   const wood={...woodSupply(w),pendingCuts:pending.length,pendingYield:pending.reduce((n,r)=>n+r.amount,0),remainingTrees:trees.length,nearestTreeDistance:trees.length?Math.sqrt(trees.reduce((n,r)=>Math.min(n,(r.x-s.campAnchor.x)**2+(r.z-s.campAnchor.z)**2),Infinity)):null};
   return {tick:w.tick,day:w.tick/6000,origin:s.origin,campAnchor:survivorPlan(w,true).anchor,milestones:{...s.milestones},attempts:s.attempts.map(a=>({...a})),prisonBed:bed?{id:bed.id,prisoner:!!bed.prisoner,medical:!!bed.medical}:null,

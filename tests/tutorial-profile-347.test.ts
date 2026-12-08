@@ -29,6 +29,7 @@ import {canDesignate} from '../src/sim/engine';
 import {raidFamilyOfFaction331} from '../src/sim/raid-factions-331';
 import {fixture,play} from './wall-fixture301';
 import {asOldSchema} from './scenarios/old-schema';
+import {createScenarioWorld} from '../src/sim/new-game';
 
 /* Core RimWorld 1.6 "Learn to play" prerequisites (schema 347):
  * MainMenuDrawer.InitLearnToPlay, StorytellerDef Tutor (Storytellers.xml),
@@ -129,7 +130,9 @@ describe('a tutorial game: Tutor, Easy, scenario Tutorial',()=>{
   for(let seed=1;seed<=8;seed++){
    const loaded=deserializeWorld(saved),target=loaded.pawns.find(p=>p.id===raider.id)!;loaded.rng=seed*7919;
    expect(deathOnDownedEligible320(loaded,target)).toBe(false);
-   damageUnarmoredPawnWithBullet(loaded,target,{damage:30,part:'spine'});
+   // Tough (Core IncomingDamageFactor 0.5) halves the hit: the spine (25 HP) needs 30 taken,
+   // while the torso receives the same duplicated damage (40 HP) and holds.
+   damageUnarmoredPawnWithBullet(loaded,target,{damage:target.traits?.includes('tough')?60:30,part:'spine'});
    expect(target.state).toBe('downed');expect(medicalStatus(target.health!)).toBe('downed');
   }
  },300000);
@@ -212,9 +215,20 @@ describe('a normal game is unchanged',()=>{
  });
 });
 
+/** A small crashlanded camp. The geographic games carry faction leaders born
+ * with Core gear (schema 523: bowler hat, autopistol) that no save older than
+ * those items could hold: an older-schema fixture starts from a camp instead.
+ * The Tutor tells no story, so its camp has no incident calendar (as the
+ * tutorial new game). */
+function oldSchemaCamp(tutorial:boolean):World {
+ const w=createScenarioWorld(347,64,'crashlanded');
+ if(tutorial){w.gameProfile=tutorialProfile347();for(const k of ['fluIncidents','miscIncidents','smallIncidents','visitors','quests','podRescues'] as const)delete w[k];}
+ return w;
+}
+
 describe('saves (schema 347)',()=>{
  it('migrates a 346 save by its number only; the profile stays',()=>{
-  const old=asOldSchema(serializeWorld(normalGame),346),loaded=deserializeWorld(old);
+  const old=asOldSchema(serializeWorld(oldSchemaCamp(false)),346),loaded=deserializeWorld(old);
   expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);expect(loaded.gameProfile).toEqual(crashlandedProfile());
   expect(JSON.parse(serializeWorld(loaded)).gameProfile).toEqual(JSON.parse(old).gameProfile);
  },90_000);

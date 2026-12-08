@@ -164,13 +164,17 @@ function commitRegisteredMapRemoval260(root:CampaignState,map:World,record:impor
  const bedOwnership=removalPhase?undefined:prepareRemovedMapBeds256(root,map,id);
  const areaPlan=!removalPhase&&root.schemaVersion>=256?prepareRemovedMapAreas(root,id,new Set((map.allowedAreas??[]).map(a=>a.id))):undefined;
  if(areaPlan)beginRemovedMapAreas287(areaPlan);
- notifyMapLost(root,map,id,lastSettlement,newColonyReceivers);
+ // Core MapParent.Abandon renews NewColonyOptimism for every living colonist,
+ // those left on this map included. The removal transaction seals and replaces
+ // those actors, so the renewal lands on the same objects once it has committed.
+ notifyMapLost(root,map,id,lastSettlement,newColonyReceivers,true);
  const registry=root.worldGroups!;
  if(removalPhase)removalPhase.areas();else if(areaPlan)commitRemovedMapAreas(areaPlan);
  const compact=detachMapOwners(map,id,record.tile!,pass,removalPhase?.drops260,removalPhase?.releaseCouples285);
  if(removalPhase)removalPhase.beds();else bedOwnership?.commit();
  if(map.scout&&'pawn' in map.scout||map.commercialTrip&&'pawn' in map.commercialTrip){registry.legacyTravellers.push({originMapId:id,...record.postId!==undefined?{postId:record.postId}:{},context:{seed:map.seed,width:map.width,height:map.height,...map.climate?{climate:map.climate}:{},...map.site?{site:map.site}:{},...map.scenario?{scenario:map.scenario}:{}},...map.scout&&'pawn' in map.scout?{scout:map.scout}:{},...map.commercialTrip&&'pawn' in map.commercialTrip?{commercialTrip:map.commercialTrip}:{}});delete map.scout;delete map.commercialTrip;}
  pass.commit(compact);targetRemoval?.commit();
+ if(newColonyReceivers)resetNewColonyMemories259(root,id,'new-colony',newColonyReceivers);
  registry.abandonedContents.push(compact);
  registry.groups=registry.groups.filter(g=>g.localMapId!==id);if(registry.selectedGroupId!==null&&!registry.groups.some(g=>g.state.id===registry.selectedGroupId))registry.selectedGroupId=null;
  const maps=root.worldMaps!,wasSelected=maps.selectedMapId===id,wasRoot=maps.rootMapId===id;

@@ -7,9 +7,10 @@ import { gunzipSync } from 'node:zlib';
 import { expect,onTestFailed,test } from 'vitest';
 import { applyCommand,deserializeWorld,serializeWorld,stepWorld,validateWorld } from '../src/sim/index.ts';
 import { isColonist } from '../src/sim/affiliation.ts';
+import { requiredMaterial } from '../src/sim/construction-materials.ts';
 import { foodAccount,woodAccount } from './scenarios/colony-player.ts';
 import { metalAccount,type EnergyPlayerState } from './scenarios/energy-player.ts';
-import { newPrisonPlayer,observePrison,prisonDecisions,prisonPlan,prisonSummary,prisonWoodDecisions,type PrisonPlayerState } from './scenarios/prison-player.ts';
+import { newPrisonPlayer,observePrison,prisonBedKind,prisonDecisions,prisonPlan,prisonSummary,prisonWoodDecisions,type PrisonPlayerState } from './scenarios/prison-player.ts';
 import { crashlandedThreatActive } from './scenarios/crashlanded-player.ts';
 import { survivorPlan } from './scenarios/survivor-player.ts';
 import { blockedCells,reachableCells,routeToJob } from '../src/sim/pathfinding.ts';
@@ -62,7 +63,9 @@ test('Prison : préflight du réapprovisionnement au-delà de la clairière épu
   }
   for(const d of decisions)expect(applyCommand(w,d.command),JSON.stringify(d)).toMatchObject({ok:true});
   const supply=prisonSummary(w,player).wood;
-  expect(supply.missingConstruction).toBeGreaterThanOrEqual(145);expect(supply.target-supply.missingConstruction).toBe(160);
+  // The planned walls, door and captive bed, still to be paid in wood.
+  const plannedWood=decisions.reduce((n,d)=>n+(d.command.type==='designate'&&d.command.kind!=='chop'&&d.command.material==='wood'?requiredMaterial({kind:d.command.kind,material:'wood'} as Parameters<typeof requiredMaterial>[0],'wood'):0),0);
+  expect(plannedWood).toBeGreaterThan(0);expect(supply.missingConstruction).toBeGreaterThanOrEqual(plannedWood);expect(supply.target-supply.missingConstruction).toBe(160);
   expect(supply.pendingCuts).toBe(cuts.length);expect(supply.pendingYield).toBeGreaterThan(0);
   expect(prisonWoodDecisions(w,player.campAnchor)).toEqual([]); // Existing cuts count before another batch.
   expect(w.resources).toEqual(resources);expect(woodAccount(w)).toBe(wood);expect(validateWorld(w)).toEqual([]);
@@ -75,7 +78,10 @@ test('Prison : préflight de continuation V85, prison ordinaire et carnet sans i
   const w=loadFixture(),before=serializeWorld(w),player=newPrisonPlayer(w,energyReport.player),decisions=prisonDecisions(w,player),plan=prisonPlan(player);
   expect(w.tick).toBe(253280);expect(w.scenario?.id).toBe('crashlanded');expect(w.pawns.filter(isColonist)).toHaveLength(3);
   expect(serializeWorld(w)).toBe(before);expect(plan.origin.z).toBeGreaterThan(player.campAnchor.z);
-  expect(decisions.some(d=>d.command.type==='designate'&&d.command.kind==='bed'&&d.command.orientation===2)).toBe(true);
+  // The V85 colony has no Complex Furniture (Core Bed prerequisite): its captive
+  // gets a sleeping spot, the same 1×2 footprint and head orientation.
+  expect(decisions.some(d=>d.command.type==='designate'&&d.command.kind===prisonBedKind(w)&&d.command.orientation===2)).toBe(true);
+  expect(prisonBedKind(w)).toBe('sleeping-spot');
   expect(decisions.some(d=>d.command.type==='priority'&&d.command.work==='warden')).toBe(true);
   for(const d of decisions){const result=applyCommand(w,d.command);expect(result,JSON.stringify({tick:w.tick,...d,result})).toMatchObject({ok:true});}
   expect(survivorPlan(w,true).anchor).toEqual(player.campAnchor);expect(validateWorld(w)).toEqual([]);

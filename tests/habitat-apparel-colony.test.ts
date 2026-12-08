@@ -2,7 +2,7 @@ import {type BuildableFixtureKind} from './helpers/legacy-fixture-guards.ts';
 import { writeTestFileSync } from './test-output.ts';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { expect,onTestFailed,test } from 'vitest';
+import { beforeAll,expect,onTestFailed,test } from 'vitest';
 import { isColonist } from '../src/sim/affiliation.ts';
 import { CASSANDRA_ACTIVE_TICKS,CASSANDRA_CYCLE_START,CASSANDRA_CYCLE_TICKS } from '../src/sim/cassandra-raids.ts';
 import { canDesignate } from '../src/sim/engine.ts';
@@ -14,6 +14,11 @@ import { SCHEMA_VERSION,TICKS_PER_DAY,type Cell,type Command,type DesignateComma
 
 const fixtureBytes=gunzipSync(readFileSync(new URL('./fixtures/colony-v89.json.gz',import.meta.url)));
 const load=()=>deserializeWorld(fixtureBytes.toString('utf8'));
+// The V89 save migrates through every later schema, each step revalidated by
+// the test suite (tests/setup-migration-steps.ts): about two minutes, paid
+// here so that the case's own budget covers only its two days of play.
+let loaded:World|undefined;
+beforeAll(()=>{loaded=load();},600_000);
 const accept=(world:World,command:Command)=>expect(applyCommand(world,command),JSON.stringify(command)).toMatchObject({ok:true});
 const living=(world:World)=>world.pawns.filter(p=>isColonist(p)&&p.state!=='dead');
 
@@ -29,7 +34,7 @@ function site(world:World,kind:BuildableFixtureKind,material:'wood'|'steel',anch
 test('V89 colony migration: habitat and tailoring survive two days, then the replacement is physically worn',()=>{
   const raw=JSON.parse(fixtureBytes.toString('utf8')) as World;
   expect(raw.schemaVersion).toBe(89);
-  let world=load();const start=world.tick,initialLiving=living(world).map(p=>p.id),initialCleaned=world.filth!.cleaned;
+  let world=loaded!;const start=world.tick,initialLiving=living(world).map(p=>p.id),initialCleaned=world.filth!.cleaned;
   onTestFailed(()=>writeTestFileSync('tmp/habitat-apparel-colony-failed.json',JSON.stringify(world)));
   expect(world.schemaVersion).toBe(SCHEMA_VERSION);expect(world.scenario).toMatchObject({id:'crashlanded',revision:2});expect(complexFurnitureUnlocked(world)).toBe(false);
   expect(validateWorld(world)).toEqual([]);

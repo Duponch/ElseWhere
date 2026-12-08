@@ -61,7 +61,8 @@ test('real answer, entry, knife pursuit, neutral conclusion and phase saves pres
   expect(group.members).toHaveLength(1);
   const raider=world.pawns.find(p=>p.id===group.members[0])!;
   expect(atMapEdge(world,raider)).toBe(true);
-  expect(world.piles.some(p=>p.owner.type==='equipment'&&p.owner.pawnId===raider.id&&p.item==='plasteel-knife')).toBe(true);
+  // Schema 554: the knife is drawn with its Core stuff (steel here), no longer always plasteel.
+  expect(world.piles.some(p=>p.owner.type==='equipment'&&p.owner.pawnId===raider.id&&p.item==='steel-knife')).toBe(true);
   expect(world.raids!.rng).toBe(raidRng);
   expect(validateWorld(world)).toEqual([]);
   const duringRaid=deserializeWorld(serializeWorld(world));stepWorld(world);stepWorld(duringRaid);expect(duringRaid).toEqual(world);

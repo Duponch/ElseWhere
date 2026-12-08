@@ -73,9 +73,9 @@ function relationTrials(pawn:Pawn,faction:WorldFactionInstance256,people:readonl
 /** Old wounds and the five-percent addiction request use the shared native
  * producers. The chosen Simple/Advanced implant branch remains explicit.
  * It must not be replaced with a Colonist's different budget and tag pool. */
-function clinicalBirth(pawn:Pawn,biologicalCore:number,random:WorldGenerationRandom,adaptations:string[]){
+function clinicalBirth(pawn:Pawn,biologicalCore:number,random:WorldGenerationRandom,adaptations:string[],tick:number){
  for(let attempt=0;attempt<=80;attempt++){
-  const record=pawn.health=Object.assign(createMedicalRecord(0),{humanHealthScale:nativeHumanHealthScaleForCore256(biologicalCore)},pawn.traits?.includes('wimp')?{wimp362:true as const}:{});
+  const record=pawn.health=Object.assign(createMedicalRecord(tick),{humanHealthScale:nativeHumanHealthScaleForCore256(biologicalCore)},pawn.traits?.includes('wimp')?{wimp362:true as const}:{});
   generateStartingOldAge496(record,biologicalCore,random,true,WORLD_COUNCILMAN_BIRTH_SCHEMA_523);
   const money=random.float(600,1500);
   if(random.value()<=f(.15))adaptations.push(`Le chef a tiré une prothèse Simple/Advanced avec un budget de ${money}. Cette collection clinique reste à générer.`);
@@ -88,7 +88,7 @@ function clinicalBirth(pawn:Pawn,biologicalCore:number,random:WorldGenerationRan
   if(!record.death)tendBornNonPlayer496(record,random);
   return {record,addictions};
  }
- const record=pawn.health=Object.assign(createMedicalRecord(0),{humanHealthScale:nativeHumanHealthScaleForCore256(biologicalCore)});
+ const record=pawn.health=Object.assign(createMedicalRecord(tick),{humanHealthScale:nativeHumanHealthScaleForCore256(biologicalCore)});
  return {record,addictions:[]};
 }
 
@@ -127,7 +127,7 @@ export function generateCouncilmanLeader523(input:{faction:WorldFactionInstance2
  pawn.appearance.hairColor=drawStartingHairColor447(random,pawn.appearance.skinColor,years);
  pawn.skills=coreSkillRecords372({draw:()=>random.value(),integer:(min,max)=>random.integer(min,max),ageYears:years,background,traits,kind:'Town_Councilman'},-1);
  relationTrials(pawn,faction,input.people,random,adaptations,input.hostile);
- const {record,addictions}=clinicalBirth(pawn,age.biologicalCore,random,adaptations);
+ const {record,addictions}=clinicalBirth(pawn,age.biologicalCore,random,adaptations,input.tick);
  Object.assign(pawn.appearance,drawStartingStyles448(random,sex,false));
  // Core rejects the entire original after styles and before gear. Councilman
  // has no requiredWorkTags, skill ranges, minBestSkillLevel or minTotalSkills.

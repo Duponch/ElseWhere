@@ -1,5 +1,6 @@
 import {beforeAll,expect,test} from 'vitest';
 import {withHistoricalVersion} from './scenarios/old-schema';
+import {validGeographicRenewalCampaignRaw262} from '../src/sim/geographic-renewal-state-262.ts';
 import {generateGeographicWorldDraft256,type GeographicWorldDraft256} from '../src/sim/world-geographic-draft.ts';
 import {defaultWorldGenerationSettings} from '../src/sim/world-generation-settings.ts';
 import {captureGeneratedGeography256,type CampaignGeography256} from '../src/sim/world-geography-owner-256.ts';
@@ -96,5 +97,10 @@ test('commit creates settlement directly, retains original people and exact RAW 
  flushRegisteredMap(map);const raw=serializeCampaign(f.w);expect(serializeCampaign(deserializeCampaign(raw))).toBe(raw);expect(entry.commit().ok).toBe(false);
  const missingBirth=JSON.parse(raw);delete missingBirth.worldMaps.sites[0].settledAt;expect(()=>deserializeCampaign(JSON.stringify(missingBirth))).toThrow();
  const old=JSON.parse(raw);delete old.worldMaps.sites[0].settledAt;
- expect(()=>deserializeCampaign(withHistoricalVersion(old,258))).toThrow('Invalid or future geographic renewal before hydration.');
+ // Numbered 258, this current campaign holds later content and is refused.
+ // Its schema 262 renewal marker is one such future owner; the trade and
+ // other later envelopes, checked earlier, now refuse it first.
+ const old258=JSON.parse(withHistoricalVersion(old,258));
+ expect(()=>deserializeCampaign(JSON.stringify(old258))).toThrow(/^Invalid/);
+ expect(validGeographicRenewalCampaignRaw262(old258,258)).toBe(false);
 },120000);

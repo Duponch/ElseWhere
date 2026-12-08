@@ -94,6 +94,9 @@ test('combined serious conditions which actually remove mobility grant no autono
 
 test('the real insect profile never gains Hypothermia or a cold-only refuge, but serious Heatstroke can wait',()=>{
  const f=camp(),w=f.world,a=original(f,'Megascarab');due(w,a);air(w,-60);
+ // The map advances the clinical record to the opportunity tick before the
+ // air acts: since schema 534 the cold slows the insect and writes the record.
+ a.health=createAnimalMedicalRecord256(w,a);
  expect(animalThermalProfile466(a)).toEqual({min:0,max:60,cold:false});
  const record=a.health!;applyAnimalThermal466(w,a,record,{temperature:-60,mapHeld:true});
  expect(record.hypothermia).toBeUndefined();expect(run(w,a).handled).toBe(false);expect(a.animalThermalRefuge288).toBeUndefined();

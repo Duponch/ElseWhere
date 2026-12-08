@@ -1,6 +1,6 @@
 import {expect,test} from 'vitest';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
-import {asOldSchema,numberOnlyWorld} from './scenarios/old-schema.ts';
+import {asOldSchema,numberOnlyWorld,withoutSleepClamor545} from './scenarios/old-schema.ts';
 import {adultAgeTicks} from '../src/sim/animal-life.ts';
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
 import {BLOOD_UNIT} from '../src/sim/injury-rules.ts';
@@ -41,7 +41,7 @@ test('a large earned meat stack has a valid storage claim in transit and is deli
   const totalYield=w.butchery!.meat;
   expect(earned).toBeGreaterThan(limit);
   const historical=BUTCHERY_STORAGE_CLAIM_SCHEMA_535-1;
-  const old=asOldSchema(serializeWorld(w),historical);
+  const old=asOldSchema(withoutSleepClamor545(serializeWorld(w)),historical);
   expect(deserializeWorld(old)).toEqual(numberOnlyWorld(JSON.parse(old)));
 
   play(w,()=>typeof p.cooking?.storageId==='number');
@@ -51,7 +51,7 @@ test('a large earned meat stack has a valid storage claim in transit and is deli
   expect(serializeWorld(reloaded)).toBe(json);
   const corrupt=JSON.parse(json) as World;
   corrupt.pawns[0]!.cooking!.storageQuantity=earned;
-  expect(()=>deserializeWorld(asOldSchema(JSON.stringify(corrupt),historical))).toThrow(/Invalid version534 save.*Invalid production output quantity/);
+  expect(()=>deserializeWorld(asOldSchema(withoutSleepClamor545(JSON.stringify(corrupt)),historical))).toThrow(/Invalid version534 save.*Invalid production output quantity/);
   expect(()=>serializeWorld(corrupt)).toThrow(/Invalid production output quantity/);
 
   play(w,()=>!p.cooking);
