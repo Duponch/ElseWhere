@@ -7,7 +7,8 @@ import {WORLD_FACTION_TECH_LEVEL_259} from './world-faction-catalog.ts';
 import {planetGeography256} from './planet-geography-256.ts';
 import {worldBiomeCanSettle} from './world-biome-properties.ts';
 import {selectCaravanFaction261,type CaravanFactionCapture261} from './caravan-faction-selection-261.ts';
-import {draftItemStashGoods263,draftAiCoreSiteGoods298} from './world-site-goods-263.ts';
+import {draftItemStashGoods263,draftAiCoreSiteGoods298,itemStashValue263} from './world-site-goods-263.ts';
+import {campaignAiCoreRewardChance559} from './ai-core-reward-559.ts';
 import {healthRandom} from './health.ts';
 import type {CampaignState} from './world-map-state.ts';
 import type {ItemStash263,ItemStashThreat263} from './world-sites-state-263.ts';
@@ -36,6 +37,8 @@ export function siteTile263(root:CampaignState,homeTile:number,draw:(()=>number)
  * calendar. It supplies real threat points, never a Site/pending/actor list.
  * Unsupported generated threat controllers retain their own selected ticket;
  * they are not silently converted to a peaceful Site. */
+/** SitePartWorker_ItemStash: totalMarketValueRange (0.7~1.3) x PointsToRewardMarketValueCurve, no making faction. */
+const itemStashAiCoreChance559=(root:CampaignState,points:number)=>campaignAiCoreRewardChance559(root,itemStashValue263(points)*1.3,false);
 export function prepareItemStashBirth263(root:CampaignState,points:number,request?:AiCoreSiteRequest298,questRandom?:QuestGenerationRandom447):{ok:false;reason:string}|{ok:true;site:ItemStash263;current():boolean;commit():void} {
  if(request!==undefined&&!validAiInformationIntent298(request,root))return {ok:false,reason:'Invalid prospective paid information intent'};
  const registry=root.worldSites263,maps=root.worldMaps,factions=root.worldFactions;
@@ -56,7 +59,7 @@ export function prepareItemStashBirth263(root:CampaignState,points:number,reques
    const chosen=selectCaravanFaction261(capture,'combat',points,draw);if(!chosen.ok)return chosen;factionId=chosen.factionId;threat={kind:kind as 'outpost'|'turrets',factionId,points};
   }
  }
- const goods=request?draftAiCoreSiteGoods298(registry.nextId,nextId,random.rng,Number(root.schemaVersion)):draftItemStashGoods263(registry.nextId,nextId,points,tick,random.rng,root.schemaVersion,questRandom);if(!goods)return {ok:false,reason:'Actual original reward producer refused'};random.rng=goods.rng;
+ const goods=request?draftAiCoreSiteGoods298(registry.nextId,nextId,random.rng,Number(root.schemaVersion)):draftItemStashGoods263(registry.nextId,nextId,points,tick,random.rng,root.schemaVersion,questRandom,itemStashAiCoreChance559(root,points));if(!goods)return {ok:false,reason:'Actual original reward producer refused'};random.rng=goods.rng;
  const durationDays=questRandom?questRandom.integerInclusive(12,28):12+Math.floor(17*draw());
  const expiresAtCore=atCore+durationDays*60000;if(!Number.isSafeInteger(expiresAtCore))return {ok:false,reason:'Actual Site timeout exceeds the safe clock'};
  const site:ItemStash263={kind:'item-stash',id:registry.nextId,tile,factionId,createdAtCore:atCore,mapId:null,expiresAtCore,heldAtCore:atCore,items:goods.items,threat};

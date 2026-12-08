@@ -55,9 +55,16 @@ test('finite stock and every construction tick make one beam and three engines b
  const report=assembly(w,reactorId);expect(report.counts).toEqual({beam:1,engine:3,reactor:1,computer:0,sensors:0,casket:0});expect(report.missing.map(p=>p.id)).toEqual(['computer','sensors','casket']);expect(w.structures.find(s=>s.id===reactorId)?.shipReactor275).toBeUndefined();
  send();reload(w);writeTestFileSync('tmp/ship-reactor-v452/assembled.json',serializeWorld(w));
  writeTestFileSync('tmp/ship-reactor-v452/assembled.meta.json',JSON.stringify({prepared:SHIP_PART_PREPARATION276,sourceSha256:EARNED_REACTOR_SHA275,tick:w.tick,builderId,reactorId,lampId,originalJobIds:jobIds,partIds:report.partIds,actualConstructionFinished:true,rawExactReplay:true,publicCheckpointAndDelta:true,recipeSpent:SHIP_PART_STOCK276},null,2));
+ const beam=built.find(s=>s.kind==='ship-beam')!,lost=structuredClone(w.deconstructed);
+ // The reactor's startup threats may land within a hundred ticks (Core
+ // calendar): the lone builder is already at work on the removal when the
+ // startup begins, so the removal happens during the active startup.
+ command(w,{type:'designate',kind:'deconstruct',x:beam.x,z:beam.z,targetId:beam.id});
+ const removal=w.jobs.find(j=>j.kind==='deconstruct'&&j.deconstruction?.structureId===beam.id)!.id;
+ until(w,()=>{const j=w.jobs.find(j=>j.id===removal);return !j||j.progress>0;},4000);
  const quote=readShipReactorStart275(w,reactorId);expect(quote).toEqual({ok:true,reactorIds:[reactorId]});if(!quote.ok)throw Error(quote.reason);command(w,{type:'ship-reactor-start',reactorId,reactorIds:quote.reactorIds});
- const dates=structuredClone(w.structures.find(s=>s.id===reactorId)!.shipReactor275!),beam=built.find(s=>s.kind==='ship-beam')!,lost=structuredClone(w.deconstructed);
- command(w,{type:'designate',kind:'deconstruct',x:beam.x,z:beam.z,targetId:beam.id});until(w,()=>!w.structures.some(s=>s.id===beam.id),2500);
+ const dates=structuredClone(w.structures.find(s=>s.id===reactorId)!.shipReactor275!);
+ expect(w.structures.some(s=>s.id===beam.id)).toBe(true);until(w,()=>!w.structures.some(s=>s.id===beam.id),2500);
  expect(w.structures.find(s=>s.id===reactorId)!.shipReactor275).toEqual(dates);expect(w.shipReactorThreats275?.active).toBe(true);
  expect(assembly(w,reactorId).counts).toEqual({beam:0,engine:2,reactor:1,computer:0,sensors:0,casket:0});
  const keys={'steel':'lostSteel','plasteel':'lostPlasteel275','component':'lostComponents','advanced-component':'lostAdvancedComponents271'} as const;

@@ -6,6 +6,7 @@ import {previewTradeRequestItinerary284} from './group-travel-estimate.ts';
 import {tradeRequestHomeCandidates447,tradeRequestSettlementCandidates284,tradeRequestProductCandidates284} from './trade-request-selection-284.ts';
 import {tradeRequestRewardBudget284,tradeRequestRewardBudgetFromFactor284,tradeRequestDuration284,coreTradeRequestDuration447} from './trade-request-rules-284.ts';
 import {draftTradeRequestRewards284} from './trade-request-rewards-284.ts';
+import {campaignAiCoreRewardChance559,isTribalFactionDef559} from './ai-core-reward-559.ts';
 import {roundTradeSilver} from './trade-prices.ts';
 import {TRADE_REQUEST_MAX_ENTRIES_284} from './trade-request-holder-284.ts';
 import {canLogTradeRequest284} from './trade-request-runtime-284.ts';
@@ -40,7 +41,8 @@ export function prepareTradeRequestBirth284(root:CampaignState,questRandom?:impo
  if(!eligible.length)return no('Aucun produit demandable dont le potentiel actuel suffise.');
  const chosen=eligible[questRandom?questRandom.integer(0,eligible.length):Math.floor(draw()*eligible.length)]!,access=worldSettlementAccess256(factions,settlement.id);if(!access.ok)return no(access.reason);
  const budget=questRandom?tradeRequestRewardBudgetFromFactor284(chosen.def.baseMarketValue,chosen.quantity,wealth.value,questRandom.float(1.5,2.1)):tradeRequestRewardBudget284(chosen.def.baseMarketValue,chosen.quantity,wealth.value,draw()),id=registry.nextId;
- const rewards=draftTradeRequestRewards284({requestId:id,family:chosen.def.family,budget,goodwill:access.goodwill,allowGoodwill:true,nextId,tick,rng:random.rng,schemaVersion:root.schemaVersion,...questRandom?{questRandom}:{}});if(!rewards)return no('Aucune récompense originale représentable.');
+ const aiCoreChance=campaignAiCoreRewardChance559(root,budget*1.3,isTribalFactionDef559(factions.factions?.find(f=>f.id===settlement.factionId)?.def),home);
+ const rewards=draftTradeRequestRewards284({requestId:id,family:chosen.def.family,budget,goodwill:access.goodwill,allowGoodwill:true,nextId,tick,rng:random.rng,schemaVersion:root.schemaVersion,aiCoreChance,...questRandom?{questRandom}:{}});if(!rewards)return no('Aucune récompense originale représentable.');
  random.rng=rewards.rng;
  // Core Run keeps timeout=-1, adds its trade part and generates rewards;
  // only Initiate.TestRun rejects that timeout. At acceptance the Core request

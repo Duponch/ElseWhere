@@ -9,7 +9,8 @@ import {shelfAt} from './shelf-storage.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {flushRegisteredMap,registeredMap} from './world-map-context.ts';
 import type {CampaignState} from './world-map-state.ts';
-import {draftItemStashGoods263} from './world-site-goods-263.ts';
+import {draftItemStashGoods263,itemStashValue263} from './world-site-goods-263.ts';
+import {campaignAiCoreRewardChance559,isTribalFactionDef559} from './ai-core-reward-559.ts';
 import type {ItemStash263} from './world-sites-state-263.ts';
 
 /** Separate quest purpose on the same physical Site/map admission. Its items
@@ -46,7 +47,9 @@ export function prepareBanditCamp411(root:CampaignState,points:number,chooseTile
  if(tile===undefined)return;
  const id=registry.nextId,atCore=root.tick*10;
  const threatPoints=Math.min(10000,points*.6);
- const reward=draftItemStashGoods263(id,root.nextId,threatPoints*1.75,root.tick,stream.rng,root.schemaVersion,questRandom);
+ // Schema 559: the GiveRewards choice draws Reward_ItemsStandard for the asker.
+ const aiCoreChance=campaignAiCoreRewardChance559(root,itemStashValue263(threatPoints*1.75)*1.3,isTribalFactionDef559(asker.def));
+ const reward=draftItemStashGoods263(id,root.nextId,threatPoints*1.75,root.tick,stream.rng,root.schemaVersion,questRandom,aiCoreChance);
  if(!reward)return;
  stream.rng=reward.rng;
  const durationDays=questRandom?questRandom.integerInclusive(12,28):12+Math.floor(draw()*17);

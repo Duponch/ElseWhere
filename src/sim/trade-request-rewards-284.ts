@@ -32,7 +32,7 @@ function make(item:ItemId,quantity:number,id:number,requestId:number,optionId:nu
 }
 /** Rejected alternatives never allocate a physical identity. All accepted
  * originals are created here once and retained through acceptance/load. */
-export function draftTradeRequestRewards284(input:{requestId:number;family:TradeRequestFamily284;budget:number;goodwill:number;allowGoodwill:boolean;nextId:number;tick:number;rng:number;schemaVersion?:number;questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447}):
+export function draftTradeRequestRewards284(input:{requestId:number;family:TradeRequestFamily284;budget:number;goodwill:number;allowGoodwill:boolean;nextId:number;tick:number;rng:number;schemaVersion?:number;questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447;aiCoreChance?:number}):
  {options:TradeRewardOption284[];nextId:number;rng:number}|undefined {
  const budget=Math.max(250,input.budget),random={rng:input.rng},draw=()=>input.questRandom?input.questRandom.draw():healthRandom(random),options:TradeRewardOption284[]=[],used=new Set<string>();let nextId=input.nextId;
  if(!Number.isFinite(budget)||budget>1000000||!Number.isSafeInteger(nextId)||nextId<1)return;
@@ -42,6 +42,12 @@ export function draftTradeRequestRewards284(input:{requestId:number;family:Trade
  const rewardValue=(pile:MaterialPile)=>pileMarketValue(pile,pile.apparel?version:0);
  const rewardItems=version>=421?REWARD_ITEMS_421:version>=393?REWARD_ITEMS_393:TRADE_REQUEST_REWARD_ITEMS_284;
  for(let attempt=0;options.length<3&&attempt<30;attempt++){
+  // Schema 559: Reward_ItemsStandard's persona core option (ai-core-reward-559).
+  if(input.aiCoreChance&&input.aiCoreChance>0&&!used.has('ai-core')&&draw()<input.aiCoreChance){
+   if(!Number.isSafeInteger(nextId+1))break;
+   const core=make('ai-core',1,nextId++,input.requestId,options.length+1,input.tick,version);
+   used.add('ai-core');options.push({id:options.length+1,goodwill:0,original:[tradeRewardThingSummary284(core)],items:[core]});continue;
+  }
   const optionId=options.length+1,candidates=rewardItems.filter(item=>!banned.includes(item)&&
    (rewardValue(make(item,1,nextId,input.requestId,optionId,input.tick,version))??Infinity)<=budget*1.3);
   if(!candidates.length)break;

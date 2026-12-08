@@ -66,6 +66,8 @@ export function validateWorldSites263(value:unknown,root:WorldSitesValidationCon
    if(paid){const receipt=raw.aiCoreInformation298 as unknown as import('./faction-comms-state-298.ts').AiCoreInformationReceipt298;
     if(raw.heldAtCore!==raw.createdAtCore||raw.mapId===null&&!Object.hasOwn(raw,'closed')&&(raw.items.length!==1||!record(raw.items[0])||raw.items[0].id!==receipt.coreId||raw.items[0].item!=='ai-core'||raw.items[0].kind!=='ai-core'||raw.items[0].quantity!==1))return ['Paid unvisited Site must own its single actual AI original.'];
    }
+   // Before 559 only paid information produced a persona core in a Site.
+   if(!paid&&Number(root.schemaVersion)<559&&raw.items.some(p=>record(p)&&p.item==='ai-core'))return ['A persona core reward in an ItemStash requires schema 559.'];
    if(Object.hasOwn(raw,'rescue447')){const errors=validateRescueSite447(raw as unknown as import('./world-sites-state-263.ts').ItemStash263,root,globalIds,core);if(errors.length)return errors;}
    const ship=raw.escapeShip419;
    if(Object.hasOwn(raw,'escapeShip419')){

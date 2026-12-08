@@ -840,6 +840,10 @@ Comme dans RimWorld, l’argent et l’or occupent peu de place : il en faut **d
 
 Le **couteau** se fabrique à l’emplacement d’artisanat ou à la forge dans n’importe quel métal : 30 acier, plastacier ou uranium, ou 300 argent ou or. Une nouvelle facture coche l’acier, le plastacier et l’uranium. Les **sculptures** acceptent aussi l’argent, l’or, le plastacier et l’uranium : une petite sculpture en or demande 500 or et vaut 220 de beauté. Une nouvelle facture de sculpture laisse décochés l’or, l’argent, le plastacier, l’uranium et le jade, comme dans RimWorld : cochez-les pour les employer. Détails : [note du schéma 554](../development/couteau-sculptures-metal-554-20261208.md).
 
+## Le cœur d’IA en récompense
+
+Comme dans RimWorld, une fois le **multi-analyseur** recherché, un **cœur d’IA** peut être offert en récompense d’une demande commerciale ou d’un camp de bandits, ou se trouver dans une cache de quête, à condition que la récompense soit assez grosse (valeur maximale d’au moins 2 500). C’est rare : environ une chance sur seize par récompense tant que vous n’en possédez aucun, beaucoup moins si un cœur est déjà dans vos réserves, dans une caravane ou dans une cache connue, et moins encore quand le donneur est une tribu. L’information achetée à la console reste le moyen sûr d’en trouver un.
+
 ## Les meubles d’art
 
 Comme dans RimWorld, un **lit** (simple, double ou royal), une **chaise de salle à manger** ou une **commode** construit en qualité **excellente** ou meilleure devient une œuvre : il reçoit un titre, souvent tiré d’un événement de la colonie, et la signature de son bâtisseur. L’onglet « Art » de sa fiche les affiche. En dessous de l’excellent, le meuble reste ordinaire. L’œuvre suit le meuble quand il est démonté et réinstallé. Les meubles construits avant cette version ne reçoivent pas d’œuvre après coup.

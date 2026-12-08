@@ -31,7 +31,7 @@ export interface TradeRequestsValidationContext284 {
 }
 
 function manifest(value:unknown,nextId:number,version:number):value is TradeRewardThing284 {
- if(!record(value)||!keys(value,['id','item','quantity'],['quality'])||!int(value.id,1,nextId-1)||typeof value.item!=='string'||version<421&&isOrbitalTargeter421(value.item)||!own(ITEM_DEFINITIONS,value.item))return false;
+ if(!record(value)||!keys(value,['id','item','quantity'],['quality'])||!int(value.id,1,nextId-1)||typeof value.item!=='string'||version<421&&isOrbitalTargeter421(value.item)||version<559&&value.item==='ai-core'||!own(ITEM_DEFINITIONS,value.item))return false;
  const def=ITEM_DEFINITIONS[value.item as keyof typeof ITEM_DEFINITIONS],qualified=def.kind==='weapon'||def.kind==='apparel';
  return int(value.quantity,1,def.stackLimit)&&(qualified?own(value,'quality')&&WEAPON_QUALITIES.includes(value.quality as typeof WEAPON_QUALITIES[number]):!own(value,'quality'));
 }

@@ -11,6 +11,8 @@ import {freshRot} from './food-preservation.ts';
 import {newWeaponState} from './equipment-rules.ts';
 import {newApparelState} from './apparel-rules.ts';
 import type {MaterialPile} from './types.ts';
+import {AI_CORE_MARKET_VALUE_559} from './ai-core-reward-559.ts';
+const AI_CORE_FILLERS_559:readonly ItemId[]=['gold','plasteel','uranium'];
 
 /** Original Elsewhere reward content, restricted to current original items.
  * This is an explicit content adaptation, not Reward_ItemsStandard's full
@@ -28,10 +30,22 @@ export function itemStashValue263(points:number):number {
  * The holder never ticks its contents; these food clocks are frozen until
  * their true map transfer, where the existing item-clock shifter is applied.
  * No arrival, reload or failed generation may call this producer again. */
-function draftOriginalTargetGoods263(siteId:number,nextId:number,points:number,tick:number,rng:number,ground?:readonly Cell[],version:number=263,questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447):{items:MaterialPile[];nextId:number;rng:number;targetValue:number}|null {
+function draftOriginalTargetGoods263(siteId:number,nextId:number,points:number,tick:number,rng:number,ground?:readonly Cell[],version:number=263,questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447,aiCoreChance=0):{items:MaterialPile[];nextId:number;rng:number;targetValue:number}|null {
  if(![siteId,nextId].every(n=>Number.isSafeInteger(n)&&n>0)||!Number.isSafeInteger(tick)||tick<0||!Number.isInteger(rng)||rng<=0||rng>0xffffffff)return null;
  const random=()=>{if(questRandom)return questRandom.draw();rng^=rng<<13;rng^=rng>>>17;rng^=rng<<5;rng>>>=0;return rng/4294967296;};
  const targetValue=ground?1800:itemStashValue263(points)*(.7+.6*random()),items:MaterialPile[]=[];let remaining=targetValue;
+ // Schema 559: Reward_ItemsStandard's persona core option (ai-core-reward-559).
+ // Its market value fillers (gold, plasteel, uranium) only run past 5500 and
+ // for a remainder of at least 150.
+ if(!ground&&aiCoreChance>0&&random()<aiCoreChance){
+  if(!Number.isSafeInteger(nextId+2))return null;
+  items.push({id:nextId++,kind:'ai-core',item:'ai-core',quantity:1,owner:{type:'world-site263',siteId}});remaining-=AI_CORE_MARKET_VALUE_559;
+  if(targetValue>=5500&&remaining>=150){
+   const filler=AI_CORE_FILLERS_559[Math.floor(random()*AI_CORE_FILLERS_559.length)]!,def=ITEM_DEFINITIONS[filler],unit=tradeCatalogueEntry(filler)!.baseMarketValue,quantity=Math.min(def.stackLimit,Math.floor(remaining/unit));
+   if(quantity>0)items.push({id:nextId++,kind:def.kind,item:filler,quantity,owner:{type:'world-site263',siteId}});
+  }
+  return {items,nextId,rng,targetValue};
+ }
  // At most one actual stack per selection. Stop instead of awarding a more
  // expensive replacement when the remaining value cannot buy its first unit.
  for(let count=0;count<Math.min(25,ground?.length??25)&&remaining>=1;count++){
@@ -48,7 +62,7 @@ function draftOriginalTargetGoods263(siteId:number,nextId:number,points:number,t
  return items.length?{items,nextId,rng,targetValue}:null;
 }
 
-export function draftItemStashGoods263(siteId:number,nextId:number,points:number,tick:number,rng:number,version:number=263,questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447){return draftOriginalTargetGoods263(siteId,nextId,points,tick,rng,undefined,version,questRandom);}
+export function draftItemStashGoods263(siteId:number,nextId:number,points:number,tick:number,rng:number,version:number=263,questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447,aiCoreChance=0){return draftOriginalTargetGoods263(siteId,nextId,points,tick,rng,undefined,version,questRandom,aiCoreChance);}
 /** Fixed paid-information original. No reward lottery and no off-map duplicate. */
 export function draftAiCoreSiteGoods298(siteId:number,nextId:number,rng:number,version:number):{items:MaterialPile[];nextId:number;rng:number;targetValue:number}|null {
  if(!isSchema298OrLater(version)||![siteId,nextId].every(n=>Number.isSafeInteger(n)&&n>0)||!Number.isSafeInteger(nextId+1)||!Number.isInteger(rng)||rng<=0||rng>0xffffffff)return null;
