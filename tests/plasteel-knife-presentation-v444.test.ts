@@ -73,7 +73,7 @@ test('the new blank uses a finite resident cargo range without extending either 
  }finally{cargo.dispose();ordinary.dispose();armored.dispose();}
 });
 
-test('all three real station menus send the recipe, expose only checked plasteel and preserve explicit bill settings',()=>{
+test('all three real station menus send the recipe, expose the five metals with the Core defaults and preserve explicit bill settings',()=>{
  dom444();const w=deconstructionCamp(),sent:Command[]=[];
  for(const kind of ['crafting-spot','fueled-smithy','electric-smithy'] as const){
   const station:Structure={id:w.nextId++,kind,x:10,z:10,orientation:0,footprint:'standard',bills:[]};
@@ -90,7 +90,7 @@ test('all three real station menus send the recipe, expose only checked plasteel
   const details=form.all().find(node=>node.tag==='details'&&node.querySelector('[data-field="plasteel"]'))!;
   const materials=details.all().filter(node=>node.tag==='input'&&node.type==='checkbox');
   expect(form.querySelector('[data-apparel-reserve]')).toBeNull();
-  expect(materials.map(node=>[node.dataset.field,node.checked])).toEqual([['plasteel',true]]);
+  expect(materials.map(node=>[node.dataset.field,node.checked])).toEqual([['steel',true],['plasteel',true],['uranium',true],['silver',false],['gold',false]]);
   form.querySelector('[data-apply-bill]')!.onclick!();expect(sent.at(-1)).toMatchObject({type:'bill-update',structureId:station.id,billId:station.bills[0]!.id,settings:{filters:{plasteel:true},mode:'times',target:1,destination:'stockpile'}});
  }
 });

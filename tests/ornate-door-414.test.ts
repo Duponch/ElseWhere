@@ -22,7 +22,7 @@ test('requires the real research, rotates its two passage cells and charges the 
  w.research={project:null,points:0,complexFurniture:{points:researchCost('complex-furniture'),completedAt:w.tick}};
  expect(applyCommand(w,command)).toMatchObject({ok:true});
  const job=w.jobs.at(-1)!;
- expect(constructionRecipe(job)).toEqual({ingredients:[{item:'gold',quantity:125}],work:1350,coreWork:13500});
+ expect(constructionRecipe(job)).toEqual({ingredients:[{item:'gold',quantity:800}],work:1350,coreWork:13500});
  expect(constructionSkillRequired(kind)).toBe(5);
  expect(footprintCells(job)).toEqual([{x:12,z:12},{x:12,z:11}]);
  const save=serializeWorld(w);

@@ -16,7 +16,7 @@ import { workPriority } from './work-types.ts';
 import { isSmeltingRecipe,smeltingIngredientAllowed } from './smelting-rules.ts';
 import { isCremationRecipe,cremationIngredientAllowed } from './cremation-rules.ts';
 import { burialClaim } from './burial.ts';
-import {artWorkTotal,isArtRecipe} from './art-rules.ts';
+import {artWorkTotal,isArtRecipe,isArtMaterial,artUnits554} from './art-rules.ts';
 import { isAnimalCorpseItem } from './biome-items.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
 import { existingProductionAllowed,productionWorkerQualified } from './machining.ts';
@@ -123,8 +123,14 @@ export function queryCookingBillStatus(world:World,station:Structure,bill:Cookin
     if(materials.some(item=>units(item)<required[item]!))return {code:'missing-ingredients',reason:'Dans le rayon et les filtres : '+materials.map(item=>`${units(item)}/${required[item]} ${ITEM_DEFINITIONS[item].label.toLowerCase()}`).join(' · ')+'.'};
   }
   if(isSmithingRecipe267(bill.recipe)){const recipe=bill.recipe,materials=smithingMaterials267(recipe).filter(m=>bill.filters[m]);if(!materials.some(m=>(byMaterial.get(m)??0)>=smithingUnits267(recipe,m)))return {code:'missing-ingredients',reason:'Une seule matière autorisée est nécessaire : '+materials.map(m=>`${byMaterial.get(m)??0}/${smithingUnits267(recipe,m)} ${m}`).join(' · ')};}
-  if(isArtRecipe(bill.recipe))available=Math.max(0,...byMaterial.values());
-  if(!isSmithingRecipe267(bill.recipe)&&available<PRODUCTION_RECIPES[bill.recipe].units)return {code:'missing-ingredients',reason:`Ingrédients insuffisants : ${available}/${PRODUCTION_RECIPES[bill.recipe].units} non réservés dans le rayon et les filtres.`};
+  if(isArtRecipe(bill.recipe)){
+    // One homogeneous stuff; silver and gold count ten units per stuff (554).
+    const recipe=bill.recipe,need=(m:string)=>isArtMaterial(m,world.schemaVersion)?artUnits554(recipe,m):PRODUCTION_RECIPES[recipe].units;
+    let best:[string,number]|undefined;
+    for(const entry of byMaterial){if(entry[1]>=need(entry[0])){best=undefined;break;}if(!best||entry[1]>best[1])best=entry;}
+    if(best||!byMaterial.size)return {code:'missing-ingredients',reason:`Ingrédients insuffisants : ${best?.[1]??0}/${best?need(best[0]):PRODUCTION_RECIPES[recipe].units} non réservés dans le rayon et les filtres.`};
+  }
+  else if(!isSmithingRecipe267(bill.recipe)&&available<PRODUCTION_RECIPES[bill.recipe].units)return {code:'missing-ingredients',reason:`Ingrédients insuffisants : ${available}/${PRODUCTION_RECIPES[bill.recipe].units} non réservés dans le rayon et les filtres.`};
   if(reservedServiceCells(world).has(spot.z*world.width+spot.x))return {code:'workplace-occupied',reason:'La place devant le poste est réservée par une autre activité.'};
   return {code:'waiting',reason:isCremationRecipe(bill.recipe)||isDisposalRecipe(bill.recipe)?'Attend un transporteur disponible ; accès, priorités et place de dépôt à vérifier.':'Attend un artisan disponible ; accès, priorités et place de dépôt à vérifier.'};
 }

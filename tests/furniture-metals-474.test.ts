@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {expect,test} from 'vitest';
+import {stuffCount554} from '../src/sim/stuff-volume-554';
 import {applyCommand,stepWorld} from '../src/sim/engine';
 import {constructionMaterials,constructionRecipe,validConstructionMaterial} from '../src/sim/construction-materials';
 import {FURNITURE_METALS_474,materialAllowed,furnitureBeauty,furnitureWorkToBuildCore,isSculptureMaterial} from '../src/sim/furniture-stats';
@@ -30,7 +31,7 @@ test('474 offers the Core metallic furniture choices and keeps Fabric, Leathery 
   }
   for(const metal of FURNITURE_METALS_474){
     for(const kind of ['armchair','couch','bedroll','double-bedroll','animal-bed','standing-lamp','power-conduit','wall'])expect(validConstructionMaterial(kind,metal,474),kind).toBe(false);
-    expect(isSculptureMaterial(metal)).toBe(false);
+    expect(isSculptureMaterial(metal)).toBe(true);
     expect(materialAllowed('hospital-bed',metal)).toBe(true);
   }
 });
@@ -41,8 +42,8 @@ test.each([
   const s=table(metal),w=medicalCamp(0);
   expect(structureMaxHp(s)).toBe(hp);expect(structureFlammability(s)).toBe(fire);
   expect(furnitureBeauty(s)).toBe(beauty);expect(furnitureWorkToBuildCore('table',metal)).toBeCloseTo(coreWork,10);
-  expect(constructionRecipe(s)).toEqual({ingredients:[{item:metal,quantity:28}],coreWork,work:Math.ceil(coreWork/10)});
-  const raw={silver:28+750*.0036,gold:280+675*.0036,plasteel:252+1650*.0036,uranium:168+1425*.0036}[metal];
+  expect(constructionRecipe(s)).toEqual({ingredients:[{item:metal,quantity:stuffCount554(metal,28)}],coreWork,work:Math.ceil(coreWork/10)});
+  const raw={silver:280+750*.0036,gold:2800+675*.0036,plasteel:252+1650*.0036,uranium:168+1425*.0036}[metal];
   const expectedValue=raw>200?Math.round(raw/5)*5:raw;
   expect(structureRoomMarketValue(s)).toBeCloseTo(expectedValue,10);
   expect(constructionThingLabel('Table',s)).toContain(' en ');
@@ -53,7 +54,7 @@ test.each([
 
 test('474 hospital Stuff stays distinct from the fixed80 steel and five components',()=>{
   expect(constructionRecipe({kind:'hospital-bed',material:'gold'})).toEqual({
-    ingredients:[{item:'gold',quantity:40},{item:'steel',quantity:80},{item:'component',quantity:5}],coreWork:2520,work:252,
+    ingredients:[{item:'gold',quantity:400},{item:'steel',quantity:80},{item:'component',quantity:5}],coreWork:2520,work:252,
   });
   expect(constructionRecipe({kind:'hospital-bed',material:'steel'})).toEqual({
     ingredients:[{item:'steel',quantity:120},{item:'component',quantity:5}],coreWork:2800,work:280,

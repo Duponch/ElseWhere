@@ -46,6 +46,7 @@ import {BARRICADE_MATERIALS_382,BARRICADE_382,barricadeStuff382,isBarricadeMater
 import {BOOKCASE_FACTS_383,isBookcaseKind383} from './bookcase-383.ts';
 
 import { BUILDING_MATERIALS, CONSTRUCTION_MATERIALS, isBlockMaterial,isUpholsteryMaterial, type ConstructionMaterial } from './building-materials.ts';
+import { METAL_CRAFTS_SCHEMA_554,isSmallVolumeStuff554,stuffCount554 } from './stuff-volume-554.ts';
 export type { ConstructionMaterial } from './building-materials.ts';
 export interface ConstructionCost { item: ItemId; quantity:number }
 export interface ConstructionRecipe { ingredients:readonly ConstructionCost[]; work:number; coreWork:number }
@@ -284,6 +285,21 @@ for(const kind of Object.keys(STUFF_BUILDING_FACTS_553) as (keyof typeof STUFF_B
  const coreWork=stuffBuilding553CoreWork(kind,material);
  recipes.set(`${kind}:${material}`,Object.freeze({ingredients:stuffBuilding553Ingredients(kind,material),work:Math.ceil(coreWork/10),coreWork}));
 }
+// Schema 554: Core CostListAdjusted divides CostStuffCount by VolumePerUnit, so
+// silver and gold pay ten times their stuff count. A fixed cost of the same
+// item (royal bed and ornate door gold) is what a non-precious stuff pays.
+{
+ const fixedCost=(kind:string,item:ItemId):number=>{
+  for(const ref of ['plasteel','uranium','steel','wood'] as const){const r=recipes.get(`${kind}:${ref}`);if(r)return r.ingredients.find(c=>c.item===item)?.quantity??0;}
+  return 0;
+ };
+ for(const [key,recipe] of recipes){
+  const cut=key.lastIndexOf(':'),material=key.slice(cut+1);
+  if(!isSmallVolumeStuff554(material))continue;
+  const extra=fixedCost(key.slice(0,cut),material);
+  recipes.set(key,Object.freeze({...recipe,ingredients:Object.freeze(recipe.ingredients.map(c=>c.item===material?Object.freeze({item:c.item,quantity:stuffCount554(material,c.quantity-extra)+extra}):c))}));
+ }
+}
 export function validConstructionMaterial(kind:unknown,material:unknown,version:number=SCHEMA_VERSION):boolean {
   if(additionalWorkbenchStuff483(kind,material))return version>=WORKBENCH_STUFF_SCHEMA_483;
   if(additionalStuff553(kind,material))return version>=STUFF_BUILDINGS_SCHEMA_553;
@@ -363,7 +379,7 @@ export function validConstructionMaterial(kind:unknown,material:unknown,version:
   if(kind==='fence'||kind==='fence-gate'||kind==='pen-marker')return version>=119&&typeof material==='string'&&recipes.has(`${kind}:${material}`);
   if(kind==='drug-lab')return version>=206&&(material==='wood'||material==='steel');
   if(kind==='art-bench')return version>=104&&(material==='wood'||material==='steel');
-  if(kind==='small-sculpture'||kind==='large-sculpture'||kind==='grand-sculpture')return version>=104&&isSculptureMaterial(material);
+  if(kind==='small-sculpture'||kind==='large-sculpture'||kind==='grand-sculpture')return version>=104&&isSculptureMaterial(material)&&(version>=METAL_CRAFTS_SCHEMA_554||!isFurnitureMetal474(material));
   if(kind==='fabrication-bench'||kind==='hi-tech-research-bench'||kind==='multi-analyzer')return version>=123&&material==='steel';
   if(kind==='machining-table')return version>=101&&material==='steel';
   if(kind==='build-bridge'||kind==='remove-bridge')return version>=247&&material===undefined;

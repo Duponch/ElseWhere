@@ -1,4 +1,5 @@
 import {expect,test} from 'vitest';
+import {stuffCount554} from '../src/sim/stuff-volume-554';
 import {applyCommand,createWorld} from '../src/sim/index';
 import type {Job,MaterialPile,Structure} from '../src/sim/types';
 import {footprintCells,footprintContains} from '../src/sim/definitions';
@@ -24,7 +25,7 @@ test.each(['shelf','small-shelf'] as const)('%s uses ordinary stuff factors with
   expect(constructionMaterials(kind)).toEqual(shelfMaterials.map(([material])=>material));
   for(const [material,firstSchema] of shelfMaterials){
     const factors=FURNITURE_MATERIALS[material],recipe=constructionRecipe({kind,material});
-    expect(recipe.ingredients).toEqual([{item:material,quantity:amount}]);
+    expect(recipe.ingredients).toEqual([{item:material,quantity:stuffCount554(material,amount)}]);
     expect(recipe.coreWork).toBe(Math.round(work*factors.workFactor+factors.workOffset));
     expect(recipe.work).toBe(Math.ceil(recipe.coreWork/10));
     expect(structureMaxHp({kind,material})).toBe(Math.round(hp*factors.hitPointsFactor));

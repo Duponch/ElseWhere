@@ -47,11 +47,11 @@ test('483 adds exactly thirty Core pairs and retains the fixed-cost exclusions a
 
 test('483 applies mixed costs, Core material work, HP, fire, electrical custody and actual high-tech value',()=>{
  expect(constructionRecipe({kind:'butcher-table',material:'steel'})).toEqual({ingredients:[{item:'steel',quantity:75},{item:'wood',quantity:20}],work:200,coreWork:2000});
- expect(constructionRecipe({kind:'electric-tailor-bench',material:'gold'})).toEqual({ingredients:[{item:'gold',quantity:75},{item:'steel',quantity:50},{item:'component',quantity:2}],work:225,coreWork:2250});
+ expect(constructionRecipe({kind:'electric-tailor-bench',material:'gold'})).toEqual({ingredients:[{item:'gold',quantity:750},{item:'steel',quantity:50},{item:'component',quantity:2}],work:225,coreWork:2250});
  expect(constructionRecipe({kind:'stonecutter',material:'plasteel'})).toEqual({ingredients:[{item:'plasteel',quantity:75},{item:'steel',quantity:30}],work:440,coreWork:4400});
  expect(constructionRecipe({kind:'research-bench',material:'jade'})).toEqual({ingredients:[{item:'jade',quantity:75},{item:'steel',quantity:25}],work:1400,coreWork:14000});
  expect(constructionRecipe({kind:'hi-tech-research-bench',material:'uranium'})).toEqual({ingredients:[{item:'uranium',quantity:150},{item:'steel',quantity:100},{item:'component',quantity:10}],work:950,coreWork:9500});
- expect(constructionRecipe({kind:'sarcophagus',material:'silver'})).toEqual({ingredients:[{item:'silver',quantity:60}],work:240,coreWork:2400});
+ expect(constructionRecipe({kind:'sarcophagus',material:'silver'})).toEqual({ingredients:[{item:'silver',quantity:600}],work:240,coreWork:2400});
  for(const [material,hp180,hp250,fire] of [['silver',126,175,.4],['gold',108,150,.4],['plasteel',505,700,0],['uranium',450,625,0]] as const){
   for(const kind of ['butcher-table','tailor-bench','electric-tailor-bench','stonecutter'] as const){
    const s=building(kind,material);expect(structureMaxHp(s)).toBe(hp180);expect(structureFlammability(s)).toBe(fire);
@@ -66,7 +66,7 @@ test('483 applies mixed costs, Core material work, HP, fire, electrical custody 
    expect(validatePower(w,483)).toEqual([]);expect(validatePower(w,482)).not.toEqual([]);w.structures=[];
   }
  }
- expect(structureRoomMarketValue(building('hi-tech-research-bench','gold'))).toBe(2025);
+ expect(structureRoomMarketValue(building('hi-tech-research-bench','gold'))).toBe(15525);
 });
 
 test('483 preserves an old prepared recipe by number alone and builds a new steel butcher table with both physical ingredients',()=>{

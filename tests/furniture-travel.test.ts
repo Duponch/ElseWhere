@@ -72,7 +72,7 @@ test('point queries keep complete rotated and historical footprints, job targets
       :kind==='nutrient-paste-dispenser'?[-1,0,1,2].flatMap(a=>[-1,0,1].map(b=>[direction[0]!*a+side[0]!*b,direction[1]!*a+side[1]!*b]))
       :['hi-tech-research-bench','fabrication-bench'].includes(kind)?[0,1].flatMap(a=>[-2,-1,0,1,2].map(b=>[direction[0]!*a+side[0]!*b,direction[1]!*a+side[1]!*b]))
       :['electric-smelter','drug-lab','machining-table','art-bench','stonecutter','tailor-bench','electric-tailor-bench','fueled-stove','electric-stove','butcher-table','fueled-smithy','electric-smithy','brewery'].includes(kind)?line[orientation]!
-      :['table-square','multi-analyzer','double-bed','double-bedroll','double-sleeping-spot'].includes(kind)?turned([0,1],[0,1])
+      :['table-square','multi-analyzer','double-bed','double-bedroll','double-sleeping-spot','royal-bed'].includes(kind)?turned([0,1],[0,1])
       :kind==='table-long'?[0,1,2,3].flatMap(a=>[0,1].map(b=>[direction[0]!*a+side[0]!*b,direction[1]!*a+side[1]!*b]))
       :['shelf','bookcase','marriage-spot','couch','tool-cabinet','ornate-door','flatscreen-television'].includes(kind)?[[0,0],side]
       :kind==='dresser'?pair[orientation]!

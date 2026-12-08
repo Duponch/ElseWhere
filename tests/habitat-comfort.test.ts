@@ -20,7 +20,7 @@ test('catalogue V90 keeps sourced recipes, material gates and non-inert quality 
   expect(Object.keys(FURNITURE_DEFINITIONS).sort()).toEqual([
     'animal-sleeping-box','animal-bed','shelf','small-shelf','bookcase','small-bookcase','bedroll',
     'bed','double-bed','hospital-bed','table','stool','dining-chair','armchair','end-table','dresser',
-    'table-square','table-long','flower-pot','table-large','double-bedroll','couch','chess-table',
+    'table-square','table-long','flower-pot','table-large','double-bedroll','couch','chess-table','royal-bed',
   ].sort());
   expect(FURNITURE_DEFINITIONS['dining-chair']).toMatchObject({stuff:45,coreWork:8000,constructionSkill:4,beauty:8,comfort:.7});
   expect(FURNITURE_DEFINITIONS.armchair).toMatchObject({stuff:110,coreWork:14000,constructionSkill:5,beauty:4,comfort:.8});

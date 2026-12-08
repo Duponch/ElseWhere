@@ -1,4 +1,5 @@
 import {expect,test} from 'vitest';
+import {stuffCount554} from '../src/sim/stuff-volume-554';
 import {readFileSync} from 'node:fs';
 import {applyCommand,stepWorld} from '../src/sim/engine';
 import {constructionMaterials,constructionRecipe,validConstructionMaterial} from '../src/sim/construction-materials';
@@ -42,7 +43,7 @@ test.each(['bookcase','small-bookcase'] as const)('%s uses Core admission, real 
  expect(cells).toHaveLength(size);expect(constructionRecipe({kind,material:'wood'}).ingredients).toEqual([{item:'wood',quantity:10*size}]);
  expect(structureMaxHp({kind,material:'wood'})).toBe(size===2?65:32);
  expect(constructionMaterials(kind)).toEqual(BARRICADE_MATERIALS_382);
- for(const material of BARRICADE_MATERIALS_382){const f=BARRICADE_STUFF_382[material],r=constructionRecipe({kind,material});expect(r.ingredients).toEqual([{item:material,quantity:10*size}]);expect(r.coreWork).toBe(Math.round(250*size*f.work+f.offset));expect(structureMaxHp({kind,material})).toBe(bookcaseMaxHp383(kind,f.hp));expect(structureFlammability({kind,material})).toBe(f.flammability);expect(structureRoomMarketValue({...s,material})).toBeGreaterThan(0);expect(validConstructionMaterial(kind,material,382)).toBe(false);expect(validShelfBuildingShape({...s,material},383)).toBe(true);}
+ for(const material of BARRICADE_MATERIALS_382){const f=BARRICADE_STUFF_382[material],r=constructionRecipe({kind,material});expect(r.ingredients).toEqual([{item:material,quantity:stuffCount554(material,10*size)}]);expect(r.coreWork).toBe(Math.round(250*size*f.work+f.offset));expect(structureMaxHp({kind,material})).toBe(bookcaseMaxHp383(kind,f.hp));expect(structureFlammability({kind,material})).toBe(f.flammability);expect(structureRoomMarketValue({...s,material})).toBeGreaterThan(0);expect(validConstructionMaterial(kind,material,382)).toBe(false);expect(validShelfBuildingShape({...s,material},383)).toBe(true);}
  expect(validConstructionMaterial(kind,'wood',382)).toBe(false);expect(validShelfBuildingShape(s,382)).toBe(false);expect(validShelfBuildingShape(s,383)).toBe(true);
  expect(s.shelf?.settings).toMatchObject({priority:4,filters:{book:true,wood:false,food:false}});
  for(const c of shelfStorageCells(s)){

@@ -33,3 +33,5 @@ Corrigés au passage :
 Écart connu restant : les points de vie des portes et établis en pierre ne sont pas arrondis à 5 au-delà de 200 (porte en granit 272 au lieu de 270) ; corriger demanderait de borner les dégâts déjà subis des bâtiments existants.
 
 Vérifications : typage ; `core-stuff-buildings-553` (matières admises, recettes anciennes et nouvelles, PV, feu, beauté, support, valeur, mur en or construit puis rechargé, import d’un mur en or, d’un mur en jade, d’une mini-tourelle en argent, d’un mortier en or et d’une lampe bleue ancienne, migration) ; tests voisins (matières, tourelles, mortier, pièges, portes, beauté, valeur, import) ; scène à l’écran (murs des six matières, porte, portillon, colonnes, pièges, tourelles, mortier, établis) ; garde de performances ; trois témoins.
+
+Corrigé au schéma 554 : l’argent et l’or comptent dix unités par unité de matière, comme `CostListCalculator` de RimWorld (un mur en or coûte 50 or et non 5) ; voir [la note du schéma 554](couteau-sculptures-metal-554-20261208.md).

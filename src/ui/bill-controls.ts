@@ -33,7 +33,7 @@ export const survivalBulkDescription='24 protéines (viande ou lait) + 24 végé
 export const pemmicanBulkRecipeDescription='20 viandes animales + 20 végétaux → 64 pemmicans · lait exclu · Recherche Pemmican · feu de camp ou cuisinière';
 export const burnApparelDescription='Détruit un vêtement entier autorisé au sol · filtres PV et qualité · Transport sans expérience · aucune matière ni combustible récupéré · armures métalliques exclues';
 const cremationDescription='Détruit une dépouille et ses possessions encore attachées · aucune sortie · Transport sans expérience · dépouille déjà matérialisée au sol, hors tombe';
-export const plasteelKnifeRecipeDescription='30 plastacier → 1 couteau en plastacier · Artisanat sans niveau minimum · aucune recherche de recette · emplacement d’artisanat : efficacité de base 50 % · auteur et progression conservés';
+export const plasteelKnifeRecipeDescription='30 unités d’un même métal (300 pour argent ou or) → 1 couteau · Artisanat sans niveau minimum · aucune recherche de recette · emplacement d’artisanat : efficacité de base 50 % · argent et or désactivés au départ · auteur et progression conservés';
 export const spearRecipeDescription272='75 unités d’une même matière (750 pour argent ou or) → 1 lance · Artisanat 4 · recherche Lames longues · forge à combustible ou électrique · bois, argent et or désactivés au départ · auteur et progression conservés';
 export const longswordRecipeDescription270='100 unités d’une même matière (1 000 pour argent ou or) → 1 épée longue · Artisanat 5 · recherche Lames longues · forge à combustible ou électrique · bois, argent et or désactivés au départ · auteur et progression conservés';
 export const maceRecipeDescription269='50 unités d’une même matière (500 pour argent ou or) → 1 masse · Artisanat 3 · recherche Forge · forge à combustible ou électrique · bois, argent et or désactivés au départ · auteur et progression conservés';
@@ -50,7 +50,7 @@ export const apparelReserveDescription278='La qualité choisie filtre la réserv
 const mechRecipe=(recipe:ProductionRecipe)=>recipe==='smash-mechanoid'||recipe==='shred-mechanoid';
 const mechRecipeDescription=(recipe:ProductionRecipe)=>recipe==='smash-mechanoid'?'1 carcasse mécanique entière · Artisanat · 15 acier de base selon efficacité · emplacement d’artisanat à 50 % de vitesse':'1 carcasse mécanique entière · Artisanat · 15 acier de base selon efficacité · atelier d’usinage alimenté';
 
-const artMaterialCount=(recipe:ArtRecipe):number=>recipe==='small-sculpture'?50:100;
+const artMaterialCount=(recipe:ArtRecipe):number=>recipe==='small-sculpture'?50:recipe==='large-sculpture'?100:400;
 const biofuelRecipe=(recipe:ProductionRecipe)=>recipe==='chemfuel-from-wood'||recipe==='chemfuel-from-organics';
 const biofuelRecipeDescription=(recipe:ProductionRecipe)=>recipe==='chemfuel-from-wood'
   ?'70 bois → 35 biocarburants · 200 ticks à vitesse normale · travail Artisanat · raffinerie alimentée'
@@ -96,7 +96,7 @@ export function billControls(station:Structure,send:(command:Command)=>void,read
     if(bill.recipe==='vegetarian-lavish-meal'){const cost=document.createElement('p');cost.className='bill-cost';cost.textContent='25 végétaux ou lait · Cuisine 8';form.append(cost);}
     if(bill.recipe==='cook-carnivore-lavish-meal'){const cost=document.createElement('p');cost.className='bill-cost';cost.textContent='25 viandes crues · Cuisine 8';form.append(cost);}
     if(bill.recipe==='make-advanced-component'){const cost=document.createElement('p'),r=ADVANCED_COMPONENT_REQUIREMENTS;cost.className='bill-cost';cost.textContent=`${r.component} composant · ${r.steel} acier · ${r.plasteel} plastacier · ${r.gold} or · Artisanat ${r.skill}`;form.append(cost);}
-    if(isArtRecipe(bill.recipe)){const cost=document.createElement('p');cost.className='bill-cost';cost.textContent=`${artMaterialCount(bill.recipe)} unités d’un seul matériau · travail Art · qualité selon Artistique`;form.append(cost);}
+    if(isArtRecipe(bill.recipe)){const cost=document.createElement('p');cost.className='bill-cost';cost.textContent=`${artMaterialCount(bill.recipe)} unités d’un seul matériau (×10 en argent ou en or) · travail Art · qualité selon Artistique`;form.append(cost);}
     const fields=new Map<string,HTMLInputElement|HTMLSelectElement>();
     const input=(key:string,label:string,type:string,value:string|boolean)=>{
       const row=document.createElement('label'),field=document.createElement('input');field.type=type;field.dataset.field=key;

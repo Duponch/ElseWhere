@@ -10,7 +10,7 @@ import { blockedCells, canStep, reachableCells, routeToCell, cellIndex } from '.
 import { candidateAccess } from '../src/sim/candidate-access';
 import { clearThrow, recreationSpace } from '../src/sim/recreation-space';
 import { deconstructionCamp, fixtureBuilding } from './scenarios/deconstruction';
-import type { Structure, World } from '../src/sim/types';
+import type { MaterialKind, Structure, World } from '../src/sim/types';
 
 function door(w:World,material:Structure['material']='wood',x=16,z=16):Structure {
   const s:Structure={id:w.nextId++,kind:'door',material,x,z,orientation:0,footprint:'standard',door:newDoorState(w.tick)};w.structures.push(s);return s;
@@ -21,14 +21,14 @@ function until(w:World,predicate:()=>boolean,limit=5000):void {
 }
 function tickTravel(w:World):void {stepWorld(w);}
 
-test('seven material doors build from delivered items, retain policy/save state and deconstruct without becoming furniture',()=>{
+test('every material door builds from delivered items, retain policy/save state and deconstruct without becoming furniture',()=>{
   for(const material of constructionMaterials('door')) {
-    const w=deconstructionCamp(),item=material==='wood'?'wood':material==='steel'?'steel':'blocks';
-    addGroundMaterial(w,item,24,{x:12,z:16},material);
+    const w=deconstructionCamp(),item=(material.endsWith('-blocks')?'blocks':material) as MaterialKind,need=material==='silver'||material==='gold'?250:25;
+    addGroundMaterial(w,item,need-1,{x:12,z:16},material);
     expect(applyCommand(w,{type:'designate',kind:'door',material,x:17,z:16}).ok).toBe(true);
-    expect(constructionRecipe(w.jobs[0]!).ingredients).toEqual([{item:material,quantity:25}]);
+    expect(constructionRecipe(w.jobs[0]!).ingredients).toEqual([{item:material,quantity:need}]);
     // Independent numbers are checked by material below, rather than catalogue order.
-    const work=material==='wood'?60:material==='steel'?85:material==='sandstone-blocks'?439:material==='marble-blocks'?482:524;
+    const work=material==='wood'?60:material==='steel'||material==='silver'?85:material==='gold'?77:material==='plasteel'?187:material==='uranium'?162:material==='jade'?425:material==='sandstone-blocks'?439:material==='marble-blocks'?482:524;
     expect(constructionRecipe(w.jobs[0]!).work).toBe(work);
     stepWorld(w,100);expect(w.structures.length).toBe(0);
     addGroundMaterial(w,item,1,{x:12,z:16},material);until(w,()=>w.structures.length===1);

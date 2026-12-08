@@ -834,6 +834,12 @@ Désinstaller et réinstaller conserve les affectations et leurs places. Ce mod�
 
 Murs, portes, portes automatiques, clôtures, portillons, colonnes, repères d’enclos et pièges à pointes acceptent l’argent, l’or, le plastacier, l’uranium et le jade ; mini-tourelles, mortiers, établis d’art, laboratoires de drogues et boîtes à œufs acceptent les quatre métaux. Choisissez la matière sous l’outil de construction. L’or et l’argent embellissent mais résistent moins ; le plastacier et l’uranium résistent beaucoup plus et ne brûlent pas ; le jade embellit, ne brûle pas, demande un sol solide et se travaille très lentement. Détails : [note du schéma 553](../development/metaux-lampes-553-20261208.md).
 
+Comme dans RimWorld, l’argent et l’or occupent peu de place : il en faut **dix fois plus** que de la quantité de matière indiquée (un mur en or coûte 50 or, un lit d’hôpital en argent 400 argent et 80 acier, un lit royal en or 1 050 or). Leur valeur dans la richesse des pièces suit le même compte.
+
+## Couteaux et sculptures en métal
+
+Le **couteau** se fabrique à l’emplacement d’artisanat ou à la forge dans n’importe quel métal : 30 acier, plastacier ou uranium, ou 300 argent ou or. Une nouvelle facture coche l’acier, le plastacier et l’uranium. Les **sculptures** acceptent aussi l’argent, l’or, le plastacier et l’uranium : une petite sculpture en or demande 500 or et vaut 220 de beauté. Une nouvelle facture de sculpture laisse décochés l’or, l’argent, le plastacier, l’uranium et le jade, comme dans RimWorld : cochez-les pour les employer. Détails : [note du schéma 554](../development/couteau-sculptures-metal-554-20261208.md).
+
 ## Le lit royal
 
 Après **Mobilier complexe**, le **lit royal** demande 100 unités de bois, de métal ou de blocs, **50 or** et **Construction 8** ; sa construction est très longue. C’est un lit à deux places, utilisé comme le lit double, mais beaucoup plus beau (une œuvre en soi pour la pièce), plus confortable et plus reposant. Un lit royal ou double obtenu sans la recherche reste utilisable et déplaçable.

@@ -16,6 +16,7 @@ import {BUILDING_MATERIALS,type ConstructionMaterial} from './building-materials
 import {barricadeStuff382} from './barricade-382.ts';
 import {isBookcaseKind383} from './bookcase-383.ts';
 import type { FloorKind } from './flooring.ts';
+import { stuffCount554 } from './stuff-volume-554.ts';
 import type { Resource, ResourceKind, Structure, StructureKind, Tile } from './types.ts';
 
 /** Core 1.6.4871, StatWorker_MarketValue. These are market values, never
@@ -232,7 +233,7 @@ export function structureRoomMarketValue(structure: Structure): number {
   const barricade=structure.kind==='animal-sleeping-box'||structure.kind==='barricade'||isBookcaseKind383(structure.kind)?barricadeStuff382(material):undefined;
   const factors = (structure.kind==='animal-flap'||structure.kind==='foam-turret')&&material?BUILDING_MATERIALS[material]:barricade?{workFactor:barricade.work,workOffset:barricade.offset}:material ? FURNITURE_MATERIALS[material as keyof typeof FURNITURE_MATERIALS] : undefined;
   if (material && !factors) throw new RangeError(`Unmapped building material: ${material}`);
-  const stuffValue = d.stuff * (material ? MATERIAL_VALUE[material] : UNKNOWN_STUFF_VALUE);
+  const stuffValue = material ? stuffCount554(material,d.stuff) * MATERIAL_VALUE[material] : d.stuff * UNKNOWN_STUFF_VALUE;
   let fixedValue = d.wood * MATERIAL_VALUE.wood + d.steel * MATERIAL_VALUE.steel + d.plasteel * 9 + d.uranium * 6 + d.gold * 10 + d.component * 32 + d.advancedComponent * 200 + (d.barrel ?? 0) * 600;
   if(d.aiCore)fixedValue+=d.aiCore*AI_CORE_CONTENT_298.baseMarketValue;
   if(d.cloth)fixedValue+=d.cloth*MATERIAL_VALUE.cloth;

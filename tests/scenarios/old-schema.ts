@@ -264,6 +264,12 @@ function strip(value:unknown,version:number):void {
     const filters=o.filters as Record<string,unknown>;
     delete filters.silver;delete filters.gold;delete filters.uranium;
   }
+  // Schema 554: the knife takes every metal, sculptures the four other metals.
+  if(version<554&&o.filters&&typeof o.filters==='object'&&!Array.isArray(o.filters)){
+    const filters=o.filters as Record<string,unknown>;
+    if(o.recipe==='make-plasteel-knife'){delete filters.steel;delete filters.uranium;delete filters.silver;delete filters.gold;}
+    if(o.recipe==='small-sculpture'||o.recipe==='large-sculpture'||o.recipe==='grand-sculpture'){delete filters.silver;delete filters.gold;delete filters.plasteel;delete filters.uranium;}
+  }
   if(version<506){delete o.birthLastName506;delete o.marriageName506;}
   if(version<NATIVE_STARTING_HUMAN_SCHEMA_496&&typeof o.name==='string'&&typeof o.nativeHuman==='object'&&o.nativeHuman!==null){
     const identity=o.nativeHuman as NativeHumanIdentity256;

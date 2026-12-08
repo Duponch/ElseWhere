@@ -268,7 +268,8 @@ describe('the research view reads the simulation’s prerequisites (one source)'
       'precision-rifling':[['gas-operation','microelectronics'],[]],'medicine-production':[['drug-production','microelectronics'],[]],
       'plate-armor':[['smithing','complex-clothing'],[]],'packaged-survival-meals':[['nutrient-paste'],[]],'gun-turrets':[['blowback-operation'],[]],
     };
-    const adaptations:Readonly<Partial<Record<ResearchProject,string>>>={'hospital-bed':'sterile-materials','packaged-survival-meals':'nutrient-paste'};
+    // Since schema 530 both former adaptations (hospital bed, survival meals) follow Core exactly.
+    const adaptations:Readonly<Partial<Record<ResearchProject,string>>>={};
     for(const [project,[visible,hidden]] of Object.entries(core) as [ResearchProject,readonly [readonly string[],readonly string[]]][]){
       const table=RESEARCH_PREREQUISITES[project],omitted=adaptations[project];
       expect(table.visible,project).toEqual(visible.filter(p=>p!==omitted));

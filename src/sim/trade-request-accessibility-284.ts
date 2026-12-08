@@ -28,6 +28,7 @@ import {isSpearItem272,spearMaterial272,spearUnits272} from './spear-content-272
 import type {PackedFurniture} from './furniture-rules.ts';
 import type {CampaignState} from './world-map-state.ts';
 import type {ItemId} from './items.ts';
+import {METAL_CRAFTS_SCHEMA_554} from './stuff-volume-554.ts';
 import type {MaterialPile,Pawn,Resource,Structure,World} from './types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 
@@ -140,6 +141,8 @@ export function captureTradeRequestAvailability284(root:CampaignState,home:World
   for(const e of TRADE_REQUEST_CONTENT_284)for(const r of e.recipes){
    // The flak pants recipe exists from schema 375: older maps never count it.
    if(!totals.has(e.family)||r.recipe==='make-flak-pants'&&!isFlakPantsSchema375(Number(map.schemaVersion)))continue;
+   // Before schema 554 the knife was made of plasteel only.
+   if(r.recipe==='make-plasteel-knife'&&Number(map.schemaVersion)<METAL_CRAFTS_SCHEMA_554&&!present.has('plasteel'))continue;
    if(!stationAccepts(s,r.recipe)||!r.research.every(key=>key==='completedAt'?map.research?.completedAt!==undefined:map.research?.[key]?.completedAt!==undefined)
     ||!r.ingredientGroups.every(g=>g.some(item=>present.has(item))))continue;
    const quantity=Math.floor(crafters*27000/r.workCore)*r.outputUnits;

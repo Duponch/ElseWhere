@@ -34,12 +34,12 @@ describe('schema 553: precious metals and jade in the stuffable buildings', () =
     expect(constructionRecipe(thing('mini-turret','steel'))).toMatchObject({ingredients:[{item:'steel',quantity:100},{item:'component',quantity:3}],coreWork:1800});
     expect(constructionRecipe(thing('mortar','steel'))).toMatchObject({ingredients:[{item:'steel',quantity:50},{item:'component',quantity:6},{item:'reinforced-barrel',quantity:1}],coreWork:2000});
     expect(constructionRecipe(thing('art-bench','steel')).ingredients).toEqual([{item:'steel',quantity:125}]);
-    expect(constructionRecipe(thing('wall','gold'))).toMatchObject({ingredients:[{item:'gold',quantity:5}],coreWork:122});
+    expect(constructionRecipe(thing('wall','gold'))).toMatchObject({ingredients:[{item:'gold',quantity:50}],coreWork:122});
     expect(constructionRecipe(thing('wall','jade'))).toMatchObject({ingredients:[{item:'jade',quantity:5}],coreWork:675});
-    expect(constructionRecipe(thing('mini-turret','gold')).ingredients).toEqual([{item:'gold',quantity:30},{item:'steel',quantity:70},{item:'component',quantity:3}]);
+    expect(constructionRecipe(thing('mini-turret','gold')).ingredients).toEqual([{item:'gold',quantity:300},{item:'steel',quantity:70},{item:'component',quantity:3}]);
     expect(constructionRecipe(thing('autodoor','plasteel'))).toMatchObject({ingredients:[{item:'plasteel',quantity:25},{item:'steel',quantity:40},{item:'component',quantity:2}],coreWork:2420});
     expect(constructionRecipe(thing('drug-lab','uranium')).ingredients).toEqual([{item:'uranium',quantity:50},{item:'steel',quantity:75},{item:'component',quantity:6}]);
-    expect(constructionRecipe(thing('mortar','silver')).ingredients).toEqual([{item:'silver',quantity:50},{item:'component',quantity:6},{item:'reinforced-barrel',quantity:1}]);
+    expect(constructionRecipe(thing('mortar','silver')).ingredients).toEqual([{item:'silver',quantity:500},{item:'component',quantity:6},{item:'reinforced-barrel',quantity:1}]);
   });
 
   it('derives hit points, fire, beauty, support and value as Core does', () => {
@@ -57,7 +57,7 @@ describe('schema 553: precious metals and jade in the stuffable buildings', () =
   it('builds a gold wall from delivered gold and reloads it', () => {
     const w=deconstructionCamp(2);
     for(const p of w.pawns)p.skills.construction={level:8,xp:0,dailyXp:0,passion:0};
-    addGroundMaterial(w,'gold',5,{x:12,z:16},'gold');
+    addGroundMaterial(w,'gold',50,{x:12,z:16},'gold');
     expect(applyCommand(w,{type:'designate',kind:'wall',material:'gold',x:17,z:18}).ok).toBe(true);
     for(let n=0;n<4000&&w.structures.length===0;n++)stepWorld(w);
     const wall=w.structures.find(s=>s.kind==='wall')!;

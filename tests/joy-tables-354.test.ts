@@ -68,9 +68,9 @@ describe('Core Metallic Stuff for recreation furniture',()=>{
    {item:'plasteel',quantity:80},{item:'cloth',quantity:80},{item:'wood',quantity:30},
   ],coreWork:26400,work:2640});
   expect(constructionRecipe(poker)).toEqual({ingredients:[
-   {item:'gold',quantity:50},{item:'cloth',quantity:50},{item:'wood',quantity:25},
+   {item:'gold',quantity:500},{item:'cloth',quantity:50},{item:'wood',quantity:25},
   ],coreWork:9000,work:900});
-  expect(constructionMaterialLines(poker).map(({item,required})=>[item,required])).toEqual([['gold',50],['cloth',50],['wood',25]]);
+  expect(constructionMaterialLines(poker).map(({item,required})=>[item,required])).toEqual([['gold',500],['cloth',50],['wood',25]]);
   expect(constructionThingLabel('Table de poker',poker)).toBe('Table de poker en or');
   expect(structureMaxHp(billiards)).toBe(700);
   expect(structureFlammability(billiards)).toBe(0);

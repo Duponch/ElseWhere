@@ -1,4 +1,5 @@
 import {expect,it} from 'vitest';
+import {stuffCount554} from '../src/sim/stuff-volume-554';
 import {readFileSync} from 'node:fs';
 import {createWorld,applyCommand,stepWorld} from '../src/sim/engine';
 import {constructionMaterials,constructionRecipe,validConstructionMaterial} from '../src/sim/construction-materials';
@@ -25,7 +26,7 @@ it('has the genuine twelve Core Stuff variants, HP, work, beauty, fire, support 
  expect(constructionMaterials('barricade')).toHaveLength(12);
  for(const material of constructionMaterials('barricade')){
    expect(validConstructionMaterial('barricade',material,381)).toBe(false);
-   expect(constructionRecipe({kind:'barricade',material}).ingredients).toEqual([{item:material,quantity:5}]);
+   expect(constructionRecipe({kind:'barricade',material}).ingredients).toEqual([{item:material,quantity:stuffCount554(material,5)}]);
  }
  expect(validConstructionMaterial('barricade','cloth',382)).toBe(false);expect(validConstructionMaterial('wall','plasteel',382)).toBe(false);
  const b={id:1,kind:'barricade',x:20,z:20,orientation:0,footprint:'standard',material:'wood'} as Structure;

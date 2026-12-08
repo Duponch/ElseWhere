@@ -5,6 +5,7 @@ import {additionalWorkbenchStuff483} from './workbench-stuff-483.ts';
 import {additionalStuff553,STUFF_BUILDINGS_SCHEMA_553} from './stuff-buildings-553.ts';
 import {furnitureMetalMaxHp474,isFurnitureMetal474} from './furniture-stats.ts';
 import {STARTING_PACKED_SCHEMA_514} from './starting-packed-content-514.ts';
+import {stuffCount554} from './stuff-volume-554.ts';
 import type {Cell} from './types.ts';
 export const ANCIENT_MONUMENT_KINDS_256=Object.freeze(['column','urn','stele-large','stele-grand','sarcophagus'] as const);
 export type AncientMonumentKind256=typeof ANCIENT_MONUMENT_KINDS_256[number];
@@ -42,7 +43,7 @@ export function ancientNeutralMaxHp256(kind:AncientMonumentKind256|'wall'|'door'
 export function ancientMonumentRecipe256(kind:AncientMonumentKind256,material:ConstructionMaterial) {
  if(!ancientMonumentMaterial256(kind,material,STARTING_PACKED_SCHEMA_514)&&!additionalWorkbenchStuff483(kind,material)&&!additionalStuff553(kind,material))throw Error('Invalid actual ancient recipe');
  const d=ANCIENT_MONUMENT_DEFS_256[kind],s=BUILDING_MATERIALS[material],coreWork=Math.round(d.coreWork*s.workFactor+s.workOffset);
- return {ingredients:[{item:material,quantity:d.cost}],work:Math.ceil(coreWork/10),coreWork};
+ return {ingredients:[{item:material,quantity:stuffCount554(material,d.cost)}],work:Math.ceil(coreWork/10),coreWork};
 }
 /** GenAdj odd/even occupancy, not the historical table-square anchor. */
 export function ancientMonumentCells256(kind:AncientMonumentKind256,position:Cell,orientation=0):Cell[] {

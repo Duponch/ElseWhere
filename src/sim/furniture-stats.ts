@@ -123,7 +123,7 @@ export const SCULPTURE_DEFINITIONS=Object.freeze({
   'large-sculpture':Object.freeze({stuff:100,coreWorkToMake:30000,maxHitPoints:150,beauty:100}),
 });
 export type SculptureKind=keyof typeof SCULPTURE_DEFINITIONS;
-export type SculptureMaterial=Extract<FurnitureMaterial,'jade'|'wood'|'steel'|'granite-blocks'|'limestone-blocks'|'marble-blocks'|'sandstone-blocks'|'slate-blocks'>;
+export type SculptureMaterial=Extract<FurnitureMaterial,'jade'|'wood'|'steel'|'granite-blocks'|'limestone-blocks'|'marble-blocks'|'sandstone-blocks'|'slate-blocks'|'silver'|'gold'|'plasteel'|'uranium'>;
 /** WorkToMake and Beauty are not the WorkToBuild/Beauty factors of ordinary
  * furniture. Core stones have no WorkToMake offset. */
 export const SCULPTURE_MATERIALS:Readonly<Record<SculptureMaterial,Readonly<{makeFactor:number;beautyFactor:number;beautyOffset:number}>>>=Object.freeze({
@@ -135,6 +135,11 @@ export const SCULPTURE_MATERIALS:Readonly<Record<SculptureMaterial,Readonly<{mak
   'granite-blocks':Object.freeze({makeFactor:1.3,beautyFactor:1,beautyOffset:0}),
   'limestone-blocks':Object.freeze({makeFactor:1.3,beautyFactor:1,beautyOffset:0}),
   'slate-blocks':Object.freeze({makeFactor:1.3,beautyFactor:1.1,beautyOffset:0}),
+  // Schema 554: Core Metallic stuff (Items_Resource_Stuff WorkToMake/Beauty).
+  silver:Object.freeze({makeFactor:1,beautyFactor:2,beautyOffset:6}),
+  gold:Object.freeze({makeFactor:.9,beautyFactor:4,beautyOffset:20}),
+  plasteel:Object.freeze({makeFactor:2.2,beautyFactor:1,beautyOffset:0}),
+  uranium:Object.freeze({makeFactor:1.9,beautyFactor:.5,beautyOffset:0}),
 });
 export const isSculptureKind=(value:unknown):value is SculptureKind=>typeof value==='string'&&Object.hasOwn(SCULPTURE_DEFINITIONS,value);
 export const isSculptureMaterial=(value:unknown):value is SculptureMaterial=>typeof value==='string'&&Object.hasOwn(SCULPTURE_MATERIALS,value);
@@ -142,7 +147,8 @@ export function sculptureWorkToMakeCore(kind:SculptureKind,materialName:Sculptur
   return SCULPTURE_DEFINITIONS[kind].coreWorkToMake*SCULPTURE_MATERIALS[materialName].makeFactor;
 }
 export function sculptureMaxHitPoints(kind:SculptureKind,materialName:SculptureMaterial):number {
-  return Math.round(SCULPTURE_DEFINITIONS[kind].maxHitPoints*FURNITURE_MATERIALS[materialName].hitPointsFactor);
+  const base=SCULPTURE_DEFINITIONS[kind].maxHitPoints;
+  return isFurnitureMetal474(materialName)?furnitureMetalMaxHp474(base,materialName):Math.round(base*FURNITURE_MATERIALS[materialName].hitPointsFactor);
 }
 /** StatWorker applies stuff offset before quality. Above 100 Beauty it rounds
  * to the nearest multiple of five using Core's midpoint-to-even rule. */

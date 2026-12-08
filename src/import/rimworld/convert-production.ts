@@ -228,11 +228,11 @@ export function importUnfinishedWorks(ctx:ImportContext):void{
    if(!recipe&&name?.includes('BreachAxe'))notes.def('production',t.def,'dropped',name,'Hache de brèche : recette et ouvrage correspondants absents du modèle actuel.',1,'model');
    else lost('Recette, auteur ou progression non représenté.');continue;
   }
-  const parts:{item:ItemId;quantity:number}[]=[];let valid=true,split=false,ingredientAdapted=!!(mapped&&!isDropped(mapped)&&mapped.adapt);
+  const parts:{item:ItemId;quantity:number}[]=[];let valid=true,split=false,ingredientAdapted=!!(mapped&&!isDropped(mapped)&&mapped.adapt),ingredientsAdapted=false;
   for(const ingredient of listItems(t.node,'ingredients')){
    const im=lookup(ITEM_MAP,text(ingredient,'def'));const quantity=num(ingredient,'stackCount')??1;
    if(!im||isDropped(im)||quantity<1||!Number.isSafeInteger(quantity)){valid=false;break;}
-   ingredientAdapted||=!!im.adapt;const limit=recipe==='make-flak-helmet'&&w.schemaVersion>=FLAK_HELMET_CRAFTING_SCHEMA_508?ITEM_DEFINITIONS[im.to].stackLimit:Math.min(75,ITEM_DEFINITIONS[im.to].stackLimit);
+   ingredientAdapted||=!!im.adapt;ingredientsAdapted||=!!im.adapt;const limit=recipe==='make-flak-helmet'&&w.schemaVersion>=FLAK_HELMET_CRAFTING_SCHEMA_508?ITEM_DEFINITIONS[im.to].stackLimit:Math.min(75,ITEM_DEFINITIONS[im.to].stackLimit);
    if(quantity>limit)split=true;
    let left=quantity;while(left>0){parts.push({item:im.to,quantity:Math.min(limit,left)});left-=Math.min(limit,left);}
   }
@@ -243,6 +243,10 @@ export function importUnfinishedWorks(ctx:ImportContext):void{
   const bound={authorId,...billId!==undefined?{billId}:{}};
   const homogeneous=(material:ItemId)=>parts.length>0&&parts.every(p=>p.item===material);
   const itemParts=parts.map(p=>p.quantity);
+  // Metallic stuff stays itself in a workpiece (554): only buildings without
+  // that stuff fall back to steel, so the source metal is no substitute.
+  const artStuff=stuff?.metal&&isArtMaterial(stuff.metal,w.schemaVersion)?stuff.metal:stuff?.construction;
+  if(stuff?.metal&&(t.def==='UnfinishedSculpture'&&isArtRecipe(recipe)&&artStuff===stuff.metal||isSmithingRecipe267(recipe)))ingredientAdapted=ingredientsAdapted;
   const candidate=(item:ItemId,work:Partial<MaterialPile>,validShape:(p:Record<string,unknown>,version:number)=>boolean)=>{
    const p:MaterialPile={id:w.nextId,item,kind:'unfinished',quantity:1,owner,...work};
    if(validShape(p as unknown as Record<string,unknown>,w.schemaVersion))pile=p;
@@ -251,8 +255,8 @@ export function importUnfinishedWorks(ctx:ImportContext):void{
    const material=stuff.apparel as import('../../sim/production-recipes.ts').TailoringMaterial;
    const item=unfinishedItem(recipe),units=PRODUCTION_RECIPES[recipe].units;
    const progress=progressAt(productionWorkTotal(recipe));if(progress!==undefined)candidate(item,{unfinished:{recipe,...bound,material,units,parts:itemParts,progress}},validUnfinishedShape);
-  }else if(t.def==='UnfinishedSculpture'&&isArtRecipe(recipe)&&isArtMaterial(stuff?.construction,w.schemaVersion)&&homogeneous(stuff!.construction!)){
-   const material=stuff!.construction!,progress=progressAt(artWorkTotal(recipe,material));if(progress!==undefined)candidate('unfinished-sculpture',{artWork:{recipe,material,...bound,parts:itemParts,progress}},validArtWorkShape);
+  }else if(t.def==='UnfinishedSculpture'&&isArtRecipe(recipe)&&isArtMaterial(artStuff,w.schemaVersion)&&homogeneous(artStuff)){
+   const material=artStuff,progress=progressAt(artWorkTotal(recipe,material));if(progress!==undefined)candidate('unfinished-sculpture',{artWork:{recipe,material,...bound,parts:itemParts,progress}},validArtWorkShape);
   }else if(isSmithingRecipe267(recipe)){
    const material=stuff?.metal??(recipe==='make-club'?stuff?.construction:undefined);
    if(!smithingMaterialAllowed267(recipe,material)||!homogeneous(material)){lost('Matière ou composants incompatibles avec l’ouvrage.');continue;}

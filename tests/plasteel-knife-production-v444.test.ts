@@ -55,7 +55,7 @@ function prepared(kind:'crafting-spot'|'fueled-smithy'|'electric-smithy'='crafti
 test('a novice hauls finite plaststeel to a real crafting spot, earns an author-bound workpiece and resumes the same knife through storage and equip',()=>{
  const {w,p,s,b}=prepared();
  expect(w.research).toEqual({project:null,points:0});expect(productionResearchUnlocked(w,b.recipe)).toBe(true);
- expect(productionWorkerQualified(p,b.recipe)).toBe(true);expect(b.filters).toEqual({plasteel:true});
+ expect(productionWorkerQualified(p,b.recipe)).toBe(true);expect(b.filters).toEqual({steel:true,plasteel:true,uranium:true,silver:false,gold:false});
  until(w,()=>!!p.cooking?.ingredients.some(i=>i.stage==='held'));
  const carried=w.piles.find(q=>q.owner.type==='pawn'&&q.owner.pawnId===p.id)!;
  expect(carried).toMatchObject({item:'plasteel',quantity:Math.min(30,carryStackLimit379(w,p,'plasteel'))});
@@ -131,7 +131,7 @@ test('short, forbidden, unreachable or explicitly excluded plaststeel never rese
  command(w,{type:'material-forbid',pileId:raw.id,forbidden:true});noOrder();
  command(w,{type:'material-forbid',pileId:raw.id,forbidden:false});
  command(w,{type:'bill-update',structureId:s.id,billId:b.id,settings:{...b,filters:{plasteel:false}}});noOrder();
- const before=serializeWorld(w);expect(applyCommand(w,{type:'bill-update',structureId:s.id,billId:b.id,settings:{...b,filters:{plasteel:true,steel:true}}}).ok).toBe(false);expect(serializeWorld(w)).toBe(before);
+ const before=serializeWorld(w);expect(applyCommand(w,{type:'bill-update',structureId:s.id,billId:b.id,settings:{...b,filters:{plasteel:true,wood:true}}}).ok).toBe(false);expect(serializeWorld(w)).toBe(before);
  command(w,{type:'bill-update',structureId:s.id,billId:b.id,settings:{...b,filters:{plasteel:true}}});
  // Prepared solid enclosure around the existing source; no quantity or owner
  // is moved and no reserved job is manufactured to hide the lost route.
@@ -140,7 +140,8 @@ test('short, forbidden, unreachable or explicitly excluded plaststeel never rese
  noOrder();expect(quantity(w,'plasteel')).toBe(30);expect(quantity(w,'unfinished-knife')).toBe(0);
  expect(stationAccepts({kind:'machining-table'},'make-plasteel-knife')).toBe(false);
  expect(smithingWorkTotal267('make-plasteel-knife','plasteel')).toBe(3_960_000);
- expect(smithingMaterialFromIngredients267('make-plasteel-knife',[{item:'steel',quantity:30}])).toBeUndefined();
+ expect(smithingMaterialFromIngredients267('make-plasteel-knife',[{item:'steel',quantity:30}])).toBe('steel');
  expect(smithingMaterialFromIngredients267('make-plasteel-knife',[{item:'plasteel',quantity:29},{item:'steel',quantity:1}])).toBeUndefined();
- expect(newCookingBill(500,'make-plasteel-knife').filters).toEqual({plasteel:true});
+ expect(newCookingBill(500,'make-plasteel-knife').filters).toEqual({steel:true,plasteel:true,uranium:true,silver:false,gold:false});
+ expect(newCookingBill(500,'make-plasteel-knife',553).filters).toEqual({plasteel:true});
 });

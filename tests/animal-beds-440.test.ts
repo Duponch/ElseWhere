@@ -38,7 +38,7 @@ function until(w:World,predicate:()=>boolean,max=180){for(let i=0;i<max&&!predic
 
 it('uses Core costs, stuff, work, pass-through flags, hit points and packed masses',()=>{
  expect(constructionRecipe({kind:'animal-sleeping-box',material:'wood'})).toMatchObject({ingredients:[{item:'wood',quantity:25}],coreWork:126,work:13});
- expect(constructionRecipe({kind:'animal-sleeping-box',material:'gold'})).toMatchObject({ingredients:[{item:'gold',quantity:25}],coreWork:162});
+ expect(constructionRecipe({kind:'animal-sleeping-box',material:'gold'})).toMatchObject({ingredients:[{item:'gold',quantity:250}],coreWork:162});
  expect(constructionRecipe({kind:'animal-bed',material:'cloth'})).toMatchObject({ingredients:[{item:'cloth',quantity:40}],coreWork:400,work:40});
  expect(constructionMaterials('animal-sleeping-box')).toContain('uranium');expect(constructionMaterials('animal-bed')).toContain('devilstrand');
  expect(validConstructionMaterial('animal-bed','wood')).toBe(false);expect(validConstructionMaterial('animal-sleeping-box','cloth')).toBe(false);

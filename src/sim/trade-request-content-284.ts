@@ -80,9 +80,9 @@ export const TRADE_REQUEST_CONTENT_284:readonly TradeRequestContent284[]=Object.
  entry('duster',textiles('duster'),196,2,[recipe('duster',10000,[APPAREL_MATERIALS],['completedAt'])],'Cache-poussières'),
  entry('parka',textiles('parka'),188.8,2,[recipe('parka',8000,[APPAREL_MATERIALS])],'Parkas'),
  entry('tuque',textiles('tuque'),44.32,.07,[recipe('tuque',1200,[['cloth','muffalo-wool',...FABRIC_TEXTILES308,'devilstrand',...SPACER_FABRICS_383]],['completedAt'])],'Tuques'),
- // Only the represented plasteel knife route is admitted locally. The native
+ // Core MeleeWeapon_Knife: any Metallic stuff (schema 554). The native
  // family's default-stuff work is steel1800, not plasteel3960.
- entry('knife',['plasteel-knife'],66.48,.5,[recipe('make-plasteel-knife',1800,[['plasteel']])],'Couteaux'),
+ entry('knife',smith('make-plasteel-knife'),66.48,.5,[recipe('make-plasteel-knife',1800,[metals])],'Couteaux'),
  entry('mace',smith('make-mace'),121.6,1.25,[recipe('make-mace',6000,[smithingMaterials267('make-mace')],['smithing'])],'Masses'),
  entry('longsword',smith('make-longsword'),264.8,2,[recipe('make-longsword',18000,[smithingMaterials267('make-longsword')],['longBlades'])],'Épées longues'),
  entry('spear',smith('make-spear'),193.2,2,[recipe('make-spear',12000,[smithingMaterials267('make-spear')],['longBlades'])],'Lances'),
