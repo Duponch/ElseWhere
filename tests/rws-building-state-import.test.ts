@@ -82,8 +82,12 @@ describe('RWS physical building state',()=>{
  });
  it('retains the wind cache, cut intent and barrel owner rather than treating them as fresh construction',()=>{
   const ctx=context();
-  const wind=make(ctx,'WindTurbine','wind-turbine','<cachedPowerOutput>547.288025</cachedPowerOutput><updateCounter>20</updateCounter><autoCutFilter><allowedDefs><li>Plant_TreeOak</li></allowedDefs></autoCutFilter>');
-  expect(wind.wind).toEqual({cachedWatts:547,updateCounter:2,autoCut:true});
+  // CompAutoCut saves its switch apart from the filter: a filter alone (the
+  // default when the switch was never turned on) does not cut.
+  const wind=make(ctx,'WindTurbine','wind-turbine','<cachedPowerOutput>547.288025</cachedPowerOutput><updateCounter>20</updateCounter><autoCut>True</autoCut><autoCutFilter><allowedDefs><li>Plant_TreeOak</li></allowedDefs></autoCutFilter>');
+  expect(wind.wind).toEqual({cachedWatts:547,updateCounter:2,autoCut:true,allowed562:['Plant_TreeOak']});
+  const off=make(ctx,'WindTurbine','wind-turbine','<autoCutFilter><allowedDefs><li>Plant_TreeOak</li><li>Plant_TreePoplar</li></allowedDefs></autoCutFilter>');
+  expect(off.wind?.autoCut).toBe(false);expect(off.wind?.allowed562).toEqual(['Plant_TreeOak','Plant_TreePoplar']);
   const barrel=make(ctx,'FermentingBarrel','fermenting-barrel','<wortCount>8</wortCount><progress>0.7</progress><ruinedPercent>0.14</ruinedPercent>');
   expect(barrel.fermentation).toEqual({wort:8,progress:.7,ruin:.14});
  });

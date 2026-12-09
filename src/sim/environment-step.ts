@@ -26,14 +26,14 @@ export function adoptEnvironment(world:World):boolean {
 
 /** Weather events mutate the physical world before actors make decisions.
  * Keep the layout current after a fire removes an enclosing structure. */
-export function advanceSurfaceWeather(world:World,chop:(cell:Cell)=>void):void {
+export function advanceSurfaceWeather(world:World,designate:(cell:Cell,kind:'chop'|'cut')=>void):void {
   if(world.weather)advanceWeather(world,{outsideTemperature:outdoorTemperature(world),rainfall:siteClimateDefinition(world).rainfall,
     fireDanger:()=>fireDanger(world),lightning:(cell,coreTick)=>{igniteLightning(world,cell,coreTick);}});
   advanceFlashstorm(world,(cell,coreTick)=>{
     world.weather!.lightningCount++;world.weather!.lastLightning={...cell,coreTick};
     igniteLightning(world,cell,coreTick);
   });
-  if(world.wind)advanceWind(world,chop);
+  if(world.wind)advanceWind(world,designate);
 }
 export function advanceSurfaceTemperature(world:World,layout:ThermalLayout,providedLight?:LightReader):ThermalLayout {
   const light=providedLight??(()=>sharedLightEnvironmentCache(world).read(world));

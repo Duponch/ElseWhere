@@ -1,3 +1,5 @@
+import {WIND_AUTO_CUT_SCHEMA_562,WIND_BLOCKING_PLANTS_562} from '../../sim/wind-auto-cut-562.ts';
+import {isPenCutDef407} from '../../sim/pen-settings-407.ts';
 /** Physical state on the source building itself, not a generated replacement.
  * Elapsed Core times are rebased to the current local clock; references to
  * pawns/contents are deliberately handled by their real owner importers. */
@@ -136,10 +138,18 @@ export function importBuildingSnapshot(ctx:ImportContext,t:RwsThing,s:Structure)
    if(s.wind.cachedWatts!==watts)notes.def('buildings','Puissance éolienne en cache','adapted',undefined,'Les watts sont entiers dans Elsewhere.');
   }
   if(counter!==undefined){s.wind.updateCounter=clamp(Math.floor(counter/10),0,24);}
+  // CompAutoCut saves the switch (autoCut, false when absent) apart from its
+  // filter; a filter alone never switches the cutting on.
+  s.wind.autoCut=text(t.node,'autoCut')==='True';
   const filter=child(t.node,'autoCutFilter');
-  if(filter){
-   s.wind.autoCut=items(filter,'allowedDefs').some(n=>/^Plant_(Tree|Timbershroom)/.test(text(n)??''));
-   if(s.wind.autoCut)notes.def('buildings','Coupe automatique éolienne','adapted',undefined,'Activation reprise ; sélection détaillée des arbres indisponible.');
+  if(filter&&filter.attrs?.IsNull!=='True'){
+   const defs=items(filter,'allowedDefs').map(n=>(text(n)??'').trim()),allowed=[...new Set(defs.filter(isPenCutDef407))].sort();
+   const lost=defs.length!==allowed.length;
+   if(w.schemaVersion>=WIND_AUTO_CUT_SCHEMA_562){
+    const standard=allowed.length===WIND_BLOCKING_PLANTS_562.size&&allowed.every(d=>WIND_BLOCKING_PLANTS_562.has(d));
+    if(!standard)s.wind.allowed562=allowed;
+    notes.def('buildings','Filtre de coupe éolienne',lost?'adapted':'exact','coupe automatique éolienne',lost?'Certaines plantes autorisées ne poussent pas dans le catalogue local.':undefined);
+   }else notes.def('buildings','Filtre de coupe éolienne','dropped',undefined,'Filtre de coupe non représentable avant le schéma 562.');
   }
  }
  if(s.fermentation){

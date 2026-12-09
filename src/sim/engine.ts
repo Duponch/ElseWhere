@@ -1541,7 +1541,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     if(world.schemaVersion>=482&&world.tick%100===0)advanceAssistIncidents482(world);
     advanceToxicFalloutEnvironment294(world);
     const beforeWeather=world.structures;
-    advanceSurfaceWeather(world,cell=>{const c={type:'designate' as const,kind:'chop' as const,...cell};if(canDesignate(world,c).ok)applyLocalCommand(world,c);});
+    advanceSurfaceWeather(world,(cell,kind)=>{const c={type:'designate' as const,kind,x:cell.x,z:cell.z};if(canDesignate(world,c).ok)applyLocalCommand(world,c);});
     if(world.schemaVersion>=407&&world.tick%250===0)advancePenCut407(world,(cell,kind)=>{
       const c={type:'designate' as const,kind,x:cell.x,z:cell.z};if(canDesignate(world,c).ok)applyLocalCommand(world,c);
     });

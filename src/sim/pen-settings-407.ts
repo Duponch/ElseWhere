@@ -1,6 +1,7 @@
 import {penRegion} from './animal-pens.ts';
 import {resourceAt} from './farming.ts';
 import {STARTING_PLACE_PLANTS_256} from './starting-place-facts-256.ts';
+import {plantCoreDef562} from './plant-core-def-562.ts';
 import {structureById,structuresOfKind} from './structure-navigation.ts';
 import {targetBuildingPlayerUse263} from './world-target-building-263.ts';
 import type {Cell,CommandResult,World} from './types.ts';
@@ -55,7 +56,7 @@ export function advancePenCut407(world:World,designate:(cell:Cell,kind:'cut'|'ch
     for(const index of region.cells){
       const plant=resourceAt(world,index);
       if(!plant||plant.sown291)continue;
-      const def=plant.species==='timbershroom'?'Plant_Timbershroom':plant.species?(STARTING_PLACE_PLANTS_256 as Readonly<Record<string,{defId:string}|undefined>>)[plant.species]?.defId:undefined;
+      const def=world.schemaVersion>=562?plantCoreDef562(plant):plant.species==='timbershroom'?'Plant_Timbershroom':plant.species?(STARTING_PLACE_PLANTS_256 as Readonly<Record<string,{defId:string}|undefined>>)[plant.species]?.defId:undefined;
       if(def&&isPenCutDef407(def)&&(allowed?allowed.has(def):defaultCut407(def)))designate(plant,plant.kind==='tree'?'chop':'cut');
     }
   }
