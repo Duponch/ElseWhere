@@ -24,11 +24,11 @@ export function validHumanBodyShape(v:unknown,version:number,tick:number,medical
       :int(v.pileId,1)&&v.rot===undefined&&(v.lostAt===undefined||int(v.lostAt,Number(v.observedAt),tick)));
 }
 export function validHumanCorpseShape(v:unknown,version:number,tick:number):boolean {
-  return version>=89&&object(v)&&keys(v,['pawnId','nextBileTick'])&&int(v.pawnId,1)
+  return version>=89&&object(v)&&keys(v,['pawnId','nextBileTick',...(version>=561?['sarcophagus561']:[])])&&int(v.pawnId,1)&&(v.sarcophagus561===undefined||v.sarcophagus561===true)
     &&(v.nextBileTick===undefined||int(v.nextBileTick,0,Math.min(Number.MAX_SAFE_INTEGER,tick+6000)));
 }
-export function validGraveShape(v:unknown,version:number):boolean {
-  return version>=89&&object(v)&&keys(v,['corpseId','assignedPawnId','colonists','strangers'])
+export function validGraveShape(v:unknown,version:number,kind?:unknown):boolean {
+  return version>=89&&object(v)&&keys(v,['corpseId','assignedPawnId','colonists','strangers',...(version>=561&&(kind===undefined||kind==='sarcophagus')?['everFilled561']:[])])&&(v.everFilled561===undefined||v.everFilled561===true)
     &&typeof v.colonists==='boolean'&&typeof v.strangers==='boolean'
     &&(v.corpseId===undefined||int(v.corpseId,1))&&(v.assignedPawnId===undefined||int(v.assignedPawnId,1));
 }
@@ -74,7 +74,7 @@ export function validateBurials(w:World,version:number,ids?:Set<number>):string[
   }
   for(const s of w.structures){
     if(!isBurialContainer256(s.kind,version)){if(s.grave!==undefined)errors.push('Unexpected grave state.');continue;}
-    if(!validGraveShape(s.grave,version)){errors.push('Invalid grave state.');continue;}
+    if(!validGraveShape(s.grave,version,s.kind)||s.grave?.corpseId!==undefined&&s.kind==='sarcophagus'&&version>=561&&!s.grave.everFilled561){errors.push('Invalid grave state.');continue;}
     const g=s.grave!;
     if(g.assignedPawnId!==undefined){
       const p=people.get(g.assignedPawnId);if(!p||!isColonist(p)||p.body?.lostAt!==undefined||assigned.has(p.id))errors.push('Invalid or repeated grave assignment.');else assigned.add(p.id);

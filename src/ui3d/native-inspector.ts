@@ -214,6 +214,22 @@ let healthPane: 'overview' | 'operations' = 'overview';
 const logFilter = { all: false, social: true, combat: true };
 let portraitClothed = true;
 let inspectorInteractionRevision=0;
+
+/** ITab_Art: title, author and description of a building's or weapon's art. */
+function pushArtTab(tabs:PaneTab[],world:World,art:import('../sim/art-provenance-391.ts').ArtProvenance|undefined):void {
+  const inscription=art?.inscription391;
+  if(!inscription||!(inscription.title||inscription.author||world.schemaVersion>=408&&inscription.taleRef))return;
+  tabs.push({id:'art-inscription',label:'Art',hint:'Titre et signature de l’œuvre.',width:300,height:340,margin:10,
+    rows:()=>{
+      const description=world.schemaVersion>=408?artDescription408(world.history407,inscription):undefined;
+      return [
+        ...inscription.title?[row('art-title','Titre',inscription.title)]:[],
+        ...inscription.author?[row('art-author','Auteur',inscription.author)]:[],
+        ...description?[row('art-description',description)]:[],
+      ];
+    }});
+}
+
 export function setNativeInspectorTab(value:string):void {
   if(value!=='none'&&!tabs.some(([tab])=>tab===value)&&!THING_TAB_IDS.includes(value)
     &&!currentPaneSpec()?.tabs?.some(tab=>tab.id===value))return;
@@ -994,18 +1010,7 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
     rows.push(row('structure-orientation', 'Orientation', String(structure.orientation)));
     if (structure.material) rows.push(row('structure-material', 'Matériau', constructionMaterialLabel(structure.material)));
     if (structure.quality) rows.push(row('structure-quality', 'Qualité', structure.quality));
-    const inscription=structure.art?.inscription391;
-    if(inscription?.title||inscription?.author||world.schemaVersion>=408&&inscription?.taleRef){
-      paneTabs.push({id:'art-inscription',label:'Art',hint:'Titre et signature de l’œuvre.',width:300,height:340,margin:10,
-        rows:()=>{
-          const description=world.schemaVersion>=408?artDescription408(world.history407,inscription):undefined;
-          return [
-            ...inscription.title?[row('art-title','Titre',inscription.title)]:[],
-            ...inscription.author?[row('art-author','Auteur',inscription.author)]:[],
-            ...description?[row('art-description',description)]:[],
-          ];
-        }});
-    }
+    pushArtTab(paneTabs,world,structure.art);
     const definition = STRUCTURE_DEFINITIONS[structure.kind]; rows.push(row('structure-size', 'Encombrement', `${definition.width} × ${definition.depth} cases`), row('structure-movement', 'Passage', definition.blocksMovement ? 'Bloque le déplacement' : 'Ne bloque pas le déplacement'));
     if (use && stationRecipes(structure).length) paneTabs.push({ id: 'bills', label: 'Factures', hint: 'Les factures de ce poste de travail (ITab_Bills).', width: 420, height: 480, margin: 10, rows: () => billRows(world,structure) });
     if (use && structure.shelf) paneTabs.push({ id: 'storage', label: 'Stockage', hint: 'Les réglages de stockage de ce meuble (ITab_Storage).', width: 480, height: 760, margin: 18, rows: () => storagePage(world, structure.id)?.rows ?? [] });
@@ -1086,6 +1091,7 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
   } else if (selected.kind === 'pile') {
     const pile = world.piles.find(pile => pile.id === selected.id); if (pile) {
       const max = pileMaxHp(pile, world.schemaVersion), info = itemInformation(pile, world);
+      pushArtTab(paneTabs,world,pile.weapon?.art561);
       rows.push(row('pile-quantity', 'Quantité', String(pile.quantity)), meterRow('pile-condition', 'Points de vie', Math.max(0, max - pileDamage(pile)), max, undefined, `${Math.max(0, max - pileDamage(pile))} / ${max}`), ...info.rows.map((fact, index) => ({...row(`pile-information-${index}`, `${fact.category} · ${fact.label}`, fact.value, fact.description),infoCategory:fact.category})));
       if(world.schemaVersion>=417&&pile.item==='resurrector-mech-serum'&&pile.owner.type==='ground'&&owner.targetUtility416){
         const users=world.pawns.filter(p=>isColonist(p)&&!p.prisoner&&!p.medicalSleep&&!p.mental?.crisis&&p.state!=='dead'&&p.state!=='downed');

@@ -1,3 +1,4 @@
+import {grantWeaponArt561} from './weapon-art-561.ts';
 import {isMedicineRecipe} from './core-bulk-recipes-551.ts';
 import {isSurvivalMealRecipe} from './core-bulk-recipes-551.ts';
 import {smeltOrDestroyTotal433} from './smelt-or-destroy-content-433.ts';
@@ -255,7 +256,7 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   // All preconditions succeeded. Consume once, create once, then store physically.
   for(const [id,quantity] of used)markPileContentWrite379(pileById(world,id)!).quantity-=quantity;
   world.piles=filterPileEntries(world.piles,p=>p.quantity>0);
-  const id=world.nextId++;appendPileEntries(world.piles,{id,item,kind:ITEM_DEFINITIONS[item].kind,quantity:kibble?kibbleOutputUnits(station):recipe.outputUnits,owner:{type:'pawn',pawnId:pawn.id},...freshRot(item,world.tick),...(foodPoison?{foodPoison}:{}),...humanIngredient422?{humanIngredient422:true as const}:{},...insectIngredient456?{insectIngredient456:true as const}:{},...apparel?{apparel}:{},...(weapon?{weapon}:{})});
+  const id=world.nextId++;if(weapon)grantWeaponArt561(world,pawn,id,item,weapon);appendPileEntries(world.piles,{id,item,kind:ITEM_DEFINITIONS[item].kind,quantity:kibble?kibbleOutputUnits(station):recipe.outputUnits,owner:{type:'pawn',pawnId:pawn.id},...freshRot(item,world.tick),...(foodPoison?{foodPoison}:{}),...humanIngredient422?{humanIngredient422:true as const}:{},...insectIngredient456?{insectIngredient456:true as const}:{},...apparel?{apparel}:{},...(weapon?{weapon}:{})});
   world.rng=random.rng;
   if(medicineSkill)pawn.skills.intellectual=medicineSkill;
   if(isTailoring(task.recipe)){(world.tailoring??={completed:0,cancelled:0,lostCloth:0}).completed++;}

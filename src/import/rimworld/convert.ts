@@ -1,3 +1,4 @@
+import {isSarcophagusSchema561} from '../../sim/sarcophagus-561.ts';
 import {additionalStuff553} from '../../sim/stuff-buildings-553.ts';
 import {metalFlakHelmetFromCoreStuff503} from '../../sim/metal-flak-helmet-503.ts';
 import {metalKnifeFromCoreStuff502} from '../../sim/metal-knife-content-502.ts';
@@ -29,7 +30,7 @@ import type {World,Structure,Cell,Tile,StockpileCell,GrowingZone,MaterialPile,Pa
 import {saveCompatibility,decodeDefGrid,readThing,type RwsSave,type RwsThing,type RwsMap} from './rws-save.ts';
 import {items as listItems,text,num,at,child,type XmlNode} from './xml.ts';
 import {savedBytes} from './bytes.ts';
-import {importArt391} from './import-art.ts';
+import {importArt391,importWeaponArt561} from './import-art.ts';
 import {ImportNotes} from './notes.ts';
 import {isDropped,lookup,mappingStatus} from './mapping.ts';
 import {TERRAIN_MAP,ROOF_MAP,ROCK_MAP,COMPRESSED_CHUNKS,type TerrainSpec,type RockSpec} from './map-terrain.ts';
@@ -498,7 +499,7 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
   if(loaded&&!isDropped(loaded)&&isMortarShell404(loaded.to)&&(num(t.node,'loadedCount')??0)>0)state.shell=loaded.to;
  }
  if(kind==='grave')s.grave=initialGrave();
- if(kind==='sarcophagus')s.grave={colonists:true,strangers:false};
+ if(kind==='sarcophagus')s.grave={colonists:true,strangers:false,...isSarcophagusSchema561(w.schemaVersion)&&text(t.node,'everNonEmpty')==='True'?{everFilled561:true as const}:{}};
  if(kind==='pen-marker')s.pen={accepted:[...penAnimalsForVersion(w.schemaVersion)]};
  if(kind==='flower-pot')s.flower={...createFlowerPotState(),...(text(t.node,'plantDefToGrow')==='Plant_Rose'?{selectedSpecies:'rose' as const}:{})};
  if(kind==='fermenting-barrel')s.fermentation=newFermentationState265();
@@ -659,6 +660,7 @@ export function placeGear(ctx:ImportContext,t:RwsThing,owner:MaterialPile['owner
  const state=pile.apparel??pile.weapon;
  if(state){if(quality)state.quality=quality;if(t.hp!==undefined){const max=state.hitPoints;state.hitPoints=Math.max(1,Math.min(max,Math.round(t.hp)));}}
  if(bio)adoptWeaponBiocode495(ctx,t,pile,bio);
+ importWeaponArt561(ctx,t,pile);
  if(quantity>1)for(const horn of w.piles.slice(before)){if(horn.item!=='thrumbo-horn'||!horn.weapon)continue;horn.weapon.hitPoints=pile.weapon!.hitPoints;if(t.forbidden&&horn.owner.type==='ground')setMaterialForbidden256(horn,true);}
  importUtilityCharges416(t,pile.item,pile.apparel);
  if(pile.item==='shield-belt'&&pile.apparel&&w.schemaVersion>=396){

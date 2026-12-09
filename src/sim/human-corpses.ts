@@ -20,7 +20,7 @@ import { structureById } from './structure-navigation.ts';
 
 /** The person survives as a reference. Only the physical body can be lost. */
 export interface HumanBodyState {observedAt:number;pileId?:number;lostAt?:number;rot?:RotState;damage?:number;consumedParts382?:ConsumedPart[]}
-export interface HumanCorpseState {pawnId:number;nextBileTick?:number}
+export interface HumanCorpseState {pawnId:number;nextBileTick?:number;/** Schema 561: Core Corpse.everBuriedInSarcophagus. */sarcophagus561?:true}
 export const HUMAN_CORPSE_MAX_HP=100;
 export const humanCorpse=(p:MaterialPile):boolean=>p.item==='human-corpse'&&!!p.humanCorpse;
 export const corpsePawn=(w:World,p:MaterialPile):Pawn|undefined=>p.humanCorpse?w.pawns.find(a=>a.id===p.humanCorpse!.pawnId):undefined;

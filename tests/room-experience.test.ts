@@ -78,11 +78,13 @@ test('owned bed observes only after its persisted delay, then refreshes at physi
   stepWorld(w,first-w.tick-1);expect(memory(w,'bedroom')).toBeUndefined();
   stepWorld(w);expect(memory(w,'bedroom')).toMatchObject({stage:captureRoomQuality(w).room(p)!.stage,expiresAt:w.tick+6000});
   stepWorld(replay,w.tick-replay.tick);expect(replay).toEqual(w);expect(moodEffect(w,'bedroom')).not.toBe(0);
-  const prior=memory(w,'bedroom')!.expiresAt;p.rest=50;p.schedule.fill('work');stepWorld(w);
-  expect(p.need).toBeNull();expect(memory(w,'bedroom')!.expiresAt).toBeGreaterThan(prior);
+  // Core Toils_LayDown: a lying pawn re-examines its job at its own
+  // IsHashIntervalTick(211) (CheckForJobOverride), not on the next tick.
+  const prior=memory(w,'bedroom')!.expiresAt;p.rest=50;p.schedule.fill('work');
+  until(w,()=>p.need===null,212);expect(memory(w,'bedroom')!.expiresAt).toBeGreaterThan(prior);
 
-  const brief=deserializeWorld(checkpoint),visitor=brief.pawns[0]!;visitor.rest=50;visitor.schedule.fill('work');stepWorld(brief);
-  expect(visitor.need).toBeNull();expect(memory(brief,'bedroom')).toBeUndefined();
+  const brief=deserializeWorld(checkpoint),visitor=brief.pawns[0]!;visitor.rest=50;visitor.schedule.fill('work');
+  until(brief,()=>visitor.need===null,212);expect(memory(brief,'bedroom')).toBeUndefined();
   expect(validateWorld(w)).toEqual([]);
 });
 

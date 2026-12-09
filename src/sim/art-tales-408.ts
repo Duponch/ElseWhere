@@ -49,21 +49,30 @@ export function artDescription408(history:History407|undefined,ink:ArtInscriptio
   return grammarResolve(grammar,'description',{rules},new VerseRand(reference.seed));
 }
 
+/** Tale.Concerns for a pawn: a tale recorded here names it `Pawn_<id>`; an
+ * imported one keeps the Core reference, whose number is the source ThingID. */
+export function taleConcernsPawn561(t:Tale407,p:Pawn):boolean {
+  const source=p.nativeHuman?.sourceThingId382;
+  return t.actors.some(a=>a.reference===`Pawn_${p.id}`||source!==undefined&&a.reference!==undefined&&/^Thing_[A-Za-z_]*\d+$/.test(a.reference)&&Number(/(\d+)$/.exec(a.reference)![1])===source);
+}
 /** TaleManager's colony-art draw uses a taleless branch, then the live tales
- * weighted by age, base interest and reuse. Keep its stream with this artefact. */
-export function createArtInscription408(world:World,pawn:Pawn,objectId:number):ArtInscription391 {
+ * weighted by age, base interest and reuse. Keep its stream with this artefact.
+ * With `concerning` (schema 561, GetRandomTaleReferenceForArtConcerning, the
+ * sarcophagus plate), only the tales about that pawn are eligible and there
+ * is no taleless branch: no such tale leaves the art taleless. */
+export function createArtInscription408(world:World,pawn:Pawn,objectId:number,concerning?:Pawn):ArtInscription391 {
   const history=campaignAuthority(world).history407;
   const random=new VerseRand((world.seed^Math.imul(objectId,0x9e3779b1)^Math.imul(pawn.id,0x85ebca6b))|0);
   const now=(history?.startAbsCore??0)+effectiveCore297(world);
   const eligible=history?.tales.flatMap(t=>{
     const facts=ART_TALE_FACTS_408[t.def];
-    if(!facts)return [];
+    if(!facts||concerning&&!taleConcernsPawn561(t,concerning))return [];
     const life=Math.max(0,Math.floor((now-t.date)/60000)),expiry=facts[1];
     const weight=Math.max(.01,facts[0]/(1+(t.artUses408??0)*3)*Math.max(0,1-life/expiry));
     return [{t,weight}];
   })??[];
   let chosen:Tale407|undefined;
-  if(eligible.length&&random.value>=.25){
+  if(eligible.length&&(concerning||random.value>=.25)){
     let remaining=random.value*eligible.reduce((n,e)=>n+e.weight,0);
     chosen=eligible.find(e=>(remaining-=e.weight)<0)?.t;
   }

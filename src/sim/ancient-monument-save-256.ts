@@ -23,10 +23,10 @@ export function validAncientFactionField256(v:unknown,version:number):boolean {
 /** New kinds only. The surrounding original record/namespace guards still run. */
 export function validAncientMonumentBuilding256(v:unknown,version:number):boolean {
  if(!object(v)||!data(v))return false;const kind=read(v,'kind');if(!isAncientMonumentKind256(kind))return true;
- if(version<256||Reflect.ownKeys(v).some(k=>typeof k!=='string'||!['id','kind','x','z','orientation','footprint','material','quality','damage','factionId','grave'].includes(k))||!int(v.id,1)||!int(v.x,0)||!int(v.z,0)||v.footprint!=='standard'||!int(v.orientation,0,ANCIENT_MONUMENT_DEFS_256[kind].rotatable?3:0)||!ancientMonumentMaterial256(kind,v.material,version)||!validAncientFactionField256(v,version))return false;
+ if(version<256||Reflect.ownKeys(v).some(k=>typeof k!=='string'||!['id','kind','x','z','orientation','footprint','material','quality','damage','factionId','grave',...kind==='sarcophagus'&&version>=391?['art']:[]].includes(k))||!int(v.id,1)||!int(v.x,0)||!int(v.z,0)||v.footprint!=='standard'||!int(v.orientation,0,ANCIENT_MONUMENT_DEFS_256[kind].rotatable?3:0)||!ancientMonumentMaterial256(kind,v.material,version)||!validAncientFactionField256(v,version))return false;
  if(Object.hasOwn(v,'damage')&&!int(v.damage,1,ancientMonumentMaxHp256(kind,v.material)-1))return false;
  if(kind==='sarcophagus'){
-  const g=v.grave;if(!isFurnitureQuality(v.quality)||!object(g)||!data(g)||Reflect.ownKeys(g).some(k=>typeof k!=='string'||!['corpseId','assignedPawnId','colonists','strangers'].includes(k))||typeof g.colonists!=='boolean'||typeof g.strangers!=='boolean'||Object.hasOwn(g,'corpseId')&&!int(g.corpseId,1)||Object.hasOwn(g,'assignedPawnId')&&!int(g.assignedPawnId,1))return false;
+  const g=v.grave;if(!isFurnitureQuality(v.quality)||!object(g)||!data(g)||Reflect.ownKeys(g).some(k=>typeof k!=='string'||!['corpseId','assignedPawnId','colonists','strangers',...version>=561?['everFilled561']:[]].includes(k))||Object.hasOwn(g,'everFilled561')&&g.everFilled561!==true||typeof g.colonists!=='boolean'||typeof g.strangers!=='boolean'||Object.hasOwn(g,'corpseId')&&!int(g.corpseId,1)||Object.hasOwn(g,'assignedPawnId')&&!int(g.assignedPawnId,1))return false;
  }else if(Object.hasOwn(v,'quality')||Object.hasOwn(v,'grave'))return false;
  return true;
 }

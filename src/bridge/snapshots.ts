@@ -945,7 +945,7 @@ function validPile(pile:MaterialPile,world:World|DynamicWorld,deferAnimalHolder=
     &&validUnfinishedShape(record,world.schemaVersion)&&validGunWorkShape(record,world.schemaVersion)
     &&validArtWorkShape(record,world.schemaVersion)&&validFlakWorkShape(record,world.schemaVersion)&&validComponentWorkShape(record,world.schemaVersion)
     &&validApparelShape(record,world.schemaVersion)
-    &&validWeaponShape(record,world.schemaVersion,world.nextId)
+    &&validWeaponShape(record,world.schemaVersion,world.nextId,world.tick)
     &&validTreePileShape(record,world.schemaVersion,world.tick,world.nextId,(raw,tick)=>validOriginalTreeResource(raw,world,world.schemaVersion,tick));
 }
 

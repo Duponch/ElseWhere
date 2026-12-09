@@ -177,8 +177,11 @@ describe('RimWorld physical item adoption',()=>{
   map.things.push(thing(`<thing Class="Pawn"><def>Duck</def><id>LateDuck</id><pos>(15,0,3)</pos><kindDef>Duck</kindDef><gender>Female</gender><faction>${save.playerFaction}</faction><ageTracker><ageBiologicalTicks>6000000</ageBiologicalTicks><growth>1</growth></ageTracker></thing>`));
   const result=convertRwsSave(save,{planet:false}),w=result.world,duck=result.thingIds.get('LateDuck')!;
   expect(duck).toBeDefined();
-  expect(result.thingIds.has('LateEgg')).toBe(false); // Native colonist inventory does not admit eggs.
-  expect([...result.notes.tallies.get('items')!.values()].find(v=>v.def==='EggDuckFertilized (inventaire)')).toMatchObject({status:'dropped',origin:'model'});
+  // From schema 560 every egg has its Core mass (0.15 kg) and a colonist's
+  // inventory holds it, as in Core; the mother read after it is bound late.
+  const lateEgg=w.piles.find(p=>p.id===result.thingIds.get('LateEgg'))!,carrier=result.thingIds.get('Human1')!;
+  expect(lateEgg).toMatchObject({item:'duck-egg-fertilized',quantity:1,owner:{type:'inventory',pawnId:carrier},egg:{motherId:duck,progress:.2}});
+  expect([...result.notes.tallies.get('items')!.values()].find(v=>v.def==='EggDuckFertilized (inventaire)')).toMatchObject({status:'exact'});
   const ctx=new ImportContext(save,map,w,new ImportNotes(),false);
   const egg=placeRwsMaterial(ctx,readThing(at(human.node,'inventory/innerContainer/innerList')!.children.at(-1)!),{type:'ground',...free(ctx)})!;
   expect(egg.egg?.motherId).toBeUndefined();ctx.thingIds.set('LateDuck',duck);bindRwsEggParents(ctx);

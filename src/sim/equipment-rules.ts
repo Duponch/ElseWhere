@@ -15,7 +15,7 @@ export type WeaponQuality=typeof WEAPON_QUALITIES[number];
 const MELEE_QUALITY_FACTORS=Object.freeze([.8,.9,1,1.1,1.2,1.45,1.65]);
 export const weaponMeleeQualityFactor=(quality:WeaponQuality):number=>MELEE_QUALITY_FACTORS[WEAPON_QUALITIES.indexOf(quality)]!;
 export const QUALITY_LABELS:Readonly<Record<WeaponQuality,string>>={awful:'déplorable',poor:'médiocre',normal:'normal',good:'bon',excellent:'excellent',masterwork:'chef-d’œuvre',legendary:'légendaire'};
-export interface WeaponState {quality:WeaponQuality;hitPoints:number;forbidden?:true;biocode495?:import('./weapon-biocoding-495.ts').WeaponBiocode495}
+export interface WeaponState {quality:WeaponQuality;hitPoints:number;forbidden?:true;biocode495?:import('./weapon-biocoding-495.ts').WeaponBiocode495;/** Schema 561: Core CompArt of an Excellent or better weapon (weapon-art-561.ts). */art561?:import('./art-provenance-391.ts').ArtProvenance}
 export type EquipmentAction='equip'|'drop'|'wear'|'remove'|'use-neurotrainer'|'use-pulser'|'use-artifact411';
 export interface EquipmentTask {itemId:number;action:EquipmentAction;progress:number;duration?:number;automatic?:true}
 export type EquipmentCommand={type:'order-equipment';pawnId:number;itemId:number;action:EquipmentAction;queue:boolean}

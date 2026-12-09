@@ -26,7 +26,7 @@ export function cremationIngredientAllowed(world:World,bill:CookingBill,pile:Mat
   const filter=bill.cremationFilter;
   if(pile.item==='human-corpse'){
     const c=pile.humanCorpse;
-    if(!record(c)||!Object.hasOwn(c,'pawnId')||pile.corpse!==undefined||Object.keys(c).some(k=>!['pawnId','nextBileTick'].includes(k))
+    if(!record(c)||!Object.hasOwn(c,'pawnId')||pile.corpse!==undefined||Object.keys(c).some(k=>!['pawnId','nextBileTick','sarcophagus561'].includes(k))
       ||!Number.isSafeInteger(c.pawnId)||Number(c.pawnId)<1||c.nextBileTick!==undefined&&(!Number.isSafeInteger(c.nextBileTick)||Number(c.nextBileTick)<0||Number(c.nextBileTick)>world.tick+6000))return false;
     const person=world.pawns.find(p=>p.id===c.pawnId),body=person?.body;
     if(!person||person.state!=='dead'||!person.health?.death||!body||body.pileId!==pile.id||body.lostAt!==undefined

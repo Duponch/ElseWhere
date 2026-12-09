@@ -1,3 +1,4 @@
+import {isSarcophagusSchema561} from '../../sim/sarcophagus-561.ts';
 /** A Core Corpse is a container with a reference to its deceased world
  * Pawn, not a fungible food item. Resolve that actual owner before allocating
  * any native corpse identity. Preserve proven deaths, never invent a cause. */
@@ -102,7 +103,7 @@ function mergeNotes(ctx:ImportContext,notes:ImportNotes):void {
 }
 function setCarriedOrGrave(w:World,p:MaterialPile):void {
  const owner=p.owner;
- if(owner.type==='grave'){const g=w.structures.find(s=>s.id===owner.graveId);if(g?.grave)g.grave.corpseId=p.id;}
+ if(owner.type==='grave'){const g=w.structures.find(s=>s.id===owner.graveId);if(g?.grave){g.grave.corpseId=p.id;if(g.kind==='sarcophagus'&&isSarcophagusSchema561(w.schemaVersion))g.grave.everFilled561=true;}}
  else if(owner.type==='pawn'){const actor=w.pawns.find(p=>p.id===owner.pawnId);if(actor)actor.interruptedCargo=true;}
 }
 function corpseCondition(ctx:ImportContext,c:RwsThing,pile:MaterialPile,death:number,why:string[]):boolean {
@@ -164,7 +165,7 @@ function importHumanBody(ctx:ImportContext,b:SourceBody,t:RwsThing,clock:{core:n
  if(!prepared)return 'Identité ou décès clinique original non représentable.';
  const pawn=prepared.pawn;
  if(pawn.health?.death?.cause==='unrecorded')why.push('Cause du décès non représentée.');
- const pile:MaterialPile={id:prepared.nextId,kind:'corpse',item:'human-corpse',quantity:1,owner:b.owner,humanCorpse:{pawnId:pawn.id}};
+ const pile:MaterialPile={id:prepared.nextId,kind:'corpse',item:'human-corpse',quantity:1,owner:b.owner,humanCorpse:{pawnId:pawn.id,...isSarcophagusSchema561(w.schemaVersion)&&text(b.corpse.node,'everBuriedInSarcophagus')==='True'?{sarcophagus561:true as const}:{}}};
  const target=corpseDestination(ctx,pile,b.owner,b.cell);if(!target)return 'Aucun emplacement physique admis pour ce corps.';
  pile.owner=target;
  if(!sameOwner(target,b.owner))why.push('Emplacement du corps adapté à une case disponible.');
@@ -180,7 +181,7 @@ function importHumanBody(ctx:ImportContext,b:SourceBody,t:RwsThing,clock:{core:n
  pawn.body={observedAt:death,pileId:pile.id,...consumedParts382?{consumedParts382}:{}};
  if(target.type==='ground'){pawn.x=target.x;pawn.z=target.z;}
  const graveId=target.type==='grave'?target.graveId:null,carrier=target.type==='pawn'?target.pawnId:null;
- const trial:World={...w,pawns:[...w.pawns,pawn].map(p=>p.id===carrier?{...p,interruptedCargo:true}:p),structures:w.structures.map(s=>s.id===graveId&&s.grave?{...s,grave:{...s.grave,corpseId:pile.id}}:s),piles:[...w.piles,...prepared.items,pile],packed:[...w.packed,...prepared.packed],nextId:pile.id+1};
+ const trial:World={...w,pawns:[...w.pawns,pawn].map(p=>p.id===carrier?{...p,interruptedCargo:true}:p),structures:w.structures.map(s=>s.id===graveId&&s.grave?{...s,grave:{...s.grave,corpseId:pile.id,...s.kind==='sarcophagus'&&isSarcophagusSchema561(w.schemaVersion)?{everFilled561:true as const}:{}}}:s),piles:[...w.piles,...prepared.items,pile],packed:[...w.packed,...prepared.packed],nextId:pile.id+1};
  if(!validHumanCorpseShape(pile.humanCorpse,w.schemaVersion,w.tick)||!validHumanBodyShape(pawn.body,w.schemaVersion,w.tick,pawn.health)||!validCorpseRot(pile.rot,w.tick,death,w.schemaVersion,pawn.health)||validateBurials(trial,w.schemaVersion).length)return 'Provenance terminale du corps refusée par Elsewhere.';
  // All owner and corpse checks succeeded. Now move the prepared original
  // records as one closure; the putative dead owner was not left in the map.

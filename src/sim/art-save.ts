@@ -1,4 +1,5 @@
 import {furnitureBecomesArt558} from './furniture-art-558.ts';
+import {sarcophagusArt561} from './sarcophagus-561.ts';
 import {isArtMaterial,isArtRecipe} from './art-rules.ts';
 import {isFurnitureQuality} from './furniture-stats.ts';
 import {validArtProvenance} from './art-provenance-391.ts';
@@ -10,7 +11,7 @@ export function validateArtObjects(world:World,version:number):string[] {
   for(const s of [...world.structures,...(world.packed??[]).map(p=>p.building)]) {
     if(!isArtRecipe(s.kind)){
       if(s.art!==undefined&&(!isFurnitureQuality(s.quality)||!validArtProvenance(s.art,version,world.tick,world.nextId)
-        ||s.art.authorId!==undefined&&!furnitureBecomesArt558(version,s.kind,s.quality)))errors.push('Invalid furniture art inscription.');
+        ||s.art.authorId!==undefined&&!furnitureBecomesArt558(version,s.kind,s.quality)&&!sarcophagusArt561(version,s.kind)))errors.push('Invalid furniture art inscription.');
       continue;
     }
     const a=s.art;

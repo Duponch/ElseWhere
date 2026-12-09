@@ -1,6 +1,7 @@
 import {isNewMetalKnife502} from './metal-knife-content-502.ts';
 import {isNeolithicWeapon403,neolithicWeapon403} from './neolithic-weapons-403.ts';
 import {validWeaponBiocodeField495} from './weapon-biocoding-495.ts';
+import {validWeaponArtField561} from './weapon-art-561.ts';
 import {isBreachAxe402} from './breach-axe-402.ts';
 import {isOrdnance402,ordnanceHasQuality402} from './ordnance-402.ts';
 import {isFirearm401} from './firearms-401.ts';
@@ -36,14 +37,14 @@ export function validEquipmentShape(p:Record<string,unknown>,version:number):boo
     &&(t.action==='equip'?t.progress===0:t.action==='drop'&&typeof t.progress==='number'&&Number.isInteger(t.progress)&&t.progress>=0&&t.progress<3)
     &&(t.automatic===undefined||t.action==='equip'&&t.automatic===true);
 }
-export function validWeaponShape(p:Record<string,unknown>,version:number,nextId?:number):boolean {
+export function validWeaponShape(p:Record<string,unknown>,version:number,nextId?:number,tick=Number.MAX_SAFE_INTEGER):boolean {
   if(version<399&&p.item==='pila')return false;
   if(p.kind!=='weapon')return p.weapon===undefined;
   const w=p.weapon;
-  return version>=52&&isWeaponItem(p.item)&&(version>=502||!isNewMetalKnife502(p.item))&&(version>=412||p.item!=='elephant-tusk')&&(version>=382||p.item!=='thrumbo-horn')&&(version>=269||!isMaceItem269(p.item))&&(version>=270||!isLongswordItem270(p.item))&&(isSchema272OrLater(version)||!isSpearItem272(p.item))&&(version>=208||p.item!=='emp-launcher')&&(version>=316||p.item!=='short-bow')&&(version>=326||p.item!=='recurve-bow'&&p.item!=='greatbow')&&(version>=322||p.item!=='pump-shotgun')&&(version>=340||p.item!=='autopistol'&&p.item!=='machine-pistol')&&(version>=342||!isGun342(p.item))&&(version>=401||!isFirearm401(p.item))&&(!isNeolithicWeapon403(p.item)||version>=403&&(neolithicWeapon403(p.item).family!=='club'||record(w)&&w.quality==='normal'))&&(version>=402||!isOrdnance402(p.item)&&!isBreachAxe402(p.item))&&(version>=88||p.item==='revolver')&&record(p.owner)&&p.owner.type!=='job'&&record(w)&&(!isOrdnance402(p.item)||ordnanceHasQuality402(p.item)||record(w)&&w.quality==='normal')&&Object.keys(w).every(k=>k==='quality'||k==='hitPoints'||k==='forbidden'||version>=495&&k==='biocode495')
+  return version>=52&&isWeaponItem(p.item)&&(version>=502||!isNewMetalKnife502(p.item))&&(version>=412||p.item!=='elephant-tusk')&&(version>=382||p.item!=='thrumbo-horn')&&(version>=269||!isMaceItem269(p.item))&&(version>=270||!isLongswordItem270(p.item))&&(isSchema272OrLater(version)||!isSpearItem272(p.item))&&(version>=208||p.item!=='emp-launcher')&&(version>=316||p.item!=='short-bow')&&(version>=326||p.item!=='recurve-bow'&&p.item!=='greatbow')&&(version>=322||p.item!=='pump-shotgun')&&(version>=340||p.item!=='autopistol'&&p.item!=='machine-pistol')&&(version>=342||!isGun342(p.item))&&(version>=401||!isFirearm401(p.item))&&(!isNeolithicWeapon403(p.item)||version>=403&&(neolithicWeapon403(p.item).family!=='club'||record(w)&&w.quality==='normal'))&&(version>=402||!isOrdnance402(p.item)&&!isBreachAxe402(p.item))&&(version>=88||p.item==='revolver')&&record(p.owner)&&p.owner.type!=='job'&&record(w)&&(!isOrdnance402(p.item)||ordnanceHasQuality402(p.item)||record(w)&&w.quality==='normal')&&Object.keys(w).every(k=>k==='quality'||k==='hitPoints'||k==='forbidden'||version>=495&&k==='biocode495'||version>=561&&k==='art561')
     &&typeof w.quality==='string'&&(WEAPON_QUALITIES as readonly string[]).includes(w.quality)&&(p.item!=='thrumbo-horn'&&p.item!=='elephant-tusk'||record(w)&&w.quality==='normal')
     &&typeof w.hitPoints==='number'&&Number.isInteger(w.hitPoints)&&w.hitPoints>0&&w.hitPoints<=weaponMaxHitPoints(p.item)
-    &&(version<495||validWeaponBiocodeField495(w,version,p.item,nextId))&&(w.forbidden===undefined||w.forbidden===true)&&(p.item==='elephant-tusk'&&p.owner.type!=='equipment'?typeof p.quantity==='number'&&Number.isInteger(p.quantity)&&p.quantity>=1&&p.quantity<=10:p.quantity===1);
+    &&(version<495||validWeaponBiocodeField495(w,version,p.item,nextId))&&validWeaponArtField561(w,version,p.item,tick,nextId)&&(w.forbidden===undefined||w.forbidden===true)&&(p.item==='elephant-tusk'&&p.owner.type!=='equipment'?typeof p.quantity==='number'&&Number.isInteger(p.quantity)&&p.quantity>=1&&p.quantity<=10:p.quantity===1);
 }
 export function validateEquipment(world:World):string[] {
   const errors:string[]=[];

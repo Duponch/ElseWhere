@@ -65,7 +65,7 @@ export function smeltingIngredientAllowed(bill:CookingBill,pile:MaterialPile):bo
   if(!isSmeltingRecipe(bill.recipe)||!validSmeltFilter(bill.smeltFilter)||!isWeaponItem(pile.item)||!SMELTING_WEAPONS.includes(pile.item)
     ||pile.kind!=='weapon'||pile.quantity!==1||bill.filters[pile.item]!==true||!record(pile.weapon)
     ||!Object.hasOwn(pile.weapon,'quality')||!Object.hasOwn(pile.weapon,'hitPoints')
-    ||Object.keys(pile.weapon).some(k=>!['quality','hitPoints','forbidden','biocode495'].includes(k))||pile.weapon.forbidden!==undefined||!validWeaponBiocodeField495(pile.weapon,SCHEMA_VERSION,pile.item))return false;
+    ||Object.keys(pile.weapon).some(k=>!['quality','hitPoints','forbidden','biocode495','art561'].includes(k))||pile.weapon.forbidden!==undefined||!validWeaponBiocodeField495(pile.weapon,SCHEMA_VERSION,pile.item))return false;
   const weapon=pile.weapon,max=weaponMaxHitPoints(pile.item),quality=WEAPON_QUALITIES.indexOf(weapon.quality);
   if(!Number.isInteger(weapon.hitPoints)||weapon.hitPoints<=0||weapon.hitPoints>max||quality<0||!billAllowsWeaponBiocode497(bill.biocodeFilter497,pile))return false;
   const hp=smeltingHitPointsPercent(weapon.hitPoints,max),filter=bill.smeltFilter;

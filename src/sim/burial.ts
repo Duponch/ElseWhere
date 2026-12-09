@@ -1,3 +1,4 @@
+import {noteSarcophagusBurial561} from './sarcophagus-561.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {orderedTargetClaimant378} from './order-types.ts';
 import {isBurialContainer256} from './ancient-monument-runtime-256.ts';
@@ -19,7 +20,7 @@ import type { NeedContext } from './needs.ts';
 import type { Cell,CommandResult,Pawn,Structure,World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
 
-export interface GraveState {corpseId?:number;assignedPawnId?:number;colonists:boolean;strangers:boolean}
+export interface GraveState {corpseId?:number;assignedPawnId?:number;colonists:boolean;strangers:boolean;/** Schema 561, sarcophagus only: Core Building_Sarcophagus.everNonEmpty. */everFilled561?:true}
 export interface BurialTask {bodyPawnId:number;graveId:number;corpseId?:number;phase:'pickup'|'carry'|'bury';progress:number}
 export type BurialCommand={type:'order-bury';pawnId:number;bodyPawnId:number;graveId?:number;queue?:boolean}
   |{type:'grave-policy';graveId:number;colonists:boolean;strangers:boolean}
@@ -136,6 +137,7 @@ export function processBurial(w:World,actor:Pawn,context:NeedContext):void {
   t.phase='bury';actor.path=[];actor.state='working';t.progress++;
   if(t.progress<BURIAL_TICKS)return;
   assignPileOwner(pile,{type:'grave',graveId:grave.id});grave.grave!.corpseId=pile.id;
+  noteSarcophagusBurial561(w,actor,body,grave,pile);
   updateHumanCorpseTemperatures(w);releaseBurial(actor);actor.state='idle';actor.path=[];actor.planCooldown=0;
   context.event(`${actor.name} a inhumé ${body.name}.`);
 }
