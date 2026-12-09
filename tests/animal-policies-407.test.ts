@@ -27,6 +27,7 @@ describe('Core animal rules added at 407',()=>{
     const world=createWorld(40615,16,16);
     world.tiles=world.tiles.map(()=>({terrain:'grass'}));
     const building=(kind:Structure['kind'],x:number,z:number):Structure=>({id:world.nextId++,kind,x,z,orientation:0,footprint:'standard'});
+    world.nextId=Math.ceil(world.nextId/200)*200+world.tick%200; // the marker is reviewed at its own phase (schema 564): this tick
     const marker={...building('pen-marker',5,5),pen:{accepted:[] as WildAnimal['species'][],cut407:{enabled:false,allowed:['Plant_TreeOak']}}};
     world.structures=[marker];
     for(let z=3;z<=8;z++)for(let x=3;x<=8;x++)if(x===3||x===8||z===3||z===8)world.structures.push(building('fence',x,z));
@@ -36,6 +37,8 @@ describe('Core animal rules added at 407',()=>{
       {id:world.nextId++,x:6,z:6,kind:'tree',species:'oak',amount:50,growth:1,sown291:true},
       {id:world.nextId++,x:2,z:2,kind:'tree',species:'oak',amount:50,growth:1},
     ];
+    // Core DeliberatelyCultivated: the sown oak stands in a growing zone set to oaks.
+    world.growingZones=[{id:world.nextId++,plant:'oak',cells:[6*16+6],allowSow:false,allowCut:true}];
     const cut:Cell[]=[];
     expect(applyCommand(world,{type:'pen-rename',markerId:marker.id,name:'Enclos du ruisseau'}).ok).toBe(true);
     advancePenCut407(world,cell=>cut.push({x:cell.x,z:cell.z}));

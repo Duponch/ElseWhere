@@ -104,7 +104,7 @@ function adjacentCells291(world:World,cell:number):number[]{
  const x=cell%world.width,z=Math.floor(cell/world.width),cells:number[]=[];
  for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++)if(dx||dz){const nx=x+dx,nz=z+dz;if(nx>=0&&nz>=0&&nx<world.width&&nz<world.height)cells.push(nz*world.width+nx);}return cells;
 }
-const sameGrowingPlant291=(resource:Resource,zone:GrowingZone):boolean=>isForestrySpecies291(zone.plant)?resource.kind==='tree'&&resource.species===zone.plant:resource.kind===zone.plant;
+export const sameGrowingPlant291=(resource:Resource,zone:GrowingZone):boolean=>isForestrySpecies291(zone.plant)?resource.kind==='tree'&&resource.species===zone.plant:resource.kind===zone.plant;
 /** Trees block their neighbours. A newly planted tree additionally respects
  * every cultivated crop and the actual sown provenance of transplanted trees. */
 function sowBlocker291(world:World,zone:GrowingZone,cell:number,resources:Map<number,Resource>,sows:Map<number,Job[]>,ownJob?:number):{cell:number;resource?:Resource}|undefined{

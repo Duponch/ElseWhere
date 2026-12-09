@@ -1,3 +1,4 @@
+import {AUTO_CUT_SCHEMA_564} from '../../sim/auto-cut-564.ts';
 import {WIND_AUTO_CUT_SCHEMA_562,WIND_BLOCKING_PLANTS_562} from '../../sim/wind-auto-cut-562.ts';
 import {isPenCutDef407} from '../../sim/pen-settings-407.ts';
 /** Physical state on the source building itself, not a generated replacement.
@@ -147,7 +148,8 @@ export function importBuildingSnapshot(ctx:ImportContext,t:RwsThing,s:Structure)
    const lost=defs.length!==allowed.length;
    if(w.schemaVersion>=WIND_AUTO_CUT_SCHEMA_562){
     const standard=allowed.length===WIND_BLOCKING_PLANTS_562.size&&allowed.every(d=>WIND_BLOCKING_PLANTS_562.has(d));
-    if(!standard)s.wind.allowed562=allowed;
+    // From 564 every turbine holds its own copy, as Core saves it.
+    if(!standard||w.schemaVersion>=AUTO_CUT_SCHEMA_564)s.wind.allowed562=allowed;
     notes.def('buildings','Filtre de coupe éolienne',lost?'adapted':'exact','coupe automatique éolienne',lost?'Certaines plantes autorisées ne poussent pas dans le catalogue local.':undefined);
    }else notes.def('buildings','Filtre de coupe éolienne','dropped',undefined,'Filtre de coupe non représentable avant le schéma 562.');
   }

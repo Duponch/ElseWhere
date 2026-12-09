@@ -1,4 +1,5 @@
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
+import {carryStackLimit379} from './carry-quantity-379.ts';
 import {appendPileEntries,splicePileEntries,pileById} from './pile-identity-directory.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {releaseAnimalThermalRefuge288} from './animal-thermal-refuge-288.ts';
@@ -57,6 +58,8 @@ export function animalFeedingProposal(w:World,doctor:Pawn,reach:Reachability):An
 export function startAnimalFeeding(doctor:Pawn,proposal:AnimalFeedingProposal):void {
   doctor.animalFeed=proposal.task;doctor.path=proposal.path;doctor.state='moving';doctor.planCooldown=0;
 }
+/** Schema 563: a feeding of more than the carrier can hold (hay for a thrumbo) is carried in what its hands take. */
+export const FEED_CARRY_SCHEMA_563=563;
 function taskValid(w:World,doctor:Pawn,a:WildAnimal,t:AnimalFeedTask):boolean {
   if(!allowedAreaServicesAllowed(w,doctor))return false;
   if(animalFeedingReason(w,doctor,a,true)||!animalFeedPlaceValid(w,t,a))return false;
@@ -88,6 +91,13 @@ export function processAnimalFeeding(w:World,doctor:Pawn,ctx:NeedContext):void {
   if(t.phase==='pickup'){
     if(food.owner.type!=='ground'||!eggAllowedForPlayer256(food)){releaseFeeding(w,doctor);return;}
     if(!adjacent(doctor,food.owner)&&(doctor.x!==food.owner.x||doctor.z!==food.owner.z)){ctx.move(food.owner,false);return;}
+    if(w.schemaVersion>=FEED_CARRY_SCHEMA_563){
+      // Core Toils_Ingest.PickupIngestible → Pawn_CarryTracker.TryStartCarry: of
+      // the count the job asked, the carrier takes what its hands can hold.
+      const space=carryStackLimit379(w,doctor,food.item);
+      if(space<1){releaseFeeding(w,doctor);return;}
+      if(t.quantity>space)t.quantity=space;
+    }
     if(food.quantity===t.quantity){assignPileOwner(food,{type:'pawn',pawnId:doctor.id});t.carryPileId=food.id;}
     else{
       if(w.piles.length>=32768||!Number.isSafeInteger(w.nextId+1)){releaseFeeding(w,doctor);return;}

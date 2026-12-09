@@ -60,9 +60,15 @@ export function animalSpotAvailable(w:World,s:Structure,a:WildAnimal,exceptPawn?
     ||!animalBedFits440(s,a)||(s.kind!=='animal-sleeping-spot'&&w.schemaVersion<440)||!veterinaryCareSpeciesAllowed(a.species,w.schemaVersion,a)||!canStandAt(w,s,undefined,isAnimalFurnitureKind440(s.kind)?s.id:undefined)||(read?read.claimed(s,a,exceptPawn):animalSpotClaimed(w,s.id,a.id,exceptPawn)))return false;
   if(s.medical&&(a.domestic.care==='none'&&!a.surgery466?.sterilize556||a.domestic.slaughter||!(a.surgery466||a.state==='downed'||a.health&&veterinaryNeedsRest(a.health))))return false;
   if(!s.medical&&((read?read.foreignBed(s,a):w.wildlife?.animals.some(other=>other!==a&&other.domestic?.bedId===s.id))||!localBedClaimAvailable256(w,s,a,undefined,bedOwners??read?.beds)))return false;
+  // Schema 563: an animal already lying on its spot keeps it when another
+  // animal crosses the cell, as it already did for a passing person. Core
+  // beds are walkable and a passer-by never ends a LayDown job.
+  const lying=a.animalRest?.phase==='sleep'&&same(a,s);
+  if(lying&&w.schemaVersion>=ANIMAL_REST_PASSERBY_SCHEMA_563&&a.animalRest!.spotId===s.id)return true;
   return !(read?read.occupiedAnimal(s,a):w.wildlife?.animals.some(other=>other!==a&&same(other,s)))
-    &&(a.animalRest?.phase==='sleep'&&same(a,s)||!(read?read.occupiedPawn(s,exceptPawn):w.pawns.some(p=>p.id!==exceptPawn&&p.state!=='dead'&&same(p,s))));
+    &&(lying||!(read?read.occupiedPawn(s,exceptPawn):w.pawns.some(p=>p.id!==exceptPawn&&p.state!=='dead'&&same(p,s))));
 }
+export const ANIMAL_REST_PASSERBY_SCHEMA_563=563;
 export function animalRestingSpot(w:World,a:WildAnimal):Structure|undefined {
   if(w.schemaVersion<221||a.animalRest?.phase!=='sleep'||(a.motion?.end??0)>w.tick)return;
   const spot=structureById(w,a.animalRest.spotId);

@@ -18,6 +18,8 @@ import {rescueClaim} from './rescue-state.ts';
 import {wantsRescue} from './rescue.ts';
 import {structureById,structuresOfKind} from './structure-navigation.ts';
 import {endPetRescue415,mirrorPetRescue415,petRescues415,type PetRescue415} from './animal-rescue-ledger-415.ts';
+import {effectiveCore297} from './core-phase-297.ts';
+import {thingHashOffset301} from './thing-interval-301.ts';
 import type {BedSlot,Cell,Pawn,Structure,World} from './types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 
@@ -99,9 +101,25 @@ function tryStart(w:World,a:WildAnimal,ctx:RescueMovement):PetRescue415|undefine
     const task:PetRescue415={animalId:a.id,patientId:p.id,kind:human(p)?'human':'animal',bedId:dest.bed.id,phase:'approach',
       ...dest.slot!==undefined?{slot:dest.slot}:{}};
     (w.wildlife!.petRescues415??=[]).push(task);
+    // Core StartJob ends the LayDown job: the rescuer keeps no rest of its own.
+    delete a.animalRest;if(a.state==='sleeping')a.state='idle';
     a.path=path;delete a.wander?.job;a.nextDecision=w.tick;
     return task;
   }
+}
+
+/** Schema 563, Core JobDriver_LayDown: the walk to the bed (Toils_Bed.GotoBed)
+ * reviews no other job, and a lying animal reviews them only when its
+ * 211-tick hash interval (Toils_LayDown) falls in this tick. JobGiver_RescueNearby
+ * stands above the basic needs in the Animal think tree, so that review does
+ * start a rescue. */
+export const PET_RESCUE_REST_SCHEMA_563=563;
+function restAllowsRescue563(w:World,a:WildAnimal):boolean {
+  if(w.schemaVersion<PET_RESCUE_REST_SCHEMA_563)return true;
+  if(a.animalRest?.phase==='travel')return false;
+  if(!a.animalRest&&a.state!=='sleeping')return true;
+  const offset=((effectiveCore297(w)|0)+thingHashOffset301(a.id))|0;
+  return (offset%211+211)%211<10;
 }
 
 function holdsWanderDriver467(w:World,a:WildAnimal):boolean {
@@ -116,7 +134,7 @@ export function processPetRescue415(w:World,a:WildAnimal,ctx:RescueMovement,mayS
     if(task)endPetRescue415(w,task);
     return false;
   }
-  if(!task&&mayStart&&a.nextDecision<=w.tick&&(w.schemaVersion<467||!holdsWanderDriver467(w,a))&&!a.haul&&!a.meal&&!a.defendMaster415&&animalBody(a).movingCapable)
+  if(!task&&mayStart&&a.nextDecision<=w.tick&&(w.schemaVersion<467||!holdsWanderDriver467(w,a))&&!a.haul&&!a.meal&&!a.defendMaster415&&animalBody(a).movingCapable&&restAllowsRescue563(w,a))
     task=tryStart(w,a,ctx);
   if(!task)return false;
   const p=task.kind==='human'?w.pawns.find(q=>q.id===task!.patientId):animalById379(w,task.patientId);

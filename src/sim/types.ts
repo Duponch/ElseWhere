@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 562 as const;
+export const SCHEMA_VERSION = 564 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -435,6 +435,8 @@ export type Command = import('./reading-policy-560.ts').ReadingPolicyCommand560 
   | {type:'gather-spot';structureId:number;enabled:boolean}
   | {type:'heater-adjust';structureId:number;offset:-10|-1|1|10|null}
   | {type:'wind-auto-cut';structureId:number;enabled:boolean}
+  | {type:'wind-auto-cut-filter';structureId:number;defs:string[];allowed:boolean}
+  | {type:'wind-auto-cut-now';structureId:number}
   | {type:'order-extinguish';pawnId:number;fireId:number}
   | {type:'prison-bed';bedId:number;enabled:boolean}
   | {type:'prisoner-mode';patientId:number;mode:import('./prisoner-state.ts').PrisonerMode}

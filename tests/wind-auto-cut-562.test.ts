@@ -36,10 +36,11 @@ const plantAt=(w:World,cell:{x:number;z:number},extra:Partial<Resource>)=>{
 function cycle(w:World,turbine:Structure){for(let n=0;n<201;n++){stepWorld(w);if((w.tick+turbine.id)%200===1&&n>0)break;}}
 const designation=(w:World,r:Resource)=>w.jobs.find(j=>j.x===r.x&&j.z===r.z&&(j.kind==='chop'||j.kind==='cut'||j.kind==='harvest'))?.kind;
 
-test('the default filter cuts the wild wind-blocking trees only; a sown tree, a bush and a stump stay',()=>{
+test('the default filter cuts the wind-blocking trees only; a bush and a stump stay',()=>{
   const {w,turbine,lane}=turbineCamp();expect(lane.length).toBeGreaterThanOrEqual(5);
   const wild=plantAt(w,lane[0]!,{species:'oak',growth:1});
   const generic=plantAt(w,lane[1]!,{});delete generic.growth;delete generic.growthTick;delete generic.plantLife;
+  // Sown by a colonist but in no growing zone: Core no longer counts it as cultivated (tests/auto-cut-564).
   const sown=plantAt(w,lane[2]!,{species:'oak',growth:.4,sown291:true});
   const bush=plantAt(w,lane[3]!,{species:'bush'});
   const stump=plantAt(w,lane[4]!,{species:'chopped-stump'});
@@ -47,8 +48,8 @@ test('the default filter cuts the wild wind-blocking trees only; a sown tree, a 
   expect(validateWorld(w)).toEqual([]);
   expect(applyCommand(w,{type:'wind-auto-cut',structureId:turbine.id,enabled:true})).toMatchObject({ok:true});
   cycle(w,turbine);
-  expect(designation(w,wild)).toBe('chop');expect(designation(w,generic)).toBe('chop');
-  expect(designation(w,sown)).toBeUndefined();expect(designation(w,bush)).toBeUndefined();expect(designation(w,stump)).toBeUndefined();
+  expect(designation(w,wild)).toBe('cut');expect(designation(w,generic)).toBe('cut');expect(designation(w,sown)).toBe('cut');
+  expect(designation(w,bush)).toBeUndefined();expect(designation(w,stump)).toBeUndefined();
   expect(validateWorld(w)).toEqual([]);
   const copy=deserializeWorld(serializeWorld(w));for(let n=0;n<30;n++){stepWorld(w);stepWorld(copy);}expect(serializeWorld(copy)).toBe(serializeWorld(w));
 });
@@ -65,6 +66,12 @@ test('a turbine filter from Core is kept: it cuts the bush it allows and spares 
   const raw=serializeWorld(w);expect(serializeWorld(deserializeWorld(raw))).toBe(raw);
   // Unknown defs and duplicates are refused.
   turbine.wind!.allowed562=['Plant_Bush','Plant_Bush'];expect(validateWorld(w).length).toBeGreaterThan(0);
+  turbine.wind!.allowed562=['Plant_Bush','Plant_TreePoplar'];
+  // The rule as it stood at 562: trees were felled, and a sown tree was spared wherever it stood.
+  const old=deserializeWorld(serializeWorld(w));(old as {schemaVersion:number}).schemaVersion=562;old.jobs=[];
+  const sown=plantAt(old,lane[2]!,{species:'poplar',growth:1,sown291:true}),wild=plantAt(old,lane[3]!,{species:'poplar',growth:1});
+  cycle(old,old.structures.find(s=>s.id===turbine.id)!);
+  expect(designation(old,sown)).toBeUndefined();expect(designation(old,wild)).toBe('chop');
   turbine.wind!.allowed562=['Plant_Healroot'];expect(validateWorld(w).length).toBeGreaterThan(0);
 });
 

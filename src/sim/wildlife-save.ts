@@ -1,5 +1,6 @@
 import {validAnimalSurgeryOwner466} from './animal-surgery-466.ts';
 import {validPetRescues415} from './animal-pet-rescue-415.ts';
+import {mirroredAnimalPetMotion415} from './animal-rescue-ledger-415.ts';
 import {validHerdMigration463} from './herd-migration-save-463.ts';
 import {HOME_PACK_SCHEMA,isHomePackSpecies452} from './home-pack-facts.ts';
 import {validCoreGestation399} from './animal-gestation-399.ts';
@@ -52,7 +53,7 @@ import {validActorMapBedField256} from './actor-map-bed-256.ts';
 import { MAX_WILDLIFE, type WildAnimal } from './wildlife-state.ts';
 import { animalMealTarget } from './wildlife-food.ts';
 import { animalNavigation } from './wildlife-navigation.ts';
-import { ITEM_DEFINITIONS } from './items.ts';
+import { ITEM_DEFINITIONS,MAX_INGEST_COUNT } from './items.ts';
 import { animalSpecies,faunaBiome,isAnimalSpecies,isAnimalSpeciesInVersion } from './animal-species.ts';
 import { adultAgeTicks, gestationTicks,animalNutritionMax } from './animal-life.ts';
 import { validWildlifeManhunterState } from './animal-manhunter-save.ts';
@@ -271,7 +272,7 @@ export function validateWildlife(w:World,version:number,ids:Set<number>):string[
     if(a.retaliation!==undefined&&(!object(a.retaliation)||!keys(a.retaliation,['targetId','untilCore'])||!a.threat||a.retaliation.targetId!==a.threat.targetId||!int(a.retaliation.untilCore,effectiveCore297(w)+1,effectiveCore297(w)+200)||a.strike))errors.push('Invalid animal retaliation job.');
     if(a.strike!==undefined&&(!object(a.strike)||!keys(a.strike,['targetId','atCore','untilCore','tool','outcome',...(version>=183?['structure']:[]),...(isSchema277OrLater(version)?['suspendedCore277']:[])])||Object.hasOwn(a.strike,'suspendedCore277')&&(!isSchema277OrLater(version)||!int(a.strike.suspendedCore277,1,effectiveCore297(w)-a.strike.atCore))||a.strike.structure!==undefined&&(version<183||!cell(a.strike.structure)||a.strike.outcome!=='hit')||!(int(a.strike.targetId,1)||version>=256&&a.strike.targetId===null&&(a.strike.structure===undefined||version>=256&&isCaveInsectSpecies256(a.species)&&!!a.hive))||!int(a.strike.atCore,0,effectiveCore297(w))||!int(a.strike.untilCore,effectiveCore297(w)+1)||!['hit','miss','dodge'].includes(String(a.strike.outcome))||!actualAnimalMeleeProfile256(a).some(t=>t.id===a.strike!.tool&&a.strike!.untilCore-a.strike!.atCore===t.cooldownCore+(a.strike!.suspendedCore277??0))||!(version>=256&&a.strike.targetId===null)&&!a.strike.structure&&!w.pawns.some(p=>p.id===a.strike!.targetId)&&!findShipCasketActor277(w,{kind:'human',id:a.strike!.targetId!})&&!findShipCasketActor277(w,{kind:'animal',id:a.strike!.targetId!})&&!findShipCasketActor277(w,{kind:'mechanical',id:a.strike!.targetId!})&&!w.raids?.departed.some(d=>d.pawnId===a.strike!.targetId)&&!(version>=256&&a.hive&&w.mechanoids?.some(m=>m.id===a.strike!.targetId))&&!(version>=178&&(s.animals.some(other=>other.id===a.strike!.targetId&&other.id!==a.id)||w.piles.some(p=>p.corpse?.animalId===a.strike!.targetId)))||a.meal||a.path.length||(a.motion?.end??0)>effectiveLocal297(w)||!(version>=183?['idle','sleeping']:['idle']).includes(a.state)))errors.push('Invalid animal melee recovery.');
     const m=a.motion;
-    if(m!==undefined&&!validAnimalCarrierMotion(w,a,version)) {
+    if(m!==undefined&&!validAnimalCarrierMotion(w,a,version)&&!mirroredAnimalPetMotion415(w,a.id,m)) {
       if(!object(m)||!keys(m,['from','to','start','end','speedFactor','terrainDelay',...(version>=77?['stagger']:[]),...(version>=78?['stuns']:[]),...(version>=239?['snowEntryPending']:[]),...(version>=256?['animalFlight']:[])])||!cell(m.from)||!cell(m.to)||Math.max(Math.abs(m.from.x-m.to.x),Math.abs(m.from.z-m.to.z))!==1||m.to.x!==a.x||m.to.z!==a.z||!validWildlifeMotionTiming(w.tick,version,a,m,isCorePhysicalSchema297(version)?effectiveCore297(w):undefined))errors.push('Invalid wildlife motion.');
       else if(m.end>effectiveLocal297(w)){
         if(!['moving','downed','dead'].includes(a.state))errors.push('Active wildlife edge without movement.');
@@ -291,7 +292,7 @@ export function validateWildlife(w:World,version:number,ids:Set<number>):string[
     if(a.meal!==undefined) {
       const m=a.meal;
       const species=animalSpecies(a.species);
-      if(!object(m)||!keys(m,['kind','id','quantity','progress'])||!['plant','pile'].includes(m.kind)||!int(m.id,1,w.nextId-1)||!int(m.quantity,1,75)||m.kind==='plant'&&m.quantity!==1||!(version>=77?finite(m.progress,0,species.ingestTicks)&&m.progress<species.ingestTicks:int(m.progress,0,species.ingestTicks-1))||!['moving','eating'].includes(a.state)){errors.push('Invalid wildlife meal.');continue;}
+      if(!object(m)||!keys(m,['kind','id','quantity','progress'])||!['plant','pile'].includes(m.kind)||!int(m.id,1,w.nextId-1)||!int(m.quantity,1,MAX_INGEST_COUNT)||m.kind==='plant'&&m.quantity!==1||!(version>=77?finite(m.progress,0,species.ingestTicks)&&m.progress<species.ingestTicks:int(m.progress,0,species.ingestTicks-1))||!['moving','eating'].includes(a.state)){errors.push('Invalid wildlife meal.');continue;}
       const target=animalMealTarget(w,a);
       if(a.state==='moving'&&m.progress!==0)errors.push('Animal chewed during travel.');
       const pile=m.kind==='pile'?w.piles.find(p=>p.id===m.id):undefined;

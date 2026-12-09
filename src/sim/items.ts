@@ -262,3 +262,5 @@ function missingBlockType():never {throw new Error('Stone blocks require an expl
 function missingMedicineType():never {throw new Error('Medicine requires an explicit ItemId.');}
 
 function missingEquipmentType():never {throw new Error('Equipment producers require an explicit item.');}
+/** Largest count one ingestion may take (Core maxNumToIngestAtOnce; hay has no limit below its stack). */
+export const MAX_INGEST_COUNT:number=Math.max(...Object.values(ITEM_DEFINITIONS).map(d=>d.maxIngest));

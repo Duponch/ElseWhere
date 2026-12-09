@@ -19,8 +19,8 @@ Schéma 562 : l’éolienne peut porter `allowed562`, son filtre quand il diffè
 
 ## Adaptations et limites
 
-- Le filtre fixe de Core est « les plantes sauvages de la carte autorisées à la coupe automatique, plus les souches ». Elsewhere prend toutes les plantes sauvages du catalogue Core, comme les enclos depuis le schéma 407 : un arbre d’une espèce étrangère au biome, arrivé par replantation, serait coupé par le filtre par défaut là où RimWorld ne le couperait pas.
-- Le filtre n’est pas encore modifiable en jeu : l’interrupteur l’est, le filtre importé est conservé et appliqué.
+Les deux limites de ce lot sont levées au [schéma 564](repos-animal-coupe-automatique-564-20261209.md) : le filtre proposé est celui des plantes sauvages de la carte, et il se règle en jeu, avec « Couper maintenant ». Le même lot corrige deux écarts de ce schéma-ci : « plante cultivée » y était lue comme « semée un jour par un colon » (Core regarde la zone de culture ou le bac où se trouve la plante), et l’ordre posé sur un arbre était « abattre », qui laisse les jeunes pousses (Core pose « couper »).
+
 - L’arbre à cacao bloque le vent mais n’est sauvage dans aucun biome de Core : il n’est donc jamais coupé, comme dans RimWorld.
 
 ## Contrôles

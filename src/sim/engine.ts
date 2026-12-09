@@ -272,7 +272,8 @@ import { adoptSmallIncidents,advanceSmallIncidents } from './cassandra-small.ts'
 import { advanceHeatExposure } from './heat-exposure.ts';
 import { processHeatRefuge } from './heat-refuge.ts';
 import { newHeaterState,adjustHeaterTarget } from './heater.ts';
-import { newWindTurbineState,setWindAutoCut,adoptWind } from './wind.ts';
+import { newWindTurbineState,setWindAutoCut,setWindAutoCutFilter564,windAutoCutNow564,adoptWind } from './wind.ts';
+import {AUTO_CUT_SCHEMA_564} from './auto-cut-564.ts';
 import { coolerFaces,coolerFaceBlocked,newCoolerState,setCoolerTarget,adjustCoolerTarget } from './cooler.ts';
 import { airConditioningUnlocked, selectResearch,processResearch,researchRate,clothingUnlocked } from './research.ts';
 import { craftingQuality,tailoringTemperatureFactor } from './crafting-quality.ts';
@@ -870,6 +871,11 @@ function observeAcceptedConsoleCommand298(world:World,command:Command):void {
  owner.invalidateActive(effectiveCore297(world),'command');
 }
 type LocalCommand=Exclude<Command,SecondarySiteCommand>;
+/** The ordinary plant designation an automatic cut places: refused like the
+ * player's when the plant already carries one (Core HasMapDesignationOn). */
+function designatePlant564(world:World,cell:Cell,kind:'chop'|'cut'):void {
+  const c={type:'designate' as const,kind,x:cell.x,z:cell.z};if(canDesignate(world,c).ok)applyLocalCommand(world,c);
+}
 function applyLocalCommand(world: World, command: LocalCommand): CommandResult {
   if(command?.type==='scanner-target412')return applyScannerTarget412(world,command);
   if(command?.type==='pod-queue410'||command?.type==='pod-cancel-load410')return applyPodLoadCommand410(world,command);
@@ -1035,6 +1041,8 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command?.type==='designate'&&(command.kind==='repair'||command.kind==='fix-breakdown'))return refusal('invalid-command','Utilisez la zone de foyer pour activer les réparations.');
   if(command.type==='heater-adjust')return adjustHeaterTarget(world,command.structureId,command.offset);
   if(command.type==='wind-auto-cut')return setWindAutoCut(world,command.structureId,command.enabled);
+  if(command.type==='wind-auto-cut-filter')return setWindAutoCutFilter564(world,command.structureId,command.defs,command.allowed);
+  if(command.type==='wind-auto-cut-now')return windAutoCutNow564(world,command.structureId,(cell,kind)=>designatePlant564(world,cell,kind));
   if(command.type==='gather-spot'){
     const spot=structureById(world,command.structureId);
     if(!spot||!['campfire','table','table-square','table-long','table-large'].includes(spot.kind)||typeof command.enabled!=='boolean')
@@ -1107,7 +1115,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
     if(result.ok)reconcileDomesticWork(world);
     return result;
   }
-  if(command.type==='pen-rename'||command.type==='pen-auto-cut')return changePen407(world,command);
+  if(command.type==='pen-rename'||command.type==='pen-auto-cut'||command.type==='pen-auto-cut-filter'||command.type==='pen-auto-cut-now')return changePen407(world,command,(cell,kind)=>designatePlant564(world,cell,kind));
   if(command.type==='pen-species'){
     if(!Number.isSafeInteger(command.markerId)||typeof command.accepted!=='boolean'||!penAnimalsForVersion(world.schemaVersion).includes(command.species))return refusal('invalid-command','Réglage d’enclos invalide.');
     const marker=world.structures.find(s=>s.id===command.markerId&&s.kind==='pen-marker');
@@ -1541,10 +1549,8 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     if(world.schemaVersion>=482&&world.tick%100===0)advanceAssistIncidents482(world);
     advanceToxicFalloutEnvironment294(world);
     const beforeWeather=world.structures;
-    advanceSurfaceWeather(world,(cell,kind)=>{const c={type:'designate' as const,kind,x:cell.x,z:cell.z};if(canDesignate(world,c).ok)applyLocalCommand(world,c);});
-    if(world.schemaVersion>=407&&world.tick%250===0)advancePenCut407(world,(cell,kind)=>{
-      const c={type:'designate' as const,kind,x:cell.x,z:cell.z};if(canDesignate(world,c).ok)applyLocalCommand(world,c);
-    });
+    advanceSurfaceWeather(world,(cell,kind)=>designatePlant564(world,cell,kind));
+    if(world.schemaVersion>=AUTO_CUT_SCHEMA_564||world.schemaVersion>=407&&world.tick%250===0)advancePenCut407(world,(cell,kind)=>designatePlant564(world,cell,kind));
     if(beforeWeather!==world.structures)thermal=reconcileTemperature(world);
     advancePower(world);
     if(world.schemaVersion>=413&&world.tick%25===0)advanceMoisturePumps413(world);

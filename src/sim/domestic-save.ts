@@ -29,7 +29,7 @@ import {validAnimalTrainingService282} from './animal-training-service-282.ts';
 import {TRAINING_RESERVE_SCHEMA_533,validTrainingFoodSource533} from './animal-training-reserve-533.ts';
 import { medicalWorkRefusal } from './health-rules.ts';
 import { workPriority } from './work-types.ts';
-import { ITEM_DEFINITIONS } from './items.ts';
+import { ITEM_DEFINITIONS,MAX_INGEST_COUNT } from './items.ts';
 import { SLAUGHTER_WORK_TICKS,slaughterContact,slaughterHandlerAvailable } from './animal-slaughter.ts';
 import { autoSlaughterTargets,slaughterIntent } from './auto-slaughter.ts';
 import type { Pawn,Structure,World } from './types.ts';
@@ -188,7 +188,7 @@ function validAnimalFeedTask(w:World,p:Pawn,version:number):boolean {
   const raw:unknown=p.animalFeed;
   if(!Object.hasOwn(p,'animalFeed'))return true;
   if(version<214||!obj(raw)||!keys(raw,['animalId','spot','sourcePileId','carryPileId','quantity','phase','progress'])
-    ||!int(raw.animalId,1,w.nextId-1)||!int(raw.sourcePileId,1,w.nextId-1)||!int(raw.quantity,1,75)
+    ||!int(raw.animalId,1,w.nextId-1)||!int(raw.sourcePileId,1,w.nextId-1)||!int(raw.quantity,1,MAX_INGEST_COUNT)
     ||!obj(raw.spot)||!keys(raw.spot,['x','z'])||!int(raw.spot.x,0,w.width-1)||!int(raw.spot.z,0,w.height-1)
     ||!['pickup','deliver','feed'].includes(String(raw.phase))||!int(raw.progress,0,ANIMAL_FEED_TICKS-1)
     ||raw.phase!=='feed'&&raw.progress!==0||(raw.phase==='pickup'?raw.carryPileId!==null:!int(raw.carryPileId,1,w.nextId-1)))return false;

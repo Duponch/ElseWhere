@@ -35,6 +35,15 @@ export function mirroredHumanPetMotion415(w:World,id:unknown,motion:unknown):boo
   const carrier=w.wildlife!.animals.find(a=>a?.id===task.animalId);
   return !!carrier?.motion&&sameSegment(carrier.motion,motion);
 }
+/** The animal patient of a pet rescue shares its carrier's edge: the segment
+ * is the carrier's own (its speed, its timing), not one the patient walked. */
+export function mirroredAnimalPetMotion415(w:World,id:unknown,motion:unknown):boolean {
+  if(w.schemaVersion<415||typeof id!=='number'||!Array.isArray(w.wildlife?.animals))return false;
+  const task=petRescues415(w)?.find(r=>r?.kind==='animal'&&r.patientId===id&&r.phase==='carry');
+  if(!task)return false;
+  const carrier=w.wildlife!.animals.find(a=>a?.id===task.animalId);
+  return !!carrier?.motion&&sameSegment(carrier.motion,motion);
+}
 export function mirrorPetRescue415(w:World,task:PetRescue415,local=effectiveCore297(w)/10):number|undefined {
   if(task.phase!=='carry')return;
   const carrier=animalById379(w,task.animalId),patient=task.kind==='human'?human(w,task.patientId):animalById379(w,task.patientId);

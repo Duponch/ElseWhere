@@ -63,6 +63,7 @@ import { animalBody } from '../sim/wildlife-health';
 import { animalNutritionMax } from '../sim/animal-life';
 import { animalSpecies } from '../sim/animal-species';
 import { penRegion } from '../sim/animal-pens';
+import { AUTO_CUT_SCHEMA_564, autoCutFixedFilter564, autoCutPlantLabel564, penCutDefault564, windCutDefault564 } from '../sim/auto-cut-564';
 import { mechaAssessment } from '../sim/mechanoid-health';
 import { ITEM_DEFINITIONS } from '../sim/items';
 import { BODY_PARTS } from '../sim/body-definition';
@@ -279,6 +280,38 @@ function checkedShelf(scope: Scope, id: number, expected: string): { world: Worl
   if (!shelf || !usableShelf(world, shelf) || shelfStamp(world, shelf) !== expected) throw Error('L’étagère, son groupe ou ses réglages ont changé. Actualisez les choix avant de confirmer.');
   return { world, shelf };
 }
+/** ITab_WindTurbineAutoCut / ITab_PenAutoCut: the plants the building has cut,
+ * among the wild plants of its map, and one immediate pass. */
+function autoCutPage564(scope: Scope, id: number, owner: 'wind' | 'pen'): void {
+  const world = assertScope(scope), building = world.structures.find(s => s.id === id), fixed = autoCutFixedFilter564(world);
+  const saved = owner === 'wind' ? building?.wind && (building.wind.allowed562 ?? windCutDefault564(world)) : building?.pen && (building.pen.cut407?.allowed ?? penCutDefault564(world));
+  if (!building || !saved) throw Error('Le bâtiment n’est plus disponible.');
+  const title = owner === 'wind' ? 'Coupe automatique de l’éolienne' : 'Coupe automatique de l’enclos';
+  let allowed = new Set(saved);
+  const edit = async (defs: string[], allow: boolean) => {
+    assertScope(scope);
+    await send(owner === 'wind' ? { type: 'wind-auto-cut-filter', structureId: id, defs, allowed: allow } : { type: 'pen-auto-cut-filter', markerId: id, defs, allowed: allow });
+    // The accepted command is the new filter: the page follows it without waiting for the next publication.
+    allowed = new Set(allowed); for (const def of defs) if (allow) allowed.add(def); else allowed.delete(def);
+    render();
+  };
+  const render = () => {
+    const open = owner === 'pen' && !penRegion(assertScope(scope), id)?.closed;
+    const rows = [row('auto-cut-scope', owner === 'wind' ? 'Plantes coupées dans le couloir de vent' : 'Plantes coupées dans l’enclos', `${[...allowed].filter(def => fixed.includes(def)).length} sur ${fixed.length}`, 'Les plantes cultivées dans une zone de culture ou un bac ne sont jamais coupées.')];
+    if (open) rows.push(row('auto-cut-open', 'L’enclos n’est pas fermé', 'Aucune coupe tant que la clôture est ouverte'));
+    for (const def of fixed) rows.push(toggle(`auto-cut-${def}`, autoCutPlantLabel564(def), allowed.has(def), allow => edit([def], allow)));
+    show(title, rows, [
+      button('auto-cut-now', 'Couper maintenant', async () => { assertScope(scope); await send(owner === 'wind' ? { type: 'wind-auto-cut-now', structureId: id } : { type: 'pen-auto-cut-now', markerId: id }); }, open, false, 'Désigne tout de suite les plantes choisies, même si la coupe automatique est désactivée.'),
+      button('auto-cut-all', 'Tout autoriser', () => edit([...fixed], true), fixed.every(def => allowed.has(def))),
+      button('auto-cut-none', 'Tout interdire', () => edit([...fixed], false), !fixed.some(def => allowed.has(def))),
+    ]);
+  };
+  render();
+}
+function autoCutRow564(scope: Scope, world: World, structure: Structure, owner: 'wind' | 'pen'): NativeRow {
+  const fixed = autoCutFixedFilter564(world), allowed = owner === 'wind' ? structure.wind?.allowed562 ?? windCutDefault564(world) : structure.pen?.cut407?.allowed ?? penCutDefault564(world);
+  return { id: `special-${owner}-auto-cut-filter564`, label: 'Plantes à couper', value: `${allowed.filter(def => fixed.includes(def)).length} sur ${fixed.length}`, controls: [button(`special-${owner}-auto-cut-filter564`, 'Choisir les plantes', () => autoCutPage564(scope, structure.id, owner), false, false, 'Choisir les plantes coupées automatiquement, ou les faire couper maintenant.')] };
+}
 function linkedStoragePage(scope: Scope, id: number): void {
   const world = assertScope(scope), shelf = world.structures.find(shelf => shelf.id === id); if (!shelf || !usableShelf(world, shelf)) throw Error('L’étagère installée et contrôlée est indisponible.');
   const group = linkedGroup(world, shelf), sourceStamp = shelfStamp(world, shelf), mapId = registeredMapId(world);
@@ -486,6 +519,7 @@ export function nativeSpecialRows(state: NativeUiState, nativeActions: NativeUiA
   if (!targetBuildingPlayerUse263(world, structure)) return rows;
   if(isSchema298OrLater(Number(world.schemaVersion))&&structure.kind==='ship-computer'&&actions.launchShip298)rows.push({id:'special-ship-launch298',label:'Départ du vaisseau',controls:[{...button('special-ship-launch298','Lancer…',()=>{assertScope(scope);actions.launchShip298?.(structure.id);}),icon:'rocket'}]});
   if (structure.kind === 'comms-console' && actions.openOrbitalTrade) rows.push({id:'special-orbital-trade',label:'Communications orbitales',controls:[button('special-orbital-trade','Appeler un vaisseau',()=>actions.openOrbitalTrade?.(structure.id))]});
+  if (structure.wind && world.schemaVersion >= AUTO_CUT_SCHEMA_564) rows.push(autoCutRow564(scope, world, structure, 'wind'));
   if (structure.kind === 'pen-marker') {
     const region=penRegion(world,structure.id);
     rows.push(row('pen-region',structure.pen?.name407??'Enclos',!region?'Région indisponible':!region.closed?'Périmètre ouvert':!region.accessible?`Fermé · ${region.cells.size} cases · portillon accessible requis`:`Fermé et accessible · ${region.cells.size} cases`));
@@ -496,6 +530,7 @@ export function nativeSpecialRows(state: NativeUiState, nativeActions: NativeUiA
       rows.push(toggle('pen-auto-cut407','Coupe automatique',!!structure.pen.cut407?.enabled,async enabled=>{
         assertScope(scope);await send({type:'pen-auto-cut',markerId:structure.id,enabled});
       }));
+      if(world.schemaVersion>=AUTO_CUT_SCHEMA_564)rows.push(autoCutRow564(scope,world,structure,'pen'));
     }
     for(const species of ['deer','gazelle','muffalo','dromedary'] as const) rows.push(toggle(`pen-species-${species}`,animalSpecies(species).label,!!structure.pen?.accepted.includes(species),async accepted=>{assertScope(scope);await send({type:'pen-species',markerId:structure.id,species,accepted});}));
   }

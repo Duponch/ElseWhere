@@ -4,7 +4,8 @@ import {tornadoFade421} from './tornado-state-421.ts';
 import {structureFamily379} from './structure-family-379.ts';
 import { WindObstructionView,windClearance,windPowerOutput } from './wind-rules.ts';
 import {WIND_AUTO_CUT_SCHEMA_562,validWindAllowed562,windCutsPlant562} from './wind-auto-cut-562.ts';
-import type { Cell,CommandResult,World } from './types.ts';
+import {AUTO_CUT_SCHEMA_564,autoCutDesignates564,editAutoCutFilter564,windCutDefault564} from './auto-cut-564.ts';
+import type {Cell,CommandResult,World,Structure} from './types.ts';
 
 export interface WindState {revision:1;seed:number;originTick:number}
 export interface WindTurbineState {autoCut:boolean;updateCounter:number;cachedWatts:number;/** Schema 562: Core autoCutFilter when it differs from the default. */allowed562?:string[]}
@@ -15,6 +16,29 @@ export function setWindAutoCut(w:World,id:number,enabled:unknown):CommandResult 
   const s=w.structures.find(s=>s.id===id&&s.kind==='wind-turbine');
   if(!s?.wind||typeof enabled!=='boolean')return {ok:false,code:'invalid-command',reason:'Éolienne ou coupe automatique invalide.'};
   s.wind.autoCut=enabled;return {ok:true};
+}
+type Designate=(cell:Cell,kind:'chop'|'cut')=>void;
+/** CompAutoCut.DesignatePlantsToCut over the wind cells (schema 564). */
+function designateWindCut564(w:World,s:Structure,designate:Designate):void {
+  const allowed=s.wind!.allowed562??windCutDefault564(w);
+  for(const cell of windClearance(s)){
+    if(cell.x<0||cell.z<0||cell.x>=w.width||cell.z>=w.height)continue;
+    const plant=resourceAt(w,cell.z*w.width+cell.x);
+    if(plant&&autoCutDesignates564(w,plant,allowed))designate(cell,'cut');
+  }
+}
+const turbine564=(w:World,id:unknown):Structure|undefined=>w.schemaVersion>=AUTO_CUT_SCHEMA_564?w.structures.find(s=>s.id===id&&s.kind==='wind-turbine'&&!!s.wind):undefined;
+/** ITab_WindTurbineAutoCut: the plant filter. */
+export function setWindAutoCutFilter564(w:World,id:number,defs:unknown,allow:unknown):CommandResult {
+  const s=turbine564(w,id),next=s&&editAutoCutFilter564(w,s.wind!.allowed562??windCutDefault564(w),defs,allow);
+  if(!s||!next)return {ok:false,code:'invalid-command',reason:'Éolienne ou plantes à couper invalides.'};
+  s.wind!.allowed562=next;return {ok:true};
+}
+/** ITab_WindTurbineAutoCut "cut now": one pass, whatever the switch says. */
+export function windAutoCutNow564(w:World,id:number,designate:Designate):CommandResult {
+  const s=turbine564(w,id);
+  if(!s)return {ok:false,code:'invalid-command',reason:'Éolienne indisponible.'};
+  designateWindCut564(w,s,designate);return {ok:true};
 }
 /** The callback makes ordinary physical plant designations. It may change
  * jobs, never trees; clearance is not improved until their real removal. */
@@ -29,7 +53,10 @@ export function advanceWind(w:World,designate:(cell:Cell,kind:'chop'|'cut')=>voi
       gust??=w.fires?.tornadoes421?.reduce((wind,t)=>wind+5*tornadoFade421(t,effectiveCore297(w)),0)??0;
       state.cachedWatts=Math.round(windPowerOutput(w,s,obstacles,gust));
     }
+    // Core PostSpawnSetup: the turbine takes its own copy of this map's default.
+    if(w.schemaVersion>=AUTO_CUT_SCHEMA_564&&!state.allowed562)state.allowed562=windCutDefault564(w);
     if(!state.autoCut||(w.tick+s.id)%200!==0)continue;
+    if(w.schemaVersion>=AUTO_CUT_SCHEMA_564){designateWindCut564(w,s,designate);continue;}
     const core=w.schemaVersion>=WIND_AUTO_CUT_SCHEMA_562;
     for(const cell of windClearance(s)){
       if(cell.x<0||cell.z<0||cell.x>=w.width||cell.z>=w.height)continue;
