@@ -17,7 +17,12 @@ import type { Cell,Pawn,Structure,World } from './types.ts';
 
 export interface DeepDrillState {progress:number;yieldPct:number;rng:number;lastUsedAt?:number}
 export interface DeepScannerState {daysWorking:number;lastScanAt?:number;lastUserSpeed?:number;target412?:LocalOre256}
-export interface DeepWorkTask {structureId:number;spot:Cell;kind:'drill'|'scan'}
+/** startedAt560 (schema 560): local tick the job started. Core's
+ * OperateDeepDrill and OperateScanner jobs expire after 1500 ticks with
+ * checkOverrideOnExpiry (WorkGiver_DeepDrill, WorkGiver_OperateScanner). */
+export interface DeepWorkTask {structureId:number;spot:Cell;kind:'drill'|'scan';startedAt560?:number}
+export const DEEP_WORK_EXPIRY_SCHEMA_560=560;
+export const DEEP_WORK_EXPIRY_CORE_560=1500;
 export function deepWorkSpot(s:Structure):Cell {
   const d=s.kind==='ground-scanner'||s.kind==='long-range-scanner'?2:-1;
   return s.orientation===0?{x:s.x,z:s.z+d}:s.orientation===1?{x:s.x+d,z:s.z}:s.orientation===2?{x:s.x,z:s.z-d}:{x:s.x-d,z:s.z};

@@ -25,6 +25,9 @@ import {isLongswordItem270} from './longsword-content-270.ts';
 import {isSpearItem272} from './spear-content-272.ts';
 import {unavailableEcologyItem} from './cave-products-256.ts';
 import {ANIMAL_ITEM_MASS_GRAMS_256,isAnimalItem256} from './animal-items-v256.ts';
+import {ANIMAL_EGG_ITEM_DEFINITIONS_256} from './animal-egg-items-v256.ts';
+/** Schema 560: Core masses for every egg, and for food carried in a pack or a hand. */
+export const EGG_MASS_SCHEMA_560=560;
 import {isMaceItem269} from './mace-content-269.ts';
 import {isCoreStartingApparel256} from './starting-gear-256.ts';
 import {physicalTravelUnitMass} from './tree-transfer-mass.ts';
@@ -85,7 +88,13 @@ export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSIO
   if(item==='slag-steel-chunk')return version>=256?8000:undefined;
   if(item==='raw-fungus')return version>=256?30:undefined;
   if(item==='human-meat')return version>=422?30:undefined;
-  if(isAnimalItem256(item))return version>=256&&!unavailableEcologyItem(item,version)?(ANIMAL_ITEM_MASS_GRAMS_256 as Readonly<Partial<Record<ItemId,number>>>)[item]:undefined;
+  if(isAnimalItem256(item)){
+    if(version<256||unavailableEcologyItem(item,version))return undefined;
+    // Core EggBase: every egg weighs 0.15 kg. Before schema 560 only the hen
+    // and goose eggs had their mass, the others none at all.
+    return (ANIMAL_ITEM_MASS_GRAMS_256 as Readonly<Partial<Record<ItemId,number>>>)[item]
+      ??(version>=EGG_MASS_SCHEMA_560&&Object.hasOwn(ANIMAL_EGG_ITEM_DEFINITIONS_256,item)?150:undefined);
+  }
   if(item==='chocolate'&&version<394)return undefined;
   if(item==='pemmican'&&version<248)return undefined;
   if(item==='minified-tree')return version>=235?150000:undefined;if(item==='wood')return version>=235?400:undefined;

@@ -149,7 +149,8 @@ test('standalone policy paths reject the prospective category getter with zero r
 test.each([
  ['pickup','travel'],['seat','active'],['seat','travel'],['read','active'],['return','active'],['return','travel'],
 ] as const)('whole campaign keeps the exact declared %s/%s original and clock', (stage,phase)=>{
- const {world,book}=readingWorld(stage,phase);world.pawns[0]!.readingPolicy295=2;
+ // Schema 560: the declared "no automatic reading" assignment is Core's Aucun.
+ const {world,book}=readingWorld(stage,phase);world.pawns[0]!.readingPolicy560=5;
  expect(validReadingTask295(world.pawns[0]!.recreation.task,295)).toBe(true);expect(validReadingWorld295(world)).toBe(true);expect(validateWorld(world)).toEqual([]);
  const text=serializeCampaign(world),restored=deserializeCampaign(text) as World;expect(serializeCampaign(restored)).toBe(text);
  expect(restored.piles.find(p=>p.id===book.id)).toEqual(book);expect(restored.pawns[0]!.recreation.task).toEqual(world.pawns[0]!.recreation.task);

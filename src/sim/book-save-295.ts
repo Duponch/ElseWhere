@@ -55,7 +55,7 @@ export function validReadingTask295(value:unknown,version:number):boolean {
 export function validReadingPawnFields295(value:unknown,version:number):boolean {
  try{
   if(!supported(version)||!plain(value))return false;
-  if('readingPolicy295'in value){const d=data(value,'readingPolicy295');if((version!==295&&(version!==296&&!isCorePhysicalSchema297(version)))||!d||d.value!==1&&d.value!==2||!data(value,'recreation'))return false;}
+  if('readingPolicy295'in value){const d=data(value,'readingPolicy295');if((version!==295&&(version!==296&&!isCorePhysicalSchema297(version)))||version>=560||!d||d.value!==1&&d.value!==2||!data(value,'recreation'))return false;}
   if(!('recreation'in value))return true;
   const joy=data(value,'recreation');if(!joy||!plain(joy.value))return false;
   const tolerance=data(joy.value,'tolerance'),bored=data(joy.value,'bored');

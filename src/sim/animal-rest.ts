@@ -130,7 +130,9 @@ export function processAnimalRest(w:World,a:WildAnimal,ctx:AnimalRestContext):bo
   }
   const replaceAreaReturn=isSchema287OrLater(Number(w.schemaVersion))&&ctx.medicalRest&&!!a.animalAreaReturn287;
   const replaceThermal=(Number(w.schemaVersion)===288||(Number(w.schemaVersion)===289||(Number(w.schemaVersion)===290||(Number(w.schemaVersion)===291||(Number(w.schemaVersion)===292||(Number(w.schemaVersion)===293||(Number(w.schemaVersion)===294||(Number(w.schemaVersion)===295||(Number(w.schemaVersion)===296||isCorePhysicalSchema297(Number(w.schemaVersion)))))))))))&&ctx.medicalRest&&!!a.animalThermalRefuge288;
-  if(!wanted||a.meal||a.path.length&&!replaceAreaReturn&&!replaceThermal||a.nextDecision>w.tick&&!replaceThermal)return false;
+  // A chosen mate is a job of its own (Core JobDriver_Mate), not interrupted by rest:
+  // the male may still be waiting for its route, so its path can be empty here.
+  if(!wanted||a.meal||a.mating||a.path.length&&!replaceAreaReturn&&!replaceThermal||a.nextDecision>w.tick&&!replaceThermal)return false;
   const rank=(s:Structure)=>w.schemaVersion>=440?animalBedPreference440(s,a):s.medical?0:a.domestic?.bedId===s.id?1:2;
   const candidates=animalBeds440(w);if(!candidates.length)return false;
   const spotRead=candidates.length>1&&terrainJournalReadOwner()!==undefined?createAnimalSpotRead379(w):undefined;

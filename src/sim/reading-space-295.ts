@@ -1,4 +1,5 @@
 import {validBookState391,NOVEL_MAX_HIT_POINTS_295} from './book-state-295.ts';
+import {isReadingPolicySchema560,pawnReadingPolicy560,readingPolicyAllows560} from './reading-policy-560.ts';
 import {materialAllowedForPlayer256} from './material-permission-256.ts';
 import {knownCell256} from './exploration-visibility-256.ts';
 import {allowedAreaAllows} from './allowed-area-state.ts';
@@ -38,8 +39,12 @@ export function readingBook295(world:World,pawn:Pawn,task:ReadingTask295):Materi
  if(task.stage==='pickup')return pile.owner.type==='ground'||(pile.owner.type==='inventory'||pile.owner.type==='pawn')&&pile.owner.pawnId===pawn.id?pile:undefined;
  return pile.owner.type==='pawn'&&pile.owner.pawnId===pawn.id?pile:undefined;
 }
-export function readingSourceAllowed295(world:World,pawn:Pawn,pile:MaterialPile,manual=false):boolean {
+export function readingSourceAllowed295(world:World,pawn:Pawn,pile:MaterialPile,manual=false,choosing=true):boolean {
  if(!readableNovel295(pile)||!materialAllowedForPlayer256(pile)||reservedSource(world,pile.id,pawn.id)>0)return false;
+ // Schema 560: BookUtility.IsValidBook reads the pawn's reading policy;
+ // an ordered reading (manual) ignores it, as Book's float menu does, and a
+ // reading under way does not read it again (JobDriver_Reading).
+ if(!manual&&choosing&&isReadingPolicySchema560(world.schemaVersion)){const policy=pawnReadingPolicy560(world,pawn);if(!policy||!readingPolicyAllows560(policy,pile))return false;}
  return pile.owner.type==='ground'?allowedAreaAllows(world,pawn,pile.owner)&&knownCell256(world,cellIndex(world,pile.owner.x,pile.owner.z))
   :manual&&(pile.owner.type==='inventory'||pile.owner.type==='pawn')&&pile.owner.pawnId===pawn.id;
 }

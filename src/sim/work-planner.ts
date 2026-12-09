@@ -960,7 +960,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
   if(best?.strip351){startStrip351(world,pawn,best.strip351);return;}
   if(best?.eggBox374){startEggBoxEmpty374(pawn,best.eggBox374);return;}
   if(best?.brewing){pawn.brewing=best.brewing.task;pawn.path=best.brewing.path;pawn.state=pawn.path.length?'moving':'working';return;}
-  if(best?.deepWork){startDeepWork(pawn,best.deepWork);return;}
+  if(best?.deepWork){startDeepWork(pawn,best.deepWork,world);return;}
   if(best?.wildHumanTame470){startWildHumanTame470(pawn,best.wildHumanTame470);return;}
   if(best?.animalHandling){startHandling(pawn,best.animalHandling,world);return;}
   if(best?.animalLeading){startLeading(world,pawn,best.animalLeading);return;}

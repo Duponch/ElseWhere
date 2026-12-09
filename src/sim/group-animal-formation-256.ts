@@ -52,6 +52,17 @@ export function previewGroupAnimals256(w:World,ids:readonly number[],members:rea
 }
 export function groupAnimalCarrier256(w:World,id:number):Pawn|undefined {const held=groupAnimalPreparation(w,id);return held?.line.mode==='carry'&&held.line.gathered?w.pawns.find(p=>p.id===held.line.handlerId):undefined;}
 function followCarrier256(a:WildAnimal,p:Pawn):void {a.x=p.x;a.z=p.z;a.path=[];if(p.motion){a.motion={...p.motion,from:{...p.motion.from},to:{...p.motion.to},...p.motion.stagger?{stagger:p.motion.stagger.map(s=>({...s}))}:{},...p.motion.stuns?{stuns:p.motion.stuns.map(s=>({...s}))}:{}};delete a.motion.snowEntryPending;}else delete a.motion;}
+/** Same effect as syncGroupCarriedAnimals256 for one pawn, reading only the
+ * group lines it handles: an animal follows only when this pawn is its carrier. */
+export function syncGroupAnimalsCarriedBy256(w:World,p:Pawn):void {
+ const visit=(g:unknown)=>{
+  if(!g||typeof g!=='object'||!('manifest'in g))return;
+  for(const l of (g as PreparingGroup).animalPreparation?.lines??[])if(l.mode==='carry'&&l.gathered&&l.handlerId===p.id&&groupAnimalCarrier256(w,l.animalId)===p){
+   const a=w.wildlife?.animals.find(a=>a.id===l.animalId);if(a)followCarrier256(a,p);
+  }
+ };
+ const groups=localWorldGroups(w);for(const row of groups)visit(row.state);visit(w.group);
+}
 export function syncGroupCarriedAnimals256(w:World,p:Pawn):void {
  for(const a of w.wildlife?.animals??[])if(groupAnimalCarrier256(w,a.id)===p)followCarrier256(a,p);
 }

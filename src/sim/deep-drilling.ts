@@ -1,6 +1,7 @@
 import {workSpeedGlobal361} from './traits.ts';
 import {workSpeedInspirationFactor360} from './inspirations-360.ts';
-import { deepWorkReason,deepWorkSpot,deepResearchSpeed,type DeepWorkTask,type DeepDrillState } from './deep-drilling-rules.ts';
+import { deepWorkReason,deepWorkSpot,deepResearchSpeed,DEEP_WORK_EXPIRY_SCHEMA_560,DEEP_WORK_EXPIRY_CORE_560,type DeepWorkTask,type DeepDrillState } from './deep-drilling-rules.ts';
+import { mapActorIntervalDue467 } from './map-need-cadence-467.ts';
 import { allowedAreaAllows,captureAllowedArea } from './allowed-area-state.ts';
 import { DEEP_RESOURCES,deepSeed,deepRandom,deepResourceAt,nextDeepResource,deepRockItem,discoverDeepDeposit } from './deep-resources.ts';
 import { miningWorkSpeed,miningYield,miningSkill } from './mining-skills.ts';
@@ -27,8 +28,18 @@ export function deepWorkProposal(world:World,pawn:Pawn,s:Structure,reach:Reachab
   const spot=deepWorkSpot(s),path=routeToCell(world,spot,reach);if(!path)return;
   return {task:{structureId:s.id,kind:s.kind==='deep-drill'?'drill':'scan',spot},path};
 }
-export function startDeepWork(pawn:Pawn,proposal:DeepWorkProposal):void {
-  pawn.deepWork=proposal.task;pawn.path=proposal.path;pawn.state='moving';pawn.planCooldown=0;
+export function startDeepWork(pawn:Pawn,proposal:DeepWorkProposal,world?:Pick<World,'schemaVersion'|'tick'>):void {
+  pawn.deepWork=world&&world.schemaVersion>=DEEP_WORK_EXPIRY_SCHEMA_560?{...proposal.task,startedAt560:world.tick}:proposal.task;pawn.path=proposal.path;pawn.state='moving';pawn.planCooldown=0;
+}
+/** Pawn_JobTracker.JobTrackerTickInterval: once startTick + 1500 is reached,
+ * the job expires on the pawn's hash interval and CheckForJobOverride runs
+ * the think tree again. Here the job is released and the ordinary need and
+ * work planning decides, exactly once per expiry; it may resume the same
+ * station. A task without its start (older save) expires on its interval. */
+export function deepWorkExpired560(world:World,pawn:Pawn,task:DeepWorkTask):boolean {
+  if(world.schemaVersion<DEEP_WORK_EXPIRY_SCHEMA_560)return false;
+  if(task.startedAt560!==undefined&&(world.tick-task.startedAt560)*10<DEEP_WORK_EXPIRY_CORE_560)return false;
+  return mapActorIntervalDue467(pawn.id,world.tick,DEEP_WORK_EXPIRY_CORE_560);
 }
 function stop(world:World,pawn:Pawn):void {if(!releaseWork(world,pawn))interruptWork(world,pawn);}
 export function reconcileDeepWork(world:World,pawn:Pawn):boolean {
@@ -86,6 +97,7 @@ function scannerTick(world:World,pawn:Pawn,s:Structure,light:number,ctx:NeedCont
 export function processDeepWork(world:World,pawn:Pawn,ctx:NeedContext,light:()=>number=()=>1):boolean {
   if(!reconcileDeepWork(world,pawn))return false;
   const task=pawn.deepWork!,s=structureById(world,task.structureId)!;
+  if(deepWorkExpired560(world,pawn,task)){stop(world,pawn);return false;}
   if(pawn.moveCooldown>0||(pawn.motion?.end??0)>world.tick||(pawn.stun?.untilCore??0)>world.tick*10)return true;
   if(pawn.x!==task.spot.x||pawn.z!==task.spot.z){ctx.move(task.spot,true);return true;}
   pawn.path=[];pawn.state='working';

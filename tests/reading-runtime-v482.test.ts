@@ -3,6 +3,7 @@ import {purchaseNovelScenario482} from './scenarios/novel-v482.ts';
 import {controlledInjury} from './scenarios/health.ts';
 import {pawnBody} from '../src/sim/health-rules.ts';
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
+import {applyReadingPolicyCommand560} from '../src/sim/reading-policy-560.ts';
 import {applyReadBook295,applyReadingPolicy295,beginReading295,processReading295,readingRefusal295,selectAutomaticReading295} from '../src/sim/reading-runtime-295.ts';
 import {newShipCasketHolder277} from '../src/sim/ship-casket-state-277.ts';
 import {carrierOf} from '../src/sim/rescue-state.ts';
@@ -143,10 +144,13 @@ test('passion4/6 is a current reading situation and disappears in travel/return 
  task.stage='return';task.phase='active';p.state='idle';expect(thoughts(p,w).some(t=>t.id.startsWith('reading-'))).toBe(false);expect(p.memories).toEqual(memories);
 });
 
-test('automatic need margins and policy are prospective; disabling auto reading does not cancel manual reading',()=>{
- const {w,p,task,book}=active(true);expect(applyReadingPolicy295(w,p.id,2).ok).toBe(true);expect(p.recreation.task).toBe(task);expect(readingAllowed295(p)).toBe(false);expect(readingAllowed295(p,true)).toBe(true);
+test('automatic need margins and policy are prospective; a reading under way is never cancelled by the policy (560)',()=>{
+ // Schema 560: the legacy two-value command is gone; JobDriver_Reading does
+ // not read the policy, so neither a manual nor an automatic reading stops.
+ const {w,p,task,book}=active(true);expect(applyReadingPolicy295(w,p.id,2).ok).toBe(false);
+ expect(applyReadingPolicyCommand560(w,{type:'reading-policy-assign-560',pawnId:p.id,policyId:5}).ok).toBe(true);expect(p.readingPolicy560).toBe(5);expect(p.recreation.task).toBe(task);expect(readingAllowed295(p,true)).toBe(true);
  for(const [hunger,rest,allowed] of [[29,33,true],[28.999,33,false],[29,32.999,false]] as const)expect(readingAutoNeeds295({...p,hunger,rest})).toBe(allowed);
- delete task.manual;expect(applyReadingPolicy295(w,p.id,2).ok).toBe(true);expect(p.recreation.task).toBeNull();expect(book.owner.type).toBe('ground');
+ delete task.manual;expect(applyReadingPolicyCommand560(w,{type:'reading-policy-assign-560',pawnId:p.id,policyId:5}).ok).toBe(true);expect(p.recreation.task).toBe(task);expect(book.owner).toEqual({type:'pawn',pawnId:p.id});
 });
 
 test('reservation is exclusive at pickup and owned/inventory/cargo books never become automatic free candidates',()=>{

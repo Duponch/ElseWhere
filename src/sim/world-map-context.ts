@@ -25,6 +25,8 @@ const SHARED_ACCESSORS:Readonly<Record<string,(r:SharedRoot)=>{get():unknown;set
  relationships:r=>({get:()=>r.relationships,set:value=>{r.relationships=value;}}),
  drugPolicies:r=>({get:()=>r.drugPolicies,set:value=>{r.drugPolicies=value;}}),
  nextDrugPolicyId:r=>({get:()=>r.nextDrugPolicyId,set:value=>{r.nextDrugPolicyId=value;}}),
+ readingPolicies560:r=>({get:()=>r.readingPolicies560,set:value=>{r.readingPolicies560=value;}}),
+ nextReadingPolicyId560:r=>({get:()=>r.nextReadingPolicyId560,set:value=>{r.nextReadingPolicyId560=value;}}),
  foodPolicies:r=>({get:()=>r.foodPolicies,set:value=>{r.foodPolicies=value;}}),
  nextFoodPolicyId:r=>({get:()=>r.nextFoodPolicyId,set:value=>{r.nextFoodPolicyId=value;}}),
  apparelPolicies:r=>({get:()=>r.apparelPolicies,set:value=>{r.apparelPolicies=value;}}),

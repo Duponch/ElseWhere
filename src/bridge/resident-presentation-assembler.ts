@@ -17,6 +17,7 @@ import {validPeaceTalksHistorical293,validPeaceTalksBindings293} from '../sim/pe
 import {validToxicFalloutTransport294} from '../sim/toxic-fallout-transport-294.ts';
 import {validMiscIncidents} from '../sim/cassandra-misc-save.ts';
 import {validDrugPolicyRegistry265} from '../sim/alcohol-policy-265.ts';
+import {validReadingPolicyRegistry560} from '../sim/reading-policy-560.ts';
 import {isSchema265OrLater} from '../sim/schema-compatibility-257.ts';
 import {validPartyHistoricalTransport292,validPartyWorld292} from '../sim/party-save-292.ts';
 import {validForestryPolicies291,validForestryHistoricalTransport291} from '../sim/forestry-save-291.ts';
@@ -367,6 +368,7 @@ export class ResidentPresentationAssembler {
   // registry contract, without scanning alcohol dossiers in this read model.
   if(!isSchema265OrLater(raw.schemaVersion)?own(raw,'drugPolicies')||own(raw,'nextDrugPolicyId'):
    own(raw,'drugPolicies')!==own(raw,'nextDrugPolicyId')||own(raw,'drugPolicies')&&(raw.drugPolicies===undefined||raw.nextDrugPolicyId===undefined)||!validDrugPolicyRegistry265(raw.drugPolicies,raw.nextDrugPolicyId,Number(raw.schemaVersion)))return fail();
+  if(!validReadingPolicyRegistry560(raw,Number(raw.schemaVersion)))return fail();
   if(!validNovelHistoricalTransport295(raw,raw.schemaVersion))return fail();
   if(!validToxicFalloutTransport294(raw,raw.schemaVersion))return fail();
   if(!validPeaceTalksHistorical293(raw,raw.schemaVersion)||!validPartyHistoricalTransport292(raw,raw.schemaVersion)||!validForestryHistoricalTransport291(raw,raw.schemaVersion)||!validFirefoamHistoricalTransport290(raw,raw.schemaVersion)||!validBillPauseHistoricalTransport289(raw,raw.schemaVersion)||!validAnimalThermalRefugeHistoricalTransport288(raw,raw.schemaVersion)||!validAnimalAreaHistoricalTransport287(raw,raw.schemaVersion)||!validLinkedStorageHistorical286(raw,raw.schemaVersion)||!validCoupleHistoricalTransport285(raw,raw.schemaVersion)||!validTradeRequestHistorical284(raw,raw.schemaVersion)||!validApparelProvenanceHistoricalTransport284(raw,raw.schemaVersion)||!validBillWorkerHistoricalTransport283(raw,raw.schemaVersion))return fail();

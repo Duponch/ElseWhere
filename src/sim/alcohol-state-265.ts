@@ -1,4 +1,5 @@
 import {medicalCivilTick271,validMedicalCivilHeader271} from './suspended-human-clock-271.ts';
+import {validReadingPolicyRegistry560,validPawnReadingPolicy560} from './reading-policy-560.ts';
 import {isSchema265OrLater} from './schema-compatibility-257.ts';
 import {isSchema277OrLater} from './schema-compatibility-257.ts';
 import {isAnimalSpecies} from './animal-species.ts';
@@ -59,9 +60,13 @@ export function validAlcoholWorld265(world:World,version:number=world.schemaVers
   for(const key of ['drugPolicies','nextDrugPolicyId'])if(key in world&&!own(world,key))return false;
   if(!isSchema265OrLater(version)){if('drugPolicies'in world||'nextDrugPolicyId'in world)return false;}
   else if(('drugPolicies'in world)!==('nextDrugPolicyId'in world)||'drugPolicies'in world&&(world.drugPolicies===undefined||world.nextDrugPolicyId===undefined)||!validDrugPolicyRegistry265(world.drugPolicies,world.nextDrugPolicyId,version))return false;
+  // Schema 560: the reading policy registry and assignments share this
+  // single pass over the actual owners (reading-policy-560.ts).
+  if(!validReadingPolicyRegistry560(world,version))return false;
   const policies=new Set(effectiveDrugPolicies265(world).map(p=>p.id)),seen=new Set<object>();
   for(const capture of campaignPhysicalCaptures(world)){if(capture.world&&!validAlcoholConsumeTransport265(capture.world))return false;for(const slot of capture.owners.pawnOwners){const p=slot.pawn!;if(seen.has(p))continue;seen.add(p);
    const policy=Object.getOwnPropertyDescriptor(p,'drugPolicyId');if(policy?(!isSchema265OrLater(version)||!('value'in policy)||!policy.enumerable||!int(policy.value,1,(world.nextDrugPolicyId??2)-1)||slot.simulation!=='frozen'&&!policies.has(policy.value)):'drugPolicyId'in p)return false;
+   if(!validPawnReadingPolicy560(p,world,version,slot.simulation==='frozen'))return false;
    if(p.health&&(!validAlcoholHeader265(p.health,version,p.health.body===undefined)||(p.health.alcohol?.lastDoseTick??0)>slot.validationTick))return false;
    if(p.health?.alcohol){
     const h=p.health,a=h.alcohol!,spatial=slot.kind==='map'?capture.world:undefined;

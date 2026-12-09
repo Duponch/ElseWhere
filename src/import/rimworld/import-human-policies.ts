@@ -15,6 +15,7 @@ import {APPAREL_POLICY_MATERIALS267,validApparelPolicy,type ApparelPolicy} from 
 import {WEAPON_QUALITIES} from '../../sim/equipment-rules.ts';
 import {validBeerPolicy265,validDrugPolicyRegistry265,type DrugPolicy265,type BeerPolicy265} from '../../sim/alcohol-policy-265.ts';
 import {validPenoxycylinePolicy337,type PenoxycylinePolicy337} from '../../sim/penoxycyline-337.ts';
+import {BOOK_EFFECTS_560,BOOK_KINDS_560,MAX_READING_POLICIES_560,isReadingPolicySchema560,validReadingPolicy560,type BookEffect560,type BookKind560,type ReadingPolicy560} from '../../sim/reading-policy-560.ts';
 type Human={thing:RwsThing;pawn:Pawn};
 const policyId=(reference:string|undefined):number|undefined=>{
  const m=reference&&/_(\d+)$/.exec(reference);return m?Number(m[1]):undefined;
@@ -111,6 +112,33 @@ function sourceDrug(ctx:ImportContext):DrugPolicy265[] {
  }
  return rows;
 }
+/** ReadingPolicyDatabase: id, label, the book defs and the quality / hit
+ * points of defFilter, and the BookEffects special filters of effectFilter
+ * (both filters must allow a book, so their ranges intersect). */
+const BOOK_DEFS_560:Readonly<Record<string,BookKind560>>={TextBook:'textbook',Schematic:'schematic',Novel:'novel'};
+const BOOK_EFFECT_FILTERS_560:Readonly<Record<string,BookEffect560>>={AllowMainResearch:'research',AllowBookShooting:'shooting',AllowBookMelee:'melee',AllowBookConstruction:'construction',AllowBookMining:'mining',AllowBookCooking:'cooking',AllowBookPlants:'plants',AllowBookAnimals:'animals',AllowBookCrafting:'crafting',AllowBookArtistic:'artistic',AllowBookMedicine:'medicine',AllowBookSocial:'social',AllowBookIntellectual:'intellectual'};
+const readingUnsupported=new Set<number>();
+function sourceReading(ctx:ImportContext):ReadingPolicy560[] {
+ const rows:ReadingPolicy560[]=[];readingUnsupported.clear();
+ for(const n of items(ctx.save.game,'readingPolicyDatabase/readingPolicies')){
+  const id=num(n,'id'),label=text(n,'label')?.trim().slice(0,60);if(!validId(id)||!label)continue;
+  const def=at(n,'defFilter'),effect=at(n,'effectFilter'),allowed=defs(def);
+  const kinds=BOOK_KINDS_560.filter(k=>allowed.some(d=>BOOK_DEFS_560[d]===k));
+  let unsupported=allowed.some(d=>!BOOK_DEFS_560[d]);
+  const quality=(f:XmlNode|undefined):[number,number]=>{const [lo,hi]=text(f,'allowedQualityLevels')?.split('~')??[];return [WEAPON_QUALITIES.indexOf(QUALITY_MAP[lo??'Awful']??'awful'),WEAPON_QUALITIES.indexOf(QUALITY_MAP[hi??'Legendary']??'legendary')];};
+  const [dLo,dHi]=quality(def),[eLo,eHi]=quality(effect),lo=Math.max(dLo,eLo,0),hi=Math.min(dHi<0?6:dHi,eHi<0?6:eHi);
+  const [dh0,dh1]=filterRange(text(def,'allowedHitPointsPercents')),[eh0,eh1]=filterRange(text(effect,'allowedHitPointsPercents'));
+  const denied:BookEffect560[]=[];
+  for(const f of [...items(def,'disallowedSpecialFilters'),...items(effect,'disallowedSpecialFilters')]){const e=BOOK_EFFECT_FILTERS_560[f.text.trim()];if(e){if(!denied.includes(e))denied.push(e);}else unsupported=true;}
+  if((text(def,'allowedMentalBreakChance')??'0~1')!=='0~1'||(text(effect,'allowedMentalBreakChance')??'0~1')!=='0~1')unsupported=true;
+  const row:ReadingPolicy560={id,label,kinds,minQuality:WEAPON_QUALITIES[Math.min(lo,hi)]!,maxQuality:WEAPON_QUALITIES[Math.max(lo,hi)]!,
+   minHitPointsPercent:Math.max(dh0,eh0),maxHitPointsPercent:Math.max(Math.max(dh0,eh0),Math.min(dh1,eh1)),deniedEffects:BOOK_EFFECTS_560.filter(e=>denied.includes(e))};
+  if(!validReadingPolicy560(row)||rows.some(r=>r.id===id))continue;
+  if(unsupported)readingUnsupported.add(id);
+  rows.push(row);if(rows.length>=MAX_READING_POLICIES_560)break;
+ }
+ return rows;
+}
 export function importHumanPolicies(ctx:ImportContext,humans:readonly Human[]):void {
  const {w}=ctx,food=sourceFood(ctx),apparel=sourceApparel(ctx),drugs=sourceDrug(ctx);
  if(food.length){w.foodPolicies=safeRegistry(food,w.foodPolicies);w.nextFoodPolicyId=nextId(w.foodPolicies);}
@@ -119,10 +147,12 @@ export function importHumanPolicies(ctx:ImportContext,humans:readonly Human[]):v
   const registry=safeRegistry(drugs,w.drugPolicies??[]),next=nextId(registry);
   if(validDrugPolicyRegistry265(registry,next,w.schemaVersion)){w.drugPolicies=registry;w.nextDrugPolicyId=next;}
  }
- const reading=new Map<number,boolean>();
+ const reading=new Map<number,boolean>(),readingRows=sourceReading(ctx);
  for(const n of items(ctx.save.game,'readingPolicyDatabase/readingPolicies')){
   const id=num(n,'id');if(validId(id))reading.set(id,defs(at(n,'defFilter')).includes('Novel'));
  }
+ const reading560=isReadingPolicySchema560(w.schemaVersion)&&readingRows.length>0;
+ if(reading560){w.readingPolicies560=readingRows;w.nextReadingPolicyId560=nextId(readingRows);}
  for(const {thing,pawn} of humans){
   const node=thing.node,foodId=policyId(text(node,'foodRestriction/curRestriction')),apparelId=policyId(text(node,'outfits/curOutfit')),drugId=policyId(text(node,'drugs/curAssignedDrugs')),readingId=policyId(text(node,'reading/curAssignment'));
   if(foodId!==undefined&&w.foodPolicies.some(p=>p.id===foodId))pawn.foodPolicyId=foodId;
@@ -131,7 +161,11 @@ export function importHumanPolicies(ctx:ImportContext,humans:readonly Human[]):v
   else if(apparelId!==undefined)ctx.notes.def('policies','Affectation vestimentaire','dropped',undefined,'Politique source non représentée.');
   if(drugId!==undefined&&w.drugPolicies?.some(p=>p.id===drugId))pawn.drugPolicyId=drugId;
   else if(drugId!==undefined)ctx.notes.def('policies','Affectation de drogues','dropped',undefined,'Politique source non représentée.');
-  if(readingId!==undefined&&reading.has(readingId))pawn.readingPolicy295=reading.get(readingId)?1:2;
+  if(reading560){
+   // Pawn_ReadingTracker keeps the reference; an unknown one reads the default.
+   if(readingId!==undefined&&readingRows.some(r=>r.id===readingId))pawn.readingPolicy560=readingId;
+   else if(readingId!==undefined)ctx.notes.def('policies','Affectation de lecture','dropped',undefined,'Politique source non représentée.');
+  }else if(readingId!==undefined&&reading.has(readingId))pawn.readingPolicy295=reading.get(readingId)?1:2;
   else if(readingId!==undefined)ctx.notes.def('policies','Affectation de lecture','dropped',undefined,'Politique source non représentée.');
   for(const forced of items(node,'outfits/overrideHandler/forcedAps')){
    const ref=referencedThingId(text(forced)),id=ref&&ctx.thingIds.get(ref);
@@ -141,5 +175,6 @@ export function importHumanPolicies(ctx:ImportContext,humans:readonly Human[]):v
    }else ctx.notes.def('policies','Vêtement forcé','dropped',undefined,'Vêtement correspondant non repris ou état incompatible.');
   }
  }
- if(reading.size)ctx.notes.def('policies','Lecture','adapted','romans autorisés/interdits','Les affectations sont reprises pour les romans ; manuels, schémas et effets de lecture ne sont pas encore représentés.',reading.size);
+ if(reading560)ctx.notes.def('policies','Lecture',readingRows.every(r=>!readingUnsupported.has(r.id))?'exact':'adapted',readingRows.map(r=>r.label).join(', '),readingRows.some(r=>readingUnsupported.has(r.id))?'Filtres hors du jeu de base (tomes, cartes, chance de crise) ignorés.':undefined,readingRows.length);
+ else if(reading.size)ctx.notes.def('policies','Lecture','adapted','romans autorisés/interdits','Les affectations sont reprises pour les romans ; manuels, schémas et effets de lecture ne sont pas encore représentés.',reading.size);
 }

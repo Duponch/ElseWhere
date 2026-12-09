@@ -61,7 +61,7 @@ export function validDeepDrillingTransport(w:World|Pick<World,'tick'|'width'|'he
     for(const p of local!.pawns){
       if(!Object.hasOwn(p,'deepWork'))continue;
       const t:unknown=p.deepWork;
-      if(!obj(t)||!keys(t,['structureId','spot','kind'])||!int(t.structureId,1,w.nextId-1)||!['drill','scan'].includes(String(t.kind))
+      if(!obj(t)||!keys(t,['structureId','spot','kind'],version>=560?['startedAt560']:[])||Object.hasOwn(t,'startedAt560')&&!int(t.startedAt560,0,w.tick)||!int(t.structureId,1,w.nextId-1)||!['drill','scan'].includes(String(t.kind))
         ||!obj(t.spot)||!keys(t.spot,['x','z'])||!int(t.spot.x,0,w.width-1)||!int(t.spot.z,0,w.height-1))return false;
       const s=local!.structures.find(s=>s.id===t.structureId),spot=t.spot.z*w.width+t.spot.x;
       if(!s||(s.kind==='long-range-scanner'?version<412||t.kind!=='scan':!local!.deepResources||s.kind!==(t.kind==='drill'?'deep-drill':'ground-scanner'))||claimed.has(s.id)||spots.has(spot))return false;

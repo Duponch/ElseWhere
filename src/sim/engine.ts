@@ -55,6 +55,7 @@ import {createCorePhysics297,type CoreStepResult297} from './core-physics-297.ts
 import {createCoreMovement297} from './core-movement-297.ts';
 import {takeMovementMotionCandidates379,recordPhysicalMotionSelection379,forwardPhysicalMotionSelection379} from './core-motion-publication-receipt-379.ts';
 import {applyReadBook295,applyReadingPolicy295} from './reading-runtime-295.ts';
+import {applyReadingPolicyCommand560,isReadingPolicyCommand560} from './reading-policy-560.ts';
 import {canPlaceFirefoamPopper290} from './firefoam-placement-290.ts';
 import {applyPodLoadCommand410,processPodLoading410,reconcilePodLoadOrders410} from './transport-freight-410.ts';
 import {advancePodFlights409,applyTransportCommand409} from './transport-pods-409.ts';
@@ -889,6 +890,7 @@ function applyLocalCommand(world: World, command: LocalCommand): CommandResult {
   if(isPlanCommand369(command))return applyPlanCommand369(world,command);
   if(command?.type==='read-book-295')return applyReadBook295(world,command.pawnId,command.bookId);
   if(command?.type==='reading-policy-295')return applyReadingPolicy295(world,command.pawnId,command.policyId);
+  if(isReadingPolicyCommand560(command))return applyReadingPolicyCommand560(world,command);
   if(isSchema287OrLater(Number(world.schemaVersion))&&command?.type==='animal-area-assign')return applyAnimalAreaAssignmentCommand287(world,command);
   if(isSchema287OrLater(Number(world.schemaVersion))&&(command?.type==='allowed-area-create'||command?.type==='allowed-area-settings'||command?.type==='allowed-area-paint'||command?.type==='allowed-area-delete'||command?.type==='assign-allowed-area')){const result=applyAnimalAwareAreaCommand287(world,command);if(result.ok){reconcileConstructionBatches379(world);reconcileHaulOpportunities379(world);}return result;}
   if(command&&typeof command==='object'&&hiddenExplorationCommandTarget256(world,command))return refusal('missing-target','Cette cible n’est pas connue sur la carte actuelle.');
@@ -1643,6 +1645,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       recreationGlow:()=>getLight().lightAt(decidingPawn),
       searchAllowed:(policy:import('./allowed-area-state.ts').AllowedAreaPolicy)=>searchAllowed(world,decidingPawn,getBlocked(),occupied,budget,policy),
       search: (goals?: ReadonlySet<number>) => search(world, decidingPawn, getBlocked(), occupied, budget, goals),
+      searchGroups: (groups: readonly ReadonlySet<number>[]) => search(world, decidingPawn, getBlocked(), occupied, budget, undefined, groups),
       move: (target: Cell, exact: boolean) => moveToward(world, decidingPawn, target, true, getBlocked, budget, exact, getLight),
       release: () => releaseWork(world, decidingPawn),
       event: (message: string) => event(world, 'need', message),

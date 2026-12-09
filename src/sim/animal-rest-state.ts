@@ -1,12 +1,13 @@
 import {petRescuerOf415} from './animal-rescue-ledger-415.ts';
 import {syncShipCasketPassenger277} from './ship-casket-carry-277.ts';
-import {groupAnimalClaimed256,groupAnimalCarrier256,syncGroupCarriedAnimals256,syncAllGroupCarriedAnimals256} from './group-animal-formation-256.ts';
+import {groupAnimalClaimed256,groupAnimalCarrier256,syncGroupCarriedAnimals256,syncAllGroupCarriedAnimals256,syncGroupAnimalsCarriedBy256} from './group-animal-formation-256.ts';
 import {orderedTargetClaimed378} from './order-types.ts';
 import {terrainJournalReadOwner} from './terrain-read-scope.ts';
 import {verifyTerrainWriteCaches} from './terrain-mutation-journal.ts';
 import {animalById379} from './animal-identity-directory-379.ts';
 import {animalServiceDecisionCandidates379} from './source-reservation-candidates-379.ts';
 import type { Pawn,World } from './types.ts';
+import type { WildAnimal } from './wildlife-state.ts';
 
 export interface AnimalRescueTask {animalId:number;spotId:number;phase:'approach'|'carry';forced?:true;transportPod421?:true}
 export interface AnimalRestTask {spotId:number;phase:'travel'|'sleep'}
@@ -137,16 +138,31 @@ export function syncCarriedAnimals(w:World,carrier?:Pawn):void {
   if(w.schemaVersion>=256){if(carrier)syncGroupCarriedAnimals256(w,carrier);else syncAllGroupCarriedAnimals256(w);}
   for(const p of carrier?[carrier]:w.pawns){
     syncShipCasketPassenger277(w,p);
-    const carried=p.animalRescue?.phase==='carry'?p.animalRescue.animalId:p.animalHandling?.kind==='release'&&p.animalHandling.phase==='carry'?p.animalHandling.animalId:undefined;
+    const carried=carriedAnimalId(p);
     if(carried===undefined)continue;
-    const a=animalById379(w,carried);if(!a)continue;
-    a.x=p.x;a.z=p.z;a.path=[];
-    if(p.motion)a.motion={...p.motion,from:{...p.motion.from},to:{...p.motion.to},
-      ...(p.motion.stagger?{stagger:p.motion.stagger.map(s=>({...s}))}:{}),...(p.motion.stuns?{stuns:p.motion.stuns.map(s=>({...s}))}:{})};
-    else delete a.motion;
-    if(a.motion)delete a.motion.snowEntryPending;
+    const a=animalById379(w,carried);if(a)followCarrierEdge(a,p);
   }
 }
+const carriedAnimalId=(p:Pawn):number|undefined=>p.animalRescue?.phase==='carry'?p.animalRescue.animalId
+  :p.animalHandling?.kind==='release'&&p.animalHandling.phase==='carry'?p.animalHandling.animalId:undefined;
+function followCarrierEdge(a:WildAnimal,p:Pawn):void {
+  a.x=p.x;a.z=p.z;a.path=[];
+  if(p.motion)a.motion={...p.motion,from:{...p.motion.from},to:{...p.motion.to},
+    ...(p.motion.stagger?{stagger:p.motion.stagger.map(s=>({...s}))}:{}),...(p.motion.stuns?{stuns:p.motion.stuns.map(s=>({...s}))}:{})};
+  else delete a.motion;
+  if(a.motion)delete a.motion.snowEntryPending;
+}
+/** startTravel: a carrier's new edge moves the animal it carries at once, as
+ * syncPatient does for a carried person. The physical pass starts carrier
+ * edges between the macro synchronisations; a carried animal kept the old
+ * edge until the next macro, a state the save refuses. */
+export function syncCarriedAnimalsOnEdge(w:World,p:Pawn):void {
+  const carried=carriedAnimalId(p);
+  if(carried!==undefined){const a=animalById379(w,carried);if(a)followCarrierEdge(a,p);}
+  if(w.schemaVersion>=256)syncGroupAnimalsCarriedBy256(w,p);
+}
+/** The animals a pawn carries (rescue, release), read for the physical pass. */
+export function carriedAnimalOf(w:World,p:Pawn):WildAnimal|undefined {const id=carriedAnimalId(p);return id===undefined?undefined:animalById379(w,id);}
 /** The patient keeps the captured edge, even when its carrier falls or dies. */
 export function releaseAnimalRescue(w:World,p:Pawn):void {
   const t=p.animalRescue;if(!t)return;

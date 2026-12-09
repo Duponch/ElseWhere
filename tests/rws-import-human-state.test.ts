@@ -66,7 +66,8 @@ describe('Imported Core human original state',()=>{
  });
  it('imports actual policy IDs, allowed definitions, ranges and assignments without dropping the default owner',()=>{
   const w=conversion.world;
-  expect(b.apparelPolicyId).toBe(5);expect(b.foodPolicyId).toBe(2);expect(b.drugPolicyId).toBe(3);expect(b.readingPolicy295).toBe(2);
+  expect(b.apparelPolicyId).toBe(5);expect(b.foodPolicyId).toBe(2);expect(b.drugPolicyId).toBe(3);expect(b.readingPolicy560).toBe(5);expect(b).not.toHaveProperty('readingPolicy295');
+  expect(w.readingPolicies560).toEqual([{id:5,label:'Pas de lecture',kinds:[],minQuality:'awful',maxQuality:'legendary',minHitPointsPercent:0,maxHitPointsPercent:1,deniedEffects:[]}]);expect(w.nextReadingPolicyId560).toBe(6);
   const outfit=w.apparelPolicies!.find(p=>p.id===5)!;
   expect(outfit).toMatchObject({minQuality:'good',minHitPointsPercent:.55,taintedAllowed374:false});
   expect(outfit.allowedItems).toContain('cloth-pants');expect(outfit.allowedItems).toContain('plasteel-flak-helmet');

@@ -13,6 +13,7 @@ import {DEFAULT_PLAN_COLOR_369,PLAN_COLORS_369,PLAN_COLOR_DEFS_369,planColorHex3
 import {storytellerIncidents347,tutorialMode347} from '../sim/game-profile';
 import {isCorePhysicalSchema297} from '../sim/physical-schema-297.ts';
 import {READING_POLICIES_295,effectiveReadingPolicy295} from '../sim/reading-state-295';
+import {BOOK_EFFECTS_560,BOOK_KINDS_560,BOOK_KIND_LABELS_560,effectiveReadingPolicies560,isReadingPolicySchema560,pawnReadingPolicy560,type BookEffect560} from '../sim/reading-policy-560';
 import type {NativeUiState,NativeUiActions,NativePage,NativeRow,NativeControl,NativeGesture} from './native-contract';
 import {personalOrderCommands378} from '../ui/order-queue-378';
 import {buildNativeWorld,syncNativeWorldState,resetNativeWorldSession,nativePaidAiSiteFacts298,focusNativePaidAiSite298,focusNativeMineralSite412,focusNativeEscapeShip419,focusNativeRescueSite447,focusNativeTradeRequestDestination,nativeTradeRequestVisitors} from './native-world';
@@ -727,12 +728,13 @@ function historyPanel(state:NativeUiState):NativePage {
  ],onClose:close};
 }
 
-function policyList(kind:'food'|'apparel'|'drug'):void {
+function policyList(kind:'food'|'apparel'|'drug'|'reading'):void {
  openLive(()=>{
   const world=currentWorld();
-  const title=kind==='food'?'Régimes alimentaires':kind==='apparel'?'Politiques de tenue':'Politiques de drogues';
+  const title=kind==='food'?'Régimes alimentaires':kind==='apparel'?'Politiques de tenue':kind==='reading'?'Politiques de lecture':'Politiques de drogues';
   const controls=kind==='food'?[colonistTableControl('food-new','Nouveau régime',()=>inputPage('new-food','Nouveau régime','Nouveau régime',colonistTableGuard((name:string)=>send({type:'food-policy-create',name})))),...world.foodPolicies.map(policy=>colonistTableControl(`food-edit-${policy.id}`,policy.name,()=>foodEditor(policy.id)))]
    :kind==='apparel'?(world.apparelPolicies??[]).map(policy=>colonistTableControl(`apparel-edit-${policy.id}`,policy.label,()=>apparelEditor(policy.id)))
+   :kind==='reading'?[colonistTableControl('reading-new','Nouvelle politique',()=>send({type:'reading-policy-create-560'})),...effectiveReadingPolicies560(world).map(policy=>colonistTableControl(`reading-edit-${policy.id}`,policy.label,()=>readingEditor(policy.id)))]
    :[colonistTableControl('drug-new','Nouvelle politique',()=>inputPage('new-drug','Nouvelle politique','Nouvelle politique',colonistTableGuard((name:string)=>send({type:'drug-policy-create',name})))),...effectiveDrugPolicies265(world).map(policy=>colonistTableControl(`drug-edit-${policy.id}`,policy.name,()=>drugEditor(policy.id)))];
   return pausedDetail(detailPage(`assign-${kind}-policies`,title,[row(`manage-${kind}`,title,undefined,undefined,controls)]));
  });
@@ -810,6 +812,26 @@ function apparelEditor(id:number):void {
  ],[button('apparel-apply','Appliquer',async()=>{if(WEAPON_QUALITIES.indexOf(minQuality)>WEAPON_QUALITIES.indexOf(maxQuality)||minHitPointsPercent>maxHitPointsPercent)throw Error('Le minimum dépasse le maximum.');await send({type:'apparel-policy-update',policyId:id,allowedItems:[...items],allowedMaterials:[...materials],minQuality,maxQuality,minHitPointsPercent,maxHitPointsPercent,...(taintedFilter?{allowTainted374:taintedAllowed}:{})});back();}),button('apparel-copy','Copier les filtres confirmés',()=>inputPage(`apparel-copy-${id}`,'Copier la tenue',`${policy.label} copie`,label=>send({type:'apparel-policy-copy',policyId:id,label}))),button('apparel-rename','Renommer',()=>inputPage(`apparel-rename-${id}`,'Renommer la tenue',policy.label,label=>send({type:'apparel-policy-rename',policyId:id,label})))]),'apparel-apply');
  open(make());
 }
+/** Dialog_ManageReadingPolicies: the book kinds and their quality on the
+ * left, the BookEffects filters on the right (hit points stay hidden). */
+function readingEditor(id:number):void {
+ const policy=effectiveReadingPolicies560(currentWorld()).find(p=>p.id===id);if(!policy)throw Error('Cette politique n’existe plus.');
+ let label=policy.label,minQuality=policy.minQuality,maxQuality=policy.maxQuality;
+ const kinds=new Set(policy.kinds),denied=new Set(policy.deniedEffects);
+ const effectLabel=(e:BookEffect560)=>e==='research'?'Recherche normale':BACKGROUND_SKILL_LABELS[e];
+ const make=():NativePage=>pausedDetail(detailPage(`reading-policy-${id}`,policy.label,[
+  {id:'reading-name',label:'Nom',input:{value:label,maxLength:60,onCommit:value=>{label=value;}}},
+  row('reading-users','Utilisateurs présents',currentWorld().pawns.filter(p=>pawnReadingPolicy560(currentWorld(),p)?.id===id&&p.readingPolicy560!==undefined||p.readingPolicy560===undefined&&effectiveReadingPolicies560(currentWorld())[0]?.id===id&&isColonist(p)).map(p=>p.name).join(', ')||'Aucun','La lecture automatique choisit au hasard un livre autorisé, de préférence un livre encore utile au lecteur. Un ordre de lecture ignore la politique.'),
+  row('reading-policies','',undefined,undefined,[button('reading-policies-open','Toutes les politiques',()=>policyList('reading'))]),
+  row('reading-quality','Qualité',undefined,undefined,[button('reading-quality','Qualité',()=>{},{kind:'range',slider:{min:0,max:WEAPON_QUALITIES.length-1,step:1,value:[WEAPON_QUALITIES.indexOf(minQuality),WEAPON_QUALITIES.indexOf(maxQuality)],format:value=>QUALITY_LABELS[WEAPON_QUALITIES[value]!],update:(low,high)=>{if(high===undefined||low>high)return;minQuality=WEAPON_QUALITIES[low]!;maxQuality=WEAPON_QUALITIES[high]!;open(make());}}})]),
+  ...BOOK_KINDS_560.map(kind=>row(`reading-kind-${kind}`,BOOK_KIND_LABELS_560[kind],undefined,undefined,[button(`reading-kind-${kind}-toggle`,kinds.has(kind)?'Autorisés':'Interdits',()=>{kinds.has(kind)?kinds.delete(kind):kinds.add(kind);open(make());},{active:kinds.has(kind)})])),
+  ...BOOK_EFFECTS_560.map(effect=>row(`reading-effect-${effect}`,`Effet : ${effectLabel(effect)}`,undefined,undefined,[button(`reading-effect-${effect}-toggle`,denied.has(effect)?'Interdit':'Autorisé',()=>{denied.has(effect)?denied.delete(effect):denied.add(effect);open(make());},{active:!denied.has(effect)})])),
+ ],[button('reading-apply','Appliquer',async()=>{await send({type:'reading-policy-update-560',policyId:id,label,kinds:[...kinds],minQuality,maxQuality,deniedEffects:[...denied]});back();}),
+  button('reading-copy','Dupliquer',()=>inputPage(`reading-copy-${id}`,'Dupliquer la politique',`${policy.label} copie`.slice(0,60),value=>send({type:'reading-policy-create-560',copyFromId:id,label:value}))),
+  button('reading-default','Choisir par défaut',async()=>{await send({type:'reading-policy-default-560',policyId:id});back();}),
+  button('reading-delete','Supprimer',()=>confirm(`reading-delete-${id}`,'Supprimer cette politique ?',policy.label,()=>send({type:'reading-policy-delete-560',policyId:id})))]),'reading-apply');
+ open(make());
+}
 function areaEditor(onBack:()=>void=back):void {host?.previewAllowedArea?.(undefined);openLive(()=>areaEditorPage(onBack));}
 function areaEditorPage(onBack:()=>void):NativePage {
  const world=currentWorld(),returnToList=()=>areaEditor(onBack);
@@ -882,12 +904,12 @@ function paintAreaCoordinates(areaId:number,onBack:()=>void=()=>areaEditor()):vo
 /** Core's Assign columns first (hostility, apparel, food, drugs, reading), the allowed area last as in the Restrict table. */
 const assignOrder=<T,>(values:readonly T[]):T[]=>[1,3,4,5,0,6,7,2].filter(i=>i<values.length).map(i=>values[i]!);
 function assignPanel(world:World):NativePage {
- const {all,shown,search}=colonistTableRows('assign',world),pawns=sortedColonists('assign',shown,world),reading=Number(world.schemaVersion)===295||Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion));
+ const {all,shown,search}=colonistTableRows('assign',world),pawns=sortedColonists('assign',shown,world),reading=Number(world.schemaVersion)===295||Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion)),readingPolicies560=isReadingPolicySchema560(world.schemaVersion);
  const rows:NativeRow[]=[{id:'assign-headings',label:colonistHeading('assign','name','Colon').label,labelControl:colonistHeading('assign','name','Colon').control,value:colonistHeading('assign','activity','Activité').label,valueControl:colonistHeading('assign','activity','Activité').control,compact:true,columns:assignOrder(['Régime','Hostilité','Zone','Tenue','Auto','Port forcé','Drogues',...(reading?['Lecture']:[])]).map(label=>colonistHeading('assign',label,label))},colonistTableToolbar('assign',search,pawns.length,all.length)];
  for(const pawn of pawns){
   const food=world.foodPolicies.find(p=>p.id===pawn.foodPolicyId),apparel=world.apparelPolicies?.find(p=>p.id===pawn.apparelPolicyId),drug=effectiveDrugPolicies265(world).find(p=>p.id===pawn.drugPolicyId)??effectiveDrugPolicies265(world)[0]!;
   const area=pawn.allowedAreaId?world.allowedAreas?.find(a=>a.id===pawn.allowedAreaId)?.label??'Zone inconnue':'Sans restriction',response={flee:'Fuir',ignore:'Ignorer',attack:'Attaquer'}[pawn.hostilityResponse??'flee'];
-  const values:Record<string,string>={food:food?.name??'Régime inconnu',response,area,apparel:apparel?.label??'Tenue indisponible',auto:pawn.apparelAutomation?'Actif':'Inactif',forced:'Libérer',drug:drug?.name??'Politique indisponible',reading:READING_POLICIES_295.find(p=>p.id===effectiveReadingPolicy295(pawn))!.label};
+  const values:Record<string,string>={food:food?.name??'Régime inconnu',response,area,apparel:apparel?.label??'Tenue indisponible',auto:pawn.apparelAutomation?'Actif':'Inactif',forced:'Libérer',drug:drug?.name??'Politique indisponible',reading:readingPolicies560?pawnReadingPolicy560(world,pawn)?.label??'Politique indisponible':READING_POLICIES_295.find(p=>p.id===effectiveReadingPolicy295(pawn))!.label};
   const dead=pawn.state==='dead'||!!pawn.health?.death||!!pawn.visitor;
   const owner=()=>colonistTablePawn(pawn.id,'assign');
   const controls:NativeControl[]=[
@@ -901,8 +923,9 @@ function assignPanel(world:World):NativePage {
    colonistTableControl(`assign-forced-${pawn.id}`,'Libérer',()=>send({type:'apparel-clear-forced',pawnId:owner().id}),{disabled:dead,hint:`${pawn.name} · libérer le port forcé`}),
   );}else controls.push(...['apparel','auto','forced'].map(action=>button(`assign-${action}-${pawn.id}-unavailable`,'—',()=>{},{disabled:true,hint:'Indisponible dans cette partie.'})));
   if(world.schemaVersion>=265)controls.push(colonistTableControl(`assign-drug-${pawn.id}`,values.drug!,()=>{},{disabled:dead,hint:`${pawn.name} · Drogues : ${values.drug}`,select:{value:String(drug.id),options:effectiveDrugPolicies265(world).map(policy=>({value:String(policy.id),label:policy.name})),onChange:value=>{const policy=effectiveDrugPolicies265(currentWorld()).find(p=>p.id===Number(value));if(!policy)return;return send({type:'drug-policy-assign',pawnId:owner().id,policyId:policy.id});}}}));else controls.push(button(`assign-drug-${pawn.id}-unavailable`,'—',()=>{},{disabled:true,hint:'Indisponible dans cette partie.'}));
-  if(reading)controls.push(colonistTableControl(`assign-reading-${pawn.id}`,values.reading!,()=>{},{disabled:dead,hint:`${pawn.name} · Lecture : ${values.reading}`,select:{value:String(effectiveReadingPolicy295(pawn)),options:READING_POLICIES_295.map(policy=>({value:String(policy.id),label:policy.label})),onChange:value=>{const policy=READING_POLICIES_295.find(p=>String(p.id)===value);if(!policy)return;return send({type:'reading-policy-295',pawnId:owner().id,policyId:policy.id});}}}));
-  for(const [index,edit] of [[0,()=>foodEditor(owner().foodPolicyId)],[3,()=>{const p=owner();if(p.apparelPolicyId!==undefined)apparelEditor(p.apparelPolicyId);}],[6,()=>{const p=owner();drugEditor(p.drugPolicyId??effectiveDrugPolicies265(currentWorld())[0]!.id);}]] as const){const cell=controls[index];if(cell&&!cell.disabled&&cell.select)controls[index]={...cell,cells:[cell,colonistTableControl(`${cell.id}-edit`,'Modifier…',edit,{hint:`Modifier la politique de ${pawn.name}`})]};}
+  if(reading&&readingPolicies560){const current=pawnReadingPolicy560(world,pawn);controls.push(colonistTableControl(`assign-reading-${pawn.id}`,values.reading!,()=>{},{disabled:dead,hint:`${pawn.name} · Lecture : ${values.reading}`,select:{value:String(current?.id??''),options:effectiveReadingPolicies560(world).map(policy=>({value:String(policy.id),label:policy.label})),onChange:value=>{const policy=effectiveReadingPolicies560(currentWorld()).find(p=>String(p.id)===value);if(!policy)return;return send({type:'reading-policy-assign-560',pawnId:owner().id,policyId:policy.id});}}}));}
+  else if(reading)controls.push(colonistTableControl(`assign-reading-${pawn.id}`,values.reading!,()=>{},{disabled:dead,hint:`${pawn.name} · Lecture : ${values.reading}`,select:{value:String(effectiveReadingPolicy295(pawn)),options:READING_POLICIES_295.map(policy=>({value:String(policy.id),label:policy.label})),onChange:value=>{const policy=READING_POLICIES_295.find(p=>String(p.id)===value);if(!policy)return;return send({type:'reading-policy-295',pawnId:owner().id,policyId:policy.id});}}}));
+  for(const [index,edit] of [[0,()=>foodEditor(owner().foodPolicyId)],[3,()=>{const p=owner();if(p.apparelPolicyId!==undefined)apparelEditor(p.apparelPolicyId);}],[6,()=>{const p=owner();drugEditor(p.drugPolicyId??effectiveDrugPolicies265(currentWorld())[0]!.id);}],...(readingPolicies560?[[7,()=>{const w=currentWorld(),policy=pawnReadingPolicy560(w,owner());if(policy)readingEditor(policy.id);}] as const]:[])] as const){const cell=controls[index];if(cell&&!cell.disabled&&cell.select)controls[index]={...cell,cells:[cell,colonistTableControl(`${cell.id}-edit`,'Modifier…',edit,{hint:`Modifier la politique de ${pawn.name}`})]};}
   const applyArea=(value:string|number|boolean)=>{const areaId=Number(value);if(!Number.isSafeInteger(areaId)||areaId!==0&&!currentWorld().allowedAreas?.some(a=>a.id===areaId))return;return send({type:'assign-allowed-area',pawnId:owner().id,areaId:areaId||null});};
   controls[2]={...controls[2]!,select:undefined,cells:[{id:0,label:'Sans restriction',color:0xe9d2a9},...(world.allowedAreas??[])].map(a=>colonistTableControl(`assign-area-${pawn.id}-${a.id}`,a.id===0?'—':Array.from(a.label)[0]??'…',()=>applyArea(a.id),{hint:`${pawn.name} · ${a.label}`,color:`#${a.color.toString(16).padStart(6,'0')}`,active:(pawn.allowedAreaId??0)===a.id,disabled:dead,paint:{group:'assign-area',target:pawn.id,value:a.id,apply:applyArea}}))};
   rows.push({...row(`assign-${pawn.id}`,pawn.name,queryPawnStatus(world,pawn).reason,undefined,assignOrder(controls)),labelControl:colonistName('assign',pawn),compact:true,hint:[pawn.name,`Régime : ${values.food}`,`Hostilité : ${response}`,`Zone : ${area}`,`Tenue : ${values.apparel}`,`Auto : ${values.auto}`,`Drogues : ${values.drug}`].join('\n')});

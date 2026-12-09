@@ -1,4 +1,6 @@
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
+import {isReadingPolicySchema560,pawnReadingPolicy560,readingPolicyAllows560,bookProvidesOutcome560} from './reading-policy-560.ts';
+import {recreationRandom} from './recreation-rules.ts';
 import {readingAllowed295,readingAutoNeeds295,readingDuration295,effectiveReadingPolicy295,type ReadingTask295} from './reading-state-295.ts';
 import {isColonist} from './affiliation.ts';
 import {pawnBody} from './health-rules.ts';
@@ -48,6 +50,7 @@ export function readingRefusal295(world:World,pawn:Pawn,book:MaterialPile,manual
  if(pawn.interruptedCargo)return 'Le chargement actuel doit être posé.';
  if((pawn.motion?.end??0)>world.tick)return 'Le déplacement en cours doit se terminer.';
  if(!manual&&effectiveReadingPolicy295(pawn)===2)return 'La politique interdit la lecture automatique.';
+ if(!manual&&isReadingPolicySchema560(world.schemaVersion)){const policy=pawnReadingPolicy560(world,pawn);if(!policy||!readingPolicyAllows560(policy,book))return 'La politique de lecture exclut ce livre.';}
  if(!readingAllowed295(pawn,manual)||!readingSourceAllowed295(world,pawn,book,manual))return 'Lecture indisponible.';
  if(!manual&&!readingAutoNeeds295(pawn))return 'La faim ou le repos demande une pause.';
  return null;
@@ -89,7 +92,7 @@ export function applyReadBook295(world:World,pawnId:number,bookId:number):Comman
 }
 export function applyReadingPolicy295(world:World,pawnId:number,policyId:1|2):CommandResult {
  const pawn=world.pawns.find(p=>p.id===pawnId);
- if((Number(world.schemaVersion)!==295&&(Number(world.schemaVersion)!==296&&!isCorePhysicalSchema297(Number(world.schemaVersion))))||!pawn||!isColonist(pawn)||pawn.prisoner||pawn.visitor||(policyId!==1&&policyId!==2))return {ok:false,reason:'Politique de lecture indisponible.'};
+ if(isReadingPolicySchema560(world.schemaVersion)||(Number(world.schemaVersion)!==295&&(Number(world.schemaVersion)!==296&&!isCorePhysicalSchema297(Number(world.schemaVersion))))||!pawn||!isColonist(pawn)||pawn.prisoner||pawn.visitor||(policyId!==1&&policyId!==2))return {ok:false,reason:'Politique de lecture indisponible.'};
  pawn.readingPolicy295=policyId;
  if(policyId===2&&pawn.recreation.task?.activity==='read'&&!pawn.recreation.task.manual)interruptWork(world,pawn,true);
  return {ok:true};
@@ -105,7 +108,7 @@ export function processReading295(world:World,pawn:Pawn,context:NeedContext):boo
  // be picked up, enjoyed or dropped at that future position during this edge.
  if((pawn.motion?.end??0)>world.tick){pawn.state='moving';return true;}
  if(task.stage==='pickup'){
-  if(!readingSourceAllowed295(world,pawn,book,manual))return stop(world,pawn);
+  if(!readingSourceAllowed295(world,pawn,book,manual,false))return stop(world,pawn);
   if(book.owner.type==='ground'){
    if(!near(task.target,book.owner)||!readingTaskSiteValid295(world,task))return stop(world,pawn);
    if(!same(pawn,task.target))return moveReading(world,pawn,context,task.target,true);
@@ -164,9 +167,25 @@ export function processReading295(world:World,pawn:Pawn,context:NeedContext):boo
 export function selectAutomaticReading295(world:World,pawn:Pawn,context:NeedContext):boolean|'unavailable' {
  if((Number(world.schemaVersion)!==295&&(Number(world.schemaVersion)!==296&&!isCorePhysicalSchema297(Number(world.schemaVersion))))||carrierOf(world,pawn.id)||!readingAllowed295(pawn)||!readingAutoNeeds295(pawn))return 'unavailable';
  const candidates=readingPickupCandidates295(world,pawn);if(!candidates.length)return 'unavailable';
- const reach=context.search(new Set(candidates.map(c=>cellIndex(world,c.target.x,c.target.z))));if(!reach)return true;
+ // Schema 560: every valid book must be checked for reach (CanReserveAndReach),
+ // not only the nearest one: one group of contact cells per book.
+ let reach;
+ if(isReadingPolicySchema560(world.schemaVersion)){
+  const groups=new Map<number,Set<number>>();
+  for(const c of candidates){let g=groups.get(c.bookId);if(!g){g=new Set();groups.set(c.bookId,g);}g.add(cellIndex(world,c.target.x,c.target.z));}
+  reach=context.searchGroups?context.searchGroups([...groups.values()]):context.search();
+ }else reach=context.search(new Set(candidates.map(c=>cellIndex(world,c.target.x,c.target.z))));
+ if(!reach)return true;
  const reachable=candidates.flatMap(task=>{const path=routeToCell(world,task.target,reach);return path?[{task,path}]:[];});
  reachable.sort((a,b)=>a.path.length-b.path.length||a.task.bookId-b.task.bookId||cellIndex(world,a.task.target.x,a.task.target.z)-cellIndex(world,b.task.target.x,b.task.target.z));
  if(!reachable.length)return 'unavailable';
- const selected=reachable[0]!;pawn.recreation.task=selected.task;pawn.path=selected.path;pawn.state='moving';pawn.planCooldown=0;return true;
+ let selected=reachable[0]!;
+ if(isReadingPolicySchema560(world.schemaVersion)){
+  // BookUtility.TryGetRandomBookToRead: a random valid book, among those
+  // that still provide an outcome when there are any; then its nearest spot.
+  const books=[...new Set(reachable.map(r=>r.task.bookId))].sort((a,b)=>a-b);
+  const useful=books.filter(id=>{const pile=readingPile295(world,id);return !!pile&&bookProvidesOutcome560(world,pawn,pile);});
+  const pool=useful.length?useful:books,bookId=pool[Math.min(pool.length-1,Math.floor(recreationRandom(world)*pool.length))]!;
+  selected=reachable.find(r=>r.task.bookId===bookId)!;
+ }pawn.recreation.task=selected.task;pawn.path=selected.path;pawn.state='moving';pawn.planCooldown=0;return true;
 }

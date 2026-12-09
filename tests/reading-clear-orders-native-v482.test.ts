@@ -13,9 +13,10 @@ function original(){
  expect(createHash('sha256').update(input).digest('hex')).toBe(provenance.saveSHA256);expect(input.length).toBe(provenance.bytes);
  const historical=JSON.parse(raw);expect(historical.schemaVersion).toBe(provenance.schema);
  const w=deserializeWorld(raw),p=w.pawns.find(p=>p.id===provenance.readerId)!,book=w.piles.find(p=>p.id===provenance.bookId)!;
- // The 295→296 step only changes the number. Both routes share later migrations.
+ // The 295→296 step only changes the number. Both routes share later migrations
+ // (559→560 turns the legacy "no automatic reading" into Core's Aucun).
  const migrated=numberOnlyWorld(historical);expect(w).toEqual(migrated);
- expect(w.schemaVersion).toBe(SCHEMA_VERSION);expect(w.tick).toBe(provenance.tick);expect(p.recreation.task).toMatchObject({activity:'read',stage:'read',phase:'active',manual:true,bookId:provenance.bookId,elapsed:provenance.elapsed});expect(p.readingPolicy295).toBe(2);expect(serializeCampaign(w)).toBe(serializeCampaign(migrated));
+ expect(w.schemaVersion).toBe(SCHEMA_VERSION);expect(w.tick).toBe(provenance.tick);expect(p.recreation.task).toMatchObject({activity:'read',stage:'read',phase:'active',manual:true,bookId:provenance.bookId,elapsed:provenance.elapsed});expect(p).not.toHaveProperty('readingPolicy295');expect(p.readingPolicy560).toBe(5);expect(serializeCampaign(w)).toBe(serializeCampaign(migrated));
  return {w,p,book};
 }
 
@@ -31,7 +32,7 @@ test('the real native manual-reading checkpoint clear-orders drops the same orig
 test('clear-orders does not cancel the explicitly derived automatic reading session or drop its physical book',()=>{
  const {w,p,book}=original();
  // Only the provenance-declared automatic boundary differs from native input.
- const task=p.recreation.task;if(task?.activity!=='read')throw Error('Missing original reading task');delete task.manual;p.readingPolicy295=1;
+ const task=p.recreation.task;if(task?.activity!=='read')throw Error('Missing original reading task');delete task.manual;p.readingPolicy560=1;
  expect(validateWorld(w)).toEqual([]);const before={task:structuredClone(task),book:structuredClone(book),skills:structuredClone(p.skills),need:structuredClone(p.recreation),rng:w.rng,nextId:w.nextId,tick:w.tick};
  expect(applyCommand(w,{type:'clear-orders',pawnId:p.id})).toMatchObject({ok:true});
  expect(p.recreation.task).toEqual(before.task);expect(p.recreation).toEqual(before.need);expect(book).toEqual(before.book);expect(book.owner).toEqual({type:'pawn',pawnId:provenance.readerId});expect(p.skills).toEqual(before.skills);expect(w.rng).toBe(before.rng);expect(w.nextId).toBe(before.nextId);expect(w.tick).toBe(before.tick);

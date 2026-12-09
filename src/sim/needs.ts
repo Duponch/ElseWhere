@@ -47,6 +47,9 @@ export interface NeedContext {
   /** Existing tick-local light at this same deciding pawn's actual cell. */
   recreationGlow?():number;
   search(goals?: ReadonlySet<number>): Reachability | null;
+  /** One search that settles a cell of every group (or exhausts them); an
+   * isolated caller without it falls back to a full search. */
+  searchGroups?(groups: readonly ReadonlySet<number>[]): Reachability | null;
   move(target: Cell, exact: boolean): void;
   release(): boolean;
   event(message: string): void;

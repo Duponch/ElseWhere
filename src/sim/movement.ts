@@ -19,6 +19,7 @@ import { weatherMoveFactor } from './weather-exposure.ts';
 import { isStunned } from './stun.ts';
 import { actorStepAllowed } from './combat-navigation.ts';
 import { syncPatient,carrierOf,cryptosleepCarrying271 } from './rescue-state.ts';
+import { syncCarriedAnimalsOnEdge } from './animal-rest-state.ts';
 import { approachAutodoor, readyDoorEntry } from './doors.ts';
 import { medicallyStopped,pawnBody } from './health-rules.ts';
 import { doorAt, doorMotionTicks as importDoorDuration } from './door-rules.ts';
@@ -68,7 +69,7 @@ export function startTravel(world:World,pawn:Pawn,next:Cell,getLight?:LightReade
   pawn.motion=motion;
   pawn.x=next.x; pawn.z=next.z; pawn.moveCooldown=Math.max(0,pawn.motion.end-now);
   approachAutodoor(world,pawn,next);
-  finishSnowStep(world,pawn);markActorMotionSource297(pawn.motion);syncPatient(world,pawn);syncGroupHumanPassenger257(world,pawn);return true;
+  finishSnowStep(world,pawn);markActorMotionSource297(pawn.motion);syncPatient(world,pawn);syncGroupHumanPassenger257(world,pawn);syncCarriedAnimalsOnEdge(world,pawn);return true;
 }
 
 /** A real pather interruption returns to the still committed source cell.

@@ -191,7 +191,7 @@ L'inspection permet de passer du mur à son plan et d'annuler leurs intentions s
 
 Sélectionnez un adulte libre disponible, puis le livre connu et autorisé, et choisissez **Lire un roman** dans l’inspection. Le colon prend le livre et rejoint une chaise accessible ou une place debout. Les trajets ne donnent aucun bénéfice ; la lecture apporte des loisirs et de l’expérience en Intellectuel. Le livre reste réutilisable après rangement ou dépôt.
 
-Dans **Assignations**, **Romans autorisés** ou **Aucune lecture** règlent la lecture automatique. Un ordre manuel garde sa permission ; **Effacer les ordres** l’interrompt et fait déposer le même exemplaire. Les bibliothèques, manuels et lecture hors carte ne sont pas encore livrés. [Règles, contrôles acquis et limites V482](novel-v482.md).
+Dans **Assignations**, la colonne **Lecture** donne à chaque colon une politique de lecture, comme dans RimWorld : **Tout**, **Manuels**, **Schémas**, **Romans** ou **Aucun** au départ. **Modifier…** ouvre la politique : son nom, la qualité admise, les types de livres et les effets permis (la recherche et chacune des douze compétences ; un manuel qui enseigne une compétence interdite est écarté). On peut aussi la dupliquer, la choisir par défaut (pour les colons sans politique) ou la supprimer si personne ne l’utilise ; **Toutes les politiques** permet d’en créer une nouvelle. Pendant ses loisirs, un colon choisit au hasard un livre autorisé et accessible, de préférence un livre qui lui apporte encore quelque chose : un roman, un manuel dont il peut encore progresser, un schéma d’une recherche non finie. Un ordre manuel de lecture ignore la politique, et changer de politique n’interrompt pas une lecture en cours. **Effacer les ordres** interrompt un ordre de lecture et fait déposer le même exemplaire. Une partie RimWorld importée garde toutes ses politiques de lecture et les affectations de ses colons. La lecture hors carte n’est pas encore livrée. [Règles de V482](novel-v482.md), [politiques de lecture (schéma 560)](../development/lecture-foreuse-560-20261208.md).
 
 ## Traverser des retombées toxiques
 
@@ -839,6 +839,10 @@ Comme dans RimWorld, l’argent et l’or occupent peu de place : il en faut **d
 ## Couteaux et sculptures en métal
 
 Le **couteau** se fabrique à l’emplacement d’artisanat ou à la forge dans n’importe quel métal : 30 acier, plastacier ou uranium, ou 300 argent ou or. Une nouvelle facture coche l’acier, le plastacier et l’uranium. Les **sculptures** acceptent aussi l’argent, l’or, le plastacier et l’uranium : une petite sculpture en or demande 500 or et vaut 220 de beauté. Une nouvelle facture de sculpture laisse décochés l’or, l’argent, le plastacier, l’uranium et le jade, comme dans RimWorld : cochez-les pour les employer. Détails : [note du schéma 554](../development/couteau-sculptures-metal-554-20261208.md).
+
+## La foreuse profonde et le scanneur
+
+Un colon affecté à une foreuse profonde ou à un scanneur ne reste pas indéfiniment à son poste. Comme dans RimWorld, son travail expire après 1 500 ticks (environ 25 secondes à vitesse normale) : il refait alors le point, va manger ou dormir s’il en a besoin, puis revient si le poste est toujours le meilleur travail pour lui. Avant le schéma 560, un colon à la foreuse pouvait y mourir de faim. [Détails](../development/lecture-foreuse-560-20261208.md).
 
 ## Le cœur d’IA en récompense
 
