@@ -8,6 +8,9 @@ import type { ProjectileScene,ProjectileTarget } from './projectile-rules.ts';
 import { animalBodySize } from './animal-life.ts';
 import {combatCell297,type LivingTargetKey} from './combat-target.ts';
 import {effectiveCore297} from './core-phase-297.ts';
+import {captureStructureNavigation} from './structure-navigation.ts';
+import {resourcesAtCellKey} from './construction-rules.ts';
+import {pileIndex} from './pile-index.ts';
 
 export interface WorldProjectileTargets {
   readonly width:number;readonly height:number;readonly capturedAt:number;
@@ -117,4 +120,37 @@ export function captureWorldProjectileTargets(world:World):WorldProjectileTarget
       });
     },
   });
+}
+
+/** What `captureWorldProjectileTargets(world).scene(...).at(cell)` lists for ONE
+ * cell: the same keys and fills in the same order (rock first, then by kind and
+ * id), read from the World without capturing the map. Coverage is not computed.
+ * An explosion reads its cells one by one and damages between them, like Core's
+ * per-cell `GetThingList`; a whole-map capture after every damaged cell cost
+ * O(map) per cell. */
+export function projectileThingsAt(world:World,cell:Cell):{key:string;fill:number}[] {
+  const {width,height}=world;
+  if(!Number.isInteger(cell.x)||!Number.isInteger(cell.z)||cell.x<0||cell.z<0||cell.x>=width||cell.z>=height)return [];
+  const found:{kind:number;id:number;fill:number}[]=[],here=(c:Cell)=>c.x===cell.x&&c.z===cell.z;
+  // The capture links one entry per footprint cell; a structure appears once per matching cell.
+  for(const s of new Set(captureStructureNavigation(world).at(cell)))if(s.kind!=='hidden-conduit')for(const c of footprintCells(s))if(here(c))found.push({kind:1,id:s.id,fill:STRUCTURE_SHOT_FILL[s.kind]});
+  for(const j of world.jobs)if(j.construction==='frame')for(const c of footprintCells(j))if(here(c))found.push({kind:2,id:j.id,fill:FRAME_SHOT_FILL});
+  const key=cell.z*width+cell.x;
+  for(const r of resourcesAtCellKey(world,key))if(r.kind!=='rock'&&here(r))found.push({kind:3,id:r.id,fill:resourceShotFill(r)});
+  const piles=pileIndex(world);
+  for(const p of piles?piles.groundAt.get(key)??[]:world.piles)if(p.owner.type==='ground'&&here(p.owner))found.push({kind:4,id:p.id,fill:itemShotFill(p.item)});
+  for(const p of world.packed)if(p.owner.type==='ground'&&here(p.owner))found.push({kind:5,id:p.building.id,fill:0});
+  const spatialCore297=isCorePhysicalSchema297(Number(world.schemaVersion))?effectiveCore297(world):0;
+  let carried:Set<number>|undefined;
+  for(const p of world.pawns)if(p.state!=='dead'&&!p.health?.death&&here(combatCell297(Number(world.schemaVersion),p,spatialCore297))){
+    carried??=new Set(world.pawns.filter(p=>p.rescue?.phase==='carry').map(p=>p.rescue!.patientId));
+    if(!carried.has(p.id))found.push({kind:6,id:p.id,fill:0});
+  }
+  if(world.schemaVersion>=77)for(const a of world.wildlife?.animals??[])if(a.state!=='dead'&&here(a))found.push({kind:7,id:a.id,fill:0});
+  if(world.schemaVersion>=194)for(const m of world.mechanoids??[])if(m.state!=='dead'&&!m.health?.death&&here(m))found.push({kind:8,id:m.id,fill:0});
+  for(const p of landedStartingPods256(world))if(here(p.cell))found.push({kind:9,id:p.id,fill:0});
+  found.sort((a,b)=>a.kind-b.kind||a.id-b.id);
+  const things=found.map(t=>({key:`${PREFIX[t.kind]}:${t.id}`,fill:t.fill}));
+  if(world.tiles[key].terrain==='rock')things.unshift({key:`rock:${key}`,fill:1});
+  return things;
 }

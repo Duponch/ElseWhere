@@ -27,8 +27,7 @@ import { destroyFireFromBomb,applyFlameWaveCell,startFire,extinguishFire } from 
 import { captureBombCells } from './bomb-cells.ts';
 import { reconcileTemperature } from './temperature.ts';
 import { firePosition } from './fire-rules.ts';
-import { captureWorldProjectileTargets } from './projectile-world.ts';
-import type { ProjectileScene } from './projectile-rules.ts';
+import { projectileThingsAt } from './projectile-world.ts';
 import type { BombInstigatorKey } from './mini-turret-state.ts';
 import type { Structure,World } from './types.ts';
 import type { WorldProjectile } from './projectile-state.ts';
@@ -149,15 +148,16 @@ const idOf=(key:string)=>Number(key.slice(key.indexOf(':')+1));
 function layer(w:World,key:string,shortCircuit=false):number {
   if(key.startsWith('pawn:')||key.startsWith('animal:')||key.startsWith('mech:'))return SHOT_LAYER.pawn;
   if(key.startsWith('pile:')||key.startsWith('packed:')||key.startsWith('starting-pod:'))return SHOT_LAYER.item;
-  if(key.startsWith('structure:')){const s=w.structures.find(s=>s.id===idOf(key));return shortCircuit&&s?.kind==='power-conduit'?5:s?structureShotLayer(s.kind):SHOT_LAYER.building;}
-  if(key.startsWith('resource:'))return w.resources.find(r=>r.id===idOf(key))?.kind==='tree'?SHOT_LAYER.building:SHOT_LAYER.lowPlant;
+  // The id is parsed once, not once per element searched (an explosion asks for every Thing of every cell).
+  if(key.startsWith('structure:')){const s=structureById(w,idOf(key));return shortCircuit&&s?.kind==='power-conduit'?5:s?structureShotLayer(s.kind):SHOT_LAYER.building;}
+  if(key.startsWith('resource:')){const id=idOf(key);return w.resources.find(r=>r.id===id)?.kind==='tree'?SHOT_LAYER.building:SHOT_LAYER.lowPlant;}
   return SHOT_LAYER.building;
 }
 /** Definition passability stays impassable even while an ordinary door is open. */
 export const bombBuildingFactor=(s:Structure)=>isRoomDoor(s.kind)||STRUCTURE_DEFINITIONS[s.kind].blocksMovement?4:2;
 /** A wave borrows the common scene until the next mutation. Every cell captures
  * its Things before damage; new salvage is not a second target in that cell. */
-export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,readScene?:()=>ProjectileScene,afterImpact?:()=>void):boolean {
+export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,afterImpact?:()=>void):boolean {
   if(wave.nextCell===wave.cells.length||wave.advancedAtCore>=core)return false;
   if(wave.advancedAtCore!==core-1)throw new Error('Stale Bomb wave clock');
   const ordnance=wave.ordnance402;
@@ -173,17 +173,17 @@ export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,read
   const damage=wave.crashedShip462||wave.inferno428?'flame':ordnance?.fireBurst?'flame':facts?.damage??mortar?.damage??special?.damage;
   const profile=ordnance&&projectileProfile(ordnance.weapon,ordnance.quality);
   const baseAmount=wave.crashedShip462||wave.inferno428?10:wave.rocketSwarm414?ROCKET_SWARM_414.damage:profile?.damage??mortar?.amount??special?.amount??BOMB_AMOUNT;
-  let local:ProjectileScene|undefined;const scene=()=>readScene?.()??(local??=captureWorldProjectileTargets(w).scene(new Set(),1));
+  // Each cell reads its own Things from the World after the previous cells' damage.
   const affected=new Set(wave.damagedThingKeys);let changed=false;
-  const invalidate=()=>{changed=true;local=undefined;afterImpact?.();};
+  const invalidate=()=>{changed=true;afterImpact?.();};
   while(wave.nextCell<wave.cells.length&&bombCellCore(w,wave,wave.cells[wave.nextCell]!)<=core){
     const index=wave.cells[wave.nextCell]!,cell={x:index%w.width,z:Math.floor(index/w.width)};
     const amount=antigrain?Math.round(baseAmount*(1-.8*Math.sqrt(Math.hypot(cell.x-wave.center.x,cell.z-wave.center.z)/14.9))):baseAmount;
     if(damage==='smoke'){
-      if(!scene().at(cell).some(target=>target.fill>=1)&&saturateBlindSmoke402(w,index))changed=true;
+      if(!projectileThingsAt(w,cell).some(target=>target.fill>=1)&&saturateBlindSmoke402(w,index))changed=true;
       wave.nextCell++;continue;
     }
-    const snapshot=[...scene().at(cell)];
+    const snapshot=projectileThingsAt(w,cell);
     notifySiteAmbushExplosion263(w,cell,core);
     const altitude=(key:string)=>layer(w,key,!!wave.shortCircuit||!!wave.animalDeath||!!wave.casketExplosion);
     const full=snapshot.reduce((max,t)=>t.fill>.99?Math.max(max,altitude(t.key)):max,-Infinity);

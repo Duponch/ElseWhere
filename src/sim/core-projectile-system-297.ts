@@ -65,11 +65,10 @@ export function createCoreProjectileStepper297(world:World) {
   const scenes=new Map<WorldProjectile,ProjectileScene>();
   const relations=new WeakMap<WorldProjectile,{friends:ReadonlySet<number>;keys:ReadonlySet<LivingTargetKey>}>();
   const ownedRelations=(p:WorldProjectile)=>{let r=relations.get(p);if(!r){r={friends:new Set(p.relations.friendlyPawnIds),keys:new Set(p.relations.friendlyTargetKeys??[])};relations.set(p,r);}return r;};
-  let neutral:ProjectileScene|undefined,overhead:ProjectileScene|undefined;
+  let overhead:ProjectileScene|undefined;
   let fixedStructures=world.structures,fixedResources=world.resources;
-  const invalidate=()=>{batch=undefined;targets=undefined;scenes.clear();neutral=undefined;fixedStructures=world.structures;fixedResources=world.resources;};
-  const refresh=()=>{targets=undefined;scenes.clear();neutral=undefined;};
-  const neutralScene=()=>{batch??=captureProjectileBatch(world);targets??=batch.refresh(world);return neutral??=targets(new Set(),1);};
+  const invalidate=()=>{batch=undefined;targets=undefined;scenes.clear();fixedStructures=world.structures;fixedResources=world.resources;};
+  const refresh=()=>{targets=undefined;scenes.clear();};
   const scene=(p:WorldProjectile)=>{
     let s=scenes.get(p);if(!s){batch??=captureProjectileBatch(world);targets??=batch.refresh(world);const r=ownedRelations(p);s=targets(r.friends,p.relations.friendlyFireFactor,r.keys);scenes.set(p,s);}return s;
   };
@@ -91,7 +90,7 @@ export function createCoreProjectileStepper297(world:World) {
     if(world.fires?.tornadoes421&&advanceTornadoes421(world,core))impact();
     const events=[...(world.projectiles??[]),...(world.bombWaves??[])].sort((a,b)=>a.id-b.id);
     for(const event of events) {
-    if('cells' in event){const before=event.advancedAtCore;advanceBombWave(world,event,core,neutralScene,impact);if(event.advancedAtCore!==before)requiresFull=true;continue;}
+    if('cells' in event){const before=event.advancedAtCore;advanceBombWave(world,event,core,impact);if(event.advancedAtCore!==before)requiresFull=true;continue;}
     const p=event;
     if(p.emittedAtCore===core){
       upserted.push(coreProjectileTrace297(p));

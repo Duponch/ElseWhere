@@ -49,7 +49,7 @@ function createFire(w:World,c:Cell,size:number,core:number,attached?:{pawnId?:nu
 }
 /** Producer owns the probability draw. Returns false for a nonflammable target. */
 export function startFire(w:World,c:Cell,size=.1,core=w.tick*10):boolean {
-  if(!new FireContent(w).chance(c))return false;
+  if(!new FireContent(w,c).chance(c))return false;
   const fire=createFire(w,c,size,core);if(fire&&w.home?.includes(c.z*w.width+c.x))announce(w,'Incendie dans le foyer.');return !!fire;
 }
 export function attachPawnFire(w:World,pawnId:number,size=.1,core=w.tick*10):boolean {
@@ -143,7 +143,7 @@ export const igniteLightning=(w:World,c:Cell,coreTick=w.tick*10):boolean=>flameB
  * shielded snapshot fixes targets before damage; generated salvage is absent.
  * Unlike flameBurst, this has no radius cap or independent LOS recapture. */
 export function applyFlameWaveCell(w:World,c:Cell,core:number,affected:Set<string>,allowed:ReadonlySet<string>,instigatorKey?:BombInstigatorKey,amount=10):boolean {
-  const state=ensureFireState(w),content=new FireContent(w);let changed=false;
+  const state=ensureFireState(w),content=new FireContent(w,c);let changed=false;
   const alive=(entity:{state:string})=>entity.state!=='dead';
   for(const target of content.allTargets(c)) {
     const key=`${target.kind}:${target.value.id}`;
@@ -169,7 +169,7 @@ export function applyFlameWaveCell(w:World,c:Cell,core:number,affected:Set<strin
   for(const pod of landedStartingPods256(w))if(same(pod.cell,c)&&allowed.has(`starting-pod:${pod.id}`)&&!affected.has(`starting-pod:${pod.id}`)){
     if(!damageStartingPod256(w,pod,amount,core))throw Error('Cannot commit Flame active transporter impact');affected.add(`starting-pod:${pod.id}`);changed=true;
   }
-  const after=new FireContent(w);
+  const after=new FireContent(w,c);
   const chance=after.chance(c);
   if((chance>=1||chance>0&&fireRandom(state)<chance)&&createFire(w,c,.2+fireRandom(state)*.4,core))changed=true;
   return changed;

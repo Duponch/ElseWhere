@@ -160,6 +160,16 @@ function resourceCellIndex(world:World):ResourceCellIndex {
   else {index=buildResourceCellIndex(list,width);resourceCellIndexes.set(list,index);}
   lastResourceList=list;return index;
 }
+const NO_RESOURCES:readonly Resource[]=Object.freeze([]);
+/** Resources whose cell key `z*width+x` is `key`, in array order: the same as
+ * `world.resources.filter(r=>r.z*world.width+r.x===key)`. Indexed for the
+ * exclusive simulation owner only, like firstResourceAt; any other reader
+ * scans. Read the returned list at once: a later array change edits it. */
+export function resourcesAtCellKey(world:World,key:number):readonly Resource[] {
+  if(terrainJournalReadOwner()){const index=resourceCellIndex(world);if(index.unique)return index.byCell.get(key)??NO_RESOURCES;}
+  else retireResourceCellIndex379(world);
+  return world.resources.filter(r=>r.z*world.width+r.x===key);
+}
 /** The first resource, in array order, whose cell key `z*width+x` is one of
  * the keys and that is accepted: the same answer as `world.resources.find`
  * with that key test. Indexed per resources array, which a running World

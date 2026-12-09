@@ -54,11 +54,9 @@ export function advanceWorldProjectiles(world:World,beforeCore?:(core:number)=>b
   let batch:ReturnType<typeof captureProjectileBatch>|undefined;
   let targets:ReturnType<ReturnType<typeof captureProjectileBatch>['refresh']>|undefined;
   const scenes=new Map<WorldProjectile,ProjectileScene>();
-  let neutral:ProjectileScene|undefined;
-  const refresh=()=>{targets=undefined;scenes.clear();neutral=undefined;};
+  const refresh=()=>{targets=undefined;scenes.clear();};
   const impact=()=>{if(batch&&(fixedStructures!==world.structures||fixedResources!==world.resources))batch=undefined;fixedStructures=world.structures;fixedResources=world.resources;refresh();afterImpact?.();};
   let fixedStructures=world.structures,fixedResources=world.resources;
-  const neutralScene=()=>{batch??=captureProjectileBatch(world);targets??=batch.refresh(world);return neutral??=targets(new Set(),1);};
   const scene=(p:WorldProjectile)=>{
     let s=scenes.get(p);if(!s){batch??=captureProjectileBatch(world);targets??=batch.refresh(world);s=targets(new Set(p.relations.friendlyPawnIds),p.relations.friendlyFireFactor,new Set(p.relations.friendlyTargetKeys??[]));scenes.set(p,s);}return s;
   };
@@ -66,7 +64,7 @@ export function advanceWorldProjectiles(world:World,beforeCore?:(core:number)=>b
     if(beforeCore?.(core)){if(fixedStructures!==world.structures||fixedResources!==world.resources)batch=undefined;fixedStructures=world.structures;fixedResources=world.resources;refresh();}
     const events=[...(world.projectiles??[]),...(world.bombWaves??[])].sort((a,b)=>a.id-b.id);
     for(const event of events) {
-    if('cells' in event){advanceBombWave(world,event,core,neutralScene,impact);continue;}
+    if('cells' in event){advanceBombWave(world,event,core,impact);continue;}
     const p=event;
     if(p.arrival||p.advancedAtCore>=core)continue;
     if(p.advancedAtCore!==core-1)throw new Error('Stale projectile clock');
