@@ -64,7 +64,8 @@ test('a real tailor makes a wolf leather parka from wolf leather and wears it; t
   const resumed=deserializeWorld(serializeWorld(w)),start=w.tick;
   until(w,()=>w.piles.some(p=>p.item==='wolf-leather-parka'&&p.owner.type==='ground'));stepWorld(resumed,w.tick-start);
   expect(serializeWorld(resumed)).toBe(serializeWorld(w));
-  const product=w.piles.find(p=>p.item==='wolf-leather-parka')!;expect(product.apparel).toMatchObject({material:'wolf-leather',hitPoints:234});
+  const product=w.piles.find(p=>p.item==='wolf-leather-parka')!;// MaxHitPoints roundToFiveOver 200 (schema 555): 234 -> 235.
+  expect(product.apparel).toMatchObject({material:'wolf-leather',hitPoints:235});
   expect(w.piles.some(p=>p.item==='wolf-leather')).toBe(false);
   accept(w,{type:'order-equipment',pawnId:pawn.id,itemId:product.id,action:'wear',queue:false});until(w,()=>product.owner.type==='apparel');
   expect(validateWorld(w)).toEqual([]);

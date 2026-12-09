@@ -54,6 +54,16 @@ Par le numéro, plus les deux drapeaux qu’une sauvegarde 560 implique déjà :
 ## Contrôles
 
 - `tests/weapon-sarcophagus-art-561.test.ts` : liste des armes d’art ; un forgeron niveau 20 forge des masses jusqu’à une excellente, signée et titrée, les autres sans œuvre, relecture et rejeu identiques ; une vraie inhumation dans un sarcophage (œuvre au nom du porteur, drapeaux, une pensée par colon libre, aucune pour le mort) ; migration 560.
-- Yes importée au schéma 561 : validation sans erreur, relecture identique ; Yes rejouée du tick 66 000 au tick 110 000 (outil privé `tmp/import64/playyes.ts`, validation toutes les 300 ticks) : aucune erreur, 13 colons.
+- Yes importée au schéma 561 : validation sans erreur, relecture identique ; Yes rejouée du tick 66 000 au tick 110 000 (outil privé `tmp/import64/playyes.ts`, validation toutes les 300 ticks), 13 colons : un défaut trouvé, corrigé ci-dessous.
 - Tests voisins (œuvres, sépultures, crémation, souvenirs, import, armes de mêlée, fonte) verts ; les migrations entières des Forges dépassent leur minuteur sous quatre processus et passent seules (cas connu).
 - Garde de performances (`scripts/perf-guard.mjs`, référence du schéma 548) : ×1 −4,2 %, ×6 −1,2 %.
+
+## Correctif suivant : fragments de laine des ouvrages de couture
+
+Yes rejouée du tick 66 000 au tick 110 000 avait laissé, à partir du tick local 95 700, un état impossible à sauvegarder : « Invalid unfinished item. ». Rejoué depuis le point de reprise 90 000 : un tailleur commence une parka en laine de bison (80 unités) en deux trajets, 75 puis 5, posés sur la même case ; la pile d’attente de 80 devient un seul fragment incorporé de 80.
+
+**Règle de Core.** `WoolBase` a une pile maximale de 100 (`Items_Resource_Stuff.xml`) ; `ResourceBase`, le tissu et les cuirs, 75. Une pile de 80 laines est légitime, et l’ouvrage la garde comme un seul ingrédient.
+
+**Dans Elsewhere.** La validation des ouvrages de couture bornait chaque fragment à 75 quel que soit le textile, et l’import découpait de même les fragments de laine au-delà de 75. Les deux suivent maintenant la pile maximale du textile (`tailoringPartLimit` dans `unfinished.ts`, `convert-production.ts`). Aucun format ne change : seuls des états jusqu’ici refusés à tort sont admis. L’ouvrage de cache-poussière de Yes est désormais repris à l’identique.
+
+Test : `tests/tailoring-wool-parts.test.ts` (vraie parka de laine de bison à l’établi, fragment de 80, sauvegarde relue à l’identique ; laine jusqu’à 100, tissu limité à 75). Au passage, l’oracle de `textile-apparel-308` attendait 234 PV pour une parka en cuir de loup : depuis le schéma 555, les PV Core sont arrondis à 5 au-delà de 200 (`roundToFiveOver`), soit 235.

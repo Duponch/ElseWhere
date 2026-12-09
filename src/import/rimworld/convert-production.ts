@@ -232,7 +232,7 @@ export function importUnfinishedWorks(ctx:ImportContext):void{
   for(const ingredient of listItems(t.node,'ingredients')){
    const im=lookup(ITEM_MAP,text(ingredient,'def'));const quantity=num(ingredient,'stackCount')??1;
    if(!im||isDropped(im)||quantity<1||!Number.isSafeInteger(quantity)){valid=false;break;}
-   ingredientAdapted||=!!im.adapt;ingredientsAdapted||=!!im.adapt;const limit=recipe==='make-flak-helmet'&&w.schemaVersion>=FLAK_HELMET_CRAFTING_SCHEMA_508?ITEM_DEFINITIONS[im.to].stackLimit:Math.min(75,ITEM_DEFINITIONS[im.to].stackLimit);
+   ingredientAdapted||=!!im.adapt;ingredientsAdapted||=!!im.adapt;const limit=recipe==='make-flak-helmet'&&w.schemaVersion>=FLAK_HELMET_CRAFTING_SCHEMA_508||isTailoring(recipe)?ITEM_DEFINITIONS[im.to].stackLimit:Math.min(75,ITEM_DEFINITIONS[im.to].stackLimit);
    if(quantity>limit)split=true;
    let left=quantity;while(left>0){parts.push({item:im.to,quantity:Math.min(limit,left)});left-=Math.min(limit,left);}
   }
@@ -286,7 +286,7 @@ export function importUnfinishedWorks(ctx:ImportContext):void{
   w.nextId++;appendPileEntries(w.piles,pile);ctx.thingIds.set(t.id,pile.id);
   notes.countAfter('production');
   const changes=[billRef&&billId===undefined?'Facture d’origine absente : ouvrage détaché.':undefined,ingredientAdapted?'Matériau de substitution signalé.':undefined,
-   split?'Quantité incorporée conservée, fragment supérieur à 75 séparé.':undefined,moved?'Ouvrage déplacé sur une case libre voisine.':undefined].filter(Boolean).join(' ');
+   split?'Quantité incorporée conservée, fragment supérieur à la pile maximale séparé.':undefined,moved?'Ouvrage déplacé sur une case libre voisine.':undefined].filter(Boolean).join(' ');
   notes.def('production',t.def,changes?'adapted':'exact',recipe,changes||undefined);
   notes.mapped('production',`Ouvrage ${t.def} : ${parts.reduce((n,p)=>n+p.quantity,0)} matériaux incorporés et progression conservés.`);
  }

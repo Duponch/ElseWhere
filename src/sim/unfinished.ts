@@ -9,6 +9,7 @@ import { releaseAssignments } from './work-release.ts';
 import { isCookingOrder } from './order-types.ts';
 import { groundCapacity,planGroundPlacement } from './ground-placement.ts';
 import { addGroundMaterial,refreshStock } from './materials.ts';
+import { ITEM_DEFINITIONS } from './items.ts';
 import { ingredientPlaceFree } from './cooking-bills.ts';
 import {isSchema267OrLater,isSchema269OrLater,isSchema270OrLater,isSchema272OrLater} from './schema-compatibility-257.ts';
 import { isSmithingWorkpiece267 } from './smithing-content-267.ts';
@@ -81,6 +82,9 @@ export function cancelUnfinished(world:World,itemId:number):CommandResult {
   return {ok:true};
 }
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
+/** One incorporated part is one staged stack: at most the textile's Core
+ * stackLimit (ResourceBase 75, WoolBase 100). */
+const tailoringPartLimit=(material:unknown):number=>(ITEM_DEFINITIONS as Record<string,{stackLimit:number}|undefined>)[String(material)]?.stackLimit??75;
 const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):boolean=>Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max;
 export function validUnfinishedShape(p:Record<string,unknown>,version:number):boolean {
   if(isSmithingWorkpiece267(p.item))return isSchema267OrLater(version)&&(p.item!=='unfinished-knife'||version===268||isSchema269OrLater(version))&&(p.item!=='unfinished-mace'||isSchema269OrLater(version))&&(p.item!=='unfinished-longsword'||isSchema270OrLater(version))&&(p.item!=='unfinished-spear'||isSchema272OrLater(version))&&(p.item!=='unfinished-bow'||version>=316)&&!Object.hasOwn(p,'unfinished');
@@ -98,7 +102,7 @@ export function validUnfinishedShape(p:Record<string,unknown>,version:number):bo
   const material=u.material,storedUnits=u.units;
   return p.item===unfinishedItem(recipe)&&Object.keys(u).every(k=>['recipe','authorId','progress','material','units','cloth','parts','billId'].includes(k))
     &&(isApparelMaterial(material)&&tailoringMaterialAllowed(recipe,material)&&(version>=91||material==='cloth'||material==='light-leather')&&(version>=120||material!=='muffalo-wool')&&(version>=178||material!=='foxfur')&&(version>=308||!isTextileMaterial308(material))&&(version>=358||material!=='devilstrand')&&(version>=383||!isSpecialTextileMaterial383(material)))&&storedUnits===units&&(u.cloth===undefined||material==='cloth'&&(recipe==='tribalwear'||recipe==='shirt')&&u.cloth===units)
-    &&int(u.authorId,1)&&Array.isArray(u.parts)&&u.parts.length>0&&u.parts.length<=80&&u.parts.every(n=>int(n,1,75))&&u.parts.reduce((a:number,b:number)=>a+b,0)===storedUnits
+    &&int(u.authorId,1)&&Array.isArray(u.parts)&&u.parts.length>0&&u.parts.length<=80&&u.parts.every(n=>int(n,1,tailoringPartLimit(material)))&&u.parts.reduce((a:number,b:number)=>a+b,0)===storedUnits
     &&int(u.progress,0,productionWorkTotal(recipe))&&(u.billId===undefined||int(u.billId,1));
 }
 export function validateUnfinished(world:World,version:number):string[] {
