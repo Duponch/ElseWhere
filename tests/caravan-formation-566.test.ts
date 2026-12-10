@@ -7,7 +7,7 @@ import {INITIAL_ANIMAL_FACTS_256} from '../src/sim/initial-animal-data-256.ts';
 import {WorldGenerationRandom} from '../src/sim/world-generation-random.ts';
 import {TAMENESS_DECAY} from '../src/sim/animal-handling.ts';
 import {startMoodPoolBreak350} from '../src/sim/mental-break.ts';
-import {serializeCampaign,deserializeCampaign,validateWorld} from '../src/sim/serialization.ts';
+import {serializeCampaign,deserializeCampaign} from '../src/sim/serialization.ts';
 import {asNumberOnly,asOldSchema} from './scenarios/old-schema.ts';
 import type {Command,Structure,World} from '../src/sim/types.ts';
 import {fixtureBuilding} from './scenarios/deconstruction.ts';
@@ -25,6 +25,10 @@ import type {PreparingGroup} from '../src/sim/group-capture.ts';
 import {GroupCampaignRuntime256} from '../src/sim/group-campaign-runtime-256.ts';
 import {createGroupCampaignGeometry256} from '../src/sim/group-campaign-geometry-256.ts';
 import {GroupCaravanPhysical256} from '../src/sim/group-caravan-physical-256.ts';
+import {validateWorld as validateCurrent567,validateCampaignSchema566 as validate566,validateCampaignSchema565 as validate565} from '../src/sim/serialization.ts';
+import {SCHEMA_VERSION as CURRENT567} from '../src/sim/types.ts';
+// Worlds pinned to an earlier schema are checked against that schema's own contract.
+const validAt567=(w:{schemaVersion:number}):string[]=>w.schemaVersion===CURRENT567?validateCurrent567(w as never):w.schemaVersion===566?validate566(w):w.schemaVersion===565?validate565(w):validateCurrent567(w as never);
 
 // Existing finite32² colony of animal-hauling-v459 (one handler, one Labrador),
 // with a cow made by the same fresh constructor. Pen fences, the cow's place and
@@ -70,7 +74,7 @@ test('a roamer that cannot leave its gateless pen is refused like CaravanRoamerC
 });
 
 test('a member mental state pauses the formation, which stays valid and resumes afterwards',()=>{
- const f=camp(566),w=f.world;
+ const f=camp(CURRENT567),w=f.world;
  expect(applyCommand(w,start(f,[f.animalId])).ok).toBe(true);
  const handler=w.pawns.find(p=>p.id===f.handlerId)!;
  const run=runtime(w);
@@ -79,7 +83,7 @@ test('a member mental state pauses the formation, which stays valid and resumes 
  const g=preparing(w)!;expect(g).toBeDefined();expect(g.paused566).toBe(true);
  expect(w.events.some(e=>e.message.startsWith('Formation de la caravane en pause'))).toBe(true);
  for(let i=0;i<40;i++)stepWorld(w,1,undefined,run);
- expect(preparing(w)).toBe(g);expect(validateWorld(w)).toEqual([]);
+ expect(preparing(w)).toBe(g);expect(validAt567(w)).toEqual([]);
  const raw=serializeCampaign(w);expect(serializeCampaign(deserializeCampaign(raw))).toBe(raw);
  delete handler.mental!.crisis;
  // Prepared checkpoint: an ordinary idle wait taken while the formation was
@@ -88,7 +92,7 @@ test('a member mental state pauses the formation, which stays valid and resumes 
  stepWorld(w,1,undefined,run);expect('idleWander300'in handler).toBe(false);
  expect(preparing(w)).toBe(g);expect(g.paused566).toBeUndefined();
  expect(w.events.some(e=>e.message==='Vos colons reprennent la formation de la caravane.')).toBe(true);
- expect(validateWorld(w)).toEqual([]);
+ expect(validAt567(w)).toEqual([]);
  // Before schema 566 the same break cancels the formation.
  const old=camp(565),ow=old.world;expect(applyCommand(ow,start(old,[old.animalId])).ok).toBe(true);
  expect(startMoodPoolBreak350(ow,ow.pawns.find(p=>p.id===old.handlerId)!,'psychotic-wander')).toBe(true);
@@ -153,7 +157,7 @@ test('an engaged formation waits for a member who collapses from exhaustion inst
   stepWorld(w,1,undefined,rt);
   return {g:preparing(w),handler,w};
  };
- const now=run(566);expect(now.g).toBeDefined();expect(now.handler.need?.kind).toBe('sleep');expect(validateWorld(now.w)).toEqual([]);
+ const now=run(566);expect(now.g).toBeDefined();expect(now.handler.need?.kind).toBe('sleep');expect(validAt567(now.w)).toEqual([]);
  const old=run(565);expect(old.g).toBeUndefined();
 },60_000);
 
@@ -182,7 +186,7 @@ test('a forming member eats when hungry and keeps its place in the formation (Du
  };
  const now=run(566);expect(now.g).toBeDefined();expect(now.handler.need?.kind).toBe('eat');
  for(let i=0;i<30;i++)stepWorld(now.w,1,undefined,runtime(now.w));
- expect(preparing(now.w)).toBeDefined();expect(validateWorld(now.w)).toEqual([]);
+ expect(preparing(now.w)).toBeDefined();expect(validAt567(now.w)).toEqual([]);
  // Before 566 the member keeps forming and never eats.
  const old=run(565);expect(old.handler.need).toBeNull();
 },60_000);

@@ -27,11 +27,24 @@ import { consumeActivityValid,consumeContactValid } from './consuming.ts';
 import { interruptDraftWork } from './drafting.ts';
 import { gainFoodJoy394 } from './recreation-ingestion-394.ts';
 import type { NeedContext } from './needs.ts';
-import type { Pawn, World } from './types.ts';
+import type { MaterialPile, Pawn, World } from './types.ts';
+import {inventoryFoodHolder567,inventoryFoodAvailable567} from './inventory-food-567.ts';
 
 export const INGEST_TICKS = 50;
 export const PORTION_NUTRITION = 35;
 
+/** The eaten portion goes into the eater's hands; the source keeps the rest. */
+function takeIntoHands(world:World,pawn:Pawn,pile:MaterialPile,task:Extract<NonNullable<Pawn['need']>,{kind:'eat'}>):boolean {
+  if (pile.quantity === task.quantity) {
+    assignPileOwner(pile,{ type: 'pawn', pawnId: pawn.id }); task.carryPileId = pile.id;
+  } else {
+    if (world.piles.length >= 32768 || !Number.isSafeInteger(world.nextId + 1)) return false;
+    markPileContentWrite379(pile).quantity -= task.quantity; task.carryPileId = world.nextId++;
+    appendPileEntries(world.piles,{ id: task.carryPileId, kind: pile.kind, item: pile.item, quantity: task.quantity, owner: { type: 'pawn', pawnId: pawn.id }, ...copyPileCondition(pile) });
+  }
+  task.phase = 'choose-spot'; pawn.path = []; pawn.state = 'moving'; pawn.needCooldown = 0;
+  return true;
+}
 export function processEating(world: World, pawn: Pawn, context: NeedContext): void {
   const task = pawn.need;
   if (task?.kind !== 'eat') return;
@@ -76,6 +89,17 @@ export function processEating(world: World, pawn: Pawn, context: NeedContext): v
     if(alcohol&&pile.owner.type==='inventory'){if(!takeOwnedBeer265(world,pawn,pile,task))release();return;}
     if(drug&&pile.owner.type==='inventory'){if(!takeOwnedPenoxycyline337(world,pawn,pile,task))release();return;}
     if(ambrosia&&pile.owner.type==='inventory'){if(!takeOwnedAmbrosia383(world,pawn,pile,task))release();return;}
+    // Schema 567: food taken from the eater's own inventory, or at contact
+    // from a colony animal's (Core JobDriver_Ingest, TakeFromInventory).
+    if(!alcohol&&!drug&&!ambrosia&&!coreDrug&&pile.owner.type==='inventory'&&inventoryFoodHolder567(world,pawn,pile.owner.pawnId)){
+      if(!inventoryFoodAvailable567(world,pile)){release();return;}
+      if(pile.owner.pawnId!==pawn.id){
+        const holder=world.wildlife!.animals.find(a=>a.id===(pile.owner as {pawnId:number}).pawnId)!;
+        if((pawn.x!==holder.x||pawn.z!==holder.z)&&!adjacent(pawn,holder)){context.move({x:holder.x,z:holder.z},false);return;}
+      }
+      if(reservedSource(world,pile.id,pawn.id)+task.quantity>pile.quantity){release();return;}
+      takeIntoHands(world,pawn,pile,task);return;
+    }
     if (pile.owner.type !== 'ground' || reservedSource(world, pile.id) > pile.quantity) { release(); return; }
     if(task.forced&&!consumeContactValid(world,pawn)){
       const contact=pawn.path.at(-1);
@@ -87,14 +111,7 @@ export function processEating(world: World, pawn: Pawn, context: NeedContext): v
     if ((pawn.x !== pile.owner.x || pawn.z !== pile.owner.z) && !adjacent(pawn, pile.owner)) { context.move(pile.owner, false); return; }
     if(alcohol&&task.alcoholReason==='inventory'){if(!completeAlcoholInventory265(world,pawn,pile,task))release();return;}
     if(ambrosia&&task.ambrosiaReason383==='inventory'){if(!completeAmbrosiaInventory383(world,pawn,pile,task))release();return;}
-    if (pile.quantity === task.quantity) {
-      assignPileOwner(pile,{ type: 'pawn', pawnId: pawn.id }); task.carryPileId = pile.id;
-    } else {
-      if (world.piles.length >= 32768 || !Number.isSafeInteger(world.nextId + 1)) { release(); return; }
-      markPileContentWrite379(pile).quantity -= task.quantity; task.carryPileId = world.nextId++;
-      appendPileEntries(world.piles,{ id: task.carryPileId, kind: pile.kind, item: pile.item, quantity: task.quantity, owner: { type: 'pawn', pawnId: pawn.id }, ...copyPileCondition(pile) });
-    }
-    task.phase = 'choose-spot'; pawn.path = []; pawn.state = 'moving'; pawn.needCooldown = 0;
+    if(!takeIntoHands(world,pawn,pile,task)){release();return;}
     if(ambrosia)restockAmbrosiaAtPickup383(world,pawn,pile,task);
     return;
   }

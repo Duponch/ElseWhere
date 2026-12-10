@@ -5,9 +5,12 @@ import { acquireImmuneDisease,tendImmuneDisease } from '../src/sim/immune-diseas
 import { needsAssistedFeeding } from '../src/sim/feeding-rules.ts';
 import { medicalRestNeeded,treatmentTarget } from '../src/sim/care-rules.ts';
 import { stepWorld } from '../src/sim/engine.ts';
-import { validateWorld } from '../src/sim/serialization.ts';
 import { freshRot } from '../src/sim/food-preservation.ts';
 import type { World } from '../src/sim/types.ts';
+import {validateWorld as validateCurrent567,validateCampaignSchema566 as validate566,validateCampaignSchema565 as validate565} from '../src/sim/serialization.ts';
+import {SCHEMA_VERSION as CURRENT567} from '../src/sim/types.ts';
+// Worlds pinned to an earlier schema are checked against that schema's own contract.
+const validAt567=(w:{schemaVersion:number}):string[]=>w.schemaVersion===CURRENT567?validateCurrent567(w as never):w.schemaVersion===566?validate566(w):w.schemaVersion===565?validate565(w):validateCurrent567(w as never);
 
 // Schema 565, Core FeedPatientUtility.ShouldBeFed and JobGiver_GetFood: a
 // colonist resting in bed with malaria is fed by a doctor while hungry and
@@ -31,7 +34,7 @@ test('a malaria patient in bed is one a doctor feeds; earlier worlds keep the na
   p.hunger=20;
   for(let i=0;i<300&&!d.feed;i++)stepWorld(w);
   if(version>=565)expect(d.feed?.patientId).toBe(p.id);else expect(d.feed).toBeFalsy();
-  if(version>=565)expect(validateWorld(w)).toEqual([]);
+  if(version>=565)expect(validAt567(w)).toEqual([]);
  }
 });
 
@@ -43,6 +46,6 @@ test('without a doctor, a hungry patient waits in bed and a starving one gets up
   p.hunger=0;
   for(let i=0;i<120&&p.need?.kind!=='eat';i++)stepWorld(w);
   expect(p.need?.kind).toBe(version>=565?'eat':'sleep');
-  if(version>=565)expect(validateWorld(w)).toEqual([]);
+  if(version>=565)expect(validAt567(w)).toEqual([]);
  }
 });

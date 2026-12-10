@@ -81,6 +81,9 @@ test('formation refuses unavailable food atomically; already loaded expiry cance
  const g=loading(w)!;const loaded=w.piles.find(v=>v.id===g.manifest.find(l=>l.item==='pemmican')!.carriedPileId)!;const count=loaded.quantity,owner=structuredClone(loaded.owner);loaded.rot={progress:70*6000-1,atTick:w.tick};
  expect(owner.type).toBe('inventory');
  const due=firstRareFoodTick(loaded.id,w.tick+1);expect(due).toBeGreaterThan(w.tick+1);
+ // Prepared: the members have just eaten. Since schema 567 a hungry colonist
+ // eats a meal about to spoil in its own inventory (FoodUtility.BestFoodInInventory).
+ for(const m of w.pawns)m.hunger=100;
  stepWorld(w);expect(group(w)).toBeUndefined();
  while(w.tick<due){
   expect(w.piles.find(v=>v.id===loaded.id)).toMatchObject({quantity:count,owner});

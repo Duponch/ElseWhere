@@ -1,3 +1,4 @@
+import {workplaceResourceAt567} from './workplace-plants-567.ts';
 import {isMedicineRecipe} from './core-bulk-recipes-551.ts';
 import {BULK_SCHEMA_551,isBulkRecipe551,isSurvivalMealRecipe} from './core-bulk-recipes-551.ts';
 import {isNewMetalFlakHelmet503} from './metal-flak-helmet-503.ts';
@@ -171,7 +172,7 @@ export function cookingCellReserved(world:World,cell:Cell):boolean {
 export function cookingPlaceFree(world:World,cell:Cell,geometry?:StagingGeometryReader):boolean {
   return (world.schemaVersion<22||canStandAt(world,cell))&&cell.x>=0&&cell.z>=0&&cell.x<world.width&&cell.z<world.height
     &&!['water','rock'].includes(world.tiles[cell.z*world.width+cell.x]!.terrain)
-    &&!(geometry?geometry.hasResource(cell):world.resources.some(r=>r.x===cell.x&&r.z===cell.z))
+    &&!workplaceResourceAt567(world,cell,geometry)
     &&![...world.jobs,...world.structures].some(s=>(s.kind==='wall'||s.kind==='cooler'||s.kind==='table')&&footprintCells(s).some(c=>c.x===cell.x&&c.z===cell.z));
 }
 
@@ -186,16 +187,16 @@ export function ingredientPlaceFree(world:World,cell:Cell,spot:Cell,recipe:Produ
   if(recipe==='grand-sculpture')return world.schemaVersion>=427&&(cell.x!==spot.x||cell.z!==spot.z)&&ingredientWithinReach(cell,spot,station,recipe)
     &&cell.x>=0&&cell.z>=0&&cell.x<world.width&&cell.z<world.height
     &&!['water','rock'].includes(world.tiles[cell.z*world.width+cell.x]!.terrain)
-    &&!(geometry?geometry.hasResource(cell):world.resources.some(r=>r.x===cell.x&&r.z===cell.z))&&(geometry?geometry.groundAllows(cell):groundOccupancyAllows(world,cell));
+    &&!workplaceResourceAt567(world,cell,geometry)&&(geometry?geometry.groundAllows(cell):groundOccupancyAllows(world,cell));
   if(station&&isFoodWorkstation(station.kind))return ingredientWithinReach(cell,spot,station)
     &&cell.x>=0&&cell.z>=0&&cell.x<world.width&&cell.z<world.height
     &&!['water','rock'].includes(world.tiles[cell.z*world.width+cell.x]!.terrain)
-    &&!(geometry?geometry.hasResource(cell):world.resources.some(r=>r.x===cell.x&&r.z===cell.z))&&(geometry?geometry.groundAllows(cell):groundOccupancyAllows(world,cell));
+    &&!workplaceResourceAt567(world,cell,geometry)&&(geometry?geometry.groundAllows(cell):groundOccupancyAllows(world,cell));
   if(isPemmicanRecipe(recipe)||isSurvivalMealRecipe(recipe)||recipe==='simple-meal'||recipe==='cook-simple-meal-bulk'||recipe==='fine-meal'||recipe==='cook-fine-meal-bulk'||recipe==='vegetarian-fine-meal'||recipe==='cook-vegetarian-fine-meal-bulk'||recipe==='carnivore-fine-meal'||recipe==='cook-carnivore-fine-meal-bulk'||recipe==='lavish-meal'||recipe==='cook-lavish-meal-bulk'||recipe==='vegetarian-lavish-meal'||recipe==='cook-vegetarian-lavish-meal-bulk'||recipe==='cook-carnivore-lavish-meal'||recipe==='cook-carnivore-lavish-meal-bulk')return cookingPlaceFree(world,cell,geometry);
   return (cell.x!==spot.x||cell.z!==spot.z)&&Math.abs(cell.x-spot.x)+Math.abs(cell.z-spot.z)<=1
     &&cell.x>=0&&cell.z>=0&&cell.x<world.width&&cell.z<world.height
     &&!['water','rock'].includes(world.tiles[cell.z*world.width+cell.x]!.terrain)
-    &&!(geometry?geometry.hasResource(cell):world.resources.some(r=>r.x===cell.x&&r.z===cell.z))&&(geometry?geometry.groundAllows(cell):groundOccupancyAllows(world,cell));
+    &&!workplaceResourceAt567(world,cell,geometry)&&(geometry?geometry.groundAllows(cell):groundOccupancyAllows(world,cell));
 }
 /** An advanced component's unfinished body can rest on the nearby fabrication
  * surface. Ordinary ingredients and historical workpieces keep their reach. */
@@ -206,6 +207,6 @@ export function componentWorkpiecePlaceFree(world:World,cell:Cell,spot:Cell,reci
     &&footprintCells(station).some(c=>c.x===cell.x&&c.z===cell.z)
     &&cell.x>=0&&cell.z>=0&&cell.x<world.width&&cell.z<world.height
     &&!['water','rock'].includes(world.tiles[cell.z*world.width+cell.x]!.terrain)
-    &&!(geometry?geometry.hasResource(cell):world.resources.some(r=>r.x===cell.x&&r.z===cell.z))&&(geometry?geometry.groundAllows(cell):groundOccupancyAllows(world,cell));
+    &&!workplaceResourceAt567(world,cell,geometry)&&(geometry?geometry.groundAllows(cell):groundOccupancyAllows(world,cell));
 }
 import {BILL_WEAPON_BIOCODE_SCHEMA_497,supportsBillWeaponBiocode497,validBillWeaponBiocode497} from './bill-weapon-biocode-497.ts';

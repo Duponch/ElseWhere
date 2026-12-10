@@ -17,6 +17,8 @@ import { interruptWork,retryInterruptedCargo } from './interrupted-cargo.ts';
 import { urgentMedicalTask } from './urgent-care.ts';
 import { createSourceReservationRead379, reservedSource } from './materials.ts';
 import { mealQuantity } from './items.ts';
+import {INVENTORY_FOOD_SCHEMA_567,bestInventoryFood567,closestPackAnimalFood567,inventoryFoodScore567,inventoryFoodSpoilsSoon567} from './inventory-food-567.ts';
+import {interactionGoals,routeToJob} from './pathfinding.ts';
 import { TICKS_PER_DAY } from './types.ts';
 import { processEating } from './eating.ts';
 import { pileFoodScore, foodSourceSearchGoals, selectFoodSource,pasteDispenserCandidates379 } from './food-selection.ts';
@@ -29,7 +31,7 @@ import { updateRest } from './rest.ts';
 import { type FoodItemId } from './food-policy.ts';
 import { selfAllowedFood,createSelfFoodAccessibilityQuery379 } from './prison-food.ts';
 import { capturePrisonTopology,hasPrisonBedMark379 } from './prison-space.ts';
-import type { Cell, Pawn, World } from './types.ts';
+import type { Cell, MaterialPile, Pawn, World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
 import {hasPersonalCivilTask,LAY_DOWN_OVERRIDE_CORE_467,MAP_NEED_CADENCE_SCHEMA_467,mapActorIntervalDue467,mapNeedLocalTicks467} from './map-need-cadence-467.ts';
 import {LAY_DOWN_WAKE_SCHEMA_541,hungerOverridesSleeping541,layDownReviewDue541} from './lay-down-541.ts';
@@ -76,12 +78,18 @@ function tryFoodNeed(world:World,pawn:Pawn,context:NeedContext,foodBinge299=fals
  const sources=world.piles.filter(pile=>pile.kind==='food'&&selfFoodPermission299(pile,foodBinge299)&&allowed.includes(pile.item as FoodItemId)&&accessible(pile)&&pile.quantity>reserved(pile.id));
  const held=world.piles.find(pile=>pile.owner.type==='pawn'&&pile.owner.pawnId===pawn.id&&pile.kind==='food'&&selfFoodPermission299(pile,foodBinge299)&&allowed.includes(pile.item as FoodItemId));
  const pasteAvailable=pasteDispenserCandidates379(world).some(s=>s.kind==='nutrient-paste-dispenser'&&planPasteRequest(world,pawn,s,pawn,topology));
- if(!sources.length&&!held&&!pasteAvailable)return 'unavailable';
+ // Schema 567 (FoodUtility.TryFindBestFoodSourceFor): an inventory meal that
+ // rots soon is eaten at once; otherwise it competes with the map at -32.
+ const inventory567=!foodBinge299&&world.schemaVersion>=INVENTORY_FOOD_SCHEMA_567;
+ const invMeal=inventory567?bestInventoryFood567(world,pawn.id,pawn,allowed,true):undefined;
+ if(invMeal&&inventoryFoodSpoilsSoon567(world,invMeal))return admitInventoryFood567(world,pawn,context,invMeal);
+ if(!sources.length&&!held&&!pasteAvailable)return invMeal?admitInventoryFood567(world,pawn,context,invMeal):inventory567?lastFoodResort567(world,pawn,context,allowed):'unavailable';
  const reach=context.search(foodSourceSearchGoals(world,pawn,sources,topology,foodBinge299));
  if(!reach)return 'pending';
  const best=selectFoodSource(world,pawn,sources,reach,pawn,topology,foodBinge299);
- if(!held&&!best)return 'unavailable';
+ if(!held&&!best)return invMeal?admitInventoryFood567(world,pawn,context,invMeal):inventory567?lastFoodResort567(world,pawn,context,allowed):'unavailable';
  const useHeld=!!held&&(!best||world.foodRules==='legacy'||pileFoodScore(world,held,0,pawn)>=best.score);
+ if(!useHeld&&invMeal&&(!best||best.score<=inventoryFoodScore567(world,invMeal,pawn)))return admitInventoryFood567(world,pawn,context,invMeal);
  if(!useHeld&&best?.kind==='paste'){
   if(!context.release())return 'pending';
   if(!pasteRequestValid(world,pawn,best.request))return 'unavailable';
@@ -97,6 +105,26 @@ function tryFoodNeed(world:World,pawn:Pawn,context:NeedContext,foodBinge299=fals
  return 'admitted';
 }
 
+/** Schema 567: the pawn takes its meal from its own inventory (no walk). */
+function admitInventoryFood567(world:World,pawn:Pawn,context:NeedContext,pile:MaterialPile,path:Cell[]=[]):'admitted'|'unavailable'|'pending' {
+ const quantity=mealQuantity(pawn,pile,pile.quantity-reservedSource(world,pile.id,pawn.id));
+ if(quantity<=0)return 'unavailable';
+ if(!context.release())return 'pending';
+ pawn.need={kind:'eat',phase:'pickup',sourcePileId:pile.id,carryPileId:null,quantity,progress:0,dining:null};
+ pawn.path=path;pawn.state='moving';pawn.planCooldown=0;
+ return 'admitted';
+}
+/** Core, no map food: a pack animal's meal, then any food in the inventory,
+ * then any food a pack animal carries (DesperateOnly and better). */
+function lastFoodResort567(world:World,pawn:Pawn,context:NeedContext,allowed:readonly string[]):'admitted'|'unavailable'|'pending' {
+ for(const meal of [true,false]){
+  if(!meal){const own=bestInventoryFood567(world,pawn.id,pawn,allowed,false);if(own)return admitInventoryFood567(world,pawn,context,own);}
+  const pack=closestPackAnimalFood567(world,pawn,allowed,meal);if(!pack)continue;
+  const cell={x:pack.animal.x,z:pack.animal.z},reach=context.search(interactionGoals(world,[cell]));if(!reach)return 'pending';
+  const path=routeToJob(world,cell,reach,true);if(path)return admitInventoryFood567(world,pawn,context,pack.pile,path);
+ }
+ return 'unavailable';
+}
 /** Needs never grant nutrition for a reservation or rest for a nearby bed.
  * All phases use the same movement/search budget and material owners as work.
  */
