@@ -1,4 +1,5 @@
 import {giveBornTraits361} from './trait-generation-361.ts';
+import {FOREIGN_COMBAT_CORE_SCHEMA_572,draftCoreCombatPeople572} from './foreign-combat-roster-572.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {chooseRaidComposition} from './raids.ts';
 import {RAID_ROLE_OPTIONS} from './raid-spawn.ts';
@@ -15,7 +16,7 @@ import {healthRandom} from './health.ts';
 import {draftCaravanMeetingRoster338} from './caravan-meeting-roster-338.ts';
 import type {Pawn,MaterialPile,World} from './types.ts';
 
-export interface ForeignRoster261 {people:Pawn[];items:MaterialPile[];nextId:number;rng:number;composition?:import('./raid-state.ts').RaidComposition;meeting?:{traderId:number;guardIds:number[];caravanKind338?:import('./trader-caravans-332.ts').CaravanTraderKind332}}
+export interface ForeignRoster261 {people:Pawn[];items:MaterialPile[];nextId:number;rng:number;composition?:import('./raid-state.ts').RaidComposition;kinds572?:import('./raid-state.ts').RaidRole[];meeting?:{traderId:number;guardIds:number[];caravanKind338?:import('./trader-caravans-332.ts').CaravanTraderKind332}}
 /** Only current Elsewhere human constructors/content are used. Off-map originals
  * have no fake spawn/Lord/calendar/visitor membership. Their later physical map
  * entry installs the real controller once. No new biology, names or equipment
@@ -25,6 +26,12 @@ export function draftForeignRoster261(w:World,kind:'combat'|'trader',factionId:n
  const random={rng:initialRng};
  // Schema 338: the met caravan is a Core Trader group of the faction's caravan trader kinds.
  if(kind==='trader'&&Number(w.schemaVersion)>=338)return draftCaravanMeetingRoster338(w,factionId,random);
+ // Schema 572: a Core Combat group of the actual faction, each kind's birth and gear.
+ if(kind==='combat'&&Number(w.schemaVersion)>=FOREIGN_COMBAT_CORE_SCHEMA_572){
+  const core=draftCoreCombatPeople572(w,factionId,points,random);
+  if(core===null)return null;
+  if(core)return {people:core.people,items:core.items,nextId:core.nextId,rng:random.rng,composition:core.composition,kinds572:core.kinds};
+ }
  const composition=kind==='combat'?Number.isFinite(points)&&points>=35&&points<=10000?chooseRaidComposition(points,random):undefined:undefined;
  if(kind==='combat'&&!composition?.roster.length)return null;
  const profiles=kind==='combat'?composition!.roster.map(role=>({label:'Assaillant',guard:true,weapon:RAID_ROLE_OPTIONS.find(r=>r.role===role)!.weapon}))

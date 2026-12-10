@@ -95,7 +95,7 @@ export function* prepareActualBattlefieldEntry261(input:CampaignState,groupId:nu
   map.wildlife!.animals=result.worldAnimalGeneration.commit();
   for(const p of g.members){Object.assign(p,playerCells.get(p.id)!);p.path=[];p.moveCooldown=0;p.planCooldown=0;delete p.motion;commitMapAreaEntry(p,areas[g.members.indexOf(p)]!);if(p.state!=='downed')p.state='idle';if(!p.prisoner&&p.faction!=='outlaws'&&p.faction!=='outlanders'&&p.state!=='downed')p.draft={lastActiveTick:tick,target:null,queue:[]};}
   commitGroupAnimalEntry256(map,playerAnimals.map(animal=>({animal,cell:playerCells.get(animal.id)!})));for(const b of bedAliases)commitActorBedEntry256(b.actor,b.alias);
-  for(const p of pending.people){Object.assign(p,foreignCells.get(p.id)!);p.path=[];p.moveCooldown=0;p.planCooldown=0;delete p.motion;p.faction='outlaws';p.raid={group:1,exiting:false,goal:null};}
+  for(const [i,p] of pending.people.entries()){const kind=pending.kinds572?.[i];Object.assign(p,foreignCells.get(p.id)!);p.path=[];p.moveCooldown=0;p.planCooldown=0;delete p.motion;p.faction='outlaws';p.raid={group:1,exiting:false,goal:null,...kind?{kind334:kind}:{}};}
   for(const p of factionActors)p.faction='outlaws';
   for(let i=0;i<pending.animals.length;i++){const original=pending.animals[i]!;Object.assign(original,animalSpawns[i]!);map.wildlife!.animals.push(original);}
   map.pawns.push(...g.members,...pending.people);appendPileEntries(map.piles,...g.items,...pending.items);map.packed.push(...g.packed??[],...pending.packed);

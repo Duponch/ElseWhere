@@ -41,7 +41,7 @@ export function admitTempMapAssault261(w:World,points:number,random:{rng:number}
  if(!Number.isSafeInteger(id))return false;
  const source:TempRaidSource261={revision:1,mapId:site.id,tile:site.tile,atCore:w.tick*10,factionId:chosen.factionId,kidnapLord261:bornKidnapLord261(w.tick*10)};
  const group:RaidGroup={id,startedAt:w.tick,deadline:null,lossPermille:null,members:roster.people.map(p=>p.id),lost:[],phase:'assault',tempIncident261:source};
- for(let i=0;i<roster.people.length;i++){const p=roster.people[i]!;Object.assign(p,cells[i]!);p.raid={group:id,exiting:false,goal:null};}
+ for(let i=0;i<roster.people.length;i++){const p=roster.people[i]!,kind=roster.kinds572?.[i];Object.assign(p,cells[i]!);p.raid={group:id,exiting:false,goal:null,...kind?{kind334:kind}:{}};}
  // If no calendar exists, this is a dormant owner, not a scheduled camp raid.
  const s=previous??{profile:'camp-raids-v1' as const,rng:root.rng,nextCheck:null,serial:0,completed:0,departed:[]};
  if(!s.extraActive261){s.extraActive261=[];s.extraResults261??=s.last?[structuredClone(s.last)]:[];}

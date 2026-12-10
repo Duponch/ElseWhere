@@ -161,7 +161,9 @@ test('Disaster entered receipt survives map retirement but cannot bind a differe
 });
 
 test('new forced pending and Battlefield shapes reject292 and require their exact site provenance in293',()=>{
- const c=camp();close(c,'disaster');const p=c.record.pending261!;
+ const c=camp();close(c,'disaster');
+ // Schema 572 adds each person's Core kind; the 293 shape is the same pending without it.
+ const {kinds572:_kinds,...p}=c.record.pending261!;
  expect(validPendingEncounterShape261(p,293,c.w.nextId,c.w.tick*10)).toBe(true);expect(validPendingEncounterShape261(p,292,c.w.nextId,c.w.tick*10)).toBe(false);
  const context={version:293,atCore:c.w.tick*10,tileCount:999999,factionIds:new Set([c.faction.id]),mapIds:new Set<number>(),settlements:[]};
  const b={revision:1,kind:'peace-talks',won:false,factionId:c.faction.id,peaceTalksSiteId293:c.site.id,retained:{passStory:false,next:null,destination:null}};

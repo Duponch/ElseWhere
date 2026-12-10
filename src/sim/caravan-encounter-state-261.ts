@@ -29,6 +29,8 @@ interface EncounterForeignOwners261 {
  animalAmbush261?:never;
  revision:1;atCore:number;factionId:number;people:Pawn[];animals:WildAnimal[];
  items:MaterialPile[];packed:PackedFurniture[];
+ /** Schema 572: each combat person's Core kind, in `people` order. */
+ kinds572?:import('./raid-state.ts').RaidRole[];
 }
 export type PendingCaravanEncounter261=
  | (EncounterForeignOwners261&{kind:'peace-talks';decision:'forced';peaceTalksSiteId293:number})

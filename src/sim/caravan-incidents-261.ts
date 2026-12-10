@@ -75,7 +75,7 @@ export function advanceCaravanIncidents261(root:CampaignState):boolean {
    if(selection&&selection.kind!=='selected'){root.rng=random.rng;continue;}
    const roster=draftForeignRoster261(context,incident==='meeting'?'trader':'combat',selected.factionId,points,random.rng);
    if(!roster){root.rng=random.rng;continue;}
-   const common={revision:1 as const,atCore:root.tick*10,factionId:selected.factionId,people:roster.people,animals:[],items:roster.items,packed:[]};
+   const common={revision:1 as const,atCore:root.tick*10,factionId:selected.factionId,people:roster.people,animals:[],items:roster.items,packed:[],...roster.kinds572?{kinds572:roster.kinds572}:{}};
    if(incident==='demand'){
     if(selection?.kind!=='selected')throw Error('Missing actual demand selection');
     record.pending261={...common,kind:'demand',decision:'open',demands:selection.lines};

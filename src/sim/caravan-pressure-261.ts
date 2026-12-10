@@ -18,6 +18,6 @@ export function createBattlefieldPressureHumanRaid261(map:World,points:number,ra
  // Composition was consumed by the current producer; capture the same roster
  // budget freshly as role evidence without rerolling or selecting new people.
  const composition=roster.composition;if(!composition)return false;
- for(let i=0;i<roster.people.length;i++){const p=roster.people[i]!;Object.assign(p,entries[i]!);p.raid={group:serial,exiting:false,goal:null};}
+ for(let i=0;i<roster.people.length;i++){const p=roster.people[i]!,kind=roster.kinds572?.[i];Object.assign(p,entries[i]!);p.raid={group:serial,exiting:false,goal:null,...kind?{kind334:kind}:{}};}
  map.pawns.push(...roster.people);appendPileEntries(map.piles,...roster.items);root.nextId=roster.nextId;s.serial=serial;s.nextCheck=null;s.active={id:serial,startedAt:map.tick,deadline,lossPermille,members:roster.people.map(p=>p.id),lost:[],phase:'assault',composition,caravan261:{revision:1,kind:'pressure',sourceMapId:id!,bornAtCore:map.tick*10,factionId}};random.rng=draft.rng;return true;
 }

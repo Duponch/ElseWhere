@@ -1,4 +1,5 @@
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
+import {isResistanceKindAt334} from './prisoner-resistance-334.ts';
 import {hasPartyMemoryField292} from './party-memories-292.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import type {World} from './types.ts';
@@ -23,11 +24,13 @@ const dense=(v:unknown,max:number):v is unknown[]=>Array.isArray(v)&&v.length<=m
 /** Envelope is checked before any nested record is interpreted as an actor. */
 export function validPendingEncounterShape261(value:unknown,version:number,nextId:number,atCore:number):value is PendingCaravanEncounter261|undefined {
  if(value===undefined)return true;
- if((version!==261&&(Number(version)!==262&&!isSchema263OrLater(Number(version))))||!plainWorldPawnData256(value)||!plain(value)||!['meeting','demand','ambush',...((version===293||(version===294||(version===295||(version===296||isCorePhysicalSchema297(version)))))?['peace-talks']:[])].includes(String(value.kind))||!exact(value,['revision','kind','decision','atCore','factionId','people','animals','items','packed',...value.kind==='peace-talks'?['peaceTalksSiteId293']:[],...value.kind==='demand'?['demands']:[],...value.kind==='meeting'?['traderId','guardIds',...Number(version)>=338&&Object.hasOwn(value,'caravanKind338')?['caravanKind338']:[]]:[],...value.animalAmbush261===true?['animalAmbush261']:[]])||value.revision!==1||!int(value.atCore,0,atCore)||!(value.animalAmbush261===true?value.kind==='ambush'&&value.factionId===null:int(value.factionId,1))||!dense(value.people,nextId)||(value.animalAmbush261===true?value.people.length!==0:!value.people.length)||!dense(value.animals,nextId)||!dense(value.items,nextId)||!dense(value.packed,nextId))return false;
+ if((version!==261&&(Number(version)!==262&&!isSchema263OrLater(Number(version))))||!plainWorldPawnData256(value)||!plain(value)||!['meeting','demand','ambush',...((version===293||(version===294||(version===295||(version===296||isCorePhysicalSchema297(version)))))?['peace-talks']:[])].includes(String(value.kind))||!exact(value,['revision','kind','decision','atCore','factionId','people','animals','items','packed',...Object.hasOwn(value,'kinds572')?['kinds572']:[],...value.kind==='peace-talks'?['peaceTalksSiteId293']:[],...value.kind==='demand'?['demands']:[],...value.kind==='meeting'?['traderId','guardIds',...Number(version)>=338&&Object.hasOwn(value,'caravanKind338')?['caravanKind338']:[]]:[],...value.animalAmbush261===true?['animalAmbush261']:[]])||value.revision!==1||!int(value.atCore,0,atCore)||!(value.animalAmbush261===true?value.kind==='ambush'&&value.factionId===null:int(value.factionId,1))||!dense(value.people,nextId)||(value.animalAmbush261===true?value.people.length!==0:!value.people.length)||!dense(value.animals,nextId)||!dense(value.items,nextId)||!dense(value.packed,nextId))return false;
  if((value.kind==='ambush'||value.kind==='peace-talks')?value.decision!=='forced':value.kind==='meeting'?!['open','attack'].includes(String(value.decision)):!['open','fight'].includes(String(value.decision)))return false;
  if(value.animalAmbush261===true&&(value.animals.length<2||value.animals.length>100||value.items.length||value.packed.length)||Object.hasOwn(value,'animalAmbush261')&&value.animalAmbush261!==true)return false;
  if(value.kind==='peace-talks'&&(!int(value.peaceTalksSiteId293,1)||value.animals.length))return false;
  const people=value.people;
+ // Schema 572: the Core kind of each combat person (foreign-combat-roster-572.ts).
+ if(Object.hasOwn(value,'kinds572')&&(Number(version)<572||value.kind==='meeting'||!Array.isArray(value.kinds572)||value.kinds572.length!==(people as unknown[]).length||value.kinds572.some(k=>!isResistanceKindAt334(k,Number(version)))))return false;
  if(value.kind==='meeting'){
   if(!int(value.traderId,1,nextId-1)||!people.some(p=>plain(p)&&p.id===value.traderId)||!dense(value.guardIds,people.length)||new Set(value.guardIds).size!==value.guardIds.length||value.guardIds.some(id=>!int(id,1,nextId-1)||id===value.traderId||!people.some(p=>plain(p)&&p.id===id)))return false;
   // Schema 338: an optional (old meetings migrate without it) known kind.

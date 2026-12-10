@@ -15,6 +15,6 @@ export function draftPeaceDisaster293(input:{root:CampaignState;groupId:number;s
  const view=worldGroupContext(root,g.id);if(!view)return no('Le propriétaire de caravane est absent.');
  const random={rng:input.rng},points=visitorPoints(random,'visitor'),roster=draftForeignRoster261(view,'combat',input.factionId,points,random.rng);
  if(!roster||!roster.people.length)return no('La troupe finie de cette faction ne peut pas être produite.');
- const pending:Extract<PendingCaravanEncounter261,{kind:'peace-talks'}>={revision:1,kind:'peace-talks',decision:'forced',peaceTalksSiteId293:input.siteId,atCore:input.atCore,factionId:input.factionId,people:roster.people,animals:[],items:roster.items,packed:[]};
+ const pending:Extract<PendingCaravanEncounter261,{kind:'peace-talks'}>={revision:1,kind:'peace-talks',decision:'forced',peaceTalksSiteId293:input.siteId,atCore:input.atCore,factionId:input.factionId,people:roster.people,animals:[],items:roster.items,packed:[],...roster.kinds572?{kinds572:roster.kinds572}:{}};
  return {ok:true,pending,points,nextId:roster.nextId,rng:roster.rng,enemyIds:roster.people.map(p=>p.id)};
 }
