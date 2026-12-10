@@ -65,3 +65,7 @@ Rien de cela n’est un défaut de règle : six colons sans abri, sans loisirs n
 - Voisins du retrait de carte (abandons, nouvelle colonie, reformations, pions du monde) : 35 fichiers, 324 cas verts.
 - Voisins des places de travail : 93 fichiers, 920 cas verts sur 921 ; `mace-migration-v445` (Les Forges) dépasse son minuteur sous quatre processus, connu, et passe seul (10 cas, 1 283 s) ; `daylight-speed-engine-v492` échoue avant ce lot : son greffon de `vitest.config.ts` compare `core-movement-297.ts` à une empreinte antérieure au dernier changement de ce fichier (`eb62e74dc`), que ce lot ne touche pas.
 - Garde de performances (`node scripts/perf-guard.mjs`, Yes, référence `49a802332`) : ×1 −2,4 %, ×6 +0,7 %, verdict « ok ».
+
+## Publication
+
+Publiée le 10 décembre à la suite du commit `a7128e7d8` : copie propre par `git archive`, typage et build Pages verts, déploiement Cloudflare `5920bdb3` à la place de `12dfa3d4`, 33 fichiers servis identiques au build sur les deux adresses (66 contrôles d’octets). Reçus sous `tmp/publication-20261210-567/` ; jonction `node_modules` retirée par `cmd /c rmdir`.
