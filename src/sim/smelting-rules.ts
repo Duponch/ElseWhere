@@ -37,11 +37,11 @@ export function smeltingHitPointsPercent(hitPoints:number,maxHitPoints:number):n
   return Math.min(100,Math.max(0,whole+(remainder*2>maxHitPoints||remainder*2===maxHitPoints&&whole%2!==0?1:0)));
 }
 /** Ownership belongs to the caller: this same filter applies to ground and held stages. */
-export function smeltingIngredientAllowed(bill:CookingBill,pile:MaterialPile):boolean {
+export function smeltingIngredientAllowed(bill:CookingBill,pile:MaterialPile,version:number=SCHEMA_VERSION):boolean {
   if(bill.recipe==='smelt-or-destroy'){
     // ThingFilter ignores a quality range when the actual Thing has no
     // CompQuality. Its normalized local state may still contain 'normal'.
-    const noQuality=isOrdnance402(pile.item)&&!ordnanceHasQuality402(pile.item)||isUtilityApparel416(pile.item)&&!isPackApparel416(pile.item);
+    const noQuality=isOrdnance402(pile.item)&&!ordnanceHasQuality402(pile.item,version)||isUtilityApparel416(pile.item)&&!isPackApparel416(pile.item);
     return pile.item!=='elephant-tusk'&&disposalIngredientAllowed({...bill,recipe:pile.kind==='weapon'?'destroy-weapon':'destroy-apparel',
       ...noQuality&&validSmeltFilter(bill.smeltFilter)?{smeltFilter:{...bill.smeltFilter,qualityMin:'awful',qualityMax:'legendary'}}:{}},pile);
   }

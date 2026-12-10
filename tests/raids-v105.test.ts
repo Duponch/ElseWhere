@@ -1,4 +1,5 @@
 import {expect,test} from 'vitest';
+import {isWeaponItem} from '../src/sim/equipment-rules.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
 import {crashlandedProfile} from '../src/sim/game-profile.ts';
 import {adoptColonyEconomy} from '../src/sim/colony-economy.ts';
@@ -105,7 +106,10 @@ test('intro is fixed; an adopted Cassandra occasion has priced physical raiders 
     expect(pawn.faction).toBe('outlaws');expect(id).toBeGreaterThanOrEqual(priorId);
     expect(gear).toHaveLength(1);
     const role=composition.roster[index]!;
-    expect(raidRoleWeapon(role)).toBe(({drifter:'plasteel-knife',thrasher:'plasteel-knife',
+    // Schema 571: Core's pirate makers and each kind's PawnWeaponGenerator
+    // draw (pirate-raids-571.test.ts); the drifter keeps its 529 producer.
+    const coreKinds=world.schemaVersion>=571;
+    if(!coreKinds)expect(raidRoleWeapon(role)).toBe(({drifter:'plasteel-knife',thrasher:'plasteel-knife',
       scavenger:'revolver',pirate:'bolt-action-rifle'} as const)[role as PirateRaidRole]);
     if(role==='drifter'){
       // PawnKinds_Pirate gives Drifter both melee tags and a 60–200 budget.
@@ -115,7 +119,8 @@ test('intro is fixed; an adopted Cassandra occasion has priced physical raiders 
       expect(gear[0]!.weapon!.hitPoints).toBeGreaterThanOrEqual(roundToInt(Math.fround(Math.fround(.2)*pair!.maximum)));
       expect(gear[0]!.weapon!.hitPoints).toBeLessThanOrEqual(roundToInt(Math.fround(Math.fround(.6)*pair!.maximum)));
       expect(pair!.quality?['awful','poor','normal']:['normal']).toContain(gear[0]!.weapon!.quality);
-    }else expect(gear[0]!.item).toBe(raidRoleWeapon(role,{world,pawnId:id}));
+    }else if(coreKinds)expect(isWeaponItem(gear[0]!.item)).toBe(true);
+    else expect(gear[0]!.item).toBe(raidRoleWeapon(role,{world,pawnId:id}));
   }
   const invalid=structuredClone(world);invalid.raids!.active!.composition!.budget=0;
   expect(validateRaids(invalid,invalid.schemaVersion,new Set())).toContain('Invalid active raid group.');

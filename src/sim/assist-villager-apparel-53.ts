@@ -378,3 +378,77 @@ export function drawClosedTribalApparel55(kind:ClosedTribalApparelKind55,pawn:Pi
   return {item:pair.item,maximum:pair.maximum,apparel,wearable:APPAREL[pair.item].coverage.parts.some(part=>!pawn.health||!partMissing(pawn.health,part))};
  });
 }
+
+/** Schema 571: the Core pirate faction's kinds (PawnKinds_Pirate/_Mercenary),
+ * each selected from the apparel its tags admit, with its money, headgear
+ * chance and required apparel. Thrasher's extra Outlander tag matches no
+ * Core apparel. Free warmth keeps Core's untagged pass. */
+export const PIRATE_APPAREL_SCHEMA_571=571;
+export type PirateApparelKind571='thrasher'|'scavenger'|'pirate'|'grenadier-destructive'|'grenadier-emp'|'grenadier-smoke'|'mercenary-heavy'|'mercenary-slasher'|'mercenary-sniper'|'mercenary-elite'|'pirate-boss';
+const valueFromCost571=(workCore:number,costs:readonly (readonly [number,number])[]):number=>{
+ let cost=0;for(const [units,value] of costs)cost=f(cost+f(units*f(value)));
+ return f(cost+f(f(workCore)*f(.0036)));
+};
+// SpacerMilitary: marine and recon armor and helmets (generateCommonality 2).
+const spacerPairs571:readonly Pair53[]=([
+ ['marine-armor',valueFromCost571(60000,[[4,200],[100,9],[20,6]])],['recon-armor',valueFromCost571(45000,[[3,200],[80,9],[10,6]])],
+ ['marine-helmet',valueFromCost571(21000,[[1,200],[40,9]])],['recon-helmet',valueFromCost571(15750,[[1,200],[30,9]])],
+] as const).map(([item,value])=>{
+ const def=APPAREL[item],head=item.endsWith('-helmet');
+ return {item,price:roundFive(value),commonality:2,cold:f(def.coldInsulation),heat:f(def.heatInsulation),maximum:def.hitPoints,
+  torso:!head,legs:!head,shirt:false,coat:!head,head,warmth:true};
+});
+const shieldBelt571:Pair53={item:'shield-belt',price:roundFive(valueFromCost571(14000,[[2,32],[50,1.9],[20,9]])),commonality:1,cold:0,heat:0,
+ maximum:APPAREL['shield-belt'].hitPoints,torso:false,legs:false,shirt:false,coat:false,head:false,warmth:true};
+const withoutPops571=(pairs:readonly Pair53[])=>pairs.filter(pair=>pair.item!=='smokepop-belt'&&pair.item!=='firefoam-pack');
+const pirateSets571={
+ // IndustrialBasic + IndustrialAdvanced.
+ scav:catalogue,
+ // + IndustrialMilitaryBasic + IndustrialMilitaryAdvanced.
+ pirate:withoutPops571(mercenaryCatalogue54),
+ // + IndustrialMilitaryBasic + BeltDefensePop (the guard's tags).
+ grenadier:guardCatalogue54,
+ // + both military tags + BeltDefensePop (the mercenary gunner's tags).
+ merc:mercenaryCatalogue54,
+ plain:withoutPops571(mercenaryCatalogue54),
+ // + SpacerMilitary.
+ elite:[...mercenaryCatalogue54,...spacerPairs571].sort((a,b)=>b.price-a.price),
+} as const;
+const pirateApparel571:Readonly<Record<PirateApparelKind571,{set:keyof typeof pirateSets571;money:readonly [number,number];headgear:number;belt?:true}>>={
+ thrasher:{set:'scav',money:[300,800],headgear:.4},
+ scavenger:{set:'scav',money:[300,500],headgear:.4},
+ pirate:{set:'pirate',money:[400,1000],headgear:.7},
+ 'grenadier-destructive':{set:'grenadier',money:[400,700],headgear:.5},
+ 'grenadier-emp':{set:'grenadier',money:[400,700],headgear:.5},
+ 'grenadier-smoke':{set:'grenadier',money:[400,700],headgear:.5},
+ 'mercenary-heavy':{set:'merc',money:[200,350],headgear:.5},
+ 'mercenary-slasher':{set:'plain',money:[300,1400],headgear:0,belt:true},
+ 'mercenary-sniper':{set:'plain',money:[1000,1500],headgear:.5},
+ 'mercenary-elite':{set:'elite',money:[2500,3500],headgear:.9},
+ 'pirate-boss':{set:'elite',money:[2500,3500],headgear:.9},
+};
+export const hasPirateApparel571=(kind:unknown):kind is PirateApparelKind571=>typeof kind==='string'&&Object.hasOwn(pirateApparel571,kind);
+export function drawPirateApparel571(kind:PirateApparelKind571,pawn:Pick<Pawn,'appearance'|'health'|'traits'>,environment:VillagerApparelEnvironment53,random:ApparelRandom53,version:number):VillagerApparelBirth53[] {
+ const spec=pirateApparel571[kind];
+ const money=random.float(spec.money[0],spec.money[1]);
+ const headgear=random.value()<f(spec.headgear),fixedSeed=random.integerValue();
+ const temperatures=environment.twelfthTemperatures?.map(t=>f(t));
+ const temperature=temperatures?.[0]??21;
+ const warmth:Warmth53=temperatures?temperatures.map(t=>t<12?'warm' as const:t>20?'cool' as const:'any' as const).find(t=>t!=='any')??'any':'any';
+ const candidates=pirateSets571[spec.set].filter(pair=>pair.price<=money&&(headgear||!pair.head)
+  &&(pair.item!=='smokepop-belt'&&pair.item!=='firefoam-pack'||councilmanPackAvailable54(pair.item,fixedSeed)));
+ const nudist=!!pawn.traits?.includes('nudist');
+ let selected:Pair53[]=[];
+ for(let attempt=0;;attempt++){
+  selected=spec.belt?assembleRequired54(candidates,money,nudist,[[shieldBelt571]],random):assemble(candidates,money,nudist,random);
+  if(acceptable(selected,money,pawn.appearance?.sex==='female',warmth,temperature,attempt,random))break;
+ }
+ if(!satisfies(selected,warmth,temperature,true))addFreeWarmth(selected,warmth,temperature,random);
+ return selected.map(pair=>{
+  const color=drawManufacturedApparelColor383(pair.item,()=>random.value()),apparel=newApparelState(pair.item,undefined,version);
+  // FirefoampopPack has no CompQuality: its condition alone is drawn.
+  Object.assign(apparel,drawAssistGearState490(kind,pair.maximum,()=>random.value(),pair.item!=='firefoam-pack'));
+  if(color)apparel.activeColor383=color;
+  return {item:pair.item,maximum:pair.maximum,apparel,wearable:APPAREL[pair.item].coverage.parts.some(part=>!pawn.health||!partMissing(pawn.health,part))};
+ });
+}

@@ -24,7 +24,7 @@ export function finishSmeltOrDestroy433(w:World,p:Pawn,bill:CookingBill,context:
  const task=p.cooking,part=task?.ingredients[0],source=part&&pileById(w,part.pileId);
  if(w.schemaVersion<433||!task||task.recipe!=='smelt-or-destroy'||task.phase!=='work'||!part||!source
   ||task.progress!==smeltOrDestroyTotal433(source.item)||!validSmeltingIngredients(task.ingredients,task.recipe)
-  ||part.stage!=='placed'||part.quantity!==1||part.item!==source.item||!smeltingIngredientAllowed(bill,source)
+  ||part.stage!=='placed'||part.quantity!==1||part.item!==source.item||!smeltingIngredientAllowed(bill,source,w.schemaVersion)
   ||source.owner.type!=='ground'||source.owner.x!==part.cell.x||source.owner.z!==part.cell.z
   ||reservedSource(w,source.id,p.id)>0||(p.motion?.end??0)>w.tick||p.stun||p.draft||p.state==='dead'||p.state==='downed'
   ||pawnBody(p).capacities.manipulation<=0||backgroundWorkRefusal(p,'craft')

@@ -70,7 +70,7 @@ export function validBombWaveShape(value:unknown,version=193,coreNow297?:number)
     ||['ordnance402','shortCircuit','emp','animalDeath','casketExplosion','ied357'].some(k=>Object.hasOwn(value,k))))return false;
   if(Object.hasOwn(value,'ordnance402')){
     if(!object(ordnance)||!keys(ordnance,['weapon','quality','fireBurst'])||!isOrdnance402(ordnance.weapon)
-      ||!WEAPON_QUALITIES.includes(ordnance.quality as WeaponQuality)||!ordnanceHasQuality402(ordnance.weapon)&&ordnance.quality!=='normal'
+      ||!WEAPON_QUALITIES.includes(ordnance.quality as WeaponQuality)||!ordnanceHasQuality402(ordnance.weapon,version)&&ordnance.quality!=='normal'
       ||Object.hasOwn(ordnance,'fireBurst')&&(ordnance.weapon!=='doomsday-rocket-launcher'||!integer(ordnance.fireBurst,1,3))
       ||typeof value.instigatorKey!=='string'||!/^pawn:[1-9]\d*$/.test(value.instigatorKey)
       ||Number(value.instigatorKey.slice(5))>=Number(value.sourceId)

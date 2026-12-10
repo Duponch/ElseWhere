@@ -62,7 +62,10 @@ export function offerPursuedJoiner446(w:World,random:VerseRand):boolean {
  const background=drawAdmittedCoreBackground370(()=>random.value,age.biologicalTicks,backstoryFiltersFor370('SpaceRefugee',faction));
  const name=random.randomElement(ARRIVAL_NAMES)!,profile=random.range(0,3) as 0|1|2;
  const raidDelay=roundToInt(random.rangeInclusive(1800,2400)/250)*25;
- const coreThreat444=finishJoinerThreat446(plan,random);
+ const coreThreat444=finishJoinerThreat446(plan,random,w.schemaVersion);
+ // Core: a group maker whose options all exceed the maximum pawn cost
+ // generates nobody, and a quest whose raid has no pawns is not offered.
+ if(!coreThreat444.composition.roster.length)return false;
  const q:JoinerQuest={core446:true,id:s.serial+1,offeredAt:w.tick,expiresAt:w.tick+QUEST_OFFER_TICKS,name,profile,age,background,joinDelay,raidDelay,status:'offered',coreThreat444};
  if(s.entries.length>=QUEST_HISTORY_LIMIT){
   const pinned=[w.raids?.active?.originQuestId,w.raids?.last?.originQuestId],old=s.entries.findIndex(q=>!pinned.includes(q.id));

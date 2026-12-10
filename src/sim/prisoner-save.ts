@@ -2,7 +2,7 @@ import {isNewMetalKnife502} from './metal-knife-content-502.ts';
 import {PRISON_BREAK_REGIONS_SCHEMA_543} from './prison-break-regions-543.ts';
 import {PRISON_BREAK_RWS_SCHEMA_547} from './prison-break-rws-547.ts';
 import {validExecutionWardShape364} from './execute-release-364.ts';
-import {isResistanceKind334,resistanceBounds334} from './prisoner-resistance-334.ts';
+import {isResistanceKind334,isResistanceKindAt334,resistanceBounds334} from './prisoner-resistance-334.ts';
 import {isSchema272OrLater} from './schema-compatibility-257.ts';
 import {isSpearItem272} from './spear-content-272.ts';
 import {isLongswordItem270} from './longsword-content-270.ts';
@@ -119,7 +119,7 @@ export function validPrisonerStateRecord259(s:unknown,version:number,w:World,det
   const source=Object.hasOwn(s,'rwsCapture547');
   if(!keys(s,['capturedAt','initialResistance','resistance','mode','lastChatTick','chatDay','chatCount','rng','escape',...(version>=202?['releasedAt']:[]),...(version>=204?['breakout']:[]),...(version>=334?['kind334']:[]),...(version>=PRISON_BREAK_RWS_SCHEMA_547?['rwsCapture547']:[])])
     ||!(source?s.rwsCapture547===true&&s.capturedAt===-1&&s.initialResistance===-1&&s.kind334===undefined:integer(s.capturedAt,0,w.tick)&&
-      (s.kind334===undefined||isResistanceKind334(s.kind334))&&integer(s.initialResistance,...resistanceBounds334(s.kind334)))
+      (s.kind334===undefined||isResistanceKindAt334(s.kind334,version))&&integer(s.initialResistance,...resistanceBounds334(s.kind334)))
     ||typeof s.resistance!=='number'||!Number.isFinite(s.resistance)||s.resistance<0||s.resistance>(source?Number.MAX_SAFE_INTEGER:Number(s.initialResistance))
     ||typeof s.mode!=='string'||!['maintain','reduce','recruit',...(version>=202?['release']:[]),...(version>=364?['execute']:[])].includes(s.mode)||!integer(s.rng,1,0xffffffff)||!integer(s.chatDay,0,prisonDay(w))||(!detached&&s.chatDay!==prisonDay(w))||!integer(s.chatCount,0,2)
     ||s.lastChatTick!==undefined&&!integer(s.lastChatTick,Math.max(0,Number(s.capturedAt)),w.tick)||s.chatCount>0&&s.lastChatTick===undefined

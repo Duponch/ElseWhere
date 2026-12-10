@@ -1,4 +1,5 @@
 import {isColonist} from './affiliation.ts';
+import {pirateComposition571} from './pirate-raids-571.ts';
 import {homeAnimalThreatPoints329} from './animal-threat-points-329.ts';
 import {arrivalEntry} from './arrival-entry.ts';
 import {threatModifiers382} from './game-profile.ts';
@@ -35,9 +36,9 @@ export function prepareJoinerThreat446(world:World,random:VerseRand):Omit<Joiner
  const faction=random.randomElement(joinerEnemyFactions446(world));if(!faction)return;
  return {entry,...faction,challenge:rating,budget:Math.min(10000,Math.max(RAID_FAMILY_MIN_POINTS_331[faction.family],Math.fround(points*rating)))};
 }
-export function finishJoinerThreat446(plan:NonNullable<ReturnType<typeof prepareJoinerThreat446>>,random:VerseRand):JoinerThreat444 {
+export function finishJoinerThreat446(plan:NonNullable<ReturnType<typeof prepareJoinerThreat446>>,random:VerseRand,version=0):JoinerThreat444 {
  const adapted={rng:random.int>>>0||1};
- const composition=plan.family==='pirate'?chooseRaidComposition(plan.budget,adapted):chooseRaidComposition331(plan.budget,plan.family,adapted);
+ const composition=plan.family==='pirate'?pirateComposition571(version,plan.budget,adapted,chooseRaidComposition):chooseRaidComposition331(plan.budget,plan.family,adapted);
  return {entry:plan.entry,factionId:plan.factionId,challenge:plan.challenge,composition};
 }
 
@@ -62,7 +63,8 @@ export function planJoinerThreat444(world:World,random:{rng:number}):JoinerThrea
  if(!candidates.length)return;
  const {factionId,family}=candidates[Math.floor(raidRandom(random)*candidates.length)]!;
  const budget=Math.min(10000,Math.max(RAID_FAMILY_MIN_POINTS_331[family],Math.fround(points*challenge)));
- const composition=family==='pirate'?chooseRaidComposition(budget,random):chooseRaidComposition331(budget,family,random);
+ const composition=family==='pirate'?pirateComposition571(world.schemaVersion,budget,random,chooseRaidComposition):chooseRaidComposition331(budget,family,random);
+ if(!composition.roster.length)return;
  return {entry,factionId,challenge,composition};
 }
 

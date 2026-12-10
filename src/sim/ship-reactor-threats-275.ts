@@ -1,4 +1,5 @@
 import {isSchema275OrLater} from './schema-compatibility-257.ts';
+import {pirateComposition571} from './pirate-raids-571.ts';
 import {registeredCampaign,registeredMapId} from './world-map-context.ts';
 import {tempMapRecord261,tempMapThreatPoints261} from './temp-map-incidents-261.ts';
 import {raidRandom,type RaidCalendar} from './raid-state.ts';
@@ -98,7 +99,7 @@ function admitOrdinaryRaid565(w:World,state:ShipReactorThreats275,budget:number,
  let group:{id:number}|null=null;
  if(pick.family==='mechanoid')group=createShipReactorMechanoidRaid275(w,budget,random,source);
  else{
-  const family=pick.family,recompose333=(points:number,r:{rng:number})=>family==='pirate'?chooseRaidComposition(points,r):chooseRaidComposition331(points,family,r);
+  const family=pick.family,recompose333=(points:number,r:{rng:number})=>family==='pirate'?pirateComposition571(w.schemaVersion,points,r,chooseRaidComposition):chooseRaidComposition331(points,family,r);
   const composition=recompose333(budget,random),sites=raidEntries(w,random.rng,composition.roster.length);
   group=sites?createRaidGroup(w,{count:composition.roster.length,sites,random,composition,recompose333,faction331:{factionId:pick.factionId,family},preserveCalendarRng:true,shipReactor275:source}):null;
  }

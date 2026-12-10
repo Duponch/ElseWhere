@@ -37,6 +37,8 @@ function stuffPairs(family:'knife'|'club',units:number,work:number,stuff:readonl
 /** Normalize the complete five-metal definition before either pawn's money filter. */
 export const METAL_KNIFE_GENERATION_PAIRS_502:readonly Readonly<Pair>[]=Object.freeze(stuffPairs('knife',30,1800,metals).map(pair=>Object.freeze(pair)));
 const clubs=stuffPairs('club',40,1200,clubStuff);
+/** Every Core club pair (Metallic, Woody, Stony), normalized per definition. */
+export const CLUB_GENERATION_PAIRS_502:readonly Readonly<Pair>[]=Object.freeze(clubs.map(pair=>Object.freeze(pair)));
 // Every Gun-tagged weapon below Villager's maximum. More expensive guns
 // cannot enter even though the generated item's later quality is Poor.
 const guns:Pair[]=[['revolver',30,2,4000],['autopistol',30,2,5000],['machine-pistol',45,3,11000]].map(([item,steel,components,work]):Pair=>({

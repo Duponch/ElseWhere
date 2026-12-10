@@ -67,7 +67,7 @@ export function validateSmelting(w:World,version:number,powerTopology?:PowerPare
     const view=withoutQueuedOrder(w,order);
     for(const part of c.ingredients){
       const pile=w.piles.find(i=>i.id===part.pileId);
-      if(!pile||!smeltingIngredientAllowed(bill,pile)||part.quantity!==1||pile.item!==part.item||pile.owner.type!=='ground'
+      if(!pile||!smeltingIngredientAllowed(bill,pile,version)||part.quantity!==1||pile.item!==part.item||pile.owner.type!=='ground'
         ||reservedSource(w,pile.id)>1||part.stage==='source'&&pile.owner.type==='ground'&&(pile.owner.x-station.x)**2+(pile.owner.z-station.z)**2>bill.radius**2
         ||!ingredientWithinReach(part.cell,spot,station)||!ingredientPlaceFree(w,part.cell,spot,bill.recipe,station,geometry)){
         errors.push('Invalid queued smelting weapon or staging.');continue;

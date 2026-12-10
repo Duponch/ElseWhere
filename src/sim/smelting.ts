@@ -33,7 +33,7 @@ export function finishSmelting(world:World,pawn:Pawn,bill:CookingBill,context:Pr
     ||workPriority(pawn,'craft')===0&&pawn.orders.active!=='cook'
     ||task.spot.x!==cookingSpot(station).x||task.spot.z!==cookingSpot(station).z||!ingredientWithinReach(ingredient.cell,task.spot,station)
     ||pawn.x!==task.spot.x||pawn.z!==task.spot.z||!weapon||!(task.recipe==='smelt-slag'?weapon.item==='slag-steel-chunk':task.recipe==='smelt-apparel'?isSmithingApparel267(weapon.item):isWeaponItem(weapon.item))||weapon.item!==ingredient.item
-    ||!smeltingIngredientAllowed(bill,weapon)||weapon.owner.type!=='ground'||weapon.owner.x!==ingredient.cell.x||weapon.owner.z!==ingredient.cell.z
+    ||!smeltingIngredientAllowed(bill,weapon,world.schemaVersion)||weapon.owner.type!=='ground'||weapon.owner.x!==ingredient.cell.x||weapon.owner.z!==ingredient.cell.z
     ||reservedSource(world,weapon.id,pawn.id)>0||world.piles.some(p=>p.owner.type==='pawn'&&p.owner.pawnId===pawn.id)
     ||world.piles.length>32768||!Number.isSafeInteger(world.nextId+1))return false;
   const item=task.recipe==='smelt-slag'?'steel':smeltingProduct(weapon.item as WeaponItem|SmithingApparel267);

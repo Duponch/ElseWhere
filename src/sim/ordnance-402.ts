@@ -61,7 +61,10 @@ export type MadeOrdnance402={ [Item in Ordnance402]: 'recipe' extends keyof type
 export type OrdnanceRecipe402=`make-${MadeOrdnance402}`;
 export const ORDNANCE_ITEMS_402=Object.keys(ORDNANCE_402) as Ordnance402[];
 export const isOrdnance402=(v:unknown):v is Ordnance402=>typeof v==='string'&&Object.hasOwn(ORDNANCE_402,v);
-export const ordnanceHasQuality402=(v:Ordnance402):boolean=>v==='incendiary-launcher';
+/** Core: both launchers derive from BaseHumanMakeableGun (CompQuality);
+ * grenades (BaseMakeableGrenade) and rocket launchers (BaseGun) have none.
+ * The smoke launcher had no quality here before schema 571. */
+export const ordnanceHasQuality402=(v:Ordnance402,version:number):boolean=>v==='incendiary-launcher'||v==='smoke-launcher'&&version>=571;
 export const ordnance402=(v:unknown):Ordnance402Facts|undefined=>isOrdnance402(v)?ORDNANCE_402[v]:undefined;
 export const isOrdnanceRecipe402=(v:unknown):v is OrdnanceRecipe402=>typeof v==='string'&&v.startsWith('make-')&&!!ordnance402(v.slice(5))?.recipe;
 export const ordnanceProduct402=(recipe:OrdnanceRecipe402):MadeOrdnance402=>recipe.slice(5) as MadeOrdnance402;

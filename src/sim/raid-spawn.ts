@@ -1,5 +1,5 @@
 import {smartRaidWeight477} from './raid-smart-477.ts';
-import {RAIDER_CORE_GEAR_SCHEMA_570,combatApparelEnvironment490,combatGearPlan490,equipCombatPawn490} from './combat-gear-570.ts';
+import {RAIDER_CORE_GEAR_SCHEMA_570,combatApparelEnvironment490,combatGearPlan490,equipCombatPawn490,usesPirateGear571} from './combat-gear-570.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
 import {giveBornTraits361} from './trait-generation-361.ts';
 import {isSchema275OrLater} from './schema-compatibility-257.ts';
@@ -18,6 +18,7 @@ import { generateBornBackground } from './background-generation.ts';
 import {validShipReactorRaidSource275} from './ship-reactor-threat-save-275.ts';
 import type {ShipReactorRaidSource275} from './ship-reactor-threats-275.ts';
 import type { Cell,MaterialPile,Pawn,World } from './types.ts';
+import {isPirateMaker571,PIRATE_MAKERS_571} from './pirate-raids-571.ts';
 import {RAID_FAMILY_MIN_POINTS_331,RAID_KINDS_331,RAID_MAKERS_331,isRaidKind331,raidFamilyOfFaction331,type RaidFamily331} from './raid-factions-331.ts';
 import {RaidArrivalSpace333,drawRaidArrivalMode333,layoutRaidArrival333,raidArrivalMessage333,raidArrivalPointsFactor333,resolveRaidArrivalCenter333,type RaidArrival333} from './raid-arrival-333.ts';
 import {effectiveCore297} from './core-phase-297.ts';
@@ -77,6 +78,7 @@ export function raidRoleWeapon(role:RaidRole,owner?:{world:Pick<World,'schemaVer
 /** A roster role admitted by this composition: the pirate projection, or
  * (schema 331) the options of its tribal or outlander group maker. */
 export function rosterRoleFits(composition:RaidComposition,role:unknown):boolean {
+  if(composition.group571!==undefined)return isPirateMaker571(composition.group571)&&PIRATE_MAKERS_571[composition.group571].options.some(option=>option.kind===role);
   return composition.group331===undefined?RAID_ROLE_OPTIONS.some(option=>option.role===role):RAID_MAKERS_331[composition.group331].options.some(option=>option.kind===role);
 }
 
@@ -138,12 +140,15 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
       const drifter=nativeGear&&role==='drifter';
       // Schema 570: a tribal or outlander raider gets its kind's Core gear
       // (combat-gear-570.ts), drawn from this incident's stream.
-      const coreGear=nativeGear&&!penitent&&w.schemaVersion>=RAIDER_CORE_GEAR_SCHEMA_570&&isRaidKind331(role);
-      const gearPlan=coreGear?combatGearPlan490(w,role,true,raidEnvironment()):undefined;
+      // Schema 571: the pirate faction's kinds too, the four historical
+      // pirate roles included (the drifter keeps its schema 529 producer).
+      const combatKind=isRaidKind331(role)||usesPirateGear571(w.schemaVersion,role)?role:undefined;
+      const coreGear=nativeGear&&!penitent&&w.schemaVersion>=RAIDER_CORE_GEAR_SCHEMA_570&&combatKind!==undefined;
+      const gearPlan=coreGear&&combatKind?combatGearPlan490(w,combatKind,true,raidEnvironment()):undefined;
       const roleWeapon=gearPlan?.closedWeapon?undefined:role?raidRoleWeapon(role,{world:w,pawnId:next}):undefined;
       const weapon=drifter||penitent?undefined:gearPlan?gearPlan.nativeApparel?undefined:roleWeapon:role?roleWeapon:id>1&&i===0?'revolver':undefined;
       const made=makeRaider(w,{groupId:id,index:i,pawnId:next,nextId:next+1,cell:at[i]!,factionId,tribe:chosen?.family==='tribe',weapon,exiting:false,...drifter||penitent||gearPlan?.nativeApparel?{skipApparel:true}:{},...role?{kind:role}:{}});if(!made)return null;
-      if(gearPlan&&isRaidKind331(role))equipCombatPawn490(w,made,role,gearPlan,roleWeapon,()=>raidRandom(random),raidEnvironment());
+      if(gearPlan&&combatKind)equipCombatPawn490(w,made,combatKind,gearPlan,roleWeapon,()=>raidRandom(random),raidEnvironment());
       if(drifter)made.piles.push(...makeRaidDrifterGear529(w,made.pawn,birthRandom,()=>made.nextId++));
       if(penitent)made.piles.push(...makeIntroPenitentGear542(w,made.pawn,birthRandom,()=>made.nextId++));
       next=made.nextId;generated.push(made.pawn);piles.push(...made.piles);

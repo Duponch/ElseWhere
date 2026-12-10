@@ -31,7 +31,8 @@ import {RAID_INTRO_TACTICS_SCHEMA_546} from './raid-intro-tactics-546.ts';
 import {homeThreatCycle382} from './game-profile.ts';
 import { validWeaponShape,validateEquipment } from './equipment-save.ts';
 import { RAID_ROLE_COST,pirateMaxPawnCost } from './raid-state.ts';
-import {RAID_FAMILY_MIN_POINTS_331,RAID_KINDS_331,RAID_MAKERS_331,cheapestRaidOption331,isRaidMaker331,raidFamilyOfFaction331,raidMaxPawnCost331,type RaidKind331} from './raid-factions-331.ts';
+import {PIRATE_KINDS_571,RAID_FAMILY_MIN_POINTS_331,RAID_KINDS_331,RAID_MAKERS_331,cheapestRaidOption331,isRaidMaker331,raidFamilyOfFaction331,raidMaxPawnCost331,type RaidKind331} from './raid-factions-331.ts';
+import {PIRATE_RAIDS_SCHEMA_571,validPirateComposition571} from './pirate-raids-571.ts';
 import {inClosedRaidPod333,raidArrivalErrors333} from './raid-arrival-save-333.ts';
 import { TICKS_PER_DAY,type MaterialPile,type World } from './types.ts';
 
@@ -50,10 +51,13 @@ const tutorialRaid347=(w:World,a:Record<string,unknown>,version:number):boolean=
 /** faction331: the caller validates a Cassandra home raid, whose schema 331
  * composition may name a tribal or outlander group maker. */
 export function validComposition(value:unknown,count:number,version:number,cassandra:boolean,economy:boolean,faction331=false):boolean {
-  if(version<105||!cassandra||!economy||!object(value)||!keys(value,['budget','roster',...faction331&&version>=331?['group331']:[]])||
+  if(version<105||!cassandra||!economy||!object(value)||!keys(value,['budget','roster',...faction331&&version>=331?['group331']:[],...version>=PIRATE_RAIDS_SCHEMA_571?['group571']:[]])||
     typeof value.budget!=='number'||!Number.isFinite(value.budget)||value.budget<35||value.budget>10000||
     !Array.isArray(value.roster)||value.roster.length!==count||count<1||count>Math.floor(value.budget/35))return false;
+  if(value.group331!==undefined&&value.group571!==undefined)return false;
   if(value.group331!==undefined)return validComposition331(value.group331,value.budget,value.roster,count);
+  // Schema 571: a pirate roster names its Core group maker (pirate-raids-571.ts).
+  if(value.group571!==undefined)return validPirateComposition571(value.group571,value.budget,value.roster);
   let spent=0;
   const maxCost=pirateMaxPawnCost(value.budget);
   for(const role of value.roster){if(typeof role!=='string'||!Object.hasOwn(RAID_ROLE_COST,role))return false;
@@ -86,7 +90,7 @@ function validQuestRaid444(w:World,version:number,raid:Record<string,unknown>):b
  if(!object(raid.composition)||!Array.isArray(raid.composition.roster))return false;
  const {composition}=threat;
  return validComposition(raid.composition,composition.roster.length,version,true,!!w.economy,true)
-   &&raid.composition.group331===composition.group331&&raid.composition.budget===composition.budget
+   &&raid.composition.group331===composition.group331&&raid.composition.group571===composition.group571&&raid.composition.budget===composition.budget
    &&raid.composition.roster.every((role,i)=>role===composition.roster[i])
    &&(!Object.hasOwn(raid,'members')||object(raid.arrival333)&&raid.arrival333.mode==='edge-walk-in'&&
       w.pawns.every(p=>p.raid?.group!==raid.id||p.worldAffiliation259?.factionId===threat.factionId));
@@ -202,7 +206,7 @@ export function validateRaids(w:World,version:number,ids:Set<number>):string[] {
   for(const g of concurrentHumanGroups341(s)){const fatal=homeGroup(g,true);if(fatal)return [...errors,fatal];}
   for(const p of [...w.pawns,...shipCasketHumanReferences277(w)]){const r:unknown=p.raid;if(r===undefined)continue;
     const owner=object(r)?raidGroup261(w,Number(r.group)):undefined;
-    if(!object(r)||!keys(r,['group','exiting','goal',...((version===261||(Number(version)===262||isSchema263OrLater(Number(version))))?['kidnap261']:[]),...(version>=334?['kind334']:[])])||r.kind334!==undefined&&!isResistanceKind334(r.kind334)||!integer(r.group,1,s.serial)||typeof r.exiting!=='boolean'||r.goal!==null&&!cell(r.goal)||p.faction!=='outlaws'||(owner?!owner.members.includes(p.id)||(p.prisoner?!r.exiting||r.goal!==null:r.exiting!==(owner.phase==='withdraw'||(version===261||(Number(version)===262||isSchema263OrLater(Number(version))))&&(kidnapDutyExiting261(w,p.id)||object(r.kidnap261)&&r.kidnap261.phase==='carry'))):!r.exiting)){errors.push('Invalid raider mandate.');continue;}
+    if(!object(r)||!keys(r,['group','exiting','goal',...((version===261||(Number(version)===262||isSchema263OrLater(Number(version))))?['kidnap261']:[]),...(version>=334?['kind334']:[])])||r.kind334!==undefined&&(!isResistanceKind334(r.kind334)||version<PIRATE_RAIDS_SCHEMA_571&&PIRATE_KINDS_571.includes(r.kind334 as RaidKind331))||!integer(r.group,1,s.serial)||typeof r.exiting!=='boolean'||r.goal!==null&&!cell(r.goal)||p.faction!=='outlaws'||(owner?!owner.members.includes(p.id)||(p.prisoner?!r.exiting||r.goal!==null:r.exiting!==(owner.phase==='withdraw'||(version===261||(Number(version)===262||isSchema263OrLater(Number(version))))&&(kidnapDutyExiting261(w,p.id)||object(r.kidnap261)&&r.kidnap261.phase==='carry'))):!r.exiting)){errors.push('Invalid raider mandate.');continue;}
     if(p.prisoner&&(!r.exiting||r.goal!==null))errors.push('Captive retains a raid navigation mandate.');
     const goal=bombRefugeRouteTarget(p,r.goal as {x:number;z:number}|null,version);
     if(!(version>=87&&p.burning)&&!p.prisoner&&p.path.length&&!p.melee&&!p.tactics&&!p.need&&(!goal||p.path.at(-1)!.x!==goal.x||p.path.at(-1)!.z!==goal.z))errors.push('Raid route misses its goal.');

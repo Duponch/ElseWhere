@@ -1,5 +1,5 @@
 import {preparedAssistPod490} from './assist-prepared-490.ts';
-import {RAIDER_CORE_GEAR_SCHEMA_570,combatApparelEnvironment490,combatGearPlan490,equipCombatPawn490} from './combat-gear-570.ts';
+import {RAIDER_CORE_GEAR_SCHEMA_570,combatApparelEnvironment490,combatGearPlan490,equipCombatPawn490,usesPirateGear571} from './combat-gear-570.ts';
 import {VerseRand} from './verse-rand.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
 import {civilianAdmissionFits} from './civilian-away.ts';
@@ -25,12 +25,13 @@ export function advanceRaidPods333(w:World,group:RaidGroup):void {
     const role=group.composition?.roster[index],maker=group.composition?.group331;
     // Schema 570: a tribal or outlander raider gets its kind's Core gear when
     // its pod opens, from a stream of its own (the pod pawn identity).
-    if(w.schemaVersion>=RAIDER_CORE_GEAR_SCHEMA_570&&isRaidKind331(role)){
-      const environment=combatApparelEnvironment490(w),plan=combatGearPlan490(w,role,true,environment);
-      const roleWeapon=plan.closedWeapon?undefined:raidRoleWeapon(role,{world:w,pawnId:pod.pawnId});
+    const combatKind=isRaidKind331(role)||usesPirateGear571(w.schemaVersion,role)?role:undefined;
+    if(w.schemaVersion>=RAIDER_CORE_GEAR_SCHEMA_570&&combatKind){
+      const environment=combatApparelEnvironment490(w),plan=combatGearPlan490(w,combatKind,true,environment);
+      const roleWeapon=plan.closedWeapon?undefined:raidRoleWeapon(combatKind,{world:w,pawnId:pod.pawnId});
       const made=makeRaider(w,{groupId:group.id,index,pawnId:pod.pawnId,nextId:w.nextId,cell,factionId:group.arrival333!.factionId,
-        tribe:!!maker&&RAID_MAKERS_331[maker].family==='tribe',weapon:plan.nativeApparel?undefined:roleWeapon,exiting:group.phase==='withdraw',skipApparel:plan.nativeApparel,kind:role});
-      if(made){const random=new VerseRand((w.seed^Math.imul(pod.pawnId,0x2545f491))|0);equipCombatPawn490(w,made,role,plan,roleWeapon,()=>random.value,environment);}
+        tribe:!!maker&&RAID_MAKERS_331[maker].family==='tribe',weapon:plan.nativeApparel?undefined:roleWeapon,exiting:group.phase==='withdraw',skipApparel:plan.nativeApparel,kind:combatKind});
+      if(made){const random=new VerseRand((w.seed^Math.imul(pod.pawnId,0x2545f491))|0);equipCombatPawn490(w,made,combatKind,plan,roleWeapon,()=>random.value,environment);}
       return made;
     }
     return makeRaider(w,{groupId:group.id,index,pawnId:pod.pawnId,nextId:w.nextId,cell,factionId:group.arrival333!.factionId,

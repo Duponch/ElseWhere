@@ -19,14 +19,29 @@ import {roundToInt} from './verse-rand.ts';
 import {backgroundSkillRefusal,violentWorkRefusal} from './colonist-backgrounds.ts';
 import {pawnBody} from './health-rules.ts';
 import {makeAssistRation490} from './assist-rations-490.ts';
-import {isRaidKind331,type RaidKind331} from './raid-factions-331.ts';
+import {isCorePirateRole571,isRaidKind331,type CombatKind571} from './raid-factions-331.ts';
+import {drawPirateApparel571,hasPirateApparel571,PIRATE_APPAREL_SCHEMA_571} from './assist-villager-apparel-53.ts';
+import {drawPirateWeapon571,hasPirateWeaponSet571,PIRATE_BIOCODE_CHANCE_571,PIRATE_WEAPONS_SCHEMA_571} from './pirate-weapons-571.ts';
+import {weaponCanBeBiocoded495} from './weapon-biocoding-495.ts';
+import {ITEM_DEFINITIONS} from './items.ts';
+import {freshRot} from './food-preservation.ts';
 import {outsiderArtInscription570,weaponBecomesArt561} from './weapon-art-kind-561.ts';
 import type {MaterialPile,Pawn,World} from './types.ts';
 
 export const RAIDER_CORE_GEAR_SCHEMA_570=570;
 const outlanderApparel={villager:drawVillagerApparel53,'town-guard':drawTownGuardApparel54,'town-councilman':drawCouncilmanApparel54,'mercenary-gunner':drawMercenaryGunnerApparel54};
 export const usesNativeApparel490=(version:number,kind:string):boolean=>kind==='villager'?version>=ASSIST_VILLAGER_APPAREL_SCHEMA_498:
-  version>=ASSIST_TOWN_APPAREL_SCHEMA_504&&Object.hasOwn(outlanderApparel,kind)||version>=ASSIST_TRIBAL_APPAREL_SCHEMA_505&&hasClosedTribalApparel55(kind);
+  version>=ASSIST_TOWN_APPAREL_SCHEMA_504&&Object.hasOwn(outlanderApparel,kind)||version>=ASSIST_TRIBAL_APPAREL_SCHEMA_505&&hasClosedTribalApparel55(kind)
+  ||version>=PIRATE_APPAREL_SCHEMA_571&&hasPirateApparel571(kind);
+/** Schema 571: a raider of the pirate faction draws its Core gear, the four
+ * historical pirate roles included (the drifter keeps its 529 producer). */
+export const usesPirateGear571=(version:number,kind:unknown):kind is CombatKind571=>version>=PIRATE_WEAPONS_SCHEMA_571&&(isRaidKind331(kind)||isCorePirateRole571(kind));
+/** BaseMakeableGrenade and the single-use BaseGun launchers have no CompQuality. */
+const QUALITYLESS_571=new Set<string>(['frag-grenades','molotovs','emp-grenades','triple-rocket-launcher','doomsday-rocket-launcher']);
+/** Core inventoryOptions skipChance (one industrial medicine) of the kinds
+ * that have one, from schema 571. */
+const MEDICINE_SKIP_571:Readonly<Record<string,number>>={thrasher:.95,scavenger:.95,pirate:.9,'grenadier-destructive':.95,'grenadier-emp':.95,'grenadier-smoke':.95,
+  'mercenary-gunner':.9,'mercenary-slasher':.9,'mercenary-sniper':.9,'mercenary-elite':.9};
 
 /** The two twelfths of the map tile, for warm or cool apparel requests. */
 export function combatApparelEnvironment490(w:World):VillagerApparelEnvironment53 {
@@ -41,9 +56,10 @@ export function combatApparelEnvironment490(w:World):VillagerApparelEnvironment5
 
 export interface CombatGearPlan490 {nativeApparel:boolean;closedWeapon:boolean;mercenaryWeapon:boolean;basicWeapon:boolean}
 export function combatGearPlan490(w:World,kind:string,drawn:boolean,apparelEnvironment:VillagerApparelEnvironment53|undefined):CombatGearPlan490 {
+  const pirateWeapon=w.schemaVersion>=PIRATE_WEAPONS_SCHEMA_571&&drawn&&hasPirateWeaponSet571(kind);
   const mercenaryWeapon=w.schemaVersion>=WEAPON_BIOCODING_SCHEMA_495&&kind==='mercenary-gunner';
   const basicWeapon=w.schemaVersion>=ASSIST_BASIC_WEAPONS_SCHEMA_502&&hasClosedBasicWeaponSet502(kind);
-  const closedWeapon=w.schemaVersion>=ASSIST_TRIBAL_WEAPONS_SCHEMA_491&&drawn&&isRaidKind331(kind)
+  const closedWeapon=pirateWeapon||w.schemaVersion>=ASSIST_TRIBAL_WEAPONS_SCHEMA_491&&drawn&&isRaidKind331(kind)
     &&(basicWeapon||hasClosedTribalWeaponSet491(kind)||w.schemaVersion>=ASSIST_OUTLANDER_WEAPONS_SCHEMA_492&&hasClosedOutlanderWeaponSet492(kind)||mercenaryWeapon);
   const nativeApparel=apparelEnvironment!==undefined&&usesNativeApparel490(w.schemaVersion,kind);
   return {nativeApparel,closedWeapon,mercenaryWeapon,basicWeapon};
@@ -51,7 +67,7 @@ export function combatGearPlan490(w:World,kind:string,drawn:boolean,apparelEnvir
 
 /** GenerateGearFor on a body made without its apparel (when native) and
  * without its weapon (when drawn from a closed set). */
-export function equipCombatPawn490(w:World,made:{pawn:Pawn;piles:MaterialPile[];nextId:number},kind:RaidKind331,plan:CombatGearPlan490,roleWeapon:WeaponItem|undefined,rationDraw:()=>number,apparelEnvironment:VillagerApparelEnvironment53|undefined):void {
+export function equipCombatPawn490(w:World,made:{pawn:Pawn;piles:MaterialPile[];nextId:number},kind:CombatKind571,plan:CombatGearPlan490,roleWeapon:WeaponItem|undefined,rationDraw:()=>number,apparelEnvironment:VillagerApparelEnvironment53|undefined):void {
   const id=made.pawn.id,{nativeApparel,closedWeapon,mercenaryWeapon,basicWeapon}=plan;
   // GenerateGearFor gives/postprocesses apparel, then inventory, then weapon.
   if(nativeApparel){
@@ -60,7 +76,8 @@ export function equipCombatPawn490(w:World,made:{pawn:Pawn;piles:MaterialPile[];
       integerValue:()=>Math.trunc(rationDraw()*0x100000000)|0};
     const outlander=outlanderApparel[kind as keyof typeof outlanderApparel];
     const wearing=outlander?outlander(made.pawn,apparelEnvironment!,random,w.schemaVersion):
-      hasClosedTribalApparel55(kind)?drawClosedTribalApparel55(kind,made.pawn,apparelEnvironment!,random,w.schemaVersion):[];
+      hasClosedTribalApparel55(kind)?drawClosedTribalApparel55(kind,made.pawn,apparelEnvironment!,random,w.schemaVersion):
+      hasPirateApparel571(kind)?drawPirateApparel571(kind,made.pawn,apparelEnvironment!,random,w.schemaVersion):[];
     for(const {item,maximum,apparel,wearable} of wearing){
       const apparelId=made.nextId++;
       if(!wearable)continue;
@@ -69,34 +86,52 @@ export function equipCombatPawn490(w:World,made:{pawn:Pawn;piles:MaterialPile[];
       made.piles.push({id:apparelId,kind:'apparel',item,quantity:1,owner:{type:'apparel',pawnId:id},apparel});
     }
   }else for(const item of made.piles)if(item.apparel)Object.assign(item.apparel,drawAssistGearState490(kind,item.apparel.hitPoints,rationDraw));
+  // Schema 571: inventoryOptions precede the food (GenerateInventoryFor):
+  // the skip test, then the single sub-option's own zero skip chance.
+  const inventory:MaterialPile[]=[];
+  const skip=w.schemaVersion>=PIRATE_WEAPONS_SCHEMA_571?MEDICINE_SKIP_571[kind]:undefined;
+  if(skip!==undefined&&Math.fround(rationDraw())>=Math.fround(skip)){
+    rationDraw();
+    inventory.push({id:0,kind:ITEM_DEFINITIONS.medicine.kind,item:'medicine',quantity:1,owner:{type:'inventory',pawnId:id},...freshRot('medicine',w.tick)});
+  }
   const weaponIndex=made.piles.findIndex(item=>item.owner.type==='equipment');
-  const rationId=weaponIndex<0?made.nextId:made.piles[weaponIndex]!.id;
-  const ration=makeAssistRation490(kind,id,rationId,w.tick,rationDraw);
-  if(ration){
+  const ration=makeAssistRation490(kind,id,0,w.tick,rationDraw);
+  if(ration)inventory.push(ration);
+  if(inventory.length){
     // The local gear constructor has no weapon-stream draw; reserve the
-    // real food Thing before its weapon, matching GenerateGearFor order.
-    if(weaponIndex<0)made.piles.push(ration);
-    else {for(let i=weaponIndex;i<made.piles.length;i++)made.piles[i]!.id++;made.piles.splice(weaponIndex,0,ration);}
-    made.nextId++;
+    // real inventory Things before its weapon, matching GenerateGearFor order.
+    const first=weaponIndex<0?made.nextId:made.piles[weaponIndex]!.id;
+    inventory.forEach((item,i)=>{item.id=first+i;});
+    if(weaponIndex<0)made.piles.push(...inventory);
+    else {for(let i=weaponIndex;i<made.piles.length;i++)made.piles[i]!.id+=inventory.length;made.piles.splice(weaponIndex,0,...inventory);}
+    made.nextId+=inventory.length;
   }
   if(closedWeapon){
     const capable=pawnBody(made.pawn).capacities.manipulation>0&&violentWorkRefusal(made.pawn)===undefined;
     const canUseRanged=backgroundSkillRefusal(made.pawn,'shooting')===undefined;
     let selected:WeaponItem|undefined;
-    if(capable&&hasClosedTribalWeaponSet491(kind))selected=drawClosedTribalWeapon491(kind,rationDraw,canUseRanged);
-    else if(capable&&hasClosedOutlanderWeaponSet492(kind))selected=drawClosedOutlanderWeapon492(kind,rationDraw,canUseRanged);
+    if(capable&&w.schemaVersion>=PIRATE_WEAPONS_SCHEMA_571&&hasPirateWeaponSet571(kind))selected=drawPirateWeapon571(kind,rationDraw,canUseRanged);
+    else if(capable&&isRaidKind331(kind)&&hasClosedTribalWeaponSet491(kind))selected=drawClosedTribalWeapon491(kind,rationDraw,canUseRanged);
+    else if(capable&&isRaidKind331(kind)&&hasClosedOutlanderWeaponSet492(kind))selected=drawClosedOutlanderWeapon492(kind,rationDraw,canUseRanged);
     else if(capable&&mercenaryWeapon)selected=drawClosedMercenaryWeapon495(rationDraw,canUseRanged);
     else if(capable&&basicWeapon&&hasClosedBasicWeaponSet502(kind))selected=drawClosedBasicWeapon502(kind,rationDraw,canUseRanged);
     if(selected)made.piles.push({id:made.nextId++,kind:'weapon',item:selected,quantity:1,owner:{type:'equipment',pawnId:id},weapon:newWeaponState(selected)});
   }else if(nativeApparel&&roleWeapon)made.piles.push({id:made.nextId++,kind:'weapon',item:roleWeapon,quantity:1,owner:{type:'equipment',pawnId:id},weapon:newWeaponState(roleWeapon)});
   for(const item of made.piles)if(item.weapon){
-    const hasQuality=!(basicWeapon&&isNeolithicWeapon403(item.item)&&neolithicWeapon403(item.item).family==='club');
+    // Clubs (BaseMeleeWeapon_Blunt), grenades and single-use launchers have
+    // no CompQuality; from schema 571 any such drawn weapon skips that draw.
+    const club=isNeolithicWeapon403(item.item)&&neolithicWeapon403(item.item).family==='club';
+    const hasQuality=w.schemaVersion>=PIRATE_WEAPONS_SCHEMA_571?!club&&!QUALITYLESS_571.has(item.item):!(basicWeapon&&club);
     Object.assign(item.weapon,drawAssistGearState490(kind,item.weapon.hitPoints,rationDraw,hasQuality));
     // PawnWeaponGenerator tests Value even with zero chance. The closed
     // tribal/town kinds inherit zero; the mercenary branch uses 0.2.
-    if(closedWeapon){
+    // Schema 571: each pirate-faction kind has its own chance; only a
+    // biocodable weapon (CompBiocodable) takes the code.
+    const pirateChance=w.schemaVersion>=PIRATE_WEAPONS_SCHEMA_571?PIRATE_BIOCODE_CHANCE_571[kind]:undefined;
+    if(closedWeapon||pirateChance!==undefined){
       const code=Math.fround(rationDraw());
-      if(mercenaryWeapon&&code<Math.fround(.2))item.weapon.biocode495={pawnId:id,label:made.pawn.name};
+      if(pirateChance!==undefined?code<Math.fround(pirateChance)&&weaponCanBeBiocoded495(item.item):mercenaryWeapon&&code<Math.fround(.2))
+        item.weapon.biocode495={pawnId:id,label:made.pawn.name};
     }
     // Schema 570: CompQuality.SetQuality(…, ArtGenerationContext.Outsider):
     // an Excellent weapon of another faction is art, untitled by a tale and

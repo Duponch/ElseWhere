@@ -14,7 +14,9 @@ export type PirateRaidRole=keyof typeof RAID_ROLE_COST;
 export type RaidRole=PirateRaidRole|import('./raid-factions-331.ts').RaidKind331;
 /** group331 (schema 331) names the tribal or outlander Core combat group
  * maker; absent, the roster is the historical pirate projection. */
-export interface RaidComposition {budget:number;roster:RaidRole[];group331?:import('./raid-factions-331.ts').RaidMaker331}
+export interface RaidComposition {budget:number;roster:RaidRole[];group331?:import('./raid-factions-331.ts').RaidMaker331;
+  /** Schema 571: the Core pirate combat group maker (pirate-raids-571.ts). */
+  group571?:import('./pirate-raids-571.ts').PirateMaker571}
 export interface PirateRaidComposition {budget:number;roster:PirateRaidRole[]}
 const PIRATE_MAX_PAWN_COST:readonly (readonly [number,number])[]=[[0,35],[70,50],[700,100],[1300,150],[100000,10000]];
 /** Core Factions_Misc.xml pirate curve with MaxPawnCost's cheapest-kind floor.

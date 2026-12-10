@@ -18,7 +18,8 @@ export const RAID_FAMILY_BY_DEF_331:Readonly<Partial<Record<WorldFactionDef256,R
 export const RAID_FAMILY_MIN_POINTS_331:Readonly<Record<RaidFamily331,number>>=Object.freeze({pirate:35,tribe:40,outlander:60});
 
 export type RaidKind331='tribal-penitent'|'tribal-warrior'|'tribal-archer'|'tribal-hunter'|'tribal-heavy-archer'|'tribal-berserker'|'tribal-chief-ranged'|'tribal-chief-melee'
-  |'villager'|'town-guard'|'mercenary-gunner'|'town-councilman';
+  |'villager'|'town-guard'|'mercenary-gunner'|'town-councilman'
+  |'grenadier-destructive'|'grenadier-emp'|'grenadier-smoke'|'mercenary-heavy'|'mercenary-slasher'|'mercenary-sniper'|'mercenary-elite'|'pirate-boss';
 export interface RaidKindDefinition331 {core:string;cost:number;weapon:WeaponItem;apparel:ApparelItem;leader:boolean}
 /** Core combatPower costs. Weapons are the Elsewhere item matching the
  * kind's Core weapon tags; three are explicit adaptations (see the note):
@@ -38,8 +39,25 @@ export const RAID_KINDS_331:Readonly<Record<RaidKind331,RaidKindDefinition331>>=
   'town-guard':{core:'Town_Guard',cost:60,weapon:'bolt-action-rifle',apparel:'cloth-shirt',leader:false},
   'mercenary-gunner':{core:'Mercenary_Gunner',cost:85,weapon:'pump-shotgun',apparel:'cloth-shirt',leader:false},
   'town-councilman':{core:'Town_Councilman',cost:40,weapon:'revolver',apparel:'cloth-shirt',leader:true},
+  // Schema 571: the pirate faction's Core mercenary kinds (pirate-raids-571.ts).
+  // Their gear is always drawn as Core does; weapon and apparel are fallbacks.
+  'grenadier-destructive':{core:'Grenadier_Destructive',cost:70,weapon:'frag-grenades',apparel:'cloth-shirt',leader:false},
+  'grenadier-emp':{core:'Grenadier_EMP',cost:55,weapon:'emp-grenades',apparel:'cloth-shirt',leader:false},
+  'grenadier-smoke':{core:'Grenadier_Smoke',cost:55,weapon:'smoke-launcher',apparel:'cloth-shirt',leader:false},
+  'mercenary-heavy':{core:'Mercenary_Heavy',cost:140,weapon:'minigun',apparel:'cloth-shirt',leader:false},
+  'mercenary-slasher':{core:'Mercenary_Slasher',cost:140,weapon:'steel-longsword',apparel:'cloth-shirt',leader:false},
+  'mercenary-sniper':{core:'Mercenary_Sniper',cost:110,weapon:'sniper-rifle',apparel:'cloth-shirt',leader:false},
+  'mercenary-elite':{core:'Mercenary_Elite',cost:130,weapon:'assault-rifle',apparel:'cloth-shirt',leader:false},
+  'pirate-boss':{core:'PirateBoss',cost:130,weapon:'assault-rifle',apparel:'cloth-shirt',leader:true},
 });
+/** Schema 571 kinds, only valid in a save of that schema or later. */
+export const PIRATE_KINDS_571:readonly RaidKind331[]=Object.freeze(['grenadier-destructive','grenadier-emp','grenadier-smoke','mercenary-heavy','mercenary-slasher','mercenary-sniper','mercenary-elite','pirate-boss']);
 export const isRaidKind331=(v:unknown):v is RaidKind331=>typeof v==='string'&&Object.hasOwn(RAID_KINDS_331,v);
+/** Schema 571: every Core combat kind whose gear Elsewhere draws as Core does,
+ * the four historical pirate roles included (the Drifter keeps its own
+ * schema 529 producer). */
+export type CombatKind571=RaidKind331|'thrasher'|'scavenger'|'pirate';
+export const isCorePirateRole571=(v:unknown):v is 'thrasher'|'scavenger'|'pirate'=>v==='thrasher'||v==='scavenger'||v==='pirate';
 
 export type RaidMaker331='tribe-mixed'|'tribe-ranged'|'tribe-melee'|'outlander';
 export interface RaidMakerDefinition331 {family:Exclude<RaidFamily331,'pirate'>;commonality:number;options:readonly {kind:RaidKind331;weight:number}[]}

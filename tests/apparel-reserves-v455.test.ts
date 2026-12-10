@@ -120,7 +120,10 @@ test('the optional personal-owner supplement is map-local and distinguishes carr
 test('absent prospective settings retain exact textile, armor and loose-stock historical decisions',()=>{
  const w=world278(),p=w.pawns[0]!;garment(w,'cloth-shirt',{type:'apparel',pawnId:p.id});garment(w,'flak-vest',{type:'apparel',pawnId:p.id});garment(w,'cloth-shirt',{type:'ground',x:5,z:5});
  const shirt=newCookingBill(1,'shirt',277),vest=newCookingBill(2,'make-flak-vest',277);
- expect(countedProducts(w,shirt)).toBe(0);expect(countedProducts(w,vest)).toBe(1);expect(countedApparelProducts278(w,shirt)).toBe(0);
+ // Schema 569: a non-resource product counts on the whole map (Core
+ // RecipeWorkerCounter.CountProducts), so the loose shirt counts already.
+ const loose=w.schemaVersion>=569?1:0;
+ expect(countedProducts(w,shirt)).toBe(loose);expect(countedProducts(w,vest)).toBe(1);expect(countedApparelProducts278(w,shirt)).toBe(0);
  w.stockpiles.push({id:w.nextId++,x:5,z:5,priority:1,capacity:75,filters:{wood:false,food:false,apparel:true}});expect(countedProducts(w,shirt)).toBe(1);
  const fresh=bill278('make-flak-vest');expect(countedProducts(w,fresh)).toBe(0);fresh.apparelCount!.includeEquipped=true;expect(countedProducts(w,fresh)).toBe(1);
 });

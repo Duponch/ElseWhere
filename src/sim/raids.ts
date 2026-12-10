@@ -1,4 +1,5 @@
 import {filterPileEntries} from './pile-identity-directory.ts';
+import {pirateComposition571} from './pirate-raids-571.ts';
 import {RAID_DRIFTER_GEAR_SCHEMA_529} from './raid-drifter-529.ts';
 import {RAID_INTRODUCTION_SCHEMA_542} from './raid-introduction-542.ts';
 import {drawIntroArrival546,drawIntroFaction546,drawIntroStrategy546,RAID_INTRO_TACTICS_SCHEMA_546} from './raid-intro-tactics-546.ts';
@@ -228,13 +229,13 @@ function startFactionRaid331(w:World,points:number,random:{rng:number},mechRando
     if(createMechanoidRaid(w,composition,mechRandom!,undefined,beside))s.lastFaction331=pick.factionId;
     return;
   }
-  const composition=intro?undefined:pick.family==='pirate'?chooseRaidComposition(points,random):chooseRaidComposition331(points,pick.family,random);
+  const composition=intro?undefined:pick.family==='pirate'?pirateComposition571(w.schemaVersion,points,random,chooseRaidComposition):chooseRaidComposition331(points,pick.family,random);
   // Schema 347: after a tutorial (whose raid took the first serial) the
   // introductory raid is still Core's one forced-downed raider.
   const afterTutorial=intro&&tutorialOrigin347(w);
   const count=composition?.roster.length??(s.serial===0||afterTutorial||classicIntro?1:2),sites=raidEntries(w,s.rng,count);
   const family=pick.family;
-  const recompose333=(budget:number,r:{rng:number})=>family==='pirate'?chooseRaidComposition(budget,r):chooseRaidComposition331(budget,family,r);
+  const recompose333=(budget:number,r:{rng:number})=>family==='pirate'?pirateComposition571(w.schemaVersion,budget,r,chooseRaidComposition):chooseRaidComposition331(budget,family,r);
   if(!sites||!createRaidGroup(w,{count,sites,random,faction331:{factionId:pick.factionId,family},...(composition?{composition,recompose333}:{}),...beside?{concurrent341:true}:{},...classicIntro?{classicIntro542:true}:{},...afterTutorial?{forceOneDowned347:true}:{}}))return;
   if(mechRandom){s.mechanoid!.rng=mechRandom.rng;s.mechanoid!.lastFaction='outlaws';}
   s.lastFaction331=pick.factionId;

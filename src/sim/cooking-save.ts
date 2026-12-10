@@ -184,7 +184,7 @@ export function validateCooking(input:unknown,version:number,ids:Set<number>,mem
         if(isDisposalRecipe(c.recipe)&&(!pile||i.quantity!==pile.quantity||!disposalIngredientAllowed(bill,pile)
           ||i.stage==='source'&&pile.owner.type==='ground'&&(pile.owner.x-station.x)**2+(pile.owner.z-station.z)**2>bill.radius**2))errors.push('Invalid or filtered apparel-burning input.');
         if(c.recipe==='smelt-or-destroy'&&c.progress>smeltOrDestroyTotal433(i.item))errors.push('Mixed smelting progress exceeds actual input work.');
-        if(isSmeltingRecipe(c.recipe)&&(!pile||i.quantity!==1||!smeltingIngredientAllowed(bill,pile)
+        if(isSmeltingRecipe(c.recipe)&&(!pile||i.quantity!==1||!smeltingIngredientAllowed(bill,pile,version)
           ||i.stage==='source'&&pile.owner.type==='ground'&&(pile.owner.x-station.x)**2+(pile.owner.z-station.z)**2>bill.radius**2))errors.push('Invalid or filtered smelting weapon.');
         if((c.recipe==='make-patchleather'||c.recipe==='brew-wort'||isKibbleRecipe(c.recipe)||isPemmicanRecipe(c.recipe)||isBiofuelRecipe(c.recipe))&&i.stage==='source'&&pile?.owner.type==='ground'&&(pile.owner.x-station.x)**2+(pile.owner.z-station.z)**2>bill.radius**2)errors.push('Biofuel ingredient outside bill radius.');
         if((isKibbleRecipe(c.recipe)||c.recipe==='chemfuel-from-organics')&&pile&&ticksUntilRot(pile,w.tick)<=0)errors.push('Spoiled biofuel ingredient.');
