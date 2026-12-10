@@ -1,3 +1,4 @@
+import type {PreparingGroup} from './group-capture.ts';
 import {approachSurgicalDoseTouch476} from './surgery-touch-476.ts';
 import {GROUP_TOUCH_SCHEMA_565,groupTouch565} from './group-touch-565.ts';
 import {retireAcidifierOffMap418} from './death-acidifier-418.ts';
@@ -18,7 +19,7 @@ import {groupPlayerOwner256} from './group-route-interval-256.ts';
 import {processGroupPackedDelivery258,pendingGroupPackedDeliveries258,reconcileGroupPackedHandoffs258} from './group-packed-animal-loading-258.ts';
 import {validLoadedGroupFreight258} from './group-freight-contract-258.ts';
 import {materialAllowedForPlayer256} from './material-permission-256.ts';
-import {groupHasAdmission257,groupHumanHandler257,groupHumanPassenger257,releaseGroupHumanWork257,processGroupHumanCarry257} from './group-human-admission-257.ts';
+import {groupHasAdmission257,groupHumanHandler257,groupHumanPassenger257,releaseGroupHumanWork257,processGroupHumanCarry257,endGroupMemberJobs566,formationPassingState566} from './group-human-admission-257.ts';
 import {isSchema256Or257} from './schema-compatibility-257.ts';
 import {adoptCaravanOtherFoodClimate256,advanceCaravanOtherFoodAges256} from './group-animal-runtime-256.ts';
 import {stripTerminalCaravanMember256,archiveOwnerlessCaravanAnimals256} from './group-animal-terminal-256.ts';
@@ -44,11 +45,12 @@ import { releaseAllowedAreaReturn } from './allowed-area-state.ts';
 import { ensureCommercialPost } from './commercial-post.ts';
 import type {GroupTravelCapture} from './group-capture.ts';
 import type { Cell, MaterialPile, Pawn, World } from './types.ts';
-import type { NeedContext } from './needs.ts';
+import { offerFoodNeed300, type NeedContext } from './needs.ts';
+import { offerSleeping300 } from './sleeping.ts';
 import type { AwayGroup } from './group-capture.ts';
 import { captureGroupTravel } from './group-capture.ts';
 import { cancelGroupPreparation, groupFormationAuthority, groupLog, groupMemberReason } from './group-authority.ts';
-import { commitGroupPickup, departGroup, prepareGroupPickup,previewGroupLoading, type DepartureAuthority } from './group-loading.ts';
+import { commitGroupPickup, departGroup, prepareGroupPickup,previewGroupLoading,PARALLEL_LOADING_SCHEMA_566, type DepartureAuthority } from './group-loading.ts';
 import { planetCostContext, planetQueryBudget,findPlanetRoute } from './planet-navigation.ts';
 import { advanceGroupRoute } from './group-trip.ts';
 import { advanceGroupPersonal } from './group-personal.ts';
@@ -106,6 +108,7 @@ export function processGroupOnMap(w:World,p:Pawn,ctx:NeedContext):boolean {
     }else ctx.move(cell,false);
     return true;
   }
+  if('manifest'in g&&groupPreparationPaused566(w,g))return false;
   const release=releaseGroupHumanWork257(w,g,()=>{
     if(!w.planet||!validGroupBedrollLoadingField256(g,w,w.schemaVersion)||g.animalPreparation?.lines.some(line=>{const animal=w.wildlife?.animals.find(a=>a.id===line.animalId);return !animal||!!groupAnimalReason256(w,animal,true);}))return false;const baseAuthority=groupFormationAuthority(w,true),authority={...baseAuthority,reservedQuantity:(world:World,id:number)=>baseAuthority.reservedQuantity(world,id,g.id)},lines=new Map<number,number>();
     for(const line of g.manifest)lines.set(line.pileId,(lines.get(line.pileId)??0)+line.quantity);
@@ -116,6 +119,7 @@ export function processGroupOnMap(w:World,p:Pawn,ctx:NeedContext):boolean {
     return [...g.meeting,...g.exits].every(target=>{const member=w.pawns.find(q=>q.id===target.pawnId),carrierId=g.humanPreparation?.passengers.find(row=>row.pawnId===target.pawnId)?.carrierId,actor=member?.state==='downed'?w.pawns.find(q=>q.id===carrierId):member;return !!actor&&!!target.cell&&authority.stand(target.cell)&&authority.reachable(actor,target.cell);});
   });if(release!=='ready'){if(release==='refused')cancelGroupPreparation(w);return true;}
   const reason=groupMemberReason(w,p,true);if(reason){groupLog(w,`Préparation annulée : ${reason}`);cancelGroupPreparation(w);return false;}
+  if('manifest'in g&&formationNeed566(w,g,p,ctx))return false;
   const human=processGroupHumanCarry257(w,g,p,ctx);if(human==='refused'){cancelGroupPreparation(w);return true;}if(human==='handled')return true;
   if(processGroupAnimalHandler256(w,g,p,ctx))return true;
   if(processGroupAnimalDelivery256(w,g,p,ctx))return true;
@@ -129,9 +133,14 @@ export function processGroupOnMap(w:World,p:Pawn,ctx:NeedContext):boolean {
   }
   if(g.phase==='loading'){
     const line=g.manifest[g.cursor];if(!line){if(!validGroupBedrollLoadingField256(g,w,w.schemaVersion)){cancelGroupPreparation(w);return true;}const next=nextGroupBedrollPickup256(w,g);if(!next){if(!pendingGroupAnimalDeliveries256(g)&&!pendingGroupPackedDeliveries258(g))g.phase='leaving';return true;}if(next.carrier!==p){p.path=[];p.state='idle';return true;}if(next.pack.owner.type!=='ground'){cancelGroupPreparation(w);return false;}if(!contact(p,next.pack.owner)){ctx.move(next.pack.owner,false);return true;}if(!commitGroupBedrollPickup256(w,g,p)){if(p.moveCooldown===0&&(p.motion?.end??0)<=w.tick)cancelGroupPreparation(w);return true;}if(!g.bedrollLoading!.manifest.some(r=>!r.loaded))if(!pendingGroupAnimalDeliveries256(g)&&!pendingGroupPackedDeliveries258(g))g.phase='leaving';return true;}
-    if(line.carrierId!==p.id){p.path=[];p.state='idle';return true;}
-    const source=w.piles.find(i=>i.id===line.pileId);
-    if(!source||source.owner.type!=='ground'||source.item!==line.item||source.foodPoison){cancelGroupPreparation(w);return false;}
+    // Schema 566 (LordToil_PrepareCaravan_GatherItems): every member gathers
+    // its own lines at once. A member's next line is swapped to the cursor at
+    // pickup, so the loaded lines stay a prefix and the future ones a suffix.
+    const own=w.schemaVersion>=PARALLEL_LOADING_SCHEMA_566?g.manifest.findIndex((l,i)=>i>=g.cursor&&l.carrierId===p.id):line.carrierId===p.id?g.cursor:-1;
+    if(own<0){p.path=[];p.state='idle';return true;}
+    const mine=g.manifest[own]!;
+    const source=w.piles.find(i=>i.id===mine.pileId);
+    if(!source||source.owner.type!=='ground'||source.item!==mine.item||source.foodPoison){cancelGroupPreparation(w);return false;}
     if(!groupTouch565(w,p,source.owner)){
       // Schema 565: Core PathEndMode.Touch, diagonals with an open side
       // included (an item on a shelf boxed in by other shelves).
@@ -139,6 +148,7 @@ export function processGroupOnMap(w:World,p:Pawn,ctx:NeedContext):boolean {
       else if(!approachSurgicalDoseTouch476(w,p,source.owner,ctx)){groupLog(w,'Préparation annulée : un bien promis est hors d’atteinte ; les biens déjà portés sont conservés.');cancelGroupPreparation(w);return false;}
       return true;
     }
+    if(own!==g.cursor){g.manifest[own]=line;g.manifest[g.cursor]=mine;}
     const plan=prepareGroupPickup(w,g,groupFormationAuthority(w,true));
     if(plan.kind!=='ready'){groupLog(w,'Le chargement ne peut plus être confirmé ; les biens déjà portés sont conservés.');cancelGroupPreparation(w);return false;}
     if(!commitGroupPickup(w,g,plan.plan))throw Error('Synchronous group pickup changed');
@@ -150,6 +160,59 @@ export function processGroupOnMap(w:World,p:Pawn,ctx:NeedContext):boolean {
   return true;
 }
 
+/** Schema 566 (LordJob_FormAndSendCaravan pause transitions, Trigger_MentalState
+ * and Trigger_NoMentalState): while a member is in a mental state the formation
+ * pauses, members follow their ordinary behaviour (PrepareCaravan_Pause runs
+ * MainColonistBehaviorCore) and nobody's admission is re-examined; it resumes
+ * once nobody is in a mental state. Earlier worlds keep the cancellation. */
+export const CARAVAN_PAUSE_SCHEMA_566=566;
+/** Schema 566 (Duties_Caravan.xml): a forming member eats when Hungry while
+ * the items are gathered (UrgentlyHungry at the other stages) and rests when
+ * VeryTired; an exhaustion collapse is handled by the ordinary need driver.
+ * True hands the member to that driver for this tick. */
+export const FORMATION_NEEDS_SCHEMA_566=566;
+function formationNeed566(w:World,g:PreparingGroup,p:Pawn,ctx:NeedContext):boolean {
+  if(w.schemaVersion<FORMATION_NEEDS_SCHEMA_566||g.travelPreparation!==true)return false;
+  if(p.need||formationPassingState566(w,p))return true;
+  // A member carrying a passenger or an animal finishes that carry first.
+  if(g.humanPreparation?.passengers.some(r=>r.carrierId===p.id&&r.phase==='carry')||g.animalPreparation?.lines.some(l=>l.handlerId===p.id&&l.mode==='carry'&&l.gathered))return false;
+  // Human thresholds: FoodLevelPercentageWantEat 0.3 × 0.8 (Hungry) or × 0.4
+  // (UrgentlyHungry); Need_Rest VeryTired 0.14.
+  // Each giver keeps its own threshold: the composite offer would also admit
+  // sleep by the timetable, which the caravan duty does not.
+  if(p.needCooldown>0)return false;
+  if(p.hunger<(g.phase==='loading'?24:12))offerFoodNeed300(w,p,ctx);
+  if(!p.need&&p.rest<14)offerSleeping300(w,p,ctx,true);
+  return p.need!==null;
+}
+export function groupPreparationPaused566(w:World,g:PreparingGroup):boolean {
+  if(w.schemaVersion<CARAVAN_PAUSE_SCHEMA_566||g.travelPreparation!==true)return false;
+  // A social fight is a mental state in Core (SocialFighting): it pauses too.
+  const crisis=g.memberIds.some(id=>{const q=w.pawns.find(p=>p.id===id);return !!q&&q.state!=='dead'&&(hasMentalBreak(q)||!!q.social?.fight);});
+  if(crisis&&!g.paused566){g.paused566=true;groupLog(w,'Formation de la caravane en pause : elle reprendra quand tout le monde sera remis de sa crise.');}
+  else if(!crisis&&g.paused566){
+    delete g.paused566;
+    if(!endGroupMemberJobs566(w,g)){groupLog(w,'Préparation annulée : la cargaison de travail ne peut pas être déposée sur la carte.');cancelGroupPreparation(w);return true;}
+    groupLog(w,'Vos colons reprennent la formation de la caravane.');
+  }
+  return crisis;
+}
+
+/** Schema 566: a member's mental state pauses a new formation instead of cancelling it. */
+/** Schema 566: a member of an engaged, unpaused formation follows the
+ * caravan duty only (Duties_Caravan.xml replaces MainColonistBehaviorCore):
+ * once its need is served, no ordinary work, care or recreation is planned. */
+export function formationMemberHold566(w:World,id:number):boolean {
+  if(w.schemaVersion<FORMATION_NEEDS_SCHEMA_566)return false;
+  const g=pawnWorldGroup(w,id)?.state??w.group;
+  return !!g&&'manifest'in g&&g.travelPreparation===true&&!g.paused566&&g.memberIds.includes(id);
+}
+export function crisisPausesGroup566(w:World,id:number):boolean {
+  if(w.schemaVersion<CARAVAN_PAUSE_SCHEMA_566)return false;
+  const g=pawnWorldGroup(w,id)?.state??w.group;
+  return !!g&&'manifest'in g&&g.travelPreparation===true;
+}
+
 /** Cancel only new local human intents. This small guard is also the final
  * tick boundary after social/danger producers; no manifest or departure runs. */
 export function reconcileGroupAdmission257(w:World):void {
@@ -158,6 +221,7 @@ export function reconcileGroupAdmission257(w:World):void {
     return;
   }
   const g=w.group;if(!g||!('manifest'in g)||!groupHasAdmission257(g))return;
+  if(groupPreparationPaused566(w,g))return;
   for(const id of g.memberIds){const member=w.pawns.find(p=>p.id===id),reason=member?groupMemberReason(w,member,true):'Un membre réel de la formation est absent.';
     if(reason){groupLog(w,`Préparation annulée : ${reason}`);cancelGroupPreparation(w);return;}
   }
@@ -168,13 +232,14 @@ export function reconcileGroupAdmission257(w:World):void {
 export function reconcileGroupPreparation(w:World):void {
   if(w.worldMaps&&!boundWorldGroup(w)){for(const g of localWorldGroups(w).slice().sort((a,b)=>a.state.id-b.state.id))withWorldGroup(w,g.state.id,reconcileGroupPreparation);return;}
   const g=w.group;if(!g||!('manifest' in g))return;
+  groupPreparationPaused566(w,g);
   reconcileGroupAdmission257(w);if(w.group!==g)return;
   reconcileGroupPackedHandoffs258(w,g);
   if(!validGroupBedrollLoadingField256(g,w,w.schemaVersion)){groupLog(w,'Préparation annulée : un couchage promis a changé ; les biens déjà détenus restent portés.');cancelGroupPreparation(w);return;}
   if(g.animalPreparation?.lines.some(l=>{const a=w.wildlife?.animals.find(a=>a.id===l.animalId);return !a||!!groupAnimalReason256(w,a,true);})){groupLog(w,'Préparation annulée : un animal ne peut plus suivre ; les originaux et les biens restent présents.');cancelGroupPreparation(w);return;}
   let pileIndex:Map<number,MaterialPile>|undefined;const currentPiles=()=>pileIndex??=new Map(w.piles.map(p=>[p.id,p]));
   if(!validLoadedGroupFreight258(g,currentPiles(),w.schemaVersion)){groupLog(w,'Préparation annulée : un bien déjà chargé a changé ; les possessions réelles restent conservées.');cancelGroupPreparation(w);return;}
-  if(mixedGroupProvisions(g)&&g.manifest.slice(0,g.cursor).some(line=>{if(line.item!=='pemmican')return false;const p=currentPiles().get(line.carriedPileId!);return !p||p.owner.type!=='inventory'||p.owner.pawnId!==line.carrierId||p.item!=='pemmican'||p.quantity!==line.quantity||!freshGroupProvision(p,w.tick);})){groupLog(w,'Préparation annulée : une provision déjà chargée n’est plus disponible ; les autres biens restent portés.');cancelGroupPreparation(w);return;}
+  if(mixedGroupProvisions(g)&&g.manifest.slice(0,g.cursor).some(line=>{if(line.item!=='pemmican')return false;const p=currentPiles().get(line.carriedPileId!);return !p||p.owner.type!=='inventory'||p.owner.pawnId!==(w.schemaVersion>=PARALLEL_LOADING_SCHEMA_566&&line.deliveredToAnimal?line.animalCarrierId:line.carrierId)||p.item!=='pemmican'||p.quantity!==line.quantity||!freshGroupProvision(p,w.tick);})){groupLog(w,'Préparation annulée : une provision déjà chargée n’est plus disponible ; les autres biens restent portés.');cancelGroupPreparation(w);return;}
   const future=new Map<number,{item:MaterialPile['item'];quantity:number}>();
   for(let i=g.cursor;i<g.manifest.length;i++){
     const line=g.manifest[i]!,old=future.get(line.pileId);

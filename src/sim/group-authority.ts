@@ -13,6 +13,10 @@ import {isSchema256Or257} from './schema-compatibility-257.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
 import {groupCaravanUnitMass256} from './group-caravan-mass-256.ts';
 import {previewGroupAnimals256,releaseGroupAnimals256,groupAnimalReason256} from './group-animal-formation-256.ts';
+import {animalNavigation,animalPassesFences} from './wildlife-navigation.ts';
+import {animalSpecies} from './animal-species.ts';
+import {actualAnimalName256} from './starting-pet-state-256.ts';
+import type {WildAnimal} from './wildlife-state.ts';
 import {setGroupCaravanCarrySick256} from './group-caravan-carry-256.ts';
 import {validCaravanBedrollPacks256} from './group-bedroll-capture-256.ts';
 import {previewGroupBedrollLoading256} from './group-bedroll-loading-256.ts';
@@ -61,7 +65,7 @@ export function groupMemberReason(w:World,p:Pawn,preparing=false):string|undefin
   if(w.scout||w.commercialTrip)return 'Terminez le voyage individuel en cours.';
   // Absence of travelPreparation is the old engaged formation contract, even
   // after a neutral schema migration. Only a real new256 start owns this flag.
-  if(admission)return groupHumanAdmissionReason257(w,p,!w.group)??(w.group&&'manifest'in w.group&&!w.group.humanPreparation?.releaseIds.includes(p.id)&&(scoutActiveTask(p)||p.deepWork||p.openCasket||p.medicalSleep)?'Une nouvelle activité concurrente réserve cette personne.':undefined);
+  if(admission)return groupHumanAdmissionReason257(w,p,!w.group)??(w.group&&'manifest'in w.group&&!w.group.humanPreparation?.releaseIds.includes(p.id)&&(scoutActiveTask(p,w.schemaVersion>=566)||p.deepWork||p.openCasket||p.medicalSleep)?'Une nouvelle activité concurrente réserve cette personne.':undefined);
   const current=w.group,prospective=isSchema256Or257(w.schemaVersion)&&(current&&'manifest'in current?current.travelPreparation===true:!preparing&&!current);
   if(!prospective&&p.age&&biologicalYears(p.age)<18)return 'Le groupe accepte actuellement des adultes.';
   const reason=prospective?collectiveMobilePreparationReason256(w,p):scoutPreparationReason(w,p,w.schemaVersion<255&&!w.expeditionSite,w.schemaVersion>=GROUP_PROVISIONS_SCHEMA&&(!preparing||!!w.group&&mixedGroupProvisions(w.group)));if(reason)return reason;
@@ -174,8 +178,27 @@ export function previewFormation(w:World,ids:readonly number[],sources:readonly 
     if(!cell)return {kind:'refused' as const,reason:'Tous les membres doivent disposer d’une sortie accessible.'};
     edgeUsed.add(cell.z*w.width+cell.x);exits.push({pawnId:p.id,cell:{...cell}});
   }
+  const roamer=w.schemaVersion>=ROAMER_REACH_SCHEMA_566?roamerCannotReachSpots566(w,animal.animals,meeting,exits,rendezvous):undefined;
+  if(roamer)return {kind:'refused' as const,reason:`${animalName566(roamer)} ne peut atteindre ni le point de rassemblement ni la sortie, même mené par un colon.`};
   return {kind:'ready' as const,loading,route,rendezvous,meeting,exits,bedrollLoading,animalPreparation:animal.preparation,...human?.ok?{humanPreparation:human.preparation}:{}};
 }
+/** Schema 566 (Dialog_FormCaravan.TryFormAndSendCaravan, CaravanRoamerCannotReachSpots,
+ * GatherAnimalsAndSlavesForCaravanUtility.CanRoperTakeAnimalToDest): a roamer
+ * (fence-blocked pen animal) is refused when, led by a colonist, it cannot reach
+ * the packing spot and the exit. Led, it passes gates and doors but never fences
+ * (Pawn.ShouldAvoidFences); a lord pawn ignores allowed areas. */
+export const ROAMER_REACH_SCHEMA_566=566;
+function roamerCannotReachSpots566(w:World,animals:readonly WildAnimal[],meeting:readonly {cell:Cell}[],exits:readonly {cell:Cell}[],rendezvous:Cell):WildAnimal|undefined {
+  const roamers=animals.filter(a=>!animalPassesFences(a)&&a.state!=='downed');if(!roamers.length)return;
+  // Led, it opens its colony's doors and gates but never crosses a fence: the
+  // domestic hauler's planning search, without allowed areas.
+  const nav=animalNavigation(w,false,false,undefined,false,undefined,()=>undefined);
+  const near=(c:Cell)=>{const out:Cell[]=[];for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++)out.push({x:c.x+dx,z:c.z+dz});return out;};
+  for(const a of roamers){const search=nav.haulSearch(a),at=(goals:Cell[])=>goals.some(c=>c.x===a.x&&c.z===a.z||search.canReach(c));
+    if(!at(near(rendezvous))&&!meeting.some(m=>at(near(m.cell)))||!at(exits.map(e=>e.cell)))return a;}
+  return;
+}
+const animalName566=(a:WildAnimal):string=>actualAnimalName256(a)??animalSpecies(a.species).label;
 export function previewGroupFormation(w:World,ids:readonly number[],sources:readonly CommercialBuyLine[],destination:number,packedIds:readonly number[]=[],animalIds:readonly number[]=[],retreat261=false):GroupFormationPreview {
   const p=previewFormation(w,ids,sources,destination,packedIds,animalIds,retreat261);if(p.kind!=='ready')return {ok:false,reason:p.kind==='deferred'?'La préparation attend une nouvelle tentative.':p.reason};
   const mass=viewMass(p.loading.mass,p.loading.capture.items,w.tick,w.schemaVersion>=GROUP_PROVISIONS_SCHEMA);
@@ -231,6 +254,9 @@ export function cancelGroupPreparation(w:World):void {
     // A danger owner may already have replaced the formation path this tick.
     // Its route, captured edge, strike and recovery belong to that activity.
     if(p.flee||p.melee||p.shooting||p.burning||p.bombRefuge||p.heatRefuge)continue;
+    // Schema 566: a member already busy with its own job (a paused formation
+    // lets it work, dress or eat) keeps that job's route and state.
+    if(w.schemaVersion>=566&&(p.equipmentTask||p.need||p.haul||p.jobId!==null||p.cooking||p.tend||p.feed||p.ward||p.rescue||p.recreation?.task||p.mental?.crisis))continue;
     p.path=[];p.planCooldown=0;if(!['dead','downed'].includes(p.state))p.state='idle';
   }
   if('manifest'in g)releaseGroupAnimals256(w,g);

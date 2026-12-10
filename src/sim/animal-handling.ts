@@ -1,4 +1,5 @@
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
+import {formingCaravanAnimalIds566} from './forming-caravan-566.ts';
 import {pileById,appendPileEntries,splicePileEntries} from './pile-identity-directory.ts';
 import {processReleaseWild364,releaseWildHolding364,type ReleaseWildTask364} from './execute-release-364.ts';
 import {assignPileOwner} from './pile-index.ts';
@@ -107,14 +108,16 @@ export function animalHandlingHolding(w:World,id:number):boolean {
 export function handlingWanted(w:World,p:Pawn,animalId?:number):boolean {
   if(!handlerAvailable(p))return false;
   const reserve=w.schemaVersion>=TRAINING_RESERVE_SCHEMA_533;
-  return !!w.wildlife?.animals.some(a=>(animalId===undefined||a.id===animalId)&&allowedAreaAllows(w,p,a)&&animalAvailable(a)&&!animalClaimed(w,a.id,animalId===undefined?undefined:p.id)
+  const forming=formingCaravanAnimalIds566(w);
+  return !!w.wildlife?.animals.some(a=>(animalId===undefined||a.id===animalId)&&allowedAreaAllows(w,p,a)&&animalAvailable(a)&&!forming?.has(a.id)&&!animalClaimed(w,a.id,animalId===undefined?undefined:p.id)
     &&(animalTrainingLesson282(w,p,a,reserve)!==undefined||trainableAt(w,a)||tameableAt(w,a,p)));
 }
 export interface HandlingProposal { task:AnimalHandlingTask; path:Cell[]; target:Cell }
 export function handlingProposal(w:World,p:Pawn,reach:Reachability,animalId?:number):HandlingProposal|undefined {
   if(!handlingWanted(w,p,animalId))return;
   const reserve=w.schemaVersion>=TRAINING_RESERVE_SCHEMA_533;
-  const animals=w.wildlife!.animals.filter(a=>(animalId===undefined||a.id===animalId)&&allowedAreaAllows(w,p,a)&&animalAvailable(a)&&!animalClaimed(w,a.id,animalId===undefined?undefined:p.id)
+  const forming=formingCaravanAnimalIds566(w);
+  const animals=w.wildlife!.animals.filter(a=>(animalId===undefined||a.id===animalId)&&allowedAreaAllows(w,p,a)&&animalAvailable(a)&&!forming?.has(a.id)&&!animalClaimed(w,a.id,animalId===undefined?undefined:p.id)
     &&(animalTrainingLesson282(w,p,a,reserve)!==undefined||trainableAt(w,a)||tameableAt(w,a,p)))
     .sort((a,b)=>(a.x-p.x)**2+(a.z-p.z)**2-((b.x-p.x)**2+(b.z-p.z)**2)||a.id-b.id);
   const sources=()=>w.piles.filter(i=>i.kind==='food'&&eggAllowedForPlayer256(i)&&(w.schemaVersion>=256||handlingFoodCollectable(w,i.item))&&i.owner.type==='ground'&&allowedAreaAllows(w,p,i.owner))

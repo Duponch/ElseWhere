@@ -4,7 +4,7 @@ import {notifyDuckFlightJob256} from './duck-flight-runtime-256.ts';
 import {prospectiveHuman259} from './group-human-admission-259.ts';
 import {healthRandom} from './health.ts';
 import {cancelGroupPreparation} from './group-authority.ts';
-import {captureGroupMass} from './group-capture.ts';
+import {captureGroupMass,formationHeldPile566} from './group-capture.ts';
 import {groupCaravanPileMass256} from './group-caravan-mass-256.ts';
 import type {World,Pawn,Cell} from './types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
@@ -45,7 +45,10 @@ export function previewGroupAnimals256(w:World,ids:readonly number[],members:rea
  if(!ids.length)return {kind:'ready',animals:[]};if(w.schemaVersion<256||!members.length||new Set(ids).size!==ids.length)return {kind:'refused',reason:'Sélection animale invalide.'};
  const animals:WildAnimal[]=[],lines:GroupAnimalPreparationLine256[]=[],carriers=new Set<number>();
  for(const id of ids){const a=w.wildlife?.animals.find(a=>a.id===id);if(!Number.isSafeInteger(id)||id<1||id>=w.nextId||!a)return {kind:'refused',reason:'Animal original absent.'};const reason=groupAnimalFormationReason259(w,a);if(reason)return {kind:'refused',reason};
-  const carry=a.state==='downed'||animalBody(a).capacities.moving<=0,handler=members.find(p=>(!carry||!carriers.has(p.id))&&reachable(p,a));if(!handler)return {kind:'refused',reason:'Un conducteur accessible est requis pour chaque animal ; chaque patient doit avoir son propre porteur.'};
+  // Schema 566 (LordToil_PrepareCaravan_GatherAnimals): every colonist
+  // gathers animals; the least busy reachable member leads the next one.
+  const order=w.schemaVersion>=566?[...members].sort((x,y)=>lines.filter(l=>l.handlerId===x.id).length-lines.filter(l=>l.handlerId===y.id).length):members;
+  const carry=a.state==='downed'||animalBody(a).capacities.moving<=0,handler=order.find(p=>(!carry||!carriers.has(p.id))&&reachable(p,a));if(!handler)return {kind:'refused',reason:'Un conducteur accessible est requis pour chaque animal ; chaque patient doit avoir son propre porteur.'};
   if(carry)carriers.add(handler.id);animals.push(a);lines.push({animalId:id,handlerId:handler.id,mode:carry?'carry':'lead',gathered:false});
  }
  return {kind:'ready',animals,preparation:{revision:1,lines}};
@@ -79,12 +82,20 @@ export function syncAllGroupCarriedAnimals256(w:World):void {
 }
 /** Runs inside the existing human group intent, before meeting/loading/exit.
  * No waypoint or carrying link is acquired until both original edges finish. */
+/** Schema 566: gathered animals wait at the meeting point during loading. */
+export const GATHERED_ANIMALS_WAIT_SCHEMA_566=566;
 export function processGroupAnimalHandler256(w:World,g:PreparingGroup,p:Pawn,ctx:NeedContext):boolean {
  const lines=g.animalPreparation?.lines.filter(l=>l.handlerId===p.id)??[];for(const line of lines){const a=w.wildlife?.animals.find(a=>a.id===line.animalId);if(!a||groupAnimalReason256(w,a,true)||line.mode==='lead'&&(a.state==='downed'||animalBody(a).capacities.moving<=0)){cancelGroupPreparation(w);return true;}
   if(!line.gathered){if(!finished(w,p)||p.moveCooldown>0)return true;if(!slaughterContact(w,p,a)){ctx.move(a,false);return true;}if(!finished(w,a))return true;
    delete a.animalThermalRefuge288;line.gathered=true;notifyDuckFlightJob256(w,a,'other',()=>healthRandom(w));a.path=[];delete a.animalRest;delete a.meal;if(line.mode==='carry')syncGroupCarriedAnimals256(w,p);
   }
   if(line.mode==='carry')syncGroupCarriedAnimals256(w,p);
+  else if(w.schemaVersion>=GATHERED_ANIMALS_WAIT_SCHEMA_566){
+   // Schema 566: while the items are gathered the animal waits at the meeting
+   // point and its handler loads freely; otherwise a handler too far from
+   // its animal walks back to it (Core ropers go to the animal).
+   if(g.phase!=='loading'&&Math.hypot(p.x-a.x,p.z-a.z)>8){if(!finished(w,p)||p.moveCooldown>0)return true;ctx.move(a,false);return true;}
+  }
   else if(Math.hypot(p.x-a.x,p.z-a.z)>8){p.path=[];p.state='idle';return true;}
  }return false;
 }
@@ -94,8 +105,13 @@ export interface GroupAnimalMove256 {route(a:WildAnimal,goals:Cell[]):Cell[]|nul
 export function processGroupAnimalOnMap256(w:World,a:WildAnimal,c:GroupAnimalMove256):boolean {
  const held=groupAnimalPreparation(w,a.id);if(!held||a.burning||a.flee||a.threat||a.retaliation||a.strike||a.stun||a.manhunter||(a.health?.foodPoisoning?.vomit||a.health?.cryptosleepSickness?.vomit||a.health?.toxicBuildup?.vomit||a.health?.toxicBuildup?.vomitRequestedAt!==undefined))return false;const {line}=held,p=w.pawns.find(p=>p.id===line.handlerId);if(!p)return false;
  if(!line.gathered)return true;if(a.state==='downed'&&line.mode==='lead')return true;if(line.mode==='carry'){syncGroupCarriedAnimals256(w,p);return true;}
- if(!finished(w,a))return true;if(Math.hypot(a.x-p.x,a.z-p.z)<=1.5){a.path=[];a.state='idle';return true;}
- const goals:Cell[]=[];for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){const cell={x:p.x+dx,z:p.z+dz};if(c.free(cell))goals.push(cell);}
+ if(!finished(w,a))return true;
+ // Schema 566 (LordToil_PrepareCaravan_GatherItems): a gathered animal waits
+ // at the meeting point (PrepareCaravan_Wait) while the colonists load.
+ const wait=w.schemaVersion>=GATHERED_ANIMALS_WAIT_SCHEMA_566&&held.group.phase==='loading';
+ const target:Cell=wait?held.group.rendezvous:p,radius=wait?2:1;
+ if(wait?Math.max(Math.abs(a.x-target.x),Math.abs(a.z-target.z))<=radius:Math.hypot(a.x-p.x,a.z-p.z)<=1.5){a.path=[];a.state='idle';return true;}
+ const goals:Cell[]=[];for(let dz=-radius;dz<=radius;dz++)for(let dx=-radius;dx<=radius;dx++){const cell={x:target.x+dx,z:target.z+dz};if(c.free(cell))goals.push(cell);}
  if(a.path.length){const end=a.path[a.path.length-1]!;if(!goals.some(c=>c.x===end.x&&c.z===end.z))a.path=[];}
  if(!a.path.length){const route=c.route(a,goals);if(route===null)return true;if(!route)return true;a.path=route;}
  if(a.path.length)c.move(a);return true;
@@ -111,7 +127,7 @@ export function processGroupAnimalDelivery256(w:World,g:PreparingGroup,p:Pawn,ct
  const line=g.manifest.slice(0,g.cursor).find(l=>l.animalCarrierId!==undefined&&!l.deliveredToAnimal&&l.carrierId===p.id);if(!line)return false;
  const a=w.wildlife?.animals.find(a=>a.id===line.animalCarrierId),pile=w.piles.find(i=>i.id===line.carriedPileId);if(!a||groupAnimalReason256(w,a,true)||!pile||pile.owner.type!=='inventory'||pile.owner.pawnId!==p.id||pile.item!==line.item||pile.quantity!==line.quantity){cancelGroupPreparation(w);return true;}
  if(!finished(w,p)||p.moveCooldown>0)return true;if(!slaughterContact(w,p,a)){ctx.move(a,false);return true;}if(!finished(w,a))return true;
- const allAnimals=g.animalPreparation!.lines.map(l=>w.wildlife!.animals.find(a=>a.id===l.animalId)!),ids=new Set([...g.memberIds,...allAnimals.map(a=>a.id)]),items=w.piles.filter(p=>'pawnId'in p.owner&&ids.has(p.owner.pawnId)),mass=captureGroupMass(w.pawns.filter(p=>g.memberIds.includes(p.id)),items,!!g.freight,w.schemaVersion,w.packed.filter(p=>p.owner.type==='inventory'&&ids.has(p.owner.pawnId)),allAnimals),carrier=mass?.carriers.find(p=>p.pawnId===a.id),unit=groupCaravanPileMass256(pile,!!g.freight,w.schemaVersion);if(!carrier||unit===undefined||carrier.grams+pile.quantity*unit>carrier.capacityGrams){cancelGroupPreparation(w);return true;}
+ const allAnimals=g.animalPreparation!.lines.map(l=>w.wildlife!.animals.find(a=>a.id===l.animalId)!),ids=new Set([...g.memberIds,...allAnimals.map(a=>a.id)]),items=w.piles.filter(p=>'pawnId'in p.owner&&ids.has(p.owner.pawnId)&&!formationHeldPile566(w,p)),mass=captureGroupMass(w.pawns.filter(p=>g.memberIds.includes(p.id)),items,!!g.freight,w.schemaVersion,w.packed.filter(p=>p.owner.type==='inventory'&&ids.has(p.owner.pawnId)),allAnimals),carrier=mass?.carriers.find(p=>p.pawnId===a.id),unit=groupCaravanPileMass256(pile,!!g.freight,w.schemaVersion);if(!carrier||unit===undefined||carrier.grams+pile.quantity*unit>carrier.capacityGrams){cancelGroupPreparation(w);return true;}
  assignPileOwner(pile,{type:'inventory',pawnId:a.id});line.deliveredToAnimal=true;p.path=[];p.state='idle';return true;
 }
 export const pendingGroupAnimalDeliveries256=(g:PreparingGroup):boolean=>g.manifest.slice(0,g.cursor).some(l=>l.animalCarrierId!==undefined&&!l.deliveredToAnimal);

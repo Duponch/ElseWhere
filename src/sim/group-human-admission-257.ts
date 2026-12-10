@@ -51,12 +51,17 @@ function groupHumanAdmissionReasonCore257(w:World,p:Pawn,newIntent261:boolean,sa
  // Mobilisation by itself (including its ordinary movement queue) is allowed.
  // A drafted service/physical-care owner is outside this narrow admission.
  const draftedService=p.tend||p.feed||p.ward||p.surgery||p.surgeryRequest||p.rescue||p.animalRescue||p.animalHandling||p.animalCare||p.animalFeed||p.firefighting||p.haul||p.equipmentTask||p.orders.active;
- if(p.draft&&(!retainedDraft||!groupFreeHuman257(p)||draftedService)||p.mental?.crisis||p.social?.fight||p.burning||p.flee||p.tactics||p.melee||p.shooting?.order||p.shooting?.stance||p.bombRefuge||p.heatRefuge)return 'Terminez la réaction, le combat ou la mobilisation engagée avant la formation.';
+ // Schema 566: an engaged formation keeps a member through a passing
+ // physical state (Core keeps the pawn in its lord and resumes its duty).
+ const engaged566=!newIntent261&&w.schemaVersion>=566;
+ if(p.draft&&(!retainedDraft||!groupFreeHuman257(p)||draftedService)||p.mental?.crisis||p.social?.fight||!engaged566&&(p.burning||p.flee||p.bombRefuge||p.heatRefuge)||p.tactics||p.melee||p.shooting?.order||p.shooting?.stance)return 'Terminez la réaction, le combat ou la mobilisation engagée avant la formation.';
  const h=p.health;
- if(h&&(h.foodPoisoning?.vomit||h.cryptosleepSickness?.vomit||h.flu?.vomit||h.immuneDiseases?.malaria?.vomit||h.toxicBuildup?.vomit||h.toxicBuildup?.vomitRequestedAt!==undefined))return 'L’épisode physique de vomissement doit se terminer.';
+ if(!engaged566&&h&&(h.foodPoisoning?.vomit||h.cryptosleepSickness?.vomit||h.flu?.vomit||h.immuneDiseases?.malaria?.vomit||h.toxicBuildup?.vomit||h.toxicBuildup?.vomitRequestedAt!==undefined))return 'L’épisode physique de vomissement doit se terminer.';
  if(p.surgery||p.surgeryRequest||p.rescue?.phase==='carry'||p.animalRescue?.phase==='carry'||w.pawns.some(q=>q!==p&&(q.rescue?.patientId===p.id||q.tend?.patientId===p.id||q.feed?.patientId===p.id||q.ward?.patientId===p.id||q.surgery?.patientId===p.id)))return 'Un soin ou transport physique encore engagé réserve cette personne.';
- if(p.collapsePending&&p.state!=='downed')return 'L’effondrement physique engagé doit se terminer avant la formation.';
- if(p.equipmentDropPending||p.interruptedCargo||p.transitExit||(p.stun?.untilCore??0)>w.tick*10||!savedStagger297&&(p.stagger?.untilCore??0)>w.tick*10)return 'Terminez la restitution ou la réaction physique en cours.';
+ // Schema 566: an engaged formation waits for a member collapsed from
+ // exhaustion (Core keeps the pawn in its lord); a new one still refuses it.
+ if(p.collapsePending&&p.state!=='downed'&&!engaged566)return 'L’effondrement physique engagé doit se terminer avant la formation.';
+ if(!engaged566&&(p.equipmentDropPending||p.interruptedCargo||p.transitExit||(p.stun?.untilCore??0)>w.tick*10||!savedStagger297&&(p.stagger?.untilCore??0)>w.tick*10))return 'Terminez la restitution ou la réaction physique en cours.';
  if(p.state!=='downed'&&!groupHumanMobile257(p))return 'La personne doit être autonome ou admise comme passager à terre.';
  return undefined;
 }
@@ -76,7 +81,7 @@ export function previewGroupHumanPreparation257(w:World,members:readonly Pawn[],
   passengers.push({pawnId:p.id,carrierId:carrier.id,phase:'approach',...autoCapturePatient259(w,p)?{captureOnPickup259:true as const}:{}});
  }
  const undraftIds=(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion))))?members.filter(p=>p.draft).map(p=>p.id):[];
- return {ok:true,preparation:{revision:1,...undraftIds.length?{undraftIds261:undraftIds}:{},releaseIds:members.filter(p=>undraftIds.includes(p.id)||scoutActiveTask(p)||p.deepWork||p.openCasket||p.medicalSleep||p.path.length||p.moveCooldown>0||(p.motion?.end??0)>w.tick||w.piles.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id)||w.packed.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id)).map(p=>p.id),passengers}};
+ return {ok:true,preparation:{revision:1,...undraftIds.length?{undraftIds261:undraftIds}:{},releaseIds:members.filter(p=>undraftIds.includes(p.id)||scoutActiveTask(p)||p.deepWork||p.openCasket||p.medicalSleep||w.schemaVersion>=566&&'idleWander300'in p||p.path.length||p.moveCooldown>0||(p.motion?.end??0)>w.tick||w.piles.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id)||w.packed.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id)).map(p=>p.id),passengers}};
 }
 
 /** All selected edges finish before any ordinary work is interrupted. A new
@@ -101,6 +106,31 @@ export function releaseGroupHumanWork257(w:World,g:PreparingGroup,preflight:()=>
  // Every drop and every task owner was preflighted before the first write.
  for(const p of members as Pawn[]){clearQueuedOrders(w,p);delete p.priorityWork;if(!releaseWork(w,p,drops))throw Error('Preflighted formation work release changed');p.planCooldown=0;p.needCooldown=0;}
  prep.releaseIds=[];return 'ready';
+}
+
+/** Schema 566: passing physical states during which an engaged formation
+ * hands its member to the ordinary engine without cancelling. */
+export function formationPassingState566(w:World,p:Pawn):boolean {
+ const h=p.health;
+ return !!(p.collapsePending||p.equipmentDropPending||p.interruptedCargo||p.transitExit||p.burning||p.flee||p.bombRefuge||p.heatRefuge
+  ||(p.stun?.untilCore??0)>w.tick*10||(p.stagger?.untilCore??0)>w.tick*10
+  ||h&&(h.foodPoisoning?.vomit||h.cryptosleepSickness?.vomit||h.flu?.vomit||h.immuneDiseases?.malaria?.vomit||h.toxicBuildup?.vomit||h.toxicBuildup?.vomitRequestedAt!==undefined));
+}
+
+/** Schema 566 (LordJob_FormAndSendCaravan, Unpause transition,
+ * TransitionAction_EndAllJobs): when the formation resumes, every member ends
+ * the job it took during the pause. Work cargos are dropped on the actual map
+ * after one preflight of all drops; false leaves every task untouched. */
+export function endGroupMemberJobs566(w:World,g:PreparingGroup):boolean {
+ const members=g.memberIds.map(id=>w.pawns.find(p=>p.id===id)).filter((p):p is Pawn=>!!p&&p.state!=='dead'&&p.state!=='downed');
+ const busy=members.filter(p=>scoutActiveTask(p)||p.deepWork||p.openCasket||p.medicalSleep||'idleWander300'in p||p.path.length>0||w.piles.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id)||w.packed.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id));
+ const active=w.party292?.active,ids=new Set(g.memberIds),partyMember=!!active&&(ids.has(active.organizerId)||active.members.some(m=>ids.has(m.pawnId)));
+ if(!busy.length&&!partyMember)return true;
+ const drops=planPawnDrops(w,new Set(busy.map(p=>p.id)));if(!drops)return false;
+ let party:ReturnType<typeof preparePartyRelease292>|undefined;
+ if(partyMember){try{party=preparePartyRelease292(w,ids,{finish:ids.has(active!.organizerId)});}catch{return false;}if(!party.current())return false;party.commit();}
+ for(const p of busy){clearQueuedOrders(w,p);delete p.priorityWork;if(!releaseWork(w,p,drops))throw Error('Preflighted formation work release changed');p.path=[];p.state='idle';p.planCooldown=0;p.needCooldown=0;}
+ return true;
 }
 
 /** Body relationship only: both actual human owners remain on their map. */
@@ -188,7 +218,10 @@ export function validGroupHumanPreparation257(value:unknown,w:World,g:PreparingG
  const undraft=Object.hasOwn(value,'undraftIds261')?value.undraftIds261:undefined;
  if(Object.hasOwn(value,'undraftIds261')&&((version!==261&&(Number(version)!==262&&!isSchema263OrLater(Number(version))))||!dense(undraft)||!undraft.length||undraft.some(id=>!Number.isSafeInteger(id)||!g.memberIds.includes(id as number))||new Set(undraft).size!==undraft.length))return false;
  const ids=new Set(g.memberIds),pawns=new Map(w.pawns.map(p=>[p.id,p])),released=new Set<number>(),patients=new Set<number>(),carrying=new Set<number>();
- const members=g.memberIds.map(id=>pawns.get(id));if(!referencesOnly&&(members.some(p=>!p||!!groupHumanAdmissionReasonCore257(w,p,Array.isArray(undraft)&&undraft.includes(p.id),savedStaggerInCurrentFineWindow297(w,p,version)))||!members.some(p=>groupFreeHuman257(p!)&&groupHumanMobile257(p!))))return false;
+ // Schema 566: a formation paused by a member's mental state lets every member
+ // follow its ordinary behaviour; admissions are examined again on resume.
+ const paused566=version>=566&&g.paused566===true;
+ const members=g.memberIds.map(id=>pawns.get(id));if(!referencesOnly&&(members.some(p=>!p||!paused566&&!!groupHumanAdmissionReasonCore257(w,p,Array.isArray(undraft)&&undraft.includes(p.id),savedStaggerInCurrentFineWindow297(w,p,version)))||!paused566&&!members.some(p=>groupFreeHuman257(p!)&&groupHumanMobile257(p!))))return false;
  for(const id of value.releaseIds){if(!Number.isSafeInteger(id)||!ids.has(id as number)||released.has(id as number))return false;released.add(id as number);}
  if(released.size&&g.phase!=='gathering')return false;
  if(!referencesOnly&&Array.isArray(undraft)&&undraft.some(id=>!pawns.get(id as number)?.draft))return false;
@@ -204,5 +237,5 @@ export function validGroupHumanPreparation257(value:unknown,w:World,g:PreparingG
   if(row.phase==='waiting'){const exit=g.exits.find(e=>e.pawnId===p.id)?.cell;if(!exit||!same(p,exit)||!settled(w,p))return false;}
  }
  if(value.passengers.some(row=>patients.has((row as {carrierId:number}).carrierId)))return false;
- return referencesOnly||members.every(p=>(p!.state!=='downed'||patients.has(p!.id))&&(released.has(p!.id)||!scoutActiveTask(p!)&&!p!.deepWork&&!p!.openCasket&&!p!.medicalSleep));
+ return referencesOnly||members.every(p=>(p!.state!=='downed'||patients.has(p!.id))&&(paused566||released.has(p!.id)||!scoutActiveTask(p!,version>=566)&&!p!.deepWork&&!p!.openCasket&&!p!.medicalSleep));
 }

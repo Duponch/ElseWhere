@@ -24,6 +24,7 @@ import type { WildAnimal } from './wildlife-state.ts';
 import { animalServiceIds } from './animal-rest-state.ts';
 import {animalServiceDecisionCandidates379} from './source-reservation-candidates-379.ts';
 import {animalById379} from './animal-identity-directory-379.ts';
+import {formingCaravanAnimalIds566} from './forming-caravan-566.ts';
 
 /** Core 1.6.4871 nominal quantities/intervals, converted to Lisière's 6,000-tick day. */
 export const ANIMAL_PRODUCTS = Object.freeze({
@@ -59,7 +60,7 @@ export const productHandlerAvailable=(p:Pawn):boolean=>{
   if(!isColonist(p)||workPriority(p,'handle')===0||p.draft||p.mental?.crisis||p.flee||p.interruptedCargo||medicalWorkRefusal(p))return false;
   const body=pawnBody(p).capacities;return body.moving>0&&body.manipulation>0;
 };
-const claimed=(world:World)=>{const ids=new Set<number>();for(const p of animalServiceDecisionCandidates379(world)??world.pawns)for(const id of animalServiceIds(p))ids.add(id);return ids;};
+const claimed=(world:World)=>{const ids=new Set<number>();for(const p of animalServiceDecisionCandidates379(world)??world.pawns)for(const id of animalServiceIds(p))ids.add(id);for(const id of formingCaravanAnimalIds566(world)??[])ids.add(id);return ids;};
 export function productWanted(world:World,pawn:Pawn):boolean {
   if(!productHandlerAvailable(pawn))return false;
   let reserved:Set<number>|undefined;

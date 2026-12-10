@@ -7,6 +7,7 @@ import type {WildAnimal} from './wildlife-state.ts';
 import {validGroupBedrollLoadingField256} from './group-bedroll-loading-256.ts';
 import type {PackedFurniture} from './furniture-rules.ts';
 import {validCaravanBedrollPacks256} from './group-bedroll-capture-256.ts';
+import {formationPassingState566} from './group-human-admission-257.ts';
 import {planetTile} from './planet-geography-256.ts';
 import {groupCaravanPileMass256} from './group-caravan-mass-256.ts';
 import {SCHEMA_VERSION} from './types.ts';
@@ -18,6 +19,12 @@ import type { GroupState, GroupDepartureBaseline } from './group-state.ts';
 import { GROUP_MAX_MEMBERS } from './group-state.ts';
 import type { Cell, MaterialPile, Pawn, World } from './types.ts';
 
+/** Schema 566: in an engaged formation, the meal a member holds while it
+ * eats (or a cargo held through a passing state) is not caravan cargo. */
+export function formationHeldPile566(w:World,pile:MaterialPile,owner=w.pawns.find(p=>'pawnId'in pile.owner&&p.id===pile.owner.pawnId)):boolean {
+  if(w.schemaVersion<566||pile.owner.type!=='pawn'||!owner||!w.group||!('manifest'in w.group)||w.group.travelPreparation!==true)return false;
+  return owner.need?.kind==='eat'&&owner.need.carryPileId===pile.id||formationPassingState566(w,owner);
+}
 export type PreparingGroup=Extract<GroupState,{memberIds:number[];manifest:unknown}>;
 export type AwayGroup=Extract<GroupState,{members:Pawn[]}>;
 export interface GroupMassCapture {
@@ -101,10 +108,12 @@ export function captureGroupCandidates(world:World,memberIds:readonly number[],a
   const animals:WildAnimal[]=[];if(animalIds.length){if(world.schemaVersion<256||new Set(animalIds).size!==animalIds.length)return fail('animals');for(const id of animalIds){const a=world.wildlife?.animals.find(a=>a.id===id);if(!a||(world.group?groupAnimalReason256(world,a,true):groupAnimalFormationReason259(world,a)))return fail('animal-owner');animals.push(a);}}
   const ids=new Set([...memberIds,...animalIds]);
   if(authority.requireResident!==false&&!world.pawns.some(p=>!ids.has(p.id)&&authority.residentCapable(world,p)))return fail('resident');
+  // Schema 566: in an engaged formation, the meal a member holds while it
+  // eats (or a cargo held through a passing state) is not caravan cargo.
   const sources=new Map<number,MaterialPile>(),items:MaterialPile[]=[];
   for(const pile of world.piles){
     if(sources.has(pile.id))return fail('duplicate-map-pile');sources.set(pile.id,pile);
-    if(possession(pile,ids)){if(!allowedOwner(pile)){const releasing=world.schemaVersion>=257&&(!world.group||'manifest'in world.group&&world.group.humanPreparation?.releaseIds.includes('pawnId'in pile.owner?pile.owner.pawnId:-1));if(pile.owner.type==='pawn'&&releasing)continue;return fail('temporary-cargo');}items.push(pile);}
+    if(possession(pile,ids)){if(!allowedOwner(pile)){const releasing=world.schemaVersion>=257&&(!world.group||'manifest'in world.group&&world.group.humanPreparation?.releaseIds.includes('pawnId'in pile.owner?pile.owner.pawnId:-1));if(pile.owner.type==='pawn'&&releasing)continue;if(formationHeldPile566(world,pile,map.get('pawnId'in pile.owner?pile.owner.pawnId:-1)))continue;return fail('temporary-cargo');}items.push(pile);}
   }
   const packed=world.packed.filter(p=>'pawnId'in p.owner&&ids.has(p.owner.pawnId)&&!(world.schemaVersion>=257&&p.owner.type==='pawn'&&(!world.group||'manifest'in world.group&&world.group.humanPreparation?.releaseIds.includes(p.owner.pawnId))));if(packed.length&&(world.schemaVersion<256||!validCaravanBedrollPacks256(packed,[...members,...animals],world.nextId,world.schemaVersion,world.tick)))return fail('packed-cargo');
   const exitReason=groupExitAuthorityReason259(world,members,items,animals);if(exitReason)return fail(exitReason);

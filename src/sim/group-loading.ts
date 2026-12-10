@@ -33,6 +33,8 @@ export type GroupLoadingPreview=
 /** Real owners/catalogue only; pure, no IDs/reservations/RNG consumed.
  * Explicit local greedy policy: least current grams thenID, fill that carrier
  * by a batch, then choose again. It is not per-unit load balancing. */
+/** Schema 566: lines for a pack animal are spread over the members. */
+export const PARALLEL_LOADING_SCHEMA_566=566;
 export function previewGroupLoading(world:World,memberIds:readonly number[],lines:readonly CommercialBuyLine[],authority:GroupFormationAuthority,animalIds:readonly number[]=[]):GroupLoadingPreview {
   if(lines.length>(world.schemaVersion>=256?world.piles.length:GROUP_MAX_SOURCES)||new Set(lines.map(l=>l.pileId)).size!==lines.length
     ||lines.some(l=>!Number.isSafeInteger(l.pileId)||l.pileId<1||!Number.isSafeInteger(l.quantity)||l.quantity<1))return fail('lines');
@@ -40,6 +42,7 @@ export function previewGroupLoading(world:World,memberIds:readonly number[],line
   const capture=result.capture,carriers=capture.mass.carriers.map(c=>({...c})),manifest:GroupSource[]=[],remainingBySource=new Map<number,number>();
   const freight=world.schemaVersion>=GROUP_FREIGHT_SCHEMA&&(!world.group||freightGroup(world.group));
   const access=new Map<string,'reachable'|'unreachable'|'deferred'>();let additionalPiles=0;
+  const lineCount=new Map<number,number>();
   for(const line of [...lines].sort((a,b)=>a.pileId-b.pileId)){
     const source=capture.sources.get(line.pileId);
     if(!source||source.owner.type!=='ground'||!(regularGroupFreight258(source,world.schemaVersion)||loadItem(source.item,world.schemaVersion>=GROUP_PROVISIONS_SCHEMA,freight)||world.schemaVersion>=256&&ITEM_DEFINITIONS[source.item].nutrition>0)||source.foodPoison||source.item==='pemmican'&&!freshGroupProvision(source,world.tick))return fail('source');
@@ -49,18 +52,25 @@ export function previewGroupLoading(world:World,memberIds:readonly number[],line
     while(remaining){
       const ranked=[...carriers].filter(c=>c.capacityGrams-c.grams>=unit&&(world.schemaVersion<257||!capture.members.some(p=>p.id===c.pawnId)||capture.members.some(p=>p.id===c.pawnId&&groupHumanHandler257(p)))).sort((a,b)=>Number(capture.members.some(p=>p.id===a.pawnId))-Number(capture.members.some(p=>p.id===b.pawnId))||a.grams-b.grams||a.pawnId-b.pawnId);
       let selected:typeof carriers[number]|undefined,handler:Pawn|undefined;
-      for(const carrier of ranked){
-        const pawn=capture.members.find(p=>p.id===carrier.pawnId)??capture.members.find(p=>(world.schemaVersion<257||groupHumanHandler257(p))&&carriers.find(c=>c.pawnId===p.id)!.capacityGrams-carriers.find(c=>c.pawnId===p.id)!.grams>=unit);if(!pawn)continue;
-        if(authority.sourceReason(world,source,pawn))continue;
-        const key=`${source.id}:${pawn.id}`;let reach=access.get(key);
-        if(reach===undefined){reach=authority.sourceAccess(world,pawn,source);access.set(key,reach);}
-        if(reach==='deferred')return {kind:'deferred'};if(reach==='reachable'){selected=carrier;handler=pawn;break;}
+      search:for(const carrier of ranked){
+        const handlerRoom=(p:Pawn)=>(world.schemaVersion<257||groupHumanHandler257(p))&&carriers.find(c=>c.pawnId===p.id)!.capacityGrams-carriers.find(c=>c.pawnId===p.id)!.grams>=unit;
+        const own=capture.members.find(p=>p.id===carrier.pawnId);
+        // Schema 566 (LordToil_PrepareCaravan_GatherItems): any colonist loads a
+        // pack animal; the least busy member that reaches the source takes it.
+        const pawns=own?[own]:world.schemaVersion>=PARALLEL_LOADING_SCHEMA_566?capture.members.filter(handlerRoom).sort((a,b)=>(lineCount.get(a.id)??0)-(lineCount.get(b.id)??0)):[capture.members.find(handlerRoom)];
+        for(const pawn of pawns){if(!pawn)continue;
+          if(authority.sourceReason(world,source,pawn))continue;
+          const key=`${source.id}:${pawn.id}`;let reach=access.get(key);
+          if(reach===undefined){reach=authority.sourceAccess(world,pawn,source);access.set(key,reach);}
+          if(reach==='deferred')return {kind:'deferred'};if(reach==='reachable'){selected=carrier;handler=pawn;break search;}
+        }
       }
       if(!selected)return fail('source-or-carrier-capacity');
       const human=carriers.find(c=>c.pawnId===handler!.id)!;const animal=selected.pawnId!==handler!.id;
       const quantity=Math.min(remaining,Math.floor((selected.capacityGrams-selected.grams)/unit),animal?Math.floor((human.capacityGrams-human.grams)/unit):Number.MAX_SAFE_INTEGER);if(quantity<1)return fail('handler-capacity');
       if(world.schemaVersion<256&&manifest.length>=GROUP_MAX_MANIFEST)return fail('manifest-cap');
       manifest.push({pileId:source.id,item:source.item,quantity,carrierId:handler!.id,...animal?{animalCarrierId:selected.pawnId}:{}});
+      lineCount.set(handler!.id,(lineCount.get(handler!.id)??0)+1);
       const left=remainingBySource.get(source.id)!;if(quantity<left)additionalPiles++;
       remainingBySource.set(source.id,left-quantity);selected.grams+=quantity*unit;remaining-=quantity;
     }

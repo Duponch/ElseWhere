@@ -9,10 +9,13 @@ import {createGroupCampaignGeometry256} from '../../src/sim/group-campaign-geome
 import {createMedicalRecord,addResolvedInjury,medicalStatus} from '../../src/sim/injury-state.ts';
 import {addMaterial,refreshStock} from '../../src/sim/materials.ts';
 import {inHome} from '../../src/sim/repairs.ts';
+import {validateCampaignSchema565} from '../../src/sim/serialization.ts';
 import {writeTestFileSync} from '../test-output.ts';
-import type {Command,World,Pawn,Cell} from '../../src/sim/types.ts';
+import {SCHEMA_VERSION,type Command,type World,type Pawn,type Cell} from '../../src/sim/types.ts';
 
 export const contact=(a:Cell,b:Cell)=>Math.abs(a.x-b.x)+Math.abs(a.z-b.z)<=1;
+/** A declared registry camp numbered at an older schema (prepared, not migrated). */
+export function olderCamp(version:number):World {const w=registryCamp();(w as {schemaVersion:number}).schemaVersion=version;return w;}
 export function harness(w=registryCamp()){
  const runtime=new GroupCampaignRuntime256(createGroupCampaignGeometry256(w),new GroupCaravanPhysical256());runtime.bootstrap(w);
  const map=registeredMap(w,w.worldMaps!.rootMapId!)!;
@@ -48,6 +51,9 @@ export function exact(w:CampaignState,name:string){
  // Preserve complete evidence before assertions; these writes happen only when ROOT executes.
  writeTestFileSync(`artifacts/group-admission-v412/${name}.json`,JSON.stringify(w));
  if(!('pawns'in w))throw Error('This admission checkpoint requires its actual loaded map');
+ // A declared older schema is valid at its own contract, then migrates on load
+ // and the migrated campaign round-trips.
+ if((w.schemaVersion as number)===565){expect(validateCampaignSchema565(w)).toEqual([]);const copy=deserializeCampaign(JSON.stringify(w));expect(copy.schemaVersion).toBe(SCHEMA_VERSION);const again=serializeCampaign(copy);expect(serializeCampaign(deserializeCampaign(again))).toBe(again);return copy;}
  expect(validateWorld(w)).toEqual([]);const raw=serializeCampaign(w),copy=deserializeCampaign(raw);
  expect(serializeCampaign(copy)).toBe(raw);return copy;
 }

@@ -3,7 +3,7 @@ import type {World,Pawn} from './types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 import type {PreparingGroup} from './group-capture.ts';
 import type {NeedContext} from './needs.ts';
-import {captureGroupMass} from './group-capture.ts';
+import {captureGroupMass,formationHeldPile566} from './group-capture.ts';
 import {groupPackedMassGrams258} from './group-freight-contract-258.ts';
 import {groupCaravanPileMass256} from './group-caravan-mass-256.ts';
 import {groupHumanHandler257} from './group-human-admission-257.ts';
@@ -38,7 +38,7 @@ export function reconcileGroupPackedHandoffs258(w:World,g:PreparingGroup):void {
  * reservations are counted at the final receiver, held goods at their owner. */
 export function groupPackedReceiverSpace258(w:World,g:PreparingGroup,receiverId:number):boolean {
  const animals=(g.animalPreparation?.lines??[]).map(l=>w.wildlife?.animals.find(a=>a.id===l.animalId));if(animals.some(a=>!a))return false;
- const members=w.pawns.filter(p=>g.memberIds.includes(p.id)),ids=new Set([...g.memberIds,...animals.map(a=>a!.id)]),mass=captureGroupMass(members,w.piles.filter(p=>'pawnId'in p.owner&&ids.has(p.owner.pawnId)),!!g.freight,w.schemaVersion,w.packed.filter(p=>p.owner.type==='inventory'&&ids.has(p.owner.pawnId)),animals as WildAnimal[]),receiver=mass?.carriers.find(c=>c.pawnId===receiverId);if(!receiver)return false;
+ const members=w.pawns.filter(p=>g.memberIds.includes(p.id)),ids=new Set([...g.memberIds,...animals.map(a=>a!.id)]),mass=captureGroupMass(members,w.piles.filter(p=>'pawnId'in p.owner&&ids.has(p.owner.pawnId)&&!formationHeldPile566(w,p)),!!g.freight,w.schemaVersion,w.packed.filter(p=>p.owner.type==='inventory'&&ids.has(p.owner.pawnId)),animals as WildAnimal[]),receiver=mass?.carriers.find(c=>c.pawnId===receiverId);if(!receiver)return false;
  let grams=receiver.grams;
  for(const [index,l] of g.manifest.entries()){if(l.animalCarrierId!==receiverId||l.deliveredToAnimal)continue;const pile=w.piles.find(p=>p.id===(index<g.cursor?l.carriedPileId:l.pileId));if(!pile)return false;const unit=groupCaravanPileMass256({...pile,quantity:l.quantity},!!g.freight,w.schemaVersion);if(unit===undefined)return false;grams+=unit*l.quantity;}
  for(const l of g.bedrollLoading?.manifest??[]){if((l.animalCarrierId??l.carrierId)!==receiverId||l.deliveredToAnimal||l.loaded&&l.animalCarrierId===undefined)continue;const pack=w.packed.find(p=>p.building.id===l.structureId),unit=pack&&groupPackedMassGrams258(pack,w.schemaVersion);if(unit===undefined)return false;grams+=unit;}

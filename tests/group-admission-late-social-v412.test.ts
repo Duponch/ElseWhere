@@ -1,11 +1,11 @@
 import {expect,test} from 'vitest';
-import {harness,exact} from './helpers/group-admission-v412.ts';
+import {harness,olderCamp,exact} from './helpers/group-admission-v412.ts';
 import {flushRegisteredMap} from '../src/sim/world-map-context.ts';
 import {passiveSocialWeights} from '../src/sim/social.ts';
 import {socialRandom} from '../src/sim/social-state.ts';
 
-test('a real advanceSocial fight born after the first reconcile cancels only admission, keeping the physical fight and same-tick RAW',()=>{
- const f=harness(),[a,b,other]=f.map.pawns;
+function lateSocialFight(version?:number){
+ const f=harness(version===undefined?undefined:olderCamp(version)),[a,b,other]=f.map.pawns;
  if(!a||!b||!other)throw Error('Declared original three-person32² fixture absent');
  // Declared test stimulus before formation: one nearby interlocutor, a queued
  // social attempt and private social rolls. No fight/task is prepared or
@@ -27,10 +27,21 @@ test('a real advanceSocial fight born after the first reconcile cancels only adm
  f.step();
  // Export the true current tick before any assertion can hide a save refusal.
  // Without the final guard this checkpoint rejects the still-attached group.
- exact(f.w,'09-after-real-late-social-before-assertions');
+ exact(f.w,`09-after-real-late-social-before-assertions-${f.w.schemaVersion}`);
  expect(a.social?.last).toMatchObject({otherId:b.id,kind:'slight',tick:f.w.tick,initiated:true});
  expect(a.social?.fight).toEqual({opponentId:b.id,startedAt:f.w.tick});expect(b.social?.fight).toEqual({opponentId:a.id,startedAt:f.w.tick});
  expect(a.melee?.order).toEqual({targetId:b.id,startedDowned:false,auto:'social'});expect(b.melee?.order).toEqual({targetId:a.id,startedDowned:false,auto:'social'});
- expect(f.w.worldGroups!.groups.some(row=>row.state.id===id)).toBe(false);expect(f.w.tick).toBe(1);
+ expect(f.w.tick).toBe(1);
  for(const original of originals)expect(f.map.pawns).toContain(original);expect(goods()).toEqual(beforeGoods);
+ return {f,id};
+}
+
+// Before schema 566 a social fight cancelled the formation.
+test('a real advanceSocial fight born after the first reconcile cancels only admission, keeping the physical fight and same-tick RAW',()=>{
+ const {f,id}=lateSocialFight(565);expect(f.w.worldGroups!.groups.some(row=>row.state.id===id)).toBe(false);
+});
+
+test('schema 566: a social fight pauses the formation (LordJob_FormAndSendCaravan Pause toil) and keeps it saveable',()=>{
+ const {f,id}=lateSocialFight();const row=f.w.worldGroups!.groups.find(r=>r.state.id===id);
+ expect(row).toBeDefined();expect('manifest'in row!.state&&row!.state.paused566).toBe(true);
 });

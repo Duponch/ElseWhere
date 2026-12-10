@@ -82,6 +82,8 @@ export type GroupState =
       phase: 'gathering' | 'loading' | 'leaving';
       /** Actual new formation intent; absent on migrated engaged groups. */
       travelPreparation?:true;
+      /** Schema 566: a member is in a mental state, the formation waits (LordToil_PrepareCaravan_Pause). */
+      paused566?:true;
       humanPreparation?:GroupHumanPreparation257;
       animalPreparation?:GroupAnimalPreparation256;
       memberIds: number[];

@@ -2,7 +2,7 @@ import {expect,test} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {SCHEMA_VERSION} from '../src/sim/types.ts';
-import {harness,carryingWork,downed,preparing,away,exact,resumed,contact,reachCarry} from './helpers/group-admission-v412.ts';
+import {harness,olderCamp,carryingWork,downed,preparing,away,exact,resumed,contact,reachCarry} from './helpers/group-admission-v412.ts';
 import {preparedMap} from './helpers/world-maps-v255.ts';
 import {applyCommand,deserializeCampaign,serializeCampaign,validateWorld} from '../src/sim/index.ts';
 import {flushRegisteredMap} from '../src/sim/world-map-context.ts';
@@ -80,12 +80,25 @@ test('save/reload and cancellation during a real carry edge keep both bodies, se
 });
 
 test('fire, stun and a declared vomiting episode may consume the actor pass but end-of-tick reconciliation leaves saveable originals',()=>{
- for(const kind of ['fire','stun','vomit'] as const){const f=harness(),p=f.map.pawns[0]!,id=f.start([p]);
+ // Before schema 566 these passing states cancelled the formation.
+ for(const kind of ['fire','stun','vomit'] as const){const f=harness(olderCamp(565)),p=f.map.pawns[0]!,id=f.start([p]);
   // Explicit event stimuli, not a claim of naturally acquired injury/illness.
   if(kind==='fire')expect(attachPawnFire(f.map,p.id,.1)).toBe(true);
   if(kind==='stun')applyMeleeStun(f.map,p,f.w.tick*10);
   if(kind==='vomit'){p.health=createMedicalRecord(f.w.tick);addCryptosleepSickness256(p.health,new WorldGenerationRandom(218),257);p.health.cryptosleepSickness!.vomit={remainingCore:100,cell:{x:p.x,z:p.z}};}
   flushRegisteredMap(f.map);f.step();expect(f.w.worldGroups!.groups.some(r=>r.state.id===id)).toBe(false);expect(f.map.pawns).toContain(p);if(kind==='stun')expect(p.stun).toBeDefined();if(kind==='vomit')expect(p.health?.cryptosleepSickness?.vomit).toBeDefined();exact(f.w,`05-reconciled-${kind}`);
+ }
+});
+
+test('schema 566: fire, stun and a vomiting episode are passing states; the formation keeps its member and stays saveable',()=>{
+ // Core keeps the pawn in its caravan lord through these states (Duties_Caravan.xml).
+ for(const kind of ['fire','stun','vomit'] as const){const f=harness(),p=f.map.pawns[0]!,id=f.start([p]);expect(f.w.schemaVersion).toBeGreaterThanOrEqual(566);
+  if(kind==='fire')expect(attachPawnFire(f.map,p.id,.1)).toBe(true);
+  if(kind==='stun')applyMeleeStun(f.map,p,f.w.tick*10);
+  if(kind==='vomit'){p.health=createMedicalRecord(f.w.tick);addCryptosleepSickness256(p.health,new WorldGenerationRandom(218),257);p.health.cryptosleepSickness!.vomit={remainingCore:100,cell:{x:p.x,z:p.z}};}
+  flushRegisteredMap(f.map);f.step();
+  const row=f.w.worldGroups!.groups.find(r=>r.state.id===id);expect(row,kind).toBeDefined();expect((row!.state as {memberIds:number[]}).memberIds,kind).toEqual([p.id]);expect(f.map.pawns).toContain(p);
+  if(kind==='stun')expect(p.stun).toBeDefined();if(kind==='vomit')expect(p.health?.cryptosleepSickness?.vomit).toBeDefined();exact(f.w,`05-kept-${kind}-566`);
  }
 });
 

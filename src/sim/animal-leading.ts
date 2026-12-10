@@ -1,4 +1,5 @@
 import { allowedAreaServicesAllowed } from './allowed-area-services.ts';
+import {formingCaravanAnimalIds566} from './forming-caravan-566.ts';
 import { allowedAreaAllows } from './allowed-area-state.ts';
 import { workPriority } from './work-types.ts';
 import { isColonist } from './affiliation.ts';
@@ -37,7 +38,8 @@ const handler=(p:Pawn)=>{
   if(!isColonist(p)||workPriority(p,'handle')===0||p.state==='dead'||p.state==='downed'||p.draft||p.mental?.crisis||p.flee||p.interruptedCargo)return false;
   const body=pawnBody(p).capacities;return body.moving>0&&body.manipulation>0;
 };
-const claimedIds=(world:World)=>new Set(world.pawns.flatMap(animalServiceIds));
+// Schema 566: an animal of a forming caravan is not taken to its pen (AnimalPenUtility.GetPenAnimalShouldBeTakenTo, CanInteractWithAnimal).
+const claimedIds=(world:World)=>{const ids=new Set(world.pawns.flatMap(animalServiceIds));for(const id of formingCaravanAnimalIds566(world)??[])ids.add(id);return ids;};
 const ropeable=(a:WildAnimal)=>!!a.domestic&&livestock(a)&&a.state!=='dead'&&a.state!=='downed'
   &&!a.burning&&!a.flee&&!a.threat&&!a.retaliation&&!a.strike;
 function destination(world:World,a:WildAnimal,pawn:Pawn):number|undefined {

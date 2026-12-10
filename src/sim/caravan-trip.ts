@@ -51,8 +51,10 @@ function acuteCondition(p:Pawn):boolean {
   const h=p.health;
   return !!h&&(!!h.death||h.injuries.length>0||h.missing.length>0||h.bloodLoss>0||!!h.heatstroke||!!h.hypothermia||!!h.malnutrition||!!h.infections||!!h.flu||!!h.immuneDiseases?.malaria?.severity||!!h.immuneDiseases?.plague?.severity||!!h.immuneDiseases?.['sleeping-sickness']?.severity||!!h.immuneDiseases?.malaria?.vomit||!!h.foodPoisoning||!!h.cryptosleepSickness||!!h.anesthetic||medicalStatus(h)!=='mobile');
 }
-function activeTask(p:Pawn):boolean {
-  return p.jobId!==null||p.haul!==null||p.cooking!==null||p.need!==null||p.orders.active!==null||p.orders.queue.length>0
+/** ignoreNeed (schema 566): a caravan forming in Core keeps its members'
+ * GetFood/GetRest jobs (Duties_Caravan.xml), which are not competing work. */
+function activeTask(p:Pawn,ignoreNeed=false):boolean {
+  return p.jobId!==null||p.haul!==null||p.cooking!==null||p.need!==null&&!ignoreNeed||p.orders.active!==null||p.orders.queue.length>0
     ||!!(p.animalHandling||p.animalCare||p.animalFeed||p.animalRescue||p.burial||p.cleaning||p.orbitalTrade||p.trade||p.firefighting||p.ward||p.heatRefuge||p.research||p.hunting||p.feed||p.tend||p.surgery||p.surgeryRequest||p.rescue||p.equipmentTask||p.recreation.task||p.priorityWork);
 }
 function unstable(p:Pawn,w:World):boolean {

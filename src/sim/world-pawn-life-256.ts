@@ -90,7 +90,7 @@ export function worldPawnActiveBoundary256(row:WorldPawnOwner256,version=256,atC
  if(row.items.length||row.packed.length){if((version!==259&&version!==260&&(version!==261&&(Number(version)!==262&&!isSchema263OrLater(Number(version))))))return 'Actual off-map item/gear ticking requires its retained-holder adapter';if(!validSuspendedWorldPawnGoods259(row,atCore,version))return 'Actual suspended item holder/frontier is not admitted';}
  if(row.kind==='mechanical')return (version===259||version===260||(version===261||(Number(version)===262||isSchema263OrLater(Number(version)))))&&row.items.length===0&&row.packed.length===0?null:'Mechanical WorldPawn owner is not admitted';
  if(row.kind==='animal'){
-  if(row.actor.pregnancy)return 'Actual off-map pregnancy requires miscarriage and newborn WorldPawn-owner adapters';
+  if(row.actor.pregnancy)return 'Une bête gestante ne peut pas encore quitter la carte : sa gestation hors carte n’est pas encore prise en charge.';
   const egg=worldPawnEggBoundary256(row.actor,worldPawnMothballReadiness256(row,version)==='yes',version);if(egg)return egg;
  }
  if((version===259||version===260||(version===261||(Number(version)===262||isSchema263OrLater(Number(version)))))){const range=offmapThermalRange259(row.actor,row.items,version);if(typeof range==='string')return range;}

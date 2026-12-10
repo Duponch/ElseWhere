@@ -189,7 +189,7 @@ import { validGroupCommand } from './group-command-shape.ts';
 import { applyGroupCommand,groupOnMapMember,cancelGroupPreparation,cancelPawnGroupPreparation257 } from './group-authority.ts';
 import { groupUnloadingMember565 } from './group-state.ts';
 import {groupHumanPassenger257} from './group-human-admission-257.ts';
-import { processGroupOnMap,tryGroupDeparture,advanceGroup,reconcileGroupPreparation,reconcileGroupAdmission257 } from './group-driver.ts';
+import { processGroupOnMap,tryGroupDeparture,advanceGroup,reconcileGroupPreparation,reconcileGroupAdmission257,crisisPausesGroup566,formationMemberHold566 } from './group-driver.ts';
 import { processMechanoidCombat,mechanoidCombatBatch } from './mechanoid-combat.ts';
 import {isMechSalvageRecipe} from './mechanoid-salvage.ts';
 import {advanceMechanoidCorpses} from './mechanoid-corpse.ts';
@@ -1679,7 +1679,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       if(prisonBreakActive(pawn)&&(pawn.state==='downed'||pawn.state==='dead'))endPrisonBreak(world,pawn);
       if(scoutOnMapId(world)===pawn.id&&(pawn.state==='dead'||pawn.state==='downed'))applyScoutCommand(world,{type:'scout-cancel'});
       if(commercialOnMapId(world)===pawn.id&&(pawn.state==='dead'||pawn.state==='downed'))applyCommercialPreparation(world,{type:'commercial-cancel'});
-      if(groupOnMapMember(world,pawn.id)&&(pawn.state==='dead'||pawn.state==='downed'&&!groupHumanPassenger257(world,pawn.id)||pawn.mental?.crisis))cancelPawnGroupPreparation257(world,pawn.id);
+      if(groupOnMapMember(world,pawn.id)&&(pawn.state==='dead'||pawn.state==='downed'&&!groupHumanPassenger257(world,pawn.id)||pawn.mental?.crisis&&!crisisPausesGroup566(world,pawn.id)))cancelPawnGroupPreparation257(world,pawn.id);
       if(pawn.equipmentDropPending)dropIncapacitatedEquipment(world,pawn,true);
       // Schema 360: Core InspirationHandlerTickInterval (expiry, then the start check).
       tickInspiration360(world,pawn,body);
@@ -1852,9 +1852,10 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       if(processIdleWander300(world,pawn,candidateContext))continue;
       if(processHeatRefuge(world,pawn,needsContext,thermal))continue;
       if(processFirefighting(world,pawn,needsContext))continue;
-      if (planUrgentCare(world,pawn,candidates)) continue;
+      const formationHold566=formationMemberHold566(world,pawn.id);
+      if (!formationHold566&&planUrgentCare(world,pawn,candidates)) continue;
       const needDecision300=processNeedsDecision300(world,pawn,needsContext);
-      if(needDecision300==='handled')continue;
+      if(needDecision300==='handled'||formationHold566)continue;
       const pendingCurrent300=needDecision300==='pending-current';
       let idlePlanningResolved300=false;
       // A pending food offer may resume only the existing task below, never

@@ -259,11 +259,12 @@ function validateGroupOwners(world:World,version:number,planet:PlanetState,refer
     if(!object(group)||!groupId(group.id)||!int(group.startedAt,planet.adoptedAt,world.tick)||!place(group.destination)||!ledger(group.ledger))
       return ['Invalid group identity or ledger.'];
     if(oneOf(group.phase,['gathering','loading','leaving'])){
-      if(!keys(group,[...commonKeys,...PREPARING],version>=256?['bedrollLoading','travelPreparation','animalPreparation',...version>=257?['humanPreparation']:[]]:[])||!ids(group.memberIds)||!point(group.rendezvous)
+      if(!keys(group,[...commonKeys,...PREPARING],version>=256?['bedrollLoading','travelPreparation','animalPreparation',...version>=257?['humanPreparation']:[],...version>=566?['paused566']:[]]:[])||!ids(group.memberIds)||!point(group.rendezvous)
         ||!dense(group.meeting,(group.memberIds as number[]).length,(group.memberIds as number[]).length)
         ||!dense(group.exits,(group.memberIds as number[]).length,(group.memberIds as number[]).length)
         ||!dense(group.manifest,0,version>=256?world.nextId-1:512)||!int(group.cursor,0,group.manifest.length))return ['Invalid group formation shape.'];
       if(!validGroupHumanPreparation257(group.humanPreparation,world,group as unknown as import('./group-capture.ts').PreparingGroup,version,referencesOnly))return ['Invalid or future human formation.'];
+      if(Object.hasOwn(group,'paused566')&&(group.paused566!==true||group.travelPreparation!==true))return ['Invalid formation pause.'];
       const preparation=Object.getOwnPropertyDescriptor(group,'travelPreparation');
       if(preparation&&(version<256||!Object.hasOwn(preparation,'value')||!preparation.enumerable||preparation.value!==true))return ['Invalid new formation travel contract.'];
       if(!validPreparingGroupPacked256(group as unknown as import('./group-capture.ts').PreparingGroup,world,version,referencesOnly))return ['Invalid formation packed source or receipt.'];

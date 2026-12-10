@@ -213,10 +213,12 @@ export function advanceWildlife(world:World,duckFlyerServices:DuckFlyerServices2
     idleFoodContacts379=foodContacts;
   }
 }
+export const CARAVAN_LED_ROUTE_SCHEMA_566=566;
 function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices256,foodContacts:AnimalFoodContactScratch379):void {
   // Schema 377: roped animals follow their handler whatever its own turn.
   if(isLeadSchema377(world.schemaVersion))advanceRopes377(world);
-  const s=world.wildlife;if(!s)return;advanceGeographicRenewal262(world,(species,cell,nextDecision,flyIn)=>addAnimal(world,s,species,cell,nextDecision,flyIn));advancePopulation(world,s);advanceAnimalLife(world);advanceEggLayers256(world);if(!s.animals.length){advanceDuckFlyers256(world,duckFlyerServices);return;}
+  let preparingIds566:Set<number>|undefined;
+  const s=world.wildlife;if(!s)return;advanceGeographicRenewal262(world,(species,cell,nextDecision,flyIn)=>addAnimal(world,s,species,cell,nextDecision,flyIn));advancePopulation(world,s);advanceAnimalLife(world,()=>preparingIds566??=groupAnimalPreparationIds256(world));advanceEggLayers256(world);if(!s.animals.length){advanceDuckFlyers256(world,duckFlyerServices);return;}
   const services=createAnimalServiceReadPass379(world),readCarrier=services.carrier;
   const animalAir=createAnimalAirReader466(world,readCarrier),readThermal466=createAnimalThermalPass466(world,animalAir);
   // A meal can remain active for many ticks. Capture its plant identity once
@@ -241,7 +243,10 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
   const hauling=createAnimalHaulingPass282(world,readArea),takeHaulSearch=()=>{if(searches>=1)return false;searches++;return true;};
   const structureNavigation=structureNavigationReader(world);
   let grouped377:Set<number>|undefined;
-  const getNav=createAnimalNavigationReader(world,()=>structureNavigation.read(),readArea,undefined,a=>(grouped377??=groupAnimalPreparationIds256(world)).has(a.id));
+  // Schema 566: an animal of a forming caravan belongs to its lord, which does
+  // not respect allowed areas (Pawn_PlayerSettings.RespectsAllowedArea).
+  const navArea=world.schemaVersion>=CARAVAN_LED_ROUTE_SCHEMA_566?(a:WildAnimal)=>(grouped377??=groupAnimalPreparationIds256(world)).has(a.id)?undefined:readArea(a):readArea;
+  const getNav=createAnimalNavigationReader(world,()=>structureNavigation.read(),navArea,undefined,a=>(grouped377??=groupAnimalPreparationIds256(world)).has(a.id));
   let physical:Uint8Array|undefined,shot:ReturnType<typeof captureWorldShotGrid>|undefined;
   const getPhysical=()=>physical??=blockedCells(world,true,structureNavigation.read()),getShot=()=>shot??=captureWorldShotGrid(world);
   const hour=Math.floor(calendarTick(world)%6000/250),night=hour<7||hour>=22;
@@ -311,7 +316,14 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
       resurrectionBreakDue417(a.health,world.tick*10,a.id,()=>healthRandom(world)))startAnimalManhunter(world,a,undefined,false,true,'medical');
     if(a.flee&&world.tick>=a.flee.until){delete a.flee;a.path=[];if(!a.motion||a.motion.end<=world.tick)a.state='idle';}
     if(processAnimalVomiting(world,a))continue;
-    if(world.schemaVersion>=256&&processGroupAnimalOnMap256(world,a,{free:c=>getNav(a).free(c),route:(animal,goals)=>{if(searches>=1)return null;searches++;return getNav(animal).route(animal,goals);},move:animal=>moveAnimal(world,animal,getNav(animal).step,animalBody(animal).capacities.moving,getNav(animal).geometry)}))continue;
+    if(world.schemaVersion>=256&&processGroupAnimalOnMap256(world,a,{free:c=>getNav(a).free(c),route:(animal,goals)=>{if(searches>=1)return null;searches++;if(world.schemaVersion<CARAVAN_LED_ROUTE_SCHEMA_566)return getNav(animal).route(animal,goals);
+      // Schema 566: led by its handler, the animal opens the doors and gates of
+      // its colony (Building_Door.PawnCanOpen through its roper) and a pen
+      // animal still avoids fences (Pawn.ShouldAvoidFences): the domestic
+      // hauler's navigation and door transaction.
+      const search=getNav(animal).haulSearch(animal);let best:Cell[]|undefined;for(const goal of goals){const path=search.pathTo(goal);if(path&&(!best||path.length<best.length))best=path;}return best;},
+      move:animal=>{if(world.schemaVersion<CARAVAN_LED_ROUTE_SCHEMA_566){moveAnimal(world,animal,getNav(animal).step,animalBody(animal).capacities.moving,getNav(animal).geometry);return;}
+       const next=animal.path[0];if(next&&readyAnimalHaulDoorEntry282(world,animal,next))moveAnimal(world,animal,(from,to)=>getNav(animal).haulStep(animal,to),animalBody(animal).capacities.moving,getNav(animal).geometry);}}))continue;
     if(a.state==='downed'||a.motion&&a.motion.end>world.tick)continue;
     const body=clinicalBody??animalBody(a);
     // New panic travel waits only for the already committed physical recovery.

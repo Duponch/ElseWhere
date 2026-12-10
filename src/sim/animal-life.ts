@@ -55,7 +55,13 @@ const hash=(a:number,b:number,c:number):number=>{
 const event=(world:World,message:string)=>{world.events.push({tick:world.tick,type:'need',message});if(world.events.length>80)world.events.splice(0,world.events.length-80);};
 
 /** New arrivals remain adults; newborns alone begin at age zero. */
-export function advanceAnimalLife(world:World):void {
+/** Schema 566: an animal on a caravan preparation line follows the duty
+ * PrepareCaravan_Wait (Duties_Caravan.xml), which always yields a job before the
+ * Animal think tree reaches JobGiver_Mate: it never starts mating. A female on
+ * such a line is not taken as a mate either, since a targeted female waits in
+ * place here and would stall the gathering (Elsewhere adaptation). */
+export const CARAVAN_NO_MATING_SCHEMA_566=566;
+export function advanceAnimalLife(world:World,preparing?:()=>ReadonlySet<number>):void {
   const s=world.wildlife;if(!s)return;
   // Both birth writers append. The original population prefix is the exact
   // cohort for this pass; newborns enter the next pass as before.
@@ -116,12 +122,14 @@ export function advanceAnimalLife(world:World):void {
   }
   for(const male of due){
     if(!fertile(male)||handled.has(male.id)||male.mating||male.meal||male.path.length||(male.motion?.end??0)>world.tick)continue;
+    const prepared=world.schemaVersion>=CARAVAN_NO_MATING_SCHEMA_566?preparing?.():undefined;
+    if(prepared?.has(male.id))continue;
     const mtb=isAnimalSpecies256(male.species)?animalCore256(male.species).race.mateMtbHours:male.species==='hare'||male.species==='snow-hare'?8:12;
     if(hash(world.seed,male.id,Math.floor(world.tick/250))>=1-Math.exp(-1/mtb))continue;
     let female:WildAnimal|undefined,nearest=Infinity;
     for(let i=0;i<count;i++){
       const candidate=residents[i]!;
-      if(!femaleAvailable(candidate)||handled.has(candidate.id)||candidate.species!==male.species||claimed?.has(candidate.id))continue;
+      if(!femaleAvailable(candidate)||handled.has(candidate.id)||candidate.species!==male.species||claimed?.has(candidate.id)||prepared?.has(candidate.id))continue;
       const distance=(male.x-candidate.x)**2+(male.z-candidate.z)**2;
       if(distance<=900&&(distance<nearest||distance===nearest&&candidate.id<(female?.id??Infinity))){female=candidate;nearest=distance;}
     }
