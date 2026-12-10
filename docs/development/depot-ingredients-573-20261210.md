@@ -37,3 +37,6 @@ Depuis l’arrivée au vaisseau (tick 1 335 945), avec ce correctif : la command
 
 - Le joueur scripté du siège (outil privé) attend dix jours avant d’allumer la balise (il exige un moral d’au moins 35 pour tous), n’arrive pas à désigner son anneau de barricades et chasse près des bêtes vengeresses ; c’est la suite pour atteindre le lancement.
 
+## Publication
+
+Publié le 10 décembre : commit `d993bbf24`, déploiement Cloudflare `e344864c` à la place de `9ac9cca7`, 80 contrôles d’octets identiques entre le build et les deux adresses.
