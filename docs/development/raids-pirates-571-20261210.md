@@ -41,3 +41,7 @@ Corrigé au passage : le lance-fumigènes a une qualité dans Core (`BaseHumanMa
 - Les pillards ne prennent pas de drogues de combat (Core en donne à certains types, avec leur IA de consommation) ni d’implants (`techHediffs` des mercenaires).
 - Les gardes des caravanes étrangères rencontrées sur la carte du monde gardent l’ancienne composition pirate et leurs armes historiques.
 - La courbe de fraction de coût n’est pas appliquée aux tribus et aux étrangers (leurs options ont des coûts proches, l’effet est faible).
+
+## Publication
+
+Publié le 10 décembre : commit `6c6a3c9a0`, déploiement Cloudflare `e2edc797` à la place de `f2b371e2`, 80 contrôles d’octets identiques (copie propre par `git archive`, typage et build Pages verts).
