@@ -99,3 +99,7 @@ Le voyage vers le vaisseau (environ 16 jours de jeu) et le siège restent à jou
 - Typage vert.
 - Garde de performance (`node scripts/perf-guard.mjs`, Yes) : ×1 −1,0 % (42,06 et 41,82 ms par macro-tick contre 41,70 et 43,05), ×6 +1,2 % (24,00 et 23,85 contre 23,66 et 23,61), verdict « ok » aux deux vitesses.
 - Yes, sans affichage (outils privés sous `tmp/import67/`) : formation complète jusqu’au départ (3 176 ticks), crise de Billy rejouée jusqu’au départ (8 482 ticks, partie validée tous les 20 ticks), et l’état bloqué de Billy et du grizzly rejoué jusqu’à la sortie.
+
+## Publication
+
+Publié le 10 décembre à la demande de Saf : commit `a64a300a3`, copie propre par `git archive`, typage et build Pages verts, déploiement Cloudflare `12dfa3d4` à la place de `4d03c9e4` ; 26 contrôles d’octets identiques entre le build et les deux adresses (production et déploiement). Procédure et reçus : `tmp/publication-20261210-566/`, jonction `node_modules` retirée par `cmd /c rmdir`.
