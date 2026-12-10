@@ -64,3 +64,7 @@ Le premier raid du siège de Yes (neuf assaillants étrangers, 500 points) a ét
 - tirés au schéma 569 (en chemise), sans le correctif de marche : les assaillants marchent jusqu’au contact, quatre colons sont à terre et un meurt ;
 - mêmes assaillants, avec le correctif : ils tirent depuis 15 à 30 cases, les six colons tiennent ;
 - siège rejoué au schéma 570 (`tmp/import67/site.ts`, anneau de 85 barricades autour du vaisseau) : les assaillants arrivent avec leur tenue de Core (parkas, pantalons et gilets pare-éclats, une mitraillette lourde, des armes de qualité médiocre à bonne) et prennent leurs postes de tir à 12 à 16 cases ; seul le porteur d’un couteau charge. Chris, posté hors de l’anneau avec un arc court médiocre, tombe au corps à corps, et le raid est perdu (Chris et Barra morts). L’équipe de Yes compte deux bons tireurs (fusil de précision, fusil à verrou) pour un arc, un fusil à pompe, un pistolet automatique et un gourdin : l’issue tient au rapport de forces, et le joueur scripté doit encore mieux se poster et s’armer pour tenir le siège jusqu’au lancement.
+
+## Publication
+
+Publié le 10 décembre 2026 : commit `8af4de791`, déploiement Cloudflare `f2b371e2` à la place de `ca981462` ; copie propre par `git archive`, typage et build Pages verts, 80 contrôles d’octets identiques (pages et ressources sur l’adresse de production et l’adresse du déploiement).
