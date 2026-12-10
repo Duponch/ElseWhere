@@ -177,7 +177,7 @@ describe('native storage controls match confirmed storage rules', () => {
     expect(f.page.forcePause).toBeUndefined();
     await f.configure();expect(f.page.forcePause).toBe(true);
     const mode = f.page.rows.find(row => row.id === `bill-mode-${f.bill.id}`)!.controls![0]!.select!;
-    expect(mode.options).toEqual([{ value: 'times', label: 'Faire X fois' }, { value: 'until', label: 'Jusqu’à X en réserve' }, { value: 'forever', label: 'Sans limite' }]);
+    expect(mode.options).toEqual([{ value: 'times', label: 'Faire X fois' }, { value: 'until', label: 'Jusqu’à en avoir X' }, { value: 'forever', label: 'Sans limite' }]);
     await mode.onChange('forever');
     expect(f.page.rows.some(row => row.id.startsWith('bill-apply-'))).toBe(false);
     expect(f.page.rows.find(row => row.id === `bill-mode-${f.bill.id}`)!.controls![0]!.select!.value).toBe('forever');

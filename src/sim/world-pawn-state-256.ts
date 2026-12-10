@@ -28,6 +28,8 @@ interface WorldPawnCommon256 {
  heldAtCore259?:number;heldGoodsCore297?:number;mode:'active'|'mothballed'|'dead';
  captivity261?:WorldPawnCaptivity261;
  encounterBirth261?:WorldPawnEncounterBirth261;
+ /** Newborn of a WorldPawn mother, passed to the world at birth (569). */
+ worldBirth569?:import('./world-pawn-birth-569.ts').WorldPawnBirthWitness569;
  /** True Thing.Destroy(Vanish), distinct from clinical death. */
  destroyed?:true;
  /** Actual PassedToWorld situation, never inferred for older rows. */

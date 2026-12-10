@@ -38,7 +38,8 @@ export interface AnimalBiologicalContext256 {
  retire(a:WildAnimal,origin:GroupAnimalOrigin256):void;
 }
 function origin(g:Group,a:WildAnimal):GroupAnimalOrigin256 {const o=g.animalOwners?.origins.find(o=>o.pawnId===a.id);if(!o)throw Error('Missing actual animal provenance');return o;}
-function newborn(id:number,tick:number,species:WildAnimal['species'],o:GroupAnimalOrigin256,random:()=>number,cell:{x:number;z:number},parents?:WildAnimal['parents'],domestic?:WildAnimal['domestic']):WildAnimal {
+/** A newborn of the real fresh constructor; also used for a WorldPawn mother (569). */
+export function newbornGroupAnimal256(id:number,tick:number,species:WildAnimal['species'],random:()=>number,cell:{x:number;z:number},parents?:WildAnimal['parents'],domestic?:WildAnimal['domestic']):WildAnimal {
  const a:WildAnimal={id,species,sex:random()<.5?'female':'male',ageTicks:0,x:cell.x,z:cell.z,food:0,rest:1,state:'idle',path:[],nextDecision:tick+1,...parents?{parents}:{}};
  attachNewbornAnimalGrowth256(a,tick*10,256);a.food=animalNutritionMax(a)*.45;if(isEggSpecies256(species))a.eggLayer={progress:0,fertilizations:0};
  if(domestic)a.domestic={since:tick,care:domestic.care,tameness:domestic.tameness,nextDecay:Math.max(tick,domestic.nextDecay),...animalProductDefinition(a)?{productFullness:0}:{}};
@@ -47,7 +48,7 @@ function newborn(id:number,tick:number,species:WildAnimal['species'],o:GroupAnim
 function prepareNewborns(w:World,g:Group,species:WildAnimal['species'],o:GroupAnimalOrigin256,count:number,randomState:{rng:number},cell:{x:number;z:number},parents?:WildAnimal['parents'],domestic?:WildAnimal['domestic']):WildAnimal[] {
  if(!Number.isSafeInteger(count)||count<1||!Number.isSafeInteger(w.nextId+count))throw Error('Actual birth identities exhausted');
  
- const babies:WildAnimal[]=[];for(let n=0;n<count;n++)babies.push(newborn(w.nextId+n,w.tick,species,o,()=>healthRandom(randomState),cell,parents,domestic));return babies;
+ const babies:WildAnimal[]=[];for(let n=0;n<count;n++)babies.push(newbornGroupAnimal256(w.nextId+n,w.tick,species,()=>healthRandom(randomState),cell,parents,domestic));return babies;
 }
 function commitNewborns(w:World,g:Group,o:GroupAnimalOrigin256,babies:WildAnimal[],randomState:{rng:number}):void {
  g.animalOwners??={revision:1,members:[],origins:[],order:g.members.map(p=>p.id),...!g.travel?{interval:{revision:1,startedAt:w.tick,atCore:w.tick*10,tickDelta:0}}:{}};g.animalOwners.order.push(...babies.map(a=>a.id));g.animalOwners.members.push(...babies);g.animalOwners.origins.push(...babies.map(a=>({pawnId:a.id,originMapId:o.originMapId,context:o.context})));w.nextId+=babies.length;w.rng=randomState.rng;

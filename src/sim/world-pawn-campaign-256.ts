@@ -5,6 +5,7 @@ import {advanceCaravanCaptivity261} from './caravan-captivity-261.ts';
 import {isSchema256Or257} from './schema-compatibility-257.ts';
 import type {CampaignState} from './world-map-state.ts';
 import {prepareWorldPawnLife256} from './world-pawn-life-256.ts';
+import {passWorldPawnBirths569} from './world-pawn-birth-569.ts';
 import {notifyBillWorkerUnavailable283} from './bill-worker-owners-283.ts';
 import {campaignClockContext,hasLoadedRoot} from './world-map-context.ts';
 import type {World} from './types.ts';
@@ -20,6 +21,7 @@ export function advanceActualWorldPawns256(root:CampaignState,firefoamActiveIds?
  if(!Number.isSafeInteger(atCore)||state.atCore+10!==atCore)throw Error('WorldPawns actual campaign interval skipped or duplicated');
  const plan=prepareWorldPawnLife256(state,atCore,root,root.schemaVersion,firefoamActiveIds);if(!plan.ok)throw Error(plan.reason);
  plan.commit();
+ passWorldPawnBirths569(root,state,plan.births);
  for(const id of plan.deceasedHumanIds)notifyBillWorkerUnavailable283(hasLoadedRoot(root)?root:campaignClockContext(root) as World,id);
  advanceCaravanCaptivity261(root);
  // One local interval pays ten Core work units at this confirmed frontier;

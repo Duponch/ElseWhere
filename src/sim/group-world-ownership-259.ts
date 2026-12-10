@@ -10,7 +10,9 @@ import {validGeographicSiteClimate256} from './site-climate-save.ts';
 import {geographicPlanetClimateDefinition256,geographicLongitudeOffsetCore256} from './site-climate.ts';
 import {prospectiveHuman259} from './group-human-admission-259.ts';
 import {validWorldAffiliationForeignKeys259} from './world-affiliation-259.ts';
-import {worldPawnActiveBoundary256} from './world-pawn-life-256.ts';
+import {worldPawnActiveBoundary256,payEnteringWorldPawnInterval569,type WorldPawnBirth569} from './world-pawn-life-256.ts';
+import {passWorldPawnBirths569} from './world-pawn-birth-569.ts';
+import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {prepareWorldPawnEntryEffects256} from './world-pawn-transition-256.ts';
 import {suspendWorldPawnGoods259} from './world-pawn-held-259.ts';
 import {cancelWorldPawnGC256} from './world-pawn-gc-256.ts';
@@ -81,5 +83,13 @@ export function transferOwnerlessCaravan259(w:World,g:AwayGroup,animalPersonalTi
  for(const a of g.animalOwners?.members??[]){if(a.state==='dead'||a.health?.death)throw Error('Terminal animal not retired before exclusive survivor transfer');add(a,g.animalOwners!.origins.find(o=>o.pawnId===a.id),animalPersonalTick);}
  const before=state.nativeOrder;let after=before;for(const r of rows)if(after)after=passNativeWorldPawnOrder256(after,r.actor.id,false);
  cancelWorldPawnGC256(state);for(const row of rows){suspendWorldPawnGoods259(row,now);state.owners.push(row);}commitNativeWorldPawnOrder256(state,before,after);
+ // Physical schema: this frontier's WorldPawns life step ran before the
+ // caravans. An animal whose caravan biology had not yet paid it owes it here.
+ if(isCorePhysicalSchema297(Number(w.schemaVersion))&&state.atCore===now){
+  const births:WorldPawnBirth569[]=[],notices:string[]=[];
+  for(const row of rows)if(row.mode==='active'&&row.clockCore+10===now){const paid=payEnteringWorldPawnInterval569(row,now,root,w.schemaVersion,births,notices);if(!paid.ok)throw Error(paid.reason);}
+  passWorldPawnBirths569(root,state,births);
+  for(const message of notices)root.worldGroups?.events.push({tick:root.tick,type:'need',message});
+ }
  g.members=[];g.items=[];delete g.packed;if(g.animalOwners){g.animalOwners.members=[];g.animalOwners.origins=[];g.animalOwners.order=[];}delete w.group;return true;
 }

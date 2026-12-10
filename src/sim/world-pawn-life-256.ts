@@ -26,7 +26,9 @@ import {expireMealMemoriesAt} from './mood.ts';
 import {expireSocialMemories} from './social-state.ts';
 import {expireMentalCatharsisAt} from './mental-state.ts';
 import {advanceTrackedAnimalAge256,synchronizeAnimalGrowthMedical256} from './animal-growth-runtime-256.ts';
-import {animalGrowthFactor,animalNutritionMax} from './animal-life.ts';
+import {advanceAnimalGestation,animalGrowthFactor,animalNutritionMax} from './animal-life.ts';
+import {animalMiscarriageCause407} from './animal-miscarriage-407.ts';
+import type {WildAnimal} from './wildlife-state.ts';
 import {INITIAL_ANIMAL_FACTS_256} from './initial-animal-data-256.ts';
 import {advanceHumanAgeAt,advanceMothballedHumanAge391} from './human-age.ts';
 import {advanceMedical} from './injury-evolution.ts';
@@ -37,6 +39,12 @@ import {terminalWorldPawn256,mutableWorldPawnOriginal256,type WorldPawnOwner256,
 import {terrainJournalReadOwner} from './terrain-read-scope.ts';
 const f=Math.fround,year=3600000,facts=new Map(Object.values(INITIAL_ANIMAL_FACTS_256).map(r=>[r.species,r]));
 export type WorldPawnLifeResult256={ok:true}|{ok:false;reason:string};
+/** From schema 569 a pregnant animal WorldPawn keeps gestating like Core's
+ * Hediff_Pregnant (it is never mothballed): miscarriage on starvation or
+ * wounds, and at term a birth whose newborns PassToWorld (DoBirthSpawn,
+ * TrySpawnHatchedOrBornPawn for a world pawn mother). */
+export const WORLD_PAWN_GESTATION_SCHEMA_569=569;
+export interface WorldPawnBirth569 {motherId:number;fatherId:number;species:WildAnimal['species']}
 /** An already preflighted closed Worker owns unchanged data descriptors until
  * synchronous adoption. Keep objects in their existing shape when the complete
  * enumerable string-key order is identical. Any changed order/membership, a
@@ -90,7 +98,7 @@ export function worldPawnActiveBoundary256(row:WorldPawnOwner256,version=256,atC
  if(row.items.length||row.packed.length){if((version!==259&&version!==260&&(version!==261&&(Number(version)!==262&&!isSchema263OrLater(Number(version))))))return 'Actual off-map item/gear ticking requires its retained-holder adapter';if(!validSuspendedWorldPawnGoods259(row,atCore,version))return 'Actual suspended item holder/frontier is not admitted';}
  if(row.kind==='mechanical')return (version===259||version===260||(version===261||(Number(version)===262||isSchema263OrLater(Number(version)))))&&row.items.length===0&&row.packed.length===0?null:'Mechanical WorldPawn owner is not admitted';
  if(row.kind==='animal'){
-  if(row.actor.pregnancy)return 'Une bête gestante ne peut pas encore quitter la carte : sa gestation hors carte n’est pas encore prise en charge.';
+  if(row.actor.pregnancy&&version<WORLD_PAWN_GESTATION_SCHEMA_569)return 'Une bête gestante ne peut pas encore quitter la carte : sa gestation hors carte n’est pas encore prise en charge.';
   const egg=worldPawnEggBoundary256(row.actor,worldPawnMothballReadiness256(row,version)==='yes',version);if(egg)return egg;
  }
  if((version===259||version===260||(version===261||(Number(version)===262||isSchema263OrLater(Number(version)))))){const range=offmapThermalRange259(row.actor,row.items,version);if(typeof range==='string')return range;}
@@ -104,7 +112,7 @@ export function advanceWorldPawnRow256(row:WorldPawnOwner256,toCore:number,rando
 }
 /** Private campaign preparation only. The exported row/removal paths remain
  * strict; this switch cannot be supplied by a save or presentation consumer. */
-function advancePreparedWorldPawnRow256(row:WorldPawnOwner256,toCore:number,random:()=>number,notices:string[],version:number,scariaRotChance?:number,provisionalMothball263=false,advanceFirefoam=true):WorldPawnLifeResult256 {
+function advancePreparedWorldPawnRow256(row:WorldPawnOwner256,toCore:number,random:()=>number,notices:string[],version:number,scariaRotChance?:number,provisionalMothball263=false,advanceFirefoam=true,births?:WorldPawnBirth569[]):WorldPawnLifeResult256 {
  if(terminalWorldPawn256(row))return {ok:true};
  if(toCore<row.clockCore||toCore%10)return {ok:false,reason:'Invalid WorldPawn personal clock'};
  const delta=toCore-row.clockCore;if(!delta)return {ok:true};
@@ -141,9 +149,27 @@ function advancePreparedWorldPawnRow256(row:WorldPawnOwner256,toCore:number,rand
  h=a.health;
  if(!mothball&&h){const status=medicalStatus(h);if(status==='dead'){commitToxicDeath256(h,random);if(row.kind==='animal'){commitScariaDeath261(h,scariaRotChance,random);delete row.actor.manhunter;}a.state='dead';if(row.kind==='human'){row.items=retireAcidifierOffMap418(row.actor,row.items,version,random);markCorpseWornApparel284(row.items,row.actor,version);}row.mode='dead';delete row.free;row.clockCore=h.death!.tick*10;return {ok:true};}a.state=status==='downed'?'downed':'idle';
  }
+ if(!mothball&&row.kind==='animal'&&row.actor.pregnancy&&version>=WORLD_PAWN_GESTATION_SCHEMA_569){
+  const mother=row.actor,fatherId=row.actor.pregnancy.fatherId;
+  if(!births)return {ok:false,reason:'A pregnant WorldPawn advances only in the campaign life step'};
+  if(delta!==10)return {ok:false,reason:'Pregnant WorldPawn interval skipped'};
+  if(animalMiscarriageCause407(mother,toCore,random))delete mother.pregnancy;
+  else if(advanceAnimalGestation(mother,toCore/10,version)){births.push({motherId:mother.id,fatherId,species:mother.species});delete mother.pregnancy;}
+ }
  row.clockCore=toCore;
  if(!mothball&&h&&groupPawnInterval256(a.id,toCore,7500,Math.min(delta,10)))autoTendWorldPawn256(h,Number(version),random);
  return {ok:true};
+}
+/** A row that enters the registry after this frontier's life step already
+ * ran (physical schema: WorldPawns tick before caravans) still owes that one
+ * interval. It is paid with the same life rules and the campaign RNG owner,
+ * never by restamping its clock (569). */
+export function payEnteringWorldPawnInterval569(row:WorldPawnOwner256,toCore:number,randomOwner:{rng:number;gameProfile?:import('./game-profile.ts').GameProfile},version:number,births:WorldPawnBirth569[],notices:string[]):WorldPawnLifeResult256 {
+ if(toCore!==row.clockCore+10||row.mode!=='active')return {ok:false,reason:'Entering WorldPawn owes exactly one active interval'};
+ const randomState={rng:randomOwner.rng};
+ const result=advancePreparedWorldPawnRow256(row,toCore,()=>healthRandom(randomState),notices,version,scariaRotChance347(randomOwner),false,true,births);
+ if(result.ok)randomOwner.rng=randomState.rng;
+ return result;
 }
 /** Same declared current263 animal adaptation at campaign life and the
  * existing removal remainder. Neither a save flag nor a new animal cohort. */
@@ -171,14 +197,14 @@ export function prepareWorldPawnRemoval256(row:WorldPawnOwner256,atCore:number,a
  return {ok:true,draft};
 }
 /** Transaction preparation only; does not clone geography or any map. */
-export function prepareWorldPawnLife256(state:WorldPawnsState256,atCore:number,randomOwner:{rng:number;gameProfile?:import('./game-profile.ts').GameProfile},version=256,firefoamActiveIds?:ReadonlySet<number>):{ok:true;notices:readonly string[];deceasedHumanIds:readonly number[];commit():void}|{ok:false;reason:string}{
+export function prepareWorldPawnLife256(state:WorldPawnsState256,atCore:number,randomOwner:{rng:number;gameProfile?:import('./game-profile.ts').GameProfile},version=256,firefoamActiveIds?:ReadonlySet<number>):{ok:true;notices:readonly string[];deceasedHumanIds:readonly number[];births:readonly WorldPawnBirth569[];commit():void}|{ok:false;reason:string}{
  const owner383=version>=383?terrainJournalReadOwner():undefined;
  const nativeBefore=state.nativeOrder;if(!nativeWorldPawnOrderCurrent256(state,nativeBefore))return {ok:false,reason:'Actual native life order is not mutable/admitted'};
  let nativeAfter=nativeBefore;
  if(atCore!==state.atCore+10)return {ok:false,reason:'WorldPawn runtime requires the next actual local frontier'};
  const rngBefore=randomOwner.rng,randomState={rng:rngBefore},random=()=>healthRandom(randomState);
  if(!Object.getOwnPropertyDescriptor(state,'atCore')?.writable||!Object.getOwnPropertyDescriptor(randomOwner,'rng')?.writable||state.owners.some(row=>row.mode!=='dead'&&(!mutableWorldPawnOriginal256(row.actor)||!Object.getOwnPropertyDescriptor(row,'clockCore')?.writable||!Object.getOwnPropertyDescriptor(row,'mode')?.writable)))return {ok:false,reason:'WorldPawn life requires mutable actual worker owners'};
- const notices:string[]=[];
+ const notices:string[]=[],births:WorldPawnBirth569[]=[];
  const atBefore=state.atCore,membership=state.owners.slice(),pairs=orderedWorldPawnRows256(state).filter(r=>r.mode!=='dead'&&(r.mode!=='mothballed'||atCore%15000===0)).map(row=>({row,before:JSON.stringify(row),draft:clonePlainData(row)}));
  // Preflight every coupled interval before changing even an earlier PRIVATE
  // row outcome or consuming a birthday trial. Original/RNG adoption is later.
@@ -189,7 +215,7 @@ export function prepareWorldPawnLife256(state:WorldPawnsState256,atCore:number,r
  // A true native order or an absent actual mind/tracker retains the old guard.
  for(const {draft} of pairs){
   const provisionalMothball263=provisionalAnimalMothball263(draft,version,nativeBefore);
-  const result=advancePreparedWorldPawnRow256(draft,atCore,random,notices,version,scariaRotChance347(randomOwner),provisionalMothball263,!firefoamActiveIds||firefoamActiveIds.has(draft.actor.id));if(!result.ok)return result;
+  const result=advancePreparedWorldPawnRow256(draft,atCore,random,notices,version,scariaRotChance347(randomOwner),provisionalMothball263,!firefoamActiveIds||firefoamActiveIds.has(draft.actor.id),births);if(!result.ok)return result;
  }
  const deceasedHumanIds:number[]=[];
  for(const {row,draft} of pairs)if(row.mode!=='dead'&&draft.mode==='dead'){
@@ -203,7 +229,7 @@ export function prepareWorldPawnLife256(state:WorldPawnsState256,atCore:number,r
  if(!canAdoptFree())return {ok:false,reason:'WorldPawn death requires its deletable actual Free authority'};
  // Unsupported true hediff flags stay ACTIVE conservatively. This does not
  // certify their native mothball eligibility or silently suspend them.
- let used=false;return {ok:true,notices:Object.freeze(notices.slice()),deceasedHumanIds:Object.freeze(deceasedHumanIds),commit(){if(used||!nativeWorldPawnOrderCurrent256(state,nativeBefore)||state.atCore!==atBefore||state.owners.length!==membership.length||state.owners.some((r,i)=>r!==membership[i])||pairs.some(p=>JSON.stringify(p.row)!==p.before)||randomOwner.rng!==rngBefore||!canAdoptFree())throw Error('Stale WorldPawn life transaction');used=true;
+ let used=false;return {ok:true,notices:Object.freeze(notices.slice()),deceasedHumanIds:Object.freeze(deceasedHumanIds),births:Object.freeze(births.slice()),commit(){if(used||!nativeWorldPawnOrderCurrent256(state,nativeBefore)||state.atCore!==atBefore||state.owners.length!==membership.length||state.owners.some((r,i)=>r!==membership[i])||pairs.some(p=>JSON.stringify(p.row)!==p.before)||randomOwner.rng!==rngBefore||!canAdoptFree())throw Error('Stale WorldPawn life transaction');used=true;
   const owned383=owner383!==undefined&&owner383===terrainJournalReadOwner();
   for(const {row,draft:d} of pairs){if(isCorePhysicalSchema297(version)&&Object.hasOwn(row,'physicalClockCore297'))d.physicalClockCore297=d.clockCore;const prisoner=row.kind==='human'?row.actor.prisoner:undefined,history=row.kind==='human'?row.actor.prisonerHistory259:undefined;adoptWorldPawnActor383(row.actor,d.actor,owned383);if(row.kind==='human'){if(prisoner)row.actor.prisoner=prisoner;if(history)row.actor.prisonerHistory259=history;}row.clockCore=d.clockCore;if(isCorePhysicalSchema297(version)&&Object.hasOwn(d,'physicalClockCore297'))row.physicalClockCore297=d.physicalClockCore297;row.mode=d.mode;if(!Object.hasOwn(d,'free'))delete row.free;}
   commitNativeWorldPawnOrder256(state,nativeBefore,nativeAfter);state.atCore=atCore;randomOwner.rng=randomState.rng;

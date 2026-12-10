@@ -1,3 +1,4 @@
+import {foggedCell256} from './exploration-state-256.ts';
 import {workplaceResourceAt567} from './workplace-plants-567.ts';
 import {isMedicineRecipe} from './core-bulk-recipes-551.ts';
 import {BULK_SCHEMA_551,isBulkRecipe551,isSurvivalMealRecipe} from './core-bulk-recipes-551.ts';
@@ -53,7 +54,7 @@ import { footprintCells, footprintContains } from './definitions.ts';
 import { isCookingOrder } from './order-types.ts';
 import type { CookingBill, BillSettings } from './cooking-types.ts';
 import type {StagingGeometryReader} from './staging-validation.ts';
-import { SCHEMA_VERSION,type Cell,type Structure,type World } from './types.ts';
+import { SCHEMA_VERSION,type Cell,type MaterialPile,type Structure,type World } from './types.ts';
 import {isDevilstrandItem358} from './devilstrand-358.ts';
 import {isSpecialTextileMaterial383,isFutureSpecialTextileItem383,isPatchleather403} from './special-textiles-383.ts';
 
@@ -136,6 +137,16 @@ export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-
 export function countedMeals(world:World):number {return countedProducts(world);}
 // Lazy initialization also keeps recipe/unfinished-work imports cycle-safe.
 const COUNTED_PRODUCTS=new Map<ProductionRecipe,ReadonlySet<string>>();
+/** Schema 569: Core RecipeWorkerCounter.CountProducts. A product that is
+ * not a resource of the counter (weapon, apparel, prosthesis, book, corpse,
+ * chunk: `resourceReadoutPriority` Uncounted) counts every thing of its kind
+ * on the map outside the fog (`listerThings.ThingsOfDef`) plus what pawns
+ * carry; only a resource counts the storage alone (`resourceCounter`).
+ * Equipped and worn things stay out, the Core default (`includeEquipped`). */
+export const BILL_COUNT_ON_MAP_SCHEMA_569=569;
+const NON_RESOURCE_KINDS_569:ReadonlySet<string>=new Set(['corpse','mech-corpse','chunk','weapon','apparel','unfinished','book','prosthesis']);
+export const countsOnWholeMap569=(world:Pick<World,'schemaVersion'>,pile:Pick<MaterialPile,'kind'>):boolean=>world.schemaVersion>=BILL_COUNT_ON_MAP_SCHEMA_569&&NON_RESOURCE_KINDS_569.has(pile.kind);
+
 export function countedProducts(world:World,bill?:CookingBill):number {
   if(bill&&Object.hasOwn(bill,'apparelCount'))return countedApparelProducts278(world,bill);
   const recipe=bill?.recipe??'simple-meal';
@@ -149,6 +160,7 @@ export function countedProducts(world:World,bill?:CookingBill):number {
     if(recipe==='make-flak-helmet'&&world.schemaVersion<FLAK_HELMET_CRAFTING_SCHEMA_508&&p.item!=='flak-helmet')return n;
     if(p.owner.type==='pawn'&&bill?.recipe!=='butcher-creature'||(isFlakRecipe(recipe)||isSmithingRecipe267(recipe))&&p.owner.type==='apparel')return n+p.quantity;
     if(p.owner.type!=='ground')return n;
+    if(countsOnWholeMap569(world,p))return foggedCell256(world,p.owner.z*world.width+p.owner.x)?n:n+p.quantity;
     const zone=stored.get(p.owner.z*world.width+p.owner.x);
     return zone&&(!meal||storageCellAccepts(world,zone,p.item))?n+p.quantity:n;
   },0);

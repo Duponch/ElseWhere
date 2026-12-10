@@ -12,11 +12,11 @@ import {MALNUTRITION_UNIT} from '../src/sim/malnutrition.ts';
 import {CORPSE_ROT_TICKS} from '../src/sim/corpses.ts';
 import {corpseFoodScore568} from '../src/sim/desperate-corpse-568.ts';
 import {foodScore} from '../src/sim/food-selection.ts';
-import type {MaterialPile,Pawn,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type MaterialPile,type Pawn,type World} from '../src/sim/types.ts';
 
 // Declared finite camp (medicalCamp): one colonist, no food. The colonist is
 // declared starving and malnourished; the search and the meal are played.
-function camp(version=568,malnutrition=.5){
+function camp(version:number=SCHEMA_VERSION,malnutrition=.5){
  const w=medicalCamp(1);(w as {schemaVersion:number}).schemaVersion=version;
  w.piles=w.piles.filter(p=>p.kind!=='food');
  const p=w.pawns[0]!;p.hunger=0;p.needCooldown=0;p.planCooldown=0;
@@ -56,7 +56,7 @@ test('a starving colonist malnourished past 0.4 eats a fresh animal corpse raw, 
 });
 
 test('no corpse below 0.4 malnutrition, nor before starving, nor once rotting, nor before schema 568',()=>{
- {const {w,p}=camp(568,.3);deer(w,p.x+3,p.z);expect(decide(w,p)).toBeUndefined();}
+ {const {w,p}=camp(SCHEMA_VERSION,.3);deer(w,p.x+3,p.z);expect(decide(w,p)).toBeUndefined();}
  {const {w,p}=camp();p.hunger=5;deer(w,p.x+3,p.z);expect(decide(w,p)?.desperateCorpse568).toBeUndefined();}
  {const {w,p}=camp();deer(w,p.x+3,p.z,CORPSE_ROT_TICKS+10);expect(decide(w,p)).toBeUndefined();}
  {const {w,p}=camp(567);deer(w,p.x+3,p.z);expect(decide(w,p)).toBeUndefined();}
