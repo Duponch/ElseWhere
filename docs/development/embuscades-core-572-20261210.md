@@ -28,3 +28,7 @@ Une faction sans famille de raid humaine, ou des points sous le minimum de sa fa
 
 - Les défenseurs des sites du monde (avant-postes, chantiers, tourelles) perdent leur type en quittant le dossier : leur résistance de prisonnier reste celle par défaut.
 - Les gardes des caravanes marchandes rencontrées gardent leur producteur du schéma 338.
+
+## Publication
+
+Publié le 10 décembre à la demande de Saf : commit `81f8ff92f`, déploiement Cloudflare `9ac9cca7` à la place de `e2edc797`, 80 contrôles d’octets identiques entre le build et les deux adresses.
