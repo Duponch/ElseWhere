@@ -4,7 +4,7 @@ import { allowedAreaWorkAllowed } from './allowed-area-state.ts';
 import { isColonist } from './affiliation.ts';
 import { backgroundWorkRefusal } from './colonist-backgrounds.ts';
 import { canStandAt } from './furniture-travel.ts';
-import { cookingSpot,ingredientPlaceFree,validBillSettings } from './cooking-bills.ts';
+import { cookingSpot,ingredientPlaceFree,validBillSettings,ingredientDropFree573 } from './cooking-bills.ts';
 import { cremationIngredientAllowed,isCremationRecipe,validCremationIngredients } from './cremation-rules.ts';
 import { neutralLossPlan } from './destruction-losses.ts';
 import { medicalWorkRefusal } from './health-rules.ts';
@@ -31,7 +31,7 @@ export function finishCremation(world:World,pawn:Pawn,bill:CookingBill,context:P
     ||bill.id!==task.billId||!isCremationRecipe(bill.recipe)||!validBillSettings(bill,bill.recipe,world.schemaVersion)||bill.suspended||!['times','forever'].includes(bill.mode)||bill.destination!=='drop'
     ||!Number.isSafeInteger(bill.target)||bill.target<0||bill.target>9999||bill.mode==='times'&&bill.target<=0
     ||task.spot.x!==cookingSpot(station).x||task.spot.z!==cookingSpot(station).z
-    ||!ingredientPlaceFree(world,ingredient.cell,task.spot,task.recipe,station)||!canStandAt(world,ingredient.cell)
+    ||!ingredientDropFree573(world,ingredient.cell,task.spot,task.recipe,station)||!canStandAt(world,ingredient.cell)
     ||pawn.x!==task.spot.x||pawn.z!==task.spot.z||!corpse||corpse.item!==ingredient.item||!cremationIngredientAllowed(world,bill,corpse)
     ||corpse.owner.type!=='ground'||corpse.owner.x!==ingredient.cell.x||corpse.owner.z!==ingredient.cell.z
     ||corpse.humanCorpse&&world.pawns.some(p=>p.id!==pawn.id&&p.burial?.bodyPawnId===corpse.humanCorpse!.pawnId)

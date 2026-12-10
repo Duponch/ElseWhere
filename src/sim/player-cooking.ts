@@ -25,7 +25,7 @@ import { corpseFresh } from './corpses.ts';
 import { ticksUntilRot } from './food-preservation.ts';
 import { isFlakRecipe,stationRecipe,  taskRecipe, validSurvivalMealIngredients, validFineMealIngredients, validFineMealBulkIngredients, validLavishMealIngredients, validLavishMealBulkIngredients, validVegetarianFineMealIngredients, validVegetarianFineMealBulkIngredients, validVegetarianLavishMealIngredients, validVegetarianLavishMealBulkIngredients, validCarnivoreFineMealIngredients, validCarnivoreFineMealBulkIngredients, validCarnivoreLavishMealIngredients, validCarnivoreLavishMealBulkIngredients, type ProductionIngredient } from './production-recipes.ts';
 import { candidateAccess } from './candidate-access.ts';
-import { billWanted, componentWorkpiecePlaceFree,cookingPlaceFree, cookingSpot, ingredientPlaceFree, ingredientWithinReach } from './cooking-bills.ts';
+import { billWanted, componentWorkpiecePlaceFree,cookingPlaceFree, cookingSpot, ingredientDropExtended573, ingredientPlaceFree, ingredientWithinReach } from './cooking-bills.ts';
 import { planCooking } from './cooking-planner.ts';
 import { fuelStationReserved } from './fuel.ts';
 import { groundCapacity } from './ground-placement.ts';
@@ -146,7 +146,7 @@ export function queuedCookingReason(world:World,order:CookingOrder,pawn?:Pawn):s
     if(!(bound||(pile?.prostheticWork273?pile.prostheticWork273.parts.every(part=>bill.filters[part.item]):pile?.smithingWork?bill.filters[pile.smithingWork.material]:pile?.artWork?bill.filters[pile.artWork.material]:pile?.gunWork?pile.gunWork.parts.every(part=>bill.filters[part.item]):pile?.flakWork?pile.flakWork.parts.every(part=>bill.filters[part.item]):pile?.componentWork?pile.componentWork.recipe==='make-component'?bill.filters.steel:pile.componentWork.parts.every(part=>bill.filters[part.item]):bill.filters[pile?.unfinished?'cloth':i.item]))||!pile||pile.item!==i.item||pile.owner.type!=='ground'||pile.quantity-reservedSource(view,pile.id)<required)return 'Ingrédient réservé disparu ou devenu insuffisant.';
     if(!bound&&(pile.owner.x-station.x)**2+(pile.owner.z-station.z)**2>bill.radius**2)return 'Ingrédient sorti du rayon de la facture.';
     const workpiece=i.item==='unfinished-component'&&c.recipe==='make-advanced-component';
-    if(!(workpiece&&componentWorkpiecePlaceFree(view,i.cell,spot,taskRecipe(c),station)||ingredientWithinReach(i.cell,spot,station,taskRecipe(c)))||!(workpiece?componentWorkpiecePlaceFree(view,i.cell,spot,taskRecipe(c),station):ingredientPlaceFree(view,i.cell,spot,taskRecipe(c),station)))return 'Dépôt des ingrédients inaccessible.';
+    if(!(workpiece&&componentWorkpiecePlaceFree(view,i.cell,spot,taskRecipe(c),station)||ingredientWithinReach(i.cell,spot,station,taskRecipe(c),view.schemaVersion))||!(workpiece?componentWorkpiecePlaceFree(view,i.cell,spot,taskRecipe(c),station):ingredientPlaceFree(view,i.cell,spot,taskRecipe(c),station))&&!ingredientDropExtended573(view,i.cell,spot,station))return 'Dépôt des ingrédients inaccessible.';
     if(i.stage==='placed') {if(pile.owner.x!==i.cell.x||pile.owner.z!==i.cell.z)return 'Ingrédient déjà posé déplacé.';}
     else {
       const key=cellIndex(view,i.cell.x,i.cell.z),prior=incoming.get(key),quantity=(prior?.quantity??0)+i.quantity;

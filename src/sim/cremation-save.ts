@@ -1,5 +1,5 @@
 import { captureHumanOwners,everyHumanPawnOwner } from './human-owners.ts';
-import { cookingSpot,ingredientPlaceFree,ingredientWithinReach,validBillSettings } from './cooking-bills.ts';
+import { cookingSpot,ingredientDropExtended573,ingredientPlaceFree,ingredientWithinReach,validBillSettings } from './cooking-bills.ts';
 import { validateCooking } from './cooking-save.ts';
 import { validCookingOrder } from './player-cooking-save.ts';
 import { isCookingOrder } from './order-types.ts';
@@ -62,7 +62,7 @@ export function validateCremation(w:World,version:number,powerTopology?:PowerPar
     if(part.stage==='held'?queued||pile.owner.type!=='pawn'||pile.owner.pawnId!==p.id:pile.owner.type!=='ground')errors.push('Invalid cremation corpse carrier.');
     if(part.stage==='placed'&&pile.owner.type==='ground'&&(pile.owner.x!==part.cell.x||pile.owner.z!==part.cell.z))errors.push('Cremation corpse is not at its reserved cell.');
     if(part.stage==='source'&&pile.owner.type==='ground'&&(pile.owner.x-station.x)**2+(pile.owner.z-station.z)**2>bill.radius**2)errors.push('Cremation corpse outside bill radius.');
-    if(c.phase!=='interrupted'&&(!ingredientWithinReach(part.cell,spot,station)||!ingredientPlaceFree(w,part.cell,spot,'cremate-corpse',station,geometry)||!canStandAt(w,part.cell)))errors.push('Invalid cremation staging cell.');
+    if(c.phase!=='interrupted'&&(!(ingredientWithinReach(part.cell,spot,station)&&ingredientPlaceFree(w,part.cell,spot,'cremate-corpse',station,geometry)||ingredientDropExtended573(w,part.cell,spot,station,geometry,version))||!canStandAt(w,part.cell)))errors.push('Invalid cremation staging cell.');
   };
   for(const p of w.pawns)if(isCremationRecipe(p.cooking?.recipe)){
     // These are concurrent owners, not momentary danger or capacity checks.

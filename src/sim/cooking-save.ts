@@ -42,7 +42,7 @@ import { ticksUntilRot } from './food-preservation.ts';
 import { isCookingOrder } from './order-types.ts';
 import { validCookingOrder } from './player-cooking-save.ts';
 import { withoutQueuedOrder } from './haul-reservations.ts';
-import { componentWorkpiecePlaceFree,cookingSpot, ingredientPlaceFree, ingredientWithinReach, validBillSettings } from './cooking-bills.ts';
+import { componentWorkpiecePlaceFree,cookingSpot, ingredientDropExtended573, ingredientPlaceFree, ingredientWithinReach, validBillSettings } from './cooking-bills.ts';
 import { groundCapacity, storageCapacity } from './ground-placement.ts';
 import { reservedSource } from './materials.ts';
 import {createStagingValidation,type StagingGeometryReader} from './staging-validation.ts';
@@ -171,10 +171,10 @@ export function validateCooking(input:unknown,version:number,ids:Set<number>,mem
       // File/raw callers retain every historical read; no cache outlives the task.
       const freeByCell=memoizeStaging?new Map<number,boolean>():undefined;
       const placeFree=(cell:Cell):boolean=>{
-        if(!freeByCell)return unfinishedComponent?componentWorkpiecePlaceFree(w,cell,spot,taskRecipe(c),station,staging):ingredientPlaceFree(w,cell,spot,taskRecipe(c),station,staging);
+        if(!freeByCell)return (unfinishedComponent?componentWorkpiecePlaceFree(w,cell,spot,taskRecipe(c),station,staging):ingredientPlaceFree(w,cell,spot,taskRecipe(c),station,staging))||ingredientDropExtended573(w,cell,spot,station,staging,version);
         const key=cell.z*w.width+cell.x,cached=freeByCell.get(key);
         if(cached!==undefined)return cached;
-        const free=unfinishedComponent?componentWorkpiecePlaceFree(w,cell,spot,taskRecipe(c),station,staging):ingredientPlaceFree(w,cell,spot,taskRecipe(c),station,staging);
+        const free=(unfinishedComponent?componentWorkpiecePlaceFree(w,cell,spot,taskRecipe(c),station,staging):ingredientPlaceFree(w,cell,spot,taskRecipe(c),station,staging))||ingredientDropExtended573(w,cell,spot,station,staging,version);
         freeByCell.set(key,free);return free;
       };
       const incoming=new Map<number,{item:ProductionIngredient;quantity:number}>();
@@ -202,7 +202,7 @@ export function validateCooking(input:unknown,version:number,ids:Set<number>,mem
           if(pile.owner.type!=='ground'||reservedSource(w,pile.id)>pile.quantity)errors.push('Invalid ground ingredient reservation.');
           if(i.stage==='placed'&&pile.owner.type==='ground'&&(pile.owner.x!==i.cell.x||pile.owner.z!==i.cell.z))errors.push('Ingredient not placed at workstation.');
         }
-        if(!(unfinishedComponent&&placeFree(i.cell)||ingredientWithinReach(i.cell,spot,station,taskRecipe(c)))||c.phase!=='interrupted'&&((staging?.shelfAt?staging.shelfAt(i.cell):shelfAt(w,i.cell))!==undefined||c.recipe!==undefined&&!placeFree(i.cell)))errors.push('Ingredient staging beyond work reach.');
+        if(!(unfinishedComponent&&placeFree(i.cell)||ingredientWithinReach(i.cell,spot,station,taskRecipe(c),version))||c.phase!=='interrupted'&&((staging?.shelfAt?staging.shelfAt(i.cell):shelfAt(w,i.cell))!==undefined||c.recipe!==undefined&&!placeFree(i.cell)))errors.push('Ingredient staging beyond work reach.');
         if(i.stage!=='placed'&&c.phase!=='interrupted') {
           const key=i.cell.z*w.width+i.cell.x,prior=incoming.get(key);
           if(prior&&prior.item!==i.item)errors.push('Mixed ingredient staging reservation.');
@@ -240,7 +240,7 @@ export function validBiofuelProductionTransport(w:World,version:number,memoizeSt
         if(!pile||pile.item!==part.item||pile.owner.type!=='ground'||!admittedIngredient(bill,part.item,version)||reservedSource(w,pile.id)>pile.quantity
           ||(pile.owner.x-station.x)**2+(pile.owner.z-station.z)**2>bill.radius**2
           ||c.recipe==='chemfuel-from-organics'&&ticksUntilRot(pile,w.tick)<=0
-          ||!ingredientWithinReach(part.cell,spot,station,taskRecipe(c))||!ingredientPlaceFree(w,part.cell,spot,c.recipe!,station,geometry))return false;
+          ||!(ingredientWithinReach(part.cell,spot,station,taskRecipe(c))&&ingredientPlaceFree(w,part.cell,spot,c.recipe!,station,geometry)||ingredientDropExtended573(w,part.cell,spot,station,geometry,version)))return false;
         if(part.stage==='placed'){
           if(pile.owner.x!==part.cell.x||pile.owner.z!==part.cell.z)return false;
         }else{
@@ -283,7 +283,7 @@ export function validKibbleProductionTransport(w:World,version:number,memoizeSta
         const pile=w.piles.find(p=>p.id===part.pileId);
         if(!pile||pile.item!==part.item||pile.owner.type!=='ground'||!admittedIngredient(bill,part.item,version)||reservedSource(w,pile.id)>pile.quantity
           ||(pile.owner.x-station.x)**2+(pile.owner.z-station.z)**2>bill.radius**2||ticksUntilRot(pile,w.tick)<=0
-          ||!ingredientWithinReach(part.cell,spot,station,taskRecipe(c))||!ingredientPlaceFree(w,part.cell,spot,c.recipe!,station,geometry))return false;
+          ||!(ingredientWithinReach(part.cell,spot,station,taskRecipe(c))&&ingredientPlaceFree(w,part.cell,spot,c.recipe!,station,geometry)||ingredientDropExtended573(w,part.cell,spot,station,geometry,version)))return false;
         if(part.stage==='placed'){
           if(pile.owner.x!==part.cell.x||pile.owner.z!==part.cell.z)return false;
         }else{

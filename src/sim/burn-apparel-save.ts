@@ -3,7 +3,7 @@ import {disposalIngredientAllowed,validDisposalIngredients} from './burn-apparel
 import {captureHumanOwners,everyHumanPawnOwner} from './human-owners.ts';
 import {validateCooking} from './cooking-save.ts';
 import {validCookingOrder} from './player-cooking-save.ts';
-import {cookingSpot,ingredientWithinReach,ingredientPlaceFree,validBillSettings} from './cooking-bills.ts';
+import {cookingSpot,ingredientDropExtended573,ingredientWithinReach,ingredientPlaceFree,validBillSettings} from './cooking-bills.ts';
 import {isCookingOrder} from './order-types.ts';
 import {withoutQueuedOrder} from './haul-reservations.ts';
 import {reservedSource} from './materials.ts';
@@ -80,7 +80,7 @@ export function validateBurnApparel(w:World,version:number,indexStaging=false,ge
   if(part.stage==='held'?queued||pile.owner.type!=='pawn'||pile.owner.pawnId!==p.id:pile.owner.type!=='ground')errors.push('Invalid apparel-burning input owner.');
   if(part.stage==='placed'&&pile.owner.type==='ground'&&(pile.owner.x!==part.cell.x||pile.owner.z!==part.cell.z))errors.push('Apparel-burning input is not at its staging cell.');
   if(part.stage==='source'&&pile.owner.type==='ground'&&(pile.owner.x-station.x)**2+(pile.owner.z-station.z)**2>bill.radius**2)errors.push('Apparel-burning input outside bill radius.');
-  if(!ingredientWithinReach(part.cell,spot,station)||!ingredientPlaceFree(w,part.cell,spot,recipe,station,geometry))errors.push('Invalid apparel-burning staging cell.');
+  if(!(ingredientWithinReach(part.cell,spot,station)&&ingredientPlaceFree(w,part.cell,spot,recipe,station,geometry)||ingredientDropExtended573(w,part.cell,spot,station,geometry,version)))errors.push('Invalid apparel-burning staging cell.');
   if(w.packed.some(pack=>pack.owner.type==='pawn'&&pack.owner.pawnId===p.id))errors.push('Apparel-burning worker carries packed furniture.');
  };
  for(const p of w.pawns)if(isDisposalRecipe(p.cooking?.recipe)){

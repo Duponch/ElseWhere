@@ -1,7 +1,7 @@
 import { allowedAreaAllows,captureAllowedArea } from './allowed-area-state.ts';
 import { workPriority } from './work-types.ts';
 import { admittedIngredient,flakWorkpiece,isFlakRecipe } from './production-recipes.ts';
-import { cookingSpot,ingredientPlaceFree } from './cooking-bills.ts';
+import { cookingSpot,ingredientPlaceFree,findDropCell573,ingredientDropFree573 } from './cooking-bills.ts';
 import { groundCapacity } from './ground-placement.ts';
 import { reservedSource } from './materials.ts';
 import { routeToJob,type Reachability } from './pathfinding.ts';
@@ -23,7 +23,7 @@ export function planFlakWork(world:World,pawn:Pawn,station:Structure,bill:Cookin
     if(budget.pairs--<=0){budget.pairs=0;return {handled:true};}
     const source=pile.owner,path=routeToJob(world,source,reach,true);if(!path)continue;
     const placed=ingredientPlaceFree(world,source,spot,bill.recipe,station);
-    const cell=placed?source:[station,{x:spot.x-1,z:spot.z},{x:spot.x+1,z:spot.z},{x:spot.x,z:spot.z-1},{x:spot.x,z:spot.z+1}].find(c=>allows(c)&&ingredientPlaceFree(world,c,spot,bill.recipe,station)&&groundCapacity(world,c,pile.item,pawn.id)>=1);
+    const cell=placed?source:findDropCell573(world,station,spot,[station,{x:spot.x-1,z:spot.z},{x:spot.x+1,z:spot.z},{x:spot.x,z:spot.z-1},{x:spot.x,z:spot.z+1}],c=>allows(c)&&ingredientPlaceFree(world,c,spot,bill.recipe,station)&&groundCapacity(world,c,pile.item,pawn.id)>=1,c=>allows(c)&&ingredientDropFree573(world,c,spot,bill.recipe,station)&&groundCapacity(world,c,pile.item,pawn.id)>=1);
     if(!cell)continue;
     return {handled:true,plan:{station,priority:workPriority(pawn,billWork(bill)),target:source,path,task:{recipe:bill.recipe,stationId:station.id,billId:bill.id,spot,actionCell:{x:source.x,z:source.z},phase:'gather',ingredients:[{pileId:pile.id,item:flakWorkpiece(bill.recipe),quantity:1,stage:placed?'placed':'source',cell:{x:cell.x,z:cell.z}}],progress:0,productId:null,storageId:null}}};
   }

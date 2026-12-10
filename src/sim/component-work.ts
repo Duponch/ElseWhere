@@ -1,7 +1,7 @@
 import {authorAccepted565} from './absent-author-565.ts';
 import {appendPileEntries,filterPileEntries} from './pile-identity-directory.ts';
 import { allowedAreaAllows,allowedAreaWorkAllowed } from './allowed-area-state.ts';
-import {componentWorkpiecePlaceFree,cookingSpot,ingredientPlaceFree} from './cooking-bills.ts';
+import { componentWorkpiecePlaceFree,cookingSpot,ingredientPlaceFree,findDropCell573,ingredientDropFree573,ingredientDropExtended573 } from './cooking-bills.ts';
 import {footprintCells} from './definitions.ts';
 import {blockedCells,reachableCells,routeToJob} from './pathfinding.ts';
 import {groundCapacity,planGroundPlacement} from './ground-placement.ts';
@@ -58,7 +58,7 @@ export function beginComponentWork(world:World,pawn:Pawn):MaterialPile|null {
   if(remaining.length>=32768||!Number.isSafeInteger(world.nextId+1))return null;
   const shadow={...world,piles:remaining},spot=task.spot;
   const cells:Cell[]=[{x:spot.x,z:spot.z+1},{x:spot.x+1,z:spot.z},{x:spot.x-1,z:spot.z},{x:spot.x,z:spot.z-1}];
-  const cell=cells.find(c=>allowedAreaAllows(world,pawn,c)&&ingredientPlaceFree(shadow,c,spot,'make-component')&&groundCapacity(shadow,c,'unfinished-component',pawn.id)>=1);
+  const cell=findDropCell573(shadow,undefined,spot,cells,c=>allowedAreaAllows(world,pawn,c)&&ingredientPlaceFree(shadow,c,spot,'make-component')&&groundCapacity(shadow,c,'unfinished-component',pawn.id)>=1,c=>allowedAreaAllows(world,pawn,c)&&ingredientDropFree573(shadow,c,spot,'make-component')&&groundCapacity(shadow,c,'unfinished-component',pawn.id)>=1);
   if(!cell)return null;
   const piece:MaterialPile={id:world.nextId++,item:'unfinished-component',kind:'unfinished',quantity:1,owner:{type:'ground',...cell},componentWork:{recipe:'make-component',authorId:pawn.id,progress:0,parts:[...used.values()],billId:task.billId}};
   world.piles=[...remaining,piece];
@@ -83,7 +83,7 @@ function beginAdvancedComponentWork(world:World,pawn:Pawn):MaterialPile|null {
   if(remaining.length>=32768||!Number.isSafeInteger(world.nextId+1))return null;
   const shadow={...world,piles:remaining},spot=task.spot,station=structureById(world,task.stationId);
   const cells:Cell[]=[{x:spot.x,z:spot.z+1},{x:spot.x+1,z:spot.z},{x:spot.x-1,z:spot.z},{x:spot.x,z:spot.z-1},...(station?footprintCells(station):[])];
-  const cell=cells.find(c=>allowedAreaAllows(world,pawn,c)&&componentWorkpiecePlaceFree(shadow,c,spot,'make-advanced-component',station)&&groundCapacity(shadow,c,'unfinished-component',pawn.id)>=1);
+  const cell=findDropCell573(shadow,station,spot,cells,c=>allowedAreaAllows(world,pawn,c)&&(componentWorkpiecePlaceFree(shadow,c,spot,'make-advanced-component',station))&&groundCapacity(shadow,c,'unfinished-component',pawn.id)>=1,c=>allowedAreaAllows(world,pawn,c)&&(componentWorkpiecePlaceFree(shadow,c,spot,'make-advanced-component',station)||ingredientDropExtended573(shadow,c,spot,station))&&groundCapacity(shadow,c,'unfinished-component',pawn.id)>=1);
   if(!cell)return null;
   const piece:MaterialPile={id:world.nextId++,item:'unfinished-component',kind:'unfinished',quantity:1,owner:{type:'ground',...cell},componentWork:{recipe:'make-advanced-component',authorId:pawn.id,progress:0,parts,billId:task.billId}};
   world.piles=[...remaining,piece];

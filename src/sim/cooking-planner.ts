@@ -43,7 +43,8 @@ import { footprintCells } from './definitions.ts';
 import {carryStackLimit379} from './carry-quantity-379.ts';
 import { PRODUCTION_RECIPES, admittedIngredient, fineMealIngredientGroup, mixedMealGroupUnits, validSurvivalMealIngredients, validFineMealIngredients, validFineMealBulkIngredients, validLavishMealIngredients, validLavishMealBulkIngredients, validVegetarianFineMealIngredients, validVegetarianFineMealBulkIngredients, validVegetarianLavishMealIngredients, validVegetarianLavishMealBulkIngredients, validCarnivoreFineMealIngredients, validCarnivoreFineMealBulkIngredients, validCarnivoreLavishMealIngredients, validCarnivoreLavishMealBulkIngredients, isTailoring, productionStationUsable, stationRecipe,  type ProductionIngredient } from './production-recipes.ts';
 import { reservedServiceCells } from './service-reservations.ts';
-import { billWanted, cookingPlaceFree, cookingSpot, ingredientPlaceFree } from './cooking-bills.ts';
+import { billWanted, cookingPlaceFree, cookingSpot, ingredientPlaceFree, ingredientDropFree573 } from './cooking-bills.ts';
+import {INGREDIENT_STAGING_SCHEMA_573,coreStagingOrder573} from './ingredient-staging-573.ts';
 import { groundCapacity } from './ground-placement.ts';
 import { createSourceReservationRead379 } from './materials.ts';
 import { fuelCapacity, fuelStationReserved } from './fuel.ts';
@@ -144,7 +145,12 @@ export function planCooking(world:World,pawn:Pawn,reachable:Reachability,budget:
       if((isSmithingRecipe267(bill.recipe)||isArtRecipe(bill.recipe)||bill.recipe==='tuque')&&group.reduce((n,p)=>n+Math.max(0,p.quantity-reserved(p.id)),0)<missing)continue;
       const cells=[station,spot,{x:spot.x-1,z:spot.z},{x:spot.x+1,z:spot.z},{x:spot.x,z:spot.z-1},{x:spot.x,z:spot.z+1},...bill.recipe==='grand-sculpture'?[-1,1].flatMap(x=>[-1,1].map(z=>({x:spot.x+x,z:spot.z+z}))):[],...footprintCells(station)]
         .filter((c,i,a)=>allows(c)&&a.findIndex(t=>same(t,c))===i&&(!isCremationRecipe(bill.recipe)&&!isDisposalRecipe(bill.recipe)||canStandAt(world,c))&&ingredientPlaceFree(world,c,spot,bill.recipe,station));
-      let tailoringMaterial:ProductionIngredient|undefined;
+      let tailoringMaterial:ProductionIngredient|undefined,coreDrop:Cell[]|undefined;
+      const dropVerdicts=new Map<number,boolean>(),dropFree=(c:Cell):boolean=>{
+        const k=c.z*world.width+c.x,known=dropVerdicts.get(k);if(known!==undefined)return known;
+        const free=allows(c)&&(!isCremationRecipe(bill.recipe)&&!isDisposalRecipe(bill.recipe)||canStandAt(world,c))&&ingredientDropFree573(world,c,spot,bill.recipe,station);
+        dropVerdicts.set(k,free);return free;
+      };
       for(const pile of group) {
         if(isTailoring(bill.recipe)&&tailoringMaterial!==undefined&&pile.item!==tailoringMaterial)continue;
         if(budget.pairs--<=0){budget.pairs=0;return null;}
@@ -157,10 +163,13 @@ export function planCooking(world:World,pawn:Pawn,reachable:Reachability,budget:
         if(quantity<=0)continue;if(isTailoring(bill.recipe))tailoringMaterial??=pile.item as ProductionIngredient;
         if(!routeToJob(world,pile.owner as Cell,reachable,true))continue;
         const already=cells.find(c=>same(c,pile.owner as Cell));
-        const cell=already??cells.find(c=>{
+        const fits=(c:Cell)=>{
           const reserved=planned.get(`${c.x}:${c.z}`);
           return (!whole||!groundPile(world,c))&&(!reserved||reserved.item===pile.item)&&groundCapacity(world,c,pile.item)-(reserved?.quantity??0)>=quantity;
-        });
+        };
+        // From 573, when the historical cells are full, a carried ingredient
+        // lands on the first usable cell of Core's farther drop order.
+        const cell=already??cells.find(fits)??(world.schemaVersion<INGREDIENT_STAGING_SCHEMA_573?undefined:(coreDrop??=coreStagingOrder573(station,spot,world.width,world.height)).find(c=>dropFree(c)&&fits(c)));
         if(!cell)continue;
         for(let left=quantity;left>0;){const part=already||whole?left:Math.min(left,carryStackLimit379(world,pawn,pile.item));if(part<1)break;ingredients.push({pileId:pile.id,item:pile.item as ProductionIngredient,quantity:part,stage:already?'placed':'source',cell:{x:cell.x,z:cell.z}});left-=part;}
         if(!already){const key=`${cell.x}:${cell.z}`;planned.set(key,{item:pile.item as ProductionIngredient,quantity:(planned.get(key)?.quantity??0)+quantity});}

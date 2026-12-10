@@ -4,7 +4,7 @@ import {isFirearmRecipe401,type GunMaterial} from './firearms-401.ts';
 import {appendPileEntries,filterPileEntries} from './pile-identity-directory.ts';
 import {isGunRecipe342} from './guns-342.ts';
 import { allowedAreaAllows,allowedAreaWorkAllowed } from './allowed-area-state.ts';
-import { ingredientPlaceFree } from './cooking-bills.ts';
+import { ingredientPlaceFree,findDropCell573,ingredientDropFree573 } from './cooking-bills.ts';
 import { groundCapacity, planGroundPlacement } from './ground-placement.ts';
 import { healthRandom } from './health.ts';
 import { addMaterial, refreshStock } from './materials.ts';
@@ -53,7 +53,7 @@ export function beginGunWork(world:World,pawn:Pawn):MaterialPile|null {
   if(piles.length>=32768||!Number.isSafeInteger(world.nextId+1))return null;
   const shadow={...world,piles},spot=task.spot;
   const cells:Cell[]=[{x:spot.x,z:spot.z+1},{x:spot.x+1,z:spot.z},{x:spot.x-1,z:spot.z},{x:spot.x,z:spot.z-1}];
-  const cell=cells.find(c=>allowedAreaAllows(world,pawn,c)&&ingredientPlaceFree(shadow,c,spot,recipe)&&groundCapacity(shadow,c,'unfinished-gun',pawn.id)>=1);
+  const cell=findDropCell573(shadow,undefined,spot,cells,c=>allowedAreaAllows(world,pawn,c)&&ingredientPlaceFree(shadow,c,spot,recipe)&&groundCapacity(shadow,c,'unfinished-gun',pawn.id)>=1,c=>allowedAreaAllows(world,pawn,c)&&ingredientDropFree573(shadow,c,spot,recipe)&&groundCapacity(shadow,c,'unfinished-gun',pawn.id)>=1);
   if(!cell)return null;
   const pile:MaterialPile={id:world.nextId++,item:'unfinished-gun',kind:'unfinished',quantity:1,owner:{type:'ground',...cell},gunWork:{recipe,authorId:pawn.id,progress:0,parts,billId:task.billId}};
   world.piles=[...piles,pile];

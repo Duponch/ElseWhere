@@ -3,7 +3,7 @@ import { allowedAreaWorkAllowed } from './allowed-area-state.ts';
 import { isColonist } from './affiliation.ts';
 import { backgroundWorkRefusal } from './colonist-backgrounds.ts';
 import { canStandAt } from './furniture-travel.ts';
-import { cookingSpot,ingredientPlaceFree,validBillSettings } from './cooking-bills.ts';
+import { cookingSpot,ingredientPlaceFree,validBillSettings,ingredientDropFree573 } from './cooking-bills.ts';
 import {disposalIngredientAllowed,isDisposalRecipe,validDisposalIngredients,disposalAvailable,disposalStation} from './burn-apparel-rules.ts';
 import {foodStationUsable} from './food-workstations.ts';
 import { neutralLossPlan } from './destruction-losses.ts';
@@ -30,7 +30,7 @@ export function finishDisposal(world:World,pawn:Pawn,bill:CookingBill,context:Pr
     ||bill.id!==task.billId||bill.recipe!==task.recipe||!validBillSettings(bill,bill.recipe,world.schemaVersion)||bill.suspended||!['times','forever'].includes(bill.mode)||bill.destination!=='drop'
     ||!Number.isSafeInteger(bill.target)||bill.target<0||bill.target>9999||bill.mode==='times'&&bill.target<=0
     ||task.spot.x!==cookingSpot(station).x||task.spot.z!==cookingSpot(station).z
-    ||!ingredientPlaceFree(world,ingredient.cell,task.spot,task.recipe,station)||!canStandAt(world,ingredient.cell)
+    ||!ingredientDropFree573(world,ingredient.cell,task.spot,task.recipe,station)||!canStandAt(world,ingredient.cell)
     ||pawn.x!==task.spot.x||pawn.z!==task.spot.z||!garment||garment.quantity!==ingredient.quantity||garment.item!==ingredient.item||!disposalIngredientAllowed(bill,garment)
     ||garment.owner.type!=='ground'||garment.owner.x!==ingredient.cell.x||garment.owner.z!==ingredient.cell.z
     ||reservedSource(world,garment.id,pawn.id)>0||pawn.interruptedCargo

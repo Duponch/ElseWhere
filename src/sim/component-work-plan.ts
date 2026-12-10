@@ -1,6 +1,6 @@
 import { allowedAreaAllows,captureAllowedArea } from './allowed-area-state.ts';
 import { workPriority } from './work-types.ts';
-import {componentWorkpiecePlaceFree,cookingSpot} from './cooking-bills.ts';
+import { componentWorkpiecePlaceFree,cookingSpot,findDropCell573,ingredientDropExtended573 } from './cooking-bills.ts';
 import {footprintCells} from './definitions.ts';
 import {groundCapacity} from './ground-placement.ts';
 import {reservedSource} from './materials.ts';
@@ -30,7 +30,7 @@ export function planComponentWork(world:World,pawn:Pawn,station:Structure,bill:C
     // cell need not have an independent path from the far side of the bench.
     const surface=bill.recipe==='make-advanced-component'&&placed&&Math.abs(source.x-spot.x)+Math.abs(source.z-spot.z)>1;
     const path=surface?routeToCell(world,spot,reach):routeToJob(world,source,reach,true);if(!path)continue;
-    const cell=placed?source:[station,{x:spot.x-1,z:spot.z},{x:spot.x+1,z:spot.z},{x:spot.x,z:spot.z-1},{x:spot.x,z:spot.z+1},...footprintCells(station)].find(c=>allows(c)&&componentWorkpiecePlaceFree(world,c,spot,bill.recipe,station)&&groundCapacity(world,c,piece.item,pawn.id)>=1);
+    const cell=placed?source:findDropCell573(world,station,spot,[station,{x:spot.x-1,z:spot.z},{x:spot.x+1,z:spot.z},{x:spot.x,z:spot.z-1},{x:spot.x,z:spot.z+1},...footprintCells(station)],c=>allows(c)&&(componentWorkpiecePlaceFree(world,c,spot,bill.recipe,station))&&groundCapacity(world,c,piece.item,pawn.id)>=1,c=>allows(c)&&(componentWorkpiecePlaceFree(world,c,spot,bill.recipe,station)||ingredientDropExtended573(world,c,spot,station))&&groundCapacity(world,c,piece.item,pawn.id)>=1);
     if(!cell)continue;
     return {handled:true,plan:{station,priority:workPriority(pawn,billWork(bill)),target:surface?spot:source,path,task:{recipe:bill.recipe,stationId:station.id,billId:bill.id,spot,actionCell:{x:source.x,z:source.z},phase:'gather',ingredients:[{pileId:piece.id,item:'unfinished-component',quantity:1,stage:placed?'placed':'source',cell:{x:cell.x,z:cell.z}}],progress:0,productId:null,storageId:null}}};
   }

@@ -35,7 +35,7 @@ export function finishSmeltOrDestroy433(w:World,p:Pawn,bill:CookingBill,context:
   ||bill.id!==task.billId||bill.recipe!==task.recipe||!validBillSettings(bill,bill.recipe,w.schemaVersion)
   ||bill.suspended||bill.mode==='times'&&bill.target<=0||p.x!==task.spot.x||p.z!==task.spot.z
   ||task.spot.x!==cookingSpot(station).x||task.spot.z!==cookingSpot(station).z
-  ||!ingredientWithinReach(part.cell,task.spot,station))return false;
+  ||!ingredientWithinReach(part.cell,task.spot,station,undefined,w.schemaVersion))return false;
  const costs=smeltCosts433(source.item),random={rng:w.rng};
  const products=(costs??[]).map(cost=>({item:cost.item,quantity:roundYield(cost.quantity*.25,()=>healthRandom(random))})).filter(q=>q.quantity>0);
  const loss=costs===undefined?neutralLossPlan(w,{items:{[source.item]:1}}):undefined;

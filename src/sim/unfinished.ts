@@ -11,7 +11,7 @@ import { isCookingOrder } from './order-types.ts';
 import { groundCapacity,planGroundPlacement } from './ground-placement.ts';
 import { addGroundMaterial,refreshStock } from './materials.ts';
 import { ITEM_DEFINITIONS } from './items.ts';
-import { ingredientPlaceFree } from './cooking-bills.ts';
+import { ingredientPlaceFree,findDropCell573,ingredientDropFree573 } from './cooking-bills.ts';
 import {isSchema267OrLater,isSchema269OrLater,isSchema270OrLater,isSchema272OrLater} from './schema-compatibility-257.ts';
 import { isSmithingWorkpiece267 } from './smithing-content-267.ts';
 import { productionWorkTotal,isTailoring,unfinishedItem,PRODUCTION_RECIPES,tailoringMaterialFromIngredients,tailoringMaterialAllowed,isArmorWorkpiece,type TailoringMaterial,type TailoringRecipe } from './production-recipes.ts';
@@ -55,7 +55,7 @@ export function beginUnfinished(world:World,pawn:Pawn):MaterialPile|null {
   const piles=world.piles.map(p=>used.has(p.id)?{...p,quantity:p.quantity-used.get(p.id)!}:p).filter(p=>p.quantity>0),shadow={...world,piles};
   if(piles.length>=32768||!Number.isSafeInteger(world.nextId+1))return null;
   const s=task.spot,cells:Cell[]=[{x:s.x,z:s.z+1},{x:s.x+1,z:s.z},{x:s.x-1,z:s.z},{x:s.x,z:s.z-1}];
-  const cell=cells.find(c=>allowedAreaAllows(world,pawn,c)&&ingredientPlaceFree(shadow,c,s,recipe)&&groundCapacity(shadow,c,item,pawn.id)>=1);
+  const cell=findDropCell573(shadow,undefined,s,cells,c=>allowedAreaAllows(world,pawn,c)&&ingredientPlaceFree(shadow,c,s,recipe)&&groundCapacity(shadow,c,item,pawn.id)>=1,c=>allowedAreaAllows(world,pawn,c)&&ingredientDropFree573(shadow,c,s,recipe)&&groundCapacity(shadow,c,item,pawn.id)>=1);
   if(!cell)return null;
   const legacyCloth=material==='cloth'&&(recipe==='tribalwear'||recipe==='shirt')?{cloth:units as 45|60}:{};
   const pile:MaterialPile={id:world.nextId++,item,kind:'unfinished',quantity:1,owner:{type:'ground',...cell},unfinished:{recipe,authorId:pawn.id,progress:0,material,units,parts:[...used.values()],billId:task.billId,...legacyCloth}};

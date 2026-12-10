@@ -1,5 +1,6 @@
 import {foggedCell256} from './exploration-state-256.ts';
 import {workplaceResourceAt567} from './workplace-plants-567.ts';
+import {INGREDIENT_STAGING_SCHEMA_573,coreStagingOrder573,inCoreStagingReach573} from './ingredient-staging-573.ts';
 import {isMedicineRecipe} from './core-bulk-recipes-551.ts';
 import {BULK_SCHEMA_551,isBulkRecipe551,isSurvivalMealRecipe} from './core-bulk-recipes-551.ts';
 import {isNewMetalFlakHelmet503} from './metal-flak-helmet-503.ts';
@@ -188,7 +189,31 @@ export function cookingPlaceFree(world:World,cell:Cell,geometry?:StagingGeometry
     &&![...world.jobs,...world.structures].some(s=>(s.kind==='wall'||s.kind==='cooler'||s.kind==='table')&&footprintCells(s).some(c=>c.x===cell.x&&c.z===cell.z));
 }
 
-export const ingredientWithinReach=(cell:Cell,spot:Cell,station?:Structure,recipe?:ProductionRecipe):boolean=>recipe==='grand-sculpture'?Math.max(Math.abs(cell.x-spot.x),Math.abs(cell.z-spot.z))<=1:station&&isFoodWorkstation(station.kind)?footprintContains(station,cell):Math.abs(cell.x-spot.x)+Math.abs(cell.z-spot.z)<=1;
+export const ingredientWithinReach=(cell:Cell,spot:Cell,station?:Structure,recipe?:ProductionRecipe,version=0):boolean=>(recipe==='grand-sculpture'?Math.max(Math.abs(cell.x-spot.x),Math.abs(cell.z-spot.z))<=1:station&&isFoodWorkstation(station.kind)?footprintContains(station,cell):Math.abs(cell.x-spot.x)+Math.abs(cell.z-spot.z)<=1)
+  ||version>=INGREDIENT_STAGING_SCHEMA_573&&inCoreStagingReach573(cell,spot,station);
+/** Schema 573: the farther drop cells of Core's bill worker, beyond the
+ * historical staging ring. The worker still drops from the work spot; a pile
+ * lying there is not taken as already placed, only a carried one lands there. */
+export function ingredientDropExtended573(world:World,cell:Cell,spot:Cell,station:Structure|undefined,geometry?:StagingGeometryReader,version:number=world.schemaVersion):boolean {
+  if(version<INGREDIENT_STAGING_SCHEMA_573||cell.x===spot.x&&cell.z===spot.z||!inCoreStagingReach573(cell,spot,station))return false;
+  if(cell.x<0||cell.z<0||cell.x>=world.width||cell.z>=world.height||['water','rock'].includes(world.tiles[cell.z*world.width+cell.x]!.terrain))return false;
+  if(geometry?.shelfAt?geometry.shelfAt(cell):shelfAt(world,cell))return false;
+  return !workplaceResourceAt567(world,cell,geometry)&&(geometry?geometry.groundAllows(cell):groundOccupancyAllows(world,cell));
+}
+/** A drop cell for a carried ingredient: the historical ring, then Core's. */
+export function ingredientDropFree573(world:World,cell:Cell,spot:Cell,recipe:ProductionRecipe,station?:Structure,geometry?:StagingGeometryReader,version:number=world.schemaVersion):boolean {
+  return ingredientPlaceFree(world,cell,spot,recipe,station,geometry)||ingredientDropExtended573(world,cell,spot,station,geometry,version);
+}
+/** The drop cell for a carried ingredient or a new workpiece. The historical
+ * cells are judged first by their historical rule, so an uncrowded bench is
+ * unchanged; from 573, when they are all taken, Core's farther cells follow,
+ * so a crowded bench never stalls the bill. */
+export function findDropCell573(world:World,station:Structure|undefined,spot:Cell,historical:readonly Cell[],historicalOk:(c:Cell)=>boolean,extendedOk:(c:Cell)=>boolean):Cell|undefined {
+  const near=historical.find(historicalOk);
+  if(near||world.schemaVersion<INGREDIENT_STAGING_SCHEMA_573)return near;
+  const seen=new Set(historical.map(c=>c.z*world.width+c.x));
+  return coreStagingOrder573(station,spot,world.width,world.height).find(c=>!seen.has(c.z*world.width+c.x)&&extendedOk(c));
+}
 /** New food benches stage on their three physical surface cells. Historical
  * stations keep their existing adjacent staging and continuation unchanged. */
 export function ingredientPlaceFree(world:World,cell:Cell,spot:Cell,recipe:ProductionRecipe,station?:Structure,geometry?:StagingGeometryReader):boolean {

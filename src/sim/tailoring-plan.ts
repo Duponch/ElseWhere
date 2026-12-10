@@ -2,7 +2,7 @@ import { allowedAreaAllows,captureAllowedArea } from './allowed-area-state.ts';
 import { workPriority } from './work-types.ts';
 import {unfinishedMaterial} from './unfinished.ts';
 import { isTailoring,unfinishedItem } from './production-recipes.ts';
-import { cookingSpot,ingredientPlaceFree } from './cooking-bills.ts';
+import { cookingSpot,ingredientPlaceFree,findDropCell573,ingredientDropExtended573 } from './cooking-bills.ts';
 import { groundCapacity } from './ground-placement.ts';
 import { reservedSource } from './materials.ts';
 import { routeToJob,type Reachability } from './pathfinding.ts';
@@ -25,8 +25,7 @@ export function planUnfinished(world:World,pawn:Pawn,station:Structure,bill:Cook
     if(budget.pairs--<=0){budget.pairs=0;return {handled:true};}
     const source=pile.owner,path=routeToJob(world,source,reachable,true);if(!path)continue;
     const already=ingredientPlaceFree(world,source,spot,bill.recipe);
-    const cell=already?source:[station,{x:spot.x-1,z:spot.z},{x:spot.x+1,z:spot.z},{x:spot.x,z:spot.z-1},{x:spot.x,z:spot.z+1}]
-      .find(c=>allows(c)&&ingredientPlaceFree(world,c,spot,bill.recipe)&&groundCapacity(world,c,pile.item)>=1);
+    const cell=already?source:findDropCell573(world,station,spot,[station,{x:spot.x-1,z:spot.z},{x:spot.x+1,z:spot.z},{x:spot.x,z:spot.z-1},{x:spot.x,z:spot.z+1}],c=>allows(c)&&(ingredientPlaceFree(world,c,spot,bill.recipe))&&groundCapacity(world,c,pile.item)>=1,c=>allows(c)&&(ingredientPlaceFree(world,c,spot,bill.recipe)||ingredientDropExtended573(world,c,spot,station))&&groundCapacity(world,c,pile.item)>=1);
     if(!cell)continue;
     return {handled:true,plan:{station,priority:workPriority(pawn,billWork(bill,station)),target:source,path,task:{recipe:bill.recipe,stationId:station.id,billId:bill.id,spot,actionCell:{x:source.x,z:source.z},phase:'gather',ingredients:[{pileId:pile.id,item:unfinishedItem(bill.recipe),quantity:1,stage:already?'placed':'source',cell:{x:cell.x,z:cell.z}}],progress:0,productId:null,storageId:null}}};
   }return {handled:!!bound};

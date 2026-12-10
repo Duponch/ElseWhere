@@ -2,7 +2,7 @@ import {authorAccepted565} from './absent-author-565.ts';
 import {filterPileEntries} from './pile-identity-directory.ts';
 import { allowedAreaAllows,allowedAreaWorkAllowed } from './allowed-area-state.ts';
 import { isArtMaterial, isArtRecipe, artWorkTotal, artUnits554, artStackLimit554, type ArtMaterial, type ArtRecipe } from './art-rules.ts';
-import { ingredientPlaceFree } from './cooking-bills.ts';
+import { ingredientPlaceFree,findDropCell573,ingredientDropFree573 } from './cooking-bills.ts';
 import { groundCapacity, planGroundPlacement } from './ground-placement.ts';
 import { healthRandom } from './health.ts';
 import { addMaterial, refreshStock } from './materials.ts';
@@ -56,7 +56,7 @@ export function beginArtWork(world: World, pawn: Pawn): MaterialPile | null {
   if (piles.length >= 32768 || !Number.isSafeInteger(world.nextId + 1)) return null;
   const shadow = {...world,piles}, spot = task.spot;
   const cells: Cell[] = [{x:spot.x,z:spot.z+1},{x:spot.x+1,z:spot.z},{x:spot.x-1,z:spot.z},{x:spot.x,z:spot.z-1}];
-  const cell = cells.find(c => allowedAreaAllows(world,pawn,c) && ingredientPlaceFree(shadow,c,spot,recipe) && groundCapacity(shadow,c,'unfinished-sculpture',pawn.id) >= 1);
+  const cell=findDropCell573(shadow,undefined,spot,cells,c=>allowedAreaAllows(world,pawn,c)&&ingredientPlaceFree(shadow,c,spot,recipe) && groundCapacity(shadow,c,'unfinished-sculpture',pawn.id) >= 1,c=>allowedAreaAllows(world,pawn,c)&&ingredientDropFree573(shadow,c,spot,recipe) && groundCapacity(shadow,c,'unfinished-sculpture',pawn.id) >= 1);
   if (!cell) return null;
   const pile: MaterialPile = {id:world.nextId++,item:'unfinished-sculpture',kind:'unfinished',quantity:1,
     owner:{type:'ground',...cell},artWork:{recipe,authorId:pawn.id,progress:0,material,parts,billId:task.billId}};

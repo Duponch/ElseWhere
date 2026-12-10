@@ -1,6 +1,6 @@
 import {allowedAreaAllows,captureAllowedArea} from './allowed-area-state.ts';
 import {workPriority} from './work-types.ts';
-import {cookingSpot,ingredientPlaceFree} from './cooking-bills.ts';
+import { cookingSpot,ingredientPlaceFree,findDropCell573,ingredientDropFree573 } from './cooking-bills.ts';
 import {groundCapacity} from './ground-placement.ts';
 import {reservedSource} from './materials.ts';
 import {materialAllowedForPlayer256} from './material-permission-256.ts';
@@ -23,7 +23,7 @@ export function planSmithingWork267(w:World,p:Pawn,s:Structure,b:CookingBill,rea
  for(const q of candidates){const u=q.smithingWork!;if(!materialAllowedForPlayer256(q)||u.authorId!==p.id||!b.filters[u.material]||q.owner.type!=='ground'||!allows(q.owner)||reservedSource(w,q.id)>0)continue;
   if(budget.pairs--<=0){budget.pairs=0;return {handled:true};}
   const source:Cell={x:q.owner.x,z:q.owner.z},path=routeToJob(w,source,reach,true);if(!path)continue;
-  const placed=ingredientPlaceFree(w,source,spot,b.recipe,s),cell=placed?source:[s,{x:spot.x-1,z:spot.z},{x:spot.x+1,z:spot.z},{x:spot.x,z:spot.z-1},{x:spot.x,z:spot.z+1}].find(c=>allows(c)&&ingredientPlaceFree(w,c,spot,b.recipe,s)&&groundCapacity(w,c,q.item,p.id)>=1);
+  const placed=ingredientPlaceFree(w,source,spot,b.recipe,s),cell=placed?source:findDropCell573(w,s,spot,[s,{x:spot.x-1,z:spot.z},{x:spot.x+1,z:spot.z},{x:spot.x,z:spot.z-1},{x:spot.x,z:spot.z+1}],c=>allows(c)&&ingredientPlaceFree(w,c,spot,b.recipe,s)&&groundCapacity(w,c,q.item,p.id)>=1,c=>allows(c)&&ingredientDropFree573(w,c,spot,b.recipe,s)&&groundCapacity(w,c,q.item,p.id)>=1);
   if(!cell)continue;
   return {handled:true,plan:{station:s,priority:workPriority(p,billWork(b,s)),target:source,path,task:{recipe:b.recipe,stationId:s.id,billId:b.id,spot,actionCell:{...source},phase:'gather',ingredients:[{pileId:q.id,item:smithingWorkpiece267(b.recipe),quantity:1,stage:placed?'placed':'source',cell:{x:cell.x,z:cell.z}}],progress:0,productId:null,storageId:null}}};
  }

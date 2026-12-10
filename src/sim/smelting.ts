@@ -31,7 +31,7 @@ export function finishSmelting(world:World,pawn:Pawn,bill:CookingBill,context:Pr
     ||bill.id!==task.billId||bill.recipe!==task.recipe||!isSmeltingRecipe(bill.recipe)||bill.suspended||!(task.recipe==='smelt-slag'?['times','until','forever']:['times','forever']).includes(bill.mode)
     ||!Number.isSafeInteger(bill.target)||bill.target<0||bill.target>9999||bill.mode==='times'&&bill.target<=0
     ||workPriority(pawn,'craft')===0&&pawn.orders.active!=='cook'
-    ||task.spot.x!==cookingSpot(station).x||task.spot.z!==cookingSpot(station).z||!ingredientWithinReach(ingredient.cell,task.spot,station)
+    ||task.spot.x!==cookingSpot(station).x||task.spot.z!==cookingSpot(station).z||!ingredientWithinReach(ingredient.cell,task.spot,station,undefined,world.schemaVersion)
     ||pawn.x!==task.spot.x||pawn.z!==task.spot.z||!weapon||!(task.recipe==='smelt-slag'?weapon.item==='slag-steel-chunk':task.recipe==='smelt-apparel'?isSmithingApparel267(weapon.item):isWeaponItem(weapon.item))||weapon.item!==ingredient.item
     ||!smeltingIngredientAllowed(bill,weapon,world.schemaVersion)||weapon.owner.type!=='ground'||weapon.owner.x!==ingredient.cell.x||weapon.owner.z!==ingredient.cell.z
     ||reservedSource(world,weapon.id,pawn.id)>0||world.piles.some(p=>p.owner.type==='pawn'&&p.owner.pawnId===pawn.id)

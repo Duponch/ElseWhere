@@ -2,7 +2,7 @@ import {isDisposalRecipe} from './burn-apparel-content.ts';
 import { captureHumanOwners } from './human-owners.ts';
 import { validateCooking } from './cooking-save.ts';
 import { validCookingOrder } from './player-cooking-save.ts';
-import { cookingSpot,ingredientPlaceFree,ingredientWithinReach,validBillSettings } from './cooking-bills.ts';
+import { cookingSpot,ingredientDropExtended573,ingredientPlaceFree,ingredientWithinReach,validBillSettings } from './cooking-bills.ts';
 import { withoutQueuedOrder } from './haul-reservations.ts';
 import { isCookingOrder } from './order-types.ts';
 import { isSmeltingRecipe,smeltingIngredientAllowed } from './smelting-rules.ts';
@@ -69,7 +69,7 @@ export function validateSmelting(w:World,version:number,powerTopology?:PowerPare
       const pile=w.piles.find(i=>i.id===part.pileId);
       if(!pile||!smeltingIngredientAllowed(bill,pile,version)||part.quantity!==1||pile.item!==part.item||pile.owner.type!=='ground'
         ||reservedSource(w,pile.id)>1||part.stage==='source'&&pile.owner.type==='ground'&&(pile.owner.x-station.x)**2+(pile.owner.z-station.z)**2>bill.radius**2
-        ||!ingredientWithinReach(part.cell,spot,station)||!ingredientPlaceFree(w,part.cell,spot,bill.recipe,station,geometry)){
+        ||!(ingredientWithinReach(part.cell,spot,station)&&ingredientPlaceFree(w,part.cell,spot,bill.recipe,station,geometry)||ingredientDropExtended573(w,part.cell,spot,station,geometry,version))){
         errors.push('Invalid queued smelting weapon or staging.');continue;
       }
       errors.push(...validatePileRecordShape(pile as unknown as Record<string,unknown>,w,version));

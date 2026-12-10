@@ -82,7 +82,10 @@ test('until-target bills preserve historical storage counts and count visible ga
     ]);
     expect(countedProducts(w,newCookingBill(1,family))).toBe(APPAREL_MATERIALS.length*2);
     if(['tribalwear','shirt','pants','duster','parka'].includes(family))
-      expect(countedProducts(w,newCookingBill(1,family,277))).toBe(APPAREL_MATERIALS.length+1);
+      // Since 569 the world counts non-resource products on the whole map
+      // (Core RecipeWorkerCounter), so the old bill's storage-only count only
+      // holds in a world still older than that.
+      expect(countedProducts(w,newCookingBill(1,family,277))).toBe(w.schemaVersion>=569?APPAREL_MATERIALS.length*2:APPAREL_MATERIALS.length+1);
   }
   w.piles=[{id:w.nextId++,kind:'food',item:'dromedary-meat',quantity:40,owner:{type:'ground',x:1,z:1}},
     {id:w.nextId++,kind:'textile',item:'camelhide',quantity:30,owner:{type:'ground',x:1,z:1}}];
