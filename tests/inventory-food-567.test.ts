@@ -16,11 +16,12 @@ import {createGroupCampaignGeometry256} from '../src/sim/group-campaign-geometry
 import {GroupCaravanPhysical256} from '../src/sim/group-caravan-physical-256.ts';
 import type {ItemId} from '../src/sim/items.ts';
 import {ticksUntilRot} from '../src/sim/food-preservation.ts';
-import {TICKS_PER_DAY,type MaterialPile,type Pawn,type World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,TICKS_PER_DAY,type MaterialPile,type Pawn,type World} from '../src/sim/types.ts';
 
 // Declared finite camp (medicalCamp): one colonist, no stockpile. Food piles
 // are placed as declared preparation; eating itself is played by stepWorld.
-function camp(version=567){
+// The current schema (567 and later keep this rule); older ones as named.
+function camp(version:number=SCHEMA_VERSION){
  const w=medicalCamp(1);(w as {schemaVersion:number}).schemaVersion=version;
  w.piles=w.piles.filter(p=>p.kind!=='food');
  const p=w.pawns[0]!;p.hunger=20;p.needCooldown=0;p.planCooldown=0;

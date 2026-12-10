@@ -260,6 +260,8 @@ function pawnRecordShape(item:Record<string,unknown>,world:PawnRecordContext,ver
   } else if (item.need !== undefined || item.bedId !== undefined || item.needCooldown !== undefined) errors.push('Version 2 cannot contain version 3 task fields.');
   if (record(item.need) && item.need.kind === 'eat') {
     if (version >= 5 ? !integer(item.need.quantity, 1, MAX_STACK) : item.need.quantity !== undefined) errors.push('Invalid meal quantity.');
+    // Schema 568: Core's desperate meal of a raw animal corpse, one body at a time.
+    if ('desperateCorpse568' in item.need && (version < 568 || item.need.desperateCorpse568 !== true || item.need.quantity !== 1 || item.need.sourcePileId === null || ['paste','coreDrug395','alcoholReason','drugReason337','ambrosiaReason383','foodBinge299','forced'].some(k => k in (item.need as object)))) errors.push('Invalid desperate corpse meal.');
   }
   if (version >= 4) {
     if (!bounded(item.comfort) || !Array.isArray(item.memories) || item.memories.length > (version>=227?5:version>=217?4:version >= 152 ? 3 : version >= 8 ? 2 : 1) || item.memories.some(memory => !record(memory) || !oneOf(memory.kind, version>=227?['ate-without-table','ate-raw-food','ate-fine-meal','ate-lavish-meal','ate-nutrient-paste','ate-kibble']:version>=217?['ate-without-table','ate-raw-food','ate-fine-meal','ate-lavish-meal','ate-nutrient-paste']:version >= 154 ? ['ate-without-table', 'ate-raw-food', 'ate-fine-meal', 'ate-lavish-meal'] : version >= 152 ? ['ate-without-table', 'ate-raw-food', 'ate-fine-meal'] : version >= 8 ? ['ate-without-table', 'ate-raw-food'] : ['ate-without-table']) || !validMealMemoryClock271(memory,version,validationTick,memoryCivil))) errors.push('Invalid comfort or meal memory.');

@@ -12,7 +12,7 @@ import {heldPawnLaterKeys565} from '../src/sim/held-pawn-keys-565.ts';
 import {groupTouch565} from '../src/sim/group-touch-565.ts';
 import {shipReactorThreatScale565,advanceShipReactorThreats275,shipReactorCycleHits275,shipReactorGenerationInterval275} from '../src/sim/ship-reactor-threats-275.ts';
 import {validateShipReactorThreats275} from '../src/sim/ship-reactor-threat-save-275.ts';
-import {enableRaids} from '../src/sim/raids.ts';
+import {enableRaids,advanceRaids} from '../src/sim/raids.ts';
 import {validateRaids} from '../src/sim/raid-save.ts';
 import {validateWorld,serializeWorld,deserializeWorld} from '../src/sim/serialization.ts';
 import {startingPawn} from '../src/sim/starting-pawns.ts';
@@ -115,7 +115,7 @@ function firstDue(w:World){
 }
 
 test('a beacon raid at 565 is an ordinary raid of a hostile faction with its strategy and arrival, and saves',()=>{
- const families=new Set<string>();
+ const families=new Set<string>();let ended=0;
  for(let seed=0;seed<6;seed++){
   const w=factionCamp();w.seed=(w.seed+seed*7919)>>>0;enableRaids(w);w.tick=1;advanceShipReactorThreats275(w,true);
   const owner=w.shipReactorThreats275!;expect(shipReactorThreatScale565(w)).toBeGreaterThan(0);
@@ -125,11 +125,21 @@ test('a beacon raid at 565 is an ordinary raid of a hostile faction with its str
    const r=w.raids!,groups=[r.active,...r.extraActive261??[],r.mechActive,...r.extraMechActive261??[]].filter(g=>g!==undefined) as {id:number;arrival333?:unknown;shipReactor275?:{factionId:number|null};composition?:{group331?:string}}[];
    const group=groups.find(g=>g.id===event.raidId)!;expect(group.shipReactor275?.factionId).toBe(r.lastFaction331);
    expect(raidFamilyOfFaction331(w,group.shipReactor275!.factionId!)).toBeDefined();families.add(String(raidFamilyOfFaction331(w,group.shipReactor275!.factionId!)));
+   // Schema 568: the finished raid keeps its faction roster, and the
+   // retained outcome reads back (it was refused, the Yes siege save died).
+   if(group.composition?.group331){
+    const members=(group as unknown as {members:number[]}).members;
+    for(const p of w.pawns)if(members.includes(p.id))p.state='downed';
+    advanceRaids(w);
+    const last=r.last as unknown as {id:number;shipReactor275?:unknown;composition?:{group331?:string}};
+    expect(last.id).toBe(group.id);expect(last.shipReactor275).toBeDefined();expect(last.composition?.group331).toBe(group.composition.group331);
+    ended++;
+   }
   }
   expect(validateShipReactorThreats275(w)).toEqual([]);expect(validateRaids(w,w.schemaVersion,new Set())).toEqual([]);
   const cold=JSON.parse(JSON.stringify(w)) as World;expect(validateShipReactorThreats275(cold)).toEqual([]);expect(validateRaids(cold,cold.schemaVersion,new Set())).toEqual([]);
  }
- expect(families.size).toBeGreaterThan(0);
+ expect(families.size).toBeGreaterThan(0);expect(ended).toBeGreaterThan(0);
 });
 
 test('without a faction registry the beacon keeps its historical pirate raid',()=>{

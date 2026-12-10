@@ -1,3 +1,4 @@
+import {DESPERATE_CORPSE_SCHEMA_568,edibleCorpse568,biteCorpse568} from './desperate-corpse-568.ts';
 import {CORE_DRUGS_395,validDrugIntake395} from './core-drugs-395.ts';
 import {coreDrugPile395,finishCoreDrug395} from './drug-intake-395.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
@@ -81,7 +82,7 @@ export function processEating(world: World, pawn: Pawn, context: NeedContext): v
     task.carryPileId=meal.id;task.phase='collect';pawn.path=[];pawn.state='moving';return;
   }
   const pile = pileById(world,task.phase === 'pickup' ? task.sourcePileId : task.carryPileId);
-  if (!pile || !(alcohol?beerPile265(pile):drug?penoxycylinePile337(pile):ambrosia?ambrosiaPile383(pile):coreDrug?coreDrugPile395(pile)&&pile.item===coreDrug.item:pile.kind==='food')||task.alcoholReason!=='binge'&&!selfFoodPermission299(pile,ignoreFoodForbidden299)) { release(); return; }
+  if (!pile || !(alcohol?beerPile265(pile):drug?penoxycylinePile337(pile):ambrosia?ambrosiaPile383(pile):coreDrug?coreDrugPile395(pile)&&pile.item===coreDrug.item:task.desperateCorpse568?world.schemaVersion>=DESPERATE_CORPSE_SCHEMA_568&&edibleCorpse568(world,pile):pile.kind==='food')||task.alcoholReason!=='binge'&&!selfFoodPermission299(pile,ignoreFoodForbidden299)) { release(); return; }
   if(alcohol&&(task.paste||task.phase==='collect'||(task.alcoholReason==='inventory'?(task.phase!=='pickup'||task.quantity<1||task.quantity>3):task.quantity!==1))){release();return;}
   if(drug&&(task.paste||task.phase==='collect'||task.quantity!==1)){release();return;}
   if(ambrosia&&(task.paste||task.phase==='collect'||(task.ambrosiaReason383==='inventory'?(task.phase!=='pickup'||task.quantity<1||task.quantity>3):task.quantity!==1))){release();return;}
@@ -148,6 +149,19 @@ export function processEating(world: World, pawn: Pawn, context: NeedContext): v
   advanceWork(task,coreDrug?1:physicalEatingFactor(pawn));
   if (task.progress >= (coreDrug?CORE_DRUGS_395[coreDrug.item].ingestTicks:drug?PENOXYCYLINE_FACTS_337.ingestTicks:ambrosia?AMBROSIA_INGEST_TICKS_383:INGEST_TICKS)) {
     const ingestedAt299=localIngestionCore299(world,pawn);
+    // Schema 568: one body part per chew, until 90 % or the whole body
+    // (JobDriver_Ingest jumps back to chewing); then the rest is dropped.
+    if(task.desperateCorpse568){
+      const atTable=adjacentTable(world,pawn)!==null,bite=biteCorpse568(world,pawn,pile);
+      if(bite==='stop'){release();return;}
+      commitHumanIngestion299(pawn,ingestedAt299);
+      rememberMeal(world,pawn,atTable);
+      if(bite==='again'){task.progress=0;delete task.workRemainder;return;}
+      if(!context.release()){task.progress=0;delete task.workRemainder;return;}
+      pawn.state='idle';pawn.planCooldown=0;pawn.needCooldown=0;
+      context.event(`${pawn.name} a mangé un cadavre cru ${atTable?'à table':'sans table'}.`);
+      return;
+    }
     splicePileEntries(world.piles,world.piles.indexOf(pile), 1);
     pawn.hunger = Math.min(100, pawn.hunger + nutritionOf(pile));
     commitHumanIngestion299(pawn,ingestedAt299);

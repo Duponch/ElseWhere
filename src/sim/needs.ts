@@ -1,3 +1,4 @@
+import {desperateCorpses568,corpseSearchPlan568,selectDesperateCorpse568} from './desperate-corpse-568.ts';
 import { isAdmittedGuest } from './affiliation.ts';
 import { needsAssistedFeeding } from './feeding-rules.ts';
 import {isDoubleBedKind} from './bed-kinds.ts';
@@ -21,7 +22,7 @@ import {INVENTORY_FOOD_SCHEMA_567,bestInventoryFood567,closestPackAnimalFood567,
 import {interactionGoals,routeToJob} from './pathfinding.ts';
 import { TICKS_PER_DAY } from './types.ts';
 import { processEating } from './eating.ts';
-import { pileFoodScore, foodSourceSearchGoals, selectFoodSource,pasteDispenserCandidates379 } from './food-selection.ts';
+import { pileFoodScore, foodSourceSearchPlan, selectFoodSource,pasteDispenserCandidates379 } from './food-selection.ts';
 import { planPasteRequest,pasteRequestValid } from './nutrient-paste.ts';
 import { updateWellbeing,type FurnitureSight,wellbeingLocalTicks} from './wellbeing.ts';
 import { expireMealMemories } from './mood.ts';
@@ -83,13 +84,26 @@ function tryFoodNeed(world:World,pawn:Pawn,context:NeedContext,foodBinge299=fals
  const inventory567=!foodBinge299&&world.schemaVersion>=INVENTORY_FOOD_SCHEMA_567;
  const invMeal=inventory567?bestInventoryFood567(world,pawn.id,pawn,allowed,true):undefined;
  if(invMeal&&inventoryFoodSpoilsSoon567(world,invMeal))return admitInventoryFood567(world,pawn,context,invMeal);
- if(!sources.length&&!held&&!pasteAvailable)return invMeal?admitInventoryFood567(world,pawn,context,invMeal):inventory567?lastFoodResort567(world,pawn,context,allowed):'unavailable';
- const reach=context.search(foodSourceSearchGoals(world,pawn,sources,topology,foodBinge299));
+ // Schema 568: a starving, malnourished eater also ranks fresh animal corpses.
+ const corpses568=foodBinge299?[]:desperateCorpses568(world,pawn,accessible,id=>reserved(id));
+ if(!sources.length&&!held&&!pasteAvailable&&!corpses568.length)return invMeal?admitInventoryFood567(world,pawn,context,invMeal):inventory567?lastFoodResort567(world,pawn,context,allowed):'unavailable';
+ // One flood target, the best ranked source: an unreachable winner exhausts
+ // the component, so the other candidates are still routed afterwards.
+ const plan=foodSourceSearchPlan(world,pawn,sources,topology,foodBinge299),corpsePlan=corpses568.length?corpseSearchPlan568(world,pawn,corpses568):undefined;
+ const reach=context.search(corpsePlan&&corpsePlan.score>plan.score?corpsePlan.goals:plan.goals);
  if(!reach)return 'pending';
- const best=selectFoodSource(world,pawn,sources,reach,pawn,topology,foodBinge299);
+ const food=selectFoodSource(world,pawn,sources,reach,pawn,topology,foodBinge299);
+ const corpse=corpses568.length?selectDesperateCorpse568(world,pawn,corpses568,reach):undefined;
+ const best=corpse&&(!food||corpse.score>food.score)?{kind:'corpse' as const,...corpse}:food;
  if(!held&&!best)return invMeal?admitInventoryFood567(world,pawn,context,invMeal):inventory567?lastFoodResort567(world,pawn,context,allowed):'unavailable';
  const useHeld=!!held&&(!best||world.foodRules==='legacy'||pileFoodScore(world,held,0,pawn)>=best.score);
  if(!useHeld&&invMeal&&(!best||best.score<=inventoryFoodScore567(world,invMeal,pawn)))return admitInventoryFood567(world,pawn,context,invMeal);
+ if(!useHeld&&best?.kind==='corpse'){
+  if(!context.release())return 'pending';
+  pawn.need={kind:'eat',phase:'pickup',sourcePileId:best.id,carryPileId:null,quantity:1,progress:0,dining:null,desperateCorpse568:true};
+  pawn.path=best.path;pawn.state='moving';pawn.planCooldown=0;
+  return 'admitted';
+ }
  if(!useHeld&&best?.kind==='paste'){
   if(!context.release())return 'pending';
   if(!pasteRequestValid(world,pawn,best.request))return 'unavailable';

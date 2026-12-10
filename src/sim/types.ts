@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 567 as const;
+export const SCHEMA_VERSION = 568 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -57,7 +57,7 @@ export interface HaulTask {
 export interface DiningPlace { target: Cell; seatId: number | null; tableId: number | null }
 export interface Memory { suspendedTicks?:number; sourceMemoryOrdinal383?:number; kind: 'ate-without-table' | 'ate-raw-food' | 'ate-fine-meal' | 'ate-lavish-meal' | 'ate-nutrient-paste' | 'ate-kibble'; expiresAt: number }
 export type NeedTask =
-  | { kind: 'eat'; coreDrug395?:import('./core-drugs-395.ts').DrugIntake395; foodBinge299?:true; drugReason337?:'scheduled'; alcoholReason?:'joy'|'scheduled'|'addiction'|'ordered'|'binge'|'inventory'; ambrosiaReason383?:import('./ambrosia-ingestion-383.ts').AmbrosiaReason383; forced?:true; phase: 'pickup' | 'collect' | 'choose-spot' | 'travel' | 'ingest'; sourcePileId: number | null; paste?:import('./nutrient-paste.ts').PasteRequest; carryPileId: number | null; quantity: number; progress: number; workRemainder?:number; dining: DiningPlace | null }
+  | { kind: 'eat'; coreDrug395?:import('./core-drugs-395.ts').DrugIntake395; foodBinge299?:true; drugReason337?:'scheduled'; alcoholReason?:'joy'|'scheduled'|'addiction'|'ordered'|'binge'|'inventory'; ambrosiaReason383?:import('./ambrosia-ingestion-383.ts').AmbrosiaReason383; forced?:true; desperateCorpse568?:true; phase: 'pickup' | 'collect' | 'choose-spot' | 'travel' | 'ingest'; sourcePileId: number | null; paste?:import('./nutrient-paste.ts').PasteRequest; carryPileId: number | null; quantity: number; progress: number; workRemainder?:number; dining: DiningPlace | null }
   | { kind: 'sleep'; roomRest?:import('./room-experience.ts').RoomRest; medical?:'patient'|'bedrest'; groundReserved539?:true; phase: 'travel' | 'sleep'; bedId: number | null; target: Cell };
 export interface Job extends Cell {mineVein?:true;  forbidden379?:true; tailorSteel379?:true; wallDoor296?:import('./wall-door-state-296.ts').WallDoorState296; frameDamage?:number;
   /** Storage blueprint/Frame policy, copied to the completed real shelf. */

@@ -18,6 +18,12 @@ function actualOpportunity(w:World,atCore:number,cycle:number):boolean {
  return interval>=0&&cycle===Math.floor(interval/90)&&shipReactorCycleHits275(owner.seed,cycle,shipReactorThreatScale565(w)).includes(interval%90);
 }
 /** Historical provenance remains independent of a reactor's current presence. */
+/** Schema 565: an ordinary beacon raid was made by its faction's raid
+ * maker, so its roster carries that maker (`group331`) like a home raid. */
+export function ordinaryBeaconComposition565(version:number,source:unknown):boolean {
+ return version>=SHIP_BEACON_RAIDS_SCHEMA_565&&plain(source)&&source.factionId!==null&&source.factionId!==undefined;
+}
+
 export function validShipReactorRaidSource275(v:unknown,w:World,atTick=w.tick,kind?:'human'|'mechanoid'):v is ShipReactorRaidSource275 {
  const owner=w.shipReactorThreats275,map=shipReactorThreatMap275(w);
  if(!isSchema275OrLater(w.schemaVersion)||!plain(owner)||!map||owner.mapId!==map.mapId||owner.tile!==map.tile||owner.generationAtCore!==map.generationAtCore||owner.seed!==shipReactorThreatSeed275(w,map.mapId)||!int(owner.adoptedAtCore,map.generationAtCore,w.tick*10)||!plain(v)||!fields(v,['revision','mapId','tile','atCore','cycle','points','factionId'])||v.revision!==1||v.mapId!==owner.mapId||v.mapId!==map.mapId||v.tile!==owner.tile||v.tile!==map.tile||!int(v.atCore,owner.adoptedAtCore,atTick*10)||v.atCore%1000||!int(v.cycle)||!budget(v.points)||!actualOpportunity(w,v.atCore,v.cycle))return false;

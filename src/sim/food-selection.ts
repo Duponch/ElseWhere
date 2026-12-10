@@ -114,6 +114,11 @@ export function selectFoodSource(world:World,pawn:Pawn,sources:readonly Material
 /** The partial flood targets the best ranked source, including its exact
  * machine interaction cell. An unreachable winner exhausts the component. */
 export function foodSourceSearchGoals(world:World,pawn:Pawn,sources:readonly MaterialPile[],topology?:RoomTopology,ignoreForbidden=false):Set<number> {
+ return foodSourceSearchPlan(world,pawn,sources,topology,ignoreForbidden).goals;
+}
+/** The same flood target with the score of the best ranked source (-Infinity
+ * under the legacy rules or without any), so another candidate can compete. */
+export function foodSourceSearchPlan(world:World,pawn:Pawn,sources:readonly MaterialPile[],topology?:RoomTopology,ignoreForbidden=false):{goals:Set<number>;score:number} {
   if(!topology&&(pawn.prisoner||hasPrisonBedMark379(world)))topology=capturePrisonTopology(world);
   const goals=foodSearchGoals(world,pawn,sources,topology,ignoreForbidden),allowed=selfAllowedFood(world,pawn),membership=allowed.length>=32&&sources.length>=8?new Set(allowed):undefined;
   const accessible=createSelfFoodAccessibilityQuery379(world,pawn,topology,ignoreForbidden);
@@ -131,5 +136,5 @@ export function foodSourceSearchGoals(world:World,pawn:Pawn,sources:readonly Mat
     const score=pasteFoodScore(world,request,Math.abs(pawn.x-dispenser.x)+Math.abs(pawn.z-dispenser.z),pawn);
     if(score>bestScore||score===bestScore&&dispenser.id<bestId){bestScore=score;bestId=dispenser.id;goals.clear();goals.add(index);}
   }
-  return goals;
+  return {goals,score:bestScore};
 }

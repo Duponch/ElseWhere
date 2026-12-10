@@ -20,7 +20,7 @@ export const isMoodPool350=(version:unknown):boolean=>Number(version)>=MOOD_POOL
  * - BondedAnimalDied / BondedAnimalLost: -8, 20 days, stack 5, one per animal.
  * A memory of the last three kinds names its other pawn (otherId); Core puts
  * each other pawn in its own mood group, so they add up at full value. */
-export type MoodPoolMemoryKind350='butchered-human'|'knows-butchered-human'|'ate-human-raw'|'ate-human-cooked'|'ate-human-raw-cannibal'|'ate-human-cooked-cannibal'|'psychic-artifact-soothe'|'my-organ-harvested'|'colonist-organ-harvested'|'guest-organ-harvested'|'harvested-organ-bloodlust'|'colonist-harvested-to-death'|'guest-harvested-to-death'|'sleep-disturbed'|'nuzzled'|'released-prisoner'|'bonded-animal-died'|'bonded-animal-lost'|'bonded-animal-released'|'colonist-banished'|'colonist-banished-to-die'|'ate-insect-raw'|'ate-insect-cooked'|'buried-in-sarcophagus';
+export type MoodPoolMemoryKind350='ate-corpse'|'butchered-human'|'knows-butchered-human'|'ate-human-raw'|'ate-human-cooked'|'ate-human-raw-cannibal'|'ate-human-cooked-cannibal'|'psychic-artifact-soothe'|'my-organ-harvested'|'colonist-organ-harvested'|'guest-organ-harvested'|'harvested-organ-bloodlust'|'colonist-harvested-to-death'|'guest-harvested-to-death'|'sleep-disturbed'|'nuzzled'|'released-prisoner'|'bonded-animal-died'|'bonded-animal-lost'|'bonded-animal-released'|'colonist-banished'|'colonist-banished-to-die'|'ate-insect-raw'|'ate-insect-cooked'|'buried-in-sarcophagus';
 interface MoodPoolMemoryDef350 {readonly label:string;readonly offset:number;readonly duration:number;readonly stack:number;readonly multiplier:number;readonly perOther:boolean;readonly description:string}
 export const MOOD_POOL_MEMORIES_350:Readonly<Record<MoodPoolMemoryKind350,MoodPoolMemoryDef350>>=Object.freeze({
  'butchered-human':{label:'A dépecé une personne',offset:-6,duration:36000,stack:10,multiplier:.75,perOther:false,description:'J’ai dépecé un corps humain.'},
@@ -51,12 +51,14 @@ export const MOOD_POOL_MEMORIES_350:Readonly<Record<MoodPoolMemoryKind350,MoodPo
  'ate-insect-cooked':{label:'Viande d’insecte cuisinée',offset:INSECT_MEAT_MOOD_COOKED,duration:6000,stack:1,multiplier:1,perOther:false,description:'L’assaisonnement masquait une partie du goût de la viande d’insecte.'},
  // Schema 561: KnowBuriedInSarcophagus (Thoughts_Memory_Misc), +4, 8 days, stack 4, ×0.5.
  'buried-in-sarcophagus':Object.freeze({label:'Inhumation dans un sarcophage',offset:4,duration:48000,stack:4,multiplier:.5,perOther:false,description:'La colonie a inhumé quelqu’un dans un sarcophage orné. Que son âme repose en paix.'}),
+ // Schema 568: AteCorpse (Thoughts_Memory_Eating), -12, 1 day, stack 1.
+ 'ate-corpse':Object.freeze({label:'A mangé un cadavre',offset:-12,duration:6000,stack:1,multiplier:1,perOther:false,description:'J’ai dû manger la chair d’une bête morte, sans la dépecer ni la cuire.'}),
 });
 const KINDS=Object.keys(MOOD_POOL_MEMORIES_350) as MoodPoolMemoryKind350[];
 const KIND_INDEX:Readonly<Record<string,number|undefined>>=Object.assign(Object.create(null),Object.fromEntries(KINDS.map((kind,index)=>[kind,index])));
 export const isMoodPoolMemory350=(kind:unknown):kind is MoodPoolMemoryKind350=>typeof kind==='string'&&Object.hasOwn(MOOD_POOL_MEMORIES_350,kind);
 /** A pool kind added after 350 is refused in an older save. */
-export const moodPoolKindInVersion=(kind:MoodPoolMemoryKind350,version:number):boolean=>kind==='buried-in-sarcophagus'?version>=561:kind==='ate-insect-raw'||kind==='ate-insect-cooked'?version>=INSECT_FOOD_SCHEMA:kind.includes('butchered-human')||kind.startsWith('ate-human-')?version>=422:kind==='psychic-artifact-soothe'||kind.includes('harvested')?version>=405:kind==='colonist-banished'||kind==='colonist-banished-to-die'?version>=378:kind!=='bonded-animal-released'||version>=364;
+export const moodPoolKindInVersion=(kind:MoodPoolMemoryKind350,version:number):boolean=>kind==='ate-corpse'?version>=568:kind==='buried-in-sarcophagus'?version>=561:kind==='ate-insect-raw'||kind==='ate-insect-cooked'?version>=INSECT_FOOD_SCHEMA:kind.includes('butchered-human')||kind.startsWith('ate-human-')?version>=422:kind==='psychic-artifact-soothe'||kind.includes('harvested')?version>=405:kind==='colonist-banished'||kind==='colonist-banished-to-die'?version>=378:kind!=='bonded-animal-released'||version>=364;
 
 /** MemoryThoughtHandler.TryGainMemory: a full stack renews its oldest entry
  * (Thought_Memory.TryMergeWithExistingMemory); a per-other memory replaces
