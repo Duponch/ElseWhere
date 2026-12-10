@@ -5,6 +5,7 @@ import {campaignAuthority} from './secondary-site-context.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {GrammarDatabase,grammarResolve,grammarStringRule} from './verse-grammar.ts';
 import {VerseRand} from './verse-rand.ts';
+import {outsiderArtInscription570} from './weapon-art-kind-561.ts';
 import type {Pawn,World} from './types.ts';
 
 const subjects:Partial<Record<Tale407['def'],string>>={
@@ -82,4 +83,8 @@ export function createArtInscription408(world:World,pawn:Pawn,objectId:number,co
   const title=chosen?subject(chosen):'Étude de formes';
   return {title:(title[0]?.toLocaleUpperCase('fr-FR')??'')+title.slice(1,256),...name?{author:name}:{},
     taleRef:{seed,...chosen?{nativeTale408:chosen.id}:{}}};
+}
+/** Schema 570: outsider art of a generated weapon (weapon-art-kind-561.ts). */
+export function createOutsiderArtInscription570(world:World,objectId:number):ArtInscription391 {
+  return outsiderArtInscription570(world.seed,objectId);
 }

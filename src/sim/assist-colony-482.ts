@@ -1,20 +1,5 @@
-import {drawAssistGearState490} from './assist-gear-490.ts';
-import {ASSIST_BASIC_WEAPONS_SCHEMA_502,drawClosedBasicWeapon502,hasClosedBasicWeaponSet502} from './assist-basic-weapons-502.ts';
-import {isNeolithicWeapon403,neolithicWeapon403} from './neolithic-weapons-403.ts';
-import {ASSIST_TRIBAL_WEAPONS_SCHEMA_491,drawClosedTribalWeapon491,hasClosedTribalWeaponSet491} from './assist-tribal-weapons-491.ts';
-import {newWeaponState,type WeaponItem} from './equipment-rules.ts';
-import {ASSIST_OUTLANDER_WEAPONS_SCHEMA_492,drawClosedOutlanderWeapon492,hasClosedOutlanderWeaponSet492} from './assist-outlander-weapons-492.ts';
-import {drawClosedMercenaryWeapon495} from './assist-outlander-weapons-492.ts';
-import {WEAPON_BIOCODING_SCHEMA_495} from './weapon-biocoding-495.ts';
-import {ASSIST_TOWN_APPAREL_SCHEMA_504,ASSIST_TRIBAL_APPAREL_SCHEMA_505,ASSIST_VILLAGER_APPAREL_SCHEMA_498,drawClosedTribalApparel55,drawCouncilmanApparel54,drawMercenaryGunnerApparel54,drawTownGuardApparel54,drawVillagerApparel53,hasClosedTribalApparel55,type VillagerApparelEnvironment53} from './assist-villager-apparel-53.ts';
-import {apparelMaximum525} from './apparel-durability-525.ts';
-import {calendarTick} from './calendar.ts';
-import {initialSnowTwelfthMean256} from './initial-snow-256.ts';
-import {siteClimateDefinition,TICKS_PER_YEAR} from './site-climate.ts';
-import {roundToInt} from './verse-rand.ts';
-import {backgroundSkillRefusal,violentWorkRefusal} from './colonist-backgrounds.ts';
-import {pawnBody} from './health-rules.ts';
-import {makeAssistRation490} from './assist-rations-490.ts';
+import {combatApparelEnvironment490,combatGearPlan490,equipCombatPawn490,usesNativeApparel490} from './combat-gear-570.ts';
+import type {VillagerApparelEnvironment53} from './assist-villager-apparel-53.ts';
 import {openPreparedAssist490} from './assist-prepared-490.ts';
 import {raidRandom} from './raid-state.ts';
 import {isRaidKind331} from './raid-factions-331.ts';
@@ -48,9 +33,6 @@ const alive=(p:Pawn):boolean=>!p.prisoner&&!isColonist(p)&&!p.health?.death&&p.s
 const sameCell=(a:Cell,b:Cell):boolean=>a.x===b.x&&a.z===b.z;
 const crossed=(core:number,period:number):boolean=>Math.floor(core/period)!==Math.floor((core-10)/period);
 const name=(w:World,id:number):string=>registeredCampaign(w).worldFactions?.factions.find(f=>f.id===id)?.name??'les alliés';
-const outlanderApparel={villager:drawVillagerApparel53,'town-guard':drawTownGuardApparel54,'town-councilman':drawCouncilmanApparel54,'mercenary-gunner':drawMercenaryGunnerApparel54};
-const usesNativeApparel=(version:number,kind:string):boolean=>kind==='villager'?version>=ASSIST_VILLAGER_APPAREL_SCHEMA_498:
-  version>=ASSIST_TOWN_APPAREL_SCHEMA_504&&Object.hasOwn(outlanderApparel,kind)||version>=ASSIST_TRIBAL_APPAREL_SCHEMA_505&&hasClosedTribalApparel55(kind);
 
 export const ASSIST_SHARED_STREAM_SCHEMA_510=510;
 
@@ -61,67 +43,16 @@ function assistMessage(w:World,message:string):void {
 
 function body(w:World,g:AssistColonyGroup482,cell:Cell,index:number,id:number,nextId:number,rationDraw?:()=>number,apparelEnvironment?:VillagerApparelEnvironment53){
   const kind=g.roster!.roster[index]!,tribe=raidFamilyOfFaction331(w,g.factionId)==='tribe';
-  const mercenaryWeapon=w.schemaVersion>=WEAPON_BIOCODING_SCHEMA_495&&kind==='mercenary-gunner';
-  const basicWeapon=w.schemaVersion>=ASSIST_BASIC_WEAPONS_SCHEMA_502&&hasClosedBasicWeaponSet502(kind);
-  const closedWeapon=w.schemaVersion>=ASSIST_TRIBAL_WEAPONS_SCHEMA_491&&rationDraw&&isRaidKind331(kind)
-    &&(basicWeapon||hasClosedTribalWeaponSet491(kind)||w.schemaVersion>=ASSIST_OUTLANDER_WEAPONS_SCHEMA_492&&hasClosedOutlanderWeaponSet492(kind)||mercenaryWeapon);
-  const nativeApparel=apparelEnvironment!==undefined&&usesNativeApparel(w.schemaVersion,kind);
-  const roleWeapon=closedWeapon?undefined:raidRoleWeapon(kind,{world:w,pawnId:id});
+  const plan=combatGearPlan490(w,kind,!!rationDraw,apparelEnvironment);
+  const roleWeapon=plan.closedWeapon?undefined:raidRoleWeapon(kind,{world:w,pawnId:id});
   const made=makeRaider(w,{groupId:g.id,index,pawnId:id,nextId,cell,factionId:g.factionId,tribe,kind,
-    weapon:nativeApparel?undefined:roleWeapon,skipApparel:nativeApparel,exiting:false});
+    weapon:plan.nativeApparel?undefined:roleWeapon,skipApparel:plan.nativeApparel,exiting:false});
   if(!made)return null;
   delete made.pawn.raid;
   made.pawn.faction='outlanders';
   made.pawn.assist482=g.id;
   made.pawn.name=`Renfort ${g.id}.${index+1}`;
-  if(w.schemaVersion>=490&&rationDraw&&isRaidKind331(kind)){
-    // GenerateGearFor gives/postprocesses apparel, then inventory, then weapon.
-    if(nativeApparel){
-      const value=()=>Math.fround(rationDraw());
-      const random={value,float:(min:number,max:number)=>min===max?min:Math.fround(Math.fround(value()*Math.fround(max-min))+min),
-        integerValue:()=>Math.trunc(rationDraw()*0x100000000)|0};
-      const outlander=outlanderApparel[kind as keyof typeof outlanderApparel];
-      const wearing=outlander?outlander(made.pawn,apparelEnvironment,random,w.schemaVersion):
-        hasClosedTribalApparel55(kind)?drawClosedTribalApparel55(kind,made.pawn,apparelEnvironment,random,w.schemaVersion):[];
-      for(const {item,maximum,apparel,wearable} of wearing){
-        const apparelId=made.nextId++;
-        if(!wearable)continue;
-        const localMaximum=apparelMaximum525(item,apparel);
-        if(localMaximum!==maximum)apparel.hitPoints=Math.max(1,Math.min(localMaximum,roundToInt(Math.fround(apparel.hitPoints/maximum*localMaximum))));
-        made.piles.push({id:apparelId,kind:'apparel',item,quantity:1,owner:{type:'apparel',pawnId:id},apparel});
-      }
-    }else for(const item of made.piles)if(item.apparel)Object.assign(item.apparel,drawAssistGearState490(kind,item.apparel.hitPoints,rationDraw));
-    const weaponIndex=made.piles.findIndex(item=>item.owner.type==='equipment');
-    const rationId=weaponIndex<0?made.nextId:made.piles[weaponIndex]!.id;
-    const ration=makeAssistRation490(kind,id,rationId,w.tick,rationDraw);
-    if(ration){
-      // The local gear constructor has no weapon-stream draw; reserve the
-      // real food Thing before its weapon, matching GenerateGearFor order.
-      if(weaponIndex<0)made.piles.push(ration);
-      else {for(let i=weaponIndex;i<made.piles.length;i++)made.piles[i]!.id++;made.piles.splice(weaponIndex,0,ration);}
-      made.nextId++;
-    }
-    if(closedWeapon){
-      const capable=pawnBody(made.pawn).capacities.manipulation>0&&violentWorkRefusal(made.pawn)===undefined;
-      const canUseRanged=backgroundSkillRefusal(made.pawn,'shooting')===undefined;
-      let selected:WeaponItem|undefined;
-      if(capable&&hasClosedTribalWeaponSet491(kind))selected=drawClosedTribalWeapon491(kind,rationDraw,canUseRanged);
-      else if(capable&&hasClosedOutlanderWeaponSet492(kind))selected=drawClosedOutlanderWeapon492(kind,rationDraw,canUseRanged);
-      else if(capable&&mercenaryWeapon)selected=drawClosedMercenaryWeapon495(rationDraw,canUseRanged);
-      else if(capable&&basicWeapon)selected=drawClosedBasicWeapon502(kind,rationDraw,canUseRanged);
-      if(selected)made.piles.push({id:made.nextId++,kind:'weapon',item:selected,quantity:1,owner:{type:'equipment',pawnId:id},weapon:newWeaponState(selected)});
-    }else if(nativeApparel&&roleWeapon)made.piles.push({id:made.nextId++,kind:'weapon',item:roleWeapon,quantity:1,owner:{type:'equipment',pawnId:id},weapon:newWeaponState(roleWeapon)});
-    for(const item of made.piles)if(item.weapon){
-      const hasQuality=!(basicWeapon&&isNeolithicWeapon403(item.item)&&neolithicWeapon403(item.item).family==='club');
-      Object.assign(item.weapon,drawAssistGearState490(kind,item.weapon.hitPoints,rationDraw,hasQuality));
-      // PawnWeaponGenerator tests Value even with zero chance. The closed
-      // tribal/town kinds inherit zero; the mercenary branch uses 0.2.
-      if(closedWeapon){
-        const code=Math.fround(rationDraw());
-        if(mercenaryWeapon&&code<Math.fround(.2))item.weapon.biocode495={pawnId:id,label:made.pawn.name};
-      }
-    }
-  }
+  if(w.schemaVersion>=490&&rationDraw&&isRaidKind331(kind))equipCombatPawn490(w,made,kind,plan,roleWeapon,rationDraw,apparelEnvironment);
   return made;
 }
 
@@ -144,16 +75,8 @@ export function createAssistGroup482(w:World,factionId:number,points:number,draw
   const space=new RaidArrivalSpace333(w),resolved=resolveRaidArrivalCenter333(space,mode,random);
   const budget=Math.min(10000,Math.max(Math.fround(points*raidArrivalPointsFactor333(resolved.mode,points)),RAID_FAMILY_MIN_POINTS_331[family]*1.05));
   const roster=chooseRaidComposition331(budget,family,random,nextDraw),count=roster.roster.length;
-  const nativeApparel=roster.roster.some(member=>usesNativeApparel(w.schemaVersion,member));
-  let apparelEnvironment:VillagerApparelEnvironment53|undefined;
-  if(nativeApparel){
-    apparelEnvironment={};
-    if(w.climate?.revision===4){
-      const definition=siteClimateDefinition(w),year=((calendarTick(w)%TICKS_PER_YEAR)+TICKS_PER_YEAR)%TICKS_PER_YEAR;
-      const twelfth=Math.floor(year/(TICKS_PER_YEAR/12));
-      apparelEnvironment.twelfthTemperatures=[initialSnowTwelfthMean256(definition,twelfth),initialSnowTwelfthMean256(definition,(twelfth+1)%12)];
-    }
-  }
+  const nativeApparel=roster.roster.some(member=>usesNativeApparel490(w.schemaVersion,member));
+  const apparelEnvironment:VillagerApparelEnvironment53|undefined=nativeApparel?combatApparelEnvironment490(w):undefined;
   if(!count||!civilianAdmissionFits(w,count,nativeApparel?0:count*3)||!Number.isSafeInteger(w.nextId+count*(nativeApparel?12:4)+1))return false;
   const walkSites=resolved.mode==='edge-walk-in'?raidEntries(w,shared?Math.floor(draw()*0x100000000)>>>0:random.rng,count):[];
   if(!walkSites)return false;

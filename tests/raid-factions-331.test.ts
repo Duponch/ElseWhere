@@ -119,11 +119,11 @@ function cycleOpportunity():World {
   return w;
 }
 
-test('a tribal or outlander raid arrives with its real gear, clothes and world faction',()=>{
+test('a tribal or outlander raid arrives with its real gear, clothes and world faction (schema 569)',()=>{
   for(const [def,family] of [['TribeSavage','tribe'],['OutlanderRough','outlander']] as const){
     let w=colony(),group:ReturnType<typeof createRaidGroup>=null,composition=chooseRaidComposition331(600,family,{rng:1});
     for(let seed=1;seed<=40&&!landed(group);seed++){
-      w=cycleOpportunity();const random={rng:seed*40503+7};composition=chooseRaidComposition331(600,family,random);
+      w=cycleOpportunity();setVersion(w,569);const random={rng:seed*40503+7};composition=chooseRaidComposition331(600,family,random);
       const sites=freeEdge(w,composition.roster.length);
       expect(createRaidGroup(w,{count:sites.length,sites,random:{...random},composition,faction331:{factionId:factionOf(w,'Pirate').id,family}})).toBeNull();
       expect(createRaidGroup(w,{count:sites.length,sites,random:{...random},composition})).toBeNull();
@@ -142,11 +142,11 @@ test('a tribal or outlander raid arrives with its real gear, clothes and world f
       expect(w.piles.find(i=>i.owner.type==='apparel'&&i.owner.pawnId===id)!.item).toBe(family==='tribe'?'cloth-tribalwear':'cloth-shirt');
     }
     expect(w.events.at(-1)!.message).toContain(faction.name);
-    expect(validateRaids(w,SCHEMA_VERSION,new Set())).toEqual([]);
-    const copy=roundTrip(w);expect(copy.raids).toEqual(w.raids);expect(validateRaids(copy,SCHEMA_VERSION,new Set())).toEqual([]);
+    expect(validateRaids(w,569,new Set())).toEqual([]);
+    const copy=roundTrip(w);expect(copy.raids).toEqual(w.raids);expect(validateRaids(copy,569,new Set())).toEqual([]);
     // A raider of another family, or this roster in a 330 save, is refused.
     const forged=structuredClone(w);forged.pawns.find(p=>p.id===group!.members[0])!.worldAffiliation259!.factionId=factionOf(w,'Pirate').id;
-    expect(validateRaids(forged,SCHEMA_VERSION,new Set())).toContain('Raider outside the raid faction family.');
+    expect(validateRaids(forged,569,new Set())).toContain('Raider outside the raid faction family.');
     const old=structuredClone(w);delete old.raids!.lastFaction331;
     expect(validateRaids(old,330,new Set())).toContain('Invalid active raid group.');
   }

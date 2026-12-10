@@ -11,7 +11,7 @@ import { processMelee } from './melee.ts';
 import { cancelMelee } from './melee-state.ts';
 import { cancelShooting } from './shooting-state.ts';
 import { newTactics } from './tactics-state.ts';
-import { processTactics } from './tactics.ts';
+import { processTactics,reviewRaiderRoute570 } from './tactics.ts';
 import { raidRoute } from './raid-space.ts';
 import {distanceSquared} from './affiliation.ts';
 import {moveToward} from './travel.ts';
@@ -76,4 +76,13 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
   const next=p.path[0];if(!next){p.state='idle';return;}
   if(!canStep(w,p,next,getBlocked(),EMPTY)){p.path=[];r.goal=null;p.planCooldown=0;p.state='idle';return;}
   p.state='moving';if(startTravel(w,p,next,getLight))shiftActorPath297(p.path);
+}
+
+/** Schema 570: between two decisions a raider is walking its assault route
+ * (staging, caravan guard and kidnap duties keep their own controllers). */
+export function reviewRaiderOnTheMove570(w:World,p:Pawn,getBlocked:NavigationGrid,budget:SearchBudget):void {
+  const r=p.raid;if(!r||r.exiting||r.kidnap261)return;
+  const owner=raidGroup261(w,r.group);
+  if(owner?.caravan261?.kind==='defend-caravan'||raidStaging330(owner))return;
+  reviewRaiderRoute570(w,p,getBlocked,budget);
 }

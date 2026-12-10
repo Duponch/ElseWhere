@@ -20,6 +20,7 @@ import {rangedWeaponProfile} from './ranged-statistics.ts';
 import {startTravel} from './movement.ts';
 import {canStep} from './pathfinding.ts';
 import {shiftActorPath297} from './actor-path-source-297.ts';
+import {groupPawnInterval256} from './group-core-cadence-256.ts';
 import type {LightReader} from './light-environment.ts';
 import type {NavigationGrid,SearchBudget} from './work-planner.ts';
 import type {Pawn,World} from './types.ts';
@@ -110,4 +111,28 @@ export function processAssistCombat482(w:World,p:Pawn,getBlocked:NavigationGrid,
   p.state='moving';if(startTravel(w,p,next,getLight))shiftActorPath297(p.path);
  }
  return true;
+}
+
+/** Schema 570: an ally hunting or defending walks its route on a Goto from
+ * JobGiver_AIGotoNearestHostile, which expires on Core's distance curve while
+ * enemies are near (see reviewRaiderRoute570): it reviews its target on that
+ * cadence instead of at the end of its route, and stops to fight. */
+export function reviewAssistRoute570(w:World,p:Pawn,getBlocked:NavigationGrid,budget:SearchBudget):void {
+ if(w.schemaVersion<570||p.tactics||!p.path.length||p.melee||p.shooting||!budget.remaining||!assistMayFight482(w,p))return;
+ const group=assistGroupOf482(w,p);
+ if(!group||group.phase!=='hunt'&&group.phase!=='defend')return;
+ const defense=group.phase==='defend'?(group.defense??group.fallback):undefined;
+ let best=Infinity,nearest:LivingTarget|undefined;
+ for(const t of hostileCandidates(w,p)){const d=distanceSquared(p,t);if(d<best){best=d;nearest=t;}}
+ if(!nearest||best>34**2)return;
+ const manhattan=Math.abs(Math.round(nearest.x)-Math.round(p.x))+Math.abs(Math.round(nearest.z)-Math.round(p.z));
+ const interval=Math.trunc(manhattan<=50?30+manhattan*1.8:manhattan<=100?120+(manhattan-50)*9.6:600);
+ if(!groupPawnInterval256(p.id,w.tick*10,interval,10))return;
+ budget.remaining--;
+ const weapon=equippedWeapon(w,p),queries=shootingQueries(w);
+ const range=weapon?.weapon&&!p.equipmentDropPending&&queries.body(p).capacities.manipulation>0&&!wornShield396(w,p)?rangedWeaponProfile(weapon.item,weapon.weapon.quality)?.range??0:0;
+ const target=acquire(w,p,range,getBlocked(),defense);
+ if(!target)return;
+ const t=p.tactics=newTactics();t.targetId=target.id;t.reviewAtCore=reviewAt(w,!range);
+ p.path=[];
 }

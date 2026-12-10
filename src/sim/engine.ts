@@ -302,7 +302,8 @@ import {advanceHistoryGraphs408} from './native-history-408.ts';
 import { adoptColonyEconomy,sampleColonyEconomy,flushColonyLosses,advanceColonyAdaptation } from './colony-economy.ts';
 import {reconcileKidnapParticipant261} from './caravan-kidnap-261.ts';
 import { advanceRaids,enableRaids,exitRaider } from './raids.ts';
-import { processRaider } from './raid-behavior.ts';
+import { processRaider,reviewRaiderOnTheMove570 } from './raid-behavior.ts';
+import { reviewAssistRoute570 } from './assist-combat-482.ts';
 import { advanceArrivals,applyArrival } from './arrivals.ts';
 import {advanceWandererJoin464} from './wanderer-join-464.ts';
 import {processWildHuman470} from './wild-man-470.ts';
@@ -1720,6 +1721,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       if(pawn.need?.kind==='eat' && pawn.need.dining && !validDiningPlace(world,pawn.need.dining)) {pawn.need.phase='choose-spot';pawn.need.dining=null;pawn.need.progress=0;delete pawn.need.workRemainder;pawn.path=[];pawn.state='moving';}
       if(factionCommsTask298(pawn))reconcileFactionComms298(world,pawn);if(pawn.orbitalTrade)reconcileOrbitalTrade(world,pawn);if(pawn.deepWork)reconcileDeepWork(world,pawn);
       reconcileAllowedAreaPawn(world,pawn);
+      if(pawn.moveCooldown>0&&world.schemaVersion>=570){if(pawn.raid)reviewRaiderOnTheMove570(world,pawn,getBlocked,budget);else if(pawn.assist482!==undefined)reviewAssistRoute570(world,pawn,getBlocked,budget);}
       if (pawn.moveCooldown > 0) { if(pawn.draft)pawn.draft.lastActiveTick=world.tick; pawn.state = pawn.offerHelp447 || pawn.jobId !== null || pawn.need || pawn.haul || pawn.cooking || pawn.recreation.task || pawn.draft || rocket || pawn.utilityApparelJob416 || pawn.research || Number(world.schemaVersion)>=378&&pawn.identity378?.banishedAt!==undefined&&!isColonist(pawn)&&!pawn.prisoner || groupOnMapMember(world,pawn.id) || scoutOnMapId(world)===pawn.id || commercialOnMapId(world)===pawn.id || pawn.brewing || factionCommsTask298(pawn) || pawn.orbitalTrade || pawn.deepWork || pawn.animalHandling || pawn.wildManTame470 || pawn.animalCare || pawn.animalFeed || pawn.animalRescue || pawn.burial || pawn.shipCasketTask277 || pawn.cryptosleepTask || pawn.openCasket || pawn.firefoamTask290 || pawn.strip351 || pawn.paintTask438 || pawn.serviceTask439 || pawn.cleaning || pawn.assist482!==undefined || pawn.visitor || pawn.podRescue || pawn.trade || pawn.burning || pawn.firefighting || pawn.hunting || pawn.mental?.crisis || pawn.raid || pawn.tactics || pawn.melee || pawn.flee || pawn.bombRefuge || pawn.heatRefuge || pawn.allowedAreaReturn || pawn.equipmentTask || pawn.ward || pawn.feed || pawn.tend || pawn.surgery || pawn.rescue || isSchema300OrLater(Number(world.schemaVersion))&&idleWanderTask300(pawn)?.kind==='move' ? 'moving' : 'idle'; continue; }
       if(processBurning(world,pawn,needsContext))continue;
       if(bombDanger(world,pawn,getBlocked,budget,getLight,bombSources))continue;

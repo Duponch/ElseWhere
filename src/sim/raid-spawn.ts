@@ -1,4 +1,5 @@
 import {smartRaidWeight477} from './raid-smart-477.ts';
+import {RAIDER_CORE_GEAR_SCHEMA_570,combatApparelEnvironment490,combatGearPlan490,equipCombatPawn490} from './combat-gear-570.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
 import {giveBornTraits361} from './trait-generation-361.ts';
 import {isSchema275OrLater} from './schema-compatibility-257.ts';
@@ -123,6 +124,8 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
     integerValue(){raidRandom(random);return random.rng|0;},
     integer(min:number,max:number){return max<=min?min:min+Math.abs(this.integerValue()%(max-min));},
   };
+  let environment570:ReturnType<typeof combatApparelEnvironment490>|undefined;
+  const raidEnvironment=()=>environment570??=combatApparelEnvironment490(w);
   // Every raider of the roster, at its site; nothing enters the world yet.
   const generate=(at:readonly Cell[],roster:readonly RaidRole[]|undefined):{generated:Pawn[];piles:MaterialPile[];next:number}|null=>{
     const generated:Pawn[]=[],piles:MaterialPile[]=[];let next=w.nextId;
@@ -133,8 +136,14 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
       const penitent=classicIntro&&chosen?.family==='tribe';
       const role=roster?.[i]??(penitent?'tribal-penitent':nativeGear&&s.profile==='cassandra-raids-v1'&&chosen?.family==='pirate'&&at.length===1?'drifter':undefined);
       const drifter=nativeGear&&role==='drifter';
-      const weapon=drifter||penitent?undefined:role?raidRoleWeapon(role,{world:w,pawnId:next}):id>1&&i===0?'revolver':undefined;
-      const made=makeRaider(w,{groupId:id,index:i,pawnId:next,nextId:next+1,cell:at[i]!,factionId,tribe:chosen?.family==='tribe',weapon,exiting:false,...drifter||penitent?{skipApparel:true}:{},...role?{kind:role}:{}});if(!made)return null;
+      // Schema 570: a tribal or outlander raider gets its kind's Core gear
+      // (combat-gear-570.ts), drawn from this incident's stream.
+      const coreGear=nativeGear&&!penitent&&w.schemaVersion>=RAIDER_CORE_GEAR_SCHEMA_570&&isRaidKind331(role);
+      const gearPlan=coreGear?combatGearPlan490(w,role,true,raidEnvironment()):undefined;
+      const roleWeapon=gearPlan?.closedWeapon?undefined:role?raidRoleWeapon(role,{world:w,pawnId:next}):undefined;
+      const weapon=drifter||penitent?undefined:gearPlan?gearPlan.nativeApparel?undefined:roleWeapon:role?roleWeapon:id>1&&i===0?'revolver':undefined;
+      const made=makeRaider(w,{groupId:id,index:i,pawnId:next,nextId:next+1,cell:at[i]!,factionId,tribe:chosen?.family==='tribe',weapon,exiting:false,...drifter||penitent||gearPlan?.nativeApparel?{skipApparel:true}:{},...role?{kind:role}:{}});if(!made)return null;
+      if(gearPlan&&isRaidKind331(role))equipCombatPawn490(w,made,role,gearPlan,roleWeapon,()=>raidRandom(random),raidEnvironment());
       if(drifter)made.piles.push(...makeRaidDrifterGear529(w,made.pawn,birthRandom,()=>made.nextId++));
       if(penitent)made.piles.push(...makeIntroPenitentGear542(w,made.pawn,birthRandom,()=>made.nextId++));
       next=made.nextId;generated.push(made.pawn);piles.push(...made.piles);

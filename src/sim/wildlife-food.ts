@@ -16,6 +16,7 @@ import { isAnimalMeat } from './biome-items.ts';
 import { animalSpecies } from './animal-species.ts';
 import { corpseFresh } from './corpses.ts';
 import { corpsePartNutrition,projectCorpseConsumption,selectCorpsePart } from './corpse-anatomy.ts';
+import { edibleCorpse570,planCorpseBite570,commitCorpseBite570 } from './corpse-food-570.ts';
 import { reservedSource,reservedSourcesByPile } from './materials.ts';
 import { releaseAssignments } from './work-release.ts';
 import { animalNutritionMax } from './animal-life.ts';
@@ -47,13 +48,13 @@ export const animalFoodPreference=(item:ItemId):number=>item==='kibble'?100:item
 const herbivoreFoods:ReadonlySet<ItemId>=new Set(['nutrient-paste-meal','berries','rice','potato','corn','agave-fruit','simple-meal','fine-meal','vegetarian-fine-meal','carnivore-fine-meal','lavish-meal','vegetarian-lavish-meal','carnivore-lavish-meal','survival-meal','pemmican','legacy-portion']);
 const preparedFoods:ReadonlySet<ItemId>=new Set(['nutrient-paste-meal','simple-meal','fine-meal','vegetarian-fine-meal','carnivore-fine-meal','lavish-meal','vegetarian-lavish-meal','carnivore-lavish-meal','survival-meal','pemmican','legacy-portion']);
 export const animalPileFood=(world:World,a:WildAnimal,p:World['piles'][number]):boolean=>isAnimalSpecies256(a.species)
-  ?world.schemaVersion>=256&&animalItemDiet256(a,p.item,p.kind==='corpse',world.schemaVersion)===true&&(p.kind==='corpse'?corpseFresh(p,world.tick)&&!!p.corpse&&corpsePartNutrition(p.corpse,'torso')>.001:p.kind==='food')
+  ?world.schemaVersion>=256&&animalItemDiet256(a,p.item,p.kind==='corpse',world.schemaVersion)===true&&(p.kind==='corpse'?p.corpse?corpseFresh(p,world.tick)&&corpsePartNutrition(p.corpse,'torso')>.001:edibleCorpse570(world,p):p.kind==='food')
   :p.item==='raw-fungus'?p.kind==='food'&&legacyAnimalFungus256(a.species,world.schemaVersion)
   :p.item==='hops'?world.schemaVersion>=265&&p.kind==='food'&&!animalSpecies(a.species).predator
   :p.item==='hay'||p.item==='kibble'
   ?world.schemaVersion>=227&&p.kind==='food'&&(p.item==='kibble'||!animalSpecies(a.species).predator)
   :animalSpecies(a.species).predator
-  ?p.kind==='corpse'?world.schemaVersion>=178&&corpseFresh(p,world.tick)&&!!p.corpse&&corpsePartNutrition(p.corpse,'torso')>.001
+  ?p.kind==='corpse'?p.corpse?world.schemaVersion>=178&&corpseFresh(p,world.tick)&&corpsePartNutrition(p.corpse,'torso')>.001:edibleCorpse570(world,p)
     :p.kind==='food'&&(isAnimalMeat(p.item)||preparedFoods.has(p.item))
   :p.kind==='food'&&herbivoreFoods.has(p.item);
 function invalidatePlantWork(world:World,r:Resource,removed=false):void {
@@ -119,7 +120,7 @@ export function animalFoods(world:World,a:WildAnimal,readArea:(a:WildAnimal)=>An
     // No reservation scan is needed when this decision sees only plants.
     reservations??=reservedSourcesByPile(world,a.id);
     const available=p.quantity-(reservations.get(p.id)??0),nutrition=ITEM_DEFINITIONS[p.item].nutrition/100;
-    if(p.corpse){if(available===1)result.push({id:p.id,kind:'pile',x:p.owner.x,z:p.owner.z,quantity:1});continue;}
+    if(p.kind==='corpse'){if(available===1)result.push({id:p.id,kind:'pile',x:p.owner.x,z:p.owner.z,quantity:1});continue;}
     if(available>0&&nutrition>0){
       const preference=animalFoodPreference(p.item);
       // Core StackCountForNutrition rounds single-precision servings to the
@@ -160,6 +161,26 @@ export function finishAnimalMeal(world:World,a:WildAnimal,readArea?:(a:WildAnima
     } else {r.growth=growth-result.growthConsumed;r.growthTick=world.tick;markResourceChanged(world,r);invalidatePlantWork(world,r);}
   } else {
     const p=pileById(world,m.id)!;
+    // Schema 570: a human corpse, one outside part per bite like any corpse.
+    if(!p.corpse&&p.kind==='corpse'){
+      const bite=planCorpseBite570(world,p,capacity-a.food);if(!bite)return;
+      if(bite.consumesWhole&&(world.pawns.some(pawn=>pawn.melee?.strike?.targetId===p.id)
+        ||s.animals.some(other=>other.strike?.targetId===p.id))){m.progress=0;return;}
+      nutrition=bite.nutrition;
+      if(!Number.isFinite(s.eatenNutrition+nutrition)||s.eatenNutrition+nutrition>Number.MAX_SAFE_INTEGER
+        ||bite.consumesWhole&&!Number.isSafeInteger(s.eatenItems+1))return;
+      if(!commitCorpseBite570(world,p,bite))return;
+      if(bite.consumesWhole){
+        s.eatenItems++;
+        for(const hunter of s.animals)if(hunter.predation?.targetId===p.id){
+          delete hunter.predation;hunter.path=[];hunter.nextDecision=world.tick;
+          if((hunter.motion?.end??0)<=world.tick)hunter.state='idle';
+        }
+      }
+      a.food=Math.min(capacity,a.food+nutrition);s.eatenNutrition+=nutrition;
+      if(!bite.consumesWhole&&a.food<capacity*.9){m.progress=0;a.state='eating';return;}
+      delete a.meal;a.state='idle';a.nextDecision=world.tick;return;
+    }
     if(p.corpse){
       const part=selectCorpsePart(p.corpse,capacity-a.food),projection=part&&projectCorpseConsumption(p.corpse,part.part,world.tick);
       if(!part||!projection)return;

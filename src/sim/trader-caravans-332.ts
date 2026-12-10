@@ -1,4 +1,5 @@
 import {newApparelState} from './apparel-rules.ts';
+import {outsiderArtInscription570,weaponBecomesArt561} from './weapon-art-kind-561.ts';
 import {apparelBirthDurability525} from './apparel-durability-525.ts';
 import {isUtilityApparel416} from './utility-apparel-content-416.ts';
 import {NEUROTRAINER_ITEMS_400} from './neurotrainers-400.ts';
@@ -212,7 +213,7 @@ export function generateCaravanStock332(seed:number,pawnId:number,nextId:number,
       if(!Number.isSafeInteger(nextId+1))throw new RangeError('Caravan stock identity overflow.');
       const part=Math.min(quantity,definition.stackLimit),pile:MaterialPile={id:nextId++,kind:definition.kind,item,quantity:part,owner:{type:'inventory',pawnId},...freshRot(item,tick)};
       if(isUtilityApparel416(item))pile.apparel=newApparelState(item,undefined,version);
-      else if(quality){const condition={quality,hitPoints:tradeCatalogueEntry(item)!.maxHitPoints};if(definition.kind==='weapon')markPileContentWrite379(pile).weapon=condition;else markPileContentWrite379(pile).apparel={...condition,...apparelBirthDurability525(item as keyof typeof APPAREL,version),material:APPAREL[item as keyof typeof APPAREL].material,corpseWear284:false};}
+      else if(quality){const condition={quality,hitPoints:tradeCatalogueEntry(item)!.maxHitPoints};if(definition.kind==='weapon')markPileContentWrite379(pile).weapon=version>=570&&weaponBecomesArt561(version,item,quality)?{...condition,art561:{inscription391:outsiderArtInscription570(seed,pile.id)}}:condition;else markPileContentWrite379(pile).apparel={...condition,...apparelBirthDurability525(item as keyof typeof APPAREL,version),material:APPAREL[item as keyof typeof APPAREL].material,corpseWear284:false};}
       piles.push(pile);quantity-=part;
     }
   };

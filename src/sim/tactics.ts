@@ -17,7 +17,8 @@ import { rangedWeaponProfile } from './ranged-statistics.ts';
 import { cancelShooting } from './shooting-state.ts';
 import { shootingQueries,startAutonomousShot } from './shooting.ts';
 import { firingPosition,tacticalClaims } from './tactical-positions.ts';
-import { resetTactics } from './tactics-state.ts';
+import { newTactics,resetTactics } from './tactics-state.ts';
+import { groupPawnInterval256 } from './group-core-cadence-256.ts';
 import type { LightReader } from './light-environment.ts';
 import type { NavigationGrid,SearchBudget } from './work-planner.ts';
 import type { Cell,Pawn,World } from './types.ts';
@@ -108,4 +109,35 @@ export function processTactics(world:World,p:Pawn,getBlocked:NavigationGrid,budg
     }
     p.state='moving';if(startTravel(world,p,next,getLight))shiftActorPath297(p.path);
   }
+}
+
+/** Schema 570: JobGiver_AIGotoNearestHostile gives a Goto that expires on the
+ * pawn's hash interval, DistanceIntervalCurve of the Manhattan distance to its
+ * target (0: 30, 50: 120, 100: 600 Core ticks), when enemies are near
+ * (EnemiesAreNearby, 25 regions: here a hostile within 34 cells); the expiry
+ * re-runs the think tree, whose JobGiver_AIFightEnemies then shoots from
+ * where the pawn stands or takes a firing post. A raider walking its route
+ * reviews its target on that cadence instead of at the end of the route only.
+ * On a found target, the route is dropped: the current edge completes and
+ * the tactics take over at the next decision. */
+export const RAIDER_ROUTE_REVIEW_SCHEMA_570=570;
+const routeReviewInterval570=(manhattan:number):number=>Math.trunc(manhattan<=50?30+manhattan*1.8:manhattan<=100?120+(manhattan-50)*9.6:600);
+export function reviewRaiderRoute570(world:World,p:Pawn,getBlocked:NavigationGrid,budget:SearchBudget):boolean {
+  if(world.schemaVersion<RAIDER_ROUTE_REVIEW_SCHEMA_570||!p.raid||p.raid.exiting||p.tactics||!p.path.length||p.melee||p.shooting||!budget.remaining)return false;
+  let nearest:Pawn|undefined,best=Infinity;
+  for(const q of world.pawns){
+    if(q.state==='dead'||!hostileTo(p,q,world))continue;
+    const d=distanceSquared(p,q);if(d<best){best=d;nearest=q;}
+  }
+  if(!nearest||best>34**2)return false;
+  const interval=routeReviewInterval570(Math.abs(Math.round(nearest.x)-Math.round(p.x))+Math.abs(Math.round(nearest.z)-Math.round(p.z)));
+  if(!groupPawnInterval256(p.id,world.tick*10,interval,10))return false;
+  budget.remaining--;
+  const weapon=equippedWeapon(world,p),queries=shootingQueries(world);
+  const range=weapon?.weapon&&!p.equipmentDropPending&&queries.body(p).capacities.manipulation>0&&!wornShield396(world,p)?rangedWeaponProfile(weapon.item,weapon.weapon.quality)?.range??0:0;
+  const target=acquire(world,p,range,getBlocked());
+  if(!target)return false;
+  p.tactics=newTactics();p.tactics.targetId=target.id;p.tactics.reviewAtCore=reviewAt(world,!range);
+  p.path=[];p.raid.goal=null;
+  return true;
 }
