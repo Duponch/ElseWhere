@@ -1,3 +1,4 @@
+import {ordinaryMapProfile565,nomadicMineableFactor565} from './game-profile.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {assembleEncounterCamp256,type CampMapInputs256,type CampMapResult256,type CampMapProgress256} from './camp-map-assembly-256.ts';
 import {captureCampRetainedAnimals256} from './group-camp-draft-256.ts';
@@ -21,7 +22,7 @@ export function* prepareBattlefieldGeneration261(input:CampaignState,groupId:num
  const record=groups.groups.find(r=>r.state.id===groupId) as EncounterGroup261|undefined,g=record?.state;
  if(!record||record.localMapId!==null||!record.encounters261||!g||!('members'in g)||!['travelling','at-site','stationary','awaiting-entry'].includes(g.phase))return blocked('group','Actual admitted away caravan required');
  if(maps.sites.some(s=>s.tile===g.tile)||root.worldFactions.settlements.some(s=>s.tile===g.tile)||maps.retired.some(s=>s.tile===g.tile&&s.reason!=='battlefield-empty'&&(s.markerUntilCore===undefined||s.markerUntilCore>root.tick*10)))return blocked('tile-owner','An existing world object prevents a new encounter map');
- if(root.gameProfile?.storyteller!=='cassandra-partial'||root.gameProfile.difficulty!=='adventure-story')return blocked('profile','Actual admitted AdventureStory context required');
+ if(!ordinaryMapProfile565(root.gameProfile))return blocked('profile','Actual admitted ordinary storyteller profile required');
  const tick=root.tick,rng=root.rng,nextId=root.nextId,planet=root.planet,geography=planet.geography,recordState=record.state;
  const captured=captureMapGenerationRuntime256(runtime,size,size),runtimeBefore=JSON.stringify(runtime),groupBefore=JSON.stringify(record),mapMembership=maps.sites.slice();
  // Never stringify geography or clone a whole campaign; generation reads these
@@ -31,7 +32,7 @@ export function* prepareBattlefieldGeneration261(input:CampaignState,groupId:num
  const current=()=>registeredCampaign(input)===root&&root.tick===tick&&root.rng===rng&&root.nextId===nextId&&root.worldMaps===maps&&root.worldGroups===groups&&root.planet===planet&&planet.geography===geography&&maps.generationRuntime===runtime&&JSON.stringify(runtime)===runtimeBefore&&groups.groups.includes(record)&&record.state===recordState&&JSON.stringify(record)===groupBefore&&maps.sites.length===mapMembership.length&&maps.sites.every((s,i)=>s===mapMembership[i])&&JSON.stringify(retained)===retainedBefore;
  const provenance={source:'actual ordered caravan incident261',atTick:tick,nextId,tile:g.tile};
  const gen=assembleEncounterCamp256({campaign,tile:g.tile,size,calendarOrigin:maps.calendarOrigin,daysPassedSinceSettle:Math.floor(tick/6000),provenance,
-  angular:portableLocalRoadAngular256,context:{tutorial:false,nomadicFactor:.5,layoutRects:[],usedRects:[]},chunks:{adjacentPermutation:captured.adjacentPermutation,provenance},
+  angular:portableLocalRoadAngular256,context:{tutorial:false,nomadicFactor:nomadicMineableFactor565(root.gameProfile),layoutRects:[],usedRects:[]},chunks:{adjacentPermutation:captured.adjacentPermutation,provenance},
   animals:{pawnKindOrder:CORE_4871_PAWN_KIND_ORDER,unspawned:retained,runtimeRng:rng,provenance},fog:{rootsToUnfog:[],...captured.edgeContext?{edgeContext:captured.edgeContext}:{},provenance}});
  let result:CampMapResult256;
  try{for(;;){if(!current())return blocked('stale','Actual encounter generation source changed');const step=gen.next();if(step.done){result=step.value;break;}yield step.value;}}

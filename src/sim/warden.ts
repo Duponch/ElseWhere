@@ -57,7 +57,7 @@ function roomHasFood(world:World,patient:Pawn,map:RoomTopology):boolean {
   return nutrition+50>=wanted;
 }
 function foodEligible(world:World,p:Pawn,enclosure:()=>RoomTopology):boolean {
-  return secure(p)&&p.prisoner!.mode!=='release'&&p.state!=='downed'&&p.hunger<FEED_HUNGER&&!needsAssistedFeeding(p)&&!carrierOf(world,p.id)&&!!prisonRoom(world,p,enclosure())&&!roomHasFood(world,p,enclosure());
+  return secure(p)&&p.prisoner!.mode!=='release'&&p.state!=='downed'&&p.hunger<FEED_HUNGER&&!needsAssistedFeeding(p,world.schemaVersion)&&!carrierOf(world,p.id)&&!!prisonRoom(world,p,enclosure())&&!roomHasFood(world,p,enclosure());
 }
 export function wardenWanted(world:World,actor:Pawn):boolean {
   let map:RoomTopology|undefined;const enclosure=()=>map??=capturePrisonTopology(world);

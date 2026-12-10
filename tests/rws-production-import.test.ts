@@ -169,7 +169,7 @@ describe('RimWorld storage filters and production owners',()=>{
   ctx.map.things.push(readThing(parseXml(`<thing Class="UnfinishedThing"><def>UnfinishedApparel</def><id>UnfinishedApparel7</id><pos>(${p.x},0,${p.z})</pos><stuff>WoolBison</stuff><creator>Thing_Human42</creator><recipe>Make_Apparel_Duster</recipe><workLeft>3573.22</workLeft><ingredients><li><def>WoolBison</def><stackCount>80</stackCount></li></ingredients></thing>`)));
   importUnfinishedWorks(ctx);
   const pile=w.piles.find(v=>v.id===ctx.thingIds.get('UnfinishedApparel7'));
-  expect(pile).toMatchObject({item:'unfinished-duster',quantity:1,owner:{type:'ground',...local},unfinished:{recipe:'duster',authorId:owner,material:'bison-wool',units:80,parts:[75,5],progress:6426780}});
+  expect(pile).toMatchObject({item:'unfinished-duster',quantity:1,owner:{type:'ground',...local},unfinished:{recipe:'duster',authorId:owner,material:'bison-wool',units:80,parts:[80],progress:6426780}});
   expect(validateWorld(w)).toEqual([]);
  });
  it('retains a Core helmet and breach axe with their paid materials, progress and creator',()=>{

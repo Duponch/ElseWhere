@@ -1,3 +1,4 @@
+import {authorAccepted565} from './absent-author-565.ts';
 import {appendPileEntries,filterPileEntries} from './pile-identity-directory.ts';
 import { allowedAreaAllows,allowedAreaWorkAllowed } from './allowed-area-state.ts';
 import {componentWorkpiecePlaceFree,cookingSpot,ingredientPlaceFree} from './cooking-bills.ts';
@@ -165,7 +166,7 @@ export function validateComponentWorks(world:World,version:number):string[] {
     if(pile.item!=='unfinished-component'&&pile.componentWork===undefined)continue;
     if(!validComponentWorkShape(pile as unknown as Record<string,unknown>,version)){errors.push('Invalid unfinished component.');continue;}
     const work=pile.componentWork!;
-    if(!world.pawns.some(p=>p.id===work.authorId))errors.push('Missing unfinished component author.');
+    if(!authorAccepted565(world,work.authorId,version))errors.push('Missing unfinished component author.');
     if(work.billId!==undefined){
       if(bound.has(work.billId)||![...world.structures,...world.packed.map(p=>p.building)].some(s=>s.bills?.some(b=>b.id===work.billId&&b.recipe===work.recipe)))errors.push('Invalid unfinished component bound bill.');
       bound.add(work.billId);

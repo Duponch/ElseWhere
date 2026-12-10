@@ -17,7 +17,7 @@ export function raidArrivalErrors333(w:World,group:RaidGroup,version:number,cass
   const fail=['Invalid raid arrival.'];
   const cell=(v:unknown):v is {x:number;z:number}=>object(v)&&Object.keys(v).length===2&&integer(v.x,0,w.width-1)&&integer(v.z,0,w.height-1);
   const edge=(c:{x:number;z:number})=>c.x===0||c.z===0||c.x===w.width-1||c.z===w.height-1;
-  if(version<333||!cassandra||group.caravan261!==undefined||group.shipReactor275!==undefined||group.originQuestId!==undefined&&a&&object(a)&&a.mode!=='edge-walk-in'
+  if(version<333||!cassandra||group.caravan261!==undefined||group.shipReactor275!==undefined&&(version<565||group.shipReactor275.factionId===null)||group.originQuestId!==undefined&&a&&object(a)&&a.mode!=='edge-walk-in'
     ||!object(a)||!keys(a,ARRIVAL_KEYS)||!isRaidArrivalMode333(a.mode)||!integer(a.atCore,group.startedAt*10,group.startedAt*10+9)||!Array.isArray(a.centers)||!a.centers.every(cell))return fail;
   const mode=a.mode,def=RAID_ARRIVAL_333[mode],n=group.members.length,centers=a.centers as {x:number;z:number}[];
   const family=group.composition?.group331?RAID_MAKERS_331[group.composition.group331].family:'pirate';

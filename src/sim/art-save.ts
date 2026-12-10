@@ -1,3 +1,4 @@
+import {authorAccepted565} from './absent-author-565.ts';
 import {furnitureBecomesArt558} from './furniture-art-558.ts';
 import {sarcophagusArt561} from './sarcophagus-561.ts';
 import {isArtMaterial,isArtRecipe} from './art-rules.ts';
@@ -17,7 +18,7 @@ export function validateArtObjects(world:World,version:number):string[] {
     const a=s.art;
     if(version<104||s.kind==='grand-sculpture'&&version<427||!isArtMaterial(s.material,version)||!isFurnitureQuality(s.quality)||s.orientation!==0||s.footprint!=='standard'
       ||!validArtProvenance(a,version,world.tick,world.nextId)
-      ||a.authorId!==undefined&&!world.pawns.some(p=>p.id===a.authorId))
+      ||a.authorId!==undefined&&!authorAccepted565(world,a.authorId,version))
       errors.push('Invalid sculpture provenance, material or quality.');
   }
   for(const job of world.jobs)if((job as unknown as {art?:unknown}).art!==undefined)errors.push('Art provenance on a job.');

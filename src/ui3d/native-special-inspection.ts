@@ -1,3 +1,4 @@
+import {SHIP_LAUNCH_REASONS_SCHEMA_565,shipLaunchFailReasons565} from '../sim/ship-launch-reasons-565.ts';
 import {isAnimalBedKind440} from '../sim/animal-bed-kinds-440';
 import {medicalModel} from '../sim/body-model';
 import {immuneDiseaseEpisodes425} from '../sim/immune-diseases-types';
@@ -513,11 +514,18 @@ export function nativeSpecialRows(state: NativeUiState, nativeActions: NativeUiA
     }
     if (zone.basinId !== undefined) rows.push(row('special-crop-basin-care','Bac hydroponique','Fertilité 280 % · 70 W en continu','Sans alimentation : nouveaux semis suspendus et plantes qui dépérissent. Prévoir une lumière horticole sous toit et une température adaptée. Retirer le bac détruit ses plantes.'));
   }
+  const reactorStartRow = (rootId: number) => { const structure = { id: rootId }; return { id: 'special-reactor-start', label: 'Démarrer les réacteurs reliés', controls: [button('special-reactor-start', 'Démarrer…', () => { const current = assertScope(scope), plan = readShipReactorStart275(current, structure.id); if (!plan.ok) throw Error(plan.reason); const ids = [...plan.reactorIds]; confirm('Démarrer le réacteur stellaire', `${ids.length} réacteur(s) relié(s) vont commencer un démarrage de quatorze jours. Le signal attirera des attaques sur cette carte. Préparez les défenses avant de commencer.`, async () => { const fresh = assertScope(scope), next = readShipReactorStart275(fresh, structure.id); if (!next.ok || next.reactorIds.length !== ids.length || next.reactorIds.some((id, index) => id !== ids[index])) throw Error('Les réacteurs reliés ont changé. Confirmez à nouveau leur démarrage.'); await send({ type: 'ship-reactor-start', reactorId: structure.id, reactorIds: ids }); }); })] }; };
   if (!structure || !knownBuilding256(world, structure)) return rows;
   if (isShipPartKind298(structure.kind) && world.schemaVersion >= 276) rows.push({ id: 'special-ship-assembly', label: 'Assemblage du vaisseau', controls: [button('special-ship-assembly', 'Inspecter les pièces reliées', () => shipAssemblyPage(scope, structure.id))] });
   if(isShipComputerSensorsKind298(structure.kind))rows.push(row('special-ship-fixed','Pièce de vaisseau fixe','2 × 2 · terrain lourd · extérieur sans toit'),row('special-ship-transmitter','Réseau électrique','Transmet le courant · aucune consommation propre'));
   if (!targetBuildingPlayerUse263(world, structure)) return rows;
-  if(isSchema298OrLater(Number(world.schemaVersion))&&structure.kind==='ship-computer'&&actions.launchShip298)rows.push({id:'special-ship-launch298',label:'Départ du vaisseau',controls:[{...button('special-ship-launch298','Lancer…',()=>{assertScope(scope);actions.launchShip298?.(structure.id);}),icon:'rocket'}]});
+  // Schema 565: the computer core also offers the startup (ShipUtility.ShipStartupGizmos).
+  if(structure.kind==='ship-computer'&&world.schemaVersion>=565&&readShipReactorStart275(world,structure.id).ok)rows.push(reactorStartRow(structure.id));
+  if(isSchema298OrLater(Number(world.schemaVersion))&&structure.kind==='ship-computer'&&actions.launchShip298){
+    // Schema 565: disabled with the first of ShipUtility.LaunchFailReasons.
+    const reason=world.schemaVersion>=SHIP_LAUNCH_REASONS_SCHEMA_565?shipLaunchFailReasons565(world,structure.id)[0]:undefined;
+    rows.push({id:'special-ship-launch298',label:'Départ du vaisseau',controls:[{...button('special-ship-launch298','Lancer…',()=>{assertScope(scope);actions.launchShip298?.(structure.id);},reason!==undefined,false,reason),...reason!==undefined?{disabledReason:reason}:{},icon:'rocket'}]});
+  }
   if (structure.kind === 'comms-console' && actions.openOrbitalTrade) rows.push({id:'special-orbital-trade',label:'Communications orbitales',controls:[button('special-orbital-trade','Appeler un vaisseau',()=>actions.openOrbitalTrade?.(structure.id))]});
   if (structure.wind && world.schemaVersion >= AUTO_CUT_SCHEMA_564) rows.push(autoCutRow564(scope, world, structure, 'wind'));
   if (structure.kind === 'pen-marker') {
@@ -574,7 +582,7 @@ export function nativeSpecialRows(state: NativeUiState, nativeActions: NativeUiA
   if (structure.kind === 'ship-reactor') {
     const reactor = structure.shipReactor275;
     rows.push(row('special-reactor-status', 'Réacteur stellaire', reactor?.state === 'running' ? 'Opérationnel · 1 000 W disponibles' : reactor?.state === 'starting' ? `Démarrage · ${(Math.max(0, reactor.endCore - world.tick * 10) / 60000).toFixed(1)} jours restants · Signal attirant les attaques` : 'En veille · Démarrage manuel · 1 000 W disponibles'));
-    if (!reactor) rows.push({ id: 'special-reactor-start', label: 'Démarrer les réacteurs reliés', controls: [button('special-reactor-start', 'Démarrer…', () => { const current = assertScope(scope), plan = readShipReactorStart275(current, structure.id); if (!plan.ok) throw Error(plan.reason); const ids = [...plan.reactorIds]; confirm('Démarrer le réacteur stellaire', `${ids.length} réacteur(s) relié(s) vont commencer un démarrage de quatorze jours. Le signal attirera des attaques sur cette carte. Préparez les défenses avant de commencer.`, async () => { const fresh = assertScope(scope), next = readShipReactorStart275(fresh, structure.id); if (!next.ok || next.reactorIds.length !== ids.length || next.reactorIds.some((id, index) => id !== ids[index])) throw Error('Les réacteurs reliés ont changé. Confirmez à nouveau leur démarrage.'); await send({ type: 'ship-reactor-start', reactorId: structure.id, reactorIds: ids }); }); })] });
+    if (!reactor) rows.push(reactorStartRow(structure.id));
   }
   return rows;
 }

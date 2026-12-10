@@ -1,6 +1,6 @@
 import {expect,test} from 'vitest';
 import {reorganizationCamp256} from './helpers/group-reorganization-v256.ts';
-import {harness as campaignHarness,contact} from './helpers/group-admission-v412.ts';
+import {harness as campaignHarness} from './helpers/group-admission-v412.ts';
 import {addMaterial,refreshStock} from '../src/sim/materials.ts';
 import {ITEM_DEFINITIONS} from '../src/sim/items.ts';
 import {groupFormationAuthority,groupSourceChoices,previewGroupFormation} from '../src/sim/group-authority.ts';
@@ -152,7 +152,8 @@ test('265 selects and physically loads all three brewing goods, then cancellatio
     for(const p of stocks)if(!picked.has(p.id)&&p.owner.type==='inventory'){
       const source=ground.get(p.id),holder=map.pawns.find(q=>p.owner.type==='inventory'&&q.id===p.owner.pawnId);
       expect(source).toBeDefined();expect(holder).toBeDefined();
-      expect(contact(holder!,source!),p.item).toBe(true);expect(holder!.moveCooldown).toBe(0);expect(holder!.motion?.end??0).toBeLessThanOrEqual(w.tick);
+      // Schema 565: caravan loading touches a pile diagonally, as Core does.
+      expect(Math.max(Math.abs(holder!.x-source!.x),Math.abs(holder!.z-source!.z)),p.item).toBeLessThanOrEqual(1);expect(holder!.moveCooldown).toBe(0);expect(holder!.motion?.end??0).toBeLessThanOrEqual(w.tick);
       expect(map.piles.find(q=>q.id===p.id)).toBe(p);picked.add(p.id);
     }
   }

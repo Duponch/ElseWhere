@@ -108,7 +108,7 @@ export function validateRaids(w:World,version:number,ids:Set<number>):string[] {
   const s=w.raids!,a:unknown=s.active,last:unknown=s.last;
   // Schema 331: the world faction of the last Cassandra home raid (Core
   // StoryState.lastRaidFaction), a real faction able to raid.
-  if(state.lastFaction331!==undefined&&(version<331||!cassandra||s.serial<1||!integer(state.lastFaction331,1)||raidFamilyOfFaction331(w,state.lastFaction331)===undefined))errors.push('Invalid last raid faction.');
+  if(state.lastFaction331!==undefined&&(version<331||!cassandra&&!(shipOwner&&version>=565)||s.serial<1||!integer(state.lastFaction331,1)||raidFamilyOfFaction331(w,state.lastFaction331)===undefined))errors.push('Invalid last raid faction.');
   // Cassandra's already-validated agenda fixes its exact future window. The
   // gap from an early opportunity to the next cycle's late opportunity can
   // exceed one cycle; a rolling cycle-length bound would reject that save.

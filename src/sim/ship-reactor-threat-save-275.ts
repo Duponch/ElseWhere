@@ -1,6 +1,9 @@
 import {SCHEMA_VERSION} from './types.ts';
 import {isSchema275OrLater} from './schema-compatibility-257.ts';
-import {shipReactorThreatMap275,shipReactorThreatSeed275,shipReactorGenerationInterval275,shipReactorCycleHits275} from './ship-reactor-threats-275.ts';
+import {shipReactorThreatMap275,shipReactorThreatSeed275,shipReactorGenerationInterval275,shipReactorCycleHits275,shipReactorThreatScale565,SHIP_BEACON_RAIDS_SCHEMA_565} from './ship-reactor-threats-275.ts';
+import {raidFamilyOfFaction331} from './raid-factions-331.ts';
+import {raidArrivalErrors333} from './raid-arrival-save-333.ts';
+import type {RaidGroup} from './raid-state.ts';
 import {registeredCampaign} from './world-map-context.ts';
 import {validComposition} from './raid-save.ts';
 import type {World} from './types.ts';
@@ -12,7 +15,7 @@ const dense=(v:unknown,max:number):v is unknown[]=>Array.isArray(v)&&v.length<=m
 const budget=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>=500&&v<=10000;
 function actualOpportunity(w:World,atCore:number,cycle:number):boolean {
  const owner=w.shipReactorThreats275;if(!owner)return false;const interval=atCore/1000-shipReactorGenerationInterval275(owner.generationAtCore);
- return interval>=0&&cycle===Math.floor(interval/90)&&shipReactorCycleHits275(owner.seed,cycle).includes(interval%90);
+ return interval>=0&&cycle===Math.floor(interval/90)&&shipReactorCycleHits275(owner.seed,cycle,shipReactorThreatScale565(w)).includes(interval%90);
 }
 /** Historical provenance remains independent of a reactor's current presence. */
 export function validShipReactorRaidSource275(v:unknown,w:World,atTick=w.tick,kind?:'human'|'mechanoid'):v is ShipReactorRaidSource275 {
@@ -20,7 +23,9 @@ export function validShipReactorRaidSource275(v:unknown,w:World,atTick=w.tick,ki
  if(!isSchema275OrLater(w.schemaVersion)||!plain(owner)||!map||owner.mapId!==map.mapId||owner.tile!==map.tile||owner.generationAtCore!==map.generationAtCore||owner.seed!==shipReactorThreatSeed275(w,map.mapId)||!int(owner.adoptedAtCore,map.generationAtCore,w.tick*10)||!plain(v)||!fields(v,['revision','mapId','tile','atCore','cycle','points','factionId'])||v.revision!==1||v.mapId!==owner.mapId||v.mapId!==map.mapId||v.tile!==owner.tile||v.tile!==map.tile||!int(v.atCore,owner.adoptedAtCore,atTick*10)||v.atCore%1000||!int(v.cycle)||!budget(v.points)||!actualOpportunity(w,v.atCore,v.cycle))return false;
  const factions=registeredCampaign(w).worldFactions;
  if(v.factionId===null){if(factions||kind==='mechanoid')return false;}
- else {const faction=factions?.factions.find(f=>f.id===v.factionId);if(!int(v.factionId,1)||!faction||kind&&faction.def!==(kind==='mechanoid'?'Mechanoid':'Pirate'))return false;}
+ else {const faction=factions?.factions.find(f=>f.id===v.factionId);if(!int(v.factionId,1)||!faction)return false;
+  // Schema 565: any hostile raiding faction (RaidEnemy), not only pirates.
+  if(kind&&(w.schemaVersion>=SHIP_BEACON_RAIDS_SCHEMA_565?(kind==='mechanoid')!==(raidFamilyOfFaction331(w,faction.id)==='mechanoid')||raidFamilyOfFaction331(w,faction.id)===undefined:faction.def!==(kind==='mechanoid'?'Mechanoid':'Pirate')))return false;}
  return true;
 }
 export function validateShipReactorThreats275(w:World,version:number=w.schemaVersion):string[] {
@@ -58,7 +63,20 @@ export function validShipReactorThreatContinuation275(previous:Pick<World,'schem
  return true;
 }
 export function validShipReactorHumanGroup275(v:unknown,w:World):boolean {
- if(!plain(v)||!fields(v,['id','startedAt','deadline','lossPermille','members','lost','phase','composition','shipReactor275'],['reason'])||!int(v.id,1,w.raids?.serial??0)||!int(v.startedAt,0,w.tick)||!int(v.deadline,v.startedAt+2600,v.startedAt+3800)||!int(v.lossPermille,400,700)||!dense(v.members,w.width*w.height)||!v.members.length||!v.members.every(id=>int(id,1,w.nextId-1))||new Set(v.members).size!==v.members.length||!dense(v.lost,v.members.length)||!v.lost.every((id,i)=>(v.members as unknown[]).includes(id)&&(i===0||Number(id)>Number((v.lost as unknown[])[i-1])))||!validComposition(v.composition,v.members.length,275,true,true)||!validShipReactorRaidSource275(v.shipReactor275,w,w.tick,'human')||v.shipReactor275.atCore!==v.startedAt*10)return false;
+ const ordinary=w.schemaVersion>=SHIP_BEACON_RAIDS_SCHEMA_565&&plain(v)&&plain(v.shipReactor275)&&v.shipReactor275.factionId!==null;
+ if(!plain(v)||!fields(v,['id','startedAt','deadline','lossPermille','members','lost','phase','composition','shipReactor275'],['reason',...ordinary?['stage330','arrival333','smart477']:[]])||!int(v.id,1,w.raids?.serial??0)||!int(v.startedAt,0,w.tick)||!int(v.deadline,v.startedAt+2600,v.startedAt+3800+(ordinary&&v.stage330!==undefined?1500:0))||!int(v.lossPermille,400,700)||!dense(v.members,w.width*w.height)||!v.members.length||!v.members.every(id=>int(id,1,w.nextId-1))||new Set(v.members).size!==v.members.length||!dense(v.lost,v.members.length)||!v.lost.every((id,i)=>(v.members as unknown[]).includes(id)&&(i===0||Number(id)>Number((v.lost as unknown[])[i-1])))||!validComposition(v.composition,v.members.length,ordinary?w.schemaVersion:275,true,true,ordinary)||!validShipReactorRaidSource275(v.shipReactor275,w,w.tick,'human')||v.shipReactor275.atCore!==v.startedAt*10)return false;
+ if(ordinary&&!validOrdinaryBeaconTactics565(v,w))return false;
  if(v.phase==='assault')return v.reason===undefined;
  return v.phase==='withdraw'&&['losses','timeout','colony-down'].includes(String(v.reason))&&(v.reason!=='timeout'||w.tick>=v.deadline)&&(v.reason!=='losses'||v.lost.length*1000>=v.members.length*v.lossPermille);
+}
+
+/** Schema 565: the ordinary raid's staging, smart assault and arrival. */
+function validOrdinaryBeaconTactics565(v:Record<string,unknown>,w:World):boolean {
+ const start=Number(v.startedAt),st=v.stage330;
+ if(st!==undefined){
+  if(!plain(st)||!fields(st,['point','untilCore'],['endedAtCore'])||!plain(st.point)||!fields(st.point,['x','z'])||!int(st.point.x,0,w.width-1)||!int(st.point.z,0,w.height-1)
+   ||!int(st.untilCore,start*10+5000,start*10+15000)||st.endedAtCore!==undefined&&!int(st.endedAtCore,start*10,Math.min(Number(st.untilCore)+10,w.tick*10))||st.endedAtCore===undefined&&v.phase!=='assault')return false;
+ }
+ if(Object.hasOwn(v,'smart477')&&(v.smart477!==true||v.arrival333===undefined||st!==undefined))return false;
+ return raidArrivalErrors333(w,v as unknown as RaidGroup,w.schemaVersion,true,new Set()).length===0;
 }

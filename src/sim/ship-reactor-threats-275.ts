@@ -12,6 +12,9 @@ import {computeThreatPoints,summaryHealthPercent} from './threat-points.ts';
 import {threatModifiers382} from './game-profile.ts';
 import {colonyWealth} from './colony-wealth.ts';
 import {isColonist} from './affiliation.ts';
+import {drawRaidFaction331,chooseRaidComposition331} from './raid-factions-331.ts';
+import {homeAnimalThreatPoints329} from './animal-threat-points-329.ts';
+import {tutorialMode347} from './game-profile.ts';
 import type {World} from './types.ts';
 
 export interface ShipReactorRaidSource275 {revision:1;mapId:number;tile:number|null;atCore:number;cycle:number;points:number;factionId:number|null}
@@ -27,6 +30,12 @@ export const shipReactorBeacon275=(w:Pick<World,'schemaVersion'|'shipReactorThre
 export function shipReactorFrequency275(scale:number):number {
  const points=[[0,.1],[.3,.5],[.6,.8],[1,1],[1.55,1.1],[2.2,1.2],[10,2]] as const;
  if(scale<=0)return f(.1);for(let i=1;i<points.length;i++){const [x,y]=points[i]!,[px,py]=points[i-1]!;if(scale<=x)return f(f(py)+f(f(y-py)*f(f(scale-px)/f(x-px))));}return 2;
+}
+/** Schema 565: ThreatsGenerator.MakeIntervalIncidents scales the count range
+ * by the difficulty's threatScale; before, Adventure Story's 0.6 everywhere. */
+export const SHIP_BEACON_RAIDS_SCHEMA_565=565;
+export function shipReactorThreatScale565(w:Pick<World,'schemaVersion'|'gameProfile'>,version:number=w.schemaVersion):number {
+ return version>=SHIP_BEACON_RAIDS_SCHEMA_565?threatModifiers382(w)?.threatScale??.6:.6;
 }
 export function shipReactorGenerationInterval275(generationAtCore:number,settleAtCore=0):number {return even(f(f(f(generationAtCore-settleAtCore)/60000)*60));}
 export function shipReactorCycleHits275(seed:number,cycle:number,threatScale=.6):number[] {
@@ -54,7 +63,7 @@ function ensureCalendar(w:World):RaidCalendar {
 function points(w:World):number {
  const native=tempMapThreatPoints261(w);if(native!==undefined)return Math.max(500,native);
  const people=w.pawns.filter(p=>isColonist(p)&&!p.prisoner&&!p.visitor&&p.state!=='dead');
- return Math.max(500,computeThreatPoints({timeFactorWholeDays:w.schemaVersion>=328,knownWealth:(w.economy?.wealth??colonyWealth(w)).knownStorytellerWealth,freeColonists:people.length,colonistHealthSum:people.reduce((n,p)=>n+(p.health?summaryHealthPercent(p.health):1),0),elapsedDays:w.tick/6000,adaptationDays:w.economy?.adaptationDays??0,seedBucket:Math.floor(w.tick/250),difficulty:threatModifiers382(w)}).points);
+ return Math.max(500,computeThreatPoints({timeFactorWholeDays:w.schemaVersion>=328,...w.schemaVersion>=SHIP_BEACON_RAIDS_SCHEMA_565?{animalPoints:homeAnimalThreatPoints329(w)}:{},knownWealth:(w.economy?.wealth??colonyWealth(w)).knownStorytellerWealth,freeColonists:people.length,colonistHealthSum:people.reduce((n,p)=>n+(p.health?summaryHealthPercent(p.health):1),0),elapsedDays:w.tick/6000,adaptationDays:w.economy?.adaptationDays??0,seedBucket:Math.floor(w.tick/250),difficulty:threatModifiers382(w)}).points);
 }
 function actualFaction(w:World,kind:'outlaws'|'mechanoid'):number|null|undefined {
  const factions=registeredCampaign(w).worldFactions;if(!factions)return kind==='outlaws'?null:undefined;
@@ -65,6 +74,9 @@ function actualFaction(w:World,kind:'outlaws'|'mechanoid'):number|null|undefined
 }
 /** One actual physical birth, without borrowing an active slot or agenda RNG. */
 function admit(w:World,state:ShipReactorThreats275,budget:number,cycle:number,random:{rng:number}):ShipReactorThreatEvent275 {
+ // A world without a faction registry keeps the historical pirate beacon,
+ // as its home raids keep their historical path (raids.ts).
+ if(w.schemaVersion>=SHIP_BEACON_RAIDS_SCHEMA_565&&registeredCampaign(w).worldFactions)return admitOrdinaryRaid565(w,state,budget,cycle,random);
  const event:ShipReactorThreatEvent275={atCore:w.tick*10,cycle,points:budget,result:'failed'},pirate=actualFaction(w,'outlaws'),mech=actualFaction(w,'mechanoid');
  const humanWeight=pirate===undefined?0:state.lastFaction==='outlaws'?.4:1,mechWeight=mech===undefined||w.tick<45*6000?0:mechFactionCommonality(budget)*(state.lastFaction==='mechanoid'?.4:1),total=humanWeight+mechWeight;
  if(!total)return event;const mechanical=raidRandom(random)*total<mechWeight,factionId=mechanical?mech:pirate;
@@ -75,6 +87,24 @@ function admit(w:World,state:ShipReactorThreats275,budget:number,cycle:number,ra
  if(group){event.result=mechanical?'mechanoid':'human';event.raidId=group.id;state.lastFaction=mechanical?'mechanoid':'outlaws';}
  return event;
 }
+/** Schema 565: the beacon's ThreatsGenerator fires an ordinary RaidEnemy
+ * (forced points): every hostile raiding faction weighed as for a home raid
+ * with the map's own last-raid memory, the faction's own roster, then the
+ * ordinary strategy and arrival draws inside createRaidGroup. */
+function admitOrdinaryRaid565(w:World,state:ShipReactorThreats275,budget:number,cycle:number,random:{rng:number}):ShipReactorThreatEvent275 {
+ const event:ShipReactorThreatEvent275={atCore:w.tick*10,cycle,points:budget,result:'failed'};
+ const s=ensureCalendar(w),pick=drawRaidFaction331(w,budget,()=>raidRandom(random));if(!pick)return event;
+ const source:ShipReactorRaidSource275={revision:1,mapId:state.mapId,tile:state.tile,atCore:event.atCore,cycle,points:budget,factionId:pick.factionId};
+ let group:{id:number}|null=null;
+ if(pick.family==='mechanoid')group=createShipReactorMechanoidRaid275(w,budget,random,source);
+ else{
+  const family=pick.family,recompose333=(points:number,r:{rng:number})=>family==='pirate'?chooseRaidComposition(points,r):chooseRaidComposition331(points,family,r);
+  const composition=recompose333(budget,random),sites=raidEntries(w,random.rng,composition.roster.length);
+  group=sites?createRaidGroup(w,{count:composition.roster.length,sites,random,composition,recompose333,faction331:{factionId:pick.factionId,family},preserveCalendarRng:true,shipReactor275:source}):null;
+ }
+ if(group){event.result=pick.family==='mechanoid'?'mechanoid':'human';event.raidId=group.id;state.lastFaction=pick.family==='mechanoid'?'mechanoid':'outlaws';s.lastFaction331=pick.factionId;}
+ return event;
+}
 /** Called after real reactor state advancement. No structure/terrain scan and
  * no historical replay; the caller supplies its already-known map beacon. */
 export function advanceShipReactorThreats275(w:World,starting:boolean):void {
@@ -83,6 +113,6 @@ export function advanceShipReactorThreats275(w:World,starting:boolean):void {
  if(!state){if(!starting)return;const map=shipReactorThreatMap275(w);if(!map)return;const seed=shipReactorThreatSeed275(w,map.mapId);state=w.shipReactorThreats275={revision:1,...map,adoptedAtCore:now,active:true,seed,rng:mix(seed^0x275e77),checkedAtCore:Math.floor((now-1)/1000)*1000,opportunities:0,spawned:0,recent:[]};}
  state.active=starting;if(now%1000||now<=state.checkedAtCore)return;state.checkedAtCore=now;if(!starting)return;
  const interval=Math.floor(now/1000)-shipReactorGenerationInterval275(state.generationAtCore);if(interval<0)return;
- const cycle=Math.floor(interval/90),within=interval%90,hits=shipReactorCycleHits275(state.seed,cycle);
+ const cycle=Math.floor(interval/90),within=interval%90,hits=w.schemaVersion>=SHIP_BEACON_RAIDS_SCHEMA_565&&tutorialMode347(w)?[]:shipReactorCycleHits275(state.seed,cycle,shipReactorThreatScale565(w));
  for(const hit of hits)if(hit===within){const random={rng:state.rng},event=admit(w,state,points(w),cycle,random);state.rng=random.rng;state.opportunities++;if(event.result!=='failed')state.spawned++;state.recent.push(event);if(state.recent.length>32)state.recent.shift();}
 }

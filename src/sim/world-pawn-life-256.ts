@@ -91,7 +91,7 @@ export function worldPawnActiveBoundary256(row:WorldPawnOwner256,version=256,atC
  if(row.kind==='mechanical')return (version===259||version===260||(version===261||(Number(version)===262||isSchema263OrLater(Number(version)))))&&row.items.length===0&&row.packed.length===0?null:'Mechanical WorldPawn owner is not admitted';
  if(row.kind==='animal'){
   if(row.actor.pregnancy)return 'Actual off-map pregnancy requires miscarriage and newborn WorldPawn-owner adapters';
-  const egg=worldPawnEggBoundary256(row.actor,worldPawnMothballReadiness256(row,version)==='yes');if(egg)return egg;
+  const egg=worldPawnEggBoundary256(row.actor,worldPawnMothballReadiness256(row,version)==='yes',version);if(egg)return egg;
  }
  if((version===259||version===260||(version===261||(Number(version)===262||isSchema263OrLater(Number(version)))))){const range=offmapThermalRange259(row.actor,row.items,version);if(typeof range==='string')return range;}
  else if(row.actor.health?.heatstroke||row.actor.health?.hypothermia||row.actor.health?.insectCold534)return 'Actual off-map thermal hediff owner is not bound';
@@ -112,7 +112,7 @@ function advancePreparedWorldPawnRow256(row:WorldPawnOwner256,toCore:number,rand
  const mothball=row.mode==='mothballed';
  const activeBoundary=worldPawnActiveBoundary256(row,version,toCore);if(activeBoundary)return {ok:false,reason:activeBoundary};
  if(row.kind==='animal'){
-  if(!mothball){const interval=worldPawnEggIntervalBoundary256(row.actor,row.clockCore,toCore);if(interval)return {ok:false,reason:interval};advanceWorldPawnEggLayer256(row.actor,row.clockCore,toCore);}
+  if(!mothball){const interval=worldPawnEggIntervalBoundary256(row.actor,row.clockCore,toCore,version);if(interval)return {ok:false,reason:interval};advanceWorldPawnEggLayer256(row.actor,row.clockCore,toCore,version);}
   const age=animalAge(row,toCore,mothball,random,provisionalMothball263);if(!age.ok)return age;
  }
  else {
@@ -182,7 +182,7 @@ export function prepareWorldPawnLife256(state:WorldPawnsState256,atCore:number,r
  const atBefore=state.atCore,membership=state.owners.slice(),pairs=orderedWorldPawnRows256(state).filter(r=>r.mode!=='dead'&&(r.mode!=='mothballed'||atCore%15000===0)).map(row=>({row,before:JSON.stringify(row),draft:clonePlainData(row)}));
  // Preflight every coupled interval before changing even an earlier PRIVATE
  // row outcome or consuming a birthday trial. Original/RNG adoption is later.
- for(const {draft} of pairs)if(draft.kind==='animal'&&draft.mode==='active'&&atCore>draft.clockCore){const interval=worldPawnEggIntervalBoundary256(draft.actor,draft.clockCore,atCore);if(interval)return {ok:false,reason:interval};}
+ for(const {draft} of pairs)if(draft.kind==='animal'&&draft.mode==='active'&&atCore>draft.clockCore){const interval=worldPawnEggIntervalBoundary256(draft.actor,draft.clockCore,atCore,version);if(interval)return {ok:false,reason:interval};}
  // ADAPTER: current provisional263 animal producer, explicitly not native
  // birthday/mind parity (human ruling17Oct). Keep its existing age/growth
  // arithmetic, frozen real clinical dossier and zero mothball birthday draws.

@@ -47,7 +47,9 @@ it('rebinds a starter, a leader and a kidnapped relative without inventing their
  w.worldPawns=initialWorldPawns256();w.worldPawns.atCore=w.tick*10;
  if(w.tick)w.worldPawns.physicalClockCore297=effectiveCore297(w);
  w.worldPawns.owners=[{kind:'human',actor:old,factionId:player,originMapId:null,context:{seed:w.seed,width:32,height:32},clockCore:w.tick*10,enteredAtAbsCore:17500,mode:'active',items:[],packed:[],keepForever:true,startingPawnLeftBehind:true}];
- at(save.game,'world')!.children.push(parseXml(`<worldPawns><pawnsForcefullyKeptAsWorldPawns><li>Thing_Human9001</li></pawnsForcefullyKeptAsWorldPawns><pawnsMothballed>${sourceHuman(9001,'Faction_1','Réserve',true)}${sourceHuman(9002,'Faction_0','Chef')}${sourceHuman(9003,'Faction_1','OrigineInconnue')}</pawnsMothballed></worldPawns>`));
+ at(save.game,'world')!.children.push(parseXml(`<worldPawns><pawnsForcefullyKeptAsWorldPawns><li>Thing_Human9001</li></pawnsForcefullyKeptAsWorldPawns><pawnsMothballed>${sourceHuman(9001,'Faction_1','Réserve',true)}${sourceHuman(9002,'Faction_0','Chef')}${sourceHuman(9003,'Faction_1','OrigineInconnue')}${sourceHuman(9004,'Faction_1','Libre')}${sourceHuman(9005,'Faction_1','Promise')}</pawnsMothballed></worldPawns>`));
+ // Schema 565: a quest still running holds Human9005; an ended one cites Human9004.
+ save.game.children.push(parseXml('<questManager><quests><li><name>EnCours</name><parts><li><pawns><li>Thing_Human9005</li></pawns></li></parts></li><li><name>Finie</name><ended>True</ended><parts><li><pawn>Thing_Human9004</pawn></li></parts></li></quests></questManager>'));
  const human=save.maps[0]!.things.find(t=>t.def==='Human')!;
  human.node.children.push(parseXml('<social><directRelations><li><def>Parent</def><otherPawn>Thing_Human9001</otherPawn></li></directRelations></social>'));
  const notes=new ImportNotes(),ctx=new ImportContext(save,save.maps[0]!,w,notes,true,new Map([['Faction_1',player],['Faction_0',pirate]]));
@@ -62,9 +64,11 @@ it('rebinds a starter, a leader and a kidnapped relative without inventing their
  const leader=w.worldFactions.leaders.find(x=>x.factionId===pirate)!;
  expect(leader.pawn.name).toBe('Chef Témoin');expect(ctx.thingIds.get('Human9002')).toBe(leader.pawn.id);
  expect(row.mode).toBe('mothballed');
- expect(w.worldPawns.owners).toHaveLength(2);
+ expect(w.worldPawns.owners).toHaveLength(4);
  expect(w.worldPawns.owners[1]).toMatchObject({actor:{id:ctx.thingIds.get('Human9003')},mode:'mothballed',originMapId:null,
   originUnrecorded391:true,enteredAtAbsCore:-1,captivity261:{factionId:pirate,atCore:-1}});
+ // WorldPawns.GetSituation: Free unless kidnapped, left behind or held by a running quest.
+ expect(w.worldPawns.owners.map(r=>[r.actor.id,r.free===true])).toEqual([[old.id,false],[ctx.thingIds.get('Human9003'),false],[ctx.thingIds.get('Human9004'),true],[ctx.thingIds.get('Human9005'),false]]);
  const localId=ctx.thingIds.get(human.id)!;
  w.relationships={links:[{kind:'lover',aId:Math.min(localId,old.id),bId:Math.max(localId,old.id),recordedAt:w.tick}]};
  importHumanSocial(ctx,[{thing:human,pawn:w.pawns.find(p=>p.id===ctx.thingIds.get(human.id))!}]);

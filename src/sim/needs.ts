@@ -1,3 +1,5 @@
+import { isAdmittedGuest } from './affiliation.ts';
+import { needsAssistedFeeding } from './feeding-rules.ts';
 import {isDoubleBedKind} from './bed-kinds.ts';
 import {isForcedPersonalAnimalOrder378} from './personal-animal-order-state-378.ts';
 import {isSchema300OrLater} from './schema-compatibility-257.ts';
@@ -57,6 +59,13 @@ export interface NeedContext {
 
 /** Same physical selection for both providers. Pending navigation/release is
  * not evidence that ordinary food is unavailable, so it cannot fall through. */
+/** Schema 565: medical bed rest of a colonist comes from JobGiver_Work in the
+ * same priority sorter as JobGiver_GetFood; prisoners and guests have
+ * JobGiver_PatientGoToBed ahead of their needs and stay in bed. */
+export const PATIENT_FOOD_REVIEW_SCHEMA_565=565;
+function patientFoodReview565(world:World,pawn:Pawn):boolean {
+ return world.schemaVersion>=PATIENT_FOOD_REVIEW_SCHEMA_565&&pawn.need?.kind==='sleep'&&!!pawn.need.medical&&!pawn.mental?.crisis&&!pawn.prisoner&&!isAdmittedGuest(pawn);
+}
 function tryFoodNeed(world:World,pawn:Pawn,context:NeedContext,foodBinge299=false):'admitted'|'unavailable'|'pending' {
  const allowed=selfAllowedFood(world,pawn);
  const topology=pawn.prisoner||hasPrisonBedMark379(world)?capturePrisonTopology(world):undefined;
@@ -134,7 +143,10 @@ function offerFoodNeedResult300(world:World,pawn:Pawn,context:NeedContext,canPla
   // source permits fallback; an exhausted search budget is still pending.
   const binge299=isSchema299OrLater(Number(world.schemaVersion))&&pawn.mental?.crisis?.kind==='food-binge';
   const nativeSleep=world.schemaVersion>=LAY_DOWN_WAKE_SCHEMA_541&&pawn.need?.kind==='sleep'&&!pawn.need.medical&&!pawn.mental?.crisis;
-  const ordinaryFood=nativeSleep?(pawn.state==='sleeping'&&pawn.rest<100?hungerOverridesSleeping541(pawn):pawn.hunger<30)
+  // Schema 565: a colonist resting for medical reasons waits to be fed while
+  // Core's JobGiver_GetFood gives priority 0 (ShouldBeFedBySomeone) and gets
+  // up by itself once Starving, at the LayDown override review.
+  const ordinaryFood=patientFoodReview565(world,pawn)?(needsAssistedFeeding(pawn,world.schemaVersion)?pawn.hunger<=0:pawn.hunger<30):nativeSleep?(pawn.state==='sleeping'&&pawn.rest<100?hungerOverridesSleeping541(pawn):pawn.hunger<30)
     :binge299?pawn.hunger<30:pawn.mental?.crisis?.kind==='food-binge'||pawn.hunger<=(pawn.mental?.crisis?5:pawn.need?.kind==='sleep'?12.5:30);
   if(pawn.need?.kind!=='eat'&&(binge299||ordinaryFood)&&canPlan&&(world.restRules==='adult'||pawn.rest>(pawn.need?.kind==='sleep'?5:0))){
    let attempted=false,result:'admitted'|'unavailable'|'pending'='unavailable';
@@ -175,7 +187,7 @@ function processNeedsResult300(world:World,pawn:Pawn,context:NeedContext,allowPe
   const sleep=pawn.need?.kind==='sleep'?pawn.need:undefined;
   // LayDown only asks the main tree from its active lying toil. Explicit wake
   // and medical continuation still run whenever their owning task is visited.
-  const canOfferFood=canPlan&&(!nativeCadence||!sleep||sleep.phase==='sleep'&&!sleep.medical
+  const canOfferFood=canPlan&&(!nativeCadence||!sleep||sleep.phase==='sleep'&&(!sleep.medical||patientFoodReview565(world,pawn))
     &&(world.schemaVersion>=LAY_DOWN_WAKE_SCHEMA_541?layDownReviewDue541(world,pawn):mapActorIntervalDue467(pawn.id,world.tick,LAY_DOWN_OVERRIDE_CORE_467)));
   const foodOffer=offerFoodNeedResult300(world,pawn,context,canOfferFood);
   if(foodOffer==='pending')return allowPendingCurrent300&&isSchema300OrLater(Number(world.schemaVersion))&&ownsCurrentCivilWork300(world,pawn)?'pending-current':true;

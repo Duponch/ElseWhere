@@ -144,3 +144,11 @@ export function effectiveMineableYield347(world:ProfileWorld,mineableYield:numbe
 export const adaptationGrowthFactor347=(world:ProfileWorld):number=>difficultyValues347(world)?.adaptationGrowthRateFactorOverZero??MEDIUM.adaptationGrowthRateFactorOverZero;
 /** Both the historical camp and the selected Core difficulty use .40. */
 export const friendlyFireFactor=(_world:Pick<World,'gameProfile'>):number=>.4;
+
+/** Map generation of camps, battlefields and quest maps under any admitted
+ * ordinary profile (not the tutorial). Before, only Cassandra AdventureStory
+ * was admitted, so a caravan ambush under Phoebe or another difficulty stalled
+ * the game on its pending battlefield. */
+export const ordinaryMapProfile565=(p:GameProfile|undefined):boolean=>supportedCoreProfile347(p)&&p!.storyteller!=='tutor';
+/** DifficultyDef.nomadicMineableResourcesFactor: Easy 0.75, Medium and Rough 0.5. */
+export const nomadicMineableFactor565=(p:GameProfile|undefined):number=>p?.difficulty==='community-builder'?.75:.5;

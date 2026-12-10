@@ -73,6 +73,14 @@ export function appendMarriageTale412(world:World,a:Pawn,b:Pawn):void {
   root.history407={...history,tales:[...history.tales.slice(1-HISTORIC_TALE_LIMIT_407),tale]};
 }
 
+export function appendLaunchedShipTale565(world:World,actor:TaleActor407):void {
+  const root=campaignAuthority(world),history=root.history407??emptyHistory407(0),last=history.tales.at(-1);
+  const date=history.startAbsCore+effectiveCore297(root),id=(last?.id??0)+1;
+  if(!Number.isSafeInteger(id)||!Number.isSafeInteger(date)||date<(last?.date??0))return;
+  const tale:Tale407={id,date,def:'LaunchedShip',actors:[actor]};
+  root.history407={...history,tales:[...history.tales.slice(1-HISTORIC_TALE_LIMIT_407),tale]};
+}
+
 export function appendTornadoTale421(world:World):void {
   const root=campaignAuthority(world),history=root.history407??emptyHistory407(0),last=history.tales.at(-1);
   const date=history.startAbsCore+effectiveCore297(root),id=(last?.id??0)+1;

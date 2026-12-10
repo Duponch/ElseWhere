@@ -24,7 +24,10 @@ function connectedHibernating(w:World,id:number):ShipReactor275[]|undefined {
  const now=coreNow(w);if(!isSchema275OrLater(w.schemaVersion)||now===undefined)return;
  for(const s of w.structures)if(isShipPartKind277(s.kind)
   &&(!validShipReactorBuilding275(s,w.schemaVersion,w,now)||!validShipHullBuilding276(s,w.schemaVersion,w)||!validShipCasketBuilding277(s,w.schemaVersion,w,w.tick,now)))return;
- const built=indexShipParts276(w.structures,w.width,w.height);if(!built.ok||built.index.get(id)?.kind!=='ship-reactor')return;
+ const built=indexShipParts276(w.structures,w.width,w.height);// Schema 565: ShipUtility.ShipStartupGizmos is offered by the computer
+ // core as well as by the reactor.
+ const root=built.ok?built.index.get(id)?.kind:undefined;
+ if(!built.ok||root!=='ship-reactor'&&!(root==='ship-computer'&&w.schemaVersion>=565))return;
  const connected=connectedShipParts276(built.index,id);if(!connected.ok)return;
  return connected.parts.map(p=>p.source).filter(isShipReactor275).filter(s=>!Object.hasOwn(s,'shipReactor275'));
 }

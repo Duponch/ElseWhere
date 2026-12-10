@@ -6,6 +6,7 @@ import { isCarePatient } from './affiliation.ts';
 import { lyingPatient,patientClaimed,bedServicePlace339 } from './care-access.ts';
 import { medicalWorkRefusal } from './health-rules.ts';
 import { freshMissing } from './injury-state.ts';
+import { medicalRestNeeded,treatmentTarget } from './care-rules.ts';
 import { carrierOf } from './rescue-state.ts';
 import { canStandAt } from './furniture-travel.ts';
 import type { Cell,Pawn,World } from './types.ts';
@@ -16,9 +17,15 @@ export interface FeedTask { patientId:number;spot:Cell;sourcePileId:number|null;
 // Base ingest time 50 local ticks × 1.5, independent of Medicine and EatingSpeed.
 export const FEED_HUNGER=26,FEED_TICKS=75;
 export const feedingWork=(patient:Pawn|undefined):'warden'|'doctor'=>patient?.prisoner?'warden':'doctor';
-export function needsAssistedFeeding(p:Pawn):boolean {
+/** Schema 565: Core FeedPatientUtility.ShouldBeFed, a patient lying in bed
+ * who HealthAIUtility.ShouldSeekMedicalRest: urgent tending or surgery, a
+ * tended healing injury, or an immunizable disease not yet immune (malaria,
+ * flu, plague, sleeping sickness). Earlier worlds keep their narrower list. */
+export const ASSISTED_FEEDING_SCHEMA_565=565;
+export function needsAssistedFeeding(p:Pawn,version=0):boolean {
   if(prisonBreakActive(p))return false;
   if(p.prisoner?.mode==='release'&&p.state!=='downed')return false;
+  if(version>=ASSISTED_FEEDING_SCHEMA_565)return lyingPatient(p)&&(p.state==='downed'||!!p.surgeryRequest||!!treatmentTarget(p)||medicalRestNeeded(p));
   return lyingPatient(p)&&(p.state==='downed'||!!p.health&&(!!p.health.infections?.cases.length||p.health.injuries.some(i=>i.scar?.pain===undefined)||p.health.missing.some(m=>freshMissing(p.health!,m))));
 }
 export function feedingReason(world:World,doctor:Pawn,patient:Pawn|undefined,accepted=false):string|undefined {
@@ -26,7 +33,7 @@ export function feedingReason(world:World,doctor:Pawn,patient:Pawn|undefined,acc
     :doctor.interruptedCargo?'La cargaison doit être déposée avant de nourrir un patient.'
     :!accepted&&(doctor.collapsePending||world.restRules==='legacy'&&doctor.rest===0)?'Ce colon doit récupérer de son épuisement.'
     :!patient||!isCarePatient(patient)||patient===doctor?'Choisissez un autre patient.'
-    :!needsAssistedFeeding(patient)||carrierOf(world,patient.id)?'Le patient doit avoir besoin de repos médical et être installé au lit.'
+    :!needsAssistedFeeding(patient,world.schemaVersion)||carrierOf(world,patient.id)?'Le patient doit avoir besoin de repos médical et être installé au lit.'
     :!accepted&&(patient.prisoner?patient.hunger>=FEED_HUNGER:patient.hunger>FEED_HUNGER)?'Ce patient n’a pas encore faim.'
     :patientClaimed(world,patient.id,doctor)?'Ce patient est déjà réservé par un médecin.':undefined);
 }

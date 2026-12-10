@@ -1,3 +1,4 @@
+import {authorAccepted565} from './absent-author-565.ts';
 import {filterPileEntries} from './pile-identity-directory.ts';
 import { allowedAreaAllows,allowedAreaWorkAllowed } from './allowed-area-state.ts';
 import { isArtMaterial, isArtRecipe, artWorkTotal, artUnits554, artStackLimit554, type ArtMaterial, type ArtRecipe } from './art-rules.ts';
@@ -118,7 +119,7 @@ export function validateArtWorks(world: World, version: number): string[] {
     if (pile.item !== 'unfinished-sculpture' && pile.artWork === undefined) continue;
     if (!validArtWorkShape(pile as unknown as Record<string,unknown>,version)) {errors.push('Invalid unfinished sculpture.');continue;}
     const work = pile.artWork!;
-    if (!world.pawns.some(p => p.id === work.authorId)) errors.push('Missing unfinished sculpture author.');
+    if (!authorAccepted565(world,work.authorId,version)) errors.push('Missing unfinished sculpture author.');
     if (work.billId !== undefined) {
       if (bound.has(work.billId) || ![...world.structures,...world.packed.map(p => p.building)]
         .some(s => s.bills?.some(b => b.id === work.billId && b.recipe === work.recipe))) errors.push('Invalid unfinished sculpture bound bill.');

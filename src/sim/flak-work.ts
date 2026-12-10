@@ -1,3 +1,4 @@
+import {authorAccepted565} from './absent-author-565.ts';
 import {isPackRecipe416} from './utility-apparel-content-416.ts';
 import {FLAK_HELMET_CRAFTING_SCHEMA_508,flakHelmetMaterial508,flakHelmetRequirements508,flakHelmetWork508,validFlakHelmetParts508} from './flak-helmet-crafting-508.ts';
 import {appendPileEntries,filterPileEntries} from './pile-identity-directory.ts';
@@ -121,7 +122,7 @@ export function validateFlakWorks(world:World,version:number):string[] {
     if(!isArmorWorkpiece(pile.item)&&pile.flakWork===undefined)continue;
     if(!validFlakWorkShape(pile as unknown as Record<string,unknown>,version)){errors.push('Invalid unfinished flak armor.');continue;}
     const work=pile.flakWork!;
-    if(!world.pawns.some(p=>p.id===work.authorId))errors.push('Missing unfinished flak vest author.');
+    if(!authorAccepted565(world,work.authorId,version))errors.push('Missing unfinished flak vest author.');
     if(work.billId!==undefined){
       if(bound.has(work.billId)||![...world.structures,...world.packed.map(p=>p.building)].some(s=>s.bills?.some(b=>b.id===work.billId&&b.recipe===work.recipe)))errors.push('Invalid unfinished flak vest bound bill.');
       bound.add(work.billId);

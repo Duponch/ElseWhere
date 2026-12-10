@@ -1,3 +1,4 @@
+import {inClosedRaidPod333} from './raid-arrival-save-333.ts';
 import {isSchema277OrLater} from './schema-compatibility-257.ts';
 import {shipCasketHumanReferences277,shipCasketTerminalParticipant277} from './ship-casket-notifications-277.ts';
 import {isSchema275OrLater} from './schema-compatibility-257.ts';
@@ -80,7 +81,9 @@ export function validateTempRaidCollections261(w:World,version:number):string[] 
   if(plain(raw)&&Object.hasOwn(raw,'shipReactor275')){
    if(!ship||!validShipReactorHumanGroup275(raw,w)||groups.has(Number(raw.id))){errors.push('Invalid independent ship reactor human Lord.');continue;}
    groups.add(Number(raw.id));
-   for(const id of raw.members as number[]){if(members.has(id)){errors.push('Raid Lords share one original.');continue;}members.add(id);const pawn=[...w.pawns,...shipCasketHumanReferences277(w)].find(p=>p.id===id);if(pawn?pawn.raid?.group!==raw.id&&pawn.recruitment?.raidGroup!==raw.id:!s.departed.some(d=>d.group===raw.id&&d.pawnId===id)&&!shipCasketTerminalParticipant277(w,id,'human',Number(raw.id)))errors.push('Ship reactor Lord lost an original participant.');}
+   for(const id of raw.members as number[]){if(members.has(id)){errors.push('Raid Lords share one original.');continue;}members.add(id);const pawn=[...w.pawns,...shipCasketHumanReferences277(w)].find(p=>p.id===id);if(pawn?pawn.raid?.group!==raw.id&&pawn.recruitment?.raidGroup!==raw.id:!s.departed.some(d=>d.group===raw.id&&d.pawnId===id)&&!shipCasketTerminalParticipant277(w,id,'human',Number(raw.id))
+    // Schema 565: an ordinary beacon raid may still be falling in its drop pods.
+    &&!inClosedRaidPod333(raw as never,id))errors.push('Ship reactor Lord lost an original participant.');}
    continue;
   }
   if(!plain(raw)||!fields(raw,['id','startedAt','deadline','lossPermille','members','lost','phase','tempIncident261'])||!int(raw.id,1,s.serial)||groups.has(raw.id)||!int(raw.startedAt,0,w.tick)||raw.deadline!==null||raw.lossPermille!==null||raw.phase!=='assault'||!dense(raw.members,w.width*w.height)||!raw.members.length||!raw.members.every(id=>int(id,1,w.nextId-1))||new Set(raw.members).size!==raw.members.length||!dense(raw.lost,raw.members.length)||!raw.lost.every((id,i)=>raw.members instanceof Array&&raw.members.includes(id)&&(i===0||Number(id)>Number((raw.lost as unknown[])[i-1])))||!validTempRaidSource261(raw.tempIncident261,w,raw.members as number[])||!plain(raw.tempIncident261)||raw.tempIncident261.atCore!==raw.startedAt*10){errors.push('Invalid independent TempMap Lord.');continue;}

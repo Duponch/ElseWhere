@@ -1,3 +1,4 @@
+import {releaseUnavailableBoundWork565} from './absent-author-565.ts';
 import {isMedicineRecipe} from './core-bulk-recipes-551.ts';
 import {isSurvivalMealRecipe} from './core-bulk-recipes-551.ts';
 import {isShellRecipe401,shellQuota401} from './shell-production-401.ts';
@@ -112,6 +113,7 @@ export function planCooking(world:World,pawn:Pawn,reachable:Reachability,budget:
         }
         break;
       }
+      releaseUnavailableBoundWork565(world,bill);
       const artResumed=planArtWork(world,pawn,station,bill,reachable,budget);if(artResumed.plan)return artResumed.plan;if(artResumed.handled)continue;
       const prostheticResumed=planProstheticWork273(world,pawn,station,bill,reachable,budget);if(prostheticResumed.plan)return prostheticResumed.plan;if(prostheticResumed.handled)continue;
       const gunResumed=planGunWork(world,pawn,station,bill,reachable,budget);if(gunResumed.plan)return gunResumed.plan;if(gunResumed.handled)continue;

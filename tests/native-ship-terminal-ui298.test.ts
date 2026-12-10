@@ -62,31 +62,35 @@ function control(page:NativePage|undefined,id:string):NativeControl {
  expect(found,'Actual visible control '+id).toBeDefined();if(!found)throw Error('No control '+id);return found;
 }
 
-test('the actual report/confirmation uses the dedicated runtime API, rejects a changed ship and ignores a stale awaited reply',async()=>{
+test('one click launches through the dedicated runtime API (Core TryLaunch); a stale reply and a changed ship keep the colony',async()=>{
  const h=host(),before=whole(h.root);h.state={...h.state,selectedObjects:[{kind:'structure',id:h.f.computer.id}]};
  let rows=nativeSpecialRows(h.state,h.actions);
  const report=rows.flatMap(r=>r.controls??[]).find(c=>c.id==='special-ship-assembly');expect(report).toBeDefined();await report!.onActivate();
  expect(h.page?.rows.find(r=>r.id==='ship-development')?.label).toBe('Seuls les occupants des caissons reliés partiront.');
- const launchControl=rows.flatMap(r=>r.controls??[]).find(c=>c.id==='special-ship-launch298');expect(launchControl?.icon).toBe('rocket');await launchControl!.onActivate();
- expect(h.launch).not.toHaveBeenCalled();expect(h.page?.modal).toBe(true);expect(h.page?.closable).toBe(false);
- expect(h.page?.rows.some(r=>r.label.includes('restées sur cette carte'))).toBe(true);expect(whole(h.root)).toBe(before);
  const held=deferred<unknown>();h.setLaunch(id=>{const result=h.realLaunch(id);return held.promise.then(()=>result);});
- const pending=Promise.resolve(control(h.page,'ship-launch-confirm298').onActivate());
- expect(h.launch).toHaveBeenCalledExactlyOnceWith(h.f.computer.id);expect(h.command).not.toHaveBeenCalled();expect(whole(h.root)).toBe(before);
+ const launchControl=rows.flatMap(r=>r.controls??[]).find(c=>c.id==='special-ship-launch298');expect(launchControl?.icon).toBe('rocket');expect(launchControl?.disabled).toBe(false);
+ await launchControl!.onActivate();
+ // Schema 565: no confirmation step, the countdown starts with the click.
+ expect(h.launch).toHaveBeenCalledExactlyOnceWith(h.f.computer.id);expect(h.command).not.toHaveBeenCalled();
+ expect(h.page?.modal).toBe(true);expect(h.page?.closable).toBe(false);expect(control(h.page,'ship-launch-confirm298').disabled).toBe(true);
+ expect(h.page?.rows.some(r=>r.label.includes('restées sur cette carte'))).toBe(true);expect(whole(h.root)).toBe(before);
  // A real accepted owner replacement, not merely a view mutation.
  h.replaceOwner();const replacementPage:NativePage={id:'declared-new-owner-page',title:'Nouvelle vue',rows:[]};h.page=replacementPage;
- held.resolve(undefined);await pending;expect(h.page).toBe(replacementPage);expect(h.closed).toEqual([]);expect(h.sync()).toBeUndefined();
+ held.resolve(undefined);await flush();expect(h.page).toBe(replacementPage);expect(h.closed).toEqual([]);expect(h.sync()).toBeUndefined();
 
- // The UI still sees its adopted report. A real destruction removes sensors
- // on authority before confirmation; the real runtime must refuse this stale view.
+ // The UI still sees its adopted ship. A real destruction removes the sensors
+ // on authority before the click; the real runtime must refuse this stale view.
  h.setLaunch(id=>Promise.resolve().then(()=>h.realLaunch(id)));h.state={...h.state,selectedObjects:[{kind:'structure',id:h.f.computer.id}]};
- rows=nativeSpecialRows(h.state,h.actions);await rows.flatMap(r=>r.controls??[]).find(c=>c.id==='special-ship-launch298')!.onActivate();
  const sensor=h.root.structures.find(s=>s.id===h.f.sensors.id)!;expect(sensor).toBeDefined();
  expect(damageStructure(h.root,sensor,structureMaxHp(sensor),'bullet')).toBe(true);const damaged=whole(h.root);
- await control(h.page,'ship-launch-confirm298').onActivate();
- expect(h.page?.rows.find(r=>r.id==='ship-launch-error')?.label).toContain('Pièces manquantes');
+ rows=nativeSpecialRows(h.state,h.actions);await rows.flatMap(r=>r.controls??[]).find(c=>c.id==='special-ship-launch298')!.onActivate();await flush();
+ expect(h.page?.rows.find(r=>r.id==='ship-launch-error')?.label).toContain('Ensemble de capteurs');
  expect(control(h.page,'ship-launch-confirm298').disabled).toBe(false);expect(h.closed).toEqual([]);expect(h.command).not.toHaveBeenCalled();
  expect(whole(h.root)).toBe(damaged);expect(readAdoptedShipCredits298(h.state.world,h.state.campaign,true)).toBeUndefined();
+ // Once adopted, the button itself is disabled with the first Core fail reason.
+ h.state={...h.state,world:h.publicWorld(),epoch:(h.state.epoch??0)+1};rows=nativeSpecialRows(h.state,h.actions);
+ const disabled=rows.flatMap(r=>r.controls??[]).find(c=>c.id==='special-ship-launch298')!;
+ expect(disabled.disabled).toBe(true);expect(disabled.disabledReason).toContain('Ensemble de capteurs');
 });
 
 test('only an adopted public credits projection opens the modal; current World wins over stale summary and mapless replacement invalidates old callbacks',()=>{

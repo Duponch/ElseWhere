@@ -1,3 +1,4 @@
+import {reactorReadyLetters565} from './ship-end-letters-565.ts';
 import {grantFurnitureArt558} from './furniture-art-558.ts';
 import {isMedicineRecipe} from './core-bulk-recipes-551.ts';
 import {applyOfferHelp447,processOfferHelp447} from './offer-help-447.ts';
@@ -186,6 +187,7 @@ import { adoptOrbital,advanceOrbital,applyOrbitalTrade,processOrbitalTrade,recon
 import { reconcilePasteRequests } from './nutrient-paste.ts';
 import { validGroupCommand } from './group-command-shape.ts';
 import { applyGroupCommand,groupOnMapMember,cancelGroupPreparation,cancelPawnGroupPreparation257 } from './group-authority.ts';
+import { groupUnloadingMember565 } from './group-state.ts';
 import {groupHumanPassenger257} from './group-human-admission-257.ts';
 import { processGroupOnMap,tryGroupDeparture,advanceGroup,reconcileGroupPreparation,reconcileGroupAdmission257 } from './group-driver.ts';
 import { processMechanoidCombat,mechanoidCombatBatch } from './mechanoid-combat.ts';
@@ -1017,7 +1019,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   const actors='pawnIds' in command&&Array.isArray(command.pawnIds)?command.pawnIds:'pawnId' in command&&command.pawnId!==null?[command.pawnId]:[];
   const captiveOperation280=isSchema280OrLater(world.schemaVersion)&&(['surgery-request','surgery-install','surgery-cancel'].includes(command.type)||world.schemaVersion>=405&&(command.type==='surgery-harvest'||command.type==='surgery-remove-prosthetic'&&command.implant==='painstopper')||world.schemaVersion>=460&&command.type==='surgery-excise-carcinoma'||world.schemaVersion>=459&&command.type==='surgery-remove-part'||world.schemaVersion>=458&&command.type==='surgery-common'||world.schemaVersion>=425&&command.type==='surgery-cure-scaria');
   if(actors.some(id=>world.pawns.find(p=>p.id===id)?.prisoner)&&!['medical-care','medical-policy','food-policy-assign','drug-policy-assign'].includes(command.type)&&!captiveOperation280)return refusal('invalid-command','Une personne détenue ne reçoit pas d’ordres de colon. Utilisez son inspection de prison.');
-  if(actors.some(id=>groupOnMapMember(world,id))&&(typeof command.type==='string'&&command.type.startsWith('order-')||['clear-orders','draft','draft-move','draft-stop','shoot','melee','clean-room'].includes(command.type)))return refusal('invalid-command','Terminez ou annulez la préparation du groupe avant de donner un autre ordre.');
+  if(actors.some(id=>groupOnMapMember(world,id)&&!groupUnloadingMember565(world,id))&&(typeof command.type==='string'&&command.type.startsWith('order-')||['clear-orders','draft','draft-move','draft-stop','shoot','melee','clean-room'].includes(command.type)))return refusal('invalid-command','Terminez ou annulez la préparation du groupe avant de donner un autre ordre.');
   const scoutId=scoutOnMapId(world)??commercialOnMapId(world);
   if(scoutId!==null&&actors.includes(scoutId)&&(typeof command.type==='string'&&command.type.startsWith('order-')||['clear-orders','draft','draft-move','draft-stop','shoot','melee','clean-room'].includes(command.type)))
     return refusal('invalid-command','Terminez ou annulez le voyage et son déchargement avant de donner un autre ordre à ce colon.');
@@ -2029,6 +2031,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     const reactorStep275=advanceShipReactors275(world);
     advanceShipReactorThreats275(world,reactorStep275.starting);
     if(reactorStep275.completed)event(world,'command',reactorStep275.completed===1?'Un réacteur stellaire a terminé son démarrage.':`${reactorStep275.completed} réacteurs stellaires ont terminé leur démarrage.`);
+    reactorReadyLetters565(world,reactorStep275.completedReactorIds);
     advanceRaids(world);
     advanceTutorialDownRaider349(world);
     advanceQuests(world);
@@ -2137,6 +2140,7 @@ function advanceCoreMap297(world:World,boundary=false):CoreStepResult297 {
  if(contactStep?.rosterSyncIds.length)for(const id of contactStep.rosterSyncIds){const slot=world.pawns.findIndex(p=>p.id===id);if(slot>=0)contacts!.observeCommandPawn(world.pawns[slot]!,slot,core);}
  const reactorStep=advanceShipReactorsCore297(world);
  if(reactorStep?.completed)event(world,'command',reactorStep.completed===1?'Un réacteur stellaire a terminé son démarrage.':`${reactorStep.completed} réacteurs stellaires ont terminé leur démarrage.`);
+ if(reactorStep)reactorReadyLetters565(world,reactorStep.completedReactorIds);
  if(result.requiresFull||frameStep301?.requiresFull){state.movement.invalidate();invalidateHumanMoveSpeed297(world);}
  const actorsChanged=[...new Set(contactStep?.actorsChanged.length?[...physicalActorChanges298,...contactStep.actorsChanged]:physicalActorChanges298)];
  state.result={...result,observerEffects297:{threatsChanged:result.observerEffects297.threatsChanged||moved.topologyChanged||!!frameStep301?.requiresFull,audioChanged:result.observerEffects297.audioChanged||moved.topologyChanged||!!frameStep301?.requiresFull},requiresFull:result.requiresFull||moved.requiresFull||rareFoodHard||infestationChanged||shipChanged||!!waterSpawned||!!meteorite?.incomingChanged||!!frameStep301?.requiresFull||!!reactorStep?.completed||!!contactStep?.requiresFull||!!idleStep300?.requiresFull,deferredChange297:moved.deferredChange297||passiveTemperatureChanged||!!rareFoodChanged,doorsMoved297:moved.doorsMoved297,actorsChanged};

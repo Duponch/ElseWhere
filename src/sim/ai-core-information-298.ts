@@ -1,3 +1,4 @@
+import {ordinaryMapProfile565,threatModifiers382} from './game-profile.ts';
 import {isSchema298OrLater} from './schema-compatibility-257.ts';
 import {registeredCampaign,registeredMapId} from './world-map-context.ts';
 import {orbitalCoverage} from './orbital-rules.ts';
@@ -39,7 +40,7 @@ export function prepareAiCoreInformation298(w:World,pawnId:number,factionId:numb
  const {root,mapId,body,record}=home,{pawn}=value,task=factionCommsTask298(pawn)!;
  if(quote!==value.quote)return fail('La communication a changé. Vérifiez de nouveau la demande.');
  if(!factionCommsAtContact298(w,pawn,factionId,consoleId))return fail('Le contact réel de communication n’est plus admissible.');
- if(root.gameProfile?.storyteller!=='cassandra-partial'||root.gameProfile.difficulty!=='adventure-story')return fail('Profil de menaces non pris en charge pour cette information.');
+ if(!ordinaryMapProfile565(root.gameProfile))return fail('Profil de menaces non pris en charge pour cette information.');
  if(root.research?.shipBasics?.completedAt===undefined)return fail('Une recherche spatiale terminée est nécessaire.');
  const factions=root.worldFactions,playerId=factions?.playerFactionId,relation=factions?.relations.find(r=>r.aId===Math.min(factionId,playerId??-1)&&r.bId===Math.max(factionId,playerId??-1));
  if(!relation||relation.goodwill<40)return fail('Relations insuffisantes : 40 requis.');
@@ -55,7 +56,8 @@ export function prepareAiCoreInformation298(w:World,pawnId:number,factionId:numb
  const worldPoints=captureKnownWorldThreat298(w);if(!worldPoints.ok)return fail(worldPoints.reason);
  // KNOWN World capture exposes missing-value and local-adaptation diagnostics;
  // it does not claim exact native World wealth or global historical adaptation.
- const points=computeWeightedWorldThreatPoints298(worldPoints.input).points;
+ // The profile's threat scale (Medium keeps the historical formula).
+ const difficulty=threatModifiers382(root),points=computeWeightedWorldThreatPoints298(difficulty?{...worldPoints.input,difficulty}:worldPoints.input).points;
  const sourceCore=frontierCore297(w),request:AiCoreSiteRequest298={kind:'ai-core-information',homeMapId:mapId,atCore:sourceCore,pawnId,factionId,consoleId,silver:spend};
  const birth=prepareItemStashBirth263(root,points,request);if(!birth.ok)return fail(birth.reason);
  const piles=w.piles,nextPiles:MaterialPile[]=piles.flatMap(p=>{const n=quantities.get(p.id)??0;return n===0?[p]:n===p.quantity?[]:[{...p,quantity:p.quantity-n}];});

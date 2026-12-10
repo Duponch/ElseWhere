@@ -85,7 +85,10 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
   const s=w.raids,{count,sites,composition}=options;
   const scout=w.scout?.phase==='travelling'||w.scout?.phase==='awaiting-entry'?w.scout:w.commercialTrip&&'pawn' in w.commercialTrip?w.commercialTrip:undefined;
   const independent=options.shipReactor275!==undefined,concurrent=options.concurrent341===true;
-  const nativeGear=w.schemaVersion>=RAID_DRIFTER_GEAR_SCHEMA_529&&!independent;
+  // Schema 565: a reactor beacon raid is an ordinary RaidEnemy (faction,
+  // strategy, arrival and gear); before, a fixed pirate walk-in assault.
+  const ordinaryBeacon=independent&&w.schemaVersion>=565&&options.shipReactor275!.factionId!==null;
+  const nativeGear=w.schemaVersion>=RAID_DRIFTER_GEAR_SCHEMA_529&&(!independent||ordinaryBeacon);
   if(independent&&!validShipReactorRaidSource275(options.shipReactor275,w,w.tick,'human'))return null;
   if(concurrent&&(independent||!isConcurrentRaids341(w.schemaVersion)||s?.profile!=='cassandra-raids-v1'||options.preserveCalendarRng))return null;
   if(!s||!independent&&!concurrent&&(!!s.active||!!s.mechActive)||!Number.isSafeInteger(count)||count<1||sites.length!==count
@@ -101,7 +104,7 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
   if(classicIntro&&(w.schemaVersion<RAID_INTRODUCTION_SCHEMA_542||w.tick!==INTRO_RAID_TICK||s.cassandra?.cycle!==0||count!==1||composition||!chosen||chosen.family==='outlander'))return null;
   const introTactics=options.introTactics546;
   if(introTactics&&(!classicIntro||w.schemaVersion<RAID_INTRO_TACTICS_SCHEMA_546))return null;
-  if(chosen&&(independent||w.schemaVersion<331||s.profile!=='cassandra-raids-v1'||raidFamilyOfFaction331(w,chosen.factionId)!==chosen.family)
+  if(chosen&&((independent?!ordinaryBeacon:w.schemaVersion<331||s.profile!=='cassandra-raids-v1')||raidFamilyOfFaction331(w,chosen.factionId)!==chosen.family)
     ||composition&&(composition.group331===undefined?!!chosen&&chosen.family!=='pirate':!chosen||RAID_MAKERS_331[composition.group331].family!==chosen.family))return null;
   const stands=captureStandability(w),occupied=new Set(w.pawns.flatMap(p=>[p.z*w.width+p.x,...p.motion&&p.motion.end>w.tick?[p.motion.from.z*w.width+p.motion.from.x]:[]]));
   if(independent||isSchema275OrLater(w.schemaVersion)&&s.extraMechActive261?.some(g=>!!g.shipReactor275))for(const actor of [...w.mechanoids??[],...w.wildlife?.animals??[]]){occupied.add(actor.z*w.width+actor.x);if(actor.motion&&actor.motion.end>w.tick)occupied.add(actor.motion.from.z*w.width+actor.motion.from.x);}
@@ -154,7 +157,7 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
   if(introTactics){
     if(introTactics.strategy==='smart')group.smart477=true;
     if(introTactics.strategy==='staged')group.stage330={point:{...sites[0]!},untilCore:w.tick*10};
-  }else if(!independent&&!options.walkInNow347&&w.schemaVersion>=330&&s.profile==='cassandra-raids-v1'){
+  }else if(!options.walkInNow347&&(independent?ordinaryBeacon:w.schemaVersion>=330&&s.profile==='cassandra-raids-v1')){
     const smart=smartRaidWeight477(composition?.budget??0);
     const strategy=raidRandom(random)*(2+smart);
     if(strategy<1){
@@ -168,7 +171,7 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
   // Schema 333: the Core arrival mode, drawn after every earlier draw.
   let final=composition,arrival:RaidArrival333|undefined,finalSites=sites;
   if(options.walkInNow347)arrival={mode:'edge-walk-in',atCore:effectiveCore297(w),centers:[{x:sites[0]!.x,z:sites[0]!.z}]};
-  else if(!independent&&w.schemaVersion>=333&&s.profile==='cassandra-raids-v1'){
+  else if(independent?ordinaryBeacon:w.schemaVersion>=333&&s.profile==='cassandra-raids-v1'){
     const planned=planArrival333(w,{count,sites,composition,chosen,staged:!!group.stage330,smart:!!group.smart477,recompose:options.recompose333,random,initial:made,generate:nativeGear?deferred:generate,introMode:introTactics?.mode});
     if(!planned)return null;
     ({arrival,made,composition:final}=planned);

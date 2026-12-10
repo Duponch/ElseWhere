@@ -22,7 +22,15 @@ export const GROUP_FORAGED_MASS_256=Object.freeze({berries:27,'agave-fruit':30})
 export type GroupWithTravelPacked256=AwayGroup&{packed?:PackedFurniture[]};
 /** This new contract alone admits real gathered fruits. It does not broaden
  * mass/possession admission of a historical group or an individual trip. */
+/** Schema 565: any catalogue item whose Core Mass is known travels with its
+ * Core mass (ThingDef statBases Mass, as CaravanFormingUtility reads it); the
+ * families admitted one by one before stay as they were. */
+export const CARAVAN_CORE_MASS_SCHEMA_565=565;
 export function groupCaravanUnitMass256(item:MaterialPile['item'],freight:boolean,version:number=256):number|undefined {
+ const known=familyCaravanUnitMass256(item,freight,version);
+ return known!==undefined||version<CARAVAN_CORE_MASS_SCHEMA_565?known:commercialItemMassGrams(item,version);
+}
+function familyCaravanUnitMass256(item:MaterialPile['item'],freight:boolean,version:number):number|undefined {
  if(item==='ai-core')return isSchema298OrLater(version)?AI_CORE_CONTENT_298.massGrams:undefined;
  if(item==='textbook'||item==='schematic')return version>=391?500:undefined;
  if(item==='novel')return (version===295||(version===296||isCorePhysicalSchema297(version)))?500:undefined;

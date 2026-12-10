@@ -10,7 +10,7 @@ import {medicalCamp,controlledInjury} from './scenarios/health.ts';
 import {fixtureBuilding} from './scenarios/deconstruction.ts';
 import {coreNeedPulseAt,nextCoreNeedPulse} from './scenarios/needs-cadence.ts';
 import {setDeclaredSubsystemTick297} from './scenarios/initial-core-clock-v492.ts';
-import {asNumberOnly,asOldSchema} from './scenarios/old-schema.ts';
+import {asNumberOnly,asOldSchema,withoutSleepClamor545} from './scenarios/old-schema.ts';
 import type {NeedContext} from '../src/sim/needs.ts';
 import type {FurnitureQuality} from '../src/sim/furniture-stats.ts';
 import type {World} from '../src/sim/types.ts';
@@ -46,9 +46,10 @@ test.each([false,true])('composes the three independent clinical capacities at a
  expect(installArtificialPart(pawn.health!,'stomach','bionic-stomach')).toBe(true);
  pawn.traits=['quick-sleeper'];
  const before=pawn.rest,pulse=nextCoreNeedPulse(pawn.id,world.tick);
- const old=asOldSchema(serializeWorld(world),CLINICAL_REST_RATE_SCHEMA_527-1);
+ // Aged before 545: the sleep clamor step fields did not exist yet.
+ const current=withoutSleepClamor545(serializeWorld(world)),old=asOldSchema(current,CLINICAL_REST_RATE_SCHEMA_527-1);
  const migrated=deserializeWorld(old);
- expect(serializeWorld(migrated)).toBe(asNumberOnly(serializeWorld(world),CLINICAL_REST_RATE_SCHEMA_527-1));
+ expect(serializeWorld(migrated)).toBe(asNumberOnly(current,CLINICAL_REST_RATE_SCHEMA_527-1));
  while(world.tick<pulse){
   stepWorld(world);stepWorld(migrated);
   if(world.tick<pulse)expect(pawn.rest).toBe(before);
@@ -59,7 +60,8 @@ test.each([false,true])('composes the three independent clinical capacities at a
  expect(breathing).toBeLessThan(1);
  const factor=1.5*1.075*1.036*(1-.3*(1-breathing));
  expect(pawn.rest-before).toBeCloseTo(BED_REST_PER_TICK*1.14*factor*15,12);
- expect(serializeWorld(migrated)).toBe(serializeWorld(world));
+ // The migrated copy starts its clamor step fields at its first walk.
+ expect(withoutSleepClamor545(serializeWorld(migrated))).toBe(withoutSleepClamor545(serializeWorld(world)));
 });
 
 test.each(qualities)('a %s simple bed applies its Core quality only at the real need pulse',(quality,factor)=>{
@@ -90,7 +92,7 @@ test('a medical sleeper gains the quality of the actual simple bed during conval
 test('the historical sleep and medical branches retain their old factor before number-only migration',()=>{
  const previous=SIMPLE_BED_QUALITY_REST_SCHEMA_526-1;
  for(const medical of [false,true]){
-  const {world}=admittedSleeper('legendary',medical),saved=serializeWorld(world),historical=asOldSchema(saved,previous);
+  const {world}=admittedSleeper('legendary',medical),saved=withoutSleepClamor545(serializeWorld(world)),historical=asOldSchema(saved,previous);
   expect(serializeWorld(deserializeWorld(historical))).toBe(asNumberOnly(saved,previous));
   const old=JSON.parse(historical) as World,pawn=old.pawns[0]!,before=pawn.rest;
   setDeclaredSubsystemTick297(old,nextCoreNeedPulse(pawn.id,old.tick));

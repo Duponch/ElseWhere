@@ -1,3 +1,4 @@
+import {authorAccepted565} from './absent-author-565.ts';
 import {pileById} from './pile-identity-directory.ts';
 import {isSchema273OrLater} from './schema-compatibility-257.ts';
 import { allowedAreaAllows,allowedAreaWorkAllowed } from './allowed-area-state.ts';
@@ -110,7 +111,7 @@ export function validateUnfinished(world:World,version:number):string[] {
   if(ledger!==undefined&&(version<72||!record(ledger)||Object.keys(ledger).some(k=>!['completed','cancelled','lostCloth',...(version>=90?['lostLeather']:[])].includes(k))||!int(ledger.completed)||!int(ledger.cancelled)||!int(ledger.lostCloth)||(ledger.lostLeather!==undefined&&!int(ledger.lostLeather))||ledger.lostCloth+(ledger.lostLeather??0)>ledger.cancelled*(version>=90?80:60)))errors.push('Invalid textile ledger.');
   const bills=new Set<number>();
   for(const p of world.piles)if(p.unfinished){const u=p.unfinished;
-    if(!world.pawns.some(a=>a.id===u.authorId))errors.push('Missing unfinished author.');
+    if(!authorAccepted565(world,u.authorId,version))errors.push('Missing unfinished author.');
     if(u.billId!==undefined){
       if(bills.has(u.billId)||![...world.structures,...world.packed.map(p=>p.building)].some(s=>s.bills?.some(b=>b.id===u.billId&&b.recipe===u.recipe)))errors.push('Invalid unfinished bound bill.');
       bills.add(u.billId);

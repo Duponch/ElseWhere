@@ -145,4 +145,13 @@ export const GROUP_MAX_MEMBERS = 8;
 export const GROUP_MAX_LOSSES = 64;
 
 /** A reference held by an actual on-map group intent, after shape validation. */
+/** Schema 565: Core's caravan entry only marks its pawns UnloadEverything
+ * (CaravanEnterMapUtility). A member of an arrival still unloading keeps every
+ * player order; its own unloading waits while it is drafted or ordered. */
+export const GROUP_UNLOADING_ORDERS_SCHEMA_565=565;
+export function groupUnloadingMember565(world:World,id:number):boolean {
+ if(world.schemaVersion<GROUP_UNLOADING_ORDERS_SCHEMA_565)return false;
+ const g=world.worldMaps||world.campaignMap?.revision===2?pawnWorldGroup(world,id)?.state:world.group;
+ return !!g&&'memberIds'in g&&g.phase==='unloading'&&g.memberIds.includes(id);
+}
 export const groupOnMapMember=(world:World,id:number):boolean=>world.worldMaps||world.campaignMap?.revision===2?!!pawnWorldGroup(world,id):!!world.group&&'memberIds' in world.group&&world.group.memberIds.includes(id);

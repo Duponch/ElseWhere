@@ -1,3 +1,5 @@
+import {approachSurgicalDoseTouch476} from './surgery-touch-476.ts';
+import {GROUP_TOUCH_SCHEMA_565,groupTouch565} from './group-touch-565.ts';
 import {retireAcidifierOffMap418} from './death-acidifier-418.ts';
 import {appendPileEntries,filterPileEntries} from './pile-identity-directory.ts';
 import {assignPileOwner} from './pile-index.ts';
@@ -76,16 +78,21 @@ export function processGroupOnMap(w:World,p:Pawn,ctx:NeedContext):boolean {
   if(w.worldMaps&&!boundWorldGroup(w)){const owned=pawnWorldGroup(w,p.id);return owned?withWorldGroup(w,owned.state.id,v=>processGroupOnMap(v,p,ctx))??false:false;}
   const g=w.group;if(!g||!('memberIds' in g)||!g.memberIds.includes(p.id))return false;
   if(g.phase==='unloading'){
+    // Schema 565 (Pawn_InventoryTracker.UnloadEverything): a drafted or
+    // ordered member does what it was told; its unloading resumes afterwards.
+    const busy565=(q:Pawn)=>w.schemaVersion>=565&&(!!q.draft||q.orders.active!==null||q.orders.queue.length>0);
+    if(busy565(p))return false;
     if(g.admission&&!groupHumanHandler257(p))return true;
     if(['dead','downed'].includes(p.state)||hasMentalBreak(p)||p.flee||p.melee||p.shooting){cancelGroupPreparation(w);return false;}
     g.pendingPileIds=g.pendingPileIds.filter(id=>w.piles.some(i=>i.id===id&&i.owner.type==='inventory'&&[...g.memberIds,...g.animalIds??[]].includes(i.owner.pawnId)));
     g.pendingPackedIds=g.pendingPackedIds?.filter(id=>w.packed.some(i=>i.building.id===id&&i.owner.type==='inventory'&&[...g.memberIds,...g.animalIds??[]].includes(i.owner.pawnId)));if(!g.pendingPackedIds?.length)delete g.pendingPackedIds;
     if(!g.pendingPileIds.length&&!g.pendingPackedIds?.length){cancelGroupPreparation(w);return false;}
     if(!g.pendingPileIds.length){const pack=w.packed.find(i=>g.pendingPackedIds?.includes(i.building.id)&&i.owner.type==='inventory'&&(i.owner.pawnId===p.id||g.animalIds?.includes(i.owner.pawnId)||!!g.admission&&g.memberIds.includes(i.owner.pawnId)));if(pack?.owner.type==='inventory'&&g.admission&&pack.owner.pawnId!==p.id){const owner=w.pawns.find(q=>q.id===(pack.owner as {pawnId:number}).pawnId)??w.wildlife?.animals.find(q=>q.id===(pack.owner as {pawnId:number}).pawnId);if(!owner){cancelGroupPreparation(w);return true;}if((owner.motion?.end??0)>w.tick||(p.motion?.end??0)>w.tick||p.moveCooldown>0)return true;if(!contact(p,owner)){ctx.move(owner,false);return true;}}if(pack?.owner.type==='inventory'&&g.animalIds?.includes(pack.owner.pawnId)){const animal=w.wildlife?.animals.find(a=>a.id===(pack.owner as {pawnId:number}).pawnId);if(!animal){cancelGroupPreparation(w);return true;}if((animal.motion?.end??0)>w.tick||(p.motion?.end??0)>w.tick||p.moveCooldown>0)return true;if(!contact(p,animal)){ctx.move(animal,false);return true;}}if(!pack){p.path=[];p.state='idle';return true;}const cell=furnitureDropCell(w,p,p.id);if(!cell){p.path=[];p.state='idle';return true;}if(g.admission&&pack.owner.type==='inventory'&&pack.owner.pawnId!==p.id&&!contact(p,cell)){p.path=[];p.state='idle';return true;}if(contact(p,cell)&&(p.motion?.end??0)<=w.tick&&p.moveCooldown===0){assignPileOwner(pack,{type:'ground',...cell});g.pendingPackedIds=g.pendingPackedIds!.filter(id=>id!==pack.building.id);if(!g.pendingPackedIds.length){delete g.pendingPackedIds;cancelGroupPreparation(w);}p.path=[];p.state='idle';}else ctx.move(cell,false);return true;}
-    const pile=w.piles.find(i=>g.pendingPileIds.includes(i.id)&&i.owner.type==='inventory'&&(i.owner.pawnId===p.id||g.animalIds?.includes(i.owner.pawnId)||!!g.admission&&g.memberIds.includes(i.owner.pawnId)));
+    const pile=w.piles.find(i=>g.pendingPileIds.includes(i.id)&&i.owner.type==='inventory'&&(i.owner.pawnId===p.id||g.animalIds?.includes(i.owner.pawnId)||!!g.admission&&g.memberIds.includes(i.owner.pawnId)&&!busy565(w.pawns.find(q=>q.id===(i.owner as {pawnId:number}).pawnId)!)));
     if(pile?.owner.type==='inventory'&&g.admission&&pile.owner.pawnId!==p.id){const owner=w.pawns.find(q=>q.id===(pile.owner as {pawnId:number}).pawnId)??w.wildlife?.animals.find(q=>q.id===(pile.owner as {pawnId:number}).pawnId);if(!owner){cancelGroupPreparation(w);return true;}if((owner.motion?.end??0)>w.tick||(p.motion?.end??0)>w.tick||p.moveCooldown>0)return true;if(!contact(p,owner)){ctx.move(owner,false);return true;}}
     if(pile?.owner.type==='inventory'&&g.animalIds?.includes(pile.owner.pawnId)){const animal=w.wildlife?.animals.find(a=>a.id===(pile.owner as {pawnId:number}).pawnId);if(!animal){cancelGroupPreparation(w);return false;}if((animal.motion?.end??0)>w.tick||(p.motion?.end??0)>w.tick||p.moveCooldown>0)return true;if(!contact(p,animal)){ctx.move(animal,false);return true;}}
-    if(!pile){p.path=[];p.state='idle';return true;}
+    // Schema 565: a member with nothing left to unload is free, as in Core.
+    if(!pile){if(w.schemaVersion>=565)return false;p.path=[];p.state='idle';return true;}
     const access=candidateAccess(w,p,blockedCells(w),new Set(),true),stand=captureStandability(w);
     // This is admission only. Ordinary ctx.move owns the weighted route and
     // global PATH quota; even quota0 must not hide a second weighted search.
@@ -125,7 +132,13 @@ export function processGroupOnMap(w:World,p:Pawn,ctx:NeedContext):boolean {
     if(line.carrierId!==p.id){p.path=[];p.state='idle';return true;}
     const source=w.piles.find(i=>i.id===line.pileId);
     if(!source||source.owner.type!=='ground'||source.item!==line.item||source.foodPoison){cancelGroupPreparation(w);return false;}
-    if(!contact(p,source.owner)){ctx.move(source.owner,false);return true;}
+    if(!groupTouch565(w,p,source.owner)){
+      // Schema 565: Core PathEndMode.Touch, diagonals with an open side
+      // included (an item on a shelf boxed in by other shelves).
+      if(w.schemaVersion<GROUP_TOUCH_SCHEMA_565)ctx.move(source.owner,false);
+      else if(!approachSurgicalDoseTouch476(w,p,source.owner,ctx)){groupLog(w,'Préparation annulée : un bien promis est hors d’atteinte ; les biens déjà portés sont conservés.');cancelGroupPreparation(w);return false;}
+      return true;
+    }
     const plan=prepareGroupPickup(w,g,groupFormationAuthority(w,true));
     if(plan.kind!=='ready'){groupLog(w,'Le chargement ne peut plus être confirmé ; les biens déjà portés sont conservés.');cancelGroupPreparation(w);return false;}
     if(!commitGroupPickup(w,g,plan.plan))throw Error('Synchronous group pickup changed');

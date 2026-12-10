@@ -351,6 +351,12 @@ function importUnlocatedHumans(ctx:ImportContext,rows:readonly WorldSourceHuman[
  for(const faction of ctx.save.factions)for(const ref of faction.kidnapped??[]){
   captors.set(ref,captors.has(ref)?null:ctx.factionIds?.get(faction.loadId)??null);
  }
+ // WorldPawns.GetSituation: a living world pawn is Free unless it leads a
+ // faction, was left behind at the start, is kidnapped, travels in a caravan
+ // or a pod, is reserved by a quest still running, borrowed or for sale. The
+ // two holders imported here can only be reserved by a quest: those are read
+ // from the quests not yet ended that reference the pawn.
+ const reserved=questReservedThings(ctx.save.game);
  const people=new Set(captureRelationshipPeople(w).keys()),occupied=occupiedIds(w);
  const context={seed:w.seed,width:w.width,height:w.height,...w.climate?{climate:w.climate}:{},...w.site?{site:w.site}:{},...w.scenario?{scenario:w.scenario}:{}};
  for(const {thing:t,mode} of rows){
@@ -372,7 +378,8 @@ function importUnlocatedHumans(ctx:ImportContext,rows:readonly WorldSourceHuman[
   const candidate:WorldPawnOwner256={kind:'human',actor:pawn,factionId,originMapId:null,originUnrecorded391:true,context,
    clockCore:state.atCore,physicalClockCore297:effectiveCore297(w),enteredAtAbsCore,mode,...goods,
    ...destroyed?{destroyed:true}:{},...kept.has(t.id)?{keepForever:true}:{},...text(node,'everBeenColonist')==='True'?{everColonist:true}:{},
-   ...captor===undefined?{}:{captivity261:{factionId:captor,atCore:-1}}};
+   ...captor===undefined?{}:{captivity261:{factionId:captor,atCore:-1}},
+   ...w.schemaVersion>=565&&mode!=='dead'&&!destroyed&&captor===undefined&&!reserved.has(t.id)?{free:true as const}:{}};
   suspendWorldPawnGoods259(candidate,state.atCore,w.schemaVersion,effectiveCore297(w));
   const nextState={...state,owners:[candidate]},nextId=local.w.nextId;
   const errors=validateWorldPawnOwners256(nextState,{...w,nextId},new Set(occupied),undefined,people);
@@ -401,4 +408,13 @@ export function importWorldPeople(ctx:ImportContext):void {
   if(adopted.has(row.thing.id)||ctx.thingIds.has(row.thing.id))continue;
   ctx.notes.def('world',row.mode==='dead'?'Personne décédée hors carte':'Personne hors carte','dropped',undefined,row.mode==='dead'?'Corps absent, non admis par le modèle clinique terminal ou provenance de sortie de carte non enregistrée : aucune cause ni carte inventée.':'Propriétaire historique sans carte d’origine réelle identifiée : non inventée.');
  }
+}
+
+/** Thing ids referenced by the quests not yet ended (`QuestManager`), the
+ * pawns `QuestUtility.IsReservedByQuestOrQuestBeingGenerated` may hold. */
+function questReservedThings(game:XmlNode|undefined):Set<string> {
+ const out=new Set<string>();
+ const walk=(node:XmlNode)=>{const m=/^Thing_(.+)$/.exec(node.text.trim());if(m)out.add(m[1]!);for(const c of node.children)walk(c);};
+ for(const quest of items(game,'questManager/quests'))if(text(quest,'ended')!=='True')walk(quest);
+ return out;
 }

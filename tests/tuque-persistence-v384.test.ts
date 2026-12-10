@@ -20,7 +20,7 @@ test('new permissions and20-unit bill are prospective, research gated and versio
   expect(w.apparelPolicies!.every(p=>p.allowedItems.includes('cloth-tuque')&&p.allowedItems.includes('muffalo-wool-tuque'))).toBe(true);
   expect(productionResearchUnlocked(w,'tuque')).toBe(true);delete w.research!.completedAt;expect(productionResearchUnlocked(w,'tuque')).toBe(false);
   const bill=newCookingBill(w.nextId++,'tuque');
-  expect(bill.filters).toEqual(Object.fromEntries(['cloth','muffalo-wool','alpaca-wool','bison-wool','megasloth-wool','devilstrand','synthread','hyperweave'].map(material=>[material,true])));
+  expect(bill.filters).toEqual(Object.fromEntries(['cloth','muffalo-wool','alpaca-wool','bison-wool','megasloth-wool','sheep-wool','devilstrand','synthread','hyperweave'].map(material=>[material,true])));
   expect(validBillSettings(bill,'tuque',w.schemaVersion)).toBe(true);
   const historical=newCookingBill(bill.id,'tuque',245);expect(historical.filters).toEqual({cloth:true,'muffalo-wool':true});
   expect(validBillSettings(historical,'tuque',244)).toBe(false);expect(validBillSettings(historical,'tuque',245)).toBe(true);

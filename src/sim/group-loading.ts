@@ -1,3 +1,4 @@
+import {groupTouch565} from './group-touch-565.ts';
 import {regularGroupFreight258} from './group-freight-contract-258.ts';
 import {setMaterialForbidden256} from './material-permission-256.ts';
 import {groupHumanHandler257} from './group-human-admission-257.ts';
@@ -116,7 +117,7 @@ export function prepareGroupPickup(world:World,group:PreparingGroup,authority:Gr
   const line=group.manifest[group.cursor];if(!line)return fail('cursor');
   const result=captureGroupCandidates(world,group.memberIds,authority,group.animalPreparation?.lines.map(l=>l.animalId));if(result.kind!=='ready')return result;
   const capture=result.capture,pawn=capture.members.find(p=>p.id===line.carrierId),source=capture.sources.get(line.pileId);
-  if(!pawn||!source||source.owner.type!=='ground'||source.item!==line.item||source.foodPoison||line.item==='pemmican'&&(!mixedGroupProvisions(group)||!freshGroupProvision(source,world.tick))||!contact(pawn,source.owner)
+  if(!pawn||!source||source.owner.type!=='ground'||source.item!==line.item||source.foodPoison||line.item==='pemmican'&&(!mixedGroupProvisions(group)||!freshGroupProvision(source,world.tick))||!groupTouch565(world,pawn,source.owner)
     ||pawn.motion&&pawn.motion.end>world.tick||pawn.moveCooldown>0)return fail('physical-contact');
   const policy=authority.sourceReason(world,source,pawn);if(policy)return fail(policy);
   const reserved=authority.reservedQuantity(world,source.id,group.id),future=groupReservedSources(group).get(source.id)??0;

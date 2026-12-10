@@ -1,3 +1,4 @@
+import {homeAnimalThreatPoints329} from './animal-threat-points-329.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {registeredCampaign,registeredMapId,registeredMap,flushRegisteredMap} from './world-map-context.ts';
 import {CARAVAN_BIOME_MTB_261,caravanVisibility261,caravanIncidentOccurs261} from './caravan-incident-calculation-261.ts';
@@ -24,12 +25,22 @@ export function tempMapRecord261(w:World):WorldMapRecord|undefined {
 export const tempMapTarget261=(w:World):boolean=>(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion))))&&['camp','battlefield'].includes(tempMapRecord261(w)?.kind??'');
 export const tempMapAdoptedAtCore261=(w:World):number|undefined=>(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion))))?tempMapRecord261(w)?.tempIncidents261?.adoptedAtCore:undefined;
 export const tempMapModern261=(w:World):boolean=>tempMapTarget261(w)&&tempMapAdoptedAtCore261(w)!==undefined;
+/** Schema 565: Core's EscapeShip world object carries Map_PlayerHome
+ * (WorldObjects.xml), so its map receives the home incidents the colony does:
+ * the calendars the map was generated with (raids, misc, visitors) now run. */
+export const ESCAPE_SHIP_HOME_SCHEMA_565=565;
+export function escapeShipHome565(w:World,record=tempMapRecord261(w)):boolean {
+ if(Number(w.schemaVersion)<ESCAPE_SHIP_HOME_SCHEMA_565||record?.kind!=='quest-site'||record.target263?.kind!=='quest-site')return false;
+ const siteId=record.target263.siteId;
+ return !!registeredCampaign(w).worldSites263?.entries.some(s=>s.id===siteId&&s.kind==='item-stash'&&s.escapeShip419!==undefined);
+}
 /** Home-only opportunities exclude Map_Misc targets. A truly destroyed
  * settlement is Map_PlayerHome before Settle; no TempIncident alias or clock. */
 export function homeIncidentsBlocked261(w:World):boolean {
  if(tempMapModern261(w))return true;
  if(!isSchema263OrLater(Number(w.schemaVersion)))return false;
  const record=tempMapRecord261(w);
+ if(escapeShipHome565(w,record))return false;
  return record?.kind==='quest-site'||record?.kind==='foreign-settlement'&&!(record.target263?.kind==='foreign-settlement'&&record.target263.destroyedSiteId!==undefined);
 }
 
@@ -43,7 +54,9 @@ export function adoptTempMapIncidents261(w:World):void {
 export function tempMapThreatPoints261(w:World):number|undefined {
  if(!storytellerIncidents347(w))return;
  const people=w.pawns.filter(p=>isColonist(p)&&!p.prisoner&&!p.visitor&&p.state!=='dead');
- return computeThreatPoints({timeFactorWholeDays:w.schemaVersion>=328,knownWealth:(w.economy?.wealth??colonyWealth(w)).knownStorytellerWealth,freeColonists:people.length,
+ // Schema 565: StorytellerUtility.DefaultThreatPointsNow counts the map's
+ // trained combat animals here too, as for a home raid.
+ return computeThreatPoints({timeFactorWholeDays:w.schemaVersion>=328,...w.schemaVersion>=565?{animalPoints:homeAnimalThreatPoints329(w)}:{},knownWealth:(w.economy?.wealth??colonyWealth(w)).knownStorytellerWealth,freeColonists:people.length,
   colonistHealthSum:people.reduce((n,p)=>n+(p.health?summaryHealthPercent(p.health):1),0),elapsedDays:w.tick/6000,adaptationDays:w.economy?.adaptationDays??0,seedBucket:Math.floor(w.tick/250),difficulty:threatModifiers382(w)}).points;
 }
 function visibility(w:World):number {

@@ -1,3 +1,4 @@
+import {SHIP_CREDITS_SCHEMA_565,shipCreditsStory565} from './ship-credits-565.ts';
 import {isSchema298OrLater} from './schema-compatibility-257.ts';
 import type {World} from './types.ts';
 import {isShipCasket277} from './ship-casket-state-277.ts';
@@ -9,7 +10,7 @@ import {SHIP_ESCAPE_HISTORY_LIMIT_298,type EscapeCampaign298,type ShipEscapeRece
 export interface EscapedShipsSummary298 {
  revision:1;
  receipt:ShipEscapeReceipt298;
- credits:{id:number;mapId:number;computerId:number;departedAt:number;departedAtCore298:number;humans:{id:number;name:string}[];animalCount:number;mechanicalCount:number;casketCount:number;partCount:number}|null;
+ credits:{id:number;mapId:number;computerId:number;departedAt:number;departedAtCore298:number;humans:{id:number;name:string}[];animalCount:number;mechanicalCount:number;casketCount:number;partCount:number;story565?:import('./ship-credits-565.ts').ShipCreditsStory565}|null;
 }
 export interface ShipEscapeProjection298 {escapedShips298?:never;escapedShipsSummary298?:EscapedShipsSummary298}
 /** Structural UI type, not a RAW save and not an ownership capability. Existing
@@ -39,6 +40,7 @@ export function escapedShipProjection298(root:EscapeCampaign298):ShipEscapeProje
    else if(o?.kind==='animal')animalCount++;else if(o?.kind==='mechanical')mechanicalCount++;
   }
   credits={id:e.id,mapId:e.mapId,computerId:e.computerId,departedAt:e.departedAt,departedAtCore298:e.departedAtCore298,humans,animalCount,mechanicalCount,casketCount,partCount:e.parts.length};
+  if(Number(version)>=SHIP_CREDITS_SCHEMA_565)credits.story565=shipCreditsStory565(root,e.parts);
  }
  return {escapedShipsSummary298:{revision:1,receipt,credits}};
 }
@@ -69,7 +71,9 @@ export function validEscapedShipsProjection298(value:unknown,version:unknown,tic
   const r=s.receipt,c=s.credits;
   if(!record(r)||!exact(r,['id','mapId','computerId','at','atCore298','outcome'])||!departure(r.id)||!int(r.mapId)||!computer(r.computerId,nextId)||!atCore(r.at,r.atCore298,physicalCore298)||r.outcome!=='departed')return false;
   if(c===null)return true;
-  if(!exact(c,['id','mapId','computerId','departedAt','departedAtCore298','humans','animalCount','mechanicalCount','casketCount','partCount'])||c.id!==r.id||c.mapId!==r.mapId||c.computerId!==r.computerId||c.departedAt!==r.at||c.departedAtCore298!==r.atCore298||!dense(c.humans,Math.min(32768,nextId-1))||!int(c.animalCount,0,32768)||!int(c.mechanicalCount,0,32768)||!int(c.casketCount,0,32768)||!int(c.partCount,0,32768)||c.casketCount>c.partCount||c.humans.length+c.animalCount+c.mechanicalCount>c.casketCount)return false;
+  const story=Number(version)>=SHIP_CREDITS_SCHEMA_565;
+  if(!exact(c,['id','mapId','computerId','departedAt','departedAtCore298','humans','animalCount','mechanicalCount','casketCount','partCount',...story?['story565']:[]])||c.id!==r.id||c.mapId!==r.mapId||c.computerId!==r.computerId||c.departedAt!==r.at||c.departedAtCore298!==r.atCore298||!dense(c.humans,Math.min(32768,nextId-1))||!int(c.animalCount,0,32768)||!int(c.mechanicalCount,0,32768)||!int(c.casketCount,0,32768)||!int(c.partCount,0,32768)||c.casketCount>c.partCount||c.humans.length+c.animalCount+c.mechanicalCount>c.casketCount)return false;
+  if(story){const t=c.story565;if(!exact(t,['others','leftBehind','remembered'])||![t.others,t.leftBehind,t.remembered].every(list=>dense(list,Math.min(32768,nextId-1))&&(list as unknown[]).every(name)))return false;}
   const ids=new Set<number>();for(const h of c.humans){if(!exact(h,['id','name'])||!computer(h.id,nextId)||!name(h.name)||ids.has(h.id as number))return false;ids.add(h.id as number);}
   return true;
  }catch{return false;}

@@ -26,6 +26,7 @@ import {createWorld} from '../src/sim/engine.ts';
 import {newDoorState} from '../src/sim/door-rules.ts';
 import {refreshStock} from '../src/sim/materials.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
+import {coreLayDownReviewAt} from './scenarios/needs-cadence.ts';
 import {SCHEMA_VERSION,TICKS_PER_DAY,type Pawn,type World} from '../src/sim/types.ts';
 import type {CoreStartingArrivalPending256} from '../src/sim/starting-pod-state-256.ts';
 
@@ -179,7 +180,9 @@ test('sleeping on the bare ground outside: outside and ground, then they expire 
  expect(memory(p,'slept-outside')).toBeDefined();expect(memory(p,'slept-on-ground')).toBeDefined();
  const t=temperatureAt(w,p);expect(!!memory(p,'slept-in-cold')).toBe(t<16);expect(!!memory(p,'slept-in-heat')).toBe(t>26);
  // Waking applies the bed thoughts once more (Core applyBedThoughtsOnLeave).
- p.rest=100;p.schedule.fill('work');stepWorld(w);expect(p.need).toBeNull();
+ // Core leaves LayDown at its override review, every 211 ticks (schema 541).
+ p.rest=100;p.schedule.fill('work');
+ const review=Array.from({length:22},(_,i)=>w.tick+i+1).find(t=>coreLayDownReviewAt(p.id,t))!;stepWorld(w,review-w.tick);expect(p.need).toBeNull();
  const expiresAt=memory(p,'slept-outside')!.expiresAt;expect(expiresAt).toBe(w.tick+6000);
  draft(w,p);
  stepWorld(w,expiresAt-w.tick-1);expect(memory(p,'slept-outside')).toBeDefined();

@@ -1,3 +1,4 @@
+import {authorAccepted565} from './absent-author-565.ts';
 import {isOrdnanceRecipe402} from './ordnance-402.ts';
 import {isFirearmRecipe401,type GunMaterial} from './firearms-401.ts';
 import {appendPileEntries,filterPileEntries} from './pile-identity-directory.ts';
@@ -117,7 +118,7 @@ export function validateGunWorks(world:World,version:number):string[] {
     if(pile.item!=='unfinished-gun'&&pile.gunWork===undefined)continue;
     if(!validGunWorkShape(pile as unknown as Record<string,unknown>,version)){errors.push('Invalid unfinished gun.');continue;}
     const work=pile.gunWork!;
-    if(!world.pawns.some(p=>p.id===work.authorId))errors.push('Missing unfinished gun author.');
+    if(!authorAccepted565(world,work.authorId,version))errors.push('Missing unfinished gun author.');
     if(work.billId!==undefined){
       if(bound.has(work.billId)||![...world.structures,...world.packed.map(p=>p.building)].some(s=>s.bills?.some(b=>b.id===work.billId&&b.recipe===work.recipe)))errors.push('Invalid unfinished gun bound bill.');
       bound.add(work.billId);

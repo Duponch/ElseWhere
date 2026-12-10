@@ -1,3 +1,5 @@
+import {launchedShipTales565} from './ship-end-letters-565.ts';
+import {SHIP_LAUNCH_REASONS_SCHEMA_565,shipLaunchFailReasons565} from './ship-launch-reasons-565.ts';
 import {notifyEscapeShipLaunched419} from './escape-ship-site-419.ts';
 import {isSchema298OrLater} from './schema-compatibility-257.ts';
 import {registeredCampaign,registeredMapId,boundWorldGroup} from './world-map-context.ts';
@@ -39,6 +41,7 @@ function inspectLaunch(w:World,computerId:number){
  const computer=indexed.index.get(computerId);if(String(computer?.kind)!=='ship-computer')return fail('L’ordinateur de vaisseau original est absent.');
  const graph=connectedShipParts276(indexed.index,computerId),report=readShipAssembly276(indexed.index,computerId);
  if(!graph.ok||!report.ok)return fail('L’ordinateur n’appartient plus à son réseau.');
+ if(Number(root.schemaVersion)>=SHIP_LAUNCH_REASONS_SCHEMA_565){const reasons=shipLaunchFailReasons565(w,computerId);if(reasons.length)return fail(reasons[0]!);}
  if(report.missing.length)return fail(`Pièces manquantes : ${report.missing.map(r=>`${r.label} (${r.missing})`).join(', ')}.`);
  if(!report.occupiedCaskets)return fail('Au moins un caisson spatial doit être réellement occupé.');
  const parts=graph.parts.map(p=>p.source),partIds=new Set(parts.map(p=>p.id));
@@ -147,7 +150,7 @@ export function prepareShipDeparture298(input:EscapeCampaign298,capture:ShipEsca
  const receipt:ShipEscapeReceipt298={id,mapId:capture.mapId,computerId:capture.computerId,at:root.tick,atCore298:core,outcome:'departed'};
  const next:EscapedShips298={revision:1,nextId:id+1,receipts:[...(state?.receipts??[]),receipt],departures:[...(state?.departures??[]),plan.departure],credits:id};
  const current=()=>preparedLaunches.has(capture)&&plan.state===state&&plan.current();
- return {departureId:id,current,commit():boolean{if(!current()||!plan.commit(next))return false;preparedLaunches.delete(capture);notifyEscapeShipLaunched419(root,capture.mapId,core);return true;}};
+ return {departureId:id,current,commit():boolean{if(!current()||!plan.commit(next))return false;preparedLaunches.delete(capture);launchedShipTales565(root as never,plan.departure.parts);notifyEscapeShipLaunched419(root,capture.mapId,core);return true;}};
 }
 export function continueShipCredits298(input:EscapeCampaign298,departureId:number):ShipEscapeResult298 {
  const root=registeredCampaign(input) as EscapeCampaign298,s=root.escapedShips298;

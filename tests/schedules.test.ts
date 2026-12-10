@@ -46,17 +46,19 @@ test('24 plages atomiques : frontières de sommeil, passage minuit/aube, lit phy
   const saved=serializeWorld(w),restored=deserializeWorld(saved);checked(w,100);checked(restored,100);expect(serializeWorld(restored)).toBe(serializeWorld(w));
   until(w,()=>p.state==='sleeping');expect([p.x,p.z]).toEqual([10,10]);
   p.rest=40;checked(w,1499-w.tick);expect(w.tick).toBe(1499);checked(w);expect(p.state).toBe('sleeping'); // Sleep -> Anything keeps the sleeper.
-  paint(w,'work',[6]);checked(w);expect(p.need).toBeNull();expect(p.state).toBe('idle');
+  // Core leaves LayDown at its override review, every 211 ticks (schema 541).
+  paint(w,'work',[6]);{const review=Array.from({length:22},(_,i)=>w.tick+i+1).find(t=>coreLayDownReviewAt(p.id,t))!;while(w.tick<review)checked(w);}expect(p.need).toBeNull();expect(p.state).toBe('idle');
   paint(w,'sleep');p.rest=10;until(w,()=>p.state==='sleeping');
   paint(w,'work');
   let wakeRest=p.rest;
   while(wakeRest<20)wakeRest+=BED_REST_PER_TICK*humanRestGain398(p)*15;
   checked(w,100);expect(p.state).toBe('sleeping');until(w,()=>p.need===null);
-  expect(p.rest).toBeCloseTo(wakeRest,12);
+  // Woken once rested enough, at the LayDown review that follows (schema 541).
+  expect(p.rest).toBeGreaterThanOrEqual(wakeRest-1e-9);expect(coreLayDownReviewAt(p.id,w.tick-1)||coreLayDownReviewAt(p.id,w.tick)).toBe(true);
   paint(w,'sleep');p.rest=74;until(w,()=>p.state==='sleeping');
   p.rest=99.99;paint(w,'anything');const recovery=nextCoreNeedPulse(p.id,w.tick);
   while(w.tick<recovery-1){checked(w);expect(p.rest).toBe(99.99);expect(p.state).toBe('sleeping');}
-  checked(w);expect(p.rest).toBe(100);expect(p.need).toBeNull();
+  checked(w);expect(p.rest).toBe(100);{const review=Array.from({length:22},(_,i)=>w.tick+i).find(t=>coreLayDownReviewAt(p.id,t))!;while(w.tick<review)checked(w);}expect(p.need).toBeNull();
   const midnight=camp(5999),sleeper=midnight.pawns[0]!;
   Object.assign(sleeper,{x:10,z:10,rest:70});paint(midnight,'sleep',[0]);checked(midnight);
   expect(hourOfDay(midnight.tick)).toBe(0);expect(sleeper.state).toBe('sleeping');
@@ -69,7 +71,7 @@ test('horaires et actions : finir la tâche, manger malgré Travail, réveil cri
   checked(w,5);const job=w.jobs[0]!;expect(job.progress).toBeGreaterThan(0);paint(w,'sleep');p.rest=45;
   checked(w);expect(p.jobId).toBe(job.id);until(w,()=>w.jobs.length===0);until(w,()=>p.state==='sleeping');
   expect(w.piles.filter(p=>p.item==='wood').reduce((n,p)=>n+p.quantity,0)).toBe(12);
-  const foodless=deserializeWorld(serializeWorld(w));foodless.pawns[0]!.hunger=12;foodless.pawns[0]!.rest=2;foodless.pawns[0]!.needCooldown=0;
+  const foodless=deserializeWorld(serializeWorld(w));foodless.pawns[0]!.hunger=11;foodless.pawns[0]!.rest=20;foodless.pawns[0]!.needCooldown=0;
   checked(foodless);expect(foodless.pawns[0]!.state).toBe('sleeping');
   const sleeper=foodless.pawns[0]!;
   addGroundMaterial(foodless,'food',1,{x:2,z:2},'survival-meal');

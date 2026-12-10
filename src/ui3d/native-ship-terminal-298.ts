@@ -146,6 +146,9 @@ export function createNativeShipTerminal298(options:NativeShipTerminalOptions298
       for(const part of report.parts){const o=part.source.shipCryptosleep277?.occupant;if(o?.kind==='human')rows.push(line('ship-launch-person-'+o.pawn.id,o.pawn.name));}
       const value:LaunchPage298={scope,id:prefix+'launch:'+String(state.epoch)+':'+(++serial),rows,pending:false};launch=value;
       showLaunch(value);
+      // Schema 565: one click starts the countdown (Building_ShipComputerCore.TryLaunch);
+      // the page only shows the check in progress, or its refusal.
+      if(Number(world.schemaVersion)>=565)void confirmLaunch(value);
     },
     /** Called after actual presentation adoption, never from the launch reply. */
     update(state:NativeUiState):NativePage|undefined {
@@ -170,7 +173,17 @@ export function createNativeShipTerminal298(options:NativeShipTerminalOptions298
       launch=undefined;
       if(!credits||credits.epoch!==state.epoch||credits.value.id!==current.id||credits.value.mapId!==current.mapId||credits.value.computerId!==current.computerId){
         resetPresentation();
-        const rows:NativeRow[]=[...current.humans.map(h=>line('ship-credit-human-'+h.id,h.name)),
+        const story=current.story565;
+        // Schema 565: the content of GameVictoryUtility.MakeEndCredits.
+        const rows:NativeRow[]=story?[
+          line('ship-credit-intro','Vous avez lancé le vaisseau !'),
+          line('ship-credit-escaped-title','Ces personnes sont parties :'),
+          ...current.humans.map(h=>line('ship-credit-human-'+h.id,h.name)),
+          ...story.others.map((name,i)=>line('ship-credit-other-'+i,name)),
+          ...story.leftBehind.length?[line('ship-credit-left-title','Ces colons sont restés :'),...story.leftBehind.map((name,i)=>line('ship-credit-left-'+i,name))]:[],
+          line('ship-credit-ending','Endormis dans leurs caissons, les voyageurs quittent cette bordure de la galaxie. Le vaisseau file vers un monde où une vie nouvelle les attend.'),
+          ...story.remembered.length?[line('ship-credit-memory-title','En mémoire de :'),...story.remembered.map((name,i)=>line('ship-credit-memory-'+i,name))]:[],
+        ]:[...current.humans.map(h=>line('ship-credit-human-'+h.id,h.name)),
           line('ship-credit-animals','Animaux embarqués',String(current.animalCount)),
           line('ship-credit-mechanical','Mécanoïdes embarqués',String(current.mechanicalCount)),
           line('ship-credit-caskets','Caissons partis',String(current.casketCount)),
