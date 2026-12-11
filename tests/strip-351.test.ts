@@ -54,6 +54,10 @@ test('a hauler strips a corpse: real reservation, walk, contact, 60 Core ticks, 
  expect(shirt.apparel!.corpseWear284).toBe(true);expect(pants.apparel!.corpseWear284).toBe(true);
  // The engine lays the body down as a ground corpse thing at the next tick.
  stepWorld(w);valid(w);const body=w.piles.find(p=>p.humanCorpse?.pawnId===target.id)!;expect(body.owner).toEqual({type:'ground',x:14,z:12});
+ // Schema 577 (Core DropAndForbidEverything): the inventory meals fell near
+ // the body at death, forbidden outside the home area; the strip moves the
+ // worn garments only.
+ expect(meals.owner.type).toBe('ground');expect(meals.forbidden).toBe(true);
  const before=census(w),next=w.nextId;
  // The Orders palette rectangle: one designation, the work giver then picks it up.
  expect(applyCommand(w,{type:'area',action:'strip',from:{x:10,z:10},to:{x:16,z:14}})).toEqual({ok:true,affected:1,skipped:34});
@@ -69,12 +73,12 @@ test('a hauler strips a corpse: real reservation, walk, contact, 60 Core ticks, 
  expect(w.tick-contact).toBe(STRIP_CORE_TICKS_351/10);
  expect(owned(w,target.id)).toEqual([]);
  for(const p of [shirt,pants,meals]){expect(p.owner.type).toBe('ground');expect(near(p.owner as {x:number;z:number},target)).toBe(true);}
- // Apparel worn at death keeps WornByCorpse; the inventory meals are untouched.
+ // Apparel worn at death keeps WornByCorpse; the meals dropped at death are untouched.
  expect(shirt.apparel!.corpseWear284).toBe(true);expect(pants.apparel!.corpseWear284).toBe(true);expect(meals.quantity).toBe(5);
  // Conservation: nothing created or lost, no id spent.
  expect(census(w)).toEqual(before);expect(w.nextId).toBe(next);
  expect(w.strip351).toBeUndefined();
- expect(w.events.some(e=>/Porteur dépouille le corps de Pillard \(3 objets au sol\)/.test(e.message))).toBe(true);
+ expect(w.events.some(e=>/Porteur dépouille le corps de Pillard \(2 objets au sol\)/.test(e.message))).toBe(true);
  // Nothing left to strip: the corpse cannot be designated again.
  expect(applyCommand(w,{type:'strip-designate',targetId:target.id,enabled:true})).toMatchObject({ok:false});
 });

@@ -13,7 +13,7 @@ import {pileDamage,pileMaxHp} from '../src/sim/thing-damage-rules';
 import {newApparelState} from '../src/sim/apparel-rules';
 import {addMaterial} from '../src/sim/materials';
 import {malariaGeographicCamp454} from './scenarios/malaria-geography-v454';
-import type {MaterialPile,World} from '../src/sim/types';
+import {SCHEMA_VERSION,type MaterialPile,type World} from '../src/sim/types';
 
 const setVersion=(w:World,v:number)=>{(w as {schemaVersion:number}).schemaVersion=v;};
 const xorshift=(seed:number)=>{let x=seed>>>0||1;return ()=>{x^=x<<13;x^=x>>>17;x^=x<<5;x>>>=0;return x/4294967296;};};
@@ -72,7 +72,7 @@ test('a wanderer is born with the Villager gear in its WorldPawn possessions and
     w.worldPawns={revision:1,atCore:w.tick*10,lastSuccessfulCore:0,currentRate:1,owners:[]};
     expect(offerWandererJoin464(w,new VerseRand(464))).toBe(true);
     const pending=w.wandererJoins464!.pending!,row=w.worldPawns!.owners.find(r=>r.actor.id===pending.pawnId) as WandererOwner464;
-    if(version!==undefined)setVersion(w,576);
+    if(version!==undefined)setVersion(w,SCHEMA_VERSION);
     return {w,pending,row};
   };
   const {w,pending,row}=offer();

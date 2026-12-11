@@ -43,6 +43,7 @@ import { currentMedicalBed,bedHealPerDay,bedImmunityFactor } from './hospital-me
 import {coupleBed285} from './couple-bed-285.ts';
 import {medicalCivilTick271,medicalElapsedTicks271} from './suspended-human-clock-271.ts';
 import {televisionBedRest446} from './television-bed-state-446.ts';
+import {dropIncapacitatedInventory577} from './incapacitation-drop-577.ts';
 
 export function healthRandom(world:Pick<World,'rng'>):number {let n=world.rng;n^=n<<13;n^=n>>>17;n^=n<<5;world.rng=n>>>0;return world.rng/0x100000000;}
 function announce(world:World,message:string):void {world.events.push({tick:world.tick,type:'need',message});if(world.events.length>80)world.events.splice(0,world.events.length-80);}
@@ -65,6 +66,7 @@ export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),ex
     if(pawn.health.scaria261)commitScariaDeath261(pawn.health,scariaRotChance347(world)??0,()=>healthRandom(world));
   }
   if(status!=='mobile') {
+    let dropInventory577:boolean|undefined;
     if(isCorePhysicalSchema297(Number(world.schemaVersion))&&pawn.state!==status)stopCapturedTravel297(world,pawn);
     if(pawn.state!==status||status==='dead'||!body.canBeAwake)cancelAlcoholSpatial265(pawn.health);
     cancelCryptosleepVomit256(pawn.health);if(pawn.state!==status||status==='dead'||!body.canBeAwake)cancelToxicVomit256(pawn.health);
@@ -82,6 +84,8 @@ export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),ex
           ...coupled.roomRest?{roomRest:coupled.roomRest}:{},...coupled.medical?{medical:coupled.medical}:{}}:null;
       interruptWork(world,pawn,retainTravellingCargo);
       if(status==='downed'&&bed)pawn.need=bed;
+      // Core MakeDowned keeps the inventory only in a bed; Kill always drops it.
+      dropInventory577=status==='dead'||!bed;
       if(status==='downed'&&wasSleeping)pawn.medicalSleep=true;else delete pawn.medicalSleep;
       pawn.collapsePending=false;pawn.restZeroTicks=0;pawn.state=status;
         if(pawn.assist482!==undefined)noteAssistLoss489(world,pawn,status==='dead'?'killed':'incapped');
@@ -99,7 +103,9 @@ export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),ex
       announce(world,status==='dead'?`${pawn.name} est décédé.`:`${pawn.name} est à terre.`);
       if(status==='dead')deathLetter352(world,pawn);
     }
-    dropIncapacitatedEquipment(world,pawn);return;
+    dropIncapacitatedEquipment(world,pawn);
+    if(dropInventory577)dropIncapacitatedInventory577(world,pawn,status==='dead');
+    return;
   }
   if(pawn.state==='downed') {
     // Releases the medical use of a bed. Ordinary needs may seek it again.

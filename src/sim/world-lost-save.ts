@@ -1,3 +1,4 @@
+import {validRaiderDrugFields574} from './raider-gear-574.ts';
 import {heldPawnLaterKeys565} from './held-pawn-keys-565.ts';
 import {validCoreGestation399} from './animal-gestation-399.ts';
 import {validAnimalParents} from './animal-parentage-399.ts';
@@ -112,6 +113,7 @@ export function validLostArchiveShape(value:unknown,tick:number,nextId:number,ve
   const pawn=h.pawn;if(!pawn)continue;
   const record=pawn as unknown as Record<string,unknown>;
   if(version>=392&&(!validChemicalDesire392(record,version)||!validColonyOptimism392(record,version)))return false;
+  if(!validRaiderDrugFields574(record,version,Number(h.clock)*10+9,nextId))return false;
   if(!validHumanBodyShape(pawn.body,version,Number(h.clock),pawn.health))return false;
   if(pawn.body!==undefined){
    if(!obj(pawn.body)||pawn.state!=='dead'||!obj(pawn.health)||!obj(pawn.health.death)||!int(pawn.health.death.tick,0,Number(h.clock))||Number(pawn.body.observedAt)<pawn.health.death.tick)return false;

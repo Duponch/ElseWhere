@@ -48,7 +48,13 @@ function atPickup(scene:ReturnType<typeof visitorCareScene>){const {w,doctor,pat
  {name:'dead patient',change:(s:ReturnType<typeof visitorCareScene>)=>{controlledInjury(s.w,s.patient,'heart',15000,'cut');}},
  {name:'moving healthy patient',change:(s:ReturnType<typeof visitorCareScene>)=>{s.patient.health!.bloodLoss=0;reconcilePawnHealth(s.w,s.patient);}},
  {name:'occupied medical bed',change:(s:ReturnType<typeof visitorCareScene>)=>{controlledInjury(s.w,s.otherDoctor,'left-arm',1000,'bruise');s.otherDoctor.health!.bloodLoss=BLOOD_UNIT*.61;reconcilePawnHealth(s.w,s.otherDoctor);s.otherDoctor.x=s.bed.x;s.otherDoctor.z=s.bed.z;s.otherDoctor.need={kind:'sleep',phase:'sleep',bedId:s.bed.id,target:{x:s.bed.x,z:s.bed.z}};expect(s.otherDoctor.state).toBe('downed');}},
- {name:'sealed patient cell',change:(s:ReturnType<typeof visitorCareScene>)=>{for(const [dx,dz]of[[0,1],[1,0],[0,-1],[-1,0]])s.w.tiles[(s.patient.z+dz!)*s.w.width+s.patient.x+dx!]={terrain:'rock',stone:'granite'};}},
+ {name:'sealed patient cell',change:(s:ReturnType<typeof visitorCareScene>)=>{
+  const sealed=[[0,1],[1,0],[0,-1],[-1,0]].map(([dx,dz])=>({x:s.patient.x+dx!,z:s.patient.z+dz!}));
+  // Schema 577: the goods the trader dropped when downed lie around it; the
+  // declared rock seal first moves them to free cells of the first row.
+  const used=new Set(s.w.piles.flatMap(p=>p.owner.type==='ground'?[p.owner.z*s.w.width+p.owner.x]:[]));let x=1;
+  for(const pile of s.w.piles)if(pile.owner.type==='ground'&&sealed.some(c=>c.x===(pile.owner as {x:number}).x&&c.z===(pile.owner as {z:number}).z)){while(used.has(s.w.width+x))x++;used.add(s.w.width+x);pile.owner={type:'ground',x,z:1};}
+  for(const c of sealed)s.w.tiles[c.z*s.w.width+c.x]={terrain:'rock',stone:'granite'};}},
  ] as const;
  test.each(rejected)('V360 rejected $name has no invitation, drops, RNG, IDs or other command side effects',({change})=>{
  const s=visitorCareScene(),queue=change(s)===true,before=serializeWorld(s.w);const result=applyCommand(s.w,{type:'order-rescue',pawnId:s.doctor.id,patientId:s.patient.id,queue});expect(result.ok).toBe(false);expect(serializeWorld(s.w)).toBe(before);expect(s.patient.visitor!.medicalGuestAt).toBeUndefined();
@@ -65,7 +71,7 @@ function atPickup(scene:ReturnType<typeof visitorCareScene>){const {w,doctor,pat
  });
 
  test('V360 actual deposit enables normal tending from colony medicine, clinical rest, then unchanged visitor departure',()=>{
- const s=visitorCareScene(),{w,doctor,patient,bed,personalMedicineId,colonyMedicineId}=s;
+ const s=visitorCareScene(),{w,doctor,patient,bed,personalMedicineId,colonyMedicineId,droppedAtDown}=s;
  // Declared before any order: a second nonbleeding bruise survives the paid
  // approach/carry/tend; the source is several cells from every bedside spot.
  // No health, time, medicine or needs are rewritten after actions begin.
@@ -74,7 +80,7 @@ function atPickup(scene:ReturnType<typeof visitorCareScene>){const {w,doctor,pat
  const personal=personalVisitorPiles(w,patient.id),medicine=structuredClone(w.piles.find(p=>p.id===personalMedicineId)),group=patient.visitor!.group,role=patient.visitor!.role;
  expect(rescue(w,doctor,patient).ok).toBe(true);untilVisitorCare(w,()=>patient.need?.kind==='sleep'&&patient.need.bedId===bed.id&&doctor.rescue===undefined,160);expect(isCarePatient(patient)).toBe(true);const admission=patient.visitor!.medicalGuestAt;expect(admission).toBeLessThan(w.tick);
  untilVisitorCare(w,()=>doctor.tend?.phase==='pickup'&&doctor.tend.medicine!==undefined,100);expect(doctor.tend!.medicine!.sourcePileId).toBe(colonyMedicineId);expect(colonySource).toMatchObject({quantity:3,owner:{type:'ground',x:8,z:11}});untilVisitorCare(w,()=>doctor.tend?.medicine?.carryPileId!==null&&doctor.tend?.medicine?.carryPileId!==undefined,40);const cargo=doctor.tend!.medicine!,carry=w.piles.find(p=>p.id===cargo.carryPileId)!;expect(carry).toMatchObject({item:'medicine',quantity:1,owner:{type:'pawn',pawnId:doctor.id}});expect(carry.id).not.toBe(colonyMedicineId);expect(colonySource.quantity).toBe(2);expect(w.piles.find(p=>p.id===personalMedicineId)).toEqual(medicine);replay(w);
- untilVisitorCare(w,()=>doctor.skills.medicine.xp>0,120);expect(w.piles.some(p=>p.id===carry.id)).toBe(false);expect(patient.health!.injuries.some(i=>i.tended!==undefined)).toBe(true);expect(w.piles.filter(p=>p.item==='medicine'&&p.id!==personalMedicineId).reduce((n,p)=>n+p.quantity,0)).toBe(2);expect(patient.faction).toBe('outlanders');expect(patient.prisoner).toBeUndefined();expect(patient.podRescue).toBeUndefined();
+ untilVisitorCare(w,()=>doctor.skills.medicine.xp>0,120);expect(w.piles.some(p=>p.id===carry.id)).toBe(false);expect(patient.health!.injuries.some(i=>i.tended!==undefined)).toBe(true);expect(w.piles.filter(p=>p.item==='medicine'&&p.id!==personalMedicineId&&!droppedAtDown.has(p.id)).reduce((n,p)=>n+p.quantity,0)).toBe(2);expect(patient.faction).toBe('outlanders');expect(patient.prisoner).toBeUndefined();expect(patient.podRescue).toBeUndefined();
  untilVisitorCare(w,()=>patient.state==='resting'&&medicalRestNeeded(patient),350);expect(patient.need).toMatchObject({kind:'sleep',phase:'sleep',bedId:bed.id,medical:'bedrest'});expect(w.visitors!.departed.some(d=>d.pawn.id===patient.id)).toBe(false);expect(personalVisitorPiles(w,patient.id)).toEqual(personal);replay(w,3);
  const visit=w.visitors!.groups.find(g=>g.id===group)!;
  untilVisitorCare(w,()=>visit.arrivedAt!==null,1000);

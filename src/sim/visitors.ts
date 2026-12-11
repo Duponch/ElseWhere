@@ -579,6 +579,9 @@ function archiveVisitor(w:World,p:Pawn,carriedBy389?:number):boolean {
   if(items.some(i=>i.owner.type==='pawn')||w.packed.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id))return false;
   const packed=w.packed.filter(i=>i.owner.type==='inventory'&&i.owner.pawnId===p.id);
   delete v.defenseRetryCore389;delete v.dig390;delete p.combatDrugIngest574;
+  // Schema 577: the weapon a downed visitor dropped stays on the map when it
+  // is carried away (armed visitors since 575); the archive keeps no link to it.
+  delete p.droppedWeaponId;
   releaseAllowedAreaReturn(p);p.path=[];p.state=carriedBy389?'downed':'idle';p.visitor!.goal=null;p.bedId=null;delete p.bedSlot;delete p.medicalSleep;delete p.flee;delete p.tactics;delete p.shooting;delete p.melee;delete p.motion;delete p.stagger;delete p.stun;
   w.visitors!.departed.push({group:v.group,tick:w.tick,pawn:structuredClone(p),items:structuredClone(items),...carriedBy389?{carriedBy389}:{},...packed.length?{packed:structuredClone(packed)}:{}});
   w.piles=filterPileEntries(w.piles,i=>!items.includes(i));w.packed=w.packed.filter(i=>!packed.includes(i));w.pawns=w.pawns.filter(q=>q!==p);

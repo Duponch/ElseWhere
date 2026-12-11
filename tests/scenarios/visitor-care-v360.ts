@@ -23,12 +23,20 @@ export function visitorCareScene(version?:number){
  }
  doctor.priorities.doctor=1;
  Object.assign(patient,{x:8,z:5,path:[],motion:null,moveCooldown:0,hunger:100,rest:100});patient.medicalCare='industrial';
+ const carried=new Set(w.piles.filter(p=>p.owner.type==='inventory'&&p.owner.pawnId===patient.id).map(p=>p.id));
+ // An older producer version also downs the trader under its own rules
+ // (before 577 the inventory stays carried).
+ const current=w.schemaVersion;if(version!==undefined)(w as {schemaVersion:number}).schemaVersion=version;
  controlledInjury(w,patient,'left-arm',1000,'bruise');patient.health!.bloodLoss=BLOOD_UNIT*.61;reconcilePawnHealth(w,patient);expect(patient.state).toBe('downed');
+ (w as {schemaVersion:number}).schemaVersion=current;
+ // Schema 577 (Core DropAndForbidEverything): downed outside a bed, the
+ // trader drops its inventory near itself; those goods stay on the ground.
+ const droppedAtDown=new Set(w.piles.filter(p=>carried.has(p.id)&&p.owner.type==='ground').map(p=>p.id));
  const bed=Object.assign(fixtureBuilding(w,'bed',3,12),{medical:true});
  let personal=w.piles.find(p=>p.item==='medicine'&&p.owner.type==='inventory'&&p.owner.pawnId===patient.id);
  if(!personal){const id=w.nextId;addMaterial(w,'medicine',3,{type:'inventory',pawnId:patient.id},'medicine');personal=w.piles.find(p=>p.id===id)!;}
  const colonyMedicineId=w.nextId;addMaterial(w,'medicine',3,{type:'ground',x:4,z:11},'medicine');refreshStock(w);
- return {w,doctor,otherDoctor,patient,bed,personalMedicineId:personal.id,colonyMedicineId};
+ return {w,doctor,otherDoctor,patient,bed,personalMedicineId:personal.id,colonyMedicineId,droppedAtDown};
 }
 export function validVisitorCare(w:World):void{const errors=validateWorld(w);expect(errors,JSON.stringify({tick:w.tick,errors:errors.slice(0,6)})).toEqual([]);}
 export function untilVisitorCare(w:World,predicate:()=>boolean,max=1600):void{for(let n=0;n<max&&!predicate();n++)stepWorld(w);expect(predicate(),JSON.stringify({tick:w.tick,pawns:w.pawns.map(p=>({id:p.id,state:p.state,xy:[p.x,p.z],visitor:p.visitor,need:p.need,rescue:p.rescue,tend:p.tend}))})).toBe(true);validVisitorCare(w);}

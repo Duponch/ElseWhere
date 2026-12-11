@@ -87,7 +87,9 @@ const malformed:{name:string;change:(p:Pawn,w:World)=>void}[]=[
   {name:'hostile faction conversion',change:p=>{p.faction='outlaws';}},
   {name:'pod collision',change:p=>{p.podRescue={incidentId:1};}},
   {name:'prisoner collision',change:p=>{raw(p).prisoner={};}},
-  {name:'personal food confiscation',change:(p,w)=>{const pile=w.piles.find(q=>p.visitor!.personalFoodIds.includes(q.id))!;pile.owner={type:'ground',x:p.x,z:p.z};}},
+  // Schema 577: the downed trader dropped its food; listing a ground meal as
+  // its own is the same confiscation shape.
+  {name:'personal food confiscation',change:(p,w)=>{const pile=w.piles.find(q=>p.visitor!.personalFoodIds.includes(q.id))??w.piles.find(q=>q.kind==='food'&&q.owner.type==='ground')!;if(!p.visitor!.personalFoodIds.includes(pile.id))p.visitor!.personalFoodIds=[pile.id];pile.owner={type:'ground',x:p.x,z:p.z};}},
 ];
 test.each(malformed)('V360 malformed $name guest is rejected atomically by RAW/full/delta',({change})=>{
   const s=pickup(),{w,patient}=s;
