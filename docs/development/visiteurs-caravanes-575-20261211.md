@@ -32,6 +32,10 @@ Migration du schéma 574 par le seul numéro : les visiteurs, voyageurs et carav
 - Régression ciblée en deux passes : 52 fichiers des visiteurs, caravanes, commerce et équipement, puis 189 fichiers des morts, cadavres, inhumation, incinération, dépouillement, combat et armes lâchées (1 591 cas). Oracles mis à jour : caravane rencontrée et marchand équipés (`trade-fidelity-338`, `trader-caravans-332`, `assist-tribal-apparel-55`), composition du groupe (`visitor-lord-389`), repas personnel que le visiteur soigné a pu manger (`visitor-care-clinical-v360`) ; les projections vers d’anciens schémas (`schema-384-migration`, `visitor-clothing-314`, `visitor-care-save-v360`, `apparel-trade-save-v456`, `visitor-carriers-390`) partent de visiteurs nés au schéma 574, car l’équipement 575 contient des objets inconnus de ces sauvegardes. Tous verts, sauf trois anciens échecs identiques sur la copie d’avant le lot : `ship-reactor-mech-v451` (deux cas) et la campagne `habitat-apparel-natural` (colon mort au 23ᵉ raid, tick 977 970 sur la copie d’avant, 979 320 ici).
 - Garde de performances sur Yes : ×1 −1,4 %, ×6 +3,1 % (verdict « ok » aux deux vitesses).
 
+## Publication
+
+Publié le 11 décembre : commit `795c94e4d`, déploiement Cloudflare `3e4c0df5` à la place de `6c00110b`, copie propre par `git archive`, typage et build Pages verts, 80 contrôles d’octets identiques (production et déploiement).
+
 ## Restent signalés
 
 - Les autres naissances humaines n’ont pas encore l’équipement Core de leur type : voyageur qui demande à rejoindre (`Villager`), réfugié de capsule, personnes des quêtes, caravanes étrangères des cartes temporaires, colons de départ.
