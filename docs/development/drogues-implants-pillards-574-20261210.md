@@ -43,3 +43,7 @@ Depuis le schéma 210, une jambe de bois, une main en bois, un pied en bois et l
 
 - Les visiteurs ordinaires (villageois, gardes, conseillers) arrivent encore en simple chemise et sans arme, et les gens des caravanes marchandes avec un seul vêtement et une arme fixe, alors que Core les fait naître avec l’équipement complet de leur type (les mêmes générateurs que les renforts alliés, qui les ont déjà) ; les deux marchands (`Town_Trader`, `Tribal_Trader`) n’ont pas encore de profil d’équipement. C’est le lot suivant.
 - `ship-reactor-mech-v451` et `ship-reactor-migration-v451` échouent depuis avant ce lot (voir plus haut) : à examiner dans le domaine du vaisseau.
+
+## Publication
+
+Publié le 11 décembre à la demande de Saf : commit `99f2293f8`, déploiement Cloudflare `6c00110b` à la place de `e344864c` (copie propre par `git archive`, typage et build Pages verts), 80 contrôles d’octets identiques.
