@@ -1,3 +1,4 @@
+import {noteHarm574} from './raider-gear-574.ts';
 import {receiveShieldHit396} from './shield-belt-396.ts';
 import {toughDamage361} from './traits.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -32,6 +33,7 @@ export function damagePawnWithBomb(w:World,p:Pawn,core:number,amount=BOMB_AMOUNT
   const random={rng:w.rng},guard=fragmentedApparelProtection(w,p,penetration,()=>healthRandom(random));
   const impact=resolveBombImpact(p.health??createMedicalRecord(w.tick),{damage:toughDamage361(p,amount)},()=>healthRandom(random),guard.protect);
   guard.commit();harm();w.rng=random.rng;p.health=impact.record;
+  noteHarm574(w,p,core);
   const deathSource=p.visitor?notifyVisitorImpact389(w,p,toughDamage361(p,amount),core,instigator):undefined;
   reconcilePawnHealth(w,p,undefined,true,false,deathSource);
   if(impact.layers.some(l=>l.severity>0)){if(p.assist482!==undefined)noteAssistHarm482(w,p,core);if(!impact.record.death)applyBulletStagger(w,p,core,1);disturbanceEvents(w).damage(p,core,lying);}

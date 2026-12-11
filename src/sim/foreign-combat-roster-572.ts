@@ -15,6 +15,7 @@ import {RAID_FAMILY_MIN_POINTS_331,RAID_KINDS_331,chooseRaidComposition331,isRai
 import {choosePirateComposition571} from './pirate-raids-571.ts';
 import {combatApparelEnvironment490,combatGearPlan490,equipCombatPawn490,usesPirateGear571} from './combat-gear-570.ts';
 import {makeRaidDrifterGear529} from './raid-drifter-529.ts';
+import {drawCoreImplant574} from './raider-gear-574.ts';
 import {raidRoleWeapon} from './raid-spawn.ts';
 import {raidRandom,type RaidComposition,type RaidRole} from './raid-state.ts';
 import type {MaterialPile,Pawn,World} from './types.ts';
@@ -59,7 +60,7 @@ export function draftCoreCombatPeople572(w:World,factionId:number,points:number,
     if(!drifter&&!plan?.nativeApparel){const apparel=tribe?'cloth-tribalwear':'cloth-shirt';made.piles.push({id:made.nextId++,kind:'apparel',item:apparel,quantity:1,owner:{type:'apparel',pawnId:p.id},apparel:newApparelState(apparel,undefined,w.schemaVersion)});}
     if(weapon)made.piles.push({id:made.nextId++,kind:'weapon',item:weapon,quantity:1,owner:{type:'equipment',pawnId:p.id},weapon:newWeaponState(weapon)});
     if(plan&&combatKind)equipCombatPawn490(w,made,combatKind,plan,roleWeapon,draw,apparelEnvironment());
-    if(drifter)made.piles.push(...makeRaidDrifterGear529(w,p,birthRandom,()=>made.nextId++));
+    if(drifter){drawCoreImplant574(w,p,'Drifter',birthRandom);made.piles.push(...makeRaidDrifterGear529(w,p,birthRandom,()=>made.nextId++));}
     nextId=made.nextId;people.push(p);items.push(...made.piles);
   }
   if(!Number.isSafeInteger(nextId))return null;

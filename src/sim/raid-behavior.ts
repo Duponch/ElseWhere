@@ -5,6 +5,7 @@ import {raidGroup261} from './temp-map-raids-261.ts';
 import {processKidnapDuty261} from './caravan-kidnap-lord-261.ts';
 import {processPhysicalKidnap261} from './caravan-kidnap-261.ts';
 import { isBarrier } from './barriers.ts';
+import {lordInDanger574,takeCombatDrug574} from './raider-gear-574.ts';
 import { startTravel } from './movement.ts';
 import { canStep } from './pathfinding.ts';
 import { processMelee } from './melee.ts';
@@ -23,6 +24,8 @@ const EMPTY:ReadonlySet<number>=new Set();
 export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:SearchBudget,getLight:LightReader):void {
   const r=p.raid!;
   if(p.melee?.strike||p.shooting?.stance?.phase==='cooldown'){p.state='idle';return;}
+  // Schema 574: a combat drug being taken finishes first (JobDriver_Ingest).
+  if(p.combatDrugIngest574&&takeCombatDrug574(w,p,()=>true))return;
   processKidnapDuty261(w,p);
   if(processPhysicalKidnap261(w,p,getBlocked,budget,getLight)==='handled')return;
   const owner=raidGroup261(w,r.group),caravan=owner?.caravan261;
@@ -34,6 +37,8 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
       if(trader&&distanceSquared(p,trader)>25){moveToward(w,p,trader,false,getBlocked,budget,false,getLight);r.goal=p.path.at(-1)??null;}
       else{p.path=[];r.goal=null;p.state='idle';}return;
     }
+    // Defend: JobGiver_TakeCombatEnhancingDrug only if the Lord is in danger.
+    if(takeCombatDrug574(w,p,()=>lordInDanger574(w,p,w.pawns.filter(q=>owner!.members.includes(q.id)&&q.state!=='dead'&&!q.prisoner))))return;
     p.tactics??=newTactics();
     processTactics(w,p,getBlocked,budget,getLight,{center:caravan.defendSpot,radius:28});
     if(p.tactics?.targetId!==null&&p.tactics?.targetId!==undefined)return;
@@ -52,6 +57,8 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
     if(distanceSquared(p,point)>36){moveToward(w,p,point,false,getBlocked,budget,false,getLight);r.goal=p.path.at(-1)??null;}
     else{p.path=[];r.goal=null;p.state='idle';}return;
   }
+  // AssaultColony: JobGiver_TakeCombatEnhancingDrug heads the duty.
+  if(!r.exiting&&takeCombatDrug574(w,p,()=>true))return;
   if(p.melee?.order?.structure){if(w.structures.some(s=>s.id===p.melee!.order!.targetId&&isBarrier(s))){processMelee(w,p,getBlocked,budget,getLight);return;}cancelMelee(p);p.path=[];r.goal=null;}
   let searched=false;
   if(!r.exiting){

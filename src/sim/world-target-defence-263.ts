@@ -1,3 +1,4 @@
+import {lordInDanger574,takeCombatDrug574} from './raider-gear-574.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import type {ForeignRoster261} from './caravan-foreign-roster-261.ts';
@@ -31,7 +32,10 @@ export function isWorldTargetDefender263(w:World,p:Pawn):boolean {
 export function processWorldTargetDefender263(w:World,p:Pawn,getBlocked:NavigationGrid,budget:SearchBudget,getLight:LightReader):void {
  if(!isWorldTargetDefender263(w,p))throw Error('No actual settlement/Site defence mandate');
  if(p.melee?.strike||p.shooting?.stance?.phase==='cooldown'){p.state='idle';return;}
- const d=w.worldDefence263!;p.tactics??=newTactics();
+ const d=w.worldDefence263!;
+ // Schema 574: DefendBase takes a combat drug only with its Lord in danger.
+ if(takeCombatDrug574(w,p,()=>lordInDanger574(w,p,w.pawns.filter(q=>d.memberIds.includes(q.id)&&q.state!=='dead'&&!q.prisoner))))return;
+ p.tactics??=newTactics();
  processTactics(w,p,getBlocked,budget,getLight,{center:d.defendSpot,radius:d.radius});
  if(p.tactics?.targetId!==null&&p.tactics?.targetId!==undefined)return;
  delete p.tactics;

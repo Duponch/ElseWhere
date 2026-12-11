@@ -1,3 +1,4 @@
+import {drawCoreImplant574} from './raider-gear-574.ts';
 import {smartRaidWeight477} from './raid-smart-477.ts';
 import {RAIDER_CORE_GEAR_SCHEMA_570,combatApparelEnvironment490,combatGearPlan490,equipCombatPawn490,usesPirateGear571} from './combat-gear-570.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
@@ -149,8 +150,9 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
       const weapon=drifter||penitent?undefined:gearPlan?gearPlan.nativeApparel?undefined:roleWeapon:role?roleWeapon:id>1&&i===0?'revolver':undefined;
       const made=makeRaider(w,{groupId:id,index:i,pawnId:next,nextId:next+1,cell:at[i]!,factionId,tribe:chosen?.family==='tribe',weapon,exiting:false,...drifter||penitent||gearPlan?.nativeApparel?{skipApparel:true}:{},...role?{kind:role}:{}});if(!made)return null;
       if(gearPlan&&combatKind)equipCombatPawn490(w,made,combatKind,gearPlan,roleWeapon,()=>raidRandom(random),raidEnvironment());
-      if(drifter)made.piles.push(...makeRaidDrifterGear529(w,made.pawn,birthRandom,()=>made.nextId++));
-      if(penitent)made.piles.push(...makeIntroPenitentGear542(w,made.pawn,birthRandom,()=>made.nextId++));
+      // Schema 574: their Core tech hediffs (Poor: a wooden part) precede the gear.
+      if(drifter){drawCoreImplant574(w,made.pawn,'Drifter',birthRandom);made.piles.push(...makeRaidDrifterGear529(w,made.pawn,birthRandom,()=>made.nextId++));}
+      if(penitent){drawCoreImplant574(w,made.pawn,'Tribal_Penitent',birthRandom);made.piles.push(...makeIntroPenitentGear542(w,made.pawn,birthRandom,()=>made.nextId++));}
       next=made.nextId;generated.push(made.pawn);piles.push(...made.piles);
     }
     return {generated,piles,next};

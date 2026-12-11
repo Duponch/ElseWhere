@@ -1,3 +1,4 @@
+import {validRaiderDrugFields574} from './raider-gear-574.ts';
 import {validGroundRestClaim539} from './ground-rest-539.ts';
 import {validSleepClamor545} from './sleep-clamor-state-545.ts';
 import {validOfferHelpPawn447,validOfferHelpBinding447} from './offer-help-447.ts';
@@ -128,6 +129,7 @@ function pawnRecordShape(item:Record<string,unknown>,world:PawnRecordContext,ver
   const physicalCoreNow297=validationCore297(version,validationTick,coreNow297),physicalLocalNow297=isCorePhysicalSchema297(version)?physicalCoreNow297/10:validationTick;
   if(isCorePhysicalSchema297(version)&&!Number.isSafeInteger(physicalCoreNow297))return ['Invalid actual physical Pawn frontier.'];
   if(!validSleepClamor545(item,version,physicalCoreNow297))return ['Invalid or future sleep clamor clock.'];
+  if(!validRaiderDrugFields574(item,version,isCorePhysicalSchema297(version)?physicalCoreNow297:Number.MAX_SAFE_INTEGER,world.nextId))return ['Invalid or future combat drug mind state.'];
   if(!validFramePawn301(item,version,!detached&&!heldPlayer271&&!heldShip277,physicalCoreNow297))return ['Invalid actual FinishFrame301 Pawn fields.'];
   if(!validHumanIngestionPawn299(item,version,physicalCoreNow297))return ['Invalid actual human ingestion clock or provider provenance.'];
   if(!validIdleWanderPawn300(item,version,!detached&&!heldPlayer271&&!heldShip277?{core:physicalCoreNow297,width:world.width,height:world.height}:undefined))return ['Invalid actual local civil wander task.'];

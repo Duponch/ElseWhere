@@ -9,7 +9,7 @@ import { backgroundWorkRefusal } from './colonist-backgrounds.ts';
 import { surgeryRequestReason,medicalSurgerySpeed,surgerySuccessChance,surgeryBaseXp } from './surgery-rules.ts';
 import { useInspiration360 } from './inspirations-360.ts';
 import {isNonReplacingImplant405,organForSite405} from './medical-parts-405.ts';
-import { ARTIFICIAL_PARTS,cleanNaturalOrgan405,installArtificialPart } from './artificial-parts.ts';
+import { ARTIFICIAL_PARTS,WOODEN_ON_PRESENT_SCHEMA_574,cleanNaturalOrgan405,installArtificialPart } from './artificial-parts.ts';
 import {artificialPartAvailable273} from './artificial-parts-rules.ts';
 import {isProstheticItem273} from './prosthetic-content-273.ts';
 import {isFreeSurgeryDoctor280} from './prisoner-surgery-rules-280.ts';
@@ -97,7 +97,7 @@ export function processImplantSurgery(w:World,d:Pawn,context:NeedContext,doctorG
   }
   const gained=10*medicalSurgerySpeed(d,doctorGlow()),finishing=task.progress+gained>=ARTIFICIAL_PARTS[task.implant].work;
   if(finishing&&!mixedSurgerySplitBudget493(w,task,false)){release(w,d);return;}
-  const restitution=isProstheticItem273(task.implant)&&!isNonReplacingImplant405(task.implant)&&finishing?planArtificialRestitution273(w,p,task.part,task.ingredients,w.schemaVersion>=405):[];
+  const restitution=(isProstheticItem273(task.implant)||w.schemaVersion>=WOODEN_ON_PRESENT_SCHEMA_574)&&!isNonReplacingImplant405(task.implant)&&finishing?planArtificialRestitution273(w,p,task.part,task.ingredients,w.schemaVersion>=405):[];
   // Local transactional adaptation: prove every return before final dose/piece
   // consumption, outcome RNG or anatomy. A blocked finish retains valid work.
   if(!restitution){reportRestitutionBlocked273(w,p,context);return;}
@@ -115,7 +115,7 @@ export function processImplantSurgery(w:World,d:Pawn,context:NeedContext,doctorG
   const chance=surgerySuccessChance({doctor:d,medicine:task.consumedMedicine,bedQuality:bed.quality,bedSurgeryFactor:bedSurgeryFactor(bed,w),recipeFactor:1,patientGlow:patientGlow(bed),roomCleanliness:capture.cleanliness(bed),outdoors:surgeryOutdoors(w,bed,capture),inspired:useInspiration360(w,d,'surgery')});
   const outcome=resolveSurgeryOutcome(p.health!,task.part,chance,()=>healthRandom(w),{allowMissingPart:true,nativeScratch382:w.schemaVersion>=382,...task.implant==='heart'||task.implant==='simple-prosthetic-heart'?{deathChance:.25}:{}});
   p.health=outcome.record;
-  const success=outcome.kind==='success'&&installArtificialPart(p.health,task.part,task.implant);
+  const success=outcome.kind==='success'&&installArtificialPart(p.health,task.part,task.implant,w.schemaVersion);
   if(success)commitArtificialRestitution273(w,restitution);
   delete p.surgeryRequest;reconcilePawnHealth(w,p);
   context.event(success?`${d.name} a posé la prothèse « ${ARTIFICIAL_PARTS[task.implant].label} » à ${p.name}.`:`La pose de la prothèse de ${p.name} a échoué (${outcome.kind}) ; les matériaux ont été utilisés et des soins peuvent être nécessaires.`);

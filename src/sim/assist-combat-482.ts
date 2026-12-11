@@ -1,3 +1,4 @@
+import {takeCombatDrug574} from './raider-gear-574.ts';
 import {assistGroupOf482,assistMayFight482} from './assist-colony-state-482.ts';
 import {distanceSquared} from './affiliation.ts';
 import {combatTarget,hostileCandidates,hostileTarget,activeCombatThreat,isAnimalTarget,type LivingTarget} from './combat-target.ts';
@@ -72,6 +73,8 @@ export function processAssistCombat482(w:World,p:Pawn,getBlocked:NavigationGrid,
  if(w.schemaVersion<482||!assistMayFight482(w,p))return false;
  const group=assistGroupOf482(w,p)!,defense=group.phase==='defend'?(group.defense??group.fallback):undefined;
  if(p.melee?.strike||p.shooting?.stance?.phase==='cooldown'){p.state='idle';return true;}
+ // Schema 574: HuntEnemiesIndividual heads with JobGiver_TakeCombatEnhancingDrug.
+ if(takeCombatDrug574(w,p,()=>true))return true;
  const weapon=equippedWeapon(w,p),queries=shootingQueries(w);
  const range=weapon?.weapon&&!p.equipmentDropPending&&queries.body(p).capacities.manipulation>0&&!wornShield396(w,p)?rangedWeaponProfile(weapon.item,weapon.weapon.quality)?.range??0:0;
  let t=p.tactics,target=t?.targetId?combatTarget(w,t.targetId):undefined;

@@ -31,14 +31,16 @@ test('the six wooden sites use the real installation guard and dispatch intent w
   }
 });
 
-test('healthy limbs, mismatched recipes and a missing parent cannot dispatch a replacement',()=>{
+test('mismatched recipes and a missing parent cannot dispatch a replacement; a healthy limb can from schema 574',()=>{
   const {world,pawn}=patient('left-hand'),send=actions();
-  expect(requestInspectedInstallation(pawn,'left-leg','peg-leg',send)).toBeTruthy();
   expect(requestInspectedInstallation(pawn,'left-hand','peg-leg',send)).toBeTruthy();
   pawn.health!.missing=[{part:'left-arm',bornAt:world.tick,tended:true}];
   const before=JSON.stringify(world);
   expect(requestInspectedInstallation(pawn,'left-hand','wooden-hand',send)).toBeTruthy();
   expect(send.install).not.toHaveBeenCalled();expect(JSON.stringify(world)).toBe(before);
+  // Core Recipe_InstallArtificialBodyPart replaces a present natural leg too.
+  expect(requestInspectedInstallation(pawn,'left-leg','peg-leg',send)).toBeUndefined();
+  expect(send.install).toHaveBeenCalledTimes(1);expect(JSON.stringify(world)).toBe(before);
 });
 
 test('stale clicks respect pending intent, administered anesthesia and existing colonist permissions',()=>{

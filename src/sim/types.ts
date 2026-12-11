@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 573 as const;
+export const SCHEMA_VERSION = 574 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -93,7 +93,11 @@ export interface Job extends Cell {mineVein?:true;  forbidden379?:true; tailorSt
   progress: number;
   escrow: Stock;
 }
-export interface Pawn extends Cell {serviceTask439?:import('./service-order-state-439.ts').ServiceTask439; paintTask438?:import('./surface-paint-state-438.ts').PaintTask438;  animalsReleased415?:true; /** Schema 351: the Strip job (strip-state-351.ts). */ strip351?:import('./strip-state-351.ts').StripTask351; /** Shared fixed catalogue: 1 novels allowed, 2 none; absent is the neutral default 1. */ readingPolicy295?:1|2; /** Schema 560: id in the shared reading policy registry (reading-policy-560.ts); absent is Core's default (first) policy. */ readingPolicy560?:number; firefoamTask290?:import('./firefoam-manual-290.ts').FirefoamManualTask290; shipCasketTask277?:import('./ship-casket-state-277.ts').ShipCasketTask277; shipCryptosleepHeldAt277?:number; hiveDefeatSuspendedTicks271?:number[]; cryptosleepHeldAt271?:number; cryptosleepTask?:import('./cryptosleep-state-271.ts').CryptosleepTask271; caravanRest?:import('./caravan-rest-state-266.ts').CaravanRestMark266; worldAffiliation259?:import("./world-affiliation-259.ts").WorldAffiliation259; prisonerHistory259?:import("./prisoner-state.ts").PrisonerState; nativeHuman?:import('./native-human-identity-256.ts').NativeHumanIdentity256; hiveDefeats?:number[];
+export interface Pawn extends Cell {
+  /** Schema 574: Pawn_MindState.lastTakeCombatEnhancingDrugTick and
+   * lastHarmTick (Core ticks), and a combat drug being taken from the
+   * inventory (raider-gear-574.ts). */
+  combatDrugAt574?:number; harmAt574?:number; combatDrugIngest574?:{pileId:number;progress:number};serviceTask439?:import('./service-order-state-439.ts').ServiceTask439; paintTask438?:import('./surface-paint-state-438.ts').PaintTask438;  animalsReleased415?:true; /** Schema 351: the Strip job (strip-state-351.ts). */ strip351?:import('./strip-state-351.ts').StripTask351; /** Shared fixed catalogue: 1 novels allowed, 2 none; absent is the neutral default 1. */ readingPolicy295?:1|2; /** Schema 560: id in the shared reading policy registry (reading-policy-560.ts); absent is Core's default (first) policy. */ readingPolicy560?:number; firefoamTask290?:import('./firefoam-manual-290.ts').FirefoamManualTask290; shipCasketTask277?:import('./ship-casket-state-277.ts').ShipCasketTask277; shipCryptosleepHeldAt277?:number; hiveDefeatSuspendedTicks271?:number[]; cryptosleepHeldAt271?:number; cryptosleepTask?:import('./cryptosleep-state-271.ts').CryptosleepTask271; caravanRest?:import('./caravan-rest-state-266.ts').CaravanRestMark266; worldAffiliation259?:import("./world-affiliation-259.ts").WorldAffiliation259; prisonerHistory259?:import("./prisoner-state.ts").PrisonerState; nativeHuman?:import('./native-human-identity-256.ts').NativeHumanIdentity256; hiveDefeats?:number[];
   marriageName506?:import('./marriage-name-506.ts').MarriageName506;
   stepsUntilClamor545?:number;
   lastSleepClamorCore545?:number;

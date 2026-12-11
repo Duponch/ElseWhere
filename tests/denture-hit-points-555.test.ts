@@ -16,7 +16,7 @@ import { ADDED_PART_MAP } from '../src/import/rimworld/map-pawns';
 import { surgeryCamp } from './helpers/surgery-v192';
 import { deconstructionCamp, fixtureBuilding } from './scenarios/deconstruction';
 import { asOldSchema } from './scenarios/old-schema';
-import type { Structure, World } from '../src/sim/types';
+import { SCHEMA_VERSION, type Structure, type World } from '../src/sim/types';
 
 const actor=(w:World,id:number)=>w.pawns.find(p=>p.id===id)!;
 const units=(w:World,item:string)=>w.piles.reduce((n,p)=>n+(p.item===item?p.quantity:0),0);
@@ -116,7 +116,7 @@ describe('schema 555: Core hit points above 200 on the five-point quantum', () =
     const at=(id:number)=>old.structures.find(t=>t.id===id)!;
     at(door.id).damage=271;at(bed.id).damage=216;
     const migrated=deserializeWorld(JSON.stringify(old));
-    expect(migrated.schemaVersion).toBe(555);
+    expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
     const after=(id:number)=>migrated.structures.find(t=>t.id===id)!;
     expect([after(door.id).damage,after(bed.id).damage,after(kept.id).damage]).toEqual([269,214,100]);
     expect(validateWorld(migrated)).toEqual([]);

@@ -149,12 +149,14 @@ test('request refusals and corrupted held/staged ledgers are rejected before cre
   const c=woodenSurgeryCamp(),w=c.world;
   for(const command of [
     {type:'surgery-install',pawnId:-1,part:c.part,implant:c.implant},
-    {type:'surgery-install',pawnId:c.patientId,part:'right-leg',implant:'peg-leg'},
     {type:'surgery-install',pawnId:c.patientId,part:'left-leg',implant:'wooden-hand'},
     {type:'surgery-install',pawnId:c.patientId,part:'head',implant:'peg-leg'},
   ] as unknown as Command[]){
     const before=serializeWorld(w);expect(applyCommand(w,command).ok).toBe(false);expect(serializeWorld(w)).toBe(before);
   }
+  // Schema 574: a healthy right leg may receive a peg leg (Core replaces it).
+  const healthy=deserializeWorld(serializeWorld(w));
+  expect(applyCommand(healthy,{type:'surgery-install',pawnId:c.patientId,part:'right-leg',implant:'peg-leg'} as unknown as Command).ok).toBe(true);
   collecting(c);const doctor=actor(w,c.doctorId);
   until(w,()=>doctor.surgery?.ingredients?.some(i=>i.stage==='held')===true);replay(w);
   const checkpoint=serializeWorld(w);

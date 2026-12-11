@@ -1,3 +1,4 @@
+import {noteHarm574} from './raider-gear-574.ts';
 import {toughDamage361} from './traits.ts';
 import {meleeDodgeOffset361,meleeHitOffset361} from './traits.ts';
 import {naturalArmor321,naturalArmorProtection321} from './natural-armor-321.ts';
@@ -97,7 +98,7 @@ export function strikeLivingTarget(w:World,attacker:LivingTarget,target:LivingTa
     options.surprise&&options.surpriseStun?Math.max(45,Math.round(options.surpriseStun*30)):meleeStunCore318(w.schemaVersion));
   else if(isMechanoidTarget(target))delayMechanoidImpact(w,target,core,stun);
   else {
-    if(outcome==='hit'){reconcilePawnHealth(w,target,undefined,true,false, target.visitor&&isAnimalTarget(attacker)&&!attacker.domestic&&!attacker.manhunter&&!attacker.hive?'unaffiliated':undefined);if(injured){if(target.assist482!==undefined)noteAssistHarm482(w,target,core);disturbance.damage(target,core,immobile);}}
+    if(outcome==='hit'){noteHarm574(w,target,core);reconcilePawnHealth(w,target,undefined,true,false, target.visitor&&isAnimalTarget(attacker)&&!attacker.domestic&&!attacker.manhunter&&!attacker.hive?'unaffiliated':undefined);if(injured){if(target.assist482!==undefined)noteAssistHarm482(w,target,core);disturbance.damage(target,core,immobile);}}
     applyBulletStagger(w,target,core,1);if(stun)applyMeleeStun(w,target,core);
     if(target.shooting?.stance?.phase==='aim'&&(w.schemaVersion<198||!isStunned(target,core)))cancelShooting(target);
   }

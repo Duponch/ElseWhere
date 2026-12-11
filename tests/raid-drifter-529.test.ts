@@ -107,7 +107,8 @@ test('a historical introduction keeps its unarmed fixed clothing through the old
 test('the ordinary tribal introduction brings one actual Penitent and designates them to fall alive',()=>{
  const baseline=calendarFixture();
  const spawn=(version:number,withTribalwear=false)=>{
-  for(let seed=1;seed<=24;seed++){
+  // Schema 574 adds the tech hediff draws: tribalwear stays rare (about 7 %).
+  for(let seed=1;seed<=96;seed++){
    const world=structuredClone(baseline);
    world.schemaVersion=version as World['schemaVersion'];
    world.tick=INTRO_RAID_TICK;

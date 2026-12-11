@@ -16,6 +16,7 @@ export type { ArtificialPart,ArtificialPartKind,ArtificialPartSite,WoodenPartKin
 
 /** V210 intentionally restores missing sites only. Replacing a healthy limb,
  * replacing/removing an implant and organ harvesting are separate operations. */
+export const WOODEN_ON_PRESENT_SCHEMA_574=574;
 export function woodenPartInstallReason(record:MedicalRecord|undefined,part:unknown,kind:unknown):string|undefined {
   if(!record||record.body!==undefined)return 'Cette prothèse est réservée à un corps humain.';
   if(record.death)return 'Cette personne est décédée.';
@@ -46,9 +47,11 @@ export function organHasAilment405(record:MedicalRecord,part:import('./body-defi
 }
 /** Industrial parts may replace a present root or its real missing marker.
  * The world transaction owns restitution of every displaced added root. */
-export function artificialPartInstallReason(record:MedicalRecord|undefined,part:unknown,kind:unknown):string|undefined {
-  // Primitive parts (wooden limbs, denture) restore a missing site only (V210).
-  if(isWoodenPartKind(kind)||kind==='denture')return woodenPartInstallReason(record,part,kind);
+export function artificialPartInstallReason(record:MedicalRecord|undefined,part:unknown,kind:unknown,version=0):string|undefined {
+  // Primitive parts (wooden limbs, denture) restored a missing site only
+  // (V210). Schema 574: Core installs them with Recipe_InstallArtificialBodyPart
+  // like any prosthesis, a present natural part being replaced.
+  if((isWoodenPartKind(kind)||kind==='denture')&&version<WOODEN_ON_PRESENT_SCHEMA_574)return woodenPartInstallReason(record,part,kind);
   if(!record||record.body!==undefined)return 'Cette prothèse est réservée à un corps humain.';
   if(record.death)return 'Cette personne est décédée.';
   if(!Number.isSafeInteger(record.tick)||record.tick<0)return 'Horloge médicale invalide.';
@@ -61,8 +64,8 @@ export function artificialPartInstallReason(record:MedicalRecord|undefined,part:
   const checked={...record};reconcileMedicalDeath(checked);if(checked.death)return 'Cette personne est décédée.';
   return undefined;
 }
-export function installArtificialPart(record:MedicalRecord,part:unknown,kind:unknown):boolean {
-  if(artificialPartInstallReason(record,part,kind)||!isArtificialPartSite(part)||!isArtificialPartKind(kind))return false;
+export function installArtificialPart(record:MedicalRecord,part:unknown,kind:unknown,version=0):boolean {
+  if(artificialPartInstallReason(record,part,kind,version)||!isArtificialPartSite(part)||!isArtificialPartKind(kind))return false;
   if(isNonReplacingImplant405(kind)){
     (record.artificialParts??=[]).push({part,kind,installedAt:record.tick});
     record.artificialParts.sort((a,b)=>BODY_INDEX[a.part]-BODY_INDEX[b.part]);

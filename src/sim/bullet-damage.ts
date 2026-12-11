@@ -1,3 +1,4 @@
+import {noteHarm574} from './raider-gear-574.ts';
 import {receiveShieldHit396} from './shield-belt-396.ts';
 import {toughDamage361} from './traits.ts';
 import { apparelProtection } from './apparel-protection.ts';
@@ -31,6 +32,7 @@ export function damageUnarmoredPawnWithBullet(world:World,pawn:Pawn,hit:Unarmore
   const impact=resolveUnarmoredBullet(pawn.health??createMedicalRecord(world.tick),tough===hit.damage?hit:{...hit,damage:tough},()=>healthRandom(randomState),protection.protect);
   if(!impact.selected){harm();return impact;}
   protection.commit();harm();world.rng=randomState.rng;pawn.health=impact.record;
+  noteHarm574(world,pawn,source?.core??effectiveCore297(world));
   if(pawn.assist482!==undefined&&impact.layers.length)noteAssistHarm482(world,pawn,source?.core??effectiveCore297(world));
   const deathSource=source&&notifyVisitorImpact389(world,pawn,tough,source.core,source.launcherKey,source.intendedKey);
   reconcilePawnHealth(world,pawn,undefined,true,false,deathSource);

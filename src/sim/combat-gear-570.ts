@@ -19,7 +19,8 @@ import {roundToInt} from './verse-rand.ts';
 import {backgroundSkillRefusal,violentWorkRefusal} from './colonist-backgrounds.ts';
 import {pawnBody} from './health-rules.ts';
 import {makeAssistRation490} from './assist-rations-490.ts';
-import {isCorePirateRole571,isRaidKind331,type CombatKind571} from './raid-factions-331.ts';
+import {RAID_KINDS_331,isCorePirateRole571,isRaidKind331,type CombatKind571} from './raid-factions-331.ts';
+import {RAIDER_GEAR_SCHEMA_574,drawCombatDrugs574,drawCoreImplant574,type CoreRandom574} from './raider-gear-574.ts';
 import {drawPirateApparel571,hasPirateApparel571,PIRATE_APPAREL_SCHEMA_571} from './assist-villager-apparel-53.ts';
 import {drawPirateWeapon571,hasPirateWeaponSet571,PIRATE_BIOCODE_CHANCE_571,PIRATE_WEAPONS_SCHEMA_571} from './pirate-weapons-571.ts';
 import {weaponCanBeBiocoded495} from './weapon-biocoding-495.ts';
@@ -65,10 +66,21 @@ export function combatGearPlan490(w:World,kind:string,drawn:boolean,apparelEnvir
   return {nativeApparel,closedWeapon,mercenaryWeapon,basicWeapon};
 }
 
+/** Core PawnKindDef of a combat kind (the four historical pirate roles
+ * are Core's Drifter, Thrasher, Scavenger and Pirate). */
+export const combatKindCore574=(kind:CombatKind571):string=>isRaidKind331(kind)?RAID_KINDS_331[kind].core:kind==='thrasher'?'Thrasher':kind==='scavenger'?'Scavenger':'Pirate';
+/** Value and Range(int,int) over a gear stream drawing Rand.Value. */
+export function coreRandom574(draw:()=>number):CoreRandom574 {
+  const integerValue=()=>Math.trunc(draw()*0x100000000)|0;
+  return {value:()=>Math.fround(draw()),integer:(min,max)=>max<=min?min:min+Math.abs(integerValue()%(max-min))};
+}
 /** GenerateGearFor on a body made without its apparel (when native) and
  * without its weapon (when drawn from a closed set). */
 export function equipCombatPawn490(w:World,made:{pawn:Pawn;piles:MaterialPile[];nextId:number},kind:CombatKind571,plan:CombatGearPlan490,roleWeapon:WeaponItem|undefined,rationDraw:()=>number,apparelEnvironment:VillagerApparelEnvironment53|undefined):void {
   const id=made.pawn.id,{nativeApparel,closedWeapon,mercenaryWeapon,basicWeapon}=plan;
+  // Schema 574: GenerateInitialHediffs (tech hediffs) precedes the gear.
+  const core=combatKindCore574(kind),random574=coreRandom574(rationDraw);
+  if(w.schemaVersion>=RAIDER_GEAR_SCHEMA_574)drawCoreImplant574(w,made.pawn,core,random574);
   // GenerateGearFor gives/postprocesses apparel, then inventory, then weapon.
   if(nativeApparel){
     const value=()=>Math.fround(rationDraw());
@@ -97,6 +109,8 @@ export function equipCombatPawn490(w:World,made:{pawn:Pawn;piles:MaterialPile[];
   const weaponIndex=made.piles.findIndex(item=>item.owner.type==='equipment');
   const ration=makeAssistRation490(kind,id,0,w.tick,rationDraw);
   if(ration)inventory.push(ration);
+  // Schema 574: GiveCombatEnhancingDrugs closes GenerateInventoryFor.
+  if(w.schemaVersion>=RAIDER_GEAR_SCHEMA_574)drawCombatDrugs574(w,made.pawn,core,random574,inventory);
   if(inventory.length){
     // The local gear constructor has no weapon-stream draw; reserve the
     // real inventory Things before its weapon, matching GenerateGearFor order.

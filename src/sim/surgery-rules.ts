@@ -72,7 +72,7 @@ export function surgeryInstallRequestReason(patient:Pawn,part:unknown,implant:un
   if(patient.age&&biologicalYears(patient.age)<(medical?3:18))return 'Le patient est trop jeune pour cette opération.';
   if(patient.state==='dead'||patient.health?.death)return 'Ce colon est décédé.';
   if(patient.health?.anesthetic&&!options.allowAnesthetic)return 'Attendre la disparition de l’anesthésie avant une nouvelle demande.';
-  return artificialPartAvailable273(implant,options.version??SCHEMA_VERSION)?artificialPartInstallReason(patient.health,part,implant):'Cette prothèse est indisponible dans ce schéma.';
+  return artificialPartAvailable273(implant,options.version??SCHEMA_VERSION)?artificialPartInstallReason(patient.health,part,implant,options.version??SCHEMA_VERSION):'Cette prothèse est indisponible dans ce schéma.';
 }
 export function surgeryRemoveRequestReason273(patient:Pawn,part:unknown,kind:unknown,options:Pick<SurgeryPatientOptions,'version'|'allowAnesthetic'>={}):string|undefined {
   const captiveRemoval=kind==='painstopper'&&(options.version??SCHEMA_VERSION)>=405&&secureCaptive405(patient);

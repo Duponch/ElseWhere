@@ -170,8 +170,9 @@ test('minimum ordinary budget makes one physical melee drifter with its drawn cl
   const id=world.raids!.active!.members[0]!;
   // The same ordinary incident now gives its Drifter a real Core weapon,
   // including its drawn initial condition, instead of a fixed pristine knife.
+  // Schema 574: its tech hediff chance is drawn first (GenerateInitialHediffs).
   expect(world.piles.find(p=>p.owner.type==='equipment'&&p.owner.pawnId===id)).toMatchObject({
-    item:'wood-club',weapon:{quality:'normal',hitPoints:31}});
+    item:'steel-knife',weapon:{quality:'normal',hitPoints:39}});
   expect(validateWorld(world)).toEqual([]);
   expect(deserializeWorld(serializeWorld(world))).toEqual(world);
 });

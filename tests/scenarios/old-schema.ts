@@ -271,6 +271,8 @@ function strip(value:unknown,version:number):void {
     if(o.recipe==='small-sculpture'||o.recipe==='large-sculpture'||o.recipe==='grand-sculpture'){delete filters.silver;delete filters.gold;delete filters.plasteel;delete filters.uranium;}
   }
   if(version<506){delete o.birthLastName506;delete o.marriageName506;}
+  // Schema 574: Pawn_MindState's combat drug and harm clocks.
+  if(version<574){delete o.harmAt574;delete o.combatDrugAt574;delete o.combatDrugIngest574;}
   if(version<NATIVE_STARTING_HUMAN_SCHEMA_496&&typeof o.name==='string'&&typeof o.nativeHuman==='object'&&o.nativeHuman!==null){
     const identity=o.nativeHuman as NativeHumanIdentity256;
     if(identity.startingName496===true){
