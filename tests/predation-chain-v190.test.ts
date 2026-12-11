@@ -13,6 +13,7 @@ import { WeightedSearch } from '../src/sim/weighted-search.ts';
 import { deserializeWorld, serializeWorld } from '../src/sim/serialization.ts';
 import type { Command, MaterialPile, World } from '../src/sim/types.ts';
 import { animal, body, predationCamp, replayPredation, untilPredation, validPredation } from './helpers/predation-v190-fixture.ts';
+import { allowCorpseByOrder579 } from './scenarios/corpse-permission-579.ts';
 
 const command = (w: World, c: Command) => expect(applyCommand(w, c), JSON.stringify(c)).toMatchObject({ ok: true });
 const amount = (w: World, item: MaterialPile['item']) => w.piles.filter(p => p.item === item).reduce((n, p) => n + p.quantity, 0);
@@ -116,6 +117,7 @@ test('a partially eaten corpse stays exclusive, then physical butchery uses only
   // Prepared hunger still opens the predator's <30% search, with a smaller deficit.
   animal(w, foxId).food = .16;
   untilPredation(w, () => !!body(w, preyId));
+  allowCorpseByOrder579(w, body(w, preyId)!.id); // Schema 579: the prey died outside the home area; the player allows it.
   const originalHealth = structuredClone(body(w, preyId)!.corpse!.health);
   const originalYield = corpseYield(body(w, preyId)!);
   untilPredation(w, () => animal(w, foxId).meal?.id === preyId);

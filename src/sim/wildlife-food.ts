@@ -1,3 +1,4 @@
+import {animalIgnoresForbiddenFood579} from './corpse-forbid-579.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {planAnimalBodyRetirement256} from './animal-body-retirement-256.ts';
 import {markResourceChanged,markResourceArrayChanged,closedResourceIdentityLookup} from './resource-mutation-journal.ts';
@@ -47,7 +48,9 @@ export const animalFoodPreference=(item:ItemId):number=>item==='kibble'?100:item
 // become animal food; prepared meals remain admissible under the existing rule.
 const herbivoreFoods:ReadonlySet<ItemId>=new Set(['nutrient-paste-meal','berries','rice','potato','corn','agave-fruit','simple-meal','fine-meal','vegetarian-fine-meal','carnivore-fine-meal','lavish-meal','vegetarian-lavish-meal','carnivore-lavish-meal','survival-meal','pemmican','legacy-portion']);
 const preparedFoods:ReadonlySet<ItemId>=new Set(['nutrient-paste-meal','simple-meal','fine-meal','vegetarian-fine-meal','carnivore-fine-meal','lavish-meal','vegetarian-lavish-meal','carnivore-lavish-meal','survival-meal','pemmican','legacy-portion']);
-export const animalPileFood=(world:World,a:WildAnimal,p:World['piles'][number]):boolean=>isAnimalSpecies256(a.species)
+// Schema 579: the colony's own animals leave the player's forbidden food alone.
+export const animalPileFood=(world:World,a:WildAnimal,p:World['piles'][number]):boolean=>!animalIgnoresForbiddenFood579(world,a,p)&&animalPileFoodBase(world,a,p);
+const animalPileFoodBase=(world:World,a:WildAnimal,p:World['piles'][number]):boolean=>isAnimalSpecies256(a.species)
   ?world.schemaVersion>=256&&animalItemDiet256(a,p.item,p.kind==='corpse',world.schemaVersion)===true&&(p.kind==='corpse'?p.corpse?corpseFresh(p,world.tick)&&corpsePartNutrition(p.corpse,'torso')>.001:edibleCorpse570(world,p):p.kind==='food')
   :p.item==='raw-fungus'?p.kind==='food'&&legacyAnimalFungus256(a.species,world.schemaVersion)
   :p.item==='hops'?world.schemaVersion>=265&&p.kind==='food'&&!animalSpecies(a.species).predator

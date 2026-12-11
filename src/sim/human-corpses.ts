@@ -1,3 +1,4 @@
+import {forbidPlacedCorpse579} from './corpse-forbid-579.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {appendPileEntries,filterPileEntries,pileById} from './pile-identity-directory.ts';
 import {terrainJournalReadOwner} from './terrain-read-scope.ts';
@@ -61,6 +62,8 @@ function materialize(w:World,p:Pawn,owner:MaterialOwner,view:TemperatureView):Ma
   if(!cell)return null;
   const pile:MaterialPile={id:w.nextId++,kind:'corpse',item:'human-corpse',quantity:1,owner,
     humanCorpse:{pawnId:p.id},...(body.damage?{damage:body.damage}:{}),rot:anchor(body.rot!,w.tick,rotRateAtTemperature(view.at(w,cell)))};
+  // Schema 579: placed on the ground at death, forbidden outside the home area.
+  if(owner.type==='ground')forbidPlacedCorpse579(w,pile,owner);
   appendPileEntries(w.piles,pile);body.pileId=pile.id;delete body.rot;delete markPileContentWrite379(body).damage;
   for(const actor of w.pawns)if(actor.burial?.bodyPawnId===p.id)actor.burial.corpseId=pile.id;
   // A weapon whose forced death drop was blocked stays attached to this body.

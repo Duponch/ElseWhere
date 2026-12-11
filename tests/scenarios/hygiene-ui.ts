@@ -4,6 +4,7 @@ import { reconcilePawnHealth } from '../../src/sim/health.ts';
 import { BLOOD_UNIT } from '../../src/sim/injury-rules.ts';
 import { advanceHumanCorpses } from '../../src/sim/human-corpses.ts';
 import { medicalCamp } from './health.ts';
+import { allowCorpsePiles579 } from './corpse-permission-579.ts';
 
 /** Explicit clinical preparation for grouped boundaries and native controls.
  * This is not the natural V88 colony and does not claim a played death. */
@@ -14,7 +15,9 @@ export function funeralFixture(blocked=false){
   if(blocked)addMaterial(w,'wood',1,{type:'ground',x:body.x,z:body.z},'wood');
   body.health=createMedicalRecord(w.tick);body.health.bloodLoss=BLOOD_UNIT;
   reconcileMedicalDeath(body.health);reconcilePawnHealth(w,body);
-  advanceHumanCorpses(w);refreshStock(w);return {w,actor,other,body};
+  // Schema 579: the body falls outside any home area and is forbidden, as in
+  // Core; this funeral stands for a player who has allowed it (Autoriser).
+  advanceHumanCorpses(w);allowCorpsePiles579(w);refreshStock(w);return {w,actor,other,body};
 }
 export function hygieneUiFixture(){
   const {w,actor,other,body}=funeralFixture();other.priorities.haul=0;

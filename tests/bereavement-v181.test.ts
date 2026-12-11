@@ -13,6 +13,7 @@ import { createPrisonerState } from '../src/sim/prisoner-state.ts';
 import { addSocialMemory,opinionOf } from '../src/sim/social-state.ts';
 import { medicalCamp } from './scenarios/health.ts';
 import { fixtureBuilding } from './scenarios/deconstruction.ts';
+import { allowCorpseByOrder579 } from './scenarios/corpse-permission-579.ts';
 import type { Pawn,Structure,World } from '../src/sim/types.ts';
 
 function directedOpinion(observer:Pawn,other:Pawn,value:number,tick:number):void {
@@ -125,6 +126,7 @@ test('a physical burial preserves the thought and its original death identity',(
   carrier.priorities.haul=1;observer.priorities.haul=0;
   directedOpinion(observer,deceased,20,world.tick);kill(world,deceased);advanceHumanCorpses(world);
   const corpseId=deceased.body!.pileId!,grave=fixtureBuilding(world,'grave',25,16) as Structure;grave.grave=initialGrave();
+  allowCorpseByOrder579(world,corpseId); // Schema 579: died outside the home area, forbidden until allowed.
   expect(applyCommand(world,{type:'order-bury',pawnId:carrier.id,bodyPawnId:deceased.id,graveId:grave.id}).ok).toBe(true);
   for(let i=0;i<1600&&grave.grave.corpseId!==corpseId;i++)stepWorld(world);
   expect(grave.grave.corpseId).toBe(corpseId);

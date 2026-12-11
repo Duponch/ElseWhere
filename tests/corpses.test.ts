@@ -22,6 +22,7 @@ import { foodScore } from '../src/sim/food-selection';
 import { animalFoods,animalMealTarget } from '../src/sim/wildlife-food';
 import { validateFoodPolicies } from '../src/sim/food-policy-save';
 import type { World } from '../src/sim/types';
+import { allowCorpsePiles579 } from './scenarios/corpse-permission-579.ts';
 
 function field(){const w=medicalCamp();w.resources=[{id:w.nextId++,kind:'berries',x:10,z:10,amount:10,growth:1,growthTick:w.tick}];
   enableWildlife(w,1);Object.assign(w.wildlife!.animals[0]!,{x:10,z:10,food:.2,rest:1,nextDecision:w.tick+100});
@@ -45,6 +46,7 @@ test('corpse replacement waits for the physical fall and occupied floor, retaini
 test('ordinary transport carries the whole corpse, reserves storage, retains identity and replays an interrupted pickup exactly',()=>{
   for(const rotting of [false,true]){
   const w=field(),body=corpse(w),p=w.pawns[0]!,id=body.id;const snapshot=structuredClone(body.corpse);
+  expect(allowCorpsePiles579(w)).toBe(1); // Schema 579: an animal dead outside the home area is forbidden until allowed.
   if(rotting){setDeclaredSubsystemTick297(w,w.tick+CORPSE_ROT_TICKS);body.rot={progress:CORPSE_ROT_TICKS,atTick:w.tick};}
   expect(applyCommand(w,{type:'stockpile',x:15,z:15,enabled:true,filters:{food:false,wood:false,corpse:true}}).ok).toBe(true);
   p.priorities.haul=1;stepWorld(w);expect(p.haul?.phase).toBe('deliver');expect(body.owner).toEqual({type:'pawn',pawnId:p.id});expect(body.id).toBe(id);expect(p.haul?.carryPileId).toBe(id);

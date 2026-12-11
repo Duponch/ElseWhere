@@ -31,6 +31,7 @@ import { fixtureBuilding } from './scenarios/deconstruction.ts';
 import type { CookingOrder } from '../src/sim/order-types.ts';
 import type { ProductionContext } from '../src/sim/production-output.ts';
 import type { MaterialPile,Pawn,World,WorkType } from '../src/sim/types.ts';
+import { allowCorpsePiles579 } from './scenarios/corpse-permission-579.ts';
 
 /** Prepared references; actual collection, movement and production remain ordinary. */
 function camp(human=false){
@@ -53,6 +54,7 @@ function camp(human=false){
     animal.health.bloodLoss=BLOOD_UNIT;reconcileMedicalDeath(animal.health);
     reconcileAnimalHealth(w,animal);advanceCorpses(w);w.resources=[];corpse=w.piles.find(q=>q.corpse?.animalId===animal.id)!;bill.filters['hare-corpse']=true;
   }
+  allowCorpsePiles579(w); // Schema 579: dead outside the home area; the player has allowed the body.
   refreshStock(w);return {w,p,other,station,bill,corpse};
 }
 function until(w:World,done:()=>boolean,max=800){for(let i=0;i<max&&!done();i++)stepWorld(w);expect(done(),`Cremation transition at ${w.tick}`).toBe(true);expect(validateWorld(w)).toEqual([]);}

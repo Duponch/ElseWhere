@@ -1,3 +1,5 @@
+import {corpseForbidActive579} from './corpse-forbid-579.ts';
+import {materialAllowedForPlayer256} from './material-permission-256.ts';
 import {noteSarcophagusBurial561} from './sarcophagus-561.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {orderedTargetClaimant378} from './order-types.ts';
@@ -50,6 +52,8 @@ export function burialReason(w:World,actor:Pawn,body:Pawn|undefined,continuing=f
     :actor.interruptedCargo?'La cargaison doit être déposée avant l’inhumation.'
     :!body||body.state!=='dead'||!body.health?.death||body.body?.lostAt!==undefined?'Cette personne ne possède pas de dépouille disponible.'
     :pile&&pile.owner.type!=='ground'&&!(continuing&&pile.owner.type==='pawn'&&pile.owner.pawnId===actor.id)?'Cette dépouille est déjà transportée ou inhumée.'
+    // Schema 579: a forbidden corpse is not hauled to a grave (HaulAIUtility).
+    :pile&&pile.owner.type==='ground'&&corpseForbidActive579(w)&&!materialAllowedForPlayer256(pile)?'Cette dépouille est interdite.'
     :burialClaim(w,body.id,actor.id)||pile&&reservedSource(w,pile.id,actor.id)>0?'Cette dépouille est déjà réservée.'
     :!pile&&w.piles.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===body.id)?'La cargaison du défunt doit d’abord être déposée.'
     :undefined);

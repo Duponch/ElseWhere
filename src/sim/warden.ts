@@ -1,4 +1,7 @@
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
+import {reservedServiceCells} from './service-reservations.ts';
+import {isBedKind} from './bed-kinds.ts';
+import {footprintCells} from './definitions.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
 import {executionTaskValid364,executionWanted364,processExecution364} from './execute-release-364.ts';
 import {notePopulationGain320} from './population-intent-320.ts';
@@ -66,8 +69,18 @@ export function wardenWanted(world:World,actor:Pawn):boolean {
 }
 function foodSpot(world:World,actor:Pawn,patient:Pawn,item:World['piles'][number]['item'],quantity:number,reach:Reachability,map:RoomTopology):Cell|undefined {
   const room=prisonRoom(world,patient,map);if(!room)return;
+  // Schema 579 (Core SpotToStandDuringJob: pawnDestinationReservationManager):
+  // never a cell another pawn holds for its own service or bed, nor a bed
+  // cell, where a sleeper lies down; before, the warden could walk onto the
+  // prisoner's own sleeping spot and the save became impossible.
+  let held:{reserved:Set<number>;beds:Set<number>}|undefined;
+  const free=(c:Cell)=>{
+   if(Number(world.schemaVersion)<579)return true;
+   held??={reserved:reservedServiceCells(world,actor.id),beds:new Set(world.structures.filter(s=>isBedKind(s.kind)).flatMap(s=>footprintCells(s).map(f=>f.z*world.width+f.x)))};
+   const i=c.z*world.width+c.x;return !held.reserved.has(i)&&!held.beds.has(i);
+  };
   return nearbyGround(world,patient,5).find(c=>allowedAreaAllows(world,actor,c)&&prisonRoom(world,c,map)?.id===room.id&&!groundPile(world,c)&&groundCapacity(world,c,item,actor.id)>=quantity
-    &&!world.pawns.some(p=>p!==actor&&p.ward?.kind==='food'&&same(p.ward.spot,c))&&routeToCell(world,c,reach)!==null);
+    &&!world.pawns.some(p=>p!==actor&&p.ward?.kind==='food'&&same(p.ward.spot,c))&&free(c)&&routeToCell(world,c,reach)!==null);
 }
 /** With `search` (schema 301 family), each giver takes its prisoners in
  * RimWorld's order (region search from the warden, then straight-line

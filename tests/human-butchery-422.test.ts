@@ -13,6 +13,7 @@ import {moodThoughts} from '../src/sim/mood.ts';
 import {newApparelState} from '../src/sim/apparel-rules.ts';
 import {asNumberOnly,asOldSchema} from './scenarios/old-schema.ts';
 import type {World} from '../src/sim/types';
+import {allowCorpsePiles579} from './scenarios/corpse-permission-579.ts';
 
 const prior=421;
 function camp(){
@@ -22,6 +23,7 @@ function camp(){
  cook!.x=3;cook!.z=4;cook!.priorities.cook=1;cook!.skills.cooking={level:8,xp:0,dailyXp:0,passion:1};
  deceased!.x=5;deceased!.z=4;deceased!.health=createMedicalRecord(w.tick);deceased!.health.bloodLoss=BLOOD_UNIT;
  reconcileMedicalDeath(deceased!.health);reconcilePawnHealth(w,deceased!);advanceHumanCorpses(w);
+ allowCorpsePiles579(w); // Schema 579: dead outside the home area; the player has allowed the body.
  expect(applyCommand(w,{type:'designate',kind:'butcher-spot',x:8,z:8}).ok).toBe(true);
  const station=w.structures.find(s=>s.kind==='butcher-spot')!;
  expect(applyCommand(w,{type:'bill-add',structureId:station.id}).ok).toBe(true);

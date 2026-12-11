@@ -20,6 +20,7 @@ import type {NativePage,NativeUiActions,NativeUiState} from '../src/ui3d/native-
 import {medicalCamp,controlledInjury} from './scenarios/health';
 import {prisonerUiFixture} from './scenarios/prison-camp';
 import {asNumberOnly,asOldSchema} from './scenarios/old-schema';
+import {allowCorpseByOrder579,allowCorpsePiles579} from './scenarios/corpse-permission-579';
 
 vi.mock('../src/ui/pawn-portrait', () => ({portraitDataUrl:()=>'data:image/svg+xml,%3Csvg/%3E',portraitExpressionOf:()=>'awake'}));
 
@@ -47,6 +48,9 @@ function camp(){
 const owned=(w:World,id:number)=>w.piles.filter(p=>(p.owner.type==='apparel'||p.owner.type==='inventory'||p.owner.type==='equipment')&&p.owner.pawnId===id);
 const census=(w:World)=>w.piles.map(p=>[p.id,p.item,p.quantity]).sort((a,b)=>Number(a[0])-Number(b[0]));
 const near=(a:{x:number;z:number},b:{x:number;z:number})=>Math.abs(a.x-b.x)+Math.abs(a.z-b.z)<=12;
+// Schema 579 (Core Pawn.Kill): the raider's body falls outside the home area
+// and is forbidden; a hauler strips it only once the player allows it.
+const allowBody=(w:World)=>{if(!w.piles.some(p=>p.kind==='corpse'))stepWorld(w);expect(allowCorpsePiles579(w)).toBe(1);};
 
 test('a hauler strips a corpse: real reservation, walk, contact, 60 Core ticks, items on the ground with the corpse flag, same ids and counts',()=>{
  const {w,hauler,target,shirt,pants,meals}=camp();
@@ -58,6 +62,7 @@ test('a hauler strips a corpse: real reservation, walk, contact, 60 Core ticks, 
  // the body at death, forbidden outside the home area; the strip moves the
  // worn garments only.
  expect(meals.owner.type).toBe('ground');expect(meals.forbidden).toBe(true);
+ expect(body.forbidden).toBe(true);allowCorpseByOrder579(w,body.id);expect(body.forbidden).toBeUndefined();expect(meals.forbidden).toBe(true);
  const before=census(w),next=w.nextId;
  // The Orders palette rectangle: one designation, the work giver then picks it up.
  expect(applyCommand(w,{type:'area',action:'strip',from:{x:10,z:10},to:{x:16,z:14}})).toEqual({ok:true,affected:1,skipped:34});
@@ -204,7 +209,7 @@ test('dead man’s apparel: Core stages by tainted count, Bloodlust nullifies, v
  expect(chooseApparelReplacement(DEFAULT_APPAREL_POLICY,[],[dirty,clean],'neutral',.05,true)).toMatchObject({candidateId:1});
  expect(chooseApparelReplacement(DEFAULT_APPAREL_POLICY,[],[dirty],'neutral',.05,true)).toMatchObject({candidateId:2});
  // Played: a colonist wears the shirt stripped from a corpse.
- const c=camp();controlledInjury(c.w,c.target,'heart',15000);
+ const c=camp();controlledInjury(c.w,c.target,'heart',15000);allowBody(c.w);
  ok(c.w,{type:'strip-designate',targetId:c.target.id,enabled:true});
  until(c.w,()=>c.shirt.owner.type==='ground',400);
  ok(c.w,{type:'order-equipment',pawnId:c.hauler.id,itemId:c.shirt.id,action:'wear',queue:false});
@@ -213,7 +218,7 @@ test('dead man’s apparel: Core stages by tainted count, Bloodlust nullifies, v
 });
 
 test('save and reload with a pending designation and a job in progress continue identically',()=>{
- const {w,hauler,target}=camp();controlledInjury(w,target,'heart',15000);
+ const {w,hauler,target}=camp();controlledInjury(w,target,'heart',15000);allowBody(w);
  ok(w,{type:'strip-designate',targetId:target.id,enabled:true});
  const pending=deserializeWorld(serializeWorld(w));expect(pending.strip351).toEqual(w.strip351);
  until(w,()=>hauler.strip351?.phase==='strip',300);stepWorld(w,2);valid(w);
@@ -262,6 +267,22 @@ test('right-click order, drafted or not, inspector gizmos on the pawn and the co
  void other;
 });
 
+test('schema 579: the Strip order allows a forbidden body (FloatMenuOptionProvider_Strip); forbidden again on the way, an undrafted colonist stops, a drafted one does not care',()=>{
+ const {w,hauler,target}=camp();controlledInjury(w,target,'heart',15000);stepWorld(w);valid(w);
+ const body=w.piles.find(p=>p.humanCorpse?.pawnId===target.id)!;expect(body.forbidden).toBe(true);
+ expect(queryOrderOptions(w,hauler.id,{x:target.x,z:target.z}).find(o=>o.stripTargetId===target.id)?.enabled).toBe(true);
+ ok(w,{type:'order-strip',pawnId:hauler.id,targetId:target.id});expect(body.forbidden).toBeUndefined();
+ expect(hauler.strip351).toMatchObject({targetId:target.id,forced:true,phase:'approach'});
+ // Goto toil, FailOnDespawnedNullOrForbidden: the undrafted colonist cares.
+ ok(w,{type:'area',action:'forbid',from:{x:target.x,z:target.z},to:{x:target.x,z:target.z}});expect(body.forbidden).toBe(true);
+ until(w,()=>!hauler.strip351,40);expect(owned(w,target.id).length).toBeGreaterThan(0);
+ // Drafted (Core CaresAboutForbidden is false), forbidding it on the way changes nothing.
+ ok(w,{type:'draft',pawnIds:[hauler.id],enabled:true});
+ ok(w,{type:'order-strip',pawnId:hauler.id,targetId:target.id});expect(body.forbidden).toBeUndefined();
+ ok(w,{type:'area',action:'forbid',from:{x:target.x,z:target.z},to:{x:target.x,z:target.z}});
+ until(w,()=>owned(w,target.id).length===0,300);expect(body.forbidden).toBe(true);
+});
+
 test('below 351 nothing changes: commands refused, no option, no thought; migration 350 → 351 by number only',()=>{
  const {w,hauler,target}=camp();controlledInjury(w,target,'heart',15000);
  const raw=serializeWorld(w),migrated=deserializeWorld(asOldSchema(raw,350));
@@ -269,7 +290,7 @@ test('below 351 nothing changes: commands refused, no option, no thought; migrat
  // A 350 save holding a designation or a strip job is refused.
  ok(w,{type:'strip-designate',targetId:target.id,enabled:true});
  expect(()=>deserializeWorld(asOldSchema(serializeWorld(w),350))).toThrow();
- until(w,()=>!!hauler.strip351,40);
+ allowBody(w);until(w,()=>!!hauler.strip351,40);
  const busy=JSON.parse(serializeWorld(w)) as {strip351?:unknown};delete busy.strip351;
  expect(()=>deserializeWorld(asOldSchema(JSON.stringify(busy),350))).toThrow();
 

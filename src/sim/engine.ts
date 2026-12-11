@@ -1,3 +1,4 @@
+import {corpseForbidActive579} from './corpse-forbid-579.ts';
 import {expandHomeAroundBuilding578,expandHomeAroundFrame578,expandHomeAroundZoneCells578} from './auto-home-578.ts';
 import {applyAutoHomeMode578} from './auto-home-578.ts';
 import {reactorReadyLetters565} from './ship-end-letters-565.ts';
@@ -2054,7 +2055,9 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     advanceParty292(world,getLight().topology);
     if(world.roofing)reconcileRoofJobs(world,roofs);
     reconcileFires(world);reconcilePowerFlicks(world);reconcilePower(world);reconcileOrders(world);syncCarriedAnimals(world);reconcileAnimalRescues(world);reconcileAnimalRest(world);reconcileWildlife(world);advanceCorpses(world,thermal);advanceMechanoidCorpses(world);reconcileDomesticWork(world);advanceHumanCorpses(world);reconcileBurials(world);reconcileCommercialOnMap(world);
-    if(world.hunting)world.hunting.targets=world.hunting.targets.filter(id=>world.wildlife?.animals.some(a=>a.id===id&&a.state!=='dead')||world.pawns.some(p=>p.hunting?.animalId===id));
+    // Schema 579: a dead body still waiting to become a corpse keeps its Hunt
+    // designation, which keeps that corpse allowed when it is placed.
+    if(world.hunting)world.hunting.targets=world.hunting.targets.filter(id=>world.wildlife?.animals.some(a=>a.id===id&&(a.state!=='dead'||corpseForbidActive579(world)))||world.pawns.some(p=>p.hunting?.animalId===id));
     reconcileStrip351(world);reconcilePaint438(world);reconcileService439(world);
     // Death is captured before an active traveller becomes an immutable archive.
     if(world.schemaVersion>=236)advanceMinifiedTrees(world);

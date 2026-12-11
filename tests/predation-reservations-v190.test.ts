@@ -3,6 +3,7 @@ import { applyCommand, stepWorld } from '../src/sim/engine.ts';
 import { reservedSource, addGroundMaterial, refreshStock } from '../src/sim/materials.ts';
 import type { World } from '../src/sim/types.ts';
 import { animal, body, predationCamp, replayPredation, untilPredation, validPredation } from './helpers/predation-v190-fixture.ts';
+import { allowCorpseByOrder579 } from './scenarios/corpse-permission-579.ts';
 
 function storage(w: World, x: number, z: number, corpse: boolean) {
   expect(applyCommand(w, { type: 'stockpile', enabled: true, x, z,
@@ -19,6 +20,7 @@ test.each(['approach', 'eating'] as const)('automatic hauling respects the whole
   if (phase === 'eating') untilPredation(w, () => animal(w, foxId).state === 'eating');
   else expect(animal(w, foxId).state).toBe('moving');
   const corpse = body(w, preyId)!, medical = structuredClone(corpse.corpse!.health), originalItem = corpse.item;
+  allowCorpseByOrder579(w, corpse.id); // Schema 579: the prey died outside the home area; the player allows it.
   const zone = storage(w, 22, 18, true), worker = w.pawns[0]!;
   expect(reservedSource(w, preyId)).toBe(1);
   expect(applyCommand(w, { type: 'priority', pawnId: worker.id, work: 'haul', value: 1 }).ok).toBe(true);

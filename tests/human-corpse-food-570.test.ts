@@ -13,6 +13,7 @@ import {humanCorpsePartNutrition570} from '../src/sim/corpse-food-570.ts';
 import {animal,predationCamp} from './helpers/predation-v190-fixture.ts';
 import {asNumberOnly,asOldSchema} from './scenarios/old-schema.ts';
 import {SCHEMA_VERSION,type MaterialPile,type Pawn,type World} from '../src/sim/types.ts';
+import {allowCorpsePiles579} from './scenarios/corpse-permission-579.ts';
 
 // Declared camp: three colonists, no food at all. One dies of blood loss and
 // his body is materialized by the real corpse step; another is declared
@@ -24,6 +25,7 @@ function camp(version:number=SCHEMA_VERSION){
  for(const p of w.pawns){p.hunger=100;p.rest=100;p.schedule.fill('work');for(const key of Object.keys(p.priorities))p.priorities[key as keyof typeof p.priorities]=0;}
  deceased.x=7;deceased.z=4;deceased.health=createMedicalRecord(w.tick);deceased.health.bloodLoss=BLOOD_UNIT;
  reconcileMedicalDeath(deceased.health);reconcilePawnHealth(w,deceased);advanceHumanCorpses(w);
+ allowCorpsePiles579(w); // Schema 579: dead outside the home area; the player has allowed the body.
  eater.x=3;eater.z=4;eater.hunger=0;eater.needCooldown=0;eater.planCooldown=0;
  eater.health??=createMedicalRecord(w.tick);eater.health.malnutrition=Math.round(.5*MALNUTRITION_UNIT);
  other.x=12;other.z=12;

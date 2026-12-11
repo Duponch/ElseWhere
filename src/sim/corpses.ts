@@ -1,4 +1,5 @@
 import {appendPileEntries} from './pile-identity-directory.ts';
+import {animalCorpseStaysAllowed579,forbidPlacedCorpse579} from './corpse-forbid-579.ts';
 import {nativeAnimalAnatomy256} from './native-animal-anatomy-256.ts';
 import {noteBondedAnimalDeaths350} from './mood-pool-memories-350.ts';
 import {toxicCorpseRot256} from './toxic-victim-256.ts';
@@ -122,6 +123,8 @@ export function advanceCorpses(w:World,layout?:ThermalLayout):void {
     a.corpseRot=thermalAnchor(a.corpseRot??toxicCorpseRot256(a.health,{progress:0,atTick:w.tick}),w.tick,rotRateAtTemperature(view.at(w,a)));
     const pile=corpsePile(a,{type:'ground',x:a.x,z:a.z},a.corpseRot,w.schemaVersion);
     if((a.motion?.end??0)>w.tick||w.piles.length>=32768||groundCapacity(w,a,pile)<1)continue;
+    // Schema 579: forbidden outside the home area unless hunted or to slaughter.
+    if(!animalCorpseStaysAllowed579(w,a))forbidPlacedCorpse579(w,pile,a);
     appendPileEntries(w.piles,pile);
     removed.add(a.id);
     releaseBodyTargets(w,a.id);

@@ -237,7 +237,10 @@ export function processStrip351(w:World,pawn:Pawn,context:NeedContext):boolean {
  // FailOnDespawnedOrNull, FailOnAggroMentalState, FailOn(!CanBeStrippedByColony), reservation.
  if(!t||t.pawn===pawn||stripRefusal351(w,t)||isAggressiveCrisis(t.pawn.mental)||stripTargetClaimed351(w,t.pawn.id,pawn.id))return cancel();
  // Goto toil: FailOnDespawnedNullOrForbidden; the allowed area forbids too.
- if(task.phase==='approach'&&!task.forced&&t.pile&&!materialAllowedForPlayer256(t.pile))return cancel();
+ // Core CaresAboutForbidden: only a drafted colonist ignores it (schema 579;
+ // before, any forced order did). The order itself allows the body, as the
+ // Strip float option does; forbidden again on the way, an undrafted one stops.
+ if(task.phase==='approach'&&(Number(w.schemaVersion)>=579?!pawn.draft:!task.forced)&&t.pile&&!materialAllowedForPlayer256(t.pile))return cancel();
  if(allowedAreaReason(w,pawn,t.cell))return cancel();
  const settled=pawn.moveCooldown===0&&!(pawn.motion&&pawn.motion.end>w.tick);
  const contact=settled&&(pawn.x===t.cell.x&&pawn.z===t.cell.z||adjacent(pawn,t.cell));
