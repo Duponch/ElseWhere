@@ -47,3 +47,7 @@ Garde du lot (`node scripts/perf-guard.mjs`, Yes, référence fixe, alternance A
 - Conservation de la nourriture de `simulation.test.ts` (colonie 42, 10 unités non comptées au tick 2 736), rouge déjà au schéma 578 : enquête en cours, défaut du jeu ou oracle à établir.
 - Équipement Core des naissances restantes (captif qui veut rejoindre, quêtes, caravanes étrangères, colons de départ) et âges de génération propres à chaque type : étude en cours pour le lot suivant.
 - `habitat-apparel-natural` : joueur scripté (un blessé meurt sans soins après le 23ᵉ raid), inchangé.
+
+## Publication
+
+Publié le 11 décembre à la demande de Saf : commit `88f83beb0`, déploiement Cloudflare `e81d6681` à la place de `0efb0bfb`, copie propre par `git archive`, typage et build verts, 80 contrôles d’octets identiques sur le site et sur le déploiement.
