@@ -13,6 +13,10 @@ import {CARAVAN_FAMILY_BY_DEF_332,CARAVAN_GUARDS_332,CARAVAN_MAX_MEMBERS_332,CAR
   caravanApparel332,caravanGuardPoints332,chooseCaravanGuards332,drawCaravanTraderKind332,generateCaravanStock332} from './trader-caravans-332.ts';
 import type {ForeignRoster261} from './caravan-foreign-roster-261.ts';
 import type {MaterialPile,Pawn,World} from './types.ts';
+import {CIVILIAN_GEAR_SCHEMA_575} from './trader-kinds-575.ts';
+import {equipCivilian575} from './civilian-gear-575.ts';
+import {combatApparelEnvironment490} from './combat-gear-570.ts';
+import type {VillagerApparelEnvironment53} from './assist-villager-apparel-53.ts';
 
 /** Schema 338: Core IncidentWorker_CaravanMeeting generates the met caravan
  * with PawnGroupKindDefOf.Trader, the faction's caravanTraderKinds (drawn by
@@ -30,7 +34,7 @@ export function draftCaravanMeetingRoster338(w:World,factionId:number,random:{rn
  const kind=drawCaravanTraderKind332(family,populationIntent320(w),draw);if(!kind)return null;
  const trader=CARAVAN_TRADERS_332[family],guards=chooseCaravanGuards332(caravanGuardPoints332(draw)-trader.cost,family,draw);
  const count=1+guards.length;if(count>CARAVAN_MAX_MEMBERS_332||!Number.isSafeInteger(w.nextId+count*4))return null;
- const label=CARAVAN_TRADER_KINDS_332[kind].label,apparel=caravanApparel332(family),people:Pawn[]=[],items:MaterialPile[]=[];let nextId=w.nextId;
+ const label=CARAVAN_TRADER_KINDS_332[kind].label,apparel=caravanApparel332(family),people:Pawn[]=[],items:MaterialPile[]=[];let nextId=w.nextId,environment575:VillagerApparelEnvironment53|undefined;
  for(let i=0;i<count;i++){
   const guard=i?guards[i-1]!:undefined,name=guard?CARAVAN_GUARDS_332[guard].label:label.charAt(0).toUpperCase()+label.slice(1);
   const p=startingPawn(nextId++,`${name} ${w.nextId}.${i+1}`,0,0,0,55,w.seed,w.tick,w.schemaVersion);
@@ -40,6 +44,13 @@ export function draftCaravanMeetingRoster338(w:World,factionId:number,random:{rn
   for(const key of Object.keys(p.priorities) as (keyof Pawn['priorities'])[])p.priorities[key]=0;
   generateBornBackground(w,p,w.seed,!!guard,!guard,{kind:guard?CARAVAN_GUARDS_332[guard].core:trader.core});giveBornTraits361(w,p,false,w.seed,guard?CARAVAN_GUARDS_332[guard].core:trader.core);
   people.push(p);
+  if(w.schemaVersion>=CIVILIAN_GEAR_SCHEMA_575){
+   // Schema 575: GenerateGearFor of each kind, then the trader's wares.
+   const gear=equipCivilian575(w,p,guard??(family==='tribe'?'tribal-trader':'town-trader'),nextId,draw,environment575??=combatApparelEnvironment490(w));
+   items.push(...gear.piles);nextId=gear.nextId;
+   if(!guard){const stock=generateCaravanStock332(random.rng,p.id,nextId,w.tick,kind,w.schemaVersion);items.push(...stock.piles);nextId=stock.nextId;random.rng=stock.rng;}
+   continue;
+  }
   items.push({id:nextId++,kind:'apparel',item:apparel,quantity:1,owner:{type:'apparel',pawnId:p.id},apparel:newApparelState(apparel,undefined,w.schemaVersion)});
   // Schema 340: Gun-tagged Core kinds draw their gun, as in visitors.ts.
   const fixedWeapon=guard?CARAVAN_GUARDS_332[guard].weapon:trader.weapon,coreKind=guard?CARAVAN_GUARDS_332[guard].core:trader.core;

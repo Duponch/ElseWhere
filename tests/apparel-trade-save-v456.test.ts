@@ -24,7 +24,9 @@ function garment279(w:World,pawnId:number,item:'cloth-parka'|'plainleather-shirt
 }
 function historical278(w:World):World {return JSON.parse(asPreparedLegacyClockFixture(serializeWorld(w),278)) as World;}
 function preparedVisitor279(){
- const f=visitorTradeFixture();
+ // Projected to 278: the visit is born as schema 574 made it (a shirt), its
+ // schema 575 Core gear holds items unknown to such an old save.
+ const f=visitorTradeFixture(1,574);
  // The historical helper prepares the opportunity date directly. This new
  // save/control fixture declares its deterioration frontier at that same date;
  // it does not simulate elapsed days, change RNG or repair a loaded campaign.

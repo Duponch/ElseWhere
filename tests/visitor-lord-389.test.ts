@@ -4,7 +4,8 @@ import {stepWorld} from '../src/sim/engine';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization';
 import {BLOOD_UNIT} from '../src/sim/injury-rules';
 import {reconcilePawnHealth} from '../src/sim/health';
-import {advanceVisitors,arriveTraderCaravan332,enableVisitors,groupProfiles,processVisitor,visitorGroupDanger} from '../src/sim/visitors';
+import {advanceVisitors,arriveTraderCaravan332,enableVisitors,processVisitor,visitorGroupDanger} from '../src/sim/visitors';
+import {peacefulRoster575} from '../src/sim/civilian-gear-575';
 import {INTRO_VISITOR_TICK,visitorRandom} from '../src/sim/visitor-state';
 import {notifyVisitorHarm384} from '../src/sim/visitor-hostility-384';
 import {controlledInjury} from './scenarios/health';
@@ -23,7 +24,8 @@ function twoVisitors():World {
   enableVisitors(w,true);
   for(let seed=1;;seed++){
     const draw={rng:seed};
-    if(groupProfiles(draw,40+Math.floor(visitorRandom(draw)*60)).length===2){w.visitors!.rng=seed;break;}
+    // Schema 575: the Core Peaceful roster (one councilman at most).
+    if(peacefulRoster575('outlander',draw,40+Math.floor(visitorRandom(draw)*60)).length===2){w.visitors!.rng=seed;break;}
   }
   w.tick=INTRO_VISITOR_TICK;
   if(w.corePathBudget297)w.corePathBudget297.tick=w.tick;
@@ -133,7 +135,8 @@ test('without a local target, a defense review leaves the departure route availa
 });
 
 test('migration keeps the exact previous visit and rejects future lord duties on a 388 save',()=>{
-  const {world:w}=visitorTradeFixture(),serialized=serializeWorld(w);
+  // Schema 575 visitors wear gear unknown to 388: project a 574 visit.
+  const {world:w}=visitorTradeFixture(1,574),serialized=serializeWorld(w);
   const legacy=asOldSchema(serialized,388),old=JSON.parse(legacy);
   expect(deserializeWorld(legacy)).toEqual(numberOnlyWorld(old));
   old.visitors.groups[0].lord389={};

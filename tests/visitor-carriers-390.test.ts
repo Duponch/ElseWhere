@@ -16,12 +16,16 @@ import {orbitalItemRefusal338} from '../src/sim/orbital-trade-338';
 import {quoteOrbitalTrade} from '../src/sim/orbital-rules';
 import type {MaterialPile} from '../src/sim/types';
 
-function caravan(multiple=false){
+function caravan(multiple=false,version?:number){
   for(let seed=0;seed<32;seed++){
     const w=deconstructionCamp(2,48);
+    // A projection to an older schema needs the gear its producer made.
+    const current=w.schemaVersion;
+    if(version!==undefined)(w as {schemaVersion:number}).schemaVersion=version;
     w.seed+=seed;
     enableVisitors(w);
-    if(!arriveTraderCaravan332(w))continue;
+    const arrived=arriveTraderCaravan332(w);(w as {schemaVersion:number}).schemaVersion=current;
+    if(!arrived)continue;
     const group=w.visitors!.groups[0]!;
     if(multiple&&(group.carrierIds390?.length??0)<2)continue;
     const trader=w.pawns.find(p=>p.visitor?.role==='trader')!;
@@ -37,7 +41,8 @@ test('real exotic storage preserves a charged psychic lance, its carrier and str
   const saved=serializeWorld(w);expect(deserializeWorld(saved)).toEqual(w);
   const admitted=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
   expect(admitted.status).toBe('applied');if(admitted.status==='applied')expect(admitted.world.piles.find(p=>p.id===cargo?.id)).toEqual(cargo);
-  const preceding=EXOTIC_STOCK_CARGO_SCHEMA_450-1,old=asOldSchema(saved,preceding);
+  // Schema 575 visitors wear gear unknown to the older schema: project a 574 caravan.
+  const preceding=EXOTIC_STOCK_CARGO_SCHEMA_450-1,old=asOldSchema(serializeWorld(caravan(true,574).w),preceding);
   expect(deserializeWorld(old)).toEqual(numberOnlyWorld(JSON.parse(old)));
   expect(()=>deserializeWorld(withHistoricalVersion(JSON.parse(saved),preceding))).toThrow(/apparel state for schema/i);
   const forged=JSON.parse(saved);forged.piles.find((p:MaterialPile)=>p.id===cargo!.id).apparel.charges416=3;

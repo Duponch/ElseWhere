@@ -1,5 +1,5 @@
 import { equippedWeapon } from './equipment-rules.ts';
-import { dropRetainingIdentity } from './ground-placement.ts';
+import { DEATH_PLACEMENT_SCHEMA_575,dropRetainingIdentity } from './ground-placement.ts';
 import { pawnBody } from './health-rules.ts';
 import type { MaterialPile,Pawn,World } from './types.ts';
 
@@ -18,7 +18,9 @@ export function dropIncapacitatedEquipment(world:World,pawn:Pawn,retry=false,wea
   // A weapon retained through a saturated death drop becomes body contents.
   // Moving the corpse must not retry a drop at the dead person's old position.
   if(world.schemaVersion>=226&&pawn.state==='dead'&&pawn.body?.pileId!==undefined)return;
-  if(dropRetainingIdentity(world,weapon,pawn)){
+  // Schema 575: the body takes the death cell first, the weapon lies near it.
+  const leaveDeathCell=world.schemaVersion>=DEATH_PLACEMENT_SCHEMA_575&&pawn.state==='dead'&&pawn.body?.pileId===undefined;
+  if(dropRetainingIdentity(world,weapon,pawn,false,leaveDeathCell)){
     weapon.weapon!.forbidden=true;delete pawn.equipmentDropPending;
     if(pawn.state==='downed'&&pawnBody(pawn).capacities.manipulation>0)pawn.droppedWeaponId=weapon.id;
   }else pawn.equipmentDropPending=true;

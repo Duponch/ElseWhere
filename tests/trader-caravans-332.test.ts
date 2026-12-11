@@ -269,8 +269,10 @@ test('on a real campaign the agenda is adopted at load and a faction caravan rou
   const def=defOf(w,caravan.factionId);
   expect(caravan.traderKind.startsWith(def.startsWith('Tribe')?'tribe-':'outlander-')).toBe(true);
   expect(relation(w,def).kind).not.toBe('hostile');
-  const trader=members.find(p=>p.visitor!.role==='trader')!,family=def.startsWith('Tribe')?'cloth-tribalwear':'cloth-shirt';
-  expect(w.piles.find(i=>i.owner.type==='apparel'&&i.owner.pawnId===trader.id)!.item).toBe(family);
+  // Schema 575: the Core trader wears its required headdress or bowler hat,
+  // which free warmth may replace by a tuque in the cold (AddFreeWarmthAsNeeded).
+  const trader=members.find(p=>p.visitor!.role==='trader')!,hat=def.startsWith('Tribe')?'-tribal-headdress':'-bowler-hat';
+  expect(w.piles.some(i=>i.owner.type==='apparel'&&i.owner.pawnId===trader.id&&(i.item.endsWith(hat)||i.item.endsWith('-tuque')))).toBe(true);
   expect(validateWorld(w)).toEqual([]);
   const saved=serializeWorld(w);expect(serializeWorld(deserializeWorld(saved))).toBe(saved);
   for(let i=0;i<300;i++)stepWorld(w);

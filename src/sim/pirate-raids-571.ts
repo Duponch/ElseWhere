@@ -28,7 +28,7 @@ export const pirateRoleCost571=(role:RaidRole):number=>isRaidKind331(role)?RAID_
 const leader=(role:RaidRole)=>isRaidKind331(role)&&RAID_KINDS_331[role].leader;
 const f=Math.fround;
 /** PawnWeightFactorByMostExpensivePawnCostFractionCurve (clamped SimpleCurve). */
-function costFractionWeight(fraction:number):number {
+export function costFractionWeight(fraction:number):number {
   const points:readonly (readonly [number,number])[]=[[.2,.01],[.3,.3],[.5,1]];
   if(fraction<=points[0]![0])return points[0]![1];
   for(let i=1;i<points.length;i++){const [x,y]=points[i]!;if(fraction<=x){const [px,py]=points[i-1]!;return f(py+(y-py)*(fraction-px)/(x-px));}}

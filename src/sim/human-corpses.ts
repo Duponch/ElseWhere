@@ -8,8 +8,9 @@ import { constructionRecipe,type ConstructionMaterial } from './construction-mat
 import { corpseStage } from './corpses.ts';
 import type {ConsumedPart} from './corpse-anatomy.ts';
 import { rotAge,rotRateAtTemperature,type RotState } from './food-preservation.ts';
-import { groundCapacity } from './ground-placement.ts';
+import { DEATH_PLACEMENT_SCHEMA_575,groundCapacity,groundPileCells,nearbyGround } from './ground-placement.ts';
 import { adjacent } from './pathfinding.ts';
+import { carrierOf } from './rescue-state.ts';
 import { TemperatureView } from './temperature.ts';
 import { ensureFireState } from './fire-rules.ts';
 import { neutralLossPlan } from './destruction-losses.ts';
@@ -99,7 +100,16 @@ export function advanceHumanCorpses(w:World,layout?:ThermalLayout):void {
   for(const p of w.pawns){
     if(p.state!=='dead'||!p.health?.death||p.body?.lostAt!==undefined)continue;
     const body=observe(w,p,view);
-    if(body.pileId===undefined&&groundCapacity(w,p,'human-corpse')>=1)materialize(w,p,{type:'ground',x:p.x,z:p.z},view);
+    if(body.pileId!==undefined)continue;
+    if(groundCapacity(w,p,'human-corpse')>=1)materialize(w,p,{type:'ground',x:p.x,z:p.z},view);
+    // Schema 575: GenPlace Direct, then Near: a full death cell no longer
+    // keeps the body from lying down on the nearest free ground.
+    // Only a body lying on its own ground cell that another pile fills moves;
+    // a carried or otherwise held body keeps waiting as before.
+    else if(w.schemaVersion>=DEATH_PLACEMENT_SCHEMA_575&&!carrierOf(w,p.id)&&groundPileCells(w).has(p.z*w.width+p.x)){
+      const occupied=groundPileCells(w),cell=nearbyGround(w,p).find(c=>!occupied.has(c.z*w.width+c.x)&&groundCapacity(w,c,'human-corpse')>=1);
+      if(cell){const from={x:p.x,z:p.z};p.x=cell.x;p.z=cell.z;if(!materialize(w,p,{type:'ground',...cell},view)){p.x=from.x;p.z=from.z;}}
+    }
   }
   updateHumanCorpseTemperatures(w,layout);
   for(const pile of w.piles){

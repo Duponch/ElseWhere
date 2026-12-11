@@ -171,11 +171,14 @@ export function planGroundPlacement(world: World, quantity: number, origin: Cell
   return quantity===0?result:null;
 }
 /** Retains identity, including an interrupted meal that will be reserved again. */
-export function dropRetainingIdentity(world: World, pile: MaterialPile, origin: Cell,deferShieldDetach=false): boolean {
+/** Schema 575: Pawn.Kill places the corpse on the death cell (GenPlace
+ * Direct, then Near) before DropAndForbidEverything drops the weapon near it. */
+export const DEATH_PLACEMENT_SCHEMA_575=575;
+export function dropRetainingIdentity(world: World, pile: MaterialPile, origin: Cell,deferShieldDetach=false,skipOrigin=false): boolean {
   const carrier=pile.owner.type==='pawn'?pile.owner.pawnId:undefined;
   const occupied=groundPileCells(world);
   const facts=world.structures.some(s=>s.shelf)?createGroundCapacityReader(world):undefined;
-  const cell=nearbyGround(world,origin).find(c=>!occupied.has(c.z*world.width+c.x)&&groundCapacity(world,c,pile,carrier,undefined,facts)>=pile.quantity);
+  const cell=nearbyGround(world,origin).find(c=>!(skipOrigin&&c.x===origin.x&&c.z===origin.z)&&!occupied.has(c.z*world.width+c.x)&&groundCapacity(world,c,pile,carrier,undefined,facts)>=pile.quantity);
   if(!cell) return false;
   if(!deferShieldDetach&&pile.item==='shield-belt'&&pile.owner.type==='apparel')stopWearingShield396(world,pile);
   assignPileOwner(pile,{type:'ground',...cell}); return true;

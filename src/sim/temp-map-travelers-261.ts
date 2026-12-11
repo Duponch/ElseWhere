@@ -27,6 +27,10 @@ import {generateBornBackground} from './background-generation.ts';
 import {newApparelState} from './apparel-rules.ts';
 import {freshRot} from './food-preservation.ts';
 import type {Cell,Pawn,MaterialPile,World} from './types.ts';
+import {CIVILIAN_GEAR_SCHEMA_575} from './trader-kinds-575.ts';
+import {civilianCore575,equipCivilian575,peacefulFighter575,peacefulLabel575,peacefulMinimum575,peacefulRoster575} from './civilian-gear-575.ts';
+import {combatApparelEnvironment490} from './combat-gear-570.ts';
+import {RAID_FAMILY_BY_DEF_331} from './raid-factions-331.ts';
 
 const EMPTY:ReadonlySet<number>=new Set();
 const peacefulDefs=new Set(['OutlanderCivil','OutlanderRough','TribeCivil','TribeRough','TribeSavage']);
@@ -148,16 +152,24 @@ export function admitTempMapTraveler261(w:World,points:number,random:{rng:number
  // ensureCanGenerateAtLeastOnePawn is projected through the already adopted
  // Peaceful local profile; its sole fighter minimum is60. The tribal roster
  // remains this same declared provisional producer, not a second points draw.
- const profiles=groupProfiles(draft,Math.max(60,budget));if(!profiles.length||!civilianAdmissionFits(w,profiles.length))return false;
- const id=(old?.serial??0)+1,pawns:Pawn[]=[],piles:MaterialPile[]=[];let nextId=w.nextId;
+ // Schema 575: the Peaceful group of the faction's own family (tribal
+ // travelers are tribal), each person born with the gear of its kind.
+ const def=w.worldFactions.factions.find(f=>f.id===factionId)?.def,family=w.schemaVersion>=CIVILIAN_GEAR_SCHEMA_575?RAID_FAMILY_BY_DEF_331[def!]:undefined;
+ const family575=family==='tribe'||family==='outlander'?family:undefined;
+ const kinds575=family575?peacefulRoster575(family575,draft,Math.max(peacefulMinimum575(family575),budget)):undefined;
+ const profiles=kinds575?kinds575.map(peacefulLabel575):groupProfiles(draft,Math.max(60,budget));if(!profiles.length||!civilianAdmissionFits(w,profiles.length))return false;
+ const id=(old?.serial??0)+1,pawns:Pawn[]=[],piles:MaterialPile[]=[],environment575=kinds575?combatApparelEnvironment490(w):undefined;let nextId=w.nextId;
  for(let i=0;i<profiles.length;i++){
   const p=startingPawn(nextId++,`${profiles[i]} ${id}.${i+1}`,arrival.entry.x,arrival.entry.z,0,55,w.seed,w.tick,w.schemaVersion);
   p.faction='outlanders';p.worldAffiliation259={revision:1,factionId,hostFactionId:null,guestStatus:'Guest'};p.foodPolicyId=w.foodPolicies[0]!.id;
   delete p.apparelPolicyId;delete p.apparelAutomation;delete p.nextApparelCheckAt;
   for(const value of Object.values(p.skills))if(typeof value==='object'){value.level=0;value.passion=0;}
-  generateBornBackground(w,p,w.seed,profiles[i]==='Garde',false,{violent:true});giveBornTraits361(w,p);
+  const kind575=kinds575?.[i];
+  generateBornBackground(w,p,w.seed,kind575?peacefulFighter575(kind575):profiles[i]==='Garde',false,{violent:true,...kind575?{kind:civilianCore575(kind575)}:{}});
+  if(kind575)giveBornTraits361(w,p,false,w.seed,civilianCore575(kind575));else giveBornTraits361(w,p);
   for(const key of Object.keys(p.priorities) as (keyof Pawn['priorities'])[])p.priorities[key]=0;
   p.visitor={group:id,role:'traveler',phase:'arriving',goal:{...spot},personalFoodIds:[]};
+  if(kind575){const gear=equipCivilian575(w,p,kind575,nextId,()=>visitorRandom(draft),environment575!);piles.push(...gear.piles);nextId=gear.nextId;p.visitor.personalFoodIds=gear.foodIds;pawns.push(p);continue;}
   piles.push({id:nextId++,kind:'apparel',item:'cloth-shirt',quantity:1,owner:{type:'apparel',pawnId:p.id},apparel:newApparelState('cloth-shirt',undefined,w.schemaVersion)});
   const foodDraw=visitorRandom(draft),item=foodDraw<.75?'simple-meal':'survival-meal',quantity=visitorRandom(draft)<5/6?3:2,foodId=nextId++;
   piles.push({id:foodId,kind:'food',item,quantity,owner:{type:'inventory',pawnId:p.id},...freshRot(item,w.tick)});p.visitor.personalFoodIds=[foodId];pawns.push(p);

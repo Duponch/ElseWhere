@@ -192,14 +192,14 @@ const mercenaryCatalogue54=[...guardCatalogue54,...CORE_FLAK_HELMET_PAIRS_503.ma
  item:pair.item,price:pair.price,commonality:pair.commonality,maximum:pair.hitPoints,cold:pair.coldInsulation,heat:pair.heatInsulation,
  torso:false,legs:false,shirt:false,coat:false,head:true,warmth:true,
 } satisfies Pair53))].sort((a,b)=>b.price-a.price);
-type ClosedTownMercenaryKind54='town-guard'|'town-councilman'|'mercenary-gunner';
+type ClosedTownMercenaryKind54='town-guard'|'town-councilman'|'mercenary-gunner'|'town-trader';
 
 /** FirefoampopPack is the only no-quality Thing in these two closed sets.
  * Its represented normal marker is fixed and consumes no quality draw. */
 export function drawTownApparelGearState54(kind:ClosedTownMercenaryKind54,item:ApparelItem,maximum:number,draw:()=>number):ReturnType<typeof drawAssistGearState490> {
  if(item!=='firefoam-pack')return drawAssistGearState490(kind,maximum,draw);
  if(maximum!==100)throw Error('Firefoam pack lost its actual Core maximum');
- if(kind==='town-councilman')return {quality:'normal',hitPoints:maximum};
+ if(kind==='town-councilman'||kind==='town-trader')return {quality:'normal',hitPoints:maximum};
  const minimum=f(kind==='town-guard'?.6:.7),maximumFraction=f(kind==='town-guard'?2:3.2);
  const fraction=f(f(draw())*(maximumFraction-minimum)+minimum);
  return {quality:'normal',hitPoints:fraction<1?Math.max(1,roundToInt(f(fraction*maximum))):maximum};
@@ -306,8 +306,32 @@ export function drawMercenaryGunnerApparel54(pawn:Pick<Pawn,'appearance'|'health
  return townBirths54(selected,'mercenary-gunner',pawn,random,version);
 }
 
+/** Schema 575: Town_Trader inherits OutlanderBase's IndustrialBasic and
+ * IndustrialAdvanced tags and adds IndustrialMilitaryBasic,
+ * IndustrialMilitaryAdvanced and BeltDefensePop (the mercenary gunner's five
+ * tags), with $400–600 and a required BowlerHat that occupies UpperHead
+ * before the optional selection, as for the councilman. Its headgear chance
+ * is the default one (still read), its gear always full and Normal. */
+export function drawTownTraderApparel575(pawn:Pick<Pawn,'appearance'|'health'|'traits'>,environment:VillagerApparelEnvironment53,random:ApparelRandom53,version:number):VillagerApparelBirth53[] {
+ const money=random.float(400,600);
+ random.value(); // Direct headgear comparison at chance one still reads Value.
+ const fixedSeed=random.integerValue();
+ const temperatures=environment.twelfthTemperatures?.map(t=>f(t));
+ const temperature=temperatures?.[0]??21;
+ const warmth:Warmth53=temperatures?temperatures.map(t=>t<12?'warm' as const:t>20?'cool' as const:'any' as const).find(t=>t!=='any')??'any':'any';
+ const candidates=mercenaryCatalogue54.filter(pair=>pair.price<=money
+  &&(pair.item!=='smokepop-belt'&&pair.item!=='firefoam-pack'||councilmanPackAvailable54(pair.item,fixedSeed)));
+ let selected:Pair53[]=[];
+ for(let attempt=0;;attempt++){
+  selected=assembleCouncilman54(candidates,money,!!pawn.traits?.includes('nudist'),random);
+  if(acceptable(selected,money,pawn.appearance?.sex==='female',warmth,temperature,attempt,random))break;
+ }
+ if(!satisfies(selected,warmth,temperature,true))addFreeWarmth(selected,warmth,temperature,random);
+ return townBirths54(selected,'town-trader',pawn,random,version);
+}
+
 export const ASSIST_TRIBAL_APPAREL_SCHEMA_505=505;
-export type ClosedTribalApparelKind55='tribal-penitent'|'tribal-archer'|'tribal-warrior'|'tribal-hunter'|'tribal-heavy-archer'|'tribal-berserker'|'tribal-chief-ranged'|'tribal-chief-melee';
+export type ClosedTribalApparelKind55='tribal-penitent'|'tribal-archer'|'tribal-warrior'|'tribal-hunter'|'tribal-heavy-archer'|'tribal-berserker'|'tribal-chief-ranged'|'tribal-chief-melee'|'tribal-trader';
 export const hasClosedTribalApparel55=(kind:string):kind is ClosedTribalApparelKind55=>Object.hasOwn(tribalProfiles55,kind);
 const tribalwearFamily55:Family53={family:'tribalwear',units:60,work:1800,torso:true,legs:true,shirt:true,coat:false,head:false};
 const tribalwearPairs55=familyPairs(tribalwearFamily55);
@@ -342,6 +366,8 @@ const tribalProfiles55:Readonly<Record<ClosedTribalApparelKind55,{money:readonly
  'tribal-berserker':{money:[200,550],required:[warMaskPairs55]},
  'tribal-chief-ranged':{money:[450,750],required:[headdressPairs55,platePairs55]},
  'tribal-chief-melee':{money:[450,750],required:[headdressPairs55,platePairs55]},
+ // Schema 575: Tribal_Hunter's money, its required list replaced (Inherit="False") by the headdress.
+ 'tribal-trader':{money:[200,300],required:[headdressPairs55]},
 };
 
 /** Closed adult Core tribal branch: only the Neolithic optional tag, all

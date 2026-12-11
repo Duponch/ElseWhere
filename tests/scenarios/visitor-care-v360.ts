@@ -14,8 +14,8 @@ import type {Pawn,World} from '../../src/sim/types';
  * injury and anemia are declared fixture conditions; admission is never set.
  * The .61 blood stage lasts long enough for real pickup/deposit/treatment,
  * then permits a bounded natural rest/departure path without healing resets. */
-export function visitorCareScene(){
- const {world:w,traderId}=visitorTradeFixture(2),patient=w.pawns.find(p=>p.id===traderId)!,colonists=w.pawns.filter(p=>!p.visitor),doctor=colonists[0]!,otherDoctor=colonists[1]!;
+export function visitorCareScene(version?:number){
+ const {world:w,traderId}=visitorTradeFixture(2,version),patient=w.pawns.find(p=>p.id===traderId)!,colonists=w.pawns.filter(p=>!p.visitor),doctor=colonists[0]!,otherDoctor=colonists[1]!;
  for(const [index,d] of colonists.entries()){
   Object.assign(d,{x:3+index,z:5,hunger:100,rest:100,background:{childhood:'quiet-child',adulthood:'medic'}});d.schedule.fill('work');d.recreation.level=100;
   for(const key of Object.keys(d.priorities) as (keyof Pawn['priorities'])[])d.priorities[key]=0;

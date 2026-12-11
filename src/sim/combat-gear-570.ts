@@ -21,7 +21,8 @@ import {pawnBody} from './health-rules.ts';
 import {makeAssistRation490} from './assist-rations-490.ts';
 import {RAID_KINDS_331,isCorePirateRole571,isRaidKind331,type CombatKind571} from './raid-factions-331.ts';
 import {RAIDER_GEAR_SCHEMA_574,drawCombatDrugs574,drawCoreImplant574,type CoreRandom574} from './raider-gear-574.ts';
-import {drawPirateApparel571,hasPirateApparel571,PIRATE_APPAREL_SCHEMA_571} from './assist-villager-apparel-53.ts';
+import {drawPirateApparel571,drawTownTraderApparel575,hasPirateApparel571,PIRATE_APPAREL_SCHEMA_571} from './assist-villager-apparel-53.ts';
+import {CIVILIAN_GEAR_SCHEMA_575,isTraderKind575,TRADER_CORE_575,type GearKind575} from './trader-kinds-575.ts';
 import {drawPirateWeapon571,hasPirateWeaponSet571,PIRATE_BIOCODE_CHANCE_571,PIRATE_WEAPONS_SCHEMA_571} from './pirate-weapons-571.ts';
 import {weaponCanBeBiocoded495} from './weapon-biocoding-495.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
@@ -30,7 +31,7 @@ import {outsiderArtInscription570,weaponBecomesArt561} from './weapon-art-kind-5
 import type {MaterialPile,Pawn,World} from './types.ts';
 
 export const RAIDER_CORE_GEAR_SCHEMA_570=570;
-const outlanderApparel={villager:drawVillagerApparel53,'town-guard':drawTownGuardApparel54,'town-councilman':drawCouncilmanApparel54,'mercenary-gunner':drawMercenaryGunnerApparel54};
+const outlanderApparel={villager:drawVillagerApparel53,'town-guard':drawTownGuardApparel54,'town-councilman':drawCouncilmanApparel54,'mercenary-gunner':drawMercenaryGunnerApparel54,'town-trader':drawTownTraderApparel575};
 export const usesNativeApparel490=(version:number,kind:string):boolean=>kind==='villager'?version>=ASSIST_VILLAGER_APPAREL_SCHEMA_498:
   version>=ASSIST_TOWN_APPAREL_SCHEMA_504&&Object.hasOwn(outlanderApparel,kind)||version>=ASSIST_TRIBAL_APPAREL_SCHEMA_505&&hasClosedTribalApparel55(kind)
   ||version>=PIRATE_APPAREL_SCHEMA_571&&hasPirateApparel571(kind);
@@ -60,7 +61,8 @@ export function combatGearPlan490(w:World,kind:string,drawn:boolean,apparelEnvir
   const pirateWeapon=w.schemaVersion>=PIRATE_WEAPONS_SCHEMA_571&&drawn&&hasPirateWeaponSet571(kind);
   const mercenaryWeapon=w.schemaVersion>=WEAPON_BIOCODING_SCHEMA_495&&kind==='mercenary-gunner';
   const basicWeapon=w.schemaVersion>=ASSIST_BASIC_WEAPONS_SCHEMA_502&&hasClosedBasicWeaponSet502(kind);
-  const closedWeapon=pirateWeapon||w.schemaVersion>=ASSIST_TRIBAL_WEAPONS_SCHEMA_491&&drawn&&isRaidKind331(kind)
+  // Schema 575: the two trader kinds draw their Core weapon (Gun, NeolithicRangedDecent).
+  const closedWeapon=pirateWeapon||w.schemaVersion>=CIVILIAN_GEAR_SCHEMA_575&&drawn&&isTraderKind575(kind)||w.schemaVersion>=ASSIST_TRIBAL_WEAPONS_SCHEMA_491&&drawn&&isRaidKind331(kind)
     &&(basicWeapon||hasClosedTribalWeaponSet491(kind)||w.schemaVersion>=ASSIST_OUTLANDER_WEAPONS_SCHEMA_492&&hasClosedOutlanderWeaponSet492(kind)||mercenaryWeapon);
   const nativeApparel=apparelEnvironment!==undefined&&usesNativeApparel490(w.schemaVersion,kind);
   return {nativeApparel,closedWeapon,mercenaryWeapon,basicWeapon};
@@ -68,7 +70,7 @@ export function combatGearPlan490(w:World,kind:string,drawn:boolean,apparelEnvir
 
 /** Core PawnKindDef of a combat kind (the four historical pirate roles
  * are Core's Drifter, Thrasher, Scavenger and Pirate). */
-export const combatKindCore574=(kind:CombatKind571):string=>isRaidKind331(kind)?RAID_KINDS_331[kind].core:kind==='thrasher'?'Thrasher':kind==='scavenger'?'Scavenger':'Pirate';
+export const combatKindCore574=(kind:GearKind575):string=>isTraderKind575(kind)?TRADER_CORE_575[kind]:isRaidKind331(kind)?RAID_KINDS_331[kind].core:kind==='thrasher'?'Thrasher':kind==='scavenger'?'Scavenger':'Pirate';
 /** Value and Range(int,int) over a gear stream drawing Rand.Value. */
 export function coreRandom574(draw:()=>number):CoreRandom574 {
   const integerValue=()=>Math.trunc(draw()*0x100000000)|0;
@@ -76,7 +78,7 @@ export function coreRandom574(draw:()=>number):CoreRandom574 {
 }
 /** GenerateGearFor on a body made without its apparel (when native) and
  * without its weapon (when drawn from a closed set). */
-export function equipCombatPawn490(w:World,made:{pawn:Pawn;piles:MaterialPile[];nextId:number},kind:CombatKind571,plan:CombatGearPlan490,roleWeapon:WeaponItem|undefined,rationDraw:()=>number,apparelEnvironment:VillagerApparelEnvironment53|undefined):void {
+export function equipCombatPawn490(w:World,made:{pawn:Pawn;piles:MaterialPile[];nextId:number},kind:GearKind575,plan:CombatGearPlan490,roleWeapon:WeaponItem|undefined,rationDraw:()=>number,apparelEnvironment:VillagerApparelEnvironment53|undefined):void {
   const id=made.pawn.id,{nativeApparel,closedWeapon,mercenaryWeapon,basicWeapon}=plan;
   // Schema 574: GenerateInitialHediffs (tech hediffs) precedes the gear.
   const core=combatKindCore574(kind),random574=coreRandom574(rationDraw);
@@ -128,6 +130,8 @@ export function equipCombatPawn490(w:World,made:{pawn:Pawn;piles:MaterialPile[];
     else if(capable&&isRaidKind331(kind)&&hasClosedTribalWeaponSet491(kind))selected=drawClosedTribalWeapon491(kind,rationDraw,canUseRanged);
     else if(capable&&isRaidKind331(kind)&&hasClosedOutlanderWeaponSet492(kind))selected=drawClosedOutlanderWeapon492(kind,rationDraw,canUseRanged);
     else if(capable&&mercenaryWeapon)selected=drawClosedMercenaryWeapon495(rationDraw,canUseRanged);
+    // Tribal_Trader inherits Tribal_Hunter's weapon; Town_Trader's Gun money is the councilman's 200.
+    else if(capable&&isTraderKind575(kind))selected=kind==='tribal-trader'?drawClosedTribalWeapon491('tribal-hunter',rationDraw,canUseRanged):drawClosedOutlanderWeapon492('town-councilman',rationDraw,canUseRanged);
     else if(capable&&basicWeapon&&hasClosedBasicWeaponSet502(kind))selected=drawClosedBasicWeapon502(kind,rationDraw,canUseRanged);
     if(selected)made.piles.push({id:made.nextId++,kind:'weapon',item:selected,quantity:1,owner:{type:'equipment',pawnId:id},weapon:newWeaponState(selected)});
   }else if(nativeApparel&&roleWeapon)made.piles.push({id:made.nextId++,kind:'weapon',item:roleWeapon,quantity:1,owner:{type:'equipment',pawnId:id},weapon:newWeaponState(roleWeapon)});

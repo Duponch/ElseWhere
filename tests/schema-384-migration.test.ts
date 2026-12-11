@@ -4,7 +4,8 @@ import {asOldSchema,asNumberOnly} from './scenarios/old-schema';
 import {deserializeWorld,serializeWorld,validateCampaignSchema383,validateWorld} from '../src/sim/serialization';
 
 test('383 to 384 migrates by number alone, without arresting or changing the relationship of a visitor',()=>{
- const {world}=visitorTradeFixture(2),current=serializeWorld(world),old=asOldSchema(current,383);
+ // Projected to 383: a visit born as schema 574 made it (its 575 gear is unknown there).
+ const {world}=visitorTradeFixture(2,574),current=serializeWorld(world),old=asOldSchema(current,383);
  expect(validateCampaignSchema383(JSON.parse(old))).toEqual([]);
  const migrated=deserializeWorld(old);expect(validateWorld(migrated)).toEqual([]);
  expect(serializeWorld(migrated)).toEqual(asNumberOnly(current,383));

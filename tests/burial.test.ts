@@ -50,9 +50,12 @@ test('real grave construction, exclusive bodily transport, fixed deposition, con
   expect(w.piles.find(p=>p.id===pileId)!.owner.type).toBe('ground');expect(w.pawns.filter(p=>p.id===personId)).toHaveLength(1);expect(w.piles.filter(p=>p.humanCorpse?.pawnId===personId)).toHaveLength(1);replay(w);
 });
 
-test('blocked death cell stays retained, direct pickup preserves the blocking pile, interruption and grave filters remain conservative',()=>{
+test('blocked death cell lays the body nearby (Core GenPlace Near), pickup preserves the blocking pile, interruption and grave filters remain conservative',()=>{
   const {w,actor,other,body}=funeralFixture(true),tomb=grave(w);other.priorities.haul=0;
-  const blocked=w.piles.find(p=>p.item==='wood')!;expect(body.body!.pileId).toBeUndefined();
+  // Schema 575: Pawn.Kill places the corpse Direct, then Near; the wood keeps the death cell.
+  const blocked=w.piles.find(p=>p.item==='wood')!,lying=w.piles.find(p=>p.id===body.body!.pileId)!;
+  expect(lying.owner.type).toBe('ground');expect(lying.owner).not.toEqual({type:'ground',x:18,z:16});expect({x:body.x,z:body.z}).toEqual({x:(lying.owner as {x:number}).x,z:(lying.owner as {z:number}).z});
+  expect(Math.abs(body.x-18)+Math.abs(body.z-16)).toBe(1);
   command(w,{type:'grave-policy',graveId:tomb.id,colonists:false,strangers:false});expect(applyCommand(w,{type:'order-bury',pawnId:actor.id,bodyPawnId:body.id}).ok).toBe(false);
   command(w,{type:'assign-grave',graveId:tomb.id,pawnId:body.id});command(w,{type:'order-bury',pawnId:actor.id,bodyPawnId:body.id});
   until(w,()=>actor.burial?.phase==='carry');const id=body.body!.pileId!;expect(blocked.owner).toEqual({type:'ground',x:18,z:16});expect(blocked.quantity).toBe(1);
@@ -61,6 +64,13 @@ test('blocked death cell stays retained, direct pickup preserves the blocking pi
   const before=serializeWorld(w);expect(applyCommand(w,{type:'grave-policy',graveId:tomb.id,colonists:true,strangers:true}).ok).toBe(false);expect(serializeWorld(w)).toBe(before);
   const full=structuredClone(w);for(let z=0;z<full.height;z++)for(let x=0;x<full.width;x++)if(!full.piles.some(p=>p.owner.type==='ground'&&p.owner.x===x&&p.owner.z===z))full.piles.push({id:full.nextId++,kind:'wood',item:'wood',quantity:1,owner:{type:'ground',x,z}});
   const fullGrave=full.structures.find(s=>s.id===tomb.id)!,snapshot=JSON.stringify(full);expect(planGraveRelease(full,fullGrave)).toBeNull();expect(JSON.stringify(full)).toBe(snapshot);
+});
+
+test('with no free ground left near the death cell the body stays retained, as before 575',()=>{
+  const {w,body}=funeralFixture();w.piles=w.piles.filter(p=>p.id!==body.body!.pileId);delete body.body;
+  // Every free ground cell holds a pile: GenPlace finds no cell, the person keeps the body.
+  for(let z=0;z<w.height;z++)for(let x=0;x<w.width;x++)if(!w.piles.some(p=>p.owner.type==='ground'&&p.owner.x===x&&p.owner.z===z))addMaterial(w,'wood',1,{type:'ground',x,z},'wood');
+  advanceHumanCorpses(w);expect((body as {body?:{pileId?:number}}).body?.pileId).toBeUndefined();expect({x:body.x,z:body.z}).toEqual({x:18,z:16});
 });
 
 test('thermal age is first-observation based, grave suspension is not age reset, and corruption cannot resurrect or duplicate a body',()=>{

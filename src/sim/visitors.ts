@@ -31,6 +31,10 @@ import { freshRot } from './food-preservation.ts';
 import { carrierOf,releaseRescue,syncPatient } from './rescue-state.ts';
 import { reservedServiceCells } from './service-reservations.ts';
 import { startingPawn } from './starting-pawns.ts';
+import { CIVILIAN_GEAR_SCHEMA_575 } from './trader-kinds-575.ts';
+import { civilianCore575,equipCivilian575,peacefulFighter575,peacefulLabel575,peacefulRoster575 } from './civilian-gear-575.ts';
+import { combatApparelEnvironment490 } from './combat-gear-570.ts';
+import { lordInDanger574,takeCombatDrug574 } from './raider-gear-574.ts';
 import { generateBornBackground } from './background-generation.ts';
 import { generateExoticStock,generateVisitorStock } from './trade-stock.ts';
 import { visitorArrival,visitorAtEdge,visitorExit } from './visitor-navigation.ts';
@@ -142,8 +146,8 @@ function leaveGroup(w:World,g:VisitorGroup,reason:VisitorGroup['reason']):void {
   log(w,reason==='timeout'?'Les visiteurs terminent leur halte et cherchent la sortie.':reason==='hostile'?'Les visiteurs interrompent les échanges après une agression et se retirent.':g.lord389?.duty==='take-wounded'?'Les visiteurs emportent leurs blessés.':'Les visiteurs interrompent leur halte face au danger.');
 }
 
-/** Adult Peaceful options, Core weights20/10/10 and costs45/60/40. Their
- * biographies and equipment remain explicitly limited local profiles. */
+/** Adult Peaceful options, Core weights20/10/10 and costs45/60/40. Before
+ * schema 575 (peacefulRoster575): no leader limit, a shirt and a meal. */
 export function groupProfiles(random:{rng:number},points:number):string[] {
   const kinds=[{name:'Villageois',cost:45,weight:20},{name:'Garde',cost:60,weight:10},{name:'Conseiller',cost:40,weight:10}],out:string[]=[];
   // MinPointsToGenerateAnything prefers the sole fighter (guard60), ×1.2.
@@ -156,7 +160,12 @@ export function groupProfiles(random:{rng:number},points:number):string[] {
 function arrive(w:World,kind:VisitorKind,intro=false,exotic=false):boolean {
   const s=w.visitors!;
   if(!w.pawns.some(p=>isColonist(p)&&p.state!=='dead')||w.pawns.some(p=>p.faction==='outlaws'&&!p.prisoner&&activeThreat(p))||s.serial>=Number.MAX_SAFE_INTEGER||s.departed.length+w.pawns.length+civilianAwayCounts(w).people>=w.width*w.height)return false;
-  const random={rng:exotic?((w.seed^w.tick^s.serial^0xe70c)>>>0)||1:s.rng},profiles=exotic?['Négociant exotique']:groupProfiles(random,intro?40+Math.floor(visitorRandom(random)*60):visitorPoints(random,kind));
+  // Schema 575: Core's Peaceful group (one councilman at most), each person
+  // born with the gear of its kind; the exotic merchant keeps its profile.
+  const gear575=!exotic&&w.schemaVersion>=CIVILIAN_GEAR_SCHEMA_575;
+  const random={rng:exotic?((w.seed^w.tick^s.serial^0xe70c)>>>0)||1:s.rng};
+  const kinds575=gear575?peacefulRoster575('outlander',random,intro?40+Math.floor(visitorRandom(random)*60):visitorPoints(random,kind)):undefined;
+  const profiles=exotic?['Négociant exotique']:kinds575?kinds575.map(peacefulLabel575):groupProfiles(random,intro?40+Math.floor(visitorRandom(random)*60):visitorPoints(random,kind));
   const arrival=visitorArrival(w,Math.floor(visitorRandom(random)*4294967296),profiles.length,kind);
   if(!profiles.length||!arrival||!civilianAdmissionFits(w,profiles.length))return false;
   const id=s.serial+1,merchant=exotic?0:kind==='visitor'&&visitorRandom(random)<.75?Math.floor(visitorRandom(random)*profiles.length):-1;
@@ -164,18 +173,26 @@ function arrive(w:World,kind:VisitorKind,intro=false,exotic=false):boolean {
     const factionId=bornFactionForDef259(w,'OutlanderCivil');
     if(factionId!==undefined&&w.worldFactions.relations.some(r=>r.kind==='hostile'&&r.aId===Math.min(factionId,w.worldFactions!.playerFactionId)&&r.bId===Math.max(factionId,w.worldFactions!.playerFactionId)))return false;
   }
-  const pawns:Pawn[]=[],piles:MaterialPile[]=[];let nextId=w.nextId;
+  const pawns:Pawn[]=[],piles:MaterialPile[]=[],environment575=gear575?combatApparelEnvironment490(w):undefined;let nextId=w.nextId;
   for(let i=0;i<profiles.length;i++){
+    const kind575=kinds575?.[i];
     const factionId=(Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))&&w.worldFactions?bornFactionForDef259(w,'OutlanderCivil'):undefined;if((Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))&&w.worldFactions&&factionId===undefined)return false;
     const p=startingPawn(nextId++,`${profiles[i]} ${id}.${i+1}`,arrival.sites[i]!.x,arrival.sites[i]!.z,0,55,w.seed,w.tick,w.schemaVersion);
     p.faction='outlanders';if((Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))&&w.worldFactions&&!bindBornHumanFaction259(w,p,factionId!))return false;p.foodPolicyId=w.foodPolicies[0]!.id;
     delete p.apparelPolicyId;delete p.apparelAutomation;delete p.nextApparelCheckAt;
     for(const value of Object.values(p.skills))if(typeof value==='object'){value.level=0;value.passion=0;}
     // Schema 370: a Peaceful group (PawnGroupKindWorker_Normal) requires violence.
-    if(w.schemaVersion>=191)generateBornBackground(w,p,w.seed,profiles[i]==='Garde',i===merchant,{violent:!(exotic&&i===merchant),fallbackFaction:'OutlanderCivil'});
-    giveBornTraits361(w,p);
+    if(w.schemaVersion>=191)generateBornBackground(w,p,w.seed,kind575?peacefulFighter575(kind575):profiles[i]==='Garde',i===merchant,{violent:!(exotic&&i===merchant),fallbackFaction:'OutlanderCivil',...kind575?{kind:civilianCore575(kind575)}:{}});
+    if(kind575)giveBornTraits361(w,p,false,w.seed,civilianCore575(kind575));else giveBornTraits361(w,p);
     for(const key of Object.keys(p.priorities) as (keyof Pawn['priorities'])[])p.priorities[key]=0;
     p.visitor={group:id,role:kind==='traveler'?'traveler':i===merchant?'trader':'visitor',...exotic&&i===merchant?{merchantKind:'exotic' as const}:{},phase:'arriving',goal:{...arrival.parking[i]!},personalFoodIds:[]};
+    if(kind575){
+      // GenerateGearFor, then TryConvertOnePawnToSmallTrader gives the wares.
+      const gear=equipCivilian575(w,p,kind575,nextId,()=>visitorRandom(random),environment575!);
+      piles.push(...gear.piles);nextId=gear.nextId;p.visitor.personalFoodIds=gear.foodIds;
+      if(i===merchant){const stock=generateVisitorStock(random.rng,p.id,nextId,w.tick,w.schemaVersion);piles.push(...stock.piles);nextId=stock.nextId;random.rng=stock.rng;}
+      pawns.push(p);continue;
+    }
     piles.push({id:nextId++,kind:'apparel',item:'cloth-shirt',quantity:1,owner:{type:'apparel',pawnId:p.id},apparel:newApparelState('cloth-shirt',undefined,w.schemaVersion)});
     if(i===merchant){const stock=exotic?generateExoticStock(random.rng,p.id,nextId,w.tick,w.schemaVersion):generateVisitorStock(random.rng,p.id,nextId,w.tick,w.schemaVersion);piles.push(...stock.piles);nextId=stock.nextId;random.rng=stock.rng;}
     // Preserve Core's food draw before the explicit fine→simple substitution.
@@ -370,7 +387,9 @@ export function arriveTraderCaravan332(w:World):boolean {
   const trader=CARAVAN_TRADERS_332[source.family],guards=chooseCaravanGuards332(caravanGuardPoints332(draw)-trader.cost,source.family,draw);
   const count=1+guards.length;if(count>CARAVAN_MAX_MEMBERS_332)return false;
   const salt=Math.floor(draw()*4294967296);
-  const newStock=w.schemaVersion>=390?generateCaravanStock332(random.rng,w.nextId,w.nextId+3,w.tick,kind,w.schemaVersion):undefined;
+  // Schema 575: the trader's gear varies, so its wares follow its own ID.
+  const gear575=w.schemaVersion>=CIVILIAN_GEAR_SCHEMA_575;
+  const newStock=w.schemaVersion>=390?generateCaravanStock332(random.rng,w.nextId,w.nextId+(gear575?1:3),w.tick,kind,w.schemaVersion):undefined;
   const carrierCount=Math.ceil((newStock?.piles.length??0)/8);
   if(carrierCount>MAX_CARRIERS_390)return false;
   let wares=drawLiveStock407(w,kind,salt);
@@ -378,7 +397,7 @@ export function arriveTraderCaravan332(w:World):boolean {
   let arrival=visitorArrival(w,salt,count+carrierCount+wares.length,'visitor',true);
   if(!arrival&&wares.length){wares=[];arrival=visitorArrival(w,salt,count+carrierCount,'visitor',true);}
   if(!arrival||!civilianAdmissionFits(w,count))return false;
-  const id=s.serial+1,apparel=caravanApparel332(source.family),pawns:Pawn[]=[],piles:MaterialPile[]=[];let nextId=w.nextId;
+  const id=s.serial+1,apparel=caravanApparel332(source.family),pawns:Pawn[]=[],piles:MaterialPile[]=[],environment575=gear575?combatApparelEnvironment490(w):undefined;let nextId=w.nextId;
   const label=CARAVAN_TRADER_KINDS_332[kind].label;
   for(let i=0;i<count;i++){
     const guard=i?guards[i-1]!:undefined,name=guard?CARAVAN_GUARDS_332[guard].label:label.charAt(0).toUpperCase()+label.slice(1);
@@ -390,6 +409,12 @@ export function arriveTraderCaravan332(w:World):boolean {
     generateBornBackground(w,p,w.seed,!!guard,!guard,{kind:guard?CARAVAN_GUARDS_332[guard].core:trader.core});giveBornTraits361(w,p,false,w.seed,guard?CARAVAN_GUARDS_332[guard].core:trader.core);
     for(const key of Object.keys(p.priorities) as (keyof Pawn['priorities'])[])p.priorities[key]=0;
     p.visitor={group:id,role:guard?'visitor':'trader',phase:'arriving',goal:{...arrival.parking[i]!},personalFoodIds:[]};
+    if(gear575&&newStock){
+      // The trader's wares were drawn first; then GenerateGearFor of each kind.
+      if(!guard){piles.push(...newStock.piles);nextId=newStock.nextId;random.rng=newStock.rng;}
+      const gear=equipCivilian575(w,p,guard??(source.family==='tribe'?'tribal-trader':'town-trader'),nextId,draw,environment575!);
+      piles.push(...gear.piles);nextId=gear.nextId;p.visitor.personalFoodIds=gear.foodIds;pawns.push(p);continue;
+    }
     piles.push({id:nextId++,kind:'apparel',item:apparel,quantity:1,owner:{type:'apparel',pawnId:p.id},apparel:newApparelState(apparel,undefined,w.schemaVersion)});
     // Schema 340: Gun-tagged Core kinds draw their gun (blowback-340.ts).
     const fixedWeapon=guard?CARAVAN_GUARDS_332[guard].weapon:trader.weapon,coreKind=guard?CARAVAN_GUARDS_332[guard].core:trader.core;
@@ -444,6 +469,8 @@ function personalMeal(w:World,p:Pawn):void {
 export function processVisitor(w:World,p:Pawn,ctx:NeedContext,combat?:{getBlocked:NavigationGrid;budget:SearchBudget;getLight:LightReader;hasAdversary:boolean}):boolean {
   if(!p.visitor)return false;
   if(p.state==='dead'||p.state==='downed'||p.moveCooldown>0||(p.motion?.end??0)>w.tick)return true;
+  // Schema 574: a combat drug being taken is finished first.
+  if(p.combatDrugIngest574&&takeCombatDrug574(w,p,()=>true))return true;
   if(isAdmittedVisitorGuest(p)&&processMedicalGuestNeeds(w,p,ctx,true))return true;
   if(processDraftSleep(w,p,ctx))return true;
   if(p.interruptedCargo){retryInterruptedCargo(w,p);if(p.interruptedCargo){p.state='idle';return true;}}
@@ -454,6 +481,8 @@ export function processVisitor(w:World,p:Pawn,ctx:NeedContext,combat?:{getBlocke
     if(duty==='take-wounded'&&g.phase==='leaving'&&processVisitorPickup389(w,p,g,ctx))return true;
     const defend=duty!=='take-wounded'&&(g.phase==='staying'||duty==='defend-arrival'||g.phase==='leaving'&&(!!g.caravan332||g.hostile));
     if(defend&&combat&&(combat.hasAdversary||p.tactics)&&!p.need&&!p.rescue&&!violentWorkRefusal(p)){
+      // Defend duty: JobGiver_TakeCombatEnhancingDrug (onlyIfInDanger).
+      if(takeCombatDrug574(w,p,()=>lordInDanger574(w,p,g.members.map(id=>humanById379(w.pawns,id)).filter((q):q is Pawn=>!!q&&q.state!=='dead'))))return true;
       const center=g.phase==='staying'?g.spot:p;
       const routeCooldown=p.planCooldown;
       const fresh=!p.tactics;
@@ -549,7 +578,7 @@ function archiveVisitor(w:World,p:Pawn,carriedBy389?:number):boolean {
   const items=w.piles.filter(i=>('pawnId' in i.owner)&&i.owner.pawnId===p.id);
   if(items.some(i=>i.owner.type==='pawn')||w.packed.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id))return false;
   const packed=w.packed.filter(i=>i.owner.type==='inventory'&&i.owner.pawnId===p.id);
-  delete v.defenseRetryCore389;delete v.dig390;
+  delete v.defenseRetryCore389;delete v.dig390;delete p.combatDrugIngest574;
   releaseAllowedAreaReturn(p);p.path=[];p.state=carriedBy389?'downed':'idle';p.visitor!.goal=null;p.bedId=null;delete p.bedSlot;delete p.medicalSleep;delete p.flee;delete p.tactics;delete p.shooting;delete p.melee;delete p.motion;delete p.stagger;delete p.stun;
   w.visitors!.departed.push({group:v.group,tick:w.tick,pawn:structuredClone(p),items:structuredClone(items),...carriedBy389?{carriedBy389}:{},...packed.length?{packed:structuredClone(packed)}:{}});
   w.piles=filterPileEntries(w.piles,i=>!items.includes(i));w.packed=w.packed.filter(i=>!packed.includes(i));w.pawns=w.pawns.filter(q=>q!==p);

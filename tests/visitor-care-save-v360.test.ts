@@ -36,7 +36,8 @@ function legacyCare(w:World):World & Record<string,unknown>{
 }
 
 test('V360 schema236 is validated before neutral237 migration, with no medical guest or other state invented',()=>{
-  const {w,patient}=visitorCareScene();exact(w);
+  // Projected to 236: a visit born as schema 574 made it (its 575 gear is unknown there).
+  const {w,patient}=visitorCareScene(574);exact(w);
   const legacy=legacyCare(w),before=structuredClone(legacy);
   expect(deserializeWorld(JSON.stringify(legacy))).toEqual(numberOnlyWorld(legacy));expect(legacy).toEqual(before);
   const pending=structuredClone(w);expect(rescue(pending,pending.pawns.find(p=>p.id===w.pawns[0]!.id)!,pending.pawns.find(p=>p.id===patient.id)!).ok).toBe(true);

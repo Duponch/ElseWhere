@@ -7,7 +7,7 @@ import {tradingAtContact} from '../src/sim/trade-contact.ts';
 import {negotiatorRefusal,bestGroupNegotiator} from '../src/sim/trade-negotiator.ts';
 import {arriveTraderCaravan332,enableVisitors} from '../src/sim/visitors.ts';
 import type {HomeVisitorCalendar} from '../src/sim/visitor-state.ts';
-import {CARAVAN_GUARDS_332,CARAVAN_TRADERS_332,CARAVAN_TRADER_KINDS_332,caravanApparel332,caravanDealsIn332} from '../src/sim/trader-caravans-332.ts';
+import {CARAVAN_GUARDS_332,CARAVAN_TRADERS_332,CARAVAN_TRADER_KINDS_332,caravanDealsIn332} from '../src/sim/trader-caravans-332.ts';
 import {planTradeGoodwill338,soldSilver338,tradeGoodwillGain338} from '../src/sim/trade-goodwill-338.ts';
 import {validWorldRelationKind274,worldGoodwillChange274} from '../src/sim/world-diplomacy-274.ts';
 import {draftForeignRoster261} from '../src/sim/caravan-foreign-roster-261.ts';
@@ -168,14 +168,17 @@ test('a caravan met on the world map is a Core Trader group of its faction\'s ca
     const guards=r.people.slice(1).map(p=>Object.values(CARAVAN_GUARDS_332).find(g=>g.family===family&&p.name.slice(0,p.name.lastIndexOf(' '))===g.label)!);
     expect(guards.every(g=>!!g)).toBe(true);
     expect(guards.reduce((n,g)=>n+g.cost,0)).toBeLessThanOrEqual(1000-CARAVAN_TRADERS_332[family].cost);
+    // Schema 575: each person is born with the Core gear of its kind (the
+    // trader's required bowler hat or headdress; a weapon for every guard).
     for(const p of r.people){
       expect(p.worldAffiliation259?.factionId).toBe(id);
-      expect(r.items.some(i=>i.owner.type==='equipment'&&i.owner.pawnId===p.id)).toBe(true);
-      expect(r.items.find(i=>i.owner.type==='apparel'&&i.owner.pawnId===p.id)!.item).toBe(caravanApparel332(family));
+      if(p!==trader)expect(r.items.some(i=>i.owner.type==='equipment'&&i.owner.pawnId===p.id)).toBe(true);
+      if(!p.traits?.includes('nudist'))expect(r.items.some(i=>i.owner.type==='apparel'&&i.owner.pawnId===p.id)).toBe(true);
     }
+    expect(r.items.some(i=>i.owner.type==='apparel'&&i.owner.pawnId===trader.id&&i.item.endsWith(family==='tribe'?'-tribal-headdress':'-bowler-hat'))).toBe(true);
     // Wares: the kind's generators (silver 750-1200), carried by the trader.
-    // The trader's last inventory pile is its personal meal, never a ware.
-    const wares=r.items.filter(i=>i.owner.type==='inventory'&&i.owner.pawnId===trader.id).slice(0,-1);
+    // Its first inventory pile is its personal meal (GenerateGearFor precedes the wares).
+    const wares=r.items.filter(i=>i.owner.type==='inventory'&&i.owner.pawnId===trader.id).slice(1);
     const silver=total(wares,'silver');expect(silver).toBeGreaterThanOrEqual(750);expect(silver).toBeLessThanOrEqual(1200);
     for(const i of wares)expect(caravanDealsIn332(kind).has(i.item)||i.kind==='apparel').toBe(true);
     const ids=[...r.people,...r.items].map(x=>x.id);

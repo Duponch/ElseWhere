@@ -1,12 +1,12 @@
 import {roundToInt} from './verse-rand.ts';
-import type {CombatKind571} from './raid-factions-331.ts';
+import type {GearKind575} from './trader-kinds-575.ts';
 import type {WeaponQuality} from './equipment-rules.ts';
 
 /** Core 1.6.4871 PawnKind inheritance, for the current twelve allied kinds.
  * [itemQuality index, gearHealthRange.min, gearHealthRange.max]. No kind here
  * overrides forceNormalGearQuality/forceWeaponQuality/specific apparel quality;
  * minApparelQuality=Awful and maxApparelQuality=Excellent, also for weapons. */
-const facts:Readonly<Record<CombatKind571,readonly [number,number,number]>>={
+const facts:Readonly<Record<GearKind575,readonly [number,number,number]>>={
  'tribal-penitent':[1,.2,1.1],
  'tribal-warrior':[1,.5,1.8],
  'tribal-archer':[1,.5,1.8],
@@ -31,6 +31,9 @@ const facts:Readonly<Record<CombatKind571,readonly [number,number,number]>>={
  'mercenary-sniper':[2,.7,3.2],
  'mercenary-elite':[2,1,1],
  'pirate-boss':[2,1,1],
+ // Schema 575: Town_Trader (itemQuality Normal, gear 1~1); Tribal_Trader inherits Tribal_Hunter.
+ 'town-trader':[2,1,1],
+ 'tribal-trader':[2,.5,1.8],
 };
 const qualities:readonly WeaponQuality[]=['awful','poor','normal','good','excellent'];
 
@@ -40,7 +43,7 @@ const qualities:readonly WeaponQuality[]=['awful','poor','normal','good','excell
  * The caller supplies the original, quality-independent MaxHitPoints.
  * Item/material selection and the Core global generation stream remain open;
  * this function does not pretend the adapted selection is a Core gear set. */
-export function drawAssistGearState490(kind:CombatKind571,maxHitPoints:number,draw:()=>number,hasQuality=true):{quality:WeaponQuality;hitPoints:number} {
+export function drawAssistGearState490(kind:GearKind575,maxHitPoints:number,draw:()=>number,hasQuality=true):{quality:WeaponQuality;hitPoints:number} {
  if(!Number.isSafeInteger(maxHitPoints)||maxHitPoints<1)throw Error('Invalid newborn gear maximum');
  const next=()=>{const v=Math.fround(draw());if(!Number.isFinite(v)||v<0||v>1)throw Error('Invalid generated-gear draw');return v;};
  const [base,lo,hi]=facts[kind],value=hasQuality?next():1;

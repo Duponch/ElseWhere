@@ -11,8 +11,8 @@ import {SCHEMA_VERSION} from '../src/sim/types.ts';
 import type {ItemId} from '../src/sim/items.ts';
 
 /** The visitor fixture prepares its date directly: date its clocks with it. */
-function fixture(){
-  const f=visitorTradeFixture();
+function fixture(version?:number){
+  const f=visitorTradeFixture(1,version);
   if(f.world.deterioration)f.world.deterioration.lastTick=f.world.tick;
   if(f.world.corePathBudget297)f.world.corePathBudget297.tick=f.world.tick;
   return f;
@@ -58,7 +58,8 @@ test('a real visitor trader holding a new garment stays valid through the save',
 });
 
 test('a schema 313 save migrates to 314 by its number only',()=>{
-  const f=fixture();
+  // A visit born as schema 574 made it: its 575 Core gear is unknown to 313.
+  const f=fixture(574);
   const current=serializeWorld(f.world);
   // The fixture's visitors now send a letter (352) and its policies allow the
   // hats (353): an old save holds neither, so compare with the migrated current.

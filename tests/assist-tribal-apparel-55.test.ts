@@ -9,9 +9,9 @@ const version=ASSIST_TRIBAL_APPAREL_SCHEMA_505;
 const kinds:readonly ClosedTribalApparelKind55[]=['tribal-penitent','tribal-archer','tribal-warrior','tribal-hunter','tribal-heavy-archer','tribal-berserker','tribal-chief-ranged','tribal-chief-melee'];
 function original(){const pawn=startingPawn(8,'Camille',0,0,0,50,123);pawn.appearance!.sex='male';delete pawn.health;return pawn;}
 
-test('all eight fully covered original tribal kinds enter the closed producer',()=>{
- expect(kinds.every(hasClosedTribalApparel55)).toBe(true);
- for(const kind of ['tribal-trader','villager','mercenary-gunner','unknown','__proto__'])expect(hasClosedTribalApparel55(kind)).toBe(false);
+test('all eight fully covered original tribal kinds and, from schema 575, the tribal trader enter the closed producer',()=>{
+ expect([...kinds,'tribal-trader'].every(hasClosedTribalApparel55)).toBe(true);
+ for(const kind of ['villager','mercenary-gunner','unknown','__proto__'])expect(hasClosedTribalApparel55(kind)).toBe(false);
 });
 
 test('poverty does not invent an affordable item or bypass Core retries',()=>{
