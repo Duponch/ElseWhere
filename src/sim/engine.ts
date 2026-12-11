@@ -1,3 +1,5 @@
+import {expandHomeAroundBuilding578,expandHomeAroundFrame578,expandHomeAroundZoneCells578} from './auto-home-578.ts';
+import {applyAutoHomeMode578} from './auto-home-578.ts';
 import {reactorReadyLetters565} from './ship-end-letters-565.ts';
 import {grantFurnitureArt558} from './furniture-art-558.ts';
 import {isMedicineRecipe} from './core-bulk-recipes-551.ts';
@@ -635,6 +637,8 @@ function applyArea(world: World, command: AreaCommand, drops:DropPlan): CommandR
       for (const pile of delivered) if (pile.owner.type === 'job' && !commitDrop(world,pile,byId.get(pile.owner.jobId)!,drops)) throw new Error('Preflighted cancellation has no drop cell.');
     }
   }
+  // Schema 578: every cell added to a stockpile or growing zone (Notify_ZoneCellAdded).
+  if(command.action==='growing'||command.action==='stockpile')expandHomeAroundZoneCells578(world,selection.cells);
   wakePlanners(world); refreshStock(world);
   event(world, 'command', `Rectangle : ${affected} ${command.action === 'remove-stockpile' ? 'case(s) de réserve retirée(s)' : command.action === 'stockpile' ? 'case(s) de réserve créée(s)' : command.action==='home'||command.action==='remove-home'?'case(s) de foyer modifiée(s)':command.action==='deconstruct' ? 'ordre(s) de déconstruction créé(s)' : isRoofArea(command.action) ? 'case(s) de toiture désignée(s)' : 'ordre(s) de collecte créé(s)'}.`);
   return { ok: true, affected, skipped: selection.skipped };
@@ -917,6 +921,8 @@ function applyLocalCommand(world: World, command: LocalCommand): CommandResult {
   // Campaign setting only (Core MainTabWindow_Work marks the work-giver order
   // dirty): no task, priority or reconciliation changes.
   if(command.type==='work-tab-mode')return applyWorkTabMode344(campaignAuthority(world),command);
+  // Core PlaySettings.autoHomeArea toggle: the campaign setting only.
+  if(command.type==='auto-home-mode')return applyAutoHomeMode578(campaignAuthority(world),command);
   if(isLetterCommand352(command))return applyLetterCommand352(world,command);
   // A storage plan owns settings only; it creates no hauling destination and
   // must not advance unrelated clocks/services when those settings change.
@@ -970,7 +976,7 @@ function setWorkPriority(world:World,pawn:Pawn,work:WorkType,value:number,drops:
   if (value === 0 && ((job && workType(job) === work && pawn.orders.active===null) || (pawn.haul && pawn.orders.active!=='haul' && disablesWork(world,pawn,work,haulingWork(pawn.haul.destination))) || (pawn.cooking && pawn.orders.active!=='cook' && disablesWork(world,pawn,work,taskWork(pawn.cooking,structureById(world,pawn.cooking.stationId)))))) releaseWork(world, pawn,drops);
   pawn.planCooldown = 0;
 }
-function applyCommandInternal(world: World, command: Exclude<LocalCommand,import('./world-map-state.ts').WorldMapCommand|{type:'blueprint-storage-policy'|'apparel-policy-update'|'apparel-policy-copy'|'apparel-policy-rename'|'egg-forbid'|'material-forbid'|'read-book-295'|'reading-policy-295'|'work-tab-mode'}|import('./letters-352.ts').LetterCommand352>): CommandResult {
+function applyCommandInternal(world: World, command: Exclude<LocalCommand,import('./world-map-state.ts').WorldMapCommand|{type:'blueprint-storage-policy'|'apparel-policy-update'|'apparel-policy-copy'|'apparel-policy-rename'|'egg-forbid'|'material-forbid'|'read-book-295'|'reading-policy-295'|'work-tab-mode'|'auto-home-mode'}|import('./letters-352.ts').LetterCommand352>): CommandResult {
   // Schema 369: handled by applyLocalCommand; kept here for the command type.
   if(command.type==='plan-369')return applyPlanCommand369(world,command);
   if(command.type==='queue-order-378')return refusal('invalid-command','Ordre en file invalide.');
@@ -1326,6 +1332,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
         for(const cell of stockpileZoneCells(world,existing.id))patchStockpilePolicy(cell,command);
       } else {const id=world.nextId++;world.stockpiles.push({ id,zoneId:id, x: command.x, z: command.z, filters: { ...(command.filters ?? { wood: true, food: true,...(world.schemaVersion>=382?{dye:true}:{}),...(isPenoxycyline337(world.schemaVersion)?{drug:true}:{}),...(world.schemaVersion>=265?{wort:true,beer:true}:{}),...((Number(world.schemaVersion)===295||(Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion))))?{book:true}:{}) }) },...(command.items!==undefined?{items:{...command.items}}:{}),...copyStorageConditions(command), priority: command.priority ?? 2, capacity: command.capacity ?? ITEM_DEFINITIONS.silver.stackLimit });}
     }
+    if(command.enabled&&!existing)expandHomeAroundZoneCells578(world,[cellIndex(world,command.x,command.z)]);
     for(const pawn of world.pawns)if(pawn.cooking?.storageId!==null&&pawn.cooking?.storageId!==undefined&&affectedIds.has(pawn.cooking.storageId)){pawn.cooking.storageId=null;delete pawn.cooking.storageQuantity;pawn.path=[];pawn.planCooldown=0;}
     // Re-evaluate pending capacity reservations atomically after the policy change.
     interruptAnimalStorage282(world,affectedIds);
@@ -1347,7 +1354,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
     const source=deconstructionAt(world,command)!;
     const maintenance=world.jobs.find(j=>j.fixBreakdown?.structureId===source.id);
     if(maintenance&&!retireBreakdownJob(world,maintenance))return refusal('occupied','Pas de place pour restituer le composant de réparation.');
-    if(source.factionId===null&&roadPropCanClaim256(world,source))source.factionId=roadPropPlayerFaction256(world)!;
+    if(source.factionId===null&&roadPropCanClaim256(world,source)){source.factionId=roadPropPlayerFaction256(world)!;expandHomeAroundBuilding578(world,source);}
     designateUninstall(world,source);wakePlanners(world);return {ok:true};
   }
   if(command.kind==='deconstruct') {
@@ -1364,6 +1371,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command.kind==='marriage-spot'||command.kind==='party-spot'||command.kind==='caravan-packing-spot'){
     if(!Number.isSafeInteger(world.nextId+1))return refusal('invalid-command','Limite des identités atteinte.');
     appendStructureEntries(world,{id:world.nextId++,kind:command.kind,x:command.x,z:command.z,orientation:command.kind==='marriage-spot'?command.orientation??0:0,footprint:'standard'});
+    expandHomeAroundBuilding578(world,world.structures.at(-1)!);
     return {ok:true};
   }
   if(command.kind==='crafting-spot'||command.kind==='butcher-spot'){const r=placeCraftingSpot(world,command,drops);if(r.ok)wakePlanners(world);return r;}
@@ -1430,6 +1438,7 @@ function completeJob(world: World, pawn: Pawn, job: Job): void {
     if(job.kind==='geothermal-generator'){const built=world.structures.at(-1)!;built.geothermal=createGeothermalState264(world,built);}
     clearSnowForStructure(world,world.structures.at(-1)!);
     grantFurnitureArt558(world,pawn,world.structures.at(-1)!);
+    expandHomeAroundBuilding578(world,world.structures.at(-1)!);
     if(job.kind==='hydroponics-basin')initializeHydroponicBasin(world,world.structures.at(-1)!);
     if(isShipComputerSensorsKind298(job.kind)||isShipPartKind276(job.kind)||job.kind==='geothermal-generator'||job.kind==='watermill-generator'||job.kind==='vent'||job.kind==='fence'||job.kind==='fence-gate'||job.kind==='pen-marker'||job.kind==='wall'||isRoomDoor(job.kind)||job.kind==='cooler')invalidateAnimalPens(world);
   }
@@ -1981,7 +1990,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
         if(smoothWallReason367(world,job,job.id)){cancelIntentJobs(world,new Set([job.id]));continue;}
         if(canTouchSmoothWall367(world,pawn,job,structureNavigation.read())){
           const smoothed=advanceSmoothWall367(world,pawn,job,getLight().lightAt(pawn),body,structureNavigation.read());
-          if(smoothed){removeIdentity(world.jobs,job);pawn.jobId=null;pawn.state='idle';pawn.planCooldown=0;blocked=undefined;roofs=undefined;invalidateEnvironment();wakePlanners(world);event(world,'job',`${pawn.name} a terminé le lissage du mur${smoothed.length>1?` (et ${smoothed.length-1} angle${smoothed.length>2?'s':''} voisin${smoothed.length>2?'s':''})`:''}.`);}
+          if(smoothed){expandHomeAroundZoneCells578(world,smoothed);removeIdentity(world.jobs,job);pawn.jobId=null;pawn.state='idle';pawn.planCooldown=0;blocked=undefined;roofs=undefined;invalidateEnvironment();wakePlanners(world);event(world,'job',`${pawn.name} a terminé le lissage du mur${smoothed.length>1?` (et ${smoothed.length-1} angle${smoothed.length>2?'s':''} voisin${smoothed.length>2?'s':''})`:''}.`);}
         }else moveToward(world,pawn,job,false,getBlocked,budget,false,getLight);
         continue;
       }
@@ -2012,6 +2021,8 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
         const cutOutputPending=world.schemaVersion>=235&&job.kind==='cut'&&job.flowerPotId===undefined&&workOutputPending(job,jobDuration(world,job));
         if(cutOutputPending&&pawn.planCooldown>0)continue;
         const physicalPlant=job.flowerPotId===undefined&&['harvest','cut','chop'].includes(job.kind)?resourceAt(world,job.z*world.width+job.x):undefined;
+        // Schema 578: a grave's no-cost frame is placed at the first work (JobDriver_PlaceNoCostFrame).
+        if(job.kind==='grave'&&job.progress===0&&!job.workRemainder)expandHomeAroundFrame578(world,job);
         if(!cutOutputPending)advanceWork(job,plantJob?workGlow(pawn)*plantWorkRate(pawn,body,plantLearning)*(physicalPlant?plantWorkGrowthFactor256(world,physicalPlant):1):constructionWorkRate(pawn,job,workGlow(pawn),body));
         if (cutOutputPending||workProgress(job) >= jobDuration(world, job)) {completeJob(world, pawn, job);blocked=undefined;roofs=undefined;invalidateEnvironment();}
       } else moveToward(world, pawn, job, false, getBlocked, budget,false,getLight);

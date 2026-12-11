@@ -5,7 +5,7 @@ import type { Cell, World } from './types.ts';
 export const CAMPAIGN_FIELDS = [
   'schemaVersion','tick','phaseCore297','rng','nextId','planet','worldFactions','worldPawns','escapedShips298','research','relationships',
   'drugPolicies','nextDrugPolicyId','readingPolicies560','nextReadingPolicyId560','foodPolicies','nextFoodPolicyId','apparelPolicies','nextApparelPolicyId',
-  'foodRules','restRules','gameProfile','worldIncidents','worldSites263','tradeRequests284','linkedStorage286','populationGainCore320','simpleWorkTab344','letters352','history407','podFlights409','developerTest381','delayedRewards445',
+  'foodRules','restRules','gameProfile','worldIncidents','worldSites263','tradeRequests284','linkedStorage286','populationGainCore320','simpleWorkTab344','autoHomeOff578','letters352','history407','podFlights409','developerTest381','delayedRewards445',
 ] as const satisfies readonly (keyof World)[];
 export type CampaignField = typeof CAMPAIGN_FIELDS[number];
 export type SecondaryMap = Omit<World, CampaignField | 'secondarySite' | 'campaignPeople' | 'campaignMap'>;

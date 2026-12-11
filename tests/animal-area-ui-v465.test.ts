@@ -98,7 +98,9 @@ test('same-choice is a literal UI noop; a pending request cannot issue another c
 });
 
 test('empty Home stays selected as its cells change and Unrestricted remains a distinct command',()=>{
- const f=fixture();f.publish({kind:'home'});expect(f.select.value).toBe('home');expect(f.status.textContent).toContain('vide');f.world.home=[12*32+12];f.controls.update();expect(f.select.value).toBe('home');expect(f.sent).toEqual([]);
+ // Schema 578: the camp's stockpile already marked an automatic home area;
+ // this case is about a home area that is still empty.
+ const f=fixture();delete f.world.home;f.publish({kind:'home'});expect(f.select.value).toBe('home');expect(f.status.textContent).toContain('vide');f.world.home=[12*32+12];f.controls.update();expect(f.select.value).toBe('home');expect(f.sent).toEqual([]);
  f.select.change('unrestricted');expect(f.sent[0]!.command.choice).toBeNull();
 });
 

@@ -113,7 +113,7 @@ test('IEDs is researched at a simple desk, then a high-explosive trap is built f
   expect(applyCommand(w,{type:'designate',kind:'spike-trap',x:19,z:20,material:'wood'}).ok).toBe(false);
   until(w,()=>w.structures.some(s=>s.kind==='ied-high-explosive'),6000);
   const built=w.structures.find(s=>s.kind==='ied-high-explosive')!;
-  expect(built).toMatchObject({x:20,z:20,material:'steel',spikeTrap:{autoRebuild:false,touching:[]}});expect(built.iedWick357).toBeUndefined();
+  /* Schema 578: its frame marked the home area around it (Core AutoHomeAreaMaker), so the finished trap stands in the home area and rebuilds automatically. */expect(built).toMatchObject({x:20,z:20,material:'steel',spikeTrap:{autoRebuild:true,touching:[]}});expect(built.iedWick357).toBeUndefined();
   expect(quantity(w,'shell-high-explosive')).toBe(1);
   expect(serializeWorld(deserializeWorld(serializeWorld(w)))).toBe(serializeWorld(w));
 });

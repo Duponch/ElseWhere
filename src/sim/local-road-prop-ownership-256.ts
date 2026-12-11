@@ -1,3 +1,4 @@
+import {expandHomeAroundBuilding578} from './auto-home-578.ts';
 import {targetBuilding263,targetBuildingPlayerUse263,targetBuildingCanClaim263,targetBuildingCanDeconstruct263} from './world-target-building-263.ts';
 import {isAncientNeutralKind256} from './ancient-monument-runtime-256.ts';
 import {isLocalRoadProp256} from './local-road-props-256.ts';
@@ -40,5 +41,5 @@ export function claimRoadProp256(w:World,value:unknown):CommandResult {
  const s=structureById(w,d.structureId.value);
  if(!s||!(targetBuilding263(w,s)||s.kind==='glow-pod'||isLocalRoadProp256(s.kind)||Object.hasOwn(s,'factionId')&&isAncientNeutralKind256(s.kind)))return {ok:false,code:'missing-target',reason:'Vestige routier absent de cette carte.'};
  if(!roadPropCanClaim256(w,s))return {ok:false,code:'invalid-command',reason:'Vestige non neutre ou faction du joueur non confirmée.'};
- s.factionId=roadPropPlayerFaction256(w)!;return {ok:true};
+ s.factionId=roadPropPlayerFaction256(w)!;expandHomeAroundBuilding578(w,s);return {ok:true};
 }

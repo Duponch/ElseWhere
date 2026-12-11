@@ -1,3 +1,4 @@
+import {expandHomeAroundFrame578} from './auto-home-578.ts';
 import {commitPodFreight410} from './transport-freight-410.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {markFrameGeometryChanged379} from './frame-geometry-379.ts';
@@ -109,7 +110,9 @@ export function processHaul(world: World, pawn: Pawn, move: (target: Cell, allow
     fire.fuel!.ticks=Math.min(fuelLimit(fire.kind),fire.fuel!.ticks+carry.quantity*fuelFillPerItem(fire.kind));
     splicePileEntries(world.piles,world.piles.indexOf(carry),1);
   } else if(!transferPile(world,carry,task.destination.type === 'job' ? { type:'job',jobId:task.destination.jobId } : {type:'ground',x:target.x,z:target.z})) {releaseWork(world,pawn);return;}
-  if(task.destination.type==='job'&&(target as Job).kind!=='fix-breakdown'){(target as Job).construction='frame';markFrameGeometryChanged379(world);}
+  if(task.destination.type==='job'&&(target as Job).kind!=='fix-breakdown'){const job=target as Job,first=job.construction!=='frame';job.construction='frame';markFrameGeometryChanged379(world);
+    // Schema 578: the blueprint becomes a frame, a player Building (AutoHomeAreaMaker).
+    if(first&&job.kind!=='install')expandHomeAroundFrame578(world,job);}
   pawn.haul = null; if(pawn.orders.active==='haul')pawn.orders.active=null;
   pawn.path = []; pawn.state = 'idle'; pawn.planCooldown = 0; wake();
 }

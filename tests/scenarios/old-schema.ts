@@ -824,6 +824,8 @@ export function stripFutureContent(value:unknown,version:number):void {
     }
   }
   if(version<344&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).simpleWorkTab344;
+  // Schema 578: the campaign's automatic home area setting (absent: on).
+  if(version<578&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).autoHomeOff578;
   // Schema 352: the campaign's letters, their stack and archive.
   if(version<352&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).letters352;
   // Schema 349: the lessons' record of a tutorial game.

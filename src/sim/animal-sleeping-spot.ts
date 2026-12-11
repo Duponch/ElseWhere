@@ -1,3 +1,4 @@
+import {expandHomeAroundBuilding578} from './auto-home-578.ts';
 import {isAnimalBedKind440} from './animal-bed-kinds-440.ts';
 import {appendStructureEntries} from './structure-navigation.ts';
 import {claimLocalActorBed256} from './actor-bed-local-256.ts';
@@ -29,6 +30,7 @@ export function canPlaceAnimalSpot(world:World,c:DesignateCommand):CommandResult
 export function placeAnimalSpot(world:World,c:DesignateCommand):CommandResult {
   const result=canPlaceAnimalSpot(world,c);if(!result.ok)return result;
   appendStructureEntries(world,{id:world.nextId++,kind:'animal-sleeping-spot',x:c.x,z:c.z,orientation:0,footprint:'standard'});
+  expandHomeAroundBuilding578(world,world.structures.at(-1)!);
   for(const p of world.pawns)p.planCooldown=0;
   return {ok:true};
 }

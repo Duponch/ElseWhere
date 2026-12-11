@@ -58,6 +58,12 @@ describe('RWS cold clock adoption',()=>{
   expect(w.roofing?.build).toEqual([18*20+1,18*20+2]);expect(w.roofing?.remove).toEqual([17*20+2]);
   expect(validateWorld(w)).toEqual([]);
  });
+ it('keeps the automatic home area play setting (saved by Core only when on)',()=>{
+  const off=convertRwsSave(readRwsSave(fixture),{planet:false}).world;
+  expect(off.autoHomeOff578).toBe(true);expect(validateWorld(off)).toEqual([]);
+  const on=convertRwsSave(readRwsSave(fixture.replace('<playSettings>','<playSettings><autoHomeArea>True</autoHomeArea>')),{planet:false}).world;
+  expect(Object.hasOwn(on,'autoHomeOff578')).toBe(false);expect(validateWorld(on)).toEqual([]);
+ });
  it('does not merge two different proven reasons for the same missing definition',()=>{
   const n=new ImportNotes();n.def('items','Test','dropped',undefined,'Propriétaire absent.',1,'source');n.def('items','Test','dropped',undefined,'Modèle absent.',2,'model');
   const rows=[...n.tallies.get('items')!.values()];expect(rows.map(r=>[gapOrigin('items',r),r.count])).toEqual([['source',1],['model',2]]);

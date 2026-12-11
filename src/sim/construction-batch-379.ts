@@ -1,3 +1,4 @@
+import {expandHomeAroundFrame578} from './auto-home-578.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {markFrameGeometryChanged379} from './frame-geometry-379.ts';
 import {pileById,splicePileEntries,appendPileEntries} from './pile-identity-directory.ts';
@@ -226,7 +227,7 @@ export function processConstructionBatch379(w:World,p:Pawn,move:(target:Cell,all
   markPileContentWrite379(carry).quantity-=quantity;appendPileEntries(w.piles,part);
   if(!transferPile(w,part,{type:'job',jobId:job.id})){markPileContentWrite379(carry).quantity+=quantity;splicePileEntries(w.piles,w.piles.indexOf(part),1);w.nextId=id;stop(w,p);return;}
  }
- job.construction='frame';markFrameGeometryChanged379(w);b.destinations.shift();markPileContentWrite379(task).quantity-=quantity;refreshStock(w);
+ {const first=job.construction!=='frame';job.construction='frame';markFrameGeometryChanged379(w);if(first&&job.kind!=='install')expandHomeAroundFrame578(w,job);}b.destinations.shift();markPileContentWrite379(task).quantity-=quantity;refreshStock(w);
  if(b.destinations.length){task.destination={...task.destination,jobId:b.destinations[0]!.jobId} as HaulTask['destination'];settle(p);return;}
  p.haul=null;if(p.orders.active==='haul')p.orders.active=null;p.path=[];p.state='idle';p.planCooldown=0;wake();
 }

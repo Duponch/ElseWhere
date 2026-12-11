@@ -1,3 +1,4 @@
+import {autoHomeActive578} from './sim/auto-home-578';
 import {isPaintTool438,type PaintColor438} from './sim/surface-paint-state-438';
 let nativePaintColor438:PaintColor438='Structure_Red';
 import {buildNativeLetterDialog,decisionLetterCommand} from './ui3d/native-letter-dialog';
@@ -1517,6 +1518,8 @@ function applyNativeViewControl(action:NativeHudViewAction):void {
   else if(action==='beauty'){nativeEnvironmentModes.beauty=!nativeEnvironmentModes.beauty;}
   else if(action==='camera'){nativePerspective=renderer?.toggleCameraMode()==='perspective';}
   else if(action==='home'){const pawn=snapshot?.pawns[0];if(pawn)renderer?.focusPawn(pawn.id);}
+  // Core PlaySettings.autoHomeArea: a campaign setting, changed by command.
+  else if(action==='auto-home'){if(snapshot&&Number(snapshot.schemaVersion)>=578){const enabled=!autoHomeActive578(snapshot);void attempt(()=>client.command({type:'auto-home-mode',enabled}));audio.playInterface(enabled?'ui.toggle-on':'ui.toggle-off');}}
   // Core Checkbox_TurnedOn/Off for the view toggles (the walls cut away = on).
   const toggled=action==='walls'?wallCutaway:action==='roofs'?nativeRoofsVisible:action==='foliage'?foliageVisible:action==='zones'?nativeZonesVisible:action==='room-stats'?nativeEnvironmentModes.room:action==='beauty'?nativeEnvironmentModes.beauty:action==='bed-owners'?nativeBedOwnersVisible:undefined;
   if(toggled!==undefined)audio.playInterface(toggled?'ui.toggle-on':'ui.toggle-off');
@@ -1633,7 +1636,7 @@ function refreshNativeUi():void {
   if(snapshot){nativeHud?.setSelection([...selection.ids]);nativeHud?.update(snapshot,currentSpeed,renderer?.stats.fps??0);}
   syncNativeLetters();
   nativeGuidance?.setHudVisible(!!snapshot&&(!frontMenu.isOpen()||nativeGameOptions)&&!launchProgress);syncNativeGuidance();
-  nativeHud?.setViewState({walls:wallCutaway?'coupés':'hauts',roofs:nativeRoofsVisible,foliage:foliageVisible,zones:nativeZonesVisible,camera:nativePerspective?'perspective':'iso',roomStats:nativeEnvironmentModes.room,beauty:nativeEnvironmentModes.beauty,bedOwners:nativeBedOwnersVisible});
+  nativeHud?.setViewState({walls:wallCutaway?'coupés':'hauts',roofs:nativeRoofsVisible,foliage:foliageVisible,zones:nativeZonesVisible,camera:nativePerspective?'perspective':'iso',roomStats:nativeEnvironmentModes.room,beauty:nativeEnvironmentModes.beauty,bedOwners:nativeBedOwnersVisible,autoHome:snapshot?autoHomeActive578(snapshot):true});
   updateNativeEnvironmentStats();
   if(launchProgress){paintLaunch();return;}
   const state=readNativeState(),actions=nativeActions(),terminalPage=nativeShipTerminal298?.update(state);

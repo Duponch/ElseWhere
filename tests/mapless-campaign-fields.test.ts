@@ -21,3 +21,8 @@ test('a mapless campaign keeps its simple Work tab setting from schema 344',()=>
  expect(isMaplessCampaign(campaign(344,{simpleWorkTab344:true}))).toBe(true);
  expect(isMaplessCampaign(campaign(343,{simpleWorkTab344:true}))).toBe(false);
 });
+
+test('a mapless campaign keeps its automatic home area setting from schema 578',()=>{
+ expect(isMaplessCampaign(campaign(578,{autoHomeOff578:true}))).toBe(true);
+ expect(isMaplessCampaign(campaign(577,{autoHomeOff578:true}))).toBe(false);
+});

@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 577 as const;
+export const SCHEMA_VERSION = 578 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -378,6 +378,8 @@ export interface World {
   /** Core PlaySettings.useWorkPriorities off (schema 344): the simple Work tab.
    * Campaign-wide; absent means manual priorities. See work-tab-344.ts. */
   simpleWorkTab344?: true;
+  /** Schema 578: Core PlaySettings.autoHomeArea switched off (absent = on). */
+  autoHomeOff578?: true;
   /** Core letters, their stack and the archive with its pins (schema 352).
    * Campaign-wide; absent means an empty stack. See letters-352.ts. */
   history407?: import('./history-407.ts').History407;
@@ -498,6 +500,7 @@ export type Command = import('./reading-policy-560.ts').ReadingPolicyCommand560 
   | {type:'research-project';project:import('./research.ts').ResearchProject|null}
   | { type: 'priority'; pawnId: number; work: WorkType; value: number }
   | import('./work-tab-344.ts').WorkTabCommand344
+  | import('./auto-home-578.ts').AutoHomeCommand578
   | import('./letters-352.ts').LetterCommand352
   | import('./tutorial-347.ts').TutorialCommand347;
 export type RefusalCode = 'invalid-command' | 'out-of-bounds' | 'occupied' | 'incompatible-resource' | 'missing-target' | 'invalid-priority' | 'invalid-storage';

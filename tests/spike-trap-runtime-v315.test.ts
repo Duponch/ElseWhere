@@ -172,7 +172,7 @@ test('automatic replacement starts empty and requires another full delivery plus
   for(let i=0;i<900&&!w.structures.some(q=>q.kind==='spike-trap');i++)stepWorld(w);
   const rebuilt=w.structures.find(q=>q.kind==='spike-trap')!;expect(rebuilt).toBeDefined();expect(rebuilt.id).not.toBe(s.id);expect(rebuilt.material).toBe('steel');
   expect(w.jobs).not.toContain(job);expect(w.piles.filter(q=>q.item==='steel').reduce((sum,q)=>sum+q.quantity,0)).toBe(0);expect(w.destroyed?.lost.steel).toBe(45);
-  expect(rebuilt.spikeTrap).toEqual({autoRebuild:false,touching:[]});expect(validateWorld(w)).toEqual([]);
+  /* Schema 578: its frame marked the home area around it (Core AutoHomeAreaMaker), so the finished trap stands in the home area and rebuilds automatically. */expect(rebuilt.spikeTrap).toEqual({autoRebuild:true,touching:[]});expect(validateWorld(w)).toEqual([]);
 });
 test('Home is an initial default; manual reconstruction outside Home and manual disabling are durable',()=>{
   const first=camp();first.w.home=[first.s.z*first.w.width+first.s.x];first.s.spikeTrap=initialSpikeTrapState(first.w,first.s);expect(first.s.spikeTrap.autoRebuild).toBe(true);

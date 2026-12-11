@@ -56,7 +56,7 @@ test.each(['wood','steel'] as const)('ordinary %s construction waits for the 45t
   until(w,()=>deliveredMaterial(w,job,material)===44);stepWorld(w,20);expect(job.progress).toBe(0);expect(w.structures).toEqual([]);expect(quantity(w,material)).toBe(44);
   addGroundMaterial(w,ITEM_DEFINITIONS[material].kind,1,{x:12,z:17},material);until(w,()=>job.progress>0);exact(w);
   const copy=deserializeWorld(serializeWorld(w));until(w,()=>w.structures.some(s=>s.kind==='spike-trap'));stepWorld(copy,w.tick-copy.tick);expect(copy).toEqual(w);
-  const trap=w.structures.find(s=>s.kind==='spike-trap')!;expect(trap).toMatchObject({material,orientation:0,footprint:'standard',spikeTrap:{autoRebuild:false,touching:[]}});
+  const trap=w.structures.find(s=>s.kind==='spike-trap')!;/* Schema 578: its frame marked the home area around it (Core AutoHomeAreaMaker), so the finished trap stands in the home area and rebuilds automatically. */expect(w.home).toContain(site.z*w.width+site.x);expect(trap).toMatchObject({material,orientation:0,footprint:'standard',spikeTrap:{autoRebuild:true,touching:[]}});
   expect(quantity(w,material)).toBe(0);expect(embedded(w,material)).toBe(45);expect(footprintCells(trap)).toEqual([site]);expect(Object.hasOwn(trap,'quality')).toBe(false);exact(w);
 });
 
@@ -123,7 +123,7 @@ test('hostile destruction keeps its salvage but auto-rebuild is only an empty ne
   const returned=quantity(w,'wood');expect([11,12]).toContain(returned);expect(returned+(w.destroyed?.lost.wood??0)).toBe(45);expect(w.deconstructed.count).toBe(0);exact(w);
   stepWorld(w,80);expect(job.progress).toBe(0);expect(w.structures).toEqual([]);expect(quantity(w,'wood')).toBe(returned);
   addGroundMaterial(w,'wood',45-returned,{x:12,z:16},'wood');until(w,()=>w.structures.some(s=>s.kind==='spike-trap'));
-  expect(w.structures[0]!.id).not.toBe(trap.id);expect(w.structures[0]!.spikeTrap!.autoRebuild).toBe(false);expect(quantity(w,'wood')).toBe(0);exact(w);
+  expect(w.structures[0]!.id).not.toBe(trap.id);/* Schema 578: its frame marked the home area around it (Core AutoHomeAreaMaker), so the finished trap stands in the home area and rebuilds automatically. */expect(w.structures[0]!.spikeTrap!.autoRebuild).toBe(true);expect(quantity(w,'wood')).toBe(0);exact(w);
 });
 
 test('external destruction with auto-rebuild off and voluntary deconstruction never create replacement plans',()=>{
