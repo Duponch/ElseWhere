@@ -35,3 +35,7 @@ Migration du schéma 576 par le seul numéro : rien n’est lâché rétroactive
 - Campagne « Atterrissage » : elle s’arrêtait au jour 22 sur la sauvegarde invalide décrite plus haut (défaut des schémas 574 et 575, déjà présent avant ce lot). Elle passe maintenant ce cap et reste rouge plus loin, sur une issue de jeu : un mufalo pris de folie (incident de Core) met à terre les trois colons l’un après l’autre malgré la mobilisation du joueur scripté, et Noé meurt de ses saignements faute de médecin debout. Ce n’est pas une règle fausse ; la stratégie du joueur scripté face à un animal enragé reste à renforcer.
 - Siège du vaisseau de Yes rejoué deux fois avec ce lot (outil privé, joueur scripté corrigé : priorité de construction mal nommée, armes des pillards ramassées après un raid) : sauvegardes valides à chaque contrôle, mais le premier raid (neuf gardes d’outlanders) est perdu par l’équipe de six colons armés d’arcs, de massues et de quelques fusils. La suite du siège demande une équipe mieux armée.
 - Garde de performance (`node scripts/perf-guard.mjs`, machine au repos) : ×1 −1,6 %, ×6 +3,3 %, verdict « ok » aux deux vitesses (dans l’écart des mesures de référence).
+
+## Publication
+
+Publié le 11 décembre : commit `b9a06fefd`, déploiement Cloudflare `19b528f6` à la place de `0d261b74`, 80 contrôles d’octets identiques.
