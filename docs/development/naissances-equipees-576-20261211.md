@@ -32,3 +32,7 @@ Migration du schéma 575 par le seul numéro : les offres, capsules ouvertes, qu
 - `tests/solo-birth-gear-576.test.ts` (5 cas) : 300 réfugiés (vêtements `IndustrialBasic` seulement, qualité normale, aucun couvre-chef, ni arme ni repas, état dans la plage), réfugié de capsule habillé au schéma 576 et en chemise au schéma 575, voyageur né avec l’équipement du `Villager` dans ses possessions de pion du monde puis arrivé avec les mêmes objets (rechargement identique), usure du pantalon pare-balles et du casque en plastacier, filtre de points de vie d’une zone sur l’acier, l’armure en plaques et les deux pièces pare-balles (refus à 30 % au schéma 576, ancienne lecture au schéma 575).
 - Régression des zones de stockage, étagères et transport (64 fichiers, 635 cas) : un ancien cas supposait l’acier sans points de vie ; il garde cette lecture avant le schéma 576 et vérifie la règle Core au schéma courant (acier filtré, argent ignoré). Comptoirs, ventes et départ des visiteurs : 160 cas verts.
 - Garde de performances (`node scripts/perf-guard.mjs`, machine au repos) : ×1 −0,9 %, ×6 +2,0 % (dans l’écart des deux mesures de référence), verdict correct aux deux vitesses.
+
+## Publication
+
+Publié le 11 décembre 2026 : commit `6bb8c0cb7`, déploiement Cloudflare Pages `0d261b74` à la place de `3e4c0df5` ; copie propre par `git archive`, typage et build Pages verts, 80 contrôles d’octets identiques entre le build et le site servi.
