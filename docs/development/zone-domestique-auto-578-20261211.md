@@ -32,3 +32,7 @@ Migration du schéma 577 par le seul numéro : le réglage est actif (défaut de
 
 - Cadavre interdit hors de la zone domestique à sa mort (`Pawn.Kill` → `SetForbiddenIfOutsideHomeArea`, sauf gibier tué par son chasseur, bête désignée pour la chasse ou l’abattage) : lot suivant, avec l’inhumation qui doit ignorer un cadavre interdit (`HaulAIUtility`) et les animaux domestiques qui ne mangent pas une nourriture interdite (`ForbidUtility.CaresAboutForbidden` : seuls les animaux de la colonie s’en soucient, les bêtes sauvages non).
 - Joueur scripté d’« Atterrissage » : se défendre depuis l’abri face à un pillard de corps à corps ou un animal enragé.
+
+## Publication
+
+Publié le 11 décembre : commit `8275a05a5`, déploiement Cloudflare `0efb0bfb` à la place de `19b528f6`, 80 contrôles d’octets identiques.
