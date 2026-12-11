@@ -65,8 +65,9 @@ function joined(): World {
   expect(q.arrivedAt).toBe(60);
   const joiner=w.pawns.find(p=>p.id===q.pawnId);
   expect(joiner).toMatchObject({originQuestId:q.id,name:q.name,...q.entry});
-  expect(w.piles.filter(p=>p.owner.type==='apparel'&&p.owner.pawnId===q.pawnId))
-    .toMatchObject([{item:'cloth-shirt',quantity:1}]);
+  // Schema 576: the pursued joiner is a Core SpaceRefugee born with its gear.
+  const worn=w.piles.filter(p=>p.owner.type==='apparel'&&p.owner.pawnId===q.pawnId);
+  expect(worn.length).toBeGreaterThan(0);expect(worn.every(p=>p.kind==='apparel'&&p.quantity===1&&p.apparel?.quality==='normal')).toBe(true);
   return w;
 }
 

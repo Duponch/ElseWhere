@@ -32,7 +32,7 @@ test('the actual offered person and possessions precede the choice and reload ex
  const {w,pending,row}=offer();
  expect(pending.expiresAt-pending.openedAt).toBe(WANDERER_JOIN_TIMEOUT_464);
  expect(row.questBirth464).toEqual({kind:'wanderer-join',atCore:w.tick*10,mapId:0});
- expect(row.originMapId).toBeNull();expect(row.actor.background).toBeDefined();expect(row.items).toHaveLength(1);
+ expect(row.originMapId).toBeNull();expect(row.actor.background).toBeDefined();expect(row.items.some(i=>i.kind==='apparel')).toBe(true);
  expect(w.pawns.some(p=>p.id===pending.pawnId)).toBe(false);expect(validateWandererJoins464(w,w.schemaVersion)).toEqual([]);
  expect(validateWorld(w)).toEqual([]);const text=serializeWorld(w);expect(serializeWorld(deserializeWorld(text))).toBe(text);
  expect(()=>deserializeWorld(withHistoricalVersion(JSON.parse(text),463))).toThrow();

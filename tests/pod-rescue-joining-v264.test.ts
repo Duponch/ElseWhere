@@ -139,6 +139,8 @@ test('identity determines the safe-temperature outcome independently of world RN
 test('dangerous exterior heat or cold lets an eligible identity join without a world RNG draw',()=>{
   for(const weather of [hot,cold]) {
     const {w,p,incident}=mobile('left');weather(w);
+    // Isolate the identity rule from the refugee's schema-576 clothing.
+    w.piles=w.piles.filter(i=>!(i.owner.type==='apparel'&&i.owner.pawnId===p.id));
     expect(podRescueOutdoorDanger(w,p)).toBe(true);
     const rng=w.rng;reconcilePodRescueResults(w);
     expect(incident.decision!.outcome).toBe('joined');expect(p.faction).toBe('colony');expect(w.rng).toBe(rng);

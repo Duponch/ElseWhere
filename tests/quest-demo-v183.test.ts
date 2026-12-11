@@ -50,8 +50,9 @@ test('real answer, entry, knife pursuit, neutral conclusion and phase saves pres
   expect(q.pawnId).toBe(initialId);
   const joiner=world.pawns.find(p=>p.id===q.pawnId)!;
   expect(joiner.name).toBe(q.name);expect(atMapEdge(world,joiner)).toBe(true);
-  const shirt=world.piles.find(p=>p.owner.type==='apparel'&&p.owner.pawnId===joiner.id&&p.item==='cloth-shirt')!;
-  expect(shirt.id).toBe(initialId+1);
+  // Schema 576: the joiner's Core gear follows its identity.
+  const worn=world.piles.filter(p=>p.owner.type==='apparel'&&p.owner.pawnId===joiner.id);
+  expect(worn.length).toBeGreaterThan(0);expect(Math.min(...worn.map(p=>p.id))).toBe(initialId+1);
   expect(world.raids!.active).toBeUndefined();expect(validateWorld(world)).toEqual([]);
   const beforeRaid=deserializeWorld(serializeWorld(world));stepWorld(world);stepWorld(beforeRaid);expect(beforeRaid).toEqual(world);
 

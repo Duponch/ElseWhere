@@ -7,7 +7,8 @@ import type {MaterialPile} from './types.ts';
  * combat kinds. Exact branch/rounding/draw counts; the caller owns its stream.
  * This does not claim full PawnGenerator gear/global-RNG parity. */
 export function drawAssistRation490(kind:GearKind575,draw:()=>number):{item:'pemmican'|'simple-meal'|'fine-meal'|'survival-meal';quantity:number}|undefined {
- if(kind==='tribal-penitent')return;
+ // Tribal_Penitent and SpaceRefugeeBase have no invNutrition.
+ if(kind==='tribal-penitent'||kind==='space-refugee')return;
  const next=()=>{const v=Math.fround(draw());if(!Number.isFinite(v)||v<0||v>1)throw Error('Invalid ration draw');return v;};
  let item:'pemmican'|'simple-meal'|'fine-meal'|'survival-meal';
  if(kind.startsWith('tribal-'))item='pemmican';

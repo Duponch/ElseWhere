@@ -64,7 +64,8 @@ test('asylum acceptance creates no family; actual entry commits the captured rel
   expect(resumedQuest.pawnId).toBe(candidateId);expect(resumedQuest.relationship).toEqual(announcement);expect(resumedQuest.arrivedAt).toBe(ready.tick);
   expect(ready.pawns.find(p=>p.id===candidateId)!.age).toEqual(advertisedAge);
   expect(ready.relationships!.links).toEqual([{kind:'parent',aId:otherId,bId:candidateId,recordedAt:ready.tick}]);
-  expect(ready.nextId).toBe(candidateId+2);expect(ready.quests!.rng).toBe(questRng);expect(ready.rng).toBe(worldRng);
+  const owned=ready.piles.filter(p=>'pawnId' in p.owner&&p.owner.pawnId===candidateId).length; // schema 576 gear
+  expect(owned).toBeGreaterThan(0);expect(ready.nextId).toBe(candidateId+1+owned);expect(ready.quests!.rng).toBe(questRng);expect(ready.rng).toBe(worldRng);
   expect(validateWorld(ready)).toEqual([]);expect(deserializeWorld(serializeWorld(ready))).toEqual(ready);
 });
 

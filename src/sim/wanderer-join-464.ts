@@ -25,6 +25,10 @@ import {isColonist} from './affiliation.ts';
 import {chooseOfferedRelationship,prepareRelationshipAdmission,relationshipOfferCandidates} from './relationship-generation.ts';
 import {campaignLivingObservers} from './campaign-people.ts';
 import {VerseRand} from './verse-rand.ts';
+import {equipCivilian575} from './civilian-gear-575.ts';
+import {combatApparelEnvironment490} from './combat-gear-570.ts';
+import {SOLO_BIRTH_GEAR_SCHEMA_576} from './trader-kinds-575.ts';
+import {visitorRandom} from './visitor-state.ts';
 import {TICKS_PER_DAY,type CommandResult,type MaterialPile,type World} from './types.ts';
 import type {WorldPawnOwner256} from './world-pawn-state-256.ts';
 
@@ -64,14 +68,18 @@ export function offerWandererJoin464(w:WandererWorld464,random:VerseRand):boolea
  assignOfferedBackground(pawn,background,seed,w.tick,w.schemaVersion);giveBornTraits361(w,pawn);
  if(!bindBornHumanFaction259(w,pawn,null))return false;
  pawn.hunger=75;pawn.rest=80;pawn.foodPolicyId=w.foodPolicies[0]!.id;
- const item:MaterialPile={id:id+1,kind:'apparel',item:'cloth-shirt',quantity:1,owner:{type:'apparel',pawnId:id},apparel:newApparelState('cloth-shirt',undefined,w.schemaVersion)};
+ // Schema 576: the Villager's Core gear (implants, apparel, food, weapon) on
+ // a private stream of the offer, instead of a single shirt.
+ const gear=w.schemaVersion>=SOLO_BIRTH_GEAR_SCHEMA_576?equipCivilian575(w as World,pawn,'villager',id+1,(r=>()=>visitorRandom(r))({rng:(seed^0x5eed5760)>>>0||1}),combatApparelEnvironment490(w as World)):undefined;
+ if(gear&&!civilianAdmissionFits(w,1,gear.piles.length))return false;
+ const items:MaterialPile[]=gear?gear.piles:[{id:id+1,kind:'apparel',item:'cloth-shirt',quantity:1,owner:{type:'apparel',pawnId:id},apparel:newApparelState('cloth-shirt',undefined,w.schemaVersion)}];
  // Commit the actual announced relation now, while this is a fresh identity;
  // the same graph survives acceptance, refusal and timeout.
  const relationRandom={rng:random.int>>>0||1},relationship=chooseOfferedRelationship(relationshipOfferCandidates(w,background.age),relationRandom);
  const relationships=prepareRelationshipAdmission(w,pawn,relationship);if(relationships===null)return false;
  const context={seed:w.seed,width:w.width,height:w.height,...w.climate?{climate:w.climate}:{},...w.site?{site:w.site}:{},...w.scenario?{scenario:w.scenario}:{}};
  const physical=worldPawnsPhysicalCore297(state,w.schemaVersion);
- const row:WandererOwner464={kind:'human',actor:pawn,factionId:null,originMapId:null,context,clockCore:w.tick*10,enteredAtAbsCore:absolute,mode:'active',keepForever:true,items:[item],packed:[],questBirth464:{kind:'wanderer-join',atCore:w.tick*10,mapId},...physical!==w.tick*10?{physicalClockCore297:physical}:{}};
+ const row:WandererOwner464={kind:'human',actor:pawn,factionId:null,originMapId:null,context,clockCore:w.tick*10,enteredAtAbsCore:absolute,mode:'active',keepForever:true,items,packed:[],questBirth464:{kind:'wanderer-join',atCore:w.tick*10,mapId},...physical!==w.tick*10?{physicalClockCore297:physical}:{}};
  suspendWorldPawnGoods259(row,w.tick*10,w.schemaVersion,physical);
  const nativeBefore=state.nativeOrder,staged={...state,owners:state.owners.slice()};
  const conditions=factions.factions.map(f=>({factionId:f.id,...f.lifecycle259!,techLevel:WORLD_FACTION_TECH_LEVEL_259[f.def]}));
@@ -79,7 +87,7 @@ export function offerWandererJoin464(w:WandererWorld464,random:VerseRand):boolea
  if(!pass.ok)return false;pass.commit();
  const calendar=w.wandererJoins464??{serial:0},offer={id:calendar.serial+1,pawnId:id,openedAt:w.tick,expiresAt:w.tick+WANDERER_JOIN_TIMEOUT_464};
  cancelWorldPawnGC256(state);state.owners.push(pass.row);commitNativeWorldPawnOrder256(state,nativeBefore,staged.nativeOrder);
- w.nextId+=2;if(relationships!==undefined)w.relationships=relationships;
+ w.nextId=gear?gear.nextId:w.nextId+2;if(relationships!==undefined)w.relationships=relationships;
  calendar.serial=offer.id;calendar.pending=offer;w.wandererJoins464=calendar;
  log(w,`${name} demande à rejoindre la colonie. Vous disposez d’une journée pour répondre.`);
  let best:{label:string;level:number}|undefined;

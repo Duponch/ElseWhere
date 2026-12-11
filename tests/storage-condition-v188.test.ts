@@ -54,7 +54,11 @@ test('quality is ignored only when absent, while zero-max-HP items ignore the HP
   const zone:StorageConditions={quality:{min:'legendary',max:'legendary'},hitPoints:{min:50,max:50}};
   expect(storageConditionAccepts(zone,wood)).toBe(true);
   expect(storageConditionAccepts({...zone,hitPoints:{min:51,max:100}},wood)).toBe(false);
-  expect(storageConditionAccepts({...zone,hitPoints:{min:0,max:0}},steel)).toBe(true);
+  // Before schema 576 steel read as zero-max-HP; Core steel uses hit points
+  // (ResourceBase), while silver does not (useHitPoints false).
+  expect(storageConditionAccepts({...zone,hitPoints:{min:0,max:0}},steel,undefined,575)).toBe(true);
+  expect(storageConditionAccepts({...zone,hitPoints:{min:0,max:0}},steel)).toBe(false);
+  expect(storageConditionAccepts({...zone,hitPoints:{min:0,max:0}},{...steel,kind:'silver',item:'silver'})).toBe(true);
   const p=shirt();expect(storageConditionAccepts(zone,p)).toBe(false);
 });
 

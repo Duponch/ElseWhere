@@ -157,7 +157,7 @@ export function groundCapacity(world: World, cell: Cell, subject: ItemId|Materia
 }
 export function storageCapacity(world: World, zone: StorageCell, subject: ItemId|MaterialPile, exceptPawn?: number,geometry?:StorageGeometry,reader?:GroundCapacityReader): number {
   const item=typeof subject==='string'?subject:subject.item;
-  return zone.shelfId!==undefined?shelfCapacity(world,zone,subject,exceptPawn,zone,geometry,reader):storageAccepts(zone,subject,world.tick) ? cellCapacity(world,zone,item,zone.capacity,exceptPawn,zone,geometry,typeof subject==='string'?EMPTY_EGG_CONDITION_256:subject) : 0;
+  return zone.shelfId!==undefined?shelfCapacity(world,zone,subject,exceptPawn,zone,geometry,reader):storageAccepts(zone,subject,world.tick,world.schemaVersion) ? cellCapacity(world,zone,item,zone.capacity,exceptPawn,zone,geometry,typeof subject==='string'?EMPTY_EGG_CONDITION_256:subject) : 0;
 }
 export function planGroundPlacement(world: World, quantity: number, origin: Cell, item: ItemId, reachable?: (cell:Cell)=>boolean): {cell:Cell; quantity:number}[] | null {
   const result: {cell:Cell;quantity:number}[]=[];

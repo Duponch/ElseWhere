@@ -15,7 +15,11 @@ import { raidEntries } from './raid-space.ts';
 import { createRaidGroup } from './raid-spawn.ts';
 import { startingPawn } from './starting-pawns.ts';
 import { QUEST_HISTORY_LIMIT,QUEST_OFFER_TICKS,QUEST_RETRY_TICKS,type JoinerQuest,type QuestCommand } from './quest-state.ts';
-import { TICKS_PER_DAY,type CommandResult,type World } from './types.ts';
+import { TICKS_PER_DAY,type CommandResult,type MaterialPile,type World } from './types.ts';
+import { equipCivilian575 } from './civilian-gear-575.ts';
+import { combatApparelEnvironment490 } from './combat-gear-570.ts';
+import { SOLO_BIRTH_GEAR_SCHEMA_576 } from './trader-kinds-575.ts';
+import { visitorRandom } from './visitor-state.ts';
 import {describeJoinerThreat444,joinerThreatFaction444,planJoinerThreat444} from './joiner-threat-444.ts';
 import {bindBornHumanFaction259} from './world-affiliation-259.ts';
 import {VerseRand,roundToInt} from './verse-rand.ts';
@@ -113,10 +117,14 @@ function arrive(w:World,q:JoinerQuest):void {
   assignOfferedBackground(p,q,w.seed,w.tick,w.schemaVersion);giveBornTraits361(w,p);
   if(initializesWorkLikeCore302(w.schemaVersion))enableAndInitializeWork(p);
   p.hunger=75;p.rest=80;p.foodPolicyId=w.foodPolicies[0]!.id;p.originQuestId=q.id;
-  const shirt={id:w.nextId+1,kind:'apparel' as const,item:'cloth-shirt' as const,quantity:1,owner:{type:'apparel' as const,pawnId:p.id},apparel:newApparelState('cloth-shirt',undefined,w.schemaVersion)};
+  // Schema 576: the joiner is a Core SpaceRefugee (Util_JoinerWalkIn), born
+  // with its gear on a private stream of the quest.
+  const gear=w.schemaVersion>=SOLO_BIRTH_GEAR_SCHEMA_576?equipCivilian575(w,p,'space-refugee',w.nextId+1,(r=>()=>visitorRandom(r))({rng:(w.seed^Math.imul(q.id,0x9e3779b1)^0x10f17e57)>>>0||1}),combatApparelEnvironment490(w)):undefined;
+  if(gear&&!civilianAdmissionFits(w,1,gear.piles.length))return;
+  const items:MaterialPile[]=gear?gear.piles:[{id:w.nextId+1,kind:'apparel',item:'cloth-shirt',quantity:1,owner:{type:'apparel',pawnId:p.id},apparel:newApparelState('cloth-shirt',undefined,w.schemaVersion)}];
   const relationships=prepareRelationshipAdmission(w,p,q.relationship);
   if(relationships===null)return;
-  w.nextId+=2;w.pawns.push(p);appendPileEntries(w.piles,shirt);
+  w.nextId=gear?gear.nextId:w.nextId+2;w.pawns.push(p);appendPileEntries(w.piles,...items);
   if(relationships!==undefined)w.relationships=relationships;
   q.pawnId=p.id;q.entry=entry;q.arrivedAt=w.tick;notePopulationGain320(w);
   log(w,`${q.name} entre au bord de la carte et rejoint la colonie. Ses poursuivants sont toujours attendus.`);

@@ -64,6 +64,6 @@ export function storageCellById(world:Pick<World,'stockpiles'|'structures'>&Part
 export function storageAt(world:Pick<World,'stockpiles'|'structures'>&Partial<Pick<World,'schemaVersion'|'worldFactions'>>,cell:Cell):StorageCell|undefined {
   const s=shelfAt(world,cell);if(s&&!targetBuildingPlayerUse263(world,s))return;return s?shelfStorageCells(s).find(c=>c.x===cell.x&&c.z===cell.z):world.stockpiles.find(z=>z.x===cell.x&&z.z===cell.z);
 }
-export function storageCellAccepts(world:Pick<World,'tick'>,cell:StorageCell,subject:ItemId|MaterialPile):boolean {
-  return (cell.shelfId===undefined||shelfFixedAccepts(subject,cell.bookcase?'bookcase':undefined))&&storageAccepts(cell,subject,world.tick);
+export function storageCellAccepts(world:Pick<World,'tick'>&Partial<Pick<World,'schemaVersion'>>,cell:StorageCell,subject:ItemId|MaterialPile):boolean {
+  return (cell.shelfId===undefined||shelfFixedAccepts(subject,cell.bookcase?'bookcase':undefined))&&storageAccepts(cell,subject,world.tick,world.schemaVersion);
 }

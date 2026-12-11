@@ -34,7 +34,12 @@ const facts:Readonly<Record<GearKind575,readonly [number,number,number]>>={
  // Schema 575: Town_Trader (itemQuality Normal, gear 1~1); Tribal_Trader inherits Tribal_Hunter.
  'town-trader':[2,1,1],
  'tribal-trader':[2,.5,1.8],
+ // Schema 576: SpaceRefugeeBase (forceNormalGearQuality, gear 0.4~1.4).
+ 'space-refugee':[2,.4,1.4],
 };
+/** PawnKindDef.forceNormalGearQuality: GenerateQualityGeneratingPawn
+ * returns Normal before any Rand.Value. */
+const FORCED_NORMAL:ReadonlySet<GearKind575>=new Set(['space-refugee']);
 const qualities:readonly WeaponQuality[]=['awful','poor','normal','good','excellent'];
 
 /** Complete PostProcessGeneratedGear numeric branch for a newly made item
@@ -46,8 +51,8 @@ const qualities:readonly WeaponQuality[]=['awful','poor','normal','good','excell
 export function drawAssistGearState490(kind:GearKind575,maxHitPoints:number,draw:()=>number,hasQuality=true):{quality:WeaponQuality;hitPoints:number} {
  if(!Number.isSafeInteger(maxHitPoints)||maxHitPoints<1)throw Error('Invalid newborn gear maximum');
  const next=()=>{const v=Math.fround(draw());if(!Number.isFinite(v)||v<0||v>1)throw Error('Invalid generated-gear draw');return v;};
- const [base,lo,hi]=facts[kind],value=hasQuality?next():1;
- const quality=hasQuality?qualities[Math.max(0,Math.min(4,base+(value<Math.fround(.1)?-1:value<Math.fround(.2)?1:0)))]!:'normal';
+ const [base,lo,hi]=facts[kind],forced=FORCED_NORMAL.has(kind),value=hasQuality&&!forced?next():1;
+ const quality=forced?'normal':hasQuality?qualities[Math.max(0,Math.min(4,base+(value<Math.fround(.1)?-1:value<Math.fround(.2)?1:0)))]!:'normal';
  const min=Math.fround(lo),max=Math.fround(hi);
  // Rand.Range returns a constant without consuming Value for a zero span.
  const fraction=max<=min?min:Math.fround(next()*(max-min)+min);

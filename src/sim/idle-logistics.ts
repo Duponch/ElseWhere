@@ -47,7 +47,7 @@ export function mayImproveStorage(world:World):boolean {
     const coarse=best.get(pile.item)??0;
     if(coarse<=current)continue;
     if(!candidates)return true;
-    const key=`${storageConditionKey(pile,world.tick,freshnessConditional)}:${pile.kind==='corpse'?shelfFixedAccepts(pile):''}`;
+    const key=`${storageConditionKey(pile,world.tick,freshnessConditional,world.schemaVersion)}:${pile.kind==='corpse'?shelfFixedAccepts(pile):''}`;
     let admitted=stateBest.get(key);
     if(admitted===undefined){
       admitted=0;

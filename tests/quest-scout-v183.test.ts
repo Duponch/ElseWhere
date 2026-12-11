@@ -21,7 +21,7 @@ test('V183 joined pawn physically scouts with original identity, possessions and
   const joiner = world.pawns.find(pawn => pawn.id === quest.pawnId)!;
   expect(joiner.originQuestId).toBe(quest.id);
   const shirt = world.piles.find(pile => pile.owner.type === 'apparel' && pile.owner.pawnId === joiner.id)!;
-  expect(shirt.item).toBe('cloth-shirt');
+  expect(shirt.kind).toBe('apparel'); // schema 576: Core SpaceRefugee gear
 
   // A prepared ration stack is still loaded by contact and carried through a
   // real edge exit; it is not inserted into the off-map manifest by the test.

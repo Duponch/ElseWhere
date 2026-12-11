@@ -28,7 +28,7 @@ export function validCivilianPostShape(value:unknown,tick:number,nextId=Number.M
       ||!(v.item==='silver'||isCommercialProduct(v.item,version)||version>=185&&isCommercialTextile(v.item))||v.kind!==ITEM_DEFINITIONS[v.item].kind||!integer(v.quantity,1,ITEM_DEFINITIONS[v.item].stackLimit))return false;
     ids.add(v.id);
     if(isCommercialTextile(v.item))stockTextiles[v.item]+=v.quantity;
-    if(v.damage!==undefined&&(!integer(v.damage,1)||v.damage>=pileMaxHp(v as unknown as CommercialStockPile)))return false;
+    if(v.damage!==undefined&&(!integer(v.damage,1)||v.damage>=pileMaxHp(v as unknown as CommercialStockPile,Math.max(version,193))))return false;
   }
   let last=-1,silver=0,medicine=0,component=0,luciferium=0,silverPaid=0;const sold=emptyCommercialTextiles(),generationSold=emptyCommercialTextiles();
   for(const r of value.recent){

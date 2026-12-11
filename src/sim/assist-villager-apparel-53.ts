@@ -158,6 +158,34 @@ export function drawDrifterApparelPlan518(pawn:Pick<Pawn,'appearance'|'health'|'
  return selected;
 }
 
+/** Schema 576: SpaceRefugeeBase (PawnKinds_Spacer.xml). IndustrialBasic
+ * tags (no duster, jacket or flak jacket), apparelMoney 0~1000,
+ * apparelAllowHeadgearChance 0 (its Rand.Value is still drawn), and
+ * apparelIgnoreSeasons: NeededWarmth.Any and no free warm layer. A budget
+ * under 0.001 takes one set without the acceptance loop, as
+ * GenerateStartingApparelFor. Quality is forced Normal (no draw); the
+ * condition is drawn in gearHealthRange 0.4~1.4. */
+export function drawSpaceRefugeeApparel576(pawn:Pick<Pawn,'appearance'|'health'|'traits'>,environment:VillagerApparelEnvironment53,random:ApparelRandom53,version:number):VillagerApparelBirth53[] {
+ void environment;
+ const money=random.float(0,1000),headgear=random.value()<0;random.integerValue();
+ const candidates=catalogue.filter(pair=>pair.price<=money&&(headgear||!pair.head)
+  &&!pair.item.endsWith('-duster')&&!pair.item.endsWith('-jacket')&&pair.item!=='flak-jacket');
+ const nudist=!!pawn.traits?.includes('nudist');
+ let selected:Pair53[]=[];
+ if(money<f(.001))selected=assemble(candidates,money,nudist,random);
+ else for(let attempt=0;;attempt++){
+  selected=assemble(candidates,money,nudist,random);
+  if(acceptable(selected,money,pawn.appearance?.sex==='female','any',21,attempt,random))break;
+ }
+ return selected.map(pair=>{
+  const color=drawManufacturedApparelColor383(pair.item,()=>random.value());
+  const apparel=newApparelState(pair.item,undefined,version);
+  Object.assign(apparel,drawAssistGearState490('space-refugee',pair.maximum,()=>random.value()));
+  if(color)apparel.activeColor383=color;
+  return {item:pair.item,maximum:pair.maximum,apparel,wearable:APPAREL[pair.item].coverage.parts.some(part=>!pawn.health||!partMissing(pawn.health,part))};
+ });
+}
+
 export const ASSIST_TOWN_APPAREL_SCHEMA_504=504;
 /** Core-only fixed-seed availability. The two short hashes have no collision
  * in the installed Core ThingDef database. Each definition gate is isolated

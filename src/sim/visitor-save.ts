@@ -204,7 +204,7 @@ function validExportedPile(value:unknown,pawnId:number,tick:number,w:World):valu
   if(!validMechCorpseShape(value,w.schemaVersion,tick))return false;
   const def=ITEM_DEFINITIONS[value.item as keyof typeof ITEM_DEFINITIONS];
   if(value.kind!==def.kind||w.schemaVersion<206&&value.item==='neutroamine'||w.schemaVersion<157&&value.item==='vegetarian-lavish-meal'||w.schemaVersion<159&&value.item==='carnivore-lavish-meal'||w.schemaVersion<156&&value.item==='carnivore-fine-meal'||w.schemaVersion<155&&value.item==='vegetarian-fine-meal'||w.schemaVersion<154&&value.item==='lavish-meal'||w.schemaVersion<152&&value.item==='fine-meal'||w.schemaVersion<123&&['gold','plasteel','advanced-component'].includes(value.item)||!integer(value.quantity,1,def.stackLimit)||!validApparelShape(value,w.schemaVersion)||!validWeaponShape(value,w.schemaVersion,w.nextId)||value.owner.type==='apparel'&&value.kind!=='apparel'||value.owner.type==='equipment'&&value.kind!=='weapon')return false;
-  if(value.damage!==undefined&&(value.apparel!==undefined||value.weapon!==undefined||!integer(value.damage,1,pileMaxHp(value as unknown as MaterialPile)-1)))return false;
+  if(value.damage!==undefined&&(value.apparel!==undefined||value.weapon!==undefined||!integer(value.damage,1,pileMaxHp(value as unknown as MaterialPile,w.schemaVersion)-1)))return false;
   const r=value.rot;
   if(isPerishable(value.item as keyof typeof ITEM_DEFINITIONS)){
     if(!object(r)||!keys(r,['progress','atTick','rate'])||!range(r.progress,0,Number.MAX_SAFE_INTEGER)||!integer(r.atTick,0,tick)||r.rate!==undefined&&!range(r.rate,0,1))return false;

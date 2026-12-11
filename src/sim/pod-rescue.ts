@@ -23,6 +23,10 @@ import { reconcilePodRescueJoining,selectPodRescueOrigin } from './pod-rescue-jo
 import { visitorAtEdge } from './visitor-navigation.ts';
 import { POD_RESCUE_FALL_TICKS,POD_RESCUE_OPEN_TICKS,POD_RESCUE_LIMIT,type PodRescuePending } from './pod-rescue-state.ts';
 import type { Cell,MaterialPile,Pawn,World } from './types.ts';
+import { equipCivilian575 } from './civilian-gear-575.ts';
+import { combatApparelEnvironment490 } from './combat-gear-570.ts';
+import { SOLO_BIRTH_GEAR_SCHEMA_576 } from './trader-kinds-575.ts';
+import { visitorRandom } from './visitor-state.ts';
 
 function random(s:{rng:number}):number {let n=s.rng;n^=n<<13;n^=n>>>17;n^=n<<5;s.rng=n>>>0;return s.rng/0x100000000;}
 function emit(w:World,message:string):void {w.events.push({tick:w.tick,type:'need',message});if(w.events.length>80)w.events.splice(0,w.events.length-80);}
@@ -80,6 +84,11 @@ function openPod(w:World,pending:PodRescuePending):boolean {
   giveBornTraits361(w,p,false,pending.seed);
   for(const key of Object.keys(p.priorities) as (keyof Pawn['priorities'])[])p.priorities[key]=0;
   p.health??=createMedicalRecord(w.tick);
+  // Schema 576: the SpaceRefugee's Core gear (implants, IndustrialBasic
+  // apparel), generated with the person before DamageUntilDowned, on a
+  // private stream of the capsule.
+  const gear=w.schemaVersion>=SOLO_BIRTH_GEAR_SCHEMA_576?equipCivilian575(w,p,'space-refugee',w.nextId+1,(r=>()=>visitorRandom(r))({rng:(pending.seed^0x7e7f5aa1)>>>0||1}),combatApparelEnvironment490(w)):undefined;
+  if(gear&&!civilianAdmissionFits(w,1,gear.piles.length))return false;
   // Local adult injury profile: real recoverable pain shock, no imposed state
   // independent of physiology and no world/combat RNG consumed at generation.
   for(const part of ['left-arm','right-arm','left-leg','right-leg'] as const)
@@ -87,9 +96,9 @@ function openPod(w:World,pending:PodRescuePending):boolean {
   addResolvedInjury(p.health,'torso','bruise',8*HP_UNIT,()=>random(rng));
   if(medicalStatus(p.health)!=='downed')return false;
   p.state='downed';
-  const shirt:MaterialPile={id:w.nextId+1,kind:'apparel',item:'cloth-shirt',quantity:1,owner:{type:'apparel',pawnId:p.id},apparel:newApparelState('cloth-shirt',undefined,w.schemaVersion)};
+  const items:MaterialPile[]=gear?gear.piles:[{id:w.nextId+1,kind:'apparel',item:'cloth-shirt',quantity:1,owner:{type:'apparel',pawnId:p.id},apparel:newApparelState('cloth-shirt',undefined,w.schemaVersion)}];
   const s=w.podRescues!;
-  w.nextId+=2;w.pawns.push(p);appendPileEntries(w.piles,shirt);
+  w.nextId=gear?gear.nextId:w.nextId+2;w.pawns.push(p);appendPileEntries(w.piles,...items);
   s.incidents.push({id:pending.id,start:pending.start,openedAt:w.tick,pawnId:p.id,
     ...(pending.origin===undefined?{}:{origin:pending.origin})});delete s.pending;
   emit(w,`${p.name} est à terre après l’ouverture de sa capsule. Un secours direct peut le conduire vers un lit.`);return true;

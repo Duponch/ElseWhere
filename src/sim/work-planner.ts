@@ -753,7 +753,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
       }));
       const storageFor=new Map<string,{levels:StorageLevel[];usable:Map<number,boolean>}>();
       const storageOf=(pileIndex:number)=>{
-        const pile=sources[pileIndex]!,key=storageConditionKey(pile,world.tick,true);
+        const pile=sources[pileIndex]!,key=storageConditionKey(pile,world.tick,true,world.schemaVersion);
         let entry=storageFor.get(key);if(entry)return entry;
         const byPriority=new Map<number,StorageLevel>();
         // The destination indexes are already ascending. Append directly to

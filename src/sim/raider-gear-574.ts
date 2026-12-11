@@ -47,6 +47,8 @@ const TECH_574:Readonly<Record<string,readonly [chance:number,min:number,max:num
   Drifter:[.15,50,50,POOR],Thrasher:[.04,50,50,POOR],Scavenger:[.04,50,50,POOR],Pirate:[.04,50,800,POOR_SIMPLE],
   Tribal_Penitent:[.15,50,50,POOR],Tribal_Archer:[.03,50,50,POOR],
   Villager:[.06,50,600,POOR_SIMPLE],Town_Guard:[.04,200,700,POOR_SIMPLE],Town_Councilman:[.15,600,1500,SIMPLE_ADVANCED],Town_Trader:[.15,600,1500,POOR_TO_ADVANCED],
+  // Schema 576: SpaceRefugeeBase (techHediffsChance 0.08, 50~800, Poor/Simple).
+  SpaceRefugee:[.08,50,800,['Poor','Simple']],
   Mercenary_Gunner:[.15,700,1200,SIMPLE_ADVANCED],Mercenary_Heavy:[.15,700,1200,SIMPLE_ADVANCED],
   Mercenary_Slasher:[.15,700,1200,SIMPLE_ADVANCED],Mercenary_Sniper:[.15,700,1200,SIMPLE_ADVANCED],
   Grenadier_Destructive:[.05,500,500,POOR_SIMPLE],Grenadier_EMP:[.05,500,500,POOR_SIMPLE],Grenadier_Smoke:[.05,500,500,POOR_SIMPLE],

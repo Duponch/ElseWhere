@@ -64,11 +64,11 @@ export function validStorageItems(items:unknown,version:number=SCHEMA_VERSION):b
 
 /** A missing item list is the historical category-only rule. Once present,
  * the list is explicit: an omitted item is refused even when its category is on. */
-export function storageAccepts(zone: Pick<StockpileCell, 'filters'> & StorageConditions & { items?: Partial<Record<ItemId, boolean>> }, subject: ItemId|MaterialPile,tick?:number): boolean {
+export function storageAccepts(zone: Pick<StockpileCell, 'filters'> & StorageConditions & { items?: Partial<Record<ItemId, boolean>> }, subject: ItemId|MaterialPile,tick?:number,version?:number): boolean {
   const item=typeof subject==='string'?subject:subject.item;
   return zone.filters[ITEM_DEFINITIONS[item].kind] === true && (zone.items === undefined || zone.items[item] === true)
     &&(typeof subject==='string'
       ?zone.allowFresh!==false&&zone.allowRotten!==false?true:ITEM_DEFINITIONS[item].kind==='corpse'?zone.allowFresh!==false||zone.allowRotten!==false
         :!isPerishable(item)&&ITEM_DEFINITIONS[item].nutrition<=0||zone.allowFresh!==false
-      :storageConditionAccepts(zone,subject,tick));
+      :storageConditionAccepts(zone,subject,tick,version));
 }

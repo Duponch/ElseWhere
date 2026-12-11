@@ -21,7 +21,7 @@ import {pawnBody} from './health-rules.ts';
 import {makeAssistRation490} from './assist-rations-490.ts';
 import {RAID_KINDS_331,isCorePirateRole571,isRaidKind331,type CombatKind571} from './raid-factions-331.ts';
 import {RAIDER_GEAR_SCHEMA_574,drawCombatDrugs574,drawCoreImplant574,type CoreRandom574} from './raider-gear-574.ts';
-import {drawPirateApparel571,drawTownTraderApparel575,hasPirateApparel571,PIRATE_APPAREL_SCHEMA_571} from './assist-villager-apparel-53.ts';
+import {drawPirateApparel571,drawSpaceRefugeeApparel576,drawTownTraderApparel575,hasPirateApparel571,PIRATE_APPAREL_SCHEMA_571} from './assist-villager-apparel-53.ts';
 import {CIVILIAN_GEAR_SCHEMA_575,isTraderKind575,TRADER_CORE_575,type GearKind575} from './trader-kinds-575.ts';
 import {drawPirateWeapon571,hasPirateWeaponSet571,PIRATE_BIOCODE_CHANCE_571,PIRATE_WEAPONS_SCHEMA_571} from './pirate-weapons-571.ts';
 import {weaponCanBeBiocoded495} from './weapon-biocoding-495.ts';
@@ -31,7 +31,7 @@ import {outsiderArtInscription570,weaponBecomesArt561} from './weapon-art-kind-5
 import type {MaterialPile,Pawn,World} from './types.ts';
 
 export const RAIDER_CORE_GEAR_SCHEMA_570=570;
-const outlanderApparel={villager:drawVillagerApparel53,'town-guard':drawTownGuardApparel54,'town-councilman':drawCouncilmanApparel54,'mercenary-gunner':drawMercenaryGunnerApparel54,'town-trader':drawTownTraderApparel575};
+const outlanderApparel={villager:drawVillagerApparel53,'town-guard':drawTownGuardApparel54,'town-councilman':drawCouncilmanApparel54,'mercenary-gunner':drawMercenaryGunnerApparel54,'town-trader':drawTownTraderApparel575,'space-refugee':drawSpaceRefugeeApparel576};
 export const usesNativeApparel490=(version:number,kind:string):boolean=>kind==='villager'?version>=ASSIST_VILLAGER_APPAREL_SCHEMA_498:
   version>=ASSIST_TOWN_APPAREL_SCHEMA_504&&Object.hasOwn(outlanderApparel,kind)||version>=ASSIST_TRIBAL_APPAREL_SCHEMA_505&&hasClosedTribalApparel55(kind)
   ||version>=PIRATE_APPAREL_SCHEMA_571&&hasPirateApparel571(kind);
@@ -70,7 +70,7 @@ export function combatGearPlan490(w:World,kind:string,drawn:boolean,apparelEnvir
 
 /** Core PawnKindDef of a combat kind (the four historical pirate roles
  * are Core's Drifter, Thrasher, Scavenger and Pirate). */
-export const combatKindCore574=(kind:GearKind575):string=>isTraderKind575(kind)?TRADER_CORE_575[kind]:isRaidKind331(kind)?RAID_KINDS_331[kind].core:kind==='thrasher'?'Thrasher':kind==='scavenger'?'Scavenger':'Pirate';
+export const combatKindCore574=(kind:GearKind575):string=>kind==='space-refugee'?'SpaceRefugee':isTraderKind575(kind)?TRADER_CORE_575[kind]:isRaidKind331(kind)?RAID_KINDS_331[kind].core:kind==='thrasher'?'Thrasher':kind==='scavenger'?'Scavenger':'Pirate';
 /** Value and Range(int,int) over a gear stream drawing Rand.Value. */
 export function coreRandom574(draw:()=>number):CoreRandom574 {
   const integerValue=()=>Math.trunc(draw()*0x100000000)|0;

@@ -43,8 +43,10 @@ test('pod staging opens exactly once, preserving world RNG, identities and check
   expect(p.faction).toBe('outlanders');expect(p.podRescue!.admittedAt).toBeUndefined();expect(p.state).toBe('downed');
   expect(medicalStatus(p.health!)).toBe('downed');expect(p.health!.death).toBeUndefined();expect(p.health!.injuries).toHaveLength(5);
   expect(Object.values(p.priorities).every(n=>n===0)).toBe(true);expect(p.bedId).toBeNull();
-  expect(w.piles.filter(i=>'pawnId' in i.owner&&i.owner.pawnId===p.id)).toMatchObject([{id:nextId+1,item:'cloth-shirt',owner:{type:'apparel',pawnId:nextId}}]);
-  expect(w.nextId).toBe(nextId+2);expect(w.rng).toBe(rng);expect(w.podRescues!.pending).toBeUndefined();
+  // Schema 576: Core SpaceRefugee gear, allocated right after the identity.
+  const gear=w.piles.filter(i=>'pawnId' in i.owner&&i.owner.pawnId===p.id);
+  expect(gear.length).toBeGreaterThan(0);expect(gear.map(i=>i.id)).toEqual(gear.map((_,n)=>nextId+1+n));
+  expect(gear.every(i=>i.kind==='apparel'&&i.owner.type==='apparel')).toBe(true);expect(w.nextId).toBe(nextId+1+gear.length);expect(w.rng).toBe(rng);expect(w.podRescues!.pending).toBeUndefined();
   at(w,w.tick+1);expect(w.podRescues!.incidents).toHaveLength(1);expect(w.pawns).toHaveLength(pawns+1);
   expect(validatePodRescues(w,w.schemaVersion,mapIds(w))).toEqual([]);
 });

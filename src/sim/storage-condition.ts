@@ -31,8 +31,12 @@ function subjectQuality(s:Subject):WeaponQuality|undefined {
 }
 /** Core GenMath.RoundedHundredth uses Mathf.Round (ties to even), with
  * single-precision arithmetic at the division and multiplication boundaries. */
-function hitPointsPercent(s:Subject):number|undefined {
-  const max=isPile(s)?pileMaxHp(s,s.kind==='book'?391:s.kind==='plant'?235:193):structureMaxHp(s);
+/** Schema 576: Core ThingFilter reads the HP of every thing that uses hit
+ * points. The fixed 193 reading made the range ignore steel, leathers, meat,
+ * beer, smithed armor, flak pants and helmets and the special apparel. */
+export const STORAGE_HIT_POINTS_SCHEMA_576=576;
+function hitPointsPercent(s:Subject,version:number):number|undefined {
+  const max=isPile(s)?pileMaxHp(s,version>=STORAGE_HIT_POINTS_SCHEMA_576?version:s.kind==='book'?391:s.kind==='plant'?235:193):structureMaxHp(s);
   if(max<=0)return;
   const hp=max-(isPile(s)?pileDamage(s):s.damage??0);
   const ratio=Math.max(0,Math.min(1,Math.fround(hp/max))),scaled=Math.fround(ratio*100);
@@ -41,7 +45,7 @@ function hitPointsPercent(s:Subject):number|undefined {
 }
 /** Quality and HP are independent of category/item permissions. A subject
  * lacking the corresponding Core capability ignores that range. */
-export function storageConditionAccepts(zone:StorageConditions,subject:Subject,tick?:number):boolean {
+export function storageConditionAccepts(zone:StorageConditions,subject:Subject,tick?:number,version:number=SCHEMA_VERSION):boolean {
   if(zone.allowFresh===false||zone.allowRotten===false){
     const freshness=storageFreshness(subject,tick);
     if(freshness==='fresh'&&zone.allowFresh===false||freshness==='rotten'&&zone.allowRotten===false)return false;
@@ -54,7 +58,7 @@ export function storageConditionAccepts(zone:StorageConditions,subject:Subject,t
     }
   }
   if(zone.hitPoints){
-    const hp=hitPointsPercent(subject);
+    const hp=hitPointsPercent(subject,version);
     // Integer percentages are equivalent to the Core rounded hundredth's
     // IncludesEpsilon(1e-5) at these integer-percent filter boundaries.
     if(hp!==undefined&&(hp<zone.hitPoints.min||hp>zone.hitPoints.max))return false;
@@ -63,8 +67,8 @@ export function storageConditionAccepts(zone:StorageConditions,subject:Subject,t
 }
 /** Bounded equivalence class for condition-sensitive storage caches. Neither
  * identity, owner, quantity nor unrounded damage affects filter acceptance. */
-export function storageConditionKey(subject:Subject,tick?:number,includeFreshness=false):string {
-  const pile=isPile(subject),quality=qualityRank(subjectQuality(subject)),hp=hitPointsPercent(subject);
+export function storageConditionKey(subject:Subject,tick?:number,includeFreshness=false,version:number=SCHEMA_VERSION):string {
+  const pile=isPile(subject),quality=qualityRank(subjectQuality(subject)),hp=hitPointsPercent(subject,version);
   const key=`${pile?subject.kind:'furniture'}:${pile?subject.item:subject.kind}:${quality}:${hp??'-'}`;
   return includeFreshness?`${key}:${storageFreshness(subject,tick)??'-'}`:key;
 }

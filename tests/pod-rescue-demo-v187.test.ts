@@ -30,5 +30,6 @@ test('the published pending capsule opens through ordinary ticks, with exact sav
   expect(resumed).toEqual(w);expect(validateWorld(w)).toEqual([]);
   const patient=w.pawns.find(p=>p.podRescue)!;expect(patient.state).toBe('downed');
   expect(patient.podRescue!.admittedAt).toBeUndefined();expect(w.podRescues!.incidents).toHaveLength(1);
-  expect(w.piles.filter(p=>p.item==='cloth-shirt'&&p.owner.type==='apparel'&&p.owner.pawnId===patient.id)).toHaveLength(1);
+  // The capsule opens after migration: its refugee is born with Core SpaceRefugee gear (schema 576).
+  expect(w.piles.filter(p=>p.owner.type==='apparel'&&p.owner.pawnId===patient.id).length).toBeGreaterThan(0);
 });
