@@ -100,3 +100,7 @@ Tests ajoutés :
 Une relecture indépendante du lot, faite en lisant le code et le code de Core sans rien lancer, a trouvé huit écarts, tous corrigés avant le commit : porteurs en conflit quand un colon tombe, chargement annulé par une bête en état passager, attente sans fin d’une bête désignée pour l’abattage, sauvetage figé d’un animal admis, surdose de pénoxycyline absente de Core, feu éteint par un membre mobilisé qui annulait la formation, riposte sur un mécanoïde qui vient de mourir, et intervalle de 150 ticks absent de Core pour le besoin chimique. Les trois premiers et la pénoxycyline ont un test ; le sauvetage interrompu, le feu au contact d’un membre mobilisé et la dépouille du mécanoïde ne sont vérifiés qu’à la lecture.
 
 Le pilote de campagne `colony-player` déclare la recherche de départ classique, que la fixture `createWorld` n’accorde pas. La charge `construction-load` la déclare aussi pour ses ateliers.
+
+## Publication
+
+Commit `15eb307a9` poussé sur `main`. Copie propre par `git archive`, typage et `vite build --mode pages` sans erreur, déploiement Cloudflare Pages `9c969aff` (https://9c969aff.elsewhere-cq7.pages.dev), qui remplace `3722d86a`. Contrôle des octets servis : 80 vérifications, « bad 0 », sur l’adresse principale et celle du déploiement.

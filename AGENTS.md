@@ -4,7 +4,7 @@ Ce fichier ne garde que les consignes en vigueur, un index court des derniers lo
 
 ## État courant
 
-**Schéma 584.** Dernier lot : [caravanes de Core : drogues, teintures et obus, drogues en route, bête à terre portée, membre mobilisé ; menace d’un mécanoïde, lettre d’abattage, tailleur de pierre](docs/development/caravanes-core-584-20261212.md), publié le 12 décembre (commit et déploiement Cloudflare inscrits dans la note). La chaîne de victoire existe depuis le [schéma 298](docs/development/ship-victory298.md) (ordinateur, capteurs, lancement, crédits, reprise ; le vaisseau d'évasion de la quête « Offre de voyage » est généré complet) : ne pas la redire absente.
+**Schéma 584.** Dernier lot : [caravanes de Core : drogues, teintures et obus, drogues en route, bête à terre portée, membre mobilisé ; menace d’un mécanoïde, lettre d’abattage, tailleur de pierre](docs/development/caravanes-core-584-20261212.md), publié le 12 décembre (commit `15eb307a9`, déploiement Cloudflare `9c969aff` à la place de `3722d86a`). La chaîne de victoire existe depuis le [schéma 298](docs/development/ship-victory298.md) (ordinateur, capteurs, lancement, crédits, reprise ; le vaisseau d'évasion de la quête « Offre de voyage » est généré complet) : ne pas la redire absente.
 
 Derniers lots (une ligne par lot ; résultats, limites, garde de performance et publication dans chaque note) :
 
