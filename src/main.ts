@@ -302,7 +302,7 @@ import { MUSIC_TRACKS, MusicDirector, musicTimeOfDay } from './audio/MusicDirect
 import { climateDate } from './sim/site-climate';
 import { loadGainOffsets } from './audio/gain-offsets';
 import { developerPagesForMode } from './ui/developer-pages';
-import { ambientCameraGain, FoliageAmbience, gameAmbienceSources } from './audio/ambience';
+import { ambientCameraGain, FoliageAmbience, gameAmbienceSources, insectsCameraGain, windCameraGain } from './audio/ambience';
 import { createNearbyFireCollector, createNearbyMachineCollector, MACHINE_LOOP_STRUCTURES, runningMachineAudioSource,ResidentContinuousStructures379 } from './audio/continuous';
 import { createDeveloperMode } from './ui/developer-mode';
 import { buildNativeDevPanel,devTargetId,DEV_PANEL_ID,type DevPanelHost,type DevPanelView } from './ui3d/native-dev-panel';
@@ -612,7 +612,7 @@ function syncAudioSources(world: World,camera=lastAudioCamera): void {
   const focus={x:pose.x,z:pose.z};
   lastAudioSourceFocus=focus;
   lastAudioSourceHeight=listener?.y??NaN;
-  const weatherCameraGain=camera?ambientCameraGain(camera):1;
+  const weatherCameraGain=camera?ambientCameraGain(camera):1,windGain=camera?windCameraGain(camera):1,insectsGain=camera?insectsCameraGain(camera):1;
   const nearby=createNearbyFireCollector(focus);
   const machinery=createNearbyMachineCollector(focus);
   for(const fire of world.fires?.items??[])if(fire.attachedPawnId===undefined&&fire.attachedAnimalId===undefined)
@@ -633,9 +633,9 @@ function syncAudioSources(world: World,camera=lastAudioCamera): void {
   }
   // One foliage loop follows wind and nearby canopy, using a snapshot census.
   const wind=Math.max(0,Math.min(1,windIntensity(world)/2));
-  const rustle=wind*weatherCameraGain*foliageAmbience.gain(focus.x,focus.z);
+  const rustle=wind*windGain*foliageAmbience.gain(focus.x,focus.z);
   if(rustle>.001)sources.push({id:'weather:wind',kind:'weather.wind',x:focus.x,z:focus.z,gain:rustle});
-  sources.push(...gameAmbienceSources(world,focus,weather,weatherCameraGain));
+  sources.push(...gameAmbienceSources(world,focus,weather,windGain,insectsGain));
   audio.setContinuousSources(sources);
 }
 let lastColonyHistorySignature='';
@@ -3728,7 +3728,7 @@ async function prepareWorldView(): Promise<void> {
       const pose=listenerPose(view.camera);
       if (soundEnabled && snapshot && !document.hidden &&
         (Math.hypot(pose.x-lastAudioSourceFocus.x,pose.z-lastAudioSourceFocus.z)>=4 ||
-          !Number.isFinite(lastAudioSourceHeight) || Math.abs(pose.y-lastAudioSourceHeight)>=2))
+          !Number.isFinite(lastAudioSourceHeight) || Math.abs(pose.y-lastAudioSourceHeight)>=(view.camera.mode==='perspective'?2:Math.min(2,pose.y*.08))))
         syncAudioSources(snapshot,view.camera);
       audio.update({ presentedTick: view.tick, paused: view.paused || frontMenu.isOpen() || replacingWorld, hidden: document.hidden, speed: currentSpeed });
     };

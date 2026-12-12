@@ -38,6 +38,7 @@ Derniers lots (une ligne par lot ; résultats, limites, garde de performance et 
 - 585 — [nourriture des caravanes comme Core : ambroisie jamais mangée (plantage de 584 corrigé), œufs et chocolat, choix du repas, déchargement de tous les biens](docs/development/caravanes-nourriture-585-20261212.md).
 - Cinématique d’ouverture, sans schéma — [chambre de nuit éclairée par les globes, lancer des capsules, transition vers le jeu sans à-coup](docs/development/cinematique-ouverture-20261212.md) ; retours du soir : vol en rase-mottes puis montée en orbite, capsules couchées dans la paume, chute des capsules fluide, chambre sombre en jeu.
 - Grillons de nuit, sans schéma — [une seule boucle sans couture tirée du `crickets.wav` de Saf, anciens sons d’insectes retirés](docs/development/grillons-nuit-20261212.md).
+- Sons en caméra iso, sans schéma — [baisse plus rapide avec le zoom et l’écart au centre de l’écran, grillons et vent selon les courbes de Core](docs/development/son-camera-iso-20261212.md).
 
 ## Consignes de Saf en vigueur
 

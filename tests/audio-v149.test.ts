@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AudioDirector, parseAudioManifest } from '../src/audio/AudioDirector';
 import { AudioCueScheduler } from '../src/audio/scheduler';
-import { audibleRange, listenerPose, sourceDistance, SPATIAL_REF_DISTANCE, SPATIAL_ROLLOFF } from '../src/audio/spatial';
+import { audibleRange, listenerPose, ORTHOGRAPHIC_ROLLOFF, sourceDistance, SPATIAL_REF_DISTANCE, SPATIAL_ROLLOFF, spatialRolloff, type AudioCamera } from '../src/audio/spatial';
 import { createNearbyFireCollector, createNearbyMachineCollector, runningMachineAudioSource, selectContinuousSources } from '../src/audio/continuous';
 import type { Structure } from '../src/sim/types';
 import { cueVariation, selectOneShots } from '../src/audio/selection';
@@ -118,8 +118,8 @@ describe('audio cue presentation queue', () => {
 describe('sound spatialisation', () => {
   // Web Audio's exponential Panner has a gentle distant tail. Culling at the
   // explicit horizon is separate from the node's clamped distance gain.
-  const pannerLevel = (distance: number, range: number): number =>
-    (Math.max(SPATIAL_REF_DISTANCE, Math.min(distance, range)) / SPATIAL_REF_DISTANCE) ** -SPATIAL_ROLLOFF;
+  const pannerLevel = (distance: number, range: number, camera: AudioCamera): number =>
+    (Math.max(SPATIAL_REF_DISTANCE, Math.min(distance, range)) / SPATIAL_REF_DISTANCE) ** -spatialRolloff(camera);
 
   it('uses the orthographic focus and zoom as its effective camera distance', () => {
     const pose = listenerPose({ x: 150, y: 300, z: 160, targetX: 20, targetZ: 30, span: 32, mode: 'orthographic' });
@@ -181,11 +181,11 @@ describe('sound spatialisation', () => {
       const perspectivePose = listenerPose(perspective);
       const isoRange = audibleRange(baseRange, iso);
       const perspectiveRange = audibleRange(baseRange, perspective);
-      const nearIso = pannerLevel(sourceDistance(0, 0, isoPose), isoRange);
-      const middleIso = pannerLevel(sourceDistance(14, 0, isoPose), isoRange);
-      const middlePerspective = pannerLevel(sourceDistance(14, 0, perspectivePose), perspectiveRange);
-      const farIso = pannerLevel(sourceDistance(40, 0, isoPose), isoRange);
-      const farPerspective = pannerLevel(sourceDistance(40, 0, perspectivePose), perspectiveRange);
+      const nearIso = pannerLevel(sourceDistance(0, 0, isoPose), isoRange, iso);
+      const middleIso = pannerLevel(sourceDistance(14, 0, isoPose), isoRange, iso);
+      const middlePerspective = pannerLevel(sourceDistance(14, 0, perspectivePose), perspectiveRange, perspective);
+      const farIso = pannerLevel(sourceDistance(40, 0, isoPose), isoRange, iso);
+      const farPerspective = pannerLevel(sourceDistance(40, 0, perspectivePose), perspectiveRange, perspective);
       expect(nearIso).toBeLessThan(0.5);
       expect(middleIso).toBeLessThan(nearIso * 0.5);
       expect(farIso).toBeGreaterThan(0);
@@ -195,6 +195,22 @@ describe('sound spatialisation', () => {
       expect(middlePerspective).toBeLessThan(0.1);
       expect(isoRange).toBeGreaterThan(baseRange * 2.8);
     }
+  });
+
+  it('fades every orthographic sound fast with zoom and off the screen centre, and leaves the perspective alone', () => {
+    const decibels = (span: number, x: number): number => {
+      const camera = { x: 0, y: 100, z: 60, targetX: 0, targetZ: 0, span, mode: 'orthographic' as const };
+      return 20 * Math.log10(pannerLevel(sourceDistance(x, 0, listenerPose(camera)), 64, camera));
+    };
+    expect(decibels(16, 0)).toBe(0); // Full level only close in, at the centre.
+    expect(decibels(34, 0)).toBeLessThan(-10);
+    expect(decibels(64, 0)).toBeLessThan(-22);
+    for (const span of [16, 34, 64]) {
+      const edge = span / 2;
+      expect(decibels(span, edge / 2)).toBeLessThan(decibels(span, 0) - 2);
+      expect(decibels(span, edge)).toBeLessThan(decibels(span, edge / 2) - 6);
+    }
+    expect(spatialRolloff({ x: 0, y: 3, z: 0, mode: 'perspective' })).toBe(SPATIAL_ROLLOFF);
   });
 });
 
@@ -547,7 +563,7 @@ describe('continuous voice lifecycle', () => {
     expect(context.sources[2]!.loop).toBe(false);
     expect(context.sources[2]!.starts).toBe(1);
     expect(context.lastPanner).toMatchObject({ distanceModel: 'exponential',
-      refDistance: SPATIAL_REF_DISTANCE, rolloffFactor: SPATIAL_ROLLOFF,
+      refDistance: SPATIAL_REF_DISTANCE, rolloffFactor: ORTHOGRAPHIC_ROLLOFF,
       maxDistance: audibleRange(24, { x: 0, y: 100, z: 0, targetX: 0, targetZ: 0, span: 40, mode: 'orthographic' }) });
     expect(context.gains[3]!.gain.value).toBeCloseTo(5 * cueVariation('mining:5', 'mining.hit').gain);
     expect(audio.diagnostics).toMatchObject({ state: 'running', loaded: 1,

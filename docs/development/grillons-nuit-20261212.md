@@ -17,6 +17,6 @@ Demande de Saf : remplacer tous les sons d'insectes de la nuit par son seul fich
 
 **À savoir.** L'enregistrement contient trois claquements d'insecte plus forts que les autres (environ 10 dB). Ils sont conservés tels quels et reviennent toutes les 17,5 s.
 
-Le calibrage est dans `scripts/audio/pcm-balance-1212.json`. `crickets.wav` et le script de fabrication restent hors du dépôt. Le journal des générations garde la trace des anciennes prises, dont les fichiers sont retirés. Typage et 186 tests audio et page des sons verts.
+Le calibrage est dans `scripts/audio/pcm-balance-1212.json`. Le fichier d'origine de Saf et le script de fabrication sont dans `tmp/audio-crickets-1212/` (hors du dépôt, à côté des originaux du 27 novembre dans `tmp/audio-insects-g1127/`) : à ne pas supprimer. Le journal des générations garde la trace des anciennes prises, dont les fichiers sont retirés. Typage et 186 tests audio et page des sons verts.
 
 **Publication.** Commit `88d2bfa2b`, poussé sur `origin/main`, publié le 12 décembre au soir : déploiement `1af2a520`, à la place de `3484fa6f`. Contrôle des octets servis : 80 contrôles sans écart, et la boucle identique sur l'adresse principale et sur celle du déploiement.

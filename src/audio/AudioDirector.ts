@@ -1,5 +1,5 @@
 import { AudioCueScheduler, type AudioCue } from './scheduler';
-import { audibleRange, listenerPose, sourceDistance, SPATIAL_REF_DISTANCE, SPATIAL_ROLLOFF, type AudioCamera } from './spatial';
+import { audibleRange, listenerPose, sourceDistance, SPATIAL_REF_DISTANCE, spatialRolloff, type AudioCamera } from './spatial';
 import { selectContinuousSources, type ContinuousSource, type ContinuousEventInfo } from './continuous';
 import { cueHash, cueVariation, selectOneShots } from './selection';
 import { interfaceBurstRule, isWorldInterfaceCue, MAX_INTERFACE_VOICES, type InterfaceCueKind } from './interface-cues';
@@ -233,11 +233,12 @@ export class AudioDirector {
 
   updateCamera(camera: AudioCamera): void {
     if (!Number.isFinite(camera.x) || !Number.isFinite(camera.y) || !Number.isFinite(camera.z)) return;
+    const modeChanged = camera.mode !== this.camera.mode;
     this.camera = camera;
     this.updateListener();
     const pose = listenerPose(camera);
     const span = camera.span ?? 32;
-    if (Math.hypot(pose.x - this.lastSelection.x, pose.y - this.lastSelection.y,
+    if (modeChanged || Math.hypot(pose.x - this.lastSelection.x, pose.y - this.lastSelection.y,
       pose.z - this.lastSelection.z) >= 4 ||
       span > this.lastSelection.span * 1.25 || span < this.lastSelection.span * 0.8) {
       this.lastSelection = { x: pose.x, y: pose.y, z: pose.z, span };
@@ -785,7 +786,7 @@ export class AudioDirector {
         panner.distanceModel = 'exponential';
         panner.refDistance = SPATIAL_REF_DISTANCE;
         panner.maxDistance = range;
-        panner.rolloffFactor = SPATIAL_ROLLOFF;
+        panner.rolloffFactor = spatialRolloff(this.camera);
         panner.positionX.value = cue.x;
         panner.positionY.value = 0;
         panner.positionZ.value = cue.z;
@@ -842,6 +843,7 @@ export class AudioDirector {
           existing.panner.positionX.value = source.x;
           existing.panner.positionZ.value = source.z;
           existing.panner.maxDistance = audibleRange(event.maxDistance, this.camera);
+          existing.panner.rolloffFactor = spatialRolloff(this.camera);
         }
         existing.gain.gain.setTargetAtTime(this.continuousLevel(event, source) * existing.variantGain, context.currentTime, 0.12);
         continue;
@@ -869,7 +871,7 @@ export class AudioDirector {
           panner.distanceModel = 'exponential';
           panner.refDistance = SPATIAL_REF_DISTANCE;
           panner.maxDistance = audibleRange(event.maxDistance, this.camera);
-          panner.rolloffFactor = SPATIAL_ROLLOFF;
+          panner.rolloffFactor = spatialRolloff(this.camera);
           panner.positionX.value = source.x;
           panner.positionY.value = 0;
           panner.positionZ.value = source.z;

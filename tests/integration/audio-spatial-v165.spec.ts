@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { audibleRange, listenerPose, SPATIAL_REF_DISTANCE, SPATIAL_ROLLOFF } from '../../src/audio/spatial';
+import { audibleRange, listenerPose, SPATIAL_REF_DISTANCE, spatialRolloff } from '../../src/audio/spatial';
 
 test('V165 : le Panner réel descend progressivement près, à mi-distance et loin dans chaque caméra', async ({ page }) => {
   const cameras = {
@@ -7,9 +7,9 @@ test('V165 : le Panner réel descend progressivement près, à mi-distance et lo
     perspective: { x: 0, y: 4, z: 0, targetX: 0, targetZ: 0, span: 32, mode: 'perspective' as const },
   };
   const setup = Object.fromEntries(Object.entries(cameras).map(([mode, camera]) =>
-    [mode, { pose: listenerPose(camera), range: audibleRange(16, camera) }]));
-  const levels = await page.evaluate(async ({ setup, refDistance, rolloff }) => {
-    const measure = async (pose: { x: number; y: number; z: number }, range: number, x: number) => {
+    [mode, { pose: listenerPose(camera), range: audibleRange(16, camera), rolloff: spatialRolloff(camera) }]));
+  const levels = await page.evaluate(async ({ setup, refDistance }) => {
+    const measure = async (pose: { x: number; y: number; z: number }, range: number, rolloff: number, x: number) => {
       const frames = 4410;
       const context = new OfflineAudioContext(2, frames, 44100);
       const buffer = context.createBuffer(1, frames, 44100);
@@ -39,16 +39,16 @@ test('V165 : le Panner réel descend progressivement près, à mi-distance et lo
       return Math.sqrt(sum / (2 * (frames - 400)));
     };
     const result: Record<string, number[]> = {};
-    for (const [mode, { pose, range }] of Object.entries(setup))
-      result[mode] = await Promise.all([0, 16, 40].map(x => measure(pose, range, x)));
+    for (const [mode, { pose, range, rolloff }] of Object.entries(setup))
+      result[mode] = await Promise.all([0, 16, 40].map(x => measure(pose, range, rolloff, x)));
     return result;
-  }, { setup, refDistance: SPATIAL_REF_DISTANCE, rolloff: SPATIAL_ROLLOFF });
+  }, { setup, refDistance: SPATIAL_REF_DISTANCE });
 
   for (const mode of ['iso', 'perspective']) {
     const [near, middle, far] = levels[mode]!;
     expect(near).toBeGreaterThan(middle);
     expect(middle).toBeGreaterThan(far);
-    expect(far).toBeGreaterThan(0.001);
+    expect(far).toBeGreaterThan(0.0005);
     expect(far).toBeLessThan(0.02);
     expect(far).toBeLessThan(near * 0.25);
   }

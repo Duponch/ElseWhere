@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ambientCameraGain, FoliageAmbience } from '../src/audio/ambience';
+import { ambientCameraGain, FoliageAmbience, insectsCameraGain, windCameraGain } from '../src/audio/ambience';
 import { createWorld, serializeWorld } from '../src/sim/index';
 
 test('rustle follows local living canopy, not total forest population or cactus trunks', () => {
@@ -43,4 +43,18 @@ test('global weather softens as either camera rises without vanishing', () => {
   expect(perspectiveFar).toBeLessThan(perspectiveNear);
   expect(isoFar).toBeLessThan(isoNear);
   expect(isoFar).toBeGreaterThanOrEqual(0.15);
+});
+
+test('orthographic insects and wind follow the Core altitude curves; the perspective keeps its gain', () => {
+  const iso = (span: number) => ({ x: 0, y: 40, z: 40, targetX: 0, targetZ: 0, span, mode: 'orthographic' as const });
+  expect(insectsCameraGain(iso(8))).toBeCloseTo(.99, 2);
+  expect(insectsCameraGain(iso(34))).toBeCloseTo(.53, 2); // Altitude 21.1.
+  expect(insectsCameraGain(iso(46.4))).toBeCloseTo(.24, 2); // Altitude 27.5.
+  expect(insectsCameraGain(iso(76))).toBe(0);
+  expect(windCameraGain(iso(60))).toBe(ambientCameraGain(iso(60)));
+  expect(windCameraGain(iso(92))).toBeLessThan(ambientCameraGain(iso(92)) * .6);
+  expect(windCameraGain(iso(112))).toBe(0);
+  const perspective = { x: 0, y: 52, z: 0, mode: 'perspective' as const };
+  expect(insectsCameraGain(perspective)).toBe(ambientCameraGain(perspective));
+  expect(windCameraGain(perspective)).toBe(ambientCameraGain(perspective));
 });

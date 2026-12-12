@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { audibleRange, listenerPose, SPATIAL_REF_DISTANCE, SPATIAL_ROLLOFF } from '../../src/audio/spatial.ts';
+import { audibleRange, listenerPose, SPATIAL_REF_DISTANCE, spatialRolloff } from '../../src/audio/spatial.ts';
 
 const counts = { 'human.hurt.male': 3, 'human.hurt.female': 3, 'animal.hurt.red-fox': 2 };
 type Event = { variants: { src: string; gain: number }[]; gain: number; maxDistance: number; loop: boolean; spatial: boolean };
@@ -24,8 +24,8 @@ test('V196: all eight real pain takes decode with audible PCM and taper through 
   const cameras = [
     { x: 20, y: 30, z: 0, targetX: 0, targetZ: 0, span: 32, mode: 'orthographic' as const },
     { x: 0, y: 4, z: 0, targetX: 0, targetZ: 0, span: 32, mode: 'perspective' as const },
-  ].map(camera => ({ pose: listenerPose(camera), range: audibleRange(18, camera) }));
-  const files = await page.evaluate(async ({ entries, cameras, refDistance, rolloff }) => {
+  ].map(camera => ({ pose: listenerPose(camera), range: audibleRange(18, camera), rolloff: spatialRolloff(camera) }));
+  const files = await page.evaluate(async ({ entries, cameras, refDistance }) => {
     const decoder = new OfflineAudioContext(1, 1, 44100);
     const results = [];
     for (const entry of entries) {
@@ -39,7 +39,7 @@ test('V196: all eight real pain takes decode with audible PCM and taper through 
           offline.listener.positionX.value = camera.pose.x; offline.listener.positionY.value = camera.pose.y;
           offline.listener.positionZ.value = camera.pose.z;
           const panner = offline.createPanner(); panner.panningModel = 'equalpower'; panner.distanceModel = 'exponential';
-          panner.refDistance = refDistance; panner.rolloffFactor = rolloff; panner.maxDistance = camera.range;
+          panner.refDistance = refDistance; panner.rolloffFactor = camera.rolloff; panner.maxDistance = camera.range;
           panner.positionX.value = x; panner.positionZ.value = 0;
           source.connect(panner).connect(gain);
         } else source.connect(gain);
@@ -57,7 +57,7 @@ test('V196: all eight real pain takes decode with audible PCM and taper through 
         duration: buffer.duration, decodedBytes: buffer.length * buffer.numberOfChannels * 4 });
     }
     return results;
-  }, { entries, cameras, refDistance: SPATIAL_REF_DISTANCE, rolloff: SPATIAL_ROLLOFF });
+  }, { entries, cameras, refDistance: SPATIAL_REF_DISTANCE });
   for (const file of files) {
     expect(file.duration, file.src).toBeGreaterThan(.5); expect(file.duration, file.src).toBeLessThan(1);
     expect(file.nominal.finite, file.src).toBe(true); expect(file.nominal.rms, file.src).toBeGreaterThan(.005);

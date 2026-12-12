@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { audibleRange, listenerPose, SPATIAL_REF_DISTANCE, SPATIAL_ROLLOFF, type AudioCamera } from '../../src/audio/spatial';
+import { audibleRange, listenerPose, SPATIAL_REF_DISTANCE, spatialRolloff, type AudioCamera } from '../../src/audio/spatial';
 
 test('le Panner Web Audio garde une faible queue lointaine dans les deux projections', async ({ page }) => {
   const span = 32;
@@ -24,7 +24,7 @@ test('le Panner Web Audio garde une faible queue lointaine dans les deux project
     },
   };
   const energy = await page.evaluate(async ({ poses, ranges, refDistance, rolloff }) => {
-    const measure = async (ear: { x: number; y: number; z: number }, sourceX: number, range: number) => {
+    const measure = async (ear: { x: number; y: number; z: number }, sourceX: number, range: number, rolloff: number) => {
       const length = 4410;
       const context = new OfflineAudioContext(2, length, 44100);
       const buffer = context.createBuffer(1, length, 44100);
@@ -54,22 +54,23 @@ test('le Panner Web Audio garde une faible queue lointaine dans les deux project
     const result: Record<string, { nearIso: number; middleIso: number; middlePerspective: number; farIso: number; farPerspective: number }> = {};
     for (const kind of ['mining', 'wood'] as const) {
       result[kind] = {
-        nearIso: await measure(poses.iso, 0, ranges[kind].iso),
-        middleIso: await measure(poses.iso, 14, ranges[kind].iso),
-        middlePerspective: await measure(poses.perspective, 14, ranges[kind].perspective),
-        farIso: await measure(poses.iso, 40, ranges[kind].iso),
-        farPerspective: await measure(poses.perspective, 40, ranges[kind].perspective),
+        nearIso: await measure(poses.iso, 0, ranges[kind].iso, rolloff.iso),
+        middleIso: await measure(poses.iso, 14, ranges[kind].iso, rolloff.iso),
+        middlePerspective: await measure(poses.perspective, 14, ranges[kind].perspective, rolloff.perspective),
+        farIso: await measure(poses.iso, 40, ranges[kind].iso, rolloff.iso),
+        farPerspective: await measure(poses.perspective, 40, ranges[kind].perspective, rolloff.perspective),
       };
     }
     return result;
-  }, { poses, ranges, refDistance: SPATIAL_REF_DISTANCE, rolloff: SPATIAL_ROLLOFF });
+  }, { poses, ranges, refDistance: SPATIAL_REF_DISTANCE, 
+    rolloff: { iso: spatialRolloff(camera), perspective: spatialRolloff({ ...camera, mode: 'perspective' }) } });
 
   for (const kind of ['mining', 'wood']) {
     const measured = energy[kind]!;
     expect(measured.nearIso).toBeGreaterThan(0.08);
     expect(measured.middleIso).toBeLessThan(measured.nearIso * 0.55);
     expect(measured.middlePerspective).toBeGreaterThan(0.01);
-    expect(measured.farIso).toBeGreaterThan(0.005);
+    expect(measured.farIso).toBeGreaterThan(0.001);
     expect(measured.farIso).toBeLessThan(measured.middleIso * 0.4);
     expect(measured.farPerspective).toBeGreaterThan(0.005);
     expect(measured.farPerspective).toBeLessThan(0.04);

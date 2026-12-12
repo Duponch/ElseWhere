@@ -1,4 +1,4 @@
-import { listenerPose, type AudioCamera } from './spatial.ts';
+import { coreCameraAltitude, listenerPose, type AudioCamera } from './spatial.ts';
 import type { Resource, World } from '../sim/types.ts';
 import { plantGrowth,createPlantGrowthReader } from '../sim/plants.ts';
 import { plantLeafless } from '../sim/plant-life.ts';
@@ -14,6 +14,22 @@ import {readResidentCollectionChanges379,readResidentCollectionDirectory379,type
 export function ambientCameraGain(camera: AudioCamera): number {
   const height = listenerPose(camera).y;
   return Math.max(0.15, 1 / (1 + Math.max(0, height - 2) / 32));
+}
+
+/** Core volume curves by camera altitude, for the orthographic view only (the
+ * perspective keeps the gain above). Ambient_NightInsects_Standard: 0.99 at 11,
+ * 0.24 at 27.5, silent from 42.5 (about 76 visible cells). */
+export function insectsCameraGain(camera: AudioCamera): number {
+  if (camera.mode === 'perspective') return ambientCameraGain(camera);
+  const altitude = coreCameraAltitude(camera);
+  if (altitude <= 11.0473) return .9918624;
+  if (altitude <= 27.45536) return .9918624 + (altitude - 11.0473) / (27.45536 - 11.0473) * (.2410323 - .9918624);
+  return Math.max(0, .2410323 * (42.48009 - altitude) / (42.48009 - 27.45536));
+}
+/** Core Ambient_Wind_*: full up to altitude 40.9, silent from 60.1. */
+export function windCameraGain(camera: AudioCamera): number {
+  const gain = ambientCameraGain(camera);
+  return camera.mode === 'perspective' ? gain : gain * Math.max(0, Math.min(1, (60.1 - coreCameraAltitude(camera)) / (60.1 - 40.9)));
 }
 
 const FOLIAGE_CELL = 8;
@@ -164,11 +180,11 @@ const CLEAR_WIND_WEATHER: ReadonlySet<WeatherKind> = new Set(['clear', 'snow-gen
  * (Core Ambient_NightInsects_Standard, by hour and outdoor temperature) and the
  * weather's wind bed. Built with the other loops on a snapshot or a camera move,
  * never per image; each is one non-spatial voice. */
-export function gameAmbienceSources(world: World, focus: { x: number; z: number }, weather: WeatherKind, cameraGain: number): ContinuousSource[] {
+export function gameAmbienceSources(world: World, focus: { x: number; z: number }, weather: WeatherKind, cameraGain: number, insectsGain = cameraGain): ContinuousSource[] {
   const sources: ContinuousSource[] = [];
   if (biomeHasNightInsects(world.site?.biome)) {
     const hour = 24 * (calendarTick(world) % TICKS_PER_DAY) / TICKS_PER_DAY;
-    const insects = nightInsectsGain(hour, outdoorTemperature(world)) * cameraGain;
+    const insects = nightInsectsGain(hour, outdoorTemperature(world)) * insectsGain;
     if (insects > .02) sources.push({ id: 'ambient:night-insects', kind: NIGHT_INSECTS_BED, x: focus.x, z: focus.z, gain: insects });
   }
   const bed = weather === 'fog' || weather === 'foggy-rain' ? 'weather.wind-fog'
