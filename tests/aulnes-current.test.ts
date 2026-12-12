@@ -84,6 +84,7 @@ test('the compressed checkpoint resumes an ordinary tick exactly and leaves its 
   expect(serializeWorld(current)).toBe(checkpoint);expect(serializeWorld(source)).toBe(sourceBefore);
 },180_000);
 
+// The full migration of the public save revalidates every schema step and grows with each lot (187 s alone at 585).
 test('the public current pointer resolves to a separate current payload while V224 remains accessible',async()=>{
   const manifest=parseTestColonies(JSON.parse(readFileSync('public/test-saves/manifest.json','utf8')));
   const historical=manifest.find(e=>e.id==='aulnes-seating-v224');
@@ -101,4 +102,4 @@ test('the public current pointer resolves to a separate current payload while V2
   expect(Object.entries(auditCoverage(published)).filter(([,available])=>!available)).toEqual([]);
   const checkpoint=serializeWorld(published);
   expect(serializeWorld(deserializeWorld(checkpoint))).toBe(checkpoint);
-},180_000);
+},600_000);

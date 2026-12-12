@@ -60,3 +60,12 @@ test('itinerary counts night rest, bounds25points and rejects impassable legs wi
  expect(previewGroupItinerary(f.w,Array.from({length:26},(_,i)=>i%2?next:home),mass).ok).toBe(false);
  const water=planet.tiles.find(t=>t.biome==='ocean')!;expect(previewGroupItinerary(f.w,[home,water.id],mass).ok).toBe(false);expect(JSON.stringify(f.w)).toBe(before);
 });
+test('from 585 the estimate eats as DaysWorthOfFoodCalculator: Core preferability order, desperate-only chocolate counted',()=>{
+ const f=fixture();
+ for(const version of [584,585]){
+  (f.w as {schemaVersion:number}).schemaVersion=version;
+  const choc=f.pile('chocolate',10),meal=f.pile('simple-meal',3),a=f.estimate([choc,meal]);if(!a.ok)throw Error(a.reason);
+  const alone=f.estimate([meal]);if(!alone.ok)throw Error(alone.reason);
+  expect(a.foodDays).toBeGreaterThan(alone.foodDays);
+ }
+});

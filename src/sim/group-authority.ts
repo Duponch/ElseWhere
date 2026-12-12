@@ -1,4 +1,5 @@
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
+import {caravanNeverFood584,isCaravanFood585} from './caravan-food-585.ts';
 import {isSchema274OrLater} from './schema-compatibility-257.ts';
 import {quoteGroupGift274,prepareGroupGift274} from './group-gift-274.ts';
 export {quoteGroupGift274} from './group-gift-274.ts';
@@ -49,7 +50,9 @@ import { findPlanetRoute, planetQueryBudget, planetCostContext } from './planet-
 import { prepareGroupRedirection } from './group-trip.ts';
 import type { GroupFormationPreview, GroupMassView, GroupMemberChoice, GroupPermissionView, GroupRoutePreview, GroupSourceChoice, GroupTradePreview, GroupPanelAction, GroupActionPermission } from './group-panel-state.ts';
 
-const groupCaravanFood256=(item:MaterialPile['item'])=>ITEM_DEFINITIONS[item].nutrition>0&&groupCaravanUnitMass256(item,true)!==undefined;
+/** Schema 585: the food mass is read at the current schema (eggs, chocolate),
+ * and Core's never-caravan-food items stay out (canAutoSelectAsFoodForCaravan). */
+const groupCaravanFood256=(item:MaterialPile['item'],version=256)=>ITEM_DEFINITIONS[item].nutrition>0&&(isCaravanFood585(version)?!caravanNeverFood584(item)&&groupCaravanUnitMass256(item,true,version)!==undefined:groupCaravanUnitMass256(item,true)!==undefined);
 const fail=(reason:string):CommandResult=>({ok:false,code:'invalid-command',reason});
 const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
 const queryBudget=(w:World)=>planetQueryBudget(w.planet!);
@@ -127,7 +130,7 @@ export function groupSourceChoices(w:World):readonly GroupSourceChoice[] {
   const reservations=current?reservedSourcesByPile(w):undefined;
   const own=current&&w.group&&'manifest'in w.group?groupReservedSources(w.group):undefined;
   const reservedFor=(p:MaterialPile)=>reservations?(reservations.get(p.id)??0)-(own?.get(p.id)??0):reservedSource(w,p.id);
-  return w.piles.filter(p=>p.owner.type==='ground'&&(regularGroupFreight258(p,w.schemaVersion)&&(!['wood','steel'].includes(p.item)||!w.group||freightGroup(w.group))||w.schemaVersion>=256&&groupCaravanFood256(p.item)||['survival-meal','silver','cloth','muffalo-wool',...(w.schemaVersion>=GROUP_FREIGHT_SCHEMA&&(!w.group||freightGroup(w.group))?['wood','steel']:[]),...(w.schemaVersion>=GROUP_PROVISIONS_SCHEMA&&(!w.group||mixedGroupProvisions(w.group))?['pemmican']:[])].includes(p.item))&&(!place||!place(p)&&reservedFor(p)===0)).map(p=>{
+  return w.piles.filter(p=>p.owner.type==='ground'&&(regularGroupFreight258(p,w.schemaVersion)&&(!['wood','steel'].includes(p.item)||!w.group||freightGroup(w.group))||w.schemaVersion>=256&&groupCaravanFood256(p.item,w.schemaVersion)||['survival-meal','silver','cloth','muffalo-wool',...(w.schemaVersion>=GROUP_FREIGHT_SCHEMA&&(!w.group||freightGroup(w.group))?['wood','steel']:[]),...(w.schemaVersion>=GROUP_PROVISIONS_SCHEMA&&(!w.group||mixedGroupProvisions(w.group))?['pemmican']:[])].includes(p.item))&&(!place||!place(p)&&reservedFor(p)===0)).map(p=>{
     const reserved=reservedFor(p);return {pile:p,reserved,available:Math.max(0,p.quantity-reserved),...!current&&w.schemaVersion>=258&&!materialAllowedForPlayer256(p)?{reason:'Ce bien est interdit.'}:p.foodPoison?{reason:'Provision contaminée.'}:p.item==='pemmican'&&!freshGroupProvision(p,w.tick)?{reason:'Provision périmée.'}:{}};
   });
 }
@@ -309,7 +312,8 @@ export function applyGroupCommand(w:World,c:GroupCommand):CommandResult {
     const animals=(c.animalIds??[]).map(id=>w.wildlife?.animals.find(a=>a.id===id));if(animals.some(a=>!a||groupAnimalReason256(w,a)))return fail('Les animaux à décharger doivent être présents et disponibles.');
     const ids=new Set([...c.memberIds,...c.animalIds??[]]),items=w.piles.filter(p=>p.owner.type==='inventory'&&ids.has(p.owner.pawnId));
     const packs=w.packed.filter(p=>p.owner.type==='inventory'&&ids.has(p.owner.pawnId));if(!validCaravanBedrollPacks256(packs,[...members as Pawn[],...animals.filter((a):a is import('./wildlife-state.ts').WildAnimal=>!!a)],w.nextId,w.schemaVersion))return fail('Couchage porté inadmissible.');
-    if(!items.length&&!packs.length||items.some(p=>!(p.item==='ai-core'&&regularGroupFreight258(p,w.schemaVersion))&&!(p.item==='novel'&&(Number(w.schemaVersion)===295||(Number(w.schemaVersion)===296||isCorePhysicalSchema297(Number(w.schemaVersion))))&&regularGroupFreight258(p,w.schemaVersion))&&!(w.schemaVersion>=265&&['hops','wort','beer'].includes(p.item))&&!(w.schemaVersion>=256&&groupCaravanFood256(p.item))&&!['survival-meal','silver','cloth','muffalo-wool','medicine','component',...(w.schemaVersion>=GROUP_FREIGHT_SCHEMA?['wood','steel']:[]),...(w.schemaVersion>=GROUP_PROVISIONS_SCHEMA?['pemmican']:[])].includes(p.item)))return fail('Aucune provision admissible à décharger.');
+    // Schema 585: every carried good is unloaded, as on arrival (JobGiver_UnloadYourInventory).
+    if(!items.length&&!packs.length||Number(w.schemaVersion)<585&&items.some(p=>!(p.item==='ai-core'&&regularGroupFreight258(p,w.schemaVersion))&&!(p.item==='novel'&&(Number(w.schemaVersion)===295||(Number(w.schemaVersion)===296||isCorePhysicalSchema297(Number(w.schemaVersion))))&&regularGroupFreight258(p,w.schemaVersion))&&!(w.schemaVersion>=265&&['hops','wort','beer'].includes(p.item))&&!(w.schemaVersion>=256&&groupCaravanFood256(p.item,w.schemaVersion))&&!['survival-meal','silver','cloth','muffalo-wool','medicine','component',...(w.schemaVersion>=GROUP_FREIGHT_SCHEMA?['wood','steel']:[]),...(w.schemaVersion>=GROUP_PROVISIONS_SCHEMA?['pemmican']:[])].includes(p.item)))return fail('Aucune provision admissible à décharger.');
     if(!Number.isSafeInteger(w.planet.nextGroupId+1))return fail('Le registre des groupes est plein.');
     w.group={id:w.planet.nextGroupId++,startedAt:w.tick,destination:w.planet.homeTile,ledger:emptyGroupLedger(),...(w.schemaVersion>=GROUP_PROVISIONS_SCHEMA?{provisions:newGroupProvisions()}:{}),...(w.schemaVersion>=GROUP_FREIGHT_SCHEMA?{freight:newGroupFreight()}:{}),phase:'unloading',memberIds:[...c.memberIds].sort((a,b)=>a-b),...c.animalIds?.length?{animalIds:[...c.animalIds]}:{},pendingPileIds:items.map(p=>p.id),...packs.length?{pendingPackedIds:packs.map(p=>p.building.id)}:{}};return {ok:true};
   }

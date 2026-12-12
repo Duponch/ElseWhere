@@ -91,8 +91,11 @@ test('schema 566: a stagger, a stun or a pending drop is a passing state of the 
   ['stun',(w:World,p:Pawn)=>{Object.assign(p,{stun:{sinceCore:effectiveCore297(w),untilCore:effectiveCore297(w)+30}});}],
   ['cargo',(_w:World,p:Pawn)=>{p.equipmentDropPending=true;}],
  ] as const){const {w,p,g}=preparedFormation();faultCurrentStagger(w,p);mutate(w,p);expect(validHuman(w,g),label).toBe(true);}
+ // Schema 584 (Pawn_DraftController.Drafted): a forming member may fight and
+ // stays in the lord; before 584 combat refused the member.
+ {const {w,p,g}=preparedFormation();faultCurrentStagger(w,p);Object.assign(p,{melee:{}});(w as {schemaVersion:number}).schemaVersion=583;expect(validHuman(w,g),'combat 583').toBe(false);}
+ {const {w,p,g}=preparedFormation();faultCurrentStagger(w,p);Object.assign(p,{melee:{}});expect(validHuman(w,g),'combat 584').toBe(true);}
  for(const [label,mutate]of [
-  ['combat',(_w:World,p:Pawn)=>{Object.assign(p,{melee:{}});}],
   ['owner-absent',(w:World,p:Pawn)=>{w.pawns=w.pawns.filter(q=>q!==p);}],
   ['self-passenger',(_w:World,p:Pawn,g:PreparingGroup)=>{g.humanPreparation!.passengers=[{pawnId:p.id,carrierId:p.id,phase:'carry'}];}],
  ] as const){const {w,p,g}=preparedFormation();faultCurrentStagger(w,p);mutate(w,p,g);expect(validHuman(w,g),label).toBe(false);expect(validateWorld(w).length,label).toBeGreaterThan(0);}

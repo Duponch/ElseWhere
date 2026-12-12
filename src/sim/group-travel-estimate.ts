@@ -8,6 +8,7 @@ import type {GroupMassView} from './group-panel-state.ts';
 import {ITEM_DEFINITIONS,rawFoodThought,type ItemId} from './items.ts';
 import {HUNGER_PER_TICK} from './human-need-rates.ts';
 import {allowedFoodFromPolicies} from './food-policy.ts';
+import {caravanFoodDefScore585,caravanFoodEver585,isCaravanFood585} from './caravan-food-585.ts';
 import {foodScore} from './food-selection.ts';
 import {caravanAnimalFoodEver256,caravanAnimalFoodScore256} from './group-animal-food-256.ts';
 import {animalNutritionMax,animalFoodPerDay,animalFoodWantEat256} from './animal-life.ts';
@@ -125,7 +126,10 @@ export function estimateGroupTravel(w:World,input:{members:readonly Pawn[];anima
   // Current human maximum1; shared runtime eats below24% and falls160%/day
   // while fed. Need_Food estimates that interval ignoring malnutrition.
   const humanMaximum=1,humanBetween=humanMaximum*(1-.24),humanFallPerCore=(w.foodRules==='legacy'?.015:HUNGER_PER_TICK)/1000;
-  const eaters:Eater[]=people.map(p=>{const allowed=new Set<ItemId>(allowedFoodFromPolicies(w.foodPolicies,p));return {max:humanMaximum,between:humanBetween,fedDays:Math.ceil(humanBetween/humanFallPerCore)/60000,grazer:false,accept:item=>allowed.has(item),score:item=>foodScore(item,0,p)};});
+  const core585=isCaravanFood585(w.schemaVersion);
+  const eaters:Eater[]=people.map(p=>{const allowed=new Set<ItemId>(allowedFoodFromPolicies(w.foodPolicies,p));return {max:humanMaximum,between:humanBetween,fedDays:Math.ceil(humanBetween/humanFallPerCore)/60000,grazer:false,
+   // Schema 585: DaysWorthOfFoodCalculator.BestEverEdibleFoodIndexFor (CanEatForNutritionEver, GetFoodScore).
+   accept:core585?item=>allowed.has(item)&&caravanFoodEver585(item):item=>allowed.has(item),score:core585?caravanFoodDefScore585:item=>foodScore(item,0,p)};});
   for(const a of animals){const max=animalNutritionMax(a),between=max*(1-animalFoodWantEat256(a)*.8),perDay=animalFoodPerDay(a);if(!(max>0&&between>0&&perDay>0))throw Error('Besoin alimentaire animal inconnu.');
    eaters.push({max,between,fedDays:Math.ceil(between/perDay*60000)/60000,grazer:animalPlantDiet256(a)??!animalSpecies(a.species).predator,accept:item=>caravanAnimalFoodEver256(a,item),score:item=>caravanAnimalFoodScore256({item})});
   }

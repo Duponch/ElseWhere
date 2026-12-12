@@ -12,7 +12,7 @@ import {openGroupReorganization} from '../src/sim/group-reorganization-balance.t
 import {ingestGroupFood256,type GroupFoodOwner256} from '../src/sim/group-foraged-ingestion-256.ts';
 import {medicalCamp} from './scenarios/health.ts';
 import {pasteCamp} from './helpers/nutrient-paste-v282.ts';
-import type {MaterialPile,Pawn} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type MaterialPile,type Pawn} from '../src/sim/types.ts';
 
 const ordinary={traits:[]},ascetic={traits:['ascetic'] as Pawn['traits']},cannibal={traits:['cannibal'] as Pawn['traits']};
 
@@ -82,8 +82,11 @@ test('paste prediction follows the admitted ingredients and the actual eater wit
  expect(JSON.stringify(w)).toBe(before);
 });
 
-test('actual travelling inventory keeps provenance and selects the individual eater’s preferred food',()=>{
- const w=medicalCamp(),p=w.pawns[0]!;p.traits=['cannibal'];p.hunger=0;w.pawns=[];
+// Before 585 the caravan choice followed the eater's map optimality; from 585
+// it follows CaravanPawnsNeedsUtility.GetFoodScore, preferability only for a
+// humanlike, so a cannibal takes the simple meal (8) before raw human meat (4).
+test.each([584,SCHEMA_VERSION])('actual travelling inventory keeps provenance and selects the food at %i',version=>{
+ const w=medicalCamp(),p=w.pawns[0]!;(w as {schemaVersion:number}).schemaVersion=version;p.traits=['cannibal'];p.hunger=0;w.pawns=[];
  const items:MaterialPile[]=[
   {id:w.nextId++,kind:'food',item:'simple-meal',quantity:1,owner:{type:'inventory',pawnId:p.id}},
   {id:w.nextId++,kind:'food',item:'human-meat',quantity:30,owner:{type:'inventory',pawnId:p.id}},
@@ -98,9 +101,14 @@ test('actual travelling inventory keeps provenance and selects the individual ea
  // map's frontier is not authority for an off-map ingestion.
  const coreAt299=g.lastPersonalTick*10;
  ingestGroupFood256(w,g,p,{coreAt299,random:()=>.999,notice:()=>{}});
- expect(g.items.find(i=>i.item==='simple-meal')?.quantity).toBe(1);
- expect(g.items.find(i=>i.item==='human-meat')!.quantity).toBeLessThan(before);
- expect(p.roomMemories).toContainEqual(expect.objectContaining({kind:'ate-human-raw-cannibal'}));
+ if(version>=585){
+  expect(g.items.find(i=>i.item==='simple-meal')?.quantity).toBeUndefined();
+  expect(g.items.find(i=>i.item==='human-meat')!.quantity).toBe(before);
+ }else{
+  expect(g.items.find(i=>i.item==='simple-meal')?.quantity).toBe(1);
+  expect(g.items.find(i=>i.item==='human-meat')!.quantity).toBeLessThan(before);
+  expect(p.roomMemories).toContainEqual(expect.objectContaining({kind:'ate-human-raw-cannibal'}));
+ }
  expect(p.lastIngestAtCore299).toBe(coreAt299);
 });
 
