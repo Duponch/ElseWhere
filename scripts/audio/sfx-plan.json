@@ -1952,17 +1952,6 @@
       "maxDistance": 30,
       "calibrationFamily": "world"
     },
-    "ambient.night-insects": {
-      "filename": "ambient-night-insects-cr1129-take-1.mp3",
-      "prompt": "Very soft seamless temperate forest cricket bed at night, widely spaced irregular low and mid field cricket pulses from far back in the grass. Dark warm rounded tones, soft air between sparse overlapping insects, steady natural recording with no dominant rhythm or obvious solo. No cicadas, hiss, treble whistling, frogs, birds, wind, voices or music.",
-      "durationSeconds": 26,
-      "promptInfluence": 0.78,
-      "loop": true,
-      "takes": 1,
-      "gain": 1,
-      "calibrationFamily": "ambience-soft",
-      "spatial": false
-    },
     "weather.wind-clear": {
       "filename": "weather-wind-clear-g1122-take-1.mp3",
       "takes": 2,
@@ -2412,94 +2401,6 @@
       "takes": 1,
       "calibrationFamily": "ui",
       "gain": 1,
-      "spatial": false
-    },
-    "ambient.cricket-pair": {
-      "filename": "ambient-cricket-pair-cr1129-take-1.mp3",
-      "prompt": "Isolated small field cricket from nearby, two rounded low mid chirps with a slight rasp, short natural gap between pulses, warm dry recording, quiet tails. No other insects, no background bed, no cicada, no bright whistle, voice or music.",
-      "durationSeconds": 1.15,
-      "promptInfluence": 0.78,
-      "loop": false,
-      "takes": 1,
-      "gain": 1,
-      "calibrationFamily": "ambience-soft",
-      "spatial": false
-    },
-    "ambient.cricket-triplet": {
-      "filename": "ambient-cricket-triplet-cr1129-take-1.mp3",
-      "prompt": "Isolated low register forest cricket, soft grouped triplet, second pulse restrained, woody midrange, clean space either side. No other insects, no background bed, no cicada, no bright whistle, voice or music.",
-      "durationSeconds": 1.25,
-      "promptInfluence": 0.78,
-      "loop": false,
-      "takes": 1,
-      "gain": 1,
-      "calibrationFamily": "ambience-soft",
-      "spatial": false
-    },
-    "ambient.cricket-trill": {
-      "filename": "ambient-cricket-trill-cr1129-take-2.mp3",
-      "prompt": "Single low field cricket at medium distance, gentle continuous irregular flutter for one second with a trailing partial pulse, soft and round, warm temperate woodland nocturnal foley. No other insects, no background bed, no cicada, no bright whistle, voice or music.",
-      "durationSeconds": 1.8,
-      "promptInfluence": 0.78,
-      "loop": false,
-      "takes": 1,
-      "gain": 1,
-      "calibrationFamily": "ambience-soft",
-      "spatial": false
-    },
-    "ambient.cricket-ticks": {
-      "filename": "ambient-cricket-ticks-cr1129-take-1.mp3",
-      "prompt": "A single insect off to the side, tiny close dry cricket ticks of irregular spacing on a round low resonance, subtle woody character, open gaps. No other insects, no background bed, no cicada, no bright whistle, voice or music.",
-      "durationSeconds": 1.1,
-      "promptInfluence": 0.78,
-      "loop": false,
-      "takes": 1,
-      "gain": 1,
-      "calibrationFamily": "ambience-soft",
-      "spatial": false
-    },
-    "ambient.cricket-distant": {
-      "filename": "ambient-cricket-distant-cr1129-take-1.mp3",
-      "prompt": "One very distant ground cricket across the clearing, three faint separated pulses muffled by grass, unusually low rounded midrange, spacious but clean and just a little muffled. No other insects, no background bed, no cicada, no bright whistle, voice or music.",
-      "durationSeconds": 1.6,
-      "promptInfluence": 0.78,
-      "loop": false,
-      "takes": 1,
-      "gain": 1,
-      "calibrationFamily": "ambience-soft",
-      "spatial": false
-    },
-    "ambient.cricket-broken": {
-      "filename": "ambient-cricket-broken-cr1129-take-2.mp3",
-      "prompt": "Single medium-distance woodland cricket, one short coarse chirp, a clean empty gap, then a softer broken chirp, intimate low and middle frequencies. No other insects, no background bed, no cicada, no bright whistle, voice or music.",
-      "durationSeconds": 1.65,
-      "promptInfluence": 0.78,
-      "loop": false,
-      "takes": 1,
-      "gain": 1,
-      "calibrationFamily": "ambience-soft",
-      "spatial": false
-    },
-    "ambient.cricket-slow": {
-      "filename": "ambient-cricket-slow-cr1129-take-2.mp3",
-      "prompt": "An isolated dark soft cricket at a distance, slow irregular pair with the last low chirrup trailing off, each a rounded pulsed texture with soft attack, dry empty space. No other insects, no background bed, no cicada, no bright whistle, voice or music.",
-      "durationSeconds": 2.05,
-      "promptInfluence": 0.78,
-      "loop": false,
-      "takes": 1,
-      "gain": 1,
-      "calibrationFamily": "ambience-soft",
-      "spatial": false
-    },
-    "ambient.cricket-tremolo": {
-      "filename": "ambient-cricket-tremolo-cr1129-take-1.mp3",
-      "prompt": "One low woodland cricket, single small soft accelerating tremolo, dry and gently uneven, warm rounded lower mid buzzing tones, enough silence around the brief gesture. No other insects, no background bed, no cicada, no bright whistle, voice or music.",
-      "durationSeconds": 1.55,
-      "promptInfluence": 0.78,
-      "loop": false,
-      "takes": 1,
-      "gain": 1,
-      "calibrationFamily": "ambience-soft",
       "spatial": false
     },
     "cleaning.dirt": {

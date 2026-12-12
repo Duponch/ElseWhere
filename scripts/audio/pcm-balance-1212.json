@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "id": "ambient.night-insects",
+      "file": "ambient-night-insects-crickets-1212.mp3",
+      "sourceFile": "crickets.wav",
+      "sourceSha256": "7ae09446eb8caae3fbcacb1caba2d3914e39caf24617ceea1a546c1ca31c0f72",
+      "sha256": "7ada474775c6f147cb5f65e8d0ede3dac5a020699fc7c37ce77dec4d88225de3",
+      "bytes": 281285,
+      "durationSeconds": 17.519,
+      "activeSeconds": 17.519,
+      "peakDbfs": -4.2,
+      "rmsDbfs": -29.02,
+      "loudnessLufsUngated": -22.76,
+      "clippedPercent": 0.0,
+      "spectralCentroidHz": 9172,
+      "variantGain": 0.15,
+      "effectiveRmsDbfs": -45.5,
+      "effectivePeakDbfs": -20.68,
+      "effectiveLufsUngated": -39.24,
+      "processing": {
+        "tool": "SciPy + FFmpeg",
+        "channels": 2,
+        "loopSeconds": 17.51925,
+        "backgroundCrossfadeMs": 1200,
+        "chirpBandHz": [
+          3900,
+          5800
+        ],
+        "chirpSpliceMs": 50,
+        "seamSeconds": [
+          3.787,
+          4.987
+        ],
+        "fileEdge": "natural pause between two chirps",
+        "encodingGainDb": 9.38,
+        "encoder": "libmp3lame",
+        "bitrateKbps": 128,
+        "sampleRateHz": 44100
+      }
+    }
+  ]
+}

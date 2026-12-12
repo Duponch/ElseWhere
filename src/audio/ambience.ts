@@ -6,9 +6,8 @@ import { TICKS_PER_DAY } from '../sim/types.ts';
 import { calendarTick } from '../sim/calendar.ts';
 import { outdoorTemperature } from '../sim/temperature.ts';
 import type { WeatherKind } from '../sim/weather-definitions.ts';
-import { biomeHasNightInsects, nightInsectsGain } from './game-sounds.ts';
+import { biomeHasNightInsects, NIGHT_INSECTS_BED, nightInsectsGain } from './game-sounds.ts';
 import type { ContinuousSource } from './continuous.ts';
-import { CRICKET_BED } from './night-crickets';
 import {readResidentCollectionChanges379,readResidentCollectionDirectory379,type ResidentCollectionDirectory379} from '../bridge/resident-collection-changes-379.ts';
 
 /** Global weather follows the map camera but softens as the listener rises. */
@@ -170,7 +169,7 @@ export function gameAmbienceSources(world: World, focus: { x: number; z: number 
   if (biomeHasNightInsects(world.site?.biome)) {
     const hour = 24 * (calendarTick(world) % TICKS_PER_DAY) / TICKS_PER_DAY;
     const insects = nightInsectsGain(hour, outdoorTemperature(world)) * cameraGain;
-    if (insects > .02) sources.push({ id: 'ambient:night-insects', kind: CRICKET_BED, x: focus.x, z: focus.z, gain: insects });
+    if (insects > .02) sources.push({ id: 'ambient:night-insects', kind: NIGHT_INSECTS_BED, x: focus.x, z: focus.z, gain: insects });
   }
   const bed = weather === 'fog' || weather === 'foggy-rain' ? 'weather.wind-fog'
     : STORM_WEATHER.has(weather) ? 'weather.wind-storm' : CLEAR_WIND_WEATHER.has(weather) ? 'weather.wind-clear' : undefined;

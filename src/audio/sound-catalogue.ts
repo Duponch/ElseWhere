@@ -76,14 +76,6 @@ const HINTS: Record<string, string> = {
   'machine.ground-scanner': 'Scanner souterrain effectivement en cours d’utilisation.',
   'recreation.television': 'Téléviseur alimenté pendant le visionnage.',
   'weather.wind-fog': 'Vent feutré pendant le brouillard ou la pluie brumeuse.',
-  'ambient.cricket-pair': 'Grillon proche, deux émissions courtes.',
-  'ambient.cricket-triplet': 'Grillon grave, trois émissions groupées.',
-  'ambient.cricket-trill': 'Grillon à mi-distance, trille irrégulier.',
-  'ambient.cricket-ticks': 'Grillon proche, petits sons secs.',
-  'ambient.cricket-distant': 'Grillon lointain, petits sons espacés.',
-  'ambient.cricket-broken': 'Grillon à mi-distance, reprise après une pause.',
-  'ambient.cricket-slow': 'Grillon lointain, motif lent et grave.',
-  'ambient.cricket-tremolo': 'Grillon au rythme légèrement accéléré.',
   'ui.research-start': 'Lancement d’une recherche accepté.',
   'recreation.horseshoes': 'Fer à cheval retombé près du piquet.',
   'recreation.hoopstone': 'Pierre retombée dans l’anneau de lancer.',
@@ -219,7 +211,7 @@ const GAME_HINTS: Record<string, string> = {
   'weapon.melee-wood': 'Coup d’une arme en bois.', 'weapon.melee-scratch': 'Griffure ou morsure d’un petit animal.',
   'weapon.melee-bash': 'Charge d’un grand animal.', 'weapon.melee-mech': 'Coup de lame d’un mécanoïde.',
   'weapon.melee-miss': 'Coup manqué ou esquivé.',
-  'ambient.night-insects': 'Fond doux de grillons de nuit, par temps doux dans les biomes concernés.',
+  'ambient.night-insects': 'Grillons de nuit, par temps doux dans les biomes concernés : une seule boucle sans couture.',
   'weather.wind-clear': 'Boucle de vent léger par temps clair ou neige légère.',
   'weather.wind-storm': 'Boucle de vent d’orage ou de tempête de neige.',
   'machine.chemfuel-generator': 'Boucle d’un générateur à carburant allumé.',
@@ -265,7 +257,7 @@ export interface SoundEntry {
   spatial: boolean;
   maxDistance: number;
   takes: SoundTake[];
-  novemberDay?: 22 | 27 | 29;
+  novemberDay?: 22 | 29;
 }
 export interface MusicEntry { id: string; src: string; file: string; mood: MusicMood; gain: number; measure?: LevelMeasure }
 export interface SoundCatalogue {
@@ -283,7 +275,7 @@ const records = (value: unknown, key: string): Record<string, unknown>[] => {
 
 /** File name → measured level, from the calibration logs (first source wins:
  * the most recent pass measured the published file itself). */
-export function calibrationIndex(sources: { pcmCr1129?: unknown; pcmYes1129?: unknown; pcm20261129?: unknown; pcmG1127?: unknown; pcm20261122?: unknown; pcmG1122?: unknown; pcmV175?: unknown; pcmV196?: unknown; processing?: unknown }): Map<string, LevelMeasure> {
+export function calibrationIndex(sources: { pcm1212?: unknown; pcmCr1129?: unknown; pcmYes1129?: unknown; pcm20261129?: unknown; pcm20261122?: unknown; pcmG1122?: unknown; pcmV175?: unknown; pcmV196?: unknown; processing?: unknown }): Map<string, LevelMeasure> {
   const index = new Map<string, LevelMeasure>();
   const add = (file: unknown, measure: LevelMeasure): void => {
     if (typeof file === 'string' && !index.has(file) && (measure.rmsDbfs !== undefined || measure.peakDbfs !== undefined)) index.set(file, measure);
@@ -294,8 +286,8 @@ export function calibrationIndex(sources: { pcmCr1129?: unknown; pcmYes1129?: un
     for (const item of records(measures, 'music'))
       add(item.file, { rmsDbfs: num(item.rmsDbfs), peakDbfs: num(item.peakDbfs), lufs: num(item.loudnessLufs), source: 'calibrage du 29 novembre' });
   }
-  for (const item of records(sources.pcmG1127, 'files'))
-    add(item.file, { rmsDbfs: num(item.rmsDbfs), peakDbfs: num(item.peakDbfs), lufs: num(item.loudnessLufsUngated), source: 'calibrage des boucles du 27 novembre' });
+  for (const item of records(sources.pcm1212, 'files'))
+    add(item.file, { rmsDbfs: num(item.rmsDbfs), peakDbfs: num(item.peakDbfs), lufs: num(item.loudnessLufsUngated), source: 'calibrage du 12 décembre' });
   for (const item of records(sources.pcm20261122, 'files'))
     add(item.file, { rmsDbfs: num(item.rmsDbfs), peakDbfs: num(item.peakDbfs), lufs: num(item.loudnessLufsUngated), source: 'calibrage du 22 novembre' });
   for (const item of records(sources.pcmG1122, 'files'))
@@ -318,7 +310,6 @@ export function buildSoundCatalogue(manifest: AudioManifest, tracks: readonly Mu
   for (const kind of Object.keys(manifest.events).sort()) {
     const event = manifest.events[kind]!;
     const novemberDay = event.variants.some(variant => /-(?:g1129|yes1129|cr1129)-/.test(variant.src)) ? 29
-      : event.variants.some(variant => variant.src.includes('-g1127-')) ? 27
       : event.variants.some(variant => /-[cg]1122-/.test(variant.src)) ? 22 : undefined;
     const entry: SoundEntry = {
       kind, family: soundFamily(kind), hint: soundHint(kind), gain: event.gain, loop: event.loop, spatial: event.spatial,

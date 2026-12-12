@@ -3415,8 +3415,8 @@
     "ambient.night-insects": {
       "variants": [
         {
-          "src": "/assets/audio/sfx/ambient-night-insects-cr1129-take-1-cal.mp3",
-          "gain": 0.2713
+          "src": "/assets/audio/sfx/ambient-night-insects-crickets-1212.mp3",
+          "gain": 0.15
         }
       ],
       "gain": 1,
@@ -3560,94 +3560,6 @@
         {
           "src": "/assets/audio/sfx/ui-research-start-yes1129-take-1-cal.mp3",
           "gain": 3.087
-        }
-      ],
-      "gain": 1,
-      "loop": false,
-      "spatial": false
-    },
-    "ambient.cricket-pair": {
-      "variants": [
-        {
-          "src": "/assets/audio/sfx/ambient-cricket-pair-cr1129-take-1-cal.mp3",
-          "gain": 0.3556
-        }
-      ],
-      "gain": 1,
-      "loop": false,
-      "spatial": false
-    },
-    "ambient.cricket-triplet": {
-      "variants": [
-        {
-          "src": "/assets/audio/sfx/ambient-cricket-triplet-cr1129-take-1-cal.mp3",
-          "gain": 0.1517
-        }
-      ],
-      "gain": 1,
-      "loop": false,
-      "spatial": false
-    },
-    "ambient.cricket-trill": {
-      "variants": [
-        {
-          "src": "/assets/audio/sfx/ambient-cricket-trill-cr1129-take-2-cal.mp3",
-          "gain": 0.2521
-        }
-      ],
-      "gain": 1,
-      "loop": false,
-      "spatial": false
-    },
-    "ambient.cricket-ticks": {
-      "variants": [
-        {
-          "src": "/assets/audio/sfx/ambient-cricket-ticks-cr1129-take-1-cal.mp3",
-          "gain": 0.3565
-        }
-      ],
-      "gain": 1,
-      "loop": false,
-      "spatial": false
-    },
-    "ambient.cricket-distant": {
-      "variants": [
-        {
-          "src": "/assets/audio/sfx/ambient-cricket-distant-cr1129-take-1-cal.mp3",
-          "gain": 0.1892
-        }
-      ],
-      "gain": 1,
-      "loop": false,
-      "spatial": false
-    },
-    "ambient.cricket-broken": {
-      "variants": [
-        {
-          "src": "/assets/audio/sfx/ambient-cricket-broken-cr1129-take-2-cal.mp3",
-          "gain": 0.2698
-        }
-      ],
-      "gain": 1,
-      "loop": false,
-      "spatial": false
-    },
-    "ambient.cricket-slow": {
-      "variants": [
-        {
-          "src": "/assets/audio/sfx/ambient-cricket-slow-cr1129-take-2-cal.mp3",
-          "gain": 0.2544
-        }
-      ],
-      "gain": 1,
-      "loop": false,
-      "spatial": false
-    },
-    "ambient.cricket-tremolo": {
-      "variants": [
-        {
-          "src": "/assets/audio/sfx/ambient-cricket-tremolo-cr1129-take-1-cal.mp3",
-          "gain": 0.4651
         }
       ],
       "gain": 1,

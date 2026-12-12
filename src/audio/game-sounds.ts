@@ -322,6 +322,9 @@ export type GameSoundCueKind =
   | `weapon.shot-${'pistol' | 'rifle' | 'sniper' | 'shotgun' | 'auto' | 'bow' | 'launcher' | 'charge' | 'needle'}`
   | `weapon.melee-${'sharp' | 'blunt' | 'wood' | 'scratch' | 'bash' | 'mech' | 'miss'}`;
 
+/** The only night-insect sound: one seamless loop made from crickets.wav. */
+export const NIGHT_INSECTS_BED = 'ambient.night-insects';
+
 /** Core Ambient_NightInsects_Standard volume curves: time of day (full from
  * 22.04 h to 1.74 h, silent from 3.74 h to 19.08 h, linear between) and outdoor
  * temperature (0 at 0 °C, 1 from 5 °C). Camera height is applied by the caller. */

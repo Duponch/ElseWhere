@@ -4,9 +4,8 @@ import { selectContinuousSources, type ContinuousSource, type ContinuousEventInf
 import { cueHash, cueVariation, selectOneShots } from './selection';
 import { interfaceBurstRule, isWorldInterfaceCue, MAX_INTERFACE_VOICES, type InterfaceCueKind } from './interface-cues';
 import { applyManifestGainOffsets, emptyGainOffsets, type GainOffsets } from './gain-offsets';
-import { fallbackCue, RECREATION_CUES } from './game-sounds';
+import { fallbackCue, NIGHT_INSECTS_BED, RECREATION_CUES } from './game-sounds';
 import { DECODED_BUDGET_BYTES, DecodedCache, warmKind } from './decoded-cache';
-import { CRICKET_BED, CRICKET_CHIRPS, CricketScatter } from './night-crickets';
 
 export type { AudioCue } from './scheduler';
 export type { InterfaceCueKind } from './interface-cues';
@@ -111,7 +110,7 @@ export function parseAudioManifest(input: unknown): AudioManifest {
   return { version: 1, events };
 }
 
-interface Voice { source: AudioBufferSourceNode; gain: GainNode; panner: PannerNode | null; night?: { gate: GainNode; scatter: CricketScatter }; kind: string; variantGain: number; x?: number; z?: number; interface?: boolean }
+interface Voice { source: AudioBufferSourceNode; gain: GainNode; panner: PannerNode | null; kind: string; variantGain: number; x?: number; z?: number; interface?: boolean }
 
 /** Plays short world sounds on the confirmed presentation clock. No World state. */
 export class AudioDirector {
@@ -168,7 +167,7 @@ export class AudioDirector {
   constructor(manifestUrl = '/assets/audio/manifest.json', decodedBudget = DECODED_BUDGET_BYTES) {
     this.manifestUrl = manifestUrl;
     this.buffers = new DecodedCache<AudioBuffer>(decodedBudget, buffer => {
-      for (const voice of this.voices) if (voice.source.buffer === buffer || voice.night?.scatter.buffer === buffer) return true;
+      for (const voice of this.voices) if (voice.source.buffer === buffer) return true;
       return this.previewSource?.buffer === buffer;
     });
   }
@@ -822,8 +821,6 @@ export class AudioDirector {
     for (const [id, active] of this.continuous) if (active === voice) this.continuous.delete(id);
     voice.source.onended = null;
     voice.source.disconnect();
-    voice.night?.scatter.dispose();
-    voice.night?.gate.disconnect();
     voice.panner?.disconnect();
     voice.gain.disconnect();
   }
@@ -847,7 +844,6 @@ export class AudioDirector {
           existing.panner.maxDistance = audibleRange(event.maxDistance, this.camera);
         }
         existing.gain.gain.setTargetAtTime(this.continuousLevel(event, source) * existing.variantGain, context.currentTime, 0.12);
-        existing.night?.scatter.setLevel(source.gain ?? 1);
         continue;
       }
       const available = event.variants.filter(variant => this.buffers.get(variant.src));
@@ -880,10 +876,7 @@ export class AudioDirector {
         }
         const gain = context.createGain();
         gain.gain.value = 0;
-        const cricketBed = source.kind === CRICKET_BED;
-        const gate = cricketBed ? context.createGain() : undefined;
-        if (gate) { node.connect(gate); gate.connect(panner ?? gain); }
-        else node.connect(panner ?? gain);
+        node.connect(panner ?? gain);
         if(panner)panner.connect(gain);
         gain.connect(master);
         voice = { source: node, panner, gain, kind: source.kind, variantGain: variant.gain };
@@ -891,20 +884,8 @@ export class AudioDirector {
         node.onended = () => this.releaseVoice(playingVoice);
         this.voices.add(voice);
         this.continuous.set(source.id, voice);
-        if (gate) {
-          const scatter = new CricketScatter(context, master, gate, kind => {
-            const event = this.manifest?.events[kind], take = event?.variants[0];
-            if (!event || !take || !this.volume || this.voices.size >= MAX_VOICES) return undefined;
-            const buffer = this.buffers.use(take.src);
-            if (buffer) return { buffer, gain: event.gain * take.gain };
-            void this.requestKind(kind);
-            return undefined;
-          });
-          scatter.setLevel(source.gain ?? 1);
-          voice.night = { gate, scatter };
-          node.start(0, Math.random() * buffer.duration);
-          void this.prefetch(CRICKET_CHIRPS);
-        } else node.start();
+        // Each night enters the insect loop at another point.
+        if (source.kind === NIGHT_INSECTS_BED) node.start(0, Math.random() * buffer.duration); else node.start();
         gain.gain.setTargetAtTime(this.continuousLevel(event, source) * variant.gain, context.currentTime, 0.12);
       } catch {
         if (voice) {
@@ -923,7 +904,6 @@ export class AudioDirector {
 
   private fadeOutContinuous(id: string, voice: Voice): void {
     this.continuous.delete(id);
-    voice.night?.scatter.dispose();
     const context = this.context;
     if (!context || context.state === 'closed') { this.stopVoice(voice); return; }
     voice.gain.gain.cancelScheduledValues(context.currentTime);
