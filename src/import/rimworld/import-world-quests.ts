@@ -1,4 +1,6 @@
 import {importWandererJoin464} from './import-wanderer-join-464.ts';
+import {plainCoreText} from './core-text.ts';
+import {isSourceQuestSchema580,sourceQuestBody580,sourceQuestTitle580,validSourceQuest580,type SourceQuest580} from '../../sim/source-quest-580.ts';
 import type {WorldMapRecord} from '../../sim/world-map-state.ts';
 import {newEscapeShipSite419} from '../../sim/escape-ship-site-419.ts';
 import {importUtilityCharges416} from './convert-items.ts';
@@ -45,6 +47,20 @@ const pastCore=(ctx:ImportContext,v:number):number=>Math.max(0,Math.min(ctx.w.ti
 const sourceWorldObjects=(ctx:ImportContext)=>items(ctx.save.world?.node,'worldObjects/worldObjects');
 const sourceQuests=(ctx:ImportContext)=>items(ctx.save.game,'questManager/quests');
 const questId=(q:XmlNode)=>num(q,'id')??0;
+/** Core lists neither a `hidden` nor a `hiddenInUI` quest in its tabs. */
+const unlistedQuest=(q:XmlNode)=>text(q,'hidden')==='True'||text(q,'hiddenInUI')==='True';
+/** Schema 580: the active quest's own saved name and description (visible
+ * text only), bound to the Site or request that this quest owns. A quest
+ * without a usable name keeps Elsewhere's title; nothing is invented. */
+function sourceQuestText580(ctx:ImportContext,q:XmlNode|undefined):SourceQuest580|undefined {
+ if(!q||!isSourceQuestSchema580(ctx.w.schemaVersion))return undefined;
+ const id=questId(q),rawName=text(q,'name'),rawBody=text(q,'description');
+ const title=rawName===undefined?undefined:sourceQuestTitle580(plainCoreText(rawName));
+ if(!title||!Number.isSafeInteger(id)||id<0)return undefined;
+ const body=rawBody===undefined?undefined:sourceQuestBody580(plainCoreText(rawBody));
+ const source:SourceQuest580={questId:id,title,...body?{body}:{},...unlistedQuest(q)?{hidden:true as const}:{}};
+ return validSourceQuest580(source)?source:undefined;
+}
 
 /** The existing engine intentionally allows overlapping goodwill ranges for
  * hostile/neutral/ally. Preserve the original bilateral state (not the kind
@@ -283,8 +299,9 @@ function importAcceptedTradeRequest(ctx:ImportContext,q:XmlNode):string|undefine
   if(!goods||goods.note||links.has(t.id)||piles.length+goods.piles.length>64)return `Récompense ${t.def} hors du contrat représentable.`;
   piles.push(...goods.piles);links.set(t.id,goods.piles[0]!);
  }
+ const sourceText=sourceQuestText580(ctx,q);
  const entry:TradeRequest284={id,homeMapId,settlementId:settlement.id,factionId:settlement.factionId,tile:settlement.tile,settlementName:settlement.name,
-  coreAccepted393:{questId:quest},offeredAtCore:startAt,offerExpiresAtCore:sourceCore(ctx,offerExpires),durationCore:duration,
+  coreAccepted393:{questId:quest},...sourceText?{sourceQuest580:sourceText}:{},offeredAtCore:startAt,offerExpiresAtCore:sourceCore(ctx,offerExpires),durationCore:duration,
   family:content.family,quantity,baseMarketValue:content.baseMarketValue,options:[{id:optionId,goodwill:0,original:piles.map(tradeRewardManifest284),items:piles}],
   dismissed:text(q,'dismissed')==='True',status:'accepted',acceptedAtCore:sourceCore(ctx,accepted),expiresAtCore:sourceCore(ctx,expiry),selectedOptionId:optionId,cleanup:[]};
  const draft:TradeRequests284={revision:1,adoptedAtCore:Math.min(Math.floor(startAt/10)*10,prior?.adoptedAtCore??Infinity),nextId:id+1,entries:[...prior?.entries??[],entry]};
@@ -324,12 +341,14 @@ import {QUEST_RECEIPT_LIMIT_408,isQuestOutcome408,validQuestReceipt408,type Ques
 
 function retainClosedQuest408(ctx:ImportContext,q:XmlNode,id:number,root:string,title:string):boolean {
  if(ctx.w.schemaVersion<408||root==='?')return false;
- const rawOutcome=text(q,'endOutcome'),body=text(q,'description')?.trim(),acceptedBy=text(q,'acceptedBy');
- const receipt:QuestReceipt408={id,root:root.slice(0,200),title:title.trim().slice(0,300),
+ const rawOutcome=text(q,'endOutcome'),rawBody=text(q,'description'),body=rawBody===undefined?undefined:plainCoreText(rawBody).trim(),acceptedBy=text(q,'acceptedBy');
+ const receipt:QuestReceipt408={id,root:root.slice(0,200),title:plainCoreText(title).trim().slice(0,300),
   outcome:isQuestOutcome408(rawOutcome)?rawOutcome:'Unknown',
   parts:items(q,'parts').flatMap(p=>p.attrs?.Class?[p.attrs.Class.slice(0,200)]:[]).slice(0,128),
   ...body?{body:body.slice(0,8192)}:{},...acceptedBy&&acceptedBy!=='null'?{acceptedBy:acceptedBy.slice(0,200)}:{},
-  ...text(q,'hidden')==='True'?{hidden:true}:{}};
+  // From 580 a quest the player removed from Core's history (hiddenInUI) is
+  // left out of the tab as well, like ShouldListNow does.
+  ...text(q,'hidden')==='True'||isSourceQuestSchema580(ctx.w.schemaVersion)&&text(q,'hiddenInUI')==='True'?{hidden:true}:{}};
  for(const [xml,key] of [['appearanceTick','appearanceCore'],['acceptanceTick','acceptanceCore'],['cleanupTick','cleanupCore']] as const){
   const v=num(q,xml);if(v!==undefined&&Number.isSafeInteger(v)&&v>=0)receipt[key]=v;
  }
@@ -343,7 +362,7 @@ function retainClosedQuest408(ctx:ImportContext,q:XmlNode,id:number,root:string,
 export function importRwsWorldQuests(ctx:ImportContext,secondary?:SecondaryShipImporter,finishWorldPeople?:()=>void):Set<string> {
  importFactionSnapshot(ctx);
  const {w,notes}=ctx,quests=sourceQuests(ctx),nodes=sourceWorldObjects(ctx).filter(n=>text(n,'def')!=='Settlement');
- const restored=new Set<number>(),objectReasons=new Map<string,string>(),recovered=new Set<string>();
+ const restored=new Set<number>(),titledQuests=new Set<number>(),objectReasons=new Map<string,string>(),recovered=new Set<string>();
  if(w.planet&&w.worldFactions&&ctx.factionIds){
   const old=w.worldSites263;w.worldSites263={revision:1,nextId:1,entries:[],...old?.quest?{quest:old.quest}:{}};
   importQuestCalendar(ctx,quests);
@@ -352,7 +371,11 @@ export function importRwsWorldQuests(ctx:ImportContext,secondary?:SecondaryShipI
    if(text(n,'def')==='TravellingTransporters')continue;
    notes.countBefore('world');const sourceId=num(n,'ID')??0,sourceRef=`WorldObject_${sourceId}`,q=quests.find(q=>text(partOfClass(q,'QuestPart_SpawnWorldObject'),'worldObject')===sourceRef);
    const candidate=importSite(ctx,n,q,secondary);
-   if(candidate.site){const state=w.worldSites263,entry=candidate.site,next={...state,nextId:state.nextId+1,entries:[...state.entries,entry]};
+   if(candidate.site){const state=w.worldSites263,entry=candidate.site;
+    // Schema 580: the owning quest's own title and text ride with its Site.
+    const source=entry.kind==='item-stash'?sourceQuestText580(ctx,q):undefined;
+    if(source&&entry.kind==='item-stash'&&!state.entries.some(s=>s.kind==='item-stash'&&s.sourceQuest580?.questId===source.questId))entry.sourceQuest580=source;
+    const next={...state,nextId:state.nextId+1,entries:[...state.entries,entry]};
     const map=candidate.visitedMap,maps=w.worldMaps;
     const visitedMaps=map&&maps?{...maps,sites:maps.sites.map(s=>s.id===map.id?map:s)}:undefined;
     const errors=candidate.secondary?[]:validateWorldSites263(next,visitedMaps?{...w,worldMaps:visitedMaps}:w,new Set(),effectiveCore297(w));
@@ -364,10 +387,10 @@ export function importRwsWorldQuests(ctx:ImportContext,secondary?:SecondaryShipI
       delete w.scenario;
      }
      state.entries.push(entry);state.nextId++;notes.countAfter('world');
-     const ship=entry.kind==='item-stash'&&entry.escapeShip419;
+     const ship=entry.kind==='item-stash'&&entry.escapeShip419,titled=entry.kind==='item-stash'&&!!entry.sourceQuest580;
      notes.def('world',`${text(n,'def')} #${sourceId}`,'adapted',ship?'vaisseau d’évasion':entry.kind,
-      map||candidate.secondary?'Même carte et réacteur déjà marqué, repris sans régénération.':ship?'Même case et vaisseau sans échéance. Carte générée lors de la visite.':`Même case ${entry.tile} et délai. ${entry.kind==='item-stash'?'Contenu réel repris ; génération future de la carte et titre de quête encore adaptés.':''}`);
-     if(q)restored.add(questId(q));continue;
+      map||candidate.secondary?'Même carte et réacteur déjà marqué, repris sans régénération.':ship?'Même case et vaisseau sans échéance. Carte générée lors de la visite.':`Même case ${entry.tile} et délai. ${entry.kind==='item-stash'?titled?'Contenu réel, titre et texte de quête repris ; génération future de la carte encore adaptée.':'Contenu réel repris ; génération future de la carte et titre de quête encore adaptés.':''}`);
+     if(q){restored.add(questId(q));if(titled)titledQuests.add(questId(q));}continue;
     }
     candidate.reason=`Validation de l’objet du monde : ${errors[0]}`;
    }
@@ -396,10 +419,12 @@ export function importRwsWorldQuests(ctx:ImportContext,secondary?:SecondaryShipI
   if(!ended&&root==='DelayedRewardDropPods'&&!delayedError){
    notes.countAfter('history');notes.def('history',`Quête ${id} : ${name}`,'adapted',root,'Délai Core, signaux et objets originaux repris. Capsules physiques à l’échéance ; placement local selon Elsewhere.');continue;
   }
-  if(restored.has(id)){notes.countAfter('history');notes.def('history',`Quête ${id} : ${name}`,'adapted',root,'Mission active et contenu physique repris ; le modèle ne porte pas les titres et textes de quête originaux.');continue;}
+  const unlisted=unlistedQuest(q)?' Quête cachée dans RimWorld : absente de l’onglet Quêtes, comme dans Core.':'';
+  if(restored.has(id)){notes.countAfter('history');notes.def('history',`Quête ${id} : ${name}`,'adapted',root,titledQuests.has(id)?'Mission active et contenu physique repris ; titres et textes d’origine repris.'+unlisted:'Mission active et contenu physique repris ; le modèle ne porte pas les titres et textes de quête originaux.');continue;}
   const tradeError=!ended&&root==='TradeRequest'?importAcceptedTradeRequest(ctx,q):undefined;
   if(!ended&&root==='TradeRequest'&&!tradeError){
-   notes.countAfter('history');notes.def('history',`Quête ${id} : ${name}`,'adapted',root,'Acceptation, échéance et récompense physique reprises. La carte est formulée par Elsewhere.');continue;
+   const titled=w.tradeRequests284?.entries.some(r=>r.sourceQuest580?.questId===id);
+   notes.countAfter('history');notes.def('history',`Quête ${id} : ${name}`,'adapted',root,titled?'Acceptation, échéance et récompense physique reprises ; titre et texte d’origine repris.'+unlisted:'Acceptation, échéance et récompense physique reprises. La carte est formulée par Elsewhere.');continue;
   }
   if(ended&&retainClosedQuest408(ctx,q,id,root,name)){
    notes.countAfter('history');notes.def('history',`Quête ${id} : ${name}`,'adapted',root,'Dossier clôturé et dates disponibles conservés ; la clôture ne recrée aucune récompense consommée.');

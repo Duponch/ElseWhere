@@ -8,7 +8,7 @@ import type {Pawn,Memory} from '../../sim/types.ts';
 import {TICKS_PER_DAY} from '../../sim/types.ts';
 import type {ImportContext} from './convert.ts';
 import {referencedThingId,readThing,type RwsThing,type RwsMap} from './rws-save.ts';
-import {items,num,text} from './xml.ts';
+import {at as xmlAt,dictionary,items,num,text} from './xml.ts';
 import type {XmlNode} from './xml.ts';
 import {socialSeed,socialMemoryDuration,memoryOffset,INSULT_MOOD_DURATION,type SocialKind,type SocialMemory,type SocialMoodKind383} from '../../sim/social-state.ts';
 import {socialStamp383} from '../../sim/social-memory-core-383.ts';
@@ -37,9 +37,68 @@ const ageCore=(node:XmlNode)=>num(node,'age')??0;
 const ageLocal=(node:XmlNode)=>Math.max(0,Math.floor(ageCore(node)/10));
 const memoryRows=(node:XmlNode):XmlNode[]=>items(node,'needs/needs').filter(n=>text(n,'def')==='Mood').flatMap(n=>items(n,'thoughts/memories/memories'));
 
+type ParentGender='Female'|'Male';
+type ParentRow={id:number;at:number};
+interface VirtualHolder {pawn:Pawn;real:Partial<Record<ParentGender,ParentRow>>;virtual:Partial<Record<ParentGender,ParentRow>>}
+const VIRTUAL_SIBLING='Relation : fratrie par parents virtuels';
+/** Core keeps a RelationshipRecord when a parent is destroyed, and
+ * ParentRelationUtility.HasSameParent compares, gender by gender, the real
+ * parent and then the first virtual Parent record. No record or virtual
+ * relation is stored here: a Core full sibling pair (same mother AND same
+ * father, at least one of them through a record) becomes the existing sibling
+ * link. A half sibling through a record cannot be represented without the
+ * records themselves. */
+function virtualSiblingCandidates(ctx:ImportContext,humans:readonly Human[],humanIds:ReadonlySet<number>):{link:RelationshipLink;def:string;at:number;virtual:true}[] {
+ const {w,notes}=ctx,records=new Map<string,{id:number;gender:ParentGender|'None'}>();
+ for(const [,value] of dictionary(xmlAt(ctx.save.game,'relationshipRecords/records'))){
+  const id=num(value,'id'),gender=text(value,'gender');
+  // RelationshipRecord.gender is scribed with the default None: a record
+  // without gender is neither a mother nor a father.
+  if(id!==undefined&&Number.isSafeInteger(id))records.set(`RelationshipRecord_${id}`,{id,gender:gender==='Female'||gender==='Male'?gender:'None'});
+ }
+ // A pawn's saved gender defaults to Male (Pawn.ExposeData).
+ const genders=new Map(humans.map(h=>[h.pawn.id,text(h.thing.node,'gender')==='Female'?'Female':text(h.thing.node,'gender')==='None'?'None':'Male'] as const));
+ const holders:VirtualHolder[]=[];
+ for(const {thing,pawn} of humans){
+  const rows=items(thing.node,'social/virtualRelations');if(!rows.length)continue;
+  const holder:VirtualHolder={pawn,real:{},virtual:{}};
+  // Core GetMother/GetFather: the first direct Parent relation to a pawn of that gender.
+  for(const row of items(thing.node,'social/directRelations')){
+   const other=text(row,'def')==='Parent'?endpoint(ctx,row):undefined,gender=other===undefined||!humanIds.has(other)?undefined:genders.get(other);
+   if(other!==undefined&&(gender==='Female'||gender==='Male')&&!holder.real[gender])holder.real[gender]={id:other,at:num(row,'startTicks')??0};
+  }
+  for(const row of rows){
+   const def=text(row,'def')??'?',record=records.get(text(row,'record')??'');
+   if(def!=='Parent'){notes.def('social',`Relation virtuelle : ${def}`,'dropped',undefined,'Seul le parent virtuel entre dans une règle Core (HasSameParent).');continue;}
+   if(!record||record.gender==='None'){notes.def('social','Parent virtuel','dropped',undefined,!record?'Fiche RelationshipRecord absente de la sauvegarde.':'Fiche sans genre : ni mère ni père pour Core.');continue;}
+   if(holder.virtual[record.gender]){notes.def('social','Parent virtuel','dropped',undefined,'Second parent virtuel du même genre, ignoré par Core.');continue;}
+   holder.virtual[record.gender]={id:record.id,at:num(row,'startTicks')??0};
+   notes.def('social','Parent virtuel','adapted',undefined,'Fiche Core lue pour les fratries (HasSameParent) ; le parent virtuel lui-même n’est pas représenté.');
+  }
+  holders.push(holder);
+ }
+ const same=(a:VirtualHolder,b:VirtualHolder,gender:ParentGender):'real'|'virtual'|undefined=>{
+  const ra=a.real[gender],rb=b.real[gender],va=a.virtual[gender],vb=b.virtual[gender];
+  return ra&&rb&&ra.id===rb.id?'real':va&&vb&&va.id===vb.id?'virtual':undefined;
+ };
+ const realIds=(h:VirtualHolder)=>Object.values(h.real).map(row=>row.id).sort((x,y)=>x-y).join(',');
+ const candidates:{link:RelationshipLink;def:string;at:number;virtual:true}[]=[];
+ for(let i=0;i<holders.length;i++)for(let j=i+1;j<holders.length;j++){
+  const a=holders[i]!,b=holders[j]!,mother=same(a,b,'Female'),father=same(a,b,'Male');
+  if(mother!=='virtual'&&father!=='virtual')continue; // Real parents alone: the parent links decide.
+  if(!mother||!father){notes.def('social','Relation : demi-fratrie par parent virtuel','dropped',undefined,'Non représentée : il faudrait garder les fiches des parents virtuels.');continue;}
+  // A local sibling link shares the known parents of the two components.
+  if(realIds(a)!==realIds(b)){notes.def('social',VIRTUAL_SIBLING,'dropped','sibling','Parents réels différents : le lien local de fratrie prêterait un parent de plus.');continue;}
+  const rows=[a,b].flatMap(h=>(['Female','Male'] as const).flatMap(g=>{const row=(g==='Female'?mother:father)==='virtual'?h.virtual[g]:h.real[g];return row?[row.at]:[];}));
+  const sourceAt=Math.max(0,...rows);
+  candidates.push({link:{kind:'sibling',aId:Math.min(a.pawn.id,b.pawn.id),bId:Math.max(a.pawn.id,b.pawn.id),recordedAt:Math.max(0,Math.min(w.tick,Math.floor(sourceAt/10)))},def:VIRTUAL_SIBLING,at:sourceAt,virtual:true});
+ }
+ return candidates;
+}
+
 function importRelationships(ctx:ImportContext,humans:readonly Human[],humanIds:ReadonlySet<number>):void {
  const {w,notes}=ctx,people=captureRelationshipPeople(w);
- const candidates:{link:RelationshipLink;def:string;at:number}[]=[],seen=new Set<string>();
+ const candidates:{link:RelationshipLink;def:string;at:number;virtual?:true}[]=[],seen=new Set<string>();
  for(const {thing,pawn} of humans)for(const row of items(thing.node,'social/directRelations')){
   const def=text(row,'def')??'?',kind=relationKinds[def],other=endpoint(ctx,row);
   if(def==='Bond')continue; // animal's dedicated owner imports this bond.
@@ -52,6 +111,9 @@ function importRelationships(ctx:ImportContext,humans:readonly Human[],humanIds:
   const at=num(row,'startTicks')??0;
   candidates.push({link:{kind,aId,bId,recordedAt:Math.max(0,Math.min(w.tick,Math.floor(at/10)))},def,at});
  }
+ for(const candidate of virtualSiblingCandidates(ctx,humans,humanIds)){
+  const key=`sibling:${candidate.link.aId}:${candidate.link.bId}`;if(seen.has(key))continue;seen.add(key);candidates.push(candidate);
+ }
  // Retain kinship first, then actual active relationships. Core can retain
  // several living partners; each direct pair is admitted independently.
  const weight=(l:RelationshipLink)=>l.kind==='parent'||l.kind==='sibling'?0:l.kind==='lover'||l.kind==='fiance'||l.kind==='spouse'?1:2;
@@ -60,12 +122,14 @@ function importRelationships(ctx:ImportContext,humans:readonly Human[],humanIds:
  // IDs now own source people, not the generated identities: neither retain
  // a fictional link nor let it block a real source relation.
  const links:RelationshipLink[]=[];
- for(const {link,def,at} of candidates){
-  const next=[...links,link].sort(relationshipLinkCompare),errs:string[]=[];
+ for(const {link,def,at,virtual} of candidates){
+  const next=[...links,link].sort(relationshipLinkCompare),errs:string[]=[],label=virtual?def:`Relation : ${def}`;
   if(validateRelationships({links:next},{tick:w.tick,nextId:w.nextId,people},w.schemaVersion,errs)){
-   links.push(link);notes.def('social',`Relation : ${def}`,at===link.recordedAt*10?'exact':'adapted',link.kind,at===link.recordedAt*10?undefined:'Horodatage arrondi au tick local.');
+   links.push(link);
+   if(virtual)notes.def('social',label,'adapted',link.kind,'Fratrie Core reconstruite ; les parents virtuels eux-mêmes ne sont pas représentés.');
+   else notes.def('social',label,at===link.recordedAt*10?'exact':'adapted',link.kind,at===link.recordedAt*10?undefined:'Horodatage arrondi au tick local.');
   }else {
-   notes.def('social',`Relation : ${def}`,'dropped',link.kind,`Graphe actuel incompatible : ${errs[0]??'invariant'}`);
+   notes.def('social',label,'dropped',link.kind,`Graphe actuel incompatible : ${errs[0]??'invariant'}`);
   }
  }
  if(links.length)w.relationships={links:links.sort(relationshipLinkCompare)};

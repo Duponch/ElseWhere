@@ -1,4 +1,4 @@
-import {describe,expect,test} from 'vitest';
+import {beforeAll,describe,expect,test} from 'vitest';
 import {existsSync,readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {GIFT_CAMP_SOURCE274,GIFT_CAMP_SOURCE_SHA274} from './helpers/diplomatic-gifts-v450.ts';
@@ -30,6 +30,8 @@ import {advanceMechanoidCorpses} from '../src/sim/mechanoid-corpse.ts';
 import {injurePawn} from '../src/sim/health.ts';
 import {advanceRaids} from '../src/sim/raids.ts';
 import {raidRandom} from '../src/sim/raid-state.ts';
+import {RAID_FAMILY_BY_DEF_331} from '../src/sim/raid-factions-331.ts';
+import {raidPodsPending333} from '../src/sim/raid-arrival-333.ts';
 import {shipReactorCycleHits275,shipReactorThreatSeed275,advanceShipReactorThreats275} from '../src/sim/ship-reactor-threats-275.ts';
 import {readShipReactorStart275} from '../src/sim/ship-reactor-runtime-275.ts';
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
@@ -39,7 +41,7 @@ import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
 import type {Mechanoid} from '../src/sim/mechanoid-state.ts';
 import {writeTestFileSync} from './test-output.ts';
 
-export const REACTOR_PRESSURE_PREPARATION275='Declared isolated32² engineering/combat fixture. Only immutable acquired geography is reused; factions, leaders, local physical map/clocks and one healthy original colonist are made by their real producers. Forty-five-day date, cleared soil/roof/inventory, one already-owned reactor and initial absence of flora are prepared, not earned or elapsed. Required road/geyser/flora/snow/fog owners are made by their actual constructors. Both branches reuse this same validated baseline. A declared defeated competing faction isolates the human/mechanical branch; a bounded pure composition oracle chooses a mechanical pressure-stream state before birth. No world/map seed is rerolled, no actual attempt is retried and no native RNG equivalence or natural raid frequency is claimed. The actual next physical step owns opportunity, faction check, roster, entry, IDs and admission.';
+export const REACTOR_PRESSURE_PREPARATION275='Declared isolated32² engineering/combat fixture. Only immutable acquired geography is reused; factions, leaders, local physical map/clocks and one healthy original colonist are made by their real producers. Forty-five-day date, cleared soil/roof/inventory, one already-owned reactor and initial absence of flora are prepared, not earned or elapsed. Required road/geyser/flora/snow/fog owners are made by their actual constructors. Both branches reuse this same validated baseline. Since schema 565 the beacon fires an ordinary RaidEnemy drawn among every hostile raiding faction; the declared defeat of every competing hostile raid-capable faction (human ones for the mechanical branch, mechanoids for the human one) isolates the branch; a bounded pure composition oracle chooses a mechanical pressure-stream state before birth. No world/map seed is rerolled, no actual attempt is retried and no native RNG equivalence or natural raid frequency is claimed. The actual next physical step owns opportunity, faction check, roster, entry, IDs and admission.';
 let baseline275:string|undefined;
 const replayBaseline275=process.env.SHIP_REACTOR_PRESSURE_BASELINE275;
 const baselineDirectory275=`tmp/ship-reactor-v451/reprises-schema-${SCHEMA_VERSION}`;
@@ -117,7 +119,14 @@ function publicProbe(w:World){
 }
 function raw(w:World){expect(validateWorld(w)).toEqual([]);const text=serializeWorld(w),copy=deserializeWorld(text);expect(serializeWorld(copy)).toBe(text);return copy;}
 function start(w:World,kind:'human'|'mechanoid'){
- const competing=w.worldFactions!.factions.find(f=>f.def===(kind==='human'?'Mechanoid':'Pirate'))!;competing.lifecycle259!.defeated=true;
+ // Schema 565 (docs/development/vaisseau-yes-565-20261209.md): the beacon's
+ // ThreatsGenerator fires Core's RaidEnemy without a faction, drawn among EVERY
+ // hostile faction able to raid (pirates, tribes, outlanders, mechanoids).
+ // Defeating one competitor no longer isolates a branch; Core never draws a
+ // defeated faction (IncidentWorker_PawnsArrive.FactionCanBeGroupSource).
+ const registry=w.worldFactions!,player=registry.playerFactionId,hostile=(id:number)=>registry.relations.some(r=>r.aId===Math.min(id,player)&&r.bId===Math.max(id,player)&&r.kind==='hostile');
+ const competing=registry.factions.filter(f=>{const family=RAID_FAMILY_BY_DEF_331[f.def];return f.id!==player&&family!==undefined&&(family==='mechanoid')===(kind==='human')&&hostile(f.id);});
+ expect(competing.length).toBeGreaterThan(0);for(const f of competing)f.lifecycle259!.defeated=true;
  const reactor=w.structures.find(s=>s.kind==='ship-reactor')!,quote=readShipReactorStart275(w,reactor.id);expect(quote.ok).toBe(true);if(!quote.ok)throw Error(quote.reason);
  expect(applyCommand(w,{type:'ship-reactor-start',reactorId:reactor.id,reactorIds:quote.reactorIds}).ok).toBe(true);
  advanceShipReactorThreats275(w,true);expect(w.shipReactorThreats275!.recent).toEqual([]);
@@ -135,6 +144,9 @@ function kill(w:World,m:Mechanoid){
 }
 
 describe.skipIf(!existsSync(GIFT_CAMP_SOURCE274)&&!(replayBaseline275&&existsSync(replayBaseline275)))(`complete pressure275 at schema${SCHEMA_VERSION} on actual acquired geography, declared branch preparation`,()=>{
+ // The acquired campaign crosses every later migration, each one revalidated
+ // by the suite (tests/setup-migration-steps.ts): paid once here, as in lot 558.
+ beforeAll(()=>{preparedShipReactorPressureWorld275();},600_000);
  test('real mechanical opportunity, faction, staging loss, physical attack, reactor loss and corpse IDs survive RAW and public continuations',()=>{
   const w=preparedShipReactorPressureWorld275(),reactorId=start(w,'mechanoid'),probe=publicProbe(w),victimId=w.pawns[0]!.id,before=w.nextId;
   const twin=raw(w);stepWorld(w);stepWorld(twin);expect(serializeWorld(twin)).toBe(serializeWorld(w));
@@ -173,7 +185,16 @@ describe.skipIf(!existsSync(GIFT_CAMP_SOURCE274)&&!(replayBaseline275&&existsSyn
  test('the same complete baseline admits a real human Lord, retains carried goods on physical retreat and reloads the retained result',()=>{
   const w=preparedShipReactorPressureWorld275(),reactorId=start(w,'human'),probe=publicProbe(w);raw(w);stepWorld(w);
   expect(w.shipReactorThreats275!.recent[0]!.result).toBe('human');const group=w.raids!.extraActive261![0]!,members=[...group.members];
-  expect(w.raids!.active).toBeUndefined();expect(w.raids!.mechActive).toBeUndefined();expect(w.pawns.filter(p=>members.includes(p.id)).every(p=>p.worldAffiliation259?.factionId===group.shipReactor275!.factionId)).toBe(true);
+  expect(w.raids!.active).toBeUndefined();expect(w.raids!.mechActive).toBeUndefined();
+  // Schema 565: the beacon raid uses Core's arrival modes. A drop-pod raider
+  // exists only once its pod opens (raid-arrival-333.ts), as in Core.
+  if(raidPodsPending333(group.arrival333)){
+   raw(w);probe.send();const twin=raw(w);
+   for(let n=0;n<100&&raidPodsPending333(group.arrival333);n++){stepWorld(w);stepWorld(twin);}
+   expect(raidPodsPending333(group.arrival333)).toBe(0);expect(serializeWorld(twin)).toBe(serializeWorld(w));
+  }
+  expect(members.every(id=>w.pawns.some(p=>p.id===id))).toBe(true);
+  expect(w.pawns.filter(p=>members.includes(p.id)).every(p=>p.worldAffiliation259?.factionId===group.shipReactor275!.factionId)).toBe(true);
   raw(w);probe.send();
   const lossCount=Math.ceil(members.length*group.lossPermille!/1000);
   for(const id of members.slice(0,lossCount))injurePawn(w,w.pawns.find(p=>p.id===id)!,'brain','crush',99000);

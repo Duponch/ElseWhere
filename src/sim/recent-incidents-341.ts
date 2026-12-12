@@ -35,7 +35,12 @@ export const HOME_RECENT_INCIDENTS_341=Object.freeze([
   'animal-insanity-single',
   // FactionArrival and OrbitalVisitor.
   'visitor-group','traveler-group','trader-caravan','orbital-trader',
+  // Schema 580: category DeepDrillInfestation (StorytellerComp_DeepDrillInfestation
+  // fires it through Storyteller.TryFire, so StoryState records it).
+  'deep-drill-infestation',
 ] as const);
+/** Ids a list may hold only from a later schema. */
+const RECENT_ID_SCHEMA_341:Readonly<Record<string,number>>=Object.freeze({'deep-drill-infestation':580});
 export type HomeRecentIncident341=typeof HOME_RECENT_INCIDENTS_341[number];
 /** The planet's incidents (Incidents_World_Conditions, category Misc). */
 export const WORLD_RECENT_INCIDENTS_341=Object.freeze(['eclipse','solar-flare','aurora'] as const);
@@ -74,6 +79,6 @@ export function validRecentIncidents341(value:unknown,version:number,ids:readonl
   if(value===undefined)return true;
   if(!isRecentIncidents341(version)||!Array.isArray(value)||value.length<1||value.length>RECENT_INCIDENTS_MAX_341||Object.getPrototypeOf(value)!==Array.prototype)return false;
   if(Reflect.ownKeys(value).length!==value.length+1)return false;
-  for(let i=0;i<value.length;i++){const d=Object.getOwnPropertyDescriptor(value,String(i));if(!d||!d.enumerable||!Object.hasOwn(d,'value')||typeof d.value!=='string'||!ids.includes(d.value))return false;}
+  for(let i=0;i<value.length;i++){const d=Object.getOwnPropertyDescriptor(value,String(i));if(!d||!d.enumerable||!Object.hasOwn(d,'value')||typeof d.value!=='string'||!ids.includes(d.value)||(RECENT_ID_SCHEMA_341[d.value]??0)>version)return false;}
   return true;
 }

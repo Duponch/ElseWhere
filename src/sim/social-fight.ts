@@ -8,6 +8,7 @@ import { meleeTools } from './melee-statistics.ts';
 import { blockedCells } from './pathfinding.ts';
 import { carrierOf } from './rescue-state.ts';
 import { addFightAftermath,socialRandom,socialSeed } from './social-state.ts';
+import {notifyMasterDraftChange580} from './draft-followers-580.ts';
 import type { Pawn,World } from './types.ts';
 
 function available(world:World,pawn:Pawn):boolean {
@@ -44,6 +45,8 @@ export function startSocialFight(world:World,a:Pawn,b:Pawn):boolean {
   const plans=planSocialFight(world,a,b);if(!plans)return false;
   for(const {pawn} of plans)interruptDraftWork(world,pawn);
   for(const {pawn,target,path} of plans){
+    // Schema 580: a social fight is a mental state; it undrafts (followers notified).
+    if(pawn.draft){delete pawn.draft;notifyMasterDraftChange580(world,pawn);}
     delete pawn.draft;
     pawn.social??={rng:socialSeed(world.seed,pawn.id),memories:[]};
     pawn.social.fight={opponentId:target.id,startedAt:world.tick};

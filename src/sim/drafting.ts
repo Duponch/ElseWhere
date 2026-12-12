@@ -20,6 +20,7 @@ import { CIVIL_TRANSIT_BLOCKERS } from './travel.ts';
 import { search,type NavigationGrid,type SearchBudget } from './work-planner.ts';
 import { canStandAt } from './furniture-travel.ts';
 import { leaveTransitCell } from './transit-exit.ts';
+import { notifyMasterDraftChange580 } from './draft-followers-580.ts';
 import type { LightReader } from './light-environment.ts';
 import type { Cell,CommandResult,Pawn,World } from './types.ts';
 
@@ -40,6 +41,7 @@ export function interruptDraftWork(world:World,pawn:Pawn):void {
 
 export function endDraft(world:World,pawn:Pawn):void {
   cancelShooting(pawn);cancelMelee(pawn);delete pawn.draft;interruptDraftWork(world,pawn);pawn.planCooldown=0;pawn.needCooldown=0;
+  notifyMasterDraftChange580(world,pawn);
 }
 export function applyDraftCommand(world:World,command:DraftCommand,preview: boolean | ((pawn: Pawn, target: Cell) => void) = false):CommandResult {
   if(!Array.isArray(command.pawnIds)||!command.pawnIds.length||command.pawnIds.some(id=>!Number.isSafeInteger(id))||new Set(command.pawnIds).size!==command.pawnIds.length)return refuse('Sélection tactique invalide.');
@@ -51,7 +53,7 @@ export function applyDraftCommand(world:World,command:DraftCommand,preview: bool
     if(typeof command.enabled!=='boolean')return refuse('État de mobilisation invalide.');
     if(command.enabled&&selected.some(medicallyStopped))return refuse('Un colon à terre ou décédé ne peut pas être mobilisé.');
     for(const pawn of selected)if(!!pawn.draft!==command.enabled){
-      if(command.enabled){delete pawn.flee;interruptDraftWork(world,pawn);pawn.draft={lastActiveTick:world.tick,target:null,queue:[]};pawn.planCooldown=0;}
+      if(command.enabled){delete pawn.flee;interruptDraftWork(world,pawn);pawn.draft={lastActiveTick:world.tick,target:null,queue:[]};pawn.planCooldown=0;notifyMasterDraftChange580(world,pawn);}
       else endDraft(world,pawn);
     }
     return {ok:true};
@@ -108,6 +110,9 @@ export function applyDraftCommand(world:World,command:DraftCommand,preview: bool
     if(queued){draft.queue.push(target);continue;}
     if(reset297)stopCapturedTravel297(world,pawn);
     cancelShooting(pawn);cancelMelee(pawn);interruptDraftWork(world,pawn);draft.target=target;draft.queue=[];draft.lastActiveTick=world.tick;
+    // Schema 580: a burning drafted colonist keeps its burning reaction
+    // (BurningResponse precedes DraftedOrder); the move starts once it is out.
+    if(Number(world.schemaVersion)>=580&&pawn.burning)continue;
     pawn.path=path;pawn.planCooldown=0;pawn.state=path.length||pawn.moveCooldown>0?'moving':'idle';
     if(pawn.shooting?.stance?.phase==='cooldown'||pawn.melee?.strike){pawn.path=[];pawn.state='idle';}
     if(isCorePhysicalSchema297(Number(world.schemaVersion))&&(pawn.motion?.end??0)<=effectiveLocal297(world)&&pawn.path.length){

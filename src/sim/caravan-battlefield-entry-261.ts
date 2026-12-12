@@ -28,6 +28,7 @@ import {ensureFilth} from './filth-rules.ts';
 import type {CampaignState,WorldMapRecord} from './world-map-state.ts';
 import type {CampMapProgress256} from './camp-map-assembly-256.ts';
 import type {CommandResult,Pawn} from './types.ts';
+import {isDraftFollowersSchema580} from './draft-followers-580.ts';
 import type {CaravanRaidProvenance261} from './raid-state.ts';
 import type {PeaceTalksSite293} from './peace-talks-state-293.ts';
 
@@ -93,7 +94,7 @@ export function* prepareActualBattlefieldEntry261(input:CampaignState,groupId:nu
  return {status:'ready',commit(){
   if(!current())return {ok:false,code:'invalid-command',reason:'La rencontre a changé avant son entrée réelle.'};used=true;
   map.wildlife!.animals=result.worldAnimalGeneration.commit();
-  for(const p of g.members){Object.assign(p,playerCells.get(p.id)!);p.path=[];p.moveCooldown=0;p.planCooldown=0;delete p.motion;commitMapAreaEntry(p,areas[g.members.indexOf(p)]!);if(p.state!=='downed')p.state='idle';if(!p.prisoner&&p.faction!=='outlaws'&&p.faction!=='outlanders'&&p.state!=='downed')p.draft={lastActiveTick:tick,target:null,queue:[]};}
+  for(const p of g.members){Object.assign(p,playerCells.get(p.id)!);p.path=[];p.moveCooldown=0;p.planCooldown=0;delete p.motion;commitMapAreaEntry(p,areas[g.members.indexOf(p)]!);if(p.state!=='downed')p.state='idle';if(!p.prisoner&&p.faction!=='outlaws'&&p.faction!=='outlanders'&&p.state!=='downed'){p.draft={lastActiveTick:tick,target:null,queue:[]};if(isDraftFollowersSchema580(root.schemaVersion))delete p.animalsReleased415;}}
   commitGroupAnimalEntry256(map,playerAnimals.map(animal=>({animal,cell:playerCells.get(animal.id)!})));for(const b of bedAliases)commitActorBedEntry256(b.actor,b.alias);
   for(const [i,p] of pending.people.entries()){const kind=pending.kinds572?.[i];Object.assign(p,foreignCells.get(p.id)!);p.path=[];p.moveCooldown=0;p.planCooldown=0;delete p.motion;p.faction='outlaws';p.raid={group:1,exiting:false,goal:null,...kind?{kind334:kind}:{}};}
   for(const p of factionActors)p.faction='outlaws';

@@ -4,11 +4,11 @@ import {LETTER_ARCHIVE_LIMIT_352,LETTER_CLASSES_352,LETTER_PIN_LIMIT_352,LETTER_
 import {isCoreMessage407} from '../../sim/history-core-defs-407.ts';
 import type {ArchiveSource407} from '../../sim/letters-352.ts';
 import {registeredMapId} from '../../sim/world-map-context.ts';
+import {plainCoreText} from './core-text.ts';
 
 const classByDef=new Map(Object.entries(LETTER_CLASSES_352).map(([cls,v])=>[v.def,cls as LetterClass352]));
 classByDef.set('AcceptJoiner','positive');
 const clip=(s:string,n:number)=>s.length>n?s.slice(0,n-1)+'…':s;
-const inline=(s:string)=>s.replace(/\(\*[^)]*\)|\(\/[A-Za-z]+\)/g,'');
 const sourceKey=(n:XmlNode,version:number)=>{const id=text(n,'ID')??(version>=407&&text(n,'def')!==undefined?'0':undefined);return id?`${n.attrs?.Class==='Message'?'Message':'Letter'}_${id}`:undefined;};
 function archiveSource(n:XmlNode,core:number):ArchiveSource407 {
  const message=n.attrs?.Class==='Message',dialogue=n.attrs?.Class==='ArchivedDialog';
@@ -44,7 +44,7 @@ export function importHistory(ctx:ImportContext):void {
   const rawTick=Math.floor(ticks(n)/10);
   const tick=Math.max(0,Math.min(w.tick,rawTick));
   if(tick!==rawTick)dates++;
-  const body=inline(text(n,'text')??'');
+  const body=plainCoreText(text(n,'text')??'');
   const metadata=w.schemaVersion>=407?archiveSource(n,ticks(n)):undefined,limit=metadata?8192:1200;
   if(n.attrs?.Class==='Message'){
    if(body.length>(metadata?8192:240))clipped++;
@@ -55,7 +55,7 @@ export function importHistory(ctx:ImportContext):void {
    entries.push({key,entry:{id:next++,tick,cls:'neutral',title:'Dialogue archivé',text:clip(body,limit),targets:[],read:true,...metadata?{source407:metadata}:{}}});
    notes.def('history','Dialogue archivé','adapted','lettre neutre','Texte du dialogue conservé dans l’archive disponible.');
   }else{
-   const cls=classByDef.get(text(n,'def')??''),label=inline(text(n,'label')??text(n,'title')??'');
+   const cls=classByDef.get(text(n,'def')??''),label=plainCoreText(text(n,'label')??text(n,'title')??'');
    if(!cls||!label){
     notes.def('history',text(n,'def')??'Lettre inconnue','dropped',undefined,'Classe ou titre non représentable.');continue;
    }

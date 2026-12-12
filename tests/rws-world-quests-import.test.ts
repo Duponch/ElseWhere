@@ -8,6 +8,8 @@ import {at,parseXml} from '../src/import/rimworld/xml.ts';
 import {importRwsWorldQuests} from '../src/import/rimworld/import-world-quests.ts';
 import {validateWorldSites263} from '../src/sim/world-sites-save-263.ts';
 import {newQuestCalendar263} from '../src/sim/world-quest-calendar-263.ts';
+import {effectiveCore297} from '../src/sim/core-phase-297.ts';
+import {stripFutureContent} from './scenarios/old-schema.ts';
 import type {World} from '../src/sim/types.ts';
 
 const fixture=readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8');
@@ -83,6 +85,72 @@ describe('RWS original world quest/site owners',()=>{
   // Core keeps the quest's terminal outcome and dates after the site owner is gone.
   expect(ctx.notes.summary('history').dropped).toBe(2);expect(ctx.notes.summary('world').dropped).toBe(1);
   expect(ctx.w.history407?.quests408?.[0]).toMatchObject({outcome:'Success'});
+ });
+ it('keeps the active quests’ own title and text on their Sites, visible text only (schema 580)',()=>{
+  const ctx=context();
+  addQuest(ctx,29,476);addWorldObject(ctx,476,9,medicine);
+  addQuest(ctx,28,475,'OpportunitySite_BanditCamp');
+  at(ctx.save.world!.node,'worldObjects/worldObjects')!.children.push(parseXml(`<li Class="Site"><def>Site</def><ID>475</ID><tile>7,0</tile>
+   <creationGameTicks>300000</creationGameTicks><faction>Faction_0</faction><requestingFaction>Faction_1</requestingFaction>
+   <parts><li><def>BanditCamp</def><parms><threatPoints>198.5</threatPoints></parms></li></parts></li>`));
+  addQuest(ctx,31,477);addWorldObject(ctx,477,3,medicine.replaceAll('99','98'));
+  const quests=at(ctx.save.game,'questManager/quests')!.children;
+  const setText=(index:number,name:string,description?:string,extra='')=>{
+   const q=quests[index]!;q.children.splice(0,q.children.length,...q.children.filter(c=>c.name!=='name'));
+   q.children.push(parseXml(`<name>${name}</name>`),...description===undefined?[]:[parseXml(`<description>${description}</description>`)],...extra?[parseXml(extra)]:[]);
+  };
+  setText(0,'Planque de &lt;color=#D09B61FF&gt;Vieux Port&lt;/color&gt;','Un éclaireur de (*Faction)Les Marchands(/Faction) signale\r\nune &lt;b&gt;planque&lt;/b&gt;.\tDes gardes ?');
+  setText(1,'(*Threat)Camp de desperados(/Threat)','');
+  setText(2,'Planque cachée','Texte','<hidden>True</hidden>');
+  importRwsWorldQuests(ctx);
+  const [stash,camp,hidden]=ctx.w.worldSites263!.entries;
+  if(stash?.kind!=='item-stash'||camp?.kind!=='item-stash'||hidden?.kind!=='item-stash')throw Error('Missing sites');
+  expect(stash.sourceQuest580).toEqual({questId:29,title:'Planque de Vieux Port',body:'Un éclaireur de Les Marchands signale\nune planque. Des gardes ?'});
+  expect(camp.sourceQuest580).toEqual({questId:28,title:'Camp de desperados'});
+  // Core's ShouldListNow lists a hidden quest in no tab: the text stays with the Site, marked unlisted.
+  expect(hidden.sourceQuest580).toEqual({questId:31,title:'Planque cachée',body:'Texte',hidden:true});
+  expect(validateWorldSites263(ctx.w.worldSites263,ctx.w,new Set(),effectiveCore297(ctx.w))).toEqual([]);
+  expect(ctx.notes.summary('history').adapted).toBeGreaterThanOrEqual(3);
+  const historyNotes=[...ctx.notes.tallies.get('history')!.values()];
+  expect(historyNotes.filter(n=>n.note?.includes('titres et textes d’origine repris'))).toHaveLength(3);
+  expect(historyNotes.filter(n=>n.note?.includes('absente de l’onglet Quêtes'))).toHaveLength(1);
+ });
+ it('leaves a closed quest the player deleted from Core’s history (hiddenInUI) out of the tab from 580',()=>{
+  for(const version of [580,579] as const){
+   const ctx=context();ctx.w.schemaVersion=version as World['schemaVersion'];addQuest(ctx,4,500,'OpportunitySite_ItemStash',true);
+   const q=at(ctx.save.game,'questManager/quests')!.children[0]!;q.children.push(parseXml('<description>&lt;i&gt;Fini&lt;/i&gt;</description>'),parseXml('<hiddenInUI>True</hiddenInUI>'));
+   importRwsWorldQuests(ctx);
+   const receipt=ctx.w.history407?.quests408?.[0];
+   expect(receipt).toMatchObject({id:4,body:'Fini'});
+   expect(receipt?.hidden).toBe(version===580?true:undefined);
+  }
+ });
+ it('refuses the schema 580 source quest text in an older or malformed Site, and the old-schema projection drops it',()=>{
+  const ctx=context();addQuest(ctx,29,476);addWorldObject(ctx,476,9,medicine);
+  importRwsWorldQuests(ctx);
+  const sites=ctx.w.worldSites263!,site=sites.entries[0];
+  if(site?.kind!=='item-stash')throw Error('Missing site');
+  expect(site.sourceQuest580).toEqual({questId:29,title:'Récompense 29'});
+  const check=(value:unknown,version:number=ctx.w.schemaVersion)=>validateWorldSites263(value,{...ctx.w,schemaVersion:version as World['schemaVersion']},new Set(),effectiveCore297(ctx.w));
+  const withQuest=(quest:unknown)=>({...sites,entries:[{...site,sourceQuest580:quest}]});
+  expect(check(sites)).toEqual([]);
+  expect(check(sites,579)).toEqual(['Future580 source quest text in an older campaign.']);
+  for(const bad of [{questId:29,title:''},{questId:29,title:'   '},{questId:29,title:'x'.repeat(301)},{questId:29,title:'a\nb'},{questId:29,title:'a\u0007b'},{questId:-1,title:'t'},{questId:1.5,title:'t'},
+   {questId:29,title:'t',body:''},{questId:29,title:'t',body:'x'.repeat(8193)},{questId:29,title:'t',body:'a\tb'},{questId:29,title:'t',body:'a\r\nb'},{questId:29,title:'t',hidden:false},{questId:29,title:'t',extra:1},{title:'t'}])
+   expect(check(withQuest(bad)),JSON.stringify(bad)).toEqual(['Invalid580 source quest text.']);
+  expect(check(withQuest({questId:29,title:'x'.repeat(300),body:'a\nb'.padEnd(8192,'.'),hidden:true}))).toEqual([]);
+  // A second Site cannot claim the same source quest.
+  const twin={...site,id:2,tile:3,items:[]};
+  expect(check({...sites,nextId:3,entries:[site,twin]})).toEqual(['Two world Sites share one source quest.']);
+  const old=structuredClone(sites);stripFutureContent(old,579);
+  expect(Object.hasOwn(old.entries[0]!,'sourceQuest580')).toBe(false);
+  expect(check(old,579)).toEqual([]);
+ });
+ it('keeps the import of a schema 579 world without source quest text',()=>{
+  const ctx=context();ctx.w.schemaVersion=579 as World['schemaVersion'];addQuest(ctx,29,476);addWorldObject(ctx,476,9,medicine);
+  importRwsWorldQuests(ctx);
+  const site=ctx.w.worldSites263!.entries[0];
+  expect(site?.kind).toBe('item-stash');expect(site&&Object.hasOwn(site,'sourceQuest580')).toBe(false);
  });
  it('rejects a cache with a missing content def without allocating or replacing it',()=>{
   const ctx=context();addQuest(ctx,1,2);addWorldObject(ctx,2,9,'<li><def>NonExistant</def><id>Missing</id><stackCount>2</stackCount></li>');

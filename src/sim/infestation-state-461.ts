@@ -42,7 +42,7 @@ export function validInfestation461(value:unknown,version:number,w:Pick<World,'t
   if(!closed(t,['id','x','z','madeAtCore','spawnAtCore','lastCore','spawnHive','insectsPoints','spawnedByInfestationThingComp','filthSpawnMtb','filthSpawnRadius'])
    ||!integer(t.id,1,w.nextId-1)||ids.has(t.id)||!integer(t.x,0,w.width-1)||!integer(t.z,0,w.height-1)
    ||!integer(t.madeAtCore,0,now)||!integer(t.spawnAtCore,t.madeAtCore+1)||t.spawnAtCore<=now||t.lastCore!==now
-   ||typeof t.spawnHive!=='boolean'||typeof t.spawnedByInfestationThingComp!=='boolean'
+   ||typeof t.spawnHive!=='boolean'||typeof t.spawnedByInfestationThingComp!=='boolean'||t.spawnedByInfestationThingComp&&Number(version)<580
    ||typeof t.insectsPoints!=='number'||!Number.isFinite(t.insectsPoints)||t.insectsPoints<0||Math.fround(t.insectsPoints)!==t.insectsPoints
    ||typeof t.filthSpawnMtb!=='number'||!Number.isFinite(t.filthSpawnMtb)||t.filthSpawnMtb<=0||Math.fround(t.filthSpawnMtb)!==t.filthSpawnMtb
    ||typeof t.filthSpawnRadius!=='number'||!Number.isFinite(t.filthSpawnRadius)||t.filthSpawnRadius<=0||t.filthSpawnRadius>80||Math.fround(t.filthSpawnRadius)!==t.filthSpawnRadius)return false;

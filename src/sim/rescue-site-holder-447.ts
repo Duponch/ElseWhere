@@ -6,6 +6,7 @@ import type {WorldPawnOwner256} from './world-pawn-state-256.ts';
 import {captureActualLocalDistricts256} from './actual-local-districts-256.ts';
 import {prepareSuspendedHumanResume271} from './suspended-human-clock-271.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
+import {prisonerJoinerGear580,resumeHeldRescueFood580} from './prisoner-joiner-held-580.ts';
 import {preparePassedToWorld256} from './world-pawn-transition-256.ts';
 import {suspendWorldPawnGoods259} from './world-pawn-held-259.ts';
 import {WORLD_FACTION_TECH_LEVEL_259} from './world-faction-catalog.ts';
@@ -29,7 +30,7 @@ export function prepareRescueSiteTransfer447(root:CampaignState,site:ItemStash26
  const tick=root.tick,stamp=JSON.stringify(rescue),resume=prepareSuspendedHumanResume271(held.pawn,site.heldAtCore/10,tick),pawns=map.pawns,piles=map.piles,pawnCount=pawns.length,pileCount=piles.length;
  let used=false;const current=()=>!used&&root.tick===tick&&site.rescue447===rescue&&rescue.held===held&&JSON.stringify(rescue)===stamp&&resume.current()&&map.pawns===pawns&&pawns.length===pawnCount&&map.piles===piles&&piles.length===pileCount&&Object.isExtensible(pawns)&&Object.isExtensible(piles)&&Object.getOwnPropertyDescriptor(pawns,'length')?.writable===true&&Object.getOwnPropertyDescriptor(piles,'length')?.writable===true&&Object.getOwnPropertyDescriptor(rescue,'held')?.configurable===true;
  if(!current())return;
- return {current,commit(){if(!current())throw Error('Actual rescue Site human changed before transfer');used=true;if(!resume.commit())throw Error('Actual rescue human suspension changed');held.pawn.x=cell.x;held.pawn.z=cell.z;if(held.pawn.prisoner){held.pawn.prisoner.chatDay=prisonDay(map);held.pawn.prisoner.chatCount=0;}pawns.push(held.pawn);appendPileEntries(piles,...held.items);delete rescue.held;rescue.spawnedAtCore=tick*10;}};
+ return {current,commit(){if(!current())throw Error('Actual rescue Site human changed before transfer');used=true;if(!resume.commit())throw Error('Actual rescue human suspension changed');held.pawn.x=cell.x;held.pawn.z=cell.z;if(held.pawn.prisoner){held.pawn.prisoner.chatDay=prisonDay(map);held.pawn.prisoner.chatCount=0;}pawns.push(held.pawn);if(prisonerJoinerGear580(root.schemaVersion))resumeHeldRescueFood580(held.items,Math.floor(site.heldAtCore/10),tick);appendPileEntries(piles,...held.items);delete rescue.held;rescue.spawnedAtCore=tick*10;}};
 }
 /** DownedRefugee.PostDestroy removes temporary wounds and restores missing
  * moving-limb cores with an intact parent before releasing the person. */

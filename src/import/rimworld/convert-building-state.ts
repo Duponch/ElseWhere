@@ -214,6 +214,16 @@ export function importBuildingSnapshot(ctx:ImportContext,t:RwsThing,s:Structure)
    const stamp=savedDate(ctx,saved('lastUsedTick'));if(stamp!==undefined)s.deepDrill.lastUsedAt=stamp;
    notes.adapted('buildings',`${t.def} : progression reprise, générateur aléatoire de rendement recréé.`);
   }
+  // Schema 580: CompCreatesInfestations.lastCreatedInfestationTick (Core
+  // default -999999: never) on the local Core clock, like lastFriendlyTouchTick.
+  // Only its 420 000-tick refusal matters, so an older date is not kept.
+  if(Number(w.schemaVersion)>=580){
+   const created=saved('lastCreatedInfestationTick'),elapsed=created===undefined?undefined:ctx.save.ticksGame-created,at=elapsed===undefined?undefined:effectiveCore297(w)-elapsed;
+   if(elapsed!==undefined&&at!==undefined&&elapsed>=0&&elapsed<=420000&&Number.isSafeInteger(at)&&at>=0){
+    s.deepDrill??={progress:0,yieldPct:0,rng:deepSeed(w.seed,s.id^0x280d111)};s.deepDrill.lastInfestationCore580=at;
+    notes.mapped('buildings',`${t.def} : infestation de foreuse, date reprise.`);
+   }else notes.mapped('buildings',`${t.def} : infestation de foreuse, jamais (ou plus de 7 jours).`);
+  }
  }
  if(s.kind==='ground-scanner'||s.kind==='long-range-scanner'){
   const days=saved('daysWorkingSinceLastFinding'),speed=saved('lastUserSpeed'),stamp=savedDate(ctx,saved('lastScanTick'));

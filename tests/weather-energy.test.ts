@@ -61,7 +61,10 @@ test('wind clearance rotates with fourteen body cells, counts each obstruction o
   expect(cuts).toContainEqual(a);expect(w.resources.length).toBe(count);expect(t.wind!.cachedWatts).toBe(Math.round(windPowerOutput(w,t)));
   const old=t.wind!.cachedWatts;w.resources=[];for(let i=0;i<24;i++){w.tick++;advanceWind(w,()=>{});}expect(t.wind!.cachedWatts).toBe(old);
   const peer=structuredClone(w);w.tick++;peer.tick++;advanceWind(w,()=>{});advanceWind(peer,()=>{});expect(peer).toEqual(w);expect(t.wind!.cachedWatts).toBe(Math.round(windPowerOutput(w,t)));
-  expect(validateWind(w,87)).toEqual([]);expect(validateWind(w,86)).not.toEqual([]);
+  // Schema 564 (CompAutoCut.PostSpawnSetup): the first wind pass copies this map's default filter (its wind-blocking wild
+  // trees) into the turbine. The current schema keeps it, schema 561 refuses it, and a turbine without it is valid from 87 and refused at 86.
+  expect(t.wind!.allowed562).toEqual(['Plant_TreeOak','Plant_TreePoplar']);expect(validateWind(w,w.schemaVersion)).toEqual([]);expect(validateWind(w,561)).toEqual(['Invalid wind turbine state.']);
+  const v87=structuredClone(w);delete v87.structures.find(s=>s.kind==='wind-turbine')!.wind!.allowed562;expect(validateWind(v87,87)).toEqual([]);expect(validateWind(v87,86)).not.toEqual([]);
   const legacy=world();expect(windIntensity(legacy)).toBe(0);
   for(let i=0;i<100;i++)expect(baseWindIntensity(42,i*6000)).toBeGreaterThanOrEqual(.04);
   const layer=new WindLayer();layer.adopt(w,true);expect(layer.mesh.activeCount).toBe(3);

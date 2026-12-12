@@ -16,6 +16,10 @@ import {processNeeds} from './needs.ts';
 import {processRecreation} from './recreation.ts';
 import {offerIdleWander300,processIdleWander300,type IdleWanderContext300} from './idle-wander-300.ts';
 import type {World,Pawn} from './types.ts';
+import {BIRTH_GEAR_SCHEMA_580} from './trader-kinds-575.ts';
+import {drawCoreImplant574} from './raider-gear-574.ts';
+import {coreRandom574} from './combat-gear-570.ts';
+import {visitorRandom} from './visitor-state.ts';
 
 export function wildHumanSeasonTemperature470(w:World):number {
  const climate=siteClimateDefinition(w);
@@ -48,6 +52,10 @@ export function resolveWildMan470(w:World,seed:number):boolean {
  p.faction='outlanders';p.wildMan470={revision:1};p.bedId=null;p.foodPolicyId=w.foodPolicies[0]!.id;
  p.apparelAutomation=false;
  generateBornBackground(w,p,seed,false,false,{kind:'WildMan',faction:'random'});giveBornTraits361(w,p);
+ // Schema 580: GenerateInitialHediffs of Core's WildMan (techHediffsChance
+ // 0.03, money 50~50, Poor) on a private stream; the incident stream does
+ // not move. Its addictions (0.03) wait for chemical needs off the colony.
+ if(Number(w.schemaVersion)>=BIRTH_GEAR_SCHEMA_580)drawCoreImplant574(w,p,'WildMan',coreRandom574((state=>()=>visitorRandom(state))({rng:(seed^0x0580a11d)>>>0||1})));
  for(const work of Object.keys(p.priorities) as (keyof Pawn['priorities'])[])p.priorities[work]=0;
  w.nextId++;w.pawns.push(p);
  sendLetter352(w,{cls:'neutral',title:'Personne sauvage',text:`${p.name} erre près de la colonie. Une personne compétente en Animaux peut tenter de l’apprivoiser.`,targets:[{kind:'actor',id:p.id}]});

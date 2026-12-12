@@ -19,6 +19,9 @@ import {worldSettlementAccess256} from '../src/sim/world-faction-access.ts';
 import {prepareTradeRequestFulfill284,quoteTradeRequestFulfill284} from '../src/sim/trade-request-fulfill-284.ts';
 import type {MaterialPile} from '../src/sim/types.ts';
 import {worldGroupContext} from '../src/sim/world-map-context.ts';
+import {validateTradeRequests284} from '../src/sim/trade-request-save-284.ts';
+import {stripFutureContent} from './scenarios/old-schema.ts';
+import type {World} from '../src/sim/types.ts';
 
 const ECLAIRCIES='public/test-saves/v419/les-eclaircies.json';
 let baseline:string,groupId:number,settlementId:number;
@@ -111,4 +114,32 @@ test('requires the settlement contract to agree before allocating reward identit
  expect(w.nextId).toBe(next);
  expect(w.tradeRequests284).toBe(prior);
  expect(ctx.notes.summary('history').dropped).toBe(1);
+});
+
+test('keeps the accepted Core quest’s own title and text, visible text only, from schema 580',()=>{
+ const {ctx,w}=prepare(),q=at(ctx.save.game,'questManager/quests')!.children[0]!;
+ q.children.push(parseXml('<name>Vendre à &lt;color=#D09B61FF&gt;Port Lointain&lt;/color&gt;</name>'),
+  parseXml('<description>(*Settlement)Port Lointain(/Settlement) demande &lt;b&gt;2 bras bioniques&lt;/b&gt;.&#13;&#10;Livrez-les avant l’échéance.</description>'));
+ importRwsWorldQuests(ctx);
+ const request=w.tradeRequests284!.entries[0]!;
+ expect(request.sourceQuest580).toEqual({questId:701,title:'Vendre à Port Lointain',body:'Port Lointain demande 2 bras bioniques.\nLivrez-les avant l’échéance.'});
+ expect([...ctx.notes.tallies.get('history')!.values()].some(n=>n.status==='adapted'&&n.note?.includes('titre et texte d’origine repris'))).toBe(true);
+ expect(deserializeWorld(serializeWorld(w)).tradeRequests284).toEqual(w.tradeRequests284);
+ const check=(value:unknown,version:number=w.schemaVersion)=>validateTradeRequests284(value,{...w,schemaVersion:version as World['schemaVersion'],tradeRequests284:value},new Set());
+ const withQuest=(quest:unknown)=>({...w.tradeRequests284!,entries:[{...request,sourceQuest580:quest}]});
+ expect(check(w.tradeRequests284)).toEqual([]);
+ expect(check(w.tradeRequests284,579)).toEqual(['Future580 source quest text in an older campaign.']);
+ expect(check(withQuest({questId:702,title:'Vendre'}))).toEqual(['Source quest text differs from the accepted Core quest.']);
+ for(const bad of [{questId:701,title:''},{questId:701,title:'x'.repeat(301)},{questId:701,title:'a\u0000b'},{questId:701,title:'t',body:'a\rb'},{questId:701,title:'t',hidden:false}])
+  expect(check(withQuest(bad)),JSON.stringify(bad)).toEqual(['Invalid580 source quest text.']);
+ const old=structuredClone(w.tradeRequests284!);stripFutureContent(old,579);
+ expect(Object.hasOwn(old.entries[0]!,'sourceQuest580')).toBe(false);
+ expect(check(old,579)).toEqual([]);
+});
+
+test('a hidden accepted Core request keeps its text but is marked unlisted, as Core’s quest tab does',()=>{
+ const {ctx,w}=prepare(),q=at(ctx.save.game,'questManager/quests')!.children[0]!;
+ q.children.push(parseXml('<name>Vendre</name>'),parseXml('<hiddenInUI>True</hiddenInUI>'));
+ importRwsWorldQuests(ctx);
+ expect(w.tradeRequests284!.entries[0]!.sourceQuest580).toEqual({questId:701,title:'Vendre',hidden:true});
 });

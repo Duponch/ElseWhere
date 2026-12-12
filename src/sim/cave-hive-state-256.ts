@@ -8,7 +8,10 @@ export interface CaveHiveComponents256 {
  canSpawnHives:boolean;nextHiveSpawnCore:number;wasActivated:boolean;
  jellyLeftCore:number;podLeftCore:number;healCore:number;maintenanceCore:number;
 }
-export interface HiveLord256 {id:number;factionId:number;aggressive:boolean;phase:'defend-expand'|'defend-aggressive'|'assault';lastHarmCore:number;memberIds:number[];assignedHives:{pawnId:number;hiveId:number}[]}
+/** drillSpawned580 (schema 580): the assault came from a deep drill's tunnel.
+ * Core marks each insect (mindState.spawnedByInfestationThingComp); Elsewhere's
+ * insects never change Lord, so the Lord carries it for all its members. */
+export interface HiveLord256 {id:number;factionId:number;aggressive:boolean;phase:'defend-expand'|'defend-aggressive'|'assault';lastHarmCore:number;memberIds:number[];assignedHives:{pawnId:number;hiveId:number}[];drillSpawned580?:true}
 export interface GlowPodComponents256 {revision:1;madeAtCore:number;ageCore:number;lastCore?:number}
 export type CaveHiveKind256='insect-hive'|'glow-pod';
 export const isCaveHiveKind256=(kind:unknown):kind is CaveHiveKind256=>kind==='insect-hive'||kind==='glow-pod';

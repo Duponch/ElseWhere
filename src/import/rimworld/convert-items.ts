@@ -41,6 +41,7 @@ import {terrainAcceptsFilth256} from '../../sim/natural-terrain-runtime-256.ts';
 import {effectiveCore297} from '../../sim/core-phase-297.ts';
 import {validBookState391,NOVEL_JOY_FACTORS_295,NOVEL_TITLE_MAX_LENGTH_295,NOVEL_DESCRIPTION_MAX_LENGTH_295} from '../../sim/book-state-295.ts';
 import {SKILL_MAP} from './map-pawns.ts';
+import {plainCoreText} from './core-text.ts';
 import {RESEARCH_MAP} from './map-colony.ts';
 import {WEAPON_QUALITIES} from '../../sim/equipment-rules.ts';
 import {validStartingApparelColor256} from '../../sim/starting-apparel-color-256.ts';
@@ -143,7 +144,7 @@ export function placeRwsMaterial(ctx:ImportContext,t:RwsThing,owner:MaterialOwne
   const rawAuthor=text(t.node,'authorName');
   const index=factor===undefined?-1:NOVEL_JOY_FACTORS_295.findIndex(n=>Math.abs(n-factor)<1e-6);
   const quality=t.quality?QUALITY_MAP[t.quality]:item==='novel'?WEAPON_QUALITIES[index]:'awful';
-  const clean=(v:string,max:number)=>v.replace(/[\u0000-\u001f\u007f]+/g,' ').trim().slice(0,max).trim();
+  const clean=(v:string,max:number)=>plainCoreText(v).replace(/[\u0000-\u001f\u007f]+/g,' ').trim().slice(0,max).trim();
   if(total!==1||!rawTitle||!rawFlavor||!quality){notes.def('items',label,'dropped',item,'Livre sans qualité ou contenu original identifiable.');return;}
   const title=clean(rawTitle,NOVEL_TITLE_MAX_LENGTH_295),description=clean(rawFlavor,NOVEL_DESCRIPTION_MAX_LENGTH_295);
   const author=rawAuthor&&clean(rawAuthor,NOVEL_TITLE_MAX_LENGTH_295);

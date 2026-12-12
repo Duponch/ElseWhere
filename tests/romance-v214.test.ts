@@ -105,7 +105,8 @@ describe('V214 — adult encounters, directed memories and continuation',()=>{
     expect(passiveSocialWeights(half,ha,hb)['romance-attempt']).toBe(0);
     const cousins=camp(4),[ca,cb,pa,pb]=cousins.pawns as [Pawn,Pawn,Pawn,Pawn];fond(cousins,ca,cb);
     bond(cousins,'sibling',pa,pb);bond(cousins,'parent',ca,pa);bond(cousins,'parent',cb,pb);
-    expect(romanceSuccessChance(cousins,ca,cb)).toBeCloseTo(.6*.25*(15-5)/95);
+    // Schema 580: Core's OpinionOf also counts the Cousin relation (+10) since implied blood relations are listed.
+    expect(romanceSuccessChance(cousins,ca,cb)).toBeCloseTo(.6*.25*(15+10-5)/95);
     expect(romanceSelectionWeight(cousins,ca,cb)).toBeGreaterThan(0);
     expect(exchangeSocial(cousins,ca,cb,'romance-attempt')).toBe(true);expect(validateWorld(cousins)).toEqual([]);
   });

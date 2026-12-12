@@ -16,6 +16,7 @@ import {healthRandom} from './health.ts';
 import {animalClinicalRandom256} from './animal-condition-medical-frontier-256.ts';
 import {carrierOf} from './rescue-state.ts';
 import {spikeTrapKnowsOf} from './spike-trap-state.ts';
+import {notifyMasterDraftChange580} from './draft-followers-580.ts';
 import type {Pawn,World} from './types.ts';
 export interface HumanConditionWander256 {revision:1;nextMoveOrderIsWait:boolean}
 /** True NEW original construction only. TryStart/Load/Recover never call it:
@@ -43,7 +44,7 @@ function stop(w:World,p:Pawn,keepLaying=false):void {
 export function startHumanConfusion256(p:Pawn,clock:number,w?:World):boolean {
  if(p.state==='dead'||p.state==='downed'||p.state==='sleeping'||p.mental?.crisis||w&&carrierOf(w,p.id))return false;
  if(!hasHumanConditionMind256(p))throw Error('Historical human has no clinical wander authority');
- if(w){delete p.draft;cancelShooting(p);cancelMelee(p);delete p.flee;stop(w,p);}
+ if(w){if(p.draft){delete p.draft;notifyMasterDraftChange580(w,p);}delete p.draft;cancelShooting(p);cancelMelee(p);delete p.flee;stop(w,p);}
  mentalState(p).crisis={kind:'confused-wander',age:0,target:null,waitUntil:clock};return true;
 }
 /** Disease recovery is not mood recovery: no catharsis or fabricated reward. */

@@ -33,6 +33,7 @@ import {markHumanMentalThreat379} from './human-threat-candidates-379.ts';
 import {chooseWithdrawalBinge398,processWithdrawalBinge398} from './withdrawal-binge-398.ts';
 import type {Chemical395,WithdrawalMentalState398} from './drug-clinical-395.ts';
 import type {MedicalRandom} from './injury-types.ts';
+import {notifyMasterDraftChange580} from './draft-followers-580.ts';
 
 /** Schema 347 tutorial (TutorSystem.TutorialMode): MentalBreakWorker.
  * BreakCanOccur and MentalStateHandler.TryStartMentalState refuse every
@@ -52,6 +53,8 @@ function commitBreak(world:World,pawn:Pawn,crisis:MentalCrisis,rng=world.rng,tra
     reason=candidates.find(t=>(roll+=t.offset)<0)?.label;
     world.rng=stream.rng;
   }
+  // Schema 580: TryStartMentalState undrafts through Pawn_DraftController.
+  if(pawn.draft){delete pawn.draft;notifyMasterDraftChange580(world,pawn);}
   delete pawn.draft;cancelShooting(pawn);cancelMelee(pawn);delete pawn.flee;
   interruptDraftWork(world,pawn);
   mentalState(pawn).crisis=crisis;

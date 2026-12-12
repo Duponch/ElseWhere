@@ -5,6 +5,7 @@ import {combatTarget,hostileCandidates,hostileTarget,type LivingTarget} from './
 import {meleeContact} from './melee-space.ts';
 import {interruptAnimalHaul282} from './animal-hauling-282.ts';
 import {endPetRescue415,petRescues415} from './animal-rescue-ledger-415.ts';
+import {animalsReleasedEffective580,endMasteredAnimalJob580,isDraftFollowersSchema580} from './draft-followers-580.ts';
 import type {Cell,CommandResult,Pawn,World} from './types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 
@@ -28,6 +29,9 @@ export function changeTrainedAnimalsRelease415(w:World,c:ReleaseTrainedAnimals41
     return fail('Aucun animal dressé ne suit ce maître.');
   if(c.enabled)p.animalsReleased415=true;else delete p.animalsReleased415;
   for(const a of w.wildlife?.animals??[])if(masterId(a)===p.id&&able(a)){
+    // Schema 580: Core ends the current job of every spawned mastered animal
+    // when released (Pawn_PlayerSettings), a sleeping one included.
+    if(c.enabled&&isDraftFollowersSchema580(w.schemaVersion)){endMasteredAnimalJob580(w,a);delete a.defendMaster415;continue;}
     const rescue=c.enabled?petRescues415(w)?.find(r=>r.animalId===a.id):undefined;
     if(rescue)endPetRescue415(w,rescue);
     if(a.defendMaster415!==undefined||c.enabled&&followsDraft(p,a)&&!a.predation&&!a.manhunter&&!a.flee&&!a.strike){
@@ -50,8 +54,8 @@ function defendee(w:World,a:WildAnimal):Pawn|undefined {
 }
 
 const usable=(a:WildAnimal,t:LivingTarget|undefined):t is LivingTarget=>!!t&&t.id!==a.id&&t.state!=='dead'&&t.state!=='downed';
-function defenseRadius(p:Pawn,a:WildAnimal):number {
-  return p.animalsReleased415&&readAnimalTraining282(a,'release').learned?50:5;
+function defenseRadius(w:World,p:Pawn,a:WildAnimal):number {
+  return animalsReleasedEffective580(w,p)&&readAnimalTraining282(a,'release').learned?50:5;
 }
 
 export function animalDefenseTarget415(w:World,a:WildAnimal):LivingTarget|undefined {
@@ -59,7 +63,7 @@ export function animalDefenseTarget415(w:World,a:WildAnimal):LivingTarget|undefi
   const p=defendee(w,a),t=combatTarget(w,id);
   if(!p||!usable(a,t))return;
   if(!p.mental?.crisis&&p.meleeThreat?.attackerId===id&&p.meleeThreat.atCore+400>=effectiveCore297(w))return t;
-  if(hostileTarget(p,t,w)&&distance(p,t)<=defenseRadius(p,a)**2)return t;
+  if(hostileTarget(p,t,w)&&distance(p,t)<=defenseRadius(w,p,a)**2)return t;
 }
 
 interface DefenseSearch {
@@ -78,7 +82,7 @@ export function processMasterDefense415(w:World,a:WildAnimal,ctx:DefenseSearch):
   if(!target){
     const p=defendee(w,a);if(!p||a.burning||a.flee||a.confusion)return false;
     const threat=!p.mental?.crisis&&p.meleeThreat&&p.meleeThreat.atCore+400>=effectiveCore297(w)?combatTarget(w,p.meleeThreat.attackerId):undefined;
-    const radius=defenseRadius(p,a);
+    const radius=defenseRadius(w,p,a);
     const candidates=hostileCandidates(w,p).filter(t=>usable(a,t)&&distance(p,t)<=radius**2).sort((u,v)=>distance(a,u)-distance(a,v)||u.id-v.id);
     if(usable(a,threat))candidates.unshift(threat);
     for(const candidate of candidates) {

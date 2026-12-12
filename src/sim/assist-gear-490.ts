@@ -36,6 +36,8 @@ const facts:Readonly<Record<GearKind575,readonly [number,number,number]>>={
  'tribal-trader':[2,.5,1.8],
  // Schema 576: SpaceRefugeeBase (forceNormalGearQuality, gear 0.4~1.4).
  'space-refugee':[2,.4,1.4],
+ // Schema 580: Slave (PawnKinds_Special.xml: itemQuality Poor, gear 0.2~0.8).
+ slave:[1,.2,.8],
 };
 /** PawnKindDef.forceNormalGearQuality: GenerateQualityGeneratingPawn
  * returns Normal before any Rand.Value. */

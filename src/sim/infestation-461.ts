@@ -27,10 +27,13 @@ export const infestationHiveCount461=(points:number,draw:()=>number):number=>{
  const factor=F(F(.7)+F(F(.45-.7)*F(Math.min(1,points/5000)))),scaled=F(F(points*factor)/220),whole=Math.floor(scaled);
  return Math.max(1,whole+(draw()<F(scaled-whole)?1:0));
 };
-export function createInfestationTunnel461(w:InfestationWorld461,cell:number,random:Random):InfestationTunnel461 {
+/** Ordinary Infestation: a Hive and no tunnel insects. Schema 580's deep drill
+ * passes {spawnHive:false,insectsPoints,spawnedByInfestationThingComp:true}. */
+export function createInfestationTunnel461(w:InfestationWorld461,cell:number,random:Random,cargo:{spawnHive:boolean;insectsPoints:number;spawnedByInfestationThingComp:boolean}={spawnHive:true,insectsPoints:0,spawnedByInfestationThingComp:false}):InfestationTunnel461 {
  const now=effectiveCore297(w);
  if(w.schemaVersion<INFESTATION_SCHEMA_461||!Number.isSafeInteger(w.nextId+1)||!Number.isSafeInteger(now+1800)||!Number.isSafeInteger(cell)||cell<0||cell>=w.width*w.height)throw Error('Invalid real infestation tunnel frontier');
- return {id:w.nextId++,x:cell%w.width,z:Math.floor(cell/w.width),madeAtCore:now,lastCore:now,spawnAtCore:now+random.integer(1560,1801),spawnHive:true,insectsPoints:0,spawnedByInfestationThingComp:false,filthSpawnMtb:F(.3),filthSpawnRadius:3};
+ if(!Number.isFinite(cargo.insectsPoints)||cargo.insectsPoints<0||F(cargo.insectsPoints)!==cargo.insectsPoints||cargo.spawnedByInfestationThingComp&&Number(w.schemaVersion)<580)throw Error('Invalid real infestation tunnel cargo');
+ return {id:w.nextId++,x:cell%w.width,z:Math.floor(cell/w.width),madeAtCore:now,lastCore:now,spawnAtCore:now+random.integer(1560,1801),spawnHive:cargo.spawnHive,insectsPoints:cargo.insectsPoints,spawnedByInfestationThingComp:cargo.spawnedByInfestationThingComp,filthSpawnMtb:F(.3),filthSpawnRadius:3};
 }
 /** Core child search operates around a real previous tunnel position. Only
  * the cell is read from this projection, whose components are never stepped. */
@@ -73,7 +76,7 @@ function spawnTunnelAssault461(w:InfestationWorld461,tunnel:InfestationTunnel461
  while(points>0){const available=kinds.filter(k=>CAVE_INSECT_DATA_256[k].kind.combatPower<=points);if(!available.length)break;const species=available[random.integer(0,available.length)]!,cell=randomClosewalkCellNear256(close,root,2,random);
   const animal=createFunctionalHiveInsect256({species,id:w.nextId++,cell:{x:cell%w.width,z:Math.floor(cell/w.width)},tick:w.tick,random});animal.hive={factionId:faction.id,lordId:lordIds.nextId,spawnerId:null};w.wildlife.animals.push(animal);ids.push(animal.id);points=F(points-CAVE_INSECT_DATA_256[species].kind.combatPower);
  }
- if(ids.length)(w.wildlife.hiveLords??=[]).push({id:lordIds.nextId++,factionId:faction.id,aggressive:true,phase:'assault',lastHarmCore:effectiveCore297(w),memberIds:ids,assignedHives:[]});return ids.length>0;
+ if(ids.length)(w.wildlife.hiveLords??=[]).push({id:lordIds.nextId++,factionId:faction.id,aggressive:true,phase:'assault',lastHarmCore:effectiveCore297(w),memberIds:ids,assignedHives:[],...Number(w.schemaVersion)>=580&&tunnel.spawnedByInfestationThingComp?{drillSpawned580:true as const}:{}});return ids.length>0;
 }
 export interface InfestationChange461 {tunnelsChanged:boolean;structuresChanged:boolean;actorsChanged:boolean;plantsChanged:boolean}
 const NONE:InfestationChange461=Object.freeze({tunnelsChanged:false,structuresChanged:false,actorsChanged:false,plantsChanged:false});

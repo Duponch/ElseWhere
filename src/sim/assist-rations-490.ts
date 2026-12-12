@@ -11,9 +11,10 @@ export function drawAssistRation490(kind:GearKind575,draw:()=>number):{item:'pem
  if(kind==='tribal-penitent'||kind==='space-refugee')return;
  const next=()=>{const v=Math.fround(draw());if(!Number.isFinite(v)||v<0||v>1)throw Error('Invalid ration draw');return v;};
  let item:'pemmican'|'simple-meal'|'fine-meal'|'survival-meal';
- if(kind.startsWith('tribal-'))item='pemmican';
+ // Schema 580: Slave has invFoodDef Pemmican and invNutrition 1 (20 pemmicans).
+ if(kind==='slave'||kind.startsWith('tribal-'))item='pemmican';
  else {const v=next();item=v<.5?'simple-meal':v<.75?'fine-meal':'survival-meal';}
- const amount=Math.fround(Math.fround(2.55)/Math.fround(ITEM_DEFINITIONS[item].nutrition/100));
+ const amount=Math.fround(Math.fround(kind==='slave'?1:2.55)/Math.fround(ITEM_DEFINITIONS[item].nutrition/100));
  // RoundRandom always consumes one Value, even if amount is integral.
  const quantity=Math.trunc(amount)+(next()<amount%1?1:0);
  return {item,quantity};

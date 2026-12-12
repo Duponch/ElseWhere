@@ -3,6 +3,8 @@ import {mechRaidGroups261} from './mechanical-raid-groups-261.ts';
 import {validBombWaveShape} from './bomb-state.ts';
 import {validAnimalDeathExplosionOwner256} from './animal-death-provenance-v256.ts';
 import { captureHumanOwners } from './human-owners.ts';
+import {campaignAuthority} from './secondary-site-context.ts';
+import {brandCampaignContext,captureLocalMap,registeredMap,registeredMapId} from './world-map-context.ts';
 import type { World } from './types.ts';
 
 type RecordObject=Record<string,unknown>;
@@ -13,6 +15,23 @@ const replace=(target:RecordObject,source:RecordObject)=>{
   for(const key of Object.keys(target))if(!Object.hasOwn(source,key))delete target[key];
   Object.assign(target,source);
 };
+
+/** The plain spread of a registered map loses its campaign registration: the
+ * campaign then reads the SAME map again from its registry and finds every
+ * local person twice. As roofCollapseProjection256 does, the draft becomes the
+ * registered context of a PRIVATE campaign whose record of this map holds the
+ * draft data, so owners, witnesses and the campaign clock all read the draft.
+ * Other maps and shared registries stay the actual ones, exactly as they are
+ * for a trap on the root map. No actual owner or cache is touched. */
+function privateCampaignView(world:World,view:World,mapId:number):World {
+  const root=campaignAuthority(world),maps=root.worldMaps;
+  if(!maps||!maps.sites.some(r=>r.id===mapId))throw Error('Spike projection map has no campaign record');
+  const privateRoot={...root,worldMaps:{...maps,sites:maps.sites.map(r=>r.id===mapId?{...r,map:captureLocalMap(view)}:r)}} as World;
+  brandCampaignContext(privateRoot,privateRoot,maps.rootMapId??undefined);
+  const live=registeredMap(privateRoot,mapId);
+  if(!live)throw Error('Spike projection map disappeared');
+  return live;
+}
 
 /** True-trigger projection only. Terrain, structures and resources are
  * borrowed read-only; actors, piles and reserved jobs can
@@ -25,7 +44,7 @@ export function spikeTrapImpactProjection(world:World){
     pairs.push({original:original as RecordObject,draft:draft as RecordObject,before:encoded(original)});
     return draft;
   };
-  const view:World={...world,pawns:world.pawns.map(clone),piles:world.piles.map(clone),
+  let view:World={...world,pawns:world.pawns.map(clone),piles:world.piles.map(clone),
     jobs:world.jobs.map(j=>j.reservedBy===null?j:clone(j)),packed:world.packed.map(p=>p.owner.type==='pawn'?clone(p):p),events:[...world.events]};
   if(world.wildlife)view.wildlife={...world.wildlife,...world.wildlife.hiveLords?{hiveLords:structuredClone(world.wildlife.hiveLords)}:{},animals:world.wildlife.animals.map(clone)};
   view.structures=world.structures.map(s=>s.caveHive?clone(s):s);
@@ -35,7 +54,16 @@ export function spikeTrapImpactProjection(world:World){
   if(world.scout&&'pawn' in world.scout)view.scout={...world.scout,pawn:clone(world.scout.pawn)};
   if(world.commercialTrip&&'pawn' in world.commercialTrip)view.commercialTrip={...world.commercialTrip,pawn:clone(world.commercialTrip.pawn)};
   if(world.group&&'members' in world.group)view.group={...world.group,members:world.group.members.map(clone)};
-  captureHumanOwners(view); // Owner/clock failures happen before any real write.
+  // A map whose registered id differs from the spread view's fallback (a
+  // secondary map, such as the escape ship site) needs the private campaign
+  // binding. The root map resolves to the same id and keeps its old path.
+  // Schema 580 binds up front; an older world binds only where the unbound
+  // capture threw (it used to stop the game), so a valid replay is unchanged.
+  const actualMapId=registeredMapId(world),secondary=actualMapId!==undefined&&actualMapId!==registeredMapId(view);
+  let bound=false;
+  if(secondary&&Number(world.schemaVersion)>=580){view=privateCampaignView(world,view,actualMapId);bound=true;}
+  try{captureHumanOwners(view);} // Owner/clock failures happen before any real write.
+  catch(error){if(!secondary||bound)throw error;view=privateCampaignView(world,view,actualMapId);captureHumanOwners(view);}
   if(world.economy)view.economy=structuredClone(world.economy);
   const mechPrimary=world.raids?.mechActive,mechExtras=world.raids?.extraMechActive261,mechOwners=mechRaidGroups261(world);
   const sameMechanicalOwners=()=>world.raids?.mechActive===mechPrimary&&world.raids?.extraMechActive261===mechExtras&&mechRaidGroups261(world).length===mechOwners.length&&mechRaidGroups261(world).every((g,i)=>g===mechOwners[i]);

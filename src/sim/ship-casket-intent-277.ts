@@ -13,6 +13,7 @@ import {reservedServiceCells} from './service-reservations.ts';
 import {deconstructionReserved} from './deconstruction-rules.ts';
 import {cryptosleepTravelRefusal271} from './cryptosleep-intent-271.ts';
 import {blockedCells,reachableCells,routeToCell,canStopAt} from './pathfinding.ts';
+import {lyingPatientContacts580,lyingPatientPickupAccess580} from './lying-patient-pickup-580.ts';
 import type {Cell,Pawn,World} from './types.ts';
 
 const plain=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;
@@ -62,7 +63,9 @@ export function shipCasketIntent277(w:World,c:Exclude<ShipCasketCommand277,{type
   const reason=shipCasketPatientReason277(w,c.patient,p);if(reason)return fail(reason);
   const patient=shipCasketSubject277(w,c.patient)!,a=patient.kind==='human'?patient.pawn:patient.kind==='animal'?patient.animal:patient.mech;
   const area=allowedAreaReason(w,p,a);if(area)return fail(area);
-  const pickup=canStopAt(w,a,reach)?routeToCell(w,a,reach):null;if(pickup===null)return fail('Le patient est inaccessible.');
+  // Schema 580: a patient lying in a bed is reached from a cell touching it.
+  const lying=patient.kind==='human'&&lyingPatientContacts580(w,patient.pawn)?patient.pawn:undefined;
+  const pickup=lying?lyingPatientPickupAccess580(w,p,lying,reach)?.path??null:canStopAt(w,a,reach)?routeToCell(w,a,reach):null;if(pickup===null)return fail('Le patient est inaccessible.');
   return {ok:true,pawn:p,casket:box,patient,path:pickup};
  }
  if(patientClaimed(w,p.id,p))return fail('Ce colon est réservé par un autre service.');

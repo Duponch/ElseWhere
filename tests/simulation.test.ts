@@ -5,6 +5,7 @@ import { coreNeedPulseAt,hungerBeforeNextMeal } from './scenarios/needs-cadence.
 import { depletedHumanRest,humanRestFall395 } from '../src/sim/human-need-rates.ts';
 import { addGroundMaterial, applyCommand, createWorld, deserializeWorld, hashWorld, refreshStock, serializeWorld, stepWorld, validateWorld } from '../src/sim/index.ts';
 import type { Command, ResourceKind, World } from '../src/sim/index.ts';
+import { registeredCampaign, registeredMapId } from '../src/sim/world-map-context.ts';
 import legacyFixture from './fixtures/schema-1-active-construction.json';
 import materialFixture from './fixtures/schema-2-needs-haul.json';
 
@@ -430,7 +431,7 @@ describe('deterministic colony simulation', () => {
 
   test.each([1, 7, 42, 271, 65535])('two-day colony %i conserves matter each tick through command churn and real outcomes', (seed) => {
     const world = createWorld(seed, 24, 24); world.foodRules = 'legacy'; for (const pile of world.piles) if (pile.kind === 'food') pile.item = 'legacy-portion'; const initialResources = world.resources.length;
-    const initialWood = woodMass(world); const initialFood = foodMass(world); const harvestLedger=new HarvestPotentialLedger(world.resources);let meals = 0;
+    const initialWood = woodMass(world); const initialFood = foodMass(world); const harvestLedger=new HarvestPotentialLedger(world.resources);let meals = 0,harvestsSeen = 0;
     for (const item of world.resources) if (item.kind !== 'rock') command(world, { type: 'designate', kind: item.kind === 'tree' ? 'chop' : 'harvest', x: item.x, z: item.z });
     for (const [x, z] of [[10, 14], [11, 14], [12, 14], [13, 14]]) order(world, 'bed', x!, z!);
     zone(world, 9, 11); zone(world, 14, 11, 75, false, true);
@@ -444,7 +445,10 @@ describe('deterministic colony simulation', () => {
       const hunger = world.pawns.map(pawn => pawn.hunger);
       berryHarvestProbe.records.length=0;berryHarvestProbe.active=true;
       try{stepWorld(world);}finally{berryHarvestProbe.active=false;}
-      for(const record of berryHarvestProbe.records)if(record.world===world)harvestLedger.record(record.id,record.quantity);
+      // Since V407 the engine plays map 0 through its registered view (engine.ts stepLocalWorld),
+      // never the campaign root: accept this campaign's map-0 view, and check below that
+      // the ledger saw harvests (a missed harvest is Core: HarvestFailed, no product).
+      for(const record of berryHarvestProbe.records){const view=record.world as World;if(registeredCampaign(view)===world&&registeredMapId(view)===registeredMapId(world)){harvestsSeen++;harvestLedger.record(record.id,record.quantity);}}
       audit(world, initialWood);
       // Observe completed ingestions independently of physical inventory and reservations.
       meals += world.pawns.filter((pawn, index) => pawn.hunger > hunger[index]!).length;
@@ -456,7 +460,7 @@ describe('deterministic colony simulation', () => {
     }
     expect(world.resources.length, `seed=${seed}`).toBeLessThan(initialResources - 10); expect(world.structures.length, `seed=${seed}`).toBeGreaterThanOrEqual(4);
     expect(world.pawns.every(pawn => pawn.hunger > 20)).toBe(true); expect(world.pawns.every(pawn => pawn.rest > 20 || pawn.state === 'sleeping')).toBe(true);
-    expect(meals).toBeGreaterThan(0); expect(world.events.some(event => event.type === 'need')).toBe(true);
+    expect(meals).toBeGreaterThan(0); expect(harvestsSeen, `seed=${seed} berry harvests seen by the ledger`).toBeGreaterThan(0); expect(world.events.some(event => event.type === 'need')).toBe(true);
     expect(hashWorld(deserializeWorld(serializeWorld(world)))).toBe(hashWorld(world));
   }, 360_000);
 });

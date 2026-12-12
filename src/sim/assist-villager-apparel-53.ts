@@ -17,6 +17,10 @@ export interface VillagerApparelEnvironment53 {
  /** The two actual world-tile twelfths, in current then next order. Absence
   * means that neither the request nor AnyPlayerHomeMap provided a tile. */
  twelfthTemperatures?:readonly [number,number];
+ /** Schema 580: the person's HomeFaction is Neolithic, so the free warm
+  * layer (AddFreeWarmthAsNeeded, CorrectFactionForApparel) refuses
+  * Industrial clothes and admits tribalwear. Only the Slave reads it. */
+ neolithicHome580?:true;
 }
 export interface VillagerApparelBirth53 {item:ApparelItem;maximum:number;apparel:ApparelState;wearable:boolean}
 const f=Math.fround;
@@ -502,6 +506,39 @@ export function drawPirateApparel571(kind:PirateApparelKind571,pawn:Pick<Pawn,'a
   const color=drawManufacturedApparelColor383(pair.item,()=>random.value()),apparel=newApparelState(pair.item,undefined,version);
   // FirefoampopPack has no CompQuality: its condition alone is drawn.
   Object.assign(apparel,drawAssistGearState490(kind,pair.maximum,()=>random.value(),pair.item!=='firefoam-pack'));
+  if(color)apparel.activeColor383=color;
+  return {item:pair.item,maximum:pair.maximum,apparel,wearable:APPAREL[pair.item].coverage.parts.some(part=>!pawn.health||!partMissing(pawn.health,part))};
+ });
+}
+/** Schema 580: Core Slave (PawnKinds_Special.xml), the captive who wants to
+ * join (PrisonerWillingToJoinQuestUtility.GeneratePrisoner): IndustrialBasic
+ * only, apparelMoney 0~350, apparelAllowHeadgearChance 0 (its Value is still
+ * read), apparelIgnoreSeasons with ForceAddFreeWarmLayerIfNeeded: of the site
+ * tile's needed warmth only Warm survives (ApparelWarmthNeededNow), and the
+ * free warm layer then follows when the set leaves it unsatisfied, among the
+ * clothes of the captor HomeFaction's tech level. Same candidate set and
+ * sequence as the space refugee (schema 576), quality Poor, wear 0.2~0.8. */
+export function drawSlaveApparel580(pawn:Pick<Pawn,'appearance'|'health'|'traits'>,environment:VillagerApparelEnvironment53,random:ApparelRandom53,version:number):VillagerApparelBirth53[] {
+ const money=random.float(0,350),headgear=random.value()<0;random.integerValue();
+ const sourceTemperatures=environment.twelfthTemperatures;
+ const temperatures=sourceTemperatures?[f(sourceTemperatures[0]),f(sourceTemperatures[1])] as const:undefined;
+ const temperature=temperatures?f(temperatures[0]):21;
+ const seasonal:Warmth53=temperatures?temperatures.map(t=>t<12?'warm' as const:t>20?'cool' as const:'any' as const).find(t=>t!=='any')??'any':'any';
+ const warmth:Warmth53=seasonal==='warm'?'warm':'any';
+ const candidates=catalogue.filter(pair=>pair.price<=money&&(headgear||!pair.head)
+  &&!pair.item.endsWith('-duster')&&!pair.item.endsWith('-jacket')&&pair.item!=='flak-jacket');
+ const nudist=!!pawn.traits?.includes('nudist');
+ let selected:Pair53[]=[];
+ if(money<f(.001))selected=assemble(candidates,money,nudist,random);
+ else for(let attempt=0;;attempt++){
+  selected=assemble(candidates,money,nudist,random);
+  if(acceptable(selected,money,pawn.appearance?.sex==='female',warmth,temperature,attempt,random))break;
+ }
+ if(!satisfies(selected,warmth,temperature,true))addFreeWarmth(selected,warmth,temperature,random,environment.neolithicHome580?tribalWarmthCatalogue55:catalogue);
+ return selected.map(pair=>{
+  const color=drawManufacturedApparelColor383(pair.item,()=>random.value());
+  const apparel=newApparelState(pair.item,undefined,version);
+  Object.assign(apparel,drawAssistGearState490('slave',pair.maximum,()=>random.value()));
   if(color)apparel.activeColor383=color;
   return {item:pair.item,maximum:pair.maximum,apparel,wearable:APPAREL[pair.item].coverage.parts.some(part=>!pawn.health||!partMissing(pawn.health,part))};
  });

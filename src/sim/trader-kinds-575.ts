@@ -16,5 +16,11 @@ export const TRADER_CORE_575:Readonly<Record<TraderKind575,string>>=Object.freez
 export const SOLO_BIRTH_GEAR_SCHEMA_576=576;
 export type RefugeeKind576='space-refugee';
 export const isRefugeeKind576=(v:unknown):v is RefugeeKind576=>v==='space-refugee';
+/** Schema 580: the captive who wants to join (PrisonerWillingToJoin,
+ * PawnKinds_Special.xml Slave) is born with its Core gear, and the wild man
+ * (WildMan) with its Core implant. */
+export const BIRTH_GEAR_SCHEMA_580=580;
+export type SlaveKind580='slave';
+export const isSlaveKind580=(v:unknown):v is SlaveKind580=>v==='slave';
 /** Every kind whose gear GenerateGearFor draws as Core does. */
-export type GearKind575=CombatKind571|TraderKind575|RefugeeKind576;
+export type GearKind575=CombatKind571|TraderKind575|RefugeeKind576|SlaveKind580;

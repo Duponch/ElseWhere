@@ -1,5 +1,6 @@
 import {isOrbitalTargeter421} from './utility-apparel-content-416.ts';
 import {SCHEMA_VERSION} from './types.ts';
+import {sourceQuestFieldError580} from './source-quest-580.ts';
 import {isSchema284OrLater} from './schema-compatibility-257.ts';
 import {plainWorldPawnData256} from './world-pawn-save-256.ts';
 import {validatePileRecordShape} from './material-record-save.ts';
@@ -42,13 +43,15 @@ function wealth(value:unknown):boolean {
 }
 
 function entry(value:unknown,root:TradeRequestsValidationContext284,nextRequestId:number,adopted:number,manifests:Set<number>,held:Map<number,MaterialPile>,activeSettlements:Set<number>):string|undefined {
- if(!record(value)||!keys(value,['id','homeMapId','settlementId','factionId','tile','settlementName','offeredAtCore','offerExpiresAtCore','durationCore','family','quantity','baseMarketValue','options','dismissed','status','cleanup'],['giverId','wealth','rewardBudget','acceptedAtCore','expiresAtCore','selectedOptionId','closed','fulfillment','destinationLost','coreAccepted393']))return 'Invalid trade request fields.';
+ if(!record(value)||!keys(value,['id','homeMapId','settlementId','factionId','tile','settlementName','offeredAtCore','offerExpiresAtCore','durationCore','family','quantity','baseMarketValue','options','dismissed','status','cleanup'],['giverId','wealth','rewardBudget','acceptedAtCore','expiresAtCore','selectedOptionId','closed','fulfillment','destinationLost','coreAccepted393','sourceQuest580']))return 'Invalid trade request fields.';
  const r=value as unknown as TradeRequest284,content=tradeRequestContent284(r.family),factions=root.worldFactions!,planet=root.planet!;
  const imported=own(value,'coreAccepted393');
  if(imported){
   if(root.schemaVersion<393||!record(r.coreAccepted393)||!keys(r.coreAccepted393,['questId'])||!int(r.coreAccepted393.questId,1)
    ||r.status==='offered'||!own(value,'acceptedAtCore')||['giverId','wealth','rewardBudget'].some(k=>own(value,k)))return 'Invalid Core trade request provenance.';
  }else if(!int(r.giverId,1,root.nextId-1)||!wealth(r.wealth)||!finite(r.rewardBudget,Number.MIN_VALUE))return 'Missing native trade request generation inputs.';
+ // Schema 580: an accepted Core quest's own title and text, never on a native offer.
+ if(own(value,'sourceQuest580')){const error=sourceQuestFieldError580(value,root.schemaVersion);if(error)return error;if(!imported||r.sourceQuest580!.questId!==r.coreAccepted393!.questId)return 'Source quest text differs from the accepted Core quest.';}
  const core=root.tick*10+(imported&&int(root.phaseCore297,0,9)?root.phaseCore297:0);
  const savedClock=imported?int:clock;
  if(!int(r.id,1,nextRequestId-1)||!int(r.homeMapId)||!int(r.settlementId,1,factions.nextSettlementId-1)||!int(r.factionId,1,factions.nextFactionId-1)||r.factionId===factions.playerFactionId

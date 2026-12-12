@@ -14,6 +14,7 @@ import {groupOnMapMember} from './group-state.ts';
 import {scoutOnMapId} from './caravan-trip.ts';
 import {commercialOnMapId} from './commercial-trip.ts';
 import {blockedCells,reachableCells,routeToCell,canStopAt} from './pathfinding.ts';
+import {lyingPatientContacts580,lyingPatientPickupAccess580} from './lying-patient-pickup-580.ts';
 import type {Cell,Pawn,World} from './types.ts';
 
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;
@@ -59,7 +60,8 @@ export function cryptosleepIntent271(w:World,c:CryptosleepCommand271):Cryptoslee
   const trip=cryptosleepTravelRefusal271(w,patient);if(trip)return fail(trip);
   const area=allowedAreaReason(w,pawn,patient);if(area)return fail(area);
   if(carrierOf(w,patient.id)||rescueClaim(w,patient.id,pawn.id)||patientClaimed(w,patient.id,pawn))return fail('Ce patient est déjà porté ou réservé par un autre service.');
-  const path=canStopAt(w,patient,reach)?routeToCell(w,patient,reach):null;if(path===null)return fail('Le patient est inaccessible.');
+  // Schema 580: a patient lying in a bed is reached from a cell touching it.
+  const path=lyingPatientContacts580(w,patient)?lyingPatientPickupAccess580(w,pawn,patient,reach)?.path??null:canStopAt(w,patient,reach)?routeToCell(w,patient,reach):null;if(path===null)return fail('Le patient est inaccessible.');
   return {ok:true,pawn,casket,patient,path};
  }
  if(c.type==='order-enter-cryptosleep'&&patientClaimed(w,pawn.id,pawn))return fail('Ce colon est réservé par un autre service.');

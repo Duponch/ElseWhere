@@ -23,6 +23,7 @@ import {ensureFilth} from './filth-rules.ts';
 import {sendLetter352} from './letters-352.ts';
 import type {CampMapProgress256} from './camp-map-assembly-256.ts';
 import type {CampaignState,WorldMapRecord} from './world-map-state.ts';
+import {isDraftFollowersSchema580} from './draft-followers-580.ts';
 import type {CommandResult,Pawn} from './types.ts';
 export type WorldTargetEntry263={status:'ready';commit():CommandResult}|{status:'blocked';phase:string;reason:string};
 const writable=(o:object,k:string)=>{const d=Object.getOwnPropertyDescriptor(o,k);return d?Object.hasOwn(d,'value')&&d.writable===true:!(k in o)&&Object.isExtensible(o);};
@@ -84,7 +85,7 @@ export function* prepareWorldTargetEntry263(input:CampaignState,groupId:number):
  return {status:'ready',commit(){
   if(!current())return {ok:false,code:'invalid-command',reason:'L’entrée réelle a changé avant son adoption.'};used=true;
   if(generated){const faunaOriginals=generated.result.worldAnimalGeneration.commit(),faunaById=new Map(faunaOriginals.map(a=>[a.id,a]));map.wildlife!.animals=map.wildlife!.animals.map(a=>faunaById.get(a.id)??a);const recalled=generated.result.worldTarget263?.recalled;if(recalled){const oldIds=new Set(recalled.ids),oldItems=new Set(recalled.items.map(p=>p.id)),oldPacked=new Set(recalled.packed.map(p=>p.building.id)),actual=recalled.commitAfterAnimals();map.pawns=map.pawns.filter(p=>!oldIds.has(p.id));map.pawns.push(...actual.people);map.piles=filterPileEntries(map.piles,p=>!oldItems.has(p.id));appendPileEntries(map.piles,...actual.items);map.packed=map.packed.filter(p=>!oldPacked.has(p.building.id));map.packed.push(...actual.packed);}holder?.commit();}
-  for(let i=0;i<members.length;i++){const p=members[i]!;Object.assign(p,positions.get(p.id)!);p.path=[];p.moveCooldown=0;p.planCooldown=0;delete p.motion;commitMapAreaEntry(p,areas[i]!);if(p.state!=='downed'){p.state='idle';if(draftPeople&&!p.prisoner&&p.faction!=='outlaws'&&p.faction!=='outlanders')p.draft={lastActiveTick:tick,target:null,queue:[]};}}
+  for(let i=0;i<members.length;i++){const p=members[i]!;Object.assign(p,positions.get(p.id)!);p.path=[];p.moveCooldown=0;p.planCooldown=0;delete p.motion;commitMapAreaEntry(p,areas[i]!);if(p.state!=='downed'){p.state='idle';if(draftPeople&&!p.prisoner&&p.faction!=='outlaws'&&p.faction!=='outlanders'){p.draft={lastActiveTick:tick,target:null,queue:[]};if(isDraftFollowersSchema580(root.schemaVersion))delete p.animalsReleased415;}}}
   commitGroupAnimalEntry256(map,animals.map(animal=>({animal,cell:positions.get(animal.id)!})));for(const a of aliases)commitActorBedEntry256(a.actor,a.alias);for(const p of foreignPeople)p.faction='outlaws';
   map.pawns.push(...members);appendPileEntries(map.piles,...items);map.packed.push(...packed??[]);
   root.worldSites263??={revision:1,nextId:1,entries:[]};root.worldFactions=nextFactions;root.rng=placements.rng;

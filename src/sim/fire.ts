@@ -55,7 +55,11 @@ export function startFire(w:World,c:Cell,size=.1,core=w.tick*10):boolean {
 export function attachPawnFire(w:World,pawnId:number,size=.1,core=w.tick*10):boolean {
   const p=w.pawns.find(p=>p.id===pawnId);if(!p||p.state==='dead'||firefoamIgnitionFactor290(p.health)===0||w.fires?.items.some(f=>f.attachedPawnId===pawnId))return false;
   const fire=createFire(w,p,size,core,{pawnId});if(!fire)return false;
-  interruptWork(w,p);delete p.draft;delete p.shooting;delete p.melee;delete p.tactics;delete p.flee;
+  interruptWork(w,p);
+  // Schema 580: FireUtility.TryAttachFire only stops the jobs (StopAll); a
+  // drafted colonist stays drafted, without destination or queued moves.
+  if(Number(w.schemaVersion)>=580&&p.draft){p.draft.target=null;p.draft.queue=[];p.path=[];}else delete p.draft;
+  delete p.shooting;delete p.melee;delete p.tactics;delete p.flee;
   p.burning={phase:'panic',remainingCore:0};announce(w,`${p.name} est en feu !`);return true;
 }
 export function attachAnimalFire(w:World,animalId:number,size=.1,core=w.tick*10):boolean {

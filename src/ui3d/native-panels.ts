@@ -16,7 +16,7 @@ import {READING_POLICIES_295,effectiveReadingPolicy295} from '../sim/reading-sta
 import {BOOK_EFFECTS_560,BOOK_KINDS_560,BOOK_KIND_LABELS_560,effectiveReadingPolicies560,isReadingPolicySchema560,pawnReadingPolicy560,type BookEffect560} from '../sim/reading-policy-560';
 import type {NativeUiState,NativeUiActions,NativePage,NativeRow,NativeControl,NativeGesture} from './native-contract';
 import {personalOrderCommands378} from '../ui/order-queue-378';
-import {buildNativeWorld,syncNativeWorldState,resetNativeWorldSession,nativePaidAiSiteFacts298,focusNativePaidAiSite298,focusNativeMineralSite412,focusNativeEscapeShip419,focusNativeRescueSite447,focusNativeTradeRequestDestination,nativeTradeRequestVisitors} from './native-world';
+import {buildNativeWorld,syncNativeWorldState,resetNativeWorldSession,nativePaidAiSiteFacts298,focusNativePaidAiSite298,focusNativeMineralSite412,focusNativeEscapeShip419,focusNativeRescueSite447,focusNativeTradeRequestDestination,nativeTradeRequestVisitors,nativeWorldChooseTile,setNativeWorldTab} from './native-world';
 import {scanOreLabel412} from '../sim/long-range-scanner-412';
 import {groupDisplayLabel} from '../ui/map-registry-adapter';
 import {effectiveCore297} from '../sim/core-phase-297';
@@ -85,6 +85,7 @@ import {offeredRelationshipText} from '../ui/relationship-inspection';
 import {copyWorkPriorities,hasWorkPriorityClipboard,pasteWorkPriorities,workPriorityPastePlan} from '../ui/work-priority-clipboard';
 import type {JoinerQuest} from '../sim/quest-state';
 import type {TradeRequest284} from '../sim/trade-request-state-284';
+import type {SourceQuest580} from '../sim/source-quest-580';
 
 /** Native drafts only. Confirmed World objects are borrowed and never edited. */
 let latest:NativeUiState|undefined;
@@ -611,6 +612,9 @@ function tradeRequestAvailable(source:NarrativeSource,request:TradeRequest284):b
 function freshTradeRequest(state:NativeUiState,id:number):{source:NarrativeSource;request:TradeRequest284}|undefined {
  const source=state.world??state.campaign,request=source?.tradeRequests284?.entries.find(request=>request.id===id);return source&&request?{source,request}:undefined;
 }
+/** Schema 580: an imported Core quest's own description, shown like the
+ * closed quests' text; Elsewhere's facts follow it. */
+const sourceQuestRows580=(id:string,quest:SourceQuest580|undefined):NativeRow[]=>quest?.body?[narrativeFact(id+'-description',quest.body)]:[];
 const tradeRewardText=(option:TradeRequest284['options'][number]):string=>[...option.original.map(p=>String(p.quantity)+' '+ITEM_DEFINITIONS[p.item].label+(p.quality?' ('+QUALITY_LABELS[p.quality]+')':'')),option.goodwill?'Relations +'+option.goodwill:''].filter(Boolean).join(' · ');
 /** Core MainTabWindow_History, Messages tab (schema 352): the archived
  * letters and pinned journal lines, newest first. Pinning keeps an entry
@@ -962,6 +966,8 @@ function questsPanel(state:NativeUiState):NativePage {
   }
  }
  for(const request of [...(source.tradeRequests284?.entries??[])].reverse()){
+  // Core's ShouldListNow lists no hidden quest in any tab.
+  const quest580=request.sourceQuest580;if(quest580?.hidden)continue;
   const id=request.id,ongoing=request.status==='offered'||request.status==='accepted',target:NativeRow[]=[],content=tradeRequestContent284(request.family),family=content?.label??request.family,offered=request.status==='offered'&&source.tick*10<request.offerExpiresAtCore,available=tradeRequestAvailable(source,request);
   const chosen=request.selectedOptionId??narrativeView.tradeChoices.get(id),selected=request.options.find(option=>option.id===chosen);
   const controls:NativeControl[]=[];
@@ -977,7 +983,9 @@ function questsPanel(state:NativeUiState):NativePage {
   }
   const status=request.status==='offered'?(request.dismissed?'Offre masquée · délai maintenu':'Offre à accepter'):request.status==='accepted'?'Acceptée':request.status==='succeeded'?'Livraison effectuée':request.status==='failed'?'Échouée':'Expirée';
   const timing=request.status==='accepted'?'Livrer avec une caravane sous '+tradeDurationCore((request.expiresAtCore??source.tick*10)-source.tick*10)+'.':offered?'Accepter sous '+tradeDurationCore(request.offerExpiresAtCore-source.tick*10)+' ; puis '+tradeDurationCore(request.durationCore)+' pour livrer.':request.closed?.reason==='fulfilled'?'Récompense remise à la caravane qui a livré.':'Aucune récompense acquise par cette offre.';
-  target.push({...row('trade-request-'+id,String(request.quantity)+' '+family,request.settlementName+' · case '+request.tile+' · '+status,timing,controls),presentation:'plain',compact:true});
+  const demand=String(request.quantity)+' '+family;
+  target.push({...row('trade-request-'+id,quest580?.title??demand,request.settlementName+' · case '+request.tile+' · '+status,timing,controls),presentation:'plain',compact:true});
+  if(quest580)target.push(narrativeFact('trade-request-'+id+'-demand','Demande',demand),...sourceQuestRows580('trade-request-'+id,quest580));
   for(const option of request.options){
    if(request.status!=='offered'&&request.selectedOptionId!==undefined&&option.id!==request.selectedOptionId)continue;
    const choice=offered?[narrativeButton('trade-request-'+id+'-option-'+option.id,chosen===option.id?'Choisie':'Choisir',fresh=>{const current=freshTradeRequest(fresh,id);if(!current||!tradeRequestAvailable(current.source,current.request)||!current.request.options.some(candidate=>candidate.id===option.id))return;narrativeView.tradeChoices.set(id,option.id);back();},{active:chosen===option.id,disabled:!available,hint:'Choix local : accepter la demande reste une action séparée.'})]:[];
@@ -999,9 +1007,12 @@ function questsPanel(state:NativeUiState):NativePage {
     ...receipt.delivered.map(pile=>narrativeFact(`trade-request-${id}-received-${pile.id}`,`${pile.quantity} ${ITEM_DEFINITIONS[pile.item].label}`,pile.quality?QUALITY_LABELS[pile.quality]:undefined,`Lot n° ${pile.id} reçu par le porteur n° ${pile.pawnId}.`)),
     narrativeFact(`trade-request-${id}-receipt-goodwill`,'Relations appliquées',`${goodwill.before} → ${goodwill.afterReward}`,`Après le bonus : ${goodwill.afterBonus} ; récompense demandée ${goodwill.rewardRequested}.`));
   }
-  add('trade-request-'+id,request.status==='offered'?'available':request.status==='accepted'?'active':'history','Demandes commerciales',target);
+  // Core: a dismissed offer leaves Available for the Historical tab, where it can be restored.
+  add('trade-request-'+id,request.status==='offered'?(request.dismissed?'history':'available'):request.status==='accepted'?'active':'history','Demandes commerciales',target);
  }
  for(const site of source.worldSites263?.entries??[]){
+  // Schema 580: an imported quest that Core lists in no tab stays out here too.
+  const quest580=site.kind==='item-stash'?site.sourceQuest580:undefined;if(quest580?.hidden)continue;
   if(site.kind==='peace-talks'){const facts=peaceTalksFacts293(source,site);add('peace-'+site.id,facts.active?'active':'history','Pourparlers diplomatiques',[{...row('peace-'+site.id,facts.title,facts.status,facts.destination+' '+facts.body,[narrativeButton('peace-'+site.id+'-world','Monde',()=>host?.panel('world'))]),presentation:'plain',compact:true}]);}
   if(site.kind==='item-stash'&&site.rescue447){
    const rescue=site.rescue447,id='rescue-'+site.id,helped=rescue.helpedAtCore!==undefined;
@@ -1016,12 +1027,15 @@ function questsPanel(state:NativeUiState):NativePage {
     await callbacks.panel('world');const now=callbacks.readState?.()??latest;
     if(now?.panel==='world'&&narrativeIdentity(now)===anchor)focusNativeRescueSite447(site.id);
    },{icon:'monde'})]:[];
-   add(id,active?'active':'history','Missions de secours',[{...row(id,title+' · '+rescue.name,'Case '+site.tile+' · '+status,detail,buttons),presentation:'plain',compact:true}]);
+   add(id,active?'active':'history','Missions de secours',[{...row(id,quest580?.title??title+' · '+rescue.name,'Case '+site.tile+' · '+status,detail,buttons),presentation:'plain',compact:true},...sourceQuestRows580(id,quest580)]);
   }
   if(site.kind==='item-stash'&&site.bandit411){
     const finished=site.bandit411.paidAtCore!==undefined,status=finished?'Récompense livrée':site.closed?'Commission close':site.mapId===null?'Camp à visiter':'Camp à neutraliser';
+    // Core's quest tab shows the remaining time of a timed site.
+    const remaining=!finished&&!site.closed&&site.mapId===null&&site.expiresAtCore!==null?site.expiresAtCore-effectiveCore297(source):null;
     add('bandit-'+site.id,finished||site.closed?'history':'active','Commissions de factions',[
-      row('bandit-'+site.id,'Camp de bandits','Case '+site.tile+' · '+status,'La commission se termine après la défaite des défenseurs et des tourelles.'),
+      row('bandit-'+site.id,quest580?.title??'Camp de bandits','Case '+site.tile+' · '+status,(remaining!==null&&remaining>0?'Échéance dans '+tradeDurationCore(remaining)+'. ':'')+'La commission se termine après la défaite des défenseurs et des tourelles.'),
+      ...sourceQuestRows580('bandit-'+site.id,quest580),
       ...site.items.map(p=>narrativeFact('bandit-reward-'+p.id,ITEM_DEFINITIONS[p.item].label,String(p.quantity),'Paiement réservé')),
       ...(site.bandit411.packedRewards??[]).map(p=>narrativeFact('bandit-reward-pack-'+p.building.id,'Mobilier emballé','1','Paiement réservé')),
     ]);
@@ -1029,18 +1043,40 @@ function questsPanel(state:NativeUiState):NativePage {
   if(site.kind==='item-stash'&&site.mineral412){
     const status=site.closed?'Site clos':site.mapId===null?'Gisement à visiter':'Carte locale ouverte';
     add('mineral-'+site.id,site.closed?'history':'active','Prospection minérale',[
-      row('mineral-'+site.id,'Gisement · '+scanOreLabel412(site.mineral412),'Case '+site.tile+' · '+status,'Le minerai se trouve dans la roche et doit être extrait.',
+      row('mineral-'+site.id,quest580?.title??'Gisement · '+scanOreLabel412(site.mineral412),'Case '+site.tile+' · '+status,'Le minerai se trouve dans la roche et doit être extrait.',
        [narrativeButton('mineral-'+site.id+'-world','Inspecter sur le globe',async()=>{await host?.panel('world');focusNativeMineralSite412(site.id);})]),
+      ...sourceQuestRows580('mineral-'+site.id,quest580),
     ]);
   }
   if(site.kind==='item-stash'&&site.escapeShip419){
     const result=site.escapeShip419.outcome?.kind;
     const status=result==='success'?'Décollage réussi':result==='fail'?'Quête échouée':site.mapId===null?'Vaisseau à rejoindre':'Réacteur à démarrer et à défendre';
     add('escape-ship-'+site.id,result?'history':'active','Évasion',[
-      row('escape-ship-'+site.id,'Un vaisseau vers les étoiles',status,
+      row('escape-ship-'+site.id,quest580?.title??'Un vaisseau vers les étoiles',status,
         'Le vaisseau permet de quitter la planète après le démarrage du réacteur.',
         site.closed?[]:[narrativeButton('escape-ship-'+site.id+'-world','Inspecter sur le globe',async()=>{await host?.panel('world');focusNativeEscapeShip419(site.id);})]),
+      ...sourceQuestRows580('escape-ship-'+site.id,quest580),
     ]);
+  }
+  // A simple item stash (Core OpportunitySite_ItemStash, imported or produced
+  // by Elsewhere) had no dossier: title, tile, state, deadline and contents.
+  if(site.kind==='item-stash'&&!site.bandit411&&!site.mineral412&&!site.escapeShip419&&!site.rescue447&&!site.aiCoreInformation298){
+    const id='stash-'+site.id,remaining=site.expiresAtCore===null?null:site.expiresAtCore-effectiveCore297(source);
+    const status=site.closed?'Site clos':site.mapId!==null?'Carte locale ouverte':'À visiter';
+    const detail=site.closed?(site.closed.reason==='expired'?'Délai écoulé : les objets non récupérés sont perdus.':'La carte locale a été quittée.')
+      :site.mapId!==null?'Les objets restants sont sur la carte locale.':remaining===null?undefined:remaining>0?'Échéance dans '+tradeDurationCore(remaining)+'. Atteignez le site avec une caravane.':'Délai écoulé.';
+    const buttons=!site.closed&&source.planet?[narrativeButton(id+'-world','Inspecter sur le globe',async fresh=>{
+     const callbacks=host,anchor=narrativeIdentity(fresh);if(!callbacks)return;
+     await callbacks.panel('world');const now=callbacks.readState?.()??latest;
+     if(now?.panel!=='world'||narrativeIdentity(now)!==anchor)return;
+     const live=(now.world??now.campaign)?.worldSites263?.entries.find(entry=>entry.id===site.id);
+     if(live?.kind!=='item-stash'||live.closed)return;
+     setNativeWorldTab('maps');nativeWorldChooseTile(live.tile);
+    },{icon:'monde'})]:[];
+    add(id,site.closed?'history':'active','Planques d’objets',[{...row(id,quest580?.title??'Planque d’objets','Case '+site.tile+' · '+status,detail,buttons),presentation:'plain',compact:true},
+     ...sourceQuestRows580(id,quest580),
+     ...site.items.map(p=>{const quality=p.apparel?.quality??p.weapon?.quality;return narrativeFact(id+'-item-'+p.id,ITEM_DEFINITIONS[p.item].label,String(p.quantity),quality?QUALITY_LABELS[quality]:undefined);}),
+     ...(site.closed?.lost??[]).map(p=>narrativeFact(id+'-lost-'+p.id,ITEM_DEFINITIONS[p.item].label,String(p.quantity),'Non récupéré'))]);
   }
   const paid=nativePaidAiSiteFacts298(site,effectiveCore297(source));if(paid&&site.kind==='item-stash')add('paid-ai-site-'+site.id,site.closed?'history':'active','Informations de sites acquises',[{...row('paid-ai-site-'+site.id,paid.title,'Case '+site.tile+' · '+paid.status,paid.deadline+'. '+paid.detail,[narrativeButton('paid-ai-site-'+site.id+'-world','Inspecter sur le globe',async()=>{await host?.panel('world');focusNativePaidAiSite298(site.id);})]),presentation:'plain',compact:true},narrativeFact('paid-ai-site-'+site.id+'-risk','Risque',paid.risk)]);
  }

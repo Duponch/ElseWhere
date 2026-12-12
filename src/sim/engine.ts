@@ -119,6 +119,7 @@ import {adoptTempMapIncidents261,advanceTempMapIncidents261,tempMapModern261} fr
 import {advanceCaravanMapExits261} from './caravan-map-exits-261.ts';
 import {advanceAssistColony482,processAssistActor482} from './assist-colony-482.ts';
 import {advanceAssistIncidents482} from './assist-incidents-482.ts';
+import {advanceDeepDrillInfestation580} from './deep-drill-infestation-580.ts';
 import {applyMilitaryAid482} from './faction-aid-482.ts';
 import {validCaravanArrivalCommand261,applyCaravanArrivalCommand261,advanceCaravanArrivals261} from './caravan-arrival-261.ts';
 import {advanceBattlefieldVictory261} from './caravan-battlefield-rules-261.ts';
@@ -1561,6 +1562,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     advanceArrivals(world);if(world.wandererJoins464?.pending)advanceWandererJoin464(world);advanceHeatwaves(world);advanceMiscIncidents(world);advanceSmallIncidents(world);advanceVisitors(world);advancePodRescues(world);advanceFluIncidents(world);
     if(world.assistColony482)advanceAssistColony482(world);
     if(world.schemaVersion>=482&&world.tick%100===0)advanceAssistIncidents482(world);
+    if(Number(world.schemaVersion)>=580&&world.tick%100===0)advanceDeepDrillInfestation580(world);
     advanceToxicFalloutEnvironment294(world);
     const beforeWeather=world.structures;
     advanceSurfaceWeather(world,(cell,kind)=>designatePlant564(world,cell,kind));
@@ -1727,7 +1729,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
         if(pawn.utilityApparelJob416)cancelUtilityApparel417(world,pawn);
         continue;
       }
-      if(!pawn.offerHelp447&&!pawn.utilityApparelJob416&&!isDraftedTending(pawn)&&!isDraftedRescue(world,pawn)&&!isForcedConsuming(pawn)&&!isDraftedEquipment346(world,pawn)&&(hasAdversary||pawn.meleeThreat&&world.tick*10-pawn.meleeThreat.atCore<=400)&&!pawn.prisoner&&!pawn.mental?.crisis){considerAutomaticCombat(world,pawn,budget,animalThreats);considerFlee(world,pawn,getThreats());}
+      if(!pawn.offerHelp447&&!pawn.utilityApparelJob416&&!isDraftedTending(pawn)&&!isDraftedRescue(world,pawn)&&!isForcedConsuming(pawn)&&!isDraftedEquipment346(world,pawn)&&(hasAdversary||pawn.meleeThreat&&world.tick*10-pawn.meleeThreat.atCore<=400)&&!pawn.prisoner&&!pawn.mental?.crisis&&!(pawn.burning&&Number(world.schemaVersion)>=580)){considerAutomaticCombat(world,pawn,budget,animalThreats);considerFlee(world,pawn,getThreats());}
       if(pawn.need?.kind==='eat' && pawn.need.dining && !validDiningPlace(world,pawn.need.dining)) {pawn.need.phase='choose-spot';pawn.need.dining=null;pawn.need.progress=0;delete pawn.need.workRemainder;pawn.path=[];pawn.state='moving';}
       if(factionCommsTask298(pawn))reconcileFactionComms298(world,pawn);if(pawn.orbitalTrade)reconcileOrbitalTrade(world,pawn);if(pawn.deepWork)reconcileDeepWork(world,pawn);
       reconcileAllowedAreaPawn(world,pawn);

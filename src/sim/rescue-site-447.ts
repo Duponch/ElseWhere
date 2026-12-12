@@ -2,6 +2,8 @@ import type {MaterialPile,Pawn,World} from './types.ts';
 import {equipCivilian575} from './civilian-gear-575.ts';
 import {combatApparelEnvironment490} from './combat-gear-570.ts';
 import {SOLO_BIRTH_GEAR_SCHEMA_576} from './trader-kinds-575.ts';
+import {equipPrisonerJoiner580} from './prisoner-joiner-gear-580.ts';
+import {prisonerJoinerGear580} from './prisoner-joiner-held-580.ts';
 import {visitorRandom} from './visitor-state.ts';
 import type {CampaignState} from './world-map-state.ts';
 import type {ItemStash263,ItemStashThreat263} from './world-sites-state-263.ts';
@@ -130,8 +132,11 @@ export function prepareRescueSite447(root:CampaignState,kind:RescueRoot447,point
  }
  // Schema 576: the downed refugee is a Core SpaceRefugee born with its gear
  // (DownedRefugeeQuestUtility), before DamageUntilDowned, on a private
- // stream of the Site; the captive keeps its historical shirt.
- const gear=kind==='downed-refugee'&&root.schemaVersion>=SOLO_BIRTH_GEAR_SCHEMA_576?equipCivilian575(home,pawn,'space-refugee',nextId+1,(r=>()=>visitorRandom(r))({rng:(maps.campaignSeed^Math.imul(pawn.id,0x9e3779b1)^0x002e5c0e)>>>0||1}),combatApparelEnvironment490(home)):undefined;
+ // stream of the Site. Schema 580: the captive is a Core Slave born with its
+ // gear on its own private stream (below 580 it keeps its historical shirt).
+ const captorDef=factionId===null?undefined:factions.factions.find(f=>f.id===factionId)?.def;
+ const gear=kind==='downed-refugee'&&root.schemaVersion>=SOLO_BIRTH_GEAR_SCHEMA_576?equipCivilian575(home,pawn,'space-refugee',nextId+1,(r=>()=>visitorRandom(r))({rng:(maps.campaignSeed^Math.imul(pawn.id,0x9e3779b1)^0x002e5c0e)>>>0||1}),combatApparelEnvironment490(home))
+  :kind==='prisoner-joiner'&&captorDef&&prisonerJoinerGear580(root.schemaVersion)?equipPrisonerJoiner580(root,home,pawn,nextId+1,maps.campaignSeed,tile,captorDef,tick):undefined;
  if(kind!=='prisoner-joiner'&&!woundRescueRefugee447(pawn,random,tick))return no('Refugee nonbleeding clinical downing refused');
  const items:MaterialPile[]=gear?gear.piles:[{id:nextId+1,kind:'apparel',item:'cloth-shirt',quantity:1,owner:{type:'apparel',pawnId:pawn.id},apparel:newApparelState('cloth-shirt',undefined,root.schemaVersion)}];
  const expiresAtCore=tick*10+random.rangeInclusive(kind==='downed-refugee'?7:12,kind==='downed-refugee'?15:28)*60000;

@@ -5,11 +5,15 @@ import {weaponBecomesArt561} from '../../sim/weapon-art-561.ts';
 import type {ImportContext} from './convert.ts';
 import type {RwsThing} from './rws-save.ts';
 import {at,num,text} from './xml.ts';
+import {plainCoreText} from './core-text.ts';
 
 /** CompArt writes title, authorName and taleRef directly on the Thing; a
  * thing made elsewhere has a title and no author. */
 function readInscription(source:RwsThing):ArtInscription391|undefined {
-  const title=text(source.node,'title'),author=text(source.node,'authorName'),taleNode=at(source.node,'taleRef');
+  // CompArt stores authorName as the artist's coloured name (TaggedString): keep
+  // the visible text, and treat a string that is empty once cleaned as absent.
+  const visible=(v:string|undefined)=>v===undefined?undefined:plainCoreText(v).trim()||undefined;
+  const title=visible(text(source.node,'title')),author=visible(text(source.node,'authorName')),taleNode=at(source.node,'taleRef');
   const hasTale=!!taleNode&&taleNode.attrs?.IsNull!=='True';
   if(!title&&!author&&!hasTale)return;
   const tale=text(taleNode,'tale'),seed=num(taleNode,'seed')??0;

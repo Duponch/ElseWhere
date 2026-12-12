@@ -723,7 +723,7 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
           details({id:`relationship-${row.id}`,label:row.name,value:row.relation},2)));
       }else{
         rows.push(heading('candidate-relations-heading','Relations',2));
-        const relationships=captureRelationshipIndex(party.relationships);let related=0;
+        const relationships=captureRelationshipIndex(party.relationships,{implied580:true});let related=0; // A new game is at the current schema (580+).
         for(const other of party.pawns){const kinds=relationshipKinds(relationships,pawn.id,other.id);if(kinds.length){related++;rows.push(details({id:`relationship-${other.id}`,label:other.name,value:kinds.map(kind=>STARTING_RELATION_LABELS[kind]).join(', ')},2));}}
         if(!related)rows.push(details({id:'candidate-relations-none',label:'Aucun lien connu dans l’équipe choisie'},2));
       }

@@ -6,6 +6,7 @@ import {planCryptosleepEntry271,planCryptosleepRelease271} from './cryptosleep-t
 import {allowedAreaReason} from './allowed-area-state.ts';
 import {reservedServiceCells} from './service-reservations.ts';
 import {patientClaimed} from './care-access.ts';
+import {approachLyingPatient580,lyingPatientContacts580} from './lying-patient-pickup-580.ts';
 import {carrierOf,syncPatient,releaseCryptosleepCarry271,markHumanCarrierCandidatesDirty} from './rescue-state.ts';
 import {deconstructionReserved} from './deconstruction-rules.ts';
 import {updatePawnHealth} from './health.ts';
@@ -61,7 +62,11 @@ export function processCryptosleepTask271(w:World,p:Pawn,context:NeedContext):bo
  let patient=task.action==='carry'?w.pawns.find(q=>q.id===task.patientId):p;
  if(!patient){cancel();return false;}
  if(task.action==='carry'&&task.phase==='approach'){
-  p.state='moving';if(p.x!==patient.x||p.z!==patient.z){context.move(patient,true);return true;}
+  p.state='moving';
+  // Schema 580: from a cell touching the bed of a lying patient, then lifted.
+  if(lyingPatientContacts580(w,patient)){
+   const step=approachLyingPatient580(w,p,patient,context);if(step==='unreachable'){cancel('Le patient est inaccessible.');return false;}if(step==='moving')return true;
+  }else if(p.x!==patient.x||p.z!==patient.z){context.move(patient,true);return true;}
   if(p.moveCooldown>0||(p.motion?.end??0)>w.tick||patient.moveCooldown>0||(patient.motion?.end??0)>w.tick)return true;
   // Finish the patient's real previous physiological interval before changing
   // posture. A recovery before pickup still refuses this downed-only order.

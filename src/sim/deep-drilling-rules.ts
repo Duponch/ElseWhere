@@ -15,7 +15,10 @@ import {mineralScannerHasWorld412} from './long-range-scanner-412.ts';
 import type {LocalOre256} from './local-ore-scattering-256.ts';
 import type { Cell,Pawn,Structure,World } from './types.ts';
 
-export interface DeepDrillState {progress:number;yieldPct:number;rng:number;lastUsedAt?:number}
+/** lastInfestationCore580 (schema 580): Core CompCreatesInfestations
+ * lastCreatedInfestationTick on the effective Core clock (effectiveCore297).
+ * Like Core, it stays with the drill when it is packed; absent means never. */
+export interface DeepDrillState {progress:number;yieldPct:number;rng:number;lastUsedAt?:number;lastInfestationCore580?:number}
 export interface DeepScannerState {daysWorking:number;lastScanAt?:number;lastUserSpeed?:number;target412?:LocalOre256}
 /** startedAt560 (schema 560): local tick the job started. Core's
  * OperateDeepDrill and OperateScanner jobs expire after 1500 ticks with

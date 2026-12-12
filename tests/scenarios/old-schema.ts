@@ -21,7 +21,7 @@ import {deserializeWorld,serializeWorld} from '../../src/sim/serialization.ts';
 import {medicalStatus} from '../../src/sim/injury-state.ts';
 import {SCHEMA_VERSION,type World} from '../../src/sim/types.ts';
 import {captureHumanOwners} from '../../src/sim/human-owners.ts';
-import {CONCURRENT_PARTNER_VERSION,isLivingRelationshipPerson} from '../../src/sim/relationship-state.ts';
+import {CONCURRENT_PARTNER_VERSION,IMPLIED_FAMILY_THOUGHTS_580,isLivingRelationshipPerson} from '../../src/sim/relationship-state.ts';
 import {APPAREL,type ApparelItem} from '../../src/sim/apparel-rules.ts';
 import {NATIVE_APPAREL_DURABILITY_SCHEMA_525} from '../../src/sim/apparel-durability-525.ts';
 import {NATIVE_STARTING_HUMAN_SCHEMA_496,nativeHumanNameLabel256,type NativeHumanIdentity256} from '../../src/sim/native-human-identity-256.ts';
@@ -273,6 +273,20 @@ function strip(value:unknown,version:number):void {
   if(version<506){delete o.birthLastName506;delete o.marriageName506;}
   // Schema 574: Pawn_MindState's combat drug and harm clocks.
   if(version<574){delete o.harmAt574;delete o.combatDrugAt574;delete o.combatDrugIngest574;}
+  // Schema 580: an imported Core quest's title and text on its Site or trade request.
+  if(version<580)delete o.sourceQuest580;
+  // Schema 580: the thoughts of Core's implied blood relations, and the fiancé loss (refused before 580).
+  if(version<580){
+    const died=new Set(IMPLIED_FAMILY_THOUGHTS_580.map(r=>`${r}-died`)),lost=new Set(['fiance-lost',...IMPLIED_FAMILY_THOUGHTS_580.map(r=>`${r}-lost`)]);
+    if(Array.isArray(o.familyBereavement)){o.familyBereavement=o.familyBereavement.filter(m=>!died.has(String((m as {kind?:unknown}).kind)));if(!(o.familyBereavement as unknown[]).length)delete o.familyBereavement;}
+    if(Array.isArray(o.lostMemories))o.lostMemories=(o.lostMemories as {kind?:unknown}[]).filter(m=>!lost.has(String(m?.kind)));
+  }
+  // Schema 580: a deep drill's infestation date, its tunnel and assault Lord, the recent drill infestation.
+  if(version<580){
+    delete o.lastInfestationCore580;delete o.drillSpawned580;
+    if(o.spawnedByInfestationThingComp===true)o.spawnedByInfestationThingComp=false;
+    if(Array.isArray(o.recent341)){o.recent341=o.recent341.filter(id=>id!=='deep-drill-infestation');if(!(o.recent341 as unknown[]).length)delete o.recent341;}
+  }
   if(version<NATIVE_STARTING_HUMAN_SCHEMA_496&&typeof o.name==='string'&&typeof o.nativeHuman==='object'&&o.nativeHuman!==null){
     const identity=o.nativeHuman as NativeHumanIdentity256;
     if(identity.startingName496===true){

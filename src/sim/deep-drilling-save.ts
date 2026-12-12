@@ -43,9 +43,12 @@ export function validDeepDrillingTransport(w:World|Pick<World,'tick'|'width'|'he
     for(const {s,tick} of buildings){
       const drill:unknown=s.deepDrill,scanner:unknown=s.deepScanner;
       if(Object.hasOwn(s,'deepDrill')){
-        if(s.kind!=='deep-drill'||!obj(drill)||!keys(drill,['progress','yieldPct','rng'],['lastUsedAt'])
+        // Schema 580: the Core date of the drill's last infestation stays with
+        // it, packed or not; a Core date is at most the frontier tick's last phase.
+        if(s.kind!=='deep-drill'||!obj(drill)||!keys(drill,['progress','yieldPct','rng'],['lastUsedAt',...Number(version)>=580?['lastInfestationCore580']:[]])
           ||!finite(drill.progress,0,10000)||!finite(drill.yieldPct,0,2)||!int(drill.rng,1,0xffffffff)
-          ||drill.lastUsedAt!==undefined&&!int(drill.lastUsedAt,0,tick))return false;
+          ||drill.lastUsedAt!==undefined&&!int(drill.lastUsedAt,0,tick)
+          ||Object.hasOwn(drill,'lastInfestationCore580')&&!int(drill.lastInfestationCore580,0,tick*10+9))return false;
       }
       if(Object.hasOwn(s,'deepScanner')){
         const longRange=s.kind==='long-range-scanner';

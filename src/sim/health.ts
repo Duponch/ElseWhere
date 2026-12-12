@@ -44,6 +44,7 @@ import {coupleBed285} from './couple-bed-285.ts';
 import {medicalCivilTick271,medicalElapsedTicks271} from './suspended-human-clock-271.ts';
 import {televisionBedRest446} from './television-bed-state-446.ts';
 import {dropIncapacitatedInventory577} from './incapacitation-drop-577.ts';
+import {notifyMasterDraftChange580} from './draft-followers-580.ts';
 
 export function healthRandom(world:Pick<World,'rng'>):number {let n=world.rng;n^=n<<13;n^=n>>>17;n^=n<<5;world.rng=n>>>0;return world.rng/0x100000000;}
 function announce(world:World,message:string):void {world.events.push({tick:world.tick,type:'need',message});if(world.events.length>80)world.events.splice(0,world.events.length-80);}
@@ -72,6 +73,8 @@ export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),ex
     cancelCryptosleepVomit256(pawn.health);if(pawn.state!==status||status==='dead'||!body.canBeAwake)cancelToxicVomit256(pawn.health);
     delete pawn.bombRefuge;
     if(pawn.mental?.crisis?.kind==='confused-wander')recoverHumanConfusion256(pawn);else finishMentalBreak(world,pawn,status!=='dead');
+    // Schema 580: MakeDowned undrafts through Pawn_DraftController (followers notified).
+    if(pawn.draft){delete pawn.draft;notifyMasterDraftChange580(world,pawn);}
     delete pawn.draft;delete pawn.shooting;delete pawn.flee;delete pawn.melee;resetTactics(pawn);if(pawn.raid)pawn.raid.goal=null;delete pawn.stun;delete pawn.combatDrugIngest574;
     if(pawn.state!==status) {
       notifyKidnapLordHarm261(world,pawn);

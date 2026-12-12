@@ -131,5 +131,10 @@ it('imports the saved tunnel deadline and original content switches without runn
  const invalid=readThing(parseXml('<thing Class="TunnelHiveSpawner"><def>TunnelHiveSpawner</def><id>TunnelHiveSpawner732</id><pos>(20,0,20)</pos><secondarySpawnTick>1777</secondarySpawnTick><spawnHive>Unknown</spawnHive></thing>'));
  const before=JSON.stringify(w);expect(importRwsInfestationTunnel461(ctx,invalid)).toBe(true);expect(JSON.stringify(w)).toBe(before);
  const drill=readThing(parseXml('<thing Class="TunnelHiveSpawner"><def>TunnelHiveSpawner</def><id>TunnelHiveSpawner733</id><pos>(20,0,20)</pos><secondarySpawnTick>1777</secondarySpawnTick><spawnedByInfestationThingComp>True</spawnedByInfestationThingComp></thing>'));
- expect(importRwsInfestationTunnel461(ctx,drill)).toBe(true);expect(JSON.stringify(w)).toBe(before);expect([...ctx.notes.tallies.get('items')!.values()].some(row=>row.status==='dropped'&&row.note?.includes('foreuse'))).toBe(true);
+ // Before schema 580 the drill's tunnel is refused; from 580 it is imported
+ // with its flag (deep drill infestation, tests/deep-drill-infestation-580.test.ts).
+ w.schemaVersion=579 as World['schemaVersion'];
+ expect(importRwsInfestationTunnel461(ctx,drill)).toBe(true);expect(JSON.stringify({...w,schemaVersion:SCHEMA_VERSION})).toBe(before);expect([...ctx.notes.tallies.get('items')!.values()].some(row=>row.status==='dropped'&&row.note?.includes('foreuse'))).toBe(true);
+ w.schemaVersion=SCHEMA_VERSION;
+ expect(importRwsInfestationTunnel461(ctx,drill)).toBe(true);expect(w.infestation461!.tunnels.at(-1)).toMatchObject({x:20,z:27,spawnAtCore:1777,spawnedByInfestationThingComp:true});
 });

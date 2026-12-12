@@ -1,4 +1,5 @@
 import {effectiveCore297} from '../../sim/core-phase-297.ts';
+import {plainCoreText} from './core-text.ts';
 import {registerDelayedRewards445} from '../../sim/delayed-reward-save-445.ts';
 import {DELAYED_REWARD_LIMIT_445,REWARD_POD_LIMIT_445,type QueuedReward445,type RewardPackage445} from '../../sim/delayed-rewards-445.ts';
 import {validQuestReceipt408,type QuestReceipt408} from '../../sim/quest-receipts-408.ts';
@@ -55,7 +56,8 @@ export function importDelayedReward445(ctx:ImportContext,q:XmlNode):string|undef
  const reservedPawns=parts.filter(p=>cls(p)==='QuestPart_ReservePawns').flatMap(p=>items(p,'pawns')).map(n=>ctx.thingIds.get(referencedThingId(text(n))??''));
  const reservedFactions=parts.filter(p=>cls(p)==='QuestPart_ReserveFaction').map(p=>ctx.factionIds?.get(text(p,'faction')??''));
  if(reservedPawns.some(id=>id===undefined)||reservedFactions.some(id=>id===undefined)||reservedFactions.length>1)return 'Réservation de donneur ou de faction sans identité reprise.';
- const title=text(q,'name')?.trim()??'Récompense différée',body=text(q,'description')?.trim();
+ const rawTitle=text(q,'name'),rawBody=text(q,'description');
+ const title=(rawTitle===undefined?'':plainCoreText(rawTitle).trim())||'Récompense différée',body=rawBody===undefined?undefined:plainCoreText(rawBody).trim()||undefined;
  const receipt:QuestReceipt408={id,root:'DelayedRewardDropPods',title,outcome:'Unknown',hidden:true,parts:parts.map(p=>p.attrs!.Class!),...body?{body}:{}};
  for(const [xml,key] of [['appearanceTick','appearanceCore'],['acceptanceTick','acceptanceCore']] as const){const v=num(q,xml);if(integer(v))receipt[key]=v;}
  if(!validQuestReceipt408(receipt))return 'Dossier source trop long ou non représentable.';

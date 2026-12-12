@@ -20,7 +20,9 @@ export function startingSocialPreview(party:StartingOriginalRequest256,people:re
  const rosterIds=new Set(party.roster.flatMap(row=>row.birthId496===undefined?[]:[row.birthId496]));
  const seen=new Set([...rosterIds,...leaderIds]);
  const known=people.filter(person=>seen.has(person.pawn.id));
- const index=captureRelationshipIndex({links:[...links]});
+ // A new game is always created at the current schema (580+): Core's implied
+ // blood relations are listed, as Core's social card lists GetRelations.
+ const index=captureRelationshipIndex({links:[...links]},{implied580:true});
  const relations:StartingSocialRelation[]=[];
  for(const candidateId of rosterIds){
   const rows=known.flatMap(({pawn})=>{
@@ -45,7 +47,7 @@ export function validStartingPawnsPreview(value:unknown):value is StartingPawnsP
  for(const row of relations){
   if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).length!==4||!Number.isSafeInteger(row.candidateId)||!ids.has(row.candidateId)
    ||!Number.isSafeInteger(row.otherId)||row.otherId<1||row.otherId===row.candidateId||typeof row.name!=='string'||row.name.length<1||row.name.length>80||/[\u0000-\u001f\u007f]/u.test(row.name)
-   ||!Array.isArray(row.kinds)||row.kinds.length<1||row.kinds.length>8||new Set(row.kinds).size!==row.kinds.length
+   ||!Array.isArray(row.kinds)||row.kinds.length<1||row.kinds.length>Object.keys(RELATIONSHIP_IMPORTANCE).length||new Set(row.kinds).size!==row.kinds.length
    ||!row.kinds.every((kind:unknown)=>typeof kind==='string'&&Object.hasOwn(RELATIONSHIP_IMPORTANCE,kind)))return false;
   const key=`${row.candidateId}:${row.otherId}`;if(seen.has(key))return false;seen.add(key);
  }

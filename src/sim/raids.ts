@@ -12,6 +12,8 @@ import {captureHomeInfestation461} from './infestation-461.ts';
 import {INFESTATION_SCHEMA_461} from './infestation-state-461.ts';
 import {captureCrashedShip462,eligibleCrashedShip462} from './crashed-ship-runtime-462.ts';
 import {journalLetter352,cell352} from './letter-producers-352.ts';
+import {appendIncidentTale580} from './history-407.ts';
+import {randomFreeColonistSpawned580} from './deep-drill-infestation-580.ts';
 import {HOME_PACK_SCHEMA} from './home-pack-facts.ts';
 import {isConcurrentRaids341,raidSlotTaken341} from './concurrent-raids-341.ts';
 import {homeRecentFactor341,recordHomeIncident341} from './recent-incidents-341.ts';
@@ -73,8 +75,16 @@ function chooseHomeBigThreat(w:World,points:number|undefined,draw:()=>number):Bi
   if(infestation?.fire()){
    recordHomeIncident341(w,threat);
    const tunnel=w.infestation461?.tunnels.at(-1);
-   journalLetter352(w,'threat-big','Infestation',tunnel?[cell352(tunnel)]:[]);
-   log(w,'Des tunnels s’ouvrent sous la roche. Des insectes approchent.');
+   if(Number(w.schemaVersion)>=580){
+    // Schema 580: the journal line first, so the letter carries it as its
+    // text; then IncidentWorker.TryExecute's Infestation tale.
+    log(w,'Des tunnels s’ouvrent sous la roche. Des insectes approchent.');
+    journalLetter352(w,'threat-big','Infestation',tunnel?[cell352(tunnel)]:[]);
+    appendIncidentTale580(w,'Infestation',randomFreeColonistSpawned580(w,draw));
+   }else{
+    journalLetter352(w,'threat-big','Infestation',tunnel?[cell352(tunnel)]:[]);
+    log(w,'Des tunnels s’ouvrent sous la roche. Des insectes approchent.');
+   }
   }
  }else if(threat==='manhunter-pack'){
   if(pack?.fire())recordHomeIncident341(w,threat);

@@ -11,6 +11,7 @@ import {ancientHumanNameLabel256} from '../../sim/ancient-human-name-256.ts';
 import {validPawnNameInput378} from '../../sim/pawn-identity-state-378.ts';
 import {validatePawnHealthRecord} from '../../sim/health-save.ts';
 import {HUMAN_YEAR_TICKS} from '../../sim/human-age.ts';
+import {resolveStartingName490} from '../../sim/starting-solid-name-490.ts';
 import type {MedicalCare} from '../../sim/medicine-rules.ts';
 import {validSchedule,type ScheduleAssignment} from '../../sim/schedule.ts';
 import {outdoorsNeedApplies359} from '../../sim/outdoors-need-359.ts';
@@ -47,11 +48,20 @@ export function importHumanName(ctx:ImportContext,p:Pawn,node:XmlNode):void {
   if(validPawnNameInput378(title)){p.identity378={revision:1,title};notes.def('pawn-state','Titre personnalisé','exact','titre');}
   else notes.def('pawn-state','Titre personnalisé','dropped',undefined,'Titre non admis par les règles actuelles (16 caractères et alphabet des noms).');
  }
- if(!first||!last||!nick||!Number.isSafeInteger(core)||core<13*HUMAN_YEAR_TICKS*10||!p.health||p.health.ageAilments?.length)return;
+ // NameTriple saves the nickname only when it was chosen; otherwise Core derives it
+ // (first when the last name is empty, last when the first is empty, else the low bit
+ // of HashCombineInt over both Mono string hashes). A missing <nick> is not missing data.
+ const refused=(why:string)=>{notes.def('pawn-state','Identité structurée','dropped',undefined,`Le nom reste sous forme de texte : ${why}.`);};
+ if(!first||!last){refused('prénom ou nom de famille absent');return;}
+ if(!Number.isSafeInteger(core)||core<13*HUMAN_YEAR_TICKS*10){refused('âge biologique Core absent ou inférieur à 13 ans');return;}
+ if(!p.health){refused('dossier clinique absent');return;}
+ if(p.health.ageAilments?.length){refused('maux de l’âge déjà posés');return;}
+ const derivedNick=nick||resolveStartingName490(first,undefined,last)?.nick;
+ if(!derivedNick){refused('surnom impossible à déduire');return;}
  const gender=text(node,'gender')==='Female'?'Female':text(node,'gender')==='None'?'None':'Male';
  const sourceId=Number(/^Human(\d+)$/.exec(text(node,'id')??'')?.[1]);
  const birthLastName=text(node,'story/birthLastName')??last;
- const native:NativeHumanIdentity256={revision:1,gender,name:{first,last,nick,nickSet:!!nick},biologicalCoreRemainder:core%10,...w.schemaVersion>=382&&Number.isInteger(sourceId)&&sourceId>0&&sourceId<=2147483647?{sourceThingId382:sourceId}:{},
+ const native:NativeHumanIdentity256={revision:1,gender,name:{first,last,nick:derivedNick,nickSet:!!nick},biologicalCoreRemainder:core%10,...w.schemaVersion>=382&&Number.isInteger(sourceId)&&sourceId>0&&sourceId<=2147483647?{sourceThingId382:sourceId}:{},
   ...w.schemaVersion>=MARRIAGE_NAME_SCHEMA_506&&validNativeBirthSurname506(birthLastName)?{birthLastName506:birthLastName}:{}};
  const name=ancientHumanNameLabel256(native.name);
  if(!validNativeHumanIdentity256(native)||name.length>80)return;

@@ -229,7 +229,7 @@ export function createStartingPawnsConfiguration(options:StartingPawnsConfigurat
       parent.append(section);return;
     }
     const section=node('section','front-candidate-relations');heading(section,'Relations');
-    const index=captureRelationshipIndex(relationships);let count=0;
+    const index=captureRelationshipIndex(relationships,{implied580:true});let count=0; // A new game is at the current schema (580+).
     for(const other of pawns){const kinds=index.kinds(pawn.id,other.id);if(!kinds.length)continue;count++;
       const row=node('p','front-candidate-relation',`${other.name} · ${kinds.map(kind=>STARTING_RELATION_LABELS[kind]).join(', ')}`);row.tabIndex=0;
       setTooltip(row,{title:other.name,body:'Lien prévu pour les personnes sélectionnées. Il sera conservé lors de leur arrivée réelle.',rows:[{label:'Relation',value:kinds.map(kind=>STARTING_RELATION_LABELS[kind]).join(', ')}]});section.append(row);

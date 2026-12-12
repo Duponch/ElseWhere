@@ -28,6 +28,8 @@ export interface ItemStash263 extends WorldSiteHeader263 {
  mineral412?:import('./local-ore-scattering-256.ts').LocalOre256;
  escapeShip419?:import('./escape-ship-site-419.ts').EscapeShip419;
  threat:ItemStashThreat263;closed?:ClosedWorldSite263;
+ /** Schema 580: the imported Core quest's own title and text. */
+ sourceQuest580?:import('./source-quest-580.ts').SourceQuest580;
 }
 export interface DestroyedSettlement263 extends WorldSiteHeader263 {kind:'destroyed-settlement';factionId:number;sourceSettlementId:number}
 export type WorldSite263=ItemStash263|DestroyedSettlement263|import('./peace-talks-state-293.ts').PeaceTalksSite293;

@@ -9,6 +9,7 @@ import {wornPiles} from './pile-index.ts';
 import { effectiveSkillLevel } from './work-types.ts';
 import { relationshipIndex } from './relationship-runtime.ts';
 import { RELATIONSHIP_OPINION,type RelationshipViewKind } from './relationship-state.ts';
+import { IMPLIED_RELATION_LABELS_580 } from './relationship-labels-580.ts';
 import { expireRomanceMemories,romanceOpinionCauses,type RomanceOpinionKind } from './romance-memories.ts';
 import {coupleOpinionOffset285,COUPLE_MEMORY_DURATION_285} from './couple-memories-285.ts';
 import {type SocialCoreStamp383,socialStamp383,socialAgeCore383,socialCoreExpiry383,rebaseSocialStamp383} from './social-memory-core-383.ts';
@@ -86,7 +87,7 @@ function roundPositiveOpinion(n:number):number {const lo=Math.floor(n);return n<
 function roundOpinion(n:number):number {return n<0?-roundPositiveOpinion(-n):roundPositiveOpinion(n);}
 export type OpinionCauseKind=SocialKind|`relation-${RelationshipViewKind}`|`romance-${RomanceOpinionKind}`|'couple-intimacy'|`trait-${string}`;
 export interface OpinionCause {kind:OpinionCauseKind;count:number;value:number;nextChange:number;label:string;description:string}
-const relationLabels:Readonly<Record<RelationshipViewKind,string>>={parent:'Parent',child:'Enfant',sibling:'Fratrie',lover:'Partenaire', fiance:'Fianc??e',spouse:'Conjoint','ex-lover':'Ancien partenaire','ex-spouse':'Ancien conjoint'};
+export const OPINION_RELATION_LABELS:Readonly<Record<RelationshipViewKind,string>>={parent:'Parent',child:'Enfant',sibling:'Fratrie',lover:'Partenaire', fiance:'Fiancé·e',spouse:'Conjoint','ex-lover':'Ancien partenaire','ex-spouse':'Ancien conjoint',...IMPLIED_RELATION_LABELS_580};
 export function opinionCauses(pawn:Pawn,otherId:number,tick:number,world?:World):OpinionCause[] {
   tick=memoryReadTick271(pawn,tick);
   const memories=pawn.social?.memories.filter(m=>m.otherId===otherId&&memoryOffset(m,tick)!==0&&!(m.core383&&(m.kind==='chitchat'||m.kind==='deep-talk')&&pawn.traits?.includes('psychopath')))??[];
@@ -101,7 +102,7 @@ export function opinionCauses(pawn:Pawn,otherId:number,tick:number,world?:World)
     return [{kind,count:group.length,value,nextChange,label:SOCIAL_LABELS[kind],description:kind==='crashed-together'?'Arrivés ensemble dans les capsules de survie ; l’effet s’estompe pendant les derniers 30 % des vingt jours.':kind==='rescued-me'?'M’a porté jusqu’à un lit quand j’étais à terre ; l’effet s’estompe pendant les derniers 30 % des trente jours.':'Souvenir dirigé d’un échange social réel.'}];
   });
   if(world&&world.schemaVersion>=195&&world.relationships?.links.length)for(const kind of relationshipIndex(world).kinds(pawn.id,otherId)){
-    causes.push({kind:`relation-${kind}`,count:1,value:RELATIONSHIP_OPINION[kind],nextChange:Infinity,label:relationLabels[kind],description:'Lien personnel connu ; son effet n’est pas une conversation expirante.'});
+    causes.push({kind:`relation-${kind}`,count:1,value:RELATIONSHIP_OPINION[kind],nextChange:Infinity,label:OPINION_RELATION_LABELS[kind],description:'Lien personnel connu ; son effet n’est pas une conversation expirante.'});
   }
   for(const cause of romanceOpinionCauses(pawn,otherId,tick))causes.push({...cause,kind:`romance-${cause.kind}`,value:roundOpinion(cause.value)});
   // Schema 361: the trait situational opinions, between people who know each other.

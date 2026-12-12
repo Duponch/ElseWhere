@@ -6,6 +6,7 @@ import {shipCasketIntent277,validShipCasketCommand277,shipCasketActorCapable277,
 import {shipCasketSubject277,syncShipCasketPassenger277,releaseShipCasketCarry277} from './ship-casket-carry-277.ts';
 import {planShipCasketEntry277,planShipCasketRelease277} from './ship-casket-transfer-277.ts';
 import {cryptosleepTravelRefusal271} from './cryptosleep-intent-271.ts';
+import {approachLyingPatient580,lyingPatientContacts580} from './lying-patient-pickup-580.ts';
 import {allowedAreaReason} from './allowed-area-state.ts';
 import {reservedServiceCells} from './service-reservations.ts';
 import {deconstructionReserved} from './deconstruction-rules.ts';
@@ -72,7 +73,11 @@ export function processShipCasketTask277(w:World,p:Pawn,context:NeedContext):boo
  if(!o){cancel();return false;}const a=actor(o);
  const finishMedicine=()=>{if(o.kind==='human'&&o.pawn.health&&!o.pawn.health.death&&medicalCivilTick271(o.pawn.health)<w.tick)updatePawnHealth(w,o.pawn);else if(o.kind==='animal'&&o.animal.health&&!o.animal.health.death&&medicalCivilTick271(o.animal.health)<w.tick)advanceAnimalHealth(w,o.animal);};
  if(t.action==='carry'&&t.phase==='approach'){
-  p.state='moving';if(p.x!==a.x||p.z!==a.z){context.move(a,true);return true;}
+  p.state='moving';
+  // Schema 580: from a cell touching the bed of a lying patient, then lifted.
+  if(o.kind==='human'&&lyingPatientContacts580(w,o.pawn)){
+   const step=approachLyingPatient580(w,p,o.pawn,context);if(step==='unreachable'){cancel('Le patient est inaccessible.');return false;}if(step==='moving')return true;
+  }else if(p.x!==a.x||p.z!==a.z){context.move(a,true);return true;}
   if(p.moveCooldown>0||(p.motion?.end??0)>w.tick||(a.motion?.end??0)>w.tick)return true;
   finishMedicine();if(a.state!=='downed'||!shipCasketLiving277(o)){cancel();return false;}
   if(o.kind==='human'){

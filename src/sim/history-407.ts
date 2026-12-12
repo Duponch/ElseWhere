@@ -89,6 +89,17 @@ export function appendTornadoTale421(world:World):void {
   root.history407={...history,tales:[...history.tales.slice(1-HISTORIC_TALE_LIMIT_407),tale]};
 }
 
+/** Schema 580: IncidentWorker.TryExecute records the incident def's tale on
+ * a free colonist present on the map (Tale_SinglePawn); none without one. */
+export function appendIncidentTale580(world:World,def:CoreTale407,actor:Pawn|undefined):void {
+  if(Number(world.schemaVersion)<580||!actor)return;
+  const root=campaignAuthority(world),history=root.history407??emptyHistory407(0),last=history.tales.at(-1);
+  const date=history.startAbsCore+effectiveCore297(root),id=(last?.id??0)+1;
+  if(!Number.isSafeInteger(id)||!Number.isSafeInteger(date)||date<(last?.date??0))return;
+  const tale:Tale407={id,date,def,actors:[{name:actor.name,reference:`Pawn_${actor.id}`,kind:'Human'}]};
+  root.history407={...history,tales:[...history.tales.slice(1-HISTORIC_TALE_LIMIT_407),tale]};
+}
+
 export function appendInteraction407(world:World,def:CoreInteraction407,a:Pawn,b:Pawn):void {
   if(world.schemaVersion<407)return;
   const root=campaignAuthority(world),history=root.history407??emptyHistory407(0),last=history.playLog.at(-1);

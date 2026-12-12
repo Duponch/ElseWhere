@@ -10,6 +10,7 @@ import {validateApparelOwners259} from './apparel-save.ts';
 import {medicalBleed,medicalStatus,assessMedical} from './injury-state.ts';
 import {validWorldAffiliationForeignKeys259} from './world-affiliation-259.ts';
 import {validGroupMapContext} from './world-map-context-save.ts';
+import {heldRescueItemErrors580} from './prisoner-joiner-held-580.ts';
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;
 const keys=(v:Record<string,unknown>,required:string[],optional:string[]=[])=>required.every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>required.includes(k)||optional.includes(k));
 const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -38,5 +39,5 @@ export function validateRescueSite447(site:ItemStash263,root:WorldSitesValidatio
   if(!object(pile)||!object(pile.owner)||!['apparel','equipment','inventory'].includes(String(pile.owner.type))||!('pawnId'in pile.owner)||pile.owner.pawnId!==pawn.id||!int(pile.id,1,root.nextId-1)||ids.has(pile.id)){errors.push('Duplicate or unrelated held rescue possession.');continue;}
   errors.push(...validatePileRecordShape(pile,context,root.schemaVersion,tick));ids.add(pile.id);
  }
- errors.push(...validateEquipmentOwners259([pawn],items),...validateApparelOwners259([pawn],items,root.schemaVersion));return errors;
+ errors.push(...validateEquipmentOwners259([pawn],items),...validateApparelOwners259([pawn],items,root.schemaVersion),...heldRescueItemErrors580(String(q.kind),items,tick,root.schemaVersion));return errors;
 }

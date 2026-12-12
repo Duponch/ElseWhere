@@ -96,7 +96,9 @@ export function processHivePriority256(w:World,a:WildAnimal,getNav:()=>ReturnTyp
  if(!activeHiveInsect256(a)||a.confusion||a.manhunter||a.burning)return false;
  const lord=lordFor(w,a);if(!lord)return false;
  const nav=getNav(),physical=getPhysical();
- if(lord.phase!=='defend-expand'&&w.tick*10-lord.lastHarmCore>=1200){lord.phase='defend-expand';for(const member of w.wildlife?.animals??[])if(member.hive?.lordId===lord.id&&member.hiveJob?.kind==='attack'&&member.hiveJob.structure)releaseHiveMaintenance256(w,member);}
+ // Schema 580: a deep drill's assault is Core LordJob_AssaultColony (no flee,
+ // no timeout), never a Hive Lord that settles back to defending.
+ if(lord.phase!=='defend-expand'&&!lord.drillSpawned580&&w.tick*10-lord.lastHarmCore>=1200){lord.phase='defend-expand';for(const member of w.wildlife?.animals??[])if(member.hive?.lordId===lord.id&&member.hiveJob?.kind==='attack'&&member.hiveJob.structure)releaseHiveMaintenance256(w,member);}
  const hive=focus(w,a,nav,take),assault=lord.phase==='assault'||!hive,radius=lord.phase==='defend-expand'?10:40,acquire=lord.phase==='defend-expand'?30:50;
  if(lord.phase!=='defend-expand'&&a.hiveJob?.kind==='maintain')releaseHiveMaintenance256(w,a);
  const permitted=(t:LivingTarget)=>hiveFactionEnemy256(w,a,t)&&square(a,t)<=acquire*acquire&&(assault||!hive||square(hive,t)<=radius*radius);
@@ -108,7 +110,9 @@ export function processHivePriority256(w:World,a:WildAnimal,getNav:()=>ReturnTyp
   if(route){delete a.meal;delete a.predation;if(a.wander)delete a.wander.job;a.hiveJob={kind:'attack',targetId:route.targetId};a.path=route.path;a.nextDecision=w.tick+25;}
   else if(target)releaseHiveMaintenance256(w,a);
   if(!route&&assault){
-   const player=w.worldFactions?.playerFactionId,buildings=w.structures.filter(s=>s.kind!=='hidden-conduit'&&s.kind!=='insect-hive'&&s.kind!=='glow-pod'&&(s.factionId===undefined||s.factionId===player)).sort((x,y)=>square(a,x)-square(a,y));
+   // Schema 580: TrashUtility.ShouldTrashBuilding: an insect born of a
+   // drill's tunnel never trashes a building with CompCreatesInfestations.
+   const player=w.worldFactions?.playerFactionId,spareDrills=!!lord.drillSpawned580,buildings=w.structures.filter(s=>s.kind!=='hidden-conduit'&&s.kind!=='insect-hive'&&s.kind!=='glow-pod'&&!(spareDrills&&s.kind==='deep-drill')&&(s.factionId===undefined||s.factionId===player)).sort((x,y)=>square(a,x)-square(a,y));
    for(const building of buildings){const path=nav.route(a,contacts(w,building));if(!path)continue;delete a.meal;if(a.wander)delete a.wander.job;a.hiveJob={kind:'attack',targetId:building.id,structure:true};a.path=path;a.nextDecision=w.tick+25;break;}
   }
  }

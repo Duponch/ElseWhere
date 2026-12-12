@@ -30,6 +30,8 @@ export interface TradeRequest284 {
  family:TradeRequestFamily284;quantity:number;baseMarketValue:number;wealth?:TradeRequestWealth284;rewardBudget?:number;
  /** RWS has the accepted offer and the awarded choice, without generation inputs. */
  coreAccepted393?:{questId:number};
+ /** Schema 580: that accepted Core quest's own title and text. */
+ sourceQuest580?:import('./source-quest-580.ts').SourceQuest580;
  options:TradeRewardOption284[];dismissed:boolean;status:'offered'|'accepted'|'succeeded'|'expired'|'failed';
  acceptedAtCore?:number;expiresAtCore?:number;selectedOptionId?:number;
  /** Actual destruction event, retained after its temporary map/Site is gone. */

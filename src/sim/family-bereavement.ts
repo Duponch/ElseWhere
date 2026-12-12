@@ -4,7 +4,7 @@ import { campaignLivingObservers } from './campaign-people.ts';
 import { isColonist } from './affiliation.ts';
 import { captureRelationshipPeople } from './relationship-namespace.ts';
 import { relationshipIndex } from './relationship-runtime.ts';
-import { captureRelationshipIndex,closestFamilyRelation,FAMILY_DEATH_MOOD,type FamilyDeathRelation } from './relationship-state.ts';
+import { captureRelationshipIndex,closestFamilyRelation,FAMILY_DEATH_MOOD,IMPLIED_RELATIONSHIP_SCHEMA_580,type FamilyDeathRelation } from './relationship-state.ts';
 import { TICKS_PER_DAY,type Pawn,type World } from './types.ts';
 import type { MoodThought } from './mood.ts';
 
@@ -12,7 +12,10 @@ export type FamilyDeathKind=`${FamilyDeathRelation}-died`;
 export interface FamilyDeathMemory {otherId:number;kind:FamilyDeathKind;at:number;suspendedTicks?:number;banishedToDie378?:true}
 export const FAMILY_DEATH_DURATION=30*TICKS_PER_DAY,FAMILY_DEATH_LIMIT=10;
 export const FAMILY_DEATH_LABELS:Readonly<Record<FamilyDeathKind,string>>=Object.freeze({
-  'parent-died':'parent','child-died':'enfant','sibling-died':'fratrie','lover-died':'partenaire','fiance-died':'fianc??e','spouse-died':'conjoint',
+  'parent-died':'parent','child-died':'enfant','sibling-died':'fratrie','lover-died':'partenaire','fiance-died':'fiancé·e','spouse-died':'conjoint',
+  // Schema 580: Core's implied blood relations (the seven distant ones share MyKinDied).
+  'half-sibling-died':'demi-frère ou demi-sœur','grandparent-died':'grand-parent','grandchild-died':'petit-enfant','nephew-or-niece-died':'neveu ou nièce',
+  'uncle-or-aunt-died':'oncle ou tante','cousin-died':'cousin·e','kin-died':'parent éloigné',
 });
 export const familyDeathOffset=(kind:FamilyDeathKind):number=>FAMILY_DEATH_MOOD[kind.slice(0,-5) as FamilyDeathRelation];
 export function expireFamilyBereavement(pawn:Pawn,tick:number):void {
@@ -27,7 +30,7 @@ export function notifyFamilyDeath(world:World,deceased:Pawn):void {
   if(world.schemaVersion<195||!world.relationships?.links.length||deceased.state!=='dead'||!deceased.health?.death)return;
   const owners=captureHumanOwners(world);if(owners.byId.get(deceased.id)?.pawn!==deceased)return;
   const deathAt=deceased.health.death.tick,links=world.relationships.links;
-  const index=links.some(link=>link.recordedAt>deathAt)?captureRelationshipIndex({links:links.filter(link=>link.recordedAt<=deathAt)}):relationshipIndex(world);
+  const index=links.some(link=>link.recordedAt>deathAt)?captureRelationshipIndex({links:links.filter(link=>link.recordedAt<=deathAt)},{implied580:Number(world.schemaVersion)>=IMPLIED_RELATIONSHIP_SCHEMA_580}):relationshipIndex(world);
   for(const {pawn:p} of campaignLivingObservers(world)){
     if(p===deceased||!isColonist(p)||p.prisoner||p.visitor||p.state==='dead')continue;
     expireFamilyBereavement(p,world.tick);

@@ -10,6 +10,25 @@ import type {AncientRect256} from './local-ancient-placement-256.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
 
 export const ESCAPE_SHIP_SEED_419=860042045;
+/** From this schema, newly generated escape ships use Core's own layout. */
+export const ESCAPE_SHIP_CORE_LAYOUT_SCHEMA_580=580;
+/** SymbolResolver_Ship_Pregen, in spawn order: offset from CenterCell+(-1,0,-3)
+ * and rotation (0 N, 1 E, 2 S, 3 W). Caskets lie in rows two cells apart,
+ * turned West or East with their head on a 2×6 beam, so every interaction
+ * cell (one cell beside the foot) stays free. */
+const SHIP_PREGEN_580:readonly (readonly [ShipPartKind298,number,number,Orientation])[]=[
+  ['ship-reactor',0,0,0],
+  ['ship-beam',0,12,0],['ship-beam',0,6,0],['ship-beam',-4,-2,0],['ship-beam',4,-2,0],['ship-beam',0,-7,0],
+  ['ship-sensors',0,16,0],['ship-computer',2,-7,0],
+  ['ship-cryptosleep-casket',-1,15,3],['ship-cryptosleep-casket',-1,13,3],['ship-cryptosleep-casket',-1,11,3],
+  ['ship-cryptosleep-casket',-1,9,3],['ship-cryptosleep-casket',-1,7,3],['ship-cryptosleep-casket',-1,5,3],
+  ['ship-cryptosleep-casket',-4,2,0],['ship-cryptosleep-casket',-5,1,3],
+  ['ship-cryptosleep-casket',2,15,1],['ship-cryptosleep-casket',2,13,1],['ship-cryptosleep-casket',2,11,1],
+  ['ship-cryptosleep-casket',2,9,1],['ship-cryptosleep-casket',2,7,1],['ship-cryptosleep-casket',2,5,1],
+  ['ship-cryptosleep-casket',5,2,0],['ship-cryptosleep-casket',6,1,1],
+  ['ship-engine',-6,-3,0],['ship-engine',7,-3,0],['ship-engine',3,-11,0],['ship-engine',-2,-11,0],
+  ['ship-cryptosleep-casket',-1,-8,3],['ship-cryptosleep-casket',-1,-6,3],
+];
 const intersects=(a:AncientRect256,b:AncientRect256)=>a.minX<=b.maxX&&b.minX<=a.maxX&&a.minZ<=b.maxZ&&b.minZ<=a.maxZ;
 
 /** GenStep_EscapeShip uses an accessible unroofed center and a rectangular
@@ -39,16 +58,31 @@ export function generateEscapeShip419(w:World,usedRects:AncientRect256[],draw:Wo
     const i=z*width+x,tile=w.tiles[i]!,terrain=dryTerrain413[tile.terrain];
     if(terrain&&!reach.physical.heavy(i)){w.tiles[i]={...tile,terrain};markTerrainCellChanged(w.tiles,i);}
   }
-  const left=storage.minX+Math.floor(shipWidth/2),top=storage.minZ+Math.floor((shipHeight-24)/2);
-  const add=(kind:ShipPartKind298,x:number,z:number,orientation:Orientation=0):Structure=>{
-    const offset=shipPartRect298({kind,x:0,z:0,orientation});
-    const s:Structure={id:w.nextId++,kind,x:left+x-offset.x,z:top+z-offset.z,orientation,footprint:'standard',
+  const spawn=(kind:ShipPartKind298,x:number,z:number,orientation:Orientation):Structure=>{
+    const s:Structure={id:w.nextId++,kind,x,z,orientation,footprint:'standard',
       material:'steel',power:newPowerState(kind),
       ...kind==='ship-cryptosleep-casket'?{shipCryptosleep277:newShipCasketHolder277(w.tick)}:{}};
     w.structures.push(s);
     return s;
   };
-  // Elsewhere's own connected layout. Core Ship_Pregen supplies the counts.
+  if(Number(w.schemaVersion)>=ESCAPE_SHIP_CORE_LAYOUT_SCHEMA_580){
+    // Ship_Core contracts the rect by 2, which keeps its CenterCell, then
+    // Ship_Pregen spawns its thirty parts at CenterCell+(-1,0,-3)+offset.
+    const cx=storage.minX+Math.floor(shipWidth/2)-1,cz=storage.minZ+Math.floor(shipHeight/2)-3;
+    let reactor:Structure|undefined;
+    for(const [kind,x,z,orientation] of SHIP_PREGEN_580){const s=spawn(kind,cx+x,cz+z,orientation);if(kind==='ship-reactor')reactor=s;}
+    usedRects.push(storage);
+    return {storage,reactorId:reactor!.id};
+  }
+  const left=storage.minX+Math.floor(shipWidth/2),top=storage.minZ+Math.floor((shipHeight-24)/2);
+  const add=(kind:ShipPartKind298,x:number,z:number,orientation:Orientation=0):Structure=>{
+    const offset=shipPartRect298({kind,x:0,z:0,orientation});
+    return spawn(kind,left+x-offset.x,top+z-offset.z,orientation);
+  };
+  // Before schema 580: Elsewhere's own connected layout, with Core's counts
+  // only. Its caskets touch each other and no head lies on a beam, so 17 of
+  // 18 interaction cells are taken. Ship maps generated before 580 keep it:
+  // the player can still deconstruct caskets to free their cells.
   for(const z of [0,6,12,18])add('ship-beam',0,z);
   add('ship-beam',2,9,1);
   const reactor=add('ship-reactor',-6,7);

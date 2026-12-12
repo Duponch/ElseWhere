@@ -2,10 +2,11 @@ import {startingNameLabel} from '../sim/starting-name-bank.ts';
 import type {StartingCandidateDescriptor} from '../sim/starting-candidates.ts';
 import type {StartingSocialRelation} from '../sim/starting-social-preview.ts';
 import type {RelationshipViewKind} from '../sim/relationship-state.ts';
+import {IMPLIED_RELATION_LABELS_580} from '../sim/relationship-labels-580.ts';
 
 export const STARTING_RELATION_LABELS:Readonly<Record<RelationshipViewKind,string>>={
  parent:'Parent',child:'Enfant',sibling:'Fratrie',lover:'Partenaire',fiance:'Fiancé·e',spouse:'Conjoint',
- 'ex-lover':'Ancien partenaire','ex-spouse':'Ancien conjoint',
+ 'ex-lover':'Ancien partenaire','ex-spouse':'Ancien conjoint',...IMPLIED_RELATION_LABELS_580,
 };
 
 /** Reordering leaves IDs unchanged. Show an unsent local rename immediately. */

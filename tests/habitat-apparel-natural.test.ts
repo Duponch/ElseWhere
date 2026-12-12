@@ -58,7 +58,13 @@ function lightLeather(world: World): number {
 
 /** Hunt only healthy, nearby hares and let the existing butcher table convert
  * their real corpses. This is deliberately a player decision, not wildlife or
- * material preparation. */
+ * material preparation. The species filter belongs to that decision: the
+ * player's butchery accounting only counts hare corpses and light leather, and
+ * Core warns the player that some species very likely take revenge when harmed
+ * (Thrumbo manhunterOnDamageChance 1, scaled by the hunter's stealth;
+ * Designator_Hunt "MessageAnimalsGoPsychoHunted"). Without it, every hare
+ * being asleep when the 23rd raid began, the nearest idle animal was a passing
+ * thrumbo: the hunt provoked it and it downed the four revolver-armed colonists. */
 function acquireLeather(world: World, journal: Checkpoint['journal']): void {
   const actionableTarget = world.hunting?.targets.some(id => world.wildlife?.animals.some(animal => animal.id === id && animal.state !== 'dead' && !animal.health?.death));
   if (lightLeather(world) >= 45 || !world.wildlife || actionableTarget || world.pawns.some(pawn => pawn.hunting)) return;
@@ -66,7 +72,7 @@ function acquireLeather(world: World, journal: Checkpoint['journal']): void {
   if (!hunter) return;
   const distance = (cell: Cell) => (cell.x - hunter.x) ** 2 + (cell.z - hunter.z) ** 2;
   const target = world.wildlife.animals
-    .filter(animal => (animal.state === 'idle' || animal.state === 'moving') && !animal.health?.death && !animal.flee && !animal.threat && !animal.retaliation && distance(animal) <= 35 ** 2 && !world.pawns.some(pawn => pawn !== hunter && (pawn.x - animal.x) ** 2 + (pawn.z - animal.z) ** 2 < 9))
+    .filter(animal => animal.species === 'hare' && (animal.state === 'idle' || animal.state === 'moving') && !animal.health?.death && !animal.flee && !animal.threat && !animal.retaliation && distance(animal) <= 35 ** 2 && !world.pawns.some(pawn => pawn !== hunter && (pawn.x - animal.x) ** 2 + (pawn.z - animal.z) ** 2 < 9))
     .sort((left, right) => distance(left) - distance(right) || left.id - right.id)[0];
   if (!target || world.hunting?.targets.includes(target.id)) return;
   if (hunter.priorities.hunt !== 1) {

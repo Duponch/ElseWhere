@@ -93,13 +93,15 @@ interface DifficultyValues347 {
   colonistMoodOffset:number;playerPawnInfectionChanceFactor:number;foodPoisonChanceFactor:number;
   enemyDeathOnDownedChanceFactor:number;researchSpeedFactor:number;cropYieldFactor:number;mineYieldFactor:number;
   adaptationGrowthRateFactorOverZero:number;scariaRotChance:number;enemyReproductionRateFactor:number;
+  /** Schema 580: StorytellerComp_DeepDrillInfestation divides its 20-day MTB by it. */
+  deepDrillInfestationChanceFactor:number;
 }
 const MEDIUM:Readonly<DifficultyValues347>=Object.freeze({colonistMoodOffset:5,playerPawnInfectionChanceFactor:.75,foodPoisonChanceFactor:.75,
-  enemyDeathOnDownedChanceFactor:1,researchSpeedFactor:1,cropYieldFactor:1,mineYieldFactor:1,adaptationGrowthRateFactorOverZero:.75,scariaRotChance:.333,enemyReproductionRateFactor:.5});
+  enemyDeathOnDownedChanceFactor:1,researchSpeedFactor:1,cropYieldFactor:1,mineYieldFactor:1,adaptationGrowthRateFactorOverZero:.75,scariaRotChance:.333,enemyReproductionRateFactor:.5,deepDrillInfestationChanceFactor:.75});
 const EASY:Readonly<DifficultyValues347>=Object.freeze({colonistMoodOffset:10,playerPawnInfectionChanceFactor:.5,foodPoisonChanceFactor:.5,
-  enemyDeathOnDownedChanceFactor:.9,researchSpeedFactor:1.2,cropYieldFactor:1.2,mineYieldFactor:1.2,adaptationGrowthRateFactorOverZero:.25,scariaRotChance:0,enemyReproductionRateFactor:.15});
+  enemyDeathOnDownedChanceFactor:.9,researchSpeedFactor:1.2,cropYieldFactor:1.2,mineYieldFactor:1.2,adaptationGrowthRateFactorOverZero:.25,scariaRotChance:0,enemyReproductionRateFactor:.15,deepDrillInfestationChanceFactor:.25});
 const ROUGH:Readonly<DifficultyValues347>=Object.freeze({colonistMoodOffset:0,playerPawnInfectionChanceFactor:1,foodPoisonChanceFactor:1,
-  enemyDeathOnDownedChanceFactor:1,researchSpeedFactor:1,cropYieldFactor:1,mineYieldFactor:1,adaptationGrowthRateFactorOverZero:1,scariaRotChance:.6,enemyReproductionRateFactor:1});
+  enemyDeathOnDownedChanceFactor:1,researchSpeedFactor:1,cropYieldFactor:1,mineYieldFactor:1,adaptationGrowthRateFactorOverZero:1,scariaRotChance:.6,enemyReproductionRateFactor:1,deepDrillInfestationChanceFactor:1});
 /** The profile's difficulty values; undefined without a creation profile
  * (historical camps keep their own neutral rules). */
 export function difficultyValues347(world:ProfileWorld):Readonly<DifficultyValues347>|undefined {
@@ -127,6 +129,8 @@ export const profileInfectionFactor347=(world:ProfileWorld):number=>difficultyVa
 export const foodPoisonFactor347=(world:ProfileWorld):number=>difficultyValues347(world)?.foodPoisonChanceFactor??1;
 /** Core scariaRotChance; undefined without a profile (no current difficulty). */
 export const scariaRotChance347=(world:ProfileWorld):number|undefined=>difficultyValues347(world)?.scariaRotChance;
+/** Core deepDrillInfestationChanceFactor (schema 580); 0 (never) without a profile. */
+export const deepDrillInfestationFactor580=(world:ProfileWorld):number=>difficultyValues347(world)?.deepDrillInfestationChanceFactor??0;
 /** Core enemyDeathOnDownedChanceFactor; 1 without a profile. */
 export const enemyDeathOnDownedFactor347=(world:ProfileWorld):number=>difficultyValues347(world)?.enemyDeathOnDownedChanceFactor??1;
 /** Core ResearchManager.ResearchPerformed: researchSpeedFactor. */
