@@ -88,4 +88,4 @@ Yes n’a ni pillard ni feu : les nouvelles règles n’y coûtent que leurs gar
 
 ## Publication
 
-Publication à venir après le commit du lot.
+Publié le 12 décembre : commit `74227eec2`, déploiement Cloudflare `6f91c9a8` à la place de `73845b24` (copie propre par `git archive`, typage et build Pages verts), 80 contrôles d’octets identiques.
