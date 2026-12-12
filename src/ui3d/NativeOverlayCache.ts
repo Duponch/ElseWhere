@@ -104,6 +104,9 @@ export class NativeOverlayCache {
   private previouslyAnimated = false;
   private drawing = false;
   private disposed = false;
+  private overlayOpacity = 1;
+  /** The composite pipeline exists (drawn once, invisibly, even while the overlay is hidden). */
+  private compositePrepared = false;
   private cacheRenders = 0;
   private fullCaptures = 0;
   private partialCaptures = 0;
@@ -131,6 +134,18 @@ export class NativeOverlayCache {
   }
 
   invalidate(): void { this.dirty = true; }
+
+  /** GPU premultiplied opacity fade used solely during the intro HUD reveal.
+   * Zero extra passes; at 1.0 this is bit-for-bit identical to the ordinary composite.
+   * At 0 the cache keeps capturing (so the reveal never pays a first full capture)
+   * and the composite is skipped, except one invisible draw that builds its pipeline. */
+  setOverlayOpacity(alpha: number): void {
+    const clamped = Math.max(0, Math.min(1, alpha));
+    if (this.overlayOpacity === clamped) return;
+    this.overlayOpacity = clamped;
+    this.material.color.setScalar(clamped);
+    this.material.opacity = clamped;
+  }
 
   draw(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.Camera, revision: number, animated: boolean, damage?: NativeOverlayDamage): void {
     if (this.disposed || this.drawing || !renderer.initialized) return;
@@ -246,10 +261,13 @@ export class NativeOverlayCache {
       // Never clear the world depth or color. The composite neither tests nor
       // writes depth and blends its retained premultiplied linear RGBA.
       const compositeStart = performance.now(), compositeDraws = renderer.info.render.drawCalls;
-      renderer.render(this.compositeScene, this.compositeCamera);
+      if (this.overlayOpacity > 0 || !this.compositePrepared) {
+        renderer.render(this.compositeScene, this.compositeCamera);
+        this.compositePrepared = true;
+        if (this.overlayOpacity > 0) this.composites++;
+      }
       this.compositeCPUms = performance.now() - compositeStart;
       this.compositeDrawcalls = renderer.info.render.drawCalls - compositeDraws;
-      this.composites++;
       this.previouslyAnimated = animated;
     } catch (error) {
       this.dirty = true;

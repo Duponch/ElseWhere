@@ -14,6 +14,9 @@ const DAY_GROUND = new Color(0xd4d1be), NIGHT_GROUND = new Color(0x889bab);
 const CASTER_HEIGHT = WORLD_SCALE.treeMaxHeight + 2;
 const PADDING = CASTER_HEIGHT + 2;
 const MAX_ANGLE = Math.PI / 2 - 1e-4;
+/** Night bedroom of the intro cinematic: the hemisphere fill that remains in the room
+ * and on the diorama, and the extra power of the two globes, at full night weight. */
+const NIGHT_ROOM_FILL = .09, NIGHT_MAP_FILL = .5, NIGHT_GLOBE_GAIN = .3, NIGHT_ROOM_GLOBE_GAIN = 1.5;
 const SIGNS = [-1, 1] as const;
 type ShadowWithNode = PointLight['shadow'] & { shadowNode: ReturnType<typeof shadow> };
 
@@ -57,6 +60,8 @@ export class RoomLighting {
   private sunPower = 0;
   private moonPower = 0;
   private ambientPower = 0;
+  /** 0 = ordinary lighting; 1 = night bedroom lit by the globes alone (intro only). */
+  private night = 0;
   private readonly lastSample: DaylightSample = { x: 0, y: 0, z: 0, daylight: 0, warmth: 0, sunlight: 0, moonlight: 0 };
   private lastSpan = 0;
   private hasSample = false;
@@ -97,11 +102,35 @@ export class RoomLighting {
     const next = parseLightingSettings(settings);
     if (next.sun === this.settings.sun && next.moon === this.settings.moon && next.ambient === this.settings.ambient) return;
     this.settings = next;
-    this.sun.intensity = this.roomSun.intensity = this.sunPower * next.sun;
-    this.moon.intensity = this.roomMoon.intensity = this.moonPower * next.moon;
-    this.ambient.intensity = this.roomAmbient.intensity = this.ambientPower * next.ambient;
+    this.applyIntensities();
     this.selectShadowSource(this.sun.position, this.moon.position);
     this.version++;
+  }
+
+  /** Intro cinematic only: weight of the night bedroom. The hemisphere fill almost
+   * vanishes from the room and halves on the diorama; the two globes, already
+   * attenuated with distance, become the light of the scene. Only intensities change
+   * (same lights, same shaders); 0 restores the ordinary values exactly. */
+  setNight(amount: number): boolean {
+    if (this.disposed) return false;
+    const next = Math.max(0, Math.min(1, Number.isFinite(amount) ? amount : 0));
+    if (next === this.night) return false;
+    this.night = next;
+    this.applyIntensities();
+    this.version++;
+    return true;
+  }
+
+  get nightWeight(): number { return this.night; }
+
+  private applyIntensities(): void {
+    const n = this.night, settings = this.settings;
+    const globe = 1 + NIGHT_GLOBE_GAIN * n, roomGlobe = 1 + NIGHT_ROOM_GLOBE_GAIN * n;
+    const sun = this.sunPower * settings.sun, moon = this.moonPower * settings.moon, fill = this.ambientPower * settings.ambient;
+    this.sun.intensity = sun * globe; this.roomSun.intensity = sun * roomGlobe;
+    this.moon.intensity = moon * globe; this.roomMoon.intensity = moon * roomGlobe;
+    this.ambient.intensity = fill * (1 - (1 - NIGHT_MAP_FILL) * n);
+    this.roomAmbient.intensity = fill * (1 - (1 - NIGHT_ROOM_FILL) * n);
   }
 
   setShadowSettings(settings: ShadowSettings): void {
@@ -160,8 +189,9 @@ export class RoomLighting {
     this.sunPower = (.65 + altitude * 1.35) * Math.max(sample.sunlight, .12 * daylight) * sunDistanceSq;
     this.moonPower = .43 * Math.max(Math.min(1, sample.moonlight / .22), .10 * (1 - daylight)) * moonDistanceSq;
     this.ambientPower = .82 + .83 * daylight;
-    const sunIntensity = this.sunPower * this.settings.sun, moonIntensity = this.moonPower * this.settings.moon;
-    const ambientIntensity = this.ambientPower * this.settings.ambient;
+    const n = this.night;
+    const sunIntensity = this.sunPower * this.settings.sun * (1 + NIGHT_GLOBE_GAIN * n), moonIntensity = this.moonPower * this.settings.moon * (1 + NIGHT_GLOBE_GAIN * n);
+    const ambientIntensity = this.ambientPower * this.settings.ambient * (1 - (1 - NIGHT_MAP_FILL) * n);
     this.sunColor.copy(SUN).lerp(DUSK, sample.warmth * .65);
     this.skyColor.copy(NIGHT_SKY).lerp(DAY_SKY, daylight);
     this.groundColor.copy(NIGHT_GROUND).lerp(DAY_GROUND, daylight);
@@ -178,9 +208,7 @@ export class RoomLighting {
     }
     this.sun.position.copy(sunPos); this.moon.position.copy(moonPos);
     this.roomSun.position.copy(sunPos); this.roomMoon.position.copy(moonPos);
-    this.sun.intensity = this.roomSun.intensity = sunIntensity;
-    this.moon.intensity = this.roomMoon.intensity = moonIntensity;
-    this.ambient.intensity = this.roomAmbient.intensity = ambientIntensity;
+    this.applyIntensities();
     this.sun.color.copy(this.sunColor); this.roomSun.color.copy(this.sunColor);
     this.moon.color.copy(MOON); this.roomMoon.color.copy(MOON);
     this.ambient.color.copy(this.skyColor); this.roomAmbient.color.copy(this.skyColor);

@@ -106,7 +106,7 @@ import {toolCabinetInspection355} from './ui/tool-cabinet-inspection-355';
 import { createCommercialUI } from './ui/commercial-panel';
 import {appearanceOf} from './sim/pawn-appearance';
 import {humanLimbVisualMask} from './render/human-anatomy-presentation';
-import {portraitDataUrl,portraitExpressionOf,setPortraitPersonalizedTextures} from './ui/pawn-portrait';
+import {portraitDataUrl,portraitExpressionOf,prewarmPortraitFaces,setPortraitPersonalizedTextures} from './ui/pawn-portrait';
 import {updatePawnAppearanceInspection} from './ui/pawn-appearance-inspection';
 import {pawnBaseColor} from './render/pawn-appearance-shape';
 import { createColonyEconomyUI } from './ui/colony-economy';
@@ -562,6 +562,26 @@ function confirmedFoodReadability():FoodReadability|undefined {
   return latestFoodReadability??=captureFoodReadability(snapshot,{pileVisible:p=>knownPile256(snapshot!,p),structureVisible:s=>knownBuilding256(snapshot!,s)});
 }
 let guideAfterStartingArrival=false;
+let introCinematicActive=false;
+const forceIntroParam=params.get('intro')==='1';
+const disableIntroParam=params.get('intro')==='0';
+function shouldPlayIntroCinematic(isNewColony:boolean):boolean {
+  if(disableIntroParam)return false;
+  if(forceIntroParam)return true;
+  if(!isNewColony||params.has('e2e')||diagnosticStart)return false;
+  if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)return false;
+  return true;
+}
+function applyIntroHudOpacity(opacity:number):void {
+  nativeUi?.setIntroHudOpacity(opacity);
+  if(!nativeMode){
+    const clamped=String(Math.max(0,Math.min(1,opacity)));
+    for(const child of shell.children){
+      if(child.id==='viewport')continue;
+      (child as HTMLElement).style.opacity=clamped;
+    }
+  }
+}
 /** Native advice card: interface state only, never written into a World. */
 const guidanceSession=createGuidanceCardSession();
 let nativeGuidance:NativeGuidanceCard|undefined,nativeGuidanceSync:((force?:boolean)=>void)|undefined;
@@ -1209,7 +1229,7 @@ if(nativeMode){
   const guidance=createNativeGuidance(nativeUi.art,nativeUi.anchors,{session:guidanceSession,learning:()=>firstGesturesLearning,world:()=>snapshot,
     // Core TutorialMode: adaptive training is off and the readout stays empty; the
     // card and its first steps wait until the tutorial ends.
-    blocked:()=>frontMenu.isOpen()||replacingWorld||!!launchProgress||!!tutorialLessons?.active,sections:world=>readFirstDayGuide(world,confirmedFoodReadability()),now:()=>performance.now(),
+    blocked:()=>frontMenu.isOpen()||replacingWorld||!!launchProgress||!!tutorialLessons?.active||introCinematicActive,sections:world=>readFirstDayGuide(world,confirmedFoodReadability()),now:()=>performance.now(),
     openHelp,guide:action=>{void attempt(()=>performNativeGuideAction(action));},invalidate:()=>nativeUi?.invalidate(),
     concepts:()=>learningRuntime?.helper.shown??[],markConcept:id=>learningRuntime?.helper.markLearned(id),
     afterSync:()=>{if(nativeGuidance&&nativeGuidance.reservedHeight!==appliedGuidanceReserve)applyNativeHudViewport();syncNativeHighlights();}});
@@ -1420,7 +1440,7 @@ const frontOptions:FrontMenuOptions = {
   getMusicVolume: () => musicVolume,
   onMusicVolumeChange: setMusicVolume,
   onStart: async draft => {
-    await replaceColony(() => session.create(draft.seed, draft.size, 'crashlanded',draft.site,draft.startingParty,draft.startingWorld));
+    await replaceColony(() => session.create(draft.seed, draft.size, 'crashlanded',draft.site,draft.startingParty,draft.startingWorld), undefined, true);
     guideAfterStartingArrival=!!snapshot?.startingArrival&&snapshot.startingArrival.phase!=='opened';
     guidanceSession.newColony();
     learningReadout.open=!guideAfterStartingArrival;syncFirstDayGuide();
@@ -1709,7 +1729,9 @@ async function switchPanelInner(panel: Panel, preserveTool: boolean): Promise<vo
   }
   setPanel(panel, preserveTool);
 }
-async function replaceColony(action: () => Promise<void>,confirmedDraft?:WorldCreationTicket256): Promise<void> {
+async function replaceColony(action: () => Promise<void>,confirmedDraft?:WorldCreationTicket256,isNewColony=!!confirmedDraft): Promise<void> {
+  renderer?.stopIntroCinematic();
+  if(introCinematicActive){introCinematicActive=false;applyIntroHudOpacity(1);}
   mortarTarget404=undefined;utilityTarget416=undefined;
   cancelNativeOrderPage();nativeWindows.clear();nativeBaseInspector=nativeBaseTab=null;
   firstGesturesLearning?.cancelPending();
@@ -1730,10 +1752,45 @@ async function replaceColony(action: () => Promise<void>,confirmedDraft?:WorldCr
     // A created colony opens the advice card after its pods; a loaded one keeps a tab.
     if(confirmedDraft)guidanceSession.newColony();else guidanceSession.loadedColony();
     learningRuntime?.levelLoaded();
-    if(snapshot)startingArrivalUI.update(snapshot,currentSpeed);
+    if(snapshot&&!introCinematicActive)startingArrivalUI.update(snapshot,currentSpeed);
     clearSelection(); setPanel(campaignOnly?'world':null); frontMenu.hide();
-    if (snapshot?.pawns[0]) renderer?.focusPawn(snapshot.pawns[0].id);
-    else if(snapshot?.startingArrival&&snapshot.startingArrival.phase!=='opened')renderer?.focusCell(snapshot.startingArrival.pods[0]!.cell);
+    const wantIntro=shouldPlayIntroCinematic(isNewColony)
+      &&!!renderer&&!!snapshot&&snapshot.tick===0
+      &&snapshot.startingArrival?.phase==='incoming'&&snapshot.startingArrival.pods.length>0;
+    let introStarted=false;
+    if(wantIntro&&renderer&&snapshot){
+      const expectedGeneration=session.generation;
+      introCinematicActive=true;
+      applyIntroHudOpacity(0);
+      // The colonist bar first appears right after the cinematic: build its portrait mesh now.
+      prewarmPortraitFaces();
+      introStarted=await renderer.startIntroCinematic({
+        overlayHost:document.querySelector<HTMLElement>('#app'),
+        isSoundEnabled:()=>soundEnabled,
+        getSoundVolume:()=>soundVolume,
+        onHudOpacity:opacity=>{if(session.generation===expectedGeneration)applyIntroHudOpacity(opacity);},
+        onPreUnpause:()=>{
+          if(session.generation!==expectedGeneration||replacingWorld||frontMenu.isOpen())return;
+          if(currentSpeed===0)void attempt(()=>changeSpeed(1));
+        },
+        onHandoffToSimulation:()=>{
+          if(session.generation!==expectedGeneration||replacingWorld||frontMenu.isOpen())return;
+          if(currentSpeed===0)void attempt(()=>changeSpeed(1));
+        },
+        onComplete:()=>{
+          if(session.generation!==expectedGeneration)return;
+          introCinematicActive=false;
+          applyIntroHudOpacity(1);
+          if(snapshot)startingArrivalUI.update(snapshot,currentSpeed);
+          refreshNativeUi();
+        },
+      });
+      if(!introStarted){introCinematicActive=false;applyIntroHudOpacity(1);}
+    }
+    if(!introStarted){
+      if (snapshot?.pawns[0]) renderer?.focusPawn(snapshot.pawns[0].id);
+      else if(snapshot?.startingArrival&&snapshot.startingArrival.phase!=='opened')renderer?.focusCell(snapshot.startingArrival.pods[0]!.cell);
+    }
   } catch (error) {
     // A validated checkpoint already acknowledged by GameSession is not a
     // refused creation. Do not send the player back to the consumed draft
@@ -2931,7 +2988,8 @@ function renderState() {
     if (!entries.length) el('journal-items').textContent = 'Trois survivants. Une nouvelle histoire.';
   }
   statusAlerts.update(world,food);
-  startingArrivalUI.update(world,currentSpeed);
+  if(introCinematicActive)startingArrivalUI.reset();
+  else startingArrivalUI.update(world,currentSpeed);
   syncFirstDayGuide();
   economyUI.update(world);arrivalUI.update(world);questUI.update(world);raidUI.update(world);heatwaveUI.update(world);flashstormUI.update(world);solarFlareUI.update(world);weatherConditionUI.update(world);shortCircuitUI.update(world);tradeUI.update(world);orbitalUI.update(world);
 }
@@ -3400,6 +3458,7 @@ document.addEventListener('keydown', event => {
   if(worldControl&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();void attempt(save);return;}
   if(worldControl&&event.key==='Escape'){event.preventDefault();void attempt(()=>switchPanel(null));return;}
   if(worldControl)return;
+  if(introCinematicActive)return;
   if (event.target instanceof HTMLElement && (event.target.matches('input, select, textarea') || event.target.isContentEditable)) return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); void attempt(save); return; }
   if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -3799,6 +3858,13 @@ async function start() {
   if (import.meta.env.DEV && params.has('e2e')) Object.defineProperty(window, '__lisiere', { value: {
     get world() { return structuredClone(snapshot); }, get tick() { return campaignState()?.tick ?? 0; }, get campaign() { const state=campaignState();return state?structuredClone(campaignUIFacts(state)):undefined; },get hasActiveMap(){return client.hasActiveMap;}, get backend() { return renderer?.backend; },
     get nativeUi(){return nativeUi?.diagnostics();},
+    get intro(){return renderer?.introState??null;},
+    skipIntro:()=>{renderer?.stopIntroCinematic();},
+    // Diagnostics only: 0 freezes the intro clock; seekIntro steps it forward deterministically.
+    get introTimeScale(){return renderer?.introTimeScale??1;},
+    set introTimeScale(value:number){if(renderer)renderer.introTimeScale=Math.max(0,Number(value)||0);},
+    seekIntro:(seconds:number)=>{renderer?.seekIntroForDiagnostics(seconds);return renderer?.introState??null;},
+    saveNow:()=>attempt(save),loadNow:()=>attempt(()=>load()),
     get renderStats(){return renderer?{...renderer.stats}:undefined;},get speed(){return currentSpeed;},
     get busy(){return session.busy||replacingWorld||graphicsRecovering;},
     get audio() { return { loadedCount: audio.loadedCount, availableSounds: audio.availableSounds, decodedMemory: audio.decodedMemory, music: music.diagnostics }; },
@@ -3821,8 +3887,8 @@ async function start() {
     const scenario=params.get('scenario')!;
     if(!Object.hasOwn(SCENARIOS,scenario))throw new Error('Scénario inconnu dans cette adresse.');
     el<HTMLSelectElement>('world-scenario').value=scenario; updateScenarioDescription();
-    await replaceColony(() => session.create(seed,[32,...MAP_SIZE_PRESETS].includes(size)?size:DEFAULT_MAP_SIZE,scenario as ScenarioId));
-    await changeSpeed(1);
+    await replaceColony(() => session.create(seed,[32,...MAP_SIZE_PRESETS].includes(size)?size:DEFAULT_MAP_SIZE,scenario as ScenarioId), undefined, true);
+    if(!introCinematicActive)await changeSpeed(1);
   } catch(error) { frontMenu.showError(error instanceof Error?error.message:String(error)); }
   finally { frontMenu.setBusy(false); syncStorageButtons(); }
 }

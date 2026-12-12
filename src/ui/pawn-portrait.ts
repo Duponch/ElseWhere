@@ -226,3 +226,7 @@ export function portraitDataUrl(appearance: PawnAppearance, look: ApparelLook, w
 }
 
 export function portraitCacheSize(): number { return cache.size; }
+
+/** Extract the authored pawn mesh used by every portrait (tens of milliseconds, once) ahead
+ * of the first colonist bar, e.g. behind the opening cinematic's setup. */
+export function prewarmPortraitFaces(): void { faces(); }

@@ -167,8 +167,9 @@ export class RoomLayer {
     this.sunCenter.copy(this.sun.position).add(this.local.fromArray(orbit.sun.center));
     this.moonCenter.copy(this.moon.position).add(this.local.fromArray(orbit.moon.center));
     const changed = this.lighting.sync(this.sunCenter, this.moonCenter, sample, this.span, refreshShadow);
-    const sun = sample.daylight * 1.15 * this.lightingSettings.sun;
-    const moon = (1 - sample.daylight) * .72 * this.lightingSettings.moon;
+    const glowGain = 1 + .7 * this.lighting.nightWeight;
+    const sun = sample.daylight * 1.15 * this.lightingSettings.sun * glowGain;
+    const moon = (1 - sample.daylight) * .72 * this.lightingSettings.moon * glowGain;
     if (this.sunGlow.value !== sun || this.moonGlow.value !== moon) {
       this.sunGlow.value = sun; this.moonGlow.value = moon; this.artVersion++;
     }
@@ -184,6 +185,23 @@ export class RoomLayer {
 
   private currentVersion = 0;
   private lightingVersion = 0;
+
+  /** Intro cinematic: night bedroom weight (see RoomLighting.setNight). The bulbs'
+   * emissive glow follows it; the next present() re-evaluates the displayed sample. */
+  setIntroNight(amount: number): void {
+    if (this.disposed || !this.lighting.setNight(amount)) return;
+    this.displayedSample.x = NaN;
+    this.artVersion++;
+  }
+
+  /** Centre of the globe that currently lights the room (the brighter bulb), after
+   * the last present(); null before the first one. */
+  brightGlobe(out: Vector3): 'sun' | 'moon' | null {
+    if (this.disposed || !this.geometry || Number.isNaN(this.displayedSample.x)) return null;
+    const sun = this.sunGlow.value >= this.moonGlow.value;
+    out.copy(sun ? this.sunCenter : this.moonCenter);
+    return sun ? 'sun' : 'moon';
+  }
 
   private invalidateStaticCommands(): void {
     this.staticGroup.needsUpdate = true;

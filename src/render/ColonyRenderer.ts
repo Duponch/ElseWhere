@@ -171,7 +171,7 @@ export class ColonyRenderer extends SceneRenderCore {
     dom.bind(this);this.mapLabels=dom.labels();this.scene.add(this.mapLabels.mesh);
     try {    this.selectionInput=new PawnSelectionInput(this.renderer.domElement,{
       rectangle:this.createSelectionRectanglePort(),
-      enabled:()=>this.tool==='select'&&!document.querySelector('dialog[open]'),
+      enabled:()=>!this.introActive&&this.tool==='select'&&!document.querySelector('dialog[open]'),
       pawns:()=>this.screenPawns(),select:gesture=>this.onSelection(gesture),
       selected:()=>this.selectedPawns,
       canInspect:event=>{
@@ -307,6 +307,7 @@ export class ColonyRenderer extends SceneRenderCore {
     document.removeEventListener('visibilitychange',this.onVisibility);
   }
   private onPointerDown = (event: PointerEvent): void => {
+    if(this.introActive)return;
     const pawnId=event.button===1&&event.isPrimary?this.followedPawnId:undefined;
     if(pawnId!==undefined&&this.controls.enabled&&this.hostPort.canMoveCamera()
       &&!this.areaDrag&&!this.eyedropperPress&&!this.gotoDrag&&!this.selectionInput.active){

@@ -1,6 +1,6 @@
 // Fragment mask for decor between the main camera and the nominal map floor.
 import {Matrix4,Vector3,Vector4,type Camera} from 'three/webgpu';
-import {Fn,cameraWorldMatrix,positionView,renderGroup,uniform,vec4} from 'three/tsl';
+import {Fn,cameraWorldMatrix,interleavedGradientNoise,positionView,renderGroup,screenCoordinate,uniform,vec4} from 'three/tsl';
 
 export interface DecorPoint {readonly x:number;readonly y:number;readonly z:number}
 export interface DecorView {readonly perspective:boolean;readonly eye:DecorPoint;readonly forward:DecorPoint}
@@ -31,6 +31,9 @@ export class DecorOcclusion {
   private readonly forward=uniform(new Vector3(0,-1,0)).setGroup(renderGroup);
   private readonly perspective=uniform(0).setGroup(renderGroup);
   private readonly bounds=uniform(new Vector4(-.5,-.5,-.5,-.5)).setGroup(renderGroup);
+  /** Intro cinematic only: decor closer than this world radius to the render camera
+   * dissolves (screen dither from 55 % to 100 % of it), whatever the player option. 0 = off. */
+  private readonly near=uniform(0).setGroup(renderGroup);
   private readonly lastWorld=new Matrix4();
   private lastCamera:Camera|undefined;
   private viewReady=false;
@@ -50,11 +53,17 @@ export class DecorOcclusion {
     const occludes=p.y.greaterThan(DECOR_OCCLUSION_EPSILON).and(d.y.lessThan(-DECOR_OCCLUSION_EPSILON))
       .and(t.greaterThanEqual(0)).and(q.x.greaterThanEqual(this.bounds.x)).and(q.x.lessThanEqual(this.bounds.y))
       .and(q.z.greaterThanEqual(this.bounds.z)).and(q.z.lessThanEqual(this.bounds.w));
-    return this.enabled.lessThan(.5).or(this.ready.lessThan(.5)).or(occludes.not());
+    const masked=this.enabled.lessThan(.5).or(this.ready.lessThan(.5)).or(occludes.not());
+    const dissolve=interleavedGradientNoise(screenCoordinate.xy).mul(.45).add(.55).mul(this.near);
+    return masked.and(this.near.lessThanEqual(0).or(positionView.length().greaterThan(dissolve)));
   })();
 
   setEnabled(enabled:boolean):boolean {
     const next=enabled?1:0;if(this.enabled.value===next)return false;this.enabled.value=next;return true;
+  }
+  /** World radius of the intro near-camera dissolve; 0 turns it off. Returns true on change. */
+  setNearDissolve(radius:number):boolean {
+    const next=Number.isFinite(radius)&&radius>0?radius:0;if(this.near.value===next)return false;this.near.value=next;return true;
   }
   configure(width:number,height:number):boolean {
     if(!validMap({width,height}))throw new RangeError('Decor mask requires positive integer map dimensions.');

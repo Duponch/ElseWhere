@@ -248,6 +248,7 @@ export class NativeStage {
   private displayScale=1;
   private bottomDockHeight=96;
   private bottomLeftClearance=0;
+  private introHudOpacity=1;
   private readoutBottom=104;
   private managementPage=0;
   private managementPages=1;
@@ -460,6 +461,15 @@ export class NativeStage {
     if(!this.allowsMapGizmoShortcuts())return false;
     const hit=gizmoForKey(this.surface.pageControls,code);if(!hit)return false;
     this.gesture();this.activate(hit);this.invalidate();return true;
+  }
+  /** Smoothly fade the entire native 3D HUD during the intro cinematic exit.
+   * Early-outs completely when opacity === 0 and incurs zero cost once restored to 1. */
+  setIntroHudOpacity(opacity:number):void{
+    const clamped=Math.max(0,Math.min(1,opacity));
+    if(this.introHudOpacity===clamped)return;
+    if(clamped<=0.01&&this.introHudOpacity>0.01){this.cancelPress();this.closeDropdown();this.clearHint();this.hover(null);}
+    this.introHudOpacity=clamped;
+    this.overlayCache.setOverlayOpacity(clamped);
   }
   /** Core ScreenshotModeHandler (F11): the interface is neither drawn nor
    * hit-tested; the map keeps its own input. */
@@ -939,6 +949,10 @@ export class NativeStage {
   renderOverlay(renderer:THREE.WebGPURenderer,now=performance.now()):void{
     this.overlayRenderer=renderer;
     if(this.closed||this.frontVisible||!this.worldVisible||!this.hudRoot.visible)return;
+    // Hidden by the intro: the cached path keeps its capture current behind a skipped
+    // composite (the reveal then costs one composite); the uncached path draws nothing.
+    const introHidden=this.introHudOpacity<=0.001;
+    if(introHidden&&!this.cacheEnabled)return;
     const animated=this.moving.size>0||this.extraAnimating;
     this.animate(now);
     if(this.cacheEnabled){
@@ -951,6 +965,7 @@ export class NativeStage {
         if(damage)this.cacheRevision++;
       }
       this.overlayCache.draw(renderer,this.scene,this.camera,this.cacheRevision,false,damage??undefined);
+      if(introHidden){this.stats.renderMs=performance.now()-start;return;}
       this.renderHighlights(renderer,now);
       this.renderShipCurtain298(renderer);this.shipCurtainDisplayDirty298=false;
       this.stats.renderMs=performance.now()-start;this.stats.drawCalls=renderer.info.render.drawCalls-draws;this.stats.overlayRenders++;return;
@@ -1088,7 +1103,7 @@ export class NativeStage {
     this.art.disposePiece(piece);
   }
   private hit(x:number,y:number,includeAllUi=false):Hit|undefined{
-    if(this.closed||(!this.worldVisible&&!this.frontVisible&&!this.standalone))return;
+    if(this.closed||(!this.worldVisible&&!this.frontVisible&&!this.standalone)||(!this.frontVisible&&this.introHudOpacity<0.5))return;
     this.pointer.set(x/(this.width*this.displayScale)*2-1,1-y/(this.height*this.displayScale)*2);this.scene.updateMatrixWorld(true);this.raycaster.setFromCamera(this.pointer,this.camera);this.stats.raycasts++;
     const acquired=this.hoverPose;
     // Only toolbar cards use this acquired hover surface. Page clipping and

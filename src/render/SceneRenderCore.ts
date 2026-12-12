@@ -101,6 +101,13 @@ import { WeatherCloudLayer } from './WeatherCloudLayer';
 import { OrbitalDeliveryLayer } from './OrbitalDeliveryLayer';
 import { PodRescueLayer } from './PodRescueLayer';
 import { StartingArrivalLayer } from './StartingArrivalLayer';
+import {
+  IntroCinematicDirector,
+  type IntroArrivalImpactEffect,
+  type IntroCinematicSnapshot,
+  type IntroPodTarget,
+} from './intro/IntroCinematicDirector';
+import { CORE_STARTING_ARRIVAL_PROFILE_256 } from '../sim/starting-pod-state-256';
 import { RaidPodLayer } from './RaidPodLayer';
 import { WeatherPrecipitationLayer } from './WeatherPrecipitationLayer';
 import { weatherRainRate, weatherSnowRate } from '../sim/weather';
@@ -262,6 +269,10 @@ export class SceneRenderCore {
   protected room: RoomLayer | null = null;
   protected roomEnabled = true;
   private armedRoom: RoomLayer | null = null;
+  /** Transient intro cinematic director & impact dust; strictly null outside the intro (early-out). */
+  private introCinematic: IntroCinematicDirector | null = null;
+  private introImpactEffect: IntroArrivalImpactEffect | null = null;
+  private introSessionEpoch = 0;
   protected readonly decorOcclusion = new DecorOcclusion();
   private lightingSettings = parseLightingSettings(null);
   private shadowSettings = { ...DEFAULT_SHADOW_SETTINGS };
@@ -789,8 +800,14 @@ export class SceneRenderCore {
   protected readonly landscape = new LandscapeBatch();
   protected grass: GpuGroundGrassLayer | null = null;
   protected readonly rig: SceneCameraPort;
-  protected get camera(): THREE.OrthographicCamera | THREE.PerspectiveCamera { return this.rig.camera; }
+  protected get camera(): THREE.OrthographicCamera | THREE.PerspectiveCamera { return this.introCinematic ? this.introCinematic.camera : this.rig.camera; }
   protected get controls(): SceneCameraPort['controls'] { return this.rig.controls; }
+  get introActive(): boolean { return this.introCinematic !== null; }
+  /** Development diagnostics (e2e hooks only): scales the intro clock; 0 freezes it. */
+  introTimeScale = 1;
+  /** Development diagnostics: advance the running intro to `seconds` in fixed steps. */
+  seekIntroForDiagnostics(seconds: number): void { this.introCinematic?.seek(seconds); }
+  get introState(): IntroCinematicSnapshot | null { return this.introCinematic?.state ?? null; }
   protected readonly terrainGroup = this.applicationContext?new WorldCoordinateGroup():new THREE.Group();
   protected readonly resourceGroup = this.applicationContext?new WorldCoordinateGroup():new THREE.Group();
   protected readonly roofs=new RoofLayer(this.environmentLighting.configure,world=>this.applicationContext?.read(world)?.roofs);
@@ -1605,8 +1622,18 @@ export class SceneRenderCore {
     this.zonesTintDirty=true;this.refreshZonesTint();
   }
   setDecorOcclusion(enabled:boolean):void {
-    if(!this.decorOcclusion.setEnabled(enabled))return;
-    this.room?.invalidateDecorOcclusion();
+    this.decorOcclusionSetting=enabled;
+    this.applyDecorOcclusion();
+  }
+  /** Player option, suspended while the intro films the bedroom (see IntroCinematicDirector.roomShot).
+   * Throughout the intro, rig rails, posts and clouds the camera brushes dissolve instead
+   * of filling the lens with a dark bar (0.8 room unit, the dither starting at 55 % of it). */
+  private decorOcclusionSetting=true;
+  private applyDecorOcclusion():void {
+    const intro=this.introCinematic;
+    const enabledChanged=this.decorOcclusion.setEnabled(this.decorOcclusionSetting&&!(intro?.roomShot??false));
+    const nearChanged=this.decorOcclusion.setNearDissolve(intro?intro.choreography.layout.unit*.8:0);
+    if(enabledChanged||nearChanged)this.room?.invalidateDecorOcclusion();
   }
 
   setDioramaEnabled(enabled: boolean): void {
@@ -2185,12 +2212,189 @@ export class SceneRenderCore {
     return result;
   }
 
+  /** Start the bedroom-to-diorama intro cinematic for a fresh colony arrival.
+   * Returns true if the cinematic started, false if not applicable or interrupted. */
+  async startIntroCinematic(options: {
+    overlayHost: HTMLElement | null;
+    isSoundEnabled: () => boolean;
+    getSoundVolume: () => number;
+    onHudOpacity: (opacity: number) => void;
+    onPreUnpause?: () => void;
+    onHandoffToSimulation: () => void;
+    onComplete: (skipped: boolean) => void;
+  }): Promise<boolean> {
+    if (this.disposed || !this.world) return false;
+    const world = this.world;
+    const arrival = world.startingArrival;
+    if (!arrival || arrival.phase !== 'incoming' || !arrival.pods.length) return false;
+
+    this.stopIntroCinematic();
+    const epoch = ++this.introSessionEpoch;
+
+    const isCore = arrival.profile === CORE_STARTING_ARRIVAL_PROFILE_256;
+    const pods: IntroPodTarget[] = arrival.pods.map(pod => ({
+      cell: { x: pod.cell.x, z: pod.cell.z },
+      fallDurationTicks: isCore && 'fallCore' in pod
+        ? Math.max(1, pod.fallCore / 10)
+        : Math.max(1, arrival.landAt - arrival.start),
+    }));
+    const landing = {
+      x: pods.reduce((sum, p) => sum + p.cell.x, 0) / pods.length,
+      z: pods.reduce((sum, p) => sum + p.cell.z, 0) / pods.length,
+    };
+
+    // Park the gameplay camera rig squarely on the landing centroid before starting so handoff has zero jump.
+    this.rig.configureMap(world.width, world.height, landing);
+    const aspect = this.viewportWidth / Math.max(1, this.viewportHeight);
+    // The globe that lights the night bedroom (the clock is held at tick 0 until the handoff).
+    let lightGlobe: THREE.Vector3 | null = null;
+    if (this.room) {
+      this.room.present(this.daylight.sample, this.rig.camera, false);
+      const globe = new THREE.Vector3();
+      if (this.room.brightGlobe(globe)) lightGlobe = globe;
+    }
+
+    let director: IntroCinematicDirector;
+    try {
+      director = await IntroCinematicDirector.create({
+        mapWidth: world.width,
+        mapHeight: world.height,
+        landing,
+        pods,
+        gameplayMode: this.rig.mode,
+        aspect,
+        lightGlobe,
+        overlayHost: options.overlayHost,
+        isSoundEnabled: options.isSoundEnabled,
+        getSoundVolume: options.getSoundVolume,
+        onHudOpacity: options.onHudOpacity,
+        onPreUnpause: options.onPreUnpause,
+        onHandoffToSimulation: () => {
+          if (this.disposed || this.introCinematic !== director) return;
+          this.startingArrival.setIntroSuppressed(false);
+          this.invalidatePausedShadow();
+          options.onHandoffToSimulation();
+        },
+        onComplete: (skipped) => {
+          if (this.introCinematic === director) this.introCinematic = null;
+          this.startingArrival.setIntroSuppressed(false);
+          this.room?.setIntroNight(0);
+          this.applyDecorOcclusion();
+          if (this.room) this.room.backdrop.resolutionScale = .5;
+          if (!this.disposed) {
+            this.controls.enabled = true;
+            this.rig.configureMap(world.width, world.height, landing);
+            this.room?.backdrop.invalidate();
+            this.invalidatePausedShadow();
+          }
+          options.onComplete(skipped);
+        },
+      });
+    } catch {
+      options.onHudOpacity(1);
+      return false;
+    }
+
+    if (this.disposed || this.introSessionEpoch !== epoch || this.world !== world) {
+      director.dispose();
+      options.onHudOpacity(1);
+      return false;
+    }
+
+    this.startingArrival.setThrowDirection(director.choreography.throwDirX, director.choreography.throwDirZ);
+    this.startingArrival.setIntroSuppressed(true);
+    this.scene.add(director.group);
+    // The landing dust and its foley exist from the start (idle until the simulated impacts),
+    // so nothing is built or compiled during the handoff itself.
+    this.introImpactEffect?.dispose();
+    const impact = director.createImpactEffect();
+    impact.onImpact = strength => director.kick(strength);
+    this.introImpactEffect = impact;
+    director.prepareAudio();
+    this.scene.add(impact.dust.group);
+    // Warm the skinned character, capsule and dust pipelines before frame 0, through the real
+    // main pass (same render context, lights and environment keys as the frames that will draw
+    // them, draws skipped): a separate compile of the intro group alone left the man, the
+    // capsules and the dust to compile synchronously at the handoff and the first impact.
+    // The hidden objects are exposed only for the synchronous part of the warm render, so the
+    // ordinary frames rendered while the pipelines finish never draw them.
+    // The exploration mask patches every scene material at the first snapshot after the
+    // unpause: give the intro materials their final mask now, so that the warm render below
+    // builds the variants that will actually be drawn.
+    this.environmentLighting.exploration.bind(director.group);
+    this.environmentLighting.exploration.bind(impact.dust.group);
+    const restoreDirector = director.prepareForCompile(), restoreDust = impact.dust.prepareForCompile();
+    const culled: [THREE.Object3D, boolean][] = [];
+    for (const root of [director.group, impact.dust.group]) root.traverse(object => { culled.push([object, object.frustumCulled]); object.frustumCulled = false; });
+    let pending: Promise<void> | null = null;
+    try {
+      const warming = this.renderer instanceof ReentrantRenderer ? this.renderer : null;
+      director.camera.updateMatrixWorld();
+      if (warming) pending = warming.renderWarmingPipelines(this.scene, director.camera);
+      else if (typeof this.renderer.compileAsync === 'function') {
+        pending = this.renderer.compileAsync(director.group, director.camera, this.scene).then(() => this.renderer.compileAsync(impact.dust.group, director.camera, this.scene));
+      }
+    } catch { /* Non-fatal: renderer compiles lazily on first frame if mock/unsupported. */ }
+    finally {
+      if (pending === null || this.renderer instanceof ReentrantRenderer) {
+        for (const [object, value] of culled) object.frustumCulled = value;
+        restoreDirector(); restoreDust();
+      }
+    }
+    if (pending) {
+      try { await pending; } catch { /* Lazily compiled on first use instead. */ }
+      finally {
+        if (!(this.renderer instanceof ReentrantRenderer)) {
+          for (const [object, value] of culled) object.frustumCulled = value;
+          restoreDirector(); restoreDust();
+        }
+      }
+    }
+    if (this.disposed || this.introSessionEpoch !== epoch || this.world !== world) {
+      this.startingArrival.setIntroSuppressed(false);
+      director.dispose();
+      if (this.introImpactEffect === impact) { impact.dispose(); this.introImpactEffect = null; }
+      options.onHudOpacity(1);
+      return false;
+    }
+
+    this.controls.enabled = false;
+    this.introCinematic = director;
+    this.room?.setIntroNight(director.night);
+    this.applyDecorOcclusion();
+    // Close shots of the bedroom: full-resolution backdrop until the cinematic ends.
+    if (this.room) this.room.backdrop.resolutionScale = 1;
+    this.room?.backdrop.invalidate();
+    this.invalidatePausedShadow();
+    return true;
+  }
+
+  /** Immediately cancel & dispose any running intro cinematic (zero residual state). */
+  stopIntroCinematic(): void {
+    this.introSessionEpoch++;
+    const active = this.introCinematic;
+    if (active) {
+      this.introCinematic = null;
+      active.dispose();
+      this.startingArrival.setIntroSuppressed(false);
+      this.room?.setIntroNight(0);
+      this.applyDecorOcclusion();
+      if (this.room) this.room.backdrop.resolutionScale = .5;
+      if (!this.disposed && this.rig) this.controls.enabled = true;
+    }
+    if (this.introImpactEffect) {
+      this.introImpactEffect.dispose();
+      this.introImpactEffect = null;
+    }
+  }
+
   resize(): void {
     if (this.disposed) return;
     this.invalidatePausedShadow();
     const viewport=this.hostPort.viewport(); const width = Math.max(1, viewport.width), height = Math.max(1, viewport.height);
     this.viewportWidth=width;this.viewportHeight=height;
     this.rig.resize(width, height);
+    this.introCinematic?.resize(width / height);
     this.renderer.setSize(width, height, false);
   }
 
@@ -2472,8 +2676,12 @@ export class SceneRenderCore {
     if(this.hasTracks && this.world) {this.pawns.time.value=(this.timeline.tick/TICKS_PER_SECOND)%(2*Math.PI);this.pawns.updateTravel(this.world,this.timeline,dtTweener297,this.received?.speed??0,this.actorScene297,this.strikeRosters);}
     const confirmedPresentationTick = this.hasTracks ? this.timeline.tick : THREE.MathUtils.lerp(this.timeFrom, this.timeTo, this.pawns.blend.value) * TICKS_PER_SECOND;
     const followed=this.followedPawnId;
-    const cameraMode=followed===undefined?this.rig.mode:'perspective';
-    if(followed!==undefined){
+    const cameraMode=this.introCinematic?'perspective':followed===undefined?this.rig.mode:'perspective';
+    if(this.introCinematic!==null){
+      this.introCinematic.update(dt * this.introTimeScale);
+      this.room?.setIntroNight(this.introCinematic?.night??0);
+      this.applyDecorOcclusion();
+    }else if(followed!==undefined){
       if(!this.hostPort.selectionActive()&&!this.areaDrag&&this.world){
         this.moveCamera(dt,true);
         if(this.pawns.sampleFollowPose(followed,this.followPose))
@@ -2544,6 +2752,9 @@ export class SceneRenderCore {
     this.actionParticles.setView(this.camera,this.controls.target);this.structureVfx.setView(this.camera,this.controls.target);
     this.actionParticles.present(skyTick);this.structureVfx.present(skyTick);this.podRescue.present(skyTick);this.orbitalDelivery.present(skyTick);
     if(this.startingArrival.present(skyTick,this.received?.world.tick??this.world?.tick??skyTick))this.invalidatePausedShadow();
+    if(this.introImpactEffect!==null&&!this.introImpactEffect.update(skyTick,dt)){
+      this.introImpactEffect.dispose();this.introImpactEffect=null;
+    }
     if(this.raidPods.present(skyTick,this.received?.world.tick??this.world?.tick??skyTick))this.invalidatePausedShadow();
     if(this.texturesEnabled)this.paintedWater.present(skyTick/TICKS_PER_SECOND);
     if(this.animationDetail.shouldSample(this.skyAnimation,(this.world?.width??1)/2,0,(this.world?.height??1)/2)){
@@ -2647,7 +2858,8 @@ export class SceneRenderCore {
     withPreparedSceneMatrices(this.scene,()=>{
     const room = this.room;
     if (!room||this.followedPawnId!==undefined) { this.renderer.render(this.scene, this.camera); return; }
-    room.renderBackground(this.renderer, this.camera, this.controls.target, false);
+    const focus = this.introCinematic ? this.introCinematic.focusPoint : this.controls.target;
+    room.renderBackground(this.renderer, this.camera, focus, false);
     const autoClear = this.renderer.autoClear, target = this.renderer.getRenderTarget();
     this.armedRoom = room;
     this.renderer.autoClear = false;
@@ -2944,6 +3156,7 @@ export class SceneRenderCore {
     this.confirmedIntentReader?.clear();this.confirmedIntents=this.presentedIntentFields=undefined;this.zoneQueryFrontier=this.areaIndexWorld=undefined;
     this.confirmedJobMarkers.clear();this.confirmedJobsSource=undefined;
     this.armedRoom = null;
+    this.stopIntroCinematic();
     this.diorama?.dispose(); this.diorama = null;
     this.room?.dispose(); this.room = null;
     this.hostPort.disposeSelection();

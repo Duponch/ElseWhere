@@ -31,6 +31,9 @@ export class RoomBackdrop {
   private readonly material = new MeshBasicNodeMaterial({ depthWrite: true, depthTest: true, depthFunc: AlwaysDepth });
   private readonly blurMaterial = new MeshBasicNodeMaterial({ depthWrite: false, depthTest: false });
   readonly stats = { roomRenders: 0, composites: 0 };
+  /** Target size relative to the drawing buffer. The intro cinematic films the room
+   * up close and uses full resolution; the game keeps the half-resolution backdrop. */
+  resolutionScale = .5;
 
   constructor() {
     this.target.texture.name = 'room-color';
@@ -65,7 +68,8 @@ export class RoomBackdrop {
     focusDistance: number, span: number, compose = true, now = performance.now()): void {
     camera.updateMatrixWorld();
     renderer.getDrawingBufferSize(this.size);
-    const width = Math.max(1, Math.ceil(this.size.x * .5)), height = Math.max(1, Math.ceil(this.size.y * .5));
+    const scale = this.resolutionScale;
+    const width = Math.max(1, Math.ceil(this.size.x * scale)), height = Math.max(1, Math.ceil(this.size.y * scale));
     if (this.target.width !== width || this.target.height !== height) {
       this.target.setSize(width, height); this.blurred.setSize(width, height); this.ready = false;
     }
