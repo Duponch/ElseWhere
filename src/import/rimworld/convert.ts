@@ -534,7 +534,7 @@ const QUALITY_KINDS=new Set<StructureKind>(['animal-sleeping-box','animal-bed','
 
 // ---- Plants -----------------------------------------------------------------------------
 function importPlants(ctx:ImportContext):void {
- const {map,w,notes}=ctx,taken=new Set<number>();
+ const {map,w,notes}=ctx,taken=new Set<number>(),roofed=new Set([...w.roofing?.constructed??[],...w.roofing?.natural?.thin??[],...w.roofing?.natural?.thick??[]]);
  // Structures per cell: a plant is kept under one only where Elsewhere's own
  // rules admit it (crops over conduits, light plants under furniture that
  // keeps plants, sleeping spots, hydroponics basins).
@@ -560,6 +560,7 @@ function importPlants(ctx:ImportContext):void {
   if('wild' in m.to){
    const kind=m.to.wild;
    if(!w.flora&&w.site?.revision!==3){notes.def('plants',t.def,'dropped',kind,'Plante sauvage : une carte sans planète n’a pas de flore naturelle dans Elsewhere.');continue;}
+   if(roofed.has(i)&&isTree(kind)){notes.def('plants',t.def,'dropped',kind,'Arbre sous un toit : non admis dans Elsewhere.');continue;}
    r=createWildPlantResource256(w,w.nextId,local.x,local.z,kind,growth,false);
    if(!r){notes.def('plants',t.def,'dropped',kind,'Plante refusée par Elsewhere à cet endroit.');continue;}
    w.nextId++;
@@ -574,6 +575,8 @@ function importPlants(ctx:ImportContext):void {
   notes.def('plants',t.def,mappingStatus(m),'wild' in m.to?m.to.wild:m.to.crop,'adapt' in m?m.adapt:undefined);
  }
 }
+const TREES=new Set(['oak','poplar','pine','birch','saguaro','drago','bamboo','cecropia','cypress','maple','palm','teak','willow']);
+const isTree=(s:string)=>TREES.has(s);
 
 // ---- Items on the ground, in shelves ----------------------------------------------------
 function importGroundItems(ctx:ImportContext):void {
