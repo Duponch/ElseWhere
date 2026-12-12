@@ -82,7 +82,7 @@ export class ConstructionGhosts {
     }
     if (outline.length) parts.boxes.push(...outline);
     this.parts = parts;
-    this.layer.presentPlaced(parts);
+    this.layer.presentPlaced(parts, new Set(specs.flatMap(spec => spec.kind === 'lay-floor' || spec.kind === 'build-bridge' ? [spec.key] : [])));
   }
 
   clear(): void { this.signature = ''; this.entries.clear(); this.cutaway = undefined; this.mapKey = ''; this.parts = emptyParts(); this.layer.hide(); }

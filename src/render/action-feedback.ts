@@ -18,7 +18,6 @@ import { clearingDuration } from '../sim/gathering';
 import { productionTaskTotal } from '../sim/production-recipes';
 import { workProgress } from '../sim/work-progress';
 import { rockMaxHP } from '../sim/mining-rules';
-import { isConstruction } from '../sim/construction-rules';
 import type { Cell, Job, Pawn, Resource, World } from '../sim/types';
 
 export interface ActionProgress {
@@ -123,8 +122,10 @@ export function actionProgress(world:World,pawn:Pawn,lookup?:ActionLookup):Actio
       // whole rock, not one fill per pick stroke.
       if(job.kind==='mine'){const tile=world.tiles[job.z*world.width+job.x];return tile?.terrain==='rock'?measured('job',tile.miningDamage??0,rockMaxHP(tile)):undefined;}
       // Core JobDriver_ConstructFinishFrame has no bar: the frame draws its own
-      // progress tiles. JobDriver_Repair and JobDriver_Flick have none either.
-      if(isConstruction(job)||job.kind==='repair'||job.kind==='flick')return undefined;
+      // progress tiles, which Elsewhere's frames lack. Saf chose (12 December
+      // 2026) the common bar for every construction instead. JobDriver_Repair
+      // (endless repair cycles) and JobDriver_Flick still have none.
+      if(job.kind==='repair'||job.kind==='flick')return undefined;
       return measured('job',workProgress(job),jobDuration(job.kind==='sow'?lookup?.sowingWorld??world:world,job,lookup?.resourceCells ? lookup.resourceCells.get(job.z*world.width+job.x)??null : undefined));
     }
   }

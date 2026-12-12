@@ -6,9 +6,11 @@ import {researchProjects,type ProjectNode} from '../ui/research-projects';
 import {captureResearchStationIssues,readResearchReadiness,type ResearchStationIssue} from '../ui/research-readiness';
 import {RESEARCH_PARENT_LABELS,researchParentProjects,researchPrerequisitesAt} from '../sim/research-prerequisites';
 import {coreResearchExtent,coreResearchLinks,coreResearchNodePosition,NATIVE_RESEARCH} from './native-research-geometry';
+import {researchUnlocks,type ResearchUnlockKind} from './native-research-unlocks';
 
 const minimumSchema:Partial<Record<ResearchProject,number>>={'advanced-lights':430,'wake-up-production':397,'psychoid-brewing':397,'shield-belts':396,cocoa:395,'psychite-refining':395,'go-juice-production':395,'marine-armor':393,bionics:383,electricity:382,'passive-cooler':382,ieds:357,devilstrand:358,'carpet-making':355,'gas-operation':342,'precision-rifling':342,'blowback-operation':340,'penoxycyline-production':337,'recurve-bow':326,greatbow:326,'long-range-mineral-scanner':298,'ship-computer':298,'ship-sensors':298,'tree-sowing':291,firefoam:290,'ship-cryptosleep':277,'ship-engine':276,'ship-basics':275,'ship-reactor':275,prosthetics:273,cryptosleep:271,'long-blades':270,brewing:265,'geothermal-power':264,pemmican:248,'biofuel-refining':218,'nutrient-paste':217,'deep-drilling':215,'ground-scanner':215,'sterile-materials':211,'vitals-monitor':211,'drug-production':206,'medicine-production':206,hydroponics:203,'gun-turrets':193,'tube-television':190,'packaged-survival-meals':188,'hospital-bed':187,autodoors:143};
 const issueLabels:Record<ResearchStationIssue,string>={bench:'Bureau de recherche construit requis','advanced-bench':'Bureau de recherche avancé construit requis',power:'Alimentation active du bureau compatible requise',analyzer:'Multi-analyseur alimenté à proximité requis'};
+const unlockKindLabels:Record<ResearchUnlockKind,string>={building:'Construction',recipe:'Recette',plant:'Plante'};
 const nodeColors={done:'#bacb9c',active:'#d9ae60',locked:'#d0c3ac',available:'#b8c39a'} as const;
 const helpText='Construisez un bureau de recherche dans Architecte → Production, puis affectez un colon dans Travail. Les recherches avancées exigent un bureau alimenté ; Les exigences du bureau et du multi-analyseur sont indiquées dans chaque dossier. L’électricité est disponible au départ.';
 const catalogues=new Map<number,{projects:readonly ProjectNode[];links:typeof coreResearchLinks;width:number;height:number}>();
@@ -49,6 +51,21 @@ export function buildNativeResearch(world:World,actions:NativeUiActions,onRefres
   const active=projects.find(project=>project.id===world.research?.project);
   const points=(project:ProjectNode)=>(project.progress(world)?.points??0)/RESEARCH_SCALE;
   const prerequisite=(project:ResearchProject)=>researchParentProjects(project,world.schemaVersion).map(parent=>RESEARCH_PARENT_LABELS[parent]).join(' + ')||'Aucun';
+  // Core MainTabWindow_Research.DrawUnlockableHyperlinks: « Débloque » then
+  // one « Débloqué avec … » group per set of other required projects.
+  const unlockRows=(project:ResearchProject):NativeRow[]=>{
+    const unlocks=researchUnlocks(world,project,projects.map(entry=>entry.id));if(!unlocks.length)return [];
+    const titles=new Map(projects.map(entry=>[entry.id,entry.title])),groups=new Map<string,typeof unlocks[number][]>();
+    for(const unlock of unlocks){const key=unlock.with.join('+');const group=groups.get(key)??[];group.push(unlock);groups.set(key,group);}
+    const rows:NativeRow[]=[];let index=0;
+    for(const [key,group] of [...groups].sort(([a],[b])=>(a?1:0)-(b?1:0)||a.localeCompare(b))){
+      const label=key?`Débloqué avec ${group[0]!.with.map(id=>titles.get(id)??id).join(', ')}`:'Débloque';
+      rows.push(detail(`research-unlocks-${index}`,label,undefined,{emphasis:'heading'}));
+      for(const unlock of group)rows.push(detail(`research-unlock-${index}-${unlock.kind}-${unlock.id}`,unlock.label,unlockKindLabels[unlock.kind],{compact:true,labelWidth:190,hint:`${unlock.label} · ${unlockKindLabels[unlock.kind]}`}));
+      index++;
+    }
+    return rows;
+  };
   const select=(project:ResearchProject,focus=false)=>{selectedProject=project;focusTarget=project;if(focus)focusRevision++;onRefresh();};
   const start=(project:ResearchProject)=>{selectedProject=project;focusTarget=project;return actions.command({type:'research-project',project});};
   const facts=(project:ProjectNode)=>{
@@ -77,6 +94,7 @@ export function buildNativeResearch(world:World,actions:NativeUiActions,onRefres
     detail('research-selected-description',selected.detail),
     detail('research-equipment','Poste',needsResearchAnalyzer(selected.id)?'Bureau haute technologie + multi-analyseur reliés et alimentés':needsHighTechBench(selected.id)?'Bureau haute technologie alimenté':'Bureau simple ou haute technologie',{labelWidth:88}),
     detail('research-prerequisite','Prérequis',prerequisite(selected.id),{labelWidth:88,hint:selectedFacts.missing?`Nécessite ${selectedFacts.missing}`:'Prérequis acquis'}),
+    ...unlockRows(selected.id),
     detail('research-selected-progress','Progression',undefined,{meter:{value:selectedPoints,max:selected.cost,label:`${Math.round(selectedPoints)} / ${selected.cost}`,color:'#7e9860'},hint:`${Math.round(selectedPoints)} / ${selected.cost} points`}),
     detail('research-selected-action','',undefined,{controlStyle:'button',controls:[button('research-start',selectedFacts.done?'Recherche terminée':selectedFacts.isActive?'Recherche en cours':'Lancer la recherche',()=>start(selected.id),{icon:'recherches',disabled:selectedFacts.disabled,hint:`${selected.title}\n${selectedFacts.hint}`})]}),
     detail('research-active-heading','Projet actif',undefined,{emphasis:'heading'}),

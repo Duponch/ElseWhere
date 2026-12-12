@@ -81,7 +81,7 @@ test('cargo, reserved tools, work, missing main arm and reclining retain stowed 
  expect(ORIGAMI_EQUIPMENT_SLING[2]).toBeLessThan(0);expect(HUMAN_REFERENCE_SCALE).toBeGreaterThan(0);
 });
 
-test('the pickaxe lifts overhead, the axe crosses the centreline, and tool contact follows all four facings',()=>{
+test('the pickaxe and the axe lift overhead and strike downward (Saf, 12 December 2026), and tool contact follows all four facings',()=>{
  const parts=origamiHumanParts(),cache=new ActorAnimationCache(new AnimationDetail()),geometry=new THREE.BufferGeometry();
  cache.ensureCapacity(1);
  for(const name of ['aMotion','aFrom','aCargo','aShape','aHairBlood'])geometry.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(4),4));
@@ -100,9 +100,7 @@ test('the pickaxe lifts overhead, the axe crosses the centreline, and tool conta
   const angle=(arm:number)=>Math.atan2(cache.get(0,8+arm,1),cache.get(0,8+arm,0));
   const contact=angle(3);
   const inSwingPlane=(angle:number)=>{
-    const posed=pose===WORK_POSE.chop
-      ?new THREE.Vector3(head.x,head.z,-head.y).applyAxisAngle(new THREE.Vector3(0,1,0),angle)
-      :head.clone().applyAxisAngle(new THREE.Vector3(1,0,0),angle);
+    const posed=head.clone().applyAxisAngle(new THREE.Vector3(1,0,0),angle);
     posed.y+=cache.get(0,11,2);
     return posed;
   };
@@ -116,12 +114,10 @@ test('the pickaxe lifts overhead, the axe crosses the centreline, and tool conta
   samplePawnRig(cache,0,geometry,root,Math.PI/WORK_SWING.rate,0);
   const windup=inSwingPlane(angle(3));
   expect(Math.abs(contact-angle(3))).toBeGreaterThan(1);
-  if(pose===WORK_POSE.mine)expect(windup.y).toBeGreaterThan(.60);
-  if(pose===WORK_POSE.chop){
-    expect(windup.x-reach.x).toBeGreaterThan(.80);
-    expect(windup.y-reach.y).toBeGreaterThan(.08);
-    expect(windup.y-reach.y).toBeLessThan(.20);
-    expect(reach.x).toBeLessThan(-.20);
+  if(pose===WORK_POSE.mine||pose===WORK_POSE.chop){
+    // Wind-up above the head, contact in front and lower: top to bottom.
+    expect(windup.y).toBeGreaterThan(.60);
+    expect(windup.y-reach.y).toBeGreaterThan(.60);
   }
   expect(Math.abs(freeContact-angle(2))).toBeLessThan(.24);
   expect(freeContact).not.toBeCloseTo(angle(2),2);

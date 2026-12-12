@@ -5,7 +5,9 @@ import { confirmedRouteEdgeSignature,type ConfirmedIntentRoute } from './confirm
 import { pawnPresentationPose } from './pawn-presentation';
 import type { PawnLayer } from './PawnLayer';
 import { actionProgress, selectedConfirmedPath } from './action-feedback';
-import {actionProgressAnchor,type ActionAnchorLookup,type ActionProgressAnchor} from './action-progress-anchor';
+import {ACTION_BAR_CLEARANCE,actionProgressAnchor,type ActionAnchorLookup,type ActionProgressAnchor} from './action-progress-anchor';
+import {WORLD_SCALE} from '../world/scale';
+import {GROUND_OVERLAY_RENDER_ORDER} from './ground-overlay-surfaces';
 import {isActorPlaybackWorld435} from './ActorPlayback435';
 import {readResidentCollectionDirectory379,type ResidentCollectionDirectory379} from '../bridge/resident-collection-changes-379';
 import {hasOwnedResidentResourceShape379} from '../bridge/resident-resource-section-379';
@@ -104,7 +106,8 @@ export class ActionFeedbackLayer {
     const barMaterial=new THREE.SpriteNodeMaterial({depthTest:false,depthWrite:false,transparent:true,toneMapped:false});
     barMaterial.positionNode=Fn(()=>{
       const anchor=attribute('aActionAnchor','vec4'),pose=pawnPresentationPose(clock);
-      return mix(vec3(anchor.x,0,anchor.y),vec3(pose.x,0,pose.z),anchor.z).add(vec3(0,.18,anchor.w));
+      // anchor.w is the bar's height above the measured model (Saf's choice).
+      return mix(vec3(anchor.x,0,anchor.y),vec3(pose.x,0,pose.z),anchor.z).add(vec3(0,anchor.w,0));
     })();
     const action=attribute('aAction','vec2');
     barMaterial.scaleNode=vec2(action.y.mul(BAR_WIDTH),action.y.mul(BAR_HEIGHT));
@@ -117,7 +120,7 @@ export class ActionFeedbackLayer {
     this.bars=new THREE.Mesh(bars,barMaterial);
     this.bars.name='Measured target action bars - confirmed anchors';
     this.bars.visible=false;
-    this.bars.frustumCulled=false;this.bars.renderOrder=7;
+    this.bars.frustumCulled=false;this.bars.renderOrder=GROUND_OVERLAY_RENDER_ORDER.bars;
 
     const path=quad();
     const pathMaterial=new THREE.MeshBasicNodeMaterial({color:0x6da9ef,side:THREE.DoubleSide,depthTest:false,depthWrite:false});
@@ -193,7 +196,7 @@ export class ActionFeedbackLayer {
         const pawn=world.pawns[dirty[i]!]!;
         if(pawn.state!=='working'||pawn.jobId===null)continue;
         const job=lookup.jobs.get(pawn.jobId);
-        if(!job||job.clearance||job.tree?.kind==='extract'||job.kind!=='cut'&&job.kind!=='harvest')continue;
+        if(!job||job.clearance||job.tree?.kind==='extract'||job.kind!=='cut'&&job.kind!=='harvest'&&job.kind!=='chop')continue;
         const cell=job.z*world.width+job.x;
         if(cache.knownCells.has(cell))continue;
         cache.knownCells.add(cell);
@@ -206,7 +209,9 @@ export class ActionFeedbackLayer {
       const job=lookup.jobs!.get(pawn.jobId);if(!job)continue;
       if(job.clearance)ids.add(job.clearance.resourceId);
       else if(job.tree?.kind==='extract')ids.add(job.tree.resourceId);
-      else if(job.kind==='cut'||job.kind==='harvest')cells.add(job.z*world.width+job.x);
+      // Chop needs its tree too: a missing cell made jobDuration fall back to
+      // the generic chop constant instead of the tree's own work amount.
+      else if(job.kind==='cut'||job.kind==='harvest'||job.kind==='chop')cells.add(job.z*world.width+job.x);
     }}
     const resourceCells=(retained?.lookup.resourceCells as Map<number,World['resources'][number]>|undefined)??new Map<number,World['resources'][number]>(),resources=(retained?.lookup.resources as Map<number,World['resources'][number]>|undefined)??new Map<number,World['resources'][number]>();
     const requestedCells=new Set(cells),requestedIds=new Set(ids);
@@ -236,7 +241,7 @@ export class ActionFeedbackLayer {
         const slot=pawnIndices.get(anchor.pawnId);
         if(slot!==undefined){const poses=source.getAttribute('aTo');x=poses.getX(slot);z=poses.getZ(slot);}
       }
-      const ax=Math.fround(x),az=Math.fround(z),weight=anchor?.actorWeight??1,offset=anchor?.offsetZ??-.5;
+      const ax=Math.fround(x),az=Math.fround(z),weight=anchor?.actorWeight??1,offset=Math.fround(anchor?.height??WORLD_SCALE.humanHeight+ACTION_BAR_CLEARANCE);
       if(anchors.getX(index)!==ax||anchors.getY(index)!==az||anchors.getZ(index)!==weight||anchors.getW(index)!==offset){
         anchors.setXYZW(index,ax,az,weight,offset);anchorChanged=true;
       }

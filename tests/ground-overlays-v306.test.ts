@@ -128,6 +128,8 @@ test('the real scene bridge propagates visible producer surfaces and clears hint
     turretPreviewVisible:false,turretTintSurfaces:EMPTY_GROUND_OVERLAYS,
     deepResources:{mesh:{visible:false},surfaces:EMPTY_GROUND_OVERLAYS},
     constructionPreview:{surfaces:EMPTY_GROUND_OVERLAYS},objectSelection:{visible:true},objectTintSurfaces:[white],
+    // Placed floor blueprints tint the grass too (Saf, 12 December 2026).
+    constructionGhosts:{layer:{surfaces:EMPTY_GROUND_OVERLAYS}},
   }) as unknown as {refreshGroundOverlays():void};
   try{
     hints.television(world,{x:12,z:12,orientation:0});scene.refreshGroundOverlays();

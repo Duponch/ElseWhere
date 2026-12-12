@@ -40,7 +40,7 @@ export function aiCoreRewardChance559(input:{version:number;maxMarketValue:numbe
 }
 /** Campaign reading for the quest producers: research and holdings of the
  * player, read once when the reward is drafted. */
-export function campaignAiCoreRewardChance559(root:CampaignState,maxMarketValue:number,tribalMaker:boolean,research:Pick<World,'schemaVersion'|'research'>|undefined='research'in root?root as World:undefined):number {
+export function campaignAiCoreRewardChance559(root:CampaignState,maxMarketValue:number,tribalMaker:boolean,research:Pick<World,'schemaVersion'|'research'>|undefined=('research' in root?root as World:undefined)):number {
  const version=Number(root.schemaVersion);if(version<AI_CORE_REWARD_SCHEMA_559)return 0;
  // The holdings are only read once the option can generate at all.
  const multiAnalyzer=!!research&&multiAnalyzerUnlocked(research);

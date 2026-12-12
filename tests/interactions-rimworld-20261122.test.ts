@@ -13,6 +13,7 @@ import type {NativePage,NativeUiActions,NativeUiState} from '../src/ui3d/native-
 import {mapHoverLines,glowLabel} from '../src/ui/map-hover-readout';
 import {hoverTemperatureText} from '../src/ui/hover-temperature';
 import {actionProgress} from '../src/render/action-feedback';
+import {jobDuration} from '../src/sim/farming';
 import {mapObjectsInRect,boxSelection,pileCountsAsResource} from '../src/ui/map-object-rectangle';
 import {mapObjectGroupTarget} from '../src/ui/map-object-group-selection';
 import {mapObjectsAt} from '../src/ui/map-object-selection';
@@ -164,14 +165,18 @@ test('25: the float menu is laid out at the mouse, a press outside closes it, an
 
 // ---- 26. Work bars -----------------------------------------------------------
 
-test('26: mining shows the rock over the whole job, construction, repair, flicking, taming and prisoner chats show no bar, a thick filth one bar (JobDriver_Mine and others)',()=>{
+test('26: mining shows the rock over the whole job, construction shows the common bar (Saf, 12 December), repair, flicking, taming and prisoner chats show no bar, a thick filth one bar (JobDriver_Mine and others)',()=>{
   const w=bare(),pawn=w.pawns[0]!,rock=at(w,pawn.x+1,pawn.z);
   w.tiles[rock]={terrain:'rock',stone:'granite',miningDamage:160};
   const mine=job(w,'mine',pawn.x+1,pawn.z,{reservedBy:pawn.id,progress:9,pickTicks:12});
   w.jobs.push(mine);pawn.jobId=mine.id;pawn.state='working';
   expect(actionProgress(w,pawn)).toMatchObject({kind:'job',completed:160,total:900});
   mine.progress=1;expect(actionProgress(w,pawn)?.fraction).toBeCloseTo(160/900);
-  for(const kind of ['wall','repair','flick'] as const){const other=job(w,kind,pawn.x,pawn.z+2,{reservedBy:pawn.id,material:kind==='wall'?'wood':undefined});w.jobs=[other];pawn.jobId=other.id;expect(actionProgress(w,pawn),kind).toBeUndefined();}
+  // Core's frame draws progress tiles instead of a bar; Elsewhere's frames have
+  // none, so Saf chose the common bar over the frame for every construction.
+  const wall=job(w,'wall',pawn.x,pawn.z+2,{reservedBy:pawn.id,material:'wood',progress:30});w.jobs=[wall];pawn.jobId=wall.id;
+  expect(actionProgress(w,pawn)).toMatchObject({kind:'job',completed:30,total:jobDuration(w,wall)});
+  for(const kind of ['repair','flick'] as const){const other=job(w,kind,pawn.x,pawn.z+2,{reservedBy:pawn.id});w.jobs=[other];pawn.jobId=other.id;expect(actionProgress(w,pawn),kind).toBeUndefined();}
   w.jobs=[];pawn.jobId=null;
   pawn.animalHandling={animalId:1,kind:'tame',sourcePileId:0,phase:'interact',step:1,progress:5} as never;
   expect(actionProgress(w,pawn)).toBeUndefined();

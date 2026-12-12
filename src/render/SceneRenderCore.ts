@@ -2009,10 +2009,12 @@ export class SceneRenderCore {
     const turret=this.turretPreviewVisible?this.turretTintSurfaces:EMPTY_GROUND_OVERLAYS;
     const deep=this.deepResources.mesh.visible?this.deepResources.surfaces:EMPTY_GROUND_OVERLAYS;
     const selection=this.objectSelection.visible?this.objectTintSurfaces:EMPTY_GROUND_OVERLAYS;
-    const inputs=[world.width,world.height,roof,hints,turret,deep,this.constructionPreview.surfaces,selection];
+    // Placed floor ghosts (blueprints, frames) tint the grass like the cursor's.
+    const placed=this.constructionGhosts.layer.surfaces;
+    const inputs=[world.width,world.height,roof,hints,turret,deep,placed,this.constructionPreview.surfaces,selection];
     if(inputs.every((value,index)=>value===this.groundOverlayInputs[index]))return;this.groundOverlayInputs=inputs;
     this.surfaceTint.setOverlays(world.width,world.height,
-      [...roof,...hints],[...turret,...deep,...this.constructionPreview.surfaces,...selection]);
+      [...roof,...hints],[...turret,...deep,...placed,...this.constructionPreview.surfaces,...selection]);
   }
   /** Schema 355: Core draws the facility links of a selected cabinet or bench. */
   protected updateFacilityLinks():void {
@@ -2253,11 +2255,12 @@ export class SceneRenderCore {
   }
 
   protected buildJobs(world: World): void {
-    if(!this.confirmedIntents){buildJobMarkers(world,this.jobGroup,this.wallCutaway,this.boxes,this.constructionGhosts);return;}
+    if(!this.confirmedIntents){buildJobMarkers(world,this.jobGroup,this.wallCutaway,this.boxes,this.constructionGhosts);this.refreshGroundOverlays();return;}
     this.confirmedJobMarkers.updatePhysical(world,this.wallCutaway);
     this.confirmedJobMarkers.updateIntentions(this.confirmedIntents.jobs,this.wallCutaway,world);
     this.confirmedJobsSource=this.confirmedIntents.jobs;
     this.confirmedJobMarkers.present(this.jobGroup,this.boxes,this.constructionGhosts);
+    this.refreshGroundOverlays();
   }
 
   private appliedResourceFrame:SceneResourceFrame|undefined;
@@ -2287,6 +2290,7 @@ export class SceneRenderCore {
     if(this.confirmedJobsSource!==intents.jobs||surface){
       this.confirmedJobMarkers.updateIntentions(intents.jobs,this.wallCutaway,world);
       this.confirmedJobMarkers.present(this.jobGroup,this.boxes,this.constructionGhosts);this.confirmedJobsSource=intents.jobs;
+      this.refreshGroundOverlays();
     }
     let zonesChanged=false;
     const stockpileChanged=first||surface||previous.stockpiles!==intents.stockpiles,growingChanged=first||surface||previous.growingZones!==intents.growingZones,plansChanged=first||previous.plans369!==intents.plans369;

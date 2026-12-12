@@ -69,10 +69,10 @@ export function appendNewTree(parts:Parts,add:Add,r:Resource,turn:number,height:
       for(const a of [turn+.5,turn+2.6,turn+4.7])add(parts.crowns,{dx:Math.sin(a)*.62,dz:Math.cos(a)*.62,y:height*.45,sx:.66,sy:height*.30,sz:.66,ry:a,color:dark});
       return true;
     }
-    case 'birch':body(.85,.56);roots(.7);masses(.70,.78,.56,.20,.40);return true;
-    case 'maple':body(1.15,.50);roots(1);masses(.66,1.15,.78,.22,.58);return true;
-    case 'teak':body(1.05,.62);roots(.9);masses(.76,1.0,.66,.17,.52);return true;
-    default:body(1.2,.50);roots(1);masses(.64,1.0,.70,.22,.50);return true;
+    case 'birch':body(.85,.62);roots(.7);masses(.70,.78,.56,.20,.40);return true;
+    case 'maple':body(1.15,.57);roots(1);masses(.66,1.15,.78,.22,.58);return true;
+    case 'teak':body(1.05,.69);roots(.9);masses(.76,1.0,.66,.17,.52);return true;
+    default:body(1.2,.55);roots(1);masses(.64,1.0,.70,.22,.50);return true;
   }
 }
 

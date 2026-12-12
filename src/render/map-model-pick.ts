@@ -57,6 +57,9 @@ function rayBox(r: MapPickRay, x0: number, y0: number, z0: number, x1: number, y
 const treeHeight = (world: World, r: World['resources'][number]): number => r.species
   ? floraTreeHeight(r) * floraSize(world, r)
   : WORLD_SCALE.treeMinHeight + noise(r.x, r.z, 77) * (WORLD_SCALE.treeMaxHeight - WORLD_SCALE.treeMinHeight);
+/** Top of a resource's rendered model, as picking measures it. */
+export const resourceModelTop = (world: World, r: World['resources'][number]): number =>
+  r.kind === 'tree' ? treeHeight(world, r) : r.kind === 'rock' ? 1 : Math.max(.25, .7 * floraSize(world, r));
 
 /** The thing whose drawn model the ray meets first, by approximate boxes:
  * buildings and placed constructions over their footprint up to the top of
@@ -102,9 +105,9 @@ export function pickMapModel(world: World, ray: MapPickRay, options: { cutaway?:
   }
   for (const r of world.resources) {
     if (!near(r.x, r.z, 2) || !mapResourceSelectable(r)) continue;
-    if (r.kind === 'tree') { const size = r.species ? floraSize(world, r) : 1; consider({ kind: 'resource', id: r.id }, [r], treeHeight(world, r), Math.max(.3, .55 * size)); }
-    else if (r.kind === 'rock') consider({ kind: 'resource', id: r.id }, [r], 1);
-    else consider({ kind: 'resource', id: r.id }, [r], Math.max(.25, .7 * floraSize(world, r)), .4);
+    if (r.kind === 'tree') { const size = r.species ? floraSize(world, r) : 1; consider({ kind: 'resource', id: r.id }, [r], resourceModelTop(world, r), Math.max(.3, .55 * size)); }
+    else if (r.kind === 'rock') consider({ kind: 'resource', id: r.id }, [r], resourceModelTop(world, r));
+    else consider({ kind: 'resource', id: r.id }, [r], resourceModelTop(world, r), .4);
   }
   for (const p of world.piles) if (p.owner.type === 'ground' && near(p.owner.x, p.owner.z, 1))
     consider({ kind: 'pile', id: p.id }, [p.owner], WORLD_SCALE.pileMaxHeight, WORLD_SCALE.pileWidth / 2);

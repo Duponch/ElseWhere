@@ -4,11 +4,12 @@ import type { Cell,Job,Pawn,StructureKind } from '../sim/types';
 export const WORK_POSE = { mine:11, chop:12, build:13, craft:14, ground:16, groundMelee:17 } as const;
 export const WORK_ACTIVITY = { work:1, bench:2, careful:3, butcher:4, heavy:5 } as const;
 /** Stroke -1 is contact, +1 is wind-up. The right-arm pairs are
- * [excursion, neutral angle] in the actor's frame. Chop sweeps in a tilted
- * horizontal plane; the other poses pitch the forearm. */
+ * [excursion, neutral angle] in the actor's frame; every pose pitches the
+ * forearm. Chop raises the axe above the head and brings it down onto the
+ * trunk (Saf, 12 December 2026: top to bottom, no longer a rising sweep). */
 export const WORK_SWING = {
   rate:11, contact:1.5*Math.PI, lag:1.05, seedRate:1.7, rise:.055,
-  mine:[-1.04,-2.34], chop:[.72,.44], build:[-.57,-1.78], smooth:[-.24,-1.44],
+  mine:[-1.04,-2.34], chop:[-.80,-2.05], build:[-.57,-1.78], smooth:[-.24,-1.44],
   bench:[-.26,-1.24], careful:[-.13,-1.30], heavy:[-.60,-1.73], butcher:[-.43,-1.53],
   ground:[-.31,-.93], free:[.20,.48], head:[.075,.04],
 } as const;

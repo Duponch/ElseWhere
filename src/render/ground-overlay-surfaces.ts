@@ -10,7 +10,10 @@ export interface GroundOverlayRect {
 export const EMPTY_GROUND_OVERLAYS:readonly GroundOverlayRect[]=Object.freeze([]);
 /** The same ordered transparent leaves as GroundSurfaceTint's composition.
  * Do not set Group.renderOrder: its groupOrder would override child ordering. */
-export const GROUND_OVERLAY_RENDER_ORDER=Object.freeze({storage:1,growing:2,home:3,roof:4,hints:4.5,hover:5,area:6,deep:7,ghost:8,frame:9,selection:20});
+/** Billboards above the world (order pictograms, then work bars) come after
+ * the translucent construction ghosts and frame tiles: drawn before them,
+ * a ghost washed them out at its 48 % opacity (Saf, 12 December 2026). */
+export const GROUND_OVERLAY_RENDER_ORDER=Object.freeze({storage:1,growing:2,home:3,roof:4,hints:4.5,hover:5,area:6,deep:7,ghost:8,frame:9,icons:10,bars:11,selection:20});
 export function setGroundOverlayRenderOrder(group:THREE.Group,key:string,order:number):void {
   for(const child of group.children)if(child.name===key&&(child as THREE.Mesh).isMesh)child.renderOrder=order;
 }

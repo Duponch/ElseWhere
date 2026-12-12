@@ -51,8 +51,12 @@ export function appendFlora(parts:FloraParts,world:World,r:Resource,turn:number,
       add(parts.cacti,{y:height/2,sx:.32,sy:height,sz:.32,key:r.id});
       for(const side of [-1,1]){add(parts.cacti,{dx:side*.35,y:1,sy:.22,sx:.65,sz:.22,key:r.id});add(parts.cacti,{dx:side*.6,y:1.4,sy:1,sx:.22,sz:.22,key:r.id});}
     } else {
-      const drago=r.species==='drago';
-      add(parts.trunks,{y:height*(drago?.36:.25),sx:r.species==='birch'?.85:1,sy:height*(drago?.72:.5),sz:1,color:r.species==='birch'?0xcac9b4:0x70573e,key:r.id});
+      const drago=r.species==='drago',tall=r.species==='palm'||r.species==='bamboo';
+      // The trunk always reaches into the lowest canopy mass, whatever the
+      // crown primitive (icosahedron on generated maps, cone otherwise): the
+      // palm and bamboo crowns sit at the top, the others from mid-height.
+      const reach=drago?.72:tall?.86:.55,girth=r.species==='birch'?.85:r.species==='palm'?.75:r.species==='bamboo'?.6:1;
+      add(parts.trunks,{y:height*reach/2,sx:girth,sy:height*reach,sz:girth,color:r.species==='birch'?0xcac9b4:r.species==='bamboo'?0x9cae5a:0x70573e,key:r.id});
       if(r.species==='pine'||r.species==='cypress') {
         add(parts.cones,{y:height*.53,sx:1,sy:height*.6,sz:1,ry:turn});
         add(parts.cones,{y:height*.70,sx:.7,sy:height*.4,sz:.7,ry:turn+.3});

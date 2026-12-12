@@ -10,7 +10,7 @@ import * as THREE from 'three/webgpu';
 import { Fn, If, attribute, positionLocal, renderGroup, sin, texture, uniform, uv, vec3 } from 'three/tsl';
 import type { AnimationDetail, AnimationSampleHandle } from './AnimationDetail';
 import { NaturalAnimationCache } from './natural-animation-cache';
-import { TICKS_PER_SECOND, type Job, type Pawn, type World } from '../sim/types';
+import { TICKS_PER_SECOND, type Cell, type Job, type Pawn, type World } from '../sim/types';
 import { WORLD_SCALE } from '../world/scale';
 import { clearGroup } from './primitives';
 import { markShadowFamily } from './shadow-casters';
@@ -576,7 +576,7 @@ export class ResourceLayer {
    * it never starts a recoil halfway through an already elapsed stroke. */
   adoptChopWork(previous:World|undefined,world:World,reset=false,frame?:SceneResourceFrame,presentedSeconds=(previous?.tick??world.tick)/TICKS_PER_SECOND):void {
     if(reset||!previous||world.tick<previous.tick){this.clearChopRecoil();return;}
-    if(!world.jobs.some(job=>job.kind==='chop'&&job.status==='active')){if(this.treeHits.size)this.clearChopRecoil();return;}
+    if(!world.jobs.some(job=>(job.kind==='chop'||job.clearance)&&job.status==='active')){if(this.treeHits.size)this.clearChopRecoil();return;}
     const indexed=readSceneResourceFrame(frame,world);
     if(!indexed&&this.treeCellsPending){
       const pending=this.treeCellsPending;this.treeCells.clear();
@@ -590,29 +590,38 @@ export class ResourceLayer {
     const confirmedSeconds=(world.tick+(world.phaseCore297??0)/10)/TICKS_PER_SECOND;
     const workingTrees=new Set<number>();
     for(const job of world.jobs){
-      if(job.kind!=='chop'||job.reservedBy===null||job.status!=='active')continue;
+      // Felling and the clearing of a tree before construction share the
+      // chopping arm (work-presentation), so the tree answers both strikes.
+      const clearance=job.clearance;
+      if(job.kind!=='chop'&&!clearance||job.reservedBy===null||job.status!=='active')continue;
       const pawn=world.pawns.find(candidate=>candidate.id===job.reservedBy);
       const oldPawn=previousPawns.get(job.reservedBy),oldJob=previousJobs.get(job.id);
-      const cell=job.z*world.width+job.x,treeId=indexed?indexed.treeAt(cell):this.treeCells.get(cell);
+      let treeId:number|undefined,tree:Cell=job;
+      if(clearance){
+        const slot=indexed?.resourceSource(clearance.resourceId);
+        const resource=slot!==undefined?world.resources[slot]:indexed?undefined:world.resources.find(candidate=>candidate.id===clearance.resourceId);
+        if(resource?.id===clearance.resourceId&&resource.kind==='tree'&&!isResidentCrop(resource)&&!isClusterPlantSpecies(resource.species)){treeId=resource.id;tree=resource;}
+      }else{const cell=job.z*world.width+job.x;treeId=indexed?indexed.treeAt(cell):this.treeCells.get(cell);}
       if(treeId===undefined||!pawn||pawn.jobId!==job.id||pawn.state!=='working'||pawn.stun)continue;
       workingTrees.add(treeId);
       let priorHit=this.treeHits.get(treeId);
       if(priorHit&&(priorHit.workerId!==pawn.id||priorHit.jobId!==job.id)){
         this.poseTree(treeId,priorHit,0);this.treeHits.delete(treeId);priorHit=undefined;
       }
-      if(!oldJob||oldJob.kind!=='chop'||oldJob.reservedBy!==pawn.id||!oldPawn||oldPawn.jobId!==job.id||oldPawn.state!=='working'||workProgress(job)<=workProgress(oldJob))continue;
+      const struck=clearance?oldJob?.clearance?.resourceId===clearance.resourceId&&workProgress(clearance)>workProgress(oldJob.clearance):oldJob?.kind==='chop'&&workProgress(job)>workProgress(oldJob);
+      if(!oldJob||!struck||oldJob.reservedBy!==pawn.id||!oldPawn||oldPawn.jobId!==job.id||oldPawn.state!=='working')continue;
       const phase=workStrokeSeed(pawn.id)-WORK_SWING.contact;
       const priorCycle=Math.floor((WORK_SWING.rate*previousSeconds+phase)/(2*Math.PI));
       const cycle=Math.floor((WORK_SWING.rate*confirmedSeconds+phase)/(2*Math.PI));
       if(cycle<=priorCycle)continue;
       const contactCycle=Math.max(priorCycle+1,Math.ceil((WORK_SWING.rate*presentedSeconds+phase)/(2*Math.PI)-1e-10));
       const at=(contactCycle*2*Math.PI-phase)/WORK_SWING.rate;
-      const dx=job.x-pawn.x,dz=job.z-pawn.z,length=Math.hypot(dx,dz)||1;
+      const dx=tree.x-pawn.x,dz=tree.z-pawn.z,length=Math.hypot(dx,dz)||1;
       // Coalesce confirmations received before an already scheduled contact.
       // Retain the preceding recoil until then; adoption itself uploads nothing.
       if(priorHit&&priorHit.at>=presentedSeconds)continue;
       // The first positive lobe leans away from the worker, as if struck.
-      this.treeHits.set(treeId,{at,previousAt:priorHit?.at,workerId:pawn.id,jobId:job.id,x:job.x,z:job.z,axisX:dz/length,axisZ:-dx/length,
+      this.treeHits.set(treeId,{at,previousAt:priorHit?.at,workerId:pawn.id,jobId:job.id,x:tree.x,z:tree.z,axisX:dz/length,axisZ:-dx/length,
         angle:priorHit?.angle??0,sample:priorHit?.sample,pendingPose:priorHit?.pendingPose});
     }
     for(const [id,hit] of this.treeHits)if(!workingTrees.has(id)){
@@ -625,7 +634,7 @@ export class ResourceLayer {
   adoptChopPose(pawn:Readonly<Pawn>,job:Readonly<Job>|null):void {
     if(!this.treeHits.size)return;
     for(const [id,hit] of this.treeHits)if(hit.workerId===pawn.id&&
-      (pawn.state!=='working'||pawn.stun||!job||job.kind!=='chop'||job.id!==hit.jobId||pawn.jobId!==job.id||job.reservedBy!==pawn.id||job.status!=='active')){
+      (pawn.state!=='working'||pawn.stun||!job||job.kind!=='chop'&&!job.clearance||job.id!==hit.jobId||pawn.jobId!==job.id||job.reservedBy!==pawn.id||job.status!=='active')){
       this.poseTree(id,hit,0);this.treeHits.delete(id);
     }
   }

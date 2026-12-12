@@ -51,10 +51,14 @@ export class ConstructionPreviewLayer {
 
   /** Ghosts of placed constructions: the parts are written once per change of
    * the placed set, all with the cursor's valid tint. */
-  presentPlaced(parts: ConstructionPreviewParts): void {
+  presentPlaced(parts: ConstructionPreviewParts, floorKeys: ReadonlySet<number|undefined> = new Set()): void {
     if (!this.placed) throw new Error('Only the placed ghost layer presents placed constructions');
     if (this.placedParts === parts) return;
     this.placedParts = parts; this.revision++;
+    // Placed floor and bridge ghosts lie on the grass like the cursor's: their
+    // top faces tint the blades through them, as blood or a zone does (Saf,
+    // 12 December 2026). Built only when the placed set changes.
+    const surfaces: GroundOverlayRect[] = [];
     const arrays = [parts.boxes.filter(ordinaryBox), parts.timberWalls, parts.timberEaves, parts.rotatedBoxes, parts.boxes.filter(part=>part.shape==='sandbag')];
     arrays[turretCastSlot]=parts.boxes.filter(part=>part.shape==='turret-cast');
     for (let index = 0; index < this.meshes.length; index++) {
@@ -84,12 +88,17 @@ export class ConstructionPreviewLayer {
         }
         mesh.setColorAt(ordinal, color.setHex(part.color ?? 0xffffff).multiplyScalar(part.tint ?? 1).lerp(validTint, .35));
         target.ids[ordinal] = part.key;
+        if (index === 0 && floorKeys.has(part.key) && !part.rx && !part.rz && !part.ry) {
+          const x = Math.fround(part.x), z = Math.fround(part.z), sx = Math.fround(part.sx ?? 1), sz = Math.fround(part.sz ?? 1);
+          surfaces.push(groundOverlayRect(x - sx / 2, z - sz / 2, x + sx / 2, z + sz / 2, color, this.material.opacity));
+        }
       }
       mesh.instanceMatrix.needsUpdate = true; mesh.colorBuffer.needsUpdate = true;
       mesh.computeBoundingSphere();
       target.tint.setInstances(mesh.colorBuffer, target.ids);
       if (this.targetIds.size) target.tint.setTargets(this.targetIds);
     }
+    this.surfaces = surfaces.length ? surfaces : EMPTY_GROUND_OVERLAYS;
     this.attachVisible();
   }
 

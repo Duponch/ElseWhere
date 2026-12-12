@@ -224,16 +224,9 @@ function presentationActivity(pawn:Pawn,equipmentCode:number):number {
 /** aMotion.w of a still person: its fixed gesture phase, or for a downed
  * person the Core wiggle phase relative to the travel clock origin. */
 function idlePhase(pawn:Pawn,origin:number):number {return humanGestureCode(pawn)===HUMAN_GESTURE.downed?downedWigglePhase(pawn.id,origin):pawn.id*WORK_SWING.seedRate;}
-/** Use the same single rotation for the chopping sweep and the other joints.
- * The small vertical stroke then gives the axe a diagonal path. */
-function turnPawnJoint(local:THREE.Node<'vec3'>,c:THREE.Node<'float'>,s:THREE.Node<'float'>,sweeping:THREE.Node<'bool'>):THREE.Node<'vec3'> {
-  const rotated=vec3(0).toVar();
-  If(sweeping,()=>{
-    rotated.assign(vec3(local.x.mul(c).sub(local.y.mul(s)),local.z,local.y.mul(c).add(local.x.mul(s)).negate()));
-  }).Else(()=>{
-    rotated.assign(vec3(local.x,local.y.mul(c).sub(local.z.mul(s)),local.y.mul(s).add(local.z.mul(c))));
-  });
-  return rotated;
+/** One pitch about the joint's x axis for every joint, the axe's arm included. */
+function turnPawnJoint(local:THREE.Node<'vec3'>,c:THREE.Node<'float'>,s:THREE.Node<'float'>):THREE.Node<'vec3'> {
+  return vec3(local.x,local.y.mul(c).sub(local.z.mul(s)),local.y.mul(s).add(local.z.mul(c)));
 }
 function approachAt(transition:ApproachTransition,tick:number):{x:number;z:number} {
   const alpha=THREE.MathUtils.clamp((tick-transition.start)/APPROACH_TICKS,0,1);
@@ -819,7 +812,7 @@ export class PawnLayer {
       if(!probe)this.bindUtility417(local);
       If(bone.equal(1).and(upperGesture.or(lyingAwake)),()=>{const headYaw=tslNode(gesture.yaw),cy=cos(headYaw),sy=sin(headYaw),x=local.x.toVar();local.x.assign(x.mul(cy).add(local.z.mul(sy)));local.z.assign(local.z.mul(cy).sub(x.mul(sy)));});
       const c = cos(angle), s = sin(angle);
-      const animated = turnPawnJoint(local,c,s,chopping.and(right)).add(pivot).toVar();
+      const animated = turnPawnJoint(local,c,s).add(pivot).toVar();
       If(upperGesture.and(bone.greaterThan(.5)).and(bone.lessThan(3.5)),()=>{
         const cl=cos(lean),sl=sin(lean),y=animated.y.sub(this.humanBind.hip).toVar(),z=animated.z.toVar();
         animated.y.assign(y.mul(cl).sub(z.mul(sl)).add(this.humanBind.hip));animated.z.assign(y.mul(sl).add(z.mul(cl)));
@@ -1279,7 +1272,7 @@ export class PawnLayer {
       const gestureBody=this.animationCache.cell(5),gestureRest=this.animationCache.cell(6);
       If(bone.equal(1),()=>{const x=local.x.toVar();local.x.assign(x.mul(gestureBody.z).add(local.z.mul(gestureBody.w)));local.z.assign(local.z.mul(gestureBody.z).sub(x.mul(gestureBody.w)));});
       const data=this.animationCache.cellAt(float(8).add(bone));
-      const animated=turnPawnJoint(local,data.x,data.y,motion.z.equal(WORK_POSE.chop).and(bone.equal(3))).add(pivot).toVar();
+      const animated=turnPawnJoint(local,data.x,data.y).add(pivot).toVar();
       If(bone.greaterThan(.5).and(bone.lessThan(3.5)),()=>{const y=animated.y.sub(this.humanBind.hip).toVar(),z=animated.z.toVar();animated.y.assign(y.mul(gestureBody.x).sub(z.mul(gestureBody.y)).add(this.humanBind.hip));animated.z.assign(y.mul(gestureBody.y).add(z.mul(gestureBody.x)));});
       animated.y.addAssign(data.z);animated.z.addAssign(data.w);
       const crouch=this.animationCache.cell(3).x;

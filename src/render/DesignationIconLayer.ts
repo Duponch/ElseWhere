@@ -14,6 +14,7 @@ import { perspectiveDetailRange, screenSpriteScale } from './map-overlay-detail'
 import { WORLD_SCALE } from '../world/scale';
 import {UI_ATLAS_URL,pictogramSvg} from '../ui/pictograms';
 import type {PileBundle} from './pile-parts';
+import {GROUND_OVERLAY_RENDER_ORDER} from './ground-overlay-surfaces';
 
 export const DESIGNATION_MIN_CELL_PIXELS = 32;
 export const DESIGNATION_ICON_PIXELS = 30;
@@ -295,7 +296,7 @@ export class DesignationIconLayer {
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.name = 'designation-icon-billboards';
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 5;
+    this.mesh.renderOrder = GROUND_OVERLAY_RENDER_ORDER.icons;
     const loadAtlas = (url: string, node: typeof this.atlasNode): void => { loadTexture(url, loaded => {
       if (this.disposed) { loaded.dispose(); return; }
       loaded.colorSpace = THREE.SRGBColorSpace;

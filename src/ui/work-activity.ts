@@ -58,7 +58,10 @@ export function specificWorkActivity(world: World, pawn: Pawn): string | undefin
     if (pawn.state !== 'working') return undefined;
     if (clearanceOutputPending(job, clearingDuration(resource))) return 'En attente · place pour les produits du dégagement';
     const percentage = Math.min(99, Math.floor(100 * workProgress(job.clearance) / clearingDuration(resource)));
-    return `Dégagement · ${resource.kind === 'tree' && choppable(world, resource) ? 'abattage' : 'coupe'} de ${label.toLocaleLowerCase('fr')} (${percentage} %)${job.tree?.kind === 'replant' ? ' avant replantation' : ''}`;
+    const plant = label.toLocaleLowerCase('fr');
+    // « abattage d’arbre », « coupe de pin » : elision before a vowel.
+    const of = /^[aeiouyàâäéèêëîïôöùûü]/.test(plant) ? `d’${plant}` : `de ${plant}`;
+    return `Dégagement · ${resource.kind === 'tree' && choppable(world, resource) ? 'abattage' : 'coupe'} ${of} (${percentage} %)${job.tree?.kind === 'replant' ? ' avant replantation' : ''}`;
   }
   const task = job.tree;
   if (!task) return undefined;
