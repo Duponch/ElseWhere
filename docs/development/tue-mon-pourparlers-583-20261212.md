@@ -76,8 +76,15 @@ Passe ciblée, par lots successifs :
 - premier passage, deux paires : ×1 55,82 et 54,73 ms par grand tick pour la référence, 62,5 et 59,46 ms maintenant (+10,3 %, verdict « perte ») ; ×6 47,51 et 34,62 contre 48,74 et 30,16 (−3,9 %) ;
 - après la réécriture en une seule passe de la lecture des souvenirs « a tué mon… » et du dépeçage (`opinionCauses`, lue à chaque calcul d’opinion), trois paires : ×1 48,78, 55,59 et 58,04 contre 61,8, 54,17 et 59,41 (+8 %, « incertain », mesures qui se chevauchent) ; ×6 41,6, 34,3 et 37 contre 37,06, 35,14 et 72,06 (+27,8 %, « incertain », une mesure isolée à 72 ms).
 
-La référence elle-même coûte 35 % de plus que lors de la mesure du lot 582 (41 ms à ×1) : la charge domine ces écarts. Pour trancher, profil processeur des deux paquets du banc, 20 s à ×1 chacun : le pas de simulation (`stepLocalWorld`) prend 10,2 s maintenant contre 11,2 s pour la référence ; la lecture des opinions 15 ms (13 ms pour la référence), le pilote des groupes 3 ms, la règle de la ceinture-bouclier ne se distingue pas du choix des vêtements existant (318 ms contre 344 ms). Rien dans le chemin changé n’explique une perte. Limite : pas de mesure sur machine calme pour ce lot ; elle sera refaite au lot suivant.
+La référence elle-même coûte 35 % de plus que lors de la mesure du lot 582 (41 ms à ×1) : la charge domine ces écarts. Pour trancher, profil processeur des deux paquets du banc, 20 s à ×1 chacun : le pas de simulation (`stepLocalWorld`) prend 10,2 s maintenant contre 11,2 s pour la référence ; la lecture des opinions 15 ms (13 ms pour la référence), le pilote des groupes 3 ms, la règle de la ceinture-bouclier ne se distingue pas du choix des vêtements existant (318 ms contre 344 ms). Rien dans le chemin changé n’explique une perte.
+
+Après le commit (`404f69648`, qui contient aussi le lot des retours de Saf `826427e2a`), deux nouvelles passes de trois paires, machine toujours chargée (processeur à 93 % : applications de Saf et rejeu du siège ; un script d’audit orphelin de la session des retours, arrêté entre les deux passes) :
+
+- contre la référence fixe `49a802332` : ×1 80,13, 83,1 et 86,32 ms contre 91,55, 93,6 et 98,34 (+13,6 %, « perte ») ; ×6 84,09, 55,27 et 53,41 contre 52,65, 47,13 et 65,69 (−14,2 %) ;
+- contre le lot 582 lui-même (`PERF_GUARD_BASE=3b62e3def`), ce qui isole les deux lots du jour : ×1 71,51, 71,03 et 80,07 contre 76,88, 77,2 et 80,84 (+5,5 %, « ok », mesures qui se chevauchent) ; ×6 40,64, 31,25 et 41,2 contre 35,93, 31,05 et 31,65 (−12,8 %, « ok »).
+
+Le lot des retours n’entre dans le Worker mesuré que par des constantes de pose et une parenthèse. Limite : aucune de ces mesures n’est faite sur une machine calme ; la référence coûte entre 49 et 86 ms à ×1 selon le moment, contre 41 ms au lot 582. Une mesure au calme reste à faire au lot suivant, avec une attention particulière à ×1.
 
 ## Publication
 
-À compléter.
+Publié le 12 décembre 2026 depuis le commit `404f69648` (qui contient aussi le lot des retours de Saf, `826427e2a`), par une copie propre (`git archive HEAD`) typée et construite en mode `pages` : déploiement Cloudflare Pages `3722d86a` à la place de `cd8b06b1`. Le contrôle des octets servis sur le domaine du projet et sur l’adresse du déploiement donne 80 vérifications, 0 écart.

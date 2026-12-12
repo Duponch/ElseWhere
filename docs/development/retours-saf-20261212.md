@@ -136,6 +136,14 @@ Tests du lot : `tests/retours-saf-20261212.test.ts`.
 - **Non lancés** : la garde de performance (demandée à la session principale), la suite complète, les campagnes longues.
 - **Kits d'assets** : régénérés depuis le commit du lot.
 
+## Performance
+
+Garde de performance lancée par la session principale après le commit du lot 583 (`404f69648`), qui contient ce lot ; détail dans [la note du lot 583](tue-mon-pourparlers-583-20261212.md#performance). Contre le lot 582 : ×1 +5,5 % et ×6 −12,8 %, verdict « ok », sur une machine chargée. Le Worker mesuré ne voit de ce lot que les constantes de pose de `work-presentation.ts` et la parenthèse de `ai-core-reward-559.ts` ; le coût du fil d’affichage (jauges, pictogrammes, teinte de l’herbe) n’est pas mesuré par la garde.
+
+## Publication
+
+Publié avec le lot 583, depuis le commit `404f69648` : déploiement Cloudflare Pages `3722d86a` à la place de `cd8b06b1`, 80 vérifications des octets servis, 0 écart.
+
 ## Restes
 
 - Ligne « Orientation » de l'Architecte pour un outil fixe (point 4).

@@ -4,7 +4,7 @@ Ce fichier ne garde que les consignes en vigueur, un index court des derniers lo
 
 ## État courant
 
-**Schéma 583.** Dernier lot : [« a tué mon… », opinion du dépeçage, titre des pourparlers importés, départ des caravanes](docs/development/tue-mon-pourparlers-583-20261212.md), du 12 décembre. La chaîne de victoire existe depuis le [schéma 298](docs/development/ship-victory298.md) (ordinateur, capteurs, lancement, crédits, reprise ; le vaisseau d'évasion de la quête « Offre de voyage » est généré complet) : ne pas la redire absente.
+**Schéma 583.** Dernier lot : [« a tué mon… », opinion du dépeçage, titre des pourparlers importés, départ des caravanes](docs/development/tue-mon-pourparlers-583-20261212.md), publié le 12 décembre avec [les retours de Saf du même jour](docs/development/retours-saf-20261212.md) (commit `404f69648`, déploiement Cloudflare `3722d86a` à la place de `cd8b06b1`). La chaîne de victoire existe depuis le [schéma 298](docs/development/ship-victory298.md) (ordinateur, capteurs, lancement, crédits, reprise ; le vaisseau d'évasion de la quête « Offre de voyage » est généré complet) : ne pas la redire absente.
 
 Derniers lots (une ligne par lot ; résultats, limites, garde de performance et publication dans chaque note) :
 
