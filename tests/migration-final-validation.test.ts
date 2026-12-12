@@ -22,6 +22,8 @@ const load=(text:string,steps:boolean)=>{
   catch(error){return {world:'refused: '+(error as Error).message,progress};}
 };
 
+// Les Aulnes v394 loads twice through every schema step and grows with each
+// lot (270 s alone on a loaded machine at 586): the same timer as aulnes-current.
 test.each(['v101/atelier.json','v152/repas-fin.json','v193/expedition-commerciale.json','v216/globe-voyage.json','v394/les-aulnes-integrees.json'])(
   'without the intermediate checks, %s loads the same world with the same progress steps',path=>{
   const text=save(path),version=JSON.parse(text).schemaVersion as number;
@@ -30,7 +32,7 @@ test.each(['v101/atelier.json','v152/repas-fin.json','v193/expedition-commercial
   expect(checked.world.startsWith('refused')).toBe(false);
   expect(final.world).toBe(checked.world);
   expect(final.progress).toEqual(checked.progress);
-},240_000);
+},600_000);
 
 test('a save invalid at its own schema is still refused at its own step',()=>{
   const raw=JSON.parse(save('v216/globe-voyage.json'));raw.pawns[0].hunger='plein';

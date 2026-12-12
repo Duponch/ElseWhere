@@ -11,6 +11,7 @@ import {terrainJournalReadOwner,terrainReadScope} from './terrain-read-scope.ts'
 import {terrainWriteCount,verifyTerrainWriteCaches} from './terrain-mutation-journal.ts';
 import {smartRaid477} from './raid-smart-477.ts';
 import {prisonBreakAvoidsTurrets544} from './prison-break-avoidance-544.ts';
+import {raidExitAvoidsTurrets586,readsTurretAvoidance586,turretAvoidance586} from './cast-position-avoid-586.ts';
 import type {NavigationCostLookup} from './navigation-costs.ts';
 import type {Cell,Pawn,Structure,World} from './types.ts';
 
@@ -114,11 +115,21 @@ export function smartFiringFactor477(avoidance:number):number {
  return Math.fround(Math.max(.1,(37.5-avoidance)/37.5));
 }
 
+/** PathFinder's TryGetAvoidGrid (onlyIfLordAllows true): the Lord toil must
+ * set useAvoidGrid. Smart assaults (every toil), prison breaks and, from 586,
+ * an ordinary raid's exit, flight and kidnap toils; from 586 the pawn's
+ * faction must also still be hostile to the player, as for a Smart raid. */
+function lordUsesAvoidance(world:World,pawn:Pawn):boolean {
+ if(prisonBreakAvoidsTurrets544(world,pawn))return true;
+ if(!turretAvoidance586(world.schemaVersion))return !!smartRaid477(world,pawn);
+ return readsTurretAvoidance586(world,pawn)&&!!smartRaid477(world,pawn)||raidExitAvoidsTurrets586(world,pawn);
+}
+
 /** The grid's eightfold cost is additive in Core ticks, including consecutive
  * repeatable furniture. The physical walking delay is handled by local traps. */
 export function lordNavigationAvoidance(world:World,pawn:Pawn,costs:NavigationCostLookup|undefined,floors:NavigationCostLookup):
  {costs:NavigationCostLookup|undefined;floors:NavigationCostLookup}|undefined {
- if(!smartRaid477(world,pawn)&&!prisonBreakAvoidsTurrets544(world,pawn))return;
+ if(!lordUsesAvoidance(world,pawn))return;
  const grid=smartAvoidance477(world);
  if(!grid.length)return;
  const add=(base:NavigationCostLookup|undefined):NavigationCostLookup=>({

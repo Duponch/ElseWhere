@@ -1,5 +1,7 @@
 import {smartAvoidance477,smartFiringFactor477} from './raid-avoidance-477.ts';
 import {smartRaid477} from './raid-smart-477.ts';
+import {readsTurretAvoidance586} from './cast-position-avoid-586.ts';
+import {resourceAt} from './farming.ts';
 import {isAnimalTarget,isPawnTarget,type LivingTarget} from './combat-target.ts';
 import {groundFire} from './fire-rules.ts';
 import {captureStructureNavigation} from './structure-navigation.ts';
@@ -38,13 +40,25 @@ export function firingPosition(world:World,pawn:Pawn,target:LivingTarget,range:n
   const stands=captureStandability(world),claims=tacticalClaims(world,pawn),reach=candidateAccess(world,pawn,blocked,new Set());
   const available=(c:Cell)=>stands(c)&&!blocked[c.z*world.width+c.x]&&!claims.has(c.z*world.width+c.x)&&distanceSquared(c,target)>1.421**2;
   const hits=(c:Cell)=>findShotLine(grid,c,{cell:target,leans:!isAnimalTarget(target)&&!['sleeping','resting'].includes(target.state)},range).ok;
-  if(pawn.raid&&isPawnTarget(target)&&smartRaid477(world,pawn)){
-    const position=smartFiringPost477(world,pawn,target,range,grid,available,
-      cell=>hits(cell)&&reach.has(cell.z*world.width+cell.x));
+  // JobGiver_AIFightEnemy.TryGiveJob keeps the caster's cell when it can hit
+  // from there with cover, or within five cells, before any search.
+  const stays=()=>available(pawn)&&hits(pawn)&&(distanceSquared(pawn,target)<25||shotCover(grid,target,pawn).blockChance>.01);
+  // Schema 586: every hostile human's CastPositionFinder reads the turret
+  // avoid grid (TryGetAvoidGrid with onlyIfLordAllows false), Smart or not.
+  if(readsTurretAvoidance586(world,pawn)){
+    if(stays())return {post:{x:pawn.x,z:pawn.z},path:[]};
+    const position=castPositionPost(world,pawn,target,range,grid,available,
+      cell=>hits(cell)&&reach.has(cell.z*world.width+cell.x),true);
     const path=position?routeToCell(world,position,reach):null;
     return position&&path?{post:position,path}:undefined;
   }
-  if(available(pawn)&&hits(pawn)&&(distanceSquared(pawn,target)<25||shotCover(grid,target,pawn).blockChance>.01))return {post:{x:pawn.x,z:pawn.z},path:[]};
+  if(pawn.raid&&isPawnTarget(target)&&smartRaid477(world,pawn)){
+    const position=castPositionPost(world,pawn,target,range,grid,available,
+      cell=>hits(cell)&&reach.has(cell.z*world.width+cell.x),false);
+    const path=position?routeToCell(world,position,reach):null;
+    return position&&path?{post:position,path}:undefined;
+  }
+  if(stays())return {post:{x:pawn.x,z:pawn.z},path:[]};
   const candidates:{post:Cell;score:number;near:boolean;distance:number}[]=[];
   const radius=Math.ceil(range),dx=pawn.x-target.x,dz=pawn.z-target.z;
   for(let z=Math.max(0,target.z-radius);z<=Math.min(world.height-1,target.z+radius);z++)for(let x=Math.max(0,target.x-radius);x<=Math.min(world.width-1,target.x+radius);x++) {
@@ -59,11 +73,16 @@ export function firingPosition(world:World,pawn:Pawn,target:LivingTarget,range:n
   const path=routeToCell(world,winner.post,reach);return path?{post:winner.post,path}:undefined;
 }
 
-/** The Smart request starts on the caster's side of the perpendicular line.
- * Ties retain the last valid Core CellRect candidate. A safe post over .33
- * on that side is accepted without searching the far side. */
-function smartFiringPost477(world:World,pawn:Pawn,target:Pawn,range:number,shots:ShotGrid,
- available:(c:Cell)=>boolean,reachable:(c:Cell)=>boolean):Cell|undefined {
+/** CastPositionFinder.TryFindCastPosition for JobGiver_AIFightEnemies
+ * (maxRangeFromTarget = range, cover wanted over 5 cells): the caster's cell
+ * first, then the target's square on the caster's side of the perpendicular
+ * line, the far side only when no spot scored over 0.33. Ties retain the
+ * last valid Core CellRect candidate. Each score is multiplied by
+ * max(0.1, (37.5 - avoid) / 37.5) from the turret avoid grid. The Smart
+ * raids of 477 used it alone; from 586 (core586) every hostile human does,
+ * and a tree on the cell (PassThroughOnly) weighs 0.4. */
+function castPositionPost(world:World,pawn:Pawn,target:Cell,range:number,shots:ShotGrid,
+ available:(c:Cell)=>boolean,reachable:(c:Cell)=>boolean,core586:boolean):Cell|undefined {
  const grid=smartAvoidance477(world),geometry=captureStructureNavigation(world);
  const fire=new Set((world.fires?.items??[]).filter(groundFire).map(f=>f.z*world.width+f.x));
  const spread=Math.ceil(range),range2=Math.fround(range*range);
@@ -83,6 +102,7 @@ function smartFiringPost477(world:World,pawn:Pawn,target:Pawn,range:number,shots
   score=f(score*Math.pow(f(.967),effectiveDistance));
   const relative=f(1-f(Math.abs(toTarget-optimal)/optimal));
   score=f(score*f(f(.7)+f(.3)*relative)*(toTarget<25?.5:1));
+  if(core586&&resourceAt(world,index)?.kind==='tree')score=f(score*f(.4));
   score=f(score*smartFiringFactor477(grid[index]??0));
   if(score<preference||!reachable(post)||geometry.at(post).some(s=>s.spikeTrap&&spikeTrapKnowsOf(world,pawn,s)))return;
   best={x:post.x,z:post.z};preference=score;
