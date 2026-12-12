@@ -115,6 +115,7 @@ Limites :
 - La caméra reste à plus de 0,9 unité de pièce des rails, nuages et globes, sur les cartes de 64 à 250 cases. L'ancien frôlement du rail de la lune vers 15 s a disparu.
 - Contrôles : typage, tests de la cinématique et de l'arrivée des capsules. Pas de capture : Saf juge le rendu.
 - Publication : commit `9bb2acd45`, déploiement `e5edca31`, 80 contrôles sans écart.
+- Retouche (plus de pause, plus de coupure à 20,9 s) : commit `7db2f53b6`, déploiement `2e80f5fd`, 80 contrôles sans écart.
 
 ## Restes
 
