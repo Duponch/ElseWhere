@@ -112,6 +112,7 @@ Limites :
 - L'homme sort désormais du coin sombre, du côté opposé au globe allumé, là où finit l'orbite. Il est déjà debout dans ce coin pendant la descente, puis se met en marche à 17,8 s.
 - La caméra reste à plus de 0,9 unité de pièce des rails, nuages et globes, sur les cartes de 64 à 250 cases. L'ancien frôlement du rail de la lune vers 15 s a disparu.
 - Contrôles : typage, tests de la cinématique et de l'arrivée des capsules. Pas de capture : Saf juge le rendu.
+- Publication : commit `9bb2acd45`, déploiement `e5edca31`, 80 contrôles sans écart.
 
 ## Restes
 
