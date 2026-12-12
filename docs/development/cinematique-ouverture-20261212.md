@@ -140,3 +140,5 @@ Une seule occurrence par passage ne permet pas de les attribuer.
 
 Commit `fbdab55ac`, poussé sur `origin/main`, publié sur Cloudflare Pages le 12 décembre : déploiement `8acff8e0`, à la place de `183a36a0`. Contrôle des octets servis : 80 contrôles sans écart, et `assets/intro/man.glb` identique sur l’adresse principale et sur celle du déploiement.
 
+Retours du soir : commit `0bf5d7894`, poussé sur `origin/main`, publié le 12 décembre au soir : déploiement `3e387337`, à la place de `8acff8e0`. Contrôle des octets servis : 80 contrôles sans écart.
+
