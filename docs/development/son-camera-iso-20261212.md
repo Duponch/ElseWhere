@@ -17,3 +17,5 @@ Entre parenthèses, l'ancien niveau.
 **Écart voulu avec RimWorld.** Core baisse les sons placés plus doucement : plein volume jusqu'à 25 cases de la caméra, puis en ligne droite jusqu'au silence à 70. La baisse plus rapide est la demande de Saf.
 
 Typage, 188 tests audio et page des sons, et les deux mesures du rendu Web Audio (`audio-spatial-v164`, `audio-spatial-v165`) verts. Le contrôle `audio-pain-v196` est adapté mais n'a pas été rejoué. Saf juge à l'oreille.
+
+**Publication.** Commit `4213e4907`, poussé sur `origin/main`, publié le 12 décembre au soir : déploiement `9217167a`, à la place de `e5edca31`. Contrôle des octets servis : 80 contrôles sans écart.
