@@ -71,3 +71,27 @@ Limites :
 - la spec Playwright privée `decor-occlusion-v350` (serveur dédié sur 5413) n’a rien pu qualifier : elle cherche l’ancien menu d’accueil en HTML (`.front-menu`), remplacé depuis par l’accueil dessiné en 3D, et échoue avant d’atteindre le rendu ; ce sont les tests unitaires du masque qui couvrent le changement ;
 - `assets:kit -- --check` : kit à jour ;
 - 15 captures de 1,2 à 33 s et une planche contact, privées, sous `tmp/lanes/intro584/captures/`.
+
+## Mesure du vrai client dans le jeu
+
+La cinématique touche l’affichage à chaque image : mesure dans le vrai client avant publication. Deux constructions figées : `8b8a2035e` (585 publié, sans cinématique) et `fbdab55ac` (avec). Sauvegarde Yes chargée, où la cinématique ne se joue pas, à ×1, 20 s, en paires alternées (sans, avec, avec, sans), Chromium sur le vrai GPU, seul sur la machine.
+
+| Mesure | Sans cinématique | Avec cinématique |
+|---|---|---|
+| Images par seconde | 204,6 et 205,4 | 216,8 et 217,9 |
+| p95 / p99 de l’intervalle | 8,4 / 20,9 et 8,4 / 20,8 ms | 8,2 / 16,6 et 4,3 / 16,6 ms |
+| Rendu médian par image | 2,5 ms | 2,2 et 2,1 ms |
+| Images de plus de 33 ms | 9 et 10 | 6 et 4 |
+
+Aucune régression dans le jeu ordinaire. Le gain apparent n’est pas expliqué et n’est pas revendiqué : quatre passages ne suffisent pas.
+
+Des images isolées de plus de 100 ms existent des deux côtés :
+- sans cinématique : 108 et 138 ms ;
+- avec : 154 ms (rendu), et 242 ms au second passage, dont 219 ms d’application d’un instantané.
+
+Une seule occurrence par passage ne permet pas de les attribuer.
+
+## Publication
+
+Commit `fbdab55ac`, poussé sur `origin/main`, publié sur Cloudflare Pages le 12 décembre : déploiement `8acff8e0`, à la place de `183a36a0`. Contrôle des octets servis : 80 contrôles sans écart, et `assets/intro/man.glb` identique sur l’adresse principale et sur celle du déploiement.
+
