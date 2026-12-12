@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { Color, Frustum, HemisphereLight, Matrix4, PointLight, Scene, Vector3 } from 'three/webgpu';
 import { RoomLighting } from '../src/render/RoomLighting';
+import { DEFAULT_LIGHTING_SETTINGS, type LightingSettings } from '../src/render/lighting-settings';
 import { CameraRig } from '../src/render/CameraRig';
 import { clippedMapPlane } from '../src/render/DayNightLayer';
 import { sampleDaylight, type DaylightSample } from '../src/render/daylight';
@@ -10,6 +11,8 @@ import { WORLD_SCALE } from '../src/world/scale';
 const sample = (tick: number): DaylightSample => sampleDaylight(tick,
   { x: 0, y: 0, z: 0, daylight: 0, warmth: 0, sunlight: 0, moonlight: 0 });
 const sunPos = new Vector3(90, 85, -35), moonPos = new Vector3(175, 78, -30);
+/** The ambiance is off by default (Saf, 12 December); these controls switch it on. */
+const lit = (patch: Partial<LightingSettings> = {}): LightingSettings => ({ ...DEFAULT_LIGHTING_SETTINGS, ambientEnabled: true, ...patch });
 
 test('each scene receives two physical globes and one unshadowed hemisphere; the shared projection stays off-scene', () => {
   const lighting = new RoomLighting(), game = new Scene(), room = new Scene();
@@ -90,15 +93,65 @@ test('noon remains brighter than the early sunlight plateau, with bounded centra
   } finally { lighting.dispose(); }
 });
 
+test('the ambiance is off by default: the two globes alone light both scenes, its lights stay at zero', () => {
+  const lighting = new RoomLighting(), game = new Scene(), room = new Scene();
+  try {
+    lighting.attach(game, room); lighting.configure(250, 250);
+    for (const tick of [0, TICKS_PER_DAY / 4, TICKS_PER_DAY / 2]) {
+      lighting.sync(sunPos, moonPos, sample(tick), 250);
+      expect(lighting.ambient.intensity).toBe(0); expect(lighting.roomAmbient.intensity).toBe(0);
+      expect(lighting.sun.intensity + lighting.moon.intensity).toBeGreaterThan(0);
+    }
+    // Switching it on changes intensities only: the same lights stay in both scenes.
+    const version = lighting.version;
+    lighting.setSettings(lit());
+    expect(lighting.ambient.intensity).toBeCloseTo(1.65, 12); expect(lighting.roomAmbient.intensity).toBeCloseTo(1.65 * .09, 12);
+    expect(lighting.version).toBe(version + 1);
+    expect(game.children).toEqual([lighting.sun, lighting.moon, lighting.ambient]);
+    expect(room.children).toEqual([lighting.roomSun, lighting.roomMoon, lighting.roomAmbient]);
+    lighting.setSettings({ ...DEFAULT_LIGHTING_SETTINGS, ambient: 3 });
+    expect(lighting.ambient.intensity).toBe(0); expect(lighting.roomAmbient.intensity).toBe(0);
+  } finally { lighting.dispose(); }
+});
+
+test('the ambiance keeps its chosen share at night and takes a cold or warm tint without new lights', () => {
+  const lighting = new RoomLighting();
+  try {
+    lighting.configure(250, 250); lighting.setSettings(lit({ ambient: 2, ambientNight: .2 }));
+    lighting.sync(sunPos, moonPos, sample(TICKS_PER_DAY / 2), 250);
+    expect(lighting.ambient.intensity).toBeCloseTo(1.65 * 2, 12);
+    lighting.sync(sunPos, moonPos, sample(0), 250);
+    expect(lighting.ambient.intensity).toBeCloseTo(1.65 * 2 * .2, 12);
+    lighting.setSettings(lit({ ambient: 2, ambientNight: 0 }));
+    expect(lighting.ambient.intensity).toBe(0); expect(lighting.roomAmbient.intensity).toBe(0);
+    const neutral = lighting.ambient.color.clone(), neutralGround = lighting.ambient.groundColor.clone();
+    const version = lighting.version;
+    lighting.setSettings(lit({ ambientTint: 1 }));
+    expect(lighting.version).toBe(version + 1);
+    const warm = lighting.ambient.color.clone();
+    expect(warm.r - warm.b).toBeGreaterThan(neutral.r - neutral.b);
+    expect(lighting.roomAmbient.color).toEqual(warm); expect(lighting.ambient.groundColor.equals(neutralGround)).toBe(false);
+    lighting.setSettings(lit({ ambientTint: -1 }));
+    const cold = lighting.ambient.color.clone();
+    expect(cold.b - cold.r).toBeGreaterThan(neutral.b - neutral.r);
+    lighting.setSettings(lit());
+    expect(lighting.ambient.color).toEqual(neutral); expect(lighting.ambient.groundColor).toEqual(neutralGround);
+    // A tint is kept across later samples.
+    lighting.setSettings(lit({ ambientTint: .5 })); lighting.sync(sunPos, moonPos, sample(TICKS_PER_DAY / 2), 250);
+    expect(lighting.ambient.color.equals(new Color(0xfff2dd))).toBe(false);
+  } finally { lighting.dispose(); }
+});
+
 test('day and night share a soft hemisphere with readable night power and distinct reflected colors', () => {
   const lighting = new RoomLighting();
   try {
+    lighting.setSettings(lit());
     lighting.configure(250, 250); lighting.sync(sunPos, moonPos, sample(TICKS_PER_DAY / 2), 250);
     expect(lighting.ambient.intensity).toBeCloseTo(1.65, 12);
     expect(lighting.ambient.color).toEqual(new Color(0xfff2dd));
     expect(lighting.ambient.groundColor).toEqual(new Color(0xd4d1be));
     lighting.sync(sunPos, moonPos, sample(0), 250);
-    expect(lighting.ambient.intensity).toBeCloseTo(.82, 12);
+    expect(lighting.ambient.intensity).toBeCloseTo(.825, 12);
     expect(lighting.ambient.color).toEqual(new Color(0xbdcfe7));
     expect(lighting.ambient.groundColor).toEqual(new Color(0x889bab));
     expect(lighting.roomAmbient.intensity).toBeCloseTo(lighting.ambient.intensity * .09, 12);
@@ -123,22 +176,23 @@ test('rectangular map centers are available on the first sync without requiring 
 test('paused controls immediately scale both scenes, extinguish sources and invalidate the backdrop version', () => {
   const lighting = new RoomLighting(), twilight = sample(TICKS_PER_DAY / 4);
   try {
+    lighting.setSettings(lit());
     lighting.configure(250, 250); lighting.sync(sunPos, moonPos, twilight, 250);
     const baseline = [lighting.sun.intensity, lighting.moon.intensity, lighting.ambient.intensity];
     expect(baseline.every(power => power > 0)).toBe(true);
     const initialVersion = lighting.version, node = lighting.shadowNode;
-    lighting.setSettings({ sun: .5, moon: 2, ambient: .25 });
+    lighting.setSettings(lit({ sun: .5, moon: 2, ambient: .25 }));
     expect(lighting.version).toBe(initialVersion + 1);
     expect(lighting.sun.intensity).toBe(baseline[0]! * .5); expect(lighting.roomSun.intensity).toBeCloseTo(lighting.sun.intensity * 2.5, 9);
     expect(lighting.moon.intensity).toBe(baseline[1]! * 2); expect(lighting.roomMoon.intensity).toBeCloseTo(lighting.moon.intensity * 2.5, 9);
     expect(lighting.ambient.intensity).toBe(baseline[2]! * .25); expect(lighting.roomAmbient.intensity).toBeCloseTo(lighting.ambient.intensity * .09, 12);
     const scaledVersion = lighting.version;
-    lighting.setSettings({ sun: .5, moon: 2, ambient: .25 });
+    lighting.setSettings(lit({ sun: .5, moon: 2, ambient: .25 }));
     expect(lighting.sync(sunPos, moonPos, twilight, 250)).toBe(scaledVersion);
-    lighting.setSettings({ sun: 0, moon: 0, ambient: 0 });
+    lighting.setSettings(lit({ sun: 0, moon: 0, ambient: 0 }));
     expect([lighting.sun, lighting.moon, lighting.ambient, ...lighting.roomLights].every(light => light.intensity === 0)).toBe(true);
     expect(lighting.version).toBe(scaledVersion + 1);
-    lighting.setSettings({ sun: 1, moon: 1, ambient: 1 });
+    lighting.setSettings(lit());
     expect([lighting.sun.intensity, lighting.moon.intensity, lighting.ambient.intensity]).toEqual(baseline);
     expect(lighting.shadowNode).toBe(node);
   } finally { lighting.dispose(); }
@@ -147,16 +201,18 @@ test('paused controls immediately scale both scenes, extinguish sources and inva
 test('normalized controls are copied and the shared shadow follows actual scaled bulb power', () => {
   const lighting = new RoomLighting();
   try {
+    lighting.setSettings(lit());
     lighting.configure(250, 250); lighting.sync(sunPos, moonPos, sample(TICKS_PER_DAY / 4), 250);
     const sunPower = lighting.sun.intensity, ambientPower = lighting.ambient.intensity;
-    const controls = { sun: 4, moon: -1, ambient: NaN };
+    expect(ambientPower).toBeGreaterThan(0);
+    const controls = lit({ sun: 4, moon: -1, ambient: NaN });
     lighting.setSettings(controls); controls.sun = 0;
     expect(lighting.sun.intensity).toBe(sunPower * 3); expect(lighting.moon.intensity).toBe(0);
     expect(lighting.ambient.intensity).toBe(ambientPower); expect(lighting.shadowLight.position).toEqual(sunPos);
-    lighting.setSettings({ sun: 0, moon: 1, ambient: 1 });
+    lighting.setSettings(lit({ sun: 0 }));
     expect(lighting.shadowLight.position).toEqual(moonPos);
     expect(lighting.shadowLight.shadow.needsUpdate).toBe(true);
-    lighting.setSettings({ sun: 1, moon: 0, ambient: 1 });
+    lighting.setSettings(lit({ moon: 0 }));
     expect(lighting.shadowLight.position).toEqual(sunPos);
   } finally { lighting.dispose(); }
 });

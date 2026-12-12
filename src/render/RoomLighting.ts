@@ -3,7 +3,7 @@ import { shadow } from 'three/tsl';
 import { clippedMapPlane } from './DayNightLayer';
 import type { DaylightSample } from './daylight';
 import { WORLD_SCALE } from '../world/scale';
-import { DEFAULT_LIGHTING_SETTINGS, parseLightingSettings } from './lighting-settings';
+import { AMBIENT_TINT, DEFAULT_LIGHTING_SETTINGS, ambientLevel, parseLightingSettings, sameLightingSettings } from './lighting-settings';
 import type { LightingSettings } from './lighting-settings';
 import { parseShadowSettings, type ShadowSettings } from './shadow-settings';
 import { shadowCasterMask } from './shadow-casters';
@@ -11,12 +11,15 @@ import { shadowCasterMask } from './shadow-casters';
 const SUN = new Color(0xffedd3), DUSK = new Color(0xffc79b), MOON = new Color(0xc5d5f5);
 const DAY_SKY = new Color(0xfff2dd), NIGHT_SKY = new Color(0xbdcfe7);
 const DAY_GROUND = new Color(0xd4d1be), NIGHT_GROUND = new Color(0x889bab);
+const WARM_AMBIENT = new Color(AMBIENT_TINT.warm), COLD_AMBIENT = new Color(AMBIENT_TINT.cold);
+/** Full-day power of the hemisphere fill when the ambiance is on (its night share is a setting). */
+const AMBIENT_DAY_POWER = 1.65;
 const CASTER_HEIGHT = WORLD_SCALE.treeMaxHeight + 2;
 const PADDING = CASTER_HEIGHT + 2;
 const MAX_ANGLE = Math.PI / 2 - 1e-4;
 /** The bedroom is a dark room lit by its two globes (Saf, 12 December): only this share of
- * the hemisphere fill remains on its walls, and the globes reach them with this gain, during
- * the intro and in play alike. */
+ * the ambiance (when the player switches it on) reaches its walls, and the globes reach them
+ * with this gain, during the intro and in play alike. */
 const ROOM_FILL = .09, ROOM_GLOBE_GAIN = 2.5;
 /** Night table of the intro cinematic: the fill that remains on the diorama and the extra
  * power of the globes on it, at full night weight (the game restores 1 and 1). */
@@ -24,7 +27,9 @@ const NIGHT_MAP_FILL = .5, NIGHT_GLOBE_GAIN = .3;
 const SIGNS = [-1, 1] as const;
 type ShadowWithNode = PointLight['shadow'] & { shadowNode: ReturnType<typeof shadow> };
 
-/** Two physical emitters and a soft shared hemisphere in the room and game. The off-scene spot
+/** Two physical emitters, the globes, and a soft shared hemisphere, the ambiance, in the room
+ * and game. The ambiance is a player preference, off by default: its light stays in the scene
+ * at intensity zero, so switching it never changes the light set or the shaders. The off-scene spot
  * supplies only their common shadow projection, never additional irradiance.
  * Local gameplay lamps remain in EnvironmentLighting's derived texture. */
 export class RoomLighting {
@@ -63,7 +68,8 @@ export class RoomLighting {
   private settings: LightingSettings = { ...DEFAULT_LIGHTING_SETTINGS };
   private sunPower = 0;
   private moonPower = 0;
-  private ambientPower = 0;
+  /** Daylight of the last sample; the ambiance level is derived from it and the settings. */
+  private daylight = 0;
   /** 0 = game lighting of the table; 1 = night table of the intro cinematic. */
   private night = 0;
   private readonly lastSample: DaylightSample = { x: 0, y: 0, z: 0, daylight: 0, warmth: 0, sunlight: 0, moonlight: 0 };
@@ -104,14 +110,16 @@ export class RoomLighting {
   setSettings(settings: LightingSettings): void {
     if (this.disposed) return;
     const next = parseLightingSettings(settings);
-    if (next.sun === this.settings.sun && next.moon === this.settings.moon && next.ambient === this.settings.ambient) return;
+    if (sameLightingSettings(next, this.settings)) return;
+    const tinted = next.ambientTint !== this.settings.ambientTint;
     this.settings = next;
     this.applyIntensities();
+    if (tinted) { this.ambientColors(this.daylight); this.applyAmbientColors(); }
     this.selectShadowSource(this.sun.position, this.moon.position);
     this.version++;
   }
 
-  /** Intro cinematic only: night weight of the diorama. Its hemisphere fill halves and the
+  /** Intro cinematic only: night weight of the diorama. Its ambiance, if any, halves and the
    * two globes, already attenuated with distance, become the light of the table. Only
    * intensities change (same lights, same shaders); 0 restores the game's values. The room
    * itself stays lit by its globes alone in every case (ROOM_FILL, ROOM_GLOBE_GAIN). */
@@ -130,11 +138,29 @@ export class RoomLighting {
   private applyIntensities(): void {
     const n = this.night, settings = this.settings;
     const globe = 1 + NIGHT_GLOBE_GAIN * n, roomGlobe = ROOM_GLOBE_GAIN;
-    const sun = this.sunPower * settings.sun, moon = this.moonPower * settings.moon, fill = this.ambientPower * settings.ambient;
+    const sun = this.sunPower * settings.sun, moon = this.moonPower * settings.moon, fill = this.ambientFill();
     this.sun.intensity = sun * globe; this.roomSun.intensity = sun * roomGlobe;
     this.moon.intensity = moon * globe; this.roomMoon.intensity = moon * roomGlobe;
     this.ambient.intensity = fill * (1 - (1 - NIGHT_MAP_FILL) * n);
     this.roomAmbient.intensity = fill * ROOM_FILL;
+  }
+
+  /** Hemisphere power before the intro's night weight; zero while the ambiance is off. */
+  private ambientFill(): number { return AMBIENT_DAY_POWER * ambientLevel(this.settings, this.daylight); }
+
+  private ambientColors(daylight: number): void {
+    this.skyColor.copy(NIGHT_SKY).lerp(DAY_SKY, daylight);
+    this.groundColor.copy(NIGHT_GROUND).lerp(DAY_GROUND, daylight);
+    const tint = this.settings.ambientTint;
+    if (tint) {
+      const target = tint > 0 ? WARM_AMBIENT : COLD_AMBIENT, k = Math.min(1, Math.abs(tint)) * AMBIENT_TINT.reach;
+      this.skyColor.lerp(target, k); this.groundColor.lerp(target, k);
+    }
+  }
+
+  private applyAmbientColors(): void {
+    this.ambient.color.copy(this.skyColor); this.roomAmbient.color.copy(this.skyColor);
+    this.ambient.groundColor.copy(this.groundColor); this.roomAmbient.groundColor.copy(this.groundColor);
   }
 
   setShadowSettings(settings: ShadowSettings): void {
@@ -189,16 +215,16 @@ export class RoomLighting {
     const moonDistanceSq = Math.max(minimumDistanceSq, moonPos.distanceToSquared(this.plateauCenter));
     // Existing eclipse multipliers remain linear in both solar contributions.
     // At default controls central solar power spans .65..2 before incidence;
-    // the shared hemisphere supplies legibility rather than overdriving bulbs.
+    // the shared hemisphere, when the player wants it, supplies legibility rather than
+    // overdriving bulbs.
     this.sunPower = (.65 + altitude * 1.35) * Math.max(sample.sunlight, .12 * daylight) * sunDistanceSq;
     this.moonPower = .43 * Math.max(Math.min(1, sample.moonlight / .22), .10 * (1 - daylight)) * moonDistanceSq;
-    this.ambientPower = .82 + .83 * daylight;
+    this.daylight = daylight;
     const n = this.night;
     const sunIntensity = this.sunPower * this.settings.sun * (1 + NIGHT_GLOBE_GAIN * n), moonIntensity = this.moonPower * this.settings.moon * (1 + NIGHT_GLOBE_GAIN * n);
-    const ambientIntensity = this.ambientPower * this.settings.ambient * (1 - (1 - NIGHT_MAP_FILL) * n);
+    const ambientIntensity = this.ambientFill() * (1 - (1 - NIGHT_MAP_FILL) * n);
     this.sunColor.copy(SUN).lerp(DUSK, sample.warmth * .65);
-    this.skyColor.copy(NIGHT_SKY).lerp(DAY_SKY, daylight);
-    this.groundColor.copy(NIGHT_GROUND).lerp(DAY_GROUND, daylight);
+    this.ambientColors(daylight);
     Object.assign(this.lastSample, sample); this.lastSpan = span; this.hasSample = true;
     const changed = !this.sun.position.equals(sunPos) || !this.moon.position.equals(moonPos)
       || this.sun.intensity !== sunIntensity || this.moon.intensity !== moonIntensity || !this.sun.color.equals(this.sunColor)
@@ -215,8 +241,7 @@ export class RoomLighting {
     this.applyIntensities();
     this.sun.color.copy(this.sunColor); this.roomSun.color.copy(this.sunColor);
     this.moon.color.copy(MOON); this.roomMoon.color.copy(MOON);
-    this.ambient.color.copy(this.skyColor); this.roomAmbient.color.copy(this.skyColor);
-    this.ambient.groundColor.copy(this.groundColor); this.roomAmbient.groundColor.copy(this.groundColor);
+    this.applyAmbientColors();
     if (refreshShadow) this.selectShadowSource(sunPos, moonPos);
     return ++this.version;
   }

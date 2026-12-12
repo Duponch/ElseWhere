@@ -14,7 +14,7 @@ function fixture(filename='les-eclaircies.json'){
  const yes=()=>true,no=()=>false,asyncNoop=async()=>{};
  const options:FrontMenuOptions={onStart:asyncNoop,onLoad:asyncNoop,onResume:asyncNoop,
   getTexturesEnabled:yes,onTexturesEnabledChange:yes,getGroundGrassEnabled:yes,onGroundGrassEnabledChange:yes,getDioramaEnabled:yes,onDioramaEnabledChange:yes,getRoomEnabled:yes,onRoomEnabledChange:yes,
-  getLightingSettings:()=>({sun:1,moon:1,ambient:1}),onLightingSettingsChange:yes,getSoundEnabled:no,onSoundEnabledChange:yes,getSoundVolume:()=>0,onSoundVolumeChange:yes,onTestSound:asyncNoop,getMusicEnabled:no,onMusicEnabledChange:yes,getMusicVolume:()=>0,onMusicVolumeChange:yes,
+  getLightingSettings:()=>({sun:1,moon:1,ambientEnabled:false,ambient:1,ambientNight:.5,ambientTint:0}),onLightingSettingsChange:yes,getSoundEnabled:no,onSoundEnabledChange:yes,getSoundVolume:()=>0,onSoundVolumeChange:yes,onTestSound:asyncNoop,getMusicEnabled:no,onMusicEnabledChange:yes,getMusicVolume:()=>0,onMusicVolumeChange:yes,
   getSaves:()=>[],getTestColonies:async()=>[save],onLoadTest:vi.fn(asyncNoop),onImport:vi.fn(asyncNoop)};
  let page:NativePage|undefined;const menu=createNativeFrontMenu(options,next=>{page=next??undefined;});
  const click=async(id:string)=>{const control=[...(page?.rows.flatMap(row=>row.controls??[])??[]),...(page?.actions??[])].find(control=>control.id===id);if(!control)throw Error(`Missing native control ${id}`);expect(control.disabled).not.toBe(true);await control.onActivate();};

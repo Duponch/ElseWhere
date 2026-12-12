@@ -38,7 +38,7 @@ function fixtureMenu(withImport=true){
  let menu!:ReturnType<typeof createNativeFrontMenu>;
  // Main hides the menu once the colony is adopted (replaceColony).
  const onLoadConverted=vi.fn(async(_save:string)=>{menu.hide();});
- const options:FrontMenuOptions={onStart:noop,onLoad:noop,onResume:noop,getTexturesEnabled:yes,onTexturesEnabledChange:yes,getGroundGrassEnabled:yes,onGroundGrassEnabledChange:yes,getDioramaEnabled:yes,onDioramaEnabledChange:yes,getRoomEnabled:yes,onRoomEnabledChange:yes,getLightingSettings:()=>({sun:1,moon:1,ambient:1}),onLightingSettingsChange:yes,getSoundEnabled:no,onSoundEnabledChange:yes,getSoundVolume:()=>0,onSoundVolumeChange:yes,onTestSound:noop,getMusicEnabled:no,onMusicEnabledChange:yes,getMusicVolume:()=>0,onMusicVolumeChange:yes,getSaves:()=>[],getTestColonies:async()=>[],onLoadTest:noop,onImport:noop,
+ const options:FrontMenuOptions={onStart:noop,onLoad:noop,onResume:noop,getTexturesEnabled:yes,onTexturesEnabledChange:yes,getGroundGrassEnabled:yes,onGroundGrassEnabledChange:yes,getDioramaEnabled:yes,onDioramaEnabledChange:yes,getRoomEnabled:yes,onRoomEnabledChange:yes,getLightingSettings:()=>({sun:1,moon:1,ambientEnabled:false,ambient:1,ambientNight:.5,ambientTint:0}),onLightingSettingsChange:yes,getSoundEnabled:no,onSoundEnabledChange:yes,getSoundVolume:()=>0,onSoundVolumeChange:yes,onTestSound:noop,getMusicEnabled:no,onMusicEnabledChange:yes,getMusicVolume:()=>0,onMusicVolumeChange:yes,getSaves:()=>[],getTestColonies:async()=>[],onLoadTest:noop,onImport:noop,
   ...withImport?{startRimWorldImport,onLoadConverted}:{}};
  let page:NativePage|undefined;menu=createNativeFrontMenu(options,next=>{page=next??undefined;});
  const all=()=>[...(page?.rows.flatMap(row=>row.controls??[])??[]),...(page?.actions??[])];

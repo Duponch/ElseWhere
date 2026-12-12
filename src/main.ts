@@ -1053,11 +1053,14 @@ function setRoomEnabled(enabled: boolean): boolean {
   catch { return false; }
 }
 const lightingSliders = LIGHTING_CONTROLS.map(control => ({
-  key: control.key, slider: el<HTMLInputElement>(`lighting-${control.key}`), output: el(`lighting-${control.key}-value`),
+  key: control.key, ambient: control.ambient, slider: el<HTMLInputElement>(`lighting-${control.key}`), output: el(`lighting-${control.key}-value`),
 }));
+const ambientLightingToggle = el<HTMLInputElement>('lighting-ambient-enabled');
 function refreshLightingControls(): void {
-  for (const { key, slider, output } of lightingSliders) {
+  ambientLightingToggle.checked = lightingSettings.ambientEnabled;
+  for (const { key, ambient, slider, output } of lightingSliders) {
     slider.value = String(Math.round(lightingSettings[key] * 100));
+    slider.disabled = ambient && !lightingSettings.ambientEnabled;
     output.textContent = lightingPercentLabel(lightingSettings[key]);
   }
 }
@@ -3364,6 +3367,9 @@ dioramaToggle.onchange = () => { if (!setDioramaEnabled(dioramaToggle.checked)) 
 roomToggle.onchange = () => { if (!setRoomEnabled(roomToggle.checked)) notify('Le choix s’applique maintenant, mais ce navigateur ne peut pas le conserver pour la prochaine visite.', true); };
 for (const { key, slider } of lightingSliders) slider.oninput = () => {
   if (!setLightingSettings({ ...lightingSettings, [key]: Number(slider.value) / 100 })) notify('Le choix s’applique maintenant, mais ce navigateur ne peut pas le conserver pour la prochaine visite.', true);
+};
+ambientLightingToggle.onchange = () => {
+  if (!setLightingSettings({ ...lightingSettings, ambientEnabled: ambientLightingToggle.checked })) notify('Le choix s’applique maintenant, mais ce navigateur ne peut pas le conserver pour la prochaine visite.', true);
 };
 el<HTMLButtonElement>('lighting-reset').onclick = () => {
   if (!setLightingSettings({ ...DEFAULT_LIGHTING_SETTINGS })) notify('Le choix s’applique maintenant, mais ce navigateur ne peut pas le conserver pour la prochaine visite.', true);

@@ -5,7 +5,7 @@ import { calendarTick } from '../sim/calendar';
 import { eclipseLightFactor } from '../sim/eclipse';
 import type { World } from '../sim/types';
 import { WORLD_SCALE } from '../world/scale';
-import { parseLightingSettings, type LightingSettings } from './lighting-settings';
+import { AMBIENT_TINT, ambientLevel, parseLightingSettings, type LightingSettings } from './lighting-settings';
 import { parseShadowSettings, type ShadowSettings } from './shadow-settings';
 import { shadowCasterMask } from './shadow-casters';
 
@@ -13,6 +13,7 @@ const nightTop = new Color(0x111e3a), dayTop = new Color(0x7cb6d3);
 const nightHorizon = new Color(0x465674), dayHorizon = new Color(0xd4dfd2), duskHorizon = new Color(0xeaa377);
 const nightAmbient = new Color(0xb1c4e8), dayAmbient = new Color(0xfff3d9), duskAmbient = new Color(0xffc7a0);
 const nightGround = new Color(0x75849a), dayGround = new Color(0x748474);
+const warmAmbientTint = new Color(AMBIENT_TINT.warm), coldAmbientTint = new Color(AMBIENT_TINT.cold);
 const moonColor = new Color(0xa3beff), sunColor = new Color(0xffe1b2), sunsetColor = new Color(0xff9960);
 const SHADOW_CASTER_HEIGHT = WORLD_SCALE.treeMaxHeight + 2;
 const SHADOW_PADDING = SHADOW_CASTER_HEIGHT + 2;
@@ -191,7 +192,13 @@ export class DayNightLayer {
     this.moonStrength.value = moonStrength;
     this.ambient.color.copy(nightAmbient).lerp(dayAmbient, s.daylight).lerp(duskAmbient, s.warmth * 0.25);
     this.ambient.groundColor.copy(nightGround).lerp(dayGround, s.daylight);
-    this.ambient.intensity = (1.05 + 1.05 * s.daylight) * this.lightingSettings.ambient;
+    const tint = this.lightingSettings.ambientTint;
+    if (tint) {
+      const target = tint > 0 ? warmAmbientTint : coldAmbientTint, k = Math.min(1, Math.abs(tint)) * AMBIENT_TINT.reach;
+      this.ambient.color.lerp(target, k); this.ambient.groundColor.lerp(target, k);
+    }
+    // The player's ambiance (off by default): 2.1 at full day, its night share at night.
+    this.ambient.intensity = 2.1 * ambientLevel(this.lightingSettings, s.daylight);
     const isSun = s.y >= 0;
     this.light.color.copy(isSun ? sunColor : moonColor);
     if (isSun) this.light.color.lerp(sunsetColor, s.warmth);

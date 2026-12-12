@@ -11,6 +11,7 @@ import { SceneRenderCore } from '../src/render/SceneRenderCore';
 import { LandscapeBatch } from '../src/render/LandscapeBatch';
 import { AnimationDetail } from '../src/render/AnimationDetail';
 import { DEFAULT_SHADOW_SETTINGS } from '../src/render/shadow-settings';
+import { DEFAULT_LIGHTING_SETTINGS } from '../src/render/lighting-settings';
 import { TICKS_PER_DAY } from '../src/sim/types';
 
 const noon = TICKS_PER_DAY / 2;
@@ -169,7 +170,7 @@ describe('V329 B2 ordered room commands and native mobile fallback', () => {
       h.room.sun.visible = false; h.draw(noon + 604.25); expect(group.visible).toBe(true);
       h.room.sun.visible = true; h.draw(noon + 604.5); expect(group.visible).toBe(false);
       // Intensity and opaque mask do not imply a non-submission.
-      h.room.setSettings({ sun: 0, moon: 0, ambient: 1 }); h.mask.setEnabled(true); h.room.invalidateDecorOcclusion();
+      h.room.setSettings({ ...DEFAULT_LIGHTING_SETTINGS, sun: 0, moon: 0, ambientEnabled: true }); h.mask.setEnabled(true); h.room.invalidateDecorOcclusion();
       h.draw(noon + 605); expect(group.visible).toBe(false);
       selected.frustumCulled = true;
       const savedPosition = h.camera.position.clone(); h.camera.position.x += 10000;
@@ -259,11 +260,11 @@ describe('V329 B2 ordered room commands and native mobile fallback', () => {
       expect(group.version).toBeGreaterThan(version); version = group.version;
       for (const mesh of original) expect(material(mesh).colorNode).toBeNull();
       h.mask.setEnabled(false); h.room.invalidateDecorOcclusion(); h.draw(); expect(group.version).toBeGreaterThan(version); version = group.version;
-      h.room.setSettings({ sun: 2, moon: 0, ambient: .5 }); h.draw();
+      h.room.setSettings({ ...DEFAULT_LIGHTING_SETTINGS, sun: 2, moon: 0, ambientEnabled: true, ambient: .5 }); h.draw();
       expect(group.version).toBeGreaterThan(version); version = group.version;
       expect(h.room.lighting.sun.intensity).toBeCloseTo(source * 2, 8); expect(h.room.lighting.moon.intensity).toBe(0);
       h.room.setTexturesEnabled(true); h.mask.setEnabled(true); h.room.invalidateDecorOcclusion();
-      h.room.setSettings({ sun: 1, moon: 1, ambient: 1 }); h.draw();
+      h.room.setSettings({ ...DEFAULT_LIGHTING_SETTINGS, ambientEnabled: true }); h.draw();
       expect(group.version).toBeGreaterThan(version);
       for (const mesh of original) expect(material(mesh).colorNode).not.toBeNull();
       expect(meshes(h.room.scene)).toEqual(original);
@@ -324,7 +325,7 @@ describe('V329 B2 ordered room commands and native mobile fallback', () => {
     const core = Object.assign(Object.create(SceneRenderCore.prototype), {
       disposed: false, roomEnabled: true, dioramaEnabled: true, room: h.room, scene: h.game,
       world: { width: 32, height: 48, seed: 7 }, texturesEnabled: true, decorOcclusion: h.mask,
-      lightingSettings: { sun: 1, moon: 1, ambient: 1 }, shadowSettings: {...DEFAULT_SHADOW_SETTINGS}, landscape: new LandscapeBatch(), armedRoom: null,
+      lightingSettings: { ...DEFAULT_LIGHTING_SETTINGS }, shadowSettings: {...DEFAULT_SHADOW_SETTINGS}, landscape: new LandscapeBatch(), armedRoom: null,
       animationDetail: new AnimationDetail(), skyAnimation: new AnimationDetail().createHandle(),
       daylight: { setExternalLighting: vi.fn() }, rig: { setRoomEnabled: vi.fn() },
       configureDiorama: vi.fn(), invalidatePausedShadow: vi.fn(),

@@ -49,14 +49,12 @@ const ORTHO_HANDOFF_SLOPE = Math.tan(THREE.MathUtils.degToRad(ORTHO_HANDOFF_FOV_
 const GAMEPLAY_VIEW_DIR = new THREE.Vector3(0.85, 2.0, 0.9).normalize();
 const DEG = Math.PI / 180;
 /** Altitude of the opening flight over the map (world units above the ground plane). */
-export const INTRO_LOW_FLIGHT_ALTITUDE = 10;
+export const INTRO_LOW_FLIGHT_ALTITUDE = 11;
 /** The opening flight looks where it is going until the pull-up, then turns toward the table. */
-const FLIGHT_LOOK_AHEAD_S = 0.55, FLIGHT_LOOK_DROP = 0.2;
+/** Steady gaze of the low flight (Saf, 12 December: rase-mottes without any aircraft
+ * turbulence): heading taken far ahead on the path, a fixed angle below the horizon, no roll. */
+const FLIGHT_LOOK_AHEAD_S = 1.4, FLIGHT_LOOK_PITCH = -0.2;
 const FLIGHT_LOOK_TO_TABLE_START_S = 4.8, FLIGHT_LOOK_TO_TABLE_END_S = 9.4;
-const FLIGHT_LOOK_MAX_PITCH = 0.05;
-/** Bank of the flight into its turns (radians per radian/second of heading change), and its limit. */
-const FLIGHT_BANK_GAIN = 0.55, FLIGHT_BANK_MAX = 0.32;
-const FLIGHT_BANK_END_START_S = 7.4, FLIGHT_BANK_END_S = 10.2;
 
 export interface IntroWalkSample {
   readonly x: number;
@@ -73,7 +71,7 @@ export interface IntroWalkSample {
 export interface IntroCameraSample {
   readonly position: THREE.Vector3;
   readonly target: THREE.Vector3;
-  /** Camera up vector: world up, except where the opening flight banks into its turns. */
+  /** Camera up vector: always world up (no roll, the opening flight included). */
   readonly up: THREE.Vector3;
   readonly focusPoint: THREE.Vector3;
   readonly fovDeg: number;
@@ -289,13 +287,13 @@ export class IntroChoreography {
     const mapCenter = new THREE.Vector3(cx, 0, cz);
     this.roomTrack = new HermiteCameraTrack([
       // Pre-roll, never sampled: the flight is already at cruising speed when the picture fades in.
-      { t: -2.0, pos: low(-0.98, -0.30, INTRO_LOW_FLIGHT_ALTITUDE + 0.6), target: mapCenter, fov: 60 },
-      // Ground-skimming flight across the map, just over the treetops, banking into a long
-      // right-hand turn (left-hand when mirrored).
-      { t: 0.0, pos: low(-0.62, -0.38, INTRO_LOW_FLIGHT_ALTITUDE + 0.4), target: mapCenter, fov: 60 },
+      { t: -2.0, pos: low(-0.98, -0.30, INTRO_LOW_FLIGHT_ALTITUDE), target: mapCenter, fov: 60 },
+      // Ground-skimming flight across the map at a constant height just over the treetops,
+      // in a long right-hand turn (left-hand when mirrored), without roll.
+      { t: 0.0, pos: low(-0.62, -0.38, INTRO_LOW_FLIGHT_ALTITUDE), target: mapCenter, fov: 60 },
       { t: 2.0, pos: low(-0.18, -0.42, INTRO_LOW_FLIGHT_ALTITUDE), target: mapCenter, fov: 60 },
-      { t: 3.8, pos: low(0.28, -0.30, INTRO_LOW_FLIGHT_ALTITUDE + 0.3), target: mapCenter, fov: 59 },
-      { t: 5.2, pos: low(0.64, 0.02, INTRO_LOW_FLIGHT_ALTITUDE + 0.9), target: mapCenter, fov: 58 },
+      { t: 3.8, pos: low(0.28, -0.30, INTRO_LOW_FLIGHT_ALTITUDE), target: mapCenter, fov: 59 },
+      { t: 5.2, pos: low(0.64, 0.02, INTRO_LOW_FLIGHT_ALTITUDE + 0.8), target: mapCenter, fov: 58 },
       // Pull up: still turning, a climbing turn out of the box over the south rim, between the
       // hanging clouds, that keeps turning around the table and becomes the orbit.
       { t: 6.2, pos: low(0.56, 0.60, INTRO_LOW_FLIGHT_ALTITUDE + 0.05 * this.layout.span), target: mapCenter, fov: 57 },
@@ -470,27 +468,21 @@ export class IntroChoreography {
       // becomes the orbit around the table, then the crane onto the clearing.
       fovDeg = this.roomTrack.sample(t, pos, target);
       if (t < FLIGHT_LOOK_TO_TABLE_END_S) {
-        // The pilot looks where he flies, a little below the horizon; past the pull-up the
-        // gaze turns from the nose to the table.
-        // Blending directions (yaw, then pitch), not points: the two look points lie on either
-        // side of the camera during the climbing turn.
+        // The camera looks where it goes, at a fixed angle below the horizon; past the pull-up
+        // the gaze turns to the table. Blending directions (yaw, then pitch), not points: the
+        // two look points lie on either side of the camera during the climbing turn.
         const ahead = this.tmpA, dummy = this.tmpB;
         this.roomTrack.sample(t + FLIGHT_LOOK_AHEAD_S, ahead, dummy);
         ahead.sub(pos);
-        const reach = Math.max(1e-6, ahead.length());
-        ahead.y -= FLIGHT_LOOK_DROP * reach;
         const w = smootherstep(FLIGHT_LOOK_TO_TABLE_START_S, FLIGHT_LOOK_TO_TABLE_END_S, t);
         if (w < 1) {
           const toKey = dummy.copy(target).sub(pos), keyReach = Math.max(1e-6, toKey.length());
           const yaw = lerpAngle(Math.atan2(ahead.x, ahead.z), Math.atan2(toKey.x, toKey.z), w);
-          // The pilot barely raises his eyes in the pull-up: the nose-up view was the dark room.
-          const pilotPitch = Math.min(FLIGHT_LOOK_MAX_PITCH, Math.atan2(ahead.y, Math.hypot(ahead.x, ahead.z)));
-          const pitch = THREE.MathUtils.lerp(pilotPitch, Math.atan2(toKey.y, Math.hypot(toKey.x, toKey.z)), w);
-          const dist = THREE.MathUtils.lerp(Math.hypot(ahead.x, ahead.y, ahead.z), keyReach, w);
+          const pitch = THREE.MathUtils.lerp(FLIGHT_LOOK_PITCH, Math.atan2(toKey.y, Math.hypot(toKey.x, toKey.z)), w);
+          const dist = THREE.MathUtils.lerp(Math.max(1e-6, Math.hypot(ahead.x, ahead.z)), keyReach, w);
           target.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist).add(pos);
         }
       }
-      if (t < FLIGHT_BANK_END_S) this.bankFlight(t, pos, target, out.up);
       // Rack focus on what the camera looks at: the ground ahead, then the table, then the clearing.
       focus.copy(target);
     } else if (t < INTRO_WALK_FOLLOW_S) {
@@ -609,25 +601,6 @@ export class IntroChoreography {
     // Impact shake only while the camera settles; it vanishes before the gameplay handoff.
     out.shakeWeight = t < INTRO_HANDOFF_S ? 0 : 1 - smootherstep(INTRO_TOTAL_DURATION_S - 1.3, INTRO_TOTAL_DURATION_S - 0.35, t);
     return out;
-  }
-
-  /** Bank the camera into the turns of the opening flight, as an aircraft rolls into a turn:
-   * the up vector leans toward the inside of the turn in proportion to the heading rate. */
-  private bankFlight(t: number, pos: THREE.Vector3, target: THREE.Vector3, up: THREE.Vector3): void {
-    const h = 0.35, before = this.tmpC, after = this.tmpD, dummy = this.tmpFocus;
-    this.roomTrack.sample(t - h, before, dummy);
-    this.roomTrack.sample(t + h, after, dummy);
-    const ax = pos.x - before.x, az = pos.z - before.z, bx = after.x - pos.x, bz = after.z - pos.z;
-    const la = Math.hypot(ax, az), lb = Math.hypot(bx, bz);
-    if (la < 1e-6 || lb < 1e-6) return;
-    // Heading rate (rad/s), positive for a turn to the left seen from above (north up).
-    const turnRate = Math.atan2(az * bx - ax * bz, ax * bx + az * bz) / h;
-    const weight = 1 - smootherstep(FLIGHT_BANK_END_START_S, FLIGHT_BANK_END_S, t);
-    const bank = THREE.MathUtils.clamp(-turnRate * FLIGHT_BANK_GAIN, -FLIGHT_BANK_MAX, FLIGHT_BANK_MAX) * weight;
-    if (Math.abs(bank) < 1e-5) return;
-    const forward = this.tmpTarget.copy(target).sub(pos).normalize();
-    const right = this.tmpTan.set(0, 1, 0).cross(forward).negate().normalize();
-    up.set(0, 1, 0).multiplyScalar(Math.cos(bank)).addScaledVector(right, Math.sin(bank)).normalize();
   }
 
   private evalQuadBezier(

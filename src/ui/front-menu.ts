@@ -14,7 +14,7 @@ import {designationMinCellPixels,designationVisibilityLabel} from './designation
 import {itemLabelMinCellPixels,itemLabelVisibilityLabel} from './item-label-visibility';
 import {UI_FONT_CHOICES,DEFAULT_UI_FONT,type UiFontId} from './ui-fonts';
 import {UI_THEME_PRESETS} from '../ui3d/ui-theme';
-import {DEFAULT_LIGHTING_SETTINGS,LIGHTING_CONTROLS,parseLightingSettings,lightingPercentLabel,type LightingSettings} from '../render/lighting-settings';
+import {DEFAULT_LIGHTING_SETTINGS,LIGHTING_AMBIENT_TOGGLE,LIGHTING_CONTROLS,parseLightingSettings,lightingPercentLabel,type LightingRangeKey,type LightingSettings} from '../render/lighting-settings';
 import {UI_ATLAS_URL} from './pictograms';
 import { randomSiteSeed } from './front-site';
 import './front-world.css';
@@ -527,22 +527,39 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
     const decorText=element('span'),decorTitle=element('strong','','Masquer le décor devant la carte');decorTitle.id='front-decor-occlusion-label';
     const decorDescription=element('span','','Masque les parties des nuages et suspensions qui passent entre la caméra et le plateau, dans les deux vues.');decorDescription.id='front-decor-occlusion-description';
     decorText.append(decorTitle,decorDescription);decorSetting.append(decorCheckbox,decorText);card.append(decorSetting);
-    const lightingSliders: { key: keyof LightingSettings; slider: HTMLInputElement; output: HTMLOutputElement }[] = [];
+    const lightingSliders: { key: LightingRangeKey; ambient: boolean; slider: HTMLInputElement; output: HTMLOutputElement }[] = [];
+    const ambientCheckbox = element('input'); ambientCheckbox.id = 'front-lighting-ambient-enabled'; ambientCheckbox.type = 'checkbox';
     const refreshLighting = () => {
       const settings = parseLightingSettings(options.getLightingSettings());
-      for (const { key, slider, output } of lightingSliders) {
+      ambientCheckbox.checked = settings.ambientEnabled;
+      for (const { key, ambient, slider, output } of lightingSliders) {
         slider.value = String(Math.round(settings[key] * 100)); output.textContent = lightingPercentLabel(settings[key]);
+        slider.disabled = ambient && !settings.ambientEnabled;
       }
     };
-    for (const { key, label, description } of LIGHTING_CONTROLS) {
+    for (const { key, label, description, min, max, step, ambient } of LIGHTING_CONTROLS) {
+      if (key === 'ambient') {
+        // The switch heads the ambiance sliders, greyed while it is off.
+        const setting = element('label', 'front-relief front-texture-setting'), text = element('span');
+        const title = element('strong', '', LIGHTING_AMBIENT_TOGGLE.label); title.id = 'front-lighting-ambient-enabled-label';
+        const detail = element('span', '', LIGHTING_AMBIENT_TOGGLE.description); detail.id = 'front-lighting-ambient-enabled-description';
+        ambientCheckbox.setAttribute('aria-labelledby', title.id); ambientCheckbox.setAttribute('aria-describedby', detail.id);
+        ambientCheckbox.addEventListener('change', () => {
+          clearError();
+          const stored = options.onLightingSettingsChange({ ...options.getLightingSettings(), ambientEnabled: ambientCheckbox.checked });
+          refreshLighting();
+          if (!stored) showError('Le choix s’applique maintenant, mais ce navigateur ne peut pas le conserver pour la prochaine visite.');
+        });
+        text.append(title, detail); setting.append(ambientCheckbox, text); card.append(setting);
+      }
       const setting = element('label', 'front-relief front-texture-setting front-volume-setting'), text = element('span');
       const title = element('strong', '', label); title.id = `front-lighting-${key}-label`;
       const detail = element('span', '', description); detail.id = `front-lighting-${key}-description`;
       const output = element('output'); output.id = `front-lighting-${key}-value`;
       const slider = element('input'); slider.id = `front-lighting-${key}`; slider.type = 'range';
-      slider.min = '0'; slider.max = '300'; slider.step = '5';
+      slider.min = String(min); slider.max = String(max); slider.step = String(step);
       slider.setAttribute('aria-labelledby', title.id); slider.setAttribute('aria-describedby', `${detail.id} ${output.id}`);
-      lightingSliders.push({ key, slider, output });
+      lightingSliders.push({ key, ambient, slider, output });
       slider.addEventListener('input', () => {
         clearError();
         const stored = options.onLightingSettingsChange({ ...options.getLightingSettings(), [key]: Number(slider.value) / 100 });

@@ -33,7 +33,7 @@ import { ITEM_DEFINITIONS,type ItemId } from '../sim/items';
 import { biologicalYears, chronologicalYears } from '../sim/human-age';
 import { captureRelationshipIndex, relationshipKinds } from '../sim/relationship-state';
 import { SCHEMA_VERSION,type WorkType } from '../sim/types';
-import { DEFAULT_LIGHTING_SETTINGS, LIGHTING_CONTROLS, parseLightingSettings } from '../render/lighting-settings';
+import { DEFAULT_LIGHTING_SETTINGS, LIGHTING_AMBIENT_TOGGLE, LIGHTING_CONTROLS, parseLightingSettings, type LightingSettings } from '../render/lighting-settings';
 import { castsFamily, DEFAULT_SHADOW_SETTINGS, SHADOW_FAMILIES, SHADOW_FREQUENCY_OPTIONS, SHADOW_RESOLUTION_OPTIONS, parseShadowSettings } from '../render/shadow-settings';
 import { DEFAULT_ANIMATION_SETTINGS, parseAnimationSettings, ANIMATION_SETTING_LIMITS } from '../render/animation-settings';
 import { AUTOSAVE_MINUTES } from '../ui/autosave';
@@ -378,7 +378,13 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
       toggle('diorama', 'Diorama en carton', options.getDioramaEnabled(), value => preference(options.onDioramaEnabledChange(value))),
       toggle('room', 'Chambre autour de la carte', options.getRoomEnabled(), value => preference(options.onRoomEnabledChange(value))));
     if (options.getDecorOcclusion && options.onDecorOcclusionChange) rows.push(toggle('occlusion', 'Masquer le décor devant la carte', options.getDecorOcclusion(), value => preference(options.onDecorOcclusionChange!(value))));
-    for (const light of LIGHTING_CONTROLS) rows.push(range(`light-${light.key}`, light.label, Math.round(parseLightingSettings(options.getLightingSettings())[light.key] * 100), 0, 300, 5, value => preference(options.onLightingSettingsChange({ ...options.getLightingSettings(), [light.key]: value / 100 })), false, ' %'));
+    const lighting = parseLightingSettings(options.getLightingSettings());
+    const setLighting = (patch: Partial<LightingSettings>) => preference(options.onLightingSettingsChange({ ...parseLightingSettings(options.getLightingSettings()), ...patch }));
+    for (const light of LIGHTING_CONTROLS) {
+      // The ambiance switch heads its own sliders, which stay greyed while it is off.
+      if (light.key === 'ambient') rows.push({ ...toggle('light-ambient-enabled', LIGHTING_AMBIENT_TOGGLE.label, lighting.ambientEnabled, enabled => setLighting({ ambientEnabled: enabled })), hint: LIGHTING_AMBIENT_TOGGLE.description });
+      rows.push({ ...range(`light-${light.key}`, light.label, Math.round(lighting[light.key] * 100), light.min, light.max, light.step, value => setLighting({ [light.key]: value / 100 }), light.ambient && !lighting.ambientEnabled, ' %'), hint: light.description });
+    }
     rows.push({ id: 'light-reset', label: 'Éclairage', controls: [control('light-reset', 'Réinitialiser', () => preference(options.onLightingSettingsChange({ ...DEFAULT_LIGHTING_SETTINGS })))] });
     if (options.onDesignationMinCellPixelsChange) rows.push(range('designation', 'Icônes des ordres — seuil de zoom', options.getDesignationMinCellPixels?.() ?? 0, 0, 96, 1, value => preference(options.onDesignationMinCellPixelsChange!(value)), false, ' px'));
     if (options.onItemLabelMinCellPixelsChange) rows.push(range('item-label', 'Quantités et qualités — seuil de zoom', options.getItemLabelMinCellPixels?.() ?? 0, 0, 160, 1, value => preference(options.onItemLabelMinCellPixelsChange!(value)), false, ' px'));

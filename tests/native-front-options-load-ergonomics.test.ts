@@ -15,7 +15,7 @@ function fixture(initial:FrontMenuSave[]=[]){
     getGroundGrassEnabled:yes,onGroundGrassEnabledChange:value=>writes('grass',value),
     getDioramaEnabled:yes,onDioramaEnabledChange:value=>writes('diorama',value),
     getRoomEnabled:yes,onRoomEnabledChange:value=>writes('room',value),
-    getLightingSettings:()=>({sun:1,moon:1,ambient:1}),onLightingSettingsChange:value=>writes('lighting',value),
+    getLightingSettings:()=>({sun:1,moon:1,ambientEnabled:false,ambient:1,ambientNight:.5,ambientTint:0}),onLightingSettingsChange:value=>writes('lighting',value),
     getSoundEnabled:no,onSoundEnabledChange:value=>writes('sound',value),getSoundVolume:()=>.5,onSoundVolumeChange:value=>writes('sound-volume',value),onTestSound:noop,
     getMusicEnabled:yes,onMusicEnabledChange:value=>writes('music',value),getMusicVolume:()=>.6,onMusicVolumeChange:value=>writes('music-volume',value),
     getSaves:()=>saves,getTestColonies:vi.fn(async()=>[]),onLoadTest:vi.fn(noop),onImport:vi.fn(noop),onExport:vi.fn(noop),
@@ -69,7 +69,8 @@ test('Options uses real local categories without changing preferences, then pres
   expect(f.page.rows.every(row=>row.column===undefined)).toBe(true);expect(f.writes).not.toHaveBeenCalled();
   await f.control('ui-scale').slider!.update(80);expect(f.writes).toHaveBeenLastCalledWith('ui-scale',.8);
   await f.click('option-section-lighting');expect(f.page.rows.some(row=>row.id==='light-reset')).toBe(true);await f.control('light-sun').slider!.update(105);
-  expect(f.writes).toHaveBeenLastCalledWith('lighting',{sun:1.05,moon:1,ambient:1});
+  expect(f.writes).toHaveBeenLastCalledWith('lighting',{sun:1.05,moon:1,ambientEnabled:false,ambient:1,ambientNight:.5,ambientTint:0});
+  expect(f.control('light-ambient').disabled).toBe(true);await f.control('light-ambient-enabled').onActivate();expect(f.writes).toHaveBeenLastCalledWith('lighting',{sun:1,moon:1,ambientEnabled:true,ambient:1,ambientNight:.5,ambientTint:0});
   await f.click('option-section-audio');expect(f.page.rows.some(row=>row.id==='sound-volume')).toBe(true);expect(f.page.rows.some(row=>row.id==='light-reset')).toBe(false);
   const retainedCategory=f.control('option-section-graphics'),retainedVolume=f.control('sound-volume'),before=f.writes.mock.calls.length;
   f.menu.setBusy(true);await retainedCategory.onActivate();await retainedVolume.slider!.update(60);

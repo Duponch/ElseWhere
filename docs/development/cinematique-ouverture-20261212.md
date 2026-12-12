@@ -94,6 +94,17 @@ Limites :
   - regard au plus 76°/s, pendant la montée.
 - **Fluidité dans le vrai client** (250×250, écran 240 Hz). L’intervalle médian et le p95 restent à 4,2 ms pendant le vol, la montée et l’orbite, sans aucune image lente : le vol bas ne coûte pas plus que l’orbite sur cette machine.
 
+## Ambiance réglable et vol stabilisé (12 décembre, tard)
+
+- **Ambiance, désactivée par défaut.** C'est la lumière douce répandue partout en plus des deux globes. Options, section Éclairage : un interrupteur « Ambiance » et trois curseurs, grisés tant qu'elle est éteinte :
+  - intensité, de 0 à 300 % ;
+  - part gardée la nuit, 50 % par défaut, l'ancien rapport fixe ;
+  - teinte, de -100 % (froide) à +100 % (chaude).
+  
+  Éteinte, seuls le soleil et la lune éclairent la carte et la chambre, avec ou sans cinématique, chambre affichée ou non. Une préférence enregistrée avant l'interrupteur se lit « éteinte » et garde ses intensités. Les lumières restent dans la scène à intensité nulle : basculer ne recompile aucun shader. Mêmes contrôles dans le menu HTML de secours et le panneau HTML du jeu.
+- **Vol sans turbulences.** Altitude constante, 11 unités, jusqu'à la montée, sans roulis. Le regard suit le cap pris loin devant, à un angle fixe sous l'horizon.
+- **Contrôles.** Typage ; tests de l'éclairage, de la chambre, des préférences et des options, et de la cinématique. Pas de capture : Saf juge le rendu.
+
 ## Restes
 
 - Sous le noir d’ouverture, trois images de 100, 83 et 58 ms dans les 0,15 premières secondes, invisibles à l’écran. Piste : préparer la pièce pendant la préparation.

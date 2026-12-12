@@ -91,7 +91,7 @@ describe('Options page',()=>{
   vi.stubGlobal('window',{});
   const yes=()=>true,no=()=>false,noop=async()=>{};let page:NativePage|undefined;
   const options:FrontMenuOptions={onStart:noop,onLoad:noop,onResume:noop,getTexturesEnabled:yes,onTexturesEnabledChange:yes,getGroundGrassEnabled:yes,onGroundGrassEnabledChange:yes,
-   getDioramaEnabled:yes,onDioramaEnabledChange:yes,getRoomEnabled:yes,onRoomEnabledChange:yes,getLightingSettings:()=>({sun:1,moon:1,ambient:1}),onLightingSettingsChange:yes,
+   getDioramaEnabled:yes,onDioramaEnabledChange:yes,getRoomEnabled:yes,onRoomEnabledChange:yes,getLightingSettings:()=>({sun:1,moon:1,ambientEnabled:false,ambient:1,ambientNight:.5,ambientTint:0}),onLightingSettingsChange:yes,
    getSoundEnabled:no,onSoundEnabledChange:yes,getSoundVolume:()=>.5,onSoundVolumeChange:yes,onTestSound:noop,getMusicEnabled:no,onMusicEnabledChange:yes,getMusicVolume:()=>.5,onMusicVolumeChange:yes,
    getSaves:()=>[],getTestColonies:async()=>[],onLoadTest:noop,onImport:noop,onExport:noop,...(texts?{rimWorldTexts:texts}:{})};
   const menu=createNativeFrontMenu(options,next=>{page=next??undefined;});

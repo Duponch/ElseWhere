@@ -18,7 +18,7 @@ test('the renderer-open settings preserve normalized client preferences across t
   const copy=structuredClone(packet);
   expect(copy.graphics).toEqual(graphics);
   expect(copy.graphics).toMatchObject({texturesEnabled:false,groundGrassEnabled:false,roomEnabled:false,dioramaEnabled:false,decorOcclusion:false,
-    shadows:{resolution:512,frequency:30},lighting:{sun:.5,moon:.25,ambient:1.2},animation:{enabled:false,nearPixels:36,farPixels:4,middleHz:20},
+    shadows:{resolution:512,frequency:30},lighting:{sun:.5,moon:.25,ambient:1.2,ambientEnabled:false,ambientNight:.5,ambientTint:0},animation:{enabled:false,nearPixels:36,farPixels:4,middleHz:20},
     style:{style:'origami',impasto:1.5,blackEdges:.4},designationMinCellPixels:96,itemLabelMinCellPixels:0});
   expect(readColonyGraphicsPreferences(()=>{throw Error('storage disabled');})).toEqual(readColonyGraphicsPreferences(()=>null));
 });

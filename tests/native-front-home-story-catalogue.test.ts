@@ -24,7 +24,7 @@ function fixture(){
   const yes=()=>true,no=()=>false,noop=async()=>{};
   const options:FrontMenuOptions={onStart:vi.fn(noop),onLoad:vi.fn(noop),onResume:vi.fn(noop),
     getTexturesEnabled:yes,onTexturesEnabledChange:yes,getGroundGrassEnabled:yes,onGroundGrassEnabledChange:yes,getDioramaEnabled:yes,onDioramaEnabledChange:yes,getRoomEnabled:yes,onRoomEnabledChange:yes,
-    getLightingSettings:()=>({sun:1,moon:1,ambient:1}),onLightingSettingsChange:yes,getSoundEnabled:no,onSoundEnabledChange:yes,getSoundVolume:()=>.5,onSoundVolumeChange:yes,onTestSound:noop,
+    getLightingSettings:()=>({sun:1,moon:1,ambientEnabled:false,ambient:1,ambientNight:.5,ambientTint:0}),onLightingSettingsChange:yes,getSoundEnabled:no,onSoundEnabledChange:yes,getSoundVolume:()=>.5,onSoundVolumeChange:yes,onTestSound:noop,
     getMusicEnabled:no,onMusicEnabledChange:yes,getMusicVolume:()=>.5,onMusicVolumeChange:yes,getSaves:()=>[],getTestColonies:vi.fn(async()=>tests),onLoadTest:vi.fn(noop),onImport:vi.fn(noop),
     getWorldCreationPlayer:()=>({scenario:'crashlanded',playerDef:'PlayerColony',playerName:'UI contract only'}),
     worldCreation:{generate:vi.fn(async()=>{throw Error('Generation must not be invoked by these UI contracts');}),confirmSite:vi.fn(async()=>{throw Error('No site generation in this contract');}),start:vi.fn(async()=>{throw Error('No start in this contract');})}};

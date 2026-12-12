@@ -173,24 +173,23 @@ describe('IntroChoreography & IntroCinematicDirector zero-residual early-exit', 
 
     // A long film: well beyond the original nine seconds, opening from black on a flight
     // skimming the map (Saf, 12 December): over the treetops (trees are at most 7 high),
-    // banking into its turn, then a climbing turn out of the box that becomes the orbit.
+    // steady at one height without roll, then a climbing turn out of the box that becomes the orbit.
     expect(INTRO_TOTAL_DURATION_S).toBeGreaterThan(25);
     expect(INTRO_TOTAL_DURATION_S).toBeLessThan(40);
     expect(cam0.fade).toBeCloseTo(1, 3);
     expect(cam0.night).toBeCloseTo(1, 6);
     const mapCorner = (v: THREE.Vector3) => v.x > 0 && v.x < 249 && v.z > 0 && v.z < 249;
     expect(mapCorner(cam0.position)).toBe(true);
-    let lowest = Infinity, steepestBank = 0;
-    for (let t = 0; t < 5.4; t += 1 / 30) {
+    let lowest = Infinity, highest = 0;
+    for (let t = 0; t < 4.6; t += 1 / 30) {
       const c = choreo.sampleCamera(t, dummy, dummy, dummy);
       expect(mapCorner(c.position)).toBe(true);
       lowest = Math.min(lowest, c.position.y);
-      steepestBank = Math.max(steepestBank, Math.acos(Math.min(1, c.up.y)));
+      highest = Math.max(highest, c.position.y); expect(c.up.y).toBe(1);
       expect(c.position.y).toBeLessThan(INTRO_LOW_FLIGHT_ALTITUDE * 1.4);
     }
     expect(lowest).toBeGreaterThan(WORLD_SCALE.treeMaxHeight + 2);
-    expect(steepestBank).toBeGreaterThan(THREE.MathUtils.degToRad(8));
-    expect(steepestBank).toBeLessThan(THREE.MathUtils.degToRad(20));
+    expect(highest - lowest).toBeLessThan(2);
     // By the orbit the camera is level again, outside the box and looking at the table.
     const orbiting = choreo.sampleCamera(11, dummy, dummy, dummy);
     expect(orbiting.up.y).toBeCloseTo(1, 6);

@@ -8,6 +8,8 @@ import { LandscapeBatch } from '../src/render/LandscapeBatch';
 import { SceneRenderCore } from '../src/render/SceneRenderCore';
 import { TICKS_PER_DAY } from '../src/sim/types';
 import { AnimationDetail } from '../src/render/AnimationDetail';
+import { DEFAULT_LIGHTING_SETTINGS, type LightingSettings } from '../src/render/lighting-settings';
+const lit = (patch: Partial<LightingSettings> = {}): LightingSettings => ({ ...DEFAULT_LIGHTING_SETTINGS, ambientEnabled: true, ...patch });
 
 const skySampling = () => {
   const animationDetail = new AnimationDetail();
@@ -154,7 +156,7 @@ describe('optional room presentation ownership', () => {
       ...skySampling(),
     });
     Object.defineProperty(core, 'world', { get() { throw Error('Lighting preference read World'); } });
-    const settings = { sun: .75, moon: 2, ambient: 1.5 };
+    const settings = { ...DEFAULT_LIGHTING_SETTINGS, sun: .75, moon: 2, ambientEnabled: true, ambient: 1.5 };
     core.setLightingSettings(settings); core.configureRoom();
     expect(core.room).toBeNull(); expect(core.lightingSettings).toEqual(settings);
     expect(core.daylight.setSettings).toHaveBeenCalledExactlyOnceWith(settings);
@@ -164,18 +166,25 @@ describe('optional room presentation ownership', () => {
   it('scales each old environmental light independently without changing the civil-time sample', () => {
     const daylight = new DayNightLayer(new Scene()), target = new Vector3(16, 0, 16);
     try {
-      daylight.update(TICKS_PER_DAY / 2, target);
+      // Off by default: the old environmental path also adds no ambiance until asked.
+      daylight.update(TICKS_PER_DAY / 2, target); expect(daylight.ambient.intensity).toBe(0);
+      daylight.setSettings(lit()); daylight.update(TICKS_PER_DAY / 2, target);
       const noon = { ...daylight.sample }, sun = daylight.light.intensity, noonAmbient = daylight.ambient.intensity;
-      daylight.setSettings({ sun: .5, moon: 3, ambient: 2 }); daylight.update(TICKS_PER_DAY / 2, target);
+      expect(noonAmbient).toBeCloseTo(2.1, 12);
+      daylight.setSettings(lit({ sun: .5, moon: 3, ambient: 2 })); daylight.update(TICKS_PER_DAY / 2, target);
       expect(daylight.sample).toEqual(noon); expect(daylight.light.intensity).toBeCloseTo(sun * .5);
       expect(daylight.ambient.intensity).toBeCloseTo(noonAmbient * 2);
-      daylight.setSettings({ sun: 1, moon: 1, ambient: 1 }); daylight.update(0, target);
+      daylight.setSettings(lit()); daylight.update(0, target);
       const night = { ...daylight.sample }, moon = daylight.light.intensity, nightAmbient = daylight.ambient.intensity;
-      daylight.setSettings({ sun: 3, moon: 2, ambient: .5 }); daylight.update(0, target);
+      daylight.setSettings(lit({ sun: 3, moon: 2, ambient: .5 })); daylight.update(0, target);
       expect(daylight.sample).toEqual(night); expect(daylight.light.intensity).toBeCloseTo(moon * 2);
       expect(daylight.ambient.intensity).toBeCloseTo(nightAmbient * .5);
-      daylight.setSettings({ sun: 0, moon: 0, ambient: 0 }); daylight.update(0, target);
+      daylight.setSettings(lit({ sun: 0, moon: 0, ambient: 0 })); daylight.update(0, target);
       expect(daylight.light.intensity).toBe(0); expect(daylight.ambient.intensity).toBe(0);
+      daylight.setSettings(lit({ ambientNight: .25 })); daylight.update(0, target);
+      expect(daylight.ambient.intensity).toBeCloseTo(2.1 * .25, 12);
+      daylight.setSettings({ ...DEFAULT_LIGHTING_SETTINGS }); daylight.update(TICKS_PER_DAY / 2, target);
+      expect(daylight.ambient.intensity).toBe(0);
     } finally { daylight.dispose(); }
   });
 });
