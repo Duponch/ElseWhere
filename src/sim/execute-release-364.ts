@@ -136,7 +136,7 @@ export function commitExecution364(w:World,actor:Pawn,victim:Pawn,context?:Pick<
   }
   if(!record.death)record.death={tick:medicalCivilTick271(record),cause:'execution'};
   addFilth(w,victim,'blood',EXECUTION_BLOOD_364);
-  reconcilePawnHealth(w,victim,undefined,true);
+  reconcilePawnHealth(w,victim,undefined,true,false,undefined,`pawn:${actor.id}`);
   // Execution_Classic: the other pawns of the executioner's faction spawned
   // on its map learn of it; carried and held pawns are not spawned.
   for(const p of w.pawns){

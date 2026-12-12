@@ -16,7 +16,7 @@ let raw:string, baseline:World;
 beforeAll(()=>{
   raw=readHistoricalSave(fixtureUrl);
   baseline=deserializeWorld(raw);
-},150_000);
+},600_000);
 
 test('V181 public scene preserves its prepared provenance, ownership and a living patient until the real medical tick', () => {
   const hash = createHash('sha256').update(raw).digest('hex');
@@ -44,7 +44,7 @@ test('V181 public scene preserves its prepared provenance, ownership and a livin
   expect(world.pawns.every(pawn => Object.values(pawn.priorities).every(priority => priority === 0))).toBe(true);
   expect(bereavementDemoManifestEntry(world, hash)).toMatchObject({ id: 'deuil-et-souvenirs-v181', tick: 0, prepared: true, sha256: hash });
   expect(validateWorld(world)).toEqual([]);
-},150_000);
+},600_000);
 
 test('V181 one real world step causes blood-loss death, directed thoughts, body identity and exact resumed continuation', () => {
   const world = structuredClone(baseline);

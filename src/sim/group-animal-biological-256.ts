@@ -8,6 +8,8 @@ import {applyLiveAnimalBirthday256} from './animal-live-birthday-256.ts';
 import {caravanAnimalConditionFrontier256} from './animal-condition-medical-frontier-256.ts';
 import {advanceTrackedAnimalAge256,synchronizeAnimalGrowthMedical256,attachNewbornAnimalGrowth256} from './animal-growth-runtime-256.ts';
 import {healthRandom} from './health.ts';
+import {registeredCampaign} from './world-map-context.ts';
+import {geographicLongitudeOffsetCore256} from './site-climate.ts';
 import {unclaimDetachedActorBed256} from './actor-map-bed-256.ts';
 import type {World,MaterialPile} from './types.ts';
 import type {AwayGroup} from './group-capture.ts';
@@ -50,8 +52,17 @@ function prepareNewborns(w:World,g:Group,species:WildAnimal['species'],o:GroupAn
  
  const babies:WildAnimal[]=[];for(let n=0;n<count;n++)babies.push(newbornGroupAnimal256(w.nextId+n,w.tick,species,()=>healthRandom(randomState),cell,parents,domestic));return babies;
 }
+/** Schema 583: a newborn of a caravan whose members carry their true world
+ * entry receipt (admission revision 2) enters the world at its birth, as Core
+ * simply adds the young to the caravan (Caravan.AddPawn). Without it the
+ * prospective caravan lost a receipt and every save failed until arrival. */
+function newbornEntryAbsCore583(w:World,o:GroupAnimalOrigin256):number|undefined {
+ const c=o.context.climate;if(o.enteredAtAbsCore===undefined||Number(w.schemaVersion)<583||c?.revision!==4)return;
+ return (c.calendarOrigin+registeredCampaign(w).tick-c.adoptedAt)*10-geographicLongitudeOffsetCore256(c.definition.longitude);
+}
 function commitNewborns(w:World,g:Group,o:GroupAnimalOrigin256,babies:WildAnimal[],randomState:{rng:number}):void {
- g.animalOwners??={revision:1,members:[],origins:[],order:g.members.map(p=>p.id),...!g.travel?{interval:{revision:1,startedAt:w.tick,atCore:w.tick*10,tickDelta:0}}:{}};g.animalOwners.order.push(...babies.map(a=>a.id));g.animalOwners.members.push(...babies);g.animalOwners.origins.push(...babies.map(a=>({pawnId:a.id,originMapId:o.originMapId,context:o.context})));w.nextId+=babies.length;w.rng=randomState.rng;
+ const entered=newbornEntryAbsCore583(w,o);
+ g.animalOwners??={revision:1,members:[],origins:[],order:g.members.map(p=>p.id),...!g.travel?{interval:{revision:1,startedAt:w.tick,atCore:w.tick*10,tickDelta:0}}:{}};g.animalOwners.order.push(...babies.map(a=>a.id));g.animalOwners.members.push(...babies);g.animalOwners.origins.push(...babies.map(a=>({pawnId:a.id,originMapId:o.originMapId,context:o.context,...entered!==undefined?{enteredAtAbsCore:entered}:{}})));w.nextId+=babies.length;w.rng=randomState.rng;
 }
 /** One real local clock frontier, not a fake World or catch-up loop. The
  * shared Core runtime owns all interval callbacks and rest marks. */

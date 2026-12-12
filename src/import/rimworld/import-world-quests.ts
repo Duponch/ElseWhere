@@ -372,9 +372,11 @@ export function importRwsWorldQuests(ctx:ImportContext,secondary?:SecondaryShipI
    notes.countBefore('world');const sourceId=num(n,'ID')??0,sourceRef=`WorldObject_${sourceId}`,q=quests.find(q=>text(partOfClass(q,'QuestPart_SpawnWorldObject'),'worldObject')===sourceRef);
    const candidate=importSite(ctx,n,q,secondary);
    if(candidate.site){const state=w.worldSites263,entry=candidate.site;
-    // Schema 580: the owning quest's own title and text ride with its Site.
-    const source=entry.kind==='item-stash'?sourceQuestText580(ctx,q):undefined;
-    if(source&&entry.kind==='item-stash'&&!state.entries.some(s=>s.kind==='item-stash'&&s.sourceQuest580?.questId===source.questId))entry.sourceQuest580=source;
+    // Schema 580: the owning quest's own title and text ride with its Site
+    // (an item stash; PeaceTalks too from schema 583).
+    const titledKind=entry.kind==='item-stash'||entry.kind==='peace-talks'&&Number(w.schemaVersion)>=583;
+    const source=titledKind?sourceQuestText580(ctx,q):undefined;
+    if(source&&(entry.kind==='item-stash'||entry.kind==='peace-talks')&&!state.entries.some(s=>(s.kind==='item-stash'||s.kind==='peace-talks')&&s.sourceQuest580?.questId===source.questId))entry.sourceQuest580=source;
     const next={...state,nextId:state.nextId+1,entries:[...state.entries,entry]};
     const map=candidate.visitedMap,maps=w.worldMaps;
     const visitedMaps=map&&maps?{...maps,sites:maps.sites.map(s=>s.id===map.id?map:s)}:undefined;
@@ -387,9 +389,9 @@ export function importRwsWorldQuests(ctx:ImportContext,secondary?:SecondaryShipI
       delete w.scenario;
      }
      state.entries.push(entry);state.nextId++;notes.countAfter('world');
-     const ship=entry.kind==='item-stash'&&entry.escapeShip419,titled=entry.kind==='item-stash'&&!!entry.sourceQuest580;
+     const ship=entry.kind==='item-stash'&&entry.escapeShip419,titled=(entry.kind==='item-stash'||entry.kind==='peace-talks')&&!!entry.sourceQuest580;
      notes.def('world',`${text(n,'def')} #${sourceId}`,'adapted',ship?'vaisseau d’évasion':entry.kind,
-      map||candidate.secondary?'Même carte et réacteur déjà marqué, repris sans régénération.':ship?'Même case et vaisseau sans échéance. Carte générée lors de la visite.':`Même case ${entry.tile} et délai. ${entry.kind==='item-stash'?titled?'Contenu réel, titre et texte de quête repris ; génération future de la carte encore adaptée.':'Contenu réel repris ; génération future de la carte et titre de quête encore adaptés.':''}`);
+      map||candidate.secondary?'Même carte et réacteur déjà marqué, repris sans régénération.':ship?'Même case et vaisseau sans échéance. Carte générée lors de la visite.':`Même case ${entry.tile} et délai. ${entry.kind==='item-stash'?titled?'Contenu réel, titre et texte de quête repris ; génération future de la carte encore adaptée.':'Contenu réel repris ; génération future de la carte et titre de quête encore adaptés.':entry.kind==='peace-talks'&&titled?'Titre et texte de quête repris.':''}`);
      if(q){restored.add(questId(q));if(titled)titledQuests.add(questId(q));}continue;
     }
     candidate.reason=`Validation de l’objet du monde : ${errors[0]}`;

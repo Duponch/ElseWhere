@@ -22,7 +22,7 @@ export function validPeaceTalksArrival293(value:unknown,version:number):boolean 
 /** Contextual scalar admission. No diplomatic birth gate is reapplied on load. */
 export function validPeaceTalksSite293(value:unknown,c:WorldSitesValidationContext263):value is PeaceTalksSite293 {
  try{
-  if((Number(c.schemaVersion)!==293&&(Number(c.schemaVersion)!==294&&(Number(c.schemaVersion)!==295&&(Number(c.schemaVersion)!==296&&!isCorePhysicalSchema297(Number(c.schemaVersion))))))||!keys(value,['kind','id','tile','factionId','createdAtCore','expiresAtCore','mapId','questTag'],['closed'])||value.kind!=='peace-talks'||value.mapId!==null
+  if((Number(c.schemaVersion)!==293&&(Number(c.schemaVersion)!==294&&(Number(c.schemaVersion)!==295&&(Number(c.schemaVersion)!==296&&!isCorePhysicalSchema297(Number(c.schemaVersion))))))||!keys(value,['kind','id','tile','factionId','createdAtCore','expiresAtCore','mapId','questTag'],Number(c.schemaVersion)>=583?['closed','sourceQuest580']:['closed'])||value.kind!=='peace-talks'||value.mapId!==null
    ||!int(value.id,1)||!int(value.tile)||!int(value.factionId,1)||!core(value.createdAtCore,0,c.tick*10)||!int(value.expiresAtCore,Number(value.createdAtCore)+720000,Number(value.createdAtCore)+1680000)||(Number(value.expiresAtCore)-Number(value.createdAtCore))%60000
    ||typeof value.questTag!=='string'||!value.questTag.startsWith('PeaceTalks_')||value.questTag.length<=11||value.questTag.length>256)return false;
   const faction=c.worldFactions?.factions.find(f=>f.id===value.factionId);if(!faction||!c.planet||value.tile>=planetTileCount(c.planet)||value.factionId===c.worldFactions!.playerFactionId)return false;

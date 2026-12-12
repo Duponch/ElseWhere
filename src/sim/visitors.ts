@@ -583,6 +583,9 @@ function archiveVisitor(w:World,p:Pawn,carriedBy389?:number):boolean {
   // is carried away (armed visitors since 575); the archive keeps no link to it.
   delete p.droppedWeaponId;
   releaseAllowedAreaReturn(p);p.path=[];p.state=carriedBy389?'downed':'idle';p.visitor!.goal=null;p.bedId=null;delete p.bedSlot;delete p.medicalSleep;delete p.flee;delete p.tactics;delete p.shooting;delete p.melee;delete p.motion;delete p.stagger;delete p.stun;
+  // Schema 583: a frozen departure never socializes again; its opinion
+  // memories (KilledMy* about a killer) are not part of the archive.
+  if(Number(w.schemaVersion)>=583)delete p.social;
   w.visitors!.departed.push({group:v.group,tick:w.tick,pawn:structuredClone(p),items:structuredClone(items),...carriedBy389?{carriedBy389}:{},...packed.length?{packed:structuredClone(packed)}:{}});
   w.piles=filterPileEntries(w.piles,i=>!items.includes(i));w.packed=w.packed.filter(i=>!packed.includes(i));w.pawns=w.pawns.filter(q=>q!==p);
   if(![...w.pawns,...shipCasketHumanReferences277(w)].some(q=>q.visitor?.group===v.group))w.visitors!.groups=w.visitors!.groups.filter(g=>g.id!==v.group||g.carrierIds390?.length);

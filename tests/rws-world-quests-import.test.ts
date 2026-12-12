@@ -152,6 +152,30 @@ describe('RWS original world quest/site owners',()=>{
   const site=ctx.w.worldSites263!.entries[0];
   expect(site?.kind).toBe('item-stash');expect(site&&Object.hasOwn(site,'sourceQuest580')).toBe(false);
  });
+ it('keeps an imported PeaceTalks quest’s own title and text from schema 583, refused and dropped below',()=>{
+  const peace=(version?:number)=>{
+   const ctx=context();if(version!==undefined)ctx.w.schemaVersion=version as World['schemaVersion'];
+   addQuest(ctx,30,478,'OpportunitySite_PeaceTalks');
+   const q=at(ctx.save.game,'questManager/quests')!.children.at(-1)!;
+   q.children.splice(0,q.children.length,...q.children.filter(c=>c.name!=='name'));
+   q.children.push(parseXml('<name>Pourparlers avec (*Faction)Les Marchands(/Faction)</name>'),parseXml('<description>Leur chef propose de &lt;b&gt;parler&lt;/b&gt;.</description>'),parseXml('<tags><li>PeaceTalks_30</li></tags>'));
+   at(ctx.save.world!.node,'worldObjects/worldObjects')!.children.push(parseXml(`<li Class="PeaceTalks"><def>PeaceTalks</def><ID>478</ID><tile>4,0</tile>
+    <creationGameTicks>300000</creationGameTicks><timeoutEndTick>1200000</timeoutEndTick><faction>Faction_0</faction></li>`));
+   importRwsWorldQuests(ctx);return ctx;
+  };
+  const ctx=peace(),sites=ctx.w.worldSites263!,site=sites.entries[0];
+  if(site?.kind!=='peace-talks')throw Error('Missing PeaceTalks');
+  expect(site).toMatchObject({tile:4,factionId:1,questTag:'PeaceTalks_30',sourceQuest580:{questId:30,title:'Pourparlers avec Les Marchands',body:'Leur chef propose de parler.'}});
+  const check=(value:unknown,version:number)=>validateWorldSites263(value,{...ctx.w,schemaVersion:version as World['schemaVersion']},new Set(),effectiveCore297(ctx.w));
+  expect(check(sites,583)).toEqual([]);
+  expect(check(sites,582)).toEqual(['Invalid or duplicate PeaceTalks site/tag receipt.']);
+  expect(check({...sites,entries:[{...site,sourceQuest580:{questId:30,title:''}}]},583)).toEqual(['Invalid580 source quest text.']);
+  const old=structuredClone(sites);stripFutureContent(old,582);
+  expect(Object.hasOwn(old.entries[0]!,'sourceQuest580')).toBe(false);expect(check(old,582)).toEqual([]);
+  // A schema 582 import keeps the generic title.
+  const before=peace(582).w.worldSites263!.entries[0];
+  expect(before?.kind).toBe('peace-talks');expect(before&&Object.hasOwn(before,'sourceQuest580')).toBe(false);
+ });
  it('rejects a cache with a missing content def without allocating or replacing it',()=>{
   const ctx=context();addQuest(ctx,1,2);addWorldObject(ctx,2,9,'<li><def>NonExistant</def><id>Missing</id><stackCount>2</stackCount></li>');
   const before=ctx.w.nextId;importRwsWorldQuests(ctx);expect(ctx.w.worldSites263!.entries).toHaveLength(0);expect(ctx.w.nextId).toBe(before);

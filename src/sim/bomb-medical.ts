@@ -35,7 +35,7 @@ export function damagePawnWithBomb(w:World,p:Pawn,core:number,amount=BOMB_AMOUNT
   guard.commit();harm();w.rng=random.rng;p.health=impact.record;
   noteHarm574(w,p,core);
   const deathSource=p.visitor?notifyVisitorImpact389(w,p,toughDamage361(p,amount),core,instigator):undefined;
-  reconcilePawnHealth(w,p,undefined,true,false,deathSource);
+  reconcilePawnHealth(w,p,undefined,true,false,deathSource,instigator);
   if(impact.layers.some(l=>l.severity>0)){if(p.assist482!==undefined)noteAssistHarm482(w,p,core);if(!impact.record.death)applyBulletStagger(w,p,core,1);disturbanceEvents(w).damage(p,core,lying);}
   return impact;
 }

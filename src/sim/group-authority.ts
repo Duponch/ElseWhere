@@ -173,8 +173,19 @@ export function previewFormation(w:World,ids:readonly number[],sources:readonly 
   }
   const exits:{pawnId:number;cell:Cell}[]=[],edgeUsed=new Set<number>(),edges:Cell[]=[];
   for(let x=0;x<w.width;x++){edges.push({x,z:0},{x,z:w.height-1});}for(let z=1;z<w.height-1;z++)edges.push({x:0,z},{x:w.width-1,z});
-  for(const p of loading.capture.members){const ranked=[...edges].sort((a,b)=>((a.x-p.x)**2+(a.z-p.z)**2)-((b.x-p.x)**2+(b.z-p.z)**2)||a.z-b.z||a.x-b.x);
-    const cell=ranked.find(c=>!edgeUsed.has(c.z*w.width+c.x)&&authority.stand(c)&&authority.reachable(p.state==='downed'?selected.find(q=>q.id===human?.preparation.passengers.find(l=>l.pawnId===p.id)?.carrierId)??p:p,c));
+  const exitActor=(p:Pawn):Pawn=>p.state==='downed'?selected.find(q=>q.id===human?.preparation.passengers.find(l=>l.pawnId===p.id)?.carrierId)??p:p;
+  const byDistance=(o:Cell)=>(a:Cell,b:Cell)=>((a.x-o.x)**2+(a.z-o.z)**2)-((b.x-o.x)**2+(b.z-o.z)**2)||a.z-b.z||a.x-b.x;
+  // Schema 583 (Dialog_FormCaravan.TryFormAndSendCaravan): ONE exit spot, the
+  // edge cell closest to the members' barycentre (RCellFinder.TryFindClosestEdgeCellTo)
+  // that every member can reach; each member stands on its own free edge cell
+  // next to that spot, so the whole caravan meets on one side of the map.
+  const members583=loading.capture.members,count583=members583.length;
+  const spot583=Number(w.schemaVersion)>=583&&count583?(()=>{
+    const root={x:Math.trunc(members583.reduce((n,p)=>n+p.x,0)/count583),z:Math.trunc(members583.reduce((n,p)=>n+p.z,0)/count583)};
+    return [...edges].sort(byDistance(root)).find(c=>authority.stand(c)&&members583.every(p=>authority.reachable(exitActor(p),c)));
+  })():undefined;
+  for(const p of loading.capture.members){const ranked=[...edges].sort(byDistance(spot583??p));
+    const cell=ranked.find(c=>!edgeUsed.has(c.z*w.width+c.x)&&authority.stand(c)&&authority.reachable(exitActor(p),c));
     if(!cell)return {kind:'refused' as const,reason:'Tous les membres doivent disposer d’une sortie accessible.'};
     edgeUsed.add(cell.z*w.width+cell.x);exits.push({pawnId:p.id,cell:{...cell}});
   }

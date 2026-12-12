@@ -119,7 +119,8 @@ export function processGroupOnMap(w:World,p:Pawn,ctx:NeedContext):boolean {
     return [...g.meeting,...g.exits].every(target=>{const member=w.pawns.find(q=>q.id===target.pawnId),carrierId=g.humanPreparation?.passengers.find(row=>row.pawnId===target.pawnId)?.carrierId,actor=member?.state==='downed'?w.pawns.find(q=>q.id===carrierId):member;return !!actor&&!!target.cell&&authority.stand(target.cell)&&authority.reachable(actor,target.cell);});
   });if(release!=='ready'){if(release==='refused')cancelGroupPreparation(w);return true;}
   const reason=groupMemberReason(w,p,true);if(reason){groupLog(w,`Préparation annulée : ${reason}`);cancelGroupPreparation(w);return false;}
-  if('manifest'in g&&formationNeed566(w,g,p,ctx))return false;
+  if('manifest'in g&&g.phase==='leaving'&&caravanLeave583(w,g)){const leave=leaveDuty583(w,p,ctx);if(leave!==undefined)return leave;}
+  else if('manifest'in g&&formationNeed566(w,g,p,ctx))return false;
   const human=processGroupHumanCarry257(w,g,p,ctx);if(human==='refused'){cancelGroupPreparation(w);return true;}if(human==='handled')return true;
   if(processGroupAnimalHandler256(w,g,p,ctx))return true;
   if(processGroupAnimalDelivery256(w,g,p,ctx))return true;
@@ -184,6 +185,23 @@ function formationNeed566(w:World,g:PreparingGroup,p:Pawn,ctx:NeedContext):boole
   if(p.hunger<(g.phase==='loading'?24:12))offerFoodNeed300(w,p,ctx);
   if(!p.need&&p.rest<14)offerSleeping300(w,p,ctx,true);
   return p.need!==null;
+}
+/** Schema 583 (LordJob_FormAndSendCaravan, Wait -> CollectAnimals -> Leave):
+ * once everything is loaded the members go to the exit spot under the
+ * TravelOrWait duty, whose JobGiver_GotoTravelDestination always outranks
+ * SatisfyVeryUrgentNeeds: no meal is fetched and no bed is sought any more.
+ * Trigger_NoPawnsVeryTiredAndSleeping: a member already asleep below 14 % rest
+ * keeps sleeping and the caravan waits for it; any other sleep in progress
+ * ends (TransitionAction_WakeAll), as does a trip to a bed. A meal already
+ * under way finishes. Before 583 the 566 needs stay served during the leave. */
+export const caravanLeave583=(w:World,g:PreparingGroup):boolean=>Number(w.schemaVersion)>=583&&g.travelPreparation===true;
+function leaveDuty583(w:World,p:Pawn,ctx:NeedContext):boolean|undefined {
+  if(formationPassingState566(w,p))return false;
+  const need=p.need;if(!need)return undefined;
+  if(need.kind!=='sleep'||need.medical)return false;
+  if(need.phase==='sleep'&&p.state==='sleeping'&&p.rest<14)return false;
+  if(!ctx.release())return true;
+  p.needCooldown=0;p.planCooldown=0;return undefined;
 }
 export function groupPreparationPaused566(w:World,g:PreparingGroup):boolean {
   if(w.schemaVersion<CARAVAN_PAUSE_SCHEMA_566||g.travelPreparation!==true)return false;

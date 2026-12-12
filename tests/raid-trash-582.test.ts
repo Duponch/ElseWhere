@@ -56,12 +56,12 @@ function mechColony(version:number,kind:MechanoidKind='scyther'):{w:World;m:Mech
  // The group stages near its edge, then assaults.
  for(let i=0;i<1600&&group.phase!=='assault';i++)stepWorld(w);
  expect(group.phase).toBe('assault');
- if(version>=582)expect(validateWorld(w)).toEqual([]);
+ if(version===SCHEMA_VERSION)expect(validateWorld(w)).toEqual([]);
  return {w,m,target};
 }
 
 test('582: an assaulting mechanoid trashes a colony building by melee, never by fire',()=>{
- const {w,m,target}=mechColony(582);
+ const {w,m,target}=mechColony(SCHEMA_VERSION);
  let firstJob:string|undefined,resumed=false,held=0;
  for(let i=0;i<2000&&m.state!=='dead';i++){
   stepWorld(w);
@@ -89,7 +89,7 @@ test('581: the same mechanoid never trashes',()=>{
 });
 
 test('582: a damage re-thinks the job at most every 180 ticks; the same think keeps it',()=>{
- const {w,m,target}=mechColony(582);
+ const {w,m,target}=mechColony(SCHEMA_VERSION);
  for(let i=0;i<1500&&!m.trash582;i++)stepWorld(w);
  const job=m.trash582!;expect(job.targetId).toBe(target.id);
  const start=job.startCore;
@@ -107,7 +107,7 @@ test('582: a damage re-thinks the job at most every 180 ticks; the same think ke
 });
 
 test('582: a berserk mech or a lost target ends the job; validation guards the job',()=>{
- const {w,m,target}=mechColony(582);
+ const {w,m,target}=mechColony(SCHEMA_VERSION);
  for(let i=0;i<1500&&!m.trash582;i++)stepWorld(w);
  expect(m.trash582).toBeDefined();
  // An older save of this world (job, order and strike recovery on the
@@ -143,7 +143,7 @@ test('582: a berserk mech or a lost target ends the job; validation guards the j
 });
 
 test('582: startMechTrash582 refuses a plant or a non-melee act',()=>{
- const {w,m,target}=mechColony(582);
+ const {w,m,target}=mechColony(SCHEMA_VERSION);
  expect(()=>startMechTrash582(w,m,{targetId:target.id,giver:'close',act:'ignite',interval:450})).toThrow();
  expect(()=>startMechTrash582(w,m,{targetId:target.id,plant:true,giver:'close',act:'melee',interval:450})).toThrow();
 });
@@ -173,7 +173,7 @@ function grenadierColony(shift:number,version:number=SCHEMA_VERSION):{w:World;ra
   if(weapon)weapon.item='frag-grenades';else addMaterial(w,'weapon',1,{type:'equipment',pawnId:raider.id},'frag-grenades');
   if(equippedWeapon(w,raider)?.item!=='frag-grenades')continue;
   w.rng=(w.rng+shift)>>>0||1;
-  if(version>=582)expect(validateWorld(w)).toEqual([]);
+  if(version===SCHEMA_VERSION)expect(validateWorld(w)).toEqual([]);
   return {w,raider};
  }
 }

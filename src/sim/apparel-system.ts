@@ -8,6 +8,7 @@ import { chooseApparelReplacement,type ApparelPolicyCandidate,type ApparelPolicy
 import { advanceApparelWear,APPAREL_POLICY_INTERVAL } from './apparel-renewal.ts';
 import { wornApparel } from './apparel-rules.ts';
 import { beginAutomaticEquipment } from './equipment.ts';
+import { equippedWeapon,isRangedWeaponItem } from './equipment-rules.ts';
 import { reservedSource } from './materials.ts';
 import type { MaterialPile } from './types.ts';
 import type { Reachability } from './pathfinding.ts';
@@ -73,7 +74,10 @@ export function considerApparelPolicy(world:World,pawn:Pawn,search:()=>Reachabil
   const reach=search();if(!reach)return true;
   const worn:ApparelPolicyGarment[]=wornApparel(world,pawn).map(p=>({id:p.id,item:p.item as ApparelPolicyGarment['item'],apparel:p.apparel!}));
   const area=captureAllowedArea(world,pawn);
-  const candidates:ApparelPolicyCandidate[]=world.piles.filter(p=>p.kind==='apparel'&&p.apparel&&!p.apparel.forbidden&&p.owner.type==='ground'&&(!area||allowedAreaAllows(world,pawn,p.owner,area))&&stored(world,p.owner.x,p.owner.z,p)).map(p=>({
+  // Schema 583, JobGiver_OptimizeApparel.ApparelScoreGain: a shield belt scores
+  // -1000 for a pawn whose primary weapon fires projectiles; never chosen.
+  const refusesShield=Number(world.schemaVersion)>=583&&isRangedWeaponItem(equippedWeapon(world,pawn)?.item);
+  const candidates:ApparelPolicyCandidate[]=world.piles.filter(p=>p.kind==='apparel'&&p.apparel&&!p.apparel.forbidden&&p.owner.type==='ground'&&!(refusesShield&&p.item==='shield-belt')&&(!area||allowedAreaAllows(world,pawn,p.owner,area))&&stored(world,p.owner.x,p.owner.z,p)).map(p=>({
     id:p.id,item:p.item as ApparelPolicyCandidate['item'],apparel:p.apparel!,stored:stored(world,p.owner.type==='ground'?p.owner.x:0,p.owner.type==='ground'?p.owner.z:0,p),
     reachable:p.owner.type==='ground'&&routeToJob(world,p.owner,reach,true)!==null,reserved:reservedSource(world,p.id,pawn.id)>0,
     burning:world.fires?.items.some(f=>groundFire(f)&&p.owner.type==='ground'&&f.x===p.owner.x&&f.z===p.owner.z),

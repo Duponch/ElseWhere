@@ -59,6 +59,8 @@ export function validateWorldSites263(value:unknown,root:WorldSitesValidationCon
   ids.add(raw.id);
   if(raw.kind==='peace-talks'){
    if(!validPeaceTalksSite293(raw,root)||peaceTags.has(raw.questTag))return ['Invalid or duplicate PeaceTalks site/tag receipt.'];peaceTags.add(raw.questTag);
+   // Schema 583: imported PeaceTalks keep their quest's own title and text.
+   if(Object.hasOwn(raw,'sourceQuest580')){const error=sourceQuestFieldError580(raw,root.schemaVersion);if(error)return [error];const questId=(raw.sourceQuest580 as {questId:number}).questId;if(sourceQuestIds.has(questId))return ['Two world Sites share one source quest.'];sourceQuestIds.add(questId);}
    if(!raw.closed){if(peaceActiveFactions.has(raw.factionId))return ['Two active PeaceTalks offers share a faction.'];peaceActiveFactions.add(raw.factionId);}
   }else if(raw.kind==='destroyed-settlement'){
    if(!keys(raw,['id','tile','factionId','createdAtCore','mapId','kind','sourceSettlementId'],['enterCooldownUntilCore'])||!int(raw.factionId,1)||!int(raw.sourceSettlementId,1)||factions.settlements.some(s=>s.id===raw.sourceSettlementId))return ['Invalid destroyed foreign settlement.'];

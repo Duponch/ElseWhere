@@ -35,6 +35,6 @@ export function damageUnarmoredPawnWithBullet(world:World,pawn:Pawn,hit:Unarmore
   noteHarm574(world,pawn,source?.core??effectiveCore297(world));
   if(pawn.assist482!==undefined&&impact.layers.length)noteAssistHarm482(world,pawn,source?.core??effectiveCore297(world));
   const deathSource=source&&notifyVisitorImpact389(world,pawn,tough,source.core,source.launcherKey,source.intendedKey);
-  reconcilePawnHealth(world,pawn,undefined,true,false,deathSource);
+  reconcilePawnHealth(world,pawn,undefined,true,false,deathSource,source?.launcherKey);
   return impact;
 }

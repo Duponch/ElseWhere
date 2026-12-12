@@ -7,6 +7,7 @@ import { TICKS_PER_DAY,type Pawn,type World } from './types.ts';
 import type { MoodThought } from './mood.ts';
 import { notifyFamilyDeath } from './family-bereavement.ts';
 import { notifyDeathThoughts } from './death-thoughts.ts';
+import { notifyKilledBy583 } from './killed-my-583.ts';
 
 export type DeathMemoryKind='friend-died'|'rival-died';
 export interface DeathMemory {otherId:number;kind:DeathMemoryKind;at:number;opinion:number;suspendedTicks?:number;banishedToDie378?:true}
@@ -19,7 +20,7 @@ export const deathMemoryDuration=(kind:DeathMemoryKind):number=>kind==='friend-d
 
 /** A death is observed once at the medical state transition. The directed
  * opinion is captured here, so later conversation/decay cannot rewrite grief. */
-export function notifyPawnDeath(world:World,deceased:Pawn):void {
+export function notifyPawnDeath(world:World,deceased:Pawn,killerKey?:string):void {
   const owners=captureHumanOwners(world),known=owners.byId.get(deceased.id);
   if(known?.pawn!==deceased||deceased.state!=='dead'||!deceased.health?.death)return;
   notifyDeathThoughts(world,deceased,owners);
@@ -39,6 +40,7 @@ export function notifyPawnDeath(world:World,deceased:Pawn):void {
     }
     memories.push({otherId:deceased.id,kind,at:world.tick,opinion});
   }
+  notifyKilledBy583(world,deceased,killerKey);
 }
 
 export function expireBereavement(pawn:Pawn,tick:number):void {

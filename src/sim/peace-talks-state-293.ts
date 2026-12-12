@@ -16,5 +16,9 @@ export interface PeaceTalksResult293 {
 export interface PeaceTalksSite293 {
  kind:'peace-talks';id:number;tile:number;factionId:number;createdAtCore:number;expiresAtCore:number;mapId:null;questTag:string;
  closed?:{atCore:number;reason:'expired'}|{atCore:number;reason:'resolved';result:PeaceTalksResult293};
+ /** Schema 583: the imported Core quest's own title and text (schema 580's
+  * record, kept by imported item stashes since 580). Native offers never
+  * carry it. */
+ sourceQuest580?:import('./source-quest-580.ts').SourceQuest580;
 }
 export type PeaceTalksArrival293={kind:'peace-talks';siteId:number};

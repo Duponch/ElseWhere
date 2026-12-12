@@ -148,6 +148,8 @@ export function exitPodRescue(w:World,p:Pawn):boolean {
   for(const q of w.pawns)if(q.rescue?.patientId===p.id||q.tend?.patientId===p.id||q.feed?.patientId===p.id)interruptWork(w,q);
   releaseAllowedAreaReturn(p);p.path=[];p.state='idle';p.bedId=null;delete p.bedSlot;p.moveCooldown=0;p.orders={active:null,queue:[]};
   delete p.motion;delete p.stagger;delete p.stun;delete p.shooting;delete p.melee;delete p.tactics;delete p.medicalSleep;delete p.transitExit;
+  // Schema 583: a frozen departure keeps no opinion memories (see visitors).
+  if(Number(w.schemaVersion)>=583)delete p.social;
   s.departed.push({incidentId:incident.id,tick:w.tick,pawn:structuredClone(p),items:structuredClone(items),...packed.length?{packed:structuredClone(packed)}:{}});
   incident.result='departed';incident.resolvedAt=w.tick;
   w.pawns=w.pawns.filter(q=>q!==p);w.piles=filterPileEntries(w.piles,i=>!items.includes(i));w.packed=w.packed.filter(i=>!packed.includes(i));

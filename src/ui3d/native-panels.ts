@@ -1012,8 +1012,8 @@ function questsPanel(state:NativeUiState):NativePage {
  }
  for(const site of source.worldSites263?.entries??[]){
   // Schema 580: an imported quest that Core lists in no tab stays out here too.
-  const quest580=site.kind==='item-stash'?site.sourceQuest580:undefined;if(quest580?.hidden)continue;
-  if(site.kind==='peace-talks'){const facts=peaceTalksFacts293(source,site);add('peace-'+site.id,facts.active?'active':'history','Pourparlers diplomatiques',[{...row('peace-'+site.id,facts.title,facts.status,facts.destination+' '+facts.body,[narrativeButton('peace-'+site.id+'-world','Monde',()=>host?.panel('world'))]),presentation:'plain',compact:true}]);}
+  const quest580=site.kind==='item-stash'||site.kind==='peace-talks'?site.sourceQuest580:undefined;if(quest580?.hidden)continue;
+  if(site.kind==='peace-talks'){const facts=peaceTalksFacts293(source,site);add('peace-'+site.id,facts.active?'active':'history','Pourparlers diplomatiques',[{...row('peace-'+site.id,quest580?.title??facts.title,facts.status,facts.destination+' '+facts.body,[narrativeButton('peace-'+site.id+'-world','Monde',()=>host?.panel('world'))]),presentation:'plain',compact:true},...sourceQuestRows580('peace-'+site.id,quest580)]);}
   if(site.kind==='item-stash'&&site.rescue447){
    const rescue=site.rescue447,id='rescue-'+site.id,helped=rescue.helpedAtCore!==undefined;
    const title=rescue.kind==='downed-refugee'?'Signal de détresse':'Prisonnier à libérer';

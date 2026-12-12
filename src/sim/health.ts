@@ -51,7 +51,9 @@ function announce(world:World,message:string):void {world.events.push({tick:worl
 
 /** Actions stop at this tick. A captured edge finishes as the fall's translation:
  * no new edge, work or ingestion is performed during it (documented 3D choice). */
-export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),externalViolence=false,retainTravellingCargo=false,visitorDeathSource?:'collapse'|'unaffiliated'):void {
+/** `killerKey` (schema 583): the instigator of the blow being reconciled
+ * (`pawn:<id>` for a human), read only if this call commits the death. */
+export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),externalViolence=false,retainTravellingCargo=false,visitorDeathSource?:'collapse'|'unaffiliated',killerKey?:string):void {
   if(!pawn.health)return;
   if(externalViolence)notifyKidnapLordHarm261(world,pawn);
   let status=equippedMedicalStatus402(world,pawn,body);
@@ -101,7 +103,7 @@ export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),ex
         }
         markCorpseWornApparel284(world.piles,pawn,world.schemaVersion);
         if(pawn.visitor&&visitorDeathSource)notifyVisitorDeath389(world,pawn,visitorDeathSource);
-        delete pawn.surgeryRequest;notifyPawnDeath(world,pawn);notifyBillWorkerUnavailable283(world,pawn.id);
+        delete pawn.surgeryRequest;notifyPawnDeath(world,pawn,killerKey);notifyBillWorkerUnavailable283(world,pawn.id);
       }
       announce(world,status==='dead'?`${pawn.name} est décédé.`:`${pawn.name} est à terre.`);
       if(status==='dead')deathLetter352(world,pawn);

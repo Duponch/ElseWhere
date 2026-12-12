@@ -288,6 +288,10 @@ function strip(value:unknown,version:number):void {
     if(o.spawnedByInfestationThingComp===true)o.spawnedByInfestationThingComp=false;
     if(Array.isArray(o.recent341)){o.recent341=o.recent341.filter(id=>id!=='deep-drill-infestation');if(!(o.recent341 as unknown[]).length)delete o.recent341;}
   }
+  // Schema 583: an imported PeaceTalks site's own quest title and text.
+  if(version<583&&o.kind==='peace-talks'&&typeof o.questTag==='string')delete o.sourceQuest580;
+  // Schema 583: KilledMy* social memories about a human killer.
+  if(version<583&&typeof o.rng==='number'&&Array.isArray(o.memories))o.memories=(o.memories as {kind?:unknown}[]).filter(m=>!(typeof m?.kind==='string'&&m.kind.startsWith('killed-my-')));
   // Schema 582: a mechanoid's trash job and a raider's grenade throw job.
   if(version<582){
     // A mechanoid's trash job, with the structure melee order it holds (it has
