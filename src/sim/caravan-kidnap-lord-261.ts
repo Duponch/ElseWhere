@@ -10,7 +10,7 @@ import {distanceSquared} from './affiliation.ts';
 import {pawnBody} from './health-rules.ts';
 import {registeredCampaign} from './world-map-context.ts';
 import {physicalKidnapReason261,kidnapping261,startPhysicalKidnap261} from './caravan-kidnap-261.ts';
-import {cancelMelee} from './melee-state.ts';
+import {cancelMelee,dropTrashJob581} from './melee-state.ts';
 import {cancelShooting} from './shooting-state.ts';
 import type {World,Pawn} from './types.ts';
 
@@ -92,5 +92,5 @@ export function processKidnapDuty261(w:World,p:Pawn):'exit'|'kidnap'|'none' {
  const victim=findKidnapVictim261(w,p,18);
  if(victim&&!kidnapDangerousCombat261(w,p)&&startPhysicalKidnap261(w,p,victim))return 'kidnap';
  // Do not end the captured edge just to renew the native exit job.
- if(p.raid)p.raid.exiting=true;l.exitJobs.push({pawnId:p.id,untilCore:w.tick*10+200});return 'exit';
+ if(p.raid){dropTrashJob581(p);p.raid.exiting=true;}l.exitJobs.push({pawnId:p.id,untilCore:w.tick*10+200});return 'exit';
 }

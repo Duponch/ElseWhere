@@ -42,7 +42,7 @@ import type {RaidGroup} from './raid-state.ts';
 import {rwsAssaultDeadline480,rwsAssaultRelation480} from './raid-rws-assault-480.ts';
 import { computeThreatPoints,summaryHealthPercent } from './threat-points.ts';
 import { cancelShooting } from './shooting-state.ts';
-import { cancelMelee } from './melee-state.ts';
+import { cancelMelee,dropTrashJob581 } from './melee-state.ts';
 import { TICKS_PER_DAY,type World,type Pawn } from './types.ts';
 import {tutorialMode347,tutorialOrigin347,homeThreatCycle382,threatModifiers382} from './game-profile.ts';
 
@@ -114,7 +114,7 @@ export function chooseRaidComposition(budget:number,random:{rng:number}):PirateR
 export function enableRaids(w:World):void {
   if(w.raids)return;const s=w.raids={profile:'camp-raids-v1' as const,rng:((w.seed^0x7a1d068)>>>0)||1,nextCheck:0,serial:0,completed:0,departed:[]};s.nextCheck=w.tick+Math.floor(TICKS_PER_DAY*(3.5+raidRandom(s)*.5));
 }
-export function stopRaidEngagement(p:Pawn):void {cancelShooting(p);cancelMelee(p);delete p.tactics;p.path=[];if(p.raid)p.raid.goal=null;p.planCooldown=0;}
+export function stopRaidEngagement(p:Pawn):void {cancelShooting(p);dropTrashJob581(p);cancelMelee(p);delete p.tactics;p.path=[];if(p.raid)p.raid.goal=null;p.planCooldown=0;}
 /** One original Lord, with the same retreat/contact rules in either owner. */
 function advanceHumanRaidGroup(w:World,a:RaidGroup,independent=false):void {
  if(a.arrival333?.pods)advanceRaidPods333(w,a);

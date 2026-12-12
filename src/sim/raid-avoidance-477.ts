@@ -23,7 +23,9 @@ const TURRETS={
 type DangerousTurret=keyof typeof TURRETS;
 const TURRET_KINDS=Object.keys(TURRETS) as DangerousTurret[];
 const NON_EDIFICES:ReadonlySet<Structure['kind']>=new Set(['wall-torch','wall-lamp','ship-chunk','active-mech-drop-pod','crater-small','crater-medium','crater-large']);
-const edifice=(s:Structure)=>!isConduitKind(s.kind)&&!NON_EDIFICES.has(s.kind);
+/** Building.def.building.isEdifice (conduits and wall attachments are not). */
+export const edifice477=(s:Structure)=>!isConduitKind(s.kind)&&!NON_EDIFICES.has(s.kind);
+const edifice=edifice477;
 const EMPTY=new Uint8Array(0);
 
 /** Core GenSight's axial cell traversal between opposite cell centers. The

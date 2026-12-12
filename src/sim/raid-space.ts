@@ -53,7 +53,10 @@ export function raidEntries(world:World,salt:number,count:number,preferred?:Cell
 }
 export interface RaidRoute { path:Cell[]; goal:Cell; barrier?:Structure }
 /** Prefer an actually accessible target before considering any destruction. */
-export function raidRoute(world:World,pawn:Cell&{id:number},exiting:boolean,blocked:Uint8Array,preparedAccess?:CandidateAccess,mayBreach=true):RaidRoute|null {
+/** `stage` (schema 581) splits the assault route as Core's AssaultColony duty
+ * does: 'reach' is JobGiver_AIGotoNearestHostile only, 'breach' the later
+ * JobGiver_AISapper only (the attackAllInert trash pass runs between them). */
+export function raidRoute(world:World,pawn:Cell&{id:number},exiting:boolean,blocked:Uint8Array,preparedAccess?:CandidateAccess,mayBreach=true,stage?:'reach'|'breach'):RaidRoute|null {
   const targets=world.pawns.filter(p=>isColonist(p)&&p.state!=='dead'&&p.state!=='downed').sort((a,b)=>distanceSquared(pawn,a)-distanceSquared(pawn,b)||a.id-b.id);
   const stands=captureStandability(world),goals:Cell[]=[],exitGoals:Cell[]=[];
   if(exiting){const afterBreach=mayBreach?captureStandability({...world,structures:world.structures.filter(s=>!isBreachableBarrier(s))}):undefined;for(let z=0;z<world.height;z++)for(let x=0;x<world.width;x++)if(edge(world,{x,z})){if(stands({x,z}))goals.push({x,z});if(afterBreach?.({x,z}))exitGoals.push({x,z});}goals.sort((a,b)=>distanceSquared(pawn,a)-distanceSquared(pawn,b)||a.z-b.z||a.x-b.x);}
@@ -61,7 +64,8 @@ export function raidRoute(world:World,pawn:Cell&{id:number},exiting:boolean,bloc
   const access=preparedAccess??candidateAccess(world,pawn,blocked,EMPTY);
   function reachable(candidates:Cell[]):RaidRoute|null {for(const c of candidates)if(access.has(c.z*world.width+c.x)){const path=routeToCell(world,c,access);if(path)return {path,goal:c};}return null;}
   if(exiting){const route=reachable(goals);if(route||!mayBreach)return route;}
-  else for(const target of targets){const route=reachable(places(target));if(route)return route;}
+  else if(stage!=='breach')for(const target of targets){const route=reachable(places(target));if(route)return route;}
+  if(!exiting&&stage==='reach')return null;
   const strategicGoals=new Set((exiting?exitGoals:targets).map(c=>c.z*world.width+c.x));
   const plan=strategic(world,pawn,strategicGoals);if(!plan)return null;
   for(const c of plan){const barrier=world.structures.find(s=>isBreachableBarrier(s)&&s.x===c.x&&s.z===c.z&&(s.kind==='wall'||!s.door?.open));if(!barrier)continue;

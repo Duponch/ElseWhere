@@ -21,7 +21,7 @@ import { hasReachableCell,routeToCell,type Reachability } from './pathfinding.ts
 import { reservedServiceCells } from './service-reservations.ts';
 import { MENTAL_CRISIS_CATALOG,mentalCrisisLabel,murderousRageWeight,type MentalCrisisKind } from './mental-catalog.ts';
 import { aggressiveCrisisAdmission,planAggressiveCrisis,type AggressiveCrisisAdmission } from './aggressive-crisis-admission.ts';
-import { cancelMelee } from './melee-state.ts';
+import { cancelMelee,dropTrashJob581 } from './melee-state.ts';
 import { cancelShooting } from './shooting-state.ts';
 import type { AggressiveCrisisKind,MentalCrisis } from './mental-state.ts';
 import {isMoodPool350} from './mood-pool-350.ts';
@@ -55,7 +55,8 @@ function commitBreak(world:World,pawn:Pawn,crisis:MentalCrisis,rng=world.rng,tra
   }
   // Schema 580: TryStartMentalState undrafts through Pawn_DraftController.
   if(pawn.draft){delete pawn.draft;notifyMasterDraftChange580(world,pawn);}
-  delete pawn.draft;cancelShooting(pawn);cancelMelee(pawn);delete pawn.flee;
+  // Schema 581: the mental state ends the raider's current (trash) job.
+  delete pawn.draft;cancelShooting(pawn);dropTrashJob581(pawn);cancelMelee(pawn);delete pawn.flee;
   interruptDraftWork(world,pawn);
   mentalState(pawn).crisis=crisis;
   markHumanMentalThreat379(world,pawn);

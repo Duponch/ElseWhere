@@ -2,7 +2,7 @@ import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {retainRaidResult261} from './temp-map-raids-261.ts';
 import {isColonist} from './affiliation.ts';
 import {registeredCampaign} from './world-map-context.ts';
-import {cancelMelee} from './melee-state.ts';
+import {cancelMelee,dropTrashJob581} from './melee-state.ts';
 import {cancelShooting} from './shooting-state.ts';
 import type {Pawn,World} from './types.ts';
 /** This controller has no timeout/loss retreat and never consumes a Cassandra
@@ -20,13 +20,13 @@ export function advanceCaravanRaid261(w:World):boolean {
   if(!relation)throw Error('Missing defended caravan faction relation');
   const remaining=(id:number)=>members.some(p=>p.id===id&&!lost(p));
   const reason=relation.kind!=='hostile'?'non-hostile':!remaining(source.traderId)&&!source.guardIds.some(remaining)?'trader-lost':undefined;
-  if(reason){a.phase='withdraw';a.reason=reason;for(const p of members)if(p.raid&&!p.prisoner){cancelMelee(p);cancelShooting(p);delete p.tactics;p.path=[];p.planCooldown=0;p.raid.exiting=true;p.raid.goal=null;}}
+  if(reason){a.phase='withdraw';a.reason=reason;for(const p of members)if(p.raid&&!p.prisoner){dropTrashJob581(p);cancelMelee(p);cancelShooting(p);delete p.tactics;p.path=[];p.planCooldown=0;p.raid.exiting=true;p.raid.goal=null;}}
  }
  if(!members.some(p=>!lost(p)&&!isColonist(p))){
   const captured=members.filter(p=>p.state!=='dead'&&(p.prisoner||p.recruitment?.raidGroup===a.id)).length;
   const escaped=a.members.length-members.length;
   calendar.last={id:a.id,tick:w.tick,reason:escaped?'withdrawn':'defended',killed:members.filter(p=>p.state==='dead').length,downed:members.filter(p=>p.state==='downed'&&!p.prisoner&&!p.recruitment).length,escaped,...captured?{captured}:{},caravan261:source,memberCount261:a.members.length};
-  for(const p of members)if(p.raid&&!p.prisoner){p.raid.exiting=true;p.raid.goal=null;}
+  for(const p of members)if(p.raid&&!p.prisoner){dropTrashJob581(p);p.raid.exiting=true;p.raid.goal=null;}
   retainRaidResult261(w);calendar.completed++;delete calendar.active;calendar.nextCheck=null;
  }
  return true;

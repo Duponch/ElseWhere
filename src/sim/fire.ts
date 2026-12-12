@@ -59,7 +59,7 @@ export function attachPawnFire(w:World,pawnId:number,size=.1,core=w.tick*10):boo
   // Schema 580: FireUtility.TryAttachFire only stops the jobs (StopAll); a
   // drafted colonist stays drafted, without destination or queued moves.
   if(Number(w.schemaVersion)>=580&&p.draft){p.draft.target=null;p.draft.queue=[];p.path=[];}else delete p.draft;
-  delete p.shooting;delete p.melee;delete p.tactics;delete p.flee;
+  delete p.shooting;delete p.melee;delete p.tactics;delete p.flee;if(p.raid)delete p.raid.trash581;
   p.burning={phase:'panic',remainingCore:0};announce(w,`${p.name} est en feu !`);return true;
 }
 export function attachAnimalFire(w:World,animalId:number,size=.1,core=w.tick*10):boolean {

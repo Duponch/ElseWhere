@@ -7,6 +7,7 @@ import { combatCell297,combatTarget,isAnimalTarget,meleeThreatTarget,retaliation
 import { violentWorkRefusal } from './colonist-backgrounds.ts';
 import { strikeLivingTarget } from './living-melee.ts';
 import { isBarrier,damageBarrier } from './barriers.ts';
+import { endTrash581,trashableBuilding581 } from './raid-trash-581.ts';
 import { damageStructure,structureMaxHp } from './thing-damage.ts';
 import { mentalMeleeOwnership } from './aggressive-crisis-order.ts';
 import { prisonBreakMeleeOwned } from './prison-break-state.ts';
@@ -46,9 +47,12 @@ function canFight(world:World,pawn:Pawn,carried=(id:number)=>!!carrierOf(world,i
   const order=pawn.melee?.order;
   return (!violentWorkRefusal(pawn)||!!order&&mentalMeleeOwnership(world,pawn,order))&&!medicallyStopped(pawn)&&!pawn.health?.toxicBuildup?.vomit&&pawn.state!=='sleeping'&&!pawn.need&&!pawn.collapsePending&&!carried(pawn.id);
 }
+/** Schema 581: the structure melee order of a raider's melee/demolish trash job. */
+const trashMeleeOwned581=(world:World,pawn:Pawn,targetId:number):boolean=>
+  Number(world.schemaVersion)>=581&&!!pawn.raid&&!pawn.raid.exiting&&pawn.raid.trash581?.targetId===targetId&&!pawn.raid.trash581.plant&&pawn.raid.trash581.act!=='ignite';
 function structureTarget(world:World,pawn:Pawn){
   const order=pawn.melee?.order;
-  return order?.structure?world.structures.find(s=>s.id===order.targetId&&s.kind!=='hidden-conduit'&&(order.auto==='mental'?mentalMeleeOwnership(world,pawn,order)&&structureMaxHp(s)>0:order.auto==='prison-break'?prisonBreakMeleeOwned(world,pawn,order)&&isBarrier(s):isBarrier(s))):undefined;
+  return order?.structure?world.structures.find(s=>s.id===order.targetId&&s.kind!=='hidden-conduit'&&(order.auto==='mental'?mentalMeleeOwnership(world,pawn,order)&&structureMaxHp(s)>0:order.auto==='prison-break'?prisonBreakMeleeOwned(world,pawn,order)&&isBarrier(s):order.auto==='trash581'?trashMeleeOwned581(world,pawn,order.targetId)&&trashableBuilding581(world,s):isBarrier(s))):undefined;
 }
 function mentalAttempt(pawn:Pawn):void {
   const c=pawn.mental?.crisis;if(!c||pawn.melee?.order?.auto!=='mental')return;
@@ -118,8 +122,12 @@ export function advanceMelee(world:World,pawn:Pawn,core:number,contactGrid:()=>U
     if(!target){cancelMelee(pawn);pawn.path=[];return false;}
     const cell=structureMeleeCell(world,pawn,target,contactGrid());
     if(m.strike||isStunned(pawn,core)||pawn.shooting?.stance?.phase==='cooldown'||(pawn.motion?.end??0)>core/10||!cell)return false;
-    const state={rng:world.rng},random=()=>healthRandom(state),tool=chooseMeleeTool(meleeTools(world,pawn,()=>queries.body(pawn)),random);
-    if(!tool){cancelMelee(pawn);return false;}
+    // Schema 581: a demolish trash job is UseVerbOnThing with the breach
+    // axe's Demolish verb (ai_IsBuildingDestroyer), not a random melee tool.
+    const demolishJob=m.order.auto==='trash581'&&pawn.raid?.trash581?.act==='demolish';
+    const state={rng:world.rng},random=()=>healthRandom(state),tools=meleeTools(world,pawn,()=>queries.body(pawn));
+    const tool=demolishJob?tools.find(t=>isBreachAxeTool402(t.id)&&t.id.endsWith('-demolish'))??null:chooseMeleeTool(tools,random);
+    if(!tool){if(demolishJob)endTrash581(pawn);else cancelMelee(pawn);return false;}
     const raw=Math.max(1,tool.damage*(.8+random()*.4)),floor=Math.floor(raw),damage=floor+(random()<raw-floor?1:0);
     const demolish=isBreachAxeTool402(tool.id)&&tool.id.endsWith('-demolish');
     const applied=demolish?Math.round(damage*10*(STRUCTURE_DEFINITIONS[target.kind].blocksMovement?.75:1)):damage;
@@ -127,6 +135,8 @@ export function advanceMelee(world:World,pawn:Pawn,core:number,contactGrid:()=>U
     if(!(world.schemaVersion<193&&isBarrier(target)?damageBarrier(world,target,damage,state.rng):damageStructure(world,target,applied,'melee',state.rng,{core,rawAmount:damage,instigatorKey:`pawn:${pawn.id}`})))return false;
     if(medicallyStopped(pawn))return true;
     pawn.melee={order:world.structures.includes(target)?order:null,strike:{targetId:target.id,structure:{...cell},atCore:core,untilCore:core+tool.cooldownCore,tool:tool.id,outcome:'hit'}};
+    // CastVerbOnce: the demolish job ends with its one strike.
+    if(demolishJob&&pawn.raid?.trash581){pawn.melee.order=null;delete pawn.raid.trash581;pawn.raid.goal=null;}
     // Destruction may already have cancelled the order; notify from its real
     // attempt without recreating an engagement after a medical interruption.
     if(order?.auto==='mental'&&pawn.mental?.crisis?.kind==='tantrum'){pawn.mental.crisis.attempted=true;cancelMelee(pawn);}

@@ -29,6 +29,8 @@ interface Ledger {
   riceHarvestsByCell:Record<number,number>;mealsByStation:Record<string,number>;
   consumedByItem:Record<string,number>;lastSurvivalMealTick:number;nonRationIngestionsLastWeek:Record<number,number>;
   meals:Record<number,number>;sleep:Record<number,number>;
+  /** Late ordinary survival meals eaten while a cooked meal lay on the ground. */
+  lateRationsBesideMeals?:number;
   /** Food a non-colonist carried and left in the colony (a dead refugee's
    * provisions): it enters the colony account without a harvest. */
   foreignFood?:number;
@@ -201,6 +203,7 @@ test.each(resumed?[resumed.seed]:[42])('Atterrissage : 24 jours, deux récoltes 
     const stations=new Map(w.pawns.flatMap(p=>{const station=w.structures.find(s=>s.id===p.cooking?.stationId);return station?[[p.name,station.kind] as const]:[];}));
     const eating=new Map(w.pawns.flatMap(p=>{const need=p.need,pile=need?.kind==='eat'?w.piles.find(q=>q.id===need.carryPileId):undefined;return pile?[[p.name,pile.item] as const]:[];}));
     const assisted=new Map<number,IngestionRecord>();
+    const cookedOnGround=w.piles.some(p=>p.kind==='food'&&p.owner.type==='ground'&&!p.forbidden&&p.item.endsWith('-meal')&&p.item!=='survival-meal');
     // Assisted feeding reports ingestion under the patient's name, while its
     // physical food is carried by the doctor until the actual completion.
     for(const doctor of w.pawns)if(doctor.feed){
@@ -236,6 +239,7 @@ test.each(resumed?[resumed.seed]:[42])('Atterrissage : 24 jours, deux récoltes 
         ledger.consumed+=quantity;
         ledger.consumedByItem[item!]=(ledger.consumedByItem[item!]??0)+quantity;
         if(item==='survival-meal')ledger.lastSurvivalMealTick=w.tick;
+        if(item==='survival-meal'&&w.tick>RATION_DEADLINE&&!(observed!.source==='self'&&observed!.mentalKind==='food-binge')&&cookedOnGround)ledger.lateRationsBesideMeals=(ledger.lateRationsBesideMeals??0)+1;
         if(pawn){ledger.meals[pawn.id]=(ledger.meals[pawn.id]??0)+1;if(w.tick>17*6000&&item!=='survival-meal')ledger.nonRationIngestionsLastWeek[pawn.id]=(ledger.nonRationIngestionsLastWeek[pawn.id]??0)+1;}
       }
       const harvest=e.message.match(/a récolté (\d+) (baies|riz|pommes de terre|maïs)/);
@@ -294,7 +298,11 @@ test.each(resumed?[resumed.seed]:[42])('Atterrissage : 24 jours, deux récoltes 
   expect(final.stored.component,context).toBe(30);expect(final.stored.steel,context).toBe(370);
   expect(final.food.nutrition,context).toBeGreaterThan(0);expect(milestones.stockMoved,context).toBeGreaterThan(0);
   expect(milestones.shelter,context).toBeGreaterThan(0);
-  expect(ordinaryRationBoundary(ingestionLedger),context).toBeLessThanOrEqual(RATION_DEADLINE);
+  // Schema 581: raiders set fires (TrashUtility) that can burn the stock and
+  // down the cook; reserve rations are then the fallback RimWorld pawns pick
+  // (a survival meal before raw food). Late ordinary rations are accepted only
+  // when no cooked meal lay on the ground; relying on them beside meals fails.
+  expect(ordinaryRationBoundary(ingestionLedger)<=RATION_DEADLINE||(ledger.lateRationsBesideMeals??0)===0,context).toBe(true);
   // Includes raw berries/crops as well as cooked meals. Crop cooking and rice
   // cycles have their own assertions; this only proves ingestion without rations.
   expect(Object.values(ledger.nonRationIngestionsLastWeek).every(n=>n>=6),context).toBe(true);

@@ -18,6 +18,7 @@ import { cancelShooting } from './shooting-state.ts';
 import { shootingQueries,startAutonomousShot } from './shooting.ts';
 import { firingPosition,tacticalClaims } from './tactical-positions.ts';
 import { newTactics,resetTactics } from './tactics-state.ts';
+import {enemiesAreNearby581,lazyAccess581,raidTrash581,startTrash581,thinkTrash581} from './raid-trash-581.ts';
 import { groupPawnInterval256 } from './group-core-cadence-256.ts';
 import type { LightReader } from './light-environment.ts';
 import type { NavigationGrid,SearchBudget } from './work-planner.ts';
@@ -25,13 +26,16 @@ import type { Cell,Pawn,World } from './types.ts';
 export interface TacticalDefenseArea261 {center:Cell;radius:number}
 
 const EMPTY:ReadonlySet<number>=new Set();
+/** JobGiver_AIFightEnemies targetAcquireRadius and targetKeepRadius. */
+const ACQUIRE_RADIUS=56,KEEP_RADIUS=65;
+export const ASSAULT_ACQUIRE_RADIUS_581=65,ASSAULT_KEEP_RADIUS_581=72;
 function clearEngagement(p:Pawn):void {cancelShooting(p);cancelMelee(p);p.path=[];resetTactics(p);}
 /** Visible human threats only. Group orders, unseen colony targets and raids
  * will have their own controller; do not turn this scenario into an omniscient AI. */
-function acquire(world:World,p:Pawn,range:number,blocked:Uint8Array,defense?:TacticalDefenseArea261):Pawn|undefined {
-  const candidates=world.pawns.filter(q=>hostileTo(p,q,world)&&assaultTarget(p,q)&&distanceSquared(p,q)<=56**2&&(!defense||distanceSquared(defense.center,q)<=defense.radius**2)).sort((a,b)=>distanceSquared(p,a)-distanceSquared(p,b)||a.id-b.id);
+function acquire(world:World,p:Pawn,range:number,blocked:Uint8Array,defense?:TacticalDefenseArea261,radius=ACQUIRE_RADIUS):Pawn|undefined {
+  const candidates=world.pawns.filter(q=>hostileTo(p,q,world)&&assaultTarget(p,q)&&distanceSquared(p,q)<=radius**2&&(!defense||distanceSquared(defense.center,q)<=defense.radius**2)).sort((a,b)=>distanceSquared(p,a)-distanceSquared(p,b)||a.id-b.id);
   if(!candidates.length)return;
-  const margin=59,queries=shootingQueries(world,()=>captureWorldShotGrid(world,{minX:p.x-margin,minZ:p.z-margin,maxX:p.x+margin,maxZ:p.z+margin}));
+  const margin=radius+3,queries=shootingQueries(world,()=>captureWorldShotGrid(world,{minX:p.x-margin,minZ:p.z-margin,maxX:p.x+margin,maxZ:p.z+margin}));
   const visible=candidates.filter(q=>!queries.carried(q.id)&&clearShotSegment(queries.grid(),p,q));
   if(range) {
     const shots=visible.flatMap(target=>{
@@ -49,10 +53,13 @@ function reviewAt(world:World,melee=false):number {
 }
 /** Called only after a captured edge. Movement, impacts and stances remain in
  * their shared systems; this controller only chooses intent and a physical post. */
-export function processTactics(world:World,p:Pawn,getBlocked:NavigationGrid,budget:SearchBudget,getLight:LightReader,defense?:TacticalDefenseArea261,visitorDuty=false):void {
+export function processTactics(world:World,p:Pawn,getBlocked:NavigationGrid,budget:SearchBudget,getLight:LightReader,defense?:TacticalDefenseArea261,visitorDuty=false,assault581=false):void {
   const t=p.tactics!;
+  // Schema 581: AssaultColony's JobGiver_AIFightEnemies acquires within 65
+  // cells and keeps a target within 72 (the defaults are 56 and 65).
+  const radius=assault581?ASSAULT_ACQUIRE_RADIUS_581:ACQUIRE_RADIUS,keep=assault581?ASSAULT_KEEP_RADIUS_581:KEEP_RADIUS;
   let target=world.pawns.find(q=>q.id===t.targetId&&hostileTo(p,q,world)&&assaultTarget(p,q));
-  if(t.targetId!==null&&(!target||distanceSquared(p,target)>65**2||defense&&distanceSquared(defense.center,target)>defense.radius**2))clearEngagement(p);
+  if(t.targetId!==null&&(!target||distanceSquared(p,target)>keep**2||defense&&distanceSquared(defense.center,target)>defense.radius**2))clearEngagement(p);
   if(startSentryMelee(world,p)) {
     const id=p.melee!.order!.targetId;
     if(t.targetId!==id||t.post){t.targetId=id;t.post=null;t.reviewAtCore=reviewAt(world,true);}
@@ -67,7 +74,7 @@ export function processTactics(world:World,p:Pawn,getBlocked:NavigationGrid,budg
     // Keep the current intent while this query is throttled; a same-target
     // result preserves its route/stance instead of inheriting an idle backoff.
     budget.remaining--;p.planCooldown=20;
-    const reviewed=acquire(world,p,range,getBlocked(),defense);
+    const reviewed=acquire(world,p,range,getBlocked(),defense,radius);
     if(!reviewed){clearEngagement(p);p.state='idle';return;}
     if(reviewed.id!==t.targetId)clearEngagement(p);
     else if(p.melee&&range&&!meleeContact(world,p,reviewed,getBlocked())){
@@ -78,7 +85,7 @@ export function processTactics(world:World,p:Pawn,getBlocked:NavigationGrid,budg
   if(!t.targetId) {
     if(!budget.remaining||p.planCooldown){p.state='idle';return;}
     budget.remaining--;p.planCooldown=20;
-    target=acquire(world,p,range,getBlocked(),defense);
+    target=acquire(world,p,range,getBlocked(),defense,radius);
     if(!target){p.state='idle';return;}
     if(visitorDuty)p.path=[];
     t.targetId=target.id;t.reviewAtCore=reviewAt(world,!range);p.planCooldown=0;
@@ -123,20 +130,29 @@ export function processTactics(world:World,p:Pawn,getBlocked:NavigationGrid,budg
 export const RAIDER_ROUTE_REVIEW_SCHEMA_570=570;
 const routeReviewInterval570=(manhattan:number):number=>Math.trunc(manhattan<=50?30+manhattan*1.8:manhattan<=100?120+(manhattan-50)*9.6:600);
 export function reviewRaiderRoute570(world:World,p:Pawn,getBlocked:NavigationGrid,budget:SearchBudget):boolean {
-  if(world.schemaVersion<RAIDER_ROUTE_REVIEW_SCHEMA_570||!p.raid||p.raid.exiting||p.tactics||!p.path.length||p.melee||p.shooting||!budget.remaining)return false;
+  if(world.schemaVersion<RAIDER_ROUTE_REVIEW_SCHEMA_570||!p.raid||p.raid.exiting||p.raid.trash581||p.tactics||!p.path.length||p.melee||p.shooting||!budget.remaining)return false;
   let nearest:Pawn|undefined,best=Infinity;
   for(const q of world.pawns){
     if(q.state==='dead'||!hostileTo(p,q,world))continue;
     const d=distanceSquared(p,q);if(d<best){best=d;nearest=q;}
   }
-  if(!nearest||best>34**2)return false;
+  // Schema 581: the expiry asks EnemiesAreNearby(pawn, 25) over the raider's
+  // regions, after its hash interval (Pawn_JobTracker order).
+  const regions581=raidTrash581(world.schemaVersion);
+  if(!nearest||!regions581&&best>34**2)return false;
   const interval=routeReviewInterval570(Math.abs(Math.round(nearest.x)-Math.round(p.x))+Math.abs(Math.round(nearest.z)-Math.round(p.z)));
   if(!groupPawnInterval256(p.id,world.tick*10,interval,10))return false;
+  if(regions581&&!enemiesAreNearby581(world,p,getBlocked()))return false;
   budget.remaining--;
   const weapon=equippedWeapon(world,p),queries=shootingQueries(world);
   const range=weapon?.weapon&&!p.equipmentDropPending&&queries.body(p).capacities.manipulation>0&&!wornShield396(world,p)?rangedWeaponProfile(weapon.item,weapon.weapon.quality)?.range??0:0;
-  const target=acquire(world,p,range,getBlocked());
-  if(!target)return false;
+  const assault=raidTrash581(world.schemaVersion),target=acquire(world,p,range,getBlocked(),undefined,assault?ASSAULT_ACQUIRE_RADIUS_581:ACQUIRE_RADIUS);
+  if(!target){
+    // Schema 581: the re-run duty tries the trash givers before its Goto.
+    const choice=assault?thinkTrash581(world,p,'close-distant',lazyAccess581(world,p,getBlocked)):null;
+    if(!choice)return false;
+    startTrash581(world,p,choice);return true;
+  }
   p.tactics=newTactics();p.tactics.targetId=target.id;p.tactics.reviewAtCore=reviewAt(world,!range);
   p.path=[];p.raid.goal=null;
   return true;

@@ -30,6 +30,8 @@ import {FLORA_DEFINITIONS} from './biome-flora.ts';
 import {choppable,plantCanYieldNow,harvestable} from './plants.ts';
 import {isForestrySpecies291,forestSowingChoices291,growingPlantMinFertility291,growingPlantSowSkill291,growingPlantSowTicks291} from './forestry-content-291.ts';
 import {isDeadStump382} from './native-special-plants-382.ts';
+import {groundFire} from './fire-rules.ts';
+import {structureById} from './structure-navigation.ts';
 import type { GrowingZone, Job, JobKind, Pawn, Resource, World } from './types.ts';
 
 export const FARM_SCAN_INTERVAL = 10;
@@ -117,6 +119,26 @@ function sowBlocker291(world:World,zone:GrowingZone,cell:number,resources:Map<nu
 }
 /** Admission only: accepted work keeps its captured reservation even if the
  * worker later loses a level. Clearing and harvesting have no sowing minimum. */
+/** Schema 581: WorkGiver_Grower.PotentialWorkCellsGlobal offers no cell of a
+ * growing zone that ContainsStaticFire (a fire not attached to a pawn on one
+ * of its cells; Core rescans the zone at each call) nor of a burning plant
+ * grower (flower pot): no sowing, harvesting or clearing work is planned
+ * there while a fire burns. A player's forced order asks the giver's job on
+ * the cell directly and is not concerned. */
+const burningGrowers581=new WeakMap<World,{items:readonly unknown[];length:number;tick:number;zones:Set<number>;cells:Set<number>}>();
+export function growingWorkBurning581(world:World,job:Pick<Job,'growingZoneId'|'flowerPotId'>):boolean {
+  if(job.growingZoneId===undefined&&job.flowerPotId===undefined||Number(world.schemaVersion)<581)return false;
+  const items=world.fires?.items;if(!items?.length)return false;
+  let state=burningGrowers581.get(world);
+  if(!state||state.items!==items||state.length!==items.length||state.tick!==world.tick){
+    const cells=new Set<number>(),zones=new Set<number>(),byCell=zoneCells(world).byCell;
+    for(const f of items)if(groundFire(f)){const cell=f.z*world.width+f.x;cells.add(cell);const zone=byCell.get(cell);if(zone)zones.add(zone.id);}
+    state={items,length:items.length,tick:world.tick,zones,cells};burningGrowers581.set(world,state);
+  }
+  if(job.growingZoneId!==undefined)return state.zones.has(job.growingZoneId);
+  const pot=structureById(world,job.flowerPotId!);
+  return !!pot&&footprintCells(pot).some(c=>state!.cells.has(c.z*world.width+c.x));
+}
 export function sowingJobAllowed(world:World,pawn:Pawn,job:Pick<Job,'kind'|'growingZoneId'>):boolean {
   if(job.kind!=='sow'||job.growingZoneId===undefined)return true;
   const zone=zoneCells(world).byId.get(job.growingZoneId);

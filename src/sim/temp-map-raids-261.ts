@@ -1,4 +1,5 @@
 import {appendPileEntries} from './pile-identity-directory.ts';
+import {dropTrashJob581} from './melee-state.ts';
 import {mechRaidGroups261,multiRaid261} from './mechanical-raid-groups-261.ts';
 import {journalLetter352,actors352} from './letter-producers-352.ts';
 import {tempMapModern261,tempMapRecord261} from './temp-map-incidents-261.ts';
@@ -70,7 +71,7 @@ export function advanceTempMapRaids261(w:World):void {
   if(members.some(p=>!lost(p)&&!isColonist(p)))continue;
   const captured=members.filter(p=>p.state!=='dead'&&(p.prisoner||p.recruitment?.raidGroup===a.id)).length;
   const result:RaidResult={id:a.id,tick:w.tick,reason:a.members.length>members.length?'withdrawn':'defended',killed:members.filter(p=>p.state==='dead').length,downed:members.filter(p=>p.state==='downed'&&!p.prisoner&&!p.recruitment).length,escaped:a.members.length-members.length,...captured?{captured}:{},tempIncident261:structuredClone(a.tempIncident261!),memberCount261:a.members.length};
-  for(const p of members)if(p.raid&&!p.prisoner){p.raid.exiting=true;p.raid.goal=null;}
+  for(const p of members)if(p.raid&&!p.prisoner){dropTrashJob581(p);p.raid.exiting=true;p.raid.goal=null;}
   s.extraActive261=s.extraActive261.filter(g=>g!==a);(s.extraResults261??=[]).push(result);s.last={...result};s.completed++;
   if(!tempMapModern261(w)&&!s.active&&!mechRaidGroups261(w).length&&!s.extraActive261.length&&s.profile==='cassandra-raids-v1')s.nextCheck=s.cassandra!.pending[0]!;
  }

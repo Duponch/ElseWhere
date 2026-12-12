@@ -287,6 +287,12 @@ function strip(value:unknown,version:number):void {
     if(o.spawnedByInfestationThingComp===true)o.spawnedByInfestationThingComp=false;
     if(Array.isArray(o.recent341)){o.recent341=o.recent341.filter(id=>id!=='deep-drill-infestation');if(!(o.recent341 as unknown[]).length)delete o.recent341;}
   }
+  // Schema 581: a raider's trash job and the structure melee order it holds.
+  if(version<581){
+    delete o.trash581;
+    const melee=o.melee as {order?:{auto?:unknown}|null;strike?:unknown}|undefined;
+    if(melee&&typeof melee==='object'&&melee.order?.auto==='trash581'){if(melee.strike)melee.order=null;else delete o.melee;}
+  }
   if(version<NATIVE_STARTING_HUMAN_SCHEMA_496&&typeof o.name==='string'&&typeof o.nativeHuman==='object'&&o.nativeHuman!==null){
     const identity=o.nativeHuman as NativeHumanIdentity256;
     if(identity.startingName496===true){

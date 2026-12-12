@@ -24,7 +24,9 @@ export interface IngestionLedger {
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const integer=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max;
 const keys=(v:Record<string,unknown>,allowed:readonly string[],required:readonly string[]=allowed)=>Object.keys(v).every(k=>allowed.includes(k))&&required.every(k=>Object.hasOwn(v,k));
-const kinds:readonly (RecordedMentalKind|null)[]=[null,'sad-wander','food-binge','tantrum','berserk','murderous-rage','confused-wander'];
+// Core's MentalStateNonCritical tree lets Wander_Psychotic, Wander_Sad,
+// WanderConfused and Wander_OwnRoom eat (JobGiver_GetFood): ordinary meals.
+const kinds:readonly (RecordedMentalKind|null)[]=[null,'sad-wander','food-binge','tantrum','berserk','murderous-rage','confused-wander','psychotic-wander','wander-own-room'];
 function validRecord(v:unknown,tick:number,nextId:number):v is IngestionRecord {
   return object(v)&&keys(v,['tick','pawnId','portionId','item','quantity','source','mentalKind'])
     &&integer(v.tick,0,tick)&&integer(v.pawnId,1,nextId-1)&&integer(v.portionId,1,nextId-1)&&integer(v.quantity,1)

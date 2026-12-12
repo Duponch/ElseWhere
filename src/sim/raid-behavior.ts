@@ -6,6 +6,7 @@ import {processKidnapDuty261} from './caravan-kidnap-lord-261.ts';
 import {processPhysicalKidnap261} from './caravan-kidnap-261.ts';
 import { isBarrier } from './barriers.ts';
 import {lordInDanger574,takeCombatDrug574} from './raider-gear-574.ts';
+import {advanceTrash581,endTrash581,keepTrash581,lazyAccess581,markTrashDue581,raidTrash581,sameTrashJob581,startTrash581,thinkTrash581,trashOverrideDue581,type RaidTrash581} from './raid-trash-581.ts';
 import { startTravel } from './movement.ts';
 import { canStep } from './pathfinding.ts';
 import { processMelee } from './melee.ts';
@@ -23,10 +24,18 @@ import type { LightReader } from './light-environment.ts';
 const EMPTY:ReadonlySet<number>=new Set();
 export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:SearchBudget,getLight:LightReader):void {
   const r=p.raid!;
-  if(p.melee?.strike||p.shooting?.stance?.phase==='cooldown'){p.state='idle';return;}
+  if(p.melee?.strike||p.shooting?.stance?.phase==='cooldown'){
+    // Schema 581: Pawn_JobTracker checks the expiry and the damage override
+    // during a melee recovery too. The trash melee order is dropped, so the
+    // recovery ends without a new strike and the duty is thought again then.
+    if(r.trash581&&!r.trash581.due&&!r.exiting&&raidTrash581(w.schemaVersion)&&budget.remaining&&trashOverrideDue581(w,p,r.trash581,getBlocked))markTrashDue581(p);
+    p.state='idle';return;
+  }
   // Schema 574: a combat drug being taken finishes first (JobDriver_Ingest).
   if(p.combatDrugIngest574&&takeCombatDrug574(w,p,()=>true))return;
   processKidnapDuty261(w,p);
+  // Schema 581: a Lord toil change (kidnap, exit) ends a held trash job.
+  if(r.trash581&&(r.kidnap261||r.exiting))endTrash581(p);
   if(processPhysicalKidnap261(w,p,getBlocked,budget,getLight)==='handled')return;
   const owner=raidGroup261(w,r.group),caravan=owner?.caravan261;
   if(!r.exiting&&caravan?.kind==='defend-caravan'){
@@ -59,6 +68,17 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
   }
   // AssaultColony: JobGiver_TakeCombatEnhancingDrug heads the duty.
   if(!r.exiting&&takeCombatDrug574(w,p,()=>true))return;
+  // Schema 581: a trash job runs until it ends, expires with enemies nearby
+  // or the raider is hurt; then the duty is thought again from the start.
+  const trashing=raidTrash581(w.schemaVersion)&&!r.exiting;
+  let override:RaidTrash581|undefined;
+  if(r.trash581){
+    if(!trashing)endTrash581(p);
+    // A due think waits for the search budget, keeping its job.
+    else if(r.trash581.due&&!budget.remaining){p.state='idle';return;}
+    else if(budget.remaining&&(r.trash581.due||trashOverrideDue581(w,p,r.trash581,getBlocked))){override=r.trash581;delete override.due;endTrash581(p);p.planCooldown=0;}
+    else if(advanceTrash581(w,p,getBlocked,budget,getLight))return;
+  }
   if(p.melee?.order?.structure){if(w.structures.some(s=>s.id===p.melee!.order!.targetId&&isBarrier(s))){processMelee(w,p,getBlocked,budget,getLight);return;}cancelMelee(p);p.path=[];r.goal=null;}
   let searched=false;
   if(!r.exiting){
@@ -68,17 +88,46 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
       // A strategic route has no firing post. Detach it while acquiring a new
       // mandate; a failed probe restores it without touching the captured edge.
       if(!p.tactics){p.path=[];p.tactics=newTactics();}
-      processTactics(w,p,getBlocked,budget,getLight);searched=true;
+      processTactics(w,p,getBlocked,budget,getLight,undefined,false,trashing);searched=true;
       if(p.tactics.targetId!==null){r.goal=null;return;}
       delete p.tactics;p.path=route;
     }
   }else{cancelShooting(p);cancelMelee(p);delete p.tactics;}
   if(!p.path.length){
-    if(!budget.remaining||p.planCooldown&&!searched){p.state='idle';return;}
+    if(!budget.remaining||p.planCooldown&&!searched){
+      // Schema 581: the combat probe used the budget; the overridden job waits
+      // for the next think instead of being lost.
+      if(override&&!r.trash581){r.trash581={...override,due:true};}
+      p.state='idle';return;
+    }
     budget.remaining--;p.planCooldown=20;
+    if(trashing){
+      // JobGiver_AITrashColonyClose, JobGiver_AITrashBuildingsDistant, then
+      // JobGiver_AIGotoNearestHostile, the attackAllInert trash pass and
+      // JobGiver_AISapper, in the duty's order.
+      const access=lazyAccess581(w,p,getBlocked);
+      const choice=thinkTrash581(w,p,'close-distant',access);
+      if(choice){
+        if(override&&sameTrashJob581(override,choice))keepTrash581(p,override);else startTrash581(w,p,choice);
+        p.planCooldown=0;advanceTrash581(w,p,getBlocked,budget,getLight);return;
+      }
+      const reached=raidRoute(w,p,false,getBlocked(),access(),true,'reach');
+      if(reached){p.path=reached.path;r.goal=reached.goal;}
+      else {
+        const inert=thinkTrash581(w,p,'distant-inert',access);
+        if(inert){
+          if(override&&sameTrashJob581(override,inert))keepTrash581(p,override);else startTrash581(w,p,inert);
+          p.planCooldown=0;advanceTrash581(w,p,getBlocked,budget,getLight);return;
+        }
+        const breach=raidRoute(w,p,false,getBlocked(),access(),!owner?.rwsAssault480,'breach');if(!breach){p.state='idle';r.goal=null;return;}
+        p.path=breach.path;r.goal=breach.goal;
+        if(breach.barrier){p.melee={order:{targetId:breach.barrier.id,startedDowned:false,structure:true},strike:null};r.goal=null;processMelee(w,p,getBlocked,budget,getLight);return;}
+      }
+    }else{
     const route=raidRoute(w,p,r.exiting,getBlocked(),undefined,!owner?.rwsAssault480);if(!route){p.state='idle';r.goal=null;return;}
     p.path=route.path;r.goal=route.goal;
     if(route.barrier){p.melee={order:{targetId:route.barrier.id,startedDowned:false,structure:true},strike:null};r.goal=null;processMelee(w,p,getBlocked,budget,getLight);return;}
+    }
   }
   const next=p.path[0];if(!next){p.state='idle';return;}
   if(!canStep(w,p,next,getBlocked(),EMPTY)){p.path=[];r.goal=null;p.planCooldown=0;p.state='idle';return;}
@@ -89,6 +138,9 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
  * (staging, caravan guard and kidnap duties keep their own controllers). */
 export function reviewRaiderOnTheMove570(w:World,p:Pawn,getBlocked:NavigationGrid,budget:SearchBudget):void {
   const r=p.raid;if(!r||r.exiting||r.kidnap261)return;
+  // Schema 581: a trash job expires or is overridden on the move too; the
+  // current edge completes and the next decision thinks the duty again.
+  if(r.trash581){if(!r.trash581.due&&budget.remaining&&trashOverrideDue581(w,p,r.trash581,getBlocked))markTrashDue581(p);return;}
   const owner=raidGroup261(w,r.group);
   if(owner?.caravan261?.kind==='defend-caravan'||raidStaging330(owner))return;
   reviewRaiderRoute570(w,p,getBlocked,budget);

@@ -70,7 +70,9 @@ test('strategic approach crosses the unseen map without teleporting; an enclosed
   const far=deconstructionCamp(1,128),civil=far.pawns[0]!;civil.x=64;civil.z=64;
   enableRaids(far);far.raids!.nextCheck=1;stepWorld(far);const enemy=far.pawns.find(p=>p.raid)!;
   expect(Math.hypot(enemy.x-civil.x,enemy.z-civil.z)).toBeGreaterThan(56);const start={x:enemy.x,z:enemy.z};
-  stepWorld(far,8);expect(enemy.path.length).toBeGreaterThan(0);expect(enemy.tactics).toBeUndefined();expect(Math.hypot(enemy.x-start.x,enemy.z-start.z)).toBeLessThan(8);replay(far,20);
+  stepWorld(far,8);expect(enemy.path.length).toBeGreaterThan(0);
+  // Schema 581: AssaultColony's JobGiver_AIFightEnemies acquires within 65 cells (63 here); the raider still walks.
+  expect(enemy.tactics?.targetId).toBe(civil.id);expect(Math.hypot(enemy.x-start.x,enemy.z-start.z)).toBeLessThan(8);replay(far,20);
   const w=attackCamp(),p=w.pawns.find(q=>q.raid)!;stopRaidEngagement(p);Object.assign(p,{x:5,z:5,motion:null,moveCooldown:0,state:'idle'});
   for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)if(dx||dz){const wall=fixtureBuilding(w,'wall',5+dx,5+dz);Object.assign(wall,{damage:barrierMaxHp(wall)-1});}
   w.raids!.active!.phase='withdraw';w.raids!.active!.reason='losses';w.raids!.active!.lost=[p.id];p.raid!.exiting=true;

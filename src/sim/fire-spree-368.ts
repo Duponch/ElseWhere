@@ -50,7 +50,7 @@ export function targetCells368(w:World,t:FireTarget):Cell[] {
 }
 const targetId=(t:FireTarget):number=>t.value.id;
 /** The Thing an Ignite job holds, while it is still spawned (FailOnDespawnedOrNull). */
-function igniteTarget(w:World,id:number):FireTarget|undefined {
+export function igniteTarget368(w:World,id:number):FireTarget|undefined {
   const s=structureById(w,id);if(s)return {kind:'structure',value:s};
   const pack=w.packed.find(p=>p.building.id===id&&p.owner.type==='ground');if(pack)return {kind:'structure',value:pack.building};
   const pile=w.piles.find(p=>p.id===id&&p.owner.type==='ground');if(pile)return {kind:'pile',value:pile};
@@ -64,16 +64,16 @@ function position(w:World,t:FireTarget):Cell|undefined {
 }
 export const staticFireCells368=(w:World):Set<number>=>new Set((w.fires?.items??[]).filter(groundFire).map(f=>f.z*w.width+f.x));
 /** FireUtility.IsBurning: a static fire on one of its cells. */
-const isBurning=(w:World,t:FireTarget,fires:ReadonlySet<number>):boolean=>targetCells368(w,t).some(c=>fires.has(c.z*w.width+c.x));
+export const isBurning368=(w:World,t:FireTarget,fires:ReadonlySet<number>):boolean=>targetCells368(w,t).some(c=>fires.has(c.z*w.width+c.x));
 /** CellRect.ClosestCellTo the caster: its nearest footprint cell. */
-function closestCell(w:World,t:FireTarget,from:Cell):Cell {
+export function closestCell368(w:World,t:FireTarget,from:Cell):Cell {
   let best:Cell|undefined,distance=Infinity;
   for(const c of targetCells368(w,t)){const d=(c.x-from.x)**2+(c.z-from.z)**2;if(d<distance){best=c;distance=d;}}
   return best!;
 }
 /** The Ignite verb's reach (range 1.42): the caster touches the target's
  * closest cell, without cutting a solid corner (the firefighting touch rule). */
-const touches=(w:World,p:Cell,t:FireTarget):boolean=>fireTouch(w,p,closestCell(w,t,p));
+export const touches368=(w:World,p:Cell,t:FireTarget):boolean=>fireTouch(w,p,closestCell368(w,t,p));
 
 /** The pawn's region, as Core's Region: the cells of its room space
  * connected (four neighbours) inside its aligned 12 x 12 block; a doorway is
@@ -116,12 +116,12 @@ export function igniteCandidates368(w:World,p:Pawn):FireTarget[] {
   // bulwark (a full edifice) on its position: Elsewhere's fire targets.
   return found.filter(t=>{
     const at=position(w,t);
-    return !!at&&content.targets(at).includes(t)&&!isBurning(w,t,fires)&&!targetCells368(w,t).some(c=>c.x===p.x&&c.z===p.z);
+    return !!at&&content.targets(at).includes(t)&&!isBurning368(w,t,fires)&&!targetCells368(w,t).some(c=>c.x===p.x&&c.z===p.z);
   }).sort((a,b)=>targetId(a)-targetId(b));
 }
 /** Toils_Goto.GotoThing(Touch): the shortest route to a cell touching one of
  * the target's cells (or on it, when standable). */
-function igniteRoute(w:World,p:Pawn,t:FireTarget,reach:Reachability):{cell:Cell;path:Cell[]}|undefined {
+export function igniteRoute368(w:World,p:Pawn,t:FireTarget,reach:Reachability):{cell:Cell;path:Cell[]}|undefined {
   const reserved=reservedServiceCells(w,p.id),spots:{cell:Cell;steps:number;order:number}[]=[],seen=new Set<number>();
   for(const f of targetCells368(w,t))for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
     const c={x:f.x+dx,z:f.z+dz},index=c.z*w.width+c.x;
@@ -163,12 +163,12 @@ export function processFireStartingSpree368(w:World,p:Pawn,context:NeedContext,c
   const c=p.mental?.crisis;if(c?.kind!=='fire-starting-spree')return false;
   const now=w.tick*10;
   if(c.igniteId!==null){
-    const target=igniteTarget(w,c.igniteId);
+    const target=igniteTarget368(w,c.igniteId);
     if(!target){endIgnite(c,p);return true;}
     if(c.stanceCore===null){
       // GotoThing(Touch).FailOnBurningImmobile.
-      if(isBurning(w,target,staticFireCells368(w))){endIgnite(c,p);return true;}
-      if(touches(w,p,target)){
+      if(isBurning368(w,target,staticFireCells368(w))){endIgnite(c,p);return true;}
+      if(touches368(w,p,target)){
         // JobDriver_Ignite's second toil: Pawn_NativeVerbs.TryStartIgnite, a
         // warmup stance of 3 s x AimingDelayFactor.
         p.path=[];c.target=null;p.state='idle';
@@ -179,7 +179,7 @@ export function processFireStartingSpree368(w:World,p:Pawn,context:NeedContext,c
       p.state='idle';
       if(p.planCooldown>0)return true;
       const reach=candidatesReach();if(!reach)return true;
-      const route=igniteRoute(w,p,target,reach);
+      const route=igniteRoute368(w,p,target,reach);
       if(!route){endIgnite(c,p);c.waitUntil=w.tick+ERRORED_PATHER_WAIT_LOCAL_368;return true;}
       c.target=route.cell;p.path=route.path;p.planCooldown=0;context.move(c.target,true);
       return true;
@@ -187,10 +187,10 @@ export function processFireStartingSpree368(w:World,p:Pawn,context:NeedContext,c
     p.path=[];p.state='idle';
     if(!c.cast){
       // Stance_Warmup: cancelled when the caster can no longer reach the target.
-      if(!touches(w,p,target)){endIgnite(c,p);return true;}
+      if(!touches368(w,p,target)){endIgnite(c,p);return true;}
       if(now<c.stanceCore)return true;
       // Verb_Ignite.TryCastShot: FireUtility.TryStartFireIn at the closest cell.
-      startFire(w,closestCell(w,target,p),IGNITE_FIRE_SIZE_368);
+      startFire(w,closestCell368(w,target,p),IGNITE_FIRE_SIZE_368);
       c.cast=true;c.stanceCore=now+IGNITE_COOLDOWN_CORE_368;
       return true;
     }

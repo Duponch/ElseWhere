@@ -19,6 +19,7 @@ import {planSelectedDrops,releaseWork,type DropPlan} from './work-release.ts';
 import {initialSpikeTrapState} from './spike-trap-state.ts';
 import {planConstructionPlantRetirement,commitConstructionPlantRetirement} from './plant-retirement.ts';
 import { structureById } from './structure-navigation.ts';
+import {releaseStructureMelee} from './melee-state.ts';
 
 /** A whole object needs a completely unreserved slot, never a compatible stack.
  * A full wood-slot capacity also excludes every typed inbound reservation. */
@@ -61,6 +62,9 @@ function detach(world:World,job:Job,owner:PackedFurniture['owner']):PackedFurnit
   const building=structureById(world,job.furniture!.structureId)!;
   const bedOwnership=prepareBedOwnershipTransition256(world,building,'pack');
   world.structures=world.structures.filter(s=>s!==building);
+  // Schema 581: any furniture can be a raider's trash target; DeSpawn ends
+  // the jobs that held it.
+  if(Number(world.schemaVersion)>=581)releaseStructureMelee(world,building.id);
   if(building.spikeTrap)building.spikeTrap.touching=[];
   // CompExplosive.PostDeSpawn stops a burning wick.
   delete building.iedWick357;

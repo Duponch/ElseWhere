@@ -280,7 +280,7 @@ export function collapseFromExhaustion(world:World,pawn:Pawn,context:Pick<NeedCo
   if ((world.restRules === 'legacy' ? pawn.rest === 0 : pawn.collapsePending) && pawn.need?.kind !== 'sleep') {
     // Involuntary collapse is a hard interruption, unlike a player cancelling
     // an order. A fired bullet keeps its independent world lifetime.
-    delete pawn.shooting;delete pawn.flee;delete pawn.melee;resetTactics(pawn);
+    delete pawn.shooting;delete pawn.flee;delete pawn.melee;resetTactics(pawn);if(pawn.raid)delete pawn.raid.trash581;
     interruptWork(world,pawn);
     if(pawn.draft){pawn.draft.target=null;pawn.draft.queue=[];}
     // An actor woken on its own bed can collapse there before leaving it.

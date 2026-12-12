@@ -31,6 +31,7 @@ import {releaseIdleWander300} from './idle-wander-300.ts';
 import {advancePodPassengers410,resumePodClinicalClock410} from './transport-passengers-410.ts';
 import {removePodLoadOrder410} from './transport-load-state-410.ts';
 import {MAX_WILDLIFE,type WildAnimal} from './wildlife-state.ts';
+import {releaseStructureMelee} from './melee-state.ts';
 
 const fail=(reason:string):CommandResult=>({ok:false,code:'invalid-command',reason});
 const ok:CommandResult={ok:true};
@@ -297,6 +298,8 @@ function launch409(world:World,podIds:readonly number[],arrival:PodArrival409):C
   for(const launcher of launchers){launcher.fuel!.ticks-=fuel;launcher.fuel!.burned+=fuel;}
   const launched=new Set(pods);
   world.structures=world.structures.filter(s=>!launched.has(s));
+  // Schema 581: a launched pod may be a raider's trash target.
+  if(Number(world.schemaVersion)>=581)for(const s of launched)releaseStructureMelee(world,s.id);
   (root.podFlights409??=[]).push(flight);
   return ok;
 }

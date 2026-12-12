@@ -12,7 +12,7 @@ import {updatePawnHealth} from './health.ts';
 import {meleeContact,captureMeleePlaces,meleeRoute} from './melee-space.ts';
 import {blockedCells,canStep} from './pathfinding.ts';
 import {startTravel} from './movement.ts';
-import {cancelMelee} from './melee-state.ts';
+import {cancelMelee,dropTrashJob581} from './melee-state.ts';
 import {cancelShooting} from './shooting-state.ts';
 import {groupHumanPassenger257,groupHumanCarrying257} from './group-human-admission-257.ts';
 import type {Cell,Pawn,World} from './types.ts';
@@ -85,7 +85,7 @@ export function kidnapPickupReady261(w:World,carrier:Pawn,patient:Pawn):boolean 
  * authority. This function adds no target score, random policy or timer. */
 export function startPhysicalKidnap261(w:World,carrier:Pawn,patient:Pawn):boolean {
  if(task(carrier)||carrier.raid?.exiting||physicalKidnapReason261(w,carrier,patient)||!settled(w,carrier)||carrier.melee?.strike||carrier.shooting?.stance||isStunned(carrier,w.tick*10))return false;
- cancelMelee(carrier);cancelShooting(carrier);delete carrier.tactics;carrier.path=[];carrier.planCooldown=0;
+ dropTrashJob581(carrier);cancelMelee(carrier);cancelShooting(carrier);delete carrier.tactics;carrier.path=[];carrier.planCooldown=0;
  (carrier as PhysicalRaider261).raid.goal=null;(carrier as PhysicalRaider261).raid.kidnap261={patientId:patient.id,phase:'approach'};markHumanCarrierCandidatesDirty();return true;
 }
 /** Call immediately after each real health update, before actor-order dispatch

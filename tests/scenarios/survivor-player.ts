@@ -48,7 +48,16 @@ export function survivorPlan(w:World,sustainable=false):ReturnType<typeof plan> 
     const beds=[...w.jobs,...w.structures,...w.packed.map(p=>p.building)].filter(s=>s.kind==='bed')
       .map(b=>{const footprint=footprintCells(b);return {x:Math.min(...footprint.map(c=>c.x)),z:Math.min(...footprint.map(c=>c.z))};})
       .sort((a,b)=>a.z-b.z||a.x-b.x);
-    if(beds[0])return plan({x:beds[0].x-1,z:beds[0].z-1},true);
+    if(beds[0]){
+      // Raiders may burn a bed (schema 581 trash jobs). With a bed missing
+      // from the row, the room's west wall still tells which bed is first.
+      const z=beds[0].z;let x=beds[0].x-1;
+      if(beds.filter(b=>b.z===z).length<3){
+        const wall=(cx:number)=>[...w.jobs,...w.structures].some(s=>s.kind==='wall'&&footprintCells(s).some(c=>c.x===cx&&c.z===z));
+        for(let k=1;k<=3;k++)if(wall(beds[0].x-k)){x=beds[0].x-k;break;}
+      }
+      return plan({x,z:z-1},true);
+    }
   }
   const bed=[...w.jobs,...w.structures].filter(s=>s.kind==='bed').sort((a,b)=>a.z-b.z||a.x-b.x)[0];
   if(bed)return plan({x:bed.x-1,z:bed.z-1},sustainable);
