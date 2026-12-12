@@ -25,7 +25,7 @@ import {
   INTRO_ROOM_ACT_END_S,
   INTRO_TOTAL_DURATION_S,
   INTRO_WALK_START_S,
-  INTRO_WALK_FOLLOW_S,
+  INTRO_CLOSE_UP_S,
   IntroChoreography,
 } from '../src/render/intro/intro-camera-choreography';
 import {
@@ -198,7 +198,8 @@ describe('IntroChoreography & IntroCinematicDirector zero-residual early-exit', 
     expect(orbiting.position.y).toBeGreaterThan(choreo.dioramaRimY);
     expect(choreo.sampleCamera(INTRO_FADE_IN_END_S + 0.1, dummy, dummy, dummy).fade).toBe(0);
     // One take (Saf, 12 December): no dip to black, the orbit glides into the dolly beside him.
-    expect(INTRO_WALK_START_S).toBeGreaterThan(INTRO_ROOM_ACT_END_S);
+    // He is already walking when the camera reaches him: no standing pause.
+    expect(INTRO_WALK_START_S).toBeLessThan(INTRO_ROOM_ACT_END_S - 0.5);
     for (let t = INTRO_FADE_IN_END_S + 0.1; t < INTRO_CAPSULE_RELEASE_TIMES[0]; t += 0.25)
       expect(choreo.sampleCamera(t, dummy, dummy, dummy).fade).toBe(0);
     expect(choreo.sampleWalk(INTRO_WALK_START_S).z).toBeGreaterThan(choreo.standPos.z + unit * 2);
@@ -221,11 +222,11 @@ describe('IntroChoreography & IntroCinematicDirector zero-residual early-exit', 
       expect(c.position.z).toBeLessThan(walls.southZ);
       expect(c.position.y).toBeGreaterThan(floorY);
       expect(c.position.y).toBeLessThan(walls.ceilingY);
-      if (t > 0 && t < INTRO_WALK_FOLLOW_S) maxStep = Math.max(maxStep, c.position.distanceTo(previous));
+      if (t > 0 && t < INTRO_CLOSE_UP_S) maxStep = Math.max(maxStep, c.position.distanceTo(previous));
       previous.copy(c.position);
     }
-    // A slow travelling: never faster than ~2.6 room units per second (no cut, no snap).
-    expect(maxStep * 30).toBeLessThan(unit * 2.6);
+    // One take from the flight to the close-up: never faster than ~2.8 room units per second (no cut, no snap).
+    expect(maxStep * 30).toBeLessThan(unit * 2.8);
 
     // During orthographic focal morph, visible world height at landing remains exact constant span!
     const expectedSpan = 2 * WORLD_SCALE.cameraSpan * 0.53;

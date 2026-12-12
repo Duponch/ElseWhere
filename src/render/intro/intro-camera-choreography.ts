@@ -14,9 +14,12 @@ import { THROW_RELEASE_OFFSETS } from './intro-throw-clip';
 export const INTRO_FADE_IN_END_S = 2.6;
 /** End of the room act: the last key of the one-take flight and orbit, where the dolly beside him takes over. */
 export const INTRO_ROOM_ACT_END_S = 17.6;
-export const INTRO_WALK_START_S = 17.8;
-/** He already stands in the dark corner while the camera comes down toward him. */
-export const INTRO_CHARACTER_SHOWN_S = 13.5;
+/** He sets off out of the dark corner before the camera reaches him: no standing pause. */
+export const INTRO_WALK_START_S = 16.6;
+/** The camera leaves the orbit track for the dolly beside him over this window. */
+const DOLLY_BLEND_START_S = 16.0;
+/** The dolly swings round behind his shoulder over this window, without a cut. */
+const FOLLOW_BLEND_START_S = 18.4, FOLLOW_BLEND_END_S = 23.2;
 export const INTRO_WALK_END_S = 23.4;
 /** Cut from the reverse shot across the table to the follow over his right shoulder. */
 export const INTRO_WALK_FOLLOW_S = 20.9;
@@ -181,6 +184,10 @@ export class IntroChoreography {
   private readonly walkLengths: number[];
   private readonly walkHeading = new THREE.Vector3();
   private readonly walkRight = new THREE.Vector3();
+  /** 1: dolly on his right and follow over his right shoulder; -1: the mirrored walk. */
+  private walkSide = 1;
+  private readonly followChest = new THREE.Vector3();
+  private readonly followTable = new THREE.Vector3();
   private readonly faceDir = new THREE.Vector3();
   private readonly faceRight = new THREE.Vector3();
 
@@ -260,7 +267,8 @@ export class IntroChoreography {
     this.totalWalkDist = this.walkLengths[this.walkLengths.length - 1] ?? u * 6.0;
     this.walkHeading.copy(p3).sub(p0).setY(0).normalize();
     // The dolly side: away from the table, so the room and the lit table stay behind him.
-    this.walkRight.set(-this.walkHeading.z, 0, this.walkHeading.x).multiplyScalar(-sx);
+    this.walkSide = -sx;
+    this.walkRight.set(-this.walkHeading.z, 0, this.walkHeading.x).multiplyScalar(this.walkSide);
 
     // Exact gameplay handoff camera eye looking at the landing cell.
     const handoffDist = gameplayMode === 'orthographic'
@@ -363,6 +371,25 @@ export class IntroChoreography {
     target.set(walk.x + h.x * 1.0 * u, floorY + u * 1.85, walk.z + h.z * 1.0 * u);
     focus.set(walk.x, floorY + u * 2.2, walk.z);
     return THREE.MathUtils.lerp(44, 41, k);
+  }
+
+  /** Act II, shot 2: follow behind his shoulder (on the dolly's side) for the last steps to the table. */
+  private walkFollow(t: number, pos: THREE.Vector3, target: THREE.Vector3, focus: THREE.Vector3): number {
+    const u = this.layout.unit, floorY = this.layout.floorY;
+    const walk = this.sampleWalk(t);
+    const k = smootherstep(INTRO_WALK_FOLLOW_S, INTRO_CLOSE_UP_S, t);
+    // The camera does not turn with each of his steps: its heading goes slowly from his route
+    // to the direction he faces at the table, so his final turn does not whip the shot round.
+    const yaw = lerpAngle(Math.atan2(this.walkHeading.x, this.walkHeading.z), this.standYaw, smootherstep(FOLLOW_BLEND_START_S, INTRO_CLOSE_UP_S, t));
+    const hx = Math.sin(yaw), hz = Math.cos(yaw);
+    const back = THREE.MathUtils.lerp(3.1, 2.5, k) * u, side = THREE.MathUtils.lerp(1.5, 1.25, k) * u * this.walkSide;
+    pos.set(walk.x - hx * back - hz * side, floorY + u * THREE.MathUtils.lerp(3.05, 3.3, k), walk.z - hz * back + hx * side);
+    this.clampInsideRoom(pos);
+    const chest = this.followChest.set(walk.x, floorY + u * 2.4, walk.z);
+    const tableLook = this.followTable.copy(this.landing).setY(this.layout.table.topY + u * 0.15);
+    target.copy(chest).lerp(tableLook, THREE.MathUtils.lerp(0.28, 0.5, k));
+    focus.copy(chest).lerp(tableLook, 0.3 * k);
+    return THREE.MathUtils.lerp(42, 40, k);
   }
 
   /** Sample the man's exact foot-locked walk position, heading, banking, and gaze at intro time t. */
@@ -502,21 +529,26 @@ export class IntroChoreography {
       }
       // Rack focus on what the camera looks at: the ground ahead, then the table, then the clearing.
       focus.copy(target);
-    } else if (t < INTRO_WALK_FOLLOW_S) {
+      if (t > DOLLY_BLEND_START_S) {
+        // Glide off the orbit track onto the dolly following him: blending two moving cameras
+        // keeps the speed continuous, the track ending on the dolly's own pose.
+        const w = smootherstep(DOLLY_BLEND_START_S, INTRO_ROOM_ACT_END_S, t);
+        const dPos = this.tmpC, dTarget = this.tmpD, dFocus = this.tmpFocus;
+        const dFov = this.walkDolly(t, dPos, dTarget, dFocus);
+        pos.lerp(dPos, w); target.lerp(dTarget, w); focus.lerp(dFocus, w);
+        fovDeg = THREE.MathUtils.lerp(fovDeg, dFov, w);
+      }
+    } else if (t < FOLLOW_BLEND_START_S) {
       fovDeg = this.walkDolly(t, pos, target, focus);
+    } else if (t < FOLLOW_BLEND_END_S) {
+      // The dolly swings round behind his shoulder: one take from the flight to the table.
+      const w = smootherstep(FOLLOW_BLEND_START_S, FOLLOW_BLEND_END_S, t);
+      const fPos = this.tmpC, fTarget = this.tmpD, fFocus = this.tmpFocus;
+      const fFov = this.walkFollow(t, fPos, fTarget, fFocus);
+      fovDeg = THREE.MathUtils.lerp(this.walkDolly(t, pos, target, focus), fFov, w);
+      pos.lerp(fPos, w); target.lerp(fTarget, w); focus.lerp(fFocus, w);
     } else if (t < INTRO_CLOSE_UP_S) {
-      // Act II, shot 2: follow behind his right shoulder for the last steps to the table.
-      const walk = this.sampleWalk(t);
-      const k = smootherstep(INTRO_WALK_FOLLOW_S, INTRO_CLOSE_UP_S, t);
-      const hx = Math.sin(walk.yaw), hz = Math.cos(walk.yaw);
-      const back = THREE.MathUtils.lerp(3.1, 2.5, k) * u, side = THREE.MathUtils.lerp(1.5, 1.25, k) * u;
-      pos.set(walk.x - hx * back - hz * side, floorY + u * THREE.MathUtils.lerp(3.05, 3.3, k), walk.z - hz * back + hx * side);
-      this.clampInsideRoom(pos);
-      const chest = this.tmpB.set(walk.x, floorY + u * 2.4, walk.z);
-      const tableLook = this.tmpC.copy(this.landing).setY(this.layout.table.topY + u * 0.15);
-      target.copy(chest).lerp(tableLook, THREE.MathUtils.lerp(0.28, 0.5, k));
-      focus.copy(chest).lerp(tableLook, 0.3 * k);
-      fovDeg = THREE.MathUtils.lerp(42, 40, k);
+      fovDeg = this.walkFollow(t, pos, target, focus);
     } else if (t < INTRO_PALM_POV_S) {
       // Act II, shot 3: reverse angle, close on his face lit by the diorama below.
       const f = this.faceDir, r = this.faceRight;

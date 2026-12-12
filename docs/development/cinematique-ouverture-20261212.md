@@ -109,7 +109,9 @@ Limites :
 ## Plan séquence (12 décembre, tard)
 
 - La plongée vers la clairière et le fondu au noir avant la marche sont retirés. Le vol en rase-mottes devient l'orbite, puis l'orbite s'élargit et descend en douceur jusqu'au travelling de profil à côté de l'homme, sans aucune coupure.
-- L'homme sort désormais du coin sombre, du côté opposé au globe allumé, là où finit l'orbite. Il est déjà debout dans ce coin pendant la descente, puis se met en marche à 17,8 s.
+- L'homme sort désormais du coin sombre, du côté opposé au globe allumé, là où finit l'orbite. Il se met en marche à 16,6 s, avant que la caméra n'arrive sur lui : plus de pause debout. Sa marche dure donc un peu plus longtemps, d'un pas plus lent.
+- La caméra quitte l'orbite pour le travelling par un fondu de trajectoires, sans arrêt. Le travelling pivote ensuite lentement derrière son épaule, du même côté, au lieu de couper à 20,9 s. Son cap ne suit plus chacun de ses pas, si bien que son dernier quart de tour devant la table ne fait plus tourner le plan d'un coup.
+- Du vol jusqu'au gros plan sur son visage, la caméra ne dépasse pas 2,7 unités de pièce par seconde, comme pendant l'orbite. Le test de la cinématique le vérifie maintenant sur toute cette durée.
 - La caméra reste à plus de 0,9 unité de pièce des rails, nuages et globes, sur les cartes de 64 à 250 cases. L'ancien frôlement du rail de la lune vers 15 s a disparu.
 - Contrôles : typage, tests de la cinématique et de l'arrivée des capsules. Pas de capture : Saf juge le rendu.
 - Publication : commit `9bb2acd45`, déploiement `e5edca31`, 80 contrôles sans écart.
