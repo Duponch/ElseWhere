@@ -1,4 +1,6 @@
 import {validRaiderDrugFields574} from './raider-gear-574.ts';
+import {caravanObjects587} from './caravan-objects-schema-587.ts';
+import {validCorpseRot} from './corpse-save.ts';
 import {heldPawnLaterKeys565} from './held-pawn-keys-565.ts';
 import {isFinishFrameSchema301} from './wall-frame-kind-301.ts';
 import {sleepClamorKeys545} from './sleep-clamor-state-545.ts';
@@ -87,6 +89,8 @@ const REQUIRED_PAWN=['id','name','x','z','skills','orders','recreation','foodPol
   'hunger','rest','mood','comfort','beauty','memories','jobId','haul','cooking','need','bedId','needCooldown','state','priorities','path','moveCooldown','planCooldown'];
 const PILE_KEYS=['id','kind','item','quantity','owner'];
 const PILE_OPTIONAL=['foodPoison','damage','apparel','weapon','rot'];
+/** Schema 587: the records a carried corpse or workpiece keeps. */
+const CARAVAN_OBJECT_KEYS_587=['corpse','mechCorpse','unfinished','gunWork','flakWork','componentWork','smithingWork','prostheticWork273','artWork'];
 const pair=(v:unknown,a:string,b:string)=>object(v)&&keys(v,[a,b])&&int(v[a])&&int(v[b]);
 function ledger(v:unknown):boolean {
   return object(v)&&keys(v,LEDGER)&&LEDGER.filter(k=>!['cargoLoaded','sold','bought'].includes(k)).every(k=>int(v[k]))
@@ -211,7 +215,7 @@ function validateGroupOwners(world:World,version:number,planet:PlanetState,refer
     const counts=new Map<number,number>(),equipment=new Set<number>(),worn=new Map<number,MaterialPile[]>();
     const originalAnimalHeaders=animalOrigins?new Map(animalOrigins.map(o=>[o.pawnId,o.context])):undefined;
     for(const item of v){
-      if(!object(item)||!keys(item,PILE_KEYS,version>=235?[...PILE_OPTIONAL,'innerResource','plantPack',...(version>=256?['egg','eggForbidden','forbidden']:[])]:PILE_OPTIONAL)||!thing(item.id)||pileIds.has(item.id)
+      if(!object(item)||!keys(item,PILE_KEYS,version>=235?[...PILE_OPTIONAL,'innerResource','plantPack',...(version>=256?['egg','eggForbidden','forbidden']:[]),...(caravanObjects587(version)?CARAVAN_OBJECT_KEYS_587:[])]:PILE_OPTIONAL)||!thing(item.id)||pileIds.has(item.id)
         ||!object(item.owner)||!keys(item.owner,['type','pawnId'])||!people.has(item.owner.pawnId as number)
         ||!oneOf(item.owner.type,['inventory','equipment','apparel']))return false;
       const animalHeader=originalAnimalHeaders?.get(item.owner.pawnId as number);
@@ -220,7 +224,10 @@ function validateGroupOwners(world:World,version:number,planet:PlanetState,refer
       if((version>=256?groupCaravanPileMass256(item as unknown as MaterialPile,freight,version):groupItemMassGrams(item.item as MaterialPile['item'],freight,version))===undefined)return false;
       const pile=item as unknown as MaterialPile;
       if(item.damage!==undefined&&(pile.apparel||pile.weapon||!int(item.damage,1,pileMaxHp(pile,version)-1)))return false;
-      if(isPerishable(pile.item)){
+      // Schema 587: a carried corpse keeps ageing past rot, as on the map.
+      if(caravanObjects587(version)&&pile.kind==='corpse'){
+        if(!pile.corpse||!validCorpseRot(item.rot,clock,pile.corpse.health.death!.tick,version,pile.corpse.health))return false;
+      }else if(isPerishable(pile.item)){
         const rot=item.rot;
         if(!object(rot)||!keys(rot,['progress','atTick'],['rate'])||!int(rot.atTick,0,clock)
           ||typeof rot.progress!=='number'||!Number.isFinite(rot.progress)||rot.progress<0||rot.progress>=ROT_DAYS[pile.item]*TICKS_PER_DAY

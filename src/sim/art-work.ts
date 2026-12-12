@@ -1,3 +1,4 @@
+import {caravanObjectOwnerType587} from './caravan-objects-schema-587.ts';
 import {authorAccepted565} from './absent-author-565.ts';
 import {filterPileEntries} from './pile-identity-directory.ts';
 import { allowedAreaAllows,allowedAreaWorkAllowed } from './allowed-area-state.ts';
@@ -103,7 +104,7 @@ export function validArtWorkShape(p: Record<string, unknown>, version: number): 
   if (p.item !== 'unfinished-sculpture') return p.artWork === undefined;
   const work = p.artWork, owner = p.owner;
   if (version < 104 || version<427&&record(p.artWork)&&p.artWork.recipe==='grand-sculpture' || p.kind !== 'unfinished' || p.quantity !== 1 || !record(owner)
-    || !['ground','pawn'].includes(String(owner.type)) || !record(work) || !isArtRecipe(work.recipe)) return false;
+    || !caravanObjectOwnerType587(owner.type,version) || !record(work) || !isArtRecipe(work.recipe)) return false;
   if (Object.keys(work).some(k => !['recipe','authorId','progress','material','parts','billId'].includes(k))
     || !integer(work.authorId,1) || !isArtMaterial(work.material,version)
     || !integer(work.progress,0,artWorkTotal(work.recipe,work.material))

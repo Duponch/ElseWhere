@@ -1,3 +1,4 @@
+import {caravanObjectOwnerType587} from './caravan-objects-schema-587.ts';
 import {authorAccepted565} from './absent-author-565.ts';
 import {appendPileEntries,filterPileEntries} from './pile-identity-directory.ts';
 import { allowedAreaAllows,allowedAreaWorkAllowed } from './allowed-area-state.ts';
@@ -149,7 +150,7 @@ export function detachMissingComponentBills(world:World):void {
 export function validComponentWorkShape(p:Record<string,unknown>,version:number):boolean {
   if(p.item!=='unfinished-component')return p.componentWork===undefined;
   const work=p.componentWork,owner=p.owner;
-  if(version<123||p.kind!=='unfinished'||p.quantity!==1||!record(owner)||!['ground','pawn'].includes(String(owner.type))||!record(work))return false;
+  if(version<123||p.kind!=='unfinished'||p.quantity!==1||!record(owner)||!caravanObjectOwnerType587(owner.type,version)||!record(work))return false;
   if(!isComponentRecipe(work.recipe)||work.recipe==='make-advanced-component'&&version<139||Object.keys(work).some(k=>!['recipe','authorId','progress','parts','billId'].includes(k))
     ||!integer(work.authorId,1)||!integer(work.progress,0,productionWorkTotal(work.recipe))||work.billId!==undefined&&!integer(work.billId,1)||!Array.isArray(work.parts))return false;
   if(work.recipe==='make-component')return work.parts.length>=1&&work.parts.length<=12&&work.parts.every(n=>integer(n,1,12))&&work.parts.reduce((sum:number,n:number)=>sum+n,0)===12;

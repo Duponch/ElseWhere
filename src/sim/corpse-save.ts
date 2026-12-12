@@ -1,3 +1,4 @@
+import {caravanObjectOwnerType587} from './caravan-objects-schema-587.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {isSchema287OrLater} from './schema-compatibility-257.ts';
@@ -45,7 +46,7 @@ export function validCorpseShape(p:Record<string,unknown>,version:number):boolea
   if(p.kind!=='corpse')return p.corpse===undefined;
   const c=p.corpse;
   const thermal=animalThermalFields466(c,version),clock=isSchema287OrLater(version)&&object(c)&&object(c.health)?medicalCivilTick271(c.health as unknown as import('./injury-types.ts').MedicalRecord):Number((object(c)?c.health as {tick?:number}:undefined)?.tick);
-  return version>=79&&object(c)&&validAnimalAreaField287(c,version,Number.MAX_SAFE_INTEGER)&&validAnimalAgeCoreRemainder256(c,version,clock)&&isAnimalSpeciesInVersion(c.species,version)&&(version>=178||String(c.species)!=='red-fox')&&(version>=91||c.species==='hare')&&p.item===animalSpecies(c.species).corpseItem&&p.quantity===1&&object(p.owner)&&['ground','pawn'].includes(String(p.owner.type))
+  return version>=79&&object(c)&&validAnimalAreaField287(c,version,Number.MAX_SAFE_INTEGER)&&validAnimalAgeCoreRemainder256(c,version,clock)&&isAnimalSpeciesInVersion(c.species,version)&&(version>=178||String(c.species)!=='red-fox')&&(version>=91||c.species==='hare')&&p.item===animalSpecies(c.species).corpseItem&&p.quantity===1&&object(p.owner)&&caravanObjectOwnerType587(p.owner.type,version)
     &&Object.keys(c).every(k=>['animalId','species','sex','health','facing','revival417',...version>=121?['ageTicks']:[],...version>=178?['consumedParts']:[],...version>=256?['growthTracker','ageCoreRemainder']:[],...isSchema287OrLater(version)?['animalMapAreas287']:[]].includes(k))
     &&validRevival417(c,version,clock)
     &&(version<121?c.ageTicks===undefined:int(c.ageTicks,0,Number.MAX_SAFE_INTEGER))

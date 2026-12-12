@@ -18,6 +18,7 @@ import type {MaterialPile} from './types.ts';
 import type {PackedFurniture} from './furniture-rules.ts';
 import type {AwayGroup,GroupMassCapture} from './group-capture.ts';
 import {groupItemMassGrams,freightGroup} from './group-freight.ts';
+import {caravanObjectPile587,caravanObjectMassGrams587} from './caravan-objects-587.ts';
 export const GROUP_FORAGED_MASS_256=Object.freeze({berries:27,'agave-fruit':30});
 export type GroupWithTravelPacked256=AwayGroup&{packed?:PackedFurniture[]};
 /** This new contract alone admits real gathered fruits. It does not broaden
@@ -49,6 +50,8 @@ function familyCaravanUnitMass256(item:MaterialPile['item'],freight:boolean,vers
 export function groupCaravanPileMass256(pile:MaterialPile,freight:boolean,version:number):number|undefined {
  if(pile.kind==='ai-core'||pile.item==='ai-core')return validAiCorePile298(pile,version)?AI_CORE_CONTENT_298.massGrams:undefined;
  if(pile.item==='novel'||pile.kind==='book'||'book'in pile)return (version===295||(version===296||isCorePhysicalSchema297(version)))&&validNovelPile295(pile,version)?500:undefined;
+ // Schema 587: corpses and workpieces weigh their Core Mass stat.
+ if(caravanObjectPile587(pile,version))return caravanObjectMassGrams587(pile,version,item=>groupCaravanUnitMass256(item,true,version));
  return version>=258&&pile.item==='minified-tree'?physicalTravelUnitMass(pile,version):groupCaravanUnitMass256(pile.item,freight,version);
 }
 /** Core-only current human life stage has BodySize1. Pack-animal/child/DLC

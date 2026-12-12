@@ -1,3 +1,4 @@
+import {caravanObjectOwnerType587} from './caravan-objects-schema-587.ts';
 import {authorAccepted565} from './absent-author-565.ts';
 import {isOrdnanceRecipe402} from './ordnance-402.ts';
 import {isFirearmRecipe401,type GunMaterial} from './firearms-401.ts';
@@ -101,7 +102,7 @@ export function detachMissingGunBills(world:World):void {
 export function validGunWorkShape(p:Record<string,unknown>,version:number):boolean {
   if(p.item!=='unfinished-gun')return p.gunWork===undefined;
   const work=p.gunWork,owner=p.owner;
-  if(version<101||p.kind!=='unfinished'||p.quantity!==1||!record(owner)||!['ground','pawn'].includes(String(owner.type))||!record(work)||!isGunRecipe(work.recipe)||version<208&&work.recipe==='make-emp-launcher'||version<322&&work.recipe==='make-pump-shotgun'||version<340&&(work.recipe==='make-autopistol'||work.recipe==='make-machine-pistol')||version<342&&isGunRecipe342(work.recipe)||version<401&&isFirearmRecipe401(work.recipe)||version<402&&isOrdnanceRecipe402(work.recipe))return false;
+  if(version<101||p.kind!=='unfinished'||p.quantity!==1||!record(owner)||!caravanObjectOwnerType587(owner.type,version)||!record(work)||!isGunRecipe(work.recipe)||version<208&&work.recipe==='make-emp-launcher'||version<322&&work.recipe==='make-pump-shotgun'||version<340&&(work.recipe==='make-autopistol'||work.recipe==='make-machine-pistol')||version<342&&isGunRecipe342(work.recipe)||version<401&&isFirearmRecipe401(work.recipe)||version<402&&isOrdnanceRecipe402(work.recipe))return false;
   const recipe=work.recipe;
   if(Object.keys(work).some(k=>!['recipe','authorId','progress','parts','billId'].includes(k))||!integer(work.authorId,1)||!integer(work.progress,0,productionWorkTotal(recipe))||work.billId!==undefined&&!integer(work.billId,1)||!Array.isArray(work.parts)||work.parts.length<2||work.parts.length>63)return false;
   const totals=emptyParts();

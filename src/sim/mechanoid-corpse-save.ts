@@ -1,3 +1,4 @@
+import {caravanObjectOwnerType587} from './caravan-objects-schema-587.ts';
 import { validMechaMedicalRecord } from './mechanoid-save.ts';
 import { isMechanoidKind } from './mechanoid-definition.ts';
 import { MECH_CORPSE_ITEMS } from './items.ts';
@@ -13,7 +14,7 @@ export function validMechCorpseShape(value:unknown,version:number,tick:number):b
     &&(version>=428||c.mechKind!=='centipede-burner')&&value.item===`${c.mechKind}-corpse`&&(version>=197||c.mechKind==='scyther')
     &&validMechaMedicalRecord(c.health,tick,true,c.mechKind,version)
     &&(c.heading===undefined||typeof c.heading==='number'&&Number.isFinite(c.heading)&&Math.abs(c.heading)<=Math.PI*2)
-    &&object(o)&&typeof o.type==='string'&&['ground','pawn'].includes(o.type)
+    &&object(o)&&caravanObjectOwnerType587(o.type,version)
     &&['corpse','humanCorpse','rot','foodPoison','apparel','weapon','unfinished','artWork','gunWork','flakWork','componentWork','smithingWork','prostheticWork273'].every(k=>value[k]===undefined);
 }
 export function validMechSalvageLedger(w:World,version:number):boolean {

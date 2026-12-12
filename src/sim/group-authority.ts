@@ -1,5 +1,6 @@
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {caravanNeverFood584,isCaravanFood585} from './caravan-food-585.ts';
+import {caravanObjects587,caravanObjectSourceReason587} from './caravan-objects-587.ts';
 import {isSchema274OrLater} from './schema-compatibility-257.ts';
 import {quoteGroupGift274,prepareGroupGift274} from './group-gift-274.ts';
 export {quoteGroupGift274} from './group-gift-274.ts';
@@ -103,6 +104,7 @@ export function groupFormationAuthority(w:World,preparing=false,origins?:Readonl
         // Engaged promises no longer re-read Home, storage or fog. Their
         // existing loading preflight checks live reservations separately.
       }else if(world.schemaVersion>=258&&!materialAllowedForPlayer256(pile))return 'Ce bien est interdit.';
+      if(caravanObjects587(world.schemaVersion)){const held=caravanObjectSourceReason587(world,pile);if(held)return held;}
       return pile.owner.type!=='ground'||pile.foodPoison||pile.item==='pemmican'&&!freshGroupProvision(pile,world.tick)?'Choisissez une provision saine au sol.':undefined;
     },
     reservedQuantity:(world,id,exceptGroupId)=>{
@@ -131,7 +133,7 @@ export function groupSourceChoices(w:World):readonly GroupSourceChoice[] {
   const own=current&&w.group&&'manifest'in w.group?groupReservedSources(w.group):undefined;
   const reservedFor=(p:MaterialPile)=>reservations?(reservations.get(p.id)??0)-(own?.get(p.id)??0):reservedSource(w,p.id);
   return w.piles.filter(p=>p.owner.type==='ground'&&(regularGroupFreight258(p,w.schemaVersion)&&(!['wood','steel'].includes(p.item)||!w.group||freightGroup(w.group))||w.schemaVersion>=256&&groupCaravanFood256(p.item,w.schemaVersion)||['survival-meal','silver','cloth','muffalo-wool',...(w.schemaVersion>=GROUP_FREIGHT_SCHEMA&&(!w.group||freightGroup(w.group))?['wood','steel']:[]),...(w.schemaVersion>=GROUP_PROVISIONS_SCHEMA&&(!w.group||mixedGroupProvisions(w.group))?['pemmican']:[])].includes(p.item))&&(!place||!place(p)&&reservedFor(p)===0)).map(p=>{
-    const reserved=reservedFor(p);return {pile:p,reserved,available:Math.max(0,p.quantity-reserved),...!current&&w.schemaVersion>=258&&!materialAllowedForPlayer256(p)?{reason:'Ce bien est interdit.'}:p.foodPoison?{reason:'Provision contaminée.'}:p.item==='pemmican'&&!freshGroupProvision(p,w.tick)?{reason:'Provision périmée.'}:{}};
+    const reserved=reservedFor(p);return {pile:p,reserved,available:Math.max(0,p.quantity-reserved),...!current&&w.schemaVersion>=258&&!materialAllowedForPlayer256(p)?{reason:'Ce bien est interdit.'}:p.foodPoison?{reason:'Provision contaminée.'}:p.item==='pemmican'&&!freshGroupProvision(p,w.tick)?{reason:'Provision périmée.'}:caravanObjects587(w.schemaVersion)&&caravanObjectSourceReason587(w,p)?{reason:caravanObjectSourceReason587(w,p)!}:{}};
   });
 }
 function viewMass(mass:GroupMassCapture,items:readonly MaterialPile[],tick:number,mixed:boolean):GroupMassView {

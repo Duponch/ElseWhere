@@ -1,3 +1,4 @@
+import {caravanObjects587} from './caravan-objects-schema-587.ts';
 import {isCoreDrug395} from './core-drugs-395.ts';
 import {isIedSchema357,isShellItem357} from './ied-traps-357.ts';
 import {isCoreStartingApparel256} from './starting-gear-256.ts';
@@ -40,7 +41,8 @@ export function validTradeInventoryCustody(w:World,pile:MaterialPile,version:num
     const species=animal?.kind==='animal'?animal.animal.species:animal?.pile.corpse?.species;
     const packWares=version>=390&&species!==undefined&&(CARRIER_SPECIES_390 as readonly string[]).includes(species)
       &&tradeCatalogueEntry(pile.item)!==undefined;
-    return !(!p?.visitor&&!scoutRation&&!commercialInventory&&!groupInventory&&!prospectiveInventory&&!packWares||pile.kind==='corpse'||pile.kind==='mech-corpse'||pile.kind==='unfinished');
+    // Schema 587: a caravan carries corpses and workpieces with their mass.
+    return !(!p?.visitor&&!scoutRation&&!commercialInventory&&!groupInventory&&!prospectiveInventory&&!packWares||(pile.kind==='corpse'||pile.kind==='mech-corpse'||pile.kind==='unfinished')&&!(prospectiveInventory&&caravanObjects587(version)));
 }
 export function validateTrade(w:World,version:number):string[] {
   const errors:string[]=[],claimed=new Set<number>();

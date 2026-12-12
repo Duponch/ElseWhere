@@ -27,7 +27,8 @@ export function wildlifePresentationGroups(world:World,transferCarrier?:(pileId:
   }
   for(const pile of corpses){
     const corpse=pile.corpse;
-    if(!corpse||pile.owner.type==='job')continue;
+    // A corpse packed in a caravan member's inventory (schema 587) is not drawn.
+    if(!corpse||pile.owner.type==='job'||pile.owner.type==='inventory')continue;
     append({id:corpse.animalId,species:corpse.species,state:'dead',
       x:pile.owner.type==='ground'?pile.owner.x:0,z:pile.owner.type==='ground'?pile.owner.z:0,
       sex:corpse.sex,ageTicks:corpse.ageTicks,health:corpse.health,corpsePile:pile,

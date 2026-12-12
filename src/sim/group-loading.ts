@@ -1,5 +1,6 @@
 import {groupTouch565} from './group-touch-565.ts';
 import {regularGroupFreight258} from './group-freight-contract-258.ts';
+import {detachCaravanObjectBill587} from './caravan-objects-587.ts';
 import {setMaterialForbidden256} from './material-permission-256.ts';
 import {groupHumanHandler257} from './group-human-admission-257.ts';
 import {groupCaravanPileMass256} from './group-caravan-mass-256.ts';
@@ -170,6 +171,8 @@ export function commitGroupPickup(world:World,activeGroup:GroupState,plan:GroupP
   // Only the actual transferred object becomes available. A split's original
   // remainder and an unconsumed/stale plan retain their permission.
   if(Number(world.schemaVersion)>=298)setMaterialForbidden256(plan.transfer.carried,false);
+  // Schema 587: a workpiece taken by the caravan leaves its bill.
+  detachCaravanObjectBill587(plan.transfer.carried,world.schemaVersion);
   plan.group.manifest[plan.cursor]!.carriedPileId=plan.transfer.carried.id;
   plan.group.ledger=plan.nextLedger;if(plan.nextProvisions)plan.group.provisions=plan.nextProvisions;
   if(plan.nextFreight)plan.group.freight=plan.nextFreight;plan.group.cursor++;refreshStock(world);

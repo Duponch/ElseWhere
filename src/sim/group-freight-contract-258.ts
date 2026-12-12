@@ -11,6 +11,7 @@ import {groupCaravanUnitMass256,groupCaravanPileMass256} from './group-caravan-m
 import {groupPackedMassGrams258} from './group-freight-mass-258.ts';
 import {validatePackedFurnitureRecords} from './furniture-transfer-save.ts';
 import {CARAVAN_DRUGS_SCHEMA_584} from './caravan-drugs-584.ts';
+import {caravanObjectItem587,caravanObjectPile587} from './caravan-objects-587.ts';
 export {groupPackedMassGrams258} from './group-freight-mass-258.ts';
 /** Mass and admission are separate: known historical plant/corpse masses do not
  * extend the new regular freight selection to another gameplay domain. */
@@ -20,10 +21,13 @@ export function groupFreightUnitMass258(pile:MaterialPile,version:number):number
 export function regularGroupFreight258(pile:MaterialPile,version:number):boolean {
  if(pile.kind==='ai-core'||pile.item==='ai-core')return validAiCorePile298(pile,version);
  if(pile.item==='novel'||pile.kind==='book'||'book'in pile)return groupCaravanPileMass256(pile,true,version)!==undefined;
+ // Schema 587: the actual corpse or workpiece record decides, with its mass.
+ if(caravanObjectItem587(pile.item,version))return caravanObjectPile587(pile,version)&&groupCaravanPileMass256(pile,true,version)!==undefined;
  return regularGroupFreightItem258(pile.item,version);
 }
 export function regularGroupFreightItem258(item:ItemId,version:number):boolean {
  if(item==='ai-core')return isSchema298OrLater(version);
+ if(caravanObjectItem587(item,version))return true;
  if(item==='textbook'||item==='schematic')return version>=391;
  if(item==='novel')return (version===295||(version===296||isCorePhysicalSchema297(version)));
  if(isProstheticItem273(item))return isSchema273OrLater(version)&&groupCaravanUnitMass256(item,true,version)!==undefined;
@@ -43,7 +47,7 @@ export function validLoadedGroupFreight258(g:PreparingGroup,piles:ReadonlyMap<nu
   const line=g.manifest[i]!;if(line.item==='ai-core'&&(!isSchema298OrLater(version)||line.quantity!==1||line.carriedPileId!==line.pileId))return false;if(!regularGroupFreightItem258(line.item,version))continue;
   if(line.carriedPileId===undefined||seen.has(line.carriedPileId))return false;seen.add(line.carriedPileId);
   const pile=piles.get(line.carriedPileId),holder=line.deliveredToAnimal?line.animalCarrierId:line.carrierId;
-  if(!pile||pile.item!==line.item||pile.quantity!==line.quantity||pile.owner.type!=='inventory'||pile.owner.pawnId!==holder||(pile.kind==='book'||line.item==='ai-core')&&!regularGroupFreight258(pile,version))return false;
+  if(!pile||pile.item!==line.item||pile.quantity!==line.quantity||pile.owner.type!=='inventory'||pile.owner.pawnId!==holder||(pile.kind==='book'||line.item==='ai-core'||caravanObjectItem587(line.item,version))&&!regularGroupFreight258(pile,version))return false;
  }
  return true;
 }

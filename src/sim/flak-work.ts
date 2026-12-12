@@ -1,3 +1,4 @@
+import {caravanObjectOwnerType587} from './caravan-objects-schema-587.ts';
 import {authorAccepted565} from './absent-author-565.ts';
 import {isPackRecipe416} from './utility-apparel-content-416.ts';
 import {FLAK_HELMET_CRAFTING_SCHEMA_508,flakHelmetMaterial508,flakHelmetRequirements508,flakHelmetWork508,validFlakHelmetParts508} from './flak-helmet-crafting-508.ts';
@@ -99,7 +100,7 @@ export function detachMissingFlakBills(world:World):void {
 export function validFlakWorkShape(p:Record<string,unknown>,version:number):boolean {
   if(!isArmorWorkpiece(p.item))return p.flakWork===undefined;
   const work=p.flakWork,owner=p.owner;
-  if(version<109||p.kind!=='unfinished'||p.quantity!==1||!record(owner)||!['ground','pawn'].includes(String(owner.type))||!record(work)||!isFlakRecipe(work.recipe)||version<420&&work.recipe==='make-flak-jacket'||version<416&&isPackRecipe416(work.recipe)||version<141&&work.recipe==='make-flak-helmet'||version<148&&work.recipe==='make-recon-helmet'||version<241&&work.recipe==='make-recon-armor'||!isFlakPantsSchema375(version)&&work.recipe==='make-flak-pants'||p.item!==flakWorkpiece(work.recipe))return false;
+  if(version<109||p.kind!=='unfinished'||p.quantity!==1||!record(owner)||!caravanObjectOwnerType587(owner.type,version)||!record(work)||!isFlakRecipe(work.recipe)||version<420&&work.recipe==='make-flak-jacket'||version<416&&isPackRecipe416(work.recipe)||version<141&&work.recipe==='make-flak-helmet'||version<148&&work.recipe==='make-recon-helmet'||version<241&&work.recipe==='make-recon-armor'||!isFlakPantsSchema375(version)&&work.recipe==='make-flak-pants'||p.item!==flakWorkpiece(work.recipe))return false;
   if(Object.keys(work).some(k=>!['recipe','authorId','progress','parts','billId'].includes(k))||!integer(work.authorId,1)||work.billId!==undefined&&!integer(work.billId,1)||!Array.isArray(work.parts))return false;
   const recipe=work.recipe as FlakRecipe;
   if(recipe==='make-flak-helmet'&&version>=FLAK_HELMET_CRAFTING_SCHEMA_508){
