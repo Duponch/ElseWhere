@@ -4,11 +4,11 @@ Une nouvelle partie s’ouvre maintenant sur une cinématique d’environ 34 s. 
 
 ## Ce que voit le joueur
 
-1. **Chambre de nuit (0 à 17,6 s).**
-   - Le noir s’ouvre sur un très gros plan du globe allumé, puis la caméra recule et le diorama apparaît dessous.
-   - Plan large de la chambre depuis un coin haut, puis arc descendant autour de la table.
-   - Montée à travers le support des globes jusqu’à une plongée tournante au-dessus du point d’atterrissage, puis fondu au noir.
-2. **L’homme (17,8 à 27,6 s).** Travelling de profil : il sort du coin sombre, la paume tendue. Suivent un suivi par-dessus l’épaule jusqu’à la table, un gros plan du visage, puis une vue de sa paume avec les trois capsules.
+1. **Vol au-dessus de la carte, puis la chambre de nuit (0 à 17,6 s)** (refait le soir du 12 décembre, voir plus bas).
+   - Le noir s’ouvre sur un vol en rase-mottes juste au-dessus des arbres, en virage incliné comme un avion : on mesure l’étendue de la carte, avec les décors de carton pour horizon.
+   - Vers 5,5 s l’avion cabre et sort de la maquette en virage montant ; le regard tourne vers la table et la maquette apparaît de l’extérieur, dans la chambre.
+   - La montée devient l’orbite autour de la table, puis la caméra monte à travers le support des globes jusqu’à une plongée tournante au-dessus du point d’atterrissage, et fondu au noir.
+2. **L’homme (17,8 à 27,6 s).** Travelling de profil : il sort du coin sombre, la paume tendue. Suivent un suivi par-dessus l’épaule jusqu’à la table, un gros plan du visage, puis la vue de ses yeux sur sa paume, où les trois capsules sont couchées.
 3. **Le lancer (27,15 à 34,35 s).**
    - Plan d’épaule sur le lancer, puis les trois capsules lâchées à 50 ms d’écart.
    - On les suit en vol jusqu’à une plongée dans le diorama, avec une secousse de la caméra aux impacts.
@@ -17,11 +17,18 @@ Une nouvelle partie s’ouvre maintenant sur une cinématique d’environ 34 s. 
 
 ## Éclairage
 
-La chambre n’est éclairée que par les deux globes du diorama :
-- l’ambiance de la pièce tombe à 9 % et celle de la carte à 50 % ;
-- les globes gagnent 30 % sur la carte et 150 % dans la pièce, et leur halo est 1,7 fois plus fort ;
-- seules les intensités des lumières existantes changent : aucun nouveau shader ;
-- le jour revient en fondu après le passage à la simulation, puis tout revient exactement aux valeurs ordinaires.
+La chambre est une chambre de nuit, éclairée par les deux globes du diorama, pendant la cinématique **et en jeu** (depuis le soir du 12 décembre) :
+- l’ambiance de la pièce est à 9 %, ses globes ×2,5 et leur halo ×1,7 ;
+- pendant la cinématique seulement, l’ambiance de la carte tombe à 50 % et ses globes gagnent 30 % ; la carte revient en fondu à ses valeurs ordinaires après le passage à la simulation ;
+- seules les intensités des lumières existantes changent : aucun nouveau shader.
+
+Inventaire des lumières réelles :
+- **sur la carte** : le soleil et la lune (deux lumières ponctuelles, qui sont les deux globes) et un remplissage hémisphérique ;
+- **dans la pièce** : les mêmes deux globes, refaits pour la scène de la pièce, et son remplissage à 9 % ;
+- une lumière d’ombre d’intensité nulle, qui ne sert qu’à projeter les ombres ;
+- les lumières du jour et de la nuit de la carte sont retirées quand la pièce est affichée ;
+- les lumières de la vignette d’interface n’éclairent que l’interface (portraits, icônes) ;
+- les lampes du jeu passent par une texture dérivée, pas par de vraies lumières.
 
 ## Quand elle se joue
 
@@ -57,11 +64,42 @@ Limites :
 - **Dans le jeu**, la cinématique ne coûte que quelques tests de nullité par image.
 - Les écouteurs clavier et le contexte audio sont libérés à la fin, au saut et au remplacement de la colonie.
 
+## Retours de Saf du 12 décembre au soir
+
+- **Capsules saccadées en vol.** Elles avançaient au rythme des ticks reçus (6 par seconde à ×1), et se figeaient environ 0,3 s au passage à la simulation. Elles suivent maintenant une horloge continue :
+  - celle de la cinématique depuis le passage ;
+  - puis l’horloge de présentation, rejointe par un écart qui s’amortit.
+  
+  Les capsules d’un raid suivent aussi l’horloge de présentation, bornée à un tick au-delà du dernier reçu. Sonde dans le navigateur : exactement 6 ticks par seconde de film, jamais d’arrêt ni de recul.
+- **Chambre rallumée à la fin.** Elle reste sombre en jeu (voir Éclairage).
+- **Le personnage paraissait éclairé.** C’est l’éclairage de la table qui l’éclaire ; Saf a jugé son rendu probablement normal, rien n’est changé.
+- **Capsules mal posées dans la main.** Trois emplacements ont été calculés hors ligne contre la main animée de `Man.glb` dans la pose tenue : couchées au creux de la paume, sur sa normale, sans dépasser du bord, à l’écart du pouce, des doigts repliés et l’une de l’autre.
+  - Contrôle sur la vraie main animée, de 18,5 s au lâcher : 25 points sous chaque capsule touchent la paume (écart de 0,02 à 0,37 unité, aucune pénétration), aucun sommet de la main dans une capsule.
+  - Quand la main s’ouvre pour lâcher, les capsules décollent un peu de la paume au lieu de s’y enfoncer.
+  - Le plan « point de vue » regardait la main depuis le côté du pouce, à l’opposé de ses yeux : le pouce cachait le creux et les capsules semblaient pendre au bord. La caméra est maintenant sur la ligne de la main à sa tête.
+- **Vol en rase-mottes au début** : voir ci-dessous.
+- **Plantage de la carte graphique.** Windows a noté une perte du pilote graphique (TDR, LiveKernelEvent 141) à 19 h 45. Saf ne l’a pas reproduit ; l’enquête est arrêtée à sa demande.
+- **Bug séparé vu pendant les captures.** Une génération de carte a refusé le site (« Actual Base_Player candidate refused: Roof intersects a tree. ») et est revenue à l’écran Créer le monde. Il n’est pas traité ici.
+
+### Le vol d’ouverture
+
+- **Altitude.** 10 unités au-dessus du sol, 9,4 au plus bas. Les plus hautes choses d’une carte sont les arbres (7) et la roche (3,5).
+- **Vitesse et inclinaison.** Environ 30 unités par seconde. L’inclinaison suit le virage comme un avion, jusqu’à 18°, puis s’efface avant l’orbite.
+- **Ce que regarde la caméra.** Elle regarde où elle va, un peu sous l’horizon. Dès le virage, le regard tourne vers l’intérieur, en lacet puis en tangage, et non par mélange de points : les deux cibles sont de part et d’autre de la caméra pendant la montée. Le cabrage du regard est limité à 3°, car le nez levé ne montrait que la chambre noire.
+- **Sortie de la maquette.** La montée sort par la face sud du support des globes, la seule sans barre, entre les nuages suspendus. C’est une spirale dans le sens de l’orbite, qui la rejoint à 12,9 s ; la grue et la plongée ensuite sont inchangées.
+- **Contrôle de trajectoire.** Cartes de 64, 128, 200 et 250 cases, globe des deux côtés :
+  - rebord franchi avec de la marge ;
+  - nuages à plus de 0,8 unité de pièce ;
+  - vitesse au plus 2,56 unités de pièce par seconde, comme l’ancien parcours ;
+  - regard au plus 76°/s, pendant la montée.
+- **Fluidité dans le vrai client** (250×250, écran 240 Hz). L’intervalle médian et le p95 restent à 4,2 ms pendant le vol, la montée et l’orbite, sans aucune image lente : le vol bas ne coûte pas plus que l’orbite sur cette machine.
+
 ## Restes
 
 - Sous le noir d’ouverture, trois images de 100, 83 et 58 ms dans les 0,15 premières secondes, invisibles à l’écran. Piste : préparer la pièce pendant la préparation.
 - Juste après la fin, des à-coups de 46 à 117 ms côté jeu (portraits, tampons des personnages, carte de guidage). Ils existaient avant la cinématique et restent à traiter.
-- Selon le point d’atterrissage, un poteau ou un rail de 45 à 76 px reste visible environ 1 s pendant la traversée du support des globes ; un nuage coupé apparaît au bord droit entre 12,4 et 13,6 s.
+- Selon le point d’atterrissage, un poteau ou un rail de 45 à 76 px reste visible environ 1 s pendant la traversée du support des globes (vers 15 s, la grue passe à 0,08 unité de pièce du rail de la lune) ; un nuage coupé peut apparaître au bord de l’image pendant l’orbite.
+- Sur une carte de 64 cases, la sortie passe à environ 3,6 unités au-dessus du rebord : l’arête du carton défile tout près de l’objectif.
 - Le masque des décors reste suspendu jusqu’au premier lâcher.
 
 ## Contrôles
@@ -71,6 +109,13 @@ Limites :
 - la spec Playwright privée `decor-occlusion-v350` (serveur dédié sur 5413) n’a rien pu qualifier : elle cherche l’ancien menu d’accueil en HTML (`.front-menu`), remplacé depuis par l’accueil dessiné en 3D, et échoue avant d’atteindre le rendu ; ce sont les tests unitaires du masque qui couvrent le changement ;
 - `assets:kit -- --check` : kit à jour ;
 - 15 captures de 1,2 à 33 s et une planche contact, privées, sous `tmp/lanes/intro584/captures/`.
+- Retours du soir :
+  - typage propre ;
+  - 64 tests sur 6 fichiers : cinématique (le test d’ouverture vérifie maintenant le vol, son altitude et son inclinaison), éclairage et cycle de la pièce, projection des ombres, arrivée des capsules et des raids ;
+  - captures privées sous `tmp/lot585/repro/` : `cap-h3` pour la paume, `cap-f1` à `cap-f4` pour le vol ;
+  - mesure des images dans `pf1.json`.
+  
+  `test:presentation` n’a pas été lancé : il ne couvre que la récolte et passe par le serveur de Saf.
 
 ## Mesure du vrai client dans le jeu
 

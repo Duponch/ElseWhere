@@ -26,6 +26,7 @@ import {
 import { IntroImpactDust } from './IntroImpactDust';
 import { IntroCinemaOverlay } from '../../ui/intro-cinema-overlay';
 import { IntroFoleyAudio } from '../../audio/intro-foley';
+import { TICKS_PER_SECOND } from '../../sim/types';
 
 export interface IntroPodTarget {
   readonly cell: { readonly x: number; readonly z: number };
@@ -260,9 +261,9 @@ export class IntroCinematicDirector {
     character.calibrateWalkEndDistance(choreography.totalWalkDist);
     this.group.add(character.group);
 
-    // Crisp tactile LEGO scale while nestled in a full-size human palm; stays readable across the
-    // rim flight and converges smoothly to exact 1.0x gameplay scale right at handoff.
-    this.handHeldScale = THREE.MathUtils.clamp(choreography.layout.unit / 36, 1.55, 2.45);
+    // Crisp tactile LEGO scale while lying in his palm (the size its slots were solved for);
+    // converges smoothly to exact 1.0x gameplay scale right at handoff.
+    this.handHeldScale = character.heldCapsuleScale;
 
     this.capsuleGroup.name = 'intro-held-and-thrown-capsules';
     const podCount = Math.max(1, Math.min(3, config.pods.length));
@@ -293,6 +294,15 @@ export class IntroCinematicDirector {
 
   get isHandedOff(): boolean {
     return this.handedOff;
+  }
+
+  /** Arrival clock owned by the intro from the throw handoff. The room arc reaches the
+   * StartingArrivalLayer u=0 state at INTRO_HANDOFF_S with the velocity of a fall played at
+   * TICKS_PER_SECOND (the intro runs the colony at speed 1), so following this clock keeps the
+   * flight C¹ through the handoff and frame-smooth until the landing, whatever the cadence and
+   * latency of the simulation's confirmed ticks. Null before the handoff and once finished. */
+  get arrivalTick(): number | null {
+    return this.handedOff && !this.disposed ? Math.max(0, this.elapsed - INTRO_HANDOFF_S) * TICKS_PER_SECOND : null;
   }
 
   get state(): IntroCinematicSnapshot {
@@ -550,6 +560,7 @@ export class IntroCinematicDirector {
     this.camera.fov = cam.fovDeg;
     this.camera.near = cam.near;
     this.camera.far = cam.far;
+    this.camera.up.copy(cam.up);
     this.camera.lookAt(this.tmpTarget);
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();

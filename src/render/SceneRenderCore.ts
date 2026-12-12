@@ -808,6 +808,30 @@ export class SceneRenderCore {
   /** Development diagnostics: advance the running intro to `seconds` in fixed steps. */
   seekIntroForDiagnostics(seconds: number): void { this.introCinematic?.seek(seconds); }
   get introState(): IntroCinematicSnapshot | null { return this.introCinematic?.state ?? null; }
+  /** Development diagnostics: the arrival capsules' shader clock and its two sources this frame. */
+  get arrivalClockForDiagnostics(): { shader: number; presentation: number; received: number | null } {
+    return { shader: this.startingArrival.tick.value, presentation: this.lastPresentationTick, received: this.received?.world.tick ?? this.world?.tick ?? null };
+  }
+  private lastPresentationTick = 0;
+  /** Offset of the arrival capsules' clock from the presentation clock, left by the intro. */
+  private arrivalLead = 0;
+  private arrivalShown = 0;
+  /** One continuous clock for the starting-arrival capsules and their landing dust. The intro
+   * owns it from the throw handoff; afterwards its lead over (or lag behind) the presentation
+   * clock fades as game time advances, never running backwards nor moving while paused. */
+  private arrivalClock(presentation: number): number {
+    const intro = this.introCinematic?.arrivalTick ?? null;
+    const previous = this.lastArrivalPresentation;
+    this.lastArrivalPresentation = presentation;
+    if (intro !== null) { this.arrivalLead = intro - presentation; return this.arrivalShown = intro; }
+    if (this.arrivalLead === 0) return this.arrivalShown = presentation;
+    const advance = presentation - previous;
+    if (Math.abs(advance) > 30) { this.arrivalLead = 0; return this.arrivalShown = presentation; }
+    if (advance > 0) this.arrivalLead *= Math.exp(-advance / TICKS_PER_SECOND);
+    if (Math.abs(this.arrivalLead) < 1e-3) this.arrivalLead = 0;
+    return this.arrivalShown = Math.max(this.arrivalShown, presentation + this.arrivalLead);
+  }
+  private lastArrivalPresentation = 0;
   protected readonly terrainGroup = this.applicationContext?new WorldCoordinateGroup():new THREE.Group();
   protected readonly resourceGroup = this.applicationContext?new WorldCoordinateGroup():new THREE.Group();
   protected readonly roofs=new RoofLayer(this.environmentLighting.configure,world=>this.applicationContext?.read(world)?.roofs);
@@ -2703,7 +2727,7 @@ export class SceneRenderCore {
     }
     // Cosmetic clocks may follow confirmed Core; environment DATA remains the authentic Full.
     // This parameter never rewrites World.tick or grants a new simulation/UI state.
-    const skyTick=confirmedPresentationTick;
+    const skyTick=confirmedPresentationTick;this.lastPresentationTick=skyTick;
     this.animationDetail.beginFrame(now,this.camera,this.viewportHeight,skyTick);
     if(this.turretTops.present(dt,this.received?.speed===0))this.invalidatePausedShadow(false);
     if(this.newTurretTops.present(dt,this.received?.speed===0))this.invalidatePausedShadow(false);
@@ -2751,11 +2775,14 @@ export class SceneRenderCore {
     this.doors.present(skyTick);this.projectiles.present(skyTick);this.fires.present(skyTick);this.wind.present(skyTick);
     this.actionParticles.setView(this.camera,this.controls.target);this.structureVfx.setView(this.camera,this.controls.target);
     this.actionParticles.present(skyTick);this.structureVfx.present(skyTick);this.podRescue.present(skyTick);this.orbitalDelivery.present(skyTick);
-    if(this.startingArrival.present(skyTick,this.received?.world.tick??this.world?.tick??skyTick))this.invalidatePausedShadow();
-    if(this.introImpactEffect!==null&&!this.introImpactEffect.update(skyTick,dt)){
+    const confirmedTick=this.received?.world.tick??this.world?.tick??skyTick,arrivalTick=this.arrivalClock(skyTick);
+    // Pods follow the fractional presentation clock (bounded one tick past the confirmed frontier):
+    // clamping them to confirmed ticks stepped their flight at the tick cadence (6 Hz at speed 1).
+    if(this.startingArrival.present(arrivalTick,this.introCinematic||this.arrivalLead!==0?Number.POSITIVE_INFINITY:confirmedTick+1))this.invalidatePausedShadow();
+    if(this.introImpactEffect!==null&&!this.introImpactEffect.update(arrivalTick,dt)){
       this.introImpactEffect.dispose();this.introImpactEffect=null;
     }
-    if(this.raidPods.present(skyTick,this.received?.world.tick??this.world?.tick??skyTick))this.invalidatePausedShadow();
+    if(this.raidPods.present(skyTick,confirmedTick+1))this.invalidatePausedShadow();
     if(this.texturesEnabled)this.paintedWater.present(skyTick/TICKS_PER_SECOND);
     if(this.animationDetail.shouldSample(this.skyAnimation,(this.world?.width??1)/2,0,(this.world?.height??1)/2)){
       this.daylight.update(this.world?calendarTick(this.world,skyTick):skyTick, this.controls.target,this.world??undefined);

@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { CAPSULE_COM_Y } from '../starting-capsule-physics';
 import {
   CARRY_ARM_OFFSETS,
   THROW_PLANT_WALK_PHASE,
@@ -155,6 +156,25 @@ function createContactShadowMesh(radius: number): {
   return { mesh, texture, material };
 }
 
+/** Size of the held capsules relative to the man's model scale: the size the palm slots
+ * below were solved for (a LEGO-like brick in a full-size palm). */
+export const HELD_CAPSULE_TO_MODEL_SCALE = 0.043825;
+/** Three capsules lying in the cup of the right palm, solved offline against Man.glb's skinned
+ * hand in the held pose (MiddleHandR frame, model units: across toward the thumb, along toward
+ * the fingertips, inner palm normal): centre of each capsule's bottom face, the normal of the
+ * palm surface under it, and its yaw about that normal. Every footprint rests on the palm with
+ * no overhang, clear of the thumb, of the curled fingers and of the other two capsules. */
+const HELD_CAPSULE_SLOTS = [
+  { bottom: [0.01892, 0.0262, 0.03103], normal: [0.1329, 0.1169, 0.9842], yaw: 0.16 },
+  { bottom: [0.09196, 0.02211, 0.0206], normal: [0.086, 0.0711, 0.9938], yaw: -0.1 },
+  { bottom: [0.05896, 0.13771, 0.01718], normal: [0.1089, -0.1001, 0.989], yaw: 1.47 },
+] as const;
+/** The slots fit the cupped hand (handOpen ≤ HELD_HAND_OPEN_REST). As the hand opens to release
+ * them, the knuckle bone the slots ride on turns ~14° against the wrist part of the palm, which
+ * rises under the capsules: they lift off the palm by this much (model units per unit of
+ * opening), as if flicked out by the opening hand, instead of sinking into it. */
+const HELD_HAND_OPEN_REST = 0.15, HELD_RELEASE_LIFT = 0.027;
+
 /** Rigged, foot-locked human character controller for the bedroom intro cinematic.
  * Completely self-contained; dispose() releases all GPU/CPU resources on early-exit. */
 export class IntroCharacterRig {
@@ -181,6 +201,8 @@ export class IntroCharacterRig {
   private readonly tmpQuat = new THREE.Quaternion();
   private readonly tmpQuat2 = new THREE.Quaternion();
   private readonly throwFrame = createThrowPoseFrame();
+  /** Opening of the right hand beyond the cupped hold (0 while carrying or holding). */
+  private releaseOpening = 0;
   /** Clip-sampled rotations of the bones the walk layers additive deltas onto, as the mixer last
    * wrote them. AnimationMixer only writes a bone when its sampled value changes, so without
    * restoring these first a repeated clip time (held frame, frozen clock, walk start or halt)
@@ -189,6 +211,7 @@ export class IntroCharacterRig {
   private walkBaseValid = false;
   private readonly tmpVec = new THREE.Vector3();
   private readonly tmpVec2 = new THREE.Vector3();
+  private readonly tmpVec3 = new THREE.Vector3();
   private readonly tmpMat = new THREE.Matrix4();
   private readonly palmRight = new THREE.Vector3();
   private readonly palmDown = new THREE.Vector3();
@@ -198,6 +221,9 @@ export class IntroCharacterRig {
   private lastWalkPhase = -1;
   private startDistanceOffsetModel = 0;
   private disposed = false;
+
+  /** Scale of the capsules held in his right palm (see HELD_CAPSULE_SLOTS). */
+  get heldCapsuleScale(): number { return HELD_CAPSULE_TO_MODEL_SCALE * this.modelScale; }
 
   static async load(roomUnit: number, assetUrl = INTRO_MAN_ASSET_URL): Promise<IntroCharacterRig> {
     const loader = new GLTFLoader();
@@ -321,6 +347,7 @@ export class IntroCharacterRig {
     lookYawRad: number;
   }): 'left' | 'right' | null {
     if (this.disposed) return null;
+    this.releaseOpening = 0;
     const modelDist = this.startDistanceOffsetModel + params.traveledWorldDist / this.modelScale;
     const phase = distanceToWalkPhase(this.strideTable, modelDist);
     const clipTime = phase * this.strideTable.duration;
@@ -402,6 +429,7 @@ export class IntroCharacterRig {
 
     const pose = evaluateThrowPose(throwTime, this.throwFrame);
     const w = THREE.MathUtils.clamp(blendFromWalk, 0, 1);
+    this.releaseOpening = w * Math.max(0, pose.handOpen - HELD_HAND_OPEN_REST);
     for (const name of THROW_POSE_BONES) {
       const bone = this.bones.get(name);
       if (!bone) continue;
@@ -500,26 +528,28 @@ export class IntroCharacterRig {
     this.palmUpNormal.set(0, 0, -1).applyQuaternion(outQuat);
     this.palmRight.set(1, 0, 0).applyQuaternion(outQuat);
 
-    // Three miniature capsules nested naturally side-by-side / staggered in the palm cup.
-    const slotOffsets: readonly (readonly [number, number, number])[] = [
-      [-0.095, 0.14, 0.12],
-      [0.008, 0.22, 0.14],
-      [0.105, 0.12, 0.11],
-    ];
-    const [across, along, lift] = slotOffsets[index % 3]!;
+    // Each capsule lies on the cup of the palm: bottom-face centre on the skinned surface,
+    // resting on the local surface normal, turned by its yaw about it (see HELD_CAPSULE_SLOTS).
+    const slot = HELD_CAPSULE_SLOTS[index % HELD_CAPSULE_SLOTS.length]!;
     const s = this.modelScale;
+    const up = this.tmpVec.set(0, 0, 0)
+      .addScaledVector(this.palmRight, slot.normal[0])
+      .addScaledVector(this.palmDown, slot.normal[1])
+      .addScaledVector(this.palmUpNormal, slot.normal[2])
+      .normalize();
     outPos
-      .addScaledVector(this.palmRight, across * s)
-      .addScaledVector(this.palmDown, along * s)
-      .addScaledVector(this.palmUpNormal, lift * s + 0.42 * capsuleScale);
-
-    // Orient capsule flat against the cupped palm with slight natural scatter angles.
-    this.tmpMat.makeBasis(this.palmRight, this.palmUpNormal, this.palmDown);
+      .addScaledVector(this.palmRight, slot.bottom[0] * s)
+      .addScaledVector(this.palmDown, slot.bottom[1] * s)
+      .addScaledVector(this.palmUpNormal, slot.bottom[2] * s)
+      .addScaledVector(up, CAPSULE_COM_Y * capsuleScale)
+      .addScaledVector(this.palmUpNormal, HELD_RELEASE_LIFT * s * this.releaseOpening);
+    const length = this.tmpVec2.set(0, 0, 0)
+      .addScaledVector(this.palmRight, Math.sin(slot.yaw))
+      .addScaledVector(this.palmDown, Math.cos(slot.yaw));
+    length.addScaledVector(up, -length.dot(up)).normalize();
+    const width = this.tmpVec3.crossVectors(up, length);
+    this.tmpMat.makeBasis(width, up, length);
     outQuat.setFromRotationMatrix(this.tmpMat);
-    const tiltAngles = [-0.26, 0.14, 0.38] as const;
-    this.tmpEuler.set(0.08 * (index - 1), tiltAngles[index % 3]!, 0.12 * (index - 1), 'YXZ');
-    this.tmpQuat.setFromEuler(this.tmpEuler);
-    outQuat.multiply(this.tmpQuat);
   }
 
   /** Sample right-palm center in world space (for camera rack-focus & velocity measurement). */

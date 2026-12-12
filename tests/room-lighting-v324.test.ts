@@ -45,10 +45,11 @@ test('paused inputs keep the same uniforms, version and shared shadow node', () 
     expect(lighting.ambient).toBe(ambient); expect(ambient.color).toBe(sky); expect(ambient.groundColor).toBe(ground);
     expect(lighting.sun.position).toEqual(sunPos); expect(lighting.moon.position).toEqual(moonPos);
     for (const [game, room] of [[lighting.sun, lighting.roomSun], [lighting.moon, lighting.roomMoon]]) {
-      expect(room!.position).toEqual(game!.position); expect(room!.intensity).toBe(game!.intensity);
+      // The bedroom is lit by its globes alone (fill .09, globes ×2.5), in play as in the intro.
+      expect(room!.position).toEqual(game!.position); expect(room!.intensity).toBeCloseTo(game!.intensity * 2.5, 9);
       expect(room!.color).toEqual(game!.color);
     }
-    expect(lighting.roomAmbient.intensity).toBe(ambient.intensity);
+    expect(lighting.roomAmbient.intensity).toBeCloseTo(ambient.intensity * .09, 12);
     expect(lighting.roomAmbient.color).toEqual(sky); expect(lighting.roomAmbient.groundColor).toEqual(ground);
   } finally { lighting.dispose(); }
 });
@@ -100,7 +101,7 @@ test('day and night share a soft hemisphere with readable night power and distin
     expect(lighting.ambient.intensity).toBeCloseTo(.82, 12);
     expect(lighting.ambient.color).toEqual(new Color(0xbdcfe7));
     expect(lighting.ambient.groundColor).toEqual(new Color(0x889bab));
-    expect(lighting.roomAmbient.intensity).toBe(lighting.ambient.intensity);
+    expect(lighting.roomAmbient.intensity).toBeCloseTo(lighting.ambient.intensity * .09, 12);
     expect(lighting.roomAmbient.color).toEqual(lighting.ambient.color);
     expect(lighting.roomAmbient.groundColor).toEqual(lighting.ambient.groundColor);
     expect(lighting.moon.intensity).toBeGreaterThan(0);
@@ -128,9 +129,9 @@ test('paused controls immediately scale both scenes, extinguish sources and inva
     const initialVersion = lighting.version, node = lighting.shadowNode;
     lighting.setSettings({ sun: .5, moon: 2, ambient: .25 });
     expect(lighting.version).toBe(initialVersion + 1);
-    expect(lighting.sun.intensity).toBe(baseline[0]! * .5); expect(lighting.roomSun.intensity).toBe(lighting.sun.intensity);
-    expect(lighting.moon.intensity).toBe(baseline[1]! * 2); expect(lighting.roomMoon.intensity).toBe(lighting.moon.intensity);
-    expect(lighting.ambient.intensity).toBe(baseline[2]! * .25); expect(lighting.roomAmbient.intensity).toBe(lighting.ambient.intensity);
+    expect(lighting.sun.intensity).toBe(baseline[0]! * .5); expect(lighting.roomSun.intensity).toBeCloseTo(lighting.sun.intensity * 2.5, 9);
+    expect(lighting.moon.intensity).toBe(baseline[1]! * 2); expect(lighting.roomMoon.intensity).toBeCloseTo(lighting.moon.intensity * 2.5, 9);
+    expect(lighting.ambient.intensity).toBe(baseline[2]! * .25); expect(lighting.roomAmbient.intensity).toBeCloseTo(lighting.ambient.intensity * .09, 12);
     const scaledVersion = lighting.version;
     lighting.setSettings({ sun: .5, moon: 2, ambient: .25 });
     expect(lighting.sync(sunPos, moonPos, twilight, 250)).toBe(scaledVersion);

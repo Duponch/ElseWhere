@@ -3859,6 +3859,7 @@ async function start() {
     get world() { return structuredClone(snapshot); }, get tick() { return campaignState()?.tick ?? 0; }, get campaign() { const state=campaignState();return state?structuredClone(campaignUIFacts(state)):undefined; },get hasActiveMap(){return client.hasActiveMap;}, get backend() { return renderer?.backend; },
     get nativeUi(){return nativeUi?.diagnostics();},
     get intro(){return renderer?.introState??null;},
+    get arrivalClock(){return renderer?.arrivalClockForDiagnostics??null;},
     skipIntro:()=>{renderer?.stopIntroCinematic();},
     // Diagnostics only: 0 freezes the intro clock; seekIntro steps it forward deterministically.
     get introTimeScale(){return renderer?.introTimeScale??1;},

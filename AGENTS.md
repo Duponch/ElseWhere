@@ -36,7 +36,7 @@ Derniers lots (une ligne par lot ; résultats, limites, garde de performance et 
 - 583 — [« a tué mon… », opinion du dépeçage, titre des pourparlers importés, départ des caravanes](docs/development/tue-mon-pourparlers-583-20261212.md).
 - 584 — [caravanes de Core : drogues, teintures et obus, drogues en route, bête à terre portée, membre mobilisé ; menace d’un mécanoïde, lettre d’abattage, tailleur de pierre](docs/development/caravanes-core-584-20261212.md).
 - 585 — [nourriture des caravanes comme Core : ambroisie jamais mangée (plantage de 584 corrigé), œufs et chocolat, choix du repas, déchargement de tous les biens](docs/development/caravanes-nourriture-585-20261212.md).
-- Cinématique d’ouverture, sans schéma — [chambre de nuit éclairée par les globes, lancer des capsules, transition vers le jeu sans à-coup](docs/development/cinematique-ouverture-20261212.md).
+- Cinématique d’ouverture, sans schéma — [chambre de nuit éclairée par les globes, lancer des capsules, transition vers le jeu sans à-coup](docs/development/cinematique-ouverture-20261212.md) ; retours du soir : vol en rase-mottes puis montée en orbite, capsules couchées dans la paume, chute des capsules fluide, chambre sombre en jeu.
 
 ## Consignes de Saf en vigueur
 

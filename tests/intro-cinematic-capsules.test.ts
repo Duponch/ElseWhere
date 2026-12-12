@@ -21,6 +21,7 @@ import {
   INTRO_CAPSULE_RELEASE_TIMES,
   INTRO_FADE_IN_END_S,
   INTRO_HANDOFF_S,
+  INTRO_LOW_FLIGHT_ALTITUDE,
   INTRO_ROOM_ACT_END_S,
   INTRO_TOTAL_DURATION_S,
   INTRO_WALK_START_S,
@@ -163,19 +164,38 @@ describe('IntroCharacterRig walk foot-locking and throw biomechanics on Man.glb'
 });
 
 describe('IntroChoreography & IntroCinematicDirector zero-residual early-exit', () => {
-  it('opens on the lit globe, keeps the room shots inside the walls without jumps, and preserves exact ortho span', () => {
+  it('opens with a flight just over the treetops, keeps the room shots inside the walls without jumps, and preserves exact ortho span', () => {
     const globe = { x: 124.5 - 85.84 * 0.9, y: -12.25 + 85.84 * 1.5, z: 124.5 - 85.84 * 0.4 };
     const choreo = new IntroChoreography(250, 250, { x: 124, z: 125 }, 'orthographic', globe);
     const { walls, floorY, unit } = choreo.layout;
     const dummy = new THREE.Vector3(124, 20, 125);
     const cam0 = choreo.sampleCamera(0, dummy, dummy, dummy);
 
-    // A long film: well beyond the original nine seconds, opening from black on the lit globe.
+    // A long film: well beyond the original nine seconds, opening from black on a flight
+    // skimming the map (Saf, 12 December): over the treetops (trees are at most 7 high),
+    // banking into its turn, then a climbing turn out of the box that becomes the orbit.
     expect(INTRO_TOTAL_DURATION_S).toBeGreaterThan(25);
     expect(INTRO_TOTAL_DURATION_S).toBeLessThan(40);
     expect(cam0.fade).toBeCloseTo(1, 3);
     expect(cam0.night).toBeCloseTo(1, 6);
-    expect(cam0.position.distanceTo(new THREE.Vector3(globe.x, globe.y, globe.z))).toBeLessThan(unit * 1.6);
+    const mapCorner = (v: THREE.Vector3) => v.x > 0 && v.x < 249 && v.z > 0 && v.z < 249;
+    expect(mapCorner(cam0.position)).toBe(true);
+    let lowest = Infinity, steepestBank = 0;
+    for (let t = 0; t < 5.4; t += 1 / 30) {
+      const c = choreo.sampleCamera(t, dummy, dummy, dummy);
+      expect(mapCorner(c.position)).toBe(true);
+      lowest = Math.min(lowest, c.position.y);
+      steepestBank = Math.max(steepestBank, Math.acos(Math.min(1, c.up.y)));
+      expect(c.position.y).toBeLessThan(INTRO_LOW_FLIGHT_ALTITUDE * 1.4);
+    }
+    expect(lowest).toBeGreaterThan(WORLD_SCALE.treeMaxHeight + 2);
+    expect(steepestBank).toBeGreaterThan(THREE.MathUtils.degToRad(8));
+    expect(steepestBank).toBeLessThan(THREE.MathUtils.degToRad(20));
+    // By the orbit the camera is level again, outside the box and looking at the table.
+    const orbiting = choreo.sampleCamera(11, dummy, dummy, dummy);
+    expect(orbiting.up.y).toBeCloseTo(1, 6);
+    expect(mapCorner(orbiting.position)).toBe(false);
+    expect(orbiting.position.y).toBeGreaterThan(choreo.dioramaRimY);
     expect(choreo.sampleCamera(INTRO_FADE_IN_END_S + 0.1, dummy, dummy, dummy).fade).toBe(0);
     // The visitor enters through the dip to black after the room act, from the far corner.
     expect(INTRO_WALK_START_S).toBeGreaterThan(INTRO_ROOM_ACT_END_S);
