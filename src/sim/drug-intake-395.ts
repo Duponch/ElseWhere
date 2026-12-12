@@ -7,6 +7,7 @@ import {calendarTick} from './calendar.ts';
 import {isColonist} from './affiliation.ts';
 import {ingestCoreDrug395} from './drug-clinical-395.ts';
 import {notifyDrugDesire392} from './chemical-desire-392.ts';
+import {isCaravanDrugs584,scheduledCoreDrugDue584} from './caravan-drugs-584.ts';
 import {createMedicalRecord,reconcileMedicalDeath} from './injury-state.ts';
 import {healthRandom,reconcilePawnHealth,updatePawnHealth} from './health.ts';
 import {pawnBody} from './health-rules.ts';
@@ -33,7 +34,8 @@ export function processPolicyDrug395(world:World,pawn:Pawn,context:NeedContext):
     if(!coreDrugPile395(pile)||due.has(pile.item))continue;
     const item=pile.item,entry=coreDrugPolicyOf395(policy,item),chemical=CORE_DRUGS_395[item].chemical;
     if((entry.allowedForAddiction||interest)&&(state?.addictions?.[chemical]?.need??1)<=Math.fround(.1))due.set(item,'addiction');
-    else if(!teetotal&&entry.allowScheduled&&scheduledAmbrosiaDue383(pawn,entry,civil,hour,false,state?.taken?.[item]??null))due.set(item,'scheduled');
+    else if(isCaravanDrugs584(world.schemaVersion)?entry.allowScheduled&&scheduledCoreDrugDue584(pawn,item,entry,civil,hour,false)
+      :!teetotal&&entry.allowScheduled&&scheduledAmbrosiaDue383(pawn,entry,civil,hour,false,state?.taken?.[item]??null))due.set(item,'scheduled');
   }
   if(!due.size)return false;
   const {eating,manipulation}=pawnBody(pawn).capacities;

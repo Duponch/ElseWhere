@@ -7,6 +7,7 @@ import { wildlifePopulationAccount } from './scenarios/hunting-player';
 import { enableArrivals } from '../src/sim/arrivals';
 import { expect, test, onTestFailed } from 'vitest';
 import { createWorld, applyCommand, stepWorld, validateWorld, serializeWorld, deserializeWorld } from '../src/sim/index';
+import { STONECUTTING_RESEARCH_COST } from '../src/sim/research.ts';
 import { activeSocialFight } from '../src/sim/social-fight.ts';
 import { FEED_TICKS } from '../src/sim/feeding-rules.ts';
 import { medicalStatus } from '../src/sim/injury-state.ts';
@@ -31,6 +32,9 @@ function steelMatter(world:World):number {
 test.each([42,93,2048])('joueur ordinaire : cinq à huit jours, graine %i, camp construit, stocks entretenus et reprise exacte', (seed) => {
   const version=process.env.VALIDATION_VERSION??'v74';
     let world = createWorld(seed, 250, 250);
+    // Declared preparation: the Stonecutting research of a Core classic start
+    // (ClassicStart tag), which the bare createWorld fixture does not grant.
+    world.research={...world.research??{project:null,points:0},stonecutting:{points:STONECUTTING_RESEARCH_COST,completedAt:0}};
     onTestFailed(()=>writeTestFileSync(`tmp/colony-failed-${version}-${seed}.json`,JSON.stringify(world)));
     if(seed===42)enableArrivals(world);
     if(seed===93)enableWildlife(world);

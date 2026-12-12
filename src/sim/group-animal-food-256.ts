@@ -1,3 +1,4 @@
+import {isCoreDrug395} from './core-drugs-395.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 import {foodPoisonFactor347} from './game-profile.ts';
@@ -64,6 +65,7 @@ export function satisfyCaravanAnimalFood256(w:World,g:Group,a:WildAnimal,c:{temp
  if(poison){a.health??=createAnimalMedicalRecord256(w,a);a.health.foodPoisoning=exposeFoodPoisoningAtRecord(a.health,poison,selected.item,w.tick);}
 }
 
-export function validGroupAdditionalFoodEffects256(v:unknown):v is GroupInventoryVector {
- if(!v||typeof v!=='object'||Array.isArray(v)||Object.getPrototypeOf(v)!==Object.prototype)return false;return Reflect.ownKeys(v).every(k=>{const d=Object.getOwnPropertyDescriptor(v,k)!;return typeof k==='string'&&Object.hasOwn(d,'value')&&d.enumerable&&Object.hasOwn(ITEM_DEFINITIONS,k)&&(ITEM_DEFINITIONS[k as ItemId].nutrition>0&&!['survival-meal','pemmican',...GROUP_FORAGED_ITEMS_256].includes(k)||k==='herbal-medicine'||k==='glitterworld-medicine'||['weapon','apparel'].includes(ITEM_DEFINITIONS[k as ItemId].kind))&&typeof d.value==='number'&&Number.isSafeInteger(d.value)&&(!['herbal-medicine','glitterworld-medicine'].includes(k)||d.value<=0)&&(!['weapon','apparel'].includes(ITEM_DEFINITIONS[k as ItemId].kind)||d.value>=0);});
+/** From schema 584 the effects also debit the Core drugs a caravan takes. */
+export function validGroupAdditionalFoodEffects256(v:unknown,version=0):v is GroupInventoryVector {
+ if(!v||typeof v!=='object'||Array.isArray(v)||Object.getPrototypeOf(v)!==Object.prototype)return false;return Reflect.ownKeys(v).every(k=>{const d=Object.getOwnPropertyDescriptor(v,k)!;return typeof k==='string'&&Object.hasOwn(d,'value')&&d.enumerable&&Object.hasOwn(ITEM_DEFINITIONS,k)&&(Number(version)>=584&&(isCoreDrug395(k)||k==='penoxycyline')&&typeof d.value==='number'&&d.value<=0||ITEM_DEFINITIONS[k as ItemId].nutrition>0&&!['survival-meal','pemmican',...GROUP_FORAGED_ITEMS_256].includes(k)||k==='herbal-medicine'||k==='glitterworld-medicine'||['weapon','apparel'].includes(ITEM_DEFINITIONS[k as ItemId].kind))&&typeof d.value==='number'&&Number.isSafeInteger(d.value)&&(!['herbal-medicine','glitterworld-medicine'].includes(k)||d.value<=0)&&(!['weapon','apparel'].includes(ITEM_DEFINITIONS[k as ItemId].kind)||d.value>=0);});
 }

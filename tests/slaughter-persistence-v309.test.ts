@@ -249,3 +249,11 @@ test('refused same-tick slaughter delta retains decoder authority and accepts th
   const repaired=decoder.adopt(good);expect(repaired.status).toBe('applied');if(repaired.status==='applied')expect(repaired.world).toEqual(campaignPresentation(w));
   expect(initial.world).toEqual(retained);
 });
+
+test('schema 584: an animal slaughtered on designation sends no death letter (Core Pawn.Kill flag5), 583 kept its letter',()=>{
+  for(const version of [584,583]){
+    const {w,p}=prepared('deer','interact');(w as {schemaVersion:number}).schemaVersion=version;p.animalHandling!.progress=SLAUGHTER_WORK_TICKS-1;
+    processSlaughter(w,p,p.animalHandling! as Parameters<typeof processSlaughter>[2],context(w,p));
+    expect(JSON.stringify(w.letters352??{}).includes('Décès'),String(version)).toBe(version===583);
+  }
+});

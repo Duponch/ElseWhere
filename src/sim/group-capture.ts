@@ -1,4 +1,5 @@
 import {groupExitAuthorityReason259} from './group-world-ownership-259.ts';
+import {animalFormationHold584,isAnimalFormation584} from './group-animal-downed-584.ts';
 import {validLoadedGroupFreight258} from './group-freight-contract-258.ts';
 import {groupPackedMassGrams258} from './group-freight-contract-258.ts';
 import {groupAnimalReason256,groupAnimalFormationReason259} from './group-animal-formation-256.ts';
@@ -105,7 +106,7 @@ export function captureGroupCandidates(world:World,memberIds:readonly number[],a
     if(!pawn||!slot?.local||slot.pawn!==pawn)return fail('exclusive-human-owner');
     const reason=authority.memberReason(world,pawn);if(reason)return fail(reason);members.push(pawn);
   }
-  const animals:WildAnimal[]=[];if(animalIds.length){if(world.schemaVersion<256||new Set(animalIds).size!==animalIds.length)return fail('animals');for(const id of animalIds){const a=world.wildlife?.animals.find(a=>a.id===id);if(!a||(world.group?groupAnimalReason256(world,a,true):groupAnimalFormationReason259(world,a)))return fail('animal-owner');animals.push(a);}}
+  const animals:WildAnimal[]=[];if(animalIds.length){if(world.schemaVersion<256||new Set(animalIds).size!==animalIds.length)return fail('animals');for(const id of animalIds){const a=world.wildlife?.animals.find(a=>a.id===id);if(!a||(world.group?(isAnimalFormation584(world.schemaVersion)?animalFormationHold584(world,a)==='cancel':!!groupAnimalReason256(world,a,true)):groupAnimalFormationReason259(world,a)))return fail('animal-owner');animals.push(a);}}
   const ids=new Set([...memberIds,...animalIds]);
   if(authority.requireResident!==false&&!world.pawns.some(p=>!ids.has(p.id)&&authority.residentCapable(world,p)))return fail('resident');
   // Schema 566: in an engaged formation, the meal a member holds while it

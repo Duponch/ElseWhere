@@ -99,7 +99,7 @@ import {processAutomaticAmbrosia383} from './ambrosia-ingestion-383.ts';
 import {applyDrugPolicyCommand265} from './alcohol-policy-265.ts';
 import {advanceFermentation265,processBarrelExtraction265} from './fermentation-runtime-265.ts';
 import {newFermentationState265} from './fermentation-state-265.ts';
-import {smithyConstructionUnlocked267} from './research.ts';
+import {smithyConstructionUnlocked267,stonecuttingUnlocked} from './research.ts';
 import {brewingUnlocked} from './research.ts';
 import {geothermalPlacementRefusal264} from './geothermal-placement-264.ts';
 import {createGeothermalState264} from './geothermal-state-264.ts';
@@ -192,7 +192,8 @@ import { reconcilePasteRequests } from './nutrient-paste.ts';
 import { validGroupCommand } from './group-command-shape.ts';
 import { applyGroupCommand,groupOnMapMember,cancelGroupPreparation,cancelPawnGroupPreparation257 } from './group-authority.ts';
 import { groupUnloadingMember565 } from './group-state.ts';
-import {groupHumanPassenger257} from './group-human-admission-257.ts';
+import {groupHumanPassenger257,groupHumanCarrying257,formationDraft584Member} from './group-human-admission-257.ts';
+import {groupAnimalCarriedBy584} from './group-animal-downed-584.ts';
 import {keepDownedMember567} from './group-downed-member-567.ts';
 import { processGroupOnMap,tryGroupDeparture,advanceGroup,reconcileGroupPreparation,reconcileGroupAdmission257,crisisPausesGroup566,formationMemberHold566 } from './group-driver.ts';
 import { processMechanoidCombat,mechanoidCombatBatch } from './mechanoid-combat.ts';
@@ -739,6 +740,8 @@ export function canDesignate(world: World, command: DesignateCommand|import('./c
   if(command?.kind==='hydroponics-basin'&&(world.schemaVersion<203||installing||!hydroponicsUnlocked(world)))return refusal('invalid-command','Recherchez Hydroponie pour construire ce bac ; désinstallation indisponible.');
   if(command?.kind==='battery'&&!batteriesUnlocked(world))return refusal('invalid-command','Recherchez Batteries pour construire cet appareil.');
   if((command?.kind==='fueled-smithy'||command?.kind==='electric-smithy')&&(world.schemaVersion<267||!installing&&!smithyConstructionUnlocked267(world)))return refusal('invalid-command','Recherchez Forge pour construire ce bâtiment.');
+  // Schema 584: TableStonecutter has researchPrerequisites Stonecutting in Core.
+  if(command?.kind==='stonecutter'&&Number(world.schemaVersion)>=584&&!installing&&!stonecuttingUnlocked(world))return refusal('invalid-command','Recherchez Taille de pierre pour construire cette table.');
   if((command?.kind==='brewery'||command?.kind==='fermenting-barrel')&&!installing&&!brewingUnlocked(world))return refusal('invalid-command','Recherchez Brassage pour construire ce bâtiment.');
   if(command?.kind==='ornate-door'&&!complexFurnitureUnlocked(world))return refusal('invalid-command','Recherchez Mobilier complexe pour construire cette porte.');
   if(command?.kind==='watermill-generator'){
@@ -1029,7 +1032,11 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   const actors='pawnIds' in command&&Array.isArray(command.pawnIds)?command.pawnIds:'pawnId' in command&&command.pawnId!==null?[command.pawnId]:[];
   const captiveOperation280=isSchema280OrLater(world.schemaVersion)&&(['surgery-request','surgery-install','surgery-cancel'].includes(command.type)||world.schemaVersion>=405&&(command.type==='surgery-harvest'||command.type==='surgery-remove-prosthetic'&&command.implant==='painstopper')||world.schemaVersion>=460&&command.type==='surgery-excise-carcinoma'||world.schemaVersion>=459&&command.type==='surgery-remove-part'||world.schemaVersion>=458&&command.type==='surgery-common'||world.schemaVersion>=425&&command.type==='surgery-cure-scaria');
   if(actors.some(id=>world.pawns.find(p=>p.id===id)?.prisoner)&&!['medical-care','medical-policy','food-policy-assign','drug-policy-assign'].includes(command.type)&&!captiveOperation280)return refusal('invalid-command','Une personne détenue ne reçoit pas d’ordres de colon. Utilisez son inspection de prison.');
-  if(actors.some(id=>groupOnMapMember(world,id)&&!groupUnloadingMember565(world,id))&&(typeof command.type==='string'&&command.type.startsWith('order-')||['clear-orders','draft','draft-move','draft-stop','shoot','melee','clean-room'].includes(command.type)))return refusal('invalid-command','Terminez ou annulez la préparation du groupe avant de donner un autre ordre.');
+  // Schema 584 (Pawn_DraftController.Drafted): a forming caravan's member can
+  // be drafted, moved and told to fight; one carrying a passenger cannot.
+  const formationDraft584=['draft','draft-move','draft-stop','shoot','melee'].includes(command.type);
+  if(formationDraft584&&actors.some(id=>{const p=world.pawns.find(q=>q.id===id);return !!p&&formationDraft584Member(world,p)&&(groupHumanCarrying257(world,id)||!!groupAnimalCarriedBy584(world,id));}))return refusal('invalid-command','Ce colon porte quelqu’un pour la caravane : il ne peut pas être mobilisé avant de l’avoir déposé.');
+  if(actors.some(id=>groupOnMapMember(world,id)&&!groupUnloadingMember565(world,id)&&!(formationDraft584&&formationDraft584Member(world,world.pawns.find(q=>q.id===id))))&&(typeof command.type==='string'&&command.type.startsWith('order-')||['clear-orders','draft','draft-move','draft-stop','shoot','melee','clean-room'].includes(command.type)))return refusal('invalid-command','Terminez ou annulez la préparation du groupe avant de donner un autre ordre.');
   const scoutId=scoutOnMapId(world)??commercialOnMapId(world);
   if(scoutId!==null&&actors.includes(scoutId)&&(typeof command.type==='string'&&command.type.startsWith('order-')||['clear-orders','draft','draft-move','draft-stop','shoot','melee','clean-room'].includes(command.type)))
     return refusal('invalid-command','Terminez ou annulez le voyage et son déchargement avant de donner un autre ordre à ce colon.');

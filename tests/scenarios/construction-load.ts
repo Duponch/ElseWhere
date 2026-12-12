@@ -1,11 +1,14 @@
 import { applyCommand, addGroundMaterial } from '../../src/sim/index.ts';
 import { deconstructionCamp } from './deconstruction.ts';
 import { BLOCK_MATERIALS } from '../../src/sim/building-materials.ts';
+import { STONECUTTING_RESEARCH_COST } from '../../src/sim/research.ts';
 
 /** Synthetic mixed workload: real wood/steel supply chains on a clear 250² map. */
 export function constructionLoad(count:number,workshops=false,stone=false) {
   const w=deconstructionCamp(count,250);w.tick=2000;
   if(workshops) {
+    // Declared research: from schema 584 the table needs Stonecutting, as in Core.
+    w.research={...(w.research??{project:null,points:0}),stonecutting:{points:STONECUTTING_RESEARCH_COST,completedAt:0}};
     for(const [i,p] of w.pawns.entries()) {
       const x=92+i%10*6,z=92+Math.floor(i/10)*6;p.x=x;p.z=z;
       const material=i%2===0?'wood':'steel';

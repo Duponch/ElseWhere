@@ -1,4 +1,5 @@
 import {assignPileOwner} from './pile-index.ts';
+import {animalFormationHold584,isAnimalFormation584,releasePackAnimal584} from './group-animal-downed-584.ts';
 import type {World,Pawn} from './types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 import type {PreparingGroup} from './group-capture.ts';
@@ -21,6 +22,8 @@ export const usableGroupPackAnimal258=(w:World,a:WildAnimal,preparing=false):boo
 export function selectedGroupPackAnimal258(w:World,g:PreparingGroup,id:number):WildAnimal|undefined {
  const row=g.animalPreparation?.lines.find(l=>l.animalId===id&&l.mode==='lead'),a=w.wildlife?.animals.find(a=>a.id===id);return row&&a&&usableGroupPackAnimal258(w,a,true)?a:undefined;
 }
+/** Schema 584: the pack animal is fighting, fleeing or tended; the handoff waits. */
+const packAnimalWaits584=(w:World,g:PreparingGroup,id:number):boolean=>{const a=w.wildlife?.animals.find(a=>a.id===id);return isAnimalFormation584(w.schemaVersion)&&!!a&&!!g.animalPreparation?.lines.some(l=>l.animalId===id)&&animalFormationHold584(w,a)==='wait';};
 const settled=(w:World,a:{motion?:{end:number}|null})=>(a.motion?.end??0)<=w.tick;
 export const groupPackedContactReady258=(w:World,p:Pawn,a:WildAnimal):boolean=>p.moveCooldown===0&&settled(w,p)&&settled(w,a)&&!p.path.length&&!a.path.length&&slaughterContact(w,p,a);
 export const pendingGroupPackedDeliveries258=(g:PreparingGroup,pawnId?:number):boolean=>g.bedrollLoading?.revision===2&&g.bedrollLoading.manifest.some(l=>l.animalCarrierId!==undefined&&!l.deliveredToAnimal&&(pawnId===undefined||l.loaded&&l.carrierId===pawnId));
@@ -49,6 +52,12 @@ export function groupPackedReceiverSpace258(w:World,g:PreparingGroup,receiverId:
 export function processGroupPackedDelivery258(w:World,g:PreparingGroup,p:Pawn,ctx:NeedContext):'none'|'handled'|'refused' {
  if(w.group!==g||!w.pawns.includes(p)||w.schemaVersion<258||g.phase!=='loading'||g.bedrollLoading?.revision!==2)return 'none';
  const l=g.bedrollLoading.manifest.find(l=>l.loaded&&l.carrierId===p.id&&l.animalCarrierId!==undefined&&!l.deliveredToAnimal);if(!l)return 'none';
+ if(isAnimalFormation584(w.schemaVersion)){
+  const animal=w.wildlife?.animals.find(a=>a.id===l.animalCarrierId);
+  // A downed or burning pack animal is no usable carrier: the hauler keeps it.
+  if(animal&&(animal.state==='downed'||animal.burning)){releasePackAnimal584(g,animal.id);return 'handled';}
+  if(packAnimalWaits584(w,g,l.animalCarrierId!)){delete l.handoffReadyCore;return 'handled';}
+ }
  const a=selectedGroupPackAnimal258(w,g,l.animalCarrierId!),pack=w.packed.find(p=>p.building.id===l.structureId);
  if(!a||!groupPackHandler258(p)||!pack||pack.owner.type!=='inventory'||pack.owner.pawnId!==p.id||allowedAreaReason(w,p,a))return 'refused';
  // Contact can be reached by the moving recipient before this stale route ends.

@@ -1,4 +1,5 @@
 import {animalSterilizeChoice556} from '../sim/animal-sterilize-request-556';
+import {ROTATABLE_TOOLS} from '../ui/placement-rotation.ts';
 import {PAINT_COLORS_438,type PaintColor438} from '../sim/surface-paint-state-438';
 import {CORE_MESSAGES_407,HISTORY_SERIES_407} from '../sim/history-core-defs-407.ts';
 import {narrativeEntries407,recordedPlot407} from './native-history-source-407.ts';
@@ -247,6 +248,7 @@ function architect(state:NativeUiState,actions:NativeUiActions,world:World):Nati
   if(isCarpetFloor355(selected.id))rows.push({...row('architect-carpet-color','Couleur',undefined,undefined,[button(`tool-${selected.id}-color`,carpetColor355(selected.id).label,()=>{},{hint:'Couleur du tapis : les 63 teintes du jeu de base',select:{value:selected.id,options:CARPET_FLOORS_355.map(id=>({value:id,label:carpetColor355(id).label})),onChange:value=>{if(isCarpetFloor355(value))actions.tool(value);}}})]),region:'details',compact:true});
   if(selected.id==='animal-sleeping-box'||selected.id==='animal-bed')rows.push({...row('architect-rotation','Orientation','Fixe','Couchage animal 1 × 1, sans rotation.'),region:'details',compact:true});
   else if(selected.id==='ship-computer'||selected.id==='ship-sensors')rows.push({...row('architect-rotation','Orientation','Fixe','Édifice 2 × 2 fixe, sans rotation.'),region:'details',compact:true});
+  else if(!ROTATABLE_TOOLS.has(selected.id))rows.push({...row('architect-rotation','Orientation','Fixe','Cette construction ne tourne pas, comme dans le jeu de base.'),region:'details',compact:true});
   else rows.push({...row('architect-rotation','Orientation',`${state.orientation*90}°`,'Q / E tourne les constructions orientables.',[button('rotate-left','↶',()=>actions.rotate(-1),{hint:'Tourner à gauche · Q'}),button('rotate-right','↷',()=>actions.rotate(1),{hint:'Tourner à droite · E'})]),region:'details',compact:true});
  }else rows.push({...row('architect-instruction','Choisir une construction',undefined,'Choisissez une carte du catalogue, puis désignez son emplacement sur le terrain. Q / E tourne les constructions orientables.'),region:'details'});
  const pending=world.jobs.filter(job=>job.status==='pending').length;

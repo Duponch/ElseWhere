@@ -54,7 +54,10 @@ function groupHumanAdmissionReasonCore257(w:World,p:Pawn,newIntent261:boolean,sa
  // Schema 566: an engaged formation keeps a member through a passing
  // physical state (Core keeps the pawn in its lord and resumes its duty).
  const engaged566=!newIntent261&&w.schemaVersion>=566;
- if(p.draft&&(!retainedDraft||!groupFreeHuman257(p)||draftedService)||p.mental?.crisis||p.social?.fight||!engaged566&&(p.burning||p.flee||p.bombRefuge||p.heatRefuge)||p.tactics||p.melee||p.shooting?.order||p.shooting?.stance)return 'Terminez la réaction, le combat ou la mobilisation engagée avant la formation.';
+ // Schema 584 (Pawn_DraftController.Drafted): mobilising a member of an
+ // engaged formation keeps it in the lord; it fights, then resumes the duty.
+ const combat584=engaged566&&formationDraft584(w,p);
+ if(p.draft&&!combat584&&(!retainedDraft||!groupFreeHuman257(p)||draftedService)||p.mental?.crisis||p.social?.fight||!engaged566&&(p.burning||p.flee||p.bombRefuge||p.heatRefuge)||!combat584&&(p.tactics||p.melee||p.shooting?.order||p.shooting?.stance))return 'Terminez la réaction, le combat ou la mobilisation engagée avant la formation.';
  const h=p.health;
  if(!engaged566&&h&&(h.foodPoisoning?.vomit||h.cryptosleepSickness?.vomit||h.flu?.vomit||h.immuneDiseases?.malaria?.vomit||h.toxicBuildup?.vomit||h.toxicBuildup?.vomitRequestedAt!==undefined))return 'L’épisode physique de vomissement doit se terminer.';
  if(p.surgery||p.surgeryRequest||p.rescue?.phase==='carry'||p.animalRescue?.phase==='carry'||w.pawns.some(q=>q!==p&&(q.rescue?.patientId===p.id||q.tend?.patientId===p.id||q.feed?.patientId===p.id||q.ward?.patientId===p.id||q.surgery?.patientId===p.id)))return 'Un soin ou transport physique encore engagé réserve cette personne.';
@@ -237,5 +240,17 @@ export function validGroupHumanPreparation257(value:unknown,w:World,g:PreparingG
   if(row.phase==='waiting'){const exit=g.exits.find(e=>e.pawnId===p.id)?.cell;if(!exit||!same(p,exit)||!settled(w,p))return false;}
  }
  if(value.passengers.some(row=>patients.has((row as {carrierId:number}).carrierId)))return false;
- return referencesOnly||members.every(p=>(p!.state!=='downed'||patients.has(p!.id))&&(paused566||released.has(p!.id)||!scoutActiveTask(p!,version>=566)&&!p!.deepWork&&!p!.openCasket&&!p!.medicalSleep));
+ return referencesOnly||members.every(p=>(p!.state!=='downed'||patients.has(p!.id))&&(paused566||released.has(p!.id)||version>=584&&!!p!.draft||!scoutActiveTask(p!,version>=566)&&!p!.deepWork&&!p!.openCasket&&!p!.medicalSleep));
 }
+
+/** Schema 584: a member of a forming caravan may be drafted and fight; the
+ * caravan waits for it and its duty resumes when it is released. */
+export const FORMATION_DRAFT_SCHEMA_584=584;
+export function formationDraft584(w:World,p:Pawn):boolean {
+ if(Number(w.schemaVersion)<FORMATION_DRAFT_SCHEMA_584)return false;
+ const g=pawnWorldGroup(w,p.id)?.state??w.group;
+ return !!g&&'manifest'in g&&g.travelPreparation===true&&g.memberIds.includes(p.id);
+}
+/** In combat or under orders: the formation leaves this member alone. */
+export const formationCombat584=(w:World,p:Pawn):boolean=>formationDraft584(w,p)&&!!(p.draft||p.melee||p.tactics||p.shooting);
+export const formationDraft584Member=(w:World,p:Pawn|undefined):boolean=>!!p&&formationDraft584(w,p);

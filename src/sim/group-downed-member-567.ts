@@ -42,6 +42,14 @@ export function keepDownedMember567(w:World,p:Pawn):boolean {
  if(!g||!prep||prep.releaseIds.length||prep.passengers.some(r=>r.pawnId===p.id))return false;
  const handlers=g.memberIds.filter(id=>id!==p.id).map(id=>w.pawns.find(q=>q.id===id)).filter((q):q is Pawn=>!!q&&groupHumanHandler257(q)&&!prep.passengers.some(r=>r.pawnId===q.id));
  if(!handlers.length)return false;
+ // Schema 584: one member carries one animal and never a person at the same
+ // time (validGroupAnimalPreparation256, validGroupHumanPreparation257). Its
+ // carried animals go to members who carry nothing; checked before any write.
+ const v584=Number(w.schemaVersion)>=584,animalLines=g.animalPreparation?.lines??[];
+ const ownCarry584=v584?animalLines.filter(l=>l.mode==='carry'&&l.handlerId===p.id):[];
+ const animalCarriers584=new Set(animalLines.filter(l=>l.mode==='carry'&&l.handlerId!==p.id).map(l=>l.handlerId));
+ const free584=handlers.filter(q=>!animalCarriers584.has(q.id)&&!prep.passengers.some(r=>r.carrierId===q.id&&r.pawnId!==p.id));
+ if(v584&&(free584.length<ownCarry584.length||handlers.filter(q=>!animalCarriers584.has(q.id)).length<=ownCarry584.length))return false;
  // A pack still in its hands or bound for a pack animal is "being packed".
  if(g.bedrollLoading?.manifest.some(r=>r.carrierId===p.id&&r.loaded&&r.animalCarrierId!==undefined&&!r.deliveredToAnimal))return false;
  const lines=g.manifest;
@@ -60,15 +68,26 @@ export function keepDownedMember567(w:World,p:Pawn):boolean {
  const remaining=(q:Pawn)=>lines.slice(g.cursor).filter(l=>l.carrierId===q.id).length;
  for(const line of lines.slice(g.cursor))if(line.carrierId===p.id)line.carrierId=pick(handlers,remaining).id;
  for(const row of g.bedrollLoading?.manifest??[])if(row.carrierId===p.id&&!row.loaded)row.carrierId=pick(handlers,q=>(g.bedrollLoading?.manifest??[]).filter(r=>r.carrierId===q.id&&!r.loaded).length).id;
- for(const line of g.animalPreparation?.lines??[])if(line.handlerId===p.id)line.handlerId=pick(handlers,q=>(g.animalPreparation?.lines??[]).filter(l=>l.handlerId===q.id).length).id;
+ for(const line of g.animalPreparation?.lines??[])if(line.handlerId===p.id){
+  if(v584&&line.mode==='carry'){
+   // The animal it held is put down where it is; a free member fetches it.
+   const taken=new Set(animalLines.filter(l=>l.mode==='carry'&&l!==line).map(l=>l.handlerId));
+   const carrier=pick(free584.filter(q=>!taken.has(q.id)),q=>animalLines.filter(l=>l.handlerId===q.id).length);
+   const a=w.wildlife?.animals.find(x=>x.id===line.animalId);if(a&&line.gathered)a.path=[];
+   line.gathered=false;line.handlerId=carrier.id;continue;
+  }
+  line.handlerId=pick(handlers,q=>(g.animalPreparation?.lines??[]).filter(l=>l.handlerId===q.id).length).id;
+ }
  const carrying=(q:Pawn)=>prep.passengers.filter(r=>r.carrierId===q.id).length;
+ // Schema 584: a person is carried only by a member who carries no animal.
+ const personCarriers=v584?handlers.filter(q=>!animalLines.some(l=>l.mode==='carry'&&l.handlerId===q.id)):handlers;
  for(const row of prep.passengers)if(row.carrierId===p.id){
   const patient=w.pawns.find(q=>q.id===row.pawnId);
   if(row.phase==='carry'&&patient){patient.path=[];patient.motion=null;patient.moveCooldown=0;patient.x=p.x;patient.z=p.z;}
   if(row.phase==='carry')row.phase='approach';
-  row.carrierId=pick(handlers,carrying).id;
+  row.carrierId=pick(personCarriers,carrying).id;
  }
- prep.passengers.push({pawnId:p.id,carrierId:pick(handlers,carrying).id,phase:'approach'});
+ prep.passengers.push({pawnId:p.id,carrierId:pick(personCarriers,carrying).id,phase:'approach'});
  if(g.phase==='leaving'&&lines.slice(0,g.cursor).some(l=>l.animalCarrierId!==undefined&&!l.deliveredToAnimal))g.phase='loading';
  p.path=[];
  return true;

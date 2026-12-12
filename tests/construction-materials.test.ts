@@ -15,6 +15,7 @@ import { canDesignate } from '../src/sim/engine';
 import { ANCIENT_MONUMENT_DEFS_256,isAncientMonumentKind256 } from '../src/sim/ancient-monument-props-256.ts';
 import { isCrater439 } from '../src/sim/crater-data-439.ts';
 import { STONECUTTING_RESEARCH_COST } from '../src/sim/research.ts';
+import { architectToolAvailable } from '../src/ui/architect-availability.ts';
 
 function until(w:World, done:()=>boolean, limit=1600) {
   for(let i=0;i<limit&&!done();i++) { stepWorld(w); expect(validateWorld(w),JSON.stringify({tick:w.tick,jobs:w.jobs,pawns:w.pawns})).toEqual([]); }
@@ -192,4 +193,14 @@ test('workshop rotations reject clipped sides and legacy shapes; mixed refunds p
   expect(steelAccount(w)).toBe(30);expect(w.piles.filter(p=>p.kind==='wood').reduce((n,p)=>n+p.quantity,0)+w.deconstructed.lostWood).toBe(75);
   const legacy=historical30();
   expect(serializeWorld(deserializeWorld(legacy))).toBe(serializeWorld(numberOnlyWorld(JSON.parse(legacy))));
+});
+
+test('schema 584: the stonecutter table needs Stonecutting research, as TableStonecutter in Core',()=>{
+  for(const version of [584,583]){
+    const w=deconstructionCamp(1,32);(w as {schemaVersion:number}).schemaVersion=version;w.research={project:null,points:0};
+    const s={type:'designate',kind:'stonecutter',material:'wood',x:16,z:16,orientation:0} as const;
+    const refused=canDesignate(w,s);expect(refused.ok,String(version)).toBe(version===583);
+    if(version===584){expect(refused.reason).toMatch(/Taille de pierre/);expect(architectToolAvailable(w,'stonecutter')).toBe(false);
+      w.research.stonecutting={points:STONECUTTING_RESEARCH_COST,completedAt:0};expect(canDesignate(w,s).ok).toBe(true);expect(architectToolAvailable(w,'stonecutter')).toBe(true);}
+  }
 });

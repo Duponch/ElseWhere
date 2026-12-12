@@ -54,7 +54,12 @@ test('RAW receipt grammar rejects old-schema privilege, false owner/recipient/ti
  expect(commitGroupBedrollPickup256(w,g,p)).toBe(true);a.x=4;a.z=4;processGroupPackedDelivery258(w,g,p,ctx);expect(validGroupBedrollLoading256(g.bedrollLoading,w,g,258)).toBe(true);
  const bad=structuredClone(g.bedrollLoading!);bad.manifest[0]!.handoffReadyCore=bad.manifest[0]!.handoffReadyCore!+1;expect(validGroupBedrollLoadingReferences256(bad,w,g,258)).toBe(false);bad.manifest[0]!.handoffReadyCore=1000005;expect(validGroupBedrollLoadingReferences256(bad,w,g,258)).toBe(false);
  const owner=item.owner;item.owner={type:'inventory',pawnId:a.id};expect(validGroupBedrollLoading256(g.bedrollLoading,w,g,258)).toBe(false);item.owner=owner;g.phase='leaving';expect(validGroupBedrollLoading256(g.bedrollLoading,w,g,258)).toBe(false);g.phase='loading';
- a.state='downed';expect(processGroupPackedDelivery258(w,g,p,ctx)).toBe('refused');expect(item.owner).toEqual(owner);a.state='idle';l.animalCarrierId=p.id;expect(validGroupBedrollLoadingReferences256(g.bedrollLoading,w,g,258)).toBe(false);
+ // Schema 584: a downed pack animal is no usable carrier (IsUsableCarrier);
+ // the hauler keeps the pack (FindCarrier). Before 584 the handoff refused.
+ const old=local();(old.w as {schemaVersion:number}).schemaVersion=583;expect(commitGroupBedrollPickup256(old.w,old.g,old.p)).toBe(true);old.a.x=4;old.a.z=4;processGroupPackedDelivery258(old.w,old.g,old.p,old.ctx);
+ old.a.state='downed';expect(processGroupPackedDelivery258(old.w,old.g,old.p,old.ctx)).toBe('refused');expect(old.item.owner).toEqual({type:'inventory',pawnId:old.p.id});
+ a.state='downed';expect(processGroupPackedDelivery258(w,g,p,ctx)).toBe('handled');expect(item.owner).toEqual(owner);expect(l.animalCarrierId).toBeUndefined();expect(l.handoffReadyCore).toBeUndefined();expect(validGroupBedrollLoading256(g.bedrollLoading,w,g,258)).toBe(true);
+ a.state='idle';l.animalCarrierId=p.id;expect(validGroupBedrollLoadingReferences256(g.bedrollLoading,w,g,258)).toBe(false);
 });
 /** One real resident campaign run, no simulated owner flips or prepared journey. */
 test.each(['double-bed','multi-analyzer'] as const)('actual formation walks %s to its animal, RAW/full/delta preserve waiting and deterministic continuation',kind=>{

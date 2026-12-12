@@ -139,8 +139,10 @@ test('V358 preserved adaptations and all order/zone tools remain available witho
   const world=camp();
   for(const id of ['snow-clear','remove-snow-clear'] as const)expect(architectToolAvailable(world,id)).toBe(false);
   initializeSnowSurface(world);
-  for(const id of ['bed','table','table-square','table-long','stool','stonecutter','research-bench'] as const)
+  for(const id of ['bed','table','table-square','table-long','stool','research-bench'] as const)
     expect(architectToolAvailable(world,id),id).toBe(true);
+  // Schema 584: TableStonecutter needs Stonecutting research, as in Core.
+  expect(architectToolAvailable(world,'stonecutter')).toBe(false);complete(world,'stonecutting');expect(architectToolAvailable(world,'stonecutter')).toBe(true);
   const electrical=['chemfuel-generator','electric-crematorium','electric-smelter'] as const;
   for(const id of electrical)expect(architectToolAvailable(world,id),id).toBe(false);
   complete(world,'electricity');

@@ -15,6 +15,7 @@ import {ambrosiaAddictionDue383,scheduledAmbrosiaDue383} from './ambrosia-ingest
 import {ticksUntilRot} from './food-preservation.ts';
 import {planetHomeCivilCore,tileHour} from './planet-navigation.ts';
 import {sendLetter352} from './letters-352.ts';
+import {caravanDrugPile584,isCaravanDrugs584,takeCaravanDrugs584} from './caravan-drugs-584.ts';
 import type {GroupState} from './group-state.ts';
 import type {ConsumedGroupMass} from './group-care.ts';
 import type {Pawn,World} from './types.ts';
@@ -30,7 +31,7 @@ export interface GroupAlcoholContext265 {
  * always names the real original carrier, independently of who drinks. */
 export function advanceGroupAlcohol265(group:Group,c:GroupAlcoholContext265):ConsumedGroupMass {
  const none:ConsumedGroupMass={massRemovedGrams:0,removed:[]};
- if(!isSchema265OrLater(c.schemaVersion)||!group.items.some(p=>p.kind==='beer'&&p.item==='beer'||c.schemaVersion>=383&&p.kind==='drug'&&p.item==='ambrosia'))return none;
+ if(!isSchema265OrLater(c.schemaVersion)||!group.items.some(p=>p.kind==='beer'&&p.item==='beer'||c.schemaVersion>=383&&p.kind==='drug'&&p.item==='ambrosia'||isCaravanDrugs584(c.schemaVersion)&&caravanDrugPile584(p)))return none;
  if(group.lastPersonalTick!==c.tick||c.onlyPerson256&&!group.members.includes(c.onlyPerson256))throw Error('Alcohol ingestion lost its actual caravan person');
  // Every prospective goods transformation needs a real inventory opening.
  // A historical group is never silently enriched with an effects ledger.
@@ -41,7 +42,12 @@ export function advanceGroupAlcohol265(group:Group,c:GroupAlcoholContext265):Con
  if(!Number.isSafeInteger(core.tick)||core.tick<1||!Number.isSafeInteger(core.delta)||core.delta<1||core.delta>16||core.tick>c.tick*10||core.tick<=(c.tick-1)*10||core.tick-core.delta<0)throw Error('Invalid actual caravan alcohol interval');
  const scheduledPulse=groupPawnInterval256(group.id,core.tick,120,core.delta);
  const carriers=new Set([...group.members,...group.animalOwners?.members??[]].filter(p=>p.state!=='dead'&&!p.health?.death).map(p=>p.id));
+ const clock=c.world383,drugHour584=isCaravanDrugs584(c.schemaVersion)&&clock?.planet?tileHour(clock.planet,group.tile,planetHomeCivilCore(clock)+core.tick-c.tick*10):undefined;
  for(const p of c.onlyPerson256?[c.onlyPerson256]:group.members){
+  // Core satisfies chemical needs and schedules of every living member,
+  // downed or resting included (Caravan_NeedsTracker checks only Dead).
+  if(isCaravanDrugs584(c.schemaVersion)&&p.state!=='dead'&&!p.health?.death&&p.health?.body===undefined)
+   takeCaravanDrugs584({group,person:p,policy:drugPolicyFor265(c,p),tick:c.tick,schemaVersion:c.schemaVersion,core,scheduledPulse,localHour:drugHour584,carriers,removed,random:c.random,notice:c.notice});
   if(p.state==='dead'||p.state==='downed'||p.state==='sleeping'||p.health?.death||p.health?.body!==undefined)continue;
   const regimen=drugPolicyFor265(c,p),policy=regimen.beer,chemical=p.health?.alcohol?.addiction;
   const addictionDue=!!chemical&&chemical.need<=Math.fround(.1)&&beerAllowedForAddiction392(p,policy,c.schemaVersion)&&groupPawnInterval256(p.id,core.tick,150,core.delta);
@@ -58,7 +64,7 @@ export function advanceGroupAlcohol265(group:Group,c:GroupAlcoholContext265):Con
   removed.push({pawnId:originalCarrier,grams:300});c.notice(p,`${p.name} a bu une bière des provisions de la caravane.`);
   }}
   if(c.schemaVersion>=383&&p.state!=='downed'&&p.state!=='dead'&&!p.health?.death){
-   const entry=ambrosiaPolicyOf383(regimen),clock=c.world383;
+   const entry=ambrosiaPolicyOf383(regimen);
    const addiction=ambrosiaAddictionDue383(p,entry)&&groupPawnInterval256(p.nativeHuman?.sourceThingId382??p.id,core.tick,150,core.delta);
    const scheduled=scheduledPulse&&entry.allowScheduled&&!!clock?.planet&&scheduledAmbrosiaDue383(p,entry,core.tick,tileHour(clock.planet,group.tile,planetHomeCivilCore(clock)+core.tick-c.tick*10),true);
    if(!addiction&&!scheduled)continue;

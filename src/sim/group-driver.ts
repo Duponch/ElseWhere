@@ -50,6 +50,8 @@ import { offerSleeping300 } from './sleeping.ts';
 import type { AwayGroup } from './group-capture.ts';
 import { captureGroupTravel } from './group-capture.ts';
 import { cancelGroupPreparation, groupFormationAuthority, groupLog, groupMemberReason } from './group-authority.ts';
+import { animalFormationHold584, carryDownedAnimals584, isAnimalFormation584 } from './group-animal-downed-584.ts';
+import { formationCombat584 } from './group-human-admission-257.ts';
 import { commitGroupPickup, departGroup, prepareGroupPickup,previewGroupLoading,PARALLEL_LOADING_SCHEMA_566, type DepartureAuthority } from './group-loading.ts';
 import { planetCostContext, planetQueryBudget,findPlanetRoute } from './planet-navigation.ts';
 import { advanceGroupRoute } from './group-trip.ts';
@@ -108,9 +110,11 @@ export function processGroupOnMap(w:World,p:Pawn,ctx:NeedContext):boolean {
     }else ctx.move(cell,false);
     return true;
   }
+  // Schema 584: a drafted or fighting member is the player's; the formation waits for it.
+  if('manifest'in g&&formationCombat584(w,p))return false;
   if('manifest'in g&&groupPreparationPaused566(w,g))return false;
   const release=releaseGroupHumanWork257(w,g,()=>{
-    if(!w.planet||!validGroupBedrollLoadingField256(g,w,w.schemaVersion)||g.animalPreparation?.lines.some(line=>{const animal=w.wildlife?.animals.find(a=>a.id===line.animalId);return !animal||!!groupAnimalReason256(w,animal,true);}))return false;const baseAuthority=groupFormationAuthority(w,true),authority={...baseAuthority,reservedQuantity:(world:World,id:number)=>baseAuthority.reservedQuantity(world,id,g.id)},lines=new Map<number,number>();
+    if(!w.planet||!validGroupBedrollLoadingField256(g,w,w.schemaVersion)||g.animalPreparation?.lines.some(line=>{const animal=w.wildlife?.animals.find(a=>a.id===line.animalId);return isAnimalFormation584(w.schemaVersion)?animalFormationHold584(w,animal)==='cancel':!animal||!!groupAnimalReason256(w,animal,true);}))return false;const baseAuthority=groupFormationAuthority(w,true),authority={...baseAuthority,reservedQuantity:(world:World,id:number)=>baseAuthority.reservedQuantity(world,id,g.id)},lines=new Map<number,number>();
     for(const line of g.manifest)lines.set(line.pileId,(lines.get(line.pileId)??0)+line.quantity);
     const ready=previewGroupLoading(w,g.memberIds,[...lines].map(([pileId,quantity])=>({pileId,quantity})),authority,g.animalPreparation?.lines.map(l=>l.animalId));
     if(ready.kind!=='ready'||ready.manifest.length!==g.manifest.length||ready.manifest.some((line,i)=>{const old=g.manifest[i]!;return line.pileId!==old.pileId||line.quantity!==old.quantity||line.carrierId!==old.carrierId||line.animalCarrierId!==old.animalCarrierId;}))return false;
@@ -254,7 +258,8 @@ export function reconcileGroupPreparation(w:World):void {
   reconcileGroupAdmission257(w);if(w.group!==g)return;
   reconcileGroupPackedHandoffs258(w,g);
   if(!validGroupBedrollLoadingField256(g,w,w.schemaVersion)){groupLog(w,'Préparation annulée : un couchage promis a changé ; les biens déjà détenus restent portés.');cancelGroupPreparation(w);return;}
-  if(g.animalPreparation?.lines.some(l=>{const a=w.wildlife?.animals.find(a=>a.id===l.animalId);return !a||!!groupAnimalReason256(w,a,true);})){groupLog(w,'Préparation annulée : un animal ne peut plus suivre ; les originaux et les biens restent présents.');cancelGroupPreparation(w);return;}
+  if(isAnimalFormation584(w.schemaVersion)?!carryDownedAnimals584(w,g)||!!g.animalPreparation?.lines.some(l=>animalFormationHold584(w,w.wildlife?.animals.find(a=>a.id===l.animalId))==='cancel')
+    :g.animalPreparation?.lines.some(l=>{const a=w.wildlife?.animals.find(a=>a.id===l.animalId);return !a||!!groupAnimalReason256(w,a,true);})){groupLog(w,'Préparation annulée : un animal ne peut plus suivre ; les originaux et les biens restent présents.');cancelGroupPreparation(w);return;}
   let pileIndex:Map<number,MaterialPile>|undefined;const currentPiles=()=>pileIndex??=new Map(w.piles.map(p=>[p.id,p]));
   if(!validLoadedGroupFreight258(g,currentPiles(),w.schemaVersion)){groupLog(w,'Préparation annulée : un bien déjà chargé a changé ; les possessions réelles restent conservées.');cancelGroupPreparation(w);return;}
   if(mixedGroupProvisions(g)&&g.manifest.slice(0,g.cursor).some(line=>{if(line.item!=='pemmican')return false;const p=currentPiles().get(line.carriedPileId!);return !p||p.owner.type!=='inventory'||p.owner.pawnId!==(w.schemaVersion>=PARALLEL_LOADING_SCHEMA_566&&line.deliveredToAnimal?line.animalCarrierId:line.carrierId)||p.item!=='pemmican'||p.quantity!==line.quantity||!freshGroupProvision(p,w.tick);})){groupLog(w,'Préparation annulée : une provision déjà chargée n’est plus disponible ; les autres biens restent portés.');cancelGroupPreparation(w);return;}
@@ -289,6 +294,9 @@ export function tryGroupDeparture(w:World,retreatRuntime261?:GroupCampaignRuntim
   },adoptDeparture:(world,plan)=>{
     if(world.group!==g)return false;
     const undraftIds=new Set((Number(world.schemaVersion)===261||(Number(world.schemaVersion)===262||isSchema263OrLater(Number(world.schemaVersion))))?g.humanPreparation?.undraftIds261??[]:[]);
+    // Schema 584: a member drafted on its exit cell leaves demobilised, as the
+    // pawns Core despawns into its caravan.
+    if(Number(world.schemaVersion)>=584)for(const p of plan.capture.members)if(p.draft)undraftIds.add(p.id);
     // Only this new intent owns demobilisation. Admit every deletion before
     // any original write; old engaged groups have no marker and stay literal.
     if([...undraftIds].some(id=>{const p=plan.capture.members.find(p=>p.id===id);return !p?.draft||Object.getOwnPropertyDescriptor(p,'draft')?.configurable!==true;}))return false;

@@ -15,6 +15,8 @@ import {animalClaimed} from './animal-rest-state.ts';
 import {animalBody} from './wildlife-health.ts';
 import {slaughterContact} from './animal-slaughter.ts';
 import {localWorldGroups,boundWorldGroup} from './world-map-context.ts';
+import {animalFormationHold584,carryDownedAnimals584,isAnimalFormation584} from './group-animal-downed-584.ts';
+import {endPetRescue415} from './animal-rescue-ledger-415.ts';
 const finished=(w:World,a:{motion?:{end:number}|null})=>!a.motion||a.motion.end<=w.tick;
 export function groupAnimalPreparation(w:World,id:number):{group:PreparingGroup;line:GroupAnimalPreparationLine256}|undefined {
  for(const row of localWorldGroups(w)){const g=row.state;if(!('manifest'in g))continue;const line=g.animalPreparation?.lines.find(l=>l.animalId===id);if(line)return {group:g,line};}
@@ -31,7 +33,9 @@ function animalFormationReason256(w:World,a:WildAnimal,preparing:boolean,ordinar
  if(a.haul&&a.haul.phase!=='holding')return 'Cet animal doit terminer son transport local.';
  const held=groupAnimalPreparation(w,a.id);if(held&&(!preparing||held.group!==w.group))return 'Cet animal appartient déjà à une formation.';
  if(animalClaimed(w,a.id,preparing?held?.line.handlerId:undefined)||a.burning||a.flee||a.threat||a.retaliation||a.strike||a.stun||a.predation||a.mating||a.exiting||a.manhunter||a.confusion||a.eggLay||a.exitFlight||(a.health?.foodPoisoning?.vomit||a.health?.cryptosleepSickness?.vomit||a.health?.toxicBuildup?.vomit||a.health?.toxicBuildup?.vomitRequestedAt!==undefined)||a.domestic.slaughter)return 'Cet animal doit terminer son activité ou son danger.';
- const ordinary=ordinaryAdmission&&a.state==='moving'&&a.wander?.job?.kind==='goto'&&!a.meal&&!a.animalRest&&!a.flight&&!a.motion?.animalFlight&&!a.hiveJob;
+ // Schema 584 (LordMaker.MakeNewLord ends the pawns' jobs): a walking, eating
+ // or resting animal joins; interruptFormationAnimal584 ends that job.
+ const ordinary=ordinaryAdmission&&(Number(w.schemaVersion)>=584?['idle','moving','eating','sleeping','hungry'].includes(a.state):a.state==='moving'&&a.wander?.job?.kind==='goto'&&!a.meal&&!a.animalRest)&&!a.flight&&!a.motion?.animalFlight&&!a.hiveJob;
  if(!preparing&&!ordinary&&(a.path.length||!finished(w,a)||!['idle','sleeping','downed'].includes(a.state)))return 'Cet animal doit terminer son déplacement.';
  return;
 }
@@ -40,7 +44,7 @@ export function groupAnimalReason256(w:World,a:WildAnimal,preparing=false):strin
 /** New actual259/admission2 only. The existing ungathered line suppresses later
  * wandering decisions; the handler still waits for BOTH captured edges before
  * contact/gathering. No motion, health, service or dangerous task is cleared. */
-export function groupAnimalFormationReason259(w:World,a:WildAnimal):string|undefined {return animalFormationReason256(w,a,false,(Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))&&!w.group&&prospectiveHuman259(w));}
+export function groupAnimalFormationReason259(w:World,a:WildAnimal):string|undefined {return animalFormationReason256(w,a,false,Number(w.schemaVersion)>=584&&!w.group||(Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))&&!w.group&&prospectiveHuman259(w));}
 export function previewGroupAnimals256(w:World,ids:readonly number[],members:readonly Pawn[],reachable:(p:Pawn,c:Cell)=>boolean):{kind:'ready';animals:WildAnimal[];preparation?:GroupAnimalPreparation256}|{kind:'refused';reason:string} {
  if(!ids.length)return {kind:'ready',animals:[]};if(w.schemaVersion<256||!members.length||new Set(ids).size!==ids.length)return {kind:'refused',reason:'Sélection animale invalide.'};
  const animals:WildAnimal[]=[],lines:GroupAnimalPreparationLine256[]=[],carriers=new Set<number>();
@@ -85,7 +89,14 @@ export function syncAllGroupCarriedAnimals256(w:World):void {
 /** Schema 566: gathered animals wait at the meeting point during loading. */
 export const GATHERED_ANIMALS_WAIT_SCHEMA_566=566;
 export function processGroupAnimalHandler256(w:World,g:PreparingGroup,p:Pawn,ctx:NeedContext):boolean {
- const lines=g.animalPreparation?.lines.filter(l=>l.handlerId===p.id)??[];for(const line of lines){const a=w.wildlife?.animals.find(a=>a.id===line.animalId);if(!a||groupAnimalReason256(w,a,true)||line.mode==='lead'&&(a.state==='downed'||animalBody(a).capacities.moving<=0)){cancelGroupPreparation(w);return true;}
+ const lines=g.animalPreparation?.lines.filter(l=>l.handlerId===p.id)??[];for(const line of lines){const a=w.wildlife?.animals.find(a=>a.id===line.animalId);
+  if(isAnimalFormation584(w.schemaVersion)){
+   // Schema 584: a passing state waits, a downed animal is carried.
+   const hold=animalFormationHold584(w,a);if(hold==='cancel'){cancelGroupPreparation(w);return true;}
+   if(line.mode==='lead'&&(a!.state==='downed'||animalBody(a!).capacities.moving<=0)){if(!carryDownedAnimals584(w,g)){cancelGroupPreparation(w);return true;}continue;}
+   if(hold==='wait')continue;
+  }else if(!a||groupAnimalReason256(w,a,true)||line.mode==='lead'&&(a.state==='downed'||animalBody(a).capacities.moving<=0)){cancelGroupPreparation(w);return true;}
+  if(!a){cancelGroupPreparation(w);return true;}
   if(!line.gathered){if(!finished(w,p)||p.moveCooldown>0)return true;if(!slaughterContact(w,p,a)){ctx.move(a,false);return true;}if(!finished(w,a))return true;
    delete a.animalThermalRefuge288;line.gathered=true;notifyDuckFlightJob256(w,a,'other',()=>healthRandom(w));a.path=[];delete a.animalRest;delete a.meal;if(line.mode==='carry')syncGroupCarriedAnimals256(w,p);
   }
@@ -125,7 +136,10 @@ export function releaseGroupAnimals256(w:World,g:PreparingGroup):void {if(!g.ani
 
 export function processGroupAnimalDelivery256(w:World,g:PreparingGroup,p:Pawn,ctx:NeedContext):boolean {
  const line=g.manifest.slice(0,g.cursor).find(l=>l.animalCarrierId!==undefined&&!l.deliveredToAnimal&&l.carrierId===p.id);if(!line)return false;
- const a=w.wildlife?.animals.find(a=>a.id===line.animalCarrierId),pile=w.piles.find(i=>i.id===line.carriedPileId);if(!a||groupAnimalReason256(w,a,true)||!pile||pile.owner.type!=='inventory'||pile.owner.pawnId!==p.id||pile.item!==line.item||pile.quantity!==line.quantity){cancelGroupPreparation(w);return true;}
+ const a=w.wildlife?.animals.find(a=>a.id===line.animalCarrierId),pile=w.piles.find(i=>i.id===line.carriedPileId);
+ // Schema 584: the delivery waits while the pack animal fights, flees or is tended.
+ if(isAnimalFormation584(w.schemaVersion)&&a&&animalFormationHold584(w,a)==='wait'&&pile)return false;
+ if(!a||groupAnimalReason256(w,a,true)||!pile||pile.owner.type!=='inventory'||pile.owner.pawnId!==p.id||pile.item!==line.item||pile.quantity!==line.quantity){cancelGroupPreparation(w);return true;}
  if(!finished(w,p)||p.moveCooldown>0)return true;if(!slaughterContact(w,p,a)){ctx.move(a,false);return true;}if(!finished(w,a))return true;
  const allAnimals=g.animalPreparation!.lines.map(l=>w.wildlife!.animals.find(a=>a.id===l.animalId)!),ids=new Set([...g.memberIds,...allAnimals.map(a=>a.id)]),items=w.piles.filter(p=>'pawnId'in p.owner&&ids.has(p.owner.pawnId)&&!formationHeldPile566(w,p)),mass=captureGroupMass(w.pawns.filter(p=>g.memberIds.includes(p.id)),items,!!g.freight,w.schemaVersion,w.packed.filter(p=>p.owner.type==='inventory'&&ids.has(p.owner.pawnId)),allAnimals),carrier=mass?.carriers.find(p=>p.pawnId===a.id),unit=groupCaravanPileMass256(pile,!!g.freight,w.schemaVersion);if(!carrier||unit===undefined||carrier.grams+pile.quantity*unit>carrier.capacityGrams){cancelGroupPreparation(w);return true;}
  assignPileOwner(pile,{type:'inventory',pawnId:a.id});line.deliveredToAnimal=true;p.path=[];p.state='idle';return true;
@@ -135,4 +149,14 @@ export const pendingGroupAnimalDeliveries256=(g:PreparingGroup):boolean=>g.manif
 export function groupAnimalChoices256(w:World):readonly {animal:WildAnimal;ok:boolean;reason?:string}[] {return (w.wildlife?.animals??[]).filter(a=>!!a.domestic&&a.state!=='dead').map(animal=>{const reason=w.group?'Un groupe est déjà engagé.':groupAnimalFormationReason259(w,animal);return {animal,ok:!reason,...reason?{reason}:{}};});}
 export function groupAnimalClaimed256(w:World,id:number,exceptPawn?:number):boolean {
  for(const row of localWorldGroups(w)){const g=row.state;if('manifest'in g){const l=g.animalPreparation?.lines.find(l=>l.animalId===id);if(l&&l.handlerId!==exceptPawn)return true;}else if(g.phase==='unloading'&&g.animalIds?.includes(id)&&!(exceptPawn!==undefined&&g.memberIds.includes(exceptPawn)))return true;}return false;
+}
+/** Schema 584: the formation ends the animal's own job (meal, rest, walk);
+ * a motion edge in progress finishes in place, nothing is healed or moved. */
+export function interruptFormationAnimal584(w:World,a:WildAnimal):void {
+ if(Number(w.schemaVersion)<584)return;
+ // A rescue it leads ends too, its patient laid down where it is.
+ for(const task of [...w.wildlife?.petRescues415??[]])if(task.animalId===a.id)endPetRescue415(w,task);
+ a.path=[];delete a.meal;delete a.animalRest;delete a.animalAreaReturn287;if(a.wander)delete a.wander.job;
+ if(a.state==='eating'||a.state==='hungry'||a.state==='moving')a.state=finished(w,a)?'idle':'moving';
+ a.nextDecision=w.tick;
 }

@@ -1,4 +1,5 @@
 import {clearReleaseForSlaughter364} from './execute-release-364.ts';
+import {silenceSlaughterDeath584} from './letter-producers-352.ts';
 import {releaseAnimalThermalRefuge288} from './animal-thermal-refuge-288.ts';
 import {planAnimalDeathExplosion256,isExplosiveAnimal256} from './animal-death-explosion-v256.ts';
 import {animalExecutionPart256} from './animal-execution-v256.ts';
@@ -108,7 +109,7 @@ export function processSlaughter(world:World,pawn:Pawn,task:SlaughterTask,contex
   if(!record.death)record.death={tick:world.tick,cause:'execution'};
   const death=planAnimalDeathExplosion256(world,animal,record);death.commit();
   animal.health=record;world.rng=random.rng;delete animal.domestic!.slaughter;
-  reconcileAnimalHealth(world,animal);
+  silenceSlaughterDeath584(world,animal,()=>reconcileAnimalHealth(world,animal));
   // Local filth uses layers at the contact cell and spills only to its eight
   // neighbors. A refused deposit never blocks or reverses the clinical death.
   if(blood>0)addFilth(world,animal,'blood',blood);

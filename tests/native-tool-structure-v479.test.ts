@@ -60,11 +60,13 @@ describe('native Architect keeps the former three-part workbench',()=>{
   expect(f.control(page,'tool-wall-select').active).toBe(true);expect(material.label).toBe(ITEM_DEFINITIONS['granite-blocks'].label);
   expect(material.select!.options.map(option=>option.value)).toEqual(constructionMaterials('wall'));
   expect(page.rows.find(row=>row.id==='architect-material')!.region).toBe('details');
-  expect(page.rows.find(row=>row.id==='architect-rotation')!.value).toBe('180°');
+  // A wall has rotatable false in Core: its orientation row says so, without buttons.
+  expect(page.rows.find(row=>row.id==='architect-rotation')!.value).toBe('Fixe');expect(page.rows.find(row=>row.id==='architect-rotation')!.controls??[]).toEqual([]);
   await material.select!.onChange('steel');expect(f.actions.material).toHaveBeenLastCalledWith('steel');
   const calls=vi.mocked(f.actions.material).mock.calls.length;
   await material.select!.onChange('not-a-material');expect(f.actions.material).toHaveBeenCalledTimes(calls);
-  await f.control(page,'rotate-left').onActivate();await f.control(page,'rotate-right').onActivate();
+  f.state.category='furniture';f.state.tool='double-sleeping-spot';const turning=f.page();expect(turning.rows.find(row=>row.id==='architect-rotation')!.value).toBe('180°');
+  await f.control(turning,'rotate-left').onActivate();await f.control(turning,'rotate-right').onActivate();
   expect(vi.mocked(f.actions.rotate).mock.calls).toEqual([[-1],[1]]);expect(f.actions.command).not.toHaveBeenCalled();
  });
 

@@ -12,7 +12,7 @@ import {groupHumanAdmissionReason257,groupHasAdmission257,groupHumanHandler257,p
 import {isSchema256Or257} from './schema-compatibility-257.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
 import {groupCaravanUnitMass256} from './group-caravan-mass-256.ts';
-import {previewGroupAnimals256,releaseGroupAnimals256,groupAnimalReason256} from './group-animal-formation-256.ts';
+import {previewGroupAnimals256,releaseGroupAnimals256,groupAnimalReason256,interruptFormationAnimal584} from './group-animal-formation-256.ts';
 import {animalNavigation,animalPassesFences} from './wildlife-navigation.ts';
 import {animalSpecies} from './animal-species.ts';
 import {actualAnimalName256} from './starting-pet-state-256.ts';
@@ -65,7 +65,7 @@ export function groupMemberReason(w:World,p:Pawn,preparing=false):string|undefin
   if(w.scout||w.commercialTrip)return 'Terminez le voyage individuel en cours.';
   // Absence of travelPreparation is the old engaged formation contract, even
   // after a neutral schema migration. Only a real new256 start owns this flag.
-  if(admission)return groupHumanAdmissionReason257(w,p,!w.group)??(w.group&&'manifest'in w.group&&!w.group.humanPreparation?.releaseIds.includes(p.id)&&(scoutActiveTask(p,w.schemaVersion>=566)||p.deepWork||p.openCasket||p.medicalSleep)?'Une nouvelle activité concurrente réserve cette personne.':undefined);
+  if(admission)return groupHumanAdmissionReason257(w,p,!w.group)??(w.group&&'manifest'in w.group&&!w.group.humanPreparation?.releaseIds.includes(p.id)&&!(w.schemaVersion>=584&&p.draft)&&(scoutActiveTask(p,w.schemaVersion>=566)||p.deepWork||p.openCasket||p.medicalSleep)?'Une nouvelle activité concurrente réserve cette personne.':undefined);
   const current=w.group,prospective=isSchema256Or257(w.schemaVersion)&&(current&&'manifest'in current?current.travelPreparation===true:!preparing&&!current);
   if(!prospective&&p.age&&biologicalYears(p.age)<18)return 'Le groupe accepte actuellement des adultes.';
   const reason=prospective?collectiveMobilePreparationReason256(w,p):scoutPreparationReason(w,p,w.schemaVersion<255&&!w.expeditionSite,w.schemaVersion>=GROUP_PROVISIONS_SCHEMA&&(!preparing||!!w.group&&mixedGroupProvisions(w.group)));if(reason)return reason;
@@ -284,7 +284,7 @@ export function applyGroupCommand(w:World,c:GroupCommand):CommandResult {
     w.group={...(w.worldMaps&&w.worldMaps.sites.find(s=>s.id===registeredMapId(w))?.tile!==w.planet!.homeTile?{originTile:w.worldMaps.sites.find(s=>s.id===registeredMapId(w))!.tile!}:w.expeditionSite?{originTile:w.expeditionSite.tile}:{}),id,startedAt:w.tick,destination:c.destination,ledger:emptyGroupLedger(),...(w.schemaVersion>=GROUP_PROVISIONS_SCHEMA?{provisions:newGroupProvisions()}:{}),...(w.schemaVersion>=GROUP_FREIGHT_SCHEMA?{freight:newGroupFreight()}:{}),...p.bedrollLoading?{bedrollLoading:p.bedrollLoading}:{},...p.animalPreparation?{animalPreparation:p.animalPreparation}:{},...p.humanPreparation?{admission:{revision:newGroupAdmissionRevision259(w)},humanPreparation:p.humanPreparation}:{},...(w.schemaVersion>=256?{travelPreparation:true as const}:{}),phase:'gathering',memberIds:p.loading.capture.members.map(p=>p.id),rendezvous:p.rendezvous,meeting:p.meeting,manifest:p.loading.manifest,cursor:0,exits:p.exits};
     // Formation has passed every preview. Its real position authority now
     // supersedes only this local job; the captured edge and goods stay owned.
-    for(const a of p.loading.capture.animals??[])delete a.animalThermalRefuge288;
+    for(const a of p.loading.capture.animals??[]){delete a.animalThermalRefuge288;interruptFormationAnimal584(w,a);}
     const releasing=p.humanPreparation?.releaseIds;
     if(releasing?.length&&isCorePhysicalSchema297(w.schemaVersion))for(const member of p.loading.capture.members){
       if(releasing.includes(member.id))stopGroupAdmissionRoute257(member);

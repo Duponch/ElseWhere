@@ -10,6 +10,7 @@ import type {PackedFurniture} from './furniture-rules.ts';
 import {groupCaravanUnitMass256,groupCaravanPileMass256} from './group-caravan-mass-256.ts';
 import {groupPackedMassGrams258} from './group-freight-mass-258.ts';
 import {validatePackedFurnitureRecords} from './furniture-transfer-save.ts';
+import {CARAVAN_DRUGS_SCHEMA_584} from './caravan-drugs-584.ts';
 export {groupPackedMassGrams258} from './group-freight-mass-258.ts';
 /** Mass and admission are separate: known historical plant/corpse masses do not
  * extend the new regular freight selection to another gameplay domain. */
@@ -27,6 +28,9 @@ export function regularGroupFreightItem258(item:ItemId,version:number):boolean {
  if(item==='novel')return (version===295||(version===296||isCorePhysicalSchema297(version)));
  if(isProstheticItem273(item))return isSchema273OrLater(version)&&groupCaravanUnitMass256(item,true,version)!==undefined;
  if(item==='hops'||item==='wort'||item==='beer')return version>=265&&groupCaravanUnitMass256(item,true,version)!==undefined;
+ // CaravanFormingUtility.AllReachableColonyItems: every haulable Item. From
+ // schema 584 drugs, dyes, shells, artifacts and neurotrainers join the list.
+ if(version>=CARAVAN_DRUGS_SCHEMA_584&&['drug','dye','shell','artifact','neurotrainer'].includes(ITEM_DEFINITIONS[item].kind))return groupCaravanUnitMass256(item,true,version)!==undefined;
  return version>=258&&['medicine','component','advanced-component','weapon','apparel','blocks','gold','plasteel','uranium','jade','chemfuel','neutroamine','textile','wood','steel','chunk'].includes(ITEM_DEFINITIONS[item].kind)&&groupCaravanUnitMass256(item,true,version)!==undefined;
 }
 /** A historical source reference is not another owner: full pickup keeps its ID.

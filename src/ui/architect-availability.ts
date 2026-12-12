@@ -80,6 +80,7 @@ export function architectToolAvailable(world:World,tool:Tool):boolean {
   const foundation=foundationalBuildProject382(tool);if(foundation&&!researchUnlocked(world,foundation))return false;
   const project=isBuildableFloor(tool)?FLOOR_DEFINITIONS[tool].research
     :isHabitatFurnitureKind(tool)?furnitureResearchAt(tool,world)
+    :tool==='stonecutter'&&Number(world.schemaVersion)>=584?'stonecutting'
     :BUILD_RESEARCH[tool];
   return !project||researchUnlocked(world,project);
 }

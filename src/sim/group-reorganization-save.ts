@@ -21,7 +21,7 @@ export function validGroupMemberOrigin(value:unknown,pawnId:number,nextId:number
 export function validGroupReorganization(value:unknown,g:Away,version:number,tick:number,nextId:number,originAuthority:(origin:GroupMemberOrigin)=>boolean,birthSourceAuthority?:(sourceMapId:number)=>boolean):value is GroupReorganization|undefined {
  if(value===undefined)return true;
  if(version<256||!object(value)||!keys(value,['revision','openedAt','opening','effectsAtOpening','received','sent','memberOrigins'],['birth','pemmicanSinceOpening','foodSinceOpening','packed','inventoryEffects'])||value.revision!==1||!int(value.openedAt,g.departedAt,tick)
-  ||!validGroupPackedBalanceShape256(value.packed,nextId)||Object.hasOwn(value,'inventoryEffects')&&!validGroupAdditionalFoodEffects256(value.inventoryEffects)||!validGroupInventoryVector(value.opening)||!validGroupInventoryVector(value.effectsAtOpening,true)||!validGroupInventoryVector(value.received)||!validGroupInventoryVector(value.sent)
+  ||!validGroupPackedBalanceShape256(value.packed,nextId)||Object.hasOwn(value,'inventoryEffects')&&!validGroupAdditionalFoodEffects256(value.inventoryEffects,version)||!validGroupInventoryVector(value.opening)||!validGroupInventoryVector(value.effectsAtOpening,true)||!validGroupInventoryVector(value.received)||!validGroupInventoryVector(value.sent)
   ||!dense(value.memberOrigins,g.members.length)||value.memberOrigins.length!==g.members.length)return false;
  const ids=new Set<number>();
  for(const entry of value.memberOrigins){if(!object(entry)||!int(entry.pawnId,1,nextId-1)||ids.has(entry.pawnId)||!g.members.some(p=>object(p)&&p.id===entry.pawnId)||!validGroupMemberOrigin(entry,entry.pawnId,nextId,originAuthority,version))return false;ids.add(entry.pawnId);}

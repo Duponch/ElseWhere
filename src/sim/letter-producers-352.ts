@@ -45,8 +45,16 @@ export function deathLetter352(world:World,pawn:Pawn):void {
     targets:[cell352(pawn)]});
 }
 /** The same Death letter for an animal of the colony, its kind in the title. */
+// Schema 584 (Pawn.Kill, flag5): no death notification for an animal killed by
+// the execution cut while designated for slaughter. Filled and emptied within
+// the slaughter's own call; never saved.
+const slaughtered584=new WeakSet<object>();
+export function silenceSlaughterDeath584(world:World,animal:object,kill:()=>void):void {
+  if(Number(world.schemaVersion)<584){kill();return;}
+  slaughtered584.add(animal);try{kill();}finally{slaughtered584.delete(animal);}
+}
 export function animalDeathLetter352(world:World,animal:{id:number;x:number;z:number;domestic?:unknown},kind:string):void {
-  if(!isSchema352OrLater(world.schemaVersion)||!animal.domestic)return;
+  if(!isSchema352OrLater(world.schemaVersion)||!animal.domestic||slaughtered584.has(animal))return;
   const name=`${kind} ${animal.id}`;
   sendLetter352(world,{cls:'death',title:`Décès : ${name}`,text:`${name}, un animal de la colonie, est mort. Sa dépouille peut être dépecée, enterrée ou laissée à la nature.`,targets:[cell352(animal)]});
 }

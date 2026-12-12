@@ -13,6 +13,8 @@ import {drugPolicyFor265,penoxycylinePolicyOf337} from './alcohol-policy-265.ts'
 import {copyPileCondition} from './pile-condition.ts';
 import {createMedicalRecord} from './injury-state.ts';
 import {reconcilePawnHealth,updatePawnHealth} from './health.ts';
+import {isCaravanDrugs584,overdoseHold584} from './caravan-drugs-584.ts';
+import {effectiveCore297} from './core-phase-297.ts';
 import {isPenoxycyline337,scheduledPenoxycylineDue337,applyPenoxycylineDose337,PENOXYCYLINE_FACTS_337} from './penoxycyline-337.ts';
 import type {NeedContext} from './needs.ts';
 import type {Cell,MaterialPile,NeedTask,Pawn,World} from './types.ts';
@@ -51,7 +53,7 @@ export function planPenoxycyline337(world:World,pawn:Pawn,context:NeedContext):P
 export function processScheduledPenoxycyline337(world:World,pawn:Pawn,context:NeedContext):boolean {
  if(!isPenoxycyline337(world.schemaVersion)||pawn.need||pawn.needCooldown>0||pawn.orders.active!==null||pawn.draft||!isColonist(pawn)||pawn.prisoner||pawn.visitor||pawn.raid||pawn.podRescue||['dead','downed','sleeping'].includes(pawn.state)||pawn.medicalSleep||pawn.health?.death||pawn.health?.body!==undefined)return false;
  const entry=penoxycylinePolicyOf337(drugPolicyFor265(world,pawn));
- if(!entry.allowScheduled||!scheduledPenoxycylineDue337(world.tick,pawn,entry))return false;
+ if(!entry.allowScheduled||!scheduledPenoxycylineDue337(world.tick,pawn,entry)||isCaravanDrugs584(world.schemaVersion)&&overdoseHold584(pawn.health,'penoxycyline',effectiveCore297(world)))return false;
  if(carrierOf(world,pawn.id)||urgentMedicalTask(pawn,world)||pawn.interruptedCargo||pawn.burning||pawn.bombRefuge||pawn.heatRefuge||pawn.stun||pawn.melee||pawn.shooting||pawn.mental?.crisis)return false;
  if(!doses(world).length)return false;
  const body=pawnBody(pawn);if(body.capacities.eating<=0||body.capacities.manipulation<=0)return false;
