@@ -124,4 +124,4 @@ Verdict « ok » aux deux vitesses (seuil 7 %). Yes n’a pas de raid en cours p
 
 ## Publication
 
-Publication à venir après le commit du lot.
+Publié le 12 décembre 2026 depuis le commit `eda49046a`, par une copie propre (`git archive HEAD`) typée et construite en mode `pages` : déploiement Cloudflare Pages `cd8b06b1` à la place de `6f91c9a8`. Le contrôle des octets servis sur le domaine du projet et sur l’adresse du déploiement donne 80 vérifications, 0 écart.

@@ -4,7 +4,7 @@ Ce fichier ne garde que les consignes en vigueur, un index court des derniers lo
 
 ## État courant
 
-**Schéma 582.** Dernier lot : [les mécanoïdes saccagent, les grenadiers lancent sur les bâtiments](docs/development/saccage-mecanoides-grenades-582-20261212.md), publication à venir. La chaîne de victoire existe depuis le [schéma 298](docs/development/ship-victory298.md) (ordinateur, capteurs, lancement, crédits, reprise ; le vaisseau d'évasion de la quête « Offre de voyage » est généré complet) : ne pas la redire absente.
+**Schéma 582.** Dernier lot : [les mécanoïdes saccagent, les grenadiers lancent sur les bâtiments](docs/development/saccage-mecanoides-grenades-582-20261212.md), publié le 12 décembre (commit `eda49046a`, déploiement Cloudflare `cd8b06b1` à la place de `6f91c9a8`). La chaîne de victoire existe depuis le [schéma 298](docs/development/ship-victory298.md) (ordinateur, capteurs, lancement, crédits, reprise ; le vaisseau d'évasion de la quête « Offre de voyage » est généré complet) : ne pas la redire absente.
 
 Derniers lots (une ligne par lot ; résultats, limites, garde de performance et publication dans chaque note) :
 
