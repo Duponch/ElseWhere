@@ -1,6 +1,7 @@
 import { hostileTo,isColonist,isAdmittedVisitorGuest } from './affiliation.ts';
 import { bombRefugeRouteTarget } from './bomb-refuge-route.ts';
 import { combatTarget,hostileTarget,isMechanoidTarget } from './combat-target.ts';
+import { isWildHuman470 } from './wild-man-state-470.ts';
 import type { World } from './types.ts';
 
 export function validAffiliationShape(p:Record<string,unknown>,version:number,world:World):boolean {
@@ -19,7 +20,11 @@ export function validateAffiliations(world:World):string[] {
     if(p.lastAttack&&(p.lastAttack.targetId===p.id||p.lastAttack.targetId>=world.nextId))errors.push('Invalid historical attack target.');
     // An actual visitor pickup opens patient bed/needs services only. All
     // colonial activity guards above them, and old-schema permissions, remain.
-    if(!isColonist(p)&&(p.draft||p.flee||p.hostilityResponse||p.jobId!==null||p.orders.active!==null||p.orders.queue.length||p.haul||p.cooking||p.rescue&&!p.rescue.visitorExit389||p.tend||p.ward||p.feed||p.equipmentTask||p.recreation.task||!p.prisoner&&!podGuest&&!visitorGuest&&(p.bedId!==null||p.need&&!(p.need.kind==='sleep'&&p.need.bedId===null||wantsVisitorMeal(p)))))errors.push('Non-colonist owns a colony activity.');
+    // Schema 588: a wild person owns its own ingestion (food, or a dose for its
+    // chemical need), as MainWildManBehaviorCore does; below 588 a wild person
+    // caught mid-meal could not be saved.
+    const wildIntake=world.schemaVersion>=588&&isWildHuman470(p)&&!p.prisoner&&p.need?.kind==='eat'&&!p.need.forced;
+    if(!isColonist(p)&&(p.draft||p.flee||p.hostilityResponse||p.jobId!==null||p.orders.active!==null||p.orders.queue.length||p.haul||p.cooking||p.rescue&&!p.rescue.visitorExit389||p.tend||p.ward||p.feed||p.equipmentTask||p.recreation.task||!p.prisoner&&!podGuest&&!visitorGuest&&!wildIntake&&(p.bedId!==null||p.need&&!(p.need.kind==='sleep'&&p.need.bedId===null||wantsVisitorMeal(p)))))errors.push('Non-colonist owns a colony activity.');
     const recovering=world.schemaVersion>=79&&p.shooting?.order===null&&p.shooting.stance?.phase==='cooldown';
     if(p.flee&&(!isColonist(p)||p.draft||!['idle','moving','hungry'].includes(p.state)||p.shooting&&!recovering||p.need||p.jobId!==null||p.orders.active!==null||p.orders.queue.length||p.haul||p.cooking||p.rescue||p.tend||p.ward||p.feed||p.equipmentTask||p.recreation.task))errors.push('Flee conflicts with another activity.');
     const fleeTarget=bombRefugeRouteTarget(p,p.flee?.target,world.schemaVersion);

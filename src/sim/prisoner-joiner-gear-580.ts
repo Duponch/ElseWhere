@@ -5,9 +5,10 @@
  * hediffs 0.03, Poor) precedes GenerateGearFor: IndustrialBasic apparel of
  * quality Poor and wear 0.2~0.8, 20 pemmicans (invNutrition 1), the combat
  * drug Value at chance zero, and no weapon (no weaponTags: no draw at all).
- * Its addictions (chemicalAddictionChance 0.05) are not drawn yet: Elsewhere
- * has no chemical-need satisfaction for prisoners (Core's prisoner branch has
- * JobGiver_SatisfyChemicalNeed); they come with it. */
+ * Schema 588: its addictions (chemicalAddictionChance 0.05, the captor's
+ * technology) are drawn before the gear on a private stream of their own, and
+ * GiveDrugsIfAddicted adds their doses after the pemmicans; the captive now
+ * satisfies that need (captive-chemical-need-588.ts). */
 import type {MaterialPile,Pawn,World} from './types.ts';
 import type {CampaignState} from './world-map-state.ts';
 import type {VillagerApparelEnvironment53} from './assist-villager-apparel-53.ts';
@@ -20,6 +21,7 @@ import {calendarTick} from './calendar.ts';
 import {initialSnowTwelfthMean256} from './initial-snow-256.ts';
 import {geographicLongitudeOffsetCore256,geographicPlanetClimateDefinition256,TICKS_PER_YEAR} from './site-climate.ts';
 import {suspendHeldRescueFood580} from './prisoner-joiner-held-580.ts';
+import {captiveAddictionDoses588,captiveBirthRandom588,drawCaptiveAddictions588,isCaptiveChemical588} from './captive-addictions-588.ts';
 
 /** Core TechLevel.Neolithic. */
 const NEOLITHIC_580=2;
@@ -52,7 +54,17 @@ export function prisonerJoinerGearStream580(campaignSeed:number,pawnId:number):(
 /** GenerateGearFor of the Slave, on the home map that births it; its food
  * is then suspended at the Site's holding frontier. */
 export function equipPrisonerJoiner580(root:Pick<CampaignState,'planet'>,home:World,pawn:Pawn,nextId:number,campaignSeed:number,tile:number,captorDef:WorldFactionDef256,heldTick:number):{piles:MaterialPile[];nextId:number} {
+ const tech=WORLD_FACTION_TECH_LEVEL_259[captorDef];
+ const chemical=isCaptiveChemical588(home.schemaVersion)&&tech>=2&&tech<=5?(random=>({random,addictions:drawCaptiveAddictions588(pawn,'Slave',random,tech,heldTick)}))(captiveBirthRandom588(prisonerJoinerAddictionStream588(campaignSeed,pawn.id))):undefined;
  const gear=equipCivilian575(home,pawn,'slave',nextId,prisonerJoinerGearStream580(campaignSeed,pawn.id),slaveApparelEnvironment580(root,home,tile,captorDef));
- suspendHeldRescueFood580(gear.piles,heldTick);
- return {piles:gear.piles,nextId:gear.nextId};
+ let next=gear.nextId;
+ const piles=chemical?[...gear.piles,...captiveAddictionDoses588(pawn,chemical.random,chemical.addictions,tech,heldTick,()=>next++)]:gear.piles;
+ suspendHeldRescueFood580(piles,heldTick);
+ return {piles,nextId:next};
+}
+/** Schema 588: the captive's private addiction stream (GenerateInitialHediffs
+ * precedes GenerateGearFor), distinct from its gear stream. */
+export function prisonerJoinerAddictionStream588(campaignSeed:number,pawnId:number):()=>number {
+ const state={rng:(campaignSeed^Math.imul(pawnId,0x9e3779b1)^0x0588ad1c)>>>0||1};
+ return ()=>visitorRandom(state);
 }

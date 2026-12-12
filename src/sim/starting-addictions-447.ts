@@ -61,10 +61,13 @@ function generatedComplication(record:MedicalRecord,chemical:StartingChemical447
  * The only Core doToGeneratedPawnIfAddicted outcome is LuciferiumHigh, which
  * cannot be selected by these factions' random pool.
  */
-export function generateStartingAddictions447(pawn:Pawn,scenario:ClassicScenarioSelection436,random:StartingBirthRandom447,factionTechLevel?:number|null,onAddiction?:(chemical:StartingChemical447)=>void,pawnKind?:'Drifter'):void {
- if(factionTechLevel===null&&pawnKind!=='Drifter'||typeof factionTechLevel==='number'&&(!Number.isInteger(factionTechLevel)||factionTechLevel<2||factionTechLevel>5))throw Error('Initial addiction faction technology is outside the represented Core factions');
+export function generateStartingAddictions447(pawn:Pawn,scenario:ClassicScenarioSelection436,random:StartingBirthRandom447,factionTechLevel?:number|null,onAddiction?:(chemical:StartingChemical447)=>void,pawnKind?:'Drifter'|'Slave'|'WildMan',recordTick=0):void {
+ // Schema 588: Core's Slave (0.05, the captor's technology) and WildMan
+ // (0.03, the technology of the former faction it is generated for; without
+ // any faction every chemical is possible, luciferium included) kinds.
+ if(factionTechLevel===null&&pawnKind!=='Drifter'&&pawnKind!=='WildMan'||typeof factionTechLevel==='number'&&(!Number.isInteger(factionTechLevel)||factionTechLevel<2||factionTechLevel>5))throw Error('Initial addiction faction technology is outside the represented Core factions');
  if(pawn.traits?.includes('teetotaler'))return;
- const tribe=scenario==='lost-tribe',chance=f(pawnKind==='Drifter'?.12:tribe ? .05 : .06);
+ const tribe=scenario==='lost-tribe',chance=f(pawnKind==='Drifter'?.12:pawnKind==='Slave'?.05:pawnKind==='WildMan'?.03:tribe ? .05 : .06);
  const factionless=factionTechLevel===null,industrial=factionless||(factionTechLevel??(tribe?2:4))>=4;
  const chemicals=factionless?FACTIONLESS_BIRTH_CHEMICALS_518:STARTING_ADDICTION_CHEMICALS_447;
  for(let index=0;index<3;index++){
@@ -72,7 +75,7 @@ export function generateStartingAddictions447(pawn:Pawn,scenario:ClassicScenario
   const pool=chemicals.filter(chemical=>(industrial||chemical!=='go-juice'&&chemical!=='wake-up')&&!alreadyAddicted(pawn.health,chemical));
   if(!pool.length)break;
   const chemical=pool[random.integer(0,pool.length)]!;
-  const record=pawn.health??=createMedicalRecord(0);
+  const record=pawn.health??=createMedicalRecord(recordTick);
   random.value(); // Real Hediff.PostMake reads chanceToCauseNoPain (zero).
   const severity=random.float(.6,1);
   // AddHediff adds the new chemical need. Its constructor initializes once;

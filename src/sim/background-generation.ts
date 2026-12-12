@@ -58,13 +58,16 @@ export function generatePawnBackground(pawn:Pawn,seed:number,fighter=false,negot
  * (core-backstory-draw-370.ts) for the person's kind and faction (its bound
  * world faction unless `core.faction` says otherwise), retried for violence
  * (`core.violent`, else `fighter`) and the kind's required work tags; Core
- * has no negotiator rule. Below 370, the historical Elsewhere draw. */
-export function generateBornBackground(w:{readonly schemaVersion:number;readonly worldFactions?:World['worldFactions']},pawn:Pawn,seed:number,fighter=false,negotiator=false,core:CoreBirth370={}):void {
+ * has no negotiator rule. Below 370, the historical Elsewhere draw.
+ * Returns the faction definition the person was generated for, when drawn
+ * (a wild person's former faction, Core's request faction). */
+export function generateBornBackground(w:{readonly schemaVersion:number;readonly worldFactions?:World['worldFactions']},pawn:Pawn,seed:number,fighter=false,negotiator=false,core:CoreBirth370={}):string|undefined {
   if(!isBackstories370(w.schemaVersion)){generatePawnBackground(pawn,seed,fighter,negotiator);return;}
   if(!pawn.age||pawn.background!==undefined)return;
   const draw=backstoryStream370(seed,pawn.id),faction=birthFactionDef370(w,draw,core.faction,pawnFactionDef370(w,pawn)??core.fallbackFaction);
   const kind=core.kind!==undefined&&Object.hasOwn(CORE_KIND_BACKSTORY_370,core.kind)?CORE_KIND_BACKSTORY_370[core.kind]:undefined;
   assignBornBackground(w.schemaVersion,pawn,drawAdmittedCoreBackground370(draw,pawn.age.biologicalTicks,backstoryFiltersFor370(core.kind,faction),{violent:core.violent??fighter,...kind?.requiredWorkTags?{requiredWorkTags:kind.requiredWorkTags}:{}}));
+  return faction;
 }
 /** The three authored starters cover the physical economy and at least two
  * defenders. Their established traits/passions remain a scenario adaptation. */

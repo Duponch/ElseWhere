@@ -11,6 +11,7 @@ import { canStandAt } from './furniture-travel.ts';
 import { medicalRestNeeded,treatmentTarget } from './care-rules.ts';
 import { interruptWork } from './interrupted-cargo.ts';
 import { processNeeds,type NeedContext } from './needs.ts';
+import { processCaptiveChemicalNeed588 } from './captive-chemical-need-588.ts';
 import { captiveSurgeryRest280,patientProposal,startPatientRest } from './patient-rest.ts';
 import { hasReachableCell,routeToCell } from './pathfinding.ts';
 import { capturePrisonTopology,prisonBedValid,prisonerAllowedCell,prisonerEscapeRoute } from './prison-space.ts';
@@ -152,6 +153,8 @@ export function processPrisoner(world:World,p:Pawn,context:NeedContext):boolean 
     if(goals.size){const reach=context.search(goals);if(!reach)return true;const proposal=patientProposal(world,p,reach);if(proposal)startPatientRest(world,p,proposal);}
   }
   if(processNeeds(world,p,context))return true;
+  // Schema 588: JobGiver_SatisfyChemicalNeed of the prisoner's needs sorter.
+  if(processCaptiveChemicalNeed588(world,p,context))return true;
   // The opaque needs phase may release an engagement. Capture anew for the
   // following pure destination decision instead of retaining its old context.
   map=undefined;

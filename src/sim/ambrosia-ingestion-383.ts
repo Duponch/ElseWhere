@@ -113,6 +113,8 @@ export function completeAmbrosiaInventory383(world:World,p:Pawn,source:MaterialP
  * manufactured. The remaining stock and foreign reservations stay original. */
 export function restockAmbrosiaAtPickup383(world:World,p:Pawn,source:MaterialPile,task:Eat):void {
  if(task.ambrosiaReason383==='ordered'||task.ambrosiaReason383==='inventory'||source.owner.type!=='ground'||!ambrosiaPile383(source))return;
+ // Schema 588: without a drug policy (prisoner, wild person) Core takes no extra unit.
+ if(world.schemaVersion>=588&&!isColonist(p))return;
  const entry=ambrosiaPolicyOf383(drugPolicyFor265(world,p));if(!entry.allowScheduled||entry.takeToInventory<=0)return;
  const all=chemicalPiles383(world,'ambrosia'),held=inventoryCount(all,p);if(held>1)return;
  const count=Math.min(entry.takeToInventory-held,inventorySpace(world,p,all,100),source.quantity-reservedSource(world,source.id,p.id));if(count<1)return;

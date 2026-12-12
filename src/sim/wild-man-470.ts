@@ -10,7 +10,7 @@ import {civilianAdmissionFits} from './civilian-away.ts';
 import {VerseRand} from './verse-rand.ts';
 import {seasonTemperature,siteClimateDefinition,climateTick,geographicSeasonTemperature256,geographicLongitudeOffsetCore256} from './site-climate.ts';
 import {toxicFalloutActive294} from './toxic-fallout-state-294.ts';
-import {WORLD_FACTION_DEFINITIONS_256} from './world-faction-catalog.ts';
+import {WORLD_FACTION_DEFINITIONS_256,WORLD_FACTION_TECH_LEVEL_259,isWorldFactionDef256} from './world-faction-catalog.ts';
 import {sendLetter352} from './letters-352.ts';
 import {processNeeds} from './needs.ts';
 import {processRecreation} from './recreation.ts';
@@ -20,6 +20,10 @@ import {BIRTH_GEAR_SCHEMA_580} from './trader-kinds-575.ts';
 import {drawCoreImplant574} from './raider-gear-574.ts';
 import {coreRandom574} from './combat-gear-570.ts';
 import {visitorRandom} from './visitor-state.ts';
+import {captiveAddictionDoses588,captiveBirthRandom588,drawCaptiveAddictions588,isCaptiveChemical588} from './captive-addictions-588.ts';
+import {processCaptiveChemicalNeed588} from './captive-chemical-need-588.ts';
+import {appendPileEntries} from './pile-identity-directory.ts';
+import type {MaterialPile} from './types.ts';
 
 export function wildHumanSeasonTemperature470(w:World):number {
  const climate=siteClimateDefinition(w);
@@ -51,13 +55,26 @@ export function resolveWildMan470(w:World,seed:number):boolean {
  if(!Number.isSafeInteger(id+1)||!bindBornHumanFaction259(w,p,null))return false;
  p.faction='outlanders';p.wildMan470={revision:1};p.bedId=null;p.foodPolicyId=w.foodPolicies[0]!.id;
  p.apparelAutomation=false;
- generateBornBackground(w,p,seed,false,false,{kind:'WildMan',faction:'random'});giveBornTraits361(w,p);
+ const formerFaction=generateBornBackground(w,p,seed,false,false,{kind:'WildMan',faction:'random'});giveBornTraits361(w,p);
  // Schema 580: GenerateInitialHediffs of Core's WildMan (techHediffsChance
  // 0.03, money 50~50, Poor) on a private stream; the incident stream does
- // not move. Its addictions (0.03) wait for chemical needs off the colony.
- if(Number(w.schemaVersion)>=BIRTH_GEAR_SCHEMA_580)drawCoreImplant574(w,p,'WildMan',coreRandom574((state=>()=>visitorRandom(state))({rng:(seed^0x0580a11d)>>>0||1})));
+ // not move. Schema 588: its addictions (0.03) follow on the same stream, then
+ // GenerateGearFor gives it the doses of GiveDrugsIfAddicted (still naked and
+ // without food or weapon). Core generates it for its former faction (then
+ // SetFaction(null)): that faction's technology bounds both draws.
+ const draw=(state=>()=>visitorRandom(state))({rng:(seed^0x0580a11d)>>>0||1});
+ if(Number(w.schemaVersion)>=BIRTH_GEAR_SCHEMA_580)drawCoreImplant574(w,p,'WildMan',coreRandom574(draw));
+ let doses:MaterialPile[]=[];
+ if(isCaptiveChemical588(w.schemaVersion)){
+  const tech=formerFaction!==undefined&&isWorldFactionDef256(formerFaction)?WORLD_FACTION_TECH_LEVEL_259[formerFaction]:null;
+  const random=captiveBirthRandom588(draw),addictions=drawCaptiveAddictions588(p,'WildMan',random,tech,w.tick);
+  let next=id+1;doses=captiveAddictionDoses588(p,random,addictions,tech,w.tick,()=>next++);
+  // A full map (32,768 piles) cannot admit them: the person comes empty-handed.
+  if(!civilianAdmissionFits(w,1,doses.length)||!Number.isSafeInteger(next))doses=[];
+ }
  for(const work of Object.keys(p.priorities) as (keyof Pawn['priorities'])[])p.priorities[work]=0;
  w.nextId++;w.pawns.push(p);
+ if(doses.length){appendPileEntries(w.piles,...doses);w.nextId+=doses.length;}
  sendLetter352(w,{cls:'neutral',title:'Personne sauvage',text:`${p.name} erre près de la colonie. Une personne compétente en Animaux peut tenter de l’apprivoiser.`,targets:[{kind:'actor',id:p.id}]});
  return true;
 }
@@ -69,6 +86,8 @@ export function processWildHuman470(w:World,p:Pawn,ctx:IdleWanderContext300):boo
  if(wildHumanHeld470(w,p)){p.path=[];p.state='idle';return true;}
  if(processIdleWander300(w,p,ctx))return true;
  if(processNeeds(w,p,ctx))return true;
+ // Schema 588: JobGiver_SatisfyChemicalNeed of MainWildManBehaviorCore.
+ if(processCaptiveChemicalNeed588(w,p,ctx))return true;
  if(processRecreation(w,p,ctx))return true;
  offerIdleWander300(w,p,ctx);return true;
 }

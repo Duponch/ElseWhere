@@ -4,6 +4,7 @@ import {effectiveCore297,effectiveLocal297,validationCore297} from './core-phase
 import {validCapturedCoreMove297} from './core-move-save-297.ts';
 import {isSchema265OrLater} from './schema-compatibility-257.ts';
 import {isColonist} from './affiliation.ts';
+import {captiveAddictionIntake588} from './captive-chemical-need-588.ts';
 import {pawnBody} from './health-rules.ts';
 import {medicalStatus} from './injury-state.ts';
 import {consumeActivityValid} from './consuming.ts';
@@ -68,7 +69,9 @@ function validTravel(p:Pawn,w:World):boolean {
   &&Math.abs(p.moveCooldown-Math.max(0,m.end-effectiveLocal297(w)))<=1e-7;
 }
 function actorValid(p:Pawn,w:World,t:Eat):boolean {
- if(!isColonist(p)||p.prisoner||p.visitor||p.raid||p.podRescue||p.health?.body!==undefined||p.health?.death||p.health&&medicalStatus(p.health)!=='mobile')return false;
+ // Schema 588: a prisoner or a wild person satisfying its own addiction.
+ const captive=captiveAddictionIntake588(w,p,t);
+ if(!captive&&(!isColonist(p)||p.prisoner)||p.visitor||p.raid||p.podRescue||p.health?.body!==undefined||p.health?.death||p.health&&medicalStatus(p.health)!=='mobile')return false;
  const body=pawnBody(p);if(!body.canBeAwake||body.capacities.eating<=0||body.capacities.manipulation<=0)return false;
  const reason=t.alcoholReason??t.ambrosiaReason383;
  if(reason==='ordered')return consumeActivityValid(w,p);

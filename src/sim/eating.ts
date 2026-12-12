@@ -27,6 +27,7 @@ import { pasteRequestValid,dispensePasteAtContact,PASTE_COLLECT_TICKS } from './
 import { consumeActivityValid,consumeContactValid } from './consuming.ts';
 import { interruptDraftWork } from './drafting.ts';
 import { gainFoodJoy394 } from './recreation-ingestion-394.ts';
+import { captiveAddictionIntake588 } from './captive-chemical-need-588.ts';
 import type { NeedContext } from './needs.ts';
 import type { MaterialPile, Pawn, World } from './types.ts';
 import {inventoryFoodHolder567,inventoryFoodAvailable567} from './inventory-food-567.ts';
@@ -58,7 +59,8 @@ export function processEating(world: World, pawn: Pawn, context: NeedContext): v
   if(coreDrug&&(!validDrugIntake395(coreDrug,world.schemaVersion,!!task.forced)||task.quantity!==1||task.paste||task.phase==='collect')){release();return;}
   const drug=isPenoxycyline337(world.schemaVersion)&&task.drugReason337!==undefined;
   const ambrosia=world.schemaVersion>=383&&task.ambrosiaReason383!==undefined;
-  const ignoreFoodForbidden299=isSchema299OrLater(Number(world.schemaVersion))&&task.foodBinge299===true;
+  // Schema 588: a prisoner or a wild person reads no forbidden mark on its dose.
+  const ignoreFoodForbidden299=isSchema299OrLater(Number(world.schemaVersion))&&task.foodBinge299===true||captiveAddictionIntake588(world,pawn,task);
   if(alcohol||drug||ambrosia||coreDrug){
     const body=pawnBody(pawn);
     // Recheck after every health transition, before pickup, inventory transfer
