@@ -4,7 +4,7 @@ Ce fichier ne garde que les consignes en vigueur, un index court des derniers lo
 
 ## État courant
 
-**Schéma 585.** Dernier lot : [nourriture des caravanes comme Core](docs/development/caravanes-nourriture-585-20261212.md), publié le 12 décembre (commit et déploiement inscrits dans la note) ; il corrige un plantage du lot 584 ([caravanes de Core](docs/development/caravanes-core-584-20261212.md), commit `15eb307a9`, déploiement `9c969aff`). La chaîne de victoire existe depuis le [schéma 298](docs/development/ship-victory298.md) (ordinateur, capteurs, lancement, crédits, reprise ; le vaisseau d'évasion de la quête « Offre de voyage » est généré complet) : ne pas la redire absente.
+**Schéma 585.** Dernier lot : [nourriture des caravanes comme Core](docs/development/caravanes-nourriture-585-20261212.md), publié le 12 décembre (commit `91449e2a0`, déploiement Cloudflare `183a36a0` à la place de `9c969aff`) ; il corrige un plantage du lot 584 ([caravanes de Core](docs/development/caravanes-core-584-20261212.md), commit `15eb307a9`, déploiement `9c969aff`). La chaîne de victoire existe depuis le [schéma 298](docs/development/ship-victory298.md) (ordinateur, capteurs, lancement, crédits, reprise ; le vaisseau d'évasion de la quête « Offre de voyage » est généré complet) : ne pas la redire absente.
 
 Derniers lots (une ligne par lot ; résultats, limites, garde de performance et publication dans chaque note) :
 

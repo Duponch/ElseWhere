@@ -57,3 +57,7 @@ Passe ciblée : 42 fichiers (caravanes, groupes, couchages, ingestion en route, 
 
 Garde de performance (`node scripts/perf-guard.mjs`, base `49a802332`, sauvegarde Yes, deux paires alternées de 20 s) : verdict « ok » à ×1 et à ×6. ×1 : 50,1 et 51,0 ms par macro-tick pour la base, 41,4 et 50,6 pour le lot, 99,8 à 100 % de la cible. ×6 : 89,6 à 93,4 % de la cible des deux côtés. Le choix du repas ne parcourt que la cargaison du groupe, au moment où un membre mange.
 
+## Publication
+
+Commit `91449e2a0`, poussé sur `origin/main`, publié sur Cloudflare Pages le 12 décembre : déploiement `183a36a0`, à la place de `9c969aff`. La copie propre est faite par `git archive`, typée, puis construite en mode `pages`. Contrôle des octets servis sur l’adresse principale et sur celle du déploiement : 80 contrôles, aucun écart.
+
