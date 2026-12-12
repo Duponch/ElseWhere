@@ -12,11 +12,11 @@ import { THROW_RELEASE_OFFSETS } from './intro-throw-clip';
 // the capsules over the cardboard rim and settles on the gameplay view.
 /** End of the opening fade from black. */
 export const INTRO_FADE_IN_END_S = 2.6;
-/** Cut from the overhead plongée to the walk (a short dip through black). */
+/** End of the room act: the last key of the one-take flight and orbit, where the dolly beside him takes over. */
 export const INTRO_ROOM_ACT_END_S = 17.6;
-const DIP_OUT_S = 0.42;
-const DIP_IN_S = 0.75;
 export const INTRO_WALK_START_S = 17.8;
+/** He already stands in the dark corner while the camera comes down toward him. */
+export const INTRO_CHARACTER_SHOWN_S = 13.5;
 export const INTRO_WALK_END_S = 23.4;
 /** Cut from the reverse shot across the table to the follow over his right shoulder. */
 export const INTRO_WALK_FOLLOW_S = 20.9;
@@ -81,7 +81,7 @@ export interface IntroCameraSample {
   readonly letterbox: number;
   /** 0 = HUD hidden, 1 = HUD fully revealed. */
   readonly hudOpacity: number;
-  /** 1 = black screen (opening fade, dip between acts), 0 = clear. */
+  /** 1 = black screen (opening fade only), 0 = clear. */
   readonly fade: number;
   /** 1 = night bedroom lit by the globes alone, 0 = ordinary game lighting. */
   readonly night: number;
@@ -246,17 +246,21 @@ export class IntroChoreography {
     this.throwDirX = tdx / tlen;
     this.throwDirZ = tdz / tlen;
 
-    // He comes out of the dark south-east corner, crosses the parquet and the rug.
+    // Side of the lit globe: the flight turns and the orbit runs toward the other, dark side.
+    const sx = this.lightGlobe.x >= cx ? 1 : -1;
+    // He comes out of the dark southern corner, on the side opposite the lit globe, where the
+    // orbit ends: the one-take film glides from the orbit into the dolly beside him.
     const clampX = (x: number) => THREE.MathUtils.clamp(x, walls.westX + u * 1.1, walls.eastX - u * 1.1);
-    const p0 = new THREE.Vector3(clampX(cx + u * 5.6), floorY, Math.min(cz + u * 6.3, walls.southZ - u * 0.6));
-    const p1 = new THREE.Vector3(clampX(cx + u * 4.0), floorY, cz + u * 5.5);
-    const p2 = new THREE.Vector3(clampX(standX + u * 1.1), floorY, cz + u * 3.8);
+    const p0 = new THREE.Vector3(clampX(cx - sx * u * 5.6), floorY, Math.min(cz + u * 6.3, walls.southZ - u * 0.6));
+    const p1 = new THREE.Vector3(clampX(cx - sx * u * 4.0), floorY, cz + u * 5.5);
+    const p2 = new THREE.Vector3(clampX(standX - sx * u * 1.1), floorY, cz + u * 3.8);
     const p3 = this.standPos.clone();
     this.walkCurve = new THREE.CubicBezierCurve3(p0, p1, p2, p3);
     this.walkLengths = this.walkCurve.getLengths(this.walkArcSamples);
     this.totalWalkDist = this.walkLengths[this.walkLengths.length - 1] ?? u * 6.0;
     this.walkHeading.copy(p3).sub(p0).setY(0).normalize();
-    this.walkRight.set(-this.walkHeading.z, 0, this.walkHeading.x);
+    // The dolly side: away from the table, so the room and the lit table stay behind him.
+    this.walkRight.set(-this.walkHeading.z, 0, this.walkHeading.x).multiplyScalar(-sx);
 
     // Exact gameplay handoff camera eye looking at the landing cell.
     const handoffDist = gameplayMode === 'orthographic'
@@ -265,8 +269,6 @@ export class IntroChoreography {
     this.gameplayPerspectiveEye = this.landing.clone().addScaledVector(GAMEPLAY_VIEW_DIR, handoffDist);
 
     // ── Act I keys ──
-    const G = this.lightGlobe;
-    const sx = G.x >= cx ? 1 : -1;
     const tableCenter = new THREE.Vector3(cx, topY + u * 0.15, cz);
     const corner = this.clampInsideRoom(new THREE.Vector3(cx + sx * 5.7 * u, floorY + 4.15 * u, cz + 6.0 * u));
     const cornerAngle = Math.atan2(corner.x - cx, corner.z - cz);
@@ -280,6 +282,9 @@ export class IntroChoreography {
         this.landing.x + Math.sin(a) * radius * u, topY + yAboveTable * u, this.landing.z + Math.cos(a) * radius * u));
     };
     const ground = this.landing.clone();
+    const walkStart = p0.clone().setY(floorY + u * 1.85);
+    const dollyPos = new THREE.Vector3(), dollyTarget = new THREE.Vector3();
+    const dollyFov = this.walkDolly(INTRO_ROOM_ACT_END_S, dollyPos, dollyTarget, this.tmpFocus);
     // Low flight in map half-extents (x mirrored toward the globe's side), at an altitude in
     // world units above the ground plane: the tallest things on a map are trees (7) and rock (3.5).
     const hx = (mapWidth - 1) / 2, hz = (mapHeight - 1) / 2;
@@ -302,13 +307,10 @@ export class IntroChoreography {
       // The orbit around the table, the miniature mountains passing the lens.
       { t: 11.0, pos: orbit(88.5 * DEG, 3.9, 1.5), target: new THREE.Vector3(cx, topY + 0.1 * u, cz), fov: 41 },
       { t: 12.9, pos: orbit(104 * DEG, 5.3, 1.5), target: tableCenter.clone().lerp(ground, 0.5), fov: 38 },
-      // Crane up over the cardboard rim into a slowly turning plongée: the whole box from
-      // under the ceiling, then a slow descent onto the clearing where they will land. The
-      // crane enters the globe-rig frame halfway between two posts, so no post ever
-      // passes closer than 1.2 u through the middle of the frame.
-      { t: 14.9, pos: aboveLanding(150 * DEG, 2.4, 2.45), target: ground, fov: 46 },
-      { t: 16.4, pos: aboveLanding(162 * DEG, 0.85, 3.15), target: ground, fov: 50 },
-      { t: INTRO_ROOM_ACT_END_S, pos: aboveLanding(178 * DEG, 0.45, 2.3), target: ground, fov: 42 },
+      // One take (Saf, 12 December): the orbit keeps turning, widens and comes down toward the
+      // dark corner where he stands, and settles into the dolly beside him as he sets off.
+      { t: 15.3, pos: orbit(112 * DEG, 6.6, 0.85), target: tableCenter.clone().lerp(walkStart, 0.6), fov: 41 },
+      { t: INTRO_ROOM_ACT_END_S, pos: dollyPos, target: dollyTarget, fov: dollyFov },
     ]);
 
     // Over-the-shoulder anchors for the throw (three-quarter rear right, generous headroom).
@@ -346,6 +348,21 @@ export class IntroChoreography {
     pos.z = THREE.MathUtils.clamp(pos.z, walls.northZ + m, walls.southZ - m);
     pos.y = THREE.MathUtils.clamp(pos.y, floorY + m, walls.ceilingY - m);
     return pos;
+  }
+
+  /** Act II, shot 1: dolly in profile beside him as he walks out of the dark corner toward
+   * the lit table, with lead room ahead of him. Also the last key of the one-take Act I. */
+  private walkDolly(t: number, pos: THREE.Vector3, target: THREE.Vector3, focus: THREE.Vector3): number {
+    const u = this.layout.unit, floorY = this.layout.floorY;
+    const walk = this.sampleWalk(t);
+    const k = smootherstep(INTRO_ROOM_ACT_END_S, INTRO_WALK_FOLLOW_S, t);
+    const h = this.walkHeading, r = this.walkRight;
+    const dist = THREE.MathUtils.lerp(5.4, 4.6, k) * u, lag = 0.2 * u;
+    pos.set(walk.x + r.x * dist - h.x * lag, floorY + u * THREE.MathUtils.lerp(1.8, 2.1, k), walk.z + r.z * dist - h.z * lag);
+    this.clampInsideRoom(pos);
+    target.set(walk.x + h.x * 1.0 * u, floorY + u * 1.85, walk.z + h.z * 1.0 * u);
+    focus.set(walk.x, floorY + u * 2.2, walk.z);
+    return THREE.MathUtils.lerp(44, 41, k);
   }
 
   /** Sample the man's exact foot-locked walk position, heading, banking, and gaze at intro time t. */
@@ -465,7 +482,7 @@ export class IntroChoreography {
     out.up.set(0, 1, 0);
     if (t < INTRO_ROOM_ACT_END_S) {
       // Act I, one continuous take: the flight over the map, the climb out of the box that
-      // becomes the orbit around the table, then the crane onto the clearing.
+      // becomes the orbit around the table, then the glide down into the dolly beside him.
       fovDeg = this.roomTrack.sample(t, pos, target);
       if (t < FLIGHT_LOOK_TO_TABLE_END_S) {
         // The camera looks where it goes, at a fixed angle below the horizon; past the pull-up
@@ -486,17 +503,7 @@ export class IntroChoreography {
       // Rack focus on what the camera looks at: the ground ahead, then the table, then the clearing.
       focus.copy(target);
     } else if (t < INTRO_WALK_FOLLOW_S) {
-      // Act II, shot 1: dolly in profile on his right as he walks out of the dark corner
-      // toward the lit table, with lead room ahead of him.
-      const walk = this.sampleWalk(t);
-      const k = smootherstep(INTRO_ROOM_ACT_END_S, INTRO_WALK_FOLLOW_S, t);
-      const h = this.walkHeading, r = this.walkRight;
-      const dist = THREE.MathUtils.lerp(5.4, 4.6, k) * u, lag = 0.2 * u;
-      pos.set(walk.x + r.x * dist - h.x * lag, floorY + u * THREE.MathUtils.lerp(1.8, 2.1, k), walk.z + r.z * dist - h.z * lag);
-      this.clampInsideRoom(pos);
-      target.set(walk.x + h.x * 1.0 * u, floorY + u * 1.85, walk.z + h.z * 1.0 * u);
-      focus.set(walk.x, floorY + u * 2.2, walk.z);
-      fovDeg = THREE.MathUtils.lerp(44, 41, k);
+      fovDeg = this.walkDolly(t, pos, target, focus);
     } else if (t < INTRO_CLOSE_UP_S) {
       // Act II, shot 2: follow behind his right shoulder for the last steps to the table.
       const walk = this.sampleWalk(t);
@@ -582,16 +589,13 @@ export class IntroChoreography {
     pos.x += breathX;
     pos.y += breathY;
 
-    // Opening fade from black and a short dip through black between the two acts.
+    // Opening fade from black only: the room act runs into the walk without a cut.
     const fadeIn = 1 - smootherstep(0.15, INTRO_FADE_IN_END_S, t);
-    const dipOut = smootherstep(INTRO_ROOM_ACT_END_S - DIP_OUT_S, INTRO_ROOM_ACT_END_S, t);
-    const dipIn = 1 - smootherstep(INTRO_ROOM_ACT_END_S, INTRO_ROOM_ACT_END_S + DIP_IN_S, t);
-    const dip = t < INTRO_ROOM_ACT_END_S ? dipOut : dipIn;
 
     out.fovDeg = fovDeg;
     out.near = near;
     out.far = far;
-    out.fade = Math.max(fadeIn, t > INTRO_ROOM_ACT_END_S - DIP_OUT_S && t < INTRO_ROOM_ACT_END_S + DIP_IN_S ? dip : 0);
+    out.fade = fadeIn;
     // Letterbox bars stay full through the throw and dive, then glide open as the game takes over.
     out.letterbox = 1 - smootherstep(INTRO_HANDOFF_S - 0.05, INTRO_HANDOFF_S + 1.6, t);
     out.hudOpacity = smootherstep(INTRO_HANDOFF_S + 1.2, INTRO_TOTAL_DURATION_S - 0.15, t);

@@ -21,6 +21,7 @@ import {
   INTRO_TOTAL_DURATION_S,
   INTRO_WALK_END_S,
   INTRO_WALK_START_S,
+  INTRO_CHARACTER_SHOWN_S,
   IntroChoreography,
 } from './intro-camera-choreography';
 import { IntroImpactDust } from './IntroImpactDust';
@@ -414,7 +415,7 @@ export class IntroCinematicDirector {
 
   private evaluateAt(t: number, dt: number): void {
     // 1. Update character walk or throw pose (and retire character early once deep inside the diorama!).
-    if (this.character && !this.characterRetired && t >= INTRO_WALK_START_S - 0.05) {
+    if (this.character && !this.characterRetired && t >= INTRO_CHARACTER_SHOWN_S) {
       if (!this.character.group.visible) {
         this.character.setVisible(true);
         this.capsuleGroup.visible = !this.handedOff;

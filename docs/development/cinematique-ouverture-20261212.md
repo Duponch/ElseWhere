@@ -106,11 +106,18 @@ Limites :
 - **Contrôles.** Typage ; tests de l'éclairage, de la chambre, des préférences et des options, et de la cinématique. Pas de capture : Saf juge le rendu.
 - **Publication.** Commit `8babd5a24`, publié le 12 décembre au soir : déploiement `ecab8352`, 80 contrôles sans écart. Deux fichiers d'une autre session, partis par erreur dans ce commit, ont été retirés par `c64f44570`.
 
+## Plan séquence (12 décembre, tard)
+
+- La plongée vers la clairière et le fondu au noir avant la marche sont retirés. Le vol en rase-mottes devient l'orbite, puis l'orbite s'élargit et descend en douceur jusqu'au travelling de profil à côté de l'homme, sans aucune coupure.
+- L'homme sort désormais du coin sombre, du côté opposé au globe allumé, là où finit l'orbite. Il est déjà debout dans ce coin pendant la descente, puis se met en marche à 17,8 s.
+- La caméra reste à plus de 0,9 unité de pièce des rails, nuages et globes, sur les cartes de 64 à 250 cases. L'ancien frôlement du rail de la lune vers 15 s a disparu.
+- Contrôles : typage, tests de la cinématique et de l'arrivée des capsules. Pas de capture : Saf juge le rendu.
+
 ## Restes
 
 - Sous le noir d’ouverture, trois images de 100, 83 et 58 ms dans les 0,15 premières secondes, invisibles à l’écran. Piste : préparer la pièce pendant la préparation.
 - Juste après la fin, des à-coups de 46 à 117 ms côté jeu (portraits, tampons des personnages, carte de guidage). Ils existaient avant la cinématique et restent à traiter.
-- Selon le point d’atterrissage, un poteau ou un rail de 45 à 76 px reste visible environ 1 s pendant la traversée du support des globes (vers 15 s, la grue passe à 0,08 unité de pièce du rail de la lune) ; un nuage coupé peut apparaître au bord de l’image pendant l’orbite.
+- Un nuage coupé peut apparaître au bord de l’image pendant l’orbite.
 - Sur une carte de 64 cases, la sortie passe à environ 3,6 unités au-dessus du rebord : l’arête du carton défile tout près de l’objectif.
 - Le masque des décors reste suspendu jusqu’au premier lâcher.
 
