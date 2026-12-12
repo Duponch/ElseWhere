@@ -166,8 +166,9 @@ describe('optional room presentation ownership', () => {
   it('scales each old environmental light independently without changing the civil-time sample', () => {
     const daylight = new DayNightLayer(new Scene()), target = new Vector3(16, 0, 16);
     try {
-      // Off by default: the old environmental path also adds no ambiance until asked.
-      daylight.update(TICKS_PER_DAY / 2, target); expect(daylight.ambient.intensity).toBe(0);
+      // On by default; switched off, the old environmental path adds no ambiance either.
+      daylight.update(TICKS_PER_DAY / 2, target); expect(daylight.ambient.intensity).toBeCloseTo(2.1, 12);
+      daylight.setSettings(lit({ ambientEnabled: false })); daylight.update(TICKS_PER_DAY / 2, target); expect(daylight.ambient.intensity).toBe(0);
       daylight.setSettings(lit()); daylight.update(TICKS_PER_DAY / 2, target);
       const noon = { ...daylight.sample }, sun = daylight.light.intensity, noonAmbient = daylight.ambient.intensity;
       expect(noonAmbient).toBeCloseTo(2.1, 12);
@@ -183,7 +184,7 @@ describe('optional room presentation ownership', () => {
       expect(daylight.light.intensity).toBe(0); expect(daylight.ambient.intensity).toBe(0);
       daylight.setSettings(lit({ ambientNight: .25 })); daylight.update(0, target);
       expect(daylight.ambient.intensity).toBeCloseTo(2.1 * .25, 12);
-      daylight.setSettings({ ...DEFAULT_LIGHTING_SETTINGS }); daylight.update(TICKS_PER_DAY / 2, target);
+      daylight.setSettings({ ...DEFAULT_LIGHTING_SETTINGS, ambientEnabled: false }); daylight.update(TICKS_PER_DAY / 2, target);
       expect(daylight.ambient.intensity).toBe(0);
     } finally { daylight.dispose(); }
   });

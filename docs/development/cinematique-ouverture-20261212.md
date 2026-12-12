@@ -96,12 +96,12 @@ Limites :
 
 ## Ambiance réglable et vol stabilisé (12 décembre, tard)
 
-- **Ambiance, désactivée par défaut.** C'est la lumière douce répandue partout en plus des deux globes. Options, section Éclairage : un interrupteur « Ambiance » et trois curseurs, grisés tant qu'elle est éteinte :
+- **Ambiance réglable, activée par défaut** (Saf l'a d'abord voulue désactivée, puis active par défaut le même soir). C'est la lumière douce répandue partout en plus des deux globes. Options, section Éclairage : un interrupteur « Ambiance » et trois curseurs, grisés tant qu'elle est éteinte :
   - intensité, de 0 à 300 % ;
   - part gardée la nuit, 50 % par défaut, l'ancien rapport fixe ;
   - teinte, de -100 % (froide) à +100 % (chaude).
   
-  Éteinte, seuls le soleil et la lune éclairent la carte et la chambre, avec ou sans cinématique, chambre affichée ou non. Une préférence enregistrée avant l'interrupteur se lit « éteinte » et garde ses intensités. Les lumières restent dans la scène à intensité nulle : basculer ne recompile aucun shader. Mêmes contrôles dans le menu HTML de secours et le panneau HTML du jeu.
+  Éteinte, seuls le soleil et la lune éclairent la carte et la chambre, avec ou sans cinématique, chambre affichée ou non. Une préférence enregistrée avant l'interrupteur garde l'ambiance allumée et ses intensités. Les lumières restent dans la scène à intensité nulle : basculer ne recompile aucun shader. Mêmes contrôles dans le menu HTML de secours et le panneau HTML du jeu.
 - **Vol sans turbulences.** Altitude constante, 11 unités, jusqu'à la montée, sans roulis. Le regard suit le cap pris loin devant, à un angle fixe sous l'horizon.
 - **Contrôles.** Typage ; tests de l'éclairage, de la chambre, des préférences et des options, et de la cinématique. Pas de capture : Saf juge le rendu.
 - **Publication.** Commit `8babd5a24`, publié le 12 décembre au soir : déploiement `ecab8352`, 80 contrôles sans écart. Deux fichiers d'une autre session, partis par erreur dans ce commit, ont été retirés par `c64f44570`.

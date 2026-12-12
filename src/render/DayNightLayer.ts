@@ -197,7 +197,7 @@ export class DayNightLayer {
       const target = tint > 0 ? warmAmbientTint : coldAmbientTint, k = Math.min(1, Math.abs(tint)) * AMBIENT_TINT.reach;
       this.ambient.color.lerp(target, k); this.ambient.groundColor.lerp(target, k);
     }
-    // The player's ambiance (off by default): 2.1 at full day, its night share at night.
+    // The player's ambiance (on by default): 2.1 at full day, its night share at night.
     this.ambient.intensity = 2.1 * ambientLevel(this.lightingSettings, s.daylight);
     const isSun = s.y >= 0;
     this.light.color.copy(isSun ? sunColor : moonColor);

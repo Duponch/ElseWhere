@@ -11,7 +11,7 @@ import { WORLD_SCALE } from '../src/world/scale';
 const sample = (tick: number): DaylightSample => sampleDaylight(tick,
   { x: 0, y: 0, z: 0, daylight: 0, warmth: 0, sunlight: 0, moonlight: 0 });
 const sunPos = new Vector3(90, 85, -35), moonPos = new Vector3(175, 78, -30);
-/** The ambiance is off by default (Saf, 12 December); these controls switch it on. */
+/** Settings with the ambiance on, as by default (Saf, 12 December). */
 const lit = (patch: Partial<LightingSettings> = {}): LightingSettings => ({ ...DEFAULT_LIGHTING_SETTINGS, ambientEnabled: true, ...patch });
 
 test('each scene receives two physical globes and one unshadowed hemisphere; the shared projection stays off-scene', () => {
@@ -93,10 +93,13 @@ test('noon remains brighter than the early sunlight plateau, with bounded centra
   } finally { lighting.dispose(); }
 });
 
-test('the ambiance is off by default: the two globes alone light both scenes, its lights stay at zero', () => {
+test('the ambiance is on by default; switched off, the two globes alone light both scenes, its lights stay at zero', () => {
   const lighting = new RoomLighting(), game = new Scene(), room = new Scene();
   try {
     lighting.attach(game, room); lighting.configure(250, 250);
+    lighting.sync(sunPos, moonPos, sample(TICKS_PER_DAY / 2), 250);
+    expect(lighting.ambient.intensity).toBeCloseTo(1.65, 12);
+    lighting.setSettings(lit({ ambientEnabled: false }));
     for (const tick of [0, TICKS_PER_DAY / 4, TICKS_PER_DAY / 2]) {
       lighting.sync(sunPos, moonPos, sample(tick), 250);
       expect(lighting.ambient.intensity).toBe(0); expect(lighting.roomAmbient.intensity).toBe(0);
@@ -109,7 +112,7 @@ test('the ambiance is off by default: the two globes alone light both scenes, it
     expect(lighting.version).toBe(version + 1);
     expect(game.children).toEqual([lighting.sun, lighting.moon, lighting.ambient]);
     expect(room.children).toEqual([lighting.roomSun, lighting.roomMoon, lighting.roomAmbient]);
-    lighting.setSettings({ ...DEFAULT_LIGHTING_SETTINGS, ambient: 3 });
+    lighting.setSettings({ ...DEFAULT_LIGHTING_SETTINGS, ambientEnabled: false, ambient: 3 });
     expect(lighting.ambient.intensity).toBe(0); expect(lighting.roomAmbient.intensity).toBe(0);
   } finally { lighting.dispose(); }
 });

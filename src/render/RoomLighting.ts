@@ -28,7 +28,7 @@ const SIGNS = [-1, 1] as const;
 type ShadowWithNode = PointLight['shadow'] & { shadowNode: ReturnType<typeof shadow> };
 
 /** Two physical emitters, the globes, and a soft shared hemisphere, the ambiance, in the room
- * and game. The ambiance is a player preference, off by default: its light stays in the scene
+ * and game. The ambiance is a player preference, on by default; switched off, its light stays in the scene
  * at intensity zero, so switching it never changes the light set or the shaders. The off-scene spot
  * supplies only their common shadow projection, never additional irradiance.
  * Local gameplay lamps remain in EnvironmentLighting's derived texture. */

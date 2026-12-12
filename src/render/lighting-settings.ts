@@ -1,7 +1,7 @@
 /** Browser presentation preferences of the scene lights (never saved in a colony).
  * The two globes, sun and moon, are the physical emitters. The ambiance is the soft
- * hemisphere fill added everywhere on top of them; Saf (12 December) wants it off by
- * default and left to the player: switch, intensity, share kept at night and tint. */
+ * hemisphere fill added everywhere on top of them; Saf (12 December) leaves it to the
+ * player, on by default: switch, intensity, share kept at night and tint. */
 export interface LightingSettings {
   sun: number;
   moon: number;
@@ -30,7 +30,7 @@ export interface LightingRangeControl {
 
 export const LIGHTING_PREFERENCE_KEY = 'lisiere.presentation.lighting.v1';
 export const DEFAULT_LIGHTING_SETTINGS: Readonly<LightingSettings> = Object.freeze({
-  sun: 1, moon: 1, ambientEnabled: false, ambient: 1, ambientNight: .5, ambientTint: 0,
+  sun: 1, moon: 1, ambientEnabled: true, ambient: 1, ambientNight: .5, ambientTint: 0,
 });
 export const LIGHTING_AMBIENT_TOGGLE = Object.freeze({
   key: 'ambientEnabled' as const, label: 'Ambiance',
@@ -49,7 +49,7 @@ const RANGE_LIMITS: Readonly<Record<LightingRangeKey, readonly [number, number]>
 });
 
 /** Browser presentation only. Missing or invalid fields use their own default, so a
- * preference stored before the switch existed reads as "ambiance off". */
+ * preference stored before the switch existed keeps its ambiance on. */
 export function parseLightingSettings(value: unknown): LightingSettings {
   if (typeof value === 'string') {
     try { value = JSON.parse(value); } catch { return { ...DEFAULT_LIGHTING_SETTINGS }; }

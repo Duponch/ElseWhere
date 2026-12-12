@@ -4,21 +4,21 @@ import {
   parseLightingSettings, sameLightingSettings,
 } from '../src/render/lighting-settings';
 
-const DEFAULTS = { sun: 1, moon: 1, ambientEnabled: false, ambient: 1, ambientNight: .5, ambientTint: 0 };
+const DEFAULTS = { sun: 1, moon: 1, ambientEnabled: true, ambient: 1, ambientNight: .5, ambientTint: 0 };
 
 describe('independent browser lighting preferences', () => {
-  it('uses fresh defaults for absent, invalid or non-object JSON, with the ambiance switched off', () => {
+  it('uses fresh defaults for absent, invalid or non-object JSON, with the ambiance switched on', () => {
     expect(LIGHTING_PREFERENCE_KEY).toBe('lisiere.presentation.lighting.v1');
     expect(DEFAULT_LIGHTING_SETTINGS).toEqual(DEFAULTS);
     for (const value of [undefined, null, '', '{bad', 'null', '[]', '3', 'true', [], 0, true]) {
       expect(parseLightingSettings(value)).toEqual(DEFAULTS);
     }
-    const parsed = parseLightingSettings(null); parsed.sun = 0; parsed.ambientEnabled = true;
+    const parsed = parseLightingSettings(null); parsed.sun = 0; parsed.ambientEnabled = false;
     expect(DEFAULT_LIGHTING_SETTINGS.sun).toBe(1); expect(parseLightingSettings(null).sun).toBe(1);
-    expect(DEFAULT_LIGHTING_SETTINGS.ambientEnabled).toBe(false);
+    expect(DEFAULT_LIGHTING_SETTINGS.ambientEnabled).toBe(true);
   });
 
-  it('reads a preference stored before the switch existed as "ambiance off", keeping its intensities', () => {
+  it('reads a preference stored before the switch existed with the ambiance on, keeping its intensities', () => {
     expect(parseLightingSettings('{"sun":0.5,"moon":2,"ambient":1.5}')).toEqual({ ...DEFAULTS, sun: .5, moon: 2, ambient: 1.5 });
   });
 
@@ -35,6 +35,7 @@ describe('independent browser lighting preferences', () => {
     expect(parseLightingSettings({ sun: NaN, moon: Infinity, ambient: -Infinity, ambientNight: NaN })).toEqual(DEFAULTS);
     expect(parseLightingSettings({ sun: '0', moon: false, ambient: null, ambientEnabled: 'true', ambientTint: '1' })).toEqual(DEFAULTS);
     expect(parseLightingSettings({ ambientEnabled: 1 })).toEqual(DEFAULTS);
+    expect(parseLightingSettings({ ambientEnabled: false })).toEqual({ ...DEFAULTS, ambientEnabled: false });
     expect(parseLightingSettings('{"moon":0,"ambient":2,"ambientEnabled":true}')).toEqual({ ...DEFAULTS, moon: 0, ambient: 2, ambientEnabled: true });
   });
 
@@ -45,13 +46,14 @@ describe('independent browser lighting preferences', () => {
   });
 
   it('compares every field', () => {
-    for (const patch of [{ sun: 0 }, { moon: 0 }, { ambientEnabled: true }, { ambient: 2 }, { ambientNight: .1 }, { ambientTint: .1 }])
+    for (const patch of [{ sun: 0 }, { moon: 0 }, { ambientEnabled: false }, { ambient: 2 }, { ambientNight: .1 }, { ambientTint: .1 }])
       expect(sameLightingSettings(DEFAULTS, { ...DEFAULTS, ...patch })).toBe(false);
     expect(sameLightingSettings(DEFAULTS, { ...DEFAULTS })).toBe(true);
   });
 
   it('derives the ambiance level from the switch, the daytime intensity and the night share', () => {
-    expect(ambientLevel(DEFAULTS, 1)).toBe(0); expect(ambientLevel({ ...DEFAULTS, ambient: 3 }, 0)).toBe(0);
+    const off = { ...DEFAULTS, ambientEnabled: false };
+    expect(ambientLevel(off, 1)).toBe(0); expect(ambientLevel({ ...off, ambient: 3 }, 0)).toBe(0);
     const on = { ...DEFAULTS, ambientEnabled: true };
     expect(ambientLevel(on, 1)).toBe(1); expect(ambientLevel(on, 0)).toBe(.5); expect(ambientLevel(on, .5)).toBe(.75);
     expect(ambientLevel({ ...on, ambient: 2, ambientNight: 0 }, 0)).toBe(0);
