@@ -32,14 +32,14 @@ test('the inert chance is Rand.ChanceSeeded(0.008) on the int32 mix of building,
 
 test('TrashJob draws v1, v2 then the 450..500 interval in Core order',()=>{
  const draws=(values:number[])=>{let i=0;return {next:()=>values[i++]!,used:()=>i};};
- const human={equipmentTracker:true,destroyerVerb:false,canIgnite:true};
+ const human={equipmentTracker:true,destroyerVerb:false as const,canIgnite:true};
  const furniture={plant:false,flammableNow:true,burning:false,door:false,inert:false};
  let d=draws([.1,.2,0]);
  expect(trashJob581(d.next,furniture,human,false)).toEqual({act:'ignite',interval:450});expect(d.used()).toBe(3);
  d=draws([.1,.5,.999]);
  expect(trashJob581(d.next,furniture,human,false)).toEqual({act:'melee',interval:500});
  d=draws([.6,.5]);
- expect(trashJob581(d.next,furniture,{...human,destroyerVerb:true},false)).toEqual({act:'demolish',interval:475});expect(d.used()).toBe(2);
+ expect(trashJob581(d.next,furniture,{...human,destroyerVerb:'demolish' as const},false)).toEqual({act:'demolish',interval:475});expect(d.used()).toBe(2);
  d=draws([.9,.9]);
  expect(trashJob581(d.next,{...furniture,inert:true},human,false)).toBeNull();expect(d.used()).toBe(2);
  d=draws([.9,.9,0]);
@@ -49,7 +49,7 @@ test('TrashJob draws v1, v2 then the 450..500 interval in Core order',()=>{
  d=draws([.9,.1,0]);
  expect(trashJob581(d.next,{...furniture,flammableNow:false},human,false)?.act).toBe('melee');
  d=draws([.1,0]);
- expect(trashJob581(d.next,furniture,{equipmentTracker:false,destroyerVerb:false,canIgnite:true},false)?.act).toBe('ignite');expect(d.used()).toBe(2);
+ expect(trashJob581(d.next,furniture,{equipmentTracker:false,destroyerVerb:false as const,canIgnite:true},false)?.act).toBe('ignite');expect(d.used()).toBe(2);
  d=draws([0]);
  expect(trashJob581(d.next,{plant:true,flammableNow:true,burning:false,door:false,inert:false},human,false)).toEqual({act:'ignite',interval:450});expect(d.used()).toBe(1);
 });
@@ -64,7 +64,7 @@ import {stepWorld} from '../src/sim/engine.ts';
 import {isColonist} from '../src/sim/affiliation.ts';
 import {fixtureBuilding} from './scenarios/deconstruction.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
-import type {StructureKind} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type StructureKind} from '../src/sim/types.ts';
 
 const setVersion=(x:World,v:number)=>{(x as {schemaVersion:number}).schemaVersion=v;};
 function clearCell(w:World,x:number,z:number):void {
@@ -94,7 +94,7 @@ function sealedColony(version:number,outside:StructureKind,material:'wood'|'stee
 }
 
 test('581: a raider with no enemy in sight trashes a colony building anywhere before walking to the colonists',()=>{
- const {w,raider,target}=sealedColony(581,'table-square','wood');
+ const {w,raider,target}=sealedColony(SCHEMA_VERSION,'table-square','wood');
  const seen=new Set<string>();let firstJob:string|undefined,resumed=false;
  for(let i=0;i<1500&&raider.state!=='dead';i++){
   stepWorld(w);
@@ -122,7 +122,7 @@ test('580: the same raider never trashes; it breaches the room from the outside'
 });
 
 test('581: a lone raider destroys the ship sensors of a besieged colony',()=>{
- const {w,raider,target}=sealedColony(581,'ship-sensors','steel',{power:{on:false,parentId:null}});
+ const {w,raider,target}=sealedColony(SCHEMA_VERSION,'ship-sensors','steel',{power:{on:false,parentId:null}});
  let held=false;
  for(let i=0;i<3000&&raider.state!=='dead';i++){
   stepWorld(w);
@@ -136,7 +136,7 @@ test('581: a lone raider destroys the ship sensors of a besieged colony',()=>{
 });
 
 test('a trash job is refused at 580 and its shape is strict at 581',()=>{
- const {w,raider,target}=sealedColony(581,'table-square','wood');
+ const {w,raider,target}=sealedColony(SCHEMA_VERSION,'table-square','wood');
  for(let i=0;i<400&&!raider.raid?.trash581;i++)stepWorld(w);
  expect(raider.raid?.trash581).toBeDefined();
  expect(validateWorld(w)).toEqual([]);
@@ -151,7 +151,7 @@ test('a trash job is refused at 580 and its shape is strict at 581',()=>{
 });
 
 test('EnemiesAreNearby(pawn, 25): walled-in colonists are never near; an opened room or a player turret within 25 regions is',()=>{
- const {w,raider}=sealedColony(581,'table-square','wood');
+ const {w,raider}=sealedColony(SCHEMA_VERSION,'table-square','wood');
  const near=()=>enemiesAreNearby581(w,raider,blockedCells(w));
  // From the far edge, and right outside the sealed room: not near.
  expect(near()).toBe(false);
@@ -179,7 +179,7 @@ import {advanceFurniture} from '../src/sim/furniture-transfer.ts';
 import {footprintCells} from '../src/sim/definitions.ts';
 
 test('a raid withdrawal ends the trash job (Lord toil change): the save stays valid',()=>{
- const {w,raider}=sealedColony(581,'ship-sensors','steel',{power:{on:false,parentId:null}});
+ const {w,raider}=sealedColony(SCHEMA_VERSION,'ship-sensors','steel',{power:{on:false,parentId:null}});
  for(let i=0;i<400&&!raider.raid?.trash581;i++)stepWorld(w);
  expect(raider.raid?.trash581).toBeDefined();
  const group=w.raids!.active!;expect(group.members).toContain(raider.id);
@@ -195,7 +195,7 @@ test('a raid withdrawal ends the trash job (Lord toil change): the save stays va
 });
 
 test('a melee trash job in contact still reacts to damage and expires: the order drops, the duty is thought again after the recovery',()=>{
- const {w,raider,target}=sealedColony(581,'ship-sensors','steel',{power:{on:false,parentId:null}});
+ const {w,raider,target}=sealedColony(SCHEMA_VERSION,'ship-sensors','steel',{power:{on:false,parentId:null}});
  let i=0;
  for(;i<2000&&!(raider.raid?.trash581?.targetId===target.id&&raider.melee?.strike);i++)stepWorld(w);
  expect(raider.melee?.strike).toBeTruthy();
@@ -221,7 +221,7 @@ test('a melee trash job in contact still reacts to damage and expires: the order
 });
 
 test('uninstalling the building a raider is hitting ends the trash job at once (DeSpawn)',()=>{
- const {w,raider,target}=sealedColony(581,'table-square','steel');
+ const {w,raider,target}=sealedColony(SCHEMA_VERSION,'table-square','steel');
  startTrash581(w,raider,{targetId:target.id,giver:'distant',act:'melee',interval:475});
  expect(raider.melee?.order?.auto).toBe('trash581');
  expect(applyCommand(w,{type:'designate',kind:'uninstall',x:target.x,z:target.z}).ok).toBe(true);

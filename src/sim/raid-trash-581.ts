@@ -9,7 +9,7 @@ import {isCrop} from './plants.ts';
 import {captureStructureNavigation,structureById} from './structure-navigation.ts';
 import {closestCell368,igniteRoute368,isBurning368,staticFireCells368,targetCells368,touches368} from './fire-spree-368.ts';
 import {fireTouch} from './firefighting.ts';
-import {canStep,canStopAt,hasReachableCell} from './pathfinding.ts';
+import {canStep,canStopAt,hasReachableCell,routeToCell} from './pathfinding.ts';
 import {isRoofed} from './roof-rules.ts';
 import {weatherRainRate} from './weather.ts';
 import {clearShotSegment,type ShotGrid} from './combat-space.ts';
@@ -36,6 +36,7 @@ import {startFire} from './fire.ts';
 import {IGNITE_COOLDOWN_CORE_368,IGNITE_FIRE_SIZE_368,IGNITE_WARMUP_CORE_368} from './pyromaniac-368.ts';
 import {aimedWarmup361} from './shooting-traits-361.ts';
 import {aimingDelayFactor361} from './traits.ts';
+import {TURRET_KINDS_582,castPosition582,emitStructureThrow582,grenadesInHand582,structureThrow582,throwVerb582} from './grenade-trash-582.ts';
 import type {CandidateAccess} from './navigation-types.ts';
 import type {NavigationGrid,SearchBudget} from './work-planner.ts';
 import type {LightReader} from './light-environment.ts';
@@ -48,6 +49,9 @@ import type {Cell,Pawn,Resource,Structure,World} from './types.ts';
  * the act a trash job chooses. Before 581 raiders never trash. */
 export const RAID_TRASH_SCHEMA_581=581;
 export const raidTrash581=(version:unknown):boolean=>Number(version)>=RAID_TRASH_SCHEMA_581;
+/** Schema 582: Pawn_JobTracker's expiry and damage checks need no search
+ * budget (only the think they ask for does), and run while stunned. */
+export const trashTracker582=(version:unknown):boolean=>Number(version)>=582;
 
 /** Core isInert (building properties): doors, walls, fences, columns,
  * sandbags, barricades, the pen marker, conduits and graves. */
@@ -86,7 +90,8 @@ export function inertTrashChance581(buildingId:number,pawnId:number,hourOfDay:nu
 /** Thing.FlammableNow for a building: flammability at least 0.01. */
 export const flammableBuilding581=(s:Structure):boolean=>structureFlammability(s)>=.01;
 
-export type TrashAct581='melee'|'demolish'|'ignite';
+/** 'throw' (schema 582): a frag grenade thrown at the building. */
+export type TrashAct581='melee'|'demolish'|'ignite'|'throw';
 export type TrashTarget581={
  /** a sown plant (not a building) */
  plant:boolean;
@@ -98,9 +103,10 @@ export type TrashTarget581={
 export type Trasher581={
  /** Core pawn.equipment != null: humanlike and mechanoid pawns */
  equipmentTracker:boolean;
- /** an equipped verb with ai_IsBuildingDestroyer that Elsewhere can use on a
-  * building (the breach axe's Demolish tool) */
- destroyerVerb:boolean;
+ /** the first equipped verb with ai_IsBuildingDestroyer that Elsewhere can
+  * use on a building: the breach axe's Demolish tool, or (schema 582) the
+  * frag grenade thrown at it */
+ destroyerVerb:false|'demolish'|'throw';
  /** Core IgniteVerb usable: intelligence ToolUser or more, not a mechanoid */
  canIgnite:boolean;
 };
@@ -113,7 +119,7 @@ export function trashJob581(next:()=>number,target:TrashTarget581,pawn:Trasher58
  let act:TrashAct581|undefined;
  if(target.plant){if(target.flammableNow)act='ignite';}
  else {
-  if(pawn.equipmentTracker&&next()<.7&&pawn.destroyerVerb)act='demolish';
+  if(pawn.equipmentTracker&&next()<.7&&pawn.destroyerVerb)act=pawn.destroyerVerb;
   if(act===undefined){
    if(next()<.35&&pawn.canIgnite&&target.flammableNow&&!target.burning&&!target.door)act='ignite';
    else if(target.inert&&!allowPunchingInert)return null;
@@ -131,7 +137,9 @@ export function trashJob581(next:()=>number,target:TrashTarget581,pawn:Trasher58
 export type TrashGiver581='close'|'distant'|'distant-inert';
 /** The trash job a raider holds. A melee or demolish job also holds the
  * structure melee order {auto:'trash581'}; an ignite job walks, warms up,
- * starts the fire and waits its cooldown here (JobDriver_Ignite). */
+ * starts the fire and waits its cooldown here (JobDriver_Ignite); a throw job
+ * (582) walks to its cast position, warms up, throws and waits its cooldown
+ * here (JobDriver_CastVerbOnce). */
 export interface RaidTrash581 {
  targetId:number;
  /** the target is a sown plant (a resource), only ever ignited */
@@ -148,12 +156,15 @@ export interface RaidTrash581 {
   * dropped and the next decision thinks the duty again, keeping this job if
   * the think gives the same one */
  due?:true;
- /** ignite: the warmup end, then (cast) the cooldown end */
+ /** ignite and throw: the warmup end, then (cast) the cooldown end */
  stanceCore?:number;
  cast?:true;
+ /** throw (582): the cast position chosen once when the walk started
+  * (Toils_Combat.GotoCastPosition) */
+ post?:Cell;
 }
 export const TRASH_GIVERS_581:readonly TrashGiver581[]=['close','distant','distant-inert'];
-export const TRASH_ACTS_581:readonly TrashAct581[]=['melee','demolish','ignite'];
+export const TRASH_ACTS_581:readonly TrashAct581[]=['melee','demolish','ignite','throw'];
 /** JobGiver_AITrashColonyClose: CellRect.CenteredOn(pawn, 5), 35 random cells. */
 const CLOSE_RADIUS=5,CLOSE_TRIES=35,DISTANT_TRIES=75;
 /** Pawn_JobTracker.Notify_DamageTaken: at most one override check per 180 ticks. */
@@ -163,11 +174,15 @@ export const TRASH_DAMAGE_CHECK_CORE_581=180;
 const ENEMIES_NEARBY_REGIONS_581=25;
 
 const EMPTY_581:ReadonlySet<number>=new Set();
+/** Schema 582: a mechanoid has an equipment tracker (every Core mech race is a
+ * ToolUser), no building-destroyer verb in Elsewhere (no termite) and no
+ * ignite verb (Pawn_NativeVerbs skips mechanoids). */
+export const MECH_TRASHER_582:Trasher581={equipmentTracker:true,destroyerVerb:false,canIgnite:false};
 /** A pawn's trash capabilities, read once per think. */
 function trasher581(w:World,p:Pawn):Trasher581 {
  return {
   equipmentTracker:true,
-  destroyerVerb:meleeTools(w,p).some(t=>isBreachAxeTool402(t.id)&&t.id.endsWith('-demolish')),
+  destroyerVerb:grenadesInHand582(w,p)?'throw':meleeTools(w,p).some(t=>isBreachAxeTool402(t.id)&&t.id.endsWith('-demolish'))?'demolish':false,
   canIgnite:true,
  };
 }
@@ -184,7 +199,7 @@ function flammableNow581(w:World,t:FireTarget):boolean {
  return new FireContent(w,at).targets(at).some(x=>x.value===t.value);
 }
 /** TrashUtility.CanTrash: reachable by touch, not burning. */
-interface TrashContext581 {w:World;p:Pawn;now:number;hour:number;access:()=>CandidateAccess;fires:()=>ReadonlySet<number>;trasher:Trasher581;next:()=>number}
+interface TrashContext581 {w:World;actor:Cell&{id:number};now:number;hour:number;access:()=>CandidateAccess;fires:()=>ReadonlySet<number>;trasher:Trasher581;next:()=>number}
 function canTrash581(c:TrashContext581,t:FireTarget):boolean {
  if(isBurning368(c.w,t,c.fires()))return false;
  const reach=c.access(),cells=targetCells368(c.w,t),w=c.w;
@@ -197,7 +212,7 @@ function canTrash581(c:TrashContext581,t:FireTarget):boolean {
 /** TrashUtility.ShouldTrashBuilding(pawn, b, attackAllInert). */
 function shouldTrashBuilding581(c:TrashContext581,s:Structure,attackAllInert:boolean):boolean {
  if(!trashableBuilding581(c.w,s))return false;
- if(isInertBuilding581(s)&&!attackAllInert&&!inertTrashChance581(s.id,c.p.id,c.hour))return false;
+ if(isInertBuilding581(s)&&!attackAllInert&&!inertTrashChance581(s.id,c.actor.id,c.hour))return false;
  return canTrash581(c,{kind:'structure',value:s});
 }
 /** TrashUtility.ShouldTrashPlant: a sown plant (not a tree), flammable now,
@@ -223,7 +238,7 @@ function choice581(c:TrashContext581,t:FireTarget,giver:TrashGiver581,allowPunch
  * square on the pawn (not clipped), each read for its edifice then, as the
  * pawn can ignite, its plant, both in line of sight. */
 function trashColonyClose581(c:TrashContext581):TrashChoice581|null {
- const {w,p}=c,minX=p.x-CLOSE_RADIUS,minZ=p.z-CLOSE_RADIUS,span=2*CLOSE_RADIUS+1;
+ const {w,actor:p}=c,minX=p.x-CLOSE_RADIUS,minZ=p.z-CLOSE_RADIUS,span=2*CLOSE_RADIUS+1;
  let grid:ShotGrid|undefined;const sight=(cell:Cell)=>clearShotSegment(grid??=captureWorldShotGrid(w,{minX:p.x-CLOSE_RADIUS-1,minZ:p.z-CLOSE_RADIUS-1,maxX:p.x+CLOSE_RADIUS+1,maxZ:p.z+CLOSE_RADIUS+1}),p,cell);
  const geometry=captureStructureNavigation(w);
  for(let i=0;i<CLOSE_TRIES;i++){
@@ -258,24 +273,29 @@ function trashBuildingsDistant581(c:TrashContext581,attackAllInert:boolean):Tras
  * AssaultColony: close then distant (`inert`: the attackAllInert pass that
  * follows JobGiver_AIGotoNearestHostile). The reach is computed lazily, once. */
 export function thinkTrash581(w:World,p:Pawn,stage:'close-distant'|'distant-inert',access:()=>CandidateAccess):TrashChoice581|null {
+ return thinkTrashFor582(w,p,trasher581(w,p),stage,access);
+}
+/** The same think for any actor (schema 582: a mechanoid) with its trasher. */
+export function thinkTrashFor582(w:World,actor:Cell&{id:number},trasher:Trasher581,stage:'close-distant'|'distant-inert',access:()=>CandidateAccess):TrashChoice581|null {
  let fires:ReadonlySet<number>|undefined;
- const c:TrashContext581={w,p,now:w.tick*10,hour:hourOfDay(calendarTick(w)),access,fires:()=>fires??=staticFireCells368(w),trasher:trasher581(w,p),next:()=>healthRandom(w)};
+ const c:TrashContext581={w,actor,now:w.tick*10,hour:hourOfDay(calendarTick(w)),access,fires:()=>fires??=staticFireCells368(w),trasher,next:()=>healthRandom(w)};
  if(stage==='distant-inert')return trashBuildingsDistant581(c,true);
  return trashColonyClose581(c)??trashBuildingsDistant581(c,false);
 }
 /** A lazily computed reach shared by one think. */
-export function lazyAccess581(w:World,p:Pawn,getBlocked:NavigationGrid):()=>CandidateAccess {
+export function lazyAccess581(w:World,p:Cell&{id:number},getBlocked:NavigationGrid):()=>CandidateAccess {
  let access:CandidateAccess|undefined;return ()=>access??=candidateAccess(w,p,getBlocked(),EMPTY_581);
 }
 /** The same job (def, target and giver): Pawn_JobTracker keeps it. */
 export const sameTrashJob581=(job:RaidTrash581,choice:TrashChoice581):boolean=>
  job.targetId===choice.targetId&&!!job.plant===!!choice.plant&&job.giver===choice.giver&&job.act===choice.act;
 /** Starts a trash job: a melee or demolish job holds a structure melee order. */
+const ownStance581=(act:TrashAct581):boolean=>act==='ignite'||act==='throw';
 export function startTrash581(w:World,p:Pawn,choice:TrashChoice581):void {
  const r=p.raid!;
  r.trash581={targetId:choice.targetId,...(choice.plant?{plant:true as const}:{}),giver:choice.giver,act:choice.act,startCore:w.tick*10,interval:choice.interval};
  delete p.tactics;cancelShooting(p);p.path=[];r.goal=null;
- if(choice.act==='ignite'){if(p.melee?.order)cancelMelee(p);}
+ if(ownStance581(choice.act)){if(p.melee?.order)cancelMelee(p);}
  else p.melee={order:{targetId:choice.targetId,startedDowned:false,structure:true,auto:'trash581'},strike:p.melee?.strike??null};
 }
 /** Ends the trash job (and its melee order), keeping a committed edge or a
@@ -286,7 +306,6 @@ export function endTrash581(p:Pawn):void {
  delete r.trash581;p.path=[];r.goal=null;
 }
 /** Building_Turret is an IAttackTarget (ThingRequestGroup.AttackTarget). */
-const ATTACK_TARGET_TURRETS_581=['mini-turret','autocannon-turret','uranium-slug-turret','rocket-swarm-turret','foam-turret','mortar'] as const;
 /** PawnUtility.EnemiesAreNearby(pawn, regions): a breadth-first traversal of
  * the regions the pawn may enter (its own door verdicts, TraverseParms.For
  * (pawn)), at most `regions` regions that are not doors, finds a spawned
@@ -295,15 +314,28 @@ const ATTACK_TARGET_TURRETS_581=['mini-turret','autocannon-turret','uranium-slug
  * regions it touches. A colonist walled in a room the raider cannot enter is
  * not near, whatever the distance. */
 export function enemiesAreNearby581(w:World,p:Pawn,grid:Uint8Array,regions=ENEMIES_NEARBY_REGIONS_581):boolean {
+ return enemiesNear582(w,p,grid,regions,{
+  pawn:q=>q!==p&&hostileTarget(p,q,w),animal:a=>hostileTarget(p,a,w),mech:m=>hostileTarget(p,m,w),turrets:!!p.raid&&!p.prisoner});
+}
+/** Which spawned attack targets are hostile to the actor (Thing.HostileTo). */
+export interface EnemyFilter582 {
+ pawn(q:Pawn):boolean;
+ animal(a:import('./wildlife-state.ts').WildAnimal):boolean;
+ mech(m:import('./mechanoid-state.ts').Mechanoid):boolean;
+ /** the player's turrets are hostile to the actor */
+ turrets:boolean;
+}
+/** EnemiesAreNearby for any actor (schema 582: a mechanoid). */
+export function enemiesNear582(w:World,p:Cell&{id:number},grid:Uint8Array,regions:number,hostile:EnemyFilter582):boolean {
  const map=regionMapFor(w,grid),width=w.width,size=map.regionOf.length,doors=new Map<number,0|1>();
  actorObstacleWrites(w,p,(index,value)=>{const r=index>=0&&index<size?map.regionOf[index]!:-1;if(r>=0&&map.doorCell[r]===index)doors.set(index,value);});
  const traversal=regionTraversal(map,p.z*width+p.x,r=>{const cell=map.doorCell[r]!;return cell<0||(doors.get(cell)??map.grid[cell])===0;});
  const reached=(cells:Iterable<number>)=>regionSearchKey(map,traversal,cells,regions)<Infinity;
  const own=(q:Cell)=>[Math.round(q.z)*width+Math.round(q.x)];
- for(const q of w.pawns)if(q!==p&&q.state!=='dead'&&!carrierOf(w,q.id)&&hostileTarget(p,q,w)&&reached(own(q)))return true;
- for(const a of w.wildlife?.animals??[])if(a.state!=='dead'&&!carrierOf(w,a.id)&&hostileTarget(p,a,w)&&reached(own(a)))return true;
- for(const m of w.mechanoids??[])if(m.state!=='dead'&&!m.health?.death&&m.shipCryptosleepHeldAt277===undefined&&hostileTarget(p,m,w)&&reached(own(m)))return true;
- if(p.raid&&!p.prisoner)for(const kind of ATTACK_TARGET_TURRETS_581)for(const s of structuresOfKind(w,kind)){
+ for(const q of w.pawns)if(q.state!=='dead'&&!carrierOf(w,q.id)&&hostile.pawn(q)&&reached(own(q)))return true;
+ for(const a of w.wildlife?.animals??[])if(a.state!=='dead'&&!carrierOf(w,a.id)&&hostile.animal(a)&&reached(own(a)))return true;
+ for(const m of w.mechanoids??[])if(m!==p&&m.state!=='dead'&&!m.health?.death&&m.shipCryptosleepHeldAt277===undefined&&hostile.mech(m)&&reached(own(m)))return true;
+ if(hostile.turrets)for(const kind of TURRET_KINDS_582)for(const s of structuresOfKind(w,kind)){
   if(!playerStructure581(w,s))continue;
   // An impassable building is listed in the regions around its rectangle.
   const cells:number[]=[];
@@ -333,6 +365,14 @@ export function markTrashDue581(p:Pawn):void {
  * applied) and the caller thinks again. */
 export function advanceTrash581(w:World,p:Pawn,getBlocked:NavigationGrid,budget:SearchBudget,getLight:LightReader):boolean {
  const r=p.raid!,job=r.trash581;if(!job)return false;
+ if(ownStance581(job.act)&&job.cast&&trashTracker582(w.schemaVersion)){
+  // Stance_Cooldown: CancelBusyStanceSoft (a failed or ended job) keeps it;
+  // the job ends with it, even when its target is gone (582).
+  p.path=[];r.goal=null;p.state='idle';
+  if(w.tick*10>=job.stanceCore!){endTrash581(p);return false;}
+  return true;
+ }
+ if(job.act==='throw')return advanceThrow582(w,p,job,getBlocked,budget,getLight);
  if(job.act!=='ignite'){
   const order=p.melee?.order;
   if(!order||order.auto!=='trash581'||order.targetId!==job.targetId||!order.structure){endTrash581(p);return false;}
@@ -383,5 +423,65 @@ export function advanceTrash581(w:World,p:Pawn,getBlocked:NavigationGrid,budget:
 /** CheckForJobOverride found the same job: Pawn_JobTracker keeps it as it was. */
 export function keepTrash581(p:Pawn,job:RaidTrash581):void {
  const r=p.raid!;r.trash581=job;
- if(job.act!=='ignite')p.melee={order:{targetId:job.targetId,startedDowned:false,structure:true,auto:'trash581'},strike:p.melee?.strike??null};
+ if(!ownStance581(job.act))p.melee={order:{targetId:job.targetId,startedDowned:false,structure:true,auto:'trash581'},strike:p.melee?.strike??null};
+}
+/** Schema 582: the busy stance of an ignite or a throw (its warmup, then its
+ * cooldown) outlives a job override, for CheckForJobOverride starts the next
+ * job with cancelBusyStances false: the warmup still casts, and a due think
+ * waits for the end of the cooldown. */
+export function trashStanceBusy582(w:World,p:Pawn):boolean {
+ const job=p.raid?.trash581;
+ return !!job&&trashTracker582(w.schemaVersion)&&ownStance581(job.act)&&job.stanceCore!==undefined&&(!job.cast||w.tick*10<job.stanceCore);
+}
+/** JobDriver_CastVerbOnce for a frag grenade (schema 582). GotoCastPosition
+ * finds the post once (the job ends when there is none, or when the walk
+ * fails), PatherArrival, then CastVerb: Verb.TryStartCastOn needs the building
+ * in range and in sight from the post; the warmup (90 ticks x
+ * AimingDelayFactor) is cancelled, and the job ended, as soon as it is no
+ * longer; the throw is followed by the verb's cooldown, after which the job
+ * ends (FinishedBusy). FailOnDespawnedOrNull ends it when the building is
+ * gone. */
+function advanceThrow582(w:World,p:Pawn,job:RaidTrash581,getBlocked:NavigationGrid,budget:SearchBudget,getLight:LightReader):boolean {
+ const r=p.raid!,now=w.tick*10,s=structureById(w,job.targetId);
+ if(!s){endTrash581(p);return false;}
+ if(job.stanceCore===undefined){
+  if(!job.post){
+   if(!budget.remaining||p.planCooldown){p.state='idle';return true;}
+   budget.remaining--;
+   const verb=throwVerb582(w,p),found=verb&&castPosition582(w,p,s,verb.profile.range,getBlocked());
+   if(!found){endTrash581(p);return true;}
+   job.post=found.post;p.path=found.path;r.goal=found.path.length?{...found.post}:null;
+  }
+  const post=job.post;
+  if(p.x!==post.x||p.z!==post.z){
+   if(!p.path.length){
+    // The pather repaths to the same destination.
+    if(!budget.remaining||p.planCooldown){p.state='idle';return true;}
+    budget.remaining--;p.planCooldown=20;
+    const route=routeToCell(w,post,candidateAccess(w,p,getBlocked(),EMPTY_581));
+    if(!route?.length){endTrash581(p);return true;}
+    p.path=route;r.goal={...post};p.planCooldown=0;
+   }
+   const next=p.path[0]!;
+   if(!canStep(w,p,next,getBlocked(),EMPTY_581)){p.path=[];r.goal=null;p.planCooldown=0;p.state='idle';return true;}
+   p.state='moving';if(startTravel(w,p,next,getLight))shiftActorPath297(p.path);
+   return true;
+  }
+  p.path=[];r.goal=null;p.state='idle';
+  const plan=structureThrow582(w,p,s);
+  if(!plan){endTrash581(p);return false;}
+  job.stanceCore=now+aimedWarmup361(plan.profile.warmupCoreTicks,aimingDelayFactor361(p));
+  return true;
+ }
+ p.path=[];r.goal=null;p.state='idle';
+ if(!job.cast){
+  const plan=structureThrow582(w,p,s);
+  if(!plan){endTrash581(p);return false;}
+  if(now<job.stanceCore)return true;
+  emitStructureThrow582(w,p,s,plan);
+  job.cast=true;job.stanceCore=now+plan.profile.cooldownCoreTicks;
+  return true;
+ }
+ if(now>=job.stanceCore){endTrash581(p);return false;}
+ return true;
 }

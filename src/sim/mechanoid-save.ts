@@ -26,6 +26,8 @@ import { isBarrier } from './barriers.ts';
 import { footprintCells } from './definitions.ts';
 import type { MedicalRecord } from './injury-types.ts';
 import type { Mechanoid } from './mechanoid-state.ts';
+import { validMechTrashShape582,validateMechTrash582 } from './mech-trash-582.ts';
+import { trashableBuilding581 } from './raid-trash-581.ts';
 import type { World } from './types.ts';
 import type { NumericMembershipSink } from './numeric-membership.ts';
 
@@ -48,13 +50,14 @@ export function validMechanoidShape(value:unknown,version:number,tick:number,hel
  const physicalCoreNow297=validationCore297(version,tick,coreNow297),physicalLocalNow297=isCorePhysicalSchema297(version)?physicalCoreNow297/10:tick;if(isCorePhysicalSchema297(version)&&!Number.isSafeInteger(physicalCoreNow297))return false;
   if(object(value)&&'waterSpawnRecovery484'in value){const d=Object.getOwnPropertyDescriptor(value,'waterSpawnRecovery484');if(!d?.enumerable||!Object.hasOwn(d,'value')||!validWaterSpawnRecovery484(d.value,version,physicalCoreNow297))return false;}
   if(object(value)){const d=Object.getOwnPropertyDescriptor(value,'shipCryptosleepHeldAt277');if(heldAt277!==undefined?(!isSchema277OrLater(version)||heldAt277!==tick||!d?.enumerable||!Object.hasOwn(d,'value')||d.value!==heldAt277):'shipCryptosleepHeldAt277'in value)return false;if(Object.hasOwn(value,'filthFeet')&&(!isSchema277OrLater(version)||!validFilthFeet(value.filthFeet,version)))return false;}
-  if(version<194||!integer(tick)||!object(value)||!validMechanicalWorldFactionField259(value,version)||!validRetainedCorpseDamage256(value,version)||!validTempleMechField256(value,version,tick,coreNow297)||!validSiteMechField263(value,version,tick,coreNow297)||!validCrashedShipMechField462(value,version,physicalCoreNow297)||!keys(value,[...version>=484?['waterSpawnRecovery484']:[],...version>=417?['psychicBerserk417']:[],'id','mechKind','x','z','state','health','path','motion','heading','moveCooldown','planCooldown','raid','melee','stagger','stun',...(version>=197?['ranged','meleeThreat']:[]),...(version>=208?['emp']:[]),...(version>=256?['corpseDamage','temple']:[]),...(version>=462?['crashedShip462']:[]),...(version>=259?['worldFaction259']:[]),...(isSchema263OrLater(version)?['site263']:[]),...(isSchema277OrLater(version)?['filthFeet']:[]),...(heldAt277!==undefined?['shipCryptosleepHeldAt277']:[])])
+  if(version<194||!integer(tick)||!object(value)||!validMechanicalWorldFactionField259(value,version)||!validRetainedCorpseDamage256(value,version)||!validTempleMechField256(value,version,tick,coreNow297)||!validSiteMechField263(value,version,tick,coreNow297)||!validCrashedShipMechField462(value,version,physicalCoreNow297)||!keys(value,[...version>=484?['waterSpawnRecovery484']:[],...version>=417?['psychicBerserk417']:[],'id','mechKind','x','z','state','health','path','motion','heading','moveCooldown','planCooldown','raid','melee','stagger','stun',...(version>=197?['ranged','meleeThreat']:[]),...(version>=208?['emp']:[]),...(version>=256?['corpseDamage','temple']:[]),...(version>=462?['crashedShip462']:[]),...(version>=582?['trash582']:[]),...(version>=259?['worldFaction259']:[]),...(isSchema263OrLater(version)?['site263']:[]),...(isSchema277OrLater(version)?['filthFeet']:[]),...(heldAt277!==undefined?['shipCryptosleepHeldAt277']:[])])
     ||!integer(value.id,1)||!isMechanoidKind(value.mechKind)||version<197&&value.mechKind!=='scyther'||version<428&&value.mechKind==='centipede-burner'||!integer(value.x)||!integer(value.z)
     ||typeof value.state!=='string'||!['idle','moving','working','downed','dead'].includes(value.state)||!finite(value.heading,-Math.PI*2,Math.PI*2)
     ||!finite(value.moveCooldown,0,1000)||!integer(value.planCooldown,0,1000)||!Array.isArray(value.path)||!value.path.every(cell)
     ||!validStagger(value.stagger,version,tick,coreNow297)||!validStunShape(value.stun,version,tick,version>=318?120:45,coreNow297,true)
     ||Object.hasOwn(value,'emp')&&(value.emp===undefined||!validMechanoidEmpState(value.emp,version,tick,value.state==='dead'||value.state==='downed',coreNow297)))return false;
   const m=value as unknown as Mechanoid;
+  if(Object.hasOwn(m,'trash582')&&!validMechTrashShape582(m.trash582,version,physicalCoreNow297))return false;
   if(m.waterSpawnRecovery484&&!m.raid&&!m.temple)return false; // Held pre-spawn requests have neither spawned Lord owner.
   if(Object.hasOwn(m,'psychicBerserk417')&&(!integer(m.psychicBerserk417,Math.max(0,physicalCoreNow297-59999),physicalCoreNow297)
     ||m.state==='dead'||m.state==='downed'||heldAt277!==undefined))return false;
@@ -119,7 +122,8 @@ export function validateMechanoids(w:World,version:number=w.schemaVersion,ids:Nu
     let previous={x:m.x,z:m.z};for(const c of m.path){if(Math.max(Math.abs(c.x-previous.x),Math.abs(c.z-previous.z))!==1)errors.push('Disconnected mechanoid route.');previous=c;}
     const status=m.health?medicalStatus(m.health):'mobile',stopped=status!=='mobile';
     if(stopped?m.state!==status:m.state==='dead'||m.state==='downed')errors.push('Inconsistent mechanoid medical state.');
-    if(stopped&&(m.path.length||m.melee?.order||mechanicalOrder256(m)?.goal||m.stun))errors.push('Incapacitated mechanoid retains an intention.');
+    if(stopped&&(m.path.length||m.melee?.order||mechanicalOrder256(m)?.goal||m.stun||m.trash582))errors.push('Incapacitated mechanoid retains an intention.');
+    errors.push(...validateMechTrash582(w,m));
     if(m.motion&&m.motion.end>effectiveLocal297(w)&&!['moving','downed','dead'].includes(m.state))errors.push('Mechanoid edge has no movement owner.');
     const group=mechRaidGroup261(w,m.raid?.group);
     if(m.raid&&(stopped?m.raid.group>(w.raids?.serial??0):!group||group.id!==m.raid.group||!group.members.includes(m.id)))errors.push('Mechanoid raid has no owner.');
@@ -127,7 +131,7 @@ export function validateMechanoids(w:World,version:number=w.schemaVersion,ids:Nu
     if(o){
       if(o.targetId>=w.nextId||o.targetId===m.id)errors.push('Invalid mechanoid melee target.');
       if(o.structure){
-        if(mechanicalDuty256(w,m)?.phase!=='assault'||!w.structures.some(t=>t.id===o.targetId&&isBarrier(t)))errors.push('Invalid mechanoid barrier order.');
+        if(mechanicalDuty256(w,m)?.phase!=='assault'||!w.structures.some(t=>t.id===o.targetId&&(isBarrier(t)||m.trash582?.targetId===t.id&&trashableBuilding581(w,t))))errors.push('Invalid mechanoid barrier order.');
       }else if(!w.pawns.some(t=>t.id===o.targetId)&&!w.wildlife?.animals.some(t=>t.id===o.targetId)
         &&!(version>=417&&w.mechanoids.some(t=>t.id===o.targetId&&(m.psychicBerserk417!==undefined||t.psychicBerserk417!==undefined))))errors.push('Mechanoid living target is missing.');
     }
@@ -135,7 +139,8 @@ export function validateMechanoids(w:World,version:number=w.schemaVersion,ids:Nu
       if(s.targetId!==null&&s.targetId>=w.nextId||s.targetId===m.id||m.path.length||(m.motion?.end??0)>effectiveLocal297(w))errors.push('Invalid mechanoid recovery.');
       if(s.structure){
         const structure=w.structures.find(t=>t.id===s.targetId);
-        if(!inBounds(s.structure)||structure&&(!isBarrier(structure)||!footprintCells(structure).some(c=>c.x===s.structure!.x&&c.z===s.structure!.z))
+        // Schema 582: a trash strike's recovery outlives its job.
+        if(!inBounds(s.structure)||structure&&(!(isBarrier(structure)||version>=582&&trashableBuilding581(w,structure))||!footprintCells(structure).some(c=>c.x===s.structure!.x&&c.z===s.structure!.z))
           ||!structure&&[w.pawns,w.mechanoids??[],w.piles,w.jobs,w.resources,w.wildlife?.animals??[]].some(owners=>owners.some(t=>t.id===s.targetId))
           ||w.packed.some(p=>p.building.id===s.targetId))errors.push('Invalid mechanoid barrier recovery.');
       }else if(!(version>=256&&s.targetId===null)&&!w.pawns.some(t=>t.id===s.targetId)&&!w.wildlife?.animals.some(t=>t.id===s.targetId)&&!(version>=417&&w.mechanoids.some(t=>t.id===s.targetId))

@@ -30,6 +30,8 @@ import { canStep,routeToCell,blockedCells } from './pathfinding.ts';
 import { raidRoute } from './raid-space.ts';
 import { damageStructure } from './thing-damage.ts';
 import { isBarrier } from './barriers.ts';
+import { checkMechTrash582,keepMechTrash582,mechTrash582,reviewMechRoute582,sameMechTrash582,startMechTrash582,type MechTrash582 } from './mech-trash-582.ts';
+import { MECH_TRASHER_582,thinkTrashFor582,trashableBuilding581,type TrashChoice581 } from './raid-trash-581.ts';
 import { distanceSquared } from './affiliation.ts';
 import { healthRandom } from './health.ts';
 import { strikeLivingTarget } from './living-melee.ts';
@@ -40,7 +42,7 @@ import type { NavigationGrid,SearchBudget } from './work-planner.ts';
 import type { CandidateAccess } from './navigation-types.ts';
 import type { LightReader } from './light-environment.ts';
 import type { Mechanoid } from './mechanoid-state.ts';
-import type { Cell,World } from './types.ts';
+import type { Cell,Structure,World } from './types.ts';
 
 export interface MechanoidCombatBatch { blocked():Uint8Array;grid():ShotGrid;afterImpact?():void;targets?():readonly LivingTarget[];ranged?:MechanoidRangedQueries }
 /** One caller-owned unchanged decision/batch; never retained across ticks. */
@@ -125,9 +127,15 @@ export function processMechanoidCombat(w:World,m:Mechanoid,getBlocked:Navigation
   if(m.filthFeet&&m.motion&&m.motion.end>w.tick-1&&m.motion.end<=w.tick)recordShipCasketFilthMovement277(w,m);
   if(sleepingTempleMech256(m))return;
   m.moveCooldown=Math.max(0,(m.motion?.end??w.tick)-w.tick);m.planCooldown=Math.max(0,m.planCooldown-1);
+  // Schema 582: a held trash job is checked on every tick, walking, striking
+  // or stunned included.
+  if(m.trash582&&mechTrash582(w.schemaVersion))checkMechTrash582(w,m,getBlocked);
   if(empMechanoidActive(m,w.tick*10))return;
   if(m.melee?.order&&!m.melee.order.structure&&w.tick*10>=m.melee.order.jobUntilCore!){cancelMelee(m);m.path=[];}
   if(m.ranged?.order&&w.tick*10>=m.ranged.order.jobUntilCore){cancelMechanoidRanged(m);m.path=[];if(mechanicalOrder256(m))mechanicalOrder256(m)!.goal=null;}
+  // Schema 582: a mech walking its assault route reviews it (schema 570).
+  if(!m.trash582&&m.moveCooldown&&mechTrash582(w.schemaVersion))reviewMechRoute582(w,m,getBlocked,budget,()=>[...w.pawns,...(w.wildlife?.animals??[]),...m.psychicBerserk417===undefined?[]:w.mechanoids??[]]
+    .some(t=>mechanoidEnemy(w,m,t)&&withinCrashedShipDuty462(m,t)&&distanceSquared(m,t)<=65**2&&clearShotSegment(batch.grid(),m,t)));
   if(m.moveCooldown)return;
   if(m.state==='dead'||m.state==='downed')return;
   const berserk=m.psychicBerserk417!==undefined,group=berserk?undefined:readMechRaid(w,m),duty=mechanicalOrder256(m);
@@ -146,13 +154,18 @@ export function processMechanoidCombat(w:World,m:Mechanoid,getBlocked:Navigation
       else if(!step)m.state='idle';return;
     }
   }
-  let target:LivingTarget|import('./types.ts').Structure|undefined=m.melee?.order?.structure?w.structures.find(s=>s.id===m.melee!.order!.targetId&&isBarrier(s)):present(w,m,core);
-  if(m.melee?.order&&!target){cancelMelee(m);m.path=[];if(duty)duty.goal=null;}
+  // Schema 582: a due trash job thinks the duty again (fight, trash, goto),
+  // keeping the job when the think gives the same one.
+  let override:MechTrash582|undefined;
+  if(m.trash582?.due){if(!budget.remaining){m.state='idle';return;}override=m.trash582;delete override.due;delete m.trash582;m.planCooldown=0;}
+  const keepDue=()=>{if(override&&!m.trash582)m.trash582={...override,due:true};};
+  let target:LivingTarget|Structure|undefined=m.melee?.order?.structure?w.structures.find(s=>s.id===m.melee!.order!.targetId&&(isBarrier(s)||m.trash582?.targetId===s.id&&trashableBuilding581(w,s))):present(w,m,core);
+  if(m.melee?.order&&!target){cancelMelee(m);delete m.trash582;m.path=[];if(duty)duty.goal=null;}
   let searched=false,access:CandidateAccess|undefined;
   if(m.mechKind!=='scyther'&&!target&&!m.planCooldown&&mechanoidGunAvailable(w,m,core,q)){
     const plan=planMechanoidRangedPost(w,m,budget,batch,q,reach=>{access=reach;},
       w.schemaVersion>=484&&m.waterSpawnRecovery484?()=>recoverWaterSpawnOnPath484(w,m,batch.blocked()):undefined);
-    if(plan===null)return;
+    if(plan===null){keepDue();return;}
     searched=true;m.planCooldown=20;
     if(plan&&admitMechanoidRangedOrder(w,m,plan,core,q)){
       const step=m.path[0];if(step&&!travel(w,m,step,getLight,getBlocked())){cancelMechanoidRanged(m);m.path=[];if(duty)duty.goal=null;m.planCooldown=0;m.state='idle';}
@@ -161,28 +174,57 @@ export function processMechanoidCombat(w:World,m:Mechanoid,getBlocked:Navigation
   }
   if(!target&&!m.planCooldown&&!searched){
     const plan=acquire(w,m,budget,batch);
-    if(plan&&'recovered484'in plan)return;
+    if(plan&&'recovered484'in plan){keepDue();return;}
     if(plan!==null){searched=true;access=plan.access;m.planCooldown=20;if(plan.target){const draft={rng:w.rng};m.melee={order:{targetId:plan.target.id,startedDowned:false,jobUntilCore:core+360+Math.floor(healthRandom(draft)*121)},strike:null};w.rng=draft.rng;m.path=plan.path!;target=plan.target;if(duty)duty.goal=null;}}
   }
-  if(target){
-    if(meleeTargetContact(w,m,target,batch.blocked())){m.path=[];m.state='idle';return;}
+  /** Walks to a melee target; true when the decision ends here. An
+   * unreachable target ends the order (and a trash job: ensureReachable). */
+  const pursue=(t:LivingTarget|Structure,prepared?:CandidateAccess):boolean=>{
+    if(meleeTargetContact(w,m,t,batch.blocked())){m.path=[];m.state='idle';return true;}
     const end=m.path.at(-1),safe=!!m.path[0]&&canStep(w,m,m.path[0],getBlocked(),EMPTY);
-    if(!safe||!end||!meleeTargetContact(w,end,target,batch.blocked())){
+    if(!safe||!end||!meleeTargetContact(w,end,t,batch.blocked())){
       if(budget.remaining&&!m.planCooldown){
-        if(w.schemaVersion>=484&&m.waterSpawnRecovery484&&recoverWaterSpawnOnPath484(w,m,getBlocked()))return;
-        budget.remaining--;m.planCooldown=20;const places=meleePlaces(w,m,target),reach=candidateAccess(w,m,getBlocked(),EMPTY,true);let path:Cell[]|null=null;
+        if(w.schemaVersion>=484&&m.waterSpawnRecovery484&&recoverWaterSpawnOnPath484(w,m,getBlocked()))return true;
+        budget.remaining--;m.planCooldown=20;const places=meleePlaces(w,m,t),reach=prepared??candidateAccess(w,m,getBlocked(),EMPTY,true);let path:Cell[]|null=null;
         for(const cell of places)if(reach.has(cell.z*w.width+cell.x)){path=routeToCell(w,cell,reach);if(path)break;}
-        if(path)m.path=path;else{cancelMelee(m);m.path=[];m.state='idle';return;}
-      }else if(!safe){m.path=[];m.state='idle';return;}
+        if(path)m.path=path;else{cancelMelee(m);delete m.trash582;m.path=[];m.state='idle';return true;}
+      }else if(!safe){m.path=[];m.state='idle';return true;}
     }
-  }else if(!m.path.length){
+    return false;
+  };
+  if(target){if(pursue(target))return;}
+  else if(!m.path.length){
     if(!group||!duty){m.state='idle';return;}
-    if(!access&&(!budget.remaining||m.planCooldown&&!searched)){m.state='idle';return;}
-    if(w.schemaVersion>=484&&m.waterSpawnRecovery484&&recoverWaterSpawnOnPath484(w,m,getBlocked()))return;
+    if(!access&&(!budget.remaining||m.planCooldown&&!searched)){keepDue();m.state='idle';return;}
+    if(w.schemaVersion>=484&&m.waterSpawnRecovery484&&recoverWaterSpawnOnPath484(w,m,getBlocked())){keepDue();return;}
     if(!access)budget.remaining--;m.planCooldown=20;
     if(group.phase==='staging'){
       const point=group.stage.point,reach=access??candidateAccess(w,m,getBlocked(),EMPTY,true),path=reach.has(point.z*w.width+point.x)?routeToCell(w,point,reach):null;
       if(!path){m.state='idle';return;}m.path=path;duty.goal={...point};
+    }else if(mechTrash582(w.schemaVersion)){
+      // Schema 582, AssaultColony after JobGiver_AIFightEnemies: the close and
+      // distant trash givers, JobGiver_AIGotoNearestHostile, the attackAllInert
+      // trash pass, then JobGiver_AISapper.
+      const reach=access??candidateAccess(w,m,getBlocked(),EMPTY,true),lazy=()=>reach;
+      const take=(choice:TrashChoice581):boolean=>{
+        if(override&&sameMechTrash582(override,choice))keepMechTrash582(m,override);else startMechTrash582(w,m,choice);
+        m.planCooldown=0;const t=w.structures.find(s=>s.id===choice.targetId)!;return pursue(t,reach);
+      };
+      const choice=thinkTrashFor582(w,m,MECH_TRASHER_582,'close-distant',lazy);
+      if(choice){if(take(choice))return;}
+      else{
+        const reached=raidRoute(w,m,false,getBlocked(),reach,true,'reach');
+        if(reached){m.path=reached.path;duty.goal=reached.goal;}
+        else{
+          const inert=thinkTrashFor582(w,m,MECH_TRASHER_582,'distant-inert',lazy);
+          if(inert){if(take(inert))return;}
+          else{
+            const breach=raidRoute(w,m,false,getBlocked(),reach,true,'breach');if(!breach){m.state='idle';duty.goal=null;return;}
+            m.path=breach.path;duty.goal=breach.goal;
+            if(breach.barrier)m.melee={order:{targetId:breach.barrier.id,startedDowned:false,structure:true},strike:null};
+          }
+        }
+      }
     }else{
       const route=raidRoute(w,m,false,getBlocked(),access);if(!route){m.state='idle';duty.goal=null;return;}
       m.path=route.path;duty.goal=route.goal;
@@ -212,7 +254,7 @@ export function advanceMechanoidCombat(w:World,m:Mechanoid,core:number,batch=mec
   if(shipCasketCarrierOf277(w,{kind:'mechanical',id:m.id})||m.state==='dead'||m.state==='downed'||m.stun&&core<m.stun.untilCore||empMechanoidActive(m,core)||melee.strike||(m.motion?.end??0)>core/10)return false;
   const group=readMechRaid(w,m);if(!group&&m.psychicBerserk417===undefined){cancelMelee(m);m.path=[];return false;}
   if(melee.order?.structure){
-    const target=w.structures.find(s=>s.id===melee.order!.targetId&&isBarrier(s));
+    const target=w.structures.find(s=>s.id===melee.order!.targetId&&(isBarrier(s)||m.trash582?.targetId===s.id&&trashableBuilding581(w,s)));
     if(!target||group?.phase!=='assault'){cancelMelee(m);m.path=[];return false;}
     const cell=structureMeleeCell(w,m,target,batch.blocked());if(!cell)return false;
     const draft={rng:w.rng},draw=()=>healthRandom(draft),tool=chooseMeleeTool(mechanoidMeleeTools(m),draw);if(!tool)return false;

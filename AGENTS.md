@@ -4,7 +4,7 @@ Ce fichier ne garde que les consignes en vigueur, un index court des derniers lo
 
 ## État courant
 
-**Schéma 581.** Dernier lot : [les pillards saccagent la colonie comme RimWorld](docs/development/saccage-pillards-581-20261212.md), publié le 12 décembre (commit `74227eec2`, déploiement Cloudflare `6f91c9a8` à la place de `73845b24`). La chaîne de victoire existe depuis le [schéma 298](docs/development/ship-victory298.md) (ordinateur, capteurs, lancement, crédits, reprise ; le vaisseau d'évasion de la quête « Offre de voyage » est généré complet) : ne pas la redire absente.
+**Schéma 582.** Dernier lot : [les mécanoïdes saccagent, les grenadiers lancent sur les bâtiments](docs/development/saccage-mecanoides-grenades-582-20261212.md), publication à venir. La chaîne de victoire existe depuis le [schéma 298](docs/development/ship-victory298.md) (ordinateur, capteurs, lancement, crédits, reprise ; le vaisseau d'évasion de la quête « Offre de voyage » est généré complet) : ne pas la redire absente.
 
 Derniers lots (une ligne par lot ; résultats, limites, garde de performance et publication dans chaque note) :
 
@@ -31,6 +31,7 @@ Derniers lots (une ligne par lot ; résultats, limites, garde de performance et 
 - 579 — [cadavres interdits hors de la zone domestique](docs/development/cadavres-interdits-579-20261211.md).
 - 580 — [import de Yes, siège du vaisseau, naissances Core, anciens échecs](docs/development/lot-580-20261211.md).
 - 581 — [les pillards saccagent la colonie](docs/development/saccage-pillards-581-20261212.md).
+- 582 — [les mécanoïdes saccagent, les grenadiers lancent sur les bâtiments](docs/development/saccage-mecanoides-grenades-582-20261212.md).
 
 ## Consignes de Saf en vigueur
 
@@ -51,7 +52,7 @@ Derniers lots (une ligne par lot ; résultats, limites, garde de performance et 
 - **Deux sons d'insectes de nuit déjà générés, en attente de transfert** ([note](docs/development/insectes-nuit-20261127.md)) : ne pas les régénérer.
 - **Retours de Saf à traiter au fil du travail** : [22 novembre](docs/development/chantier-retours-20261122.md), [27 novembre](docs/development/retours-20261127.md), [28 novembre](docs/development/retours-20261128-384.md) ; fenêtres identiques à RimWorld d'après [la référence lue dans le code de Ludeon](docs/development/rimworld-ui-reference.md).
 - **Kit d'assets du designer de Saf (4 décembre), à tenir à jour.** `npm run assets:kit` produit dans `livrables/kit-assets/` (ignoré par git) une page autonome `atelier-assets.html`, un `.glb` par asset, `manifeste.json` et `LISEZMOI.md` ; `--models=new` produit le même kit avec les nouveaux modèles dans `livrables/kit-assets-nouveaux/`. Après toute création ou modification d'un asset visible, et après chaque intégration touchant `src/render`, `src/dev` ou `src/world`, vérifier `npm run assets:kit -- --check` et régénérer les deux kits depuis main. Humains et restes ne sont pas encore exportés.
-- **Restes signalés, à reprendre** (détail dans les notes 575 à 581) : saccage par les mécanoïdes et grenades lancées sur les bâtiments (lot 582 préparé, `tmp/lanes/trash/spec-582.md`) ; siège de Yes à rejouer avec une expédition préparée comme par un joueur ; dépendances chimiques des captifs et sauvages ; âges de génération par type de personne ; équipement Core des colons de départ ; occupants des caissons anciens ; régions du monde de Yes ; pensées « a tué mon… » ; personnes tenues par un site figées (Core fait vieillir leur inventaire) ; titre d'origine des pourparlers importés ; drapeau d'urgence des donneurs de travail apparemment jamais lu (à vérifier).
+- **Restes signalés, à reprendre** (détail dans les notes 575 à 582) : grille d’évitement des tourelles absente des positions de tir des pillards ordinaires (Core la lit pour toute faction humaine hostile) ; siège de Yes à rejouer avec une expédition préparée comme par un joueur ; dépendances chimiques des captifs et sauvages ; âges de génération par type de personne ; équipement Core des colons de départ ; occupants des caissons anciens ; régions du monde de Yes ; pensées « a tué mon… » ; personnes tenues par un site figées (Core fait vieillir leur inventaire) ; titre d'origine des pourparlers importés ; drapeau d'urgence des donneurs de travail apparemment jamais lu (à vérifier).
 
 ## Repères techniques
 

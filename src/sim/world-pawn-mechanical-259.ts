@@ -19,7 +19,7 @@ export function cleanMapRemovedMechanical259(m:Mechanoid,tick:number):void {
  // Parent fields were preflighted mutable. Copy tiny job records before their
  // existing notifiers so frozen nested snapshots cannot cause partial cleanup.
  if(m.melee)m.melee=structuredClone(m.melee);if(m.ranged)m.ranged=structuredClone(m.ranged);
- cancelMelee(m);cancelMechanoidRanged(m);delete m.meleeThreat;
+ cancelMelee(m);cancelMechanoidRanged(m);delete m.meleeThreat;delete m.trash582;
  if(m.raid)m.raid={...m.raid,goal:null};if(m.temple)m.temple={...m.temple,goal:null};
  if(m.state!=='dead'&&m.state!=='downed')m.state='idle';
 }
@@ -28,7 +28,7 @@ export function cleanMapRemovedMechanical259(m:Mechanoid,tick:number):void {
 export function validMechanicalWorldPawn259(row:MechanicalWorldPawn259,version:number,registry?:WorldFactionRegistry256):boolean {
  const at=row.mechanicalTimersAtCore259,a=row.actor;
  if((version!==259&&version!==260&&(version!==261&&(Number(version)!==262&&!isSchema263OrLater(Number(version)))))||!Number.isSafeInteger(at)||at<0||(isCorePhysicalSchema297(version)&&Object.hasOwn(row,'physicalClockCore297')?!Number.isSafeInteger(worldPawnPhysicalCore297(row,version))||at>worldPawnPhysicalCore297(row,version):at%10||at>row.clockCore)||row.mode==='mothballed'||row.items.length||row.packed.length||Object.hasOwn(row,'heldAtCore259')||Object.hasOwn(row,'entryKind259')||!a.worldFaction259||row.factionId!==a.worldFaction259.factionId||!validMechanicalWorldFaction259(a,version,registry))return false;
- if(!validMechanoidShape(a,version,Math.floor(at/10),undefined,isCorePhysicalSchema297(version)?at:undefined)||a.path.length||a.motion||a.moveCooldown||a.planCooldown||a.melee?.order||a.ranged?.order||a.ranged?.stance?.phase==='warmup'||a.meleeThreat||a.raid?.goal||a.temple?.goal)return false;
+ if(!validMechanoidShape(a,version,Math.floor(at/10),undefined,isCorePhysicalSchema297(version)?at:undefined)||a.path.length||a.motion||a.moveCooldown||a.planCooldown||a.melee?.order||a.trash582||a.ranged?.order||a.ranged?.stance?.phase==='warmup'||a.meleeThreat||a.raid?.goal||a.temple?.goal)return false;
  const status=a.health?medicalStatus(a.health):'mobile';
  return status==='mobile'?a.state==='idle':a.state===status;
 }

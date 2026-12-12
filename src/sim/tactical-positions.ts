@@ -21,6 +21,9 @@ export function tacticalClaims(world:World,pawn:Pawn):Set<number> {
     if(other.motion&&other.motion.end>world.tick)claimed.add(other.motion.from.z*world.width+other.motion.from.x);
     const post=other.tactics?.post??other.draft?.target??(other.melee?.order?other.path.at(-1):undefined);
     if(post)claimed.add(post.z*world.width+post.x);
+    // Schema 582: a grenade thrower reserves its cast position
+    // (pawnDestinationReservationManager, Toils_Combat.GotoCastPosition).
+    const cast=other.raid?.trash581?.post;if(cast)claimed.add(cast.z*world.width+cast.x);
   }
   return claimed;
 }

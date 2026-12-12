@@ -28,4 +28,6 @@ export interface Mechanoid extends Cell { psychicBerserk417?:number; shipCryptos
   emp?:EmpAdaptationState;
   ranged?:MechanoidRangedState;
   meleeThreat?:{attackerId:number;atCore:number};
+  /** Schema 582: the AttackMelee trash job of an assaulting mechanoid */
+  trash582?:import('./mech-trash-582.ts').MechTrash582;
 }

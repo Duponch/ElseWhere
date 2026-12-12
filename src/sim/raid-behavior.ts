@@ -6,7 +6,7 @@ import {processKidnapDuty261} from './caravan-kidnap-lord-261.ts';
 import {processPhysicalKidnap261} from './caravan-kidnap-261.ts';
 import { isBarrier } from './barriers.ts';
 import {lordInDanger574,takeCombatDrug574} from './raider-gear-574.ts';
-import {advanceTrash581,endTrash581,keepTrash581,lazyAccess581,markTrashDue581,raidTrash581,sameTrashJob581,startTrash581,thinkTrash581,trashOverrideDue581,type RaidTrash581} from './raid-trash-581.ts';
+import {advanceTrash581,endTrash581,trashStanceBusy582,trashTracker582,keepTrash581,lazyAccess581,markTrashDue581,raidTrash581,sameTrashJob581,startTrash581,thinkTrash581,trashOverrideDue581,type RaidTrash581} from './raid-trash-581.ts';
 import { startTravel } from './movement.ts';
 import { canStep } from './pathfinding.ts';
 import { processMelee } from './melee.ts';
@@ -28,7 +28,7 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
     // Schema 581: Pawn_JobTracker checks the expiry and the damage override
     // during a melee recovery too. The trash melee order is dropped, so the
     // recovery ends without a new strike and the duty is thought again then.
-    if(r.trash581&&!r.trash581.due&&!r.exiting&&raidTrash581(w.schemaVersion)&&budget.remaining&&trashOverrideDue581(w,p,r.trash581,getBlocked))markTrashDue581(p);
+    if(r.trash581&&!r.trash581.due&&!r.exiting&&raidTrash581(w.schemaVersion)&&(budget.remaining||trashTracker582(w.schemaVersion))&&trashOverrideDue581(w,p,r.trash581,getBlocked))markTrashDue581(p);
     p.state='idle';return;
   }
   // Schema 574: a combat drug being taken finishes first (JobDriver_Ingest).
@@ -74,6 +74,11 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
   let override:RaidTrash581|undefined;
   if(r.trash581){
     if(!trashing)endTrash581(p);
+    // Schema 582: an ignite's or a throw's warmup and cooldown keep the
+    // raider busy through an override; a due think waits for their end.
+    else if(trashStanceBusy582(w,p)){if(!r.trash581.due&&trashOverrideDue581(w,p,r.trash581,getBlocked))markTrashDue581(p);if(advanceTrash581(w,p,getBlocked,budget,getLight))return;}
+    // Schema 582: the checks themselves need no search budget; the think does.
+    else if(!r.trash581.due&&!budget.remaining&&trashTracker582(w.schemaVersion)&&trashOverrideDue581(w,p,r.trash581,getBlocked)){markTrashDue581(p);p.state='idle';return;}
     // A due think waits for the search budget, keeping its job.
     else if(r.trash581.due&&!budget.remaining){p.state='idle';return;}
     else if(budget.remaining&&(r.trash581.due||trashOverrideDue581(w,p,r.trash581,getBlocked))){override=r.trash581;delete override.due;endTrash581(p);p.planCooldown=0;}
@@ -140,7 +145,7 @@ export function reviewRaiderOnTheMove570(w:World,p:Pawn,getBlocked:NavigationGri
   const r=p.raid;if(!r||r.exiting||r.kidnap261)return;
   // Schema 581: a trash job expires or is overridden on the move too; the
   // current edge completes and the next decision thinks the duty again.
-  if(r.trash581){if(!r.trash581.due&&budget.remaining&&trashOverrideDue581(w,p,r.trash581,getBlocked))markTrashDue581(p);return;}
+  if(r.trash581){if(!r.trash581.due&&(budget.remaining||trashTracker582(w.schemaVersion))&&trashOverrideDue581(w,p,r.trash581,getBlocked))markTrashDue581(p);return;}
   const owner=raidGroup261(w,r.group);
   if(owner?.caravan261?.kind==='defend-caravan'||raidStaging330(owner))return;
   reviewRaiderRoute570(w,p,getBlocked,budget);

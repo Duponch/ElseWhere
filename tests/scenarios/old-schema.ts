@@ -21,6 +21,7 @@ import {deserializeWorld,serializeWorld} from '../../src/sim/serialization.ts';
 import {medicalStatus} from '../../src/sim/injury-state.ts';
 import {SCHEMA_VERSION,type World} from '../../src/sim/types.ts';
 import {captureHumanOwners} from '../../src/sim/human-owners.ts';
+import {isBarrier} from '../../src/sim/barriers.ts';
 import {CONCURRENT_PARTNER_VERSION,IMPLIED_FAMILY_THOUGHTS_580,isLivingRelationshipPerson} from '../../src/sim/relationship-state.ts';
 import {APPAREL,type ApparelItem} from '../../src/sim/apparel-rules.ts';
 import {NATIVE_APPAREL_DURABILITY_SCHEMA_525} from '../../src/sim/apparel-durability-525.ts';
@@ -286,6 +287,21 @@ function strip(value:unknown,version:number):void {
     delete o.lastInfestationCore580;delete o.drillSpawned580;
     if(o.spawnedByInfestationThingComp===true)o.spawnedByInfestationThingComp=false;
     if(Array.isArray(o.recent341)){o.recent341=o.recent341.filter(id=>id!=='deep-drill-infestation');if(!(o.recent341 as unknown[]).length)delete o.recent341;}
+  }
+  // Schema 582: a mechanoid's trash job and a raider's grenade throw job.
+  if(version<582){
+    // A mechanoid's trash job, with the structure melee order it holds (it has
+    // no marker: the job names its target) and its recovery on that target.
+    const job=o.trash582 as {targetId?:unknown}|undefined;
+    const melee=o.melee as {order?:{structure?:unknown;targetId?:unknown}|null;strike?:{structure?:unknown;targetId?:unknown}|null}|undefined;
+    if(job&&typeof job==='object'&&melee&&typeof melee==='object'){
+      if(melee.order?.structure&&melee.order.targetId===job.targetId)melee.order=null;
+      if(melee.strike?.structure&&melee.strike.targetId===job.targetId)melee.strike=null;
+      if(!melee.order&&!melee.strike)delete o.melee;
+    }
+    delete o.trash582;
+    const trash=o.trash581 as {act?:unknown;post?:unknown}|undefined;
+    if(trash&&typeof trash==='object'&&trash.act==='throw')delete o.trash581;
   }
   // Schema 581: a raider's trash job and the structure melee order it holds.
   if(version<581){
@@ -825,6 +841,16 @@ export const asMigratedFrom352=(current:string):string=>serializeWorld(deseriali
 export const asMigratedFrom357=(current:string):string=>serializeWorld(deserializeWorld(asOldSchema(current,357)));
 /** Same as asOldSchema on a parsed save or an in-memory world (mutated). */
 export function stripFutureContent(value:unknown,version:number):void {
+  // Schema 582: a mechanoid's strike recovery on a trashed (non-barrier)
+  // building outlives its job; no mechanoid strikes one below 582.
+  if(version<582&&value&&typeof value==='object'&&!Array.isArray(value)){
+    const world=value as World;
+    if(Array.isArray(world.mechanoids)&&Array.isArray(world.structures))for(const m of world.mechanoids){
+      const strike=m.melee?.strike;if(!strike?.structure)continue;
+      const s=world.structures.find(t=>t.id===strike.targetId);
+      if(s&&!isBarrier(s)){m.melee!.strike=null;if(!m.melee!.order)delete m.melee;}
+    }
+  }
   if(version<CONCURRENT_PARTNER_VERSION&&value&&typeof value==='object'&&!Array.isArray(value)){
     const world=value as World;
     if(world.relationships?.links.length&&Array.isArray(world.pawns)&&Array.isArray(world.structures)){

@@ -128,7 +128,7 @@ export function processTactics(world:World,p:Pawn,getBlocked:NavigationGrid,budg
  * On a found target, the route is dropped: the current edge completes and
  * the tactics take over at the next decision. */
 export const RAIDER_ROUTE_REVIEW_SCHEMA_570=570;
-const routeReviewInterval570=(manhattan:number):number=>Math.trunc(manhattan<=50?30+manhattan*1.8:manhattan<=100?120+(manhattan-50)*9.6:600);
+export const routeReviewInterval570=(manhattan:number):number=>Math.trunc(manhattan<=50?30+manhattan*1.8:manhattan<=100?120+(manhattan-50)*9.6:600);
 export function reviewRaiderRoute570(world:World,p:Pawn,getBlocked:NavigationGrid,budget:SearchBudget):boolean {
   if(world.schemaVersion<RAIDER_ROUTE_REVIEW_SCHEMA_570||!p.raid||p.raid.exiting||p.raid.trash581||p.tactics||!p.path.length||p.melee||p.shooting||!budget.remaining)return false;
   let nearest:Pawn|undefined,best=Infinity;

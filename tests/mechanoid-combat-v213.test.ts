@@ -86,7 +86,10 @@ test('the assault route approaches an actual barrier and commits contact damage 
   while(w.tick*10<=group.stage.activatedAtCore+group.stage.delayCore)stepWorld(w);
   expect(group.phase).toBe('assault');
   const before=new Map(w.structures.map(s=>[s.id,structureMaxHp(s)-(s.damage??0)]));let hit=false;
-  for(let i=0;i<60&&!hit;i++){stepWorld(w);hit=w.structures.some(s=>structureMaxHp(s)-(s.damage??0)<before.get(s.id)!);expect(validateWorld(w)).toEqual([]);}
+  // Schema 582: with no reachable hostile, the AssaultColony duty trashes a
+  // random wall (AITrashBuildingsDistant, attackAllInert) before any sapper
+  // route; the wall struck is any reachable one, not only the route's.
+  for(let i=0;i<600&&!hit;i++){stepWorld(w);hit=w.structures.some(s=>structureMaxHp(s)-(s.damage??0)<before.get(s.id)!);expect(validateWorld(w)).toEqual([]);}
   expect(hit).toBe(true);expect(m.melee?.strike?.structure).toBeDefined();expect(m.melee!.strike!.outcome).toBe('hit');
   expect(m.melee!.strike!.untilCore-m.melee!.strike!.atCore).toBe(120);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
 });
