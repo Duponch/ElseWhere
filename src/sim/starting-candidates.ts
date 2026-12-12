@@ -1,7 +1,8 @@
 import {isSchema256Or257} from './schema-compatibility-257.ts';
 import {WorldGenerationRandom,combineWorldSeed} from './world-generation-random.ts';
-import {createMedicalRecord,medicalStatus} from './injury-state.ts';
+import {assessMedical,createMedicalRecord,medicalStatus} from './injury-state.ts';
 import {MALNUTRITION_UNIT} from './malnutrition.ts';
+import {addCryptosleepSickness256} from './cryptosleep-sickness-256.ts';
 import {classicStartCount436,type ClassicScenarioSelection436} from './classic-start-436.ts';
 import {constructHumanConditionMind256} from './human-condition-mind-256.ts';
 import { assignBackground,assignBornBackground,generateBackground } from './background-generation.ts';
@@ -158,6 +159,14 @@ export function createStartingCandidateRoster(seed:number,rules:StartingCandidat
   for(let index=count;index<STARTING_CANDIDATE_COUNT;index++)roster.push(admitted(seed,{serial:index+1,generation:0},rules,version));
   return roster;
 }
+/** ScenPart_ForcedHediff.AllowPlayerStartingPawn: Crashlanded turns down a
+ * person whom the cryptosleep sickness of its landing would put on the ground.
+ * WouldDie then WouldBeDowned make a hediff each, hence two pairs of draws.
+ * Rosters asked for an earlier schema keep their own stream. */
+function standsCryptosleepSickness585(pawn:Pawn,random:WorldGenerationRandom):boolean {
+ const sick=()=>{const record=structuredClone(pawn.health??createMedicalRecord(0));addCryptosleepSickness256(record,random,256);return record;};
+ return !assessMedical(sick()).vitalFailure&&medicalStatus(sick())==='mobile';
+}
 /** One actual stream generates the chosen team, whole-team renewals, then
  * reserves. Each descriptor captures the boundary of its own admitted birth. */
 function nextStreamCandidate447(random:WorldGenerationRandom,serial:number,generation:number,rules:StartingCandidateRules,version:number=SCHEMA_VERSION,nameContext?:StartingNameContext,onNameState490?:(state:StartingNameState490)=>void,added=false):StartingCandidateDescriptor {
@@ -177,7 +186,9 @@ function nextStreamCandidate447(random:WorldGenerationRandom,serial:number,gener
   if(nextState)onNameState490?.(nextState);
   if(random.state.counter<=birthCounter447)throw Error('La limite du flux des candidats est atteinte.');
   const bornHealthy=!pawn.nativeHuman||!!pawn.health&&medicalStatus(pawn.health)==='mobile';
-  if(bornHealthy&&(!rules.capableOfViolence||violentWorkRefusal(pawn)===undefined)){
+  // GenerateNewPawnInternal ignores the scenario from its seventieth try.
+  if(bornHealthy&&(!rules.capableOfViolence||violentWorkRefusal(pawn)===undefined)
+   &&(!owner||version<585||scenario!=='crashlanded'||attempt>=70||standsCryptosleepSickness585(pawn,random))){
    const gear=owner&&version>=NATIVE_STARTING_HUMAN_SCHEMA_496?makeStartingApparel496(pawn,scenario,random,version,()=>owner.allocate()):undefined;
    if(gear)gear.push(...makeStartingInventory496(pawn,scenario,random,addictions,()=>owner!.allocate()));
    const afterGearCounter496=gear?random.state.counter:undefined;

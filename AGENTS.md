@@ -42,6 +42,7 @@ Derniers lots (une ligne par lot ; résultats, limites, garde de performance et 
 - 588 — [dépendances chimiques des captifs et sauvages comme Core : prisonniers et personnes sauvages prennent leur dose, poche d’abord puis la plus proche atteignable, sans politique ni marque d’interdiction ; captif de quête (5 %) et personne sauvage (3 %) naissent dépendants avec leurs doses ; une personne sauvage en plein repas se sauvegarde enfin](docs/development/captifs-sauvages-dependances-588-20261212.md).
 - Grillons de nuit, sans schéma — [une seule boucle sans couture tirée du `crickets.wav` de Saf, anciens sons d’insectes retirés](docs/development/grillons-nuit-20261212.md).
 - Sons en caméra iso, sans schéma — [baisse plus rapide avec le zoom et l’écart au centre de l’écran, grillons et vent selon les courbes de Core](docs/development/son-camera-iso-20261212.md).
+- Départs refusés, sans schéma — [onze causes corrigées : arbre de grotte sous un toit (« Roof intersects a tree »), animal ou colon à terre, plante ou acier sous une ruche, Molotov ; interdire du carburant chimique ne bloque plus la sauvegarde](docs/development/depart-grottes-20261212.md).
 
 ## Consignes de Saf en vigueur
 

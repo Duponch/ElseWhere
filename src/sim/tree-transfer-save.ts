@@ -14,6 +14,7 @@ import type {World,Job} from './types.ts';
 import type {NumericMembershipSink} from './numeric-membership.ts';
 /** V349 sparse domain guards over actual candidate owners. */
 import type {Pawn,Resource,MaterialPile} from './types.ts';
+import {validMaterialPermission256} from './material-permission-256.ts';
 import {TREE_PACK_LIFETIME,TREE_SCHEMA,type TreeJob,type TreeOwnerOccurrence,type MinifiedTreePile} from './tree-transfer-state.ts';
 import {extractTreeDefinition,treeExpiryQuantityRange,treePackExpiry271} from './tree-transfer-rules.ts';
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -26,7 +27,7 @@ export function validTreePileShape(pile:unknown,version:number,clock:number,next
   resourceValidAt:(resource:unknown,tick:number)=>boolean):boolean {
   if(!record(pile))return false;
   if(!hasTreePayload(pile))return true;
-  if(version<TREE_SCHEMA||!exact(pile,['id','kind','item','quantity','owner','innerResource','plantPack'],['damage'])||
+  if(version<TREE_SCHEMA||!exact(pile,['id','kind','item','quantity','owner','innerResource','plantPack'],['damage','forbidden'])||!validMaterialPermission256(pile,version)||
     pile.kind!=='plant'||pile.item!=='minified-tree'||pile.quantity!==1||!integer(pile.id,1,nextId-1)||
     !record(pile.innerResource)||!record(pile.plantPack)||!record(pile.owner))return false;
   const tree=pile.innerResource,pack=pile.plantPack;

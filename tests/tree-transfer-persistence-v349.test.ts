@@ -82,3 +82,10 @@ test.each(['fire','neutral'] as const)('V349 old234 cannot import a future minif
  const w=treeTransferScene();if(kind==='fire')ensureFireState(w).ledger.items['minified-tree']=1;else w.destroyed={count:0,lost:{},items:{'minified-tree':1}};
  expect(validateWorld(w)).toEqual([]);const literal=asPreparedTeachingCamp(serializeWorld(w));expect(()=>deserializeWorld(literal)).toThrow(/Invalid version234 save:/);
 });
+
+test('a boxed tree the player forbids still saves and reaches the display',()=>{
+  const {w,pile}=preparedTreeWrapper('oak');
+  expect(applyCommand(w,{type:'material-forbid',pileId:pile.id,forbidden:true}).ok).toBe(true);
+  expect(pile).toMatchObject({forbidden:true});exact(w);
+  Object.assign(pile,{forbidden:false});expect(validateWorld(w)).not.toEqual([]);
+});

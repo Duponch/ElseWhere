@@ -5,6 +5,7 @@ import {captureStartingPlacePhysics256} from './starting-place-physics-256.ts';
 import {prepareStartingHeldClinicalResume256} from './starting-held-clinical-256.ts';
 import {prepareStartingSpawnFog256} from './starting-spawn-fog-256.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
+import {isOrdnance402,ordnanceHasQuality402} from './ordnance-402.ts';
 import {canMergeEggPile256} from './animal-egg-permission-v256.ts';
 import {mergePileContamination,mergePileEgg256} from './pile-condition.ts';
 import {mergeThingDamage,pileMaxHp} from './thing-damage-rules.ts';
@@ -46,6 +47,7 @@ export function prepareStartingPodDischarge256(world:World,arrival:CoreStartingA
  const placeItem=(source:MaterialPile):boolean=>{
   const working=structuredClone(source),limit=ITEM_DEFINITIONS[working.item].stackLimit;
   if(working.egg)working.egg={...working.egg,atTick:world.tick};
+  if(working.weapon&&isOrdnance402(working.item)&&!ordnanceHasQuality402(working.item,world.schemaVersion))working.weapon.quality='normal';
   for(;;){
    const thing:StartingPlaceThing256={id:working.id,category:'item',quantity:working.quantity,stackLimit:limit,downed:false,saveCompressible:false},cell=findStartingPlaceNear256(pod.cell,thing,c=>read(c,thing,working));if(!cell)return false;
    const facts=read(cell,thing,working),key=cell.z*world.width+cell.x,targets=(ground.get(key)??[]).slice().sort((a,b)=>b.quantity-a.quantity),

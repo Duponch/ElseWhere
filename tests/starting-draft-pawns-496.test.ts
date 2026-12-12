@@ -11,6 +11,9 @@ import type {ClassicScenarioSelection436} from '../src/sim/classic-start-436.ts'
 import {handMadeStartingNames} from './helpers/hand-made-starting-names.ts';
 import {startingNameEdit515} from '../src/sim/starting-name-edit-515.ts';
 import {startingPawn} from '../src/sim/starting-pawns.ts';
+import {addCryptosleepSickness256} from '../src/sim/cryptosleep-sickness-256.ts';
+import {createMedicalRecord,medicalStatus} from '../src/sim/injury-state.ts';
+import {WorldGenerationRandom} from '../src/sim/world-generation-random.ts';
 
 const observed=vi.hoisted(()=>({births:[] as {id:number;start:number;end:number;pawn:unknown}[],gear:new Map<number,unknown>()}));
 vi.mock('../src/sim/starting-candidate-birth-447.ts',async original=>{
@@ -153,4 +156,18 @@ test('preparation payloads reject fields and accessors before reading them',()=>
  expect(validStartingPawnsPreparation496({seed:0})).toBe(true);expect(validStartingPawnsPreparation496({seed:0,births496:{}})).toBe(false);
  let reads=0;const accessor=Object.defineProperty({seed:0},'startingNames',{enumerable:true,get(){reads++;throw Error('getter');}});
  expect(validStartingPawnsPreparation496(accessor)).toBe(false);expect(reads).toBe(0);
+});
+
+/** In these three drafts one person could walk, but not with the cryptosleep
+ * sickness Crashlanded may give on landing: the map was then refused. */
+test.each([44,52,58])('Crashlanded turns down a person its cryptosleep sickness would put on the ground (seed %i)',seed=>{
+ const d=draft('crashlanded',seed),request=prepareStartingDraftPawns496(d,'crashlanded',{seed,startingNames:handMadeStartingNames()}),capture=captureStartingDraftBirths496(d,request)!;
+ expect(request.roster).toHaveLength(8);
+ for(const row of request.roster){
+  const pawn=originalStartingPawn496(capture,row),health=structuredClone(pawn.health??createMedicalRecord(0));
+  addCryptosleepSickness256(health,new WorldGenerationRandom(1),256);
+  expect([pawn.name,medicalStatus(health)]).toEqual([pawn.name,'mobile']);
+  const preview=previewStartingCandidate(seed,row,SCHEMA_VERSION,'crashlanded');
+  expect(preview.health).toEqual(pawn.health);expect(preview.skills).toEqual(pawn.skills);
+ }
 });

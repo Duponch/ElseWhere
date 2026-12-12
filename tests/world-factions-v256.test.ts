@@ -91,3 +91,13 @@ test('scalar stock extraction preserves legacy arrival output, freshness no-op a
  expect(draftCommercialPostStock({...base,tick:post.stockedAt+COMMERCIAL_RESTOCK_TICKS+1,nextId:next},post)).toMatchObject({changed:true});
  expect(draftCommercialPostStock({...base,nextId:Number.MAX_SAFE_INTEGER})).toBeUndefined();
 });
+
+/** A starting colonist may be engaged to a faction leader: both carry the
+ * couple's surname choice (506). The whole map was refused over the leader's. */
+test('a faction leader engaged to a starting colonist keeps the surname choice of the couple',()=>{
+ const r=prepared(),c=header(r),pawn=r.registry.leaders[0]!.pawn;
+ expect(validateWorldFactionRegistry256(r.registry,585,c)).toEqual([]);
+ pawn.marriageName506='mans';expect(validateWorldFactionRegistry256(r.registry,585,c)).toEqual([]);
+ expect(validateWorldFactionRegistry256(r.registry,505,c)).not.toEqual([]);
+ Object.assign(pawn,{marriageName506:'both'});expect(validateWorldFactionRegistry256(r.registry,585,c)).not.toEqual([]);
+});

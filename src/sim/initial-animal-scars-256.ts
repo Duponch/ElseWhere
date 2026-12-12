@@ -6,7 +6,7 @@ import {animalCore256,isAnimalSpecies256,animalLifeStageData256} from './animal-
 import {CORE_ANIMAL_BODIES_256,type AnimalBodyDef256} from './animal-anatomy-data-v256.ts';
 import {animalPartId256} from './animal-anatomy-v256.ts';
 import {createAnimalMedicalRecord256} from './animal-clinical-age-v256.ts';
-import {assessMedical,medicalStatus,remainingPartHealth,partMissing} from './injury-state.ts';
+import {assessMedical,remainingPartHealth,partMissing} from './injury-state.ts';
 import {HP_UNIT,type InjuryKind,type ScarPain} from './injury-rules.ts';
 import type {Injury,MedicalRecord} from './injury-types.ts';
 import type {InitialAnimalFact256} from './initial-animal-data-256.ts';
@@ -50,7 +50,7 @@ function drawPain(random:InitialAnimalRandom256):ScarPain {
 }
 export type InitialAnimalScars256=
  |{status:'represented';health?:MedicalRecord}
- |{status:'blocked';reason:'legacy-anatomy'|'clinical-stage-boundary'|'amputation-nonfresh'|'scar-part-loss'|'clinical-downing';partIndex?:number};
+ |{status:'blocked';reason:'legacy-anatomy'|'clinical-stage-boundary'|'amputation-nonfresh'|'scar-part-loss';partIndex?:number};
 /** The fresh, natural no-DLC owner has no added parts or preexisting missing
  * parts. Accepted losses use the existing nonFresh missing-part representation;
  * a WouldDie rejection never replaces the selected ticket. Birthday givers remain
@@ -83,7 +83,6 @@ export function drawInitialAnimalScars256(fact:InitialAnimalFact256,ageCoreTicks
    for(const child of rows)if(child.index!==row.index&&under(child.index,row.index))random.value();
    record={...record,injuries:record.injuries.filter(i=>!under(rows.find(r=>animalPartId256(body,r.index)===i.part)!.index,row.index)),missing:record.missing.filter(m=>!under(rows.find(r=>animalPartId256(body,r.index)===m.part)!.index,row.index))};
    record.missing.push({part,bornAt:tick,nonFresh:true});
-   if(medicalStatus(record)==='downed')return {status:'blocked',reason:'clinical-downing',partIndex:row.index};
    continue;
   }
   if(row.scarFactor<=0)continue;
@@ -110,14 +109,12 @@ export function drawInitialAnimalScars256(fact:InitialAnimalFact256,ageCoreTicks
     injuries:record.injuries.filter(i=>!under(rows.find(r=>animalPartId256(body,r.index)===i.part)!.index,row.index)),
     missing:record.missing.filter(m=>!under(rows.find(r=>animalPartId256(body,r.index)===m.part)!.index,row.index))};
    record.missing.push({part,bornAt:tick,nonFresh:true});
-   if(medicalStatus(record)==='downed')return {status:'blocked',reason:'clinical-downing',partIndex:row.index};
    continue;
   }
   // Scratch maps to the existing Cut clinical category only after it has
   // become permanent. Both have the same permanent pain and nonmerging rule;
   // this never introduces an ordinary healable wound.
   record={...candidate,nextInjuryId:record.nextInjuryId+1};
-  if(medicalStatus(record)==='downed')return {status:'blocked',reason:'clinical-downing',partIndex:row.index};
  }
  return record.injuries.length||record.missing.length?{status:'represented',health:record}:{status:'represented'};
 }

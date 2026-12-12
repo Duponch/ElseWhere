@@ -52,9 +52,12 @@ const productForVersion=(a:WildAnimal,version:number)=>version>=121?productKind(
 const productReadyForVersion=(a:WildAnimal,version:number)=>!!a.domestic&&!!productForVersion(a,version)&&(a.domestic.productFullness??0)>=1;
 
 type DomesticStructureReader=(id:number)=>Structure|undefined;
+/** Core starting pets (petness > 0) kept on their older species profile: the
+ * colony owns the one it starts with, although neither can be tamed yet. */
+const LEGACY_STARTING_PETS:ReadonlySet<string>=new Set(['snow-hare','red-fox']);
 function validDomesticOwner(w:Pick<World,'tick'|'nextId'>&Partial<Pick<World,'structures'>>,a:WildAnimal,version:number,readStructure?:DomesticStructureReader):boolean {
   const d:unknown=a.domestic;
-  return (!isAnimalSpecies256(a.species)||version>=256)&&version>=106&&(a.species==='hare'||version>=256&&isAnimalSpecies256(a.species)||version>=119&&livestock(a))&&obj(d)&&keys(d,['since','care','tameness','nextDecay'],version>=120?['lastTraining','penMarkerId','productFullness',...(version>=220?['slaughter']:[]),...(version>=221?['bedId']:[]),...(version>=364?['release364']:[])]:version>=119?['lastTraining','penMarkerId']:['lastTraining'])
+  return (!isAnimalSpecies256(a.species)||version>=256)&&version>=106&&(a.species==='hare'||version>=256&&(isAnimalSpecies256(a.species)||LEGACY_STARTING_PETS.has(a.species))||version>=119&&livestock(a))&&obj(d)&&keys(d,['since','care','tameness','nextDecay'],version>=120?['lastTraining','penMarkerId','productFullness',...(version>=220?['slaughter']:[]),...(version>=221?['bedId']:[]),...(version>=364?['release364']:[])]:version>=119?['lastTraining','penMarkerId']:['lastTraining'])
     &&int(d.since,0,w.tick)&&typeof d.care==='string'&&Object.hasOwn(MEDICAL_CARE,d.care)&&int(d.tameness,1,5)
     &&int(d.nextDecay,0,w.tick+45000)&&(d.lastTraining===undefined||int(d.lastTraining,d.since,w.tick))
     &&(version>=120?(productForVersion(a,version)?finite(d.productFullness,0,1):d.productFullness===undefined):d.productFullness===undefined)

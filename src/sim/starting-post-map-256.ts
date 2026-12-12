@@ -1,6 +1,6 @@
 import {isSchema256Or257} from './schema-compatibility-257.ts';
 import {addCryptosleepSickness256} from './cryptosleep-sickness-256.ts';
-import {createMedicalRecord} from './injury-state.ts';
+import {createMedicalRecord,medicalStatus} from './injury-state.ts';
 import {CORE_STARTING_ARRIVAL_PROFILE_256} from './starting-pod-state-256.ts';
 import type {CoreStartingArrivalPending256} from './starting-pod-state-256.ts';
 import type {StartingOriginalRoster256} from './starting-original-roster-256.ts';
@@ -30,6 +30,8 @@ export function applyCoreStartingPostMap256(world:World,roster:StartingOriginalR
  // later phase discards it; no active World or historic Pawn is modified.
  for(const {pawn} of current.pods){if(input.random.value()>=Math.fround(.5))continue;
   pawn.health??=createMedicalRecord(0);addCryptosleepSickness256(pawn.health,input.random,256);
+  // Pawn_HealthTracker.CheckForStateChange: such a colonist lands downed.
+  if(medicalStatus(pawn.health)==='downed')pawn.state='downed';
  }
  completed.add(world);
 }

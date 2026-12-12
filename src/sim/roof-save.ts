@@ -33,7 +33,10 @@ export function validateRoofing(world: World, version: number): string[] {
   if(state.build.some(i=>context.remove.has(i)))errors.push('Conflicting roof areas.');
   if(context.roof.size!==state.constructed.length+(state.natural?.thin.length??0)+(state.natural?.thick.length??0))errors.push('Two roof types occupy one cell.');
   if(context.connectedRoofs().size!==context.roof.size)errors.push('Floating roof.');
-  if(world.resources.some(r=>r.kind==='tree'&&context.roof.has(roofIndex(world,r))))errors.push('Roof intersects a tree.');
+  // Core never refuses a tree below a roof: interferesWithRoof only stops the
+  // builders and the sowers. WildPlantSpawner puts the timbershroom, a tree, in
+  // caves (schema 408), and GenStep_Plants reads no constructed roof at all.
+  if(version<408&&world.resources.some(r=>r.kind==='tree'&&context.roof.has(roofIndex(world,r))))errors.push('Roof intersects a tree.');
   const jobs=new Set<number>();
   for(const j of world.jobs)if(isRoofJob(j)) {
     const i=roofIndex(world,j);

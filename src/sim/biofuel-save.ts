@@ -7,6 +7,7 @@ import { footprintCells } from './definitions.ts';
 import { fuelItem,fuelLimit,refuelUnitsRemaining409,REFUEL_WORK_TICKS } from './fuel.ts';
 import { reservedSource } from './materials.ts';
 import { validatePileRecordShape } from './material-record-save.ts';
+import { validMaterialPermission256 } from './material-permission-256.ts';
 import { validatePower } from './power-save.ts';
 import { biofuelRefiningUnlocked,BIOFUEL_RESEARCH_COST } from './research.ts';
 import { validBiofuelProductionTransport } from './cooking-save.ts';
@@ -44,7 +45,8 @@ export function validBuildingFuelShape(value:unknown,kind:unknown,version:number
     &&(kind==='wood-generator'?int(value.burnRemainder,0,4):value.burnRemainder===undefined);
 }
 function validChemfuelPile(p:MaterialPile,w:World,version:number,tick:number):boolean {
-  return obj(p)&&keys(p as unknown as Record<string,unknown>,['id','kind','item','quantity','owner'],['damage','haulRequested'])
+  return obj(p)&&keys(p as unknown as Record<string,unknown>,['id','kind','item','quantity','owner'],['damage','haulRequested','forbidden'])
+    &&validMaterialPermission256(p,version)
     &&p.kind==='chemfuel'&&p.item==='chemfuel'&&int(p.quantity,1,150)&&int(p.id,1,w.nextId-1)
     &&(!Object.hasOwn(p,'damage')||int(p.damage,1,49))&&(!Object.hasOwn(p,'haulRequested')||p.haulRequested===true&&p.owner.type==='ground')
     &&validatePileRecordShape(p as unknown as Record<string,unknown>,w,version,tick).length===0;

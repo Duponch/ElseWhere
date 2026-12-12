@@ -100,3 +100,24 @@ test('real discharge keeps the held egg frozen until its physical placement and 
  expect(validEggPile256(pile,schema,w.tick,w.nextId)).toBe(true);
  expect(w.pawns).toContain(pawn);expect(arrival.pods).toEqual([]);expect(arrival.openedCells).toEqual([{x:16,z:16}]);
 });
+
+test('a starting molotov draws no quality, and one drawn in an older pod lands plain instead of blocking the save',()=>{
+ const draw={integer(){throw Error('A grenade has no CompQuality');}};
+ const [made]=materializeStartingLooseItems501({schemaVersion:schema,nextId:23},roster('Weapon_GrenadeMolotov'),draw,{type:'starting-pod',podId:31});
+ if(!made||!('pile'in made))throw Error('La possession doit être un cocktail Molotov physique.');
+ expect(made.pile.weapon!.quality).toBe('normal');
+ const w=generateWorld(507,32,32);w.resources=[];w.structures=[];w.jobs=[];w.piles=[];w.pawns=[];w.packed=[];
+ w.tiles=w.tiles.map(()=>({terrain:'soil-natural'}));
+ w.site={revision:3} as World['site'];w.exploration={revision:1};
+ initializeDeclaredFixtureTick297(w,32);
+ const pawn=startingPawn(w.nextId++,'Camille',16,16,0,65),row={id:w.nextId++,pawnId:pawn.id,def:'Weapon_GrenadeMolotov',count:1};
+ const id=w.nextId++,skyfallerId=w.nextId++,pile=newStartingLoosePile501(row,{type:'starting-pod',podId:id},w.schemaVersion,'awful')!;
+ expect(pile.weapon!.quality).toBe('awful');
+ const pod={id,skyfallerId,cell:{x:16,z:16},pawn,items:[pile],animals:[],order:[{kind:'human' as const,id:pawn.id},{kind:'item' as const,id:pile.id}],possessions501:[row],phase:'landed' as const,fallCore:200,remainingCore:0,ageCore:111,roofHit:true};
+ const arrival={profile:CORE_STARTING_ARRIVAL_PROFILE_256,phase:'landed' as const,start:0 as const,landAt:20,openAt:32,personalTick:0 as const,atCore:320,pods:[pod],openedCells:[]};
+ w.startingArrival=arrival;
+ const opening=prepareStartingPodDischarge256(w,arrival,pod);if(opening.status!=='ready')throw Error(opening.reason);
+ opening.commit();
+ const landed=w.piles.find(p=>p.id===pile.id)!;
+ expect(landed.owner.type).toBe('ground');expect(landed.weapon!.quality).toBe('normal');
+});

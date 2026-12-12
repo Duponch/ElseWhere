@@ -79,7 +79,7 @@ Limites :
   - Le plan « point de vue » regardait la main depuis le côté du pouce, à l’opposé de ses yeux : le pouce cachait le creux et les capsules semblaient pendre au bord. La caméra est maintenant sur la ligne de la main à sa tête.
 - **Vol en rase-mottes au début** : voir ci-dessous.
 - **Plantage de la carte graphique.** Windows a noté une perte du pilote graphique (TDR, LiveKernelEvent 141) à 19 h 45. Saf ne l’a pas reproduit ; l’enquête est arrêtée à sa demande.
-- **Bug séparé vu pendant les captures.** Une génération de carte a refusé le site (« Actual Base_Player candidate refused: Roof intersects a tree. ») et est revenue à l’écran Créer le monde. Il n’est pas traité ici.
+- **Bug séparé vu pendant les captures.** Une génération de carte a refusé le site (« Actual Base_Player candidate refused: Roof intersects a tree. ») et est revenue à l’écran Créer le monde. Corrigé ensuite, voir [les départs refusés par la génération](depart-grottes-20261212.md).
 
 ### Le vol d’ouverture
 

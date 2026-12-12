@@ -4,6 +4,7 @@ import {drawInitialAnimalBirthdays256} from './animal-birthday-application-256.t
 import type {WorldGenerationRandom} from './world-generation-random.ts';
 import type {InitialAnimalFact256} from './initial-animal-data-256.ts';
 import {drawInitialAnimalScars256} from './initial-animal-scars-256.ts';
+import {medicalStatus} from './injury-state.ts';
 import type {MedicalRecord} from './injury-types.ts';
 export type InitialAnimalRandom256=Pick<WorldGenerationRandom,'value'|'integer'|'float'>;
 type Point=readonly [number,number];
@@ -61,7 +62,7 @@ export type InitialAnimalClinicalFrontier256={status:'represented-healthy'}|{sta
  * particular a selected giver is NOT asserted to have applied a diagnosis:
  * body-part admission/severity/retries remain unrepresented, so no healthy
  * result or further favorable draw is produced for that branch. */
-export function drawInitialAnimalClinicalFrontier256(fact:InitialAnimalFact256,ageCoreTicks:number,random:InitialAnimalRandom256,tick=0,owner?:Pick<import('./wildlife-state.ts').WildAnimal,'species'|'ageTicks'|'ageCoreRemainder'|'growthTracker'>):InitialAnimalClinicalFrontier256 {
+function drawInitialAnimalOldAge256(fact:InitialAnimalFact256,ageCoreTicks:number,random:InitialAnimalRandom256,tick=0,owner?:Pick<import('./wildlife-state.ts').WildAnimal,'species'|'ageTicks'|'ageCoreRemainder'|'growthTracker'>):InitialAnimalClinicalFrontier256 {
  if(!fact.allowOldAgeInjuries)return {status:'represented-healthy'};
  const years=Math.floor(ageCoreTicks/3600000),step=f(f(fact.lifeExpectancy)/8),last=Math.min(years,f(f(fact.lifeExpectancy)*1.5));
  let scars=0;for(let age=step;age<last;age=f(age+step))if(random.value()<f(.03))scars++;
@@ -70,4 +71,14 @@ export function drawInitialAnimalClinicalFrontier256(fact:InitialAnimalFact256,a
  if(owner?.growthTracker){const result=drawInitialAnimalBirthdays256(owner,clinical.health,fact,tick,random);if(result.status==='blocked')return {status:'blocked',branch:'birthday-giver',reason:result.reason,defId:result.defId,year:result.year};return result.health?{status:'represented-injured',health:result.health}:{status:'represented-healthy'};}
  for(let year=1;year<years;year++)for(const giver of BIRTHDAYS){const fraction=f(f(year)/f(fact.lifeExpectancy));if(random.value()<birthdayChance(giver.curve,fraction))return {status:'blocked',branch:'birthday-giver',defId:giver.defId,year};}
  return clinical.health?{status:'represented-injured',health:clinical.health}:{status:'represented-healthy'};
+}
+/** PawnGenerator.GenerateInitialHediffs: an animal its old scars would leave
+ * on the ground resets its health and draws all of them again, 80 times at
+ * most. An animal that can walk costs no further draw. */
+export function drawInitialAnimalClinicalFrontier256(fact:InitialAnimalFact256,ageCoreTicks:number,random:InitialAnimalRandom256,tick=0,owner?:Pick<import('./wildlife-state.ts').WildAnimal,'species'|'ageTicks'|'ageCoreRemainder'|'growthTracker'>):InitialAnimalClinicalFrontier256 {
+ for(let reset=0;reset<=80;reset++){
+  const drawn=drawInitialAnimalOldAge256(fact,ageCoreTicks,random,tick,owner);
+  if(drawn.status!=='represented-injured'||medicalStatus(drawn.health)!=='downed')return drawn;
+ }
+ return {status:'blocked',branch:'old-age-injury-generation',reason:'clinical-downing'};
 }

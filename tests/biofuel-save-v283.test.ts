@@ -109,3 +109,17 @@ test('sparse Decoder updates apply the same strict remaining-fuel guard before a
   w.structures.find(s=>s.id===generatorId)!.fuel!.burnRemainder=20;
   expect(decoder.adopt(structuredClone(encoder.encode(w,1,2))).status).toBe('resync');
 });
+
+/** Until 12 December 2026 a forbidden stack made the colony impossible to
+ * save: set by the player, or carried by the starting possessions. */
+test('a forbidden chemfuel stack saves and reaches the display, and stays refused before the permission existed',()=>{
+  const {world:w,pile}=stacked();
+  for(const forbidden of [true,false]){
+    expect(applyCommand(w,{type:'material-forbid',pileId:pile.id,forbidden}).ok).toBe(true);
+    expect(pile.forbidden).toBe(forbidden||undefined);
+    expect(validBiofuelTransport(w,w.schemaVersion)).toBe(true);
+    expect(deserializeWorld(serializeWorld(w))).toEqual(w);expect(checkpoint(w).status).toBe('applied');
+  }
+  pile.forbidden=true;expect(validBiofuelTransport(w,255)).toBe(false);
+  Object.assign(pile,{forbidden:false});refused(w);
+});

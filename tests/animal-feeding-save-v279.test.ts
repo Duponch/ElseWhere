@@ -6,11 +6,12 @@ import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serializ
 import {validDomesticTasksTransport,validateDomesticAnimals} from '../src/sim/domestic-save.ts';
 import {addMaterial,refreshStock,reservedSource} from '../src/sim/materials.ts';
 import type {AnimalSpeciesId} from '../src/sim/animal-species.ts';
+import type {ItemId} from '../src/sim/items.ts';
 import type {Pawn,World} from '../src/sim/types.ts';
 
-function feeding(species:AnimalSpeciesId='deer',phase:'pickup'|'deliver'|'feed'='pickup'){
+function feeding(species:AnimalSpeciesId='deer',phase:'pickup'|'deliver'|'feed'='pickup',food:ItemId='berries'){
   const {w,a,doctor}=declaredAnimalClinicPatient(species,'none');a.food=.05;
-  w.piles=[];addMaterial(w,'food',2,{type:'ground',x:10,z:11},'berries');
+  w.piles=[];addMaterial(w,'food',2,{type:'ground',x:10,z:11},food);
   const pile=w.piles[0]!;doctor.x=10;doctor.z=12;doctor.path=[];doctor.state=phase==='feed'?'working':'moving';
   doctor.animalFeed={animalId:a.id,spot:{x:10,z:12},sourcePileId:pile.id,carryPileId:phase==='pickup'?null:pile.id,quantity:2,phase,progress:0};
   if(phase!=='pickup')pile.owner={type:'pawn',pawnId:doctor.id};
@@ -73,12 +74,17 @@ test('food source claims are quantitative and shared with existing haul and huma
   }
 });
 
-test('foreign wildlife, unsupported species and unowned animals cannot acquire the care mandate',()=>{
+test('foreign wildlife and unowned animals cannot acquire the care mandate',()=>{
   for(const mutate of [(v:ReturnType<typeof feeding>)=>{delete v.a.domestic;},
     (v:ReturnType<typeof feeding>)=>{v.a.domestic={} as never;},
-    (v:ReturnType<typeof feeding>)=>{v.a.species='snow-hare';},
-    (v:ReturnType<typeof feeding>)=>{v.a.species='red-fox';},
     (v:ReturnType<typeof feeding>)=>{v.doctor.animalFeed!.animalId=v.w.nextId;}]){const v=feeding();mutate(v);refused(v);}
+});
+
+// A colony may start with either as its pet (Core petness); no save before 256 holds one.
+test.each([['snow-hare','berries'],['red-fox','hare-meat']] as const)('a %s owned since the start is fed %s like another animal, and stays refused before 256',(species,food)=>{
+  const {w}=feeding(species,'pickup',food);expect(validDomesticTasksTransport(w,w.schemaVersion)).toBe(true);
+  expect(validateDomesticAnimals(w,w.schemaVersion)).toEqual([]);expect(deserializeWorld(serializeWorld(w))).toEqual(w);
+  expect(validDomesticTasksTransport(w,255)).toBe(false);
 });
 
 test('care, leading, milk, shear and another feeder cannot share the physical animal',()=>{

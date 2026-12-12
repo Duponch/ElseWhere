@@ -4,6 +4,7 @@ import {effectiveCore297} from './core-phase-297.ts';
 import {isSchema256Or257} from './schema-compatibility-257.ts';
 import {captureHiveClosewalk256} from './cave-hive-closewalk-256.ts';
 import {planTempleHiveItemsAside256} from './temple-hive-items-256.ts';
+import {wipePlantBelow256} from './plant-wipe-256.ts';
 import {findActualHiveLord256} from './cave-hive-lord-search-256.ts';
 import {hiveNextReproductionCore256,hiveNextPawnCore256} from './cave-hive-clocks-256.ts';
 /** Original HiveUtility/CompSpawnerPawn join, including enabled Temple births. The caller owns
@@ -51,6 +52,8 @@ export function spawnActualHive256(w:World,cell:number,random:Pick<WorldGenerati
  if(!before.physical.standable(cell)||before.physical.edifice(cell)||!options.canSpawnHives&&(w.piles.some(p=>p.owner.type==='ground'&&p.owner.x===x&&p.owner.z===z)||w.packed.some(p=>p.owner.type==='ground'&&p.owner.x===x&&p.owner.z===z)||w.pawns.some(p=>p.x===x&&p.z===z)||w.wildlife?.animals.some(a=>a.x===x&&a.z===z)))return {status:'blocked',reason:'Actual selected Hive cell is no longer admitted/Standable'};
  const aside=options.canSpawnHives?planTempleHiveItemsAside256(w,cell):undefined;if(aside===null)return {status:'blocked',reason:'Selected Temple Hive cannot preserve every displaced ground original'};
  if(aside&&!aside.commit())throw Error('Stale Temple Hive ground-owner placement');
+ // A child hive is born on the staged copy of its tick: the commit wipes there.
+ if(options.extras!==false)wipePlantBelow256(w,{x,z});
  w.wildlife??={profile:'geographic-fauna-v3',rng:context.runtimeWildlifeRng,animals:[],eatenPlants:0,eatenNutrition:0,eatenItems:0};
  w.wildlife.hiveLords??=[];
  const hiveId=allocate(w),chosenKind=kind(0,random),hive:ActualHive256={id:hiveId,kind:'insect-hive',x,z,orientation:0,footprint:'standard',factionId:faction[0]!.id,caveHive:{revision:1,madeAtCore,awakeAtCore:options.infestation461||options.dormant&&!options.spawnInsectsImmediately?null:madeAtCore,...options.canSpawnHives?(options.infestation461?{infestation461:true as const}:{temple:true as const}):{},chosenKind,spawnedPawnIds:[],canSpawnPawns:options.canSpawnInsects,nextPawnSpawnCore:-1,canSpawnHives:options.canSpawnHives,nextHiveSpawnCore:-1,wasActivated:false,jellyLeftCore:0,podLeftCore:0,healCore:0,maintenanceCore:0}};
@@ -94,6 +97,11 @@ export function spawnActualHive256(w:World,cell:number,random:Pick<WorldGenerati
   closewalk=captureRandomClosewalk256(w,options.runtime?captureHiveClosewalk256(w).reach:undefined);const reach=captureGeographicGenerationReachability256(w);
   const near=tryRandomClosewalkCellNear256(closewalk,cell,5,random,i=>!terrainIsWater256(w.tiles[i]!.terrain)&&reach.canReach(cell,i,'closed-dry')&&!reach.physical.edifice(i)&&(!options.infestation461||!w.infestation461?.tunnels.some(t=>t.x===i%w.width&&t.z===Math.floor(i/w.width))));
   if(near===null)continue;
+  // WipeMode.VanishOrMoveAside: a pod may be drawn on starting steel, which
+  // steps aside (CheckMoveItemsAside) instead of staying under the building.
+  const podAside=planTempleHiveItemsAside256(w,near);if(!podAside)return {status:'blocked',reason:'Selected GlowPod cannot preserve every displaced ground original'};
+  if(!podAside.commit())throw Error('Stale GlowPod ground-owner placement');
+  wipePlantBelow256(w,{x:near%w.width,z:Math.floor(near/w.width)});
   const glow:ActualGlowPod256={id:allocate(w),kind:'glow-pod',x:near%w.width,z:Math.floor(near/w.width),orientation:0,footprint:'standard',factionId:hive.factionId,glowPod:{revision:1,madeAtCore,ageCore:-1}};appendStructureEntries(w,glow);
  }
  return {status:'ready',hive};

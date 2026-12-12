@@ -2,7 +2,7 @@ import {test,expect} from 'vitest';
 import {INITIAL_ANIMAL_FACTS_256 as F} from '../src/sim/initial-animal-data-256.ts';
 import {drawInitialAnimalScars256,initialAnimalScarTickets256} from '../src/sim/initial-animal-scars-256.ts';
 import {drawInitialAnimalClinicalFrontier256,type InitialAnimalRandom256} from '../src/sim/initial-animal-age-256.ts';
-import {medicalBleed,medicalPain,remainingPartHealth,tendInjury} from '../src/sim/injury-state.ts';
+import {medicalBleed,medicalPain,medicalStatus,remainingPartHealth,tendInjury} from '../src/sim/injury-state.ts';
 import {advanceMedical} from '../src/sim/injury-evolution.ts';
 import {validateMedicalRecord} from '../src/sim/injury-validation.ts';
 import {WorldGenerationRandom} from '../src/sim/world-generation-random.ts';
@@ -73,4 +73,17 @@ test('fixed composed witness retains the exact old frontier; replay emits its ne
   expect(result.health.injuries.every(i=>i.scar?.pain!==undefined&&i.scar.threshold===i.severity)).toBe(true);
  }else if(result.status==='blocked')expect(result.branch==='birthday-giver'||['scar-part-loss','clinical-downing','amputation-nonfresh','clinical-stage-boundary'].includes(result.reason??'')).toBe(true);
  console.info('Fixed Squirrel clinical frontier',JSON.stringify({result,randomState:random.state}));
+});
+
+/** Seven seeds of the first four thousand whose first draw leaves the squirrel
+ * on the ground: the whole map was refused by « clinical-downing » before. */
+test.each([1195,1480,2476,2501,2936,3149,3514])('an animal drawn downed resets its health and draws its old scars again (seed %i)',seed=>{
+ const result=drawInitialAnimalClinicalFrontier256(F.Squirrel,age,new WorldGenerationRandom(seed));
+ expect(result.status).not.toBe('blocked');
+ if(result.status==='represented-injured')expect(medicalStatus(result.health)).toBe('mobile');
+});
+test('an animal that can walk costs no draw beyond its own',()=>{
+ const r=new Script([0,1,1,1,0,.9,0,...Array(9*4).fill(1)],[1,4]);
+ const result=drawInitialAnimalClinicalFrontier256(F.Squirrel,age,r);
+ expect(result.status).toBe('represented-injured');expect(r.values).toEqual([]);expect(r.integers).toEqual([]);
 });

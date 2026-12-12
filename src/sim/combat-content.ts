@@ -21,7 +21,7 @@ export const RESOURCE_SHOT_FILL:Readonly<Record<ResourceKind,number>>=Object.fre
 });
 /** Only species that override their resource-kind Core fill need
  * entries. Other wild plants stay at zero; ordinary trees retain .25. */
-const SPECIES_SHOT_FILL:Readonly<Partial<Record<PlantSpecies,number>>>=Object.freeze({agave:.2,saguaro:.35,alocasia:.2,bush:.2,clivia:.2,rafflesia:.2,'burned-stump':.2,'chopped-stump':.2,'smashed-stump':.2});
+const SPECIES_SHOT_FILL:Readonly<Partial<Record<PlantSpecies,number>>>=Object.freeze({agave:.2,saguaro:.35,alocasia:.2,bush:.2,clivia:.2,rafflesia:.2,'burned-stump':.2,'chopped-stump':.2,'smashed-stump':.2,timbershroom:.4});
 export const resourceShotFill=(resource:Pick<Resource,'kind'|'species'>):number=>
   resource.species===undefined?RESOURCE_SHOT_FILL[resource.kind]:SPECIES_SHOT_FILL[resource.species]??RESOURCE_SHOT_FILL[resource.kind];
 export const FRAME_SHOT_FILL=.2;

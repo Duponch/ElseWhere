@@ -22,6 +22,11 @@ function qualityForPossession(def:string):boolean {
  return def==='Apparel_PsychicFoilHelmet'||def==='Bow_Short'||def==='Pila'||def.startsWith('Gun_')||def==='Weapon_GrenadeMolotov'||startingPossessionWeaponStuffs507(def)!==undefined||isStartingLooseApparel512(def)||startingBookItem513(def)!==undefined;
 }
 
+/** Core draws a quality only for a Thing with CompQuality, and a grenade has
+ * none. Pods saved before 12 December 2026 may still hold one: they stay
+ * readable above, and the opening gives the molotovs back their plain state. */
+const drawsQuality=(def:string):boolean=>def!=='Weapon_GrenadeMolotov'&&qualityForPossession(def);
+
 /** The actual newborn stack, before it joins a pod or cell. The receipt
  * records a selected stuff from 507, never a later reconstruction draw. */
 export function newStartingLoosePile501(row:StartingLooseItemReceipt501,owner:MaterialPile['owner'],version:number,quality:WeaponQuality=row.book513?.quality??'normal'):MaterialPile|undefined {
@@ -68,7 +73,7 @@ export function materializeStartingLooseItems501(world:LoosePossessionWorld,rost
    if(!random.value)throw Error('Le flux de couleur de la possession est absent.');return random.value();
   }):undefined;
   const colored:StartingLooseItemReceipt501=color512?{...row,color512}:row;
-  const quality=qualityForPossession(row.def)?WEAPON_QUALITIES[random.integer(0,WEAPON_QUALITIES.length)]!:'normal';
+  const quality=drawsQuality(row.def)?WEAPON_QUALITIES[random.integer(0,WEAPON_QUALITIES.length)]!:'normal';
   if(book&&world.schemaVersion>=518&&roster.factions&&roster.reserves&&roster.relatives&&roster.relationships&&roster.worldPawns){
    bookBirth??=startingBookBirth518(world,{...roster,factions:roster.factions,reserves:roster.reserves,relatives:roster.relatives,
     relationships:roster.relationships,worldPawns:roster.worldPawns},bookOwners);

@@ -5,6 +5,7 @@ import {effectiveCore297} from './core-phase-297.ts';
 import {isSchema256Or257} from './schema-compatibility-257.ts';
 import {spawnEnabledHivePawn256,enabledHivePoints256,enabledHiveChildCell256} from './temple-hive-production-256.ts';
 import {spawnActualHive256} from './cave-hive-spawn-256.ts';
+import {wipePlantBelow256} from './plant-wipe-256.ts';
 import {planNaturalHiveLoss256} from './cave-hive-loss-256.ts';
 import {foggedCell256} from './exploration-state-256.ts';
 import {hasTravellingCargo,interruptWork} from './interrupted-cargo.ts';
@@ -158,6 +159,7 @@ export function planActualHiveRuntime256(w:World,frontier:HiveRuntimeFrontier256
    w.structures=stage.structures.map(s=>reverse.get(s)??s);
   if(copiedPiles)w.piles=stage.piles;if(copiedFilth)w.filth=stage.filth;if(copiedPacked)w.packed=stage.packed;w.nextId=stage.nextId;if(copiedPiles)refreshStock(w);
   if(removed.length){w.destroyed=stage.destroyed;for(const row of removed)notifyRemovedHiveProp256(w,row.original,isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):row.core,false,row.defeat);}
+  if(w.structures!==baseStructures){const known=new Set(baseStructures);for(const born of w.structures)if(!known.has(born))wipePlantBelow256(w,born);}
   frontier.adjacentPermutation.splice(0,8,...runtime.adjacentPermutation);frontier.adjacentUses=runtime.adjacentUses;return true;
  }};
 }
