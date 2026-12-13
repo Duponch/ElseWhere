@@ -20,6 +20,7 @@ import {worldRelationKind256,WORLD_FACTION_DEFINITIONS_256} from '../../sim/worl
 import type {GeographicWorldDraft256} from '../../sim/world-geographic-draft.ts';
 import {SCHEMA_VERSION} from '../../sim/types.ts';
 import type {ImportNotes} from './notes.ts';
+import {importWorldFeatures607} from './import-world-features.ts';
 
 export interface PlanetImport {draft:GeographicWorldDraft256;homeTile:number;factionIds:Map<string,number>}
 const f=Math.fround;
@@ -121,6 +122,8 @@ export function rebuildPlanet(save:RwsSave,notes:ImportNotes):PlanetImport|undef
  }
  factionIds.set(playerFaction??'player',registry.playerFactionId);
  notes.mapped('factions',`Bonne volonté envers ${goodwills} factions reprise ; « ${playerName} » est la faction du joueur.`);
- const draft:GeographicWorldDraft256={revision:1,key:worldGenerationKey(seedText,settings),surface,roads,settings,factions:registry,nextThingId:foreign.nextThingId,mutators};
+ // Schema 607: the save's regions, as they are.
+ const features=importWorldFeatures607(world,tiles.length,notes);
+ const draft:GeographicWorldDraft256={revision:1,key:worldGenerationKey(seedText,settings),surface,roads,settings,factions:registry,nextThingId:foreign.nextThingId,mutators,...features?{features}:{}};
  return {draft,homeTile,factionIds};
 }

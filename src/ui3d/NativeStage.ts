@@ -1069,6 +1069,10 @@ export class NativeStage {
     const external=this.options.onAnimate?.(dt)??false;if(external)this.sceneRevision++;
     if(this.hintOwner||this.hintReacquire!==undefined)this.refreshHint();
     this.extraAnimating=Math.abs(wanted-this.bottomOffset)>.001||external;
+    // Region names fade with the globe camera (schema 607).
+    let labels=!!this.surface.globe?.visible&&this.surface.globe.stepFeatureLabels(reduced?Infinity:dt,this.camera);
+    for(const surface of this.windowSurfaces.values())if(surface!==this.surface&&surface.globe?.visible&&surface.globe.stepFeatureLabels(reduced?Infinity:dt,this.camera))labels=true;
+    if(labels){this.sceneRevision++;this.extraAnimating=true;}
     for(const piece of this.moving){
       const ud=piece.userData;ud.hoverVal=reduced?ud.hoverTarget:ud.hoverVal+(ud.hoverTarget-ud.hoverVal)*14*dt;
       ud.pressVal=reduced?0:Math.max(0,ud.pressVal-5.5*dt);
@@ -2352,7 +2356,7 @@ export class NativeStage {
       // The ball paints only inside its own rectangle, whatever its zoom.
       const globeCorner=(x:number,y:number)=>new THREE.Vector3((x-box.width/2)*k,(box.height/2-y)*k,0).applyMatrix4(globeFrame.matrixWorld);
       this.surface.globe.setViewport([globeCorner(globeRect.x,globeRect.y),globeCorner(globeRect.x+globeRect.width,globeRect.y),globeCorner(globeRect.x+globeRect.width,globeRect.y+globeRect.height),globeCorner(globeRect.x,globeRect.y+globeRect.height)],eye,globeRadius);
-      this.surface.globe.setSurface(page.visual.surface,page.visual.roads,page.visual.world?page.visual.selected??undefined:undefined);this.surface.globe.setSelected(page.visual.selected);this.surface.globe.setMarkers((page.visual.markers??[]).map(marker=>({...marker,label:marker.label??('Case '+marker.tile)})));this.sceneRevision++;
+      this.surface.globe.setSurface(page.visual.surface,page.visual.roads,page.visual.world?page.visual.selected??undefined:undefined);this.surface.globe.setFeatures(page.visual.features,page.visual.showFeatures!==false,pixels=>this.fontPx(pixels,true));this.surface.globe.setSelected(page.visual.selected);this.surface.globe.setMarkers((page.visual.markers??[]).map(marker=>({...marker,label:marker.label??('Case '+marker.tile)})));this.sceneRevision++;
     }
     if(box.inspectorParts)this.drawInspectPane(page,box);
     if(page.portrait&&(!box.inspectorParts||box.portraitRect)){

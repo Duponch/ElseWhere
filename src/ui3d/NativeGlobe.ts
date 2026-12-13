@@ -7,6 +7,9 @@ import {surfaceVisibilityAxis} from '../sim/world-surface-mesh';
 import type {WorldPhysicalSurface} from '../sim/world-surface-geography';
 import type {WorldRoadLink} from '../sim/world-roads';
 import type {NativeWorldMarker} from './native-world-selection';
+import {NativeGlobeFeatureLabels,globeCameraAltitude} from './native-globe-feature-labels';
+import {worldSurfaceAverageTileSize} from '../sim/world-surface-distances';
+import type {StoredWorldFeatures607} from '../sim/world-features-607';
 
 export interface NativeGlobeMarker {
   tile:number;
@@ -281,6 +284,11 @@ export class NativeGlobe extends THREE.Group {
   private readonly pinPosition=new THREE.Vector3();
   private readonly pinScale=new THREE.Vector3(1,1,1);
   private readonly pinColor=new THREE.Color();
+  /** Region names (schema 607), drawn on the planet like the game's. */
+  private readonly featureLabels=new NativeGlobeFeatureLabels();
+  private featuresShown=true;
+  private averageTileSize:{surface:WorldPhysicalSurface;size:number}|undefined;
+  private readonly eye=new THREE.Vector3();
 
   constructor(private readonly onSelect:(tileId:number)=>void){
     super();this.name='Native geography globe';this.body.name='Native globe surface frame';
@@ -307,7 +315,7 @@ export class NativeGlobe extends THREE.Group {
     // Outer ring 0–3, inner ring 4–7: four quads around the rectangle.
     this.frameGeometry.setIndex([0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,3,4,7]);
     this.frame.name='Globe viewport frame';this.frame.matrixAutoUpdate=false;this.frame.visible=false;this.frame.frustumCulled=false;
-    this.body.add(this.backing,this.surfaceMesh,this.selectionCell,this.selectionMarker);
+    this.body.add(this.backing,this.surfaceMesh,this.selectionCell,this.selectionMarker,this.featureLabels);
     this.zoomFrame.add(this.body,this.outline);this.clip.add(this.zoomFrame);this.add(this.clip,this.frame);
     this.userData.nativeGlobe=true;this.updatePose();
   }
@@ -344,6 +352,25 @@ export class NativeGlobe extends THREE.Group {
     }
     this.cellZoom=NaN;this.updatePose();
     this.markerSignature='new-surface';this.updateMarkers();
+  }
+
+  /** The planet's named regions and the display setting (`showWorldFeatures`).
+   * Built once per regions, tile size and font; `font` gives a CSS font at a
+   * pixel size. */
+  setFeatures(features:StoredWorldFeatures607|undefined,shown:boolean,font:(pixels:number)=>string):void {
+    if(this.disposed||!this.surface)return;
+    if(this.averageTileSize?.surface!==this.surface)this.averageTileSize={surface:this.surface,size:worldSurfaceAverageTileSize(this.surface.tiles)};
+    this.featureLabels.setFeatures(features,this.averageTileSize.size,font);this.featuresShown=shown;
+  }
+
+  /** One frame of the region names' fades (`dt` in seconds, Infinity to
+   * jump). True while a name still changes: the caller keeps drawing. */
+  stepFeatureLabels(dt:number,camera:THREE.Camera):boolean {
+    if(this.disposed||!this.featureLabels.visible)return false;
+    camera.getWorldPosition(this.eye);this.body.updateWorldMatrix(true,false);this.body.worldToLocal(this.eye);
+    // The globe fills its window as the game's planet fills its 20° view.
+    const shown=this.zoomFactor*this.fit/(this.fitRadius||1.25);
+    return this.featureLabels.step(dt,this.featuresShown,this.eye,globeCameraAltitude(shown));
   }
 
   /** The screen rectangle given by the page: its four corners in world space
@@ -535,6 +562,7 @@ export class NativeGlobe extends THREE.Group {
     this.cellGeometry.dispose();this.frameGeometry.dispose();this.frameMaterial.dispose();
     this.route?.geometry.dispose();this.route?.material.dispose();
     if(this.pins){this.body.remove(this.pins);this.pins.dispose();this.pins=undefined;}
+    this.featureLabels.dispose();this.averageTileSize=undefined;
     this.pinGeometry.dispose();this.pinMaterial.dispose();
     this.surface=undefined;this.prepared=undefined;this.requestedMarkers=[];this.pinTiles=[];
     this.markerSignature='';this.body.clear();this.zoomFrame.clear();this.clip.clear();this.clear();

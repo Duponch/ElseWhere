@@ -203,6 +203,9 @@ export interface NativePage {
   research?:{width:number;height:number;selected:string;links:readonly {from:string;to:string;path:readonly {x:number;y:number}[]}[];focus?:{key:string;x:number;y:number}};
   visual?:{
     kind:'planet';surface:WorldPhysicalSurface;roads?:readonly (readonly WorldRoadLink[])[];
+    /** Schema 607: the planet's named regions, and whether their names show
+     * (`showWorldFeatures`; absent = shown). */
+    features?:import('../sim/world-features-607').StoredWorldFeatures607;showFeatures?:boolean;
     selected:number|null;markers?:readonly {tile:number;label?:string;color?:number}[];
     onSelect:(tile:number)=>void;
     world?:{

@@ -598,7 +598,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
       await confirmSite();
     },selectedTile===null);
     return{id:'',title:'Choisir le lieu de départ',layout:'setup',columnRatio:.58,contentKey:`${scope}:${nativeSiteView.tab}:${selectedTile??'none'}`,rows,onAccept:()=>next.onActivate(),
-      visual:{kind:'planet',surface,roads:preview.geography.roads,selected:selectedTile,markers:[...preview.settlements.map(settlement=>({tile:settlement.tile,label:settlement.name,color:0x8d7e9c})),...suggested!==null?[{tile:suggested,label:'Lieu conseillé',color:0xd9993e}]:[]],onSelect:id=>{
+      visual:{kind:'planet',surface,roads:preview.geography.roads,features:preview.geography.definition.features,selected:selectedTile,markers:[...preview.settlements.map(settlement=>({tile:settlement.tile,label:settlement.name,color:0x8d7e9c})),...suggested!==null?[{tile:suggested,label:'Lieu conseillé',color:0xd9993e}]:[]],onSelect:id=>{
         error='';try{choose(id);siteOffset=Math.max(0,Math.floor(offered.indexOf(id)/16)*16);}catch(cause){error=errorMessage(cause);}paint();
       }},actions:[...navigation(),random,control('site-view-factions','Factions',()=>changeView('factions'),false,nativeSiteView.tab==='factions'),next]};
   }

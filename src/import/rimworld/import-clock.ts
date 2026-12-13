@@ -69,6 +69,10 @@ export function adoptRwsClock(ctx:ImportContext):void {
  const autoHome=text(save.game,'playSettings/autoHomeArea')==='True';
  if(autoHome)delete w.autoHomeOff578;else w.autoHomeOff578=true;
  notes.def('pawn-state','Extension automatique de la zone domestique','exact',autoHome?'activée':'désactivée');
+ // PlaySettings.showWorldFeatures (schema 607): saved only when on.
+ const worldFeatures=text(save.game,'playSettings/showWorldFeatures')==='True';
+ if(worldFeatures)delete w.worldFeaturesHidden607;else w.worldFeaturesHidden607=true;
+ notes.def('world','Noms des régions du monde','exact',worldFeatures?'affichés':'masqués');
  adoptRwsProfile382(ctx);
  if(w.worldPawns){
   const s=w.worldPawns;s.atCore=macro;s.physicalClockCore297=core;

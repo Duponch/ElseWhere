@@ -18,9 +18,13 @@ import type {WorldRoadLink} from './world-roads.ts';
 import {generateCoreWorldMutators256} from './world-local-mutators-256.ts';
 import {generateCoreAncientSites,generateCoreAncientRoads} from './world-ancient-core.ts';
 import {captureCoreMovementDifficulties} from './world-core-movement.ts';
+import {generateCoreWorldFeatures607} from './world-features-generation-607.ts';
+import type {StoredWorldFeatures607} from './world-features-607.ts';
 export interface GeographicWorldDraft256 {
  revision:1;key:string;surface:WorldPhysicalSurface;roads:WorldRoadLink[][];
  settings:WorldGenerationSettings;factions:WorldFactionRegistry256;nextThingId:number;mutators:number[];
+ /** Schema 607: the named regions (step 1000), or a save's. */
+ features?:StoredWorldFeatures607;
  startingPawnsRandom496?:Readonly<{seed:number;counter:number}>;
  leaderNames523?:StartingNameBank;
  leaderNameState523?:StartingNameState490;
@@ -61,10 +65,12 @@ export function* generateGeographicWorldDraft256(input:{seed:string;settings:Wor
  const endpoints=selectOrdinaryRoadEndpoints(tiles,difficulties,roads,rootSeed,foreign.draft.settlements.map(s=>({tile:s.tile,onSurface:true})),random=>{const choice=pickWorldSettlementTile(tiles,random,{settlementTiles:occupied});if(!choice.found)throw Error('No admissible road endpoint');return choice.tile;});
  yield* generateOrdinaryWorldRoads(tiles,difficulties,roads,rootSeed,endpoints);
  const mutators=generateCoreWorldMutators256(tiles,rootSeed);yield {phase:'terrain-modifiers',completed:tiles.length,total:tiles.length};
+ // The game's step 1000: named regions, on their own stream.
+ const features=yield* generateCoreWorldFeatures607(tiles,rootSeed);
  // The real player faction is a post-world hook, not the first faction of
  // step500. It consumes its own actual post-world stream after root reset.
  const postWorldRandom=new WorldGenerationRandom(rootSeed);
  const completed=completeWorldFactionRegistry256({version:SCHEMA_VERSION,draft:foreign.draft,playerDef:input.playerDef,name:input.playerName,postWorldRandom});
  if(!completed.ok)throw Error(completed.reason);
- return {revision:1,key,surface,roads,settings,factions:completed.registry,nextThingId:foreign.nextThingId,mutators:mutators.codes,startingPawnsRandom496:Object.freeze(postWorldRandom.state),...foreign.leaderNames523?{leaderNames523:foreign.leaderNames523,leaderNameState523:foreign.leaderNameState523}:{}};
+ return {revision:1,key,surface,roads,settings,factions:completed.registry,nextThingId:foreign.nextThingId,mutators:mutators.codes,features,startingPawnsRandom496:Object.freeze(postWorldRandom.state),...foreign.leaderNames523?{leaderNames523:foreign.leaderNames523,leaderNameState523:foreign.leaderNameState523}:{}};
 }

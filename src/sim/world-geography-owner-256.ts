@@ -8,7 +8,10 @@ import {validCoreWorldMutators256} from './world-local-mutators-256.ts';
 import type {WorldPhysicalSurface} from './world-surface-geography.ts';
 import type {WorldRoadLink} from './world-roads.ts';
 import type {GeographicWorldDraft256} from './world-geographic-draft.ts';
-export interface StoredCampaignGeography256 {revision:1;surface:StoredWorldSurface;mutators:number[];factions:ConfigurableWorldFaction[]}
+import {validStoredWorldFeatures607,type StoredWorldFeatures607} from './world-features-607.ts';
+export interface StoredCampaignGeography256 {revision:1;surface:StoredWorldSurface;mutators:number[];factions:ConfigurableWorldFaction[];
+ /** Schema 607: the named regions of the planet (absent in older games). */
+ features?:StoredWorldFeatures607}
 declare const ownerBrand:unique symbol;
 export interface CampaignGeography256 {
  readonly [ownerBrand]:true;readonly definition:StoredCampaignGeography256;readonly surface:WorldPhysicalSurface;
@@ -29,9 +32,11 @@ function freezeTree<T>(value:T):T {
  if(value!==null&&typeof value==='object'&&!Object.isFrozen(value)){Object.freeze(value);for(const child of Object.values(value))if(child!==null&&typeof child==='object')freezeTree(child);}return value;
 }
 export function validCampaignGeographyShape256(value:unknown):value is StoredCampaignGeography256 {
- if(!record(value,['revision','surface','mutators','factions'])||value.revision!==1||!validStoredWorldSurface(value.surface)||!validWorldFactionSelection(value.factions)
+ const features=!!value&&typeof value==='object'&&Object.hasOwn(value,'features');
+ if(!record(value,features?['revision','surface','mutators','factions','features']:['revision','surface','mutators','factions'])||value.revision!==1||!validStoredWorldSurface(value.surface)||!validWorldFactionSelection(value.factions)
   ||!Array.isArray(value.mutators)||Object.getPrototypeOf(value.mutators)!==Array.prototype||value.mutators.length!==value.surface.biome.length||Reflect.ownKeys(value.mutators).length!==value.mutators.length+1)return false;
- for(let i=0;i<value.mutators.length;i++){const d=Object.getOwnPropertyDescriptor(value.mutators,String(i));if(!d||!Object.hasOwn(d,'value')||!Number.isInteger(d.value)||d.value<0||d.value>15)return false;}return true;
+ for(let i=0;i<value.mutators.length;i++){const d=Object.getOwnPropertyDescriptor(value.mutators,String(i));if(!d||!Object.hasOwn(d,'value')||!Number.isInteger(d.value)||d.value<0||d.value>15)return false;}
+ return !features||validStoredWorldFeatures607(value.features,value.surface.biome.length);
 }
 function owner(definition:StoredCampaignGeography256,surface:WorldPhysicalSurface,roads:WorldRoadLink[][]):CampaignGeography256 {
  const value=Object.freeze({definition:freezeTree(definition),surface:freezeTree(surface),roads:freezeTree(roads),mutators:definition.mutators}) as unknown as CampaignGeography256;owners.add(value);definitions.set(definition,value);return value;
@@ -43,7 +48,8 @@ export function ownedCampaignGeography256(definition:unknown):CampaignGeography2
 /** Internal generation boundary. The completed original generator owns its
  * real mesh; freezing it avoids constructing a duplicate large sphere. */
 export function captureGeneratedGeography256(draft:GeographicWorldDraft256):CampaignGeography256 {
- const definition:StoredCampaignGeography256={revision:1,surface:storeWorldSurface(draft.surface,draft.roads),mutators:[...draft.mutators],factions:[...draft.settings.factions]};
+ const definition:StoredCampaignGeography256={revision:1,surface:storeWorldSurface(draft.surface,draft.roads),mutators:[...draft.mutators],factions:[...draft.settings.factions],
+  ...draft.features?{features:draft.features}:{}};
  if(!validCampaignGeographyShape256(definition)||!validCoreWorldMutators256(definition.mutators,draft.surface.tiles))throw Error('Incomplete generated campaign geography');
  return owner(definition,draft.surface,draft.roads);
 }

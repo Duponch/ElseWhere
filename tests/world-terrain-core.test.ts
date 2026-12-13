@@ -93,6 +93,8 @@ describe('new games',()=>{
  it('use it through the geographic draft, historical terrain on request',()=>{
   const draft=drain(generateGeographicWorldDraft256({seed:'Elsewhere',settings:defaultWorldGenerationSettings(),tick:0,nextThingId:1,playerDef:'PlayerColony',playerName:'Colonie'}));
   expect(draft.surface.geometryRevision).toBe(2);
+  // Without the named regions, a schema 607 field (world-features-607.test.ts).
+  delete draft.features;
   const geography=captureGeneratedGeography256(draft);expect(geography.definition.surface.geometryRevision).toBe(2);
   const again=restoreCampaignGeography256(JSON.parse(JSON.stringify(geography.definition)));
   expect(again.surface.tiles[draft.surface.tiles.length-1]!.center).toEqual(draft.surface.tiles[draft.surface.tiles.length-1]!.center);

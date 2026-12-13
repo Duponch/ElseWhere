@@ -925,6 +925,8 @@ function strip(value:unknown,version:number):void {
     if(pet.numerical===true)delete o.startingPet;
     else if(pet.bondedPawnId!==undefined&&pet.obedience===undefined)delete pet.bondedPawnId;
   }
+  // Schema 607: the named regions of the planet.
+  if(version<607&&o.revision===3&&o.geography&&typeof o.geography==='object')delete (o.geography as Record<string,unknown>).features;
   for(const v of Object.values(o))if(v&&typeof v==='object')strip(v,version);
 }
 /** What any old save of `current` becomes once migrated: the content a later
@@ -971,6 +973,8 @@ export function stripFutureContent(value:unknown,version:number):void {
   if(version<344&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).simpleWorkTab344;
   // Schema 578: the campaign's automatic home area setting (absent: on).
   if(version<578&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).autoHomeOff578;
+  // Schema 607: the campaign's region names display setting (absent: shown).
+  if(version<607&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).worldFeaturesHidden607;
   // Schema 352: the campaign's letters, their stack and archive.
   if(version<352&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).letters352;
   // Schema 349: the lessons' record of a tutorial game.

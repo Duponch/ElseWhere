@@ -807,7 +807,7 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
       clearError();setBusy(true,'Préparation de la planète…');
       const cancel=action('Annuler la génération',()=>{if(mine!==worldGenerationRun)return;worldGenerationRun++;worldCreation.cancel();setBusy(false);navigate('world');});
       cancel.id='front-cancel-world-generation';footer.append(cancel);cancel.focus();
-      const progress=(p:WorldCreationProgress256)=>{if(mine!==worldGenerationRun)return;const phases:Record<string,string>={mesh:'Géométrie de la planète',terrain:'Reliefs et biomes',lakes:'Lacs',rivers:'Rivières','ancient-sites':'Sites anciens','foreign-factions':'Factions et implantations','ancient-roads':'Anciennes routes',roads:'Routes','terrain-modifiers':'Particularités du terrain'};status.textContent=`${phases[p.phase]??'Génération du monde'}${p.total?` · ${p.completed} / ${p.total}`:''}…`;};
+      const progress=(p:WorldCreationProgress256)=>{if(mine!==worldGenerationRun)return;const phases:Record<string,string>={mesh:'Géométrie de la planète',terrain:'Reliefs et biomes',lakes:'Lacs',rivers:'Rivières','ancient-sites':'Sites anciens','foreign-factions':'Factions et implantations','ancient-roads':'Anciennes routes',roads:'Routes','terrain-modifiers':'Particularités du terrain','world-features':'Régions du monde'};status.textContent=`${phases[p.phase]??'Génération du monde'}${p.total?` · ${p.completed} / ${p.total}`:''}…`;};
       void worldCreation.generate({seed:input.seed,settings:input.settings,player},progress).then(async preview=>{
         if(mine!==worldGenerationRun)return;
         teamSeed=preview.geography.surface.generationSeed;

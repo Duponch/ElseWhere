@@ -40,6 +40,7 @@ const PLANET_PHASES:readonly [string,string,number][]=[
   ['mesh','Géométrie de la planète',.7],['terrain','Reliefs et biomes',3.2],['lakes','Lacs',.1],['rivers','Rivières',.1],
   ['ancient-sites','Sites anciens',.4],['ancient-roads','Anciennes routes',.1],['foreign-factions','Factions et implantations',.2],
   ['road-prospects','Tracé des routes',2.1],['road-drawing','Routes',2],['terrain-modifiers','Particularités du terrain',1.5],
+  ['world-features','Régions du monde',.4],
 ];
 const PLANET_TOTAL=PLANET_PHASES.reduce((sum,[, ,weight])=>sum+weight,0);
 /** Label and overall fraction of a planet generation step; unknown phases keep

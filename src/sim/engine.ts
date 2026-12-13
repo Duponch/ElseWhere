@@ -1,6 +1,7 @@
 import {corpseForbidActive579} from './corpse-forbid-579.ts';
 import {expandHomeAroundBuilding578,expandHomeAroundFrame578,expandHomeAroundZoneCells578} from './auto-home-578.ts';
 import {applyAutoHomeMode578} from './auto-home-578.ts';
+import {applyWorldFeaturesMode607} from './world-features-607.ts';
 import {reactorReadyLetters565} from './ship-end-letters-565.ts';
 import {grantFurnitureArt558} from './furniture-art-558.ts';
 import {isMedicineRecipe} from './core-bulk-recipes-551.ts';
@@ -932,6 +933,8 @@ function applyLocalCommand(world: World, command: LocalCommand): CommandResult {
   if(command.type==='work-tab-mode')return applyWorkTabMode344(campaignAuthority(world),command);
   // Core PlaySettings.autoHomeArea toggle: the campaign setting only.
   if(command.type==='auto-home-mode')return applyAutoHomeMode578(campaignAuthority(world),command);
+  // Core PlaySettings.showWorldFeatures toggle: the campaign setting only.
+  if(command.type==='world-features-mode')return applyWorldFeaturesMode607(campaignAuthority(world),command);
   if(isLetterCommand352(command))return applyLetterCommand352(world,command);
   // A storage plan owns settings only; it creates no hauling destination and
   // must not advance unrelated clocks/services when those settings change.
@@ -985,7 +988,7 @@ function setWorkPriority(world:World,pawn:Pawn,work:WorkType,value:number,drops:
   if (value === 0 && ((job && workType(job) === work && pawn.orders.active===null) || (pawn.haul && pawn.orders.active!=='haul' && disablesWork(world,pawn,work,haulingWork(pawn.haul.destination))) || (pawn.cooking && pawn.orders.active!=='cook' && disablesWork(world,pawn,work,taskWork(pawn.cooking,structureById(world,pawn.cooking.stationId)))))) releaseWork(world, pawn,drops);
   pawn.planCooldown = 0;
 }
-function applyCommandInternal(world: World, command: Exclude<LocalCommand,import('./world-map-state.ts').WorldMapCommand|{type:'blueprint-storage-policy'|'apparel-policy-update'|'apparel-policy-copy'|'apparel-policy-rename'|'egg-forbid'|'material-forbid'|'read-book-295'|'reading-policy-295'|'work-tab-mode'|'auto-home-mode'}|import('./letters-352.ts').LetterCommand352>): CommandResult {
+function applyCommandInternal(world: World, command: Exclude<LocalCommand,import('./world-map-state.ts').WorldMapCommand|{type:'blueprint-storage-policy'|'apparel-policy-update'|'apparel-policy-copy'|'apparel-policy-rename'|'egg-forbid'|'material-forbid'|'read-book-295'|'reading-policy-295'|'work-tab-mode'|'auto-home-mode'|'world-features-mode'}|import('./letters-352.ts').LetterCommand352>): CommandResult {
   // Schema 369: handled by applyLocalCommand; kept here for the command type.
   if(command.type==='plan-369')return applyPlanCommand369(world,command);
   if(command.type==='queue-order-378')return refusal('invalid-command','Ordre en file invalide.');

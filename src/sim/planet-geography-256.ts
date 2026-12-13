@@ -2,6 +2,7 @@ import type {PlanetState,GeographicPlanetState} from './planet-state.ts';
 import {ownedCampaignGeography256,restoreCampaignGeography256,isCampaignGeography256,type CampaignGeography256} from './world-geography-owner-256.ts';
 import type {WorldSurfaceTile} from './world-surface-geography.ts';
 import {CORE_PLANET_GEOMETRY_SCHEMA} from './world-surface-storage.ts';
+import {WORLD_FEATURES_SCHEMA_607} from './world-features-607.ts';
 /** Geometry revision 2 is a schema 376 field: an older save holding it is
  * refused before any mesh is built. */
 export function geographyGeometryAllowed256(geography:unknown,version:number):boolean {
@@ -10,6 +11,11 @@ export function geographyGeometryAllowed256(geography:unknown,version:number):bo
  if(!surface||typeof surface!=='object')return true;
  const revision=Object.getOwnPropertyDescriptor(surface,'geometryRevision');
  return !revision||!Object.hasOwn(revision,'value')||revision.value!==2||version>=CORE_PLANET_GEOMETRY_SCHEMA;
+}
+/** The named regions are a schema 607 field: an older save holding them is
+ * refused before any mesh is built. */
+export function geographyFeaturesAllowed607(geography:unknown,version:number):boolean {
+ return !geography||typeof geography!=='object'||!Object.hasOwn(geography,'features')||version>=WORLD_FEATURES_SCHEMA_607;
 }
 export const GEOGRAPHIC_PLANET_KEYS_256=['revision','adoptedAt','generationSeed','geography','homeTile','civilianTile','nextGroupId'] as const;
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v))&&Reflect.ownKeys(v).every(k=>typeof k==='string'&&Object.hasOwn(Object.getOwnPropertyDescriptor(v,k)!,'value'));
@@ -36,6 +42,7 @@ export function planetTile(p:PlanetState,id:number):PlanetRuntimeTile|undefined 
 export function preparePlanetHydration256(value:unknown,version:number):{planet:GeographicPlanetState;owner:CampaignGeography256} {
  if(!int(version,256)||!validGeographicPlanetHeader256(value))throw Error('Invalid prospective planet header');
  if(!geographyGeometryAllowed256(value.geography,version))throw Error('Future planet geometry revision in a historical save');
+ if(!geographyFeaturesAllowed607(value.geography,version))throw Error('Future planet regions in a historical save');
  const known=ownedCampaignGeography256(value.geography),owner=known??restoreCampaignGeography256(value.geography);
  if(owner.surface.generationSeed!==value.generationSeed)throw Error('Planet/geography generation seed disagreement');
  const count=owner.surface.tiles.length;if(value.homeTile>=count||value.civilianTile!==null&&value.civilianTile>=count)throw Error('Planet index outside actual geography');

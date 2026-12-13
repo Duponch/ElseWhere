@@ -43,6 +43,7 @@ import {NATIVE_FACTIONS} from './native-main-tab-metrics';
 import {settlementProximityWarning263} from '../sim/world-settlement-proximity-263';
 import {settlementProximityText263} from '../ui/settlement-proximity-263';
 import {planetTile,planetTileCount,planetGeography256} from '../sim/planet-geography-256';
+import {worldFeaturesShown607} from '../sim/world-features-607';
 import {scoutEligible} from '../sim/caravan-trip';
 import {commercialPreparationReason,previewCommercialLoading} from '../sim/commercial-loading';
 import {commercialPhaseView,commercialCargoSources} from '../ui/commercial-panel';
@@ -746,7 +747,11 @@ function buildNativeWorldPage(next:NativeUiState,callbacks:NativeUiActions):Nati
    marker.color=0xe5bc72;
   }
   const selectedCaravans=availableGlobeCaravans(selection);
-  visual={kind:'planet',surface:geography.surface,roads:geography.roads,selected:picked.length===1?picked[0]!.tile:picked.length?null:selectedTile??planet.homeTile,
+  // Schema 607: the region names and the game's display toggle.
+  const features=geography.definition.features,featuresShown=worldFeaturesShown607(input as {schemaVersion:unknown;worldFeaturesHidden607?:true});
+  if(features?.features.length)rows.push({...r('world-features-toggle','Noms des régions',featuresShown?'Affichés':'Masqués',undefined,
+   [b('world-features-toggle-button',featuresShown?'Masquer':'Afficher',()=>send({type:'world-features-mode',shown:!featuresShown}),{disabled:next.busy||!!next.fault})]),region:'navigation'});
+  visual={kind:'planet',surface:geography.surface,roads:geography.roads,features,showFeatures:featuresShown,selected:picked.length===1?picked[0]!.tile:picked.length?null:selectedTile??planet.homeTile,
    markers:picked.length?[...markers.filter(marker=>!selection.includes(marker.key)),...picked]:markers,onSelect:nativeWorldChooseTile,world:{markers,selection,
     orderKey:selectedCaravans.length?`${worldJumpIdentity}:${selectedCaravans.map(group=>group.id).join(',')}`:undefined,
     preview:tile=>globeRoutePreview(tile,selection),

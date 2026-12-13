@@ -30,6 +30,14 @@ export interface RwsWorldGrid {
  readonly rainfall:Uint16Array;readonly swampiness:Float32Array;readonly riverDistance:Uint8Array;
  readonly rivers:{origin:number;neighbourIndex:number;def:number}[];readonly roads:{origin:number;neighbourIndex:number;def:number}[];
  readonly mutators:{tile:number;def:number}[];
+ /** `tileFeature`: the region id of each tile, 0xFFFF for none (absent from
+  * a save without regions). */
+ readonly feature?:Uint16Array|null;
+}
+/** One saved region of the planet (`WorldFeature`). */
+export interface RwsWorldFeature {
+ readonly def:string;readonly uniqueID:number;readonly name:string;readonly drawCenter:readonly [number,number,number];
+ readonly maxDrawSizeInTiles:number;readonly drawAngle:number;readonly layer?:string;
 }
 export interface RwsSettlement {readonly id:string;readonly tile:number;readonly faction?:string;readonly name?:string;readonly cls:string;readonly def?:string}
 export interface RwsFaction {
@@ -43,7 +51,10 @@ export interface RwsSave {
  readonly ticksGame:number;readonly gameStartAbsTick:number;
  readonly storyteller?:string;readonly difficulty?:string;readonly scenario?:string;
  readonly research:{progress:Map<string,number>;current?:string};
- readonly world?:{node:XmlNode;name?:string;seed?:string;coverage?:number;rainfall?:string;temperature?:string;population?:string;grid:RwsWorldGrid|null};
+ readonly world?:{node:XmlNode;name?:string;seed?:string;coverage?:number;rainfall?:string;temperature?:string;population?:string;grid:RwsWorldGrid|null;
+  /** Schema 607: the regions (`world/features/features`) and the next region
+   * id (`uniqueIDsManager/nextWorldFeatureID`). */
+  features?:RwsWorldFeature[];nextWorldFeatureID?:number};
  readonly factions:RwsFaction[];readonly worldObjects:RwsSettlement[];
  readonly maps:RwsMap[];
  /** Load ID of the player faction (`Faction_N`), from the factions list. */
@@ -105,7 +116,20 @@ function readWorldGrid(world:XmlNode):RwsWorldGrid|null {
   mutators=Array.from(mutatorTiles,(tile,i)=>({tile,def:defs[i]!}));
  }
  return {tiles,subdivisions:num(surface,'subdivisions')??0,viewAngle:num(surface,'viewAngle')??0,biome,elevation,hilliness:column8('tileHilliness'),temperature,
-  rainfall:column16('tileRainfall'),swampiness,riverDistance:column8('tileRiverDistances'),rivers:links('tileRiver'),roads:links('tileRoad'),mutators};
+  rainfall:column16('tileRainfall'),swampiness,riverDistance:column8('tileRiverDistances'),rivers:links('tileRiver'),roads:links('tileRoad'),mutators,
+  feature:(()=>{const b=bytesAt(surface,'tileFeature');return b&&b.length>=tiles*2?readUint16Column(b,tiles):null;})()};
+}
+/** The saved regions. Numbers as the game writes them (float32, `uniqueID`
+ * and sizes absent when zero); a region without def, name or centre is skipped. */
+function readWorldFeatures(world:XmlNode|undefined):RwsWorldFeature[] {
+ return items(world,'features/features').flatMap(node=>{
+  const def=text(node,'def'),name=text(node,'name'),center=/^\(\s*([^,]+),\s*([^,]+),\s*([^)]+)\)$/.exec(text(node,'drawCenter')??'');
+  if(!def||!name||!center)return [];
+  const drawCenter=[Number(center[1]),Number(center[2]),Number(center[3])] as const;
+  if(!drawCenter.every(Number.isFinite))return [];
+  const layer=text(node,'layer');
+  return [{def,uniqueID:num(node,'uniqueID')??0,name,drawCenter,maxDrawSizeInTiles:num(node,'maxDrawSizeInTiles')??0,drawAngle:num(node,'drawAngle')??0,...layer?{layer}:{}}];
+ });
 }
 
 function readMap(node:XmlNode,index:number):RwsMap {
@@ -148,7 +172,8 @@ export function readRwsSave(source:string):RwsSave {
  const world=worldNode?{node:worldNode,...text(info,'name')?{name:text(info,'name')!}:{},...text(info,'seedString')?{seed:text(info,'seedString')!}:{},
   ...num(info,'planetCoverage')!==undefined?{coverage:num(info,'planetCoverage')!}:{},...text(info,'overallRainfall')?{rainfall:text(info,'overallRainfall')!}:{},
   ...text(info,'overallTemperature')?{temperature:text(info,'overallTemperature')!}:{},...text(info,'overallPopulation')?{population:text(info,'overallPopulation')!}:{},
-  grid:readWorldGrid(worldNode)}:undefined;
+  grid:readWorldGrid(worldNode),features:readWorldFeatures(worldNode),
+  ...num(game,'uniqueIDsManager/nextWorldFeatureID')!==undefined?{nextWorldFeatureID:num(game,'uniqueIDsManager/nextWorldFeatureID')!}:{}}:undefined;
  const currentResearch=text(game,'researchManager/currentProj');
  return {root,game,meta:{gameVersion:text(meta,'gameVersion')??'',modIds:list('modIds'),modNames:list('modNames')},
   ticksGame:num(game,'tickManager/ticksGame')??0,gameStartAbsTick:num(game,'tickManager/gameStartAbsTick')??0,
