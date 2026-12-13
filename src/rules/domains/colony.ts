@@ -1,6 +1,6 @@
 import type { RuleDomain } from '../rules-types.ts';
 import { code, pinned, rule, sim, sorted, table } from '../rules-helpers.ts';
-import { TICKS_PER_SECOND } from '../../sim/types.ts';
+import { SCHEMA_VERSION, TICKS_PER_SECOND } from '../../sim/types.ts';
 import type { Pawn } from '../../sim/types.ts';
 import { CORE_MOVE_DIAGONAL297, HUMAN_MOVE_SPEED297, coreMoveDuration297 } from '../../sim/human-move-core-297.ts';
 import { DOOR_CLOSE_DELAY, FENCE_GATE_OPEN_SPEED_303, manualDoorOpenTicks } from '../../sim/door-rules.ts';
@@ -32,16 +32,24 @@ import { ANIMAL_PRODUCTS_256 } from '../../sim/animal-products-v256.ts';
 import { ANIMAL_EGG_CONTENT_256 } from '../../sim/animal-egg-content-v256.ts';
 import { SLAUGHTER_WORK_TICKS } from '../../sim/animal-slaughter.ts';
 import { ANIMAL_FEED_HUNGER } from '../../sim/animal-feeding-rules.ts';
+import { handlingSkill } from '../../sim/animal-handling.ts';
 import { ITEM_DEFINITIONS } from '../../sim/items.ts';
 import { PRODUCTION_RECIPES } from '../../sim/production-recipes.ts';
 import { ROT_DAYS } from '../../sim/food-preservation.ts';
 import { cookFoodPoisonChance, rawFoodPoisonChance, roomFoodPoisonChance } from '../../sim/food-poisoning.ts';
 import { INGEST_TICKS } from '../../sim/eating.ts';
+import { ROUGH_HEWN_STONE_FACTS_557 } from '../../sim/rough-hewn-stone-557.ts';
+import { BORDER as HOME_BORDER_578 } from '../../sim/auto-home-578.ts';
+import { degradationPeriodCore593, tamenessFades593 } from '../../sim/legacy-pets-593.ts';
+import { STERILIZE_MEDICINE_SKILL_556, STERILIZE_WORK_556 } from '../../sim/animal-sterilize-556.ts';
+import { ATE_CORPSE_MOOD_568, CORPSE_MALNUTRITION_568 } from '../../sim/desperate-corpse-568.ts';
+import { MALNUTRITION_UNIT } from '../../sim/malnutrition.ts';
 import type { AnimalSpeciesId } from '../../sim/animal-species.ts';
 import type { ItemId } from '../../sim/items.ts';
 
 const itemLabel = (id: string): string => (ITEM_DEFINITIONS as Readonly<Record<string, { label: string }>>)[id]?.label ?? id;
 const skilled = (skill: string, level: number): Pawn => ({ skills: { [skill]: { level, xp: 0, dailyXp: 0, passion: 0 } } }) as unknown as Pawn;
+const CORE_DAY = 60000;
 
 const D = 'deplacement';
 export const MOVEMENT_DOMAIN: RuleDomain = {
@@ -105,7 +113,7 @@ const BUILD_KINDS = ['wall', 'door', 'table', 'bed'] as const;
 export const CONSTRUCTION_DOMAIN: RuleDomain = {
   id: C, label: 'Construction, minage et démolition', coverage: 'partial',
   missing: ['Coût de chaque bâtiment (le tableau ne montre que des exemples)', 'Réparation', 'Toits en détail (effondrement)'],
-  summary: 'Construire coûte du travail et des matériaux ; miner, lisser et démolir suivent les règles du jeu de base.',
+  summary: 'Construire coûte du travail et des matériaux ; miner, lisser et démolir suivent les règles du jeu de base ; la zone domestique s’étend d’elle-même autour des constructions.',
   rules: [
     rule(C, {
       id: 'travail', title: 'Travail de construction',
@@ -135,18 +143,21 @@ export const CONSTRUCTION_DOMAIN: RuleDomain = {
     }),
     rule(C, {
       id: 'minage', title: 'Minage',
-      text: 'Chaque coup de pioche inflige {damage} points à la roche. La roche naturelle laisse un fragment {chunk} fois sur un ; un gisement rend sa quantité multipliée par le rendement de minage du mineur, au plus {maxYield}.',
+      text: 'Chaque coup de pioche inflige {damage} points à la roche brute et aux gisements, mais {soft} seulement aux éboulis et aux murs lissés. La roche naturelle laisse un fragment {chunk} fois sur un ; un gisement rend sa quantité multipliée par le rendement de minage du mineur, au plus {maxYield}. Une roche naturelle minée, ou écrasée par un toit effondré, laisse un sol dégrossi de sa pierre : il coûte {hewn} au passage au lieu de {rough} pour la roche brute, accepte toutes les saletés et se lisse comme elle. Un gisement ou un mur lissé laisse son sol d’origine.',
       values: [
-        code('damage', 'Dégâts par coup', PICK_DAMAGE, sim('mining-rules.ts', 'PICK_DAMAGE')),
+        code('damage', 'Dégâts par coup sur la roche brute et les gisements', PICK_DAMAGE, sim('mining-rules.ts', 'PICK_DAMAGE')),
+        pinned('soft', 'Dégâts par coup sur un éboulis ou un mur lissé', 40, sim('mining-rules.ts', 'miningPickDamage'), 'tile.smoothedWall367)?40:PICK_DAMAGE'),
         code('chunk', 'Chance de fragment', CHUNK_CHANCE, sim('mining-rules.ts', 'CHUNK_CHANCE')),
         pinned('maxYield', 'Rendement maximal', 1.25, sim('mining-skills.ts', 'miningYield'), 'Math.min(1.25,'),
+        code('hewn', 'Coût de passage du sol dégrossi', ROUGH_HEWN_STONE_FACTS_557.pathCostCore, sim('rough-hewn-stone-557.ts', 'ROUGH_HEWN_STONE_FACTS_557'), 'tics'),
+        code('rough', 'Coût de passage de la roche brute', NATURAL_TERRAIN_DEFINITIONS_256['rough-stone'].pathCostCore, sim('local-terrain-definitions-256.ts', 'NATURAL_TERRAIN_DEFINITIONS_256'), 'tics'),
       ],
       tables: [
         table('roches', 'Roches', ['Roche', 'Points de vie'], Object.entries(ROCK_HP).map(([id, hp]) => [id, hp]), sim('mining-rules.ts', 'ROCK_HP')),
         table('gisements', 'Gisements', ['Gisement', 'Points de vie', 'Quantité', 'Objet'], Object.values(ORE_DEFINITIONS).map(o => [o.label, o.hp, o.yield, itemLabel(o.item)]), sim('ore.ts', 'ORE_DEFINITIONS')),
         table('rendement-minage', 'Rendement de minage (colon sain)', ['Niveau de Minage', 'Rendement'], [0, 4, 8, 12, 16, 20].map(level => [level, miningYield(skilled('mining', level))]), sim('mining-skills.ts', 'miningYield')),
       ],
-      fidelity: 'core', notes: ['docs/development/mining.md', 'docs/development/mining-skills-v204.md'], related: ['travail'],
+      fidelity: 'core', notes: ['docs/development/mining.md', 'docs/development/mining-skills-v204.md', 'docs/development/codex-import59-20261205.md', 'docs/development/pierre-degrossie-557-20261208.md'], related: ['travail', 'lissage', 'deplacement.terrains'],
     }),
     rule(C, {
       id: 'demolition', title: 'Démolition',
@@ -175,6 +186,17 @@ export const CONSTRUCTION_DOMAIN: RuleDomain = {
       ],
       fidelity: 'core', notes: ['docs/development/room-quality.md'], related: ['besoins.beaute', 'lissage'],
     }),
+    rule(C, {
+      id: 'zone-domestique', title: 'Extension automatique de la zone domestique',
+      text: 'Tant que le réglage d’extension automatique est actif (il l’est par défaut ; bouton de la colonne de vue, en bas à droite), chaque cadre de construction et chaque bâtiment du joueur qui apparaît (construction terminée, emplacement posé, meuble réinstallé, mur lissé, bâtiment revendiqué) ajoute à la zone domestique un rectangle qui le déborde de {border} cases de chaque côté. Chaque case ajoutée à une zone de stockage ou de culture y ajoute le carré de {zone} cases de côté centré sur elle. Le conduit enterré, les pièges et les tombes n’étendent pas la zone, leurs cadres si. La zone n’est jamais réduite d’elle-même. Réparations, nettoyage, lutte contre le feu et entretien des pannes travaillent dans cette zone ; un objet lâché ou un cadavre posé hors d’elle est interdit.',
+      values: [
+        code('border', 'Bordure autour d’un bâtiment', HOME_BORDER_578, sim('auto-home-578.ts', 'BORDER'), 'cases'),
+        code('zone', 'Côté du carré autour d’une case de zone', 2 * HOME_BORDER_578 + 1, sim('auto-home-578.ts', 'homeCellsAroundZoneCells578'), 'cases'),
+      ],
+      sources: [sim('auto-home-578.ts', 'expandsHomeArea578')],
+      fidelity: 'core', fidelityNote: 'AutoHomeAreaMaker du jeu de base, depuis le schéma 578 ; rien n’est ajouté rétroactivement autour des bâtiments d’une partie plus ancienne.',
+      notes: ['docs/development/zone-domestique-auto-578-20261211.md'], related: ['combat.lacher', 'deplacement.zones'],
+    }),
   ],
 };
 
@@ -182,7 +204,7 @@ const P = 'plantes';
 export const PLANTS_DOMAIN: RuleDomain = {
   id: P, label: 'Plantes, cultures et flore sauvage', coverage: 'partial',
   missing: ['Rendement de récolte par niveau', 'Repousse sauvage en détail', 'Gel et arbres sans feuilles'],
-  summary: 'Croissance selon la lumière, la température et la fertilité ; récoltes, maladie des cultures et flore sauvage.',
+  summary: 'Croissance selon la lumière, la température et la fertilité ; récoltes, maladie des cultures, flore sauvage et coupe automatique.',
   rules: [
     rule(P, {
       id: 'croissance', title: 'Croissance',
@@ -229,6 +251,14 @@ export const PLANTS_DOMAIN: RuleDomain = {
       ],
       fidelity: 'core', notes: ['docs/development/biomes-flora.md', 'docs/gameplay/forestry-v471.md'], related: ['croissance', 'monde.biomes'],
     }),
+    rule(P, {
+      id: 'coupe-automatique', title: 'Coupe automatique de l’éolienne et des enclos',
+      text: 'Une éolienne dont la coupe automatique est activée examine son couloir de vent, et un enclos sa surface, tous les {interval} tics locaux. Chacun désigne pour la coupe les plantes que son filtre autorise : par défaut, les arbres qui bloquent le vent pour l’éolienne ; les arbres, cactus saguaros, champignons arborescents et souches pour l’enclos. Le filtre se règle parmi les plantes sauvages de la carte et les souches, avec un bouton « Couper maintenant ». Jamais coupées : une plante cultivée (dans une zone de culture réglée sur elle ou dans un bac), une plante qui porte déjà un ordre, et l’ambroisie, la racine de soin et la tinctoria. L’ordre posé est « couper », jeunes pousses comprises.',
+      values: [pinned('interval', 'Intervalle d’examen', 200, sim('wind.ts', 'advanceWind'), '(w.tick+s.id)%200!==0', 'tics')],
+      sources: [sim('auto-cut-564.ts', 'autoCutDesignates564'), sim('wind-auto-cut-562.ts', 'WIND_BLOCKING_PLANTS_562'), sim('pen-settings-407.ts', 'penCutDefault407')],
+      fidelity: 'core', fidelityNote: 'CompAutoCut du jeu de base, depuis les schémas 562 et 564.',
+      notes: ['docs/development/coupe-eolienne-562-20261209.md', 'docs/development/repos-animal-coupe-automatique-564-20261209.md'], related: ['croissance', 'energie.production', 'animaux.aires'],
+    }),
   ],
 };
 
@@ -236,28 +266,46 @@ const A = 'animaux';
 const species = sorted(Object.values(ANIMAL_SPECIES), s => s.label);
 export const ANIMALS_DOMAIN: RuleDomain = {
   id: A, label: 'Animaux', coverage: 'partial',
-  missing: ['Reproduction et gestation par espèce', 'Prédation et chasse sauvage', 'Enclos et menage des animaux'],
-  summary: 'Espèces, apprivoisement, dressage, produits, abattage et animaux enragés.',
+  missing: ['Reproduction et gestation par espèce', 'Prédation et chasse sauvage', 'Enclos et menage des animaux', 'Repos des animaux et sauvetage par un animal dressé'],
+  summary: 'Espèces, apprivoisement, dressage et oubli, stérilisation, produits, abattage et animaux enragés.',
   rules: [
     rule(A, {
       id: 'especes', title: 'Espèces',
-      text: 'Chaque espèce a une taille, une faim quotidienne, une vitesse et un caractère sauvage qui rend l’apprivoisement plus difficile.',
-      tables: [table('especes', 'Espèces animales', ['Espèce', 'Taille', 'Nourriture par jour', 'Vitesse (cases/s)', 'Sauvagerie', 'Rage si apprivoisement raté'],
-        species.map(s => [s.label, s.bodySize, s.foodPerDay, TICKS_PER_SECOND / s.moveTicks, animalWildness315(s.id as AnimalSpeciesId), animalRevengeChances348(s.id as AnimalSpeciesId).onTameFail]), sim('animal-species.ts', 'ANIMAL_SPECIES'))],
+      text: 'Chaque espèce a une taille, une faim quotidienne, une vitesse et un caractère sauvage qui rend l’apprivoisement plus difficile, demande un dresseur plus compétent et fait oublier plus vite ce qui a été appris.',
+      tables: [table('especes', 'Espèces animales', ['Espèce', 'Taille', 'Nourriture par jour', 'Vitesse (cases/s)', 'Sauvagerie', 'Rage si apprivoisement raté', 'Compétence Animaux requise', 'Perte d’apprivoisement tous les (jours)'],
+        species.map(s => {
+          const id = s.id as AnimalSpeciesId;
+          return [s.label, s.bodySize, s.foodPerDay, TICKS_PER_SECOND / s.moveTicks, animalWildness315(id), animalRevengeChances348(id).onTameFail,
+            handlingSkill(id), tamenessFades593(id, SCHEMA_VERSION) ? degradationPeriodCore593(id) / CORE_DAY : 'jamais'];
+        }), sim('animal-species.ts', 'ANIMAL_SPECIES'))],
       fidelity: 'core', notes: ['docs/development/fauna-diversity.md', 'docs/gameplay/work-animal-fidelity-v315.md'], related: ['apprivoisement', 'deplacement.marche'],
     }),
     rule(A, {
       id: 'apprivoisement', title: 'Apprivoisement et dressage',
-      text: 'La chance d’apprivoiser vaut celle du dresseur multipliée par un facteur de sauvagerie (deux fois un moins la sauvagerie). Un dressage compte des étapes : apprivoisement {tameness}, obéissance {obedience}, transport {haul}, une tentative au plus tous les {interval} tics du jeu de base. Le transport exige une taille d’au moins {haulSize}. Un échec d’apprivoisement peut rendre l’animal enragé (colonne du tableau des espèces).',
+      text: 'La chance d’apprivoiser vaut celle du dresseur multipliée par un facteur de sauvagerie (deux fois un moins la sauvagerie) ; il faut au moins la compétence Animaux donnée par le tableau des espèces pour apprivoiser ou dresser. Un dressage compte des étapes : apprivoisement {tameness}, obéissance {obedience}, transport {haul}, une tentative au plus tous les {interval} tics du jeu de base. Le transport exige une taille d’au moins {haulSize}. Un échec d’apprivoisement peut rendre l’animal enragé (colonne du tableau des espèces). Sans leçon d’entretien, un animal apprivoisé perd une étape de ce qu’il a appris à chaque période de dégradation, de {slow} jours pour une sauvagerie nulle à {fast} jours pour une sauvagerie de un ; quand son apprivoisement tombe à zéro, il retourne à l’état sauvage et un message le signale. Les animaux d’enclos et ceux dont la sauvagerie ne dépasse pas {tame} ne perdent rien, et rien ne se perd pendant un voyage en caravane.',
       values: [
         code('tameness', 'Étapes d’apprivoisement', ANIMAL_TRAINING_STEPS_282.tameness, sim('animal-training-state-282.ts', 'ANIMAL_TRAINING_STEPS_282')),
         code('obedience', 'Étapes d’obéissance', ANIMAL_TRAINING_STEPS_282.obedience, sim('animal-training-state-282.ts', 'ANIMAL_TRAINING_STEPS_282')),
         code('haul', 'Étapes de transport', ANIMAL_TRAINING_STEPS_282.haul, sim('animal-training-state-282.ts', 'ANIMAL_TRAINING_STEPS_282')),
         code('interval', 'Intervalle entre tentatives', ANIMAL_TRAINING_INTERVAL_CORE_282, sim('animal-training-state-282.ts', 'ANIMAL_TRAINING_INTERVAL_CORE_282')),
         code('haulSize', 'Taille minimale pour le transport', ANIMAL_TRAINING_MIN_BODY_SIZE_282.haul, sim('animal-training-state-282.ts', 'ANIMAL_TRAINING_MIN_BODY_SIZE_282')),
+        pinned('slow', 'Période de dégradation à sauvagerie nulle', 12, sim('legacy-pets-593.ts', 'degradationPeriodCore593'), 'single(single(single(12)+single(single(-6)', 'jours'),
+        pinned('fast', 'Période de dégradation à sauvagerie un', 6, sim('legacy-pets-593.ts', 'degradationPeriodCore593'), 'single(12)+single(single(-6)', 'jours'),
+        pinned('tame', 'Sauvagerie sans perte', 0.101, sim('starting-pet-four-tameness-256.ts', 'startingPetFourNoTamenessDecay256'), 'Wildness<=Math.fround(.101)'),
       ],
-      sources: [sim('animal-handling.ts', 'tameChance'), sim('animal-domestic-v256.ts', 'tameWildnessFactor315')],
-      fidelity: 'core', notes: ['docs/gameplay/animal-hauling-v459.md', 'docs/gameplay/manhunter-v348.md'], related: ['especes'],
+      sources: [sim('animal-handling.ts', 'tameChance'), sim('animal-domestic-v256.ts', 'tameWildnessFactor315'), sim('animal-handling.ts', 'handlingSkill'), sim('legacy-pets-593.ts', 'tamenessFades593'), sim('animal-handling.ts', 'advanceTameness')],
+      fidelity: 'core', fidelityNote: 'Le renard roux et le lièvre des neiges suivent ces règles depuis le schéma 593. Le jeu de base peut aussi nommer l’animal et le lier à son dresseur : Elsewhere ne le fait pas encore.',
+      notes: ['docs/gameplay/animal-hauling-v459.md', 'docs/gameplay/manhunter-v348.md', 'docs/development/compagnons-anciens-593-20261213.md'], related: ['especes'],
+    }),
+    rule(A, {
+      id: 'sterilisation', title: 'Stérilisation',
+      text: 'Tout animal de la colonie peut être stérilisé, par la colonne « Stériliser » de l’onglet Animaux ou par l’opération de sa fiche Santé. Un médecin de Médecine {skill} au moins opère sur la couche de l’animal : {work} de travail, aucun médicament, ni la propreté de la pièce ni le lit ne comptent. Un animal réglé « sans soins » peut donc être stérilisé. L’animal stérile ne cherche plus de partenaire, n’est plus choisi comme partenaire, ne devient plus gestant, et une femelle pondeuse ne pond plus. Un échec suit la table des autres opérations des animaux.',
+      values: [
+        code('skill', 'Médecine requise', STERILIZE_MEDICINE_SKILL_556, sim('animal-sterilize-556.ts', 'STERILIZE_MEDICINE_SKILL_556')),
+        code('work', 'Travail de l’opération', STERILIZE_WORK_556, sim('animal-sterilize-556.ts', 'STERILIZE_WORK_556'), 'travail'),
+      ],
+      sources: [sim('animal-sterilize-556.ts', 'animalSterile556')],
+      fidelity: 'core', notes: ['docs/development/sterilisation-556-20261208.md'], related: ['produits', 'sante.chirurgie'],
     }),
     rule(A, {
       id: 'produits', title: 'Lait, laine et autres produits',
@@ -293,8 +341,8 @@ const F = 'nourriture';
 const meals = Object.entries(PRODUCTION_RECIPES).filter(([, r]) => r.work === 'cook');
 export const FOOD_DOMAIN: RuleDomain = {
   id: F, label: 'Nourriture, cuisine et nutrition', coverage: 'partial',
-  missing: ['Ingrédients exacts de chaque recette', 'Politiques alimentaires', 'Équarrissage et rendement en viande'],
-  summary: 'Valeur nutritive des aliments, recettes de cuisine, intoxications et pourriture.',
+  missing: ['Ingrédients exacts de chaque recette', 'Politiques alimentaires', 'Équarrissage et rendement en viande', 'Choix du meilleur aliment en détail'],
+  summary: 'Valeur nutritive des aliments, recettes de cuisine, intoxications, pourriture, cadavres et nourriture interdite.',
   rules: [
     rule(F, {
       id: 'manger', title: 'Manger',
@@ -333,6 +381,25 @@ export const FOOD_DOMAIN: RuleDomain = {
       tables: [table('pourriture', 'Jours avant pourriture', ['Objet', 'Jours'],
         sorted(Object.entries(ROT_DAYS).map(([id, d]) => [itemLabel(id as ItemId), d] as [string, number]), r => r[0]), sim('food-preservation.ts', 'ROT_DAYS'))],
       fidelity: 'core', notes: ['docs/development/food-preservation.md', 'docs/gameplay/deterioration-v396.md'], related: ['manger', 'climat.temperature-exterieure'],
+    }),
+    rule(F, {
+      id: 'cadavres', title: 'Manger un cadavre en dernier recours',
+      text: 'Un cadavre de chair, animal ou humain, est une nourriture de dernier recours, et seulement tant qu’il est frais. Une personne n’en mange que si sa faim est à zéro et que sa malnutrition dépasse {malnutrition} : elle en mange une partie extérieure après l’autre jusqu’à {full} de faim (manger le torse fait disparaître tout le corps avec ce qu’il portait). Elle garde le souvenir « A mangé un cadavre » ({mood}) pendant un jour, sauf un Ascète ; un cadavre humain ajoute la pensée de la chair humaine mangée crue, qu’un Cannibale remplace par la sienne. Les animaux qui mangent la chair dévorent aussi les cadavres frais, humains compris, partie par partie. Ce que vaut un cadavre dépend de la taille du corps et des parties naturelles qui lui restent.',
+      values: [
+        code('malnutrition', 'Gravité de malnutrition requise', CORPSE_MALNUTRITION_568 / MALNUTRITION_UNIT, sim('desperate-corpse-568.ts', 'CORPSE_MALNUTRITION_568')),
+        pinned('full', 'Faim visée', 90, sim('desperate-corpse-568.ts', 'desperateCorpseEater568'), 'pawn.hunger>=90'),
+        code('mood', 'Souvenir « A mangé un cadavre »', ATE_CORPSE_MOOD_568, sim('desperate-corpse-568.ts', 'ATE_CORPSE_MOOD_568')),
+      ],
+      sources: [sim('corpse-food-570.ts', 'humanCorpsePartNutrition570')],
+      fidelity: 'core', fidelityNote: 'Cadavres d’animaux depuis le schéma 568, cadavres humains depuis le schéma 570. Les repas de cadavres humains en caravane manquent encore.',
+      notes: ['docs/development/siege-yes-568-20261210.md', 'docs/development/cadavres-humains-570-20261210.md'], related: ['besoins.nourriture', 'commerce.caravanes', 'sante.exposition'],
+    }),
+    rule(F, {
+      id: 'interdits', title: 'Qui respecte la nourriture interdite',
+      text: 'Les colons et les animaux de la colonie ne touchent pas à une nourriture interdite. N’en tiennent aucun compte : les prisonniers, les invités de la colonie, les personnes sauvages, les visiteurs et les marchands, toute personne en état mental, un animal de la colonie pris de folie, les bêtes sauvages et les bêtes de bât d’une caravane marchande. Un visiteur ou un marchand mange d’abord ses propres vivres ; une fois ceux-ci épuisés, il mange la nourriture de la colonie quand il a faim, sans politique alimentaire, et seulement tant que son groupe séjourne sur la carte.',
+      sources: [sim('captive-food-591.ts', 'captiveIgnoresForbidden591'), sim('corpse-forbid-579.ts', 'animalIgnoresForbiddenFood579'), sim('prison-food.ts', 'selfAllowedFood')],
+      fidelity: 'core', fidelityNote: 'Animaux de la colonie depuis le schéma 579, captifs et invités depuis le schéma 591, visiteurs et états mentaux depuis le schéma 594. Les captifs d’Elsewhere vivent sur la carte de la colonie : la condition de carte du foyer n’est pas testée (adaptation).',
+      notes: ['docs/development/cadavres-interdits-579-20261211.md', 'docs/development/captifs-naissances-591-20261213.md', 'docs/development/naissances-passages-594-20261213.md'], related: ['manger', 'prisonniers.resistance'],
     }),
   ],
 };

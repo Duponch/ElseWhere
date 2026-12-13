@@ -35,6 +35,7 @@ import { BREAKDOWN_MTB_CORE_TICKS } from '../../sim/breakdowns.ts';
 import { SHORT_CIRCUIT_COOLDOWN } from '../../sim/short-circuit.ts';
 import { STRUCTURE_DEFINITIONS } from '../../sim/definitions.ts';
 import { ITEM_DEFINITIONS } from '../../sim/items.ts';
+import { CLOSE_RADIUS, CLOSE_TRIES, DISTANT_TRIES } from '../../sim/raid-trash-581.ts';
 
 const itemLabel = (id: string): string => (ITEM_DEFINITIONS as Readonly<Record<string, { label: string }>>)[id]?.label ?? id;
 const CORE_DAY = 60000, CORE_HOUR = CORE_DAY / 24;
@@ -74,7 +75,7 @@ export const HEALTH_DOMAIN: RuleDomain = {
       text: 'Une personne tombe au sol quand sa douleur atteint {shock} ({wimp} pour un Douillet), quand sa conscience passe sous {awake} ou quand son mouvement ne dépasse pas {moving}.',
       values: [
         code('shock', 'Seuil de choc', PAIN_SHOCK_THRESHOLD_362, sim('trait-links-362.ts', 'PAIN_SHOCK_THRESHOLD_362')),
-        code('wimp', 'Seuil d’une Mauviette', WIMP_PAIN_SHOCK_THRESHOLD_362, sim('trait-links-362.ts', 'WIMP_PAIN_SHOCK_THRESHOLD_362')),
+        code('wimp', 'Seuil d’un Douillet', WIMP_PAIN_SHOCK_THRESHOLD_362, sim('trait-links-362.ts', 'WIMP_PAIN_SHOCK_THRESHOLD_362')),
         pinned('awake', 'Conscience minimale', 0.3, sim('body-capacities.ts', 'calculate'), 'canBeAwake=consciousness>=.3'),
         pinned('moving', 'Mouvement minimal', 0.15, sim('body-capacities.ts', 'calculate'), 'movingCapable:moving>.15'),
       ],
@@ -140,8 +141,8 @@ const RANGED = Object.freeze(Object.keys(ITEM_DEFINITIONS).filter(isRangedWeapon
 export const RULES_RANGED_WEAPONS = RANGED;
 export const COMBAT_DOMAIN: RuleDomain = {
   id: K, label: 'Combat', coverage: 'partial',
-  missing: ['Couverture et angle de tir en détail', 'Pièges, tourelles et mortiers', 'Outils de mêlée de chaque arme'],
-  summary: 'Tir, mêlée, armures et dégâts.',
+  missing: ['Couverture et angle de tir en détail', 'Pièges, tir des tourelles et mortiers', 'Outils de mêlée de chaque arme', 'Choix des cibles et des positions de tir en détail'],
+  summary: 'Tir, mêlée, armures et dégâts ; saccage des pillards, évitement des tourelles, ce que lâchent les blessés et les morts.',
   rules: [
     rule(K, {
       id: 'tir', title: 'Précision du tir',
@@ -194,6 +195,43 @@ export const COMBAT_DOMAIN: RuleDomain = {
       tables: [table('armure-tissus', 'Matières des vêtements', ['Matière', 'Tranchant', 'Contondant', 'Chaleur', 'Isolation au froid'],
         Object.values(APPAREL_MATERIAL_DEFINITIONS).map(m => [m.label, m.armor.sharp, m.armor.blunt, m.armor.heat, m.coldInsulation]), sim('apparel-definitions.ts', 'APPAREL_MATERIAL_DEFINITIONS'))],
       fidelity: 'core', notes: ['docs/development/armor.md', 'docs/gameplay/natural-armor-v321.md'], related: ['tir', 'melee', 'sante.blessures'],
+    }),
+    rule(K, {
+      id: 'saccage', title: 'Saccage de la colonie',
+      text: 'À l’assaut, un pillard qui n’a pas d’ennemi à combattre saccage la colonie, dans cet ordre : un bâtiment ou une culture semée qu’il voit, parmi {close} cases tirées au hasard dans le carré de {side} cases centré sur lui ; puis un bâtiment parmi {distant} tirés dans toute la colonie ; sinon il marche vers le colon le plus proche qu’il peut atteindre ; à défaut il s’en prend aussi aux murs et aux portes, puis sape. Aux deux premières étapes, un bâtiment inerte (mur, porte, clôture, colonne, sacs de sable, barricade, conduit, tombe) n’est retenu qu’avec une chance de {inert}. Le geste est tiré : une culture est incendiée ; sinon, avec une hache de brèche, un coup de démolition {demolish} fois sur un ; sinon il met le feu au bâtiment {ignite} fois sur un s’il est inflammable, ne brûle pas déjà et n’est pas une porte ; sinon il le frappe jusqu’à le détruire. Un pillard armé de grenades à fragmentation les lance sur le bâtiment. Le travail expire au bout de {min} à {max} tics du jeu de base si des ennemis sont proches. Les mécanoïdes à l’assaut saccagent aussi, mais seulement au corps à corps : ils n’allument jamais de feu. Pièges, clôtures d’enclos et conduits enterrés ne sont jamais visés, et les colons ne sèment ni ne récoltent dans une zone de culture où brûle un feu.',
+      values: [
+        code('close', 'Cases examinées près du pillard', CLOSE_TRIES, sim('raid-trash-581.ts', 'CLOSE_TRIES')),
+        code('side', 'Côté du carré examiné', 2 * CLOSE_RADIUS + 1, sim('raid-trash-581.ts', 'CLOSE_RADIUS'), 'cases'),
+        code('distant', 'Bâtiments tirés dans la colonie', DISTANT_TRIES, sim('raid-trash-581.ts', 'DISTANT_TRIES')),
+        pinned('inert', 'Chance de retenir un bâtiment inerte', 0.008, sim('raid-trash-581.ts', 'inertTrashChance581'), 'chanceSeeded(.008,seed)'),
+        pinned('demolish', 'Chance d’un coup de démolition', 0.7, sim('raid-trash-581.ts', 'trashJob581'), 'next()<.7&&pawn.destroyerVerb'),
+        pinned('ignite', 'Chance d’incendie', 0.35, sim('raid-trash-581.ts', 'trashJob581'), 'next()<.35&&pawn.canIgnite'),
+        pinned('min', 'Expiration la plus courte', 450, sim('raid-trash-581.ts', 'trashJob581'), 'interval:450+Math.floor(next()*51)', 'tics'),
+        pinned('max', 'Expiration la plus longue', 500, sim('raid-trash-581.ts', 'trashJob581'), 'interval:450+Math.floor(next()*51)', 'tics'),
+      ],
+      sources: [sim('mech-trash-582.ts', 'mechTrash582'), sim('grenade-trash-582.ts', 'grenadeTrash582')],
+      fidelity: 'core', fidelityNote: 'TrashUtility du jeu de base : pillards depuis le schéma 581, mécanoïdes et grenadiers depuis le schéma 582. Le tirage d’un bâtiment inerte est graine, comme dans le jeu de base, et ne consomme aucun tirage.',
+      notes: ['docs/development/saccage-pillards-581-20261212.md', 'docs/development/saccage-mecanoides-grenades-582-20261212.md'], related: ['tourelles', 'climat.feu', 'conteur.raids'],
+    }),
+    rule(K, {
+      id: 'tourelles', title: 'Les ennemis évitent les tourelles',
+      text: 'Chaque tourelle dangereuse (mini-tourelle, autocanon, tourelle à uranium, lance-roquettes) ajoute {weight} à une grille d’évitement sur chaque case qu’elle voit jusqu’à sa portée plus {extra} cases, hors de sa portée minimale, sans dépasser {cap} par case. Un ennemi qui suit cette grille paie {factor} fois sa valeur en coût de chemin ; pour choisir une position de tir, il préfère les cases les moins exposées, sauf s’il peut déjà tirer de sa case à couvert ou de près. Tout humain d’une faction hostile la lit pour choisir sa position de tir. Un assaut intelligent la suit pendant tout le raid ; un raid ordinaire seulement pour repartir, fuir ou enlever quelqu’un ; des prisonniers en révolte d’une faction hostile aussi. Les mécanoïdes et les insectes l’ignorent.',
+      values: [
+        pinned('weight', 'Poids d’une tourelle sur une case', 45, sim('raid-avoidance-477.ts', 'smartAvoidance477'), 'avoidance[i]=Math.min(255,avoidance[i]!+45)'),
+        pinned('extra', 'Portée ajoutée', 4, sim('raid-avoidance-477.ts', 'smartAvoidance477'), 'Math.fround(range+4)', 'cases'),
+        pinned('cap', 'Plafond par case', 255, sim('raid-avoidance-477.ts', 'smartAvoidance477'), 'avoidance[i]=Math.min(255,avoidance[i]!+45)'),
+        pinned('factor', 'Multiplicateur du coût de chemin', 8, sim('raid-avoidance-477.ts', 'lordNavigationAvoidance'), '8*grid[index]!'),
+      ],
+      sources: [sim('cast-position-avoid-586.ts', 'readsTurretAvoidance586'), sim('cast-position-avoid-586.ts', 'raidExitAvoidsTurrets586')],
+      fidelity: 'core', fidelityNote: 'AvoidGrid du jeu de base : assauts intelligents depuis le schéma 477, révoltes depuis le schéma 544, position de tir de tout humain hostile et départ des raids ordinaires depuis le schéma 586.',
+      notes: ['docs/development/tourelles-evitement-586-20261212.md', 'docs/development/codex-import45-20261203.md', 'docs/development/codex-import62-20261205.md'], related: ['saccage', 'tir', 'conteur.raids'],
+    }),
+    rule(K, {
+      id: 'lacher', title: 'Ce que lâche une personne à terre ou morte',
+      text: 'Une personne qui tombe à terre hors d’un lit, ou qui meurt, lâche autour d’elle ce qu’elle tient, son arme (interdite) et tout son inventaire : repas, médicaments, drogues de combat. Couchée dans un lit, une personne à terre garde ses affaires. Chaque objet tombé hors de la zone domestique est interdit ; dans la zone, il reste autorisé ; un objet sans place libre reste sur elle. Une personne portée par une autre ou en voyage ne lâche rien. À la mort, le corps reste sur sa case et devient un cadavre au sol, interdit lui aussi hors de la zone domestique, sauf une bête tuée par son chasseur, désignée pour la chasse ou à abattre. Un cadavre interdit n’est ni porté en terre, ni rangé, ni dépecé, ni mangé par les animaux de la colonie, jusqu’à ce que le joueur l’autorise ; l’ordre « Dépouiller » l’autorise.',
+      sources: [sim('incapacitation-drop-577.ts', 'dropIncapacitatedInventory577'), sim('corpse-forbid-579.ts', 'forbidPlacedCorpse579'), sim('corpse-forbid-579.ts', 'animalCorpseStaysAllowed579')],
+      fidelity: 'core', fidelityNote: 'Inventaire lâché depuis le schéma 577, cadavres interdits depuis le schéma 579.',
+      notes: ['docs/development/lacher-inventaire-577-20261211.md', 'docs/development/cadavres-interdits-579-20261211.md'], related: ['construction.zone-domestique', 'sante.capacites'],
     }),
   ],
 };

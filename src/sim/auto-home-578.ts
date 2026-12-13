@@ -12,7 +12,7 @@ import type { Cell,CommandResult,World } from './types.ts';
  * is ever removed. Repairs, cleaning, firefighting and breakdowns read the
  * new cells at their next pass. Before 578 nothing here runs. */
 export const AUTO_HOME_SCHEMA_578=578;
-const BORDER=4;
+export const BORDER=4;
 
 export interface AutoHomeOwner578 {schemaVersion:unknown;autoHomeOff578?:true}
 export const autoHomeActive578=(w:AutoHomeOwner578):boolean=>Number(w.schemaVersion)>=AUTO_HOME_SCHEMA_578&&w.autoHomeOff578!==true;

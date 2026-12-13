@@ -166,7 +166,7 @@ export interface RaidTrash581 {
 export const TRASH_GIVERS_581:readonly TrashGiver581[]=['close','distant','distant-inert'];
 export const TRASH_ACTS_581:readonly TrashAct581[]=['melee','demolish','ignite','throw'];
 /** JobGiver_AITrashColonyClose: CellRect.CenteredOn(pawn, 5), 35 random cells. */
-const CLOSE_RADIUS=5,CLOSE_TRIES=35,DISTANT_TRIES=75;
+export const CLOSE_RADIUS=5,CLOSE_TRIES=35,DISTANT_TRIES=75;
 /** Pawn_JobTracker.Notify_DamageTaken: at most one override check per 180 ticks. */
 export const TRASH_DAMAGE_CHECK_CORE_581=180;
 /** Pawn_JobTracker: an expiring job with expireRequiresEnemiesNearby asks

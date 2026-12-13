@@ -26,7 +26,7 @@ import {MOOD_POOL_MEMORIES_350} from './mood-pool-memories-350.ts';
 import {TICKS_PER_DAY,type Cell,type MaterialPile,type Pawn,type World} from './types.ts';
 
 export const DESPERATE_CORPSE_SCHEMA_568=568;
-const CORPSE_MALNUTRITION_568=.4*MALNUTRITION_UNIT;
+export const CORPSE_MALNUTRITION_568=.4*MALNUTRITION_UNIT;
 /** AteCorpse (Thoughts_Memory_Eating.xml). */
 export const ATE_CORPSE_MOOD_568=-12;
 
