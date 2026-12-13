@@ -87,4 +87,6 @@ test('a native selected owner carries a real book and minified furniture through
  const shortcut=mapSelectionShortcut(restored,[{kind:'packed',id:opened.building.id}],'f');expect(shortcut?.commands).toEqual([{type:'material-forbid',pileId:receipt.id,forbidden:false}]);
  expect(applyMaterialPermission256(restored,shortcut!.commands[0] as Parameters<typeof applyMaterialPermission256>[1])).toEqual({ok:true});
  expect(opened).not.toHaveProperty('forbidden514');expect(validateWorld(restored)).toEqual([]);
-},180000);
+// About 210 s on this machine at schema 594 (session 593 measured it), past
+// the former 180 s.
+},400000);

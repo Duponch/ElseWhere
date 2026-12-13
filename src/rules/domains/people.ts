@@ -127,7 +127,7 @@ export const NEEDS_DOMAIN: RuleDomain = {
     }),
     rule(N, {
       id: 'repos', title: 'Repos et sommeil',
-      text: 'Le repos baisse de {perDay} points par jour, multiplié selon le niveau : {f28} au-dessus de {t28}, {f14} au-dessus de {t14}, {f1} au-dessus de {t1}, {f0} en dessous. Un lit remplit la jauge en {bedHours} heures, le sol avec un facteur {ground}. Un colon se couche sous {sleepSlot} pendant ses heures de sommeil, sous {sleepFree} sinon, et se réveille à {wake}. Réveillé, il reste allongé à sa place, toujours réservée, jusqu’au prochain examen de sa tâche, qui revient tous les {review} tics du jeu de base : il se lève alors et reprend ses activités. C’est aussi à cet examen qu’un dormeur affamé se lève pour aller manger.',
+      text: 'Le repos baisse de {perDay} points par jour, multiplié selon le niveau : {f28} au-dessus de {t28}, {f14} au-dessus de {t14}, {f1} au-dessus de {t1}, {f0} en dessous. Un lit remplit la jauge en {bedHours} heures, le sol avec un facteur {ground}. Un colon se couche sous {sleepSlot} pendant ses heures de sommeil, sous {sleepFree} sinon, et se réveille à {wake}. Réveillé, il reste allongé à sa place, toujours réservée, jusqu’au prochain examen de sa tâche, qui revient tous les {review} tics du jeu de base : il se lève alors et reprend ses activités. C’est aussi à cet examen qu’un dormeur affamé se lève pour aller manger. Un blessé qui cesse d’être à terre dans un lit y reste couché de la même façon ; dans un lit médical, il reste patient tant qu’il a des soins à recevoir, et le soin en cours n’est pas interrompu.',
       values: [
         code('perDay', 'Baisse par jour', REST_PER_TICK * DAY, sim('human-need-rates.ts', 'REST_PER_TICK'), 'points'),
         pinned('t28', 'Premier seuil', 28, sim('human-need-rates.ts', 'restFallFactor'), 'rest>=28?1:rest>=14?.7:rest>=1?.3:.6'),
@@ -144,8 +144,8 @@ export const NEEDS_DOMAIN: RuleDomain = {
         pinned('wake', 'Réveil', 100, sim('sleeping.ts', 'processSleeping'), 'pawn.rest >= 100'),
         code('review', 'Examen d’une personne allongée', LAY_DOWN_OVERRIDE_CORE_467, sim('map-need-cadence-467.ts', 'LAY_DOWN_OVERRIDE_CORE_467'), 'tics'),
       ],
-      sources: [sim('lay-down-541.ts', 'awakeLayDown541')],
-      fidelity: 'core', notes: ['docs/development/needs.md', 'docs/development/schedules.md', 'docs/development/codex-import62-20261205.md'], related: ['epuisement', 'travail.emploi-du-temps'],
+      sources: [sim('lay-down-541.ts', 'awakeLayDown541'), sim('undowned-lay-down-596.ts', 'keepLyingWhenUndowned596')],
+      fidelity: 'core', notes: ['docs/development/needs.md', 'docs/development/schedules.md', 'docs/development/codex-import62-20261205.md', 'docs/development/releve-lit-596-20261213.md'], related: ['epuisement', 'travail.emploi-du-temps'],
     }),
     rule(N, {
       id: 'epuisement', title: 'Effondrement d’épuisement',

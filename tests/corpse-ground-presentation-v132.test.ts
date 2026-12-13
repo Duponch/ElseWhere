@@ -47,7 +47,8 @@ test('selected object corners are thick geometry rebuilt only on selection chang
   const facade=Object.assign(Object.create(ColonyRenderer.prototype),{
     world,selectedObject:selected,selectedObjects:[selected],objectSelection:mesh,objectSelectionSignature:'',
     recreationHints:{group:{visible:false}},deepResources:{mesh:{visible:false}},
-    constructionPreview:{surfaces:[]},groundOverlayInputs:[],surfaceTint:{setSelection:vi.fn(),setOverlays},
+    // Ghost surfaces are ground overlays too since 826427e2a.
+    constructionPreview:{surfaces:[]},constructionGhosts:{layer:{surfaces:[]}},groundOverlayInputs:[],surfaceTint:{setSelection:vi.fn(),setOverlays},
   });
   const update=(ColonyRenderer.prototype as unknown as {updateSelectedObject:()=>void}).updateSelectedObject;
   update.call(facade);

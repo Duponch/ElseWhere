@@ -107,7 +107,11 @@ test('completed hospital repairs physically without ingredients or rerolled qual
   addGroundMaterial(w,'steel',120,{x:10,z:16},'steel');addGroundMaterial(w,'component',5,{x:10,z:18},'component');
   expect(applyCommand(w,{type:'designate',kind:'hospital-bed',x:17,z:16}).ok).toBe(true);until(w,()=>w.structures.length===1);
   const bed=w.structures[0]!,quality=bed.quality;bed.damage=5;
-  expect(applyCommand(w,{type:'area',action:'home',from:bed,to:bed}).ok).toBe(true);
+  // Since 578 the finished bed already extends the home area (Core's
+  // AutoHomeAreaMaker), so the command only completes a missing cell.
+  const cell=bed.z*w.width+bed.x;
+  if(!w.home?.includes(cell))expect(applyCommand(w,{type:'area',action:'home',from:bed,to:bed}).ok).toBe(true);
+  expect(w.home).toContain(cell);
   expect(bed.damage).toBe(5);until(w,()=>pawn.state==='working'&&!!w.jobs.find(j=>j.repair));
   const copy=deserializeWorld(serializeWorld(w));until(w,()=>bed.damage===undefined);stepWorld(copy,w.tick-copy.tick);expect(copy).toEqual(w);
   expect(bed.quality).toBe(quality);expect(pileQuantity(w,'steel')).toBe(0);expect(pileQuantity(w,'component')).toBe(0);

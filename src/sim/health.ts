@@ -25,6 +25,7 @@ import type {Chemical395,WithdrawalMentalOffer398} from './drug-clinical-395.ts'
 import { playerInfectionFactor,scariaRotChance347 } from './game-profile.ts';
 import { resetTactics } from './tactics-state.ts';
 import { carrierOf } from './rescue-state.ts';
+import {keepLyingWhenUndowned596} from './undowned-lay-down-596.ts';
 import { dropIncapacitatedEquipment } from './equipment-state.ts';
 import type { BodyAssessment } from './body-capacities.ts';
 import { advanceMedical } from './injury-evolution.ts';
@@ -113,8 +114,11 @@ export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),ex
     return;
   }
   if(pawn.state==='downed') {
-    // Releases the medical use of a bed. Ordinary needs may seek it again.
-    pawn.need=null;delete pawn.medicalSleep;pawn.state='idle';pawn.planCooldown=0;pawn.needCooldown=0;
+    // Schema 596: a person lying in a bed keeps lying there (MakeUndowned).
+    // Otherwise this releases the medical use of a bed; ordinary needs may
+    // seek it again.
+    if(keepLyingWhenUndowned596(world,pawn)){pawn.planCooldown=0;pawn.needCooldown=0;}
+    else {pawn.need=null;delete pawn.medicalSleep;pawn.state='idle';pawn.planCooldown=0;pawn.needCooldown=0;}
     announce(world,`${pawn.name} peut de nouveau se relever.`);
   }
   if((world.schemaVersion>=265&&pawn.need?.kind==='eat'&&pawn.need.alcoholReason!==undefined||isPenoxycyline337(world.schemaVersion)&&pawn.need?.kind==='eat'&&pawn.need.drugReason337!==undefined||world.schemaVersion>=383&&pawn.need?.kind==='eat'&&pawn.need.ambrosiaReason383!==undefined||world.schemaVersion>=395&&pawn.need?.kind==='eat'&&pawn.need.coreDrug395!==undefined)&&(body.capacities.eating<=0||body.capacities.manipulation<=0))interruptWork(world,pawn,retainTravellingCargo);
