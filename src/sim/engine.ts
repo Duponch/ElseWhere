@@ -269,6 +269,7 @@ import { advanceCorpses } from './corpses.ts';
 import { advanceWildlife,enableWildlife,reconcileWildlife } from './wildlife.ts';
 import { enableHeatwaves,advanceHeatwaves } from './heatwave.ts';
 import { adoptMiscIncidents,adoptWeatherIncidents,advanceMiscIncidents } from './cassandra-misc.ts';
+import {adoptShipChunkDrop,advanceShipChunkDrop,advanceShipChunkImpacts} from './ship-chunk-drop.ts';
 import { adoptShortCircuits } from './short-circuit.ts';
 import { adoptCropBlights } from './crop-blight-incident.ts';
 import {adoptToxicFallout294,finishToxicFallout294} from './toxic-fallout-incident-294.ts';
@@ -1545,7 +1546,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
   adoptTempMapIncidents261(world);adoptSecondaryIncidents(world);
   // Old profiles start this new stream prospectively, when play resumes.
   // Loading or pausing never invents a past opportunity or heat exposure.
-  if(!tempMapModern261(world)){adoptMiscIncidents(world);adoptWeatherIncidents(world);adoptShortCircuits(world);adoptCropBlights(world);adoptToxicFallout294(world);}
+  if(!tempMapModern261(world)){adoptMiscIncidents(world);adoptWeatherIncidents(world);adoptShortCircuits(world);adoptCropBlights(world);adoptToxicFallout294(world);adoptShipChunkDrop(world);}
   adoptDeepResources(world);adoptOrbital(world);
   if(!isSecondaryContext(world))adoptWorldIncidents(world);
   adoptSmallIncidents(world);
@@ -1567,7 +1568,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     advanceHumanAges(world);
     sampleColonyEconomy(world);
     if(world.schemaVersion>=408)advanceHistoryGraphs408(world);
-    advanceArrivals(world);if(world.wandererJoins464?.pending)advanceWandererJoin464(world);advanceHeatwaves(world);advanceMiscIncidents(world);advanceSmallIncidents(world);advanceVisitors(world);advancePodRescues(world);advanceFluIncidents(world);
+    advanceArrivals(world);if(world.wandererJoins464?.pending)advanceWandererJoin464(world);advanceHeatwaves(world);advanceMiscIncidents(world);if(world.shipChunkDrop)advanceShipChunkDrop(world);advanceSmallIncidents(world);advanceVisitors(world);advancePodRescues(world);advanceFluIncidents(world);
     if(world.assistColony482)advanceAssistColony482(world);
     if(world.schemaVersion>=482&&world.tick%100===0)advanceAssistIncidents482(world);
     if(Number(world.schemaVersion)>=580&&world.tick%100===0)advanceDeepDrillInfestation580(world);
@@ -2155,7 +2156,9 @@ function advanceCoreMap297(world:World,boundary=false):CoreStepResult297 {
   const waterSpawned=world.raids?.deferredWater481&&advanceWaterSpawns481(world,result.core);
   const meteorite=world.meteorites465?.incoming.length?advanceMeteorites465(world,result.core):undefined;
   if(meteorite?.unrepresented)event(world,'command',`${meteorite.unrepresented} blocs de la météorite n’ont pas trouvé de case libre à l’impact.`);
-  if(infestationChanged||shipChanged||waterSpawned||meteorite?.terrainChanged){state.physics.invalidate('impact');state.movement.invalidate();state.frame?.invalidate();}
+  const shipChunks=world.shipChunkDrop?.incoming.length?advanceShipChunkImpacts(world,result.core):undefined;
+  if(shipChunks?.unplaced)event(world,'command',shipChunks.unplaced===1?'Un débris de vaisseau n’a pas trouvé de place libre à l’impact.':`${shipChunks.unplaced} débris de vaisseau n’ont pas trouvé de place libre à l’impact.`);
+  if(infestationChanged||shipChanged||waterSpawned||meteorite?.terrainChanged||shipChunks?.changed){state.physics.invalidate('impact');state.movement.invalidate();state.frame?.invalidate();}
  if(result.requiresFull||moved.topologyChanged)state.frame?.invalidate();
  const frameStep301=state.frame?.advance(result.core);
  if(frameStep301?.requiresFull){state.physics.invalidate('impact');state.movement.invalidate();state.frame?.invalidate();}

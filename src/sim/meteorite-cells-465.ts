@@ -17,6 +17,8 @@ export function captureMeteoriteCells465(w:MeteoriteWorld465){
  for(const p of w.meteorites465?.incoming??[])for(const c of meteoriteFootprint465(p.cell,p.reflected))skyfallers.add(c.z*w.width+c.x);
  for(const p of w.crashedShipIncoming462??[])for(let z=p.cell.z-1;z<=p.cell.z+1;z++)for(let x=p.cell.x-2;x<=p.cell.x+3;x++)skyfallers.add(z*w.width+x);
  if(w.startingArrival&&w.startingArrival.phase!=='opened')for(const p of w.startingArrival.pods)skyfallers.add(p.cell.z*w.width+p.cell.x);
+ // A ship chunk in flight (ship-chunk-drop.ts) occupies its 2x2 rectangle.
+ for(const p of w.shipChunkDrop?.incoming??[])for(let z=p.cell.z;z<=p.cell.z+1;z++)for(let x=p.cell.x;x<=p.cell.x+1;x++)skyfallers.add(z*w.width+x);
  const colonists=w.pawns.filter(p=>isColonist(p)&&p.state!=='dead'&&p.body?.pileId===undefined&&p.body?.lostAt===undefined);
  const admissible=(cell:Cell):boolean=>{
   if(cell.x<10||cell.z<10||cell.x>=w.width-10||cell.z>=w.height-10)return false;

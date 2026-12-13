@@ -13,6 +13,7 @@ import {notifySiteAmbushExplosion263} from './world-site-ambush-state-263.ts';
 import {landedStartingPods256,damageStartingPod256} from './starting-pod-damage-256.ts';
 import {destroyBridge} from './bridge.ts';
 import {actualBombWick256} from './ancient-casket-explosive-state-256.ts';
+import {SHIP_CHUNK_EXPLOSION_DAMAGE} from './ship-chunk-drop-state.ts';
 import { BOMB_AMOUNT,BOMB_RADIUS,bombCellCore,bombDetonationCore,bombWaveRadius,validBombWaveShape,type MiniTurretBombWave } from './bomb-state.ts';
 import { ORDNANCE_402,isOrdnance402 } from './ordnance-402.ts';
 import { healthRandom } from './health.ts';
@@ -172,7 +173,7 @@ export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,afte
   const antigrain=wave.mortarShell404==='shell-antigrain'||special?.shell==='shell-antigrain';
   const damage=wave.crashedShip462||wave.inferno428?'flame':ordnance?.fireBurst?'flame':facts?.damage??mortar?.damage??special?.damage;
   const profile=ordnance&&projectileProfile(ordnance.weapon,ordnance.quality);
-  const baseAmount=wave.crashedShip462||wave.inferno428?10:wave.rocketSwarm414?ROCKET_SWARM_414.damage:profile?.damage??mortar?.amount??special?.amount??BOMB_AMOUNT;
+  const baseAmount=wave.shipChunkDrop?SHIP_CHUNK_EXPLOSION_DAMAGE:wave.crashedShip462||wave.inferno428?10:wave.rocketSwarm414?ROCKET_SWARM_414.damage:profile?.damage??mortar?.amount??special?.amount??BOMB_AMOUNT;
   // Each cell reads its own Things from the World after the previous cells' damage.
   const affected=new Set(wave.damagedThingKeys);let changed=false;
   const invalidate=()=>{changed=true;afterImpact?.();};

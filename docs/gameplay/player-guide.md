@@ -1,5 +1,7 @@
 # Guide joueur
 
+**Débris de vaisseau tombés du ciel (schéma 597).** Avec Cassandra ou Phoebe, des débris de vaisseau tombent parfois près du centre de la carte, jamais à moins de 14 cases d’un colon : un épisode tous les 20 jours environ au début, de plus en plus rare ensuite. Chaque débris explose à l’impact (rayon de 2 cases), puis reste au sol. Désignez-le avec **Démonter** pour récupérer de l’acier et des composants. [Règles et limites](../development/debris-vaisseau-20261213.md).
+
 **Ouvrir, éjecter, combler (schéma 439).** L’outil **Ouvrir** désigne les contenants occupés sans choisir un colon ; un travailleur en Manutention rejoint leur accès. L’inspection d’un réservoir admissible propose **Éjecter le combustible** : après le service, la partie entière de sa réserve est déposée et interdite au sol. **Combler** désigne les cratères à retirer par un travail de Construction sans matériau. L’annulation conserve la cible et son contenu. [Règles et limites](../development/service-orders-439-20261202.md).
 
 **Miner un filon (schéma 437).** Dans Architecte → Ordres, choisissez **Miner le filon**, puis cliquez sur un minerai découvert. Les colons affectés au Minage extraient le même minerai relié par les côtés et poursuivent l’ordre quand le creusement en révèle davantage. Utilisez **Miner** pour limiter l’ordre aux cases choisies. Annuler une case d’un filon annule son groupe encore relié ; les dégâts déjà infligés restent sur les roches. [Règles et limites](../development/mine-vein-437-20261202.md).

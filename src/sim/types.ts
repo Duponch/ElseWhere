@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 596 as const;
+export const SCHEMA_VERSION = 597 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -258,6 +258,8 @@ export interface World {
   /** Latest external injury to a player human on this map, in committed Core ticks. */
   lastColonistHarmCore486?:number;
   meteorites465?:import('./meteorite-state-465.ts').MeteoriteState465;
+  /** Schema 597: Core's StorytellerComp_ShipChunkDrop (ship-chunk-drop.ts). */
+  shipChunkDrop?:import('./ship-chunk-drop-state.ts').ShipChunkDropState;
   wandererJoins464?:import('./wanderer-join-464.ts').WandererJoins464;
   crashedShipIncoming462?:import('./crashed-ship-state-462.ts').CrashedShipIncoming462[];
   shipCrashHistory462?:Partial<Record<import('./crashed-ship-state-462.ts').CrashedShipKind462,number>>;

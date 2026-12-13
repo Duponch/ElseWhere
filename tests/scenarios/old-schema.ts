@@ -324,6 +324,13 @@ function strip(value:unknown,version:number):void {
     if(o.spawnedByInfestationThingComp===true)o.spawnedByInfestationThingComp=false;
     if(Array.isArray(o.recent341)){o.recent341=o.recent341.filter(id=>id!=='deep-drill-infestation');if(!(o.recent341 as unknown[]).length)delete o.recent341;}
   }
+  // Schema 597: Core's ship chunk drop: its calendar and chunks in flight, a
+  // chunk's explosion wave and the recent incident it records.
+  if(version<597){
+    if(Array.isArray(o.bombWaves)){o.bombWaves=o.bombWaves.filter(w=>!(w&&typeof w==='object'&&(w as {shipChunkDrop?:unknown}).shipChunkDrop));if(!(o.bombWaves as unknown[]).length)delete o.bombWaves;}
+    delete o.shipChunkDrop;
+    if(Array.isArray(o.recent341)){o.recent341=o.recent341.filter(id=>id!=='ship-chunk-drop');if(!(o.recent341 as unknown[]).length)delete o.recent341;}
+  }
   // Schema 583: an imported PeaceTalks site's own quest title and text.
   if(version<583&&o.kind==='peace-talks'&&typeof o.questTag==='string')delete o.sourceQuest580;
   // Schema 583: KilledMy* social memories about a human killer.
