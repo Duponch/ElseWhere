@@ -1,6 +1,7 @@
 import {isSchema282OrLater} from './schema-compatibility-257.ts';
 import {carryShapeBound379} from './carry-quantity-379.ts';
-import {animalCore256,isAnimalSpecies256} from './animal-core-v256.ts';
+import {isAnimalSpecies256} from './animal-core-v256.ts';
+import {animalTrainability593,legacyPet593} from './legacy-pets-593.ts';
 import {animalTrainingDecayPeriodCore282} from './animal-training-282.ts';
 import {ANIMAL_TRAINING_STEPS_282,type AnimalTrainingProgress282,type AnimalTrainingState282} from './animal-training-state-282.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
@@ -52,8 +53,8 @@ export function validAnimalTrainingField282(value:unknown,version:number,tick:nu
   const held=options.heldAt;if(held!==undefined&&!integer(held,0,tick))return false;
   const ceiling=(held??tick)*10;if(!integer(ceiling))return false;
   if(!core(raw.sinceCore,0,ceiling)||!core(raw.lastLocalCore,raw.sinceCore,ceiling)||!integer(raw.nextDecayCore))return false;
-  const species=own(value,'species');if(!isAnimalSpecies256(species)&&species!=='hare')return false;
-  const period=animalTrainingDecayPeriodCore282(value as unknown as WildAnimal);
+  const species=own(value,'species');if(!isAnimalSpecies256(species)&&species!=='hare'&&!legacyPet593(species,version))return false;
+  const period=animalTrainingDecayPeriodCore282(value as unknown as WildAnimal,version);
   if(period===undefined||!integer(raw.lastLocalCore+Math.max(period,450000))||raw.nextDecayCore>raw.lastLocalCore+Math.max(period,450000))return false;
   if(Object.hasOwn(raw,'lastAttemptCore')&&!core(raw.lastAttemptCore,0,raw.lastLocalCore))return false;
   if(Object.hasOwn(raw,'lastHaulCheckCore')&&!core(raw.lastHaulCheckCore,raw.sinceCore,raw.lastLocalCore))return false;
@@ -63,7 +64,7 @@ export function validAnimalTrainingField282(value:unknown,version:number,tick:nu
   if(version>=414)for(const skill of ['release','rescue'] as const)
    if(Object.hasOwn(raw,skill)&&!progress(raw[skill],ANIMAL_TRAINING_STEPS_282[skill]))return false;
   const state=raw as unknown as AnimalTrainingState282,obedience=state.obedience??birthObedience(value),haul=state.haul??ZERO;
-  const intelligence=isAnimalSpecies256(species)?animalCore256(species).race.trainability:'None';
+  const intelligence=animalTrainability593(species as WildAnimal['species']);
   if((obedience.steps>0||obedience.wanted)&&intelligence!=='Intermediate'&&intelligence!=='Advanced'||(haul.steps>0||haul.wanted)&&intelligence!=='Advanced')return false;
   if(obedience.wanted&&!state.tamenessWanted||haul.wanted&&(!obedience.wanted||!state.tamenessWanted))return false;
   // A started dependent protects its prerequisites from the single leaf

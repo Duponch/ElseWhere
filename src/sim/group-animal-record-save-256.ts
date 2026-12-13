@@ -35,7 +35,9 @@ import {medicalStatus} from './injury-state.ts';
 import {validCorpseRot} from './corpse-save.ts';
 import {adultAgeTicks,gestationTicks,animalNutritionMax} from './animal-life.ts';
 import type {WorldGroupRecord} from './world-map-state.ts';
-export interface GroupAnimalRecordContext256 {context:Pick<WorldGroupRecord['context'],'width'|'height'>;tick:number;nextId:number;version:number;physicalCore297?:number;mothballedWorldPawn256?:true;heldShipCasket277?:{heldAt:number;structures?:import('./types.ts').World['structures']}}
+/** `tamenessVersion593`: schema of the world when the animal itself still has
+ * the shape of 256 (arrival pod); only its Tameness deadline depends on it. */
+export interface GroupAnimalRecordContext256 {tamenessVersion593?:number;context:Pick<WorldGroupRecord['context'],'width'|'height'>;tick:number;nextId:number;version:number;physicalCore297?:number;mothballedWorldPawn256?:true;heldShipCasket277?:{heldAt:number;structures?:import('./types.ts').World['structures']}}
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype&&Reflect.ownKeys(v).every(k=>typeof k==='string'&&Object.hasOwn(Object.getOwnPropertyDescriptor(v,k)!,'value'));
 const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 const finite=(v:unknown,min:number,max:number)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
@@ -57,11 +59,11 @@ export function validCaravanAnimalRecord256(a:unknown,c:GroupAnimalRecordContext
  const thermal=animalThermalFields466(animal,version),heat=isSchema287OrLater(version)?thermal.heat:isSchema277OrLater(version),cold=isSchema287OrLater(version)?thermal.cold:isSchema277OrLater(version);
  if(h&&(validateMedicalRecord(h,true,true,heat,cold,true,true,true,true,true,true,true,version)!==null||h.body!==animal.species||(h.death||c.mothballedWorldPawn256?medicalCivilTick271(h)>c.tick:medicalCivilTick271(h)!==c.tick)||(medicalStatus(h)==='mobile'?['downed','dead'].includes(animal.state):animal.state!==medicalStatus(h))))return false;
  if(!validCaravanRestField266(a,version,Math.min(c.tick,h?.death?.tick??c.tick)))return false;
- if(!h&&['downed','dead'].includes(animal.state)||!(held?.structures?validHeldDomesticAnimal277(animal,c.tick,nextId,version,held.structures):validDetachedDomesticAnimal(animal,c.tick,nextId,version)))return false;
+ if(!h&&['downed','dead'].includes(animal.state)||!(held?.structures?validHeldDomesticAnimal277(animal,c.tick,nextId,version,held.structures):validDetachedDomesticAnimal(animal,c.tick,nextId,c.tamenessVersion593??version)))return false;
  if(a.corpseRot!==undefined&&(animal.state!=='dead'||!h?.death||!validCorpseRot(a.corpseRot,c.tick,h.death.tick,version,h)))return false;
  if(Object.hasOwn(a,'taming')&&(!isSchema277OrLater(version)||!obj(a.taming)||!keys(a.taming,['designated'],['lastAttempt'])||typeof a.taming.designated!=='boolean'||a.taming.lastAttempt!==undefined&&!int(a.taming.lastAttempt,0,c.tick)||animal.domestic&&a.taming.designated))return false;
  if(!validAnimalParents(a.parents,animal.id,version))return false;
- const pregnancy=a.pregnancy;if(pregnancy!==undefined&&(!obj(pregnancy)||!keys(pregnancy,['fatherId','progress'],['coreProgress399'])||!int(pregnancy.fatherId,1,nextId-1)||pregnancy.fatherId===animal.id||!int(pregnancy.progress,0,gestationTicks(animal.species))||!validCoreGestation399(pregnancy,gestationTicks(animal.species),version)||animal.sex!=='female'||animal.ageTicks<adultAgeTicks(animal.species)))return false;
+ const pregnancy=a.pregnancy;if(pregnancy!==undefined&&(!obj(pregnancy)||!keys(pregnancy,['fatherId','progress'],['coreProgress399'])||!int(pregnancy.fatherId,1,nextId-1)||pregnancy.fatherId===animal.id||!int(pregnancy.progress,0,gestationTicks(animal.species,version))||!validCoreGestation399(pregnancy,gestationTicks(animal.species,version),version)||animal.sex!=='female'||animal.ageTicks<adultAgeTicks(animal.species)))return false;
  if(!validPermanentManhunter261(animal,version))return false;
  const m=a.manhunter;return m===undefined||obj(m)&&keys(m,['startedAtCore','rng','zeroRestTicks'],['exhausted',...((version===261||(Number(version)===262||isSchema263OrLater(Number(version))))?['permanent261']:[])])&&int(m.startedAtCore,0,physicalCoreNow297)&&int(m.rng,1,0xffffffff)&&int(m.zeroRestTicks,0,physicalCoreNow297-m.startedAtCore+150)&&m.zeroRestTicks%150===0&&!animal.domestic&&(animal.state==='idle'||m.permanent261===true&&animal.state==='downed')&&(m.exhausted===undefined||m.exhausted===true&&m.zeroRestTicks>1000&&animal.rest<.0001);
 }

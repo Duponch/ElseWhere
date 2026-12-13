@@ -25,7 +25,9 @@ export interface AnimalTrainingState282 {
  lastHaulCheckCore?:number;
 }
 export interface AnimalTrainingRead282 extends Readonly<AnimalTrainingProgress282> {readonly maxSteps:number}
-export interface AnimalTrainingAdvance282 {becameWild:boolean;decayed?:AnimalTrainingSkill282}
+export interface AnimalTrainingAdvance282 {becameWild:boolean;decayed?:AnimalTrainingSkill282;
+ /** A learned skill which has just lost its last step. */
+ forgotten?:AnimalTrainingSkill282}
 export const ANIMAL_TRAINING_LABELS_282=Object.freeze({tameness:'Apprivoisement',obedience:'Obéissance',haul:'Transport',release:'Lâcher au combat',rescue:'Sauvetage'} as const);
 export const ANIMAL_TRAINING_STEPS_282=Object.freeze({tameness:5,obedience:3,release:2,rescue:2,haul:7} as const);
 /** Core units, independent of the ten-Core local simulation step. */

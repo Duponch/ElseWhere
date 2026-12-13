@@ -51,7 +51,7 @@ export function caravanThreatPoints592(root:CampaignState,g:AwayGroup,random:{rn
 export function caravanThreatPointsDetail592(root:CampaignState,g:AwayGroup,random:{rng:number}):ThreatPointsResult {
  const version=Number(root.schemaVersion);
  const people=g.members.filter(p=>isColonist(p)&&!p.prisoner&&p.state!=='dead'&&!p.health?.death);
- let animals=0;for(const a of g.animalOwners?.members??[])animals+=animalThreatPoints329(a)*.7;
+ let animals=0;for(const a of g.animalOwners?.members??[])animals+=animalThreatPoints329(a,version)*.7;
  const randomFactor=range(random,.7,.9);
  // Core's adaptation is global; Elsewhere keeps it on the home map.
  const economy='economy'in root?root.economy:undefined;

@@ -315,7 +315,7 @@ function importTraining(ctx:ImportContext,t:RwsThing,a:WildAnimal,masterId:numbe
  const tameness=progress(4,ANIMAL_TRAINING_STEPS_282.tameness),obedience=progress(0,ANIMAL_TRAINING_STEPS_282.obedience),haul=progress(3,ANIMAL_TRAINING_STEPS_282.haul);
  const release=progress(1,ANIMAL_TRAINING_STEPS_282.release),rescue=progress(2,ANIMAL_TRAINING_STEPS_282.rescue);
  if(d&&tameness.steps>0)d.tameness=tameness.steps;
- const period=animalTrainingDecayPeriodCore282(a),countDecay=num(training,'countDecayFrom')??0,now=ctx.w.tick*10;
+ const period=animalTrainingDecayPeriodCore282(a,ctx.w.schemaVersion),countDecay=num(training,'countDecayFrom')??0,now=ctx.w.tick*10;
  if(period!==undefined&&(d||tameness.wanted||obedience.steps||obedience.wanted||haul.steps||haul.wanted||masterId!==undefined)){
   const elapsed=Math.max(0,ctx.save.ticksGame-countDecay),core=effectiveCore297(ctx.w);
   const drafted=ctx.w.schemaVersion>=407&&bool(text(t.node,'playerSettings/followDrafted')),
@@ -369,7 +369,7 @@ export function finalizeImportedAnimals(ctx:ImportContext,animals:readonly Impor
   }else if(parents.length)ctx.notes.def('animals',t.def+': parents','dropped',undefined,'Aucune filiation admissible dans ce dossier.',1,'both');
   const p=listItems(t.node,'healthTracker/hediffSet/hediffs').find(h=>h.attrs?.Class==='Hediff_Pregnant');
   if(p){
-   const father=from(text(p,'father')),fraction=num(p,'severity'),duration=gestationTicks(a.species);
+   const father=from(text(p,'father')),fraction=num(p,'severity'),duration=gestationTicks(a.species,ctx.w.schemaVersion);
    if(father&&father.sex==='male'&&father.species===a.species&&father.id!==a.id&&a.sex==='female'&&a.ageTicks>=adultAgeTicks(a.species)&&father.ageTicks>=adultAgeTicks(father.species)&&duration>0&&fraction!==undefined){
     const coreProgress399=Math.fround(clamp(fraction,0,1));
     const exact=w.schemaVersion>=399&&fraction>=0&&fraction<=1;

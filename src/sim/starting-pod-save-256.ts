@@ -139,7 +139,7 @@ export function validateCoreStartingArrivalContents256(w:World,a:CoreStartingArr
   if(pod.order.length!==expectedOrder.length||pod.order.some((r,i)=>r.kind!==expectedOrder[i]!.kind||r.id!==expectedOrder[i]!.id))errors.push('Mixed contained Thing order is not physical');
   for(const pile of pod.items)add(pile.id);
   if(pod.animals.length!==(classic?.pets??(groupIndex===1?1:0)))errors.push('Initial pet does not belong to its actual round-robin group');
-  for(const animal of pod.animals){add(animal.id);if(animal.x!==pod.cell.x||animal.z!==pod.cell.z||!validCaravanAnimalRecord256(animal,{context:w,tick:0,nextId:w.nextId,version:256})||!validStartingPetHeader256(animal,256)||!validateStartingPetLinks256(animal,256,id=>humans.get(id)))errors.push('Invalid actual initial pet');}
+  for(const animal of pod.animals){add(animal.id);if(animal.x!==pod.cell.x||animal.z!==pod.cell.z||!validCaravanAnimalRecord256(animal,{context:w,tick:0,nextId:w.nextId,version:256,...Number(w.schemaVersion)>=593?{tamenessVersion593:w.schemaVersion}:{}})||!validStartingPetHeader256(animal,256)||!validateStartingPetLinks256(animal,256,id=>humans.get(id)))errors.push('Invalid actual initial pet');}
  }
  return errors;
 }

@@ -1,4 +1,5 @@
-import {animalItemDiet256} from './animal-diet-v256.ts';
+import {animalItemDiet256,legacyAnimalItemDiet593} from './animal-diet-v256.ts';
+import {legacyPet593} from './legacy-pets-593.ts';
 import {animalNutritionMax} from './animal-life.ts';
 import type {AnimalHandlingTask} from './domestic-state.ts';
 import {eggAllowedForPlayer256} from './animal-egg-permission-v256.ts';
@@ -12,7 +13,7 @@ import {copyPileCondition} from './pile-condition.ts';
 import {appendPileEntries,pileById} from './pile-identity-directory.ts';
 import {assignPileOwner,indexedGroundFood} from './pile-index.ts';
 import {roundToInt} from './verse-rand.ts';
-import {TICKS_PER_DAY,type MaterialPile,type Pawn,type World} from './types.ts';
+import {SCHEMA_VERSION,TICKS_PER_DAY,type MaterialPile,type Pawn,type World} from './types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 import {allowedAreaAllows} from './allowed-area-state.ts';
 
@@ -29,9 +30,10 @@ const usableRawFood533=(item:ItemId)=>ITEM_DEFINITIONS[item]?.kind==='food'&&ITE
 // Rough plants are food once held, but the Core search group ignores them.
 const collectableRawFood533=(item:ItemId)=>item!=='hay'&&item!=='hops'&&usableRawFood533(item);
 const fresh=(w:World,pile:MaterialPile)=>!isPerishable(pile.item)||rotAge(pile,w.tick)<ROT_DAYS[pile.item]*TICKS_PER_DAY;
-export const animalTrainingRation533=(a:WildAnimal,item:ItemId)=>usableRawFood533(item)&&animalItemDiet256(a,item)===true;
+export const animalTrainingRation533=(a:WildAnimal,item:ItemId,version:number=SCHEMA_VERSION)=>usableRawFood533(item)
+  &&(legacyPet593(a.species,version)?legacyAnimalItemDiet593(a.species,item):animalItemDiet256(a,item)===true);
 const inventoryFood=(w:World,p:Pawn,a:WildAnimal)=>(pile:MaterialPile)=>pile.owner.type==='inventory'&&pile.owner.pawnId===p.id
-  &&animalTrainingRation533(a,pile.item)&&eggAllowedForPlayer256(pile)&&fresh(w,pile);
+  &&animalTrainingRation533(a,pile.item,w.schemaVersion)&&eggAllowedForPlayer256(pile)&&fresh(w,pile);
 
 // Core counts two portions in inventory order. A unit that finishes one
 // portion cannot contribute its excess to the next portion.
@@ -62,7 +64,7 @@ export function proposeTrainingFood533(w:World,p:Pawn,a:WildAnimal,reach:Reachab
   }
   for(const pile of indexedGroundFood(w)??w.piles){
     const cell=pile.owner;
-    if(cell.type!=='ground'||pile.forbidden||!collectableRawFood533(pile.item)||!animalTrainingRation533(a,pile.item)
+    if(cell.type!=='ground'||pile.forbidden||!collectableRawFood533(pile.item)||!animalTrainingRation533(a,pile.item,w.schemaVersion)
       ||!eggAllowedForPlayer256(pile)||!fresh(w,pile)||!allowedAreaAllows(w,p,cell))continue;
     const score=(pile.item==='kibble'?100:0)+(ticksUntilRot(pile,w.tick)<3000?12:0)-Math.abs(p.x-cell.x)-Math.abs(p.z-cell.z);
     if(score<bestScore)continue;

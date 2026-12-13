@@ -162,7 +162,7 @@ import { slaughterRefusal } from '../sim/animal-slaughter';
 import { isExecuteRelease364 } from '../sim/execute-release-364';
 import type { PrisonerMode } from '../sim/prisoner-state';
 import { readAnimalTraining282, trainingRefusal282, ANIMAL_TRAINING_LABELS_282 } from '../sim/animal-training-282';
-import {animalCore256,isAnimalSpecies256} from '../sim/animal-core-v256';
+import {animalTrainability593} from '../sim/legacy-pets-593';
 import {animalWildness315} from '../sim/animal-domestic-v256';
 import {groupPackedMassGrams258} from '../sim/group-freight-mass-258';
 import {gearMassLabel} from './native-tab-gear';
@@ -1193,7 +1193,7 @@ function animalPage(world: World, animalId: number): NativePage | null {
   const species = animalSpecies(animal.species), body = animalBody(animal), model = animalBodyModel(animal.species, animal.ageTicks, animal.growthTracker?.value), dead = animal.state === 'dead';
   const rows: NativeRow[] = [row('animal-identity', `${animal.sex === 'female' ? 'Femelle' : 'Mâle'} · ${{ baby: 'Petit', juvenile: 'Jeune', adult: 'Adulte' }[animalLifeStage(animal)]} · ${animal.domestic ? 'Domestique' : 'Sauvage'}`, `${animal.x}, ${animal.z}`), row('animal-activity', 'Activité', animalActivity(world, animal)), row('animal-age', 'Âge', `${(animal.ageTicks / 6000).toFixed(1)} jours`), row('animal-size', 'Taille corporelle', animalBodySize(animal).toFixed(3)), row('animal-daily-food', 'Nutrition quotidienne', animalFoodPerDay(animal).toFixed(3)), meterRow('animal-food', 'Nourriture', animal.food, animalNutritionMax(animal)), meterRow('animal-rest', 'Repos', animal.rest)];
   rows.push({...row('animal-wildness','Caractère sauvage',pct(animalWildness315(animal.species)),'Le caractère sauvage propre à cette espèce influe sur l’apprivoisement et l’entretien du dressage.'),infoCategory:'Dressage et vie animale'});
-  if(isAnimalSpecies256(animal.species)){const trainability=animalCore256(animal.species).race.trainability;rows.push({...row('animal-trainability','Trainabilité',trainability==='Advanced'?'Élevée':trainability==='Intermediate'?'Intermédiaire':'Aucune','Le profil de l’espèce détermine les aptitudes de dressage accessibles.'),infoCategory:'Dressage et vie animale'});}
+  {const trainability=animalTrainability593(animal.species);rows.push({...row('animal-trainability','Trainabilité',trainability==='Advanced'?'Élevée':trainability==='Intermediate'?'Intermédiaire':'Aucune','Le profil de l’espèce détermine les aptitudes de dressage accessibles.'),infoCategory:'Dressage et vie animale'});}
   if (!dead) for (const [key, value] of Object.entries(body.capacities)) rows.push(meterRow(`animal-capacity-${key}`, capacityLabels[key] ?? key, value, 1, capacityHelp[key]));
   rows.push(...bodyRows(animal.health, part => model.byId[part]?.label ?? part));
   if (animal.pregnancy) rows.push(meterRow('pregnancy', 'Gestation', animal.pregnancy.progress, gestationTicks(animal.species), `Père : ${animal.pregnancy.fatherId}`));
@@ -1293,7 +1293,7 @@ function animalPane(world: World, animal: WildAnimalView, rows: NativeRow[], dea
     return cardRows({type:'social',rows:social,interactions:[]})();
   }});
   if (animal.domestic) {
-    const trainability=isAnimalSpecies256(animal.species)?animalCore256(animal.species).race.trainability:undefined;
+    const trainability=animalTrainability593(animal.species);
     const trainingRows=(world.schemaVersion>=414?['obedience','release','rescue','haul'] as const:['obedience','haul'] as const).flatMap(skill=>{const entry=find(`training-${skill}`),state=readAnimalTraining282(animal,skill),supported=trainability==='Advanced'||(skill==='obedience'||skill==='release')&&trainability==='Intermediate';return entry&&(supported||state.steps>0||state.learned||state.wanted)?[{entry,state}]:[];});
     const trainingLines: { id: string; label: string; value?: string; hint: string }[] = [];
     const tameness = find('animal-tameness'); if (tameness) trainingLines.push({ id: 'tameness', label: 'Familiarité', value: tameness.value, hint: 'Familiarité de cet animal avec la colonie, de 0 à 5.' });

@@ -11,10 +11,9 @@ import {animalRestingSpot} from './animal-rest.ts';
 import {ROPE_STRETCH_WAIT377,ROPE_WORK_TICKS377,TRAIL_CELLS377} from './animal-leading-377.ts';
 import {validReleaseDesignation364,validReleaseWildTask364} from './execute-release-364.ts';
 import {isSchema277OrLater} from './schema-compatibility-257.ts';
-import {startingPetFourNoTamenessDecay256} from './starting-pet-four-tameness-256.ts';
 import {isAnimalSpecies256} from './animal-core-v256.ts';
-import {PEN_ANIMALS_256} from './animal-domestic-v256.ts';
 import { handlingFoodAllowed, handlingFoodCollectable, handlingFeedUnits, handlingStepDuration, canTameSpecies } from './animal-handling.ts';
+import { tamenessFades593,tamenessPeriod593 } from './legacy-pets-593.ts';
 import { leadRopees,leadingClaimIds,livestock,MAX_ROPEES } from './animal-leading.ts';
 import { penRegion } from './animal-pens.ts';
 import { animalProductDefinition, productKind } from './animal-products.ts';
@@ -53,13 +52,14 @@ const productReadyForVersion=(a:WildAnimal,version:number)=>!!a.domestic&&!!prod
 
 type DomesticStructureReader=(id:number)=>Structure|undefined;
 /** Core starting pets (petness > 0) kept on their older species profile: the
- * colony owns the one it starts with, although neither can be tamed yet. */
+ * colony owns the one it starts with, although neither could be tamed before
+ * schema 593. */
 const LEGACY_STARTING_PETS:ReadonlySet<string>=new Set(['snow-hare','red-fox']);
 function validDomesticOwner(w:Pick<World,'tick'|'nextId'>&Partial<Pick<World,'structures'>>,a:WildAnimal,version:number,readStructure?:DomesticStructureReader):boolean {
   const d:unknown=a.domestic;
   return (!isAnimalSpecies256(a.species)||version>=256)&&version>=106&&(a.species==='hare'||version>=256&&(isAnimalSpecies256(a.species)||LEGACY_STARTING_PETS.has(a.species))||version>=119&&livestock(a))&&obj(d)&&keys(d,['since','care','tameness','nextDecay'],version>=120?['lastTraining','penMarkerId','productFullness',...(version>=220?['slaughter']:[]),...(version>=221?['bedId']:[]),...(version>=364?['release364']:[])]:version>=119?['lastTraining','penMarkerId']:['lastTraining'])
     &&int(d.since,0,w.tick)&&typeof d.care==='string'&&Object.hasOwn(MEDICAL_CARE,d.care)&&int(d.tameness,1,5)
-    &&int(d.nextDecay,0,w.tick+45000)&&(d.lastTraining===undefined||int(d.lastTraining,d.since,w.tick))
+    &&int(d.nextDecay,0,w.tick+Math.max(45000,tamenessPeriod593(a.species,version)))&&(d.lastTraining===undefined||int(d.lastTraining,d.since,w.tick))
     &&(version>=120?(productForVersion(a,version)?finite(d.productFullness,0,1):d.productFullness===undefined):d.productFullness===undefined)
     &&(!Object.hasOwn(d,'slaughter')||version>=220&&d.slaughter===true)
     &&validReleaseDesignation364(d,version)
@@ -240,7 +240,7 @@ export function validateDomesticAnimals(w:World,version:number,readStructure?:Do
   for(const a of w.wildlife?.animals??[]){
     const d:unknown=a.domestic,t:unknown=a.taming;
     if(d!==undefined&&!validDomesticOwner(w,a,version,readStructure))errors.push('Invalid domestic animal.');
-    if(t!==undefined&&!(version>=106&&(a.species==='hare'||version>=119&&canTameSpecies(a.species))&&obj(t)&&keys(t,['designated'],['lastAttempt'])&&typeof t.designated==='boolean'
+    if(t!==undefined&&!(version>=106&&(a.species==='hare'||version>=119&&canTameSpecies(a.species,version))&&obj(t)&&keys(t,['designated'],['lastAttempt'])&&typeof t.designated==='boolean'
       &&(t.lastAttempt===undefined||int(t.lastAttempt,0,w.tick))&&(!a.domestic||!t.designated)))errors.push('Invalid taming designation.');
     if(a.domestic&&w.hunting?.targets.includes(a.id))errors.push('Domestic animal is designated for hunting.');
   }
@@ -249,7 +249,7 @@ export function validateDomesticAnimals(w:World,version:number,readStructure?:Do
     if(version>=106?!int(p.priorities.handle,0,4):p.priorities.handle!==undefined)errors.push('Invalid animal handling priority.');
     if(h===undefined&&c===undefined)continue;
     if(version<106){errors.push('Legacy pawn contains animal work.');continue;}
-    const base=(t:Record<string,unknown>)=>int(t.animalId,1,w.nextId-1)&&w.wildlife?.animals.some(a=>a.id===t.animalId&&(a.species==='hare'||version>=119&&canTameSpecies(a.species)));
+    const base=(t:Record<string,unknown>)=>int(t.animalId,1,w.nextId-1)&&w.wildlife?.animals.some(a=>a.id===t.animalId&&(a.species==='hare'||version>=119&&canTameSpecies(a.species,version)));
     const lead=obj(h)&&h.kind==='lead';
     const slaughter=obj(h)&&h.kind==='slaughter';
     const release=obj(h)&&h.kind==='release';
@@ -273,7 +273,7 @@ export function validateDomesticAnimals(w:World,version:number,readStructure?:Do
       &&(!Object.hasOwn(h,'forced378')||version>=378&&h.forced378===true&&h.kind==='tame')
       &&['tame','maintain'].includes(String(h.kind))&&['pickup','approach','interact'].includes(String(h.phase))
       &&int(h.sourcePileId,1,w.nextId-1)&&(h.carryPileId===null||int(h.carryPileId,1,w.nextId-1))&&int(h.quantity,0,12)
-      &&int(h.step,0,5)&&int(h.progress,0,handlingStepDuration(h as unknown as import('./domestic-state.ts').AnimalHandlingTask,w.wildlife!.animals.find(a=>a.id===h.animalId)!.species)-1)
+      &&int(h.step,0,5)&&int(h.progress,0,handlingStepDuration(h as unknown as import('./domestic-state.ts').AnimalHandlingTask,w.wildlife!.animals.find(a=>a.id===h.animalId)!.species,version,w.piles.find(i=>i.id===h.carryPileId)?.item)-1)
       &&(h.phase==='interact'||h.progress===0&&(h.phase==='approach'||h.step===0)))) {errors.push('Invalid animal handling task.');continue;}
     if(c!==undefined&&!validVeterinaryTask(w,p,version)) {errors.push('Invalid animal care task.');continue;}
     const task=p.animalHandling??p.animalCare!;
@@ -306,7 +306,7 @@ export function validateDomesticAnimals(w:World,version:number,readStructure?:Do
         continue;
       }
       if(t.kind==='tame'?!a.taming?.designated||!!a.domestic:!a.domestic)errors.push('Animal handling has no matching designation.');
-      if(t.kind==='maintain'&&(startingPetFourNoTamenessDecay256(a.species)||a.species!=='hare'&&!(version>=256&&isAnimalSpecies256(a.species)&&!PEN_ANIMALS_256.includes(a.species))))errors.push('Roaming livestock or zero-wildness pet has no tameness maintenance.');
+      if(t.kind==='maintain'&&!tamenessFades593(a.species,version))errors.push('Roaming livestock or zero-wildness pet has no tameness maintenance.');
       const pile=w.piles.find(i=>i.id===(t.phase==='pickup'?t.sourcePileId:t.carryPileId));
       const units=handlingFeedUnits(a.species,pile?.item);
       if(t.quantity!==(t.step<3?units*2:t.step<5?units:0))errors.push('Animal food does not match interaction stage.');

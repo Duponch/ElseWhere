@@ -4,7 +4,7 @@ import type { WildAnimal } from '../sim/wildlife-state';
 
 /** Derived from the actual marker assignment and current physical perimeter. */
 export function animalPenStatus(world:World,animal:WildAnimal,regions=new Map<number,ReturnType<typeof penRegion>>()):string|undefined {
-  if(!animal.domestic||animal.species==='hare'||animal.species==='snow-hare')return undefined;
+  if(!animal.domestic||animal.species==='hare'||animal.species==='snow-hare'||animal.species==='red-fox')return undefined;
   const markerId=animal.domestic.penMarkerId;
   if(markerId===undefined)return 'Aucun enclos attribué';
   const marker=world.structures.find(s=>s.id===markerId&&s.kind==='pen-marker');

@@ -9,7 +9,7 @@ export function changeAnimalFollow407(world:World,c:AnimalMasterFollow407):Comma
   if(world.schemaVersion<407||!animal?.domestic||animal.state==='dead'||typeof c.enabled!=='boolean'
     ||c.setting!=='drafted'&&c.setting!=='fieldwork'||!readAnimalTraining282(animal,'obedience').learned)
     return {ok:false,code:'invalid-command',reason:'Réglage de suivi indisponible.'};
-  const masterId=animal.training?.masterId??animal.startingPet?.masterId,period=animalTrainingDecayPeriodCore282(animal),now=world.tick*10;
+  const masterId=animal.training?.masterId??animal.startingPet?.masterId,period=animalTrainingDecayPeriodCore282(animal,world.schemaVersion),now=world.tick*10;
   if(masterId===undefined||period===undefined)return {ok:false,code:'missing-target',reason:'Cet animal doit avoir un maître.'};
   const state=animal.training??={revision:1,sinceCore:now,lastLocalCore:now,
     nextDecayCore:Math.min(animal.domestic.nextDecay*10,now+period),tamenessWanted:true,masterId};

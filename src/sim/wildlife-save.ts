@@ -228,7 +228,7 @@ export function validateWildlife(w:World,version:number,ids:Set<number>):string[
           ?s.animals.find(other=>other.id===pregnancy.fatherId):undefined;
         if(!object(pregnancy)||!keys(pregnancy,['fatherId','progress','coreProgress399'])
           ||!int(pregnancy.fatherId,1,w.nextId-1)||pregnancy.fatherId===a.id
-          ||!int(pregnancy.progress,0,gestationTicks(a.species))||!validCoreGestation399(pregnancy,gestationTicks(a.species),version)
+          ||!int(pregnancy.progress,0,gestationTicks(a.species,version))||!validCoreGestation399(pregnancy,gestationTicks(a.species,version),version)
           ||a.sex!=='female'||!int(a.ageTicks,adultAgeTicks(a.species))||version<256&&a.state==='dead'
           ||father&&(father.species!==a.species||father.sex!=='male'||!isAnimalSpecies(father.species)||!int(father.ageTicks,adultAgeTicks(father.species))))errors.push('Invalid animal pregnancy.');
       }

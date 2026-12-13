@@ -1,7 +1,7 @@
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {formingCaravanAnimalIds566} from './forming-caravan-566.ts';
 import {pileById,appendPileEntries,splicePileEntries} from './pile-identity-directory.ts';
-import {processReleaseWild364,releaseWildHolding364,type ReleaseWildTask364} from './execute-release-364.ts';
+import {animalLabel364,processReleaseWild364,releaseWildHolding364,type ReleaseWildTask364} from './execute-release-364.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {releaseAnimalThermalRefuge288} from './animal-thermal-refuge-288.ts';
 import {isSchema287OrLater} from './schema-compatibility-257.ts';
@@ -10,8 +10,9 @@ import {backgroundWorkRefusal} from './colonist-backgrounds.ts';
 
 import {tameHiveInsect256} from './cave-hive-lifecycle-256.ts';
 import {rollManhunterOnTameFail348} from './animal-manhunter-revenge-348.ts';
-import {startingPetFourNoTamenessDecay256} from './starting-pet-four-tameness-256.ts';
-import {animalHandlingSkill256,tameWildnessFactor256,tameWildnessFactor315,trainWildnessFactor315,animalHandlingFood256,PEN_ANIMALS_256} from './animal-domestic-v256.ts';
+import {animalHandlingSkill256,tameWildnessFactor256,tameWildnessFactor315,trainWildnessFactor315,animalHandlingFood256} from './animal-domestic-v256.ts';
+import {SCHEMA_593} from './schema-593.ts';
+import {legacyInteractionFood593,legacyPet593,tamenessFades593,tamenessPeriod593} from './legacy-pets-593.ts';
 import {isAnimalSpecies256} from './animal-core-v256.ts';
 import {eggAllowedForPlayer256} from './animal-egg-permission-v256.ts';
 import { allowedAreaServicesAllowed } from './allowed-area-services.ts';
@@ -41,7 +42,7 @@ import { leadingClaimIds,processLeading, type LeadingTask } from './animal-leadi
 import { processProduct, productHandlerAvailable, productKind, type ProductTask } from './animal-products.ts';
 import { processSlaughter,slaughterHolding,type SlaughterTask } from './animal-slaughter.ts';
 import { animalClaimed } from './animal-rest-state.ts';
-import {advanceAnimalTraining282} from './animal-training-282.ts';
+import {advanceAnimalTraining282,ANIMAL_TRAINING_LABELS_282} from './animal-training-282.ts';
 import {interruptAnimalHaul282} from './animal-hauling-282.ts';
 import {animalTrainingLesson282,animalTrainingFood282,animalTrainingFeedUnits282,processAnimalTraining282,type AnimalTrainingTask282} from './animal-training-service-282.ts';
 import {TRAINING_RESERVE_SCHEMA_533,hasTrainingFood533,processTrainingFoodPickup533,proposeTrainingFood533} from './animal-training-reserve-533.ts';
@@ -52,28 +53,33 @@ export const TRAIN_COOLDOWN = TICKS_PER_DAY / 4;
 export const TAMENESS_DECAY = TICKS_PER_DAY * 7.5;
 export const MIN_HANDLING = 8;
 export const handlingSkill = (species:WildAnimal['species']):number => animalHandlingSkill256(species)??(species==='dromedary'?2:species==='muffalo'?6:8);
-export const canTameSpecies = (species:WildAnimal['species']):boolean => isAnimalSpecies256(species)||['hare','deer','gazelle','muffalo','dromedary'].includes(species);
+export const canTameSpecies = (species:WildAnimal['species'],version:number=SCHEMA_VERSION):boolean => isAnimalSpecies256(species)||['hare','deer','gazelle','muffalo','dromedary'].includes(species)||legacyPet593(species,version);
 const TALK_TICKS = 27;
 const FINAL_TAME_TICKS = 35;
 const FINAL_TRAIN_TICKS = 10;
 const FOOD:ReadonlySet<ItemId> = new Set(['berries','rice','potato','corn','agave-fruit']);
 /** Core interaction accepts foods through RawTasty, including Hay and Kibble.
- * All five local tameable species eat plants; both new foods have .05 nutrition. */
-export const handlingFoodAllowed=(w:Pick<World,'schemaVersion'>,item:ItemId,a?:WildAnimal):boolean=>a&&w.schemaVersion>=256&&isAnimalSpecies256(a.species)?animalHandlingFood256(a,item)===true:FOOD.has(item)||w.schemaVersion>=227&&(item==='hay'||item==='kibble');
+ * All five local tameable species eat plants; both new foods have .05 nutrition.
+ * From schema 593 the older profiles follow their own Core food flags. */
+export const handlingFoodAllowed=(w:Pick<World,'schemaVersion'>,item:ItemId,a?:WildAnimal):boolean=>a&&w.schemaVersion>=256&&isAnimalSpecies256(a.species)?animalHandlingFood256(a,item)===true:a&&w.schemaVersion>=SCHEMA_593?legacyInteractionFood593(a.species,item,false):FOOD.has(item)||w.schemaVersion>=227&&(item==='hay'||item==='kibble');
 /** Core's collection group excludes pure Plant food even when it is a pile. */
-export const handlingFoodCollectable=(w:Pick<World,'schemaVersion'>,item:ItemId,a?:WildAnimal):boolean=>a&&w.schemaVersion>=256&&isAnimalSpecies256(a.species)?animalHandlingFood256(a,item)===true:FOOD.has(item)||w.schemaVersion>=227&&item==='kibble';
+export const handlingFoodCollectable=(w:Pick<World,'schemaVersion'>,item:ItemId,a?:WildAnimal):boolean=>a&&w.schemaVersion>=256&&isAnimalSpecies256(a.species)?animalHandlingFood256(a,item)===true:a&&w.schemaVersion>=SCHEMA_593?legacyInteractionFood593(a.species,item,true):FOOD.has(item)||w.schemaVersion>=227&&item==='kibble';
 export const handlingFeedUnits=(species:WildAnimal['species'],item:ItemId='berries'):number=>Math.max(1,Math.ceil(Math.min(.15*animalSpecies(species).nutrition,.3)/(isAnimalSpecies256(species)?ITEM_DEFINITIONS[item].nutrition/100:.05)));
 const MAX_TAMENESS = 5;
 /** All explicitly supported interaction foods have 0.05 nutrition per unit. */
 export const HANDLING_FEED_TICKS=Math.ceil(TALK_TICKS*(ITEM_DEFINITIONS.berries.nutrition*10)/30);
-export function handlingStepDuration(task:Pick<AnimalHandlingTask,'kind'|'step'>,species:WildAnimal['species']='hare'):number {
+/** From schema 593 a feed lasts as long as everything the animal is given (Core
+ * StartFeedAnimal: 270 ticks x nutrition given / nutrition of one feed); before,
+ * only its first unit counted, and a muffalo was fed in five ticks. */
+export function handlingStepDuration(task:Pick<AnimalHandlingTask,'kind'|'step'>,species:WildAnimal['species']='hare',version:number=SCHEMA_VERSION,item:ItemId='berries'):number {
   const feedNutrition=Math.round(Math.min(.15*animalSpecies(species).nutrition,.3)*1000);
-  return task.step===2||task.step===4?Math.ceil(TALK_TICKS*(ITEM_DEFINITIONS.berries.nutrition*10)/feedNutrition)
+  const given=version>=SCHEMA_593?handlingFeedUnits(species,item)*ITEM_DEFINITIONS[item].nutrition*10:ITEM_DEFINITIONS.berries.nutrition*10;
+  return task.step===2||task.step===4?Math.ceil(TALK_TICKS*given/feedNutrition)
     :task.step===5?task.kind==='tame'?FINAL_TAME_TICKS:FINAL_TRAIN_TICKS:TALK_TICKS;
 }
 
-function animalAvailable(a:WildAnimal):boolean {
-  return canTameSpecies(a.species)&&!['dead','downed','sleeping','eating'].includes(a.state)
+function animalAvailable(w:World,a:WildAnimal):boolean {
+  return canTameSpecies(a.species,w.schemaVersion)&&!['dead','downed','sleeping','eating'].includes(a.state)
     &&!a.manhunter&&!a.confusion&&!a.stun&&!a.burning&&!a.flee&&!(a.health?.foodPoisoning?.vomit||a.health?.cryptosleepSickness?.vomit||a.health?.toxicBuildup?.vomit||a.health?.toxicBuildup?.vomitRequestedAt!==undefined);
 }
 function handlerAvailable(p:Pawn):boolean {
@@ -82,7 +88,7 @@ function handlerAvailable(p:Pawn):boolean {
     &&!medicalWorkRefusal(p)&&body.talking>0&&body.hearing>0&&body.manipulation>0;
 }
 function trainableAt(w:World,a:WildAnimal):boolean {
-  return !a.training&&!startingPetFourNoTamenessDecay256(a.species)&&(a.species==='hare'||w.schemaVersion>=256&&isAnimalSpecies256(a.species)&&!PEN_ANIMALS_256.includes(a.species))&&!!a.domestic&&a.domestic.tameness<MAX_TAMENESS
+  return !a.training&&tamenessFades593(a.species,w.schemaVersion)&&!!a.domestic&&a.domestic.tameness<MAX_TAMENESS
     &&w.tick-(a.domestic.lastTraining??a.domestic.since)>=TRAIN_COOLDOWN;
 }
 function tameableAt(w:World,a:WildAnimal,p:Pawn):boolean {
@@ -100,7 +106,7 @@ export function animalHandlingHolding(w:World,id:number):boolean {
   const a=w.wildlife?.animals.find(a=>a.id===id);
   if(a&&w.pawns.some(p=>slaughterHolding(w,p,a)))return true;
   if(a&&w.schemaVersion>=364&&w.pawns.some(p=>releaseWildHolding364(w,p,a)))return true;
-  if(!a||!animalAvailable(a)||(a.motion?.end??0)>w.tick)return false;
+  if(!a||!animalAvailable(w,a)||(a.motion?.end??0)>w.tick)return false;
   return w.pawns.some(p=>p.animalHandling?.animalId===id&&p.animalHandling.kind!=='lead'&&p.animalHandling.kind!=='slaughter'&&p.animalHandling.phase==='interact'
     &&allowedAreaAllows(w,p,a)&&p.moveCooldown===0&&adjacent(p,a)
     &&((p.animalHandling.kind==='milk'||p.animalHandling.kind==='shear')?productHandlerAvailable(p):handlerAvailable(p)));
@@ -109,7 +115,7 @@ export function handlingWanted(w:World,p:Pawn,animalId?:number):boolean {
   if(!handlerAvailable(p))return false;
   const reserve=w.schemaVersion>=TRAINING_RESERVE_SCHEMA_533;
   const forming=formingCaravanAnimalIds566(w);
-  return !!w.wildlife?.animals.some(a=>(animalId===undefined||a.id===animalId)&&allowedAreaAllows(w,p,a)&&animalAvailable(a)&&!forming?.has(a.id)&&!animalClaimed(w,a.id,animalId===undefined?undefined:p.id)
+  return !!w.wildlife?.animals.some(a=>(animalId===undefined||a.id===animalId)&&allowedAreaAllows(w,p,a)&&animalAvailable(w,a)&&!forming?.has(a.id)&&!animalClaimed(w,a.id,animalId===undefined?undefined:p.id)
     &&(animalTrainingLesson282(w,p,a,reserve)!==undefined||trainableAt(w,a)||tameableAt(w,a,p)));
 }
 export interface HandlingProposal { task:AnimalHandlingTask; path:Cell[]; target:Cell }
@@ -117,7 +123,7 @@ export function handlingProposal(w:World,p:Pawn,reach:Reachability,animalId?:num
   if(!handlingWanted(w,p,animalId))return;
   const reserve=w.schemaVersion>=TRAINING_RESERVE_SCHEMA_533;
   const forming=formingCaravanAnimalIds566(w);
-  const animals=w.wildlife!.animals.filter(a=>(animalId===undefined||a.id===animalId)&&allowedAreaAllows(w,p,a)&&animalAvailable(a)&&!forming?.has(a.id)&&!animalClaimed(w,a.id,animalId===undefined?undefined:p.id)
+  const animals=w.wildlife!.animals.filter(a=>(animalId===undefined||a.id===animalId)&&allowedAreaAllows(w,p,a)&&animalAvailable(w,a)&&!forming?.has(a.id)&&!animalClaimed(w,a.id,animalId===undefined?undefined:p.id)
     &&(animalTrainingLesson282(w,p,a,reserve)!==undefined||trainableAt(w,a)||tameableAt(w,a,p)))
     .sort((a,b)=>(a.x-p.x)**2+(a.z-p.z)**2-((b.x-p.x)**2+(b.z-p.z)**2)||a.id-b.id);
   const sources=()=>w.piles.filter(i=>i.kind==='food'&&eggAllowedForPlayer256(i)&&(w.schemaVersion>=256||handlingFoodCollectable(w,i.item))&&i.owner.type==='ground'&&allowedAreaAllows(w,p,i.owner))
@@ -163,7 +169,7 @@ export function tameRefusal(_w:World,a:WildAnimal|undefined):string|undefined {
     :a.traderCarrier390?'Cet animal accompagne une caravane marchande.'
     :a.health?.scaria261?'Cet animal souffre de scaria et ne peut pas être apprivoisé.'
     :a.manhunter?'Cet animal est en rage.'
-    :!canTameSpecies(a.species)||_w.schemaVersion<256&&isAnimalSpecies256(a.species)?'Cette espèce n’est pas apprivoisable ici.'
+    :!canTameSpecies(a.species,_w.schemaVersion)||_w.schemaVersion<256&&isAnimalSpecies256(a.species)?'Cette espèce n’est pas apprivoisable ici.'
     :a.domestic?'Cet animal appartient déjà à la colonie.':undefined;
 }
 export function applyTaming(w:World,cmd:Extract<DomesticCommand,{type:'tame'}>):CommandResult {
@@ -210,7 +216,7 @@ export function trainChance(p:Pawn,version:number=SCHEMA_VERSION):number {
     *capacityFactor(c.talking,.7,.2)*capacityFactor(c.hearing,.3,.05)*capacityFactor(c.manipulation,.5,.2));
 }
 function stillValid(w:World,p:Pawn,a:WildAnimal,task:AnimalHandlingTask):boolean {
-  return handlerAvailable(p)&&(p.skills.animals?.level??0)>=handlingSkill(a.species)&&animalAvailable(a)&&
+  return handlerAvailable(p)&&(p.skills.animals?.level??0)>=handlingSkill(a.species)&&animalAvailable(w,a)&&
     (task.kind==='tame'?!!a.taming?.designated&&!a.domestic:(!!a.domestic&&a.domestic.tameness<MAX_TAMENESS))
     &&!animalClaimed(w,a.id,p.id);
 }
@@ -223,7 +229,7 @@ function carried(w:World,p:Pawn,task:AnimalHandlingTask) {
 export function adoptAsColonyAnimal(w:World,a:WildAnimal):void {
   delete a.exitAtCore382;
   delete a.herdMigration463;
-  if(isSchema287OrLater(w.schemaVersion)){delete a.animalThermalRefuge288;delete a.animalMapAreas287;delete a.animalAreaReturn287;}tameHiveInsect256(w,a);a.domestic={since:w.tick,care:'herbal',tameness:MAX_TAMENESS,nextDecay:w.tick+TAMENESS_DECAY,lastTraining:w.tick,...(productKind(a)?{productFullness:0}:{})};
+  if(isSchema287OrLater(w.schemaVersion)){delete a.animalThermalRefuge288;delete a.animalMapAreas287;delete a.animalAreaReturn287;}tameHiveInsect256(w,a);a.domestic={since:w.tick,care:'herbal',tameness:MAX_TAMENESS,nextDecay:w.tick+tamenessPeriod593(a.species,w.schemaVersion),lastTraining:w.tick,...(productKind(a)?{productFullness:0}:{})};
   delete a.taming;delete a.flee;delete a.threat;delete a.retaliation;
   if(w.hunting)w.hunting.targets=w.hunting.targets.filter(id=>id!==a.id);
   for(const hunter of w.pawns)if(hunter.hunting?.animalId===a.id){cancelHunting(hunter);hunter.path=[];hunter.state='idle';hunter.planCooldown=0;}
@@ -294,7 +300,7 @@ export function processHandling(w:World,p:Pawn,ctx:HandlingContext):void {
   if(task.kind==='maintain'&&task.step===5&&task.progress===0&&a.domestic
     &&w.tick-(a.domestic.lastTraining??a.domestic.since)>=TRAIN_COOLDOWN)a.domestic.lastTraining=w.tick;
   const feeding=task.step===2||task.step===4,final=task.step===5;
-  const duration=handlingStepDuration(task,a.species);
+  const duration=handlingStepDuration(task,a.species,w.schemaVersion,food?.item);
   if(++task.progress<duration)return;
   task.progress=0;
   if(feeding) {
@@ -310,15 +316,28 @@ export function processHandling(w:World,p:Pawn,ctx:HandlingContext):void {
   task.step++;
   if(task.step===6)finish(w,p,a,task,ctx);
 }
-/** Sparse caller: once per world tick, with no path or map scan. */
+function tamenessMessage593(w:World,a:WildAnimal,text:string):void {
+  if(w.schemaVersion<SCHEMA_593)return;
+  w.events.push({tick:w.tick,type:'need',message:`${animalLabel364(a)} ${text}`});
+  if(w.events.length>80)w.events.splice(0,w.events.length-80);
+}
+/** Sparse caller: once per world tick, with no path or map scan. From schema 593
+ * the player is told when an animal returns to the wild or forgets a learned
+ * skill, and an overdue animal loses one step, not one per missed period (Core
+ * TrainingTrackerTickRare counts again from now). */
 export function advanceTameness(w:World):void {
   for(const a of w.wildlife?.animals??[]) {
-    if(a.training){advanceAnimalTraining282(w,a);continue;}
-    const d=a.domestic;if(startingPetFourNoTamenessDecay256(a.species)||!d||!(a.species==='hare'||w.schemaVersion>=256&&isAnimalSpecies256(a.species)&&!PEN_ANIMALS_256.includes(a.species))||a.state==='dead'||w.tick<d.nextDecay)continue;
+    if(a.training){
+      const {becameWild,forgotten}=advanceAnimalTraining282(w,a);
+      if(becameWild)tamenessMessage593(w,a,'est retourné à l’état sauvage.');
+      else if(forgotten)tamenessMessage593(w,a,`a oublié « ${ANIMAL_TRAINING_LABELS_282[forgotten]} ».`);
+      continue;
+    }
+    const d=a.domestic;if(!d||w.tick<d.nextDecay||a.state==='dead'||!tamenessFades593(a.species,w.schemaVersion))continue;
     while(a.domestic&&w.tick>=a.domestic.nextDecay) {
       a.domestic.tameness--;
-      if(a.domestic.tameness<=0){if(isSchema287OrLater(w.schemaVersion)){delete a.animalThermalRefuge288;delete a.animalMapAreas287;delete a.animalAreaReturn287;}delete a.domestic;delete a.taming;break;}
-      a.domestic.nextDecay+=TAMENESS_DECAY;
+      if(a.domestic.tameness<=0){if(isSchema287OrLater(w.schemaVersion)){delete a.animalThermalRefuge288;delete a.animalMapAreas287;delete a.animalAreaReturn287;}delete a.domestic;delete a.taming;tamenessMessage593(w,a,'est retourné à l’état sauvage.');break;}
+      a.domestic.nextDecay=w.schemaVersion>=SCHEMA_593?w.tick+tamenessPeriod593(a.species,w.schemaVersion):a.domestic.nextDecay+TAMENESS_DECAY;
     }
   }
 }

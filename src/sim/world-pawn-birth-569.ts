@@ -4,7 +4,8 @@ import type {WorldPawnBirth569} from './world-pawn-life-256.ts';
 import {preparePassedToWorld256,type WorldPawnFactionCondition256} from './world-pawn-transition-256.ts';
 import {WORLD_FACTION_TECH_LEVEL_259} from './world-faction-catalog.ts';
 import {newbornGroupAnimal256} from './group-animal-biological-256.ts';
-import {drawAnimalLitter256} from './animal-reproduction-v256.ts';
+import {drawAnimalLitter256,drawLegacyLitter593} from './animal-reproduction-v256.ts';
+import {SCHEMA_593} from './schema-593.ts';
 import {isAnimalSpecies256} from './animal-core-v256.ts';
 import {geographicLongitudeOffsetCore256} from './site-climate.ts';
 import {healthRandom} from './health.ts';
@@ -34,7 +35,7 @@ export function passWorldPawnBirths569(root:CampaignState,state:WorldPawnsState2
  for(const birth of births){
   const mother=state.owners.find(r=>r.kind==='animal'&&r.actor.id===birth.motherId);
   if(!mother||mother.kind!=='animal'||mother.mode!=='active')throw Error('WorldPawn birth lost its actual mother');
-  const count=isAnimalSpecies256(birth.species)?drawAnimalLitter256(birth.species,draw):birth.species==='hare'||birth.species==='snow-hare'?1+(draw()<.75?1:0):1;
+  const count=isAnimalSpecies256(birth.species)?drawAnimalLitter256(birth.species,draw):birth.species==='hare'||birth.species==='snow-hare'?1+(draw()<.75?1:0):root.schemaVersion>=SCHEMA_593?drawLegacyLitter593(birth.species,draw):1;
   const abs=worldPawnBirthAbsCore569(mother,state.atCore);
   for(let n=0;n<count;n++){
    if(!Number.isSafeInteger(root.nextId+1))throw Error('WorldPawn birth identities exhausted');

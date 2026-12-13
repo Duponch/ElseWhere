@@ -6,7 +6,8 @@ import {animalDietFlags256} from './animal-diet-v256.ts';
 import {trackedAnimalLifeStage256,trackedAnimalNutritionMaximum256,trackedAnimalBodySize256,attachNewbornAnimalGrowth256} from './animal-growth-runtime-256.ts';
 import {animalMechanicalReadiness256} from './animal-readiness-v256.ts';
 import {animalCore256} from './animal-core-v256.ts';
-import {drawAnimalLitter256} from './animal-reproduction-v256.ts';
+import {drawAnimalLitter256,drawLegacyLitter593} from './animal-reproduction-v256.ts';
+import {SCHEMA_593} from './schema-593.ts';
 import {ANIMAL_EGG_CONTENT_256,isEggSpecies256} from './animal-egg-content-v256.ts';
 import {fertilizeEggLayer256} from './animal-egg-state-v256.ts';
 import {isAnimalSpecies256,animalStageAgeTicks256,animalBodySize256,animalNutritionMax256,animalFoodPerDay256,animalGestationTicks256} from './animal-core-v256.ts';
@@ -17,13 +18,15 @@ import { animalNavigation } from './wildlife-navigation.ts';
 import { grazingPen } from './wildlife-food.ts';
 import { MAX_WILDLIFE, wildlifeRandom } from './wildlife-state.ts';
 import type { WildAnimal } from './wildlife-state.ts';
-import { TICKS_PER_DAY, type Cell, type World } from './types.ts';
+import { SCHEMA_VERSION, TICKS_PER_DAY, type Cell, type World } from './types.ts';
 
 /** Core 1.6.4871 life-stage ages are years of 60 days. */
 const YEAR=TICKS_PER_DAY*60;
 export const juvenileAgeTicks=(species:AnimalSpeciesId):number=>isAnimalSpecies256(species)?animalStageAgeTicks256(species,'juvenile'):Math.round((species==='muffalo'||species==='dromedary'?.25:.1)*YEAR);
 export const adultAgeTicks=(species:AnimalSpeciesId):number=>isAnimalSpecies256(species)?animalStageAgeTicks256(species,'adult'):Math.round((species==='deer'||species==='muffalo'||species==='dromedary'||species==='red-fox'?.3333:.2222)*YEAR);
-export const gestationTicks=(species:AnimalSpeciesId):number=>isAnimalSpecies256(species)?animalGestationTicks256(species)??0:Math.round((species==='muffalo'||species==='dromedary'?6.66:5.661)*TICKS_PER_DAY);
+/** Core gestationPeriodDays; the red fox had the hare's 5.661 days before
+ * schema 593 instead of the 10 days of ThingBaseFox. */
+export const gestationTicks=(species:AnimalSpeciesId,version:number=SCHEMA_VERSION):number=>isAnimalSpecies256(species)?animalGestationTicks256(species)??0:Math.round((species==='muffalo'||species==='dromedary'?6.66:species==='red-fox'&&version>=SCHEMA_593?10:5.661)*TICKS_PER_DAY);
 export const animalLifeStage=(a:WildAnimal):'baby'|'juvenile'|'adult'=>a.growthTracker?({AnimalAdult:'adult',AnimalBaby:'baby',AnimalBabyTiny:'baby',AnimalJuvenile:'juvenile',EusocialInsectLarva:'baby',EusocialInsectJuvenile:'juvenile',EusocialInsectAdult:'adult'} as const)[trackedAnimalLifeStage256(a.species,a.growthTracker).definition]:a.ageTicks>=adultAgeTicks(a.species)?'adult':a.ageTicks>=juvenileAgeTicks(a.species)?'juvenile':'baby';
 export const bodySizeAtAge=(species:AnimalSpeciesId,ageTicks:number,growth?:number):number=>growth!==undefined?trackedAnimalBodySize256(species,{value:growth}):isAnimalSpecies256(species)?animalBodySize256(species,ageTicks):animalSpecies(species).bodySize*
   (ageTicks>=adultAgeTicks(species)?1:ageTicks>=juvenileAgeTicks(species)?.5:.2);
@@ -43,7 +46,7 @@ export function animalGrowthFactor(a:WildAnimal):number {
 }
 
 const touching=(a:Cell,b:Cell)=>Math.abs(a.x-b.x)+Math.abs(a.z-b.z)<=1;
-const navigation=(world:World,a:WildAnimal)=>animalNavigation(world,false,isAnimalSpecies256(a.species)?animalCore256(a.species).race.roamMtbDays===null:a.species==='hare'||a.species==='snow-hare');
+const navigation=(world:World,a:WildAnimal)=>animalNavigation(world,false,isAnimalSpecies256(a.species)?animalCore256(a.species).race.roamMtbDays===null:a.species==='hare'||a.species==='snow-hare'||a.species==='red-fox'&&world.schemaVersion>=SCHEMA_593);
 const fertile=(a:WildAnimal):boolean=>(!isAnimalSpecies256(a.species)||!animalCore256(a.species).race.disableMating)&&!!a.domestic&&animalLifeStage(a)==='adult'&&a.state!=='dead'&&a.state!=='downed'
   &&a.state!=='sleeping'&&!a.confusion&&!a.stun&&!a.burning&&!a.flee&&!a.threat&&!a.retaliation&&!a.strike&&a.health?.sterilized556!==true;
 const femaleAvailable=(a:WildAnimal):boolean=>a.sex==='female'&&fertile(a)&&!a.pregnancy&&(isEggSpecies256(a.species)?!!a.eggLayer&&a.eggLayer.fertilizations<ANIMAL_EGG_CONTENT_256[a.species].fertilizationMaximum:gestationTicks(a.species)>0);
@@ -140,7 +143,7 @@ export function advanceAnimalLife(world:World,preparing?:()=>ReadonlySet<number>
 
 export function advanceAnimalGestation(a:WildAnimal,tick:number,version:number):boolean {
   const pregnancy=a.pregnancy!;
-  const factor=animalGrowthFactor(a),duration=gestationTicks(a.species);
+  const factor=animalGrowthFactor(a),duration=gestationTicks(a.species,version);
   if(version>=399)return keepCoreGestation399(pregnancy,duration,factor);
   if(factor===1||factor===.5&&(tick+a.id)%2===0||factor===.25&&(tick+a.id)%4===0)
     pregnancy.progress=Math.min(duration,pregnancy.progress+1);
@@ -153,7 +156,8 @@ export const hareSecondBabyChance315=(version:number):number=>version>=315?.75:.
 function birth(world:World,mother:WildAnimal):void {
   if(isAnimalSpecies256(mother.species)){birth256(world,mother);return;}
   const s=world.wildlife!,pregnancy=mother.pregnancy!;
-  const available=Math.min(MAX_WILDLIFE-s.animals.length,world.nextId<=Number.MAX_SAFE_INTEGER-2?2:0);
+  const fox=world.schemaVersion>=SCHEMA_593&&mother.species==='red-fox',most=fox?3:2;
+  const available=Math.min(MAX_WILDLIFE-s.animals.length,world.nextId<=Number.MAX_SAFE_INTEGER-most?most:0);
   if(available<=0)return;
   const pen=grazingPen(world,mother),nav=navigation(world,mother);
   const occupied=new Set(s.animals.map(a=>a.z*world.width+a.x));
@@ -166,7 +170,7 @@ function birth(world:World,mother:WildAnimal):void {
       if((!pen||pen.has(key))&&nav.free(c)&&!occupied.has(key)){places.push(c);occupied.add(key);}
     }
   if(!places.length)return;
-  const litter=mother.species==='hare'||mother.species==='snow-hare'?1+(wildlifeRandom(s)<hareSecondBabyChance315(world.schemaVersion)?1:0):1;
+  const litter=fox?drawLegacyLitter593('red-fox',()=>wildlifeRandom(s)):mother.species==='hare'||mother.species==='snow-hare'?1+(wildlifeRandom(s)<hareSecondBabyChance315(world.schemaVersion)?1:0):1;
   const births=places.slice(0,litter);
   for(const place of births){
     const child:WildAnimal={id:world.nextId++,species:mother.species,sex:wildlifeRandom(s)<.5?'female':'male',ageTicks:0,

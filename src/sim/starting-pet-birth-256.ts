@@ -4,7 +4,7 @@ import {INITIAL_ANIMAL_FACTS_256} from './initial-animal-data-256.ts';
 import {prepareWorldAnimalGeneration256} from './world-pawn-generation-256.ts';
 import {worldPawnSituation256} from './world-pawn-capture-256.ts';
 import {productKind} from './animal-products.ts';
-import {TAMENESS_DECAY} from './animal-handling.ts';
+import {tamenessPeriod593} from './legacy-pets-593.ts';
 import type {StartingPetState256,ActualStartingPet256} from './starting-pet-state-256.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
 import type {World,Cell} from './types.ts';
@@ -37,7 +37,7 @@ export function prepareStartingPetBirth256(world:World,roster:StartingOriginalRo
  const animal=made.animal;
  // Tameness complete has no Core Rand draw. Reuse the delivered domestic
  // owner, whose maintenance cadence is an existing explicit adaptation.
- animal.domestic={since:0,care:'herbal',tameness:5,nextDecay:TAMENESS_DECAY,...productKind(animal)?{productFullness:0}:{}};
+ animal.domestic={since:0,care:'herbal',tameness:5,nextDecay:tamenessPeriod593(animal.species,world.schemaVersion),...productKind(animal)?{productFullness:0}:{}};
  const pet:StartingPetState256={revision:1,name:drawOriginalStartingPetName256(random,usedNames)};
  // Direct Value<1 may be false at the genuine float endpoint1. Keep that
  // draw even for a race which cannot learn Obedience.

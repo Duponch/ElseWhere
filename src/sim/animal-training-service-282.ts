@@ -8,7 +8,8 @@ import {nextTrainable282,completeAnimalTraining282} from './animal-training-282.
 import {ANIMAL_TRAINING_CONVERSATION_CORE_282,ANIMAL_TRAINING_FINAL_CORE_282,type AnimalTrainingSkill282} from './animal-training-state-282.ts';
 import {animalCore256,isAnimalSpecies256} from './animal-core-v256.ts';
 import {CORE_ANIMAL_LIFE_STAGES_256} from './animal-core-data-v256.ts';
-import {animalHandlingFood256,animalHandlingSkill256} from './animal-domestic-v256.ts';
+import {animalHandlingFood256,animalWildness315} from './animal-domestic-v256.ts';
+import {legacyPet593,trainerSkill593} from './legacy-pets-593.ts';
 import {animalNutritionMax} from './animal-life.ts';
 import {animalClaimed} from './animal-rest-state.ts';
 import {allowedAreaAllows} from './allowed-area-state.ts';
@@ -55,7 +56,7 @@ function available(a:WildAnimal,allowHaul=false):boolean {
  * does not require these prerequisites, a ready trainer, food or cooldown. */
 export function animalTrainingLesson282(w:World,p:Pawn,a:WildAnimal,ignoreCooldown=false):AnimalTrainingSkill282|undefined {
  if(!isSchema282OrLater(w.schemaVersion)||!a.training||!available(a,true)||!animalTrainingHandlerAvailable282(p)
-  ||(p.skills.animals?.level??0)<(animalHandlingSkill256(a.species)??Infinity)||!allowedAreaAllows(w,p,a)||animalClaimed(w,a.id,p.id))return;
+  ||(p.skills.animals?.level??0)<(trainerSkill593(a.species,w.schemaVersion)??Infinity)||!allowedAreaAllows(w,p,a)||animalClaimed(w,a.id,p.id))return;
  return nextTrainable282(w,a,ignoreCooldown);
 }
 export function animalTrainingFood282(a:WildAnimal,item:ItemId):boolean {
@@ -86,12 +87,12 @@ const factor315=(value:number,weight:number,defect:number)=>1-weight*(1-(value<1
 /** New trainable chance only. The historical maintenance .75 stays literal.
  * The real bonded starter is evidence of Bond; a new master is not a bond. */
 export function animalTrainingChance282(p:Pawn,a:WildAnimal,version:number=SCHEMA_VERSION):number {
- if(!isAnimalSpecies256(a.species))return 0;
+ if(!isAnimalSpecies256(a.species)&&!legacyPet593(a.species,version))return 0;
  const f=Math.fround,c=pawnBody(p).capacities,level=effectiveSkillLevel(p,'animals',p.skills.animals?.level??0);
  let stat=f(f(.10)+f(f(.05)*level));
  const cf=version>=315?factor315:factor;
  stat=f(stat*f(cf(c.talking,.7,.2)));stat=f(stat*f(cf(c.hearing,.3,.05)));stat=f(stat*f(cf(c.manipulation,.5,.2)));
- stat=Math.max(.01,stat);const wildness=animalCore256(a.species).stats.Wildness;
+ stat=Math.max(.01,stat);const wildness=animalWildness315(a.species);
  let chance=f(stat*f(f(1.5)-f(wildness)));if(a.startingPet?.bondedPawnId===p.id)chance=f(chance*5);
  return Math.max(0,Math.min(1,chance));
 }
@@ -101,7 +102,7 @@ export function animalTrainingChance282(p:Pawn,a:WildAnimal,version:number=SCHEM
 export function processAnimalTraining282(w:World,p:Pawn,task:AnimalTrainingTask282,ctx:NeedContext):void {
  const a=w.wildlife?.animals.find(a=>a.id===task.animalId),stop=()=>{if(!releaseWork(w,p))interruptWork(w,p);};
  if(!a||!a.training||!available(a)||!animalTrainingHandlerAvailable282(p)||!allowedAreaServicesAllowed(w,p)
-  ||animalClaimed(w,a.id,p.id)||(p.skills.animals?.level??0)<(animalHandlingSkill256(a.species)??Infinity)
+  ||animalClaimed(w,a.id,p.id)||(p.skills.animals?.level??0)<(trainerSkill593(a.species,w.schemaVersion)??Infinity)
   ||task.finalStartedCore===undefined&&nextTrainable282(w,a)!==task.trainable){stop();return;}
  if(task.phase==='pickup'){
   const source=pileById(w,task.sourcePileId);
@@ -120,7 +121,7 @@ export function processAnimalTraining282(w:World,p:Pawn,task:AnimalTrainingTask2
  const inventory=task.feedNutritionLeft533!==undefined;
  let food=task.carryPileId===null?undefined:pileById(w,task.carryPileId);
  if(food&&(food.owner.type!=='pawn'||food.owner.pawnId!==p.id||food.quantity!==task.quantity||!eggAllowedForPlayer256(food)
-   ||!(inventory?animalTrainingRation533(a,food.item):animalTrainingFood282(a,food.item))))food=undefined;
+   ||!(inventory?animalTrainingRation533(a,food.item,w.schemaVersion):animalTrainingFood282(a,food.item))))food=undefined;
  if(task.quantity>0&&!food||!inventory&&task.quantity===0&&task.step!==5){stop();return;}
  if(!adjacent(p,a)||(a.motion?.end??0)>w.tick||(p.motion?.end??0)>w.tick||p.moveCooldown>0||a.meal){
   if(task.phase==='interact'){stop();return;}
@@ -210,7 +211,7 @@ export function validAnimalTrainingService282(w:World,p:Pawn,version:number):boo
   if(!feeding||t.progress===0)return t.carryPileId===null&&t.quantity===0&&!hands.length
     &&(t.step===5||t.progress<ANIMAL_TRAINING_CHAT_TICKS_282);
   const food=hands[0];
-  return hands.length===1&&!!food&&food.id===t.carryPileId&&food.quantity===t.quantity&&animalTrainingRation533(a,food.item)&&eggAllowedForPlayer256(food)
+  return hands.length===1&&!!food&&food.id===t.carryPileId&&food.quantity===t.quantity&&animalTrainingRation533(a,food.item,version)&&eggAllowedForPlayer256(food)
     &&int(t.quantity,1,trainingFoodCount533(Math.fround(.3),food.item))&&Number(t.feedDuration)<=maxFeedTicks282(a,t.quantity,food.item);
  }
  if(t.quantity===0)return t.step===5&&t.carryPileId===null&&!w.piles.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id);

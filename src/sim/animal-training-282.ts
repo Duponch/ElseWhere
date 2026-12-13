@@ -2,11 +2,12 @@ import {healthRandom} from './health.ts';
 import {isSchema287OrLater} from './schema-compatibility-257.ts';
 import {animalCore256,isAnimalSpecies256} from './animal-core-v256.ts';
 import {PEN_ANIMALS_256} from './animal-domestic-v256.ts';
+import {animalTrainability593,degradationPeriodCore593,legacyPet593} from './legacy-pets-593.ts';
 import {animalBodySize} from './animal-life.ts';
 import {animalBody} from './wildlife-health.ts';
 import {ITEM_DEFINITIONS,type ItemId} from './items.ts';
 import {isSchema282OrLater} from './schema-compatibility-257.ts';
-import type {CommandResult,World} from './types.ts';
+import {SCHEMA_VERSION,type CommandResult,type World} from './types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 import {ANIMAL_TRAINING_SKILLS_282,ANIMAL_TRAINING_SKILLS_414,isNewAnimalTrainable414,ANIMAL_TRAINING_STEPS_282,ANIMAL_TRAINING_INTERVAL_CORE_282,ANIMAL_TRAINING_MIN_BODY_SIZE_282,isAnimalTrainingSkill282,type AnimalTrainingSkill282,type AnimalTrainingRead282,type AnimalTrainingState282,type AnimalTrainingAdvance282} from './animal-training-state-282.ts';
 
@@ -17,12 +18,12 @@ const f=Math.fround;
 const unchanged=():AnimalTrainingAdvance282=>({becameWild:false});
 const even=(value:number):number=>{const n=Math.floor(value),fraction=value-n;return fraction<.5?n:fraction>.5?n+1:n%2===0?n:n+1;};
 const full=(a:WildAnimal,skill:AnimalTrainingSkill282):boolean=>{const state=readAnimalTraining282(a,skill);return state.learned&&state.steps===state.maxSteps;};
-const wildness=(a:WildAnimal):number|undefined=>isAnimalSpecies256(a.species)?animalCore256(a.species).stats.Wildness:a.species==='hare'?.75:undefined;
 /** RoundToEven(SimpleCurve[(0,12),(1,6)](Wildness)*60000f).
- * Only the admitted Core profiles and the already-attested historical hare
- * have a new tracker; other legacy species retain their old pathway. */
-export function animalTrainingDecayPeriodCore282(a:WildAnimal):number|undefined {
- const value=wildness(a);return value===undefined?undefined:even(f(f(f(12)+f(f(-6)*f(value)))*f(60000)));
+ * Only the admitted Core profiles, the already-attested historical hare and,
+ * from schema 593, the fox and the snow hare have a tracker; the older herd
+ * animals roam and never lose their Tameness. */
+export function animalTrainingDecayPeriodCore282(a:WildAnimal,version:number=SCHEMA_VERSION):number|undefined {
+ return isAnimalSpecies256(a.species)||a.species==='hare'||legacyPet593(a.species,version)?degradationPeriodCore593(a.species):undefined;
 }
 export function readAnimalTraining282(a:WildAnimal,skill:AnimalTrainingSkill282):AnimalTrainingRead282 {
  const maxSteps=ANIMAL_TRAINING_STEPS_282[skill];
@@ -42,8 +43,8 @@ export function trainingRefusal282(w:{schemaVersion:number},a:WildAnimal,skill:A
  if(!a.domestic)return 'Cet animal n’appartient pas à la colonie.';
  if(a.state==='dead')return 'Cet animal est mort.';
  if(a.shipCryptosleepHeldAt277!==undefined)return 'Cet animal est dans un caisson.';
- if(!isAnimalSpecies256(a.species))return skill==='tameness'&&a.species==='hare'?undefined:'Ce profil historique ne dispose pas de cette voie de dressage.';
- const intelligence=animalCore256(a.species).race.trainability;
+ if(!isAnimalSpecies256(a.species)&&!legacyPet593(a.species,w.schemaVersion))return skill==='tameness'&&a.species==='hare'?undefined:'Ce profil historique ne dispose pas de cette voie de dressage.';
+ const intelligence=animalTrainability593(a.species);
  if((skill==='obedience'||skill==='release')&&intelligence!=='Intermediate'&&intelligence!=='Advanced'||(skill==='haul'||skill==='rescue')&&intelligence!=='Advanced')return 'La trainabilité de cette espèce ne permet pas cette aptitude.';
  if(animalBodySize(a)<ANIMAL_TRAINING_MIN_BODY_SIZE_282[skill])return 'Cet animal est encore trop petit pour cette aptitude.';
 }
@@ -56,7 +57,7 @@ export function setAnimalTrainingWanted282(w:World,animalId:number,skill:AnimalT
  const reason=trainingRefusal282(w,a,skill);if(reason)return {ok:false,reason};
  const current=readAnimalTraining282(a,skill);
  if(current.wanted===wanted)return {ok:true,affected:0};
- const now=w.tick*10,period=animalTrainingDecayPeriodCore282(a),deadline=a.domestic!.nextDecay*10,lastAttempt=a.domestic!.lastTraining;
+ const now=w.tick*10,period=animalTrainingDecayPeriodCore282(a,w.schemaVersion),deadline=a.domestic!.nextDecay*10,lastAttempt=a.domestic!.lastTraining;
  if(!Number.isSafeInteger(now)||now<0||period===undefined||!Number.isSafeInteger(now+period)||!Number.isSafeInteger(deadline)||deadline<0||lastAttempt!==undefined&&(!Number.isSafeInteger(lastAttempt*10)||lastAttempt<0||lastAttempt>w.tick))return {ok:false,reason:'Horloge de dressage indisponible.'};
  let state=a.training;
  if(!state){
@@ -102,7 +103,7 @@ export function nextTrainable282(w:World,a:WildAnimal,ignoreCooldown=false):Anim
 export function completeAnimalTraining282(w:World,a:WildAnimal,skill:AnimalTrainingSkill282,success:boolean,trainerId?:number):boolean {
  if(typeof success!=='boolean'||!isAnimalTrainingSkill282(skill)||!w.wildlife?.animals.includes(a)||nextTrainable282(w,a)!==skill)return false;
  if(trainerId!==undefined&&(!Number.isSafeInteger(trainerId)||trainerId<=0||!w.pawns.some(p=>p.id===trainerId)))return false;
- const now=w.tick*10,period=animalTrainingDecayPeriodCore282(a);if(period===undefined||!Number.isSafeInteger(now+period))return false;
+ const now=w.tick*10,period=animalTrainingDecayPeriodCore282(a,w.schemaVersion);if(period===undefined||!Number.isSafeInteger(now+period))return false;
  const previous=readAnimalTraining282(a,skill),state=a.training!;
  state.lastAttemptCore=now;
  if(!success)return true;
@@ -122,7 +123,7 @@ export function completeAnimalTraining282(w:World,a:WildAnimal,skill:AnimalTrain
 export function advanceAnimalTraining282(w:World,a:WildAnimal):AnimalTrainingAdvance282 {
  const state=a.training;if(!state||!isSchema282OrLater(w.schemaVersion)||a.state==='dead'||a.shipCryptosleepHeldAt277!==undefined)return unchanged();
  const now=w.tick*10;if(now<=state.lastLocalCore)return unchanged();
- const period=animalTrainingDecayPeriodCore282(a);if(period===undefined)return unchanged();
+ const period=animalTrainingDecayPeriodCore282(a,w.schemaVersion);if(period===undefined)return unchanged();
  const gap=now-state.lastLocalCore,next=state.nextDecayCore+Math.max(0,gap-10);
  if(!Number.isSafeInteger(now)||!Number.isSafeInteger(next)||!Number.isSafeInteger(now+period))throw Error('Animal training clock exhausted');
  state.nextDecayCore=next;state.lastLocalCore=now;
@@ -145,6 +146,7 @@ export function advanceAnimalTraining282(w:World,a:WildAnimal):AnimalTrainingAdv
  } else {
   const previous=readAnimalTraining282(a,leaf),steps=previous.steps-1;
   state[leaf]={steps,learned:steps>0&&previous.learned,wanted:previous.wanted};
+  if(steps===0&&previous.learned)return {becameWild:false,decayed:leaf,forgotten:leaf};
  }
  return {becameWild:false,decayed:leaf};
 }

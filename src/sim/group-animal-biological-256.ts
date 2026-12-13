@@ -18,7 +18,8 @@ import type {GroupAnimalOwners256,GroupAnimalOrigin256} from './group-animal-sta
 import {animalBodySize,animalNutritionMax,animalFoodPerDay,animalGrowthFactor,advanceAnimalGestation} from './animal-life.ts';
 import {animalSpecies} from './animal-species.ts';
 import {animalCore256,isAnimalSpecies256,animalLifeStageData256} from './animal-core-v256.ts';
-import {drawAnimalLitter256} from './animal-reproduction-v256.ts';
+import {drawAnimalLitter256,drawLegacyLitter593} from './animal-reproduction-v256.ts';
+import {SCHEMA_593} from './schema-593.ts';
 import {createAnimalMedicalRecord256} from './animal-clinical-age-v256.ts';
 import {advanceMedical} from './injury-evolution.ts';
 import {assessMedical,medicalStatus} from './injury-state.ts';
@@ -80,10 +81,13 @@ export function advanceCaravanAnimalBiology256(w:World,g:Group,c:AnimalBiologica
   if(Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))advanceOffmapThermal259(a,g.items,w.tick*10,c.temperature,()=>createAnimalMedicalRecord256(w,a,w.tick),w.schemaVersion);
   if(a.health){const status=medicalStatus(a.health);if(status==='dead'){commitToxicDeath256(a.health,c.random);a.state='dead';if(isAnimalSpecies256(a.species))a.ageTicks=a.health.tick-a.health.animalBirthTick!;unclaimDetachedActorBed256(a);c.retire(a,o);continue;}a.state=status==='downed'?'downed':'idle';
   }
+  // Core counts no decay while the animal is off the maps (TrainingTrackerTickRare);
+  // an animal with a training tracker compensates its absence on return.
+  if(w.schemaVersion>=SCHEMA_593&&a.domestic&&!a.training)a.domestic.nextDecay++;
   const product=animalProductDefinition(a);if(product&&a.domestic)a.domestic.productFullness=Math.min(1,(a.domestic.productFullness??0)+animalGrowthFactor(a)/(product.days*6000));
   const pregnancy=a.pregnancy;if(pregnancy){
    if(checkAnimalMiscarriage407(w,a,w))continue;
-   if(advanceAnimalGestation(a,w.tick,w.schemaVersion)){const randomState={rng:w.rng},random=()=>healthRandom(randomState);const count=isAnimalSpecies256(a.species)?drawAnimalLitter256(a.species,random):a.species==='hare'||a.species==='snow-hare'?1+(random()<.5?1:0):1;
+   if(advanceAnimalGestation(a,w.tick,w.schemaVersion)){const randomState={rng:w.rng},random=()=>healthRandom(randomState);const count=isAnimalSpecies256(a.species)?drawAnimalLitter256(a.species,random):a.species==='hare'||a.species==='snow-hare'?1+(random()<(w.schemaVersion>=SCHEMA_593?.75:.5)?1:0):w.schemaVersion>=SCHEMA_593?drawLegacyLitter593(a.species,random):1;
     const babies=prepareNewborns(w,g,a.species,o,count,randomState,a,{motherId:a.id,fatherId:pregnancy.fatherId},a.domestic);commitNewborns(w,g,o,babies,randomState);delete a.pregnancy;
    }
   }

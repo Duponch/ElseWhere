@@ -37,6 +37,8 @@ describe('native animal state from RimWorld',()=>{
    <li Class="HediffWithComps"><def>Asthma</def><severity>0.00559637696</severity><part><body>TurtleLike</body><index>7</index></part><ageTicks>1371</ageTicks><tendTicksLeft>426124</tendTicksLeft><tendQuality>0.0662654787</tendQuality><totalTendQuality>0.0662654787</totalTendQuality></li></hediffs></hediffSet></healthTracker>`),
   animal('Bison',107,15,10,'<jobs><curJob><def>Mate</def><targetA>Thing_Bison108</targetA></curJob><curDriver><curToilIndex>1</curToilIndex><ticksLeftThisToil>205</ticksLeftThisToil></curDriver></jobs>'),
   animal('Bison',108,16,10,'<jobs><curJob><def>Wait_MaintainPosture</def></curJob></jobs>',true),
+  animal('Fox_Red',110,13,9,'<playerSettings><master>Thing_Human2</master></playerSettings><training><wantedTrainables><vals><li>True</li><li>True</li><li>False</li><li>False</li><li>True</li></vals></wantedTrainables><steps><vals><li>3</li><li>1</li><li>0</li><li>0</li><li>5</li></vals></steps><learned><vals><li>True</li><li>False</li><li>False</li><li>False</li><li>True</li></vals></learned></training>'),
+  animal('Snowhare',111,13,10,'<training><wantedTrainables><vals><li>False</li><li>False</li><li>False</li><li>False</li><li>True</li></vals></wantedTrainables><steps><vals><li>0</li><li>0</li><li>0</li><li>0</li><li>4</li></vals></steps><learned><vals><li>False</li><li>False</li><li>False</li><li>False</li><li>True</li></vals></learned></training>'),
   '<thing Class="Building"><def>PenMarker</def><id>PenMarker900</id><map>0</map><pos>(18, 0, 11)</pos><faction>Faction_1</faction><stuff>WoodLog</stuff><animalFilter><allowedDefs><li>Duck</li><li>Bison</li></allowedDefs></animalFilter></thing>',
  ].join('');
  beforeAll(()=>{
@@ -110,6 +112,13 @@ describe('native animal state from RimWorld',()=>{
   const carryId=conversion.thingIds.get('WoodLog991'),pile=conversion.world.piles.find(p=>p.id===carryId);
   expect(pile).toMatchObject({quantity:7,owner:{type:'inventory',pawnId:husky.id}});
   expect(husky.haul).toMatchObject({phase:'deliver',sourcePileId:carryId,carryPileId:carryId,quantity:7,pickupCell:{x:15,z:13}});
+ });
+ it('keeps the training of a red fox and the Tameness of a snow hare (schema 593)',()=>{
+  const fox=byId('Fox_Red110'),hare=byId('Snowhare111');
+  expect(fox.training?.masterId).toBe(conversion.thingIds.get('Human2'));
+  expect(readAnimalTraining282(fox,'obedience')).toMatchObject({steps:3,learned:true,wanted:true});
+  expect(readAnimalTraining282(fox,'release')).toMatchObject({steps:1,learned:false,wanted:true});
+  expect(hare.domestic?.tameness).toBe(4);expect(hare.training).toMatchObject({tamenessWanted:true});
  });
  it('retains each admitted automatic-slaughter species, including Bison',()=>{
   expect(conversion.world.autoSlaughter).toEqual([{species:'hare',maxTotal:-1,maxMales:2,maxMalesYoung:-1,maxFemales:-1,maxFemalesYoung:-1,allowPregnant:false},{species:'bison',maxTotal:-1,maxMales:-1,maxMalesYoung:-1,maxFemales:3,maxFemalesYoung:-1,allowPregnant:false}]);
