@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 603 as const;
+export const SCHEMA_VERSION = 604 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -263,6 +263,8 @@ export interface World {
   /** Schema 598: Core's StorytellerComp_Triggered for StrangerInBlackJoin (stranger-in-black.ts). */
   strangerInBlack?:import('./stranger-in-black-state.ts').StrangerInBlackState;
   wandererJoins464?:import('./wanderer-join-464.ts').WandererJoins464;
+  /** Schema 604: Core's IncidentWorker_RansomDemand letters waiting on this map (ransom-demand-604.ts). */
+  ransomDemands604?:import('./ransom-demand-state-604.ts').RansomDemands604;
   crashedShipIncoming462?:import('./crashed-ship-state-462.ts').CrashedShipIncoming462[];
   shipCrashHistory462?:Partial<Record<import('./crashed-ship-state-462.ts').CrashedShipKind462,number>>;
   infestation461?:import('./infestation-state-461.ts').InfestationState461;
@@ -427,6 +429,7 @@ export type BuildLineCommand = import('./designation-stroke.ts').DesignationStro
 export type Command = import('./reading-policy-560.ts').ReadingPolicyCommand560 | import('./service-order-state-439.ts').ServiceCommand439 | import('./rose-441.ts').FlowerPotPlantCommand441 | import('./surface-paint-state-438.ts').SurfacePaintCommand438 | {type:'light-color';structureIds:number[];hue:number;saturation:number} | import('./long-range-scanner-412.ts').ScannerTargetCommand412 | import('./transport-load-state-410.ts').PodLoadCommand410 | import('./transport-flight-409.ts').TransportCommand409 | import('./construction-state-379.ts').ConstructionForbidCommand379 | import('./pawn-identity-state-378.ts').PawnIdentityCommand378 | import('./personal-animal-order-state-378.ts').PersonalAnimalOrderCommand378 | import('./ordered-queue-378.ts').QueueOrderCommand378 | import('./dev-actions.ts').DevCommand | import('./plans-369.ts').PlanCommand369 | import('./strip-state-351.ts').StripCommand351 | import('./faction-comms-state-298.ts').FactionCommsCommand298 | {type:'read-book-295';pawnId:number;bookId:number} | {type:'reading-policy-295';pawnId:number;policyId:1|2} | import('./firefoam-state-290.ts').FirefoamCommand290 | import('./firefoam-manual-290.ts').FirefoamTriggerCommand290 | import('./animal-area-state-287.ts').AnimalAreaCommand287 | import('./linked-storage-state-286.ts').LinkedStorageCommand286 | import('./trade-request-state-284.ts').TradeRequestCommand284 | import('./ship-casket-state-277.ts').ShipCasketCommand277 | import('./ship-reactor-state-275.ts').ShipReactorCommand275 | import('./cryptosleep-state-271.ts').CryptosleepCommand271 | import('./alcohol-policy-265.ts').DrugPolicyCommand265 | import('./caravan-arrival-261.ts').CaravanArrivalCommand261 | import('./caravan-commands-261.ts').CaravanCommand261 | import('./material-permission-256.ts').MaterialPermissionCommand256 | import('./ancient-casket-state-256.ts').AncientCasketCommand256 | import('./local-road-prop-ownership-256.ts').ClaimRoadPropCommand256 | import('./animal-egg-permission-v256.ts').EggPermissionCommand256 | import('./world-map-state.ts').WorldMapCommand | import('./secondary-site-state.ts').SecondarySiteCommand | import('./tree-transfer-state.ts').TreeCommand | import('./orbital-state.ts').OrbitalCommand | import('./group-state.ts').GroupCommand | {type:'enable-mech-raids'} | import('./commercial-state.ts').CommercialCommand | import('./surgery-state.ts').SurgeryCommand | import('./quest-state.ts').QuestCommand | import('./caravan-state.ts').ScoutCommand | import('./domestic-state.ts').DomesticCommand | import('./burial.ts').BurialCommand | import('./cleaning.ts').CommandCleaning | import('./trade-state.ts').TradeCommand | import('./hunting-state.ts').HuntingCommand
   | import('./auto-slaughter-state.ts').AutoSlaughterCommand
   | {type:'tame-wild-human';pawnId:number;enabled:boolean}
+  | {type:'answer-ransom';demandId:number;accept:boolean}
   | {type:'spike-trap-auto-rebuild';structureId:number;on:boolean}
   | {type:'shelf-policy';structureId:number;settings:StorageSettings}
   | import('./blueprint-storage-380.ts').BlueprintStorageCommand380

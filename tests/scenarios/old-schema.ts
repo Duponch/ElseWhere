@@ -425,6 +425,19 @@ function strip(value:unknown,version:number):void {
   }
   if(version<463)delete o.herdMigration463;
   if(version<464){delete o.wandererJoins464;delete o.questBirth464;}
+  // Schema 604: Core's ransom demand, its local calendar and its letters.
+  if(version<604){
+    delete o.ransomDemands604;
+    const letters=o.letters352 as {stack?:number[];archive?:{id:number;offer?:{kind?:unknown}}[];pinned?:number[]}|undefined;
+    if(letters&&typeof letters==='object'&&Array.isArray(letters.archive)){
+      const gone=new Set(letters.archive.filter(entry=>entry?.offer?.kind==='ransom').map(entry=>entry.id));
+      if(gone.size){
+        letters.archive=letters.archive.filter(entry=>!gone.has(entry.id));
+        if(Array.isArray(letters.stack))letters.stack=letters.stack.filter(id=>!gone.has(id));
+        if(Array.isArray(letters.pinned))letters.pinned=letters.pinned.filter(id=>!gone.has(id));
+      }
+    }
+  }
   if(version<465){delete o.meteorites465;delete o.meteorite465;}
   if(version<466){delete o.surgery466;delete o.operation466;}
   // An actual wild human remains a future identity in old-schema rejection

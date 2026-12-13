@@ -314,6 +314,7 @@ import { reviewAssistRoute570 } from './assist-combat-482.ts';
 import { SCHEMA_592 } from './schema-592.ts';
 import { advanceArrivals,applyArrival } from './arrivals.ts';
 import {advanceWandererJoin464} from './wanderer-join-464.ts';
+import {advanceRansomDemands604,answerRansomDemand604} from './ransom-demand-604.ts';
 import {processWildHuman470} from './wild-man-470.ts';
 import {applyWildHumanTaming470,processWildHumanTame470} from './wild-man-taming-470.ts';
 import {applyAnimalSurgery466} from './animal-surgery-466.ts';
@@ -1095,6 +1096,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command.type==='claim-road-prop')return claimRoadProp256(world,command);
   if(command.type==='enable-raids'){enableRaids(world);return {ok:true};}
   if(command.type==='enable-arrivals'||command.type==='answer-arrival')return applyArrival(world,command);
+  if(command.type==='answer-ransom')return answerRansomDemand604(world,command.demandId,command.accept);
   if(command.type==='enable-quests'||command.type==='answer-quest')return applyQuestCommand(world,command);
   if(command.type==='prison-bed')return applyPrisonBed(world,command);
   if(command.type==='prisoner-mode')return applyPrisonerMode(world,command);
@@ -1569,7 +1571,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     advanceHumanAges(world);
     sampleColonyEconomy(world);
     if(world.schemaVersion>=408)advanceHistoryGraphs408(world);
-    advanceArrivals(world);if(world.wandererJoins464?.pending)advanceWandererJoin464(world);advanceHeatwaves(world);advanceMiscIncidents(world);if(world.shipChunkDrop)advanceShipChunkDrop(world);if(world.strangerInBlack?.queuedFireTick!==undefined)advanceStrangerInBlack(world);advanceSmallIncidents(world);advanceVisitors(world);advancePodRescues(world);advanceFluIncidents(world);
+    advanceArrivals(world);if(world.wandererJoins464?.pending)advanceWandererJoin464(world);if(world.ransomDemands604?.pending.length)advanceRansomDemands604(world);advanceHeatwaves(world);advanceMiscIncidents(world);if(world.shipChunkDrop)advanceShipChunkDrop(world);if(world.strangerInBlack?.queuedFireTick!==undefined)advanceStrangerInBlack(world);advanceSmallIncidents(world);advanceVisitors(world);advancePodRescues(world);advanceFluIncidents(world);
     if(world.assistColony482)advanceAssistColony482(world);
     if(world.schemaVersion>=482&&world.tick%100===0)advanceAssistIncidents482(world);
     if(Number(world.schemaVersion)>=580&&world.tick%100===0)advanceDeepDrillInfestation580(world);

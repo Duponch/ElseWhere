@@ -2,6 +2,7 @@ import {autoHomeActive578} from './sim/auto-home-578';
 import {isPaintTool438,type PaintColor438} from './sim/surface-paint-state-438';
 let nativePaintColor438:PaintColor438='Structure_Red';
 import {buildNativeLetterDialog,decisionLetterCommand} from './ui3d/native-letter-dialog';
+import {ransomAcceptBlock604} from './sim/ransom-demand-604';
 import {NativeWindowStack,nativeWindowLayer} from './ui3d/native-window-stack';
 import {isConduitKind} from './sim/conduit-kinds-382.ts';
 import { storedPriority } from './sim/work-types.ts';
@@ -3086,6 +3087,7 @@ function openNativeLetter(letter:Letter352):void {
     const offer=entry.offer,quest=offer?.kind==='asylum'?`quest-${offer.id}`:offer?.kind==='trade-request'?`trade-request-${offer.id}`:offer?.kind==='peace-talks'?`peace-${offer.id}`:undefined;
     const page=buildNativeLetterDialog(entry,world.tick,!!world.letters352?.stack.includes(entry.id),letterOnOtherMap(entry),{
       close,dismiss,answer,
+      acceptBlocked:offer?.kind==='ransom'&&'ransomDemands604'in world&&!letterOnOtherMap(entry)?ransomAcceptBlock604(world as World,offer.id):undefined,
       jump:entry.targets.length?()=>jumpToLetter(entry):undefined,
       openQuest:quest&&!isDecisionOffer(offer)?async()=>{await switchPanel('quests');selectNativeQuest(quest);refreshNativeUi();}:undefined,
     },world.phaseCore297);

@@ -1,6 +1,7 @@
 import {captureHerdMigration463} from './herd-migration-463.ts';
 import {captureMeteorite465} from './meteorite-465.ts';
 import {canOfferWandererJoin464,offerWandererJoin464} from './wanderer-join-464.ts';
+import {canFireRansomDemand604,offerRansomDemand604,RANSOM_SCHEMA_604} from './ransom-demand-604.ts';
 import {eligibleWildMan470,resolveWildMan470} from './wild-man-470.ts';
 import {VerseRand} from './verse-rand.ts';
 import {drawIntroMiscIncident329,drawMiscIncident329,type MiscRow329} from './misc-lottery-329.ts';
@@ -178,7 +179,8 @@ export function miscLotteryRows329(world:World,state:CassandraMiscCalendar):Misc
     {id:'farm-animals',weight:.4,population:null,resolve:()=>resolveSelectedFarmAnimals305(world,seed())},
     world.schemaVersion>=464?{id:'wanderer-join',weight:.4,population:-.4,eligible:()=>canOfferWandererJoin464(world),resolve:()=>offerWandererJoin464(world,new VerseRand(seed()))}:{id:'wanderer-join',weight:.4,population:-.4},
     world.schemaVersion>=382?{id:'thrumbo-passes',weight:.7,population:null,eligible:()=>eligibleThrumboPasses382(world),resolve:()=>resolveSelectedThrumboPasses382(world,seed())}:{id:'thrumbo-passes',weight:.7,population:null},
-    {id:'ransom-demand',weight:2,population:.4,eligible:()=>false},
+    // Schema 604: Core's RansomDemand (ransom-demand-604.ts).
+    world.schemaVersion>=RANSOM_SCHEMA_604?{id:'ransom-demand',weight:2,population:.4,eligible:()=>canFireRansomDemand604(world),resolve:()=>offerRansomDemand604(world,draw)}:{id:'ransom-demand',weight:2,population:.4,eligible:()=>false},
     world.schemaVersion>=465?{id:'meteorite',weight:.5,population:null,resolve:()=>captureMeteorite465(world,draw)?.fire()??false}:{id:'meteorite',weight:.5,population:null},
     world.schemaVersion>=463?{id:'herd-migration',weight:1,population:null,resolve:()=>captureHerdMigration463(world,draw)?.fire()??false}:{id:'herd-migration',weight:1,population:null},
     world.schemaVersion>=470?{id:'wild-man',weight:1,population:0,eligible:()=>eligibleWildMan470(world),resolve:()=>resolveWildMan470(world,seed())}:{id:'wild-man',weight:1,population:0},

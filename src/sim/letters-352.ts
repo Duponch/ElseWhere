@@ -41,7 +41,7 @@ export type LetterPauseMode352='never'|'major'|'any-threat'|'any-letter';
 export type LetterTarget352={kind:'cell';x:number;z:number}|{kind:'actor';id:number};
 export type LetterDecisionOutcome='accepted'|'rejected'|'expired'|'unavailable';
 export type LetterOffer352=
-  | {kind:'arrival'|'asylum';id:number;expiresAt:number;outcome?:LetterDecisionOutcome}
+  | {kind:'arrival'|'asylum'|'ransom';id:number;expiresAt:number;outcome?:LetterDecisionOutcome}
   | {kind:'trade-request'|'peace-talks';id:number};
 export const isDecisionOffer=(offer:LetterOffer352|undefined):offer is Extract<LetterOffer352,{expiresAt:number}>=>!!offer&&'expiresAt'in offer;
 
@@ -157,7 +157,7 @@ export function sendLetter352(world:World,input:LetterInput352):number|undefined
 
 /** Runs only when the underlying offer commits a decision or actually expires.
  * Decisions made in Quêtes and those made in the letter share this path. */
-export function resolveDecisionLetter352(world:World,kind:'arrival'|'asylum',offerId:number,outcome:LetterDecisionOutcome):void {
+export function resolveDecisionLetter352(world:World,kind:'arrival'|'asylum'|'ransom',offerId:number,outcome:LetterDecisionOutcome):void {
   if(!isChoiceLetterSchema(world.schemaVersion))return;
   const state=campaignLetters352(world);if(!state)return;
   const mapId=registeredMapId(world);
@@ -284,10 +284,11 @@ function validTarget(v:unknown):boolean {
   if(v.kind==='cell')return keysOk(v,['kind','x','z'])&&Number.isSafeInteger(v.x)&&Number.isSafeInteger(v.z)&&(v.x as number)>=0&&(v.z as number)>=0;
   return v.kind==='actor'&&keysOk(v,['kind','id'])&&id(v.id);
 }
-function validOffer(offer:unknown,issued:number,tick:number):boolean {
+function validOffer(offer:unknown,issued:number,tick:number,version:number):boolean {
   if(!plain(offer)||!id(offer.id))return false;
   if(offer.kind==='trade-request'||offer.kind==='peace-talks')return keysOk(offer,['kind','id']);
-  if((offer.kind!=='arrival'&&offer.kind!=='asylum')||!keysOk(offer,['kind','id','expiresAt'],['outcome'])||!Number.isSafeInteger(offer.expiresAt)||Number(offer.expiresAt)<=issued)return false;
+  // Schema 604: Core's ChoiceLetter_RansomDemand (ransom-demand-604.ts).
+  if((offer.kind!=='arrival'&&offer.kind!=='asylum'&&(offer.kind!=='ransom'||version<604))||!keysOk(offer,['kind','id','expiresAt'],['outcome'])||!Number.isSafeInteger(offer.expiresAt)||Number(offer.expiresAt)<=issued)return false;
   if(offer.outcome==='unavailable')return true;
   return tick>=Number(offer.expiresAt)?offer.outcome==='accepted'||offer.outcome==='rejected'||offer.outcome==='expired':
     offer.outcome===undefined||offer.outcome==='accepted'||offer.outcome==='rejected';
@@ -305,9 +306,9 @@ function validEntry(v:unknown,tick:number,next:number,version:number):v is Archi
   const source=Object.hasOwn(v,'source407');
   if(source&&(version<407||!validArchiveSource407(v.source407,Object.hasOwn(v,'cls'))))return false;
   if(v.mapId!==undefined&&(!Number.isSafeInteger(v.mapId)||(v.mapId as number)<0))return false;
-  if(Object.hasOwn(v,'cls'))return keysOk(v,['id','tick','cls','title','text','targets'],['mapId','read',...(isChoiceLetterSchema(version)?['offer']:[]),...(version>=407?['source407']:[])])&&(!Object.hasOwn(v,'offer')||validOffer(v.offer,Number(v.tick),tick))&&CLASSES.has(v.cls as string)
+  if(Object.hasOwn(v,'cls'))return keysOk(v,['id','tick','cls','title','text','targets'],['mapId','read',...(isChoiceLetterSchema(version)?['offer']:[]),...(version>=407?['source407']:[])])&&(!Object.hasOwn(v,'offer')||validOffer(v.offer,Number(v.tick),tick,version))&&CLASSES.has(v.cls as string)
     &&typeof v.title==='string'&&v.title.length>=1&&v.title.length<=TITLE_MAX&&typeof v.text==='string'&&v.text.length<=(source?8192:TEXT_MAX)
-    &&dense(v.targets)&&v.targets.length<=TARGET_MAX&&v.targets.every(validTarget)&&(v.read===undefined||v.read===true)&&(v.mapId===undefined||v.targets.length>0||plain(v.offer)&&(v.offer.kind==='arrival'||v.offer.kind==='asylum'));
+    &&dense(v.targets)&&v.targets.length<=TARGET_MAX&&v.targets.every(validTarget)&&(v.read===undefined||v.read===true)&&(v.mapId===undefined||v.targets.length>0||plain(v.offer)&&(v.offer.kind==='arrival'||v.offer.kind==='asylum'||v.offer.kind==='ransom'));
   return keysOk(v,['id','tick','journal','message'],['mapId',...(version>=407?['source407']:[])])&&['job','need','command'].includes(v.journal as string)&&typeof v.message==='string'&&v.message.length<=(source?8192:MESSAGE_MAX);
 }
 /** Strict: absent before the first letter, and before schema 352 (a 351 save
