@@ -65,7 +65,13 @@ export function advancePsychicShip462(world:World,part:ActualCrashedShip462,core
  }
  if(core>=state.nextPulseCore){
   let affected=false;
-  for(const animal of world.wildlife?.animals??[])if((animal.x-part.x)**2+(animal.z-part.z)**2<=625&&startAnimalManhunter(world,animal,core,false,false,'psychic'))affected=true;
+  // CompAnimalInsanityPulser: each spawned animal within 25 cells, tame ones
+  // included, tries MentalStateDefOf.Manhunter, neither forced nor force-woken:
+  // a sleeping animal stays asleep. The ordinary manhunter hunts people (not
+  // the psychic rage of a lance). On a tame animal it carries medical417, the
+  // marker of a manhunter not caused by harm, which a tame animal may hold.
+  for(const animal of world.wildlife?.animals??[])if((animal.x-part.x)**2+(animal.z-part.z)**2<=625&&animal.state!=='sleeping'&&animal.shipCryptosleepHeldAt277===undefined
+   &&startAnimalManhunter(world,animal,core,false,false,animal.domestic?'medical':undefined))affected=true;
   state.nextPulseCore=core+60000+Math.floor(healthRandom(world)*90001);
   if(affected){changed=true;world.events.push({tick:world.tick,type:'command',message:'Une impulsion du fragment psychique a rendu des animaux agressifs.'});if(world.events.length>80)world.events.splice(0,world.events.length-80);}
  }

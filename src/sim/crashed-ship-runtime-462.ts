@@ -14,6 +14,8 @@ import {isColonist} from './affiliation.ts';
 import {advanceDefoliator462,advancePsychicShip462} from './crashed-ship-effects-462.ts';
 import {wakeCrashedShipMechs462} from './crashed-ship-mechs-462.ts';
 import {sendLetter352} from './letters-352.ts';
+import {appendIncidentTale580} from './history-407.ts';
+import {randomFreeColonistSpawned580} from './deep-drill-infestation-580.ts';
 import {impactCrashedShip462} from './crashed-ship-impact-462.ts';
 import {hitSkyfallerRoof256} from './roofing.ts';
 import {planCrashedShipLanding462} from './crashed-ship-landing-462.ts';
@@ -117,6 +119,10 @@ export function captureCrashedShip462(world:World,kind:CrashedShipKind462,points
   if(world.nextId!==next||world.structures!==structures||world.mechanoids!==mechs||structuresOfKind(world,kind).length||world.crashedShipIncoming462?.some(p=>p.kind===kind))return false;
   world.nextId=partId+1+defenders.length;(world.crashedShipIncoming462??=[]).push(incoming);(world.shipCrashHistory462??={})[kind]=born;
   sendLetter352(world,{cls:'threat-small',title:crashedShipLabel462(kind),text:kind==='defoliator-ship-part'?'Un fragment ancien tombe près de la colonie. Son appareil détruit progressivement la végétation alentour. Des mécanoïdes dormants le protègent.':'Un fragment ancien tombe près de la colonie. Son appareil psychique peut affecter les colons et rendre les animaux agressifs. Des mécanoïdes dormants le protègent.',targets:[{kind:'cell',...cell}]});
+  // IncidentWorker.TryExecute, after the worker's letter: both incident defs
+  // (CRASHED_SHIP_CORE_DEFS_462) record their ShipPartCrash tale on a free
+  // colonist present on the map, drawn from the incident's own stream.
+  if(Number(world.schemaVersion)>=580)appendIncidentTale580(world,'ShipPartCrash',randomFreeColonistSpawned580(world,draw));
   return true;
  }};
 }
@@ -160,4 +166,8 @@ export function notifyCrashedShipHarmed462(world:World,part:ActualCrashedShip462
  if(world.schemaVersion<462||!part.crashedShip462)return;
  const playerHuman=instigatorKey?.startsWith('pawn:')&&world.pawns.some(p=>`pawn:${p.id}`===instigatorKey&&p.state!=='dead');
  if(playerHuman||instigatorKey?.startsWith('mech:')||destroyed)wakeCrashedShipMechs462(world,part.id,core,destroyed);
+ // CompCauseGameCondition.PostDestroy: MessageConditionCauserDespawned.
+ if(destroyed&&part.crashedShip462.kind==='psychic'){
+  world.events.push({tick:world.tick,type:'command',message:`${crashedShipLabel462(part.kind)} a été détruit : son émission psychique cesse.`});if(world.events.length>80)world.events.splice(0,world.events.length-80);
+ }
 }

@@ -1,5 +1,6 @@
-import type {Cell,Structure} from './types.ts';
+import type {Cell,Structure,World} from './types.ts';
 import type {Mechanoid} from './mechanoid-state.ts';
+import type {PsychicLevel350} from './psychic-state-350.ts';
 
 export const CRASHED_SHIP_SCHEMA_462=462;
 export const CRASHED_SHIP_KINDS_462=['defoliator-ship-part','psychic-droner-ship-part'] as const;
@@ -39,3 +40,25 @@ export function defoliatorRadius462(ageCore:number):number {
  return 100;
 }
 export const crashedShipLabel462=(kind:CrashedShipKind462):string=>kind==='defoliator-ship-part'?'Fragment défoliateur':'Fragment à émission psychique';
+/** GameCondition_PsychicEmanation (PsychicDroner) of each standing psychic
+ * part, for the map conditions list: Core starts it on the part's first tick
+ * and keeps it while the part stands. Presentation reads it from the confirmed
+ * snapshot; the scan runs only once a ship part has ever fallen. */
+export interface CrashedShipDroneCondition462 {partId:number;cell:Cell;gender:'male'|'female';level:PsychicLevel350;landedAtCore:number}
+const DRONE_LEVELS_462:Readonly<Record<number,PsychicLevel350>>={2:'low',3:'moderate',4:'high',5:'extreme'};
+export function crashedShipDroneConditions462(world:Pick<World,'structures'|'shipCrashHistory462'>):CrashedShipDroneCondition462[] {
+ if(world.shipCrashHistory462===undefined)return [];
+ const conditions:CrashedShipDroneCondition462[]=[];
+ for(const s of world.structures){
+  const state=s.kind==='psychic-droner-ship-part'?s.crashedShip462:undefined;
+  if(state?.kind==='psychic')conditions.push({partId:s.id,cell:{x:s.x,z:s.z},gender:state.gender,level:DRONE_LEVELS_462[state.level]!,landedAtCore:state.landedAtCore});
+ }
+ return conditions;
+}
+/** Core's IncidentDef (IncidentWorker_CrashedShipPart, tale ShipPartCrash),
+ * mechClusterBuilding and, for the psychic part, the GameConditionDef its
+ * CompCauseGameCondition_PsychicEmanation keeps on the map while it stands. */
+export const CRASHED_SHIP_CORE_DEFS_462:Readonly<Record<CrashedShipKind462,{readonly incident:string;readonly building:string;readonly condition?:string}>>=Object.freeze({
+ 'defoliator-ship-part':Object.freeze({incident:'DefoliatorShipPartCrash',building:'DefoliatorShipPart'}),
+ 'psychic-droner-ship-part':Object.freeze({incident:'PsychicEmanatorShipPartCrash',building:'PsychicDronerShipPart',condition:'PsychicDroner'}),
+});

@@ -2,17 +2,31 @@ import { activeColdSnap, coldSnapOffset } from '../sim/cold-snap';
 import {volcanicTemperatureOffset310,volcanicWinterActive310} from '../sim/volcanic-winter-state-310';
 import { activeEclipse } from '../sim/eclipse';
 import {toxicFalloutActive294} from '../sim/toxic-fallout-state-294';
-import {psychicActive350,psychicConditionText350} from '../sim/psychic-state-350';
+import {psychicActive350,psychicConditionText350,PSYCHIC_GENDER_LABEL_350,PSYCHIC_LEVEL_LABEL_350} from '../sim/psychic-state-350';
+import {crashedShipDroneConditions462} from '../sim/crashed-ship-state-462';
 import { TICKS_PER_DAY, type World } from '../sim/types';
 import { personNotificationTarget,NotificationFocusCycle,type NotificationTarget,type FocusNotification } from './notification-focus';
 import { createNotificationLetterDetails } from './notification-letter';
 
-type WeatherWorld = Pick<World, 'tick' | 'miscIncidents'> & {schemaVersion?:number};
+type WeatherWorld = Pick<World, 'tick' | 'miscIncidents'> & {schemaVersion?:number} & Partial<Pick<World,'structures'|'shipCrashHistory462'>>;
 export interface WeatherConditionInspection {
-  kind: 'cold-snap' | 'eclipse' | 'toxic-fallout' | 'volcanic-winter' | 'psychic';
+  kind: 'cold-snap' | 'eclipse' | 'toxic-fallout' | 'volcanic-winter' | 'psychic' | 'psychic-ship';
   title: string;
   summary: string;
   body: string;
+  /** The condition's causer on the map (Core jumps to it from the list). */
+  source?: {structureId:number;cell:{x:number;z:number}};
+}
+/** GameCondition_PsychicEmanation's label for the PsychicDroner condition of a
+ * standing psychic ship part: level, then gender. */
+function shipDroneConditions(world:WeatherWorld):WeatherConditionInspection[] {
+  if(!world.structures)return [];
+  return crashedShipDroneConditions462({structures:world.structures,shipCrashHistory462:world.shipCrashHistory462}).map(c=>{
+    const people=PSYCHIC_GENDER_LABEL_350[c.gender],title=`Émetteur psychique : ${PSYCHIC_LEVEL_LABEL_350[c.level]} (${people})`;
+    return {kind:'psychic-ship',title,summary:`${title} · depuis ${remainingTime(world.tick-Math.floor(c.landedAtCore/10))}`,
+      body:`Le fragment de vaisseau tombé sur la carte émet un bourdonnement psychique réglé sur les ${people} : leur humeur baisse tant qu’il tient debout, et l’émission s’intensifie avec le temps. Ses impulsions rendent aussi fous furieux les animaux proches. Détruisez le fragment, gardé par ses mécanoïdes, pour y mettre fin.`,
+      source:{structureId:c.partId,cell:c.cell}};
+  });
 }
 function remainingTime(ticks: number): string {
   const minutes = Math.ceil(Math.max(0, ticks) * 1440 / TICKS_PER_DAY);
@@ -51,11 +65,12 @@ export function weatherConditionInspection(world: WeatherWorld): WeatherConditio
   // Schema 350: psychic drone or soothe, shown like the other map conditions.
   const psychic=psychicActive350(world);
   if(psychic){const text=psychicConditionText350(psychic);conditions.push({kind:'psychic',title:text.title,summary:`${text.title} · reste ${remainingTime(Math.ceil(psychic.endCore/10)-world.tick)}`,body:text.body});}
+  conditions.push(...shipDroneConditions(world));
   return conditions;
 }
 
 export function weatherConditionLabel(world: WeatherWorld): string {
-  return [activeColdSnap(world) ? 'Vague de froid' : '', activeEclipse(world) ? 'Éclipse' : '',toxicFalloutActive294(world)?'Retombées toxiques':'',volcanicWinterActive310(world)?'Hiver volcanique':'',psychicActive350(world)?.kind==='drone'?'Bourdonnement psychique':psychicActive350(world)?'Apaisement psychique':''].filter(Boolean).join(' · ');
+  return [activeColdSnap(world) ? 'Vague de froid' : '', activeEclipse(world) ? 'Éclipse' : '',toxicFalloutActive294(world)?'Retombées toxiques':'',volcanicWinterActive310(world)?'Hiver volcanique':'',psychicActive350(world)?.kind==='drone'?'Bourdonnement psychique':psychicActive350(world)?'Apaisement psychique':'',shipDroneConditions(world).length?'Émetteur psychique':''].filter(Boolean).join(' · ');
 }
 
 /** Informational letters reuse the existing alerts; they issue no commands. */

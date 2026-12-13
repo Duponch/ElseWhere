@@ -19,7 +19,7 @@ import {shortCircuitInspection} from '../ui/short-circuit';
 import {peaceTalksFacts293} from '../ui/peace-talks-293';
 import {raidNotificationTargets} from '../ui/raids';
 import {startingArrivalPresentation} from '../ui/starting-arrival';
-import {knownNotificationTarget256, cellNotificationTarget, personNotificationTarget, actorNotificationTarget, type NotificationTarget} from '../ui/notification-focus';
+import {knownNotificationTarget256, cellNotificationTarget, objectNotificationTarget, personNotificationTarget, actorNotificationTarget, type NotificationTarget} from '../ui/notification-focus';
 import {coreAlertsStarted, type CoreAlertPriority} from '../ui/alert-priority';
 
 export type NativeDomainAlertAction =
@@ -27,7 +27,7 @@ export type NativeDomainAlertAction =
   | {kind: 'quests'; questId?: number; requestId?: number; siteId?: number}
   | {kind: 'trade'; traderId?: number}
   | {kind: 'orbital'; shipId?: number}
-  | {kind: 'site'; condition: 'starting-arrival' | 'heatwave' | 'cold-snap' | 'eclipse' | 'toxic-fallout' | 'volcanic-winter' | 'solar-flare' | 'flashstorm' | 'short-circuit' | 'psychic'}
+  | {kind: 'site'; condition: 'starting-arrival' | 'heatwave' | 'cold-snap' | 'eclipse' | 'toxic-fallout' | 'volcanic-winter' | 'solar-flare' | 'flashstorm' | 'short-circuit' | 'psychic' | 'psychic-ship'}
   | {kind: 'raid-focus'; raidId: number; mechanical: boolean};
 
 export interface NativeDomainAlert {
@@ -154,8 +154,9 @@ export function readNativeDomainAlerts(world: World, speed?: number): NativeDoma
       {kind: 'site', condition: 'heatwave'}, 'warning', people(suffering.map(pawn => pawn.id)));
   }
   for (const condition of weatherConditionInspection(world)) {
-    const targets = condition.kind === 'cold-snap' ? people(world.pawns.filter(pawn => pawn.state !== 'dead' && (pawn.health?.hypothermia ?? 0) > 0).map(pawn => pawn.id)) : [];
-    add(condition.kind, condition.summary, condition.title, condition.body, {kind: 'site', condition: condition.kind}, 'warning', targets);
+    const targets = condition.kind === 'cold-snap' ? people(world.pawns.filter(pawn => pawn.state !== 'dead' && (pawn.health?.hypothermia ?? 0) > 0).map(pawn => pawn.id))
+      : condition.source ? [objectNotificationTarget('structure', condition.source.structureId, condition.source.cell)] : [];
+    add(condition.source ? `${condition.kind}:${condition.source.structureId}` : condition.kind, condition.summary, condition.title, condition.body, {kind: 'site', condition: condition.kind}, 'warning', targets);
   }
   const solar = world.worldIncidents?.active, solarEnded = world.worldIncidents?.lastEndCore === undefined ? undefined : Math.floor(world.worldIncidents.lastEndCore / 10) + 1;
   if (solar || solarEnded !== undefined && world.tick >= solarEnded && world.tick - solarEnded < 600) {
