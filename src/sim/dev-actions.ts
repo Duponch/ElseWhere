@@ -16,7 +16,7 @@ import {planAnimalDeathExplosion256} from './animal-death-explosion-v256.ts';
 import {createAnimalMedicalRecord256} from './animal-clinical-age-v256.ts';
 import {medicalCivilTick271} from './suspended-human-clock-271.ts';
 import {finishMentalBreak} from './mental-state.ts';
-import {startSadWander,startFoodBinge,startTantrum,startBerserk,startMurderousRage,startAlcoholBinge265,startFireStartingSpree368,startTargetedTantrum,startBedroomTantrum,startSadisticRage,startMoodDrugBinge,startCatatonicBreak,startJailbreaker,startSlaughterer} from './mental-break.ts';
+import {startSadWander,startFoodBinge,startTantrum,startBerserk,startMurderousRage,startAlcoholBinge265,startFireStartingSpree368,startTargetedTantrum,startBedroomTantrum,startSadisticRage,startMoodDrugBinge,startCatatonicBreak,startJailbreaker,startSlaughterer,startCorpseObsession,startGiveUpExit,startRunWild} from './mental-break.ts';
 import {projectProgress,researchCost} from './research.ts';
 import {releaseAssignments} from './work-release.ts';
 import {otherCampaignMap} from './secondary-site-context.ts';
@@ -186,6 +186,9 @@ const MENTAL_STARTS:Readonly<Record<string,{label:string;start:(w:World,p:Pawn)=
   catatonic:{label:'Effondrement catatonique',start:startCatatonicBreak},
   jailbreaker:{label:'Incitation à l’évasion',start:startJailbreaker},
   slaughterer:{label:'Crise d’abattage',start:startSlaughterer},
+  'corpse-obsession':{label:'Obsession des cadavres',start:(w,p)=>startCorpseObsession(w,p)},
+  'give-up-exit':{label:'Abandon',start:startGiveUpExit},
+  'run-wild':{label:'Retour à l’état sauvage',start:startRunWild},
   'fire-starting-spree':{label:'Frénésie incendiaire (pyromanes)',start:startFireStartingSpree368},
 };
 

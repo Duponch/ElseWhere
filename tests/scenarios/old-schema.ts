@@ -22,6 +22,7 @@ import {SCHEMA_TANTRUMS} from '../../src/sim/tantrum-variants.ts';
 import {SCHEMA_BINGES_CATATONIA} from '../../src/sim/catatonic-state.ts';
 import {SCHEMA_GRUDGES} from '../../src/sim/grudge-rules.ts';
 import {SCHEMA_MALICIOUS} from '../../src/sim/malicious-state.ts';
+import {SCHEMA_REMAINING_BREAKS} from '../../src/sim/remaining-breaks-state.ts';
 import {medicalStatus} from '../../src/sim/injury-state.ts';
 import {SCHEMA_VERSION,type World} from '../../src/sim/types.ts';
 import {captureHumanOwners} from '../../src/sim/human-owners.ts';
@@ -330,6 +331,13 @@ function strip(value:unknown,version:number):void {
     if(kind!=='jailbreaker'&&kind!=='slaughterer')continue;
     delete mental!.crisis;p.path=[];
     if(kind==='slaughterer'&&(p.animalHandling as {kind?:unknown}|undefined)?.kind==='slaughter')delete p.animalHandling;
+    if(p.state==='moving'||p.state==='working')p.state='idle';
+  }
+  // Schema 608 (remaining-breaks-state): the corpse obsession and giving up.
+  if(version<SCHEMA_REMAINING_BREAKS&&Array.isArray(o.pawns))for(const p of o.pawns as Record<string,unknown>[]){
+    const mental=p?.mental as {crisis?:{kind?:unknown}}|undefined,kind=mental?.crisis?.kind;
+    if(kind!=='corpse-obsession'&&kind!=='give-up-exit')continue;
+    delete mental!.crisis;p.path=[];
     if(p.state==='moving'||p.state==='working')p.state='idle';
   }
   // Schema 574: Pawn_MindState's combat drug and harm clocks.

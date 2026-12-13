@@ -13,6 +13,8 @@ import { ERRORED_PATHER_WAIT_LOCAL_368,IGNITE_STANCE_MAX_CORE_368,isPyromaniac36
 import {bingeChemicals398,type BingeChemical398} from './withdrawal-binge-398.ts';
 import {SADISTIC_RAGE_MAX_HITS,isStructureTantrum,isTantrumVariant,isTantrumsSchema} from './tantrum-variants.ts';
 import {SLAUGHTER_MAX,isMaliciousKind,isMaliciousSchema} from './malicious-state.ts';
+import {GRAVE_OPEN_CORE,isRemainingBreakKind,isRemainingBreaksSchema} from './remaining-breaks-state.ts';
+import {isBurialContainer256} from './ancient-monument-runtime-256.ts';
 
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const integer=(v:unknown,lo:number,hi=Number.MAX_SAFE_INTEGER):v is number=>Number.isSafeInteger(v)&&Number(v)>=lo&&Number(v)<=hi;
@@ -29,6 +31,7 @@ export function validMentalShape(value:unknown,version:number,tick:number,width:
   if(c.kind==='fire-starting-spree'&&!isPyromaniac368(version))return false;
   if(isTantrumVariant(c.kind)&&!isTantrumsSchema(version))return false;
   if(isMaliciousKind(c.kind)&&!isMaliciousSchema(version))return false;
+  if(isRemainingBreakKind(c.kind)&&!isRemainingBreaksSchema(version))return false;
   const rules=MENTAL_CRISIS_CATALOG[c.kind as keyof typeof MENTAL_CRISIS_CATALOG];
   if(!integer(c.age,0,rules.maxCore+(c.kind==='murderous-rage'?19:-1))||c.age%30!==0||typeof c.waitUntil!=='number'||!Number.isFinite(c.waitUntil)||c.waitUntil<0||c.waitUntil>tick+(c.kind==='wander-own-room'?60:c.kind==='fire-starting-spree'?ERRORED_PATHER_WAIT_LOCAL_368:20.1)||!(c.target===null||object(c.target)&&keys(c.target,['x','z'])&&integer(c.target.x,0,width-1)&&integer(c.target.z,0,height-1)))return false;
   // Schema 362: a crisis not caused by mood carries `notMood362: true`.
@@ -65,6 +68,17 @@ export function validMentalShape(value:unknown,version:number,tick:number,width:
   if(c.kind==='slaughterer')return keys(c,[...base,'lastSlaughterCore','slaughtered'])&&core(c.lastSlaughterCore)&&integer(c.slaughtered,0,SLAUGHTER_MAX-1)
     &&(c.lastSlaughterCore===null)===(c.slaughtered===0);
   if(c.kind==='jailbreaker')return keys(c,[...base,'prisonerId'])&&(c.prisonerId===null||integer(c.prisonerId,1));
+  // Schema 608: the corpse obsession's haul job (its grave between the walk
+  // and the end of the digging, its drop cell while carrying), and the exit.
+  if(c.kind==='corpse-obsession'){
+    const cell=(v:unknown)=>object(v)&&keys(v,['x','z'])&&integer(v.x,0,width-1)&&integer(v.z,0,height-1);
+    return keys(c,[...base,'corpseId','hauled','phase','graveId','openCore','drop'])&&(c.corpseId===null||integer(c.corpseId,1))&&typeof c.hauled==='boolean'
+      &&(c.phase===null||['grave','dig','fetch','carry'].includes(String(c.phase)))&&(c.graveId===null||integer(c.graveId,1))
+      &&(c.openCore===null||integer(c.openCore,0,tick*10+GRAVE_OPEN_CORE))&&(c.drop===null||cell(c.drop))
+      &&(c.phase===null||c.corpseId!==null&&!c.hauled)&&(c.graveId!==null)===(c.phase==='grave'||c.phase==='dig')
+      &&(c.openCore!==null)===(c.phase==='dig')&&(c.drop!==null)===(c.phase==='carry')&&(c.phase!=='dig'||c.target===null);
+  }
+  if(c.kind==='give-up-exit')return keys(c,[...base,'exiting'])&&typeof c.exiting==='boolean'&&(!c.exiting||c.target!==null);
   return keys(c,base);
 }
 export function validMeleeThreatShape(value:unknown,version:number,tick:number,coreNow297?:number):boolean {
@@ -89,6 +103,15 @@ export function validateMental(world:World,version:number):string[] {
     // Jailbreaker and Slaughterer: colonistsOnly, prisonersCanDo false.
     if(isMaliciousKind(c.kind)&&(p.prisoner||p.visitor||p.podRescue||p.raid||!isColonist(p)))errors.push('Invalid malicious break owner.');
     if(c.kind==='jailbreaker'&&c.prisonerId!==null&&(c.prisonerId===p.id||c.prisonerId>=world.nextId))errors.push('Invalid jailbreak prisoner.');
+    // Schema 608: CorpseObsession is for colonists only, neither breaks for prisoners.
+    if(isRemainingBreakKind(c.kind)&&(p.prisoner||p.visitor||p.podRescue||p.raid||!isColonist(p)))errors.push('Invalid remaining break owner.');
+    if(c.kind==='corpse-obsession'){
+      const pile=c.corpseId===null?undefined:world.piles.find(i=>i.id===c.corpseId),grave=c.graveId===null?undefined:world.structures.find(s=>s.id===c.graveId);
+      if(c.corpseId!==null&&(c.corpseId===p.id||c.corpseId>=world.nextId))errors.push('Invalid obsession corpse identity.');
+      if(c.phase!==null&&(pile?.item!=='human-corpse'||!pile.humanCorpse
+        ||(c.phase==='grave'||c.phase==='dig')&&(!grave||!isBurialContainer256(grave.kind,version)||grave.grave?.corpseId!==pile.id||pile.owner.type!=='grave'||pile.owner.graveId!==grave.id)
+        ||c.phase==='fetch'&&pile.owner.type!=='ground'||c.phase==='carry'&&(pile.owner.type!=='pawn'||pile.owner.pawnId!==p.id)))errors.push('Invalid corpse obsession job.');
+    }
     // The slaughterer's own slaughter job keeps its route and working posture.
     const slaughtering=c.kind==='slaughterer'&&p.animalHandling?.kind==='slaughter';
     // Schema 368: a pyromaniac colonist's spree (colonistsOnly, prisonersCanDo false); its target is a thing.

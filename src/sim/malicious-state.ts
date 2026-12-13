@@ -27,6 +27,7 @@ export function slaughteredByCrisis(world:World,pawn:Pawn):void {
 }
 /** MentalStateDef.escapingPrisonersIgnore (LordJob_PrisonBreak.
  * ValidateAttackTarget): escaping prisoners leave these people alone. */
-const IGNORED_BY_ESCAPEES=new Set<string>(['jailbreaker','food-binge','sad-wander','wander-own-room']);
+// Schema 608 adds CorpseObsession and GiveUpExit (remaining-breaks-state).
+const IGNORED_BY_ESCAPEES=new Set<string>(['jailbreaker','food-binge','sad-wander','wander-own-room','corpse-obsession','give-up-exit']);
 export const escapingPrisonersIgnore=(world:World,target:Pawn):boolean=>
   isMaliciousSchema(world.schemaVersion)&&IGNORED_BY_ESCAPEES.has(target.mental?.crisis?.kind??'');

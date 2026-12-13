@@ -26,6 +26,8 @@ const descriptions:Readonly<Record<MentalCrisisKind,string>>={
   'sadistic-rage':'Refuse les ordres et frappe à mains nues les prisonniers de la colonie ; sept coups mettent fin à la crise.',
   jailbreaker:'Refuse les ordres et va pousser un prisonnier de la colonie à s’évader, puis se cache dans sa chambre.',
   slaughterer:'Refuse les ordres et abat les animaux de la colonie, au plus un par heure et demie ; le quatrième met fin à la crise.',
+  'corpse-obsession':'Refuse les ordres, déterre le corps le plus proche et l’expose sur une table ou juste à l’extérieur de la colonie, puis erre dans la colonie. Cherche encore nourriture et sommeil en cas de besoin extrême ; dormir met fin à la crise.',
+  'give-up-exit':'Refuse les ordres et marche vers le bord de la carte pour quitter la colonie pour de bon. L’arrêter avant son départ le retient.',
 };
 export interface MentalTargetView {type:'pawn'|'animal'|'structure';id:number;cell:Cell;label:string}
 export interface MentalCrisisView {
@@ -64,9 +66,16 @@ export function mentalCrisisView(world:World,pawn:Pawn,structureLabel?:(structur
     const structure=structureById(world,crisis.igniteId);
     if(structure)target={type:'structure',id:structure.id,cell:{x:structure.x,z:structure.z},label:structureLabel?.(structure)??`Bâtiment ${structure.id}`};
   }
+  // Schema 608: the grave being dug up.
+  if(kind==='corpse-obsession'&&crisis.graveId!==null){
+    const structure=structureById(world,crisis.graveId);
+    if(structure)target={type:'structure',id:structure.id,cell:{x:structure.x,z:structure.z},label:structureLabel?.(structure)??`Tombe ${structure.id}`};
+  }
   const aggressive=isAggressiveMentalCrisis(crisis);
+  const remaining=kind==='corpse-obsession'?{grave:'Va déterrer un corps.',dig:'Déterre un corps.',fetch:'Va chercher le corps.',carry:'Transporte le corps pour l’exposer.'}[crisis.phase??'grave']??'':'';
+  const leaving=kind==='give-up-exit'&&crisis.exiting?'Quitte la colonie.':'';
   const igniting=kind==='fire-starting-spree'?crisis.stanceCore!==null&&!crisis.cast?'Met le feu.':'':'';
-  const activity=igniting||(!aggressive?'':pawn.interruptedCargo?'Cargaison conservée : attend un dépôt sûr.':pawn.melee?.strike?'Récupère après sa frappe.':pawn.path.length||pawn.moveCooldown>0?'Se déplace.':'');
+  const activity=igniting||(kind==='corpse-obsession'&&crisis.phase!==null?remaining:'')||leaving||(!aggressive?'':pawn.interruptedCargo?'Cargaison conservée : attend un dépôt sûr.':pawn.melee?.strike?'Récupère après sa frappe.':pawn.path.length||pawn.moveCooldown>0?'Se déplace.':'');
   if(target&&!knownCell256(world,target.cell.z*world.width+target.cell.x))target=undefined;
   const chemical=kind==='drug-binge'?crisis.withdrawalBinge398?.chemical:undefined;
   const description=chemical&&chemical!=='alcohol'?'Cherche cette substance indépendamment de sa politique de drogues et refuse les ordres.':descriptions[kind];

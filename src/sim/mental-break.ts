@@ -40,6 +40,12 @@ import {addCatatonicBreakdown,catatonicBreakCanOccur} from './catatonic-breakdow
 import {reconcilePawnHealth} from './health.ts';
 import {maintainMaliciousBreak,maliciousAdmission,newMaliciousCrisis,processMaliciousBreak} from './malicious-breaks.ts';
 import {isMaliciousKind,isMaliciousSchema,type MaliciousKind} from './malicious-state.ts';
+import {RUN_WILD_LABEL,isRemainingBreakKind,isRemainingBreaksSchema,remainingBreakBeginText} from './remaining-breaks-state.ts';
+import {corpseObsessionAdmission,maintainCorpseObsession,newCorpseObsessionCrisis,processCorpseObsession} from './corpse-obsession.ts';
+import {giveUpExitCanOccur,giveUpExitWeight,newGiveUpExitCrisis,processGiveUpExit} from './give-up-exit.ts';
+import {prepareRunWild608,runWildCanOccur,runWildWeight,turnWild608} from './run-wild.ts';
+import {actors352,journalLetter352} from './letter-producers-352.ts';
+import type {MaterialPile} from './types.ts';
 
 /** Schema 347 tutorial (TutorSystem.TutorialMode): MentalBreakWorker.
  * BreakCanOccur and MentalStateHandler.TryStartMentalState refuse every
@@ -73,7 +79,9 @@ function commitBreak(world:World,pawn:Pawn,crisis:MentalCrisis,rng=world.rng,tra
   markHumanMentalThreat379(world,pawn);
   pawn.needCooldown=0;pawn.planCooldown=0;
   const chemical=crisis.kind==='drug-binge'?crisis.withdrawalBinge398?.chemical:undefined;
-  world.events.push({tick:world.tick,type:'need',message:`${pawn.name} commence ${crisis.kind==='food-binge'?'une frénésie alimentaire':crisis.kind==='sad-wander'?'une errance triste':`une ${mentalCrisisLabel(crisis.kind,chemical).toLowerCase()}`}.${reason?` Dernière cause : ${reason}.`:''}`});
+  // Schema 608: these breaks write Core's begin letter (adapted).
+  const cause=reason?` Dernière cause : ${reason}.`:'';
+  world.events.push({tick:world.tick,type:'need',message:isRemainingBreakKind(crisis.kind)?`${remainingBreakBeginText(crisis.kind,pawn.name)}${cause}`:`${pawn.name} commence ${crisis.kind==='food-binge'?'une frénésie alimentaire':crisis.kind==='sad-wander'?'une errance triste':`une ${mentalCrisisLabel(crisis.kind,chemical).toLowerCase()}`}.${cause}`});
   if(world.events.length>80)world.events.splice(0,world.events.length-80);
   mentalBreakLetter352(world,pawn,crisis.kind);
   return true;
@@ -134,6 +142,30 @@ function startMaliciousBreak(world:World,pawn:Pawn,kind:MaliciousKind,admitted=f
 }
 export const startJailbreaker=(world:World,pawn:Pawn):boolean=>startMaliciousBreak(world,pawn,'jailbreaker');
 export const startSlaughterer=(world:World,pawn:Pawn):boolean=>startMaliciousBreak(world,pawn,'slaughterer');
+/** CorpseObsession (corpse-obsession): the reason, then PostStart keeps the
+ * closest corpse to dig up found by StateCanOccur. */
+export function startCorpseObsession(world:World,pawn:Pawn,admitted?:MaterialPile):boolean {
+  if(!isRemainingBreaksSchema(world.schemaVersion)||moodFrozen(pawn))return false;
+  const corpse=admitted??corpseObsessionAdmission(world,pawn);if(!corpse)return false;
+  return commitBreak(world,pawn,newCorpseObsessionCrisis(world,corpse));
+}
+/** GiveUpExit (give-up-exit): the reason, no draw at start. */
+export function startGiveUpExit(world:World,pawn:Pawn):boolean {
+  if(!giveUpExitCanOccur(world,pawn)||moodFrozen(pawn))return false;
+  return commitBreak(world,pawn,newGiveUpExitCrisis(world));
+}
+/** RunWild (run-wild): no mental state. The work is released first (a
+ * refusal writes nothing), then the reason, the letter and the new kind. */
+export function startRunWild(world:World,pawn:Pawn):boolean {
+  if(!runWildCanOccur(world,pawn)||moodFrozen(pawn)||tutorialSparesMind347(world,pawn))return false;
+  if(!prepareRunWild608(world,pawn))return false;
+  const reason=drawBreakReason(world,pawn);
+  world.events.push({tick:world.tick,type:'need',message:`${remainingBreakBeginText('run-wild',pawn.name)}${reason?` Dernière cause : ${reason}.`:''}`});
+  if(world.events.length>80)world.events.splice(0,world.events.length-80);
+  journalLetter352(world,'negative',`${RUN_WILD_LABEL} : ${pawn.name}`,actors352([pawn.id]));
+  turnWild608(world,pawn);
+  return true;
+}
 export const startTantrum=(world:World,pawn:Pawn):boolean=>startAggressiveBreak(world,pawn,'tantrum');
 export const startBerserk=(world:World,pawn:Pawn):boolean=>startAggressiveBreak(world,pawn,'berserk');
 export const startMurderousRage=(world:World,pawn:Pawn):boolean=>startAggressiveBreak(world,pawn,'murderous-rage');
@@ -236,6 +268,7 @@ function updateMoodMentalBreak(world:World,pawn:Pawn,budget?:SearchBudget):void 
     if(m.crisis.kind==='berserk'&&m.crisis.scaria421)return;
     if(isMoodPoolCrisis350(m.crisis.kind)&&!maintainInsultingSpree350(world,pawn,budget))return;
     if(isMaliciousKind(m.crisis.kind)&&!maintainMaliciousBreak(world,pawn,budget)){interruptDraftWork(world,pawn);return;}
+    if(m.crisis.kind==='corpse-obsession'&&!maintainCorpseObsession(world,pawn,budget)){interruptDraftWork(world,pawn);return;}
     if((world.tick+pawn.id)%3===0) {
       m.crisis.age+=30;
       const rules=MENTAL_CRISIS_CATALOG[m.crisis.kind];
@@ -287,7 +320,7 @@ function updateMoodMentalBreak(world:World,pawn:Pawn,budget?:SearchBudget):void 
 /** Schema 350: the same decision with Core's complete mood pool, each
  * intensity in the MentalBreakDef order (mental-breaks-350). */
 function updateMoodPoolBreak350(world:World,pawn:Pawn,level:number,budget?:SearchBudget,clinical=false):void {
-  type Option={kind:MentalCrisisKind|'catatonic';weight:number;admission?:AggressiveCrisisAdmission;pool?:MoodPoolAdmission350;binge?:BingeCategory};
+  type Option={kind:MentalCrisisKind|'catatonic'|'run-wild';weight:number;admission?:AggressiveCrisisAdmission;pool?:MoodPoolAdmission350;binge?:BingeCategory;corpse?:MaterialPile};
   const binges=isDrugBingesSchema(world.schemaVersion);
   let options:Option[]=[];
   for(let intensity=level;intensity>=0;intensity--) {
@@ -307,11 +340,16 @@ function updateMoodPoolBreak350(world:World,pawn:Pawn,level:number,budget?:Searc
         const variant=tantrumVariantAdmission(world,pawn,kind,budget);if(variant===null)return;
         if(variant)options.push({kind,admission:variant,weight:MENTAL_CRISIS_CATALOG[kind].weight});
       }
+      // Schema 608: CorpseObsession closes the major breaks (corpse-obsession).
+      if(isRemainingBreaksSchema(world.schemaVersion)){
+        const corpse=corpseObsessionAdmission(world,pawn,budget);if(corpse===null)return;
+        if(corpse)options.push({kind:'corpse-obsession',weight:MENTAL_CRISIS_CATALOG['corpse-obsession'].weight,corpse});
+      }
     }else if(fireSpreeCanOccur368(world,pawn)){
       // Schema 368: Pyromaniac theOnlyAllowedMentalBreaks FireStartingSpree,
       // extreme: while it can occur, no other extreme break can.
       options.push({kind:'fire-starting-spree',weight:MENTAL_CRISIS_CATALOG['fire-starting-spree'].weight});
-    }else for(const kind of ['berserk','drug-binge','catatonic','jailbreaker','slaughterer','murderous-rage'] as const){
+    }else{for(const kind of ['berserk','drug-binge','catatonic','jailbreaker','slaughterer','murderous-rage'] as const){
       // Core order: Berserk, Binging_DrugExtreme, Catatonic, Jailbreaker,
       // Slaughterer, MurderousRage (drug-binges-mood, catatonic-breakdown,
       // malicious-breaks).
@@ -331,15 +369,28 @@ function updateMoodPoolBreak350(world:World,pawn:Pawn,level:number,budget?:Searc
       const admission=aggressiveCrisisAdmission(world,pawn,kind,budget);if(admission===null)return;
       if(admission)options.push({kind,admission,weight:MENTAL_CRISIS_CATALOG[kind].weight*(kind==='murderous-rage'?murderousRageWeight(admission.population):1)});
     }
+      // Schema 608: RunWild then GiveUpExit end the extreme breaks; a weight
+      // of zero (few colonists) still keeps the intensity, as in Core.
+      if(isRemainingBreaksSchema(world.schemaVersion)){
+        if(runWildCanOccur(world,pawn))options.push({kind:'run-wild',weight:runWildWeight(world)});
+        if(giveUpExitCanOccur(world,pawn))options.push({kind:'give-up-exit',weight:giveUpExitWeight(world)});
+      }
+    }
     if(options.length&&!clinical)break;
   }
   if(!options.length||!clinical&&healthRandom(world)>=150/(BREAK_MTB_DAYS[Math.max(0,level)]!*60000))return;
-  let roll=healthRandom(world)*options.reduce((sum,c)=>sum+c.weight,0);
-  const chosen=options.find(c=>(roll-=c.weight)<0)??options.at(-1)!;
+  // TryRandomElementByWeight: nothing when every weight is zero.
+  const total=options.reduce((sum,c)=>sum+c.weight,0);if(!(total>0))return;
+  let roll=healthRandom(world)*total,last:Option|undefined;
+  for(const option of options)if(option.weight>0)last=option;
+  const chosen=options.find(c=>(roll-=c.weight)<0)??last!;
   if(chosen.kind==='sad-wander'||chosen.kind==='food-binge')startMinorBreak(world,pawn,chosen.kind);
   else if(chosen.kind==='drug-binge'&&chosen.binge)startMoodDrugBinge(world,pawn,chosen.binge,budget,true);
   else if(chosen.kind==='drug-binge')startAlcoholBinge265(world,pawn,budget,true);
   else if(chosen.kind==='catatonic')startCatatonicBreak(world,pawn);
+  else if(chosen.kind==='corpse-obsession')startCorpseObsession(world,pawn,chosen.corpse);
+  else if(chosen.kind==='give-up-exit')startGiveUpExit(world,pawn);
+  else if(chosen.kind==='run-wild')startRunWild(world,pawn);
   else if(isMaliciousKind(chosen.kind))startMaliciousBreak(world,pawn,chosen.kind,true);
   else if(isMoodPoolCrisis350(chosen.kind))startMoodPoolBreak350(world,pawn,chosen.kind,chosen.pool);
   else if(chosen.kind==='fire-starting-spree')startFireStartingSpree368(world,pawn);
@@ -363,9 +414,13 @@ export function processMentalBreak(world:World,pawn:Pawn,context:NeedContext,can
   collapseFromExhaustion(world,pawn,context);
   if(moodFrozen(pawn)&&!crisisKeptAsleep350(pawn)){finishMentalBreak(world,pawn);return;}
   retryInterruptedCargo(world,pawn);
+  // Schema 608: giving up has no need of its own (exit, else wander); the
+  // corpse obsession's haul job comes before its needs.
+  if(crisis.kind==='give-up-exit'){if(processGiveUpExit(world,pawn,context,candidatesReach))return;}
+  else if(crisis.kind==='corpse-obsession'&&!pawn.interruptedCargo&&!pawn.need&&processCorpseObsession(world,pawn,context,candidatesReach))return;
   // Retained emergency cargo never doubles as an inventory. Walking may free a
   // legal drop; ordinary needs resume after the real deposit.
-  if(!pawn.interruptedCargo&&processNeeds(world,pawn,context)) {
+  if(crisis.kind!=='give-up-exit'&&!pawn.interruptedCargo&&processNeeds(world,pawn,context)) {
     // A depleted search budget can defer a need without starting it. Keep the
     // current wander route/target together until a real need replaces them.
     if(pawn.need){crisis.target=null;fireSpreeJobEnded368(pawn);}

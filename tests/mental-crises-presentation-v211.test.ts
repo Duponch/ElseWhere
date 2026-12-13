@@ -14,10 +14,11 @@ import { createMoodInspection, updateMoodInspection } from '../src/ui/mood-inspe
 import { crisisBuildings, mentalCrisesCamp } from './helpers/mental-crises-v211.ts';
 import { isTantrumVariant,type TantrumVariantKind } from '../src/sim/tantrum-variants.ts';
 import { isMaliciousKind,type MaliciousKind } from '../src/sim/malicious-state.ts';
+import { isRemainingBreakKind,type RemainingBreakKind } from '../src/sim/remaining-breaks-state.ts';
 import { animalCombatCamp } from './scenarios/animal-combat.ts';
 import { constructHumanConditionMind256,startHumanConfusion256 } from '../src/sim/human-condition-mind-256.ts';
 
-const starters:Record<Exclude<MentalCrisisKind,MoodPoolCrisisKind350|TantrumVariantKind|MaliciousKind>|'confused-wander',(world:World,pawn:Pawn)=>boolean>={
+const starters:Record<Exclude<MentalCrisisKind,MoodPoolCrisisKind350|TantrumVariantKind|MaliciousKind|RemainingBreakKind>|'confused-wander',(world:World,pawn:Pawn)=>boolean>={
   'sad-wander':startSadWander,'food-binge':startFoodBinge,tantrum:startTantrum,berserk:startBerserk,'murderous-rage':startMurderousRage,
   'drug-binge':(world,pawn)=>{addMaterial(world,'beer',1,{type:'ground',x:pawn.x+1,z:pawn.z},'beer');return startAlcoholBinge265(world,pawn);},
   // Schema 368: only a pyromaniac starts it.
@@ -26,9 +27,10 @@ const starters:Record<Exclude<MentalCrisisKind,MoodPoolCrisisKind350|TantrumVari
 };
 // The schema 350 breaks have their own presentation checks (mood-pool-350.test.ts),
 // the tantrum variants theirs (tantrum-variants.test.ts), the malicious
-// breaks theirs (malicious-breaks.test.ts).
+// breaks theirs (malicious-breaks.test.ts), the schema 608 breaks theirs
+// (remaining-breaks-608.test.ts).
 const kinds=(Object.keys(MENTAL_CRISIS_CATALOG) as (MentalCrisisKind|'confused-wander')[])
-  .filter((k):k is keyof typeof starters=>k==='confused-wander'||!isMoodPoolCrisis350(k)&&!isTantrumVariant(k)&&!isMaliciousKind(k));
+  .filter((k):k is keyof typeof starters=>k==='confused-wander'||!isMoodPoolCrisis350(k)&&!isTantrumVariant(k)&&!isMaliciousKind(k)&&!isRemainingBreakKind(k));
 function camp(){const world=mentalCrisesCamp();crisisBuildings(world);return world;}
 
 /** DOM double only for projection and focusability. Real keyboard delivery,

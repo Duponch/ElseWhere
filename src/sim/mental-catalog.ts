@@ -1,6 +1,6 @@
 import type {BingeChemical398} from './withdrawal-binge-398.ts';
 
-export type MentalCrisisKind='sad-wander'|'food-binge'|'drug-binge'|'tantrum'|'berserk'|'murderous-rage'|'psychotic-wander'|'wander-own-room'|'insulting-spree'|'targeted-insulting-spree'|'fire-starting-spree'|'targeted-tantrum'|'bedroom-tantrum'|'sadistic-rage'|'jailbreaker'|'slaughterer';
+export type MentalCrisisKind='sad-wander'|'food-binge'|'drug-binge'|'tantrum'|'berserk'|'murderous-rage'|'psychotic-wander'|'wander-own-room'|'insulting-spree'|'targeted-insulting-spree'|'fire-starting-spree'|'targeted-tantrum'|'bedroom-tantrum'|'sadistic-rage'|'jailbreaker'|'slaughterer'|'corpse-obsession'|'give-up-exit';
 export const MENTAL_CRISIS_CATALOG={
   'confused-wander':{label:'Errance confuse',intensity:0,weight:0,minCore:3500,maxCore:120000,recoveryMtb:.2},
   'sad-wander':{label:'Errance triste',intensity:0,weight:.5,minCore:40000,maxCore:60000,recoveryMtb:.166},
@@ -25,6 +25,11 @@ export const MENTAL_CRISIS_CATALOG={
   // Slaughterer), see malicious-breaks.
   jailbreaker:{label:'Incitation à l’évasion',intensity:2,weight:1,minCore:60000,maxCore:60000,recoveryMtb:.3},
   slaughterer:{label:'Crise d’abattage',intensity:2,weight:.75,minCore:8000,maxCore:12000,recoveryMtb:.033},
+  // Schema 608 (MentalStates_Mood.xml CorpseObsession, major, and
+  // GiveUpExit, extreme, whose weight is multiplied by its population curve;
+  // GiveUpExit has no maximum duration), see remaining-breaks-state.
+  'corpse-obsession':{label:'Obsession des cadavres',intensity:1,weight:.4,minCore:50000,maxCore:70000,recoveryMtb:.166},
+  'give-up-exit':{label:'Abandon',intensity:2,weight:1,minCore:10000,maxCore:99999999,recoveryMtb:.3},
 } as const;
 const bingeLabels398:Record<BingeChemical398,string>={
   alcohol:'Frénésie alcoolique',ambrosia:'Frénésie d’ambroisie','go-juice':'Frénésie de go-juice',

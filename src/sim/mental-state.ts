@@ -4,6 +4,7 @@ import { mentalCrisisLabel } from './mental-catalog.ts';
 import { cancelMelee } from './melee-state.ts';
 import { torturedArtistRecovery362 } from './tortured-artist-362.ts';
 import {isColonist} from './affiliation.ts';
+import {isRemainingBreakKind,remainingBreakRecoveryText,type CorpseObsessionFields608,type GiveUpExitFields608} from './remaining-breaks-state.ts';
 
 interface CrisisBase { age:number;target:Cell|null;waitUntil:number;
   /** Schema 362: not caused by mood (a trait's random state, an addiction's
@@ -41,7 +42,12 @@ export type FireSpreeCrisis368=CrisisBase&{kind:'fire-starting-spree';igniteId:n
 export type MaliciousCrisis=
   | (CrisisBase&{kind:'slaughterer';lastSlaughterCore:number|null;slaughtered:number})
   | (CrisisBase&{kind:'jailbreaker';prisonerId:number|null});
-export type MentalCrisis=(CrisisBase&{kind:'confused-wander'})|(CrisisBase&{kind:'sad-wander'})|(CrisisBase&{kind:'food-binge'})|(CrisisBase&{kind:'drug-binge';withdrawalBinge398?:import('./withdrawal-binge-398.ts').WithdrawalBinge398})|AggressiveCrisis|MoodPoolCrisis350|FireSpreeCrisis368|MaliciousCrisis;
+/** Schema 608 (remaining-breaks-state): the corpse obsession's haul job and
+ * the colonist who gives up and walks to its exit spot. */
+export type RemainingBreakCrisis608=
+  | (CrisisBase&{kind:'corpse-obsession'}&CorpseObsessionFields608)
+  | (CrisisBase&{kind:'give-up-exit'}&GiveUpExitFields608);
+export type MentalCrisis=(CrisisBase&{kind:'confused-wander'})|(CrisisBase&{kind:'sad-wander'})|(CrisisBase&{kind:'food-binge'})|(CrisisBase&{kind:'drug-binge';withdrawalBinge398?:import('./withdrawal-binge-398.ts').WithdrawalBinge398})|AggressiveCrisis|MoodPoolCrisis350|FireSpreeCrisis368|MaliciousCrisis|RemainingBreakCrisis608;
 /** Tantrum, berserk and murderous rage: the crises that target by violence. */
 export const isAggressiveMentalCrisis=(c:MentalCrisis):c is AggressiveCrisis=>c.kind==='tantrum'||c.kind==='berserk'||c.kind==='murderous-rage'||c.kind==='targeted-tantrum'||c.kind==='bedroom-tantrum'||c.kind==='sadistic-rage';
 
@@ -85,6 +91,9 @@ export function finishMentalBreak(world:World,pawn:Pawn,reward=true):void {
   if(kind==='confused-wander'){delete m.crisis;pawn.path=[];pawn.planCooldown=0;pawn.needCooldown=0;if(!['dead','downed','sleeping'].includes(pawn.state))pawn.state=pawn.moveCooldown>0||(pawn.motion?.end??0)>world.tick?'moving':'idle';return;}
   if(pawn.melee?.order?.auto==='mental')cancelMelee(pawn);
   const moodCaused=!m.crisis.notMood362;
+  // Schema 608: a corpse still carried at the end of the obsession is dropped
+  // by the interrupted-cargo retry, as any job's carried thing.
+  if(kind==='corpse-obsession'&&world.piles.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===pawn.id))pawn.interruptedCargo=true;
   delete m.crisis;pawn.path=[];if(!pawn.need&&pawn.state!=='downed'&&pawn.state!=='dead')pawn.state='idle';pawn.planCooldown=0;pawn.needCooldown=0;
   m.cooldown=1500;
   if(reward) {
@@ -96,7 +105,7 @@ export function finishMentalBreak(world:World,pawn:Pawn,reward=true):void {
       m.catharsis.push(world.tick+CATHARSIS_DURATION);
       torturedArtistRecovery362(world,pawn);
     }
-    world.events.push({tick:world.tick,type:'need',message:kind==='food-binge'?`${pawn.name} cesse sa frénésie alimentaire.`:kind==='sad-wander'?`${pawn.name} sort de son errance triste.`:`${pawn.name} retrouve son calme (${mentalCrisisLabel(kind,chemical).toLowerCase()}).`});
+    world.events.push({tick:world.tick,type:'need',message:kind==='food-binge'?`${pawn.name} cesse sa frénésie alimentaire.`:kind==='sad-wander'?`${pawn.name} sort de son errance triste.`:isRemainingBreakKind(kind)?remainingBreakRecoveryText(kind,pawn.name):`${pawn.name} retrouve son calme (${mentalCrisisLabel(kind,chemical).toLowerCase()}).`});
     if(world.events.length>80)world.events.splice(0,world.events.length-80);
   }
   if(temporaryTracker)delete pawn.mental;

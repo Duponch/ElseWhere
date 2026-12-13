@@ -140,8 +140,9 @@ function retargetOrRecover350(w:World,p:Pawn,c:Extract<MentalCrisis,{kind:'targe
  * only after insulting its target once, a slaughterer after one slaughter
  * (MentalState_SlaughterThing, malicious-breaks). */
 export const crisisCanEndEarly350=(c:MentalCrisis):boolean=>(c.kind!=='targeted-insulting-spree'||c.insulted)&&(c.kind!=='slaughterer'||c.lastSlaughterCore!==null);
-/** Wander_Psychotic lacks recoverFromSleep: an ordinary sleep keeps it. */
-export const crisisKeptAsleep350=(p:Pawn):boolean=>p.mental?.crisis?.kind==='psychotic-wander'&&p.state==='sleeping'&&!p.medicalSleep&&pawnBody(p).canBeAwake;
+/** Wander_Psychotic and GiveUpExit (schema 608) lack recoverFromSleep: an
+ * ordinary sleep keeps them. */
+export const crisisKeptAsleep350=(p:Pawn):boolean=>(p.mental?.crisis?.kind==='psychotic-wander'||p.mental?.crisis?.kind==='give-up-exit')&&p.state==='sleeping'&&!p.medicalSleep&&pawnBody(p).canBeAwake;
 /** JobGiver_InsultingSpree and JobDriver_Insult: go to the target, wait 1 200
  * ticks after the last insult and 120 after the last interaction, then insult
  * from a good social position within 3 cells. False when there is no target

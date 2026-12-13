@@ -78,14 +78,15 @@ test('the extreme pool draws the drug binge and catatonia between berserk and mu
   const copy=deserializeWorld(base),q=copy.pawns.find(x=>x.id===p.id)!;
   const m=mentalState(q);m.below=[2100,2100,2100];m.cooldown=0;q.mood=1;copy.rng=seed;
   updateMentalBreak(copy,q);
-  const kind=q.mental?.crisis?.kind??(q.health?.catatonic600!==undefined?'catatonic':'none');
+  const kind=q.mental?.crisis?.kind??(q.health?.catatonic600!==undefined?'catatonic':q.wildMan470?'run-wild':'none');
   counts.set(kind,(counts.get(kind)??0)+1);
  }
- // Berserk 1, Binging_DrugExtreme 1, Catatonic 1, MurderousRage 1×0.28 (3 colonists).
- expect([...counts.keys()].sort()).toEqual(['berserk','catatonic','drug-binge','murderous-rage']);
+ // Berserk 1, Binging_DrugExtreme 1, Catatonic 1, MurderousRage 1×0.28, RunWild 0.5×0.28 (3 colonists, schema 608).
+ expect([...counts.keys()].sort()).toEqual(['berserk','catatonic','drug-binge','murderous-rage','run-wild']);
  const share=(k:string)=>counts.get(k)!/seeds.length;
  for(const k of ['berserk','catatonic','drug-binge'])expect(share(k)).toBeGreaterThan(.24),expect(share(k)).toBeLessThan(.37);
  expect(share('murderous-rage')).toBeGreaterThan(.04);expect(share('murderous-rage')).toBeLessThan(.15);
+ expect(share('run-wild')).toBeGreaterThan(.01);expect(share('run-wild')).toBeLessThan(.09);
 });
 
 test('a mood binge names its Social drug, ingests it, saves exactly and recovers with catharsis',()=>{
