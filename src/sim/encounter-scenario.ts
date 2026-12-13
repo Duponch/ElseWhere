@@ -33,4 +33,5 @@ export function setupEncounter(world:World):void {
   const weapon=world.piles.find(p=>p.item==='revolver'&&p.owner.type==='ground');
   if(weapon)assignPileOwner(weapon,{type:'equipment',pawnId:leader.id});
   world.events.push({tick:0,type:'command',message:`Rencontre armée : hostile en ${site.x}, ${site.z}. ${leader.name} porte le revolver. Préparez soins et couchages : l’adversaire approche les cibles visibles, cherche une position de tir et riposte au contact.`});
+  if(world.events.length>80)world.events.splice(0,world.events.length-80);
 }

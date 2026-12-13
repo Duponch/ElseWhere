@@ -257,6 +257,7 @@ export function advanceMinifiedTrees(w:World):void {
     if(plan&&commitTreeExpiry(host,plan)){
       releaseLostTreeCarrier(w,ref.pile);treeExpiryDomains.delete(w);
       w.events.push({tick:w.tick,type:'job',message:pending?'Les restes de l’arbre mort ont été déposés.':'Un arbre deracine est mort; ses restes sont conserves.'});
+      if(w.events.length>80)w.events.splice(0,w.events.length-80);
     }else if(w.schemaVersion>=236){
       if(pending)markPileContentWrite379(ref.pile).plantPack={...ref.pile.plantPack,pendingExpiry:{quantity:pending.quantity,retryAt:w.tick+20}};
       else {

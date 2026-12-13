@@ -80,7 +80,7 @@ export function exitBanishedPawn378(w:World,p:Pawn):boolean {
   combat.commit();notifyBillWorkerUnavailable283(w,p.id);cancelWorldPawnGC256(state);state.owners.push(outcome);commitNativeWorldPawnOrder256(state,nativeBefore,staged.nativeOrder);root.rng=random.rng;
  }
  w.pawns=w.pawns.filter(other=>other!==p);w.piles=filterPileEntries(w.piles,i=>!items.includes(i));w.packed=w.packed.filter(i=>!packed.includes(i));
- w.events.push({tick:w.tick,type:'command',message:`${p.name} quitte la carte avec ses vêtements, son équipement et son inventaire.`});return true;
+ w.events.push({tick:w.tick,type:'command',message:`${p.name} quitte la carte avec ses vêtements, son équipement et son inventaire.`});if(w.events.length>80)w.events.splice(0,w.events.length-80);return true;
 }
 export function finalizeBanishedDepartures378(w:World):void {
  if(Number(w.schemaVersion)<378)return;

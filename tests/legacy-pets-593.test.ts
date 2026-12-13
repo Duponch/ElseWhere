@@ -60,7 +60,7 @@ test('the Core values of the two species: skill 8, 7.5 days, only the fox is tra
 
 test('each species is fed with its own Core foods, for as long as Core feeds it',()=>{
  const w=camp('red-fox').w,foods=['berries','raw-fungus','kibble','hare-meat','hay','hops','simple-meal','milk'] as const;
- const list=(species:WildAnimal['species'],rule:typeof handlingFoodAllowed,version=593)=>foods.filter(item=>rule({...w,schemaVersion:version as 593},item,{species} as WildAnimal));
+ const list=(species:WildAnimal['species'],rule:typeof handlingFoodAllowed,version=593)=>foods.filter(item=>rule({...w,schemaVersion:version as typeof w.schemaVersion},item,{species} as WildAnimal));
  expect(list('red-fox',handlingFoodCollectable)).toEqual(['kibble','hare-meat']);
  expect(list('snow-hare',handlingFoodCollectable)).toEqual(['berries','raw-fungus','kibble']);
  expect(list('snow-hare',handlingFoodAllowed)).toEqual(['berries','raw-fungus','kibble','hay','hops']);

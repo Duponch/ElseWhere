@@ -75,9 +75,13 @@ describe('Core animal rules added at 407',()=>{
     expect(checkAnimalMiscarriage407(world,doe,random)).toBe(false);
     expect(random.rng).toBe(1);
     doe.health.malnutrition++;
+    // A full log keeps its last 80 entries (an 81st blocked the save, siege of Yes).
+    world.events.length=0;for(let i=0;i<80;i++)world.events.push({tick:world.tick,type:'job',message:`entrée ${i}`});
     expect(checkAnimalMiscarriage407(world,doe,random)).toBe(true);
     expect(doe.pregnancy).toBeUndefined();
     expect(world.events.at(-1)?.message).toContain('famine');
+    expect(world.events).toHaveLength(80);
+    expect(world.events[0]!.message).toBe('entrée 1');
   });
 
   it('admits two unreserved approaches to the same adult female only from 407',()=>{

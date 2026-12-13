@@ -12,6 +12,8 @@ import {markCorpseWornApparel284} from './apparel-provenance-284.ts';
 import {newWeaponState} from './equipment-rules.ts';
 import {createMedicalRecord,addResolvedInjury,medicalStatus,partMissing} from './injury-state.ts';
 import {SCHEMA_591} from './schema-591.ts';
+import {SCHEMA_594} from './schema-594.ts';
+import {halfEatenBites594} from './ancient-half-eaten-594.ts';
 import {equipAncientHuman591} from './ancient-soldier-birth-591.ts';
 import {HP_UNIT} from './injury-rules.ts';
 import {unpublishedAncientGeneration256,ancientGenerationCellConflict256} from './ancient-generation-frontier-256.ts';
@@ -97,7 +99,9 @@ export function prepareFunctionalAncientHuman256(input:{id:number;nextId:number;
  }
  const shadow:Pawn|undefined=core591?{...p,health:historical??createMedicalRecord(tick)}:undefined;
  if(kind==='ancient-incapped'||kind==='ancient-half-eaten'||slave){
-  if(shadow){injuredProfile(shadow,random);downAncientHuman591(p,ancientDamageRandom591(seed),tick);}
+  // Schema 594: the half-eaten takes Core's bites (GenerateHalfEatenAncient)
+  // instead of DamageUntilDowned, on its own stream.
+  if(shadow){injuredProfile(shadow,random);if(kind==='ancient-half-eaten'&&(input.version??256)>=SCHEMA_594)halfEatenBites594(p,items,ancientDamageRandom591((seed^0x0594b17e)>>>0),tick);else downAncientHuman591(p,ancientDamageRandom591(seed),tick);}
   else {p.health??=createMedicalRecord(tick);injuredProfile(p,random);}
  }
  // The actual tomb loot choices remain ordinary real possessions, independent

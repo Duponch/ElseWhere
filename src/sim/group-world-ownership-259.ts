@@ -89,7 +89,8 @@ export function transferOwnerlessCaravan259(w:World,g:AwayGroup,animalPersonalTi
   const births:WorldPawnBirth569[]=[],notices:string[]=[];
   for(const row of rows)if(row.mode==='active'&&row.clockCore+10===now){const paid=payEnteringWorldPawnInterval569(row,now,root,w.schemaVersion,births,notices);if(!paid.ok)throw Error(paid.reason);}
   passWorldPawnBirths569(root,state,births);
-  for(const message of notices)root.worldGroups?.events.push({tick:root.tick,type:'need',message});
+  const log=root.worldGroups?.events;
+  if(log){for(const message of notices)log.push({tick:root.tick,type:'need',message});if(log.length>80)log.splice(0,log.length-80);}
  }
  g.members=[];g.items=[];delete g.packed;if(g.animalOwners){g.animalOwners.members=[];g.animalOwners.origins=[];g.animalOwners.order=[];}delete w.group;return true;
 }

@@ -34,6 +34,8 @@ export function checkAnimalMiscarriage407(world:World,animal:WildAnimal,random:{
   const cause=animalMiscarriageCause407(animal,world.tick*10,()=>healthRandom(random));
   if(!cause)return false;
   delete animal.pregnancy;
-  if(animal.domestic)world.events.push({tick:world.tick,type:'need',message:`Fausse couche (${actualAnimalProfile256(animal).label}) liée ${cause==='starvation'?'à la famine':'aux blessures'}.`});
+  // The log keeps its last 80 entries, like every other notice (an 81st one
+  // made the save refused until the next notice cut it).
+  if(animal.domestic){world.events.push({tick:world.tick,type:'need',message:`Fausse couche (${actualAnimalProfile256(animal).label}) liée ${cause==='starvation'?'à la famine':'aux blessures'}.`});if(world.events.length>80)world.events.splice(0,world.events.length-80);}
   return true;
 }

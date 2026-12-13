@@ -122,7 +122,9 @@ test('the incapped, the half-eaten and the slaves are downed or dead on the real
  let dead=0;
  for(let seed=1;seed<=120;seed++){
   for(const contents of ['ancient-incapped','ancient-half-eaten','slave'] as const){
-   const {pawn:p,items}=born(contents,seed*15485863);
+   // From 594 the half-eaten takes Core's bites instead (naissances-passages-594).
+   const version=contents==='ancient-half-eaten'?Math.min(V,593):V;
+   const {pawn:p,items}=born(contents,seed*15485863,version);
    expect(validatePawnHealthRecord(p,{schemaVersion:V,tick:3000,width:250,height:250})).toEqual([]);
    const status=medicalStatus(p.health!);
    expect(p.state).toBe(status==='dead'?'dead':'downed');

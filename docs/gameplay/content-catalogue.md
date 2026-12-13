@@ -323,6 +323,8 @@ La désinstallation produit un meuble emballé conservant l'identité et les PV 
 
 **Usage ajouté au schéma 593 :** le renard roux (`red-fox`) et le lièvre des neiges (`snow-hare`) s'apprivoisent, s'entretiennent et, pour le renard, se dressent (obéissance et attaque). Aucun nouvel objet. [Note](../development/compagnons-anciens-593-20261213.md).
 
+**Usages ajoutés au schéma 594 :** les visiteurs et marchands sans vivres mangent la nourriture de la colonie, interdite comprise ; le demi-dévoré des caissons anciens porte les morsures de Core ; les personnes proposées par une offre naissent avec les âges de leur type. Aucun nouvel objet. [Note](../development/naissances-passages-594-20261213.md).
+
 **Usage ajouté V105 :** les deux familles de sculptures existantes deviennent vendables puis rachetables auprès du petit marchand. Aucun nouveau modèle d’objet ni variante comptée comme création de contenu. Identité, matière, qualité et auteur conservés ; autres meubles minifiés exclus. [Contrat](../development/colony-economy.md).
 
 **V104 — objets réellement obtenables :** `art-bench` (atelier manuel 3×1, bois/acier), `unfinished-sculpture` (ouvrage individuel), `small-sculpture` et `large-sculpture` (50/100 unités d’une matière, qualité et auteur conservés). Sept matières donnent quatorze combinaisons de recettes, pas quatorze modèles ni quatorze nouveaux systèmes. Matières : bois, acier, cinq blocs existants ; acquisition par collecte, extraction et taille déjà jouables. Usage : fabrication → transport → installation → beauté/richesse de pièce. La vente des paquets a été ajoutée ultérieurement en V105. [Contrat](../development/art.md), [référence](../research/art-reference-v104.md).

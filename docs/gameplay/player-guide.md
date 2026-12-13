@@ -1462,6 +1462,8 @@ Les visiteurs sont neutres et ne sont pas des colons : leurs possessions ne gonf
 
 Une ancienne colonie garde son calendrier : **Activer les visites → Autoriser les prochaines visites** les introduit à partir de maintenant. Les nouvelles parties Atterrissage forcé les activent au départ. Tous les visiteurs ne sont pas marchands ; les passants poursuivent leur traversée. La reconnaissance individuelle V182 ouvre un court aller-retour sans destination commerciale ; caravanes de gros, commerce orbital, autres expéditions et diplomatie complète restent absents. [Commerce](../development/trade.md), [visiteurs](../development/visitors.md), [prix et limites](../research/trade-reference-v88.md).
 
+**Repas des visiteurs (schéma 594).** Visiteurs et marchands mangent d’abord les vivres qu’ils apportent. Quand ils n’en ont plus et ont faim, ils prennent la nourriture de la colonie, même interdite : vos marques d’interdiction ne valent que pour vos colons, comme dans RimWorld. Un colon en crise mentale les ignore aussi.
+
 
 **V87 validée dans son périmètre : saisons, réserves, énergie variable et incendies.** Les nouvelles colonies suivent le climat tempéré de référence. Les anciennes conservent leurs règles ; **Menu → Activer les saisons** adopte le nouveau climat à partir de l’état courant, sans refaire la carte ni vieillir rétroactivement les plantes. [Contrat climatique](../development/site-climate.md), [énergie et météo](../development/wind-heater.md), [preuves et limites](../history/validation-environment-v87.md).
 

@@ -2,7 +2,8 @@ import { ADULTHOODS, BACKGROUND_ADULT_MIN_TICKS, BACKGROUND_SKILL_IDS, CHILDHOOD
 import { CORE_KIND_BACKSTORY_370,applyCoreBackstoryBody370,backstoryFiltersFor370,backstoryStream370,birthFactionDef370,drawAdmittedCoreBackground370,isBackstories370,pawnFactionDef370,type CoreBirth370 } from './core-backstory-draw-370.ts';
 import { initialHumanAge, initialHumanAilments, type HumanAge } from './human-age.ts';
 import { createMedicalRecord } from './injury-state.ts';
-import { applyCoreKindAge591 } from './core-kind-age-591.ts';
+import { applyCoreKindAge591,coreKindHumanAge591 } from './core-kind-age-591.ts';
+import { SCHEMA_594 } from './schema-594.ts';
 import { startingSkills, type PawnSkills } from './skills.ts';
 import { coreSkillBirth372 } from './skill-generation-372.ts';
 export { validOfferedBackground } from './background-save.ts';
@@ -94,9 +95,12 @@ export function offeredBackground(seed:number,identity:number):Required<OfferedB
  * same age as before). An offered joiner's faction is not the player's: its
  * bio reads a random non-colony humanlike faction, as PawnGenerator does for
  * a request without one. Below 370, `offeredBackground`. */
-export function offeredBornBackground(w:{readonly schemaVersion:number;readonly worldFactions?:World['worldFactions']},seed:number,identity:number,core:CoreBirth370):Required<OfferedBackground> {
+export function offeredBornBackground(w:{readonly schemaVersion:number;readonly worldFactions?:World['worldFactions'];readonly tick?:number},seed:number,identity:number,core:CoreBirth370):Required<OfferedBackground> {
   if(!isBackstories370(w.schemaVersion))return offeredBackground(seed,identity);
-  const age=initialHumanAge(seed,identity),draw=backstoryStream370(seed,identity),faction=birthFactionDef370(w,draw,core.faction,undefined);
+  // Schema 594: the offered person's kind (Villager, SpaceRefugee) sets its
+  // Core age bounds and cryptosleep years, before the backstories.
+  const initial=initialHumanAge(seed,identity),kindAge=w.schemaVersion>=SCHEMA_594?coreKindHumanAge591(initial,seed,identity,core.kind,w.tick??0,core.certainlyCryptosleep591===true):undefined;
+  const age=kindAge?.age??initial,draw=backstoryStream370(seed,identity),faction=birthFactionDef370(w,draw,core.faction,undefined);
   const kind=core.kind!==undefined&&Object.hasOwn(CORE_KIND_BACKSTORY_370,core.kind)?CORE_KIND_BACKSTORY_370[core.kind]:undefined;
   return {age,background:drawAdmittedCoreBackground370(draw,age.biologicalTicks,backstoryFiltersFor370(core.kind,faction),{violent:core.violent??false,...kind?.requiredWorkTags?{requiredWorkTags:kind.requiredWorkTags}:{}})};
 }

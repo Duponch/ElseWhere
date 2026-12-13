@@ -1,4 +1,5 @@
 import {selfFoodPermission299} from './human-ingestion-clock299.ts';
+import { SCHEMA_594 } from './schema-594.ts';
 import {eggAllowedForPlayer256} from './animal-egg-permission-v256.ts';
 import { capturePrisonTopology,hasPrisonBedMark379,prisonRoom,prisonerAllowedCell } from './prison-space.ts';
 import type { RoomTopology } from './room-topology.ts';
@@ -9,7 +10,9 @@ import {terrainJournalReadOwner,terrainReadScope} from './terrain-read-scope.ts'
 
 /** A captive chooses food already inside their room without the warden's diet
  * restriction. Free colonists leave that room's food for its residents. */
-export const selfAllowedFood=(world:World,pawn:Pawn)=>pawn.prisoner?FOOD_ITEMS:allowedFood(world,pawn);
+/** Schema 594: a visitor or trader has no food policy (Core gives one only to
+ * the player's people), like a prisoner. */
+export const selfAllowedFood=(world:World,pawn:Pawn)=>pawn.prisoner||world.schemaVersion>=SCHEMA_594&&pawn.visitor?FOOD_ITEMS:allowedFood(world,pawn);
 export function prisonFood(world:World,pile:MaterialPile,topology?:RoomTopology):boolean {
   return pile.kind==='food'&&pile.owner.type==='ground'&&hasPrisonBedMark379(world)&&!!prisonRoom(world,pile.owner,topology);
 }

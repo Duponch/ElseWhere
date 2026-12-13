@@ -58,7 +58,9 @@ test('freshness follows split cargo and weighted merges; last-tick ingestion can
   expect(p.hunger).toBeLessThanOrEqual(hunger);expect(p.need).toBeNull();expect(w.stock.food).toBe(remaining);
   expect(w.spoiled.berries).toBe(meal.quantity);expect(foodAccount(w)).toBe(prior);
   expect(w.events.filter(e=>e.tick===w.tick&&e.message.includes('a mangé'))).toEqual([]);
-});
+// Each tick reloads the save, and every load revalidates the whole world:
+// about 40 s on schemas 592 to 594, past the 30 s default.
+},120_000);
 
 test('recipe expiry releases remote, placed, held and output references; blocked drops preserve surviving cargo across save/load',()=>{
   for(const phase of ['source','held','work','output','blocked'] as const) {

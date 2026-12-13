@@ -1,5 +1,5 @@
 import {SCHEMA_591} from './schema-591.ts';
-import {HUMAN_YEAR_TICKS,biologicalYears,boundedHumanAge591,initialHumanAilments} from './human-age.ts';
+import {HUMAN_YEAR_TICKS,biologicalYears,boundedHumanAge591,initialHumanAilments,type HumanAge} from './human-age.ts';
 import {INITIAL_CALENDAR_YEAR_256} from './initial-calendar-256.ts';
 import {createMedicalRecord} from './injury-state.ts';
 import type {Pawn} from './types.ts';
@@ -40,25 +40,30 @@ const hash=(seed:number,id:number,salt:number):number=>{
  * 99 years); Core's human curve also admits 14 to 17 years. */
 export function applyCoreKindAge591(w:{readonly schemaVersion:number;readonly tick?:number},pawn:Pawn,seed:number,kind:string|undefined,certainlyCryptosleep=false):void {
  if(w.schemaVersion<SCHEMA_591||!pawn.age)return;
+ const drawn=coreKindHumanAge591(pawn.age,seed,pawn.id,kind,w.tick??0,certainlyCryptosleep);
+ if(!drawn)return;
+ if(drawn.bounded){
+  const ailments=initialHumanAilments(seed,pawn.id,drawn.bounded);
+  if(pawn.health){if(ailments.length)pawn.health.ageAilments=ailments;else delete pawn.health.ageAilments;}
+  else if(ailments.length)pawn.health={...createMedicalRecord(w.tick??0),ageAilments:ailments};
+ }
+ pawn.age=drawn.age;
+}
+/** The same draw on an age alone (an offered person, schema 594): `id` is the
+ * identity the draws are keyed on. `bounded` is the biological age redrawn
+ * inside the kind's bounds, when it was; undefined without any Core rule. */
+export function coreKindHumanAge591(start:HumanAge,seed:number,id:number,kind:string|undefined,tick:number,certainlyCryptosleep=false):{age:HumanAge;bounded?:HumanAge}|undefined {
  const spec=coreKindAge591(kind);
- if(!spec&&!certainlyCryptosleep)return;
+ if(!spec&&!certainlyCryptosleep)return undefined;
  const [min,max,commonality]=spec??[0,999999,1];
- const years=pawn.age.biologicalTicks/HUMAN_YEAR_TICKS,tick=w.tick??0;
- if(years<min||years>max){
-  const bounded=boundedHumanAge591(seed,pawn.id,min,max);
-  if(bounded){
-   pawn.age=bounded;
-   const ailments=initialHumanAilments(seed,pawn.id,bounded);
-   if(pawn.health){if(ailments.length)pawn.health.ageAilments=ailments;else delete pawn.health.ageAilments;}
-   else if(ailments.length)pawn.health={...createMedicalRecord(tick),ageAilments:ailments};
-  }
- }
- const age=pawn.age;
+ const years=start.biologicalTicks/HUMAN_YEAR_TICKS;
+ let age=start,bounded:HumanAge|undefined;
+ if(years<min||years>max){bounded=boundedHumanAge591(seed,id,min,max)??undefined;if(bounded)age=bounded;}
  let extra=0;
- if(certainlyCryptosleep||hash(seed,pawn.id,0x0591c3a5)<commonality){
-  const branch=hash(seed,pawn.id,0x0591d4b7),year=INITIAL_CALENDAR_YEAR_256+Math.floor(tick/HUMAN_YEAR_TICKS);
+ if(certainlyCryptosleep||hash(seed,id,0x0591c3a5)<commonality){
+  const branch=hash(seed,id,0x0591d4b7),year=INITIAL_CALENDAR_YEAR_256+Math.floor(tick/HUMAN_YEAR_TICKS);
   const [low,high]:readonly [number,number]=branch<.7?[0,100]:branch<.95?[100,1000]:[1000,Math.max(1001,year-2026-biologicalYears(age))];
-  extra=low+Math.floor(hash(seed,pawn.id,0x0591e5c9)*(high-low));
+  extra=low+Math.floor(hash(seed,id,0x0591e5c9)*(high-low));
  }
- pawn.age={biologicalTicks:age.biologicalTicks,chronologicalTicks:Math.max(age.chronologicalTicks,age.biologicalTicks+extra*HUMAN_YEAR_TICKS)};
+ return {age:{biologicalTicks:age.biologicalTicks,chronologicalTicks:Math.max(age.chronologicalTicks,age.biologicalTicks+extra*HUMAN_YEAR_TICKS)},...bounded?{bounded}:{}};
 }

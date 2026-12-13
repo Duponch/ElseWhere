@@ -1,4 +1,5 @@
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
+import { SCHEMA_594 } from './schema-594.ts';
 import {appendPileEntries,filterPileEntries,pileById} from './pile-identity-directory.ts';
 import {giveBornTraits361} from './trait-generation-361.ts';
 import {recordHomeIncident341} from './recent-incidents-341.ts';
@@ -25,7 +26,7 @@ import { captureStandability } from './furniture-travel.ts';
 import { HEAT_UNIT } from './heat-rules.ts';
 import { retryInterruptedCargo } from './interrupted-cargo.ts';
 import { mealQuantity } from './items.ts';
-import { processDraftSleep,type NeedContext } from './needs.ts';
+import { offerFoodNeed300,processDraftSleep,type NeedContext } from './needs.ts';
 import { copyPileCondition } from './pile-condition.ts';
 import { freshRot } from './food-preservation.ts';
 import { carrierOf,releaseRescue,syncPatient } from './rescue-state.ts';
@@ -500,7 +501,13 @@ export function processVisitor(w:World,p:Pawn,ctx:NeedContext,combat?:{getBlocke
     }
     if(duty==='defend-arrival'){p.state='idle';return true;}
   }
-  if(!p.rescue)personalMeal(w,p);if(p.need?.kind==='eat'){processEating(w,p,ctx);return true;}
+  if(!p.rescue)personalMeal(w,p);
+  // Schema 594: the Defend duty's JobGiver_GetFood while the group stays (the
+  // exit duty has none). Without food of its own (Core eats the inventory
+  // first), a hungry visitor eats the colony's; a trader being dealt with
+  // stays put, as it does for wandering.
+  if(!p.rescue&&!p.need&&p.needCooldown===0&&w.schemaVersion>=SCHEMA_594&&g.phase==='staying'&&!p.visitor.personalFoodIds.some(id=>{const i=pileById(w,id);return i?.kind==='food'&&'pawnId'in i.owner&&i.owner.pawnId===p.id;})&&!w.pawns.some(q=>q.trade?.traderId===p.id))offerFoodNeed300(w,p,ctx);
+  if(p.need?.kind==='eat'){processEating(w,p,ctx);return true;}
   if(lord&&g.phase==='staying'&&(p.visitor.role!=='trader'||!w.pawns.some(q=>q.trade?.traderId===p.id))){
     if(!p.visitor.goal&&p.planCooldown===0&&w.tick*10>=(p.visitor.wanderUntilCore389??0)){
       delete p.visitor.wanderUntilCore389;
