@@ -115,6 +115,9 @@ test('real holder transfer and help retain the person, clothing and untreated in
  expect(releaseWork(map,actor)).toBe(true);expect(actor.offerHelp447).toBeUndefined();processOfferHelp447(map,actor,context);expect(pawn.faction).not.toBe('colony');
  actor.x=pawn.x-1;actor.z=pawn.z;expect(applyOfferHelp447(map,{pawnId:actor.id,patientId:pawn.id}).ok).toBe(true);processOfferHelp447(map,actor,context);
  expect(pawn.faction).toBe('colony');expect(pawn.worldAffiliation259?.factionId).toBe(root.worldFactions!.playerFactionId);expect(JSON.stringify(pawn.health)).toBe(health);expect(map.piles.find(p=>p.id===items[0]!.id)).toBe(items[0]);expect(site.rescue447!.helperId).toBe(actor.id);
+ // Schema 610: JoinColonyBecauseRescuedBy, after DoRecruit's RecruitedMe.
+ expect(pawn.roomMemories?.filter(m=>m.kind==='rescued')).toHaveLength(1);
+ expect(pawn.social?.memories.filter(m=>m.otherId===actor.id).map(m=>m.kind).sort()).toEqual(['recruited-me','rescued-me-offering-help']);
 });
 test('447 actor mandate is rejected in446 even with otherwise valid integers',()=>{
  const raw={offerHelp447:{siteId:1,patientId:2}};

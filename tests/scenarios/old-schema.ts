@@ -324,6 +324,9 @@ function strip(value:unknown,version:number):void {
   }
   // Grudges (grudges): HarmedMe and BotchedMySurgery opinion memories.
   if(version<SCHEMA_GRUDGES&&typeof o.rng==='number'&&Array.isArray(o.memories))o.memories=(o.memories as {kind?:unknown}[]).filter(m=>m?.kind!=='harmed-me'&&m?.kind!=='botched-my-surgery');
+  // Schema 610 (prison-thoughts-610): RescuedMeByOfferingHelp, then the escape, imprisonment and rescue moods.
+  if(version<610&&typeof o.rng==='number'&&Array.isArray(o.memories))o.memories=(o.memories as {kind?:unknown}[]).filter(m=>m?.kind!=='rescued-me-offering-help');
+  if(version<610&&Array.isArray(o.roomMemories)){o.roomMemories=(o.roomMemories as {kind?:unknown}[]).filter(m=>m?.kind!=='colony-prisoner-escaped'&&m?.kind!=='was-imprisoned'&&m?.kind!=='rescued');if(!(o.roomMemories as unknown[]).length)delete o.roomMemories;}
   // Malicious breaks (malicious-breaks): a jailbreaker's or slaughterer's
   // crisis, with the slaughterer's own slaughter job.
   if(version<SCHEMA_MALICIOUS&&Array.isArray(o.pawns))for(const p of o.pawns as Record<string,unknown>[]){

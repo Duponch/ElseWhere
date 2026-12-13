@@ -9,6 +9,7 @@ import { resetTactics } from './tactics-state.ts';
 import {prisonBreakLordFor538,removePrisonBreakMember538} from './prison-break-lord-538.ts';
 import {PRISON_BREAK_RWS_SCHEMA_547} from './prison-break-rws-547.ts';
 import type { Cell,MaterialPile,Pawn,World } from './types.ts';
+import {notifyPrisonerEscaped610} from './prison-thoughts-610.ts';
 
 export interface PrisonDeparture { pawnId:number;name:string;capturedAt:number;tick:number;cell:Cell;items:MaterialPile[];reason?:'released';releasedAt?:number;rwsCapture547?:true }
 
@@ -23,7 +24,8 @@ export function exitPrisoner(world:World,pawn:Pawn):boolean {
   // The actual source Lord transfers this same person after the WorldPawns
   // pass of the campaign. Do not spend the old local departure receipt.
   if(world.schemaVersion>=PRISON_BREAK_RWS_SCHEMA_547&&pawn.prisoner.rwsCapture547&&prisonBreakLordFor538(world,pawn)?.rwsSource547)return false;
-  if(pawn.raid){pawn.raid.exiting=true;const exited=exitRaider(world,pawn);if(exited)removePrisonBreakMember538(world,pawn);return exited;}
+  // Schema 610: Pawn.ExitMap's Notify_PrisonerEscaped, unless released.
+  if(pawn.raid){const escaped=pawn.prisoner.releasedAt===undefined;pawn.raid.exiting=true;const exited=exitRaider(world,pawn);if(exited){removePrisonBreakMember538(world,pawn);if(escaped)notifyPrisonerEscaped610(world,pawn.id);}return exited;}
   if((world.prisonDepartures?.length??0)>=world.width*world.height)return false;
   const items=world.piles.filter(i=>(i.owner.type==='apparel'||i.owner.type==='equipment')&&i.owner.pawnId===pawn.id);
   const released=world.schemaVersion>=202&&pawn.prisoner.releasedAt!==undefined;
@@ -37,5 +39,6 @@ export function exitPrisoner(world:World,pawn:Pawn):boolean {
   world.pawns=world.pawns.filter(p=>p!==pawn);world.piles=filterPileEntries(world.piles,i=>!items.includes(i));
   world.events.push({tick:world.tick,type:'command',message:released?`${pawn.name} a été libéré et quitte la carte avec ses objets portés.`:`${pawn.name} s'est échappé au bord de la carte avec ses objets portés.`});
   if(world.events.length>80)world.events.splice(0,world.events.length-80);
+  if(!released)notifyPrisonerEscaped610(world,pawn.id);
   return true;
 }

@@ -12,6 +12,7 @@ import {commitJoinedPlayer259} from './world-affiliation-259.ts';
 import {enableAndInitializeWork} from './work-initialization.ts';
 import {notePopulationGain320} from './population-intent-320.ts';
 import {carrierOf} from './rescue-state.ts';
+import {notifyRescuedByOfferingHelp610} from './prison-thoughts-610.ts';
 
 export interface OfferHelpTask447 {siteId:number;patientId:number}
 /** A retired Site keeps this scalar promise; the person can since belong to
@@ -49,7 +50,7 @@ export function processOfferHelp447(w:World,actor:Pawn,context:NeedContext):bool
  // work is released only after the join can commit on the actual original.
  const drops=planCommandDrops(w,{type:'clear-orders',pawnId:patient.id});if(!drops||!releaseWork(w,patient,drops))return true;
  commitJoinedPlayer259(w,patient);patient.faction='colony';patient.foodPolicyId=food.id;patient.apparelPolicyId=apparel.id;patient.apparelAutomation=true;patient.nextApparelCheckAt=w.tick;enableAndInitializeWork(patient);patient.planCooldown=0;patient.needCooldown=0;
- site.rescue447!.helpedAtCore=w.tick*10;site.rescue447!.helperId=actor.id;notePopulationGain320(w);
+ site.rescue447!.helpedAtCore=w.tick*10;site.rescue447!.helperId=actor.id;notePopulationGain320(w);notifyRescuedByOfferingHelp610(w,patient,actor);
  delete actor.offerHelp447;actor.path=[];actor.planCooldown=0;if(actor.state==='working'||actor.state==='moving')actor.state='idle';context.event(`${patient.name} accepte l'aide de ${actor.name} et rejoint la colonie.`);return true;
 }
 export function validOfferHelpPawn447(raw:Record<string,unknown>,version:number,nextId:number,detached:boolean):boolean {

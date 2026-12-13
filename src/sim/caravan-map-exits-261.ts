@@ -5,6 +5,7 @@ import {assistGroupOf482} from './assist-colony-state-482.ts';
 import {atMapEdge} from './raid-space.ts';
 import {raidSource261} from './temp-map-raids-261.ts';
 import {isConcurrentRaids341} from './concurrent-raids-341.ts';
+import {notifyPrisonerEscaped610} from './prison-thoughts-610.ts';
 import type {CampaignState} from './world-map-state.ts';
 const refusals=new WeakMap<object,string>();
 /** True WorldPawns pass precedes this exact physical exit frontier. */
@@ -15,7 +16,7 @@ export function advanceCaravanMapExits261(root:CampaignState):void {
   if(!activeRwsEscape&&!map.assistColony482&&!map.raids?.active?.caravan261&&!map.raids?.last?.caravan261&&!map.raids?.extraActive261&&!map.raids?.extraResults261)continue;
   for(const actor of map.pawns.slice()){
    if(activeRwsEscape&&actor.prisoner?.rwsCapture547&&actor.prisoner.escape&&actor.moveCooldown===0&&atMapEdge(map,actor)){
-    const plan=prepareMapRwsPrisonBreakExit547(map,actor);if(plan.ok&&plan.current()){plan.commit();flushRegisteredMap(map);}
+    const plan=prepareMapRwsPrisonBreakExit547(map,actor);if(plan.ok&&plan.current()){plan.commit();notifyPrisonerEscaped610(map,actor.id);flushRegisteredMap(map);}
     continue;
    }
    if(actor.assist482!==undefined){
