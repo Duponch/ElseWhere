@@ -1022,6 +1022,8 @@ Une humeur durablement basse peut provoquer un épisode mineur, majeur ou extrê
 | Crise de destruction ciblée | Le colon s’acharne sur un meuble ou un bâtiment d’au moins 300 de valeur jusqu’à le détruire, puis se calme. | Éloigner les objets précieux des colons fragiles ; un lit d’hôpital ou un lit royal est une cible probable. |
 | Crise de destruction dans sa chambre | Le colon casse le lit, les meubles, les murs et la porte de sa propre chambre fermée. | Réparer après l’épisode ; un colon sans chambre fermée ne la reçoit pas. |
 | Rage sadique | Le colon frappe à mains nues les prisonniers debout, puis se calme après sept attaques. Lettre de menace. | Surveiller la santé des prisonniers ; un prisonnier à terre n’est plus visé. |
+| Frénésie de drogue | Le colon se gave d’une drogue atteignable : une drogue douce (bière, fumefeuille, thé de psychite, ambroisie) en crise majeure, une drogue dure (yayo, flake, go-juice, wake-up) en crise extrême. Un colon dépendant choisit d’abord sa drogue. | Ranger les drogues dures sous clé ou loin des colons fragiles ; un abstinent n’en a jamais. |
+| Catatonie | Crise extrême : le colon s’effondre, pratiquement inconscient, pendant un à cinq jours (« Effondrement catatonique » dans Santé), puis se relève avec une catharsis. | Le porter au lit, le nourrir et le soigner comme un blessé à terre. |
 
 Depuis le 13 décembre 2026, un colon en crise de destruction frappe sans arrêt, comme dans RimWorld, et une bagarre se règle à mains nues (poings, dents, tête), même avec une arme en main. [Règles et limites](../development/crises-destruction-variantes-20261213.md).
 

@@ -35,25 +35,33 @@ import type {Chemical395,WithdrawalMentalState398} from './drug-clinical-395.ts'
 import type {MedicalRandom} from './injury-types.ts';
 import {notifyMasterDraftChange580} from './draft-followers-580.ts';
 import {TANTRUM_VARIANTS,isTantrumVariant,isTantrumsSchema,planTantrumVariant,tantrumVariantAdmission} from './tantrum-variants.ts';
+import {chooseDrugBinge,isDrugBingesSchema,moodDrugBingeAdmission,moodDrugBingeWeight,type BingeCategory} from './drug-binges-mood.ts';
+import {addCatatonicBreakdown,catatonicBreakCanOccur} from './catatonic-breakdown.ts';
+import {reconcilePawnHealth} from './health.ts';
 
 /** Schema 347 tutorial (TutorSystem.TutorialMode): MentalBreakWorker.
  * BreakCanOccur and MentalStateHandler.TryStartMentalState refuse every
  * pawn of the player's faction (a prisoner is not of it). */
 export const tutorialSparesMind347=(world:World,pawn:Pawn):boolean=>tutorialMode347(world)&&isColonist(pawn)&&!pawn.prisoner;
-function commitBreak(world:World,pawn:Pawn,crisis:MentalCrisis,rng=world.rng,traitReason?:string):boolean {
+/** MentalBreaker.RandomFinalStraw: a thought at most half the strongest
+ * negative one, weighted by its offset, on the mental stream. */
+function drawBreakReason(world:World,pawn:Pawn,rng=world.rng):string|undefined {
+  const thoughts=moodThoughts(world,pawn).filter(t=>t.offset<0);
+  const strongest=Math.min(0,...thoughts.map(t=>t.offset));
+  const candidates=thoughts.filter(t=>t.offset<=strongest*.5);
+  const stream={rng};
+  let roll=healthRandom(stream)*candidates.reduce((s,t)=>s-t.offset,0);
+  const reason=candidates.find(t=>(roll+=t.offset)<0)?.label;
+  world.rng=stream.rng;
+  return reason;
+}
+function commitBreak(world:World,pawn:Pawn,crisis:MentalCrisis,rng=world.rng,traitReason?:string,afterReason?:()=>void):boolean {
   if(tutorialSparesMind347(world,pawn))return false;
-  let reason=traitReason;
   // A trait-given state (schema 361) names its trait, as Core's
   // MentalStateReason_Trait: no thought is drawn for it.
-  if(reason===undefined){
-    const thoughts=moodThoughts(world,pawn).filter(t=>t.offset<0);
-    const strongest=Math.min(0,...thoughts.map(t=>t.offset));
-    const candidates=thoughts.filter(t=>t.offset<=strongest*.5);
-    const stream={rng};
-    let roll=healthRandom(stream)*candidates.reduce((s,t)=>s-t.offset,0);
-    reason=candidates.find(t=>(roll+=t.offset)<0)?.label;
-    world.rng=stream.rng;
-  }
+  const reason=traitReason??drawBreakReason(world,pawn,rng);
+  // MentalState.PostStart runs after the reason was drawn (drug binges).
+  afterReason?.();
   // Schema 580: TryStartMentalState undrafts through Pawn_DraftController.
   if(pawn.draft){delete pawn.draft;notifyMasterDraftChange580(world,pawn);}
   // Schema 581: the mental state ends the raider's current (trash) job.
@@ -99,6 +107,23 @@ export function startFireStartingSpree368(world:World,pawn:Pawn,traitReason?:str
   if(!fireSpreeCanOccur368(world,pawn))return false;
   return commitBreak(world,pawn,newFireSpreeCrisis368(world),world.rng,traitReason);
 }
+/** Binging_DrugMajor (Social) and Binging_DrugExtreme (Hard) caused by mood:
+ * the reason first, then PostStart's ChooseRandomChemical (drug-binges-mood). */
+export function startMoodDrugBinge(world:World,pawn:Pawn,category:BingeCategory,budget?:SearchBudget,admitted=false):boolean {
+  if(!isDrugBingesSchema(world.schemaVersion)||moodFrozen(pawn)||traitForbidsDrugBinge361(pawn))return false;
+  if(!admitted&&moodDrugBingeAdmission(world,pawn,category,budget)!==true)return false;
+  const crisis:MentalCrisis={kind:'drug-binge',age:0,target:null,waitUntil:world.tick,withdrawalBinge398:{chemical:'alcohol',category}};
+  return commitBreak(world,pawn,crisis,world.rng,undefined,()=>{crisis.withdrawalBinge398=chooseDrugBinge(world,pawn,category,()=>healthRandom(world));});
+}
+/** Core Catatonic: the reason, then the CatatonicBreakdown hediff and its
+ * letter; the person falls unconscious. No mental state, no cooldown. */
+export function startCatatonicBreak(world:World,pawn:Pawn):boolean {
+  if(!catatonicBreakCanOccur(world,pawn)||moodFrozen(pawn)||tutorialSparesMind347(world,pawn))return false;
+  const reason=drawBreakReason(world,pawn);
+  addCatatonicBreakdown(world,pawn,()=>healthRandom(world),reason);
+  reconcilePawnHealth(world,pawn);
+  return true;
+}
 export const startTantrum=(world:World,pawn:Pawn):boolean=>startAggressiveBreak(world,pawn,'tantrum');
 export const startBerserk=(world:World,pawn:Pawn):boolean=>startAggressiveBreak(world,pawn,'berserk');
 export const startMurderousRage=(world:World,pawn:Pawn):boolean=>startAggressiveBreak(world,pawn,'murderous-rage');
@@ -119,7 +144,13 @@ export function withdrawalMentalPlan398(world:World,pawn:Pawn,kind:WithdrawalMen
   const base={age:0,target:null,waitUntil:world.tick,notMood362:true as const};
   if(kind==='berserk')return {...base,kind,targetId:null,jobUntilCore:null};
   if(kind==='food-binge'||kind==='psychotic-wander')return {...base,kind};
-  const binge=chooseWithdrawalBinge398(world,pawn,kind==='drug-binge-social'?'social':'hard',random);
+  const category=kind==='drug-binge-social'?'social':'hard';
+  if(isDrugBingesSchema(world.schemaVersion)){
+    // MentalStateWorker_BingingDrug.StateCanOccur, then ChooseRandomChemical.
+    if(moodDrugBingeAdmission(world,pawn,category)!==true)return;
+    return {...base,kind:'drug-binge',withdrawalBinge398:chooseDrugBinge(world,pawn,category,random)};
+  }
+  const binge=chooseWithdrawalBinge398(world,pawn,category,random);
   if(binge)return {...base,kind:'drug-binge',withdrawalBinge398:binge};
 }
 export function startPsychicBerserk416(world:World,pawn:Pawn):boolean {
@@ -245,12 +276,17 @@ function updateMoodMentalBreak(world:World,pawn:Pawn,budget?:SearchBudget):void 
 /** Schema 350: the same decision with Core's complete mood pool, each
  * intensity in the MentalBreakDef order (mental-breaks-350). */
 function updateMoodPoolBreak350(world:World,pawn:Pawn,level:number,budget?:SearchBudget,clinical=false):void {
-  type Option={kind:MentalCrisisKind;weight:number;admission?:AggressiveCrisisAdmission;pool?:MoodPoolAdmission350};
+  type Option={kind:MentalCrisisKind|'catatonic';weight:number;admission?:AggressiveCrisisAdmission;pool?:MoodPoolAdmission350;binge?:BingeCategory};
+  const binges=isDrugBingesSchema(world.schemaVersion);
   let options:Option[]=[];
   for(let intensity=level;intensity>=0;intensity--) {
     if(intensity===0){const minor=minorPoolOptions350(world,pawn,budget);if(minor===null)return;options.push(...onlyAllowedMinorBreaks361(pawn,minor.map(o=>({kind:o.kind,weight:o.weight,...o.admission?{pool:o.admission}:{}}))));}
     else if(intensity===1){
-      if(isSchema265OrLater(world.schemaVersion)&&!pawn.prisoner&&!traitForbidsDrugBinge361(pawn)){const admission=alcoholBingeAdmission265(world,pawn,budget);if(admission===null)return;if(admission)options.push({kind:'drug-binge',weight:drugBingeWeight361(pawn)});}
+      if(binges){
+        // Binging_DrugMajor: every Social drug, MentalBreakWorker_BingingDrug's weight.
+        if(!traitForbidsDrugBinge361(pawn)){const admission=moodDrugBingeAdmission(world,pawn,'social',budget);if(admission===null)return;
+          if(admission){const weight=moodDrugBingeWeight(world,pawn,budget);if(weight===null)return;options.push({kind:'drug-binge',weight,binge:'social'});}}
+      }else if(isSchema265OrLater(world.schemaVersion)&&!pawn.prisoner&&!traitForbidsDrugBinge361(pawn)){const admission=alcoholBingeAdmission265(world,pawn,budget);if(admission===null)return;if(admission)options.push({kind:'drug-binge',weight:drugBingeWeight361(pawn)});}
       if(psychoticWanderAdmitted350(pawn))options.push({kind:'psychotic-wander',weight:MENTAL_CRISIS_CATALOG['psychotic-wander'].weight});
       const admission=aggressiveCrisisAdmission(world,pawn,'tantrum',budget);if(admission===null)return;
       if(admission)options.push({kind:'tantrum',admission,weight:MENTAL_CRISIS_CATALOG.tantrum.weight});
@@ -264,7 +300,16 @@ function updateMoodPoolBreak350(world:World,pawn:Pawn,level:number,budget?:Searc
       // Schema 368: Pyromaniac theOnlyAllowedMentalBreaks FireStartingSpree,
       // extreme: while it can occur, no other extreme break can.
       options.push({kind:'fire-starting-spree',weight:MENTAL_CRISIS_CATALOG['fire-starting-spree'].weight});
-    }else for(const kind of ['berserk','murderous-rage'] as const){
+    }else for(const kind of ['berserk','drug-binge','catatonic','murderous-rage'] as const){
+      // Core order: Berserk, Binging_DrugExtreme, Catatonic, MurderousRage
+      // (drug-binges-mood, catatonic-breakdown).
+      if(kind==='drug-binge'){
+        if(!binges||traitForbidsDrugBinge361(pawn))continue;
+        const admission=moodDrugBingeAdmission(world,pawn,'hard',budget);if(admission===null)return;
+        if(admission){const weight=moodDrugBingeWeight(world,pawn,budget);if(weight===null)return;options.push({kind,weight,binge:'hard'});}
+        continue;
+      }
+      if(kind==='catatonic'){if(binges&&catatonicBreakCanOccur(world,pawn))options.push({kind,weight:1});continue;}
       const admission=aggressiveCrisisAdmission(world,pawn,kind,budget);if(admission===null)return;
       if(admission)options.push({kind,admission,weight:MENTAL_CRISIS_CATALOG[kind].weight*(kind==='murderous-rage'?murderousRageWeight(admission.population):1)});
     }
@@ -274,7 +319,9 @@ function updateMoodPoolBreak350(world:World,pawn:Pawn,level:number,budget?:Searc
   let roll=healthRandom(world)*options.reduce((sum,c)=>sum+c.weight,0);
   const chosen=options.find(c=>(roll-=c.weight)<0)??options.at(-1)!;
   if(chosen.kind==='sad-wander'||chosen.kind==='food-binge')startMinorBreak(world,pawn,chosen.kind);
+  else if(chosen.kind==='drug-binge'&&chosen.binge)startMoodDrugBinge(world,pawn,chosen.binge,budget,true);
   else if(chosen.kind==='drug-binge')startAlcoholBinge265(world,pawn,budget,true);
+  else if(chosen.kind==='catatonic')startCatatonicBreak(world,pawn);
   else if(isMoodPoolCrisis350(chosen.kind))startMoodPoolBreak350(world,pawn,chosen.kind,chosen.pool);
   else if(chosen.kind==='fire-starting-spree')startFireStartingSpree368(world,pawn);
   else startAggressiveBreak(world,pawn,chosen.kind as AggressiveCrisisKind,chosen.admission);

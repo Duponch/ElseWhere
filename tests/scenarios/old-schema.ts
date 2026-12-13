@@ -19,6 +19,7 @@ import {createDefaultApparelPolicyRegistry} from '../../src/sim/apparel-policy.t
 import {initialFoodPolicies} from '../../src/sim/food-policy.ts';
 import {deserializeWorld,serializeWorld} from '../../src/sim/serialization.ts';
 import {SCHEMA_TANTRUMS} from '../../src/sim/tantrum-variants.ts';
+import {SCHEMA_BINGES_CATATONIA} from '../../src/sim/catatonic-state.ts';
 import {medicalStatus} from '../../src/sim/injury-state.ts';
 import {SCHEMA_VERSION,type World} from '../../src/sim/types.ts';
 import {captureHumanOwners} from '../../src/sim/human-owners.ts';
@@ -311,6 +312,12 @@ function strip(value:unknown,version:number):void {
   if(version<506){delete o.birthLastName506;delete o.marriageName506;}
   // Tantrum variants (tantrum-variants): their crises are newer than the save.
   if(version<SCHEMA_TANTRUMS&&o.crisis&&typeof o.crisis==='object'&&['targeted-tantrum','bedroom-tantrum','sadistic-rage'].includes(String((o.crisis as {kind?:unknown}).kind)))delete o.crisis;
+  // Mood drug binges and catatonia (drug-binges-mood, catatonic-state): the
+  // chemical a mood binge names, the catatonic breakdown.
+  if(version<SCHEMA_BINGES_CATATONIA){
+    delete o.catatonic600;
+    if(o.kind==='drug-binge'&&o.withdrawalBinge398&&o.notMood362!==true)delete o.withdrawalBinge398;
+  }
   // Schema 574: Pawn_MindState's combat drug and harm clocks.
   if(version<574){delete o.harmAt574;delete o.combatDrugAt574;delete o.combatDrugIngest574;}
   // Schema 580: an imported Core quest's title and text on its Site or trade request.

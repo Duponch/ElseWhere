@@ -16,7 +16,7 @@ import {planAnimalDeathExplosion256} from './animal-death-explosion-v256.ts';
 import {createAnimalMedicalRecord256} from './animal-clinical-age-v256.ts';
 import {medicalCivilTick271} from './suspended-human-clock-271.ts';
 import {finishMentalBreak} from './mental-state.ts';
-import {startSadWander,startFoodBinge,startTantrum,startBerserk,startMurderousRage,startAlcoholBinge265,startFireStartingSpree368,startTargetedTantrum,startBedroomTantrum,startSadisticRage} from './mental-break.ts';
+import {startSadWander,startFoodBinge,startTantrum,startBerserk,startMurderousRage,startAlcoholBinge265,startFireStartingSpree368,startTargetedTantrum,startBedroomTantrum,startSadisticRage,startMoodDrugBinge,startCatatonicBreak} from './mental-break.ts';
 import {projectProgress,researchCost} from './research.ts';
 import {releaseAssignments} from './work-release.ts';
 import {otherCampaignMap} from './secondary-site-context.ts';
@@ -181,7 +181,9 @@ const MENTAL_STARTS:Readonly<Record<string,{label:string;start:(w:World,p:Pawn)=
   'targeted-tantrum':{label:'Crise de destruction ciblée',start:startTargetedTantrum},
   'bedroom-tantrum':{label:'Crise de destruction dans sa chambre',start:startBedroomTantrum},
   'sadistic-rage':{label:'Rage sadique',start:startSadisticRage},
-  'drug-binge':{label:'Excès d’alcool',start:(w,p)=>startAlcoholBinge265(w,p)},
+  'drug-binge':{label:'Frénésie de drogue douce',start:(w,p)=>startMoodDrugBinge(w,p,'social')||startAlcoholBinge265(w,p)},
+  'drug-binge-hard':{label:'Frénésie de drogue dure',start:(w,p)=>startMoodDrugBinge(w,p,'hard')},
+  catatonic:{label:'Effondrement catatonique',start:startCatatonicBreak},
   'fire-starting-spree':{label:'Frénésie incendiaire (pyromanes)',start:startFireStartingSpree368},
 };
 

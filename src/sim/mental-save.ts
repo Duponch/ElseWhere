@@ -1,3 +1,4 @@
+import {isCatatonicSchema} from './catatonic-state.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {validationCore297} from './core-phase-297.ts';
 import {isSchema265OrLater} from './schema-compatibility-257.ts';
@@ -33,7 +34,8 @@ export function validMentalShape(value:unknown,version:number,tick:number,width:
   const base=['kind','age','target','waitUntil',...isTraitLinks362(version)?['notMood362']:[]];
   if(c.kind==='drug-binge'&&Object.hasOwn(c,'withdrawalBinge398')){
     const binge=c.withdrawalBinge398;
-    return version>=398&&c.notMood362===true&&keys(c,[...base,'withdrawalBinge398'])&&object(binge)&&keys(binge,['chemical','category'])
+    // From drug-binges-mood, a mood-caused binge names its chemical too.
+    return version>=398&&(c.notMood362===true||isCatatonicSchema(version)&&!Object.hasOwn(c,'notMood362'))&&keys(c,[...base,'withdrawalBinge398'])&&object(binge)&&keys(binge,['chemical','category'])
       &&bingeChemicals398.includes(binge.chemical as BingeChemical398)&&['any','social','hard'].includes(String(binge.category));
   }
   if(c.kind==='tantrum'||c.kind==='bedroom-tantrum')return keys(c,[...base,'targetId','targetSinceCore','attempted','nextTargetCore'])&&(c.targetId===null||integer(c.targetId,1))&&integer(c.targetSinceCore,0,tick*10)&&typeof c.attempted==='boolean'&&integer(c.nextTargetCore,0,tick*10+500);

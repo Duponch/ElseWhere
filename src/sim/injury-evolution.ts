@@ -1,3 +1,4 @@
+import {expireCatatonicBreakdown} from './catatonic-state.ts';
 import {advanceOrganDecayCore457} from './organ-decay-457.ts';
 import {advanceResurrectionEffects417} from './resurrection-effects-417.ts';
 import {advanceCoreDrugs395,hasActiveCoreDrugs395} from './drug-clinical-395.ts';
@@ -56,6 +57,7 @@ export function advanceMedical(record:MedicalRecord,ticks:number,context:Medical
   if(offset)context={...context,phase:((context.phase-offset)%HEAL_INTERVAL+HEAL_INTERVAL)%HEAL_INTERVAL};
   if(record.resurrection417)advanceResurrectionEffects417(record,ticks);
   if(record.psychicShockUntil416!==undefined&&record.tick+ticks>=record.psychicShockUntil416)delete record.psychicShockUntil416;
+  if(expireCatatonicBreakdown(record,record.tick+ticks))context.catatonicRecovered600?.();
   const activeDrugs=hasActiveCoreDrugs395(record.drugs395);
   if((record.alcohol||activeDrugs)&&(!context.alcoholOwner||!Number.isSafeInteger(context.alcoholOwner.id)||context.alcoholOwner.id<1||typeof context.alcoholOwner.spawned!=='boolean'||typeof context.alcoholOwner.awake!=='boolean'))throw Error('Alcohol clinical interval requires its actual original owner');
   if((record.toxicBuildup||context.toxicFallout294)&&(!context.toxicOwner||!Number.isSafeInteger(context.toxicOwner.id)||context.toxicOwner.id<1||typeof context.toxicOwner.spawned!=='boolean'||typeof context.toxicOwner.awake!=='boolean'))throw Error('Toxic clinical interval requires its actual original owner');

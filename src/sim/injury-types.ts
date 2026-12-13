@@ -21,6 +21,8 @@ export interface MedicalRecord {
   organDecay457?:import('./organ-decay-457.ts').OrganDecay457[];
   resurrection417?:import('./resurrection-effects-417.ts').ResurrectionEffects417;
   psychicShockUntil416?:number;
+  /** Core CatatonicBreakdown (catatonic-breakdown): the record tick it disappears at. */
+  catatonic600?:number;
   /** Schema 362: the person is a Wimp (PainShockThreshold 0.3 instead of 0.8), set at birth (trait-links-362). */
   wimp362?:true;
   /** Only a real V290 Extinguish victim acquires this active-time component. */
@@ -86,6 +88,8 @@ export interface MedicalContext {
   civilTick?:number;
   alcoholOwner?:import('./alcohol-clinical-265.ts').AlcoholOwner265;
   withdrawalMental398?:import('./drug-clinical-395.ts').WithdrawalMentalOffer398;
+  /** HediffComp_RecoveryThought of CatatonicBreakdown, called when it disappears. */
+  catatonicRecovered600?:()=>void;
   /** Actual owner witness when cryptosleep sickness exists; never a fake map. */
   cryptosleepSicknessSpawned?:boolean;
   /** Actual owner id/spawn/awake witness, required only for prospective toxicity. */
