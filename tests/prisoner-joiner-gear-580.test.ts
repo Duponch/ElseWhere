@@ -24,7 +24,7 @@ import {newWeaponState} from '../src/sim/equipment-rules.ts';
 import {startingPawn} from '../src/sim/starting-pawns.ts';
 import {medicalCamp} from './scenarios/health.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
-import {asOldSchema} from './scenarios/old-schema.ts';
+import {asOldSchema,withHistoricalTamenessDeadlines593} from './scenarios/old-schema.ts';
 import {VerseRand} from '../src/sim/verse-rand.ts';
 import {SCHEMA_VERSION,TICKS_PER_DAY,type MaterialPile,type World} from '../src/sim/types.ts';
 import type {GearKind575} from '../src/sim/trader-kinds-575.ts';
@@ -194,7 +194,8 @@ test('a 579 save migrates to 580 by its number only: the held captive keeps its 
  const {root,site}=birth(579);setVersion(root,SCHEMA_VERSION);
  expect(validateWorld(root)).toEqual([]);
  const current=serializeCampaign(root),migrated=deserializeCampaign(asOldSchema(current,579));
- expect(serializeCampaign(migrated)).toBe(current);
+ // Below 593 the starting pet's first Tameness deadline is the historical 7.5 days (legacy-pets-593.ts).
+ expect(serializeCampaign(migrated)).toBe(withHistoricalTamenessDeadlines593(current));
  const entry=(migrated as World).worldSites263!.entries.find(s=>s.id===site.id)!;
  expect(held(entry as typeof site).map(i=>i.item)).toEqual(['cloth-shirt']);
 });

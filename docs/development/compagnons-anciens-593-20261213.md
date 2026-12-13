@@ -81,6 +81,21 @@ Une centaine de fichiers voisins ont été joués : animaux, dressage, élevage,
 - onze fichiers ciblés : ceux du lot, l'import, les points de menace des caravanes de 592, les tests des lots 590 à 592 et les bornes de schéma ;
 - `migration-final-validation`, joué seul.
 
+## Correction après coup : sauvegardes renumérotées dans les tests
+
+Quatre tests renumérotaient sous 593 une partie née au schéma courant. Ils échouaient avec « Invalid domestic animal » ou « Invalid actual initial pet » :
+
+- `prisoner-joiner-gear-580` ;
+- `deep-drill-infestation-580` ;
+- `escape-ship-419` ;
+- `starting-packed-world-514`.
+
+**Cause.** Depuis 593, la première échéance de l'animal de départ suit la période de son espèce : jusqu'à 12 jours pour un chat ou un chien. Une sauvegarde d'avant 593 ne peut pas dépasser 7,5 jours, et sa validation la borne toujours ainsi. Le jeu n'est pas en cause : la projection des tests vers un ancien schéma ne retirait pas cette valeur de 593.
+
+**Correction.** Sous 593, `asOldSchema` (`tests/scenarios/old-schema.ts`) ramène toute échéance au-delà de l'horloge + 7,5 jours à son point de départ + 7,5 jours. Les capsules d'arrivée comptent depuis le tick 0, comme leur validation. Deux de ces tests comparaient, octet par octet, la sauvegarde migrée à la sauvegarde courante. Ils la comparent maintenant à la sauvegarde courante dont seules ces échéances reprennent leur valeur d'avant 593 (`withHistoricalTamenessDeadlines593`).
+
+**Contrôles.** Les quatre tests, `legacy-pets-593` et le typage passent. Les autres fichiers qui renumérotent une nouvelle partie passaient déjà, sauf trois échecs sans rapport avec le lot : deux minuteurs fixés dans leurs fichiers et un point de contrôle de `tmp/` absent de la copie.
+
 ## Limites
 
 - **Nom et lien à l'apprivoisement.** Core peut nommer un animal quand on l'apprivoise, et créer un lien avec la personne qui l'apprivoise ou le dresse. Elsewhere ne le fait pour aucune espèce : c'est un lot à part.

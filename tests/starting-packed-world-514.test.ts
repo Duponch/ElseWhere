@@ -8,7 +8,7 @@ import {ACTUAL_SHRINES_750_256} from '../src/sim/ancient-temple-orchestration-25
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {stepWorld} from '../src/sim/engine.ts';
 import {handMadeStartingNames} from './helpers/hand-made-starting-names.ts';
-import {asOldSchema} from './scenarios/old-schema.ts';
+import {asOldSchema,withHistoricalTamenessDeadlines593} from './scenarios/old-schema.ts';
 import {STARTING_BOOK_REDRESS_SCHEMA_521} from '../src/sim/starting-book-redress-521.ts';
 import {STARTING_BOOK_RELATIONS_SCHEMA_522} from '../src/sim/starting-book-relations-522.ts';
 import {mapObjectActions,mapSelectionShortcut} from '../src/ui/map-object-actions.ts';
@@ -64,11 +64,13 @@ test('a native selected owner carries a real book and minified furniture through
  expect(world.packed).not.toContain(pack);expect(world.structures).not.toContain(pack.building);expect(world.piles).not.toContain(book);
  expect(validateWorld(world)).toEqual([]);
  const json=serializeWorld(world),restored=deserializeWorld(json);expect(serializeWorld(restored)).toBe(json);
- expect(serializeWorld(deserializeWorld(asOldSchema(json,517)))).toBe(json);
- expect(serializeWorld(deserializeWorld(asOldSchema(json,518)))).toBe(json);
- expect(serializeWorld(deserializeWorld(asOldSchema(json,519)))).toBe(json);
- expect(serializeWorld(deserializeWorld(asOldSchema(json,STARTING_BOOK_REDRESS_SCHEMA_521-1)))).toBe(json);
- expect(serializeWorld(deserializeWorld(asOldSchema(json,STARTING_BOOK_RELATIONS_SCHEMA_522-1)))).toBe(json);
+ // Below 593 the pet's first Tameness deadline is the historical 7.5 days (legacy-pets-593.ts).
+ const historical=withHistoricalTamenessDeadlines593(json);
+ expect(serializeWorld(deserializeWorld(asOldSchema(json,517)))).toBe(historical);
+ expect(serializeWorld(deserializeWorld(asOldSchema(json,518)))).toBe(historical);
+ expect(serializeWorld(deserializeWorld(asOldSchema(json,519)))).toBe(historical);
+ expect(serializeWorld(deserializeWorld(asOldSchema(json,STARTING_BOOK_REDRESS_SCHEMA_521-1)))).toBe(historical);
+ expect(serializeWorld(deserializeWorld(asOldSchema(json,STARTING_BOOK_RELATIONS_SCHEMA_522-1)))).toBe(historical);
  expect(()=>deserializeWorld(asOldSchema(json,513))).toThrow(/Invalid version513 save/);
  const old=JSON.parse(json);old.startingArrival.pods[0].packed514[0].building.id=book.id;expect(()=>deserializeWorld(JSON.stringify(old))).toThrow();
  const encoder=new SnapshotEncoder(),decoder=new SnapshotDecoder();

@@ -26,6 +26,9 @@ import {CONCURRENT_PARTNER_VERSION,IMPLIED_FAMILY_THOUGHTS_580,isLivingRelations
 import {APPAREL,type ApparelItem} from '../../src/sim/apparel-rules.ts';
 import {NATIVE_APPAREL_DURABILITY_SCHEMA_525} from '../../src/sim/apparel-durability-525.ts';
 import {NATIVE_STARTING_HUMAN_SCHEMA_496,nativeHumanNameLabel256,type NativeHumanIdentity256} from '../../src/sim/native-human-identity-256.ts';
+import {SCHEMA_593} from '../../src/sim/schema-593.ts';
+import {tamenessPeriod593} from '../../src/sim/legacy-pets-593.ts';
+import type {WildAnimal} from '../../src/sim/wildlife-state.ts';
 const FIRST_DAYS_KINDS_343=['slept-in-cold','slept-in-heat','slept-outside','slept-on-ground','soaking-wet','darkness'];
 const TRAIT_LINK_IDS_362:readonly string[]=['undergrounder','tortured-artist','wimp'];
 const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bonded-animal-died','bonded-animal-lost'];
@@ -178,7 +181,40 @@ export function asOldSchema(json:string,version:number):string {
   raw.schemaVersion=version;
   stripFutureContent(raw,version);
   if(version<NATIVE_APPAREL_DURABILITY_SCHEMA_525&&json.includes('"maximum525"'))stripApparelMaximum525(raw);
+  if(version<SCHEMA_593&&json.includes('"nextDecay"'))restoreTamenessDeadlines593(raw);
   return JSON.stringify(raw);
+}
+
+/** From schema 593 a domestic animal's Tameness deadline follows its species'
+ * Core period (6 to 12 days, legacy-pets-593.ts), the first one of a starting
+ * pet included; before, every period was 7.5 days. A deadline later than its
+ * holder's clock + 7.5 days can only come from a 593 period: it returns to the
+ * same start + 7.5 days. The arrival pods count from tick 0, as their
+ * validation does. Any other deadline is kept. */
+/** The current save with only that change: what a number-only migration of
+ * the same save below 593 gives back. */
+export function withHistoricalTamenessDeadlines593(json:string):string {
+  const raw=JSON.parse(json) as Record<string,unknown>;
+  restoreTamenessDeadlines593(raw);
+  return JSON.stringify(raw);
+}
+function restoreTamenessDeadlines593(raw:Record<string,unknown>):void {
+  const historical=45000;
+  const clockOf=(row:Record<string,unknown>,around:number):number=>{
+    for(const key of ['shipCryptosleepHeldAt277','heldAt','tick']){const v=row[key];if(Number.isSafeInteger(v)&&(v as number)>=0)return Math.min(around,v as number);}
+    return around;
+  };
+  const pending:[unknown,number][]=[[raw,clockOf(raw,Number.MAX_SAFE_INTEGER)]];
+  while(pending.length){
+    const [node,around]=pending.pop()!;
+    if(Array.isArray(node)){for(const v of node)if(v&&typeof v==='object')pending.push([v,around]);continue;}
+    const row=node as Record<string,unknown>,now=clockOf(row,around);
+    for(const key in row){const v=row[key];if(v&&typeof v==='object')pending.push([v,key==='startingArrival'?0:now]);}
+    const domestic=row.domestic as {nextDecay?:unknown}|undefined;
+    if(typeof row.species!=='string'||!domestic||typeof domestic!=='object'||typeof domestic.nextDecay!=='number'||domestic.nextDecay<=now+historical)continue;
+    const period=tamenessPeriod593(row.species as WildAnimal['species'],SCHEMA_593);
+    domestic.nextDecay=Math.min(now+historical,domestic.nextDecay-Math.max(0,period-historical));
+  }
 }
 
 /** A manufactured object built as a historical fixture owns the historical
