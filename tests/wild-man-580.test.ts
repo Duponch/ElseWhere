@@ -5,7 +5,7 @@ import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serializ
 import {applyCommand,stepWorld} from '../src/sim/engine.ts';
 import {partMissing} from '../src/sim/injury-state.ts';
 import {malariaGeographicCamp454} from './scenarios/malaria-geography-v454.ts';
-import {asOldSchema} from './scenarios/old-schema.ts';
+import {asNumberOnly,asOldSchema} from './scenarios/old-schema.ts';
 import {SCHEMA_VERSION,type Pawn,type World} from '../src/sim/types.ts';
 
 /** Same declared season as the 470 incident test: only the initial civil
@@ -80,8 +80,12 @@ test('a wild man with a wooden part survives saving and migrates from 579 by its
  const text=serializeWorld(w),copy=deserializeWorld(text);
  expect(serializeWorld(copy)).toBe(text);
  expect(copy.pawns.find(q=>q.id===p.id)!.health!.artificialParts).toEqual(p.health!.artificialParts);
- // The same person, recorded under 579, is accepted and carried unchanged.
- expect(serializeWorld(deserializeWorld(asOldSchema(text,579)))).toBe(text);
+ // The same person, recorded under 579, is accepted and carried unchanged:
+ // the migration from 579 is the number-only one (before 603 the people had
+ // no wealth, so both projections count them at zero).
+ const migrated=deserializeWorld(asOldSchema(text,579));
+ expect(migrated.pawns.find(q=>q.id===p.id)!.health!.artificialParts).toEqual(p.health!.artificialParts);
+ expect(serializeWorld(migrated)).toBe(asNumberOnly(text,579));
 });
 
 test('taming still works on a wild man with a wooden part',()=>{

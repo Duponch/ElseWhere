@@ -38,5 +38,7 @@ if(select>=0){
 // Before the first daily regression there is no measured list: fall back to test:quick.
 const files=existsSync(LIST)?JSON.parse(readFileSync(LIST,'utf8')).files
   :JSON.parse(readFileSync('package.json','utf8')).scripts['test:quick'].split(' ').filter(a=>a.startsWith('tests/'));
-const r=spawnSync(process.execPath,['node_modules/vitest/vitest.mjs','run',...files,'--maxWorkers=3','--reporter=dot',...argv],{stdio:'inherit',env:process.env});
+// Three processes unless the caller gives its own (--maxWorkers=1 beside the daily regression).
+const workers=argv.some(a=>a.startsWith('--maxWorkers'))?[]:['--maxWorkers=3'];
+const r=spawnSync(process.execPath,['node_modules/vitest/vitest.mjs','run',...files,...workers,'--reporter=dot',...argv],{stdio:'inherit',env:process.env});
 process.exit(r.status??1);
