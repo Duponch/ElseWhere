@@ -1,6 +1,7 @@
 import {createTradeRequestDelivery284} from './trade-request-delivery-284';
 import type {TradeRequestCommand284} from '../sim/trade-request-state-284';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
+import {isColonist} from '../sim/affiliation.ts';
 import type {GroupGiftQuote274} from '../sim/group-gift-state-274.ts';
 import {groupConfirmedArrivalText} from './group-confirmed-labels';
 import {settlementProximityWarning263} from '../sim/world-settlement-proximity-263';
@@ -510,7 +511,8 @@ stay.addEventListener('change',()=>{invalidatePreview();renderDraft();},{signal:
         manifest.hidden=!next.group||!('manifest' in next.group);manifestTable.update(next.group&&'manifest' in next.group?next.group.manifest.map((line,index)=>({line,index})):[]);
         goodsTable.update(goods(next,selected,selectedAnimals));tradeBox.hidden=!captured.trade;
         if(captured.trade){if(next.group?.phase!=='at-site')throw Error('Un devis commercial a été exposé hors du comptoir réel.');const trade=captured.trade;tradeStatus.textContent=trade.negotiator?`Négociateur : ${trade.negotiator.name} · argent du groupe ${trade.groupSilver} · fonds du comptoir ${trade.postSilver}.`:trade.refusal??'Aucun négociateur admissible.';buyTable.update(trade.buys);sellTable.update(trade.sells);giftTable274.update(captured.gift274?.ok?captured.gift274.goods:[]);}else{buyTable.update([]);sellTable.update([]);giftTable274.update([]);}
-        const animalLosses=next.campaign?.animalLosses??[];lossesBox.hidden=!next.losses.length&&!animalLosses.length;if((next.losses.length||animalLosses.length)&&!next.planet)throw Error('Un propriétaire terminal exige sa vraie case géographique.');lossesTable.update(next.losses);animalLossesTable.update(animalLosses);
+        // Schema 605: a stranger whose carried corpse was eaten is no death of the colony.
+        const animalLosses=next.campaign?.animalLosses??[],losses=next.losses.filter(l=>l.corpseEaten605===undefined||isColonist(l.pawn)||!!l.pawn.prisoner);lossesBox.hidden=!losses.length&&!animalLosses.length;if((losses.length||animalLosses.length)&&!next.planet)throw Error('Un propriétaire terminal exige sa vraie case géographique.');lossesTable.update(losses);animalLossesTable.update(animalLosses);
         if(!unknown&&!stopped)error.hidden=true;renderDraft();reorganization.update();
       }catch(cause){facts=undefined;invalidatePreview();globe.setPlanet(undefined);peopleTable.update([]);animalTable.update([]);bedrollTable.update([]);sourceTable.update([]);manifestTable.update([]);goodsTable.update([]);buyTable.update([]);sellTable.update([]);giftTable274.update([]);lossesTable.update([]);animalLossesTable.update([]);tradeBox.hidden=lossesBox.hidden=true;tradeStatus.textContent=buyTotal.textContent=sellTotal.textContent=selectionNotes.textContent=chosen.textContent='';arrivalConfirmed.hidden=true;arrivalConfirmed.textContent='';origin.textContent=status.textContent=mass.textContent=stop.textContent=routeText.textContent='';error.hidden=false;error.textContent=`Données de présentation indisponibles : ${cause instanceof Error?cause.message:String(cause)}`;updateLocks();}
     },

@@ -17,6 +17,7 @@ import {ticksUntilRot} from './food-preservation.ts';
 import {bestCaravanFood585,caravanNeverFood584,isCaravanFood585} from './caravan-food-585.ts';
 import {bestCaravanFood590,caravanCorpseFood590} from './caravan-corpse-food-590.ts';
 import {planCorpseBite570} from './corpse-food-570.ts';
+import {commitCaravanHumanCorpseBite605} from './caravan-human-corpse-meals-605.ts';
 import {corpseIngestionThoughts570} from './desperate-corpse-568.ts';
 import {gainMoodPoolMemory350} from './mood-pool-memories-350.ts';
 import {gainFoodJoy394} from './recreation-ingestion-394.ts';
@@ -71,13 +72,17 @@ export function ingestGroupFood256(w:World,g:GroupFoodOwner256,p:Pawn,c:{coreAt2
 /** Schema 590 (Corpse.IngestedCalculateAmounts, ThingDefGenerator_Corpses):
  * a starving member eats one outside part of a carried fresh corpse, the one
  * closest to the nutrition it wants; the torso ends the corpse. The taste
- * thought is AteCorpse, as on the map (Ascetic excepted). */
+ * thought is AteCorpse, as on the map (Ascetic excepted). From 605 a human
+ * corpse too, with the thoughts of raw human flesh (cannibal's own). */
 function biteCaravanCorpse590(w:World,g:GroupFoodOwner256,p:Pawn,pile:MaterialPile,c:{coreAt299?:number}):ConsumedGroupMass {
  const freight=freightGroup(g),before=groupCaravanPileMass256(pile,freight,w.schemaVersion),thoughts=corpseIngestionThoughts570(w,pile,p);
  const bite=planCorpseBite570(w,pile,Math.max(0,(100-p.hunger)/100));
  if(!bite||before===undefined||pile.owner.type!=='inventory')return {massRemovedGrams:0,removed:[]};
- const owner=pile.owner.pawnId,ingestedAt299=groupIngestionCore299(g,p,w.schemaVersion,w.tick,c.coreAt299);let after=0;
- if(bite.consumesWhole){recordCaravanInventoryEffect256(g,pile.item,-1);g.items.splice(g.items.indexOf(pile),1);}
+ const owner=pile.owner.pawnId,human=pile.item==='human-corpse',ingestedAt299=groupIngestionCore299(g,p,w.schemaVersion,w.tick,c.coreAt299);let after=0;
+ // Schema 605: the eaten part is the carried person's; the torso retires it.
+ if(human&&!commitCaravanHumanCorpseBite605(w,g,pile,bite,p.name))return {massRemovedGrams:0,removed:[]};
+ if(human){if(!bite.consumesWhole)after=groupCaravanPileMass256(pile,freight,w.schemaVersion)??before;}
+ else if(bite.consumesWhole){recordCaravanInventoryEffect256(g,pile.item,-1);g.items.splice(g.items.indexOf(pile),1);}
  else{markPileContentWrite379(pile.corpse!).consumedParts=bite.consumedParts;after=groupCaravanPileMass256(pile,freight,w.schemaVersion)??before;}
  p.hunger=Math.min(100,p.hunger+bite.nutrition*100);commitHumanIngestion299(p,ingestedAt299);
  for(const kind of thoughts)gainMoodPoolMemory350(p,kind,w.tick);

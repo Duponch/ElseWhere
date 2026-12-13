@@ -3,6 +3,7 @@ import {validRaiderDrugFields574} from './raider-gear-574.ts';
 import {caravanObjects587} from './caravan-objects-schema-587.ts';
 import {validCorpseRot} from './corpse-save.ts';
 import {caravanHumanCorpses595} from './schema-595.ts';
+import {caravanHumanCorpseMeals605} from './schema-605.ts';
 import {validHumanBodyShape} from './burial-save.ts';
 import {validatePawnHealthRecord} from './health-save.ts';
 import {heldPawnLaterKeys565} from './held-pawn-keys-565.ts';
@@ -214,6 +215,23 @@ function validateGroupOwners(world:World,version:number,planet:PlanetState,refer
     if(dead?status!=='dead':(status==='downed')!==(p.state==='downed'))return false;
     ownerIds.add(p.id);owners.push({pawn:p,clock});return true;
   }
+  /** A detached dead person frozen at its death: a corpse's carried person
+   * (595) or the person of a corpse eaten on the road (605). */
+  function detachedDeadPerson(v:Record<string,unknown>,death:number,label:string):boolean {
+    const {body:_body,...record}=v,pawn=v as unknown as Pawn;
+    const shape=[...validateDetachedPawnRecordShape(record,world,version,death),...validatePawnHealthRecord(pawn,{schemaVersion:version,tick:death,width:world.width,height:world.height},true)];
+    if(shape.length){errors.push(...shape.map(e=>`${label} ${pawn.id}: ${e}`));return false;}
+    return true;
+  }
+  /** Schema 605 (Corpse.Destroy, PostCorpseDestroy): the person of a carried
+   * corpse eaten whole on the road. No body, no things; frozen at its death. */
+  function eatenCorpseLoss605(loss:Record<string,unknown>):boolean {
+    const v=loss.pawn;if(!caravanHumanCorpseMeals605(version)||!keys(loss,['groupId','tick','tile','pawn','items','corpseEaten605'],['admission'])||!groupId(loss.groupId)||!place(loss.tile)
+      ||Object.hasOwn(loss,'admission')&&(!object(loss.admission)||!validGroupAdmission257(loss.admission,version))||!int(loss.tick,0,world.tick)||!int(loss.corpseEaten605,Number(loss.tick),world.tick)||!dense(loss.items,0,0)||!object(v))return false;
+    const pawn=v as unknown as Pawn;
+    if(!thing(pawn.id)||ownerIds.has(pawn.id)||localById.has(pawn.id)||pawn.state!=='dead'||pawn.health?.death?.tick!==loss.tick||Object.hasOwn(v,'body')||!detachedDeadPerson(v,Number(loss.tick),'Eaten corpse person'))return false;
+    ownerIds.add(pawn.id);return true;
+  }
   /** Schema 595: the dead person carried inside a caravan's human corpse,
    * with the things it holds. Its record is a detached dead Pawn. */
   function carriedHumanCorpse595(item:Record<string,unknown>,corpse:Record<string,unknown>,clock:number,max:number,freight:boolean):boolean {
@@ -222,9 +240,10 @@ function validateGroupOwners(world:World,version:number,planet:PlanetState,refer
     const pawn=c.pawn as unknown as Pawn,death=pawn.health?.death?.tick;
     if(pawn.id!==corpse.pawnId||!thing(pawn.id)||ownerIds.has(pawn.id)||pileIds.has(pawn.id)||pawn.state!=='dead'||death===undefined||!int(death,0,clock)
       ||!object(pawn.body)||pawn.body.pileId!==item.id||pawn.body.lostAt!==undefined||pawn.body.rot!==undefined||!validHumanBodyShape(pawn.body,version,clock,pawn.health))return false;
-    // Its records stay as they were at death, like a terminal loss.
-    const shape=[...validateDetachedPawnRecordShape(c.pawn,world,version,death),...validatePawnHealthRecord(pawn,{schemaVersion:version,tick:death,width:world.width,height:world.height},true)];
-    if(shape.length){errors.push(...shape.map(e=>`Carried corpse person ${pawn.id}: ${e}`));return false;}
+    // Its records stay as they were at death, like a terminal loss. Its body
+    // (parts eaten after death, from 605 on the road too) is checked above
+    // at the caravan's clock, not at the death tick.
+    if(!detachedDeadPerson(c.pawn,death,'Carried corpse person'))return false;
     if(!validCorpseRot(item.rot,clock,pawn.body.observedAt,version,pawn.health))return false;
     ownerIds.add(pawn.id);
     // The person's own things; a nested human corpse is never carried inside.
@@ -277,6 +296,7 @@ function validateGroupOwners(world:World,version:number,planet:PlanetState,refer
   if(losses!==undefined){
     if(!dense(losses,0,version>=256?world.nextId-1:GROUP_MAX_LOSSES))return ['Invalid group loss array.'];
     for(const loss of losses){
+      if(object(loss)&&Object.hasOwn(loss,'corpseEaten605')){if(!eatenCorpseLoss605(loss))return ['Invalid eaten corpse terminal person.',...errors];continue;}
       if(!object(loss)||!keys(loss,['groupId','tile','tick','pawn','items'],version>=256?['memberOrigin','packed',...version>=257?['admission']:[]]:[])||!groupId(loss.groupId)||!place(loss.tile)
         ||Object.hasOwn(loss,'admission')&&(!object(loss.admission)||!validGroupAdmission257(loss.admission,version))||!int(loss.tick,planet.adoptedAt,world.tick)||loss.memberOrigin!==undefined&&(version<256||!object(loss.pawn)||!validGroupMemberOrigin(loss.memberOrigin,loss.pawn.id as number,world.nextId,o=>groupMemberOriginAuthority(world,o),version))||!person(loss.pawn,loss.tick,true,loss.memberOrigin as GroupMemberOrigin|undefined,loss.admission as import('./group-state.ts').GroupAdmission257|undefined))return ['Invalid terminal group person.',...errors];
       if(!validCaravanBedrollPacks256(loss.packed,[loss.pawn as Pawn],world.nextId,version,Number(loss.tick)))return ['Invalid terminal packed owners.'];if(!referencesOnly)errors.push(...validateGroupPackedComponents258(world,(loss.packed??[]) as import('./furniture-rules.ts').PackedFurniture[],version,Number(loss.tick)));for(const pack of (loss.packed??[]) as import('./furniture-rules.ts').PackedFurniture[]){if(pileIds.has(pack.building.id)||ownerIds.has(pack.building.id))return ['Duplicate terminal packed identity.'];pileIds.add(pack.building.id);if(pack.minifiedId514!==undefined){if(pileIds.has(pack.minifiedId514)||ownerIds.has(pack.minifiedId514))return ['Duplicate minified furniture identity.'];pileIds.add(pack.minifiedId514);}}
@@ -381,7 +401,8 @@ function validateGroupOwners(world:World,version:number,planet:PlanetState,refer
       }
       if(group.phase==='stationary'&&(!prospective.travel||!prospective.reorganization?.birth&&!validStationaryRetreat263(world,prospective))||group.phase!=='travelling'&&(segment!==null||group.tile!==group.destination||group.route.length!==1||!object(stop)||stop.kind!==group.phase)
         ||group.phase==='awaiting-entry'&&group.tile!==planet.homeTile||group.phase==='at-site'&&group.tile===planet.homeTile)return ['Invalid group arrival frontier.'];
-      if((losses as unknown[]|undefined)?.some(loss=>object(loss)&&loss.groupId===group.id&&(loss.tick as number)<(group.departedAt as number)))return ['Group loss predates its departure.'];
+      // A carried corpse eaten on the road (605) may hold a person dead before departure.
+      if((losses as unknown[]|undefined)?.some(loss=>object(loss)&&loss.groupId===group.id&&(loss.tick as number)<(group.departedAt as number)&&!Object.hasOwn(loss,'corpseEaten605')))return ['Group loss predates its departure.'];
       const all=[...(group.items as MaterialPile[]),...(retained.get(group.id as number)??[])],b=group.baseline as unknown as Extract<GroupState,{members:Pawn[]}>['baseline'],l=group.ledger as unknown as GroupState['ledger'];
       const amount=(item:string)=>total(all.filter(p=>p.owner.type==='inventory'&&p.item===item).map(p=>p.quantity));
       const equations:[string,bigint][]=[...(freight?[['wood',BigInt(b.freight!.wood)] as [string,bigint],['steel',BigInt(b.freight!.steel)] as [string,bigint]]:[]),...(provisions?[['pemmican',BigInt(b.pemmican!)-BigInt(provisions.pemmicanConsumedUnits!)-BigInt(provisions.pemmicanSpoiledUnits!)] as [string,bigint]]:[]),['survival-meal',BigInt(b.food)-BigInt(l.foodConsumed)],['silver',BigInt(b.silver)+BigInt(l.silverEarned)-BigInt(l.silverPaid)],

@@ -5,6 +5,7 @@ import {corpsePartNutrition} from './corpse-anatomy.ts';
 import {CORPSE_ROT_TICKS} from './corpses.ts';
 import {rotAge} from './food-preservation.ts';
 import {edibleCorpse570} from './corpse-food-570.ts';
+import {caravanHumanCorpseFood605,caravanHumanCorpseNutrition605} from './caravan-human-corpse-meals-605.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
 import type {MaterialPile,Pawn,World} from './types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
@@ -29,16 +30,18 @@ export const caravanCorpseFood590=(version:unknown):boolean=>Number(version)>=SC
 /** FoodPreferability.DesperateOnly, every flesh corpse. */
 const CORPSE_PREFERABILITY_590=2;
 
-/** Corpse.IngestibleNow for an animal corpse carried by the caravan. */
+/** Corpse.IngestibleNow for an animal corpse carried by the caravan, and
+ * from 605 for a carried human corpse (caravan-human-corpse-meals-605.ts). */
 export function caravanEdibleCorpse590(w:World,pile:MaterialPile):boolean {
- return caravanCorpseFood590(w.schemaVersion)&&pile.kind==='corpse'&&!!pile.corpse&&pile.item!=='human-corpse'&&edibleCorpse570(w,pile);
+ return caravanCorpseFood590(w.schemaVersion)&&pile.kind==='corpse'&&(!!pile.corpse&&pile.item!=='human-corpse'||caravanHumanCorpseFood605(w,pile))&&edibleCorpse570(w,pile);
 }
-/** The corpse's Nutrition stat: what is left of the whole body, Core units. */
-export const caravanCorpseNutrition590=(pile:MaterialPile):number=>pile.corpse?corpsePartNutrition(pile.corpse,'torso'):0;
+/** The corpse's Nutrition stat: what is left of the whole body, Core units.
+ * A human corpse's dead person travels with it (needs the world from 605). */
+export const caravanCorpseNutrition590=(pile:MaterialPile,w?:World):number=>pile.corpse?corpsePartNutrition(pile.corpse,'torso'):w&&pile.item==='human-corpse'?caravanHumanCorpseNutrition605(w,pile):0;
 
 /** CaravanPawnsNeedsUtility.GetFoodScore(ThingDef, animal). */
-export function caravanAnimalFoodScore590(pile:MaterialPile):number {
- const corpse=pile.kind==='corpse',nutrition=corpse?caravanCorpseNutrition590(pile):ITEM_DEFINITIONS[pile.item].nutrition/100;
+export function caravanAnimalFoodScore590(pile:MaterialPile,w?:World):number {
+ const corpse=pile.kind==='corpse',nutrition=corpse?caravanCorpseNutrition590(pile,w):ITEM_DEFINITIONS[pile.item].nutrition/100;
  const preferability=corpse?CORPSE_PREFERABILITY_590:coreFoodPreferability585(pile.item);
  const base=pile.item==='kibble'||pile.item==='hay'?5:preferability===3?4:preferability===4?3:preferability===5?2:preferability!==undefined&&preferability<7?1:0;
  return Math.fround(base+Math.min(Math.fround(nutrition/100),.999));

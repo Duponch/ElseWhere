@@ -127,6 +127,9 @@ export interface GroupLoss {
   /** Present only for a real prospective death after members of different origins met. */
   memberOrigin?:GroupMemberOrigin;
   packed?:PackedFurniture[];
+  /** Schema 605: the tick a caravan ate the last of this person's carried
+   * corpse (Corpse.Destroy); its things were destroyed with it, items is empty. */
+  corpseEaten605?:number;
   groupId: number;
   tile: number;
   tick: number;

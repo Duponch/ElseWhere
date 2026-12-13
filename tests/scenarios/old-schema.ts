@@ -916,6 +916,8 @@ function strip(value:unknown,version:number):void {
       if(!(social.memories as unknown[]).length&&Object.keys(social).every(k=>k==='rng'||k==='memories'))delete o.social;
     }
   }
+  // Schema 605: the person of a carried human corpse eaten on the road.
+  if(version<605)delete o.corpseEaten605;
   for(const v of Object.values(o))if(v&&typeof v==='object')strip(v,version);
 }
 /** What any old save of `current` becomes once migrated: the content a later
