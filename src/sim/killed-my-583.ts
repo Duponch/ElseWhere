@@ -23,7 +23,9 @@ import {IMPLIED_RELATIONSHIP_KINDS_580,type RelationshipViewKind} from './relati
 import {socialStamp383,socialAgeCore383} from './social-memory-core-383.ts';
 import {opinionOf,socialSeed,type SocialMemory} from './social-state.ts';
 import {KILLED_MY_PER_KIND_583,KILLED_MY_PER_OTHER_583,KILLED_MY_RULES_583,isKilledMySchema583,killedMyOpinionFactor583,type KilledMyKind583} from './killed-my-rules-583.ts';
+import {SCHEMA_592} from './schema-592.ts';
 import type {Pawn,World} from './types.ts';
+import type {WildAnimal} from './wildlife-state.ts';
 
 type Receiver={pawn:Pawn;world:World;away:boolean};
 const IMPLIED=new Set<RelationshipViewKind>(IMPLIED_RELATIONSHIP_KINDS_580);
@@ -98,5 +100,29 @@ export function notifyKilledBy583(world:World,victim:Pawn,killerKey:string|undef
   if(relation)gainKilledMemory(r,killer.id,relation,1);
   if(opinion>=20)gainKilledMemory(r,killer.id,'killed-my-friend',killedMyOpinionFactor583(opinion));
   else if(opinion<=-20)gainKilledMemory(r,killer.id,'killed-my-rival',killedMyOpinionFactor583(opinion));
+ }
+}
+
+/** Schema 592: AppendThoughts_Relations for an animal killed by a human's
+ * blow (the instigator of the DamageInfo that kills it: a shot, a melee
+ * blow, an explosion, a slaughter or a hunter's finishing cut, all
+ * ExecutionUtility executions keeping the executioner). The animal's
+ * PotentiallyRelatedPawns with a mood are the people bonded to it: an animal
+ * has no mood, and no person has another relation with an animal. Each,
+ * unless it is the killer, remembers the killer with the Bond relation's
+ * killedThought, KilledMyBondedAnimal. OpinionOf an animal is 0, so there is
+ * never a KilledMyFriend or KilledMyRival. Same adaptations as 583: only a
+ * human killer, and only physical people. */
+export function notifyAnimalKilledBy592(world:World,victim:WildAnimal,killerKey:string|undefined):void {
+ if(Number(world.schemaVersion)<SCHEMA_592||!killerKey?.startsWith('pawn:'))return;
+ const bond=victim.startingPet?.bondedPawnId,killerId=Number(killerKey.slice(5));
+ if(bond===undefined||bond===killerId||!world.pawns.some(p=>p.id===killerId))return;
+ for(const o of campaignLivingObservers(world)){
+  const p=o.pawn;
+  if(p.id!==bond||p.state==='dead'||p.health?.death||p.cryptosleepHeldAt271!==undefined||p.shipCryptosleepHeldAt277!==undefined)continue;
+  // ShouldGetThoughtAbout: a person away (a world pawn) needs the animal's
+  // faction, the colony's for a colony animal.
+  if(o.kind==='away'&&!(isColonist(p)&&victim.domestic))continue;
+  gainKilledMemory({pawn:p,world:o.world,away:o.kind==='away'},killerId,'killed-my-bonded-animal',1);
  }
 }

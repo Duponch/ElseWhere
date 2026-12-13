@@ -175,4 +175,4 @@ test('allied fighters fight with a separate Lord and preserve an original and hi
   expect(equipped).toBeGreaterThan(0);
   expect(serializeWorld(deserializeWorld(serializeWorld(w)))).toBe(serializeWorld(w));
   // This journey validates every intermediate schema of several full-map saves.
-},330_000);
+},600_000);

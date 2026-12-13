@@ -10,7 +10,9 @@ import {withGroupExchange} from '../src/sim/group-reorganization-balance.ts';
 import {SnapshotEncoder,SnapshotDecoder} from '../src/bridge/snapshots.ts';
 
 // These full replays migrate the acquired campaign and reread it after physical transfers.
-const campaignReplayTimeout=240_000;
+// The acquired 259 source migrates through every step (about 240 s by
+// schema 592), before any gift is played.
+const campaignReplayTimeout=900_000;
 test.skipIf(!existsSync(GIFT_CAMP_SOURCE274))('optional acquired geographic post performs one real gift through the targeted command and keeps exact whole campaign reloads',()=>{
  const f=preparedGiftCamp274(),{w}=f,record=w.worldGroups!.groups.find(r=>r.state.id===f.groupId)!;if(!('members'in record.state))throw Error('Missing actual away group');
  const g=record.state,cloth=g.items.find(i=>i.id===f.clothId)!,wool=g.items.find(i=>i.id===f.woolId)!,lines=[{pileId:cloth.id,quantity:60},{pileId:wool.id,quantity:20}];

@@ -23,6 +23,9 @@ export interface ThreatPointsInput {
   readonly timeFactorWholeDays?: boolean;
   /** Schema 329: colony animals able to learn Release (animal-threat-points-329.ts). */
   readonly animalPoints?: number;
+  /** Schema 592: the target's IncidentPointsRandomFactorRange draw (a caravan's
+   * 0.7 to 0.9); a map keeps 1. */
+  readonly randomFactor?: number;
   readonly difficulty?:Readonly<ThreatModifiers382>;
 }
 
@@ -114,10 +117,10 @@ export function computeThreatPoints(input: ThreatPointsInput): ThreatPointsResul
     (.35 * freeColonists + .65 * colonistHealthSum);
   const adaptationFactor = curve(ADAPT_FACTOR, adaptationDays);
   const timeFactor = curve(TIME_FACTOR, input.timeFactorWholeDays ? Math.floor(elapsedDays) : elapsedDays);
-  const animalPoints = input.animalPoints ?? 0;
-  if (!validFinite(animalPoints, 0)) throw new RangeError('Invalid threat-points input.');
+  const animalPoints = input.animalPoints ?? 0, randomFactor = input.randomFactor ?? 1;
+  if (!validFinite(animalPoints, 0) || !validFinite(randomFactor, 0)) throw new RangeError('Invalid threat-points input.');
   const appliedAdaptation=input.difficulty?1+(adaptationFactor-1)*input.difficulty.adaptationEffectFactor:adaptationFactor;
-  const unclampedPoints = (wealthPoints + colonistPoints + animalPoints) * appliedAdaptation * (input.difficulty?.threatScale??.6) * timeFactor;
+  const unclampedPoints = (wealthPoints + colonistPoints + animalPoints) * randomFactor * appliedAdaptation * (input.difficulty?.threatScale??.6) * timeFactor;
   const minimum = profileMinimum382(elapsedDays, seedBucket,input.difficulty);
   return {points: Math.min(10000, Math.max(minimum, unclampedPoints)), wealthPoints,
     colonistPoints, adaptationFactor:appliedAdaptation, timeFactor, minimum, unclampedPoints};

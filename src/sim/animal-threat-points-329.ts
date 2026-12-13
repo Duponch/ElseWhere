@@ -2,6 +2,7 @@ import {ANIMAL_SPECIES} from './animal-species.ts';
 import {animalCore256,isAnimalSpecies256} from './animal-core-v256.ts';
 import {summaryHealthPercent} from './threat-points.ts';
 import type {World} from './types.ts';
+import type {WildAnimal} from './wildlife-state.ts';
 
 /** Core StorytellerUtility.DefaultThreatPointsNow (schema 329): every colony
  * animal standing and able to learn Release (trainability Intermediate or
@@ -10,12 +11,14 @@ import type {World} from './types.ts';
 export function homeAnimalThreatPoints329(w:World):number {
   if(w.schemaVersion<329)return 0;
   let total=0;
-  for(const a of w.wildlife?.animals??[]){
-    if(!a.domestic||a.state==='dead'||a.state==='downed'||!isAnimalSpecies256(a.species))continue;
-    const trainability=animalCore256(a.species).race.trainability;
-    if(trainability!=='Intermediate'&&trainability!=='Advanced')continue;
-    const health=a.health?summaryHealthPercent(a.health):1;
-    total+=.08*ANIMAL_SPECIES[a.species].combatPower*(.35+.65*health);
-  }
+  for(const a of w.wildlife?.animals??[])total+=animalThreatPoints329(a);
   return total;
+}
+/** One colony animal's share; a caravan's is then multiplied by 0.7 (schema 592). */
+export function animalThreatPoints329(a:WildAnimal):number {
+  if(!a.domestic||a.state==='dead'||a.state==='downed'||!isAnimalSpecies256(a.species))return 0;
+  const trainability=animalCore256(a.species).race.trainability;
+  if(trainability!=='Intermediate'&&trainability!=='Advanced')return 0;
+  const health=a.health?summaryHealthPercent(a.health):1;
+  return .08*ANIMAL_SPECIES[a.species].combatPower*(.35+.65*health);
 }

@@ -17,9 +17,10 @@ import {freshRot} from '../src/sim/food-preservation.ts';
 import {recruitmentUiFixture} from './scenarios/prison-camp.ts';
 import {medicalCamp} from './scenarios/health.ts';
 import type {AncientCasket256} from '../src/sim/ancient-casket-state-256.ts';
-import type {MaterialPile,Pawn,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type MaterialPile,type Pawn,type World} from '../src/sim/types.ts';
 
-const V=591,OLD=590;
+// The rules play at the current schema; OLD is the last schema before 591.
+const V:number=SCHEMA_VERSION,OLD=590;
 const setVersion=(w:World,v:number)=>{(w as {schemaVersion:number}).schemaVersion=v;};
 const roundTrip=(w:World):World=>{const text=serializeWorld(w),copy=deserializeWorld(text);expect(serializeWorld(copy)).toBe(text);return copy;};
 

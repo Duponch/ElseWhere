@@ -2,12 +2,12 @@ import {memoryAge271,validSuspendedMemory271} from './suspended-memory-271.ts';
 import { CRASHED_TOGETHER_OPINION,DEEP_TALK_DURATION,RECRUITED_ME_DURATION,RECRUITED_ME_OPINION,RESCUED_ME_DURATION,RESCUED_ME_OPINION } from './social-state.ts';
 import { TICKS_PER_DAY,type World,type Pawn } from './types.ts';
 import {socialAgeCore383,validSocialStamp383,validSourceMemoryOrdinal383} from './social-memory-core-383.ts';
-import {KILLED_MY_KINDS_583,KILLED_MY_PER_KIND_583,isKilledMyKind583,killedMyDuration583,validKilledMyOffset583} from './killed-my-rules-583.ts';
+import {KILLED_MY_PER_KIND_583,isKilledMyKind583,isKilledMyKindAt592,killedMyDuration583,killedMyKindCount592,validKilledMyOffset583} from './killed-my-rules-583.ts';
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const integer=(v:unknown,lo:number,hi=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=lo&&v<=hi;
 const interactionKind=(v:unknown,version:number)=>v==='chitchat'||v==='deep-talk'||version>=86&&v==='rapport'||version>=125&&(v==='slight'||v==='insult')||version>=134&&v==='kind-words';
 const lastKind=(v:unknown,version:number)=>interactionKind(v,version)||version>=195&&(v==='romance-attempt'||v==='breakup')||version>=412&&v==='marriage-proposal';
-const memoryKind=(v:unknown,version:number)=>version>=583&&isKilledMyKind583(v)||version>=422&&v==='butchered-human-opinion'||interactionKind(v,version)||version>=125&&(v==='fight-cathartic'||v==='fight-angering')||version>=319&&v==='recruited-me'||version>=343&&v==='crashed-together'||version>=350&&v==='rescued-me';
+const memoryKind=(v:unknown,version:number)=>version>=583&&isKilledMyKindAt592(v,version)||version>=422&&v==='butchered-human-opinion'||interactionKind(v,version)||version>=125&&(v==='fight-cathartic'||v==='fight-angering')||version>=319&&v==='recruited-me'||version>=343&&v==='crashed-together'||version>=350&&v==='rescued-me';
 const validOffset=(kind:unknown,offset:unknown):boolean=>typeof offset==='number'&&Number.isFinite(offset)&&(
   kind==='slight'?offset<0&&offset>=-6.850000001:
   kind==='insult'?offset<0&&offset>=-20.550000001:
@@ -31,7 +31,7 @@ export function validateHumanSocial(p:Pawn,version:number,tick:number,ids:Readon
   const errors:string[]=[];
     if(version>=383&&!validSourceMemoryOrdinals383(p,version))errors.push('Invalid source memory order.');
     const s:unknown=p.social;if(s===undefined)return errors;
-    if(version<70||!object(s)||Object.keys(s).some(k=>!['rng','wants','last','memories',...(version>=125?['fight']:[])].includes(k))||!integer(s.rng,1,0xffffffff)||s.wants!==undefined&&s.wants!==true||!Array.isArray(s.memories)||s.memories.length>(version>=583?2720+KILLED_MY_KINDS_583.length*KILLED_MY_PER_KIND_583:version>=383?2720:version>=350?2700:version>=134?2400:version>=125?2100:version>=86?900:600)){errors.push('Invalid social state.');return errors;}
+    if(version<70||!object(s)||Object.keys(s).some(k=>!['rng','wants','last','memories',...(version>=125?['fight']:[])].includes(k))||!integer(s.rng,1,0xffffffff)||s.wants!==undefined&&s.wants!==true||!Array.isArray(s.memories)||s.memories.length>(version>=583?2720+killedMyKindCount592(version)*KILLED_MY_PER_KIND_583:version>=383?2720:version>=350?2700:version>=134?2400:version>=125?2100:version>=86?900:600)){errors.push('Invalid social state.');return errors;}
     const other=(id:unknown)=>integer(id,1)&&id!==p.id&&ids.has(id);
     const l=s.last;if(l!==undefined&&(!object(l)||Object.keys(l).some(k=>!['otherId','kind','tick','initiated'].includes(k))||!other(l.otherId)||!lastKind(l.kind,version)||!integer(l.tick,0,tick)||typeof l.initiated!=='boolean'))errors.push('Invalid last interaction.');
     const fight=s.fight;

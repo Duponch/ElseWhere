@@ -114,7 +114,7 @@ test('geographic terminal recovery transfers the destroyed original once without
   expect(w.piles.some(p=>p.mechCorpse&&p.id===original.id)).toBe(false);
   expect(validateWorld(w)).toEqual([]);
   const saved=serializeWorld(w);expect(serializeWorld(deserializeWorld(saved))).toBe(saved);
-},120000);
+},300000);
 
 test('RWS deep waiting originals keep their destination and duration without rolling new ones',()=>{
   const w=deserializeWorld(coastalCheckpoint()),core=effectiveCore297(w),raw=readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8');

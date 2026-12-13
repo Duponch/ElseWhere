@@ -31,6 +31,7 @@ import { startTravel } from './movement.ts';
 import type { LightReader } from './light-environment.ts';
 import type { NavigationGrid,SearchBudget } from './work-planner.ts';
 import type { CommandResult,Pawn,World } from './types.ts';
+import { SCHEMA_592 } from './schema-592.ts';
 
 const EMPTY:ReadonlySet<number>=new Set();
 
@@ -100,6 +101,9 @@ export function startSentryMelee(world:World,pawn:Pawn):boolean {
 export function advanceMelee(world:World,pawn:Pawn,core:number,contactGrid:()=>Uint8Array,queries:ReturnType<typeof shootingQueries>,disturbance=disturbanceEvents(world)):boolean {
   const m=pawn.melee;if(!m)return false;
   if(medicallyStopped(pawn)){if(m.order?.auto==='social')finishSocialFight(world,pawn);delete pawn.melee;return false;}
+  // Schema 592: BurningResponse heads Core's think tree; a burning person
+  // drops any melee job and lands no blow until the fire is out.
+  if(pawn.burning&&Number(world.schemaVersion)>=SCHEMA_592){if(m.order?.auto==='social')finishSocialFight(world,pawn);delete pawn.melee;return false;}
   if(m.strike&&core>=m.strike.untilCore)m.strike=null;
   if(m.order?.auto==='social'&&!activeSocialFight(world,pawn,m.order.targetId)){finishSocialFight(world,pawn);return false;}
   if(!canFight(world,pawn,queries.carried)){

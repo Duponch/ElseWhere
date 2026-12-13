@@ -5,6 +5,7 @@ import {planetTile} from './planet-geography-256.ts';
 import {worldGroupContext} from './world-map-context.ts';
 import {healthRandom} from './health.ts';
 import {visitorPoints} from './visitor-state.ts';
+import {caravanDemandPoints592,caravanThreatPoints592,caravanThreatPoints592On} from './caravan-threat-points-592.ts';
 import {caravanFactionCandidates261,selectCaravanFaction261,type CaravanFactionCapture261} from './caravan-faction-selection-261.ts';
 import {CARAVAN_BIOME_MTB_261,groupVisibility261,caravanIncidentOccurs261} from './caravan-incident-calculation-261.ts';
 import {CARAVAN_INCIDENTS_261,caravanIncidentTooRecent261,firedCaravanStory261,type EncounterGroup261,type CaravanIncident261} from './caravan-encounter-state-261.ts';
@@ -40,8 +41,10 @@ export function caravanMapAllowed261(root:CampaignState,tile:number):boolean {
  * 1000-Core boundary has one campaign RNG pass in actual group/definition order.
  * A successful incident owns originals immediately and stops this visible batch.
  * Temporary-map generation subsequently consumes precisely this pending owner.
- * Current PNJ points deliberately reuse the existing visitor/combat producer;
- * this approved adaptation does not claim native pawn-MarketValue parity. */
+ * Before schema 592 the points reused the visitor curve (45 to 500). From 592
+ * they follow Core's storyteller: the MTB is drawn first, then
+ * DefaultThreatPointsNow(caravan) (caravan-threat-points-592.ts), and a demand
+ * multiplies them by 1 to 1.7 between CanFireNow and its execution. */
 export function advanceCaravanIncidents261(root:CampaignState):boolean {
  // Schema 347: the Tutor has no storyteller comps, caravans included.
  if(tutorialMode347(root))return false;
@@ -53,10 +56,12 @@ export function advanceCaravanIncidents261(root:CampaignState):boolean {
   const biome=planetTile(root.planet,g.tile)!.biome as WorldLandBiome,context=worldGroupContext(root,g.id);if(!context)continue;
   for(const incident of CARAVAN_INCIDENTS_261){
    if(caravanIncidentTooRecent261(record.story261,incident,root.tick*10))continue;
-   const random={rng:root.rng};
-   const points=visitorPoints(random,'visitor'),mode=incident==='meeting'?'meeting':'combat';
+   const random={rng:root.rng},core592=caravanThreatPoints592On(root);
+   if(core592&&!caravanIncidentOccurs261(biome,incident,groupVisibility261(g),random)){root.rng=random.rng;continue;}
+   let points=core592?caravanThreatPoints592(root,g,random):visitorPoints(random,'visitor');
+   const mode=incident==='meeting'?'meeting':'combat';
    if(incident==='manhunter-ambush'){
-    if(!caravanIncidentOccurs261(biome,incident,groupVisibility261(g),random)){root.rng=random.rng;continue;}
+    if(!core592&&!caravanIncidentOccurs261(biome,incident,groupVisibility261(g),random)){root.rng=random.rng;continue;}
     const roster=draftManhunterRoster261(root,g.tile,points,random.rng);if(!roster){root.rng=random.rng;continue;}
     record.pending261={revision:1,kind:'ambush',decision:'forced',animalAmbush261:true,atCore:root.tick*10,factionId:null,people:[],animals:roster.animals,items:[],packed:[]};
     root.nextId=roster.nextId;root.rng=roster.rng;root.worldGroups.selectedGroupId=g.id;
@@ -65,10 +70,11 @@ export function advanceCaravanIncidents261(root:CampaignState):boolean {
    const eligibility=caravanFactionCandidates261(factions,mode,points);
    if(!eligibility.ok||!eligibility.choices.length){root.rng=random.rng;continue;}
    const demand=incident==='demand'?captureCurrentDemand261(g,root.worldFactions.playerFactionId,root.schemaVersion):undefined;
-   if(demand&&!demand.ok)continue;
-   if(!caravanIncidentOccurs261(biome,incident,groupVisibility261(g),random)){root.rng=random.rng;continue;}
+   if(demand&&!demand.ok){if(core592)root.rng=random.rng;continue;}
+   if(!core592&&!caravanIncidentOccurs261(biome,incident,groupVisibility261(g),random)){root.rng=random.rng;continue;}
    // CanFire's native faction draw is distinct from GeneratePawns' selection.
    const canFire=selectCaravanFaction261(factions,mode,points,()=>healthRandom(random));
+   if(core592&&canFire.ok&&incident==='demand')points=caravanDemandPoints592(points,random);
    const selected=canFire.ok?selectCaravanFaction261(factions,mode,points,()=>healthRandom(random)):canFire;
    if(!selected.ok){root.rng=random.rng;continue;}
    const selection=demand?.ok?selectCurrentDemand261(demand.capture,random):undefined;

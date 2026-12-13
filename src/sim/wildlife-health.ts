@@ -1,3 +1,4 @@
+import {notifyAnimalKilledBy592} from './killed-my-583.ts';
 import {animalRestingSpot} from './animal-rest.ts';
 import {isAnimalFurnitureKind440} from './animal-bed-kinds-440.ts';
 import { detachCarrier390 } from './visitor-carriers-390.ts';
@@ -135,7 +136,7 @@ export function damageAnimalWithBullet(w:World,a:WildAnimal,hit:UnarmoredBullet,
 }
 /** Shared violent-injury transaction; delayed blood loss never enters it. */
 export function commitAnimalImpact(w:World,a:WildAnimal,record:import('./injury-types.ts').MedicalRecord,random:{rng:number},core=isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):w.tick*10,instigator?:import('./mini-turret-state.ts').BombInstigatorKey,collapse=false):void {
-  const lordId=a.hive?.lordId;
+  const lordId=a.hive?.lordId,wasAlive=a.state!=='dead'&&!a.health?.death;
   // Core DeathOnDownedChance_NonColonyAnimal: never for a colony animal (318).
   if(a.state!=='downed'&&medicalStatus(record)==='downed'&&!(w.schemaVersion>=318&&a.domestic)&&healthRandom(random)<.5)record.death={tick:w.tick,cause:'downed'};
   const death=planAnimalDeathExplosion256(w,a,record,core);death.commit();
@@ -144,6 +145,8 @@ export function commitAnimalImpact(w:World,a:WildAnimal,record:import('./injury-
   // which retain it after reconciliation (melee, explosions and Hive hooks).
   commitScariaDeath261(record,scariaRotChance347(w),()=>healthRandom(random));
   w.rng=random.rng;a.health=record;reconcileAnimalHealth(w,a);
+  // Schema 592: the blow's instigator killed it (KilledMyBondedAnimal).
+  if(wasAlive&&a.state==='dead')notifyAnimalKilledBy592(w,a,instigator);
   if(lordId!==null&&lordId!==undefined){if(a.state==='dead'){if(!collapse)receiveHiveMemo256(w,'pawn-lost',core,lordId);}else{const f=hiveInstigatorFaction256(w,instigator);notifyHivePawnHarmed256(w,lordId,f.hasFaction,f.parentFaction,core,()=>healthRandom(random));}w.rng=random.rng;}
 }
 export function delayAnimalImpact(a:WildAnimal,core:number,stun=false,stunDurationCore=45):void {

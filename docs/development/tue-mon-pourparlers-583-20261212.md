@@ -47,7 +47,7 @@ Adaptations du départ : Core attend que tous soient à moins de 10 cases du poi
 - Seules les personnes ont des opinions dans Elsewhere : un animal ou un mécanoïde qui tue ne laisse aucun souvenir « a tué mon… » (Core en garde aussi à propos de ces pions, sans effet visible en jeu ordinaire).
 - Les proches qui reçoivent sont les personnes physiques de la campagne (cartes et groupes en voyage). Une personne tenue seulement par un registre du monde (chef de faction, pion du monde) ou en cryptosommeil ne reçoit rien.
 - Un visiteur ou un rescapé de capsule qui quitte la carte devient une archive figée qui ne participe plus jamais à la vie sociale : ses souvenirs d’opinion ne sont pas archivés (Core les garde sur le pion du monde, sans effet tant qu’il ne revient pas ; ces archives ne reviennent jamais ici). Sans cela, un visiteur apparenté à une victime, cas fréquent dans une partie importée, rendait la sauvegarde invalide à son départ.
-- Un animal lié tué par quelqu’un ne donne pas encore « a tué mon compagnon lié » : la mort d’un animal ne garde pas son auteur.
+- Un animal lié tué par quelqu’un ne donnait pas « a tué mon compagnon lié » : la mort d’un animal ne gardait pas son auteur. Corrigé au [schéma 592](compagnon-lie-tue-592-20261213.md).
 - Le trait de tueur « chef de faction vaincu » (`DefeatedHostileFactionLeader`) reste absent.
 
 ## Sauvegarde

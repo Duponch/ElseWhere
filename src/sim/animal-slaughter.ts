@@ -1,3 +1,4 @@
+import {notifyAnimalKilledBy592} from './killed-my-583.ts';
 import {clearReleaseForSlaughter364} from './execute-release-364.ts';
 import {silenceSlaughterDeath584} from './letter-producers-352.ts';
 import {releaseAnimalThermalRefuge288} from './animal-thermal-refuge-288.ts';
@@ -110,6 +111,8 @@ export function processSlaughter(world:World,pawn:Pawn,task:SlaughterTask,contex
   const death=planAnimalDeathExplosion256(world,animal,record);death.commit();
   animal.health=record;world.rng=random.rng;delete animal.domestic!.slaughter;
   silenceSlaughterDeath584(world,animal,()=>reconcileAnimalHealth(world,animal));
+  // Schema 592: ExecutionUtility keeps the slaughterer as the instigator.
+  if(animal.state==='dead')notifyAnimalKilledBy592(world,animal,`pawn:${pawn.id}`);
   // Local filth uses layers at the contact cell and spills only to its eight
   // neighbors. A refused deposit never blocks or reverses the clinical death.
   if(blood>0)addFilth(world,animal,'blood',blood);

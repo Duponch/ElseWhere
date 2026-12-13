@@ -100,8 +100,11 @@ test('geographic MapRemoved removes a ground corpse preference while transferrin
  const body=map.piles.find(p=>p.id===animal.id)!;expect(body.corpse?.animalMapAreas287).toEqual({revision:1,assignments:[{mapId:1,choice:{kind:'allowed',areaId}}]});expect(map.wildlife!.animals).not.toContain(animal);
  expect(validCorpseShape(body as unknown as Record<string,unknown>,map.schemaVersion)).toBe(true);
  expect(validCorpseShape(body as unknown as Record<string,unknown>,287)).toBe(false); // actual revival data belongs to 417 and later
- const rejectedInventory={...body,owner:{type:'inventory',pawnId:pawn.id}};expect(validCorpseShape(rejectedInventory,map.schemaVersion)).toBe(false);
- const withoutNewField=structuredClone(rejectedInventory);delete withoutNewField.corpse!.animalMapAreas287;expect(validCorpseShape(withoutNewField,map.schemaVersion)).toBe(false);
+ // Schema 587 lets a caravan carry an animal corpse in a person's inventory;
+ // before it, an inventory owner is refused with or without the area field.
+ const rejectedInventory={...body,owner:{type:'inventory',pawnId:pawn.id}};expect(validCorpseShape(rejectedInventory,586)).toBe(false);
+ expect(validCorpseShape(rejectedInventory,map.schemaVersion)).toBe(true);
+ const withoutNewField=structuredClone(rejectedInventory);delete withoutNewField.corpse!.animalMapAreas287;expect(validCorpseShape(withoutNewField,586)).toBe(false);
  expect(body.owner.type).toBe('ground');flushRegisteredMap(map);root.worldMaps!.selectedMapId=0;expect(validateWorld(root)).toEqual([]);
  const state=root.worldPawns!,before=JSON.stringify(root),preview=prepareMapRemoved259(root,map,1,false);expect(preview.ok,preview.ok?'':preview.reason).toBe(true);if(!preview.ok)throw Error(preview.reason);expect(preview.current()).toBe(true);expect(JSON.stringify(root)).toBe(before);
  const result=abandonRegisteredMap(root,1,true);expect(result.ok,result.reason).toBe(true);expect(root.worldPawns).toBe(state);

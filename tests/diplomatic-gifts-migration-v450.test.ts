@@ -7,11 +7,15 @@ import {ResidentPresentationAssembler} from '../src/bridge/resident-presentation
 import {isSchema273OrLater,isSchema272OrLater} from '../src/sim/schema-compatibility-257.ts';
 import {validGroupCommand} from '../src/sim/group-command-shape.ts';
 import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
+// A number-only step is compared with the same content saved at 274 then
+// migrated: later steps (297 path budget, leather apparel in policies) apply
+// to both alike.
+import {withHistoricalVersion} from './scenarios/old-schema.ts';
 
 test.skipIf(!existsSync('tmp/prosthetics-v449/native-ui/2026-10-21T19-18-40-181Z/result.json'))('optional actual earned V449 surgical result advances strict273 by number alone',()=>{
  const text=readFileSync('tmp/prosthetics-v449/native-ui/2026-10-21T19-18-40-181Z/result.json','utf8'),before=JSON.parse(text);
  expect(before.schemaVersion).toBe(273);expect(before.pawns.find((p:{id:number})=>p.id===197).health.artificialParts[0].kind).toBe('prosthetic-leg');
- const copy=deserializeCampaign(text);expect(copy.schemaVersion).toBe(SCHEMA_VERSION);expect(validateWorld(copy)).toEqual([]);expect(JSON.parse(serializeCampaign(copy))).toEqual({...before,schemaVersion:SCHEMA_VERSION});expect(readFileSync('tmp/prosthetics-v449/native-ui/2026-10-21T19-18-40-181Z/result.json','utf8')).toBe(text);
+ const copy=deserializeCampaign(text);expect(copy.schemaVersion).toBe(SCHEMA_VERSION);expect(validateWorld(copy)).toEqual([]);expect(JSON.parse(serializeCampaign(copy))).toEqual(JSON.parse(serializeCampaign(deserializeCampaign(withHistoricalVersion(before,274)))));expect(readFileSync('tmp/prosthetics-v449/native-ui/2026-10-21T19-18-40-181Z/result.json','utf8')).toBe(text);
 });
 
 test('closed capability and command families continue274 and reject future and old gift commands',()=>{
