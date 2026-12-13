@@ -107,3 +107,7 @@ Suite du reste laissé par les [notes 587](caravanes-objets-587-20261212.md) et 
   - `tests/migration-final-validation.test.ts`, seul : 9 tests sur 9.
   - Le typage passe, ainsi que `python scripts/check-docs.py`.
 - **Garde de performance.** Elle n’a pas été lancée : un agent rejouait Yes sur la machine. Le code ajouté n’agit que sur les tas de cadavres humains, et seulement à partir de 595.
+
+## Publication
+
+Publié le 13 décembre 2026 avec les lots 590 à 597 : commit `19a6c2659`, déploiement Cloudflare `5152b167`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur le commit `99f94b132` (lot 596) : ×1 −5,3 %, ×6 +4,5 %, verdict « ok » aux deux vitesses avec quatre paires.

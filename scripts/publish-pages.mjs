@@ -33,7 +33,8 @@ const git=(...args)=>run('git',args,repo,{quiet:true}).trim();
 const hash=git('rev-parse','HEAD');
 run('git',['fetch','-q','origin'],repo,{quiet:true});
 if(!allowUnpushed&&git('rev-parse','origin/main')!==hash)throw new Error('HEAD n’est pas origin/main : pousser d’abord (ou --allow-unpushed).');
-const schema=/export const SCHEMA_VERSION = (\d+)/.exec(readFileSync('src/sim/types.ts','utf8'))[1];
+// The published commit's schema, not the working tree's (agents may be mid-bump).
+const schema=/export const SCHEMA_VERSION = (\d+)/.exec(git('show','HEAD:src/sim/types.ts'))[1];
 const day=new Date().toISOString().slice(0,10).replaceAll('-','');
 let dir=join(repo,'tmp',`publication-${day}-${schema}`);
 for(let n=2;existsSync(dir);n++)dir=join(repo,'tmp',`publication-${day}-${schema}-${n}`);
@@ -43,14 +44,16 @@ mkdirSync(source,{recursive:true});
 let result={hash,schema,dir};
 try {
   run('git',['archive','--format=tar','-o',`"${join(dir,'source.tar')}"`,'HEAD'],repo,{quiet:true});
-  run('tar',['-xf',`"${join(dir,'source.tar')}"`,'-C',`"${source}"`],repo,{quiet:true});
+  // Windows' own bsdtar: Git's GNU tar reads "E:" as a remote host.
+  const tar=existsSync('C:/Windows/System32/tar.exe')?'C:\\Windows\\System32\\tar.exe':'tar';
+  run(tar,['-xf',`"${join(dir,'source.tar')}"`,'-C',`"${source}"`],repo,{quiet:true});
   rmSync(join(dir,'source.tar'));
   run('cmd',['/c','mklink','/J',`"${junction}"`,`"${join(repo,'node_modules')}"`],repo,{quiet:true});
   console.log(`Copie propre de ${hash.slice(0,9)} (schéma ${schema}) dans ${dir}`);
   run('npx',['tsc','--noEmit'],source);
   writeFileSync(join(dir,'build.log'),run('npx',['vite','build','--mode','pages'],source,{quiet:true}));
   console.log('Construction terminée.');
-  const deploy=run('npx',['wrangler','pages','deploy','dist','--project-name','elsewhere','--branch','main','--commit-hash',hash],source);
+  const deploy=run('npx',['wrangler','pages','deploy','dist','--project-name','elsewhere','--branch','main','--commit-hash',hash,'--commit-dirty=true'],source);
   const id=/https:\/\/([0-9a-f]{8})\.elsewhere-cq7\.pages\.dev/.exec(deploy)?.[1];
   if(!id)throw new Error('Identifiant de déploiement introuvable dans la sortie de wrangler.');
   result.deployment=id;

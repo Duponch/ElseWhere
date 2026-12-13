@@ -111,3 +111,7 @@ Deux passes, à deux processus :
 - **Échec antérieur, non corrigé.** Le second cas du même fichier échoue déjà en 591 : il fabrique une sauvegarde 273 en renumérotant une partie courante, qui contient la tuque, la phase physique de 297 et le mouvement capturé de Core. Le réparer demande une projection complète vers le schéma 273 dans `tests/scenarios/old-schema.ts`, hors de ce lot.
 
 Le typage et le contrôle des documents passent. Les en-têtes de schéma de six pages, restés à 582, sont mis à jour. Un lien vers le bilan sonore des anciens insectes, retiré avec les grillons de nuit, ne pointe plus vers un fichier absent.
+
+## Publication
+
+Publié le 13 décembre 2026 avec les lots 590 à 597 : commit `19a6c2659`, déploiement Cloudflare `5152b167`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur le commit `99f94b132` (lot 596) : ×1 −5,3 %, ×6 +4,5 %, verdict « ok » aux deux vitesses avec quatre paires.

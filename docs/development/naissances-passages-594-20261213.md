@@ -68,3 +68,7 @@ Ce lot traite trois restes de la [note 591](captifs-naissances-591-20261213.md) 
 `tests/captifs-naissances-591.test.ts` vérifie le demi-dévoré de 591 à 593.
 
 `tests/animal-policies-407.test.ts` vérifie qu’une fausse couche sur un journal plein garde 80 entrées.
+
+## Publication
+
+Publié le 13 décembre 2026 avec les lots 590 à 597 : commit `19a6c2659`, déploiement Cloudflare `5152b167`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur le commit `99f94b132` (lot 596) : ×1 −5,3 %, ×6 +4,5 %, verdict « ok » aux deux vitesses avec quatre paires.
