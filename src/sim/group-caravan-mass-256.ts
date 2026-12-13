@@ -14,7 +14,8 @@ import {isProstheticItem273} from './prosthetic-content-273.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
 import {isSmithingApparel267} from './smithing-apparel-267.ts';
 import {caravanPawnCapacityGrams256,caravanRidingFactor256} from './group-animal-capacity-256.ts';
-import type {MaterialPile} from './types.ts';
+import type {MaterialPile,World} from './types.ts';
+import {caravanHumanCorpseGrams595} from './caravan-human-corpse-mass-595.ts';
 import type {PackedFurniture} from './furniture-rules.ts';
 import type {AwayGroup,GroupMassCapture} from './group-capture.ts';
 import {groupItemMassGrams,freightGroup} from './group-freight.ts';
@@ -47,7 +48,11 @@ function familyCaravanUnitMass256(item:MaterialPile['item'],freight:boolean,vers
  return ITEM_DEFINITIONS[item].nutrition>0?(commercialItemMassGrams(item,256)??(item==='berries'?27:['rice','corn','potato','agave-fruit'].includes(item)||isAnimalMeat(item)?30:['simple-meal','fine-meal','lavish-meal','vegetarian-fine-meal','carnivore-fine-meal','vegetarian-lavish-meal','carnivore-lavish-meal'].includes(item)?440:item==='milk'?30:undefined)??(version>=EGG_MASS_SCHEMA_560?commercialItemMassGrams(item,version):undefined)):Object.hasOwn(GROUP_FORAGED_MASS_256,item)?GROUP_FORAGED_MASS_256[item as keyof typeof GROUP_FORAGED_MASS_256]:groupItemMassGrams(item,freight,256);
 }
 /** Preserve the actual inner payload where mass belongs to a Thing, not ItemId. */
-export function groupCaravanPileMass256(pile:MaterialPile,freight:boolean,version:number):number|undefined {
+/** Schema 595: a human corpse weighs its body and the things its person
+ * holds. A caravan's corpse carries them; one still on the map (formation)
+ * needs that map in `world`, else its mass stays unknown. */
+export function groupCaravanPileMass256(pile:MaterialPile,freight:boolean,version:number,world?:Pick<World,'pawns'|'piles'>):number|undefined {
+ if(pile.item==='human-corpse')return caravanHumanCorpseGrams595(pile,version,p=>groupCaravanPileMass256(p,true,version),world);
  if(pile.kind==='ai-core'||pile.item==='ai-core')return validAiCorePile298(pile,version)?AI_CORE_CONTENT_298.massGrams:undefined;
  if(pile.item==='novel'||pile.kind==='book'||'book'in pile)return (version===295||(version===296||isCorePhysicalSchema297(version)))&&validNovelPile295(pile,version)?500:undefined;
  // Schema 587: corpses and workpieces weigh their Core Mass stat.

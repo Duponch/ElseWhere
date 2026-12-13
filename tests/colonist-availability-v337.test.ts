@@ -280,13 +280,17 @@ test('actual group entry transfers originals back to map; unloading contains ref
   expect(unavailable(blockedView).local).toHaveLength(w.pawns.length);expect(unavailable(blockedView).away).toEqual([]);
 });
 
-test('a real clinical loss transfers the original from living group to terminal without ending the other travellers',()=>{
-  const f=departedGroup(),{w,group,originals}=f,p=originals[0]!;
+test('a real clinical death en route leaves the original as a corpse the other travellers carry, without ending them',()=>{
+  const f=departedGroup(),{w,id,originals}=f,p=originals[0]!;
   p.health=createMedicalRecord(w.tick);addResolvedInjury(p.health,'right-hand','cut',6000,()=>.999999);
   p.health.bloodLoss=BLOOD_UNIT-1;p.medicalCare='none';const status=medicalStatus(p.health);p.state=status==='mobile'?'idle':status;
-  f.until(()=>w.worldGroups!.losses.some(loss=>loss.pawn.id===p.id),6);
-  const loss=w.worldGroups!.losses.find(l=>l.pawn.id===p.id)!;expect(loss.pawn).toBe(p);expect(group.members).not.toContain(p);
-  const view=unavailable(campaignPresentation(w));expect(view.deaths).toEqual([{...identity(p),owner:'group-loss',deathAt:p.health.death!.tick}]);
+  // Schema 595 (Caravan.Notify_MemberDied): with another owner left, the dead
+  // member's corpse stays in the caravan instead of a terminal loss record.
+  const carried=()=>away(f,id).items.find(i=>i.humanCorpse?.carried595?.pawn===p);
+  f.until(()=>!!carried(),6);
+  expect(away(f,id).members).not.toContain(p);expect(w.worldGroups!.losses.some(l=>l.pawn.id===p.id)).toBe(false);
+  // The view reads no possessions: the carried dead person is no owner there.
+  const view=unavailable(campaignPresentation(w));expect(view.deaths).toEqual([]);
   expect(view.away.map(q=>q.id)).toEqual(originals.slice(1).map(q=>q.id));checkpoint(w);
 });
 

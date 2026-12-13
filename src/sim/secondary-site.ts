@@ -1,4 +1,5 @@
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
+import {releaseHumanCorpses595} from './caravan-human-corpses-595.ts';
 import {markPileMembershipChanged,appendPileEntries} from './pile-identity-directory.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {newCorePathBudget297} from './core-path-budget-297.ts';
@@ -85,7 +86,7 @@ export function enterSecondarySite(root:World):CommandResult {
   // Closed adoption: no operation below can refuse or allocate a Thing.
   if(draft){root.secondarySite=draft.site;root.nextId=draft.nextId;}
   for(const {pawn,cell} of placements){pawn.x=cell.x;pawn.z=cell.z;pawn.path=[];pawn.moveCooldown=0;pawn.planCooldown=0;delete pawn.motion;delete pawn.allowedAreaId;if(pawn.state!=='downed')pawn.state='idle';}
-  site.map.pawns.push(...g.members);appendPileEntries(site.map.piles,...g.items);
+  site.map.pawns.push(...g.members);appendPileEntries(site.map.piles,...g.items);releaseHumanCorpses595(site.map,g.items,root.tick);
   site.visit={groupId:g.id,memberIds:g.members.map(p=>p.id),homeEntry:{...g.entry}};
   site.selected=true;delete root.group;
   // A cached context can exist on a revisit; update its replaced containers.

@@ -17,6 +17,7 @@ import type {GroupCampaignRuntime256} from './group-campaign-runtime-256.ts';
 import {groupAmbientTemperature256} from './group-provision-age.ts';
 import {captureCaravanEntry259,transferOwnerlessCaravan259} from './group-world-ownership-259.ts';
 import {groupPlayerOwner256} from './group-route-interval-256.ts';
+import {addCaravanHumanCorpse595,caravanHumanCorpses595,departingHumanCorpsesReason595,embedHumanCorpses595,keepOwnerlessHumanCorpses595,releaseHumanCorpses595} from './caravan-human-corpses-595.ts';
 import {processGroupPackedDelivery258,pendingGroupPackedDeliveries258,reconcileGroupPackedHandoffs258} from './group-packed-animal-loading-258.ts';
 import {validLoadedGroupFreight258} from './group-freight-contract-258.ts';
 import {materialAllowedForPlayer256} from './material-permission-256.ts';
@@ -291,7 +292,7 @@ export function tryGroupDeparture(w:World,retreatRuntime261?:GroupCampaignRuntim
   const base=groupFormationAuthority(w,true);
   const authority:DepartureAuthority={...base,personalPassTick:()=>w.tick,departureReason:(_world,plan)=>{
     if(!(isSchema256Or257(w.schemaVersion)&&g.travelPreparation===true)&&(mixedGroupProvisions(plan.next)?!groupProvisionMinimum(plan.next.members,plan.next.items.filter(p=>p.owner.type==='inventory'),w.foodPolicies,w.tick,w.schemaVersion):plan.next.baseline.food<plan.next.members.length))return mixedGroupProvisions(plan.next)?'Les provisions saines doivent couvrir les régimes de tous les membres avant le départ.':'Chargez au moins une ration saine par membre avant le départ.';
-    return undefined;
+    return departingHumanCorpsesReason595(_world,plan.next.items);
   },adoptDeparture:(world,plan)=>{
     if(world.group!==g)return false;
     const undraftIds=new Set((Number(world.schemaVersion)===261||(Number(world.schemaVersion)===262||isSchema263OrLater(Number(world.schemaVersion))))?g.humanPreparation?.undraftIds261??[]:[]);
@@ -318,6 +319,8 @@ export function tryGroupDeparture(w:World,retreatRuntime261?:GroupCampaignRuntim
     for(const p of plan.capture.members){if(undraftIds.has(p.id))delete p.draft;rememberMapAreaDeparture(world,p);releaseAllowedAreaReturn(p);if(isSecondaryContext(world))delete p.allowedAreaId;if(bedCapture)rememberActorBedDeparture256(p,mapId!,bedCapture.refs,world.schemaVersion);else {p.bedId=null;delete p.bedSlot;}p.path=[];p.moveCooldown=0;p.planCooldown=0;if(p.state!=='downed')p.state='idle';if(p.mental)p.mental.below=[0,0,0];delete p.motion;delete p.shooting;delete p.stagger;delete p.stun;if((Number(world.schemaVersion)===259||Number(world.schemaVersion)===260||(Number(world.schemaVersion)===261||(Number(world.schemaVersion)===262||isSchema263OrLater(Number(world.schemaVersion)))))&&g.admission?.revision===2&&p.prisoner){delete p.prisoner.escape;if(p.prisoner.breakout)delete p.prisoner.breakout.active;delete p.raid;delete p.visitor;}}
     for(const a of plan.capture.animals??[]){if(bedCapture)rememberActorBedDeparture256(a,mapId!,bedCapture.refs,world.schemaVersion);delete a.animalThermalRefuge288;delete a.animalAreaReturn287;delete a.haul;if(a.wander)delete a.wander.job;a.path=[];delete a.motion;delete a.animalRest;delete a.meal;delete a.eggLay;delete a.flight;delete a.stagger;delete a.stun;delete a.sleepUntilCore;if(a.domestic)delete a.domestic.penMarkerId;if(a.state!=='downed')a.state='idle';a.nextDecision=world.tick;}
     if(world.wildlife&&plan.capture.animals){const ids=new Set(plan.capture.animals.map(a=>a.id));world.wildlife.animals=world.wildlife.animals.filter(a=>!ids.has(a.id));}
+    // Schema 595: loaded human corpses take their dead person and its things.
+    embedHumanCorpses595(world,plan.next.items);
     world.pawns=world.pawns.filter(p=>!people.has(p.id));world.piles=filterPileEntries(world.piles,p=>!items.has(p.id));const packs=new Set(plan.capture.packed??[]);world.packed=world.packed.filter(p=>!packs.has(p));
     if(combat?.ok)combat.commit();
     if(world.worldMaps){const record=boundWorldGroup(world);if(!record)throw Error('Missing group authority');record.localMapId=null;world.group=plan.next;if(isRetreat){const joined=retreat.commit();retreatMotion!.commit();if(joined)delete world.group;}}else if(isSecondaryContext(world)){
@@ -338,7 +341,7 @@ function returnGroup(w:World,g:AwayGroup):boolean {
   for(const pawn of g.members){const cell=find(g.entry,c=>!used.has(c.z*w.width+c.x));if(!cell)return false;used.add(cell.z*w.width+cell.x);placements.push({pawn,cell});}
   captureHumanOwners(w);
   for(const {pawn,cell} of placements){pawn.x=cell.x;pawn.z=cell.z;pawn.path=[];pawn.moveCooldown=0;pawn.planCooldown=0;delete pawn.motion;if(pawn.state!=='downed')pawn.state='idle';}
-  w.pawns.push(...g.members);appendPileEntries(w.piles,...g.items);if(g.packed)w.packed.push(...g.packed);
+  w.pawns.push(...g.members);appendPileEntries(w.piles,...g.items);if(g.packed)w.packed.push(...g.packed);releaseHumanCorpses595(w,g.items,w.tick);
   const pending=g.items.filter(i=>i.owner.type==='inventory').map(i=>i.id),pendingPacked=g.packed?.map(p=>p.building.id)??[];
   if(pending.length||pendingPacked.length)w.group={...g.admission?{admission:g.admission}:{},id:g.id,startedAt:g.startedAt,destination:g.destination,ledger:g.ledger,...g.provisions?{provisions:g.provisions}:{},...g.freight?{freight:g.freight}:{},phase:'unloading',memberIds:g.members.map(p=>p.id),pendingPileIds:pending,...pendingPacked.length?{pendingPackedIds:pendingPacked}:{}};else delete w.group;
   // Reinsert the real owners together before the local physical drop. A full
@@ -378,13 +381,20 @@ export function advanceGroupPersonalFrontier(w:World,prospective?:GroupPersonalF
     }
     const dead=new Set(result.deceased.map(p=>p.id));
     const actualAway=g;
-    if(w.schemaVersion>=256&&g.reorganization&&g.members.some(p=>!dead.has(p.id)&&(g.admission?.revision!==2||groupPlayerOwner256(p))))for(const p of result.deceased)stripTerminalCaravanMember256(w,g,p.id);
-    const losses=result.deceased.map(p=>({...actualAway.admission?{admission:actualAway.admission}:{},...actualAway.packed?.some(pack=>pack.owner.type==='inventory'&&pack.owner.pawnId===p.id)?{packed:actualAway.packed.filter(pack=>pack.owner.type==='inventory'&&pack.owner.pawnId===p.id)}:{},...actualAway.reorganization?{memberOrigin:actualAway.reorganization.memberOrigins.find(o=>o.pawnId===p.id)!}:{},groupId:actualAway.id,tile:actualAway.tile,tick:p.health!.death!.tick,pawn:p,items:actualAway.items.filter(i=>'pawnId' in i.owner&&i.owner.pawnId===p.id)}));
-    if(w.worldGroups){const r=boundWorldGroup(w);if(!r)throw Error('Missing loss context');if(!w.worldGroups.lossContexts.some(c=>c.groupId===g!.id))w.worldGroups.lossContexts.push({groupId:g.id,originMapId:r.originMapId,context:r.context});}w.groupLosses??=[];w.groupLosses.push(...losses);g.members=g.members.filter(p=>!dead.has(p.id));if(g.reorganization)g.reorganization.memberOrigins=g.reorganization.memberOrigins.filter(o=>!dead.has(o.pawnId));g.items=g.items.filter(i=>!('pawnId' in i.owner)||!dead.has(i.owner.pawnId));if(g.packed){g.packed=g.packed.filter(pack=>pack.owner.type!=='inventory'||!dead.has(pack.owner.pawnId));if(!g.packed.length)delete g.packed;}
+    const stripped=w.schemaVersion>=256&&!!g.reorganization&&g.members.some(p=>!dead.has(p.id)&&(g.admission?.revision!==2||groupPlayerOwner256(p)));
+    if(stripped)for(const p of result.deceased)stripTerminalCaravanMember256(w,g,p.id);
+    // Schema 595: with an owner left, the stripped dead become corpses the
+    // caravan carries; without one, carried corpses stay with the dead owners.
+    const corpses=stripped&&caravanHumanCorpses595(w.schemaVersion)?result.deceased:[];
+    keepOwnerlessHumanCorpses595(w,g,dead);
+    const losses=result.deceased.filter(p=>!corpses.includes(p)).map(p=>({...actualAway.admission?{admission:actualAway.admission}:{},...actualAway.packed?.some(pack=>pack.owner.type==='inventory'&&pack.owner.pawnId===p.id)?{packed:actualAway.packed.filter(pack=>pack.owner.type==='inventory'&&pack.owner.pawnId===p.id)}:{},...actualAway.reorganization?{memberOrigin:actualAway.reorganization.memberOrigins.find(o=>o.pawnId===p.id)!}:{},groupId:actualAway.id,tile:actualAway.tile,tick:p.health!.death!.tick,pawn:p,items:actualAway.items.filter(i=>'pawnId' in i.owner&&i.owner.pawnId===p.id)}));
+    if(w.worldGroups&&losses.length){const r=boundWorldGroup(w);if(!r)throw Error('Missing loss context');if(!w.worldGroups.lossContexts.some(c=>c.groupId===g!.id))w.worldGroups.lossContexts.push({groupId:g.id,originMapId:r.originMapId,context:r.context});}w.groupLosses??=[];w.groupLosses.push(...losses);g.members=g.members.filter(p=>!dead.has(p.id));if(g.reorganization)g.reorganization.memberOrigins=g.reorganization.memberOrigins.filter(o=>!dead.has(o.pawnId));g.items=g.items.filter(i=>!('pawnId' in i.owner)||!dead.has(i.owner.pawnId));if(g.packed){g.packed=g.packed.filter(pack=>pack.owner.type!=='inventory'||!dead.has(pack.owner.pawnId));if(!g.packed.length)delete g.packed;}
     if(g.animalOwners)g.animalOwners.order=g.animalOwners.order.filter(id=>!dead.has(id));
+    for(const p of corpses)addCaravanHumanCorpse595(w,g,p);
     const transferred=transferOwnerlessCaravan259(w,g,animalPersonalTick);
     if(!transferred&&!g.members.length){if(w.schemaVersion>=256)archiveOwnerlessCaravanAnimals256(w,g,animalPersonalTick);delete w.group;}
     for(const loss of losses){if(w.schemaVersion>=256)unclaimDetachedActorBed256(loss.pawn);notifyPawnDeath(w,loss.pawn);notifyBillWorkerUnavailable283(w,loss.pawn.id);groupLog(w,`${loss.pawn.name} est décédé pendant le voyage ; son dossier et ses biens sont conservés à cette destination.`);}
+    for(const p of corpses){unclaimDetachedActorBed256(p);notifyPawnDeath(w,p);notifyBillWorkerUnavailable283(w,p.id);groupLog(w,`${p.name} est décédé pendant le voyage ; la caravane emporte son corps.`);}
     if(!g.members.length)return;
     travel=captureGroupTravel(g,p=>({incapable:p.state==='downed'||hasMentalBreak(p)||pawnBody(p).capacities.moving<=0,restNeed:true}),w.schemaVersion);if(!travel)throw Error('Invalid surviving group');
   }

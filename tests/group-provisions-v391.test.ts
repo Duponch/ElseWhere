@@ -113,9 +113,12 @@ test('clinical death captures remaining provisions only after expiry and termina
   const foodQuantity=food.quantity,previousSpoiled=g.provisions!.pemmicanSpoiledUnits;
   if(expiring)food.rot={progress:70*6000-1,atTick:w.tick};
   p.health=createMedicalRecord(w.tick);addResolvedInjury(p.health,'right-hand','cut',6000,()=>.999999);p.health.bloodLoss=BLOOD_UNIT-1;const status=medicalStatus(p.health);p.state=status==='mobile'?'idle':status;
-  const copy=deserializeWorld(serializeWorld(w)),at=w.tick;until(w,()=>w.worldGroups!.losses.some(l=>l.pawn.id===p.id),6);stepWorld(copy,w.tick-at);expect(serializeWorld(copy)).toBe(serializeWorld(w));
-  const loss=w.worldGroups!.losses.find(l=>l.pawn.id===p.id)!,survivors=away(w)!;
-  expect(loss.items.some(v=>v.id===food.id)).toBe(false);
+  // Schema 595 (Caravan.Notify_MemberDied): the stripped member's corpse
+  // stays with the survivors; its frozen record carries none of their food.
+  const carried=()=>away(w)?.items.find(v=>v.humanCorpse?.carried595?.pawn.id===p.id);
+  const copy=deserializeWorld(serializeWorld(w)),at=w.tick;until(w,()=>!!carried(),6);stepWorld(copy,w.tick-at);expect(serializeWorld(copy)).toBe(serializeWorld(w));
+  const loss=carried()!.humanCorpse!.carried595!,survivors=away(w)!;
+  expect(w.worldGroups!.losses.some(l=>l.pawn.id===p.id)).toBe(false);expect(loss.items).toEqual([]);expect(loss.pawn.state).toBe('dead');
   const transferred=survivors.items.find(v=>v.id===food.id);
   if(expiring)expect(transferred).toBeUndefined();
   else expect(transferred).toMatchObject({quantity:foodQuantity,owner:{type:'inventory',pawnId:survivors.members[0]!.id}});

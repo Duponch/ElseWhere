@@ -34,7 +34,7 @@ export function validTradeInventoryCustody(w:World,pile:MaterialPile,version:num
     const groupInventory=version>=196&&!!p&&!Object.hasOwn(p,'mechKind')&&p.health?.body===undefined
       &&(['survival-meal','silver','medicine','component','cloth','muffalo-wool'].includes(pile.item)||version>=395&&isCoreDrug395(pile.item)||version>=250&&pile.item==='pemmican'||version>=253&&(pile.item==='wood'||pile.item==='steel')||version>=256&&(pile.item==='berries'||pile.item==='agave-fruit'));
     const animal=version>=256?animalContentsOwner256(w,('pawnId'in pile.owner?pile.owner.pawnId:-1)):undefined;
-    const prospectiveInventory=version>=256&&(animal!==undefined||!!p&&!Object.hasOwn(p,'mechKind')&&p.health?.body===undefined)&&groupCaravanPileMass256(pile,true,version)!==undefined;
+    const prospectiveInventory=version>=256&&(animal!==undefined||!!p&&!Object.hasOwn(p,'mechKind')&&p.health?.body===undefined)&&groupCaravanPileMass256(pile,true,version,w)!==undefined;
     // Local merchant inventories can contain wares outside the player's
     // caravan freight catalogue. The same pack species can hold its original
     // inventory after a failed ground deposit, including through its corpse.

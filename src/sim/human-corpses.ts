@@ -22,10 +22,12 @@ import { structureById } from './structure-navigation.ts';
 
 /** The person survives as a reference. Only the physical body can be lost. */
 export interface HumanBodyState {observedAt:number;pileId?:number;lostAt?:number;rot?:RotState;damage?:number;consumedParts382?:ConsumedPart[]}
-export interface HumanCorpseState {pawnId:number;nextBileTick?:number;/** Schema 561: Core Corpse.everBuriedInSarcophagus. */sarcophagus561?:true}
+export interface HumanCorpseState {pawnId:number;nextBileTick?:number;/** Schema 561: Core Corpse.everBuriedInSarcophagus. */sarcophagus561?:true;
+  /** Schema 595: the dead person and its things, while a caravan carries the corpse off the map. */
+  carried595?:import('./caravan-human-corpse-mass-595.ts').CarriedHumanCorpse595}
 export const HUMAN_CORPSE_MAX_HP=100;
 export const humanCorpse=(p:MaterialPile):boolean=>p.item==='human-corpse'&&!!p.humanCorpse;
-export const corpsePawn=(w:World,p:MaterialPile):Pawn|undefined=>p.humanCorpse?w.pawns.find(a=>a.id===p.humanCorpse!.pawnId):undefined;
+export const corpsePawn=(w:World,p:MaterialPile):Pawn|undefined=>p.humanCorpse?p.humanCorpse.carried595?.pawn??w.pawns.find(a=>a.id===p.humanCorpse!.pawnId):undefined;
 
 /** A buried/lost person has no loose body on the map. Live people and bodies
  * waiting for a free floor cell retain their normal position. */
@@ -33,7 +35,10 @@ export function pawnBodyLocation(w:World,p:Pawn):Cell|null {
   if(p.body?.lostAt!==undefined)return null;
   if(p.body?.pileId===undefined)return p;
   const pile=w.piles.find(i=>i.id===p.body!.pileId);if(!pile)return null;
-  const owner=pile.owner;return owner.type==='ground'?owner:owner.type==='pawn'?w.pawns.find(a=>a.id===owner.pawnId)??null:null;
+  const owner=pile.owner;if(owner.type==='ground')return owner;if(owner.type==='pawn')return w.pawns.find(a=>a.id===owner.pawnId)??null;
+  // Schema 595: a corpse loaded for a caravan is where its carrier stands.
+  if(owner.type==='inventory'&&w.schemaVersion>=595){const id=owner.pawnId;return w.pawns.find(a=>a.id===id)??w.wildlife?.animals.find(a=>a.id===id)??null;}
+  return null;
 }
 /** Equipment/inventory still belongs to its person, including when contained. */
 export function pawnContentsLocation(w:World,p:Pawn):{cell:Cell;suspended:boolean}|null {
@@ -92,7 +97,7 @@ export function updateHumanCorpseTemperatures(w:World,layout?:ThermalLayout):voi
   for(const p of bodies){
     if(p.body!.rot)p.body!.rot=anchor(p.body!.rot,w.tick,rotRateAtTemperature(view.at(w,p)));
     const pile=closed?(p.body!.pileId===undefined?undefined:pileById(w,p.body!.pileId)):piles!.get(p.body!.pileId??-1);if(!pile?.rot)continue;
-    const o=pile.owner,cell=o.type==='ground'?o:o.type==='pawn'?(pawns??=new Map(w.pawns.map(a=>[a.id,a]))).get(o.pawnId):null;
+    const o=pile.owner,cell=o.type==='ground'?o:o.type==='pawn'?(pawns??=new Map(w.pawns.map(a=>[a.id,a]))).get(o.pawnId):o.type==='inventory'?pawnBodyLocation(w,p):null;
     const rate=o.type==='grave'?0:cell?rotRateAtTemperature(view.at(w,cell)):pile.rot.rate??1;
     pile.rot=anchor(pile.rot,w.tick,rate);
   }

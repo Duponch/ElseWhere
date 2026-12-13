@@ -2,6 +2,9 @@ import {caravanContaminationRefused589} from './caravan-contaminated-food-589.ts
 import {validRaiderDrugFields574} from './raider-gear-574.ts';
 import {caravanObjects587} from './caravan-objects-schema-587.ts';
 import {validCorpseRot} from './corpse-save.ts';
+import {caravanHumanCorpses595} from './schema-595.ts';
+import {validHumanBodyShape} from './burial-save.ts';
+import {validatePawnHealthRecord} from './health-save.ts';
 import {heldPawnLaterKeys565} from './held-pawn-keys-565.ts';
 import {isFinishFrameSchema301} from './wall-frame-kind-301.ts';
 import {sleepClamorKeys545} from './sleep-clamor-state-545.ts';
@@ -41,7 +44,7 @@ import {validGroupProvisionsShape} from './group-provisions-save.ts';
 import type { GroupState } from './group-state.ts';
 import { GROUP_MAX_MEMBERS,GROUP_MAX_LOSSES } from './group-state.ts';
 import type { MaterialPile,Pawn,World } from './types.ts';
-import { validatePawnRecordShape,validateAwayPawnRecordShape } from './pawn-record-save.ts';
+import { validatePawnRecordShape,validateAwayPawnRecordShape,validateDetachedPawnRecordShape } from './pawn-record-save.ts';
 import { validatePileRecordShape } from './material-record-save.ts';
 import { validateRecreationRecordShape } from './recreation-save.ts';
 import { validateHumanSocial } from './social-save.ts';
@@ -211,22 +214,46 @@ function validateGroupOwners(world:World,version:number,planet:PlanetState,refer
     if(dead?status!=='dead':(status==='downed')!==(p.state==='downed'))return false;
     ownerIds.add(p.id);owners.push({pawn:p,clock});return true;
   }
+  /** Schema 595: the dead person carried inside a caravan's human corpse,
+   * with the things it holds. Its record is a detached dead Pawn. */
+  function carriedHumanCorpse595(item:Record<string,unknown>,corpse:Record<string,unknown>,clock:number,max:number,freight:boolean):boolean {
+    const c=corpse.carried595;
+    if(!caravanHumanCorpses595(version)||item.owner===undefined||!object(item.owner)||item.owner.type!=='inventory'||!object(c)||!keys(c,['pawn','items'])||!object(c.pawn))return false;
+    const pawn=c.pawn as unknown as Pawn,death=pawn.health?.death?.tick;
+    if(pawn.id!==corpse.pawnId||!thing(pawn.id)||ownerIds.has(pawn.id)||pileIds.has(pawn.id)||pawn.state!=='dead'||death===undefined||!int(death,0,clock)
+      ||!object(pawn.body)||pawn.body.pileId!==item.id||pawn.body.lostAt!==undefined||pawn.body.rot!==undefined||!validHumanBodyShape(pawn.body,version,clock,pawn.health))return false;
+    // Its records stay as they were at death, like a terminal loss.
+    const shape=[...validateDetachedPawnRecordShape(c.pawn,world,version,death),...validatePawnHealthRecord(pawn,{schemaVersion:version,tick:death,width:world.width,height:world.height},true)];
+    if(shape.length){errors.push(...shape.map(e=>`Carried corpse person ${pawn.id}: ${e}`));return false;}
+    if(!validCorpseRot(item.rot,clock,pawn.body.observedAt,version,pawn.health))return false;
+    ownerIds.add(pawn.id);
+    // The person's own things; a nested human corpse is never carried inside.
+    return Array.isArray(c.items)&&c.items.every(i=>object(i)&&i.item!=='human-corpse')&&piles(c.items,new Set([pawn.id]),clock,max,freight);
+  }
   function piles(v:unknown,people:ReadonlySet<number>,clock:number,max:number,freight=false,animalOrigins?:readonly GroupMemberOrigin[]):v is MaterialPile[] {
     if(!dense(v,0,max))return false;
     const counts=new Map<number,number>(),equipment=new Set<number>(),worn=new Map<number,MaterialPile[]>();
     const originalAnimalHeaders=animalOrigins?new Map(animalOrigins.map(o=>[o.pawnId,o.context])):undefined;
     for(const item of v){
-      if(!object(item)||!keys(item,PILE_KEYS,version>=235?[...PILE_OPTIONAL,'innerResource','plantPack',...(version>=256?['egg','eggForbidden','forbidden']:[]),...(caravanObjects587(version)?CARAVAN_OBJECT_KEYS_587:[])]:PILE_OPTIONAL)||!thing(item.id)||pileIds.has(item.id)
+      if(!object(item)||!keys(item,PILE_KEYS,version>=235?[...PILE_OPTIONAL,'innerResource','plantPack',...(version>=256?['egg','eggForbidden','forbidden']:[]),...(caravanObjects587(version)?CARAVAN_OBJECT_KEYS_587:[]),...(caravanHumanCorpses595(version)?['humanCorpse']:[])]:PILE_OPTIONAL)||!thing(item.id)||pileIds.has(item.id)
         ||!object(item.owner)||!keys(item.owner,['type','pawnId'])||!people.has(item.owner.pawnId as number)
         ||!oneOf(item.owner.type,['inventory','equipment','apparel']))return false;
       const animalHeader=originalAnimalHeaders?.get(item.owner.pawnId as number);
-      const shape=validatePileRecordShape(item,animalHeader?{...animalHeader,tick:clock,nextId:world.nextId}:world,version,clock);
+      // Schema 595: the carried person is validated apart; the ordinary
+      // shape sees the corpse record as on a map.
+      const corpse595=item.item==='human-corpse'&&object(item.humanCorpse)?item.humanCorpse:undefined;
+      if(item.item==='human-corpse'&&!corpse595)return false;
+      const {carried595:_carried,...mapCorpse}=corpse595??{};
+      const shape=validatePileRecordShape(corpse595?{...item,humanCorpse:mapCorpse}:item,animalHeader?{...animalHeader,tick:clock,nextId:world.nextId}:world,version,clock);
       if(shape.length){errors.push(...shape.map(e=>`Group pile ${item.id}: ${e}`));return false;}
       if((version>=256?groupCaravanPileMass256(item as unknown as MaterialPile,freight,version):groupItemMassGrams(item.item as MaterialPile['item'],freight,version))===undefined)return false;
       const pile=item as unknown as MaterialPile;
       if(item.damage!==undefined&&(pile.apparel||pile.weapon||!int(item.damage,1,pileMaxHp(pile,version)-1)))return false;
+      if(corpse595){
+        // Its rot is checked against the carried person's body.
+        pileIds.add(item.id as number);if(item.quantity!==1||pile.kind!=='corpse'||pile.corpse!==undefined||!carriedHumanCorpse595(item,corpse595,clock,max,freight))return false;pileIds.delete(item.id as number);
       // Schema 587: a carried corpse keeps ageing past rot, as on the map.
-      if(caravanObjects587(version)&&pile.kind==='corpse'){
+      }else if(caravanObjects587(version)&&pile.kind==='corpse'){
         if(!pile.corpse||!validCorpseRot(item.rot,clock,pile.corpse.health.death!.tick,version,pile.corpse.health))return false;
       }else if(isPerishable(pile.item)){
         const rot=item.rot;

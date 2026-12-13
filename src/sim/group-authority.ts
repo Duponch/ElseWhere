@@ -1,4 +1,5 @@
 import {caravanContaminationRefused589,groupProvisionFresh589} from './caravan-contaminated-food-589.ts';
+import {humanCorpseSourceReason595} from './caravan-human-corpses-595.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {caravanNeverFood584,isCaravanFood585} from './caravan-food-585.ts';
 import {caravanObjects587,caravanObjectSourceReason587} from './caravan-objects-587.ts';
@@ -108,6 +109,7 @@ export function groupFormationAuthority(w:World,preparing=false,origins?:Readonl
         // existing loading preflight checks live reservations separately.
       }else if(world.schemaVersion>=258&&!materialAllowedForPlayer256(pile))return 'Ce bien est interdit.';
       if(caravanObjects587(world.schemaVersion)){const held=caravanObjectSourceReason587(world,pile);if(held)return held;}
+      const corpse595=humanCorpseSourceReason595(world,pile);if(corpse595)return corpse595;
       return pile.owner.type!=='ground'||caravanContaminationRefused589(pile,world.schemaVersion)||pile.item==='pemmican'&&!groupProvisionFresh589(pile,world.tick,world.schemaVersion)?'Choisissez une provision saine au sol.':undefined;
     },
     reservedQuantity:(world,id,exceptGroupId)=>{
@@ -136,7 +138,7 @@ export function groupSourceChoices(w:World):readonly GroupSourceChoice[] {
   const own=current&&w.group&&'manifest'in w.group?groupReservedSources(w.group):undefined;
   const reservedFor=(p:MaterialPile)=>reservations?(reservations.get(p.id)??0)-(own?.get(p.id)??0):reservedSource(w,p.id);
   return w.piles.filter(p=>p.owner.type==='ground'&&(regularGroupFreight258(p,w.schemaVersion)&&(!['wood','steel'].includes(p.item)||!w.group||freightGroup(w.group))||w.schemaVersion>=256&&groupCaravanFood256(p.item,w.schemaVersion)||['survival-meal','silver','cloth','muffalo-wool',...(w.schemaVersion>=GROUP_FREIGHT_SCHEMA&&(!w.group||freightGroup(w.group))?['wood','steel']:[]),...(w.schemaVersion>=GROUP_PROVISIONS_SCHEMA&&(!w.group||mixedGroupProvisions(w.group))?['pemmican']:[])].includes(p.item))&&(!place||!place(p)&&reservedFor(p)===0)).map(p=>{
-    const reserved=reservedFor(p);return {pile:p,reserved,available:Math.max(0,p.quantity-reserved),...!current&&w.schemaVersion>=258&&!materialAllowedForPlayer256(p)?{reason:'Ce bien est interdit.'}:caravanContaminationRefused589(p,w.schemaVersion)?{reason:'Provision contaminée.'}:p.item==='pemmican'&&!groupProvisionFresh589(p,w.tick,w.schemaVersion)?{reason:'Provision périmée.'}:caravanObjects587(w.schemaVersion)&&caravanObjectSourceReason587(w,p)?{reason:caravanObjectSourceReason587(w,p)!}:{}};
+    const reserved=reservedFor(p);return {pile:p,reserved,available:Math.max(0,p.quantity-reserved),...!current&&w.schemaVersion>=258&&!materialAllowedForPlayer256(p)?{reason:'Ce bien est interdit.'}:caravanContaminationRefused589(p,w.schemaVersion)?{reason:'Provision contaminée.'}:p.item==='pemmican'&&!groupProvisionFresh589(p,w.tick,w.schemaVersion)?{reason:'Provision périmée.'}:caravanObjects587(w.schemaVersion)&&caravanObjectSourceReason587(w,p)?{reason:caravanObjectSourceReason587(w,p)!}:humanCorpseSourceReason595(w,p)?{reason:humanCorpseSourceReason595(w,p)!}:{}};
   });
 }
 function viewMass(mass:GroupMassCapture,items:readonly MaterialPile[],tick:number,mixed:boolean,version:unknown):GroupMassView {
@@ -255,7 +257,7 @@ export function groupPermission(w:World):GroupPermissionView {
   const legacyMap=w.campaignMap&&w.campaignMap.revision!==2?w.campaignMap:undefined;
   const g=w.group,animalIds=g?away(g)?g.animalOwners?.members.map(a=>a.id)??[]:'manifest'in g?g.animalPreparation?.lines.map(l=>l.animalId)??[]:g.animalIds??[]:[],ids=g&&!away(g)?new Set([...g.memberIds,...animalIds]):undefined;
   const members=away(g)?g.members:ids?w.pawns.filter(p=>ids.has(p.id)):[],items=away(g)?g.items:ids?w.piles.filter(p=>'pawnId' in p.owner&&ids.has(p.owner.pawnId)):[];
-  const mass=g?captureGroupMass(members,items,freightGroup(g),w.schemaVersion,away(g)?g.packed:w.packed.filter(p=>p.owner.type==='inventory'&&ids?.has(p.owner.pawnId)),away(g)?g.animalOwners?.members:w.wildlife?.animals.filter(a=>animalIds.includes(a.id))):undefined;
+  const mass=g?captureGroupMass(members,items,freightGroup(g),w.schemaVersion,away(g)?g.packed:w.packed.filter(p=>p.owner.type==='inventory'&&ids?.has(p.owner.pawnId)),away(g)?g.animalOwners?.members:w.wildlife?.animals.filter(a=>animalIds.includes(a.id)),away(g)?undefined:w):undefined;
   const actions:Record<GroupPanelAction,GroupActionPermission>={adopt:{ok:!w.planet},start:{ok:!!w.planet&&!g&&!w.scout&&!w.commercialTrip&&(w.schemaVersion>=255||!!w.expeditionSite||!(w.secondarySite?.visit||legacyMap?.visitIds.length))},cancel:{ok:!!g&&!away(g)},pause:{ok:away(g)},route:{ok:away(g)},return:{ok:away(g)},buy:{ok:false},sell:{ok:false},unload:{ok:!!w.planet&&(!g||g.phase==='unloading')}};
   let trade:GroupPermissionView['trade']=null;
   if(w.planet&&away(g)&&g.phase==='at-site'&&(w.planet.revision===3||w.planet.civilianTile!==null&&g.tile===w.planet.civilianTile)&&mass){

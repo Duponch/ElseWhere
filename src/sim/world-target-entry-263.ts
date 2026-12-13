@@ -1,4 +1,5 @@
 import {appendPileEntries,filterPileEntries} from './pile-identity-directory.ts';
+import {releaseHumanCorpses595} from './caravan-human-corpses-595.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {prepareReformRetirementSurface260} from './group-reform-retirement-surface-260.ts';
@@ -87,7 +88,7 @@ export function* prepareWorldTargetEntry263(input:CampaignState,groupId:number):
   if(generated){const faunaOriginals=generated.result.worldAnimalGeneration.commit(),faunaById=new Map(faunaOriginals.map(a=>[a.id,a]));map.wildlife!.animals=map.wildlife!.animals.map(a=>faunaById.get(a.id)??a);const recalled=generated.result.worldTarget263?.recalled;if(recalled){const oldIds=new Set(recalled.ids),oldItems=new Set(recalled.items.map(p=>p.id)),oldPacked=new Set(recalled.packed.map(p=>p.building.id)),actual=recalled.commitAfterAnimals();map.pawns=map.pawns.filter(p=>!oldIds.has(p.id));map.pawns.push(...actual.people);map.piles=filterPileEntries(map.piles,p=>!oldItems.has(p.id));appendPileEntries(map.piles,...actual.items);map.packed=map.packed.filter(p=>!oldPacked.has(p.building.id));map.packed.push(...actual.packed);}holder?.commit();}
   for(let i=0;i<members.length;i++){const p=members[i]!;Object.assign(p,positions.get(p.id)!);p.path=[];p.moveCooldown=0;p.planCooldown=0;delete p.motion;commitMapAreaEntry(p,areas[i]!);if(p.state!=='downed'){p.state='idle';if(draftPeople&&!p.prisoner&&p.faction!=='outlaws'&&p.faction!=='outlanders'){p.draft={lastActiveTick:tick,target:null,queue:[]};if(isDraftFollowersSchema580(root.schemaVersion))delete p.animalsReleased415;}}}
   commitGroupAnimalEntry256(map,animals.map(animal=>({animal,cell:positions.get(animal.id)!})));for(const a of aliases)commitActorBedEntry256(a.actor,a.alias);for(const p of foreignPeople)p.faction='outlaws';
-  map.pawns.push(...members);appendPileEntries(map.piles,...items);map.packed.push(...packed??[]);
+  map.pawns.push(...members);appendPileEntries(map.piles,...items);map.packed.push(...packed??[]);releaseHumanCorpses595(map,items,root.tick);
   root.worldSites263??={revision:1,nextId:1,entries:[]};root.worldFactions=nextFactions;root.rng=placements.rng;
   if(generated){root.nextId=generated.result.nextId;maps.generationRuntime=generated.runtimeAfter;if(access.source.kind==='foreign-settlement')access.source.settlement.attack263={revision:1,mapId,generatedAtCore:access.source.settlement.attack263?.generatedAtCore??tick*10,inhabitantIds:[...generated.result.worldTarget263!.inhabitantIds]};site!.map=captureSecondaryMap(map);maps.sites.push(site!);maps.nextMapId++;}
   if(unload){

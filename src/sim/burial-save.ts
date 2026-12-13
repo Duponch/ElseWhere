@@ -6,7 +6,7 @@ import {validConsumedParts382} from './corpse-anatomy.ts';
 import type {MedicalRecord} from './injury-types.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import { medicalWorkRefusal } from './health-rules.ts';
-import type { World } from './types.ts';
+import type { MaterialPile,World } from './types.ts';
 
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max;
@@ -23,6 +23,10 @@ export function validHumanBodyShape(v:unknown,version:number,tick:number,medical
     &&(v.pileId===undefined? v.lostAt===undefined?validCorpseRot(v.rot,tick,Number(v.observedAt),version,medical):version>=256&&int(v.lostAt,Number(v.observedAt),tick)&&v.rot===undefined
       :int(v.pileId,1)&&v.rot===undefined&&(v.lostAt===undefined||int(v.lostAt,Number(v.observedAt),tick)));
 }
+/** Schema 595: a corpse loaded for a caravan lies in a map carrier's
+ * inventory, its person and things still on the map (no carried595 here). */
+const loadedHumanCorpse595=(w:World,pile:MaterialPile):boolean=>w.schemaVersion>=595&&pile.owner.type==='inventory'&&pile.humanCorpse?.carried595===undefined
+  &&(w.pawns.some(a=>a.id===(pile.owner as {pawnId:number}).pawnId&&a.state!=='dead')||!!w.wildlife?.animals.some(a=>a.id===(pile.owner as {pawnId:number}).pawnId&&a.state!=='dead'));
 export function validHumanCorpseShape(v:unknown,version:number,tick:number):boolean {
   return version>=89&&object(v)&&keys(v,['pawnId','nextBileTick',...(version>=561?['sarcophagus561']:[])])&&int(v.pawnId,1)&&(v.sarcophagus561===undefined||v.sarcophagus561===true)
     &&(v.nextBileTick===undefined||int(v.nextBileTick,0,Math.min(Number.MAX_SAFE_INTEGER,tick+6000)));
@@ -62,7 +66,7 @@ export function validateBurials(w:World,version:number,ids?:Set<number>):string[
     if(pile.item!=='human-corpse'){
       if(pile.humanCorpse!==undefined||pile.owner.type==='grave')errors.push('Unexpected human corpse ownership.');continue;
     }
-    if(!validHumanCorpseShape(pile.humanCorpse,version,w.tick)||pile.kind!=='corpse'||pile.quantity!==1||pile.corpse!==undefined||!['ground','pawn','grave'].includes(pile.owner.type)){
+    if(!validHumanCorpseShape(pile.humanCorpse,version,w.tick)||pile.kind!=='corpse'||pile.quantity!==1||pile.corpse!==undefined||!['ground','pawn','grave'].includes(pile.owner.type)&&!loadedHumanCorpse595(w,pile)){
       errors.push('Invalid human corpse shape.');continue;
     }
     const p=people.get(pile.humanCorpse!.pawnId);

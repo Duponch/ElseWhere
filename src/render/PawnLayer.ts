@@ -1554,7 +1554,7 @@ export class PawnLayer {
       const benchSeat=prepared?phaseBenchSeated297(prepared,pawn):benchSeated(world,pawn),seated=seatedOnFurniture(pawn)||benchSeat;
       let px = pawn.x, pz = pawn.z, py = seated||pawn.state==='eating'||pawn.state==='sleeping'||pawn.state==='resting'||medicallyStopped(pawn)?0:this.travelSurfaces.get(pawn.z*world.width+pawn.x)??0;
       const body=bodies.get(pawn.id);
-      const hiddenBody=pawn.body?.lostAt!==undefined||pawn.body?.pileId!==undefined&&(!body||body.owner.type==='grave');
+      const hiddenBody=pawn.body?.lostAt!==undefined||pawn.body?.pileId!==undefined&&(!body||body.owner.type==='grave'||body.owner.type==='inventory');
       if(body?.owner.type==='ground'){px=body.owner.x;pz=body.owner.z;py=0;}
       const retainedOffset=retainedOffsets.get(pawn.id);
       if(retainedOffset){px+=retainedOffset.x;pz+=retainedOffset.z;py+=retainedOffset.y;}

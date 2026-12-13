@@ -77,14 +77,16 @@ const allowedOwner=(pile:MaterialPile):boolean=>['inventory','equipment','appare
 const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
 
 /** Actual items only; no descriptors with user-supplied eligible/unitMass fields. */
-export function captureGroupMass(members:readonly Pawn[],items:readonly MaterialPile[],freight=false,version:number=SCHEMA_VERSION,packed:readonly PackedFurniture[]=[],animals:readonly WildAnimal[]=[]):GroupMassCapture|undefined {
+/** `world`: the map of a formation, whose human corpses still have their
+ * person and gear there (schema 595). */
+export function captureGroupMass(members:readonly Pawn[],items:readonly MaterialPile[],freight=false,version:number=SCHEMA_VERSION,packed:readonly PackedFurniture[]=[],animals:readonly WildAnimal[]=[],world?:Pick<World,'pawns'|'piles'>):GroupMassCapture|undefined {
   if(members.length<1||version<256&&members.length>GROUP_MAX_MEMBERS||members.some(p=>!Number.isSafeInteger(p.id)||p.id<1)||new Set(members.map(p=>p.id)).size!==members.length)return undefined;
   const all=[...members,...animals];if(animals.length&&(version<256||new Set(all.map(p=>p.id)).size!==all.length))return;
   const byId=new Map(all.map(p=>[p.id,{pawnId:p.id,grams:0,capacityGrams:caravanPawnCapacityGrams256(p)}])),pileIds=new Set<number>(),counts=new Map<number,number>();
   for(const pile of items){
     if(pileIds.has(pile.id)||!Number.isSafeInteger(pile.id)||pile.id<1||!Number.isSafeInteger(pile.quantity)||pile.quantity<1
       ||!allowedOwner(pile)||!('pawnId' in pile.owner))return undefined;
-    pileIds.add(pile.id);const owner=byId.get(pile.owner.pawnId),unit=version>=256?groupCaravanPileMass256(pile,freight,version):groupItemMassGrams(pile.item,freight,version);
+    pileIds.add(pile.id);const owner=byId.get(pile.owner.pawnId),unit=version>=256?groupCaravanPileMass256(pile,freight,version,world):groupItemMassGrams(pile.item,freight,version);
     if(!owner||unit===undefined||animals.some(a=>a.id===owner.pawnId)&&pile.owner.type!=='inventory'||pile.owner.type!=='inventory'&&pile.quantity!==1)return undefined;
     const count=(counts.get(owner.pawnId)??0)+1;if(version<256&&count>256)return undefined;counts.set(owner.pawnId,count);
     owner.grams+=unit*pile.quantity;if(!Number.isSafeInteger(owner.grams))return undefined;
@@ -120,7 +122,7 @@ export function captureGroupCandidates(world:World,memberIds:readonly number[],a
   }
   const packed=world.packed.filter(p=>'pawnId'in p.owner&&ids.has(p.owner.pawnId)&&!(world.schemaVersion>=257&&p.owner.type==='pawn'&&(!world.group||'manifest'in world.group&&world.group.humanPreparation?.releaseIds.includes(p.owner.pawnId))));if(packed.length&&(world.schemaVersion<256||!validCaravanBedrollPacks256(packed,[...members,...animals],world.nextId,world.schemaVersion,world.tick)))return fail('packed-cargo');
   const exitReason=groupExitAuthorityReason259(world,members,items,animals);if(exitReason)return fail(exitReason);
-  const mass=captureGroupMass(members,items,world.schemaVersion>=GROUP_FREIGHT_SCHEMA&&(!world.group||freightGroup(world.group)),world.schemaVersion,packed,animals);if(!mass)return fail('unknown-mass');
+  const mass=captureGroupMass(members,items,world.schemaVersion>=GROUP_FREIGHT_SCHEMA&&(!world.group||freightGroup(world.group)),world.schemaVersion,packed,animals,world);if(!mass)return fail('unknown-mass');
   // Schema 590 (Dialog_FormCaravan.CheckForErrors): only the total counts, and
   // only for a new formation; an engaged one is never cancelled for its mass.
   if(caravanPooledMass590(world.schemaVersion)){if(!(world.group&&'manifest'in world.group)&&caravanTooHeavy590(mass))return fail(CARAVAN_TOO_HEAVY_590);}

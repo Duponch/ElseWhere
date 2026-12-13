@@ -12,6 +12,7 @@ import {groupPackedMassGrams258} from './group-freight-mass-258.ts';
 import {validatePackedFurnitureRecords} from './furniture-transfer-save.ts';
 import {CARAVAN_DRUGS_SCHEMA_584} from './caravan-drugs-584.ts';
 import {caravanObjectItem587,caravanObjectPile587} from './caravan-objects-587.ts';
+import {caravanHumanCorpses595} from './schema-595.ts';
 export {groupPackedMassGrams258} from './group-freight-mass-258.ts';
 /** Mass and admission are separate: known historical plant/corpse masses do not
  * extend the new regular freight selection to another gameplay domain. */
@@ -21,12 +22,16 @@ export function groupFreightUnitMass258(pile:MaterialPile,version:number):number
 export function regularGroupFreight258(pile:MaterialPile,version:number):boolean {
  if(pile.kind==='ai-core'||pile.item==='ai-core')return validAiCorePile298(pile,version);
  if(pile.item==='novel'||pile.kind==='book'||'book'in pile)return groupCaravanPileMass256(pile,true,version)!==undefined;
+ // Schema 595: a human corpse with its dead person (its mass needs the map
+ // its person lies on, checked by the formation source reason).
+ if(pile.item==='human-corpse')return caravanHumanCorpses595(version)&&pile.kind==='corpse'&&pile.quantity===1&&!!pile.humanCorpse&&!pile.corpse;
  // Schema 587: the actual corpse or workpiece record decides, with its mass.
  if(caravanObjectItem587(pile.item,version))return caravanObjectPile587(pile,version)&&groupCaravanPileMass256(pile,true,version)!==undefined;
  return regularGroupFreightItem258(pile.item,version);
 }
 export function regularGroupFreightItem258(item:ItemId,version:number):boolean {
  if(item==='ai-core')return isSchema298OrLater(version);
+ if(item==='human-corpse')return caravanHumanCorpses595(version);
  if(caravanObjectItem587(item,version))return true;
  if(item==='textbook'||item==='schematic')return version>=391;
  if(item==='novel')return (version===295||(version===296||isCorePhysicalSchema297(version)));

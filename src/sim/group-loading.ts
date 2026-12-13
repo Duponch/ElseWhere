@@ -49,7 +49,7 @@ export function previewGroupLoading(world:World,memberIds:readonly number[],line
   for(const line of [...lines].sort((a,b)=>a.pileId-b.pileId)){
     const source=capture.sources.get(line.pileId);
     if(!source||source.owner.type!=='ground'||!(regularGroupFreight258(source,world.schemaVersion)||loadItem(source.item,world.schemaVersion>=GROUP_PROVISIONS_SCHEMA,freight)||world.schemaVersion>=256&&ITEM_DEFINITIONS[source.item].nutrition>0)||caravanContaminationRefused589(source,world.schemaVersion)||source.item==='pemmican'&&!groupProvisionFresh589(source,world.tick,world.schemaVersion))return fail('source');
-    const unit=world.schemaVersion>=256?groupCaravanPileMass256(source,freight,world.schemaVersion):groupItemMassGrams(source.item,freight,world.schemaVersion),reserved=authority.reservedQuantity(world,source.id);
+    const unit=world.schemaVersion>=256?groupCaravanPileMass256(source,freight,world.schemaVersion,world):groupItemMassGrams(source.item,freight,world.schemaVersion),reserved=authority.reservedQuantity(world,source.id);
     if(unit===undefined||!Number.isSafeInteger(reserved)||reserved<0||Number(world.schemaVersion)>=298&&reserved!==0||source.quantity-reserved<line.quantity)return fail('source-reserved');
     remainingBySource.set(source.id,source.quantity);let remaining=line.quantity;
     if(caravanPooledMass590(world.schemaVersion)){
@@ -156,7 +156,7 @@ export function prepareGroupPickup(world:World,group:PreparingGroup,authority:Gr
   const policy=authority.sourceReason(world,source,pawn);if(policy)return fail(policy);
   const reserved=authority.reservedQuantity(world,source.id,group.id),future=groupReservedSources(group).get(source.id)??0;
   if(!Number.isSafeInteger(reserved)||reserved<0||Number(world.schemaVersion)>=298&&reserved!==0||future<line.quantity||source.quantity-reserved<future)return fail('reservation');
-  const unit=world.schemaVersion>=256?groupCaravanPileMass256(source,freightGroup(group),world.schemaVersion):groupItemMassGrams(source.item,freightGroup(group),world.schemaVersion),carrier=capture.mass.carriers.find(c=>c.pawnId===pawn.id)!;
+  const unit=world.schemaVersion>=256?groupCaravanPileMass256(source,freightGroup(group),world.schemaVersion,world):groupItemMassGrams(source.item,freightGroup(group),world.schemaVersion),carrier=capture.mass.carriers.find(c=>c.pawnId===pawn.id)!;
   // Schema 590: the caravan's mass is pooled; the planned carrier may end above its own capacity.
   if(unit===undefined||!caravanPooledMass590(world.schemaVersion)&&carrier.grams+line.quantity*unit>carrier.capacityGrams)return fail('mass');
   const transfer=planInventoryPickup(world,source,pawn.id,line.quantity);if(!transfer)return fail('transfer');

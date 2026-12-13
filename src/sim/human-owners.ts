@@ -1,4 +1,5 @@
 import {structureFamily379} from './structure-family-379.ts';
+import {carriedHumanCorpses595} from './caravan-human-corpses-595.ts';
 import {registeredMapId} from './world-map-context.ts';
 import type {PodContents409} from './transport-flight-409.ts';
 import {captureShipCasketHumans277} from './ship-casket-state-277.ts';
@@ -184,12 +185,15 @@ export function captureHumanOwners(realWorld:World,explicit:ExplicitWorldHumanOw
     const groupPossessions=indexHumanPossessions(group.items);
     for(const pawn of group.members)addPawn(pawn,'group-away','world',{kind:'planet',tile:group.tile},group.lastPersonalTick,
       groupPossessions.get(pawn.id)??[],(group.packed??[]).filter(pack=>pack.owner.type==='inventory'&&pack.owner.pawnId===pawn.id),{groupId:group.id,lastPersonalTick:group.lastPersonalTick});
+    // Schema 595: a dead person carried inside the caravan's corpse.
+    for(const c of carriedHumanCorpses595(group.items)){const death=c.pawn.health?.death?.tick??-1;addPawn(c.pawn,'group-loss','frozen',{kind:'planet',tile:group.tile},death,c.items,[],{groupId:group.id,lossAt:death});}
   }
   for(const loss of explicit.losses??realWorld.groupLosses??[]){
     clock(loss.tick,'group-loss clinical death');
     if(loss.pawn?.health?.death?.tick!==loss.tick)
       fail('terminal-clock','Terminal loss.tick must equal its real clinical death and validation clock.');
     addPawn(loss.pawn,'group-loss','frozen',{kind:'planet',tile:loss.tile},loss.tick,loss.items,loss.packed??[],{groupId:loss.groupId,lossAt:loss.tick});
+    for(const c of carriedHumanCorpses595(loss.items)){const death=c.pawn.health?.death?.tick??-1;addPawn(c.pawn,'group-loss','frozen',{kind:'planet',tile:loss.tile},death,c.items,[],{groupId:loss.groupId,lossAt:death});}
   }
   for(const departure of realWorld.visitors?.departed??[])addPawn(departure.pawn,'visitor-departure','frozen',{kind:'archive'},departure.tick,departure.items,departure.packed??[]);
   for(const departure of realWorld.podRescues?.departed??[])addPawn(departure.pawn,'pod-departure','frozen',{kind:'archive'},departure.tick,departure.items,departure.packed??[]);
