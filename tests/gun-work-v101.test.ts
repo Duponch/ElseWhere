@@ -76,6 +76,10 @@ test('no room for the workpiece leaves every staged source, task and next ID unt
   const {world,pawn}=staged();
   for(const pile of world.piles)pile.quantity++;
   world.piles.push({id:world.nextId++,kind:'wood',item:'wood',quantity:1,owner:{type:'ground',x:14,z:11}});
+  // From schema 573 a workpiece with no free adjacent cell is staged further
+  // out, in Core's order: every other cell is rock, so none is left.
+  const keep=new Set([...world.piles.flatMap(p=>p.owner.type==='ground'?[p.owner.z*world.width+p.owner.x]:[]),12*world.width+14]);
+  world.tiles=world.tiles.map((t,i)=>keep.has(i)?t:{terrain:'rock'});
   const before=structuredClone(world);
   expect(beginGunWork(world,pawn)).toBeNull();
   expect(world).toEqual(before);

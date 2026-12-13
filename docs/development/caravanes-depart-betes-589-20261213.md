@@ -83,4 +83,16 @@ Les tests des lots 587 et 588 figeaient leur monde à leur propre numéro comme 
 
 - Le transport interrompu est un état préparé dans le test, pas un vrai transport en cours.
 - Traire et tondre passent par le même code que le dressage, qui est testé ; ils ne sont pas testés à part.
-- `gun-work-v101` échoue aussi sur HEAD avant 587 (« no room for the workpiece »), sans lien avec ce lot ; il est à reprendre.
+- **`gun-work-v101` (« no room for the workpiece »).** Ce test échouait depuis le lot 573, avant celui-ci.
+  - **Cause.** Depuis 573, une arme inachevée sans case libre à côté du poste est posée plus loin, dans l’ordre de Core. Le cas « aucune place » n’arrivait donc plus dans ce test.
+  - **Correction.** Le test seul a changé : toutes les autres cases deviennent de la roche, et le refus atomique est de nouveau vérifié. Le jeu n’a pas changé.
+  - **Écart restant.** Core pose l’objet inachevé sur la case du poste de travail (`Toils_Recipe.MakeUnfinishedThingIfNeeded`), alors qu’Elsewhere le pose à côté.
+
+## Garde de performance
+
+Garde lancée une fois pour les lots 586 à 589 et pour le correctif des départs refusés (`7c057e2a5`, sauvegarde Yes, alternance A B B A avec la référence `49a802332`) :
+- à ×1 : 66,45 et 67,94 ms par macro-tick, contre 66,32 et 64,92 pour la référence, soit +2,4 %, dans le bruit de ±4 % ;
+- à ×6 : −0,6 % ;
+- verdict « ok » aux deux vitesses.
+
+La machine était chargée par le rejeu de Yes, un seul processus. L’alternance compense une charge constante, mais une perte de quelques pour cent pourrait passer inaperçue.
