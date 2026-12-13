@@ -26,6 +26,9 @@ import { BACKGROUND_SKILL_IDS, BACKGROUND_WORK_LABELS } from '../../sim/colonist
 import { RIM_WORK_GIVER_TABLE, RIM_WORK_TYPES } from '../../sim/work-givers-rimworld.ts';
 import { PLAN_INTERVAL } from '../../sim/work-planner.ts';
 import type { RecreationKind } from '../../sim/recreation-rules.ts';
+import { LAY_DOWN_OVERRIDE_CORE_467, NEED_INTERVAL_CORE_467 } from '../../sim/map-need-cadence-467.ts';
+import { KILLED_MY_PER_KIND_583, KILLED_MY_PER_OTHER_583, KILLED_MY_RULES_583, KILLED_MY_STACK_583 } from '../../sim/killed-my-rules-583.ts';
+import { KIND_AGE_591 } from '../../sim/core-kind-age-591.ts';
 
 /** Skill names as the game shows them (ids come from BACKGROUND_SKILL_IDS). */
 export const SKILL_LABELS: Readonly<Record<typeof BACKGROUND_SKILL_IDS[number], string>> = Object.freeze({
@@ -105,7 +108,7 @@ export const NEEDS_DOMAIN: RuleDomain = {
   rules: [
     rule(N, {
       id: 'nourriture', title: 'Faim',
-      text: 'La nutrition baisse de {perDay} points par jour pour un adulte. La baisse est ralentie quand la jauge est basse : facteur {f24} sous {t24}, {f12} sous {t12}, nulle à zéro. Un colon va manger à {eat} ou moins (à {eatSleep} s’il dort, à {eatCrisis} en crise) ; à {hungry} ou moins il passe à l’état « affamé ».',
+      text: 'La nutrition baisse de {perDay} points par jour pour un adulte. La baisse est ralentie quand la jauge est basse : facteur {f24} sous {t24}, {f12} sous {t12}, nulle à zéro. Un colon va manger à {eat} ou moins (à {eatSleep} s’il dort, à {eatCrisis} en crise) ; à {hungry} ou moins il passe à l’état « affamé ». Comme dans le jeu de base, les besoins d’une personne sur la carte avancent par pas de {step} tics du jeu de base, chacun à son propre moment.',
       values: [
         code('perDay', 'Baisse par jour', HUNGER_PER_TICK * DAY, sim('human-need-rates.ts', 'HUNGER_PER_TICK'), 'points'),
         pinned('t24', 'Seuil de ralentissement', 24, sim('items.ts', 'adultHungerFactor'), 'level < 24 ? 0.5'),
@@ -116,6 +119,7 @@ export const NEEDS_DOMAIN: RuleDomain = {
         pinned('eatSleep', 'Seuil pendant le sommeil', 12.5, sim('needs.ts', 'offerFoodNeed300'), "'sleep'?12.5:30"),
         pinned('eatCrisis', 'Seuil en crise', 5, sim('needs.ts', 'offerFoodNeed300'), 'pawn.mental?.crisis?5:'),
         pinned('hungry', 'Seuil « affamé »', 20, sim('needs.ts', 'processNeeds'), 'pawn.hunger <= 20'),
+        code('step', 'Pas des besoins', NEED_INTERVAL_CORE_467, sim('map-need-cadence-467.ts', 'NEED_INTERVAL_CORE_467'), 'tics'),
       ],
       fidelity: 'core', fidelityNote: 'Le seuil de 12,5 pendant le sommeil n’a pas d’équivalent trouvé dans le jeu de base.',
       notes: ['docs/development/needs.md', 'docs/gameplay/mood-fidelity-v313.md', 'docs/development/malnutrition.md'],
@@ -123,7 +127,7 @@ export const NEEDS_DOMAIN: RuleDomain = {
     }),
     rule(N, {
       id: 'repos', title: 'Repos et sommeil',
-      text: 'Le repos baisse de {perDay} points par jour, multiplié selon le niveau : {f28} au-dessus de {t28}, {f14} au-dessus de {t14}, {f1} au-dessus de {t1}, {f0} en dessous. Un lit remplit la jauge en {bedHours} heures, le sol avec un facteur {ground}. Un colon se couche sous {sleepSlot} pendant ses heures de sommeil, sous {sleepFree} sinon, et se réveille à {wake}.',
+      text: 'Le repos baisse de {perDay} points par jour, multiplié selon le niveau : {f28} au-dessus de {t28}, {f14} au-dessus de {t14}, {f1} au-dessus de {t1}, {f0} en dessous. Un lit remplit la jauge en {bedHours} heures, le sol avec un facteur {ground}. Un colon se couche sous {sleepSlot} pendant ses heures de sommeil, sous {sleepFree} sinon, et se réveille à {wake}. Réveillé, il reste allongé à sa place, toujours réservée, jusqu’au prochain examen de sa tâche, qui revient tous les {review} tics du jeu de base : il se lève alors et reprend ses activités. C’est aussi à cet examen qu’un dormeur affamé se lève pour aller manger.',
       values: [
         code('perDay', 'Baisse par jour', REST_PER_TICK * DAY, sim('human-need-rates.ts', 'REST_PER_TICK'), 'points'),
         pinned('t28', 'Premier seuil', 28, sim('human-need-rates.ts', 'restFallFactor'), 'rest>=28?1:rest>=14?.7:rest>=1?.3:.6'),
@@ -138,8 +142,10 @@ export const NEEDS_DOMAIN: RuleDomain = {
         pinned('sleepSlot', 'Coucher pendant les heures de sommeil', 75, sim('schedule.ts', 'wantsSleep'), "assignment === 'sleep' ? pawn.rest < 75"),
         pinned('sleepFree', 'Coucher le reste du temps', 30, sim('schedule.ts', 'wantsSleep'), 'pawn.rest < 30'),
         pinned('wake', 'Réveil', 100, sim('sleeping.ts', 'processSleeping'), 'pawn.rest >= 100'),
+        code('review', 'Examen d’une personne allongée', LAY_DOWN_OVERRIDE_CORE_467, sim('map-need-cadence-467.ts', 'LAY_DOWN_OVERRIDE_CORE_467'), 'tics'),
       ],
-      fidelity: 'core', notes: ['docs/development/needs.md', 'docs/development/schedules.md'], related: ['epuisement', 'travail.emploi-du-temps'],
+      sources: [sim('lay-down-541.ts', 'awakeLayDown541')],
+      fidelity: 'core', notes: ['docs/development/needs.md', 'docs/development/schedules.md', 'docs/development/codex-import62-20261205.md'], related: ['epuisement', 'travail.emploi-du-temps'],
     }),
     rule(N, {
       id: 'epuisement', title: 'Effondrement d’épuisement',
@@ -192,14 +198,15 @@ export const NEEDS_DOMAIN: RuleDomain = {
     }),
     rule(N, {
       id: 'beaute', title: 'Beauté',
-      text: 'La jauge de beauté tend vers {base} plus {factor} fois la beauté perçue autour du colon ; elle monte de {up} points par heure et descend de {down}.',
+      text: 'La jauge de beauté tend vers {base} plus {factor} fois la beauté perçue autour du colon ; elle monte de {up} points par heure et descend de {down}. Seuls les colons et les prisonniers éveillés la font évoluer : une personne endormie ou inconsciente garde sa valeur, et une personne aveugle ou portée tend vers {neutral}.',
       values: [
         pinned('base', 'Base', 40, sim('beauty-need.ts', 'advanceBeautyNeeds'), '40+perceived*10'),
         pinned('factor', 'Facteur de la beauté perçue', 10, sim('beauty-need.ts', 'advanceBeautyNeeds'), '40+perceived*10'),
         pinned('up', 'Montée par heure', 32, sim('beauty-need.ts', 'RISE_PER_HOUR'), 'RISE_PER_HOUR=32'),
         pinned('down', 'Descente par heure', 8, sim('beauty-need.ts', 'FALL_PER_HOUR'), 'FALL_PER_HOUR=8'),
+        pinned('neutral', 'Valeur visée sans la vue', 50, sim('beauty-need.ts', 'advanceBeautyNeeds'), 'for(const pawn of neutral)advanceBeautyLevel(pawn,50);'),
       ],
-      fidelity: 'core', notes: ['docs/development/habitat-comfort.md'], related: ['construction.beaute', 'humeur.pensees'],
+      fidelity: 'core', notes: ['docs/development/habitat-comfort.md', 'docs/development/codex-import63-20261205.md'], related: ['construction.beaute', 'humeur.pensees'],
     }),
     rule(N, {
       id: 'espace', title: 'Besoin d’espace',
@@ -247,8 +254,8 @@ const thoughtRows = (group: string, list: readonly { label: string; offset: numb
   list.map(t => [group, t.label, signed(t.offset), t.description]);
 export const MOOD_DOMAIN: RuleDomain = {
   id: M, label: 'Humeur, pensées et crises', coverage: 'partial',
-  missing: ['Pensées sociales et d’opinion', 'Pensées de chaque trait', 'Détail des crises une par une'],
-  summary: 'L’humeur suit la somme des pensées ; sous les seuils de rupture, une crise peut éclater.',
+  missing: ['Pensées sociales et d’opinion autres que « a tué mon… »', 'Pensées de chaque trait', 'Détail des crises une par une'],
+  summary: 'L’humeur suit la somme des pensées ; sous les seuils de rupture, une crise peut éclater ; tuer un proche laisse une rancune durable.',
   rules: [
     rule(M, {
       id: 'base', title: 'Humeur et pensées',
@@ -290,6 +297,21 @@ export const MOOD_DOMAIN: RuleDomain = {
       fidelity: 'core', notes: ['docs/gameplay/death-thoughts-v274.md', 'docs/gameplay/mood-pool-v350.md'], related: ['base'],
     }),
     rule(M, {
+      id: 'meurtre', title: 'A tué mon…',
+      text: 'Quand une personne en tue une autre, par balle, explosion, corps à corps ou exécution, chaque proche de la victime garde contre le tueur un souvenir d’opinion. Le lien de parenté ou de couple donne la valeur du tableau ; sinon, l’opinion du proche envers la victime décide : un ami (opinion d’au moins {friend}) donne « A tué un ami », un rival (opinion d’au plus l’opposé de ce seuil) « A tué un rival », avec une force qui va de {weak} à un selon cette opinion. La personne liée à un animal tué par balle, en mêlée, à l’abattage ou à la chasse garde « A tué mon compagnon lié ». Chaque proche garde au plus {perOther} souvenirs d’une même sorte contre un même tueur, et {perKind} en tout ; plusieurs souvenirs semblables se cumulent en perdant {stack} de leur force à chaque rang. Une mort plus tard par hémorragie, une chute de toit, un feu, un piège ou une tourelle n’a pas d’auteur et ne laisse rien.',
+      values: [
+        pinned('friend', 'Opinion d’un ami', 20, sim('killed-my-rules-583.ts', 'killedMyOpinionFactor583'), 'f(f(opinion-20)/80)'),
+        pinned('weak', 'Force la plus faible', 0.15, sim('killed-my-rules-583.ts', 'killedMyOpinionFactor583'), 'f(f(.15)+f(f(f(1)-f(.15))*t))'),
+        code('perOther', 'Souvenirs par tueur et par sorte', KILLED_MY_PER_OTHER_583, sim('killed-my-rules-583.ts', 'KILLED_MY_PER_OTHER_583')),
+        code('perKind', 'Souvenirs par sorte', KILLED_MY_PER_KIND_583, sim('killed-my-rules-583.ts', 'KILLED_MY_PER_KIND_583')),
+        code('stack', 'Facteur de cumul', KILLED_MY_STACK_583, sim('killed-my-rules-583.ts', 'KILLED_MY_STACK_583')),
+      ],
+      tables: [table('tue-mon', 'Souvenirs « a tué mon… »', ['Souvenir', 'Opinion', 'Durée (jours)'],
+        Object.values(KILLED_MY_RULES_583).map(r => [r.label, signed(r.offset), r.days]), sim('killed-my-rules-583.ts', 'KILLED_MY_RULES_583'))],
+      fidelity: 'core', fidelityNote: 'Souvenirs du schéma 583, compagnon lié depuis le schéma 592. Seules les personnes ont des opinions dans Elsewhere : un animal ou un mécanoïde qui tue ne laisse aucun souvenir.',
+      notes: ['docs/development/tue-mon-pourparlers-583-20261212.md', 'docs/development/compagnon-lie-tue-592-20261213.md'], related: ['souvenirs', 'animaux.apprivoisement'],
+    }),
+    rule(M, {
       id: 'ruptures', title: 'Seuils de rupture et crises',
       text: 'Le seuil de rupture mineure vaut {minor} plus les décalages des traits ; le seuil majeur en vaut les quatre septièmes et l’extrême un septième. Il faut rester plus de {exposure} tics du jeu de base sous un seuil ; un tirage a alors lieu avec un délai moyen de {m0} jours (mineure), {m1} (majeure) ou {m2} (extrême). La crise est tirée au poids parmi celles de l’intensité la plus haute possible. Après la crise vient une catharsis de {catharsis} jours.',
       formula: 'mineur = {minor} + traits ; majeur = mineur × quatre septièmes ; extrême = mineur ÷ sept',
@@ -326,7 +348,7 @@ const SKILL_DECAY = [100, 200, 400, 600, 1000, 1800, 2800, 4000, 6000, 8000, 120
 export const SKILLS_DOMAIN: RuleDomain = {
   id: S, label: 'Compétences, passions et traits', coverage: 'partial',
   missing: ['Gains d’expérience de chaque travail', 'Tirage des histoires et des traits à la naissance en détail'],
-  summary: 'Douze compétences de zéro à vingt, apprises en travaillant, oubliées lentement au-delà du niveau dix.',
+  summary: 'Douze compétences de zéro à vingt, apprises en travaillant, oubliées lentement au-delà du niveau dix ; traits et âge à la naissance.',
   rules: [
     rule(S, {
       id: 'niveaux', title: 'Niveaux et expérience',
@@ -370,6 +392,18 @@ export const SKILLS_DOMAIN: RuleDomain = {
         pinned('major', 'Coût d’une passion brûlante', 1.5, sim('skill-generation-372.ts', 'generateCoreSkills372'), 'points>=1.5&&birth.draw()<.5'),
       ],
       fidelity: 'core', fidelityNote: 'Mêmes formules (PawnGenerator) ; flux de naissance privé.', notes: ['docs/gameplay/skills-passions-v372.md', 'docs/gameplay/backstories-v370.md'], related: ['traits'],
+    }),
+    rule(S, {
+      id: 'ages', title: 'Âge des personnes nées en cours de partie',
+      text: 'Une personne qui naît pendant la partie avec un type du jeu de base (pillard, marchand, garde, captif, personne sauvage, réfugié, occupant d’un caisson ancien) tire son âge biologique de nouveau tant qu’il sort des bornes de son type. Selon la chance de cryptosommeil de son type, son âge chronologique peut ensuite dépasser de loin son âge biologique : moins d’un siècle {short} fois sur un, quelques siècles {long} fois sur un, plus d’un millénaire sinon. Un occupant de caisson ancien a toujours dormi.',
+      values: [
+        pinned('short', 'Chance d’un sommeil de moins d’un siècle', 0.7, sim('core-kind-age-591.ts', 'coreKindHumanAge591'), 'branch<.7?[0,100]'),
+        pinned('long', 'Chance d’un sommeil de quelques siècles', 0.25, sim('core-kind-age-591.ts', 'coreKindHumanAge591'), 'branch<.95?[100,1000]'),
+      ],
+      tables: [table('ages-types', 'Bornes d’âge par type du jeu de base', ['Type', 'Âge minimal', 'Âge maximal', 'Chance de cryptosommeil'],
+        Object.entries(KIND_AGE_591).map(([kind, [min, max, sleep]]) => [kind, min, max >= 999 ? '—' : max, sleep]), sim('core-kind-age-591.ts', 'KIND_AGE_591'))],
+      fidelity: 'adaptation', fidelityNote: 'Bornes et chances du jeu de base (schéma 591, personnes proposées depuis le schéma 594). Le tirage de l’âge biologique reste celui d’Elsewhere pour un adulte (18 à 99 ans), alors que la courbe du jeu de base admet aussi 14 à 17 ans ; les tirages sont privés à la personne.',
+      notes: ['docs/development/captifs-naissances-591-20261213.md', 'docs/development/naissances-passages-594-20261213.md'], related: ['naissance'],
     }),
     rule(S, {
       id: 'traits', title: 'Traits',

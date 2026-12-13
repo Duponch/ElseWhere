@@ -8,7 +8,7 @@ import type {Pawn} from './types.ts';
  * maxGenerationAge (0 and 999999 when absent) and
  * backstoryCryptosleepCommonality, for the human kinds Elsewhere gives
  * birth to. The starting kinds (Colonist, Tribesperson) keep their own birth. */
-const KIND_AGE_591:Readonly<Record<string,readonly [min:number,max:number,cryptosleep:number]>>=Object.freeze({
+export const KIND_AGE_591:Readonly<Record<string,readonly [min:number,max:number,cryptosleep:number]>>=Object.freeze({
  AncientSoldier:[0,999999,1],SpaceRefugee:[0,999999,1],SpaceRefugee_Clothed:[0,999999,1],
  Drifter:[0,999999,.05],Thrasher:[0,999999,.05],Scavenger:[0,999999,.05],Pirate:[0,65,.05],PirateBoss:[0,45,.25],
  Grenadier_Destructive:[0,65,.08],Grenadier_EMP:[0,65,.08],Grenadier_Smoke:[0,65,.08],
