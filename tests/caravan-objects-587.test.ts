@@ -24,7 +24,7 @@ import {groupSourceChoices} from '../src/sim/group-authority.ts';
 import {groupCaravanPileMass256} from '../src/sim/group-caravan-mass-256.ts';
 import {CARAVAN_OBJECTS_SCHEMA_587,detachCaravanObjectBill587} from '../src/sim/caravan-objects-587.ts';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
-import type {MaterialPile,Pawn,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type MaterialPile,type Pawn,type World} from '../src/sim/types.ts';
 import type {PreparingGroup} from '../src/sim/group-capture.ts';
 
 // Declared preparation: a 48² camp of three colonists. In the home area lie a
@@ -33,7 +33,8 @@ import type {PreparingGroup} from '../src/sim/group-capture.ts';
 // constructor takes its share of the load.
 // Formation, hauling, departure, travel, return and unloading are the real
 // commands and the real engine.
-const NEW=CARAVAN_OBJECTS_SCHEMA_587,OLD=CARAVAN_OBJECTS_SCHEMA_587-1;
+// The current schema plays the 587 rules; the schema just before them does not.
+const NEW=SCHEMA_VERSION,OLD=CARAVAN_OBJECTS_SCHEMA_587-1;
 function camp(version:number,pack=false){
  const w=deconstructionCamp(3,48);initialWorldRegistry(w);(w as {schemaVersion:number}).schemaVersion=version;
  const [a,b,c]=w.pawns;Object.assign(a!,{x:20,z:24});Object.assign(b!,{x:24,z:28});Object.assign(c!,{x:28,z:24});

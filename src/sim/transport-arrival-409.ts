@@ -52,7 +52,7 @@ function caravanInventory409(root:CampaignState,contents:PodContents409):{items:
   const leader=contents.people.find(p=>isColonist(p)&&!p.prisoner);
   if(!leader||!root.worldMaps||!root.worldGroups||!root.planet)return;
   const items=contents.piles.map(p=>p.owner.type==='ground'?{...p,owner:{type:'inventory' as const,pawnId:leader.id}}:p);
-  const baseline=departureBaseline(items,true,root.tick,true);
+  const baseline=departureBaseline(items,true,root.tick,true,root.schemaVersion);
   if(!baseline||!captureGroupMass(contents.people,items,true,root.schemaVersion,[],contents.animals))return;
   return {items,baseline};
 }

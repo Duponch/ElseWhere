@@ -12,6 +12,8 @@ import { groundCapacity } from './ground-placement.ts';
 import { rotAge,rotRateAtTemperature,type RotState } from './food-preservation.ts';
 import { cancelMelee } from './melee-state.ts';
 import { cancelShooting } from './shooting-state.ts';
+import { cancelMechanoidRanged } from './mechanoid-ranged-state.ts';
+import { SCHEMA_589 } from './schema-589.ts';
 import { TemperatureView } from './temperature.ts';
 import { TICKS_PER_DAY,type MaterialPile,type MaterialOwner,type Pawn,type World } from './types.ts';
 import type { MedicalRecord } from './injury-types.ts';
@@ -92,6 +94,12 @@ function releaseBodyTargets(w:World,id:number):void {
   for(const p of w.pawns){
     if(p.melee?.order?.targetId===id){cancelMelee(p);p.path=[];}
     if(p.shooting?.order?.targetId===id){cancelShooting(p);p.path=[];}
+  }
+  // Schema 589: a mechanoid's attack on the animal ends with it too (Core's
+  // attack jobs fail on the despawned target), as for a dead mechanoid.
+  if(w.schemaVersion>=SCHEMA_589)for(const m of w.mechanoids??[]){
+    if(m.melee?.order?.targetId===id){cancelMelee(m);m.path=[];}
+    if(m.ranged?.order?.targetKey===`animal:${id}`){cancelMechanoidRanged(m);m.path=[];}
   }
 }
 /** A retained body can be lifted by its hunter without first making a second

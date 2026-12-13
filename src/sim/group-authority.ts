@@ -1,6 +1,8 @@
+import {caravanContaminationRefused589,groupProvisionFresh589} from './caravan-contaminated-food-589.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {caravanNeverFood584,isCaravanFood585} from './caravan-food-585.ts';
 import {caravanObjects587,caravanObjectSourceReason587} from './caravan-objects-587.ts';
+import {interruptBusyFormationAnimal589} from './caravan-busy-animal-589.ts';
 import {isSchema274OrLater} from './schema-compatibility-257.ts';
 import {quoteGroupGift274,prepareGroupGift274} from './group-gift-274.ts';
 export {quoteGroupGift274} from './group-gift-274.ts';
@@ -26,7 +28,7 @@ import {groupGeographicTradeTarget256,commitGeographicGroupPost256} from './grou
 import {registeredCampaign,registeredMapId,pawnWorldGroup,boundWorldGroup,initialWorldRegistry,withWorldGroup} from './world-map-context.ts';
 import {applyTradeGoodwill338,planTradeGoodwill338} from './trade-goodwill-338.ts';
 import {GROUP_FREIGHT_SCHEMA,newGroupFreight,freightGroup} from './group-freight.ts';
-import {GROUP_PROVISIONS_SCHEMA,newGroupProvisions,mixedGroupProvisions,groupProvisionCounts,groupProvisionMinimum,freshGroupProvision} from './group-provisions.ts';
+import {GROUP_PROVISIONS_SCHEMA,newGroupProvisions,mixedGroupProvisions,groupProvisionCounts,groupProvisionMinimum} from './group-provisions.ts';
 import {secondaryLocalGroupAllowed} from './secondary-site.ts';
 import {campaignAuthority} from './secondary-site-context.ts';
 import { quoteGroupTrade,draftGroupTrade,type GroupTradeEnvironment } from './group-trade.ts';
@@ -105,7 +107,7 @@ export function groupFormationAuthority(w:World,preparing=false,origins?:Readonl
         // existing loading preflight checks live reservations separately.
       }else if(world.schemaVersion>=258&&!materialAllowedForPlayer256(pile))return 'Ce bien est interdit.';
       if(caravanObjects587(world.schemaVersion)){const held=caravanObjectSourceReason587(world,pile);if(held)return held;}
-      return pile.owner.type!=='ground'||pile.foodPoison||pile.item==='pemmican'&&!freshGroupProvision(pile,world.tick)?'Choisissez une provision saine au sol.':undefined;
+      return pile.owner.type!=='ground'||caravanContaminationRefused589(pile,world.schemaVersion)||pile.item==='pemmican'&&!groupProvisionFresh589(pile,world.tick,world.schemaVersion)?'Choisissez une provision saine au sol.':undefined;
     },
     reservedQuantity:(world,id,exceptGroupId)=>{
       const own=world.group&&'manifest' in world.group&&world.group.id===exceptGroupId?groupReservedSources(world.group).get(id)??0:0;
@@ -133,11 +135,11 @@ export function groupSourceChoices(w:World):readonly GroupSourceChoice[] {
   const own=current&&w.group&&'manifest'in w.group?groupReservedSources(w.group):undefined;
   const reservedFor=(p:MaterialPile)=>reservations?(reservations.get(p.id)??0)-(own?.get(p.id)??0):reservedSource(w,p.id);
   return w.piles.filter(p=>p.owner.type==='ground'&&(regularGroupFreight258(p,w.schemaVersion)&&(!['wood','steel'].includes(p.item)||!w.group||freightGroup(w.group))||w.schemaVersion>=256&&groupCaravanFood256(p.item,w.schemaVersion)||['survival-meal','silver','cloth','muffalo-wool',...(w.schemaVersion>=GROUP_FREIGHT_SCHEMA&&(!w.group||freightGroup(w.group))?['wood','steel']:[]),...(w.schemaVersion>=GROUP_PROVISIONS_SCHEMA&&(!w.group||mixedGroupProvisions(w.group))?['pemmican']:[])].includes(p.item))&&(!place||!place(p)&&reservedFor(p)===0)).map(p=>{
-    const reserved=reservedFor(p);return {pile:p,reserved,available:Math.max(0,p.quantity-reserved),...!current&&w.schemaVersion>=258&&!materialAllowedForPlayer256(p)?{reason:'Ce bien est interdit.'}:p.foodPoison?{reason:'Provision contaminée.'}:p.item==='pemmican'&&!freshGroupProvision(p,w.tick)?{reason:'Provision périmée.'}:caravanObjects587(w.schemaVersion)&&caravanObjectSourceReason587(w,p)?{reason:caravanObjectSourceReason587(w,p)!}:{}};
+    const reserved=reservedFor(p);return {pile:p,reserved,available:Math.max(0,p.quantity-reserved),...!current&&w.schemaVersion>=258&&!materialAllowedForPlayer256(p)?{reason:'Ce bien est interdit.'}:caravanContaminationRefused589(p,w.schemaVersion)?{reason:'Provision contaminée.'}:p.item==='pemmican'&&!groupProvisionFresh589(p,w.tick,w.schemaVersion)?{reason:'Provision périmée.'}:caravanObjects587(w.schemaVersion)&&caravanObjectSourceReason587(w,p)?{reason:caravanObjectSourceReason587(w,p)!}:{}};
   });
 }
-function viewMass(mass:GroupMassCapture,items:readonly MaterialPile[],tick:number,mixed:boolean):GroupMassView {
-  const counts=groupProvisionCounts(items.filter(p=>p.owner.type==='inventory'&&(mixed||p.item!=='pemmican')),tick);
+function viewMass(mass:GroupMassCapture,items:readonly MaterialPile[],tick:number,mixed:boolean,version:unknown):GroupMassView {
+  const counts=groupProvisionCounts(items.filter(p=>p.owner.type==='inventory'&&(mixed||p.item!=='pemmican')),tick,version);
   return {grams:mass.grams,capacityGrams:mass.capacityGrams,byMember:mass.carriers,...mass.ridingFactor!==undefined?{ridingFactor:mass.ridingFactor}:{},...counts};
 }
 export function previewFormation(w:World,ids:readonly number[],sources:readonly CommercialBuyLine[],destination:number,packedIds:readonly number[]=[],animalIds:readonly number[]=[],retreat261=false) {
@@ -217,8 +219,8 @@ function roamerCannotReachSpots566(w:World,animals:readonly WildAnimal[],meeting
 const animalName566=(a:WildAnimal):string=>actualAnimalName256(a)??animalSpecies(a.species).label;
 export function previewGroupFormation(w:World,ids:readonly number[],sources:readonly CommercialBuyLine[],destination:number,packedIds:readonly number[]=[],animalIds:readonly number[]=[],retreat261=false):GroupFormationPreview {
   const p=previewFormation(w,ids,sources,destination,packedIds,animalIds,retreat261);if(p.kind!=='ready')return {ok:false,reason:p.kind==='deferred'?'La préparation attend une nouvelle tentative.':p.reason};
-  const mass=viewMass(p.loading.mass,p.loading.capture.items,w.tick,w.schemaVersion>=GROUP_PROVISIONS_SCHEMA);
-  const selected=groupProvisionCounts(p.loading.manifest.map(line=>({...p.loading.capture.sources.get(line.pileId)!,quantity:line.quantity})),w.tick);
+  const mass=viewMass(p.loading.mass,p.loading.capture.items,w.tick,w.schemaVersion>=GROUP_PROVISIONS_SCHEMA,w.schemaVersion);
+  const selected=groupProvisionCounts(p.loading.manifest.map(line=>({...p.loading.capture.sources.get(line.pileId)!,quantity:line.quantity})),w.tick,w.schemaVersion);
   mass.rations+=selected.rations;mass.pemmicanUnits+=selected.pemmicanUnits;mass.provisionNutrition+=selected.provisionNutrition;
   const provisions=w.schemaVersion>=256?estimateGroupTravel(w,{members:p.loading.capture.members,animals:p.loading.capture.animals??[],items:[...p.loading.capture.items.filter(i=>i.owner.type==='inventory'),...p.loading.manifest.map(line=>({...p.loading.capture.sources.get(line.pileId)!,quantity:line.quantity}))],route:p.route.tiles,mass:p.loading.mass}):undefined;
   return {ok:true,route:p.route.tiles,mass,carriers:p.loading.manifest.map(l=>({pileId:l.pileId,pawnId:l.carrierId,quantity:l.quantity})),...provisions?{provisions}:{}};
@@ -244,7 +246,7 @@ export function groupTradeQuote(w:World,direction:'buy'|'sell',lines:readonly Co
   const draft=lines.length?draftGroupTrade(g,env,direction,lines,q.signature):null;
   if(lines.length&&!draft)return {ok:false,reason:'Ce panier ne peut pas être réparti dans les inventaires disponibles.'};
   const final=draft?captureGroupMass(draft.group.members,draft.group.items,freightGroup(draft.group),w.schemaVersion,draft.group.packed,draft.group.animalOwners?.members):mass;if(!final)return {ok:false,reason:'La charge du panier est invalide.'};
-  return {ok:true,signature:q.signature,totalSilver:q.totalSilver,mass:viewMass(final,draft?.group.items??g.items,w.tick,mixedGroupProvisions(g))};
+  return {ok:true,signature:q.signature,totalSilver:q.totalSilver,mass:viewMass(final,draft?.group.items??g.items,w.tick,mixedGroupProvisions(g),w.schemaVersion)};
 }
 export function groupPermission(w:World):GroupPermissionView {
   const legacyMap=w.campaignMap&&w.campaignMap.revision!==2?w.campaignMap:undefined;
@@ -259,7 +261,7 @@ export function groupPermission(w:World):GroupPermissionView {
     trade={negotiator,...!buy.ok?{refusal:buy.reason}:{},groupSilver:g.items.filter(p=>p.owner.type==='inventory'&&p.item==='silver').reduce((n,p)=>n+p.quantity,0),postSilver:env.post?.stock.filter(p=>p.item==='silver').reduce((n,p)=>n+p.quantity,0)??0,buys:goods(buy,'buy'),sells:goods(sell,'sell')};
     actions.buy={ok:buy.ok,...!buy.ok?{reason:buy.reason}:{}};actions.sell={ok:sell.ok,...!sell.ok?{reason:sell.reason}:{}};
   }
-  return {originTile:away(g)?g.tile:w.expeditionSite?.tile??w.planet?.homeTile??0,originLabel:away(g)?'Groupe':w.expeditionSite?'Expédition':'Foyer',maximumSources:w.schemaVersion>=256?w.piles.length:64,mass:mass?viewMass(mass,items,w.tick,!!g&&mixedGroupProvisions(g)):null,confirmedRoute:away(g)?g.route:[],actions,trade,...isSchema274OrLater(Number(w.schemaVersion))?{gift274:quoteGroupGift274(w,[])}:{}};
+  return {originTile:away(g)?g.tile:w.expeditionSite?.tile??w.planet?.homeTile??0,originLabel:away(g)?'Groupe':w.expeditionSite?'Expédition':'Foyer',maximumSources:w.schemaVersion>=256?w.piles.length:64,mass:mass?viewMass(mass,items,w.tick,!!g&&mixedGroupProvisions(g),w.schemaVersion):null,confirmedRoute:away(g)?g.route:[],actions,trade,...isSchema274OrLater(Number(w.schemaVersion))?{gift274:quoteGroupGift274(w,[])}:{}};
 }
 export function cancelPawnGroupPreparation257(w:World,id:number):void {const row=pawnWorldGroup(w,id);if(row)withWorldGroup(w,row.state.id,cancelGroupPreparation);else cancelGroupPreparation(w);}
 export function cancelGroupPreparation(w:World):void {
@@ -289,7 +291,7 @@ export function applyGroupCommand(w:World,c:GroupCommand):CommandResult {
     w.group={...(w.worldMaps&&w.worldMaps.sites.find(s=>s.id===registeredMapId(w))?.tile!==w.planet!.homeTile?{originTile:w.worldMaps.sites.find(s=>s.id===registeredMapId(w))!.tile!}:w.expeditionSite?{originTile:w.expeditionSite.tile}:{}),id,startedAt:w.tick,destination:c.destination,ledger:emptyGroupLedger(),...(w.schemaVersion>=GROUP_PROVISIONS_SCHEMA?{provisions:newGroupProvisions()}:{}),...(w.schemaVersion>=GROUP_FREIGHT_SCHEMA?{freight:newGroupFreight()}:{}),...p.bedrollLoading?{bedrollLoading:p.bedrollLoading}:{},...p.animalPreparation?{animalPreparation:p.animalPreparation}:{},...p.humanPreparation?{admission:{revision:newGroupAdmissionRevision259(w)},humanPreparation:p.humanPreparation}:{},...(w.schemaVersion>=256?{travelPreparation:true as const}:{}),phase:'gathering',memberIds:p.loading.capture.members.map(p=>p.id),rendezvous:p.rendezvous,meeting:p.meeting,manifest:p.loading.manifest,cursor:0,exits:p.exits};
     // Formation has passed every preview. Its real position authority now
     // supersedes only this local job; the captured edge and goods stay owned.
-    for(const a of p.loading.capture.animals??[]){delete a.animalThermalRefuge288;interruptFormationAnimal584(w,a);}
+    for(const a of p.loading.capture.animals??[]){delete a.animalThermalRefuge288;interruptBusyFormationAnimal589(w,a);interruptFormationAnimal584(w,a);}
     const releasing=p.humanPreparation?.releaseIds;
     if(releasing?.length&&isCorePhysicalSchema297(w.schemaVersion))for(const member of p.loading.capture.members){
       if(releasing.includes(member.id))stopGroupAdmissionRoute257(member);

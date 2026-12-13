@@ -16,7 +16,8 @@ import {recruitmentUiFixture} from './scenarios/prison-camp.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
 import {SCHEMA_VERSION,type MaterialPile,type Pawn,type World} from '../src/sim/types.ts';
 
-const V=588;
+// The current schema: the 588 rules hold at every later schema.
+const V:number=SCHEMA_VERSION;
 const setVersion=(w:World,v:number)=>{(w as {schemaVersion:number}).schemaVersion=v;};
 const xorshift=(state:{rng:number})=>()=>visitorRandom(state);
 const values=(seed:number,n:number)=>{const draw=xorshift({rng:seed>>>0||1});return Array.from({length:n},()=>Math.fround(draw()));};

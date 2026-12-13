@@ -5,6 +5,7 @@ import {stepConfirmedCaravanFixture as stepWorld} from './helpers/confirmed-cara
 import {withWorldGroup} from '../src/sim/world-map-context.ts';
 import {groupProvisionMinimum,groupProvisionCounts} from '../src/sim/group-provisions.ts';
 import {groupMemberReason,previewGroupFormation} from '../src/sim/group-authority.ts';
+import {CARAVAN_ANIMALS_EXIT_SCHEMA_589} from '../src/sim/caravan-animals-exit-589.ts';
 import {scoutPreparationReason} from '../src/sim/caravan-trip.ts';
 import {adoptGroupProvisionClimate} from '../src/sim/group-provision-age.ts';
 import {advanceGroupIngestion} from '../src/sim/group-ingestion.ts';
@@ -76,7 +77,12 @@ test('expiry after a cold-owner boundary occurs before eating, removes real mass
 
 test('formation refuses unavailable food atomically; already loaded expiry cancels without recreating other possessions',()=>{
  const f=groupProvisionsWorkshopV391(),w=f.world,p=w.piles.find(v=>v.id===f.pemmicanId)!;p.foodPoison={fraction:.2,cause:'unknown'};
- const before=serializeWorld(w);expect(previewGroupFormation(w,f.memberIds,[{pileId:p.id,quantity:60},{pileId:f.rationId,quantity:4}],f.destination).ok).toBe(false);expect(serializeWorld(w)).toBe(before);delete p.foodPoison;
+ // Schema 589 (AllReachableColonyItems never reads CompFoodPoisonable): the
+ // contaminated pemmican is caravan food; an older save still refuses it.
+ const before=serializeWorld(w),current=w.schemaVersion,preview=()=>previewGroupFormation(w,f.memberIds,[{pileId:p.id,quantity:60},{pileId:f.rationId,quantity:4}],f.destination).ok;
+ expect(preview()).toBe(Number(current)>=CARAVAN_ANIMALS_EXIT_SCHEMA_589);expect(serializeWorld(w)).toBe(before);
+ (w as {schemaVersion:number}).schemaVersion=CARAVAN_ANIMALS_EXIT_SCHEMA_589-1;expect(preview()).toBe(false);(w as {schemaVersion:number}).schemaVersion=current;
+ expect(serializeWorld(w)).toBe(before);delete p.foodPoison;
  begin(f);until(w,()=>{const g=loading(w);return !!g&&g.manifest.slice(0,g.cursor).some(l=>l.item==='pemmican');});
  const g=loading(w)!;const loaded=w.piles.find(v=>v.id===g.manifest.find(l=>l.item==='pemmican')!.carriedPileId)!;const count=loaded.quantity,owner=structuredClone(loaded.owner);loaded.rot={progress:70*6000-1,atTick:w.tick};
  expect(owner.type).toBe('inventory');

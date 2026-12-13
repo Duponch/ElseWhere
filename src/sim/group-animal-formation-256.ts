@@ -17,6 +17,8 @@ import {slaughterContact} from './animal-slaughter.ts';
 import {localWorldGroups,boundWorldGroup} from './world-map-context.ts';
 import {animalFormationHold584,carryDownedAnimals584,isAnimalFormation584} from './group-animal-downed-584.ts';
 import {endPetRescue415} from './animal-rescue-ledger-415.ts';
+import {caravanAnimalsExit589,CARAVAN_ANIMAL_ARRIVAL_RADIUS_589,CARAVAN_ANIMAL_EXIT_SPREAD_589} from './caravan-animals-exit-589.ts';
+import {busyFormationAnimal589} from './caravan-busy-animal-589.ts';
 const finished=(w:World,a:{motion?:{end:number}|null})=>!a.motion||a.motion.end<=w.tick;
 export function groupAnimalPreparation(w:World,id:number):{group:PreparingGroup;line:GroupAnimalPreparationLine256}|undefined {
  for(const row of localWorldGroups(w)){const g=row.state;if(!('manifest'in g))continue;const line=g.animalPreparation?.lines.find(l=>l.animalId===id);if(line)return {group:g,line};}
@@ -30,9 +32,12 @@ export function groupAnimalPreparationIds256(w:World):Set<number> {
 /** Active services/captured edges are never erased to obtain an eligible animal. */
 function animalFormationReason256(w:World,a:WildAnimal,preparing:boolean,ordinaryAdmission=false):string|undefined {
  if(w.schemaVersion<256||!w.wildlife?.animals.includes(a)||!a.domestic||a.state==='dead'||a.health?.death)return 'Animal domestique vivant et présent requis.';
- if(a.haul&&a.haul.phase!=='holding')return 'Cet animal doit terminer son transport local.';
+ // Schema 589 (StartFormingCaravan ends its job; a colonist taming, training,
+ // milking or shearing it stops): interruptBusyFormationAnimal589 at commit.
+ const busy=ordinaryAdmission&&!preparing?busyFormationAnimal589(w,a):undefined;
+ if(a.haul&&a.haul.phase!=='holding'&&!busy?.haul)return 'Cet animal doit terminer son transport local.';
  const held=groupAnimalPreparation(w,a.id);if(held&&(!preparing||held.group!==w.group))return 'Cet animal appartient déjà à une formation.';
- if(animalClaimed(w,a.id,preparing?held?.line.handlerId:undefined)||a.burning||a.flee||a.threat||a.retaliation||a.strike||a.stun||a.predation||a.mating||a.exiting||a.manhunter||a.confusion||a.eggLay||a.exitFlight||(a.health?.foodPoisoning?.vomit||a.health?.cryptosleepSickness?.vomit||a.health?.toxicBuildup?.vomit||a.health?.toxicBuildup?.vomitRequestedAt!==undefined)||a.domestic.slaughter)return 'Cet animal doit terminer son activité ou son danger.';
+ if(animalClaimed(w,a.id,preparing?held?.line.handlerId:busy?.handlerId)||a.burning||a.flee||a.threat||a.retaliation||a.strike||a.stun||a.predation||a.mating||a.exiting||a.manhunter||a.confusion||a.eggLay||a.exitFlight||(a.health?.foodPoisoning?.vomit||a.health?.cryptosleepSickness?.vomit||a.health?.toxicBuildup?.vomit||a.health?.toxicBuildup?.vomitRequestedAt!==undefined)||a.domestic.slaughter)return 'Cet animal doit terminer son activité ou son danger.';
  // Schema 584 (LordMaker.MakeNewLord ends the pawns' jobs): a walking, eating
  // or resting animal joins; interruptFormationAnimal584 ends that job.
  const ordinary=ordinaryAdmission&&(Number(w.schemaVersion)>=584?['idle','moving','eating','sleeping','hungry'].includes(a.state):a.state==='moving'&&a.wander?.job?.kind==='goto'&&!a.meal&&!a.animalRest)&&!a.flight&&!a.motion?.animalFlight&&!a.hiveJob;
@@ -101,6 +106,8 @@ export function processGroupAnimalHandler256(w:World,g:PreparingGroup,p:Pawn,ctx
    delete a.animalThermalRefuge288;line.gathered=true;notifyDuckFlightJob256(w,a,'other',()=>healthRandom(w));a.path=[];delete a.animalRest;delete a.meal;if(line.mode==='carry')syncGroupCarriedAnimals256(w,p);
   }
   if(line.mode==='carry')syncGroupCarriedAnimals256(w,p);
+  // Schema 589: the animal walks to the exit spot by itself; its handler goes on to its exit cell.
+  else if(caravanAnimalsExit589(w,g))continue;
   else if(w.schemaVersion>=GATHERED_ANIMALS_WAIT_SCHEMA_566){
    // Schema 566: while the items are gathered the animal waits at the meeting
    // point and its handler loads freely; otherwise a handler too far from
@@ -120,15 +127,23 @@ export function processGroupAnimalOnMap256(w:World,a:WildAnimal,c:GroupAnimalMov
  // Schema 566 (LordToil_PrepareCaravan_GatherItems): a gathered animal waits
  // at the meeting point (PrepareCaravan_Wait) while the colonists load.
  const wait=w.schemaVersion>=GATHERED_ANIMALS_WAIT_SCHEMA_566&&held.group.phase==='loading';
- const target:Cell=wait?held.group.rendezvous:p,radius=wait?2:1;
- if(wait?Math.max(Math.abs(a.x-target.x),Math.abs(a.z-target.z))<=radius:Math.hypot(a.x-p.x,a.z-p.z)<=1.5){a.path=[];a.state='idle';return true;}
- const goals:Cell[]=[];for(let dz=-radius;dz<=radius;dz++)for(let dx=-radius;dx<=radius;dx++){const cell={x:target.x+dx,z:target.z+dz};if(c.free(cell))goals.push(cell);}
+ // Schema 589 (CollectAnimals, Leave): a fixed goal around the handler's exit
+ // cell, so the animal routes once instead of at every step of its handler.
+ const exit=caravanAnimalsExit589(w,held.group)?held.group.exits.find(e=>e.pawnId===line.handlerId)?.cell:undefined;
+ const target:Cell=exit??(wait?held.group.rendezvous:p),radius=exit?CARAVAN_ANIMAL_EXIT_SPREAD_589:wait?2:1;
+ if(exit||wait?Math.max(Math.abs(a.x-target.x),Math.abs(a.z-target.z))<=radius:Math.hypot(a.x-p.x,a.z-p.z)<=1.5){a.path=[];a.state='idle';return true;}
+ const goals:Cell[]=[];for(let dz=-radius;dz<=radius;dz++)for(let dx=-radius;dx<=radius;dx++){const cell={x:target.x+dx,z:target.z+dz};if((!exit||cell.x>=0&&cell.z>=0&&cell.x<w.width&&cell.z<w.height)&&c.free(cell))goals.push(cell);}
  if(a.path.length){const end=a.path[a.path.length-1]!;if(!goals.some(c=>c.x===end.x&&c.z===end.z))a.path=[];}
  if(!a.path.length){const route=c.route(a,goals);if(route===null)return true;if(!route)return true;a.path=route;}
  if(a.path.length)c.move(a);return true;
 }
 export function groupAnimalsReadyForDeparture256(w:World,g:PreparingGroup):boolean {
- return !g.animalPreparation||g.animalPreparation.lines.every(l=>{const a=w.wildlife?.animals.find(a=>a.id===l.animalId),p=w.pawns.find(p=>p.id===l.handlerId);return !!a&&!!p&&l.gathered&&!groupAnimalReason256(w,a,true)&&finished(w,a)&&finished(w,p)&&!a.path.length&&(l.mode==='carry'?a.x===p.x&&a.z===p.z:Math.hypot(a.x-p.x,a.z-p.z)<=1.5);});
+ const leave=caravanAnimalsExit589(w,g);
+ return !g.animalPreparation||g.animalPreparation.lines.every(l=>{const a=w.wildlife?.animals.find(a=>a.id===l.animalId),p=w.pawns.find(p=>p.id===l.handlerId);if(!a||!p||!l.gathered||groupAnimalReason256(w,a,true)||!finished(w,a)||!finished(w,p)||a.path.length)return false;
+  if(l.mode==='carry')return a.x===p.x&&a.z===p.z;
+  // Schema 589 (CheckArrived): within 10 cells of the exit spot, not of the handler.
+  const exit=leave?g.exits.find(e=>e.pawnId===l.handlerId)?.cell:undefined;
+  return exit?Math.hypot(a.x-exit.x,a.z-exit.z)<=CARAVAN_ANIMAL_ARRIVAL_RADIUS_589:Math.hypot(a.x-p.x,a.z-p.z)<=1.5;});
 }
 /** Cancellation releases future intent only. A carried original retains its
  * captured edge; it is neither teleported to its from-cell nor healed. */

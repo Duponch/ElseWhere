@@ -1,3 +1,4 @@
+import {caravanContaminationRefused589,groupProvisionFresh589} from './caravan-contaminated-food-589.ts';
 import type {PreparingGroup} from './group-capture.ts';
 import {approachSurgicalDoseTouch476} from './surgery-touch-476.ts';
 import {GROUP_TOUCH_SCHEMA_565,groupTouch565} from './group-touch-565.ts';
@@ -38,7 +39,7 @@ import {newGroupForageRevision256} from './group-forage-state-256.ts';
 import {openGroupReorganization} from './group-reorganization-balance.ts';
 import {lostThoughts} from './world-map-lost.ts';
 import {registeredCampaign,registeredMapId,boundWorldGroup,pawnWorldGroup,localWorldGroups,withWorldGroup} from './world-map-context.ts';
-import {mixedGroupProvisions,groupProvisionMinimum,freshGroupProvision} from './group-provisions.ts';
+import {mixedGroupProvisions,groupProvisionMinimum} from './group-provisions.ts';
 import {adoptGroupProvisionClimate,advanceGroupProvisionAges,groupProvisionClimateRate} from './group-provision-age.ts';
 import {campaignAuthority,isSecondaryContext,flushSecondaryContext} from './secondary-site-context.ts';
 import { releaseAllowedAreaReturn } from './allowed-area-state.ts';
@@ -145,7 +146,7 @@ export function processGroupOnMap(w:World,p:Pawn,ctx:NeedContext):boolean {
     if(own<0){p.path=[];p.state='idle';return true;}
     const mine=g.manifest[own]!;
     const source=w.piles.find(i=>i.id===mine.pileId);
-    if(!source||source.owner.type!=='ground'||source.item!==mine.item||source.foodPoison){cancelGroupPreparation(w);return false;}
+    if(!source||source.owner.type!=='ground'||source.item!==mine.item||caravanContaminationRefused589(source,w.schemaVersion)){cancelGroupPreparation(w);return false;}
     if(!groupTouch565(w,p,source.owner)){
       // Schema 565: Core PathEndMode.Touch, diagonals with an open side
       // included (an item on a shelf boxed in by other shelves).
@@ -262,7 +263,7 @@ export function reconcileGroupPreparation(w:World):void {
     :g.animalPreparation?.lines.some(l=>{const a=w.wildlife?.animals.find(a=>a.id===l.animalId);return !a||!!groupAnimalReason256(w,a,true);})){groupLog(w,'Préparation annulée : un animal ne peut plus suivre ; les originaux et les biens restent présents.');cancelGroupPreparation(w);return;}
   let pileIndex:Map<number,MaterialPile>|undefined;const currentPiles=()=>pileIndex??=new Map(w.piles.map(p=>[p.id,p]));
   if(!validLoadedGroupFreight258(g,currentPiles(),w.schemaVersion)){groupLog(w,'Préparation annulée : un bien déjà chargé a changé ; les possessions réelles restent conservées.');cancelGroupPreparation(w);return;}
-  if(mixedGroupProvisions(g)&&g.manifest.slice(0,g.cursor).some(line=>{if(line.item!=='pemmican')return false;const p=currentPiles().get(line.carriedPileId!);return !p||p.owner.type!=='inventory'||p.owner.pawnId!==(w.schemaVersion>=PARALLEL_LOADING_SCHEMA_566&&line.deliveredToAnimal?line.animalCarrierId:line.carrierId)||p.item!=='pemmican'||p.quantity!==line.quantity||!freshGroupProvision(p,w.tick);})){groupLog(w,'Préparation annulée : une provision déjà chargée n’est plus disponible ; les autres biens restent portés.');cancelGroupPreparation(w);return;}
+  if(mixedGroupProvisions(g)&&g.manifest.slice(0,g.cursor).some(line=>{if(line.item!=='pemmican')return false;const p=currentPiles().get(line.carriedPileId!);return !p||p.owner.type!=='inventory'||p.owner.pawnId!==(w.schemaVersion>=PARALLEL_LOADING_SCHEMA_566&&line.deliveredToAnimal?line.animalCarrierId:line.carrierId)||p.item!=='pemmican'||p.quantity!==line.quantity||!groupProvisionFresh589(p,w.tick,w.schemaVersion);})){groupLog(w,'Préparation annulée : une provision déjà chargée n’est plus disponible ; les autres biens restent portés.');cancelGroupPreparation(w);return;}
   const future=new Map<number,{item:MaterialPile['item'];quantity:number}>();
   for(let i=g.cursor;i<g.manifest.length;i++){
     const line=g.manifest[i]!,old=future.get(line.pileId);
@@ -273,7 +274,7 @@ export function reconcileGroupPreparation(w:World):void {
   const piles=currentPiles();
   for(const [id,promised] of future){
     const source=piles.get(id);
-    if(!source||source.owner.type!=='ground'||source.item!==promised.item||source.foodPoison||w.schemaVersion>=258&&Number(w.schemaVersion)<298&&!materialAllowedForPlayer256(source)||source.quantity<promised.quantity){
+    if(!source||source.owner.type!=='ground'||source.item!==promised.item||caravanContaminationRefused589(source,w.schemaVersion)||w.schemaVersion>=258&&Number(w.schemaVersion)<298&&!materialAllowedForPlayer256(source)||source.quantity<promised.quantity){
       groupLog(w,'Préparation annulée : une provision promise n’est plus disponible ; les biens déjà portés sont conservés.');
       cancelGroupPreparation(w);return;
     }
@@ -289,7 +290,7 @@ export function tryGroupDeparture(w:World,retreatRuntime261?:GroupCampaignRuntim
   if(!groupAnimalsReadyForDeparture256(w,g)||g.humanPreparation?.releaseIds.length||g.humanPreparation?.passengers.some(row=>row.phase!=='waiting'))return;
   const base=groupFormationAuthority(w,true);
   const authority:DepartureAuthority={...base,personalPassTick:()=>w.tick,departureReason:(_world,plan)=>{
-    if(!(isSchema256Or257(w.schemaVersion)&&g.travelPreparation===true)&&(mixedGroupProvisions(plan.next)?!groupProvisionMinimum(plan.next.members,plan.next.items.filter(p=>p.owner.type==='inventory'),w.foodPolicies,w.tick):plan.next.baseline.food<plan.next.members.length))return mixedGroupProvisions(plan.next)?'Les provisions saines doivent couvrir les régimes de tous les membres avant le départ.':'Chargez au moins une ration saine par membre avant le départ.';
+    if(!(isSchema256Or257(w.schemaVersion)&&g.travelPreparation===true)&&(mixedGroupProvisions(plan.next)?!groupProvisionMinimum(plan.next.members,plan.next.items.filter(p=>p.owner.type==='inventory'),w.foodPolicies,w.tick,w.schemaVersion):plan.next.baseline.food<plan.next.members.length))return mixedGroupProvisions(plan.next)?'Les provisions saines doivent couvrir les régimes de tous les membres avant le départ.':'Chargez au moins une ration saine par membre avant le départ.';
     return undefined;
   },adoptDeparture:(world,plan)=>{
     if(world.group!==g)return false;

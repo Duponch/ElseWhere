@@ -1,3 +1,4 @@
+import {caravanContaminationRefused589,groupProvisionFresh589} from './caravan-contaminated-food-589.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
@@ -26,7 +27,7 @@ import {regularGroupFreight258,groupFreightUnitMass258,validGroupFreightPack258}
 import {groupCaravanUnitMass256} from './group-caravan-mass-256.ts';
 import {materialAllowedForPlayer256,setMaterialForbidden256} from './material-permission-256.ts';
 import {captureCaravanSourceAccess298} from './caravan-source-access-298.ts';
-import {freshGroupProvision,groupProvisionCounts,newGroupProvisions} from './group-provisions.ts';
+import {groupProvisionCounts,newGroupProvisions} from './group-provisions.ts';
 import {newGroupFreight} from './group-freight.ts';
 import {emptyGroupLedger} from './group-loading.ts';
 import {openGroupReorganization} from './group-reorganization-balance.ts';
@@ -78,7 +79,7 @@ export function prepareGroupReform260(w:World,c:GroupReformDraft260,previewOnly=
  const sourceAccess298=Number(w.schemaVersion)>=298?captureCaravanSourceAccess298(w,true):undefined;
  const sourceMap=new Map(w.piles.map(p=>[p.id,p])),chosen=new Map<number,number>();if(sourceMap.size!==w.piles.length)return fail('Une identité de pile est dupliquée.');
  for(const l of c.sources){const p=sourceMap.get(l.pileId);if(chosen.has(l.pileId)||!p||!Number.isSafeInteger(l.quantity)||l.quantity<1||l.quantity>p.quantity)return fail('Une source ou quantité sélectionnée a changé.');
-  if((sourceAccess298?!!sourceAccess298(p):!materialAllowedForPlayer256(p))||groupFreightUnitMass258(p,w.schemaVersion)===undefined||validatePileRecordShape(p as unknown as Record<string,unknown>,w,w.schemaVersion).length||p.foodPoison||p.item==='pemmican'&&!freshGroupProvision(p,w.tick))return fail('Un original sélectionné ne possède pas sa forme, ses composants ou sa permission admissible.');
+  if((sourceAccess298?!!sourceAccess298(p):!materialAllowedForPlayer256(p))||groupFreightUnitMass258(p,w.schemaVersion)===undefined||validatePileRecordShape(p as unknown as Record<string,unknown>,w,w.schemaVersion).length||caravanContaminationRefused589(p,w.schemaVersion)||p.item==='pemmican'&&!groupProvisionFresh589(p,w.tick,w.schemaVersion))return fail('Un original sélectionné ne possède pas sa forme, ses composants ou sa permission admissible.');
   if(p.owner.type==='ground'){if(!touch(p.owner))return fail('La quantité choisie au sol n’est pas Touch-accessible.');}
   else if(p.owner.type==='inventory'){const holder=w.pawns.find(q=>q.id===holderId(p.owner))??w.wildlife?.animals.find(q=>q.id===holderId(p.owner));if(!holder||holder.state==='dead')return fail('Le vrai détenteur de cet inventaire est absent.');}
   else if(!(p.owner.type==='equipment'&&captured.has(p.owner.pawnId)))return fail('Le propriétaire de cette source ne peut pas être transféré par Reform.');
@@ -103,7 +104,7 @@ export function prepareGroupReform260(w:World,c:GroupReformDraft260,previewOnly=
  const inventoryDrops=planReformInventoryDrops260(w,leftInventory,leftPacks,drops,vacated,humanOrigins);if(!inventoryDrops)return fail('Le sol ne peut pas conserver les inventaires non retenus.');
  const destination=c.destination??site.tile;if(!groupDestinationValid(planet,destination))return fail('Destination terrestre invalide.');
  let route=[site.tile];if(destination!==site.tile){const r=findPlanetRoute(planet,site.tile,destination,planetCostContext(w,mass),planetQueryBudget(planet));if(r.kind!=='found')return fail(r.kind==='deferred'?'Le calcul de route doit être réessayé.':'La route choisie est inaccessible.');route=r.tiles;}
- const baseline=departureBaseline(staged,true,w.tick,true);if(!baseline)return fail('Les compteurs de départ dépassent leur domaine.');
+ const baseline=departureBaseline(staged,true,w.tick,true,w.schemaVersion);if(!baseline)return fail('Les compteurs de départ dépassent leur domaine.');
  const context={seed:w.seed,width:w.width,height:w.height,...w.climate?{climate:w.climate}:{},...w.site?{site:w.site}:{},...w.scenario?{scenario:w.scenario}:{}},abs=previewOnly?undefined:actualCampRemovalAbsCore256(root,w);
  const prospectivePeople=people.map(p=>{if(!captured.has(p.id)&&!((Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion))))&&p.draft))return p;const q=structuredClone(p);if((Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))delete q.draft;if(captured.has(p.id)){q.prisoner=createPrisonerState(w,q);commitCapturedGuest259(w,q);}return q;});
  const exit=groupExitAuthorityReason259(w,prospectivePeople,staged,actualAnimals);if(exit)return fail(exit);
@@ -116,7 +117,7 @@ export function prepareGroupReform260(w:World,c:GroupReformDraft260,previewOnly=
  const quoteDraft={originMapId:c.originMapId,memberIds:[...c.memberIds].sort((a,b)=>a-b),sources:c.sources.slice().sort((a,b)=>a.pileId-b.pileId),packedIds:[...c.packedIds??[]].sort((a,b)=>a-b),animalIds:[...c.animalIds??[]].sort((a,b)=>a-b),destination:c.destination??site.tile};
  const quoteFor=()=>fingerprint({draft:quoteDraft,map:{seed:w.seed,tick:w.tick,nextId:w.nextId,width:w.width,height:w.height,tiles:w.tiles,pawns:w.pawns,piles:w.piles,packed:w.packed,jobs:w.jobs,resources:w.resources,structures:w.structures,wildlife:w.wildlife,foodPolicies:w.foodPolicies,climate:w.climate,site:w.site},site:{id:site.id,kind:site.kind,tile:site.tile,createdAt:site.createdAt,...site.kind==='battlefield'?{battlefield261:site.battlefield261,story261:site.story261}:site.target263?{target263:site.target263,story261:site.story261}:{}},planet:{revision:planet.revision,homeTile:planet.homeTile,nextGroupId:planet.nextGroupId},route,drops:[...drops],inventoryDrops:[...inventoryDrops],receipts,nextId});const quote=quoteFor();
  const provisions=previewOnly&&(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion))))?estimateGroupTravel(w,{members:people,animals:actualAnimals,items:staged.filter(p=>p.owner.type==='inventory'),route,mass,...next.segment?{initial:{tile:next.tile,elapsedCore:Math.max(0,next.segment.remainingCore)}}:{}}):undefined;
- if(previewOnly)return {kind:'preview',preview:{ok:true,quote,route,...provisions?{provisions}:{},mass:{grams:mass.grams,capacityGrams:mass.capacityGrams,byMember:mass.carriers,...groupProvisionCounts(staged,w.tick)},carriers:receipts.map(r=>({pileId:r.sourceId,pawnId:r.toPawnId,quantity:r.quantity}))}};
+ if(previewOnly)return {kind:'preview',preview:{ok:true,quote,route,...provisions?{provisions}:{},mass:{grams:mass.grams,capacityGrams:mass.capacityGrams,byMember:mass.carriers,...groupProvisionCounts(staged,w.tick,w.schemaVersion)},carriers:receipts.map(r=>({pileId:r.sourceId,pawnId:r.toPawnId,quantity:r.quantity}))}};
  captureCaravanEntry259(w,{...next,members:prospectivePeople});
  const record:WorldGroupRecord={originMapId:id!,localMapId:null,context,state:next,...(Number(root.schemaVersion)===261||(Number(root.schemaVersion)===262||isSchema263OrLater(Number(root.schemaVersion))))?{encounters261:{revision:1 as const}}:{},...retainedPlan?.story?{story261:retainedPlan.story}:{},...retainedPlan?.arrival?{arrival261:retainedPlan.arrival}:{}};
  const departure=prepareReformDeparture260(w,{people,humanOrigins,animals:actualAnimals,captured,drops,inventoryDrops,transfers,intrinsic,packs,packUpdates,next,record,nextId,mapId:id!});

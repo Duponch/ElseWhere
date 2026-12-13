@@ -1,3 +1,4 @@
+import {caravanContaminationRefused589,groupProvisionFresh589} from './caravan-contaminated-food-589.ts';
 import {groupTouch565} from './group-touch-565.ts';
 import {regularGroupFreight258} from './group-freight-contract-258.ts';
 import {detachCaravanObjectBill587} from './caravan-objects-587.ts';
@@ -7,7 +8,7 @@ import {groupCaravanPileMass256} from './group-caravan-mass-256.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
 import {GROUP_FREIGHT_SCHEMA,freightGroup,groupItemMassGrams} from './group-freight.ts';
 /** Physical formation/loading and closed collective departure preflight. */
-import {GROUP_PROVISIONS_SCHEMA,mixedGroupProvisions,freshGroupProvision} from './group-provisions.ts';
+import {GROUP_PROVISIONS_SCHEMA,mixedGroupProvisions} from './group-provisions.ts';
 import type { GroupProvisions } from './group-state.ts';
 import type { GroupState, GroupSource, GroupLedger } from './group-state.ts';
 import type { PlanetState } from './planet-state.ts';
@@ -46,7 +47,7 @@ export function previewGroupLoading(world:World,memberIds:readonly number[],line
   const lineCount=new Map<number,number>();
   for(const line of [...lines].sort((a,b)=>a.pileId-b.pileId)){
     const source=capture.sources.get(line.pileId);
-    if(!source||source.owner.type!=='ground'||!(regularGroupFreight258(source,world.schemaVersion)||loadItem(source.item,world.schemaVersion>=GROUP_PROVISIONS_SCHEMA,freight)||world.schemaVersion>=256&&ITEM_DEFINITIONS[source.item].nutrition>0)||source.foodPoison||source.item==='pemmican'&&!freshGroupProvision(source,world.tick))return fail('source');
+    if(!source||source.owner.type!=='ground'||!(regularGroupFreight258(source,world.schemaVersion)||loadItem(source.item,world.schemaVersion>=GROUP_PROVISIONS_SCHEMA,freight)||world.schemaVersion>=256&&ITEM_DEFINITIONS[source.item].nutrition>0)||caravanContaminationRefused589(source,world.schemaVersion)||source.item==='pemmican'&&!groupProvisionFresh589(source,world.tick,world.schemaVersion))return fail('source');
     const unit=world.schemaVersion>=256?groupCaravanPileMass256(source,freight,world.schemaVersion):groupItemMassGrams(source.item,freight,world.schemaVersion),reserved=authority.reservedQuantity(world,source.id);
     if(unit===undefined||!Number.isSafeInteger(reserved)||reserved<0||Number(world.schemaVersion)>=298&&reserved!==0||source.quantity-reserved<line.quantity)return fail('source-reserved');
     remainingBySource.set(source.id,source.quantity);let remaining=line.quantity;
@@ -128,7 +129,7 @@ export function prepareGroupPickup(world:World,group:PreparingGroup,authority:Gr
   const line=group.manifest[group.cursor];if(!line)return fail('cursor');
   const result=captureGroupCandidates(world,group.memberIds,authority,group.animalPreparation?.lines.map(l=>l.animalId));if(result.kind!=='ready')return result;
   const capture=result.capture,pawn=capture.members.find(p=>p.id===line.carrierId),source=capture.sources.get(line.pileId);
-  if(!pawn||!source||source.owner.type!=='ground'||source.item!==line.item||source.foodPoison||line.item==='pemmican'&&(!mixedGroupProvisions(group)||!freshGroupProvision(source,world.tick))||!groupTouch565(world,pawn,source.owner)
+  if(!pawn||!source||source.owner.type!=='ground'||source.item!==line.item||caravanContaminationRefused589(source,world.schemaVersion)||line.item==='pemmican'&&(!mixedGroupProvisions(group)||!groupProvisionFresh589(source,world.tick,world.schemaVersion))||!groupTouch565(world,pawn,source.owner)
     ||pawn.motion&&pawn.motion.end>world.tick||pawn.moveCooldown>0)return fail('physical-contact');
   const policy=authority.sourceReason(world,source,pawn);if(policy)return fail(policy);
   const reserved=authority.reservedQuantity(world,source.id,group.id),future=groupReservedSources(group).get(source.id)??0;

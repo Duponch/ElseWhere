@@ -1,3 +1,4 @@
+import {caravanContaminationRefused589} from './caravan-contaminated-food-589.ts';
 import {validRaiderDrugFields574} from './raider-gear-574.ts';
 import {caravanObjects587} from './caravan-objects-schema-587.ts';
 import {validCorpseRot} from './corpse-save.ts';
@@ -307,7 +308,7 @@ function validateGroupOwners(world:World,version:number,planet:PlanetState,refer
           const key=line.item==='survival-meal'?'food':line.item as 'silver'|'cloth'|'muffalo-wool'|'pemmican'|'wood'|'steel';if(Object.hasOwn(loaded,key))loaded[key]+=line.quantity;
         }else{const old=future.get(line.pileId)??{item:line.item as string,quantity:0};if(old.item!==line.item)return ['Conflicting group source item.'];old.quantity+=line.quantity;future.set(line.pileId,old);}
       }
-      if(!referencesOnly)for(const [id,line] of future){const pile=world.piles.find(p=>p.id===id);if(!pile||pile.owner.type!=='ground'||pile.item!==line.item||pile.foodPoison||pile.quantity<line.quantity)return ['Invalid future group source ownership.'];}
+      if(!referencesOnly)for(const [id,line] of future){const pile=world.piles.find(p=>p.id===id);if(!pile||pile.owner.type!=='ground'||pile.item!==line.item||caravanContaminationRefused589(pile,version)||pile.quantity<line.quantity)return ['Invalid future group source ownership.'];}
       if(!referencesOnly&&!validLoadedGroupFreight258(group as unknown as import('./group-capture.ts').PreparingGroup,new Map(world.piles.map(p=>[p.id,p])),version))return ['Invalid actual freight pickup receipt.'];
       if(provisions&&(provisions.pemmicanLoadedUnits!==loaded.pemmican||provisions.pemmicanConsumedUnits!==0||provisions.pemmicanSpoiledUnits!==0))return ['Invalid formation pemmican contact ledger.'];
       if(freight&&(freight.woodLoaded!==loaded.wood||freight.steelLoaded!==loaded.steel))return ['Invalid formation freight contact ledger.'];
