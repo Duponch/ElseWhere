@@ -18,7 +18,7 @@ import {BOOK_EFFECTS_560,BOOK_KINDS_560,BOOK_KIND_LABELS_560,effectiveReadingPol
 import type {NativeUiState,NativeUiActions,NativePage,NativeRow,NativeControl,NativeGesture} from './native-contract';
 import {personalOrderCommands378} from '../ui/order-queue-378';
 import {buildNativeWorld,syncNativeWorldState,resetNativeWorldSession,nativePaidAiSiteFacts298,focusNativePaidAiSite298,focusNativeMineralSite412,focusNativeEscapeShip419,focusNativeRescueSite447,focusNativeTradeRequestDestination,nativeTradeRequestVisitors,nativeWorldChooseTile,setNativeWorldTab} from './native-world';
-import {scanOreLabel412} from '../sim/long-range-scanner-412';
+import {scanOreLabel412,mineralLumpQuestName,mineralLumpThreatened} from '../sim/long-range-scanner-412';
 import {groupDisplayLabel} from '../ui/map-registry-adapter';
 import {effectiveCore297} from '../sim/core-phase-297';
 import {nativeArrivalRows} from './native-arrivals';
@@ -1043,9 +1043,13 @@ function questsPanel(state:NativeUiState):NativePage {
     ]);
   }
   if(site.kind==='item-stash'&&site.mineral412){
-    const status=site.closed?'Site clos':site.mapId===null?'Gisement à visiter':'Carte locale ouverte';
+    const status=site.closed?.reason==='expired'?'Quête expirée':site.closed?'Site clos':site.mapId===null?'Gisement à visiter':'Carte locale ouverte';
+    // Core's quest tab shows the remaining time until the map is generated.
+    const remaining=!site.closed&&site.mapId===null&&site.expiresAtCore!==null?site.expiresAtCore-effectiveCore297(source):null;
+    const detail=(remaining!==null&&remaining>0?'Échéance dans '+tradeDurationCore(remaining)+'. ':'')+'Le minerai ('+scanOreLabel412(site.mineral412)+') se trouve dans la roche et doit être extrait.'
+      +(mineralLumpThreatened(site)?' Le scanner capte une activité probablement hostile autour du gisement.':'');
     add('mineral-'+site.id,site.closed?'history':'active','Prospection minérale',[
-      row('mineral-'+site.id,quest580?.title??'Gisement · '+scanOreLabel412(site.mineral412),'Case '+site.tile+' · '+status,'Le minerai se trouve dans la roche et doit être extrait.',
+      row('mineral-'+site.id,mineralLumpQuestName(site),'Case '+site.tile+' · '+status,detail,
        [narrativeButton('mineral-'+site.id+'-world','Inspecter sur le globe',async()=>{await host?.panel('world');focusNativeMineralSite412(site.id);})]),
       ...sourceQuestRows580('mineral-'+site.id,quest580),
     ]);

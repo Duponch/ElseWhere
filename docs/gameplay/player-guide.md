@@ -203,6 +203,10 @@ Dans **Assignations**, la colonne **Lecture** donne à chaque colon une politiqu
 
 Surveillez la **charge toxique** dans Santé. La nourriture et les cultures découvertes peuvent être perdues, les objets exposés se détériorent plus vite, et le renouvellement spontané de la flore et de la faune s’interrompt. Un animal d’enclos compatible peut chercher un abri accessible ; cela ne garantit pas qu’il en trouve un. La fin de l’alerte arrête les nouvelles expositions, sans guérir les lésions ni restituer les pertes. Les anciennes parties ne reçoivent aucune exposition au chargement. [Règles, preuves et limites V481](toxic-fallout-v481.md).
 
+## Prospecter avec le scanner minéral à longue portée
+
+Un colon qui travaille au scanner minéral à longue portée finit par repérer un gisement du minerai choisi dans l’inspection du scanner. Une lettre l’annonce avec le nom du colon, le minerai et le délai : 30 jours pour envoyer une caravane avant que d’autres ne l’exploitent. Une fois sur deux, le gisement est gardé par une petite menace, une embuscade ou quelques animaux enragés, que la lettre signale ; elle ne grandit pas avec la colonie. Dès que la carte du site est ouverte, le délai ne compte plus ; le minerai est dans la roche et se mine sur place. Un gisement laissé passer est classé « Quête expirée » dans l’onglet Quêtes, avec sa lettre. [Règles et limites](../development/scanner-mineral-quete-20261213.md).
+
 ## Rejoindre des pourparlers diplomatiques
 
 **V473 publiée.** Une offre dans **Quêtes** indique une faction, un lieu sur la planète et un délai. Sélectionnez votre caravane dans **Monde**, choisissez ce lieu, puis l'action d'arrivée **Participer aux pourparlers** et validez son itinéraire. Prévoyez les provisions et le temps du trajet ; l'offre peut expirer avant l'arrivée.

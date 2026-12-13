@@ -17,7 +17,7 @@ import type { NeedContext } from './needs.ts';
 import type { Cell,Pawn,Structure,World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
 import {healthRandom} from './health.ts';
-import {discoverMineralSite412,scanOreLabel412} from './long-range-scanner-412.ts';
+import {discoverMineralSite412} from './long-range-scanner-412.ts';
 
 export interface DeepWorkProposal {task:DeepWorkTask;path:Cell[]}
 export function deepWorkWanted(world:World,pawn:Pawn):boolean {
@@ -88,7 +88,8 @@ function scannerTick(world:World,pawn:Pawn,s:Structure,light:number,ctx:NeedCont
       state.daysWorking=0;
       if(longRange){
         const ore=state.target412??'gold';
-        if(discoverMineralSite412(world,ore))ctx.event(`${pawn.name} a localisé un gisement ${scanOreLabel412(ore)} sur le globe.`);
+        // Core sends the quest's own letter; a refused quest finds nothing.
+        discoverMineralSite412(world,ore,pawn.name);
       }else if(discoverDeepDeposit(world))ctx.event(`${pawn.name} a découvert un gisement souterrain.`);
     }
   }

@@ -1,5 +1,7 @@
 import {prepareRescueSiteTransfer447,expireRescueSite447} from './rescue-site-holder-447.ts';
 import {advanceBanditCamp411,retireBanditPacks411} from './bandit-camp-411.ts';
+import {mineralLumpExpiredLetter} from './long-range-scanner-412.ts';
+import {sendLetter352} from './letters-352.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
 import {assignPileOwner} from './pile-index.ts';
@@ -69,6 +71,7 @@ export function expireWorldSites263(root:CampaignState):void {
   if(entry.rescue447&&!expireRescueSite447(root,entry))continue;
   retireBanditPacks411(entry);
   entry.closed={atCore,reason:'expired',lost:entry.items.map(p=>({id:p.id,item:p.item,quantity:p.quantity}))};entry.items=[];
+  if(entry.mineral412){const letter=mineralLumpExpiredLetter(entry);sendLetter352(root as World,{cls:'neutral',...letter});}
  }
 }
 /** The campaign physical census visits these originals exactly once. A
