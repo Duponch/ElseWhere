@@ -259,7 +259,7 @@ const thoughtRows = (group: string, list: readonly { label: string; offset: numb
   list.map(t => [group, t.label, signed(t.offset), t.description]);
 export const MOOD_DOMAIN: RuleDomain = {
   id: M, label: 'Humeur, pensées et crises', coverage: 'partial',
-  missing: ['Pensées « un prisonnier s’est évadé » et « a été emprisonné »', 'Pensées de chaque trait', 'Détail des crises une par une'],
+  missing: ['Culpabilité et pensées qui en dépendent', 'Pensées de chaque trait', 'Détail des crises une par une'],
   summary: 'L’humeur suit la somme des pensées ; sous les seuils de rupture, une crise peut éclater ; tuer un proche laisse une rancune durable.',
   rules: [
     rule(M, {
@@ -351,6 +351,20 @@ export const MOOD_DOMAIN: RuleDomain = {
       fidelity: 'core', fidelityNote: 'Les dépendances sont parcourues dans l’ordre des drogues de Core, non dans l’ordre où le colon les a contractées.', notes: ['docs/development/frenesies-drogue-catatonie-20261213.md'], related: ['ruptures'],
     }),
     rule(M, {
+      id: 'evasions-sauvetages', title: 'Évasions, emprisonnement et sauvetages',
+      text: 'Quand un prisonnier de la colonie quitte la carte à pied sans avoir été libéré, chaque colon vivant, sur la carte ou en caravane, sauf un psychopathe, garde « un prisonnier s’est évadé » ({escaped}) pendant {escapedDays} jours ; toutes les évasions se cumulent dans un même souvenir. Un colon arrêté puis libéré, ou une personne sauvage libérée, garde « a été emprisonné » ({imprisoned}) pendant {imprisonedDays} jours. La personne secourue qui accepte l’offre d’aide et rejoint la colonie garde « secouru » ({rescued}) pendant {rescuedDays} jours, ainsi que « m’a recruté » et « m’a secouru » ({rescuedMe} d’opinion) envers son sauveteur.',
+      values: [
+        code('escaped', 'Humeur d’une évasion', MOOD_POOL_MEMORIES_350['colony-prisoner-escaped'].offset, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350')),
+        code('escapedDays', 'Durée du souvenir d’évasion', MOOD_POOL_MEMORIES_350['colony-prisoner-escaped'].duration / TICKS_PER_DAY, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350'), 'jours'),
+        code('imprisoned', 'Humeur après l’emprisonnement', MOOD_POOL_MEMORIES_350['was-imprisoned'].offset, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350')),
+        code('imprisonedDays', 'Durée du souvenir d’emprisonnement', MOOD_POOL_MEMORIES_350['was-imprisoned'].duration / TICKS_PER_DAY, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350'), 'jours'),
+        code('rescued', 'Humeur d’une personne secourue', MOOD_POOL_MEMORIES_350.rescued.offset, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350')),
+        code('rescuedDays', 'Durée du souvenir de secours', MOOD_POOL_MEMORIES_350.rescued.duration / TICKS_PER_DAY, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350'), 'jours'),
+        code('rescuedMe', 'Opinion envers le sauveteur', GRUDGE_RULES['rescued-me-offering-help'].offset, sim('grudge-rules.ts', 'GRUDGE_RULES')),
+      ],
+      fidelity: 'core', fidelityNote: 'Sans la culpabilité de Core, ni la mort d’un prisonnier innocent ni l’exécution justifiée ne sont distinguées ; la vente de prisonniers et d’animaux, le bannissement depuis une caravane et la parenté des réfugiés secourus sont absents.', notes: ['docs/development/pensees-prison-sauvetage-20261213.md'], related: ['rancunes'],
+    }),
+    rule(M, {
       id: 'rancunes', title: 'Rancunes',
       text: 'Un coup de violence extérieure non arrêté par un bouclier laisse à la victime le souvenir « m’a blessé » contre un auteur humain qui n’est pas son ennemi, ou de sa faction pendant un état mental ; un nouveau coup du même auteur le remplace. Le patient qui survit à un échec d’opération garde « a raté mon opération » contre le chirurgien. Un prisonnier a {prisoner} d’opinion envers chaque membre de la faction qui le détient, et toute personne a {disfigured} envers une connaissance défigurée (œil, oreille, nez, mâchoire ou langue blessés ou perdus sans prothèse), sauf si elle est aveugle, bienveillante ou ascète.',
       values: [
@@ -358,7 +372,7 @@ export const MOOD_DOMAIN: RuleDomain = {
         pinned('disfigured', 'Opinion envers une personne défigurée', -15, sim('trait-opinions-361.ts', 'traitOpinionCauses361'), "cause('disfigured',-15"),
       ],
       tables: [table('rancunes', 'Souvenirs de rancune', ['Souvenir', 'Opinion', 'Durée (jours)'],
-        Object.values(GRUDGE_RULES).map(r => [r.label, signed(r.offset), r.days]), sim('grudge-rules.ts', 'GRUDGE_RULES'))],
+        Object.values(GRUDGE_RULES).filter(r => r.offset < 0).map(r => [r.label, signed(r.offset), r.days]), sim('grudge-rules.ts', 'GRUDGE_RULES'))],
       fidelity: 'core', fidelityNote: 'Un coup mortel ne laisse pas de souvenir au mort ; les pensées des idéologies sont absentes.', notes: ['docs/development/rancunes-opinion-20261213.md'], related: ['meurtre'],
     }),
     rule(M, {

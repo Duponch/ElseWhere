@@ -19,6 +19,7 @@ import { RAID_ARRIVAL_MODES_333 } from '../../sim/raid-arrival-333.ts';
 import { RECENT_STORY_WEIGHT_FACTORS_341 } from '../../sim/recent-incidents-341.ts';
 import { SHIP_CHUNK_CHECK_INTERVAL, SHIP_CHUNK_EXPLOSION_DAMAGE, SHIP_CHUNK_EXPLOSION_RADIUS, shipChunkDropMtbDays } from '../../sim/ship-chunk-drop.ts';
 import { STRANGER_DELAY_TICKS, STRANGER_MIN_GREATEST_POPULATION, STRANGER_REFIRE_TICKS } from '../../sim/stranger-in-black-state.ts';
+import { CRASHED_SHIP_CONTENT_462 } from '../../sim/crashed-ship-state-462.ts';
 import { MINERAL_LUMP_SLATE_POINTS, MINERAL_LUMP_THREAT_CHANCE, MINERAL_LUMP_TIMEOUT_DAYS } from '../../sim/long-range-scanner-412.ts';
 import { DISTANT_FIGHT_POINTS_CURVE, QUEST_SITE_TIMEOUT_DAYS, QUEST_THREAT_PARTS, distantFightPoints } from '../../sim/quest-site-parts.ts';
 import { ITEM_STASH_CHALLENGE_RATINGS, ITEM_STASH_LEADER_ASKER_WEIGHT, ITEM_STASH_NO_ASKER_WEIGHT, ITEM_STASH_THREAT_CHANCE } from '../../sim/item-stash-quest.ts';
@@ -265,6 +266,24 @@ export const STORYTELLER_DOMAIN: RuleDomain = {
       values: [code('mtb', 'Délai moyen', MISC_CHECK_INTERVAL / MISC_CATEGORY_CHANCE / DAY, sim('cassandra-misc.ts', 'MISC_CATEGORY_CHANCE'), 'jours')],
       tables: [table('recents', 'Facteurs des incidents récents (du plus récent au plus ancien)', ['Rang', 'Facteur'], RECENT_STORY_WEIGHT_FACTORS_341.map((f, i) => [i + 1, f]), sim('recent-incidents-341.ts', 'RECENT_STORY_WEIGHT_FACTORS_341'))],
       fidelity: 'core', notes: ['docs/gameplay/storyteller-fidelity-v341.md', 'docs/gameplay/misc-incidents-v305.md'], related: ['cycle'],
+    }),
+    rule(S, {
+      id: 'fragments', title: 'Fragments de vaisseau',
+      text: 'Un fragment ancien, défoliateur ou émetteur psychique, peut tomber comme grosse menace à partir de {minPoints} points, au plus une fois tous les {refire} jours pour les deux sortes ensemble, et jamais si un fragment de la même sorte est déjà sur la carte. Des mécanoïdes dormants, achetés avec {mechFactor} fois les points et au moins {mechMin} points, le gardent dans un rayon de {radius} cases : ils s’éveillent quand on l’attaque et passent à l’assaut quand il est détruit. Le fragment a {hp} points de vie. L’émetteur psychique vise un sexe tiré à pile ou face : l’humeur des personnes de ce sexe baisse selon le niveau de l’onde, qui part de faible et monte d’un cran tous les {increase} jours jusqu’à extrême. Toutes les {pulseMin} à {pulseMax} jours, une impulsion rend fous furieux les animaux éveillés à {pulseRadius} cases au plus, apprivoisés compris : ils chassent les personnes. L’onde cesse quand le fragment est détruit.',
+      values: [
+        code('minPoints', 'Points minimaux', CRASHED_SHIP_CONTENT_462.minimumIncidentPoints, sim('crashed-ship-state-462.ts', 'CRASHED_SHIP_CONTENT_462')),
+        code('refire', 'Écart minimal entre deux chutes', days(CRASHED_SHIP_CONTENT_462.minimumRefireCore / 10), sim('crashed-ship-state-462.ts', 'CRASHED_SHIP_CONTENT_462'), 'jours'),
+        code('mechFactor', 'Part des points pour les défenseurs', CRASHED_SHIP_CONTENT_462.mechPointsFactor, sim('crashed-ship-state-462.ts', 'CRASHED_SHIP_CONTENT_462')),
+        code('mechMin', 'Points des défenseurs au moins', CRASHED_SHIP_CONTENT_462.minimumMechPoints, sim('crashed-ship-state-462.ts', 'CRASHED_SHIP_CONTENT_462')),
+        code('radius', 'Rayon de défense', CRASHED_SHIP_CONTENT_462.defendRadius, sim('crashed-ship-state-462.ts', 'CRASHED_SHIP_CONTENT_462'), 'cases'),
+        code('hp', 'Points de vie du fragment', CRASHED_SHIP_CONTENT_462.maxHitPoints, sim('crashed-ship-state-462.ts', 'CRASHED_SHIP_CONTENT_462')),
+        pinned('increase', 'Intervalle de montée de l’onde', days(150000 / 10), sim('crashed-ship-effects-462.ts', 'advancePsychicShip462'), 'state.nextIncreaseCore=core+150000', 'jours'),
+        pinned('pulseMin', 'Écart minimal entre deux impulsions', days(60000 / 10), sim('crashed-ship-effects-462.ts', 'advancePsychicShip462'), 'core+60000+Math.floor(healthRandom(world)*90001)', 'jours'),
+        pinned('pulseMax', 'Écart maximal entre deux impulsions', days(150000 / 10), sim('crashed-ship-effects-462.ts', 'advancePsychicShip462'), 'core+60000+Math.floor(healthRandom(world)*90001)', 'jours'),
+        pinned('pulseRadius', 'Rayon de l’impulsion', 25, sim('crashed-ship-effects-462.ts', 'advancePsychicShip462'), '**2<=625', 'cases'),
+      ],
+      fidelity: 'core', fidelityNote: 'Un groupe de défenseurs qui tire un mille-pattes blaster, un mille-pattes mitrailleur ou une termite suspend la chute, faute de ces mécanoïdes ; l’onde cesse à l’instant de la destruction, sans la courte transition du jeu de base ; les tirages suivent le flux du conteur et celui de la carte.',
+      notes: ['docs/development/emetteur-psychique-20261213.md', 'docs/development/codex-import42-20261203.md'], related: ['cycle', 'points', 'humeur.souvenirs'],
     }),
     rule(S, {
       id: 'debris', title: 'Débris de vaisseau',

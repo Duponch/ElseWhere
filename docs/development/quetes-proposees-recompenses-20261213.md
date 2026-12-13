@@ -1,3 +1,12 @@
-# Quêtes proposées et choix de récompense comme Core (schéma 609)
+# Quêtes proposées et choix de récompense (schéma 609 réservé, lot arrêté)
 
-Note en cours de rédaction : le schéma 609 est réservé pour l’offre du camp de bandits (quête proposée, échéance d’acceptation, choix de récompense). Le détail suit avec le lot.
+Le schéma 609 a été réservé le 13 décembre pour ce lot. Le lot a été arrêté le soir même, juste après son lancement, pour tenir le budget hebdomadaire fixé par Saf. Le passage de 608 à 609 reste donc un passage neutre : seul le numéro change, aucun champ n’est ajouté. Une sauvegarde au schéma 609 a le même format qu’au schéma 608, et le schéma 610 (pensées des prisonniers et des sauvetages) le suit normalement.
+
+## Ce qui reste à faire
+
+Les écarts relevés dans [la note du camp de bandits](camp-bandits-quete-20261213.md), [celle de la cache d’objets](cache-objets-quete-20261213.md) et [celle du scanner minéral](scanner-mineral-quete-20261213.md) restent ouverts :
+
+- une quête de Core est d’abord proposée, avec une échéance d’acceptation, puis acceptée, refusée ou expirée ; Elsewhere la publie déjà acceptée ;
+- Core propose un choix de récompense (objets, bonne volonté de la faction, et parfois davantage) ; Elsewhere ne livre que les objets.
+
+Le lot qui les traitera prendra un nouveau numéro de schéma, puisqu’il faut garder dans la sauvegarde l’état « proposée », son échéance et les options de récompense.

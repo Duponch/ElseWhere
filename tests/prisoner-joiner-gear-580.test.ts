@@ -199,7 +199,10 @@ test('a 579 save migrates to 580 by its number only: the held captive keeps its 
  // first played step, never on load: the migrated save has neither yet.
  const lazy=JSON.parse(withHistoricalTamenessDeadlines593(current)) as Record<string,unknown>;
  const strip=(o:unknown):void=>{if(!o||typeof o!=='object')return;if(Array.isArray(o)){o.forEach(strip);return;}
-  const r=o as Record<string,unknown>;delete r.shipChunkDrop;delete r.strangerInBlack;Object.values(r).forEach(strip);};
+  const r=o as Record<string,unknown>;delete r.shipChunkDrop;delete r.strangerInBlack;
+  // The named regions of the planet (607) are absent below their schema.
+  if(r.revision===3&&r.geography&&typeof r.geography==='object')delete (r.geography as Record<string,unknown>).features;
+  Object.values(r).forEach(strip);};
  strip(lazy);
  expect(serializeCampaign(migrated)).toBe(JSON.stringify(lazy));
  const entry=(migrated as World).worldSites263!.entries.find(s=>s.id===site.id)!;

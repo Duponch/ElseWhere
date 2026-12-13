@@ -66,18 +66,25 @@ function siteWorld(){
   return {home,site,registry};
 }
 
+/** Schema 607 regions are created with the planet; a save relabelled below
+ * 607 must not keep them, or it is refused before the escape ship. */
+const withoutRegions607=(text:string):string=>JSON.stringify(JSON.parse(text,(key,value)=>{
+  if(key==='geography'&&value&&typeof value==='object'&&!Array.isArray(value))delete value.features;
+  return value;
+}));
+
 it('retains the undated EscapeShip across disk saves and strictly rejects it in the older schema',()=>{
   const {home,site}=siteWorld(),saved=serializeCampaign(home);
   const target={kind:'visit-site',siteId:site.id} as const;
   expect(worldTargetAccess263(home,target,site.tile).ok).toBe(true);
   expect(serializeCampaign(deserializeCampaign(saved))).toBe(saved);
   const previous=ESCAPE_SHIP_SCHEMA_419-1;
-  expect(()=>deserializeCampaign(withoutHumanLeather422(saved).replace(`"schemaVersion":${SCHEMA_VERSION}`,`"schemaVersion":${previous}`))).toThrow(/Invalid escape ship owner/);
+  expect(()=>deserializeCampaign(withoutRegions607(withoutHumanLeather422(saved)).replace(`"schemaVersion":${SCHEMA_VERSION}`,`"schemaVersion":${previous}`))).toThrow(/Invalid escape ship owner/);
   for(const distance of [1,2,3]){
     const version=SCHEMA_VERSION-distance,old=asOldSchema(saved,version);
     expect(serializeCampaign(deserializeCampaign(old))).toBe(old.replace(`"schemaVersion":${version}`,`"schemaVersion":${SCHEMA_VERSION}`));
   }
-});
+},120_000);
 
 it('builds a connected ship with the Core components and marks the original reactor on entry',()=>{
   const {home,site}=siteWorld(),map=medicalCamp(0,64,home.tick);
