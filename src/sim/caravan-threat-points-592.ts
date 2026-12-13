@@ -7,9 +7,8 @@
  *   drawn after the incident's MTB succeeds and before CanFireNow.
  * - Caravan.PlayerWealthForStoryteller: 0.7 x the equipment, apparel and
  *   inventory of every caravan pawn plus the MarketValue of the player's
- *   pawns. Elsewhere does not price people or animals (colony-wealth.ts, the
- *   same declared gap as the home map), so the caravan's goods and packed
- *   furniture are counted.
+ *   pawns, people and animals (pawn-market-value.ts); Elsewhere counts the
+ *   caravan's goods and packed furniture as its inventory.
  * - Free colonists by the wealth curve, lerped 65 % toward their health;
  *   animals able to learn Release add 0.08 x combat power, x 0.7 for a
  *   caravan; then x CaravanPointsRandomFactorRange (0.7 to 0.9), adaptation,
@@ -21,6 +20,7 @@
 import {isColonist} from './affiliation.ts';
 import {animalThreatPoints329} from './animal-threat-points-329.ts';
 import {knownPileValue} from './colony-wealth.ts';
+import {humanMarketValue,livingAnimalMarketValue} from './pawn-market-value.ts';
 import {threatModifiers382} from './game-profile.ts';
 import type {AwayGroup} from './group-capture.ts';
 import {healthRandom} from './health.ts';
@@ -34,10 +34,12 @@ export const caravanThreatPoints592On=(root:CampaignState):boolean=>Number(root.
 /** Verse Rand.Range(float min, float max): Value x (max - min) + min, in float. */
 const range=(random:{rng:number},min:number,max:number):number=>f(f(f(healthRandom(random))*f(f(max)-f(min)))+f(min));
 
-/** Caravan.PlayerWealthForStoryteller, without the people's MarketValue. */
+/** Caravan.PlayerWealthForStoryteller. */
 export function caravanWealthForStoryteller592(g:AwayGroup,version:number):number {
  let sum=0;
  for(const pile of g.items){const value=knownPileValue(pile,version);if(value!==undefined)sum+=value;}
+ for(const p of g.members)if(isColonist(p)&&!p.prisoner&&p.state!=='dead'&&!p.health?.death)sum+=humanMarketValue(p);
+ for(const a of g.animalOwners?.members??[])sum+=livingAnimalMarketValue(a)??0;
  for(const pack of g.packed??[]){
   try{sum+=structureRoomMarketValue(pack.building);}catch(error){if(!(error instanceof RangeError))throw error;}
  }

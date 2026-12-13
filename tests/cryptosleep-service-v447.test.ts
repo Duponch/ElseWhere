@@ -138,7 +138,7 @@ test('installed cryptosleep never hides the original colonist or finite personal
  const packed={building:bed,owner:{type:'inventory' as const,pawnId:actor.id}};
  w.piles.push(wood);w.packed.push(packed);refreshStock(w);expect(validateWorld(w)).toEqual([]);
  const before=wealth(w),value=7*1.2+structureRoomMarketValue(bed);
- expect(before.items-empty.items).toBeCloseTo(value,10);expect(before.unpricedPawnIds).toContain(actor.id);
+ expect(before.items-empty.items).toBeCloseTo(value,10);expect(before.unpricedPawnIds).not.toContain(actor.id);expect(before.pawnsKnown).toBeGreaterThan(0);
  command(w,{type:'order-enter-cryptosleep',pawnId:actor.id,casketId:casket.id});until(w,()=>casket.cryptosleep.human===actor);
  expect(casket.cryptosleep.items[0]).toBe(wood);expect(casket.cryptosleep.packed[0]).toBe(packed);
  expect(wealth(w)).toEqual(before);const resumed=exact(w);expect(wealth(resumed)).toEqual(before);

@@ -43,6 +43,8 @@ import { SHIP_REACTOR_STARTUP_CORE_275 } from '../../sim/ship-reactor-state-275.
 import { SHIP_BEAM_CONTENT_276, SHIP_ENGINE_CONTENT_276, SHIP_REQUIREMENTS_276 } from '../../sim/ship-part-content-276.ts';
 import { SHIP_CASKET_CONTENT_277 } from '../../sim/ship-casket-content-277.ts';
 import { SHIP_COMPUTER_CONTENT_298, SHIP_SENSORS_CONTENT_298 } from '../../sim/ship-computer-sensors-content-298.ts';
+import { AVERAGE_SKILL_CURVE, BEAUTY_PRICE_FACTOR, HUMAN_BASE_MARKET_VALUE, HUMAN_LIFE_STAGE_PRICE_FACTORS, MIN_PAWN_PRICE_FACTOR, ROUND_TO_FIVE_OVER, TRAIT_PRICE_OFFSETS } from '../../sim/pawn-market-value.ts';
+import { TRAITS } from '../../sim/traits.ts';
 import type { RaidRole } from '../../sim/raid-state.ts';
 import type { World } from '../../sim/types.ts';
 
@@ -110,6 +112,22 @@ export const TRADE_DOMAIN: RuleDomain = {
       tables: [table('valeurs', 'Valeur de base des objets négociables', ['Objet', 'Valeur', 'Facteur de vente'],
         Object.entries(TRADE_CATALOGUE).filter(([, e]) => e.playerCanSell).map(([id, e]) => [itemLabel(id), e.baseMarketValue, e.sellPriceFactor]), sim('trade-catalogue.ts', 'TRADE_CATALOGUE'))],
       fidelity: 'core', notes: ['docs/development/trade.md', 'docs/gameplay/trade-fidelity-v327.md', 'docs/gameplay/trade-fidelity-v338.md'], related: ['factions'],
+    }),
+    rule(T, {
+      id: 'valeur-personnes', title: 'Valeur d’une personne ou d’un animal',
+      text: 'Une personne vaut la valeur de base d’un humain, {base}, multipliée par un facteur de qualité, plus la valeur des prothèses et implants installés. Le facteur part de la santé résumée, puis tient compte de chaque capacité (réduite s’il en est incapable, sinon selon son niveau compté sans les maladies, drogues et autres affections passagères), de la moyenne des compétences, du stade de vie, des traits et de {beauty} fois la beauté, sans descendre sous {floor}. Un animal suit le même calcul sans compétences ni traits, blessé ou non. Au-dessus de {round}, la valeur est arrondie à cinq. Cette valeur entre dans la richesse de la colonie et des caravanes, donc dans la force des menaces.',
+      values: [
+        code('base', 'Valeur de base d’un humain', HUMAN_BASE_MARKET_VALUE, sim('pawn-market-value.ts', 'HUMAN_BASE_MARKET_VALUE')),
+        code('beauty', 'Facteur de la beauté', BEAUTY_PRICE_FACTOR, sim('pawn-market-value.ts', 'BEAUTY_PRICE_FACTOR')),
+        code('floor', 'Facteur minimal', MIN_PAWN_PRICE_FACTOR, sim('pawn-market-value.ts', 'MIN_PAWN_PRICE_FACTOR')),
+        code('round', 'Arrondi à cinq au-dessus de', ROUND_TO_FIVE_OVER, sim('pawn-market-value.ts', 'ROUND_TO_FIVE_OVER')),
+      ],
+      tables: [
+        table('competences', 'Facteur de la moyenne des compétences (points de la courbe)', ['Moyenne', 'Facteur'], AVERAGE_SKILL_CURVE.map(([x, y]) => [x, y]), sim('pawn-market-value.ts', 'AVERAGE_SKILL_CURVE')),
+        table('stades', 'Facteur du stade de vie', ['À partir de (années)', 'Facteur'], HUMAN_LIFE_STAGE_PRICE_FACTORS.map(s => [s.fromYears, s.factor]), sim('pawn-market-value.ts', 'HUMAN_LIFE_STAGE_PRICE_FACTORS')),
+        table('traits', 'Traits qui changent le facteur', ['Trait', 'Écart'], Object.entries(TRAIT_PRICE_OFFSETS).map(([id, v]) => [(TRAITS as Readonly<Record<string, { label: string }>>)[id]?.label ?? id, v ?? 0]), sim('pawn-market-value.ts', 'TRAIT_PRICE_OFFSETS')),
+      ],
+      fidelity: 'core', fidelityNote: 'La valeur d’un cadavre reste absente.', notes: ['docs/development/valeur-personnes-20261213.md'], related: ['prix', 'caravanes'],
     }),
     rule(T, {
       id: 'factions', title: 'Factions et bonne volonté',

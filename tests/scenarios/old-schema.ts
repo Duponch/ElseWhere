@@ -33,6 +33,7 @@ import {NATIVE_STARTING_HUMAN_SCHEMA_496,nativeHumanNameLabel256,type NativeHuma
 import {SCHEMA_593} from '../../src/sim/schema-593.ts';
 import {tamenessPeriod593} from '../../src/sim/legacy-pets-593.ts';
 import type {WildAnimal} from '../../src/sim/wildlife-state.ts';
+import {PAWN_WEALTH_SCHEMA} from '../../src/sim/pawn-wealth-schema.ts';
 const FIRST_DAYS_KINDS_343=['slept-in-cold','slept-in-heat','slept-outside','slept-on-ground','soaking-wet','darkness'];
 const TRAIT_LINK_IDS_362:readonly string[]=['undergrounder','tortured-artist','wimp'];
 const MOOD_POOL_KINDS_350=['sleep-disturbed','nuzzled','released-prisoner','bonded-animal-died','bonded-animal-lost'];
@@ -346,6 +347,10 @@ function strip(value:unknown,version:number):void {
     delete o.lastInfestationCore580;delete o.drillSpawned580;
     if(o.spawnedByInfestationThingComp===true)o.spawnedByInfestationThingComp=false;
     if(Array.isArray(o.recent341)){o.recent341=o.recent341.filter(id=>id!=='deep-drill-infestation');if(!(o.recent341 as unknown[]).length)delete o.recent341;}
+  }
+  // Pawn wealth schema: a colony wealth sample prices the pawns of the player.
+  if(version<PAWN_WEALTH_SCHEMA&&typeof o.pawnsKnown==='number'&&Array.isArray(o.unpricedPawnIds)&&typeof o.items==='number'&&typeof o.structures==='number'&&typeof o.floors==='number'){
+    o.pawnsKnown=0;o.knownTotal=o.items+o.structures+o.floors+0;o.knownStorytellerWealth=o.items+0+(o.structures+o.floors)*.5;
   }
   // Schema 598: the man in black's trigger (StorytellerComp_Triggered).
   if(version<598)delete o.strangerInBlack;

@@ -13,6 +13,7 @@ import {animalInspectorView,animalInspectorScaffold} from '../src/ui/animal-insp
 import {animalsPanelScaffold} from '../src/ui/animals-panel.ts';
 import type {WildAnimal} from '../src/sim/wildlife-state.ts';
 import {animalCombatCamp} from './scenarios/animal-combat.ts';
+import { livingAnimalMarketValue } from '../src/sim/pawn-market-value.ts';
 
 function fixture(){
   const w=createWorld(106,16,16);
@@ -40,14 +41,15 @@ test('un lièvre possédé quitte le budget sauvage mais garde faim, nourriture 
   expect(wildPopulationWeight(w.wildlife!)).toBe(0);
 });
 
-test('la propriété marque la valeur du lièvre comme inconnue sans lui inventer un prix',()=>{
+test('la propriété ajoute la valeur marchande du lièvre à la richesse de la colonie',()=>{
   const {w,a}=fixture(),wild=colonyWealth(w);
   expect(wild.unpricedPawnIds).not.toContain(a.id);
   own(w,a);
-  const domestic=colonyWealth(w);
-  expect(domestic.unpricedPawnIds).toContain(a.id);
-  expect(domestic.knownTotal).toBe(wild.knownTotal);
-  expect(domestic.complete).toBe(false);
+  const domestic=colonyWealth(w),value=livingAnimalMarketValue(a)!;
+  expect(value).toBeGreaterThan(0);
+  expect(domestic.unpricedPawnIds).not.toContain(a.id);
+  expect(domestic.pawnsKnown-wild.pawnsKnown).toBeCloseTo(value,6);
+  expect(domestic.knownTotal).toBeCloseTo(wild.knownTotal+value,6);
 });
 
 test('une désignation de chasse ou sa permission ne survit pas à la propriété',()=>{

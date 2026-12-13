@@ -6,7 +6,7 @@ import {isPlayerCasket271} from './cryptosleep-state-271.ts';
 import {captureShipCasketHumans277,captureShipCasketAnimals277} from './ship-casket-state-277.ts';
 import {pileMarketValue} from './trade-prices.ts';
 import {structureRoomMarketValue} from './room-market-value.ts';
-import {animalMarketValue261} from './caravan-animal-value-261.ts';
+import {humanMarketValue,livingAnimalMarketValue} from './pawn-market-value.ts';
 import {summaryHealthPercent,type WeightedWorldThreatInput298} from './threat-points.ts';
 import type {World,Pawn,MaterialPile} from './types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
@@ -85,7 +85,7 @@ export function captureKnownWorldThreat298(payer:World):KnownWorldThreatCapture2
   const id=p.building.id;if(packedIds.has(id)||pileIds.has(id)||humanIds.has(id)||animalIds.has(id))throw Error('Un meuble minifié possède deux propriétaires World.');packedIds.add(id);
   try{return structureRoomMarketValue(p.building);}catch(error){if(!(error instanceof RangeError))throw error;unpricedPacked.add(id);return 0;}
  };
- const animalValue=(a:WildAnimal)=>{const value=animalMarketValue261(a);if(value.ok)return value.value;unpricedAnimals.add(a.id);return 0;};
+ const animalValue=(a:WildAnimal)=>{const value=livingAnimalMarketValue(a);if(value!==undefined)return value;unpricedAnimals.add(a.id);return 0;};
  try{
   for(const {world,kind,mapId} of captures){
    const held=world.structures.filter(isPlayerCasket271).flatMap(s=>s.cryptosleep.human?[{pawn:s.cryptosleep.human,items:s.cryptosleep.items,packed:s.cryptosleep.packed}]:[]);
@@ -113,10 +113,10 @@ export function captureKnownWorldThreat298(payer:World):KnownWorldThreatCapture2
   for(const row of groupRefs){const g=row.state;if(!('members'in g))continue;
    for(const p of g.members)addHuman(p);for(const a of g.animalOwners?.members??[])addAnimal(a);
    // This registry owns player-controlled formations. Captives' actual gear
-   // counts, while their own Pawn market value does not. Human values are not
-   // represented by the known-value model, including the native slave*.75.
+   // counts, while their own Pawn market value does not (Caravan.
+   // PlayerWealthForStoryteller prices the player's own pawns only).
    let wealth=0;for(const p of g.items)wealth+=pileValue(p);for(const p of g.packed??[])wealth+=packedValue(p);
-   for(const p of g.members)if(alive(p)&&isColonist(p)&&!p.visitor)unpricedHumans.add(p.id);
+   for(const p of g.members)if(alive(p)&&isColonist(p)&&!p.visitor)wealth+=humanMarketValue(p);
    for(const a of g.animalOwners?.members??[])if(alive(a)&&a.domestic)wealth+=animalValue(a);
    knownWealth+=wealth*.7;
   }

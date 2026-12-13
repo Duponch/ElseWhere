@@ -64,7 +64,7 @@ test('a failed introductory opportunity does not make the first ordinary raid fi
   const due=world.raids!.cassandra!.pending[0]!;
   raidClock(world,due);
   const economy=world.economy!;
-  economy.wealth={...economy.wealth,items:100000,knownTotal:100000,knownStorytellerWealth:100000};
+  economy.wealth={...economy.wealth,items:100000,pawnsKnown:0,knownTotal:100000,knownStorytellerWealth:100000};
   economy.sampledAt=Math.floor(due/501)*501;economy.nextSampleAt=economy.sampledAt+501;
   economy.nextAdaptAt=Math.ceil((due+1)/3000)*3000;
   advanceRaids(world);
@@ -89,7 +89,7 @@ test('intro is fixed; an adopted Cassandra occasion has priced physical raiders 
   const due=world.raids!.cassandra!.pending[0]!;
   raidClock(world,due);
   const e=world.economy!;
-  e.wealth={...e.wealth,items:100000,knownTotal:100000,knownStorytellerWealth:100000};
+  e.wealth={...e.wealth,items:100000,pawnsKnown:0,knownTotal:100000,knownStorytellerWealth:100000};
   e.sampledAt=Math.floor(due/501)*501;e.nextSampleAt=e.sampledAt+501;
   e.nextAdaptAt=Math.ceil((due+1)/3000)*3000;
   const priorId=world.nextId;advanceRaids(world);

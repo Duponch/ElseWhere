@@ -1,4 +1,5 @@
 import { ADAPTATION_INTERVAL, WEALTH_SAMPLE_INTERVAL } from './colony-economy.ts';
+import { isPawnWealthSchema } from './pawn-wealth-schema.ts';
 import type { World } from './types.ts';
 
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -16,7 +17,7 @@ export function validateColonyEconomy(world:World,version:number):string[] {
   const w=e.wealth;
   const values=['items','structures','floors','pawnsKnown','knownTotal','knownStorytellerWealth'];
   const groups=['unpricedPileIds','unpricedPackedIds','unpricedStructureIds','unpricedPawnIds'];
-  if(!object(w)||!keys(w,[...values,...groups,'complete'])||!values.every(k=>finite(w[k],0))||w.pawnsKnown!==0
+  if(!object(w)||!keys(w,[...values,...groups,'complete'])||!values.every(k=>finite(w[k],0))||!isPawnWealthSchema(version)&&w.pawnsKnown!==0
     ||w.knownTotal!==Number(w.items)+Number(w.structures)+Number(w.floors)+Number(w.pawnsKnown)
     ||w.knownStorytellerWealth!==Number(w.items)+Number(w.pawnsKnown)+(Number(w.structures)+Number(w.floors))*.5)return fail();
   const ids:number[]=[];

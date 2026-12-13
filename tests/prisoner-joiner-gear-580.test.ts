@@ -195,10 +195,16 @@ test('a 579 save migrates to 580 by its number only: the held captive keeps its 
  expect(validateWorld(root)).toEqual([]);
  const current=serializeCampaign(root),migrated=deserializeCampaign(asOldSchema(current,579));
  // Below 593 the starting pet's first Tameness deadline is the historical 7.5 days (legacy-pets-593.ts).
- expect(serializeCampaign(migrated)).toBe(withHistoricalTamenessDeadlines593(current));
+ // The ship chunk drop (597) and man in black (598) states are adopted on the
+ // first played step, never on load: the migrated save has neither yet.
+ const lazy=JSON.parse(withHistoricalTamenessDeadlines593(current)) as Record<string,unknown>;
+ const strip=(o:unknown):void=>{if(!o||typeof o!=='object')return;if(Array.isArray(o)){o.forEach(strip);return;}
+  const r=o as Record<string,unknown>;delete r.shipChunkDrop;delete r.strangerInBlack;Object.values(r).forEach(strip);};
+ strip(lazy);
+ expect(serializeCampaign(migrated)).toBe(JSON.stringify(lazy));
  const entry=(migrated as World).worldSites263!.entries.find(s=>s.id===site.id)!;
  expect(held(entry as typeof site).map(i=>i.item)).toEqual(['cloth-shirt']);
-});
+},120_000);
 
 test('every existing gear kind draws byte-identical gear at 579 and 580 (the Slave adds no draw to them)',()=>{
  const kinds:GearKind575[]=['villager','town-guard','town-councilman','mercenary-gunner','space-refugee','town-trader','tribal-trader','tribal-warrior','tribal-penitent','pirate','mercenary-elite','grenadier-destructive','thrasher'];

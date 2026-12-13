@@ -54,7 +54,7 @@ export function createColonyEconomyUI(root:HTMLElement,send:(command:Command)=>v
     floors.value.textContent=amount(wealth.floors);
     people.textContent=wealth.unpricedPawnIds.length
       ? `Personnes : valeur inconnue pour ${wealth.unpricedPawnIds.length} colon${wealth.unpricedPawnIds.length>1?'s':''}.`
-      : 'Personnes : aucune valeur manquante.';
+      : `Personnes et animaux : ${amount(wealth.pawnsKnown)}.`;
     expectation.textContent=`Attentes actuelles : ${expect.label} (${expect.moodOffset>=0?'+':''}${expect.moodOffset} humeur)${wealth.complete?'':' · palier provisoire'}.`;
     const missing=(wealth.unpricedPileIds?.length??0)+(wealth.unpricedPackedIds?.length??0)+(wealth.unpricedStructureIds?.length??0);
     coverage.textContent=missing

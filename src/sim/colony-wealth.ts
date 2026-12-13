@@ -8,6 +8,8 @@ import { floorRoomMarketValue, structureRoomMarketValue } from './room-market-va
 import { pileMarketValue } from './trade-prices.ts';
 import { tradeCatalogueEntry } from './trade-catalogue.ts';
 import { isPlayerCasket271 } from './cryptosleep-state-271.ts';
+import { humanMarketValue, livingAnimalMarketValue } from './pawn-market-value.ts';
+import { isPawnWealthSchema } from './pawn-wealth-schema.ts';
 import type { ItemId } from './items.ts';
 import type { MaterialPile, Pawn, Structure, World } from './types.ts';
 
@@ -138,11 +140,19 @@ export function colonyWealth(world: World): ColonyWealth {
     // Schema 367: a smoothed wall is an artificial player building (MarketValue 7).
     if(tile.smoothedWall367)structures+=smoothedWallMarketValue367(tile);
   }
-  // Pawn MarketValue needs age/life stage, all Core capacities, full skill set,
-  // beauty and hediff price offsets. Those facts are absent from this save.
-  for (const pawn of pawns.values()) if (colonyPawn(pawn)) unpricedPawnIds.push(pawn.id);
-  for(const animal of [...world.wildlife?.animals??[],...captureShipCasketAnimals277(world).map(h=>h.animal)])if(animal.domestic&&animal.state!=='dead')unpricedPawnIds.push(animal.id);
-  const pawnsKnown = 0, knownTotal = items + structures + floors + pawnsKnown;
+  // WealthWatcher.ForceRecount: the MarketValue of every pawn of the player's
+  // faction on the map, people and animals (pawn-market-value.ts). Before the
+  // pawn-wealth schema, saves kept these pawns unpriced.
+  const priced = isPawnWealthSchema(world.schemaVersion);
+  let pawnsKnown = 0;
+  for (const pawn of pawns.values()) if (colonyPawn(pawn)) {
+    if (priced) pawnsKnown += humanMarketValue(pawn); else unpricedPawnIds.push(pawn.id);
+  }
+  for(const animal of [...world.wildlife?.animals??[],...captureShipCasketAnimals277(world).map(h=>h.animal)])if(animal.domestic&&animal.state!=='dead'){
+    const value = priced ? livingAnimalMarketValue(animal) : undefined;
+    if (value === undefined) unpricedPawnIds.push(animal.id); else pawnsKnown += value;
+  }
+  const knownTotal = items + structures + floors + pawnsKnown;
   return {
     items,structures,floors,pawnsKnown,knownTotal,
     knownStorytellerWealth:items+pawnsKnown+(structures+floors)*.5,

@@ -127,7 +127,7 @@ describe('économie V105 : adaptation et sauvegarde stricte', () => {
       bad=>{bad.economy!.nextSampleAt--;},
       bad=>{bad.economy!.wealth={...bad.economy!.wealth,knownTotal:bad.economy!.wealth.knownTotal+1};},
       bad=>{bad.economy!.wealth={...bad.economy!.wealth,unpricedPawnIds:[bad.pawns[0]!.id,bad.pawns[0]!.id]};},
-      bad=>{bad.economy!.wealth={...bad.economy!.wealth,complete:true};},
+      bad=>{bad.economy!.wealth={...bad.economy!.wealth,complete:!bad.economy!.wealth.complete};},
       bad=>{bad.economy!.adaptationDays=Number.POSITIVE_INFINITY;},
     ];
     for(const change of changes){const bad=structuredClone(world);change(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();}
