@@ -19,6 +19,10 @@ import { RAID_ARRIVAL_MODES_333 } from '../../sim/raid-arrival-333.ts';
 import { RECENT_STORY_WEIGHT_FACTORS_341 } from '../../sim/recent-incidents-341.ts';
 import { SHIP_CHUNK_CHECK_INTERVAL, SHIP_CHUNK_EXPLOSION_DAMAGE, SHIP_CHUNK_EXPLOSION_RADIUS, shipChunkDropMtbDays } from '../../sim/ship-chunk-drop.ts';
 import { STRANGER_DELAY_TICKS, STRANGER_MIN_GREATEST_POPULATION, STRANGER_REFIRE_TICKS } from '../../sim/stranger-in-black-state.ts';
+import { MINERAL_LUMP_SLATE_POINTS, MINERAL_LUMP_THREAT_CHANCE, MINERAL_LUMP_TIMEOUT_DAYS } from '../../sim/long-range-scanner-412.ts';
+import { DISTANT_FIGHT_POINTS_CURVE, QUEST_SITE_TIMEOUT_DAYS, QUEST_THREAT_PARTS, distantFightPoints } from '../../sim/quest-site-parts.ts';
+import { ITEM_STASH_CHALLENGE_RATINGS, ITEM_STASH_LEADER_ASKER_WEIGHT, ITEM_STASH_NO_ASKER_WEIGHT, ITEM_STASH_THREAT_CHANCE } from '../../sim/item-stash-quest.ts';
+import { BANDIT_CAMP_HOSTILE_ASKER_WEIGHT, BANDIT_CAMP_REWARD_FACTOR, BANDIT_CAMP_ROOT_MIN_POINTS, DEFAULT_REWARD_VALUE_CURVE } from '../../sim/bandit-camp-quest.ts';
 import { RAID_KIND_RESISTANCE_334 } from '../../sim/prisoner-resistance-334.ts';
 import { PRISON_BREAK_BASE_MTB_DAYS } from '../../sim/prison-break-state.ts';
 import { PRISON_CHAT_INTERVAL } from '../../sim/prisoner-state.ts';
@@ -207,7 +211,7 @@ const PIRATE_MAKER_LABELS: Readonly<Record<string, string>> = Object.freeze({
 const threat = (wealth: number): number => computeThreatPoints({ knownWealth: wealth, freeColonists: 3, colonistHealthSum: 3, elapsedDays: 60, adaptationDays: 30, seedBucket: 0 }).points;
 export const STORYTELLER_DOMAIN: RuleDomain = {
   id: S, label: 'Conteur et incidents', coverage: 'partial',
-  missing: ['Loterie des incidents divers ligne par ligne', 'Quêtes', 'Petites menaces en détail', 'Incidents de la planète', 'Compositions des raids tribaux et étrangers'],
+  missing: ['Loterie des incidents divers ligne par ligne', 'Quêtes autres que le gisement minéral, la cache d’objets et le camp de bandits', 'Petites menaces en détail', 'Incidents de la planète', 'Compositions des raids tribaux et étrangers'],
   summary: 'Cassandra choisit menaces et événements selon un cycle et la richesse de la colonie ou de la caravane visée.',
   rules: [
     rule(S, {
@@ -265,6 +269,46 @@ export const STORYTELLER_DOMAIN: RuleDomain = {
         pinned('addiction', 'Chance d’une dépendance chimique', 0.05, sim('starting-addictions-447.ts', 'generateStartingAddictions447'), "pawnKind==='Slave'||pawnKind==='StrangerInBlack'?.05"),
       ],
       fidelity: 'core', fidelityNote: 'Elsewhere constate à la fin de chaque pas qu’il n’y a plus personne debout, au lieu de réagir à chaque chute, mort ou enlèvement ; les repas sont répartis en piles de taille limitée.', notes: ['docs/development/homme-en-noir-20261213.md'], related: ['divers'],
+    }),
+    rule(S, {
+      id: 'quete-gisement', title: 'Quête du gisement minéral',
+      text: 'Quand le scanner minéral à longue portée trouve un gisement, la quête lit {slatePoints} points ; la courbe du combat lointain les porte à {floor}. Une menace garde le site avec la chance {threatChance}, tirée parmi les parties de site dont le minimum ne dépasse pas ces points. Le gisement est perdu au bout de {timeout} jours si sa carte n’a pas été ouverte.',
+      values: [
+        code('slatePoints', 'Points lus par la quête', MINERAL_LUMP_SLATE_POINTS, sim('long-range-scanner-412.ts', 'MINERAL_LUMP_SLATE_POINTS')),
+        code('floor', 'Points après la courbe du combat lointain', distantFightPoints(MINERAL_LUMP_SLATE_POINTS), sim('quest-site-parts.ts', 'distantFightPoints')),
+        code('threatChance', 'Chance d’une menace', `${MINERAL_LUMP_THREAT_CHANCE * 100} %`, sim('long-range-scanner-412.ts', 'MINERAL_LUMP_THREAT_CHANCE')),
+        code('timeout', 'Délai avant la perte', MINERAL_LUMP_TIMEOUT_DAYS, sim('long-range-scanner-412.ts', 'MINERAL_LUMP_TIMEOUT_DAYS'), 'jours'),
+      ],
+      tables: [
+        table('combat-lointain', 'Courbe du combat lointain', ['Points de la quête', 'Points du site'], DISTANT_FIGHT_POINTS_CURVE.map(([x, y]) => [x, y]), sim('quest-site-parts.ts', 'DISTANT_FIGHT_POINTS_CURVE')),
+        table('parties-menace', 'Parties de site qui gardent une quête', ['Partie', 'Points minimaux', 'Faction obligatoire', 'Niveau technologique minimal'],
+          QUEST_THREAT_PARTS.map(t => [t.kind, t.minThreatPoints, t.requiresFaction ? 'oui' : 'non', t.minTechLevel]), sim('quest-site-parts.ts', 'QUEST_THREAT_PARTS')),
+      ],
+      fidelity: 'core', fidelityNote: 'Les tirages ne suivent pas le flux global de Core ; la case du site reste une adaptation de la recherche de case de Core ; les animaux enragés ne sont pas relevés jusqu’à la puissance de leur espèce.', notes: ['docs/development/scanner-mineral-quete-20261213.md'], related: ['points'],
+    }),
+    rule(S, {
+      id: 'quete-cache', title: 'Quête de la cache d’objets',
+      text: 'Une cache d’objets tire une étoile selon le tableau. Elle multiplie les points de menace de la colonie par le facteur de l’étoile, puis les passe dans la courbe du combat lointain ; la menace et la valeur des objets lisent ce résultat. Un chef de faction en paix la signale avec le poids {leader}, contre {none} pour personne. Une menace la garde avec la chance {threat}. Elle est perdue au bout de {min} à {max} jours si sa carte n’a pas été ouverte.',
+      values: [
+        code('leader', 'Poids d’un chef qui la signale', ITEM_STASH_LEADER_ASKER_WEIGHT, sim('item-stash-quest.ts', 'ITEM_STASH_LEADER_ASKER_WEIGHT')),
+        code('none', 'Poids d’aucun demandeur', ITEM_STASH_NO_ASKER_WEIGHT, sim('item-stash-quest.ts', 'ITEM_STASH_NO_ASKER_WEIGHT')),
+        code('threat', 'Chance d’une menace', `${ITEM_STASH_THREAT_CHANCE * 100} %`, sim('item-stash-quest.ts', 'ITEM_STASH_THREAT_CHANCE')),
+        code('min', 'Délai minimal', QUEST_SITE_TIMEOUT_DAYS.min, sim('quest-site-parts.ts', 'QUEST_SITE_TIMEOUT_DAYS'), 'jours'),
+        code('max', 'Délai maximal', QUEST_SITE_TIMEOUT_DAYS.max, sim('quest-site-parts.ts', 'QUEST_SITE_TIMEOUT_DAYS'), 'jours'),
+      ],
+      tables: [table('etoiles-cache', 'Étoiles d’une cache', ['Étoiles', 'Poids', 'Facteur des points'], ITEM_STASH_CHALLENGE_RATINGS.map(r => [r.rating, r.weight, r.factor]), sim('item-stash-quest.ts', 'ITEM_STASH_CHALLENGE_RATINGS'))],
+      fidelity: 'core', fidelityNote: 'Le chef qui signale la cache n’est pas sauvegardé : il apparaît dans la lettre, pas dans l’onglet des quêtes ; la lettre ne donne ni le nombre d’ennemis ni l’espèce des animaux enragés.', notes: ['docs/development/cache-objets-quete-20261213.md'], related: ['quete-gisement', 'points'],
+    }),
+    rule(S, {
+      id: 'quete-camp', title: 'Quête du camp de bandits',
+      text: 'Un camp de bandits n’est proposé qu’à partir de {minPoints} points de menace. Il tire une étoile comme la cache, puis ses points passent dans la courbe du combat lointain. Le chef d’une faction le demande ; un chef hostile pèse {hostile}, un ennemi permanent jamais. Le camp appartient à une faction hostile à la colonie et au demandeur. La récompense vaut la courbe de récompense aux points du camp, multipliée par {factor}. Le camp part au bout du même délai que la cache si sa carte n’a pas été ouverte.',
+      values: [
+        code('minPoints', 'Points minimaux', BANDIT_CAMP_ROOT_MIN_POINTS, sim('bandit-camp-quest.ts', 'BANDIT_CAMP_ROOT_MIN_POINTS')),
+        code('hostile', 'Poids d’un chef hostile', BANDIT_CAMP_HOSTILE_ASKER_WEIGHT, sim('bandit-camp-quest.ts', 'BANDIT_CAMP_HOSTILE_ASKER_WEIGHT')),
+        code('factor', 'Facteur de la récompense', BANDIT_CAMP_REWARD_FACTOR, sim('bandit-camp-quest.ts', 'BANDIT_CAMP_REWARD_FACTOR')),
+      ],
+      tables: [table('recompense-quete', 'Courbe de récompense', ['Points', 'Valeur'], DEFAULT_REWARD_VALUE_CURVE.map(([x, y]) => [x, y]), sim('bandit-camp-quest.ts', 'DEFAULT_REWARD_VALUE_CURVE'))],
+      fidelity: 'core', fidelityNote: 'Pas encore de fenêtre d’acceptation ni de choix de récompense ; les points ne sont pas relevés au minimum d’un groupe de colonie de la faction.', notes: ['docs/development/camp-bandits-quete-20261213.md'], related: ['quete-cache', 'points'],
     }),
     rule(S, {
       id: 'raids', title: 'Raids',
