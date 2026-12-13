@@ -324,6 +324,8 @@ function strip(value:unknown,version:number):void {
     if(o.spawnedByInfestationThingComp===true)o.spawnedByInfestationThingComp=false;
     if(Array.isArray(o.recent341)){o.recent341=o.recent341.filter(id=>id!=='deep-drill-infestation');if(!(o.recent341 as unknown[]).length)delete o.recent341;}
   }
+  // Schema 598: the man in black's trigger (StorytellerComp_Triggered).
+  if(version<598)delete o.strangerInBlack;
   // Schema 597: Core's ship chunk drop: its calendar and chunks in flight, a
   // chunk's explosion wave and the recent incident it records.
   if(version<597){

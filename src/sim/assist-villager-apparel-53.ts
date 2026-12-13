@@ -570,3 +570,42 @@ export function drawAncientSoldierApparel591(pawn:Pick<Pawn,'appearance'|'health
   return {item:pair.item,maximum:pair.maximum,apparel,wearable:APPAREL[pair.item].coverage.parts.some(part=>!pawn.health||!partMissing(pawn.health,part))};
  });
 }
+
+/** Schema 598: StrangerInBlack (PawnKinds_Special.xml). The OutlanderBase
+ * tags IndustrialBasic and IndustrialAdvanced with apparelMoney 0~0 (no draw,
+ * and no optional piece is affordable), and five required pieces drawn by
+ * stuff commonality on every set attempt, in the def's order: CollarShirt,
+ * Pants, Duster, FlakVest, CowboyHat. Free warmth as for every kind that does
+ * not ignore seasons. Per piece, the MakeThing pigment, then
+ * PostProcessGeneratedGear (itemQuality Good within Awful..Excellent; gear
+ * health 1~1 consumes nothing), then PostProcessApparel's apparelColor
+ * (0.2, 0.2, 0.2) over the pigment. */
+const strangerRequired598:readonly (readonly Pair53[])[]=[
+ catalogue.filter(pair=>pair.item.endsWith('-shirt')&&!pair.item.endsWith('-tshirt')),
+ catalogue.filter(pair=>pair.item.endsWith('-pants')),
+ catalogue.filter(pair=>pair.item.endsWith('-duster')),
+ [councilmanAdditions54[0]!],
+ catalogue.filter(pair=>pair.item.endsWith('-cowboy-hat')),
+];
+const STRANGER_COLOR_598=Object.freeze({r:f(.2),g:f(.2),b:f(.2),a:1});
+export function drawStrangerInBlackApparel598(pawn:Pick<Pawn,'appearance'|'health'|'traits'>,environment:VillagerApparelEnvironment53,random:ApparelRandom53,version:number):VillagerApparelBirth53[] {
+ const money=random.float(0,0);
+ random.value(); // Direct headgear comparison at chance one still reads Value.
+ random.integerValue(); // The generateAllowChance seed, unused by these tags.
+ const temperatures=environment.twelfthTemperatures?.map(t=>f(t));
+ const temperature=temperatures?.[0]??21;
+ const warmth:Warmth53=temperatures?temperatures.map(t=>t<12?'warm' as const:t>20?'cool' as const:'any' as const).find(t=>t!=='any')??'any':'any';
+ let selected:Pair53[]=[];
+ for(let attempt=0;;attempt++){
+  selected=assembleRequired54([],money,!!pawn.traits?.includes('nudist'),strangerRequired598,random);
+  if(acceptable(selected,money,pawn.appearance?.sex==='female',warmth,temperature,attempt,random))break;
+ }
+ if(!satisfies(selected,warmth,temperature,true))addFreeWarmth(selected,warmth,temperature,random);
+ return selected.map(pair=>{
+  drawManufacturedApparelColor383(pair.item,()=>random.value());
+  const apparel=newApparelState(pair.item,undefined,version),value=random.value();
+  apparel.quality=value<f(.1)?'normal':value<f(.2)?'excellent':'good';
+  apparel.activeColor383={...STRANGER_COLOR_598};
+  return {item:pair.item,maximum:pair.maximum,apparel,wearable:APPAREL[pair.item].coverage.parts.some(part=>!pawn.health||!partMissing(pawn.health,part))};
+ });
+}

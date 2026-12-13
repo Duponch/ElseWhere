@@ -1,6 +1,6 @@
 import type { ItemId } from './items.ts';
 import type { StorageConditions } from './storage-condition.ts';
-export const SCHEMA_VERSION = 597 as const;
+export const SCHEMA_VERSION = 598 as const;
 export const TICKS_PER_SECOND = 6;
 export const TICKS_PER_DAY = 6000;
 
@@ -260,6 +260,8 @@ export interface World {
   meteorites465?:import('./meteorite-state-465.ts').MeteoriteState465;
   /** Schema 597: Core's StorytellerComp_ShipChunkDrop (ship-chunk-drop.ts). */
   shipChunkDrop?:import('./ship-chunk-drop-state.ts').ShipChunkDropState;
+  /** Schema 598: Core's StorytellerComp_Triggered for StrangerInBlackJoin (stranger-in-black.ts). */
+  strangerInBlack?:import('./stranger-in-black-state.ts').StrangerInBlackState;
   wandererJoins464?:import('./wanderer-join-464.ts').WandererJoins464;
   crashedShipIncoming462?:import('./crashed-ship-state-462.ts').CrashedShipIncoming462[];
   shipCrashHistory462?:Partial<Record<import('./crashed-ship-state-462.ts').CrashedShipKind462,number>>;
