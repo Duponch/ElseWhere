@@ -43,6 +43,7 @@ import { feedingProposal,startFeeding } from './feeding.ts';
 import { FEED_HUNGER,needsAssistedFeeding,feedingWork } from './feeding-rules.ts';
 import { lyingPatient,tendingProposal,startTending } from './tending.ts';
 import { patientWork,patientProposal,startPatientRest } from './patient-rest.ts';
+import { releaseWork } from './work-release.ts';
 import { treatmentTarget,urgentTreatment } from './care-rules.ts';
 import { rescueProposal,startRescue,wantsRescue } from './rescue.ts';
 import { automaticallyHaulable } from './mining-rules.ts';
@@ -243,7 +244,11 @@ function residentWorkFamilyOrder(pawn:Pawn):ReturnType<typeof orderWorkFamilies>
   return order;
 }
 
-export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, occupied: ReadonlySet<number>, budget: SearchBudget): void {
+/** `review`: Toils_LayDown's CheckForJobOverride for a colonist lying awake
+ * as a patient (patient-rest-review.ts). The same bed from the patient giver
+ * is a continuation and nothing changes; another giver ranked ahead ends the
+ * patient rest and starts. */
+export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, occupied: ReadonlySet<number>, budget: SearchBudget, review?:{bedId:number}): void {
   const trip=world.commercialTrip;
   if(groupOnMapMember(world,pawn.id)){pawn.planCooldown=20;return;}
   if(world.scout&&(world.scout.phase==='loading'||world.scout.phase==='leaving')&&world.scout.pawnId===pawn.id
@@ -258,6 +263,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
   // order, and a giver's targets by straight-line distance. Older schemas keep
   // their historical ranks.
   const rim=rimWorkGiverOrder301(Number(world.schemaVersion));
+  if(review&&!rim)return;
   const deliveryGiver=(destination:HaulDestination):RimWorkGiverId=>{
     switch(destination.type){
       case 'fuel':return 'Refuel';
@@ -953,6 +959,13 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
   if(cleaning()&&reachableBy('CleanClearSnow')&&(!best||workPriority(pawn,'clean')<best.priority||rim&&workPriority(pawn,'clean')===best.priority)){const proposal=cleaningProposal(world,pawn,reachable!,rim?targetSearch:undefined);if(proposal){
     if(!rim){startCleaning(pawn,proposal);return;}
     const candidate:Candidate={cleaning:proposal,priority:workPriority(pawn,'clean'),rank:0,distance:0,id:proposal.id,target:proposal.target};if(!best||cmp(candidate,best)<0)best=candidate;}}
+  }
+  if(review){
+    // Burial (HaulCorpses) is assigned by its own giver below: it replaces the
+    // rest only when ranked ahead of what was found.
+    const burialAhead=burying()&&(!best||compareRimWorkGivers(rimWorkGiver('HaulCorpses'),workPriority(pawn,'haul'),rimWorkGiver(giverOf(best)),best.priority)<0);
+    if(!burialAhead&&(!best||best.patientRest?.bedId===review.bedId))return;
+    if(!releaseWork(world,pawn))return;
   }
   if(burying()&&(rim?!best||compareRimWorkGivers(rimWorkGiver('HaulCorpses'),workPriority(pawn,'haul'),rimWorkGiver(giverOf(best)),best.priority)<0:!best||workPriority(pawn,'haul')<best.priority||workPriority(pawn,'haul')===best.priority&&best.rank>1)&&assignBurial(world,pawn,()=>reachable))return;
   if(best?.cleaning){startCleaning(pawn,best.cleaning);return;}

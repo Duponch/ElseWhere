@@ -1686,6 +1686,11 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       move: (target: Cell, exact: boolean) => moveToward(world, decidingPawn, target, true, getBlocked, budget, exact, getLight),
       release: () => releaseWork(world, decidingPawn),
       event: (message: string) => event(world, 'need', message),
+      reviewPatient: (bedId: number) => {
+        planWork(world, decidingPawn, getBlocked, occupied, budget, {bedId});
+        const task=decidingPawn.need;
+        return !(task?.kind==='sleep'&&task.medical&&task.bedId===bedId);
+      },
     };
     const candidateContext={...needsContext,candidates,blocked:getBlocked};
     const handlingContext={...candidateContext,searchWith:(grid:Uint8Array,goals?:ReadonlySet<number>)=>search(world,decidingPawn,grid,occupied,budget,goals)};

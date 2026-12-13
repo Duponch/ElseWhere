@@ -59,6 +59,9 @@ export interface NeedContext {
   move(target: Cell, exact: boolean): void;
   release(): boolean;
   event(message: string): void;
+  /** Main tree review of a colonist lying awake as a patient in this bed
+   * (patient-rest-review.ts); true when another task replaced the rest. */
+  reviewPatient?(bedId:number): boolean;
 }
 
 /** Same physical selection for both providers. Pending navigation/release is

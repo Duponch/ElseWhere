@@ -33,6 +33,7 @@ import { GEOTHERMAL_POWER_WATTS_264 } from '../../sim/geothermal-state-264.ts';
 import { BATTERY_CAPACITY, BATTERY_ENERGY_SCALE, BATTERY_LEAK_PER_CORE_TICK } from '../../sim/power-battery.ts';
 import { BREAKDOWN_MTB_CORE_TICKS } from '../../sim/breakdowns.ts';
 import { SHORT_CIRCUIT_COOLDOWN } from '../../sim/short-circuit.ts';
+import { LAY_DOWN_OVERRIDE_CORE_467 } from '../../sim/map-need-cadence-467.ts';
 import { STRUCTURE_DEFINITIONS } from '../../sim/definitions.ts';
 import { ITEM_DEFINITIONS } from '../../sim/items.ts';
 import { CLOSE_RADIUS, CLOSE_TRIES, DISTANT_TRIES } from '../../sim/raid-trash-581.ts';
@@ -90,7 +91,13 @@ export const HEALTH_DOMAIN: RuleDomain = {
       ],
       tables: [table('medicaments', 'Médicaments', ['Médicament', 'Puissance', 'Qualité maximale'],
         [['Sans médicament', 0.3, 0.7], ...Object.entries(MEDICINES).map(([id, m]) => [itemLabel(id), m.potency, m.maxQuality])], sim('medicine-rules.ts', 'MEDICINES'))],
-      fidelity: 'core', notes: ['docs/development/tending.md', 'docs/development/medicines.md'], related: ['guerison', 'maladies'],
+      fidelity: 'core', notes: ['docs/development/tending.md', 'docs/development/medicines.md'], related: ['guerison', 'maladies', 'repos-patient'],
+    }),
+    rule(H, {
+      id: 'repos-patient', title: 'Repos d’un patient',
+      text: 'Un colon couché pour recevoir des soins ou pour récupérer relit ses travaux tous les {interval} ticks de Core tant qu’il est éveillé. Un travail mieux classé que son repos le fait lever : priorité plus haute, ou même priorité et rang naturel plus haut, comme soigner un autre blessé pour un médecin en simple repos ou éteindre un feu. Endormi, il reste couché ; garder le même lit ne change rien. Prisonniers et invités restent couchés. Les loisirs ordinaires ne le font pas lever, seule la télévision au lit reste permise.',
+      values: [code('interval', 'Intervalle du réexamen (ticks de Core)', LAY_DOWN_OVERRIDE_CORE_467, sim('map-need-cadence-467.ts', 'LAY_DOWN_OVERRIDE_CORE_467'))],
+      fidelity: 'core', notes: ['docs/development/repos-patient-20261213.md'], related: ['soins'],
     }),
     rule(H, {
       id: 'maladies', title: 'Maladies immunisantes',

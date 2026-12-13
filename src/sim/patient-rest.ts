@@ -20,6 +20,7 @@ import type { BedSlot,Cell,Pawn,World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
 import {watchTelevisionDuringCare414} from './medical-television-414.ts';
 import {offerBedTelevision447} from './bed-joy-447.ts';
+import {patientRestReviewDue} from './patient-rest-review.ts';
 
 export interface PatientRestProposal {work:'patient'|'bedrest';bedId:number;path:Cell[];bedSlot?:BedSlot}
 
@@ -85,7 +86,7 @@ export function processPatientRest(world:World,pawn:Pawn,context:NeedContext):bo
   if(task.phase==='travel'){
     if(pawn.health&&pawn.health.tick<world.tick)updatePawnHealth(world,pawn);
     task.phase='sleep';context.event(`${pawn.name} s'allonge pour ${task.medical==='patient'?'recevoir des soins':'récupérer de son état de santé'}.`);
-  }
+  }else if(task.bedId!==null&&patientRestReviewDue(world,pawn)&&context.reviewPatient?.(task.bedId))return true;
   pawn.path=[];pawn.state='resting';advanceRoomRest(world,pawn);
   if(world.schemaVersion>=447){
     if(pawn.rest>=75||pawn.hunger<=0||fallingAsleepBlocked(world,pawn))offerBedTelevision447(world,pawn,bed,context);
