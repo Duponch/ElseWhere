@@ -34,3 +34,7 @@ Les meubles désinstallés étaient déjà chargeables (paquets, lot 258) pour t
 ## Vérification
 
 `tests/caravan-objects-587.test.ts` : proposition et masses à 587 (lièvre, carcasse de lancier, parka commencée), refus à 586 ; carcasse trop lourde pour un porteur refusée ; cadavre qui porte un chargement refusé ; facture détachée ; formation avec un muffalo, chargement, départ, voyage jusqu’à la décomposition du lièvre, retour, entrée et déchargement réels, avec identité, état et sauvegarde vérifiés à chaque étape.
+
+## Publication
+
+Publié le 13 décembre avec les lots 586 à 589 et le correctif des départs refusés (commit `bf10d672c`, déploiement Cloudflare `613a2d04`) ; garde de performance dans [la note 589](caravanes-depart-betes-589-20261213.md#garde-de-performance).

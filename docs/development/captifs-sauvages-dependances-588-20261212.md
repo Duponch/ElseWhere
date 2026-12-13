@@ -25,3 +25,7 @@ Ce lot traite le reste « dépendances chimiques des captifs et sauvages » sign
 ## Vérification
 
 `tests/captive-chemical-need-588.test.ts` : un prisonnier prend une dose de yayo dans sa poche, sauvegarde en pleine tâche, et son besoin remonte ; il atteint une dose interdite dans sa pièce mais pas une dose dehors ; à 587 la dose reste en poche et la même tâche est refusée ; une personne sauvage boit la bière qu'elle porte, sauvegarde comprise ; une personne sauvage en plein repas se sauvegarde à 588 et est refusée à 587 ; naissances de personnes sauvages dépendantes avec leurs doses, identiques à 587 hors santé et inventaire ; taux de Core sur 20 000 tirages (5 % et 3 %), pas de go-juice ni de wake-up chez un geôlier tribal, pas d'enfant dépendant ; le captif de la quête garde ses vêtements et son pemmican de 587, plus ses doses, aux identifiants suivants. Contrôles touchés relancés : personnes sauvages (470, 580), captif équipé (580), dépendances de départ, manque, drogues de Core, ambroisie, bière, prisonniers, et la validation des migrations.
+
+## Publication
+
+Publié le 13 décembre avec les lots 586 à 589 et le correctif des départs refusés (commit `bf10d672c`, déploiement Cloudflare `613a2d04`) ; garde de performance dans [la note 589](caravanes-depart-betes-589-20261213.md#garde-de-performance).

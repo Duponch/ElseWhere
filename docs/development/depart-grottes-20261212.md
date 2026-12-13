@@ -128,3 +128,7 @@ Les neuf parties refusées ont été rejouées après correction : toutes démar
 - **D'autres refus rares restent possibles.** Chaque série en a révélé un nouveau, le dernier à une partie sur 117. Aucune série complète n'a suivi la dernière correction.
 - **Animal toujours à terre.** Un animal qui resterait à terre après 80 nouveaux tirages refuserait encore la carte ; Core le garde à terre. Aucun cas rencontré.
 - **Garde de performance.** Pas relancée. Changent la génération, l'ouverture des capsules et la validation ; en cours de partie, une seule recherche de plante à la naissance d'une ruche ou d'une nacelle.
+
+## Publication
+
+Publié le 13 décembre avec les lots 586 à 589 et le correctif des départs refusés (commit `bf10d672c`, déploiement Cloudflare `613a2d04`) ; garde de performance dans [la note 589](caravanes-depart-betes-589-20261213.md#garde-de-performance).

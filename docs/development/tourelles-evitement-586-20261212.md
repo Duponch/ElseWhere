@@ -51,3 +51,7 @@ Passe ciblée, deux processus : 22 fichiers (tactique, poursuite, tourelles, rai
 Migrations : `schema-range` vert (34 tests) ; `migration-final-validation` : 8 cas verts, celui des Aulnes v394 dépassait son minuteur de 240 s (270 s seul), comme `aulnes-current` au lot 585 : la double migration complète s’allonge à chaque lot. Son minuteur passe à 600 s, assertions inchangées ; le cas est vert (environ 300 s seul).
 
 Typage (`tsc --noEmit`) propre.
+
+## Publication
+
+Publié le 13 décembre avec les lots 586 à 589 et le correctif des départs refusés (commit `bf10d672c`, déploiement Cloudflare `613a2d04`) ; garde de performance dans [la note 589](caravanes-depart-betes-589-20261213.md#garde-de-performance).

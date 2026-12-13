@@ -96,3 +96,9 @@ Garde lancée une fois pour les lots 586 à 589 et pour le correctif des départ
 - verdict « ok » aux deux vitesses.
 
 La machine était chargée par le rejeu de Yes, un seul processus. L’alternance compense une charge constante, mais une perte de quelques pour cent pourrait passer inaperçue.
+
+## Publication
+
+Publié le 13 décembre avec les lots 586 à 588 et le correctif des départs refusés (`7ded8bed6`) :
+- commit `bf10d672c`, déploiement Cloudflare `613a2d04` ;
+- 80 fichiers servis identiques au build (« bad 0 »).
