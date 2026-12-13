@@ -6,6 +6,7 @@ import {pileById,appendPileEntries,splicePileEntries} from './pile-identity-dire
 import {assignPileOwner} from './pile-index.ts';
 import {isSchema299OrLater} from './schema-compatibility-257.ts';
 import {localIngestionCore299,commitHumanIngestion299,selfFoodPermission299} from './human-ingestion-clock299.ts';
+import {captiveIgnoresForbidden591} from './captive-food-591.ts';
 import {isSchema265OrLater} from './schema-compatibility-257.ts';
 import {beerPile265,completeAlcoholInventory265,takeOwnedBeer265,ingestBeer265} from './alcohol-ingestion-265.ts';
 import {isPenoxycyline337,PENOXYCYLINE_FACTS_337} from './penoxycyline-337.ts';
@@ -60,7 +61,7 @@ export function processEating(world: World, pawn: Pawn, context: NeedContext): v
   const drug=isPenoxycyline337(world.schemaVersion)&&task.drugReason337!==undefined;
   const ambrosia=world.schemaVersion>=383&&task.ambrosiaReason383!==undefined;
   // Schema 588: a prisoner or a wild person reads no forbidden mark on its dose.
-  const ignoreFoodForbidden299=isSchema299OrLater(Number(world.schemaVersion))&&task.foodBinge299===true||captiveAddictionIntake588(world,pawn,task);
+  const ignoreFoodForbidden299=isSchema299OrLater(Number(world.schemaVersion))&&task.foodBinge299===true||captiveAddictionIntake588(world,pawn,task)||captiveIgnoresForbidden591(world,pawn);
   if(alcohol||drug||ambrosia||coreDrug){
     const body=pawnBody(pawn);
     // Recheck after every health transition, before pickup, inventory transfer

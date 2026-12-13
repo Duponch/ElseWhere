@@ -55,12 +55,15 @@ const TECH_574:Readonly<Record<string,readonly [chance:number,min:number,max:num
   Mercenary_Slasher:[.15,700,1200,SIMPLE_ADVANCED],Mercenary_Sniper:[.15,700,1200,SIMPLE_ADVANCED],
   Grenadier_Destructive:[.05,500,500,POOR_SIMPLE],Grenadier_EMP:[.05,500,500,POOR_SIMPLE],Grenadier_Smoke:[.05,500,500,POOR_SIMPLE],
   Mercenary_Elite:[.35,1000,1200,ADVANCED],PirateBoss:[.35,1000,1200,ADVANCED],
+  // Schema 591: AncientSoldier (PawnKinds_Spacer.xml).
+  AncientSoldier:[.4,2000,3000,['Advanced','AdvancedWeapon']],
 });
 /** combatEnhancingDrugsChance and combatEnhancingDrugsCount min~max. */
 const DRUGS_574:Readonly<Record<string,readonly [chance:number,min:number,max:number]>>=Object.freeze({
   Mercenary_Gunner:[.05,0,2],Mercenary_Heavy:[.15,0,2],Mercenary_Slasher:[.15,0,2],Mercenary_Sniper:[.15,0,2],
   Grenadier_Destructive:[.15,0,2],Grenadier_EMP:[.15,0,2],Grenadier_Smoke:[.15,0,2],
   Mercenary_Elite:[.8,1,2],PirateBoss:[.8,1,2],
+  AncientSoldier:[.5,1,2],
 });
 /** The isTechHediff items in DefDatabase<ThingDef> order (HediffDefs/BodyParts
  * Bionic, then Prosthetic, then the wood log of ThingDefs_Items), each with
@@ -89,7 +92,7 @@ export const coreDrugKind574=(core:string)=>DRUGS_574[core];
 
 /** GenerateTechHediffsFor on an adult humanlike birth; returns the part
  * installed, if any. The draws follow Core even when nothing fits. */
-export function drawCoreImplant574(w:World,pawn:Pawn,core:string,random:CoreRandom574):{item:ItemId;kind:ArtificialPartKind;site:string}|undefined {
+export function drawCoreImplant574(w:{readonly schemaVersion:number;readonly tick:number},pawn:Pawn,core:string,random:CoreRandom574):{item:ItemId;kind:ArtificialPartKind;site:string}|undefined {
   if(w.schemaVersion<RAIDER_GEAR_SCHEMA_574)return undefined;
   const tech=TECH_574[core];if(!tech)return undefined;
   const [chance,min,max,tags]=tech;
@@ -112,7 +115,7 @@ export function drawCoreImplant574(w:World,pawn:Pawn,core:string,random:CoreRand
 }
 
 /** GiveCombatEnhancingDrugs: appended to the inventory being built. */
-export function drawCombatDrugs574(w:World,pawn:Pawn,core:string,random:CoreRandom574,inventory:MaterialPile[]):void {
+export function drawCombatDrugs574(w:{readonly schemaVersion:number},pawn:Pawn,core:string,random:CoreRandom574,inventory:MaterialPile[]):void {
   if(w.schemaVersion<RAIDER_GEAR_SCHEMA_574)return;
   const [chance,min,max]=DRUGS_574[core]??[0,0,0];
   if(Math.fround(random.value())>=Math.fround(chance)||pawn.traits?.includes('teetotaler'))return;

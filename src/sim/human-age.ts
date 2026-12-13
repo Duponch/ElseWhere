@@ -41,6 +41,22 @@ export function initialHumanAge(seed:number,id:number):HumanAge {
   const ticks=Math.floor((years+hash(seed,id,0x469a832f))*HUMAN_YEAR_TICKS);
   return {biologicalTicks:ticks,chronologicalTicks:ticks};
 }
+/** Schema 591: PawnGenerator.GenerateRandomAge rejects an age outside the
+ * kind's minGenerationAge..maxGenerationAge and draws again (at most 300
+ * tries). The same adult sampler is drawn again on fresh salts; null when
+ * every try fails (Core then keeps its last draw). */
+export function boundedHumanAge591(seed:number,id:number,min:number,max:number):HumanAge|null {
+  for(let attempt=1;attempt<=300;attempt++){
+    let remaining=hash(seed,id,(0x0591a6e0+Math.imul(attempt,0x2545f491))>>>0)*TOTAL_ADULT_WEIGHT;
+    let years=18;
+    for(;years<99;years++){const weight=ageWeight(years+.5);if(remaining<weight)break;remaining-=weight;}
+    const value=years+hash(seed,id,(0x0591b7f1+Math.imul(attempt,0x6c8e9cf5))>>>0);
+    if(value<min||value>max)continue;
+    const ticks=Math.floor(value*HUMAN_YEAR_TICKS);
+    return {biologicalTicks:ticks,chronologicalTicks:ticks};
+  }
+  return null;
+}
 /** Crashlanded's Colonist pawn kind always has a cryptosleep backstory in Core.
  * The site's starting year is 5500; other Lisière actor kinds do not claim
  * Core's pawn-kind-specific chronological-age distribution. */

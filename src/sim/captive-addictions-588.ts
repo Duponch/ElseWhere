@@ -37,7 +37,7 @@ export function captiveBirthRandom588(draw:()=>number):StartingBirthRandom447 {
  * thirteen years and more), then its accepted chemicals in hediff order.
  * `factionTechLevel` is that of the faction the person is generated for (the
  * captor, the wild person's former faction); null is a birth without any. */
-export function drawCaptiveAddictions588(pawn:Pawn,kind:'Slave'|'WildMan',random:StartingBirthRandom447,factionTechLevel:number|null,tick:number):StartingChemical447[] {
+export function drawCaptiveAddictions588(pawn:Pawn,kind:'Slave'|'WildMan'|'AncientSoldier',random:StartingBirthRandom447,factionTechLevel:number|null,tick:number):StartingChemical447[] {
  const addictions:StartingChemical447[]=[];
  if(pawn.age&&biologicalYears(pawn.age)<13)return addictions;
  generateStartingAddictions447(pawn,'crashlanded',random,factionTechLevel,chemical=>addictions.push(chemical),kind,tick);

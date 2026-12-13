@@ -2,6 +2,7 @@ import { ADULTHOODS, BACKGROUND_ADULT_MIN_TICKS, BACKGROUND_SKILL_IDS, CHILDHOOD
 import { CORE_KIND_BACKSTORY_370,applyCoreBackstoryBody370,backstoryFiltersFor370,backstoryStream370,birthFactionDef370,drawAdmittedCoreBackground370,isBackstories370,pawnFactionDef370,type CoreBirth370 } from './core-backstory-draw-370.ts';
 import { initialHumanAge, initialHumanAilments, type HumanAge } from './human-age.ts';
 import { createMedicalRecord } from './injury-state.ts';
+import { applyCoreKindAge591 } from './core-kind-age-591.ts';
 import { startingSkills, type PawnSkills } from './skills.ts';
 import { coreSkillBirth372 } from './skill-generation-372.ts';
 export { validOfferedBackground } from './background-save.ts';
@@ -61,9 +62,12 @@ export function generatePawnBackground(pawn:Pawn,seed:number,fighter=false,negot
  * has no negotiator rule. Below 370, the historical Elsewhere draw.
  * Returns the faction definition the person was generated for, when drawn
  * (a wild person's former faction, Core's request faction). */
-export function generateBornBackground(w:{readonly schemaVersion:number;readonly worldFactions?:World['worldFactions']},pawn:Pawn,seed:number,fighter=false,negotiator=false,core:CoreBirth370={}):string|undefined {
+export function generateBornBackground(w:{readonly schemaVersion:number;readonly worldFactions?:World['worldFactions'];readonly tick?:number},pawn:Pawn,seed:number,fighter=false,negotiator=false,core:CoreBirth370={}):string|undefined {
   if(!isBackstories370(w.schemaVersion)){generatePawnBackground(pawn,seed,fighter,negotiator);return;}
   if(!pawn.age||pawn.background!==undefined)return;
+  // Schema 591: the kind's Core age bounds and cryptosleep years, before the
+  // backstories (their age filter reads the biological age).
+  applyCoreKindAge591(w,pawn,seed,core.kind,core.certainlyCryptosleep591===true);
   const draw=backstoryStream370(seed,pawn.id),faction=birthFactionDef370(w,draw,core.faction,pawnFactionDef370(w,pawn)??core.fallbackFaction);
   const kind=core.kind!==undefined&&Object.hasOwn(CORE_KIND_BACKSTORY_370,core.kind)?CORE_KIND_BACKSTORY_370[core.kind]:undefined;
   assignBornBackground(w.schemaVersion,pawn,drawAdmittedCoreBackground370(draw,pawn.age.biologicalTicks,backstoryFiltersFor370(core.kind,faction),{violent:core.violent??fighter,...kind?.requiredWorkTags?{requiredWorkTags:kind.requiredWorkTags}:{}}));

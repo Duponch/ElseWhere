@@ -59,10 +59,10 @@ export function corpseIngestionThoughts570(world:World,pile:MaterialPile,eater?:
 }
 /** Candidates on the ground, not forbidden, reachable for this eater's
  * access rules, not reserved by anyone else. */
-export function desperateCorpses568(world:World,pawn:Pawn,accessible:(pile:MaterialPile)=>boolean,reserved:(pileId:number)=>number):MaterialPile[] {
+export function desperateCorpses568(world:World,pawn:Pawn,accessible:(pile:MaterialPile)=>boolean,reserved:(pileId:number)=>number,ignoreForbidden=false):MaterialPile[] {
  if(!desperateCorpseEater568(world,pawn)||world.foodRules==='legacy')return [];
  const buried=world.schemaVersion>=HUMAN_CORPSE_FOOD_SCHEMA_570?new Set(world.pawns.map(a=>a.burial?.corpseId).filter(id=>id!==undefined)):undefined;
- return world.piles.filter(p=>p.kind==='corpse'&&p.owner.type==='ground'&&edibleCorpse568(world,p)&&selfFoodPermission299(p,false)&&accessible(p)&&reserved(p.id)<1&&!buried?.has(p.id));
+ return world.piles.filter(p=>p.kind==='corpse'&&p.owner.type==='ground'&&edibleCorpse568(world,p)&&selfFoodPermission299(p,ignoreForbidden)&&accessible(p)&&reserved(p.id)<1&&!buried?.has(p.id));
 }
 const distance=(pawn:Pawn,p:MaterialPile)=>p.owner.type==='ground'?Math.abs(pawn.x-p.owner.x)+Math.abs(pawn.z-p.owner.z):Infinity;
 /** The flood target: the best ranked corpse, like the food search; the

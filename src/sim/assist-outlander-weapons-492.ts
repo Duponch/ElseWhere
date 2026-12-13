@@ -37,6 +37,13 @@ export function drawClosedMercenaryWeapon495(draw:()=>number,canUseRanged=true):
  return drawAffordableGun(draw,330,650,canUseRanged);
 }
 
+/** Schema 591: Core AncientSoldier's Gun-only request (weaponMoney 300~900):
+ * the same Gun pool, every pair of it affordable at 900. Value, condition and
+ * the 20 % biocoding follow the selected Thing in the caller. */
+export function drawAncientSoldierWeapon591(draw:()=>number,canUseRanged=true):WeaponItem|undefined {
+ return drawAffordableGun(draw,300,900,canUseRanged);
+}
+
 function drawAffordableGun(draw:()=>number,min:number,max:number,canUseRanged:boolean):WeaponItem|undefined {
  const next=()=>{const value=f(draw());if(!Number.isFinite(value)||value<0||value>1)throw Error('Invalid newborn weapon draw');return value;};
  const random={get value(){return next();},rangeFloat:(lower:number,upper:number)=>f(f(next()*f(upper-lower))+lower)};

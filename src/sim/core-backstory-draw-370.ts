@@ -186,7 +186,9 @@ export function pawnFactionDef370(w:FactionWorld,pawn:Pick<Pawn,'worldAffiliatio
 export type CoreBirthFaction370={def:string}|'random'|'refugee';
 /** `fallbackFaction`: the Core FactionDef of a person born without a bound
  * world faction (a world from before the world factions). */
-export interface CoreBirth370 {readonly kind?:string;readonly faction?:CoreBirthFaction370;readonly violent?:boolean;readonly fallbackFaction?:string}
+export interface CoreBirth370 {readonly kind?:string;readonly faction?:CoreBirthFaction370;readonly violent?:boolean;readonly fallbackFaction?:string;
+  /** Schema 591: PawnGenerationRequest.CertainlyBeenInCryptosleep (an ancient casket). */
+  readonly certainlyCryptosleep591?:true}
 export function birthFactionDef370(w:FactionWorld,draw:()=>number,faction:CoreBirthFaction370|undefined,fallback:string|undefined):string {
   if(faction&&typeof faction==='object')return faction.def;
   if(faction===undefined&&fallback!==undefined)return fallback;

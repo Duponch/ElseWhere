@@ -10,7 +10,9 @@ import {generateBornBackground} from './background-generation.ts';
 import {newApparelState} from './apparel-rules.ts';
 import {markCorpseWornApparel284} from './apparel-provenance-284.ts';
 import {newWeaponState} from './equipment-rules.ts';
-import {createMedicalRecord,addResolvedInjury,medicalStatus} from './injury-state.ts';
+import {createMedicalRecord,addResolvedInjury,medicalStatus,partMissing} from './injury-state.ts';
+import {SCHEMA_591} from './schema-591.ts';
+import {equipAncientHuman591} from './ancient-soldier-birth-591.ts';
 import {HP_UNIT} from './injury-rules.ts';
 import {unpublishedAncientGeneration256,ancientGenerationCellConflict256} from './ancient-generation-frontier-256.ts';
 import {ancientCasketCells256} from './ancient-casket-footprint-256.ts';
@@ -45,6 +47,26 @@ function injuredProfile(p:Pawn,random:WorldGenerationRandom):void {
  p.state=status;
 }
 
+/** Schema 591: the casket human's own damage stream, apart from its gear's. */
+const ancientDamageRandom591=(seed:number):WorldGenerationRandom=>new WorldGenerationRandom((seed^0x0591d0e5)>>>0);
+/** DamageUntilDowned (Core) on the real body, after its hediffs: the same
+ * contusions as the historical profile, then a light blow to a natural limb
+ * or the torso while the person still stands (a bionic limb feels no pain). */
+function downAncientHuman591(p:Pawn,random:WorldGenerationRandom,tick:number):void {
+ const h=p.health??=createMedicalRecord(tick);
+ for(const part of ['left-arm','right-arm','left-leg','right-leg'] as const)addResolvedInjury(h,part,'bruise',random.integer(15,17)*HP_UNIT,()=>random.value());
+ addResolvedInjury(h,'torso','bruise',8*HP_UNIT,()=>random.value());
+ const parts=['torso','left-arm','right-arm','left-leg','right-leg'] as const;
+ for(let blow=0;blow<40&&medicalStatus(h)==='mobile';blow++){
+  const open=parts.filter(part=>!partMissing(h,part)&&!h.artificialParts?.some(a=>a.part===part));
+  if(!open.length)break;
+  addResolvedInjury(h,open[random.integer(0,open.length)]!,'bruise',3*HP_UNIT,()=>random.value());
+ }
+ const status=medicalStatus(h);
+ if(status==='dead')throw Error('Authored casket damage killed a person meant to be downed');
+ p.state=status==='downed'?'downed':p.state;
+}
+
 /** Prepare one original human and every owned item, keeping the real allocator
  * private until the casket and all branch-specific actors can be committed. */
 export function prepareFunctionalAncientHuman256(input:{id:number;nextId:number;cell:Cell;tick:number;contents:FunctionalAncientContents256;random:WorldGenerationRandom;birth259?:FunctionalAncientBirth259;version?:number}):{pawn:Pawn;items:AncientHeldPile256[];nextId:number} {
@@ -56,15 +78,28 @@ export function prepareFunctionalAncientHuman256(input:{id:number;nextId:number;
  // Prospective creation only. The caller supplies its actual instance; the
  // old display alias is never converted into authority on an existing Pawn.
  if(input.birth259){const b=input.birth259,expected=kind==='ancient-hostile'?'AncientsHostile':'Ancients',instance=b.factions.factions.find(f=>f.id===b.factionId);if(!instance||instance.def!==expected||!bindBornHumanFaction259({schemaVersion:259,worldFactions:b.factions},p,b.factionId))throw Error('Actual ancient birth faction instance refused');}
- generateBornBackground({schemaVersion:input.version??256,worldFactions:input.birth259?.factions},p,seed,!slave,false,{kind:slave?'Slave':'AncientSoldier',fallbackFaction:kind==='ancient-hostile'?'AncientsHostile':'Ancients'});
- giveBornTraits361({schemaVersion:input.version??256,seed},p,p.faction==='outlaws',seed,slave?'Slave':'AncientSoldier');
+ const core591=(input.version??256)>=SCHEMA_591;
+ generateBornBackground({schemaVersion:input.version??256,worldFactions:input.birth259?.factions,tick},p,seed,!slave,false,{kind:slave?'Slave':'AncientSoldier',fallbackFaction:kind==='ancient-hostile'?'AncientsHostile':'Ancients',...core591?{certainlyCryptosleep591:true as const}:{}});
+ // Schema 591: a wimp's record starts at the birth tick, not at zero.
+ giveBornTraits361({schemaVersion:input.version??256,seed,...core591?{tick}:{}},p,p.faction==='outlaws',seed,slave?'Slave':'AncientSoldier');
  // These neutral/hostile outsiders do not acquire a colony policy/task.
  delete p.apparelPolicyId;delete p.apparelAutomation;delete p.nextApparelCheckAt;
  const items:AncientHeldPile256[]=[];let next=input.nextId;
  const allocate=()=>{if(!Number.isSafeInteger(next+1))throw Error('Functional NPC Thing identities exhausted');return next++;};
- items.push({id:allocate(),kind:'apparel',item:'cloth-shirt',quantity:1,owner:{type:'apparel',pawnId:p.id},apparel:newApparelState('cloth-shirt',undefined,input.version??256)});
- if(!slave){const weapon=profile===0?'plasteel-knife':profile===1?'revolver':'bolt-action-rifle';items.push({id:allocate(),kind:'weapon',item:weapon,quantity:1,owner:{type:'equipment',pawnId:p.id},weapon:newWeaponState(weapon)});}
- if(kind==='ancient-incapped'||kind==='ancient-half-eaten'||slave){p.health??=createMedicalRecord(tick);injuredProfile(p,random);}
+ // Schema 591: Core's hediffs and gear on the person's private stream. The
+ // historical record (before them) stays the one the map stream injures, so
+ // its scar draws are those of an older map at the same seed.
+ const historical=core591?p.health&&structuredClone(p.health):undefined;
+ if(core591)items.push(...equipAncientHuman591(p,slave,seed,tick,input.version??256,allocate));
+ else {
+  items.push({id:allocate(),kind:'apparel',item:'cloth-shirt',quantity:1,owner:{type:'apparel',pawnId:p.id},apparel:newApparelState('cloth-shirt',undefined,input.version??256)});
+  if(!slave){const weapon=profile===0?'plasteel-knife':profile===1?'revolver':'bolt-action-rifle';items.push({id:allocate(),kind:'weapon',item:weapon,quantity:1,owner:{type:'equipment',pawnId:p.id},weapon:newWeaponState(weapon)});}
+ }
+ const shadow:Pawn|undefined=core591?{...p,health:historical??createMedicalRecord(tick)}:undefined;
+ if(kind==='ancient-incapped'||kind==='ancient-half-eaten'||slave){
+  if(shadow){injuredProfile(shadow,random);downAncientHuman591(p,ancientDamageRandom591(seed),tick);}
+  else {p.health??=createMedicalRecord(tick);injuredProfile(p,random);}
+ }
  // The actual tomb loot choices remain ordinary real possessions, independent
  // of the provisional NPC biography/gear. Nonpositive component count creates
  // neither an item nor a compensating Thing identity.
@@ -73,8 +108,16 @@ export function prepareFunctionalAncientHuman256(input:{id:number;nextId:number;
  const component=random.value()<Math.fround(.7)?'component':'advanced-component',count=random.integer(-2,4);
  if(count>0)items.push({id:allocate(),kind:component,item:component,quantity:count,owner:{type:'inventory',pawnId:p.id}});
  if(slave&&random.value()<.5){
+  if(shadow){
+   // The map stream reads its historical scar draw; the real body dies of
+   // the same blow on the private stream (DamageUntilDead).
+   addResolvedInjury(shadow.health!,'head','bruise',25*HP_UNIT,()=>random.value());
+   const h=p.health??=createMedicalRecord(tick),own=ancientDamageRandom591(seed^0x5a1e);addResolvedInjury(h,'head','bruise',25*HP_UNIT,()=>own.value());
+   if(medicalStatus(h)!=='dead')throw Error('Selected authored dead captive did not produce an actual medical death');p.state='dead';
+  }else{
   const h=p.health??=createMedicalRecord(tick);addResolvedInjury(h,'head','bruise',25*HP_UNIT,()=>random.value());
   if(medicalStatus(h)!=='dead')throw Error('Selected authored dead captive did not produce an actual medical death');p.state='dead';
+  }
  }
  markCorpseWornApparel284(items,p,input.version??256);
  return {pawn:p,items,nextId:next};

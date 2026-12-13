@@ -63,8 +63,12 @@ test('a 579 world is unchanged: no draw, same incident person',()=>{
  for(const seed of [...seeds(true,2),...seeds(false,2)]){
   const now=born(seed),old=born(seed,579);
   expect(old.p.health?.artificialParts).toBeUndefined();
-  const strip=(p:Pawn)=>JSON.stringify({...p,health:undefined});
+  const strip=(p:Pawn)=>JSON.stringify({...p,health:undefined,age:undefined});
   expect(strip(now.p)).toBe(strip(old.p));
+  // Schema 591: the WildMan kind has no age bounds, so its biological age is
+  // kept; its chronological age may count years of cryptosleep (10 %).
+  expect(now.p.age!.biologicalTicks).toBe(old.p.age!.biologicalTicks);
+  expect(now.p.age!.chronologicalTicks).toBeGreaterThanOrEqual(old.p.age!.chronologicalTicks);
   if(!implanted(seed))expect(JSON.stringify(now.p.health)).toBe(JSON.stringify(old.p.health));
   expect(now.w.nextId).toBe(old.w.nextId);expect(now.w.rng).toEqual(old.w.rng);
  }

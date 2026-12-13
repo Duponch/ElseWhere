@@ -543,3 +543,30 @@ export function drawSlaveApparel580(pawn:Pick<Pawn,'appearance'|'health'|'traits
   return {item:pair.item,maximum:pair.maximum,apparel,wearable:APPAREL[pair.item].coverage.parts.some(part=>!pawn.health||!partMissing(pawn.health,part))};
  });
 }
+/** Schema 591: Core AncientSoldier (PawnKinds_Spacer.xml), the occupant of an
+ * ancient cryptosleep casket. Its six tags (IndustrialBasic,
+ * IndustrialAdvanced, IndustrialMilitaryBasic, IndustrialMilitaryAdvanced,
+ * SpacerMilitary, BeltDefensePop) are the elite set's; apparelMoney 0~3800;
+ * apparelAllowHeadgearChance 0 (its Value is still read); apparelIgnoreSeasons
+ * and a casket request that does not force a free warm layer: NeededWarmth.Any.
+ * A budget under 0.001 takes one set without the acceptance loop. Quality and
+ * condition: default itemQuality Normal and gearHealthRange 1~1, the facts of
+ * the elite mercenary. */
+export function drawAncientSoldierApparel591(pawn:Pick<Pawn,'appearance'|'health'|'traits'>,random:ApparelRandom53,version:number):VillagerApparelBirth53[] {
+ const money=random.float(0,3800),headgear=random.value()<0,fixedSeed=random.integerValue();
+ const candidates=pirateSets571.elite.filter(pair=>pair.price<=money&&(headgear||!pair.head)
+  &&(pair.item!=='smokepop-belt'&&pair.item!=='firefoam-pack'||councilmanPackAvailable54(pair.item,fixedSeed)));
+ const nudist=!!pawn.traits?.includes('nudist');
+ let selected:Pair53[]=[];
+ if(money<f(.001))selected=assemble(candidates,money,nudist,random);
+ else for(let attempt=0;;attempt++){
+  selected=assemble(candidates,money,nudist,random);
+  if(acceptable(selected,money,pawn.appearance?.sex==='female','any',21,attempt,random))break;
+ }
+ return selected.map(pair=>{
+  const color=drawManufacturedApparelColor383(pair.item,()=>random.value()),apparel=newApparelState(pair.item,undefined,version);
+  Object.assign(apparel,drawAssistGearState490('mercenary-elite',pair.maximum,()=>random.value(),pair.item!=='firefoam-pack'));
+  if(color)apparel.activeColor383=color;
+  return {item:pair.item,maximum:pair.maximum,apparel,wearable:APPAREL[pair.item].coverage.parts.some(part=>!pawn.health||!partMissing(pawn.health,part))};
+ });
+}

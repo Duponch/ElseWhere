@@ -1,5 +1,6 @@
 import {desperateCorpses568,corpseSearchPlan568,selectDesperateCorpse568} from './desperate-corpse-568.ts';
 import { isAdmittedGuest } from './affiliation.ts';
+import {captiveIgnoresForbidden591} from './captive-food-591.ts';
 import { needsAssistedFeeding } from './feeding-rules.ts';
 import {isDoubleBedKind} from './bed-kinds.ts';
 import {isForcedPersonalAnimalOrder378} from './personal-animal-order-state-378.ts';
@@ -72,12 +73,14 @@ function patientFoodReview565(world:World,pawn:Pawn):boolean {
 function tryFoodNeed(world:World,pawn:Pawn,context:NeedContext,foodBinge299=false):'admitted'|'unavailable'|'pending' {
  const allowed=selfAllowedFood(world,pawn);
  const topology=pawn.prisoner||hasPrisonBedMark379(world)?capturePrisonTopology(world):undefined;
- const accessible=createSelfFoodAccessibilityQuery379(world,pawn,topology,foodBinge299);
+ // Schema 591: a captive, a wild person or a guest ignores forbidden marks.
+ const ignoreForbidden=foodBinge299||captiveIgnoresForbidden591(world,pawn);
+ const accessible=createSelfFoodAccessibilityQuery379(world,pawn,topology,ignoreForbidden);
  // The eligibility pass observes one decision before search, release or
  // pickup can change an owner's claims. A later admission rechecks its pile.
  const reserved=createSourceReservationRead379(world,undefined,pawn.id);
- const sources=world.piles.filter(pile=>pile.kind==='food'&&selfFoodPermission299(pile,foodBinge299)&&allowed.includes(pile.item as FoodItemId)&&accessible(pile)&&pile.quantity>reserved(pile.id));
- const held=world.piles.find(pile=>pile.owner.type==='pawn'&&pile.owner.pawnId===pawn.id&&pile.kind==='food'&&selfFoodPermission299(pile,foodBinge299)&&allowed.includes(pile.item as FoodItemId));
+ const sources=world.piles.filter(pile=>pile.kind==='food'&&selfFoodPermission299(pile,ignoreForbidden)&&allowed.includes(pile.item as FoodItemId)&&accessible(pile)&&pile.quantity>reserved(pile.id));
+ const held=world.piles.find(pile=>pile.owner.type==='pawn'&&pile.owner.pawnId===pawn.id&&pile.kind==='food'&&selfFoodPermission299(pile,ignoreForbidden)&&allowed.includes(pile.item as FoodItemId));
  const pasteAvailable=pasteDispenserCandidates379(world).some(s=>s.kind==='nutrient-paste-dispenser'&&planPasteRequest(world,pawn,s,pawn,topology));
  // Schema 567 (FoodUtility.TryFindBestFoodSourceFor): an inventory meal that
  // rots soon is eaten at once; otherwise it competes with the map at -32.
@@ -85,14 +88,14 @@ function tryFoodNeed(world:World,pawn:Pawn,context:NeedContext,foodBinge299=fals
  const invMeal=inventory567?bestInventoryFood567(world,pawn.id,pawn,allowed,true):undefined;
  if(invMeal&&inventoryFoodSpoilsSoon567(world,invMeal))return admitInventoryFood567(world,pawn,context,invMeal);
  // Schema 568: a starving, malnourished eater also ranks fresh animal corpses.
- const corpses568=foodBinge299?[]:desperateCorpses568(world,pawn,accessible,id=>reserved(id));
+ const corpses568=foodBinge299?[]:desperateCorpses568(world,pawn,accessible,id=>reserved(id),ignoreForbidden);
  if(!sources.length&&!held&&!pasteAvailable&&!corpses568.length)return invMeal?admitInventoryFood567(world,pawn,context,invMeal):inventory567?lastFoodResort567(world,pawn,context,allowed):'unavailable';
  // One flood target, the best ranked source: an unreachable winner exhausts
  // the component, so the other candidates are still routed afterwards.
- const plan=foodSourceSearchPlan(world,pawn,sources,topology,foodBinge299),corpsePlan=corpses568.length?corpseSearchPlan568(world,pawn,corpses568):undefined;
+ const plan=foodSourceSearchPlan(world,pawn,sources,topology,ignoreForbidden),corpsePlan=corpses568.length?corpseSearchPlan568(world,pawn,corpses568):undefined;
  const reach=context.search(corpsePlan&&corpsePlan.score>plan.score?corpsePlan.goals:plan.goals);
  if(!reach)return 'pending';
- const food=selectFoodSource(world,pawn,sources,reach,pawn,topology,foodBinge299);
+ const food=selectFoodSource(world,pawn,sources,reach,pawn,topology,ignoreForbidden);
  const corpse=corpses568.length?selectDesperateCorpse568(world,pawn,corpses568,reach):undefined;
  const best=corpse&&(!food||corpse.score>food.score)?{kind:'corpse' as const,...corpse}:food;
  if(!held&&!best)return invMeal?admitInventoryFood567(world,pawn,context,invMeal):inventory567?lastFoodResort567(world,pawn,context,allowed):'unavailable';

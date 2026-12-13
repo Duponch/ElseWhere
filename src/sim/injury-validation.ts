@@ -5,6 +5,7 @@ import {INSECT_COLD_SCHEMA_534,isInsectColdSpecies534,validInsectColdSeverity534
 import {validCarcinomaFatalReceipt460} from './excise-carcinoma-460.ts';
 import {validOrganDecay457} from './organ-decay-457.ts';
 import {validDrugClinical395} from './drug-clinical-395.ts';
+import {SCHEMA_591} from './schema-591.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {validCoveredInFirefoamField290} from './firefoam-actor-state-290.ts';
 import {isSchema277OrLater} from './schema-compatibility-257.ts';
@@ -121,9 +122,10 @@ export function validateMedicalRecord(value:unknown,allowGunshot=true,allowBite=
     // An added shoulder replaces its direct biological clavicle too. This is
     // an owned synthetic-child marker, never permission to lose arbitrary
     // indestructible bones. The full AddedPart guard below checks the rest.
+    // Schema 591: a bionic arm replaces the same clavicle (it was refused).
     const shoulderChild273=isSchema273OrLater(version)&&!animal&&!mechanical&&object(m)&&(m.part==='left-clavicle'||m.part==='right-clavicle')
       &&Object.getOwnPropertyDescriptor(m,'nonFresh')?.value===true&&Array.isArray(value.artificialParts)
-      &&value.artificialParts.some(p=>object(p)&&p.kind==='prosthetic-arm'&&p.part===(m.part==='left-clavicle'?'left-shoulder':'right-shoulder')&&p.installedAt===m.bornAt);
+      &&value.artificialParts.some(p=>object(p)&&(p.kind==='prosthetic-arm'||p.kind==='bionic-arm'&&version>=SCHEMA_591)&&p.part===(m.part==='left-clavicle'?'left-shoulder':'right-shoulder')&&p.installedAt===m.bornAt);
     if(!object(m)||!keys(m,['part','bornAt','tended',...(version>=210&&!animal&&!mechanical||animalNonFresh?['nonFresh']:[])])||!bodyPartExists(m.part)||BODY_PARTS[m.part].parent===null||BODY_PARTS[m.part].conceptual&&!forcedUtilityLoss473||!BODY_PARTS[m.part].destroyable&&!shoulderChild273&&!(version>=256&&!mechanical&&(Object.hasOwn(value,'animalAgeConditions')||animalNonFresh)&&Object.getOwnPropertyDescriptor(m,'nonFresh')?.value===true)||!integer(m.bornAt,0,value.tick)||m.tended!==undefined&&(mechanical||m.tended!==true))return fail;
   }
   if(animal)for(const m of value.missing){const descriptor=Object.getOwnPropertyDescriptor(m,'nonFresh');if(descriptor&&(!animalNonFresh||!Object.hasOwn(descriptor,'value')||descriptor.enumerable!==true||descriptor.value!==true))return fail;}
