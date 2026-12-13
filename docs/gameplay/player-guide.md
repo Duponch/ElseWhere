@@ -693,6 +693,8 @@ Glissez le globe pour le tourner et utilisez la molette pour rapprocher la vue.
 La fiche indique le climat et les roches réellement retenus. **Suivant**, puis
 Confirmer, ouvre les personnages.
 
+**Régions de la planète.** Comme dans RimWorld, la planète a ses régions nommées : îles, archipels, péninsules, baies, lacs, mers, golfes, océans, chaînes de montagnes, déserts, marais, tourbières, forêts, brousses arides, inlandsis et toundras. Leurs noms s’écrivent à plat sur le globe, dans la fenêtre Monde et au choix du lieu de départ, d’autant plus grands que la région est vaste. Un îlot ne se lit que de près et un océan que de loin ; un nom s’efface quand son centre passe derrière l’horizon. Dans la fenêtre Monde, la ligne « Noms des régions » a un bouton Masquer / Afficher. Une partie RimWorld importée garde ses régions et ce réglage ; une partie créée avant cette version n’en a pas. [Détails](../development/regions-monde-20261213.md)
+
 Consultez les huit personnes au clic. Les trois premières partent : glissez les
 lignes pour changer l'équipe ou utilisez Alt+↑/↓. **Aléatoire** renouvelle seulement
 la personne inspectée ; son nom est éditable. Le résumé montre les meilleurs
@@ -1046,6 +1048,9 @@ Une humeur durablement basse peut provoquer un épisode mineur, majeur ou extrê
 | Catatonie | Crise extrême : le colon s’effondre, pratiquement inconscient, pendant un à cinq jours (« Effondrement catatonique » dans Santé), puis se relève avec une catharsis. | Le porter au lit, le nourrir et le soigner comme un blessé à terre. |
 | Incitation à l’évasion | Crise extrême, seulement s’il y a un prisonnier éveillé à libérer : le colon va le pousser à s’évader, la révolte de prison commence, puis il se cache dans sa chambre (ou erre tristement). Les évadés ne l’attaquent pas. | Prévoir des gardes près de la prison ; le colon reste incontrôlable jusqu’à la fin de sa retraite. |
 | Crise d’abattage | Crise extrême, seulement s’il y a un animal de la colonie à portée : le colon abat jusqu’à quatre bêtes, au plus une par heure et demie de jeu, sans tenir compte des désignations ni de ses réglages de travail. | Éloigner ou enfermer les animaux précieux ; la crise cesse au quatrième animal ou s’il n’en reste plus. |
+| Obsession des cadavres | Crise majeure, seulement si un corps humain repose dans une tombe ou un sarcophage accessible : le colon ouvre la plus proche, emporte le corps et l’expose interdit au milieu de la colonie, souvent sur une table, sinon juste à l’extérieur. | Autoriser le corps, puis le faire ré-enterrer. |
+| Abandon de la colonie | Crise extrême, dans une colonie d’au moins huit colons : le colon marche vers le bord de la carte et part pour toujours avec ses affaires, sauf s’il change d’avis en route. | L’arrêter avant qu’il atteigne le bord pour le garder. |
+| Retour à l’état sauvage | Crise extrême, par une saison clémente et sans retombées toxiques : le colon quitte aussitôt la colonie et vit comme une personne sauvage, sans faction. Une lettre l’annonce. | L’apprivoiser à nouveau ou l’arrêter. [Règles et limites](../development/crises-restantes-20261213.md). |
 
 Depuis le 13 décembre 2026, un colon en crise de destruction frappe sans arrêt, comme dans RimWorld, et une bagarre se règle à mains nues (poings, dents, tête), même avec une arme en main. [Règles et limites](../development/crises-destruction-variantes-20261213.md).
 

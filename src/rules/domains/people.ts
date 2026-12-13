@@ -33,6 +33,7 @@ import { SADISTIC_RAGE_MAX_HITS, TARGETED_TANTRUM_MIN_VALUE } from '../../sim/ta
 import { CATATONIC_MAX_CORE, CATATONIC_MIN_CORE } from '../../sim/catatonic-state.ts';
 import { SLAUGHTER_MAX, SLAUGHTER_PAUSE_CORE } from '../../sim/malicious-state.ts';
 import { GRUDGE_RULES } from '../../sim/grudge-rules.ts';
+import { CORPSE_CHECK_CORE, CORPSE_TABLE_CHANCE, GRAVE_OPEN_CORE, HUMAN_COMFY_MAX, HUMAN_COMFY_MIN, RUN_WILD_COMMONALITY, RUN_WILD_TEMPERATURE_MARGIN } from '../../sim/remaining-breaks-state.ts';
 
 /** Skill names as the game shows them (ids come from BACKGROUND_SKILL_IDS). */
 export const SKILL_LABELS: Readonly<Record<typeof BACKGROUND_SKILL_IDS[number], string>> = Object.freeze({
@@ -258,7 +259,7 @@ const thoughtRows = (group: string, list: readonly { label: string; offset: numb
   list.map(t => [group, t.label, signed(t.offset), t.description]);
 export const MOOD_DOMAIN: RuleDomain = {
   id: M, label: 'Humeur, pensées et crises', coverage: 'partial',
-  missing: ['Retour à l’état sauvage, abandon de la colonie et obsession des cadavres', 'Pensées « un prisonnier s’est évadé » et « a été emprisonné »', 'Pensées de chaque trait', 'Détail des crises une par une'],
+  missing: ['Pensées « un prisonnier s’est évadé » et « a été emprisonné »', 'Pensées de chaque trait', 'Détail des crises une par une'],
   summary: 'L’humeur suit la somme des pensées ; sous les seuils de rupture, une crise peut éclater ; tuer un proche laisse une rancune durable.',
   rules: [
     rule(M, {
@@ -368,6 +369,23 @@ export const MOOD_DOMAIN: RuleDomain = {
         code('max', 'Animaux abattus au plus', SLAUGHTER_MAX, sim('malicious-state.ts', 'SLAUGHTER_MAX')),
       ],
       fidelity: 'core', fidelityNote: 'L’échange n’apparaît ni dans le journal des interactions ni en bulle.', notes: ['docs/development/crises-malveillantes-20261213.md'], related: ['ruptures', 'prisonniers.evasion'],
+    }),
+    rule(M, {
+      id: 'crises-restantes', title: 'Obsession des cadavres, abandon et retour à l’état sauvage',
+      text: 'L’obsession des cadavres n’éclate que si un corps humain repose dans une tombe ou un sarcophage accessible : le colon va au plus proche, l’ouvre en {open} tics du jeu de base, emporte le corps et le dépose interdit, avec une chance de {table} sur une table de la colonie, sinon juste à l’extérieur de la colonie ; tant qu’il ne l’a pas déposé, il revérifie le corps tous les {check} tics du jeu de base et la crise cesse s’il n’en reste aucun. L’abandon ne pèse rien jusqu’à {giveUpZero} colons et tout son poids à partir de {giveUpFull} : le colon marche jusqu’à un point tiré au hasard sur le bord de la carte, puis quitte la faction et la carte avec ses affaires, sans catharsis, sauf s’il change d’avis en route. Le retour à l’état sauvage pèse {runWild} fois le poids de la colère meurtrière ; il n’éclate que sans retombées toxiques et quand la température de la saison reste à moins de {margin} degrés de la plage de confort humaine, de {comfyMin} à {comfyMax} degrés : le colon devient une personne sauvage sans faction, qu’on peut apprivoiser ou arrêter, et reçoit la catharsis.',
+      values: [
+        code('open', 'Ouverture de la tombe', GRAVE_OPEN_CORE, sim('remaining-breaks-state.ts', 'GRAVE_OPEN_CORE'), 'tics du jeu de base'),
+        code('table', 'Chance de la table', `${CORPSE_TABLE_CHANCE * 100} %`, sim('remaining-breaks-state.ts', 'CORPSE_TABLE_CHANCE')),
+        code('check', 'Contrôle du corps', CORPSE_CHECK_CORE, sim('remaining-breaks-state.ts', 'CORPSE_CHECK_CORE'), 'tics du jeu de base'),
+        pinned('giveUpZero', 'Colons sans abandon possible', 7, sim('remaining-breaks-state.ts', 'giveUpExitPopulationFactor'), '(population-7)/5'),
+        pinned('giveUpFull', 'Colons pour le plein poids de l’abandon', 12, sim('remaining-breaks-state.ts', 'giveUpExitPopulationFactor'), '(population-7)/5'),
+        code('runWild', 'Facteur du retour à l’état sauvage', RUN_WILD_COMMONALITY, sim('remaining-breaks-state.ts', 'RUN_WILD_COMMONALITY')),
+        code('margin', 'Marge de température', RUN_WILD_TEMPERATURE_MARGIN, sim('remaining-breaks-state.ts', 'RUN_WILD_TEMPERATURE_MARGIN'), '°C'),
+        code('comfyMin', 'Confort humain minimal', HUMAN_COMFY_MIN, sim('remaining-breaks-state.ts', 'HUMAN_COMFY_MIN'), '°C'),
+        code('comfyMax', 'Confort humain maximal', HUMAN_COMFY_MAX, sim('remaining-breaks-state.ts', 'HUMAN_COMFY_MAX'), '°C'),
+      ],
+      fidelity: 'core', fidelityNote: 'Sans régions : la place juste à l’extérieur de la colonie lit les espaces de pièce, leurs toits et la grille de tir ; la tombe la plus proche est choisie à vol d’oiseau ; le point de sortie ignore danger et zones ; la faction donnée par le monde ne préfère pas les factions médiévales.',
+      notes: ['docs/development/crises-restantes-20261213.md'], related: ['ruptures', 'crises-malveillantes'],
     }),
     rule(M, {
       id: 'inspirations', title: 'Inspirations',

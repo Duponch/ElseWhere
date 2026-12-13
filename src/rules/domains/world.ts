@@ -50,6 +50,8 @@ import { SHIP_COMPUTER_CONTENT_298, SHIP_SENSORS_CONTENT_298 } from '../../sim/s
 import { AVERAGE_SKILL_CURVE, BEAUTY_PRICE_FACTOR, HUMAN_BASE_MARKET_VALUE, HUMAN_LIFE_STAGE_PRICE_FACTORS, MIN_PAWN_PRICE_FACTOR, ROUND_TO_FIVE_OVER, TRAIT_PRICE_OFFSETS } from '../../sim/pawn-market-value.ts';
 import { TRAITS } from '../../sim/traits.ts';
 import { RANSOM_FEE_FACTOR_604, RANSOM_TIMEOUT_604 } from '../../sim/ransom-demand-state-604.ts';
+import { CORE_WORLD_FEATURE_DEFS_607, WORLD_FEATURE_DEFAULTS_607, WORLD_FEATURE_DRAW_SIZE_FACTOR_607 } from '../../sim/world-features-generation-607.ts';
+import { WORLD_FEATURE_LABELS_607 } from '../../sim/world-features-607.ts';
 import { animalSpecies } from '../../sim/animal-species.ts';
 import { CORPSE_MAX_HIT_POINTS, CORPSE_MEAT_STAT_BASE, CORPSE_VALUE_FACTOR, MECH_BUTCHER_PRODUCTS, animalCorpseBaseMarketValue, finalizeCorpseMarketValue, humanCorpseBaseMarketValue, mechCorpseBaseMarketValue } from '../../sim/corpse-market-value.ts';
 import type { RaidRole } from '../../sim/raid-state.ts';
@@ -468,6 +470,24 @@ export const WORLD_DOMAIN: RuleDomain = {
         pinned('mountain', 'Montagnes', 3, sim('world-core-movement.ts', 'coreMovementDifficulty'), 'mountainous:3'),
       ],
       fidelity: 'core', notes: ['docs/gameplay/world-maps-v407.md', 'docs/development/world-foundations.md'], related: ['commerce.caravanes'],
+    }),
+    rule(M, {
+      id: 'regions', title: 'Régions nommées de la planète',
+      text: 'À la création de la planète, après les routes et les particularités du terrain, les régions reçoivent un nom dans l’ordre du tableau : îles, archipels, péninsules et baies, puis lacs, mers, golfes et océans, chaînes de montagnes, et enfin grandes étendues d’un même biome. Chaque case n’appartient qu’à une région : une sorte plus loin dans l’ordre ne prend que les cases restées libres, et une région n’est gardée que si sa taille tient entre les bornes de sa sorte. Une étendue de biome englobe les petites poches d’un biome voisin admis, de {pocket} cases au plus et jamais plus de la moitié de la région. Le nom est tiré du générateur de sa sorte, jamais deux fois le même sur la planète, sur un tirage propre à cette étape. Il s’écrit au cœur de la région, sur la case la plus éloignée de ses bords et, à égalité, la plus proche de son centre ; sa taille maximale vaut {factor} fois deux fois cette distance, lue sur la courbe ci-dessous, et un nom trop long revient à la ligne passé {wrap} pixels. Sur le globe, un nom n’apparaît qu’à une altitude de la caméra où il reste lisible, se fond à raison de {fade} fois son opacité pleine par seconde et se cache derrière l’horizon. Le bouton « Noms des régions » de la fenêtre Monde les masque tous ; une partie RimWorld importée garde ses régions et ce réglage.',
+      values: [
+        code('pocket', 'Poche d’un biome voisin englobée, au plus', WORLD_FEATURE_DEFAULTS_607.maxPossiblyAllowedSizeToTake, sim('world-features-generation-607.ts', 'WORLD_FEATURE_DEFAULTS_607'), 'cases'),
+        code('factor', 'Facteur de taille du nom', WORLD_FEATURE_DRAW_SIZE_FACTOR_607, sim('world-features-generation-607.ts', 'WORLD_FEATURE_DRAW_SIZE_FACTOR_607')),
+        pinned('wrap', 'Largeur avant retour à la ligne', 150, at('src/ui3d/native-globe-feature-labels.ts', 'FEATURE_WRAP_WIDTH'), 'FEATURE_WRAP_WIDTH=150', 'pixels'),
+        pinned('fade', 'Fondu du nom', 5, at('src/ui3d/native-globe-feature-labels.ts', 'FEATURE_FADE_PER_SECOND'), 'FEATURE_FADE_PER_SECOND=5', 'par seconde'),
+      ],
+      tables: [
+        table('regions', 'Sortes de régions, dans l’ordre de la génération', ['Sorte', 'Taille minimale (cases)', 'Taille maximale (cases)'],
+          CORE_WORLD_FEATURE_DEFS_607.map(d => [WORLD_FEATURE_LABELS_607[d.def], d.minSize, d.maxSize >= 2147483647 ? 'sans limite' : d.maxSize]), sim('world-features-generation-607.ts', 'CORE_WORLD_FEATURE_DEFS_607')),
+        table('taille-nom', 'Taille lisible du nom selon sa taille maximale (points de la courbe)', ['Taille maximale', 'Taille affichée'],
+          [[10, 15], [25, 40], [50, 90], [100, 150], [200, 200]], at('src/ui3d/native-globe-feature-labels.ts', 'FEATURE_DRAW_SIZE_CURVE'), '[[10,15],[25,40],[50,90],[100,150],[200,200]]'),
+      ],
+      fidelity: 'core', fidelityNote: 'Cases, numéros, centres et tailles identiques au jeu de base (les 74 régions de la planète de référence Yes) ; noms construits comme dans le jeu, avec des mots français propres à Elsewhere. Une partie créée avant le schéma 607 n’a pas de régions.',
+      notes: ['docs/development/regions-monde-20261213.md'], related: ['biomes', 'deplacement'],
     }),
     rule(M, {
       id: 'partie', title: 'Nouvelle partie',
