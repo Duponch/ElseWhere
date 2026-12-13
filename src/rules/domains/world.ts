@@ -17,6 +17,8 @@ import { computeThreatPoints } from '../../sim/threat-points.ts';
 import { RAID_KINDS_331 } from '../../sim/raid-factions-331.ts';
 import { RAID_ARRIVAL_MODES_333 } from '../../sim/raid-arrival-333.ts';
 import { RECENT_STORY_WEIGHT_FACTORS_341 } from '../../sim/recent-incidents-341.ts';
+import { SHIP_CHUNK_CHECK_INTERVAL, SHIP_CHUNK_EXPLOSION_DAMAGE, SHIP_CHUNK_EXPLOSION_RADIUS, shipChunkDropMtbDays } from '../../sim/ship-chunk-drop.ts';
+import { STRANGER_DELAY_TICKS, STRANGER_MIN_GREATEST_POPULATION, STRANGER_REFIRE_TICKS } from '../../sim/stranger-in-black-state.ts';
 import { RAID_KIND_RESISTANCE_334 } from '../../sim/prisoner-resistance-334.ts';
 import { PRISON_BREAK_BASE_MTB_DAYS } from '../../sim/prison-break-state.ts';
 import { PRISON_CHAT_INTERVAL } from '../../sim/prisoner-state.ts';
@@ -224,6 +226,29 @@ export const STORYTELLER_DOMAIN: RuleDomain = {
       fidelity: 'core', notes: ['docs/gameplay/storyteller-fidelity-v341.md', 'docs/gameplay/misc-incidents-v305.md'], related: ['cycle'],
     }),
     rule(S, {
+      id: 'debris', title: 'Débris de vaisseau',
+      text: 'Avec Cassandra et Phoebe, un tirage a lieu toutes les {check} ticks. Le délai moyen entre deux chutes vaut {first} jours la première année, puis s’allonge avec l’âge de la partie jusqu’à {last} jours. Un à quatre débris tombent sur une case libre près du centre de la carte, loin de tout colon ; les suivants tombent tout près du premier. Un débris crève le toit, explose à l’impact (rayon {radius}, {damage} dégâts, sans s’endommager lui-même) puis reste au sol, démontable pour son acier et ses composants.',
+      values: [
+        code('check', 'Intervalle de tirage', SHIP_CHUNK_CHECK_INTERVAL, sim('ship-chunk-drop-state.ts', 'SHIP_CHUNK_CHECK_INTERVAL'), 'ticks'),
+        code('first', 'Délai moyen la première année', shipChunkDropMtbDays(0), sim('ship-chunk-drop.ts', 'shipChunkDropMtbDays'), 'jours'),
+        code('last', 'Délai moyen maximal', shipChunkDropMtbDays(3), sim('ship-chunk-drop.ts', 'shipChunkDropMtbDays'), 'jours'),
+        code('radius', 'Rayon de l’explosion', SHIP_CHUNK_EXPLOSION_RADIUS, sim('ship-chunk-drop-state.ts', 'SHIP_CHUNK_EXPLOSION_RADIUS'), 'cases'),
+        code('damage', 'Dégâts de l’explosion', SHIP_CHUNK_EXPLOSION_DAMAGE, sim('ship-chunk-drop-state.ts', 'SHIP_CHUNK_EXPLOSION_DAMAGE')),
+      ],
+      fidelity: 'core', fidelityNote: 'Les tirages viennent d’un flux propre au composant ; un débris qui ne trouve pas sa case va à la case libre la plus proche au lieu d’écraser un bâtiment.', notes: ['docs/development/debris-vaisseau-20261213.md'], related: ['divers'],
+    }),
+    rule(S, {
+      id: 'homme-en-noir', title: 'L’homme en noir',
+      text: 'Avec Cassandra et Phoebe, quand plus aucune personne du joueur hors prison ne tient debout, sur la carte comme en caravane, un essai est prévu {delay} ticks plus tard. Il faut {refire} jours depuis le passage précédent et que la colonie ait compté un jour au moins {population} colons (une partie plus ancienne est comptée au minimum). Un homme d’âge mûr arrive par le bord et rejoint aussitôt la colonie, bon tireur, capable de violence et de soins, avec une chance de {addiction} d’être dépendant, des vêtements gris sombre et un revolver de bonne qualité, des médicaments et des repas.',
+      values: [
+        code('delay', 'Délai avant l’arrivée', STRANGER_DELAY_TICKS, sim('stranger-in-black-state.ts', 'STRANGER_DELAY_TICKS'), 'ticks'),
+        code('refire', 'Écart minimal entre deux passages', days(STRANGER_REFIRE_TICKS), sim('stranger-in-black-state.ts', 'STRANGER_REFIRE_TICKS'), 'jours'),
+        code('population', 'Colons atteints un jour', STRANGER_MIN_GREATEST_POPULATION, sim('stranger-in-black-state.ts', 'STRANGER_MIN_GREATEST_POPULATION')),
+        pinned('addiction', 'Chance d’une dépendance chimique', 0.05, sim('starting-addictions-447.ts', 'generateStartingAddictions447'), "pawnKind==='Slave'||pawnKind==='StrangerInBlack'?.05"),
+      ],
+      fidelity: 'core', fidelityNote: 'Elsewhere constate à la fin de chaque pas qu’il n’y a plus personne debout, au lieu de réagir à chaque chute, mort ou enlèvement ; les repas sont répartis en piles de taille limitée.', notes: ['docs/development/homme-en-noir-20261213.md'], related: ['divers'],
+    }),
+    rule(S, {
       id: 'raids', title: 'Raids',
       text: 'Un raid achète ses membres avec ses points selon le coût de chaque genre, choisit une façon d’arriver et peut se regrouper avant l’assaut. Un raid pirate tire d’abord une composition, selon sa fréquence, parmi celles qui peuvent dépenser ses points ; les raids tribaux et étrangers ont leurs propres compositions. Chaque membre naît avec l’histoire, les compétences, les vêtements, l’arme, les médicaments et la qualité d’équipement de son genre dans le jeu de base, et parfois un implant. Les genres qui en portent emportent des drogues de combat et en prennent une pendant l’assaut, au plus une fois toutes les {drugHours} heures. Les embuscades, les raids des cartes temporaires et les défenseurs des sites suivent les mêmes compositions.',
       values: [code('drugHours', 'Écart entre deux drogues de combat', TAKE_EVERY_CORE_574 / CORE_HOUR, sim('raider-gear-574.ts', 'TAKE_EVERY_CORE_574'), 'heures')],
@@ -300,7 +325,7 @@ export const PRISON_DOMAIN: RuleDomain = {
       id: 'captifs', title: 'Nourriture et dépendances des captifs',
       text: 'Prisonniers, invités et personnes sauvages mangent aussi la nourriture interdite. Un captif offert par une quête naît dépendant {slave} fois sur un, une personne sauvage {wild} fois sur un, et un occupant de caisson ancien {ancient} fois sur un ; chacun porte alors de {dosesMin} à {dosesMax} doses de sa drogue. Quand son manque atteint {level} ou moins, un prisonnier ou une personne sauvage prend une dose : d’abord dans ses poches, sinon la plus proche qu’il peut atteindre, sans politique de drogues et sans tenir compte des marques d’interdiction.',
       values: [
-        pinned('slave', 'Chance d’un captif dépendant', 0.05, sim('starting-addictions-447.ts', 'generateStartingAddictions447'), "pawnKind==='Slave'?.05"),
+        pinned('slave', 'Chance d’un captif dépendant', 0.05, sim('starting-addictions-447.ts', 'generateStartingAddictions447'), "pawnKind==='Slave'||pawnKind==='StrangerInBlack'?.05"),
         pinned('wild', 'Chance d’une personne sauvage dépendante', 0.03, sim('starting-addictions-447.ts', 'generateStartingAddictions447'), "pawnKind==='WildMan'?.03"),
         pinned('ancient', 'Chance d’un occupant de caisson dépendant', 0.08, sim('starting-addictions-447.ts', 'generateStartingAddictions447'), "pawnKind==='AncientSoldier'?.08"),
         pinned('dosesMin', 'Doses au moins', 2, sim('starting-inventory-496.ts', 'drawStartingInventory496'), 'quantity:random.integer(2,6)'),
