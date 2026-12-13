@@ -38,6 +38,8 @@ import {TANTRUM_VARIANTS,isTantrumVariant,isTantrumsSchema,planTantrumVariant,ta
 import {chooseDrugBinge,isDrugBingesSchema,moodDrugBingeAdmission,moodDrugBingeWeight,type BingeCategory} from './drug-binges-mood.ts';
 import {addCatatonicBreakdown,catatonicBreakCanOccur} from './catatonic-breakdown.ts';
 import {reconcilePawnHealth} from './health.ts';
+import {maintainMaliciousBreak,maliciousAdmission,newMaliciousCrisis,processMaliciousBreak} from './malicious-breaks.ts';
+import {isMaliciousKind,isMaliciousSchema,type MaliciousKind} from './malicious-state.ts';
 
 /** Schema 347 tutorial (TutorSystem.TutorialMode): MentalBreakWorker.
  * BreakCanOccur and MentalStateHandler.TryStartMentalState refuse every
@@ -124,6 +126,14 @@ export function startCatatonicBreak(world:World,pawn:Pawn):boolean {
   reconcilePawnHealth(world,pawn);
   return true;
 }
+/** Jailbreaker and Slaughterer (malicious-breaks): the reason, no draw at start. */
+function startMaliciousBreak(world:World,pawn:Pawn,kind:MaliciousKind,admitted=false):boolean {
+  if(!isMaliciousSchema(world.schemaVersion)||moodFrozen(pawn))return false;
+  if(!admitted&&maliciousAdmission(world,pawn,kind)!==true)return false;
+  return commitBreak(world,pawn,newMaliciousCrisis(world,kind));
+}
+export const startJailbreaker=(world:World,pawn:Pawn):boolean=>startMaliciousBreak(world,pawn,'jailbreaker');
+export const startSlaughterer=(world:World,pawn:Pawn):boolean=>startMaliciousBreak(world,pawn,'slaughterer');
 export const startTantrum=(world:World,pawn:Pawn):boolean=>startAggressiveBreak(world,pawn,'tantrum');
 export const startBerserk=(world:World,pawn:Pawn):boolean=>startAggressiveBreak(world,pawn,'berserk');
 export const startMurderousRage=(world:World,pawn:Pawn):boolean=>startAggressiveBreak(world,pawn,'murderous-rage');
@@ -225,6 +235,7 @@ function updateMoodMentalBreak(world:World,pawn:Pawn,budget?:SearchBudget):void 
     if(pawn.state==='downed'||moodFrozen(pawn)&&!crisisKeptAsleep350(pawn)){finishMentalBreak(world,pawn);return;}
     if(m.crisis.kind==='berserk'&&m.crisis.scaria421)return;
     if(isMoodPoolCrisis350(m.crisis.kind)&&!maintainInsultingSpree350(world,pawn,budget))return;
+    if(isMaliciousKind(m.crisis.kind)&&!maintainMaliciousBreak(world,pawn,budget)){interruptDraftWork(world,pawn);return;}
     if((world.tick+pawn.id)%3===0) {
       m.crisis.age+=30;
       const rules=MENTAL_CRISIS_CATALOG[m.crisis.kind];
@@ -300,9 +311,10 @@ function updateMoodPoolBreak350(world:World,pawn:Pawn,level:number,budget?:Searc
       // Schema 368: Pyromaniac theOnlyAllowedMentalBreaks FireStartingSpree,
       // extreme: while it can occur, no other extreme break can.
       options.push({kind:'fire-starting-spree',weight:MENTAL_CRISIS_CATALOG['fire-starting-spree'].weight});
-    }else for(const kind of ['berserk','drug-binge','catatonic','murderous-rage'] as const){
-      // Core order: Berserk, Binging_DrugExtreme, Catatonic, MurderousRage
-      // (drug-binges-mood, catatonic-breakdown).
+    }else for(const kind of ['berserk','drug-binge','catatonic','jailbreaker','slaughterer','murderous-rage'] as const){
+      // Core order: Berserk, Binging_DrugExtreme, Catatonic, Jailbreaker,
+      // Slaughterer, MurderousRage (drug-binges-mood, catatonic-breakdown,
+      // malicious-breaks).
       if(kind==='drug-binge'){
         if(!binges||traitForbidsDrugBinge361(pawn))continue;
         const admission=moodDrugBingeAdmission(world,pawn,'hard',budget);if(admission===null)return;
@@ -310,6 +322,12 @@ function updateMoodPoolBreak350(world:World,pawn:Pawn,level:number,budget?:Searc
         continue;
       }
       if(kind==='catatonic'){if(binges&&catatonicBreakCanOccur(world,pawn))options.push({kind,weight:1});continue;}
+      if(kind==='jailbreaker'||kind==='slaughterer'){
+        if(!isMaliciousSchema(world.schemaVersion))continue;
+        const admitted=maliciousAdmission(world,pawn,kind,budget);if(admitted===null)return;
+        if(admitted)options.push({kind,weight:MENTAL_CRISIS_CATALOG[kind].weight});
+        continue;
+      }
       const admission=aggressiveCrisisAdmission(world,pawn,kind,budget);if(admission===null)return;
       if(admission)options.push({kind,admission,weight:MENTAL_CRISIS_CATALOG[kind].weight*(kind==='murderous-rage'?murderousRageWeight(admission.population):1)});
     }
@@ -322,6 +340,7 @@ function updateMoodPoolBreak350(world:World,pawn:Pawn,level:number,budget?:Searc
   else if(chosen.kind==='drug-binge'&&chosen.binge)startMoodDrugBinge(world,pawn,chosen.binge,budget,true);
   else if(chosen.kind==='drug-binge')startAlcoholBinge265(world,pawn,budget,true);
   else if(chosen.kind==='catatonic')startCatatonicBreak(world,pawn);
+  else if(isMaliciousKind(chosen.kind))startMaliciousBreak(world,pawn,chosen.kind,true);
   else if(isMoodPoolCrisis350(chosen.kind))startMoodPoolBreak350(world,pawn,chosen.kind,chosen.pool);
   else if(chosen.kind==='fire-starting-spree')startFireStartingSpree368(world,pawn);
   else startAggressiveBreak(world,pawn,chosen.kind as AggressiveCrisisKind,chosen.admission);
@@ -357,6 +376,8 @@ export function processMentalBreak(world:World,pawn:Pawn,context:NeedContext,can
     (crisis.withdrawalBinge398?processWithdrawalBinge398(world,pawn,context,crisis.withdrawalBinge398):processAutomaticAlcohol265(world,pawn,context))){
     crisis.target=null;return;
   }
+  // Jailbreaker and Slaughterer: their own job, else they wander.
+  if(isMaliciousKind(crisis.kind)&&!pawn.interruptedCargo&&processMaliciousBreak(world,pawn,context,candidatesReach))return;
   // Schema 350: a spree goes to insult its target; without one it wanders.
   if(isMoodPoolCrisis350(crisis.kind)&&!pawn.interruptedCargo&&processInsultingSpree350(world,pawn,context,candidatesReach))return;
   // Schema 368: the fire-starting spree's own jobs (fire-spree-368).

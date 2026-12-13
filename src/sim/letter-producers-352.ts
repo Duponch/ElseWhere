@@ -33,8 +33,8 @@ export function mentalBreakLetter352(world:World,pawn:Pawn,kind:MentalCrisisKind
     return;
   }
   // Schema 368: FireStartingSpree beginLetterDef ThreatSmall, as berserk.
-  // SadisticRage beginLetterDef ThreatSmall too.
-  journalLetter352(world,kind==='berserk'||kind==='murderous-rage'||kind==='fire-starting-spree'||kind==='sadistic-rage'?'threat-small':'negative',`${mentalCrisisLabel(kind)} : ${pawn.name}`,actors352([pawn.id]));
+  // SadisticRage, Jailbreaker and Slaughterer beginLetterDef ThreatSmall too.
+  journalLetter352(world,kind==='berserk'||kind==='murderous-rage'||kind==='fire-starting-spree'||kind==='sadistic-rage'||kind==='jailbreaker'||kind==='slaughterer'?'threat-small':'negative',`${mentalCrisisLabel(kind)} : ${pawn.name}`,actors352([pawn.id]));
 }
 
 /** Pawn_HealthTracker.NotifyPlayerOfKilled: a Death letter for a pawn of the

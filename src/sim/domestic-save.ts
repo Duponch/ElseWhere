@@ -91,7 +91,7 @@ function validSlaughterTask(w:World,p:Pawn,version:number,targets?:ReadonlySet<n
     ||raw.sourcePileId!==0||raw.carryPileId!==null||raw.quantity!==0||raw.step!==0
     ||!int(raw.progress,0,SLAUGHTER_WORK_TICKS-1)||raw.phase==='approach'&&raw.progress!==0)return false;
   const animal=w.wildlife?.animals.find(a=>a.id===raw.animalId);
-  if(!animal||!validDomesticOwner(w,animal,version)||!slaughterIntent(w,animal,version,targets)||animal.state==='dead'||animal.health?.death)return false;
+  if(!animal||!validDomesticOwner(w,animal,version)||!(p.mental?.crisis?.kind==='slaughterer'?!!animal.domestic:slaughterIntent(w,animal,version,targets))||animal.state==='dead'||animal.health?.death)return false;
   if(!slaughterHandlerAvailable(p)||p.prisoner||p.visitor||p.raid||p.podRescue||p.need||p.haul||p.cooking||p.hunting||p.research
     ||p.ward||p.feed||p.tend||p.surgery||p.rescue||p.animalRescue||p.equipmentTask||p.burial||p.cleaning||p.firefighting||p.jobId!==null
     ||p.melee||p.shooting?.order||p.tactics||p.trade||p.orbitalTrade||p.deepWork||p.recreation.task||p.animalCare||p.animalFeed
@@ -280,8 +280,10 @@ export function validateDomesticAnimals(w:World,version:number,readStructure?:Do
     for(const id of p.animalHandling?new Set(leadingClaimIds(p.animalHandling)):[task.animalId]){
       if(claimed.has(id))errors.push('Animal is reserved twice.');claimed.add(id);
     }
-    if(!isColonist(p)||p.prisoner||p.visitor||p.draft||p.mental?.crisis||p.interruptedCargo||p.need||p.haul||p.cooking||p.hunting||p.research||p.ward||p.feed||p.tend||p.rescue||p.animalRescue||p.equipmentTask||p.burial||p.cleaning||p.firefighting||p.jobId!==null||p.melee||p.flee||p.recreation.task||p.orders.active!==null||!['moving','working','idle'].includes(p.state)
-      ||p.animalFeed||h&&c||h&&p.priorities.handle===0&&!(version>=378&&p.animalHandling?.forced378===true)||c&&p.priorities.doctor===0)errors.push('Animal work conflicts with another activity.');
+    // A slaughterer's own slaughter job (malicious-breaks), work settings aside.
+    const mad=p.animalHandling?.kind==='slaughter'&&p.mental?.crisis?.kind==='slaughterer';
+    if(!isColonist(p)||p.prisoner||p.visitor||p.draft||p.mental?.crisis&&!mad||p.interruptedCargo||p.need||p.haul||p.cooking||p.hunting||p.research||p.ward||p.feed||p.tend||p.rescue||p.animalRescue||p.equipmentTask||p.burial||p.cleaning||p.firefighting||p.jobId!==null||p.melee||p.flee||p.recreation.task||p.orders.active!==null||!['moving','working','idle'].includes(p.state)
+      ||p.animalFeed||h&&c||h&&p.priorities.handle===0&&!(version>=378&&p.animalHandling?.forced378===true)&&!mad||c&&p.priorities.doctor===0)errors.push('Animal work conflicts with another activity.');
     if(trainingFood)continue;
     const a=w.wildlife!.animals.find(a=>a.id===task.animalId)!;
     if(p.animalHandling){

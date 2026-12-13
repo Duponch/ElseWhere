@@ -48,7 +48,7 @@ export function reconcileDomesticWork(world:World):void {
     const h=pawn.animalHandling;
     // Schema 556: medical care filters medicine only, so a « no care » animal
     // keeps its doctor for the ingredient-free Sterilize (WorkGiver_DoBill).
-    if(h?.kind==='slaughter'&&(!animal||!slaughterIntent(world,animal,world.schemaVersion,slaughterTargets)||!slaughterHandlerAvailable(pawn))){interruptWork(world,pawn);continue;}
+    if(h?.kind==='slaughter'&&(!animal||!(pawn.mental?.crisis?.kind==='slaughterer'?!!animal.domestic:slaughterIntent(world,animal,world.schemaVersion,slaughterTargets))||!slaughterHandlerAvailable(pawn))){interruptWork(world,pawn);continue;}
     // A later actor can close a diagonal flank or start a physical segment
     // after the handler's turn. Keep the intent, but never publish stale work.
     if(h?.kind==='slaughter'&&h.phase==='interact'&&animal

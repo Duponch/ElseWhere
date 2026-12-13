@@ -137,8 +137,9 @@ function retargetOrRecover350(w:World,p:Pawn,c:Extract<MentalCrisis,{kind:'targe
  return true;
 }
 /** MentalState.CanEndBeforeMaxDurationNow: a targeted spree recovers early
- * only after insulting its target once. */
-export const crisisCanEndEarly350=(c:MentalCrisis):boolean=>c.kind!=='targeted-insulting-spree'||c.insulted;
+ * only after insulting its target once, a slaughterer after one slaughter
+ * (MentalState_SlaughterThing, malicious-breaks). */
+export const crisisCanEndEarly350=(c:MentalCrisis):boolean=>(c.kind!=='targeted-insulting-spree'||c.insulted)&&(c.kind!=='slaughterer'||c.lastSlaughterCore!==null);
 /** Wander_Psychotic lacks recoverFromSleep: an ordinary sleep keeps it. */
 export const crisisKeptAsleep350=(p:Pawn):boolean=>p.mental?.crisis?.kind==='psychotic-wander'&&p.state==='sleeping'&&!p.medicalSleep&&pawnBody(p).canBeAwake;
 /** JobGiver_InsultingSpree and JobDriver_Insult: go to the target, wait 1 200

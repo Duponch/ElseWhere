@@ -1,4 +1,5 @@
 import {notifyAnimalKilledBy592} from './killed-my-583.ts';
+import {slaughteredByCrisis} from './malicious-state.ts';
 import {clearReleaseForSlaughter364} from './execute-release-364.ts';
 import {silenceSlaughterDeath584} from './letter-producers-352.ts';
 import {releaseAnimalThermalRefuge288} from './animal-thermal-refuge-288.ts';
@@ -38,12 +39,19 @@ export function slaughterContact(world:World,a:Cell,b:Cell):boolean {
 }
 
 export function slaughterHandlerAvailable(pawn:Pawn):boolean {
+  // A slaughterer's own job (malicious-breaks): JobGiver_SlaughterRandomAnimal
+  // reads no work setting; every other mental state forbids the work.
+  const crisis=pawn.mental?.crisis;
+  if(crisis)return crisis.kind==='slaughterer'&&isColonist(pawn)&&!pawn.draft&&!pawn.flee&&!pawn.burning&&!pawn.stun&&!pawn.interruptedCargo&&!medicalWorkRefusal(pawn)
+    &&pawnBody(pawn).capacities.moving>0&&pawnBody(pawn).capacities.manipulation>0;
   return isColonist(pawn)&&(workPriority(pawn,'handle')>0||pawn.animalHandling?.forced378===true&&!backgroundWorkRefusal(pawn,'handle'))&&!violentWorkRefusal(pawn)
     &&!pawn.draft&&!pawn.mental?.crisis&&!pawn.flee&&!pawn.burning&&!pawn.stun&&!pawn.interruptedCargo&&!medicalWorkRefusal(pawn)
     &&pawnBody(pawn).capacities.moving>0&&pawnBody(pawn).capacities.manipulation>0;
 }
-export function slaughterTargetAvailable(world:World,animal:WildAnimal,exceptPawn?:Pawn,targets?:ReadonlySet<number>):boolean {
-  return (!exceptPawn||allowedAreaAllows(world,exceptPawn,animal))&&slaughterIntent(world,animal,world.schemaVersion,targets)&&animal.state!=='dead'&&!animal.health?.death
+export function slaughterTargetAvailable(world:World,animal:WildAnimal,exceptPawn?:Pawn,targets?:ReadonlySet<number>,mad=exceptPawn?.mental?.crisis?.kind==='slaughterer'):boolean {
+  // The slaughterer's job ignores designations (job.ignoreDesignations): any
+  // animal of the colony; a mental state follows no allowed area.
+  return (mad?!!animal.domestic:(!exceptPawn||allowedAreaAllows(world,exceptPawn,animal))&&slaughterIntent(world,animal,world.schemaVersion,targets))&&animal.state!=='dead'&&!animal.health?.death
     &&!animal.manhunter&&!animal.burning&&!animal.flee&&!animal.threat&&!animal.retaliation&&!animal.strike&&!animal.stun
     &&!(animal.health?.foodPoisoning?.vomit||animal.health?.cryptosleepSickness?.vomit||animal.health?.toxicBuildup?.vomit||animal.health?.toxicBuildup?.vomitRequestedAt!==undefined)
     &&!animalClaimed(world,animal.id,exceptPawn?.id);
@@ -113,6 +121,8 @@ export function processSlaughter(world:World,pawn:Pawn,task:SlaughterTask,contex
   silenceSlaughterDeath584(world,animal,()=>reconcileAnimalHealth(world,animal));
   // Schema 592: ExecutionUtility keeps the slaughterer as the instigator.
   if(animal.state==='dead')notifyAnimalKilledBy592(world,animal,`pawn:${pawn.id}`);
+  // JobDriver_Slaughter: Notify_SlaughteredTarget for a slaughterer.
+  slaughteredByCrisis(world,pawn);
   // Local filth uses layers at the contact cell and spills only to its eight
   // neighbors. A refused deposit never blocks or reverses the clinical death.
   if(blood>0)addFilth(world,animal,'blood',blood);

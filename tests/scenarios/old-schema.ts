@@ -21,6 +21,7 @@ import {deserializeWorld,serializeWorld} from '../../src/sim/serialization.ts';
 import {SCHEMA_TANTRUMS} from '../../src/sim/tantrum-variants.ts';
 import {SCHEMA_BINGES_CATATONIA} from '../../src/sim/catatonic-state.ts';
 import {SCHEMA_GRUDGES} from '../../src/sim/grudge-rules.ts';
+import {SCHEMA_MALICIOUS} from '../../src/sim/malicious-state.ts';
 import {medicalStatus} from '../../src/sim/injury-state.ts';
 import {SCHEMA_VERSION,type World} from '../../src/sim/types.ts';
 import {captureHumanOwners} from '../../src/sim/human-owners.ts';
@@ -321,6 +322,15 @@ function strip(value:unknown,version:number):void {
   }
   // Grudges (grudges): HarmedMe and BotchedMySurgery opinion memories.
   if(version<SCHEMA_GRUDGES&&typeof o.rng==='number'&&Array.isArray(o.memories))o.memories=(o.memories as {kind?:unknown}[]).filter(m=>m?.kind!=='harmed-me'&&m?.kind!=='botched-my-surgery');
+  // Malicious breaks (malicious-breaks): a jailbreaker's or slaughterer's
+  // crisis, with the slaughterer's own slaughter job.
+  if(version<SCHEMA_MALICIOUS&&Array.isArray(o.pawns))for(const p of o.pawns as Record<string,unknown>[]){
+    const mental=p?.mental as {crisis?:{kind?:unknown}}|undefined,kind=mental?.crisis?.kind;
+    if(kind!=='jailbreaker'&&kind!=='slaughterer')continue;
+    delete mental!.crisis;p.path=[];
+    if(kind==='slaughterer'&&(p.animalHandling as {kind?:unknown}|undefined)?.kind==='slaughter')delete p.animalHandling;
+    if(p.state==='moving'||p.state==='working')p.state='idle';
+  }
   // Schema 574: Pawn_MindState's combat drug and harm clocks.
   if(version<574){delete o.harmAt574;delete o.combatDrugAt574;delete o.combatDrugIngest574;}
   // Schema 580: an imported Core quest's title and text on its Site or trade request.

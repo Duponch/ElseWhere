@@ -12,6 +12,7 @@ import { isTraitLinks362 } from './trait-links-362.ts';
 import { ERRORED_PATHER_WAIT_LOCAL_368,IGNITE_STANCE_MAX_CORE_368,isPyromaniac368 } from './pyromaniac-368.ts';
 import {bingeChemicals398,type BingeChemical398} from './withdrawal-binge-398.ts';
 import {SADISTIC_RAGE_MAX_HITS,isStructureTantrum,isTantrumVariant,isTantrumsSchema} from './tantrum-variants.ts';
+import {SLAUGHTER_MAX,isMaliciousKind,isMaliciousSchema} from './malicious-state.ts';
 
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const integer=(v:unknown,lo:number,hi=Number.MAX_SAFE_INTEGER):v is number=>Number.isSafeInteger(v)&&Number(v)>=lo&&Number(v)<=hi;
@@ -27,6 +28,7 @@ export function validMentalShape(value:unknown,version:number,tick:number,width:
   if(isMoodPoolCrisis350(c.kind)&&!isMoodPool350(version))return false;
   if(c.kind==='fire-starting-spree'&&!isPyromaniac368(version))return false;
   if(isTantrumVariant(c.kind)&&!isTantrumsSchema(version))return false;
+  if(isMaliciousKind(c.kind)&&!isMaliciousSchema(version))return false;
   const rules=MENTAL_CRISIS_CATALOG[c.kind as keyof typeof MENTAL_CRISIS_CATALOG];
   if(!integer(c.age,0,rules.maxCore+(c.kind==='murderous-rage'?19:-1))||c.age%30!==0||typeof c.waitUntil!=='number'||!Number.isFinite(c.waitUntil)||c.waitUntil<0||c.waitUntil>tick+(c.kind==='wander-own-room'?60:c.kind==='fire-starting-spree'?ERRORED_PATHER_WAIT_LOCAL_368:20.1)||!(c.target===null||object(c.target)&&keys(c.target,['x','z'])&&integer(c.target.x,0,width-1)&&integer(c.target.z,0,height-1)))return false;
   // Schema 362: a crisis not caused by mood carries `notMood362: true`.
@@ -58,6 +60,11 @@ export function validMentalShape(value:unknown,version:number,tick:number,width:
   if(c.kind==='insulting-spree')return keys(c,[...base,'insultTargetId','insulted','lastInsultCore','foundCore'])&&(c.insultTargetId===null||integer(c.insultTargetId,1))&&typeof c.insulted==='boolean'&&core(c.lastInsultCore)&&core(c.foundCore)
     &&(c.insultTargetId!==null||c.insulted===false&&c.foundCore===null);
   if(c.kind==='targeted-insulting-spree')return keys(c,[...base,'insultTargetId','insulted','lastInsultCore'])&&integer(c.insultTargetId,1)&&typeof c.insulted==='boolean'&&core(c.lastInsultCore);
+  // Malicious breaks (malicious-breaks): the slaughterer's last slaughter and
+  // count (the fourth ends it), the jailbreaker's prisoner between two jobs.
+  if(c.kind==='slaughterer')return keys(c,[...base,'lastSlaughterCore','slaughtered'])&&core(c.lastSlaughterCore)&&integer(c.slaughtered,0,SLAUGHTER_MAX-1)
+    &&(c.lastSlaughterCore===null)===(c.slaughtered===0);
+  if(c.kind==='jailbreaker')return keys(c,[...base,'prisonerId'])&&(c.prisonerId===null||integer(c.prisonerId,1));
   return keys(c,base);
 }
 export function validMeleeThreatShape(value:unknown,version:number,tick:number,coreNow297?:number):boolean {
@@ -79,6 +86,11 @@ export function validateMental(world:World,version:number):string[] {
     if((c.kind==='wander-own-room'||c.kind==='insulting-spree'||c.kind==='targeted-insulting-spree')&&(p.prisoner&&!isColonist(p)||p.visitor||p.podRescue||p.raid))errors.push('Invalid mood break owner.');
     if((c.kind==='insulting-spree'||c.kind==='targeted-insulting-spree')&&c.insultTargetId!==null&&(c.insultTargetId===p.id||!world.pawns.some(t=>t.id===c.insultTargetId)))errors.push('Invalid insult target.');
     if(c.kind==='drug-binge'&&(p.prisoner||p.visitor||p.podRescue||p.raid))errors.push('Invalid alcohol binge owner.');
+    // Jailbreaker and Slaughterer: colonistsOnly, prisonersCanDo false.
+    if(isMaliciousKind(c.kind)&&(p.prisoner||p.visitor||p.podRescue||p.raid||!isColonist(p)))errors.push('Invalid malicious break owner.');
+    if(c.kind==='jailbreaker'&&c.prisonerId!==null&&(c.prisonerId===p.id||c.prisonerId>=world.nextId))errors.push('Invalid jailbreak prisoner.');
+    // The slaughterer's own slaughter job keeps its route and working posture.
+    const slaughtering=c.kind==='slaughterer'&&p.animalHandling?.kind==='slaughter';
     // Schema 368: a pyromaniac colonist's spree (colonistsOnly, prisonersCanDo false); its target is a thing.
     if(c.kind==='fire-starting-spree'){
       if(p.prisoner||p.visitor||p.podRescue||p.raid||!p.traits?.includes('pyromaniac'))errors.push('Invalid fire-starting spree owner.');
@@ -95,14 +107,14 @@ export function validateMental(world:World,version:number):string[] {
       if(c.kind==='sadistic-rage'&&!human)errors.push('Sadistic rage requires a human victim.');
       if(c.kind==='murderous-rage'&&(world.wildlife?.animals.some(t=>t.id===c.targetId)||world.mechanoids?.some(t=>t.id===c.targetId)))errors.push('Murderous rage requires a human victim.');
     }
-    if(!(version>=87&&p.burning)&&!p.need&&p.path.length&&!(aggressive&&p.melee?.order?.auto==='mental')) {
+    if(!(version>=87&&p.burning)&&!p.need&&p.path.length&&!(aggressive&&p.melee?.order?.auto==='mental')&&!slaughtering) {
       const end=p.path.at(-1)!,target=version>=193&&p.bombRefuge?p.bombRefuge.target:c.target;
       if(!target||end.x!==target.x||end.z!==target.z)errors.push('Mental route has no matching destination.');
     }
     const meleeAllowed=version>=192&&p.melee&&(!p.melee.order||aggressive&&p.melee.order.auto==='mental');
     const shootingAllowed=version>=192&&p.shooting&&!p.shooting.order&&p.shooting.stance?.phase==='cooldown';
     if(p.state==='dead'||p.state==='downed'||p.draft||p.shooting&&!shootingAllowed||p.melee&&!meleeAllowed||p.flee||p.tactics||p.jobId!==null||p.haul||p.cooking||p.research||p.hunting||p.surgery||p.equipmentTask||p.ward||p.feed||p.tend||p.rescue||p.recreation.task||p.orders.active!==null||p.orders.queue.length||p.priorityWork)errors.push('Conflicting mental task.');
-    if(!p.need&&!['idle','moving','hungry',...(version>=87&&p.burning?['working']:[])].includes(p.state))errors.push('Invalid mental posture.');
+    if(!p.need&&!['idle','moving','hungry',...(version>=87&&p.burning||slaughtering?['working']:[])].includes(p.state))errors.push('Invalid mental posture.');
     if(aggressive&&p.need)errors.push('Aggressive crisis has an ordinary need job.');
   }
   return errors;

@@ -24,6 +24,8 @@ const descriptions:Readonly<Record<MentalCrisisKind,string>>={
   'targeted-tantrum':'Refuse les ordres et s’acharne sur un seul bâtiment de valeur jusqu’à le détruire ; la crise cesse avec lui.',
   'bedroom-tantrum':'Refuse les ordres et casse le mobilier, les murs et les portes de sa propre chambre.',
   'sadistic-rage':'Refuse les ordres et frappe à mains nues les prisonniers de la colonie ; sept coups mettent fin à la crise.',
+  jailbreaker:'Refuse les ordres et va pousser un prisonnier de la colonie à s’évader, puis se cache dans sa chambre.',
+  slaughterer:'Refuse les ordres et abat les animaux de la colonie, au plus un par heure et demie ; le quatrième met fin à la crise.',
 };
 export interface MentalTargetView {type:'pawn'|'animal'|'structure';id:number;cell:Cell;label:string}
 export interface MentalCrisisView {
@@ -48,6 +50,15 @@ export function mentalCrisisView(world:World,pawn:Pawn,structureLabel?:(structur
       if(animal)target={type:'animal',id:animal.id,cell:{x:animal.x,z:animal.z},label:`${animalSpecies(animal.species).label} ${animal.id}`};
     }
   }
+  // Malicious breaks: the prisoner to free, the animal being slaughtered.
+  if(kind==='jailbreaker'&&crisis.prisonerId!==null){
+    const person=world.pawns.find(p=>p.id===crisis.prisonerId);
+    if(person)target={type:'pawn',id:person.id,cell:{x:person.x,z:person.z},label:person.name};
+  }
+  if(kind==='slaughterer'&&pawn.animalHandling?.kind==='slaughter'){
+    const animal=world.wildlife?.animals.find(a=>a.id===pawn.animalHandling!.animalId);
+    if(animal)target={type:'animal',id:animal.id,cell:{x:animal.x,z:animal.z},label:`${animalSpecies(animal.species).label} ${animal.id}`};
+  }
   // Schema 368: the thing the spree means to set on fire, when a building.
   if(kind==='fire-starting-spree'&&crisis.igniteId!==null){
     const structure=structureById(world,crisis.igniteId);
@@ -59,7 +70,7 @@ export function mentalCrisisView(world:World,pawn:Pawn,structureLabel?:(structur
   if(target&&!knownCell256(world,target.cell.z*world.width+target.cell.x))target=undefined;
   const chemical=kind==='drug-binge'?crisis.withdrawalBinge398?.chemical:undefined;
   const description=chemical&&chemical!=='alcohol'?'Cherche cette substance indépendamment de sa politique de drogues et refuse les ordres.':descriptions[kind];
-  return {kind,label:mentalCrisisLabel(kind,chemical),symbol:aggressive||kind==='fire-starting-spree'?'!':'↝',description,activity,...target?{target}:{}};
+  return {kind,label:mentalCrisisLabel(kind,chemical),symbol:aggressive||kind==='fire-starting-spree'||kind==='slaughterer'||kind==='jailbreaker'?'!':'↝',description,activity,...target?{target}:{}};
 }
 
 export function mentalCrisisStatus(world:World,pawn:Pawn):string {
