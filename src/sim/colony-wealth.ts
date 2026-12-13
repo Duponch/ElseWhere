@@ -10,6 +10,8 @@ import { tradeCatalogueEntry } from './trade-catalogue.ts';
 import { isPlayerCasket271 } from './cryptosleep-state-271.ts';
 import { humanMarketValue, livingAnimalMarketValue } from './pawn-market-value.ts';
 import { isPawnWealthSchema } from './pawn-wealth-schema.ts';
+import { corpsePileMarketValue, retainedAnimalBodyMarketValue, retainedHumanBodyMarketValue } from './corpse-market-value.ts';
+import { pawnContentsLocation } from './human-corpses.ts';
 import type { ItemId } from './items.ts';
 import type { MaterialPile, Pawn, Structure, World } from './types.ts';
 
@@ -30,14 +32,20 @@ export interface ColonyWealth {
 }
 
 const colonyPawn = (p: Pawn | undefined): boolean => !!p && factionOf(p) === 'colony' && p.state !== 'dead' && !p.prisoner && !p.visitor;
+/** WealthWatcher.WealthItemsFilter walks into a Pawn of the player's faction,
+ * dead ones included: what a dead colonist still wears and carries counts while
+ * its body is on this map (on the ground, carried or in a grave). */
+const deadColonistOnMap = (w: World, p: Pawn | undefined): boolean => !!p && p.state === 'dead' && factionOf(p) === 'colony' && !p.prisoner && !p.visitor && pawnContentsLocation(w, p) !== null;
 
 /** The map's ground haulables count irrespective of their previous faction.
  * Contents held by a neutral trader or raider do not count. Construction
  * deliveries and grave contents remain physical piles and are counted once. */
-function pileOnPlayerMap(pile: MaterialPile, pawns: ReadonlyMap<number, Pawn>): boolean {
+function pileOnPlayerMap(w: World, pile: MaterialPile, pawns: ReadonlyMap<number, Pawn>): boolean {
   const owner = pile.owner;
   if (owner.type === 'ground' || owner.type === 'job' || owner.type === 'grave') return true;
-  return 'pawnId' in owner&&colonyPawn(pawns.get(owner.pawnId));
+  if (!('pawnId' in owner)) return false;
+  const pawn = pawns.get(owner.pawnId);
+  return colonyPawn(pawn) || deadColonistOnMap(w, pawn);
 }
 
 const MATERIAL_VALUE: Readonly<Partial<Record<ItemId, number>>> = Object.freeze({
@@ -82,9 +90,13 @@ function unfinishedIngredientValue(pile: MaterialPile): number | undefined {
   return undefined;
 }
 
-/** A pile's known MarketValue x stack count, or undefined when unpriced. */
-export function knownPileValue(pile: MaterialPile, version: number): number | undefined {
+/** A pile's known MarketValue x stack count, or undefined when unpriced. A
+ * corpse is priced at a tick, since its value ends when it stops being fresh
+ * (corpse-market-value.ts); without a tick it stays unpriced. */
+export function knownPileValue(pile: MaterialPile, version: number, tick?: number): number | undefined {
   if (pile.kind === 'chunk') return 0; // Core ChunkRockBase has no cost, work or MarketValue.
+  const corpse = tick === undefined ? undefined : corpsePileMarketValue(pile, tick);
+  if (corpse !== undefined) return corpse * pile.quantity;
   if (pile.kind === 'unfinished') return unfinishedIngredientValue(pile);
   // A known market value is independent of whether the visitor trades it.
   if (!tradeCatalogueEntry(pile.item, version)) return undefined;
@@ -110,13 +122,20 @@ export function colonyWealth(world: World): ColonyWealth {
   const fog327 = world.schemaVersion >= 327, player327 = world.worldFactions?.playerFactionId;
   const playerBuilding327 = (s: Structure): boolean => !fog327 || !Object.hasOwn(s,'factionId') || s.factionId === undefined || s.factionId !== null && s.factionId === player327;
   for (const piles of [world.piles,...held.map(owner=>owner.items)]) for (const pile of piles) {
-    if (!pileOnPlayerMap(pile,pawns)&&!animalHaulContents282(world,pile)) continue;
+    if (!pileOnPlayerMap(world,pile,pawns)&&!animalHaulContents282(world,pile)) continue;
     // Core WealthWatcher skips an item lying under the fog (schema 327).
     if (fog327 && pile.owner.type === 'ground' && world.tiles[pile.owner.z*world.width+pile.owner.x]?.fogged) continue;
-    const value = knownPileValue(pile, world.schemaVersion);
+    const value = knownPileValue(pile, world.schemaVersion, world.tick);
     if (value === undefined) unpricedPileIds.push(pile.id);
     else items += value;
   }
+  // A body that has not yet become its corpse pile is already Core's Corpse,
+  // a haulable item of any faction, unless it lies under the fog.
+  const visible = (x: number, z: number): boolean => !fog327 || !world.tiles[z*world.width+x]?.fogged;
+  for (const p of world.pawns) if (p.state === 'dead' && p.health?.death && p.body?.pileId === undefined && p.body?.lostAt === undefined && visible(p.x,p.z))
+    items += retainedHumanBodyMarketValue(world, p);
+  for (const a of world.wildlife?.animals ?? []) if (a.state === 'dead' && a.health?.death && visible(a.x,a.z))
+    items += retainedAnimalBodyMarketValue(world.tick, a);
   // Packed furniture is a physical item, not a second installed building.
   for (const packed of [world.packed,...held.map(owner=>owner.packed)]) for (const pack of packed) {
     const owner = pack.owner;

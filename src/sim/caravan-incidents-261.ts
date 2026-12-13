@@ -69,7 +69,7 @@ export function advanceCaravanIncidents261(root:CampaignState):boolean {
    }
    const eligibility=caravanFactionCandidates261(factions,mode,points);
    if(!eligibility.ok||!eligibility.choices.length){root.rng=random.rng;continue;}
-   const demand=incident==='demand'?captureCurrentDemand261(g,root.worldFactions.playerFactionId,root.schemaVersion):undefined;
+   const demand=incident==='demand'?captureCurrentDemand261(g,root.worldFactions.playerFactionId,root.schemaVersion,root.tick):undefined;
    if(demand&&!demand.ok){if(core592)root.rng=random.rng;continue;}
    if(!core592&&!caravanIncidentOccurs261(biome,incident,groupVisibility261(g),random)){root.rng=random.rng;continue;}
    // CanFire's native faction draw is distinct from GeneratePawns' selection.

@@ -43,7 +43,7 @@ La richesse d’une carte du joueur pour le conteur (`Map.PlayerWealthForStoryte
 
 ## Ce qui reste différent
 
-- La valeur d’un cadavre (viande, cuir, fraîcheur) reste absente : elle fera un lot à part. Elle manque aussi aux exigences contre une caravane qui porte des cadavres, et à la rançon d’un colon enlevé.
+- La valeur d’un cadavre (viande, cuir, fraîcheur) est arrivée le même jour, dans un lot à part : [valeur des cadavres](valeur-cadavres-20261213.md). La rançon d’un colon enlevé est arrivée le même jour : [demande de rançon](rancon-20261213.md) (schéma 604).
 - Les esclaves (×0,75) et les hôtes de quête n’existent pas dans Core sans extension.
 
 ## Vérification

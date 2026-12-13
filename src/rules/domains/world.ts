@@ -50,6 +50,8 @@ import { SHIP_COMPUTER_CONTENT_298, SHIP_SENSORS_CONTENT_298 } from '../../sim/s
 import { AVERAGE_SKILL_CURVE, BEAUTY_PRICE_FACTOR, HUMAN_BASE_MARKET_VALUE, HUMAN_LIFE_STAGE_PRICE_FACTORS, MIN_PAWN_PRICE_FACTOR, ROUND_TO_FIVE_OVER, TRAIT_PRICE_OFFSETS } from '../../sim/pawn-market-value.ts';
 import { TRAITS } from '../../sim/traits.ts';
 import { RANSOM_FEE_FACTOR_604, RANSOM_TIMEOUT_604 } from '../../sim/ransom-demand-state-604.ts';
+import { animalSpecies } from '../../sim/animal-species.ts';
+import { CORPSE_MAX_HIT_POINTS, CORPSE_MEAT_STAT_BASE, CORPSE_VALUE_FACTOR, MECH_BUTCHER_PRODUCTS, animalCorpseBaseMarketValue, finalizeCorpseMarketValue, humanCorpseBaseMarketValue, mechCorpseBaseMarketValue } from '../../sim/corpse-market-value.ts';
 import type { RaidRole } from '../../sim/raid-state.ts';
 import type { World } from '../../sim/types.ts';
 
@@ -100,7 +102,7 @@ export const RESEARCH_DOMAIN: RuleDomain = {
 const T = 'commerce';
 export const TRADE_DOMAIN: RuleDomain = {
   id: T, label: 'Commerce, factions et caravanes', coverage: 'partial',
-  missing: ['Stocks de chaque marchand', 'Demandes commerciales et pourparlers en détail', 'Fourrage des caravanes', 'Valeur marchande des cadavres', 'Cadavres humains emportés à la reformation au camp'],
+  missing: ['Stocks de chaque marchand', 'Demandes commerciales et pourparlers en détail', 'Fourrage des caravanes', 'Cadavres humains emportés à la reformation au camp'],
   summary: 'Prix, négociation, bonne volonté des factions, marchands ; formation, charge, vivres et cargaison des caravanes sur la planète.',
   rules: [
     rule(T, {
@@ -132,7 +134,21 @@ export const TRADE_DOMAIN: RuleDomain = {
         table('stades', 'Facteur du stade de vie', ['À partir de (années)', 'Facteur'], HUMAN_LIFE_STAGE_PRICE_FACTORS.map(s => [s.fromYears, s.factor]), sim('pawn-market-value.ts', 'HUMAN_LIFE_STAGE_PRICE_FACTORS')),
         table('traits', 'Traits qui changent le facteur', ['Trait', 'Écart'], Object.entries(TRAIT_PRICE_OFFSETS).map(([id, v]) => [(TRAITS as Readonly<Record<string, { label: string }>>)[id]?.label ?? id, v ?? 0]), sim('pawn-market-value.ts', 'TRAIT_PRICE_OFFSETS')),
       ],
-      fidelity: 'core', fidelityNote: 'La valeur d’un cadavre reste absente.', notes: ['docs/development/valeur-personnes-20261213.md'], related: ['prix', 'caravanes'],
+      fidelity: 'core', notes: ['docs/development/valeur-personnes-20261213.md'], related: ['prix', 'caravanes', 'valeur-cadavres'],
+    }),
+    rule(T, {
+      id: 'valeur-cadavres', title: 'Valeur d’un cadavre',
+      text: 'Un cadavre vaut {factor} fois ce que rapporterait sa boucherie selon sa race : la viande ({meat} par unité de taille, ou la quantité de la race), le cuir de la race et, pour un mécanoïde, ses pièces. La valeur suit ensuite les points de vie du cadavre, sur {hp}, et tombe à rien dès qu’il n’est plus frais ; un mécanoïde ne pourrit pas. Un cadavre frais compte dans la richesse de la carte, de toute faction, et dans celle d’une caravane qui le porte ; les affaires d’un colon mort comptent tant que son corps est sur la carte.',
+      values: [
+        code('factor', 'Part de la boucherie', CORPSE_VALUE_FACTOR, sim('corpse-market-value.ts', 'CORPSE_VALUE_FACTOR')),
+        code('meat', 'Viande par unité de taille', CORPSE_MEAT_STAT_BASE, sim('corpse-market-value.ts', 'CORPSE_MEAT_STAT_BASE')),
+        code('hp', 'Points de vie d’un cadavre', CORPSE_MAX_HIT_POINTS, sim('corpse-market-value.ts', 'CORPSE_MAX_HIT_POINTS')),
+      ],
+      tables: [table('valeur-cadavres', 'Valeur d’un cadavre frais et intact', ['Cadavre', 'Valeur'],
+        ([[itemLabel('human-corpse'), humanCorpseBaseMarketValue()], ...(['cow', 'muffalo', 'hare', 'thrumbo', 'megaspider'] as const).map(id => [itemLabel(animalSpecies(id).corpseItem), animalCorpseBaseMarketValue(id)]),
+          ...(Object.keys(MECH_BUTCHER_PRODUCTS) as (keyof typeof MECH_BUTCHER_PRODUCTS)[]).map(kind => [itemLabel(`${kind}-corpse`), mechCorpseBaseMarketValue(kind)])] as [string, number][])
+          .map(([label, value]) => [label, finalizeCorpseMarketValue(value, 0, true)]), sim('corpse-market-value.ts', 'corpsePileMarketValue'))],
+      fidelity: 'core', fidelityNote: 'Une exigence contre une caravane peut viser un cadavre, mais pas encore les affaires du mort qu’il contient.', notes: ['docs/development/valeur-cadavres-20261213.md'], related: ['valeur-personnes', 'caravanes-cargaison'],
     }),
     rule(T, {
       id: 'factions', title: 'Factions et bonne volonté',
@@ -194,7 +210,7 @@ export const TRADE_DOMAIN: RuleDomain = {
         pinned('prosthesis', 'Part de la masse d’une prothèse', 0.9, sim('caravan-human-corpse-mass-595.ts', 'humanCorpseBodyGrams595'), 'Math.fround(Math.fround(mass/1000)*.9)'),
       ],
       sources: [sim('caravan-objects-587.ts', 'caravanObjectPile587'), sim('caravan-human-corpses-595.ts', 'releaseHumanCorpses595')],
-      fidelity: 'core', fidelityNote: 'Cadavres d’animaux, carcasses et objets inachevés depuis le schéma 587, cadavres humains depuis le schéma 595. Les cadavres n’ont pas encore de valeur marchande : aucune exigence ne vise une caravane qui en porte.',
+      fidelity: 'core', fidelityNote: 'Cadavres d’animaux, carcasses et objets inachevés depuis le schéma 587, cadavres humains depuis le schéma 595 ; un cadavre frais compte dans la richesse de la caravane et peut être exigé.',
       notes: ['docs/development/caravanes-objets-587-20261212.md', 'docs/development/caravanes-cadavres-humains-595-20261213.md'], related: ['caravanes'],
     }),
   ],

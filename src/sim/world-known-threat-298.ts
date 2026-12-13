@@ -5,6 +5,7 @@ import {effectiveCore297} from './core-phase-297.ts';
 import {isPlayerCasket271} from './cryptosleep-state-271.ts';
 import {captureShipCasketHumans277,captureShipCasketAnimals277} from './ship-casket-state-277.ts';
 import {pileMarketValue} from './trade-prices.ts';
+import {corpsePileMarketValue} from './corpse-market-value.ts';
 import {structureRoomMarketValue} from './room-market-value.ts';
 import {humanMarketValue,livingAnimalMarketValue} from './pawn-market-value.ts';
 import {summaryHealthPercent,type WeightedWorldThreatInput298} from './threat-points.ts';
@@ -78,7 +79,8 @@ export function captureKnownWorldThreat298(payer:World):KnownWorldThreatCapture2
  };
  const pileValue=(p:MaterialPile)=>{
   if(pileIds.has(p.id)||humanIds.has(p.id)||animalIds.has(p.id)||packedIds.has(p.id))throw Error('Une possession possède deux propriétaires World.');pileIds.add(p.id);
-  const unit=p.kind==='chunk'?0:p.kind==='unfinished'?undefined:pileMarketValue(p,Number(root.schemaVersion));
+  // A corpse is worth its MarketValue while fresh (corpse-market-value.ts).
+  const unit=p.kind==='chunk'?0:p.kind==='unfinished'?undefined:corpsePileMarketValue(p,tick)??pileMarketValue(p,Number(root.schemaVersion));
   if(unit===undefined){unpricedPiles.add(p.id);return 0;}return unit*p.quantity;
  };
  const packedValue=(p:PackedFurniture)=>{

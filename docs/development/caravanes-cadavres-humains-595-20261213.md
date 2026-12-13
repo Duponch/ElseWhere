@@ -48,7 +48,7 @@ Suite du reste laissé par les [notes 587](caravanes-objets-587-20261212.md) et 
 ## Ce qui reste différent de Core
 
 - **Repas désespérés en route.** Corrigé au [schéma 605](caravanes-cadavres-humains-repas-20261213.md) : un membre affamé ou une bête qui mange les cadavres mange le corps une partie à la fois, avec les pensées de Core ; le torse mangé détruit le corps et ses affaires, et le mort reste un dossier de perte de la caravane. Le même lot corrige la validation d’un corps porté entamé après la mort.
-- **Valeur marchande des cadavres.** Elsewhere ne donne de valeur marchande à aucun cadavre. Core donne 0,6 × les produits de boucherie de la race, et rien quand le cadavre n’est plus frais.
+- **Valeur marchande des cadavres.** Elsewhere ne donne de valeur marchande à aucun cadavre. Core donne 0,6 × les produits de boucherie de la race, et rien quand le cadavre n’est plus frais. Corrigé le même jour par le lot de la [valeur des cadavres](valeur-cadavres-20261213.md).
   - Conséquence : une caravane qui porte un cadavre, d’animal depuis 587 ou humain depuis 595, ne reçoit jamais d’exigence de rançon, car la capture de la demande refuse un bien sans prix.
   - Ses cadavres ne comptent pas non plus dans la richesse qui fixe les points de menace (lot 592).
   - C’est un écart antérieur, signalé ici parce que le lot l’étend aux corps humains.

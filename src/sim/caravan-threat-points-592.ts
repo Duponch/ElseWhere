@@ -34,10 +34,11 @@ export const caravanThreatPoints592On=(root:CampaignState):boolean=>Number(root.
 /** Verse Rand.Range(float min, float max): Value x (max - min) + min, in float. */
 const range=(random:{rng:number},min:number,max:number):number=>f(f(f(healthRandom(random))*f(f(max)-f(min)))+f(min));
 
-/** Caravan.PlayerWealthForStoryteller. */
-export function caravanWealthForStoryteller592(g:AwayGroup,version:number):number {
+/** Caravan.PlayerWealthForStoryteller: the MarketValue of what each member
+ * carries (a corpse while it is fresh, at this tick) and of the player's pawns. */
+export function caravanWealthForStoryteller592(g:AwayGroup,version:number,tick?:number):number {
  let sum=0;
- for(const pile of g.items){const value=knownPileValue(pile,version);if(value!==undefined)sum+=value;}
+ for(const pile of g.items){const value=knownPileValue(pile,version,tick);if(value!==undefined)sum+=value;}
  for(const p of g.members)if(isColonist(p)&&!p.prisoner&&p.state!=='dead'&&!p.health?.death)sum+=humanMarketValue(p);
  for(const a of g.animalOwners?.members??[])sum+=livingAnimalMarketValue(a)??0;
  for(const pack of g.packed??[]){
@@ -57,7 +58,7 @@ export function caravanThreatPointsDetail592(root:CampaignState,g:AwayGroup,rand
  const randomFactor=range(random,.7,.9);
  // Core's adaptation is global; Elsewhere keeps it on the home map.
  const economy='economy'in root?root.economy:undefined;
- return computeThreatPoints({timeFactorWholeDays:true,animalPoints:animals,randomFactor,knownWealth:caravanWealthForStoryteller592(g,version),freeColonists:people.length,
+ return computeThreatPoints({timeFactorWholeDays:true,animalPoints:animals,randomFactor,knownWealth:caravanWealthForStoryteller592(g,version,root.tick),freeColonists:people.length,
   colonistHealthSum:people.reduce((n,p)=>n+(p.health?summaryHealthPercent(p.health):1),0),elapsedDays:root.tick/6000,adaptationDays:economy?.adaptationDays??0,
   seedBucket:Math.floor(root.tick/250),difficulty:threatModifiers382(root)});
 }
