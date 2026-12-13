@@ -29,6 +29,10 @@ import type { RecreationKind } from '../../sim/recreation-rules.ts';
 import { LAY_DOWN_OVERRIDE_CORE_467, NEED_INTERVAL_CORE_467 } from '../../sim/map-need-cadence-467.ts';
 import { KILLED_MY_PER_KIND_583, KILLED_MY_PER_OTHER_583, KILLED_MY_RULES_583, KILLED_MY_STACK_583 } from '../../sim/killed-my-rules-583.ts';
 import { KIND_AGE_591 } from '../../sim/core-kind-age-591.ts';
+import { SADISTIC_RAGE_MAX_HITS, TARGETED_TANTRUM_MIN_VALUE } from '../../sim/tantrum-variants.ts';
+import { CATATONIC_MAX_CORE, CATATONIC_MIN_CORE } from '../../sim/catatonic-state.ts';
+import { SLAUGHTER_MAX, SLAUGHTER_PAUSE_CORE } from '../../sim/malicious-state.ts';
+import { GRUDGE_RULES } from '../../sim/grudge-rules.ts';
 
 /** Skill names as the game shows them (ids come from BACKGROUND_SKILL_IDS). */
 export const SKILL_LABELS: Readonly<Record<typeof BACKGROUND_SKILL_IDS[number], string>> = Object.freeze({
@@ -254,7 +258,7 @@ const thoughtRows = (group: string, list: readonly { label: string; offset: numb
   list.map(t => [group, t.label, signed(t.offset), t.description]);
 export const MOOD_DOMAIN: RuleDomain = {
   id: M, label: 'Humeur, pensées et crises', coverage: 'partial',
-  missing: ['Pensées sociales et d’opinion autres que « a tué mon… »', 'Pensées de chaque trait', 'Détail des crises une par une'],
+  missing: ['Retour à l’état sauvage, abandon de la colonie et obsession des cadavres', 'Pensées « un prisonnier s’est évadé » et « a été emprisonné »', 'Pensées de chaque trait', 'Détail des crises une par une'],
   summary: 'L’humeur suit la somme des pensées ; sous les seuils de rupture, une crise peut éclater ; tuer un proche laisse une rancune durable.',
   rules: [
     rule(M, {
@@ -326,6 +330,44 @@ export const MOOD_DOMAIN: RuleDomain = {
       tables: [table('crises', 'Crises mentales', ['Crise', 'Intensité', 'Poids', 'Durée (jours du jeu de base)', 'Délai moyen de guérison (jours)'],
         Object.values(MENTAL_CRISIS_CATALOG).map(c => [c.label, ['mineure', 'majeure', 'extrême'][c.intensity] ?? `${c.intensity}`, c.weight, `${formatNumber(c.minCore / 60000)} à ${formatNumber(c.maxCore / 60000)}`, c.recoveryMtb]), sim('mental-catalog.ts', 'MENTAL_CRISIS_CATALOG'))],
       fidelity: 'core', notes: ['docs/development/mental-break.md', 'docs/gameplay/mood-pool-v350.md'], related: ['base', 'competences.traits'],
+    }),
+    rule(M, {
+      id: 'destructions', title: 'Destruction ciblée, dans sa chambre et rage sadique',
+      text: 'Une crise de destruction ciblée vise une chose d’au moins {min} de valeur (valeur fois quantité), tirée au hasard pondéré par cette valeur, jusqu’à la détruire. Une crise de destruction dans sa chambre n’éclate que si le lit du colon est dans une pièce fermée qui contient une chose destructible : elle vise ce que la pièce contient et ce qui la borde, murs et porte compris. Une rage sadique frappe les prisonniers debout de la colonie avec les coups du corps (poings, dents, tête), jamais l’arme tenue, et cesse après {hits} attaques. Une crise de destruction redonne un coup dès que le précédent finit.',
+      values: [
+        code('min', 'Valeur minimale d’une cible', TARGETED_TANTRUM_MIN_VALUE, sim('tantrum-variants.ts', 'TARGETED_TANTRUM_MIN_VALUE')),
+        code('hits', 'Attaques d’une rage sadique', SADISTIC_RAGE_MAX_HITS, sim('tantrum-variants.ts', 'SADISTIC_RAGE_MAX_HITS')),
+      ],
+      fidelity: 'core', fidelityNote: 'Les objets au sol de grande valeur ne sont pas encore visés ; la cible d’une destruction ciblée est revérifiée périodiquement plutôt qu’à chaque tic.', notes: ['docs/development/crises-destruction-variantes-20261213.md'], related: ['ruptures'],
+    }),
+    rule(M, {
+      id: 'frenesies', title: 'Frénésies de drogue et catatonie',
+      text: 'Une frénésie de drogue vise une drogue de la carte, hors du brouillard, sous un toit ou à courte distance, et atteignable ; jamais le luciférium. La frénésie majeure prend une drogue douce, l’extrême une drogue dure, ou une douce à défaut. Son poids grandit avec chaque dépendance dont la drogue est atteignable et avec l’attirance pour les drogues ; l’abstinent n’en a pas. La catatonie couche le colon presque inconscient pendant {min} à {max} jours du jeu de base, puis lui donne la catharsis.',
+      values: [
+        code('min', 'Durée minimale de la catatonie', CATATONIC_MIN_CORE / 60000, sim('catatonic-state.ts', 'CATATONIC_MIN_CORE'), 'jours'),
+        code('max', 'Durée maximale de la catatonie', CATATONIC_MAX_CORE / 60000, sim('catatonic-state.ts', 'CATATONIC_MAX_CORE'), 'jours'),
+      ],
+      fidelity: 'core', fidelityNote: 'Les dépendances sont parcourues dans l’ordre des drogues de Core, non dans l’ordre où le colon les a contractées.', notes: ['docs/development/frenesies-drogue-catatonie-20261213.md'], related: ['ruptures'],
+    }),
+    rule(M, {
+      id: 'rancunes', title: 'Rancunes',
+      text: 'Un coup de violence extérieure non arrêté par un bouclier laisse à la victime le souvenir « m’a blessé » contre un auteur humain qui n’est pas son ennemi, ou de sa faction pendant un état mental ; un nouveau coup du même auteur le remplace. Le patient qui survit à un échec d’opération garde « a raté mon opération » contre le chirurgien. Un prisonnier a {prisoner} d’opinion envers chaque membre de la faction qui le détient, et toute personne a {disfigured} envers une connaissance défigurée (œil, oreille, nez, mâchoire ou langue blessés ou perdus sans prothèse), sauf si elle est aveugle, bienveillante ou ascète.',
+      values: [
+        pinned('prisoner', 'Opinion du prisonnier envers ses geôliers', -25, sim('trait-opinions-361.ts', 'traitOpinionCauses361'), "cause('holding-me-prisoner',-25"),
+        pinned('disfigured', 'Opinion envers une personne défigurée', -15, sim('trait-opinions-361.ts', 'traitOpinionCauses361'), "cause('disfigured',-15"),
+      ],
+      tables: [table('rancunes', 'Souvenirs de rancune', ['Souvenir', 'Opinion', 'Durée (jours)'],
+        Object.values(GRUDGE_RULES).map(r => [r.label, signed(r.offset), r.days]), sim('grudge-rules.ts', 'GRUDGE_RULES'))],
+      fidelity: 'core', fidelityNote: 'Un coup mortel ne laisse pas de souvenir au mort ; les pensées des idéologies sont absentes.', notes: ['docs/development/rancunes-opinion-20261213.md'], related: ['meurtre'],
+    }),
+    rule(M, {
+      id: 'crises-malveillantes', title: 'Incitation à l’évasion et crise d’abattage',
+      text: 'L’incitation à l’évasion n’éclate que s’il y a un prisonnier éveillé, debout et accessible : le colon va lui parler, la révolte part de ce prisonnier, puis la crise devient sans lettre une retraite dans sa chambre, sinon une errance triste. La crise d’abattage n’éclate que s’il y a un animal de la colonie accessible : le colon en abat un au hasard, sans désignation, attend {pause} tics du jeu de base avant le suivant, et la crise cesse au bout de {max} animaux ou quand il n’en reste plus. Les prisonniers en révolte ignorent un colon en incitation à l’évasion, en frénésie alimentaire, en errance triste ou retiré dans sa chambre.',
+      values: [
+        code('pause', 'Attente entre deux abattages', SLAUGHTER_PAUSE_CORE, sim('malicious-state.ts', 'SLAUGHTER_PAUSE_CORE'), 'tics du jeu de base'),
+        code('max', 'Animaux abattus au plus', SLAUGHTER_MAX, sim('malicious-state.ts', 'SLAUGHTER_MAX')),
+      ],
+      fidelity: 'core', fidelityNote: 'L’échange n’apparaît ni dans le journal des interactions ni en bulle.', notes: ['docs/development/crises-malveillantes-20261213.md'], related: ['ruptures', 'prisonniers.evasion'],
     }),
     rule(M, {
       id: 'inspirations', title: 'Inspirations',
