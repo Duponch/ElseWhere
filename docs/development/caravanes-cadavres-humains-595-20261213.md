@@ -47,14 +47,12 @@ Suite du reste laissé par les [notes 587](caravanes-objets-587-20261212.md) et 
 
 ## Ce qui reste différent de Core
 
-- **Repas désespérés en route.** Un colon affamé ou une bête carnivore ne mangent pas encore un cadavre humain porté : en 590, seuls les cadavres d’animaux se mangent en caravane.
-  - Il manque donc les pensées « A mangé un cadavre » et « A mangé de la chair humaine crue » en caravane.
-  - La difficulté : la dernière bouchée (le torse) détruit le corps et doit laisser un dossier de corps perdu hors carte, que la caravane ne sait pas encore tenir.
+- **Repas désespérés en route.** Corrigé au [schéma 605](caravanes-cadavres-humains-repas-20261213.md) : un membre affamé ou une bête qui mange les cadavres mange le corps une partie à la fois, avec les pensées de Core ; le torse mangé détruit le corps et ses affaires, et le mort reste un dossier de perte de la caravane. Le même lot corrige la validation d’un corps porté entamé après la mort.
 - **Valeur marchande des cadavres.** Elsewhere ne donne de valeur marchande à aucun cadavre. Core donne 0,6 × les produits de boucherie de la race, et rien quand le cadavre n’est plus frais.
   - Conséquence : une caravane qui porte un cadavre, d’animal depuis 587 ou humain depuis 595, ne reçoit jamais d’exigence de rançon, car la capture de la demande refuse un bien sans prix.
   - Ses cadavres ne comptent pas non plus dans la richesse qui fixe les points de menace (lot 592).
   - C’est un écart antérieur, signalé ici parce que le lot l’étend aux corps humains.
-- **Reformer une caravane depuis un camp** (`group-reform-260`) ne propose pas encore les cadavres humains de la carte.
+- **Reformer une caravane depuis un camp** (`group-reform-260`) ne propose pas encore les cadavres humains de la carte : la transaction scellée de la reformation ne sait pas encore attacher le mort à sa pile ni lire sa masse avec la carte (détail dans la [note 605](caravanes-cadavres-humains-repas-20261213.md)).
 - **Une bête de bât morte en route** reste un dossier de perte animale, sans cadavre dans la caravane.
 - **Panneau des colons indisponibles.** Il ne lit aucun bien, par contrat (`everyHumanPawnOwner`). Un colon mort porté par une caravane n’y figure donc pas parmi les morts, alors qu’un mort resté en dossier de perte y figure.
 

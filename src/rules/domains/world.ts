@@ -49,6 +49,7 @@ import { SHIP_CASKET_CONTENT_277 } from '../../sim/ship-casket-content-277.ts';
 import { SHIP_COMPUTER_CONTENT_298, SHIP_SENSORS_CONTENT_298 } from '../../sim/ship-computer-sensors-content-298.ts';
 import { AVERAGE_SKILL_CURVE, BEAUTY_PRICE_FACTOR, HUMAN_BASE_MARKET_VALUE, HUMAN_LIFE_STAGE_PRICE_FACTORS, MIN_PAWN_PRICE_FACTOR, ROUND_TO_FIVE_OVER, TRAIT_PRICE_OFFSETS } from '../../sim/pawn-market-value.ts';
 import { TRAITS } from '../../sim/traits.ts';
+import { RANSOM_FEE_FACTOR_604, RANSOM_TIMEOUT_604 } from '../../sim/ransom-demand-state-604.ts';
 import type { RaidRole } from '../../sim/raid-state.ts';
 import type { World } from '../../sim/types.ts';
 
@@ -99,7 +100,7 @@ export const RESEARCH_DOMAIN: RuleDomain = {
 const T = 'commerce';
 export const TRADE_DOMAIN: RuleDomain = {
   id: T, label: 'Commerce, factions et caravanes', coverage: 'partial',
-  missing: ['Stocks de chaque marchand', 'Demandes commerciales et pourparlers en détail', 'Fourrage des caravanes', 'Valeur marchande des cadavres et repas de cadavres humains en route'],
+  missing: ['Stocks de chaque marchand', 'Demandes commerciales et pourparlers en détail', 'Fourrage des caravanes', 'Valeur marchande des cadavres', 'Cadavres humains emportés à la reformation au camp'],
   summary: 'Prix, négociation, bonne volonté des factions, marchands ; formation, charge, vivres et cargaison des caravanes sur la planète.',
   rules: [
     rule(T, {
@@ -180,10 +181,10 @@ export const TRADE_DOMAIN: RuleDomain = {
     }),
     rule(T, {
       id: 'caravanes-vivres', title: 'Vivres et drogues en caravane',
-      text: 'En route, un membre affamé mange d’abord ce qu’il préfère, puis ce qui pourrira le plus tôt. Œufs et chocolat comptent comme vivres ; l’ambroisie, la bière, le houblon, les feuilles de fumeuse et de psychoïde ne sont jamais mangés comme vivres. Les bêtes préfèrent croquettes et foin, puis les aliments crus, puis, si elles mangent la chair, les cadavres frais transportés ; les repas viennent en dernier. Un colon affamé peut aussi manger un cadavre frais, aux conditions de la carte. Une caravane emporte toutes les drogues : un membre dépendant prend sa dose quand le manque arrive, puis chacun suit l’emploi du temps de sa politique de drogues.',
-      sources: [sim('caravan-food-585.ts', 'bestCaravanFood585'), sim('caravan-food-585.ts', 'caravanNeverFood584'), sim('caravan-corpse-food-590.ts', 'caravanAnimalFoodScore590'), sim('caravan-drugs-584.ts', 'takeCaravanDrugs584')],
-      fidelity: 'core', fidelityNote: 'Drogues depuis le schéma 584, choix du repas depuis le schéma 585, cadavres mangés en route depuis le schéma 590. Un cadavre humain n’est pas encore mangé en route.',
-      notes: ['docs/development/caravanes-core-584-20261212.md', 'docs/development/caravanes-nourriture-585-20261212.md', 'docs/development/caravanes-masse-cadavres-590-20261213.md'], related: ['caravanes', 'nourriture.cadavres'],
+      text: 'En route, un membre affamé mange d’abord ce qu’il préfère, puis ce qui pourrira le plus tôt. Œufs et chocolat comptent comme vivres ; l’ambroisie, la bière, le houblon, les feuilles de fumeuse et de psychoïde ne sont jamais mangés comme vivres. Les bêtes préfèrent croquettes et foin, puis les aliments crus, puis, si elles mangent la chair, les cadavres frais transportés, humains compris ; les repas viennent en dernier. Un colon affamé peut aussi manger un cadavre frais, humain compris, aux conditions de la carte : une partie du corps par repas, ce qui allège la caravane ; quand le torse est mangé, le cadavre disparaît avec ce que portait le mort. Une caravane emporte toutes les drogues : un membre dépendant prend sa dose quand le manque arrive, puis chacun suit l’emploi du temps de sa politique de drogues.',
+      sources: [sim('caravan-food-585.ts', 'bestCaravanFood585'), sim('caravan-food-585.ts', 'caravanNeverFood584'), sim('caravan-corpse-food-590.ts', 'caravanAnimalFoodScore590'), sim('caravan-drugs-584.ts', 'takeCaravanDrugs584'), sim('caravan-human-corpse-meals-605.ts', 'commitCaravanHumanCorpseBite605')],
+      fidelity: 'core', fidelityNote: 'Drogues depuis le schéma 584, choix du repas depuis le schéma 585, cadavres mangés en route depuis le schéma 590, cadavres humains depuis le schéma 605.',
+      notes: ['docs/development/caravanes-core-584-20261212.md', 'docs/development/caravanes-nourriture-585-20261212.md', 'docs/development/caravanes-masse-cadavres-590-20261213.md', 'docs/development/caravanes-cadavres-humains-repas-20261213.md'], related: ['caravanes', 'nourriture.cadavres'],
     }),
     rule(T, {
       id: 'caravanes-cargaison', title: 'Cadavres et objets inachevés en caravane',
@@ -269,6 +270,17 @@ export const STORYTELLER_DOMAIN: RuleDomain = {
         pinned('addiction', 'Chance d’une dépendance chimique', 0.05, sim('starting-addictions-447.ts', 'generateStartingAddictions447'), "pawnKind==='Slave'||pawnKind==='StrangerInBlack'?.05"),
       ],
       fidelity: 'core', fidelityNote: 'Elsewhere constate à la fin de chaque pas qu’il n’y a plus personne debout, au lieu de réagir à chaque chute, mort ou enlèvement ; les repas sont répartis en piles de taille limitée.', notes: ['docs/development/homme-en-noir-20261213.md'], related: ['divers'],
+    }),
+    rule(S, {
+      id: 'demande-rancon', title: 'Demande de rançon',
+      text: 'Quand une faction détient un colon enlevé et que la colonie a une console de communication alimentée, le tirage des incidents divers peut envoyer une demande de rançon (poids {weight}). La faction réclame la valeur marchande du colon multipliée par un facteur tiré entre {min} et {max}, tronquée. La lettre attend {timeout} jour. Accepter exige cette somme en argent près d’une balise commerciale alimentée : l’argent part et le colon revient avec ses affaires, à pied par le bord si la faction est d’un niveau technologique inférieur à l’industriel, sinon à côté de la balise ; les souvenirs « colon perdu » à son sujet s’effacent. Refuser laisse le colon à la faction ; la lettre se retire aussi d’elle-même si la faction cesse de le détenir.',
+      values: [
+        pinned('weight', 'Poids du ticket', 2, sim('cassandra-misc.ts', 'miscLotteryRows329'), "id:'ransom-demand',weight:2"),
+        code('min', 'Facteur minimal', RANSOM_FEE_FACTOR_604[0], sim('ransom-demand-state-604.ts', 'RANSOM_FEE_FACTOR_604')),
+        code('max', 'Facteur maximal', RANSOM_FEE_FACTOR_604[1], sim('ransom-demand-state-604.ts', 'RANSOM_FEE_FACTOR_604')),
+        code('timeout', 'Délai de réponse', days(RANSOM_TIMEOUT_604), sim('ransom-demand-state-604.ts', 'RANSOM_TIMEOUT_604'), 'jours'),
+      ],
+      fidelity: 'core', fidelityNote: 'Le colon d’une faction industrielle ou plus avancée apparaît tout de suite à côté de la balise, sans capsule ni chute ; l’argent part dans l’ordre des piles d’Elsewhere et l’argent réservé par un transport n’est ni compté ni lancé ; les tirages suivent le flux du tirage divers.', notes: ['docs/development/rancon-20261213.md'], related: ['divers', 'homme-en-noir'],
     }),
     rule(S, {
       id: 'quete-gisement', title: 'Quête du gisement minéral',
