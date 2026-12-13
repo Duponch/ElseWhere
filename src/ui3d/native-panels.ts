@@ -19,6 +19,7 @@ import type {NativeUiState,NativeUiActions,NativePage,NativeRow,NativeControl,Na
 import {personalOrderCommands378} from '../ui/order-queue-378';
 import {buildNativeWorld,syncNativeWorldState,resetNativeWorldSession,nativePaidAiSiteFacts298,focusNativePaidAiSite298,focusNativeMineralSite412,focusNativeEscapeShip419,focusNativeRescueSite447,focusNativeTradeRequestDestination,nativeTradeRequestVisitors,nativeWorldChooseTile,setNativeWorldTab} from './native-world';
 import {scanOreLabel412,mineralLumpQuestName,mineralLumpThreatened} from '../sim/long-range-scanner-412';
+import {itemStashQuestName,itemStashThreatSummary} from '../sim/item-stash-quest';
 import {groupDisplayLabel} from '../ui/map-registry-adapter';
 import {effectiveCore297} from '../sim/core-phase-297';
 import {nativeArrivalRows} from './native-arrivals';
@@ -1068,9 +1069,9 @@ function questsPanel(state:NativeUiState):NativePage {
   // by Elsewhere) had no dossier: title, tile, state, deadline and contents.
   if(site.kind==='item-stash'&&!site.bandit411&&!site.mineral412&&!site.escapeShip419&&!site.rescue447&&!site.aiCoreInformation298){
     const id='stash-'+site.id,remaining=site.expiresAtCore===null?null:site.expiresAtCore-effectiveCore297(source);
-    const status=site.closed?'Site clos':site.mapId!==null?'Carte locale ouverte':'À visiter';
-    const detail=site.closed?(site.closed.reason==='expired'?'Délai écoulé : les objets non récupérés sont perdus.':'La carte locale a été quittée.')
-      :site.mapId!==null?'Les objets restants sont sur la carte locale.':remaining===null?undefined:remaining>0?'Échéance dans '+tradeDurationCore(remaining)+'. Atteignez le site avec une caravane.':'Délai écoulé.';
+    const status=site.closed?.reason==='expired'?'Quête expirée':site.closed?'Site clos':site.mapId!==null?'Carte locale ouverte':'À visiter';
+    const detail=site.closed?(site.closed.reason==='expired'?'D’autres se sont emparés de la cache : les objets non récupérés sont perdus.':'La carte locale a été quittée.')
+      :site.mapId!==null?'Les objets restants sont sur la carte locale.':remaining===null?undefined:remaining>0?'Échéance dans '+tradeDurationCore(remaining)+'. Atteignez le site avec une caravane. '+itemStashThreatSummary(site,source.worldFactions):'Délai écoulé.';
     const buttons=!site.closed&&source.planet?[narrativeButton(id+'-world','Inspecter sur le globe',async fresh=>{
      const callbacks=host,anchor=narrativeIdentity(fresh);if(!callbacks)return;
      await callbacks.panel('world');const now=callbacks.readState?.()??latest;
@@ -1079,7 +1080,7 @@ function questsPanel(state:NativeUiState):NativePage {
      if(live?.kind!=='item-stash'||live.closed)return;
      setNativeWorldTab('maps');nativeWorldChooseTile(live.tile);
     },{icon:'monde'})]:[];
-    add(id,site.closed?'history':'active','Planques d’objets',[{...row(id,quest580?.title??'Planque d’objets','Case '+site.tile+' · '+status,detail,buttons),presentation:'plain',compact:true},
+    add(id,site.closed?'history':'active','Planques d’objets',[{...row(id,itemStashQuestName(site),'Case '+site.tile+' · '+status,detail,buttons),presentation:'plain',compact:true},
      ...sourceQuestRows580(id,quest580),
      ...site.items.map(p=>{const quality=p.apparel?.quality??p.weapon?.quality;return narrativeFact(id+'-item-'+p.id,ITEM_DEFINITIONS[p.item].label,String(p.quantity),quality?QUALITY_LABELS[quality]:undefined);}),
      ...(site.closed?.lost??[]).map(p=>narrativeFact(id+'-lost-'+p.id,ITEM_DEFINITIONS[p.item].label,String(p.quantity),'Non récupéré'))]);

@@ -87,13 +87,16 @@ test('a real trade request birth can offer a persona core once Multi-analyzer is
  expect(validateTradeRequests284(w.tradeRequests284,{...w,schemaVersion:558} as unknown as World,new Set()).length).toBeGreaterThan(0);
 },TRADE_REQUEST_PREPARATION_TIMEOUT);
 
-test('a real item stash birth can hold a persona core; the player then holds one and 558 saves refuse it',()=>{
+test('a natural item stash stays under the persona core threshold as in Core; a stash holding one counts and 558 saves refuse it',()=>{
  const {w,home}=stockedCamp();research(home);w.worldSites263??={revision:1,nextId:1,entries:[]};
- let found:ReturnType<typeof prepareItemStashBirth263>|undefined;
- for(let n=0;n<200&&!found;n++){w.rng=(0xc2b2ae35*(n+5))>>>0||1;const draft=prepareItemStashBirth263(w,3000);if(!draft.ok)throw Error(draft.reason);if(draft.site.items.some(p=>p.item==='ai-core'))found=draft;}
- expect(found?.ok,'a persona core stash within 200 declared draws').toBe(true);if(!found?.ok)throw Error('no core');
- found.commit();expect(playerHoldsAiCore559(w)).toBe(true);
- const site=w.worldSites263!.entries.at(-1)!;expect(site.kind).toBe('item-stash');
+ // Script_ItemStash values the stash on the distant-fight points: 1.3 x the
+ // reward curve at their 1250 ceiling stays under the 2500 of the option.
+ for(let n=0;n<40;n++){w.rng=(0xc2b2ae35*(n+5))>>>0||1;const draft=prepareItemStashBirth263(w,3000);if(!draft.ok)throw Error(draft.reason);expect(draft.site.items.some(p=>p.item==='ai-core')).toBe(false);}
+ // Prepared scenario: the same reward maker fills a real stash with a persona core.
+ const draft=prepareItemStashBirth263(w,3000);if(!draft.ok)throw Error(draft.reason);draft.commit();
+ const site=w.worldSites263!.entries.at(-1)!;expect(site.kind).toBe('item-stash');if(site.kind!=='item-stash')throw Error('no stash');
+ const goods=draftItemStashGoods263(site.id,w.nextId,6000,w.tick,w.rng,SCHEMA_VERSION,undefined,1)!;site.items=goods.items;w.nextId=goods.nextId;
+ expect(playerHoldsAiCore559(w)).toBe(true);
  const text=serializeCampaign(w),copy=deserializeCampaign(text);expect(serializeCampaign(copy)).toBe(text);
  expect(validateWorldSites263(w.worldSites263,w,new Set(),effectiveCore297(w))).toEqual([]);
  expect(validateWorldSites263(w.worldSites263,{...w,schemaVersion:558} as unknown as World,new Set(),effectiveCore297(w)).join(' ')).toMatch(/persona core/);

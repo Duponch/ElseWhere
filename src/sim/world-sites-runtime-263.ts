@@ -15,6 +15,7 @@ import {prepareTradeRequestBirth284} from './trade-request-producer-284.ts';
 import {logTradeRequest284} from './trade-request-runtime-284.ts';
 import {prepareBanditCamp411} from './bandit-camp-411.ts';
 import {prepareItemStashBirth263,siteTile263} from './world-site-producer-263.ts';
+import {itemStashQuestName,itemStashLetterText} from './item-stash-quest.ts';
 import {expireWorldSites263} from './world-site-holder-263.ts';
 import {offerEscapeShip419} from './escape-ship-site-419.ts';
 import type {World} from './types.ts';
@@ -78,7 +79,7 @@ export function advanceWorldSites263(root:CampaignState):void {
     const offer=prepareRescueSite447(root,selected,points,random);
     if(offer.ok){offer.commit();born=true;title=selected==='downed-refugee'?'Signal de détresse':'Prisonnier à libérer';text=`${offer.site.rescue447!.name} demande de l'aide et promet de rejoindre la colonie. Envoyez une caravane au site avant l'échéance ; proposer de l'aide exige le vrai contact.`;}
    }else if(selected==='item-stash'){
-    const offer=prepareItemStashBirth263(root,points,undefined,shared);if(offer.ok){offer.commit();born=true;title='Cache signalée';text='Une cache est signalée sur la planète. Ses objets restent dans leur contenant jusqu’à votre arrivée.';}
+    const offer=prepareItemStashBirth263(root,points,undefined,shared);if(offer.ok){offer.commit();born=true;title=itemStashQuestName(offer.site);text=itemStashLetterText(offer.site,offer.asker,Number(root.schemaVersion),root.worldFactions);}
    }else if(selected==='bandit-camp'){
     const offer=prepareBanditCamp411(root,points,tile=>siteTile263(root,tile,shared),shared);if(offer){offer.commit();born=true;title='Camp de bandits';text='Une faction demande de neutraliser un camp hostile. La récompense sera livrée à la colonie après sa défaite.';}
    }else if(selected==='trade-request'){

@@ -207,6 +207,10 @@ Surveillez la **charge toxique** dans Santé. La nourriture et les cultures déc
 
 Un colon qui travaille au scanner minéral à longue portée finit par repérer un gisement du minerai choisi dans l’inspection du scanner. Une lettre l’annonce avec le nom du colon, le minerai et le délai : 30 jours pour envoyer une caravane avant que d’autres ne l’exploitent. Une fois sur deux, le gisement est gardé par une petite menace, une embuscade ou quelques animaux enragés, que la lettre signale ; elle ne grandit pas avec la colonie. Dès que la carte du site est ouverte, le délai ne compte plus ; le minerai est dans la roche et se mine sur place. Un gisement laissé passer est classé « Quête expirée » dans l’onglet Quêtes, avec sa lettre. [Règles et limites](../development/scanner-mineral-quete-20261213.md).
 
+## Récupérer une cache d’objets
+
+Une lettre annonce parfois une cache d’objets non loin de la colonie : son nom (« Planque de trésors », « Cabane de provisions »…), sa valeur estimée, la liste des objets et ce que l’on sait de ses gardiens. Elle vient d’un message intercepté ou, plus d’une fois sur deux quand une faction est en paix avec vous, de son chef. La cache est notée d’une à trois étoiles : plus elle est difficile, plus elle vaut, mais elle reste modeste, car elle se mesure à un combat loin de vos défenses et non à un raid sur la colonie. La plupart des caches sont gardées : avant-poste, tourelles, animaux enragés ou mécanoïdes endormis sont annoncés, une embuscade jamais ; la lettre dit seulement qu’une menace inconnue pourrait s’y cacher. Envoyez une caravane avant l’échéance, de 12 à 28 jours ; une fois la carte du site ouverte, le délai ne compte plus. Une cache laissée passer est perdue, avec une lettre, et classée « Quête expirée » dans l’onglet Quêtes. [Règles et limites](../development/cache-objets-quete-20261213.md).
+
 ## Rejoindre des pourparlers diplomatiques
 
 **V473 publiée.** Une offre dans **Quêtes** indique une faction, un lieu sur la planète et un délai. Sélectionnez votre caravane dans **Monde**, choisissez ce lieu, puis l'action d'arrivée **Participer aux pourparlers** et validez son itinéraire. Prévoyez les provisions et le temps du trajet ; l'offre peut expirer avant l'arrivée.
@@ -854,7 +858,7 @@ Un colon affecté à une foreuse profonde ou à un scanneur ne reste pas indéfi
 
 ## Le cœur d’IA en récompense
 
-Comme dans RimWorld, une fois le **multi-analyseur** recherché, un **cœur d’IA** peut être offert en récompense d’une demande commerciale ou d’un camp de bandits, ou se trouver dans une cache de quête, à condition que la récompense soit assez grosse (valeur maximale d’au moins 2 500). C’est rare : environ une chance sur seize par récompense tant que vous n’en possédez aucun, beaucoup moins si un cœur est déjà dans vos réserves, dans une caravane ou dans une cache connue, et moins encore quand le donneur est une tribu. L’information achetée à la console reste le moyen sûr d’en trouver un.
+Comme dans RimWorld, une fois le **multi-analyseur** recherché, un **cœur d’IA** peut être offert en récompense d’une demande commerciale ou d’un camp de bandits, à condition que la récompense soit assez grosse (valeur maximale d’au moins 2 500). Une cache d’objets signalée par une quête n’atteint jamais cette valeur, comme dans RimWorld. C’est rare : environ une chance sur seize par récompense tant que vous n’en possédez aucun, beaucoup moins si un cœur est déjà dans vos réserves, dans une caravane ou dans une cache connue, et moins encore quand le donneur est une tribu. L’information achetée à la console reste le moyen sûr d’en trouver un.
 
 ## Les meubles d’art
 

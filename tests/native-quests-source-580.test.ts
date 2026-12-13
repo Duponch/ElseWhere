@@ -1,4 +1,5 @@
 import {expect,it,vi} from 'vitest';
+import {itemStashQuestName} from '../src/sim/item-stash-quest.ts';
 import {createWorld} from '../src/sim/index';
 import type {MaterialPile,World} from '../src/sim/types';
 import {ITEM_DEFINITIONS} from '../src/sim/items';
@@ -47,7 +48,8 @@ it('lists a simple item stash with its tile, state, deadline, contents and globe
  expect(control(f.page,'stash-1-world')?.label).toBe('Inspecter sur le globe');
  // Elsewhere's own title when the stash has no original quest text.
  await select(f,'stash-2');
- expect(f.page.rows.find(r=>r.id==='stash-2')?.label).toBe('Planque d’objets');
+ // Core's questName "[stash] of [treasure]", fixed by the site's id.
+ expect(f.page.rows.find(r=>r.id==='stash-2')?.label).toBe(itemStashQuestName(native));
  expect(f.page.rows.some(r=>r.id==='stash-2-description')).toBe(false);
  // A visited stash: local map open, no deadline.
  native.mapId=7;native.expiresAtCore=null;f.rebuild();await select(f,'stash-2');
@@ -55,7 +57,7 @@ it('lists a simple item stash with its tile, state, deadline, contents and globe
  // A closed stash moves to the history and has no globe button.
  expect(control(f.page,'quests-select-stash-3')).toBeUndefined();
  await control(f.page,'quests-history-toggle')!.onActivate();await select(f,'stash-3');
- expect(f.page.rows.find(r=>r.id==='stash-3')?.value).toBe('Case 4 · Site clos');
+ expect(f.page.rows.find(r=>r.id==='stash-3')?.value).toBe('Case 4 · Quête expirée');
  expect(control(f.page,'stash-3-world')).toBeUndefined();
  expect(f.page.rows.find(r=>r.id==='stash-3-lost-'+lostId)).toMatchObject({label:ITEM_DEFINITIONS.silver.label,value:'12',detail:'Non récupéré'});
  native.mapId=null;native.expiresAtCore=imported.expiresAtCore;

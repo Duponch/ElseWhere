@@ -331,6 +331,8 @@ La désinstallation produit un meuble emballé conservant l'identité et les PV 
 
 **Comportement ajouté le 13 décembre 2026, sans schéma :** la quête du scanner minéral à longue portée suit `LongRangeMineralScannerLump` de Core : une menace de 35 points une fois sur deux (embuscade ou animaux enragés), un délai de 30 jours, une lettre à la découverte et une autre à l’expiration. Aucun nouvel objet. [Note](../development/scanner-mineral-quete-20261213.md).
 
+**Comportement ajouté le 13 décembre 2026, sans schéma :** la cache d’objets suit `OpportunitySite_ItemStash` de Core : une à trois étoiles, points du combat lointain pour la menace et la valeur (jamais de cœur d’IA dans une cache naturelle), chef d’une faction en paix qui la signale, menace dans 85 % des cas avec les embuscades cachées, lettre et lettre d’expiration. Aucun nouvel objet. [Note](../development/cache-objets-quete-20261213.md).
+
 **Comportements ajoutés au schéma 599 :** trois crises majeures de Core, destruction ciblée (un bâtiment d’au moins 300 de valeur), destruction dans sa chambre (lit, meubles, murs et porte de sa chambre fermée) et rage sadique (prisonniers debout frappés à mains nues, fin après sept attaques) ; coups enchaînés des crises de destruction ; bagarres à mains nues. Aucun nouvel objet. [Note](../development/crises-destruction-variantes-20261213.md).
 
 **Comportements ajoutés au schéma 600 :** frénésies de drogue de Core (toutes les drogues douces en crise majeure, les drogues dures en crise extrême, dépendances d’abord) et catatonie (affection « effondrement catatonique » d’un à cinq jours). Aucun nouvel objet. [Note](../development/frenesies-drogue-catatonie-20261213.md).
