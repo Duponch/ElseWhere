@@ -57,7 +57,9 @@ test('one original learns three Obedience and seven Haul lessons with real finit
   expect(attempts.length).toBeGreaterThanOrEqual(10);expect(sawCarry).toBe(true);expect(checkpoints['before-last-lesson']).toBeDefined();
   expect(w.piles.filter(q=>q.item==='wood').reduce((n,q)=>n+q.quantity,0)).toBe(20);
   expect(w.piles.filter(q=>q.item==='kibble').reduce((n,q)=>n+q.quantity,0)).toBeLessThan(120);
-  expect(a.id).toBe(f.animalId);expect(a.startingPet).toBeUndefined();
+  expect(a.id).toBe(f.animalId);
+  // Schema 606: a lesson or the master nearby may bond them (Core TryDevelopBondRelation), never with a starting pet's receipt.
+  expect(a.startingPet?.obedience).toBeUndefined();expect(a.startingPet===undefined||a.startingPet.bondedPawnId===p.id).toBe(true);
   writeTestFileSync(`${folder}/manifest.json`,JSON.stringify({version:459,schemaVersion:282,checkpoints,attempts,learnedAt,toTick:w.tick,handlerId:p.id,animalId:a.id,woodId:f.woodId,preparation:f.preparation,...resume?{resumedFrom:resume,retainedXpLimit:'First report accidentally retained a skill object reference in its attempt list; those repeated XP values are final diagnostic values, not per-attempt measurements. Original full attempt checkpoints retain the authoritative skill states.'}:{},authority:'Node engine earned all lessons and physical transport using the finite BEFORE property. Native may resume before-last-lesson and earn its own final lesson and cargo; it must not claim a native zero-to-seven chain.'},null,2)+'\n');
  }finally{
   writeTestFileSync(`${folder}/diagnostic.json`,JSON.stringify(w));writeTestFileSync(`${folder}/stage.json`,JSON.stringify({stage,tick:w.tick,attempts,checkpoints})+'\n');

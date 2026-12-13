@@ -20,6 +20,9 @@ import {animalSpecies} from './animal-species.ts';
 import {animalCore256,isAnimalSpecies256,animalLifeStageData256} from './animal-core-v256.ts';
 import {drawAnimalLitter256,drawLegacyLitter593} from './animal-reproduction-v256.ts';
 import {SCHEMA_593} from './schema-593.ts';
+import {tamenessPeriod593} from './legacy-pets-593.ts';
+import {generateNecessaryName606} from './animal-bonds.ts';
+import {SCHEMA_VERSION} from './types.ts';
 import {createAnimalMedicalRecord256} from './animal-clinical-age-v256.ts';
 import {advanceMedical} from './injury-evolution.ts';
 import {assessMedical,medicalStatus} from './injury-state.ts';
@@ -42,16 +45,21 @@ export interface AnimalBiologicalContext256 {
 }
 function origin(g:Group,a:WildAnimal):GroupAnimalOrigin256 {const o=g.animalOwners?.origins.find(o=>o.pawnId===a.id);if(!o)throw Error('Missing actual animal provenance');return o;}
 /** A newborn of the real fresh constructor; also used for a WorldPawn mother (569). */
-export function newbornGroupAnimal256(id:number,tick:number,species:WildAnimal['species'],random:()=>number,cell:{x:number;z:number},parents?:WildAnimal['parents'],domestic?:WildAnimal['domestic']):WildAnimal {
+export function newbornGroupAnimal256(id:number,tick:number,species:WildAnimal['species'],random:()=>number,cell:{x:number;z:number},parents?:WildAnimal['parents'],domestic?:WildAnimal['domestic'],version:number=SCHEMA_VERSION):WildAnimal {
  const a:WildAnimal={id,species,sex:random()<.5?'female':'male',ageTicks:0,x:cell.x,z:cell.z,food:0,rest:1,state:'idle',path:[],nextDecision:tick+1,...parents?{parents}:{}};
  attachNewbornAnimalGrowth256(a,tick*10,256);a.food=animalNutritionMax(a)*.45;if(isEggSpecies256(species))a.eggLayer={progress:0,fertilizations:0};
- if(domestic)a.domestic={since:tick,care:domestic.care,tameness:domestic.tameness,nextDecay:Math.max(tick,domestic.nextDecay),...animalProductDefinition(a)?{productFullness:0}:{}};
+ // PawnGenerator: a newborn of the player is fully tame, its first decay one
+ // full period after its birth (Pawn_TrainingTracker.countDecayFrom).
+ if(domestic)a.domestic={since:tick,care:domestic.care,tameness:5,nextDecay:tick+tamenessPeriod593(species,version),...animalProductDefinition(a)?{productFullness:0}:{}};
  return a;
 }
 function prepareNewborns(w:World,g:Group,species:WildAnimal['species'],o:GroupAnimalOrigin256,count:number,randomState:{rng:number},cell:{x:number;z:number},parents?:WildAnimal['parents'],domestic?:WildAnimal['domestic']):WildAnimal[] {
  if(!Number.isSafeInteger(count)||count<1||!Number.isSafeInteger(w.nextId+count))throw Error('Actual birth identities exhausted');
  
- const babies:WildAnimal[]=[];for(let n=0;n<count;n++)babies.push(newbornGroupAnimal256(w.nextId+n,w.tick,species,()=>healthRandom(randomState),cell,parents,domestic));return babies;
+ const babies:WildAnimal[]=[];for(let n=0;n<count;n++)babies.push(newbornGroupAnimal256(w.nextId+n,w.tick,species,()=>healthRandom(randomState),cell,parents,domestic,w.schemaVersion));
+ // Pawn.GenerateNecessaryName, the litter's earlier names already taken.
+ for(let n=0;n<babies.length;n++)generateNecessaryName606(w,babies[n]!,babies.slice(0,n));
+ return babies;
 }
 /** Schema 583: a newborn of a caravan whose members carry their true world
  * entry receipt (admission revision 2) enters the world at its birth, as Core

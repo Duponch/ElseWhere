@@ -1205,6 +1205,8 @@ function animalPage(world: World, animalId: number): NativePage | null {
     if (supportsAnimalAreas287(animal.species) && world.schemaVersion >= 287) { const choice = currentAnimalAreaChoice287(world, animal); rows.push({ id: 'animal-area', label: 'Zone autorisée', value: choice === null ? 'Sans restriction' : choice.kind === 'home' ? 'Foyer' : world.allowedAreas?.find(area => area.id === choice.areaId)?.label ?? 'Zone absente', controls: [command('animal-unrestricted', 'Sans restriction', { type: 'animal-area-assign', animalId, choice: null }, dead), command('animal-home', 'Foyer', { type: 'animal-area-assign', animalId, choice: { kind: 'home' } }, dead), ...(world.allowedAreas ?? []).map(area => command(`animal-area-${area.id}`, area.label, { type: 'animal-area-assign', animalId, choice: { kind: 'allowed', areaId: area.id } }, dead))] }); }
     const masterId = animal.training?.masterId ?? animal.startingPet?.masterId;
     if (masterId !== undefined) rows.push(row('animal-master', 'Maître', world.pawns.find(pawn => pawn.id === masterId)?.name ?? world.campaignPeople?.find(person => person.id === masterId)?.name ?? 'Personne hors carte'));
+    const bondId = animal.startingPet?.bondedPawnId;
+    if (bondId !== undefined) rows.push(row('animal-bond', 'Lien', world.pawns.find(pawn => pawn.id === bondId)?.name ?? world.campaignPeople?.find(person => person.id === bondId)?.name ?? 'Personne hors carte'));
     if(world.schemaVersion>=407&&masterId!==undefined&&readAnimalTraining282(animal,'obedience').learned)for(const [setting,label,key] of [
       ['drafted','Suivre en mobilisation','followDrafted407'],['fieldwork','Suivre sur le terrain','followFieldwork407'],
     ] as const)rows.push(booleanRow('animal-follow-'+setting,label,!!animal.training?.[key],
@@ -1289,6 +1291,8 @@ function animalPane(world: World, animal: WildAnimalView, rows: NativeRow[], dea
       if(other.parents.motherId===animal.id||other.parents.fatherId===animal.id)social.push(relation(other.id,'Descendant','child'));
       else if(mother!==undefined&&other.parents.motherId===mother||father!==undefined&&other.parents.fatherId===father)social.push(relation(other.id,'Fratrie','sibling'));
     }
+    const bondId=animal.startingPet?.bondedPawnId,bonded=bondId===undefined?undefined:world.pawns.find(pawn=>pawn.id===bondId);
+    if(bondId!==undefined)social.push({id:`bond-${bondId}`,relations:'Lien',name:bonded?.name??world.campaignPeople?.find(person=>person.id===bondId)?.name??'Personne hors carte',situation:bonded?.state==='dead'?'Décédé':bonded?'Présent':'Absent',hint:'Personne à laquelle cet animal est lié : il lui obéit mieux et sa mort l’affecte.',select:bonded?control(`select-bond-${bonded.id}`,'Inspecter',()=>owner.selectPawn(bonded.id),false,false,`Sélectionner ${bonded.name}`):undefined});
     if(masterId!==undefined)social.push({id:`master-${masterId}`,relations:'Maître',name:master?.name??world.campaignPeople?.find(person=>person.id===masterId)?.name??'Personne hors carte',situation:master?.state==='dead'?'Décédé':master?'Présent':'Absent',hint:'Maître enregistré dans le dossier de dressage de cet animal.',select:master?control(`select-person-${master.id}`,'Inspecter',()=>owner.selectPawn(master.id),false,false,`Sélectionner ${master.name}`):undefined});
     return cardRows({type:'social',rows:social,interactions:[]})();
   }});

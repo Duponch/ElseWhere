@@ -18,6 +18,9 @@ import {eggAllowedForPlayer256} from './animal-egg-permission-v256.ts';
 import { allowedAreaServicesAllowed } from './allowed-area-services.ts';
 import { allowedAreaAllows } from './allowed-area-state.ts';
 import { workPriority } from './work-types.ts';
+import { roundToInt } from './verse-rand.ts';
+import { animalMessageLabel606, BOND_CHANCES_606, checkRespectedMasterBond606, generateNecessaryName606, tryDevelopBondRelation606 } from './animal-bonds.ts';
+import { actualAnimalName256 } from './starting-pet-state-256.ts';
 import { isColonist } from './affiliation.ts';
 import { animalSpecies } from './animal-species.ts';
 import { animalNutritionMax } from './animal-life.ts';
@@ -64,16 +67,27 @@ const FOOD:ReadonlySet<ItemId> = new Set(['berries','rice','potato','corn','agav
 export const handlingFoodAllowed=(w:Pick<World,'schemaVersion'>,item:ItemId,a?:WildAnimal):boolean=>a&&w.schemaVersion>=256&&isAnimalSpecies256(a.species)?animalHandlingFood256(a,item)===true:a&&w.schemaVersion>=SCHEMA_593?legacyInteractionFood593(a.species,item,false):FOOD.has(item)||w.schemaVersion>=227&&(item==='hay'||item==='kibble');
 /** Core's collection group excludes pure Plant food even when it is a pile. */
 export const handlingFoodCollectable=(w:Pick<World,'schemaVersion'>,item:ItemId,a?:WildAnimal):boolean=>a&&w.schemaVersion>=256&&isAnimalSpecies256(a.species)?animalHandlingFood256(a,item)===true:a&&w.schemaVersion>=SCHEMA_593?legacyInteractionFood593(a.species,item,true):FOOD.has(item)||w.schemaVersion>=227&&item==='kibble';
-export const handlingFeedUnits=(species:WildAnimal['species'],item:ItemId='berries'):number=>Math.max(1,Math.ceil(Math.min(.15*animalSpecies(species).nutrition,.3)/(isAnimalSpecies256(species)?ITEM_DEFINITIONS[item].nutrition/100:.05)));
+/** FoodUtility.StackCountForNutrition(JobDriver_InteractAnimal.RequiredNutritionPerFeed,
+ * nutrition): Max(RoundToInt(wanted / nutrition), 1) in single precision, with
+ * wanted = Min(0.15 x the adult's maximum food, 0.3). */
+export const handlingFeedUnits=(species:WildAnimal['species'],item:ItemId='berries'):number=>{
+  const f=Math.fround,wanted=f(Math.min(f(f(.15)*f(animalSpecies(species).nutrition)),f(.3)));
+  return Math.max(1,roundToInt(f(wanted/f(isAnimalSpecies256(species)?ITEM_DEFINITIONS[item].nutrition/100:.05))));
+};
+/** The ration rounded up, as before lot 606: a task already begun keeps it. */
+export const legacyHandlingFeedUnits=(species:WildAnimal['species'],item:ItemId='berries'):number=>Math.max(1,Math.ceil(Math.min(.15*animalSpecies(species).nutrition,.3)/(isAnimalSpecies256(species)?ITEM_DEFINITIONS[item].nutrition/100:.05)));
+/** One feed of a taming or maintenance task: the food picked up holds both
+ * feeds, so a task keeps the ration it started with. */
+export const handlingTaskFeedUnits=(task:Pick<AnimalHandlingTask,'step'|'quantity'>):number=>task.step<3?task.quantity/2:task.quantity;
 const MAX_TAMENESS = 5;
 /** All explicitly supported interaction foods have 0.05 nutrition per unit. */
 export const HANDLING_FEED_TICKS=Math.ceil(TALK_TICKS*(ITEM_DEFINITIONS.berries.nutrition*10)/30);
 /** From schema 593 a feed lasts as long as everything the animal is given (Core
  * StartFeedAnimal: 270 ticks x nutrition given / nutrition of one feed); before,
  * only its first unit counted, and a muffalo was fed in five ticks. */
-export function handlingStepDuration(task:Pick<AnimalHandlingTask,'kind'|'step'>,species:WildAnimal['species']='hare',version:number=SCHEMA_VERSION,item:ItemId='berries'):number {
+export function handlingStepDuration(task:Pick<AnimalHandlingTask,'kind'|'step'>,species:WildAnimal['species']='hare',version:number=SCHEMA_VERSION,item:ItemId='berries',units:number=handlingFeedUnits(species,item)):number {
   const feedNutrition=Math.round(Math.min(.15*animalSpecies(species).nutrition,.3)*1000);
-  const given=version>=SCHEMA_593?handlingFeedUnits(species,item)*ITEM_DEFINITIONS[item].nutrition*10:ITEM_DEFINITIONS.berries.nutrition*10;
+  const given=version>=SCHEMA_593?units*ITEM_DEFINITIONS[item].nutrition*10:ITEM_DEFINITIONS.berries.nutrition*10;
   return task.step===2||task.step===4?Math.ceil(TALK_TICKS*given/feedNutrition)
     :task.step===5?task.kind==='tame'?FINAL_TAME_TICKS:FINAL_TRAIN_TICKS:TALK_TICKS;
 }
@@ -233,6 +247,8 @@ export function adoptAsColonyAnimal(w:World,a:WildAnimal):void {
   delete a.taming;delete a.flee;delete a.threat;delete a.retaliation;
   if(w.hunting)w.hunting.targets=w.hunting.targets.filter(id=>id!==a.id);
   for(const hunter of w.pawns)if(hunter.hunting?.animalId===a.id){cancelHunting(hunter);hunter.path=[];hunter.state='idle';hunter.planCooldown=0;}
+  // Pawn.SetFaction -> GenerateNecessaryName (schema 606).
+  generateNecessaryName606(w,a);
 }
 function finish(w:World,p:Pawn,a:WildAnimal,task:AnimalHandlingTask,ctx:NeedContext):void {
   const skill=p.skills.animals;
@@ -243,8 +259,15 @@ function finish(w:World,p:Pawn,a:WildAnimal,task:AnimalHandlingTask,ctx:NeedCont
   const success=task.kind==='tame'&&useInspiration360(w,p,'taming')||healthRandom(w)<(v>=315?(task.kind==='tame'?tameChance(p,v)*tameWildnessFactor315(a.species):trainChance(p,v)*trainWildnessFactor315(a.species))
     :task.kind==='tame'?tameChance(p,v)*tameWildnessFactor256(a.species):trainChance(p,v));
   if(task.kind==='tame') {
-    if(success){adoptAsColonyAnimal(w,a);
-      ctx.event(`${p.name} a apprivoisé ${animalSpecies(a.species).label} ${a.id}.`);
+    if(success){
+      // InteractionWorker_RecruitAttempt.DoRecruit: SetFaction names an unnamed
+      // animal (MessageTameAndNameSuccess, else MessageTameSuccess), then the
+      // tamer may bond with it (0.01).
+      const named=Object.hasOwn(a,'startingPet'),before=animalMessageLabel606(a);
+      adoptAsColonyAnimal(w,a);
+      const name=named?undefined:actualAnimalName256(a);
+      ctx.event(name?`${p.name} a apprivoisé ${before}. Nom donné : ${name}.`:`${p.name} a apprivoisé ${before}.`);
+      tryDevelopBondRelation606(w,p,a,BOND_CHANCES_606.tame,message=>ctx.event(message));
     } else {
       ctx.event(`${p.name} n’a pas réussi à apprivoiser ${animalSpecies(a.species).label} ${a.id}.`);
       // Schema 348: a failed attempt may enrage the wild animal (Core recruit attempt).
@@ -252,7 +275,9 @@ function finish(w:World,p:Pawn,a:WildAnimal,task:AnimalHandlingTask,ctx:NeedCont
     }
   } else if(a.domestic) {
     if(success)a.domestic.tameness=Math.min(MAX_TAMENESS,a.domestic.tameness+1);
-    ctx.event(`${p.name} ${success?'a entretenu':'n’a pas amélioré'} la familiarité de ${animalSpecies(a.species).label} ${a.id}.`);
+    ctx.event(`${p.name} ${success?'a entretenu':'n’a pas amélioré'} la familiarité de ${animalMessageLabel606(a)}.`);
+    // Toils_Interpersonal.TryTrain: a successful lesson, Tameness included (0.007).
+    if(success)tryDevelopBondRelation606(w,p,a,BOND_CHANCES_606.training,message=>ctx.event(message));
   }
   if(!releaseWork(w,p))interruptWork(w,p);
 }
@@ -300,13 +325,13 @@ export function processHandling(w:World,p:Pawn,ctx:HandlingContext):void {
   if(task.kind==='maintain'&&task.step===5&&task.progress===0&&a.domestic
     &&w.tick-(a.domestic.lastTraining??a.domestic.since)>=TRAIN_COOLDOWN)a.domestic.lastTraining=w.tick;
   const feeding=task.step===2||task.step===4,final=task.step===5;
-  const duration=handlingStepDuration(task,a.species,w.schemaVersion,food?.item);
+  const duration=handlingStepDuration(task,a.species,w.schemaVersion,food?.item,food?handlingTaskFeedUnits(task):undefined);
   if(++task.progress<duration)return;
   task.progress=0;
   if(feeding) {
     const consumed=food!;
     const foodRisk={item:consumed.item,...consumed.foodPoison?{foodPoison:{...consumed.foodPoison}}:{}} as const;
-    const units=handlingFeedUnits(a.species,consumed.item);
+    const units=handlingTaskFeedUnits(task);
     markPileContentWrite379(consumed).quantity-=units;markPileContentWrite379(task).quantity-=units;
     if(!consumed.quantity){splicePileEntries(w.piles,w.piles.indexOf(consumed),1);task.carryPileId=null;}
     a.food=Math.min(animalNutritionMax(a),a.food+units*ITEM_DEFINITIONS[consumed.item].nutrition/100);
@@ -315,6 +340,10 @@ export function processHandling(w:World,p:Pawn,ctx:HandlingContext):void {
   } else if(!final&&p.skills.animals)learnSkill(p.skills.animals,70_000,p);
   task.step++;
   if(task.step===6)finish(w,p,a,task,ctx);
+}
+function bondMessage606(w:World,message:string):void {
+  w.events.push({tick:w.tick,type:'need',message});
+  if(w.events.length>80)w.events.splice(0,w.events.length-80);
 }
 function tamenessMessage593(w:World,a:WildAnimal,text:string):void {
   if(w.schemaVersion<SCHEMA_593)return;
@@ -327,6 +356,8 @@ function tamenessMessage593(w:World,a:WildAnimal,text:string):void {
  * TrainingTrackerTickRare counts again from now). */
 export function advanceTameness(w:World):void {
   for(const a of w.wildlife?.animals??[]) {
+    // Pawn_RelationsTracker.Tick_CheckDevelopBondRelation (schema 606).
+    if(a.domestic){const master=a.training?.masterId??a.startingPet?.masterId;if(master!==undefined)checkRespectedMasterBond606(w,a,master,message=>bondMessage606(w,message));}
     if(a.training){
       const {becameWild,forgotten}=advanceAnimalTraining282(w,a);
       if(becameWild)tamenessMessage593(w,a,'est retourné à l’état sauvage.');

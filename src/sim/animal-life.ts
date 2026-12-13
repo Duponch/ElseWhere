@@ -8,6 +8,8 @@ import {animalMechanicalReadiness256} from './animal-readiness-v256.ts';
 import {animalCore256} from './animal-core-v256.ts';
 import {drawAnimalLitter256,drawLegacyLitter593} from './animal-reproduction-v256.ts';
 import {SCHEMA_593} from './schema-593.ts';
+import {tamenessPeriod593} from './legacy-pets-593.ts';
+import {generateNecessaryName606} from './animal-bonds.ts';
 import {ANIMAL_EGG_CONTENT_256,isEggSpecies256} from './animal-egg-content-v256.ts';
 import {fertilizeEggLayer256} from './animal-egg-state-v256.ts';
 import {isAnimalSpecies256,animalStageAgeTicks256,animalBodySize256,animalNutritionMax256,animalFoodPerDay256,animalGestationTicks256} from './animal-core-v256.ts';
@@ -177,9 +179,11 @@ function birth(world:World,mother:WildAnimal):void {
       parents:{motherId:mother.id,fatherId:pregnancy.fatherId},x:place.x,z:place.z,
       food:animalSpecies(mother.species).nutrition*.6*.45,rest:1,state:'idle',path:[],nextDecision:world.tick+1};
     if(world.schemaVersion>=256)attachNewbornAnimalGrowth256(child,world.tick*10,world.schemaVersion);
-    if(mother.domestic)child.domestic={since:world.tick,care:mother.domestic.care,tameness:mother.domestic.tameness,
-      nextDecay:mother.domestic.nextDecay,...mother.domestic.penMarkerId!==undefined?{penMarkerId:mother.domestic.penMarkerId}:{}};
-    s.animals.push(child);
+    // PawnGenerator: a newborn of the player is fully tame, its first decay one
+    // period after its birth (Pawn_TrainingTracker.countDecayFrom), and named.
+    if(mother.domestic)child.domestic={since:world.tick,care:mother.domestic.care,tameness:5,
+      nextDecay:world.tick+tamenessPeriod593(mother.species,world.schemaVersion),...mother.domestic.penMarkerId!==undefined?{penMarkerId:mother.domestic.penMarkerId}:{}};
+    s.animals.push(child);generateNecessaryName606(world,child);
   }
   delete mother.pregnancy;
   if(world.schemaVersion>=399)addFilth(world,mother,'amniotic-fluid',5);
@@ -203,8 +207,9 @@ function birth256(world:World,mother:WildAnimal):void {
   const child:WildAnimal={id:world.nextId++,species:mother.species,sex:wildlifeRandom(randomOwner)<.5?'female':'male',ageTicks:0,
    parents:{motherId:mother.id,fatherId:pregnancy.fatherId},...place,food:0,rest:1,state:'idle',path:[],nextDecision:world.tick+1};
   attachNewbornAnimalGrowth256(child,world.tick*10,world.schemaVersion);child.food=animalNutritionMax(child)*.45;
-  if(mother.domestic)child.domestic={since:world.tick,care:mother.domestic.care,tameness:mother.domestic.tameness,nextDecay:mother.domestic.nextDecay,...mother.domestic.penMarkerId!==undefined?{penMarkerId:mother.domestic.penMarkerId}:{}};
-  s.animals.push(child);
+  // PawnGenerator: fully tame from birth, then named (see the legacy birth).
+  if(mother.domestic)child.domestic={since:world.tick,care:mother.domestic.care,tameness:5,nextDecay:world.tick+tamenessPeriod593(mother.species,world.schemaVersion),...mother.domestic.penMarkerId!==undefined?{penMarkerId:mother.domestic.penMarkerId}:{}};
+  s.animals.push(child);generateNecessaryName606(world,child);
  }
  s.rng=randomOwner.rng;delete mother.pregnancy;
  if(world.schemaVersion>=399)addFilth(world,mother,'amniotic-fluid',5);

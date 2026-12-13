@@ -918,6 +918,13 @@ function strip(value:unknown,version:number):void {
   }
   // Schema 605: the person of a carried human corpse eaten on the road.
   if(version<605)delete o.corpseEaten605;
+  // Schema 606: the numerical name of an animal joining the colony, and a bond
+  // formed in play (its human had no obedience receipt before).
+  if(version<606&&o.startingPet&&typeof o.startingPet==='object'){
+    const pet=o.startingPet as Record<string,unknown>;
+    if(pet.numerical===true)delete o.startingPet;
+    else if(pet.bondedPawnId!==undefined&&pet.obedience===undefined)delete pet.bondedPawnId;
+  }
   for(const v of Object.values(o))if(v&&typeof v==='object')strip(v,version);
 }
 /** What any old save of `current` becomes once migrated: the content a later

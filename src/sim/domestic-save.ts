@@ -12,7 +12,7 @@ import {ROPE_STRETCH_WAIT377,ROPE_WORK_TICKS377,TRAIL_CELLS377} from './animal-l
 import {validReleaseDesignation364,validReleaseWildTask364} from './execute-release-364.ts';
 import {isSchema277OrLater} from './schema-compatibility-257.ts';
 import {isAnimalSpecies256} from './animal-core-v256.ts';
-import { handlingFoodAllowed, handlingFoodCollectable, handlingFeedUnits, handlingStepDuration, canTameSpecies } from './animal-handling.ts';
+import { handlingFoodAllowed, handlingFoodCollectable, handlingFeedUnits, handlingStepDuration, handlingTaskFeedUnits, legacyHandlingFeedUnits, canTameSpecies } from './animal-handling.ts';
 import { tamenessFades593,tamenessPeriod593 } from './legacy-pets-593.ts';
 import { leadRopees,leadingClaimIds,livestock,MAX_ROPEES } from './animal-leading.ts';
 import { penRegion } from './animal-pens.ts';
@@ -273,7 +273,8 @@ export function validateDomesticAnimals(w:World,version:number,readStructure?:Do
       &&(!Object.hasOwn(h,'forced378')||version>=378&&h.forced378===true&&h.kind==='tame')
       &&['tame','maintain'].includes(String(h.kind))&&['pickup','approach','interact'].includes(String(h.phase))
       &&int(h.sourcePileId,1,w.nextId-1)&&(h.carryPileId===null||int(h.carryPileId,1,w.nextId-1))&&int(h.quantity,0,12)
-      &&int(h.step,0,5)&&int(h.progress,0,handlingStepDuration(h as unknown as import('./domestic-state.ts').AnimalHandlingTask,w.wildlife!.animals.find(a=>a.id===h.animalId)!.species,version,w.piles.find(i=>i.id===h.carryPileId)?.item)-1)
+      &&int(h.step,0,5)&&int(h.progress,0,handlingStepDuration(h as unknown as import('./domestic-state.ts').AnimalHandlingTask,w.wildlife!.animals.find(a=>a.id===h.animalId)!.species,version,w.piles.find(i=>i.id===h.carryPileId)?.item,
+        Number(h.quantity)>0?Math.max(1,handlingTaskFeedUnits(h as unknown as import('./domestic-state.ts').AnimalHandlingTask)):undefined)-1)
       &&(h.phase==='interact'||h.progress===0&&(h.phase==='approach'||h.step===0)))) {errors.push('Invalid animal handling task.');continue;}
     if(c!==undefined&&!validVeterinaryTask(w,p,version)) {errors.push('Invalid animal care task.');continue;}
     const task=p.animalHandling??p.animalCare!;
@@ -310,7 +311,9 @@ export function validateDomesticAnimals(w:World,version:number,readStructure?:Do
       if(t.kind==='tame'?!a.taming?.designated||!!a.domestic:!a.domestic)errors.push('Animal handling has no matching designation.');
       if(t.kind==='maintain'&&!tamenessFades593(a.species,version))errors.push('Roaming livestock or zero-wildness pet has no tameness maintenance.');
       const pile=w.piles.find(i=>i.id===(t.phase==='pickup'?t.sourcePileId:t.carryPileId));
-      const units=handlingFeedUnits(a.species,pile?.item);
+      // Core's rounded ration; a task begun before lot 606 keeps its rounded-up one.
+      const rations=[handlingFeedUnits(a.species,pile?.item),legacyHandlingFeedUnits(a.species,pile?.item)];
+      const units=rations.find(u=>t.quantity===(t.step<3?u*2:t.step<5?u:0))??rations[0]!;
       if(t.quantity!==(t.step<3?units*2:t.step<5?units:0))errors.push('Animal food does not match interaction stage.');
       if(t.quantity===0?(t.step!==5||t.carryPileId!==null):!pile||!(t.phase==='pickup'?handlingFoodCollectable(w,pile.item,a):handlingFoodAllowed(w,pile.item,a))
         ||(t.phase==='pickup'?t.carryPileId!==null||t.quantity!==units*2||pile.owner.type!=='ground'||reservedSource(w,pile.id)>pile.quantity:pile.owner.type!=='pawn'||pile.owner.pawnId!==p.id||pile.quantity!==t.quantity))errors.push('Animal food ownership mismatch.');

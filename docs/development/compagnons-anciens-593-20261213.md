@@ -103,6 +103,8 @@ Quatre tests renumérotaient sous 593 une partie née au schéma courant. Ils é
 - **Œufs éclos.** La première échéance d'un petit sorti de l'œuf est à un jour, au lieu d'une période entière.
 - **Non faits** : navigateur, garde de performance.
 
+Les trois premières limites sont reprises par [le lot des noms et liens des animaux](liens-animaux-20261213.md).
+
 ## Publication
 
 Publié le 13 décembre 2026 avec les lots 590 à 597 : commit `19a6c2659`, déploiement Cloudflare `5152b167`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur le commit `99f94b132` (lot 596) : ×1 −5,3 %, ×6 +4,5 %, verdict « ok » aux deux vitesses avec quatre paires.

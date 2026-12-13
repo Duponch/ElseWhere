@@ -45,7 +45,8 @@ export function sampleDarkness343(w:World,p:Pawn,body?:BodyAssessment):void {
 /** ThoughtWorker_BondedAnimalMaster and NotBondedAnimalMaster: each living
  * spawned colony animal bonded to this pawn that has learned Obedience; +5
  * when this pawn is its respected master, -3 otherwise, at most three each.
- * The only bonds Elsewhere forms are those of the starting pet. */
+ * Bonds are the starting pet's and, from schema 606, those formed in play
+ * (animal-bonds.ts). */
 export function bondedAnimalThoughts343(w:World,p:Pawn):MoodThought[] {
  const animals=w.wildlife?.animals;if(!animals?.length)return [];
  const mastered:string[]=[],other:string[]=[];

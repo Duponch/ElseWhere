@@ -9,6 +9,8 @@ import {animalMechanicalReadiness256} from './animal-readiness-v256.ts';
 import {ANIMAL_EGG_CONTENT_256,isEggSpecies256,eggSpeciesForItem256,type EggSpecies256} from './animal-egg-content-v256.ts';
 import {evolveFertilizedEgg256,drawEggQuantity256} from './animal-egg-state-v256.ts';
 import {animalLifeStageData256} from './animal-core-v256.ts';
+import {tamenessPeriod593} from './legacy-pets-593.ts';
+import {generateNecessaryName606} from './animal-bonds.ts';
 import {animalGrowthFactor,animalNutritionMax} from './animal-life.ts';
 import {animalNavigation} from './wildlife-navigation.ts';
 import {animalCarrier} from './animal-rest-state.ts';
@@ -133,10 +135,12 @@ function hatch(world:World,pile:MaterialPile,species:EggSpecies256,cell:Cell):bo
   const a:WildAnimal={id:world.nextId++,species,sex:wildlifeRandom(wildlife)<.5?'female':'male',ageTicks:0,...place,food:0,rest:1,state:'idle',path:[],nextDecision:world.tick+1,
    ...(egg.motherId!==undefined&&egg.fatherId!==undefined?{parents:{motherId:egg.motherId,fatherId:egg.fatherId}}:{})};
   attachNewbornAnimalGrowth256(a,world.tick*10,world.schemaVersion);a.food=animalNutritionMax(a)*.45;initializeAnimalEggLayer256(a);
-  if(egg.faction==='player')a.domestic={since:world.tick,care:world.wildlife?.animals.find(m=>m.id===egg.motherId)?.domestic?.care??'herbal',tameness:5,nextDecay:world.tick+6000};
+  // CompHatcher -> PawnGenerator: the first decay comes one full period after
+  // hatching (Pawn_TrainingTracker.countDecayFrom), not one day.
+  if(egg.faction==='player')a.domestic={since:world.tick,care:world.wildlife?.animals.find(m=>m.id===egg.motherId)?.domestic?.care??'herbal',tameness:5,nextDecay:world.tick+tamenessPeriod593(species,world.schemaVersion)};
   return a;
  });
- wildlife.animals.push(...newborns);splicePileEntries(world.piles,world.piles.indexOf(pile),1);return true;
+ wildlife.animals.push(...newborns);for(const a of newborns)generateNecessaryName606(world,a);splicePileEntries(world.piles,world.piles.indexOf(pile),1);return true;
 }
 /** One pass over actual local pile owners after thermal/animal movement. */
 export function advanceLocalEggs256(world:World,layout?:ThermalLayout):void {

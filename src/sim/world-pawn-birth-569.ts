@@ -1,9 +1,11 @@
 import type {CampaignState} from './world-map-state.ts';
+import type {World} from './types.ts';
 import type {WorldPawnOwner256,WorldPawnsState256} from './world-pawn-state-256.ts';
 import type {WorldPawnBirth569} from './world-pawn-life-256.ts';
 import {preparePassedToWorld256,type WorldPawnFactionCondition256} from './world-pawn-transition-256.ts';
 import {WORLD_FACTION_TECH_LEVEL_259} from './world-faction-catalog.ts';
 import {newbornGroupAnimal256} from './group-animal-biological-256.ts';
+import {generateNecessaryName606} from './animal-bonds.ts';
 import {drawAnimalLitter256,drawLegacyLitter593} from './animal-reproduction-v256.ts';
 import {SCHEMA_593} from './schema-593.ts';
 import {isAnimalSpecies256} from './animal-core-v256.ts';
@@ -39,7 +41,8 @@ export function passWorldPawnBirths569(root:CampaignState,state:WorldPawnsState2
   const abs=worldPawnBirthAbsCore569(mother,state.atCore);
   for(let n=0;n<count;n++){
    if(!Number.isSafeInteger(root.nextId+1))throw Error('WorldPawn birth identities exhausted');
-   const baby=newbornGroupAnimal256(root.nextId,state.atCore/10,birth.species,draw,{x:mother.actor.x,z:mother.actor.z},{motherId:birth.motherId,fatherId:birth.fatherId},mother.actor.domestic);
+   const baby=newbornGroupAnimal256(root.nextId,state.atCore/10,birth.species,draw,{x:mother.actor.x,z:mother.actor.z},{motherId:birth.motherId,fatherId:birth.fatherId},mother.actor.domestic,root.schemaVersion);
+   generateNecessaryName606(root as World,baby);
    const row:WorldPawnOwner256={kind:'animal',actor:baby,factionId:mother.factionId,originMapId:null,context:structuredClone(mother.context),clockCore:state.atCore,enteredAtAbsCore:abs,mode:'active',items:[],packed:[],worldBirth569:{motherId:birth.motherId,atCore:state.atCore}};
    const entry=preparePassedToWorld256(state,row,factions,{float:(min,max)=>min+draw()*(max-min)},{version:root.schemaVersion,situation:'Free',conditions});
    if(!entry.ok)throw Error(entry.reason);

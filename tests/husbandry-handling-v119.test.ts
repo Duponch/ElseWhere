@@ -7,7 +7,9 @@ import {huntingCamp} from './scenarios/hunting.ts';
 import type {AnimalSpeciesId} from '../src/sim/animal-species.ts';
 
 test.each([
-  ['hare',8,1],['deer',8,4],['gazelle',8,3],['muffalo',6,6],['dromedary',2,6],
+  // FoodUtility.StackCountForNutrition rounds to the nearest unit: a gazelle
+  // gets two berries per feed (three when the ration was rounded up).
+  ['hare',8,1],['deer',8,4],['gazelle',8,2],['muffalo',6,6],['dromedary',2,6],
 ] as const)('%s keeps two real offerings and its own skill threshold',(species,level,units)=>{
   const world=huntingCamp(),pawn=world.pawns[0]!,animal=world.wildlife!.animals[0]!;
   world.pawns=[pawn];pawn.priorities.hunt=0;pawn.priorities.handle=1;

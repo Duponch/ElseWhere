@@ -1,3 +1,4 @@
+import {BOND_CHANCES_606,tryDevelopBondRelation606} from './animal-bonds.ts';
 import {ANIMAL_TRAINING_LABELS_282,isAnimalTrainingSkill282,isNewAnimalTrainable414} from './animal-training-state-282.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {pileById,appendPileEntries,splicePileEntries} from './pile-identity-directory.ts';
@@ -157,6 +158,8 @@ export function processAnimalTraining282(w:World,p:Pawn,task:AnimalTrainingTask2
   if(!completeAnimalTraining282(w,a,task.trainable,success,p.id)){stop();return;}
   task.finalStartedCore=w.tick*10;
   ctx.event(`${p.name} ${success?'a réussi':'n’a pas réussi'} la leçon « ${ANIMAL_TRAINING_LABELS_282[task.trainable]} » de ${a.id}.`);
+  // Toils_Interpersonal.TryTrain: a successful lesson may bond (0.007).
+  if(success)tryDevelopBondRelation606(w,p,a,BOND_CHANCES_606.training,message=>ctx.event(message));
  }
  const duration=task.step===5?ANIMAL_TRAINING_FINAL_TICKS_282:feeding?animalTrainingStepTicks282(task,a,food!.item):ANIMAL_TRAINING_CHAT_TICKS_282;
  if(++task.progress<duration)return;

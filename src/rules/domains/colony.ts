@@ -41,6 +41,7 @@ import { INGEST_TICKS } from '../../sim/eating.ts';
 import { ROUGH_HEWN_STONE_FACTS_557 } from '../../sim/rough-hewn-stone-557.ts';
 import { BORDER as HOME_BORDER_578 } from '../../sim/auto-home-578.ts';
 import { degradationPeriodCore593, tamenessFades593 } from '../../sim/legacy-pets-593.ts';
+import { BOND_CHANCES_606, MASTER_BOND_INTERVAL_606, MASTER_BOND_RADIUS_606, OTHER_BOND_FACTOR_606 } from '../../sim/animal-bonds.ts';
 import { STERILIZE_MEDICINE_SKILL_556, STERILIZE_WORK_556 } from '../../sim/animal-sterilize-556.ts';
 import { ATE_CORPSE_MOOD_568, CORPSE_MALNUTRITION_568 } from '../../sim/desperate-corpse-568.ts';
 import { MALNUTRITION_UNIT } from '../../sim/malnutrition.ts';
@@ -282,7 +283,7 @@ export const ANIMALS_DOMAIN: RuleDomain = {
     }),
     rule(A, {
       id: 'apprivoisement', title: 'Apprivoisement et dressage',
-      text: 'La chance d’apprivoiser vaut celle du dresseur multipliée par un facteur de sauvagerie (deux fois un moins la sauvagerie) ; il faut au moins la compétence Animaux donnée par le tableau des espèces pour apprivoiser ou dresser. Un dressage compte des étapes : apprivoisement {tameness}, obéissance {obedience}, transport {haul}, une tentative au plus tous les {interval} tics du jeu de base. Le transport exige une taille d’au moins {haulSize}. Un échec d’apprivoisement peut rendre l’animal enragé (colonne du tableau des espèces). Sans leçon d’entretien, un animal apprivoisé perd une étape de ce qu’il a appris à chaque période de dégradation, de {slow} jours pour une sauvagerie nulle à {fast} jours pour une sauvagerie de un ; quand son apprivoisement tombe à zéro, il retourne à l’état sauvage et un message le signale. Les animaux d’enclos et ceux dont la sauvagerie ne dépasse pas {tame} ne perdent rien, et rien ne se perd pendant un voyage en caravane.',
+      text: 'La chance d’apprivoiser vaut celle du dresseur multipliée par un facteur de sauvagerie (deux fois un moins la sauvagerie) ; il faut au moins la compétence Animaux donnée par le tableau des espèces pour apprivoiser ou dresser. Un dressage compte des étapes : apprivoisement {tameness}, obéissance {obedience}, transport {haul}, une tentative au plus tous les {interval} tics du jeu de base. Le transport exige une taille d’au moins {haulSize}. Un échec d’apprivoisement peut rendre l’animal enragé (colonne du tableau des espèces). Sans leçon d’entretien, un animal apprivoisé perd une étape de ce qu’il a appris à chaque période de dégradation, de {slow} jours pour une sauvagerie nulle à {fast} jours pour une sauvagerie de un ; quand son apprivoisement tombe à zéro, il retourne à l’état sauvage et un message le signale. Les animaux d’enclos et ceux dont la sauvagerie ne dépasse pas {tame} ne perdent rien, et rien ne se perd pendant un voyage en caravane. Chaque offrande de nourriture vaut {ration} fois la nourriture maximale de l’espèce, {rationMax} au plus, arrondie à l’unité de nourriture la plus proche (au moins une). Un animal né ou éclos dans la colonie est entièrement apprivoisé et ne commence à oublier qu’une période entière après sa naissance.',
       values: [
         code('tameness', 'Étapes d’apprivoisement', ANIMAL_TRAINING_STEPS_282.tameness, sim('animal-training-state-282.ts', 'ANIMAL_TRAINING_STEPS_282')),
         code('obedience', 'Étapes d’obéissance', ANIMAL_TRAINING_STEPS_282.obedience, sim('animal-training-state-282.ts', 'ANIMAL_TRAINING_STEPS_282')),
@@ -292,10 +293,28 @@ export const ANIMALS_DOMAIN: RuleDomain = {
         pinned('slow', 'Période de dégradation à sauvagerie nulle', 12, sim('legacy-pets-593.ts', 'degradationPeriodCore593'), 'single(single(single(12)+single(single(-6)', 'jours'),
         pinned('fast', 'Période de dégradation à sauvagerie un', 6, sim('legacy-pets-593.ts', 'degradationPeriodCore593'), 'single(12)+single(single(-6)', 'jours'),
         pinned('tame', 'Sauvagerie sans perte', 0.101, sim('starting-pet-four-tameness-256.ts', 'startingPetFourNoTamenessDecay256'), 'Wildness<=Math.fround(.101)'),
+        pinned('ration', 'Part de la nourriture maximale par offrande', 0.15, sim('animal-handling.ts', 'handlingFeedUnits'), 'f(.15)'),
+        pinned('rationMax', 'Nourriture maximale d’une offrande', 0.3, sim('animal-handling.ts', 'handlingFeedUnits'), 'f(.3)'),
       ],
       sources: [sim('animal-handling.ts', 'tameChance'), sim('animal-domestic-v256.ts', 'tameWildnessFactor315'), sim('animal-handling.ts', 'handlingSkill'), sim('legacy-pets-593.ts', 'tamenessFades593'), sim('animal-handling.ts', 'advanceTameness')],
-      fidelity: 'core', fidelityNote: 'Le renard roux et le lièvre des neiges suivent ces règles depuis le schéma 593. Le jeu de base peut aussi nommer l’animal et le lier à son dresseur : Elsewhere ne le fait pas encore.',
-      notes: ['docs/gameplay/animal-hauling-v459.md', 'docs/gameplay/manhunter-v348.md', 'docs/development/compagnons-anciens-593-20261213.md'], related: ['especes'],
+      fidelity: 'core', fidelityNote: 'Le renard roux et le lièvre des neiges suivent ces règles depuis le schéma 593. La ration arrondie à l’unité la plus proche et la première échéance d’un petit d’une période entière s’appliquent à toutes les parties ; une offrande déjà commencée garde sa ration arrondie au-dessus.',
+      notes: ['docs/gameplay/animal-hauling-v459.md', 'docs/gameplay/manhunter-v348.md', 'docs/development/compagnons-anciens-593-20261213.md', 'docs/development/liens-animaux-20261213.md'], related: ['especes', 'liens'],
+    }),
+    rule(A, {
+      id: 'liens', title: 'Noms et liens',
+      text: 'Un animal qui rejoint la colonie sans nom (apprivoisé, acheté, arrivé seul, né ou éclos dans la colonie) reçoit le nom de son espèce suivi du premier numéro libre. Un colon peut se lier à un animal d’une dressabilité au moins intermédiaire : chance de base {tame} quand il l’apprivoise, {training} à chaque leçon réussie (entretien de l’apprivoisement compris), {tend} à chaque soin, et {master} toutes les {interval} tics du jeu de base quand le maître respecté se tient à {radius} cases au plus, en ligne de vue. Chaque autre animal vivant lié à ce colon multiplie la chance par {other}. Un psychopathe ne se lie jamais ; un animal déjà lié à un colon vivant ne se lie pas à un autre. Le lien donne un vrai nom à l’animal qui n’avait qu’un nom numéroté et l’annonce par un message ; il ne change pas le maître. L’animal lié apprend cinq fois plus facilement avec ce colon, et sa mort pèse sur l’humeur du colon.',
+      values: [
+        code('tame', 'Chance à l’apprivoisement', BOND_CHANCES_606.tame, sim('animal-bonds.ts', 'BOND_CHANCES_606')),
+        code('training', 'Chance à une leçon réussie', BOND_CHANCES_606.training, sim('animal-bonds.ts', 'BOND_CHANCES_606')),
+        code('tend', 'Chance à un soin', BOND_CHANCES_606.tend, sim('animal-bonds.ts', 'BOND_CHANCES_606')),
+        code('master', 'Chance auprès du maître', BOND_CHANCES_606.master, sim('animal-bonds.ts', 'BOND_CHANCES_606')),
+        code('interval', 'Intervalle auprès du maître', MASTER_BOND_INTERVAL_606, sim('animal-bonds.ts', 'MASTER_BOND_INTERVAL_606'), 'tics'),
+        code('radius', 'Distance au maître', MASTER_BOND_RADIUS_606, sim('animal-bonds.ts', 'MASTER_BOND_RADIUS_606'), 'cases'),
+        code('other', 'Facteur par autre lien du colon', OTHER_BOND_FACTOR_606, sim('animal-bonds.ts', 'OTHER_BOND_FACTOR_606')),
+      ],
+      sources: [sim('animal-bonds.ts', 'tryDevelopBondRelation606'), sim('animal-bonds.ts', 'generateNecessaryName606'), sim('animal-bonds.ts', 'checkRespectedMasterBond606')],
+      fidelity: 'core', fidelityNote: 'Le nom tiré au lien vient du lexique d’Elsewhere des animaux de départ, pas des noms du jeu de base. Un animal n’a qu’un lien : lié à un colon vivant parti en caravane, il ne se lie pas à un autre, là où le jeu de base ne refuse que si ce colon est sur une carte.',
+      notes: ['docs/development/liens-animaux-20261213.md'], related: ['apprivoisement'],
     }),
     rule(A, {
       id: 'sterilisation', title: 'Stérilisation',

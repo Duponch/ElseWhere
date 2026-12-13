@@ -295,6 +295,7 @@ export function importAnimalState(ctx:ImportContext,t:RwsThing,a:WildAnimal):voi
 }
 
 import {isPenCutDef407,validPenName407} from '../../sim/pen-settings-407.ts';
+import {isAnimalBondSchema} from '../../sim/animal-bond-schema.ts';
 
 type ImportedAnimal={thing:RwsThing;animal:WildAnimal};
 /** TrainableDef.index follows the five Core 1.6 definitions in
@@ -303,7 +304,9 @@ function importTraining(ctx:ImportContext,t:RwsThing,a:WildAnimal,masterId:numbe
  const rawName=(text(t.node,'name/name')??text(t.node,'name/first'))?.trim().slice(0,80),
        name=rawName&&!/[\u0000-\u001f\u007f-\u009f]/.test(rawName)?rawName:undefined,
        d=a.domestic,training=at(t.node,'training');
- if(name)a.startingPet={revision:1,name};
+// Schema 606: Core's NameSingle.numerical ("Muffalo 3"), replaced by a bond's name.
+ const numerical=isAnimalBondSchema(ctx.w.schemaVersion)&&bool(text(t.node,'name/numerical'));
+ if(name)a.startingPet={revision:1,name,...numerical?{numerical:true as const}:{}};
  if(rawName&&!name)ctx.notes.def('animals',t.def+': nom','dropped',undefined,'Nom contenant des caractères de contrôle non admis.');
  if(!training)return;
  const steps=listItems(training,'steps/vals').map(n=>Number(n.text.trim())),learned=listItems(training,'learned/vals').map(n=>bool(n.text.trim())),
@@ -330,7 +333,10 @@ function importTraining(ctx:ImportContext,t:RwsThing,a:WildAnimal,masterId:numbe
   } else ctx.notes.def('animals',t.def+': dressage',steps.length===5&&wants.length===5?'exact':'adapted','apprivoisement, obéissance, transport');
  }
  if(name&&bondedId!==undefined&&obedience.learned&&obedience.steps===3){
-  a.startingPet={revision:1,name,bondedPawnId:bondedId,obedience:{steps:3,wanted:true},...masterId===bondedId?{masterId}:{}};
+  a.startingPet={revision:1,name,bondedPawnId:bondedId,obedience:{steps:3,wanted:true},...masterId===bondedId?{masterId}:{},...numerical?{numerical:true as const}:{}};
+ }else if(name&&bondedId!==undefined&&isAnimalBondSchema(ctx.w.schemaVersion)){
+  // Schema 606: a bond formed in play needs no obedience receipt.
+  a.startingPet={revision:1,name,bondedPawnId:bondedId,...numerical?{numerical:true as const}:{}};
  }else if(bondedId!==undefined)ctx.notes.def('animals',t.def+': lien','dropped',undefined,'Lien sans nom ou obéissance complète non représentable.');
  if(masterId!==undefined&&!a.training?.masterId&&!a.startingPet?.masterId)ctx.notes.def('animals',t.def+': maître','dropped',undefined,'Maître non représentable pour ce profil.');
  for(const [idx,key,label] of [[1,'release','libération'],[2,'rescue','sauvetage']] as const){

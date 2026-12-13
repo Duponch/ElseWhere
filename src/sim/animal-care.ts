@@ -1,3 +1,4 @@
+import {BOND_CHANCES_606,tryDevelopBondRelation606} from './animal-bonds.ts';
 import {isAnimalFurnitureKind440} from './animal-bed-kinds-440.ts';
 import {animalRestingSpot} from './animal-rest.ts';
 import {animalSurgeryDoses466,animalSurgeryPatientReady466,animalSurgeryOperation466,processAnimalSurgery466} from './animal-surgery-466.ts';
@@ -234,8 +235,12 @@ export function processAnimalCare(w:World,doctor:Pawn,ctx:AnimalCareContext,ligh
     else if(isAnimalImmuneDisease420(target.disease)||target.disease==='scaria-infection')tendImmuneDisease(record,target.disease,tendQuality(quality,healthRandom(w),false,item));
     else if(target.part!==undefined)tendMissingPart(record,target.part);
   }
+  // TendUtility.DoTend: a humanlike tending an animal may bond (0.004),
+  // after the tends and before the medicine is used up.
+  const bonds:string[]=[];tryDevelopBondRelation606(w,doctor,patient,BOND_CHANCES_606.tend,message=>bonds.push(message));
   consumeMedicine(w,task);reconcileAnimalHealth(w,patient);
   ctx.event(`${doctor.name} a soigné ${patient.species==='hare'?'le lièvre':animalSpecies(patient.species).label} ${patient.id} ${item?`avec ${ITEM_DEFINITIONS[item].label}`:'sans médicament'}.`);
+  for(const message of bonds)ctx.event(message);
   task.progress=0;delete task.duration;
   if(!animalCareTargets(patient).length||item&&!task.medicine){releaseCare(w,doctor);return;}
   task.phase='approach';doctor.state='moving';
