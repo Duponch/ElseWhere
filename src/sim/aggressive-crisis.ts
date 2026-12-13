@@ -1,5 +1,5 @@
 import { distanceSquared } from './affiliation.ts';
-import { aggressiveCrisisCandidates,chooseTantrumTarget,murderVictim } from './aggressive-crisis-admission.ts';
+import { aggressiveCrisisCandidates,chooseTantrumTarget,murderVictim,reachableCrisisTargets } from './aggressive-crisis-admission.ts';
 import { combatTarget } from './combat-target.ts';
 import { finishMentalBreak,isAggressiveMentalCrisis,type AggressiveCrisis } from './mental-state.ts';
 import { cancelMelee } from './melee-state.ts';
@@ -16,17 +16,22 @@ import { searchCandidates,type NavigationGrid,type SearchBudget } from './work-p
 import type { LightReader } from './light-environment.ts';
 import type { Pawn,World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
+import {SADISTIC_RAGE_MAX_HITS,chooseRandomTantrumTarget,chooseTargetedTantrumTarget,crisisBashesDoors,isStructureTantrum,randomTantrumTargetLive,tantrumVariantCandidates} from './tantrum-variants.ts';
 
 export const isAggressiveCrisis=(c:Pawn['mental']):boolean=>
-  !!c?.crisis&&['tantrum','berserk','murderous-rage'].includes(c.crisis.kind);
+  !!c?.crisis&&isAggressiveMentalCrisis(c.crisis);
 
 function clearJob(p:Pawn):void {cancelMelee(p);p.path=[];p.planCooldown=0;}
 function beginJob(p:Pawn,c:AggressiveCrisis):void {
   if(c.targetId===null)return;
   const order={targetId:c.targetId,startedDowned:false,auto:'mental' as const,
-    ...(c.kind==='tantrum'?{structure:true as const}:{}),...(c.kind==='berserk'&&c.jobUntilCore!==null?{untilCore:c.jobUntilCore}:{})};
+    ...(isStructureTantrum(c.kind)?{structure:true as const}:{}),...(c.kind==='berserk'&&c.jobUntilCore!==null?{untilCore:c.jobUntilCore}:{})};
   if(p.melee?.order?.auto==='mental')return;
   p.melee={order,strike:p.melee?.strike??null};c.target=null;
+}
+function emit(w:World,message:string):void {
+  w.events.push({tick:w.tick,type:'need',message});
+  if(w.events.length>80)w.events.splice(0,w.events.length-80);
 }
 function announceTarget(w:World,p:Pawn,targetId:number):void {
   const target=w.pawns.find(t=>t.id===targetId);
@@ -68,18 +73,38 @@ export function processAggressiveCrisis(w:World,p:Pawn,getBlocked:NavigationGrid
   // must not replace the involuntary job before each attempted attack.
   if(p.need?.kind==='sleep'){processNeeds(w,p,context);if(moodFrozen(p))finishMentalBreak(w,p);return;}
 
-  if(c.kind==='tantrum'){
-    const target=c.targetId===null?undefined:structureById(w,c.targetId);
-    if(c.targetId!==null&&!target||core>=c.nextTargetCore&&(c.targetId===null||c.attempted)){
-      const ids=aggressiveCrisisCandidates(w,p,'tantrum',budget);if(ids===null)return;
+  // MentalState_TantrumRandom (tantrum, bedroom tantrum, sadistic rage):
+  // JobGiver_Tantrum attacks the current target again after each attack;
+  // the target is drawn again every 500 ticks once it was attacked.
+  if(c.kind==='tantrum'||c.kind==='bedroom-tantrum'||c.kind==='sadistic-rage'){
+    if(c.kind==='sadistic-rage'&&c.hits>=SADISTIC_RAGE_MAX_HITS){finishMentalBreak(w,p);return;}
+    const live=c.targetId!==null&&(c.kind==='tantrum'?!!structureById(w,c.targetId):randomTantrumTargetLive(w,c.kind,c.targetId));
+    if(c.targetId!==null&&!live||core>=c.nextTargetCore&&(c.targetId===null||c.attempted)){
+      const ids=c.kind==='tantrum'?aggressiveCrisisCandidates(w,p,'tantrum',budget):tantrumVariantCandidates(w,p,c.kind,budget);if(ids===null)return;
       const choices=core-c.targetSinceCore>1250&&ids.some(id=>id!==c.targetId)?ids.filter(id=>id!==c.targetId):ids;
-      const stream={value:w.rng},next=chooseTantrumTarget(w,p,choices,stream)??null;
+      const stream={value:w.rng},next=(c.kind==='tantrum'?chooseTantrumTarget(w,p,choices,stream):chooseRandomTantrumTarget(w,p,choices,stream))??null;
       w.rng=stream.value;
-      if(next!==c.targetId){clearJob(p);c.targetSinceCore=core;c.target=null;}
-      c.targetId=next;c.attempted=false;c.nextTargetCore=core+500;
+      if(next!==c.targetId){clearJob(p);c.targetSinceCore=core;c.target=null;c.attempted=false;}
+      c.targetId=next;c.nextTargetCore=core+500;
     }
     if(c.targetId===null){wander(w,p,c,getBlocked,budget,context);return;}
-    if(c.attempted){p.state='idle';return;}
+  }else if(c.kind==='targeted-tantrum'){
+    // MentalState_TargetedTantrum: the state ends with its target; an
+    // unreachable target is replaced, or the state ends. Adaptation: the
+    // reach is read every 500 ticks, not every tick.
+    const target=structureById(w,c.targetId);
+    if(!target){finishMentalBreak(w,p);return;}
+    if(core>=c.nextTargetCore){
+      const reached=reachableCrisisTargets(w,p,[target],budget);if(reached===null)return;
+      if(!reached.length){
+        const ids=tantrumVariantCandidates(w,p,'targeted-tantrum',budget);if(ids===null)return;
+        const stream={value:w.rng},next=chooseTargetedTantrumTarget(w,ids,stream);w.rng=stream.value;
+        if(next===undefined){finishMentalBreak(w,p);return;}
+        clearJob(p);c.targetId=next;c.attempted=false;c.target=null;
+        emit(w,`${p.name} ne peut plus atteindre sa cible et s’en prend à un autre bâtiment.`);
+      }
+      c.nextTargetCore=core+500;
+    }
   }else if(c.kind==='berserk'){
     const target=c.targetId===null?undefined:combatTarget(w,c.targetId);
     if(c.targetId!==null&&(!target||['dead','downed'].includes(target.state)||c.jobUntilCore!==null&&core>=c.jobUntilCore)){
@@ -112,7 +137,7 @@ export function processAggressiveCrisis(w:World,p:Pawn,getBlocked:NavigationGrid
   }
   beginJob(p,c);
   if(!p.melee)return;
-  const grid:NavigationGrid=c.kind==='tantrum'?getBlocked:()=>{
+  const grid:NavigationGrid=!crisisBashesDoors(c.kind)?getBlocked:()=>{
     const privateGrid=getBlocked().slice();
     for(const door of w.structures)if(isRoomDoor(door.kind))privateGrid[door.z*w.width+door.x]=0;
     return privateGrid;

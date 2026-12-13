@@ -8,7 +8,10 @@ import { canStartSocialFight,socialFightRecoveryDue,startSocialFight } from '../
 import { applyMeleeStun } from '../src/sim/stun.ts';
 import { equipmentCamp } from './scenarios/equipment.ts';
 
-test('physical social fight can use an equipped weapon, injures a colonist and resumes exactly',()=>{
+// Core JobGiver_SocialFighting gives verbToUse from SocialInteractionUtility.
+// TryGetRandomVerbForSocialFight: the pawn's own verbTracker (fists, teeth,
+// head), never the equipped weapon (tantrum-variants, 13 December 2026).
+test('physical social fight strikes with the body despite an equipped weapon, injures a colonist and resumes exactly',()=>{
   const world=equipmentCamp(2),[a,b]=world.pawns;
   addMaterial(world,'weapon',1,{type:'equipment',pawnId:a.id},'plasteel-knife');
   a.skills.melee.level=16;b.skills.melee.level=16;
@@ -19,17 +22,17 @@ test('physical social fight can use an equipped weapon, injures a colonist and r
   expect(a.social?.fight).toEqual({opponentId:b.id,startedAt:world.tick});
   expect(validateWorld(world)).toEqual([]);
   const copy=deserializeWorld(serializeWorld(world));expect(copy).toEqual(world);
-  let weaponStrike=false,injured=false;
+  let weaponStrike=false,bodyStrike=false,injured=false;
   for(let i=0;i<450;i++){
     stepWorld(world);stepWorld(copy);expect(copy).toEqual(world);
     weaponStrike ||= !!a.melee?.strike?.tool.startsWith('knife-');
+    bodyStrike ||= ['left-fist','right-fist','teeth','head'].includes(a.melee?.strike?.tool??'');
     injured ||= world.pawns.some(p=>!!p.health?.injuries.length||!!p.health?.missing.length);
     expect(validateWorld(world)).toEqual([]);
     if(!a.social?.fight&&!b.social?.fight)break;
   }
-  expect(weaponStrike).toBe(true);
+  expect(weaponStrike).toBe(false);expect(bodyStrike).toBe(true);
   expect(injured).toBe(true);
-  expect(world.pawns.some(p=>p.state==='downed'||p.state==='dead')).toBe(true);
   expect(a.social?.fight).toBeUndefined();expect(b.social?.fight).toBeUndefined();
   expect(a.melee?.order).toBeFalsy();expect(b.melee?.order).toBeFalsy();
   stepWorld(world,20);expect(world.pawns.every(p=>p.melee?.order?.auto!=='social')).toBe(true);

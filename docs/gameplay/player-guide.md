@@ -1019,6 +1019,11 @@ Une humeur durablement basse peut provoquer un épisode mineur, majeur ou extrê
 | Crise de destruction | Le colon refuse le travail et frappe des bâtiments accessibles. | Surveiller leurs PV et réparer après les dégâts ; les matériaux et carburants perdus restent comptés. |
 | Fureur violente | Le colon devient temporairement hostile et attaque des humains ou animaux. Il cesse de poursuivre une victime à terre. | Régler les autres colons sur Fuir, Attaquer ou Ignorer et utiliser les moyens de défense existants. |
 | Colère meurtrière | Le colon poursuit une victime précise et continue après sa chute. | Protéger la victime ; une personne secourue et portée cesse d’être une cible admissible. Les témoins ne deviennent pas automatiquement ennemis. |
+| Crise de destruction ciblée | Le colon s’acharne sur un meuble ou un bâtiment d’au moins 300 de valeur jusqu’à le détruire, puis se calme. | Éloigner les objets précieux des colons fragiles ; un lit d’hôpital ou un lit royal est une cible probable. |
+| Crise de destruction dans sa chambre | Le colon casse le lit, les meubles, les murs et la porte de sa propre chambre fermée. | Réparer après l’épisode ; un colon sans chambre fermée ne la reçoit pas. |
+| Rage sadique | Le colon frappe à mains nues les prisonniers debout, puis se calme après sept attaques. Lettre de menace. | Surveiller la santé des prisonniers ; un prisonnier à terre n’est plus visé. |
+
+Depuis le 13 décembre 2026, un colon en crise de destruction frappe sans arrêt, comme dans RimWorld, et une bagarre se règle à mains nues (poings, dents, tête), même avec une arme en main. [Règles et limites](../development/crises-destruction-variantes-20261213.md).
 
 Le dossier Besoins et les alertes montrent le nom réel de la crise et sa cible quand elle existe. Le journal « Crises » conserve le début et sa cause observée. Les ordres sont refusés pendant l’épisode ; un passé non violent ne garantit pas l’absence de violence involontaire.
 

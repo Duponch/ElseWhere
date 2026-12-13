@@ -10,6 +10,7 @@ import { structureMaxHp } from './thing-damage-rules.ts';
 import { isTraitLinks362 } from './trait-links-362.ts';
 import { ERRORED_PATHER_WAIT_LOCAL_368,IGNITE_STANCE_MAX_CORE_368,isPyromaniac368 } from './pyromaniac-368.ts';
 import {bingeChemicals398,type BingeChemical398} from './withdrawal-binge-398.ts';
+import {SADISTIC_RAGE_MAX_HITS,isStructureTantrum,isTantrumVariant,isTantrumsSchema} from './tantrum-variants.ts';
 
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const integer=(v:unknown,lo:number,hi=Number.MAX_SAFE_INTEGER):v is number=>Number.isSafeInteger(v)&&Number(v)>=lo&&Number(v)<=hi;
@@ -24,6 +25,7 @@ export function validMentalShape(value:unknown,version:number,tick:number,width:
   if(c.kind==='drug-binge'&&!isSchema265OrLater(version))return false;
   if(isMoodPoolCrisis350(c.kind)&&!isMoodPool350(version))return false;
   if(c.kind==='fire-starting-spree'&&!isPyromaniac368(version))return false;
+  if(isTantrumVariant(c.kind)&&!isTantrumsSchema(version))return false;
   const rules=MENTAL_CRISIS_CATALOG[c.kind as keyof typeof MENTAL_CRISIS_CATALOG];
   if(!integer(c.age,0,rules.maxCore+(c.kind==='murderous-rage'?19:-1))||c.age%30!==0||typeof c.waitUntil!=='number'||!Number.isFinite(c.waitUntil)||c.waitUntil<0||c.waitUntil>tick+(c.kind==='wander-own-room'?60:c.kind==='fire-starting-spree'?ERRORED_PATHER_WAIT_LOCAL_368:20.1)||!(c.target===null||object(c.target)&&keys(c.target,['x','z'])&&integer(c.target.x,0,width-1)&&integer(c.target.z,0,height-1)))return false;
   // Schema 362: a crisis not caused by mood carries `notMood362: true`.
@@ -34,7 +36,11 @@ export function validMentalShape(value:unknown,version:number,tick:number,width:
     return version>=398&&c.notMood362===true&&keys(c,[...base,'withdrawalBinge398'])&&object(binge)&&keys(binge,['chemical','category'])
       &&bingeChemicals398.includes(binge.chemical as BingeChemical398)&&['any','social','hard'].includes(String(binge.category));
   }
-  if(c.kind==='tantrum')return keys(c,[...base,'targetId','targetSinceCore','attempted','nextTargetCore'])&&(c.targetId===null||integer(c.targetId,1))&&integer(c.targetSinceCore,0,tick*10)&&typeof c.attempted==='boolean'&&integer(c.nextTargetCore,0,tick*10+500);
+  if(c.kind==='tantrum'||c.kind==='bedroom-tantrum')return keys(c,[...base,'targetId','targetSinceCore','attempted','nextTargetCore'])&&(c.targetId===null||integer(c.targetId,1))&&integer(c.targetSinceCore,0,tick*10)&&typeof c.attempted==='boolean'&&integer(c.nextTargetCore,0,tick*10+500);
+  // Tantrum variants: the sadistic rage's attack count (at most 7, ended
+  // at its next step), the targeted tantrum's one building.
+  if(c.kind==='sadistic-rage')return keys(c,[...base,'targetId','targetSinceCore','attempted','nextTargetCore','hits'])&&(c.targetId===null||integer(c.targetId,1))&&integer(c.targetSinceCore,0,tick*10)&&typeof c.attempted==='boolean'&&integer(c.nextTargetCore,0,tick*10+500)&&integer(c.hits,0,SADISTIC_RAGE_MAX_HITS);
+  if(c.kind==='targeted-tantrum')return keys(c,[...base,'targetId','attempted','nextTargetCore'])&&integer(c.targetId,1)&&typeof c.attempted==='boolean'&&integer(c.nextTargetCore,0,tick*10+500);
   if(c.kind==='berserk')return keys(c,[...base,'targetId','jobUntilCore',...version>=421?['scaria421']:[]])
     &&(!Object.hasOwn(c,'scaria421')||c.scaria421===true&&c.notMood362===true)
     &&(c.targetId===null||integer(c.targetId,1))&&(c.jobUntilCore===null||integer(c.jobUntilCore,0,tick*10+900))&&(c.targetId===null)===(c.jobUntilCore===null);
@@ -82,8 +88,9 @@ export function validateMental(world:World,version:number):string[] {
       if(c.targetId>=world.nextId||c.targetId===p.id)errors.push('Invalid mental target identity.');
       const structure=world.structures.find(s=>s.id===c.targetId),human=world.pawns.find(t=>t.id===c.targetId);
       const other=world.piles.some(t=>t.id===c.targetId&&!(c.kind==='berserk'&&(t.corpse?.animalId===t.id||version>=194&&t.mechCorpse)))||world.resources.some(t=>t.id===c.targetId)||world.jobs.some(t=>t.id===c.targetId)||world.packed.some(t=>t.building.id===c.targetId);
-      if(c.kind==='tantrum'&&(human||other||world.wildlife?.animals.some(t=>t.id===c.targetId)||world.mechanoids?.some(t=>t.id===c.targetId)||structure&&(structure.kind==='hidden-conduit'||structureMaxHp(structure)<=0)))errors.push('Invalid destruction crisis target.');
-      if(c.kind!=='tantrum'&&(structure||other))errors.push('Invalid violent crisis target.');
+      if(isStructureTantrum(c.kind)&&(human||other||world.wildlife?.animals.some(t=>t.id===c.targetId)||world.mechanoids?.some(t=>t.id===c.targetId)||structure&&(structure.kind==='hidden-conduit'||structureMaxHp(structure)<=0)))errors.push('Invalid destruction crisis target.');
+      if(!isStructureTantrum(c.kind)&&(structure||other))errors.push('Invalid violent crisis target.');
+      if(c.kind==='sadistic-rage'&&!human)errors.push('Sadistic rage requires a human victim.');
       if(c.kind==='murderous-rage'&&(world.wildlife?.animals.some(t=>t.id===c.targetId)||world.mechanoids?.some(t=>t.id===c.targetId)))errors.push('Murderous rage requires a human victim.');
     }
     if(!(version>=87&&p.burning)&&!p.need&&p.path.length&&!(aggressive&&p.melee?.order?.auto==='mental')) {

@@ -1,4 +1,5 @@
 import {isBreachAxeTool402} from './breach-axe-402.ts';
+import {chooseSocialFightTool,crisisBashesDoors} from './tantrum-variants.ts';
 import {STRUCTURE_DEFINITIONS} from './definitions.ts';
 import {shiftActorPath297} from './actor-path-source-297.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -55,9 +56,12 @@ function structureTarget(world:World,pawn:Pawn){
   const order=pawn.melee?.order;
   return order?.structure?world.structures.find(s=>s.id===order.targetId&&s.kind!=='hidden-conduit'&&(order.auto==='mental'?mentalMeleeOwnership(world,pawn,order)&&structureMaxHp(s)>0:order.auto==='prison-break'?prisonBreakMeleeOwned(world,pawn,order)&&isBarrier(s):order.auto==='trash581'?trashMeleeOwned581(world,pawn,order.targetId)&&trashableBuilding581(world,s):isBarrier(s))):undefined;
 }
-function mentalAttempt(pawn:Pawn):void {
+function mentalAttempt(pawn:Pawn,targetId:number):void {
   const c=pawn.mental?.crisis;if(!c||pawn.melee?.order?.auto!=='mental')return;
-  if(c.kind==='tantrum'){c.attempted=true;cancelMelee(pawn);}
+  if(c.kind==='tantrum'||c.kind==='targeted-tantrum'||c.kind==='bedroom-tantrum'){c.attempted=true;cancelMelee(pawn);}
+  // MentalState_SadisticRageTantrum.Notify_AttackedTarget: every attack on
+  // the target counts, hit or miss; the seventh ends the state.
+  else if(c.kind==='sadistic-rage'){c.attempted=true;if(targetId===c.targetId)c.hits++;cancelMelee(pawn);}
   else if(c.kind==='berserk'&&!pawn.melee.order.structure){c.targetId=null;c.jobUntilCore=null;cancelMelee(pawn);}
 }
 export function applyMeleeCommand(world:World,command:MeleeCommand,preview=false):CommandResult {
@@ -143,7 +147,8 @@ export function advanceMelee(world:World,pawn:Pawn,core:number,contactGrid:()=>U
     if(demolishJob&&pawn.raid?.trash581){pawn.melee.order=null;delete pawn.raid.trash581;pawn.raid.goal=null;}
     // Destruction may already have cancelled the order; notify from its real
     // attempt without recreating an engagement after a medical interruption.
-    if(order?.auto==='mental'&&pawn.mental?.crisis?.kind==='tantrum'){pawn.mental.crisis.attempted=true;cancelMelee(pawn);}
+    const tantrum=pawn.mental?.crisis;
+    if(order?.auto==='mental'&&tantrum&&(tantrum.kind==='tantrum'||tantrum.kind==='targeted-tantrum'||tantrum.kind==='bedroom-tantrum')){tantrum.attempted=true;cancelMelee(pawn);}
     pawn.path=[];if(!medicallyStopped(pawn))pawn.state='idle';
     return true;
   }
@@ -157,9 +162,11 @@ export function advanceMelee(world:World,pawn:Pawn,core:number,contactGrid:()=>U
   // Contact is logical, as in the reference; captured travel cannot permit the
   // attacker to swing before reaching its own interaction cell.
   const randomState={rng:world.rng},random=()=>healthRandom(randomState);
-  const tool=chooseMeleeTool(meleeTools(world,pawn,()=>queries.body(pawn)),random);if(!tool){if(m.order?.auto==='social')finishSocialFight(world,pawn);else cancelMelee(pawn);return false;}
+  // A social fight and a sadistic rage strike with the body's own tools.
+  const tools=meleeTools(world,pawn,()=>queries.body(pawn)),bodyOnly=m.order?.auto==='social'||m.order?.auto==='mental'&&pawn.mental?.crisis?.kind==='sadistic-rage';
+  const tool=bodyOnly?chooseSocialFightTool(tools,random):chooseMeleeTool(tools,random);if(!tool){if(m.order?.auto==='social')finishSocialFight(world,pawn);else cancelMelee(pawn);return false;}
   strikeLivingTarget(world,pawn,target,tool,core,randomState,disturbance);
-  mentalAttempt(pawn);
+  mentalAttempt(pawn,target.id);
   if(m.order?.auto==='social'){
     if(!activeSocialFight(world,pawn,target.id))finishSocialFight(world,pawn);
   }else if(m.order?.auto==='draft'||m.order?.auto==='retaliation'||!targetFor(world,pawn,queries.carried,readThreat))cancelMelee(pawn);
@@ -184,7 +191,7 @@ export function processMelee(world:World,pawn:Pawn,getBlocked:NavigationGrid,bud
       budget.remaining--;pawn.planCooldown=20;
       const path=meleeRoute(world,pawn,meleePlaces(world,pawn,target),blocked);
       if(!path){if(m.order?.auto==='social')finishSocialFight(world,pawn);else {cancelMelee(pawn);pawn.path=[];pawn.state='idle';}return;}
-      if(m.order?.auto==='mental'&&!m.order.structure&&pawn.mental?.crisis?.kind!=='tantrum'){
+      if(m.order?.auto==='mental'&&!m.order.structure&&crisisBashesDoors(pawn.mental?.crisis?.kind)){
         // The pursuit search treats closed doors as traversable so it can
         // find a victim beyond one. The physical path ends at the near side.
         // Core movement can then finish the paid prefix without opening it.
@@ -197,7 +204,7 @@ export function processMelee(world:World,pawn:Pawn,getBlocked:NavigationGrid,bud
     }
   }
   const step=pawn.path[0];
-  if(step&&m.order?.auto==='mental'&&!m.order.structure&&pawn.mental?.crisis?.kind!=='tantrum'){
+  if(step&&m.order?.auto==='mental'&&!m.order.structure&&crisisBashesDoors(pawn.mental?.crisis?.kind)){
     const door=doorAt(world,step);
     if(door&&isRoomDoor(door.kind)&&!door.door?.open){m.order={...m.order,targetId:door.id,startedDowned:false,structure:true};pawn.path=[];pawn.state='idle';pawn.planCooldown=0;return;}
   }

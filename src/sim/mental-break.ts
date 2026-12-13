@@ -34,6 +34,7 @@ import {chooseWithdrawalBinge398,processWithdrawalBinge398} from './withdrawal-b
 import type {Chemical395,WithdrawalMentalState398} from './drug-clinical-395.ts';
 import type {MedicalRandom} from './injury-types.ts';
 import {notifyMasterDraftChange580} from './draft-followers-580.ts';
+import {TANTRUM_VARIANTS,isTantrumVariant,isTantrumsSchema,planTantrumVariant,tantrumVariantAdmission} from './tantrum-variants.ts';
 
 /** Schema 347 tutorial (TutorSystem.TutorialMode): MentalBreakWorker.
  * BreakCanOccur and MentalStateHandler.TryStartMentalState refuse every
@@ -79,9 +80,10 @@ export function startAlcoholBinge265(world:World,pawn:Pawn,budget?:SearchBudget,
 }
 function startAggressiveBreak(world:World,pawn:Pawn,kind:AggressiveCrisisKind,admitted?:AggressiveCrisisAdmission):boolean {
   if(world.schemaVersion<192||moodFrozen(pawn))return false;
-  const admission=admitted??aggressiveCrisisAdmission(world,pawn,kind);
+  if(isTantrumVariant(kind)&&!isTantrumsSchema(world.schemaVersion))return false;
+  const admission=admitted??(isTantrumVariant(kind)?tantrumVariantAdmission(world,pawn,kind):aggressiveCrisisAdmission(world,pawn,kind));
   if(!admission)return false;
-  const rng={value:world.rng},crisis=planAggressiveCrisis(world,pawn,kind,admission,rng);
+  const rng={value:world.rng},crisis=isTantrumVariant(kind)?planTantrumVariant(world,pawn,kind,admission,rng):planAggressiveCrisis(world,pawn,kind,admission,rng);
   return commitBreak(world,pawn,crisis,rng.value);
 }
 /** Schema 368: FireStartingSpree BreakCanOccur (requiredTrait Pyromaniac)
@@ -100,6 +102,9 @@ export function startFireStartingSpree368(world:World,pawn:Pawn,traitReason?:str
 export const startTantrum=(world:World,pawn:Pawn):boolean=>startAggressiveBreak(world,pawn,'tantrum');
 export const startBerserk=(world:World,pawn:Pawn):boolean=>startAggressiveBreak(world,pawn,'berserk');
 export const startMurderousRage=(world:World,pawn:Pawn):boolean=>startAggressiveBreak(world,pawn,'murderous-rage');
+export const startTargetedTantrum=(world:World,pawn:Pawn):boolean=>startAggressiveBreak(world,pawn,'targeted-tantrum');
+export const startBedroomTantrum=(world:World,pawn:Pawn):boolean=>startAggressiveBreak(world,pawn,'bedroom-tantrum');
+export const startSadisticRage=(world:World,pawn:Pawn):boolean=>startAggressiveBreak(world,pawn,'sadistic-rage');
 
 const withdrawalLabels398:Record<Chemical395,string>={
   'go-juice':'Dépendance au go-juice',psychite:'Dépendance à la psychite',smokeleaf:'Dépendance à la fumefeuille',
@@ -249,6 +254,12 @@ function updateMoodPoolBreak350(world:World,pawn:Pawn,level:number,budget?:Searc
       if(psychoticWanderAdmitted350(pawn))options.push({kind:'psychotic-wander',weight:MENTAL_CRISIS_CATALOG['psychotic-wander'].weight});
       const admission=aggressiveCrisisAdmission(world,pawn,'tantrum',budget);if(admission===null)return;
       if(admission)options.push({kind:'tantrum',admission,weight:MENTAL_CRISIS_CATALOG.tantrum.weight});
+      // TargetedTantrum, BedroomTantrum and SadisticRage follow Tantrum in
+      // the MentalBreakDef order (tantrum-variants).
+      if(isTantrumsSchema(world.schemaVersion))for(const kind of TANTRUM_VARIANTS){
+        const variant=tantrumVariantAdmission(world,pawn,kind,budget);if(variant===null)return;
+        if(variant)options.push({kind,admission:variant,weight:MENTAL_CRISIS_CATALOG[kind].weight});
+      }
     }else if(fireSpreeCanOccur368(world,pawn)){
       // Schema 368: Pyromaniac theOnlyAllowedMentalBreaks FireStartingSpree,
       // extreme: while it can occur, no other extreme break can.

@@ -6,7 +6,7 @@ import { candidateAccess } from './candidate-access.ts';
 import { structureMaxHp } from './thing-damage-rules.ts';
 import { isRoomDoor } from './door-rules.ts';
 import { healthRandom } from './health.ts';
-import type { AggressiveCrisis,AggressiveCrisisKind } from './mental-state.ts';
+import type { AggressiveCrisis } from './mental-state.ts';
 import type { SearchBudget } from './work-planner.ts';
 import type { Pawn,Structure,World } from './types.ts';
 import type { WildAnimal } from './wildlife-state.ts';
@@ -14,6 +14,8 @@ import type { Mechanoid } from './mechanoid-state.ts';
 import { structureById } from './structure-navigation.ts';
 
 export interface AggressiveCrisisAdmission { targetIds:number[];population:number }
+/** The three crises of this module; the tantrum variants live in tantrum-variants. */
+export type BaseAggressiveKind='tantrum'|'berserk'|'murderous-rage';
 export const freePresentColonist=(w:World,p:Pawn):boolean=>w.pawns.includes(p)&&isColonist(p)&&!p.prisoner&&!p.visitor&&!p.podRescue&&!p.raid&&p.state!=='dead';
 export const aggressiveCrisisPopulation=(w:World):number=>w.pawns.filter(p=>freePresentColonist(w,p)).length;
 
@@ -26,14 +28,19 @@ export function murderVictim(w:World,p:Pawn,t:Pawn):boolean {
 
 /** One read-only spatial decision. Null defers it without any RNG draw; empty
  * means no physically admitted target. Region rules are adapted to this map. */
-export function aggressiveCrisisCandidates(w:World,p:Pawn,kind:AggressiveCrisisKind,budget?:SearchBudget,bashDoors=false):number[]|null {
+export function aggressiveCrisisCandidates(w:World,p:Pawn,kind:BaseAggressiveKind,budget?:SearchBudget,bashDoors=false):number[]|null {
   const candidates:(Pawn|Structure|WildAnimal|Mechanoid)[]=kind==='tantrum'
-    ?w.structures.filter(s=>s.kind!=='hidden-conduit'&&structureMaxHp(s)>0&&distanceSquared(p,s)<=40**2)
+    ?w.structures.filter(s=>smashableStructure(s)&&distanceSquared(p,s)<=40**2)
     :kind==='murderous-rage'?w.pawns.filter(t=>murderVictim(w,p,t)):[
       ...w.pawns.filter(t=>t!==p&&t.state!=='dead'&&t.state!=='downed'&&!carrierOf(w,t.id)&&distanceSquared(p,t)<=40**2),
       ...(w.wildlife?.animals??[]).filter(t=>t.state!=='dead'&&t.state!=='downed'&&distanceSquared(p,t)<=40**2),
       ...(w.mechanoids??[]).filter(t=>t.state!=='dead'&&t.state!=='downed'&&!t.health?.death&&distanceSquared(p,t)<=40**2),
     ];
+  return reachableCrisisTargets(w,p,candidates,budget,bashDoors);
+}
+/** The candidates the person can touch (one search, charged to the budget).
+ * Null defers the decision; the order of the candidates is kept. */
+export function reachableCrisisTargets(w:World,p:Pawn,candidates:readonly (Pawn|Structure|WildAnimal|Mechanoid)[],budget?:SearchBudget,bashDoors=false):number[]|null {
   if(!candidates.length)return [];
   if(budget&&!budget.remaining)return null;
   if(budget)budget.remaining--;
@@ -42,9 +49,12 @@ export function aggressiveCrisisCandidates(w:World,p:Pawn,kind:AggressiveCrisisK
   const reach=candidateAccess(w,p,grid,new Set(),true),places=captureMeleePlaces(w,p);
   return candidates.filter(t=>places(t).some(c=>hasReachableCell(reach,c.z*w.width+c.x))).map(t=>t.id);
 }
+/** Core TantrumMentalStateUtility.CanSmash for a building, as the tantrum
+ * reads it here: any installed structure with hit points but a hidden conduit. */
+export const smashableStructure=(s:Structure):boolean=>s.kind!=='hidden-conduit'&&structureMaxHp(s)>0;
 
 /** Admission does not interrupt, reserve, select a target or consume randomness. */
-export function aggressiveCrisisAdmission(w:World,p:Pawn,kind:AggressiveCrisisKind,budget?:SearchBudget):AggressiveCrisisAdmission|undefined|null {
+export function aggressiveCrisisAdmission(w:World,p:Pawn,kind:BaseAggressiveKind,budget?:SearchBudget):AggressiveCrisisAdmission|undefined|null {
   if(!freePresentColonist(w,p)||p.state==='downed'||p.state==='sleeping'||p.mental?.crisis||carrierOf(w,p.id))return;
   const population=aggressiveCrisisPopulation(w);
   if(kind==='berserk')return {targetIds:[],population};
@@ -62,7 +72,7 @@ export function chooseTantrumTarget(w:World,p:Pawn,ids:readonly number[],rng:{va
 }
 
 /** The caller adopts the explicit stream only when committing the new crisis. */
-export function planAggressiveCrisis(w:World,p:Pawn,kind:AggressiveCrisisKind,admission:AggressiveCrisisAdmission,rng:{value:number}):AggressiveCrisis {
+export function planAggressiveCrisis(w:World,p:Pawn,kind:BaseAggressiveKind,admission:AggressiveCrisisAdmission,rng:{value:number}):AggressiveCrisis {
   const base={age:0,target:null,waitUntil:w.tick},core=w.tick*10;
   if(kind==='tantrum')return {...base,kind,targetId:chooseTantrumTarget(w,p,admission.targetIds,rng)??null,targetSinceCore:core,attempted:false,nextTargetCore:core+500};
   if(kind==='berserk')return {...base,kind,targetId:null,jobUntilCore:null};

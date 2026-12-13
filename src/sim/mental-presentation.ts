@@ -3,6 +3,7 @@ import type { Cell,Pawn,Structure,World } from './types.ts';
 import { MENTAL_CRISIS_CATALOG,mentalCrisisLabel } from './mental-catalog.ts';
 import { animalSpecies } from './animal-species.ts';
 import { structureById } from './structure-navigation.ts';
+import { isAggressiveMentalCrisis } from './mental-state.ts';
 
 export { mentalCrisisLabel } from './mental-catalog.ts';
 export type MentalCrisisKind=keyof typeof MENTAL_CRISIS_CATALOG;
@@ -20,6 +21,9 @@ const descriptions:Readonly<Record<MentalCrisisKind,string>>={
   'insulting-spree':'erre dans la colonie et va insulter les personnes proches, une insulte toutes les deux minutes au plus. Refuse les ordres sans devenir violent.',
   'targeted-insulting-spree':'suit une seule personne pour l’insulter, sans devenir violent. Refuse les ordres ; la crise peut cesser après une première insulte.',
   'fire-starting-spree':'Refuse les ordres et erre en mettant le feu à ce qui brûle autour de lui : bâtiments, objets et plantes.',
+  'targeted-tantrum':'Refuse les ordres et s’acharne sur un seul bâtiment de valeur jusqu’à le détruire ; la crise cesse avec lui.',
+  'bedroom-tantrum':'Refuse les ordres et casse le mobilier, les murs et les portes de sa propre chambre.',
+  'sadistic-rage':'Refuse les ordres et frappe à mains nues les prisonniers de la colonie ; sept coups mettent fin à la crise.',
 };
 export interface MentalTargetView {type:'pawn'|'animal'|'structure';id:number;cell:Cell;label:string}
 export interface MentalCrisisView {
@@ -33,10 +37,10 @@ export function mentalCrisisView(world:World,pawn:Pawn,structureLabel?:(structur
   const crisis=pawn.mental?.crisis;if(!crisis)return;
   const kind=crisis.kind;
   let target:MentalTargetView|undefined;
-  if(kind==='tantrum'&&crisis.targetId!==null){
+  if((kind==='tantrum'||kind==='targeted-tantrum'||kind==='bedroom-tantrum')&&crisis.targetId!==null){
     const structure=structureById(world,crisis.targetId);
     if(structure)target={type:'structure',id:structure.id,cell:{x:structure.x,z:structure.z},label:structureLabel?.(structure)??`Bâtiment ${structure.id}`};
-  }else if((kind==='berserk'||kind==='murderous-rage')&&crisis.targetId!==null){
+  }else if((kind==='berserk'||kind==='murderous-rage'||kind==='sadistic-rage')&&crisis.targetId!==null){
     const person=world.pawns.find(p=>p.id===crisis.targetId);
     if(person)target={type:'pawn',id:person.id,cell:{x:person.x,z:person.z},label:person.name};
     else if(kind==='berserk'){
@@ -49,7 +53,7 @@ export function mentalCrisisView(world:World,pawn:Pawn,structureLabel?:(structur
     const structure=structureById(world,crisis.igniteId);
     if(structure)target={type:'structure',id:structure.id,cell:{x:structure.x,z:structure.z},label:structureLabel?.(structure)??`Bâtiment ${structure.id}`};
   }
-  const aggressive=kind==='tantrum'||kind==='berserk'||kind==='murderous-rage';
+  const aggressive=isAggressiveMentalCrisis(crisis);
   const igniting=kind==='fire-starting-spree'?crisis.stanceCore!==null&&!crisis.cast?'Met le feu.':'':'';
   const activity=igniting||(!aggressive?'':pawn.interruptedCargo?'Cargaison conservée : attend un dépôt sûr.':pawn.melee?.strike?'Récupère après sa frappe.':pawn.path.length||pawn.moveCooldown>0?'Se déplace.':'');
   if(target&&!knownCell256(world,target.cell.z*world.width+target.cell.x))target=undefined;

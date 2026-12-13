@@ -9,9 +9,16 @@ interface CrisisBase { age:number;target:Cell|null;waitUntil:number;
   /** Schema 362: not caused by mood (a trait's random state, an addiction's
    * binge): no catharsis and no trait inspiration at its end (Core causedByMood). */
   notMood362?:true }
-export type AggressiveCrisisKind='tantrum'|'berserk'|'murderous-rage';
+export type AggressiveCrisisKind='tantrum'|'berserk'|'murderous-rage'|'targeted-tantrum'|'bedroom-tantrum'|'sadistic-rage';
+/** Tantrum and bedroom tantrum (MentalState_TantrumRandom): `attempted` is
+ * Core's hitTargetAtLeastOnce, `targetSinceCore` its targetFoundTicks. The
+ * sadistic rage adds its attack count (recovery at 7, tantrum-variants);
+ * the targeted tantrum keeps one target, checked for reach every 500 ticks. */
 export type AggressiveCrisis=
   | (CrisisBase&{kind:'tantrum';targetId:number|null;targetSinceCore:number;attempted:boolean;nextTargetCore:number})
+  | (CrisisBase&{kind:'bedroom-tantrum';targetId:number|null;targetSinceCore:number;attempted:boolean;nextTargetCore:number})
+  | (CrisisBase&{kind:'sadistic-rage';targetId:number|null;targetSinceCore:number;attempted:boolean;nextTargetCore:number;hits:number})
+  | (CrisisBase&{kind:'targeted-tantrum';targetId:number;attempted:boolean;nextTargetCore:number})
   | (CrisisBase&{kind:'berserk';targetId:number|null;jobUntilCore:number|null;scaria421?:true})
   | (CrisisBase&{kind:'murderous-rage';targetId:number;nextCheckCore:number});
 /** Schema 350 (mental-breaks-350): psychotic wander, hiding in one's room
@@ -29,7 +36,7 @@ export type MoodPoolCrisis350=
 export type FireSpreeCrisis368=CrisisBase&{kind:'fire-starting-spree';igniteId:number|null;stanceCore:number|null;cast:boolean;waitNext:boolean};
 export type MentalCrisis=(CrisisBase&{kind:'confused-wander'})|(CrisisBase&{kind:'sad-wander'})|(CrisisBase&{kind:'food-binge'})|(CrisisBase&{kind:'drug-binge';withdrawalBinge398?:import('./withdrawal-binge-398.ts').WithdrawalBinge398})|AggressiveCrisis|MoodPoolCrisis350|FireSpreeCrisis368;
 /** Tantrum, berserk and murderous rage: the crises that target by violence. */
-export const isAggressiveMentalCrisis=(c:MentalCrisis):c is AggressiveCrisis=>c.kind==='tantrum'||c.kind==='berserk'||c.kind==='murderous-rage';
+export const isAggressiveMentalCrisis=(c:MentalCrisis):c is AggressiveCrisis=>c.kind==='tantrum'||c.kind==='berserk'||c.kind==='murderous-rage'||c.kind==='targeted-tantrum'||c.kind==='bedroom-tantrum'||c.kind==='sadistic-rage';
 
 export interface MentalState {
   wander?:HumanConditionWander256;
