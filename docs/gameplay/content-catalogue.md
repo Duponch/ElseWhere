@@ -333,6 +333,8 @@ La désinstallation produit un meuble emballé conservant l'identité et les PV 
 
 **Comportements ajoutés au schéma 600 :** frénésies de drogue de Core (toutes les drogues douces en crise majeure, les drogues dures en crise extrême, dépendances d’abord) et catatonie (affection « effondrement catatonique » d’un à cinq jours). Aucun nouvel objet. [Note](../development/frenesies-drogue-catatonie-20261213.md).
 
+**Pensées ajoutées au schéma 601 :** « M’a blessé » (−15, dix jours) et « A raté mon opération » (−20, quatre-vingt-dix jours), souvenirs sociaux de Core ; « Me retient prisonnier » (−25) et « Défiguré » (−15), pensées de situation. Aucun nouvel objet. [Note](../development/rancunes-opinion-20261213.md).
+
 **Usage ajouté V105 :** les deux familles de sculptures existantes deviennent vendables puis rachetables auprès du petit marchand. Aucun nouveau modèle d’objet ni variante comptée comme création de contenu. Identité, matière, qualité et auteur conservés ; autres meubles minifiés exclus. [Contrat](../development/colony-economy.md).
 
 **V104 — objets réellement obtenables :** `art-bench` (atelier manuel 3×1, bois/acier), `unfinished-sculpture` (ouvrage individuel), `small-sculpture` et `large-sculpture` (50/100 unités d’une matière, qualité et auteur conservés). Sept matières donnent quatorze combinaisons de recettes, pas quatorze modèles ni quatorze nouveaux systèmes. Matières : bois, acier, cinq blocs existants ; acquisition par collecte, extraction et taille déjà jouables. Usage : fabrication → transport → installation → beauté/richesse de pièce. La vente des paquets a été ajoutée ultérieurement en V105. [Contrat](../development/art.md), [référence](../research/art-reference-v104.md).

@@ -4,6 +4,10 @@ import { artificialPartCount361,pawnBeauty361,traitDegree } from './traits.ts';
 import {coreAlzheimerNullifies382} from './human-alzheimer-382.ts';
 import {coreSocialSituationIndex382} from './core-thought-indices-382.ts';
 import type { Pawn,World } from './types.ts';
+import {isColonist} from './affiliation.ts';
+import {isGrudgesSchema} from './grudge-rules.ts';
+import {isWithinPart} from './injury-rules.ts';
+import type {BodyPartId} from './body-definition.ts';
 
 /** Schema 361: the situational social thoughts of the Core trait set
  * (Thoughts_Situation_Social), each a fixed opinion offset while the cause
@@ -18,7 +22,14 @@ import type { Pawn,World } from './types.ts';
  *   for a neutral / lazy / slothful other (none for another hard worker);
  * - TeetotalerVsChemicalInterest and ChemicalInterestVsTeetotaler: -20
  *   (interest) or -30 (fascination), both ways.
- * Only between people who know each other (same faction or a shared cause). */
+ * Only between people who know each other (same faction or a shared cause).
+ * Since the grudges lot, two more situational social thoughts of Core:
+ * - Disfigured -15 (ThoughtWorker_Disfigured): the other has an injury on a
+ *   beauty-related part (eye, ear, nose, jaw, tongue) or has lost one that no
+ *   added part replaces; not for a blind observer, Kind or Ascetic
+ *   (CaresAboutOthersAppearance); between people who know each other;
+ * - HoldingMePrisoner -25 (ThoughtWorker_ImprisonedByFaction): a prisoner
+ *   of the colony towards every colonist, acquainted or not. */
 export interface TraitOpinionCause361 {kind:`trait-${string}`;count:1;value:number;nextChange:number;label:string;description:string}
 const cause=(id:string,value:number,label:string,description:string):TraitOpinionCause361=>({kind:`trait-${id}`,count:1,value,nextChange:Infinity,label,description});
 
@@ -30,9 +41,26 @@ export function pawnById361(world:World,id:number):Pawn|undefined {
   if(index===undefined||world.pawns[index]?.id!==id){map=new Map(world.pawns.map((p,i)=>[p.id,i]));positions.set(world.pawns,map);index=map.get(id);}
   return index===undefined?undefined:world.pawns[index];
 }
+/** BodyPartDef.beautyRelated in Core: Eye, Ear, Nose, Jaw and Tongue. */
+const BEAUTY_PARTS:ReadonlySet<BodyPartId>=new Set<BodyPartId>(['left-eye','right-eye','left-ear','right-ear','nose','jaw','tongue']);
+/** RelationsUtility.IsDisfigured (no ideology): any injury, fresh or scarred,
+ * on a beauty-related part, or such a part missing with no added part on it
+ * or on an ancestor (PartOrAnyAncestorHasDirectlyAddedParts). */
+export function isDisfigured(other:Pawn):boolean {
+  const record=other.health;if(!record)return false;
+  for(const injury of record.injuries)if(BEAUTY_PARTS.has(injury.part))return true;
+  for(const missing of record.missing)if(BEAUTY_PARTS.has(missing.part)&&!record.artificialParts?.some(a=>isWithinPart(missing.part,a.part)))return true;
+  return false;
+}
 export function traitOpinionCauses361(world:World,pawn:Pawn,other:Pawn,known:boolean):TraitOpinionCause361[] {
-  if(!known||other===pawn||other.state==='dead')return [];
+  if(other===pawn||other.state==='dead')return [];
+  const grudges=isGrudgesSchema(world.schemaVersion);
+  if(!known&&!(grudges&&pawn.prisoner&&isColonist(other)))return [];
   const out:TraitOpinionCause361[]=[],mine=pawn.traits??[],theirs=other.traits??[];
+  if(grudges&&pawn.prisoner&&isColonist(other))out.push(cause('holding-me-prisoner',-25,'Me retient prisonnier','Membre de la colonie qui me garde captif.'));
+  if(!known)return nullifiedByAlzheimer(world,pawn,out);
+  if(grudges&&!mine.includes('kind')&&!mine.includes('ascetic')&&isDisfigured(other)&&pawnBody(pawn).capacities.sight>0)
+    out.push(cause('disfigured',-15,'Défiguré','Une blessure ou une perte au visage le défigure aux yeux des autres.'));
   const beauty=pawnBeauty361(other);
   if(beauty&&!mine.includes('kind')&&!mine.includes('ascetic')&&pawnBody(pawn).capacities.sight>0){
     if(beauty>=1)out.push(beauty>=2?cause('pretty',40,'Physiquement éblouissant','Sa beauté frappe ceux qui la voient.'):cause('pretty',20,'Physiquement attirant','Son apparence plaît à ceux qui la voient.'));
@@ -61,9 +89,12 @@ export function traitOpinionCauses361(world:World,pawn:Pawn,other:Pawn,known:boo
     if(drug<0&&otherDrug>0)out.push(cause('teetotaler-vs-chemical',otherDrug===1?-20:-30,'Abstinent contre amateur de drogues','Cet abstinent désapprouve son goût pour les drogues.'));
     if(drug>0&&otherDrug<0)out.push(cause('chemical-vs-teetotaler',drug===1?-20:-30,'Amateur de drogues contre abstinent','Son abstinence agace cet amateur de drogues.'));
   }
-  // Core Thought_SituationalSocial.OpinionOffset is zero when its owner has a
-  // nullifying hediff, just like mood effects. Relationship defs and memory
-  // opinions are not filtered here. Ordinary actors allocate no extra data.
+  return nullifiedByAlzheimer(world,pawn,out);
+}
+/** Core Thought_SituationalSocial.OpinionOffset is zero when its owner has a
+ * nullifying hediff, just like mood effects. Relationship defs and memory
+ * opinions are not filtered here. Ordinary actors allocate no extra data. */
+function nullifiedByAlzheimer(world:World,pawn:Pawn,out:TraitOpinionCause361[]):TraitOpinionCause361[] {
   if(Number(world.schemaVersion)>=382&&out.length&&pawn.health?.animalAgeConditions?.cases.some(c=>c.kind==='Alzheimers')){
     for(let i=out.length-1;i>=0;i--){
       const index=coreSocialSituationIndex382(out[i]!.kind);

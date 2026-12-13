@@ -9,6 +9,7 @@ import { notifyVisitorImpact389 } from './visitor-hostility-384.ts';
 import {noteAssistHarm482} from './assist-colony-482.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {prepareColonistExternalHarm486} from './colonist-harm-486.ts';
+import {notifyHarmedMe} from './grudges.ts';
 import type { Cell,Pawn,World } from './types.ts';
 
 /** Damage producer only. No command, projectile emission or target acquisition.
@@ -30,11 +31,12 @@ export function damageUnarmoredPawnWithBullet(world:World,pawn:Pawn,hit:Unarmore
   // Schema 361: Tough (IncomingDamageFactor 0.5) scales the damage, never the armor draws.
   const tough=toughDamage361(pawn,hit.damage);
   const impact=resolveUnarmoredBullet(pawn.health??createMedicalRecord(world.tick),tough===hit.damage?hit:{...hit,damage:tough},()=>healthRandom(randomState),protection.protect);
-  if(!impact.selected){harm();return impact;}
+  if(!impact.selected){harm();notifyHarmedMe(world,pawn,source?.launcherKey);return impact;}
   protection.commit();harm();world.rng=randomState.rng;pawn.health=impact.record;
   noteHarm574(world,pawn,source?.core??effectiveCore297(world));
   if(pawn.assist482!==undefined&&impact.layers.length)noteAssistHarm482(world,pawn,source?.core??effectiveCore297(world));
   const deathSource=source&&notifyVisitorImpact389(world,pawn,tough,source.core,source.launcherKey,source.intendedKey);
   reconcilePawnHealth(world,pawn,undefined,true,false,deathSource,source?.launcherKey);
+  notifyHarmedMe(world,pawn,source?.launcherKey);
   return impact;
 }

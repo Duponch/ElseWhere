@@ -18,6 +18,7 @@ import { isManhunterRevengeSchema348,rollManhunterOnHarm348 } from './animal-man
 import { applyBulletStagger } from './stagger.ts';
 import { disturbanceEvents,isLying } from './disturbance.ts';
 import type { Cell,Pawn,World } from './types.ts';
+import {notifyHarmedMe} from './grudges.ts';
 import type { WildAnimal } from './wildlife-state.ts';
 const validAmount=(amount:number)=>Number.isFinite(amount)&&amount>=0&&amount<=1000000&&Number.isSafeInteger(amount*1000);
 export { damageMechanoidWithBomb } from './mechanoid-impact.ts';
@@ -36,6 +37,7 @@ export function damagePawnWithBomb(w:World,p:Pawn,core:number,amount=BOMB_AMOUNT
   noteHarm574(w,p,core);
   const deathSource=p.visitor?notifyVisitorImpact389(w,p,toughDamage361(p,amount),core,instigator):undefined;
   reconcilePawnHealth(w,p,undefined,true,false,deathSource,instigator);
+  if(amount>0)notifyHarmedMe(w,p,instigator);
   if(impact.layers.some(l=>l.severity>0)){if(p.assist482!==undefined)noteAssistHarm482(w,p,core);if(!impact.record.death)applyBulletStagger(w,p,core,1);disturbanceEvents(w).damage(p,core,lying);}
   return impact;
 }

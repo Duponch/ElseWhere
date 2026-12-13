@@ -1,4 +1,5 @@
 import {markPileMembershipChanged,appendPileEntries} from './pile-identity-directory.ts';
+import {notifyBotchedSurgery} from './grudges.ts';
 import {isDoubleBedKind} from './bed-kinds.ts';
 import {markPileWrite} from './pile-index.ts';
 import {isSchema273OrLater} from './schema-compatibility-257.ts';
@@ -118,6 +119,7 @@ export function processImplantSurgery(w:World,d:Pawn,context:NeedContext,doctorG
   const success=outcome.kind==='success'&&installArtificialPart(p.health,task.part,task.implant,w.schemaVersion);
   if(success)commitArtificialRestitution273(w,restitution);
   delete p.surgeryRequest;reconcilePawnHealth(w,p);
+  if(outcome.kind==='minor'||outcome.kind==='catastrophic'||outcome.kind==='ridiculous')notifyBotchedSurgery(w,p,d);
   context.event(success?`${d.name} a posé la prothèse « ${ARTIFICIAL_PARTS[task.implant].label} » à ${p.name}.`:`La pose de la prothèse de ${p.name} a échoué (${outcome.kind}) ; les matériaux ont été utilisés et des soins peuvent être nécessaires.`);
   release(w,d);
 }

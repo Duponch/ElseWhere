@@ -23,6 +23,7 @@ import {FIRST_DAYS_MEMORIES_343,isFirstDaysMemory343} from '../../sim/first-days
 import {MOOD_POOL_MEMORIES_350,isMoodPoolMemory350} from '../../sim/mood-pool-memories-350.ts';
 import {COUPLE_MEMORY_DURATION_285,validCoupleMemories285} from '../../sim/couple-memories-285.ts';
 import {isKilledMyKind583,isKilledMyKindAt592,isKilledMySchema583} from '../../sim/killed-my-rules-583.ts';
+import {isGrudgeKind,isGrudgesSchema} from '../../sim/grudge-rules.ts';
 import {sourceWorldHumans} from './import-world-people.ts';
 type Human={thing:RwsThing;pawn:Pawn};
 const relationKinds:Readonly<Record<string,RelationshipKind>>={Parent:'parent',Child:'parent',Sibling:'sibling',Lover:'lover',Fiance:'fiance',Spouse:'spouse',ExLover:'ex-lover',ExSpouse:'ex-spouse'};
@@ -33,6 +34,8 @@ const socialKinds:Readonly<Record<string,SocialKind>>={
  KilledMyBrother:'killed-my-brother',KilledMySister:'killed-my-sister',KilledMyKin:'killed-my-kin',
  // Schema 592: the Bond relation's killedThought.
  KilledMyBondedAnimal:'killed-my-bonded-animal',
+ // HarmedMe and BotchedMySurgery (grudge-rules).
+ HarmedMe:'harmed-me',BotchedMySurgery:'botched-my-surgery',
  ButcheredHumanlikeCorpseOpinion:'butchered-human-opinion',Chitchat:'chitchat',DeepTalk:'deep-talk',RapportBuilt:'rapport',KindWords:'kind-words',Slighted:'slight',Insulted:'insult',HadCatharticFight:'fight-cathartic',HadAngeringFight:'fight-angering',SocialFightCatharsis:'fight-cathartic',SocialFightAnger:'fight-angering',RecruitedMe:'recruited-me',CrashedTogether:'crashed-together',RescuedMe:'rescued-me'};
 const mealKinds:Readonly<Record<string,Memory['kind']>>={AteWithoutTable:'ate-without-table',AteRawFood:'ate-raw-food',AteFineMeal:'ate-fine-meal',AteLavishMeal:'ate-lavish-meal',AteNutrientPaste:'ate-nutrient-paste',AteKibble:'ate-kibble'};
 const roomKinds:Readonly<Record<string,RoomMemoryKind>>={ButcheredHumanlikeCorpse:'butchered-human',KnowButcheredHumanlikeCorpse:'knows-butchered-human',AteInsectMeatDirect:'ate-insect-raw',AteInsectMeatAsIngredient:'ate-insect-cooked',AteHumanlikeMeatDirect:'ate-human-raw',AteHumanlikeMeatAsIngredient:'ate-human-cooked',AteHumanlikeMeatDirectCannibal:'ate-human-raw-cannibal',AteHumanlikeMeatAsIngredientCannibal:'ate-human-cooked-cannibal',SleptInBedroom:'bedroom',SleptInBarracks:'barracks',AteInImpressiveDiningRoom:'dining',JoyActivityInImpressiveRecRoom:'recreation',
@@ -182,7 +185,7 @@ function importMemories(ctx:ImportContext,h:Human,humanIds:ReadonlySet<number>):
    }else notes.def('social',def,'dropped',room,'Stade ou cumul incompatible avec les règles actuelles.');
    continue;
   }
-  const listed=socialKinds[def],kind=isKilledMyKind583(listed)&&(!isKilledMySchema583(w.schemaVersion)||!isKilledMyKindAt592(listed,w.schemaVersion))?undefined:listed,other=endpoint(ctx,row);
+  const listed=socialKinds[def],kind=isKilledMyKind583(listed)&&(!isKilledMySchema583(w.schemaVersion)||!isKilledMyKindAt592(listed,w.schemaVersion))||isGrudgeKind(listed)&&!isGrudgesSchema(w.schemaVersion)?undefined:listed,other=endpoint(ctx,row);
   if(def==='GotSomeLovin'){
    if(other===undefined||!humanIds.has(other)||other===p.id||age>=COUPLE_MEMORY_DURATION_285){notes.def('social',def,'dropped',undefined,'Partenaire absent ou souvenir expiré.');continue;}
    const at=Math.max(0,w.tick-age),next=[...(p.coupleMemories285??[]),{otherId:other,at,...order}];
