@@ -27,7 +27,7 @@ import { ITEM_DEFINITIONS } from '../../sim/items.ts';
 import { GEOGRAPHIC_CREATION_SIZES_262 } from '../../sim/geographic-creation-options-262.ts';
 import { DEFAULT_MAP_SIZE } from '../../sim/map-config.ts';
 import { POPULATION_MULTIPLIERS } from '../../sim/world-climate-settings.ts';
-import { SCENARIOS } from '../../sim/scenario-definitions.ts';
+import { listedScenarioEntries } from '../../sim/scenario-definitions.ts';
 import { difficultyValues347 } from '../../sim/game-profile.ts';
 import { MAX_SAVE_UTF8_BYTES } from '../../sim/save-text-limit.ts';
 import { AUTOSAVE_MINUTES, DEFAULT_AUTOSAVE_MINUTES } from '../../ui/autosave.ts';
@@ -257,7 +257,7 @@ export const WORLD_DOMAIN: RuleDomain = {
       values: [code('size', 'Taille par défaut', DEFAULT_MAP_SIZE, sim('map-config.ts', 'DEFAULT_MAP_SIZE'))],
       tables: [
         table('tailles', 'Tailles de carte', ['Côté (cases)'], GEOGRAPHIC_CREATION_SIZES_262.map(s => [s]), sim('geographic-creation-options-262.ts', 'GEOGRAPHIC_CREATION_SIZES_262')),
-        table('scenarios', 'Scénarios', ['Scénario', 'Description'], Object.values(SCENARIOS).map(s => [s.label, s.description]), sim('scenario-definitions.ts', 'SCENARIOS')),
+        table('scenarios', 'Scénarios', ['Scénario', 'Description'], listedScenarioEntries().map(([, s]) => [s.label, s.description]), sim('scenario-definitions.ts', 'SCENARIOS')),
         table('population', 'Population de la planète', ['Réglage', 'Multiplicateur'], POPULATION_MULTIPLIERS.map((m, i) => [i, m]), sim('world-climate-settings.ts', 'POPULATION_MULTIPLIERS')),
       ],
       fidelity: 'adaptation', fidelityNote: 'Les scénarios reprennent en partie ceux du jeu de base.', notes: ['docs/gameplay/new-game-preparation-v333.md', 'docs/gameplay/geographic-continuation-v417.md'], related: ['difficulte'],

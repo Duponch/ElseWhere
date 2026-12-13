@@ -9,7 +9,7 @@ import {STARTING_PET_NAME_FIRST_256,STARTING_PET_NAME_SECOND_256} from '../sim/s
 import {ANCIENT_NAME_SYLLABLES_256} from '../sim/ancient-human-name-256.ts';
 import {CARAVAN_GUARDS_332,CARAVAN_TRADERS_332,CARAVAN_TRADER_KINDS_332} from '../sim/trader-caravans-332.ts';
 import {BIOME_LABELS} from '../sim/site.ts';
-import {SCENARIOS} from '../sim/scenario-definitions.ts';
+import {listedScenarioEntries} from '../sim/scenario-definitions.ts';
 import {LETTER_CLASSES_352} from '../sim/letters-352.ts';
 import {NOVEL_STORIES_295,NOVEL_TITLE_ENDS_295,NOVEL_TITLE_STARTS_295} from '../sim/book-state-295.ts';
 import {ITEM_DEFINITIONS} from '../sim/items.ts';
@@ -80,7 +80,7 @@ function places():LoreEntry[] {
 function tales():LoreEntry[] {
   const novels=src('src/sim/book-state-295.ts','NOVEL_TITLE_STARTS_295'),novelNote='Chaque exemplaire tire son texte de sa propre graine, modulo la longueur de la liste ; un roman déjà sauvegardé garde son texte.';
   return [
-    ...Object.entries(SCENARIOS).map(([key,scenario])=>make('recits','scenarios',key,{title:scenario.label,description:scenario.description},src('src/sim/scenario-definitions.ts','SCENARIOS'))),
+    ...listedScenarioEntries().map(([key,scenario])=>make('recits','scenarios',key,{title:scenario.label,description:scenario.description},src('src/sim/scenario-definitions.ts','SCENARIOS'))),
     ...Object.entries(LETTER_CLASSES_352).map(([key,letter])=>make('recits','lettres',key,{title:letter.label,reference:`LetterDef ${letter.def}`},src('src/sim/letters-352.ts','LETTER_CLASSES_352'))),
     make('recits','romans','debuts-de-titre',{title:'Romans : débuts de titre',words:NOVEL_TITLE_STARTS_295,note:novelNote},novels),
     make('recits','romans','fins-de-titre',{title:'Romans : fins de titre',words:NOVEL_TITLE_ENDS_295,note:novelNote},src('src/sim/book-state-295.ts','NOVEL_TITLE_ENDS_295')),

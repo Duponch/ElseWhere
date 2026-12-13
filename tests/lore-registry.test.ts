@@ -17,7 +17,7 @@ import {STARTING_PET_NAME_FIRST_256,STARTING_PET_NAME_SECOND_256} from '../src/s
 import {ANCIENT_NAME_SYLLABLES_256} from '../src/sim/ancient-human-name-256.ts';
 import {CARAVAN_GUARDS_332,CARAVAN_TRADERS_332,CARAVAN_TRADER_KINDS_332} from '../src/sim/trader-caravans-332.ts';
 import {BIOME_LABELS} from '../src/sim/site.ts';
-import {SCENARIOS} from '../src/sim/scenario-definitions.ts';
+import {listedScenarioEntries} from '../src/sim/scenario-definitions.ts';
 import {LETTER_CLASSES_352} from '../src/sim/letters-352.ts';
 import {NOVEL_STORIES_295,NOVEL_TITLE_ENDS_295,NOVEL_TITLE_STARTS_295} from '../src/sim/book-state-295.ts';
 import {ITEM_DEFINITIONS} from '../src/sim/items.ts';
@@ -42,7 +42,7 @@ describe('lore registry coverage: every entry of every source',()=>{
       ['traits','traits',count(TRAITS)],['factions','types',WORLD_FACTION_CHOICES.length],
       ['personnes','prenoms',2],['personnes','animaux',2],['personnes','anciens',1],
       ['personnes','roles',count(CARAVAN_TRADER_KINDS_332)+count(CARAVAN_GUARDS_332)+count(CARAVAN_TRADERS_332)],
-      ['lieux','milieux',count(BIOME_LABELS)],['recits','scenarios',count(SCENARIOS)],['recits','lettres',count(LETTER_CLASSES_352)],['recits','romans',3],
+      ['lieux','milieux',count(BIOME_LABELS)],['recits','scenarios',listedScenarioEntries().length],['recits','lettres',count(LETTER_CLASSES_352)],['recits','romans',3],
       ['descriptions','objets',count(ITEM_DEFINITIONS)],['descriptions','animaux',count(ANIMAL_SPECIES)],
       ['descriptions','plantes-sauvages',count(FLORA_DEFINITIONS)],['descriptions','cultures',count(PLANT_DEFINITIONS)],
       ['descriptions','batiments',toolDefinitions.filter(t=>LORE_BUILDING_CATEGORIES.includes(t.category)).length],

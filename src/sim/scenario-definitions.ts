@@ -14,6 +14,12 @@ export const SCENARIOS=Object.freeze({
   sentry:Object.freeze({label:'Rencontre armée',revision:SCENARIO_REVISION,minSize:64,description:'Scène de combat contrôlée avec une sentinelle hostile et un revolver équipé. Ce n’est pas un départ de survie ordinaire.'}),
 });
 export type ScenarioId=keyof typeof SCENARIOS;
+/** Diagnostic start reached only by a `?scenario=` address (tests, old saves):
+ * Saf removed it from what players see on 13 December 2026, so it is listed
+ * neither in the public menu nor on the lore and rules pages. */
+export const DIAGNOSTIC_ONLY_SCENARIOS:ReadonlySet<ScenarioId>=new Set<ScenarioId>(['sentry']);
+export const listedScenarioEntries=()=>(Object.entries(SCENARIOS) as [ScenarioId,(typeof SCENARIOS)[ScenarioId]][])
+ .filter(([id])=>!DIAGNOSTIC_ONLY_SCENARIOS.has(id));
 export interface ScenarioStamp {id:ScenarioId;revision:1|2|3|4|5|6|7|8|9|10;landing:Cell}
 export const DEFAULT_SCENARIO:ScenarioId='survivors';
 export const isScenarioId=(value:unknown):value is ScenarioId=>typeof value==='string'&&Object.hasOwn(SCENARIOS,value);
