@@ -23,6 +23,7 @@ import {GroupCaravanPhysical256} from '../src/sim/group-caravan-physical-256.ts'
 import {groupSourceChoices} from '../src/sim/group-authority.ts';
 import {groupCaravanPileMass256} from '../src/sim/group-caravan-mass-256.ts';
 import {CARAVAN_OBJECTS_SCHEMA_587,detachCaravanObjectBill587} from '../src/sim/caravan-objects-587.ts';
+import {SCHEMA_590 as CARAVAN_POOLED_MASS_590} from '../src/sim/schema-590.ts';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {SCHEMA_VERSION,type MaterialPile,type Pawn,type World} from '../src/sim/types.ts';
 import type {PreparingGroup} from '../src/sim/group-capture.ts';
@@ -76,9 +77,10 @@ test('a caravan is offered corpses and unfinished things from 587, with their Co
  // Carcass: 60 × BodySize 1 × coverage left once the brain is destroyed.
  expect(groupCaravanPileMass256(now.lancer,true,NEW)).toBe(Math.round(Math.fround(mechaMass(now.lancer.mechCorpse!))*1000));
  expect(groupCaravanPileMass256(now.lancer,true,NEW)).toBeLessThan(60000);
- // Elsewhere still loads per carrier: a thing heavier than one colonist's
- // 35 kg is refused, where Core pools the caravan's mass.
- const heavy=camp(NEW,true),refused=start(heavy,[heavy.lancer]);expect(refused.ok).toBe(false);expect(refused.reason).toBe('source-or-carrier-capacity');
+ // Up to 589 Elsewhere loaded per carrier and refused a thing heavier than
+ // one colonist's 35 kg; from 590 the caravan's mass is pooled as in Core.
+ const heavy=camp(CARAVAN_POOLED_MASS_590-1,true),refused=start(heavy,[heavy.lancer]);expect(refused.ok).toBe(false);expect(refused.reason).toBe('source-or-carrier-capacity');
+ const pooled=camp(NEW,true),accepted=start(pooled,[pooled.lancer]);expect(accepted.ok,accepted.reason).toBe(true);
  // UnfinishedThing: 1 kg plus 80 light leather at 0.03 kg.
  expect(groupCaravanPileMass256(now.parka,true,NEW)).toBe(3400);
  for(const p of [old.hare,old.lancer,old.parka])expect(groupCaravanPileMass256(p,true,OLD)).toBeUndefined();

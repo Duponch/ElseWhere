@@ -1,3 +1,4 @@
+import {caravanPooledMass590,caravanTooHeavy590,CARAVAN_TOO_HEAVY_590} from './caravan-mass-590.ts';
 import {caravanContaminationRefused589,groupProvisionFresh589} from './caravan-contaminated-food-589.ts';
 import {groupExitAuthorityReason259} from './group-world-ownership-259.ts';
 import {animalFormationHold584,isAnimalFormation584} from './group-animal-downed-584.ts';
@@ -120,7 +121,10 @@ export function captureGroupCandidates(world:World,memberIds:readonly number[],a
   const packed=world.packed.filter(p=>'pawnId'in p.owner&&ids.has(p.owner.pawnId)&&!(world.schemaVersion>=257&&p.owner.type==='pawn'&&(!world.group||'manifest'in world.group&&world.group.humanPreparation?.releaseIds.includes(p.owner.pawnId))));if(packed.length&&(world.schemaVersion<256||!validCaravanBedrollPacks256(packed,[...members,...animals],world.nextId,world.schemaVersion,world.tick)))return fail('packed-cargo');
   const exitReason=groupExitAuthorityReason259(world,members,items,animals);if(exitReason)return fail(exitReason);
   const mass=captureGroupMass(members,items,world.schemaVersion>=GROUP_FREIGHT_SCHEMA&&(!world.group||freightGroup(world.group)),world.schemaVersion,packed,animals);if(!mass)return fail('unknown-mass');
-  if(mass.carriers.some(c=>c.grams>c.capacityGrams))return fail('overload');
+  // Schema 590 (Dialog_FormCaravan.CheckForErrors): only the total counts, and
+  // only for a new formation; an engaged one is never cancelled for its mass.
+  if(caravanPooledMass590(world.schemaVersion)){if(!(world.group&&'manifest'in world.group)&&caravanTooHeavy590(mass))return fail(CARAVAN_TOO_HEAVY_590);}
+  else if(mass.carriers.some(c=>c.grams>c.capacityGrams))return fail('overload');
   const reason=authority.namespaceReason(world,{additionalPiles:0,members,items});if(reason)return fail(reason);
   return {kind:'ready',capture:{tick:world.tick,namespace,members,items,sources,mass,packed,...animals.length?{animals}:{}}};
 }

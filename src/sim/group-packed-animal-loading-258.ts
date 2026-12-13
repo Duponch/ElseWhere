@@ -1,3 +1,4 @@
+import {caravanPooledMass590,overEncumbered590} from './caravan-mass-590.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {animalFormationHold584,isAnimalFormation584,releasePackAnimal584} from './group-animal-downed-584.ts';
 import type {World,Pawn} from './types.ts';
@@ -39,13 +40,19 @@ export function reconcileGroupPackedHandoffs258(w:World,g:PreparingGroup):void {
 }
 /** Reuses the real capture at pickup/start/end, not every waiting tick. Future
  * reservations are counted at the final receiver, held goods at their owner. */
+/** What the receiver holds now, goods in a hauler's hands excluded. */
+function groupPackedReceiverMass258(w:World,g:PreparingGroup,receiverId:number):{pawnId:number;grams:number;capacityGrams:number}|undefined {
+ const animals=(g.animalPreparation?.lines??[]).map(l=>w.wildlife?.animals.find(a=>a.id===l.animalId));if(animals.some(a=>!a))return;
+ const members=w.pawns.filter(p=>g.memberIds.includes(p.id)),ids=new Set([...g.memberIds,...animals.map(a=>a!.id)]),mass=captureGroupMass(members,w.piles.filter(p=>'pawnId'in p.owner&&ids.has(p.owner.pawnId)&&!formationHeldPile566(w,p)),!!g.freight,w.schemaVersion,w.packed.filter(p=>p.owner.type==='inventory'&&ids.has(p.owner.pawnId)),animals as WildAnimal[]);
+ return mass?.carriers.find(c=>c.pawnId===receiverId);
+}
 export function groupPackedReceiverSpace258(w:World,g:PreparingGroup,receiverId:number):boolean {
- const animals=(g.animalPreparation?.lines??[]).map(l=>w.wildlife?.animals.find(a=>a.id===l.animalId));if(animals.some(a=>!a))return false;
- const members=w.pawns.filter(p=>g.memberIds.includes(p.id)),ids=new Set([...g.memberIds,...animals.map(a=>a!.id)]),mass=captureGroupMass(members,w.piles.filter(p=>'pawnId'in p.owner&&ids.has(p.owner.pawnId)&&!formationHeldPile566(w,p)),!!g.freight,w.schemaVersion,w.packed.filter(p=>p.owner.type==='inventory'&&ids.has(p.owner.pawnId)),animals as WildAnimal[]),receiver=mass?.carriers.find(c=>c.pawnId===receiverId);if(!receiver)return false;
+ const receiver=groupPackedReceiverMass258(w,g,receiverId);if(!receiver)return false;
  let grams=receiver.grams;
  for(const [index,l] of g.manifest.entries()){if(l.animalCarrierId!==receiverId||l.deliveredToAnimal)continue;const pile=w.piles.find(p=>p.id===(index<g.cursor?l.carriedPileId:l.pileId));if(!pile)return false;const unit=groupCaravanPileMass256({...pile,quantity:l.quantity},!!g.freight,w.schemaVersion);if(unit===undefined)return false;grams+=unit*l.quantity;}
  for(const l of g.bedrollLoading?.manifest??[]){if((l.animalCarrierId??l.carrierId)!==receiverId||l.deliveredToAnimal||l.loaded&&l.animalCarrierId===undefined)continue;const pack=w.packed.find(p=>p.building.id===l.structureId),unit=pack&&groupPackedMassGrams258(pack,w.schemaVersion);if(unit===undefined)return false;grams+=unit;}
- return Number.isSafeInteger(grams)&&grams<=receiver.capacityGrams;
+ // Schema 590: the caravan's mass is pooled; a planned receiver is never held to its own capacity.
+ return Number.isSafeInteger(grams)&&(caravanPooledMass590(w.schemaVersion)||grams<=receiver.capacityGrams);
 }
 /** Actual handler walks with the same inventory wrapper to the selected animal.
  *25Coreticks are rounded up to the first confirmed10Coretick simulation step. */
@@ -57,6 +64,9 @@ export function processGroupPackedDelivery258(w:World,g:PreparingGroup,p:Pawn,ct
   // A downed or burning pack animal is no usable carrier: the hauler keeps it.
   if(animal&&(animal.state==='downed'||animal.burning)){releasePackAnimal584(g,animal.id);return 'handled';}
   if(packAnimalWaits584(w,g,l.animalCarrierId!)){delete l.handoffReadyCore;return 'handled';}
+  // Schema 590 (IsUsableCarrier at contact): an over-encumbered pack animal is
+  // no usable carrier either; the hauler keeps this pack (FindCarrier).
+  if(caravanPooledMass590(w.schemaVersion)){const held=groupPackedReceiverMass258(w,g,l.animalCarrierId!);if(held&&overEncumbered590(held)){delete l.animalCarrierId;delete l.handoffReadyCore;return 'handled';}}
  }
  const a=selectedGroupPackAnimal258(w,g,l.animalCarrierId!),pack=w.packed.find(p=>p.building.id===l.structureId);
  if(!a||!groupPackHandler258(p)||!pack||pack.owner.type!=='inventory'||pack.owner.pawnId!==p.id||allowedAreaReason(w,p,a))return 'refused';

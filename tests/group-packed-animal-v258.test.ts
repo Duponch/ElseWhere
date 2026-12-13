@@ -18,6 +18,7 @@ import {newPowerState} from '../src/sim/power-rules';
 import {addMaterial} from '../src/sim/materials';
 import {cancelGroupPreparation} from '../src/sim/group-authority';
 import type {WildAnimal} from '../src/sim/wildlife-state';
+import {SCHEMA_590} from '../src/sim/schema-590';
 import type {World,Cell} from '../src/sim/types';
 import type {NeedContext} from '../src/sim/needs';
 import type {PackedFurniture} from '../src/sim/furniture-rules';
@@ -46,8 +47,19 @@ test('finished human edge discards only stale handler path at contact and still 
  a.path=[];expect(processGroupPackedDelivery258(w,g,p,ctx)).toBe('handled');expect(l.handoffReadyCore).toBe(w.tick*10+25);w.tick+=2;expect(processGroupPackedDelivery258(w,g,p,ctx)).toBe('handled');expect(item.owner).toEqual({type:'inventory',pawnId:p.id});w.tick++;expect(processGroupPackedDelivery258(w,g,p,ctx)).toBe('handled');expect(item.owner).toEqual({type:'inventory',pawnId:a.id});expect(item.building.id).toBe(id);expect(w.packed[0]).toBe(item);expect(l.deliveredToAnimal).toBe(true);
 });
 test('contact interruption restarts the whole wait; changed final capacity refuses with actual goods retained',()=>{
- const {w,a,item,g,l,p,ctx}=local();expect(commitGroupBedrollPickup256(w,g,p)).toBe(true);a.x=4;a.z=4;processGroupPackedDelivery258(w,g,p,ctx);const first=l.handoffReadyCore!;w.tick++;a.motion={from:{x:4,z:4},to:{x:4,z:5},start:w.tick,end:w.tick+2};reconcileGroupPackedHandoffs258(w,g);expect(l.handoffReadyCore).toBeUndefined();delete a.motion;processGroupPackedDelivery258(w,g,p,ctx);expect(l.handoffReadyCore).toBe(first+10);
+ // Up to 589 the receiver is held to its own capacity; schema590 below.
+ const {w,a,item,g,l,p,ctx}=local();(w as {schemaVersion:number}).schemaVersion=SCHEMA_590-1;expect(commitGroupBedrollPickup256(w,g,p)).toBe(true);a.x=4;a.z=4;processGroupPackedDelivery258(w,g,p,ctx);const first=l.handoffReadyCore!;w.tick++;a.motion={from:{x:4,z:4},to:{x:4,z:5},start:w.tick,end:w.tick+2};reconcileGroupPackedHandoffs258(w,g);expect(l.handoffReadyCore).toBeUndefined();delete a.motion;processGroupPackedDelivery258(w,g,p,ctx);expect(l.handoffReadyCore).toBe(first+10);
  addMaterial(w,'steel',100,{type:'inventory',pawnId:a.id},'steel');w.tick+=3;expect(processGroupPackedDelivery258(w,g,p,ctx)).toBe('refused');expect(item.owner).toEqual({type:'inventory',pawnId:p.id});cancelGroupPreparation(w);expect(w.group).toBeUndefined();expect(w.packed[0]).toBe(item);expect(item.owner).toEqual({type:'inventory',pawnId:p.id});
+});
+test('from 590 an over-encumbered pack animal takes no more; the hauler keeps the pack (IsUsableCarrier, FindCarrier)',()=>{
+ const {w,a,item,g,l,p,ctx}=local();expect(commitGroupBedrollPickup256(w,g,p)).toBe(true);a.x=4;a.z=4;
+ const held=()=>captureGroupMass(w.pawns,w.piles.filter(x=>x.owner.type==='inventory'&&x.owner.pawnId===a.id),true,w.schemaVersion,[],[a])!.carriers.find(c=>c.pawnId===a.id)!;
+ // A load under the capacity, even with the pack on top, is still handed over.
+ const light=Math.floor(held().capacityGrams/1000);addMaterial(w,'steel',light,{type:'inventory',pawnId:a.id},'steel');expect(held().grams).toBeLessThanOrEqual(held().capacityGrams);
+ expect(processGroupPackedDelivery258(w,g,p,ctx)).toBe('handled');expect(l.animalCarrierId).toBe(a.id);
+ addMaterial(w,'steel',light+2,{type:'inventory',pawnId:a.id},'steel');expect(held().grams).toBeGreaterThan(held().capacityGrams);delete l.handoffReadyCore;
+ expect(processGroupPackedDelivery258(w,g,p,ctx)).toBe('handled');expect(l.animalCarrierId).toBeUndefined();expect(item.owner).toEqual({type:'inventory',pawnId:p.id});expect(w.group).toBe(g);
+ expect(validGroupBedrollLoading256(g.bedrollLoading,w,g,w.schemaVersion)).toBe(true);
 });
 test('RAW receipt grammar rejects old-schema privilege, false owner/recipient/time, and leaving before actual delivery',()=>{
  const {w,a,item,g,l,p,ctx}=local();expect(validGroupBedrollLoading256(g.bedrollLoading,w,g,258)).toBe(true);expect(validGroupBedrollLoading256(g.bedrollLoading,w,g,257)).toBe(false);expect(validGroupBedrollLoading256({...g.bedrollLoading,revision:1},w,g,258)).toBe(false);

@@ -16,6 +16,8 @@ import {animalNutritionMax,animalFoodWantEat256} from './animal-life.ts';
 import {ingestionFoodPoison,exposeFoodPoisoningAtRecord} from './food-poisoning.ts';
 import {createAnimalMedicalRecord256} from './animal-clinical-age-v256.ts';
 import {GROUP_FORAGED_ITEMS_256,type GroupForagedItem256} from './group-forage-state-256.ts';
+import {caravanCorpseFood590,caravanAnimalCorpse590,caravanAnimalFoodScore590,caravanAnimalNeverFood590} from './caravan-corpse-food-590.ts';
+import {planCorpseBite570} from './corpse-food-570.ts';
 import type {GroupAnimalOwners256} from './group-animal-state-256.ts';
 type Group=AwayGroup&{animalOwners?:GroupAnimalOwners256;reorganization?:NonNullable<AwayGroup['reorganization']>&{inventoryEffects?:GroupInventoryVector}};
 export const caravanAnimalWantFood256=animalFoodWantEat256;
@@ -55,8 +57,18 @@ export function satisfyCaravanAnimalFood256(w:World,g:Group,a:WildAnimal,c:{temp
  if(!g.animalOwners?.members.includes(a)||a.state==='dead'||a.health?.death||a.food>=animalNutritionMax(a)*caravanAnimalWantFood256(a)*.8)return;
  const plant=animalPlantDiet256(a);if((plant===true||plant===undefined&&!animalSpecies(a.species).predator)&&c.hasVirtualPlants&&c.temperature>=0){a.food=Math.min(animalNutritionMax(a),Math.fround(a.food+Math.fround(.5*Math.fround(.7+.3*c.random()))));return;}
  const holders=new Set([...g.members,...g.animalOwners.members].filter(p=>p.state!=='dead'&&!p.health?.death).map(p=>p.id));
- let selected:MaterialPile|undefined,score=-Infinity;for(const p of g.items)if(p.owner.type==='inventory'&&holders.has(p.owner.pawnId)&&caravanAnimalFood256(a,p,w.tick,w.schemaVersion)){const s=caravanAnimalFoodScore256(p);if(s>score){selected=p;score=s;}}
- if(!selected)return;const nutrition=ITEM_DEFINITIONS[selected.item].nutrition/100,wanted=animalNutritionMax(a)-a.food;
+ // Schema 590 (TryGetBestFood, GetFoodScore): Core's animal scores, never a
+ // food a caravan does not auto-select, and fresh corpses its diet admits.
+ const core590=caravanCorpseFood590(w.schemaVersion);
+ let selected:MaterialPile|undefined,score=-Infinity;for(const p of g.items)if(p.owner.type==='inventory'&&holders.has(p.owner.pawnId)&&(core590&&p.kind==='corpse'?caravanAnimalCorpse590(w,a,p):caravanAnimalFood256(a,p,w.tick,w.schemaVersion)&&!caravanAnimalNeverFood590(w.schemaVersion,p.item))){const s=core590?caravanAnimalFoodScore590(p):caravanAnimalFoodScore256(p);if(s>score){selected=p;score=s;}}
+ if(!selected)return;
+ if(selected.kind==='corpse'){
+  // Corpse.IngestedCalculateAmounts: one outside part, the torso ends the body.
+  const bite=planCorpseBite570(w,selected,Math.max(0,animalNutritionMax(a)-a.food));if(!bite)return;
+  if(bite.consumesWhole){recordCaravanInventoryEffect256(g,selected.item,-1);g.items.splice(g.items.indexOf(selected),1);}
+  else markPileContentWrite379(selected.corpse!).consumedParts=bite.consumedParts;
+  a.food=Math.min(animalNutritionMax(a),a.food+bite.nutrition);return;
+ }const nutrition=ITEM_DEFINITIONS[selected.item].nutrition/100,wanted=animalNutritionMax(a)-a.food;
  const quantity=Math.min(selected.quantity,ITEM_DEFINITIONS[selected.item].maxIngest,Math.max(1,Math.ceil(wanted/nutrition)));if(!Number.isSafeInteger(quantity)||quantity<1)throw Error('Invalid animal food quantity');
  recordCaravanAnimalConsumption256(g,selected.item,quantity);
  const poison=ingestionFoodPoison(selected,false,foodPoisonFactor347(w),c.random);
@@ -65,7 +77,8 @@ export function satisfyCaravanAnimalFood256(w:World,g:Group,a:WildAnimal,c:{temp
  if(poison){a.health??=createAnimalMedicalRecord256(w,a);a.health.foodPoisoning=exposeFoodPoisoningAtRecord(a.health,poison,selected.item,w.tick);}
 }
 
-/** From schema 584 the effects also debit the Core drugs a caravan takes. */
+/** From schema 584 the effects also debit the Core drugs a caravan takes,
+ * from 590 the animal corpses its members eat whole. */
 export function validGroupAdditionalFoodEffects256(v:unknown,version=0):v is GroupInventoryVector {
- if(!v||typeof v!=='object'||Array.isArray(v)||Object.getPrototypeOf(v)!==Object.prototype)return false;return Reflect.ownKeys(v).every(k=>{const d=Object.getOwnPropertyDescriptor(v,k)!;return typeof k==='string'&&Object.hasOwn(d,'value')&&d.enumerable&&Object.hasOwn(ITEM_DEFINITIONS,k)&&(Number(version)>=584&&(isCoreDrug395(k)||k==='penoxycyline')&&typeof d.value==='number'&&d.value<=0||ITEM_DEFINITIONS[k as ItemId].nutrition>0&&!['survival-meal','pemmican',...GROUP_FORAGED_ITEMS_256].includes(k)||k==='herbal-medicine'||k==='glitterworld-medicine'||['weapon','apparel'].includes(ITEM_DEFINITIONS[k as ItemId].kind))&&typeof d.value==='number'&&Number.isSafeInteger(d.value)&&(!['herbal-medicine','glitterworld-medicine'].includes(k)||d.value<=0)&&(!['weapon','apparel'].includes(ITEM_DEFINITIONS[k as ItemId].kind)||d.value>=0);});
+ if(!v||typeof v!=='object'||Array.isArray(v)||Object.getPrototypeOf(v)!==Object.prototype)return false;return Reflect.ownKeys(v).every(k=>{const d=Object.getOwnPropertyDescriptor(v,k)!;return typeof k==='string'&&Object.hasOwn(d,'value')&&d.enumerable&&Object.hasOwn(ITEM_DEFINITIONS,k)&&(Number(version)>=584&&(isCoreDrug395(k)||k==='penoxycyline')&&typeof d.value==='number'&&d.value<=0||caravanCorpseFood590(version)&&ITEM_DEFINITIONS[k as ItemId].kind==='corpse'&&k!=='human-corpse'&&typeof d.value==='number'&&d.value<=0||ITEM_DEFINITIONS[k as ItemId].nutrition>0&&!['survival-meal','pemmican',...GROUP_FORAGED_ITEMS_256].includes(k)||k==='herbal-medicine'||k==='glitterworld-medicine'||['weapon','apparel'].includes(ITEM_DEFINITIONS[k as ItemId].kind))&&typeof d.value==='number'&&Number.isSafeInteger(d.value)&&(!['herbal-medicine','glitterworld-medicine'].includes(k)||d.value<=0)&&(!['weapon','apparel'].includes(ITEM_DEFINITIONS[k as ItemId].kind)||d.value>=0);});
 }

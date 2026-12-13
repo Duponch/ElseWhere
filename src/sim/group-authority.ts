@@ -3,6 +3,7 @@ import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {caravanNeverFood584,isCaravanFood585} from './caravan-food-585.ts';
 import {caravanObjects587,caravanObjectSourceReason587} from './caravan-objects-587.ts';
 import {interruptBusyFormationAnimal589} from './caravan-busy-animal-589.ts';
+import {caravanPooledMass590,caravanTooHeavy590,CARAVAN_TOO_HEAVY_590} from './caravan-mass-590.ts';
 import {isSchema274OrLater} from './schema-compatibility-257.ts';
 import {quoteGroupGift274,prepareGroupGift274} from './group-gift-274.ts';
 export {quoteGroupGift274} from './group-gift-274.ts';
@@ -160,6 +161,8 @@ export function previewFormation(w:World,ids:readonly number[],sources:readonly 
   const human=w.schemaVersion>=257?previewGroupHumanPreparation257(w,selected,(p,c)=>authority.reachable(p,c),animal.preparation?.lines.filter(l=>l.mode==='carry').map(l=>l.handlerId)):undefined;if(human&&!human.ok)return {kind:'refused' as const,reason:human.reason};
   const piles=previewGroupLoading(w,ids,sources,authority,animalIds);if(piles.kind!=='ready')return piles;
   const beds=w.schemaVersion>=256?previewGroupBedrollLoading256(w,packedIds,piles.capture.members,piles.mass,(p,c)=>authority.reachable(p,c)?'reachable':'unreachable',piles.capture.animals??[],animal.preparation?.lines.filter(l=>l.mode==='carry').map(l=>l.handlerId)??[]):packedIds.length?{kind:'refused' as const,reason:'Chargement de couchages futur.'}:undefined;if(beds&&beds.kind!=='ready')return beds;const loading=beds?{...piles,mass:beds.preview.mass}:piles;const bedrollLoading=beds?.preview.loading.manifest.length?beds.preview.loading:undefined;
+  // Schema 590 (Dialog_FormCaravan.CheckForErrors): TooBigCaravanMassUsage.
+  if(caravanPooledMass590(w.schemaVersion)&&caravanTooHeavy590(loading.mass))return {kind:'refused' as const,reason:CARAVAN_TOO_HEAVY_590};
   if(w.schemaVersion<256&&loading.capture.members.some(p=>loading.capture.items.filter(i=>'pawnId' in i.owner&&i.owner.pawnId===p.id).length+loading.manifest.filter(l=>l.carrierId===p.id).length>256))return {kind:'refused' as const,reason:'Un inventaire dépasserait 256 piles.'};
   const food=loading.capture.items.filter(p=>p.owner.type==='inventory'&&p.item==='survival-meal'&&!p.foodPoison).reduce((n,p)=>n+p.quantity,0)+loading.manifest.filter(l=>l.item==='survival-meal').reduce((n,l)=>n+l.quantity,0);
   if(w.schemaVersion<256&&(w.schemaVersion>=GROUP_PROVISIONS_SCHEMA?!groupProvisionMinimum(loading.capture.members,[...loading.capture.items.filter(p=>p.owner.type==='inventory'),...loading.manifest.map(line=>({...loading.capture.sources.get(line.pileId)!,quantity:line.quantity}))],w.foodPolicies,w.tick):food<loading.capture.members.length))return {kind:'refused' as const,reason:w.schemaVersion>=GROUP_PROVISIONS_SCHEMA?'Les provisions doivent fournir au moins 0,9 nutrition saine par membre selon les régimes, sans partager deux fois les mêmes unités.':'Chargez au moins une ration saine par membre.'};

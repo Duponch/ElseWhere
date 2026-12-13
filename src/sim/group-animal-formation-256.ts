@@ -19,6 +19,7 @@ import {animalFormationHold584,carryDownedAnimals584,isAnimalFormation584} from 
 import {endPetRescue415} from './animal-rescue-ledger-415.ts';
 import {caravanAnimalsExit589,CARAVAN_ANIMAL_ARRIVAL_RADIUS_589,CARAVAN_ANIMAL_EXIT_SPREAD_589} from './caravan-animals-exit-589.ts';
 import {busyFormationAnimal589} from './caravan-busy-animal-589.ts';
+import {caravanPooledMass590,overEncumbered590,bestAnimalCarrier590} from './caravan-mass-590.ts';
 const finished=(w:World,a:{motion?:{end:number}|null})=>!a.motion||a.motion.end<=w.tick;
 export function groupAnimalPreparation(w:World,id:number):{group:PreparingGroup;line:GroupAnimalPreparationLine256}|undefined {
  for(const row of localWorldGroups(w)){const g=row.state;if(!('manifest'in g))continue;const line=g.animalPreparation?.lines.find(l=>l.animalId===id);if(line)return {group:g,line};}
@@ -156,7 +157,15 @@ export function processGroupAnimalDelivery256(w:World,g:PreparingGroup,p:Pawn,ct
  if(isAnimalFormation584(w.schemaVersion)&&a&&animalFormationHold584(w,a)==='wait'&&pile)return false;
  if(!a||groupAnimalReason256(w,a,true)||!pile||pile.owner.type!=='inventory'||pile.owner.pawnId!==p.id||pile.item!==line.item||pile.quantity!==line.quantity){cancelGroupPreparation(w);return true;}
  if(!finished(w,p)||p.moveCooldown>0)return true;if(!slaughterContact(w,p,a)){ctx.move(a,false);return true;}if(!finished(w,a))return true;
- const allAnimals=g.animalPreparation!.lines.map(l=>w.wildlife!.animals.find(a=>a.id===l.animalId)!),ids=new Set([...g.memberIds,...allAnimals.map(a=>a.id)]),items=w.piles.filter(p=>'pawnId'in p.owner&&ids.has(p.owner.pawnId)&&!formationHeldPile566(w,p)),mass=captureGroupMass(w.pawns.filter(p=>g.memberIds.includes(p.id)),items,!!g.freight,w.schemaVersion,w.packed.filter(p=>p.owner.type==='inventory'&&ids.has(p.owner.pawnId)),allAnimals),carrier=mass?.carriers.find(p=>p.pawnId===a.id),unit=groupCaravanPileMass256(pile,!!g.freight,w.schemaVersion);if(!carrier||unit===undefined||carrier.grams+pile.quantity*unit>carrier.capacityGrams){cancelGroupPreparation(w);return true;}
+ const allAnimals=g.animalPreparation!.lines.map(l=>w.wildlife!.animals.find(a=>a.id===l.animalId)!),ids=new Set([...g.memberIds,...allAnimals.map(a=>a.id)]),items=w.piles.filter(p=>'pawnId'in p.owner&&ids.has(p.owner.pawnId)&&!formationHeldPile566(w,p)),mass=captureGroupMass(w.pawns.filter(p=>g.memberIds.includes(p.id)),items,!!g.freight,w.schemaVersion,w.packed.filter(p=>p.owner.type==='inventory'&&ids.has(p.owner.pawnId)),allAnimals),carrier=mass?.carriers.find(p=>p.pawnId===a.id),unit=groupCaravanPileMass256(pile,!!g.freight,w.schemaVersion);if(!carrier||unit===undefined||!caravanPooledMass590(w.schemaVersion)&&carrier.grams+pile.quantity*unit>carrier.capacityGrams){cancelGroupPreparation(w);return true;}
+ // Schema 590 (IsUsableCarrier at contact, then FindCarrier): an over-encumbered
+ // animal takes nothing more; the stack goes to the best other pack animal,
+ // else stays with its hauler.
+ if(caravanPooledMass590(w.schemaVersion)&&overEncumbered590(carrier)){
+  const other=bestAnimalCarrier590(mass!.carriers.filter(c=>{const x=allAnimals.find(x=>x.id===c.pawnId);return !!x&&x.id!==a.id&&x.state!=='downed'&&!x.burning;}));
+  if(other)line.animalCarrierId=other.pawnId;else{delete line.animalCarrierId;p.path=[];p.state='idle';}
+  return true;
+ }
  assignPileOwner(pile,{type:'inventory',pawnId:a.id});line.deliveredToAnimal=true;p.path=[];p.state='idle';return true;
 }
 export const pendingGroupAnimalDeliveries256=(g:PreparingGroup):boolean=>g.manifest.slice(0,g.cursor).some(l=>l.animalCarrierId!==undefined&&!l.deliveredToAnimal);

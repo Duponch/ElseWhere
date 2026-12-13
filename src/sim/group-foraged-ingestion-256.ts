@@ -2,19 +2,23 @@ import {bionicFoodPoisonFactor383} from './artificial-parts-rules.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {groupIngestionCore299,commitHumanIngestion299} from './human-ingestion-clock299.ts';
 import {foodPoisonFactor347} from './game-profile.ts';
-import {recordCaravanAnimalConsumption256} from './group-animal-food-256.ts';
+import {recordCaravanAnimalConsumption256,recordCaravanInventoryEffect256} from './group-animal-food-256.ts';
 import type {Pawn,World,MaterialPile} from './types.ts';
 import type {AwayGroup} from './group-capture.ts';
 import type {GroupReorganization} from './group-reorganization-state.ts';
 import type {GroupForageRevision256,GroupForageUnits256,GroupForagedItem256} from './group-forage-state-256.ts';
 import {GROUP_FORAGED_ITEMS_256} from './group-forage-state-256.ts';
-import {groupCaravanUnitMass256} from './group-caravan-mass-256.ts';
+import {groupCaravanUnitMass256,groupCaravanPileMass256} from './group-caravan-mass-256.ts';
 import {freightGroup} from './group-freight.ts';
 import {mixedGroupProvisions} from './group-provisions.ts';
 import {allowedFoodFromPolicies} from './food-policy.ts';
 import {pileFoodScore} from './food-selection.ts';
 import {ticksUntilRot} from './food-preservation.ts';
 import {bestCaravanFood585,caravanNeverFood584,isCaravanFood585} from './caravan-food-585.ts';
+import {bestCaravanFood590,caravanCorpseFood590} from './caravan-corpse-food-590.ts';
+import {planCorpseBite570} from './corpse-food-570.ts';
+import {corpseIngestionThoughts570} from './desperate-corpse-568.ts';
+import {gainMoodPoolMemory350} from './mood-pool-memories-350.ts';
 import {gainFoodJoy394} from './recreation-ingestion-394.ts';
 import {ITEM_DEFINITIONS,adultHungerFactor,mealQuantity,rawFoodThought} from './items.ts';
 import {ingestionFoodPoison,exposeFoodPoisoningAtRecord} from './food-poisoning.ts';
@@ -27,7 +31,12 @@ function eligible(g:GroupFoodOwner256,w:World,p:Pawn):MaterialPile|undefined {
  const allowed=allowedFoodFromPolicies(w.foodPolicies,p),owners=new Set([...g.members,...g.animalOwners?.members??[]].filter(p=>p.state!=='dead'&&!p.health?.death).map(p=>p.id)),mixed=mixedGroupProvisions(g)||g.reorganization?.revision===1,fruits=!!fruitCounters(g);
  const held=(pile:MaterialPile)=>pile.owner.type==='inventory'&&owners.has(pile.owner.pawnId)&&allowed.some(food=>food===pile.item)&&ticksUntilRot(pile,w.tick)>0;
  // Schema 585: TryGetBestFood over every carried food with a known mass.
- if(fruits&&isCaravanFood585(w.schemaVersion))return bestCaravanFood585(g.items,p,w.tick,pile=>held(pile)&&ITEM_DEFINITIONS[pile.item].nutrition>0&&groupCaravanUnitMass256(pile.item,freightGroup(g),w.schemaVersion)!==undefined);
+ if(fruits&&isCaravanFood585(w.schemaVersion)){
+  const food=(pile:MaterialPile)=>held(pile)&&ITEM_DEFINITIONS[pile.item].nutrition>0&&groupCaravanUnitMass256(pile.item,freightGroup(g),w.schemaVersion)!==undefined;
+  // Schema 590: a starving member may also eat a carried fresh corpse.
+  if(caravanCorpseFood590(w.schemaVersion))return bestCaravanFood590(w,g.items,p,pile=>pile.owner.type==='inventory'&&owners.has(pile.owner.pawnId),food);
+  return bestCaravanFood585(g.items,p,w.tick,food);
+ }
  const never584=Number(w.schemaVersion)>=584;
  return g.items.filter(pile=>held(pile)&&!(never584&&caravanNeverFood584(pile.item))&&(pile.item==='survival-meal'||mixed&&pile.item==='pemmican'||fruits&&ITEM_DEFINITIONS[pile.item].nutrition>0))
   .sort((a,b)=>pileFoodScore(w,b,0,p)-pileFoodScore(w,a,0,p)||a.id-b.id)[0];
@@ -39,6 +48,7 @@ export function ingestGroupFood256(w:World,g:GroupFoodOwner256,p:Pawn,c:{coreAt2
  if(w.schemaVersion<256||w.group!==g||g.lastPersonalTick!==w.tick||!g.members.includes(p)||g.travel?.revision!==1&&g.reorganization?.revision!==1)throw Error('Invalid prospective food owner');
  if(p.state==='dead'||p.health?.death||adultHungerFactor(p.hunger)>=1)return none;
  const pile=eligible(g,w,p);if(!pile)return none;
+ if(pile.kind==='corpse')return biteCaravanCorpse590(w,g,p,pile,c);
  const owner=pile.owner,quantity=mealQuantity(p,pile,pile.quantity),mass=groupCaravanUnitMass256(pile.item,freightGroup(g),isCaravanFood585(w.schemaVersion)?w.schemaVersion:256);
  if(owner.type!=='inventory'||mass===undefined||!Number.isSafeInteger(quantity)||quantity<1||quantity>pile.quantity)throw Error('Invalid prospective food possession');
  const ordinary=pile.item!=='survival-meal'&&pile.item!=='pemmican'&&!GROUP_FORAGED_ITEMS_256.includes(pile.item as GroupForagedItem256);
@@ -56,4 +66,20 @@ export function ingestGroupFood256(w:World,g:GroupFoodOwner256,p:Pawn,c:{coreAt2
  if(cause){p.health??=createMedicalRecord(w.tick);p.health.foodPoisoning=exposeFoodPoisoningAtRecord(p.health,cause,pile.item,w.tick);const status=medicalStatus(p.health);if(status!=='mobile')p.state=status;c.notice(p,`${p.name} souffre d’une intoxication alimentaire.`);}
  if(!eligible(g,w,p))c.notice(p,'La caravane ne possède plus de nourriture admissible pour ce membre.');
  return {massRemovedGrams:mass*quantity,removed:[{pawnId:owner.pawnId,grams:mass*quantity}]};
+}
+
+/** Schema 590 (Corpse.IngestedCalculateAmounts, ThingDefGenerator_Corpses):
+ * a starving member eats one outside part of a carried fresh corpse, the one
+ * closest to the nutrition it wants; the torso ends the corpse. The taste
+ * thought is AteCorpse, as on the map (Ascetic excepted). */
+function biteCaravanCorpse590(w:World,g:GroupFoodOwner256,p:Pawn,pile:MaterialPile,c:{coreAt299?:number}):ConsumedGroupMass {
+ const freight=freightGroup(g),before=groupCaravanPileMass256(pile,freight,w.schemaVersion),thoughts=corpseIngestionThoughts570(w,pile,p);
+ const bite=planCorpseBite570(w,pile,Math.max(0,(100-p.hunger)/100));
+ if(!bite||before===undefined||pile.owner.type!=='inventory')return {massRemovedGrams:0,removed:[]};
+ const owner=pile.owner.pawnId,ingestedAt299=groupIngestionCore299(g,p,w.schemaVersion,w.tick,c.coreAt299);let after=0;
+ if(bite.consumesWhole){recordCaravanInventoryEffect256(g,pile.item,-1);g.items.splice(g.items.indexOf(pile),1);}
+ else{markPileContentWrite379(pile.corpse!).consumedParts=bite.consumedParts;after=groupCaravanPileMass256(pile,freight,w.schemaVersion)??before;}
+ p.hunger=Math.min(100,p.hunger+bite.nutrition*100);commitHumanIngestion299(p,ingestedAt299);
+ for(const kind of thoughts)gainMoodPoolMemory350(p,kind,w.tick);
+ const grams=Math.max(0,before-after);return {massRemovedGrams:grams,removed:grams?[{pawnId:owner,grams}]:[]};
 }

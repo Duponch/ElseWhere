@@ -5,6 +5,7 @@ import {detachCaravanObjectBill587} from './caravan-objects-587.ts';
 import {setMaterialForbidden256} from './material-permission-256.ts';
 import {groupHumanHandler257} from './group-human-admission-257.ts';
 import {groupCaravanPileMass256} from './group-caravan-mass-256.ts';
+import {caravanPooledMass590,bestAnimalCarrier590,haulerOrder590} from './caravan-mass-590.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
 import {GROUP_FREIGHT_SCHEMA,freightGroup,groupItemMassGrams} from './group-freight.ts';
 /** Physical formation/loading and closed collective departure preflight. */
@@ -51,6 +52,27 @@ export function previewGroupLoading(world:World,memberIds:readonly number[],line
     const unit=world.schemaVersion>=256?groupCaravanPileMass256(source,freight,world.schemaVersion):groupItemMassGrams(source.item,freight,world.schemaVersion),reserved=authority.reservedQuantity(world,source.id);
     if(unit===undefined||!Number.isSafeInteger(reserved)||reserved<0||Number(world.schemaVersion)>=298&&reserved!==0||source.quantity-reserved<line.quantity)return fail('source-reserved');
     remainingBySource.set(source.id,source.quantity);let remaining=line.quantity;
+    if(caravanPooledMass590(world.schemaVersion)){
+      // Schema 590 (JobDriver_PrepareCaravan_GatherItems.FindCarrier): the
+      // whole stack goes to the best pack animal that is not over-encumbered,
+      // else to its hauler; no carrier is held to its own capacity.
+      const mass=(id:number)=>carriers.find(c=>c.pawnId===id);
+      let handler:Pawn|undefined;
+      for(const pawn of haulerOrder590(capture.members.filter(p=>world.schemaVersion<257||groupHumanHandler257(p)),mass,id=>lineCount.get(id)??0)){
+        if(authority.sourceReason(world,source,pawn))continue;
+        const key=`${source.id}:${pawn.id}`;let reach=access.get(key);
+        if(reach===undefined){reach=authority.sourceAccess(world,pawn,source);access.set(key,reach);}
+        if(reach==='deferred')return {kind:'deferred'};if(reach==='reachable'){handler=pawn;break;}
+      }
+      if(!handler)return fail('source-or-carrier-capacity');
+      const packAnimals=carriers.filter(c=>{const a=capture.animals?.find(a=>a.id===c.pawnId);return !!a&&a.state!=='downed'&&!a.burning;});
+      const selected=bestAnimalCarrier590(packAnimals)??mass(handler.id)!;
+      manifest.push({pileId:source.id,item:source.item,quantity:remaining,carrierId:handler.id,...selected.pawnId!==handler.id?{animalCarrierId:selected.pawnId}:{}});
+      lineCount.set(handler.id,(lineCount.get(handler.id)??0)+1);
+      if(remaining<source.quantity)additionalPiles++;
+      remainingBySource.set(source.id,source.quantity-remaining);selected.grams+=remaining*unit;remaining=0;
+      if(!Number.isSafeInteger(selected.grams))return fail('pile-or-id-cap');
+    }
     while(remaining){
       const ranked=[...carriers].filter(c=>c.capacityGrams-c.grams>=unit&&(world.schemaVersion<257||!capture.members.some(p=>p.id===c.pawnId)||capture.members.some(p=>p.id===c.pawnId&&groupHumanHandler257(p)))).sort((a,b)=>Number(capture.members.some(p=>p.id===a.pawnId))-Number(capture.members.some(p=>p.id===b.pawnId))||a.grams-b.grams||a.pawnId-b.pawnId);
       let selected:typeof carriers[number]|undefined,handler:Pawn|undefined;
@@ -135,7 +157,8 @@ export function prepareGroupPickup(world:World,group:PreparingGroup,authority:Gr
   const reserved=authority.reservedQuantity(world,source.id,group.id),future=groupReservedSources(group).get(source.id)??0;
   if(!Number.isSafeInteger(reserved)||reserved<0||Number(world.schemaVersion)>=298&&reserved!==0||future<line.quantity||source.quantity-reserved<future)return fail('reservation');
   const unit=world.schemaVersion>=256?groupCaravanPileMass256(source,freightGroup(group),world.schemaVersion):groupItemMassGrams(source.item,freightGroup(group),world.schemaVersion),carrier=capture.mass.carriers.find(c=>c.pawnId===pawn.id)!;
-  if(unit===undefined||carrier.grams+line.quantity*unit>carrier.capacityGrams)return fail('mass');
+  // Schema 590: the caravan's mass is pooled; the planned carrier may end above its own capacity.
+  if(unit===undefined||!caravanPooledMass590(world.schemaVersion)&&carrier.grams+line.quantity*unit>carrier.capacityGrams)return fail('mass');
   const transfer=planInventoryPickup(world,source,pawn.id,line.quantity);if(!transfer)return fail('transfer');
   const namespace=authority.namespaceReason(world,{additionalPiles:Number(transfer.split),members:capture.members,items:capture.items});if(namespace)return fail(namespace);
   const nextLedger:GroupLedger={...group.ledger,cargoLoaded:{...group.ledger.cargoLoaded},sold:{...group.ledger.sold},bought:{...group.ledger.bought}};

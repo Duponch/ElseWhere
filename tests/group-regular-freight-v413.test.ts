@@ -28,9 +28,13 @@ import {ITEM_DEFINITIONS,type ItemId} from '../src/sim/items';
 import {validateGroupPackedComponents258} from '../src/sim/group-packed-components-258';
 import {registerGroupThingIds} from '../src/sim/group-namespace-save';
 import type {MaterialPile,World} from '../src/sim/types';
+import {SCHEMA_590} from '../src/sim/schema-590';
 
 /** Prepared finite local possessions, no invented journey/loading/acquisition. */
 function camp(){const w=deconstructionCamp(2);w.piles=[];w.structures=[];w.packed=[];return w;}
+/** Up to 589 a carrier was held to its own capacity (split lines, refused
+ * pickups); from 590 the caravan's mass is pooled as in Core. */
+const perCarrier=(w:World)=>{(w as {schemaVersion:number}).schemaVersion=SCHEMA_590-1;return w;};
 function pile(w:World,item:ItemId,quantity:number,owner?:MaterialPile['owner']):MaterialPile {
  const actual=owner??{type:'ground' as const,x:3+w.piles.length%8,z:5+Math.floor(w.piles.length/8)};
  addMaterial(w,ITEM_DEFINITIONS[item].kind,quantity,actual,item);return w.piles.at(-1)!;
@@ -68,7 +72,9 @@ test('real preview admits medicines/components, applies the actual permission au
 });
 
 test('physical split pickups keep their receipt objects and final whole pickup keeps the original source ID',()=>{
- const w=camp();for(const p of w.pawns)pile(w,'steel',20,{type:'inventory',pawnId:p.id});const source=pile(w,'component',50),original=source.id;
+ {const now=camp();for(const p of now.pawns)pile(now,'steel',20,{type:'inventory',pawnId:p.id});const source=pile(now,'component',50);makeHomeSource(now,source);
+  const whole=previewGroupLoading(now,now.pawns.map(p=>p.id),[{pileId:source.id,quantity:50}],groupFormationAuthority(now));expect(whole.kind).toBe('ready');if(whole.kind==='ready')expect(whole.manifest.map(l=>l.quantity)).toEqual([50]);}
+ const w=perCarrier(camp());for(const p of w.pawns)pile(w,'steel',20,{type:'inventory',pawnId:p.id});const source=pile(w,'component',50),original=source.id;
  makeHomeSource(w,source);
  const preview=previewGroupLoading(w,w.pawns.map(p=>p.id),[{pileId:source.id,quantity:50}],groupFormationAuthority(w));expect(preview.kind).toBe('ready');if(preview.kind!=='ready')throw Error('Missing actual loading preview');expect(preview.manifest.length).toBeGreaterThan(1);
  const g=group(w);g.manifest=preview.manifest;w.worldGroups!.groups.push({originMapId:w.worldMaps!.rootMapId!,localMapId:w.worldMaps!.rootMapId!,context:{seed:w.seed,width:w.width,height:w.height},state:g});
@@ -93,7 +99,11 @@ test('minified inner pose survives 250→200 entry and ground drop literally; ol
 });
 
 test('revision2 loads the same table at contact, rechecks changed capacity, and revision1 remains bedroll only',()=>{
- const w=camp(),p=w.pawns[0]!,table=pack(w,'table',{type:'ground',x:3,z:5}),mass=captureGroupMass(w.pawns,w.piles,true,258)!;
+ {const now=camp(),table=pack(now,'table',{type:'ground',x:3,z:5}),preview=previewGroupBedrollLoading256(now,[table.building.id],now.pawns,captureGroupMass(now.pawns,now.piles,true,258)!,()=> 'reachable');if(preview.kind!=='ready')throw Error('Missing furniture preview');
+  const g=group(now);g.bedrollLoading=preview.preview.loading;now.group=g;const carrier=now.pawns.find(a=>a.id===g.bedrollLoading!.manifest[0]!.carrierId)!;Object.assign(carrier,{x:3,z:4,path:[],moveCooldown:0});delete carrier.motion;
+  pile(now,'steel',70,{type:'inventory',pawnId:carrier.id});expect(commitGroupBedrollPickup256(now,g,carrier)).toBe(true);expect(table.owner).toEqual({type:'inventory',pawnId:carrier.id});
+  const p=now.pawns[0]!,bed=pack(now,'double-bed',{type:'ground',x:4,z:5}),alone=previewGroupBedrollLoading256(now,[bed.building.id],[p],captureGroupMass([p],[],true,258)!,()=> 'reachable');expect(alone.kind).toBe('ready');if(alone.kind==='ready')expect(alone.preview.mass.grams).toBeGreaterThan(alone.preview.mass.capacityGrams);}
+ const w=perCarrier(camp()),p=w.pawns[0]!,table=pack(w,'table',{type:'ground',x:3,z:5}),mass=captureGroupMass(w.pawns,w.piles,true,258)!;
  const preview=previewGroupBedrollLoading256(w,[table.building.id],w.pawns,mass,()=> 'reachable');expect(preview.kind).toBe('ready');if(preview.kind!=='ready')throw Error('Missing furniture preview');expect(preview.preview.loading.revision).toBe(2);expect(preview.preview.mass.grams-mass.grams).toBe(5000);
  const g=group(w);g.bedrollLoading=preview.preview.loading;w.group=g;const carrier=w.pawns.find(a=>a.id===g.bedrollLoading!.manifest[0]!.carrierId)!;Object.assign(carrier,{x:3,z:4,path:[],moveCooldown:0});delete carrier.motion;
  expect(validGroupBedrollLoading256({...g.bedrollLoading,revision:1},w,g,258)).toBe(false);expect(validGroupBedrollLoading256(g.bedrollLoading,w,g,257)).toBe(false);
