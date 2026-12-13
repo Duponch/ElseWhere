@@ -130,7 +130,7 @@ export function drawCombatDrugs574(w:{readonly schemaVersion:number},pawn:Pawn,c
   }
 }
 
-const TAKE_EVERY_CORE_574=20000,HARMED_RECENTLY_CORE_574=2500;
+export const TAKE_EVERY_CORE_574=20000,HARMED_RECENTLY_CORE_574=2500;
 const combatDrugOf=(w:World,pawn:Pawn):MaterialPile|undefined=>
   coreDrugPiles395(w).find(p=>p.owner.type==='inventory'&&p.owner.pawnId===pawn.id&&p.quantity>0&&(p.item==='go-juice'||p.item==='yayo'));
 /** Pawn_MindState.Notify_DamageTaken for external violence. */

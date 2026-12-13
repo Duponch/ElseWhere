@@ -31,9 +31,22 @@ import { listedScenarioEntries } from '../../sim/scenario-definitions.ts';
 import { difficultyValues347 } from '../../sim/game-profile.ts';
 import { MAX_SAVE_UTF8_BYTES } from '../../sim/save-text-limit.ts';
 import { AUTOSAVE_MINUTES, DEFAULT_AUTOSAVE_MINUTES } from '../../ui/autosave.ts';
+import { CARAVAN_ANIMAL_ARRIVAL_RADIUS_589 } from '../../sim/caravan-animals-exit-589.ts';
+import { RAID_ROLE_COST } from '../../sim/raid-state.ts';
+import { PIRATE_MAKERS_571, pirateRoleCost571 } from '../../sim/pirate-raids-571.ts';
+import { combatKindCore574 } from '../../sim/combat-gear-570.ts';
+import { TAKE_EVERY_CORE_574, coreDrugKind574, coreTechKind574 } from '../../sim/raider-gear-574.ts';
+import { SHIP_REACTOR_CONSTRUCTION_275, SHIP_REACTOR_PHYSICS_275 } from '../../sim/ship-reactor-content-275.ts';
+import { SHIP_REACTOR_STARTUP_CORE_275 } from '../../sim/ship-reactor-state-275.ts';
+import { SHIP_BEAM_CONTENT_276, SHIP_ENGINE_CONTENT_276, SHIP_REQUIREMENTS_276 } from '../../sim/ship-part-content-276.ts';
+import { SHIP_CASKET_CONTENT_277 } from '../../sim/ship-casket-content-277.ts';
+import { SHIP_COMPUTER_CONTENT_298, SHIP_SENSORS_CONTENT_298 } from '../../sim/ship-computer-sensors-content-298.ts';
+import type { RaidRole } from '../../sim/raid-state.ts';
 import type { World } from '../../sim/types.ts';
 
 const CORE_HOUR = 2500;
+const CORE_DAY = 60000;
+const projectTitle = (id: string): string => researchProjects.find(p => p.id === id)?.title ?? id;
 const itemLabel = (id: string): string => (ITEM_DEFINITIONS as Readonly<Record<string, { label: string }>>)[id]?.label ?? id;
 const biomeLabel = (id: string): string => (BIOME_LABELS as Readonly<Record<string, string>>)[id] ?? id;
 
@@ -62,10 +75,15 @@ export const RESEARCH_DOMAIN: RuleDomain = {
     }),
     rule(R, {
       id: 'projets', title: 'Projets de recherche',
-      text: 'Chaque projet coûte un nombre de points et n’est disponible qu’après ses prérequis.',
-      tables: [table('projets', 'Projets', ['Projet', 'Coût (points)', 'Prérequis'],
-        researchProjects.map(p => [p.title, p.cost, (RESEARCH_PREREQUISITES as Readonly<Record<string, { visible: readonly string[] }>>)[p.id]?.visible.map(id => (RESEARCH_PARENT_LABELS as Readonly<Record<string, string>>)[id] ?? id).join(', ') || '—']), at('src/ui/research-projects.ts', 'researchProjects'))],
-      fidelity: 'core', fidelityNote: 'Trois prérequis adaptés (repas de survie, lit d’hôpital, tourelles avant le schéma 340).', notes: ['docs/gameplay/architect-research-v358.md'], related: ['vitesse'],
+      text: 'Chaque projet coûte un nombre de points et n’est disponible qu’après ses prérequis. Les prérequis cachés ne s’affichent pas dans l’arbre mais doivent aussi être terminés.',
+      tables: [table('projets', 'Projets', ['Projet', 'Coût (points)', 'Prérequis', 'Prérequis cachés'],
+        researchProjects.map(p => {
+          const prerequisites = (RESEARCH_PREREQUISITES as Readonly<Record<string, { visible: readonly string[]; hidden: readonly string[] }>>)[p.id];
+          return [p.title, p.cost, prerequisites?.visible.map(id => (RESEARCH_PARENT_LABELS as Readonly<Record<string, string>>)[id] ?? id).join(', ') || '—',
+            prerequisites?.hidden.map(projectTitle).join(', ') || '—'];
+        }), at('src/ui/research-projects.ts', 'researchProjects'))],
+      sources: [sim('research-prerequisites.ts', 'RESEARCH_PREREQUISITES')],
+      fidelity: 'core', fidelityNote: 'Prérequis du jeu de base depuis le schéma 530. Une partie plus ancienne garde deux prérequis adaptés (repas de survie sans pâte nutritive, lit d’hôpital sans matériaux stériles), et une partie antérieure au schéma 340 ses tourelles après l’armurerie.', notes: ['docs/gameplay/architect-research-v358.md', 'docs/development/codex-import59-20261205.md'], related: ['vitesse'],
     }),
   ],
 };
@@ -73,8 +91,8 @@ export const RESEARCH_DOMAIN: RuleDomain = {
 const T = 'commerce';
 export const TRADE_DOMAIN: RuleDomain = {
   id: T, label: 'Commerce, factions et caravanes', coverage: 'partial',
-  missing: ['Stocks de chaque marchand', 'Demandes commerciales et pourparlers en détail', 'Fourrage des caravanes'],
-  summary: 'Prix, négociation, bonne volonté des factions, marchands et caravanes sur la planète.',
+  missing: ['Stocks de chaque marchand', 'Demandes commerciales et pourparlers en détail', 'Fourrage des caravanes', 'Valeur marchande des cadavres et repas de cadavres humains en route'],
+  summary: 'Prix, négociation, bonne volonté des factions, marchands ; formation, charge, vivres et cargaison des caravanes sur la planète.',
   rules: [
     rule(T, {
       id: 'prix', title: 'Prix d’achat et de vente',
@@ -116,24 +134,61 @@ export const TRADE_DOMAIN: RuleDomain = {
     }),
     rule(T, {
       id: 'caravanes', title: 'Caravanes du joueur',
-      text: 'Un humain porte {human} kg ; un animal de bât {animal} kg par unité de taille. Une case de la planète prend {base} tics du jeu de base divisés par la charge (de un à deux), multipliés par la difficulté de la case et par {road} sur une route. Une caravane s’arrête la nuit.',
+      text: 'Un humain porte {human} kg ; un animal de bât {animal} kg par unité de taille. La caravane additionne la masse et la capacité de tous ses membres : elle n’est refusée que si le total dépasse la capacité totale, et chaque pile part entière sur un seul porteur, d’abord la bête de bât la moins chargée. Une caravane surchargée en route s’immobilise. Une case de la planète prend {base} tics du jeu de base divisés par un facteur de charge, qui vaut {empty} à vide et descend jusqu’à un à pleine charge, puis multipliés par la difficulté de la case et par {road} sur une route. Une caravane s’arrête la nuit.',
       values: [
         pinned('human', 'Charge d’un humain', 35, sim('group-animal-capacity-256.ts', 'caravanPawnCapacityGrams256'), 'animalCaravanCapacityGrams256(p):35000'),
         pinned('animal', 'Charge par unité de taille', 35, sim('group-animal-capacity-256.ts', 'animalCaravanCapacityGrams256'), 'animalBodySize(a)*35000'),
         pinned('base', 'Tics par case', 4420, sim('planet-navigation.ts', 'groupTicksPerMove'), '4420/(factor*(mass.ridingFactor??1))'),
+        pinned('empty', 'Facteur de charge à vide', 2, sim('planet-navigation.ts', 'groupTicksPerMove'), '2-clamp(mass.grams/mass.capacityGrams,0,1)'),
         code('road', 'Facteur d’une route', WORLD_ROADS['dirt-road'].movement, sim('world-roads.ts', 'WORLD_ROADS')),
       ],
-      fidelity: 'core', notes: ['docs/development/planet-group-v216.md', 'docs/gameplay/caravan-rest-v442.md', 'docs/gameplay/group-freight-v413.md'], related: ['monde.deplacement'],
+      sources: [sim('caravan-mass-590.ts', 'bestAnimalCarrier590'), sim('caravan-mass-590.ts', 'caravanTooHeavy590')],
+      fidelity: 'core', fidelityNote: 'Masse mise en commun depuis le schéma 590. Pour choisir le porteur, la distance que le jeu de base ajoute au score de la bête est laissée de côté (adaptation).',
+      notes: ['docs/development/planet-group-v216.md', 'docs/gameplay/caravan-rest-v442.md', 'docs/gameplay/group-freight-v413.md', 'docs/development/caravanes-masse-cadavres-590-20261213.md'], related: ['monde.deplacement', 'caravanes-formation'],
+    }),
+    rule(T, {
+      id: 'caravanes-formation', title: 'Former une caravane',
+      text: 'Le joueur choisit colons, bêtes et biens ; les colons chargent les biens, puis tout le monde gagne la sortie. Une bête menée s’y rend seule et la caravane part quand chacune se tient à {radius} cases au plus de la case de sortie de son meneur. Une bête occupée est acceptée : son transport s’arrête et l’objet tombe au sol ; un colon qui l’apprivoise, la dresse, la trait ou la tond abandonne sa tâche. Restent refusées une bête qu’on nourrit, qu’on secourt, qu’on chasse ou qu’on abat, ou qui appartient déjà à un autre groupe. Une bête rassemblée ne s’accouple pas. Les repas contaminés sont proposés, chargés et comptés dans les vivres comme les autres.',
+      values: [code('radius', 'Distance d’arrivée à la sortie', CARAVAN_ANIMAL_ARRIVAL_RADIUS_589, sim('caravan-animals-exit-589.ts', 'CARAVAN_ANIMAL_ARRIVAL_RADIUS_589'), 'cases')],
+      sources: [sim('caravan-busy-animal-589.ts', 'busyFormationAnimal589')],
+      fidelity: 'adaptation', fidelityNote: 'Le jeu de base mène les bêtes encordées derrière leur meneur, au pas de la plus lente ; Elsewhere les fait marcher seules jusqu’à la sortie, où leur meneur les attend (schéma 589). Le résultat est le même : tout le monde est à la sortie avant le départ.',
+      notes: ['docs/development/expedition-yes-566-20261210.md', 'docs/development/caravanes-depart-betes-589-20261213.md'], related: ['caravanes'],
+    }),
+    rule(T, {
+      id: 'caravanes-vivres', title: 'Vivres et drogues en caravane',
+      text: 'En route, un membre affamé mange d’abord ce qu’il préfère, puis ce qui pourrira le plus tôt. Œufs et chocolat comptent comme vivres ; l’ambroisie, la bière, le houblon, les feuilles de fumeuse et de psychoïde ne sont jamais mangés comme vivres. Les bêtes préfèrent croquettes et foin, puis les aliments crus, puis, si elles mangent la chair, les cadavres frais transportés ; les repas viennent en dernier. Un colon affamé peut aussi manger un cadavre frais, aux conditions de la carte. Une caravane emporte toutes les drogues : un membre dépendant prend sa dose quand le manque arrive, puis chacun suit l’emploi du temps de sa politique de drogues.',
+      sources: [sim('caravan-food-585.ts', 'bestCaravanFood585'), sim('caravan-food-585.ts', 'caravanNeverFood584'), sim('caravan-corpse-food-590.ts', 'caravanAnimalFoodScore590'), sim('caravan-drugs-584.ts', 'takeCaravanDrugs584')],
+      fidelity: 'core', fidelityNote: 'Drogues depuis le schéma 584, choix du repas depuis le schéma 585, cadavres mangés en route depuis le schéma 590. Un cadavre humain n’est pas encore mangé en route.',
+      notes: ['docs/development/caravanes-core-584-20261212.md', 'docs/development/caravanes-nourriture-585-20261212.md', 'docs/development/caravanes-masse-cadavres-590-20261213.md'], related: ['caravanes', 'nourriture.cadavres'],
+    }),
+    rule(T, {
+      id: 'caravanes-cargaison', title: 'Cadavres et objets inachevés en caravane',
+      text: 'Une caravane peut emporter des cadavres d’animaux, des carcasses de mécanoïdes et des objets inachevés, avec leur masse du jeu de base ; un objet inachevé quitte sa facture au chargement. Un cadavre humain pèse {perSize} kg par unité de taille, réduits à la part des parties naturelles qui lui restent, plus ce que portait le mort et {prosthesis} fois la masse de chaque prothèse : la personne et ses affaires partent avec la caravane et reviennent au sol à chaque arrivée. Les cadavres pourrissent en route sans disparaître. Un membre qui meurt en route est dépouillé, et un autre membre garde son corps nu.',
+      values: [
+        pinned('perSize', 'Masse d’un corps humain par unité de taille', 60, sim('caravan-human-corpse-mass-595.ts', 'humanCorpseBodyGrams595'), 'Math.fround(60*bodySize(person))'),
+        pinned('prosthesis', 'Part de la masse d’une prothèse', 0.9, sim('caravan-human-corpse-mass-595.ts', 'humanCorpseBodyGrams595'), 'Math.fround(Math.fround(mass/1000)*.9)'),
+      ],
+      sources: [sim('caravan-objects-587.ts', 'caravanObjectPile587'), sim('caravan-human-corpses-595.ts', 'releaseHumanCorpses595')],
+      fidelity: 'core', fidelityNote: 'Cadavres d’animaux, carcasses et objets inachevés depuis le schéma 587, cadavres humains depuis le schéma 595. Les cadavres n’ont pas encore de valeur marchande : aucune exigence ne vise une caravane qui en porte.',
+      notes: ['docs/development/caravanes-objets-587-20261212.md', 'docs/development/caravanes-cadavres-humains-595-20261213.md'], related: ['caravanes'],
     }),
   ],
 };
 
 const S = 'conteur';
+// The raid spawn births a drifter as Core's Drifter kind (raid-spawn.ts);
+// every other role takes the Core kind of its combat gear.
+const raidCoreKind = (role: RaidRole): string => role === 'drifter' ? 'Drifter' : combatKindCore574(role);
+const RAID_ROLES: readonly RaidRole[] = [...Object.keys(RAID_ROLE_COST), ...Object.keys(RAID_KINDS_331)] as RaidRole[];
+const PIRATE_MAKER_LABELS: Readonly<Record<string, string>> = Object.freeze({
+  'pirate-mixed': 'Mélange', 'pirate-melee': 'Mêlée', 'pirate-ranged': 'Tireurs', 'pirate-explosive': 'Explosifs',
+  'pirate-snipers': 'Tireurs d’élite', 'pirate-drifters': 'Vagabonds',
+});
 const threat = (wealth: number): number => computeThreatPoints({ knownWealth: wealth, freeColonists: 3, colonistHealthSum: 3, elapsedDays: 60, adaptationDays: 30, seedBucket: 0 }).points;
 export const STORYTELLER_DOMAIN: RuleDomain = {
   id: S, label: 'Conteur et incidents', coverage: 'partial',
-  missing: ['Loterie des incidents divers ligne par ligne', 'Quêtes', 'Petites menaces en détail', 'Incidents de la planète'],
-  summary: 'Cassandra choisit menaces et événements selon un cycle et la richesse de la colonie.',
+  missing: ['Loterie des incidents divers ligne par ligne', 'Quêtes', 'Petites menaces en détail', 'Incidents de la planète', 'Compositions des raids tribaux et étrangers'],
+  summary: 'Cassandra choisit menaces et événements selon un cycle et la richesse de la colonie ou de la caravane visée.',
   rules: [
     rule(S, {
       id: 'cycle', title: 'Cycle des grosses menaces',
@@ -170,12 +225,39 @@ export const STORYTELLER_DOMAIN: RuleDomain = {
     }),
     rule(S, {
       id: 'raids', title: 'Raids',
-      text: 'Un raid achète ses membres avec ses points selon le coût de chaque genre, choisit une façon d’arriver et peut se regrouper avant l’assaut.',
+      text: 'Un raid achète ses membres avec ses points selon le coût de chaque genre, choisit une façon d’arriver et peut se regrouper avant l’assaut. Un raid pirate tire d’abord une composition, selon sa fréquence, parmi celles qui peuvent dépenser ses points ; les raids tribaux et étrangers ont leurs propres compositions. Chaque membre naît avec l’histoire, les compétences, les vêtements, l’arme, les médicaments et la qualité d’équipement de son genre dans le jeu de base, et parfois un implant. Les genres qui en portent emportent des drogues de combat et en prennent une pendant l’assaut, au plus une fois toutes les {drugHours} heures. Les embuscades, les raids des cartes temporaires et les défenseurs des sites suivent les mêmes compositions.',
+      values: [code('drugHours', 'Écart entre deux drogues de combat', TAKE_EVERY_CORE_574 / CORE_HOUR, sim('raider-gear-574.ts', 'TAKE_EVERY_CORE_574'), 'heures')],
       tables: [
-        table('genres-raid', 'Membres des raids par faction', ['Genre', 'Coût', 'Arme', 'Meneur'], Object.values(RAID_KINDS_331).map(k => [k.core, k.cost, itemLabel(k.weapon), k.leader ? 'oui' : 'non']), sim('raid-factions-331.ts', 'RAID_KINDS_331')),
+        table('genres-raid', 'Membres des raids', ['Genre', 'Coût', 'Meneur', 'Chance d’implant', 'Chance de drogues de combat'],
+          RAID_ROLES.map(role => {
+            const core = raidCoreKind(role), leader = Object.hasOwn(RAID_KINDS_331, role) && RAID_KINDS_331[role as keyof typeof RAID_KINDS_331].leader;
+            return [core, pirateRoleCost571(role), leader ? 'oui' : 'non', coreTechKind574(core)?.[0] ?? 0, coreDrugKind574(core)?.[0] ?? 0];
+          }), sim('raid-factions-331.ts', 'RAID_KINDS_331')),
+        table('compositions-pirates', 'Compositions des raids pirates', ['Composition', 'Fréquence', 'Points au plus', 'Genres possibles'],
+          Object.entries(PIRATE_MAKERS_571).map(([id, m]) => [PIRATE_MAKER_LABELS[id] ?? id, m.commonality, m.maxTotalPoints ?? '—', m.options.map(o => raidCoreKind(o.kind)).join(', ')]), sim('pirate-raids-571.ts', 'PIRATE_MAKERS_571')),
         table('arrivees', 'Façons d’arriver', ['Mode'], RAID_ARRIVAL_MODES_333.map(m => [m]), sim('raid-arrival-333.ts', 'RAID_ARRIVAL_MODES_333')),
       ],
-      fidelity: 'core', notes: ['docs/gameplay/raid-factions-v331.md', 'docs/gameplay/raid-arrival-v333.md', 'docs/gameplay/raid-staging-v330.md'], related: ['points', 'prisonniers.resistance'],
+      sources: [sim('raid-state.ts', 'RAID_ROLE_COST'), sim('raider-gear-574.ts', 'coreTechKind574'), sim('raider-gear-574.ts', 'coreDrugKind574')],
+      fidelity: 'core', fidelityNote: 'Équipement du jeu de base pour les raids tribaux et étrangers depuis le schéma 570, raids pirates depuis le schéma 571, embuscades et cartes temporaires depuis le schéma 572, implants et drogues de combat depuis le schéma 574. Les gardes des caravanes marchandes rencontrées sur la planète gardent l’ancienne composition pirate.',
+      notes: ['docs/gameplay/raid-factions-v331.md', 'docs/gameplay/raid-arrival-v333.md', 'docs/gameplay/raid-staging-v330.md', 'docs/development/cadavres-humains-570-20261210.md', 'docs/development/raids-pirates-571-20261210.md', 'docs/development/embuscades-core-572-20261210.md', 'docs/development/drogues-implants-pillards-574-20261210.md'],
+      related: ['points', 'prisonniers.resistance', 'combat.saccage'],
+    }),
+    rule(S, {
+      id: 'caravanes', title: 'Menaces contre une caravane',
+      text: 'Une embuscade, une meute enragée ou une exigence contre une caravane du joueur calcule ses points comme pour une carte, mais avec ce que porte la caravane : sa richesse comptée à {wealth} fois, ses colons libres selon leur santé, ses animaux de combat à {animals} fois, le tout multiplié par un tirage entre {low} et {high}. Une meute enragée garde {manhunter} fois ces points ; une exigence les multiplie par un tirage entre un et {demand}. Les gardes d’une caravane marchande, en visite à la colonie ou rencontrée sur la planète, ont leurs propres points : un tirage de {guardMin} à {guardMax}, moins le coût du marchand.',
+      values: [
+        pinned('wealth', 'Part de la richesse', 0.7, sim('caravan-threat-points-592.ts', 'caravanWealthForStoryteller592'), 'return sum*.7;'),
+        pinned('animals', 'Part des animaux', 0.7, sim('caravan-threat-points-592.ts', 'caravanThreatPointsDetail592'), 'animalThreatPoints329(a,version)*.7'),
+        pinned('low', 'Tirage minimal', 0.7, sim('caravan-threat-points-592.ts', 'caravanThreatPointsDetail592'), 'range(random,.7,.9)'),
+        pinned('high', 'Tirage maximal', 0.9, sim('caravan-threat-points-592.ts', 'caravanThreatPointsDetail592'), 'range(random,.7,.9)'),
+        pinned('manhunter', 'Facteur d’une meute', 0.75, sim('caravan-manhunter-261.ts', 'draftManhunterRoster261'), 'f(basePoints*.75)'),
+        pinned('demand', 'Facteur maximal d’une exigence', 1.7, sim('caravan-threat-points-592.ts', 'caravanDemandPoints592'), 'range(random,1,1.7)'),
+        pinned('guardMin', 'Points de garde au moins', 550, sim('trader-caravans-332.ts', 'caravanGuardPoints332'), '550+450*draw()'),
+        pinned('guardMax', 'Points de garde au plus', 1000, sim('trader-caravans-332.ts', 'caravanGuardPoints332'), '550+450*draw()'),
+      ],
+      sources: [sim('caravan-threat-points-592.ts', 'caravanThreatPoints592')],
+      fidelity: 'adaptation', fidelityNote: 'Calcul du jeu de base depuis le schéma 592. La richesse compte les biens et les meubles emballés, sans la valeur marchande des personnes ni des animaux, comme sur la carte ; l’adaptation du conteur reste celle de la colonie.',
+      notes: ['docs/development/compagnon-lie-tue-592-20261213.md', 'docs/development/embuscades-core-572-20261210.md'], related: ['points', 'commerce.caravanes'],
     }),
   ],
 };
@@ -183,8 +265,8 @@ export const STORYTELLER_DOMAIN: RuleDomain = {
 const P = 'prisonniers';
 export const PRISON_DOMAIN: RuleDomain = {
   id: P, label: 'Prisonniers et recrutement', coverage: 'partial',
-  missing: ['Libération et exécution en détail', 'Nourriture et lits des prisonniers'],
-  summary: 'Résistance, conversations du geôlier, recrutement et évasions.',
+  missing: ['Libération et exécution en détail', 'Lits des prisonniers'],
+  summary: 'Résistance, conversations du geôlier, recrutement, évasions, nourriture et dépendances des captifs.',
   rules: [
     rule(P, {
       id: 'resistance', title: 'Résistance et recrutement',
@@ -200,9 +282,9 @@ export const PRISON_DOMAIN: RuleDomain = {
     }),
     rule(P, {
       id: 'evasion', title: 'Évasions',
-      text: 'Une évasion survient en moyenne tous les {mtb} jours, divisés par la capacité de mouvement et le nombre de portes donnant dehors ; ce délai est bien plus court juste après la capture.',
+      text: 'Une évasion survient en moyenne tous les {mtb} jours, divisés par la capacité de mouvement et le nombre de portes donnant dehors ; ce délai est bien plus court juste après la capture. Une évasion gagne les prisonniers des pièces proches, chacun selon un tirage ; chaque groupe se rassemble, puis file vers sa propre sortie, en contournant les tourelles quand sa faction est hostile.',
       values: [code('mtb', 'Délai moyen de base', PRISON_BREAK_BASE_MTB_DAYS, sim('prison-break-state.ts', 'PRISON_BREAK_BASE_MTB_DAYS'), 'jours')],
-      fidelity: 'core', fidelityNote: 'Vérifié tous les deux cent cinquante tics locaux (adaptation de la cadence).', notes: ['docs/gameplay/prison-break-v269.md'], related: ['resistance'],
+      fidelity: 'core', fidelityNote: 'Vérifié tous les deux cent cinquante tics locaux (adaptation de la cadence). Révoltes en groupe depuis les schémas 538 et 543.', notes: ['docs/gameplay/prison-break-v269.md', 'docs/development/codex-import61-20261205.md', 'docs/development/codex-import62-20261205.md'], related: ['resistance', 'combat.tourelles'],
     }),
     rule(P, {
       id: 'arrestation', title: 'Arrestation',
@@ -213,6 +295,21 @@ export const PRISON_DOMAIN: RuleDomain = {
         pinned('min', 'Chance minimale', 0.6, sim('arrest-rules.ts', 'arrestSuccessChance'), 'Math.max(.6,'),
       ],
       fidelity: 'core', notes: ['docs/gameplay/colonist-arrest-v278.md'], related: ['resistance'],
+    }),
+    rule(P, {
+      id: 'captifs', title: 'Nourriture et dépendances des captifs',
+      text: 'Prisonniers, invités et personnes sauvages mangent aussi la nourriture interdite. Un captif offert par une quête naît dépendant {slave} fois sur un, une personne sauvage {wild} fois sur un, et un occupant de caisson ancien {ancient} fois sur un ; chacun porte alors de {dosesMin} à {dosesMax} doses de sa drogue. Quand son manque atteint {level} ou moins, un prisonnier ou une personne sauvage prend une dose : d’abord dans ses poches, sinon la plus proche qu’il peut atteindre, sans politique de drogues et sans tenir compte des marques d’interdiction.',
+      values: [
+        pinned('slave', 'Chance d’un captif dépendant', 0.05, sim('starting-addictions-447.ts', 'generateStartingAddictions447'), "pawnKind==='Slave'?.05"),
+        pinned('wild', 'Chance d’une personne sauvage dépendante', 0.03, sim('starting-addictions-447.ts', 'generateStartingAddictions447'), "pawnKind==='WildMan'?.03"),
+        pinned('ancient', 'Chance d’un occupant de caisson dépendant', 0.08, sim('starting-addictions-447.ts', 'generateStartingAddictions447'), "pawnKind==='AncientSoldier'?.08"),
+        pinned('dosesMin', 'Doses au moins', 2, sim('starting-inventory-496.ts', 'drawStartingInventory496'), 'quantity:random.integer(2,6)'),
+        pinned('dosesMax', 'Doses au plus', 5, sim('starting-inventory-496.ts', 'drawStartingInventory496'), 'quantity:random.integer(2,6)'),
+        pinned('level', 'Niveau du manque', 0.1, sim('captive-chemical-need-588.ts', 'processCaptiveChemicalNeed588'), 'level<=f(.1)'),
+      ],
+      sources: [sim('captive-food-591.ts', 'captiveIgnoresForbidden591'), sim('captive-addictions-588.ts', 'drawCaptiveAddictions588')],
+      fidelity: 'core', fidelityNote: 'Dépendances des captifs et des personnes sauvages depuis le schéma 588, nourriture interdite et occupants des caissons anciens depuis le schéma 591. La condition de carte du foyer n’est pas testée pour la nourriture : les captifs d’Elsewhere vivent sur la carte de la colonie.',
+      notes: ['docs/development/captifs-sauvages-dependances-588-20261212.md', 'docs/development/captifs-naissances-591-20261213.md'], related: ['resistance', 'nourriture.interdits'],
     }),
   ],
 };
@@ -226,10 +323,16 @@ export const DIFFICULTY_LABELS: Readonly<Record<string, string>> = Object.freeze
 });
 const medium = difficultyValues347({ gameProfile: { difficulty: 'adventure-story' } } as unknown as World)!;
 const easy = difficultyValues347({ gameProfile: { difficulty: 'community-builder' } } as unknown as World)!;
+type ShipPartRow = { readonly ingredients: readonly { readonly item: string; readonly quantity: number }[]; readonly coreWork: number; readonly constructionSkill: number };
+const SHIP_PART_CONTENT: Readonly<Record<typeof SHIP_REQUIREMENTS_276[number]['id'], ShipPartRow>> = Object.freeze({
+  beam: SHIP_BEAM_CONTENT_276, engine: SHIP_ENGINE_CONTENT_276,
+  reactor: { ...SHIP_REACTOR_CONSTRUCTION_275, constructionSkill: SHIP_REACTOR_PHYSICS_275.constructionSkill },
+  computer: SHIP_COMPUTER_CONTENT_298, sensors: SHIP_SENSORS_CONTENT_298, casket: SHIP_CASKET_CONTENT_277,
+});
 export const WORLD_DOMAIN: RuleDomain = {
   id: M, label: 'Monde, planète et voyages', coverage: 'partial',
   missing: ['Génération du relief, des rivières et des routes', 'Sites et établissements étrangers', 'Températures et pluies par biome'],
-  summary: 'Biomes, taille des cartes, difficulté, scénarios et déplacements sur la planète.',
+  summary: 'Biomes, taille des cartes, difficulté, scénarios, déplacements sur la planète et vaisseau du départ.',
   rules: [
     rule(M, {
       id: 'biomes', title: 'Biomes',
@@ -268,6 +371,22 @@ export const WORLD_DOMAIN: RuleDomain = {
       tables: [table('difficulte', 'Facteurs de difficulté', ['Facteur', 'Aventure', 'Bâtisseur'],
         (Object.keys(medium) as (keyof typeof medium)[]).map(key => [DIFFICULTY_LABELS[key] ?? key, medium[key] as number, easy[key] as number]), sim('game-profile.ts', 'difficultyValues347'))],
       fidelity: 'core', notes: ['docs/gameplay/tutorial-profile-v347.md'], related: ['partie'],
+    }),
+    rule(M, {
+      id: 'vaisseau', title: 'Le vaisseau du départ',
+      text: 'Pour quitter la planète, la colonie assemble un vaisseau dont toutes les pièces du tableau sont reliées entre elles, chacune après sa recherche. L’ordinateur consomme un cœur d’IA, obtenu par une quête ou en achetant à une faction l’emplacement d’une cache. Une fois allumé, le réacteur met {startup} jours à démarrer ; pendant ce temps, son signal attire des raids humains ou mécanoïdes d’au moins {minPoints} points, d’autant plus fréquents que l’échelle de menace de la difficulté est haute. Le lancement se commande à l’ordinateur ; il reste refusé tant qu’une pièce manque, que le réacteur n’est pas prêt ou qu’aucun caisson n’est occupé. Seuls les occupants des caissons partent ; viennent alors les crédits, puis la partie peut reprendre avec ceux qui sont restés.',
+      values: [
+        code('startup', 'Démarrage du réacteur', SHIP_REACTOR_STARTUP_CORE_275 / CORE_DAY, sim('ship-reactor-state-275.ts', 'SHIP_REACTOR_STARTUP_CORE_275'), 'jours'),
+        pinned('minPoints', 'Points minimaux d’un raid du réacteur', 500, sim('ship-reactor-threats-275.ts', 'advanceShipReactorThreats275'), 'return Math.max(500,computeThreatPoints('),
+      ],
+      tables: [table('pieces-vaisseau', 'Pièces du vaisseau', ['Pièce', 'Nombre requis', 'Matériaux', 'Travail (jeu de base)', 'Construction requise'],
+        SHIP_REQUIREMENTS_276.map(r => {
+          const part = SHIP_PART_CONTENT[r.id];
+          return [r.label, r.required, part.ingredients.map(i => `${i.quantity} ${itemLabel(i.item)}`).join(', '), part.coreWork, part.constructionSkill];
+        }), sim('ship-part-content-276.ts', 'SHIP_REQUIREMENTS_276'))],
+      sources: [sim('ship-launch-reasons-565.ts', 'shipLaunchFailReasons565'), sim('ship-reactor-threats-275.ts', 'shipReactorThreatScale565')],
+      fidelity: 'core', fidelityNote: 'Chaîne de victoire depuis le schéma 298 ; raids du réacteur selon la difficulté et refus du lancement dans l’ordre du jeu de base depuis le schéma 565. Le tirage des raids du réacteur utilise un flux propre à Elsewhere. Le vaisseau d’évasion de la quête « Offre de voyage » est généré complet.',
+      notes: ['docs/development/ship-victory298.md', 'docs/gameplay/ship-parts-v452.md', 'docs/gameplay/ship-casket-v453.md', 'docs/development/vaisseau-yes-565-20261209.md'], related: ['recherche.projets', 'conteur.raids'],
     }),
   ],
 };

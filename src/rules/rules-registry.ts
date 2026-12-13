@@ -22,7 +22,7 @@ export const UNDESCRIBED_DOMAINS: readonly { label: string; scope: string }[] = 
   { label: 'Stockage et transport', scope: 'Zones de stockage, étagères, priorités de transport, réservations.' },
   { label: 'Production et factures', scope: 'Établis, factures, qualité des objets, art.' },
   { label: 'Visiteurs, quêtes et lettres', scope: 'Visiteurs et alliés, quêtes, lettres et alertes.' },
-  { label: 'Fin de partie', scope: 'Vaisseau, réacteur, caissons et départ.' },
+  { label: 'Fin de partie en détail', scope: 'Calendrier des raids du réacteur, compte à rebours du lancement, crédits et reprise de la colonie.' },
   { label: 'Cartes temporaires', scope: 'Camps, sites, établissements étrangers, rencontres de caravane.' },
   { label: 'Tutoriel et aide', scope: 'Leçons, conseils et assistant d’apprentissage.' },
 ]);
