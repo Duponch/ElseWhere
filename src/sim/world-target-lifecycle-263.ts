@@ -1,5 +1,8 @@
 import {finishEscapeShipSite419} from './escape-ship-site-419.ts';
 import {retireBanditPacks411} from './bandit-camp-411.ts';
+import {banditCampFailedLetter} from './bandit-camp-quest.ts';
+import {sendLetter352} from './letters-352.ts';
+import type {World} from './types.ts';
 import {isSchema274OrLater} from './schema-compatibility-257.ts';
 import {noteTradeRequestDestinationLost284} from './trade-request-runtime-284.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
@@ -24,7 +27,9 @@ export function prepareWorldTargetMapRemoval263(root:CampaignState,map:WorldMapR
   // The enclosing synchronous transaction already admitted current() before
   // moving any original. This tail cannot refuse after WorldPawns publication.
   if(settlement){const retained=new Set((root.worldPawns?.owners??[]).filter(r=>r.kind==='human'&&r.factionId===settlement.factionId).map(r=>r.actor.id));settlement.attack263={...attack!,mapId:null,cooldownUntilCore:core+60000,inhabitantIds:attack!.inhabitantIds.filter(id=>retained.has(id))};}
-  else if(site?.kind==='item-stash'){retireBanditPacks411(site);if(site.escapeShip419){finishEscapeShipSite419(site,'fail',core);site.factionId=null;}site.mapId=null;site.closed={atCore:core,reason:'map-removed',lost:site.items.map(p=>({id:p.id,item:p.item,quantity:p.quantity}))};site.items=[];}
+  else if(site?.kind==='item-stash'){retireBanditPacks411(site);if(site.escapeShip419){finishEscapeShipSite419(site,'fail',core);site.factionId=null;}site.mapId=null;site.closed={atCore:core,reason:'map-removed',lost:site.items.map(p=>({id:p.id,item:p.item,quantity:p.quantity}))};site.items=[];
+   // Script_BanditCamp site.Destroyed: the camp dispersed before its defeat.
+   if(site.bandit411&&site.bandit411.paidAtCore===undefined)sendLetter352(root as World,{cls:'neutral',...banditCampFailedLetter(site)});}
   else registry.entries=entries.filter(s=>s!==site);
  }};
 }

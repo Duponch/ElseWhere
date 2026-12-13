@@ -30,10 +30,11 @@ export function itemStashValue263(points:number):number {
  * The holder never ticks its contents; these food clocks are frozen until
  * their true map transfer, where the existing item-clock shifter is applied.
  * No arrival, reload or failed generation may call this producer again. */
-function draftOriginalTargetGoods263(siteId:number,nextId:number,points:number,tick:number,rng:number,ground?:readonly Cell[],version:number=263,questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447,aiCoreChance=0):{items:MaterialPile[];nextId:number;rng:number;targetValue:number}|null {
+function draftOriginalTargetGoods263(siteId:number,nextId:number,points:number,tick:number,rng:number,ground?:readonly Cell[],version:number=263,questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447,aiCoreChance=0,rewardValue?:number):{items:MaterialPile[];nextId:number;rng:number;targetValue:number}|null {
  if(![siteId,nextId].every(n=>Number.isSafeInteger(n)&&n>0)||!Number.isSafeInteger(tick)||tick<0||!Number.isInteger(rng)||rng<=0||rng>0xffffffff)return null;
  const random=()=>{if(questRandom)return questRandom.draw();rng^=rng<<13;rng^=rng>>>17;rng^=rng<<5;rng>>>=0;return rng/4294967296;};
- const targetValue=ground?1800:itemStashValue263(points)*(.7+.6*random()),items:MaterialPile[]=[];let remaining=targetValue;
+ // Reward_Items.InitFromValue: rewardValue x (0.7~1.3); ItemStash: the same range on the points curve.
+ const targetValue=ground?1800:(rewardValue??itemStashValue263(points))*(.7+.6*random()),items:MaterialPile[]=[];let remaining=targetValue;
  // Schema 559: Reward_ItemsStandard's persona core option (ai-core-reward-559).
  // Its market value fillers (gold, plasteel, uranium) only run past 5500 and
  // for a remainder of at least 150.
@@ -63,6 +64,11 @@ function draftOriginalTargetGoods263(siteId:number,nextId:number,points:number,t
 }
 
 export function draftItemStashGoods263(siteId:number,nextId:number,points:number,tick:number,rng:number,version:number=263,questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447,aiCoreChance=0){return draftOriginalTargetGoods263(siteId,nextId,points,tick,rng,undefined,version,questRandom,aiCoreChance);}
+/** Reward_ItemsStandard for a quest reward value (QuestNode_GiveRewards items). */
+export function draftRewardItems263(siteId:number,nextId:number,rewardValue:number,tick:number,rng:number,version:number,questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447,aiCoreChance=0){
+ if(!Number.isFinite(rewardValue)||rewardValue<0)return null;
+ return draftOriginalTargetGoods263(siteId,nextId,0,tick,rng,undefined,version,questRandom,aiCoreChance,rewardValue);
+}
 /** Fixed paid-information original. No reward lottery and no off-map duplicate. */
 export function draftAiCoreSiteGoods298(siteId:number,nextId:number,rng:number,version:number):{items:MaterialPile[];nextId:number;rng:number;targetValue:number}|null {
  if(!isSchema298OrLater(version)||![siteId,nextId].every(n=>Number.isSafeInteger(n)&&n>0)||!Number.isSafeInteger(nextId+1)||!Number.isInteger(rng)||rng<=0||rng>0xffffffff)return null;

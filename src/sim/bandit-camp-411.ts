@@ -9,7 +9,12 @@ import {shelfAt} from './shelf-storage.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {flushRegisteredMap,registeredMap} from './world-map-context.ts';
 import type {CampaignState} from './world-map-state.ts';
-import {draftItemStashGoods263,itemStashValue263} from './world-site-goods-263.ts';
+import {draftRewardItems263} from './world-site-goods-263.ts';
+import {QUEST_SITE_TIMEOUT_DAYS,questPartRandom,type QuestPartRandom} from './quest-site-parts.ts';
+import {itemStashChallengeRating,itemStashQuestPoints} from './item-stash-quest.ts';
+import {BANDIT_CAMP_ROOT_MIN_POINTS,banditCampOwners,banditCampPaymentLetter,banditCampRewardValue,chooseBanditCampAsker,type BanditCampAsker} from './bandit-camp-quest.ts';
+import {sendLetter352} from './letters-352.ts';
+import type {World} from './types.ts';
 import {campaignAiCoreRewardChance559,isTribalFactionDef559} from './ai-core-reward-559.ts';
 import type {ItemStash263} from './world-sites-state-263.ts';
 
@@ -31,32 +36,38 @@ export function retireBanditPacks411(site:ItemStash263):void {
 }
 
 export function prepareBanditCamp411(root:CampaignState,points:number,chooseTile:(home:number,draw:()=>number)=>number|undefined,questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447):
- {site:ItemStash263;commit():void}|undefined {
+ {site:ItemStash263;asker:BanditCampAsker;commit():void}|undefined {
  const registry=root.worldSites263,factions=root.worldFactions,home=root.worldMaps?.sites.find(s=>s.kind==='settlement'&&s.tile!==null);
- if(root.schemaVersion<411||!registry||registry.entries.length>=256||!factions||!home||home.tile===null||points<350)return;
- const {playerFactionId:player}=factions;
- const relation=(a:number,b:number)=>factions.relations.find(r=>r.aId===Math.min(a,b)&&r.bId===Math.max(a,b))?.kind;
- const actual=factions.factions.filter(f=>f.id!==player&&!f.hidden&&!f.lifecycle259?.defeated&&factions.leaders.some(l=>l.factionId===f.id));
- const enemies=actual.filter(f=>relation(f.id,player)==='hostile');
- const requests=actual.filter(f=>relation(f.id,player)!=='hostile'&&enemies.some(enemy=>relation(enemy.id,f.id)==='hostile'));
- if(!requests.length)return;
+ if(root.schemaVersion<411||!registry||registry.entries.length>=256||!factions||!home||home.tile===null||points<BANDIT_CAMP_ROOT_MIN_POINTS)return;
  const stream={rng:root.rng},draw=()=>questRandom?questRandom.draw():healthRandom(stream);
- const asker=requests[Math.floor(draw()*requests.length)]!;
- const foes=enemies.filter(enemy=>relation(enemy.id,asker.id)==='hostile');
- const factionId=foes[Math.floor(draw()*foes.length)]!.id,tile=chooseTile(home.tile,draw);
- if(tile===undefined)return;
- const id=registry.nextId,atCore=root.tick*10;
- const threatPoints=Math.min(10000,points*.6);
- // Schema 559: the GiveRewards choice draws Reward_ItemsStandard for the asker.
- const aiCoreChance=campaignAiCoreRewardChance559(root,itemStashValue263(threatPoints*1.75)*1.3,isTribalFactionDef559(asker.def));
- const reward=draftItemStashGoods263(id,root.nextId,threatPoints*1.75,root.tick,stream.rng,root.schemaVersion,questRandom,aiCoreChance);
+ const parts:QuestPartRandom=questRandom?{value:()=>questRandom.draw(),range:(min,max)=>questRandom.integer(min,max),chance:c=>c<=0?false:c>=1?true:questRandom.draw()<c}:questPartRandom(draw);
+ // Script_BanditCamp: Util_RandomizePointsChallengeRating (1.5, 2), then
+ // Util_AdjustPointsForDistantFight, then QuestNode_GetMap (one colony).
+ const questPoints=itemStashQuestPoints(points,itemStashChallengeRating(parts).factor);
+ parts.range(0,1);
+ // QuestNode_GetPawn: a faction leader, the hostile ones at 0.15.
+ const asker=chooseBanditCampAsker(factions,parts);if(!asker)return;
+ const askerFaction=factions.factions.find(f=>f.id===asker.factionId)!;
+ const tile=chooseTile(home.tile,draw);if(tile===undefined)return;
+ // QuestNode_GetSitePartDefsByTagsAndFaction {BanditCamp}, hostile to the
+ // asker: one Range over the part, one over its owners, then randomValue.
+ const owners=banditCampOwners(factions,asker.factionId);if(!owners.length)return;
+ parts.range(0,1);
+ const factionId=owners[parts.range(0,owners.length)]!.id;
+ parts.value();
+ const sitePoints=questPoints,id=registry.nextId,atCore=root.tick*10;
+ // QuestNode_WorldObjectTimeout comes before the rewards of the defeat signal.
+ const {min,max}=QUEST_SITE_TIMEOUT_DAYS,durationDays=questRandom?questRandom.integerInclusive(min,max):min+Math.floor(draw()*(max-min+1));
+ // QuestNode_GiveRewards: Reward_ItemsStandard at the inflated reward value.
+ const rewardValue=banditCampRewardValue(sitePoints);
+ const aiCoreChance=campaignAiCoreRewardChance559(root,rewardValue*1.3,isTribalFactionDef559(askerFaction.def));
+ const reward=draftRewardItems263(id,root.nextId,rewardValue,root.tick,stream.rng,root.schemaVersion,questRandom,aiCoreChance);
  if(!reward)return;
  stream.rng=reward.rng;
- const durationDays=questRandom?questRandom.integerInclusive(12,28):12+Math.floor(draw()*17);
- const site:ItemStash263={kind:'item-stash',id,tile,factionId,threat:{kind:'outpost',factionId,points:threatPoints},
+ const site:ItemStash263={kind:'item-stash',id,tile,factionId,threat:{kind:'outpost',factionId,points:sitePoints},
   createdAtCore:atCore,heldAtCore:atCore,expiresAtCore:atCore+durationDays*60_000,mapId:null,items:reward.items,
-  bandit411:{requesterId:asker.id,rewardMapId:home.id}};
- return {site,commit(){root.rng=stream.rng;root.nextId=reward.nextId;registry.nextId++;registry.entries.push(site);}};
+  bandit411:{requesterId:asker.factionId,rewardMapId:home.id}};
+ return {site,asker,commit(){root.rng=stream.rng;root.nextId=reward.nextId;registry.nextId++;registry.entries.push(site);}};
 }
 
 /** BanditCamp reacts to the actual defeat signal of its admitted outpost.
@@ -94,6 +105,8 @@ export function advanceBanditCamp411(root:CampaignState,site:ItemStash263):void 
  delete quest.packedRewards;
  quest.paidAtCore=root.tick*10;site.items=[];
  refreshStock(home);flushRegisteredMap(home);
+ // QuestNode_GiveRewards: its custom "Payment arrived" letter.
+ sendLetter352(root as World,{cls:'positive',...banditCampPaymentLetter(root.worldFactions?.factions.find(f=>f.id===quest.requesterId)?.name)});
  const events=root.worldGroups?.events;
  if(events){
   events.push({tick:root.tick,type:'command',message:'Le camp de bandits est neutralisé. La récompense a été livrée.'});

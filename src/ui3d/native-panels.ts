@@ -20,6 +20,7 @@ import {personalOrderCommands378} from '../ui/order-queue-378';
 import {buildNativeWorld,syncNativeWorldState,resetNativeWorldSession,nativePaidAiSiteFacts298,focusNativePaidAiSite298,focusNativeMineralSite412,focusNativeEscapeShip419,focusNativeRescueSite447,focusNativeTradeRequestDestination,nativeTradeRequestVisitors,nativeWorldChooseTile,setNativeWorldTab} from './native-world';
 import {scanOreLabel412,mineralLumpQuestName,mineralLumpThreatened} from '../sim/long-range-scanner-412';
 import {itemStashQuestName,itemStashThreatSummary} from '../sim/item-stash-quest';
+import {banditCampQuestName} from '../sim/bandit-camp-quest';
 import {groupDisplayLabel} from '../ui/map-registry-adapter';
 import {effectiveCore297} from '../sim/core-phase-297';
 import {nativeArrivalRows} from './native-arrivals';
@@ -1033,11 +1034,11 @@ function questsPanel(state:NativeUiState):NativePage {
    add(id,active?'active':'history','Missions de secours',[{...row(id,quest580?.title??title+' · '+rescue.name,'Case '+site.tile+' · '+status,detail,buttons),presentation:'plain',compact:true},...sourceQuestRows580(id,quest580)]);
   }
   if(site.kind==='item-stash'&&site.bandit411){
-    const finished=site.bandit411.paidAtCore!==undefined,status=finished?'Récompense livrée':site.closed?'Commission close':site.mapId===null?'Camp à visiter':'Camp à neutraliser';
+    const finished=site.bandit411.paidAtCore!==undefined,status=finished?'Récompense livrée':site.closed?.reason==='expired'?'Quête expirée':site.closed?'Quête échouée':site.mapId===null?'Camp à visiter':'Camp à neutraliser';
     // Core's quest tab shows the remaining time of a timed site.
     const remaining=!finished&&!site.closed&&site.mapId===null&&site.expiresAtCore!==null?site.expiresAtCore-effectiveCore297(source):null;
     add('bandit-'+site.id,finished||site.closed?'history':'active','Commissions de factions',[
-      row('bandit-'+site.id,quest580?.title??'Camp de bandits','Case '+site.tile+' · '+status,(remaining!==null&&remaining>0?'Échéance dans '+tradeDurationCore(remaining)+'. ':'')+'La commission se termine après la défaite des défenseurs et des tourelles.'),
+      row('bandit-'+site.id,banditCampQuestName(site),'Case '+site.tile+' · '+status,(remaining!==null&&remaining>0?'Échéance dans '+tradeDurationCore(remaining)+'. ':'')+'La commission se termine après la défaite des défenseurs et des tourelles.'),
       ...sourceQuestRows580('bandit-'+site.id,quest580),
       ...site.items.map(p=>narrativeFact('bandit-reward-'+p.id,ITEM_DEFINITIONS[p.item].label,String(p.quantity),'Paiement réservé')),
       ...(site.bandit411.packedRewards??[]).map(p=>narrativeFact('bandit-reward-pack-'+p.building.id,'Mobilier emballé','1','Paiement réservé')),

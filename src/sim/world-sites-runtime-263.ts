@@ -16,6 +16,7 @@ import {logTradeRequest284} from './trade-request-runtime-284.ts';
 import {prepareBanditCamp411} from './bandit-camp-411.ts';
 import {prepareItemStashBirth263,siteTile263} from './world-site-producer-263.ts';
 import {itemStashQuestName,itemStashLetterText} from './item-stash-quest.ts';
+import {banditCampQuestName,banditCampLetterText} from './bandit-camp-quest.ts';
 import {expireWorldSites263} from './world-site-holder-263.ts';
 import {offerEscapeShip419} from './escape-ship-site-419.ts';
 import type {World} from './types.ts';
@@ -81,7 +82,7 @@ export function advanceWorldSites263(root:CampaignState):void {
    }else if(selected==='item-stash'){
     const offer=prepareItemStashBirth263(root,points,undefined,shared);if(offer.ok){offer.commit();born=true;title=itemStashQuestName(offer.site);text=itemStashLetterText(offer.site,offer.asker,Number(root.schemaVersion),root.worldFactions);}
    }else if(selected==='bandit-camp'){
-    const offer=prepareBanditCamp411(root,points,tile=>siteTile263(root,tile,shared),shared);if(offer){offer.commit();born=true;title='Camp de bandits';text='Une faction demande de neutraliser un camp hostile. La récompense sera livrée à la colonie après sa défaite.';}
+    const offer=prepareBanditCamp411(root,points,tile=>siteTile263(root,tile,shared),shared);if(offer){offer.commit();born=true;title=banditCampQuestName(offer.site);text=banditCampLetterText(offer.site,offer.asker,root.worldFactions);}
    }else if(selected==='trade-request'){
     const offer=prepareTradeRequestBirth284(root,shared);if(offer.ok){offer.commit();born=true;title=`Demande commerciale : ${offer.request.settlementName}`;text='Une demande commerciale est disponible dans Quêtes, avec ses quantités et son délai.';letterOffer={kind:'trade-request',id:offer.request.id};logTradeRequest284(root,text);}
    }else if(selected==='peace-talks'){
@@ -109,7 +110,7 @@ export function advanceWorldSites263(root:CampaignState):void {
   const offer=prepareBanditCamp411(root,points,(tile,draw)=>siteTile263(root,tile,draw));
   if(!offer)return;
   offer.commit();calendar.siteOffers++;calendar.recent.unshift('bandit-camp');if(calendar.recent.length>5)calendar.recent.length=5;
-  sendLetter352(root as World,{cls:'new-quest',title:'Camp de bandits',text:'Une faction demande de neutraliser un camp hostile. La récompense sera livrée à la colonie après la défaite du camp.'});
+  sendLetter352(root as World,{cls:'new-quest',title:banditCampQuestName(offer.site),text:banditCampLetterText(offer.site,offer.asker,root.worldFactions)});
   return;
  }
  if(selected!=='item-stash')return;

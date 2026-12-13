@@ -7,7 +7,7 @@ import {planetGeography256} from './planet-geography-256.ts';
 import {worldBiomeCanSettle} from './world-biome-properties.ts';
 import {draftItemStashGoods263,draftAiCoreSiteGoods298,itemStashValue263} from './world-site-goods-263.ts';
 import {campaignAiCoreRewardChance559} from './ai-core-reward-559.ts';
-import {chooseQuestSiteParts,questPartRandom,questThreatRecord,type QuestPartRandom} from './quest-site-parts.ts';
+import {QUEST_SITE_TIMEOUT_DAYS,chooseQuestSiteParts,questPartRandom,questThreatRecord,type QuestPartRandom} from './quest-site-parts.ts';
 import {ITEM_STASH_THREAT_CHANCE,chooseItemStashAsker,itemStashChallengeRating,itemStashQuestPoints,type ItemStashAsker} from './item-stash-quest.ts';
 import {healthRandom} from './health.ts';
 import type {CampaignState} from './world-map-state.ts';
@@ -66,7 +66,7 @@ export function prepareItemStashBirth263(root:CampaignState,points:number,reques
  // Util_GenerateSite hiddenSitePartsPossible: PossibleUnknownThreatMarker draws its randomValue.
  parts.value();
  const goods=request?draftAiCoreSiteGoods298(registry.nextId,nextId,random.rng,Number(root.schemaVersion)):draftItemStashGoods263(registry.nextId,nextId,questPoints,tick,random.rng,root.schemaVersion,questRandom,itemStashAiCoreChance559(root,questPoints));if(!goods)return {ok:false,reason:'Actual original reward producer refused'};random.rng=goods.rng;
- const durationDays=questRandom?questRandom.integerInclusive(12,28):12+Math.floor(17*draw());
+ const {min,max}=QUEST_SITE_TIMEOUT_DAYS,durationDays=questRandom?questRandom.integerInclusive(min,max):min+Math.floor((max-min+1)*draw());
  const expiresAtCore=atCore+durationDays*60000;if(!Number.isSafeInteger(expiresAtCore))return {ok:false,reason:'Actual Site timeout exceeds the safe clock'};
  const site:ItemStash263={kind:'item-stash',id:registry.nextId,tile,factionId,createdAtCore:atCore,mapId:null,expiresAtCore,heldAtCore:atCore,items:goods.items,threat};
  if(request){const receipt:AiCoreInformationReceipt298={revision:1,atCore,mapId:home.id,pawnId:request.pawnId,factionId:request.factionId,consoleId:request.consoleId,cost:1500,silver:request.silver.map(row=>({...row})),coreId:goods.items[0]!.id};site.aiCoreInformation298=receipt;}

@@ -1,5 +1,6 @@
 import {expect,it,vi} from 'vitest';
 import {itemStashQuestName} from '../src/sim/item-stash-quest.ts';
+import {banditCampQuestName} from '../src/sim/bandit-camp-quest.ts';
 import {createWorld} from '../src/sim/index';
 import type {MaterialPile,World} from '../src/sim/types';
 import {ITEM_DEFINITIONS} from '../src/sim/items';
@@ -94,7 +95,8 @@ it('replaces Elsewhere’s generic titles by the original ones and keeps a hidde
  expect(f.page.rows.find(r=>r.id==='trade-request-1-description')?.label).toBe('Port Lointain demande des bras bioniques.');
  // Without the original text, Elsewhere's own wording stays.
  delete camp.sourceQuest580;delete request.sourceQuest580;f.rebuild();
- await select(f,'bandit-1');expect(f.page.rows.find(r=>r.id==='bandit-1')?.label).toBe('Camp de bandits');
+ // The camp's own Core name, fixed by its id.
+ await select(f,'bandit-1');expect(f.page.rows.find(r=>r.id==='bandit-1')?.label).toBe(banditCampQuestName(camp));
  await select(f,'trade-request-1');expect(f.page.rows.find(r=>r.id==='trade-request-1')?.label).toMatch(/^2 /);
  expect(f.page.rows.some(r=>r.id==='trade-request-1-demand')).toBe(false);
 });

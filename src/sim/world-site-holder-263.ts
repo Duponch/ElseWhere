@@ -2,6 +2,7 @@ import {prepareRescueSiteTransfer447,expireRescueSite447} from './rescue-site-ho
 import {advanceBanditCamp411,retireBanditPacks411} from './bandit-camp-411.ts';
 import {mineralLumpExpiredLetter} from './long-range-scanner-412.ts';
 import {itemStashExpiredLetter} from './item-stash-quest.ts';
+import {banditCampExpiredLetter} from './bandit-camp-quest.ts';
 import {sendLetter352} from './letters-352.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
@@ -73,7 +74,8 @@ export function expireWorldSites263(root:CampaignState):void {
   retireBanditPacks411(entry);
   entry.closed={atCore,reason:'expired',lost:entry.items.map(p=>({id:p.id,item:p.item,quantity:p.quantity}))};entry.items=[];
   if(entry.mineral412){const letter=mineralLumpExpiredLetter(entry);sendLetter352(root as World,{cls:'neutral',...letter});}
-  else if(!entry.bandit411&&!entry.escapeShip419&&!entry.rescue447){const letter=itemStashExpiredLetter(entry);sendLetter352(root as World,{cls:'neutral',...letter});}
+  else if(entry.bandit411){const letter=banditCampExpiredLetter(entry);sendLetter352(root as World,{cls:'neutral',...letter});}
+  else if(!entry.escapeShip419&&!entry.rescue447){const letter=itemStashExpiredLetter(entry);sendLetter352(root as World,{cls:'neutral',...letter});}
  }
 }
 /** The campaign physical census visits these originals exactly once. A

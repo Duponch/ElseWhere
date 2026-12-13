@@ -10,6 +10,9 @@ export const distantFightPoints=(points:number):number=>simpleCurveEvaluate(DIST
 
 /** TechLevel.Industrial, the minFactionTechLevel of the Turrets site part. */
 export const INDUSTRIAL_TECH_LEVEL=4;
+/** QuestNode_WorldObjectTimeout delayTicks $(randInt(12,28)*60000) of the
+ * item stash and the bandit camp, disabled once the site map exists. */
+export const QUEST_SITE_TIMEOUT_DAYS=Object.freeze({min:12,max:28});
 export type QuestThreatPartKind=Exclude<ItemStashThreat263['kind'],'none'>;
 export interface QuestThreatPart {
  readonly kind:QuestThreatPartKind;
