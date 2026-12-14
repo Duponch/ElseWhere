@@ -42,3 +42,5 @@ Pas de nouveau champ : le format de sauvegarde ne change pas, le comportement s�
 - `tests/bandit-camp-quest.test.ts` : courbe de récompense et facteur, chefs possibles et leurs poids, factions qui peuvent tenir le camp, 60 camps à 3 000 points (points ajustés, faction hostile aux deux, délai, récompense), refus sous 350 points, lettres, expiration avec sa lettre.
 - `tests/native-quests-source-580.test.ts` : nom du camp dans l’onglet Quêtes.
 - Tests du domaine : camp de bandits 411 (paiement), quêtes naturelles 446, sites de secours 447, quêtes importées, pertes à la fermeture d’une carte, cache et scanner.
+
+Publié le 14 décembre 2026 avec les lots 598 à 610 : commit `606618086`, déploiement Cloudflare `400ec8f5`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 +1,5 %, ×6 +0,7 %, verdict « ok » aux deux vitesses avec deux paires.

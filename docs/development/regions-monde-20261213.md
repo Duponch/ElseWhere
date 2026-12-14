@@ -50,3 +50,5 @@ Affichage (`WorldFeatures`, `WorldFeatureTextMesh_TextMeshPro`) : nom coupé à 
 - Oracles mis à jour : `tests/planet-integration-v256.test.ts` et `tests/world-terrain-core.test.ts` valident une planète fraîche au schéma 256 ou 376 ; ils retirent maintenant ses régions, champ du schéma 607, comme ils prenaient déjà le terrain historique pour le schéma 256.
 - Étape de génération « Régions du monde » nommée dans la barre de progression (`src/ui/launch-progress.ts`, `src/ui/front-menu.ts`).
 - `tests/world-features-607.test.ts` : génération réelle (vingt defs, ordre, numéros, noms uniques, centres, tailles, biomes), déterminisme et flux propre, géographie et refus avant 607, validation stricte, réglage et commande, campagne sans carte, noms des seize générateurs, lecture et import d’une sauvegarde, règles d’affichage.
+
+Publié le 14 décembre 2026 avec les lots 598 à 610 : commit `606618086`, déploiement Cloudflare `400ec8f5`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 +1,5 %, ×6 +0,7 %, verdict « ok » aux deux vitesses avec deux paires.

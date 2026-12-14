@@ -57,3 +57,5 @@ Sur une copie propre de `main` avec le lot, au schéma 603 :
 - tests des quêtes livrées le même jour (gisement, cache, camp de bandits, cœur d’IA, source des quêtes) et `tests/prisoner-joiner-gear-580.test.ts` : 39 tests passés.
 
 Cinq oracles supposaient des personnes sans prix ; ils vérifient maintenant que la valeur entre dans la richesse (lièvre apprivoisé, colon en cryptosommeil) ou fixent la valeur des personnes à zéro quand ils imposent une richesse (`raids-v105`). Le test de migration depuis 579 de `prisoner-joiner-gear-580` attendait aussi les états des débris de vaisseau et de l’homme en noir, qui ne naissent qu’au premier pas joué : il les retire de l’attendu et reçoit un minuteur de deux minutes (25 secondes seul).
+
+Publié le 14 décembre 2026 avec les lots 598 à 610 : commit `606618086`, déploiement Cloudflare `400ec8f5`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 +1,5 %, ×6 +0,7 %, verdict « ok » aux deux vitesses avec deux paires.

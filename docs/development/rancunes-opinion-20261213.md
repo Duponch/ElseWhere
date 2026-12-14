@@ -45,3 +45,5 @@ Classes et données lues : `Pawn_HealthTracker.PreApplyDamage`, `GenHostility.Ho
 - Tests existants rejoués : opinions et souvenirs sociaux, bagarres, deuils, « a tué mon… », chirurgie, import des personnes, dommages.
 - Oracle adapté sans retirer d’assertion : `tests/prisoner-rules.test.ts` attendait une réduction de résistance sans « me retient prisonnier » ; comme dans Core, l’opinion du prisonnier envers son geôlier perd 25 points, le facteur d’opinion passe à 0,875 (et 1,375 avec l’entente maximale).
 - `npm run test:smoke` ; `tests/migration-final-validation.test.ts` seul.
+
+Publié le 14 décembre 2026 avec les lots 598 à 610 : commit `606618086`, déploiement Cloudflare `400ec8f5`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 +1,5 %, ×6 +0,7 %, verdict « ok » aux deux vitesses avec deux paires.

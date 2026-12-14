@@ -41,3 +41,5 @@ Pas de nouveau champ : le format de sauvegarde ne change pas, le comportement s�
 
 - `tests/mineral-lump-quest.test.ts` : courbe à 35 points, parties possibles à 35, 350 et 500 points selon les factions (hostile, tribale, aucune), quête sans menace, site publié avec 30 jours et sa lettre positive (nom de l’ouvrier, phrase d’activité hostile), tutoriel, expiration avec sa lettre et site visité épargné.
 - Tests du domaine : scanner 412, forage profond 280, sites de secours 447, quêtes importées 580, vaisseau 419, camp de bandits 411, cœur d’IA 559.
+
+Publié le 14 décembre 2026 avec les lots 598 à 610 : commit `606618086`, déploiement Cloudflare `400ec8f5`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 +1,5 %, ×6 +0,7 %, verdict « ok » aux deux vitesses avec deux paires.

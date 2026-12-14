@@ -10,3 +10,5 @@ Les écarts relevés dans [la note du camp de bandits](camp-bandits-quete-202612
 - Core propose un choix de récompense (objets, bonne volonté de la faction, et parfois davantage) ; Elsewhere ne livre que les objets.
 
 Le lot qui les traitera prendra un nouveau numéro de schéma, puisqu’il faut garder dans la sauvegarde l’état « proposée », son échéance et les options de récompense.
+
+Publié le 14 décembre 2026 avec les lots 598 à 610 : commit `606618086`, déploiement Cloudflare `400ec8f5`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 +1,5 %, ×6 +0,7 %, verdict « ok » aux deux vitesses avec deux paires.

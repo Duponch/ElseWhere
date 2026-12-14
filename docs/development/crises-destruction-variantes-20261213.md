@@ -48,3 +48,5 @@ Classes lues : `MentalBreakDef` des XML (`MentalBreaks.xml`, `MentalStates.xml`)
 - Tests existants rejoués : crises mentales V211 (entrée, moteurs, destruction, menaces, transport, persistance, présentation), tirage 350, pyromane, tourelles en crise, mêlée, bagarre, conflit social, humeur, actions de développement.
 - Oracles adaptés parce que le comportement suit maintenant Core : `tests/social-fight.test.ts` (« la bagarre peut utiliser une arme tenue » devient « la bagarre frappe avec le corps malgré l’arme tenue » ; les blessures, la reprise exacte et la fin de la bagarre restent vérifiées) et `tests/mental-crises-presentation-v211.test.ts` (les trois nouvelles crises, testées dans leur propre fichier, sont sorties de la boucle des démarrages génériques).
 - `npm run test:smoke` ; `tests/migration-final-validation.test.ts` seul.
+
+Publié le 14 décembre 2026 avec les lots 598 à 610 : commit `606618086`, déploiement Cloudflare `400ec8f5`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 +1,5 %, ×6 +0,7 %, verdict « ok » aux deux vitesses avec deux paires.

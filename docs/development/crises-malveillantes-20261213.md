@@ -41,3 +41,5 @@ Classes et données lues : `MentalState_Jailbreaker`, `JailbreakerMentalStateUti
 - `tests/malicious-breaks.test.ts` : incitation jouée de bout en bout (tirage, marche, révolte, retraite silencieuse, expérience), fin sans prisonnier, crise d’abattage jouée sur deux animaux sans désignation (attente de 3 750 ticks, fin sans animal, catharsis), quatrième abattage, sauvegarde exacte en cours de tâche, ancien schéma refusé et ramené par `asOldSchema`.
 - Tests existants rejoués : crises mentales, tirage des crises, abattage, révoltes de prison, lettres.
 - `npm run test:smoke` ; `tests/migration-final-validation.test.ts` seul.
+
+Publié le 14 décembre 2026 avec les lots 598 à 610 : commit `606618086`, déploiement Cloudflare `400ec8f5`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 +1,5 %, ×6 +0,7 %, verdict « ok » aux deux vitesses avec deux paires.

@@ -111,3 +111,5 @@ Le format change, d’où le **schéma 605**. Le schéma 604 est celui de la dem
    - une validation tous les 3 000 ticks.
 
 Pendant le lot, une régression complète tournait sur la machine. Seuls le typage et ce fichier ont été lancés. Les tests existants du domaine restent à relancer : 590, 595, 587, formation, fret et migration finale.
+
+Publié le 14 décembre 2026 avec les lots 598 à 610 : commit `606618086`, déploiement Cloudflare `400ec8f5`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 +1,5 %, ×6 +0,7 %, verdict « ok » aux deux vitesses avec deux paires.

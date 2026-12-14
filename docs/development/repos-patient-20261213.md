@@ -55,3 +55,5 @@ Aucun champ nouveau. Le changement s’applique aussi aux anciennes parties, san
 - Le même colon reste couché sans message répété dans deux cas : médecin à priorité plus basse, ou endormi.
 
 Autres contrôles : typage, page des règles, test rapide, et un par un les dix fichiers du repos de patient (soins, services au chevet, repas des patients, repos au lit simple, télévision, lit d’hôpital, infections, lit double, écran plat, zones autorisées), tous verts.
+
+Publié le 14 décembre 2026 avec les lots 598 à 610 : commit `606618086`, déploiement Cloudflare `400ec8f5`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 +1,5 %, ×6 +0,7 %, verdict « ok » aux deux vitesses avec deux paires.

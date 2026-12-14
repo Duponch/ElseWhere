@@ -42,3 +42,5 @@ Pas de nouveau champ : le format de sauvegarde ne change pas, le comportement s�
 - `tests/ai-core-reward-559.test.ts` réécrit : une cache naturelle n’a jamais de cœur d’IA, comme dans Core ; la détention et le refus des sauvegardes 558 passent par une cache préparée.
 - `tests/native-quests-source-580.test.ts` : nom de Core et « Quête expirée » dans l’onglet Quêtes.
 - Tests du domaine : scanner, quêtes naturelles 446, sites de secours 447, vaisseau 419, aide militaire 482, camp de bandits 411, quêtes importées.
+
+Publié le 14 décembre 2026 avec les lots 598 à 610 : commit `606618086`, déploiement Cloudflare `400ec8f5`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 +1,5 %, ×6 +0,7 %, verdict « ok » aux deux vitesses avec deux paires.

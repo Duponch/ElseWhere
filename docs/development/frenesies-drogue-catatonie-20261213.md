@@ -44,3 +44,5 @@ Classes lues : `MentalBreakDef` et `MentalStateDef` de `MentalStates_Mood.xml`, 
 - `tests/drug-binges-catatonia.test.ts` : `CanBingeOnNow` (catégorie, repli sur Social, luciférium, brouillard, distance), poids et choix de la drogue, 600 décisions réelles du tirage extrême, frénésie douce jouée jusqu’à l’ingestion et la catharsis avec sauvegarde exacte, sevrage sans luciférium, catatonie jouée de l’effondrement à la guérison avec sauvegarde exacte ; ancien schéma refusé.
 - Tests existants rejoués : crises mentales, tirage 350, traits, drogues 395 et 397, sevrage 402, lettres, tutoriel, équipements psychiques 416 et 417.
 - `npm run test:smoke` ; `tests/migration-final-validation.test.ts` seul.
+
+Publié le 14 décembre 2026 avec les lots 598 à 610 : commit `606618086`, déploiement Cloudflare `400ec8f5`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 +1,5 %, ×6 +0,7 %, verdict « ok » aux deux vitesses avec deux paires.

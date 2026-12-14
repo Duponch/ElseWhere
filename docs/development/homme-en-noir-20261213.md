@@ -32,3 +32,5 @@ Classes lues : `StorytellerComp_Triggered` (`Notify_PawnEvent`), `StorytellerCom
 ## Vérification
 
 - `tests/stranger-in-black.test.ts` : défaut de population d’une partie migrée, refus à moins de trois colons et pendant 60 jours, file à 18 ticks après la chute du dernier colon, aller-retour de sauvegarde puis mêmes pas, refus sous 598, arrivée de l’homme en noir (homme, 20 à 55 ans, tir 8 à 16, cinq vêtements sombres, revolver, cinq médicaments, 11 ou 12 repas), `validateWorld` vide, aucun envoi tant que quelqu’un est debout, validation stricte.
+
+Publié le 14 décembre 2026 avec les lots 598 à 610 : commit `606618086`, déploiement Cloudflare `400ec8f5`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 +1,5 %, ×6 +0,7 %, verdict « ok » aux deux vitesses avec deux paires.

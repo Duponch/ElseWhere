@@ -102,3 +102,5 @@ Une régression complète tournait sur la machine : seuls le typage et les fichi
   - `animal-training-loop-v459` attendait un animal sans dossier de nom. Dans ce dressage de dix leçons, un lien se forme maintenant, comme Core le permet. Le test admet un lien avec le dresseur, jamais un reçu d’animal de départ.
 - **Typage** : aucune erreur dans les fichiers du lot. Les erreurs restantes viennent de travaux en cours d’autres lots (`remaining-breaks-state.ts`, entités du monde 607).
 - **Non faits** : `npm run test:smoke`, régression complète, garde de performance. La vérification du maître respecté ne se fait qu’une fois par intervalle de 2 500 tics et par animal proche de son maître ; elle n’a pas été mesurée.
+
+Publié le 14 décembre 2026 avec les lots 598 à 610 : commit `606618086`, déploiement Cloudflare `400ec8f5`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 +1,5 %, ×6 +0,7 %, verdict « ok » aux deux vitesses avec deux paires.

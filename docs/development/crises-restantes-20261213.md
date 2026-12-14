@@ -57,3 +57,5 @@ Classes et données lues : `MentalBreaks_Mood.xml`, `MentalStates_Mood.xml`, `Me
   - retour à l’état sauvage (conditions, état sauvage, lettre, catharsis, sauvegarde).
 - Tests existants rejoués un par un : `mental-crises-presentation-v211` (adapté aux nouvelles sortes), `drug-binges-catatonia` (le tirage extrême compte désormais le retour à l’état sauvage), `malicious-breaks`, `pawn-identity-378`, `mental-break`, `mental-crises-entry-v211`, `mental-crises-drivers-v211`, `mental-crises-threats-v211`, `tantrum-variants`, `grudges`.
 - À lancer par la session principale : `npm run test:smoke`, puis les suites des crises (`mental-*`, `burial`, `death-thoughts-burial-v274`, `wild-man-*`, `native-pawn-identity-378`) et la validation des migrations.
+
+Publié le 14 décembre 2026 avec les lots 598 à 610 : commit `606618086`, déploiement Cloudflare `400ec8f5`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 +1,5 %, ×6 +0,7 %, verdict « ok » aux deux vitesses avec deux paires.

@@ -40,3 +40,5 @@
 - `node node_modules/typescript/bin/tsc --noEmit` : propre.
 - `tests/prison-thoughts-610.test.ts` (3 tests) : évasion vers le bord, psychopathe épargné, deux évasions groupées (−4 × 1,75), libération d’un prisonnier étranger sans souvenir d’évasion, colon arrêté libéré par le vrai trajet du gardien, secours et opinion, expiration, aller-retour de sauvegarde, refus au schéma 609 et projection vers 609.
 - `tests/rescue-sites-447.test.ts` complété : l’offre d’aide réelle donne « Secouru », « M’a recruté » et « M’a secouru ».
+
+Publié le 14 décembre 2026 avec les lots 598 à 610 : commit `606618086`, déploiement Cloudflare `400ec8f5`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 +1,5 %, ×6 +0,7 %, verdict « ok » aux deux vitesses avec deux paires.
