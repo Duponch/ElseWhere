@@ -6,7 +6,7 @@ import {EXOTIC_STOCK_CARGO_SCHEMA_450,isPsychicLanceStock450} from './exotic-sto
 import {isPatchleather403} from './special-textiles-383.ts';
 import {isNewGarment402} from './apparel-definitions.ts';
 import {validShieldState396} from './shield-belt-content-396.ts';
-import {isSchema284OrLater} from './schema-compatibility-257.ts';
+import {isSchema263OrLater,isSchema284OrLater} from './schema-compatibility-257.ts';
 import {isGarmentItem312,isHatItem353} from './apparel-definitions.ts';
 import {isSchema256Or257} from './schema-compatibility-257.ts';
 import {validApparelProvenance284} from './apparel-provenance-284.ts';
@@ -76,6 +76,9 @@ export function validApparelShape(p:Record<string,unknown>,version:number):boole
     // carried armor types join in284. Actual custodian and holder membership
     // remain the owning domain's responsibility.
     &&!(a.forbidden===true&&a.forced===true)&&p.quantity===1&&record(p.owner)&&typeof p.owner.type==='string'&&['ground','pawn','apparel',...(lanceCargo||isSchema279OrLater(version)&&isOrdinaryApparel279(item)||version>=421&&isOrbitalTargeter421(item)||version>=420&&item==='flak-jacket'||version>=METAL_FLAK_HELMET_SCHEMA_503&&isNewMetalFlakHelmet503(item)||version>=241&&item==='recon-armor'||version>=408&&item==='psychic-foil-helmet'||version>=393&&(item==='marine-armor'||item==='marine-helmet')||version>=267&&isSmithingApparel267(item)||isSchema284OrLater(version)&&['flak-vest','flak-helmet','recon-helmet'].includes(item)?['inventory']:[]),...(version>=231?['starting-pod']:[]),...(isSchema284OrLater(version)?['trade-request284']:[]),
+      // An item stash or a bandit camp holds the flak vest of its reward
+      // (STASH_ITEMS) until the map is opened or the reward is paid.
+      ...(isSchema263OrLater(version)?['world-site263']:[]),
       // Schema 338: Orbital_BulkGoods stocks and buys Clothing-tagged garments.
       ...(version>=338&&(lanceCargo||isOrdinaryApparel279(item)||isSmithingApparel267(item))?['orbital-ship','orbital-cargo']:[])].includes(p.owner.type)
     &&(a.forced===undefined||p.owner.type==='apparel');

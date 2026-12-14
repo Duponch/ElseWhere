@@ -42,7 +42,7 @@ export type LetterTarget352={kind:'cell';x:number;z:number}|{kind:'actor';id:num
 export type LetterDecisionOutcome='accepted'|'rejected'|'expired'|'unavailable';
 export type LetterOffer352=
   | {kind:'arrival'|'asylum'|'ransom';id:number;expiresAt:number;outcome?:LetterDecisionOutcome}
-  | {kind:'trade-request'|'peace-talks';id:number};
+  | {kind:'trade-request'|'peace-talks'|'bandit-camp';id:number};
 export const isDecisionOffer=(offer:LetterOffer352|undefined):offer is Extract<LetterOffer352,{expiresAt:number}>=>!!offer&&'expiresAt'in offer;
 
 export interface ArchiveSource407 {
@@ -287,6 +287,8 @@ function validTarget(v:unknown):boolean {
 function validOffer(offer:unknown,issued:number,tick:number,version:number):boolean {
   if(!plain(offer)||!id(offer.id))return false;
   if(offer.kind==='trade-request'||offer.kind==='peace-talks')return keysOk(offer,['kind','id']);
+  // Schema 611: the "quest available" letter of a bandit camp offer.
+  if(offer.kind==='bandit-camp')return version>=611&&keysOk(offer,['kind','id']);
   // Schema 604: Core's ChoiceLetter_RansomDemand (ransom-demand-604.ts).
   if((offer.kind!=='arrival'&&offer.kind!=='asylum'&&(offer.kind!=='ransom'||version<604))||!keysOk(offer,['kind','id','expiresAt'],['outcome'])||!Number.isSafeInteger(offer.expiresAt)||Number(offer.expiresAt)<=issued)return false;
   if(offer.outcome==='unavailable')return true;

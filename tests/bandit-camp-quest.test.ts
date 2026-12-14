@@ -5,11 +5,13 @@ vi.mock('../src/sim/planet-geography-256.ts',async original=>({...await original
 import {questPartRandom} from '../src/sim/quest-site-parts.ts';
 import {BANDIT_CAMP_HOSTILE_ASKER_WEIGHT,BANDIT_CAMP_REWARD_FACTOR,banditCampExpiredLetter,banditCampFailedLetter,banditCampLetterText,banditCampOwners,banditCampPaymentLetter,banditCampQuestName,banditCampRewardValue,chooseBanditCampAsker,defaultRewardValue} from '../src/sim/bandit-camp-quest.ts';
 import {prepareBanditCamp411} from '../src/sim/bandit-camp-411.ts';
+import {acceptBanditCampOffer611} from '../src/sim/bandit-camp-offer-611.ts';
 import {siteTile263} from '../src/sim/world-site-producer-263.ts';
 import {expireWorldSites263} from '../src/sim/world-site-holder-263.ts';
 import {SCHEMA_VERSION,type Pawn} from '../src/sim/types.ts';
 import type {WorldFactionRegistry256} from '../src/sim/world-faction-state.ts';
 import type {CampaignState} from '../src/sim/world-map-state.ts';
+import type {ItemStash263} from '../src/sim/world-sites-state-263.ts';
 
 const scripted=(values:number[])=>{const queue=[...values];return questPartRandom(()=>{if(!queue.length)throw Error('Unexpected draw');return queue.shift()!;});};
 type Def=WorldFactionRegistry256['factions'][number]['def'];
@@ -63,8 +65,14 @@ test('a camp reads the distant-fight points and pays the inflated reward value',
   expect(site.bandit411).toEqual({requesterId:asker.factionId,rewardMapId:1});
   askers.add(asker.name);owners.add(site.factionId!);
   const days=(site.expiresAtCore!-site.createdAtCore)/60000;expect(days).toBeGreaterThanOrEqual(12);expect(days).toBeLessThanOrEqual(28);
-  expect(site.items.length).toBeGreaterThan(0);
-  offer.commit();expect(root.worldSites263!.entries.at(-1)).toBe(site);
+  // Schema 611: the camp is offered first; its reward is the chosen choice.
+  expect(site.items).toEqual([]);expect(offer.offer611?.choices.length).toBeGreaterThan(0);
+  offer.commit();expect(root.worldSites263!.entries).toEqual([]);expect(root.worldSites263!.offers611!.at(-1)).toBe(offer.offer611);
+  // Before 611 the same camp was published accepted with its items.
+  const old=campaign(seed*7919);(old as {schemaVersion:number}).schemaVersion=610;
+  const legacy=prepareBanditCamp411(old,3000,(tile,draw)=>siteTile263(old,tile,draw))!;
+  expect(legacy.offer611).toBeUndefined();expect(legacy.site.items.length).toBeGreaterThan(0);
+  legacy.commit();expect(old.worldSites263!.entries.at(-1)).toBe(legacy.site);expect(old.worldSites263!.offers611).toBeUndefined();
  }
  expect([...askers].sort()).toEqual(['Brak','Ilse']);
  expect([...owners].sort()).toEqual([3,4]);
@@ -86,7 +94,10 @@ test('the letters name the camp, its owner, the reward, the expiry, the failure 
 
 test('the timeout ends an unvisited camp with its own expiry letter',()=>{
  const root=campaign(41),offer=prepareBanditCamp411(root,3000,(tile,draw)=>siteTile263(root,tile,draw))!;offer.commit();
- root.tick=Math.ceil(offer.site.expiresAtCore!/10);
+ // Schema 611: the timeout runs from the acceptance.
+ expect(acceptBanditCampOffer611(root,offer.offer611!.id,0)).toEqual({ok:true});
+ const site=root.worldSites263!.entries.at(-1) as ItemStash263;
+ root.tick=Math.ceil(site.expiresAtCore!/10);
  expireWorldSites263(root);
  const letter=(root as unknown as {letters352:{archive:{cls:string;title:string;text:string}[]}}).letters352.archive.at(-1)!;
  expect(letter).toMatchObject({cls:'neutral',...banditCampExpiredLetter(offer.site)});

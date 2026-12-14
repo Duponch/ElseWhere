@@ -113,6 +113,7 @@ import {advanceWorldSites263} from './world-sites-runtime-263.ts';
 import {expirePeaceTalks293} from './peace-talks-runtime-293.ts';
 import {advanceTradeRequests284} from './trade-request-runtime-284.ts';
 import {applyTradeRequestCommand284} from './trade-request-commands-284.ts';
+import {applyBanditCampOfferCommand611} from './bandit-camp-offer-611.ts';
 import {advanceForeignSettlementDefeat263} from './world-target-lifecycle-263.ts';
 import {pendingWorldEntry263} from './world-target-access-263.ts';
 import {isWorldTargetDefender263,processWorldTargetDefender263} from './world-target-defence-263.ts';
@@ -870,6 +871,8 @@ function applyCommandInMode(world: World, command: Command,caravans?:import('./g
  if(isCorePhysicalSchema297(Number(world.schemaVersion)))invalidateCoreCampaign297(campaignAuthority(world),'command');
  const tradeType=command&&typeof command==='object'?Object.getOwnPropertyDescriptor(command,'type'):undefined;
  if(tradeType&&'value'in tradeType&&typeof tradeType.value==='string'&&tradeType.value.startsWith('trade-request-'))return applyTradeRequestCommand284(world,command);
+ // Schema 611: a bandit camp offer is accepted or dismissed from any map.
+ if(tradeType&&'value'in tradeType&&(tradeType.value==='bandit-camp-accept'||tradeType.value==='bandit-camp-dismiss'))return applyBanditCampOfferCommand611(world,command);
  if(world.worldMaps){const descriptor=command&&typeof command==='object'&&!Array.isArray(command)?Object.getOwnPropertyDescriptor(command,'type'):undefined;if(!descriptor||!('value'in descriptor)||typeof descriptor.value!=='string')return refusal('invalid-command','Commande invalide.');const root=registeredCampaign(world);if(validCaravanArrivalCommand261(command,Number(world.schemaVersion)))return applyCaravanArrivalCommand261(root,command);if(validCaravanCommand261(command)){const result=applyCaravanCommand261(root,command);if(result.ok)caravans?.encounterChanged261(root,command.groupId);return result;}if(validWorldMapCommand(command))return applyWorldMapCommand(root,command);if(command&&typeof command==='object'&&typeof command.type==='string'&&(command.type==='planet-adopt'||command.type.startsWith('group-')))return applyRegisteredGroupCommand(root,command as import('./group-state.ts').GroupCommand,caravans);if(secondaryCommand(command))return refusal('invalid-command','Choisissez une carte ou un groupe du registre de campagne.');const local=selectedRegisteredMap(root);if(!local)return refusal('invalid-command','Aucune carte locale sélectionnée.');const result=applyLocalCommand(local,command);if(result.ok&&command.type==='commercial-start'){const source=root.worldMaps!.sites.find(s=>s.id===registeredMapId(local))!;if(root.worldGroups!.canonicalPostId===null)delete source.postId;else source.postId=root.worldGroups!.canonicalPostId;}if(result.ok)observeAcceptedConsoleCommand298(local,command);flushRegisteredMap(local);return result;}
   if(!command||typeof command!=='object')return refusal('invalid-command','Commande invalide.');
   if(secondaryCommand(command))return applySecondarySiteCommand(world,command);

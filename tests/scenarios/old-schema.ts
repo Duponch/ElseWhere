@@ -324,6 +324,21 @@ function strip(value:unknown,version:number):void {
   }
   // Grudges (grudges): HarmedMe and BotchedMySurgery opinion memories.
   if(version<SCHEMA_GRUDGES&&typeof o.rng==='number'&&Array.isArray(o.memories))o.memories=(o.memories as {kind?:unknown}[]).filter(m=>m?.kind!=='harmed-me'&&m?.kind!=='botched-my-surgery');
+  // Schema 611 (bandit-camp-offer-611): the bandit camps offered and not yet
+  // accepted, the reward chosen at an acceptance and the offers' letters.
+  if(version<611){
+    delete o.offers611;
+    if(o.bandit411&&typeof o.bandit411==='object')delete (o.bandit411 as Record<string,unknown>).accepted611;
+    const letters=o.letters352 as {stack?:number[];archive?:{id:number;offer?:{kind?:unknown}}[];pinned?:number[]}|undefined;
+    if(letters&&typeof letters==='object'&&Array.isArray(letters.archive)){
+      const gone=new Set(letters.archive.filter(entry=>entry?.offer?.kind==='bandit-camp').map(entry=>entry.id));
+      if(gone.size){
+        letters.archive=letters.archive.filter(entry=>!gone.has(entry.id));
+        if(Array.isArray(letters.stack))letters.stack=letters.stack.filter(id=>!gone.has(id));
+        if(Array.isArray(letters.pinned))letters.pinned=letters.pinned.filter(id=>!gone.has(id));
+      }
+    }
+  }
   // Schema 610 (prison-thoughts-610): RescuedMeByOfferingHelp, then the escape, imprisonment and rescue moods.
   if(version<610&&typeof o.rng==='number'&&Array.isArray(o.memories))o.memories=(o.memories as {kind?:unknown}[]).filter(m=>m?.kind!=='rescued-me-offering-help');
   if(version<610&&Array.isArray(o.roomMemories)){o.roomMemories=(o.roomMemories as {kind?:unknown}[]).filter(m=>m?.kind!=='colony-prisoner-escaped'&&m?.kind!=='was-imprisoned'&&m?.kind!=='rescued');if(!(o.roomMemories as unknown[]).length)delete o.roomMemories;}

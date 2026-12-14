@@ -70,12 +70,18 @@ export function chooseQuestStream446<T>(random:VerseRand,items:readonly T[],canR
  }
  return result;
 }
+/** StorytellerUtilityPopulation.CalculatePopulationIntent of Cassandra and
+ * Phoebe: the population curve, scaled by the adaptation days when positive. */
+export function questPopulationIntent446(adjustedPopulation:number,adaptationDays:number):number {
+ let intent=simpleCurveEvaluate([[0,8],[1,2],[4,1],[7,.35],[11,0],[20,-1]],adjustedPopulation);
+ if(intent>0)intent=Math.fround(intent*simpleCurveEvaluate([[0,0],[8,1]],adaptationDays));
+ return intent;
+}
 /** Core-only, non-Royalty NaturalRandomQuestChooser. Source order follows
  * the installed Core QuestScriptDefs. DelayedRewardDropPods has weight zero
  * and is deliberately absent. No replacement is made for unsupported roots. */
 export function chooseNaturalQuest446(random:VerseRand,input:NaturalQuestInput446):NaturalQuest446|null {
- let intent=simpleCurveEvaluate([[0,8],[1,2],[4,1],[7,.35],[11,0],[20,-1]],input.adjustedPopulation);
- if(intent>0)intent=Math.fround(intent*simpleCurveEvaluate([[0,0],[8,1]],input.adaptationDays));
+ const intent=questPopulationIntent446(input.adjustedPopulation,input.adaptationDays);
  const increasing=random.chance(simpleCurveEvaluate([[0,.05],[1,.3],[3,.45]],intent));
  const choose=(population:boolean):NaturalQuest446|null=>{
   const selected=chooseQuestStream446(random,ROOTS,root=>root.population===population&&input.canRun(root.key),root=>{

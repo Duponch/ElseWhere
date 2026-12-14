@@ -21,6 +21,7 @@ import {buildNativeWorld,syncNativeWorldState,resetNativeWorldSession,nativePaid
 import {scanOreLabel412,mineralLumpQuestName,mineralLumpThreatened} from '../sim/long-range-scanner-412';
 import {itemStashQuestName,itemStashThreatSummary} from '../sim/item-stash-quest';
 import {banditCampQuestName} from '../sim/bandit-camp-quest';
+import {banditCampOfferDescription611,banditOfferAvailable611,questChoiceValue611,questPeriodText611,questRewardChoiceText611,questRewardLine611,type BanditCampOffer611} from '../sim/bandit-camp-offer-611';
 import {groupDisplayLabel} from '../ui/map-registry-adapter';
 import {effectiveCore297} from '../sim/core-phase-297';
 import {nativeArrivalRows} from './native-arrivals';
@@ -616,6 +617,11 @@ function tradeRequestAvailable(source:NarrativeSource,request:TradeRequest284):b
 function freshTradeRequest(state:NativeUiState,id:number):{source:NarrativeSource;request:TradeRequest284}|undefined {
  const source=state.world??state.campaign,request=source?.tradeRequests284?.entries.find(request=>request.id===id);return source&&request?{source,request}:undefined;
 }
+/** Schema 611: a bandit camp offer still open to acceptance in this state. */
+function freshBanditOffer611(state:NativeUiState,id:number):BanditCampOffer611|undefined {
+ const source=state.world??state.campaign,offer=source?.worldSites263?.offers611?.find(entry=>entry.id===id);
+ return source&&offer&&banditOfferAvailable611(offer,source.tick*10)?offer:undefined;
+}
 /** Schema 580: an imported Core quest's own description, shown like the
  * closed quests' text; Elsewhere's facts follow it. */
 const sourceQuestRows580=(id:string,quest:SourceQuest580|undefined):NativeRow[]=>quest?.body?[narrativeFact(id+'-description',quest.body)]:[];
@@ -1014,6 +1020,24 @@ function questsPanel(state:NativeUiState):NativePage {
   // Core: a dismissed offer leaves Available for the Historical tab, where it can be restored.
   add('trade-request-'+id,request.status==='offered'?(request.dismissed?'history':'available'):request.status==='accepted'?'active':'history','Demandes commerciales',target);
  }
+ // Schema 611: Core's NotYetAccepted bandit camp, with its "accept for"
+ // choices (QuestPart_Choice) and the dismiss toggle; an expired offer stays
+ // in the history as "the offer expired".
+ for(const offer of [...(source.worldSites263?.offers611??[])].reverse()){
+  const id='bandit-'+offer.id,core=source.tick*10,live=banditOfferAvailable611(offer,core),registry=source.worldFactions;
+  const status=!live?'L’offre a expiré':offer.dismissed?'Quête masquée · délai maintenu':'Quête à accepter';
+  const controls=live?[narrativeButton(id+'-dismiss',offer.dismissed?'Rétablir la quête':'Masquer la quête',fresh=>{const current=freshBanditOffer611(fresh,offer.id);if(current)return send({type:'bandit-camp-dismiss',offerId:offer.id,dismissed:!current.dismissed});},
+   {hint:offer.dismissed?'Ramener la quête parmi les quêtes disponibles.':'Ranger la quête dans l’historique ; son délai d’acceptation continue de courir.'})]:[];
+  const timing=live?'Expire dans '+tradeDurationCore(offer.acceptBeforeCore-core)+'. Une fois acceptée, le camp apparaît sur la planète et se déplace au bout de '+questPeriodText611(offer.durationCore)+'.':'L’offre a expiré sans être acceptée.';
+  const dossier:NativeRow[]=[{...row(id,banditCampQuestName(offer),'Case '+offer.tile+' · '+status,timing,controls),presentation:'plain',compact:true}];
+  if(registry)dossier.push(narrativeFact(id+'-description',banditCampOfferDescription611(offer,registry)));
+  offer.choices.forEach((choice,index)=>{
+   const value=questChoiceValue611(choice,source.schemaVersion);
+   const accept=live?[narrativeButton(id+'-accept-'+index,'Accepter pour :',fresh=>{if(freshBanditOffer611(fresh,offer.id)?.choices[index])return send({type:'bandit-camp-accept',offerId:offer.id,choice:index});},{hint:'Accepter cette quête pour cette récompense.'})]:[];
+   dossier.push({...row(id+'-choice-'+index,offer.choices.length>1?'Récompense '+(index+1):'Récompense',value>0?'Valeur totale : '+Math.round(value)+' $':undefined,questRewardChoiceText611(choice,registry),accept),presentation:'plain',compact:true});
+  });
+  add(id,live&&!offer.dismissed?'available':'history','Commissions de factions',dossier);
+ }
  for(const site of source.worldSites263?.entries??[]){
   // Schema 580: an imported quest that Core lists in no tab stays out here too.
   const quest580=site.kind==='item-stash'||site.kind==='peace-talks'?site.sourceQuest580:undefined;if(quest580?.hidden)continue;
@@ -1042,6 +1066,8 @@ function questsPanel(state:NativeUiState):NativePage {
       ...sourceQuestRows580('bandit-'+site.id,quest580),
       ...site.items.map(p=>narrativeFact('bandit-reward-'+p.id,ITEM_DEFINITIONS[p.item].label,String(p.quantity),'Paiement réservé')),
       ...(site.bandit411.packedRewards??[]).map(p=>narrativeFact('bandit-reward-pack-'+p.building.id,'Mobilier emballé','1','Paiement réservé')),
+      // Schema 611: the rest of the chosen reward (goodwill, a person, the camp loot).
+      ...(site.bandit411.accepted611?.rewards??[]).map((r,i)=>narrativeFact('bandit-'+site.id+'-reward-'+i,'Récompense choisie',undefined,questRewardLine611(r,source.worldFactions))),
     ]);
   }
   if(site.kind==='item-stash'&&site.mineral412){

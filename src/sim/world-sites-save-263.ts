@@ -1,4 +1,5 @@
 import {validateRescueSite447} from './rescue-site-save-447.ts';
+import {validBanditAccepted611,validateBanditCampOffers611} from './bandit-camp-offer-save-611.ts';
 import {sourceQuestFieldError580} from './source-quest-580.ts';
 import {validCoreQuestCycle446,firstNaturalQuestCycle446} from './natural-quests-446.ts';
 import {validatePackedFurnitureRecords} from './furniture-transfer-save.ts';
@@ -46,7 +47,7 @@ export interface WorldSitesValidationContext263 {schemaVersion:number;tick:numbe
 export function validateWorldSites263(value:unknown,root:WorldSitesValidationContext263,globalIds:NumericMembershipSink,coreNow298?:number):string[] {
  if(!isSchema263OrLater(Number(root.schemaVersion)))return Object.hasOwn(root,'worldSites263')||value!==undefined?['Future263 world Sites in an older campaign.']:[];
  if(value===undefined)return Object.hasOwn(root,'worldSites263')?['Undefined263 Site authority.']:[];
- if(!plainWorldPawnData256(value)||!record(value)||!keys(value,['revision','nextId','entries'],['quest'])||value.revision!==1||!int(value.nextId,1)||!Array.isArray(value.entries)||value.entries.length>4096||Object.hasOwn(value,'quest')&&!calendar(value.quest,root.tick*10,root.nextId,root.schemaVersion))return ['Invalid263 world Site authority.'];
+ if(!plainWorldPawnData256(value)||!record(value)||!keys(value,['revision','nextId','entries'],['quest',...Number(root.schemaVersion)>=611?['offers611']:[]])||value.revision!==1||!int(value.nextId,1)||!Array.isArray(value.entries)||value.entries.length>4096||Object.hasOwn(value,'quest')&&!calendar(value.quest,root.tick*10,root.nextId,root.schemaVersion))return ['Invalid263 world Site authority.'];
  const sites=value as unknown as WorldSitesState263,ids=new Set<number>(),activeTiles=new Set<number>(),peaceTags=new Set<string>(),peaceActiveFactions=new Set<number>(),core=isSchema298OrLater(Number(root.schemaVersion))?validationCore297(298,root.tick,coreNow298):root.tick*10,factions=root.worldFactions;
  if(!Number.isSafeInteger(core))return ['Current298 Site authority requires its actual physical frontier.'];
  if(!factions||!root.planet)return ['Site authority requires the actual faction and planet registries.'];
@@ -99,7 +100,8 @@ export function validateWorldSites263(value:unknown,root:WorldSitesValidationCon
    }
    const bandit=raw.bandit411;
    if(Object.hasOwn(raw,'bandit411')&&(root.schemaVersion<411||paid||!record(bandit)
-    ||!keys(bandit,['requesterId','rewardMapId'],['paidAtCore','packedRewards','lostPackedIds'])||threat.kind!=='outpost'
+    ||!keys(bandit,['requesterId','rewardMapId'],['paidAtCore','packedRewards','lostPackedIds',...Number(root.schemaVersion)>=611?['accepted611']:[]])||threat.kind!=='outpost'
+    ||Object.hasOwn(bandit,'accepted611')&&!validBanditAccepted611(bandit.accepted611,Number(root.schemaVersion),bandit.requesterId as number|null,Number(raw.createdAtCore),core)
     ||bandit.requesterId!==null&&!factions.factions.some(f=>f.id===bandit.requesterId)||!int(bandit.rewardMapId,0)
     ||Object.hasOwn(bandit,'paidAtCore')&&(!int(bandit.paidAtCore,Number(raw.createdAtCore),core)||raw.items.length)))return ['Invalid bandit camp commission.'];
    if(record(bandit)&&Object.hasOwn(bandit,'packedRewards')){
@@ -127,5 +129,7 @@ export function validateWorldSites263(value:unknown,root:WorldSitesValidationCon
   const closed=Object.hasOwn(raw,'closed');if(!closed){if(activeTiles.has(Number(raw.tile)))return ['Two active world Sites share a tile.'];activeTiles.add(Number(raw.tile));}
   if(raw.mapId!==null){const map=root.worldMaps?.sites.find(m=>m.id===raw.mapId),target=map?.target263;if(!map||map.tile!==raw.tile||!target||(raw.kind==='item-stash'?target.kind!=='quest-site'||target.siteId!==raw.id:target.kind!=='foreign-settlement'||target.destroyedSiteId!==raw.id||target.factionId!==raw.factionId))return ['World Site/map binding differs from its actual owner.'];}
  }
+ // Schema 611: the bandit camps offered and not yet accepted.
+ if(Object.hasOwn(value,'offers611'))return validateBanditCampOffers611(value.offers611,root,sites.nextId,ids,core,globalIds);
  return [];
 }

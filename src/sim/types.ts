@@ -433,6 +433,7 @@ export type Command = import('./reading-policy-560.ts').ReadingPolicyCommand560 
   | import('./auto-slaughter-state.ts').AutoSlaughterCommand
   | {type:'tame-wild-human';pawnId:number;enabled:boolean}
   | {type:'answer-ransom';demandId:number;accept:boolean}
+  | import('./bandit-camp-offer-611.ts').BanditCampOfferCommand611
   | {type:'spike-trap-auto-rebuild';structureId:number;on:boolean}
   | {type:'shelf-policy';structureId:number;settings:StorageSettings}
   | import('./blueprint-storage-380.ts').BlueprintStorageCommand380

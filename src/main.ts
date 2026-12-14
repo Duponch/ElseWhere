@@ -3084,7 +3084,7 @@ function openNativeLetter(letter:Letter352):void {
     close();
   };
   const build=(world:CampaignUIState,entry:Letter352):NativePage=>{
-    const offer=entry.offer,quest=offer?.kind==='asylum'?`quest-${offer.id}`:offer?.kind==='trade-request'?`trade-request-${offer.id}`:offer?.kind==='peace-talks'?`peace-${offer.id}`:undefined;
+    const offer=entry.offer,quest=offer?.kind==='asylum'?`quest-${offer.id}`:offer?.kind==='trade-request'?`trade-request-${offer.id}`:offer?.kind==='peace-talks'?`peace-${offer.id}`:offer?.kind==='bandit-camp'?`bandit-${offer.id}`:undefined;
     const page=buildNativeLetterDialog(entry,world.tick,!!world.letters352?.stack.includes(entry.id),letterOnOtherMap(entry),{
       close,dismiss,answer,
       acceptBlocked:offer?.kind==='ransom'&&'ransomDemands604'in world&&!letterOnOtherMap(entry)?ransomAcceptBlock604(world as World,offer.id):undefined,

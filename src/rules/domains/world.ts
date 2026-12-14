@@ -24,6 +24,8 @@ import { MINERAL_LUMP_SLATE_POINTS, MINERAL_LUMP_THREAT_CHANCE, MINERAL_LUMP_TIM
 import { DISTANT_FIGHT_POINTS_CURVE, QUEST_SITE_TIMEOUT_DAYS, QUEST_THREAT_PARTS, distantFightPoints } from '../../sim/quest-site-parts.ts';
 import { ITEM_STASH_CHALLENGE_RATINGS, ITEM_STASH_LEADER_ASKER_WEIGHT, ITEM_STASH_NO_ASKER_WEIGHT, ITEM_STASH_THREAT_CHANCE } from '../../sim/item-stash-quest.ts';
 import { BANDIT_CAMP_HOSTILE_ASKER_WEIGHT, BANDIT_CAMP_REWARD_FACTOR, BANDIT_CAMP_ROOT_MIN_POINTS, DEFAULT_REWARD_VALUE_CURVE } from '../../sim/bandit-camp-quest.ts';
+import { BANDIT_OFFER_EXPIRE_DAYS_611, BANDIT_OFFER_RELOCATE_RANGE_611 } from '../../sim/bandit-camp-offer-611.ts';
+import { GOODWILL_REWARD_CEILING_611, MARKET_VALUE_FILLERS_611, MIN_GENERATED_REWARD_VALUE_611, POP_INCREASING_REWARD_WEIGHT_CURVE_611, REWARD_VALUE_TO_GOODWILL_CURVE_611 } from '../../sim/quest-rewards-611.ts';
 import { RAID_KIND_RESISTANCE_334 } from '../../sim/prisoner-resistance-334.ts';
 import { PRISON_BREAK_BASE_MTB_DAYS } from '../../sim/prison-break-state.ts';
 import { PRISON_CHAT_INTERVAL } from '../../sim/prisoner-state.ts';
@@ -350,14 +352,43 @@ export const STORYTELLER_DOMAIN: RuleDomain = {
     }),
     rule(S, {
       id: 'quete-camp', title: 'Quête du camp de bandits',
-      text: 'Un camp de bandits n’est proposé qu’à partir de {minPoints} points de menace. Il tire une étoile comme la cache, puis ses points passent dans la courbe du combat lointain. Le chef d’une faction le demande ; un chef hostile pèse {hostile}, un ennemi permanent jamais. Le camp appartient à une faction hostile à la colonie et au demandeur. La récompense vaut la courbe de récompense aux points du camp, multipliée par {factor}. Le camp part au bout du même délai que la cache si sa carte n’a pas été ouverte.',
+      text: 'Un camp de bandits n’est proposé qu’à partir de {minPoints} points de menace. Il tire une étoile comme la cache, puis ses points passent dans la courbe du combat lointain. Le chef d’une faction le demande ; un chef hostile pèse {hostile}, un ennemi permanent jamais. Le camp appartient à une faction hostile à la colonie et au demandeur. La récompense vaut la courbe de récompense aux points du camp, multipliée par {factor}. La quête est d’abord proposée : une lettre « Quête disponible » l’annonce et elle expire au bout de {expireMin} à {expireMax} jours si elle n’est pas acceptée ; on peut la masquer puis la rétablir. Dans l’onglet Quêtes, on l’accepte en choisissant une des récompenses proposées (voir la règle des récompenses). Le camp n’apparaît sur la planète qu’à l’acceptation, sur la case annoncée ou, si elle est prise, sur une case libre à {relocate} pas au plus ; il part au bout du même délai que la cache, compté depuis l’acceptation, si sa carte n’a pas été ouverte. Chaque choix comprend aussi le butin du camp.',
       values: [
         code('minPoints', 'Points minimaux', BANDIT_CAMP_ROOT_MIN_POINTS, sim('bandit-camp-quest.ts', 'BANDIT_CAMP_ROOT_MIN_POINTS')),
         code('hostile', 'Poids d’un chef hostile', BANDIT_CAMP_HOSTILE_ASKER_WEIGHT, sim('bandit-camp-quest.ts', 'BANDIT_CAMP_HOSTILE_ASKER_WEIGHT')),
         code('factor', 'Facteur de la récompense', BANDIT_CAMP_REWARD_FACTOR, sim('bandit-camp-quest.ts', 'BANDIT_CAMP_REWARD_FACTOR')),
+        code('expireMin', 'Délai d’acceptation minimal', BANDIT_OFFER_EXPIRE_DAYS_611.min, sim('bandit-camp-offer-611.ts', 'BANDIT_OFFER_EXPIRE_DAYS_611'), 'jours'),
+        code('expireMax', 'Délai d’acceptation maximal', BANDIT_OFFER_EXPIRE_DAYS_611.max, sim('bandit-camp-offer-611.ts', 'BANDIT_OFFER_EXPIRE_DAYS_611'), 'jours'),
+        code('relocate', 'Distance maximale du déplacement', BANDIT_OFFER_RELOCATE_RANGE_611, sim('bandit-camp-offer-611.ts', 'BANDIT_OFFER_RELOCATE_RANGE_611'), 'cases'),
       ],
       tables: [table('recompense-quete', 'Courbe de récompense', ['Points', 'Valeur'], DEFAULT_REWARD_VALUE_CURVE.map(([x, y]) => [x, y]), sim('bandit-camp-quest.ts', 'DEFAULT_REWARD_VALUE_CURVE'))],
-      fidelity: 'core', fidelityNote: 'Pas encore de fenêtre d’acceptation ni de choix de récompense ; les points ne sont pas relevés au minimum d’un groupe de colonie de la faction.', notes: ['docs/development/camp-bandits-quete-20261213.md'], related: ['quete-cache', 'points'],
+      fidelity: 'core', fidelityNote: 'Les points ne sont pas relevés au minimum d’un groupe de colonie de la faction ; les tirages ne suivent pas le flux global de Core ; une caravane sur la case annoncée ne fait pas déplacer le camp.', notes: ['docs/development/camp-bandits-quete-20261213.md', 'docs/development/quetes-proposees-611-20261214.md'], related: ['quete-cache', 'recompenses-quete', 'points'],
+    }),
+    rule(S, {
+      id: 'recompenses-quete', title: 'Récompenses de quête au choix',
+      text: 'La valeur de la récompense est divisée par le facteur de menace de la difficulté, borné de {clampMin} à {clampMax}, et n’est jamais inférieure à {minValue}. Une quête à accepter propose jusqu’à {variants} choix, un seul si le demandeur est hostile. Chaque choix tire d’abord s’il donne seulement des objets (chance {thingOnly}), seulement une récompense sociale (chance {socialOnly}) ou les deux, la part des objets étant tirée entre {shareMin} et {shareMax} ; les objets sont tirés en premier avec la chance {thingFirst}. Une récompense d’objets pèse {itemsWeight} contre une personne qui rejoint la colonie, dont le poids suit la courbe de l’intention de population ; la personne arrive à pied avec la chance {walkIn}, sinon en capsule. Une récompense sociale est de la bonne volonté du demandeur selon la courbe, bornée à {cap} moins sa bonne volonté actuelle, et rien n’est donné au-delà de {ceiling} ; un demandeur hostile reçoit en plus la moitié de son hostilité. Un reste d’au moins {fillerMin} est complété par un des métaux précieux ({fillers}). Les choix en double sont retirés et le choix de bonne volonté est montré en dernier. Le joueur reçoit le choix accepté au succès de la quête.',
+      values: [
+        pinned('clampMin', 'Facteur de menace minimal', 0.3, sim('bandit-camp-offer-611.ts', 'questRewardDifficultyFactor611'), 'Math.min(Math.max(f(threat),f(.3)),10)'),
+        pinned('clampMax', 'Facteur de menace maximal', 10, sim('bandit-camp-offer-611.ts', 'questRewardDifficultyFactor611'), 'Math.min(Math.max(f(threat),f(.3)),10)'),
+        code('minValue', 'Valeur minimale', MIN_GENERATED_REWARD_VALUE_611, sim('quest-rewards-611.ts', 'MIN_GENERATED_REWARD_VALUE_611'), 'argent'),
+        pinned('variants', 'Choix d’une quête à accepter', 3, sim('quest-rewards-611.ts', 'generateQuestRewards611'), '(request.autoAccept?1:3)'),
+        pinned('thingOnly', 'Chance d’objets seulement', 0.3, sim('quest-rewards-611.ts', 'generateQuestRewards611'), 'if(roll<f(.3)&&!hostile)'),
+        pinned('socialOnly', 'Chance d’une récompense sociale seulement', 0.3, sim('quest-rewards-611.ts', 'generateQuestRewards611'), 'else if(roll<f(f(.3)+f(.3)))'),
+        pinned('shareMin', 'Part minimale des objets', 0.3, sim('quest-rewards-611.ts', 'generateQuestRewards611'), 'random.float(.3,.7)'),
+        pinned('shareMax', 'Part maximale des objets', 0.7, sim('quest-rewards-611.ts', 'generateQuestRewards611'), 'random.float(.3,.7)'),
+        pinned('thingFirst', 'Chance de tirer les objets en premier', 0.65, sim('quest-rewards-611.ts', 'generateQuestRewards611'), 'random.draw()<f(.65)'),
+        pinned('itemsWeight', 'Poids d’une récompense d’objets', 3, sim('quest-rewards-611.ts', 'generateQuestRewards611'), 'total=f(3+pawnWeight)'),
+        pinned('walkIn', 'Chance d’arriver à pied', 0.5, sim('quest-rewards-611.ts', 'generateQuestRewards611'), "random.draw()<.5?'walk-in':'drop-pod'"),
+        pinned('cap', 'Bonne volonté maximale', 100, sim('quest-rewards-611.ts', 'generateQuestRewards611'), 'Math.min(amount,100-g.goodwill)'),
+        code('ceiling', 'Bonne volonté au-delà de laquelle rien n’est donné', GOODWILL_REWARD_CEILING_611, sim('quest-rewards-611.ts', 'GOODWILL_REWARD_CEILING_611')),
+        pinned('fillerMin', 'Reste minimal complété', 200, sim('quest-rewards-611.ts', 'generateQuestRewards611'), 'remaining>=200', 'argent'),
+        code('fillers', 'Compléments', MARKET_VALUE_FILLERS_611.map(id => ITEM_DEFINITIONS[id].label).join(', '), sim('quest-rewards-611.ts', 'MARKET_VALUE_FILLERS_611')),
+      ],
+      tables: [
+        table('valeur-bonne-volonte', 'Bonne volonté selon la valeur', ['Valeur', 'Bonne volonté'], REWARD_VALUE_TO_GOODWILL_CURVE_611.map(([x, y]) => [x, y]), sim('quest-rewards-611.ts', 'REWARD_VALUE_TO_GOODWILL_CURVE_611')),
+        table('poids-personne', 'Poids d’une personne selon l’intention de population', ['Intention', 'Poids'], POP_INCREASING_REWARD_WEIGHT_CURVE_611.map(([x, y]) => [x, y]), sim('quest-rewards-611.ts', 'POP_INCREASING_REWARD_WEIGHT_CURVE_611')),
+      ],
+      fidelity: 'core', fidelityNote: 'Seul le camp de bandits passe par ce générateur ; la demande commerciale garde ses propres choix ; les préférences de récompense (refuser la bonne volonté) n’existent pas ; une personne arrivée en capsule apparaît sur place, sans capsule.', notes: ['docs/development/quetes-proposees-611-20261214.md'], related: ['quete-camp'],
     }),
     rule(S, {
       id: 'raids', title: 'Raids',

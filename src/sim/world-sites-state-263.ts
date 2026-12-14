@@ -44,4 +44,7 @@ export interface WorldQuestCalendar263 {
  /** Prospective watcher: never reconstructed from a pre263 campaign history. */
  populationAdaptationDays:number;populationAtCore:number;knownColonistIds:number[];
 }
-export interface WorldSitesState263 {revision:1;nextId:number;entries:WorldSite263[];quest?:WorldQuestCalendar263}
+export interface WorldSitesState263 {revision:1;nextId:number;entries:WorldSite263[];quest?:WorldQuestCalendar263;
+ /** Schema 611: bandit camps offered and not yet accepted (Core's unspawned
+  * site of a NotYetAccepted quest), and the expired offers of the history. */
+ offers611?:import('./bandit-camp-offer-611.ts').BanditCampOffer611[]}

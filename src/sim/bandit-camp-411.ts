@@ -17,6 +17,7 @@ import {sendLetter352} from './letters-352.ts';
 import type {World} from './types.ts';
 import {campaignAiCoreRewardChance559,isTribalFactionDef559} from './ai-core-reward-559.ts';
 import type {ItemStash263} from './world-sites-state-263.ts';
+import {BANDIT_OFFER_EXPIRE_DAYS_611,BANDIT_OFFER_PENDING_MAX_611,QUEST_OFFER_SCHEMA_611,banditPaymentHasLetter611,banditPopulationIntent611,draftBanditRewards611,prepareBanditExtras611,type BanditCampOffer611} from './bandit-camp-offer-611.ts';
 
 /** Separate quest purpose on the same physical Site/map admission. Its items
  * are the escrowed fee, never the objects in the outpost's own room. */
@@ -26,6 +27,8 @@ export interface BanditCamp411 {
  paidAtCore?:number;
  packedRewards?:PackedFurniture[];
  lostPackedIds?:number[];
+ /** Schema 611: the camp was offered, then accepted for this choice. */
+ accepted611?:import('./bandit-camp-offer-611.ts').BanditAccepted611;
 }
 
 export function retireBanditPacks411(site:ItemStash263):void {
@@ -35,12 +38,21 @@ export function retireBanditPacks411(site:ItemStash263):void {
  delete commission.packedRewards;
 }
 
-export function prepareBanditCamp411(root:CampaignState,points:number,chooseTile:(home:number,draw:()=>number)=>number|undefined,questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447):
- {site:ItemStash263;asker:BanditCampAsker;commit():void}|undefined {
+export function prepareBanditCamp411(root:CampaignState,points:number,chooseTile:(home:number,draw:()=>number)=>number|undefined,questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447,
+ population?:{adjusted:number;adaptationDays:number}):
+ {site:ItemStash263;asker:BanditCampAsker;offer611?:BanditCampOffer611;commit():void}|undefined {
  const registry=root.worldSites263,factions=root.worldFactions,home=root.worldMaps?.sites.find(s=>s.kind==='settlement'&&s.tile!==null);
  if(root.schemaVersion<411||!registry||registry.entries.length>=256||!factions||!home||home.tile===null||points<BANDIT_CAMP_ROOT_MIN_POINTS)return;
+ const offered=Number(root.schemaVersion)>=QUEST_OFFER_SCHEMA_611;
+ if(offered&&(registry.offers611??[]).filter(o=>o.expiredAtCore===undefined).length>=BANDIT_OFFER_PENDING_MAX_611)return;
  const stream={rng:root.rng},draw=()=>questRandom?questRandom.draw():healthRandom(stream);
  const parts:QuestPartRandom=questRandom?{value:()=>questRandom.draw(),range:(min,max)=>questRandom.integer(min,max),chance:c=>c<=0?false:c>=1?true:questRandom.draw()<c}:questPartRandom(draw);
+ const random=questRandom??{draw:()=>parts.value(),integer:(min:number,max:number)=>parts.range(min,max),integerInclusive:(min:number,max:number)=>parts.range(min,max+1),
+  float:(min:number,max:number)=>{min=Math.fround(min);max=Math.fround(max);return max<=min?min:Math.fround(parts.value()*(max-min)+min);}};
+ const atCore=root.tick*10;
+ // Schema 611: QuestGen.InitializeQuestGen draws the acceptance deadline
+ // (expireDaysRange 4~8 days) before any node of the script.
+ const acceptBeforeCore=offered?atCore+Math.trunc(Math.fround(random.float(BANDIT_OFFER_EXPIRE_DAYS_611.min,BANDIT_OFFER_EXPIRE_DAYS_611.max)*60000)):0;
  // Script_BanditCamp: Util_RandomizePointsChallengeRating (1.5, 2), then
  // Util_AdjustPointsForDistantFight, then QuestNode_GetMap (one colony).
  const questPoints=itemStashQuestPoints(points,itemStashChallengeRating(parts).factor);
@@ -55,18 +67,31 @@ export function prepareBanditCamp411(root:CampaignState,points:number,chooseTile
  parts.range(0,1);
  const factionId=owners[parts.range(0,owners.length)]!.id;
  parts.value();
- const sitePoints=questPoints,id=registry.nextId,atCore=root.tick*10;
+ const sitePoints=questPoints,id=registry.nextId;
  // QuestNode_WorldObjectTimeout comes before the rewards of the defeat signal.
  const {min,max}=QUEST_SITE_TIMEOUT_DAYS,durationDays=questRandom?questRandom.integerInclusive(min,max):min+Math.floor(draw()*(max-min+1));
- // QuestNode_GiveRewards: Reward_ItemsStandard at the inflated reward value.
+ // QuestNode_GiveRewards at the inflated reward value.
  const rewardValue=banditCampRewardValue(sitePoints);
- const aiCoreChance=campaignAiCoreRewardChance559(root,rewardValue*1.3,isTribalFactionDef559(askerFaction.def));
- const reward=draftRewardItems263(id,root.nextId,rewardValue,root.tick,stream.rng,root.schemaVersion,questRandom,aiCoreChance);
- if(!reward)return;
- stream.rng=reward.rng;
+ const items=(siteId:number,nextId:number,value:number)=>{
+  const made=draftRewardItems263(siteId,nextId,value,root.tick,stream.rng,root.schemaVersion,questRandom,campaignAiCoreRewardChance559(root,value*1.3,isTribalFactionDef559(askerFaction.def)));
+  if(made)stream.rng=made.rng;return made;
+ };
  const site:ItemStash263={kind:'item-stash',id,tile,factionId,threat:{kind:'outpost',factionId,points:sitePoints},
-  createdAtCore:atCore,heldAtCore:atCore,expiresAtCore:atCore+durationDays*60_000,mapId:null,items:reward.items,
+  createdAtCore:atCore,heldAtCore:atCore,expiresAtCore:atCore+durationDays*60_000,mapId:null,items:[],
   bandit411:{requesterId:asker.factionId,rewardMapId:home.id}};
+ if(offered){
+  // Schema 611: QuestGen_Rewards.GiveRewards with up to three choices.
+  const people=population??{adjusted:0,adaptationDays:0};
+  const draft=draftBanditRewards611(root,{siteId:id,requesterId:asker.factionId,rewardValue,random,
+   populationIntent:banditPopulationIntent611(people.adjusted,people.adaptationDays),items});
+  if(!draft.choices.length)return;
+  const offer:BanditCampOffer611={id,tile,factionId,points:sitePoints,requesterId:asker.factionId,askerName:asker.name,rewardMapId:home.id,
+   offeredAtCore:atCore,acceptBeforeCore,durationCore:durationDays*60_000,choices:draft.choices};
+  return {site,asker,offer611:offer,commit(){root.rng=stream.rng;root.nextId=draft.nextId;registry.nextId++;(registry.offers611??=[]).push(offer);}};
+ }
+ const reward=items(id,root.nextId,rewardValue);
+ if(!reward)return;
+ site.items=reward.items;
  return {site,asker,commit(){root.rng=stream.rng;root.nextId=reward.nextId;registry.nextId++;registry.entries.push(site);}};
 }
 
@@ -96,6 +121,9 @@ export function advanceBanditCamp411(root:CampaignState,site:ItemStash263):void 
   if(!place)return;
   used.add(place.x+place.z*home.width);packages.push({pack,place});
  }
+ // Schema 611: the goodwill and the person of the accepted choice.
+ const extras=prepareBanditExtras611(root,site,home);if(!extras)return;
+ const hadStacks=site.items.length>0||!!quest.packedRewards?.length;
  for(const {pile,place} of placements){
   assignPileOwner(pile,{type:'ground',...place});
   if(pile.rot)pile.rot={progress:rotAge(pile,Math.floor(site.heldAtCore/10)),atTick:home.tick};
@@ -104,9 +132,11 @@ export function advanceBanditCamp411(root:CampaignState,site:ItemStash263):void 
  for(const {pack,place} of packages){pack.owner={type:'ground',...place};home.packed.push(pack);}
  delete quest.packedRewards;
  quest.paidAtCore=root.tick*10;site.items=[];
+ extras.commit();
  refreshStock(home);flushRegisteredMap(home);
- // QuestNode_GiveRewards: its custom "Payment arrived" letter.
- sendLetter352(root as World,{cls:'positive',...banditCampPaymentLetter(root.worldFactions?.factions.find(f=>f.id===quest.requesterId)?.name)});
+ // QuestNode_GiveRewards: its custom "Payment arrived" letter, carried by
+ // the drop pods and the arriving person, not by a goodwill change.
+ if(banditPaymentHasLetter611(site,hadStacks))sendLetter352(root as World,{cls:'positive',...banditCampPaymentLetter(root.worldFactions?.factions.find(f=>f.id===quest.requesterId)?.name)});
  const events=root.worldGroups?.events;
  if(events){
   events.push({tick:root.tick,type:'command',message:'Le camp de bandits est neutralisé. La récompense a été livrée.'});

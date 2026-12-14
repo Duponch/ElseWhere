@@ -84,7 +84,7 @@ export function validPeaceTalksRegistryScalars293(value:unknown):boolean {
   if(!plain(value)||!int(value.schemaVersion,1,SCHEMA_VERSION))return false;
   if((Number(value.schemaVersion)!==293&&(Number(value.schemaVersion)!==294&&(Number(value.schemaVersion)!==295&&(Number(value.schemaVersion)!==296&&!isCorePhysicalSchema297(Number(value.schemaVersion)))))))return validPeaceTalksHistorical293(value,value.schemaVersion);
   const d=data(value,'worldSites263');if(!d)return !('worldSites263'in value);
-  const registry=d.value;if(!keys(registry,['revision','nextId','entries'],['quest'])||registry.revision!==1||!int(registry.nextId,1)||!dense(registry.entries,4096))return false;
+  const registry=d.value;if(!keys(registry,['revision','nextId','entries'],['quest',...Number(value.schemaVersion)>=611?['offers611']:[]])||registry.revision!==1||!int(registry.nextId,1)||!dense(registry.entries,4096))return false;
   const w=value as unknown as World,ids=new Set<number>(),tags=new Set<string>(),activeFactions=new Set<number>();
   for(const site of registry.entries){if(!plain(site)||!data(site,'kind'))return false;
    const id=data(site,'id')?.value;if(!int(id,1,registry.nextId-1)||ids.has(id))return false;ids.add(id);
