@@ -1,4 +1,5 @@
 import {groundCapacity,groundPile,nearbyGround} from './ground-placement.ts';
+import {mechKindSchema612,isHeavyMech612} from './mech-defenders-612.ts';
 import {appendPileEntries,filterPileEntries} from './pile-identity-directory.ts';
 import { learnSkill,type SkillRecord } from './skills.ts';
 import { pawnBody } from './health-rules.ts';
@@ -35,7 +36,8 @@ export function finishMechSalvage(w:World,p:Pawn,bill:CookingBill,context:Produc
   if(!corpse?.mechCorpse||!MECH_CORPSE_ITEMS.some(item=>item===corpse.item)||corpse.item!==`${corpse.mechCorpse.mechKind}-corpse`
     ||corpse.quantity!==1||corpse.owner.type!=='ground')return false;
   const skill=completedMechSalvageSkill(p,task.workTicks??0),worker={...p,skills:{...p.skills,crafting:skill}};
-  const heavy=corpse.mechCorpse.mechKind==='centipede-burner';if(heavy&&w.schemaVersion<428)return false;
+  // MechCentipede and Mech_Termite butcherProducts: Steel 30, Plasteel 10.
+  const heavy=isHeavyMech612(corpse.mechCorpse.mechKind);if(w.schemaVersion<mechKindSchema612(corpse.mechCorpse.mechKind))return false;
   const random={rng:w.rng},quantity=mechSalvageYield(worker,()=>healthRandom(random),heavy?30:15),plasteel=heavy?mechSalvageYield(worker,()=>healthRandom(random),10):0;
   const shadow=plasteel?{...w,piles:w.piles.filter(q=>q!==corpse)}:w;
   const place=plasteel?nearbyGround(shadow,p,2).find(c=>!groundPile(shadow,c)&&groundCapacity(shadow,c,'plasteel',p.id)>=plasteel):undefined;

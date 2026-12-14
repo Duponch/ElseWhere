@@ -3,6 +3,8 @@ import {effectiveCore297,effectiveLocal297,validationCore297} from './core-phase
 import {shipCasketHumanReferences277,shipCasketAnimalReferences277,shipCasketMechanicalReferences277} from './ship-casket-notifications-277.ts';
 import type {NumericMembershipLookup} from './numeric-membership.ts';
 import { isMechanoidKind,type MechanoidKind } from './mechanoid-definition.ts';
+import { mechanoidRangedProfile } from './mechanoid-ranged-profile.ts';
+import { mechKindSchema612 } from './mech-defenders-612.ts';
 import { mechanoidEnemy } from './combat-target.ts';
 import type { Mechanoid } from './mechanoid-state.ts';
 import type { MechanoidRangedState } from './mechanoid-ranged-state.ts';
@@ -15,21 +17,27 @@ const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&
 const integer=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max;
 const keys=(v:Record<string,unknown>,allowed:readonly string[])=>Object.keys(v).every(k=>allowed.includes(k));
 const target=(v:unknown):v is string=>typeof v==='string'&&/^(pawn|animal|mech):[1-9]\d*$/.test(v)&&integer(Number(v.slice(v.indexOf(':')+1)),1);
-const clock=(kind:MechanoidKind,phase:'warmup'|'cooldown')=>kind==='centipede-burner'?(phase==='warmup'?75:504):kind==='lancer'?(phase==='warmup'?102:162):(phase==='warmup'?150:126);
+const clock=(kind:MechanoidKind,phase:'warmup'|'cooldown'|'burst')=>{
+  const profile=mechanoidRangedProfile(kind);if(!profile)return 0;
+  return phase==='warmup'?profile.warmupCoreTicks:phase==='cooldown'?profile.cooldownCoreTicks:profile.burst?profile.burst.ticksBetween+1:0;
+};
 
 /** Busy clocks advance only in the combat owner; pauses cannot forge elapsed time. */
 export function validMechanoidRangedShape(value:unknown,kind:MechanoidKind,version:number,tick:number,coreNow297?:number):value is MechanoidRangedState {
  const physicalCoreNow297=validationCore297(version,tick,coreNow297);if(isCorePhysicalSchema297(version)&&!Number.isSafeInteger(physicalCoreNow297))return false;
-  if(version<197||kind==='centipede-burner'&&version<428||!isMechanoidKind(kind)||kind==='scyther'||!integer(tick)||!integer(physicalCoreNow297)
+  if(version<197||!isMechanoidKind(kind)||version<mechKindSchema612(kind)||kind==='scyther'||!integer(tick)||!integer(physicalCoreNow297)
     ||!object(value)||!keys(value,['order','stance'])||value.order===null&&value.stance===null)return false;
   const core=physicalCoreNow297,o=value.order,s=value.stance;
   if(o!==null&&(!object(o)||!keys(o,['targetKey','admittedAtCore','jobUntilCore'])||!target(o.targetKey)
     ||!integer(o.admittedAtCore,0,core)||!integer(o.jobUntilCore,core+1)||o.jobUntilCore-o.admittedAtCore<450||o.jobUntilCore-o.admittedAtCore>550))return false;
   if(s===null)return o!==null;
-  if(!object(s)||!keys(s,['phase','targetKey','startedAtCore','lastAdvancedAtCore','remainingCore',...(s.phase==='warmup'?['targetStartedDowned']:[])])
-    ||s.phase!=='warmup'&&s.phase!=='cooldown'||!target(s.targetKey)||!integer(s.startedAtCore,0,core)
-    ||s.lastAdvancedAtCore!==core||!integer(s.remainingCore,1,clock(kind,s.phase))
-    ||s.startedAtCore>Number(s.lastAdvancedAtCore)||Number(s.lastAdvancedAtCore)-s.startedAtCore<clock(kind,s.phase)-s.remainingCore)return false;
+  // Schema 612: a burst gap of an intrinsic burst gun (heavy charge blaster, minigun).
+  const burst=s!==null&&object(s)&&s.phase==='burst';
+  if(burst&&(version<612||!mechanoidRangedProfile(kind)?.burst||!integer(s.shotsLeft,0,mechanoidRangedProfile(kind)!.burst!.shots-1)))return false;
+  if(!object(s)||!keys(s,['phase','targetKey','startedAtCore','lastAdvancedAtCore','remainingCore',...(s.phase==='warmup'?['targetStartedDowned']:burst?['shotsLeft']:[])])
+    ||s.phase!=='warmup'&&s.phase!=='cooldown'&&!burst||!target(s.targetKey)||!integer(s.startedAtCore,0,core)
+    ||s.lastAdvancedAtCore!==core||!integer(s.remainingCore,1,clock(kind,s.phase as 'warmup'|'cooldown'|'burst'))
+    ||s.startedAtCore>Number(s.lastAdvancedAtCore)||!burst&&Number(s.lastAdvancedAtCore)-s.startedAtCore<clock(kind,s.phase as 'warmup'|'cooldown')-s.remainingCore)return false;
   return s.phase!=='warmup'||object(o)&&s.targetKey===o.targetKey&&s.startedAtCore>=Number(o.admittedAtCore)&&typeof s.targetStartedDowned==='boolean';
 }
 

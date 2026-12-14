@@ -1,4 +1,5 @@
 import {isMetalFlakHelmet503,METAL_FLAK_HELMET_ITEMS_503} from '../../sim/metal-flak-helmet-503.ts';
+import {MECH_THING_DEF_612} from '../../sim/mech-defenders-612.ts';
 /** Core ThingFilter admission. Core filters ThingDefs (not Stuff variants);
  * Elsewhere uses an explicit list of actual ItemIds. In particular merely
  * setting the apparel/weapon category while supplying a nonempty item list
@@ -41,7 +42,9 @@ function resolveFilterItemIds(def:string):ItemId[] {
   return 'item' in s?itemIds(s.item):allIds().filter(i=>Object.hasOwn(WEAPON_LABELS,i)&&i.endsWith('-'+s.family));
  }
  if(def==='Corpse_Human')return ['human-corpse'];
- if(def.startsWith('Corpse_Mech_'))return itemIds(def.slice(12).toLowerCase()+'-corpse');
+ // Corpse_Mech_<race>: the race's local kind (Mech_CentipedeBurner is
+ // centipede-burner, not a lowercase concatenation).
+ if(def.startsWith('Corpse_Mech_')){const kind=(Object.entries(MECH_THING_DEF_612) as [string,string][]).find(([,thing])=>thing===def.slice(7))?.[0];return kind?itemIds(kind+'-corpse'):[];}
  if(def.startsWith('Corpse_')){
   const animal=lookup(ANIMAL_MAP,def.slice(7));
   return animal&&!isDropped(animal)?itemIds(animal.to+'-corpse'):[];

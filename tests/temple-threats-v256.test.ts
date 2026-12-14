@@ -64,7 +64,7 @@ test('real reveal wakes every member exactly once, retaining IDs and leaving rai
 
 test('real accepted mechanical harm wakes the group before assault, without a synthetic active raid',()=>{
  const w=fixture();spawnFunctionalTempleThreat256(w,rectangle,{kind:'mechs',count:2},new WorldGenerationRandom(81),owners());w.tick=1;
- const m=w.mechanoids![0]!,record=createMechaMedicalRecord(1,m.mechKind),part=`${m.mechKind}-thorax` as const;
+ const m=w.mechanoids![0]!,record=createMechaMedicalRecord(1,m.mechKind),part=`${m.mechKind}-thorax` as import('../src/sim/body-definition.ts').BodyPartId;
  addResolvedInjury(record,part,'bruise',1000,()=>.9);
  expect(commitMechanoidImpact(w,m,record,{rng:w.rng},10)).toBe(true);expect(m.health!.injuries).toHaveLength(1);
  expect(w.mechanoids!.every(m=>m.temple!.awakeAtCore===10)).toBe(true);expect(w.raids).toBeUndefined();

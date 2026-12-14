@@ -4,6 +4,10 @@ import {retainedCorpseDamage256,type RetainedCorpseDamage256} from './retained-c
 import {neutralLossPlan} from './destruction-losses.ts';
 import type {Mechanoid} from './mechanoid-state.ts';
 import { groundCapacity } from './ground-placement.ts';
+import { isCentipede612 } from './mech-defenders-612.ts';
+import { healthRandom } from './health.ts';
+import { canStandAt } from './furniture-travel.ts';
+import { addMaterial } from './materials.ts';
 import { mechaMass } from './mechanoid-health.ts';
 import { cancelMelee } from './melee-state.ts';
 import { cancelShooting } from './shooting-state.ts';
@@ -44,6 +48,7 @@ export function advanceMechanoidCorpses(w:World):void {
       ||groundCapacity(w,m,mechCorpseItem(m.mechKind))<1||w.piles.some(p=>p.id===m.id))continue;
     appendPileEntries(w.piles,{...retainedCorpseDamage256(m)?{damage:retainedCorpseDamage256(m)}:{},id:m.id,kind:'mech-corpse',item:mechCorpseItem(m.mechKind),quantity:1,
       owner:{type:'ground',x:m.x,z:m.z},mechCorpse:{mechKind:m.mechKind,health:m.health,heading:m.heading}});
+    if(isCentipede612(m.mechKind)&&Number(w.schemaVersion)>=612)dropCentipedeSlag612(w,m);
     const group=mechRaidGroup261(w,m.raid?.group);
     if(group?.members.includes(m.id)&&!group.lost.includes(m.id)){group.lost.push(m.id);group.lost.sort((a,b)=>a-b);}
     removed.add(m.id);releaseTargets(w,m.id);
@@ -51,6 +56,23 @@ export function advanceMechanoidCorpses(w:World):void {
   if(removed.size)w.mechanoids=w.mechanoids.filter(m=>!removed.has(m.id));
 }
 
+/** Schema 612, Core GenLeaving.DoLeavingsFor of a MechCentipede: one of its
+ * three detritusLeavings (ChunkMechanoidSlag, spawnChance 0.5) on a random
+ * standable cell within one cell (TryFindRandomCellNear). The corpse keeps
+ * its own cell here, since a cell holds a single ground pile. */
+function dropCentipedeSlag612(w:World,m:Mechanoid):void {
+  const random={rng:w.rng};
+  healthRandom(random);// DetritusLeavings.RandomElement(): three identical entries.
+  if(healthRandom(random)>=.5){w.rng=random.rng;return;}
+  const cells:{x:number;z:number}[]=[];
+  for(let z=m.z-1;z<=m.z+1;z++)for(let x=m.x-1;x<=m.x+1;x++)
+    if((x!==m.x||z!==m.z)&&x>=0&&z>=0&&x<w.width&&z<w.height&&canStandAt(w,{x,z})&&groundCapacity(w,{x,z},'slag-steel-chunk')>=1)cells.push({x,z});
+  if(cells.length&&w.piles.length<32768&&Number.isSafeInteger(w.nextId+1)){
+    const cell=cells[Math.min(cells.length-1,Math.floor(healthRandom(random)*cells.length))]!;
+    addMaterial(w,'chunk',1,{type:'ground',...cell},'slag-steel-chunk');
+  }
+  w.rng=random.rng;
+}
 export function destroyRetainedMechanoidBody256(w:World,m:Mechanoid):boolean {
  if(w.schemaVersion<256||!w.mechanoids?.includes(m)||m.state!=='dead'||!m.health?.death)return false;
  const plan=neutralLossPlan(w,{items:{[mechCorpseItem(m.mechKind)]:1}});if(!plan)return false;

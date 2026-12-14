@@ -27,9 +27,10 @@ import type {Mechanoid} from './mechanoid-state.ts';
 
 const F=Math.fround;
 const integer=(draw:()=>number,min:number,max:number)=>min+Math.floor(draw()*(max-min+1));
-/** Eligible vanilla group-maker options retain their definition order. The
- * two unrepresented centipede guns remain explicit admission failures. */
-export function drawCrashedShipDefenders462(points:number,draw:()=>number):{roster:MechanoidKind[];unrepresented?:string}|undefined {
+/** Eligible vanilla group-maker options retain their definition order. From
+ * schema 612 the centipede blaster, centipede gunner and breach termite are
+ * represented; an older world keeps their explicit admission failure. */
+export function drawCrashedShipDefenders462(points:number,draw:()=>number,version=612):{roster:MechanoidKind[];unrepresented?:string}|undefined {
  const budget=F(Math.max(F(points*.9),300)),cap=F(mechMaxPawnCost(budget));
  const makers=[{weight:100,pool:['scyther','pikeman','lancer','blaster']},{weight:80,pool:['pikeman','lancer']},{weight:70,pool:['scyther']},{weight:30,pool:['blaster','gunner','centipede-burner']},{weight:1,pool:['pikeman','scyther','lancer','blaster','termite']}] as const;
  const costs:Readonly<Record<string,number>>={scyther:150,pikeman:110,lancer:190,blaster:400,gunner:400,'centipede-burner':400,termite:110};
@@ -46,8 +47,9 @@ export function drawCrashedShipDefenders462(points:number,draw:()=>number):{rost
   const weights=pool.map(k=>{const fraction=F(costs[k]!/highestCost),factor=fraction<=.2?.01:fraction<.3?F(.01+F(F((fraction-.2)/.1)*.29)):fraction<.5?F(.3+F(F((fraction-.3)/.2)*.7)):1;return F(factor*(k==='gunner'||k==='centipede-burner'?5:k==='termite'?1:10));}),total=weights.reduce((a,b)=>F(a+b),0);
   let choice=F(F(draw())*total),index=pool.length-1;
   for(let i=0;i<pool.length;i++){choice=F(choice-weights[i]!);if(choice<0){index=i;break;}}
-  const kind=pool[index]!;if(kind==='blaster'||kind==='gunner'||kind==='termite')return {roster,unrepresented:kind==='blaster'?'Mech_CentipedeBlaster':kind==='gunner'?'Mech_CentipedeGunner':'Mech_Termite_Breach'};
-  roster.push(kind);remaining=F(remaining-costs[kind]!);
+  const kind=pool[index]!;
+  if((kind==='blaster'||kind==='gunner'||kind==='termite')&&version<612)return {roster,unrepresented:kind==='blaster'?'Mech_CentipedeBlaster':kind==='gunner'?'Mech_CentipedeGunner':'Mech_Termite_Breach'};
+  roster.push(kind==='blaster'?'centipede-blaster':kind==='gunner'?'centipede-gunner':kind);remaining=F(remaining-costs[kind]!);
  }
  return roster.length?{roster}:undefined;
 }
@@ -99,7 +101,7 @@ export function captureCrashedShip462(world:World,kind:CrashedShipKind462,points
  if(!eligibleCrashedShip462(world,kind,points)||world.crashedShipIncoming462?.some(p=>p.kind===kind))return;
  const faction=actualMechanicalBirthFaction259(world.worldFactions);if(!faction)return;
  const capture=placementCapture(world),cell=findShipCell(world,draw,capture);if(!cell)return;
- const group=drawCrashedShipDefenders462(points,draw);if(!group)return;
+ const group=drawCrashedShipDefenders462(points,draw,Number(world.schemaVersion));if(!group)return;
  if(group.unrepresented)return {unrepresented:group.unrepresented,fire:()=>false};
  const stands:Cell[]=[];
  for(let z=Math.max(0,cell.z-8);z<=Math.min(world.height-1,cell.z+8);z++)for(let x=Math.max(0,cell.x-8);x<=Math.min(world.width-1,cell.x+8);x++){

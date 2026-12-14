@@ -52,8 +52,8 @@ it('checks incident eligibility without drawing, spending IDs or scanning a defe
  w.structures=[];w.shipCrashHistory462={'defoliator-ship-part':effectiveCore297(w)};expect(eligibleCrashedShip462(w,part.kind,400)).toBe(false);expect(eligibleCrashedShip462(w,'psychic-droner-ship-part',400)).toBe(false);
 });
 
-it('keeps an unrepresented Core centipede choice explicit instead of changing its type',()=>{
- const values=[.94,.2];const result=drawCrashedShipDefenders462(10000,()=>values.shift()??.2);
+it('keeps an unrepresented Core centipede choice explicit before schema 612 instead of changing its type',()=>{
+ const values=[.94,.2];const result=drawCrashedShipDefenders462(10000,()=>values.shift()??.2,611);
  expect(result?.unrepresented).toBe('Mech_CentipedeBlaster');
 });
 

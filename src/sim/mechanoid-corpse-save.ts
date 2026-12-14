@@ -1,4 +1,5 @@
 import {caravanObjectOwnerType587} from './caravan-objects-schema-587.ts';
+import {mechKindSchema612} from './mech-defenders-612.ts';
 import { validMechaMedicalRecord } from './mechanoid-save.ts';
 import { isMechanoidKind } from './mechanoid-definition.ts';
 import { MECH_CORPSE_ITEMS } from './items.ts';
@@ -11,7 +12,7 @@ export function validMechCorpseShape(value:unknown,version:number,tick:number):b
   const c=value.mechCorpse,o=value.owner;
   return version>=194&&value.kind==='mech-corpse'&&value.quantity===1
     &&object(c)&&Object.keys(c).every(k=>['mechKind','health','heading'].includes(k))&&isMechanoidKind(c.mechKind)
-    &&(version>=428||c.mechKind!=='centipede-burner')&&value.item===`${c.mechKind}-corpse`&&(version>=197||c.mechKind==='scyther')
+    &&version>=mechKindSchema612(c.mechKind)&&value.item===`${c.mechKind}-corpse`&&(version>=197||c.mechKind==='scyther')
     &&validMechaMedicalRecord(c.health,tick,true,c.mechKind,version)
     &&(c.heading===undefined||typeof c.heading==='number'&&Number.isFinite(c.heading)&&Math.abs(c.heading)<=Math.PI*2)
     &&object(o)&&caravanObjectOwnerType587(o.type,version)

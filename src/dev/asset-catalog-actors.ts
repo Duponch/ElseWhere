@@ -158,11 +158,12 @@ function animalSection(context:GraphicsStyleContext,dead:boolean):{section:Catal
   return {section:{id:dead?'animal-corpses':'animals',label:layer.mesh.name,group:layer.mesh,items,note:'Modèles adultes communs aux textures Pastel et Gouache.'},dispose:()=>layer.dispose()};
 }
 
-/** The three source mechanical recipes are deliberately retained in both
- * styles. Their neutral/dead transforms are the existing rig's exact static
- * equations; no unexported race class or fake World is needed. */
+/** The source mechanical recipes are deliberately retained in both styles,
+ * with the schema 612 centipede blaster, centipede gunner and termite. Their
+ * neutral/dead transforms are the existing rig's exact static equations; no
+ * unexported race class or fake World is needed. */
 function mechanicalSection(context:GraphicsStyleContext):{section:CatalogSection;dispose():void} {
-  const group=new THREE.Group(),items:CatalogItem[]=[],kinds:MechanoidKind[]=['scyther','lancer','pikeman'];group.name='Machines — recettes existantes';
+  const group=new THREE.Group(),items:CatalogItem[]=[],kinds:MechanoidKind[]=['scyther','lancer','pikeman','centipede-blaster','centipede-gunner','termite'];group.name='Machines — recettes existantes';
   const models:OwnedStrokeModel[]=[],bodies:THREE.Mesh[]=[],panelPaint=createMechanicalSurfaceTexture();
   for(const [index,kind]of kinds.entries())for(const dead of [false,true]){
     const geometry=kind==='scyther'?scytherGeometry(1,part=>mechanoidPartIndex(kind,part)):rangedMechGeometry(kind,1,part=>mechanoidPartIndex(kind,part));

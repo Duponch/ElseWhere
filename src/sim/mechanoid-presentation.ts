@@ -1,6 +1,7 @@
 import {mechRaidGroup261} from './mechanical-raid-groups-261.ts';
 import {sleepingTempleMech256,mechanicalOrder256} from './temple-mech-duty-256.ts';
 import { mechanoidBodyModel } from './mechanoid-anatomy.ts';
+import { isCentipede612 } from './mech-defenders-612.ts';
 import { mechanoidDefinition,type MechanoidKind } from './mechanoid-definition.ts';
 import { mechanoidGunId,mechanoidRangedProfile } from './mechanoid-ranged-profile.ts';
 import { combatTargetByKey,type LivingTargetKey } from './combat-target.ts';
@@ -17,7 +18,8 @@ import { structureById } from './structure-navigation.ts';
 
 /** The authored rig names its pieces independently of the medical namespace. */
 export function mechanoidPartIndex(kind:MechanoidKind,visualId:string):number {
-  if(kind==='centipede-burner'){
+  // The three centipedes share the MechanicalCentipede model and rig names.
+  if(isCentipede612(kind)){
     const mapped=visualId==='torso'?'thorax':visualId==='neck'?'head':visualId==='left-eye'?'left-sight-sensor':visualId==='right-eye'?'right-sight-sensor':visualId.includes('front')?visualId.startsWith('left')?'ring-3':'ring-4':visualId.includes('rear')?visualId.startsWith('left')?'ring-5':'ring-6':visualId;
     return mechanoidBodyModel(kind).parts.findIndex(p=>p.id===`centipede-burner-${mapped}`);
   }

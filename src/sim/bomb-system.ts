@@ -1,4 +1,5 @@
 import {spawnAntigrainCrater439} from './crater-439.ts';
+import {THUMP_EXPLOSION_612} from './mechanoid-ranged-profile.ts';
 import {ROCKET_SWARM_414} from './rocket-swarm-content-414.ts';
 import {MORTAR_SHELLS_404} from './mortar-shells-404.ts';
 import {applyFirefoamActor290,firefoamExposedActor290} from './firefoam-actor-290.ts';
@@ -77,6 +78,17 @@ export function startInfernoExplosion428(w:World,p:WorldProjectile,core:number):
  if(!validBombWaveShape(wave,w.schemaVersion))throw Error('Invalid inferno wave');
  w.nextId++;(w.bombWaves??=[]).push(wave);
 }
+/** Schema 612 Core Projectile_Explosive of Bullet_ThumpCannon: Thump 9 over
+ * radius 1.9 at the impact cell, instigated by the termite. */
+export function startThumpExplosion612(w:World,p:WorldProjectile,core:number):void {
+ if(w.schemaVersion<612||p.weaponItem!=='thump-cannon'||!w.projectiles?.includes(p)||p.arrival?.kind!=='impact'||p.advancedAtCore!==core||!Number.isSafeInteger(w.nextId+1)||(w.bombWaves?.length??0)>=w.width*w.height)throw Error('Invalid thump impact');
+ const center={x:Math.floor(p.arrival.point.x),z:Math.floor(p.arrival.point.z)};
+ const wave:MiniTurretBombWave={id:w.nextId,sourceId:p.id,instigatorKey:p.flight.launcherKey as BombInstigatorKey,center,startedAtCore:core,advancedAtCore:core,cells:captureBombCells(w,center,THUMP_EXPLOSION_612.radius,true),nextCell:0,damagedThingKeys:[],thump612:true};
+ if(!validBombWaveShape(wave,w.schemaVersion))throw Error('Invalid thump wave');
+ w.nextId++;(w.bombWaves??=[]).push(wave);
+}
+/** Core DamageDef building factors: Thump 15 impassable / 7.5 passable. */
+export const thumpBuildingFactor612=(s:Structure)=>isRoomDoor(s.kind)||STRUCTURE_DEFINITIONS[s.kind].blocksMovement?THUMP_EXPLOSION_612.buildingImpassable:THUMP_EXPLOSION_612.buildingPassable;
 export function startOrdnanceExplosion402(w:World,p:WorldProjectile,core:number):void {
   if(w.schemaVersion<402||!isOrdnance402(p.weaponItem)||p.arrival?.kind!=='impact'||p.advancedAtCore!==core)
     throw new RangeError('Invalid ordnance impact');
@@ -173,7 +185,8 @@ export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,afte
   const antigrain=wave.mortarShell404==='shell-antigrain'||special?.shell==='shell-antigrain';
   const damage=wave.crashedShip462||wave.inferno428?'flame':ordnance?.fireBurst?'flame':facts?.damage??mortar?.damage??special?.damage;
   const profile=ordnance&&projectileProfile(ordnance.weapon,ordnance.quality);
-  const baseAmount=wave.shipChunkDrop?SHIP_CHUNK_EXPLOSION_DAMAGE:wave.crashedShip462||wave.inferno428?10:wave.rocketSwarm414?ROCKET_SWARM_414.damage:profile?.damage??mortar?.amount??special?.amount??BOMB_AMOUNT;
+  const thump=!!wave.thump612,soft=thump?'crush' as const:'shredded' as const,penetration=thump?0:profile?.armorPenetration;
+  const baseAmount=wave.shipChunkDrop?SHIP_CHUNK_EXPLOSION_DAMAGE:thump?THUMP_EXPLOSION_612.damage:wave.crashedShip462||wave.inferno428?10:wave.rocketSwarm414?ROCKET_SWARM_414.damage:profile?.damage??mortar?.amount??special?.amount??BOMB_AMOUNT;
   // Each cell reads its own Things from the World after the previous cells' damage.
   const affected=new Set(wave.damagedThingKeys);let changed=false;
   const invalidate=()=>{changed=true;afterImpact?.();};
@@ -232,13 +245,13 @@ export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,afte
       const key=t.key.startsWith('packed:')?`structure:${idOf(t.key)}`:t.key;
       if(affected.has(key)||altitude(t.key)<full)continue;
       const id=idOf(t.key);let attempted=false;
-      if(t.key.startsWith('pawn:')){const p=w.pawns.find(p=>p.id===id);if(p&&p.state!=='dead'){damagePawnWithBomb(w,p,core,amount,wave.instigatorKey,profile?.armorPenetration);attempted=true;}}
-      else if(t.key.startsWith('animal:')){const a=w.wildlife?.animals.find(a=>a.id===id);if(a&&a.state!=='dead'){damageAnimalWithBomb(w,a,core,wave.center,amount,wave.instigatorKey);attempted=true;}}
-      else if(t.key.startsWith('mech:')){const m=w.mechanoids?.find(m=>m.id===id);if(m&&m.state!=='dead'){damageMechanoidWithBomb(w,m,core,amount,profile?.armorPenetration,m.temple?.sleepThenAssault446?wave.instigatorKey:undefined);attempted=true;}}
+      if(t.key.startsWith('pawn:')){const p=w.pawns.find(p=>p.id===id);if(p&&p.state!=='dead'){damagePawnWithBomb(w,p,core,amount,wave.instigatorKey,penetration,soft);attempted=true;}}
+      else if(t.key.startsWith('animal:')){const a=w.wildlife?.animals.find(a=>a.id===id);if(a&&a.state!=='dead'){damageAnimalWithBomb(w,a,core,wave.center,amount,wave.instigatorKey,soft);attempted=true;}}
+      else if(t.key.startsWith('mech:')){const m=w.mechanoids?.find(m=>m.id===id);if(m&&m.state!=='dead'){damageMechanoidWithBomb(w,m,core,amount,penetration,m.temple?.sleepThenAssault446?wave.instigatorKey:undefined);attempted=true;}}
       else if(t.key.startsWith('structure:')||t.key.startsWith('packed:')){
         const packed=t.key.startsWith('packed:')?w.packed.find(p=>p.building.id===id&&p.owner.type==='ground'):undefined;
         const s=packed?.building??(t.key.startsWith('structure:')?structureById(w,id):undefined);
-        if(s&&structureMaxHp(s)>0){if(!applyStructureExternalDamage(w,s,amount,amount*(packed?1:bombBuildingFactor(s)),'bomb',w.rng,core,wave.instigatorKey))throw new RangeError('Cannot commit Bomb structure impact');attempted=true;}
+        if(s&&structureMaxHp(s)>0){if(!applyStructureExternalDamage(w,s,amount,amount*(packed?1:thump?thumpBuildingFactor612(s):bombBuildingFactor(s)),'bomb',w.rng,core,wave.instigatorKey))throw new RangeError('Cannot commit Bomb structure impact');attempted=true;}
       }else if(t.key.startsWith('starting-pod:')){
         const p=landedStartingPods256(w).find(p=>p.id===id);if(p){if(!damageStartingPod256(w,p,amount,core))throw new RangeError('Cannot commit Bomb active transporter impact');attempted=true;}
       }else if(t.key.startsWith('resource:')){

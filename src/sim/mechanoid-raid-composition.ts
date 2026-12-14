@@ -1,6 +1,7 @@
 import { isMechanoidKind,mechanoidDefinition,type MechanoidKind } from './mechanoid-definition.ts';
 import { raidRandom } from './raid-state.ts';
 import type { MechanoidRaidComposition } from './mechanoid-raid-state.ts';
+import { isMechKind612 } from './mech-defenders-612.ts';
 
 export function mechFactionCommonality(points:number):number {
   const curve=[[300,0],[700,1],[1400,1.8],[2800,2.2],[4000,2.6]] as const;
@@ -16,24 +17,74 @@ export function mechMaxPawnCost(budget:number):number {
   return Math.max(Math.min(cap,budget),132);
 }
 export const mechanoidRaidCost=(kind:MechanoidKind):number=>mechanoidDefinition(kind).combatPower;
-export function validMechanoidComposition(value:unknown,ranged=false):value is MechanoidRaidComposition {
+const F=Math.fround;
+/** Schema 612: Core Mechanoid Combat group makers, in XML order. Only "ranged"
+ * and "melee" existed before; "all", "centipede" and "breach" now draw the
+ * centipede blaster, the centipede gunner and the breach termite. */
+const MECH_GROUPS_612:readonly {commonality:number;options:readonly (readonly [MechanoidKind,number])[]}[]=[
+  {commonality:100,options:[['scyther',10],['pikeman',10],['lancer',10],['centipede-blaster',10]]},
+  {commonality:80,options:[['pikeman',10],['lancer',10]]},
+  {commonality:70,options:[['scyther',10]]},
+  {commonality:30,options:[['centipede-blaster',10],['centipede-gunner',5],['centipede-burner',5]]},
+  {commonality:1,options:[['pikeman',10],['scyther',10],['lancer',10],['centipede-blaster',10],['termite',1]]},
+];
+/** Core PawnWeightFactorByMostExpensivePawnCostFractionCurve. */
+const costFractionFactor=(fraction:number)=>fraction<=.2?.01:fraction<.3?F(.01+F(F((fraction-.2)/.1)*.29)):fraction<.5?F(.3+F(F((fraction-.3)/.2)*.7)):1;
+/** Core PawnGroupMakerUtility.ChoosePawnGenOptionsByPoints for one maker:
+ * the most expensive affordable cost persists over the whole group, and
+ * GenCollection.TryRandomElementByWeight takes a lone option without a draw. */
+function choosePawnGenOptions612(budget:number,options:readonly (readonly [MechanoidKind,number])[],draw:()=>number):MechanoidKind[] {
+  const cap=mechMaxPawnCost(budget),roster:MechanoidKind[]=[];let remaining=F(budget),highest=-1;
+  for(;;){
+    const list=options.filter(([kind])=>mechanoidRaidCost(kind)<=remaining&&mechanoidRaidCost(kind)<=cap);
+    if(!list.length)break;
+    for(const [kind] of list)highest=Math.max(highest,mechanoidRaidCost(kind));
+    const weights=list.map(([kind,weight])=>F(weight*costFractionFactor(F(mechanoidRaidCost(kind)/highest))));
+    let chosen=list[0]![0];
+    if(list.length>1){
+      let ticket=F(weights.reduce((a,b)=>F(a+b),0)*draw());
+      for(let i=0;i<list.length;i++){if(weights[i]!<=0)continue;ticket=F(ticket-weights[i]!);if(ticket<=0){chosen=list[i]![0];break;}}
+    }
+    roster.push(chosen);remaining=F(remaining-mechanoidRaidCost(chosen));
+  }
+  return roster;
+}
+/** A schema 612 roster the generic maker can produce: one maker's options,
+ * each affordable when chosen, and none left affordable at the end. */
+function validGenericRoster612(budget:number,roster:readonly MechanoidKind[]):boolean {
+  const cap=mechMaxPawnCost(budget);
+  return MECH_GROUPS_612.some(group=>{
+    const kinds=group.options.map(([kind])=>kind);if(!roster.every(kind=>kinds.includes(kind)))return false;
+    let remaining=F(budget);
+    for(const kind of roster){const cost=mechanoidRaidCost(kind);if(cost>remaining||cost>cap)return false;remaining=F(remaining-cost);}
+    return !kinds.some(kind=>mechanoidRaidCost(kind)<=remaining&&mechanoidRaidCost(kind)<=cap);
+  });
+}
+export function validMechanoidComposition(value:unknown,ranged=false,version=0):value is MechanoidRaidComposition {
   if(!value||typeof value!=='object'||Array.isArray(value))return false;
   const v=value as Record<string,unknown>,budget=v.budget,roster=v.roster;
   if(Object.keys(v).length!==2||!Object.hasOwn(v,'budget')||!Object.hasOwn(v,'roster')
     ||typeof budget!=='number'||!Number.isFinite(budget)||budget<(ranged?110:150)||budget>10000
     ||!Array.isArray(roster)||!roster.length||roster.length>90||Object.keys(roster).length!==roster.length
-    ||roster.some(k=>!isMechanoidKind(k)||k==='centipede-burner'))return false;
+    ||roster.some(k=>!isMechanoidKind(k)||(k==='centipede-burner'||isMechKind612(k))&&version<612))return false;
+  if(ranged&&version>=612&&validGenericRoster612(budget,roster as MechanoidKind[]))return true;
   if(roster.every(k=>k==='scyther'))return budget>=150&&mechMaxPawnCost(budget)>=150&&roster.length===Math.floor(budget/150);
   if(!ranged||roster.some(k=>k==='scyther'))return false;
   const cap=mechMaxPawnCost(budget);let remaining=budget;
   for(const kind of roster){const cost=mechanoidRaidCost(kind);if(cost>remaining||cost>cap)return false;remaining-=cost;}
   return remaining<110;
 }
-export function chooseMechanoidComposition(budget:number,random:{rng:number},ranged=false):MechanoidRaidComposition|null {
+export function chooseMechanoidComposition(budget:number,random:{rng:number},ranged=false,version=0):MechanoidRaidComposition|null {
   if(ranged){
     if(!Number.isFinite(budget)||budget<110||budget>10000)return null;
     const envelope=budget<150?181:budget<400?251:281,draw=raidRandom(random)*envelope;
     if(draw>=180&&draw<250&&budget>=150)return {budget,roster:Array.from({length:Math.floor(budget/150)},()=> 'scyther' as const)};
+    if(version>=612&&(draw<100||draw>=180)){
+      // all [0,100), centipede [250,280) from 400 points, breach the last unit.
+      const group=draw<100?MECH_GROUPS_612[0]!:envelope===281&&draw<280?MECH_GROUPS_612[3]!:MECH_GROUPS_612[4]!;
+      const roster=choosePawnGenOptions612(budget,group.options,()=>raidRandom(random));
+      return roster.length?{budget,roster}:null;
+    }
     if(draw<100||draw>=180)return null;
     const roster:MechanoidKind[]=[],cap=mechMaxPawnCost(budget);let remaining=budget;
     while(remaining>=110){

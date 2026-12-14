@@ -284,7 +284,7 @@ export const STORYTELLER_DOMAIN: RuleDomain = {
         pinned('pulseMax', 'Écart maximal entre deux impulsions', days(150000 / 10), sim('crashed-ship-effects-462.ts', 'advancePsychicShip462'), 'core+60000+Math.floor(healthRandom(world)*90001)', 'jours'),
         pinned('pulseRadius', 'Rayon de l’impulsion', 25, sim('crashed-ship-effects-462.ts', 'advancePsychicShip462'), '**2<=625', 'cases'),
       ],
-      fidelity: 'core', fidelityNote: 'Un groupe de défenseurs qui tire un mille-pattes blaster, un mille-pattes mitrailleur ou une termite suspend la chute, faute de ces mécanoïdes ; l’onde cesse à l’instant de la destruction, sans la courte transition du jeu de base ; les tirages suivent le flux du conteur et celui de la carte.',
+      fidelity: 'core', fidelityNote: 'Depuis le schéma 612, les défenseurs comptent aussi le mille-pattes blaster, le mille-pattes mitrailleur et la termite de percée ; une partie plus ancienne suspend encore la chute quand elle en tire un ; l’onde cesse à l’instant de la destruction, sans la courte transition du jeu de base ; les tirages suivent le flux du conteur et celui de la carte.',
       notes: ['docs/development/emetteur-psychique-20261213.md', 'docs/development/codex-import42-20261203.md'], related: ['cycle', 'points', 'humeur.souvenirs'],
     }),
     rule(S, {

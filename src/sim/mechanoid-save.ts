@@ -1,4 +1,5 @@
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
+import {mechKindSchema612,isHeavyMech612,isCentipede612} from './mech-defenders-612.ts';
 import {validWaterSpawnRecovery484} from './water-spawn-recovery-484.ts';
 
 import {validCapturedCoreMove297} from './core-move-save-297.ts';
@@ -36,7 +37,9 @@ const integer=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>Number.
 const finite=(v:unknown,min=0,max=Number.MAX_VALUE):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
 const keys=(v:Record<string,unknown>,allowed:readonly string[])=>Object.keys(v).every(k=>allowed.includes(k));
 const cell=(v:unknown)=>object(v)&&keys(v,['x','z'])&&integer(v.x)&&integer(v.z);
-const tools=(kind:MechanoidKind)=>kind==='centipede-burner'?['head','barrel']:kind==='scyther'?['left-blade-cut','left-blade-stab','right-blade-cut','right-blade-stab','head']:['left-fist','right-fist','head','barrel','barrel-poke'];
+// Centipede guns have one Blunt barrel tool; the termite's thump cannon has
+// the needle gun's Blunt and Poke barrel (schema 612).
+const tools=(kind:MechanoidKind)=>isCentipede612(kind)?['head','barrel']:kind==='termite'?['head','barrel','barrel-poke']:kind==='scyther'?['left-blade-cut','left-blade-stab','right-blade-cut','right-blade-stab','head']:['left-fist','right-fist','head','barrel','barrel-poke'];
 
 /** Sparse clock: mechanical records advance only on a real impact. A carcass
  * freezes that last clock, not the current World clock. Human owners never call
@@ -51,7 +54,7 @@ export function validMechanoidShape(value:unknown,version:number,tick:number,hel
   if(object(value)&&'waterSpawnRecovery484'in value){const d=Object.getOwnPropertyDescriptor(value,'waterSpawnRecovery484');if(!d?.enumerable||!Object.hasOwn(d,'value')||!validWaterSpawnRecovery484(d.value,version,physicalCoreNow297))return false;}
   if(object(value)){const d=Object.getOwnPropertyDescriptor(value,'shipCryptosleepHeldAt277');if(heldAt277!==undefined?(!isSchema277OrLater(version)||heldAt277!==tick||!d?.enumerable||!Object.hasOwn(d,'value')||d.value!==heldAt277):'shipCryptosleepHeldAt277'in value)return false;if(Object.hasOwn(value,'filthFeet')&&(!isSchema277OrLater(version)||!validFilthFeet(value.filthFeet,version)))return false;}
   if(version<194||!integer(tick)||!object(value)||!validMechanicalWorldFactionField259(value,version)||!validRetainedCorpseDamage256(value,version)||!validTempleMechField256(value,version,tick,coreNow297)||!validSiteMechField263(value,version,tick,coreNow297)||!validCrashedShipMechField462(value,version,physicalCoreNow297)||!keys(value,[...version>=484?['waterSpawnRecovery484']:[],...version>=417?['psychicBerserk417']:[],'id','mechKind','x','z','state','health','path','motion','heading','moveCooldown','planCooldown','raid','melee','stagger','stun',...(version>=197?['ranged','meleeThreat']:[]),...(version>=208?['emp']:[]),...(version>=256?['corpseDamage','temple']:[]),...(version>=462?['crashedShip462']:[]),...(version>=582?['trash582']:[]),...(version>=259?['worldFaction259']:[]),...(isSchema263OrLater(version)?['site263']:[]),...(isSchema277OrLater(version)?['filthFeet']:[]),...(heldAt277!==undefined?['shipCryptosleepHeldAt277']:[])])
-    ||!integer(value.id,1)||!isMechanoidKind(value.mechKind)||version<197&&value.mechKind!=='scyther'||version<428&&value.mechKind==='centipede-burner'||!integer(value.x)||!integer(value.z)
+    ||!integer(value.id,1)||!isMechanoidKind(value.mechKind)||version<197&&value.mechKind!=='scyther'||version<mechKindSchema612(value.mechKind)||!integer(value.x)||!integer(value.z)
     ||typeof value.state!=='string'||!['idle','moving','working','downed','dead'].includes(value.state)||!finite(value.heading,-Math.PI*2,Math.PI*2)
     ||!finite(value.moveCooldown,0,1000)||!integer(value.planCooldown,0,1000)||!Array.isArray(value.path)||!value.path.every(cell)
     ||!validStagger(value.stagger,version,tick,coreNow297)||!validStunShape(value.stun,version,tick,version>=318?120:45,coreNow297,true)
@@ -96,7 +99,7 @@ export function validMechanoidShape(value:unknown,version:number,tick:number,hel
     const pausedTicks=validPause&&object(pause)?Number(pause.ticks):0;
     if(s!==null&&(!object(s)||!keys(s,['structure','targetId','atCore','untilCore','tool','outcome',...(version>=208?['empPause']:[]),...(isSchema277OrLater(version)?['suspendedCore277']:[])])||!(integer(s.targetId,1)||version>=256&&s.targetId===null&&s.structure===undefined)
       ||Object.hasOwn(s,'suspendedCore277')&&(!isSchema277OrLater(version)||!integer(s.suspendedCore277,1,physicalCoreNow297-Number(s.atCore)))||Object.hasOwn(s,'empPause')&&!validPause||!integer(s.atCore,0,physicalCoreNow297)||!integer(s.untilCore,physicalCoreNow297+1)
-      ||s.untilCore-s.atCore!==(m.mechKind==='centipede-burner'||m.mechKind==='pikeman'&&(s.tool==='barrel'||s.tool==='barrel-poke')?156:120)+pausedTicks+Number(s.suspendedCore277??0)||typeof s.tool!=='string'||!tools(m.mechKind).includes(s.tool)
+      ||s.untilCore-s.atCore!==(isHeavyMech612(m.mechKind)||m.mechKind==='pikeman'&&(s.tool==='barrel'||s.tool==='barrel-poke')?156:120)+pausedTicks+Number(s.suspendedCore277??0)||typeof s.tool!=='string'||!tools(m.mechKind).includes(s.tool)
       ||typeof s.outcome!=='string'||!['hit','miss','dodge'].includes(s.outcome)||s.structure!==undefined&&(!cell(s.structure)||s.outcome!=='hit')))return false;
   }
   return true;

@@ -11,7 +11,7 @@ import type { World } from './types.ts';
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max;
 const keys=(v:Record<string,unknown>,allowed:string[])=>Object.keys(v).every(k=>allowed.includes(k));
-export const validMechComposition=(value:unknown,ranged=false):boolean=>validMechanoidComposition(value,ranged);
+export const validMechComposition=(value:unknown,ranged=false,version=0):boolean=>validMechanoidComposition(value,ranged,version);
 export function validateMechanoidRaids(w:World,version:number=w.schemaVersion,registeredIds?:Iterable<number>):string[] {
   const s=w.raids,errors:string[]=[];
   if(!s)return (w.mechanoids??[]).some(m=>m.raid)?['Mechanoid mandate without calendar.']:[];
@@ -25,7 +25,7 @@ export function validateMechanoidRaids(w:World,version:number=w.schemaVersion,re
   for(const g of groups){
     const cell=(v:unknown)=>object(v)&&Object.keys(v).length===2&&keys(v,['x','z'])&&int(v.x,0,w.width-1)&&int(v.z,0,w.height-1);
     if(!p||!multi&&s.active||!object(g)||!keys(g,['id','startedAt','members','lost','phase','stage','composition',...version>=260?['source260']:[],...(isSchema275OrLater(version)?['shipReactor275']:[]),...(isConcurrentRaids341(version)?['concurrent341']:[]),...version>=481?['water481']:[],...version>=484?['vanished484']:[]])||object(g)&&Object.hasOwn(g,'concurrent341')&&(g.concurrent341!==true||!multi||(s.mechActive as unknown)===g||s.profile!=='cassandra-raids-v1'||g.source260!==undefined||g.shipReactor275!==undefined)||object(g)&&Object.hasOwn(g,'source260')&&g.source260!=='camp-pressure'||object(g)&&Object.hasOwn(g,'shipReactor275')&&(!validShipReactorRaidSource275(g.shipReactor275,w,w.tick,'mechanoid')||g.source260!==undefined||g.shipReactor275.atCore!==Number(g.startedAt)*10)||(multi?!int(g.id,1,s.serial):g.id!==s.serial)||!int(g.startedAt,object(p)&&int(p.adoptedAt)?p.adoptedAt:0,w.tick)
-      ||!validMechComposition(g.composition,rangedAt!==undefined&&Number(g.startedAt)>=rangedAt)||!Array.isArray(g.members)||!object(g.composition)||!Array.isArray(g.composition.roster)||g.members.length!==g.composition.roster.length
+      ||!validMechComposition(g.composition,rangedAt!==undefined&&Number(g.startedAt)>=rangedAt,version)||!Array.isArray(g.members)||!object(g.composition)||!Array.isArray(g.composition.roster)||g.members.length!==g.composition.roster.length
       ||!g.members.every(id=>int(id,1,w.nextId-1))||new Set(g.members).size!==g.members.length||!Array.isArray(g.lost)
       ||!g.lost.every((id,i)=>Array.isArray(g.members)&&g.members.includes(id)&&(i===0||Number(id)>Number((g.lost as unknown[])[i-1])))
       ||typeof g.phase!=='string'||!['staging','assault'].includes(g.phase)||!object(g.stage)||Object.keys(g.stage).length!==3||!keys(g.stage,['point','activatedAtCore','delayCore'])
@@ -58,7 +58,7 @@ export function validateMechanoidRaids(w:World,version:number=w.schemaVersion,re
   }
   const last=s.last;
   if(last?.mechanoid!==undefined||last?.mechComposition!==undefined){
-    if(version<194||!p||last!.tick<(s.mechanoid?.adoptedAt??0)||last?.mechanoid!==true||!validMechComposition(last.mechComposition,rangedAt!==undefined&&last!.tick>=rangedAt)||last.composition!==undefined||last.originQuestId!==undefined
+    if(version<194||!p||last!.tick<(s.mechanoid?.adoptedAt??0)||last?.mechanoid!==true||!validMechComposition(last.mechComposition,rangedAt!==undefined&&last!.tick>=rangedAt,version)||last.composition!==undefined||last.originQuestId!==undefined
       ||last.reason!=='defended'||last.downed!==0||last.escaped!==0||last.captured!==undefined||last.killed+(last.destroyed277??0)!==last.mechComposition?.roster.length)errors.push('Invalid mechanoid raid outcome.');
   }
   return errors;

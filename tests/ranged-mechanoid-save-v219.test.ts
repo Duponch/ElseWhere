@@ -39,7 +39,7 @@ function camp(){
   expect(validateWorld(w)).toEqual([]);return w;
 }
 function kill(w:World,m:Mechanoid){
-  const r=createMechaMedicalRecord(w.tick,m.mechKind);addResolvedInjury(r,`${m.mechKind}-reactor`,'crack',100000,noDraw);
+  const r=createMechaMedicalRecord(w.tick,m.mechKind);addResolvedInjury(r,`${m.mechKind}-reactor` as import('../src/sim/body-definition.ts').BodyPartId,'crack',100000,noDraw);
   expect(commitMechanoidImpact(w,m,r,{rng:w.rng},w.tick*10)).toBe(true);advanceMechanoidRaid(w);advanceMechanoidCorpses(w);
 }
 function checkpoint(w:World){

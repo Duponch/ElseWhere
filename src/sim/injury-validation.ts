@@ -1,4 +1,5 @@
 import {CATATONIC_MAX_LOCAL,isCatatonicSchema} from './catatonic-state.ts';
+import {mechKindSchema612} from './mech-defenders-612.ts';
 import {STERILIZE_SCHEMA_556} from './animal-sterilize-556.ts';
 import {ANIMAL_FROSTBITE_SCHEMA_536,animalFrostbitePart536} from './animal-frostbite-536.ts';
 import {validAnimalCarcinomaFatal466} from './animal-surgery-466.ts';
@@ -164,4 +165,4 @@ export function validateMedicalRecord(value:unknown,allowGunshot=true,allowBite=
 export const validateScytherMedicalRecord=(value:unknown,version=194):string|null=>
   validateMedicalRecord(value,true,true,false,false,false,false,false,false,true,true,false,version,false,true);
 export const validateMechanoidMedicalRecord=(value:unknown,version:number,kind:MechanoidKind):string|null=>
-  !isMechanoidKind(kind)||kind==='centipede-burner'&&version<428?'Invalid mechanical body':validateMedicalRecord(value,true,true,false,false,false,false,false,false,true,true,false,version,false,kind);
+  !isMechanoidKind(kind)||version<mechKindSchema612(kind)?'Invalid mechanical body':validateMedicalRecord(value,true,true,false,false,false,false,false,false,true,true,false,version,false,kind);

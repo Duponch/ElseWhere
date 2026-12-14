@@ -37,6 +37,9 @@ import { LAY_DOWN_OVERRIDE_CORE_467 } from '../../sim/map-need-cadence-467.ts';
 import { STRUCTURE_DEFINITIONS } from '../../sim/definitions.ts';
 import { ITEM_DEFINITIONS } from '../../sim/items.ts';
 import { CLOSE_RADIUS, CLOSE_TRIES, DISTANT_TRIES } from '../../sim/raid-trash-581.ts';
+import { HEAVY_CHARGE_BLASTER_PROFILE_612, MECH_MINIGUN_PROFILE_612, THUMP_CANNON_PROFILE_612, THUMP_EXPLOSION_612 } from '../../sim/mechanoid-ranged-profile.ts';
+import { CENTIPEDE_BLASTER_612, CENTIPEDE_GUNNER_612, TERMITE_612 } from '../../sim/mech-defenders-612.ts';
+import { MECH_BUTCHER_PRODUCTS } from '../../sim/corpse-market-value.ts';
 
 const itemLabel = (id: string): string => (ITEM_DEFINITIONS as Readonly<Record<string, { label: string }>>)[id]?.label ?? id;
 const CORE_DAY = 60000, CORE_HOUR = CORE_DAY / 24;
@@ -149,7 +152,7 @@ export const RULES_RANGED_WEAPONS = RANGED;
 export const COMBAT_DOMAIN: RuleDomain = {
   id: K, label: 'Combat', coverage: 'partial',
   missing: ['Couverture et angle de tir en détail', 'Pièges, tir des tourelles et mortiers', 'Outils de mêlée de chaque arme', 'Choix des cibles et des positions de tir en détail'],
-  summary: 'Tir, mêlée, armures et dégâts ; saccage des pillards, évitement des tourelles, ce que lâchent les blessés et les morts.',
+  summary: 'Tir, mêlée, armures et dégâts ; saccage des pillards, évitement des tourelles, mille-pattes et termite, ce que lâchent les blessés et les morts.',
   rules: [
     rule(K, {
       id: 'tir', title: 'Précision du tir',
@@ -232,6 +235,39 @@ export const COMBAT_DOMAIN: RuleDomain = {
       sources: [sim('cast-position-avoid-586.ts', 'readsTurretAvoidance586'), sim('cast-position-avoid-586.ts', 'raidExitAvoidsTurrets586')],
       fidelity: 'core', fidelityNote: 'AvoidGrid du jeu de base : assauts intelligents depuis le schéma 477, révoltes depuis le schéma 544, position de tir de tout humain hostile et départ des raids ordinaires depuis le schéma 586.',
       notes: ['docs/development/tourelles-evitement-586-20261212.md', 'docs/development/codex-import45-20261203.md', 'docs/development/codex-import62-20261205.md'], related: ['saccage', 'tir', 'conteur.raids'],
+    }),
+    rule(K, {
+      id: 'mecanoides-lourds', title: 'Mille-pattes et termite',
+      text: 'Le mille-pattes blaster tire des rafales de {blasterShots} décharges de {blasterDamage} dégâts à {blasterRange} cases, après {blasterWarmup} s de visée, avec {gap} tics entre deux décharges, puis recharge {blasterCooldown} s. Le mille-pattes mitrailleur tire des rafales de {gunnerShots} balles de {gunnerDamage} dégâts à {gunnerRange} cases, après {gunnerWarmup} s de visée, puis recharge {gunnerCooldown} s. Une rafale s’arrête dès que la cible meurt ou sort de la ligne de tir, et le reste est perdu si le tireur est étourdi. La termite tire un obus de percussion ({thumpDamage} dégâts dans un rayon de {thumpRadius} cases, après {thumpWarmup} s de visée) qui frappe les bâtiments infranchissables {impassable} fois plus fort, les autres bâtiments {passable} fois et les plantes {plant} fois ; il écrase les chairs. Les trois sortent dans les raids mécanoïdes (groupes « tous », « mille-pattes » et « percée » du jeu de base, une termite n’étant tirée qu’au groupe « percée ») et parmi les défenseurs d’un fragment de vaisseau tombé ; leur carcasse se démonte en {steel} acier et {plasteel} plastacier.',
+      values: [
+        code('blasterShots', 'Décharges d’une rafale du blaster', HEAVY_CHARGE_BLASTER_PROFILE_612.burst!.shots, sim('mechanoid-ranged-profile.ts', 'HEAVY_CHARGE_BLASTER_PROFILE_612')),
+        code('blasterDamage', 'Dégâts d’une décharge', HEAVY_CHARGE_BLASTER_PROFILE_612.damage, sim('mechanoid-ranged-profile.ts', 'HEAVY_CHARGE_BLASTER_PROFILE_612')),
+        code('blasterRange', 'Portée du blaster', HEAVY_CHARGE_BLASTER_PROFILE_612.range, sim('mechanoid-ranged-profile.ts', 'HEAVY_CHARGE_BLASTER_PROFILE_612'), 'cases'),
+        code('blasterWarmup', 'Visée du blaster', HEAVY_CHARGE_BLASTER_PROFILE_612.warmupCoreTicks / 60, sim('mechanoid-ranged-profile.ts', 'HEAVY_CHARGE_BLASTER_PROFILE_612'), 's'),
+        code('blasterCooldown', 'Recharge du blaster', HEAVY_CHARGE_BLASTER_PROFILE_612.cooldownCoreTicks / 60, sim('mechanoid-ranged-profile.ts', 'HEAVY_CHARGE_BLASTER_PROFILE_612'), 's'),
+        code('gap', 'Tics entre deux tirs d’une rafale', HEAVY_CHARGE_BLASTER_PROFILE_612.burst!.ticksBetween, sim('mechanoid-ranged-profile.ts', 'HEAVY_CHARGE_BLASTER_PROFILE_612'), 'tics'),
+        code('gunnerShots', 'Balles d’une rafale du mitrailleur', MECH_MINIGUN_PROFILE_612.burst!.shots, sim('mechanoid-ranged-profile.ts', 'MECH_MINIGUN_PROFILE_612')),
+        code('gunnerDamage', 'Dégâts d’une balle', MECH_MINIGUN_PROFILE_612.damage, sim('mechanoid-ranged-profile.ts', 'MECH_MINIGUN_PROFILE_612')),
+        code('gunnerRange', 'Portée du mitrailleur', MECH_MINIGUN_PROFILE_612.range, sim('mechanoid-ranged-profile.ts', 'MECH_MINIGUN_PROFILE_612'), 'cases'),
+        code('gunnerWarmup', 'Visée du mitrailleur', MECH_MINIGUN_PROFILE_612.warmupCoreTicks / 60, sim('mechanoid-ranged-profile.ts', 'MECH_MINIGUN_PROFILE_612'), 's'),
+        code('gunnerCooldown', 'Recharge du mitrailleur', MECH_MINIGUN_PROFILE_612.cooldownCoreTicks / 60, sim('mechanoid-ranged-profile.ts', 'MECH_MINIGUN_PROFILE_612'), 's'),
+        code('thumpDamage', 'Dégâts de l’obus de percussion', THUMP_EXPLOSION_612.damage, sim('mechanoid-ranged-profile.ts', 'THUMP_EXPLOSION_612')),
+        code('thumpRadius', 'Rayon de l’explosion', THUMP_EXPLOSION_612.radius, sim('mechanoid-ranged-profile.ts', 'THUMP_EXPLOSION_612'), 'cases'),
+        code('thumpWarmup', 'Visée de la termite', THUMP_CANNON_PROFILE_612.warmupCoreTicks / 60, sim('mechanoid-ranged-profile.ts', 'THUMP_CANNON_PROFILE_612'), 's'),
+        code('impassable', 'Facteur contre un bâtiment infranchissable', THUMP_EXPLOSION_612.buildingImpassable, sim('mechanoid-ranged-profile.ts', 'THUMP_EXPLOSION_612')),
+        code('passable', 'Facteur contre un autre bâtiment', THUMP_EXPLOSION_612.buildingPassable, sim('mechanoid-ranged-profile.ts', 'THUMP_EXPLOSION_612')),
+        code('plant', 'Facteur contre une plante', THUMP_EXPLOSION_612.plant, sim('mechanoid-ranged-profile.ts', 'THUMP_EXPLOSION_612')),
+        code('steel', 'Acier d’une carcasse', MECH_BUTCHER_PRODUCTS.termite[0]!.count, sim('corpse-market-value.ts', 'MECH_BUTCHER_PRODUCTS')),
+        code('plasteel', 'Plastacier d’une carcasse', MECH_BUTCHER_PRODUCTS.termite[1]!.count, sim('corpse-market-value.ts', 'MECH_BUTCHER_PRODUCTS')),
+      ],
+      tables: [
+        table('mecanoides-lourds', 'Mécanoïdes lourds', ['Mécanoïde', 'Vitesse', 'Taille', 'Armure tranchante', 'Armure contondante', 'Puissance de combat'],
+          ([CENTIPEDE_BLASTER_612, CENTIPEDE_GUNNER_612, TERMITE_612] as const).map(def => [def.label, def.moveSpeed, def.bodySize, def.armor.sharp, def.armor.blunt, def.combatPower]),
+          sim('mech-defenders-612.ts', 'TERMITE_612')),
+      ],
+      sources: [sim('mechanoid-ranged.ts', 'advanceMechanoidBurst612'), sim('bomb-system.ts', 'startThumpExplosion612'), sim('mechanoid-raid-composition.ts', 'MECH_GROUPS_612')],
+      fidelity: 'core', fidelityNote: 'Races, armes et groupes du jeu de base depuis le schéma 612. La stratégie de percée (la termite qui creuse un passage dans les murs) n’existe pas : une termite tirée suit l’assaut ordinaire et ne vise que les personnes.',
+      notes: ['docs/development/mecanoides-defenseurs-612-20261214.md'], related: ['tir', 'armure', 'conteur.raids', 'conteur.fragments'],
     }),
     rule(K, {
       id: 'lacher', title: 'Ce que lâche une personne à terre ou morte',

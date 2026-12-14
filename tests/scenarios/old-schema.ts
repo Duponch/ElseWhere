@@ -339,6 +339,15 @@ function strip(value:unknown,version:number):void {
       }
     }
   }
+  // Schema 612 (mech-defenders-612): the centipede blaster, centipede gunner
+  // and termite, their corpses, shots, thump explosions and burst stances.
+  if(version<612){
+    const added=['centipede-blaster','centipede-gunner','termite'],guns=['heavy-charge-blaster','mech-minigun','thump-cannon'];
+    if(Array.isArray(o.mechanoids))o.mechanoids=(o.mechanoids as {mechKind?:unknown}[]).filter(m=>!added.includes(String(m?.mechKind)));
+    if(Array.isArray(o.projectiles))o.projectiles=(o.projectiles as {weaponItem?:unknown}[]).filter(p=>!guns.includes(String(p?.weaponItem)));
+    if(Array.isArray(o.bombWaves)&&(o.bombWaves as {thump612?:unknown}[]).some(w=>w?.thump612)){o.bombWaves=(o.bombWaves as {thump612?:unknown}[]).filter(w=>!w?.thump612);if(!(o.bombWaves as unknown[]).length)delete o.bombWaves;}
+    if(Array.isArray(o.piles))o.piles=(o.piles as {item?:unknown}[]).filter(p=>!added.some(kind=>p?.item===`${kind}-corpse`));
+  }
   // Schema 610 (prison-thoughts-610): RescuedMeByOfferingHelp, then the escape, imprisonment and rescue moods.
   if(version<610&&typeof o.rng==='number'&&Array.isArray(o.memories))o.memories=(o.memories as {kind?:unknown}[]).filter(m=>m?.kind!=='rescued-me-offering-help');
   if(version<610&&Array.isArray(o.roomMemories)){o.roomMemories=(o.roomMemories as {kind?:unknown}[]).filter(m=>m?.kind!=='colony-prisoner-escaped'&&m?.kind!=='was-imprisoned'&&m?.kind!=='rescued');if(!(o.roomMemories as unknown[]).length)delete o.roomMemories;}

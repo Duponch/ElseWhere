@@ -129,13 +129,15 @@ function calculateMechanical(readPart:(id:BodyPartId)=>number,kind:MechanoidKind
   const part=(suffix:string)=>readPart(`${kind}-${suffix}` as BodyPartId);
   const round=capacityRounded;
   const bloodPumping=round(part('reactor'));
-  const bloodFiltration=round((part('left-fluid-reprocessor')+part('right-fluid-reprocessor'))/2);
-  const breathing=kind==='centipede-burner'?1:round(part('neck'));
+  // Schema 612 MechanicalTermite: one BloodFiltrationSource, no neck.
+  const termite=kind==='termite';
+  const bloodFiltration=round(termite?part('fluid-reprocessor'):(part('left-fluid-reprocessor')+part('right-fluid-reprocessor'))/2);
+  const breathing=kind==='centipede-burner'||termite?1:round(part('neck'));
   const consciousness=round(Math.min(consciousnessMax,part('brain')*(.8+.2*Math.min(bloodPumping,1))*(.8+.2*Math.min(breathing,1))*(.9+.1*Math.min(bloodFiltration,1))));
   const canBeAwake=consciousness>=.3;
   let arms=0,legs=0,functionalLegs=0;
-  if(kind==='centipede-burner'){
-    for(const suffix of ['thorax','ring-2','ring-3','ring-4','ring-5','ring-6']){const ring=part(suffix);arms+=ring;legs+=ring;if(ring>0)functionalLegs++;}
+  if(kind==='centipede-burner'||termite){
+    for(const suffix of termite?['thorax','ring-2','ring-3']:['thorax','ring-2','ring-3','ring-4','ring-5','ring-6']){const ring=part(suffix);arms+=ring;legs+=ring;if(ring>0)functionalLegs++;}
   }else if(kind==='pikeman'){
     arms=2*part('thorax');
     for(const side of ['left','right'] as const)for(const end of ['front','rear'] as const){
@@ -146,9 +148,11 @@ function calculateMechanical(readPart:(id:BodyPartId)=>number,kind:MechanoidKind
     arms+=part(`${side}-shoulder`)*part(`${side}-arm`)*part(`${side}-hand`)*(.2+.8*fingers);
     const leg=part(`${side}-leg`)*part(`${side}-foot`);legs+=leg;if(leg>0)functionalLegs++;
   }
-  const moving=canBeAwake&&functionalLegs>=(kind==='centipede-burner'?3:kind==='pikeman'?2:1)?round(legs/(kind==='centipede-burner'?6:kind==='pikeman'?4:2)*(.8+.2*breathing)*(.8+.2*bloodPumping)*Math.min(consciousness,1)):0;
+  // Core CalculateLimbEfficiency: no movement under half (0.4999) of the
+  // MovingLimbCore parts functional, i.e. 3 of 6 rings, 2 of 3 termite rings.
+  const moving=canBeAwake&&functionalLegs>=(kind==='centipede-burner'?3:kind==='pikeman'||termite?2:1)?round(legs/(kind==='centipede-burner'?6:termite?3:kind==='pikeman'?4:2)*(.8+.2*breathing)*(.8+.2*bloodPumping)*Math.min(consciousness,1)):0;
   const bestPair=(a:string,b:string)=>round(.75*Math.max(part(a),part(b))+.25*Math.min(part(a),part(b)));
-  const capacities=Object.freeze({consciousness,moving,manipulation:canBeAwake?round(arms/(kind==='centipede-burner'?6:2)*consciousness):0,
+  const capacities=Object.freeze({consciousness,moving,manipulation:canBeAwake?round(arms/(kind==='centipede-burner'?6:termite?3:2)*consciousness):0,
     sight:bestPair('left-sight-sensor','right-sight-sensor'),hearing:bestPair('left-hearing-sensor','right-hearing-sensor'),
     talking:0,eating:0,breathing,bloodPumping,bloodFiltration,digestion:1});
   return Object.freeze({capacities,canBeAwake,movingCapable:moving>.15,painShock:false,

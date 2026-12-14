@@ -1,4 +1,5 @@
 import {CENTIPEDE_BODY_428,CENTIPEDE_BURNER_428} from './centipede-burner-428.ts';
+import {TERMITE_BODY_612,TERMITE_612} from './mech-defenders-612.ts';
 import type { BodyPart,LancerPartId,PikemanPartId,ScytherPartId } from './body-definition.ts';
 import { compileBodyModel } from './body-model-compiler.ts';
 import { SCYTHER_DEFINITION,LANCER_DEFINITION,PIKEMAN_DEFINITION,type MechanoidKind } from './mechanoid-definition.ts';
@@ -96,5 +97,9 @@ export const PIKEMAN_BODY=pikemanBody();
 export const PIKEMAN_MODEL=compileBodyModel('pikeman',PIKEMAN_DEFINITION.healthScale,PIKEMAN_BODY);
 export const PIKEMAN_PART_IDS:readonly PikemanPartId[]=Object.freeze(PIKEMAN_BODY.map(p=>p.id as PikemanPartId));
 export const CENTIPEDE_MODEL_428=compileBodyModel('centipede-burner',CENTIPEDE_BURNER_428.healthScale,CENTIPEDE_BODY_428);
-const MODELS=Object.freeze({scyther:SCYTHER_MODEL,lancer:LANCER_MODEL,pikeman:PIKEMAN_MODEL,'centipede-burner':CENTIPEDE_MODEL_428});
+export const TERMITE_MODEL_612=compileBodyModel('termite',TERMITE_612.healthScale,TERMITE_BODY_612);
+/** The three centipedes share Core's MechanicalCentipede BodyDef, hence one
+ * compiled model (its part IDs keep their historical burner prefix). */
+const MODELS=Object.freeze({scyther:SCYTHER_MODEL,lancer:LANCER_MODEL,pikeman:PIKEMAN_MODEL,'centipede-burner':CENTIPEDE_MODEL_428,
+  'centipede-blaster':CENTIPEDE_MODEL_428,'centipede-gunner':CENTIPEDE_MODEL_428,termite:TERMITE_MODEL_612});
 export const mechanoidBodyModel=(kind:MechanoidKind)=>MODELS[kind];

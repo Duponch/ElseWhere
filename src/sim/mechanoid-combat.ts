@@ -1,4 +1,5 @@
 import {withinCrashedShipDuty462} from './crashed-ship-mechs-462.ts';
+import {isHeavyMech612} from './mech-defenders-612.ts';
 import {recoverWaterSpawnOnPath484} from './water-spawn-recovery-484.ts';
 import {advanceMechPsychic417} from './psychic-lance-targets-417.ts';
 import {shiftActorPath297} from './actor-path-source-297.ts';
@@ -54,9 +55,14 @@ export function mechanoidCombatBatch(w:World,getBlocked:NavigationGrid=()=>block
 export const readMechRaid=mechanicalDuty256;
 export function mechanoidMeleeTools(m:Mechanoid):MeleeTool[] {
   const tools:MeleeTool[]=[];
-  if(m.mechKind==='centipede-burner'){
+  if(isHeavyMech612(m.mechKind)){
     tools.push({id:'head',damage:17,kind:'blunt',penetration:.255,cooldownCore:156,weight:17*1.255/2.6*.2});
-    if(mechaAssessment(m).capacities.manipulation>0)tools.push({id:'barrel',damage:11.7,kind:'blunt',penetration:.1755,cooldownCore:156,weight:11.7*1.1755/2.6});
+    // Gun_ChargeBlasterHeavy, Gun_Minigun and Gun_InfernoCannon: barrel 11.7
+    // Blunt; Gun_ThumpCannon: barrel 9 Blunt and Poke (schema 612).
+    if(mechaAssessment(m).capacities.manipulation>0){
+      if(m.mechKind==='termite')for(const [id,kind] of [['barrel','blunt'],['barrel-poke','poke']] as const)tools.push({id,damage:9,kind,penetration:.135,cooldownCore:156,weight:9*1.135/2.6});
+      else tools.push({id:'barrel',damage:11.7,kind:'blunt',penetration:.1755,cooldownCore:156,weight:11.7*1.1755/2.6});
+    }
     return rankMeleeTools(tools);
   }
   if(m.mechKind!=='scyther'){

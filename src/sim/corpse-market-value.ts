@@ -45,10 +45,13 @@ export const MEAT_MARKET_VALUES:Readonly<Partial<Record<ItemId,number>>>=Object.
 /** Human: LeatherAmount 75, baseBodySize 1, Leather_Human. */
 export const HUMAN_CORPSE_RACE=Object.freeze({bodySize:1,leatherAmount:75,meatItem:'human-meat' as const,leatherItem:'humanleather' as const});
 /** The butcherProducts of Core's mechanoid races: the walkers (lancer, scyther,
- * pikeman) and the centipedes. */
+ * pikeman), the centipedes and the termite. */
 export const MECH_BUTCHER_PRODUCTS:Readonly<Record<MechanoidKind,readonly {readonly item:ItemId;readonly count:number}[]>>=Object.freeze({
  lancer:[{item:'steel',count:15}],scyther:[{item:'steel',count:15}],pikeman:[{item:'steel',count:15}],
  'centipede-burner':[{item:'steel',count:30},{item:'plasteel',count:10}],
+ // Schema 612: MechCentipede and Mech_Termite, Steel 30 and Plasteel 10.
+ 'centipede-blaster':[{item:'steel',count:30},{item:'plasteel',count:10}],'centipede-gunner':[{item:'steel',count:30},{item:'plasteel',count:10}],
+ termite:[{item:'steel',count:30},{item:'plasteel',count:10}],
 });
 
 const itemValue=(item:ItemId):number=>tradeCatalogueEntry(item,SCHEMA_VERSION)?.baseMarketValue

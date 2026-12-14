@@ -24,6 +24,9 @@ const HEALTHY_MECHANICAL=Object.freeze({
   lancer:assessBody(HEALTHY_BODY_INPUT,mechanoidBodyModel('lancer')),
   'centipede-burner':assessBody(HEALTHY_BODY_INPUT,mechanoidBodyModel('centipede-burner')),
   pikeman:assessBody(HEALTHY_BODY_INPUT,mechanoidBodyModel('pikeman')),
+  'centipede-blaster':assessBody(HEALTHY_BODY_INPUT,mechanoidBodyModel('centipede-blaster')),
+  'centipede-gunner':assessBody(HEALTHY_BODY_INPUT,mechanoidBodyModel('centipede-gunner')),
+  termite:assessBody(HEALTHY_BODY_INPUT,mechanoidBodyModel('termite')),
 });
 function ownerModel(owner:MechanicalBody){
   if(!isMechanoidKind(owner.mechKind)||owner.health&&owner.health.body!==owner.mechKind)throw Error('Mechanical owner and medical body disagree.');

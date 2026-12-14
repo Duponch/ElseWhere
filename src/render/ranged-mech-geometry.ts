@@ -50,7 +50,38 @@ export const PIKEMAN_VISUAL_PARTS:readonly ScytherVisualPart[]=Object.freeze([
   })),
 ]);
 
+/** Schema 612 centipede variants: the low chassis keeps its twenty boxes and
+ * only the two gun boxes change (twin charge barrels, a rotary minigun). */
+const centipedeVariant=(gun:readonly ScytherVisualPart[]):readonly ScytherVisualPart[]=>Object.freeze([...PIKEMAN_VISUAL_PARTS.slice(0,6),...gun,...PIKEMAN_VISUAL_PARTS.slice(8)]);
+export const CENTIPEDE_BLASTER_VISUAL_PARTS=centipedeVariant([
+  {part:'torso',bone:0,size:[.08,.09,.97],center:[-.065,.93,.69],pivot:[0,0,0],color:cannon},
+  {part:'torso',bone:0,size:[.08,.09,.97],center:[.065,.93,.69],pivot:[0,0,0],color:cannon},
+]);
+export const CENTIPEDE_GUNNER_VISUAL_PARTS=centipedeVariant([
+  {part:'torso',bone:0,size:[.24,.22,.52],center:[0,.92,.52],pivot:[0,0,0],color:joint},
+  {part:'torso',bone:0,size:[.15,.15,.50],center:[0,.92,1.02],pivot:[0,0,0],color:cannon},
+]);
+/** Original small three-ring digger with a dorsal thump cannon; sixteen
+ * boxes. Front legs belong to the second ring, rear legs to the third. */
+export const TERMITE_VISUAL_PARTS:readonly ScytherVisualPart[]=Object.freeze([
+  {part:'torso',bone:0,size:[.62,.30,.48],center:[0,.55,.18],pivot:[0,0,0],color:shell},
+  {part:'head',bone:5,size:[.40,.24,.30],center:[0,.58,.55],pivot:[0,.55,.40],color:shell},
+  {part:'left-eye',bone:5,size:[.05,.045,.025],center:[-.10,.62,.712],pivot:[0,.55,.40],color:sensor},
+  {part:'right-eye',bone:5,size:[.05,.045,.025],center:[.10,.62,.712],pivot:[0,.55,.40],color:sensor},
+  {part:'ring-2',bone:0,size:[.66,.32,.40],center:[0,.57,-.24],pivot:[0,0,0],color:joint},
+  {part:'ring-3',bone:0,size:[.54,.27,.36],center:[0,.50,-.60],pivot:[0,0,0],color:shell},
+  {part:'torso',bone:0,size:[.18,.18,.66],center:[0,.84,.28],pivot:[0,0,0],color:cannon},
+  {part:'torso',bone:0,size:[.27,.27,.10],center:[0,.84,.64],pivot:[0,0,0],color:joint},
+  ...(['front','rear'] as const).flatMap(end=>([-1,1] as const).flatMap(side=>{
+    const z=end==='front'?-.10:-.48,bone=end==='front'?(side===-1?3:4):(side===-1?6:7),pivot:Point=[side*.32,.50,z],ring=end==='front'?'ring-2':'ring-3';
+    return [
+      {part:ring,bone,size:[.12,.40,.14],center:[side*.42,.32,z],pivot,color:shell},
+      {part:ring,bone,size:[.22,.10,.22],center:[side*.46,.06,z+.03],pivot,color:joint},
+    ] satisfies ScytherVisualPart[];
+  })),
+]);
 export function rangedMechGeometry(kind:Exclude<MechanoidKind,'scyther'>,capacity:number,partIndex:(id:string)=>number) {
-  const parts=kind==='lancer'?LANCER_VISUAL_PARTS:PIKEMAN_VISUAL_PARTS;
+  const parts=kind==='lancer'?LANCER_VISUAL_PARTS:kind==='centipede-blaster'?CENTIPEDE_BLASTER_VISUAL_PARTS:kind==='centipede-gunner'?CENTIPEDE_GUNNER_VISUAL_PARTS
+    :kind==='termite'?TERMITE_VISUAL_PARTS:PIKEMAN_VISUAL_PARTS;
   return mechanicalGeometry(currentAssetSet()==='new'?newMechParts(parts):parts,capacity,partIndex);
 }

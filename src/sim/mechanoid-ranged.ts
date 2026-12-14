@@ -14,7 +14,10 @@ import { blockedCells,canStep,canStopAt,routeToCell } from './pathfinding.ts';
 import { distanceSquared } from './affiliation.ts';
 import { mechaAssessment,type MechanicalBody } from './mechanoid-health.ts';
 import { mechanoidGunId,mechanoidRangedProfile } from './mechanoid-ranged-profile.ts';
-import { cancelMechanoidRanged } from './mechanoid-ranged-state.ts';
+import { cancelMechanoidRanged,type MechanoidRangedStance } from './mechanoid-ranged-state.ts';
+import { THUMP_EXPLOSION_612 } from './mechanoid-ranged-profile.ts';
+import { burstNextShotDelay340 } from './blowback-340.ts';
+import { mechKindSchema612 } from './mech-defenders-612.ts';
 import { cancelMelee } from './melee-state.ts';
 import { empMechanoidActive } from './emp-state.ts';
 import { shootingAccuracy } from './ranged-statistics.ts';
@@ -55,7 +58,7 @@ export function mechanoidGunAvailable(w:World,m:Mechanoid,core:number,q:Mechanoi
 export function planMechanoidShot(w:World,m:Mechanoid,key:LivingTargetKey,q:MechanoidRangedQueries,
   stage:'admission'|'warmup'|'emission',core=isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):w.tick*10) {
   const profile=mechanoidRangedProfile(m.mechKind),target=combatTargetByKey(w,key);
-  if(m.mechKind==='centipede-burner'&&w.schemaVersion<428||!profile||!target||!mechanoidEnemy(w,m,target)||distanceSquared(m,target)>72**2)return {reason:'Cible mécanique absente ou invalide.'} as const;
+  if(Number(w.schemaVersion)<mechKindSchema612(m.mechKind)||!profile||!target||!mechanoidEnemy(w,m,target)||distanceSquared(m,target)>72**2)return {reason:'Cible mécanique absente ou invalide.'} as const;
   if(stage!=='warmup'&&!mechanoidGunAvailable(w,m,core,q))return {reason:'Canon mécanique indisponible.'} as const;
   if(m.mechKind==='centipede-burner'&&m.psychicBerserk417===undefined&&stage==='admission'&&(w.mechanoids??[]).some(friend=>friend!==m&&friend.state!=='dead'&&distanceSquared(friend,target)<9))return {reason:'Un alli\u00e9 m\u00e9canique est trop pr\u00e8s de la cible incendiaire.'} as const;
   if(!q.stands()(m))return {reason:'Poste de tir non stable.'} as const;
@@ -163,7 +166,13 @@ export function advanceMechanoidRanged(w:World,m:Mechanoid,core:number,q:Mechano
   if(core<=stance.lastAdvancedAtCore)return;
   if(core!==stance.lastAdvancedAtCore+1)throw new Error('Stale mechanical stance clock');
   stance.lastAdvancedAtCore=core;
-  if(m.stun&&core<m.stun.untilCore||empMechanoidActive(m,core))return;
+  if(m.stun&&core<m.stun.untilCore||empMechanoidActive(m,core)){
+    // Core VerbTick resets a burst while its caster is stunned; the gap
+    // stance itself stays frozen and only runs out afterwards.
+    if(stance.phase==='burst')stance.shotsLeft=0;
+    return;
+  }
+  if(stance.phase==='burst'){advanceMechanoidBurst612(w,m,stance,core,q);return;}
   if(stance.phase==='cooldown'){
     if(--stance.remainingCore>0)return;
     state.stance=null;if(!state.order){delete m.ranged;return;}beginWarmup(w,m,core,q);return;
@@ -175,16 +184,44 @@ export function advanceMechanoidRanged(w:World,m:Mechanoid,core:number,q:Mechano
   if(--stance.remainingCore>0)return;
   const plan=planMechanoidShot(w,m,stance.targetKey,q,'emission',core),profile=mechanoidRangedProfile(m.mechKind)!;
   if(!('reason' in plan)){
-    const {target,line}=plan,c=q.body(m).capacities,cover=shotCover(q.grid(),m,target,combatTargetKey(target));
-    const report=shotAim({distance:line.distance,pawnAccuracy:shootingAccuracy(8,c.sight,c.manipulation).perCell,
-      weaponAccuracy:profile.accuracy,targetSize:combatTargetSize(target,w.schemaVersion),standing:!['sleeping','resting','downed'].includes(target.state),
-      weather:weatherShotFactor(w,m,target),blindSmoke:blindSmokeOnLine402(w,line.from,line.to)},cover.passChance);
-    const random={rng:w.rng},input:BulletEmissionInput={grid:q.grid(),line,origin:{x:m.x+.5,z:m.z+.5},launcherKey:`mech:${m.id}`,equipmentKey:null,
-      target:{key:combatTargetKey(target),cell:target,full:false,canBenefitFromCover:true},aim:report,cover,profile,canHitOtherPawns:true,
-      preventFriendlyFire:false,coverAnchor:key=>q.targets().anchor(key)};
-    const emission=m.mechKind==='centipede-burner'?emitOrdnance402(input,()=>healthRandom(random),m,3.5):emitRevolverBullet(input,()=>healthRandom(random));
-    registerWorldProjectile(w,emission.flight,'normal',{friendlyPawnIds:[],friendlyTargetKeys:(w.mechanoids??[]).filter(friend=>m.psychicBerserk417===undefined&&friend.psychicBerserk417===undefined).map(friend=>`mech:${friend.id}` as const),
-      friendlyFireFactor:friendlyFireFactor(w)},random.rng,core,mechanoidGunId(m.mechKind)!);
+    emitMechanoidShot(w,m,plan.target,plan.line,core,q);
+    // Schema 612 Core Verb.WarmupComplete: a burst weapon keeps BurstShotCount-1
+    // shots; the first gap is one tick shorter (as the human burst, schema 340).
+    if(profile.burst&&profile.burst.shots>1){
+      state.stance={phase:'burst',targetKey:stance.targetKey,startedAtCore:core,lastAdvancedAtCore:core,remainingCore:Math.max(1,burstNextShotDelay340(profile.burst,true)),shotsLeft:profile.burst.shots-1};
+      return;
+    }
   }
   state.stance={phase:'cooldown',targetKey:stance.targetKey,startedAtCore:core,lastAdvancedAtCore:core,remainingCore:profile.cooldownCoreTicks};
+}
+/** One intrinsic shot along a fresh line (Core Verb_LaunchProjectile.TryCastShot). */
+function emitMechanoidShot(w:World,m:Mechanoid,target:LivingTarget,line:Extract<ReturnType<typeof findShotLine>,{ok:true}>,core:number,q:MechanoidRangedQueries):void {
+  const profile=mechanoidRangedProfile(m.mechKind)!,c=q.body(m).capacities,cover=shotCover(q.grid(),m,target,combatTargetKey(target));
+  const report=shotAim({distance:line.distance,pawnAccuracy:shootingAccuracy(8,c.sight,c.manipulation).perCell,
+    weaponAccuracy:profile.accuracy,targetSize:combatTargetSize(target,w.schemaVersion),standing:!['sleeping','resting','downed'].includes(target.state),
+    weather:weatherShotFactor(w,m,target),blindSmoke:blindSmokeOnLine402(w,line.from,line.to)},cover.passChance);
+  const random={rng:w.rng},input:BulletEmissionInput={grid:q.grid(),line,origin:{x:m.x+.5,z:m.z+.5},launcherKey:`mech:${m.id}`,equipmentKey:null,
+    target:{key:combatTargetKey(target),cell:target,full:false,canBenefitFromCover:true},aim:report,cover,profile,canHitOtherPawns:true,
+    preventFriendlyFire:false,coverAnchor:key=>q.targets().anchor(key)};
+  // Explosive shells carry Core's forcedMissRadius (inferno 3.5, thump 1.9).
+  const emission=m.mechKind==='centipede-burner'?emitOrdnance402(input,()=>healthRandom(random),m,3.5)
+    :m.mechKind==='termite'?emitOrdnance402(input,()=>healthRandom(random),m,THUMP_EXPLOSION_612.forcedMissRadius):emitRevolverBullet(input,()=>healthRandom(random));
+  registerWorldProjectile(w,emission.flight,'normal',{friendlyPawnIds:[],friendlyTargetKeys:(w.mechanoids??[]).filter(friend=>m.psychicBerserk417===undefined&&friend.psychicBerserk417===undefined).map(friend=>`mech:${friend.id}` as const),
+    friendlyFireFactor:friendlyFireFactor(w)},random.rng,core,mechanoidGunId(m.mechKind)!);
+}
+/** Schema 612 Core Verb.VerbTick/TryCastNextBurstShot for an intrinsic burst
+ * gun. Order, posture and hostility do not matter; a gone target or a lost
+ * shot line ends the burst with the full weapon cooldown at this tick. */
+function advanceMechanoidBurst612(w:World,m:Mechanoid,stance:Extract<MechanoidRangedStance,{phase:'burst'}>,core:number,q:MechanoidRangedQueries):void {
+  const state=m.ranged!,profile=mechanoidRangedProfile(m.mechKind)!,burst=profile.burst;
+  if(--stance.remainingCore>0)return;
+  if(!burst||stance.shotsLeft<=0){state.stance=null;if(!state.order){delete m.ranged;return;}beginWarmup(w,m,core,q);return;}
+  const target=combatTargetByKey(w,stance.targetKey);
+  const line=target&&target.state!=='dead'&&!('health' in target&&target.health?.death)?findShotLine(q.grid(),m,{cell:target,leans:!isAnimalTarget(target)&&!['downed','resting','sleeping'].includes(target.state)},profile.range):undefined;
+  if(!target||!line?.ok){state.stance={phase:'cooldown',targetKey:stance.targetKey,startedAtCore:core,lastAdvancedAtCore:core,remainingCore:profile.cooldownCoreTicks};return;}
+  emitMechanoidShot(w,m,target,line,core,q);
+  m.heading=Math.atan2(target.x-m.x,target.z-m.z);
+  const left=stance.shotsLeft-1;
+  state.stance=left>0?{phase:'burst',targetKey:stance.targetKey,startedAtCore:core,lastAdvancedAtCore:core,remainingCore:burst.ticksBetween,shotsLeft:left}
+    :{phase:'cooldown',targetKey:stance.targetKey,startedAtCore:core,lastAdvancedAtCore:core,remainingCore:profile.cooldownCoreTicks};
 }

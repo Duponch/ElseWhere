@@ -1,4 +1,5 @@
 import {shipCasketTerminalParticipant277} from './ship-casket-notifications-277.ts';
+import {MECH_THING_DEF_612} from './mech-defenders-612.ts';
 import {journalLetter352,actors352} from './letter-producers-352.ts';
 import {isSchema275OrLater} from './schema-compatibility-257.ts';
 import {isConcurrentRaids341} from './concurrent-raids-341.ts';
@@ -35,7 +36,7 @@ export function chooseMechanoidOpportunity(w:World,points:number,random:{rng:num
   const mech=mechFactionCommonality(points)*(policy.lastFaction==='mechanoid'?.4:1);
   const pirate=policy.lastFaction==='outlaws'?.4:1;
   if(raidRandom(random)*(mech+pirate)>=mech)return undefined;
-  return chooseMechanoidComposition(points,random,w.schemaVersion>=197&&!!policy.ranged);
+  return chooseMechanoidComposition(points,random,w.schemaVersion>=197&&!!policy.ranged,Number(w.schemaVersion));
 }
 function adoptMechanoidRaid(w:World,composition:MechanoidRaidComposition,random:{rng:number},sites=raidEntries(w,random.rng,composition.roster.length),source260?:'camp-pressure',shipReactor275?:ShipReactorRaidSource275,concurrent341=false):MechanoidRaidGroup|null {
   if(shipReactor275&&!validShipReactorRaidSource275(shipReactor275,w,w.tick,'mechanoid'))return null;
@@ -44,7 +45,7 @@ function adoptMechanoidRaid(w:World,composition:MechanoidRaidComposition,random:
   const s=w.raids,count=composition.roster.length,prospective=concurrent341||!!shipReactor275||source260!==undefined&&(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion))))&&tempMapModern261(w),worldFaction259=(Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))?actualMechanicalBirthFaction259(w.worldFactions):undefined;
   if((Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))&&!worldFaction259)return null;
   if(w.schemaVersion<194||!s?.mechanoid||!shipReactor275&&(source260?s.profile!=='camp-pressure-v1':s.profile!=='cassandra-raids-v1')||!Number.isSafeInteger(w.tick*10+14999)||!prospective&&(!!s.active||!!s.mechActive)||!sites||sites.length!==count
-    ||!Number.isSafeInteger(count)||count<1||!validMechanoidComposition(composition,w.schemaVersion>=197&&!!s.mechanoid.ranged)
+    ||!Number.isSafeInteger(count)||count<1||!validMechanoidComposition(composition,w.schemaVersion>=197&&!!s.mechanoid.ranged,Number(w.schemaVersion))
     ||!Number.isSafeInteger(s.serial+1)||!Number.isSafeInteger(w.nextId+count)
     ||(w.mechanoids?.length??0)+w.pawns.length+(w.wildlife?.animals.length??0)+count>w.width*w.height)return null;
   const stands=captureStandability(w),occupied=new Set<number>(),used=new Set<number>();
@@ -96,13 +97,13 @@ export function createWaterRaid481(w:World,composition:MechanoidRaidComposition,
   const calendar=w.raids,stamp=actualMechanicalBirthFaction259(w.worldFactions),count=composition.roster.length;
   const mapUniqueId=calendar?.cassandra?.nativePhoebe382?.mapUniqueId??registeredMapId(w);
   if(w.schemaVersion<DEFERRED_WATER_SCHEMA_481||calendar?.profile!=='cassandra-raids-v1'||!calendar.mechanoid||!stamp||mapUniqueId===undefined||
-    !validMechanoidComposition(composition,!!calendar.mechanoid.ranged)||!Number.isSafeInteger(w.nextId+count)||!Number.isSafeInteger(calendar.serial+1)||
+    !validMechanoidComposition(composition,!!calendar.mechanoid.ranged,Number(w.schemaVersion))||!Number.isSafeInteger(w.nextId+count)||!Number.isSafeInteger(calendar.serial+1)||
     (w.mechanoids?.length??0)+heldWaterOriginals481(w).length+w.pawns.length+(w.wildlife?.animals.length??0)+count>w.width*w.height||
     !concurrent341&&(calendar.active||calendar.mechActive))return null;
   const range=waterRange481(random),water=entry??waterRaidCenter481(w,random);if(!water)return null;
   const id=calendar.serial+1,core=effectiveCore297(w);
   const actors=composition.roster.map((mechKind,index):Mechanoid=>({id:w.nextId+index,mechKind,...water.center,worldFaction259:{...stamp},state:'idle',path:[],heading:0,moveCooldown:0,planCooldown:0}));
-  const thingId=(actor:Mechanoid)=>`${actor.mechKind==='centipede-burner'?'Mech_CentipedeBurner':actor.mechKind==='scyther'?'Mech_Scyther':actor.mechKind==='lancer'?'Mech_Lancer':'Mech_Pikeman'}${actor.id}`;
+  const thingId=(actor:Mechanoid)=>`${MECH_THING_DEF_612[actor.mechKind]}${actor.id}`;
   const partition=partitionWaterSpawns481(actors,water.waterCells,range,thingId);if(!partition)return null;
   const group:MechanoidRaidGroup={id,startedAt:w.tick,phase:'assault',members:actors.map(a=>a.id),lost:[],
     stage:{point:water.center,activatedAtCore:w.tick*10,delayCore:0},composition:{budget:composition.budget,roster:[...composition.roster]},
@@ -126,14 +127,14 @@ export function createWaterRaid481(w:World,composition:MechanoidRaidComposition,
 }
 export function createShipReactorMechanoidRaid275(w:World,points:number,random:{rng:number},source:ShipReactorRaidSource275):MechanoidRaidGroup|null {
  if(!isSchema275OrLater(w.schemaVersion)||!w.raids?.mechanoid)return null;
- const composition=chooseMechanoidComposition(points,random,!!w.raids.mechanoid.ranged);if(!composition)return null;
+ const composition=chooseMechanoidComposition(points,random,!!w.raids.mechanoid.ranged,Number(w.schemaVersion));if(!composition)return null;
  return adoptMechanoidRaid(w,composition,random,undefined,undefined,source);
 }
 /** Forced actual player-Camp entry; no faction ticket, age gate or agenda RNG. */
 export function createCampPressureMechanoidRaid260(w:World,points:number,random:{rng:number}):MechanoidRaidGroup|null {
  const root=registeredCampaign(w),mapId=registeredMapId(w),site=root.worldMaps?.sites.find(s=>s.id===mapId),factions=root.worldFactions;
  if((Number(w.schemaVersion)!==260&&(Number(w.schemaVersion)!==261&&(Number(w.schemaVersion)!==262&&!isSchema263OrLater(Number(w.schemaVersion)))))||!(site?.kind==='camp'||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion))))&&site?.kind==='battlefield'&&site.battlefield261?.factionId===null)||!site.campPressure||!factions?.factions.some(f=>f.id===factions.playerFactionId&&(f.def==='PlayerColony'||f.def==='PlayerTribe'))||!factions.factions.some(f=>f.def==='Mechanoid')||w.raids?.profile!=='camp-pressure-v1'||!w.raids.mechanoid||!((Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion))))&&tempMapModern261(w))&&(!!w.raids.active||!!w.raids.mechActive))return null;
- const draft={rng:random.rng},composition=chooseMechanoidComposition(points,draft,!!w.raids.mechanoid.ranged);if(!composition)return null;
+ const draft={rng:random.rng},composition=chooseMechanoidComposition(points,draft,!!w.raids.mechanoid.ranged,Number(w.schemaVersion));if(!composition)return null;
  const result=adoptMechanoidRaid(w,composition,draft,undefined,'camp-pressure');if(result)random.rng=draft.rng;return result;
 }
 /** The ordinary agenda has already consumed its opportunity before this call. */

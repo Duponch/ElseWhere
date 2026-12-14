@@ -139,7 +139,7 @@ function start(w:World,kind:'human'|'mechanoid'){
  expect(validateWorld(w)).toEqual([]);return reactor.id;
 }
 function kill(w:World,m:Mechanoid){
- const medical=createMechaMedicalRecord(w.tick,m.mechKind);addResolvedInjury(medical,`${m.mechKind}-reactor`,'crack',100000,()=>{throw Error('No biological mechanical draw');});
+ const medical=createMechaMedicalRecord(w.tick,m.mechKind);addResolvedInjury(medical,`${m.mechKind}-reactor` as import('../src/sim/body-definition.ts').BodyPartId,'crack',100000,()=>{throw Error('No biological mechanical draw');});
  expect(commitMechanoidImpact(w,m,medical,{rng:w.rng},w.tick*10)).toBe(true);advanceMechanoidRaid(w);advanceMechanoidCorpses(w);
 }
 

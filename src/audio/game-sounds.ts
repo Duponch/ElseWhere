@@ -231,6 +231,7 @@ const SHOTS: Readonly<Record<string, { kind: string; pitch?: number }>> = {
   'heavy-smg': { kind: 'weapon.shot-auto' }, lmg: { kind: 'weapon.shot-auto', pitch: 0.92 },
   'short-bow': { kind: 'weapon.shot-bow', pitch: 1.08 }, 'recurve-bow': { kind: 'weapon.shot-bow' }, greatbow: { kind: 'weapon.shot-bow', pitch: 0.86 },
   'emp-launcher': { kind: 'weapon.shot-launcher' }, 'lancer-gun': { kind: 'weapon.shot-charge' }, 'pikeman-gun': { kind: 'weapon.shot-needle' },
+  'heavy-charge-blaster': { kind: 'weapon.shot-charge', pitch: 0.9 }, 'mech-minigun': { kind: 'weapon.shot-auto', pitch: 0.96 }, 'thump-cannon': { kind: 'weapon.shot-launcher', pitch: 0.8 },
 };
 export function shotCue(weaponItem: string | undefined): { kind: string; pitch?: number } {
   return (weaponItem && SHOTS[weaponItem]) || { kind: 'weapon.gunshot' };

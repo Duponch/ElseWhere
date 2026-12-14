@@ -1,4 +1,5 @@
 import {METAL_FLAK_HELMET_ITEM_DEFINITIONS_503} from './metal-flak-helmet-503.ts';
+import {MECH_CORPSE_ITEMS_612,isMechCorpseItem612} from './mech-defenders-612.ts';
 import {METAL_KNIFE_ITEM_DEFINITIONS_502} from './metal-knife-content-502.ts';
 import {UTILITY_ITEMS_416,UTILITY_APPAREL_416,type UtilityApparel416} from './utility-apparel-content-416.ts';
 import {NEOLITHIC_WEAPONS_403,neolithicWeapon403,type NeolithicWeapon403} from './neolithic-weapons-403.ts';
@@ -34,7 +35,8 @@ import { ANIMAL_PRODUCT_ITEM_DEFINITIONS } from './animal-product-items.ts';
 
 /** Prospective V219 carcasses; historical bills and filters do not adopt them. */
 export const V219_ITEM_IDS=['lancer-corpse','pikeman-corpse'] as const;
-export const MECH_CORPSE_ITEMS=['scyther-corpse',...V219_ITEM_IDS,'centipede-burner-corpse'] as const;
+export const MECH_CORPSE_ITEMS=['scyther-corpse',...V219_ITEM_IDS,'centipede-burner-corpse',...MECH_CORPSE_ITEMS_612] as const;
+export {isMechCorpseItem612};
 export type MechCorpseItem=typeof MECH_CORPSE_ITEMS[number];
 
 /** Runtime content, not an exhaustive reference catalogue. Values and unresolved
@@ -92,6 +94,9 @@ export const ITEM_DEFINITIONS = Object.freeze({
   'unfinished-jacket':Object.freeze({label:'Blouson inachevé',kind:'unfinished',stackLimit:1,nutrition:0,maxIngest:0,color:0xd8c8a2}),
   ...ANIMAL_PRODUCT_ITEM_DEFINITIONS,
   'centipede-burner-corpse':Object.freeze({label:'Carcasse de mille-pattes incendiaire',kind:'mech-corpse',stackLimit:1,nutrition:0,maxIngest:0,color:0x9a967e}),
+  'centipede-blaster-corpse':Object.freeze({label:'Carcasse de mille-pattes blaster',kind:'mech-corpse',stackLimit:1,nutrition:0,maxIngest:0,color:0x969a84}),
+  'centipede-gunner-corpse':Object.freeze({label:'Carcasse de mille-pattes mitrailleur',kind:'mech-corpse',stackLimit:1,nutrition:0,maxIngest:0,color:0x8f9380}),
+  'termite-corpse':Object.freeze({label:'Carcasse de termite',kind:'mech-corpse',stackLimit:1,nutrition:0,maxIngest:0,color:0x9c9482}),
   'scyther-corpse':Object.freeze({label:'Carcasse de Scyther',kind:'mech-corpse',stackLimit:1,nutrition:0,maxIngest:0,color:0x93a4a5}),
   'lancer-corpse':Object.freeze({label:'Carcasse de Lancier',kind:'mech-corpse',stackLimit:1,nutrition:0,maxIngest:0,color:0xa49d88}),
   'pikeman-corpse':Object.freeze({label:'Carcasse de Piquier',kind:'mech-corpse',stackLimit:1,nutrition:0,maxIngest:0,color:0x8d9f9c}),

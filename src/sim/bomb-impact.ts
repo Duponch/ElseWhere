@@ -9,7 +9,8 @@ import type { MedicalRandom,MedicalRecord } from './injury-types.ts';
 export interface BombImpactResult {record:MedicalRecord;fragments:number;selected:BodyPartId[];layers:ResolvedInjury[];preserved:boolean}
 /** Natural body / ordinary propagation. Integer milli-HP distributes a third's
  * rounding remainder to earlier fragments; no hidden float injury or World RNG. */
-export function resolveBombImpact(record:MedicalRecord,hit:UnarmoredBullet,random:MedicalRandom,protect?:ImpactProtection):BombImpactResult {
+/** soft: the DamageDef hediff on a non-solid part (Bomb Shredded, schema 612 Thump Crush). */
+export function resolveBombImpact(record:MedicalRecord,hit:UnarmoredBullet,random:MedicalRandom,protect?:ImpactProtection,soft:'shredded'|'crush'='shredded'):BombImpactResult {
   const model=medicalModel(record),rules=injuryPartRules(model,record);validateUnarmoredBullet(hit,model);
   const result:BombImpactResult={record:structuredClone(record),fragments:0,selected:[],layers:[],preserved:false},next=result.record;
   if(record.death||!hit.damage)return result;
@@ -21,7 +22,7 @@ export function resolveBombImpact(record:MedicalRecord,hit:UnarmoredBullet,rando
     result.selected.push(part);
     const amount=(base+(n<extra?1:0))/HP_UNIT,guarded=protect?.(part,amount),damage=guarded?.amount??amount;
     if(!damage)continue;
-    const kind=(id:BodyPartId)=>guarded?.converted?rules[id].solid?'crack' as const:rules[id].skin?'bruise' as const:'crush' as const:rules[id].solid?'crack' as const:'shredded' as const;
+    const kind=(id:BodyPartId)=>guarded?.converted?rules[id].solid?'crack' as const:rules[id].skin?'bruise' as const:'crush' as const:rules[id].solid?'crack' as const:soft;
     const definition=model.byId[part],hp=remainingPartHealth(next,part);let severity=Math.round(damage*HP_UNIT);
     if(definition.depth==='outside'&&definition.parent!==null&&severity>=hp){
       const chance=Math.min(1,(severity-hp)/(definition.hp*HP_UNIT*.7));

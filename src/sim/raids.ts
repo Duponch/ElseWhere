@@ -70,6 +70,8 @@ function chooseHomeBigThreat(w:World,points:number|undefined,draw:()=>number):Bi
  if(w.schemaVersion>=462&&(threat==='defoliator-ship-part'||threat==='psychic-ship-part')){
   const plan=points===undefined?undefined:captureCrashedShip462(w,threat==='psychic-ship-part'?'psychic-droner-ship-part':threat,points,draw);
   if(plan?.fire())recordHomeIncident341(w,threat);
+  // Before schema 612 a centipede blaster, gunner or breach termite could not
+  // be represented; such a world keeps the explicit suspension.
   else if(plan?.unrepresented)log(w,`La chute du fragment est suspendue. Le défenseur Core ${plan.unrepresented} ne peut pas être représenté.`);
  }else if(threat==='infestation'&&w.schemaVersion>=INFESTATION_SCHEMA_461){
   if(infestation?.fire()){
@@ -229,7 +231,7 @@ function startFactionRaid331(w:World,points:number,random:{rng:number},mechRando
     const water=chooseWaterRaid481(w,points,mechRandom!);
     const waterEntry=water?waterRaidCenter481(w,mechRandom!):undefined;
     if(water&&!waterEntry){s.mechanoid!.rng=mechRandom!.rng;return;}
-    const composition=chooseMechanoidComposition(water?Math.fround(Math.fround(points)*Math.fround(.8)):points,mechRandom!,w.schemaVersion>=197&&!!s.mechanoid!.ranged);
+    const composition=chooseMechanoidComposition(water?Math.fround(Math.fround(points)*Math.fround(.8)):points,mechRandom!,w.schemaVersion>=197&&!!s.mechanoid!.ranged,Number(w.schemaVersion));
     if(!composition){s.mechanoid!.rng=mechRandom!.rng;return;}
     if(water){
       if(createWaterRaid481(w,composition,mechRandom!,beside,waterEntry??undefined))s.lastFaction331=pick.factionId;

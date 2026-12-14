@@ -4,6 +4,7 @@
  * A real source Lord can become the existing local assault/sleep owner; no
  * population budget, incident, or unrelated raid is manufactured. */
 import type {ImportContext} from './convert.ts';
+import {isHeavyMech612,mechKindSchema612} from '../../sim/mech-defenders-612.ts';
 import {parseCell,type RwsThing} from './rws-save.ts';
 import {items,num,text,at,isNull,type XmlNode} from './xml.ts';
 import {lookup,isDropped,mappingStatus} from './mapping.ts';
@@ -21,18 +22,21 @@ import {effectiveCore297} from '../../sim/core-phase-297.ts';
 import {importDeferredWater481} from './import-deferred-water-481.ts';
 import {importCrashedShipLord462,isCrashedShipLordJob462} from './import-crashed-ship-lords-462.ts';
 
-export const RWS_MECH_KIND:Readonly<Record<string,MechanoidKind>>={Mech_Scyther:'scyther',Mech_Lancer:'lancer',Mech_Pikeman:'pikeman',Mech_CentipedeBurner:'centipede-burner'};
-const rawBodies:Readonly<Record<MechanoidKind,string>>={scyther:'Scyther',lancer:'Lancer',pikeman:'Pikeman','centipede-burner':'MechanicalCentipede'};
+export const RWS_MECH_KIND:Readonly<Record<string,MechanoidKind>>={Mech_Scyther:'scyther',Mech_Lancer:'lancer',Mech_Pikeman:'pikeman',Mech_CentipedeBurner:'centipede-burner',
+ Mech_CentipedeBlaster:'centipede-blaster',Mech_CentipedeGunner:'centipede-gunner',Mech_Termite:'termite'};
+const rawBodies:Readonly<Record<MechanoidKind,string>>={scyther:'Scyther',lancer:'Lancer',pikeman:'Pikeman','centipede-burner':'MechanicalCentipede',
+ 'centipede-blaster':'MechanicalCentipede','centipede-gunner':'MechanicalCentipede',termite:'MechanicalTermite'};
 const ref=(s:string|undefined):string|undefined=>s?.replace(/^Thing_/, '');
 const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
 const sameCell=(a:{x:number;z:number}|null,b:{x:number;z:number}|null)=>!!a&&!!b&&a.x===b.x&&a.z===b.z;
 
 /** 1.6 Core Bodies_Mechanoid.xml: indexes 5/6 swap because our model
  * declares each side's visual/auditory sensors as a pair. All remaining
- * parts use the same pre-order, including the Scyther's two blades. */
+ * parts use the same pre-order, including the Scyther's two blades. The
+ * centipede and termite models follow Core's own pre-order exactly. */
 export function coreMechanoidPart(kind:MechanoidKind,body:string|undefined,index:number|undefined):BodyPartId|undefined {
  if(body!==rawBodies[kind]||index===undefined||!Number.isInteger(index)||index<0)return undefined;
- return mechanoidBodyModel(kind).parts[kind==='centipede-burner'?index:index===5?6:index===6?5:index]?.id;
+ return mechanoidBodyModel(kind).parts[isHeavyMech612(kind)?index:index===5?6:index===6?5:index]?.id;
 }
 
 export function importMechHealth(ctx:ImportContext,t:RwsThing,m:Mechanoid):void {
@@ -159,7 +163,7 @@ export function importRwsMechanoids(ctx:ImportContext):void {
  for(const t of sources){
   notes.countBefore('colonists');
   const kind=RWS_MECH_KIND[t.def];
-  if(!kind||kind==='centipede-burner'&&w.schemaVersion<428){notes.def('colonists',t.def,'dropped',undefined,`Espèce mécanique ${t.def} absente du modèle d’Elsewhere.`);continue;}
+  if(!kind||w.schemaVersion<mechKindSchema612(kind)){notes.def('colonists',t.def,'dropped',undefined,`Espèce mécanique ${t.def} absente du modèle d’Elsewhere.`);continue;}
   if(!t.pos){notes.def('colonists',t.def,'dropped',kind,'Position du propriétaire mécanique absente.');continue;}
   const local=ctx.coordinates.cell(t.pos);
   if(!ctx.inside(local)||w.tiles[ctx.index(local)]?.terrain==='rock'){
