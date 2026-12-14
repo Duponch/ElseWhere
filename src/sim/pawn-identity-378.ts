@@ -97,15 +97,17 @@ export function leaveColonyFaction378(w:World,p:Pawn):void {
 }
 
 /** The same existing memories represent the Core grief given to a pawn who
- * is banished to die. No death, corpse or relation deletion is manufactured. */
-function giveBanishThoughts378(w:World,victim:Pawn,dying:boolean):void {
+ * is banished to die. No death, corpse or relation deletion is manufactured.
+ * Schema 616: a prisoner banished from a caravan has only the relations'
+ * grief here (colonistMemory false); its own memory is the caller's. */
+export function giveBanishThoughts378(w:World,victim:Pawn,dying:boolean,colonistMemory=true):void {
  const family=dying?relationshipIndex(w):undefined;
  // Schema 613: AppendThoughts_ForHumanlike gives no banishment thought about a
  // guilty person; the relations' grief (AppendThoughts_Relations) remains.
  const guilty=isGuilty613(w,victim);
  for(const {pawn:p,world:local} of campaignLivingObservers(w)){
   if(p===victim||!isColonist(p)||p.prisoner||p.visitor||p.state==='dead'||p.health?.death)continue;
-  if(!guilty)gainMoodPoolMemory350(p,dying?'colonist-banished-to-die':'colonist-banished',w.tick,victim.id);
+  if(!guilty&&colonistMemory)gainMoodPoolMemory350(p,dying?'colonist-banished-to-die':'colonist-banished',w.tick,victim.id);
   if(!dying)continue;
   expireBereavement(p,w.tick);expireFamilyBereavement(p,w.tick);
   const relation=closestFamilyRelation(family!,p.id,victim.id);

@@ -9,7 +9,11 @@ export interface PawnIdentity378 {revision:1;title?:string;banishedAt?:number}
 export interface BanishDeparture378 {tick:number;mapId:number;pawn:Pawn;items:MaterialPile[];packed:PackedFurniture[]}
 export type PawnIdentityCommand378=
  |{type:'pawn-rename';pawnId:number;nick:string;title:string}
- |{type:'pawn-banish';pawnId:number};
+ |{type:'pawn-banish';pawnId:number}
+ // Schema 616: the guilty colonist's execution mark.
+ |import('./guilty-execution-616.ts').GuiltyExecutionCommand616
+ // Schema 616: banishing a member of a caravan (routed with the campaign).
+ |import('./caravan-banish-616.ts').CaravanBanishCommand616;
 export const validPawnNameInput378=(v:unknown,max=16):v is string=>typeof v==='string'&&v.length<=max&&/^[\p{L}0-9 '\-.]*$/u.test(v);
 const data=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype&&Reflect.ownKeys(v).every(k=>typeof k==='string'&&Object.getOwnPropertyDescriptor(v,k)?.enumerable===true&&Object.hasOwn(Object.getOwnPropertyDescriptor(v,k)!,'value'));
 /** Raw field gate shared by EVERY actual owner; own-undefined is not absence. */

@@ -9,6 +9,7 @@ import {medicalBleed,medicalStatus} from './injury-state.ts';
 import {MALNUTRITION_UNIT} from './malnutrition.ts';
 import {geographicSeasonTemperature256,seasonTemperature,siteClimateDefinition,TICKS_PER_YEAR} from './site-climate.ts';
 import {TICKS_PER_DAY,type Pawn,type World} from './types.ts';
+import type {MedicalRecord} from './injury-types.ts';
 
 /** Core4871 AverageTemperatureAtTileForTwelfth: 120 hourly season-only
  * samples, starting half a day into the pawn's current local five-day period.
@@ -32,12 +33,17 @@ function seasonalBanishTemperature378(w:World):number {
  * stages. Immunity does not suppress a still-present life-threatening stage;
  * injuries alone have no such stage and are covered by bleeding/downedness. */
 export function wouldBeLeftToDie378(w:World,p:Pawn):boolean {
- const h=p.health;
- if(p.state==='downed'||h&&medicalStatus(h)==='downed')return true;
- if(h&&medicalBleed(h)>.4)return true;
  const range=comfortableTemperature(w,p),temperature=seasonalBanishTemperature378(w);
  // GenTemperature.SafeTemperatureRange extends both comfortable endpoints10C.
  if(temperature<range.min-10||temperature>range.max+10)return true;
+ return clinicallyLeftToDie378(p.state,p.health);
+}
+/** WouldBeLeftToDie without the temperature: downed, bleeding over 0.4 a
+ * day, or a life-threatening stage. Schema 616 reads it for a caravan human
+ * or animal, whose temperature is the caravan's tile. */
+export function clinicallyLeftToDie378(state:string,h:MedicalRecord|undefined):boolean {
+ if(state==='downed'||h&&medicalStatus(h)==='downed')return true;
+ if(h&&medicalBleed(h)>.4)return true;
  if(!h)return false;
  if(h.bloodLoss>=.6*BLOOD_UNIT||(h.malnutrition??0)>=.8*MALNUTRITION_UNIT||
     (h.heatstroke??0)>=.62*HEAT_UNIT||(h.hypothermia??0)>=.62*HEAT_UNIT||

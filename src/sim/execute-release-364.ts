@@ -1,4 +1,5 @@
 import {executionThoughtKind613} from './guilt-thoughts-613.ts';
+import {guiltyExecutionProposal616,guiltyExecutionTaskTarget616,guiltyExecutionWanted616} from './guilty-execution-616.ts';
 import {schemaAtLeast} from './schema-range.ts';
 import {isColonist} from './affiliation.ts';
 import {allowedAreaAllows} from './allowed-area-state.ts';
@@ -71,6 +72,8 @@ const announce=(w:World,message:string)=>{w.events.push({tick:w.tick,type:'need'
 export const EXECUTION_BLOOD_364=8;
 /** ThoughtDef nullifyingTraits of KnowGuestExecuted. */
 const GUEST_EXECUTED_NULLIFIERS=['psychopath','bloodlust','cannibal'] as const;
+/** ThoughtDef nullifyingTraits of KnowColonistExecuted. */
+const COLONIST_EXECUTED_NULLIFIERS=['psychopath'] as const;
 
 const securePrisoner=(p:Pawn)=>!!p.prisoner&&!prisonBreakActive(p)&&!p.prisoner.escape&&p.prisoner.releasedAt===undefined&&p.state!=='dead'&&!p.health?.death&&!p.mental?.crisis;
 /** WorkGiver_Warden_DoExecution: Warden enabled, Manipulation, and not
@@ -87,13 +90,22 @@ export function executionTarget364(w:World,actor:Pawn,p:Pawn):boolean {
     &&allowedAreaAllows(w,actor,p)&&!patientClaimed(w,p.id,actor);
 }
 export function executionWanted364(w:World,actor:Pawn):boolean {
-  return executionWardenReady364(w,actor)&&w.pawns.some(p=>executionTarget364(w,actor,p));
+  return executionWardenReady364(w,actor)&&(w.pawns.some(p=>executionTarget364(w,actor,p))||guiltyExecutionWanted616(w,actor));
 }
 export interface ExecutionProposal364 {task:WardExecuteTask364;path:Cell[]}
 /** Regionwise search from the warden, then straight-line distance (as the
  * other warden givers of the 301 family). */
 export function executionProposal364(w:World,actor:Pawn,reach:Reachability,search?:RegionSearch):ExecutionProposal364|undefined {
   if(!executionWardenReady364(w,actor))return;
+  // Schema 616: WorkGiver_ExecuteGuiltyColonist shares priorityInType 110;
+  // JobGiver_Work keeps the nearer target, DoExecution winning a tie.
+  const prisoner=prisonerExecutionProposal364(w,actor,reach,search),guilty=guiltyExecutionProposal616(w,actor,reach);
+  if(!guilty)return prisoner;
+  if(!prisoner)return {task:guilty.task,path:guilty.path};
+  const victim=w.pawns.find(p=>p.id===prisoner.task.patientId)!;
+  return guilty.distance<(victim.x-actor.x)**2+(victim.z-actor.z)**2?{task:guilty.task,path:guilty.path}:prisoner;
+}
+function prisonerExecutionProposal364(w:World,actor:Pawn,reach:Reachability,search?:RegionSearch):ExecutionProposal364|undefined {
   const targets=w.pawns.filter(p=>executionTarget364(w,actor,p));
   const ordered=search?targets.map(p=>({p,key:search.key(p,'DoExecution'),near:(p.x-actor.x)**2+(p.z-actor.z)**2})).sort((a,b)=>compareSearchKeys(a.key,b.key)||a.near-b.near||a.p.id-b.p.id).map(e=>e.p)
     :[...targets].sort((a,b)=>a.id-b.id);
@@ -103,7 +115,11 @@ export function executionProposal364(w:World,actor:Pawn,reach:Reachability,searc
   }
 }
 export function executionTaskValid364(w:World,actor:Pawn,p:Pawn|undefined):boolean {
-  return !!p&&allowedAreaServicesAllowed(w,actor)&&executionWardenReady364(w,actor)&&p!==actor&&securePrisoner(p)
+  if(!p||!allowedAreaServicesAllowed(w,actor)||!executionWardenReady364(w,actor))return false;
+  // Schema 616: GotoGuiltyColonist fails once the victim is no longer a
+  // guilty marked colonist.
+  if(isColonist(p)&&!p.prisoner)return guiltyExecutionTaskTarget616(w,actor,p);
+  return p!==actor&&securePrisoner(p)
     &&p.prisoner!.mode==='execute'&&!isColonist(p)&&!carrierOf(w,p.id)&&!patientClaimed(w,p.id,actor);
 }
 /** Toils_Interpersonal.GotoPrisoner (Touch), then the instant execution. */
@@ -129,6 +145,9 @@ export function processExecution364(w:World,actor:Pawn,t:WardExecuteTask364,cont
 export function commitExecution364(w:World,actor:Pawn,victim:Pawn,context?:Pick<NeedContext,'event'>):void {
   if(!victim.health||medicalCivilTick271(victim.health)<w.tick)updatePawnHealth(w,victim);
   if(victim.state==='dead'||victim.health?.death)return;
+  // Schema 616: a guilty colonist (WorkGiver_ExecuteGuiltyColonist) gives
+  // KnowColonistExecuted, nullified by Psychopath only.
+  const colonist=isColonist(victim)&&!victim.prisoner;
   const record=victim.health??=createMedicalRecord(w.tick);
   // Core truncates the part health before the min(health - 1, 1) cut.
   if(!partMissing(record,'neck')){
@@ -139,12 +158,12 @@ export function commitExecution364(w:World,actor:Pawn,victim:Pawn,context?:Pick<
   addFilth(w,victim,'blood',EXECUTION_BLOOD_364);
   reconcilePawnHealth(w,victim,undefined,true,false,undefined,`pawn:${actor.id}`);
   // Schema 613: a guilty victim gives the justified stage.
-  const kind=executionThoughtKind613(w,victim,false,'guest-executed');
+  const kind=executionThoughtKind613(w,victim,colonist,'guest-executed');
   // Execution_Classic: the other pawns of the executioner's faction spawned
   // on its map learn of it; carried and held pawns are not spawned.
   for(const p of w.pawns){
     if(p===actor||p===victim||!deathThoughtObserver(p)||carrierOf(w,p.id)||p.cryptosleepHeldAt271!==undefined||p.shipCryptosleepHeldAt277!==undefined)continue;
-    if(GUEST_EXECUTED_NULLIFIERS.some(id=>p.traits?.includes(id)))continue;
+    if((colonist?COLONIST_EXECUTED_NULLIFIERS:GUEST_EXECUTED_NULLIFIERS).some(id=>p.traits?.includes(id)))continue;
     rememberDeathThought(p,kind,victim.id,w.tick);
   }
   if(actor.traits?.includes('bloodlust')&&actor.state!=='dead')rememberDeathThought(actor,'killed-humanlike-bloodlust',victim.id,w.tick);

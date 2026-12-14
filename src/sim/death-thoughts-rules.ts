@@ -19,7 +19,13 @@ export const DEATH_THOUGHT_RULES:Readonly<Record<DeathThoughtKind,{duration:numb
   'guest-executed-justified613':{duration:6*TICKS_PER_DAY,limit:5,offset:-2,stackMultiplier:.75,label:'Exécution justifiée',description:'Un prisonnier ou un invité coupable a été exécuté. C’était justifié, mais cela reste triste. Six jours.'},
   'colonist-executed-justified613':{duration:6*TICKS_PER_DAY,limit:5,offset:-2,stackMultiplier:.75,label:'Exécution justifiée d’un colon',description:'Un colon coupable a été exécuté. C’était justifié, mais cela reste triste. Six jours.'},
   'prisoner-died-innocent613':{duration:6*TICKS_PER_DAY,limit:5,offset:-5,stackMultiplier:.75,label:'Mort d’un prisonnier innocent',description:'Un de nos prisonniers est mort alors qu’il ne menaçait personne. Nous devrions savoir prendre soin de nos prisonniers ; si nous voulions sa mort, une exécution en bonne et due forme aurait été moins barbare. Six jours.'},
+  // Schema 616 (caravan-banish-616): PrisonerBanishedToDie (-4, 6 days, stack
+  // 5, Psychopath) and BondedAnimalBanished (-6, 6 days, stack 5, Psychopath).
+  'prisoner-banished-to-die616':{duration:6*TICKS_PER_DAY,limit:5,offset:-4,stackMultiplier:.75,label:'Prisonnier banni vers une mort certaine',description:'Nous avons banni un prisonnier d’une façon qui ne lui laisse presque aucune chance de survivre. Six jours.'},
+  'bonded-animal-banished616':{duration:6*TICKS_PER_DAY,limit:5,offset:-6,stackMultiplier:.75,label:'Compagnon lié banni',description:'Mon animal lié a été banni ! Six jours.'},
 });
+/** Schema 616 kinds, refused in an older save. */
+export const DEATH_THOUGHT_KINDS_616:readonly DeathThoughtKind[]=Object.freeze(['prisoner-banished-to-die616','bonded-animal-banished616']);
 /** Schema 613 kinds, refused in an older save. */
 export const DEATH_THOUGHT_KINDS_613:readonly DeathThoughtKind[]=Object.freeze(['guest-executed-justified613','colonist-executed-justified613','prisoner-died-innocent613']);
 /** Schema 364 kinds, refused in an older save. */

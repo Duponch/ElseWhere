@@ -2,6 +2,7 @@ import {isNewMetalKnife502} from './metal-knife-content-502.ts';
 import {PRISON_BREAK_REGIONS_SCHEMA_543} from './prison-break-regions-543.ts';
 import {PRISON_BREAK_RWS_SCHEMA_547} from './prison-break-rws-547.ts';
 import {validExecutionWardShape364} from './execute-release-364.ts';
+import {validGuiltyExecutionPatient616} from './guilty-execution-616.ts';
 import {isResistanceKind334,isResistanceKindAt334,resistanceBounds334} from './prisoner-resistance-334.ts';
 import {isSchema272OrLater} from './schema-compatibility-257.ts';
 import {isSpearItem272} from './spear-content-272.ts';
@@ -213,8 +214,10 @@ export function validatePrisoners(w:World,version:number,ids:Set<number>):string
     for(const bedId of beds)if(bedId!==null){const bed=[...w.structures,...w.packed.map(p=>p.building)].find(b=>b.id===bedId&&isBedKind(b.kind)&&(version>=187||b.kind==='bed'));if(bed&&!!bed.prisoner!==!!p.prisoner)errors.push('Bed role disagrees with its occupant.');}
     const t=p.ward;if(!t)continue;const patient=w.pawns.find(q=>q.id===t.patientId);
     if(!isColonist(p)||p.prisoner||p.priorities.warden===0||medicalWorkRefusal(p)||p.mental?.crisis||p.draft||p.interruptedCargo||p.orders.active!==null||p.jobId!==null||p.need||p.haul||p.cooking||p.rescue||p.tend||p.feed||p.recreation.task||p.equipmentTask||p.deepWork||p.research||p.hunting)errors.push('Warden task conflicts with actor activity.');
-    if(!patient||patient===p||patient.state==='dead'||patientClaimed(w,t.patientId,p)||w.pawns.some(a=>a.rescue?.patientId===t.patientId)||t.kind==='chat'&&patient.prisoner?.mode==='release'||t.kind==='execute'&&(patient.prisoner?.mode!=='execute'||isColonist(patient))
-      ||(t.kind==='chat'&&t.phase==='closing'?!(patient.prisoner||patient.recruitment):!patient.prisoner||!!patient.prisoner.escape))errors.push('Invalid or duplicate warden patient.');
+    // Schema 616: a warden may execute a guilty colonist marked for it.
+    const guilty616=t.kind==='execute'&&!!patient&&!patient.prisoner&&validGuiltyExecutionPatient616(w,patient,version);
+    if(!patient||patient===p||patient.state==='dead'||patientClaimed(w,t.patientId,p)||w.pawns.some(a=>a.rescue?.patientId===t.patientId)||t.kind==='chat'&&patient.prisoner?.mode==='release'||t.kind==='execute'&&!guilty616&&(patient.prisoner?.mode!=='execute'||isColonist(patient))
+      ||!guilty616&&(t.kind==='chat'&&t.phase==='closing'?!(patient.prisoner||patient.recruitment):!patient.prisoner||!!patient.prisoner.escape))errors.push('Invalid or duplicate warden patient.');
     if(t.kind==='food'){
       const food=w.piles.find(i=>i.id===(t.phase==='pickup'?t.sourcePileId:t.carryPileId));
       if(!food||food.kind!=='food'||t.quantity>ITEM_DEFINITIONS[food.item].maxIngest||(t.phase==='pickup'?food.owner.type!=='ground'||reservedSource(w,food.id)>food.quantity:food.owner.type!=='pawn'||food.owner.pawnId!==p.id||food.quantity!==t.quantity))errors.push('Invalid warden food reservation or ownership.');

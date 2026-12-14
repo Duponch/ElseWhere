@@ -25,6 +25,7 @@ import type { Cell,CommandResult,Pawn,World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
 import {releaseDraftForOrder346} from './drafted-orders-346.ts';
 import {notifyVisitorDetention384,visitorHostile384} from './visitor-hostility-384.ts';
+import {downedGuiltyCapture616} from './guilty-execution-616.ts';
 
 export interface ArrestProposal {patientId:number;bedId:number;path:Cell[]}
 const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
@@ -34,9 +35,10 @@ const settled=(world:World,p:Pawn)=>p.moveCooldown===0&&(p.motion?.end??0)<=worl
   &&!(p.shooting?.stance?.phase==='cooldown'&&p.shooting.stance.endsAtCore>world.tick*10);
 
 /** Core FloatMenuOptionProvider_Arrest: normal humans require a drafted
- * actor. The wild-man exception has no local pawn kind in this domain. */
+ * actor. The wild-man exception has no local pawn kind in this domain.
+ * Schema 616: a downed guilty colonist is captured instead, drafted or not. */
 export function arrestTarget384(world:World,actor:Pawn,patient:Pawn):boolean {
- return world.schemaVersion>=384&&actor!==patient&&!!actor.draft&&!patient.prisoner&&patient.state!=='dead'&&!patient.health?.death
+ return world.schemaVersion>=384&&actor!==patient&&(!!actor.draft||downedGuiltyCapture616(world,patient))&&!patient.prisoner&&patient.state!=='dead'&&!patient.health?.death
    &&(isColonist(patient)||isRescuableVisitor(patient))&&biologicalYears(patient.age??legacyHumanAge())>=3
    &&!hostileTo(patient,actor,world)&&!hostileTo(patient,{faction:'colony'},world)&&!visitorHostile384(world,patient);
 }
@@ -61,7 +63,7 @@ export function arrestReason(world:World,actor:Pawn,patient:Pawn|undefined,accep
   if(!modern&&patient.visitor||patient.podRescue||patient.raid||patient.tactics||patient.surgeryRequest||travelling(world,patient))return 'Cette personne est engagée dans un autre service ou voyage.';
   // An already accepted pre-384 undrafted local crisis order must survive a
   // number-only migration, but cannot be created by a new Core command.
-  if(modern&&!actor.draft&&!(accepted&&isColonist(patient)&&(carrying||!!patient.mental?.crisis)))return 'Mobilisez ce colon avant d’arrêter cette personne.';
+  if(modern&&!actor.draft&&!(accepted&&isColonist(patient)&&(carrying||!!patient.mental?.crisis))&&!downedGuiltyCapture616(world,patient))return 'Mobilisez ce colon avant d’arrêter cette personne.';
   if(carrying){if(!patient.prisoner&&!outsider||patient.mental?.crisis)return 'Le transport ne possède plus son détenu.';}
   else if(patient.prisoner||!modern&&!patient.mental?.crisis)return modern?'Cette personne est déjà détenue.':'Choisissez un colon libre en crise mentale.';
   if(!carrying&&(hostileTo(patient,actor,world)||hostileTo(patient,{faction:'colony'},world)||visitorHostile384(world,patient)))return 'Une personne hostile ne peut pas être arrêtée de cette façon.';

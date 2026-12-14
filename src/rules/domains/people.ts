@@ -20,6 +20,7 @@ import { MOOD_POOL_MEMORIES_350 } from '../../sim/mood-pool-memories-350.ts';
 import { PSYCHIC_STAGES_350 } from '../../sim/mood-pool-350.ts';
 import { DEATH_THOUGHT_RULES } from '../../sim/death-thoughts-rules.ts';
 import { GUILTY_DURATION_613 } from '../../sim/guilt-613.ts';
+import { DEATH_CHANCE_BANISHED_TO_DIE_616 } from '../../sim/caravan-banish-616.ts';
 import { INSPIRATIONS_360, INSPIRATION_DURATION_360, INSPIRATION_MIN_MOOD_360, INSPIRATION_MTB_DAYS_AT_MAX_360, INSPIRATION_MTB_DAYS_AT_MIN_360 } from '../../sim/inspirations-360.ts';
 import { TRAITS } from '../../sim/traits.ts';
 import { XP_SCALE, xpRequired } from '../../sim/skills.ts';
@@ -363,19 +364,35 @@ export const MOOD_DOMAIN: RuleDomain = {
         code('rescuedDays', 'Durée du souvenir de secours', MOOD_POOL_MEMORIES_350.rescued.duration / TICKS_PER_DAY, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350'), 'jours'),
         code('rescuedMe', 'Opinion envers le sauveteur', GRUDGE_RULES['rescued-me-offering-help'].offset, sim('grudge-rules.ts', 'GRUDGE_RULES')),
       ],
-      fidelity: 'core', fidelityNote: 'La vente de prisonniers et d’animaux, le bannissement depuis une caravane et la parenté des réfugiés secourus sont absents ; une personne sauvage ne peut pas encore être capturée, donc pas libérée.', notes: ['docs/development/pensees-prison-sauvetage-20261213.md'], related: ['rancunes', 'culpabilite'],
+      fidelity: 'core', fidelityNote: 'La parenté des réfugiés secourus est absente ; une personne sauvage ne peut pas encore être capturée, donc pas libérée.', notes: ['docs/development/pensees-prison-sauvetage-20261213.md'], related: ['rancunes', 'culpabilite'],
     }),
     rule(M, {
       id: 'culpabilite', title: 'Culpabilité',
-      text: 'Une personne devient coupable pendant {days} jour quand elle frappe, tire ou lance une grenade sur un colon, un colon arrêté ou un animal de la colonie qui n’est pas en crise agressive, sauf si elle est mobilisée ; quand elle tombe à terre en attaquant la colonie (jamais le garde d’une caravane marchande) ; et à chaque instant d’une révolte de prisonniers. Une personne en crise agressive (rage, frénésie meurtrière, bagarre…) est coupable tant que dure la crise. Exécuter une personne coupable, l’euthanasier ou la tuer en prélevant ses organes donne « exécution justifiée » ({justified}) au lieu de {executed}. Quand un prisonnier innocent meurt autrement que par une exécution, les colons de la carte, sauf le responsable (l’auteur du coup, sinon le colon libre le plus proche), un psychopathe et un assoiffé de sang, gardent « mort d’un prisonnier innocent » ({innocent}) pendant {innocentDays} jours. Bannir une personne coupable ne donne aucune pensée de bannissement, et un colon coupable accepte toujours d’être arrêté. La fiche de la personne montre la culpabilité et son temps restant.',
+      text: 'Une personne devient coupable pendant {days} jour quand elle frappe, tire ou lance une grenade sur un colon, un colon arrêté ou un animal de la colonie qui n’est pas en crise agressive, sauf si elle est mobilisée ; quand elle tombe à terre en attaquant la colonie (jamais le garde d’une caravane marchande) ; et à chaque instant d’une révolte de prisonniers. Une personne en crise agressive (rage, frénésie meurtrière, bagarre…) est coupable tant que dure la crise. Exécuter une personne coupable, l’euthanasier ou la tuer en prélevant ses organes donne « exécution justifiée » ({justified}) au lieu de {executed}. Quand un prisonnier innocent meurt autrement que par une exécution, les colons de la carte, sauf le responsable (l’auteur du coup, sinon le colon libre le plus proche), un psychopathe et un assoiffé de sang, gardent « mort d’un prisonnier innocent » ({innocent}) pendant {innocentDays} jours. Bannir une personne coupable ne donne aucune pensée de bannissement, et un colon coupable accepte toujours d’être arrêté. Le bouton « Exécuter » de la fiche d’un colon coupable le désigne : un geôlier va le trouver et l’égorge, et les témoins gardent « exécution justifiée » ({colonistJustified}, un psychopathe excepté) ; la désignation s’efface quand la culpabilité expire. Un colon coupable à terre peut être capturé par un colon même non mobilisé. La fiche de la personne montre la culpabilité, son temps restant et l’exécution ordonnée.',
       values: [
         code('days', 'Durée de la culpabilité', GUILTY_DURATION_613 / TICKS_PER_DAY, sim('guilt-613.ts', 'GUILTY_DURATION_613'), 'jour'),
         code('justified', 'Humeur d’une exécution justifiée', DEATH_THOUGHT_RULES['guest-executed-justified613'].offset, sim('death-thoughts-rules.ts', 'DEATH_THOUGHT_RULES')),
         code('executed', 'Humeur d’une exécution', DEATH_THOUGHT_RULES['guest-executed'].offset, sim('death-thoughts-rules.ts', 'DEATH_THOUGHT_RULES')),
         code('innocent', 'Humeur de la mort d’un prisonnier innocent', DEATH_THOUGHT_RULES['prisoner-died-innocent613'].offset, sim('death-thoughts-rules.ts', 'DEATH_THOUGHT_RULES')),
         code('innocentDays', 'Durée du souvenir', DEATH_THOUGHT_RULES['prisoner-died-innocent613'].duration / TICKS_PER_DAY, sim('death-thoughts-rules.ts', 'DEATH_THOUGHT_RULES'), 'jours'),
+        code('colonistJustified', 'Humeur de l’exécution d’un colon coupable', DEATH_THOUGHT_RULES['colonist-executed-justified613'].offset, sim('death-thoughts-rules.ts', 'DEATH_THOUGHT_RULES')),
       ],
-      fidelity: 'core', fidelityNote: 'L’ordre « exécuter » d’un colon coupable (geôlier qui l’exécute) est absent ; les pensées d’exécution gardent chacune leur limite de cumul au lieu d’une limite commune par pensée de Core.', notes: ['docs/development/culpabilite-ventes-613-20261214.md'], related: ['evasions-sauvetages', 'rancunes'],
+      fidelity: 'core', fidelityNote: 'Les pensées d’exécution gardent chacune leur limite de cumul au lieu d’une limite commune par pensée de Core.', notes: ['docs/development/culpabilite-ventes-613-20261214.md', 'docs/development/bannissement-execution-616-20261214.md'], related: ['evasions-sauvetages', 'rancunes', 'bannissement-caravane'],
+    }),
+    rule(M, {
+      id: 'bannissement-caravane', title: 'Bannir depuis une caravane',
+      text: 'Dans la fenêtre d’une caravane sur la carte du monde, chaque colon, prisonnier de la colonie et animal apprivoisé a un bouton « Bannir », refusé pour le dernier colon. Le membre est abandonné à une mort probable s’il est à terre, saigne de plus de {bleed} par jour, porte une maladie ou une blessure mortelle, ou si la température moyenne de cette période de l’année sur la case sort de sa plage de confort élargie de {margin} °C. Les colons gardent alors « colon banni » ({banished}) ou « colon banni vers la mort » ({banishedToDie}, ses proches le pleurent comme un mort) ; un prisonnier banni vers la mort donne « prisonnier banni vers la mort » ({prisoner}) pendant {prisonerDays} jours ; un animal donne « compagnon lié banni » ({animal}) à son maître lié, ou sa mort s’il est abandonné à la mort. Rien de cela pour une personne coupable, et jamais pour un psychopathe. Son inventaire reste à la caravane, ses vêtements et son équipement partent avec lui. Abandonné à la mort, il meurt dans {deathChance} % des cas, sinon ses blessures non permanentes guérissent et il devient immunisé contre ses maladies. Le colon banni rejoint une faction humaine au hasard ; il reste une personne du monde.',
+      values: [
+        code('banished', 'Humeur d’un colon banni', MOOD_POOL_MEMORIES_350['colonist-banished'].offset, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350')),
+        code('banishedToDie', 'Humeur d’un colon banni vers la mort', MOOD_POOL_MEMORIES_350['colonist-banished-to-die'].offset, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350')),
+        code('prisoner', 'Humeur d’un prisonnier banni vers la mort', DEATH_THOUGHT_RULES['prisoner-banished-to-die616'].offset, sim('death-thoughts-rules.ts', 'DEATH_THOUGHT_RULES')),
+        code('prisonerDays', 'Durée du souvenir', DEATH_THOUGHT_RULES['prisoner-banished-to-die616'].duration / TICKS_PER_DAY, sim('death-thoughts-rules.ts', 'DEATH_THOUGHT_RULES'), 'jours'),
+        code('animal', 'Humeur d’un compagnon lié banni', DEATH_THOUGHT_RULES['bonded-animal-banished616'].offset, sim('death-thoughts-rules.ts', 'DEATH_THOUGHT_RULES')),
+        code('deathChance', 'Mort d’un membre abandonné à la mort', DEATH_CHANCE_BANISHED_TO_DIE_616 * 100, sim('caravan-banish-616.ts', 'DEATH_CHANCE_BANISHED_TO_DIE_616'), '%'),
+        pinned('bleed', 'Saignement qui abandonne à la mort (par jour)', 0.4, sim('banish-risk-378.ts', 'clinicallyLeftToDie378'), 'medicalBleed(h)>.4'),
+        pinned('margin', 'Élargissement de la plage de confort', 10, sim('caravan-banish-616.ts', 'safeRange'), 'min:min-10,max:max+10', '°C'),
+      ],
+      fidelity: 'core', fidelityNote: 'Un animal banni devient un animal du monde sans faction (Core le donne à une faction tirée au hasard ; on ne le revoit dans aucun des deux). Le bannissement depuis une capsule de transport n’existe pas : une capsule qui ne peut pas atterrir réessaie au lieu de proposer de bannir.', notes: ['docs/development/bannissement-execution-616-20261214.md'], related: ['culpabilite', 'evasions-sauvetages'],
     }),
     rule(M, {
       id: 'rancunes', title: 'Rancunes',

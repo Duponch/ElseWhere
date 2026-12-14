@@ -376,6 +376,10 @@ function strip(value:unknown,version:number):void {
     delete o.guilt613;
     if(Array.isArray(o.deathThoughts)){o.deathThoughts=(o.deathThoughts as {kind?:unknown}[]).filter(m=>m?.kind!=='guest-executed-justified613'&&m?.kind!=='colonist-executed-justified613'&&m?.kind!=='prisoner-died-innocent613');if(!(o.deathThoughts as unknown[]).length)delete o.deathThoughts;}
   }
+  // Schema 616 (guilty-execution-616): Pawn_GuiltTracker.awaitingExecution.
+  if(version<616&&o.guilt613&&typeof o.guilt613==='object')delete (o.guilt613 as Record<string,unknown>).awaitingExecution616;
+  // Schema 616 (caravan-banish-616): PrisonerBanishedToDie and BondedAnimalBanished.
+  if(version<616&&Array.isArray(o.deathThoughts)){o.deathThoughts=(o.deathThoughts as {kind?:unknown}[]).filter(m=>m?.kind!=='prisoner-banished-to-die616'&&m?.kind!=='bonded-animal-banished616');if(!(o.deathThoughts as unknown[]).length)delete o.deathThoughts;}
   // Malicious breaks (malicious-breaks): a jailbreaker's or slaughterer's
   // crisis, with the slaughterer's own slaughter job.
   if(version<SCHEMA_MALICIOUS&&Array.isArray(o.pawns))for(const p of o.pawns as Record<string,unknown>[]){

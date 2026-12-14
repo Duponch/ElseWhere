@@ -1,4 +1,5 @@
 import { guiltInspectLine613 } from '../sim/guilt-613.ts';
+import { awaitingExecution616,guiltyExecutionRefusal616 } from '../sim/guilty-execution-616.ts';
 import {effectiveCore297} from '../sim/core-phase-297';
 import {wildHumanInspection470} from '../ui/wild-human-inspection-470.ts';
 import {isWildHuman470} from '../sim/wild-man-state-470.ts';
@@ -424,6 +425,8 @@ function bioCard(world: World, pawn: Pawn, sex: 'male' | 'female', colonist: boo
     const open=(kind:'rename'|'banish')=>{const session=createPawnIdentityDialog378(latest,pawn,kind,owner,()=>{identityDialog378=undefined;repaint();},repaint,()=>identityDialog378===session);identityDialog378=session;};
     if(colonist&&!pawn.visitor)buttons.push(control('pawn-banish','Bannir',()=>open('banish'),!!pawnBanishRefusal378(world,pawn),false,pawnBanishRefusal378(world,pawn)??'Bannir ce colon de la colonie…'));
     if(isColonist(pawn))buttons.push(control('pawn-rename','Renommer',()=>open('rename'),false,false,'Modifier le surnom et le titre de ce colon.'));
+    // Schema 616: CharacterCardUtility's ExecuteColonist toggle for a guilty free colonist.
+    if(colonist&&!pawn.visitor&&!guiltyExecutionRefusal616(world,pawn)){const marked=awaitingExecution616(pawn);buttons.push(control('pawn-execute-guilty616',marked?'Ne plus exécuter':'Exécuter',()=>send({type:'pawn-execute-guilty616',pawnId:pawn.id,enabled:!marked}),false,marked,marked?`${pawn.name} est désigné pour être exécuté par un geôlier capable de violence. Cliquer pour annuler l’ordre.`:`Ordonner l’exécution de ${pawn.name}, coupable. Un geôlier capable de violence s’en chargera ; ses compagnons auront le souvenir d’une exécution justifiée (−2).`));}
   }
   if(pawn.identity378?.title&&stories.length){const at=stories.length-1;stories[at]={...stories[at]!,chip:{...stories[at]!.chip,label:pawn.identity378.title,hint:`${pawn.identity378.title}\n\n${stories[at]!.chip.hint}`}};}
   return { name: pawn.name,buttons, description, faction, stories, traits, traitsHint, incapable, skills };

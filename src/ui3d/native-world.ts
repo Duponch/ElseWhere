@@ -3,6 +3,7 @@ import type {NativeUiState,NativeUiActions,NativePage,NativeRow,NativeControl} f
 import {liveNativePage} from './native-page-refresh';
 import type {World,Pawn,Command,MaterialPile} from '../sim/types';
 import {TICKS_PER_DAY} from '../sim/types';
+import {caravanBanishPreview616} from '../sim/caravan-banish-616';
 import {BIOME_LABELS,HILLINESS_LABELS} from '../sim/site';
 import {factionDescription,factionLeaderTitle,factionTypeLabel as loreFactionTypeLabel} from '../lore/lore-text';
 import type {CampaignGroupSummary,WorldGroupRecord} from '../sim/world-map-state';
@@ -122,6 +123,24 @@ async function pause():Promise<void>{if(!actions)throw Error('La pause est indis
 function confirm(id:string,title:string,rows:NativeRow[],commit:()=>Promise<unknown>,back:()=>void=rootPage):void {
  const accept=b(`${id}-confirm`,'Confirmer',async()=>{await commit();back();});
  show({...page(id,title,rows,[accept],back),forcePause:true,onAccept:()=>accept.onActivate()});
+}
+/** Schema 616: CaravanAbandonOrBanishUtility's Banish button and
+ * PawnBanishUtility.GetBanishPawnDialogText. */
+function banishButton616(s:GroupPanelSnapshot,groupId:number,id:number,name:string):NativeControl[] {
+ const g=s.group;if(!g||!('members'in g)||Number(s.world.schemaVersion)<616)return [];
+ let preview:ReturnType<typeof caravanBanishPreview616>;
+ // A presentation without the campaign calendar shows no Banish button.
+ try{preview=caravanBanishPreview616(s.world,g,id);}catch{return [];}
+ if(!preview.ok)return preview.reason.startsWith('Impossible')?[b(`group-member-${id}-banish`,'Bannir',()=>undefined,{disabled:true,hint:preview.reason,icon:'banish'})]:[];
+ const animal=preview.target.kind==='animal',prisoner=preview.target.kind==='prisoner';
+ const thoughts=preview.guilty?'Coupable : son bannissement n’attristera personne.'
+  :animal?(preview.leftToDie?'Son maître lié le vivra comme une mort.':'Son maître lié en sera triste (−6, six jours).')
+  :prisoner?(preview.leftToDie?'Les colons en seront tristes (−4, six jours).':'Aucune pensée pour les colons.')
+  :preview.leftToDie?'Les colons en seront tristes (−6, six jours) et ses proches le pleureront.':'Les colons en seront tristes (−3, six jours).';
+ const rows:NativeRow[]=[r(`group-banish-${id}-question`,`Bannir ${name} de la caravane ?`,animal?'L’animal sera abandonné ici.':'Cette personne quittera la caravane avec ses vêtements et son équipement ; son inventaire reste aux autres.')];
+ if(preview.leftToDie)rows.push(r(`group-banish-${id}-death`,'Abandon à une mort probable',`Blessé, malade ou exposé à une température dangereuse sur cette case, ${name} a quatre chances sur cinq d’y mourir.`));
+ rows.push(r(`group-banish-${id}-thoughts`,'Humeur',thoughts));
+ return [b(`group-member-${id}-banish`,'Bannir',()=>confirm(`group-banish-${id}`,'Bannir',rows,()=>send({type:'caravan-banish616',groupId,pawnId:id}),()=>groupDetail(groupId)),{icon:'banish',hint:`Bannir ${name} de la caravane.`})];
 }
 function groupRow(id:number):CampaignGroupSummary {const row=campaignUIFacts(source())?.groups.find(g=>g.id===id);if(!row)throw Error('Cette caravane n’existe plus.');return row;}
 function snapshot(groupId:number|null=null):GroupPanelSnapshot {
@@ -277,9 +296,10 @@ function groupDetailPage(id:number):NativePage|null {
  else rows.push(r('group-arrival-confirmed','Action d’arrivée confirmée','S’arrêter sur la tuile'));
  for(const p of people)rows.push(r(`group-person-${p.id}`,p.name,actorNeeds(p),p.caravanCarrySick===false?'Portage en cas de maladie désactivé':'Portage en cas de maladie autorisé',[
   ...s.world.pawns.includes(p)?[b(`group-person-${p.id}-inspect`,'Dossier',()=>actions?.selectPawn(p.id))]:[],
+  ...banishButton616(s,id,p.id,p.name),
   ...'members'in g&&s.world.schemaVersion>=256?[b(`group-person-${p.id}-carry`,p.caravanCarrySick===false?'Autoriser le portage':'Désactiver le portage',()=>send({type:'group-carry-sick',groupId:id,pawnId:p.id,enabled:groupPeople(snapshot(id)).find(q=>q.id===p.id)?.caravanCarrySick===false}),{disabled:g.travel?.revision!==1})]:[],
  ]));
- for(const a of animals)rows.push(r(`group-animal-${a.id}`,travelActorLabel256(a),travelAnimalNeeds256(a),undefined,'members'in g?[b(`group-animal-${a.id}-carry`,a.caravanCarrySick===false?'Autoriser le portage':'Désactiver le portage',()=>send({type:'group-carry-sick',groupId:id,pawnId:a.id,enabled:travelAnimals256(snapshot(id)).find(q=>q.id===a.id)?.caravanCarrySick===false}),{disabled:g.travel?.revision!==1&&!g.animalOwners?.interval})]:undefined));
+ for(const a of animals)rows.push(r(`group-animal-${a.id}`,travelActorLabel256(a),travelAnimalNeeds256(a),undefined,'members'in g?[b(`group-animal-${a.id}-carry`,a.caravanCarrySick===false?'Autoriser le portage':'Désactiver le portage',()=>send({type:'group-carry-sick',groupId:id,pawnId:a.id,enabled:travelAnimals256(snapshot(id)).find(q=>q.id===a.id)?.caravanCarrySick===false}),{disabled:g.travel?.revision!==1&&!g.animalOwners?.interval}),...banishButton616(s,id,a.id,travelActorLabel256(a))]:undefined));
  for(const pile of goods){const holderId='pawnId'in pile.owner?pile.owner.pawnId:undefined,holder=[...people,...animals].find(p=>p.id===holderId),unit=groupFreightUnitMass258(pile,s.world.schemaVersion),quality=pile.apparel?.quality??pile.weapon?.quality??pile.book?.quality;rows.push(r(`group-good-${pile.id}`,`${pile.quantity} ${pile.book?.title??ITEM_DEFINITIONS[pile.item].label}`,holder?travelActorLabel256(holder):pile.owner.type,`Pile ${pile.id} · ${pile.owner.type}${unit===undefined?'':` · ${kg(unit*pile.quantity)}`}${quality?` · ${QUALITY_LABELS[quality]}`:''}`));}
  for(const pack of packs){const mass=groupPackedMassGrams258(pack,s.world.schemaVersion);rows.push(r(`group-pack-${pack.building.id}`,travelPackLabel256(pack),mass===undefined?'Masse indisponible':kg(mass),pack.owner.type==='ground'?`Au sol ${pack.owner.x}, ${pack.owner.z}`:`Détenu par #${pack.owner.pawnId}`));}
  if('manifest'in g)for(const [index,line]of g.manifest.entries())rows.push(r(`manifest-${index}`,`${line.quantity} ${ITEM_DEFINITIONS[line.item].label}`,`Porteur #${line.carrierId}`,line.carriedPileId===undefined?'Prise physique en attente':line.animalCarrierId!==undefined?line.deliveredToAnimal?'Remis à l’animal':'Pris ; remise à l’animal attendue':'Pris au contact'));

@@ -16,7 +16,8 @@
  *   each tick, so one day after the last tick of the escape.
  * GuiltTrackerTickInterval counts the time down. Local ticks are 10 Core
  * ticks: one day is 6 000. The player's execution mark (awaitingExecution,
- * ExecuteGuiltyColonist) is not delivered and not saved.
+ * ExecuteGuiltyColonist) is delivered by schema 616 (guilty-execution-616.ts)
+ * and lives here: it goes with the record once the pawn is innocent again.
  *
  * Effects (each in its owner module): ThoughtUtility.GiveThoughtsForPawnExecuted
  * gives stage 0 (justified execution, -2) of KnowGuestExecuted or
@@ -33,8 +34,9 @@ export const SCHEMA_GUILT_613=613;
 export const isGuilt613=(version:unknown):boolean=>Number(version)>=SCHEMA_GUILT_613;
 /** Pawn_GuiltTracker.DefaultGuiltyDuration: 60 000 Core ticks. */
 export const GUILTY_DURATION_613=6000;
-/** Pawn_GuiltTracker: the end of guiltyTicksLeft, in local ticks. */
-export interface Guilt613 {until:number}
+/** Pawn_GuiltTracker: the end of guiltyTicksLeft, in local ticks, and
+ * (schema 616, guilty-execution-616.ts) the player's awaitingExecution mark. */
+export interface Guilt613 {until:number;awaitingExecution616?:true}
 declare module './types.ts' {
  /** Schema 613: Core Pawn_GuiltTracker, declared here so that the shared
   * person type stays untouched by this lot. */
@@ -55,7 +57,8 @@ export function isGuilty613(w:Pick<World,'schemaVersion'|'tick'>,p:Pawn):boolean
 /** Pawn_GuiltTracker.TicksUntilInnocent, in local ticks (0 while only the
  * mental state makes the pawn guilty). */
 export const ticksUntilInnocent613=(w:Pick<World,'tick'>,p:Pawn):number=>Math.max(0,(p.guilt613?.until??0)-w.tick);
-/** GuiltTrackerTickInterval: the spent record of an innocent pawn goes. */
+/** GuiltTrackerTickInterval: the spent record of an innocent pawn goes, and
+ * with it the awaitingExecution mark (schema 616). */
 export function expireGuilt613(p:Pawn,tick:number):void {
  if(p.guilt613&&p.guilt613.until<=tick&&!inAggroMentalState613(p))delete p.guilt613;
 }
@@ -113,20 +116,21 @@ export function guiltPeriodText613(local:number):string {
 export function guiltInspectLine613(w:World,p:Pawn):{label:string;value:string;hint:string}|undefined {
  if(!isGuilty613(w,p)||p.state==='dead')return;
  const left=ticksUntilInnocent613(w,p),aggro=inAggroMentalState613(p);
- const value=left>0?`encore ${guiltPeriodText613(left)}`:'pendant sa crise';
+ const value=`${left>0?`encore ${guiltPeriodText613(left)}`:'pendant sa crise'}${p.guilt613?.awaitingExecution616?' · exécution ordonnée':''}`;
  return {label:'Coupable',value,hint:`Considéré comme coupable : ${left>0?guiltPeriodText613(left):'tant que dure la crise'}. Une personne coupable a blessé un membre de la colonie, a attaqué la colonie, s’est évadée ou est en crise agressive${aggro&&left>0?' (et sa crise la rend coupable tant qu’elle dure)':''}. L’exécuter est jugé juste (−2 au lieu de −5), sa mort en prison n’attriste personne, son bannissement non plus, et un colon coupable accepte toujours d’être arrêté.`};
 }
 /* ---------------------------------------------------------------- saves */
 
 /** Strict save shape: absent below 613; an end in local ticks no later than
- * one day after the owner's clock. */
+ * one day after the owner's clock; the execution mark only from 616. */
 export function validGuiltField613(item:Record<string,unknown>,version:number,localNow:number):boolean {
  const d=Object.getOwnPropertyDescriptor(item,'guilt613');
  if(!d)return !('guilt613' in item);
  if(!isGuilt613(version)||!('value' in d)||d.enumerable!==true)return false;
  const g=d.value as Record<string,unknown>;
  if(!g||typeof g!=='object'||Array.isArray(g)||Object.getPrototypeOf(g)!==Object.prototype)return false;
- const keys=Reflect.ownKeys(g),u=Object.getOwnPropertyDescriptor(g,'until');
- if(keys.length!==1||!u||!('value' in u)||u.enumerable!==true)return false;
+ const keys=Reflect.ownKeys(g),u=Object.getOwnPropertyDescriptor(g,'until'),mark=Object.getOwnPropertyDescriptor(g,'awaitingExecution616');
+ if(keys.length!==(mark?2:1)||!u||!('value' in u)||u.enumerable!==true)return false;
+ if(mark&&(Number(version)<616||!('value' in mark)||mark.enumerable!==true||mark.value!==true))return false;
  return Number.isSafeInteger(u.value)&&u.value>=0&&u.value<=localNow+GUILTY_DURATION_613;
 }

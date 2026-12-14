@@ -1,4 +1,5 @@
 import {offerHelpOption447} from './offer-help-447.ts';
+import {downedGuiltyCapture616} from './guilty-execution-616.ts';
 import {isUltratechArtifact411} from './ultratech-artifacts-411.ts';
 import {isCoreDrug395} from './core-drugs-395.ts';
 import {pileById} from './pile-identity-directory.ts';
@@ -199,8 +200,10 @@ export function queryOrderOptions(world:World,pawnId:number,cell:Cell,queue=fals
     const admission=exhausted(world,pawn)??arrestReason(world,pawn,patient);
     const reason=queue&&world.schemaVersion<378?'L’arrestation est un ordre direct, sans mise en file.':admission
       ??(!arrestProposal(world,pawn,patient,reachableCells(world,pawn,blockedCells(world),new Set()))?'Aucun lit de prison accessible et disponible.':undefined);
-    const chance=admission?undefined:arrestAcceptedAutomatically(patient,world)?1:arrestSuccessChance(pawn);
-    options.push({jobId:0,arrestPatientId:patient.id,label:`${world.schemaVersion>=384?'Tenter d’arrêter':'Arrêter'} ${patient.name}${chance!==undefined?` · acceptation ${Number((chance*100).toFixed(1)).toLocaleString('fr-FR')} %`:''}`,enabled:!reason,...world.schemaVersion>=384&&patient.visitor?{warnings:['Cette tentative rendra sa faction hostile.']}: {},...reason?{reason}:{}});
+    // Schema 616: a downed guilty colonist is captured (Capture replaces Arrest).
+    const capture616=downedGuiltyCapture616(world,patient);
+    const chance=admission||capture616?undefined:arrestAcceptedAutomatically(patient,world)?1:arrestSuccessChance(pawn);
+    options.push({jobId:0,arrestPatientId:patient.id,label:`${capture616?'Capturer':world.schemaVersion>=384?'Tenter d’arrêter':'Arrêter'} ${patient.name}${chance!==undefined?` · acceptation ${Number((chance*100).toFixed(1)).toLocaleString('fr-FR')} %`:''}`,enabled:!reason,...world.schemaVersion>=384&&patient.visitor?{warnings:['Cette tentative rendra sa faction hostile.']}: {},...reason?{reason}:{}});
   }
   for(const patient of world.pawns)if(patient!==pawn&&patient.x===cell.x&&patient.z===cell.z&&(world.schemaVersion>=384?canCapturePatient(patient,world.schemaVersion):!isColonist(patient)&&!patient.prisoner&&patient.state!=='dead')){
     const reason=queue&&world.schemaVersion<378?'La capture ne peut pas encore être ajoutée à une file.':exhausted(world,pawn)??captureReason(world,pawn,patient)
