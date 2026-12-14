@@ -134,7 +134,7 @@ export function trashJob581(next:()=>number,target:TrashTarget581,pawn:Trasher58
 
 /** Which JobGiver produced the job: AITrashColonyClose, AITrashBuildingsDistant,
  * or AITrashBuildingsDistant with attackAllInert. */
-export type TrashGiver581='close'|'distant'|'distant-inert';
+export type TrashGiver581='close'|'distant'|'distant-inert'|'breach614';
 /** The trash job a raider holds. A melee or demolish job also holds the
  * structure melee order {auto:'trash581'}; an ignite job walks, warms up,
  * starts the fire and waits its cooldown here (JobDriver_Ignite); a throw job
@@ -164,6 +164,9 @@ export interface RaidTrash581 {
  post?:Cell;
 }
 export const TRASH_GIVERS_581:readonly TrashGiver581[]=['close','distant','distant-inert'];
+/** Schema 614: JobGiver_AIBreaching's job, FinalizeTrashJob with the
+ * TrashJobCheckOverrideInterval 120..300. */
+export const BREACH_GIVER_614='breach614' as const;
 export const TRASH_ACTS_581:readonly TrashAct581[]=['melee','demolish','ignite','throw'];
 /** JobGiver_AITrashColonyClose: CellRect.CenteredOn(pawn, 5), 35 random cells. */
 export const CLOSE_RADIUS=5,CLOSE_TRIES=35,DISTANT_TRIES=75;

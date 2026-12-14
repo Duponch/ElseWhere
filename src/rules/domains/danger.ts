@@ -39,6 +39,7 @@ import { ITEM_DEFINITIONS } from '../../sim/items.ts';
 import { CLOSE_RADIUS, CLOSE_TRIES, DISTANT_TRIES } from '../../sim/raid-trash-581.ts';
 import { HEAVY_CHARGE_BLASTER_PROFILE_612, MECH_MINIGUN_PROFILE_612, THUMP_CANNON_PROFILE_612, THUMP_EXPLOSION_612 } from '../../sim/mechanoid-ranged-profile.ts';
 import { CENTIPEDE_BLASTER_612, CENTIPEDE_GUNNER_612, TERMITE_612 } from '../../sim/mech-defenders-612.ts';
+import { BREACH_GIVE_UP_MIN_614, BREACH_MAX_RANGE_614, BREACH_UPDATE_TICKS_614 } from '../../sim/raid-breach-614.ts';
 import { MECH_BUTCHER_PRODUCTS } from '../../sim/corpse-market-value.ts';
 
 const itemLabel = (id: string): string => (ITEM_DEFINITIONS as Readonly<Record<string, { label: string }>>)[id]?.label ?? id;
@@ -266,8 +267,35 @@ export const COMBAT_DOMAIN: RuleDomain = {
           sim('mech-defenders-612.ts', 'TERMITE_612')),
       ],
       sources: [sim('mechanoid-ranged.ts', 'advanceMechanoidBurst612'), sim('bomb-system.ts', 'startThumpExplosion612'), sim('mechanoid-raid-composition.ts', 'MECH_GROUPS_612')],
-      fidelity: 'core', fidelityNote: 'Races, armes et groupes du jeu de base depuis le schéma 612. La stratégie de percée (la termite qui creuse un passage dans les murs) n’existe pas : une termite tirée suit l’assaut ordinaire et ne vise que les personnes.',
+      fidelity: 'core', fidelityNote: 'Races, armes et groupes du jeu de base depuis le schéma 612. Depuis le schéma 614, la termite d’un raid de percée tire sur les murs de son chemin (règle « Raids de percée ») ; dans un autre raid, elle suit l’assaut ordinaire et ne vise que les personnes.',
       notes: ['docs/development/mecanoides-defenseurs-612-20261214.md'], related: ['tir', 'armure', 'conteur.raids', 'conteur.fragments'],
+    }),
+    rule(K, {
+      id: 'percee', title: 'Raids de percée',
+      text: 'Au-delà de {threshold} points, un raid pirate peut choisir de percer les murs (avec ou sans évitement des tourelles), avec un poids qui monte jusqu’à {weightPeople} à {peopleTop} points ; un raid de mécanoïdes aussi, jusqu’à {weightMech} à {mechTop} points. Ses points sont multipliés par un facteur qui descend jusqu’à {factor} à {factorTop} points. Il arrive à pied au bord de la carte et ses premiers membres sont des briseurs : des grenadiers destructeurs ({maxBreachers} au plus, selon les points) chez les pirates, une termite chez les mécanoïdes. Le groupe trace un seul chemin jusqu’à un lit de la colonie, un bâtiment ou un colon, en traversant les murs : chaque bâtiment coûte {wallBase} plus {wallHp} par point de vie (le double pour un mur), et un bruit ajoute {noise} sur certaines cases pour varier le tracé. Les briseurs abattent un à un les bâtiments du chemin, depuis une position de tir sûre à {maxRange} cases au plus ; chaque autre membre escorte un briseur à {escortRanged} cases (tireur) ou {escortMelee} cases (mêlée) et erre à {wander} cases autour de lui. Le plan est revu toutes les {update} s, et refait quand le groupe atteint sa destination. Un membre attaque d’abord un ennemi à {fight} cases. Un raid humain abandonne après {giveUp} heures. Sans briseur capable d’abattre un mur, le groupe passe à l’assaut ordinaire.',
+      values: [
+        pinned('threshold', 'Points sous lesquels la percée n’est jamais tirée', 700, sim('raid-breach-614.ts', 'breachSelectionWeight614'), '[[700,0],[2000,.6]]'),
+        pinned('weightPeople', 'Poids de la stratégie pour des humains', 0.6, sim('raid-breach-614.ts', 'breachSelectionWeight614'), '[[700,0],[2000,.6]]'),
+        pinned('peopleTop', 'Points du poids le plus haut pour des humains', 2000, sim('raid-breach-614.ts', 'breachSelectionWeight614'), '[[700,0],[2000,.6]]'),
+        pinned('weightMech', 'Poids de la stratégie pour des mécanoïdes', 0.25, sim('raid-breach-614.ts', 'breachSelectionWeight614'), '[[700,0],[1000,.25]]'),
+        pinned('mechTop', 'Points du poids le plus haut pour des mécanoïdes', 1000, sim('raid-breach-614.ts', 'breachSelectionWeight614'), '[[700,0],[1000,.25]]'),
+        pinned('factor', 'Facteur des points le plus bas', 0.5, sim('raid-breach-614.ts', 'breachPointsFactor614'), '[[100,1],[1000,.7],[5000,.5]]'),
+        pinned('factorTop', 'Points du facteur le plus bas', 5000, sim('raid-breach-614.ts', 'breachPointsFactor614'), '[[100,1],[1000,.7],[5000,.5]]'),
+        pinned('maxBreachers', 'Briseurs requis au plus', 4, sim('raid-breach-614.ts', 'minGoodBreachers614'), '[[0,1],[200,1],[1000,3],[4000,4]]'),
+        pinned('wallBase', 'Coût d’un bâtiment sur le chemin', 20, sim('raid-breach-614.ts', 'breachPath614'), 'cost+=20+roundToInt614'),
+        pinned('wallHp', 'Coût par point de vie', 0.015, sim('raid-breach-614.ts', 'breachPath614'), 'hitPoints(m,s)*F(.015)'),
+        pinned('noise', 'Coût du bruit', 30, sim('raid-breach-614.ts', 'breachPath614'), 'cost+=30'),
+        code('maxRange', 'Portée la plus longue d’un tir de percée', BREACH_MAX_RANGE_614, sim('raid-breach-614.ts', 'BREACH_MAX_RANGE_614'), 'cases'),
+        pinned('escortRanged', 'Rayon d’escorte d’un tireur', '15 à 19', sim('raid-breach-614.ts', 'assignBreachDuties614'), 'F(15+F(draw()*4))', 'cases'),
+        pinned('escortMelee', 'Rayon d’escorte en mêlée', '23 à 26', sim('raid-breach-614.ts', 'assignBreachDuties614'), 'F(23+F(draw()*3))', 'cases'),
+        pinned('wander', 'Errance autour du briseur', 8, sim('raid-breach-behavior-614.ts', 'wanderCell614'), 'ESCORT_WANDER_RADIUS_614=8', 'cases'),
+        code('update', 'Révision du plan', BREACH_UPDATE_TICKS_614 / 6, sim('raid-breach-614.ts', 'BREACH_UPDATE_TICKS_614'), 's'),
+        pinned('fight', 'Rayon où un briseur se bat d’abord', 12, sim('raid-breach-behavior-614.ts', 'processBreachRaider614'), 'BREACH_FIGHT_RADIUS_614=12', 'cases'),
+        code('giveUp', 'Abandon au plus tôt', BREACH_GIVE_UP_MIN_614 / 250, sim('raid-breach-614.ts', 'BREACH_GIVE_UP_MIN_614'), 'heures'),
+      ],
+      sources: [sim('raid-breach-strategy-614.ts', 'humanBreachWeight614'), sim('raid-breach-strategy-614.ts', 'chooseMechStrategy614'), sim('raid-breach-614.ts', 'findBuildingToBreach614'), sim('raid-breach-behavior-614.ts', 'mechBreachStep614')],
+      fidelity: 'adaptation', fidelityNote: 'ImmediateAttackBreaching et ImmediateAttackBreachingSmart du jeu de base depuis le schéma 614 (BreachingUtility, LordToil_AssaultColonyBreaching, JobGiver_AIBreaching). Adaptations : seuls les pirates ont un briseur (le briseur tribal à hache de percée et ses compositions n’existent pas encore) ; les armes à feu ordinaires ne tirent pas sur les murs, donc un groupe sans grenadier ni termite passe à l’assaut ordinaire ; la roche naturelle ne se perce pas ; pas de pièce piégée à éviter, ni de « même pièce » exacte (une ligne dégagée en tient lieu).',
+      notes: ['docs/development/raids-percee-614-20261214.md'], related: ['saccage', 'tourelles', 'mecanoides-lourds', 'conteur.raids'],
     }),
     rule(K, {
       id: 'lacher', title: 'Ce que lâche une personne à terre ou morte',

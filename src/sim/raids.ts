@@ -37,6 +37,9 @@ import {raidPodsPending333} from './raid-arrival-333.ts';
 import {advanceRaidPods333} from './raid-pods-333.ts';
 import {chooseMechanoidComposition} from './mechanoid-raid-composition.ts';
 import {chooseWaterRaid481,createWaterRaid481,waterRaidCenter481} from './mechanoid-raids.ts';
+import {raidBreach614} from './raid-breach-614.ts';
+import {chooseMechBreachComposition614,chooseMechStrategy614} from './raid-breach-strategy-614.ts';
+import {updateHumanBreachLord614} from './raid-breach-behavior-614.ts';
 import {shipReactorBeacon275} from './ship-reactor-threats-275.ts';
 import type {RaidGroup} from './raid-state.ts';
 import {rwsAssaultDeadline480,rwsAssaultRelation480} from './raid-rws-assault-480.ts';
@@ -131,6 +134,8 @@ function advanceHumanRaidGroup(w:World,a:RaidGroup,independent=false):void {
   for(const p of members)if(p.raid&&!p.prisoner){p.raid.goal=null;p.path=[];p.planCooldown=0;delete p.tactics;}
   log(w,'Les assaillants regroupés passent à l’assaut.');
  }
+ // Schema 614: LordToil_AssaultColonyBreaching.UpdateAllDuties.
+ if(a.breach614&&a.phase==='assault')updateHumanBreachLord614(w,a);
  if(a.phase==='assault'&&(!raidStaging330(a)||nonHostile)){
   const importedDeadline=source?rwsAssaultDeadline480(source,a.stage330?.endedAtCore):undefined;
   const reason=source
@@ -228,7 +233,16 @@ function startFactionRaid331(w:World,points:number,random:{rng:number},mechRando
   const s=w.raids!,draw=classicIntro?random:mechRandom??random,pick=drawRaidFaction331(w,points,()=>raidRandom(draw));
   if(!pick){if(mechRandom)s.mechanoid!.rng=mechRandom.rng;return;}
   if(pick.family==='mechanoid'){
-    const water=chooseWaterRaid481(w,points,mechRandom!);
+    // Schema 614: ResolveRaidStrategy for the Mechanoid faction draws the two
+    // breach strategies beside StageThenAttack and EmergeFromWater.
+    const strategy=raidBreach614(w.schemaVersion)?chooseMechStrategy614(w,points,mechRandom!):chooseWaterRaid481(w,points,mechRandom!)?'water':'staged';
+    if(strategy==='breach'||strategy==='breach-smart'){
+      const breach=chooseMechBreachComposition614(points,mechRandom!);
+      if(!breach){s.mechanoid!.rng=mechRandom!.rng;return;}
+      if(createMechanoidRaid(w,breach,mechRandom!,undefined,beside,{smart:strategy==='breach-smart'}))s.lastFaction331=pick.factionId;
+      return;
+    }
+    const water=strategy==='water';
     const waterEntry=water?waterRaidCenter481(w,mechRandom!):undefined;
     if(water&&!waterEntry){s.mechanoid!.rng=mechRandom!.rng;return;}
     const composition=chooseMechanoidComposition(water?Math.fround(Math.fround(points)*Math.fround(.8)):points,mechRandom!,w.schemaVersion>=197&&!!s.mechanoid!.ranged,Number(w.schemaVersion));

@@ -1,3 +1,4 @@
+import {mechBreachDuty614,mechBreachStep614,mechFightsFirst614} from './raid-breach-behavior-614.ts';
 import {withinCrashedShipDuty462} from './crashed-ship-mechs-462.ts';
 import {isHeavyMech612} from './mech-defenders-612.ts';
 import {recoverWaterSpawnOnPath484} from './water-spawn-recovery-484.ts';
@@ -140,7 +141,7 @@ export function processMechanoidCombat(w:World,m:Mechanoid,getBlocked:Navigation
   if(m.melee?.order&&!m.melee.order.structure&&w.tick*10>=m.melee.order.jobUntilCore!){cancelMelee(m);m.path=[];}
   if(m.ranged?.order&&w.tick*10>=m.ranged.order.jobUntilCore){cancelMechanoidRanged(m);m.path=[];if(mechanicalOrder256(m))mechanicalOrder256(m)!.goal=null;}
   // Schema 582: a mech walking its assault route reviews it (schema 570).
-  if(!m.trash582&&m.moveCooldown&&mechTrash582(w.schemaVersion))reviewMechRoute582(w,m,getBlocked,budget,()=>[...w.pawns,...(w.wildlife?.animals??[]),...m.psychicBerserk417===undefined?[]:w.mechanoids??[]]
+  if(!m.trash582&&m.moveCooldown&&mechTrash582(w.schemaVersion)&&!mechBreachDuty614(w,m))reviewMechRoute582(w,m,getBlocked,budget,()=>[...w.pawns,...(w.wildlife?.animals??[]),...m.psychicBerserk417===undefined?[]:w.mechanoids??[]]
     .some(t=>mechanoidEnemy(w,m,t)&&withinCrashedShipDuty462(m,t)&&distanceSquared(m,t)<=65**2&&clearShotSegment(batch.grid(),m,t)));
   if(m.moveCooldown)return;
   if(m.state==='dead'||m.state==='downed')return;
@@ -168,6 +169,16 @@ export function processMechanoidCombat(w:World,m:Mechanoid,getBlocked:Navigation
   let target:LivingTarget|Structure|undefined=m.melee?.order?.structure?w.structures.find(s=>s.id===m.melee!.order!.targetId&&(isBarrier(s)||m.trash582?.targetId===s.id&&trashableBuilding581(w,s))):present(w,m,core);
   if(m.melee?.order&&!target){cancelMelee(m);delete m.trash582;m.path=[];if(duty)duty.goal=null;}
   let searched=false,access:CandidateAccess|undefined;
+  // Schema 614: a breaching machine (the termite) fights within 12 cells
+  // first, then JobGiver_AIBreaching; its shot at a building keeps it standing.
+  const breach=group&&!berserk&&!override?mechBreachDuty614(w,m):undefined;
+  if(breach&&!target&&breach.duty.kind==='breach'&&(breach.duty.shot!==undefined||!mechFightsFirst614(w,m,[...w.pawns,...(w.wildlife?.animals??[])].filter(t=>mechanoidEnemy(w,m,t)),batch.grid()))){
+    if(m.path.length&&m.planCooldown&&!breach.duty.shot){if(!travel(w,m,m.path[0]!,getLight,getBlocked())){m.path=[];m.planCooldown=0;m.state='idle';}return;}
+    const step=mechBreachStep614(w,m,batch.blocked(),budget);
+    if(step==='busy'){m.path=[];m.state='idle';return;}
+    if(step==='walk'){m.planCooldown=20;if(duty)duty.goal=m.path.at(-1)??null;if(!travel(w,m,m.path[0]!,getLight,getBlocked())){m.path=[];m.planCooldown=0;m.state='idle';}return;}
+    m.path=[];
+  }
   if(m.mechKind!=='scyther'&&!target&&!m.planCooldown&&mechanoidGunAvailable(w,m,core,q)){
     const plan=planMechanoidRangedPost(w,m,budget,batch,q,reach=>{access=reach;},
       w.schemaVersion>=484&&m.waterSpawnRecovery484?()=>recoverWaterSpawnOnPath484(w,m,batch.blocked()):undefined);
@@ -207,6 +218,10 @@ export function processMechanoidCombat(w:World,m:Mechanoid,getBlocked:Navigation
     if(group.phase==='staging'){
       const point=group.stage.point,reach=access??candidateAccess(w,m,getBlocked(),EMPTY,true),path=reach.has(point.z*w.width+point.x)?routeToCell(w,point,reach):null;
       if(!path){m.state='idle';return;}m.path=path;duty.goal={...point};
+    }else if(breach){
+      // Schema 614: JobGiver_AIFollowEscortee, or the breacher's wander.
+      if(breach.duty.kind!=='escort'||mechBreachStep614(w,m,batch.blocked(),budget)!=='walk'){m.path=[];m.state='idle';return;}
+      duty.goal=m.path.at(-1)??null;
     }else if(mechTrash582(w.schemaVersion)){
       // Schema 582, AssaultColony after JobGiver_AIFightEnemies: the close and
       // distant trash givers, JobGiver_AIGotoNearestHostile, the attackAllInert

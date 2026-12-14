@@ -1,0 +1,46 @@
+import {BREACH_MAX_RANGE_614,type BreachLord614} from './raid-breach-614.ts';
+import type {World} from './types.ts';
+
+const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
+const integer=(v:unknown,min:number,max=Number.MAX_SAFE_INTEGER):v is number=>Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max;
+const exactly=(v:Record<string,unknown>,required:readonly string[],optional:readonly string[]=[])=>
+ required.every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>required.includes(k)||optional.includes(k));
+
+/** Schema 614: a breach Lord (RaidGroup.breach614, MechanoidRaidGroup.breach614).
+ * The path is the drawn PawnPath, start to destination, one step at a time;
+ * its widened grids are rebuilt from it. Duties name owned members only. */
+export function validBreachLord614(w:World,value:unknown,members:readonly number[]):value is BreachLord614 {
+ if(Number(w.schemaVersion)<614||!object(value)||!exactly(value,['smart','preferMelee','start','dest','radius','margin','path','perlinSeed','targetId','maxRange','duties']))return false;
+ const size=w.width*w.height;
+ const cell=(v:unknown):v is {x:number;z:number}=>object(v)&&Object.keys(v).length===2&&integer(v.x,0,w.width-1)&&integer(v.z,0,w.height-1);
+ if(typeof value.smart!=='boolean'||typeof value.preferMelee!=='boolean'||!integer(value.radius,1,2)||!integer(value.margin,2,4)
+  ||!integer(value.perlinSeed,-2147483648,2147483647)||typeof value.maxRange!=='number'||!(value.maxRange>0&&value.maxRange<=BREACH_MAX_RANGE_614)
+  ||!Array.isArray(value.path)||!Array.isArray(value.duties))return false;
+ const planned=value.start!==null;
+ if(planned!==(value.dest!==null)||planned!==(value.path.length>0)||planned&&(!cell(value.start)||!cell(value.dest)))return false;
+ if(value.targetId!==null&&(!planned||!integer(value.targetId,1,w.nextId-1)))return false;
+ const path=value.path as unknown[];
+ for(let i=0;i<path.length;i++){
+  const c=path[i];if(!integer(c,0,size-1))return false;
+  if(i>0){const p=path[i-1] as number,dx=Math.abs(c%w.width-p%w.width),dz=Math.abs(Math.floor(c/w.width)-Math.floor(p/w.width));if(Math.max(dx,dz)!==1)return false;}
+ }
+ if(planned){
+  const s=value.start as {x:number;z:number},d=value.dest as {x:number;z:number};
+  if(path[0]!==s.z*w.width+s.x||path.length>1&&path.at(-1)!==d.z*w.width+d.x)return false;
+ }
+ let last=0;
+ for(const duty of value.duties as unknown[]){
+  if(!object(duty)||!integer(duty.id,last+1)||!members.includes(duty.id))return false;last=duty.id;
+  if(duty.kind==='breach'){
+   if(!exactly(duty,['id','kind'],['target','shot']))return false;
+   if(duty.target!==undefined&&(!object(duty.target)||!exactly(duty.target,['id','post'])||!integer(duty.target.id,1,w.nextId-1)||duty.target.post!==null&&!cell(duty.target.post)))return false;
+   if(duty.shot!==undefined&&(!object(duty.shot)||!exactly(duty.shot,['untilCore'],['cast'])||!integer(duty.shot.untilCore,0)||duty.shot.cast!==undefined&&duty.shot.cast!==true
+    ||!object(duty.target)||(duty.target as Record<string,unknown>).post===null))return false;
+  }else if(duty.kind==='escort'){
+   if(!exactly(duty,['id','kind','escortee','radius'])||!integer(duty.escortee,1)||duty.escortee===duty.id||!members.includes(duty.escortee)
+    ||typeof duty.radius!=='number'||!(duty.radius>=15&&duty.radius<=19||duty.radius>=23&&duty.radius<=26))return false;
+  }else if(duty.kind==='assault'){if(!exactly(duty,['id','kind']))return false;}
+  else return false;
+ }
+ return true;
+}

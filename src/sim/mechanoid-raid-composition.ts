@@ -33,10 +33,12 @@ const costFractionFactor=(fraction:number)=>fraction<=.2?.01:fraction<.3?F(.01+F
 /** Core PawnGroupMakerUtility.ChoosePawnGenOptionsByPoints for one maker:
  * the most expensive affordable cost persists over the whole group, and
  * GenCollection.TryRandomElementByWeight takes a lone option without a draw. */
-function choosePawnGenOptions612(budget:number,options:readonly (readonly [MechanoidKind,number])[],draw:()=>number):MechanoidKind[] {
+function choosePawnGenOptions612(budget:number,options:readonly (readonly [MechanoidKind,number])[],draw:()=>number,required?:{kind:MechanoidKind;count:number}):MechanoidKind[] {
   const cap=mechMaxPawnCost(budget),roster:MechanoidKind[]=[];let remaining=F(budget),highest=-1;
   for(;;){
-    const list=options.filter(([kind])=>mechanoidRaidCost(kind)<=remaining&&mechanoidRaidCost(kind)<=cap);
+    // Schema 614: a breach raid's first members are its required breachers
+    // (RaidStrategyWorker_WithRequiredPawnKinds.CanUsePawnGenOption).
+    const list=options.filter(([kind])=>mechanoidRaidCost(kind)<=remaining&&mechanoidRaidCost(kind)<=cap&&(!required||roster.length>=required.count||kind===required.kind));
     if(!list.length)break;
     for(const [kind] of list)highest=Math.max(highest,mechanoidRaidCost(kind));
     const weights=list.map(([kind,weight])=>F(weight*costFractionFactor(F(mechanoidRaidCost(kind)/highest))));
@@ -49,6 +51,8 @@ function choosePawnGenOptions612(budget:number,options:readonly (readonly [Mecha
   }
   return roster;
 }
+/** Schema 614: the breach group of a mechanoid breach raid, a termite first. */
+export const chooseMechBreachRoster614=(budget:number,draw:()=>number):MechanoidKind[]=>choosePawnGenOptions612(budget,MECH_GROUPS_612[4]!.options,draw,{kind:'termite',count:1});
 /** A schema 612 roster the generic maker can produce: one maker's options,
  * each affordable when chosen, and none left affordable at the end. */
 function validGenericRoster612(budget:number,roster:readonly MechanoidKind[]):boolean {

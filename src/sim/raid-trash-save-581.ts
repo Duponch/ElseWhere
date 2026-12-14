@@ -14,11 +14,13 @@ export function validTrash581(w:World,p:Pawn,value:unknown):boolean {
  const version=Number(w.schemaVersion);
  if(version<581||!object(value)||!Object.keys(value).every(k=>KEYS.has(k)||k==='post'&&version>=582))return false;
  const now=w.tick*10,r=p.raid!;
+ // Schema 614: JobGiver_AIBreaching's job (TrashJobCheckOverrideInterval).
+ const breach=version>=614&&value.giver==='breach614';
  if(r.exiting||r.kidnap261||p.prisoner||p.tactics?.targetId!=null||p.shooting?.order)return false;
  if(!integer(value.targetId,1,w.nextId-1)||value.plant!==undefined&&value.plant!==true
-  ||!TRASH_GIVERS_581.includes(value.giver as never)||!TRASH_ACTS_581.includes(value.act as never)
+  ||!(TRASH_GIVERS_581.includes(value.giver as never)||breach&&value.act!=='ignite'&&value.plant===undefined)||!TRASH_ACTS_581.includes(value.act as never)
   ||value.plant&&(value.act!=='ignite'||value.giver!=='close')
-  ||!integer(value.startCore,0,now)||!integer(value.interval,450,500)
+  ||!integer(value.startCore,0,now)||!(breach?integer(value.interval,120,300):integer(value.interval,450,500))
   ||value.damageCheckCore!==undefined&&!integer(value.damageCheckCore,Number(value.startCore)+1,now+10)
   ||value.cast!==undefined&&(value.cast!==true||value.stanceCore===undefined)
   ||value.due!==undefined&&value.due!==true

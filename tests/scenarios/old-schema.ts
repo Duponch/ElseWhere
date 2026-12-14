@@ -339,6 +339,8 @@ function strip(value:unknown,version:number):void {
       }
     }
   }
+  // Schema 614 (raid-breach-614): a raid group's breach Lord and its breaching jobs.
+  if(version<614){delete o.breach614;if(o.trash581&&typeof o.trash581==='object'&&(o.trash581 as {giver?:unknown}).giver==='breach614')delete o.trash581;}
   // Schema 612 (mech-defenders-612): the centipede blaster, centipede gunner
   // and termite, their corpses, shots, thump explosions and burst stances.
   if(version<612){

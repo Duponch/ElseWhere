@@ -1,3 +1,5 @@
+import {processBreachRaider614} from './raid-breach-behavior-614.ts';
+import {breachDutyOf614} from './raid-breach-614.ts';
 import {shiftActorPath297} from './actor-path-source-297.ts';
 import {raidStaging330} from './raid-state.ts';
 import {raidStagePoint333} from './raid-arrival-333.ts';
@@ -66,6 +68,8 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
     if(distanceSquared(p,point)>36){moveToward(w,p,point,false,getBlocked,budget,false,getLight);r.goal=p.path.at(-1)??null;}
     else{p.path=[];r.goal=null;p.state='idle';}return;
   }
+  // Schema 614: a breach Lord's Breaching and Escort duties.
+  if(!r.exiting&&group?.breach614&&group.phase==='assault'&&processBreachRaider614(w,p,group,getBlocked,budget,getLight))return;
   // AssaultColony: JobGiver_TakeCombatEnhancingDrug heads the duty.
   if(!r.exiting&&takeCombatDrug574(w,p,()=>true))return;
   // Schema 581: a trash job runs until it ends, expires with enemies nearby
@@ -148,5 +152,7 @@ export function reviewRaiderOnTheMove570(w:World,p:Pawn,getBlocked:NavigationGri
   if(r.trash581){if(!r.trash581.due&&(budget.remaining||trashTracker582(w.schemaVersion))&&trashOverrideDue581(w,p,r.trash581,getBlocked))markTrashDue581(p);return;}
   const owner=raidGroup261(w,r.group);
   if(owner?.caravan261?.kind==='defend-caravan'||raidStaging330(owner))return;
+  // Schema 614: a breacher's or an escort's walk is its Goto or Follow job.
+  if(owner?.breach614&&owner.phase==='assault'){const duty=breachDutyOf614(owner.breach614,p.id);if(duty&&duty.kind!=='assault')return;}
   reviewRaiderRoute570(w,p,getBlocked,budget);
 }

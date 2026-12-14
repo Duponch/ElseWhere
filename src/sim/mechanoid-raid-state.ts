@@ -13,6 +13,8 @@ export interface MechanoidRaidGroup {
   /** Actual Destroy(Vanish) after failed water-origin recovery, not a death. */
   vanished484?:number[];
   water481?:import('./raid-water-spawn-481.ts').WaterRaidArrival481;
+  /** Schema 614: ImmediateAttackBreaching(Smart), its LordToil_AssaultColonyBreaching data. */
+  breach614?:import('./raid-breach-614.ts').BreachLord614;
   shipReactor275?:import('./ship-reactor-threats-275.ts').ShipReactorRaidSource275;
   source260?:'camp-pressure';
   /** Schema 341: a Cassandra mechanoid raid born beside another raid group. */

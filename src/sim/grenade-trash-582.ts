@@ -114,9 +114,11 @@ export function emitStructureThrow582(w:World,p:Pawn,s:Structure,plan:StructureT
  * faction reads the map's avoid grid here (TryGetAvoidGrid with
  * onlyIfLordAllows false); mechanoids and insects never. Ties keep the last
  * cell scanned. */
-export function castPosition582(w:World,p:Pawn,s:Structure,range:number,blocked:Uint8Array):{post:Cell;path:Cell[]}|undefined {
+export function castPosition582(w:World,p:Pawn,s:Structure,range:number,blocked:Uint8Array,breach614?:{maxRange:number;valid:(c:Cell)=>boolean}):{post:Cell;path:Cell[]}|undefined {
  const target=structureShotTarget582(s),at=target.cell;
- const max=Math.max(range,1.42),spread=Math.ceil(max),grid=throwGrid582(w,p,s,spread+2);
+ // Schema 614: BreachRangedCastPositionFinder asks maxRangeFromTarget itself
+ // (the Lord's range cap) and a validator (safe, unmarked firing positions).
+ const max=breach614?breach614.maxRange:Math.max(range,1.42),spread=Math.ceil(max),grid=throwGrid582(w,p,s,spread+2);
  const stands=captureStandability(w),claims=tacticalClaims(w,p),reach=candidateAccess(w,p,blocked,new Set());
  const fire=new Set((w.fires?.items??[]).filter(groundFire).map(f=>f.z*w.width+f.x));
  const avoid=p.raid&&!p.prisoner?smartAvoidance477(w):undefined,geometry=captureStructureNavigation(w);
@@ -138,7 +140,7 @@ export function castPosition582(w:World,p:Pawn,s:Structure,range:number,blocked:
   if(resourceAt(w,index)?.kind==='tree')score=f(score*f(.4));
   if(avoid)score=f(score*smartFiringFactor477(avoid[index]??0));
   if(score<preference)return;
-  if(!findShotLine(grid,post,target,range).ok||claims.has(index)||geometry.at(post).some(x=>x.spikeTrap&&spikeTrapKnowsOf(w,p,x)))return;
+  if(!findShotLine(grid,post,target,range).ok||claims.has(index)||geometry.at(post).some(x=>x.spikeTrap&&spikeTrapKnowsOf(w,p,x))||breach614&&!breach614.valid(post))return;
   best={x:post.x,z:post.z};preference=score;
  };
  evaluate(p);

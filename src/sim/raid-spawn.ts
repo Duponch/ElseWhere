@@ -1,5 +1,7 @@
 import {drawCoreImplant574} from './raider-gear-574.ts';
 import {smartRaidWeight477} from './raid-smart-477.ts';
+import {BREACH_GIVE_UP_MIN_614,BREACH_GIVE_UP_SPAN_614,breachNotice614,newBreachLord614} from './raid-breach-614.ts';
+import {breachAdjustedPoints614,choosePirateBreachComposition614,humanBreachWeight614,humanStrategyFromTicket614} from './raid-breach-strategy-614.ts';
 import {RAIDER_CORE_GEAR_SCHEMA_570,combatApparelEnvironment490,combatGearPlan490,equipCombatPawn490,usesPirateGear571} from './combat-gear-570.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
 import {giveBornTraits361} from './trait-generation-361.ts';
@@ -162,9 +164,12 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
   const deferred=()=>({generated:[] as Pawn[],piles:[] as MaterialPile[],next:w.nextId});
   let made=nativeGear?deferred():generate(sites,composition?.roster);if(!made)return null;
   const drawDeadline=()=>w.tick+2600+Math.floor(raidRandom(localTerms)*1201);
+  // Schema 614: the same draw gives a breach Lord its BreachTimeBeforeGiveUp.
+  let deadlineDraw:number|undefined;
+  const drawOrdinaryDeadline=()=>{deadlineDraw=raidRandom(localTerms);return w.tick+2600+Math.floor(deadlineDraw*1201);};
   const drawLoss=()=>400+Math.floor(raidRandom(localTerms)*301);
   const drawStageDelay=()=>5000+Math.floor(raidRandom(random)*10001);
-  const deadline=classicIntro?null:drawDeadline(),lossPermille=classicIntro?null:drawLoss();
+  const deadline=classicIntro?null:drawOrdinaryDeadline(),lossPermille=classicIntro?null:drawLoss();
   const group:RaidGroup={id,startedAt:w.tick,deadline,lossPermille,members:made.generated.map(p=>p.id),lost:[],phase:'assault'};
   // Core ResolveRaidStrategy (schema 330): ImmediateAttack 1, ImmediateAttackSmart
   // (0,0)-(1000,0.5) on points, StageThenAttack 1; siege, sappers and breach are
@@ -175,8 +180,15 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
     if(introTactics.strategy==='staged')group.stage330={point:{...sites[0]!},untilCore:w.tick*10};
   }else if(!options.walkInNow347&&(independent?ordinaryBeacon:w.schemaVersion>=330&&s.profile==='cassandra-raids-v1')){
     const smart=smartRaidWeight477(composition?.budget??0);
-    const strategy=raidRandom(random)*(2+smart);
-    if(strategy<1){
+    // Schema 614: ImmediateAttackBreaching and its Smart variant, each with
+    // BreachingBase's weight, for a faction with a breacher (the pirates').
+    const breach=options.recompose333&&!options.forceOneDowned347&&composition?.group571?humanBreachWeight614(w.schemaVersion,chosen?.family,composition.budget):0;
+    const strategy=raidRandom(random)*(2+smart+2*breach);
+    const drawn=humanStrategyFromTicket614(strategy,smart,breach);
+    if(drawn==='breach'||drawn==='breach-smart'){
+      group.breach614=newBreachLord614(drawn==='breach-smart');
+      if(deadline!==null&&deadlineDraw!==undefined)group.deadline=w.tick+BREACH_GIVE_UP_MIN_614+Math.floor(deadlineDraw*BREACH_GIVE_UP_SPAN_614);
+    }else if(strategy<1){
       const delayCore=classicIntro?0:drawStageDelay();
       group.stage330={point:{x:sites[0]!.x,z:sites[0]!.z},untilCore:w.tick*10+delayCore};
       if(deadline!==null)group.deadline=deadline+Math.ceil(delayCore/10);
@@ -188,7 +200,7 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
   let final=composition,arrival:RaidArrival333|undefined,finalSites=sites;
   if(options.walkInNow347)arrival={mode:'edge-walk-in',atCore:effectiveCore297(w),centers:[{x:sites[0]!.x,z:sites[0]!.z}]};
   else if(independent?ordinaryBeacon:w.schemaVersion>=333&&s.profile==='cassandra-raids-v1'){
-    const planned=planArrival333(w,{count,sites,composition,chosen,staged:!!group.stage330,smart:!!group.smart477,recompose:options.recompose333,random,initial:made,generate:nativeGear?deferred:generate,introMode:introTactics?.mode});
+    const planned=planArrival333(w,{count,sites,composition,chosen,staged:!!group.stage330,smart:!!group.smart477,recompose:group.breach614?(budget,r)=>choosePirateBreachComposition614(budget,r):options.recompose333,random,initial:made,generate:nativeGear?deferred:generate,introMode:group.breach614?'edge-walk-in':introTactics?.mode,breach:!!group.breach614});
     if(!planned)return null;
     ({arrival,made,composition:final}=planned);
     if(planned.walkSites)finalSites=planned.walkSites;
@@ -220,7 +232,7 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
   if(independent||concurrent){s.extraActive261??=[];s.extraResults261??=s.last?[structuredClone(s.last)]:[];s.extraActive261.push(group);if(concurrent)s.nextCheck=null;}else{s.nextCheck=null;s.active=group;}
   const label=chosen?` (${w.worldFactions!.factions.find(f=>f.id===chosen.factionId)!.name})`:'';
   const notice=arrival?raidArrivalMessage333(arrival,label,group.members.length,!!group.stage330):group.stage330?`Raid${label} : ${count} assaillant(s) arrive(nt) au bord de la carte et se regroupe(nt) avant d’attaquer. Préparez la défense.`:`Raid${label} : ${count} assaillant(s) arrive(nt) au bord de la carte et attaque(nt) immédiatement. Mobilisez la défense.`;
-  w.events.push({tick:w.tick,type:'command',message:introTactics?.strategy==='smart'?`${notice} L’assaillant cherchera à éviter les tourelles et peut repérer certains pièges.`:notice});if(w.events.length>80)w.events.splice(0,w.events.length-80);
+  w.events.push({tick:w.tick,type:'command',message:introTactics?.strategy==='smart'?`${notice} L’assaillant cherchera à éviter les tourelles et peut repérer certains pièges.`:group.breach614?breachNotice614(notice,group.breach614.smart):notice});if(w.events.length>80)w.events.splice(0,w.events.length-80);
   // Core IncidentWorker_RaidEnemy: a ThreatBig letter (schema 352).
   journalLetter352(w,'threat-big',`Raid${label}`,arrival?.pods?arrival.pods.map(pod=>cell352(pod.cell)):actors352(group.members));
   return group;
@@ -250,22 +262,24 @@ export function makeRaider(w:World,o:{groupId:number;index:number;pawnId:number;
  * layout. Walk-in raiders are generated at their edge cells; a drop only
  * reserves the members' IDs, the pods give them birth when they open. */
 function planArrival333(w:World,o:{count:number;sites:readonly Cell[];composition:RaidComposition|undefined;chosen:RaidSpawnOptions['faction331'];staged:boolean;smart:boolean;
-  recompose:RaidSpawnOptions['recompose333'];random:{rng:number};initial:{generated:Pawn[];piles:MaterialPile[];next:number};generate:(at:readonly Cell[],roster:readonly RaidRole[]|undefined)=>{generated:Pawn[];piles:MaterialPile[];next:number}|null;introMode?:RaidArrivalMode333}):
+  recompose:RaidSpawnOptions['recompose333'];random:{rng:number};initial:{generated:Pawn[];piles:MaterialPile[];next:number};generate:(at:readonly Cell[],roster:readonly RaidRole[]|undefined)=>{generated:Pawn[];piles:MaterialPile[];next:number}|null;introMode?:RaidArrivalMode333;breach?:boolean}):
   {arrival:RaidArrival333;made:{generated:Pawn[];piles:MaterialPile[];next:number};composition:RaidComposition|undefined;members:number[];walkSites?:readonly Cell[]}|null {
   const s=w.raids!,{random}=o,family:RaidFamily331=o.chosen?.family??(o.composition?.group331?RAID_MAKERS_331[o.composition.group331].family:'pirate');
   const points=o.composition?.budget??0,space=new RaidArrivalSpace333(w),atCore=effectiveCore297(w);
   const resolved=resolveRaidArrivalCenter333(space,o.introMode??drawRaidArrivalMode333(points,family,o.staged,()=>raidRandom(random)),random);
   let composition=o.composition,count=o.count;
   const factor=raidArrivalPointsFactor333(resolved.mode,points);
-  if((factor!==1||o.smart)&&composition&&o.recompose){
+  if((factor!==1||o.smart||o.breach)&&composition&&o.recompose){
     const adjusted=o.smart?Math.fround(Math.fround(points*factor)*Math.fround(.95)):points*factor;
-    composition=o.recompose(Math.min(10000,Math.max(adjusted,RAID_FAMILY_MIN_POINTS_331[family]*1.05)),random);count=composition.roster.length;
+    // Schema 614: BreachingBase's pointsFactorCurve, then 1.05 x MinimumPoints
+    // (the cheapest good breacher).
+    composition=o.recompose(Math.min(10000,o.breach?breachAdjustedPoints614(adjusted,false):Math.max(adjusted,RAID_FAMILY_MIN_POINTS_331[family]*1.05)),random);count=composition.roster.length;
     const nativeGear=w.schemaVersion>=RAID_DRIFTER_GEAR_SCHEMA_529;
     if(count<1||w.nextId>Number.MAX_SAFE_INTEGER-count*(nativeGear?1:3)||!civilianAdmissionFits(w,count,nativeGear?0:count*2)||s.departed.length+count>w.width*w.height
       ||composition.roster.some(role=>!rosterRoleFits(composition!,role)))return null;
   }
   let walkSites=count===o.count?o.sites:[];
-  if(o.smart&&resolved.mode==='edge-walk-in'&&count!==o.count){
+  if((o.smart||o.breach)&&resolved.mode==='edge-walk-in'&&count!==o.count){
     // The points factor can change the number of people while keeping the
     // real entry already chosen for this raid.
     const adjusted=count<o.count?o.sites.slice(0,count):raidEntries(w,random.rng,count,o.sites[0]);

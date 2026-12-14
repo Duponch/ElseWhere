@@ -40,6 +40,8 @@ export interface RaidGroup {shipReactor275?:import('./ship-reactor-threats-275.t
    * staging). Absent: immediate attack. */
   /** The active assault Lord uses the colony turret map and knows some traps. */
   smart477?:true;
+  /** Schema 614: ImmediateAttackBreaching(Smart), its LordToil_AssaultColonyBreaching data. */
+  breach614?:import('./raid-breach-614.ts').BreachLord614;
   rwsAssault480?:RwsAssault480Source;
   stage330?:{point:Cell;untilCore:number;endedAtCore?:number};
   /** Schema 333 Cassandra home raid: its Core arrival mode, entry points and
