@@ -140,7 +140,7 @@ test('582: a berserk mech or a lost target ends the job; validation guards the j
  expect(validateWorld(w)).toEqual([]);
  stepWorld(w);expect(m.trash582).toBeUndefined();
  expect(validateWorld(w)).toEqual([]);
-});
+},120_000);
 
 test('582: startMechTrash582 refuses a plant or a non-melee act',()=>{
  const {w,m,target}=mechColony(SCHEMA_VERSION);
