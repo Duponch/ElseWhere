@@ -67,10 +67,17 @@ export function validateTrade(w:World,version:number):string[] {
     last=r.tick;let balance=0;paid+=Math.max(0,r.silver);received+=Math.max(0,-r.silver);forgone+=r.forgone;
     for(const l of r.lines){
       if(!object(l)){errors.push('Invalid traded line.');continue;}
-      if('animalId' in l){
+      if('prisonerId' in l){
+        // Schema 615: a prisoner sold to the merchant.
+        if(version<615||!keys(l,['prisonerId','name','quantity','unitPrice'])||!int(l.prisonerId,1,w.nextId-1)||typeof l.name!=='string'||!l.name.trim()||l.name.length>80
+          ||l.quantity!==-1||typeof l.unitPrice!=='number'||!Number.isFinite(l.unitPrice)||l.unitPrice<.01){errors.push('Invalid sold prisoner.');continue;}
+        balance-=l.unitPrice;
+      }else if('animalId' in l){
+        // Quantity 1 bought a trader's animal; -1 sold a colony animal (615).
+        const sold=l.quantity===-1&&version>=615;
         if(version<407||!keys(l,['animalId','species','quantity','unitPrice'])||!int(l.animalId,1,w.nextId-1)
-          ||!isTradeAnimal407(l.species)||l.quantity!==1||typeof l.unitPrice!=='number'||!Number.isFinite(l.unitPrice)||l.unitPrice<.5){errors.push('Invalid traded animal.');continue;}
-        balance+=l.unitPrice;
+          ||!isTradeAnimal407(l.species)||l.quantity!==1&&!sold||typeof l.unitPrice!=='number'||!Number.isFinite(l.unitPrice)||l.unitPrice<(sold?.01:.5)){errors.push('Invalid traded animal.');continue;}
+        balance+=sold?-l.unitPrice:l.unitPrice;
       }else if('packedId' in l){
         if(l.kind==='telescope'){
           if(version<396||!keys(l,['packedId','kind','damage','quantity','unitPrice'])||!int(l.packedId,1,w.nextId-1)||!int(l.damage,0,74)||l.quantity!==1&&l.quantity!==-1||typeof l.unitPrice!=='number'||!Number.isFinite(l.unitPrice)||l.unitPrice<0){errors.push('Invalid telescope trade receipt.');continue;}

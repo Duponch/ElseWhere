@@ -56,6 +56,10 @@ import { RANSOM_FEE_FACTOR_604, RANSOM_TIMEOUT_604 } from '../../sim/ransom-dema
 import { CORE_WORLD_FEATURE_DEFS_607, WORLD_FEATURE_DEFAULTS_607, WORLD_FEATURE_DRAW_SIZE_FACTOR_607 } from '../../sim/world-features-generation-607.ts';
 import { WORLD_FEATURE_LABELS_607 } from '../../sim/world-features-607.ts';
 import { animalSpecies } from '../../sim/animal-species.ts';
+import { caravanWillTradeAnimal615, caravanWillTradeHuman615 } from '../../sim/pawn-trade-615.ts';
+import { TRADER_ANIMAL_RACES_407 } from '../../sim/trader-animal-facts-407.ts';
+import { MOOD_POOL_MEMORIES_350 } from '../../sim/mood-pool-memories-350.ts';
+import { GRUDGE_RULES } from '../../sim/grudge-rules.ts';
 import { CORPSE_MAX_HIT_POINTS, CORPSE_MEAT_STAT_BASE, CORPSE_VALUE_FACTOR, MECH_BUTCHER_PRODUCTS, animalCorpseBaseMarketValue, finalizeCorpseMarketValue, humanCorpseBaseMarketValue, mechCorpseBaseMarketValue } from '../../sim/corpse-market-value.ts';
 import type { RaidRole } from '../../sim/raid-state.ts';
 import type { World } from '../../sim/types.ts';
@@ -107,7 +111,7 @@ export const RESEARCH_DOMAIN: RuleDomain = {
 const T = 'commerce';
 export const TRADE_DOMAIN: RuleDomain = {
   id: T, label: 'Commerce, factions et caravanes', coverage: 'partial',
-  missing: ['Stocks de chaque marchand', 'Demandes commerciales et pourparlers en détail', 'Fourrage des caravanes', 'Cadavres humains emportés à la reformation au camp'],
+  missing: ['Stocks de chaque marchand', 'Demandes commerciales et pourparlers en détail', 'Fourrage des caravanes', 'Cadavres humains emportés à la reformation au camp', 'Vente de personnes et d’animaux aux vaisseaux en orbite et aux comptoirs, achat d’esclaves'],
   summary: 'Prix, négociation, bonne volonté des factions, marchands ; formation, charge, vivres et cargaison des caravanes sur la planète.',
   rules: [
     rule(T, {
@@ -177,6 +181,29 @@ export const TRADE_DOMAIN: RuleDomain = {
       ],
       tables: [table('caravanes', 'Caravanes marchandes', ['Caravane', 'Famille'], Object.values(CARAVAN_TRADER_KINDS_332).map(k => [k.label, k.family]), sim('trader-caravans-332.ts', 'CARAVAN_TRADER_KINDS_332'))],
       fidelity: 'core', fidelityNote: 'Les animaux de bât transportent les marchandises vendues par la caravane.', notes: ['docs/gameplay/trader-caravans-v332.md', 'docs/gameplay/orbital-trade-v281.md'], related: ['prix'],
+    }),
+    rule(T, {
+      id: 'vente-personnes', title: 'Vendre un prisonnier ou un animal',
+      text: 'Une caravane marchande en visite propose de racheter les prisonniers de la colonie si c’est une caravane d’esclavagistes, et les animaux de la colonie dont elle fait commerce. Un colon libre ne se vend jamais. Un prisonnier se vend s’il est tenu : ni libéré, ni en fuite, ni en évasion, ni en état mental violent, debout et atteignable par le marchand. Un animal se vend s’il n’est ni à terre ni en état mental, si le marchand peut l’atteindre et si la saison et la température lui conviennent. Le prix est la valeur marchande × {sell} × (un + amélioration), sans dépasser le prix d’achat. À la vente, la personne laisse tomber, interdits, son arme et ce qu’elle porte en poche ; elle part avec ses vêtements. Un animal vendu perd son maître et son lien, entre dans les bêtes à vendre de la caravane et peut être racheté. Chaque colon apprend la vente d’un prisonnier ({known}, {knownDays} jours, psychopathe épargné, sauf si le prisonnier est de la faction du marchand) ; un proche du prisonnier perd {loved} d’humeur et en veut au négociateur ({lovedOpinion}, {lovedDays} jours) ; le colon lié à l’animal vendu perd {bonded} d’humeur et en veut au négociateur ({bondedOpinion}, {bondedDays} jours).',
+      formula: 'vente = min(valeur × {buy} × (un − amélioration), valeur × {sell} × (un + amélioration))',
+      values: [
+        pinned('buy', 'Facteur d’achat', 1.4, sim('pawn-trade-615.ts', 'pawnSellPrice615'), 'value*1.4*(1-improvement)'),
+        pinned('sell', 'Facteur de vente d’une personne ou d’un animal', 0.6, sim('pawn-trade-615.ts', 'pawnSellPrice615'), 'value*.6*(1+improvement)'),
+        code('known', 'Prisonnier vendu (humeur)', MOOD_POOL_MEMORIES_350['prisoner-sold'].offset, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350')),
+        code('knownDays', 'Prisonnier vendu (durée)', MOOD_POOL_MEMORIES_350['prisoner-sold'].duration / DAY, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350'), 'jours'),
+        code('loved', 'Un proche vendu (humeur)', MOOD_POOL_MEMORIES_350['sold-my-loved-one'].offset, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350')),
+        code('lovedOpinion', 'Un proche vendu (opinion)', GRUDGE_RULES['sold-my-loved-one'].offset, sim('grudge-rules.ts', 'GRUDGE_RULES')),
+        code('lovedDays', 'Un proche vendu (durée)', GRUDGE_RULES['sold-my-loved-one'].days, sim('grudge-rules.ts', 'GRUDGE_RULES'), 'jours'),
+        code('bonded', 'Compagnon lié cédé (humeur)', MOOD_POOL_MEMORIES_350['sold-my-bonded-animal'].offset, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350')),
+        code('bondedOpinion', 'Compagnon lié cédé (opinion)', GRUDGE_RULES['sold-my-bonded-animal'].offset, sim('grudge-rules.ts', 'GRUDGE_RULES')),
+        code('bondedDays', 'Compagnon lié cédé (durée)', GRUDGE_RULES['sold-my-bonded-animal'].days, sim('grudge-rules.ts', 'GRUDGE_RULES'), 'jours'),
+      ],
+      tables: [table('acheteurs', 'Ce que rachète chaque caravane', ['Caravane', 'Prisonniers', 'Animaux'],
+        (Object.keys(CARAVAN_TRADER_KINDS_332) as (keyof typeof CARAVAN_TRADER_KINDS_332)[]).map(kind => [CARAVAN_TRADER_KINDS_332[kind].label, caravanWillTradeHuman615(kind) ? 'oui' : 'non',
+          (Object.keys(TRADER_ANIMAL_RACES_407) as (keyof typeof TRADER_ANIMAL_RACES_407)[]).filter(id => caravanWillTradeAnimal615(kind, id)).map(id => animalSpecies(id).label).join(', ') || 'aucun']),
+        sim('pawn-trade-615.ts', 'caravanWillTradeAnimal615'))],
+      fidelity: 'adaptation', fidelityNote: 'Règles du jeu de base pour les caravanes en visite depuis le schéma 615. Un prisonnier vendu quitte aussitôt la carte au lieu de partir à pied avec la caravane ; un colon arrêté, un prisonnier dont le raid n’est pas fini ou qui appartient à une évasion, et une personne qui porte un meuble ne se vendent pas encore. Les vaisseaux en orbite et les comptoirs ne rachètent encore ni personnes ni animaux, et aucun marchand ne vend encore d’esclaves.',
+      notes: ['docs/development/vente-personnes-animaux-615-20261214.md'], related: ['prix', 'marchands', 'valeur-personnes'],
     }),
     rule(T, {
       id: 'caravanes', title: 'Caravanes du joueur',

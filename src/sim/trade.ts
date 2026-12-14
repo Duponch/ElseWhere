@@ -9,6 +9,7 @@ import { furnitureDropCell } from './furniture-transfer.ts';
 import { refreshStock,transferPile } from './materials.ts';
 import {adoptAsColonyAnimal} from './animal-handling.ts';
 import {detachCarrier390} from './visitor-carriers-390.ts';
+import {completeAnimalSale615,completePrisonerSale615,dropSoldPawnGoods615} from './pawn-trade-615.ts';
 import { orderTrade } from './trade-contact.ts';
 import { quoteTrade } from './trade-goods.ts';
 import { enableVisitors } from './visitors.ts';
@@ -67,6 +68,9 @@ export function applyTrade(w:World,c:TradeCommand):CommandResult {
     if(!pack||pack.owner.type!=='ground')return fail('Sculpture de vente indisponible.');
     assignPileOwner(pack,receive(pack.building.id));
   }
+  // Schema 615: a sold prisoner or animal drops what it carries, forbidden.
+  for(const g of q.selectedPawns){const sold=g.kind==='prisoner'?g.pawn:g.animal;
+    if(!dropSoldPawnGoods615(draft,sold.id,{x:sold.x,z:sold.z},(id,n,origin)=>purchase(draft,id,n,origin)))return fail('Sol encombré : aucune transaction n’a été effectuée.');}
   for(const {good,quantity} of q.selected)if(quantity>0&&!purchase(draft,good.pile.id,quantity,q.p))return fail('Sol encombré : aucune transaction n’a été effectuée.');
   for(const {good,quantity} of q.selectedArt)if(quantity>0){
     const pack=draft.packed.find(x=>x.building.id===good.packed.building.id);
@@ -98,14 +102,21 @@ export function applyTrade(w:World,c:TradeCommand):CommandResult {
   if([ledger.count,ledger.silverPaid,ledger.silverReceived,ledger.forgone,...Object.values(ledger.bought),...Object.values(ledger.sold),...Object.values(ledger.artBought??{}),...Object.values(ledger.artSold??{})].some(n=>!Number.isSafeInteger(n)||n<0))return fail('Compteurs du commerce hors limites.');
   if(draft.piles.length>32768||draft.piles.some(p=>p.quantity>ITEM_DEFINITIONS[p.item].stackLimit))return fail('Capacité physique dépassée.');
   for(const {animal,unitPrice} of q.selectedAnimals)receipt.lines.push({animalId:animal.id,species:animal.species,quantity:1,unitPrice});
+  for(const g of q.selectedPawns)receipt.lines.push(g.kind==='prisoner'?{prisonerId:g.pawn.id,name:g.pawn.name,quantity:-1,unitPrice:g.unitPrice}:{animalId:g.animal.id,species:g.animal.species,quantity:-1,unitPrice:g.unitPrice});
   ledger.recent.push(receipt);if(ledger.recent.length>80)ledger.recent.shift();
   // Schema 338: Core Faction.Notify_PlayerTraded on the trader's world faction.
   const goodwill=planTradeGoodwill338(w.worldFactions,q.t.worldAffiliation259?.factionId,soldSilver338([
     ...q.selected.filter(l=>l.quantity<0).map(l=>({count:-l.quantity,unitPrice:l.good.unitPrice})),
-    ...q.selectedArt.filter(l=>l.quantity<0).map(l=>({count:1,unitPrice:l.good.unitPrice}))]),w.schemaVersion);
+    ...q.selectedArt.filter(l=>l.quantity<0).map(l=>({count:1,unitPrice:l.good.unitPrice})),...q.selectedPawns.map(g=>({count:1,unitPrice:g.unitPrice}))]),w.schemaVersion);
   w.piles=draft.piles;w.packed=draft.packed;w.nextId=draft.nextId;w.trade=ledger;refreshStock(w);
   for(const {animal} of q.selectedAnimals){
     detachCarrier390(w,animal);adoptAsColonyAnimal(w,animal);animal.path=[];animal.nextDecision=w.tick;
+  }
+  const group=w.visitors?.groups.find(g=>g.id===q.t.visitor?.group),traderFaction=group?.caravan332?.factionId??q.t.worldAffiliation259?.factionId??undefined;
+  for(const g of q.selectedPawns){
+    if(g.kind==='prisoner')completePrisonerSale615(w,q.p,g.pawn,traderFaction);
+    else if(group)completeAnimalSale615(w,q.p,g.animal,group,q.t);
+    w.events.push({tick:w.tick,type:'command',message:g.kind==='prisoner'?`${q.p.name} a vendu ${g.pawn.name} à ${q.t.name}.`:`${q.p.name} a vendu un animal de la colonie à ${q.t.name}.`});if(w.events.length>80)w.events.shift();
   }
   delete q.p.trade;q.p.path=[];q.p.state='idle';q.p.planCooldown=0;
   w.events.push({tick:w.tick,type:'command',message:`${q.p.name} a conclu un échange avec ${q.t.name} (${q.paid>=0?q.paid+' argent payé':-q.paid+' argent reçu'}).`});if(w.events.length>80)w.events.shift();

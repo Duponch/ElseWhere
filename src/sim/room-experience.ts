@@ -104,8 +104,8 @@ export function validRoomExperience(p:Record<string,unknown>,version:number,tick
   if(version<103)return memories===undefined&&rest===undefined;
   if(memories!==undefined){
     const v343=isFirstDays343(version),v350=isMoodPool350(version);
-    if(!Array.isArray(memories)||!memories.length||memories.length>(v350?3+6+21+(version>=364?5:0)+(version>=378?10:0)+(version>=561?4:0)+(version>=610?11:0):v343?3+6:3))return false;
-    const kinds=new Set<string>(),pool=new Map<string,number>(),others=new Set<string>();let bedroom=false;
+    if(!Array.isArray(memories)||!memories.length||memories.length>(v350?3+6+21+(version>=364?5:0)+(version>=378?10:0)+(version>=561?4:0)+(version>=610?11:0)+(version>=615?25:0):v343?3+6:3))return false;
+    const kinds=new Set<string>(),pool=new Map<string,number>(),others=new Map<string,number>();let bedroom=false;
     for(const m of memories){
       if(!record(m)||typeof m.kind!=='string')return false;
       // Schema 350: several entries of one mood pool kind, up to its stack.
@@ -113,8 +113,9 @@ export function validRoomExperience(p:Record<string,unknown>,version:number,tick
       const pooled=v350&&isMoodPoolMemory350(m.kind),def=pooled?MOOD_POOL_MEMORIES_350[m.kind as MoodPoolMemoryKind350]:undefined;
       if(def){
        const count=(pool.get(m.kind)??0)+1;pool.set(m.kind,count);
-       if(count>def.stack||def.perOther!==Object.hasOwn(m,'otherId')||def.perOther&&(!integer(m.otherId,1,Number.MAX_SAFE_INTEGER)||others.has(`${m.kind}:${m.otherId}`)))return false;
-       if(def.perOther)others.add(`${m.kind}:${m.otherId}`);
+       const other=`${m.kind}:${m.otherId}`;
+       if(count>def.stack||def.perOther!==Object.hasOwn(m,'otherId')||def.perOther&&(!integer(m.otherId,1,Number.MAX_SAFE_INTEGER)||(others.get(other)??0)>=(def.sameOther??1)))return false;
+       if(def.perOther)others.set(other,(others.get(other)??0)+1);
       }else if(Object.hasOwn(m,'otherId'))return false;
       const first=v343&&isFirstDaysMemory343(m.kind),duration=def?def.duration:first?FIRST_DAYS_MEMORIES_343[m.kind as FirstDaysMemoryKind343].duration:ROOM_MEMORY_DURATION;
       if(Object.keys(m).some(k=>!['kind','stage','expiresAt','suspendedTicks',...(version>=383?['sourceMemoryOrdinal383']:[]),...def?.perOther?['otherId']:[]].includes(k))||!validSourceMemoryOrdinal383(m,version)||!first&&!def&&!Object.hasOwn(ROOM_MEMORY_OFFSETS,m.kind)||!(first||def?m.stage===0:integer(m.stage,0,9))||!validSuspendedMemory271(m,version,tick,Number(m.expiresAt)-duration)||!integer(memoryExpiry271(m,Number(m.expiresAt)),(civilTick===tick?tick:Math.max(tick,Number(m.expiresAt)-duration))+1,(civilTick===tick?tick:Math.max(tick,Number(m.expiresAt)-duration))+duration)||civilTick!==tick&&!integer(Number(m.expiresAt)-duration,0,civilTick)||!first&&!def&&ROOM_MEMORY_OFFSETS[m.kind as keyof typeof ROOM_MEMORY_OFFSETS][Number(m.stage)]==null||!def&&kinds.has(m.kind))return false;

@@ -351,6 +351,26 @@ function strip(value:unknown,version:number):void {
   // Schema 610 (prison-thoughts-610): RescuedMeByOfferingHelp, then the escape, imprisonment and rescue moods.
   if(version<610&&typeof o.rng==='number'&&Array.isArray(o.memories))o.memories=(o.memories as {kind?:unknown}[]).filter(m=>m?.kind!=='rescued-me-offering-help');
   if(version<610&&Array.isArray(o.roomMemories)){o.roomMemories=(o.roomMemories as {kind?:unknown}[]).filter(m=>m?.kind!=='colony-prisoner-escaped'&&m?.kind!=='was-imprisoned'&&m?.kind!=='rescued');if(!(o.roomMemories as unknown[]).length)delete o.roomMemories;}
+  // Schema 615 (pawn-trade-615): the sale thoughts and the sold prisoners' departures.
+  if(version<615&&typeof o.rng==='number'&&Array.isArray(o.memories))o.memories=(o.memories as {kind?:unknown}[]).filter(m=>m?.kind!=='sold-my-loved-one'&&m?.kind!=='sold-my-bonded-animal');
+  if(version<615&&Array.isArray(o.roomMemories)){o.roomMemories=(o.roomMemories as {kind?:unknown}[]).filter(m=>m?.kind!=='prisoner-sold'&&m?.kind!=='sold-my-loved-one'&&m?.kind!=='sold-my-bonded-animal');if(!(o.roomMemories as unknown[]).length)delete o.roomMemories;}
+  if(version<615&&Array.isArray(o.prisonDepartures)){
+    const sold=new Set((o.prisonDepartures as {reason?:unknown;pawnId?:unknown}[]).filter(d=>d?.reason==='sold').map(d=>d.pawnId));
+    o.prisonDepartures=(o.prisonDepartures as {reason?:unknown}[]).filter(d=>d?.reason!=='sold');
+    const links=(o.relationships as {links?:{aId:unknown;bId:unknown}[]}|undefined)?.links;
+    if(sold.size&&Array.isArray(links))(o.relationships as {links:unknown[]}).links=links.filter(l=>!sold.has(l.aId)&&!sold.has(l.bId));
+  }
+  if(version<615&&o.trade&&typeof o.trade==='object'&&Array.isArray((o.trade as {recent?:unknown}).recent)){
+    type Line={item?:string;kind?:string;quantity:number;prisonerId?:number;animalId?:number};
+    const t=o.trade as {count:number;silverPaid:number;silverReceived:number;forgone:number;bought:Record<string,number>;sold:Record<string,number>;artBought?:Record<string,number>;artSold?:Record<string,number>;recent:{silver:number;forgone:number;lines:Line[]}[]};
+    const sale=(r:{lines:Line[]})=>r.lines.some(l=>l.prisonerId!==undefined||l.animalId!==undefined&&l.quantity===-1);
+    const less=(totals:Record<string,number>|undefined,key:string,n:number)=>{if(!totals)return;totals[key]=(totals[key]??0)-n;if(!totals[key])delete totals[key];};
+    for(const r of t.recent.filter(sale)){
+      t.count--;t.silverPaid-=Math.max(0,r.silver);t.silverReceived-=Math.max(0,-r.silver);t.forgone-=r.forgone;
+      for(const l of r.lines)if(l.item)less(l.quantity>0?t.bought:t.sold,l.item,Math.abs(l.quantity));else if(l.kind)less(l.quantity>0?t.artBought:t.artSold,l.kind,1);
+    }
+    t.recent=t.recent.filter(r=>!sale(r));if(!t.recent.length)delete o.trade;
+  }
   // Schema 613 (guilt-613, guilt-thoughts-613): the guilt, the justified executions and the innocent prisoner's death.
   if(version<613){
     delete o.guilt613;

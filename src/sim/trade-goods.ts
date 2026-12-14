@@ -17,12 +17,13 @@ import type { TradeLine } from './trade-state.ts';
 import {availableAnimalPrice407} from './trader-animals-407.ts';
 import {animalById379} from './animal-identity-directory-379.ts';
 import type {WildAnimal} from './wildlife-state.ts';
+import {colonyPawnGoods615,isPawnTrade615,type PawnTradeGood615} from './pawn-trade-615.ts';
 
 export interface AnimalTradeGood407 {animal:WildAnimal;unitPrice:number}
 export interface TradeGood { pile:MaterialPile; side:'buy'|'sell'; available:number; unitPrice:number; refusal?:string }
 export interface PackedTradeGood { packed:PackedFurniture; side:'buy'|'sell'; available:1; unitPrice:number }
 
-export function tradeGoods(w:World,p:Pawn,t:Pawn):{goods:TradeGood[];artGoods:PackedTradeGood[];animalGoods:AnimalTradeGood407[];silver:MaterialPile[];merchantSilver:MaterialPile[];carriers?:Set<number>} {
+export function tradeGoods(w:World,p:Pawn,t:Pawn):{goods:TradeGood[];artGoods:PackedTradeGood[];animalGoods:AnimalTradeGood407[];pawnGoods:PawnTradeGood615[];silver:MaterialPile[];merchantSilver:MaterialPile[];carriers?:Set<number>} {
   const improvement=tradeImprovement(p,tradePriceInspirationOffset360(p)),goods:TradeGood[]=[],artGoods:PackedTradeGood[]=[],silver:MaterialPile[]=[],merchantSilver:MaterialPile[]=[];
   const home=new Set(w.home??[]),zones=new Set(storageCells(w).map(z=>z.z*w.width+z.x));
   let reach:ReturnType<typeof reachableCells>|undefined;
@@ -68,7 +69,9 @@ export function tradeGoods(w:World,p:Pawn,t:Pawn):{goods:TradeGood[];artGoods:Pa
     const unitPrice=availableAnimalPrice407(animal,improvement);
     if(unitPrice!==undefined)animalGoods.push({animal,unitPrice});
   }
-  return {goods,artGoods,animalGoods,silver,merchantSilver,...carriers?{carriers}:{}};
+  // Schema 615: the colony's prisoners and animals the merchant may buy.
+  const pawnGoods=colonyPawnGoods615(w,t,group,improvement);
+  return {goods,artGoods,animalGoods,pawnGoods,silver,merchantSilver,...carriers?{carriers}:{}};
 }
 export const roundTradeBalance=(n:number):number=>{const low=Math.floor(n);return n-low===.5?low+Math.abs(low%2):Math.round(n);};
 export function quoteTrade(w:World,pawnId:number,traderId:number,lines:TradeLine[]) {
@@ -77,14 +80,19 @@ export function quoteTrade(w:World,pawnId:number,traderId:number,lines:TradeLine
   if(!p||!t||!tradingAtContact(w,p,t))return reject('Le négociateur doit rejoindre le marchand et rester disponible.');
   if(!Array.isArray(lines)||!lines.length||lines.length>128
     ||lines.some(l=>!l||!Number.isSafeInteger(l.quantity)||l.quantity===0||Math.abs(l.quantity)>250000
-      ||('animalId' in l?w.schemaVersion<407||Object.keys(l).some(k=>k!=='animalId'&&k!=='quantity')||!Number.isSafeInteger(l.animalId)||l.quantity!==1
+      ||('prisonerId' in l?!isPawnTrade615(w.schemaVersion)||Object.keys(l).some(k=>k!=='prisonerId'&&k!=='quantity')||!Number.isSafeInteger(l.prisonerId)||l.quantity!==-1
+        :'animalId' in l?w.schemaVersion<407||Object.keys(l).some(k=>k!=='animalId'&&k!=='quantity')||!Number.isSafeInteger(l.animalId)||l.quantity!==1&&!(l.quantity===-1&&isPawnTrade615(w.schemaVersion))
         :'pileId' in l?Object.keys(l).some(k=>!['pileId','quantity'].includes(k))||!Number.isSafeInteger(l.pileId):Object.keys(l).some(k=>!['packedId','quantity'].includes(k))||!Number.isSafeInteger(l.packedId)||Math.abs(l.quantity)!==1))
-    ||new Set(lines.map(l=>'animalId' in l?`animal:${l.animalId}`:'pileId' in l?`pile:${l.pileId}`:`packed:${l.packedId}`)).size!==lines.length)return reject('Panier invalide.');
+    ||new Set(lines.map(l=>'prisonerId' in l?`prisoner:${l.prisonerId}`:'animalId' in l?`animal:${l.animalId}`:'pileId' in l?`pile:${l.pileId}`:`packed:${l.packedId}`)).size!==lines.length)return reject('Panier invalide.');
   const stock=tradeGoods(w,p,t),selected: {good:TradeGood;quantity:number}[]=[],selectedArt:{good:PackedTradeGood;quantity:1|-1}[]=[];
-  const selectedAnimals:AnimalTradeGood407[]=[];
+  const selectedAnimals:AnimalTradeGood407[]=[],selectedPawns:PawnTradeGood615[]=[];
   let net=0;
   for(const line of lines){
-    if('animalId' in line){
+    if('prisonerId' in line||'animalId' in line&&line.quantity===-1){
+      const offer=stock.pawnGoods.find(g=>'prisonerId' in line?g.kind==='prisoner'&&g.pawn.id===line.prisonerId:g.kind==='animal'&&g.animal.id===line.animalId);
+      if(!offer||offer.refusal)return reject(offer?.refusal??('prisonerId' in line?'Ce prisonnier n’est plus disponible.':'Cet animal n’est plus disponible.'));
+      selectedPawns.push(offer);net-=offer.unitPrice;
+    }else if('animalId' in line){
       const offer=stock.animalGoods.find(g=>g.animal.id===line.animalId);
       if(!offer)return reject('Cet animal n’est plus disponible.');
       selectedAnimals.push(offer);net+=offer.unitPrice;
@@ -108,6 +116,7 @@ export function quoteTrade(w:World,pawnId:number,traderId:number,lines:TradeLine
   const signature=JSON.stringify([pawnId,traderId,t.visitor?.group,selected.map(({good:g,quantity})=>[g.pile.id,g.pile.item,g.available,quantity,g.unitPrice,g.pile.weapon,g.pile.apparel,g.pile.damage,g.pile.owner]),
     selectedArt.map(({good:g,quantity})=>{const b=g.packed.building;return [b.id,b.kind,b.material,b.quality,b.damage??0,b.art?.authorId,b.art?.createdAt,g.packed.owner,quantity,g.unitPrice];}),
     ...selectedAnimals.length?[selectedAnimals.map(({animal:a,unitPrice})=>[a.id,a.species,a.sex,a.traderCarrier390?.group,unitPrice])]:[],
+    ...selectedPawns.length?[selectedPawns.map(g=>g.kind==='prisoner'?['prisoner',g.pawn.id,g.unitPrice]:['animal',g.animal.id,g.animal.species,g.unitPrice])]:[],
     stock.silver.map(s=>[s.id,s.quantity]),stock.merchantSilver.map(s=>[s.id,s.quantity,s.owner]),net,forgone]);
-  return {ok:true as const,p,t,stock,selected,selectedArt,selectedAnimals,net,paid,forgone,signature};
+  return {ok:true as const,p,t,stock,selected,selectedArt,selectedAnimals,selectedPawns,net,paid,forgone,signature};
 }

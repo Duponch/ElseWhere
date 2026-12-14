@@ -11,7 +11,7 @@ import {PRISON_BREAK_RWS_SCHEMA_547} from './prison-break-rws-547.ts';
 import type { Cell,MaterialPile,Pawn,World } from './types.ts';
 import {notifyPrisonerEscaped610} from './prison-thoughts-610.ts';
 
-export interface PrisonDeparture { pawnId:number;name:string;capturedAt:number;tick:number;cell:Cell;items:MaterialPile[];reason?:'released';releasedAt?:number;rwsCapture547?:true }
+export interface PrisonDeparture { pawnId:number;name:string;capturedAt:number;tick:number;cell:Cell;items:MaterialPile[];/** Schema 615: 'sold' to a merchant, from the prisoner's cell. */ reason?:'released'|'sold';releasedAt?:number;rwsCapture547?:true }
 
 /** Exit after the pawn loop, once the physical edge has arrived. The departure
  * retains ownership identities; a carried meal must first be eaten or dropped. */

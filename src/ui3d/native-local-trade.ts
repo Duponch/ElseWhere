@@ -32,6 +32,7 @@ export interface NativeLocalTradeOptions {
 }
 interface Scope { epoch: number | undefined; seed: number; mapId: number | undefined }
 import {animalSpecies} from '../sim/animal-species.ts';
+import {actualAnimalName256} from '../sim/starting-pet-state-256.ts';
 
 interface Good {
   key: string; id: number; packed: boolean; side: 'buy' | 'sell'; available: number;
@@ -147,10 +148,17 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
       key:`animal:${animal.id}`,id:animal.id,packed:false,side:'buy',available:1,unitPrice,
       label:`${animalSpecies(animal.species).label} · ${animal.sex==='female'?'Femelle':'Mâle'}`,
     });
+    // Schema 615: the colony's prisoners and animals the merchant may buy.
+    for(const good of localStock?.pawnGoods??[])result.push(good.kind==='prisoner'
+      ?{key:`prisoner:${good.pawn.id}`,id:good.pawn.id,packed:false,side:'sell',available:1,unitPrice:good.unitPrice,label:`${good.pawn.name} · prisonnier`,...good.refusal?{refusal:good.refusal}:{}}
+      :{key:`sell-animal:${good.animal.id}`,id:good.animal.id,packed:false,side:'sell',available:1,unitPrice:good.unitPrice,
+        label:`${actualAnimalName256(good.animal)??animalSpecies(good.animal.species).label} · ${animalSpecies(good.animal.species).label} · ${good.animal.sex==='female'?'Femelle':'Mâle'}`,...good.refusal?{refusal:good.refusal}:{}});
     return { goods: result, silver: stock.silver.reduce((sum, pile) => sum + pile.quantity, 0), merchantSilver: stock.merchantSilver.reduce((sum, pile) => sum + pile.quantity, 0) };
   }
   function lines(): TradeLine[] {
-    return [...quantities].filter(([, quantity]) => quantity !== 0).map(([key, quantity]) => key.startsWith('animal:') ? {animalId:Number(key.slice(7)),quantity:1 as const}
+    return [...quantities].filter(([, quantity]) => quantity !== 0).map(([key, quantity]):TradeLine => key.startsWith('animal:') ? {animalId:Number(key.slice(7)),quantity:1 as const}
+      : key.startsWith('prisoner:') ? {prisonerId:Number(key.slice(9)),quantity:-1 as const}
+      : key.startsWith('sell-animal:') ? {animalId:Number(key.slice(12)),quantity:-1 as const}
       : key.startsWith('packed:') ? { packedId: Number(key.slice(7)), quantity } : { pileId: Number(key.slice(5)), quantity });
   }
   function quote(world: World, basket: TradeLine[]): Quote {

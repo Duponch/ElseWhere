@@ -162,11 +162,13 @@ function validateDepartures(w:World,version:number,ids:Set<number>):string[] {
   if(version<86)return ['Legacy save contains prisoner departures.'];
   if(!Array.isArray(departures)||departures.length>w.width*w.height)return ['Invalid prisoner departures.'];
   const errors:string[]=[];
+  // Schema 615: a prisoner sold to a merchant left from his own cell.
+  const sold=(d:Record<string,unknown>)=>version>=615&&d.reason==='sold';
   for(const d of departures){
     if(!object(d)||!keys(d,['pawnId','name','capturedAt','tick','cell','items',...(version>=202?['reason','releasedAt']:[]),...(version>=PRISON_BREAK_RWS_SCHEMA_547?['rwsCapture547']:[])])||!integer(d.pawnId,1,w.nextId-1)||ids.has(d.pawnId)||typeof d.name!=='string'||!d.name.trim()||d.name.length>80
       ||!(Object.hasOwn(d,'rwsCapture547')?d.rwsCapture547===true&&d.capturedAt===-1:integer(d.capturedAt,0,w.tick))||
-      !integer(d.tick,Math.max(0,Number(d.capturedAt)),w.tick)||!cell(d.cell,w)||!edge(d.cell,w)||!Array.isArray(d.items)||d.items.length>32768
-      ||(d.reason===undefined?d.releasedAt!==undefined:d.reason!=='released'||!integer(d.releasedAt,Math.max(0,Number(d.capturedAt)),d.tick))){errors.push('Invalid prisoner departure.');continue;}
+      !integer(d.tick,Math.max(0,Number(d.capturedAt)),w.tick)||!cell(d.cell,w)||!sold(d)&&!edge(d.cell,w)||!Array.isArray(d.items)||d.items.length>32768
+      ||(d.reason===undefined||sold(d)?d.releasedAt!==undefined:d.reason!=='released'||!integer(d.releasedAt,Math.max(0,Number(d.capturedAt)),d.tick))){errors.push('Invalid prisoner departure.');continue;}
     ids.add(d.pawnId);let valid=true;
     for(const item of d.items){
       if(!object(item)||!keys(item,['id','kind','item','quantity','owner','apparel','weapon'])||!integer(item.id,1,w.nextId-1)||ids.has(item.id)||!object(item.owner)||!keys(item.owner,['type','pawnId'])||item.owner.pawnId!==d.pawnId
