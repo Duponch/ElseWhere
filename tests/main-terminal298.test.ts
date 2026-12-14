@@ -93,8 +93,10 @@ test('actual Main frame port elects Worker/credits, excludes unfunded closing in
 
 test('actual Main terminal initializer, actions and refresh keep dedicated launch, adopted World priority and front/incident precedence',async()=>{
  const h=host(),m=h.main,raw=whole(h.f.world);m.refresh();expect(h.hud.setVisible).toHaveBeenLastCalledWith(true);expect(h.page).toBeNull();
- m.actions().launchShip298(h.f.computer.id);expect(h.launch).not.toHaveBeenCalled();expect(h.page?.modal).toBe(true);
- await control(h.page,'ship-launch-confirm298').onActivate();expect(h.launch).toHaveBeenCalledExactlyOnceWith(h.f.computer.id);expect(h.command).not.toHaveBeenCalled();expect(whole(h.f.world)).toBe(raw);
+ // Since schema 565 one click starts the countdown (Building_ShipComputerCore.TryLaunch):
+ // the page only shows the check in progress, then the launch goes through the dedicated callback.
+ m.actions().launchShip298(h.f.computer.id);expect(h.page?.modal).toBe(true);
+ await flush();expect(h.launch).toHaveBeenCalledExactlyOnceWith(h.f.computer.id);expect(h.command).not.toHaveBeenCalled();expect(whole(h.f.world)).toBe(raw);
  // The dedicated Main callback has armed the real runtime; settle it physically.
  const started=h.lastLaunch,result=h.runtime.frame(h.f.world,{type:'ship-frame-298',ownerEpoch:started.ownerEpoch,generation:started.generation,sequence:1,deltas:Array.from({length:29},()=>.25)});
  expect(result.reply).toMatchObject({accepted:true,outcome:'departed'});const publicWorld=h.publish(),summary=h.publishCampaign(),rawDeparted=whole(h.f.world);

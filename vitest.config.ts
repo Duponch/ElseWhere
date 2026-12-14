@@ -32,7 +32,8 @@ function nightFactoryPlugin(){
  // real Engine branch against the exact pre-optimization current-contract
  // body. The older full-reader reference predates deferredChange297.
  const full=fs.readFileSync(path.resolve(root,'tests/fixtures/daylight-core-full-a56-v492.ts.txt'),'utf8'),selected=fs.readFileSync(path.resolve(root,'tests/fixtures/daylight-core-selected-da98-v492.ts.txt'),'utf8'),previous=fs.readFileSync(path.resolve(root,'tests/fixtures/daylight-core-previous-dd5f-v492.ts.txt'),'utf8'),current=fs.readFileSync(core,'utf8');
- const currentSHA='833e8e7355021b34aff0ddf06a9f8f875140f68cb3c66517980581546cc7aa4e';
+ // Updated after the footsteps of schema 545 (eb62e74dc) entered the movement pass.
+ const currentSHA='b8365a46aed5dff45417e88d8a3377a07c176e8619b377b4c2b96bf14133e79b';
  // Pin the exact LF historical artifact delivered in dbb04d58.
  const previousSHA='085f370206b8a81ecd7d8dab1484303072645112f6c658fdd6fc7ab6f60a57f4';
  const digests={full:sha(full),daylight:sha(selected),previous:sha(previous),current:sha(current)};

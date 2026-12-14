@@ -65,6 +65,7 @@ import {isColonist} from '../src/sim/affiliation.ts';
 import {fixtureBuilding} from './scenarios/deconstruction.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {SCHEMA_VERSION,type StructureKind} from '../src/sim/types.ts';
+import {asOldSchema} from './scenarios/old-schema.ts';
 
 const setVersion=(x:World,v:number)=>{(x as {schemaVersion:number}).schemaVersion=v;};
 function clearCell(w:World,x:number,z:number):void {
@@ -141,7 +142,8 @@ test('a trash job is refused at 580 and its shape is strict at 581',()=>{
  expect(raider.raid?.trash581).toBeDefined();
  expect(validateWorld(w)).toEqual([]);
  // A 580 save holding a trash job is refused before its number-only migration.
- const old=JSON.parse(serializeWorld(w)) as {schemaVersion:number};old.schemaVersion=580;
+ // Fields of later schemas are removed first, as a real 581 save would lack them.
+ const old=JSON.parse(asOldSchema(serializeWorld(w),581)) as {schemaVersion:number};old.schemaVersion=580;
  expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/raider|melee/i);
  for(const bad of [{interval:449},{giver:'far'},{act:'shoot'},{plant:true},{startCore:w.tick*10+10},{targetId:target.id,cast:true}]){
   const copy=deserializeWorld(serializeWorld(w)),r=copy.pawns.find(p=>p.id===raider.id)!.raid!;

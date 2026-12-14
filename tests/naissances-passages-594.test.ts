@@ -16,7 +16,7 @@ import {startingPawn} from '../src/sim/starting-pawns.ts';
 import {HUMAN_YEAR_TICKS as YEAR} from '../src/sim/human-age.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
 import {SCHEMA_594} from '../src/sim/schema-594.ts';
-import type {MaterialPile,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type MaterialPile,type World} from '../src/sim/types.ts';
 
 const V=SCHEMA_594,OLD=SCHEMA_594-1;
 const setVersion=(w:World,v:number)=>{(w as {schemaVersion:number}).schemaVersion=v;};
@@ -115,7 +115,8 @@ function hungryVisit(version:number):{w:World;visitorId:number;meal:number} {
 }
 
 test('a hungry visitor without food of its own eats a forbidden colony meal, across a save (594); at 593 it does not',()=>{
- let {w,visitorId,meal}=hungryVisit(V);
+ // The 594 rule holds from 594 on: played at the current schema, which validateWorld accepts.
+ let {w,visitorId,meal}=hungryVisit(SCHEMA_VERSION);
  expect(validateWorld(w)).toEqual([]);
  let saved=false,eaten=false;
  for(let i=0;i<1500&&!eaten;i++){

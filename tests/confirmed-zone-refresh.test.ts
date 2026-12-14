@@ -72,7 +72,7 @@ function sceneFixture(){
   const scene=Object.assign(Object.create(SceneRenderCore.prototype),{
     world:played,tool:'home',boxes,storageGroup,growing,allowedAreaLayer,allowedAreaTarget:area,roofs,surfaceTint,
     confirmedIntentsDirty:true,confirmedSurfaceDirty:false,confirmedPathDirty:false,confirmedDesignationsDirty:false,
-    confirmedJobMarkers:{updateIntentions:vi.fn(),present:vi.fn()},jobGroup:new THREE.Group(),constructionGhosts:{},designations:{update:vi.fn()},pawns:{},selectedPawns:new Set(),
+    confirmedJobMarkers:{updateIntentions:vi.fn(),present:vi.fn()},jobGroup:new THREE.Group(),constructionGhosts:{layer:{surfaces:[]}},designations:{update:vi.fn()},pawns:{},selectedPawns:new Set(),
     storageTintPlacements:[],homeTintPlacements:[],planTintPlacements369:[],zonesTintDirty:true,zonesVisible:true,roofAreasVisible:true,preparing:false,
     objectSelection,selectedObjects:[],objectSelectionSignature:'',objectTintSurfaces:[],turretTintSurfaces:[],groundOverlayInputs:[],turretPreviewVisible:false,
     recreationHints:{group:{visible:false},surfaces:[]},deepResources:{mesh:{visible:false},surfaces:[]},constructionPreview:{surfaces:[]},

@@ -123,14 +123,18 @@ test('caravan death taints before the real strip redistributes that same garment
  expect(shirt.apparel.corpseWear284).toBe(false);const id=shirt.id;bleeding(victim,w.tick);
  for(let i=0;i<6&&!victim.health!.death;i++){w.tick++;withWorldGroup(w,g.id,view=>advanceGroupPersonalFrontier(view));}
  expect(victim.health!.death).toBeDefined();const transferred=g.items.find(q=>q.id===id);expect(transferred?.owner).toEqual({type:'inventory',pawnId:survivor.id});expect(transferred?.apparel?.corpseWear284).toBe(true);
- expect(w.worldGroups!.losses.find(l=>l.pawn.id===victim.id)?.items.some(q=>q.id===id)).toBe(false);
+ // Since schema 595 a member dead en route stays in the caravan as a naked corpse
+ // (Core's caravan.AddPawnOrItem); no loss record ever holds the stripped shirt.
+ expect(w.worldGroups!.losses.find(l=>l.pawn.id===victim.id)?.items.some(q=>q.id===id)??false).toBe(false);
 });
 
 test('after the last caravan death, all terminal owners together retain each original tainted garment exactly once',()=>{
  const {w,g,members}=reorganizationCamp256(),ids=members.map(p=>{const piece=g.items.find(q=>q.owner.type==='apparel'&&q.owner.pawnId===p.id);if(!piece?.apparel)throw Error('Actual original worn shirt missing');bleeding(p,w.tick);return {pawnId:p.id,id:piece.id};});
  for(let i=0;i<6&&members.some(p=>!p.health!.death);i++){w.tick++;withWorldGroup(w,g.id,view=>advanceGroupPersonalFrontier(view));}
  const losses=w.worldGroups!.losses.filter(l=>ids.some(row=>row.pawnId===l.pawn.id));
- expect(losses).toHaveLength(members.length);for(const loss of losses)expect(loss.pawn.health?.death).toBeDefined();
+ // Since schema 595 the corpses of the earlier dead stay in the caravan, kept
+ // with the goods of the last one: at least that last loss record exists.
+ expect(members.every(p=>p.health!.death)).toBe(true);expect(losses.length).toBeGreaterThan(0);for(const loss of losses)expect(loss.pawn.health?.death).toBeDefined();
  // Clinical frontiers can kill one person first. The real strip may move
  // that already-tainted shirt to the later victim's inventory before death.
  const originals=new Set(ids.map(row=>row.id)),held=losses.flatMap(loss=>loss.items.map(piece=>({loss,piece}))).filter(row=>originals.has(row.piece.id));

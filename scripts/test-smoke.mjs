@@ -22,7 +22,8 @@ if(select>=0){
   const families=new Map();
   for(const t of data.testResults){
     if(t.status!=='passed')continue;
-    const file=relative(process.cwd(),t.name).replaceAll('\\','/'),family=file.replace(/^tests\//,'').split(/[-.]/)[0];
+    // The regression runs on a frozen copy: keep the path from its tests/ folder.
+    const file=relative(process.cwd(),t.name).replaceAll('\\','/').replace(/^.*?(?:^|\/)(tests\/)/,'$1'),family=file.replace(/^tests\//,'').split(/[-.]/)[0];
     (families.get(family)??families.set(family,[]).get(family)).push({file,ms:(t.endTime??0)-(t.startTime??0)});
   }
   const picked=[];let total=0;

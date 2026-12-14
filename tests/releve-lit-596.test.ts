@@ -9,7 +9,7 @@ import {fixtureBuilding} from './scenarios/deconstruction.ts';
 import {careCamp} from './scenarios/care.ts';
 import {stepWorld} from '../src/sim/engine.ts';
 import {serializeWorld,deserializeWorld,validateWorld} from '../src/sim/serialization.ts';
-import type {World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type World} from '../src/sim/types.ts';
 
 const setVersion=(w:World,v:number)=>{(w as {schemaVersion:number}).schemaVersion=v;};
 
@@ -94,7 +94,8 @@ function tendingInterrupted(version:number){
 }
 
 test('the tending in progress ends without restarting when the patient stands up in its bed (596)',()=>{
- const {w,p,tendedNow,restarted}=tendingInterrupted(SCHEMA_596);
+ // The 596 rule holds from 596 on: played at the current schema, which validateWorld accepts.
+ const {w,p,tendedNow,restarted}=tendingInterrupted(SCHEMA_VERSION);
  expect(tendedNow).toBe(true);
  expect(restarted).toBe(false);
  expect(p.need).toMatchObject({kind:'sleep',phase:'sleep'});

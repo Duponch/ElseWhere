@@ -44,10 +44,13 @@ test('Ada delivers forty steel and builds before startup; covered rice grows and
     if (job && job.progress > 0) {
       expect(deliveredMaterial(world, job, 'steel')).toBe(40);
       const ada = world.pawns[0]!;
-      expect(ada.jobId).toBe(jobId);
-      expect(Math.abs(ada.x - GREENHOUSE_LAMP_CELL.x) + Math.abs(ada.z - GREENHOUSE_LAMP_CELL.z)).toBeLessThanOrEqual(1);
-      sawBuildContact = true;
-      if (!resumed) { expect(validateWorld(world)).toEqual([]); resumed = deserializeWorld(serializeWorld(world)); }
+      // Core fails the build toil while anyone stands on the frame (GenConstruct.CanConstruct,
+      // FirstBlockingThing): a colonist walking over it interrupts Ada, who then comes back.
+      if (ada.jobId === jobId) {
+        expect(Math.abs(ada.x - GREENHOUSE_LAMP_CELL.x) + Math.abs(ada.z - GREENHOUSE_LAMP_CELL.z)).toBeLessThanOrEqual(1);
+        sawBuildContact = true;
+        if (!resumed) { expect(validateWorld(world)).toEqual([]); resumed = deserializeWorld(serializeWorld(world)); }
+      } else expect(job.reservedBy === null || job.reservedBy === ada.id).toBe(true);
     }
     if (lamp && sunLampActive(world, lamp)) {
       expect(sawBuildContact).toBe(true); expect(lamp.power!.parentId).not.toBeNull(); sawPowered = true;

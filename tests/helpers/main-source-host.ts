@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {stripTypeScriptTypes} from 'node:module';
 import {parseAst} from 'rolldown/parseAst';
 import {NativeWindowStack,nativeWindowLayer} from '../../src/ui3d/native-window-stack';
+import {autoHomeActive578} from '../../src/sim/auto-home-578';
 
 // Test-only source seam, following the repository's native-options-speed and
 // native-hud-speed tests. Nothing imports/executes Main's browser bootstrap.
@@ -34,7 +35,7 @@ export const selectedSource=Object.freeze({mainSHA:createHash('sha256').update(m
 // Unstudied interactive branches throw rather than silently returning success.
 const factoryText=`(function(d:any){
  const {createNativeShipTerminal298,readAdoptedShipCredits298,ColonyRenderer,SnapshotHud,
-   isCorePhysicalSchema297,isColonist,explorationEnabled256,knownPosition256,nativeTextEntitiesFor,NativeWindowStack,nativeWindowLayer}=d;
+   isCorePhysicalSchema297,isColonist,explorationEnabled256,knownPosition256,nativeTextEntitiesFor,NativeWindowStack,nativeWindowLayer,autoHomeActive578}=d;
  const unexpected=(name:string)=>(...args:any[])=>{throw Error('Unclosed Main service: '+name);};
  const client=d.client,session=d.session,frontMenu=d.frontMenu,nativeUi=d.ui,nativeHud=d.hud;
  const selection=d.selection,waitingRequests=new Map<number,string>();
@@ -100,4 +101,4 @@ const factoryText=`(function(d:any){
   dispose:()=>nativeShipTerminal298.dispose()};
 })`;
 const factory=Function('return ('+stripTypeScriptTypes(factoryText,{mode:'transform'}).trim().replace(/;$/u,'')+');')();
-export function actualMainHost(dependencies:any):any {return factory({...dependencies,NativeWindowStack,nativeWindowLayer});}
+export function actualMainHost(dependencies:any):any {return factory({...dependencies,NativeWindowStack,nativeWindowLayer,autoHomeActive578});}
