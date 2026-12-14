@@ -5,6 +5,7 @@ import {relationshipIndex} from './relationship-runtime.ts';
 import {closestFamilyRelation} from './relationship-state.ts';
 import {lostMemoryDays,type LostCampaignMemory} from './world-map-lost.ts';
 import {isColonist} from './affiliation.ts';
+import {isGuilty613} from './guilt-613.ts';
 import {TICKS_PER_DAY,type Pawn,type World} from './types.ts';
 import type {CampaignState} from './world-map-state.ts';
 import type {EncounterGroup261,CaptiveWorldPawn261} from './caravan-encounter-state-261.ts';
@@ -26,9 +27,11 @@ export function draftCaravanPersonLost261(root:CampaignState,context:World,recor
   if(same.length>=limit){const oldest=same.reduce((a,b)=>a.at<b.at?a:b);memories=memories.filter(v=>v!==oldest);}
   memories.push(m);
  };
+ const guilty=isGuilty613(root,victim);
  for(const receiver of campaignLivingObservers(context)){
   const p=receiver.pawn;if(p.id===victim.id||!isColonist(p)||p.prisoner||p.visitor||p.state==='dead')continue;
-  add({receiverId:p.id,mapId:originMapId,otherId:victim.id,kind:'colonist-lost',at:now});
+  // Schema 613: AppendThoughts_ForHumanlike gives no ColonistLost about a guilty person.
+  if(!guilty)add({receiverId:p.id,mapId:originMapId,otherId:victim.id,kind:'colonist-lost',at:now});
   const opinion=opinionOf(p,victim.id,now,receiver.world);
   if(opinion>=20||opinion<=-20)add({receiverId:p.id,mapId:originMapId,otherId:victim.id,kind:opinion>=20?'friend-lost':'rival-lost',at:now,opinion});
   const family=closestFamilyRelation(relationshipIndex(receiver.world),p.id,victim.id);

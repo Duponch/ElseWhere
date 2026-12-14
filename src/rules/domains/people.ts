@@ -19,6 +19,7 @@ import { MENTAL_CRISIS_CATALOG } from '../../sim/mental-catalog.ts';
 import { MOOD_POOL_MEMORIES_350 } from '../../sim/mood-pool-memories-350.ts';
 import { PSYCHIC_STAGES_350 } from '../../sim/mood-pool-350.ts';
 import { DEATH_THOUGHT_RULES } from '../../sim/death-thoughts-rules.ts';
+import { GUILTY_DURATION_613 } from '../../sim/guilt-613.ts';
 import { INSPIRATIONS_360, INSPIRATION_DURATION_360, INSPIRATION_MIN_MOOD_360, INSPIRATION_MTB_DAYS_AT_MAX_360, INSPIRATION_MTB_DAYS_AT_MIN_360 } from '../../sim/inspirations-360.ts';
 import { TRAITS } from '../../sim/traits.ts';
 import { XP_SCALE, xpRequired } from '../../sim/skills.ts';
@@ -362,7 +363,19 @@ export const MOOD_DOMAIN: RuleDomain = {
         code('rescuedDays', 'Durée du souvenir de secours', MOOD_POOL_MEMORIES_350.rescued.duration / TICKS_PER_DAY, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350'), 'jours'),
         code('rescuedMe', 'Opinion envers le sauveteur', GRUDGE_RULES['rescued-me-offering-help'].offset, sim('grudge-rules.ts', 'GRUDGE_RULES')),
       ],
-      fidelity: 'core', fidelityNote: 'Sans la culpabilité de Core, ni la mort d’un prisonnier innocent ni l’exécution justifiée ne sont distinguées ; la vente de prisonniers et d’animaux, le bannissement depuis une caravane et la parenté des réfugiés secourus sont absents.', notes: ['docs/development/pensees-prison-sauvetage-20261213.md'], related: ['rancunes'],
+      fidelity: 'core', fidelityNote: 'La vente de prisonniers et d’animaux, le bannissement depuis une caravane et la parenté des réfugiés secourus sont absents ; une personne sauvage ne peut pas encore être capturée, donc pas libérée.', notes: ['docs/development/pensees-prison-sauvetage-20261213.md'], related: ['rancunes', 'culpabilite'],
+    }),
+    rule(M, {
+      id: 'culpabilite', title: 'Culpabilité',
+      text: 'Une personne devient coupable pendant {days} jour quand elle frappe, tire ou lance une grenade sur un colon, un colon arrêté ou un animal de la colonie qui n’est pas en crise agressive, sauf si elle est mobilisée ; quand elle tombe à terre en attaquant la colonie (jamais le garde d’une caravane marchande) ; et à chaque instant d’une révolte de prisonniers. Une personne en crise agressive (rage, frénésie meurtrière, bagarre…) est coupable tant que dure la crise. Exécuter une personne coupable, l’euthanasier ou la tuer en prélevant ses organes donne « exécution justifiée » ({justified}) au lieu de {executed}. Quand un prisonnier innocent meurt autrement que par une exécution, les colons de la carte, sauf le responsable (l’auteur du coup, sinon le colon libre le plus proche), un psychopathe et un assoiffé de sang, gardent « mort d’un prisonnier innocent » ({innocent}) pendant {innocentDays} jours. Bannir une personne coupable ne donne aucune pensée de bannissement, et un colon coupable accepte toujours d’être arrêté. La fiche de la personne montre la culpabilité et son temps restant.',
+      values: [
+        code('days', 'Durée de la culpabilité', GUILTY_DURATION_613 / TICKS_PER_DAY, sim('guilt-613.ts', 'GUILTY_DURATION_613'), 'jour'),
+        code('justified', 'Humeur d’une exécution justifiée', DEATH_THOUGHT_RULES['guest-executed-justified613'].offset, sim('death-thoughts-rules.ts', 'DEATH_THOUGHT_RULES')),
+        code('executed', 'Humeur d’une exécution', DEATH_THOUGHT_RULES['guest-executed'].offset, sim('death-thoughts-rules.ts', 'DEATH_THOUGHT_RULES')),
+        code('innocent', 'Humeur de la mort d’un prisonnier innocent', DEATH_THOUGHT_RULES['prisoner-died-innocent613'].offset, sim('death-thoughts-rules.ts', 'DEATH_THOUGHT_RULES')),
+        code('innocentDays', 'Durée du souvenir', DEATH_THOUGHT_RULES['prisoner-died-innocent613'].duration / TICKS_PER_DAY, sim('death-thoughts-rules.ts', 'DEATH_THOUGHT_RULES'), 'jours'),
+      ],
+      fidelity: 'core', fidelityNote: 'L’ordre « exécuter » d’un colon coupable (geôlier qui l’exécute) est absent ; les pensées d’exécution gardent chacune leur limite de cumul au lieu d’une limite commune par pensée de Core.', notes: ['docs/development/culpabilite-ventes-613-20261214.md'], related: ['evasions-sauvetages', 'rancunes'],
     }),
     rule(M, {
       id: 'rancunes', title: 'Rancunes',

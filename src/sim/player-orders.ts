@@ -24,7 +24,7 @@ import { isColonist } from './affiliation.ts';
 import { captureReason,captureProposal,canCapturePatient } from './capture.ts';
 import { arrestReason,arrestProposal,arrestTarget384 } from './arrest.ts';
 import {visitorHostile384} from './visitor-hostility-384.ts';
-import { arrestSuccessChance } from './arrest-rules.ts';
+import { arrestAcceptedAutomatically,arrestSuccessChance } from './arrest-rules.ts';
 import { feedingReason } from './feeding-rules.ts';
 import { feedingProposal } from './feeding.ts';
 import { tendingReason,tendingProposal,lyingPatient } from './tending.ts';
@@ -199,7 +199,7 @@ export function queryOrderOptions(world:World,pawnId:number,cell:Cell,queue=fals
     const admission=exhausted(world,pawn)??arrestReason(world,pawn,patient);
     const reason=queue&&world.schemaVersion<378?'L’arrestation est un ordre direct, sans mise en file.':admission
       ??(!arrestProposal(world,pawn,patient,reachableCells(world,pawn,blockedCells(world),new Set()))?'Aucun lit de prison accessible et disponible.':undefined);
-    const chance=admission?undefined:patient.state==='downed'||violentWorkRefusal(patient)?1:arrestSuccessChance(pawn);
+    const chance=admission?undefined:arrestAcceptedAutomatically(patient,world)?1:arrestSuccessChance(pawn);
     options.push({jobId:0,arrestPatientId:patient.id,label:`${world.schemaVersion>=384?'Tenter d’arrêter':'Arrêter'} ${patient.name}${chance!==undefined?` · acceptation ${Number((chance*100).toFixed(1)).toLocaleString('fr-FR')} %`:''}`,enabled:!reason,...world.schemaVersion>=384&&patient.visitor?{warnings:['Cette tentative rendra sa faction hostile.']}: {},...reason?{reason}:{}});
   }
   for(const patient of world.pawns)if(patient!==pawn&&patient.x===cell.x&&patient.z===cell.z&&(world.schemaVersion>=384?canCapturePatient(patient,world.schemaVersion):!isColonist(patient)&&!patient.prisoner&&patient.state!=='dead')){

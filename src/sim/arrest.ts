@@ -133,7 +133,7 @@ export function processArrest(world:World,actor:Pawn,context:NeedContext):void {
     const drops=planCaptureDrops(world,patient);if(!drops)return;
     const visitor=world.schemaVersion>=384&&!!patient.visitor;
     if(visitor)notifyVisitorDetention384(world,patient);
-    if(!arrestAcceptedAutomatically(patient)&&healthRandom(world)>=arrestSuccessChance(actor)){
+    if(!arrestAcceptedAutomatically(patient,world)&&healthRandom(world)>=arrestSuccessChance(actor)){
       releaseWork(world,actor);
       context.event(`${patient.name} refuse l’arrestation par ${actor.name}.`);
       // Core can replace a non-aggressive crisis by Berserk after refusal. Our

@@ -1,3 +1,4 @@
+import {noteAnimalHarmGuilt613} from './guilt-613.ts';
 import {notifyAnimalKilledBy592} from './killed-my-583.ts';
 import {animalRestingSpot} from './animal-rest.ts';
 import {isAnimalFurnitureKind440} from './animal-bed-kinds-440.ts';
@@ -137,6 +138,7 @@ export function damageAnimalWithBullet(w:World,a:WildAnimal,hit:UnarmoredBullet,
 /** Shared violent-injury transaction; delayed blood loss never enters it. */
 export function commitAnimalImpact(w:World,a:WildAnimal,record:import('./injury-types.ts').MedicalRecord,random:{rng:number},core=isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):w.tick*10,instigator?:import('./mini-turret-state.ts').BombInstigatorKey,collapse=false):void {
   const lordId=a.hive?.lordId,wasAlive=a.state!=='dead'&&!a.health?.death;
+  if(wasAlive)noteAnimalHarmGuilt613(w,a,instigator);
   // Core DeathOnDownedChance_NonColonyAnimal: never for a colony animal (318).
   if(a.state!=='downed'&&medicalStatus(record)==='downed'&&!(w.schemaVersion>=318&&a.domestic)&&healthRandom(random)<.5)record.death={tick:w.tick,cause:'downed'};
   const death=planAnimalDeathExplosion256(w,a,record,core);death.commit();

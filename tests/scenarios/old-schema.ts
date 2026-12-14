@@ -327,6 +327,11 @@ function strip(value:unknown,version:number):void {
   // Schema 610 (prison-thoughts-610): RescuedMeByOfferingHelp, then the escape, imprisonment and rescue moods.
   if(version<610&&typeof o.rng==='number'&&Array.isArray(o.memories))o.memories=(o.memories as {kind?:unknown}[]).filter(m=>m?.kind!=='rescued-me-offering-help');
   if(version<610&&Array.isArray(o.roomMemories)){o.roomMemories=(o.roomMemories as {kind?:unknown}[]).filter(m=>m?.kind!=='colony-prisoner-escaped'&&m?.kind!=='was-imprisoned'&&m?.kind!=='rescued');if(!(o.roomMemories as unknown[]).length)delete o.roomMemories;}
+  // Schema 613 (guilt-613, guilt-thoughts-613): the guilt, the justified executions and the innocent prisoner's death.
+  if(version<613){
+    delete o.guilt613;
+    if(Array.isArray(o.deathThoughts)){o.deathThoughts=(o.deathThoughts as {kind?:unknown}[]).filter(m=>m?.kind!=='guest-executed-justified613'&&m?.kind!=='colonist-executed-justified613'&&m?.kind!=='prisoner-died-innocent613');if(!(o.deathThoughts as unknown[]).length)delete o.deathThoughts;}
+  }
   // Malicious breaks (malicious-breaks): a jailbreaker's or slaughterer's
   // crisis, with the slaughterer's own slaughter job.
   if(version<SCHEMA_MALICIOUS&&Array.isArray(o.pawns))for(const p of o.pawns as Record<string,unknown>[]){

@@ -1,4 +1,5 @@
 import {noteHarm574} from './raider-gear-574.ts';
+import {noteHarmGuilt613} from './guilt-613.ts';
 import {receiveShieldHit396} from './shield-belt-396.ts';
 import {toughDamage361} from './traits.ts';
 import { apparelProtection } from './apparel-protection.ts';
@@ -20,6 +21,7 @@ export function damageUnarmoredPawnWithBullet(world:World,pawn:Pawn,hit:Unarmore
   if(world.schemaVersion<54)throw new Error('Bullet impact requires schema 54');
   if(!world.pawns.includes(pawn))throw new Error('Impact target is not in this world');
   if(pawn.state==='dead'||!hit.damage)return null;
+  noteHarmGuilt613(world,pawn,source?.launcherKey);
   const harm=prepareColonistExternalHarm486(world,pawn,source?.core);
   if(world.schemaVersion>=396&&receiveShieldHit396(world,pawn,hit.damage,'ranged',source?.core,from)==='absorbed'){harm();return null;}
   if(!pawn.health||pawn.health.tick<world.tick)updatePawnHealth(world,pawn);

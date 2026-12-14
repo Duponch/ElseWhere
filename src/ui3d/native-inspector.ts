@@ -1,3 +1,4 @@
+import { guiltInspectLine613 } from '../sim/guilt-613.ts';
 import {effectiveCore297} from '../sim/core-phase-297';
 import {wildHumanInspection470} from '../ui/wild-human-inspection-470.ts';
 import {isWildHuman470} from '../sim/wild-man-state-470.ts';
@@ -466,6 +467,8 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
   rows.push({ ...row('pawn-action', '', activity),emphasis:activityInk==='subtle'?'muted':'normal',inspectPane:true,inspectInk:activityInk });
   // Schema 360: Core's Pawn.GetInspectString shows the inspiration and its time left.
   const inspiration360 = inspirationInspectLine360(world, pawn); if (inspiration360) rows.push({ ...row('pawn-inspiration', inspiration360.label, inspiration360.value, inspiration360.hint), inspectPane: true });
+  // Schema 613: Core MainTabWindow_Inspect and ITab_Pawn_Visitor show the guilt and its time left.
+  const guilt613 = guiltInspectLine613(world, pawn); if (guilt613) rows.push({ ...row('pawn-guilt', guilt613.label, guilt613.value, guilt613.hint), inspectPane: true });
   if (colonist && alive) {const queue=queuedOrderLabels378(world,pawn);rows.push({ ...row('pawn-orders', 'Ordres', `${pawn.orders.active !== null||isForcedPersonalAnimalOrder378(pawn) ? 'Travail imposé · ' : ''}${queue.length} en file`),...queue.length?{detail:queue.join(' → ')}:{}, inspectPane: true });}
   if (pawnTab === 'bio') {
     rows.push({ id: 'bio-card', label: '', bio: bioCard(world, pawn, sex, colonist) });

@@ -1,3 +1,4 @@
+import {executionThoughtKind613} from './guilt-thoughts-613.ts';
 import {isColonist} from './affiliation.ts';
 import {prisonBreakActive} from './prison-break-state.ts';
 import {partMissing,remainingPartHealth,addResolvedInjury,createMedicalRecord} from './injury-state.ts';
@@ -43,10 +44,12 @@ export function commitEuthanasia458(w:World,doctor:Pawn,patient:Pawn,context:Pic
  if(!record.death)record.death={tick:medicalCivilTick271(record),cause:'execution'};
  addFilth(w,patient,'blood',8);reconcilePawnHealth(w,patient,undefined,true);
  const colonist=isColonist(patient)&&!patient.prisoner;
+ // Schema 613: a guilty patient gives the justified stage.
+ const kind=executionThoughtKind613(w,patient,colonist,colonist?'colonist-euthanized458':'guest-euthanized458');
  for(const witness of w.pawns){
   if(witness===patient||witness===doctor||!deathThoughtObserver(witness)||carrierOf(w,witness.id)||witness.cryptosleepHeldAt271!==undefined||witness.shipCryptosleepHeldAt277!==undefined)continue;
   if(witness.traits?.includes('psychopath')||!colonist&&witness.traits?.some(t=>t==='bloodlust'||t==='cannibal'))continue;
-  rememberDeathThought(witness,colonist?'colonist-euthanized458':'guest-euthanized458',patient.id,w.tick);
+  rememberDeathThought(witness,kind,patient.id,w.tick);
  }
  if(doctor.traits?.includes('bloodlust')&&doctor.state!=='dead')rememberDeathThought(doctor,'killed-humanlike-bloodlust',patient.id,w.tick);
  context.event(`${doctor.name} a euthanasié ${patient.name}.`);

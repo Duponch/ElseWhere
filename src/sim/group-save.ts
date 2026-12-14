@@ -1,3 +1,4 @@
+import {validGuiltField613} from './guilt-613.ts';
 import {caravanContaminationRefused589} from './caravan-contaminated-food-589.ts';
 import {validRaiderDrugFields574} from './raider-gear-574.ts';
 import {caravanObjects587} from './caravan-objects-schema-587.ts';
@@ -173,7 +174,7 @@ function validateGroupOwners(world:World,version:number,planet:PlanetState,refer
     const personWorld=groupPersonValidationView(world,origin);
     if(!object(v)||!keys(v,REQUIRED_PAWN,[...version>=378?['identity378']:[],...PASSIVE_PAWN,...isMoodBasics345(version)?['roomSize345']:[],...isOutdoors359(version)?['outdoors359']:[],...isInspirations360(version)?['inspiration360']:[],...isTraitLinks362(version)?['indoors362']:[],...version>=392?['chemicalDesire392','colonyOptimism392']:[],...isFinishFrameSchema301(Number(version))?['jobTickDelta301']:[],...isSchema299OrLater(version)?['lastIngestAtCore299']:[],...sleepClamorKeys545(Number(version)),...heldPawnLaterKeys565(version),...isSchema271OrLater(version)?['hiveDefeatSuspendedTicks271']:[],...version>=266?['caravanRest']:[],...version>=265?['drugPolicyId']:[],...(version===259||version===260||(version===261||(Number(version)===262||isSchema263OrLater(Number(version)))))?['worldAffiliation259','prisonerHistory259',...admission?.revision===2?['prisoner']:[]]:[],...version>=256?['mapAreas','caravanCarrySick','mapBed','arrivalRotation','hiveDefeats','nativeHuman']:[]])||!thing(v.id)||ownerIds.has(v.id)||localById.has(v.id)
       ||!int(v.x,0,personWorld.width-1)||!int(v.z,0,personWorld.height-1))return false;
-    if(!validRaiderDrugFields574(v,version,clock*10+9,world.nextId))return false;
+    if(!validRaiderDrugFields574(v,version,clock*10+9,world.nextId)||!validGuiltField613(v,version,Math.max(clock,Number(world.tick)||0)))return false;
     const crisis=object(v.mental)&&object(v.mental.crisis)?v.mental.crisis:undefined;
     const admittedCrisis=!!crisis&&crisis.target===null&&Number(crisis.waitUntil)<=clock&&(
       version>=256&&crisis.kind==='confused-wander'||version>=402&&!dead&&v.state!=='downed'&&crisis.notMood362===true&&(

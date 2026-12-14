@@ -1,3 +1,4 @@
+import {expireGuilt613} from './guilt-613.ts';
 import {coreDrugThoughts395} from './drug-clinical-395.ts';
 import {localAuroraThought305} from './misc-incidents-305.ts';
 import {partyMoodThoughts292,expirePartyMemories292} from './party-memories-292.ts';
@@ -250,6 +251,7 @@ export function expireMealMemoriesAt(pawn:Pawn,tick:number):void {
   if(pawn.coupleMemories285)expireCoupleMemories285(pawn,tick);
   if(pawn.bereavement)expireBereavement(pawn,tick);
   if(pawn.deathThoughts)expireDeathThoughts(pawn,tick);
+  if(pawn.guilt613)expireGuilt613(pawn,tick);
   expireRoomMemoriesAt(pawn,tick);
   if(pawn.deniedJoining?.some(t=>t<=tick)){pawn.deniedJoining=pawn.deniedJoining.filter(t=>t>tick);if(!pawn.deniedJoining.length)delete pawn.deniedJoining;}
   if(pawn.memories.some(m=>memoryExpiry271(m,m.expiresAt)<=tick))pawn.memories=pawn.memories.filter(m=>memoryExpiry271(m,m.expiresAt)>tick);

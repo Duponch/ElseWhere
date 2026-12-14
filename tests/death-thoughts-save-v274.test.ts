@@ -3,7 +3,7 @@ import {SnapshotDecoder,SnapshotEncoder} from '../src/bridge/snapshots.ts';
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import type {World} from '../src/sim/types.ts';
 import {validDeathThoughtsShape,validDeathThoughtsPawnShape,validDeathThoughtsTransport} from '../src/sim/death-thoughts-save.ts';
-import {DEATH_THOUGHT_KINDS_364,DEATH_THOUGHT_RULES} from '../src/sim/death-thoughts-rules.ts';
+import {DEATH_THOUGHT_KINDS_364,DEATH_THOUGHT_KINDS_613,DEATH_THOUGHT_RULES} from '../src/sim/death-thoughts-rules.ts';
 import type {DeathThoughtKind,DeathThoughtMemory} from '../src/sim/death-thoughts-state.ts';
 import {exitVisitor} from '../src/sim/visitors.ts';
 import {visitorTradeFixture} from './scenarios/visitors.ts';
@@ -38,7 +38,7 @@ test('perceived memories roundtrip independently of affiliation, traits and the 
 test('historical death memory sets retain their admission dates, caps and distinct targets',()=>{
   const all:DeathThoughtMemory[]=[];
   const euthanasia:DeathThoughtKind[]=['colonist-euthanized458','guest-euthanized458'];
-  const kinds=(Object.keys(DEATH_THOUGHT_RULES) as DeathThoughtKind[]).filter(kind=>!DEATH_THOUGHT_KINDS_364.includes(kind)&&!euthanasia.includes(kind));
+  const kinds=(Object.keys(DEATH_THOUGHT_RULES) as DeathThoughtKind[]).filter(kind=>!DEATH_THOUGHT_KINDS_364.includes(kind)&&!euthanasia.includes(kind)&&!DEATH_THOUGHT_KINDS_613.includes(kind));
   expect(kinds).toHaveLength(7);
   for(const kind of kinds){
     const rule=DEATH_THOUGHT_RULES[kind],rows=Array.from({length:rule.limit},(_,i)=>({kind,otherId:i+1,at:3000}));
@@ -63,6 +63,15 @@ test('historical death memory sets retain their admission dates, caps and distin
     all.push(...rows);
   }
   expect(all).toHaveLength(45);expect(validDeathThoughtsShape(all,458,3000)).toBe(true);
+  // Schema 613: justified executions and the innocent prisoner's death.
+  for(const kind of DEATH_THOUGHT_KINDS_613){
+    const rows=Array.from({length:DEATH_THOUGHT_RULES[kind].limit},(_,i)=>({kind,otherId:i+1,at:3000}));
+    expect(validDeathThoughtsShape(rows,612,3000)).toBe(false);expect(validDeathThoughtsShape(rows,613,3000)).toBe(true);
+    expect(validDeathThoughtsShape([...rows,{kind,otherId:100,at:3000}],613,3000)).toBe(false);
+    all.push(...rows);
+  }
+  expect(all).toHaveLength(60);expect(validDeathThoughtsShape(all,612,3000)).toBe(false);expect(validDeathThoughtsShape(all,613,3000)).toBe(true);
+  expect(validDeathThoughtsShape([...all,all[0]],613,3000)).toBe(false);
 });
 
 test('raw shapes reject missing, extra, nonfinite, sparse and future-schema death memory fields',()=>{

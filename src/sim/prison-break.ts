@@ -1,3 +1,4 @@
+import {noteEscapeGuilt613} from './guilt-613.ts';
 import {assignPileOwner} from './pile-index.ts';
 import { isBedKind } from './bed-kinds.ts';
 import { isColonist } from './affiliation.ts';
@@ -186,7 +187,7 @@ export function startPrisonBreak(world:World,initiator:Pawn):boolean {
  * separate from the private lottery and never retries missed historical rolls. */
 export function advancePrisonBreaks(world:World):void {
   if(world.schemaVersion<204||!safeClock(world))return;
-  adoptPrisonBreaks(world);reconcilePrisonBreaks(world);
+  adoptPrisonBreaks(world);reconcilePrisonBreaks(world);noteEscapeGuilt613(world);
   if(world.prisonBreakLords538)advancePrisonBreakLords538(world);
   for(const p of world.pawns)if(p.prisoner?.breakout&&!prisonBreakActive(p)&&world.tick%PRISON_BREAK_CHECK_INTERVAL===p.id%PRISON_BREAK_CHECK_INTERVAL) {
     const mtb=prisonBreakMtbDays(world,p);if(mtb<0)continue;

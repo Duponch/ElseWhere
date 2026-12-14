@@ -1,3 +1,4 @@
+import {executionThoughtKind613} from './guilt-thoughts-613.ts';
 import {schemaAtLeast} from './schema-range.ts';
 import {isColonist} from './affiliation.ts';
 import {allowedAreaAllows} from './allowed-area-state.ts';
@@ -137,12 +138,14 @@ export function commitExecution364(w:World,actor:Pawn,victim:Pawn,context?:Pick<
   if(!record.death)record.death={tick:medicalCivilTick271(record),cause:'execution'};
   addFilth(w,victim,'blood',EXECUTION_BLOOD_364);
   reconcilePawnHealth(w,victim,undefined,true,false,undefined,`pawn:${actor.id}`);
+  // Schema 613: a guilty victim gives the justified stage.
+  const kind=executionThoughtKind613(w,victim,false,'guest-executed');
   // Execution_Classic: the other pawns of the executioner's faction spawned
   // on its map learn of it; carried and held pawns are not spawned.
   for(const p of w.pawns){
     if(p===actor||p===victim||!deathThoughtObserver(p)||carrierOf(w,p.id)||p.cryptosleepHeldAt271!==undefined||p.shipCryptosleepHeldAt277!==undefined)continue;
     if(GUEST_EXECUTED_NULLIFIERS.some(id=>p.traits?.includes(id)))continue;
-    rememberDeathThought(p,'guest-executed',victim.id,w.tick);
+    rememberDeathThought(p,kind,victim.id,w.tick);
   }
   if(actor.traits?.includes('bloodlust')&&actor.state!=='dead')rememberDeathThought(actor,'killed-humanlike-bloodlust',victim.id,w.tick);
   context?.event(`${actor.name} a exécuté ${victim.name}.`);

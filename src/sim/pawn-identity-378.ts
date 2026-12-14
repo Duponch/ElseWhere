@@ -1,3 +1,4 @@
+import {isGuilty613} from './guilt-613.ts';
 import type {Cell,CommandResult,Pawn,World} from './types.ts';
 import type {NeedContext} from './needs.ts';
 import {isColonist} from './affiliation.ts';
@@ -99,9 +100,12 @@ export function leaveColonyFaction378(w:World,p:Pawn):void {
  * is banished to die. No death, corpse or relation deletion is manufactured. */
 function giveBanishThoughts378(w:World,victim:Pawn,dying:boolean):void {
  const family=dying?relationshipIndex(w):undefined;
+ // Schema 613: AppendThoughts_ForHumanlike gives no banishment thought about a
+ // guilty person; the relations' grief (AppendThoughts_Relations) remains.
+ const guilty=isGuilty613(w,victim);
  for(const {pawn:p,world:local} of campaignLivingObservers(w)){
   if(p===victim||!isColonist(p)||p.prisoner||p.visitor||p.state==='dead'||p.health?.death)continue;
-  gainMoodPoolMemory350(p,dying?'colonist-banished-to-die':'colonist-banished',w.tick,victim.id);
+  if(!guilty)gainMoodPoolMemory350(p,dying?'colonist-banished-to-die':'colonist-banished',w.tick,victim.id);
   if(!dying)continue;
   expireBereavement(p,w.tick);expireFamilyBereavement(p,w.tick);
   const relation=closestFamilyRelation(family!,p.id,victim.id);

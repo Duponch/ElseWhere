@@ -1,3 +1,4 @@
+import {noteDownedGuilt613} from './guilt-613.ts';
 import {noteAssistLoss489} from './assist-panic-489.ts';
 import {isDoubleBedKind} from './bed-kinds.ts';
 import {activatesDeathAcidifier418,burnAcidifierBody418,dissolveDeathAcidifierGear418} from './death-acidifier-418.ts';
@@ -94,6 +95,7 @@ export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),ex
       // Core MakeDowned keeps the inventory only in a bed; Kill always drops it.
       dropInventory577=status==='dead'||!bed;
       if(status==='downed'&&wasSleeping)pawn.medicalSleep=true;else delete pawn.medicalSleep;
+      if(status==='downed'&&pawn.state!=='dead')noteDownedGuilt613(world,pawn);
       pawn.collapsePending=false;pawn.restZeroTicks=0;pawn.state=status;
         if(pawn.assist482!==undefined)noteAssistLoss489(world,pawn,status==='dead'?'killed':'incapped');
         if(status==='dead'){

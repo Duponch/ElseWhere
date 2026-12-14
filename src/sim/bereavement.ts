@@ -1,3 +1,4 @@
+import {notifyPrisonerDied613} from './guilt-thoughts-613.ts';
 import {memoryExpiry271,memoryReadTick271} from './suspended-memory-271.ts';
 import { captureHumanOwners } from './human-owners.ts';
 import { campaignLivingObservers } from './campaign-people.ts';
@@ -41,6 +42,7 @@ export function notifyPawnDeath(world:World,deceased:Pawn,killerKey?:string):voi
     memories.push({otherId:deceased.id,kind,at:world.tick,opinion});
   }
   notifyKilledBy583(world,deceased,killerKey);
+  notifyPrisonerDied613(world,deceased,killerKey);
 }
 
 export function expireBereavement(pawn:Pawn,tick:number):void {
