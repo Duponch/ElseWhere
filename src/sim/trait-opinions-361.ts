@@ -7,6 +7,7 @@ import type { Pawn,World } from './types.ts';
 import {isColonist} from './affiliation.ts';
 import {isGrudgesSchema} from './grudge-rules.ts';
 import {incestOpinionOffsetFor617} from './incest-opinion-617.ts';
+import {affairOpinionOffset625} from './love-relations-625.ts';
 import {isWithinPart} from './injury-rules.ts';
 import type {BodyPartId} from './body-definition.ts';
 import {hasAddiction620,visiblyDrunk620} from './thoughts-audit-620.ts';
@@ -68,6 +69,9 @@ export function traitOpinionCauses361(world:World,pawn:Pawn,other:Pawn,known:boo
   // Lot 617: ThoughtWorker_Incestuous, for people who know each other (known).
   const incest=incestOpinionOffsetFor617(world,other,pawn);
   if(incest<0)out.push(cause('incestuous',incest,'Relation incestueuse','Sa relation amoureuse avec un proche parent choque ceux qui la connaissent.'));
+  // Schema 625: ThoughtWorker_Affair, -70 towards a spouse who has another lover or fiance.
+  const affair=affairOpinionOffset625(world,other,pawn);
+  if(affair<0)out.push(cause('affair',affair,'Liaison','Son conjoint ou sa conjointe a une liaison avec une autre personne.'));
   const beauty=pawnBeauty361(other);
   if(beauty&&!mine.includes('kind')&&!mine.includes('ascetic')&&pawnBody(pawn).capacities.sight>0){
     if(beauty>=1)out.push(beauty>=2?cause('pretty',40,'Physiquement éblouissant','Sa beauté frappe ceux qui la voient.'):cause('pretty',20,'Physiquement attirant','Son apparence plaît à ceux qui la voient.'));

@@ -404,6 +404,11 @@ function strip(value:unknown,version:number):void {
     o.romanceMemories=(o.romanceMemories as {kind?:unknown}[]).filter(m=>!added.includes(String(m?.kind)));
     if(!(o.romanceMemories as unknown[]).length)delete o.romanceMemories;
   }
+  // Schema 625 (romance-relations-625): CheatedOnMe and CheatedOnMeMood.
+  if(version<625&&Array.isArray(o.romanceMemories)){
+    o.romanceMemories=(o.romanceMemories as {kind?:unknown}[]).filter(m=>m?.kind!=='cheated-opinion'&&m?.kind!=='cheated-mood');
+    if(!(o.romanceMemories as unknown[]).length)delete o.romanceMemories;
+  }
   // Malicious breaks (malicious-breaks): a jailbreaker's or slaughterer's
   // crisis, with the slaughterer's own slaughter job.
   if(version<SCHEMA_MALICIOUS&&Array.isArray(o.pawns))for(const p of o.pawns as Record<string,unknown>[]){

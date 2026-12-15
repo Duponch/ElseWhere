@@ -52,7 +52,7 @@ export function coreThoughtIndex382(id:string):number|undefined {
  * Thought_SituationalSocial, unlike relationship defs and actual memories.
  * Their observer's Alzheimer seed is the same for every other pawn. */
 const indexBySocialSituation:Readonly<Record<string,number>>=Object.freeze({
- 'trait-incestuous':220,'trait-disfigured':221,'trait-hard-worker-vs-lazy':222,'trait-teetotaler-vs-chemical':223,'trait-teetotaler-vs-addict':224,'trait-chemical-vs-teetotaler':225,'trait-holding-me-prisoner':226,'trait-drunk':227,
+ 'trait-affair':219,'trait-incestuous':220,'trait-disfigured':221,'trait-hard-worker-vs-lazy':222,'trait-teetotaler-vs-chemical':223,'trait-teetotaler-vs-addict':224,'trait-chemical-vs-teetotaler':225,'trait-holding-me-prisoner':226,'trait-drunk':227,
  'trait-pretty':228,'trait-ugly':229,'trait-annoying-voice':230,'trait-creepy-breathing':231,'trait-man':232,'trait-woman':233,
  'trait-body-modder':234,'trait-body-purist':235,
 });

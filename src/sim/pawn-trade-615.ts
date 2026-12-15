@@ -52,6 +52,7 @@ import {outdoorTemperature} from './temperature.ts';
 import {roundTradeSilver} from './trade-prices.ts';
 import {CARAVAN_ANIMAL_STOCK_407,TRADER_ANIMAL_RACES_407} from './trader-animal-facts-407.ts';
 import {isTradeAnimal407} from './trader-animals-407.ts';
+import {spouseDeathThoughts620} from './romance-thoughts-620.ts';
 import {CARAVAN_TRADER_KINDS_332,type CaravanTraderKind332} from './trader-caravans-332.ts';
 import type {Cell,Pawn,World} from './types.ts';
 import type {VisitorGroup} from './visitor-state.ts';
@@ -158,6 +159,8 @@ const LOVED_ONE=new Set(['parent','child','sibling','half-sibling','grandparent'
  * important relation is a loved one. */
 export function notifyPrisonerSold615(w:World,negotiator:Pawn,sold:Pawn,traderFactionId:number|undefined):void {
  if(!isPawnTrade615(w.schemaVersion))return;
+ // Schema 625 (Pawn_RelationsTracker.Notify_PawnSold): the living spouses of the sold person lose their wedding and honeymoon memories.
+ spouseDeathThoughts620(w,sold);
  const home=sold.worldAffiliation259?.factionId;
  if(home===undefined||home===null||home!==traderFactionId){
   for(const p of w.pawns){

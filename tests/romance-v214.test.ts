@@ -87,12 +87,13 @@ describe('V214 — adult encounters, directed memories and continuation',()=>{
     expect(validateWorld(spouse)).toEqual([]);
   });
 
-  test('physical absence, closed sight, existing partner and juvenile age refuse without a social draw',()=>{
+  test('physical absence, closed sight, an existing couple and an age under 16 refuse without a social draw',()=>{
     for(const reason of ['wall','partner','underage','absent'] as const){
       const w=camp(),[a,b,c]=w.pawns as [Pawn,Pawn,Pawn];fond(w,a,b);b.x=14;
       if(reason==='wall')fixtureBuilding(w,'wall',13,12);
-      if(reason==='partner')bond(w,'lover',a,c);
-      if(reason==='underage')b.age!.biologicalTicks=17*HUMAN_YEAR_TICKS;
+      // Schema 625: a third person's partner no longer refuses (see romance-625.test.ts); the pair already being lovers still does.
+      if(reason==='partner')bond(w,'lover',a,b);
+      if(reason==='underage')b.age!.biologicalTicks=15*HUMAN_YEAR_TICKS;
       if(reason==='absent')w.pawns=w.pawns.filter(p=>p!==b);
       const capture=reason==='underage'||reason==='absent'?()=>JSON.stringify(w):()=>serializeWorld(w),before=capture(),rng=a.social!.rng;
       expect(exchangeSocial(w,a,b,'romance-attempt')).toBe(false);
