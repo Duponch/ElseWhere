@@ -16,6 +16,8 @@ import { pileMaxHp } from './thing-damage-rules.ts';
 import { serviceCell } from './service-reservations.ts';
 import { validatePower } from './power-save.ts';
 import { ORBITAL_ACTIVE_CHECKS,ORBITAL_CHECK,ORBITAL_CYCLE,ORBITAL_DELIVERY_LIMIT,ORBITAL_FALL_TICKS,ORBITAL_LIFETIME,ORBITAL_OPEN_TICKS,ORBITAL_SHIP_LIMIT } from './orbital-state.ts';
+import { orbitalKinds626 } from './orbital-arms-626.ts';
+import type { OrbitalKind } from './orbital-state.ts';
 import type { NumericMembershipSink } from './numeric-membership.ts';
 import type { World } from './types.ts';
 
@@ -66,7 +68,7 @@ export function validOrbitalTransport(w:World,version:number,powerTopology?:Powe
     const localOwners=identities?identities.orbital(w,packs):new Set([...w.pawns,...w.resources,...w.structures,...w.jobs,...w.piles,...w.stockpiles,...w.growingZones,...packs.map(p=>p.building)].map(o=>o.id));
     for(const s of state.ships){
       if(!obj(s)||!keys(s,['id','kind','name','arrivedAt','departAt','announced'])||!int(s.id,1,w.nextId-1)||ids.has(s.id)||localOwners.has(s.id)||humans.byId.has(s.id)
-        ||!['bulk','exotic'].includes(String(s.kind))||typeof s.name!=='string'||s.name.trim().length===0||s.name.length>80
+        ||!orbitalKinds626(version).includes(String(s.kind) as OrbitalKind)||typeof s.name!=='string'||s.name.trim().length===0||s.name.length>80
         ||!int(s.arrivedAt,state.adoptedAt,w.tick)||!int(s.departAt,w.tick+1)||s.departAt!==s.arrivedAt+ORBITAL_LIFETIME||typeof s.announced!=='boolean')return false;
       ids.add(s.id);ships.add(s.id);
     }
@@ -94,14 +96,16 @@ export function validOrbitalTransport(w:World,version:number,powerTopology?:Powe
       // Schema 338: Core WillTrade of the ship's kind (its stock or its purchases).
       const current338=version>=ORBITAL_TRADE_SCHEMA_338;
       const tusk=version>=EXOTIC_STOCK_CARGO_SCHEMA_450&&p.item==='elephant-tusk'&&p.kind==='weapon';
-      const allowed=current338?ship?orbitalMayHold338(ship.kind,p.item,version):orbitalMayHold338('bulk',p.item,version)||orbitalMayHold338('exotic',p.item,version):ship?(version===295||(version===296||isCorePhysicalSchema297(version)))&&orbitalNovelCatalogue295(version,ship.kind,p.item)||orbitalBeerCatalogue265(version,ship.kind,p.item)||ORBITAL_STOCK[ship.kind].some(([item])=>item===p.item)||ship.kind==='bulk'&&ORBITAL_BULK_EXTRAS.has(p.item)
+      // Schema 626: the guns of a combat supplier or slave ship (checked against the kind's handled items just below).
+      const gun626=version>=626&&p.kind==='weapon'&&p.item!=='elephant-tusk';
+      const allowed=current338?ship?orbitalMayHold338(ship.kind,p.item,version):orbitalKinds626(version).some(kind=>orbitalMayHold338(kind,p.item,version)):ship?(version===295||(version===296||isCorePhysicalSchema297(version)))&&orbitalNovelCatalogue295(version,ship.kind,p.item)||orbitalBeerCatalogue265(version,ship.kind,p.item)||ORBITAL_STOCK[ship.kind].some(([item])=>item===p.item)||ship.kind==='bulk'&&ORBITAL_BULK_EXTRAS.has(p.item)
         :(version===295||(version===296||isCorePhysicalSchema297(version)))&&orbitalNovelCatalogue295(version,'bulk',p.item)||orbitalBeerCatalogue265(version,'bulk',p.item)||Object.values(ORBITAL_STOCK).some(stock=>stock.some(([item])=>item===p.item))||ORBITAL_BULK_EXTRAS.has(p.item);
       if(!obj(o)||!keys(o,o.type==='orbital-ship'?['type','shipId']:['type','deliveryId'])
         ||o.type==='orbital-ship'&&!ships.has(o.shipId)||o.type==='orbital-cargo'&&!deliveries.has(o.deliveryId)
         ||!int(p.id,1,w.nextId-1)||ids.has(p.id)||!Object.hasOwn(ITEM_DEFINITIONS,p.item)
         ||p.kind!==ITEM_DEFINITIONS[p.item].kind||!int(p.quantity,1,ITEM_DEFINITIONS[p.item].stackLimit)
-        ||['corpse','mech-corpse','unfinished',...tusk?[]:['weapon'],...current338?[]:['apparel'],'chunk','blocks'].includes(p.kind)
-        ||!allowed||!validNovelPile295(p,version)||p.haulRequested!==undefined||Object.keys(p).some(k=>!['id','kind','item','quantity','owner','rot','foodPoison','damage',...((version===295||(version===296||isCorePhysicalSchema297(version)))&&p.kind==='book'?['book','forbidden']:[]),...current338?['forbidden',...p.kind==='apparel'?['apparel']:[],...tusk?['weapon']:[]]:[]].includes(k))
+        ||['corpse','mech-corpse','unfinished',...tusk||gun626?[]:['weapon'],...current338?[]:['apparel'],'chunk','blocks'].includes(p.kind)
+        ||!allowed||!validNovelPile295(p,version)||p.haulRequested!==undefined||Object.keys(p).some(k=>!['id','kind','item','quantity','owner','rot','foodPoison','damage',...((version===295||(version===296||isCorePhysicalSchema297(version)))&&p.kind==='book'?['book','forbidden']:[]),...current338?['forbidden',...p.kind==='apparel'?['apparel']:[],...tusk||gun626?['weapon']:[]]:[]].includes(k))
         ||p.damage!==undefined&&!int(p.damage,p.kind==='book'?0:1,pileMaxHp(p)-1)||validatePileRecordShape(p as unknown as Record<string,unknown>,w,version).length
         ||validatePreservation({...w,piles:[p]},version).length)return false;
       ids.add(p.id);if(o.type==='orbital-cargo')cargo.add(o.deliveryId);

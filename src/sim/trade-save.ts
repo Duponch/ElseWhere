@@ -67,7 +67,12 @@ export function validateTrade(w:World,version:number):string[] {
     last=r.tick;let balance=0;paid+=Math.max(0,r.silver);received+=Math.max(0,-r.silver);forgone+=r.forgone;
     for(const l of r.lines){
       if(!object(l)){errors.push('Invalid traded line.');continue;}
-      if('prisonerId' in l){
+      if('slaveId' in l){
+        // Schema 626: a slave bought from a slaver caravan.
+        if(version<626||!keys(l,['slaveId','name','quantity','unitPrice'])||!int(l.slaveId,1,w.nextId-1)||typeof l.name!=='string'||!l.name.trim()||l.name.length>80
+          ||l.quantity!==1||typeof l.unitPrice!=='number'||!Number.isFinite(l.unitPrice)||l.unitPrice<.5){errors.push('Invalid bought slave.');continue;}
+        balance+=l.unitPrice;
+      }else if('prisonerId' in l){
         // Schema 615: a prisoner sold to the merchant.
         if(version<615||!keys(l,['prisonerId','name','quantity','unitPrice'])||!int(l.prisonerId,1,w.nextId-1)||typeof l.name!=='string'||!l.name.trim()||l.name.length>80
           ||l.quantity!==-1||typeof l.unitPrice!=='number'||!Number.isFinite(l.unitPrice)||l.unitPrice<.01){errors.push('Invalid sold prisoner.');continue;}

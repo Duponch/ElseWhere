@@ -15,6 +15,7 @@ import {populationIntent320} from './population-intent-320.ts';
 import {allyIncidentFraction332,caravanApparel332,caravanGuardPoints332,caravanLabel332,caravanSeed332,caravanStayCore332,chooseCaravanGuards332,drawCaravanSource332,drawCaravanTraderKind332,generateCaravanStock332,
   CARAVAN_GUARDS_332,CARAVAN_MAX_MEMBERS_332,CARAVAN_TRADER_KINDS_332,CARAVAN_TRADERS_332} from './trader-caravans-332.ts';
 import {newWeaponState} from './equipment-rules.ts';
+import {caravanKindSellsSlaves626,drawSlaveCount626,isSlaveTrade626,makeCaravanSlave626,slaveName626,slaveStream626} from './slave-trade-626.ts';
 import { releaseAllowedAreaReturn } from './allowed-area-state.ts';
 import { activeThreat,distanceSquared,factionsHostile,hostileTo,isColonist,isAdmittedVisitorGuest,playerCombatFaction } from './affiliation.ts';
 import { treatmentTarget,medicalRestNeeded } from './care-rules.ts';
@@ -387,6 +388,8 @@ export function arriveTraderCaravan332(w:World):boolean {
   const kind=drawCaravanTraderKind332(source.family,intent,draw);if(!kind)return false;
   const trader=CARAVAN_TRADERS_332[source.family],guards=chooseCaravanGuards332(caravanGuardPoints332(draw)-trader.cost,source.family,draw);
   const count=1+guards.length;if(count>CARAVAN_MAX_MEMBERS_332)return false;
+  // Schema 626: a slaver caravan brings its slaves (StockGenerator_Slaves, 2 to 4), drawn on a stream of their own.
+  const slaveDraw=isSlaveTrade626(w.schemaVersion)&&caravanKindSellsSlaves626(kind)?slaveStream626(w.seed,w.tick,s.serial):undefined,slaveCount=slaveDraw?drawSlaveCount626(slaveDraw):0,members=count+slaveCount;
   const salt=Math.floor(draw()*4294967296);
   // Schema 575: the trader's gear varies, so its wares follow its own ID.
   const gear575=w.schemaVersion>=CIVILIAN_GEAR_SCHEMA_575;
@@ -395,9 +398,9 @@ export function arriveTraderCaravan332(w:World):boolean {
   if(carrierCount>MAX_CARRIERS_390)return false;
   let wares=drawLiveStock407(w,kind,salt);
   if(wares.length&&(carrierCount+wares.length>MAX_CARRIERS_390||!carrierCapacity390(w,carrierCount+wares.length)))wares=[];
-  let arrival=visitorArrival(w,salt,count+carrierCount+wares.length,'visitor',true);
-  if(!arrival&&wares.length){wares=[];arrival=visitorArrival(w,salt,count+carrierCount,'visitor',true);}
-  if(!arrival||!civilianAdmissionFits(w,count))return false;
+  let arrival=visitorArrival(w,salt,members+carrierCount+wares.length,'visitor',true);
+  if(!arrival&&wares.length){wares=[];arrival=visitorArrival(w,salt,members+carrierCount,'visitor',true);}
+  if(!arrival||!civilianAdmissionFits(w,members))return false;
   const id=s.serial+1,apparel=caravanApparel332(source.family),pawns:Pawn[]=[],piles:MaterialPile[]=[],environment575=gear575?combatApparelEnvironment490(w):undefined;let nextId=w.nextId;
   const label=CARAVAN_TRADER_KINDS_332[kind].label;
   for(let i=0;i<count;i++){
@@ -427,20 +430,27 @@ export function arriveTraderCaravan332(w:World):boolean {
     piles.push({id:foodId,kind:'food',item,quantity,owner:{type:'inventory',pawnId:p.id},...freshRot(item,w.tick)});p.visitor.personalFoodIds=[foodId];
     pawns.push(p);
   }
+  // Schema 626: the slaves, unarmed members of the group who escort the trader.
+  const slaves:number[]=[];
+  if(slaveDraw)for(let j=0;j<slaveCount;j++){
+    const made=makeCaravanSlave626(w,{id:nextId,groupId:id,name:slaveName626(slaveDraw),site:arrival.sites[count+j]!,parking:arrival.parking[count+j]!,factionId:source.factionId,draw:slaveDraw,environment:environment575!});
+    if(!made)return false;
+    nextId=made.nextId;piles.push(...made.piles);pawns.push(made.pawn);slaves.push(made.pawn.id);
+  }
   const durationCore=caravanStayCore332(draw);
   const telescope=w.schemaVersion>=396&&kind==='outlander-exotic'&&draw()<.5&&w.packed.length<32768
     ?{building:{id:nextId++,kind:'telescope' as const,x:pawns[0]!.x,z:pawns[0]!.z,orientation:0 as const,footprint:'standard' as const},owner:{type:'inventory' as const,pawnId:pawns[0]!.id}}:undefined;
   const species=carrierCount?carrierSpecies390(w,source.family,draw):undefined;
-  if(!Number.isSafeInteger(nextId+carrierCount+wares.length)||!civilianAdmissionFits(w,count,piles.length)||carrierCount&&!species)return false;
-  const carriers=species?planCarriers390(w,species,id,nextId,arrival.sites.slice(count,count+carrierCount),arrival.parking.slice(count,count+carrierCount),newStock!.piles,draw):[];
+  if(!Number.isSafeInteger(nextId+carrierCount+wares.length)||!civilianAdmissionFits(w,members,piles.length)||carrierCount&&!species)return false;
+  const carriers=species?planCarriers390(w,species,id,nextId,arrival.sites.slice(members,members+carrierCount),arrival.parking.slice(members,members+carrierCount),newStock!.piles,draw):[];
   if(!carriers)return false;
-  if(wares.length)carriers.push(...prepareLiveStock407(w,wares,id,nextId+carrierCount,arrival.sites.slice(count+carrierCount),arrival.parking.slice(count+carrierCount)));
+  if(wares.length)carriers.push(...prepareLiveStock407(w,wares,id,nextId+carrierCount,arrival.sites.slice(members+carrierCount),arrival.parking.slice(members+carrierCount)));
   if(carriers.length)admitCarriers390(w,carriers);
   w.nextId=nextId+carriers.length;w.pawns.push(...pawns);appendPileEntries(w.piles,...piles);s.serial=id;
   if(telescope)w.packed.push(telescope);
   const caravan={traderKind:kind,factionId:source.factionId};
-  s.groups.push({id,kind:'visitor',members:pawns.map(p=>p.id),entry:arrival.entry,spot:arrival.spot,phase:'arriving',startedAt:w.tick,arrivedAt:null,durationCore,hostile:false,caravan332:caravan,...carriers.length?{carrierIds390:carriers.map(a=>a.id)}:{}});
-  log(w,`Caravane commerciale : ${caravanLabel332(w,caravan)} approche avec ${count} personne(s). Elle vend ses marchandises et achète aussi.`);
+  s.groups.push({id,kind:'visitor',members:pawns.map(p=>p.id),entry:arrival.entry,spot:arrival.spot,phase:'arriving',startedAt:w.tick,arrivedAt:null,durationCore,hostile:false,caravan332:caravan,...carriers.length?{carrierIds390:carriers.map(a=>a.id)}:{},...slaves.length?{slaveIds626:slaves}:{}});
+  log(w,`Caravane commerciale : ${caravanLabel332(w,caravan)} approche avec ${members} personne(s)${slaves.length?`, dont ${slaves.length} esclave(s) à vendre`:''}. Elle vend ses marchandises et achète aussi.`);
   // Core IncidentWorker_TraderCaravanArrival: a PositiveEvent letter.
   journalLetter352(w,'positive','Caravane marchande',actors352(pawns.map(p=>p.id)));
   return true;
@@ -478,9 +488,11 @@ export function processVisitor(w:World,p:Pawn,ctx:NeedContext,combat?:{getBlocke
   const g=groupOf(w,p);if(!g)return true;
   const lord=w.schemaVersion>=389&&g.kind==='visitor';
   const duty=g.lord389?.duty;
+  // Schema 626: a slave is Core's Chattel of the lord (DutyDefOf.Escort the trader, 5 cells, walking): unarmed, never defending.
+  const slave626=g.slaveIds626?.includes(p.id)===true;
   if(lord){
-    if(duty==='take-wounded'&&g.phase==='leaving'&&processVisitorPickup389(w,p,g,ctx))return true;
-    const defend=duty!=='take-wounded'&&(g.phase==='staying'||duty==='defend-arrival'||g.phase==='leaving'&&(!!g.caravan332||g.hostile));
+    if(duty==='take-wounded'&&g.phase==='leaving'&&!slave626&&processVisitorPickup389(w,p,g,ctx))return true;
+    const defend=!slave626&&duty!=='take-wounded'&&(g.phase==='staying'||duty==='defend-arrival'||g.phase==='leaving'&&(!!g.caravan332||g.hostile));
     if(defend&&combat&&(combat.hasAdversary||p.tactics)&&!p.need&&!p.rescue&&!violentWorkRefusal(p)){
       // Defend duty: JobGiver_TakeCombatEnhancingDrug (onlyIfInDanger).
       if(takeCombatDrug574(w,p,()=>lordInDanger574(w,p,g.members.map(id=>humanById379(w.pawns,id)).filter((q):q is Pawn=>!!q&&q.state!=='dead'))))return true;
@@ -513,9 +525,12 @@ export function processVisitor(w:World,p:Pawn,ctx:NeedContext,combat?:{getBlocke
       delete p.visitor.wanderUntilCore389;
       const random={rng:((p.id^Math.imul(w.tick+1,0x9e3779b1))>>>0)||1};
       const stands=captureStandability(w);
+      // The slave keeps within 5 cells of the trader; the others within 8 of the halt.
+      const lead=slave626?g.members.map(id=>humanById379(w.pawns,id)).find(q=>q?.visitor?.role==='trader'&&q.state!=='dead'):undefined;
+      const anchor=lead?{x:lead.x,z:lead.z}:g.spot,reach=slave626&&lead?5:8;
       for(let i=0;i<8;i++){
-        const cell={x:g.spot.x+Math.floor(visitorRandom(random)*17)-8,z:g.spot.z+Math.floor(visitorRandom(random)*17)-8};
-        if(distanceSquared(cell,g.spot)<=64&&stands(cell)){p.visitor.goal=cell;break;}
+        const cell={x:anchor.x+Math.floor(visitorRandom(random)*(2*reach+1))-reach,z:anchor.z+Math.floor(visitorRandom(random)*(2*reach+1))-reach};
+        if(distanceSquared(cell,anchor)<=reach*reach&&stands(cell)){p.visitor.goal=cell;break;}
       }
       if(!p.visitor.goal)p.visitor.wanderUntilCore389=w.tick*10+125+Math.floor(visitorRandom(random)*76);
     }

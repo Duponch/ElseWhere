@@ -1,3 +1,4 @@
+import {isOrbitalArmorItem626} from './orbital-armor-items-626.ts';
 import {isFarmAnimalItem454} from './farm-animals-454.ts';
 import {isNewMetalFlakHelmet503,METAL_FLAK_HELMET_SCHEMA_503} from './metal-flak-helmet-503.ts';
 import {isHumanLeather422} from './special-textiles-383.ts';
@@ -80,7 +81,7 @@ export function validApparelShape(p:Record<string,unknown>,version:number):boole
       // (STASH_ITEMS) until the map is opened or the reward is paid.
       ...(isSchema263OrLater(version)?['world-site263']:[]),
       // Schema 338: Orbital_BulkGoods stocks and buys Clothing-tagged garments.
-      ...(version>=338&&(lanceCargo||isOrdinaryApparel279(item)||isSmithingApparel267(item))?['orbital-ship','orbital-cargo']:[])].includes(p.owner.type)
+      ...(version>=338&&(lanceCargo||isOrdinaryApparel279(item)||isSmithingApparel267(item)||version>=626&&isOrbitalArmorItem626(item))?['orbital-ship','orbital-cargo']:[])].includes(p.owner.type)
     &&(a.forced===undefined||p.owner.type==='apparel');
 }
 export function validateApparel(world:World,version:number=world.schemaVersion):string[] {

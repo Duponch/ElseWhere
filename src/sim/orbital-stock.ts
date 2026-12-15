@@ -11,12 +11,16 @@ import {drawPulserStock405} from './psychic-pulser-content-405.ts';
 import { orbitalClothing338,orbitalTechHediff338 } from './orbital-trade-338.ts';
 import {orbitalTextileStock383,exoticHyperweaveStock383,exoticStock400} from './textile-stock-383.ts';
 import {drawDrugStock398} from './drug-stock-398.ts';
+import {orbitalArmsStock626,orbitalArtifactStock626,orbitalBeerCount626,isOrbitalArmsKind626} from './orbital-arms-626.ts';
 import type { OrbitalKind,OrbitalShip,OrbitalState } from './orbital-state.ts';
 import type { MaterialPile,World } from './types.ts';
 
 export const ORBITAL_STOCK:Readonly<Record<OrbitalKind,readonly (readonly [ItemId,number,number])[]>>={
   bulk:[['silver',2000,4000],['component',15,30],['advanced-component',1,2],['steel',500,800],['wood',500,800],['plasteel',100,400],['cloth',200,600],['medicine',20,30],['gold',50,200],['neutroamine',100,200]],
   exotic:[['silver',2000,4000],['component',5,30],['advanced-component',3,8],['plasteel',100,400],['gold',200,400],['neutroamine',100,500],['glitterworld-medicine',5,30]],
+  // Schema 626: Orbital_CombatSupplier and Orbital_PirateMerchant SingleDef rows (their other generators follow, in orbital-arms-626.ts).
+  combat:[['silver',2000,4000],['component',5,10],['medicine',30,50]],
+  pirate:[['silver',2000,4000],['component',5,10],['medicine',5,15],['neutroamine',100,400],['chemfuel',50,200],['chocolate',50,200]],
 };
 export function orbitalRandom(state:Pick<OrbitalState,'rng'>):number {let n=state.rng;n^=n<<13;n^=n>>>17;n^=n<<5;state.rng=n>>>0;return state.rng/0x100000000;}
 /** Core BulkGoods Beer uses a total-price range, including no-stock draws.
@@ -33,6 +37,9 @@ export const orbitalBeerCatalogue265=(version:number,kind:OrbitalKind,item:ItemI
 export const orbitalNovelCatalogue295=(version:number,kind:OrbitalKind,item:ItemId):boolean=>(version===295||(version===296||isCorePhysicalSchema297(version)))&&(kind==='bulk'||kind==='exotic')&&item==='novel';
 export function orbitalDrugStock398(kind:OrbitalKind,state:Pick<OrbitalState,'rng'>):{item:ItemId;quantity:number}[] {
   const random=()=>orbitalRandom(state);
+  // Schema 626: the combat supplier's Drugs category has no count (it only buys); the slave ship sells three to six for 2000~3000.
+  if(kind==='combat')return [];
+  if(kind==='pirate')return drawDrugStock398(random,3,6,2000,3000);
   return kind==='bulk'?drawDrugStock398(random,2,4,1000,2000):drawDrugStock398(random,3,4,2000,3000);
 }
 /** Direct supported Core stock only. Every draw and physical identity is once. */
@@ -72,7 +79,7 @@ export function orbitalStock(w:World,ship:OrbitalShip,state:Pick<OrbitalState,'r
     for(const item of ship.kind==='exotic'?orbitalTechHediff338(state,w.schemaVersion):[])
       result.push({id:w.nextId++,item,kind:ITEM_DEFINITIONS[item].kind,quantity:1,owner:{type:'orbital-ship',shipId:ship.id}});
   }
-  if(w.schemaVersion>=383){
+  if(w.schemaVersion>=383&&!isOrbitalArmsKind626(ship.kind)){
     const exotic=ship.kind==='exotic'&&w.schemaVersion>=400?exoticStock400(()=>orbitalRandom(state),true,w.schemaVersion):undefined;
     const stock=ship.kind==='bulk'?orbitalTextileStock383(()=>orbitalRandom(state),w.schemaVersion):[{item:'hyperweave' as const,quantity:exotic?.hyperweave??exoticHyperweaveStock383(()=>orbitalRandom(state),true)}];
     for(const {item,quantity:total} of stock)for(let quantity=total;quantity>0;){const n=Math.min(quantity,ITEM_DEFINITIONS[item].stackLimit);result.push({id:w.nextId++,item,kind:'textile',quantity:n,owner:{type:'orbital-ship',shipId:ship.id}});quantity-=n;}
@@ -99,6 +106,20 @@ export function orbitalStock(w:World,ship:OrbitalShip,state:Pick<OrbitalState,'r
       const n=Math.min(quantity,definition.stackLimit);
       result.push({id:w.nextId++,item,kind:definition.kind,quantity:n,owner:{type:'orbital-ship',shipId:ship.id},...freshRot(item,w.tick)});
       quantity-=n;
+    }
+  }
+  // Schema 626, last, in the ship's own stream: what the combat supplier and the slave ship sell beyond the table.
+  if(w.schemaVersion>=626&&isOrbitalArmsKind626(ship.kind)){
+    if(ship.kind==='pirate'){
+      let quantity=orbitalBeerCount626(orbitalRandom(state));
+      while(quantity>0){const n=Math.min(quantity,ITEM_DEFINITIONS.beer.stackLimit);result.push({id:w.nextId++,item:'beer',kind:'beer',quantity:n,owner:{type:'orbital-ship',shipId:ship.id}});quantity-=n;}
+    }
+    result.push(...orbitalArmsStock626(w,ship,state));
+    if(ship.kind==='pirate'){
+      for(const item of orbitalTechHediff338(state,w.schemaVersion,[-4,5]))result.push({id:w.nextId++,item,kind:ITEM_DEFINITIONS[item].kind,quantity:1,owner:{type:'orbital-ship',shipId:ship.id}});
+      for(const item of orbitalArtifactStock626(state,w.schemaVersion))
+        result.push({id:w.nextId++,item,kind:ITEM_DEFINITIONS[item].kind,quantity:1,owner:{type:'orbital-ship',shipId:ship.id},
+          ...isUtilityApparel416(item)?{apparel:newApparelState(item,undefined,w.schemaVersion)}:{}});
     }
   }
   return result;

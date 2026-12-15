@@ -18,12 +18,13 @@ import {availableAnimalPrice407} from './trader-animals-407.ts';
 import {animalById379} from './animal-identity-directory-379.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 import {colonyPawnGoods615,isPawnTrade615,type PawnTradeGood615} from './pawn-trade-615.ts';
+import {caravanSlaveGoods626,isSlaveTrade626,type SlaveTradeGood626} from './slave-trade-626.ts';
 
 export interface AnimalTradeGood407 {animal:WildAnimal;unitPrice:number}
 export interface TradeGood { pile:MaterialPile; side:'buy'|'sell'; available:number; unitPrice:number; refusal?:string }
 export interface PackedTradeGood { packed:PackedFurniture; side:'buy'|'sell'; available:1; unitPrice:number }
 
-export function tradeGoods(w:World,p:Pawn,t:Pawn):{goods:TradeGood[];artGoods:PackedTradeGood[];animalGoods:AnimalTradeGood407[];pawnGoods:PawnTradeGood615[];silver:MaterialPile[];merchantSilver:MaterialPile[];carriers?:Set<number>} {
+export function tradeGoods(w:World,p:Pawn,t:Pawn):{goods:TradeGood[];artGoods:PackedTradeGood[];animalGoods:AnimalTradeGood407[];pawnGoods:PawnTradeGood615[];slaveGoods626:SlaveTradeGood626[];silver:MaterialPile[];merchantSilver:MaterialPile[];carriers?:Set<number>} {
   const improvement=tradeImprovement(p,tradePriceInspirationOffset360(p)),goods:TradeGood[]=[],artGoods:PackedTradeGood[]=[],silver:MaterialPile[]=[],merchantSilver:MaterialPile[]=[];
   const home=new Set(w.home??[]),zones=new Set(storageCells(w).map(z=>z.z*w.width+z.x));
   let reach:ReturnType<typeof reachableCells>|undefined;
@@ -71,7 +72,9 @@ export function tradeGoods(w:World,p:Pawn,t:Pawn):{goods:TradeGood[];artGoods:Pa
   }
   // Schema 615: the colony's prisoners and animals the merchant may buy.
   const pawnGoods=colonyPawnGoods615(w,t,group,improvement);
-  return {goods,artGoods,animalGoods,pawnGoods,silver,merchantSilver,...carriers?{carriers}:{}};
+  // Schema 626: the slaves of a slaver caravan, bought as Core's Chattel of the lord.
+  const slaveGoods626=caravanSlaveGoods626(w,group,improvement);
+  return {goods,artGoods,animalGoods,pawnGoods,slaveGoods626,silver,merchantSilver,...carriers?{carriers}:{}};
 }
 export const roundTradeBalance=(n:number):number=>{const low=Math.floor(n);return n-low===.5?low+Math.abs(low%2):Math.round(n);};
 export function quoteTrade(w:World,pawnId:number,traderId:number,lines:TradeLine[]) {
@@ -81,14 +84,19 @@ export function quoteTrade(w:World,pawnId:number,traderId:number,lines:TradeLine
   if(!Array.isArray(lines)||!lines.length||lines.length>128
     ||lines.some(l=>!l||!Number.isSafeInteger(l.quantity)||l.quantity===0||Math.abs(l.quantity)>250000
       ||('prisonerId' in l?!isPawnTrade615(w.schemaVersion)||Object.keys(l).some(k=>k!=='prisonerId'&&k!=='quantity')||!Number.isSafeInteger(l.prisonerId)||l.quantity!==-1
+        :'slaveId' in l?!isSlaveTrade626(w.schemaVersion)||Object.keys(l).some(k=>k!=='slaveId'&&k!=='quantity')||!Number.isSafeInteger(l.slaveId)||l.quantity!==1
         :'animalId' in l?w.schemaVersion<407||Object.keys(l).some(k=>k!=='animalId'&&k!=='quantity')||!Number.isSafeInteger(l.animalId)||l.quantity!==1&&!(l.quantity===-1&&isPawnTrade615(w.schemaVersion))
         :'pileId' in l?Object.keys(l).some(k=>!['pileId','quantity'].includes(k))||!Number.isSafeInteger(l.pileId):Object.keys(l).some(k=>!['packedId','quantity'].includes(k))||!Number.isSafeInteger(l.packedId)||Math.abs(l.quantity)!==1))
-    ||new Set(lines.map(l=>'prisonerId' in l?`prisoner:${l.prisonerId}`:'animalId' in l?`animal:${l.animalId}`:'pileId' in l?`pile:${l.pileId}`:`packed:${l.packedId}`)).size!==lines.length)return reject('Panier invalide.');
+    ||new Set(lines.map(l=>'prisonerId' in l?`prisoner:${l.prisonerId}`:'slaveId' in l?`slave:${l.slaveId}`:'animalId' in l?`animal:${l.animalId}`:'pileId' in l?`pile:${l.pileId}`:`packed:${l.packedId}`)).size!==lines.length)return reject('Panier invalide.');
   const stock=tradeGoods(w,p,t),selected: {good:TradeGood;quantity:number}[]=[],selectedArt:{good:PackedTradeGood;quantity:1|-1}[]=[];
-  const selectedAnimals:AnimalTradeGood407[]=[],selectedPawns:PawnTradeGood615[]=[];
+  const selectedAnimals:AnimalTradeGood407[]=[],selectedPawns:PawnTradeGood615[]=[],selectedSlaves:SlaveTradeGood626[]=[];
   let net=0;
   for(const line of lines){
-    if('prisonerId' in line||'animalId' in line&&line.quantity===-1){
+    if('slaveId' in line){
+      const offer=stock.slaveGoods626.find(g=>g.pawn.id===line.slaveId);
+      if(!offer||offer.refusal)return reject(offer?.refusal??'Cette personne n’est plus à vendre.');
+      selectedSlaves.push(offer);net+=offer.unitPrice;
+    }else if('prisonerId' in line||'animalId' in line&&line.quantity===-1){
       const offer=stock.pawnGoods.find(g=>'prisonerId' in line?g.kind==='prisoner'&&g.pawn.id===line.prisonerId:g.kind==='animal'&&g.animal.id===line.animalId);
       if(!offer||offer.refusal)return reject(offer?.refusal??('prisonerId' in line?'Ce prisonnier n’est plus disponible.':'Cet animal n’est plus disponible.'));
       selectedPawns.push(offer);net-=offer.unitPrice;
@@ -117,6 +125,7 @@ export function quoteTrade(w:World,pawnId:number,traderId:number,lines:TradeLine
     selectedArt.map(({good:g,quantity})=>{const b=g.packed.building;return [b.id,b.kind,b.material,b.quality,b.damage??0,b.art?.authorId,b.art?.createdAt,g.packed.owner,quantity,g.unitPrice];}),
     ...selectedAnimals.length?[selectedAnimals.map(({animal:a,unitPrice})=>[a.id,a.species,a.sex,a.traderCarrier390?.group,unitPrice])]:[],
     ...selectedPawns.length?[selectedPawns.map(g=>g.kind==='prisoner'?['prisoner',g.pawn.id,g.unitPrice]:['animal',g.animal.id,g.animal.species,g.unitPrice])]:[],
+    ...selectedSlaves.length?[selectedSlaves.map(g=>['slave',g.pawn.id,g.unitPrice,g.pawn.visitor?.group])]:[],
     stock.silver.map(s=>[s.id,s.quantity]),stock.merchantSilver.map(s=>[s.id,s.quantity,s.owner]),net,forgone]);
-  return {ok:true as const,p,t,stock,selected,selectedArt,selectedAnimals,selectedPawns,net,paid,forgone,signature};
+  return {ok:true as const,p,t,stock,selected,selectedArt,selectedAnimals,selectedPawns,selectedSlaves,net,paid,forgone,signature};
 }

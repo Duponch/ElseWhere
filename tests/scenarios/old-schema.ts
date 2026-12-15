@@ -1,3 +1,4 @@
+import {orbitalMayHold338} from '../../src/sim/orbital-trade-338.ts';
 import {expandedFurnitureMetal474,expandedLeisureFurnitureMetal} from '../../src/sim/furniture-stats.ts';
 import {isUtilityApparel416,isPackWorkpiece416,isPackRecipe416} from '../../src/sim/utility-apparel-content-416.ts';
 import {EXOTIC_STOCK_CARGO_SCHEMA_450,isPsychicLanceStock450} from '../../src/sim/exotic-stock-cargo-450.ts';
@@ -413,6 +414,20 @@ function strip(value:unknown,version:number):void {
     const added=['honeymoon-opinion','divorced-opinion','divorced-mood','rejected-proposal-opinion','rejected-proposal-mood','refused-proposal-opinion'];
     o.romanceMemories=(o.romanceMemories as {kind?:unknown}[]).filter(m=>!added.includes(String(m?.kind)));
     if(!(o.romanceMemories as unknown[]).length)delete o.romanceMemories;
+  }
+  // Schema 626 (slave-trade-626): FreedFromSlavery, the receipts of a bought slave and the slaves of a caravan group.
+  if(version<626)delete o.slaveIds626;
+  if(version<626&&Array.isArray(o.roomMemories)){o.roomMemories=(o.roomMemories as {kind?:unknown}[]).filter(m=>m?.kind!=='freed-from-slavery');if(!(o.roomMemories as unknown[]).length)delete o.roomMemories;}
+  if(version<626&&o.trade&&typeof o.trade==='object'&&Array.isArray((o.trade as {recent?:unknown}).recent)){
+    type Line={item?:string;kind?:string;quantity:number;slaveId?:number};
+    const t=o.trade as {count:number;silverPaid:number;silverReceived:number;forgone:number;bought:Record<string,number>;sold:Record<string,number>;artBought?:Record<string,number>;artSold?:Record<string,number>;recent:{silver:number;forgone:number;lines:Line[]}[]};
+    const bought=(r:{lines:Line[]})=>r.lines.some(l=>l.slaveId!==undefined);
+    const less=(totals:Record<string,number>|undefined,key:string,n:number)=>{if(!totals)return;totals[key]=(totals[key]??0)-n;if(!totals[key])delete totals[key];};
+    for(const r of t.recent.filter(bought)){
+      t.count--;t.silverPaid-=Math.max(0,r.silver);t.silverReceived-=Math.max(0,-r.silver);t.forgone-=r.forgone;
+      for(const l of r.lines)if(l.item)less(l.quantity>0?t.bought:t.sold,l.item,Math.abs(l.quantity));else if(l.kind)less(l.quantity>0?t.artBought:t.artSold,l.kind,1);
+    }
+    t.recent=t.recent.filter(r=>!bought(r));if(!t.recent.length)delete o.trade;
   }
   // Schema 625 (romance-relations-625): CheatedOnMe and CheatedOnMeMood, RescuedRelative and FailedToRescueRelative, the relative of a rescue Site.
   if(version<625)delete o.relative625;
@@ -1074,6 +1089,33 @@ export function stripFutureContent(value:unknown,version:number):void {
         const pawn=row.pawn,task=pawn?.coupleTask285;
         if(pawn&&task&&!allowed.has(pair(pawn.id,task.otherId))){delete pawn.coupleTask285;pawn.path=[];pawn.state='idle';}
       }
+    }
+  }
+  // Schema 626: the slaves of a slaver caravan (members of the group, with their people and goods) do not exist.
+  if(version<626&&value&&typeof value==='object'&&!Array.isArray(value)){
+    const world=value as World,groups=world.visitors?.groups;
+    if(Array.isArray(groups)&&Array.isArray(world.pawns)){
+      const slaves=new Set<number>();
+      for(const g of groups){for(const id of g.slaveIds626??[])slaves.add(id);delete g.slaveIds626;}
+      if(slaves.size){
+        for(const g of groups){g.members=g.members.filter(id=>!slaves.has(id));if(g.lord389?.lostMembers){g.lord389.lostMembers=g.lord389.lostMembers.filter(id=>!slaves.has(id));if(!g.lord389.lostMembers.length)delete g.lord389.lostMembers;}}
+        world.pawns=world.pawns.filter(p=>!slaves.has(p.id));
+        world.piles=world.piles.filter(i=>!('pawnId' in i.owner&&slaves.has(i.owner.pawnId)));
+      }
+    }
+  }
+  // Schema 626: the orbital combat suppliers and slave ships do not exist, nor do their guns, armour, shells and barrels in a delivery.
+  if(version<626&&value&&typeof value==='object'&&!Array.isArray(value)){
+    const world=value as World,state=world.orbital;
+    if(state&&Array.isArray(state.ships)&&Array.isArray(world.piles)){
+      const gone=new Set(state.ships.filter(s=>s.kind==='combat'||s.kind==='pirate').map(s=>s.id));
+      state.ships=state.ships.filter(s=>!gone.has(s.id));
+      const known=(item:string)=>orbitalMayHold338('bulk',item as never,625)||orbitalMayHold338('exotic',item as never,625);
+      const badDeliveries=new Set<number>();
+      for(const p of world.piles)if(p.owner.type==='orbital-cargo'&&!known(p.item))badDeliveries.add(p.owner.deliveryId);
+      if(Array.isArray(state.pending))for(const d of state.pending)if(gone.has(d.shipId))badDeliveries.add(d.id);
+      state.pending=(state.pending??[]).filter(d=>!badDeliveries.has(d.id));
+      world.piles=world.piles.filter(p=>!(p.owner.type==='orbital-ship'&&gone.has(p.owner.shipId))&&!(p.owner.type==='orbital-cargo'&&badDeliveries.has(p.owner.deliveryId)));
     }
   }
   if(version<344&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).simpleWorkTab344;

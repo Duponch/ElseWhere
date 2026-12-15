@@ -201,6 +201,8 @@ const roundToInt=(n:number):number=>{const lo=Math.floor(n),part=n-lo;return par
 /** Schema 340 adds the autopistol and machine pistol entries, 342 the five
  * gas-operated and precision guns (same draws). */
 const rangedItem=(index:number,version=342):ItemId|undefined=>VISITOR_RANGED_POOL[index]?.item??(index===VISITOR_SHORT_BOW_INDEX316?'short-bow':VISITOR_RANGED_ITEMS322[index]??VISITOR_RANGED_ITEMS326[index]??(version>=340?VISITOR_RANGED_ITEMS340[index]??(version>=342?VISITOR_RANGED_ITEMS342[index]:undefined):undefined));
+/** Schema 626: the represented item of a ranged-pool entry, for the orbital combat suppliers. */
+export const rangedItem332=(index:number,version=342):ItemId|undefined=>rangedItem(index,version);
 /** Pure pre-plan of a caravan trader's wares, committed only with a real
  * arrival. Every represented generator of the Core kind runs in its order;
  * large counts become real stacks. Private PRNG, Core distributions. */

@@ -1,3 +1,4 @@
+import { orbitalKindShort626 } from '../sim/orbital-arms-626.ts';
 import {adjustedCount} from './native-quantity';
 import type { NativeControl, NativeGesture, NativePage, NativeRow, NativeUiState } from './native-contract';
 import {personalOrderCommands378} from '../ui/order-queue-378';
@@ -76,7 +77,7 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
   function peers(world: World) {
     return mode === 'visitors'
       ? world.pawns.filter(pawn => visitorMayTrade(world, pawn)).map(pawn => ({ id: pawn.id, label: visitorMerchantLabel(world, pawn) }))
-      : (world.orbital?.ships ?? []).filter(ship => ship.announced && ship.departAt > world.tick).map(ship => ({ id: ship.id, label: `${ship.name} · ${ship.kind === 'bulk' ? 'Gros' : 'Exotique'} · départ dans ${ship.departAt - world.tick} pas` }));
+      : (world.orbital?.ships ?? []).filter(ship => ship.announced && ship.departAt > world.tick).map(ship => ({ id: ship.id, label: `${ship.name} · ${orbitalKindShort626(ship.kind)} · départ dans ${ship.departAt - world.tick} pas` }));
   }
   function syncChoices(world: World): void {
     const people = world.pawns.filter(pawn => isColonist(pawn) && pawn.state !== 'dead'), choices = peers(world);
@@ -148,6 +149,9 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
       key:`animal:${animal.id}`,id:animal.id,packed:false,side:'buy',available:1,unitPrice,
       label:`${animalSpecies(animal.species).label} · ${animal.sex==='female'?'Femelle':'Mâle'}`,
     });
+    // Schema 626: the slaves of a slaver caravan, bought as free colonists.
+    for(const good of localStock?.slaveGoods626??[])result.push({key:`slave:${good.pawn.id}`,id:good.pawn.id,packed:false,side:'buy',available:1,unitPrice:good.unitPrice,
+      label:`${good.pawn.name} · esclave`,detail:'Rejoint la colonie avec ses vêtements ; le reste est jeté.',...good.refusal?{refusal:good.refusal}:{}});
     // Schema 615: the colony's prisoners and animals the merchant may buy.
     for(const good of localStock?.pawnGoods??[])result.push(good.kind==='prisoner'
       ?{key:`prisoner:${good.pawn.id}`,id:good.pawn.id,packed:false,side:'sell',available:1,unitPrice:good.unitPrice,label:`${good.pawn.name} · prisonnier`,...good.refusal?{refusal:good.refusal}:{}}
@@ -157,6 +161,7 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
   }
   function lines(): TradeLine[] {
     return [...quantities].filter(([, quantity]) => quantity !== 0).map(([key, quantity]):TradeLine => key.startsWith('animal:') ? {animalId:Number(key.slice(7)),quantity:1 as const}
+      : key.startsWith('slave:') ? {slaveId:Number(key.slice(6)),quantity:1 as const}
       : key.startsWith('prisoner:') ? {prisonerId:Number(key.slice(9)),quantity:-1 as const}
       : key.startsWith('sell-animal:') ? {animalId:Number(key.slice(12)),quantity:-1 as const}
       : key.startsWith('packed:') ? { packedId: Number(key.slice(7)), quantity } : { pileId: Number(key.slice(5)), quantity });
@@ -299,7 +304,7 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
       const q = confirmation;
       rows.push({ id: `${prefix}confirmed-total`, label: q.net >= 0 ? 'À payer' : 'À recevoir', value: `${money(q.net >= 0 ? q.net : -q.paid)} argent`, detail: q.forgone ? `${money(q.forgone)} argent abandonné explicitement.` : 'Le prix et les mêmes stocks seront vérifiés avant la commande.' });
       const stock = new Map(goods(world).goods.map(good=>[good.key,good]));
-      for (const line of q.lines) { const key = 'packedId' in line && line.packedId !== undefined ? `packed:${line.packedId}` : `pile:${line.pileId}`; rows.push({ id: `${prefix}confirmed-${key}`, label: stock.get(key)?.label ?? `Objet ${key}`, value: `${line.quantity > 0 ? 'Acheter' : 'Vendre'} × ${Math.abs(line.quantity)}` }); }
+      for (const line of q.lines) { const key = 'slaveId' in line ? `slave:${line.slaveId}` : 'prisonerId' in line && line.prisonerId !== undefined ? `prisoner:${line.prisonerId}` : 'animalId' in line && line.animalId !== undefined ? `${line.quantity > 0 ? 'animal' : 'sell-animal'}:${line.animalId}` : 'packedId' in line && line.packedId !== undefined ? `packed:${line.packedId}` : `pile:${line.pileId}`; rows.push({ id: `${prefix}confirmed-${key}`, label: stock.get(key)?.label ?? `Objet ${key}`, value: `${line.quantity > 0 ? 'Acheter' : 'Vendre'} × ${Math.abs(line.quantity)}` }); }
       const checked = quote(world, q.lines), stale = !checked.ok || checked.signature !== q.signature||q.stamp!==stamp;
       if (stale) rows.push({ id: `${prefix}quote-changed`, label: checked.ok ? 'Le devis a changé.' : checked.reason, detail: 'Revenez au panier et vérifiez les nouvelles valeurs.' });
       const accept=button('confirm-apply','Conclure l’échange',()=>execute(q),stale);

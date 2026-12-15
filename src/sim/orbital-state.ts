@@ -1,7 +1,7 @@
 import type { Cell } from './types.ts';
 import type { TradeLine } from './trade-state.ts';
 
-export type OrbitalKind='bulk'|'exotic';
+export type OrbitalKind='bulk'|'exotic'|'combat'|'pirate';
 export interface OrbitalShip {id:number;kind:OrbitalKind;name:string;arrivedAt:number;departAt:number;announced:boolean}
 /** Items live exclusively in World.piles, with the delivery owner. */
 export interface OrbitalDelivery {id:number;shipId:number;negotiatorId:number;cell:Cell;createdAt:number;landAt:number;openAt:number}

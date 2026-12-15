@@ -8,6 +8,7 @@ import {isSmithingApparel267} from './smithing-apparel-267.ts';
 import {ticksUntilRot} from './food-preservation.ts';
 import {tradeCatalogueEntry} from './trade-catalogue.ts';
 import {drugStockCategory398} from './drug-stock-398.ts';
+import {isOrbitalArmor626,isOrbitalArmsKind626,isOrbitalRanged626,orbitalArmsHandles626} from './orbital-arms-626.ts';
 import {ALL_CLOTHING,BASIC_CLOTHING} from './trader-caravans-332.ts';
 import {integer,random,select,traderQuality,visitorClothingStuff314,visitorClothingFamily,VISITOR_CLOTHING_POOL} from './trade-stock.ts';
 import type {WeaponQuality} from './equipment-rules.ts';
@@ -45,6 +46,8 @@ const BULK_338=set(['silver','component','advanced-component','steel','wood','pl
  // Schema 358: Core DevilstrandCloth is in the Textiles category this trader handles.
  'devilstrand']);
 const EXOTIC_338=set(['silver','component','advanced-component','gold','plasteel','glitterworld-medicine','neutroamine','beer','novel','prosthetic-arm','prosthetic-leg','bionic-leg','bionic-eye','bionic-heart','bionic-arm','bionic-spine','bionic-stomach','bionic-ear','bionic-jaw','bionic-tongue','ai-core']);
+/** Slave ship stock besides arms: neutroamine, chemfuel, chocolate and the TechHediff prostheses and implants of the schema 338 exotic list. */
+const PIRATE_626=set(['neutroamine','chemfuel','chocolate','beer','prosthetic-arm','prosthetic-leg','bionic-leg','bionic-eye','bionic-heart','bionic-arm','bionic-spine','bionic-stomach','bionic-ear','bionic-jaw','bionic-tongue']);
 const EXPENSIVE_SIMPLE_338=set(['component','advanced-component','gold','ai-core','novel','prosthetic-arm','prosthetic-leg','bionic-leg','bionic-eye','bionic-heart','bionic-arm','bionic-spine','bionic-stomach','bionic-ear','bionic-jaw','bionic-tongue','survival-meal']);
 /** Core tradeability All; the shared catalogue keeps them closed elsewhere. */
 const OPENED_338=set(['chemfuel','kibble']);
@@ -53,6 +56,11 @@ const clothing338=(item:ItemId):boolean=>isOrdinaryApparel279(item)||isSmithingA
  * of a BuyExpensiveSimple item. */
 export function orbitalWillTrade338(kind:OrbitalKind,item:ItemId,side:'buy'|'sell',version=Number.MAX_SAFE_INTEGER):boolean {
  if(item==='elephant-tusk')return version>=412&&kind==='exotic';
+ // Schema 626: the combat supplier and the slave ship (Orbital_CombatSupplier, Orbital_PirateMerchant).
+ if(version>=626&&isOrbitalArmsKind626(kind)){
+  if(orbitalArmsHandles626(kind,item)||item==='silver'||item==='component'||item==='medicine')return true;
+  if(kind==='pirate'&&(PIRATE_626.has(item)||isPsychicPulser405(item)||version>=EXOTIC_STOCK_CARGO_SCHEMA_450&&isPsychicLanceStock450(item)||isMedicalPart405(item)&&medicalPartAvailable405(item,version)))return true;
+ }
  if(version>=398&&drugStockCategory398(item))return item!=='ambrosia'||side==='sell';
  if(isPsychicPulser405(item))return version>=405&&kind==='exotic';
  if(isPsychicLanceStock450(item))return version>=EXOTIC_STOCK_CARGO_SCHEMA_450&&kind==='exotic';
@@ -93,9 +101,9 @@ const TECH_HEDIFF_338:readonly (ItemId|null)[]=Object.freeze([...Array<null>(17)
  * weight, one unit each. */
 const TECH_HEDIFF_383:readonly (ItemId|null)[]=Object.freeze([null,null,null,'bionic-eye','bionic-arm','bionic-leg','bionic-spine','bionic-heart','bionic-stomach',null,'bionic-ear','bionic-tongue','bionic-jaw',...TECH_HEDIFF_338.slice(13)]);
 const TECH_HEDIFF_405:readonly (ItemId|null)[]=Object.freeze([...TECH_HEDIFF_383.slice(0,13),'heart','lung','kidney','liver','prosthetic-leg','prosthetic-arm','simple-prosthetic-heart','cochlear-implant','power-claw','joywire','painstopper']);
-export function orbitalTechHediff338(state:{rng:number},version=338):ItemId[] {
+export function orbitalTechHediff338(state:{rng:number},version=338,range:readonly [number,number]=[3,5]):ItemId[] {
  const remaining=TECH_HEDIFF_338.map((_,i)=>i),out:ItemId[]=[];
- for(let k=integer(state,3,5);k>0&&remaining.length;k--){
+ for(let k=integer(state,range[0],range[1]);k>0&&remaining.length;k--){
   const index=remaining.splice(Math.min(remaining.length-1,Math.floor(random(state)*remaining.length)),1)[0]!;
   const item=version>=418&&index===9?'death-acidifier':(version>=405?TECH_HEDIFF_405:version>=383?TECH_HEDIFF_383:TECH_HEDIFF_338)[index];
   if(item)out.push(item);
@@ -103,10 +111,10 @@ export function orbitalTechHediff338(state:{rng:number},version=338):ItemId[] {
  return out;
 }
 export function orbitalItemRefusal338(pile:MaterialPile,side:'buy'|'sell',tick:number,kind:OrbitalKind,version=Number.MAX_SAFE_INTEGER):string|undefined {
- const e=tradeCatalogueEntry(pile.item);
+ const e=tradeCatalogueEntry(pile.item,version),arms=version>=626&&isOrbitalArmsKind626(kind);
  if(!e||pile.quantity<=0||ticksUntilRot(pile,tick)<=0)return 'Objet indisponible ou sans profil commercial.';
- if(pile.kind==='weapon'&&pile.item!=='elephant-tusk'||pile.unfinished||pile.corpse||pile.humanCorpse||pile.mechCorpse
-   ||pile.kind==='apparel'&&!clothing338(pile.item)&&!(version>=EXOTIC_STOCK_CARGO_SCHEMA_450&&kind==='exotic'&&isPsychicLanceStock450(pile.item)))return 'Ce profil orbital ne commerce pas cet objet.';
+ if(pile.kind==='weapon'&&pile.item!=='elephant-tusk'&&!(arms&&isOrbitalRanged626(pile.item))||pile.unfinished||pile.corpse||pile.humanCorpse||pile.mechCorpse
+   ||pile.kind==='apparel'&&!clothing338(pile.item)&&!(version>=EXOTIC_STOCK_CARGO_SCHEMA_450&&(kind==='exotic'||kind==='pirate'&&arms)&&isPsychicLanceStock450(pile.item))&&!(arms&&isOrbitalArmor626(pile.item)))return 'Ce profil orbital ne commerce pas cet objet.';
  const opened=OPENED_338.has(pile.item);
  if(side==='sell'&&!e.playerCanSell&&!opened||side==='buy'&&!e.playerCanBuy&&!opened)return 'Cet objet ne peut pas être échangé dans ce sens.';
  // Core TradeUtility.PlayerSellableNow: apparel worn by a corpse.

@@ -1,3 +1,4 @@
+import {orbitalKindShort626} from '../sim/orbital-arms-626.ts';
 import {personalOrderCommands378} from './order-queue-378';
 import { isColonist } from '../sim/affiliation';
 import { ITEM_DEFINITIONS } from '../sim/items';
@@ -69,7 +70,7 @@ export function createOrbitalTradeUI(send:(c:Command)=>Promise<unknown>,pause:()
   function render(){
     if(!current||!dialog.open)return;
     const w=current,ships=w.orbital?.ships.filter(s=>s.announced&&s.departAt>w.tick)??[];
-    options(ship,ships.map(s=>({id:s.id,label:`${s.name} · ${s.kind==='bulk'?'Gros':'Exotique'} · départ dans ${Math.max(0,s.departAt-w.tick)} ticks`})));
+    options(ship,ships.map(s=>({id:s.id,label:`${s.name} · ${orbitalKindShort626(s.kind)} · départ dans ${Math.max(0,s.departAt-w.tick)} ticks`})));
     options(pawn,w.pawns.filter(p=>isColonist(p)&&p.state!=='dead').map(p=>({id:p.id,label:`${p.name} · Social ${p.skills.social?.level??0}`})));
     options(console,w.structures.filter(s=>s.kind==='comms-console').map(s=>({id:s.id,label:`Console #${s.id} · ${s.x}, ${s.z}`})));
     if(preferredConsole!==undefined){if([...console.options].some(o=>Number(o.value)===preferredConsole))console.value=String(preferredConsole);preferredConsole=undefined;}

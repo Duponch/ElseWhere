@@ -20,6 +20,8 @@ import type { NeedContext } from './needs.ts';
 import type { CommandResult,Pawn,World } from './types.ts';
 import { filteredStructures,structureById } from './structure-navigation.ts';
 import { releaseDraftForTrade338 } from './drafted-negotiator-338.ts';
+import { drawOrbitalKind626,orbitalKindName626,orbitalKinds626 } from './orbital-arms-626.ts';
+import { populationIntent320 } from './population-intent-320.ts';
 
 function emit(w:World,message:string):void {w.events.push({tick:w.tick,type:'command',message});if(w.events.length>80)w.events.splice(0,w.events.length-80);}
 export function adoptOrbital(w:World):void {
@@ -31,8 +33,8 @@ export function adoptOrbital(w:World):void {
 }
 export function createOrbitalShip(w:World,kind:OrbitalKind):OrbitalShip|undefined {
   adoptOrbital(w);const state=w.orbital;
-  if(!state||!['bulk','exotic'].includes(kind)||state.ships.length>=ORBITAL_SHIP_LIMIT||!Number.isSafeInteger(w.tick+ORBITAL_LIFETIME)||!Number.isSafeInteger(w.nextId+1))return;
-  const draft={...w,nextId:w.nextId+1},rng={rng:state.rng},ship:OrbitalShip={id:w.nextId,kind,name:kind==='bulk'?'Marchand orbital de gros':'Marchand orbital exotique',arrivedAt:w.tick,departAt:w.tick+ORBITAL_LIFETIME,announced:w.structures.some(s=>s.kind==='comms-console'&&isPowerActive(s))};
+  if(!state||!orbitalKinds626(w.schemaVersion).includes(kind)||state.ships.length>=ORBITAL_SHIP_LIMIT||!Number.isSafeInteger(w.tick+ORBITAL_LIFETIME)||!Number.isSafeInteger(w.nextId+1))return;
+  const draft={...w,nextId:w.nextId+1},rng={rng:state.rng},ship:OrbitalShip={id:w.nextId,kind,name:orbitalKindName626(kind),arrivedAt:w.tick,departAt:w.tick+ORBITAL_LIFETIME,announced:w.structures.some(s=>s.kind==='comms-console'&&isPowerActive(s))};
   const piles=orbitalStock(draft,ship,rng);
   if(w.piles.length+piles.length>32768||!Number.isSafeInteger(draft.nextId))return;
   w.nextId=draft.nextId;state.rng=rng.rng;state.ships.push(ship);appendPileEntries(w.piles,...piles);
@@ -82,7 +84,9 @@ export function advanceOrbital(w:World):void {
   // Schema 347: no orbital trader is sent while the Tutor tells the story.
   if(w.tick!==state.scheduledAt||!storytellerIncidents347(w)||!w.pawns.some(p=>isColonist(p)&&p.state!=='dead')||state.ships.length>=ORBITAL_SHIP_LIMIT)return;
   // Schema 341: an orbital trader that arrives joins the home record (Core OrbitalVisitor).
-  if(createOrbitalShip(w,orbitalRandom(state)<.5?'bulk':'exotic'))recordHomeIncident341(w,'orbital-trader');
+  // Schema 626: Core picks among the four orbital trader kinds by commonality (one draw, as before).
+  const kind:OrbitalKind=w.schemaVersion>=626?drawOrbitalKind626(populationIntent320(w),()=>orbitalRandom(state)):orbitalRandom(state)<.5?'bulk':'exotic';
+  if(createOrbitalShip(w,kind))recordHomeIncident341(w,'orbital-trader');
 }
 const emptyLedger=():TradeLedger=>({count:0,silverPaid:0,silverReceived:0,forgone:0,bought:{},sold:{},recent:[]});
 export function applyOrbitalTrade(w:World,c:OrbitalCommand):CommandResult {
