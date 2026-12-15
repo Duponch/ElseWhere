@@ -107,7 +107,9 @@ test('real holder transfer and help retain the person, clothing and untreated in
  // Declared bounded admission map; not a normal geographic generator claim.
  const map=medicalCamp(1,32,root.tick);map.schemaVersion=SCHEMA_VERSION;map.worldFactions=root.worldFactions;map.worldSites263=root.worldSites263;map.nextId=root.nextId;map.structures=[];map.resources=[];map.site={revision:3} as World['site'];map.tiles=map.tiles.map(()=>({terrain:'soil-natural'}));
  const transfer=prepareItemStashTransfer263(root,site,map,1,{minX:14,minZ:14,maxX:18,maxZ:18});expect(transfer).not.toBeNull();
- transfer!.commit();expect(site.rescue447!.held).toBeUndefined();expect(map.pawns.find(p=>p.id===pawn.id)).toBe(pawn);expect(map.piles.find(p=>p.id===items[0]!.id)).toBe(items[0]);
+ transfer!.commit();expect(site.rescue447!.held).toBeUndefined();expect(map.pawns.find(p=>p.id===pawn.id)).toBe(pawn);
+ // Schema 619: Core's SitePart keeps the held person's food need at 0.8 at every interval.
+ expect(pawn.hunger).toBe(80);expect(map.piles.find(p=>p.id===items[0]!.id)).toBe(items[0]);
  const actor=map.pawns[0]!;actor.x=2;actor.z=2;
  expect(applyOfferHelp447(map,{pawnId:actor.id,patientId:pawn.id}).ok).toBe(true);
  const moves:number[]=[],context={search:()=>null,move:()=>{moves.push(1);},release:()=>releaseWork(map,actor),event:()=>{}};

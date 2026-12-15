@@ -19,7 +19,8 @@ import {equipCivilian575} from '../src/sim/civilian-gear-575.ts';
 import {drawSlaveApparel580,type VillagerApparelEnvironment53} from '../src/sim/assist-villager-apparel-53.ts';
 import {slaveApparelEnvironment580} from '../src/sim/prisoner-joiner-gear-580.ts';
 import {apparelMaximum525} from '../src/sim/apparel-durability-525.ts';
-import {ticksUntilRot} from '../src/sim/food-preservation.ts';
+import {ticksUntilRot,rotRateAtTemperature} from '../src/sim/food-preservation.ts';
+import {groupAmbientTemperature256} from '../src/sim/group-provision-age.ts';
 import {newWeaponState} from '../src/sim/equipment-rules.ts';
 import {startingPawn} from '../src/sim/starting-pawns.ts';
 import {medicalCamp} from './scenarios/health.ts';
@@ -166,20 +167,34 @@ function admissionMap(root:World):World {
  const map=medicalCamp(1,32,root.tick);map.schemaVersion=SCHEMA_VERSION;map.worldFactions=root.worldFactions;map.worldSites263=root.worldSites263;map.nextId=root.nextId;map.structures=[];map.resources=[];map.site={revision:3} as World['site'];map.tiles=map.tiles.map(()=>({terrain:'soil-natural'}));
  return map;
 }
+test('schema 619: twenty days held at the Site tile age the captive\'s pemmican by the temperature of those days, and he arrives with a 0.8 food need',()=>{
+ const {root,site}=birth(),original=site.rescue447!.held!,food=original.items.find(i=>i.item==='pemmican')!,quantity=food.quantity;
+ root.tick+=20*TICKS_PER_DAY;
+ const transfer=prepareItemStashTransfer263(root,site,admissionMap(root),1,{minX:14,minZ:14,maxX:18,maxZ:18});expect(transfer).not.toBeNull();
+ transfer!.commit();
+ // The Site's own tile is not frozen all year long: the shelf life shortens, by less than the elapsed days.
+ expect(food.rot!.atTick).toBe(root.tick);expect(food.rot!.rate).toBeUndefined();
+ expect(food.rot!.progress).toBeGreaterThan(0);expect(food.rot!.progress).toBeLessThanOrEqual(20*TICKS_PER_DAY);
+ expect(food.quantity).toBe(quantity);expect(original.pawn.hunger).toBe(80);
+});
 test('on the real Site map every possession stays the captive\'s and its food age resumes from the transfer; it joins with them',()=>{
  const {root,site}=birth(),original=site.rescue447!.held!,pawn=original.pawn,items=[...original.items];
  // Ten in-game hours elapse while the Site holds the captive.
  root.tick+=TICKS_PER_DAY/2.4;
  const map=admissionMap(root);
+
+ const food=items.find(i=>i.item==='pemmican')!,heldTick=site.heldAtCore/10;
+ // Schema 619: Core's Site ticked the captive's inventory, which rotted at the temperature of the Site tile hour by hour.
+ let expected=0;for(let from=heldTick;from<root.tick;from+=2500){const to=Math.min(root.tick,from+2500);expected+=(to-from)*rotRateAtTemperature(groupAmbientTemperature256(root,{tile:site.tile} as never,Math.floor((from+to)/2)*10));}
+ expect(expected).toBeGreaterThanOrEqual(0);expect(expected).toBeLessThanOrEqual(root.tick-heldTick);
  const transfer=prepareItemStashTransfer263(root,site,map,1,{minX:14,minZ:14,maxX:18,maxZ:18});expect(transfer).not.toBeNull();
  transfer!.commit();
  expect(map.pawns.find(p=>p.id===pawn.id)).toBe(pawn);
  for(const item of items)expect(map.piles.find(p=>p.id===item.id)).toBe(item);
- const food=items.find(i=>i.item==='pemmican')!;
- // The suspension aged nothing; the map's own rot rules now apply.
- expect(food.rot).toEqual({progress:0,atTick:root.tick});
- expect(ticksUntilRot(food,root.tick)).toBe(70*TICKS_PER_DAY);
- expect(ticksUntilRot(food,root.tick+100)).toBe(70*TICKS_PER_DAY-100);
+ expect(food.rot).toEqual({progress:expected,atTick:root.tick});
+ expect(ticksUntilRot(food,root.tick)).toBe(70*TICKS_PER_DAY-expected);
+ expect(ticksUntilRot(food,root.tick+100)).toBe(70*TICKS_PER_DAY-expected-100);
+ expect(pawn.hunger).toBe(80);
  // Offer help: one contact, one join, every belonging kept.
  const actor=map.pawns[0]!;actor.x=pawn.x-1;actor.z=pawn.z;
  expect(applyOfferHelp447(map,{pawnId:actor.id,patientId:pawn.id}).ok).toBe(true);

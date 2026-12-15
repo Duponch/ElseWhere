@@ -26,6 +26,7 @@ import { ITEM_STASH_CHALLENGE_RATINGS, ITEM_STASH_LEADER_ASKER_WEIGHT, ITEM_STAS
 import { BANDIT_CAMP_HOSTILE_ASKER_WEIGHT, BANDIT_CAMP_REWARD_FACTOR, BANDIT_CAMP_ROOT_MIN_POINTS, DEFAULT_REWARD_VALUE_CURVE } from '../../sim/bandit-camp-quest.ts';
 import { BANDIT_OFFER_EXPIRE_DAYS_611, BANDIT_OFFER_RELOCATE_RANGE_611 } from '../../sim/bandit-camp-offer-611.ts';
 import { GOODWILL_REWARD_CEILING_611, MARKET_VALUE_FILLERS_611, MIN_GENERATED_REWARD_VALUE_611, POP_INCREASING_REWARD_WEIGHT_CURVE_611, REWARD_VALUE_TO_GOODWILL_CURVE_611 } from '../../sim/quest-rewards-611.ts';
+import { HELD_FOOD_LEVEL_619 } from '../../sim/prisoner-joiner-held-580.ts';
 import { RAID_KIND_RESISTANCE_334 } from '../../sim/prisoner-resistance-334.ts';
 import { PRISON_BREAK_BASE_MTB_DAYS } from '../../sim/prison-break-state.ts';
 import { PRISON_CHAT_INTERVAL } from '../../sim/prisoner-state.ts';
@@ -157,7 +158,7 @@ export const TRADE_DOMAIN: RuleDomain = {
         ([[itemLabel('human-corpse'), humanCorpseBaseMarketValue()], ...(['cow', 'muffalo', 'hare', 'thrumbo', 'megaspider'] as const).map(id => [itemLabel(animalSpecies(id).corpseItem), animalCorpseBaseMarketValue(id)]),
           ...(Object.keys(MECH_BUTCHER_PRODUCTS) as (keyof typeof MECH_BUTCHER_PRODUCTS)[]).map(kind => [itemLabel(`${kind}-corpse`), mechCorpseBaseMarketValue(kind)])] as [string, number][])
           .map(([label, value]) => [label, finalizeCorpseMarketValue(value, 0, true)]), sim('corpse-market-value.ts', 'corpsePileMarketValue'))],
-      fidelity: 'core', fidelityNote: 'Une exigence contre une caravane peut viser un cadavre, mais pas encore les affaires du mort qu’il contient.', notes: ['docs/development/valeur-cadavres-20261213.md'], related: ['valeur-personnes', 'caravanes-cargaison'],
+      fidelity: 'core', fidelityNote: 'Une exigence contre une caravane peut viser un cadavre porté et, depuis le lot 619, ce que contient le mort (vêtements, armes, objets, avec les mêmes seuils que les autres biens).', notes: ['docs/development/valeur-cadavres-20261213.md', 'docs/development/caravanes-sites-restes-619-20261215.md'], related: ['valeur-personnes', 'caravanes-cargaison'],
     }),
     rule(T, {
       id: 'factions', title: 'Factions et bonne volonté',
@@ -236,14 +237,24 @@ export const TRADE_DOMAIN: RuleDomain = {
     }),
     rule(T, {
       id: 'caravanes-cargaison', title: 'Cadavres et objets inachevés en caravane',
-      text: 'Une caravane peut emporter des cadavres d’animaux, des carcasses de mécanoïdes et des objets inachevés, avec leur masse du jeu de base ; un objet inachevé quitte sa facture au chargement. Un cadavre humain pèse {perSize} kg par unité de taille, réduits à la part des parties naturelles qui lui restent, plus ce que portait le mort et {prosthesis} fois la masse de chaque prothèse : la personne et ses affaires partent avec la caravane et reviennent au sol à chaque arrivée. Les cadavres pourrissent en route sans disparaître. Un membre qui meurt en route est dépouillé, et un autre membre garde son corps nu.',
+      text: 'Une caravane peut emporter des cadavres d’animaux, des carcasses de mécanoïdes et des objets inachevés, avec leur masse du jeu de base ; un objet inachevé quitte sa facture au chargement. Un cadavre humain pèse {perSize} kg par unité de taille, réduits à la part des parties naturelles qui lui restent, plus ce que portait le mort et {prosthesis} fois la masse de chaque prothèse : la personne et ses affaires partent avec la caravane et reviennent au sol à chaque arrivée. Les cadavres pourrissent en route sans disparaître. Un membre qui meurt en route est dépouillé, et un autre membre garde son corps nu. Au regroupement d’une caravane depuis un camp, le cadavre d’un colon mort sur place se propose et part comme à la formation : le défunt, ses vêtements, son équipement et son inventaire quittent le camp avec la caravane ; un corps réservé pour une inhumation ou qui porte encore un chargement reste au camp.',
       values: [
         pinned('perSize', 'Masse d’un corps humain par unité de taille', 60, sim('caravan-human-corpse-mass-595.ts', 'humanCorpseBodyGrams595'), 'Math.fround(60*bodySize(person))'),
         pinned('prosthesis', 'Part de la masse d’une prothèse', 0.9, sim('caravan-human-corpse-mass-595.ts', 'humanCorpseBodyGrams595'), 'Math.fround(Math.fround(mass/1000)*.9)'),
       ],
       sources: [sim('caravan-objects-587.ts', 'caravanObjectPile587'), sim('caravan-human-corpses-595.ts', 'releaseHumanCorpses595')],
-      fidelity: 'core', fidelityNote: 'Cadavres d’animaux, carcasses et objets inachevés depuis le schéma 587, cadavres humains depuis le schéma 595 ; un cadavre frais compte dans la richesse de la caravane et peut être exigé.',
-      notes: ['docs/development/caravanes-objets-587-20261212.md', 'docs/development/caravanes-cadavres-humains-595-20261213.md'], related: ['caravanes'],
+      fidelity: 'core', fidelityNote: 'Cadavres d’animaux, carcasses et objets inachevés depuis le schéma 587, cadavres humains depuis le schéma 595 (regroupement depuis un camp compris depuis le lot 619) ; un cadavre frais compte dans la richesse de la caravane et peut être exigé.',
+      notes: ['docs/development/caravanes-objets-587-20261212.md', 'docs/development/caravanes-cadavres-humains-595-20261213.md', 'docs/development/caravanes-sites-restes-619-20261215.md'], related: ['caravanes'],
+    }),
+    rule(T, {
+      id: 'sites-personnes-retenues', title: 'Personne retenue par un site',
+      text: 'Un site de sauvetage retient son réfugié blessé ou son prisonnier qui voudrait rejoindre la colonie : tant que personne n’y arrive, la personne reste sous la garde du site, dont le jeu de base maintient son besoin de nourriture à {food} % à chaque intervalle. Elle arrive donc sur la carte du site avec ce niveau, quel que soit le temps écoulé ; ses blessures, ses objets et son âge restent figés pendant la retenue (limite connue : le jeu de base les fait vieillir).',
+      values: [
+        code('food', 'Niveau du besoin de nourriture d’une personne retenue', HELD_FOOD_LEVEL_619, sim('prisoner-joiner-held-580.ts', 'HELD_FOOD_LEVEL_619'), '%'),
+      ],
+      sources: [sim('rescue-site-holder-447.ts', 'prepareRescueSiteTransfer447'), sim('prisoner-joiner-held-580.ts', 'resumeHeldRescueFood580')],
+      fidelity: 'adaptation', fidelityNote: 'Seul le niveau de nourriture suit le jeu de base ; la santé, l’inventaire et l’âge d’une personne retenue restent suspendus (note du lot 619).',
+      notes: ['docs/development/caravanes-sites-restes-619-20261215.md', 'docs/development/lot-580-20261211.md'], related: ['caravanes-cargaison'],
     }),
   ],
 };

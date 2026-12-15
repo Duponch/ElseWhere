@@ -40,6 +40,7 @@ import {prepareCampReformRetirement260} from './world-map-authority.ts';
 import {reservedSource} from './materials.ts';
 import {validatePileRecordShape} from './material-record-save.ts';
 import {workNeighbours} from './pathfinding.ts';
+import {reformCorpsePlan619,reformCorpseReason619,stageReformCorpse619,type ReformCorpse619} from './caravan-reform-corpses-619.ts';
 export interface GroupReformDraft260 {originMapId:number;memberIds:number[];sources:{pileId:number;quantity:number}[];packedIds?:number[];animalIds?:number[];destination?:number}
 export type GroupReformCommand260=GroupReformDraft260&{type:'group-reform';quote:string};
 export interface ReformReceipt260 {sourceId:number;fragmentId:number;quantity:number;toPawnId:number}
@@ -54,7 +55,7 @@ export function reformMemberReason260(w:World,p:Pawn):string|undefined {
 }
 export function reformSourceChoices260(w:World){
  const current=Number(w.schemaVersion)>=298,place=current?captureCaravanSourceAccess298(w,true):undefined;
- return w.piles.filter(p=>p.owner.type==='ground'||p.owner.type==='inventory'||p.owner.type==='equipment'&&w.pawns.some(q=>q.id===holderId(p.owner)&&autoCapturePatient259(w,q))).filter(p=>p.item!=='human-corpse'&&(regularGroupFreight258(p,w.schemaVersion)||groupCaravanUnitMass256(p.item,true,w.schemaVersion)!==undefined)&&(!place||!place(p))).map(pile=>({pile,reserved:reservedSource(w,pile.id),available:pile.quantity,...!current&&!materialAllowedForPlayer256(pile)?{reason:'Ce bien est interdit.'}:{}}));
+ return w.piles.filter(p=>p.owner.type==='ground'||p.owner.type==='inventory'||p.owner.type==='equipment'&&w.pawns.some(q=>q.id===holderId(p.owner)&&autoCapturePatient259(w,q))).filter(p=>(p.item==='human-corpse'?!reformCorpseReason619(w,p):regularGroupFreight258(p,w.schemaVersion)||groupCaravanUnitMass256(p.item,true,w.schemaVersion)!==undefined)&&(!place||!place(p))).map(pile=>({pile,reserved:reservedSource(w,pile.id),available:pile.quantity,...!current&&!materialAllowedForPlayer256(pile)?{reason:'Ce bien est interdit.'}:{}}));
 }
 /** Canonical, bounded command fingerprint. Not saved; no ID, PRNG or ledger. */
 function fingerprint(value:unknown):string {const canonical=(v:unknown):string=>v===null||typeof v!=='object'?JSON.stringify(v)??'undefined':Array.isArray(v)?'['+v.map(canonical).join(',')+']':'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical((v as Record<string,unknown>)[k])).join(',')+'}';const s=canonical(value),h=[2166136261,0x9e3779b9,0x85ebca6b,0xc2b2ae35];for(let i=0;i<s.length;i++)for(let j=0;j<h.length;j++)h[j]=Math.imul(h[j]!^(s.charCodeAt(i)+j),16777619+j*2)>>>0;return 'reform260:'+s.length+':'+h.map(n=>n.toString(16).padStart(8,'0')).join('');}
@@ -78,8 +79,12 @@ export function prepareGroupReform260(w:World,c:GroupReformDraft260,previewOnly=
  const captured=new Set(people.filter(p=>autoCapturePatient259(w,p)).map(p=>p.id));
  const sourceAccess298=Number(w.schemaVersion)>=298?captureCaravanSourceAccess298(w,true):undefined;
  const sourceMap=new Map(w.piles.map(p=>[p.id,p])),chosen=new Map<number,number>();if(sourceMap.size!==w.piles.length)return fail('Une identité de pile est dupliquée.');
+ const corpses:ReformCorpse619[]=[];
  for(const l of c.sources){const p=sourceMap.get(l.pileId);if(chosen.has(l.pileId)||!p||!Number.isSafeInteger(l.quantity)||l.quantity<1||l.quantity>p.quantity)return fail('Une source ou quantité sélectionnée a changé.');
-  if((sourceAccess298?!!sourceAccess298(p):!materialAllowedForPlayer256(p))||groupFreightUnitMass258(p,w.schemaVersion)===undefined||validatePileRecordShape(p as unknown as Record<string,unknown>,w,w.schemaVersion).length||caravanContaminationRefused589(p,w.schemaVersion)||p.item==='pemmican'&&!groupProvisionFresh589(p,w.tick,w.schemaVersion))return fail('Un original sélectionné ne possède pas sa forme, ses composants ou sa permission admissible.');
+  // Schema 619: a human corpse leaves with its dead person (its mass is read with the map).
+  const corpse619=p.item==='human-corpse'?reformCorpsePlan619(w,p):undefined;if(p.item==='human-corpse'&&!corpse619)return fail(reformCorpseReason619(w,p)??'Une dépouille sélectionnée ne peut pas quitter le camp.');
+  if(corpse619)corpses.push(corpse619);
+  if((sourceAccess298?!!sourceAccess298(p):!materialAllowedForPlayer256(p))||(corpse619?false:groupFreightUnitMass258(p,w.schemaVersion)===undefined)||validatePileRecordShape(p as unknown as Record<string,unknown>,w,w.schemaVersion).length||caravanContaminationRefused589(p,w.schemaVersion)||p.item==='pemmican'&&!groupProvisionFresh589(p,w.tick,w.schemaVersion))return fail('Un original sélectionné ne possède pas sa forme, ses composants ou sa permission admissible.');
   if(p.owner.type==='ground'){if(!touch(p.owner))return fail('La quantité choisie au sol n’est pas Touch-accessible.');}
   else if(p.owner.type==='inventory'){const holder=w.pawns.find(q=>q.id===holderId(p.owner))??w.wildlife?.animals.find(q=>q.id===holderId(p.owner));if(!holder||holder.state==='dead')return fail('Le vrai détenteur de cet inventaire est absent.');}
   else if(!(p.owner.type==='equipment'&&captured.has(p.owner.pawnId)))return fail('Le propriétaire de cette source ne peut pas être transféré par Reform.');
@@ -94,7 +99,9 @@ export function prepareGroupReform260(w:World,c:GroupReformDraft260,previewOnly=
  const carriers=[...people,...actualAnimals].filter(p=>!('prisoner'in p&&p.prisoner)&&p.state!=='downed');if(!carriers.length)return fail('Aucun détenteur de fret n’est disponible.');
  const choose=()=>{const m=captureGroupMass(people,staged,true,w.schemaVersion,[],actualAnimals);if(!m)throw Error('Masse réelle inconnue');return carriers.slice().sort((a,b)=>(m.carriers.find(c=>c.pawnId===a.id)!.grams-m.carriers.find(c=>c.pawnId===b.id)!.grams)||a.id-b.id)[0]!.id;};
  for(const [pileId,quantity] of [...chosen].sort((a,b)=>a[0]-b[0])){const p=sourceMap.get(pileId)!,target=choose(),next=structuredClone(p);let moved:MaterialPile;if(quantity===p.quantity){moved=next;}else {if(!Number.isSafeInteger(nextId+1))return fail('Les identités de fragments sont épuisées.');moved=structuredClone(p);markPileContentWrite379(moved).id=nextId++;markPileContentWrite379(moved).quantity=quantity;markPileContentWrite379(next).quantity-=quantity;}
-  assignPileOwner(moved,{type:'inventory',pawnId:target});if(Number(w.schemaVersion)>=298)setMaterialForbidden256(moved,false);staged.push(moved);transfers.push({original:p,next,...moved!==next?{fragment:moved}:{}});receipts.push({sourceId:p.id,fragmentId:moved.id,quantity,toPawnId:target});
+  assignPileOwner(moved,{type:'inventory',pawnId:target});if(Number(w.schemaVersion)>=298)setMaterialForbidden256(moved,false);
+  const corpse=corpses.find(c=>c.pile===p);if(corpse)stageReformCorpse619(moved,corpse);
+  staged.push(moved);transfers.push({original:p,next,...moved!==next?{fragment:moved}:{}});receipts.push({sourceId:p.id,fragmentId:moved.id,quantity,toPawnId:target});
  }
  const packUpdates=packs.map(p=>({original:p,next:{...p,owner:{type:'inventory' as const,pawnId:choose()}}}));
  const mass=captureGroupMass(people,staged,true,w.schemaVersion,packUpdates.map(p=>p.next),actualAnimals);if(!mass)return fail('La masse ou les détenteurs finaux ne sont pas valides.');
@@ -120,7 +127,7 @@ export function prepareGroupReform260(w:World,c:GroupReformDraft260,previewOnly=
  if(previewOnly)return {kind:'preview',preview:{ok:true,quote,route,...provisions?{provisions}:{},mass:{grams:mass.grams,capacityGrams:mass.capacityGrams,byMember:mass.carriers,...groupProvisionCounts(staged,w.tick,w.schemaVersion)},carriers:receipts.map(r=>({pileId:r.sourceId,pawnId:r.toPawnId,quantity:r.quantity}))}};
  captureCaravanEntry259(w,{...next,members:prospectivePeople});
  const record:WorldGroupRecord={originMapId:id!,localMapId:null,context,state:next,...(Number(root.schemaVersion)===261||(Number(root.schemaVersion)===262||isSchema263OrLater(Number(root.schemaVersion))))?{encounters261:{revision:1 as const}}:{},...retainedPlan?.story?{story261:retainedPlan.story}:{},...retainedPlan?.arrival?{arrival261:retainedPlan.arrival}:{}};
- const departure=prepareReformDeparture260(w,{people,humanOrigins,animals:actualAnimals,captured,drops,inventoryDrops,transfers,intrinsic,packs,packUpdates,next,record,nextId,mapId:id!});
+ const departure=prepareReformDeparture260(w,{people,humanOrigins,animals:actualAnimals,captured,drops,inventoryDrops,transfers,intrinsic,packs,packUpdates,next,record,nextId,mapId:id!,...corpses.length?{corpses}:{}});
  const retirement=prepareCampReformRetirement260(root,w,id!,departure);if(!retirement.ok)return fail(retirement.reason);
 
  const openingNextId=root.nextId,openingRng=root.rng,recordSignature=JSON.stringify(record);let used=false;

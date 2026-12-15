@@ -22,8 +22,11 @@ import {captureActorBeds256} from './actor-bed-local-256.ts';
 import {rememberActorBedDeparture256} from './actor-map-bed-256.ts';
 import {planCurrentMapArea} from './pawn-map-areas.ts';
 import {removalWritesMutable259,sealRemovalOriginal259,type MapRemovalWrite259} from './map-removal-writes-259.ts';
+import type {ReformCorpse619} from './caravan-reform-corpses-619.ts';
 export interface ReformDeparture260 {
  readonly ids:ReadonlySet<number>;readonly packedIds:ReadonlySet<number>;readonly nextId:number;
+ /** Schema 619: everyone who leaves the map, the dead persons of the corpses that leave included. */
+ readonly leaving:ReadonlySet<number>;readonly deadPeople:readonly Pawn[];
  readonly items:ReadonlyMap<number,MaterialPile|null>;readonly people:readonly Pawn[];
  readonly coupleWrites285:readonly MapRemovalWrite259[];
  valueAfter(object:object,key:string):unknown;
@@ -36,6 +39,8 @@ export interface ReformDepartureInput260 {
  transfers:{original:MaterialPile;next:MaterialPile;fragment?:MaterialPile}[];intrinsic:MaterialPile[];
  packs:PackedFurniture[];packUpdates:{original:PackedFurniture;next:PackedFurniture}[];
  next:AwayGroup;record:WorldGroupRecord;nextId:number;mapId:number;
+ /** Schema 619: human corpses of the camp that leave with the caravan, with their dead person and things. */
+ corpses?:readonly ReformCorpse619[];
 }
 /** One concrete Reform write set. No World copy, temporary owner, replay or
  * generic permission to mutate a Pawn. Every value below belongs to the already
@@ -43,6 +48,7 @@ export interface ReformDepartureInput260 {
 export function prepareReformDeparture260(w:World,input:ReformDepartureInput260):ReformDeparture260 {
  const root=registeredCampaign(w),groups=root.worldGroups!,planet=root.planet!,{people,animals,captured,drops,inventoryDrops,transfers,intrinsic,packs,packUpdates,next,record,nextId,mapId}=input;
  const ids=new Set([...people,...animals].map(p=>p.id)),packedIds=new Set(packs.map(p=>p.building.id)),writes:MapRemovalWrite259[]=[];
+ const corpses=input.corpses??[],deadPeople=corpses.map(c=>c.person),deadIds=new Set(deadPeople.map(p=>p.id)),corpseGear=new Set(corpses.flatMap(c=>c.gear)),leaving=new Set([...ids,...deadIds]);
  const put=(object:object,key:string,value:unknown,present=true)=>{const at=writes.findIndex(r=>r.object===object&&r.key===key),r={object,key,present,...present?{value}:{}};if(at<0)writes.push(r);else writes[at]=r;};
  const del=(object:object,key:string)=>put(object,key,undefined,false);
  const own=(o:object,k:string)=>Object.getOwnPropertyDescriptor(o,k)?.value;
@@ -72,7 +78,7 @@ export function prepareReformDeparture260(w:World,input:ReformDepartureInput260)
   d.x=origin.x;d.z=origin.z;delete d.motion;d.path=[];d.moveCooldown=0;
   if((Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion))))){delete d.draft;del(p,'draft');}
   releaseAllowedAreaReturn(d);finishRoomRest(w,d);
-  const task=d.recreation.task;if((task?.activity==='horseshoes'||task?.activity==='chess'||task?.activity==='watch-television'||task?.activity==='hoopstone'||task?.activity==='billiards'||task?.activity==='game-of-ur'||task?.activity==='poker'||task?.activity==='view-art')&&task.phase==='active'&&task.elapsed>0)rememberRoomUse(w,d,'recreation');
+  const task=d.recreation.task;if((task?.activity==='horseshoes'||task?.activity==='chess'||task?.activity==='watch-television'||task?.activity==='hoopstone'||task?.activity==='billiards'||task?.activity==='game-of-ur'||task?.activity==='poker'||task?.activity==='view-art'||task?.activity==='visit-grave')&&task.phase==='active'&&task.elapsed>0)rememberRoomUse(w,d,'recreation');
   const assignments=Object.keys(d);
   cancelAutomaticCombat(d);cancelHunting(d);clearReleasedPawnAssignments259(d);
   for(const key of deleted)del(p,key);
@@ -111,6 +117,16 @@ export function prepareReformDeparture260(w:World,input:ReformDepartureInput260)
  for(const pile of w.piles)if(pile.owner.type==='pawn'&&ids.has(pile.owner.pawnId)||pile.owner.type==='equipment'&&captured.has(pile.owner.pawnId)){const c=drops.get(pile.id);if(!c)throw Error('Reform work drop lost its admitted cell');put(pile,'owner',{type:'ground',...c});}
  for(const pack of w.packed)if(pack.owner.type==='pawn'&&ids.has(pack.owner.pawnId)){const c=drops.get(pack.building.id);if(!c)throw Error('Reform furniture drop lost its admitted cell');put(pack,'owner',{type:'ground',...c});}
  for(const [id,cell] of inventoryDrops){const pile=w.piles.find(p=>p.id===id),pack=w.packed.find(p=>p.building.id===id);if(pile)put(pile,'owner',{type:'ground',...cell});else if(pack)put(pack,'owner',{type:'ground',...cell});else throw Error('Reform inventory drop source disappeared');}
+ // Schema 619 (embedHumanCorpses595 as sealed writes): the dead person and what it wears, holds and carries leave the map inside the corpse.
+ for(const c of corpses){
+  const person=c.person;
+  if(person.state!=='dead'||!c.pile.humanCorpse||c.pile.humanCorpse.carried595)throw Error('Reform corpse lost its dead person');
+  // A dead person keeps no allowed area of a map it leaves, and no motion.
+  del(person,'allowedAreaId');del(person,'allowedAreaReturn');put(person,'path',[]);put(person,'motion',null);put(person,'moveCooldown',0);
+  // A grave keeps no assignment to a person that is no longer on its map.
+  for(const s of w.structures)if(s.grave?.assignedPawnId===person.id)del(s.grave,'assignedPawnId');
+  put(c.pile.humanCorpse,'carried595',{pawn:person,items:c.gear});
+ }
  const originals=new Map<number,MaterialPile>(intrinsic.map(p=>[p.id,p]));
  for(const t of transfers){if(t.fragment){put(t.original,'quantity',t.next.quantity);originals.set(t.fragment.id,t.fragment);}else {
   put(t.original,'owner',t.next.owner);
@@ -126,8 +142,8 @@ export function prepareReformDeparture260(w:World,input:ReformDepartureInput260)
  next.items=next.items.map(p=>originals.get(p.id)!);if(next.items.some(p=>!p))throw Error('Reform future holder has no original');
  for(const p of packUpdates)put(p.original,'owner',p.next.owner);if(packs.length)next.packed=packs;
  const taken=new Set(next.items),fragments=transfers.flatMap(t=>t.fragment?[t.fragment]:[]);
- put(w,'pawns',w.pawns.filter(p=>!ids.has(p.id)));if(w.wildlife)put(w.wildlife,'animals',w.wildlife.animals.filter(a=>!ids.has(a.id)));
- const localPiles=[...w.piles,...fragments].filter(p=>!taken.has(p));put(w,'piles',localPiles);put(w,'packed',w.packed.filter(p=>!packedIds.has(p.building.id)));
+ put(w,'pawns',w.pawns.filter(p=>!leaving.has(p.id)));if(w.wildlife)put(w.wildlife,'animals',w.wildlife.animals.filter(a=>!ids.has(a.id)));
+ const localPiles=[...w.piles,...fragments].filter(p=>!taken.has(p)&&!corpseGear.has(p));put(w,'piles',localPiles);put(w,'packed',w.packed.filter(p=>!packedIds.has(p.building.id)));
  // refreshStock's exact existing wood/food effects, prepared on these actual
  // future owners. No copied World and no later unsealed escrow replacement.
  const stock={wood:0,food:0},delivered=new Map(w.jobs.map(j=>[j.id,{wood:0,food:0}]));
@@ -146,7 +162,7 @@ export function prepareReformDeparture260(w:World,input:ReformDepartureInput260)
  let phase:'prepared'|'begun'|'departed'='prepared';
  const current=()=>phase==='prepared'&&stable()&&party.current()&&couple.current()&&removalWritesMutable259(writes)&&slots([])&&graph(0);
  if(!current())throw Error('Reform originals or write recipients cannot be admitted');
- return {ids,packedIds,nextId,people,coupleWrites285:couple.writes,items:new Map(transfers.map(t=>[t.original.id,t.fragment?t.next:null])),valueAfter:after,
+ return {ids,packedIds,nextId,people,leaving,deadPeople,coupleWrites285:couple.writes,items:new Map(transfers.map(t=>[t.original.id,t.fragment?t.next:null])),valueAfter:after,
   seal(areas=[],beds=[]){const all=[...writes,...areas],check=sealRemovalOriginal259(scope,all,beds);return stage=>stable()&&slots(stage===0?[]:stage===1?all:[...all,...beds])&&check(stage);},
   current,begin(){if(!current())throw Error('Stale Reform before first mutation');phase='begun';},
   commit(){if(phase!=='begun')throw Error('Reform departure admission was not consumed');for(const r of writes){if(r.present){if(!Reflect.set(r.object,r.key,r.value))throw Error('Admitted Reform write failed');}else if(!Reflect.deleteProperty(r.object,r.key))throw Error('Admitted Reform deletion failed');}phase='departed';if(!stable()||!slots(writes)||!graph(1))throw Error('Reform produced an unplanned departure');}

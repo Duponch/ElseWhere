@@ -11,6 +11,8 @@ import {TICKS_PER_DAY,type MaterialPile} from './types.ts';
 import {isPerishable,rotAge,ROT_DAYS} from './food-preservation.ts';
 import {BIRTH_GEAR_SCHEMA_580} from './trader-kinds-575.ts';
 
+/** Schema 619 (a behaviour change for every save): Core's SitePart.SitePartTickInterval and ImportantPawnComp.CompTick set the food need of every pawn a Site holds to 0.8 at each interval, whatever else is ticked. Elsewhere keeps the person suspended and applies that level (percent of the need) when the Site map takes him. */
+export const HELD_FOOD_LEVEL_619=80;
 export const prisonerJoinerGear580=(version:unknown):boolean=>Number(version)>=BIRTH_GEAR_SCHEMA_580;
 /** Freeze every held food at the holder's frontier. */
 export function suspendHeldRescueFood580(items:readonly MaterialPile[],heldTick:number):void {
@@ -18,8 +20,8 @@ export function suspendHeldRescueFood580(items:readonly MaterialPile[],heldTick:
 }
 /** At the real transfer onto the Site map, the suspended food age resumes
  * from the holder's frontier; the map's own rot rules then apply. */
-export function resumeHeldRescueFood580(items:readonly MaterialPile[],heldTick:number,tick:number):void {
- for(const pile of items)if(pile.rot?.rate===0&&isPerishable(pile.item))pile.rot={progress:rotAge(pile,heldTick),atTick:tick};
+export function resumeHeldRescueFood580(items:readonly MaterialPile[],heldTick:number,tick:number,ageAt:(pile:MaterialPile)=>number=pile=>rotAge(pile,heldTick)):void {
+ for(const pile of items)if(pile.rot?.rate===0&&isPerishable(pile.item))pile.rot={progress:ageAt(pile),atTick:tick};
 }
 /** Strict held-possession rules from schema 580: a captive (Core Slave, no
  * weaponTags) never holds a weapon, and every held food is suspended exactly
