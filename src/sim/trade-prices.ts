@@ -6,6 +6,7 @@ import { WEAPON_QUALITIES } from './equipment-rules.ts';
 import { ticksUntilRot } from './food-preservation.ts';
 import { tradeCatalogueEntry } from './trade-catalogue.ts';
 import {drugStockCategory398} from './drug-stock-398.ts';
+import {TRIBAL_VISITOR_DEALS_631,TRIBAL_VISITOR_UNHANDLED_631} from './visitor-tribal-deals-631.ts';
 import {APPAREL_MARKET_SCHEMA_509,apparelBaseValue509,apparelMarketValue509} from './apparel-market-509.ts';
 import type {ApparelItem} from './apparel-definitions.ts';
 import {apparelMaximum525} from './apparel-durability-525.ts';
@@ -96,8 +97,10 @@ export function sculptureTradeUnitPrice(value:number,direction:TradeDirection,im
 export const VISITOR_EXPENSIVE_BUYS_327:ReadonlySet<string>=new Set(['gold','advanced-component','ai-core','novel','prosthetic-arm','prosthetic-leg','beer']);
 /** `caravanDeals` (schema 332): the items a Core trader caravan's stock
  * generators handle; it sells them and buys them back. */
-export function tradeRefusal(pile:MaterialPile,direction:TradeDirection,tick:number,merchantKind?:'exotic',channel:TradeChannel279='visitor',version:number=0,caravanDeals?:ReadonlySet<string>):string|undefined {
+export function tradeRefusal(pile:MaterialPile,direction:TradeDirection,tick:number,merchantKind?:'exotic',channel:TradeChannel279='visitor',version:number=0,caravanDeals?:ReadonlySet<string>,tribalVisitor?:boolean):string|undefined {
   const entry=tradeCatalogueEntry(pile.item,version);
+  // Schema 631: a tribal visitor (Visitor_Neolithic_Standard) has its own list of handled goods.
+  const tribal=tribalVisitor===true&&version>=631&&channel==='visitor'&&!caravanDeals&&!merchantKind;
   if(direction==='sell'&&pile.weapon?.biocode495)return 'Personne n’achète une arme biométrique.';
   if(!entry)return 'Cet objet n’a pas de profil commercial disponible.';
   if(pile.quantity<=0||ticksUntilRot(pile,tick)<=0)return 'Cet objet n’est plus disponible.';
@@ -109,8 +112,8 @@ export function tradeRefusal(pile:MaterialPile,direction:TradeDirection,tick:num
   if(isNewApparelTrade279(pile.item)&&(merchantKind==='exotic'||channel!=='visitor'))return 'Ces vêtements se négocient avec un visiteur ordinaire présent sur la carte.';
   if(version>=383&&merchantKind==='exotic'&&pile.item==='hyperweave'&&pileMarketValue(pile)!==undefined)return;
   // Schema 624: Visitor_Outlander_Standard StockGenerator_ReinforcedBarrels handles the barrel, sold and bought.
-  const visitorBarrel624=version>=624&&channel==='visitor'&&!merchantKind&&pile.item==='reinforced-barrel';
-  if(!entry.visitorHandles&&!visitorBarrel624&&!caravanDeals?.has(pile.item)&&!(merchantKind==='exotic'&&['gold','plasteel','uranium','advanced-component','neutroamine','recon-armor'].includes(pile.item))&&!(version>=327&&direction==='sell'&&VISITOR_EXPENSIVE_BUYS_327.has(pile.item)))return 'Ce visiteur ne commerce pas cette catégorie d’objets.';
+  const visitorBarrel624=version>=624&&channel==='visitor'&&!merchantKind&&!tribal&&pile.item==='reinforced-barrel';
+  if(!(entry.visitorHandles&&!(tribal&&TRIBAL_VISITOR_UNHANDLED_631.has(pile.item)))&&!(tribal&&TRIBAL_VISITOR_DEALS_631.has(pile.item))&&!visitorBarrel624&&!caravanDeals?.has(pile.item)&&!(merchantKind==='exotic'&&['gold','plasteel','uranium','advanced-component','neutroamine','recon-armor'].includes(pile.item))&&!(version>=327&&direction==='sell'&&VISITOR_EXPENSIVE_BUYS_327.has(pile.item)))return 'Ce visiteur ne commerce pas cette catégorie d’objets.';
   if(pileMarketValue(pile,pile.apparel&&version>=APPAREL_MARKET_SCHEMA_509?version:0)===undefined)return 'L’état de cet objet ne permet pas de calculer son prix.';
   return undefined;
 }

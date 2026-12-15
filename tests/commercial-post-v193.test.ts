@@ -19,6 +19,8 @@ function atPost(silver=600):World {
   while(remaining){const quantity=Math.min(500,remaining);items.push({id:w.nextId++,kind:'silver',item:'silver',quantity,owner:{type:'inventory',pawnId:pawn.id}});remaining-=quantity;}
   w.commercialTrip={phase:'at-post',pawn,items,foodPileId:food.id,foodQuantity:3,silverQuantity:silver,startedAt:w.tick-750,departedAt:w.tick-750,
     entry:{x:0,z:0},consumed:0,silverPaid:0,bought:{medicine:0,component:0},arrivedAt:w.tick,decisionUntil:w.tick+250};
+  // Schema 631 gave the post its own goods (steel, cloth, food...): this specification is the stock of the schemas before it.
+  (w as {schemaVersion:number}).schemaVersion=630;
   expect(ensureCommercialPost(w)).toBe(true);return w;
 }
 const inventory=(w:World)=>{const t=w.commercialTrip;if(!t||!('items' in t))throw new Error('Missing inventory');return t.items;};

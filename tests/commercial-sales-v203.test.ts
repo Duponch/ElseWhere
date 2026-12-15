@@ -18,6 +18,8 @@ function atPost():World {
   const food=add('survival-meal','food',3);add('cloth','textile',75,7);add('muffalo-wool','textile',60);
   w.commercialTrip={phase:'at-post',pawn,items,foodPileId:food.id,foodQuantity:3,silverQuantity:0,cargo:{cloth:75,'muffalo-wool':60},sold:{cloth:0,'muffalo-wool':0},silverEarned:0,
     startedAt:w.tick-750,departedAt:w.tick-750,entry:{x:0,z:0},consumed:0,silverPaid:0,bought:{medicine:0,component:0},arrivedAt:w.tick,decisionUntil:w.tick+250};
+  // Schema 631 gave the post its own goods (steel, cloth, food...): this specification is the stock of the schemas before it.
+  (w as {schemaVersion:number}).schemaVersion=630;
   expect(ensureCommercialPost(w)).toBe(true);return w;
 }
 const trip=(w:World)=>{const t=w.commercialTrip;if(!t||t.phase!=='at-post')throw Error('Missing post visit');return t;};

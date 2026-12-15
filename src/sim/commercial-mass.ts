@@ -1,3 +1,4 @@
+import {POST_MASS_631} from './commercial-goods-631.ts';
 import {NEW_METAL_KNIFE_ITEMS_502,isNewMetalKnife502} from './metal-knife-content-502.ts';
 import {isOrbitalTargeter421,isUtilityApparel416,UTILITY_APPAREL_416} from './utility-apparel-content-416.ts';
 import {isNewGarment402} from './apparel-definitions.ts';
@@ -107,6 +108,8 @@ export function commercialItemMassGrams(item:ItemId,version:number=SCHEMA_VERSIO
   if(isUtilityApparel416(item))return version>=(isOrbitalTargeter421(item)?421:416)?UTILITY_APPAREL_416[item].mass:undefined;
   if(item==='shield-belt')return version>=396?3000:undefined;
   const fixed=FIXED[item];if(fixed!==undefined)return fixed;
+  // Schema 631: the goods a settlement's post sells (Core Mass of each def).
+  if(version>=631){const added=POST_MASS_631[item];if(added!==undefined)return added;}
   if(!isApparelItem(item))return undefined;
   const family=apparelFamily(item);return family?TEXTILE[family]:undefined;
 }

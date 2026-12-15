@@ -10,6 +10,7 @@ import { isSculptureKind } from './furniture-stats.ts';
 import { structureRoomMarketValue } from './room-market-value.ts';
 import { tradingAtContact } from './trade-contact.ts';
 import { caravanDealsIn332 } from './trader-caravans-332.ts';
+import {isTribalVisitor631} from './visitor-tribal-631.ts';
 import type { MaterialPile,Pawn,World } from './types.ts';
 import type { PackedFurniture } from './furniture-rules.ts';
 import type { TradeLine } from './trade-state.ts';
@@ -31,7 +32,7 @@ export function tradeGoods(w:World,p:Pawn,t:Pawn):{goods:TradeGood[];artGoods:Pa
   // Schema 332: a caravan trader deals in its own Core kind's goods.
   const group=t.visitor?.role==='trader'?w.visitors?.groups.find(g=>g.id===t.visitor!.group):undefined;
   const holders=group?.carrierIds390?.length?caravanTradeHolders390(w,t,group):undefined,carriers=holders?new Set<number>():undefined;
-  const caravan=group?.caravan332,deals=caravan?caravanDealsIn332(caravan.traderKind,w.schemaVersion):undefined;
+  const caravan=group?.caravan332,deals=caravan?caravanDealsIn332(caravan.traderKind,w.schemaVersion):undefined,tribal631=!caravan&&isTribalVisitor631(w,t);
   for(const pile of w.piles) {
     const held=pile.owner.type==='inventory'&&(pile.owner.pawnId===t.id?!t.visitor?.personalFoodIds.includes(pile.id):holders?.has(pile.owner.pawnId)===true);
     if(held&&pile.owner.type==='inventory'&&pile.owner.pawnId!==t.id)carriers?.add(pile.owner.pawnId);
@@ -44,7 +45,7 @@ export function tradeGoods(w:World,p:Pawn,t:Pawn):{goods:TradeGood[];artGoods:Pa
       if(routeToJob(w,o,reach,true)===null)continue;
     }
     if(pile.item==='silver'){(held?merchantSilver:silver).push({...pile,quantity:available});continue;}
-    const side=held?'buy':'sell',refusal=tradeRefusal(pile,side,w.tick,t.visitor?.merchantKind,'visitor',w.schemaVersion,deals),unitPrice=tradeUnitPrice(pile,side,improvement,0,w.schemaVersion);
+    const side=held?'buy':'sell',refusal=tradeRefusal(pile,side,w.tick,t.visitor?.merchantKind,'visitor',w.schemaVersion,deals,tribal631),unitPrice=tradeUnitPrice(pile,side,improvement,0,w.schemaVersion);
     goods.push({pile,side,available,unitPrice:unitPrice??0,...refusal?{refusal}:unitPrice===undefined?{refusal:'Objet non négociable.'}:{}});
   }
   for(const packed of w.packed) {

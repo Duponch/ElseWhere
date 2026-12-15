@@ -173,7 +173,7 @@ test('real best negotiation and sale→buy drafts conserve all inventories/post 
   const before=JSON.stringify({group,post:world.civilianPost}),draft=draftGroupTrade(group,tradeEnvironment(world,group),'sell',lines,q.signature);expect(draft).not.toBeNull();
   expect(JSON.stringify({group,post:world.civilianPost})).toBe(before);expect(draft!.group.members[0]).toBe(buyer);expect(draft!.group.members[1]).toBe(negotiator);
   Object.assign(group,draft!.group);world.civilianPost=draft!.post;world.nextId=draft!.nextId;
-  expect(group.items.find(p=>p.id===cloth.id)).toMatchObject({quantity:15,damage:7});expect(world.civilianPost.stock.find(p=>p.item==='cloth')).toMatchObject({quantity:60,damage:7});
+  expect(group.items.find(p=>p.id===cloth.id)).toMatchObject({quantity:15,damage:7});expect(world.civilianPost.stock.find(p=>p.item==='cloth'&&p.damage===7)).toMatchObject({quantity:60,damage:7});
   const buy=[{pileId:world.civilianPost.stock.find(p=>p.item==='medicine')!.id,quantity:1}],bq=quoteGroupTrade(group,tradeEnvironment(world,group),'buy',buy);if(!bq.ok)throw Error(bq.reason);
   const bd=draftGroupTrade(group,tradeEnvironment(world,group),'buy',buy,bq.signature)!;Object.assign(group,bd.group);world.civilianPost=bd.post;world.nextId=bd.nextId;
   expect(group.ledger.silverEarned).toBe(q.totalSilver);expect(group.ledger.silverPaid).toBe(bq.totalSilver);expect(group.ledger.sold.cloth).toBe(60);expect(group.ledger.bought.medicine).toBe(1);

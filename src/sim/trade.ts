@@ -118,7 +118,7 @@ export function applyTrade(w:World,c:TradeCommand):CommandResult {
   }
   const group=w.visitors?.groups.find(g=>g.id===q.t.visitor?.group),traderFaction=group?.caravan332?.factionId??q.t.worldAffiliation259?.factionId??undefined;
   for(const g of q.selectedPawns){
-    if(g.kind==='prisoner')completePrisonerSale615(w,q.p,g.pawn,traderFaction);
+    if(g.kind==='prisoner')completePrisonerSale615(w,q.p,g.pawn,traderFaction,group);
     else if(group)completeAnimalSale615(w,q.p,g.animal,group,q.t);
     w.events.push({tick:w.tick,type:'command',message:g.kind==='prisoner'?`${q.p.name} a vendu ${g.pawn.name} à ${q.t.name}.`:`${q.p.name} a vendu un animal de la colonie à ${q.t.name}.`});if(w.events.length>80)w.events.shift();
   }

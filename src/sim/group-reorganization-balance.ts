@@ -23,7 +23,7 @@ export function groupInventoryVector(items:readonly MaterialPile[]):GroupInvento
 export function groupNetEffects(g:Away,r?:Pick<GroupReorganization,'pemmicanSinceOpening'|'foodSinceOpening'|'inventoryEffects'>):GroupInventoryVector {
  const l=g.ledger,p=g.provisions,extra=p?undefined:r?.pemmicanSinceOpening;
  const fruits=g.travel?groupForageNetEffects256(g.travel.forage):Object.fromEntries(GROUP_FORAGED_ITEMS_256.map(item=>[item,signed(-BigInt(r?.foodSinceOpening?.consumed[item]??0)-BigInt(r?.foodSinceOpening?.spoiled[item]??0))]));
- return {
+ const effects:GroupInventoryVector={
   ...r?.inventoryEffects,
   ...fruits,
   'survival-meal':signed(-BigInt(l.foodConsumed)),
@@ -32,6 +32,9 @@ export function groupNetEffects(g:Away,r?:Pick<GroupReorganization,'pemmicanSinc
   cloth:signed(-BigInt(l.sold.cloth)),'muffalo-wool':signed(-BigInt(l.sold['muffalo-wool'])),
   medicine:signed(BigInt(l.bought.medicine)-BigInt(l.medicineUsed)),component:l.bought.component,
  };
+ // Schema 631: goods bought at the post, luciferium included.
+ for(const [item,n] of Object.entries(l.goods631??{}))effects[item as ItemId]=signed(BigInt(effects[item as ItemId]??0)+BigInt(n??0));
+ return effects;
 }
 export function openGroupReorganization(g:Away,losses:readonly GroupLoss[],tick:number,memberOrigins:readonly GroupMemberOrigin[]):GroupReorganization {
  if(g.lastPersonalTick!==tick||!Number.isSafeInteger(tick)||tick<0)throw Error('Unconfirmed group opening');

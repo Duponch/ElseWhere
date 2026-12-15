@@ -19,7 +19,7 @@ import {prepareLiveStock407} from '../src/sim/trader-animals-407.ts';
 import {admitCarriers390} from '../src/sim/visitor-carriers-390.ts';
 import type {CaravanTraderKind332} from '../src/sim/trader-caravans-332.ts';
 import type {TradeLine} from '../src/sim/trade-state.ts';
-import type {Command,Pawn,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type Command,type Pawn,type World} from '../src/sim/types.ts';
 import type {WildAnimal} from '../src/sim/wildlife-state.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
 import {visitorTradeFixture} from './scenarios/visitors.ts';
@@ -27,7 +27,8 @@ import {visitorTradeFixture} from './scenarios/visitors.ts';
 /** A caravan of the given Core kind at contact with the negotiator; the
  * second colonist becomes a prisoner, the third is his sibling, the fourth
  * a psychopath. */
-function fixture(kind:CaravanTraderKind332){
+/** `version`: the schema the sale runs under (the 624 contract of a sold prisoner walking out alone is the one of the schemas before 631). */
+function fixture(kind:CaravanTraderKind332,version?:number){
   const {world:w,traderId,pawnId}=visitorTradeFixture(4);
   const p=w.pawns.find(q=>q.id===pawnId)!,t=w.pawns.find(q=>q.id===traderId)!;
   const g=w.visitors!.groups.find(x=>x.id===t.visitor!.group)!;
@@ -44,6 +45,7 @@ function fixture(kind:CaravanTraderKind332){
   Object.assign(prisoner,{faction:'outlaws',name:'Captif vendu',need:null,state:'idle',path:[],jobId:null});prisoner.prisoner=createPrisonerState(w,prisoner);
   w.relationships={links:[{kind:'sibling',aId:Math.min(prisoner.id,sibling.id),bId:Math.max(prisoner.id,sibling.id),recordedAt:w.tick}]};
   const errors=validateWorld(w);if(errors.length)throw Error(errors.join('\n'));
+  if(version!==undefined)(w as {schemaVersion:number}).schemaVersion=version;
   return {w,p,t,g,prisoner,sibling,psychopath,pawnId,traderId};
 }
 function contact(w:World,p:Pawn,t:Pawn){
@@ -79,7 +81,7 @@ function roundTrip(w:World){
 }
 
 test('a slaver buys a secure prisoner at Core\'s price; he leaves with his apparel and the colony remembers',()=>{
-  const {w,p,t,prisoner,sibling,psychopath,pawnId,traderId}=fixture('outlander-slaver');
+  const {w,p,t,prisoner,sibling,psychopath,pawnId,traderId}=fixture('outlander-slaver',630);
   const improvement=tradeImprovement(p),value=humanMarketValue(prisoner),price=pawnSellPrice615(value,improvement)!;
   expect(price).toBeCloseTo(Math.min(value*1.4*(1-improvement)>99.5?Math.round(value*1.4*(1-improvement)):value*1.4*(1-improvement),Math.round(value*.6*(1+improvement))),0);
   const offer=tradeGoods(w,p,t).pawnGoods.find(g=>g.kind==='prisoner'&&g.pawn===prisoner);
@@ -90,6 +92,8 @@ test('a slaver buys a secure prisoner at Core\'s price; he leaves with his appar
   const apparel=w.piles.filter(i=>i.owner.type==='apparel'&&i.owner.pawnId===prisoner.id).map(i=>i.id);
   const silverBefore=w.piles.filter(i=>i.item==='silver'&&i.owner.type==='ground').reduce((n,i)=>n+i.quantity,0);
   const q=execute(w,pawnId,traderId,[{prisonerId:prisoner.id,quantity:-1}]);
+  // The sale ran under 630; the world goes on at the current schema, a save in progress with a prisoner already on his way out.
+  (w as {schemaVersion:number}).schemaVersion=SCHEMA_VERSION;
   expect(q.net).toBe(-Math.round(price));
   // Schema 624: he is not gone at once; he stays, sold, and walks to the map exit.
   expect(w.pawns.includes(prisoner)).toBe(true);
@@ -210,16 +214,17 @@ test('the trade window lists the prisoner and sells him through the signed comma
   if(page!.id!=='native-local-trade-confirm')throw Error(page!.rows.map(r=>`${r.id}: ${r.label} ${r.value??''}`).join('\n'));
   await click('confirm-apply');
   expect(options.command.mock.calls.filter(([c])=>c.type==='trade-execute').map(([c])=>(c as {lines:TradeLine[]}).lines)).toEqual([[{prisonerId:prisoner.id,quantity:-1}]]);
-  expect(prisoner.prisoner?.sold624).toBe(true);
-  for(let i=0;i<4000&&w.pawns.includes(prisoner);i++)stepWorld(w);
-  expect(w.pawns.includes(prisoner)).toBe(false);
-  expect(w.prisonDepartures?.at(-1)?.reason).toBe('sold');
+  // Schema 631: he joins the caravan's group (Core's soldPrisoners) instead of walking out alone.
+  expect(prisoner.prisoner).toBeUndefined();
+  expect(prisoner.visitor).toMatchObject({group:g.id,role:'visitor'});
+  expect(g.soldIds631).toEqual([prisoner.id]);
   manager.dispose();
 });
 
 test('schema 624: a sold prisoner walking out is saved with his sale, refused one schema earlier, and an imported prisoner still leaves at once',()=>{
-  const {w,p,prisoner,pawnId,traderId}=fixture('tribe-slaver');
+  const {w,p,prisoner,pawnId,traderId}=fixture('tribe-slaver',630);
   execute(w,pawnId,traderId,[{prisonerId:prisoner.id,quantity:-1}]);
+  (w as {schemaVersion:number}).schemaVersion=SCHEMA_VERSION;
   expect(prisoner.prisoner).toMatchObject({mode:'release',sold624:true});
   const errors=validateWorld(w);if(errors.length)throw Error(errors.join('\n'));
   const written=serializeWorld(w);

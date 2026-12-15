@@ -10,7 +10,7 @@ import {tryGroupDeparture} from '../src/sim/group-driver.ts';
 import {captureGroupMass,type AwayGroup} from '../src/sim/group-capture.ts';
 import {newGroupFreight,groupItemMassGrams} from '../src/sim/group-freight.ts';
 import {validGroupFreightHistoricalTransport,validGroupFreightShape} from '../src/sim/group-freight-save.ts';
-import {commercialPawnMass,commercialItemMassGrams} from '../src/sim/commercial-mass.ts';
+import {commercialItemMassGrams} from '../src/sim/commercial-mass.ts';
 import {quoteOwnerTrade,draftOwnerTrade,type CommercialOwnerContext} from '../src/sim/commercial-owner-kernel.ts';
 import {ensureCommercialPost} from '../src/sim/commercial-post.ts';
 import {createMedicalRecord,addResolvedInjury,medicalStatus} from '../src/sim/injury-state.ts';
@@ -127,11 +127,21 @@ test('steel cargo leaves ordinary textile commerce working, binds fresh contract
   g.freight!.woodLoaded++;expect(execute(current,{type:'group-sell',lines:sell,quote:q.signature}).ok).toBe(false);g.freight!.woodLoaded--;
   const fresh=inGroup(current,v=>groupTradeQuote(v,'sell',sell));if(!fresh.ok)throw Error(fresh.reason);accept(current,{type:'group-sell',lines:sell,quote:fresh.signature});
   const med=inGroup(current,v=>v.civilianPost)!.stock.find(i=>i.item==='medicine')!,buy=[{pileId:med.id,quantity:1}],offer=inGroup(current,v=>groupTradeQuote(v,'buy',buy));if(!offer.ok)throw Error(offer.reason);accept(current,{type:'group-buy',lines:buy,quote:offer.signature});
+  // Schema 631: the group also buys one of the post's other goods; the ledger counts it and the save conserves it.
+  const goodPile=inGroup(current,v=>v.civilianPost)!.stock.find(i=>['gold','plasteel','chocolate','pemmican','beer','herbal-medicine'].includes(String(i.item))&&i.quantity>=1);
+  if(!goodPile)throw Error('The post stocks none of the checked goods');
+  const goodBuy=[{pileId:goodPile.id,quantity:1}],goodOffer=inGroup(current,v=>groupTradeQuote(v,'buy',goodBuy));if(!goodOffer.ok)throw Error(goodOffer.reason);accept(current,{type:'group-buy',lines:goodBuy,quote:goodOffer.signature});
+  expect((group(current) as AwayGroup).ledger.goods631).toEqual({[goodPile.item]:1});
+  checkpoint(current);
   const after=group(current) as AwayGroup;expect(after.items.find(i=>i.id===steel.id)).toEqual(steel);expect(after.baseline.freight).toEqual({wood:0,steel:2});checkpoint(current);
-  expect(groupItemMassGrams('wood',true)).toBe(400);expect(groupItemMassGrams('steel',true)).toBe(500);expect(groupItemMassGrams('steel',true,252)).toBeUndefined();expect(commercialItemMassGrams('steel')).toBeUndefined();expect(commercialPawnMass(after.members[0]!,after.items,current.schemaVersion)).toBeNull();
+  expect(groupItemMassGrams('wood',true)).toBe(400);expect(groupItemMassGrams('steel',true)).toBe(500);expect(groupItemMassGrams('steel',true,252)).toBeUndefined();expect(commercialItemMassGrams('steel',630)).toBeUndefined();
+  // Schema 631: a post sells steel, so an individual carries it with its Core mass; a commercial departure still refuses any inventory beyond rations, silver and cargo.
+  expect(commercialItemMassGrams('steel',631)).toBe(500);
   const mass=captureGroupMass(after.members,after.items,true)!;
   const c:CommercialOwnerContext={tick:current.tick,nextId:current.nextId,version:current.schemaVersion,scope:'individual-witness',members:after.members,negotiator:after.members[0]!,items:after.items,post:inGroup(current,v=>v.civilianPost)!,mass,ledgerStamp:[],pileCountElsewhere:current.piles.length,inventoryLimit:256};
-  const individual=quoteOwnerTrade(c,'sell',[{pileId:cloth.id,quantity:1}]);if(!individual.ok)throw Error(individual.reason);expect(draftOwnerTrade(c,individual)).toBeNull();raw(c).groupFreight=1;expect(draftOwnerTrade(c,individual)).toBeNull();
+  const individual=quoteOwnerTrade(c,'sell',[{pileId:cloth.id,quantity:1}]);if(!individual.ok)throw Error(individual.reason);
+  // Before 631 steel was unknown to an individual and the draft was refused; from 631 its mass is known (the post sells it), and so is it as group freight (500 g either way).
+  expect(draftOwnerTrade(c,individual)).not.toBeNull();raw(c).groupFreight=1;expect(draftOwnerTrade(c,individual)).not.toBeNull();
 });
 
 test('terminal steel remains counted with its group, then survives after all active members die without a recreated contract',()=>{

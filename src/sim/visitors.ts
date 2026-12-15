@@ -59,6 +59,7 @@ import { animalById379 } from './animal-identity-directory-379.ts';
 import {drawLiveStock407,prepareLiveStock407} from './trader-animals-407.ts';
 import { admitCarriers390, carrierCapacity390, carrierSpecies390, MAX_CARRIERS_390, planCarriers390 } from './visitor-carriers-390.ts';
 import { processVisitorDig390, trappedVisitorExit390 } from './visitor-digging-390.ts';
+import {VISITOR_TRIBAL_SCHEMA_631,generateTribalVisitorStock631,tribeVisitSource631} from './visitor-tribal-631.ts';
 
 const log=(w:World,message:string)=>{w.events.push({tick:w.tick,type:'command',message});if(w.events.length>80)w.events.splice(0,w.events.length-80);};
 export function enableVisitors(w:World,withIntro=false,prospective=false):void {
@@ -115,6 +116,9 @@ export function detachCapturedVisitor384(w:World,p:Pawn):void {
  const group=groupOf(w,p);delete p.visitor;
  if(group&&w.visitors){
    group.members=group.members.filter(id=>id!==p.id);
+   // Schema 626/631: a slave or a sold prisoner arrested leaves the lists that name him.
+   if(group.slaveIds626){group.slaveIds626=group.slaveIds626.filter(id=>id!==p.id);if(!group.slaveIds626.length)delete group.slaveIds626;}
+   if(group.soldIds631){group.soldIds631=group.soldIds631.filter(id=>id!==p.id);if(!group.soldIds631.length)delete group.soldIds631;}
    if(group.lord389?.lostMembers?.includes(p.id)){
      group.lord389.lostMembers=group.lord389.lostMembers.filter(id=>id!==p.id);
      if(!group.lord389.lostMembers.length)delete group.lord389.lostMembers;
@@ -166,25 +170,27 @@ function arrive(w:World,kind:VisitorKind,intro=false,exotic=false):boolean {
   // born with the gear of its kind; the exotic merchant keeps its profile.
   const gear575=!exotic&&w.schemaVersion>=CIVILIAN_GEAR_SCHEMA_575;
   const random={rng:exotic?((w.seed^w.tick^s.serial^0xe70c)>>>0)||1:s.rng};
-  const kinds575=gear575?peacefulRoster575('outlander',random,intro?40+Math.floor(visitorRandom(random)*60):visitorPoints(random,kind)):undefined;
+  // Schema 631: a friendly tribe may send the visit (NeutralGroup: any friendly Peaceful faction), on a stream of its own.
+  const tribe631=!exotic&&w.schemaVersion>=VISITOR_TRIBAL_SCHEMA_631&&gear575&&w.worldFactions?tribeVisitSource631(w,s.serial):undefined;
+  const kinds575=gear575?peacefulRoster575(tribe631?'tribe':'outlander',random,intro?40+Math.floor(visitorRandom(random)*60):visitorPoints(random,kind)):undefined;
   const profiles=exotic?['Négociant exotique']:kinds575?kinds575.map(peacefulLabel575):groupProfiles(random,intro?40+Math.floor(visitorRandom(random)*60):visitorPoints(random,kind));
   const arrival=visitorArrival(w,Math.floor(visitorRandom(random)*4294967296),profiles.length,kind);
   if(!profiles.length||!arrival||!civilianAdmissionFits(w,profiles.length))return false;
   const id=s.serial+1,merchant=exotic?0:kind==='visitor'&&visitorRandom(random)<.75?Math.floor(visitorRandom(random)*profiles.length):-1;
-  if(w.schemaVersion>=389&&w.worldFactions){
+  if(w.schemaVersion>=389&&w.worldFactions&&!tribe631){
     const factionId=bornFactionForDef259(w,'OutlanderCivil');
     if(factionId!==undefined&&w.worldFactions.relations.some(r=>r.kind==='hostile'&&r.aId===Math.min(factionId,w.worldFactions!.playerFactionId)&&r.bId===Math.max(factionId,w.worldFactions!.playerFactionId)))return false;
   }
   const pawns:Pawn[]=[],piles:MaterialPile[]=[],environment575=gear575?combatApparelEnvironment490(w):undefined;let nextId=w.nextId;
   for(let i=0;i<profiles.length;i++){
     const kind575=kinds575?.[i];
-    const factionId=(Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))&&w.worldFactions?bornFactionForDef259(w,'OutlanderCivil'):undefined;if((Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))&&w.worldFactions&&factionId===undefined)return false;
+    const factionId=(Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))&&w.worldFactions?(tribe631?tribe631.factionId:bornFactionForDef259(w,'OutlanderCivil')):undefined;if((Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))&&w.worldFactions&&factionId===undefined)return false;
     const p=startingPawn(nextId++,`${profiles[i]} ${id}.${i+1}`,arrival.sites[i]!.x,arrival.sites[i]!.z,0,55,w.seed,w.tick,w.schemaVersion);
     p.faction='outlanders';if((Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))&&w.worldFactions&&!bindBornHumanFaction259(w,p,factionId!))return false;p.foodPolicyId=w.foodPolicies[0]!.id;
     delete p.apparelPolicyId;delete p.apparelAutomation;delete p.nextApparelCheckAt;
     for(const value of Object.values(p.skills))if(typeof value==='object'){value.level=0;value.passion=0;}
     // Schema 370: a Peaceful group (PawnGroupKindWorker_Normal) requires violence.
-    if(w.schemaVersion>=191)generateBornBackground(w,p,w.seed,kind575?peacefulFighter575(kind575):profiles[i]==='Garde',i===merchant,{violent:!(exotic&&i===merchant),fallbackFaction:'OutlanderCivil',...kind575?{kind:civilianCore575(kind575)}:{}});
+    if(w.schemaVersion>=191)generateBornBackground(w,p,w.seed,kind575?peacefulFighter575(kind575):profiles[i]==='Garde',i===merchant,{violent:!(exotic&&i===merchant),fallbackFaction:tribe631?'TribeCivil':'OutlanderCivil',...kind575?{kind:civilianCore575(kind575)}:{}});
     if(kind575)giveBornTraits361(w,p,false,w.seed,civilianCore575(kind575));else giveBornTraits361(w,p);
     for(const key of Object.keys(p.priorities) as (keyof Pawn['priorities'])[])p.priorities[key]=0;
     p.visitor={group:id,role:kind==='traveler'?'traveler':i===merchant?'trader':'visitor',...exotic&&i===merchant?{merchantKind:'exotic' as const}:{},phase:'arriving',goal:{...arrival.parking[i]!},personalFoodIds:[]};
@@ -192,7 +198,7 @@ function arrive(w:World,kind:VisitorKind,intro=false,exotic=false):boolean {
       // GenerateGearFor, then TryConvertOnePawnToSmallTrader gives the wares.
       const gear=equipCivilian575(w,p,kind575,nextId,()=>visitorRandom(random),environment575!);
       piles.push(...gear.piles);nextId=gear.nextId;p.visitor.personalFoodIds=gear.foodIds;
-      if(i===merchant){const stock=generateVisitorStock(random.rng,p.id,nextId,w.tick,w.schemaVersion);piles.push(...stock.piles);nextId=stock.nextId;random.rng=stock.rng;}
+      if(i===merchant){const stock=tribe631?generateTribalVisitorStock631(random.rng,p.id,nextId,w.tick,w.schemaVersion):generateVisitorStock(random.rng,p.id,nextId,w.tick,w.schemaVersion);piles.push(...stock.piles);nextId=stock.nextId;random.rng=stock.rng;}
       pawns.push(p);continue;
     }
     piles.push({id:nextId++,kind:'apparel',item:'cloth-shirt',quantity:1,owner:{type:'apparel',pawnId:p.id},apparel:newApparelState('cloth-shirt',undefined,w.schemaVersion)});
@@ -489,7 +495,8 @@ export function processVisitor(w:World,p:Pawn,ctx:NeedContext,combat?:{getBlocke
   const lord=w.schemaVersion>=389&&g.kind==='visitor';
   const duty=g.lord389?.duty;
   // Schema 626: a slave is Core's Chattel of the lord (DutyDefOf.Escort the trader, 5 cells, walking): unarmed, never defending.
-  const slave626=g.slaveIds626?.includes(p.id)===true;
+  // Schema 631: a prisoner sold to the caravan keeps near the trader like the slaves it sells.
+  const slave626=g.slaveIds626?.includes(p.id)===true||g.soldIds631?.includes(p.id)===true;
   if(lord){
     if(duty==='take-wounded'&&g.phase==='leaving'&&!slave626&&processVisitorPickup389(w,p,g,ctx))return true;
     const defend=!slave626&&duty!=='take-wounded'&&(g.phase==='staying'||duty==='defend-arrival'||g.phase==='leaving'&&(!!g.caravan332||g.hostile));

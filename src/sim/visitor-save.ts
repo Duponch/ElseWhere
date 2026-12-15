@@ -1,4 +1,5 @@
 import {validGuiltField613} from './guilt-613.ts';
+import {SOLD_PRISONERS_MAX_631} from './sold-prisoner-group-631.ts';
 import {validRaiderDrugFields574} from './raider-gear-574.ts';
 import {sleepClamorKeys545,validSleepClamor545} from './sleep-clamor-state-545.ts';
 import { validatePackedFurnitureRecords } from './furniture-transfer-save.ts';
@@ -283,7 +284,7 @@ export function validateVisitors(w:World,version:number,ids:Set<number>):string[
     // up to 24 members and Core's 27000-45000 tick halt.
     const caravan=object(g)&&Object.hasOwn(g,'caravan332');
     if(caravan&&(version<332||!object(g)||g.kind!=='visitor'||!validTraderCaravan332(g.caravan332,w))){errors.push('Invalid trader caravan.');continue;}
-    if(!object(g)||!keys(g,['id','kind','members','entry','spot','phase','startedAt','arrivedAt','durationCore','hostile','reason',...(version>=332?['caravan332']:[]),...(version>=389?['lord389']:[]),...(version>=390?['carrierIds390','carrierLosses390','digExit390']:[]),...(version>=626?['slaveIds626']:[])])||!integer(g.id,1,s.serial)||groups.has(g.id)||!['traveler','visitor'].includes(String(g.kind))||!Array.isArray(g.members)||!g.members.length&&!g.carrierIds390?.length||g.members.length>(caravan?CARAVAN_MAX_MEMBERS_332+(version>=626?CARAVAN_SLAVES_MAX_626:0):12)||new Set(g.members).size!==g.members.length||!g.members.every(id=>integer(id,1,w.nextId-1))||!cell(g.entry,w)||!edge(g.entry,w)||!cell(g.spot,w)||!phases.includes(String(g.phase))||!integer(g.startedAt,s.adoptedAt,w.tick)||g.arrivedAt!==null&&!integer(g.arrivedAt,g.startedAt,w.tick)||typeof g.hostile!=='boolean'||(g.kind==='traveler'?g.durationCore!==0:caravan?g.durationCore<CARAVAN_STAY_MIN_CORE_332||g.durationCore>=CARAVAN_STAY_MAX_CORE_332:g.durationCore<8000||g.durationCore>=22000)||!integer(g.durationCore,0)||g.phase==='staying'&&(g.arrivedAt===null||g.kind!=='visitor')||g.phase==='arriving'&&g.arrivedAt!==null||(g.phase==='leaving'?!['timeout','danger','hostile','blocked'].includes(String(g.reason)):g.reason!==undefined)){errors.push('Invalid visitor group.');continue;}
+    if(!object(g)||!keys(g,['id','kind','members','entry','spot','phase','startedAt','arrivedAt','durationCore','hostile','reason',...(version>=332?['caravan332']:[]),...(version>=389?['lord389']:[]),...(version>=390?['carrierIds390','carrierLosses390','digExit390']:[]),...(version>=626?['slaveIds626']:[]),...(version>=631?['soldIds631']:[])])||!integer(g.id,1,s.serial)||groups.has(g.id)||!['traveler','visitor'].includes(String(g.kind))||!Array.isArray(g.members)||!g.members.length&&!g.carrierIds390?.length||g.members.length>(caravan?CARAVAN_MAX_MEMBERS_332+(version>=626?CARAVAN_SLAVES_MAX_626:0)+(version>=631?SOLD_PRISONERS_MAX_631:0):12)||new Set(g.members).size!==g.members.length||!g.members.every(id=>integer(id,1,w.nextId-1))||!cell(g.entry,w)||!edge(g.entry,w)||!cell(g.spot,w)||!phases.includes(String(g.phase))||!integer(g.startedAt,s.adoptedAt,w.tick)||g.arrivedAt!==null&&!integer(g.arrivedAt,g.startedAt,w.tick)||typeof g.hostile!=='boolean'||(g.kind==='traveler'?g.durationCore!==0:caravan?g.durationCore<CARAVAN_STAY_MIN_CORE_332||g.durationCore>=CARAVAN_STAY_MAX_CORE_332:g.durationCore<8000||g.durationCore>=22000)||!integer(g.durationCore,0)||g.phase==='staying'&&(g.arrivedAt===null||g.kind!=='visitor')||g.phase==='arriving'&&g.arrivedAt!==null||(g.phase==='leaving'?!['timeout','danger','hostile','blocked'].includes(String(g.reason)):g.reason!==undefined)){errors.push('Invalid visitor group.');continue;}
     if(Object.hasOwn(g,'lord389')&&!validVisitorLord389(g,w))errors.push('Invalid visitor lord duty.');
     if(Object.hasOwn(g,'digExit390')&&(g.digExit390!==true||g.kind!=='visitor'||g.phase!=='leaving'))errors.push('Invalid visitor digging duty.');
     if(Object.hasOwn(g,'carrierLosses390')&&(!caravan||!integer(g.carrierLosses390,1,MAX_CARRIERS_390)))errors.push('Invalid trader carrier losses.');
@@ -299,6 +300,11 @@ export function validateVisitors(w:World,version:number,ids:Set<number>):string[
     if(Object.hasOwn(g,'slaveIds626')){
       const slaves=g.slaveIds626;
       if(version<626||!caravan||!caravanKindSellsSlaves626(String(g.caravan332?.traderKind))||!Array.isArray(slaves)||!slaves.length||slaves.length>CARAVAN_SLAVES_MAX_626||new Set(slaves).size!==slaves.length||!slaves.every(id=>integer(id,1,w.nextId-1)&&g.members.includes(id)))errors.push('Invalid caravan slaves.');
+    }
+    // Schema 631: the prisoners sold to a caravan and taken along are members of its group, never among the slaves it sells.
+    if(Object.hasOwn(g,'soldIds631')){
+      const sold=g.soldIds631,slaves=Array.isArray(g.slaveIds626)?g.slaveIds626:[];
+      if(version<631||!caravan||!Array.isArray(sold)||!sold.length||sold.length>SOLD_PRISONERS_MAX_631||new Set(sold).size!==sold.length||!sold.every(id=>integer(id,1,w.nextId-1)&&g.members.includes(id)&&!slaves.includes(id)))errors.push('Invalid sold prisoners.');
     }
     groups.add(g.id);
     if(g.hostile&&g.reason!=='hostile')errors.push('Hostile visitor group without hostile departure.');
@@ -322,6 +328,7 @@ export function validateVisitors(w:World,version:number,ids:Set<number>):string[
   for(const p of cohort277)if(p.visitor){const v=p.visitor,g=s.groups.find(g=>g.id===v.group);
     if(!validVisitorShape(p as unknown as Record<string,unknown>,version,w)||p.faction!=='outlanders'||p.prisoner||p.raid||p.trade||p.draft||!g||!g.members.includes(p.id)||v.phase!==g.phase||g.kind==='traveler'&&v.role!=='traveler'||g.kind==='visitor'&&v.role==='traveler')errors.push('Invalid visitor mandate.');
     if(v.dig390&&!g?.digExit390)errors.push('Visitor has a digging job without its duty.');
+    if(g?.soldIds631?.includes(p.id)&&(v.role!=='visitor'||p.worldAffiliation259&&p.worldAffiliation259.factionId!==g.caravan332?.factionId))errors.push('Invalid sold prisoner.');
     if(g?.slaveIds626?.includes(p.id)&&(v.role!=='visitor'||p.worldAffiliation259&&p.worldAffiliation259.factionId!==g.caravan332?.factionId))errors.push('Invalid caravan slave.');
     if(g?.caravan332&&(v.merchantKind!==undefined||p.worldAffiliation259&&p.worldAffiliation259.factionId!==g.caravan332.factionId))errors.push('Invalid trader caravan member.');
     if(!v.personalFoodIds.every(id=>[...w.piles,...held277.find(h=>h.pawn===p)?.items??[]].some(i=>i.id===id&&i.kind==='food'&&(i.owner.type==='inventory'||i.owner.type==='pawn')&&i.owner.pawnId===p.id)))errors.push('Invalid visitor personal food ownership.');

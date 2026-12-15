@@ -10,6 +10,8 @@ import { tradeImprovement,negotiatorRefusal } from './trade-negotiator.ts';
 import { copyPileCondition } from './pile-condition.ts';
 import type { MaterialPile,Pawn } from './types.ts';
 import {isCommercialProduct,type CommercialPurchaseTotals} from './commercial-state.ts';
+import {addGoods631,isLegacyProduct631} from './commercial-goods-631.ts';
+import {freshRot} from './food-preservation.ts';
 export type CommercialDirection='buy'|'sell';
 export interface CommercialOwnerContext {
   tick:number;nextId:number;version:number;scope:string;
@@ -97,7 +99,8 @@ export function draftOwnerTrade(c:CommercialOwnerContext,q:Extract<OwnerQuote,{o
     if(quantity<actual.quantity){const value=allocate();if(value===null)return false;id=value;}
     const pawnId=toOwner?receiver():undefined;if(toOwner&&pawnId===undefined)return false;
     if(quantity<actual.quantity)markPileContentWrite379(actual).quantity-=quantity;else source.splice(index,1);
-    const condition=copyPileCondition(actual);
+    // Schema 631: bought food starts fresh in its buyer's inventory (the post's stock does not age).
+    const condition={...copyPileCondition(actual),...toOwner&&c.version>=631?freshRot(actual.item,c.tick):{}};
     if(toOwner)items.push({...actual,id,quantity,owner:{type:'inventory',pawnId:pawnId!},...condition} as MaterialPile);
     else post.stock.push({id,kind:actual.kind,item:actual.item,quantity,...condition});
     return true;
@@ -109,9 +112,15 @@ export function draftOwnerTrade(c:CommercialOwnerContext,q:Extract<OwnerQuote,{o
     if(q.direction==='buy'){if(!isCommercialProduct(pile.item,c.version))return null;}
     else if(!isCommercialTextile(pile.item)||!memberOwnedInventory(pile))return null;
     if(!move(source,pile,line.quantity,q.direction==='buy'))return null;
-    if(isCommercialProduct(pile.item,c.version)){
-      bought[pile.item]=(bought[pile.item]??0)+line.quantity;
-      post.bought[pile.item]=(post.bought[pile.item]??0)+line.quantity;
+    if(q.direction==='buy'&&isCommercialProduct(pile.item,c.version)){
+      if(isLegacyProduct631(pile.item)){
+        const key=pile.item as 'medicine'|'component'|'luciferium';
+        bought[key]=(bought[key]??0)+line.quantity;
+        post.bought[key]=(post.bought[key]??0)+line.quantity;
+      }else{
+        bought.goods631=addGoods631(bought.goods631,pile.item as import('./items.ts').ItemId,line.quantity);
+        post.bought.goods631=addGoods631(post.bought.goods631,pile.item as import('./items.ts').ItemId,line.quantity);
+      }
     }
     else if(isCommercialTextile(pile.item)){sold[pile.item]+=line.quantity;(post.sold??=emptyCommercialTextiles())[pile.item]+=line.quantity;}
   }

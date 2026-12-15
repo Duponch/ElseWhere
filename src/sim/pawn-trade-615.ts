@@ -23,6 +23,7 @@
  * as one of its slaves); the sold animal joins the caravan's animals for
  * sale and can be bought back, as in Core. */
 import {isColonist} from './affiliation.ts';
+import {joinSoldPrisonerToGroup631,soldPrisonerJoinsGroup631} from './sold-prisoner-group-631.ts';
 import {forgetLocalActorBed256} from './actor-bed-local-256.ts';
 import {prisonBreakLordFor538} from './prison-break-lord-538.ts';
 import {interruptAnimalHaul282} from './animal-hauling-282.ts';
@@ -215,7 +216,7 @@ function releaseClaims(w:World,kind:'pawn'|'animal',id:number,serves:(q:Pawn)=>b
 }
 /** Pawn.PreTraded then the trader's GiveSoldThingToTrader for a sold
  * prisoner, after the trade has been committed. */
-export function completePrisonerSale615(w:World,negotiator:Pawn,p:Pawn,traderFactionId:number|undefined):void {
+export function completePrisonerSale615(w:World,negotiator:Pawn,p:Pawn,traderFactionId:number|undefined,group?:VisitorGroup):void {
  releaseClaims(w,'pawn',p.id,q=>q!==p&&(q.tend?.patientId===p.id||q.feed?.patientId===p.id||q.ward?.patientId===p.id||q.surgery?.patientId===p.id||q.rescue?.patientId===p.id));
  for(const actor of w.pawns)if(actor!==p){
   if(actor.melee?.order&&!actor.melee.order.structure&&actor.melee.order.targetId===p.id){cancelMelee(actor);actor.path=[];}
@@ -223,6 +224,12 @@ export function completePrisonerSale615(w:World,negotiator:Pawn,p:Pawn,traderFac
   if(actor.tactics?.targetId===p.id){resetTactics(actor);actor.path=[];}
  }
  removePrisonBreakMember538(w,p);
+ // Schema 631 (AddPawnToStock): he becomes a member of the trader's group, leaves with it.
+ if(soldPrisonerJoinsGroup631(w,p,group)){
+  joinSoldPrisonerToGroup631(w,p,group,traderFactionId);
+  notifyPrisonerSold615(w,negotiator,p,traderFactionId);
+  return;
+ }
  // Schema 624 (AddPawnToStock): the sold person joins the trader's Lord and stays on the
  // map; he walks to the exit like a released prisoner and leaves it from there, his
  // apparel on him. A prisoner imported from RWS keeps the departure at once.

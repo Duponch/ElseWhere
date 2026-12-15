@@ -53,6 +53,8 @@ test('loading, exit, visit, sale, buy, return and unloading resume exactly with 
     if(phase&&!phases.has(phase)){phases.add(phase);checkpoint();}
   }
   until(w,'at-post',0);checkpoint();
+  // Schema 631: the post stocks cloth and wool of its own; the sale adds to that.
+  const postHolds=(item:string)=>commercialLocal(w).civilianPost!.stock.filter(i=>i.item===item).reduce((n,i)=>n+i.quantity,0),generated={cloth:postHolds('cloth'),wool:postHolds('muffalo-wool')};
   const gained=sell(w);sell(resumed);checkpoint();const paid=buy(w);buy(resumed);checkpoint();
   expect(gained).toBeGreaterThan(paid);expect(paid).toBeGreaterThan(0);
   expect(w.commercialTrip).toMatchObject({silverQuantity:0,silverEarned:gained,silverPaid:paid,sold:{cloth:60,'muffalo-wool':40}});
@@ -67,8 +69,8 @@ test('loading, exit, visit, sale, buy, return and unloading resume exactly with 
     expect(w.piles.filter(i=>i.item===item).every(i=>i.owner.type==='ground')).toBe(true);
   }
   const stock=commercialLocal(w).civilianPost!.stock;
-  expect(stock.filter(i=>i.item==='cloth').reduce((n,i)=>n+i.quantity,0)).toBe(60);
-  expect(stock.filter(i=>i.item==='muffalo-wool').reduce((n,i)=>n+i.quantity,0)).toBe(40);
+  expect(stock.filter(i=>i.item==='cloth').reduce((n,i)=>n+i.quantity,0)).toBe(generated.cloth+60);
+  expect(stock.filter(i=>i.item==='muffalo-wool').reduce((n,i)=>n+i.quantity,0)).toBe(generated.wool+40);
   expect([...phases]).toEqual(['loading','leaving','outbound','at-post','returning','unloading']);
 });
 

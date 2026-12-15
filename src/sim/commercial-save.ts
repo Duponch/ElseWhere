@@ -7,14 +7,15 @@ import { COMMERCIAL_DECISION_TICKS,COMMERCIAL_LEG_TICKS,COMMERCIAL_MAX_SOURCES }
 import { foodAllowed } from './food-policy.ts';
 import { reservedSource } from './materials.ts';
 import { ITEM_DEFINITIONS } from './items.ts';
+import { COMMERCIAL_GOODS_SCHEMA_631,goodsTotal631,isPostGood631,validGoods631 } from './commercial-goods-631.ts';
 import type { Pawn,World } from './types.ts';
 
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const int=(n:unknown,min=0,max=Number.MAX_SAFE_INTEGER):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=min&&n<=max;
 const exact=(v:Record<string,unknown>,required:readonly string[],optional:readonly string[]=[])=>required.every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>required.includes(k)||optional.includes(k));
 const edge=(v:unknown,w:World)=>object(v)&&exact(v,['x','z'])&&int(v.x,0,w.width-1)&&int(v.z,0,w.height-1)&&(v.x===0||v.z===0||v.x===w.width-1||v.z===w.height-1);
-const amounts=(v:unknown,version:number)=>object(v)&&exact(v,['medicine','component'],version>=398?['luciferium']:[])&&int(v.medicine)&&int(v.component)
-  &&(!Object.hasOwn(v,'luciferium')||int(v.luciferium,1));
+const amounts=(v:unknown,version:number)=>object(v)&&exact(v,['medicine','component'],[...version>=398?['luciferium']:[],...version>=COMMERCIAL_GOODS_SCHEMA_631?['goods631']:[]])&&int(v.medicine)&&int(v.component)
+  &&(!Object.hasOwn(v,'luciferium')||int(v.luciferium,1))&&(!Object.hasOwn(v,'goods631')||validGoods631(v.goods631));
 const textiles=(v:unknown)=>object(v)&&exact(v,['cloth','muffalo-wool'])&&int(v.cloth)&&int(v['muffalo-wool']);
 const textileItem=(v:unknown)=>v==='cloth'||v==='muffalo-wool';
 const cargoTotal=(v:unknown)=>textiles(v)?Number((v as Record<string,unknown>).cloth)+Number((v as Record<string,unknown>)['muffalo-wool']):0;
@@ -22,7 +23,7 @@ const cargoSources=(v:unknown)=>textiles(v)?Math.ceil(Number((v as Record<string
 const preparedKeys=['phase','pawnId','foodQuantity','silverQuantity','startedAt'];
 const offMapKeys=['phase','pawn','items','foodPileId','foodQuantity','silverQuantity','startedAt','departedAt','entry','consumed','silverPaid','bought'];
 const commercialItems=['survival-meal','silver','medicine','component','cloth','muffalo-wool'];
-const commercialItem=(item:unknown,version:number)=>typeof item==='string'&&(commercialItems.includes(item)||version>=398&&item==='luciferium');
+const commercialItem=(item:unknown,version:number)=>typeof item==='string'&&(commercialItems.includes(item)||version>=398&&item==='luciferium'||version>=COMMERCIAL_GOODS_SCHEMA_631&&isPostGood631(item));
 
 /** Runs on the original containers before any union exposes off-map owners.
  * Clinical/item definitions remain validated once by the common validators. */
@@ -97,7 +98,9 @@ export function validateCommercialRegistry(w:World,version:number):string[] {
     ids.add(pile.id);
     if(pile.owner.type==='inventory'){
       inventories++;
-      if(!commercialItem(pile.item,version)||textileItem(pile.item)&&(!hasCargo||version<185)||pile.item==='survival-meal'&&(pile.id!==s.foodPileId||pile.foodPoison!==undefined))return ['Invalid commercial inventory item.'];
+      // Schema 631: a textile bought at the post is carried without a textile cargo.
+      const boughtGoods=(object(s.bought)?s.bought.goods631:undefined) as Record<string,number>|undefined;
+      if(!commercialItem(pile.item,version)||textileItem(pile.item)&&(version<185||!hasCargo&&!(version>=COMMERCIAL_GOODS_SCHEMA_631&&boughtGoods?.[pile.item as string]))||pile.item==='survival-meal'&&(pile.id!==s.foodPileId||pile.foodPoison!==undefined))return ['Invalid commercial inventory item.'];
     }
   }
   if(inventories>256)return ['Commercial inventory exceeds its bound.'];
@@ -135,7 +138,7 @@ export function validateCommercialBindings(w:World,version:number,_ids?:Set<numb
     }
     if(!foodAllowed(w,p,'survival-meal'))errors.push('Commercial rations forbidden by policy.');
   }else{
-    const itemTotals={food:0,silver:0,medicine:0,component:0,luciferium:0,cloth:0,'muffalo-wool':0};
+    const itemTotals={food:0,silver:0,medicine:0,component:0,luciferium:0,cloth:0,'muffalo-wool':0},otherGoods:Record<string,number>={};
     for(const pile of s.items)if(pile.owner.type==='inventory'){
       if(pile.item==='survival-meal')itemTotals.food+=pile.quantity;
       else if(pile.item==='silver')itemTotals.silver+=pile.quantity;
@@ -143,15 +146,21 @@ export function validateCommercialBindings(w:World,version:number,_ids?:Set<numb
       else if(pile.item==='component')itemTotals.component+=pile.quantity;
       else if(pile.item==='luciferium')itemTotals.luciferium+=pile.quantity;
       else if(textileItem(pile.item))itemTotals[pile.item as 'cloth'|'muffalo-wool']+=pile.quantity;
+      else if(isPostGood631(pile.item))otherGoods[pile.item]=(otherGoods[pile.item]??0)+pile.quantity;
     }
-    const doses=s.bought.luciferium??0,hasPurchase=s.bought.medicine+s.bought.component+doses>0;
+    // Schema 631: the goods bought at the post, textiles included, are held in the quantity bought.
+    const boughtGoods=s.bought.goods631??{},boughtTextile={cloth:boughtGoods.cloth??0,'muffalo-wool':boughtGoods['muffalo-wool']??0};
+    for(const item of ['cloth','muffalo-wool'] as const)itemTotals[item]-=boughtTextile[item];
+    const goodsHeld=Object.entries(otherGoods).sort(([a],[b])=>a<b?-1:1),goodsBought=Object.entries(boughtGoods).filter(([item])=>item!=='cloth'&&item!=='muffalo-wool').sort(([a],[b])=>a<b?-1:1);
+    if(JSON.stringify(goodsHeld)!==JSON.stringify(goodsBought))errors.push('Commercial goods are not conserved.');
+    const doses=s.bought.luciferium??0,hasPurchase=s.bought.medicine+s.bought.component+doses+goodsTotal631(s.bought.goods631)>0;
     if(itemTotals.food!==s.foodQuantity-s.consumed||itemTotals.silver!==s.silverQuantity+(s.silverEarned??0)-s.silverPaid||itemTotals.medicine!==s.bought.medicine||itemTotals.component!==s.bought.component||itemTotals.luciferium!==doses
       ||(['cloth','muffalo-wool'] as const).some(item=>itemTotals[item]!==((s.cargo?.[item]??0)-(s.sold?.[item]??0))))
       errors.push('Commercial provisions and purchases are not conserved.');
     if(s.phase==='outbound'&&(s.silverPaid!==0||hasPurchase||(s.silverEarned??0)!==0||cargoTotal(s.sold)!==0))errors.push('Commercial transaction precedes arrival.');
     if(s.silverPaid===0?hasPurchase:(!hasPurchase||!w.civilianPost))errors.push('Commercial payment and goods disagree.');
     const post=w.civilianPost;
-    if(post&&(s.silverPaid>post.silverReceived||s.bought.medicine>post.bought.medicine||s.bought.component>post.bought.component||doses>(post.bought.luciferium??0)))errors.push('Commercial trip exceeds post transaction totals.');
+    if(post&&(s.silverPaid>post.silverReceived||s.bought.medicine>post.bought.medicine||s.bought.component>post.bought.component||doses>(post.bought.luciferium??0)||Object.entries(s.bought.goods631??{}).some(([item,n])=>(n??0)>Number((post.bought.goods631 as Record<string,number>|undefined)?.[item]??0))))errors.push('Commercial trip exceeds post transaction totals.');
     if((s.silverEarned??0)>0&&(!post||(s.silverEarned??0)>(post.silverPaid??0)||(['cloth','muffalo-wool'] as const).some(item=>(s.sold?.[item]??0)>(post.sold?.[item]??0))))errors.push('Commercial sales exceed post transaction totals.');
     if(!foodAllowed(w,p,'survival-meal'))errors.push('Commercial rations forbidden by policy.');
   }

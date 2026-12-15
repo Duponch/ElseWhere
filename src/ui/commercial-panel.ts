@@ -5,6 +5,7 @@ import { commercialMass } from '../sim/commercial-mass';
 import { quoteCommercial,quoteCommercialSell,type CommercialQuote,type CommercialSellQuote } from '../sim/commercial-post';
 import type { CommercialBuyLine,CommercialCommand } from '../sim/commercial-state';
 import { ITEM_DEFINITIONS } from '../sim/items';
+import { goodsTotal631,isPostGood631 } from '../sim/commercial-goods-631';
 import { reservedSourcesByPile } from '../sim/materials';
 import { biologicalYears } from '../sim/human-age';
 import { negotiatorRefusal } from '../sim/trade-contact';
@@ -33,7 +34,7 @@ export function commercialPhaseView(w:World) {
     case 'unloading':status=`${name} dépose physiquement son inventaire · ${t.pendingPileIds.length} piles restantes. Une place saturée peut retarder le dépôt.`;break;
   }
   const textileSummary='consumed' in t&&(t.cargo||t.sold)?` Ventes : ${t.sold?.cloth??0} tissu, ${t.sold?.['muffalo-wool']??0} laine de muffalo · total encaissé : ${t.silverEarned??0} argent. Invendus : ${items.filter(i=>i.owner.type==='inventory'&&(i.item==='cloth'||i.item==='muffalo-wool')).map(i=>`${i.quantity} ${ITEM_DEFINITIONS[i.item].label}`).join(', ')||'aucun'} ; ils reviennent au foyer.`:'';
-  return {status,needs:needs(p),possessions:`Inventaire : ${possessions(items)||'vide'}.${'consumed' in t?` Rations consommées : ${t.consumed}. Achats : ${t.bought.medicine} médicaments, ${t.bought.component} composants.`:''}${textileSummary}`,
+  return {status,needs:needs(p),possessions:`Inventaire : ${possessions(items)||'vide'}.${'consumed' in t?` Rations consommées : ${t.consumed}. Achats : ${t.bought.medicine} médicaments, ${t.bought.component} composants${goodsTotal631(t.bought.goods631)?`, ${goodsTotal631(t.bought.goods631)} autres articles`:''}.`:''}${textileSummary}`,
     mass:p?commercialMass(w,p,items):null,canCancel:t.phase==='loading'||t.phase==='leaving'||t.phase==='unloading',atPost:t.phase==='at-post'};
 }
 
@@ -158,7 +159,7 @@ export function createCommercialUI(root:HTMLElement,send:(command:Command)=>Prom
     root.setAttribute('aria-busy',String(busy));
     form.hidden=preparation.hidden=cargoHeading.hidden=cargoTable.hidden=cargoNote.hidden=!!t;shop.hidden=!view.atPost;cancel.hidden=!view.canCancel;back.hidden=!view.atPost;
     cancel.textContent=t?.phase==='unloading'?'Arrêter le déchargement':'Annuler la préparation';cancel.disabled=back.disabled=busy;
-    back.textContent=t?.phase==='at-post'&&(t.bought.medicine||t.bought.component||t.bought.luciferium)?'Repartir avec les achats':'Repartir sans achat';
+    back.textContent=t?.phase==='at-post'&&(t.bought.medicine||t.bought.component||t.bought.luciferium||goodsTotal631(t.bought.goods631))?'Repartir avec les achats':'Repartir sans achat';
     status.textContent=view.status;needText.textContent=view.needs;inventory.textContent=view.possessions;
     weight.textContent=view.mass?`Charge portée : ${kg(view.mass.grams)} / ${kg(view.mass.capacityGrams)} (vêtements et équipement inclus).`:t?'Masse des possessions indisponible.':'';
     if(!t){
@@ -241,7 +242,7 @@ export function createCommercialUI(root:HTMLElement,send:(command:Command)=>Prom
       balance();sellBalance();
     }
     unload.hidden=!!t;
-    const inventories=!t?w.pawns.filter(p=>isColonist(p)&&!p.prisoner&&!p.visitor&&w.piles.some(i=>i.owner.type==='inventory'&&i.owner.pawnId===p.id&&['survival-meal','silver','medicine','component','cloth','muffalo-wool'].includes(i.item))):[];
+    const inventories=!t?w.pawns.filter(p=>isColonist(p)&&!p.prisoner&&!p.visitor&&w.piles.some(i=>i.owner.type==='inventory'&&i.owner.pawnId===p.id&&['survival-meal','silver','medicine','component','cloth','muffalo-wool'].includes(i.item)||isPostGood631(i.item))):[];
     const unloadKey=JSON.stringify(inventories.map(p=>[p.id,p.name]));
     if(unload.dataset.signature!==unloadKey){unload.dataset.signature=unloadKey;unload.replaceChildren(...inventories.map(p=>{const b=document.createElement('button');b.type='button';b.id=`commercial-unload-${p.id}`;b.textContent=`Décharger l’inventaire de ${p.name}`;b.onclick=()=>void run({type:'commercial-unload',pawnId:p.id});return b;}));}
     for(const b of unload.querySelectorAll<HTMLButtonElement>('button'))b.disabled=busy;

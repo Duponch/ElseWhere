@@ -2,6 +2,7 @@ import {WORLD_FACTION_DEFINITIONS_256} from './world-faction-catalog.ts';
 import type {WorldFactionRegistry256,WorldFactionSettlement256} from './world-faction-state.ts';
 import {draftCommercialPostStock,type CommercialPostStockHeader} from './commercial-post-stock.ts';
 import type {CivilianPost} from './commercial-state.ts';
+import {postKindOfDef631} from './commercial-stock-631.ts';
 import type {GroupState} from './group-state.ts';
 export interface WorldSettlementPost256 {id:number;state:CivilianPost}
 export type WorldSettlementAccess256={ok:false;reason:string}|{ok:true;settlement:WorldFactionSettlement256;goodwill:number;canTrade:boolean};
@@ -25,7 +26,8 @@ export function draftWorldSettlementPost256(registry:WorldFactionRegistry256,set
  const access=worldSettlementAccess256(registry,settlementId);if(!access.ok||!access.canTrade||!('members'in group)||group.phase!=='at-site'||group.tile!==access.settlement.tile||group.lastPersonalTick!==header.tick)return;
  const binding=access.settlement.postId,existing=binding===null?undefined:posts.find(p=>p.id===binding);if(binding!==null&&!existing)return;
  if(binding===null&&(!Number.isSafeInteger(nextPostId)||nextPostId<1||!Number.isSafeInteger(nextPostId+1)||posts.some(p=>p.id===nextPostId)))return;
- const draft=draftCommercialPostStock(header,existing?.state);if(!draft)return;
+ // Schema 631: the settlement's own faction picks the Core trader kind (tribal bases trade neolithic goods).
+ const draft=draftCommercialPostStock({...header,kind:postKindOfDef631(registry.factions.find(f=>f.id===access.settlement.factionId)?.def)},existing?.state);if(!draft)return;
  const postId=binding??nextPostId,post={id:postId,state:draft.post};
  return {registry:binding===null?{...registry,settlements:registry.settlements.map(s=>s===access.settlement?{...s,postId}:s)}:registry,
   post,nextPostId:binding===null?nextPostId+1:nextPostId,nextThingId:draft.nextId};

@@ -2,11 +2,15 @@ import {COMMERCIAL_MAX_STOCK,COMMERCIAL_RESTOCK_TICKS,type CivilianPost,type Com
 import {ITEM_DEFINITIONS} from './items.ts';
 import {validCivilianPostShape} from './commercial-post-rules.ts';
 import {drawDrugStock398} from './drug-stock-398.ts';
+import {COMMERCIAL_GOODS_SCHEMA_631,type PostKind631} from './commercial-goods-631.ts';
+import {drawPostGoods631,type PostGood631} from './commercial-stock-631.ts';
+import type {ItemId} from './items.ts';
 const integer=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 function random(state:{rng:number}):number {
   let n=state.rng;n^=n<<13;n^=n>>>17;n^=n<<5;state.rng=n>>>0;return state.rng/0x100000000;
 }
-export interface CommercialPostStockHeader {seed:number;tick:number;nextId:number;schemaVersion?:number}
+/** `kind`: the Core trader kind of the settlement (schema 631); absent means the outlander post. */
+export interface CommercialPostStockHeader {seed:number;tick:number;nextId:number;schemaVersion?:number;kind?:PostKind631}
 /** Same finite producer as the historical arrival wrapper, with scalar input.
  * Draft refusal commits no identities; no World, map or local owner fabricated. */
 export function draftCommercialPostStock(header:CommercialPostStockHeader,old?:CivilianPost):{post:CivilianPost;nextId:number;changed:boolean}|undefined {
@@ -18,7 +22,7 @@ export function draftCommercialPostStock(header:CommercialPostStockHeader,old?:C
   if(old&&!Number.isSafeInteger(old.generation+1))return undefined;
   const state={rng:old?.rng??(((header.seed^0x43a71d9b)>>>0)||1)},stock:CommercialStockPile[]=[];
   let nextId=header.nextId;
-  const add=(item:'silver'|CommercialProduct,total:number):boolean=>{
+  const add=(item:'silver'|CommercialProduct|ItemId,total:number):boolean=>{
     while(total>0){
       if(!integer(nextId,1)||!Number.isSafeInteger(nextId+1)||stock.length>=COMMERCIAL_MAX_STOCK)return false;
       const quantity=Math.min(total,ITEM_DEFINITIONS[item].stackLimit);
@@ -27,10 +31,19 @@ export function draftCommercialPostStock(header:CommercialPostStockHeader,old?:C
     return true;
   };
   const amount=(min:number,max:number)=>min+Math.floor(random(state)*(max-min+1));
-  if(!add('silver',amount(800,3000))||!add('component',amount(20,70))||!add('medicine',amount(25,50)))return undefined;
-  if((header.schemaVersion??0)>=398){
-    const luciferium=drawDrugStock398(()=>random(state),3,4,700,1500).find(def=>def.item==='luciferium');
+  const goods631=(header.schemaVersion??0)>=COMMERCIAL_GOODS_SCHEMA_631,neolithic=goods631&&header.kind==='neolithic';
+  // Core Base_Neolithic_Standard: 3~10 components, no industrial medicine, no luciferium.
+  if(!add('silver',amount(800,3000))||!add('component',neolithic?amount(3,10):amount(20,70)))return undefined;
+  if(!neolithic&&!add('medicine',amount(25,50)))return undefined;
+  let drugs:PostGood631[]=[];
+  if(!neolithic&&(header.schemaVersion??0)>=398){
+    drugs=drawDrugStock398(()=>random(state),3,4,700,1500);
+    const luciferium=drugs.find(def=>def.item==='luciferium');
     if(luciferium&&!add('luciferium',luciferium.quantity))return undefined;
+  }
+  if(goods631){
+    const draw={integer:amount,random:()=>random(state)};
+    for(const g of drawPostGoods631(neolithic?'neolithic':'outlander',draw,drugs))if(!add(g.item,g.quantity))return undefined;
   }
   const post:CivilianPost={stockedAt:header.tick,rng:state.rng,generation:(old?.generation??0)+1,stock,
     transactions:old?.transactions??0,silverReceived:old?.silverReceived??0,bought:old?{...old.bought}:{medicine:0,component:0},recent:old?structuredClone(old.recent):[],

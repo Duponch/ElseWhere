@@ -1,4 +1,5 @@
 import {validGuiltField613} from './guilt-613.ts';
+import {validGoods631} from './commercial-goods-631.ts';
 import {caravanContaminationRefused589} from './caravan-contaminated-food-589.ts';
 import {validRaiderDrugFields574} from './raider-gear-574.ts';
 import {caravanObjects587} from './caravan-objects-schema-587.ts';
@@ -98,8 +99,8 @@ const PILE_OPTIONAL=['foodPoison','damage','apparel','weapon','rot'];
 /** Schema 587: the records a carried corpse or workpiece keeps. */
 const CARAVAN_OBJECT_KEYS_587=['corpse','mechCorpse','unfinished','gunWork','flakWork','componentWork','smithingWork','prostheticWork273','artWork'];
 const pair=(v:unknown,a:string,b:string)=>object(v)&&keys(v,[a,b])&&int(v[a])&&int(v[b]);
-function ledger(v:unknown):boolean {
-  return object(v)&&keys(v,LEDGER)&&LEDGER.filter(k=>!['cargoLoaded','sold','bought'].includes(k)).every(k=>int(v[k]))
+function ledger(v:unknown,version:number):boolean {
+  return object(v)&&keys(v,LEDGER,version>=631?['goods631']:[])&&(!Object.hasOwn(v,'goods631')||version>=631&&validGoods631(v.goods631,true))&&LEDGER.filter(k=>!['cargoLoaded','sold','bought'].includes(k)).every(k=>int(v[k]))
     &&pair(v.cargoLoaded,'cloth','muffalo-wool')&&pair(v.sold,'cloth','muffalo-wool')&&pair(v.bought,'medicine','component');
 }
 function baseline(v:unknown,provisioned=false,freighted=false):boolean {
@@ -314,7 +315,7 @@ function validateGroupOwners(world:World,version:number,planet:PlanetState,refer
     const provisions=provisioned&&object(group)?group.provisions as Record<string,number>:undefined;
     if(originPresent&&(version<240||!object(group)||!place(group.originTile)||group.originTile===planet.homeTile
       ||group.originTile!==(version>=255&&boundWorldGroup(world)?groupOriginMapTile(world):world.expeditionSite?.tile??world.secondarySite?.tile??(world.campaignMap?.revision===undefined?world.campaignMap?.secondaryTile:undefined))))return ['Invalid group origin map.'];
-    if(!object(group)||!groupId(group.id)||!int(group.startedAt,planet.adoptedAt,world.tick)||!place(group.destination)||!ledger(group.ledger))
+    if(!object(group)||!groupId(group.id)||!int(group.startedAt,planet.adoptedAt,world.tick)||!place(group.destination)||!ledger(group.ledger,version))
       return ['Invalid group identity or ledger.'];
     if(oneOf(group.phase,['gathering','loading','leaving'])){
       if(!keys(group,[...commonKeys,...PREPARING],version>=256?['bedrollLoading','travelPreparation','animalPreparation',...version>=257?['humanPreparation']:[],...version>=566?['paused566']:[]]:[])||!ids(group.memberIds)||!point(group.rendezvous)
@@ -409,6 +410,8 @@ function validateGroupOwners(world:World,version:number,planet:PlanetState,refer
       const equations:[string,bigint][]=[...(freight?[['wood',BigInt(b.freight!.wood)] as [string,bigint],['steel',BigInt(b.freight!.steel)] as [string,bigint]]:[]),...(provisions?[['pemmican',BigInt(b.pemmican!)-BigInt(provisions.pemmicanConsumedUnits!)-BigInt(provisions.pemmicanSpoiledUnits!)] as [string,bigint]]:[]),['survival-meal',BigInt(b.food)-BigInt(l.foodConsumed)],['silver',BigInt(b.silver)+BigInt(l.silverEarned)-BigInt(l.silverPaid)],
         ['cloth',BigInt(b.cargo.cloth)-BigInt(l.sold.cloth)],['muffalo-wool',BigInt(b.cargo['muffalo-wool'])-BigInt(l.sold['muffalo-wool'])],
         ['medicine',BigInt(b.medicine)+BigInt(l.bought.medicine)-BigInt(l.medicineUsed)],['component',BigInt(b.component)+BigInt(l.bought.component)]];
+      // Schema 631: goods bought at the post join the holdings of their item.
+      for(const equation of equations)equation[1]+=BigInt((l.goods631 as Record<string,number>|undefined)?.[equation[0]]??0);
       if(prospective.reorganization?!groupReorganizationBalance(prospective,prospective.reorganization,(losses??[]) as unknown as import('./group-state.ts').GroupLoss[]):equations.some(([item,expected])=>{const actual=amount(item);return expected<0n||expected>BigInt(Number.MAX_SAFE_INTEGER)||actual===undefined||BigInt(actual)!==expected;}))return ['Invalid group baseline conservation.'];
     }else return ['Unknown group phase.'];
   }

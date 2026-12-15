@@ -39,6 +39,8 @@ import {discardBanishMemoriesOnRejoin378} from './banish-memories-378.ts';
 import {enableAndInitializeWork,initializesWorkLikeCore302} from './work-initialization.ts';
 import {caravanSeed332,CARAVAN_TRADER_KINDS_332} from './trader-caravans-332.ts';
 import {visitorRandom} from './visitor-state.ts';
+import {captiveAddictionDoses588,captiveBirthRandom588,drawCaptiveAddictions588,isCaptiveChemical588} from './captive-addictions-588.ts';
+import {isWorldFactionDef256,WORLD_FACTION_TECH_LEVEL_259} from './world-faction-catalog.ts';
 import type {VillagerApparelEnvironment53} from './assist-villager-apparel-53.ts';
 import type {Cell,MaterialPile,Pawn,World} from './types.ts';
 import type {VisitorGroup} from './visitor-state.ts';
@@ -71,14 +73,36 @@ export function makeCaravanSlave626(w:World,args:{id:number;groupId:number;name:
   if(w.worldFactions&&(args.factionId===null||!bindBornHumanFaction259(w,p,args.factionId)))return null;
   p.foodPolicyId=w.foodPolicies[0]!.id;
   delete p.apparelPolicyId;delete p.apparelAutomation;delete p.nextApparelCheckAt;
-  generateBornBackground(w,p,w.seed,false,false,{kind:'Slave',faction:'random',violent:false});
+  const birthFaction=generateBornBackground(w,p,w.seed,false,false,{kind:'Slave',faction:'random',violent:false});
   giveBornTraits361(w,p,false,w.seed,'Slave');
+  // Schema 631: PawnGenerator.GenerateInitialHediffs gives the Slave kind its chemical dependencies (5 %), before the gear.
+  const chemical=slaveChemicals631(w,p,birthFaction);
   for(const key of Object.keys(p.priorities) as (keyof Pawn['priorities'])[])p.priorities[key]=0;
   p.visitor={group:args.groupId,role:'visitor',phase:'arriving',goal:{...args.parking},personalFoodIds:[]};
   const gear=equipCivilian575(w,p,'slave',args.id+1,args.draw,args.environment);
   p.visitor.personalFoodIds=gear.foodIds;
+  // GiveDrugsIfAddicted: doses of what he is addicted to, in his pocket after the rest (identities after the gear's).
+  if(chemical){
+    let next=gear.nextId;
+    const doses=captiveAddictionDoses588(p,chemical.random,chemical.addictions,chemical.tech,w.tick,()=>next++);
+    return {pawn:p,piles:[...gear.piles,...doses],nextId:next};
+  }
   return {pawn:p,piles:gear.piles,nextId:gear.nextId};
 }
+/** Schema 631: the slave's dependencies on a private stream of his own (never the caravan's, so no earlier draw moves),
+ * for the faction his background was born for: a faction's technology limits the chemicals, as for the 588 captives. */
+function slaveChemicals631(w:World,p:Pawn,birthFaction:string|undefined):{random:ReturnType<typeof captiveBirthRandom588>;addictions:ReturnType<typeof drawCaptiveAddictions588>;tech:number}|undefined {
+  if(!isCaptiveChemical588(w.schemaVersion)||Number(w.schemaVersion)<SCHEMA_SLAVE_CHEMICAL_631)return undefined;
+  // Without world factions the person is of the default technology of a town (Industrial), as the starting colonists' birth takes it.
+  const tech=w.worldFactions&&birthFaction!==undefined&&isWorldFactionDef256(birthFaction)?WORLD_FACTION_TECH_LEVEL_259[birthFaction]:4;
+  if(tech<2||tech>5)return undefined;
+  // A xorshift state differing in few bits gives near-identical first draws: mix the bits first (murmur3 finalizer).
+  let h=(w.seed^Math.imul(p.id,0x9e3779b1)^0x0631a5ad)>>>0;
+  h^=h>>>16;h=Math.imul(h,0x85ebca6b)>>>0;h^=h>>>13;h=Math.imul(h,0xc2b2ae35)>>>0;h^=h>>>16;
+  const state={rng:h>>>0||1},random=captiveBirthRandom588(()=>visitorRandom(state));
+  return {random,addictions:drawCaptiveAddictions588(p,'Slave',random,tech,w.tick),tech};
+}
+export const SCHEMA_SLAVE_CHEMICAL_631=631;
 export const slaveName626=(draw:()=>number):string=>ARRIVAL_NAMES[Math.min(ARRIVAL_NAMES.length-1,Math.floor(draw()*ARRIVAL_NAMES.length))]!;
 
 /** Core GetPricePlayerBuy for a person: market value x 1.4 x (1 - the

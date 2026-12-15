@@ -193,6 +193,20 @@ export function asOldSchema(json:string,version:number):string {
   return JSON.stringify(raw);
 }
 
+/** Schema 631: a post's stock holds only silver, medicine, components, luciferium
+ * and the textiles its players sold it (never more than they sold or gave). */
+function dropPostGoods631(post:Record<string,unknown>):void {
+  const keep=new Set(['silver','medicine','component','luciferium','cloth','muffalo-wool']),stock=(post.stock as {item?:string;quantity:number}[]).filter(p=>keep.has(String(p.item)));
+  const sold=(post.sold as Record<string,number>|undefined)??{},gifts=((post.gifts274 as {totals?:Record<string,number>}|undefined)?.totals)??{};
+  for(const item of ['cloth','muffalo-wool']){
+    let excess=stock.filter(p=>p.item===item).reduce((n,p)=>n+p.quantity,0)-((sold[item]??0)+(gifts[item]??0));
+    for(let i=stock.length-1;i>=0&&excess>0;i--){
+      const pile=stock[i]!;if(pile.item!==item)continue;
+      const cut=Math.min(excess,pile.quantity);pile.quantity-=cut;excess-=cut;if(!pile.quantity)stock.splice(i,1);
+    }
+  }
+  post.stock=stock;
+}
 /** Schema 628: the ruined Ancient* buildings, their deconstruction jobs and
  * their two filth kinds (Filth_MachineBits, Filth_OilSmear) of a world. */
 function dropAncientDecor628(o:Record<string,unknown>):void {
@@ -443,6 +457,9 @@ function strip(value:unknown,version:number):void {
   if(version<628)dropAncientDecor628(o);
   // Schema 630 (ancient-crate-630): the hermetic crate and the fuel node, with their orders, blast waves and wicks.
   if(version<630)dropAncientActive630(o);
+  // Schema 631 (commercial-goods-631): the goods a post stocks beyond medicine, components and luciferium, and the counters of what bought them.
+  if(version<631)delete o.goods631;
+  if(version<631&&Array.isArray(o.stock)&&typeof o.stockedAt==='number'&&typeof o.generation==='number')dropPostGoods631(o);
   // Schema 620 (thoughts-audit-620): PyroUsed and the divorce, honeymoon and refused-proposal memories.
   if(version<620&&Array.isArray(o.roomMemories)){o.roomMemories=(o.roomMemories as {kind?:unknown}[]).filter(m=>m?.kind!=='pyro-used');if(!(o.roomMemories as unknown[]).length)delete o.roomMemories;}
   if(version<620&&Array.isArray(o.romanceMemories)){
@@ -1136,6 +1153,19 @@ export function stripFutureContent(value:unknown,version:number):void {
         for(const g of groups){g.members=g.members.filter(id=>!slaves.has(id));if(g.lord389?.lostMembers){g.lord389.lostMembers=g.lord389.lostMembers.filter(id=>!slaves.has(id));if(!g.lord389.lostMembers.length)delete g.lord389.lostMembers;}}
         world.pawns=world.pawns.filter(p=>!slaves.has(p.id));
         world.piles=world.piles.filter(i=>!('pawnId' in i.owner&&slaves.has(i.owner.pawnId)));
+      }
+    }
+  }
+  // Schema 631: the prisoners sold to a caravan and taken along (members of the group, with their goods) do not exist.
+  if(version<631&&value&&typeof value==='object'&&!Array.isArray(value)){
+    const world=value as World,groups=world.visitors?.groups;
+    if(Array.isArray(groups)&&Array.isArray(world.pawns)){
+      const sold=new Set<number>();
+      for(const g of groups){for(const id of g.soldIds631??[])sold.add(id);delete g.soldIds631;}
+      if(sold.size){
+        for(const g of groups){g.members=g.members.filter(id=>!sold.has(id));if(g.lord389?.lostMembers){g.lord389.lostMembers=g.lord389.lostMembers.filter(id=>!sold.has(id));if(!g.lord389.lostMembers.length)delete g.lord389.lostMembers;}}
+        world.pawns=world.pawns.filter(p=>!sold.has(p.id));
+        world.piles=world.piles.filter(i=>!('pawnId' in i.owner&&sold.has(i.owner.pawnId)));
       }
     }
   }

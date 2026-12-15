@@ -19,7 +19,9 @@ export interface VisitorGroup {id:number;kind:VisitorKind;members:number[];entry
   /** Schema 332: a Core trader caravan (kind visitor), never added to an older group. */
   caravan332?:import('./trader-caravans-332.ts').TraderCaravan332;
   /** Schema 626: the slaves of a slaver caravan still for sale (members of the group); absent when none is left. */
-  slaveIds626?:number[]}
+  slaveIds626?:number[];
+  /** Schema 631: the prisoners sold to this caravan and taken along (Core soldPrisoners): members, never offered back; absent when none. */
+  soldIds631?:number[]}
 /** Frozen departure evidence, not a simulated world population. */
 export interface VisitorDeparture {group:number;tick:number;pawn:Pawn;items:MaterialPile[];packed?:import('./furniture-rules.ts').PackedFurniture[];carriedBy389?:number}
 export interface VisitorAgenda {rng:number;cycle:number;last:number;pending:number[]}

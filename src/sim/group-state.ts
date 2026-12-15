@@ -4,6 +4,7 @@ import type {GroupReorganization,GroupTravelRevision,GroupReorganizationCommand,
 import {pawnWorldGroup} from './world-map-context.ts';
 import type { Cell, MaterialPile, Pawn, World } from './types.ts';
 import type { CommercialBuyLine, CommercialTextileTotals } from './commercial-state.ts';
+import type { Goods631 } from './commercial-goods-631.ts';
 
 export interface GroupSource {
   pileId: number;
@@ -26,6 +27,8 @@ export interface GroupLedger {
   cargoLoaded: CommercialTextileTotals;
   sold: CommercialTextileTotals;
   bought: { medicine: number; component: number };
+  /** Schema 631: every other good bought at a post (luciferium included), per item. */
+  goods631?: Goods631;
 }
 export interface GroupProvisions {
   revision:1;

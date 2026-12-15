@@ -1,4 +1,5 @@
 import {GROUP_FREIGHT_SCHEMA,freightGroup} from './group-freight.ts';
+import {mergeGoods631} from './commercial-goods-631.ts';
 import type { GroupState } from './group-state.ts';
 import type { GroupMassCapture } from './group-capture.ts';
 import type { CivilianPost,CommercialBuyLine } from './commercial-state.ts';
@@ -33,6 +34,9 @@ export function draftGroupTrade(group:AwayGroup,e:GroupTradeEnvironment,directio
   const ledger={...group.ledger,bought:{medicine:group.ledger.bought.medicine+draft.bought.medicine,component:group.ledger.bought.component+draft.bought.component},
     sold:{cloth:group.ledger.sold.cloth+draft.sold.cloth,'muffalo-wool':group.ledger.sold['muffalo-wool']+draft.sold['muffalo-wool']},
     silverPaid:group.ledger.silverPaid+draft.silverPaid,silverEarned:group.ledger.silverEarned+draft.silverEarned};
+  // Schema 631: everything else bought at the post, luciferium included, is kept per item in the ledger.
+  const goods=e.version>=631?mergeGoods631(group.ledger.goods631,mergeGoods631(draft.bought.goods631,draft.bought.luciferium?{luciferium:draft.bought.luciferium}:undefined)):undefined;
+  if(goods)ledger.goods631=goods;
   if(![ledger.bought.medicine,ledger.bought.component,ledger.sold.cloth,ledger.sold['muffalo-wool'],ledger.silverPaid,ledger.silverEarned].every(n=>Number.isSafeInteger(n)&&n>=0))return null;
   // Schema 338 goodwill input: the unrounded sell value of the goods sold.
   const sold338=direction==='sell'?soldSilver338(quote.selected.map(l=>({count:l.quantity,unitPrice:l.unitPrice}))):0;

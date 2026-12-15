@@ -41,6 +41,8 @@ test('V193 a purchase cannot grow the retained map/traveller union beyond 32768 
   w.commercialTrip={phase:'at-post',pawn,items,foodPileId:items[0]!.id,foodQuantity:2,silverQuantity:600,
     startedAt:w.tick-750,departedAt:w.tick-750,entry:{x:0,z:0},consumed:0,silverPaid:0,
     bought:{medicine:0,component:0},arrivedAt:w.tick,decisionUntil:w.tick+250};
+  // Schema 631 gave the post its own goods: this bound is specified on the stock of the schemas before it.
+  (w as {schemaVersion:number}).schemaVersion=630;
   expect(ensureCommercialPost(w)).toBe(true);
   const occupied=new Set(w.pawns.map(p=>p.z*w.width+p.x));occupied.add(0);
   for(let cell=0;w.piles.length+items.length<32768;cell++){
