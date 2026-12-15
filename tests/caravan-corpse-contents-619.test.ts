@@ -1,9 +1,11 @@
+import {existsSync,readFileSync,writeFileSync} from 'node:fs';
 import {afterEach,expect,test,vi} from 'vitest';
 import {peaceTalksCamp473} from './scenarios/peace-talks-v473.ts';
 import * as capture from '../src/sim/caravan-demand-capture-261.ts';
 import * as chance from '../src/sim/caravan-incident-calculation-261.ts';
 import {admitBornCaravan261,advanceCaravanIncidents261,caravanMapAllowed261} from '../src/sim/caravan-incidents-261.ts';
 import {prepareDemandPayment261} from '../src/sim/caravan-demand-payment-261.ts';
+import {validatePendingEncounterRecords261} from '../src/sim/caravan-pending-save-261.ts';
 import {pileMarketValue} from '../src/sim/trade-prices.ts';
 import {deserializeCampaign,serializeCampaign} from '../src/sim/serialization.ts';
 import {createMedicalRecord} from '../src/sim/injury-state.ts';
@@ -16,7 +18,12 @@ afterEach(()=>vi.restoreAllMocks());
 /** Declared preparation (as the corpse value test): the peace-talks caravan, its clock moved to the
  * next incident frontier, carrying a human corpse whose dead person wears a mantle and holds meals. */
 function carrying(){
- const {w:prepared,groupId}=peaceTalksCamp473(false),w=deserializeCampaign(serializeCampaign(prepared)) as World;
+ // The peace-talks preparation takes minutes: its serialised result is cached once in tmp/host-cache.
+ const CACHE='tmp/host-cache/peace-talks-473-schema619.json';
+ let raw:string,groupId:number;
+ if(existsSync(CACHE)){const cached=JSON.parse(readFileSync(CACHE,'utf8')) as {raw:string;groupId:number};raw=cached.raw;groupId=cached.groupId;}
+ else{const prepared=peaceTalksCamp473(false);raw=serializeCampaign(prepared.w);groupId=prepared.groupId;writeFileSync(CACHE,JSON.stringify({raw,groupId}));}
+ const w=deserializeCampaign(raw) as World;
  const record=w.worldGroups!.groups.find(r=>r.state.id===groupId)! as EncounterGroup261,g=record.state as AwayGroup;
  let tile=g.tile;while(!caravanMapAllowed261(w,tile))tile++;g.tile=tile;
  admitBornCaravan261(w,record);w.tick=Math.ceil((w.tick+1)/100)*100;g.lastPersonalTick=w.tick;
@@ -59,6 +66,12 @@ test('a demand for what a corpse holds takes it from the dead person, and the co
  vi.spyOn(capture,'selectCurrentDemand261').mockImplementation(()=>({kind:'selected',lines:[{kind:'pile',id:f.jewel.id,quantity:400},{kind:'pile',id:f.meals.id,quantity:5}],drawsUsed:0}));
  expect(advanceCaravanIncidents261(w)).toBe(true);
  const pending=record.pending261;expect(pending?.kind).toBe('demand');
+ // The saved demand names what the dead person holds; a line whose goods are gone is refused.
+ const demandErrors=()=>validatePendingEncounterRecords261(w,record,w,new Set<number>(),new Set<number>()).filter(e=>e.startsWith('Demanded'));
+ expect(demandErrors()).toEqual([]);
+ const heldBefore=f.corpse.humanCorpse!.carried595!,all=heldBefore.items;heldBefore.items=all.filter(p=>p!==f.jewel);
+ expect(demandErrors()).toContain('Demanded goods are no longer held');
+ heldBefore.items=all;expect(demandErrors()).toEqual([]);
  const plan=prepareDemandPayment261(w,record);
  expect(plan.ok,plan.ok?'':plan.reason).toBe(true);if(!plan.ok)return;
  const itemsBefore=g.items.map(p=>p.id),corpseId=f.corpse.id;
