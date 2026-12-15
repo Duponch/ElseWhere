@@ -1,4 +1,5 @@
 import {adjustedCount} from './native-quantity';
+import {findCaravanPile619} from '../sim/caravan-corpse-contents-619.ts';
 import type {NativeUiState,NativeUiActions,NativePage,NativeRow,NativeControl} from './native-contract';
 import {liveNativePage} from './native-page-refresh';
 import type {World,Pawn,Command,MaterialPile} from '../sim/types';
@@ -531,7 +532,7 @@ function encounterPage(row:CampaignGroupSummary):NativePage {
   if(line.kind==='human')label=g.members.find(a=>a.id===line.id)?.name??`Personne ${line.id}`;
   else if(line.kind==='animal'){const a=g.animalOwners?.members.find(a=>a.id===line.id);label=a?travelActorLabel256(a):`Animal ${line.id}`;}
   else if(line.kind==='packed'){const pack=g.packed?.find(pack=>pack.building.id===line.id);label=pack?`${line.quantity} ${travelPackLabel256(pack)}`:`Mobilier ${line.id}`;}
-  else {if(!('quantity'in line))throw Error('La quantité de cette demande est absente.');const pile=g.items.find(i=>i.id===line.id);label=`${line.quantity} ${pile?ITEM_DEFINITIONS[pile.item].label:'bien'} · pile ${line.id}`;}
+  else {if(!('quantity'in line))throw Error('La quantité de cette demande est absente.');const pile=findCaravanPile619(g.items,line.id);label=`${line.quantity} ${pile?ITEM_DEFINITIONS[pile.item].label:'bien'} · pile ${line.id}`;}
   rows.push(r(`demand-${index}`,'Demandé',label));
  }
  const controls:NativeControl[]=[];

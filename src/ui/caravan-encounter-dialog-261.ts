@@ -1,4 +1,5 @@
 import type {CaravanArrivalCommand261} from '../sim/caravan-arrival-261';
+import {findCaravanPile619} from '../sim/caravan-corpse-contents-619.ts';
 import {ITEM_DEFINITIONS} from '../sim/items';
 import {quoteMeetingTrade261,type MeetingTradeLine261} from '../sim/caravan-meeting-trade-261';
 import type {CaravanCommand261} from '../sim/caravan-commands-261';
@@ -31,7 +32,7 @@ export class CaravanEncounterDialog261 {
    for(const line of p.demands){const li=document.createElement('li');let label='';
     if('members'in g){if(line.kind==='human')label=g.members.find(a=>a.id===line.id)?.name??`Personne ${line.id}`;
      else if(line.kind==='animal')label=g.animalOwners?.members.find(a=>a.id===line.id)?.species??`Animal ${line.id}`;
-     else if(line.kind==='pile'){const pile=g.items.find(i=>i.id===line.id),holder=pile&&'pawnId'in pile.owner?pile.owner.pawnId:undefined,owner=g.members.find(a=>a.id===holder)?.name;label=`${line.quantity} ${pile?.item??'bien'}${owner?` · porté par ${owner}`:''}`;}
+     else if(line.kind==='pile'){const pile=findCaravanPile619(g.items,line.id),holder=pile&&'pawnId'in pile.owner?pile.owner.pawnId:undefined,owner=g.members.find(a=>a.id===holder)?.name;label=`${line.quantity} ${pile?.item??'bien'}${owner?` · porté par ${owner}`:''}`;}
      else label=`Mobilier porté ${line.id}`;}
     li.textContent=label;list.append(li);
    }this.dialog.append(list);

@@ -1,4 +1,5 @@
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
+import {findCaravanPile619} from './caravan-corpse-contents-619.ts';
 import {isResistanceKindAt334} from './prisoner-resistance-334.ts';
 import {hasPartyMemoryField292} from './party-memories-292.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
@@ -80,7 +81,7 @@ export function validatePendingEncounterRecords261(root:Pick<CampaignState,'sche
  if(p.kind==='demand')for(const line of p.demands){
   if(line.kind==='human'){if(!g.members.some(a=>a.id===line.id))errors.push('Demanded human has left this caravan');}
   else if(line.kind==='animal'){if(!g.animalOwners?.members.some(a=>a.id===line.id))errors.push('Demanded animal has left this caravan');}
-  else if(line.kind==='pile'){if(!g.items.some(i=>i.id===line.id&&i.quantity>=line.quantity))errors.push('Demanded goods are no longer held');}
+  else if(line.kind==='pile'){if(!findCaravanPile619(g.items,line.id)||findCaravanPile619(g.items,line.id)!.quantity<line.quantity)errors.push('Demanded goods are no longer held');}
   else if(!g.packed?.some(i=>i.building.id===line.id))errors.push('Demanded packed original is absent');
  }
  // The existing accumulator is still registering later campaign owners here.

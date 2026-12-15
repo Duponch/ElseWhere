@@ -13,6 +13,7 @@ import {exchangeGroupPackedBalance256} from './group-packed-balance-256.ts';
 import {prepareCaravanCaptivity261,prepareCaravanAnimalCession261,type PreparedCaravanCession261} from './caravan-captivity-261.ts';
 import {prepareEncounterForeignWorld261} from './caravan-foreign-world-261.ts';
 import {recordCaravanInventoryEffect256} from './group-animal-food-256.ts';
+import {demandedInCorpse619} from './caravan-corpse-contents-619.ts';
 import {draftCaravanPersonLost261} from './caravan-person-lost-261.ts';
 import {notifyBillWorkerUnavailable283} from './bill-worker-owners-283.ts';
 import type {LostCampaignMemory} from './world-map-lost.ts';
@@ -39,6 +40,8 @@ export function prepareDemandPayment261(root:CampaignState,record:EncounterGroup
  let cession:PreparedCaravanCession261|undefined,inventory:ReturnType<typeof draftSplitInventory>,nextId=openingId,nextRng=openingRng;
  const removedItems:MaterialPile[]=[],removedPacks:NonNullable<AwayGroup['packed']>=[],updates:{original:MaterialPile;quantity:number}[]=[];
  const gone=new Set<number>(),cededIds=new Set<number>();
+ // Schema 619: things held by a carried corpse's dead person are destroyed in place (SplitOff(count).Destroy()): corpse -> remaining quantity by identity.
+ const corpseEdits=new Map<MaterialPile,Map<number,number>>();
  if(category==='human'||category==='animal'){
   for(const line of lines)cededIds.add(line.id);
   const human=category==='human'?g.members.find(p=>p.id===lines[0]!.id):undefined;
@@ -57,7 +60,13 @@ export function prepareDemandPayment261(root:CampaignState,record:EncounterGroup
  }else for(const line of lines){
   if(line.kind==='pile'){
    const p=g.items.find(p=>p.id===line.id);
-   if(!p||!Number.isSafeInteger(line.quantity)||line.quantity<1||line.quantity>p.quantity)return fail('Une quantité demandée n’est plus disponible.');
+   if(!p){
+    const inside=demandedInCorpse619(g.items,line.id);
+    if(!inside||!Number.isSafeInteger(line.quantity)||line.quantity<1||line.quantity>inside.item.quantity)return fail('Une quantité demandée n’est plus disponible.');
+    const edits=corpseEdits.get(inside.corpse)??new Map<number,number>();edits.set(line.id,inside.item.quantity-line.quantity);corpseEdits.set(inside.corpse,edits);
+    continue;
+   }
+   if(!Number.isSafeInteger(line.quantity)||line.quantity<1||line.quantity>p.quantity)return fail('Une quantité demandée n’est plus disponible.');
    removedItems.push({...p,quantity:line.quantity});
    if(line.quantity===p.quantity)gone.add(p.id);
    else {if(!Number.isSafeInteger(nextId+1))return fail('Le registre des fragments est plein.');nextId++;updates.push({original:p,quantity:p.quantity-line.quantity});}
@@ -83,7 +92,7 @@ export function prepareDemandPayment261(root:CampaignState,record:EncounterGroup
  const originalsCurrent=()=>sameOriginals(g.members,membersBefore)&&sameOriginals(g.items,itemsBefore)&&sameOriginals(g.packed??[],packsBefore)&&packsBefore.every((p,i)=>p.building===buildingsBefore[i])&&sameOriginals(g.animalOwners?.members??[],animalsBefore)&&sameOriginals(pending.people,foreignPeopleBefore)&&sameOriginals(pending.animals,foreignAnimalsBefore)&&sameOriginals(pending.items,foreignItemsBefore)&&sameOriginals(pending.packed,foreignPacksBefore)&&foreignPacksBefore.every((p,i)=>p.building===foreignBuildingsBefore[i]);
  // All write targets, including foreign publication, must still accept their
  // writes BEFORE foreign.commit performs the first ownership publication.
- const recipientsCurrent=()=>writable(root,'nextId')&&writable(root,'rng')&&writable(record,'state')&&Object.getOwnPropertyDescriptor(record,'pending261')?.configurable===true&&mutable(root.worldGroups!.events)&&mutable(root.worldPawns!.owners)&&writable(root.worldPawns!,'currentRate')&&(!lostMemories||writable(root.worldGroups!,'lostMemories'))&&updates.every(u=>writable(u.original,'quantity'))&&(!inventory||inventory.updates.every(u=>assignableChanges(u.original,u.next))&&inventory.packedUpdates.every(u=>writable(u.original,'owner')))&&foreignPeopleBefore.every(mutable)&&foreignAnimalsBefore.every(mutable)&&foreignItemsBefore.every(p=>!p.rot||writable(p,'rot'))&&(!cession||membersBefore.filter(p=>cededIds.has(p.id)).every(mutable));
+ const recipientsCurrent=()=>writable(root,'nextId')&&writable(root,'rng')&&writable(record,'state')&&Object.getOwnPropertyDescriptor(record,'pending261')?.configurable===true&&mutable(root.worldGroups!.events)&&mutable(root.worldPawns!.owners)&&writable(root.worldPawns!,'currentRate')&&(!lostMemories||writable(root.worldGroups!,'lostMemories'))&&updates.every(u=>writable(u.original,'quantity'))&&[...corpseEdits.keys()].every(c=>writable(c.humanCorpse!,'carried595'))&&(!inventory||inventory.updates.every(u=>assignableChanges(u.original,u.next))&&inventory.packedUpdates.every(u=>writable(u.original,'owner')))&&foreignPeopleBefore.every(mutable)&&foreignAnimalsBefore.every(mutable)&&foreignItemsBefore.every(p=>!p.rot||writable(p,'rot'))&&(!cession||membersBefore.filter(p=>cededIds.has(p.id)).every(mutable));
  const current=()=>!used&&root.tick===now&&root.nextId===openingId&&root.rng===openingRng&&root.worldGroups===registryBefore&&root.worldPawns===worldPawnsBefore&&registryBefore.groups===recordsBefore&&recordsBefore[recordSlotBefore]===record&&registryBefore.lostMemories===memoriesBefore&&record.state===openingState&&record.pending261===pending&&originalsCurrent()&&recipientsCurrent()&&JSON.stringify(record)===signature&&(!inventory||splitInventoryDraftCurrent(g.items,inventory,g.packed??[]))&&(!cession||cession.current())&&foreign.current();
  return {ok:true,current,commit(){
   if(!current())throw Error('Stale actual caravan demand payment');used=true;
@@ -91,6 +100,11 @@ export function prepareDemandPayment261(root:CampaignState,record:EncounterGroup
   // future source lookup or new validation occurs after this first publication.
   foreign.commit(cession);if(inventory)commitSplitInventory(inventory);
   for(const update of updates)markPileContentWrite379(update.original).quantity=update.quantity;
+  for(const [corpse,edits] of corpseEdits){
+   const carried=corpse.humanCorpse!.carried595!;
+   for(const item of carried.items){const left=edits.get(item.id);if(left!==undefined&&left>0)markPileContentWrite379(item).quantity=left;}
+   markPileContentWrite379(corpse.humanCorpse!).carried595={...carried,items:carried.items.filter(item=>edits.get(item.id)!==0)};
+  }
   const items=inventory?inventory.source:g.items.filter(p=>!gone.has(p.id)),packs=inventory?inventory.sourcePacked:(g.packed??[]).filter(p=>!removedPacks.includes(p));
   const next:AwayGroup={...g,members:g.members.filter(p=>!cededIds.has(p.id)),items,reorganization:history,...packs.length?{packed:packs}:{}};
   if(!packs.length)delete next.packed;
