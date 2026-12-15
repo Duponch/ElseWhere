@@ -184,6 +184,7 @@ const MODELS:Readonly<Partial<Record<Structure['kind'],NewModel>>>={
   'ship-sensors':{build:C.buildShipSensors},
   'ship-cryptosleep-casket':{build:R.buildCryptosleepCasket},
   // Ruins and impacts found on the map.
+  'snowman':{build:C.buildSnowman},
   'crater-small':{build:C.buildCrater(2)},
   'crater-medium':{build:C.buildCrater(3)},
   'crater-large':{build:C.buildCrater(5)},

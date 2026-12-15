@@ -11,7 +11,9 @@ export type RecreationActivity = 'skygaze' | 'horseshoes' | 'chess' | 'social-re
   /** Schema 366: JoyGiver_ViewArt, Meditative (the solitary kind). */
   | 'view-art' | 'use-telescope'
   /** Schema 618: JoyGiver_GoForWalk and JoyGiver_VisitGrave, Meditative (joy-outdoors-618.ts). */
-  | 'go-for-walk' | 'visit-grave';
+  | 'go-for-walk' | 'visit-grave'
+  /** Schema 623: JoyGiver_BuildSnowman, Meditative (snowman-623.ts). */
+  | 'build-snowman';
 export interface OrdinaryRecreationTask { activity: Exclude<RecreationActivity,'read'>; target: Cell; buildingId: number | null; seatId?: number; patientId?: number; partyStartedAtCore?:number; phase: 'travel' | 'active'; elapsed: number;
   /** Core WatchBuilding targetC: actual bed, with target the sleeping slot. */
   televisionBedId446?:number;
@@ -22,7 +24,9 @@ export interface OrdinaryRecreationTask { activity: Exclude<RecreationActivity,'
   walk618?:import('./joy-outdoors-618.ts').Walk618;
   /** Schema 618, visit-grave only, from the moment the visitor stands by the grave: the gain factor of the visit
    * (RoomStatDef GraveVisitingJoyGainFactor of its room times the grave's JoyGainFactor), read once. */
-  graveFactor618?:number }
+  graveFactor618?:number;
+  /** Schema 623, build-snowman only: the cell the snowman is raised on and the work left once the builder stands by it. */
+  snowman623?:import('./snowman-623.ts').SnowmanWork623 }
 export type RecreationTask=OrdinaryRecreationTask|ReadingTask295;
 export interface RecreationNeed { level: number; tolerance: Record<typeof RECREATION_KINDS[number], number>&Partial<Record<OptionalRecreationKind,number>>; bored: Record<typeof RECREATION_KINDS[number], boolean>&Partial<Record<OptionalRecreationKind,boolean>>; task: RecreationTask | null }
 export const RECREATION_DURATION = 400;

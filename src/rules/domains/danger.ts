@@ -22,7 +22,7 @@ import { LONGSWORD_DEFINITIONS_270 } from '../../sim/longsword-content-270.ts';
 import { APPAREL_MATERIAL_DEFINITIONS } from '../../sim/apparel-definitions.ts';
 import { WEATHER } from '../../sim/weather-definitions.ts';
 import { CLIMATE_DEFINITIONS } from '../../sim/site-climate.ts';
-import { FIRE_COMPLEX_CORE, FIRE_MAX_SIZE, FIRE_MIN_SIZE, fireSpreadInterval } from '../../sim/fire-rules.ts';
+import { FIRE_COMPLEX_CORE, FIRE_MAX_SIZE, FIRE_MIN_SIZE, FIREFIGHT_ORDER_LIMIT_CORE, fireSpreadInterval } from '../../sim/fire-rules.ts';
 import { COLD_SNAP_MAX_OFFSET, COLD_SNAP_COOLDOWN } from '../../sim/cold-snap.ts';
 import { VOLCANIC_WINTER_TEMPERATURE310 } from '../../sim/volcanic-winter-state-310.ts';
 import { TOXIC_FALLOUT_COOLDOWN_DAYS294, TOXIC_FALLOUT_FIRST_DAY294 } from '../../sim/toxic-fallout-state-294.ts';
@@ -352,6 +352,14 @@ export const CLIMATE_DOMAIN: RuleDomain = {
         code('fastest', 'Propagation la plus rapide', fireSpreadInterval(FIRE_MAX_SIZE), sim('fire-rules.ts', 'fireSpreadInterval')),
       ],
       fidelity: 'core', notes: ['docs/development/fires.md', 'docs/gameplay/firefoam-v469.md'], related: ['energie.court-circuit'],
+    }),
+    rule(W, {
+      id: 'feu-ordre', title: 'Ordre d’éteindre les feux',
+      text: 'Un colon à qui l’on désigne un feu l’éteint même hors de la zone domestique et sans priorité de lutte contre le feu. Quand ce feu est éteint, il passe au feu le plus proche (distance au carré) que personne d’autre n’est déjà en train de combattre, jusqu’à ce que {limit} tics du jeu de base de combat soient écoulés ; un feu qu’il ne peut pas atteindre met fin à l’ordre.',
+      values: [code('limit', 'Durée maximale de l’ordre (tics du jeu de base)', FIREFIGHT_ORDER_LIMIT_CORE, sim('fire-rules.ts', 'FIREFIGHT_ORDER_LIMIT_CORE'))],
+      sources: [sim('firefighting.ts', 'processFirefighting')],
+      fidelity: 'adaptation', fidelityNote: 'Le jeu de base met en file tous les feux autour de la case cliquée ; ici le colon cherche le suivant le plus proche quand le feu en cours s’éteint.',
+      notes: ['docs/development/travaux-audit-623-20261215.md'], related: ['feu'],
     }),
     rule(W, {
       id: 'retombees', title: 'Retombées toxiques',

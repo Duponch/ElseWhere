@@ -170,7 +170,7 @@ export function damagePile(world:World,pile:MaterialPile,amount:number,cause:'fi
 import {preparePodRetirement409} from './transport-pods-409.ts';
 import {podLauncherPort409} from './transport-pod-content-409.ts';
 
-export type StructureDamageCause='fire'|'melee'|'bullet'|'bomb'|'roof'|'roof-thick';
+export type StructureDamageCause='fire'|'melee'|'bullet'|'bomb'|'roof'|'roof-thick'|'rot';
 export interface StructureDamageContext {core:number;rawAmount:number;instigatorKey?:BombInstigatorKey;detonate?:true;firefoamDetonate290?:true}
 export function damageStructure(world:World,s:Structure,amount:number,cause:StructureDamageCause='fire',rng=world.rng,external?:StructureDamageContext):boolean {
   if(isCrater439(s.kind))return false;

@@ -7,6 +7,8 @@ export const FIRE_COMPLEX_CORE=150;
 export const FIRE_MIN_SIZE=.1;
 export const FIRE_MAX_SIZE=1.75;
 export const FIREFIGHT_COOLDOWN_CORE=66;
+/** JobDriver_ExtinguishFiresNearby.maxDurationTicks (600 seconds): the longest an order on a fire lasts. */
+export const FIREFIGHT_ORDER_LIMIT_CORE=36000;
 export interface FireRecord extends Cell {
   id:number;size:number;bornCore:number;nextPulseCore:number;complexCore:number;spreadCore:number;
   attachedPawnId?:number;attachedAnimalId?:number;

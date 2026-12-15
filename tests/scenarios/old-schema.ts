@@ -399,6 +399,14 @@ function strip(value:unknown,version:number):void {
     joy!.task=null;p.path=[];p.state='idle';
   }
   if(version<618&&o.history407&&Array.isArray((o.history407 as {tales?:unknown}).tales)){const history=o.history407 as {tales:{def?:unknown}[]};history.tales=history.tales.filter(t=>t?.def!=='VisitedGrave');}
+  // Schema 623 (snowman-623): a snowman builder under way, the snowmen and the BuiltSnowman tales.
+  if(version<623&&Array.isArray(o.pawns))for(const p of o.pawns as Record<string,unknown>[]){
+    const joy=p?.recreation as {task?:{activity?:unknown}|null}|undefined;
+    if(joy?.task?.activity!=='build-snowman')continue;
+    joy.task=null;p.path=[];p.state='idle';
+  }
+  if(version<623&&Array.isArray(o.structures))o.structures=(o.structures as {kind?:unknown}[]).filter(s=>s?.kind!=='snowman');
+  if(version<623&&o.history407&&Array.isArray((o.history407 as {tales?:unknown}).tales)){const history=o.history407 as {tales:{def?:unknown}[]};history.tales=history.tales.filter(t=>t?.def!=='BuiltSnowman');}
   // Schema 620 (thoughts-audit-620): PyroUsed and the divorce, honeymoon and refused-proposal memories.
   if(version<620&&Array.isArray(o.roomMemories)){o.roomMemories=(o.roomMemories as {kind?:unknown}[]).filter(m=>m?.kind!=='pyro-used');if(!(o.roomMemories as unknown[]).length)delete o.roomMemories;}
   if(version<620&&Array.isArray(o.romanceMemories)){

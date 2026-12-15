@@ -66,6 +66,7 @@ export function groundObjectBeauty(object:BeautyObject):number {return object.vi
 const POWER_BEAUTY311:Readonly<Record<string,number>>=Object.freeze({'wind-turbine':-12,battery:-15,'wood-generator':-20,'power-conduit':-2,'waterproof-conduit':-2,'hidden-conduit':0,'power-switch':-2});
 export function structureBeauty(structure:BeautyStructure,version:number=SCHEMA_VERSION):number {
   if(isCrater439(structure.kind))return -20;
+  if(structure.kind==='snowman')return 4; // Schema 623: ThingDef Snowman, Beauty 4.
   const v311=Number(version)>=311;
   if(v311&&Object.hasOwn(POWER_BEAUTY311,structure.kind))return POWER_BEAUTY311[structure.kind]!;
   if(structure.kind==='firefoam-popper')return -8;

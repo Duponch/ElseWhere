@@ -18,6 +18,7 @@ import {changeTrainedAnimalsRelease415} from './animal-defense-415.ts';
 import {applyRocketSwarm414,processRocketOperator415,rocketOperators415,stopOperatingRockets415} from './rocket-swarm-414.ts';
 import {watermillPlacementReason414} from './watermill-414.ts';
 import {advanceMoisturePumps413} from './moisture-pump-413.ts';
+import {advanceSnowmen623} from './snowman-623.ts';
 import {isWallAttachment} from './wall-torch-413.ts';
 import {processPolicyDrug395} from './drug-intake-395.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
@@ -1591,6 +1592,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     if(beforeWeather!==world.structures)thermal=reconcileTemperature(world);
     advancePower(world);
     if(world.schemaVersion>=413&&world.tick%25===0)advanceMoisturePumps413(world);
+    if(world.schemaVersion>=623)advanceSnowmen623(world);
     advanceHydroponics(world);advanceOrbital(world);
     advanceCropBlight(world);
     if(!world.worldMaps&&!isSecondaryContext(world)&&!world.secondarySite)advanceWorldIncidents(world);

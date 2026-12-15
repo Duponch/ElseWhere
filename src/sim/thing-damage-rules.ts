@@ -78,6 +78,8 @@ const BUILDINGS:Readonly<Record<string,readonly [number,number,boolean]>>={
   'nutrient-paste-dispenser':[350,.5,true],
   hopper:[100,.5,true],
   'orbital-beacon':[75,.5,false],
+  // Schema 623 Snowman: MaxHitPoints 50, no Flammability, no cost to give back.
+  snowman:[50,0,false],
   'comms-console':[250,.6,true],
   'deep-drill':[300,.5,true],
   'long-range-scanner':[250,.5,false],

@@ -15,6 +15,7 @@ import { opinionOf } from './social-state.ts';
 import {isJoyTableActivity354,isJoyTablesSchema354,JOY_TABLE_BY_ACTIVITY_354} from './joy-tables-354.ts';
 import {availableJoyTables354,billiardsGameOver354,billiardsShotOver354,joyTableActiveTick354,joyTableCandidates354,joyTableCapable354,nextBilliardsCell354} from './joy-table-recreation-354.ts';
 import {chooseViewArt366,enjoyableOutsideNow366,isViewArtSchema366,VIEW_ART_BASE_CHANCE_366,viewArtCandidates366,viewArtCapable366,viewArtGainFactor366} from './view-art-366.ts';
+import {SNOWMAN_623,advanceSnowmanWork623,appendSnowmanTale623,isSnowman623,planSnowman623,snowmanAllowed623,snowmanCapable623,snowmanClaims623,spawnSnowman623} from './snowman-623.ts';
 import {GO_FOR_WALK_618,SKYGAZE_618,VISIT_GRAVE_618,appendGraveVisitTale618,graveGainFactor618,graveVisitCandidates618,graveWeight618,isJoyOutdoors618,planWalk618,processWalk618,willSoonHaveBasicNeed618} from './joy-outdoors-618.ts';
 import {auroraActive305} from './misc-incidents-305.ts';
 import {weatherRainRate} from './weather.ts';
@@ -51,7 +52,7 @@ import {televisionBedRest446} from './television-bed-state-446.ts';
 import {patientWork} from './patient-rest.ts';
 import {televisionBedPlace446} from './bed-television-446.ts';
 
-const labels: Record<RecreationActivity,string> = {'go-for-walk':'se promener','visit-grave':'se recueillir sur une tombe','use-telescope':'observer au télescope',horseshoes: 'jouer aux fers à cheval', skygaze: 'observer le ciel', chess:'jouer aux échecs','social-relax':'se détendre ensemble','visit-sick':'rendre visite à un malade','watch-television':'regarder la télévision',party:'participer à la fête',read:'lire un roman',hoopstone:JOY_TABLE_BY_ACTIVITY_354.hoopstone.activityLabel,billiards:JOY_TABLE_BY_ACTIVITY_354.billiards.activityLabel,'game-of-ur':JOY_TABLE_BY_ACTIVITY_354['game-of-ur'].activityLabel,poker:JOY_TABLE_BY_ACTIVITY_354.poker.activityLabel,'view-art':'admirer une œuvre d’art'};
+const labels: Record<RecreationActivity,string> = {'go-for-walk':'se promener','visit-grave':'se recueillir sur une tombe','use-telescope':'observer au télescope',horseshoes: 'jouer aux fers à cheval', skygaze: 'observer le ciel', chess:'jouer aux échecs','social-relax':'se détendre ensemble','visit-sick':'rendre visite à un malade','watch-television':'regarder la télévision',party:'participer à la fête',read:'lire un roman',hoopstone:JOY_TABLE_BY_ACTIVITY_354.hoopstone.activityLabel,billiards:JOY_TABLE_BY_ACTIVITY_354.billiards.activityLabel,'game-of-ur':JOY_TABLE_BY_ACTIVITY_354['game-of-ur'].activityLabel,poker:JOY_TABLE_BY_ACTIVITY_354.poker.activityLabel,'view-art':'admirer une œuvre d’art','build-snowman':'construire un bonhomme de neige'};
 const urgentDoctorCall=(world:World,pawn:Pawn):boolean=>urgentWorkEnabled(pawn,'doctor',world)&&world.pawns.some(p=>p!==pawn&&allowedAreaAllows(world,pawn,p)&&lyingPatient(p)&&urgentTreatment(p));
 
 /** Restore an ongoing care job at the same occupied bed, including after a
@@ -72,7 +73,9 @@ function resumeCareAfterTelevision447(world:World,pawn:Pawn,context:NeedContext)
  * time, JobDriver_Skygaze once the pawn lies down. Looked at every ten local ticks. */
 function outdoorsLost618(world:World,pawn:Pawn,task:RecreationTask):boolean {
   if(task.activity==='read')return false;
-  if(task.activity!=='go-for-walk'&&!(task.activity==='skygaze'&&task.phase==='active'))return false;
+  // JobDriver_BuildSnowman fails its work toil (not its walk) the same way.
+  if(task.activity==='build-snowman'&&task.phase!=='active')return false;
+  if(task.activity!=='go-for-walk'&&task.activity!=='build-snowman'&&!(task.activity==='skygaze'&&task.phase==='active'))return false;
   return (world.tick+pawn.id)%10===0&&!enjoyableOutsideNow366(world,pawn);
 }
 /** Search shares the existing bounded navigation budget. No gain in transit,
@@ -123,6 +126,14 @@ export function processRecreation(world: World, pawn: Pawn, context: NeedContext
       if(task.activity==='visit-grave')task.graveFactor618=graveGainFactor618(world,pawn,structureById(world,task.buildingId));
       if(!between)context.event(`${pawn.name} commence à ${labels[task.activity]}.`);
       if(task.activity==='billiards')task.since354??=world.tick;
+    }
+    if(task.activity==='build-snowman'){
+      // JobDriver_BuildSnowman.tickAction: the work first; on the tick it is done the snowman stands and no joy is paid.
+      pawn.state='recreating';task.elapsed++;
+      const done=advanceSnowmanWork623(world,pawn,task,context.recreationGlow?.())==='done';
+      if(done)spawnSnowman623(world,task.snowman623!);else gainRecreation(joy,'solitary',RECREATION_GAIN);
+      if(done||joy.level>99.99){context.event(`${pawn.name} termine son loisir : ${labels[task.activity]}.`);appendSnowmanTale623(world,pawn);context.release();}
+      return true;
     }
     const joyTable=isJoyTableActivity354(task.activity);
     pawn.state='recreating';gainRecreation(joy,recreationKind(task.activity),RECREATION_GAIN*(task.activity==='watch-television'?televisionGain(television?.kind):task.activity==='use-telescope'?TELESCOPE_396.gainFactor:joyTable?joyTableActiveTick354(world,pawn,task as OrdinaryRecreationTask):task.activity==='view-art'?viewArtGainFactor366(world,structureById(world,task.buildingId)):task.activity==='visit-grave'?task.graveFactor618??1:task.activity==='skygaze'&&auroraActive305(world)?SKYGAZE_618.auroraGain:1));
@@ -196,12 +207,18 @@ export function offerRecreation300(world:World,pawn:Pawn,context:NeedContext,aft
   // Like Core, both stay in the draw and fail at their TryGiveJob.
   const order:RecreationActivity[]=[...joyTables354?['skygaze','view-art','horseshoes','hoopstone','billiards','game-of-ur','chess','poker','social-relax','visit-sick','watch-television'] as const:['skygaze','view-art','horseshoes','chess','social-relax','visit-sick','watch-television'] as const];
   if(isJoyOutdoors618(world.schemaVersion))order.splice(1,0,'go-for-walk','visit-grave');
+  // Schema 623: BuildSnowman follows ViewArt in JoyGiverDef order and, like Core, stays in the draw (it fails at its TryGiveJob).
+  if(isSnowman623(world.schemaVersion))order.splice(order.indexOf('view-art')+1,0,'build-snowman');
   // JoyGiver.CanBeGivenTo: Skygaze needs Sight and a pawn that prefers the outdoors (no Indoors need, the undergrounder's).
   const skygazeCapable=viewArtCapable366(pawn)&&!pawn.traits?.includes('undergrounder');
   let outside618:boolean|undefined;const enjoyable618=()=>outside618??=enjoyableOutsideNow366(world,pawn);
   for(const activity of order) {
     if(activity==='go-for-walk'||activity==='visit-grave'){
       if(!joy.bored.solitary)choices.push({activity,weight:(activity==='go-for-walk'?GO_FOR_WALK_618.baseChance:VISIT_GRAVE_618.baseChance)*Math.max(.001,(1-(joy.tolerance.solitary??0)/100)**5)});
+      continue;
+    }
+    if(activity==='build-snowman'){
+      if(!joy.bored.solitary&&snowmanCapable623(pawn))choices.push({activity,weight:SNOWMAN_623.baseChance*Math.max(.001,(1-(joy.tolerance.solitary??0)/100)**5)});
       continue;
     }
     if(activity==='view-art'){
@@ -252,6 +269,15 @@ export function offerRecreation300(world:World,pawn:Pawn,context:NeedContext,aft
       if(!enjoyable618()||willSoonHaveBasicNeed618(pawn))continue;
       const decision=readSpace(),policy=captureAllowedArea(world,pawn);
       const planned=planWalk618(world,pawn,{standable:cell=>standableRecreationCell(world,cell,decision),sight:(a,b)=>clearThrow(world,a,b,decision),allowed:cell=>allowedAreaAllows(world,pawn,cell,policy),random:()=>recreationRandom(world),search:goals=>context.search(goals)});
+      if(planned==='pending')return 'pending';
+      if(!planned)continue;
+      joy.task=planned.task;pawn.path=planned.path;pawn.state='moving';pawn.planCooldown=0;return 'admitted';
+    }
+    if(activity==='build-snowman'){
+      // JoyGiver_BuildSnowman.TryGiveJob: Construction work allowed, the outdoors enjoyable, 200 of snow on the map.
+      if(!snowmanAllowed623(pawn)||!enjoyable618())continue;
+      const decision=readSpace(),policy=captureAllowedArea(world,pawn);
+      const planned=planSnowman623(world,pawn,{standable:cell=>standableRecreationCell(world,cell,decision),allowed:cell=>allowedAreaAllows(world,pawn,cell,policy),occupied:decision.objects,reserved,claimed:snowmanClaims623(world,pawn.id),random:()=>recreationRandom(world),search:goals=>context.search(goals)});
       if(planned==='pending')return 'pending';
       if(!planned)continue;
       joy.task=planned.task;pawn.path=planned.path;pawn.state='moving';pawn.planCooldown=0;return 'admitted';

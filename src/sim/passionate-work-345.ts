@@ -51,6 +51,9 @@ export function activeSkill345(world:World,pawn:Pawn):BackgroundSkillId|undefine
   if(shot&&shot.auto?.kind!=='draft'&&(!shot.hunt||pawn.shooting!.stance))return 'shooting';
   const blow=pawn.melee?.order;
   if(blow&&blow.auto!=='draft')return 'melee';
+  // Schema 623: the work toil of JobDriver_BuildSnowman has Construction as its active skill.
+  const joyTask=pawn.recreation?.task;
+  if(joyTask?.activity==='build-snowman'&&joyTask.phase==='active'&&pawn.state==='recreating')return 'construction';
   if(pawn.state!=='working'||pawn.haul)return;
   const cooking=pawn.cooking;
   if(cooking)return cooking.phase==='work'?productionRecipeSkill283(taskRecipe(cooking))??undefined:undefined;

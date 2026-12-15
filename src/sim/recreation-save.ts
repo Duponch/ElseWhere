@@ -13,6 +13,7 @@ import { isViewArtSchema366 } from './view-art-366.ts';
 import { isSculptureKind } from './furniture-stats.ts';
 import {telescopeSpot396} from './telescope-396.ts';
 import {GO_FOR_WALK_618,isJoyOutdoors618} from './joy-outdoors-618.ts';
+import {SNOWMAN_623,isSnowman623} from './snowman-623.ts';
 import {isBurialContainer256} from './ancient-monument-runtime-256.ts';
 import type { World } from './types.ts';
 
@@ -59,7 +60,7 @@ export function validateRecreationRecordShape(pawn:Record<string,unknown>,versio
  * rechecked before the next action, so an obstructed route is not a corrupt save. */
 export function validateRecreation(world: World, version: number): string[] {
   if(version<15)return [];
-  const errors:string[]=[], users=new Map<number,number>(), claimedChessSeats=new Set<number>(),claimedServiceCells=new Set<number>(),claimedPatients=new Set<number>();
+  const errors:string[]=[], users=new Map<number,number>(), claimedChessSeats=new Set<number>(),claimedServiceCells=new Set<number>(),claimedPatients=new Set<number>(),claimedSnowmen=new Set<number>();
   for(const pawn of world.pawns) {
     const joy:unknown=pawn.recreation;
     const needErrors=recreationNeedErrors(joy,version);errors.push(...needErrors);
@@ -76,9 +77,9 @@ export function validateRecreation(world: World, version: number): string[] {
       }
       continue;
     }
-    if(!record(task)||Object.keys(task).some(k=>!['activity','target','buildingId','seatId','patientId','phase','elapsed','partyStartedAtCore',...(version>=446&&task.activity==='watch-television'?['televisionBedId446']:[]),...(version>=354&&task.activity==='billiards'?['shot354','since354']:[]),...(isJoyOutdoors618(version)&&task.activity==='go-for-walk'?['walk618']:[]),...(isJoyOutdoors618(version)&&task.activity==='visit-grave'?['graveFactor618']:[])].includes(k))
-      ||!['skygaze','horseshoes',...(version>=122?['chess']:[]),...(version>=124?['social-relax','visit-sick']:[]),...(version>=190?['watch-television']:[]),...(version>=396?['use-telescope']:[]),...(version>=354?JOY_TABLE_ACTIVITIES_354:[]),...(isViewArtSchema366(version)?['view-art']:[]),...(isJoyOutdoors618(version)?['go-for-walk','visit-grave']:[]),...((version===292||(version===293||version===294||(version===295||(version===296||isCorePhysicalSchema297(version)))))?['party']:[])].includes(task.activity as string)||!['travel','active'].includes(task.phase as string)
-      ||!Number.isInteger(task.elapsed)||(task.elapsed as number)<0||(task.elapsed as number)>=(task.activity==='party'?1502:task.activity==='visit-sick'?VISIT_SICK_DURATION:task.activity==='go-for-walk'?GO_FOR_WALK_618.duration:RECREATION_DURATION)
+    if(!record(task)||Object.keys(task).some(k=>!['activity','target','buildingId','seatId','patientId','phase','elapsed','partyStartedAtCore',...(version>=446&&task.activity==='watch-television'?['televisionBedId446']:[]),...(version>=354&&task.activity==='billiards'?['shot354','since354']:[]),...(isJoyOutdoors618(version)&&task.activity==='go-for-walk'?['walk618']:[]),...(isJoyOutdoors618(version)&&task.activity==='visit-grave'?['graveFactor618']:[]),...(isSnowman623(version)&&task.activity==='build-snowman'?['snowman623']:[])].includes(k))
+      ||!['skygaze','horseshoes',...(version>=122?['chess']:[]),...(version>=124?['social-relax','visit-sick']:[]),...(version>=190?['watch-television']:[]),...(version>=396?['use-telescope']:[]),...(version>=354?JOY_TABLE_ACTIVITIES_354:[]),...(isViewArtSchema366(version)?['view-art']:[]),...(isJoyOutdoors618(version)?['go-for-walk','visit-grave']:[]),...(isSnowman623(version)?['build-snowman']:[]),...((version===292||(version===293||version===294||(version===295||(version===296||isCorePhysicalSchema297(version)))))?['party']:[])].includes(task.activity as string)||!['travel','active'].includes(task.phase as string)
+      ||!Number.isInteger(task.elapsed)||(task.elapsed as number)<0||(task.elapsed as number)>=(task.activity==='party'?1502:task.activity==='visit-sick'?VISIT_SICK_DURATION:task.activity==='go-for-walk'?GO_FOR_WALK_618.duration:task.activity==='build-snowman'?SNOWMAN_623.maxElapsed:RECREATION_DURATION)
       ||!record(task.target)||!Number.isInteger(task.target.x)||!Number.isInteger(task.target.z)
       ||(task.target.x as number)<0||(task.target.z as number)<0||(task.target.x as number)>=world.width||(task.target.z as number)>=world.height) {errors.push('Invalid recreation activity.');continue;}
     if(!validPartyTask292(task,version,world.tick,world.width,world.height))errors.push('Invalid or future Party token.');
@@ -124,6 +125,16 @@ export function validateRecreation(world: World, version: number): string[] {
         ||Number(walk.since)<0||Number(walk.last)<Number(walk.since)||Number(walk.last)>world.tick||world.tick-Number(walk.since)>GO_FOR_WALK_618.duration+200
         ||task.elapsed!==Math.min(GO_FOR_WALK_618.duration-1,Number(walk.last)-Number(walk.since))
         ||!cells||cells.length>9||!cells.every(c=>record(c)&&Object.keys(c).length===2&&Number.isInteger(c.x)&&Number.isInteger(c.z)&&Number(c.x)>=0&&Number(c.z)>=0&&Number(c.x)<world.width&&Number(c.z)<world.height))errors.push('Invalid walk record.');
+    } else if(isSnowman623(version)&&task.activity==='build-snowman') {
+      // Schema 623: the builder stands on a cell touching the snowman's; the work left (Core ticks) exists once it works, and one builder per cell.
+      const site=task.snowman623,left=record(site)?site.left:undefined;
+      const sx=record(site)?Number(site.x):NaN,sz=record(site)?Number(site.z):NaN;
+      if(task.buildingId!==null||task.seatId!==undefined||task.patientId!==undefined)errors.push('Invalid snowman claim.');
+      else if(!record(site)||!Object.keys(site).every(k=>['x','z','left'].includes(k))||!Number.isInteger(site.x)||!Number.isInteger(site.z)||sx<0||sz<0||sx>=world.width||sz>=world.height
+        ||Math.max(Math.abs(sx-Number(task.target.x)),Math.abs(sz-Number(task.target.z)))!==1
+        ||(task.phase==='active')!==(left!==undefined)||left!==undefined&&(typeof left!=='number'||!Number.isFinite(left)||left<=0||left>SNOWMAN_623.workCore)
+        ||task.phase==='active'&&Number(task.elapsed)<1)errors.push('Invalid snowman site or work.');
+      else{const key=sz*world.width+sx;if(claimedSnowmen.has(key))errors.push('Duplicate snowman site.');claimedSnowmen.add(key);}
     } else if(isJoyOutdoors618(version)&&task.activity==='visit-grave') {
       // Schema 618: one visitor per grave, on a cell next to it, never seated. The gain factor of the visit is read once, on arrival.
       const grave=world.structures.find(s=>s.id===task.buildingId&&isBurialContainer256(s.kind,version));

@@ -386,6 +386,18 @@ export function buildCrater(size:number):(b:ModelBuilder)=>void {
     }
   };
 }
+/** Snowman (1x1, schema 623): three packed snowballs, a carrot nose, two lumps
+ * of coal for eyes, a row of coal buttons and two twig arms. */
+export function buildSnowman(b:ModelBuilder):void {
+  const SNOW = 0xf3f8fb, SHADE = 0xe3ecf2, COAL = 0x2d2f33, CARROT = 0xe8892f, TWIG = 0x6b4a2e;
+  b.ico(0.36, 1, SNOW, { pos: [0, 0.31, 0] });
+  b.ico(0.26, 1, SHADE, { pos: [0, 0.78, 0] });
+  b.ico(0.19, 1, SNOW, { pos: [0, 1.15, 0] });
+  b.cone(0.045, 0.22, 6, CARROT, { pos: [0, 1.15, 0.27], rot: [Math.PI / 2, 0, 0] });
+  for (const sx of [-0.07, 0.07]) b.oct(0.030, COAL, { pos: [sx, 1.23, 0.175] });
+  for (const y of [0.88, 0.74, 0.60]) b.oct(0.032, COAL, { pos: [0, y, 0.25] });
+  for (const sx of [-1, 1]) b.cyl(0.015, 0.015, 0.46, 5, TWIG, { pos: [sx * 0.36, 0.86, 0], rot: [0, 0, sx * 1.05] });
+}
 /** Ship chunk (2×2): torn plasteel plates of the reference ship, a broken
  * gold-edged beam and loose cable. */
 export function buildShipChunk(b:ModelBuilder):void {

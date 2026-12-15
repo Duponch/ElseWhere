@@ -13,6 +13,7 @@ import { COLONY_EXPECTATIONS } from '../../sim/expectations.ts';
 import { JOY_TABLES_354 } from '../../sim/joy-tables-354.ts';
 import { BASIC_NEED_SOON_618, GO_FOR_WALK_618, GRAVE_ROOM_CURVE_618, GRAVE_WEIGHT_618, SKYGAZE_618, VISIT_GRAVE_618, WALK_PATH_618 } from '../../sim/joy-outdoors-618.ts';
 import { joyQualityFactor366 } from '../../sim/view-art-366.ts';
+import { SNOWMAN_623 } from '../../sim/snowman-623.ts';
 import { HUMAN_COMFY_MAX_343, HUMAN_COMFY_MIN_343 } from '../../sim/first-days-memories-343.ts';
 import { ROOM_SIZE_INITIAL_345 } from '../../sim/room-size-need-345.ts';
 import { MOOD_BASE, MOOD_FALL_PER_HOUR, MOOD_RISE_PER_HOUR, MOOD_THOUGHTS_FOR_RULES } from '../../sim/mood.ts';
@@ -226,6 +227,24 @@ export const NEEDS_DOMAIN: RuleDomain = {
       notes: ['docs/development/loisirs-etats-mentaux-618-20261215.md', 'docs/gameplay/joy-tables-v354.md'], related: ['loisirs', 'attentes'],
     }),
     rule(N, {
+    rule(N, {
+      id: 'bonhomme-de-neige', title: 'Bonhomme de neige',
+      text: 'Quand la neige couvre assez la carte (au moins {totalDepth} de profondeur cumulée, toutes cases confondues), un colon qui s’ennuie et qui peut manipuler et construire peut se mettre à faire un bonhomme de neige (loisir méditatif, poids de base {chance}), à condition que l’extérieur soit agréable (ni pluie, ni retombées toxiques, température dans la plage de confort). Il choisit une case à découvert d’au moins {cellDepth} de neige, hors brouillard, sans bâtiment, dont les neuf cases (elle comprise) sont libres, libres de réservation et de zone interdite, et à plus de {spacing} cases de tout autre bonhomme de neige ; il se place contre elle, puis travaille {work} de travail à la vitesse de construction × {speed} par tic de Core (lumière, inspiration et traits compris) : son loisir monte à chaque tic de travail sauf le dernier, la passion pour la construction compte (« Passion pour son travail »), et le travail cesse dès que l’extérieur cesse d’être agréable. Le bonhomme (un bâtiment qu’on traverse, {hp} points de vie, beauté {beauty} pour la pièce) se dresse à la fin du travail et le récit « a construit un bonhomme de neige » est noté, aussi quand le loisir est plein avant. Au-dessus du point de gel, il fond : toutes les {rare} tics de Core, la chaleur lui fait perdre des points de pourriture (température × {melt} ÷ dix, arrondis au hasard), jusqu’à sa disparition.',
+      values: [
+        code('chance', 'Poids de base du loisir', SNOWMAN_623.baseChance, sim('snowman-623.ts', 'SNOWMAN_623')),
+        code('totalDepth', 'Neige cumulée minimale sur la carte', SNOWMAN_623.minTotalDepth, sim('snowman-623.ts', 'SNOWMAN_623'), 'profondeur'),
+        code('cellDepth', 'Neige minimale sous le bonhomme', SNOWMAN_623.minCellDepth, sim('snowman-623.ts', 'SNOWMAN_623'), 'profondeur'),
+        code('spacing', 'Distance minimale entre deux bonshommes', SNOWMAN_623.spacing, sim('snowman-623.ts', 'SNOWMAN_623'), 'cases'),
+        code('work', 'Travail à fournir', SNOWMAN_623.workCore, sim('snowman-623.ts', 'SNOWMAN_623'), 'points de travail'),
+        code('speed', 'Multiplicateur de la vitesse de construction', SNOWMAN_623.speedFactor, sim('snowman-623.ts', 'SNOWMAN_623'), 'fois'),
+        code('hp', 'Points de vie du bonhomme', SNOWMAN_623.maxHitPoints, sim('snowman-623.ts', 'SNOWMAN_623'), 'points'),
+        code('beauty', 'Beauté du bonhomme', SNOWMAN_623.beauty, sim('snowman-623.ts', 'SNOWMAN_623')),
+        code('melt', 'Fonte par tour pour dix degrés', SNOWMAN_623.meltPerTenDegrees, sim('snowman-623.ts', 'SNOWMAN_623'), 'points'),
+        code('rare', 'Intervalle de la fonte', SNOWMAN_623.rareInterval * 10, sim('snowman-623.ts', 'SNOWMAN_623'), 'tics de Core'),
+      ],
+      fidelity: 'core', fidelityNote: 'La case vient d’un bloc de douze cases voisin du colon (cinq cases tirées par bloc, trois cercles de blocs au plus) plutôt que de la région la plus proche ; le bonhomme se dresse comme n’importe quel bâtiment sans pièce de rechange ; la destruction le traite comme les autres bâtiments (ruines). La colonie peut démonter un bonhomme de neige comme n’importe quel bâtiment, sans rien récupérer.',
+      notes: ['docs/development/travaux-audit-623-20261215.md', 'docs/gameplay/joy-tables-v354.md'], related: ['loisirs', 'loisirs-dehors'],
+    }),
       id: 'attentes', title: 'Attentes de la colonie',
       text: 'Le patrimoine de la colonie fixe ses attentes : une pensée d’humeur et la vitesse à laquelle la tolérance aux loisirs retombe. Plus la colonie est riche, plus les attentes sont hautes.',
       tables: [table('attentes', 'Paliers d’attentes', ['Attentes', 'Humeur', 'Baisse de tolérance par jour', 'Genres de loisirs requis', 'Patrimoine dès'],

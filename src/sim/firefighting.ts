@@ -17,7 +17,7 @@ import { inHome } from './repairs.ts';
 import { isRoomDoor } from './door-rules.ts';
 import { structureAnchors,structureById } from './structure-navigation.ts';
 import { extinguishFire } from './fire.ts';
-import { firePosition,ensureFireState,fireRandom,FIREFIGHT_COOLDOWN_CORE,type FireRecord } from './fire-rules.ts';
+import { firePosition,ensureFireState,fireRandom,FIREFIGHT_COOLDOWN_CORE,FIREFIGHT_ORDER_LIMIT_CORE,type FireRecord } from './fire-rules.ts';
 import type { NeedContext } from './needs.ts';
 import type { Cell,Pawn,World } from './types.ts';
 const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
@@ -84,6 +84,14 @@ function currentPriority(w:World,p:Pawn):number|null {
   const work=job?workType(job):p.deepWork?(p.deepWork.kind==='drill'?'mine':'research'):p.research?'research':p.cooking?taskWork(p.cooking,structureById(w,p.cooking.stationId)):p.haul?haulingWork(p.haul.destination):p.ward?'warden':p.tend||p.feed||p.rescue?'doctor':p.hunting?'hunt':p.need?.kind==='sleep'&&p.need.medical==='patient'?'patient':null;
   return work?workPriority(p,work):null;
 }
+/** JobDriver_ExtinguishFiresNearby (the order given on a fire): once its fire is out, the ordered pawn goes on to the
+ * closest other fire (squared distance, none that another firefighter already fights) until the 600 seconds of its
+ * beating are spent. The approach then looks for a way there; a fire it cannot reach ends the order. */
+function nextForcedFire623(w:World,p:Pawn,gone:number):FireRecord|undefined {
+  const policy=captureAllowedArea(w,p),square=(f:FireRecord)=>{const c=firePosition(w,f)!;return (c.x-p.x)**2+(c.z-p.z)**2;};
+  return (w.fires?.items??[]).filter(f=>f.id!==gone&&firePosition(w,f)&&allowed(w,p,f,true,policy)&&!w.pawns.some(q=>q!==p&&q.firefighting?.fireId===f.id))
+    .sort((a,b)=>square(a)-square(b)||a.id-b.id)[0];
+}
 /** Emergency interruption compares actual running work; idle work uses the common planner.
  * A forced existing order keeps its authority; explicit extinguish replaces it. */
 export function processFirefighting(w:World,p:Pawn,context:NeedContext):boolean {
@@ -107,7 +115,7 @@ export function processFirefighting(w:World,p:Pawn,context:NeedContext):boolean 
     startFirefighting(p,proposal);task=p.firefighting!;
   }
   const fire=w.fires.items.find(f=>f.id===task.fireId),target=fire&&firePosition(w,fire);
-  if(!fire||!target||!allowed(w,p,fire,task.forced)||!task.forced&&!workPriority(p,'firefight')||task.spentCore>=36000){delete p.firefighting;p.path=[];p.planCooldown=0;return false;}
+  if(!fire||!target||!allowed(w,p,fire,task.forced)||!task.forced&&!workPriority(p,'firefight')||task.spentCore>=FIREFIGHT_ORDER_LIMIT_CORE){delete p.firefighting;p.path=[];p.planCooldown=0;return false;}
   if(p.moveCooldown>0)return true;
   if(!fireTouch(w,p,target)){
     task.phase='approach';
@@ -120,7 +128,14 @@ export function processFirefighting(w:World,p:Pawn,context:NeedContext):boolean 
     const end=p.path.at(-1);if(end)context.move(end,true);return true;
   }
   p.path=[];p.state='working';task.phase='beat';task.spentCore+=10;
-  if(w.tick*10>fire.bornCore&&w.tick*10>=task.cooldownCore){task.cooldownCore=w.tick*10+FIREFIGHT_COOLDOWN_CORE;extinguishFire(w,fire.id,32);}
+  if(w.tick*10>fire.bornCore&&w.tick*10>=task.cooldownCore){
+    task.cooldownCore=w.tick*10+FIREFIGHT_COOLDOWN_CORE;extinguishFire(w,fire.id,32);
+    // The fire went out and took the task with it: an ordered pawn keeps it and moves on to the next one.
+    if(task.forced&&task.spentCore<FIREFIGHT_ORDER_LIMIT_CORE&&!p.firefighting&&!w.fires.items.some(f=>f.id===fire.id)){
+      const next=nextForcedFire623(w,p,fire.id);
+      if(next){task.fireId=next.id;task.phase='approach';p.firefighting=task;p.path=[];p.state='idle';p.planCooldown=0;}
+    }
+  }
   return true;
 }
 /** Shared decision shape: self-beating takes 150 Core ticks; otherwise sprint
