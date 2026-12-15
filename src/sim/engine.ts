@@ -274,6 +274,7 @@ import { enableHeatwaves,advanceHeatwaves } from './heatwave.ts';
 import { adoptMiscIncidents,adoptWeatherIncidents,advanceMiscIncidents } from './cassandra-misc.ts';
 import {adoptShipChunkDrop,advanceShipChunkDrop,advanceShipChunkImpacts} from './ship-chunk-drop.ts';
 import {adoptStrangerInBlack,advanceStrangerInBlack,noticeStrangerInBlack} from './stranger-in-black.ts';
+import {applyGameEnderWanderers627,noticeGameEnder627} from './game-ender-627.ts';
 import { adoptShortCircuits } from './short-circuit.ts';
 import { adoptCropBlights } from './crop-blight-incident.ts';
 import {adoptToxicFallout294,finishToxicFallout294} from './toxic-fallout-incident-294.ts';
@@ -901,6 +902,7 @@ function designatePlant564(world:World,cell:Cell,kind:'chop'|'cut'):void {
   const c={type:'designate' as const,kind,x:cell.x,z:cell.z};if(canDesignate(world,c).ok)applyLocalCommand(world,c);
 }
 function applyLocalCommand(world: World, command: LocalCommand): CommandResult {
+  if(command?.type==='game-ended-wanderers')return applyGameEnderWanderers627(world,command);
   if(command?.type==='scanner-target412')return applyScannerTarget412(world,command);
   if(command?.type==='pod-queue410'||command?.type==='pod-cancel-load410')return applyPodLoadCommand410(world,command);
   if(command?.type==='pod-load409'||command?.type==='pod-unload409'||command?.type==='pod-launch409'||command?.type==='pod-fuel-target409')
@@ -2112,6 +2114,8 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     stopForbiddenConstructionExecutions379(world);
     // Schema 598: the last standing colonist's fall (StorytellerComp_Triggered).
     if(world.strangerInBlack)noticeStrangerInBlack(world);
+    // Schema 627: GameEnder, every ten ticks (game-ender-627.ts).
+    noticeGameEnder627(world);
   }
 }
 import { updatePawnHealth,reconcilePawnHealth } from './health.ts';

@@ -458,6 +458,8 @@ function strip(value:unknown,version:number):void {
   }
   // Schema 598: the man in black's trigger (StorytellerComp_Triggered).
   if(version<598)delete o.strangerInBlack;
+  // Schema 627: Core's GameEnder, born with the first fall of the colony.
+  if(version<627)delete o.gameEnder627;
   // Schema 597: Core's ship chunk drop: its calendar and chunks in flight, a
   // chunk's explosion wave and the recent incident it records.
   if(version<597){

@@ -64,6 +64,7 @@ import { GRUDGE_RULES } from '../../sim/grudge-rules.ts';
 import { CORPSE_MAX_HIT_POINTS, CORPSE_MEAT_STAT_BASE, CORPSE_VALUE_FACTOR, MECH_BUTCHER_PRODUCTS, animalCorpseBaseMarketValue, finalizeCorpseMarketValue, humanCorpseBaseMarketValue, mechCorpseBaseMarketValue } from '../../sim/corpse-market-value.ts';
 import type { RaidRole } from '../../sim/raid-state.ts';
 import type { World } from '../../sim/types.ts';
+import { GAME_ENDER_CHECK_TICKS, GAME_ENDER_COUNTDOWN_TICKS, GAME_ENDER_MIN_TICK, NEW_WANDERERS_COUNT, NEW_WANDERERS_DELAY_TICKS, NEW_WANDERERS_RESPITE_TICKS } from '../../sim/game-ender-state-627.ts';
 
 const CORE_HOUR = 2500;
 const CORE_DAY = 60000;
@@ -347,6 +348,19 @@ export const STORYTELLER_DOMAIN: RuleDomain = {
         pinned('addiction', 'Chance d’une dépendance chimique', 0.05, sim('starting-addictions-447.ts', 'generateStartingAddictions447'), "pawnKind==='Slave'||pawnKind==='StrangerInBlack'?.05"),
       ],
       fidelity: 'core', fidelityNote: 'Elsewhere constate à la fin de chaque pas qu’il n’y a plus personne debout, au lieu de réagir à chaque chute, mort ou enlèvement ; les repas sont répartis en piles de taille limitée.', notes: ['docs/development/homme-en-noir-20261213.md'], related: ['divers'],
+    }),
+    rule(S, {
+      id: 'fin-de-partie', title: 'Fin de partie et nouveaux vagabonds',
+      text: 'Quand plus aucun colon, même à terre, ne se trouve sur une carte, en caravane ou en capsule, la partie « se termine » (contrôle toutes les {check} ticks, après {min} ticks de jeu). Tant qu’elle se termine, aucune menace majeure ni mineure ne se déclenche. La lettre « Fin de partie » arrive {countdown} ticks après la chute et ne se ferme plus. {delay} ticks plus tard, elle devient un choix : créer {count} nouveaux vagabonds ou continuer à observer. Les vagabonds entrent par le bord de la carte avec leurs affaires de départ ; la fin est annulée et aucune menace majeure ne tombe pendant {respite} jours. Un colon qui se tient de nouveau debout (l’homme en noir, un prisonnier recruté, une caravane qui rentre) annule la fin et retire la lettre.',
+      values: [
+        code('check', 'Intervalle de contrôle', GAME_ENDER_CHECK_TICKS, sim('game-ender-state-627.ts', 'GAME_ENDER_CHECK_TICKS'), 'ticks'),
+        code('min', 'Jeu minimal avant une fin', GAME_ENDER_MIN_TICK, sim('game-ender-state-627.ts', 'GAME_ENDER_MIN_TICK'), 'ticks'),
+        code('countdown', 'Délai de la lettre « Fin de partie »', GAME_ENDER_COUNTDOWN_TICKS, sim('game-ender-state-627.ts', 'GAME_ENDER_COUNTDOWN_TICKS'), 'ticks'),
+        code('delay', 'Délai avant le choix', NEW_WANDERERS_DELAY_TICKS, sim('game-ender-state-627.ts', 'NEW_WANDERERS_DELAY_TICKS'), 'ticks'),
+        code('count', 'Nouveaux vagabonds', NEW_WANDERERS_COUNT, sim('game-ender-state-627.ts', 'NEW_WANDERERS_COUNT')),
+        code('respite', 'Répit sans menace majeure', days(NEW_WANDERERS_RESPITE_TICKS), sim('game-ender-state-627.ts', 'NEW_WANDERERS_RESPITE_TICKS'), 'jours'),
+      ],
+      fidelity: 'adaptation', fidelityNote: 'Elsewhere constate la chute toutes les dix ticks au lieu de réagir à chaque événement ; les vagabonds sont trois personnes tirées comme les colons de départ, sans fenêtre pour en changer le nombre ou les relancer, sans liens de parenté entre eux, et entrent par une case du bord sans test d’accès à la colonie ; les raids déjà en cours se retirent par leur règle propre (colonie à terre).', notes: ['docs/development/incidents-audit-627-20261215.md'], related: ['homme-en-noir', 'divers'],
     }),
     rule(S, {
       id: 'demande-rancon', title: 'Demande de rançon',

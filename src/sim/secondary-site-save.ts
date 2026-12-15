@@ -71,7 +71,7 @@ export function validExpeditionOrigin(value:unknown,w:Pick<World,'tick'|'planet'
 export const LOCAL_FIELDS=new Set([
  'assistColony482','lastColonistHarmCore486','prisonBreakLords538',
  'infestation461','crashedShipIncoming462','shipCrashHistory462','wandererJoins464','meteorites465',
- 'shipChunkDrop','strangerInBlack','ransomDemands604',
+ 'shipChunkDrop','strangerInBlack','gameEnder627','ransomDemands604',
  'podLoadOrders410',
  'developerPlacements381',
  'banishedDepartures378',

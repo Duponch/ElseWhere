@@ -26,6 +26,9 @@ interface LetterDialogActions {
  answer:(accept:boolean)=>Promise<void>;
  /** Core DiaOption.Disable: the accept option stays visible with its reason. */
  acceptBlocked?:string;
+ /** Schema 627: Core's GameEnded letter, which stays in the stack until the colony stands again. */
+ keepStacked?:boolean;
+ newWanderers?:()=>Promise<void>;
 }
 const outcomeLabel={accepted:'Acceptée',rejected:'Refusée',expired:'Expirée',unavailable:'Carte abandonnée'};
 const outcomeText=(decision:{kind:string;outcome?:keyof typeof outcomeLabel}):string=>decision.kind==='ransom'&&decision.outcome==='unavailable'?'Offre retirée':outcomeLabel[decision.outcome!];
@@ -36,11 +39,12 @@ function remainingTime(ticks:number):string{
 export function buildNativeLetterDialog(letter:Letter352,tick:number,stacked:boolean,otherMap:boolean,actions:LetterDialogActions,phaseCore=0):NativePage{
  const def=LETTER_CLASSES_352[letter.cls],offer=letter.offer,decision=isDecisionOffer(offer)?offer:undefined;
  const live=!!decision&&stacked&&!decision.outcome&&tick<decision.expiresAt;
- const finish=async(action?:()=>Promise<void>)=>{await action?.();if(!decision&&stacked)await actions.dismiss();actions.close();};
+ const finish=async(action?:()=>Promise<void>)=>{await action?.();if(!decision&&stacked&&!actions.keepStacked)await actions.dismiss();actions.close();};
  const buttons:NativeControl[]=live?[
   {id:'letter-accept',label:'Accepter',onActivate:()=>actions.answer(true),...actions.acceptBlocked?{disabled:true,disabledReason:actions.acceptBlocked}:{}},
   {id:'letter-reject',label:'Refuser',onActivate:()=>actions.answer(false)},
  ]:[];
+ if(actions.newWanderers)buttons.push({id:'letter-new-wanderers',label:'Créer de nouveaux vagabonds',onActivate:actions.newWanderers});
  if(actions.jump)buttons.push({id:'letter-jump',label:'Aller à l’endroit',onActivate:()=>finish(actions.jump)});
  if(actions.openQuest)buttons.push({id:'letter-view-quest',label:'Voir dans Quêtes',onActivate:()=>finish(actions.openQuest)});
  const finalTick=live&&tick+1===decision!.expiresAt&&phaseCore===9;

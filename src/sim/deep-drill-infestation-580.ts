@@ -20,6 +20,7 @@ import {carrierOf} from './rescue-state.ts';
 import {captureStructureNavigation,structuresOfKind} from './structure-navigation.ts';
 import {tempMapThreatPoints261} from './temp-map-incidents-261.ts';
 import type {Pawn,Structure,World} from './types.ts';
+import {threatsBlocked627} from './game-ender-state-627.ts';
 import {MAX_WILDLIFE} from './wildlife-state.ts';
 import {registeredCampaign} from './world-map-context.ts';
 
@@ -93,7 +94,7 @@ function tunnelCell(w:InfestationWorld461,drill:Structure):number|undefined {
  * success of a consultation and cached for its tick like Core's
  * lastCheckCanRunTick. Elsewhere's tunnel then needs a geographic map. */
 function canFireNow(w:InfestationWorld461,now:number):boolean {
- return !!w.worldFactions?.factions.some(f=>f.def==='Insect')&&w.site?.revision===3&&w.planet?.revision===3
+ return !threatsBlocked627(w as unknown as World,true)&&!!w.worldFactions?.factions.some(f=>f.def==='Insect')&&w.site?.revision===3&&w.planet?.revision===3
   &&!!registeredCampaign(w).worldMaps?.generationRuntime&&usableDeepDrills580(w,now).length>0;
 }
 

@@ -96,6 +96,7 @@ import {validInfestation461} from './infestation-state-461.ts';
 import {validMeteorites465} from './meteorite-state-465.ts';
 import {validShipChunkDrop} from './ship-chunk-drop.ts';
 import {validStrangerInBlack} from './stranger-in-black.ts';
+import {validGameEnder627} from './game-ender-state-627.ts';
 import {validCrashedShipBuilding462,validateCrashedShipState462} from './crashed-ship-save-462.ts';
 import {validateCaveHiveOwners256} from './cave-hive-save-256.ts';
 import {validateActualStartingPetLinks256} from './starting-pet-owners-256.ts';
@@ -751,6 +752,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   }
   if(!validShipChunkDrop(input,version,input as unknown as World))errors.push('Invalid or future ship chunk drop owner.');
   if(!validStrangerInBlack(input,version,input as unknown as World))errors.push('Invalid or future man in black trigger.');
+  if(!validGameEnder627(input,version,input as unknown as World))errors.push('Invalid or future game ender state.');
   if(!errors.length){
     const mineableOwners:import('./local-mineable-owner-256.ts').LocalMineableOwner256[]=[];
     (tiles as import('./types.ts').Tile[]).forEach(tile=>{if(tile.mineable)mineableOwners.push(tile.mineable);});

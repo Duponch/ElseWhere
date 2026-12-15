@@ -3083,10 +3083,22 @@ function openNativeLetter(letter:Letter352):void {
     if(result&&typeof result==='object'&&'ok'in result&&!result.ok)throw Error('reason'in result?String(result.reason):'La réponse a été refusée.');
     close();
   };
+  const newWanderers=async()=>{
+    if(!currentLetter()||!nativeWindows.pages.some(page=>page.id===id))return;
+    if(letterOnOtherMap(letter)){
+      const reason=await viewUrgentThreat({mapId:letter.mapId!});
+      if(reason)throw Error(reason);
+    }
+    const result=await nativeActions().command({type:'game-ended-wanderers',letterId:letter.id});
+    if(result&&typeof result==='object'&&'ok'in result&&!result.ok)throw Error('reason'in result?String(result.reason):'La demande a été refusée.');
+    close();
+  };
   const build=(world:CampaignUIState,entry:Letter352):NativePage=>{
     const offer=entry.offer,quest=offer?.kind==='asylum'?`quest-${offer.id}`:offer?.kind==='trade-request'?`trade-request-${offer.id}`:offer?.kind==='peace-talks'?`peace-${offer.id}`:offer?.kind==='bandit-camp'?`bandit-${offer.id}`:undefined;
     const page=buildNativeLetterDialog(entry,world.tick,!!world.letters352?.stack.includes(entry.id),letterOnOtherMap(entry),{
       close,dismiss,answer,
+      // Schema 627: Core's GameEnded letter and its "create new wanderers" option.
+      ...offer?.kind==='game-ended'?{keepStacked:true,...offer.choice&&world.letters352?.stack.includes(entry.id)?{newWanderers}:{}}:{},
       acceptBlocked:offer?.kind==='ransom'&&'ransomDemands604'in world&&!letterOnOtherMap(entry)?ransomAcceptBlock604(world as World,offer.id):undefined,
       jump:entry.targets.length?()=>jumpToLetter(entry):undefined,
       openQuest:quest&&!isDecisionOffer(offer)?async()=>{await switchPanel('quests');selectNativeQuest(quest);refreshNativeUi();}:undefined,

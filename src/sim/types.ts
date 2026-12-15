@@ -262,6 +262,8 @@ export interface World {
   shipChunkDrop?:import('./ship-chunk-drop-state.ts').ShipChunkDropState;
   /** Schema 598: Core's StorytellerComp_Triggered for StrangerInBlackJoin (stranger-in-black.ts). */
   strangerInBlack?:import('./stranger-in-black-state.ts').StrangerInBlackState;
+  /** Schema 627: Core's GameEnder, born with the first fall of the colony (game-ender-627.ts). */
+  gameEnder627?:import('./game-ender-state-627.ts').GameEnder627;
   wandererJoins464?:import('./wanderer-join-464.ts').WandererJoins464;
   /** Schema 604: Core's IncidentWorker_RansomDemand letters waiting on this map (ransom-demand-604.ts). */
   ransomDemands604?:import('./ransom-demand-state-604.ts').RansomDemands604;
@@ -433,6 +435,7 @@ export type Command = import('./reading-policy-560.ts').ReadingPolicyCommand560 
   | import('./auto-slaughter-state.ts').AutoSlaughterCommand
   | {type:'tame-wild-human';pawnId:number;enabled:boolean}
   | {type:'answer-ransom';demandId:number;accept:boolean}
+  | import('./game-ender-state-627.ts').GameEnderCommand627
   | import('./bandit-camp-offer-611.ts').BanditCampOfferCommand611
   | {type:'spike-trap-auto-rebuild';structureId:number;on:boolean}
   | {type:'shelf-policy';structureId:number;settings:StorageSettings}

@@ -48,6 +48,7 @@ import { cancelShooting } from './shooting-state.ts';
 import { cancelMelee,dropTrashJob581 } from './melee-state.ts';
 import { TICKS_PER_DAY,type World,type Pawn } from './types.ts';
 import {tutorialMode347,tutorialOrigin347,homeThreatCycle382,threatModifiers382} from './game-profile.ts';
+import {threatsBlocked627} from './game-ender-state-627.ts';
 
 const log=(w:World,message:string)=>{w.events.push({tick:w.tick,type:'command',message});if(w.events.length>80)w.events.splice(0,w.events.length-80);};
 /** Incident admission and resolution occur only at the consumed big-threat
@@ -186,6 +187,8 @@ export function advanceRaids(w:World):void {
   }
   if(tempMapModern261(w))return;
   if(beacon)return;
+  // Schema 627: IncidentWorker.CanFireNow of a big threat while the game ends or just after new wanderers.
+  if(threatsBlocked627(w,true))return;
   if(cassandra?!opportunity||!w.pawns.some(p=>isColonist(p)&&p.state!=='dead'):s.nextCheck===null||w.tick<s.nextCheck)return;
   // Only adopted Cassandra colonies use the new wealth budget. The fixed
   // introductory raid and every legacy calendar retain their exact draws.

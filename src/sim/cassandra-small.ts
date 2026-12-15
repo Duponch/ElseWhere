@@ -10,6 +10,7 @@ import { computeThreatPoints,summaryHealthPercent } from './threat-points.ts';
 import { TICKS_PER_DAY,type World } from './types.ts';
 import type { WildAnimal } from './wildlife-state.ts';
 import {phoebeCoreSmallHit382} from './phoebe-native-cycle-382.ts';
+import {threatsBlocked627} from './game-ender-state-627.ts';
 
 export const SMALL_INTRO_TICK=204*TICKS_PER_DAY/60;
 export const SMALL_CHECK_INTERVAL=100;
@@ -133,7 +134,8 @@ function prepareCycle(world:World,state:CassandraSmallCalendar):void {
 /** O(1) between checks; points are read only at a future cycle opening and the
  * animal list only at an actual opportunity. A jumped span is never replayed. */
 export function advanceSmallIncidents(world:World):void {
-  if(homeIncidentsBlocked261(world))return;
+  // Schema 627: IncidentWorker.CanFireNow of a small threat while the game ends.
+  if(homeIncidentsBlocked261(world)||threatsBlocked627(world,false))return;
   const state=world.smallIncidents;
   if(!state||!world.gameProfile||world.schemaVersion<183)return;
   if(!state.introDone&&world.tick>=SMALL_INTRO_TICK){

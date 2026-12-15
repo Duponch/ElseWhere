@@ -42,7 +42,9 @@ export type LetterTarget352={kind:'cell';x:number;z:number}|{kind:'actor';id:num
 export type LetterDecisionOutcome='accepted'|'rejected'|'expired'|'unavailable';
 export type LetterOffer352=
   | {kind:'arrival'|'asylum'|'ransom';id:number;expiresAt:number;outcome?:LetterDecisionOutcome}
-  | {kind:'trade-request'|'peace-talks'|'bandit-camp';id:number};
+  | {kind:'trade-request'|'peace-talks'|'bandit-camp';id:number}
+  // Schema 627: Core's GameEnded letter (game-ender-627.ts): kept until the colony stands again.
+  | {kind:'game-ended';id:number;choice?:true};
 export const isDecisionOffer=(offer:LetterOffer352|undefined):offer is Extract<LetterOffer352,{expiresAt:number}>=>!!offer&&'expiresAt'in offer;
 
 export interface ArchiveSource407 {
@@ -155,6 +157,13 @@ export function sendLetter352(world:World,input:LetterInput352):number|undefined
   return letter.id;
 }
 
+/** A letter the game itself takes back (Core LetterStack.RemoveLetter). */
+export function removeStackedLetter352(world:World,letterId:number):void {
+  const state=campaignLetters352(world);if(!state)return;
+  const at=state.stack.indexOf(letterId);
+  if(at>=0){state.stack.splice(at,1);cullArchive(state);}
+}
+
 /** Runs only when the underlying offer commits a decision or actually expires.
  * Decisions made in Quêtes and those made in the letter share this path. */
 export function resolveDecisionLetter352(world:World,kind:'arrival'|'asylum'|'ransom',offerId:number,outcome:LetterDecisionOutcome):void {
@@ -243,6 +252,7 @@ export function applyLetterCommand352(world:World,command:LetterCommand352):Comm
     if(!state||!letter||!isLetter352(letter))return refusal('missing-target','Cette lettre n’existe plus.');
     if(command.type==='letter-open'){letter.read=true;return {ok:true};}
     if(isDecisionOffer(letter.offer)&&!letter.offer.outcome)return refusal('invalid-command','Cette lettre attend une décision.');
+    if(letter.offer?.kind==='game-ended'&&state.stack.includes(letter.id))return refusal('invalid-command','Cette lettre reste tant que la colonie est perdue.');
     const at=state.stack.indexOf(letter.id);
     if(at<0)return refusal('missing-target','Cette lettre n’est plus dans la pile.');
     state.stack.splice(at,1);cullArchive(state);
@@ -289,6 +299,7 @@ function validOffer(offer:unknown,issued:number,tick:number,version:number):bool
   if(offer.kind==='trade-request'||offer.kind==='peace-talks')return keysOk(offer,['kind','id']);
   // Schema 611: the "quest available" letter of a bandit camp offer.
   if(offer.kind==='bandit-camp')return version>=611&&keysOk(offer,['kind','id']);
+  if(offer.kind==='game-ended')return version>=627&&keysOk(offer,['kind','id'],['choice'])&&(offer.choice===undefined||offer.choice===true);
   // Schema 604: Core's ChoiceLetter_RansomDemand (ransom-demand-604.ts).
   if((offer.kind!=='arrival'&&offer.kind!=='asylum'&&(offer.kind!=='ransom'||version<604))||!keysOk(offer,['kind','id','expiresAt'],['outcome'])||!Number.isSafeInteger(offer.expiresAt)||Number(offer.expiresAt)<=issued)return false;
   if(offer.outcome==='unavailable')return true;
