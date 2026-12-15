@@ -2,6 +2,7 @@ import {prepareRescueSiteTransfer447,expireRescueSite447} from './rescue-site-ho
 import {advanceBanditCamp411,retireBanditPacks411} from './bandit-camp-411.ts';
 import {mineralLumpExpiredLetter} from './long-range-scanner-412.ts';
 import {itemStashExpiredLetter} from './item-stash-quest.ts';
+import {questFailedLetter621,rescueQuestName621,rescueSignalLostLetter621} from './rescue-quest-621.ts';
 import {banditCampExpiredLetter} from './bandit-camp-quest.ts';
 import {sendLetter352} from './letters-352.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
@@ -75,7 +76,11 @@ export function expireWorldSites263(root:CampaignState):void {
   entry.closed={atCore,reason:'expired',lost:entry.items.map(p=>({id:p.id,item:p.item,quantity:p.quantity}))};entry.items=[];
   if(entry.mineral412){const letter=mineralLumpExpiredLetter(entry);sendLetter352(root as World,{cls:'neutral',...letter});}
   else if(entry.bandit411){const letter=banditCampExpiredLetter(entry);sendLetter352(root as World,{cls:'neutral',...letter});}
-  else if(!entry.escapeShip419&&!entry.rescue447){const letter=itemStashExpiredLetter(entry);sendLetter352(root as World,{cls:'neutral',...letter});}
+  else if(entry.rescue447){
+   // Schema 621: the refugee's signal is lost (Script_DownedRefugee's letter); the prisoner's quest ends failed with Core's standard letter.
+   if(root.schemaVersion>=621)sendLetter352(root as World,{cls:entry.rescue447.kind==='downed-refugee'?'neutral':'negative',...entry.rescue447.kind==='downed-refugee'?rescueSignalLostLetter621(entry):questFailedLetter621(rescueQuestName621(entry))});
+  }
+  else if(!entry.escapeShip419){const letter=itemStashExpiredLetter(entry);sendLetter352(root as World,{cls:'neutral',...letter});}
  }
 }
 /** The campaign physical census visits these originals exactly once. A

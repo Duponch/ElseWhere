@@ -1,5 +1,6 @@
 import type {MaterialPile,Pawn,World} from './types.ts';
 import {equipCivilian575} from './civilian-gear-575.ts';
+import {withSpaceRefugeeChemicals621} from './space-refugee-addictions-621.ts';
 import {combatApparelEnvironment490} from './combat-gear-570.ts';
 import {SOLO_BIRTH_GEAR_SCHEMA_576} from './trader-kinds-575.ts';
 import {equipPrisonerJoiner580} from './prisoner-joiner-gear-580.ts';
@@ -9,6 +10,7 @@ import type {CampaignState} from './world-map-state.ts';
 import type {ItemStash263,ItemStashThreat263} from './world-sites-state-263.ts';
 import {VerseRand,roundToInt} from './verse-rand.ts';
 import {distantFightPoints} from './quest-site-parts.ts';
+import {chooseItemStashAsker,itemStashAskerRecord621} from './item-stash-quest.ts';
 import {questGenerationRandom447} from './quest-generation-random-447.ts';
 import {registeredMap} from './world-map-context.ts';
 import {isColonist} from './affiliation.ts';
@@ -97,7 +99,9 @@ export function prepareRescueSite447(root:CampaignState,kind:RescueRoot447,point
  const origin=random.randomElement(homes);
  if(!origin)return no('No inhabited home for the rescue quest');
  const home=origin.map;
- // Asker selection and its descriptive grammar are not yet represented.
+ // Schema 621: Script_DownedRefugee's asker node (nobody, or the leader of a
+ // faction at peace). The prisoner's script has none: the prisoner asks.
+ const asker=kind==='downed-refugee'&&root.schemaVersion>=621?chooseItemStashAsker(factions,{value:()=>random.value,range:(min,max)=>random.range(min,max),chance:c=>c<=0?false:c>=1?true:random.value<c}):null;
  const tile=siteTile263(root,origin.tile,questGenerationRandom447(random));if(tile===undefined)return no('No reachable rescue Site tile');
  const enemy=rescueEnemies447(factions);
  let threat:ItemStashThreat263={kind:'none'},factionId:number|null=null;
@@ -135,14 +139,14 @@ export function prepareRescueSite447(root:CampaignState,kind:RescueRoot447,point
  // stream of the Site. Schema 580: the captive is a Core Slave born with its
  // gear on its own private stream (below 580 it keeps its historical shirt).
  const captorDef=factionId===null?undefined:factions.factions.find(f=>f.id===factionId)?.def;
- const gear=kind==='downed-refugee'&&root.schemaVersion>=SOLO_BIRTH_GEAR_SCHEMA_576?equipCivilian575(home,pawn,'space-refugee',nextId+1,(r=>()=>visitorRandom(r))({rng:(maps.campaignSeed^Math.imul(pawn.id,0x9e3779b1)^0x002e5c0e)>>>0||1}),combatApparelEnvironment490(home))
+ const gear=kind==='downed-refugee'&&root.schemaVersion>=SOLO_BIRTH_GEAR_SCHEMA_576?withSpaceRefugeeChemicals621({schemaVersion:root.schemaVersion,tick},pawn,maps.campaignSeed^Math.imul(pawn.id,0x9e3779b1),equipCivilian575(home,pawn,'space-refugee',nextId+1,(r=>()=>visitorRandom(r))({rng:(maps.campaignSeed^Math.imul(pawn.id,0x9e3779b1)^0x002e5c0e)>>>0||1}),combatApparelEnvironment490(home)))
   :kind==='prisoner-joiner'&&captorDef&&prisonerJoinerGear580(root.schemaVersion)?equipPrisonerJoiner580(root,home,pawn,nextId+1,maps.campaignSeed,tile,captorDef,tick):undefined;
  if(kind!=='prisoner-joiner'&&!woundRescueRefugee447(pawn,random,tick))return no('Refugee nonbleeding clinical downing refused');
  const items:MaterialPile[]=gear?gear.piles:[{id:nextId+1,kind:'apparel',item:'cloth-shirt',quantity:1,owner:{type:'apparel',pawnId:pawn.id},apparel:newApparelState('cloth-shirt',undefined,root.schemaVersion)}];
  const expiresAtCore=tick*10+random.rangeInclusive(kind==='downed-refugee'?7:12,kind==='downed-refugee'?15:28)*60000;
  if(!Number.isSafeInteger(expiresAtCore))return no('Rescue Site deadline exceeds safe time');
  const context={seed:home.seed,width:home.width,height:home.height,...home.climate?{climate:structuredClone(home.climate)}:{},...home.site?{site:structuredClone(home.site)}:{},...home.scenario?{scenario:structuredClone(home.scenario)}:{}};
- const site:ItemStash263={kind:'item-stash',id:nextSiteId,tile,factionId,createdAtCore:tick*10,mapId:null,expiresAtCore,heldAtCore:tick*10,items:[],threat,rescue447:{kind,pawnId:pawn.id,name,held:{pawn,items,context}}};
+ const site:ItemStash263={kind:'item-stash',id:nextSiteId,tile,factionId,createdAtCore:tick*10,mapId:null,expiresAtCore,heldAtCore:tick*10,items:[],threat,rescue447:{kind,pawnId:pawn.id,name,held:{pawn,items,context}},...asker?{asker621:itemStashAskerRecord621(asker)!}:{}};
  const stamp=JSON.stringify(site);let used=false;
  const current=()=>!used&&root.tick===tick&&root.nextId===nextId&&root.worldSites263===registry&&registry.entries===entries&&registry.nextId===nextSiteId&&root.worldMaps===maps&&registeredMap(root,origin.id)===home&&root.worldFactions===factions&&JSON.stringify([entries,factions,maps.sites.map(s=>[s.id,s.tile])])===before&&JSON.stringify(site)===stamp&&Object.isExtensible(entries)&&Object.getOwnPropertyDescriptor(entries,'length')?.writable===true;
  return {ok:true,site,current,commit(){if(!current())throw Error('Actual rescue Site birth changed before commit');used=true;entries.push(site);registry.nextId++;root.nextId=gear?gear.nextId:root.nextId+2;}};

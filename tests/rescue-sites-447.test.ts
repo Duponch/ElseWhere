@@ -7,6 +7,7 @@ import {createStartingCandidateRoster} from '../src/sim/starting-candidates.ts';
 import {startingOriginalRequestFromRoster256} from '../src/sim/starting-original-request-256.ts';
 import {defaultWorldGenerationSettings} from '../src/sim/world-generation-settings.ts';
 import {deserializeCampaign,serializeCampaign,validateWorld} from '../src/sim/serialization.ts';
+import {chooseItemStashAsker} from '../src/sim/item-stash-quest.ts';
 import {prepareRescueSite447,testRescueSite447,type RescueRoot447} from '../src/sim/rescue-site-447.ts';
 import {captureRescueSiteHumans447} from '../src/sim/rescue-site-owners-447.ts';
 import {validateRescueSite447} from '../src/sim/rescue-site-save-447.ts';
@@ -47,8 +48,12 @@ function birth(kind:RescueRoot447){
  const tileDraw=new VerseRand(318777);tileDraw.rangeFloat(0,Math.fround(.85));tileDraw.rangeFloat(0,1);
  const home=root.worldMaps!.sites.find(site=>site.kind==='settlement')!.tile!;
  expect(tileDraw.range(0,1)).toBe(0);
+ // Schema 621: Script_DownedRefugee's asker node, between the map and the tile.
+ const mark=tileDraw.state.iterations,asker=kind==='downed-refugee'?chooseItemStashAsker(root.worldFactions!,{value:()=>tileDraw.value,range:(a,b)=>tileDraw.range(a,b),chance:c=>c<=0?false:c>=1?true:tileDraw.value<c}):null;
+ const askerDraws=tileDraw.state.iterations-mark;
+ expect(offer.site.asker621).toEqual(asker?{pawnId:asker.pawnId,name:asker.name,factionId:asker.factionId}:undefined);
  const tile=siteTile263(root,home,questGenerationRandom447(tileDraw));
- expect(tileDraw.state.iterations).toBe(4);expect(offer.site.tile).toBe(tile);
+ expect(tileDraw.state.iterations).toBe(4+askerDraws);expect(offer.site.tile).toBe(tile);
  expect(serializeCampaign(root)).toBe(before);expect(offer.current()).toBe(true);offer.commit();return {root,site:offer.site};
 }
 test('both rescue TestRuns consume the actual home and site choices without reserving or allocating them',()=>{

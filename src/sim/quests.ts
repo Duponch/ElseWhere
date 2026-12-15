@@ -17,6 +17,7 @@ import { startingPawn } from './starting-pawns.ts';
 import { QUEST_HISTORY_LIMIT,QUEST_OFFER_TICKS,QUEST_RETRY_TICKS,type JoinerQuest,type QuestCommand } from './quest-state.ts';
 import { TICKS_PER_DAY,type CommandResult,type MaterialPile,type World } from './types.ts';
 import { equipCivilian575 } from './civilian-gear-575.ts';
+import { withSpaceRefugeeChemicals621 } from './space-refugee-addictions-621.ts';
 import { combatApparelEnvironment490 } from './combat-gear-570.ts';
 import { SOLO_BIRTH_GEAR_SCHEMA_576 } from './trader-kinds-575.ts';
 import { visitorRandom } from './visitor-state.ts';
@@ -119,7 +120,7 @@ function arrive(w:World,q:JoinerQuest):void {
   p.hunger=75;p.rest=80;p.foodPolicyId=w.foodPolicies[0]!.id;p.originQuestId=q.id;
   // Schema 576: the joiner is a Core SpaceRefugee (Util_JoinerWalkIn), born
   // with its gear on a private stream of the quest.
-  const gear=w.schemaVersion>=SOLO_BIRTH_GEAR_SCHEMA_576?equipCivilian575(w,p,'space-refugee',w.nextId+1,(r=>()=>visitorRandom(r))({rng:(w.seed^Math.imul(q.id,0x9e3779b1)^0x10f17e57)>>>0||1}),combatApparelEnvironment490(w)):undefined;
+  const gear=w.schemaVersion>=SOLO_BIRTH_GEAR_SCHEMA_576?withSpaceRefugeeChemicals621(w,p,w.seed^Math.imul(q.id,0x9e3779b1),equipCivilian575(w,p,'space-refugee',w.nextId+1,(r=>()=>visitorRandom(r))({rng:(w.seed^Math.imul(q.id,0x9e3779b1)^0x10f17e57)>>>0||1}),combatApparelEnvironment490(w))):undefined;
   if(gear&&!civilianAdmissionFits(w,1,gear.piles.length))return;
   const items:MaterialPile[]=gear?gear.piles:[{id:w.nextId+1,kind:'apparel',item:'cloth-shirt',quantity:1,owner:{type:'apparel',pawnId:p.id},apparel:newApparelState('cloth-shirt',undefined,w.schemaVersion)}];
   const relationships=prepareRelationshipAdmission(w,p,q.relationship);

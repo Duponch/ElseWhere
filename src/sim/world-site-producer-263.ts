@@ -8,7 +8,7 @@ import {worldBiomeCanSettle} from './world-biome-properties.ts';
 import {draftItemStashGoods263,draftAiCoreSiteGoods298,itemStashValue263} from './world-site-goods-263.ts';
 import {campaignAiCoreRewardChance559} from './ai-core-reward-559.ts';
 import {QUEST_SITE_TIMEOUT_DAYS,chooseQuestSiteParts,questPartRandom,questThreatRecord,type QuestPartRandom} from './quest-site-parts.ts';
-import {ITEM_STASH_THREAT_CHANCE,chooseItemStashAsker,itemStashChallengeRating,itemStashQuestPoints,type ItemStashAsker} from './item-stash-quest.ts';
+import {ITEM_STASH_THREAT_CHANCE,chooseItemStashAsker,itemStashAskerRecord621,itemStashChallengeRating,itemStashQuestPoints,type ItemStashAsker} from './item-stash-quest.ts';
 import {healthRandom} from './health.ts';
 import type {CampaignState} from './world-map-state.ts';
 import type {ItemStash263} from './world-sites-state-263.ts';
@@ -69,6 +69,8 @@ export function prepareItemStashBirth263(root:CampaignState,points:number,reques
  const {min,max}=QUEST_SITE_TIMEOUT_DAYS,durationDays=questRandom?questRandom.integerInclusive(min,max):min+Math.floor((max-min+1)*draw());
  const expiresAtCore=atCore+durationDays*60000;if(!Number.isSafeInteger(expiresAtCore))return {ok:false,reason:'Actual Site timeout exceeds the safe clock'};
  const site:ItemStash263={kind:'item-stash',id:registry.nextId,tile,factionId,createdAtCore:atCore,mapId:null,expiresAtCore,heldAtCore:atCore,items:goods.items,threat};
+ // Schema 621: the leader who reports the stash stays with the quest (the paid information has none).
+ if(Number(root.schemaVersion)>=621&&asker)site.asker621=itemStashAskerRecord621(asker)!;
  if(request){const receipt:AiCoreInformationReceipt298={revision:1,atCore,mapId:home.id,pawnId:request.pawnId,factionId:request.factionId,consoleId:request.consoleId,cost:1500,silver:request.silver.map(row=>({...row})),coreId:goods.items[0]!.id};site.aiCoreInformation298=receipt;}
  const requestStamp=request?JSON.stringify(request):null;
  const entries=registry.entries,refs=entries.slice(),nextSiteId=registry.nextId,sites=maps?.sites,settlements=factions.settlements,factionRows=factions.factions,relations=factions.relations,planet=root.planet;

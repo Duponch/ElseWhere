@@ -52,6 +52,8 @@ export interface RewardRequest611 {
  /** QuestScriptDef.autoAccept, and an explicit variant count if any. */
  autoAccept:boolean;variants?:number;
  addCampLoot:boolean;
+ /** Schema 621: no Reward_Pawn is possible (a trade request's caravan cannot take a person). */
+ itemsOnly?:boolean;
  /** Days since History.lastPsylinkAvailable (Reward_Items reads it first). */
  daysSincePsylink:number;
  random:QuestGenerationRandom447;
@@ -105,7 +107,7 @@ export function generateQuestRewards611(request:RewardRequest611):QuestRewardCho
  const random=request.random,giver=request.giver;
  let rewardValue=f(request.rewardValue);
  if(request.difficultyFactor!==null){rewardValue=f(rewardValue*f(request.difficultyFactor));rewardValue=Math.max(1,rewardValue);}
- const base:Parms={rewardValue,thingRewardDisallowed:false,thingRewardRequired:false,thingRewardItemsOnly:false,
+ const base:Parms={rewardValue,thingRewardDisallowed:false,thingRewardRequired:false,thingRewardItemsOnly:request.itemsOnly===true,
   allowGoodwill:request.allowGoodwill&&!!giver&&!giver.permanentEnemy,
   populationIntent:simpleCurveEvaluate(POP_INCREASING_REWARD_WEIGHT_CURVE_611,request.populationIntent)};
  const variants=base.allowGoodwill&&!!giver?.hostile?1:request.variants??(request.autoAccept?1:3);

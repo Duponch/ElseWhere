@@ -8,6 +8,7 @@ import {arrivalEntry} from './arrival-entry.ts';
 import {ARRIVAL_NAMES} from './arrival-state.ts';
 import {startingPawn} from './starting-pawns.ts';
 import {equipCivilian575} from './civilian-gear-575.ts';
+import {withSpaceRefugeeChemicals621} from './space-refugee-addictions-621.ts';
 import {combatApparelEnvironment490} from './combat-gear-570.ts';
 import {visitorRandom} from './visitor-state.ts';
 import {bindBornHumanFaction259} from './world-affiliation-259.ts';
@@ -300,7 +301,7 @@ export function prepareBanditExtras611(root:CampaignState,site:ItemStash263,home
   assignOfferedBackground(p,{age:plan.age,background:plan.background},home.seed,home.tick,home.schemaVersion);giveBornTraits361(home,p);
   if(initializesWorkLikeCore302(home.schemaVersion))enableAndInitializeWork(p);
   p.hunger=75;p.rest=80;p.foodPolicyId=home.foodPolicies[0].id;
-  const gear=equipCivilian575(home,p,'space-refugee',home.nextId+1,(r=>()=>visitorRandom(r))({rng:salt^0x5eed611||1}),combatApparelEnvironment490(home));
+  const gear=withSpaceRefugeeChemicals621(home,p,salt,equipCivilian575(home,p,'space-refugee',home.nextId+1,(r=>()=>visitorRandom(r))({rng:salt^0x5eed611||1}),combatApparelEnvironment490(home)));
   if(!civilianAdmissionFits(home,1,gear.piles.length))return null;
   pawnPlan={commit(){
    home.nextId=gear.nextId;home.pawns.push(p);appendPileEntries(home.piles,...gear.piles);notePopulationGain320(home);
@@ -313,7 +314,13 @@ export function prepareBanditExtras611(root:CampaignState,site:ItemStash263,home
   pawnPlan?.commit();
  }};
 }
-/** Whether the accepted choice sends Core's "payment arrived" letter: the
- * stacks (QuestPart_DropPods) and the person (QuestPart_PawnsArrive) carry
- * it; a goodwill change alone only shows its message. */
-export const banditPaymentHasLetter611=(site:ItemStash263,hadStacks:boolean):boolean=>hadStacks||!site.bandit411?.accepted611||site.bandit411.accepted611.rewards.some(r=>r.kind==='pawn');
+/** The "payment arrived" letters of the accepted choice. QuestNode_GiveRewards
+ * gives its custom letter to every part that carries a reward: the drop pods
+ * of the stacks and the arrival of the person each send one (two when both
+ * come); a goodwill change alone only shows its message. A camp accepted
+ * before 611 sends its single letter. */
+export function banditPaymentLetters611(site:ItemStash263,hadStacks:boolean):number {
+ const accepted=site.bandit411?.accepted611;
+ if(!accepted)return 1;
+ return (hadStacks?1:0)+(accepted.rewards.some(r=>r.kind==='pawn')?1:0);
+}

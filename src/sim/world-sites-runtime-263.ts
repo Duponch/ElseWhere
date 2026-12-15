@@ -16,6 +16,7 @@ import {logTradeRequest284} from './trade-request-runtime-284.ts';
 import {prepareBanditCamp411} from './bandit-camp-411.ts';
 import {prepareItemStashBirth263,siteTile263} from './world-site-producer-263.ts';
 import {itemStashQuestName,itemStashLetterText} from './item-stash-quest.ts';
+import {rescueQuestLetter621} from './rescue-quest-621.ts';
 import {banditCampQuestName,banditCampLetterText} from './bandit-camp-quest.ts';
 import {banditCampOfferLetter611,banditCampPopulationQuests611,expireBanditCampOffers611} from './bandit-camp-offer-611.ts';
 import {expireWorldSites263} from './world-site-holder-263.ts';
@@ -81,7 +82,10 @@ export function advanceWorldSites263(root:CampaignState):void {
    let born=false,title='',text='';
    if(selected==='downed-refugee'||selected==='prisoner-joiner'){
     const offer=prepareRescueSite447(root,selected,points,random);
-    if(offer.ok){offer.commit();born=true;title=selected==='downed-refugee'?'Signal de détresse':'Prisonnier à libérer';text=`${offer.site.rescue447!.name} demande de l'aide et promet de rejoindre la colonie. Envoyez une caravane au site avant l'échéance ; proposer de l'aide exige le vrai contact.`;}
+    if(offer.ok){offer.commit();born=true;
+     // Schema 621: the quest's own name and description (asker, person, threat clauses).
+     if(root.schemaVersion>=621)({title,text}=rescueQuestLetter621(offer.site,root.worldFactions));
+     else{title=selected==='downed-refugee'?'Signal de détresse':'Prisonnier à libérer';text=`${offer.site.rescue447!.name} demande de l'aide et promet de rejoindre la colonie. Envoyez une caravane au site avant l'échéance ; proposer de l'aide exige le vrai contact.`;}}
    }else if(selected==='item-stash'){
     const offer=prepareItemStashBirth263(root,points,undefined,shared);if(offer.ok){offer.commit();born=true;title=itemStashQuestName(offer.site);text=itemStashLetterText(offer.site,offer.asker,Number(root.schemaVersion),root.worldFactions);}
    }else if(selected==='bandit-camp'){

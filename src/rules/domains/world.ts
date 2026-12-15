@@ -386,7 +386,7 @@ export const STORYTELLER_DOMAIN: RuleDomain = {
         code('max', 'Délai maximal', QUEST_SITE_TIMEOUT_DAYS.max, sim('quest-site-parts.ts', 'QUEST_SITE_TIMEOUT_DAYS'), 'jours'),
       ],
       tables: [table('etoiles-cache', 'Étoiles d’une cache', ['Étoiles', 'Poids', 'Facteur des points'], ITEM_STASH_CHALLENGE_RATINGS.map(r => [r.rating, r.weight, r.factor]), sim('item-stash-quest.ts', 'ITEM_STASH_CHALLENGE_RATINGS'))],
-      fidelity: 'core', fidelityNote: 'Le chef qui signale la cache n’est pas sauvegardé : il apparaît dans la lettre, pas dans l’onglet des quêtes ; la lettre ne donne ni le nombre d’ennemis ni l’espèce des animaux enragés.', notes: ['docs/development/cache-objets-quete-20261213.md'], related: ['quete-gisement', 'points'],
+      fidelity: 'core', fidelityNote: 'Le chef qui signale la cache est sauvegardé depuis le schéma 621 : il donne son nom à la quête (« … de Ilse ») et s’affiche dans le dossier (« Signalée par ») ; la lettre ne donne ni le nombre d’ennemis ni l’espèce des animaux enragés.', notes: ['docs/development/cache-objets-quete-20261213.md'], related: ['quete-gisement', 'points'],
     }),
     rule(S, {
       id: 'quete-camp', title: 'Quête du camp de bandits',
@@ -401,6 +401,21 @@ export const STORYTELLER_DOMAIN: RuleDomain = {
       ],
       tables: [table('recompense-quete', 'Courbe de récompense', ['Points', 'Valeur'], DEFAULT_REWARD_VALUE_CURVE.map(([x, y]) => [x, y]), sim('bandit-camp-quest.ts', 'DEFAULT_REWARD_VALUE_CURVE'))],
       fidelity: 'core', fidelityNote: 'Les points ne sont pas relevés au minimum d’un groupe de colonie de la faction ; les tirages ne suivent pas le flux global de Core ; une caravane sur la case annoncée ne fait pas déplacer le camp.', notes: ['docs/development/camp-bandits-quete-20261213.md', 'docs/development/quetes-proposees-611-20261214.md'], related: ['quete-cache', 'recompenses-quete', 'points'],
+    }),
+    rule(S, {
+      id: 'quete-secours', title: 'Quêtes de secours : réfugié blessé et prisonnier qui veut rejoindre',
+      text: 'Le réfugié blessé et le prisonnier qui veut rejoindre la colonie sont deux quêtes de site. Un réfugié blessé est signalé par un chef de faction en paix avec le poids {leader} (contre {none} pour personne ; son nom entre alors dans le titre et le texte de la quête) ; le prisonnier n’a pas de demandeur, c’est lui qui appelle. Une menace garde le réfugié avec la chance {refugeeThreat}, le prisonnier toujours. Le réfugié est perdu au bout de {refugeeMin} à {refugeeMax} jours : la lettre « Quête expirée » annonce que son signal est perdu ; le prisonnier est perdu au bout de {prisonerMin} à {prisonerMax} jours : la lettre « Quête échouée » le dit. Le réfugié du site, la personne poursuivie qui rejoint la colonie et la personne offerte par le camp de bandits naissent avec une dépendance chimique avec la chance {addiction} ; leurs doses sont alors dans leur poche.',
+      values: [
+        code('leader', 'Poids d’un chef qui signale le réfugié', ITEM_STASH_LEADER_ASKER_WEIGHT, sim('item-stash-quest.ts', 'ITEM_STASH_LEADER_ASKER_WEIGHT')),
+        code('none', 'Poids d’aucun demandeur', ITEM_STASH_NO_ASKER_WEIGHT, sim('item-stash-quest.ts', 'ITEM_STASH_NO_ASKER_WEIGHT')),
+        pinned('refugeeThreat', 'Chance d’une menace pour le réfugié', 0.7, sim('rescue-site-447.ts', 'prepareRescueSite447'), 'random.chance(.7)'),
+        pinned('refugeeMin', 'Délai minimal du réfugié', 7, sim('rescue-site-447.ts', 'prepareRescueSite447'), "kind==='downed-refugee'?7:12", 'jours'),
+        pinned('refugeeMax', 'Délai maximal du réfugié', 15, sim('rescue-site-447.ts', 'prepareRescueSite447'), "kind==='downed-refugee'?15:28", 'jours'),
+        pinned('prisonerMin', 'Délai minimal du prisonnier', 12, sim('rescue-site-447.ts', 'prepareRescueSite447'), "kind==='downed-refugee'?7:12", 'jours'),
+        pinned('prisonerMax', 'Délai maximal du prisonnier', 28, sim('rescue-site-447.ts', 'prepareRescueSite447'), "kind==='downed-refugee'?15:28", 'jours'),
+        pinned('addiction', 'Chance de dépendance d’un réfugié', 0.08, sim('starting-addictions-447.ts', 'generateStartingAddictions447'), "pawnKind==='SpaceRefugee'?.08"),
+      ],
+      fidelity: 'core', fidelityNote: 'Le rescapé du caisson tombé du ciel (incident à part) garde son profil de blessures local, son nom « Naufragé » et n’a pas de dépendance chimique ; aucun réfugié ne reçoit les implants que Core tire avec la chance 0,08.', notes: ['docs/development/quetes-restes-621-20261215.md'], related: ['quete-cache', 'recompenses-quete', 'commerce.sites-personnes-retenues'],
     }),
     rule(S, {
       id: 'recompenses-quete', title: 'Récompenses de quête au choix',
@@ -426,7 +441,7 @@ export const STORYTELLER_DOMAIN: RuleDomain = {
         table('valeur-bonne-volonte', 'Bonne volonté selon la valeur', ['Valeur', 'Bonne volonté'], REWARD_VALUE_TO_GOODWILL_CURVE_611.map(([x, y]) => [x, y]), sim('quest-rewards-611.ts', 'REWARD_VALUE_TO_GOODWILL_CURVE_611')),
         table('poids-personne', 'Poids d’une personne selon l’intention de population', ['Intention', 'Poids'], POP_INCREASING_REWARD_WEIGHT_CURVE_611.map(([x, y]) => [x, y]), sim('quest-rewards-611.ts', 'POP_INCREASING_REWARD_WEIGHT_CURVE_611')),
       ],
-      fidelity: 'core', fidelityNote: 'Seul le camp de bandits passe par ce générateur ; la demande commerciale garde ses propres choix ; les préférences de récompense (refuser la bonne volonté) n’existent pas ; une personne arrivée en capsule apparaît sur place, sans capsule.', notes: ['docs/development/quetes-proposees-611-20261214.md'], related: ['quete-camp'],
+      fidelity: 'core', fidelityNote: 'Le camp de bandits et la demande commerciale passent par ce générateur (cette dernière depuis le schéma 621, sans personne : une caravane n’accueille pas de nouveau membre) ; les préférences de récompense (refuser la bonne volonté) dépendent d’une extension et n’existent pas ; une personne arrivée en capsule apparaît sur place, sans capsule.', notes: ['docs/development/quetes-proposees-611-20261214.md'], related: ['quete-camp'],
     }),
     rule(S, {
       id: 'raids', title: 'Raids',

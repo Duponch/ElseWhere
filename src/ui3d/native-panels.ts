@@ -20,6 +20,8 @@ import {personalOrderCommands378} from '../ui/order-queue-378';
 import {buildNativeWorld,syncNativeWorldState,resetNativeWorldSession,nativePaidAiSiteFacts298,focusNativePaidAiSite298,focusNativeMineralSite412,focusNativeEscapeShip419,focusNativeRescueSite447,focusNativeTradeRequestDestination,nativeTradeRequestVisitors,nativeWorldChooseTile,setNativeWorldTab} from './native-world';
 import {scanOreLabel412,mineralLumpQuestName,mineralLumpThreatened} from '../sim/long-range-scanner-412';
 import {itemStashQuestName,itemStashThreatSummary} from '../sim/item-stash-quest';
+import {rescueQuestDescription621,rescueQuestName621} from '../sim/rescue-quest-621';
+import {questAskerFactionName621} from '../sim/quest-asker-621';
 import {banditCampQuestName} from '../sim/bandit-camp-quest';
 import {banditCampOfferDescription611,banditOfferAvailable611,questChoiceValue611,questPeriodText611,questRewardChoiceText611,questRewardLine611,type BanditCampOffer611} from '../sim/bandit-camp-offer-611';
 import {groupDisplayLabel} from '../ui/map-registry-adapter';
@@ -1055,7 +1057,10 @@ function questsPanel(state:NativeUiState):NativePage {
     await callbacks.panel('world');const now=callbacks.readState?.()??latest;
     if(now?.panel==='world'&&narrativeIdentity(now)===anchor)focusNativeRescueSite447(site.id);
    },{icon:'monde'})]:[];
-   add(id,active?'active':'history','Missions de secours',[{...row(id,quest580?.title??title+' · '+rescue.name,'Case '+site.tile+' · '+status,detail,buttons),presentation:'plain',compact:true},...sourceQuestRows580(id,quest580)]);
+   // Schema 621: Core's quest name, and its description (asker, person, threat clauses) while the person is still held.
+   const named=Number(source.schemaVersion)>=621;
+   add(id,active?'active':'history','Missions de secours',[{...row(id,quest580?.title??(named?rescueQuestName621(site):title+' · '+rescue.name),'Case '+site.tile+' · '+status,detail,buttons),presentation:'plain',compact:true},...sourceQuestRows580(id,quest580),
+    ...named&&!quest580&&active?[narrativeFact(id+'-description',rescueQuestDescription621(site,source.worldFactions))]:[]]);
   }
   if(site.kind==='item-stash'&&site.bandit411){
     const finished=site.bandit411.paidAtCore!==undefined,status=finished?'Récompense livrée':site.closed?.reason==='expired'?'Quête expirée':site.closed?'Quête échouée':site.mapId===null?'Camp à visiter':'Camp à neutraliser';
@@ -1109,6 +1114,8 @@ function questsPanel(state:NativeUiState):NativePage {
     },{icon:'monde'})]:[];
     add(id,site.closed?'history':'active','Planques d’objets',[{...row(id,itemStashQuestName(site),'Case '+site.tile+' · '+status,detail,buttons),presentation:'plain',compact:true},
      ...sourceQuestRows580(id,quest580),
+     // Schema 621: the faction leader who reported the cache.
+     ...site.asker621?[narrativeFact(id+'-asker','Signalée par',site.asker621.name,questAskerFactionName621(site.asker621,source.worldFactions))]:[],
      ...site.items.map(p=>{const quality=p.apparel?.quality??p.weapon?.quality;return narrativeFact(id+'-item-'+p.id,ITEM_DEFINITIONS[p.item].label,String(p.quantity),quality?QUALITY_LABELS[quality]:undefined);}),
      ...(site.closed?.lost??[]).map(p=>narrativeFact(id+'-lost-'+p.id,ITEM_DEFINITIONS[p.item].label,String(p.quantity),'Non récupéré'))]);
   }

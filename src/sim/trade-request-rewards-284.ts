@@ -8,6 +8,7 @@ import {tradeRequestGoodwill284} from './trade-request-rules-284.ts';
 import {tradeRequestContent284,TRADE_REQUEST_CONTENT_284,type TradeRequestFamily284} from './trade-request-content-284.ts';
 import type {TradeRewardOption284,TradeRewardThing284} from './trade-request-state-284.ts';
 import type {MaterialPile} from './types.ts';
+import {draftTradeRequestRewards621} from './trade-request-rewards-621.ts';
 
 /** Original finite content adapter: existing manufactured goods and resources,
  * normal quality. Core's full weighted reward tables, books and Reward_Pawn
@@ -22,6 +23,8 @@ const REWARD_ITEMS_393:readonly ItemId[]=Object.freeze([...TRADE_REQUEST_REWARD_
 // OrbitalUtilityBase is Sellable (the player may sell it). Core uses the
 // standard high-frequency quest rewards, not the trader's generated stock.
 const REWARD_ITEMS_421:readonly ItemId[]=Object.freeze([...REWARD_ITEMS_393,'orbital-power-beam-targeter','orbital-bombardment-targeter','tornado-generator']);
+/** The finite catalogue of Reward_ItemsStandard's things for a trade request, by schema. */
+export const tradeRewardItemPool284=(version:number):readonly ItemId[]=>version>=421?REWARD_ITEMS_421:version>=393?REWARD_ITEMS_393:TRADE_REQUEST_REWARD_ITEMS_284;
 const familyOf=(item:ItemId)=>TRADE_REQUEST_CONTENT_284.find(d=>d.items.includes(item))?.family??item;
 export const tradeRewardThingSummary284=(p:MaterialPile):TradeRewardThing284=>({id:p.id,item:p.item,quantity:p.quantity,
  ...p.weapon||p.apparel?{quality:(p.weapon??p.apparel)!.quality}:{}});
@@ -32,8 +35,10 @@ function make(item:ItemId,quantity:number,id:number,requestId:number,optionId:nu
 }
 /** Rejected alternatives never allocate a physical identity. All accepted
  * originals are created here once and retained through acceptance/load. */
-export function draftTradeRequestRewards284(input:{requestId:number;family:TradeRequestFamily284;budget:number;goodwill:number;allowGoodwill:boolean;nextId:number;tick:number;rng:number;schemaVersion?:number;questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447;aiCoreChance?:number}):
+export function draftTradeRequestRewards284(input:{requestId:number;family:TradeRequestFamily284;budget:number;goodwill:number;allowGoodwill:boolean;nextId:number;tick:number;rng:number;schemaVersion?:number;questRandom?:import('./quest-generation-random-447.ts').QuestGenerationRandom447;aiCoreChance?:number;giverFor621?:()=>import('./quest-rewards-611.ts').RewardGiver611|null}):
  {options:TradeRewardOption284[];nextId:number;rng:number}|undefined {
+ // Schema 621: Core's RewardsGenerator (quest-rewards-611) draws the choices.
+ if(input.giverFor621&&(input.schemaVersion??0)>=621)return draftTradeRequestRewards621({requestId:input.requestId,family:input.family,budget:input.budget,giver:input.giverFor621(),nextId:input.nextId,tick:input.tick,rng:input.rng,schemaVersion:input.schemaVersion!,...input.questRandom?{questRandom:input.questRandom}:{},...input.aiCoreChance?{aiCoreChance:input.aiCoreChance}:{}});
  const budget=Math.max(250,input.budget),random={rng:input.rng},draw=()=>input.questRandom?input.questRandom.draw():healthRandom(random),options:TradeRewardOption284[]=[],used=new Set<string>();let nextId=input.nextId;
  if(!Number.isFinite(budget)||budget>1000000||!Number.isSafeInteger(nextId)||nextId<1)return;
  if(input.allowGoodwill&&input.goodwill<=92){options.push({id:1,goodwill:tradeRequestGoodwill284(budget,input.goodwill,draw()),original:[],items:[]});used.add('goodwill');}

@@ -4,6 +4,7 @@ import {ITEM_DEFINITIONS} from './items.ts';
 import {pileMarketValue} from './trade-prices.ts';
 import {QUALITY_LABELS} from './equipment-rules.ts';
 import type {WorldFactionRegistry256} from './world-faction-state.ts';
+import type {QuestAsker621} from './quest-asker-621.ts';
 import type {ItemStash263} from './world-sites-state-263.ts';
 
 /* Core 1.6 Script_ItemStash (OpportunitySite_ItemStash), rewritten:
@@ -70,10 +71,14 @@ const STASH_WORDS=['Planque','Cache','Collection','Cabane'] as const;
 const TREASURE_WORDS=['trésors','valeurs','richesses','merveilles','provisions'] as const;
 /** Core's questName "[stash] of [treasure]", adapted; the imported quest
  * keeps its own title. The same site always gets the same name. */
-export function itemStashQuestName(site:Pick<ItemStash263,'id'|'sourceQuest580'>):string {
+export function itemStashQuestName(site:Pick<ItemStash263,'id'|'sourceQuest580'>&{asker621?:ItemStash263['asker621']}):string {
  if(site.sourceQuest580?.title)return site.sourceQuest580.title;
- return `${STASH_WORDS[site.id%STASH_WORDS.length]} de ${TREASURE_WORDS[Math.floor(site.id/STASH_WORDS.length)%TREASURE_WORDS.length]}`;
+ const base=`${STASH_WORDS[site.id%STASH_WORDS.length]} de ${TREASURE_WORDS[Math.floor(site.id/STASH_WORDS.length)%TREASURE_WORDS.length]}`;
+ // Schema 621: the rule with the asker has priority 1 ("[asker_nameDef]'s [stash] of [treasure]").
+ return site.asker621?`${base} de ${site.asker621.name}`:base;
 }
+/** The asker kept with the quest: the leader's id, name and faction. */
+export const itemStashAskerRecord621=(asker:ItemStashAsker|null):QuestAsker621|undefined=>asker?{pawnId:asker.pawnId,name:asker.name,factionId:asker.factionId}:undefined;
 const que=(clause:string)=>/^[aeiouyàâéèêh]/i.test(clause)?`qu’${clause}`:`que ${clause}`;
 /** allSitePartsDescriptionsExceptFirst: the visible threat parts, then the
  * PossibleUnknownThreatMarker that hiddenSitePartsPossible always adds. Both

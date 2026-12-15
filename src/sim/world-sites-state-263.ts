@@ -23,6 +23,8 @@ export type ItemStashThreat263={kind:'none'}
 export interface ItemStash263 extends WorldSiteHeader263 {
  rescue447?:import('./rescue-site-447.ts').RescueSite447;
  kind:'item-stash';expiresAtCore:number|null;heldAtCore:number;items:MaterialPile[];
+ /** Schema 621: the faction leader who reported this quest (Core's asker); absent when nobody did. */
+ asker621?:import('./quest-asker-621.ts').QuestAsker621;
  aiCoreInformation298?:AiCoreInformationReceipt298;
  bandit411?:import('./bandit-camp-411.ts').BanditCamp411;
  mineral412?:import('./local-ore-scattering-256.ts').LocalOre256;

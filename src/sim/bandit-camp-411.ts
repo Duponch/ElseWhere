@@ -17,7 +17,7 @@ import {sendLetter352} from './letters-352.ts';
 import type {World} from './types.ts';
 import {campaignAiCoreRewardChance559,isTribalFactionDef559} from './ai-core-reward-559.ts';
 import type {ItemStash263} from './world-sites-state-263.ts';
-import {BANDIT_OFFER_EXPIRE_DAYS_611,BANDIT_OFFER_PENDING_MAX_611,QUEST_OFFER_SCHEMA_611,banditPaymentHasLetter611,banditPopulationIntent611,draftBanditRewards611,prepareBanditExtras611,type BanditCampOffer611} from './bandit-camp-offer-611.ts';
+import {BANDIT_OFFER_EXPIRE_DAYS_611,BANDIT_OFFER_PENDING_MAX_611,QUEST_OFFER_SCHEMA_611,banditPaymentLetters611,banditPopulationIntent611,draftBanditRewards611,prepareBanditExtras611,type BanditCampOffer611} from './bandit-camp-offer-611.ts';
 
 /** Separate quest purpose on the same physical Site/map admission. Its items
  * are the escrowed fee, never the objects in the outpost's own room. */
@@ -136,7 +136,7 @@ export function advanceBanditCamp411(root:CampaignState,site:ItemStash263):void 
  refreshStock(home);flushRegisteredMap(home);
  // QuestNode_GiveRewards: its custom "Payment arrived" letter, carried by
  // the drop pods and the arriving person, not by a goodwill change.
- if(banditPaymentHasLetter611(site,hadStacks))sendLetter352(root as World,{cls:'positive',...banditCampPaymentLetter(root.worldFactions?.factions.find(f=>f.id===quest.requesterId)?.name)});
+ for(let letters=banditPaymentLetters611(site,hadStacks);letters>0;letters--)sendLetter352(root as World,{cls:'positive',...banditCampPaymentLetter(root.worldFactions?.factions.find(f=>f.id===quest.requesterId)?.name)});
  const events=root.worldGroups?.events;
  if(events){
   events.push({tick:root.tick,type:'command',message:'Le camp de bandits est neutralisé. La récompense a été livrée.'});
