@@ -363,7 +363,7 @@ export function drawTownTraderApparel575(pawn:Pick<Pawn,'appearance'|'health'|'t
 }
 
 export const ASSIST_TRIBAL_APPAREL_SCHEMA_505=505;
-export type ClosedTribalApparelKind55='tribal-penitent'|'tribal-archer'|'tribal-warrior'|'tribal-hunter'|'tribal-heavy-archer'|'tribal-berserker'|'tribal-chief-ranged'|'tribal-chief-melee'|'tribal-trader';
+export type ClosedTribalApparelKind55='tribal-breacher'|'tribal-penitent'|'tribal-archer'|'tribal-warrior'|'tribal-hunter'|'tribal-heavy-archer'|'tribal-berserker'|'tribal-chief-ranged'|'tribal-chief-melee'|'tribal-trader';
 export const hasClosedTribalApparel55=(kind:string):kind is ClosedTribalApparelKind55=>Object.hasOwn(tribalProfiles55,kind);
 const tribalwearFamily55:Family53={family:'tribalwear',units:60,work:1800,torso:true,legs:true,shirt:true,coat:false,head:false};
 const tribalwearPairs55=familyPairs(tribalwearFamily55);
@@ -390,6 +390,8 @@ const platePairs55:readonly Pair53[]=plateStuffs55.map(([stuff,value,commonality
   torso:true,legs:true,shirt:false,coat:true,head:false,warmth:true};
 }).sort((a,b)=>b.price-a.price);
 const tribalProfiles55:Readonly<Record<ClosedTribalApparelKind55,{money:readonly [number,number];required:readonly (readonly Pair53[])[]}>>={
+ // Schema 622: Tribal_Breacher, 200~300 and a required war veil as the warrior.
+ 'tribal-breacher':{money:[200,300],required:[warVeilPairs55]},
  'tribal-penitent':{money:[50,100],required:[]},
  'tribal-archer':{money:[180,350],required:[]},
  'tribal-warrior':{money:[200,300],required:[warVeilPairs55]},

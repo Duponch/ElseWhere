@@ -1,7 +1,7 @@
 import {drawCoreImplant574} from './raider-gear-574.ts';
 import {smartRaidWeight477} from './raid-smart-477.ts';
 import {BREACH_GIVE_UP_MIN_614,BREACH_GIVE_UP_SPAN_614,breachNotice614,newBreachLord614} from './raid-breach-614.ts';
-import {breachAdjustedPoints614,choosePirateBreachComposition614,humanBreachWeight614,humanStrategyFromTicket614} from './raid-breach-strategy-614.ts';
+import {breachAdjustedPoints614,chooseHumanBreach614,humanBreachWeight614,humanStrategyFromTicket614} from './raid-breach-strategy-614.ts';
 import {RAIDER_CORE_GEAR_SCHEMA_570,combatApparelEnvironment490,combatGearPlan490,equipCombatPawn490,usesPirateGear571} from './combat-gear-570.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
 import {giveBornTraits361} from './trait-generation-361.ts';
@@ -182,7 +182,7 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
     const smart=smartRaidWeight477(composition?.budget??0);
     // Schema 614: ImmediateAttackBreaching and its Smart variant, each with
     // BreachingBase's weight, for a faction with a breacher (the pirates').
-    const breach=options.recompose333&&!options.forceOneDowned347&&composition?.group571?humanBreachWeight614(w.schemaVersion,chosen?.family,composition.budget):0;
+    const breach=options.recompose333&&!options.forceOneDowned347&&(composition?.group571||composition?.group331)?humanBreachWeight614(w.schemaVersion,chosen?.family,composition.budget):0;
     const strategy=raidRandom(random)*(2+smart+2*breach);
     const drawn=humanStrategyFromTicket614(strategy,smart,breach);
     if(drawn==='breach'||drawn==='breach-smart'){
@@ -200,7 +200,7 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
   let final=composition,arrival:RaidArrival333|undefined,finalSites=sites;
   if(options.walkInNow347)arrival={mode:'edge-walk-in',atCore:effectiveCore297(w),centers:[{x:sites[0]!.x,z:sites[0]!.z}]};
   else if(independent?ordinaryBeacon:w.schemaVersion>=333&&s.profile==='cassandra-raids-v1'){
-    const planned=planArrival333(w,{count,sites,composition,chosen,staged:!!group.stage330,smart:!!group.smart477,recompose:group.breach614?(budget,r)=>choosePirateBreachComposition614(budget,r):options.recompose333,random,initial:made,generate:nativeGear?deferred:generate,introMode:group.breach614?'edge-walk-in':introTactics?.mode,breach:!!group.breach614});
+    const planned=planArrival333(w,{count,sites,composition,chosen,staged:!!group.stage330,smart:!!group.smart477,recompose:group.breach614?(budget,r)=>chooseHumanBreach614(chosen?.family??'pirate',budget,r):options.recompose333,random,initial:made,generate:nativeGear?deferred:generate,introMode:group.breach614?'edge-walk-in':introTactics?.mode,breach:!!group.breach614});
     if(!planned)return null;
     ({arrival,made,composition:final}=planned);
     if(planned.walkSites)finalSites=planned.walkSites;
@@ -273,7 +273,7 @@ function planArrival333(w:World,o:{count:number;sites:readonly Cell[];compositio
     const adjusted=o.smart?Math.fround(Math.fround(points*factor)*Math.fround(.95)):points*factor;
     // Schema 614: BreachingBase's pointsFactorCurve, then 1.05 x MinimumPoints
     // (the cheapest good breacher).
-    composition=o.recompose(Math.min(10000,o.breach?breachAdjustedPoints614(adjusted,false):Math.max(adjusted,RAID_FAMILY_MIN_POINTS_331[family]*1.05)),random);count=composition.roster.length;
+    composition=o.recompose(Math.min(10000,o.breach?breachAdjustedPoints614(adjusted,false,family):Math.max(adjusted,RAID_FAMILY_MIN_POINTS_331[family]*1.05)),random);count=composition.roster.length;
     const nativeGear=w.schemaVersion>=RAID_DRIFTER_GEAR_SCHEMA_529;
     if(count<1||w.nextId>Number.MAX_SAFE_INTEGER-count*(nativeGear?1:3)||!civilianAdmissionFits(w,count,nativeGear?0:count*2)||s.departed.length+count>w.width*w.height
       ||composition.roster.some(role=>!rosterRoleFits(composition!,role)))return null;

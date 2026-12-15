@@ -85,11 +85,16 @@ test('tribal and outlander rosters spend their points with Core makers, costs an
     expect(kinds.length).toBeGreaterThan(0);expect(spent).toBeLessThanOrEqual(budget);
     expect(kinds.filter(k=>RAID_KINDS_331[k].leader).length).toBeLessThanOrEqual(1);
     for(const k of kinds){expect(RAID_MAKERS_331[c.group331!].options.some(o=>o.kind===k)).toBe(true);expect(RAID_KINDS_331[k].cost).toBeLessThanOrEqual(raidMaxPawnCost331(family,budget));}
-    expect(validComposition(c,kinds.length,331,true,true,true)).toBe(true);
+    // Schema 622 adds the tribal breach maker and the outlanders' grenadier, slasher and elite.
+    const modern=c.group331==='tribe-breach'||kinds.some(k=>k==='grenadier-destructive'||k==='mercenary-slasher'||k==='mercenary-elite');
+    expect(validComposition(c,kinds.length,331,true,true,true)).toBe(!modern);
+    expect(validComposition(c,kinds.length,622,true,true,true)).toBe(true);
     expect(validComposition(c,kinds.length,330,true,true,true)).toBe(false);
     expect(validComposition(c,kinds.length,331,true,true,false)).toBe(false);
   }
-  expect([...makers].sort()).toEqual(['outlander','tribe-melee','tribe-mixed','tribe-ranged']);
+  // The last maker of the draw (commonality 5 of 225) is the tribal breach maker (schema 622).
+  makers.add(chooseRaidComposition331(2000,'tribe',{rng:1},()=>.99).group331!);
+  expect([...makers].sort()).toEqual(['outlander','tribe-breach','tribe-melee','tribe-mixed','tribe-ranged']);
   // Forged rosters: a pirate role, two chiefs, unspent points or overspending.
   expect(validComposition({budget:300,roster:['drifter'],group331:'tribe-mixed'},1,331,true,true,true)).toBe(false);
   expect(validComposition({budget:200,roster:['tribal-chief-melee','tribal-chief-melee'],group331:'tribe-melee'},2,331,true,true,true)).toBe(false);

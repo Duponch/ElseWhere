@@ -5,12 +5,13 @@ import {shootingAccuracyInspirationOffset360} from './inspirations-360.ts';
 import {weatherShotFactor} from './weather-exposure.ts';
 import {friendlyFireFactor} from './game-profile.ts';
 import {hostileTo,distanceSquared} from './affiliation.ts';
-import {equippedWeapon} from './equipment-rules.ts';
+import {equippedWeapon,isRangedWeaponItem} from './equipment-rules.ts';
 import {findShotLine,type ShotGrid,type ShotLine,type ShotTarget} from './combat-space.ts';
 import {shotAim,shotCover} from './combat-report.ts';
 import {captureWorldShotGrid} from './combat-world.ts';
 import {captureWorldProjectileTargets} from './projectile-world.ts';
-import {emitOrdnance402} from './emp-emission.ts';
+import {emitOrdnance402,emitEmpProjectile} from './emp-emission.ts';
+import {emitRevolverBullet} from './bullet-emission.ts';
 import {ordnance402} from './ordnance-402.ts';
 import {registerWorldProjectile} from './projectile-system.ts';
 import {effectiveCore297} from './core-phase-297.ts';
@@ -23,6 +24,7 @@ import {routeToCell} from './pathfinding.ts';
 import {tacticalClaims} from './tactical-positions.ts';
 import {smartAvoidance477,smartFiringFactor477} from './raid-avoidance-477.ts';
 import {groundFire} from './fire-rules.ts';
+import {damagePile} from './thing-damage.ts';
 import {captureStructureNavigation} from './structure-navigation.ts';
 import {spikeTrapKnowsOf} from './spike-trap-state.ts';
 import {STRUCTURE_SHOT_FILL} from './combat-content.ts';
@@ -67,6 +69,15 @@ export function throwVerb582(w:World,p:Pawn){
  if(!weapon?.weapon||weapon.item!==GRENADE||p.equipmentDropPending||wornShield396(w,p)||pawnBody(p).capacities.manipulation<=0)return;
  const profile=rangedWeaponProfile(weapon.item,weapon.weapon.quality);return profile?{weapon,profile}:undefined;
 }
+/** Schema 622: the primary verb of any equipped ranged weapon, for a breacher
+ * that has no building-destroyer verb (BreachingUtility.FindVerbToUseForBreaching
+ * falls back to the primary verb): a gun, a bow or a launcher fired at a wall
+ * from a safe position. The same conditions as the grenade's. */
+export function shootVerb622(w:World,p:Pawn){
+ const weapon=equippedWeapon(w,p);
+ if(!weapon?.weapon||!isRangedWeaponItem(weapon.item)||p.equipmentDropPending||wornShield396(w,p)||pawnBody(p).capacities.manipulation<=0)return;
+ const profile=rangedWeaponProfile(weapon.item,weapon.weapon.quality);return profile?{weapon,profile}:undefined;
+}
 export interface StructureThrow582 {
  weapon:NonNullable<ReturnType<typeof equippedWeapon>>;target:StructureShotTarget582;
  profile:NonNullable<ReturnType<typeof rangedWeaponProfile>>;line:Extract<ShotLine,{ok:true}>;grid:ShotGrid;
@@ -80,16 +91,22 @@ function throwGrid582(w:World,p:Cell,s:Structure,margin:number):ShotGrid {
 }
 /** Verb.CanHitTarget from the thrower's cell (Verb.TryStartCastOn, then
  * Stance_Warmup.StanceTick every tick of the warmup). */
-export function structureThrow582(w:World,p:Pawn,s:Structure):StructureThrow582|null {
- const verb=throwVerb582(w,p);if(!verb)return null;
+export function structureThrow582(w:World,p:Pawn,s:Structure,anyWeapon=false):StructureThrow582|null {
+ const verb=anyWeapon?shootVerb622(w,p):throwVerb582(w,p);if(!verb)return null;
  const target=structureShotTarget582(s),grid=throwGrid582(w,p,s,2),line=findShotLine(grid,p,target,verb.profile.range);
  return line.ok?{...verb,target,line,grid}:null;
+}
+/** Verb_ShootOneUse: the launcher is spent by its last shot (schema 622, as
+ * shooting.ts spends it for a shot at a person). */
+export function consumeLauncher622(w:World,weapon:NonNullable<ReturnType<typeof equippedWeapon>>):void {
+ if(weapon.weapon&&ordnance402(weapon.item)?.singleUse&&!damagePile(w,weapon,weapon.weapon.hitPoints,'bullet'))
+  throw new RangeError('Cannot consume the spent launcher');
 }
 /** Verb_LaunchProjectile.TryCastShot at a building: the grenade's forced miss
  * (VerbUtility.CalculateAdjustedForcedMiss) or an aimed throw with the
  * building's ShotReport. Only Verb_Shoot teaches Shooting and a building is no
  * living target: no skill is learnt and no attack is recorded. */
-export function emitStructureThrow582(w:World,p:Pawn,s:Structure,plan:StructureThrow582):void {
+export function emitStructureThrow582(w:World,p:Pawn,s:Structure,plan:StructureThrow582,preventFriendlyFire=false):void {
  const {target,weapon,profile,line,grid}=plan,key=`structure:${s.id}`,body=pawnBody(p).capacities;
  const cover=shotCover(grid,p,target.cell,key,target.cover);
  const aim=shotAim({distance:line.distance,pawnAccuracy:shootingAccuracy(p.skills.shooting.level,body.sight,body.manipulation,shootingAccuracyInspirationOffset360(p)+shootingAccuracyOffset361(p)).perCell,
@@ -98,8 +115,10 @@ export function emitStructureThrow582(w:World,p:Pawn,s:Structure,plan:StructureT
  const lean=line.from.x!==p.x||line.from.z!==p.z?{x:line.from.x-p.x,z:line.from.z-p.z}:undefined;
  const origin={x:p.x+.5+(lean?.x??0)*.5,z:p.z+.5+(lean?.z??0)*.5};
  const input:BulletEmissionInput={grid,line,origin,launcherKey:`pawn:${p.id}`,equipmentKey:`pile:${weapon.id}`,
-  target:{key,cell:target.cell,full:target.full,canBenefitFromCover:target.cover},aim,cover,profile,canHitOtherPawns:true,preventFriendlyFire:false,coverAnchor:k=>targets.anchor(k)};
- const emission=emitOrdnance402(input,()=>healthRandom(random),p,ordnance402(weapon.item)!.scatter!);
+  target:{key,cell:target.cell,full:target.full,canBenefitFromCover:target.cover},aim,cover,profile,canHitOtherPawns:true,preventFriendlyFire,coverAnchor:k=>targets.anchor(k)};
+ // Schema 622: any other launcher or gun fires as its own verb does (Verb_LaunchProjectile).
+ const scatter=ordnance402(weapon.item)?.scatter,draw=()=>healthRandom(random);
+ const emission=scatter?emitOrdnance402(input,draw,p,scatter):weapon.item==='emp-launcher'?emitEmpProjectile(input,draw,p):emitRevolverBullet(input,draw);
  registerWorldProjectile(w,emission.flight,profile.quality,{friendlyPawnIds:w.pawns.filter(q=>!hostileTo(p,q,w)).map(q=>q.id),friendlyFireFactor:friendlyFireFactor(w)},random.rng,effectiveCore297(w),weapon.item as ProjectileProfileId);
 }
 

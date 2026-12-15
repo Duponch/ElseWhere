@@ -341,6 +341,12 @@ function strip(value:unknown,version:number):void {
   }
   // Schema 614 (raid-breach-614): a raid group's breach Lord and its breaching jobs.
   if(version<614){delete o.breach614;if(o.trash581&&typeof o.trash581==='object'&&(o.trash581 as {giver?:unknown}).giver==='breach614')delete o.trash581;}
+  // Schema 622 (raid-breach-restes-622): a breach Lord's solo attacker and the
+  // targets kept by its escort and backup duties, a raider's shot at a wall.
+  if(version<622){
+    if(Array.isArray(o.duties)&&'perlinSeed' in o){delete o.soloId;for(const d of o.duties as Record<string,unknown>[])if(d&&typeof d==='object'){delete d.solo;if(d.kind!=='breach')delete d.target;}}
+    if(o.trash581&&typeof o.trash581==='object'&&(o.trash581 as {act?:unknown}).act==='shoot')delete o.trash581;
+  }
   // Schema 612 (mech-defenders-612): the centipede blaster, centipede gunner
   // and termite, their corpses, shots, thump explosions and burst stances.
   if(version<612){

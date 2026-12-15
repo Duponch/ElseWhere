@@ -36,7 +36,9 @@ import {startFire} from './fire.ts';
 import {IGNITE_COOLDOWN_CORE_368,IGNITE_FIRE_SIZE_368,IGNITE_WARMUP_CORE_368} from './pyromaniac-368.ts';
 import {aimedWarmup361} from './shooting-traits-361.ts';
 import {aimingDelayFactor361} from './traits.ts';
-import {TURRET_KINDS_582,castPosition582,emitStructureThrow582,grenadesInHand582,structureThrow582,throwVerb582} from './grenade-trash-582.ts';
+import {TURRET_KINDS_582,castPosition582,consumeLauncher622,emitStructureThrow582,grenadesInHand582,shootVerb622,structureThrow582,throwVerb582} from './grenade-trash-582.ts';
+import {burstNextShotDelay340} from './blowback-340.ts';
+import {ordnance402} from './ordnance-402.ts';
 import type {CandidateAccess} from './navigation-types.ts';
 import type {NavigationGrid,SearchBudget} from './work-planner.ts';
 import type {LightReader} from './light-environment.ts';
@@ -90,8 +92,9 @@ export function inertTrashChance581(buildingId:number,pawnId:number,hourOfDay:nu
 /** Thing.FlammableNow for a building: flammability at least 0.01. */
 export const flammableBuilding581=(s:Structure):boolean=>structureFlammability(s)>=.01;
 
-/** 'throw' (schema 582): a frag grenade thrown at the building. */
-export type TrashAct581='melee'|'demolish'|'ignite'|'throw';
+/** 'throw' (schema 582): a frag grenade thrown at the building. 'shoot'
+ * (schema 622): any other ranged weapon fired at it, a breacher's fallback. */
+export type TrashAct581='melee'|'demolish'|'ignite'|'throw'|'shoot';
 export type TrashTarget581={
  /** a sown plant (not a building) */
  plant:boolean;
@@ -159,6 +162,8 @@ export interface RaidTrash581 {
  /** ignite and throw: the warmup end, then (cast) the cooldown end */
  stanceCore?:number;
  cast?:true;
+ /** shoot (622): the shots of the burst still to fire (the next due at stanceCore) */
+ shots?:number;
  /** throw (582): the cast position chosen once when the walk started
   * (Toils_Combat.GotoCastPosition) */
  post?:Cell;
@@ -167,7 +172,7 @@ export const TRASH_GIVERS_581:readonly TrashGiver581[]=['close','distant','dista
 /** Schema 614: JobGiver_AIBreaching's job, FinalizeTrashJob with the
  * TrashJobCheckOverrideInterval 120..300. */
 export const BREACH_GIVER_614='breach614' as const;
-export const TRASH_ACTS_581:readonly TrashAct581[]=['melee','demolish','ignite','throw'];
+export const TRASH_ACTS_581:readonly TrashAct581[]=['melee','demolish','ignite','throw','shoot'];
 /** JobGiver_AITrashColonyClose: CellRect.CenteredOn(pawn, 5), 35 random cells. */
 export const CLOSE_RADIUS=5,CLOSE_TRIES=35,DISTANT_TRIES=75;
 /** Pawn_JobTracker.Notify_DamageTaken: at most one override check per 180 ticks. */
@@ -293,7 +298,7 @@ export function lazyAccess581(w:World,p:Cell&{id:number},getBlocked:NavigationGr
 export const sameTrashJob581=(job:RaidTrash581,choice:TrashChoice581):boolean=>
  job.targetId===choice.targetId&&!!job.plant===!!choice.plant&&job.giver===choice.giver&&job.act===choice.act;
 /** Starts a trash job: a melee or demolish job holds a structure melee order. */
-const ownStance581=(act:TrashAct581):boolean=>act==='ignite'||act==='throw';
+const ownStance581=(act:TrashAct581):boolean=>act==='ignite'||act==='throw'||act==='shoot';
 export function startTrash581(w:World,p:Pawn,choice:TrashChoice581):void {
  const r=p.raid!;
  r.trash581={targetId:choice.targetId,...(choice.plant?{plant:true as const}:{}),giver:choice.giver,act:choice.act,startCore:w.tick*10,interval:choice.interval};
@@ -375,7 +380,7 @@ export function advanceTrash581(w:World,p:Pawn,getBlocked:NavigationGrid,budget:
   if(w.tick*10>=job.stanceCore!){endTrash581(p);return false;}
   return true;
  }
- if(job.act==='throw')return advanceThrow582(w,p,job,getBlocked,budget,getLight);
+ if(job.act==='throw'||job.act==='shoot')return advanceThrow582(w,p,job,getBlocked,budget,getLight);
  if(job.act!=='ignite'){
   const order=p.melee?.order;
   if(!order||order.auto!=='trash581'||order.targetId!==job.targetId||!order.structure){endTrash581(p);return false;}
@@ -445,13 +450,15 @@ export function trashStanceBusy582(w:World,p:Pawn):boolean {
  * ends (FinishedBusy). FailOnDespawnedOrNull ends it when the building is
  * gone. */
 function advanceThrow582(w:World,p:Pawn,job:RaidTrash581,getBlocked:NavigationGrid,budget:SearchBudget,getLight:LightReader):boolean {
- const r=p.raid!,now=w.tick*10,s=structureById(w,job.targetId);
+ const r=p.raid!,now=w.tick*10,s=structureById(w,job.targetId),any=job.act==='shoot';
+ // Schema 614: JobGiver_AIBreaching sets preventFriendlyFire on its job.
+ const noFriendlyFire=job.giver===BREACH_GIVER_614;
  if(!s){endTrash581(p);return false;}
  if(job.stanceCore===undefined){
   if(!job.post){
    if(!budget.remaining||p.planCooldown){p.state='idle';return true;}
    budget.remaining--;
-   const verb=throwVerb582(w,p),found=verb&&castPosition582(w,p,s,verb.profile.range,getBlocked());
+   const verb=any?shootVerb622(w,p):throwVerb582(w,p),found=verb&&castPosition582(w,p,s,verb.profile.range,getBlocked());
    if(!found){endTrash581(p);return true;}
    job.post=found.post;p.path=found.path;r.goal=found.path.length?{...found.post}:null;
   }
@@ -471,17 +478,33 @@ function advanceThrow582(w:World,p:Pawn,job:RaidTrash581,getBlocked:NavigationGr
    return true;
   }
   p.path=[];r.goal=null;p.state='idle';
-  const plan=structureThrow582(w,p,s);
+  const plan=structureThrow582(w,p,s,any);
   if(!plan){endTrash581(p);return false;}
   job.stanceCore=now+aimedWarmup361(plan.profile.warmupCoreTicks,aimingDelayFactor361(p));
   return true;
  }
  p.path=[];r.goal=null;p.state='idle';
  if(!job.cast){
-  const plan=structureThrow582(w,p,s);
-  if(!plan){endTrash581(p);return false;}
+  const plan=structureThrow582(w,p,s,any),bursting=job.shots!==undefined;
+  if(!plan){
+   if(!bursting){endTrash581(p);return false;}
+   // Verb.TryCastNextBurstShot: the burst loses its line, the weapon cooldown
+   // starts at this tick (schema 622).
+   const verb=shootVerb622(w,p);
+   if(!verb){endTrash581(p);return false;}
+   delete job.shots;job.cast=true;job.stanceCore=now+verb.profile.cooldownCoreTicks;
+   if(ordnance402(verb.weapon.item)?.singleUse)consumeLauncher622(w,verb.weapon);
+   return true;
+  }
   if(now<job.stanceCore)return true;
-  emitStructureThrow582(w,p,s,plan);
+  emitStructureThrow582(w,p,s,plan,noFriendlyFire);
+  // Verb.WarmupComplete/TryCastNextBurstShot: the next shot of a burst follows
+  // after its gap, the last one the weapon cooldown.
+  const burst=any&&plan.profile.burst&&plan.profile.burst.shots>1?plan.profile.burst:undefined;
+  const left=bursting?job.shots!-1:burst?burst.shots-1:0;
+  if(left>0){job.shots=left;job.stanceCore=now+burstNextShotDelay340(burst!,!bursting);return true;}
+  delete job.shots;
+  if(ordnance402(plan.weapon.item)?.singleUse)consumeLauncher622(w,plan.weapon);
   job.cast=true;job.stanceCore=now+plan.profile.cooldownCoreTicks;
   return true;
  }

@@ -89,6 +89,11 @@ export function chooseMechanoidComposition(budget:number,random:{rng:number},ran
       const roster=choosePawnGenOptions612(budget,group.options,()=>raidRandom(random));
       return roster.length?{budget,roster}:null;
     }
+    if(version>=612&&draw>=100&&draw<180){
+      // The "ranged" group (pikeman, lancer): Core's own pawn-by-pawn draw, and no draw for a lone affordable option.
+      const roster=choosePawnGenOptions612(budget,MECH_GROUPS_612[1]!.options,()=>raidRandom(random));
+      return roster.length?{budget,roster}:null;
+    }
     if(draw<100||draw>=180)return null;
     const roster:MechanoidKind[]=[],cap=mechMaxPawnCost(budget);let remaining=budget;
     while(remaining>=110){

@@ -30,7 +30,7 @@ export function releaseStructureMelee(world:Pick<World,'pawns'|'mechanoids'|'wil
     if(pawn.melee?.order?.structure&&pawn.melee.order.targetId===targetId){cancelMelee(pawn);pawn.path=[];}
     // Schema 581: the trash job holding the structure ends with it.
     // Schema 582: an ignite's or a throw's cooldown outlives it (Stance_Cooldown).
-    const trash=pawn.raid?.trash581,cooling=Number(world.schemaVersion)>=582&&(trash?.act==='ignite'||trash?.act==='throw')&&!!trash.cast&&world.tick*10<trash.stanceCore!;
+    const trash=pawn.raid?.trash581,cooling=Number(world.schemaVersion)>=582&&(trash?.act==='ignite'||trash?.act==='throw'||trash?.act==='shoot')&&!!trash.cast&&world.tick*10<trash.stanceCore!;
     if(trash&&!trash.plant&&trash.targetId===targetId&&!cooling){delete pawn.raid!.trash581;pawn.raid!.goal=null;pawn.path=[];}
   }
   for(const mech of world.mechanoids??[]){

@@ -9,13 +9,13 @@ import {cancelMelee} from './melee-state.ts';
 import {cancelShooting} from './shooting-state.ts';
 import {distanceSquared} from './affiliation.ts';
 import {healthRandom} from './health.ts';
-import {equippedWeapon} from './equipment-rules.ts';
+import {equippedWeapon,isRangedWeaponItem} from './equipment-rules.ts';
 import {rangedWeaponProfile,shootingAccuracy} from './ranged-statistics.ts';
 import {meleeTools} from './melee-statistics.ts';
 import {isBreachAxeTool402} from './breach-axe-402.ts';
 import {lordInDanger574,takeCombatDrug574} from './raider-gear-574.ts';
-import {advanceTrash581,endTrash581,keepTrash581,markTrashDue581,trashOverrideDue581,trashStanceBusy582,BREACH_GIVER_614,type RaidTrash581,type TrashAct581} from './raid-trash-581.ts';
-import {castPosition582,grenadesInHand582,structureShotTarget582,throwVerb582} from './grenade-trash-582.ts';
+import {advanceTrash581,endTrash581,flammableBuilding581,keepTrash581,playerStructure581,markTrashDue581,trashOverrideDue581,trashStanceBusy582,BREACH_GIVER_614,type RaidTrash581,type TrashAct581} from './raid-trash-581.ts';
+import {castPosition582,grenadesInHand582,shootVerb622,structureShotTarget582,throwVerb582} from './grenade-trash-582.ts';
 import {findShotLine,type ShotGrid} from './combat-space.ts';
 import {captureWorldShotGrid} from './combat-world.ts';
 import {shotAim,shotCover} from './combat-report.ts';
@@ -70,21 +70,41 @@ export interface BreachVerb614 {
   * thump: the termite's cannon; ranged: any other gun; melee: no destroyer */
  kind:'throw'|'demolish'|'thump'|'ranged'|'melee';
  range:number;rangedWeapon:boolean;
+ /** IsSoloAttackVerb: ai_AvoidFriendlyFireRadius above 0 (a rocket launcher), */
+ solo?:true;
+ /** a verb of the Flame damage (CanDamageTarget: only a flammable target) */
+ flame?:true;
  /** PaintSplashDamage radius, or -1 for a melee verb */
  splash:number;
 }
+/** Schema 622, the verbs the breach machinery meets on an ordinary weapon:
+ * UsableVerb refuses a verb that does not harm health (EMP and smoke), the
+ * rocket launchers carry ai_AvoidFriendlyFireRadius (5 and 8 cells), the
+ * incendiary launcher and the Molotov cocktail deal Flame damage. */
+const HARMLESS_VERBS_622:ReadonlySet<string>=new Set(['emp-launcher','emp-grenades','smoke-launcher']);
+const AVOID_FRIENDLY_FIRE_622:Readonly<Record<string,number>>={'triple-rocket-launcher':5,'doomsday-rocket-launcher':8};
+const FLAME_VERBS_622:ReadonlySet<string>=new Set(['incendiary-launcher','molotovs']);
 export function humanBreachVerb614(w:World,p:Pawn):BreachVerb614|undefined {
  const weapon=equippedWeapon(w,p);if(!weapon?.weapon)return;
  if(grenadesInHand582(w,p)){const thrown=throwVerb582(w,p);return thrown?{kind:'throw',range:thrown.profile.range,rangedWeapon:true,splash:2}:undefined;}
  if(meleeTools(w,p).some(t=>isBreachAxeTool402(t.id)&&t.id.endsWith('-demolish')))return {kind:'demolish',range:0,rangedWeapon:false,splash:-1};
- const profile=rangedWeaponProfile(weapon.item,weapon.weapon.quality);
- return profile?{kind:'ranged',range:profile.range,rangedWeapon:true,splash:2}:{kind:'melee',range:0,rangedWeapon:false,splash:-1};
+ // A verb that is not usable (a shield belt or a missing hand, the spent or
+ // harmless weapon) leaves the pawn without any: an escort.
+ const verb=shootVerb622(w,p);
+ if(verb){
+  if(HARMLESS_VERBS_622.has(weapon.item))return;
+  return {kind:'ranged',range:verb.profile.range,rangedWeapon:true,splash:2,
+   ...AVOID_FRIENDLY_FIRE_622[weapon.item]?{solo:true as const}:{},...FLAME_VERBS_622.has(weapon.item)?{flame:true as const}:{}};
+ }
+ return rangedWeaponProfile(weapon.item,weapon.weapon.quality)?undefined:{kind:'melee',range:0,rangedWeapon:false,splash:-1};
 }
+/** BreachingUtility.CanDamageTarget. */
+export const canDamageTarget622=(verb:BreachVerb614,s:Structure):boolean=>!verb.flame||flammableBuilding581(s);
 export function mechBreachVerb614(m:Mechanoid):BreachVerb614|undefined {
  const profile=mechanoidRangedProfile(m.mechKind);if(!profile)return;
  return m.mechKind==='termite'?{kind:'thump',range:profile.range,rangedWeapon:true,splash:Math.max(2,THUMP_EXPLOSION_612.radius)}:{kind:'ranged',range:profile.range,rangedWeapon:true,splash:2};
 }
-const roleOf=(verb:BreachVerb614|undefined):BreachRole614=>!verb||verb.kind==='melee'?'escort':verb.kind==='demolish'?'melee-destructive':verb.kind==='ranged'?'ranged-general':'ranged-destructive';
+const roleOf=(verb:BreachVerb614|undefined,mech:boolean):BreachRole614=>!verb||verb.kind==='melee'?'escort':!mech&&verb.solo?'solo':verb.kind==='demolish'?'melee-destructive':verb.kind==='ranged'?'ranged-general':'ranged-destructive';
 const destroyer=(verb:BreachVerb614|undefined):verb is BreachVerb614=>!!verb&&(verb.kind==='throw'||verb.kind==='demolish'||verb.kind==='thump');
 
 /* ---- The Lord (LordToil_AssaultColonyBreaching.UpdateAllDuties) ---- */
@@ -110,7 +130,7 @@ function reachesStart(m:BreachMap614,start:Cell):Uint8Array {
    if(!reached[j]&&pass(j)&&!(dx&&dz&&(!pass(z*m.width+nx)||!pass(nz*m.width+x)))){reached[j]=1;queue.push(j);}}}
  return reached;
 }
-function updateLord(w:World,lord:BreachLord614,owned:readonly (Cell&{id:number})[],verbOf:(id:number)=>BreachVerb614|undefined):void {
+function updateLord(w:World,lord:BreachLord614,owned:readonly (Cell&{id:number})[],verbOf:(id:number)=>BreachVerb614|undefined,mech:boolean,rangedOf?:(id:number)=>boolean):void {
  if(!owned.length)return;
  const m=breachMap614(w),draw=()=>healthRandom(w);
  // CreateBreachPath asks no pawn's avoid grid (MapGridRequest.For without a
@@ -119,11 +139,11 @@ function updateLord(w:World,lord:BreachLord614,owned:readonly (Cell&{id:number})
  const reach=reachesStart(m,lord.start!);
  const members=owned.map(a=>{
   const verb=verbOf(a.id),cell=Math.round(a.z)*m.width+Math.round(a.x);
-  return {id:a.id,role:reach[cell]?roleOf(verb):'lost' as BreachRole614,range:verb?.range??0,rangedWeapon:!!verb?.rangedWeapon};
+  return {id:a.id,role:reach[cell]?roleOf(verb,mech):'lost' as BreachRole614,range:verb?.range??0,rangedWeapon:rangedOf?rangedOf(a.id):!!verb?.rangedWeapon};
  });
- // Elsewhere's raiders and mechanoids cannot yet shoot a wall with an
- // ordinary gun: without a destroyer the Lord falls back to SetBackupDuty.
- if(!members.some(x=>x.role==='melee-destructive'||x.role==='ranged-destructive'))for(const x of members)if(x.role==='ranged-general')x.role='escort';
+ // A raider's ordinary gun fires at the wall from schema 622. The machines'
+ // guns do not yet: without a destroyer their ranged-general members escort.
+ if(mech&&!members.some(x=>x.role==='melee-destructive'||x.role==='ranged-destructive'))for(const x of members)if(x.role==='ranged-general')x.role='escort';
  assignBreachDuties614(lord,members,draw);
 }
 /** The Lord's duties every 300 Core ticks from the toil's start, and at once
@@ -131,21 +151,36 @@ function updateLord(w:World,lord:BreachLord614,owned:readonly (Cell&{id:number})
 export function updateHumanBreachLord614(w:World,group:RaidGroup,force=false):void {
  const lord=group.breach614;if(!lord||group.phase!=='assault')return;
  if(!force&&lord.dest&&(w.tick-group.startedAt)%BREACH_UPDATE_TICKS_614!==0)return;
- updateLord(w,lord,breachOwnedHumans614(w,group),id=>{const p=w.pawns.find(q=>q.id===id);return p&&humanBreachVerb614(w,p);});
+ updateLord(w,lord,breachOwnedHumans614(w,group),id=>{const p=w.pawns.find(q=>q.id===id);return p&&humanBreachVerb614(w,p);},false,id=>{const p=w.pawns.find(q=>q.id===id);return !!p&&isRangedWeaponItem(equippedWeapon(w,p)?.item);});
 }
 export function updateMechBreachLord614(w:World,group:MechanoidRaidGroup,force=false,core=w.tick*10):void {
  const lord=group.breach614;if(!lord||group.phase!=='assault')return;
  if(!force&&lord.dest&&(core-group.stage.activatedAtCore)%(BREACH_UPDATE_TICKS_614*10)!==0)return;
- updateLord(w,lord,breachOwnedMechs614(w,group),id=>{const m=w.mechanoids?.find(q=>q.id===id);return m&&mechBreachVerb614(m);});
+ updateLord(w,lord,breachOwnedMechs614(w,group),id=>{const m=w.mechanoids?.find(q=>q.id===id);return m&&mechBreachVerb614(m);},true);
 }
 
 /* ---- The breaching target of one member (JobGiver_AIBreaching) ---- */
 
-/** UpdateCurrentBreachTarget. */
+/** The solo attacker still holds a usable verb (Core reads a dead pawn's
+ * dropped equipment the same way; a downed one has left the Lord). */
+function soloArmed622(w:World,id:number):boolean {
+ const p=w.pawns.find(q=>q.id===id);return !!p&&p.state!=='dead'&&p.state!=='downed'&&!!humanBreachVerb614(w,p);
+}
+/** LordToil_AssaultColonyBreaching.UpdateCurrentBreachTarget. A new target of
+ * the colony may go to one solo attacker (a rocket launcher), one time in five
+ * (schema 622); the others then stand down. */
 function currentTarget(w:World,lord:BreachLord614):Structure|undefined {
  if(lord.targetId!==null&&!structureById(w,lord.targetId))lord.targetId=null;
- if(lord.targetId===null)lord.targetId=findBuildingToBreach614(breachMap614(w),lord)?.id??null;
- return lord.targetId===null?undefined:structureById(w,lord.targetId);
+ if(lord.soloId!==undefined&&!soloArmed622(w,lord.soloId))lord.targetId=null;
+ if(lord.targetId!==null)return structureById(w,lord.targetId);
+ lord.targetId=findBuildingToBreach614(breachMap614(w),lord)?.id??null;
+ delete lord.soloId;
+ const target=lord.targetId===null?undefined:structureById(w,lord.targetId),solos=lord.duties.filter(d=>d.solo);
+ if(target&&solos.length&&playerStructure581(w,target)&&healthRandom(w)<.2){
+  const pick=solos[Math.floor(healthRandom(w)*solos.length)]!;
+  if(soloArmed622(w,pick.id))lord.soloId=pick.id;
+ }
+ return target;
 }
 const splashOf=(w:World,lord:BreachLord614)=>(id:number)=>{
  const p=w.pawns.find(q=>q.id===id);if(p)return humanBreachVerb614(w,p)?.splash;
@@ -206,10 +241,13 @@ function updateMemberTarget(w:World,lord:BreachLord614,duty:BreachDuty614,actor:
   const s=structureById(w,bt.id),here=Math.round(actor.z)*w.width+Math.round(actor.x);
   if(!s||current?.id!==bt.id||marker[here]===MARKER_DANGER_614
    ||bt.post&&verb.kind!=='demolish'&&!findShotLine(captureWorldShotGrid(w),bt.post,structureShotTarget582(s),verb.range).ok
-   ||bt.post&&!access().has(bt.post.z*w.width+bt.post.x)){bt=undefined;changed=true;}
+   ||bt.post&&!access().has(bt.post.z*w.width+bt.post.x)
+   ||lord.soloId!==undefined&&lord.soloId!==actor.id){bt=undefined;changed=true;}
  }
  if(!bt&&current){bt={id:current.id,post:null};changed=true;}
- if(bt&&!bt.post&&current){
+ // A solo verb only fires as the solo attacker; the others only while there is none.
+ const mayFire=verb.solo?lord.soloId===actor.id:lord.soloId===undefined;
+ if(bt&&!bt.post&&current&&mayFire&&canDamageTarget622(verb,current)){
   const post=find(current,breachReachable614(m,lord),marker);
   if(post){bt={id:bt.id,post};changed=true;}
  }
@@ -302,7 +340,7 @@ function breachThink(w:World,p:Pawn,lord:BreachLord614,duty:BreachDuty614,overri
  let access:CandidateAccess|undefined;const reach=()=>access??=candidateAccess(w,p,getBlocked(),EMPTY);
  updateMemberTarget(w,lord,duty,p,verb,reach,(s,reachable,marker)=>verb.kind==='demolish'||verb.kind==='melee'
   ?meleePost(w,p,s,reachable,marker,reach())
-  :castPosition582(w,p,s,verb.range,getBlocked(),{maxRange:Math.min(lord.maxRange,verb.range),valid:rangedValidator(w,reachable,marker,s,verb.splash)})?.post);
+  :castPosition582(w,p,s,verb.range,getBlocked(),{maxRange:lord.soloId===undefined?Math.min(lord.maxRange,verb.range):verb.range,valid:rangedValidator(w,reachable,marker,s,verb.splash)})?.post);
  const bt=duty.target;
  if(!bt){
   if(lord.dest&&reach().has(lord.dest.z*w.width+lord.dest.x)){
@@ -313,14 +351,15 @@ function breachThink(w:World,p:Pawn,lord:BreachLord614,duty:BreachDuty614,overri
  }
  if(!bt.post)return false;
  const s=structureById(w,bt.id);if(!s)return false;
- const act:TrashAct581=verb.kind==='demolish'?'demolish':verb.kind==='throw'?'throw':'melee';
+ const act:TrashAct581=verb.kind==='demolish'?'demolish':verb.kind==='throw'?'throw':verb.kind==='ranged'?'shoot':'melee';
  if(act==='melee'&&verb.kind!=='melee')return false;
+ const aimed=act==='throw'||act==='shoot';
  if(override&&override.giver===BREACH_GIVER_614&&override.targetId===s.id&&override.act===act){keepTrash581(p,override);}
  else {
   const interval=BREACH_JOB_MIN_614+Math.floor(healthRandom(w)*(BREACH_JOB_MAX_614-BREACH_JOB_MIN_614+1));
-  r.trash581={targetId:s.id,giver:BREACH_GIVER_614,act,startCore:w.tick*10,interval,...act==='throw'?{post:{...bt.post}}:{}};
+  r.trash581={targetId:s.id,giver:BREACH_GIVER_614,act,startCore:w.tick*10,interval,...aimed?{post:{...bt.post}}:{}};
   delete p.tactics;cancelShooting(p);p.path=[];r.goal=null;
-  if(act!=='throw')p.melee={order:{targetId:s.id,startedDowned:false,structure:true,auto:'trash581'},strike:p.melee?.strike??null};
+  if(!aimed)p.melee={order:{targetId:s.id,startedDowned:false,structure:true,auto:'trash581'},strike:p.melee?.strike??null};
  }
  p.planCooldown=0;
  if(!advanceTrash581(w,p,getBlocked,budget,getLight)){p.state='idle';}
@@ -412,3 +451,4 @@ function emitTermiteShell614(w:World,m:Mechanoid,s:Structure,line:Extract<Return
   friendlyFireFactor:friendlyFireFactor(w)},random.rng,effectiveCore297(w),mechanoidGunId('termite')!);
 }
 export {shouldBreachBuilding614};
+export {currentTarget as currentBreachTarget622};

@@ -17,7 +17,7 @@ export const RAID_FAMILY_BY_DEF_331:Readonly<Partial<Record<WorldFactionDef256,R
  * faction's combat group makers (Drifter 35, Tribal_Penitent 40, Town_Guard 60). */
 export const RAID_FAMILY_MIN_POINTS_331:Readonly<Record<RaidFamily331,number>>=Object.freeze({pirate:35,tribe:40,outlander:60});
 
-export type RaidKind331='tribal-penitent'|'tribal-warrior'|'tribal-archer'|'tribal-hunter'|'tribal-heavy-archer'|'tribal-berserker'|'tribal-chief-ranged'|'tribal-chief-melee'
+export type RaidKind331='tribal-breacher'|'tribal-penitent'|'tribal-warrior'|'tribal-archer'|'tribal-hunter'|'tribal-heavy-archer'|'tribal-berserker'|'tribal-chief-ranged'|'tribal-chief-melee'
   |'villager'|'town-guard'|'mercenary-gunner'|'town-councilman'
   |'grenadier-destructive'|'grenadier-emp'|'grenadier-smoke'|'mercenary-heavy'|'mercenary-slasher'|'mercenary-sniper'|'mercenary-elite'|'pirate-boss';
 export interface RaidKindDefinition331 {core:string;cost:number;weapon:WeaponItem;apparel:ApparelItem;leader:boolean}
@@ -27,6 +27,7 @@ export interface RaidKindDefinition331 {core:string;cost:number;weapon:WeaponIte
  * (same "decent" tier), the gunners' Gun tag a fixed revolver, rifle or
  * shotgun. Tribal kinds wear tribal wear, outlanders a shirt. */
 export const RAID_KINDS_331:Readonly<Record<RaidKind331,RaidKindDefinition331>>=Object.freeze({
+  'tribal-breacher':{core:'Tribal_Breacher',cost:55,weapon:'steel-breach-axe',apparel:'cloth-tribalwear',leader:false},
   'tribal-penitent':{core:'Tribal_Penitent',cost:40,weapon:'wood-mace',apparel:'cloth-tribalwear',leader:false},
   'tribal-warrior':{core:'Tribal_Warrior',cost:50,weapon:'steel-mace',apparel:'cloth-tribalwear',leader:false},
   'tribal-archer':{core:'Tribal_Archer',cost:45,weapon:'short-bow',apparel:'cloth-tribalwear',leader:false},
@@ -59,17 +60,22 @@ export const isRaidKind331=(v:unknown):v is RaidKind331=>typeof v==='string'&&Ob
 export type CombatKind571=RaidKind331|'thrasher'|'scavenger'|'pirate';
 export const isCorePirateRole571=(v:unknown):v is 'thrasher'|'scavenger'|'pirate'=>v==='thrasher'||v==='scavenger'||v==='pirate';
 
-export type RaidMaker331='tribe-mixed'|'tribe-ranged'|'tribe-melee'|'outlander';
+export type RaidMaker331='tribe-mixed'|'tribe-ranged'|'tribe-melee'|'tribe-breach'|'outlander';
 export interface RaidMakerDefinition331 {family:Exclude<RaidFamily331,'pirate'>;commonality:number;options:readonly {kind:RaidKind331;weight:number}[]}
 /** Core Combat pawnGroupMakers with their commonality and option weights.
- * Left out: the tribal breach maker (breach axes), outlander grenadiers,
- * slashers (shield belt) and elites (advanced guns) Elsewhere does not have. */
+ * Schema 622 (Elsewhere's current save) adds the tribal breach maker (the
+ * "breach-capable fights" group of commonality 5, breach axes) and the
+ * outlanders' grenadiers, slashers and elites, which the pirates' kinds
+ * already had. */
 export const RAID_MAKERS_331:Readonly<Record<RaidMaker331,RaidMakerDefinition331>>=Object.freeze({
   'tribe-mixed':{family:'tribe',commonality:100,options:[{kind:'tribal-penitent',weight:5},{kind:'tribal-warrior',weight:5},{kind:'tribal-archer',weight:10},{kind:'tribal-hunter',weight:10},
     {kind:'tribal-heavy-archer',weight:10},{kind:'tribal-berserker',weight:5},{kind:'tribal-chief-ranged',weight:3},{kind:'tribal-chief-melee',weight:1.5}]},
   'tribe-ranged':{family:'tribe',commonality:60,options:[{kind:'tribal-archer',weight:10},{kind:'tribal-hunter',weight:10},{kind:'tribal-heavy-archer',weight:10},{kind:'tribal-chief-ranged',weight:5}]},
   'tribe-melee':{family:'tribe',commonality:60,options:[{kind:'tribal-penitent',weight:10},{kind:'tribal-warrior',weight:10},{kind:'tribal-berserker',weight:10},{kind:'tribal-chief-melee',weight:5}]},
-  'outlander':{family:'outlander',commonality:100,options:[{kind:'villager',weight:5},{kind:'town-guard',weight:10},{kind:'mercenary-gunner',weight:10},{kind:'town-councilman',weight:10}]},
+  'tribe-breach':{family:'tribe',commonality:5,options:[{kind:'tribal-breacher',weight:5},{kind:'tribal-penitent',weight:5},{kind:'tribal-warrior',weight:5},{kind:'tribal-archer',weight:10},{kind:'tribal-hunter',weight:10},
+    {kind:'tribal-heavy-archer',weight:10},{kind:'tribal-berserker',weight:5},{kind:'tribal-chief-ranged',weight:3},{kind:'tribal-chief-melee',weight:1.5}]},
+  'outlander':{family:'outlander',commonality:100,options:[{kind:'villager',weight:5},{kind:'town-guard',weight:10},{kind:'grenadier-destructive',weight:1.5},{kind:'mercenary-slasher',weight:7},
+    {kind:'mercenary-gunner',weight:10},{kind:'mercenary-elite',weight:10},{kind:'town-councilman',weight:10}]},
 });
 export const isRaidMaker331=(v:unknown):v is RaidMaker331=>typeof v==='string'&&Object.hasOwn(RAID_MAKERS_331,v);
 
@@ -91,11 +97,38 @@ export function raidMaxPawnCost331(family:Exclude<RaidFamily331,'pirate'>,points
 export function cheapestRaidOption331(maker:RaidMaker331,leaderChosen:boolean,maxCost:number):number {
   return Math.min(...RAID_MAKERS_331[maker].options.map(o=>RAID_KINDS_331[o.kind]).filter(k=>k.cost<=maxCost&&!(leaderChosen&&k.leader)).map(k=>k.cost));
 }
+/** PawnWeightFactorByMostExpensivePawnCostFractionCurve (clamped SimpleCurve). */
+export function costFractionWeight(fraction:number):number {
+  const points:readonly (readonly [number,number])[]=[[.2,.01],[.3,.3],[.5,1]],f=Math.fround;
+  if(fraction<=points[0]![0])return points[0]![1];
+  for(let i=1;i<points.length;i++){const [x,y]=points[i]!;if(fraction<=x){const [px,py]=points[i-1]!;return f(py+(y-py)*(fraction-px)/(x-px));}}
+  return points.at(-1)![1];
+}
+/** The kinds a breach raid needs (PawnKindDef.isGoodBreacher) of a human maker. */
+export const isGoodBreacherKind622=(kind:unknown):boolean=>kind==='tribal-breacher'||kind==='grenadier-destructive';
+/** Core ChoosePawnGenOptionsByPoints for a tribal or outlander maker: the
+ * options within the points left, the maximum pawn cost and one faction
+ * leader at most, weighted by the cost fraction of the most expensive option
+ * seen so far (schema 622: the curve applies to these factions too; the kinds
+ * they had before stayed at 0.91 or more). A breach raid takes its first
+ * `need` members among the good breachers. */
+export function spendRaidPoints331(maker:RaidMaker331,budget:number,maxCost:number,draw:()=>number,need=0):RaidKind331[] {
+  const roster:RaidKind331[]=[];let remaining=budget,leader=false,highest=-1;
+  for(;;){
+    const eligible=RAID_MAKERS_331[maker].options.filter(o=>{const k=RAID_KINDS_331[o.kind];return k.cost<=remaining&&k.cost<=maxCost&&!(leader&&k.leader)&&(roster.length>=need||isGoodBreacherKind622(o.kind));});
+    for(const o of eligible)highest=Math.max(highest,RAID_KINDS_331[o.kind].cost);
+    if(!eligible.length)break;
+    const weight=(o:{kind:RaidKind331;weight:number})=>o.weight*costFractionWeight(RAID_KINDS_331[o.kind].cost/highest);
+    const total=eligible.reduce((sum,o)=>sum+weight(o),0);let pick=draw()*total,selected=eligible.at(-1)!;
+    for(const o of eligible){pick-=weight(o);if(pick<0){selected=o;break;}}
+    roster.push(selected.kind);remaining-=RAID_KINDS_331[selected.kind].cost;if(RAID_KINDS_331[selected.kind].leader)leader=true;
+  }
+  return roster;
+}
 /** Core GeneratePawns for one faction: draw a combat group maker able to
  * generate something, then spend the points (ChoosePawnGenOptionsByPoints:
  * cost within the points left and the maximum pawn cost, one faction
- * leader kind at most). The cost-fraction weight curve is not applied: it
- * stays at 0.91 or more for the kept kinds (costs 40 to 85). */
+ * leader kind at most, each option weighted by its cost fraction). */
 export function chooseRaidComposition331(budget:number,family:Exclude<RaidFamily331,'pirate'>,random:{rng:number},draw:()=>number=()=>raidRandom(random)):RaidComposition {
   if(!Number.isFinite(budget)||budget<RAID_FAMILY_MIN_POINTS_331[family]||budget>10000)throw new RangeError('Invalid raid budget.');
   const makers=(Object.keys(RAID_MAKERS_331) as RaidMaker331[]).filter(m=>RAID_MAKERS_331[m].family===family&&RAID_MAKERS_331[m].options.some(o=>RAID_KINDS_331[o.kind].cost<=budget));
@@ -104,15 +137,7 @@ export function chooseRaidComposition331(budget:number,family:Exclude<RaidFamily
     const total=makers.reduce((sum,m)=>sum+RAID_MAKERS_331[m].commonality,0);let pick=draw()*total;
     for(const m of makers){pick-=RAID_MAKERS_331[m].commonality;if(pick<0){maker=m;break;}}
   }
-  const roster:RaidKind331[]=[],maxCost=raidMaxPawnCost331(family,budget);let remaining=budget,leader=false;
-  for(;;){
-    const eligible=RAID_MAKERS_331[maker].options.filter(o=>{const k=RAID_KINDS_331[o.kind];return k.cost<=remaining&&k.cost<=maxCost&&!(leader&&k.leader);});
-    if(!eligible.length)break;
-    const total=eligible.reduce((sum,o)=>sum+o.weight,0);let pick=draw()*total,selected=eligible.at(-1)!;
-    for(const o of eligible){pick-=o.weight;if(pick<0){selected=o;break;}}
-    roster.push(selected.kind);remaining-=RAID_KINDS_331[selected.kind].cost;if(RAID_KINDS_331[selected.kind].leader)leader=true;
-  }
-  return {budget,roster,group331:maker};
+  return {budget,roster:spendRaidPoints331(maker,budget,raidMaxPawnCost331(family,budget),draw),group331:maker};
 }
 
 export interface RaidFactionChoice331 {factionId:number;family:RaidFamily331|'mechanoid';weight:number}

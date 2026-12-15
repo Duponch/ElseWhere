@@ -67,6 +67,12 @@ export interface BreachDuty614 {
  kind:BreachDutyKind614;
  /** Escort: the breacher followed and BreachingUtility.EscortRadius. */
  escortee?:number;radius?:number;
+ /** Schema 622: a breacher whose verb has ai_AvoidFriendlyFireRadius (a rocket
+  * launcher), Core's pawnSoloAttackers, set with the Breaching duty too. */
+ solo?:true;
+ /** The target kept on the member's mind state (Pawn_MindState.breachingTarget).
+  * Core never clears it when the member turns escort, so from schema 622 an
+  * escort or a backup duty keeps painting its old firing position and danger. */
  target?:{id:number;post:Cell|null};
  /** A breaching machine's cast of its own verb at the target (warmup end,
   * then the cooldown end once cast). */
@@ -87,6 +93,9 @@ export interface BreachLord614 {
  /** currentTarget (a building id) */
  targetId:number|null;
  maxRange:number;
+ /** Schema 622: LordToilData.soloAttacker, the one member that fires on the
+  * current target (20 % of the targets, when a solo attacker exists). */
+ soloId?:number;
  duties:BreachDuty614[];
 }
 export const newBreachLord614=(smart:boolean):BreachLord614=>({smart,preferMelee:false,start:null,dest:null,radius:1,margin:2,path:[],perlinSeed:0,targetId:null,maxRange:BREACH_MAX_RANGE_614,duties:[]});
@@ -346,7 +355,7 @@ export const walkMarginFor614=(n:number)=>roundToInt614(curve614([[0,2],[60,4]],
 /** Data.Reset and the new path: the first owned member's cell, a raid
  * destination, the path between them. */
 export function planBreach614(m:BreachMap614,lord:BreachLord614,first:Cell,owned:number,draw:()=>number,avoid?:Uint8Array):void {
- lord.targetId=null;for(const d of lord.duties)delete d.target;
+ lord.targetId=null;delete lord.soloId;
  lord.preferMelee=draw()<.5;
  lord.start={x:first.x,z:first.z};
  lord.dest=randomRaidDest614(m,lord.start,draw);
@@ -357,30 +366,38 @@ export function planBreach614(m:BreachMap614,lord:BreachLord614,first:Cell,owned
 }
 /** Notify_ReachedDutyLocation: Data.Reset (a new path on the next update). */
 export function resetBreach614(lord:BreachLord614):void {
- lord.start=null;lord.dest=null;lord.targetId=null;lord.path=[];for(const d of lord.duties)delete d.target;
+ lord.start=null;lord.dest=null;lord.targetId=null;delete lord.soloId;lord.path=[];
 }
 /** The roles UpdateAllDuties reads off each owned member's breaching verb. */
-export type BreachRole614='lost'|'escort'|'melee-destructive'|'ranged-destructive'|'ranged-general';
+export type BreachRole614='lost'|'escort'|'melee-destructive'|'ranged-destructive'|'ranged-general'|'solo';
 /** BalanceAndSetDuties after the members were sorted into roles. Escort
  * targets and radii are drawn in the order Core sets them. */
 export function assignBreachDuties614(lord:BreachLord614,members:readonly {id:number;role:BreachRole614;range:number;rangedWeapon:boolean}[],draw:()=>number):void {
  const of=(role:BreachRole614)=>members.filter(p=>p.role===role).map(p=>p.id);
- const lost=of('lost'),escort=of('escort'),melee=of('melee-destructive'),ranged=of('ranged-destructive'),general=of('ranged-general');
+ const lost=of('lost'),escort=of('escort'),melee=of('melee-destructive'),ranged=of('ranged-destructive'),general=of('ranged-general'),solo=of('solo');
  lord.maxRange=BREACH_MAX_RANGE_614;
  for(const p of members)if(p.role==='ranged-destructive')lord.maxRange=Math.min(lord.maxRange,p.range);
  const old=new Map(lord.duties.map(d=>[d.id,d]));
  const next:BreachDuty614[]=[];
- const keep=(id:number,duty:BreachDuty614)=>{const o=old.get(id);if(o?.target&&duty.kind==='breach')duty.target=o.target;if(o?.shot&&duty.kind==='breach')duty.shot=o.shot;next.push(duty);};
+ // The breaching target outlives a change of duty (breachingTarget is on the
+ // mind state, Core resets it only for a breacher, in UpdateBreachingTarget).
+ const keep=(id:number,duty:BreachDuty614)=>{const o=old.get(id);if(o?.target)duty.target=o.target;if(o?.shot&&duty.kind==='breach')duty.shot=o.shot;next.push(duty);};
  const radiusOf=(id:number)=>{const ranged=members.find(p=>p.id===id)!.rangedWeapon;return ranged?F(15+F(draw()*4)):F(23+F(draw()*3));};
- const balance=(breachers:number[],e1:number[],e2:number[],e3:number[])=>{
-  if(!e1.length&&!e2.length&&!e3.length&&breachers.length>1)e3.push(breachers.shift()!);
+ const balance=(breachers:number[],solos:number[],e1:number[],e2:number[],e3:number[])=>{
+  if(!e1.length&&!e2.length&&!e3.length){
+   if(solos.length){e3.push(...solos);solos.length=0;}
+   else if(breachers.length>1)e3.push(breachers.shift()!);
+  }
   for(const id of breachers)keep(id,{id,kind:'breach'});
+  for(const id of solos)keep(id,{id,kind:'breach',solo:true});
   for(const group of [e1,e2,e3])for(const id of group){const escortee=breachers[Math.floor(draw()*breachers.length)]!;keep(id,{id,kind:'escort',escortee,radius:radiusOf(id)});}
  };
- if(melee.length&&(!ranged.length||lord.preferMelee))balance(melee,ranged,general,escort);
- else if(ranged.length)balance(ranged,general,melee,escort);
- else if(general.length)balance(general,melee,ranged,escort);
- else for(const id of [...melee,...ranged,...general,...escort])keep(id,{id,kind:'assault'});
+ if(melee.length&&(!ranged.length||lord.preferMelee))balance(melee,solo,ranged,general,escort);
+ else if(ranged.length)balance(ranged,solo,general,melee,escort);
+ else if(general.length)balance(general,solo,melee,ranged,escort);
+ else for(const id of [...melee,...ranged,...general,...solo,...escort])keep(id,{id,kind:'assault'});
  for(const id of lost)keep(id,{id,kind:'assault'});
  next.sort((a,b)=>a.id-b.id);lord.duties=next;
+ // A solo attacker that no longer holds the solo duty no longer silences the others.
+ if(lord.soloId!==undefined&&!next.some(d=>d.id===lord.soloId&&d.solo))delete lord.soloId;
 }

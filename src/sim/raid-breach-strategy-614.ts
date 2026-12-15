@@ -1,6 +1,6 @@
 import {raidBreach614,breachSelectionWeight614,breachPointsFactor614,minGoodBreachers614} from './raid-breach-614.ts';
 import {PIRATE_MAKERS_571,PIRATE_MAKER_ORDER_571,costFractionWeight,pirateRoleCost571} from './pirate-raids-571.ts';
-import {RAID_KINDS_331,isRaidKind331,type RaidFamily331} from './raid-factions-331.ts';
+import {RAID_KINDS_331,RAID_MAKERS_331,isGoodBreacherKind622,isRaidKind331,raidMaxPawnCost331,spendRaidPoints331,type RaidFamily331,type RaidMaker331} from './raid-factions-331.ts';
 import {pirateMaxPawnCost,raidRandom,type RaidComposition,type RaidRole} from './raid-state.ts';
 import {canUseWaterArrival481} from './raid-water-plan-481.ts';
 import {chooseMechBreachRoster614} from './mechanoid-raid-composition.ts';
@@ -8,11 +8,13 @@ import type {MechanoidRaidComposition} from './mechanoid-raid-state.ts';
 import type {World} from './types.ts';
 
 const F=Math.fround;
-/** Core isGoodBreacher kinds Elsewhere can field: the destructive grenadier
- * (frag grenades) of the pirate makers and the breach termite. Tribal_Breacher
- * (breach axe) has no gear producer yet (see the note). */
+/** Core isGoodBreacher kinds: the destructive grenadier (frag grenades) of the
+ * pirates and the outlanders, the tribal breacher (breach axe, schema 622) and
+ * the breach termite. */
 const HUMAN_BREACHER='grenadier-destructive';
 const BREACHER_COST=70,TERMITE_COST=110;
+/** The cheapest good breacher of each human family (Tribal_Breacher 55). */
+const FAMILY_BREACHER_COST:Readonly<Record<RaidFamily331,number>>={pirate:BREACHER_COST,tribe:RAID_KINDS_331['tribal-breacher'].cost,outlander:RAID_KINDS_331['grenadier-destructive'].cost};
 /** Core MinPointsToGeneratePawnGroup(Combat) per family. */
 const FAMILY_MIN:Readonly<Record<RaidFamily331,number>>={pirate:35,tribe:40,outlander:60};
 
@@ -20,15 +22,15 @@ const FAMILY_MIN:Readonly<Record<RaidFamily331,number>>={pirate:35,tribe:40,outl
  * a Combat maker with a good breacher, points at least MinimumPoints (the
  * cheapest breacher), a selection weight above zero. Returns that weight. */
 export function humanBreachWeight614(version:unknown,family:RaidFamily331|undefined,points:number):number {
- if(!raidBreach614(version)||family!=='pirate')return 0;
- if(points<Math.max(FAMILY_MIN[family],BREACHER_COST))return 0;
+ if(!raidBreach614(version)||!family)return 0;
+ if(points<Math.max(FAMILY_MIN[family],FAMILY_BREACHER_COST[family]))return 0;
  return breachSelectionWeight614(points,false);
 }
 /** AdjustedRaidPoints for a breach raid: the strategy factor on the arrival's
  * points, then at least 1.05 times MinimumPoints. */
-export const breachAdjustedPoints614=(points:number,mechanoid:boolean):number=>{
+export const breachAdjustedPoints614=(points:number,mechanoid:boolean,family:RaidFamily331='pirate'):number=>{
  const p=F(points*breachPointsFactor614(points));
- return Math.max(p,F((mechanoid?TERMITE_COST:BREACHER_COST)*1.05));
+ return Math.max(p,F((mechanoid?TERMITE_COST:FAMILY_BREACHER_COST[family])*1.05));
 };
 
 /** ChoosePawnGenOptionsByPoints for a breach raid of the pirate faction: only
@@ -59,6 +61,25 @@ export function choosePirateBreachComposition614(budget:number,random:{rng:numbe
  }
  return {budget,roster,group571:maker};
 }
+/** ChoosePawnGenOptionsByPoints for a breach raid of a tribe or of the
+ * outlanders (schema 622): the makers with a good breacher (the tribal breach
+ * maker alone, the outlanders' only one), the first MinRequiredPawnsForPoints
+ * members breachers and a maximum pawn cost of at least 1.2 times the cheapest
+ * breacher of the faction. */
+export function chooseHumanBreachComposition622(family:Exclude<RaidFamily331,'pirate'>,budget:number,random:{rng:number},draw:()=>number=()=>raidRandom(random)):RaidComposition {
+ const cheapest=FAMILY_BREACHER_COST[family];
+ if(!Number.isFinite(budget)||budget<cheapest||budget>10000)throw new RangeError('Invalid breach raid budget.');
+ const makers=(Object.keys(RAID_MAKERS_331) as RaidMaker331[]).filter(m=>RAID_MAKERS_331[m].family===family&&RAID_MAKERS_331[m].options.some(o=>isGoodBreacherKind622(o.kind)&&RAID_KINDS_331[o.kind].cost<=budget));
+ let maker=makers.at(-1)!;
+ if(makers.length>1){
+  const total=makers.reduce((sum,m)=>sum+RAID_MAKERS_331[m].commonality,0);let pick=draw()*total;
+  for(const m of makers){pick-=RAID_MAKERS_331[m].commonality;if(pick<0){maker=m;break;}}
+ }
+ const need=minGoodBreachers614(budget,false),maxCost=Math.max(raidMaxPawnCost331(family,budget),cheapest*1.2);
+ return {budget,roster:spendRaidPoints331(maker,budget,maxCost,draw,need),group331:maker};
+}
+/** The breach composition of a human family, the pirates' or schema 622's. */
+export const chooseHumanBreach614=(family:RaidFamily331,budget:number,random:{rng:number}):RaidComposition=>family==='pirate'?choosePirateBreachComposition614(budget,random):chooseHumanBreachComposition622(family,budget,random);
 /** The breach strategy drawn for a human home raid, given the ticket in
  * [0, 2 + smart + 2 x breach) of ResolveRaidStrategy. */
 export type HumanStrategy614='staged'|'immediate'|'smart'|'breach'|'breach-smart';

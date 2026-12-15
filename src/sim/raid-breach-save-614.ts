@@ -10,7 +10,8 @@ const exactly=(v:Record<string,unknown>,required:readonly string[],optional:read
  * The path is the drawn PawnPath, start to destination, one step at a time;
  * its widened grids are rebuilt from it. Duties name owned members only. */
 export function validBreachLord614(w:World,value:unknown,members:readonly number[]):value is BreachLord614 {
- if(Number(w.schemaVersion)<614||!object(value)||!exactly(value,['smart','preferMelee','start','dest','radius','margin','path','perlinSeed','targetId','maxRange','duties']))return false;
+ const later=Number(w.schemaVersion)>=622;
+ if(Number(w.schemaVersion)<614||!object(value)||!exactly(value,['smart','preferMelee','start','dest','radius','margin','path','perlinSeed','targetId','maxRange','duties'],later?['soloId']:[]))return false;
  const size=w.width*w.height;
  const cell=(v:unknown):v is {x:number;z:number}=>object(v)&&Object.keys(v).length===2&&integer(v.x,0,w.width-1)&&integer(v.z,0,w.height-1);
  if(typeof value.smart!=='boolean'||typeof value.preferMelee!=='boolean'||!integer(value.radius,1,2)||!integer(value.margin,2,4)
@@ -31,16 +32,20 @@ export function validBreachLord614(w:World,value:unknown,members:readonly number
  let last=0;
  for(const duty of value.duties as unknown[]){
   if(!object(duty)||!integer(duty.id,last+1)||!members.includes(duty.id))return false;last=duty.id;
+  // Schema 622: any duty keeps the breaching target of its member (Core never
+  // clears Pawn_MindState.breachingTarget on a change of duty).
+  if(duty.target!==undefined&&(duty.kind!=='breach'&&!later||!object(duty.target)||!exactly(duty.target,['id','post'])||!integer(duty.target.id,1,w.nextId-1)||duty.target.post!==null&&!cell(duty.target.post)))return false;
   if(duty.kind==='breach'){
-   if(!exactly(duty,['id','kind'],['target','shot']))return false;
-   if(duty.target!==undefined&&(!object(duty.target)||!exactly(duty.target,['id','post'])||!integer(duty.target.id,1,w.nextId-1)||duty.target.post!==null&&!cell(duty.target.post)))return false;
+   if(!exactly(duty,['id','kind'],later?['target','shot','solo']:['target','shot'])||duty.solo!==undefined&&duty.solo!==true)return false;
    if(duty.shot!==undefined&&(!object(duty.shot)||!exactly(duty.shot,['untilCore'],['cast'])||!integer(duty.shot.untilCore,0)||duty.shot.cast!==undefined&&duty.shot.cast!==true
     ||!object(duty.target)||(duty.target as Record<string,unknown>).post===null))return false;
   }else if(duty.kind==='escort'){
-   if(!exactly(duty,['id','kind','escortee','radius'])||!integer(duty.escortee,1)||duty.escortee===duty.id||!members.includes(duty.escortee)
+   if(!exactly(duty,['id','kind','escortee','radius'],later?['target']:[])||!integer(duty.escortee,1)||duty.escortee===duty.id||!members.includes(duty.escortee)
     ||typeof duty.radius!=='number'||!(duty.radius>=15&&duty.radius<=19||duty.radius>=23&&duty.radius<=26))return false;
-  }else if(duty.kind==='assault'){if(!exactly(duty,['id','kind']))return false;}
+  }else if(duty.kind==='assault'){if(!exactly(duty,['id','kind'],later?['target']:[]))return false;}
   else return false;
  }
+ // Schema 622: the solo attacker is one of the solo duties and a target is being attacked.
+ if(value.soloId!==undefined&&(!integer(value.soloId,1)||value.targetId===null||!(value.duties as BreachLord614['duties']).some(d=>d.id===value.soloId&&d.kind==='breach'&&d.solo===true)))return false;
  return true;
 }

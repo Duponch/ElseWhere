@@ -1,7 +1,7 @@
 /** Schema 571: the Core pirate faction's combat group makers (Factions_Misc.xml)
  * and their point spending (PawnGroupMakerUtility.ChoosePawnGenOptionsByPoints).
  * Before 571 a pirate raid drew from four kinds only (raids.ts). */
-import {RAID_KINDS_331,isRaidKind331} from './raid-factions-331.ts';
+import {RAID_KINDS_331,costFractionWeight,isRaidKind331} from './raid-factions-331.ts';
 import {RAID_ROLE_COST,pirateMaxPawnCost,raidRandom,type PirateRaidRole,type RaidComposition,type RaidRole} from './raid-state.ts';
 
 export const PIRATE_RAIDS_SCHEMA_571=571;
@@ -27,13 +27,7 @@ export const isPirateMaker571=(v:unknown):v is PirateMaker571=>typeof v==='strin
 export const pirateRoleCost571=(role:RaidRole):number=>isRaidKind331(role)?RAID_KINDS_331[role].cost:RAID_ROLE_COST[role as PirateRaidRole];
 const leader=(role:RaidRole)=>isRaidKind331(role)&&RAID_KINDS_331[role].leader;
 const f=Math.fround;
-/** PawnWeightFactorByMostExpensivePawnCostFractionCurve (clamped SimpleCurve). */
-export function costFractionWeight(fraction:number):number {
-  const points:readonly (readonly [number,number])[]=[[.2,.01],[.3,.3],[.5,1]];
-  if(fraction<=points[0]![0])return points[0]![1];
-  for(let i=1;i<points.length;i++){const [x,y]=points[i]!;if(fraction<=x){const [px,py]=points[i-1]!;return f(py+(y-py)*(fraction-px)/(x-px));}}
-  return points.at(-1)![1];
-}
+export {costFractionWeight};
 /** Cheapest option still spendable, as the spending loop sees it. */
 export function cheapestPirateOption571(maker:PirateMaker571,leaderChosen:boolean,maxCost:number):number {
   return Math.min(...PIRATE_MAKERS_571[maker].options.filter(o=>pirateRoleCost571(o.kind)<=maxCost&&!(leaderChosen&&leader(o.kind))).map(o=>pirateRoleCost571(o.kind)));

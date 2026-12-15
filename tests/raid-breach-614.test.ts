@@ -107,10 +107,10 @@ test('614: the breach strategies weigh and adjust points as BreachingBase; only 
  // MinRequiredPawnsForPoints: one machine; people (0,1)(200,1)(1000,3)(4000,4).
  expect([100,600,1000,2500,4000].map(p=>minGoodBreachers614(p,false))).toEqual([1,2,3,4,4]);
  expect(minGoodBreachers614(5000,true)).toBe(1);
- // CanUseWith: the pirates' makers have Grenadier_Destructive; the tribal
- // breach maker and the outlanders' grenadiers are absent in Elsewhere.
+ // CanUseWith: the pirates' makers have Grenadier_Destructive; since schema
+ // 622 the tribal breach maker and the outlanders' grenadiers count too.
  expect(humanBreachWeight614(614,'pirate',2000)).toBeCloseTo(.6,6);
- expect(humanBreachWeight614(614,'tribe',2000)).toBe(0);expect(humanBreachWeight614(614,'outlander',2000)).toBe(0);
+ expect(humanBreachWeight614(614,'tribe',2000)).toBeCloseTo(.6,6);expect(humanBreachWeight614(614,'outlander',2000)).toBeCloseTo(.6,6);
  expect(humanBreachWeight614(613,'pirate',2000)).toBe(0);expect(humanBreachWeight614(614,'pirate',69)).toBe(0);
  // The ticket keeps the earlier order (staged, immediate, smart) before both breaches.
  expect(['staged','immediate','smart','breach','breach-smart'].map((_,i)=>humanStrategyFromTicket614([.5,1.5,2.2,2.6,3.4][i]!,.5,.6))).toEqual(['staged','immediate','smart','breach','breach-smart']);

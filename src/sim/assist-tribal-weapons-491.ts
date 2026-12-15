@@ -5,7 +5,7 @@ import type {WeaponItem} from './equipment-rules.ts';
 export const ASSIST_TRIBAL_WEAPONS_SCHEMA_491=491;
 
 type ClosedKind491=Exclude<Extract<RaidKind331,`tribal-${string}`>,'tribal-penitent'>;
-interface Pair491 {readonly family:'ikwa'|'spear'|'longsword'|'short-bow'|'recurve-bow'|'greatbow'|'pila';readonly item:WeaponItem;readonly price:number;readonly commonality:number}
+interface Pair491 {readonly family:'ikwa'|'spear'|'longsword'|'breach-axe'|'short-bow'|'recurve-bow'|'greatbow'|'pila';readonly item:WeaponItem;readonly price:number;readonly commonality:number}
 const f=Math.fround;
 const roundFive=(value:number)=>Math.abs(value)>200?f(roundToInt(f(value/5))*5):value;
 // Core database order of the six applicable Metallic/Woody resources. Their
@@ -19,11 +19,12 @@ const stuff=[
  {id:'wood',volume:1,value:1.2,work:.7,commonality:1,sharp:.4},
  {id:'uranium',volume:1,value:6,work:1.9,commonality:.05,sharp:1.1},
 ] as const;
-function makeStuffPairs491(family:'ikwa'|'spear'|'longsword',units:number,work:number):Pair491[] {
+function makeStuffPairs491(family:'ikwa'|'spear'|'longsword'|'breach-axe',units:number,work:number,metallic=false):Pair491[] {
  // ThingStuffPair.AllWith computes its single-precision multiplier from the
  // double-accumulated LINQ Average. IsDerpWeapon gives weak sharp stuff .01.
- const average=f(stuff.reduce((sum,row)=>sum+f(row.commonality),0)/stuff.length),multiplier=f(f(1/stuff.length)/average);
- const initial=stuff.map(row=>{
+ const stuffs=metallic?stuff.filter(row=>row.id!=='wood'):stuff;
+ const average=f(stuffs.reduce((sum,row)=>sum+f(row.commonality),0)/stuffs.length),multiplier=f(f(1/stuffs.length)/average);
+ const initial=stuffs.map(row=>{
   const effort=f(roundToInt(f(f(work*f(row.work))/5))*5);
   const cost=f(f(f(units/f(row.volume))*f(row.value))+f(effort*f(.0036)));
   const commonality=f(f(multiplier*f(row.commonality))*f(row.sharp<.7?.01:1));
@@ -37,6 +38,8 @@ function makeStuffPairs491(family:'ikwa'|'spear'|'longsword',units:number,work:n
 const fixed=(family:'short-bow'|'recurve-bow'|'greatbow'|'pila',wood:number,work:number):Pair491=>({family,item:family,price:f(f(wood*f(1.2))+f(work*f(.0036))),commonality:1});
 const pairs:readonly Pair491[]=[
  ...makeStuffPairs491('ikwa',50,5000),...makeStuffPairs491('spear',75,12000),...makeStuffPairs491('longsword',100,18000),
+ // Schema 622: MeleeWeapon_BreachAxe (Metallic only, 50 units, 5000 work).
+ ...makeStuffPairs491('breach-axe',50,5000,true),
  fixed('short-bow',30,2400),fixed('pila',70,7000),fixed('recurve-bow',40,5000),fixed('greatbow',60,9000),
 ].sort((a,b)=>b.price-a.price);
 const requests:Readonly<Record<ClosedKind491,{readonly min:number;readonly max:number;readonly families:readonly Pair491['family'][]}>>={
@@ -47,6 +50,8 @@ const requests:Readonly<Record<ClosedKind491,{readonly min:number;readonly max:n
  'tribal-berserker':{min:300,max:300,families:['spear']},
  'tribal-chief-ranged':{min:500,max:1000,families:['greatbow']},
  'tribal-chief-melee':{min:500,max:1000,families:['spear','longsword']},
+ // Schema 622: Tribal_Breacher, weaponMoney 150~150 and the NeolithicMeleeDestructive tag.
+ 'tribal-breacher':{min:150,max:150,families:['breach-axe']},
 };
 export const hasClosedTribalWeaponSet491=(kind:RaidKind331):kind is ClosedKind491=>Object.hasOwn(requests,kind);
 

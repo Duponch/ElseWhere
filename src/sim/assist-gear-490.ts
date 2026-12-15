@@ -7,6 +7,7 @@ import type {WeaponQuality} from './equipment-rules.ts';
  * overrides forceNormalGearQuality/forceWeaponQuality/specific apparel quality;
  * minApparelQuality=Awful and maxApparelQuality=Excellent, also for weapons. */
 const facts:Readonly<Record<GearKind575,readonly [number,number,number]>>={
+ 'tribal-breacher':[1,.5,1.8],
  'tribal-penitent':[1,.2,1.1],
  'tribal-warrior':[1,.5,1.8],
  'tribal-archer':[1,.5,1.8],
