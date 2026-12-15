@@ -8,6 +8,7 @@ import { captureRelationshipPeople } from './relationship-namespace.ts';
 import { relationshipIndex,replaceRelationshipLinks,transitionDirectPartners499 } from './relationship-runtime.ts';
 import { COMPLETE_DIRECT_RELATIONS_SCHEMA_499,knownRomanceChanceFactor,livingPartnerId,romanceAgeFactor,type RelationshipPeople } from './relationship-state.ts';
 import { addRomanceMemory,removeSuccessfulRomanceMemories } from './romance-memories.ts';
+import { divorceThoughts620,proposalAcceptedThoughts620,proposalRefusedThoughts620 } from './romance-thoughts-620.ts';
 import { opinionOf,socialRandom,socialSeed } from './social-state.ts';
 import { MARRIAGE_NAME_SCHEMA_506,marriageNameChoice506,maybeRestoreBirthSurname506 } from './marriage-name-506.ts';
 import type { Pawn,World } from './types.ts';
@@ -65,7 +66,8 @@ export function performRomanceExchange(world:World,a:Pawn,b:Pawn,kind:RomanticIn
       if(!replaceRelationshipLinks(world,[...next,{kind:former,aId:low,bId:high,recordedAt:world.tick}]))return;
     }
     if(!spouse){addRomanceMemory(b,a.id,'breakup-opinion',world.tick);addRomanceMemory(b,a.id,'breakup-mood',world.tick);}
-    else if(world.schemaVersion>=MARRIAGE_NAME_SCHEMA_506){
+    else divorceThoughts620(world,a,b);
+    if(spouse&&world.schemaVersion>=MARRIAGE_NAME_SCHEMA_506){
       const start=a.social?.rng??socialSeed(world.seed,a.id),stream={rng:start};
       const draw=()=>socialRandom(stream);
       maybeRestoreBirthSurname506(a,draw);maybeRestoreBirthSurname506(b,draw);
@@ -85,14 +87,19 @@ export function performRomanceExchange(world:World,a:Pawn,b:Pawn,kind:RomanticIn
           ?{...link,kind:'fiance' as const,recordedAt:world.tick}:link);
         if(!replaceRelationshipLinks(world,next))return;
       }
+      proposalAcceptedThoughts620(a,b);
       if(world.schemaVersion>=MARRIAGE_NAME_SCHEMA_506){
         socialRandom(stream);
         a.marriageName506=b.marriageName506=marriageNameChoice506(Math.abs((stream.rng|0)%3));
       }
-    }else if(socialRandom(stream)<.4){
-      if(complete){
-        if(!transitionDirectPartners499(world,low,high,['lover'],'ex-lover'))return;
-      }else performRomanceExchange(world,a,b,'breakup');
+    }else{
+      if(socialRandom(stream)<.4){
+        if(complete){
+          if(!transitionDirectPartners499(world,low,high,['lover'],'ex-lover'))return;
+        }else performRomanceExchange(world,a,b,'breakup');
+      }
+      // InteractionWorker_MarriageProposal gains the refusal memories before the breakup roll; the state is the same.
+      proposalRefusedThoughts620(world,a,b);
     }
     (a.social??={rng:socialSeed(world.seed,a.id),memories:[]}).rng=stream.rng;
     return accepted?'engaged':'declined';

@@ -29,6 +29,7 @@ import { shotAim,shotCover } from './combat-report.ts';
 import { emitRevolverBullet,type BulletEmissionInput } from './bullet-emission.ts';
 import { emitEmpProjectile,emitOrdnance402 } from './emp-emission.ts';
 import { ordnance402 } from './ordnance-402.ts';
+import { notePyroUsed620 } from './pyro-used-620.ts';
 import { damagePile } from './thing-damage.ts';
 import { registerWorldProjectile } from './projectile-system.ts';
 import { CORE_TICKS_PER_LOCAL,rangedWeaponProfile,shootingAccuracy,rangedTimings,type ProjectileProfileId } from './ranged-statistics.ts';
@@ -186,6 +187,7 @@ function emitShot(world:World,pawn:Pawn,core:number,queries:Queries,plan:Pick<Sh
   const emission=spread?emitOrdnance402(emissionInput,draw,pawn,spread):
     weapon.item==='emp-launcher'?emitEmpProjectile(emissionInput,draw,pawn):emitRevolverBullet(emissionInput,draw);
   registerWorldProjectile(world,emission.flight,profile.quality,{friendlyPawnIds:world.pawns.filter(p=>!hostileTo(pawn,p,world)).map(p=>p.id),friendlyFireFactor:friendlyFireFactor(world)},random.rng,core,weapon.item as ProjectileProfileId);
+  if(ordnance402(weapon.item)?.damage==='flame')notePyroUsed620(world,pawn,weapon.item,target,profile.range);
 }
 
 function consumeRocket402(world:World,weapon:ReturnType<typeof equippedWeapon>):void {

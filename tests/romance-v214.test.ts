@@ -81,7 +81,9 @@ describe('V214 — adult encounters, directed memories and continuation',()=>{
     expect(b.romanceMemories?.map(m=>m.kind)).toEqual(['breakup-mood']);expect(validateWorld(w)).toEqual([]);
     const spouse=camp(),[c,d]=spouse.pawns as [Pawn,Pawn,Pawn];bond(spouse,'spouse',c,d);
     expect(exchangeSocial(spouse,c,d,'breakup')).toBe(true);
-    expect(relationshipIndex(spouse).kinds(c.id,d.id)).toEqual(['ex-spouse']);expect(d.romanceMemories).toBeUndefined();
+    expect(relationshipIndex(spouse).kinds(c.id,d.id)).toEqual(['ex-spouse']);
+    // Schema 620: a divorce is no BrokeUpWithMe; the one left gains DivorcedMe and its mood (romance-thoughts-620), the one who left nothing.
+    expect(d.romanceMemories?.map(m=>m.kind).sort()).toEqual(['divorced-mood','divorced-opinion']);expect(c.romanceMemories).toBeUndefined();
     expect(validateWorld(spouse)).toEqual([]);
   });
 

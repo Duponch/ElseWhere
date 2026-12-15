@@ -8,6 +8,7 @@
  * Core's grouped stages must share a single index, irrespective of label. */
 const indexBySituation:Readonly<Record<string,number>>=Object.freeze({
  'alcohol-high':0,'alcohol-hangover':1,'alcohol-withdrawal':2,
+ 'anesthetic-high':15,
  'ambrosia-high':3,'ambrosia-withdrawal':4,
  'environment-dark':193,'ratty-apparel':194,'tattered-apparel':194,'dead-mans-apparel':196,
  sick:199,'environment-cold':200,'environment-hot':201,
@@ -23,14 +24,15 @@ const indexBySituation:Readonly<Record<string,number>>=Object.freeze({
  'chemical-desire-fascination-unsatisfied':212,'chemical-desire-fascination-satisfied':213,
  'chemical-desire-interest-unsatisfied':214,'chemical-desire-interest-satisfied':215,
  'hospital-patient-room':218,
- 'bonded-animal-master':242,'not-bonded-animal-master':243,'want-shared-room':244,
- 'death-colonist-unburied':246,
+ 'travel-anticipation-0':134,'travel-anticipation-1':134,
+ 'bonded-animal-master':242,'not-bonded-animal-master':243,'want-shared-room':244,'shared-bed':245,
+ 'death-colonist-unburied':246,'missing-tongue':254,
  'minor-pain':248,'serious-pain':248,'intense-pain':248,'extreme-pain':248,
  'psychic-soothe':250,'psychic-low':250,'psychic-moderate':250,'psychic-high':250,'psychic-extreme':250,
  aurora:252,'passionate-work':253,'toxic-fallout':257,
  'masochist-minor-pain':258,'masochist-serious-pain':258,'masochist-intense-pain':258,'masochist-extreme-pain':258,
  'body-modder-frustrated':259,'body-modder':260,'body-purist':261,'brawler-ranged':262,
- 'pyromaniac-near-fire':264,'nudist-clothed':265,'nudist-nude':266,
+ 'pyromaniac-happy':263,'pyromaniac-near-fire':264,'nudist-clothed':265,'nudist-nude':266,
  'undergrounder-indoors':267,'undergrounder-underground':268,'undergrounder-outdoors':269,
  'night-owl-day':270,'night-owl-night':271,greedy:272,jealous:273,ascetic:274,
  'trait-sanguine':275,'trait-optimist':276,'trait-pessimist':277,'trait-depressive':278,'trait-tortured-artist':279,
@@ -50,7 +52,7 @@ export function coreThoughtIndex382(id:string):number|undefined {
  * Thought_SituationalSocial, unlike relationship defs and actual memories.
  * Their observer's Alzheimer seed is the same for every other pawn. */
 const indexBySocialSituation:Readonly<Record<string,number>>=Object.freeze({
- 'trait-incestuous':220,'trait-disfigured':221,'trait-hard-worker-vs-lazy':222,'trait-teetotaler-vs-chemical':223,'trait-chemical-vs-teetotaler':225,'trait-holding-me-prisoner':226,
+ 'trait-incestuous':220,'trait-disfigured':221,'trait-hard-worker-vs-lazy':222,'trait-teetotaler-vs-chemical':223,'trait-teetotaler-vs-addict':224,'trait-chemical-vs-teetotaler':225,'trait-holding-me-prisoner':226,'trait-drunk':227,
  'trait-pretty':228,'trait-ugly':229,'trait-annoying-voice':230,'trait-creepy-breathing':231,'trait-man':232,'trait-woman':233,
  'trait-body-modder':234,'trait-body-purist':235,
 });

@@ -41,6 +41,8 @@ import { SADISTIC_RAGE_MAX_HITS, TARGETED_TANTRUM_MIN_VALUE } from '../../sim/ta
 import { CATATONIC_MAX_CORE, CATATONIC_MIN_CORE } from '../../sim/catatonic-state.ts';
 import { SLAUGHTER_MAX, SLAUGHTER_PAUSE_CORE } from '../../sim/malicious-state.ts';
 import { GRUDGE_RULES } from '../../sim/grudge-rules.ts';
+import { THOUGHTS_620 } from '../../sim/thoughts-audit-620.ts';
+import { ROMANCE_KINDS_620, ROMANCE_MEMORY_DEFINITIONS } from '../../sim/romance-memories.ts';
 import { CORPSE_CHECK_CORE, CORPSE_TABLE_CHANCE, GRAVE_OPEN_CORE, HUMAN_COMFY_MAX, HUMAN_COMFY_MIN, RUN_WILD_COMMONALITY, RUN_WILD_TEMPERATURE_MARGIN } from '../../sim/remaining-breaks-state.ts';
 
 /** Skill names as the game shows them (ids come from BACKGROUND_SKILL_IDS). */
@@ -457,6 +459,30 @@ export const MOOD_DOMAIN: RuleDomain = {
       tables: [table('rancunes', 'Souvenirs de rancune', ['Souvenir', 'Opinion', 'Durée (jours)'],
         Object.values(GRUDGE_RULES).filter(r => r.offset < 0).map(r => [r.label, signed(r.offset), r.days]), sim('grudge-rules.ts', 'GRUDGE_RULES'))],
       fidelity: 'core', fidelityNote: 'Un coup mortel ne laisse pas de souvenir au mort ; les pensées des idéologies sont absentes.', notes: ['docs/development/rancunes-opinion-20261213.md'], related: ['meurtre'],
+    }),
+    rule(M, {
+      id: 'pensees-audit-620', title: 'Pensées complétées d’après les définitions du jeu de base',
+      text: 'Au stade étourdi de l’anesthésie, y compris hors de la carte, une personne gagne {anesthetic} d’humeur ; sans langue et sans pièce ajoutée sur la langue, la mâchoire, la tête ou le cou, elle perd {tongue}. Un pyromane dont l’arme principale est incendiaire gagne {pyroHappy}, même hors de la carte, et {pyroUsed} pendant {pyroDays} jour après avoir lancé une arme incendiaire sur un ennemi ou près de lui. Qui partage un lit double avec quelqu’un qui n’est ni amant, ni fiancé, ni conjoint subit la valeur de la formule, calculée sur le voisin de lit qu’il apprécie le moins, sans jamais dépasser zéro. Un colon dont la caravane se prépare depuis {earlyHours} heures gagne {early} d’humeur, depuis {lateHours} heures {late} ; mobilisé, il perd cette pensée. Un abstinent a {addict} d’opinion envers une personne dépendante et {drunk} envers une personne ivre. Un mariage donne à chaque époux la lune de miel et efface « a divorcé de moi » du couple ; le divorce, comme la mort d’un époux, retire à chacun tous les souvenirs de mariage et la lune de miel du couple, et le divorce laisse à celui qui est quitté le souvenir « a divorcé de moi » et son humeur ; une demande en mariage refusée laisse les trois souvenirs du tableau, une demande acceptée les efface. Un vêtement qui ne craint pas l’usure, comme la ceinture bouclier, n’entre plus dans la pensée de vêtement abîmé.',
+      formula: 'min(zéro ; {bedPerOpinion} × opinion + {bedBase})',
+      values: [
+        code('anesthetic', 'Ivresse de l’anesthésique', THOUGHTS_620.anestheticHigh, sim('thoughts-audit-620.ts', 'THOUGHTS_620')),
+        code('tongue', 'Langue manquante', THOUGHTS_620.missingTongue, sim('thoughts-audit-620.ts', 'THOUGHTS_620')),
+        code('pyroHappy', 'Pyromane armé de feu', THOUGHTS_620.pyromaniacHappy, sim('thoughts-audit-620.ts', 'THOUGHTS_620')),
+        code('pyroUsed', 'A usé d’une arme incendiaire', MOOD_POOL_MEMORIES_350['pyro-used'].offset, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350')),
+        code('pyroDays', 'Durée de ce souvenir (jours)', MOOD_POOL_MEMORIES_350['pyro-used'].duration / TICKS_PER_DAY, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350')),
+        code('bedPerOpinion', 'Poids de l’opinion du voisin de lit', THOUGHTS_620.sharedBedPerOpinion, sim('thoughts-audit-620.ts', 'THOUGHTS_620')),
+        code('bedBase', 'Terme fixe du lit partagé', THOUGHTS_620.sharedBedBase, sim('thoughts-audit-620.ts', 'THOUGHTS_620')),
+        code('earlyHours', 'Attente de caravane, première étape (heures)', THOUGHTS_620.travelEarlyHours, sim('thoughts-audit-620.ts', 'THOUGHTS_620')),
+        code('early', 'Impatient de voyager', THOUGHTS_620.travelEarly, sim('thoughts-audit-620.ts', 'THOUGHTS_620')),
+        code('lateHours', 'Attente de caravane, seconde étape (heures)', THOUGHTS_620.travelLateHours, sim('thoughts-audit-620.ts', 'THOUGHTS_620')),
+        code('late', 'Très excité à l’idée du voyage', THOUGHTS_620.travelLate, sim('thoughts-audit-620.ts', 'THOUGHTS_620')),
+        pinned('addict', 'Opinion d’un abstinent envers un dépendant', -25, sim('trait-opinions-361.ts', 'traitOpinionCauses361'), "cause('teetotaler-vs-addict',-25"),
+        pinned('drunk', 'Opinion d’un abstinent envers un ivre', -10, sim('trait-opinions-361.ts', 'traitOpinionCauses361'), "cause('drunk',-10"),
+      ],
+      tables: [table('souvenirs-romance-620', 'Souvenirs de mariage, de divorce et de demande refusée', ['Souvenir', 'Valeur', 'Durée (jours)', 'Cumul au plus'],
+        ROMANCE_KINDS_620.map(kind => { const r = ROMANCE_MEMORY_DEFINITIONS[kind]; return [r.label, signed(r.offset), r.days, r.limit]; }), sim('romance-memories.ts', 'ROMANCE_MEMORY_DEFINITIONS'))],
+      fidelity: 'core', fidelityNote: 'La puanteur de pourriture, les drogues forcées, la tromperie, les grappes mécaniques, le chef ennemi vaincu et le vêtement sexué sont absents ; la vente ou l’enlèvement d’un époux ne retire pas encore ses souvenirs de mariage.',
+      notes: ['docs/development/pensees-audit-620-20261215.md'], related: ['souvenirs', 'rancunes'],
     }),
     rule(M, {
       id: 'crises-malveillantes', title: 'Incitation à l’évasion et crise d’abattage',

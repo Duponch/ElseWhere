@@ -48,6 +48,7 @@ import { TICKS_PER_DAY,type Pawn,type World,type MaterialPile } from './types.ts
 
 import {alzheimerMoodThoughts382} from './human-alzheimer-382.ts';
 import {ambrosiaThought382,ambrosiaWithdrawalThought383} from './ambrosia-clinical-382.ts';
+import {anestheticHighThought620,missingTongueThought620,situationThoughts620} from './thoughts-audit-620.ts';
 export const MOOD_BASE=32;
 export const MOOD_RISE_PER_HOUR=12,MOOD_FALL_PER_HOUR=8;
 export interface MoodThought {
@@ -121,6 +122,8 @@ export interface PersonalMoodContext {
   outdoors359?:MoodThought;
   /** Schema 361: the map-only trait thoughts of a trait holder (night owl, bedroom, weapon). */
   traits361?:TraitMapThoughts361;
+  /** Schema 620: shared bed and travel anticipation, read on the pawn's map (not valid while despawned). */
+  situations620?:readonly MoodThought[];
 }
 /** Held position differs deliberately from the spawned-only dose pass. Rescue,
  * captive and casket-service carriers resolve through their existing owner.
@@ -151,7 +154,8 @@ export function moodThoughts(world:World,pawn:Pawn,topology?:RelationshipTopolog
     ...isMoodBasics345(world.schemaVersion)?{passionateWork345:passionateWorkThought345(world,pawn)}:{},
     ...isOutdoors359(world.schemaVersion)?{outdoors359:outdoorsThought359(world,pawn)}:{},
     ...isMoodPool350(world.schemaVersion)?{moodPool350:[psychicDroneThought350(world,pawn,worn),hospitalPatientThought350(world,pawn),opinionOfLoverThought350(world,pawn)].filter((t):t is MoodThought=>!!t)}:{},
-    ...isTraitsSchema361(world.schemaVersion)&&holdsCoreTrait361(pawn)?{traits361:traitMapThoughts361(world,pawn)}:{}});
+    ...isTraitsSchema361(world.schemaVersion)&&holdsCoreTrait361(pawn)?{traits361:traitMapThoughts361(world,pawn)}:{},
+    ...(situations620=>situations620.length?{situations620}:{})(situationThoughts620(world,pawn))});
 }
 export function personalMoodThoughts(pawn:Pawn,c:PersonalMoodContext):readonly MoodThought[] {
   if((pawn.cryptosleepHeldAt271!==undefined||pawn.shipCryptosleepHeldAt277!==undefined))c={...c,tick:memoryReadTick271(pawn,c.tick)};
@@ -189,12 +193,16 @@ export function personalMoodThoughts(pawn:Pawn,c:PersonalMoodContext):readonly M
   const v313=(c.schemaVersion??0)>=313;
   for(const t of [pawn.hunger<=0?starvation[Math.max(0,malnutritionStage(pawn.health?.malnutrition)-1)]:hunger[hungerStage(pawn.hunger)],v313&&c.despawned313?undefined:fatigue[restStage(pawn.rest)],c.environment?comforts[comfortStage(c.environment.comfort)]:undefined,c.environment?beauty[(v313?beautyStage313:beautyStage)(c.environment.beauty)]:undefined,pawn.prisoner?undefined:leisure[joyStage(pawn.recreation.level)],pains[painStage(pawn.health?medicalPain(pawn.health):0)]])if(t)thoughts.push(t);
   if((pawn.health?.toxicBuildup?.severity??0)>=Math.fround(.04)||cryptosleepSick256(pawn.health?.cryptosleepSickness)||(pawn.health?.flu?.severity??0)>0||(pawn.health?.immuneDiseases?.malaria?.severity??0)>0||(pawn.health?.immuneDiseases?.plague?.severity??0)>0||v313&&!!pawn.health?.infections?.cases.length||(pawn.health?.immuneDiseases?.['sleeping-sickness']?.severity??0)>0||!!pawn.health?.parasites306||!!pawn.health?.mechanites307)thoughts.push(sick);
+  // Schema 620: AnestheticHigh is valid while despawned; the others are map-only.
+  const anestheticHigh620=anestheticHighThought620(pawn);if(anestheticHigh620)thoughts.push(anestheticHigh620);
+  if(!c.despawned313){const tongue620=missingTongueThought620(pawn);if(tongue620)thoughts.push(tongue620);if(c.situations620)thoughts.push(...c.situations620);}
   const ambientTemperature460=pawn.cryptosleepHeldAt271===undefined&&pawn.shipCryptosleepHeldAt277===undefined?c.ambientTemperature460:undefined;
   let condition=1,minComfortable460=16,maxComfortable460=26,tainted351=0,humanLeather=0,taintedItem351:ApparelItem|undefined;
   for(const pile of c.items)if(pile.owner.type==='apparel'&&pile.owner.pawnId===pawn.id){
     if(pile.apparel?.corpseWear284===true){tainted351++;taintedItem351??=pile.item as ApparelItem;}
     if(pile.apparel?.material==='humanleather')humanLeather++;
-    condition=Math.min(condition,pile.apparel!.hitPoints/apparelHitPointsMaximum525(pile));
+    // ThoughtWorker_ApparelDamaged skips apparel whose def has careIfDamaged false: the shield belt.
+    if(pile.item!=='shield-belt')condition=Math.min(condition,pile.apparel!.hitPoints/apparelHitPointsMaximum525(pile));
     if(ambientTemperature460!==undefined){const insulation=apparelInsulation(pile);minComfortable460-=insulation.cold;maxComfortable460+=insulation.heat;}
   }
   if(condition<.5)thoughts.push(apparel[condition<.2?1:0]!);

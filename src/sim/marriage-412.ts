@@ -12,6 +12,7 @@ import {captureStandability} from './furniture-travel.ts';
 import {hourOfDay} from './schedule.ts';
 import {replaceRelationshipLinks,transitionDirectPartners499} from './relationship-runtime.ts';
 import {addRomanceMemory} from './romance-memories.ts';
+import {marriedThoughts620} from './romance-thoughts-620.ts';
 import {partyArea292,partyCells292} from './party-space-292.ts';
 import {partyBusy292,partyCapable292,partyCivil292,partyDanger292,partyRoll292} from './party-rules-292.ts';
 import type {PartyActive292,PartyState292} from './party-state-292.ts';
@@ -110,6 +111,7 @@ export function completeWedding412(world:World,party:PartyActive292,people:Reado
  if(world.schemaVersion>=MARRIAGE_NAME_SCHEMA_506)applyWeddingSurname506(first,second);
  addRomanceMemory(first,second.id,'newlywed',world.tick);
  addRomanceMemory(second,first.id,'newlywed',world.tick);
+ marriedThoughts620(world,first,second);
  for(const id of present){
   if(id===first.id||id===second.id)continue;
   const guest=people.get(id);if(guest)addRomanceMemory(guest,first.id,'wedding-guest',world.tick);

@@ -389,6 +389,13 @@ function strip(value:unknown,version:number):void {
     joy!.task=null;p.path=[];p.state='idle';
   }
   if(version<618&&o.history407&&Array.isArray((o.history407 as {tales?:unknown}).tales)){const history=o.history407 as {tales:{def?:unknown}[]};history.tales=history.tales.filter(t=>t?.def!=='VisitedGrave');}
+  // Schema 620 (thoughts-audit-620): PyroUsed and the divorce, honeymoon and refused-proposal memories.
+  if(version<620&&Array.isArray(o.roomMemories)){o.roomMemories=(o.roomMemories as {kind?:unknown}[]).filter(m=>m?.kind!=='pyro-used');if(!(o.roomMemories as unknown[]).length)delete o.roomMemories;}
+  if(version<620&&Array.isArray(o.romanceMemories)){
+    const added=['honeymoon-opinion','divorced-opinion','divorced-mood','rejected-proposal-opinion','rejected-proposal-mood','refused-proposal-opinion'];
+    o.romanceMemories=(o.romanceMemories as {kind?:unknown}[]).filter(m=>!added.includes(String(m?.kind)));
+    if(!(o.romanceMemories as unknown[]).length)delete o.romanceMemories;
+  }
   // Malicious breaks (malicious-breaks): a jailbreaker's or slaughterer's
   // crisis, with the slaughterer's own slaughter job.
   if(version<SCHEMA_MALICIOUS&&Array.isArray(o.pawns))for(const p of o.pawns as Record<string,unknown>[]){

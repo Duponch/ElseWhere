@@ -9,6 +9,7 @@ import {isGrudgesSchema} from './grudge-rules.ts';
 import {incestOpinionOffsetFor617} from './incest-opinion-617.ts';
 import {isWithinPart} from './injury-rules.ts';
 import type {BodyPartId} from './body-definition.ts';
+import {hasAddiction620,visiblyDrunk620} from './thoughts-audit-620.ts';
 
 /** Schema 361: the situational social thoughts of the Core trait set
  * (Thoughts_Situation_Social), each a fixed opinion offset while the cause
@@ -22,7 +23,9 @@ import type {BodyPartId} from './body-definition.ts';
  * - HardWorkerVsLazy: a hard worker or industrious observer, -5 / -20 / -30
  *   for a neutral / lazy / slothful other (none for another hard worker);
  * - TeetotalerVsChemicalInterest and ChemicalInterestVsTeetotaler: -20
- *   (interest) or -30 (fascination), both ways.
+ *   (interest) or -30 (fascination), both ways;
+ * - TeetotalerVsAddict -25 (the other has an addiction) and Drunk -10 (the
+ *   other has a visible alcohol high), for a teetotaler observer.
  * Only between people who know each other (same faction or a shared cause).
  * Since the grudges lot, two more situational social thoughts of Core:
  * - Disfigured -15 (ThoughtWorker_Disfigured): the other has an injury on a
@@ -87,6 +90,12 @@ export function traitOpinionCauses361(world:World,pawn:Pawn,other:Pawn,known:boo
   if((traitDegree(pawn,'Industriousness')??0)>0){
     const degree=traitDegree(other,'Industriousness')??0;
     if(degree<=0)out.push(cause('hard-worker-vs-lazy',degree===0?-5:degree===-1?-20:-30,'Travailleur contre moins zélé','Ce travailleur méprise ceux qui en font moins.'));
+  }
+  // Schema 620: ThoughtWorker_TeetotalerVsAddict (-25) and ThoughtWorker_Drunk
+  // (-10), for a teetotaler observer; the other must be known (checked above).
+  if((traitDegree(pawn,'DrugDesire')??0)<0){
+    if(hasAddiction620(other))out.push(cause('teetotaler-vs-addict',-25,'Abstinent contre dépendant','Cet abstinent juge sévèrement ceux qui sont tombés dans la dépendance.'));
+    if(visiblyDrunk620(other))out.push(cause('drunk',-10,'Ivre','Cet abstinent supporte mal de voir quelqu’un ivre.'));
   }
   const drug=traitDegree(pawn,'DrugDesire'),otherDrug=traitDegree(other,'DrugDesire');
   if(drug!==undefined&&otherDrug!==undefined){

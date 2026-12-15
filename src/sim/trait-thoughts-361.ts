@@ -10,6 +10,7 @@ import { hourOfDay } from './schedule.ts';
 import { artificialPartCount361 } from './traits.ts';
 import { undergrounderThoughts362 } from './indoors-need-362.ts';
 import { pyromaniacNearFireThought368 } from './pyromaniac-thought-368.ts';
+import { incendiaryWeapon620,pyromaniacHappyThought620 } from './thoughts-audit-620.ts';
 import type { MaterialPile,Pawn,World } from './types.ts';
 
 /** Schema 361: the Core trait thoughts (Thoughts_Situation_Traits) and the
@@ -50,7 +51,7 @@ const BODY_PURIST=[[-10,'Puriste mal à l’aise'],[-15,'Puriste dégoûté'],[-
 
 /** The map-only trait thoughts (not validWhileDespawned in Core): night owl,
  * Greedy, Jealous, Ascetic. The equipped weapon is read here for Brawler. */
-export interface TraitMapThoughts361 {thoughts:readonly TraitThought[];rangedWeapon:boolean}
+export interface TraitMapThoughts361 {thoughts:readonly TraitThought[];rangedWeapon:boolean;/** Schema 620: PyromaniacHappy, the primary weapon is incendiary. */incendiaryWeapon?:boolean}
 export function traitMapThoughts361(world:World,pawn:Pawn):TraitMapThoughts361 {
   const t=pawn.traits??[],thoughts:TraitThought[]=[];
   const awake=pawn.state!=='sleeping'&&!pawn.medicalSleep;
@@ -83,8 +84,8 @@ export function traitMapThoughts361(world:World,pawn:Pawn):TraitMapThoughts361 {
   if(t.includes('undergrounder'))thoughts.push(...undergrounderThoughts362(world,pawn));
   // Schema 368: PyromaniacNearFire, map only (pyromaniac-thought-368).
   if(t.includes('pyromaniac')){const fire=pyromaniacNearFireThought368(world,pawn);if(fire)thoughts.push(fire);}
-  const weapon=t.includes('brawler')?equippedWeapon(world,pawn):undefined;
-  return {thoughts,rangedWeapon:!!weapon&&isRangedWeaponItem(weapon.item)};
+  const weapon=t.includes('brawler')||t.includes('pyromaniac')?equippedWeapon(world,pawn):undefined;
+  return {thoughts,rangedWeapon:t.includes('brawler')&&!!weapon&&isRangedWeaponItem(weapon.item),...t.includes('pyromaniac')?{incendiaryWeapon:!!weapon&&incendiaryWeapon620(weapon.item)}:{}};
 }
 /** Pawn_Ownership.OwnedRoom: the room of the person's own (non-medical,
  * non-prison) bed, when that room is a bedroom (one bed) with statistics. */
@@ -106,6 +107,8 @@ export function traitMoodThoughts361<T extends TraitThought>(pawn:Pawn,thoughts:
   if(t.includes('nudist'))out.push(nudeForNudist361(pawn,c.items)?situation('nudist-nude','Heureux d’être nu',20,'Aucun vêtement ne couvre son torse ni ses jambes.'):situation('nudist-clothed','Vêtements contraignants',-3,'Un vêtement couvre son torse ou ses jambes.'));
   if(t.includes('brawler')&&(c.map361?c.map361.rangedWeapon:c.items.some(p=>p.owner.type==='equipment'&&p.owner.pawnId===pawn.id&&isRangedWeaponItem(p.item))))
     out.push(situation('brawler-ranged','Bagarreur armé à distance',-10,'Ce bagarreur porte une arme à distance.'));
+  // Schema 620: PyromaniacHappy, valid while despawned too.
+  if(t.includes('pyromaniac')&&(c.map361?c.map361.incendiaryWeapon:c.items.some(p=>p.owner.type==='equipment'&&p.owner.pawnId===pawn.id&&incendiaryWeapon620(p.item))))out.push(pyromaniacHappyThought620());
   const parts=artificialPartCount361(pawn);
   if(t.includes('body-modder'))out.push(parts?(([offset,label])=>situation('body-modder',label,offset,`${parts} partie${parts>1?'s':''} artificielle${parts>1?'s':''}.`))(BODY_MODDER[Math.min(parts,6)-1]!):situation('body-modder-frustrated','Transhumaniste frustré',-4,'Aucune partie artificielle.'));
   if(t.includes('body-purist')&&parts)out.push((([offset,label])=>situation('body-purist',label,offset,`${parts} partie${parts>1?'s':''} artificielle${parts>1?'s':''} dans son propre corps.`))(BODY_PURIST[Math.min(parts,6)-1]!));
