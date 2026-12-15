@@ -331,6 +331,18 @@ export function advancePodFlights409(root:CampaignState):void {
     if(arrival.kind!=='land'&&completePodWorldArrival409(root,flight)){
       flights.splice(i,1);continue;
     }
+    // Lot 624 (TravellingTransporters.Arrived): a landing action no longer valid because no map
+    // stands on the tile falls back to forming a caravan there, when a free colonist is aboard.
+    // No new field: it applies to every game.
+    if(arrival.kind==='land'&&!map&&!root.worldMaps?.sites.some(s=>s.tile===arrival.tile)){
+      flight.arrival={kind:'caravan',tile:arrival.tile};
+      if(validPodWorldArrival409(root,flight.arrival,flight.contents)&&completePodWorldArrival409(root,flight)){
+        const events=root.worldGroups?.events;
+        if(events){events.push({tick:root.tick,type:'command',message:'Aucune carte ne se trouve plus sur la case visée : les passagers des capsules y forment une caravane.'});if(events.length>80)events.splice(0,events.length-80);}
+        flights.splice(i,1);continue;
+      }
+      flight.arrival=arrival;
+    }
     if(arrival.kind==='land'&&map){
       const anchor=arrival.cell??{x:Math.floor(map.width/2),z:Math.floor(map.height/2)};
       const cell=map.schemaVersion>=421?podImpactCell421(map,anchor,flight.id):anchor;

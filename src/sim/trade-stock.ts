@@ -11,6 +11,7 @@ import {isSchema279OrLater} from './schema-compatibility-257.ts';
 import { SCHEMA_VERSION,type MaterialPile } from './types.ts';
 import {exoticHyperweaveStock383} from './textile-stock-383.ts';
 import {drawDrugStock398} from './drug-stock-398.ts';
+import {MORTAR_BARREL_404} from './mortar-shells-404.ts';
 
 export interface StockCandidate {readonly value:number;readonly item?:ItemId}
 /** All 25 Core-only WeaponRanged candidates participate. Unsupported selections
@@ -132,6 +133,9 @@ export function generateVisitorStock(seed:number,pawnId:number,nextId:number,tic
     else if(candidate.item&&cloth)add(candidate.item,1,quality);
   }
   if(version>=398)for(const {item,quantity} of drawDrugStock398(()=>random(state),-1,1,100,300))add(item,quantity);
+  // Schema 624: Visitor_Outlander_Standard StockGenerator_ReinforcedBarrels 1~4, drawn on a sub-stream
+  // forked from the final state so that every other draw and identity stays as it was.
+  if(version>=624){const barrels={rng:((state.rng^0xba22e624)>>>0)||1};add(MORTAR_BARREL_404,integer(barrels,1,4));}
   return {piles,nextId,rng:state.rng};
 }
 

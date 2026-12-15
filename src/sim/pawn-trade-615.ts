@@ -59,6 +59,8 @@ import type {VisitorGroup} from './visitor-state.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 
 export const SCHEMA_PAWN_TRADE_615=615;
+/** Schema 624: a sold prisoner walks to the exit and leaves from there (prison state `sold624`). */
+export const SCHEMA_PRISONER_SOLD_624=624;
 export const isPawnTrade615=(version:unknown):boolean=>Number(version)>=SCHEMA_PAWN_TRADE_615;
 
 /** tradeTagsBuy of each caravan kind's StockGenerator_Animals
@@ -220,9 +222,21 @@ export function completePrisonerSale615(w:World,negotiator:Pawn,p:Pawn,traderFac
   if(actor.shooting?.order?.targetId===p.id)cancelShooting(actor);
   if(actor.tactics?.targetId===p.id){resetTactics(actor);actor.path=[];}
  }
+ removePrisonBreakMember538(w,p);
+ // Schema 624 (AddPawnToStock): the sold person joins the trader's Lord and stays on the
+ // map; he walks to the exit like a released prisoner and leaves it from there, his
+ // apparel on him. A prisoner imported from RWS keeps the departure at once.
+ if(w.schemaVersion>=SCHEMA_PRISONER_SOLD_624&&!p.prisoner!.rwsCapture547){
+  const s=p.prisoner!;
+  s.mode='release';s.releasedAt=w.tick;s.sold624=true;delete s.escape;delete s.breakout;
+  forgetLocalActorBed256(w,p);
+  p.path=[];p.planCooldown=0;if(p.state==='sleeping'||p.state==='moving'&&!p.need)p.state='idle';
+  notifyPrisonerSold615(w,negotiator,p,traderFactionId);
+  return;
+ }
  const items=w.piles.filter(i=>(i.owner.type==='apparel'||i.owner.type==='equipment')&&i.owner.pawnId===p.id);
  (w.prisonDepartures??=[]).push({pawnId:p.id,name:p.name,capturedAt:p.prisoner!.capturedAt,tick:w.tick,cell:{x:p.x,z:p.z},items,reason:'sold',...p.prisoner!.rwsCapture547?{rwsCapture547:true}:{}});
- removePrisonBreakMember538(w,p);notifyBillWorkerUnavailable283(w,p.id);
+ notifyBillWorkerUnavailable283(w,p.id);
  w.pawns=w.pawns.filter(q=>q!==p);w.piles=filterPileEntries(w.piles,i=>!items.includes(i));
  notifyPrisonerSold615(w,negotiator,p,traderFactionId);
 }

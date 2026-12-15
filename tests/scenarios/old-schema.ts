@@ -339,6 +339,8 @@ function strip(value:unknown,version:number):void {
       }
     }
   }
+  // Schema 624 (commerce-caravanes-restes-624): a prisoner sold to a caravan keeps walking out as a released one.
+  if(version<624)delete o.sold624;
   // Schema 614 (raid-breach-614): a raid group's breach Lord and its breaching jobs.
   if(version<614){delete o.breach614;if(o.trash581&&typeof o.trash581==='object'&&(o.trash581 as {giver?:unknown}).giver==='breach614')delete o.trash581;}
   // Schema 622 (raid-breach-restes-622): a breach Lord's solo attacker and the

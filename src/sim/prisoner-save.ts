@@ -118,7 +118,8 @@ export function validPrisonBreakBindings(w:World,version:number):boolean {
 export function validPrisonerStateRecord259(s:unknown,version:number,w:World,detached=false):boolean {
   if(!object(s))return false;
   const source=Object.hasOwn(s,'rwsCapture547');
-  if(!keys(s,['capturedAt','initialResistance','resistance','mode','lastChatTick','chatDay','chatCount','rng','escape',...(version>=202?['releasedAt']:[]),...(version>=204?['breakout']:[]),...(version>=334?['kind334']:[]),...(version>=PRISON_BREAK_RWS_SCHEMA_547?['rwsCapture547']:[])])
+  if(!keys(s,['capturedAt','initialResistance','resistance','mode','lastChatTick','chatDay','chatCount','rng','escape',...(version>=202?['releasedAt']:[]),...(version>=204?['breakout']:[]),...(version>=334?['kind334']:[]),...(version>=PRISON_BREAK_RWS_SCHEMA_547?['rwsCapture547']:[]),...(version>=624?['sold624']:[])])
+    ||s.sold624!==undefined&&(s.sold624!==true||source||s.mode!=='release'||s.releasedAt===undefined)
     ||!(source?s.rwsCapture547===true&&s.capturedAt===-1&&s.initialResistance===-1&&s.kind334===undefined:integer(s.capturedAt,0,w.tick)&&
       (s.kind334===undefined||isResistanceKindAt334(s.kind334,version))&&integer(s.initialResistance,...resistanceBounds334(s.kind334)))
     ||typeof s.resistance!=='number'||!Number.isFinite(s.resistance)||s.resistance<0||s.resistance>(source?Number.MAX_SAFE_INTEGER:Number(s.initialResistance))

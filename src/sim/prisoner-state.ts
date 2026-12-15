@@ -14,6 +14,8 @@ export interface PrisonerState {
   lastChatTick?:number;chatDay:number;chatCount:number;rng:number;escape?:Cell;releasedAt?:number;breakout?:PrisonBreakState;
   /** Schema 334: the captured raider's kind, whose Core range bounded the draw. */
   kind334?:import('./raid-state.ts').RaidRole;
+  /** Schema 624: a prisoner sold to a trader caravan (Pawn_TraderTracker.GiveSoldThingToTrader), walking to the map exit with the released prisoners' route. */
+  sold624?:true;
 }
 export interface WardFoodTask {kind:'food';patientId:number;sourcePileId:number;carryPileId:number|null;quantity:number;spot:Cell;phase:'pickup'|'deliver'}
 export interface WardChatTask {kind:'chat';patientId:number;spot:Cell;phase:'approach'|'rapport'|'closing';progress:number;rapports:number}

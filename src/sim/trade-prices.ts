@@ -108,7 +108,9 @@ export function tradeRefusal(pile:MaterialPile,direction:TradeDirection,tick:num
   if(version>=398&&channel==='visitor'&&!caravanDeals&&!merchantKind&&drugStockCategory398(pile.item)&&pileMarketValue(pile)!==undefined)return;
   if(isNewApparelTrade279(pile.item)&&(merchantKind==='exotic'||channel!=='visitor'))return 'Ces vêtements se négocient avec un visiteur ordinaire présent sur la carte.';
   if(version>=383&&merchantKind==='exotic'&&pile.item==='hyperweave'&&pileMarketValue(pile)!==undefined)return;
-  if(!entry.visitorHandles&&!caravanDeals?.has(pile.item)&&!(merchantKind==='exotic'&&['gold','plasteel','uranium','advanced-component','neutroamine','recon-armor'].includes(pile.item))&&!(version>=327&&direction==='sell'&&VISITOR_EXPENSIVE_BUYS_327.has(pile.item)))return 'Ce visiteur ne commerce pas cette catégorie d’objets.';
+  // Schema 624: Visitor_Outlander_Standard StockGenerator_ReinforcedBarrels handles the barrel, sold and bought.
+  const visitorBarrel624=version>=624&&channel==='visitor'&&!merchantKind&&pile.item==='reinforced-barrel';
+  if(!entry.visitorHandles&&!visitorBarrel624&&!caravanDeals?.has(pile.item)&&!(merchantKind==='exotic'&&['gold','plasteel','uranium','advanced-component','neutroamine','recon-armor'].includes(pile.item))&&!(version>=327&&direction==='sell'&&VISITOR_EXPENSIVE_BUYS_327.has(pile.item)))return 'Ce visiteur ne commerce pas cette catégorie d’objets.';
   if(pileMarketValue(pile,pile.apparel&&version>=APPAREL_MARKET_SCHEMA_509?version:0)===undefined)return 'L’état de cet objet ne permet pas de calculer son prix.';
   return undefined;
 }

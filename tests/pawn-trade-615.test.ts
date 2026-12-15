@@ -91,9 +91,19 @@ test('a slaver buys a secure prisoner at Core\'s price; he leaves with his appar
   const silverBefore=w.piles.filter(i=>i.item==='silver'&&i.owner.type==='ground').reduce((n,i)=>n+i.quantity,0);
   const q=execute(w,pawnId,traderId,[{prisonerId:prisoner.id,quantity:-1}]);
   expect(q.net).toBe(-Math.round(price));
+  // Schema 624: he is not gone at once; he stays, sold, and walks to the map exit.
+  expect(w.pawns.includes(prisoner)).toBe(true);
+  expect(prisoner.prisoner).toMatchObject({mode:'release',releasedAt:w.tick,sold624:true});
+  expect(w.prisonDepartures?.some(d=>d.pawnId===prisoner.id)??false).toBe(false);
+  expect(tradeGoods(w,p,t).pawnGoods.some(g=>g.kind==='prisoner'&&g.pawn===prisoner)).toBe(false);
+  const cell={x:prisoner.x,z:prisoner.z};
+  for(let i=0;i<4000&&w.pawns.includes(prisoner);i++)stepWorld(w);
   expect(w.pawns.includes(prisoner)).toBe(false);
-  expect(w.prisonDepartures?.at(-1)).toMatchObject({pawnId:prisoner.id,reason:'sold',cell:{x:prisoner.x,z:prisoner.z}});
+  expect(w.prisonDepartures?.at(-1)).toMatchObject({pawnId:prisoner.id,reason:'sold',cell:expect.not.objectContaining(cell)});
+  expect(w.prisonDepartures!.at(-1)!.releasedAt).toBeUndefined();
   expect(w.prisonDepartures!.at(-1)!.items.map(i=>i.id).sort()).toEqual(apparel.sort());
+  // He is neither an escape nor a release: nobody remembers either.
+  expect(memories(sibling,'colony-prisoner-escaped')).toHaveLength(0);
   const silverAfter=w.piles.filter(i=>i.item==='silver'&&i.owner.type==='ground').reduce((n,i)=>n+i.quantity,0);
   expect(silverAfter-silverBefore).toBe(q.paid<0?-q.paid:0);
   expect(w.trade?.recent.at(-1)?.lines).toEqual([{prisonerId:prisoner.id,name:'Captif vendu',quantity:-1,unitPrice:price}]);
@@ -200,7 +210,36 @@ test('the trade window lists the prisoner and sells him through the signed comma
   if(page!.id!=='native-local-trade-confirm')throw Error(page!.rows.map(r=>`${r.id}: ${r.label} ${r.value??''}`).join('\n'));
   await click('confirm-apply');
   expect(options.command.mock.calls.filter(([c])=>c.type==='trade-execute').map(([c])=>(c as {lines:TradeLine[]}).lines)).toEqual([[{prisonerId:prisoner.id,quantity:-1}]]);
+  expect(prisoner.prisoner?.sold624).toBe(true);
+  for(let i=0;i<4000&&w.pawns.includes(prisoner);i++)stepWorld(w);
   expect(w.pawns.includes(prisoner)).toBe(false);
   expect(w.prisonDepartures?.at(-1)?.reason).toBe('sold');
   manager.dispose();
 });
+
+test('schema 624: a sold prisoner walking out is saved with his sale, refused one schema earlier, and an imported prisoner still leaves at once',()=>{
+  const {w,p,prisoner,pawnId,traderId}=fixture('tribe-slaver');
+  execute(w,pawnId,traderId,[{prisonerId:prisoner.id,quantity:-1}]);
+  expect(prisoner.prisoner).toMatchObject({mode:'release',sold624:true});
+  const errors=validateWorld(w);if(errors.length)throw Error(errors.join('\n'));
+  const written=serializeWorld(w);
+  expect(serializeWorld(deserializeWorld(written))).toBe(written);
+  // The marker does not exist below 624: strictly refused, and the projection reads as a released prisoner.
+  const raw=JSON.parse(written) as World;Object.assign(raw,{schemaVersion:623});
+  expect(()=>deserializeWorld(JSON.stringify(raw))).toThrow();
+  const projected=asOldSchema(written,623);
+  expect(projected).not.toContain('sold624');
+  expect(validateWorld(deserializeWorld(projected))).toEqual([]);
+  // Only a prisoner who is released and not imported carries it.
+  const bad=JSON.parse(written) as World;
+  const record=(bad.pawns.find(q=>q.id===prisoner.id)!.prisoner as unknown as Record<string,unknown>);
+  record.mode='maintain';
+  expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
+  // Two identical games walk him out on the same tick.
+  const a=deserializeWorld(written),b=deserializeWorld(written);
+  for(let i=0;i<4000&&a.pawns.some(q=>q.id===prisoner.id);i++){stepWorld(a);stepWorld(b);}
+  expect(a.pawns.some(q=>q.id===prisoner.id)).toBe(false);
+  expect(serializeWorld(a)).toBe(serializeWorld(b));
+  expect(a.prisonDepartures?.at(-1)).toMatchObject({pawnId:prisoner.id,reason:'sold'});
+  expect(p.id).toBe(pawnId);
+},300_000);
