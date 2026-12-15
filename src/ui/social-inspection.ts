@@ -3,7 +3,9 @@ import { isColonist } from '../sim/affiliation';
 import { TICKS_PER_DAY,type Pawn,type World } from '../sim/types';
 import { pawnJournalRows } from './journal-inspection';
 import { setTooltip } from './tooltip';
+import { captureHumanOwners } from '../sim/human-owners';
 import { captureRelationshipPeople } from '../sim/relationship-namespace';
+import { relationLabel617,relationSexLookup617 } from '../sim/relationship-labels-617';
 import { relationshipIndex } from '../sim/relationship-runtime';
 import { RELATIONSHIP_LABELS,RELATIONSHIP_STATUS_LABELS } from './relationship-inspection';
 
@@ -26,7 +28,7 @@ const causesText=(pawn:Pawn,otherId:number,world:World):string=>opinionCauses(pa
 /** Directed opinions are current only for living map owners. Frozen archives
  * retain identity and links, without an invented reciprocal zero. */
 export function socialOpinionRows(world:World,pawn:Pawn):SocialOpinionRow[] {
-  const people=captureRelationshipPeople(world),index=relationshipIndex(world),mapPeople=new Map(world.pawns.map(p=>[p.id,p]));
+  const owners=captureHumanOwners(world),people=owners.people,sexOf=relationSexLookup617(world,owners),index=relationshipIndex(world),mapPeople=new Map(world.pawns.map(p=>[p.id,p]));
   const remembered=new Set([...pawn.social?.memories??[],...pawn.romanceMemories??[],...pawn.familyBereavement??[]].map(m=>m.otherId));
   return [...people.values()].flatMap(person=>{
     if(person.id===pawn.id)return [];
@@ -37,7 +39,7 @@ export function socialOpinionRows(world:World,pawn:Pawn):SocialOpinionRow[] {
       own:alive?opinionOf(pawn,person.id,world.tick,world):null,reciprocal:current&&other?opinionOf(other,pawn.id,world.tick,world):null,
       causes:alive?causesText(pawn,person.id,world):'Une personne décédée ne porte pas d’avis actuel.',
       reciprocalCauses:current&&other?causesText(other,pawn.id,world):'Avis actuel indisponible : le dossier est absent ou la personne est décédée.',
-      relationships:kinds.map(kind=>RELATIONSHIP_LABELS[kind]).join(' · '),status:RELATIONSHIP_STATUS_LABELS[person.status]}];
+      relationships:kinds.map(kind=>relationLabel617(RELATIONSHIP_LABELS,kind,sexOf(person.id))).join(' · '),status:RELATIONSHIP_STATUS_LABELS[person.status]}];
   }).sort((a,b)=>(b.own??-101)-(a.own??-101)||a.name.localeCompare(b.name,'fr'));
 }
 

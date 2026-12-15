@@ -10,6 +10,7 @@ import { effectiveSkillLevel } from './work-types.ts';
 import { relationshipIndex } from './relationship-runtime.ts';
 import { RELATIONSHIP_OPINION,type RelationshipViewKind } from './relationship-state.ts';
 import { IMPLIED_RELATION_LABELS_580 } from './relationship-labels-580.ts';
+import { DERIVED_RELATION_LABELS_617,relationLabel617,relationSexOfPawn } from './relationship-labels-617.ts';
 import { expireRomanceMemories,romanceOpinionCauses,type RomanceOpinionKind } from './romance-memories.ts';
 import {coupleOpinionOffset285,COUPLE_MEMORY_DURATION_285} from './couple-memories-285.ts';
 import {type SocialCoreStamp383,socialStamp383,socialAgeCore383,socialCoreExpiry383,rebaseSocialStamp383} from './social-memory-core-383.ts';
@@ -89,7 +90,7 @@ function roundPositiveOpinion(n:number):number {const lo=Math.floor(n);return n<
 function roundOpinion(n:number):number {return n<0?-roundPositiveOpinion(-n):roundPositiveOpinion(n);}
 export type OpinionCauseKind=SocialKind|`relation-${RelationshipViewKind}`|`romance-${RomanceOpinionKind}`|'couple-intimacy'|`trait-${string}`;
 export interface OpinionCause {kind:OpinionCauseKind;count:number;value:number;nextChange:number;label:string;description:string}
-export const OPINION_RELATION_LABELS:Readonly<Record<RelationshipViewKind,string>>={parent:'Parent',child:'Enfant',sibling:'Fratrie',lover:'Partenaire', fiance:'Fiancé·e',spouse:'Conjoint','ex-lover':'Ancien partenaire','ex-spouse':'Ancien conjoint',...IMPLIED_RELATION_LABELS_580};
+export const OPINION_RELATION_LABELS:Readonly<Record<RelationshipViewKind,string>>={parent:'Parent',child:'Enfant',sibling:'Fratrie',lover:'Partenaire', fiance:'Fiancé·e',spouse:'Conjoint','ex-lover':'Ancien partenaire','ex-spouse':'Ancien conjoint',...IMPLIED_RELATION_LABELS_580,...DERIVED_RELATION_LABELS_617};
 export function opinionCauses(pawn:Pawn,otherId:number,tick:number,world?:World):OpinionCause[] {
   tick=memoryReadTick271(pawn,tick);
   const memories=pawn.social?.memories.filter(m=>m.otherId===otherId&&memoryOffset(m,tick)!==0&&!(m.core383&&(m.kind==='chitchat'||m.kind==='deep-talk')&&pawn.traits?.includes('psychopath')))??[];
@@ -121,8 +122,11 @@ export function opinionCauses(pawn:Pawn,otherId:number,tick:number,world?:World)
     causes.push({kind,count:group.length,value:roundOpinion(sum),nextChange:Math.min(...group.map(socialExpiry)),label:SOCIAL_LABELS[kind],
       description:kind==='butchered-human-opinion'?'A dépecé un cadavre humain ; cinq jours, effet décroissant pendant les derniers 30 %, cumul dégressif.':isGrudgeKind(kind)?GRUDGE_RULES[kind].description:'Souvenir de la mort d’un proche tué par cette personne ; l’effet s’estompe pendant les derniers 30 % de sa durée, cumul dégressif.'});
   }
-  if(world&&world.schemaVersion>=195&&world.relationships?.links.length)for(const kind of relationshipIndex(world).kinds(pawn.id,otherId)){
-    causes.push({kind:`relation-${kind}`,count:1,value:RELATIONSHIP_OPINION[kind],nextChange:Infinity,label:OPINION_RELATION_LABELS[kind],description:'Lien personnel connu ; son effet n’est pas une conversation expirante.'});
+  if(world&&world.schemaVersion>=195&&world.relationships?.links.length){
+    const kinds=relationshipIndex(world).kinds(pawn.id,otherId);
+    // Core lists each relation with the label of the other person's gender (GetGenderSpecificLabel).
+    const relative=kinds.length?pawnById361(world,otherId):undefined,sex=relative?relationSexOfPawn(relative,world.seed):undefined;
+    for(const kind of kinds)causes.push({kind:`relation-${kind}`,count:1,value:RELATIONSHIP_OPINION[kind],nextChange:Infinity,label:relationLabel617(OPINION_RELATION_LABELS,kind,sex),description:'Lien personnel connu ; son effet n’est pas une conversation expirante.'});
   }
   for(const cause of romanceOpinionCauses(pawn,otherId,tick))causes.push({...cause,kind:`romance-${cause.kind}`,value:roundOpinion(cause.value)});
   // Schema 361: the trait situational opinions, between people who know each other.

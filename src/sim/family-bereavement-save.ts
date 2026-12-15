@@ -22,13 +22,20 @@ export function validFamilyBereavement(value:unknown,pawnId:number,version:numbe
   if(!validFamilyBereavementShape(value,version,activeTick,civilTick))return false;
   if(value===undefined)return true;
   const known=people??captureRelationshipPeople(world);if(!known.has(pawnId))return false;
-  const indexes=new Map<number,RelationshipIndex>();
+  // Lot 617: a memory kept from before the step and in-law relations was drawn
+  // without them, so a kind that the older rule set gives still stands.
+  const indexes=new Map<number,RelationshipIndex>(),oldIndexes=new Map<number,RelationshipIndex>();
   return value.every(memory=>{
     const deceased=known.get(memory.otherId);
     if(memory.otherId===pawnId||!deceased||(!memory.banishedToDie378&&(deceased.status!=='dead'||deceased.deathAt===undefined||memory.at<deceased.deathAt)))return false;
     const at=memory.banishedToDie378?memory.at:deceased.deathAt!;
+    const links=(world.relationships?.links??[]).filter(link=>link.recordedAt<=at);
     let index=indexes.get(at);
-    if(!index){index=captureRelationshipIndex({links:(world.relationships?.links??[]).filter(link=>link.recordedAt<=at)},{implied580:version>=IMPLIED_RELATIONSHIP_SCHEMA_580});indexes.set(at,index);}
-    return `${closestFamilyRelation(index,pawnId,memory.otherId)}-died`===memory.kind;
+    if(!index){index=captureRelationshipIndex({links},{implied617:version>=IMPLIED_RELATIONSHIP_SCHEMA_580});indexes.set(at,index);}
+    if(`${closestFamilyRelation(index,pawnId,memory.otherId)}-died`===memory.kind)return true;
+    if(!index.implied617)return false;
+    let old=oldIndexes.get(at);
+    if(!old){old=captureRelationshipIndex({links},{implied580:true});oldIndexes.set(at,old);}
+    return `${closestFamilyRelation(old,pawnId,memory.otherId)}-died`===memory.kind;
   });
 }

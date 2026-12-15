@@ -99,7 +99,7 @@ describe('Schema 580 — Core implied blood relations',()=>{
     const w=medicalCamp(4),[mother,first,second,father2]=w.pawns as [Pawn,Pawn,Pawn,Pawn];delete w.relationships;
     for(const link of [parent(first.id,mother.id),parent(second.id,mother.id),parent(second.id,father2.id)])expect(tryAddRelationship(w,link)).toBe(true);
     const causes=opinionCauses(first,second.id,w.tick,w).filter(cause=>cause.kind.startsWith('relation-'));
-    expect(causes).toEqual([expect.objectContaining({kind:'relation-half-sibling',value:15,label:'Demi-fratrie'})]);
+    expect(causes).toEqual([expect.objectContaining({kind:'relation-half-sibling',value:15,label:expect.stringMatching(/^Demi-(frère|sœur)$/u)})]);
     expect(opinionCauses(first,second.id,w.tick,{...w,schemaVersion:579} as unknown as World).filter(cause=>cause.kind.startsWith('relation-'))).toEqual([]);
   });
 
@@ -116,7 +116,7 @@ describe('Schema 580 — Core implied blood relations',()=>{
     const kill=(p:Pawn)=>{controlledInjury(w,p,'heart',20000,'cut');expect(p.state).toBe('dead');notifyPawnDeath(w,p);};
     kill(grand);
     expect(observer.familyBereavement).toEqual([{otherId:grand.id,kind:'grandparent-died',at:w.tick}]);
-    expect(familyBereavementThoughts(w,observer)).toEqual([expect.objectContaining({offset:-4,label:`Mort de ${grand.name} (grand-parent)`})]);
+    expect(familyBereavementThoughts(w,observer)).toEqual([expect.objectContaining({offset:-4,label:expect.stringMatching(new RegExp(`^Mort de ${grand.name} \\(grand-(père|mère)\\)$`,'u'))})]);
     // The grandparent's own relatives grieve with their own Core thought.
     expect(mother.familyBereavement?.map(m=>m.kind)).toEqual(['parent-died']);
     expect(granduncle.familyBereavement?.map(m=>m.kind)).toEqual(['sibling-died']);
@@ -238,7 +238,7 @@ describe('Schema 580 — Core implied blood relations',()=>{
 
   test('8. labels: no table shows « ?? », every view has a label',()=>{
     const views=Object.keys(RELATIONSHIP_IMPORTANCE);
-    expect(views).toHaveLength(21);
+    expect(views).toHaveLength(25);
     for(const table of [OPINION_RELATION_LABELS,RELATIONSHIP_LABELS,STARTING_RELATION_LABELS,NATIVE_RELATION_LABELS] as Readonly<Record<string,string>>[]){
       for(const view of views)expect(table[view],view).toMatch(/^[^?]+$/u);
       expect(Object.values(table).join('|')).not.toContain('??');

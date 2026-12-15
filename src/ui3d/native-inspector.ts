@@ -76,9 +76,10 @@ import { MENTAL_CRISIS_CATALOG } from '../sim/mental-catalog';
 import { mentalCrisisView } from '../sim/mental-presentation';
 import { NEED_THRESHOLDS } from '../ui/need-gauge';
 import { moodThoughts, moodTarget } from '../sim/mood';
-import { captureRelationshipPeople } from '../sim/relationship-namespace';
+import { captureHumanOwners } from '../sim/human-owners';
 import { relationshipIndex } from '../sim/relationship-runtime';
 import { IMPLIED_RELATION_LABELS_580 } from '../sim/relationship-labels-580';
+import { DERIVED_RELATION_LABELS_617, relationLabel617, relationSexLookup617 } from '../sim/relationship-labels-617';
 import { opinionOf, opinionCauses, SOCIAL_LABELS } from '../sim/social-state';
 import { pawnBody } from '../sim/health-rules';
 import { BODY_PARTS } from '../sim/body-definition';
@@ -205,7 +206,7 @@ const capacityHelp: Record<string, string> = {
   breathing: 'La moyenne des poumons est multipliée par l’efficacité du cou et par la moyenne de la cage thoracique et du sternum.',
   bloodFiltration: 'La moyenne des reins est multipliée par l’efficacité du foie.', bloodPumping: 'Le pompage dépend de l’efficacité du cœur.', digestion: 'Le métabolisme dépend de la moyenne de l’estomac et du foie.',
 };
-export const NATIVE_RELATION_LABELS: Readonly<Record<string, string>> = { parent: 'Parent', child: 'Enfant', sibling: 'Fratrie', lover: 'Partenaire', fiance: 'Fiancé·e', spouse: 'Conjoint', 'ex-lover': 'Ancien partenaire', 'ex-spouse': 'Ancien conjoint', ...IMPLIED_RELATION_LABELS_580 };
+export const NATIVE_RELATION_LABELS: Readonly<Record<string, string>> = { parent: 'Parent', child: 'Enfant', sibling: 'Fratrie', lover: 'Partenaire', fiance: 'Fiancé·e', spouse: 'Conjoint', 'ex-lover': 'Ancien partenaire', 'ex-spouse': 'Ancien conjoint', ...IMPLIED_RELATION_LABELS_580, ...DERIVED_RELATION_LABELS_617 };
 const pct = (value: number) => `${Math.round(value * 100)} %`;
 const signed = (value: number) => `${value > 0 ? '+' : ''}${Number(value.toFixed(1))}`;
 /** Core `MainTabWindow_Inspect.OpenTabType`: no tab open at first; a tab stays
@@ -624,7 +625,7 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
       sections: [{ id: 'equipment', label: 'Équipement', rows: equipment }, { id: 'apparel', label: 'Vêtements', rows: apparel }, { id: 'inventory', label: 'Inventaire', rows: inventory }], extras,
       portrait: { control: control('portrait-clothing', portraitClothed ? 'Vêtements visibles' : 'Vêtements masqués', () => { portraitClothed = !portraitClothed; }, false, portraitClothed, portraitClothed ? 'Masquer les vêtements dans le portrait' : 'Montrer les vêtements dans le portrait'), visible: portraitClothed }, maxHeight: 4000 } });
   } else if (pawnTab === 'social') {
-    const people = captureRelationshipPeople(world), index = relationshipIndex(world), remembered = new Set([...pawn.social?.memories ?? [], ...pawn.romanceMemories ?? [], ...pawn.familyBereavement ?? []].map(memory => memory.otherId));
+    const owners = captureHumanOwners(world), people = owners.people, sexOf = relationSexLookup617(world, owners), index = relationshipIndex(world), remembered = new Set([...pawn.social?.memories ?? [], ...pawn.romanceMemories ?? [], ...pawn.familyBereavement ?? []].map(memory => memory.otherId));
     const statusLabels = { present: 'Présent', away: 'En voyage', departed: 'Absent', dead: 'Décédé' } as const;
     const listed: (SocialRowSpec & { linked: boolean })[] = [];
     for (const person of people.values()) {
@@ -634,7 +635,7 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
       const current = person.status === 'present' && other?.state !== 'dead';
       const causes = alive ? opinionCauses(pawn, person.id, world.tick, world).map(cause => `${cause.label}${cause.count > 1 ? ` ×${cause.count}` : ''} : ${signed(cause.value)}`).join(' · ') : 'Avis arrêté au décès.';
       const reciprocalCauses = current && other ? opinionCauses(other, pawn.id, world.tick, world).map(cause => `${cause.label}${cause.count > 1 ? ` ×${cause.count}` : ''} : ${signed(cause.value)}`).join(' · ') : 'Avis actuel indisponible : propriétaire absent ou décédé.';
-      const links = kinds.map(kind => NATIVE_RELATION_LABELS[kind] ?? kind).join(', ');
+      const links = kinds.map(kind => relationLabel617(NATIVE_RELATION_LABELS, kind, sexOf(person.id))).join(', ');
       listed.push({ id: String(person.id), linked: kinds.length > 0, relations: links, name: person.name, mine: alive ? opinionOf(pawn, person.id, world.tick, world) : undefined, his: current && other ? opinionOf(other, pawn.id, world.tick, world) : undefined, situation: statusLabels[person.status],
         hint: `${person.name} · ${statusLabels[person.status]}${links ? `\nLien : ${links}. Ces liens proviennent du dossier enregistré ; l’absence ne signifie pas un décès.` : ''}\n\nAvis de ${pawn.name} : ${causes || 'aucun motif'}\n\nAvis de ${person.name} : ${reciprocalCauses || 'aucun motif'}${other ? '\n\nCliquer pour sélectionner cette personne.' : ''}`,
         select: other ? control(`select-person-${person.id}`, 'Inspecter', () => owner.selectPawn(person.id), false, false, `Sélectionner ${person.name}`) : undefined });

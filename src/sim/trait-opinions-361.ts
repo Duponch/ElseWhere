@@ -6,6 +6,7 @@ import {coreSocialSituationIndex382} from './core-thought-indices-382.ts';
 import type { Pawn,World } from './types.ts';
 import {isColonist} from './affiliation.ts';
 import {isGrudgesSchema} from './grudge-rules.ts';
+import {incestOpinionOffsetFor617} from './incest-opinion-617.ts';
 import {isWithinPart} from './injury-rules.ts';
 import type {BodyPartId} from './body-definition.ts';
 
@@ -61,6 +62,9 @@ export function traitOpinionCauses361(world:World,pawn:Pawn,other:Pawn,known:boo
   if(!known)return nullifiedByAlzheimer(world,pawn,out);
   if(grudges&&!mine.includes('kind')&&!mine.includes('ascetic')&&isDisfigured(other)&&pawnBody(pawn).capacities.sight>0)
     out.push(cause('disfigured',-15,'Défiguré','Une blessure ou une perte au visage le défigure aux yeux des autres.'));
+  // Lot 617: ThoughtWorker_Incestuous, for people who know each other (known).
+  const incest=incestOpinionOffsetFor617(world,other,pawn);
+  if(incest<0)out.push(cause('incestuous',incest,'Relation incestueuse','Sa relation amoureuse avec un proche parent choque ceux qui la connaissent.'));
   const beauty=pawnBeauty361(other);
   if(beauty&&!mine.includes('kind')&&!mine.includes('ascetic')&&pawnBody(pawn).capacities.sight>0){
     if(beauty>=1)out.push(beauty>=2?cause('pretty',40,'Physiquement éblouissant','Sa beauté frappe ceux qui la voient.'):cause('pretty',20,'Physiquement attirant','Son apparence plaît à ceux qui la voient.'));

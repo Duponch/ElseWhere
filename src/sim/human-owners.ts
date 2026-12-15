@@ -127,7 +127,8 @@ export function captureHumanOwners(realWorld:World,explicit:ExplicitWorldHumanOw
     // Reject even if the two slots point to the same JS Pawn object.
     if(byId.has(slot.id))fail('duplicate-human-owner',`Human ${slot.id} occurs in ${byId.get(slot.id)!.kind} and ${slot.kind}.`);
     const frozen=Object.freeze(slot);byId.set(slot.id,frozen);slots.push(frozen);
-    people.set(slot.id,{id:slot.id,name:slot.name,status:slot.status,...slot.deathAt!==undefined?{deathAt:slot.deathAt}:{}});
+    const gender=slot.pawn?.nativeHuman?.gender,sex=gender==='Male'?'male':gender==='Female'?'female':slot.pawn?.appearance?.sex;
+    people.set(slot.id,{id:slot.id,name:slot.name,status:slot.status,...slot.deathAt!==undefined?{deathAt:slot.deathAt}:{},...sex?{sex}:{}});
   };
   const addPawn=(pawn:Pawn,kind:HumanOwnerKind,simulation:HumanSimulation,place:HumanPlace,tick:number,
     items:readonly MaterialPile[],packed:readonly PackedFurniture[]=[],extra:Partial<Pick<HumanOwnerSlot,'groupId'|'lossAt'|'lastPersonalTick'>>={})=>{

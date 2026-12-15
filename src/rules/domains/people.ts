@@ -31,6 +31,10 @@ import type { RecreationKind } from '../../sim/recreation-rules.ts';
 import { LAY_DOWN_OVERRIDE_CORE_467, NEED_INTERVAL_CORE_467 } from '../../sim/map-need-cadence-467.ts';
 import { KILLED_MY_PER_KIND_583, KILLED_MY_PER_OTHER_583, KILLED_MY_RULES_583, KILLED_MY_STACK_583 } from '../../sim/killed-my-rules-583.ts';
 import { KIND_AGE_591 } from '../../sim/core-kind-age-591.ts';
+import { FAMILY_DEATH_MOOD, FAMILY_THOUGHT_OF_580, RELATIONSHIP_IMPORTANCE, RELATIONSHIP_INCEST_OPINION, RELATIONSHIP_OPINION } from '../../sim/relationship-state.ts';
+import type { RelationshipViewKind } from '../../sim/relationship-state.ts';
+import { OPINION_RELATION_LABELS } from '../../sim/social-state.ts';
+import { FAMILY_DEATH_DURATION } from '../../sim/family-bereavement.ts';
 import { SADISTIC_RAGE_MAX_HITS, TARGETED_TANTRUM_MIN_VALUE } from '../../sim/tantrum-variants.ts';
 import { CATATONIC_MAX_CORE, CATATONIC_MIN_CORE } from '../../sim/catatonic-state.ts';
 import { SLAUGHTER_MAX, SLAUGHTER_PAUSE_CORE } from '../../sim/malicious-state.ts';
@@ -317,6 +321,23 @@ export const MOOD_DOMAIN: RuleDomain = {
         Object.values(KILLED_MY_RULES_583).map(r => [r.label, signed(r.offset), r.days]), sim('killed-my-rules-583.ts', 'KILLED_MY_RULES_583'))],
       fidelity: 'core', fidelityNote: 'Souvenirs du schéma 583, compagnon lié depuis le schéma 592. Seules les personnes ont des opinions dans Elsewhere : un animal ou un mécanoïde qui tue ne laisse aucun souvenir.',
       notes: ['docs/development/tue-mon-pourparlers-583-20261212.md', 'docs/development/compagnon-lie-tue-592-20261213.md'], related: ['souvenirs', 'animaux.apprivoisement'],
+    }),
+    rule(M, {
+      id: 'parente-derivee', title: 'Parenté dérivée, deuils de la famille et relations incestueuses',
+      text: 'Les liens directs (parent, fratrie, couple) suffisent à Elsewhere, comme à RimWorld, pour déduire toute la parenté : grands-parents, oncles, cousins et, depuis le lot de la parenté dérivée, beaux-parents et enfants du conjoint. Un beau-parent (remariage) est le conjoint, même mort, d’un de mes parents sans être lui-même mon parent ; un beau-fils ou une belle-fille est l’enfant de mon conjoint sans être le mien ; mes beaux-parents sont les parents de mon conjoint ; mon gendre ou ma bru est le conjoint de mon enfant. Un lien déduit n’est jamais enregistré : il apparaît dans les fiches Bio et sociale avec le nom qu’il porte selon le sexe de la personne (père ou mère, oncle ou tante, gendre ou bru), il ajoute son opinion de parenté ({stepOpinion} pour une relation par alliance), et la relation la plus importante donne la pensée de deuil, qui dure {grief} jours. Les relations par alliance n’ont pas de pensée de deuil, de souvenir de meurtre ni de facteur de séduction : « a tué mon… » et « Mort de… » ne les concernent pas. Le proche mort garde son nom par sexe dans la pensée (« Mort de X (grand-mère) »), les sept parentés éloignées partageant la pensée « parent éloigné ». Ceux qui savent que deux personnes se connaissent jugent mal une relation amoureuse entre proches parents : la personne dont l’amant ou l’amante est son parent ou son enfant perd {incestParent} d’opinion, son frère ou sa sœur, demi-frère ou demi-sœur, oncle ou tante, cousin ou cousine {incestSibling} ; l’amant ou l’amante n’est pas jugé par celui ou celle qui en fait partie, ni par un amant déjà mort. Ces opinions dépendent seulement du graphe de liens : elles s’appliquent à toutes les parties. Un deuil enregistré avant ces relations reste valable à la sauvegarde. Les valeurs de chaque relation sont dans le tableau.',
+      values: [
+        code('stepOpinion', 'Opinion d’une relation par alliance', RELATIONSHIP_OPINION.stepparent, sim('relationship-state.ts', 'RELATIONSHIP_OPINION')),
+        code('incestParent', 'Opinion envers qui aime son parent ou son enfant', RELATIONSHIP_INCEST_OPINION.parent!, sim('relationship-state.ts', 'RELATIONSHIP_INCEST_OPINION')),
+        code('incestSibling', 'Opinion envers qui aime sa fratrie, un oncle, une tante ou un cousin', RELATIONSHIP_INCEST_OPINION.sibling!, sim('relationship-state.ts', 'RELATIONSHIP_INCEST_OPINION')),
+        code('grief', 'Durée de la pensée de deuil', FAMILY_DEATH_DURATION / TICKS_PER_DAY, sim('family-bereavement.ts', 'FAMILY_DEATH_DURATION'), 'jours'),
+      ],
+      tables: [table('parentes', 'Relations de parenté', ['Relation', 'Importance', 'Opinion', 'Deuil', 'Relation incestueuse'],
+        (Object.keys(RELATIONSHIP_IMPORTANCE) as RelationshipViewKind[]).sort((a, b) => RELATIONSHIP_IMPORTANCE[b] - RELATIONSHIP_IMPORTANCE[a]).map(view => {
+          const thought = FAMILY_THOUGHT_OF_580[view], incest = RELATIONSHIP_INCEST_OPINION[view];
+          return [OPINION_RELATION_LABELS[view], RELATIONSHIP_IMPORTANCE[view], signed(RELATIONSHIP_OPINION[view] ?? 0), thought ? signed(FAMILY_DEATH_MOOD[thought]) : '—', incest === undefined ? '—' : signed(incest)];
+        }), sim('relationship-state.ts', 'RELATIONSHIP_IMPORTANCE'))],
+      fidelity: 'core', fidelityNote: 'Les relations dérivées existent depuis les schémas 580 (parenté de sang) et 617 (alliance). Une personne secourue sur un site de réfugiés n’est jamais apparentée aux colons, et les personnes proposées en cours de partie gardent la parenté de l’adaptation locale : la génération de parenté de Core s’appuie sur une réserve de personnes du monde que le jeu n’a pas.',
+      notes: ['docs/development/parente-derivee-617-20261215.md', 'docs/development/lot-580-20261211.md'], related: ['meurtre', 'souvenirs'],
     }),
     rule(M, {
       id: 'ruptures', title: 'Seuils de rupture et crises',

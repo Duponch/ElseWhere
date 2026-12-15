@@ -20,9 +20,9 @@ export function startingSocialPreview(party:StartingOriginalRequest256,people:re
  const rosterIds=new Set(party.roster.flatMap(row=>row.birthId496===undefined?[]:[row.birthId496]));
  const seen=new Set([...rosterIds,...leaderIds]);
  const known=people.filter(person=>seen.has(person.pawn.id));
- // A new game is always created at the current schema (580+): Core's implied
- // blood relations are listed, as Core's social card lists GetRelations.
- const index=captureRelationshipIndex({links:[...links]},{implied580:true});
+ // A new game is always created at the current schema (617+): Core's implied
+ // blood, step and in-law relations are listed, as Core's social card lists GetRelations.
+ const index=captureRelationshipIndex({links:[...links]},{implied617:true});
  const relations:StartingSocialRelation[]=[];
  for(const candidateId of rosterIds){
   const rows=known.flatMap(({pawn})=>{

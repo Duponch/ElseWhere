@@ -1,28 +1,31 @@
 import { captureRelationshipPeople } from '../sim/relationship-namespace';
+import { captureHumanOwners } from '../sim/human-owners';
 import { relationshipIndex } from '../sim/relationship-runtime';
 import type { OfferedRelationship,RelationshipPerson,RelationshipViewKind } from '../sim/relationship-state';
 import { IMPLIED_RELATION_LABELS_580 } from '../sim/relationship-labels-580';
+import { DERIVED_RELATION_LABELS_617,relationLabel617,relationSexLookup617,type RelationSex } from '../sim/relationship-labels-617';
 import type { Pawn,World } from '../sim/types';
 import { setTooltip } from './tooltip';
 
 export const RELATIONSHIP_LABELS:Readonly<Record<RelationshipViewKind,string>>={
   parent:'Parent',child:'Enfant',sibling:'Fratrie',lover:'Partenaire', fiance:'Fiancé·e',spouse:'Partenaire (mariage)',
-  'ex-lover':'Ancien partenaire','ex-spouse':'Ancien partenaire (mariage)',...IMPLIED_RELATION_LABELS_580,
+  'ex-lover':'Ancien partenaire','ex-spouse':'Ancien partenaire (mariage)',...IMPLIED_RELATION_LABELS_580,...DERIVED_RELATION_LABELS_617,
 };
 export const RELATIONSHIP_STATUS_LABELS:Readonly<Record<RelationshipPerson['status'],string>>={
   present:'Présent',away:'En voyage',departed:'Absent',dead:'Décédé',
 };
-export interface RelationshipInspectionRow {id:number;name:string;status:RelationshipPerson['status'];kinds:readonly RelationshipViewKind[]}
+export interface RelationshipInspectionRow {id:number;name:string;status:RelationshipPerson['status'];kinds:readonly RelationshipViewKind[];/** Schema 617: the label of the relation follows the relative's sex, as Core's GetGenderSpecificLabel. */sex?:RelationSex}
+export const relationshipRowLabels=(row:Pick<RelationshipInspectionRow,'kinds'|'sex'>):string=>row.kinds.map(kind=>relationLabel617(RELATIONSHIP_LABELS,kind,row.sex)).join(' · ');
 
 /** Resolve only registered humans. A frozen departure never becomes a present
  * Pawn and an absent name never becomes a death or an invented biography. */
 export function relationshipInspectionRows(world:World,pawn:Pick<Pawn,'id'>):RelationshipInspectionRow[]{
   if(!world.relationships?.links.length)return [];
-  const people=captureRelationshipPeople(world),index=relationshipIndex(world);
+  const owners=captureHumanOwners(world),people=owners.people,sexOf=relationSexLookup617(world,owners),index=relationshipIndex(world);
   return [...people.values()].flatMap(person=>{
     if(person.id===pawn.id)return [];
-    const kinds=index.kinds(pawn.id,person.id);
-    return kinds.length?[{id:person.id,name:person.name,status:person.status,kinds}]:[];
+    const kinds=index.kinds(pawn.id,person.id),sex=sexOf(person.id);
+    return kinds.length?[{id:person.id,name:person.name,status:person.status,kinds,...sex?{sex}:{}}]:[];
   }).sort((a,b)=>a.id-b.id);
 }
 
@@ -57,7 +60,7 @@ export function updateRelationshipInspection(parent:HTMLElement,world:World,pawn
   for(const row of rows){
     let node=list.querySelector<HTMLElement>(`[data-related-person="${row.id}"]`);
     if(!node){node=document.createElement('li');node.dataset.relatedPerson=String(row.id);node.tabIndex=0;list.append(node);}
-    const labels=row.kinds.map(kind=>RELATIONSHIP_LABELS[kind]).join(' · '),status=RELATIONSHIP_STATUS_LABELS[row.status];
+    const labels=relationshipRowLabels(row),status=RELATIONSHIP_STATUS_LABELS[row.status];
     node.textContent=`${labels} : ${row.name} · ${status}`;
     setTooltip(node,{title:row.name,body:'Ces liens proviennent du dossier enregistré. L’absence ne signifie pas un décès. Le portrait, le nom et une opinion ne créent aucun lien.',rows:[{label:'Lien',value:labels},{label:'Situation',value:status}]});
   }

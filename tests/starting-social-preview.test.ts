@@ -22,6 +22,8 @@ test('creation shows actual known candidates and leaders while keeping unknown r
   {candidateId:1007,otherId:1014,name:'Luc',kinds:['spouse']},
   {candidateId:1007,otherId:12,name:'Mara',kinds:['parent']},
   {candidateId:1014,otherId:1007,name:'Aline',kinds:['spouse']},
+  // Lot 617: the parent of one's spouse is a parent-in-law (Core ParentInLaw).
+  {candidateId:1014,otherId:12,name:'Mara',kinds:['parent-in-law']},
  ]);
  const edited=roster.map(row=>row.birthId496===1014?{...row,nameParts515:startingNameEdit515('Luc','Nuage','Rivage')}:row).reverse();
  expect(startingSocialRows(preview.relations,edited,1007)).toEqual([

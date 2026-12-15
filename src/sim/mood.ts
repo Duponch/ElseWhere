@@ -87,7 +87,7 @@ export const comfortMood=(value:number):number=>comforts[comfortStage(value)]?.o
 /** Situation facts are derived, never saved as permanent memories. The same
  * evaluator supplies simulation and inspection, outside render frames. Current
  * content permits one stage per family and one memory per meal kind. */
-export type PersonalMoodPeople=Pick<ReadonlyMap<number,{readonly name:string}>,'get'>;
+export type PersonalMoodPeople=Pick<ReadonlyMap<number,{readonly name:string;readonly sex?:'male'|'female'}>,'get'>;
 const unnamedCouplePeople285:PersonalMoodPeople=Object.freeze({get:(_id:number)=>undefined});
 export interface PersonalMoodContext {
   tick:number;people:PersonalMoodPeople;

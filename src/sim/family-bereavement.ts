@@ -4,7 +4,8 @@ import { campaignLivingObservers } from './campaign-people.ts';
 import { isColonist } from './affiliation.ts';
 import { captureRelationshipPeople } from './relationship-namespace.ts';
 import { relationshipIndex } from './relationship-runtime.ts';
-import { captureRelationshipIndex,closestFamilyRelation,FAMILY_DEATH_MOOD,IMPLIED_RELATIONSHIP_SCHEMA_580,type FamilyDeathRelation } from './relationship-state.ts';
+import { captureRelationshipIndex,closestFamilyRelation,FAMILY_DEATH_MOOD,IMPLIED_RELATIONSHIP_SCHEMA_580,type FamilyDeathRelation,type RelationshipViewKind } from './relationship-state.ts';
+import { GENDERED_RELATION_LABELS_617,type RelationSex } from './relationship-labels-617.ts';
 import { TICKS_PER_DAY,type Pawn,type World } from './types.ts';
 import type { MoodThought } from './mood.ts';
 
@@ -17,6 +18,13 @@ export const FAMILY_DEATH_LABELS:Readonly<Record<FamilyDeathKind,string>>=Object
   'half-sibling-died':'demi-frère ou demi-sœur','grandparent-died':'grand-parent','grandchild-died':'petit-enfant','nephew-or-niece-died':'neveu ou nièce',
   'uncle-or-aunt-died':'oncle ou tante','cousin-died':'cousin·e','kin-died':'parent éloigné',
 });
+/** Core names the relative: my father, my mother, my aunt (MyFatherDied, MyMotherDied, MyAuntDied...).
+ * The label follows the dead person's sex when it is known; the seven distant
+ * relations share Core's MyKinDied and keep « parent éloigné ». */
+export function familyDeathLabel(kind:FamilyDeathKind,sex?:RelationSex):string {
+  const gendered=sex?GENDERED_RELATION_LABELS_617[kind.slice(0,-5) as RelationshipViewKind]?.[sex]:undefined;
+  return gendered?gendered.toLowerCase():FAMILY_DEATH_LABELS[kind];
+}
 export const familyDeathOffset=(kind:FamilyDeathKind):number=>FAMILY_DEATH_MOOD[kind.slice(0,-5) as FamilyDeathRelation];
 export function expireFamilyBereavement(pawn:Pawn,tick:number):void {
   if((pawn.cryptosleepHeldAt271!==undefined||pawn.shipCryptosleepHeldAt277!==undefined))return;
@@ -30,7 +38,7 @@ export function notifyFamilyDeath(world:World,deceased:Pawn):void {
   if(world.schemaVersion<195||!world.relationships?.links.length||deceased.state!=='dead'||!deceased.health?.death)return;
   const owners=captureHumanOwners(world);if(owners.byId.get(deceased.id)?.pawn!==deceased)return;
   const deathAt=deceased.health.death.tick,links=world.relationships.links;
-  const index=links.some(link=>link.recordedAt>deathAt)?captureRelationshipIndex({links:links.filter(link=>link.recordedAt<=deathAt)},{implied580:Number(world.schemaVersion)>=IMPLIED_RELATIONSHIP_SCHEMA_580}):relationshipIndex(world);
+  const index=links.some(link=>link.recordedAt>deathAt)?captureRelationshipIndex({links:links.filter(link=>link.recordedAt<=deathAt)},{implied617:Number(world.schemaVersion)>=IMPLIED_RELATIONSHIP_SCHEMA_580}):relationshipIndex(world);
   for(const {pawn:p} of campaignLivingObservers(world)){
     if(p===deceased||!isColonist(p)||p.prisoner||p.visitor||p.state==='dead')continue;
     expireFamilyBereavement(p,world.tick);
@@ -44,7 +52,7 @@ export function notifyFamilyDeath(world:World,deceased:Pawn):void {
   }
 }
 export function familyBereavementThoughts(world:World,pawn:Pawn):MoodThought[] {return familyBereavementThoughtsAt(pawn,world.tick,captureRelationshipPeople(world));}
-export function familyBereavementThoughtsAt(pawn:Pawn,tick:number,people:Pick<ReadonlyMap<number,{readonly name:string}>,'get'>):MoodThought[] {
+export function familyBereavementThoughtsAt(pawn:Pawn,tick:number,people:Pick<ReadonlyMap<number,{readonly name:string;readonly sex?:RelationSex}>,'get'>):MoodThought[] {
   tick=memoryReadTick271(pawn,tick);
   if(!pawn.familyBereavement)return [];
   const groups=new Map<string,FamilyDeathMemory[]>();
@@ -54,7 +62,7 @@ export function familyBereavementThoughtsAt(pawn:Pawn,tick:number,people:Pick<Re
   }
   return [...groups.values()].map<MoodThought>(group=>{
     const memory=group[0]!,name=people.get(memory.otherId)?.name??'cette personne';
-    return {id:`family-${memory.kind}-${memory.otherId}`,label:`Mort de ${name} (${FAMILY_DEATH_LABELS[memory.kind]})${group.length>1?` ×${group.length}`:''}`,
+    return {id:`family-${memory.kind}-${memory.otherId}`,label:`Mort de ${name} (${familyDeathLabel(memory.kind,people.get(memory.otherId)?.sex)})${group.length>1?` ×${group.length}`:''}`,
       offset:familyDeathOffset(memory.kind)*(1-.75**group.length)/.25,kind:'memory',expiresAt:Math.min(...group.map(m=>memoryExpiry271(m,m.at+FAMILY_DEATH_DURATION))),
       description:'Décès réel d’un proche ; lien capturé à la mort, distinct du souvenir d’un ami ou rival, durant trente jours.'};
   });

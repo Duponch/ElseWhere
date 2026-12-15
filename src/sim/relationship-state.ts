@@ -11,7 +11,13 @@ export const IMPLIED_RELATIONSHIP_SCHEMA_580 = 580;
 export const IMPLIED_RELATIONSHIP_KINDS_580 = ['half-sibling', 'grandparent', 'grandchild', 'nephew-or-niece', 'uncle-or-aunt', 'cousin',
   'great-grandparent', 'great-grandchild', 'granduncle-or-grandaunt', 'grandnephew-or-grandniece', 'cousin-once-removed', 'second-cousin', 'kin'] as const;
 export type ImpliedRelationshipKind580 = typeof IMPLIED_RELATIONSHIP_KINDS_580[number];
-export type RelationshipViewKind = RelationshipKind | 'child' | ImpliedRelationshipKind580;
+/** Lot 617: Core's four implied relations that are not by blood
+ * (PawnRelationWorker_Stepparent, Stepchild, ParentInLaw, ChildInLaw), in
+ * Core definition order. Derived views only, as for the blood relations:
+ * nothing is stored, so no schema gate beyond that of the implied views. */
+export const DERIVED_RELATIONSHIP_KINDS_617 = ['stepparent', 'stepchild', 'parent-in-law', 'child-in-law'] as const;
+export type DerivedRelationshipKind617 = typeof DERIVED_RELATIONSHIP_KINDS_617[number];
+export type RelationshipViewKind = RelationshipKind | 'child' | ImpliedRelationshipKind580 | DerivedRelationshipKind617;
 export interface RelationshipLink {
   kind: RelationshipKind;
   aId: number; // Parent: child. Symmetric kinds: smaller ID.
@@ -28,6 +34,10 @@ export interface RelationshipPerson {
   name: string;
   status: 'present' | 'away' | 'departed' | 'dead';
   deathAt?: number; // Ephemeral projection of an actual clinical death, never a departure-as-death.
+  /** Schema 617, ephemeral: the sex of a person held as a full pawn (Core's
+   * gender), for the gender-specific relation labels. Unknown for a person
+   * known only by identity, who then gets the neutral label. */
+  sex?: 'male' | 'female';
 }
 export type RelationshipPeople = ReadonlyMap<number, RelationshipPerson>;
 export const RELATIONSHIP_IMPORTANCE: Readonly<Record<RelationshipViewKind, number>> = {
@@ -35,12 +45,21 @@ export const RELATIONSHIP_IMPORTANCE: Readonly<Record<RelationshipViewKind, numb
   'half-sibling': 180, grandparent: 175, grandchild: 170, 'nephew-or-niece': 165, 'uncle-or-aunt': 160, cousin: 155,
   'great-grandparent': 120, 'great-grandchild': 115, 'granduncle-or-grandaunt': 110, 'grandnephew-or-grandniece': 105,
   'cousin-once-removed': 100, 'second-cousin': 95, kin: 90,
+  stepparent: 150, stepchild: 145, 'parent-in-law': 140, 'child-in-law': 135,
 };
 export const RELATIONSHIP_OPINION: Readonly<Record<RelationshipViewKind, number>> = {
   parent: 30, child: 30, sibling: 20, lover: 35, fiance: 35, spouse: 30, 'ex-lover': -15, 'ex-spouse': -15,
   'half-sibling': 15, grandparent: 15, grandchild: 15, 'nephew-or-niece': 10, 'uncle-or-aunt': 10, cousin: 10,
   'great-grandparent': 5, 'great-grandchild': 5, 'granduncle-or-grandaunt': 5, 'grandnephew-or-grandniece': 5,
   'cousin-once-removed': 5, 'second-cousin': 5, kin: 5,
+  stepparent: 5, stepchild: 5, 'parent-in-law': 5, 'child-in-law': 5,
+};
+/** Core incestOpinionOffset of the relations that have one. Read from the
+ * point of view of the person who has the love partner (Core
+ * LovePartnerRelationUtility.IncestOpinionOffsetFor): an uncle or aunt has it,
+ * a nephew or niece does not. */
+export const RELATIONSHIP_INCEST_OPINION: Readonly<Partial<Record<RelationshipViewKind, number>>> = {
+  parent: -30, child: -30, sibling: -15, 'half-sibling': -15, 'uncle-or-aunt': -15, cousin: -15,
 };
 /** Core romanceChanceFactor of the blood relations (others: 1). Parent,
  * child and sibling stay locally refused before this product. */
@@ -69,9 +88,16 @@ export interface RelationshipIndex {
   readonly links: readonly Readonly<RelationshipLink>[];
   /** Schema 580: kinds() also lists Core's implied blood relations. */
   readonly implied580: boolean;
+  /** Schema 617: kinds() also lists the step and in-law relations. */
+  readonly implied617: boolean;
   component(id: number): number;
   parents(id: number): readonly number[];
   children(id: number): readonly number[];
+  /** Current and former spouses (Spouse links only), dead people included
+   * as Core's GetSpouses(includeDead: true). */
+  spouses(id: number): readonly number[];
+  /** Spouse, Fiance and Lover partners, dead included (the caller filters). */
+  lovePartners(id: number): readonly number[];
   kinds(observerId: number, otherId: number): readonly RelationshipViewKind[];
   knownBloodRelated(aId: number, bId: number): boolean;
 }
@@ -84,8 +110,9 @@ export function relationshipLinkCompare(a: RelationshipLink, b: RelationshipLink
 /** An explicit local Sibling assertion denotes a full sibling component.
  * Known parents are shared within it; no missing world person is generated.
  * Two components with the same two known parents also read as Sibling. */
-export function captureRelationshipIndex(state?: RelationshipState, options?: { implied580?: boolean }): RelationshipIndex {
-  const implied580 = options?.implied580 === true;
+export function captureRelationshipIndex(state?: RelationshipState, options?: { implied580?: boolean; implied617?: boolean }): RelationshipIndex {
+  // The step and in-law views come with the blood views (schema 617 > 580).
+  const implied617 = options?.implied617 === true, implied580 = options?.implied580 === true || implied617;
   const links = (state?.links ?? []).map(link => Object.freeze({ ...link }));
   const roots = new Map<number, number>();
   const find = (id: number): number => {
@@ -128,6 +155,16 @@ export function captureRelationshipIndex(state?: RelationshipState, options?: { 
       pairKinds.set(key, kinds);
     }
   }
+  const spouseSets = new Map<number, number[]>(), loveSets = new Map<number, number[]>();
+  const addPartner = (map: Map<number, number[]>, id: number, other: number): void => {
+    const list = map.get(id);
+    if (!list) map.set(id, [other]); else if (!list.includes(other)) list.push(other);
+  };
+  for (const link of links) {
+    if (link.kind !== 'spouse' && link.kind !== 'fiance' && link.kind !== 'lover') continue;
+    addPartner(loveSets, link.aId, link.bId); addPartner(loveSets, link.bId, link.aId);
+    if (link.kind === 'spouse') { addPartner(spouseSets, link.aId, link.bId); addPartner(spouseSets, link.bId, link.aId); }
+  }
   const parentLists = new Map<number, readonly number[]>();
   const childSets = new Map<number, Set<number>>();
   for (const [component, parents] of parentSets) {
@@ -143,6 +180,8 @@ export function captureRelationshipIndex(state?: RelationshipState, options?: { 
   const none = Object.freeze([]) as readonly number[];
   const parents = (id: number): readonly number[] => parentLists.get(find(id)) ?? none;
   const children = (id: number): readonly number[] => childLists.get(id) ?? none;
+  const spouses = (id: number): readonly number[] => spouseSets.get(id) ?? none;
+  const lovePartners = (id: number): readonly number[] => loveSets.get(id) ?? none;
   const fullSibling = (a: number, b: number): boolean => {
     if (a === b) return false;
     const aParents = parents(a), bParents = parents(b);
@@ -181,6 +220,26 @@ export function captureRelationshipIndex(state?: RelationshipState, options?: { 
     && (parents(other).some(parent => cousin(me, parent)) || parents(other).some(parent => granduncle(me, parent)));
   const secondCousin = (me: number, other: number): boolean => me !== other
     && parents(other).some(parent => parents(parent).some(grand => granduncle(me, grand)));
+  // Schema 617: Core's PawnRelationWorker_Stepparent, Stepchild, ParentInLaw
+  // and ChildInLaw on the same links. A spouse is any Spouse link, a dead
+  // spouse included (GetSpouses(includeDead: true)). Each test needs a spouse
+  // on one side, so the common case (nobody married) is a few map lookups.
+  const derivedKinds = (me: number, other: number): RelationshipViewKind[] => {
+    const result: RelationshipViewKind[] = [];
+    if (me === other) return result;
+    const mine = spouses(me), theirs = spouses(other);
+    // Spouse of one of my parents, not my own parent.
+    if (theirs.length && !isParentOf(other, me) && parents(me).some(parent => spouses(parent).includes(other))) result.push('stepparent');
+    if (mine.length) {
+      // Child of my spouse, not my own child.
+      if (!isParentOf(me, other) && mine.some(spouse => isParentOf(spouse, other))) result.push('stepchild');
+      // Parent of my spouse, not my own parent.
+      if (!isParentOf(other, me) && mine.some(spouse => isParentOf(other, spouse))) result.push('parent-in-law');
+    }
+    // Spouse of my child, not my own child.
+    if (theirs.length && !isParentOf(me, other) && theirs.some(spouse => isParentOf(me, spouse))) result.push('child-in-law');
+    return result;
+  };
   // Memoized per ordered blood-related pair only; unrelated pairs stay a
   // constant-time explicit lookup. The index lives as long as its links array.
   const impliedMemo = new Map<number, Map<number, readonly RelationshipViewKind[]>>();
@@ -202,6 +261,7 @@ export function captureRelationshipIndex(state?: RelationshipState, options?: { 
     if (secondCousin(me, other)) result.push('second-cousin');
     // Core Kin: in my family by blood and no other blood relation found.
     if (!result.some(kind => BLOOD_VIEWS_580.has(kind))) result.push('kin');
+    if (implied617) result.push(...derivedKinds(me, other));
     const frozen = Object.freeze(result.sort(byImportance));
     let row = impliedMemo.get(me);
     if (!row) { row = new Map(); impliedMemo.set(me, row); }
@@ -215,6 +275,8 @@ export function captureRelationshipIndex(state?: RelationshipState, options?: { 
       // Every implied view shares a known ancestor (or component): the
       // ancestry test is the fast exact refusal for all other pairs.
       if (knownBloodRelated(observerId, otherId)) return impliedKinds(observerId, otherId);
+      // By marriage only: no common ancestor, so only explicit and derived views.
+      if (implied617) return [...explicitKinds(observerId, otherId), ...derivedKinds(observerId, otherId)].sort(byImportance);
     }
     return explicitKinds(observerId, otherId).sort(byImportance);
   };
@@ -240,7 +302,7 @@ export function captureRelationshipIndex(state?: RelationshipState, options?: { 
     for (const ancestor of a) if (b.has(ancestor)) return true;
     return false;
   };
-  return Object.freeze({ links: Object.freeze(links), implied580, component: find, parents, children, kinds, knownBloodRelated });
+  return Object.freeze({ links: Object.freeze(links), implied580, implied617, component: find, parents, children, spouses, lovePartners, kinds, knownBloodRelated });
 }
 
 export function relationshipKinds(index: RelationshipIndex, observerId: number, otherId: number): readonly RelationshipViewKind[] {
