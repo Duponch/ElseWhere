@@ -57,6 +57,9 @@ export function createCorePhysics297(world:World) {
     // Schema 357: an IED trap owns a Core slot only while its wick burns.
     const ieds=isIedSchema357(world.schemaVersion)?filteredStructures(world,'core-ied-traps',s=>isIedTrapKind357(s.kind)).filter(s=>s.iedWick357):[];
     const owners=[...shooters.map(pawn=>({id:pawn.id,pawn})),...[...turrets,...caskets,...poppers,...ieds].map(structure=>({id:structure.id,structure}))];
+    // Schema 630: a burning AncientFuelNode wick is one more ordered Core owner.
+    if(world.schemaVersion>=630)for(const structure of structuresOfKind(world,'ancient-fuel-node'))
+      if(structure.fuelWick630)owners.push({id:structure.id,structure});
     if(world.schemaVersion>=414)for(const structure of structuresOfKind(world,'rocket-swarm-turret'))
       if(structure.rocketSwarm414?.order||structure.rocketSwarm414?.wick)owners.push({id:structure.id,structure});
     if(world.schemaVersion>=404)for(const structure of structuresOfKind(world,'mortar'))

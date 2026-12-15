@@ -116,6 +116,8 @@ export function readStatusAlerts(world:World,food:FoodReadability=captureFoodRea
     add(`turret-wick:${structure.id}`,`Mini-tourelle (${structure.x}, ${structure.z}) · mèche engagée · danger 3,9 · ${turretSeconds(view.wick!.remainingCore)}`,[objectNotificationTarget('structure',structure.id,structure)]);
   }
   for(const structure of world.structures)if(structure.kind==='ancient-cryptosleep-casket'&&structure.casketWick&&knownBuilding256(world,structure))add(`casket-wick:${structure.id}`,`Capsule ancienne (${structure.x}, ${structure.z}) · mèche engagée · danger 2,66 · ${turretSeconds(Math.max(0,structure.casketWick.endCore-world.tick*10))}`,[objectNotificationTarget('structure',structure.id,structure)]);
+  // Schema 630: the fuel node's wick, danger 6,9.
+  for(const structure of world.structures)if(structure.kind==='ancient-fuel-node'&&structure.fuelWick630&&knownBuilding256(world,structure))add(`fuel-node-wick:${structure.id}`,`Nœud de carburant ancien (${structure.x}, ${structure.z}) · mèche engagée · danger 6,9 · ${turretSeconds(Math.max(0,structure.fuelWick630.endCore-world.tick*10))}`,[objectNotificationTarget('structure',structure.id,structure)]);
   const enraged=world.wildlife?.animals.filter(a=>alertManhunter(a)&&knownPosition256(world,a))??[];
   if(enraged.length)add('manhunter',`${enraged.length} ${enraged.length>1?'animaux':'animal'} en rage`,actors(enraged));
   counted('malnutrition',living.filter(p=>(p.health?.malnutrition??0)>0),n=>`${n} colon(s) en malnutrition`,'health');

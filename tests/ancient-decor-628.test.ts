@@ -22,7 +22,7 @@ import {createStartingCandidateRoster} from '../src/sim/starting-candidates.ts';
 import {startingOriginalRequestFromRoster256} from '../src/sim/starting-original-request-256.ts';
 import {isRoofed} from '../src/sim/roof-rules.ts';
 import {terrainSupportsAffordance256} from '../src/sim/natural-terrain-runtime-256.ts';
-import type {Structure,World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,type Structure,type World} from '../src/sim/types.ts';
 
 const drain=<Y,T>(it:Generator<Y,T,void>):T=>{let s=it.next();while(!s.done)s=it.next();return s.value;};
 const facts=(k:AncientDecorKind628)=>ANCIENT_DECOR_628[k];
@@ -156,7 +156,7 @@ describe('Strict save',()=>{
     expect(()=>deserializeWorld(JSON.stringify(kept))).toThrow(/Invalid version627 save/);
     // Without its ruins, filth kinds and deconstruction jobs the same save migrates neutrally to 628.
     const cleaned=asOldSchema(raw('ancient-tank'),627),migrated=deserializeWorld(cleaned);
-    expect(migrated.schemaVersion).toBe(628);expect(migrated.structures.some(s=>isAncientDecor628(s.kind))).toBe(false);expect(validateWorld(migrated)).toEqual([]);
+    expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);expect(migrated.structures.some(s=>isAncientDecor628(s.kind))).toBe(false);expect(validateWorld(migrated)).toEqual([]);
   });
   it('refuses forged shapes without touching the original',()=>{
     const bad:[string,(o:Record<string,unknown>,s:Record<string,unknown>)=>void][]=[

@@ -1,5 +1,5 @@
 import type {ModelBuilder} from './model-builder';
-import {ANCIENT_DECOR_628,ANCIENT_DECOR_KINDS_628,type AncientDecorFamily628,type AncientDecorKind628} from '../../sim/ancient-decor-data-628';
+import {ANCIENT_RUINS_630,ANCIENT_RUIN_KINDS_630,type AncientDecorFamily628,type AncientRuinKind630} from '../../sim/ancient-decor-data-628';
 
 /** Schema 628: original low-poly models of the ruined Ancient* buildings, one
  * procedure per family sized from the Def's own footprint (x across, z along,
@@ -8,7 +8,7 @@ import {ANCIENT_DECOR_628,ANCIENT_DECOR_KINDS_628,type AncientDecorFamily628,typ
 const RUST=0x9a6a4a,RUST_DARK=0x6f5242,RUST_LIGHT=0xb88a62,STEEL=0x7c8588,STEEL_DARK=0x555d62,STEEL_LIGHT=0xa4adb0,CHALK=0xc9c3b3,TYRE=0x35363a,GLASS=0x8fa6ad;
 const BLUE=0x6f8693,RED=0x9b5b52,GREEN=0x7a8a6a,SAND=0xb9a77f,BONE=0xd2cdbd;
 
-type Frame={b:ModelBuilder;w:number;d:number;kind:AncientDecorKind628};
+type Frame={b:ModelBuilder;w:number;d:number;kind:AncientRuinKind630};
 const wheel=(b:ModelBuilder,x:number,z:number,r:number)=>b.cyl(r,r,r*.7,8,TYRE,{pos:[x,r,z],rot:[0,0,Math.PI/2]});
 const body=(f:Frame,hull:number,height:number,lift=.3)=>{
   const {b,w,d}=f;
@@ -269,12 +269,48 @@ function container(f:Frame):void {
   b.box(w*.9,.08,d*.96,RUST_DARK,{pos:[0,1.77,0],mat:'metal'});b.box(w*.5,.9,.06,RUST,{pos:[0,.7,d*.48]});
 }
 
+
+/** Schema 630: the hermetic crate (1x2, +z front). Closed, it glows along its seam like the Def's
+ * CompGlower (239,133,50); opened and emptied (CompEmptyStateGraphic) the lid stands up and the
+ * glow is gone. */
+const GLOW=0xe58a3c;
+function hermeticBody(f:Frame):void {
+  const {b,w,d}=f;
+  b.box(w*.88,.5,d*.9,STEEL_DARK,{pos:[0,.32,0],mat:'metal'});
+  b.box(w*.94,.07,d*.96,STEEL,{pos:[0,.07,0],mat:'metal'});
+  for(const sz of [-.38,.38])b.box(w*.96,.5,.09,RUST_DARK,{pos:[0,.32,sz*d],mat:'metal'});
+  for(const sx of [-1,1])for(const sz of [-.44,.44])b.box(.1,.56,.1,STEEL_LIGHT,{pos:[sx*w*.42,.32,sz*d],mat:'metal'});
+}
+export function hermeticCrateModel630(b:ModelBuilder,opened:boolean,w=1,d=2):void {
+  const f:Frame={b,w,d,kind:'ancient-hermetic-crate'};
+  hermeticBody(f);
+  if(!opened){
+    b.box(w*.9,.1,d*.92,STEEL,{pos:[0,.62,0],mat:'metal'});
+    b.box(w*.5,.045,d*.7,GLOW,{pos:[0,.69,0],mat:'glass'});
+    b.box(w*.9,.05,.05,GLOW,{pos:[0,.45,d*.46],mat:'glass'});
+  }else{
+    b.box(w*.78,.04,d*.8,0x3a3a3c,{pos:[0,.58,0]});
+    b.box(w*.9,.1,d*.92,STEEL,{pos:[0,.78,-d*.44],rot:[-1.15,0,0],mat:'metal'});
+  }
+}
+function hermetic(f:Frame):void {hermeticCrateModel630(f.b,false,f.w,f.d);}
+/** The fuel node: a squat chemfuel drum on a base plate with a warning band, a valve and a fuse fitting. */
+function fuelnode(f:Frame):void {
+  const {b}=f;
+  b.box(.92,.1,.92,RUST_DARK,{pos:[0,.05,0],mat:'metal'});
+  b.cyl(.34,.38,.62,10,STEEL,{pos:[0,.41,0],mat:'metal'});
+  b.cyl(.355,.355,.1,10,0xd9b24a,{pos:[0,.45,0],mat:'metal'});
+  b.cyl(.26,.3,.1,10,STEEL_LIGHT,{pos:[0,.78,0],mat:'metal'});
+  b.cyl(.06,.06,.28,6,RED,{pos:[.14,.98,.05],mat:'metal'});b.ico(.06,1,GLOW,{pos:[.14,1.14,.05]});
+  b.cyl(.05,.05,.4,6,STEEL_DARK,{pos:[-.34,.34,.34],rot:[Math.PI/2,0,0],mat:'metal'});b.box(.14,.14,.14,RED,{pos:[-.34,.34,.55]});
+}
+
 const FAMILIES:Readonly<Record<AncientDecorFamily628,(f:Frame)=>void>>={
-  container,beacon,crate,machine,toilet,cannon,engine,fence,tank,trap,cart,hydrant,wheel:wheelFamily,vehicle,frame,walker,dropship,pipe,wire:fence,lamp,rack,barrel,appliance,table,bigmachine:bigMachine,generator,recharger,turret,gestator,cylinder,
+  hermetic,fuelnode,container,beacon,crate,machine,toilet,cannon,engine,fence,tank,trap,cart,hydrant,wheel:wheelFamily,vehicle,frame,walker,dropship,pipe,wire:fence,lamp,rack,barrel,appliance,table,bigmachine:bigMachine,generator,recharger,turret,gestator,cylinder,
 };
 
 /** One model builder per ruined kind. */
-export const ANCIENT_DECOR_MODELS_628:Readonly<Record<AncientDecorKind628,(b:ModelBuilder)=>void>>=Object.freeze(Object.fromEntries(ANCIENT_DECOR_KINDS_628.map(kind=>{
-  const facts=ANCIENT_DECOR_628[kind],draw=FAMILIES[facts.family];
+export const ANCIENT_DECOR_MODELS_628:Readonly<Record<AncientRuinKind630,(b:ModelBuilder)=>void>>=Object.freeze(Object.fromEntries(ANCIENT_RUIN_KINDS_630.map(kind=>{
+  const facts=ANCIENT_RUINS_630[kind],draw=FAMILIES[facts.family];
   return [kind,(b:ModelBuilder)=>draw({b,w:facts.width,d:facts.depth,kind})];
-})) as Record<AncientDecorKind628,(b:ModelBuilder)=>void>);
+})) as Record<AncientRuinKind630,(b:ModelBuilder)=>void>);

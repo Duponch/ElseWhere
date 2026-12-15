@@ -10,6 +10,7 @@ import type {OrderOption} from '../sim/player-orders';
 import {isColonist} from '../sim/affiliation';
 import {footprintContains} from '../sim/definitions';
 import {isAncientCasket256} from '../sim/ancient-casket-state-256';
+import {isAncientCrate630} from '../sim/ancient-crate-630';
 import {stripTargetsAt351} from '../sim/strip-351';
 import {firePosition} from '../sim/fire-rules';
 import {queryFirefoamUseReason290} from '../sim/firefoam-manual-290';
@@ -201,7 +202,7 @@ export async function nativeOrderPage(
   // options (Equip, Wear, DropEquipment, Ingest, CapturePawn: Drafted = true,
   // Multiselect = false) beside its drafted goto and attacks.
   const actor346 = draftedOrdinaryActor346(world, ids, selected);
-  const service = world.structures.some(structure => (isAncientCasket256(structure) || structure.kind === 'cryptosleep-casket' || structure.kind === 'ship-cryptosleep-casket' || isSchema290OrLater(world.schemaVersion) && structure.kind === 'firefoam-popper') && footprintContains(structure, at) && (targetId === undefined || targetId === structure.id))
+  const service = world.structures.some(structure => (isAncientCasket256(structure) || isAncientCrate630(structure) || structure.kind === 'cryptosleep-casket' || structure.kind === 'ship-cryptosleep-casket' || isSchema290OrLater(world.schemaVersion) && structure.kind === 'firefoam-popper') && footprintContains(structure, at) && (targetId === undefined || targetId === structure.id))
     || !actor346 && contextConsumesFood(world, selection, at, targetId)
     || targetId === undefined && world.structures.some(structure => (structure.kind === 'mini-turret'||structure.kind==='autocannon-turret'||structure.kind==='uranium-slug-turret') && structure.x === at.x && structure.z === at.z);
   const orderRow = (option: OrderOption, pawnId: number, cell: Cell = at): NativeRow => {

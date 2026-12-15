@@ -1,4 +1,5 @@
 import {lampColor434} from './advanced-lights-434.ts';
+import {ancientCrateLit630,ANCIENT_CRATE_GLOW_630} from './ancient-crate-630.ts';
 import {ANCIENT_LAMP_GLOW_628} from './ancient-decor-data-628.ts';
 import {WALL_TORCH_413} from './wall-torch-413.ts';
 import {WALL_LAMP_GLOW_363} from './wall-lamp-363.ts';
@@ -14,7 +15,7 @@ export interface LightSource {cell:number;radius:number;red:number;green:number;
 
 /** Core 1.6.4871 glower channels. Warm sources share a red maximum, allowing
  * the scalar fast path; the powered machining table is blue-dominant. */
-const memberKinds=new Set<Structure['kind']>(['ancient-lamp','glow-pod','torch-lamp','wall-torch','campfire','electric-crematorium','electric-smelter','wood-generator','chemfuel-generator','standing-lamp','wall-lamp','flood-light','sun-lamp','machining-table']);
+const memberKinds=new Set<Structure['kind']>(['ancient-lamp','glow-pod','torch-lamp','wall-torch','campfire','electric-crematorium','electric-smelter','wood-generator','chemfuel-generator','standing-lamp','wall-lamp','flood-light','sun-lamp','machining-table','ancient-hermetic-crate']);
 export const isStructureLightMember=(kind:Structure['kind']):boolean=>memberKinds.has(kind);
 /** Same predicates and stable source ordering, with already selected members. */
 function structureLightSources(world:World,members:readonly Structure[]):LightSource[] {
@@ -32,6 +33,8 @@ function structureLightSources(world:World,members:readonly Structure[]):LightSo
     if((s.kind==='standing-lamp'||s.kind==='wall-lamp'||s.kind==='flood-light')&&isPowerActive(s))return [{cell,radius:s.kind==='flood-light'?24:s.kind==='wall-lamp'?WALL_LAMP_GLOW_363.radius:12,...lampColor434(s),...(s.lightColor?{colored:true as const}:{})}];
     if(s.kind==='sun-lamp'&&sunLampActive(world,s))return [{cell,radius:SUN_LAMP_RADIUS,red:370,green:370,blue:370,overlightRadius:SUN_LAMP_OVERLIGHT_RADIUS}];
     if(s.kind==='machining-table'&&isPowerActive(s))return [{cell,radius:5,red:73,green:123,blue:138}];
+    // Schema 630: the hermetic crate's IThingGlower, lit while it holds any Thing.
+    if(s.kind==='ancient-hermetic-crate'&&ancientCrateLit630(s))return [{cell,...ANCIENT_CRATE_GLOW_630}];
     return [];
   });
 }
@@ -59,6 +62,7 @@ function memberActive(world:World,s:Structure):boolean {
     case 'glow-pod':case 'ancient-lamp':return true;
     case 'torch-lamp':case 'wall-torch':case 'campfire':return !!s.fuel?.ticks;
     case 'sun-lamp':return sunLampActive(world,s);
+    case 'ancient-hermetic-crate':return ancientCrateLit630(s);
     default:return isPowerActive(s);
   }
 }

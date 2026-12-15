@@ -38,10 +38,10 @@ export function validateBombRefuges(w:World,errors:string[]=[],ids?:NumericMembe
     const source=structureById(w,r.sourceId),wick=source?actualBombWick256(source):undefined;
     // A detonation may precede completion of this actor's captured edge. Such
     // historical refuge is removed at the next physical decision frontier.
-    if(source&&(!['mini-turret','autocannon-turret','uranium-slug-turret','ancient-cryptosleep-casket'].includes(source.kind)||!wick)||wick&&(wick.endCore!==r.endCore||distance(source!,r.target)<=actualBombSourceRadius256(source!)**2))errors.push('Invalid bomb refuge source/target.');
+    if(source&&(!['mini-turret','autocannon-turret','uranium-slug-turret','ancient-cryptosleep-casket','ancient-fuel-node'].includes(source.kind)||!wick)||wick&&(wick.endCore!==r.endCore||distance(source!,r.target)<=actualBombSourceRadius256(source!)**2))errors.push('Invalid bomb refuge source/target.');
     if(!source){const wave=w.bombWaves?.some(wave=>wave.sourceId===r.sourceId),recovery=p.moveCooldown>0||p.motion&&p.motion.end>w.tick||p.melee?.strike||p.shooting?.stance?.phase==='cooldown'||p.stun;
       const active=ids?.has(r.sourceId)??[...w.pawns,...w.jobs,...w.resources,...w.piles,...w.structures,...w.packed.map(p=>p.building),...(w.wildlife?.animals??[]),...(w.projectiles??[]),...(w.bombWaves??[]),...(w.fires?.items??[])].some(o=>o.id===r.sourceId);
-      if(active||!miniTurretExplosive(r.sourceId)||(!wave&&!recovery)||r.endCore>w.tick*10)errors.push('Invalid historical bomb refuge.');}
+      if(active||!miniTurretExplosive(r.sourceId)&&!w.bombWaves?.some(wave=>wave.fuelNode630&&wave.sourceId===r.sourceId)||(!wave&&!recovery)||r.endCore>w.tick*10)errors.push('Invalid historical bomb refuge.');}
     if(r.endCore>w.tick*10+240)errors.push('Invalid bomb refuge deadline.');
   }
   return errors;

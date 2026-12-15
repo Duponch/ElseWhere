@@ -9,7 +9,8 @@ import {isSchema265OrLater} from './schema-compatibility-257.ts';
 import {stripGoodwillWarning351,stripOrderIntent351,stripTargetsAt351} from './strip-351.ts';
 import { startWallDoorWork296, wallDoorHasIntent296 } from './wall-door-state-296.ts';
 import {ancientCasketOpenIntent256} from './ancient-casket-open-intent-256.ts';
-import {isAncientCasket256} from './ancient-casket-state-256.ts';
+import {isAncientOpenTarget630} from './ancient-open-target-630.ts';
+import {isAncientCrate630,planAncientCrateRelease630} from './ancient-crate-630.ts';
 import {planAncientCasketRelease256} from './ancient-casket-release-256.ts';
 import {treeJobReason} from './tree-transfer.ts';
 import { isFueledBuilding } from './fuel.ts';
@@ -137,15 +138,18 @@ export function queryOrderOptions(world:World,pawnId:number,cell:Cell,queue=fals
   const jobs=world.jobs.filter(j=>footprintCells(j).some(c=>c.x===cell.x&&c.z===cell.z));
   const job=jobs.find(j=>!isRoofJob(j))??jobs[0],piles=groundPilesAt(world,cell),pile=piles[0],options:OrderOption[]=[];
   if(world.schemaVersion>=447)for(const patient of world.pawns)if(patient.x===cell.x&&patient.z===cell.z){const option=offerHelpOption447(world,pawnId,patient.id);if(option)options.push({jobId:0,offerHelpPatientId447:patient.id,...option});}
-  for(const casket of world.structures.filter(isAncientCasket256))if(footprintCells(casket).some(c=>c.x===cell.x&&c.z===cell.z)){
+  for(const casket of world.structures.filter(isAncientOpenTarget630))if(footprintCells(casket).some(c=>c.x===cell.x&&c.z===cell.z)){
+    const crate=isAncientCrate630(casket);
     let reason=queue&&world.schemaVersion<378?'Ouvrir une capsule est un ordre direct, sans mise en file.':exhausted(world,pawn);
     if(!reason){const intent=ancientCasketOpenIntent256(world,{type:'order-open-casket',pawnId,casketId:casket.id});if(!intent.ok)reason=intent.reason;}
     if(!reason&&!planCommandDrops(world,{type:'clear-orders',pawnId}))reason='La cargaison doit pouvoir être déposée avant l’ouverture.';
     // Read-only real release preflight, on this explicit worker query only.
     // Its clinical draft/RNG remain private. Do not expose hidden occupants or
     // offer an opening that the current original-holder boundary will refuse.
-    if(!reason&&!planAncientCasketRelease256(world,casket).ok)reason='Le contenu de cette capsule ne peut pas encore être libéré.';
-    options.push({jobId:0,openCasketId:casket.id,label:'Ouvrir la capsule ancienne',enabled:!reason,...reason?{reason}:{}});
+    // Schema 630: the hermetic crate drops what it can near itself and keeps the rest, so it needs one free cell to open at all.
+    if(!reason&&crate){const plan=planAncientCrateRelease630(world,casket);if(!plan.ok||plan.moved===0)reason='Aucune case libre à côté de la caisse pour déposer son contenu.';}
+    else if(!reason&&!planAncientCasketRelease256(world,casket as never).ok)reason='Le contenu de cette capsule ne peut pas encore être libéré.';
+    options.push({jobId:0,openCasketId:casket.id,label:crate?'Ouvrir la caisse hermétique':'Ouvrir la capsule ancienne',enabled:!reason,...reason?{reason}:{}});
   }
   for(const food of piles)if(food.kind==='food'||isSchema265OrLater(world.schemaVersion)&&food.kind==='beer'&&food.item==='beer'||world.schemaVersion>=383&&food.kind==='drug'&&(food.item==='ambrosia'||world.schemaVersion>=395&&isCoreDrug395(food.item))){
     const reason=queue&&world.schemaVersion<378?'La consommation directe ne peut pas être mise en file.':consumeReason(world,pawn,food)??(!consumeProposal(world,pawn,food)?'Aucun accès libre au contact de cette nourriture.':undefined);

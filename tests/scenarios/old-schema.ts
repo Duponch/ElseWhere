@@ -7,7 +7,7 @@ import {isNewMetalKnife502,METAL_KNIFE_SCHEMA_502} from '../../src/sim/metal-kni
 import {isNewMetalFlakHelmet503,METAL_FLAK_HELMET_SCHEMA_503} from '../../src/sim/metal-flak-helmet-503.ts';
 import {LEGACY_TRAIT_IDS} from '../../src/sim/traits.ts';
 import {readFileSync} from 'node:fs';
-import {isAncientDecor628} from '../../src/sim/ancient-decor-data-628.ts';
+import {isAncientDecor628,isAncientActive630} from '../../src/sim/ancient-decor-data-628.ts';
 import {gunzipSync} from 'node:zlib';
 import {isCoreBackstoryId370} from '../../src/sim/core-backstories-370.ts';
 import {isTextileApparelItem308,isTextileMaterial308} from '../../src/sim/textile-apparel-308.ts';
@@ -200,6 +200,20 @@ function dropAncientDecor628(o:Record<string,unknown>):void {
   if(Array.isArray(o.jobs))o.jobs=(o.jobs as {deconstruction?:{kind?:unknown}}[]).filter(j=>!isAncientDecor628(j?.deconstruction?.kind));
   const filth=o.filth as {items?:{kind?:unknown}[]}|undefined;
   if(filth&&Array.isArray(filth.items))filth.items=filth.items.filter(f=>f?.kind!=='machine-bits'&&f?.kind!=='oil-smear');
+}
+/** Schema 630: the hermetic crate and the fuel node, whoever was opening a crate,
+ * the node's blast waves and whoever sheltered from one. */
+function dropAncientActive630(o:Record<string,unknown>):void {
+  const gone=new Set<unknown>();
+  if(Array.isArray(o.structures))o.structures=(o.structures as {id?:unknown;kind?:unknown}[]).filter(s=>{const drop=isAncientActive630(s?.kind);if(drop)gone.add(s.id);return !drop;});
+  if(Array.isArray(o.jobs))o.jobs=(o.jobs as {deconstruction?:{kind?:unknown}}[]).filter(j=>!isAncientActive630(j?.deconstruction?.kind));
+  const filth630=o.filth as {items?:{kind?:unknown}[]}|undefined;
+  if(filth630&&Array.isArray(filth630.items))filth630.items=filth630.items.filter(f=>f?.kind!=='fuel-puddle');
+  if(Array.isArray(o.bombWaves)){o.bombWaves=(o.bombWaves as {fuelNode630?:unknown}[]).filter(w=>!w?.fuelNode630);if(!(o.bombWaves as unknown[]).length)delete o.bombWaves;}
+  if(Array.isArray(o.pawns))for(const p of o.pawns as {openCasket?:{casketId?:unknown};bombRefuge?:{sourceId?:unknown};path?:unknown[];state?:unknown}[]){
+    if(p?.openCasket&&gone.has(p.openCasket.casketId)){delete p.openCasket;p.path=[];p.state='idle';}
+    if(p?.bombRefuge&&gone.has(p.bombRefuge.sourceId))delete p.bombRefuge;
+  }
 }
 /** The current save without the ruined Ancient* decor a new map holds from
  * schema 628: what a number-only migration of the same save below 628 gives
@@ -427,6 +441,8 @@ function strip(value:unknown,version:number):void {
   if(version<623&&o.history407&&Array.isArray((o.history407 as {tales?:unknown}).tales)){const history=o.history407 as {tales:{def?:unknown}[]};history.tales=history.tales.filter(t=>t?.def!=='BuiltSnowman');}
   // Schema 628 (ancient-decor-628): the ruined Ancient* buildings, their deconstruction jobs and their two filth kinds.
   if(version<628)dropAncientDecor628(o);
+  // Schema 630 (ancient-crate-630): the hermetic crate and the fuel node, with their orders, blast waves and wicks.
+  if(version<630)dropAncientActive630(o);
   // Schema 620 (thoughts-audit-620): PyroUsed and the divorce, honeymoon and refused-proposal memories.
   if(version<620&&Array.isArray(o.roomMemories)){o.roomMemories=(o.roomMemories as {kind?:unknown}[]).filter(m=>m?.kind!=='pyro-used');if(!(o.roomMemories as unknown[]).length)delete o.roomMemories;}
   if(version<620&&Array.isArray(o.romanceMemories)){

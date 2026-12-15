@@ -1,6 +1,7 @@
 import {pileById} from './pile-identity-directory.ts';
 import {isPlayerCasket271,cryptosleepInteraction271} from './cryptosleep-state-271.ts';
 import {isAncientCasket256,ancientCasketInteraction256} from './ancient-casket-state-256.ts';
+import {ancientOpenTarget630,ancientOpenCell630} from './ancient-open-target-630.ts';
 import { storageCellById } from './shelf-storage.ts';
 import type { Cell, Pawn, World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
@@ -56,7 +57,7 @@ export function allowedAreaWorkAllowed(world:World,pawn:Pawn):boolean {
   const allows=(cell:Cell|undefined|null)=>!cell||allowedAreaAllows(world,pawn,cell,policy);
   const ground=(id:number|null|undefined)=>{const pile=pileById(world,id);return pile?.owner.type!=='ground'||allows(pile.owner);};
   if(pawn.cryptosleepTask){const c=structureById(world,pawn.cryptosleepTask!.casketId);if(!c||!isPlayerCasket271(c)||!allows(cryptosleepInteraction271(c)))return false;}
-  if(pawn.openCasket){const c=structureById(world,pawn.openCasket!.casketId);if(!c||!isAncientCasket256(c)||!allows(ancientCasketInteraction256(c)))return false;}
+  if(pawn.openCasket){const c=ancientOpenTarget630(world,pawn.openCasket!.casketId),cell=c?ancientOpenCell630(world,c,pawn):null;if(!c||!cell||!allows(cell))return false;}
   if(pawn.priorityWork&&!allows(pawn.priorityWork.cell))return false;
   if(pawn.jobId!==null){const job=world.jobs.find(j=>j.id===pawn.jobId);if(!allows(job))return false;
     if(job?.clearance&&!allows(world.resources.find(r=>r.id===job.clearance!.resourceId)))return false;

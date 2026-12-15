@@ -99,6 +99,17 @@ export function finishDeconstruction(world: World, pawn: Pawn, job: Job): boolea
     else if(isBlockMaterial(cost.item))lostBlocks[cost.item]=(lostBlocks[cost.item]??0)+cost.quantity-quantity;
     else if(world.schemaVersion>=189&&isUpholsteryMaterial(cost.item))lostTextiles[cost.item]=(lostTextiles[cost.item]??0)+cost.quantity-quantity;
   }
+  // Schema 630: Building_Casket.Destroy(Deconstruct) drops what an opened crate still holds, near its place.
+  if(structure.kind==='ancient-hermetic-crate'&&world.schemaVersion>=630)for(const stack of structure.crate630?.items??[]){
+    const center={x:structure.x,z:structure.z};
+    const places=groundCapacity(view,center,stack.item)>=stack.quantity?[{cell:center,quantity:stack.quantity}]:planGroundPlacement(view,stack.quantity,center,stack.item);
+    if(!places)return false;
+    for(const place of places){
+      if(view.piles.length+Number(!groundPile(view,place.cell))>32768||!Number.isSafeInteger(view.nextId+1)||!materialCanFit(view,ITEM_DEFINITIONS[stack.item].kind,place.quantity,{type:'ground',...place.cell},stack.item))return false;
+      refunds.push({...place,item:stack.item});
+      addMaterial(view,ITEM_DEFINITIONS[stack.item].kind,place.quantity,{type:'ground',...place.cell},stack.item);
+    }
+  }
   const fuelTicks = structure.fuel ? structure.fuel.ticks + structure.fuel.burned : 0;
   const ledger = world.deconstructed;
   const fermentation=fermentationContents265(structure),fermentationLostKey=fermentation?.item==='beer'?'lostBeer':'lostWort';
@@ -115,6 +126,8 @@ export function finishDeconstruction(world: World, pawn: Pawn, job: Job): boolea
   if(job.wallDoor296)retireWallDoorWork296(world,job);
   bedOwnership?.commit();
   releaseStructureMelee(world,structure.id);
+  // Schema 630: whoever was opening the deconstructed crate stops.
+  if(structure.kind==='ancient-hermetic-crate')for(const p of world.pawns)if(p.openCasket?.casketId===structure.id){delete p.openCasket;p.path=[];p.planCooldown=0;if(p.state==='working')p.state='idle';}
   for(const a of world.wildlife?.animals??[])if(a.manhunter?.door?.targetId===structure.id)delete a.manhunter.door;
   for (const d of refunds) addMaterial(world, ITEM_DEFINITIONS[d.item].kind, d.quantity, { type: 'ground', ...d.cell }, d.item);
   ledger.count++; ledger.lostWood += lostWood; ledger.fuelTicks += fuelTicks;

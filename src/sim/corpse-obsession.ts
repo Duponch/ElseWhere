@@ -31,7 +31,7 @@ import {targetBuildingPlayerUse263} from './world-target-building-263.ts';
 import type {NeedContext} from './needs.ts';
 import type {SearchBudget} from './work-planner.ts';
 import type {Cell,MaterialPile,Pawn,Structure,World} from './types.ts';
-import {ANCIENT_DECOR_KINDS_628} from './ancient-decor-data-628.ts';
+import {ANCIENT_RUIN_KINDS_630} from './ancient-decor-data-628.ts';
 
 /* CorpseObsession (MentalStates_Mood.xml, major, commonality 0.4): the
  * colonist (Manipulation, colonists only, not a prisoner) digs up the closest
@@ -277,7 +277,7 @@ function randomClosewalkNear(w:World,root:Cell,radius:number,reach:Reachability,
 
 /* --- RCellFinder.TryFindRandomSpotJustOutsideColony (adapted) ----------- */
 
-const NATURAL=new Set<string>([...ANCIENT_DECOR_KINDS_628,'ship-chunk','ancient-cryptosleep-casket','active-mech-drop-pod','insect-hive','glow-pod','ancient-road-barrier','ancient-road-lamp']);
+const NATURAL=new Set<string>([...ANCIENT_RUIN_KINDS_630,'ship-chunk','ancient-cryptosleep-casket','active-mech-drop-pod','insect-hive','glow-pod','ancient-road-barrier','ancient-road-lamp']);
 /** listerBuildings.allBuildingsColonist: the colony's own buildings. */
 function colonyBuilding(w:World,s:Structure):boolean {
   return targetBuildingPlayerUse263(w,s)&&!isAncientMonumentKind256(s.kind)&&!isCrater439(s.kind)&&!NATURAL.has(s.kind);

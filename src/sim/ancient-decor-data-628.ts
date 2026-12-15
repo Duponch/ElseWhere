@@ -10,7 +10,7 @@
  * PassThroughOnly (a path cost, no standing) except the shipping container,
  * which is Impassable. Not claimable unless the Def inherits BuildingBase
  * directly and leaves the default (the indoor furniture). */
-export type AncientDecorFamily628='container'|'beacon'|'crate'|'machine'|'toilet'|'cannon'|'engine'|'fence'|'tank'|'trap'|'cart'|'hydrant'|'wheel'|'vehicle'|'frame'|'walker'|'dropship'|'pipe'|'wire'|'lamp'|'rack'|'barrel'|'appliance'|'table'|'bigmachine'|'generator'|'recharger'|'turret'|'gestator'|'cylinder';
+export type AncientDecorFamily628='hermetic'|'fuelnode'|'container'|'beacon'|'crate'|'machine'|'toilet'|'cannon'|'engine'|'fence'|'tank'|'trap'|'cart'|'hydrant'|'wheel'|'vehicle'|'frame'|'walker'|'dropship'|'pipe'|'wire'|'lamp'|'rack'|'barrel'|'appliance'|'table'|'bigmachine'|'generator'|'recharger'|'turret'|'gestator'|'cylinder';
 export interface AncientDecorFacts628 {
   readonly def:string;readonly label:string;readonly family:AncientDecorFamily628;
   readonly width:number;readonly depth:number;readonly hitPoints:number;
@@ -93,19 +93,53 @@ export const ANCIENT_DECOR_628={
   'ancient-military-crate':row('AncientMilitaryCrate','Caisse militaire ancienne','crate',1,1,100,0.3,0.5,50,0,0,1,1,300,0),
 } as const satisfies Readonly<Record<string,AncientDecorFacts628>>;
 export type AncientDecorKind628=keyof typeof ANCIENT_DECOR_628;
+/** Schema 630: the two active ruins of Buildings_Ancient_Active.xml. The hermetic crate is the one real
+ * container of Core (Building_Crate, ParentName CrateBase: size (1,2), fill 0.40, 250 hit points,
+ * WorkToBuild 1000, PassThroughOnly, path cost 50, rotatable, deconstructible, claimable once its
+ * contents are known). The fuel node is a BuildingBase with a CompExplosive (size (1,1), fill 0.30,
+ * 50 hit points, WorkToBuild 3000, Flammability 1.5, path cost 50, not rotatable). */
+export const ANCIENT_ACTIVE_630={
+  'ancient-hermetic-crate':row('AncientHermeticCrate','Caisse hermétique ancienne','hermetic',1,2,250,0.40,0.0,50,0,1,1,1,1000,0),
+  'ancient-fuel-node':row('AncientFuelNode','Nœud de carburant ancien instable','fuelnode',1,1,50,0.30,1.5,50,0,0,1,1,3000,0),
+} as const satisfies Readonly<Record<string,AncientDecorFacts628>>;
+export type AncientActiveKind630=keyof typeof ANCIENT_ACTIVE_630;
+export const ANCIENT_ACTIVE_KINDS_630=Object.freeze(Object.keys(ANCIENT_ACTIVE_630) as AncientActiveKind630[]);
+export const isAncientActive630=(kind:unknown):kind is AncientActiveKind630=>typeof kind==='string'&&Object.hasOwn(ANCIENT_ACTIVE_630,kind);
+export const ANCIENT_ACTIVE_SCHEMA_630=630;
+/** CompProperties_Explosive of AncientFuelNode: wickTicks 480 (Core ticks), explosiveRadius 6.9, Flame (explosionHeatEnergyPerCell 15), preExplosionSpawnChance 0.25. */
+export const FUEL_NODE_WICK_CORE_630=480;
+export const FUEL_NODE_RADIUS_630=Math.fround(6.9);
+export const FUEL_NODE_HEAT_PER_CELL_630=15;
+export const FUEL_NODE_PUDDLE_CHANCE_630=.25;
+/** Explosion.AffectCell draws Rand.Chance(preExplosionSpawnChance) once per cell before its damage. The draw is a pure
+ * hash of the blast (source, start, cell) so a saved blast replays the same puddles without a stream of its own. */
+export function fuelNodePuddleDraw630(sourceId:number,startedAtCore:number,cell:number):number {
+  let h=Math.imul(sourceId^0x9e3779b9,0x85ebca6b)^Math.imul(startedAtCore|0,0xc2b2ae35)^Math.imul(cell+1,0x27d4eb2f);
+  h^=h>>>15;h=Math.imul(h,0x2c1b3c6d);h^=h>>>12;h=Math.imul(h,0x297a2d39);h^=h>>>15;
+  return (h>>>0)/4294967296;
+}
+/** Every ruin of schemas 628 and 630: the hermetic crate and the fuel node ride the same game tables as the sixty-six. */
+export type AncientRuinKind630=AncientDecorKind628|AncientActiveKind630;
+export const ANCIENT_RUINS_630:Readonly<Record<AncientRuinKind630,AncientDecorFacts628>>=Object.freeze({...ANCIENT_DECOR_628,...ANCIENT_ACTIVE_630});
+export const ANCIENT_RUIN_KINDS_630=Object.freeze(Object.keys(ANCIENT_RUINS_630) as AncientRuinKind630[]);
+export const isAncientRuin630=(kind:unknown):kind is AncientRuinKind630=>typeof kind==='string'&&Object.hasOwn(ANCIENT_RUINS_630,kind);
+/** First schema that admits the kind in a save. */
+export const ancientRuinSince630=(kind:AncientRuinKind630):number=>isAncientActive630(kind)?ANCIENT_ACTIVE_SCHEMA_630:ANCIENT_DECOR_SCHEMA_628;
+export const ancientRuinFacts630=(kind:AncientRuinKind630):AncientDecorFacts628=>ANCIENT_RUINS_630[kind];
 export const ANCIENT_DECOR_KINDS_628=Object.freeze(Object.keys(ANCIENT_DECOR_628) as AncientDecorKind628[]);
 export const isAncientDecor628=(kind:unknown):kind is AncientDecorKind628=>typeof kind==='string'&&Object.hasOwn(ANCIENT_DECOR_628,kind);
 export const ANCIENT_DECOR_SCHEMA_628=628;
 export const ancientDecorFacts628=(kind:AncientDecorKind628):AncientDecorFacts628=>ANCIENT_DECOR_628[kind];
-/** A per-kind table filled from the facts, spread into the game's Record<StructureKind,...> tables. */
-export const decorTable628=<T>(make:(facts:AncientDecorFacts628,kind:AncientDecorKind628)=>T):Readonly<Record<AncientDecorKind628,T>>=>
-  Object.freeze(Object.fromEntries(ANCIENT_DECOR_KINDS_628.map(kind=>[kind,make(ANCIENT_DECOR_628[kind],kind)]))) as Readonly<Record<AncientDecorKind628,T>>;
+/** A per-kind table filled from the facts, spread into the game's Record<StructureKind,...> tables.
+ * It covers every ruin of schemas 628 and 630. */
+export const decorTable628=<T>(make:(facts:AncientDecorFacts628,kind:AncientRuinKind630)=>T):Readonly<Record<AncientRuinKind630,T>>=>
+  Object.freeze(Object.fromEntries(ANCIENT_RUIN_KINDS_630.map(kind=>[kind,make(ANCIENT_RUINS_630[kind],kind)]))) as Readonly<Record<AncientRuinKind630,T>>;
 /** The decor with a glow (Lamp: CompGlower radius 5.5, colour (71,43,6)). */
 export const ANCIENT_LAMP_GLOW_628=Object.freeze({radius:5.5,red:71,green:43,blue:6});
 /** GenAdj.OccupiedRect: the anchor is the Thing's Position; an even size
  * starts on the anchor side and a quarter turn swaps the sides. */
-export function ancientDecorCells628(entity:{kind:AncientDecorKind628;x:number;z:number;orientation?:number}):{x:number;z:number}[] {
-  const facts=ANCIENT_DECOR_628[entity.kind],orientation=facts.rotatable?(entity.orientation??0):0;
+export function ancientDecorCells628(entity:{kind:AncientRuinKind630;x:number;z:number;orientation?:number}):{x:number;z:number}[] {
+  const facts=ANCIENT_RUINS_630[entity.kind],orientation=facts.rotatable?(entity.orientation??0):0;
   const width=orientation%2?facts.depth:facts.width,depth=orientation%2?facts.width:facts.depth;
   const x=entity.x-Math.floor((width-1)/2)-(width%2===0&&(orientation===2||orientation===3)?1:0);
   const z=entity.z-Math.floor((depth-1)/2)-(depth%2===0&&(orientation===1||orientation===2)?1:0);

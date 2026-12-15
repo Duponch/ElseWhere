@@ -104,6 +104,8 @@ import {validAncientCasketBuilding256,validateAncientCasketPhysical256} from '..
 import {isAncientCasket256} from '../sim/ancient-casket-state-256.ts';
 import {validAncientCasketField256,registerAncientCasketThingIds256} from '../sim/ancient-casket-save-256.ts';
 import {validateAncientOpeningOwners256} from '../sim/ancient-casket-opening-256.ts';
+import {registerAncientCrateThingIds630} from '../sim/ancient-crate-630.ts';
+import {validateAncientDecor628} from '../sim/ancient-decor-628.ts';
 import {validCryptosleepSicknessWorldTransportForSnapshot256} from '../sim/cryptosleep-sickness-save-256.ts';
 import {validArrivalRotation256} from '../sim/arrival-rotation-256';
 import {prepareRiverWaterSnapshot256} from './river-water-transport-256.ts';
@@ -2064,6 +2066,7 @@ export class SnapshotDecoder {
       if(registerGroupThingIds(next,ids).length)return resync('Une identité du groupe possède plusieurs propriétaires.');
       if(registerStartingArrivalThingIds(next,ids).length)return resync('Une identité des capsules initiales possède plusieurs propriétaires.');
       if(registerAncientCasketThingIds256(next,ids).length)return resync('Propriétaire ou identité de capsule ancienne invalide.');
+      if(registerAncientCrateThingIds630(next,next.schemaVersion,ids).length)return resync('Contenu ou identité de caisse hermétique ancienne invalide.');
       if(registerShipCasketThingIds277(next,ids).length)return resync('Invalid spatial casket owner or identity.');
       if(registerCryptosleepThingIds271(next,ids).length)return resync('Propriétaire ou identité de caisson de cryptosommeil invalide.');
       // Outer human/personal Things must precede their contained tree originals,
@@ -2115,6 +2118,8 @@ export class SnapshotDecoder {
     if(!validCobraClinicalWorldForSnapshot256(next,next.schemaVersion,readHumanOwners))return resync('Propriétaire clinique toxique invalide.');
     if(!validCryptosleepSicknessWorldTransportForSnapshot256(next,next.schemaVersion,readHumanOwners))return resync('Mal de cryptosommeil ou propriétaire clinique invalide.');
     if(validateAncientOpeningOwners256(next).length)return resync('Ouverture de capsule ancienne ou propriétaire incohérent.');
+    // Schema 630: the crate's contents and the node's wick are state of their own; the ruins have no other transport check.
+    if(next.schemaVersion>=630&&next.structures.some(t=>t.kind==='ancient-fuel-node'||t.kind==='ancient-hermetic-crate')&&validateAncientDecor628(next,next.schemaVersion).length)return resync('Caisse hermétique ou nœud de carburant ancien invalide.');
     if(message.kind==='checkpoint'&&next.tiles.some(t=>!validSmoothFloorTile281(t,next.schemaVersion)))return resync('Terrain lissé invalide.');
     if(!validSmoothFloorWorld281(next,message.epoch===this.epoch?this.current:undefined))return resync('Ordre ou auteur du lissage incohérent.');
     if(message.kind==='checkpoint'&&next.tiles.some(t=>!validSmoothWallTile367(t,next.schemaVersion)))return resync('Mur lissé invalide.');

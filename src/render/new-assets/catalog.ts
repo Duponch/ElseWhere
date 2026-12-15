@@ -12,7 +12,7 @@ import * as C from './created-models';
 import * as T from './turret-heads';
 import {NEW_PEN_KINDS} from './fence-models';
 import {ANCIENT_DECOR_MODELS_628} from './ancient-decor-models-628';
-import {ANCIENT_DECOR_KINDS_628} from '../../sim/ancient-decor-data-628';
+import {ANCIENT_RUIN_KINDS_630} from '../../sim/ancient-decor-data-628';
 import {NEW_CONDUIT_KINDS} from './conduit-models';
 import {WALL_APPLIANCE_BOTTOM,WALL_APPLIANCE_TOP} from '../wall-appliance';
 import {WORLD_SCALE} from '../../world/scale';
@@ -195,7 +195,7 @@ const MODELS:Readonly<Partial<Record<Structure['kind'],NewModel>>>={
   'ancient-road-barrier':{build:C.buildRoadBarrier},
   'ancient-road-lamp':{build:C.buildRoadLamp},
   // Schema 628: the ruined Ancient* buildings, one procedure per family.
-  ...Object.fromEntries(ANCIENT_DECOR_KINDS_628.map(kind=>[kind,{build:ANCIENT_DECOR_MODELS_628[kind]}])),
+  ...Object.fromEntries(ANCIENT_RUIN_KINDS_630.map(kind=>[kind,{build:ANCIENT_DECOR_MODELS_628[kind]}])),
   'watermill-generator':{build:C.buildWatermill},
   'rocket-swarm-turret':{build:C.buildRocketSwarmLauncher},
   'hoopstone-ring':{build:C.buildHoopstoneRing},

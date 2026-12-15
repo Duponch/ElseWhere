@@ -1,10 +1,17 @@
 /** Actual road props and natural hive components, not regenerated scenery. */
 import type {ImportContext} from './convert.ts';
 import type {RwsThing} from './rws-save.ts';
-import {items,num,text} from './xml.ts';
+import {at,items,num,text} from './xml.ts';
 import type {Structure,Tile} from '../../sim/types.ts';
 import {validLocalRoadPropStructure256} from '../../sim/local-road-props-save-256.ts';
-import {isAncientDecor628,ancientDecorFacts628} from '../../sim/ancient-decor-data-628.ts';
+import {isAncientRuin630,ancientRuinFacts630} from '../../sim/ancient-decor-data-628.ts';
+import {ancientCrateAccepts630} from '../../sim/ancient-crate-630.ts';
+import {FUEL_NODE_WICK_CORE_630} from '../../sim/ancient-decor-data-628.ts';
+import {effectiveCore297} from '../../sim/core-phase-297.ts';
+import {readThing} from './rws-save.ts';
+import {lookup} from './mapping.ts';
+import {ITEM_MAP} from './map-items.ts';
+import {ITEM_DEFINITIONS} from '../../sim/items.ts';
 import {validateAncientDecor628} from '../../sim/ancient-decor-628.ts';
 import {validCaveHiveBuilding256} from '../../sim/cave-hive-save-256.ts';
 import {glowPodAgeAtCore256} from '../../sim/cave-hive-clocks-256.ts';
@@ -35,10 +42,28 @@ export function admitImportedNaturalBuilding(ctx:ImportContext,t:RwsThing,s:Stru
   return validLocalRoadPropStructure256(s,w.schemaVersion,w)||refuse('Composant de mobilier routier invalide.','unresolved');
  }
  // Schema 628: a ruin is neutral, or owned by the player only where Core lets it be claimed.
- if(isAncientDecor628(s.kind)){
-  const player=w.worldFactions?.playerFactionId,claimed=faction!==null&&faction!==undefined&&faction===player&&ancientDecorFacts628(s.kind).claimable;
+ if(isAncientRuin630(s.kind)){
+  const player=w.worldFactions?.playerFactionId,claimed=faction!==null&&faction!==undefined&&faction===player&&ancientRuinFacts630(s.kind).claimable;
   s.factionId=claimed?faction:null;
   if(!claimed&&t.faction!==undefined)notes.adapted('buildings',`${t.def} : propriétaire ${t.faction} non raccordé, ruine conservée neutre.`);
+  // Schema 630: the hermetic crate keeps what its ThingOwner holds, the fuel node its burning wick.
+  if(s.kind==='ancient-hermetic-crate'){
+   const stacks:{id:number;item:import('../../sim/items.ts').ItemId;quantity:number}[]=[];
+   for(const entry of items(at(t.node,'innerContainer'),'innerList')){
+    const inner=readThing(entry),m=lookup(ITEM_MAP,inner.def);
+    if(!m||isDropped(m)){notes.def('items',`${inner.def} (caisse hermétique)`,m?'dropped':'unknown',undefined,m&&isDropped(m)?m.drop:'Objet inconnu : non importé.',1);continue;}
+    const item=m.to,definition=ITEM_DEFINITIONS[item];
+    if(!definition||!ancientCrateAccepts630(item)){notes.def('items',`${inner.def} (caisse hermétique)`,'dropped',item,'Objet à état propre (livre, arme, vêtement, œuf, cadavre…) : la caisse d’Elsewhere ne garde que des piles simples.',1);continue;}
+    for(let left=Math.max(1,Math.round(inner.stack));left>0;){const quantity=Math.min(left,definition.stackLimit);if(stacks.length>=64||!Number.isSafeInteger(w.nextId+1)){notes.def('items',`${inner.def} (caisse hermétique)`,'dropped',item,'Plus de place dans la caisse d’Elsewhere (64 piles).',1);break;}stacks.push({id:w.nextId++,item,quantity});left-=quantity;}
+   }
+   s.crate630={contentsKnown:stacks.length===0||text(t.node,'contentsKnown')==='True',items:stacks};
+  }
+  if(s.kind==='ancient-fuel-node'&&text(t.node,'wickStarted')==='True'){
+   const left=num(t.node,'wickTicksLeft')??FUEL_NODE_WICK_CORE_630,now=effectiveCore297(w);
+   if(!Number.isSafeInteger(left)||left<1||left>FUEL_NODE_WICK_CORE_630)return refuse('Mèche du nœud de carburant hors de la durée de Core.','source');
+   s.fuelWick630={startedAtCore:now-(FUEL_NODE_WICK_CORE_630-left),endCore:now+left};
+   if(!(s.damage&&s.damage>=1)){s.damage=1;notes.adapted('buildings',`${t.def} : mèche allumée sans dégât enregistré, un point de dégât ajouté.`);}
+  }
   return validateAncientDecor628({...w,structures:[s],packed:[],jobs:[]},w.schemaVersion).length===0||refuse('Ruine ancienne invalide dans Elsewhere.','unresolved');
  }
  if(s.kind==='glow-pod'){

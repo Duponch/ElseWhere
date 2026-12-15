@@ -6,6 +6,7 @@ import {isSchema256Or257} from './schema-compatibility-257.ts';
 import type {BombInstigatorKey,TurretWick} from './mini-turret-state.ts';
 import type {Structure,World} from './types.ts';
 import { structureById } from './structure-navigation.ts';
+import {FUEL_NODE_RADIUS_630} from './ancient-decor-data-628.ts';
 
 export const ANCIENT_CASKET_FLAME_RADIUS_256=Math.fround(2.66);
 export interface AncientCasketWick256 extends TurretWick {}
@@ -27,7 +28,7 @@ export function validAncientCasketWickField256(owner:object,version:number,tick=
  const damage=Object.getOwnPropertyDescriptor(owner,'damage');return !!damage&&Object.hasOwn(damage,'value')&&integer(damage.value,spatial?160:200,spatial?199:249);
 }
 /** Borrowed by the existing ID-ordered combat/danger/render paths. */
-export const actualBombWick256=(s:Structure):TurretWick|undefined=>s.kind==='ancient-cryptosleep-casket'||s.kind==='cryptosleep-casket'||s.kind==='ship-cryptosleep-casket'?s.casketWick:s.rocketSwarm414?.wick??s.turret?.wick;
+export const actualBombWick256=(s:Structure):TurretWick|undefined=>s.kind==='ancient-cryptosleep-casket'||s.kind==='cryptosleep-casket'||s.kind==='ship-cryptosleep-casket'?s.casketWick:s.kind==='ancient-fuel-node'?s.fuelWick630:s.rocketSwarm414?.wick??s.turret?.wick;
 /** A due wick belongs to the physical step that removes its casket. Only
  * that step can validate the original against its last admissible clock. */
 export function casketValidationCoreBeforeDetonation256(w:World,s:Structure,detonationCore?:number):number|undefined {
@@ -37,7 +38,7 @@ export function casketValidationCoreBeforeDetonation256(w:World,s:Structure,deto
  const wick=Object.getOwnPropertyDescriptor(s,'casketWick')?.value;
  return wick&&typeof wick==='object'&&Object.getOwnPropertyDescriptor(wick,'endCore')?.value===core?core-1:core;
 }
-export const actualBombSourceRadius256=(s:Structure):number=>s.kind==='rocket-swarm-turret'?ROCKET_SWARM_414.turretRadius:s.kind==='ancient-cryptosleep-casket'||s.kind==='cryptosleep-casket'||s.kind==='ship-cryptosleep-casket'?ANCIENT_CASKET_FLAME_RADIUS_256:(s.kind==='autocannon-turret'||s.kind==='uranium-slug-turret')?5.9:3.9;
+export const actualBombSourceRadius256=(s:Structure):number=>s.kind==='ancient-fuel-node'?FUEL_NODE_RADIUS_630:s.kind==='rocket-swarm-turret'?ROCKET_SWARM_414.turretRadius:s.kind==='ancient-cryptosleep-casket'||s.kind==='cryptosleep-casket'||s.kind==='ship-cryptosleep-casket'?ANCIENT_CASKET_FLAME_RADIUS_256:(s.kind==='autocannon-turret'||s.kind==='uranium-slug-turret')?5.9:3.9;
 /** No relation/typed-ID reconstruction: this is the still-owned original
  * needed by Ancient.PreApplyDamage's non-null Faction predicate. A removed
  * projectile launcher is unknown, not an unfactioned Thing. */

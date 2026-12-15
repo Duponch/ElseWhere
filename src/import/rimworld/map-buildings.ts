@@ -5,7 +5,7 @@
  * it (Elsewhere's own material rules decide). */
 import {exact,adapt,drop,type DefMapping} from './mapping.ts';
 import type {StructureKind} from '../../sim/types.ts';
-import {ANCIENT_DECOR_628,ANCIENT_DECOR_KINDS_628} from '../../sim/ancient-decor-data-628.ts';
+import {ANCIENT_RUINS_630,ANCIENT_RUIN_KINDS_630} from '../../sim/ancient-decor-data-628.ts';
 
 export interface BuildingSpec {readonly kind:StructureKind;readonly size:readonly [number,number]}
 const b=(kind:StructureKind,w=1,d=1)=>exact<BuildingSpec>({kind,size:[w,d]});
@@ -62,8 +62,8 @@ export const BUILDING_MAP:Readonly<Record<string,DefMapping<BuildingSpec>>>={
  ShipChunk:b('ship-chunk',2,2),Column:b('column'),Urn:b('urn'),
  SteleLarge:b('stele-large',2,2),SteleGrand:b('stele-grand',3,3),
  AncientConcreteBarrier:b('ancient-road-barrier'),AncientLamppost:b('ancient-road-lamp'),
- // Schema 628: the ruined Ancient* buildings of Core, each with its own footprint.
- ...Object.fromEntries(ANCIENT_DECOR_KINDS_628.map(kind=>[ANCIENT_DECOR_628[kind].def,b(kind,ANCIENT_DECOR_628[kind].width,ANCIENT_DECOR_628[kind].depth)])),
+ // Schemas 628 and 630: the Ancient* buildings of Core (ruined decor, hermetic crate, fuel node), each with its own footprint.
+ ...Object.fromEntries(ANCIENT_RUIN_KINDS_630.map(kind=>[ANCIENT_RUINS_630[kind].def,b(kind,ANCIENT_RUINS_630[kind].width,ANCIENT_RUINS_630[kind].depth)])),
  AncientCryptosleepCasket:b('ancient-cryptosleep-casket',1,2),SteamGeyser:x('Geyser : traité par le propriétaire naturel de carte lors de la conversion géographique.'),
  Hive:b('insect-hive'),GlowPod:b('glow-pod'),
  TorchWallLamp:b('wall-torch'),

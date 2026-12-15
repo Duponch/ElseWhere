@@ -548,6 +548,15 @@ export function nativeSpecialRows(state: NativeUiState, nativeActions: NativeUiA
     if(wick)rows.push(row('ied-trap-wick','Mèche','Allumée · explosion imminente'));
     if(iedsUnlocked357(world))rows.push(toggle('spike-trap-auto-rebuild','Reconstruire automatiquement le piège',!!structure.spikeTrap?.autoRebuild,async on=>{assertScope(scope);await send({type:'spike-trap-auto-rebuild',structureId:structure.id,on});}),row('ied-trap-rebuild-cost','Après explosion',`Nouveau plan, livraison de ${IED_COMMON_357.shellCount} ${facts.shell==='shell-incendiary'?'obus incendiaires':'obus explosifs'} et construction complète.`));
   }
+  // Schema 630: Building_Crate shows what it holds once its contents are known; AncientFuelNode warns of its blast.
+  if(structure.kind==='ancient-hermetic-crate'&&structure.crate630){
+    const held=structure.crate630;
+    rows.push(row('ancient-crate-contents','Contenu',held.items.length?held.contentsKnown?held.items.map(i=>`${ITEM_DEFINITIONS[i.item].label} × ${i.quantity}`).join(', '):'Contenu inconnu · à ouvrir':'Vide','Un colon l’ouvre en 100 ticks de Core, au contact de n’importe quel côté libre ; le contenu tombe à côté.'));
+  }
+  if(structure.kind==='ancient-fuel-node'){
+    rows.push(row('ancient-fuel-effect','Explosion','Flammes et flaques de carburant · rayon 6,9 cases','S’enflamme au premier coup qui ne le détruit pas (mèche de 480 ticks de Core) ; un coup qui le détruit le fait exploser aussitôt.'));
+    if(structure.fuelWick630)rows.push(row('ancient-fuel-wick','Mèche','Allumée · explosion imminente'));
+  }
   if (structure.kind === 'spike-trap') rows.push(toggle('spike-trap-auto-rebuild','Reconstruire automatiquement le piège',!!structure.spikeTrap?.autoRebuild,async on=>{assertScope(scope);await send({type:'spike-trap-auto-rebuild',structureId:structure.id,on});}),row('spike-trap-rebuild-cost','Après déclenchement',`Nouveau plan, livraison de ${constructionCostText(structure)} et construction complète.`,'Les alliés conservent un risque d’accident.'));
   if(structure.kind==='flower-pot'&&structure.flower&&world.schemaVersion>=441){
     const flower=structure.flower;

@@ -47,7 +47,8 @@ import { releaseFurniture } from './furniture-transfer.ts';
 import { planStructureDestruction } from './thing-destruction.ts';
 import {planNaturalHiveLoss256} from './cave-hive-loss-256.ts';
 import {isCrashedShipKind462,type ActualCrashedShip462} from './crashed-ship-state-462.ts';
-import {isAncientDecor628} from './ancient-decor-data-628.ts';
+import {isAncientRuin630} from './ancient-decor-data-628.ts';
+import {startFuelNodeWick630} from './ancient-fuel-node-630.ts';
 import {notifyCrashedShipHarmed462} from './crashed-ship-runtime-462.ts';
 import {prepareBedOwnershipTransition256} from './actor-bed-transition-256.ts';
 import {prepareCoupleRelease285} from './couple-release-285.ts';
@@ -194,7 +195,9 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   const ied=isIedSchema357(world.schemaVersion)&&installed&&isIedTrapKind357(s.kind);
   const core=external?.core??(isCorePhysicalSchema297(Number(world.schemaVersion))?effectiveCore297(world):world.tick*10),explosive=ied||world.schemaVersion>=193&&installed&&(s.kind==='mini-turret'||s.kind==='autocannon-turret'||s.kind==='uranium-slug-turret')&&!!s.turret&&miniTurretExplosive(s.id);
   const rocket=world.schemaVersion>=414&&installed&&s.kind==='rocket-swarm-turret'&&!!s.rocketSwarm414&&rocketswarmExplosive414(s.id);
-  const detonates=(rocket||explosive)&&(external?.detonate|| (external?.rawAmount??amount)>=max-(s.damage??0));
+  // Schema 630: AncientFuelNode CompExplosive, explodeOnKilled: whatever destroys it sets it off, and so does a hit worth its remaining hit points.
+  const fuelNode=world.schemaVersion>=630&&installed&&s.kind==='ancient-fuel-node';
+  const detonates=(rocket||explosive)&&(external?.detonate|| (external?.rawAmount??amount)>=max-(s.damage??0))||fuelNode&&(!!external?.detonate||(s.damage??0)+amount>=max||(external?.rawAmount??amount)>=max-(s.damage??0));
   const foam=(Number(world.schemaVersion)===290||(Number(world.schemaVersion)===291||(Number(world.schemaVersion)===292||(Number(world.schemaVersion)===293||(Number(world.schemaVersion)===294||Number(world.schemaVersion)===295||Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion)))))))&&installed&&s.kind==='firefoam-popper'&&!!s.firefoam290;
   const foamDetonates=foam&&(external?.firefoamDetonate290|| (external?.rawAmount??amount)>=max-(s.damage??0));
   const emits=detonates||foamDetonates;
@@ -209,7 +212,10 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
       const instigatorKey=external?.instigatorKey;
       s.rocketSwarm414!.wick={startedAtCore:core,endCore:core+240,...instigatorKey?{instigatorKey}:{}};
     }
-    else if(explosive&&max-damage<=Math.round(max*.2))startTurretWick(world,s,core,external?.instigatorKey);if(foam&&cause==='fire')startFirefoamWick290(world,s,core);return true;}
+    else if(explosive&&max-damage<=Math.round(max*.2))startTurretWick(world,s,core,external?.instigatorKey);
+    // startWickHitPointsPercent 0.99 of 50 hit points rounds to 50: the first external-violence hit that leaves it standing lights the wick.
+    else if(fuelNode&&cause!=='rot')startFuelNodeWick630(world,s,core,external?.instigatorKey);
+    if(foam&&cause==='fire')startFirefoamWick290(world,s,core);return true;}
   const podRelease=s.kind==='pod-launcher'||s.kind==='transport-pod'?preparePodRetirement409(world,s):undefined;
   if(podRelease===false)return false;
   const bedOwnership=prepareBedOwnershipTransition256(world,s,'destroy');
@@ -229,7 +235,7 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
     if(podId!==undefined&&h?.destination.type==='transport-pod410'&&h.destination.structureId===podId)return true;
     return p.jobId!==null&&ids.has(p.jobId)||p.research?.stationId===s.id||p.cooking?.stationId===s.id||p.brewing?.barrelId===s.id
       ||h&&(h.whole&&h.sourcePileId===s.id||(h.destination.type==='fuel'||h.destination.type==='turret'||h.destination.type==='fermenting-barrel')&&h.destination.structureId===s.id||h.destination.type==='job'&&ids.has(h.destination.jobId))
-      ||p.need?.kind==='sleep'&&p.need.bedId===s.id||p.coupleTask285?.bedId===s.id||p.recreation.task?.buildingId===s.id||p.recreation.task?.seatId===s.id||p.rescue?.bedId===s.id;
+      ||p.need?.kind==='sleep'&&p.need.bedId===s.id||p.coupleTask285?.bedId===s.id||p.recreation.task?.buildingId===s.id||p.recreation.task?.seatId===s.id||p.rescue?.bedId===s.id||world.schemaVersion>=630&&s.kind==='ancient-hermetic-crate'&&p.openCasket?.casketId===s.id;
   });
   const plan=planStructureDestruction(emits?{...world,nextId:world.nextId+1}:world,s,actors,origin,state?.rng??rng,cause==='roof-thick');if(!plan)return false;
   if(emits&&!Number.isSafeInteger(world.nextId+1+(plan.salvage?.drops.length??0)))return false;
@@ -238,7 +244,7 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   const wreckLedger=wreck?planNaturalHiveLoss256(world.destroyed,wreck.kind,world.schemaVersion):undefined;if(wreck&&!wreckLedger)return false;
   // ActiveTransporter is an Item with no recipe or construction-material loss.
   // Nobody built a ruin of schema 628 (Ancient*): destroying one leaves no loss in the colony ledger, like an active transporter.
-  const activePod=s.kind==='active-mech-drop-pod'||isAncientDecor628(s.kind);
+  const activePod=s.kind==='active-mech-drop-pod'||isAncientRuin630(s.kind);
   const fermentation=fermentationContents265(s);if(fermentation)lost[fermentation.item]=(lost[fermentation.item]??0)+fermentation.quantity;
   if(!wreck)for(const cost of constructionRecipe(s).ingredients){const key=cost.item as keyof typeof lost,quantity=cost.quantity-(salvage?.returned.get(cost.item)??0);if(quantity)lost[key]=(lost[key]??0)+quantity;}
   if(serviceLoss)lost.component=(lost.component??0)+serviceLoss;
@@ -281,6 +287,8 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   if(state){if(salvage||plan.rubble)state.rng=salvage?.rng??plan.rubble!.rng;}else world.rng=salvage?.rng??plan.rubble?.rng??rng;
   if(salvage)for(const drop of salvage.drops){addMaterial(world,ITEM_DEFINITIONS[drop.item].kind,drop.quantity,{type:'ground',...drop.cell},drop.item);if('forbidden'in drop&&typeof drop.forbidden==='boolean'){const pile=world.piles.find(p=>p.item===drop.item&&p.owner.type==='ground'&&p.owner.x===drop.cell.x&&p.owner.z===drop.cell.z)!;setMaterialForbidden256(pile,drop.forbidden);}}
   for(const p of actors)interruptWork(world,p,true);
+  // Schema 630: whoever was opening the destroyed crate stops (the casket has its own removal path).
+  if(s.kind==='ancient-hermetic-crate')for(const p of actors)if(p.openCasket?.casketId===s.id){delete p.openCasket;p.path=[];p.planCooldown=0;if(p.state==='working')p.state='idle';}
   for(const a of world.wildlife?.animals??[])if(a.manhunter?.door?.targetId===s.id)delete a.manhunter.door;
   removeJobs(world,ids,cause==='roof'||cause==='roof-thick');
   world.jobs.push(...wallDoorBlueprints);
@@ -302,7 +310,7 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   detachMissingBills(world);detachMissingFlakBills(world);detachMissingGunBills(world);detachMissingArtBills(world);detachMissingComponentBills(world);detachMissingProstheticBills273(world);reconcilePower(world);if(installed)reconcileRoofSupport(world,false,s);refreshStock(world);
   if(installed&&(s.kind==='spike-trap'||ied))rebuildSpikeTrap(world,s);
   if(foam)rebuildFirefoamPopper290(world,s);
-  if(waveId!==undefined){if(foamDetonates)registerFirefoamWave290(world,s,waveId,core);else registerBombWave(world,s,waveId,core,external?.instigatorKey??s.rocketSwarm414?.wick?.instigatorKey??s.turret?.wick?.instigatorKey);}
+  if(waveId!==undefined){if(foamDetonates)registerFirefoamWave290(world,s,waveId,core);else registerBombWave(world,s,waveId,core,external?.instigatorKey??s.rocketSwarm414?.wick?.instigatorKey??s.turret?.wick?.instigatorKey??s.fuelWick630?.instigatorKey);}
   for(const p of world.pawns)if(p.firefoamTask290?.structureId===s.id)reconcileFirefoamManual290(world,p);
   commitRemovedFogBlocker256(world,fogRemoval);notifyShipRootDestruction298(world,s);if(s.kind==='ship-reactor')notifyEscapeShipReactorRemoved419(world,s);return true;
 }

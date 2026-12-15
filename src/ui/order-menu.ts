@@ -4,6 +4,7 @@ import {appendShipCasketOptions277} from './ship-casket-controls-277';
 import {appendCryptosleepOptions271} from './cryptosleep-controls-271';
 import {footprintContains} from '../sim/definitions';
 import {isAncientCasket256} from '../sim/ancient-casket-state-256';
+import {isAncientCrate630} from '../sim/ancient-crate-630';
 import { firePosition } from '../sim/fire-rules';
 import type { SimulationClient } from '../bridge/SimulationClient';
 import type { Cell, Pawn, World } from '../sim/types';
@@ -153,7 +154,7 @@ export class OrderMenu {
     // A turret service is a personal haul order, including while mobilized.
     // Ask the worker for its real eligibility instead of treating the building
     // as a ground movement or a living attack target.
-    if(world.structures.some(s=>(isAncientCasket256(s)||s.kind==='cryptosleep-casket'||s.kind==='ship-cryptosleep-casket'||isSchema290OrLater(world.schemaVersion)&&s.kind==='firefoam-popper')&&footprintContains(s,cell)&&(targetId===undefined||targetId===s.id))||contextConsumesFood(world,ids,cell,targetId)||targetId===undefined&&world.structures.some(s=>s.kind==='mini-turret'&&s.x===cell.x&&s.z===cell.z)){
+    if(world.structures.some(s=>(isAncientCasket256(s)||isAncientCrate630(s)||s.kind==='cryptosleep-casket'||s.kind==='ship-cryptosleep-casket'||isSchema290OrLater(world.schemaVersion)&&s.kind==='firefoam-popper')&&footprintContains(s,cell)&&(targetId===undefined||targetId===s.id))||contextConsumesFood(world,ids,cell,targetId)||targetId===undefined&&world.structures.some(s=>s.kind==='mini-turret'&&s.x===cell.x&&s.z===cell.z)){
       await this.open(world,ids,cell,x,y,queue);return;
     }
     this.close();

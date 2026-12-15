@@ -23,7 +23,7 @@ export { roomCleanliness,captureCleanliness } from './filth-room.ts';
 const inside=(w:World,c:Cell)=>Number.isInteger(c.x)&&Number.isInteger(c.z)&&c.x>=0&&c.z>=0&&c.x<w.width&&c.z<w.height;
 /** Filth needs walkable ground, not an empty storage slot. Tables/chunks can
  * carry traces; walls, cooler shells and natural rock cannot. */
-function filthWalkable(w:World,c:Cell):boolean {
+export function filthWalkable(w:World,c:Cell):boolean {
   if(!inside(w,c)||!terrainAcceptsFilth256(w.tiles[c.z*w.width+c.x]!))return false;
   // The structures anchored on this in-map cell, from the shared anchor index:
   // the same set as testing every structure's anchor against it.
@@ -55,7 +55,7 @@ function strawMattingRefuses365(w:World,c:Cell,kind:FilthKind):boolean {
   return filthRandom(ensureFilth(w))>STRAW_MATTING_365.filthMultiplier;
 }
 /** Filth.maxThickness: five layers, one for an oil smear (schema 628). */
-const maxFilthThickness628=(kind:FilthKind):number=>kind==='oil-smear'?1:5;
+const maxFilthThickness628=(kind:FilthKind):number=>kind==='oil-smear'||kind==='fuel-puddle'?1:5;
 function put(w:World,c:Cell,kind:FilthKind,spontaneous=false):boolean {
   if(!filthWalkable(w,c))return false;
   const found=filthAtKind379(w,c,kind);
@@ -71,7 +71,7 @@ function put(w:World,c:Cell,kind:FilthKind,spontaneous=false):boolean {
 /** Actual deposits only. A blocked/full cell tries the eight neighbors in a
  * private shuffled order; rejected terrain alone does not spill outward. */
 export function addFilth(w:World,c:Cell,kind:FilthKind,count=1,spontaneous=false):boolean {
-  if(w.schemaVersion<89||w.schemaVersion<628&&(kind==='machine-bits'||kind==='oil-smear')||w.schemaVersion<439&&kind==='loose-ground'||w.schemaVersion<399&&(kind==='amniotic-fluid'||kind==='sand')||w.schemaVersion<383&&kind==='animal-filth'||kind==='firefoam'&&(Number(w.schemaVersion)!==290&&(Number(w.schemaVersion)!==291&&(Number(w.schemaVersion)!==292&&(Number(w.schemaVersion)!==293&&(Number(w.schemaVersion)!==294&&(Number(w.schemaVersion)!==295&&(Number(w.schemaVersion)!==296&&!isCorePhysicalSchema297(Number(w.schemaVersion)))))))))||w.schemaVersion<256&&(kind==='rock-rubble'||kind==='building-rubble'||kind==='slime')||!inside(w,c)||!Object.hasOwn(FILTH_DEFINITIONS,kind)||!Number.isSafeInteger(count)||count<1||count>100)return false;
+  if(w.schemaVersion<89||w.schemaVersion<628&&(kind==='machine-bits'||kind==='oil-smear')||w.schemaVersion<630&&kind==='fuel-puddle'||w.schemaVersion<439&&kind==='loose-ground'||w.schemaVersion<399&&(kind==='amniotic-fluid'||kind==='sand')||w.schemaVersion<383&&kind==='animal-filth'||kind==='firefoam'&&(Number(w.schemaVersion)!==290&&(Number(w.schemaVersion)!==291&&(Number(w.schemaVersion)!==292&&(Number(w.schemaVersion)!==293&&(Number(w.schemaVersion)!==294&&(Number(w.schemaVersion)!==295&&(Number(w.schemaVersion)!==296&&!isCorePhysicalSchema297(Number(w.schemaVersion)))))))))||w.schemaVersion<256&&(kind==='rock-rubble'||kind==='building-rubble'||kind==='slime')||!inside(w,c)||!Object.hasOwn(FILTH_DEFINITIONS,kind)||!Number.isSafeInteger(count)||count<1||count>100)return false;
   let made=false;
   for(let n=0;n<count;n++){
     if(put(w,c,kind,spontaneous)){made=true;continue;}

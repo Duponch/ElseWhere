@@ -3,7 +3,8 @@ import {THUMP_EXPLOSION_612} from './mechanoid-ranged-profile.ts';
 import {ROCKET_SWARM_414} from './rocket-swarm-content-414.ts';
 import {MORTAR_SHELLS_404} from './mortar-shells-404.ts';
 import {applyFirefoamActor290,firefoamExposedActor290} from './firefoam-actor-290.ts';
-import {addFilth} from './filth.ts';
+import {addFilth,filthWalkable} from './filth.ts';
+import {fuelNodePuddleDraw630,FUEL_NODE_PUDDLE_CHANCE_630} from './ancient-decor-data-628.ts';
 import type {LivingTargetKey} from './combat-target.ts';
 import {receiveShieldHit396} from './shield-belt-396.ts';
 import { isIedTrapKind357 } from './ied-traps-357.ts';
@@ -234,10 +235,12 @@ export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,afte
       }
       wave.nextCell++;continue;
     }
-    if(wave.shortCircuit?.damage==='flame'||wave.animalDeath||wave.casketExplosion||wave.ied357?.damage==='flame'||damage==='flame') {
+    if(wave.shortCircuit?.damage==='flame'||wave.animalDeath||wave.casketExplosion||wave.ied357?.damage==='flame'||wave.fuelNode630||damage==='flame') {
+      // Schema 630, preExplosionSpawnThingDef Filth_Fuel: a puddle on a quarter of the walkable cells, before the cell takes its damage.
+      if(wave.fuelNode630&&fuelNodePuddleDraw630(wave.sourceId,wave.startedAtCore,index)<FUEL_NODE_PUDDLE_CHANCE_630&&filthWalkable(w,cell)&&addFilth(w,cell,'fuel-puddle'))invalidate();
       const ignored=new Set(wave.casketExplosion?.ignoredThingKeys??[]);
       const allowed=new Set(snapshot.filter(t=>altitude(t.key)>=full&&!ignored.has(t.key)).map(t=>t.key.startsWith('packed:')?`structure:${idOf(t.key)}`:t.key));
-      if(applyFlameWaveCell(w,cell,core,affected,allowed,wave.inferno428||wave.casketExplosion||wave.ied357||ordnance?wave.instigatorKey:undefined,wave.inferno428||ordnance||mortar?amount:undefined))invalidate();
+      if(applyFlameWaveCell(w,cell,core,affected,allowed,wave.inferno428||wave.casketExplosion||wave.ied357||wave.fuelNode630||ordnance?wave.instigatorKey:undefined,wave.inferno428||ordnance||mortar?amount:undefined))invalidate();
       wave.nextCell++;continue;
     }
     const fireIds=(w.fires?.items??[]).filter(f=>{const p=firePosition(w,f);return p?.x===cell.x&&p.z===cell.z;}).map(f=>f.id);

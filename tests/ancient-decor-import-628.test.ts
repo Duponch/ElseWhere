@@ -18,7 +18,7 @@ const fragment=[
   thing('AncientFence',3,19,10,0,'<health>20</health>'),
   thing('AncientLargeContainer',4,17,2,0,'<health>500</health>'),
   thing('AncientLamp',5,19,6,0,'<health>50</health><faction>Faction_9</faction>'),
-  thing('AncientHermeticCrate',6,12,2,0,'<health>600</health>'),
+  thing('AncientSecurityCrate',6,12,2,0,'<health>600</health>'),
 ].join('\n');
 const text=fixture.replace('<things>','<things>'+fragment);
 
@@ -45,7 +45,7 @@ describe('Importing the ruined Ancient* buildings of a RimWorld save',()=>{
       }
     }
   });
-  it('converts a fragment of a save: ruins stay neutral, hit points kept, unknown crates reported',()=>{
+  it('converts a fragment of a save: ruins stay neutral, hit points kept, a crate of an extension reported',()=>{
     const conversion=convertRwsSave(readRwsSave(text),{planet:false}),w=conversion.world;
     const ruins=w.structures.filter(s=>isAncientDecor628(s.kind)),byKind=new Map(ruins.map(s=>[s.kind,s]));
     const why=JSON.stringify([...conversion.notes.tallies.values()].flatMap(v=>[...v.values()]).filter(n=>String(n.def).startsWith('Ancient')));
@@ -59,7 +59,7 @@ describe('Importing the ruined Ancient* buildings of a RimWorld save',()=>{
     const xs=footprintCells(car).map(c=>c.x);expect(Math.max(...xs)-Math.min(...xs)).toBe(3);
     // The foreign owner of the lamp is not carried over; the unlisted Hermetic crate is reported, not imported.
     const notes=JSON.stringify([...conversion.notes.tallies.values()].flatMap(v=>[...v.values()]));
-    expect(notes).toContain('AncientLamp');expect(notes).toContain('AncientHermeticCrate');expect(w.structures.some(s=>s.x===12)).toBe(false);
+    expect(notes).toContain('AncientLamp');expect(notes).toContain('AncientSecurityCrate');expect(w.structures.some(s=>s.x===12)).toBe(false);
     expect(validateWorld(w)).toEqual([]);expect(serializeWorld(deserializeWorld(serializeWorld(w)))).toBe(serializeWorld(w));
   });
 });
