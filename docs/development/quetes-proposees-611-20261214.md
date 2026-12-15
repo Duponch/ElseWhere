@@ -50,3 +50,5 @@ Le format change (offres, récompense choisie, lettre liée à une offre) : sch�
 - **Quête acceptée** : Core permet aussi de masquer une quête en cours ; ici seule une offre se masque.
 - **Lettres de paiement** : Core envoie une lettre par partie (capsules, arrivée de la personne) ; Elsewhere en envoie une seule.
 - **Test d’essai** (`TestRun` de `CanRun`) avant de proposer une quête : non rejoué.
+
+Publié le 15 décembre 2026 avec les lots 611 à 616 : commit `698738d7d`, déploiement Cloudflare `07f9b08d`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 −2,9 %, ×6 +2,4 %, verdict « ok » aux deux vitesses avec deux paires.

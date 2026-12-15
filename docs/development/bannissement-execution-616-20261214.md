@@ -42,3 +42,5 @@
 - **Mort après bannissement** : les colons apprennent la mort d’un colon ou d’un prisonnier innocent, mais le chagrin des proches n’est pas redonné une seconde fois (il a déjà été donné par « banni vers la mort »).
 - **Souvenirs groupés** : « compagnon lié banni » se cumule par genre de souvenir comme les autres souvenirs de mort d’Elsewhere, pas par animal.
 - **Ancienne sauvegarde** : `asOldSchema` retire la marque d’exécution mais pas une tâche de geôlier déjà en route vers un colon coupable ; les tests ne fabriquent pas cet état.
+
+Publié le 15 décembre 2026 avec les lots 611 à 616 : commit `698738d7d`, déploiement Cloudflare `07f9b08d`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 −2,9 %, ×6 +2,4 %, verdict « ok » aux deux vitesses avec deux paires.

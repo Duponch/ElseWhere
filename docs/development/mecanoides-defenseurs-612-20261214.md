@@ -39,3 +39,5 @@ Classes lues : `PawnGroupMakerUtility` (`TryGetRandomPawnGroupMaker`, `AnyOption
 - Les groupes « à distance » et « mêlée » gardent leur tirage d’avant (choix uniforme entre piquier et lancier, nombre fixe de faucheurs), proche de Core sans en suivre les flottants.
 - Le tirage du groupe d’un fragment de vaisseau garde sa forme d’avant (un tirage même pour une option seule).
 - Pas de modèle du minigun comme arme ramassable : l’arme reste intrinsèque, comme les autres canons mécaniques.
+
+Publié le 15 décembre 2026 avec les lots 611 à 616 : commit `698738d7d`, déploiement Cloudflare `07f9b08d`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 −2,9 %, ×6 +2,4 %, verdict « ok » aux deux vitesses avec deux paires.

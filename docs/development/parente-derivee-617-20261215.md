@@ -1,0 +1,3 @@
+# Parenté dérivée et deuils de la famille comme Core (schéma 617)
+
+Lot en cours, confié le 15 décembre à l’agent des relations. Il ajoute les relations que Core déduit des liens directs (grand-parent, petit-enfant, oncle ou tante, neveu ou nièce, cousin, beau-parent, beau-fils ou belle-fille, demi-parenté et leurs variantes), leurs libellés, leur effet sur l’opinion et leurs pensées de perte et de deuil (`MyXDied`, `MyXLost`). Il reprend aussi la parenté des réfugiés des sites de sauvetage (`RescuedRelative`, `FailedToRescueRelative`) laissée absente par [la culpabilité](culpabilite-ventes-613-20261214.md).

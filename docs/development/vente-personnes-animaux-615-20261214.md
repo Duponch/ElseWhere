@@ -111,3 +111,5 @@
   - l’histoire `SoldPrisoner` ;
   - la pénalité de bonne volonté `MemberSold`, propre aux pensionnaires de quête ;
   - un visiteur marchand sans type de caravane de Core affiche prisonniers et animaux grisés.
+
+Publié le 15 décembre 2026 avec les lots 611 à 616 : commit `698738d7d`, déploiement Cloudflare `07f9b08d`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 −2,9 %, ×6 +2,4 %, verdict « ok » aux deux vitesses avec deux paires.

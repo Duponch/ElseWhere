@@ -41,3 +41,5 @@
 - Les pensées d’exécution gardent chacune leur limite de cumul : Core compte une limite par pensée (tous stades confondus) ; les anciennes sauvegardes pourraient dépasser une limite commune.
 - La culpabilité d’une personne en cryptosommeil continue de s’écouler, alors que Core ne fait pas vivre les occupants d’un caisson.
 - L’import d’une partie RimWorld ne reprend pas encore `guilt.guiltyTicksLeft`.
+
+Publié le 15 décembre 2026 avec les lots 611 à 616 : commit `698738d7d`, déploiement Cloudflare `07f9b08d`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 −2,9 %, ×6 +2,4 %, verdict « ok » aux deux vitesses avec deux paires.
