@@ -20,6 +20,7 @@ import {medicalModel} from './body-model.ts';
 import {isWithinPart} from './injury-rules.ts';
 import {removeInfectionsWithin} from './infection-state.ts';
 import {removeChemicalDamageWithin397} from './drug-complications-397.ts';
+import {failedRescueRelative625} from './rescue-relatives-625.ts';
 
 /** Prepare transfer of the single existing human, never another birth. This
  * commits only after the private map and the caravan have both been admitted. */
@@ -76,6 +77,8 @@ export function expireRescueSite447(root:CampaignState,site:ItemStash263):boolea
  for(const [index,item] of held.items.entries()){const rot=row.items[index]!.rot;if(rot!==item.rot&&rot)item.rot=rot;}
  pass.row.items=held.items;
  delete rescue.held;rescue.passedAtCore=core;
+ // Schema 625 (PostDestroy of the downed refugee part): Notify_FailedRescueQuest, for the relative of the refugee.
+ if(rescue.kind==='downed-refugee')failedRescueRelative625(root as unknown as World,site,original);
  if(root.worldSites263?.quest?.natural446)root.worldSites263.quest.natural446={...root.worldSites263.quest.natural446,...random.state};
  return true;
 }

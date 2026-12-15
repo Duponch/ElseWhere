@@ -30,6 +30,7 @@ import {cryptosleepDamageUntilDowned271} from './cryptosleep-removal-271.ts';
 import {addResolvedInjury,assessMedical,createMedicalRecord,medicalBleed,medicalStatus,remainingPartHealth,partMissing} from './injury-state.ts';
 import {medicalModel} from './body-model.ts';
 import {HP_UNIT} from './injury-rules.ts';
+import {generateRescueRelative625} from './rescue-relatives-625.ts';
 
 export type RescueRoot447='downed-refugee'|'prisoner-joiner';
 /** SitePart.things owns this original until actual map admission. pawnId is
@@ -41,6 +42,8 @@ export interface RescueSite447 {
  helpedAtCore?:number;
  helperId?:number;
  passedAtCore?:number;
+ /** Schema 625: the colonist or prisoner related to the downed refugee (Core relativeInvolvedInRescueQuest), until the rescue or its failure. */
+ relative625?:number;
 }
 const no=(reason:string)=>({ok:false as const,reason});
 function rescueSiteInputs447(root:CampaignState){
@@ -149,5 +152,7 @@ export function prepareRescueSite447(root:CampaignState,kind:RescueRoot447,point
  const site:ItemStash263={kind:'item-stash',id:nextSiteId,tile,factionId,createdAtCore:tick*10,mapId:null,expiresAtCore,heldAtCore:tick*10,items:[],threat,rescue447:{kind,pawnId:pawn.id,name,held:{pawn,items,context}},...asker?{asker621:itemStashAskerRecord621(asker)!}:{}};
  const stamp=JSON.stringify(site);let used=false;
  const current=()=>!used&&root.tick===tick&&root.nextId===nextId&&root.worldSites263===registry&&registry.entries===entries&&registry.nextId===nextSiteId&&root.worldMaps===maps&&registeredMap(root,origin.id)===home&&root.worldFactions===factions&&JSON.stringify([entries,factions,maps.sites.map(s=>[s.id,s.tile])])===before&&JSON.stringify(site)===stamp&&Object.isExtensible(entries)&&Object.getOwnPropertyDescriptor(entries,'length')?.writable===true;
- return {ok:true,site,current,commit(){if(!current())throw Error('Actual rescue Site birth changed before commit');used=true;entries.push(site);registry.nextId++;root.nextId=gear?gear.nextId:root.nextId+2;}};
+ return {ok:true,site,current,commit(){if(!current())throw Error('Actual rescue Site birth changed before commit');used=true;entries.push(site);registry.nextId++;root.nextId=gear?gear.nextId:root.nextId+2;
+  // Schema 625: relatives of the downed refugee, on a private stream of the Site, once it is a registered person.
+  if(root.schemaVersion>=625&&kind==='downed-refugee')generateRescueRelative625(home,site,pawn,maps.campaignSeed);}};
 }

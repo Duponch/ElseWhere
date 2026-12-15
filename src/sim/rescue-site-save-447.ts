@@ -19,11 +19,13 @@ const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v===
 export function validateRescueSite447(site:ItemStash263,root:WorldSitesValidationContext263,ids:NumericMembershipSink,core:number):string[] {
  if(!Object.hasOwn(site,'rescue447'))return [];
  const q:unknown=site.rescue447;
- if(root.schemaVersion<447||!object(q)||!keys(q,['kind','pawnId','name'],['held','spawnedAtCore','helpedAtCore','helperId','passedAtCore'])||!['downed-refugee','prisoner-joiner'].includes(String(q.kind))||!int(q.pawnId,1,root.nextId-1)||typeof q.name!=='string'||q.name.length<1||q.name.length>80||site.items.length||site.bandit411||site.mineral412||site.escapeShip419||site.aiCoreInformation298)return ['Invalid or future rescue Site holder.'];
+ if(root.schemaVersion<447||!object(q)||!keys(q,['kind','pawnId','name'],['held','spawnedAtCore','helpedAtCore','helperId','passedAtCore','relative625'])||!['downed-refugee','prisoner-joiner'].includes(String(q.kind))||!int(q.pawnId,1,root.nextId-1)||typeof q.name!=='string'||q.name.length<1||q.name.length>80||site.items.length||site.bandit411||site.mineral412||site.escapeShip419||site.aiCoreInformation298)return ['Invalid or future rescue Site holder.'];
  const spawned=Object.hasOwn(q,'spawnedAtCore'),passed=Object.hasOwn(q,'passedAtCore'),held=Object.hasOwn(q,'held');
  for(const field of ['spawnedAtCore','helpedAtCore','passedAtCore'])if(Object.hasOwn(q,field)&&(!int(q[field],site.createdAtCore,core)||Number(q[field])%10))return ['Invalid rescue Site event clock.'];
  if(held&&(spawned||passed||site.closed||site.mapId!==null)||spawned&&passed||!held&&!spawned&&!passed||passed&&(!site.closed||site.mapId!==null)||site.mapId!==null&&!spawned)return ['Rescue Site original lacks its exclusive current owner.'];
  if(Object.hasOwn(q,'helpedAtCore')&&(!spawned||!int(q.helperId,1,root.nextId-1)||q.helperId===q.pawnId||Number(q.helpedAtCore)<Number(q.spawnedAtCore))||Object.hasOwn(q,'helperId')&&!Object.hasOwn(q,'helpedAtCore'))return ['Invalid rescue help receipt.'];
+ // Schema 625: the colonist related to the downed refugee, until the rescue or its failure.
+ if(Object.hasOwn(q,'relative625')&&(root.schemaVersion<625||q.kind!=='downed-refugee'||!int(q.relative625,1,root.nextId-1)||q.relative625===q.pawnId||Object.hasOwn(q,'helpedAtCore')||passed))return ['Invalid rescue relative.'];
  if(q.kind==='prisoner-joiner'&&(site.factionId===null||site.threat.kind!=='outpost'&&site.threat.kind!=='turrets'))return ['Rescue prisoner lost its actual captor.'];
  if(!held)return [];
  const h=q.held;if(!object(h)||!keys(h,['pawn','items','context'])||!object(h.pawn)||!Array.isArray(h.items)||h.items.length>64||!validGroupMapContext(h.context,site.heldAtCore/10,root.schemaVersion,root as import('./types.ts').World))return ['Invalid held rescue human payload.'];

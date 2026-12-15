@@ -43,7 +43,8 @@ import { CATATONIC_MAX_CORE, CATATONIC_MIN_CORE } from '../../sim/catatonic-stat
 import { SLAUGHTER_MAX, SLAUGHTER_PAUSE_CORE } from '../../sim/malicious-state.ts';
 import { GRUDGE_RULES } from '../../sim/grudge-rules.ts';
 import { THOUGHTS_620 } from '../../sim/thoughts-audit-620.ts';
-import { ROMANCE_KINDS_620, ROMANCE_MEMORY_DEFINITIONS } from '../../sim/romance-memories.ts';
+import { ROMANCE_KINDS_620, ROMANCE_KINDS_625, ROMANCE_MEMORY_DEFINITIONS } from '../../sim/romance-memories.ts';
+import { RESCUE_COLONIST_WEIGHT_625, rescueNobodyWeight625 } from '../../sim/rescue-relatives-625.ts';
 import { CORPSE_CHECK_CORE, CORPSE_TABLE_CHANCE, GRAVE_OPEN_CORE, HUMAN_COMFY_MAX, HUMAN_COMFY_MIN, RUN_WILD_COMMONALITY, RUN_WILD_TEMPERATURE_MARGIN } from '../../sim/remaining-breaks-state.ts';
 
 /** Skill names as the game shows them (ids come from BACKGROUND_SKILL_IDS). */
@@ -227,7 +228,6 @@ export const NEEDS_DOMAIN: RuleDomain = {
       notes: ['docs/development/loisirs-etats-mentaux-618-20261215.md', 'docs/gameplay/joy-tables-v354.md'], related: ['loisirs', 'attentes'],
     }),
     rule(N, {
-    rule(N, {
       id: 'bonhomme-de-neige', title: 'Bonhomme de neige',
       text: 'Quand la neige couvre assez la carte (au moins {totalDepth} de profondeur cumulée, toutes cases confondues), un colon qui s’ennuie et qui peut manipuler et construire peut se mettre à faire un bonhomme de neige (loisir méditatif, poids de base {chance}), à condition que l’extérieur soit agréable (ni pluie, ni retombées toxiques, température dans la plage de confort). Il choisit une case à découvert d’au moins {cellDepth} de neige, hors brouillard, sans bâtiment, dont les neuf cases (elle comprise) sont libres, libres de réservation et de zone interdite, et à plus de {spacing} cases de tout autre bonhomme de neige ; il se place contre elle, puis travaille {work} de travail à la vitesse de construction × {speed} par tic de Core (lumière, inspiration et traits compris) : son loisir monte à chaque tic de travail sauf le dernier, la passion pour la construction compte (« Passion pour son travail »), et le travail cesse dès que l’extérieur cesse d’être agréable. Le bonhomme (un bâtiment qu’on traverse, {hp} points de vie, beauté {beauty} pour la pièce) se dresse à la fin du travail et le récit « a construit un bonhomme de neige » est noté, aussi quand le loisir est plein avant. Au-dessus du point de gel, il fond : toutes les {rare} tics de Core, la chaleur lui fait perdre des points de pourriture (température × {melt} ÷ dix, arrondis au hasard), jusqu’à sa disparition.',
       values: [
@@ -245,6 +245,7 @@ export const NEEDS_DOMAIN: RuleDomain = {
       fidelity: 'core', fidelityNote: 'La case vient d’un bloc de douze cases voisin du colon (cinq cases tirées par bloc, trois cercles de blocs au plus) plutôt que de la région la plus proche ; le bonhomme se dresse comme n’importe quel bâtiment sans pièce de rechange ; la destruction le traite comme les autres bâtiments (ruines). La colonie peut démonter un bonhomme de neige comme n’importe quel bâtiment, sans rien récupérer.',
       notes: ['docs/development/travaux-audit-623-20261215.md', 'docs/gameplay/joy-tables-v354.md'], related: ['loisirs', 'loisirs-dehors'],
     }),
+    rule(N, {
       id: 'attentes', title: 'Attentes de la colonie',
       text: 'Le patrimoine de la colonie fixe ses attentes : une pensée d’humeur et la vitesse à laquelle la tolérance aux loisirs retombe. Plus la colonie est riche, plus les attentes sont hautes.',
       tables: [table('attentes', 'Paliers d’attentes', ['Attentes', 'Humeur', 'Baisse de tolérance par jour', 'Genres de loisirs requis', 'Patrimoine dès'],
@@ -389,7 +390,7 @@ export const MOOD_DOMAIN: RuleDomain = {
           const thought = FAMILY_THOUGHT_OF_580[view], incest = RELATIONSHIP_INCEST_OPINION[view];
           return [OPINION_RELATION_LABELS[view], RELATIONSHIP_IMPORTANCE[view], signed(RELATIONSHIP_OPINION[view] ?? 0), thought ? signed(FAMILY_DEATH_MOOD[thought]) : '—', incest === undefined ? '—' : signed(incest)];
         }), sim('relationship-state.ts', 'RELATIONSHIP_IMPORTANCE'))],
-      fidelity: 'core', fidelityNote: 'Les relations dérivées existent depuis les schémas 580 (parenté de sang) et 617 (alliance). Une personne secourue sur un site de réfugiés n’est jamais apparentée aux colons, et les personnes proposées en cours de partie gardent la parenté de l’adaptation locale : la génération de parenté de Core s’appuie sur une réserve de personnes du monde que le jeu n’a pas.',
+      fidelity: 'core', fidelityNote: 'Les relations dérivées existent depuis les schémas 580 (parenté de sang) et 617 (alliance). Le réfugié à terre d’un site de secours peut depuis le schéma 625 être de la famille d’un colon (parent, enfant ou fratrie) ; les autres réfugiés (capsule de naufragé, quête de réfugié) n’ont pas encore de parenté avec les colons, et les personnes proposées en cours de partie gardent la parenté de l’adaptation locale : la génération de parenté de Core s’appuie sur une réserve de personnes du monde que le jeu n’a pas.',
       notes: ['docs/development/parente-derivee-617-20261215.md', 'docs/development/lot-580-20261211.md'], related: ['meurtre', 'souvenirs'],
     }),
     rule(M, {
@@ -500,8 +501,44 @@ export const MOOD_DOMAIN: RuleDomain = {
       ],
       tables: [table('souvenirs-romance-620', 'Souvenirs de mariage, de divorce et de demande refusée', ['Souvenir', 'Valeur', 'Durée (jours)', 'Cumul au plus'],
         ROMANCE_KINDS_620.map(kind => { const r = ROMANCE_MEMORY_DEFINITIONS[kind]; return [r.label, signed(r.offset), r.days, r.limit]; }), sim('romance-memories.ts', 'ROMANCE_MEMORY_DEFINITIONS'))],
-      fidelity: 'core', fidelityNote: 'La puanteur de pourriture, les drogues forcées, la tromperie, les grappes mécaniques, le chef ennemi vaincu et le vêtement sexué sont absents ; la vente ou l’enlèvement d’un époux ne retire pas encore ses souvenirs de mariage.',
+      fidelity: 'core', fidelityNote: 'La puanteur de pourriture, les drogues forcées, les grappes mécaniques, le chef ennemi vaincu et le vêtement sexué sont absents ; la vente ou l’enlèvement d’un époux retire ses souvenirs de mariage comme sa mort (schéma 625).',
       notes: ['docs/development/pensees-audit-620-20261215.md'], related: ['souvenirs', 'rancunes'],
+    }),
+    rule(M, {
+      id: 'romance-625', title: 'Romance, liaisons et parenté d’un réfugié',
+      text: 'Une avance amoureuse n’est possible qu’entre personnes d’au moins {rampStart} ans (l’attirance monte de zéro à plein entre {rampStart} et {adultAge} ans), à mon opinion d’au moins {minOpinion} de part et d’autre, et si l’attirance de celui qui avance vaut au moins {minChance} ; la courbe d’âge est celle de RimWorld, selon le sexe de celui qui regarde, puis le lien de parenté, l’orientation et la beauté. Le poids pour être choisi comme initiateur est {selection} × l’attirance (de {minChance} à plein) × l’opinion (de {minOpinion} à {fullOpinion}) ; il est multiplié par {womanFactor} pour une femme qui n’est pas gaie et par {sameSexFactor} pour une paire de même sexe sauf si les deux sont gais (ou pour une paire de sexes différents dont l’un est gai). Une personne qui a déjà un amant, un fiancé ou un conjoint vivant n’est plus écartée. Quand elle a exactement un lien amoureux vivant, elle n’avance qu’à contrecœur : son poids est multiplié par une valeur qui va de zéro (partenaire apprécié à {fondOpinion} ou plus) à plein (partenaire à {coldOpinion} ou moins) ; avec deux liens ou plus, rien ne la retient. La chance de réussite est {success} × l’attirance du destinataire × son opinion (de {minOpinion} à {fullOpinion}) ; un destinataire déjà engagé la multiplie par {loverFactor} (amant), {fianceFactor} (fiancé) ou {spouseFactor} (conjoint), par l’opinion de son partenaire (plein à zéro, de {fullOpinion} à zéro) et par le complément de son attirance pour ce partenaire. Quand l’avance réussit, chacun des deux qui n’avait qu’un lien amoureux vivant rompt avec son amant, ou son fiancé à défaut (jamais avec un conjoint) : le partenaire quitté devient ex-amant et reçoit « m’a trompé » ({cheatedOpinion} d’opinion pendant {cheatedDays} jours) et « trompé par » ({cheatedMood} d’humeur pendant {cheatedMoodDays} jours, deux au plus) envers celui qui a trompé. Une lettre d’infidélité (négative) paraît si l’un des deux reste avec deux liens amoureux vivants, sinon une lettre de nouveaux amants si un ancien partenaire est quitté. Un conjoint dont le partenaire a une liaison ({affair}) l’ajoute à son opinion de lui ; une demande en mariage est refusée si l’un des deux a déjà un fiancé ou un conjoint vivant. La vente ou l’enlèvement d’un époux retire à son conjoint vivant tous les souvenirs de noces et de lune de miel, comme sa mort. Enfin, le réfugié à terre d’un site de secours est de la famille d’un colon avec la chance {nobody} de ne l’être de personne (plus {perColonist} par colon, contre le poids {colonistWeight} d’un colon) : si le colon apparenté voit le réfugié rejoindre la colonie, il gagne « a secouru » ({rescued}, {rescuedDays} jours, cinq au plus) ; si le réfugié meurt ou si le site expire sans visite, il subit « n’a pas pu secourir » ({failed}, {failedDays} jours, cinq au plus).',
+      values: [
+        pinned('rampStart', 'Âge où la courbe d’âge commence à monter (ans)', 16, sim('romance-core-625.ts', 'lovinAgeFactor625'), 'inverseLerp625(16,18,years)'),
+        pinned('adultAge', 'Âge où la courbe d’âge est entière (ans)', 18, sim('romance-core-625.ts', 'lovinAgeFactor625'), 'inverseLerp625(16,18,years)'),
+        pinned('fullOpinion', 'Opinion qui donne tout le poids', 100, sim('romance.ts', 'romanceSelectionWeight'), 'inverseLerp(5,100,opinion)'),
+        pinned('fondOpinion', 'Opinion du partenaire qui retient le plus', 50, sim('romance-core-625.ts', 'initiatorLoveFactor625'), 'inverseLerp625(50,-50,bestOpinion)'),
+        pinned('coldOpinion', 'Opinion du partenaire qui ne retient plus', -50, sim('romance-core-625.ts', 'initiatorLoveFactor625'), 'inverseLerp625(50,-50,bestOpinion)'),
+        pinned('minOpinion', 'Opinion minimale de chacun', 5, sim('romance.ts', 'romanceSelectionWeight'), 'chance<.15||opinion<5'),
+        pinned('minChance', 'Attirance minimale du poids de sélection', 0.15, sim('romance.ts', 'romanceSelectionWeight'), 'chance<.15||opinion<5'),
+        pinned('selection', 'Facteur du poids de sélection', 1.15, sim('romance.ts', 'romanceSelectionWeight'), '1.15*selectionSexFactor625'),
+        pinned('womanFactor', 'Facteur d’une initiatrice qui n’est pas gaie', 0.15, sim('romance-core-625.ts', 'selectionSexFactor625'), "gayA?1:sexA==='female'?.15:1"),
+        pinned('sameSexFactor', 'Facteur d’une paire de même sexe (ou mixte avec un gai)', 0.15, sim('romance-core-625.ts', 'selectionSexFactor625'), '(gayA&&gayB?1:.15):(gayA||gayB?.15:1)'),
+        pinned('success', 'Chance de réussite de base', 0.6, sim('romance.ts', 'romanceSuccessChance'), '.6*secondary(world,b,a)'),
+        pinned('loverFactor', 'Facteur d’un destinataire qui a un amant', 0.6, sim('romance-core-625.ts', 'recipientPartnerFactor625'), '?.6:fiance?.otherId===partner.otherId?.1:.3'),
+        pinned('fianceFactor', 'Facteur d’un destinataire fiancé', 0.1, sim('romance-core-625.ts', 'recipientPartnerFactor625'), '?.6:fiance?.otherId===partner.otherId?.1:.3'),
+        pinned('spouseFactor', 'Facteur d’un destinataire marié', 0.3, sim('romance-core-625.ts', 'recipientPartnerFactor625'), '?.6:fiance?.otherId===partner.otherId?.1:.3'),
+        code('cheatedOpinion', 'M’a trompé (opinion)', ROMANCE_MEMORY_DEFINITIONS['cheated-opinion'].offset, sim('romance-memories.ts', 'ROMANCE_MEMORY_DEFINITIONS')),
+        code('cheatedDays', 'Durée de « m’a trompé » (jours)', ROMANCE_MEMORY_DEFINITIONS['cheated-opinion'].days, sim('romance-memories.ts', 'ROMANCE_MEMORY_DEFINITIONS')),
+        code('cheatedMood', 'Trompé par (humeur)', ROMANCE_MEMORY_DEFINITIONS['cheated-mood'].offset, sim('romance-memories.ts', 'ROMANCE_MEMORY_DEFINITIONS')),
+        code('cheatedMoodDays', 'Durée de « trompé par » (jours)', ROMANCE_MEMORY_DEFINITIONS['cheated-mood'].days, sim('romance-memories.ts', 'ROMANCE_MEMORY_DEFINITIONS')),
+        pinned('affair', 'Liaison de son conjoint (opinion)', -70, sim('love-relations-625.ts', 'affairOpinionOffset625'), '?0:-70'),
+        code('colonistWeight', 'Poids d’un colon apparenté au réfugié', RESCUE_COLONIST_WEIGHT_625, sim('rescue-relatives-625.ts', 'RESCUE_COLONIST_WEIGHT_625')),
+        code('nobody', 'Poids de « apparenté à personne » avec 3 colons', rescueNobodyWeight625(3), sim('rescue-relatives-625.ts', 'rescueNobodyWeight625')),
+        code('perColonist', 'Poids de « apparenté à personne » par colon', rescueNobodyWeight625(1) - rescueNobodyWeight625(0), sim('rescue-relatives-625.ts', 'rescueNobodyWeight625')),
+        code('rescued', 'A secouru (humeur)', ROMANCE_MEMORY_DEFINITIONS['rescued-relative-mood'].offset, sim('romance-memories.ts', 'ROMANCE_MEMORY_DEFINITIONS')),
+        code('rescuedDays', 'Durée de « a secouru » (jours)', ROMANCE_MEMORY_DEFINITIONS['rescued-relative-mood'].days, sim('romance-memories.ts', 'ROMANCE_MEMORY_DEFINITIONS')),
+        code('failed', 'N’a pas pu secourir (humeur)', ROMANCE_MEMORY_DEFINITIONS['failed-rescue-relative-mood'].offset, sim('romance-memories.ts', 'ROMANCE_MEMORY_DEFINITIONS')),
+        code('failedDays', 'Durée de « n’a pas pu secourir » (jours)', ROMANCE_MEMORY_DEFINITIONS['failed-rescue-relative-mood'].days, sim('romance-memories.ts', 'ROMANCE_MEMORY_DEFINITIONS')),
+      ],
+      tables: [table('souvenirs-romance-625', 'Souvenirs de tromperie et de secours d’un parent', ['Souvenir', 'Valeur', 'Durée (jours)', 'Cumul au plus'],
+        ROMANCE_KINDS_625.map(kind => { const r = ROMANCE_MEMORY_DEFINITIONS[kind]; return [r.label, signed(r.offset), r.days, r.limit]; }), sim('romance-memories.ts', 'ROMANCE_MEMORY_DEFINITIONS'))],
+      fidelity: 'core', fidelityNote: 'Les poids, l’infidélité (le jeu de base la décourage par le précepte de l’idéologie classique, qui existe sans l’extension) et les deux souvenirs de secours suivent Core. Absents : les facteurs de grossesse et d’enfants communs de la demande en mariage (pas de grossesse humaine), la parenté de Core au-delà de parent, enfant et fratrie pour un réfugié, la parenté des réfugiés de capsule et de quête, et l’âge minimal de 18 ans du couple qui s’aime au lit (toujours symétrique). Philanderer, Kind et Jealous n’existent pas dans la romance du jeu de base. Le message de Core devient une lettre.',
+      notes: ['docs/development/romance-relations-625-20261215.md'], related: ['parente-derivee', 'pensees-audit-620'],
     }),
     rule(M, {
       id: 'crises-malveillantes', title: 'Incitation à l’évasion et crise d’abattage',

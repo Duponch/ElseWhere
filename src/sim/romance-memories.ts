@@ -9,8 +9,8 @@ export type RomanceMemoryKind='rebuffed-opinion'|'rebuffed-mood'|'failed-opinion
 export type RomanceMemoryKind620='honeymoon-opinion'|'divorced-opinion'|'divorced-mood'|'rejected-proposal-opinion'|'rejected-proposal-mood'|'refused-proposal-opinion';
 export const ROMANCE_KINDS_620:readonly RomanceMemoryKind620[]=['honeymoon-opinion','divorced-opinion','divorced-mood','rejected-proposal-opinion','rejected-proposal-mood','refused-proposal-opinion'];
 /** Schema 625: CheatedOnMe and its CheatedOnMeMood, given to the lover or fiance left for another. */
-export type RomanceMemoryKind625='cheated-opinion'|'cheated-mood';
-export const ROMANCE_KINDS_625:readonly RomanceMemoryKind625[]=['cheated-opinion','cheated-mood'];
+export type RomanceMemoryKind625='cheated-opinion'|'cheated-mood'|'rescued-relative-mood'|'failed-rescue-relative-mood';
+export const ROMANCE_KINDS_625:readonly RomanceMemoryKind625[]=['cheated-opinion','cheated-mood','rescued-relative-mood','failed-rescue-relative-mood'];
 export interface RomanceMemory {otherId:number;kind:RomanceMemoryKind;at:number;suspendedTicks?:number}
 export type RomanceOpinionKind='rebuffed-opinion'|'failed-opinion'|'breakup-opinion'|'honeymoon-opinion'|'divorced-opinion'|'rejected-proposal-opinion'|'refused-proposal-opinion'|'cheated-opinion';
 export const ROMANCE_MEMORY_DEFINITIONS=Object.freeze({
@@ -36,10 +36,13 @@ export const ROMANCE_MEMORY_DEFINITIONS=Object.freeze({
   // CheatedOnMeMood (-20, 25 days, stack 2), made by TryAddCheaterThought.
   'cheated-opinion':{days:120,offset:-70,limit:300,perOther:1,multiplier:.9,label:'M’a trompé'},
   'cheated-mood':{days:25,offset:-20,limit:2,perOther:2,multiplier:.9,label:'Trompé par'},
+  // RescuedRelative (+18) and FailedToRescueRelative (-18): 30 days, stack 5, about the refugee of a rescue quest.
+  'rescued-relative-mood':{days:30,offset:18,limit:5,perOther:5,multiplier:.9,label:'A secouru'},
+  'failed-rescue-relative-mood':{days:30,offset:-18,limit:5,perOther:5,multiplier:.9,label:'N’a pas pu secourir'},
 } as const);
-export const ROMANCE_MEMORY_LIMIT=923+4*300+2+5+300+2;
+export const ROMANCE_MEMORY_LIMIT=923+4*300+2+5+300+2+5+5;
 const opinionKinds:readonly RomanceOpinionKind[]=['rebuffed-opinion','failed-opinion','breakup-opinion','honeymoon-opinion','divorced-opinion','rejected-proposal-opinion','refused-proposal-opinion','cheated-opinion'];
-const moodKinds:readonly RomanceMemoryKind[]=['rebuffed-mood','failed-low-opinion-mood','breakup-mood','newlywed','wedding-guest','divorced-mood','rejected-proposal-mood','cheated-mood'];
+const moodKinds:readonly RomanceMemoryKind[]=['rebuffed-mood','failed-low-opinion-mood','breakup-mood','newlywed','wedding-guest','divorced-mood','rejected-proposal-mood','cheated-mood','rescued-relative-mood','failed-rescue-relative-mood'];
 export const romanceMemoryDuration=(kind:RomanceMemoryKind):number=>ROMANCE_MEMORY_DEFINITIONS[kind].days*TICKS_PER_DAY;
 const oldest=(a:RomanceMemory,b:RomanceMemory)=>a.at<b.at||a.at===b.at&&a.otherId<b.otherId?a:b;
 

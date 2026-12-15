@@ -8,6 +8,7 @@ import { TICKS_PER_DAY,type Pawn,type World } from './types.ts';
 import type { MoodThought } from './mood.ts';
 import { notifyFamilyDeath } from './family-bereavement.ts';
 import { spouseDeathThoughts620 } from './romance-thoughts-620.ts';
+import { refugeeDied625 } from './rescue-relatives-625.ts';
 import { notifyDeathThoughts } from './death-thoughts.ts';
 import { notifyKilledBy583 } from './killed-my-583.ts';
 
@@ -28,6 +29,7 @@ export function notifyPawnDeath(world:World,deceased:Pawn,killerKey?:string):voi
   notifyDeathThoughts(world,deceased,owners);
   notifyFamilyDeath(world,deceased);
   spouseDeathThoughts620(world,deceased);
+  refugeeDied625(world,deceased);
   for(const {pawn:observer,world:observerWorld} of campaignLivingObservers(world)){
     if(observer===deceased||!isColonist(observer)||observer.prisoner||observer.state==='dead')continue;
     expireBereavement(observer,world.tick);
