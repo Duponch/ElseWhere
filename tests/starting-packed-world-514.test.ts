@@ -8,7 +8,7 @@ import {ACTUAL_SHRINES_750_256} from '../src/sim/ancient-temple-orchestration-25
 import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serialization.ts';
 import {stepWorld} from '../src/sim/engine.ts';
 import {handMadeStartingNames} from './helpers/hand-made-starting-names.ts';
-import {asOldSchema,withHistoricalTamenessDeadlines593} from './scenarios/old-schema.ts';
+import {asOldSchema,withHistoricalTamenessDeadlines593,withoutAncientDecor628} from './scenarios/old-schema.ts';
 import {STARTING_BOOK_REDRESS_SCHEMA_521} from '../src/sim/starting-book-redress-521.ts';
 import {STARTING_BOOK_RELATIONS_SCHEMA_522} from '../src/sim/starting-book-relations-522.ts';
 import {mapObjectActions,mapSelectionShortcut} from '../src/ui/map-object-actions.ts';
@@ -65,7 +65,14 @@ test('a native selected owner carries a real book and minified furniture through
  expect(validateWorld(world)).toEqual([]);
  const json=serializeWorld(world),restored=deserializeWorld(json);expect(serializeWorld(restored)).toBe(json);
  // Below 593 the pet's first Tameness deadline is the historical 7.5 days (legacy-pets-593.ts).
- const historical=withHistoricalTamenessDeadlines593(json);
+ const historical=(()=>{
+  // The named regions of the planet (607) are absent below their schema, like the ruined decor of a new map (628).
+  const strip=(o:unknown):void=>{if(!o||typeof o!=='object')return;if(Array.isArray(o)){o.forEach(strip);return;}
+   const r=o as Record<string,unknown>;
+   if(r.revision===3&&r.geography&&typeof r.geography==='object')delete (r.geography as Record<string,unknown>).features;
+   Object.values(r).forEach(strip);};
+  const parsed=JSON.parse(withoutAncientDecor628(withHistoricalTamenessDeadlines593(json)));strip(parsed);return JSON.stringify(parsed);
+ })();
  expect(serializeWorld(deserializeWorld(asOldSchema(json,517)))).toBe(historical);
  expect(serializeWorld(deserializeWorld(asOldSchema(json,518)))).toBe(historical);
  expect(serializeWorld(deserializeWorld(asOldSchema(json,519)))).toBe(historical);

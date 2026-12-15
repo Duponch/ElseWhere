@@ -3,6 +3,7 @@ import {assignPileOwner} from './pile-index.ts';
 import {planShipChunkKill256} from './ship-chunk-leavings-256.ts';
 import {isCrashedShipKind462} from './crashed-ship-state-462.ts';
 import {planCrashedShipKill462} from './crashed-ship-leavings-462.ts';
+import {planAncientDecorKill628} from './ancient-decor-628.ts';
 import {planGraveRelease} from './burial.ts';
 import {planLocalRoadPropRubble256} from './local-road-prop-rubble-256.ts';
 import {hasTravellingCargo} from './interrupted-cargo.ts';
@@ -39,6 +40,7 @@ export function planStructureDestruction(world:World,structure:Structure,actors:
   const pod=structure.kind==='active-mech-drop-pod'?planNullActivePodSlag424(view,structure,origin,rng):undefined;if(pod===null)return null;
   const wreck=isCrashedShipKind462(structure.kind)?planCrashedShipKill462(view,structure,origin,rng):undefined;
   if(wreck===null)return null;
-  const salvage=pod??ship??wreck??(!thickRoof&&structureLeavesResources(structure)?coolerSalvage(view,{...structure,x:origin.x,z:origin.z},rng):undefined);
+  const ruin=planAncientDecorKill628(view,structure,origin,rng);if(ruin===null)return null;
+  const salvage=pod??ship??wreck??ruin??(!thickRoof&&structureLeavesResources(structure)?coolerSalvage(view,{...structure,x:origin.x,z:origin.z},rng):undefined);
   return salvage===null?null:{drops,salvage,shelfRemoval,rubble,graveRelease};
 }

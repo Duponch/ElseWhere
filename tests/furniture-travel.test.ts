@@ -9,6 +9,7 @@ import { pileSurfaces } from '../src/render/pile-surfaces';
 import { WORLD_SCALE } from '../src/world/scale';
 import { furnitureTrafficFixture } from './scenarios/furniture-traffic';
 import { footprintCells,footprintContains,STRUCTURE_DEFINITIONS } from '../src/sim/definitions';
+import { isAncientDecor628,ancientDecorCells628 } from '../src/sim/ancient-decor-data-628';
 import { OCCUPANCY,groundOccupancyAllows,storageOccupancyAllows } from '../src/sim/occupancy';
 import type { MaterialPile,Orientation,StructureKind } from '../src/sim/types';
 import { setDeclaredSubsystemTick297 } from './scenarios/initial-core-clock-v492.ts';
@@ -56,7 +57,8 @@ test('point queries keep complete rotated and historical footprints, job targets
     const direction=[[0,1],[1,0],[0,-1],[-1,0]][orientation]!,side=[[1,0],[0,-1],[-1,0],[0,1]][orientation]!;
     const turned=(along:readonly number[],across:readonly number[])=>along.flatMap(a=>across.map(b=>[direction[0]!*a+side[0]!*b,direction[1]!*a+side[1]!*b]));
     const square=squares[kind];
-    const offsets=square?rectangle(0,0,square,square)
+    const offsets=isAncientDecor628(kind)?ancientDecorCells628({kind,x:0,z:0,orientation}).map(c=>[c.x,c.z])
+      :square?rectangle(0,0,square,square)
       :['defoliator-ship-part','psychic-droner-ship-part'].includes(kind)?rectangle(-2,-1,6,3)
       :['ancient-cryptosleep-casket','cryptosleep-casket','ship-cryptosleep-casket','sarcophagus','pod-launcher'].includes(kind)?pair[orientation]!
       :['ground-scanner','long-range-scanner','stele-grand','table-large'].includes(kind)?rectangle(-1,-1,3,3)

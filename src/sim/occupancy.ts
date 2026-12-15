@@ -1,10 +1,13 @@
 import { footprintContains } from './definitions.ts';
+import {decorTable628} from './ancient-decor-data-628.ts';
 import { captureStructureNavigation } from './structure-navigation.ts';
 import type { Cell, JobKind, StructureKind, World } from './types.ts';
 
 /** Core coexistence rules are distinct from our current planar transit rules.
  * Surface Eat admits existing items, but is not a storage-zone surface. */
 export const OCCUPANCY = Object.freeze({
+  // Schema 628: Impassable building wipes items and takes no zone; a PassThroughOnly one without a surface overlaps zones but is no storage cell (CanOverlapZones).
+  ...decorTable628(f=>f.impassable?Object.freeze({clearItems:true,items:false,zones:false,store:false}):Object.freeze({clearItems:false,items:true,zones:true,store:false})),
   'snowman':Object.freeze({clearItems:false,items:false,zones:false,store:false}),'crater-small':Object.freeze({clearItems:false,items:true,zones:false,store:false}),'crater-medium':Object.freeze({clearItems:false,items:true,zones:false,store:false}),'crater-large':Object.freeze({clearItems:false,items:true,zones:false,store:false}),
   'defoliator-ship-part':Object.freeze({clearItems:true,items:false,zones:false,store:false}),
   'psychic-droner-ship-part':Object.freeze({clearItems:true,items:false,zones:false,store:false}),

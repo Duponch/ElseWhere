@@ -45,6 +45,8 @@ import { floraDefinition } from './biome-flora.ts';
 
 /** Only shipped definitions. Missing/non-HP things are deliberately not fuels. */
 const BUILDINGS:Readonly<Record<string,readonly [number,number,boolean]>>={
+  // Schema 628: Core Ancient* Defs; the Fence and the Lamp leave no resources when killed.
+  ...decorTable628((f,k)=>[f.hitPoints,f.flammability,k!=='ancient-fence'&&k!=='ancient-lamp'] as const),
   'active-mech-drop-pod':[500,0,false],
   'firefoam-popper':[50,1,false],
   'tool-cabinet':[100,.5,true],
@@ -199,6 +201,7 @@ export type FireItemLoss=Partial<Record<ItemId,number>>;
 
 export const isRepairableStructure=(s:Pick<Structure,'kind'|'material'|'ancientBed409'>):boolean=>!s.ancientBed409&&structureMaxHp(s)>0;
 import {isMaceItem269,maceMaterial269,MACE_DEFINITIONS_269} from './mace-content-269.ts';
+import {decorTable628} from './ancient-decor-data-628.ts';
 /** Migration 310 -> 311: a damaged building of a corrected kind keeps the
  * same fraction of its hit points (at least one, and at least one point of
  * damage while it was damaged). Applies to every saved building record. */

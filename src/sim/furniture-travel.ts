@@ -1,4 +1,5 @@
 import {plantPathCosts441} from './decorative-plants-441.ts';
+import {decorTable628} from './ancient-decor-data-628.ts';
 import {isWallAttachment} from './wall-torch-413.ts';
 import {isConduitKind} from './conduit-kinds-382.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -41,6 +42,7 @@ export function terrainTravelDelay(world:World,index:number):number {
 /** Current Core wiki path costs, converted by the local day/tick ratio (10).
  * Repeat suppression is shared by all qualifying furniture, not by instance. */
 export const FURNITURE_TRAVEL:Readonly<Record<StructureKind,Readonly<{delay:number;stand:boolean;repeat:boolean}>>>=Object.freeze({
+ ...decorTable628((f,k)=>({delay:f.impassable?0:f.pathCost/10,stand:false,repeat:!f.impassable&&k!=='ancient-razor-wire'})),
  'snowman':{delay:3,stand:false,repeat:true},'crater-small':{delay:4.2,stand:false,repeat:true},'crater-medium':{delay:4.2,stand:false,repeat:true},'crater-large':{delay:4.2,stand:false,repeat:true},
  'defoliator-ship-part':{delay:0,stand:false,repeat:false},'psychic-droner-ship-part':{delay:0,stand:false,repeat:false},
   // Schema 354, Buildings_Joy pathCost: hoopstone 14 (Standable), Game of Ur 14, billiards and poker 42.

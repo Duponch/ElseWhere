@@ -2,6 +2,7 @@ import {isSchema298OrLater} from './schema-compatibility-257.ts';
 import {isSchema275OrLater} from './schema-compatibility-257.ts';
 import {isSchema271OrLater} from './schema-compatibility-257.ts';
 import {isLocalRoadProp256} from './local-road-props-256.ts';
+import {isAncientDecor628} from './ancient-decor-data-628.ts';
 import {isStrawCouchSchema365} from './straw-couch-365.ts';
 import {isProspectiveFurnitureTextile256} from './bedroll-textiles-256.ts';
 import {isSpecialTextileMaterial383} from './special-textiles-383.ts';
@@ -37,7 +38,7 @@ export function validateDeconstruction(world: World, version: number, shapesOnly
     const d = j.deconstruction;
     if (j.kind !== 'deconstruct') { if (d !== undefined) errors.push('Unexpected deconstruction target.'); continue; }
     if (!d || typeof d !== 'object' || Array.isArray(d) || !Number.isSafeInteger(d.structureId)
-      || version<256&&(isLocalRoadProp256(d.kind)||d.kind==='ship-chunk') || version<224&&d.kind==='double-bed' || version<552&&d.kind==='royal-bed' || version<363&&(d.kind==='table-large'||d.kind==='double-bedroll'||d.kind==='wall-lamp'||d.kind==='double-sleeping-spot') || version<365&&d.kind==='couch' || !Object.hasOwn(STRUCTURE_DEFINITIONS, d.kind) || !validConstructionMaterial(d.kind,d.material,version) || d.material!==undefined&&version<30 || Object.keys(d).some(k => !['structureId', 'kind',...(version>=30?['material']:[])].includes(k))) {
+      || version<256&&(isLocalRoadProp256(d.kind)||d.kind==='ship-chunk')||version<628&&isAncientDecor628(d.kind) || version<224&&d.kind==='double-bed' || version<552&&d.kind==='royal-bed' || version<363&&(d.kind==='table-large'||d.kind==='double-bedroll'||d.kind==='wall-lamp'||d.kind==='double-sleeping-spot') || version<365&&d.kind==='couch' || !Object.hasOwn(STRUCTURE_DEFINITIONS, d.kind) || !validConstructionMaterial(d.kind,d.material,version) || d.material!==undefined&&version<30 || Object.keys(d).some(k => !['structureId', 'kind',...(version>=30?['material']:[])].includes(k))) {
       errors.push('Invalid deconstruction target.'); continue;
     }
     const s = deconstructionTarget(world, j);

@@ -4,6 +4,8 @@ import type {RwsThing} from './rws-save.ts';
 import {items,num,text} from './xml.ts';
 import type {Structure,Tile} from '../../sim/types.ts';
 import {validLocalRoadPropStructure256} from '../../sim/local-road-props-save-256.ts';
+import {isAncientDecor628,ancientDecorFacts628} from '../../sim/ancient-decor-data-628.ts';
+import {validateAncientDecor628} from '../../sim/ancient-decor-628.ts';
 import {validCaveHiveBuilding256} from '../../sim/cave-hive-save-256.ts';
 import {glowPodAgeAtCore256} from '../../sim/cave-hive-clocks-256.ts';
 import {validCollapsedRock256,admittedRoofTerrain256} from '../../sim/collapsed-rocks-256.ts';
@@ -31,6 +33,13 @@ export function admitImportedNaturalBuilding(ctx:ImportContext,t:RwsThing,s:Stru
   if(faction!==null&&(faction===undefined||faction!==w.worldFactions?.playerFactionId))return refuse('Propriétaire du mobilier routier absent ou non admis.',faction===undefined?'importer':'model');
   s.factionId=faction;
   return validLocalRoadPropStructure256(s,w.schemaVersion,w)||refuse('Composant de mobilier routier invalide.','unresolved');
+ }
+ // Schema 628: a ruin is neutral, or owned by the player only where Core lets it be claimed.
+ if(isAncientDecor628(s.kind)){
+  const player=w.worldFactions?.playerFactionId,claimed=faction!==null&&faction!==undefined&&faction===player&&ancientDecorFacts628(s.kind).claimable;
+  s.factionId=claimed?faction:null;
+  if(!claimed&&t.faction!==undefined)notes.adapted('buildings',`${t.def} : propriétaire ${t.faction} non raccordé, ruine conservée neutre.`);
+  return validateAncientDecor628({...w,structures:[s],packed:[],jobs:[]},w.schemaVersion).length===0||refuse('Ruine ancienne invalide dans Elsewhere.','unresolved');
  }
  if(s.kind==='glow-pod'){
   if(faction!==null&&(faction===undefined||faction!==insect&&faction!==w.worldFactions?.playerFactionId))return refuse('Propriétaire du bulbe lumineux absent ou non admis.',faction===undefined?'importer':'model');

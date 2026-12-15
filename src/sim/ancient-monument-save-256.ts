@@ -3,6 +3,7 @@ import {isSchema256Or257} from './schema-compatibility-257.ts';
 import {isCaveHiveKind256} from './cave-hive-state-256.ts';
 import {isAncientMonumentKind256,ancientMonumentMaterial256,ancientMonumentMaxHp256,ancientMonumentCells256,ANCIENT_MONUMENT_DEFS_256} from './ancient-monument-props-256.ts';
 import {isAncientNeutralKind256} from './ancient-monument-runtime-256.ts';
+import {isAncientDecor628} from './ancient-decor-data-628.ts';
 import {isFurnitureQuality} from './furniture-stats.ts';
 import {isCrashedShipKind462} from './crashed-ship-state-462.ts';
 import type {World} from './types.ts';
@@ -18,6 +19,7 @@ export function validAncientFactionField256(v:unknown,version:number):boolean {
  if(validTargetBuildingFactionShape263(v,version))return true;
  if(isCrashedShipKind462(read(v,'kind')))return version>=462&&int(v.factionId,1);
  if(read(v,'kind')==='ancient-cryptosleep-casket')return version>=256&&v.factionId===null;
+ if(isAncientDecor628(read(v,'kind')))return version>=628&&(v.factionId===null||int(v.factionId,1));
  return version>=256&&isAncientNeutralKind256(read(v,'kind'))&&(v.factionId===null||int(v.factionId,1));
 }
 /** New kinds only. The surrounding original record/namespace guards still run. */

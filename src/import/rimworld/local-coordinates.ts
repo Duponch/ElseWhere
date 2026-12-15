@@ -2,6 +2,7 @@ import type {Cell,Orientation,StructureKind,World} from '../../sim/types.ts';
 import {footprintCells} from '../../sim/definitions.ts';
 import {MODEL_FRONT_TURN} from '../../sim/room-front.ts';
 import {packRiverWater256,unpackRiverWater256} from '../../sim/river-water-owner-256.ts';
+import {ANCIENT_DECOR_628,ANCIENT_DECOR_KINDS_628} from '../../sim/ancient-decor-data-628.ts';
 
 /** RimWorld uses a Unity ground plane: increasing Z is north (up in its
  * map view). Elsewhere draws its X/Z ground in Three's right-handed view:
@@ -50,6 +51,8 @@ const FIXED_IMPORT_ORIENTATION=new Set<StructureKind>([
  'orbital-beacon','multi-analyzer','spike-trap','ied-high-explosive','ied-incendiary','ied-emp','ied-smoke','ied-firefoam','ied-antigrain','hopper',
  'transport-pod','caravan-packing-spot','party-spot','egg-box','column','urn','stele-large','stele-grand','ship-chunk','insect-hive','glow-pod','ancient-road-lamp','ship-computer','ship-sensors',
  'defoliator-ship-part','psychic-droner-ship-part',
+ // Schema 628: a ruin that cannot turn keeps its single orientation.
+ ...ANCIENT_DECOR_KINDS_628.filter(kind=>!ANCIENT_DECOR_628[kind].rotatable),
 ]);
 const cellKey=(c:Cell)=>`${c.x},${c.z}`;
 /** Match the exact reflected Core footprint, not an approximate transformed

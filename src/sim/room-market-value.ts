@@ -18,6 +18,7 @@ import {isBookcaseKind383} from './bookcase-383.ts';
 import type { FloorKind } from './flooring.ts';
 import { stuffCount554 } from './stuff-volume-554.ts';
 import type { Resource, ResourceKind, Structure, StructureKind, Tile } from './types.ts';
+import {decorTable628} from './ancient-decor-data-628.ts';
 
 /** Core 1.6.4871, StatWorker_MarketValue. These are market values, never
  * negotiated prices or the resale multiplier of a building. */
@@ -68,6 +69,8 @@ const def = (stuff: number, work: number, passability: Passability,
  * inheriting a fictitious value. Historical untyped furniture keeps Core's
  * abstract-stuff estimate rather than receiving a fabricated material. */
 const BUILDINGS: Readonly<Record<StructureKind, BuildingValueDef>> = Object.freeze({
+ // Schema 628: Core Ancient* Defs have no cost list; only WorkToBuild feeds the value.
+ ...decorTable628(f=>def(0,f.coreWork,f.impassable?'impassable':'pass-through')),
  'snowman':{...def(0,0,'pass-through'),baseMarketValue:0},'crater-small':{...def(0,0,'pass-through'),baseMarketValue:0},'crater-medium':{...def(0,0,'pass-through'),baseMarketValue:0},'crater-large':{...def(0,0,'pass-through'),baseMarketValue:0},
  'active-mech-drop-pod':{...def(0,0,'standable'),baseMarketValue:0},
  'firefoam-popper':def(0,1500,'pass-through',{steel:75,component:1}),

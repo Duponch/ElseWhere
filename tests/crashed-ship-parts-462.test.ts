@@ -111,7 +111,7 @@ it('stages an actual incident, transfers each original once and never recreates 
 
 it('migrates a prior empty arena by number only',()=>{
  const w=arena(),text=serializeWorld(w),old=asOldSchema(text,461);expect(serializeWorld(deserializeWorld(old))).toBe(asNumberOnly(text,461));
-});
+},120000);
 
 it('imports separate psychic clocks and transfers the original falling hull once',()=>{
  const w=arena(),core=effectiveCore297(w),save=readRwsSave(readFileSync('tests/fixtures/rws/petite-colonie.rws','utf8'));

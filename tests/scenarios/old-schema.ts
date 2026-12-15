@@ -7,6 +7,7 @@ import {isNewMetalKnife502,METAL_KNIFE_SCHEMA_502} from '../../src/sim/metal-kni
 import {isNewMetalFlakHelmet503,METAL_FLAK_HELMET_SCHEMA_503} from '../../src/sim/metal-flak-helmet-503.ts';
 import {LEGACY_TRAIT_IDS} from '../../src/sim/traits.ts';
 import {readFileSync} from 'node:fs';
+import {isAncientDecor628} from '../../src/sim/ancient-decor-data-628.ts';
 import {gunzipSync} from 'node:zlib';
 import {isCoreBackstoryId370} from '../../src/sim/core-backstories-370.ts';
 import {isTextileApparelItem308,isTextileMaterial308} from '../../src/sim/textile-apparel-308.ts';
@@ -192,6 +193,22 @@ export function asOldSchema(json:string,version:number):string {
   return JSON.stringify(raw);
 }
 
+/** Schema 628: the ruined Ancient* buildings, their deconstruction jobs and
+ * their two filth kinds (Filth_MachineBits, Filth_OilSmear) of a world. */
+function dropAncientDecor628(o:Record<string,unknown>):void {
+  if(Array.isArray(o.structures))o.structures=(o.structures as {kind?:unknown}[]).filter(s=>!isAncientDecor628(s?.kind));
+  if(Array.isArray(o.jobs))o.jobs=(o.jobs as {deconstruction?:{kind?:unknown}}[]).filter(j=>!isAncientDecor628(j?.deconstruction?.kind));
+  const filth=o.filth as {items?:{kind?:unknown}[]}|undefined;
+  if(filth&&Array.isArray(filth.items))filth.items=filth.items.filter(f=>f?.kind!=='machine-bits'&&f?.kind!=='oil-smear');
+}
+/** The current save without the ruined Ancient* decor a new map holds from
+ * schema 628: what a number-only migration of the same save below 628 gives
+ * back, since an old save never had any. */
+export function withoutAncientDecor628(json:string):string {
+  const raw=JSON.parse(json) as Record<string,unknown>;
+  dropAncientDecor628(raw);
+  return JSON.stringify(raw);
+}
 /** From schema 593 a domestic animal's Tameness deadline follows its species'
  * Core period (6 to 12 days, legacy-pets-593.ts), the first one of a starting
  * pet included; before, every period was 7.5 days. A deadline later than its
@@ -408,6 +425,8 @@ function strip(value:unknown,version:number):void {
   }
   if(version<623&&Array.isArray(o.structures))o.structures=(o.structures as {kind?:unknown}[]).filter(s=>s?.kind!=='snowman');
   if(version<623&&o.history407&&Array.isArray((o.history407 as {tales?:unknown}).tales)){const history=o.history407 as {tales:{def?:unknown}[]};history.tales=history.tales.filter(t=>t?.def!=='BuiltSnowman');}
+  // Schema 628 (ancient-decor-628): the ruined Ancient* buildings, their deconstruction jobs and their two filth kinds.
+  if(version<628)dropAncientDecor628(o);
   // Schema 620 (thoughts-audit-620): PyroUsed and the divorce, honeymoon and refused-proposal memories.
   if(version<620&&Array.isArray(o.roomMemories)){o.roomMemories=(o.roomMemories as {kind?:unknown}[]).filter(m=>m?.kind!=='pyro-used');if(!(o.roomMemories as unknown[]).length)delete o.roomMemories;}
   if(version<620&&Array.isArray(o.romanceMemories)){

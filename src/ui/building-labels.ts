@@ -1,6 +1,8 @@
 import type { StructureKind } from '../sim/types';
+import {decorTable628} from '../sim/ancient-decor-data-628';
 
 export const buildingLabels: Readonly<Record<StructureKind, string>> = {
+  ...decorTable628(f=>f.label),
   'snowman':'Bonhomme de neige','crater-small':'Petit cratère','crater-medium':'Cratère moyen','crater-large':'Grand cratère',
   'active-mech-drop-pod':'Capsule m?cano?de active',
   telescope:'Télescope',

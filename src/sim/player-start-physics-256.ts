@@ -2,8 +2,10 @@
  * This does not alter historical FURNITURE_TRAVEL or actor navigation.
  * 0=Standable,1=PassThroughOnly,2=Impassable; fill and edifice are independent. */
 import type {StructureKind} from './types.ts';
+import {decorTable628} from './ancient-decor-data-628.ts';
 export interface StartThingPhysics256 {readonly defId:string;readonly passability:0|1|2;readonly edifice:boolean;readonly door:boolean;readonly fence:boolean;readonly fullFill:boolean}
 export const START_STRUCTURE_PHYSICS_256={
+ ...decorTable628((f,k)=>({defId:f.def,passability:(f.impassable?2:1) as 1|2,edifice:true,door:false,fence:k==='ancient-fence',fullFill:f.fill>=1})),
  'snowman':{defId:'Snowman',passability:1,edifice:true,door:false,fence:false,fullFill:false},'crater-small':{defId:'CraterSmall',passability:1,edifice:true,door:false,fence:false,fullFill:false},'crater-medium':{defId:'CraterMedium',passability:1,edifice:true,door:false,fence:false,fullFill:false},'crater-large':{defId:'CraterLarge',passability:1,edifice:true,door:false,fence:false,fullFill:false},
  'defoliator-ship-part':{defId:'DefoliatorShipPart',passability:2,edifice:true,door:false,fence:false,fullFill:true},
  'psychic-droner-ship-part':{defId:'PsychicDronerShipPart',passability:2,edifice:true,door:false,fence:false,fullFill:true},

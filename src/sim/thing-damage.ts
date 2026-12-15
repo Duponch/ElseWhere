@@ -47,6 +47,7 @@ import { releaseFurniture } from './furniture-transfer.ts';
 import { planStructureDestruction } from './thing-destruction.ts';
 import {planNaturalHiveLoss256} from './cave-hive-loss-256.ts';
 import {isCrashedShipKind462,type ActualCrashedShip462} from './crashed-ship-state-462.ts';
+import {isAncientDecor628} from './ancient-decor-data-628.ts';
 import {notifyCrashedShipHarmed462} from './crashed-ship-runtime-462.ts';
 import {prepareBedOwnershipTransition256} from './actor-bed-transition-256.ts';
 import {prepareCoupleRelease285} from './couple-release-285.ts';
@@ -236,7 +237,8 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   const destruction=world.destroyed??{count:0,lost:{}},lost={...destruction.lost};
   const wreckLedger=wreck?planNaturalHiveLoss256(world.destroyed,wreck.kind,world.schemaVersion):undefined;if(wreck&&!wreckLedger)return false;
   // ActiveTransporter is an Item with no recipe or construction-material loss.
-  const activePod=s.kind==='active-mech-drop-pod';
+  // Nobody built a ruin of schema 628 (Ancient*): destroying one leaves no loss in the colony ledger, like an active transporter.
+  const activePod=s.kind==='active-mech-drop-pod'||isAncientDecor628(s.kind);
   const fermentation=fermentationContents265(s);if(fermentation)lost[fermentation.item]=(lost[fermentation.item]??0)+fermentation.quantity;
   if(!wreck)for(const cost of constructionRecipe(s).ingredients){const key=cost.item as keyof typeof lost,quantity=cost.quantity-(salvage?.returned.get(cost.item)??0);if(quantity)lost[key]=(lost[key]??0)+quantity;}
   if(serviceLoss)lost.component=(lost.component??0)+serviceLoss;

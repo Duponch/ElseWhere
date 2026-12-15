@@ -1,6 +1,9 @@
 import type { RuleDomain } from '../rules-types.ts';
 import { at, code, DAY, days, pinned, rule, sim, table } from '../rules-helpers.ts';
 import { SCHEMA_VERSION } from '../../sim/types.ts';
+import { ANCIENT_DECOR_628, ANCIENT_DECOR_KINDS_628 } from '../../sim/ancient-decor-data-628.ts';
+import { ANCIENT_DECOR_PARAMS_628, ANCIENT_DECOR_SEEDS_628 } from '../../sim/ancient-decor-generation-628.ts';
+import { GAME_ENDER_CHECK_TICKS, GAME_ENDER_COUNTDOWN_TICKS, GAME_ENDER_MIN_TICK, NEW_WANDERERS_COUNT, NEW_WANDERERS_DELAY_TICKS, NEW_WANDERERS_RESPITE_TICKS } from '../../sim/game-ender-state-627.ts';
 import { researchProjects } from '../../ui/research-projects.ts';
 import { RESEARCH_PREREQUISITES, RESEARCH_PARENT_LABELS } from '../../sim/research-prerequisites.ts';
 import { TRADE_CATALOGUE } from '../../sim/trade-catalogue.ts';
@@ -67,7 +70,6 @@ import { GRUDGE_RULES } from '../../sim/grudge-rules.ts';
 import { CORPSE_MAX_HIT_POINTS, CORPSE_MEAT_STAT_BASE, CORPSE_VALUE_FACTOR, MECH_BUTCHER_PRODUCTS, animalCorpseBaseMarketValue, finalizeCorpseMarketValue, humanCorpseBaseMarketValue, mechCorpseBaseMarketValue } from '../../sim/corpse-market-value.ts';
 import type { RaidRole } from '../../sim/raid-state.ts';
 import type { World } from '../../sim/types.ts';
-import { GAME_ENDER_CHECK_TICKS, GAME_ENDER_COUNTDOWN_TICKS, GAME_ENDER_MIN_TICK, NEW_WANDERERS_COUNT, NEW_WANDERERS_DELAY_TICKS, NEW_WANDERERS_RESPITE_TICKS } from '../../sim/game-ender-state-627.ts';
 
 const CORE_HOUR = 2500;
 const CORE_DAY = 60000;
@@ -642,6 +644,34 @@ export const WORLD_DOMAIN: RuleDomain = {
         table('population', 'Population de la planète', ['Réglage', 'Multiplicateur'], POPULATION_MULTIPLIERS.map((m, i) => [i, m]), sim('world-climate-settings.ts', 'POPULATION_MULTIPLIERS')),
       ],
       fidelity: 'adaptation', fidelityNote: 'Les scénarios reprennent en partie ceux du jeu de base.', notes: ['docs/gameplay/new-game-preparation-v333.md', 'docs/gameplay/geographic-continuation-v417.md'], related: ['difficulte'],
+    }),
+    rule(M, {
+      id: 'ruines-decor', title: 'Ruines anciennes : épaves, clôtures et restes de marcheur',
+      text: 'Sur une nouvelle carte, une dernière passe pose par-dessus la carte déjà générée des bâtiments anciens que la colonie peut croiser en dehors des ruines : quelques épaves de véhicules, de chars ou de bouches d’incendie (de {debrisMin} à {debrisMax}, de {debrisRoadMin} à {debrisRoadMax} quand la carte porte une route ancienne, alors posées sur la route), des clôtures et du fil barbelé, et les restes d’un marcheur de guerre. Chaque épave a une chance sur {engineBlockOdds} d’avoir un bloc moteur à moins de {engineBlockRadius} cases, et laisse des débris mécaniques et des taches d’huile autour d’elle. Une clôture suit les bords d’un carré de {fenceSideMin} à {fenceSideMax} cases de côté, sur {fenceShareMin} à {fenceShareMax} de son contour, chaque case étant omise une fois sur {fenceSkipOdds}. Les spots sont séparés d’au moins {minSpacing} cases, loin des bords et des ruines déjà générées, et à au moins {startClearance} cases du point d’arrivée de la colonie. La passe utilise ses propres flux de hasard (graines {seedDebris}, {seedFences} et {seedMechs}) : à graine égale, le terrain, les ressources et les ruines restent ceux d’avant. Une épave de véhicule, de char ou de marcheur ne se démonte pas : détruite, elle laisse des éclats d’acier à la place ; le reste (caisses, appareils, tuyaux, lampe) se démonte sans rien rendre, et seuls la lampe, les baies, les barils, le générateur, la table d’opération, le cylindre et les caisses de stockage peuvent être revendiqués. La lampe éclaire faiblement en jaune ; les autres ruines ne font qu’occuper et ralentir le terrain.',
+      values: [
+        code('debrisMin', 'Épaves de véhicule, sans route ancienne (minimum)', ANCIENT_DECOR_PARAMS_628.debrisCount[0], sim('ancient-decor-generation-628.ts', 'ANCIENT_DECOR_PARAMS_628')),
+        code('debrisMax', 'Épaves de véhicule, sans route ancienne (maximum)', ANCIENT_DECOR_PARAMS_628.debrisCount[1], sim('ancient-decor-generation-628.ts', 'ANCIENT_DECOR_PARAMS_628')),
+        code('debrisRoadMin', 'Épaves de véhicule, avec route ancienne (minimum)', ANCIENT_DECOR_PARAMS_628.debrisCountOnRoads[0], sim('ancient-decor-generation-628.ts', 'ANCIENT_DECOR_PARAMS_628')),
+        code('debrisRoadMax', 'Épaves de véhicule, avec route ancienne (maximum)', ANCIENT_DECOR_PARAMS_628.debrisCountOnRoads[1], sim('ancient-decor-generation-628.ts', 'ANCIENT_DECOR_PARAMS_628')),
+        code('engineBlockOdds', 'Bloc moteur : une chance sur', 1 / ANCIENT_DECOR_PARAMS_628.engineBlockChance, sim('ancient-decor-generation-628.ts', 'ANCIENT_DECOR_PARAMS_628')),
+        code('engineBlockRadius', 'Distance du bloc moteur', ANCIENT_DECOR_PARAMS_628.engineBlockRadius, sim('ancient-decor-generation-628.ts', 'ANCIENT_DECOR_PARAMS_628'), 'cases'),
+        code('fenceSideMin', 'Côté du carré de clôture (minimum)', ANCIENT_DECOR_PARAMS_628.fenceSide[0], sim('ancient-decor-generation-628.ts', 'ANCIENT_DECOR_PARAMS_628'), 'cases'),
+        code('fenceSideMax', 'Côté du carré de clôture (maximum)', ANCIENT_DECOR_PARAMS_628.fenceSide[1], sim('ancient-decor-generation-628.ts', 'ANCIENT_DECOR_PARAMS_628'), 'cases'),
+        code('fenceShareMin', 'Part du contour clôturée (minimum)', ANCIENT_DECOR_PARAMS_628.fenceRunShare[0], sim('ancient-decor-generation-628.ts', 'ANCIENT_DECOR_PARAMS_628')),
+        code('fenceShareMax', 'Part du contour clôturée (maximum)', ANCIENT_DECOR_PARAMS_628.fenceRunShare[1], sim('ancient-decor-generation-628.ts', 'ANCIENT_DECOR_PARAMS_628')),
+        code('fenceSkipOdds', 'Case de clôture omise : une fois sur', 1 / ANCIENT_DECOR_PARAMS_628.fenceSkipChance, sim('ancient-decor-generation-628.ts', 'ANCIENT_DECOR_PARAMS_628')),
+        code('minSpacing', 'Écart minimal entre deux spots', ANCIENT_DECOR_PARAMS_628.minSpacing, sim('ancient-decor-generation-628.ts', 'ANCIENT_DECOR_PARAMS_628'), 'cases'),
+        code('startClearance', 'Écart minimal au point d’arrivée', ANCIENT_DECOR_PARAMS_628.startClearance, sim('ancient-decor-generation-628.ts', 'ANCIENT_DECOR_PARAMS_628'), 'cases'),
+        code('seedDebris', 'Graine des épaves', ANCIENT_DECOR_SEEDS_628.roadDebris, sim('ancient-decor-generation-628.ts', 'ANCIENT_DECOR_SEEDS_628')),
+        code('seedFences', 'Graine des clôtures', ANCIENT_DECOR_SEEDS_628.fences, sim('ancient-decor-generation-628.ts', 'ANCIENT_DECOR_SEEDS_628')),
+        code('seedMechs', 'Graine des restes de marcheur', ANCIENT_DECOR_SEEDS_628.mechs, sim('ancient-decor-generation-628.ts', 'ANCIENT_DECOR_SEEDS_628')),
+      ],
+      tables: [
+        table('ruines', 'Bâtiments anciens', ['Ruine', 'Largeur', 'Profondeur', 'Points de vie', 'Couverture', 'Éclats d’acier', 'Démontable', 'Revendicable'],
+          ANCIENT_DECOR_KINDS_628.map(kind => { const f = ANCIENT_DECOR_628[kind]; return [f.label, f.width, f.depth, f.hitPoints, f.fill, f.slag, f.deconstructible ? 'oui' : 'non', f.claimable ? 'oui' : 'non']; }),
+          sim('ancient-decor-data-628.ts', 'ANCIENT_DECOR_628')),
+      ],
+      fidelity: 'adaptation', fidelityNote: 'Le jeu de base ne lance ces passes de génération qu’avec l’extension Ideology et ses cartes de référence n’en contiennent aucune : Elsewhere les ajoute par-dessus la carte, avec les graines, les listes et les probabilités de Core, sans jamais remplacer un bâtiment ni toucher une carte déjà générée. Les caisses, appareils et machines sont inertes et vides comme dans Core. Les caisses hermétiques, les nœuds de carburant, les tourelles anciennes, les bâtiments utilitaires, les plateformes d’atterrissage, les pipelines et les amas de ferraille des cartes de grotte ne sont pas encore générés.', notes: ['docs/development/ruines-anciennes-decor-628-20261215.md'], related: ['partie'],
     }),
     rule(M, {
       id: 'difficulte', title: 'Difficulté',

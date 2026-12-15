@@ -3,6 +3,7 @@ import {validCollapsedRock256,excavatedCollapsedRock256,admittedRoofTerrain256} 
 import type {Tile} from './types.ts';
 import {terrainBridgeable256} from './natural-terrain-runtime-256.ts';
 import {footprintContains} from './definitions.ts';
+import {decorTable628} from './ancient-decor-data-628.ts';
 import {barricadeStuff382} from './barricade-382.ts';
 import type {Cell,Job,World,StructureKind} from './types.ts';
 export const BRIDGE_SCHEMA_VERSION=247;
@@ -21,6 +22,7 @@ export function validBridgeTile(tile:{terrain?:unknown;floor?:unknown;snowDepth?
 /** Core1.6.4871 resolved terrainAffordanceNeeded. Stuff replaces it ONLY for
  * these explicit Stuff rows; furniture does not become Heavy just by stone. */
 export const BUILDING_SUPPORT:Readonly<Record<StructureKind,'Light'|'Medium'|'Heavy'|'Diggable'|'WaterproofConduitable'|'Stuff'|'None'>>={
+ ...decorTable628(()=>'Light' as const),
  'snowman':'Light','crater-small':'Light','crater-medium':'Light','crater-large':'Light',
  'defoliator-ship-part':'Light','psychic-droner-ship-part':'Light',
  'active-mech-drop-pod':'None',

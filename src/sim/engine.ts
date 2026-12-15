@@ -151,6 +151,7 @@ import {foggedCell256} from './exploration-state-256.ts';
 import {blindMineDesignation256} from './exploration-visibility-256.ts';
 import {hiddenExplorationCommandTarget256} from './exploration-command-targets-256.ts';
 import {isLocalRoadProp256} from './local-road-props-256.ts';
+import {isAncientDecor628} from './ancient-decor-data-628.ts';
 import {applyEggPermission256} from './animal-egg-permission-v256.ts';
 import {prepareConfirmedBedAssignment256} from './actor-bed-command-256.ts';
 import {commitActorBedClaim256} from './actor-map-bed-256.ts';
@@ -725,7 +726,7 @@ export function canDesignate(world: World, command: DesignateCommand|import('./c
   if(command&&inBounds(world,command.x,command.z)&&command.kind!=='mine'&&foggedCell256(world,cellIndex(world,command.x,command.z)))return refusal('missing-target','Cette cellule n’est pas encore découverte.');
   if(isCaveHiveKind256(command?.kind)&&(!installing||command.kind!=='glow-pod'||!isSchema256Or257(world.schemaVersion)||command.orientation!==0))return refusal('invalid-command','Cet édifice naturel est généré ; seul son vrai paquet peut être réinstallé.');
   if(isCrashedShipKind462(command?.kind))return refusal('invalid-command','Les fragments de vaisseau arrivent en chute.');
-  if(isLocalRoadProp256(command?.kind)||isShipChunk256(command?.kind))return refusal('invalid-command','Cet édifice routier est un vestige généré, sans commande de construction.');
+  if(isLocalRoadProp256(command?.kind)||isShipChunk256(command?.kind)||isAncientDecor628(command?.kind))return refusal('invalid-command','Cet édifice routier est un vestige généré, sans commande de construction.');
   if(command&&Object.hasOwn(command,'bridge'))return refusal('invalid-command','La fondation est un état de terrain, pas un champ de commande.');
   if(command?.kind==='build-bridge'||command?.kind==='remove-bridge')return canDesignateBridge(world,command);
   if(command&&Object.hasOwn(STRUCTURE_DEFINITIONS,command.kind)&&!marshSupportsFootprint(world,footprintCells(command),{kind:command.kind,material:installing?command.material:command.material??'wood'}))return refusal('incompatible-resource','Le terrain ou le pont léger ne porte pas cette construction.');

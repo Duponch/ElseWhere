@@ -61,6 +61,7 @@ import {ensureFireState} from './fire-rules.ts';
 import {validateWorld} from './serialization.ts';
 import { structuresOfKind } from './structure-navigation.ts';
 import { isSchema344OrLater } from './work-tab-344.ts';
+import {generateAncientDecor628,ANCIENT_DECOR_SEEDS_628} from './ancient-decor-generation-628.ts';
 
 const BASE_STEPS=new Set(['ElevationFertility','MutatorPostElevationFertility','RocksFromGrid','Terrain','MutatorPostTerrain','Roads','MutatorCriticalStructures','MutatorNonCriticalStructures','ScatterShrines','ScatterRuinsSimple','FindPlayerStartSpot','ScenParts','Plants','SteamGeysers','RockChunks','CaveHives','Snow','Animals','Fog','MutatorFinal']);
 export const BASE_PLAYER_GENERATION_ORDER_256=Object.freeze(CORE_4871_GEN_STEP_DEFS.filter(row=>BASE_STEPS.has(row.defName)).sort((a,b)=>a.order-b.order||a.index-b.index));
@@ -175,6 +176,8 @@ export function* createGeographicNewGame256(input:GeographicNewGameInput256,bind
  w.wildlife=originalWildlife?{...originalWildlife,animals:[...originalWildlife.animals,...animals.originals]}:{profile:GEOGRAPHIC_FAUNA_PROFILE_256,rng:runtimeRng,animals:animals.originals,eatenPlants:0,eatenNutrition:0,eatenItems:0};w.nextId=animals.nextId;
  initializeGeographicRenewal262(w);
  for(const initial of animals.initialGrowth){const a=animals.originals.find(a=>a.id===initial.animalId);if(!a?.growthTracker||a.growthTracker.value!==initial.value||a.growthTracker.nextCheckCore!==initial.nextCheckCore)throw Error('Initial growth receipt disagrees with its actual constructor owner');}
+ // Schema 628: the outdoor ruin decor, a late pass drawn on its own Core seed streams, on top of the finished map.
+ generateAncientDecor628(w,{start:start.cell,avoid:[...layoutRects,...usedRects],streams:{roadDebris:stream(ANCIENT_DECOR_SEEDS_628.roadDebris),fences:stream(ANCIENT_DECOR_SEEDS_628.fences),mechs:stream(ANCIENT_DECOR_SEEDS_628.mechs)}});
  yield {phase:'Fog1500',completed:18,total};
  // Animal admission above only writes the wildlife registry and id frontier.
  // With the already admitted start, fog uses the same standability and roofs.

@@ -25,7 +25,7 @@ import {newWeaponState} from '../src/sim/equipment-rules.ts';
 import {startingPawn} from '../src/sim/starting-pawns.ts';
 import {medicalCamp} from './scenarios/health.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
-import {asOldSchema,withHistoricalTamenessDeadlines593} from './scenarios/old-schema.ts';
+import {asOldSchema,withHistoricalTamenessDeadlines593,withoutAncientDecor628} from './scenarios/old-schema.ts';
 import {VerseRand} from '../src/sim/verse-rand.ts';
 import {SCHEMA_VERSION,TICKS_PER_DAY,type MaterialPile,type World} from '../src/sim/types.ts';
 import type {GearKind575} from '../src/sim/trader-kinds-575.ts';
@@ -212,7 +212,7 @@ test('a 579 save migrates to 580 by its number only: the held captive keeps its 
  // Below 593 the starting pet's first Tameness deadline is the historical 7.5 days (legacy-pets-593.ts).
  // The ship chunk drop (597) and man in black (598) states are adopted on the
  // first played step, never on load: the migrated save has neither yet.
- const lazy=JSON.parse(withHistoricalTamenessDeadlines593(current)) as Record<string,unknown>;
+ const lazy=JSON.parse(withoutAncientDecor628(withHistoricalTamenessDeadlines593(current))) as Record<string,unknown>;
  const strip=(o:unknown):void=>{if(!o||typeof o!=='object')return;if(Array.isArray(o)){o.forEach(strip);return;}
   const r=o as Record<string,unknown>;delete r.shipChunkDrop;delete r.strangerInBlack;
   // The named regions of the planet (607) are absent below their schema.

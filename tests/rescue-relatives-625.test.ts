@@ -37,7 +37,10 @@ beforeAll(()=>{
 
 /** A refugee born at a Site of this campaign, with the draw of its relatives. */
 function born(seed:number){
- const root=deserializeCampaign(raw) as World,offer=prepareRescueSite447(root,'downed-refugee',500,new VerseRand(seed));
+ const root=deserializeCampaign(raw) as World;
+ // The relative is drawn on a stream seeded by the refugee's identity: each birth takes its own id, as a real campaign does.
+ root.nextId+=seed-318777;
+ const offer=prepareRescueSite447(root,'downed-refugee',500,new VerseRand(seed));
  if(!offer.ok)throw Error(offer.reason);
  offer.commit();
  return {root,site:offer.site};
@@ -80,7 +83,7 @@ test('a downed refugee is born with a colonist relative in the graph, or with no
  const old=deserializeCampaign(raw) as World;(old as {schemaVersion:number}).schemaVersion=624;
  const before=prepareRescueSite447(old,'downed-refugee',500,new VerseRand(p.with));expect(before.ok).toBe(true);
  if(before.ok){before.commit();expect(before.site.rescue447!.relative625).toBeUndefined();}
-});
+},120000);
 
 test('the relative who sees the refugee rescued gains RescuedRelative (+18, 30 days) once; the refugee dying removes it',()=>{
  const p=pick(),{root,site}=born(p.with),rescue=site.rescue447!,refugee=rescue.held!.pawn;

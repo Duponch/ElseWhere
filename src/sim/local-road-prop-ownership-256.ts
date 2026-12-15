@@ -2,8 +2,11 @@ import {expandHomeAroundBuilding578} from './auto-home-578.ts';
 import {targetBuilding263,targetBuildingPlayerUse263,targetBuildingCanClaim263,targetBuildingCanDeconstruct263} from './world-target-building-263.ts';
 import {isAncientNeutralKind256} from './ancient-monument-runtime-256.ts';
 import {isLocalRoadProp256} from './local-road-props-256.ts';
+import {isAncientDecor628,ancientDecorFacts628} from './ancient-decor-data-628.ts';
 import type {CommandResult,Structure,World} from './types.ts';
 import { structureById } from './structure-navigation.ts';
+/** Neutral generated props: the road props, the ruined decor of schema 628 and the ancient monuments. */
+const neutralProp628=(s:Structure):boolean=>isLocalRoadProp256(s.kind)||isAncientDecor628(s.kind)||Object.hasOwn(s,'factionId')&&isAncientNeutralKind256(s.kind);
 type FactionWorld=Pick<World,'schemaVersion'|'worldFactions'>&Partial<Pick<World,'pawns'|'structures'>>;
 export interface ClaimRoadPropCommand256 {type:'claim-road-prop';structureId:number}
 /** Registry authority, never a conventional faction number or an inferred alias. */
@@ -16,7 +19,7 @@ export function roadPropCanRepair256(w:FactionWorld,s:Structure):boolean {
  if(targetBuilding263(w,s))return targetBuildingPlayerUse263(w,s);
  if(s.kind==='active-mech-drop-pod'||s.kind==='ship-chunk'||s.kind==='insect-hive')return false;
  if(s.kind==='glow-pod')return w.schemaVersion>=256&&s.factionId===roadPropPlayerFaction256(w);
- if(!(isLocalRoadProp256(s.kind)||Object.hasOwn(s,'factionId')&&isAncientNeutralKind256(s.kind)))return true;
+ if(!neutralProp628(s))return true;
  const player=roadPropPlayerFaction256(w);return player!==undefined&&s.factionId===player;
 }
 export function roadPropCanDeconstruct256(w:FactionWorld,s:Structure):boolean {
@@ -24,13 +27,15 @@ export function roadPropCanDeconstruct256(w:FactionWorld,s:Structure):boolean {
  if(s.kind==='active-mech-drop-pod'||s.kind==='insect-hive')return false;
  if(s.kind==='glow-pod')return w.schemaVersion>=256&&(s.factionId===null||s.factionId===roadPropPlayerFaction256(w));
  if(s.kind==='ship-chunk')return w.schemaVersion>=256&&s.factionId===null;
+ // Schema 628: a wreck without Deconstructible (vehicles, walkers, tank) can only be destroyed.
+ if(isAncientDecor628(s.kind))return ancientDecorFacts628(s.kind).deconstructible&&(s.factionId===null||roadPropCanRepair256(w,s));
  // Core neutral ClaimableBy permits deconstruction without first claiming.
  // Foreign ownership has no producer in this admitted prop domain.
- return !(isLocalRoadProp256(s.kind)||Object.hasOwn(s,'factionId')&&isAncientNeutralKind256(s.kind))||w.schemaVersion>=256&&(s.factionId===null||roadPropCanRepair256(w,s));
+ return !neutralProp628(s)||w.schemaVersion>=256&&(s.factionId===null||roadPropCanRepair256(w,s));
 }
 export function roadPropCanClaim256(w:FactionWorld,s:Structure):boolean {
  if(targetBuilding263(w,s))return !!w.structures&&!!w.pawns&&targetBuildingCanClaim263({schemaVersion:w.schemaVersion,worldFactions:w.worldFactions,structures:w.structures,pawns:w.pawns},s);
- return (s.kind==='glow-pod'||isLocalRoadProp256(s.kind)||Object.hasOwn(s,'factionId')&&isAncientNeutralKind256(s.kind))&&s.factionId===null&&roadPropPlayerFaction256(w)!==undefined;
+ return (s.kind==='glow-pod'||neutralProp628(s))&&(!isAncientDecor628(s.kind)||ancientDecorFacts628(s.kind).claimable)&&s.factionId===null&&roadPropPlayerFaction256(w)!==undefined;
 }
 export function claimRoadProp256(w:World,value:unknown):CommandResult {
  if(!value||typeof value!=='object'||Array.isArray(value))return {ok:false,code:'invalid-command',reason:'Commande de revendication invalide.'};
@@ -39,7 +44,7 @@ export function claimRoadProp256(w:World,value:unknown):CommandResult {
    ||!d.structureId||!('value'in d.structureId)||!Number.isSafeInteger(d.structureId.value)||d.structureId.value<1)
   return {ok:false,code:'invalid-command',reason:'Commande de revendication invalide.'};
  const s=structureById(w,d.structureId.value);
- if(!s||!(targetBuilding263(w,s)||s.kind==='glow-pod'||isLocalRoadProp256(s.kind)||Object.hasOwn(s,'factionId')&&isAncientNeutralKind256(s.kind)))return {ok:false,code:'missing-target',reason:'Vestige routier absent de cette carte.'};
+ if(!s||!(targetBuilding263(w,s)||s.kind==='glow-pod'||neutralProp628(s)))return {ok:false,code:'missing-target',reason:'Vestige routier absent de cette carte.'};
  if(!roadPropCanClaim256(w,s))return {ok:false,code:'invalid-command',reason:'Vestige non neutre ou faction du joueur non confirmée.'};
  s.factionId=roadPropPlayerFaction256(w)!;expandHomeAroundBuilding578(w,s);return {ok:true};
 }
