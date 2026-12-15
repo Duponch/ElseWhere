@@ -9,13 +9,20 @@ type OptionalRecreationKind = 'chemical' | 'reading' | typeof EXTRA_RECREATION_K
 export type RecreationKind = typeof RECREATION_KINDS[number] | OptionalRecreationKind;
 export type RecreationActivity = 'skygaze' | 'horseshoes' | 'chess' | 'social-relax' | 'visit-sick' | 'watch-television' | 'party' | 'read' | import('./joy-tables-354.ts').JoyTableActivity354
   /** Schema 366: JoyGiver_ViewArt, Meditative (the solitary kind). */
-  | 'view-art' | 'use-telescope';
+  | 'view-art' | 'use-telescope'
+  /** Schema 618: JoyGiver_GoForWalk and JoyGiver_VisitGrave, Meditative (joy-outdoors-618.ts). */
+  | 'go-for-walk' | 'visit-grave';
 export interface OrdinaryRecreationTask { activity: Exclude<RecreationActivity,'read'>; target: Cell; buildingId: number | null; seatId?: number; patientId?: number; partyStartedAtCore?:number; phase: 'travel' | 'active'; elapsed: number;
   /** Core WatchBuilding targetC: actual bed, with target the sleeping slot. */
   televisionBedId446?:number;
   /** Schema 354 billiards only: local ticks of the current shot (JobDriver_PlayBilliards ShotDuration)
    * and the tick the game began, its clock running through the walks between shots. */
-  shot354?: number; since354?: number }
+  shot354?: number; since354?: number;
+  /** Schema 618, go-for-walk only: the walk's clock and the cells still to reach. */
+  walk618?:import('./joy-outdoors-618.ts').Walk618;
+  /** Schema 618, visit-grave only, from the moment the visitor stands by the grave: the gain factor of the visit
+   * (RoomStatDef GraveVisitingJoyGainFactor of its room times the grave's JoyGainFactor), read once. */
+  graveFactor618?:number }
 export type RecreationTask=OrdinaryRecreationTask|ReadingTask295;
 export interface RecreationNeed { level: number; tolerance: Record<typeof RECREATION_KINDS[number], number>&Partial<Record<OptionalRecreationKind,number>>; bored: Record<typeof RECREATION_KINDS[number], boolean>&Partial<Record<OptionalRecreationKind,boolean>>; task: RecreationTask | null }
 export const RECREATION_DURATION = 400;
@@ -42,7 +49,9 @@ export function updateRecreation(pawn: Pawn,body?:import('./body-capacities.ts')
     joy.tolerance[kind]=Math.max(0,value-toleranceFall);
     if(joy.tolerance[kind]!<30)joy.bored[kind]=false;
   }
-  if (pawn.state !== 'recreating' || joy.task?.phase !== 'active'||joy.task.activity==='read'&&joy.task.stage!=='read') {
+  // Schema 618: a walker is paid on every tick of its walk, also between two cells.
+  if (joy.task?.activity==='go-for-walk'&&joy.task.walk618) {/* no fall while walking */}
+  else if (pawn.state !== 'recreating' || joy.task?.phase !== 'active'||joy.task.activity==='read'&&joy.task.stage!=='read') {
     const factor = joy.level < 1 ? 1 : joy.level < 15 ? .4 : joy.level < 30 ? .7 : 1;
     joy.level = Math.max(0, joy.level - 60 / TICKS_PER_DAY * factor * elapsedLocal);
   }

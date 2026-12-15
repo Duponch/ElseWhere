@@ -170,7 +170,7 @@ export function humanGestureCode(pawn:Pawn):number {
     case 'chess':case 'poker':case 'game-of-ur':return HUMAN_GESTURE.tableGame;
     case 'watch-television':return HUMAN_GESTURE.television;
     case 'social-relax':case 'visit-sick':case 'party':return HUMAN_GESTURE.chat;
-    case 'view-art':return HUMAN_GESTURE.viewArt;
+    case 'view-art':case 'visit-grave':return HUMAN_GESTURE.viewArt;
     default:return 0;
   }
 }

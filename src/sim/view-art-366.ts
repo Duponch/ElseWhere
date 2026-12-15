@@ -32,6 +32,7 @@ export const VIEW_ART_BASE_CHANCE_366=1;
 export const VIEW_ART_DURATION_366=RECREATION_DURATION;
 /** StatDef JoyGainFactor (Stats_Building_Special.xml): base 1, StatPart_Quality. */
 const QUALITY_JOY_366:Readonly<Record<string,number>>=Object.freeze({awful:.76,poor:.88,normal:1,good:1.12,excellent:1.24,masterwork:1.4,legendary:1.8});
+export const joyQualityFactor366=(quality:string):number=>QUALITY_JOY_366[quality]??1;
 
 /** JoyGiver.CanBeGivenTo: the required Sight capacity. */
 export const viewArtCapable366=(pawn:Pawn):boolean=>pawnBody(pawn).capacities.sight>0;
@@ -42,7 +43,7 @@ function environment(world:World):WorkEnvironment {
   return cache.read(world);
 }
 /** Thing.Faction == Faction.OfPlayer: a structure without a faction field is the colony's own. */
-const playerOwned=(world:World,s:Structure):boolean=>!Object.hasOwn(s,'factionId')||s.factionId===undefined||s.factionId!==null&&s.factionId===world.worldFactions?.playerFactionId;
+export const playerOwned366=(world:World,s:Structure):boolean=>!Object.hasOwn(s,'factionId')||s.factionId===undefined||s.factionId!==null&&s.factionId===world.worldFactions?.playerFactionId;
 
 /** JoyUtility.EnjoyableOutsideNow(pawn): rain rate under 0.25, no game
  * condition forbidding it (toxic fallout, volcanic winter), and the outdoor
@@ -93,7 +94,7 @@ export function viewArtCandidates366(world:World,pawn:Pawn,allowed:(cell:Cell)=>
   let outside:boolean|undefined,env:WorkEnvironment|undefined;
   const out:Structure[]=[];
   for(const s of sculptures){
-    if(viewed.has(s.id)||!playerOwned(world,s)||deconstructionReserved(world,s.id,pawn.id))continue;
+    if(viewed.has(s.id)||!playerOwned366(world,s)||deconstructionReserved(world,s.id,pawn.id))continue;
     if(world.tiles[s.z*world.width+s.x]?.fogged)continue;
     if(!isRoofed(world,roofIndex(world,s))&&!(outside??=enjoyableOutsideNow366(world,pawn)))continue;
     if(!footprintCells(s).every(allowed))continue;
@@ -159,12 +160,14 @@ export interface ViewArtChoice366 {task:OrdinaryRecreationTask;path:Cell[]}
  * path end). An unreachable sculpture is dropped and another drawn among the
  * rest, so the choice follows Core's weights among the reachable ones.
  * 'pending' waits for the shared navigation budget. */
-export function chooseViewArt366(world:World,sculptures:readonly Structure[],io:{standable:(cell:Cell)=>boolean;reserved:ReadonlySet<number>;search:(goals:ReadonlySet<number>)=>Reachability|null;random:()=>number}):ViewArtChoice366|'pending'|null {
+export function chooseViewArt366(world:World,sculptures:readonly Structure[],io:{standable:(cell:Cell)=>boolean;reserved:ReadonlySet<number>;search:(goals:ReadonlySet<number>)=>Reachability|null;random:()=>number},
+  /** Schema 618: the same walk to a thing's touch ring serves the graves of JoyGiver_VisitGrave. */
+  spec:{activity:'view-art'|'visit-grave';weight:(world:World,s:Structure)=>number}={activity:'view-art',weight:viewArtWeight366}):ViewArtChoice366|'pending'|null {
   const pool=[...sculptures];
   let geometry:ReturnType<typeof captureStructureNavigation>|undefined;
   const at=(c:Cell)=>(geometry??=captureStructureNavigation(world)).at(c);
   while(pool.length){
-    const weights=pool.map(s=>viewArtWeight366(world,s));
+    const weights=pool.map(s=>spec.weight(world,s));
     let draw=io.random()*weights.reduce((sum,w)=>sum+w,0),index=0;
     for(;index<pool.length-1;index++){draw-=weights[index]!;if(draw<0)break;}
     const sculpture=pool.splice(index,1)[0]!;
@@ -180,7 +183,7 @@ export function chooseViewArt366(world:World,sculptures:readonly Structure[],io:
       if(!best||cost<best.cost)best={target,path,cost};
     }
     if(!best)continue;
-    return {task:{activity:'view-art',buildingId:sculpture.id,target:best.target,phase:'travel',elapsed:0},path:best.path};
+    return {task:{activity:spec.activity,buildingId:sculpture.id,target:best.target,phase:'travel',elapsed:0},path:best.path};
   }
   return null;
 }

@@ -46,7 +46,7 @@ export const HUMAN_ANIMATIONS:readonly HumanAnimation[]=Object.freeze([
     description:'Parle avec les mains puis écoute en hochant la tête, tourné vers les autres.'},
   {id:'party',label:'Fête : discuter debout',group:'loisirs',pose:0,activity:HUMAN_GESTURE.chat,state:'fête de la colonie',
     description:'Debout, parle avec les mains puis écoute en hochant la tête, regarde autour de lui.'},
-  {id:'view-art',label:'Admirer une œuvre d’art',group:'loisirs',pose:0,activity:HUMAN_GESTURE.viewArt,state:'admirer une sculpture',
+  {id:'view-art',label:'Admirer une œuvre d’art',group:'loisirs',pose:0,activity:HUMAN_GESTURE.viewArt,state:'admirer une sculpture ou se recueillir sur une tombe',
     description:'Mains dans le dos, le regard levé vers l’œuvre, qu’il parcourt lentement.'},
   {id:'throw',label:'Lancer (fer à cheval, anneau, billard)',group:'loisirs',pose:4,activity:0,state:'fer à cheval, anneau de pierre ou billard',
     description:'Le bras lance en cadence vers la cible.'},

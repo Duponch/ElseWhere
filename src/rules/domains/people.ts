@@ -11,6 +11,8 @@ import { adultHungerFactor } from '../../sim/items.ts';
 import { RECREATION_DURATION, RECREATION_GAIN, RECREATION_KINDS, recreationMood } from '../../sim/recreation-rules.ts';
 import { COLONY_EXPECTATIONS } from '../../sim/expectations.ts';
 import { JOY_TABLES_354 } from '../../sim/joy-tables-354.ts';
+import { BASIC_NEED_SOON_618, GO_FOR_WALK_618, GRAVE_ROOM_CURVE_618, GRAVE_WEIGHT_618, SKYGAZE_618, VISIT_GRAVE_618, WALK_PATH_618 } from '../../sim/joy-outdoors-618.ts';
+import { joyQualityFactor366 } from '../../sim/view-art-366.ts';
 import { HUMAN_COMFY_MAX_343, HUMAN_COMFY_MIN_343 } from '../../sim/first-days-memories-343.ts';
 import { ROOM_SIZE_INITIAL_345 } from '../../sim/room-size-need-345.ts';
 import { MOOD_BASE, MOOD_FALL_PER_HOUR, MOOD_RISE_PER_HOUR, MOOD_THOUGHTS_FOR_RULES } from '../../sim/mood.ts';
@@ -190,6 +192,36 @@ export const NEEDS_DOMAIN: RuleDomain = {
           Object.values(JOY_TABLES_354).map(t => [t.label, RECREATION_KIND_LABELS[t.joyKind as RecreationKind] ?? t.joyKind, t.joyGainFactor, t.maxParticipants]), sim('joy-tables-354.ts', 'JOY_TABLES_354')),
       ],
       fidelity: 'core', notes: ['docs/development/recreation.md', 'docs/gameplay/joy-tables-v354.md'], related: ['attentes', 'humeur.pensees'],
+    }),
+    rule(N, {
+      id: 'loisirs-dehors', title: 'Promenade, recueillement sur une tombe et ciel',
+      text: 'Trois loisirs méditatifs se jouent dehors. La promenade (poids de base {walkChance}, {walkDuration} tics locaux) n’est proposée que si l’extérieur est agréable (ni pluie, ni retombées toxiques, température dans la plage de confort du colon) et que le colon n’est pas sur le point d’avoir sommeil (sous {restSoon}) ou faim (sous {foodSoon}) : il tire un point de départ à découvert, ni sur une toiture, ni dans l’eau, la boue ou le marais, ni sur un piège, puis fait le tour de {nodes} points en pas de {stepMin} à {stepMax} cases, sans virage de plus de {turn} degrés ni point trop loin du départ, avant de revenir au départ ; son loisir monte à chaque tic de marche sans baisser en route, et la promenade cesse dès que l’extérieur cesse d’être agréable. Le recueillement sur une tombe (poids de base {graveChance}, {graveDuration} tics locaux) mène le colon à une tombe ou un sarcophage de la colonie qui abrite l’un des siens, un seul visiteur à la fois, à découvert seulement par beau temps ; chaque tombe pèse {graveBase} moins la distance, au moins {graveMin}. Le gain est multiplié par la pièce de la tombe (voir la courbe) et par la qualité du sarcophage, puis le récit « a rendu visite à une tombe » est noté. Observer le ciel exige la vue et le goût du plein air (un habitant des profondeurs ne regarde pas le ciel), cesse sous la pluie au-delà de {rain} et dès que l’extérieur n’est plus agréable ; sous une aurore, son poids est multiplié par {auroraChance} et son gain par {auroraGain}.',
+      values: [
+        code('walkChance', 'Poids de base de la promenade', GO_FOR_WALK_618.baseChance, sim('joy-outdoors-618.ts', 'GO_FOR_WALK_618')),
+        code('walkDuration', 'Durée de la promenade', GO_FOR_WALK_618.duration, sim('joy-outdoors-618.ts', 'GO_FOR_WALK_618'), 'tics locaux'),
+        code('restSoon', 'Sommeil sous lequel on ne part pas', BASIC_NEED_SOON_618.rest, sim('joy-outdoors-618.ts', 'BASIC_NEED_SOON_618'), 'points'),
+        code('foodSoon', 'Nourriture sous laquelle on ne part pas', BASIC_NEED_SOON_618.hunger, sim('joy-outdoors-618.ts', 'BASIC_NEED_SOON_618'), 'points'),
+        code('nodes', 'Points du tour', WALK_PATH_618.nodes, sim('joy-outdoors-618.ts', 'WALK_PATH_618')),
+        code('stepMin', 'Pas minimal', WALK_PATH_618.stepMin, sim('joy-outdoors-618.ts', 'WALK_PATH_618'), 'cases'),
+        code('stepMax', 'Pas maximal', WALK_PATH_618.stepMax, sim('joy-outdoors-618.ts', 'WALK_PATH_618'), 'cases'),
+        code('turn', 'Virage maximal', WALK_PATH_618.maxTurn, sim('joy-outdoors-618.ts', 'WALK_PATH_618'), 'degrés'),
+        code('graveChance', 'Poids de base du recueillement', VISIT_GRAVE_618.baseChance, sim('joy-outdoors-618.ts', 'VISIT_GRAVE_618')),
+        code('graveDuration', 'Durée du recueillement', VISIT_GRAVE_618.duration, sim('joy-outdoors-618.ts', 'VISIT_GRAVE_618'), 'tics locaux'),
+        code('graveBase', 'Poids d’une tombe à distance nulle', GRAVE_WEIGHT_618.base, sim('joy-outdoors-618.ts', 'GRAVE_WEIGHT_618')),
+        code('graveMin', 'Poids minimal d’une tombe', GRAVE_WEIGHT_618.min, sim('joy-outdoors-618.ts', 'GRAVE_WEIGHT_618')),
+        code('rain', 'Pluie au-delà de laquelle on ne regarde plus le ciel', SKYGAZE_618.maxRain, sim('joy-outdoors-618.ts', 'SKYGAZE_618')),
+        code('auroraChance', 'Poids du ciel sous une aurore', SKYGAZE_618.auroraChance, sim('joy-outdoors-618.ts', 'SKYGAZE_618'), 'fois'),
+        code('auroraGain', 'Gain du ciel sous une aurore', SKYGAZE_618.auroraGain, sim('joy-outdoors-618.ts', 'SKYGAZE_618'), 'fois'),
+      ],
+      tables: [
+        table('tombe-pièce', 'Gain d’un recueillement selon l’impression de la pièce', ['Impression de la pièce', 'Facteur'],
+          GRAVE_ROOM_CURVE_618.map(([impressiveness, factor]) => [impressiveness, factor]), sim('joy-outdoors-618.ts', 'GRAVE_ROOM_CURVE_618')),
+        table('tombe-qualité', 'Gain d’un recueillement selon la qualité du sarcophage', ['Qualité', 'Facteur'],
+          ([['awful', 'Épouvantable'], ['poor', 'Pauvre'], ['normal', 'Normale'], ['good', 'Bonne'], ['excellent', 'Excellente'], ['masterwork', 'Chef-d’œuvre'], ['legendary', 'Légendaire']] as const)
+            .map(([quality, label]) => [label, joyQualityFactor366(quality)]), sim('view-art-366.ts', 'joyQualityFactor366')),
+      ],
+      fidelity: 'core', fidelityNote: 'Le point de départ de la promenade vient d’un bloc de douze cases voisin du colon (dix cases tirées par bloc, pas de second passage exhaustif) plutôt que de la région la plus proche ; un piège connu tient lieu de danger ; une tombe inaccessible est écartée et une autre tirée ; la température et la pluie sont relues tous les dix tics.',
+      notes: ['docs/development/loisirs-etats-mentaux-618-20261215.md', 'docs/gameplay/joy-tables-v354.md'], related: ['loisirs', 'attentes'],
     }),
     rule(N, {
       id: 'attentes', title: 'Attentes de la colonie',
@@ -451,6 +483,22 @@ export const MOOD_DOMAIN: RuleDomain = {
       ],
       fidelity: 'core', fidelityNote: 'Sans régions : la place juste à l’extérieur de la colonie lit les espaces de pièce, leurs toits et la grille de tir ; la tombe la plus proche est choisie à vol d’oiseau ; le point de sortie ignore danger et zones ; la faction donnée par le monde ne préfère pas les factions médiévales.',
       notes: ['docs/development/crises-restantes-20261213.md'], related: ['ruptures', 'crises-malveillantes'],
+    }),
+    rule(M, {
+      id: 'etats-mentaux-core', title: 'États mentaux du jeu de base',
+      text: 'Chaque état mental du jeu de base qui peut naître sans extension existe dans le jeu : les crises tirées par l’humeur (voir la table des crises), les états des animaux (enragé, enragé permanent des meutes, des embuscades, des sites et de la scaria) et la fureur permanente de la scaria. Trois états de Core n’ont aucun déclencheur hors extensions : la fureur des mécanoïdes (donnée seulement par le chargeur de mécanoïdes de l’extension Biotech et par le neuroquake de l’extension Royauté), le cocon dérangé (aucun cocon n’existe sans extension) et l’errance psychotique courte (définie dans les fichiers de Core, mais qu’aucune classe n’appelle) ; ils ne sont donc pas créés.',
+      tables: [table('etats-core', 'États mentaux de Core et leur place dans le jeu', ['État de Core', 'Dans le jeu', 'Déclencheur'], [
+        ['Wander_Sad', 'Errance triste', 'Rupture mineure d’humeur'],
+        ['Wander_Psychotic', 'Errance psychotique', 'Rupture majeure d’humeur'],
+        ['Wander_OwnRoom', 'Retraite dans sa chambre', 'Rupture mineure d’humeur'],
+        ['Wander_Psychotic_Short', 'Absent', 'Aucun appel dans Core'],
+        ['BerserkPermanent', 'Fureur permanente de la scaria', 'Infection de scaria'],
+        ['ManhunterPermanent', 'Enragé permanent', 'Meutes, embuscades, sites de chasseurs, scaria'],
+        ['BerserkMechanoid', 'Absent', 'Chargeur de mécanoïdes (Biotech), neuroquake (Royauté)'],
+        ['CocoonDisturbed', 'Absent', 'Cocon dérangé (extensions)'],
+      ], sim('mental-catalog.ts', 'MENTAL_CRISIS_CATALOG'))],
+      fidelity: 'core', fidelityNote: 'Les trois états absents n’ont aucun déclencheur sans extension ; ils rejoindront le jeu avec elles.',
+      notes: ['docs/development/loisirs-etats-mentaux-618-20261215.md'], related: ['ruptures', 'crises-restantes'],
     }),
     rule(M, {
       id: 'inspirations', title: 'Inspirations',

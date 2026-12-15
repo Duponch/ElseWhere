@@ -2,6 +2,7 @@ import { isBedKind } from './bed-kinds.ts';
 import {isJoyTableActivity354,isJoyTableKind354,isJoyTablesSchema354} from './joy-tables-354.ts';
 import {joyTableSiteValid354} from './joy-table-recreation-354.ts';
 import {viewArtSiteValid366} from './view-art-366.ts';
+import {graveVisitSiteValid618,isJoyOutdoors618,walkSiteValid618} from './joy-outdoors-618.ts';
 import {structureById} from './structure-navigation.ts';
 import {telescopeSpot396,telescopeUnroofed396} from './telescope-396.ts';
 import {volcanicWinterActive310} from './volcanic-winter-state-310.ts';
@@ -131,6 +132,8 @@ export function recreationSiteValid(world: World, task: RecreationTask, space?: 
   if(task.activity==='skygaze'&&isRoofed(world,roofIndex(world,task.target)))return false;
   if (!standableRecreationCell(world,task.target,space)) return false;
   if(task.activity==='view-art')return viewArtSiteValid366(world,task,structureById(world,task.buildingId));
+  if(task.activity==='go-for-walk')return isJoyOutdoors618(world.schemaVersion)&&walkSiteValid618(world,task);
+  if(task.activity==='visit-grave')return graveVisitSiteValid618(world,task,structureById(world,task.buildingId));
   if(task.activity==='use-telescope'){
     const scope=structureById(world,task.buildingId);
     if(scope?.kind!=='telescope'||!telescopeUnroofed396(world,scope))return false;

@@ -10,11 +10,14 @@ import {interruptWork} from './interrupted-cargo.ts';
 import { allowedAreaAllows,captureAllowedArea } from './allowed-area-state.ts';
 import { assignmentAt } from './schedule.ts';
 import { gainRecreation, RECREATION_GAIN, RECREATION_DURATION, VISIT_SICK_DURATION, recreationKind, recreationRandom, type OrdinaryRecreationTask, type RecreationActivity, type RecreationTask } from './recreation-rules.ts';
-import { adjacentToTable, availableChessTables, availablePins, availableTelevisions, captureRecreationResources, chessCells, horseshoeCells, isGatherSpot, nearVisitPatient, recreationSiteValid, recreationSpace, standableRecreationCell, visitablePatient, visitPatient, visitChanceScore325,type RecreationSpace } from './recreation-space.ts';
+import { clearThrow, adjacentToTable, availableChessTables, availablePins, availableTelevisions, captureRecreationResources, chessCells, horseshoeCells, isGatherSpot, nearVisitPatient, recreationSiteValid, recreationSpace, standableRecreationCell, visitablePatient, visitPatient, visitChanceScore325,type RecreationSpace } from './recreation-space.ts';
 import { opinionOf } from './social-state.ts';
 import {isJoyTableActivity354,isJoyTablesSchema354,JOY_TABLE_BY_ACTIVITY_354} from './joy-tables-354.ts';
 import {availableJoyTables354,billiardsGameOver354,billiardsShotOver354,joyTableActiveTick354,joyTableCandidates354,joyTableCapable354,nextBilliardsCell354} from './joy-table-recreation-354.ts';
-import {chooseViewArt366,isViewArtSchema366,VIEW_ART_BASE_CHANCE_366,viewArtCandidates366,viewArtCapable366,viewArtGainFactor366} from './view-art-366.ts';
+import {chooseViewArt366,enjoyableOutsideNow366,isViewArtSchema366,VIEW_ART_BASE_CHANCE_366,viewArtCandidates366,viewArtCapable366,viewArtGainFactor366} from './view-art-366.ts';
+import {GO_FOR_WALK_618,SKYGAZE_618,VISIT_GRAVE_618,appendGraveVisitTale618,graveGainFactor618,graveVisitCandidates618,graveWeight618,isJoyOutdoors618,planWalk618,processWalk618,willSoonHaveBasicNeed618} from './joy-outdoors-618.ts';
+import {auroraActive305} from './misc-incidents-305.ts';
+import {weatherRainRate} from './weather.ts';
 import {structureById} from './structure-navigation.ts';
 import {JOY_FOOD_WEIGHT_394,chemicalJoySources394,chemicalJoyWeight394,joyFoodSources394,offerJoyIngestion394} from './recreation-ingestion-394.ts';
 /** Core FindRandomSickPawn (schema 325): one patient drawn by opinion and
@@ -48,7 +51,7 @@ import {televisionBedRest446} from './television-bed-state-446.ts';
 import {patientWork} from './patient-rest.ts';
 import {televisionBedPlace446} from './bed-television-446.ts';
 
-const labels: Record<RecreationActivity,string> = {'use-telescope':'observer au télescope',horseshoes: 'jouer aux fers à cheval', skygaze: 'observer le ciel', chess:'jouer aux échecs','social-relax':'se détendre ensemble','visit-sick':'rendre visite à un malade','watch-television':'regarder la télévision',party:'participer à la fête',read:'lire un roman',hoopstone:JOY_TABLE_BY_ACTIVITY_354.hoopstone.activityLabel,billiards:JOY_TABLE_BY_ACTIVITY_354.billiards.activityLabel,'game-of-ur':JOY_TABLE_BY_ACTIVITY_354['game-of-ur'].activityLabel,poker:JOY_TABLE_BY_ACTIVITY_354.poker.activityLabel,'view-art':'admirer une œuvre d’art'};
+const labels: Record<RecreationActivity,string> = {'go-for-walk':'se promener','visit-grave':'se recueillir sur une tombe','use-telescope':'observer au télescope',horseshoes: 'jouer aux fers à cheval', skygaze: 'observer le ciel', chess:'jouer aux échecs','social-relax':'se détendre ensemble','visit-sick':'rendre visite à un malade','watch-television':'regarder la télévision',party:'participer à la fête',read:'lire un roman',hoopstone:JOY_TABLE_BY_ACTIVITY_354.hoopstone.activityLabel,billiards:JOY_TABLE_BY_ACTIVITY_354.billiards.activityLabel,'game-of-ur':JOY_TABLE_BY_ACTIVITY_354['game-of-ur'].activityLabel,poker:JOY_TABLE_BY_ACTIVITY_354.poker.activityLabel,'view-art':'admirer une œuvre d’art'};
 const urgentDoctorCall=(world:World,pawn:Pawn):boolean=>urgentWorkEnabled(pawn,'doctor',world)&&world.pawns.some(p=>p!==pawn&&allowedAreaAllows(world,pawn,p)&&lyingPatient(p)&&urgentTreatment(p));
 
 /** Restore an ongoing care job at the same occupied bed, including after a
@@ -64,6 +67,13 @@ function resumeCareAfterTelevision447(world:World,pawn:Pawn,context:NeedContext)
     pawn.state='resting';
   }
   return true;
+}
+/** JoyUtility.EnjoyableOutsideNow as a fail condition: JobDriver_GoForWalk at any
+ * time, JobDriver_Skygaze once the pawn lies down. Looked at every ten local ticks. */
+function outdoorsLost618(world:World,pawn:Pawn,task:RecreationTask):boolean {
+  if(task.activity==='read')return false;
+  if(task.activity!=='go-for-walk'&&!(task.activity==='skygaze'&&task.phase==='active'))return false;
+  return (world.tick+pawn.id)%10===0&&!enjoyableOutsideNow366(world,pawn);
 }
 /** Search shares the existing bounded navigation budget. No gain in transit,
  * no worker/cargo preemption just because the timetable recommends recreation. */
@@ -92,11 +102,16 @@ export function processRecreation(world: World, pawn: Pawn, context: NeedContext
       || joy.task.activity==='use-telescope'&&pawnBody(pawn).capacities.sight<=0
       || joy.task.activity==='watch-television'&&(world.schemaVersion<190||!isColonist(pawn)||!!pawn.prisoner||!!pawn.visitor||pawnBody(pawn).capacities.sight<=0||watchingInBed&&!pawnBody(pawn).canBeAwake)
       || (joy.task.activity==='social-relax'||joy.task.activity==='visit-sick')&&!canSocialize(world,pawn,true)
+      || outdoorsLost618(world,pawn,joy.task)
       || !allowedAreaRecreationAllowed(world,pawn,joy.task)||!recreationSiteValid(world,joy.task,undefined,context.recreationTopology,television)) {
       if(watchingInBed&&world.schemaVersion>=447&&!urgentDoctorCall(world,pawn)&&resumeCareAfterTelevision447(world,pawn,context))return true;
       context.release(); return false;
     }
     const task=joy.task;
+    if(task.activity==='go-for-walk'){
+      if(!task.walk618||processWalk618(world,pawn,task,context)==='done'){context.event(`${pawn.name} termine son loisir : ${labels[task.activity]}.`);context.release();}
+      return true;
+    }
     if (task.phase==='travel') {
       // Schema 354: the billiards game clock (joyDuration since the game
       // started) keeps running while the player walks to the next shot.
@@ -105,11 +120,12 @@ export function processRecreation(world: World, pawn: Pawn, context: NeedContext
       const needsSettledContact=task.activity==='watch-television'&&world.schemaVersion>=446||world.schemaVersion>=453&&(task.activity==='social-relax'||task.activity==='poker'||task.activity==='billiards');
       if(pawn.x!==task.target.x||pawn.z!==task.target.z||needsSettledContact&&(pawn.moveCooldown>0||(pawn.motion?.end??0)>world.tick)) {context.move(task.target,true);return true;}
       task.phase='active';pawn.path=[];pawn.state='recreating';
+      if(task.activity==='visit-grave')task.graveFactor618=graveGainFactor618(world,pawn,structureById(world,task.buildingId));
       if(!between)context.event(`${pawn.name} commence à ${labels[task.activity]}.`);
       if(task.activity==='billiards')task.since354??=world.tick;
     }
     const joyTable=isJoyTableActivity354(task.activity);
-    pawn.state='recreating';gainRecreation(joy,recreationKind(task.activity),RECREATION_GAIN*(task.activity==='watch-television'?televisionGain(television?.kind):task.activity==='use-telescope'?TELESCOPE_396.gainFactor:joyTable?joyTableActiveTick354(world,pawn,task as OrdinaryRecreationTask):task.activity==='view-art'?viewArtGainFactor366(world,structureById(world,task.buildingId)):1));
+    pawn.state='recreating';gainRecreation(joy,recreationKind(task.activity),RECREATION_GAIN*(task.activity==='watch-television'?televisionGain(television?.kind):task.activity==='use-telescope'?TELESCOPE_396.gainFactor:joyTable?joyTableActiveTick354(world,pawn,task as OrdinaryRecreationTask):task.activity==='view-art'?viewArtGainFactor366(world,structureById(world,task.buildingId)):task.activity==='visit-grave'?task.graveFactor618??1:task.activity==='skygaze'&&auroraActive305(world)?SKYGAZE_618.auroraGain:1));
     if(task.activity==='visit-sick') {
       const patient=visitPatient(world,task.patientId!,false);
       if(!patient){context.release();return false;}
@@ -140,6 +156,7 @@ export function processRecreation(world: World, pawn: Pawn, context: NeedContext
     const full=task.activity==='visit-sick'&&world.schemaVersion>=319?joy.level>99.99&&(visitPatient(world,task.patientId!,false)?.recreation.level??100)>99.99:joy.level>99.99;
     if(full||(task.activity==='billiards'?billiardsGameOver354(world,task):task.elapsed>=(task.activity==='visit-sick'?VISIT_SICK_DURATION:RECREATION_DURATION))) {
       context.event(`${pawn.name} termine son loisir : ${labels[task.activity]}.`);
+      if(task.activity==='visit-grave')appendGraveVisitTale618(world,pawn,structureById(world,task.buildingId));
       if(!watchingInBed||!resumeCareAfterTelevision447(world,pawn,context))context.release();
     }
     return true;
@@ -175,7 +192,18 @@ export function offerRecreation300(world:World,pawn:Pawn,context:NeedContext,aft
   // viewable sculpture it adds no choice, so the draws are unchanged.
   let viewArt366:ReturnType<typeof viewArtCandidates366>;
   if(isViewArtSchema366(world.schemaVersion)&&!joy.bored.solitary&&viewArtCapable366(pawn)){const policy=captureAllowedArea(world,pawn);viewArt366=viewArtCandidates366(world,pawn,cell=>allowedAreaAllows(world,pawn,cell,policy));}
-  for(const activity of joyTables354?['skygaze','view-art','horseshoes','hoopstone','billiards','game-of-ur','chess','poker','social-relax','visit-sick','watch-television'] as const:['skygaze','view-art','horseshoes','chess','social-relax','visit-sick','watch-television'] as const) {
+  // Schema 618: GoForWalk and VisitGrave follow Skygaze in JoyGiverDef order.
+  // Like Core, both stay in the draw and fail at their TryGiveJob.
+  const order:RecreationActivity[]=[...joyTables354?['skygaze','view-art','horseshoes','hoopstone','billiards','game-of-ur','chess','poker','social-relax','visit-sick','watch-television'] as const:['skygaze','view-art','horseshoes','chess','social-relax','visit-sick','watch-television'] as const];
+  if(isJoyOutdoors618(world.schemaVersion))order.splice(1,0,'go-for-walk','visit-grave');
+  // JoyGiver.CanBeGivenTo: Skygaze needs Sight and a pawn that prefers the outdoors (no Indoors need, the undergrounder's).
+  const skygazeCapable=viewArtCapable366(pawn)&&!pawn.traits?.includes('undergrounder');
+  let outside618:boolean|undefined;const enjoyable618=()=>outside618??=enjoyableOutsideNow366(world,pawn);
+  for(const activity of order) {
+    if(activity==='go-for-walk'||activity==='visit-grave'){
+      if(!joy.bored.solitary)choices.push({activity,weight:(activity==='go-for-walk'?GO_FOR_WALK_618.baseChance:VISIT_GRAVE_618.baseChance)*Math.max(.001,(1-(joy.tolerance.solitary??0)/100)**5)});
+      continue;
+    }
     if(activity==='view-art'){
       if(viewArt366?.length)choices.push({activity,weight:VIEW_ART_BASE_CHANCE_366*Math.max(.001,(1-(joy.tolerance.solitary??0)/100)**5)});
       continue;
@@ -189,8 +217,8 @@ export function offerRecreation300(world:World,pawn:Pawn,context:NeedContext,aft
     }
     const kind=recreationKind(activity);
     if(!joy.bored[kind]&&(activity!=='horseshoes'||(pins??=availablePins(world,pawn.id)).length)&&(activity!=='chess'||(chessTables??=availableChessTables(world,pawn.id)).length&&pawnBody(pawn).capacities.manipulation>0)
-      &&(activity!=='social-relax'||gathers.length)&&(activity!=='visit-sick'||patients.length))
-      choices.push({activity,weight:(activity==='horseshoes'?2.5:activity==='chess'?2:activity==='social-relax'?4:activity==='visit-sick'?3:activity==='watch-television'?TELEVISION_WEIGHT:1)*Math.max(.001,(1-(joy.tolerance[kind]??0)/100)**5)});
+      &&(activity!=='social-relax'||gathers.length)&&(activity!=='visit-sick'||patients.length)&&(activity!=='skygaze'||skygazeCapable))
+      choices.push({activity,weight:(activity==='horseshoes'?2.5:activity==='chess'?2:activity==='social-relax'?4:activity==='visit-sick'?3:activity==='watch-television'?TELEVISION_WEIGHT:activity==='skygaze'&&auroraActive305(world)?SKYGAZE_618.auroraChance:1)*Math.max(.001,(1-(joy.tolerance[kind]??0)/100)**5)});
   }
   const scopes=world.schemaVersion>=396&&!joy.bored.telescope?structuresOfKind(world,'telescope'):undefined;
   if(scopes?.some(s=>telescopeUnroofed396(world,s))&&pawnBody(pawn).capacities.sight>0)
@@ -216,6 +244,27 @@ export function offerRecreation300(world:World,pawn:Pawn,context:NeedContext,aft
     }
     if(activity==='read'){
       const selected=selectAutomaticReading295(world,pawn,context);if(selected!=='unavailable')return selected?(joy.task?'admitted':'pending'):'unavailable';continue;
+    }
+    // JoyGiver_Skygaze.TryGiveJob: the outdoors enjoyable now and a rain rate of 0.1 at most.
+    if(activity==='skygaze'&&(!enjoyable618()||weatherRainRate(world)>SKYGAZE_618.maxRain))continue;
+    if(activity==='go-for-walk'){
+      // JoyGiver_GoForWalk.TryGiveJob: enjoyable outdoors, no basic need soon.
+      if(!enjoyable618()||willSoonHaveBasicNeed618(pawn))continue;
+      const decision=readSpace(),policy=captureAllowedArea(world,pawn);
+      const planned=planWalk618(world,pawn,{standable:cell=>standableRecreationCell(world,cell,decision),sight:(a,b)=>clearThrow(world,a,b,decision),allowed:cell=>allowedAreaAllows(world,pawn,cell,policy),random:()=>recreationRandom(world),search:goals=>context.search(goals)});
+      if(planned==='pending')return 'pending';
+      if(!planned)continue;
+      joy.task=planned.task;pawn.path=planned.path;pawn.state='moving';pawn.planCooldown=0;return 'admitted';
+    }
+    if(activity==='visit-grave'){
+      const policy=captureAllowedArea(world,pawn);
+      const graves=graveVisitCandidates618(world,pawn,cell=>allowedAreaAllows(world,pawn,cell,policy));
+      if(!graves?.length)continue;
+      const decision=readSpace();
+      const chosen=chooseViewArt366(world,graves,{standable:cell=>standableRecreationCell(world,cell,decision),reserved,search:goals=>context.search(goals),random:()=>recreationRandom(world)},{activity:'visit-grave',weight:(_world,grave)=>graveWeight618(grave,pawn)});
+      if(chosen==='pending')return 'pending';
+      if(!chosen)continue;
+      joy.task=chosen.task;pawn.path=chosen.path;pawn.state='moving';pawn.planCooldown=0;return 'admitted';
     }
     if(activity==='view-art'){
       const decision=readSpace();

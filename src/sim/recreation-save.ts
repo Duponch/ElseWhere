@@ -12,6 +12,8 @@ import { validTelevisionTasks } from './television-save.ts';
 import { isViewArtSchema366 } from './view-art-366.ts';
 import { isSculptureKind } from './furniture-stats.ts';
 import {telescopeSpot396} from './telescope-396.ts';
+import {GO_FOR_WALK_618,isJoyOutdoors618} from './joy-outdoors-618.ts';
+import {isBurialContainer256} from './ancient-monument-runtime-256.ts';
 import type { World } from './types.ts';
 
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -74,9 +76,9 @@ export function validateRecreation(world: World, version: number): string[] {
       }
       continue;
     }
-    if(!record(task)||Object.keys(task).some(k=>!['activity','target','buildingId','seatId','patientId','phase','elapsed','partyStartedAtCore',...(version>=446&&task.activity==='watch-television'?['televisionBedId446']:[]),...(version>=354&&task.activity==='billiards'?['shot354','since354']:[])].includes(k))
-      ||!['skygaze','horseshoes',...(version>=122?['chess']:[]),...(version>=124?['social-relax','visit-sick']:[]),...(version>=190?['watch-television']:[]),...(version>=396?['use-telescope']:[]),...(version>=354?JOY_TABLE_ACTIVITIES_354:[]),...(isViewArtSchema366(version)?['view-art']:[]),...((version===292||(version===293||version===294||(version===295||(version===296||isCorePhysicalSchema297(version)))))?['party']:[])].includes(task.activity as string)||!['travel','active'].includes(task.phase as string)
-      ||!Number.isInteger(task.elapsed)||(task.elapsed as number)<0||(task.elapsed as number)>=(task.activity==='party'?1502:task.activity==='visit-sick'?VISIT_SICK_DURATION:RECREATION_DURATION)
+    if(!record(task)||Object.keys(task).some(k=>!['activity','target','buildingId','seatId','patientId','phase','elapsed','partyStartedAtCore',...(version>=446&&task.activity==='watch-television'?['televisionBedId446']:[]),...(version>=354&&task.activity==='billiards'?['shot354','since354']:[]),...(isJoyOutdoors618(version)&&task.activity==='go-for-walk'?['walk618']:[]),...(isJoyOutdoors618(version)&&task.activity==='visit-grave'?['graveFactor618']:[])].includes(k))
+      ||!['skygaze','horseshoes',...(version>=122?['chess']:[]),...(version>=124?['social-relax','visit-sick']:[]),...(version>=190?['watch-television']:[]),...(version>=396?['use-telescope']:[]),...(version>=354?JOY_TABLE_ACTIVITIES_354:[]),...(isViewArtSchema366(version)?['view-art']:[]),...(isJoyOutdoors618(version)?['go-for-walk','visit-grave']:[]),...((version===292||(version===293||version===294||(version===295||(version===296||isCorePhysicalSchema297(version)))))?['party']:[])].includes(task.activity as string)||!['travel','active'].includes(task.phase as string)
+      ||!Number.isInteger(task.elapsed)||(task.elapsed as number)<0||(task.elapsed as number)>=(task.activity==='party'?1502:task.activity==='visit-sick'?VISIT_SICK_DURATION:task.activity==='go-for-walk'?GO_FOR_WALK_618.duration:RECREATION_DURATION)
       ||!record(task.target)||!Number.isInteger(task.target.x)||!Number.isInteger(task.target.z)
       ||(task.target.x as number)<0||(task.target.z as number)<0||(task.target.x as number)>=world.width||(task.target.z as number)>=world.height) {errors.push('Invalid recreation activity.');continue;}
     if(!validPartyTask292(task,version,world.tick,world.width,world.height))errors.push('Invalid or future Party token.');
@@ -88,7 +90,7 @@ export function validateRecreation(world: World, version: number): string[] {
     const billiardsWalk=version>=354&&task.activity==='billiards'&&task.phase==='travel'&&task.since354!==undefined;
     if(version>=354&&task.activity==='billiards'&&(!Number.isInteger(task.shot354)||Number(task.shot354)<0||Number(task.shot354)>=RECREATION_DURATION||task.phase==='travel'&&task.shot354!==0
       ||(task.phase==='active'||Number(task.elapsed)>0)!==(task.since354!==undefined)||task.since354!==undefined&&(!Number.isSafeInteger(task.since354)||Number(task.since354)<0||Number(task.since354)>world.tick)))errors.push('Invalid billiards shot.');
-    if(task.phase==='travel'?(pawn.state!=='moving'||task.elapsed!==0&&!billiardsWalk):(pawn.state!=='recreating'||pawn.path.length>0||pawn.moveCooldown>0||pawn.x!==task.target.x||pawn.z!==task.target.z))errors.push('Invalid recreation phase or position.');
+    if(task.phase==='travel'?(pawn.state!=='moving'||task.elapsed!==0&&!billiardsWalk&&task.activity!=='go-for-walk'):(pawn.state!=='recreating'||pawn.path.length>0||pawn.moveCooldown>0||pawn.x!==task.target.x||pawn.z!==task.target.z))errors.push('Invalid recreation phase or position.');
     if(task.activity==='party'){if(task.buildingId!==null||task.seatId!==undefined||task.patientId!==undefined)errors.push('Party cannot claim furniture or patient.');}
     else if(task.activity==='skygaze') {if(task.buildingId!==null||task.seatId!==undefined)errors.push('Skygazing cannot claim a building.');}
     else if(task.activity==='chess') {
@@ -113,6 +115,22 @@ export function validateRecreation(world: World, version: number): string[] {
       const art=world.structures.find(s=>s.id===task.buildingId&&isSculptureKind(s.kind));
       if(!art||task.seatId!==undefined||task.patientId!==undefined||!inJoyTableRing354(footprintCells(art),task.target as {x:number;z:number}))errors.push('Invalid art viewing source or place.');
       else {const count=(users.get(art.id)??0)+1;users.set(art.id,count);if(count>1)errors.push('Too many art viewers.');}
+    } else if(isJoyOutdoors618(version)&&task.activity==='go-for-walk') {
+      // Schema 618: a walk never settles (its phase stays 'travel'); its clock, the cells
+      // still to reach and the elapsed ticks agree, and it claims neither building nor seat.
+      const walk=task.walk618,cells=record(walk)&&Array.isArray(walk.rest)?walk.rest as unknown[]:undefined;
+      if(task.phase!=='travel'||task.buildingId!==null||task.seatId!==undefined||task.patientId!==undefined)errors.push('Invalid walk phase or claim.');
+      else if(!record(walk)||!Object.keys(walk).every(k=>['since','last','rest'].includes(k))||!Number.isSafeInteger(walk.since)||!Number.isSafeInteger(walk.last)
+        ||Number(walk.since)<0||Number(walk.last)<Number(walk.since)||Number(walk.last)>world.tick||world.tick-Number(walk.since)>GO_FOR_WALK_618.duration+200
+        ||task.elapsed!==Math.min(GO_FOR_WALK_618.duration-1,Number(walk.last)-Number(walk.since))
+        ||!cells||cells.length>9||!cells.every(c=>record(c)&&Object.keys(c).length===2&&Number.isInteger(c.x)&&Number.isInteger(c.z)&&Number(c.x)>=0&&Number(c.z)>=0&&Number(c.x)<world.width&&Number(c.z)<world.height))errors.push('Invalid walk record.');
+    } else if(isJoyOutdoors618(version)&&task.activity==='visit-grave') {
+      // Schema 618: one visitor per grave, on a cell next to it, never seated. The gain factor of the visit is read once, on arrival.
+      const grave=world.structures.find(s=>s.id===task.buildingId&&isBurialContainer256(s.kind,version));
+      const factor=task.graveFactor618;
+      if(!grave||task.seatId!==undefined||task.patientId!==undefined||!inJoyTableRing354(footprintCells(grave),task.target as {x:number;z:number}))errors.push('Invalid grave visit source or place.');
+      else {const count=(users.get(grave.id)??0)+1;users.set(grave.id,count);if(count>1)errors.push('Too many grave visitors.');}
+      if((task.phase==='active')!==(factor!==undefined)||factor!==undefined&&(typeof factor!=='number'||!Number.isFinite(factor)||factor<1||factor>2.52))errors.push('Invalid grave visit factor.');
     } else if(task.activity==='watch-television') {
       // Durable TV identities and shared places are checked once below.
     } else if(task.activity==='use-telescope') {
@@ -148,7 +166,7 @@ export function validateRecreation(world: World, version: number): string[] {
       if(!pin||!isHorseshoeCell(pin,task.target as unknown as {x:number;z:number}))errors.push('Invalid horseshoes source or throwing spot.');
       else {const count=(users.get(pin.id)??0)+1;users.set(pin.id,count);if(count>3)errors.push('Too many horseshoes participants.');}
     }
-    if(version>=124&&task.activity!=='skygaze'){
+    if(version>=124&&task.activity!=='skygaze'&&task.activity!=='go-for-walk'){
       const cell=Number(task.target.z)*world.width+Number(task.target.x);
       if(claimedServiceCells.has(cell))errors.push('Duplicate recreation service place.');
       claimedServiceCells.add(cell);

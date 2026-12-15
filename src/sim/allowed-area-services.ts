@@ -24,7 +24,7 @@ export function allowedAreaRecreationAllowed(world:World,pawn:Pawn,task:Recreati
     const active=world.party292?.active;
     return !!active&&task.partyStartedAtCore===active.startedAtCore&&allowedAreaAllows(world,pawn,active.site,policy)&&allowedAreaAllows(world,pawn,task.target,policy);
   }
-  if(task.activity==='skygaze'||task.activity==='social-relax')return allowedAreaAllows(world,pawn,task.target,policy);
+  if(task.activity==='skygaze'||task.activity==='go-for-walk'||task.activity==='social-relax')return allowedAreaAllows(world,pawn,task.target,policy);
   // The object/patient is the actual target. Its physically valid interaction
   // position may lie across the boundary, like any other work contact.
   if(task.activity==='visit-sick'){

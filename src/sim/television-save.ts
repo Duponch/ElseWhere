@@ -64,7 +64,7 @@ export function validTelevisionTasks(w:World):boolean {
   const users=new Map<number,number>(),places=new Map<number,boolean>(),seats=new Set<number>();
   for(const p of livePawns(w)){
     const task=p.recreation?.task;
-    if(!task||task.activity==='skygaze')continue;
+    if(!task||task.activity==='skygaze'||task.activity==='go-for-walk')continue;
     const tvTask=task.activity==='watch-television';
     if(object(task.target)&&integer(task.target.x,0,w.width-1)&&integer(task.target.z,0,w.height-1)){
       const cell=Number(task.target.z)*w.width+Number(task.target.x),claimed=places.get(cell);

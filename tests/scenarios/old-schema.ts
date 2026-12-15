@@ -382,6 +382,13 @@ function strip(value:unknown,version:number):void {
   if(version<616&&o.guilt613&&typeof o.guilt613==='object')delete (o.guilt613 as Record<string,unknown>).awaitingExecution616;
   // Schema 616 (caravan-banish-616): PrisonerBanishedToDie and BondedAnimalBanished.
   if(version<616&&Array.isArray(o.deathThoughts)){o.deathThoughts=(o.deathThoughts as {kind?:unknown}[]).filter(m=>m?.kind!=='prisoner-banished-to-die616'&&m?.kind!=='bonded-animal-banished616');if(!(o.deathThoughts as unknown[]).length)delete o.deathThoughts;}
+  // Schema 618 (joy-outdoors-618): a walk or a grave visit under way, and the VisitedGrave tales.
+  if(version<618&&Array.isArray(o.pawns))for(const p of o.pawns as Record<string,unknown>[]){
+    const joy=p?.recreation as {task?:{activity?:unknown}|null}|undefined,activity=joy?.task?.activity;
+    if(activity!=='go-for-walk'&&activity!=='visit-grave')continue;
+    joy!.task=null;p.path=[];p.state='idle';
+  }
+  if(version<618&&o.history407&&Array.isArray((o.history407 as {tales?:unknown}).tales)){const history=o.history407 as {tales:{def?:unknown}[]};history.tales=history.tales.filter(t=>t?.def!=='VisitedGrave');}
   // Malicious breaks (malicious-breaks): a jailbreaker's or slaughterer's
   // crisis, with the slaughterer's own slaughter job.
   if(version<SCHEMA_MALICIOUS&&Array.isArray(o.pawns))for(const p of o.pawns as Record<string,unknown>[]){

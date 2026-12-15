@@ -31,7 +31,8 @@ test('recreation rates, cap, boredom hysteresis, sleep freeze and schedule gates
   w.tick=500;p.schedule.fill('anything');p.recreation.level=35;expect(processRecreation(w,p,context)).toBe(false);
   p.schedule.fill('recreation');p.recreation.level=95;expect(processRecreation(w,p,context)).toBe(false);
   p.schedule.fill('work');p.recreation.level=0;expect(processRecreation(w,p,context)).toBe(false);expect(searches).toBe(0);
-  p.schedule.fill('sleep');expect(processRecreation(w,p,context)).toBe(false);expect(processRecreation(w,p,context,true)).toBe(true);expect(searches).toBe(1);
+  // Schema 618: the sky and the walk need the outdoors to be enjoyable (15.3 °C at tick 500 is under the 16 °C of the comfort range; 20.4 °C at tick 2500 is in it).
+  w.tick=2500;p.schedule.fill('sleep');expect(processRecreation(w,p,context)).toBe(false);expect(processRecreation(w,p,context,true)).toBe(true);expect(searches).toBe(1);
 });
 
 test('recreation does not preempt an owned cleaning or burial reservation',()=>{
