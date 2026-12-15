@@ -173,7 +173,9 @@ describe('Schema 617 — consequences in the colony',()=>{
     expect(social.find(r=>r.id===daughterInLaw.id)!.relationships).toBe('Épouse');
     // The sex of a person known only by identity is not invented: the neutral label stays.
     expect(relationshipRowLabels({kinds:['sibling'],sex:undefined})).toBe('Fratrie');
-    expect(captureHumanOwners(w).people.get(uncle.id)?.sex).toBe('male');
+    expect(captureHumanOwners(w).sexes?.get(uncle.id)).toBe('male');
+    // The saved records of the campaign people carry no sex.
+    expect(Reflect.ownKeys(captureHumanOwners(w).people.get(uncle.id)!).sort()).toEqual(['id','name','status']);
   });
 
   test('7. ThoughtWorker_Incestuous: the worst incest offset of the love partners of the other, partner excluded, dead partners ignored',()=>{

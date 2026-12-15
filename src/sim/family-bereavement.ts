@@ -2,7 +2,7 @@ import {memoryExpiry271,memoryReadTick271} from './suspended-memory-271.ts';
 import { captureHumanOwners } from './human-owners.ts';
 import { campaignLivingObservers } from './campaign-people.ts';
 import { isColonist } from './affiliation.ts';
-import { captureRelationshipPeople } from './relationship-namespace.ts';
+import { captureRelationshipPeopleWithSex617 } from './relationship-namespace.ts';
 import { relationshipIndex } from './relationship-runtime.ts';
 import { captureRelationshipIndex,closestFamilyRelation,FAMILY_DEATH_MOOD,IMPLIED_RELATIONSHIP_SCHEMA_580,type FamilyDeathRelation,type RelationshipViewKind } from './relationship-state.ts';
 import { GENDERED_RELATION_LABELS_617,type RelationSex } from './relationship-labels-617.ts';
@@ -51,7 +51,7 @@ export function notifyFamilyDeath(world:World,deceased:Pawn):void {
     memories.push({otherId:deceased.id,kind,at:world.tick});
   }
 }
-export function familyBereavementThoughts(world:World,pawn:Pawn):MoodThought[] {return familyBereavementThoughtsAt(pawn,world.tick,captureRelationshipPeople(world));}
+export function familyBereavementThoughts(world:World,pawn:Pawn):MoodThought[] {return familyBereavementThoughtsAt(pawn,world.tick,captureRelationshipPeopleWithSex617(world));}
 export function familyBereavementThoughtsAt(pawn:Pawn,tick:number,people:Pick<ReadonlyMap<number,{readonly name:string;readonly sex?:RelationSex}>,'get'>):MoodThought[] {
   tick=memoryReadTick271(pawn,tick);
   if(!pawn.familyBereavement)return [];

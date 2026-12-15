@@ -46,6 +46,8 @@ export interface HumanOwnerCensus {
 }
 export interface HumanOwnershipCapture {
   readonly byId:ReadonlyMap<number,HumanOwnerSlot>;readonly people:RelationshipPeople;
+  /** Schema 617, ephemeral: the sex of each person held as a full pawn. Kept apart from `people`, whose records are saved and validated key by key. */
+  readonly sexes?:ReadonlyMap<number,'male'|'female'>;
   readonly slots:readonly HumanOwnerSlot[];
   readonly pawnOwners:readonly HumanOwnerSlot[]; // Includes frozen full Pawn owners.
   readonly local:readonly HumanOwnerSlot[];readonly away:readonly HumanOwnerSlot[];
@@ -116,7 +118,7 @@ export function everyHumanPawnOwner(realWorld:World,predicate:(pawn:Pawn,kind:Hu
 export function captureHumanOwners(realWorld:World,explicit:ExplicitWorldHumanOwners={},includeCampaignKnowledge=true):HumanOwnershipCapture {
   if(!Number.isSafeInteger(realWorld.tick)||realWorld.tick<0||!Number.isSafeInteger(realWorld.nextId)||realWorld.nextId<1)
     fail('world-clock','Missing or invalid authoritative World clock/nextId.');
-  const byId=new Map<number,HumanOwnerSlot>(),people=new Map<number,RelationshipPerson>(),slots:HumanOwnerSlot[]=[];
+  const byId=new Map<number,HumanOwnerSlot>(),people=new Map<number,RelationshipPerson>(),sexes=new Map<number,'male'|'female'>(),slots:HumanOwnerSlot[]=[];
   const clock=(tick:number,label:string)=>{if(!Number.isSafeInteger(tick)||tick<0||tick>realWorld.tick)fail('owner-clock',`Invalid actual clock for ${label}.`);};
   const add=(slot:HumanOwnerSlot)=>{
     // Shared Pawn bound is raw1..80. Capture never trims/normalizes a name;
@@ -128,7 +130,8 @@ export function captureHumanOwners(realWorld:World,explicit:ExplicitWorldHumanOw
     if(byId.has(slot.id))fail('duplicate-human-owner',`Human ${slot.id} occurs in ${byId.get(slot.id)!.kind} and ${slot.kind}.`);
     const frozen=Object.freeze(slot);byId.set(slot.id,frozen);slots.push(frozen);
     const gender=slot.pawn?.nativeHuman?.gender,sex=gender==='Male'?'male':gender==='Female'?'female':slot.pawn?.appearance?.sex;
-    people.set(slot.id,{id:slot.id,name:slot.name,status:slot.status,...slot.deathAt!==undefined?{deathAt:slot.deathAt}:{},...sex?{sex}:{}});
+    people.set(slot.id,{id:slot.id,name:slot.name,status:slot.status,...slot.deathAt!==undefined?{deathAt:slot.deathAt}:{}});
+    if(sex)sexes.set(slot.id,sex);
   };
   const addPawn=(pawn:Pawn,kind:HumanOwnerKind,simulation:HumanSimulation,place:HumanPlace,tick:number,
     items:readonly MaterialPile[],packed:readonly PackedFurniture[]=[],extra:Partial<Pick<HumanOwnerSlot,'groupId'|'lossAt'|'lastPersonalTick'>>={})=>{
@@ -220,7 +223,7 @@ export function captureHumanOwners(realWorld:World,explicit:ExplicitWorldHumanOw
     mapPiles:realWorld.piles.length,legacyTravelPiles:legacy.reduce((n,s)=>n+s.items.length,0),groupTravelPiles:group&&'members' in group?group.items.length:0,
     terminalPiles:(explicit.losses??realWorld.groupLosses??[]).reduce((n,l)=>n+l.items.length,0),archivedPiles:archives.reduce((n,s)=>n+s.items.length,0),
     postPiles:realWorld.worldMaps?0:realWorld.civilianPost?.stock.length??0,archivedPacked:archives.reduce((n,s)=>n+s.packed.length,0)};
-  return Object.freeze({byId,people,slots:Object.freeze(slots),pawnOwners:select(s=>s.pawn!==undefined),local,away,contained,terminals,frozen,census:Object.freeze(census),...groupView?{group:groupView}:{}});
+  return Object.freeze({byId,people,sexes,slots:Object.freeze(slots),pawnOwners:select(s=>s.pawn!==undefined),local,away,contained,terminals,frozen,census:Object.freeze(census),...groupView?{group:groupView}:{}});
 }
 
 // Deliberately absent:

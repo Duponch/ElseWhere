@@ -50,5 +50,5 @@ export function relationSexOfPawn(pawn: Pawn, seed: number): RelationSex {
  * by identity (a simple departure) has no sex, hence the neutral label. One
  * capture serves a whole list. */
 export function relationSexLookup617(world: World, owners: HumanOwnershipCapture = captureHumanOwners(world)): (id: number) => RelationSex | undefined {
-  return id => owners.people.get(id)?.sex;
+  return id => owners.sexes?.get(id);
 }

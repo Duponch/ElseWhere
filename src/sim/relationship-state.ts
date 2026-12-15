@@ -34,10 +34,6 @@ export interface RelationshipPerson {
   name: string;
   status: 'present' | 'away' | 'departed' | 'dead';
   deathAt?: number; // Ephemeral projection of an actual clinical death, never a departure-as-death.
-  /** Schema 617, ephemeral: the sex of a person held as a full pawn (Core's
-   * gender), for the gender-specific relation labels. Unknown for a person
-   * known only by identity, who then gets the neutral label. */
-  sex?: 'male' | 'female';
 }
 export type RelationshipPeople = ReadonlyMap<number, RelationshipPerson>;
 export const RELATIONSHIP_IMPORTANCE: Readonly<Record<RelationshipViewKind, number>> = {

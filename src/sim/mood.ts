@@ -39,7 +39,7 @@ import { expireFamilyBereavement,familyBereavementThoughtsAt } from './family-be
 import { expireRomanceMemories,romanceMoodThoughtsAt } from './romance-memories.ts';
 import {coupleMoodThoughts285,expireCoupleMemories285} from './couple-memories-285.ts';
 import { relationshipHousingThought,type RelationshipTopology } from './relationship-housing.ts';
-import { captureRelationshipPeople } from './relationship-namespace.ts';
+import { captureRelationshipPeople,captureRelationshipPeopleWithSex617 } from './relationship-namespace.ts';
 import {colonyOptimismThought392} from './colony-optimism-392.ts';
 import {chemicalDesireThought392} from './chemical-desire-392.ts';
 import { wornPiles } from './pile-index.ts';
@@ -134,7 +134,7 @@ function localToxicFalloutThought294(world:World,pawn:Pawn):MoodThought|undefine
 }
 export function moodThoughts(world:World,pawn:Pawn,topology?:RelationshipTopology,readTemperature?:()=>number,resolveCoupleNames285=true):readonly MoodThought[] {
   if(pawn.state==='dead')return [];
-  const relationPeople=pawn.familyBereavement||pawn.romanceMemories?captureRelationshipPeople(world):undefined;
+  const relationPeople=pawn.familyBereavement||pawn.romanceMemories?captureRelationshipPeopleWithSex617(world):undefined;
   // This lookup lives only for this read. A present partner needs no owner
   // capture; an away/held/terminal partner is resolved only if a label asks.
   let coupleNamespace285=relationPeople;
